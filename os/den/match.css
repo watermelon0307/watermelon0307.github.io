@@ -1,0 +1,85 @@
+/* 同好匹配（match.mjs）。名片是玻璃紙：白霧面、細細一圈虹彩邊；主角是「你們都有」那一層書架。 */
+.mt .mt-table { padding: 8px 20px 0; max-width: 520px; margin: 0 auto; }
+.mt-stack { position: relative; }
+.mt-stack.two::before, .mt-stack.three::before, .mt-stack.three::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -8px; height: 40px; border-radius: 0 0 24px 24px; background: var(--solid2); box-shadow: var(--edge); }
+.mt-stack.three::after { left: 28px; right: 28px; bottom: -15px; z-index: -1; opacity: .7; }
+.mt-card { position: relative; z-index: 1; border-radius: 26px; padding: 20px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+/* 虹彩邊：只有一條細線，很淡 */
+.mt-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; background: linear-gradient(125deg, #BFD3EA, #D8C9E8 28%, #F0D3DC 50%, #CFE5DC 74%, #BFD3EA); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .9; }
+.wk-night .mt-card::before { opacity: .42; }
+.mt-card.next { animation: mt-next .32s var(--ease) both; } .mt-card.prev { animation: mt-prev .32s var(--ease) both; } .mt-card.deal { animation: mt-deal .42s var(--ease) both; }
+@keyframes mt-next { from { opacity: 0; transform: translate3d(40px, 0, 0) rotate(1.2deg); } }
+@keyframes mt-prev { from { opacity: 0; transform: translate3d(-40px, 0, 0) rotate(-1.2deg); } }
+@keyframes mt-deal { from { opacity: 0; transform: translate3d(0, 36px, 0) rotate(-2deg) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .mt-card { animation: none !important; } }
+.wk-lite .mt-card { animation: none !important; }
+.mt-card > header { display: flex; align-items: center; gap: 14px; }
+.mt-card > header > div { flex: 1; min-width: 0; }
+.mt-card > header h2 { font: 700 21px/1.3 var(--serif); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-card > header small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.mt-all { flex: none; text-align: right; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.mt-all b { font: 700 40px/1 var(--serif); letter-spacing: -.01em; }
+.mt-all i { font: 600 15px/1 var(--serif); margin-left: 2px; color: var(--ink2); }
+.mt-card > header .mt-all small { font-size: 11.5px; line-height: 1.2; margin-top: 6px; }
+.mt-sig { flex: none; } .mt-sig .ring { fill: var(--acc-soft); stroke: var(--line2); } .mt-sig .ln { fill: none; stroke: var(--acc); stroke-width: 1; opacity: .55; } .mt-sig .dot { fill: var(--acc); }
+.mt-card .sg { margin-top: 12px; font-size: 13.5px; color: var(--ink2); overflow-wrap: anywhere; }
+.mt-card .say { margin-top: 16px; display: grid; gap: 6px; }
+.mt-card .say p { font: 500 16px/1.7 var(--serif); overflow-wrap: anywhere; }
+.mt-card .say small { margin-right: 10px; font: 500 12px/1 var(--sans); color: var(--sel); }
+.mt-card .both { margin-top: 20px; }
+.mt-card h3 { display: flex; align-items: baseline; justify-content: space-between; font: 600 14px/1.5 var(--sans); }
+.mt-card h3 small { font-weight: 400; font-size: 12.5px; color: var(--ink2); }
+.mt-card .dn-shelf { height: 126px; margin-top: 6px; padding: 0 8px; }
+.mt-card .bits { margin-top: 14px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+.mt-four { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin-top: 20px; }
+.mt-four dt { font-size: 12.5px; color: var(--ink2); }
+.mt-four dd { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.mt-four i { flex: 1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--acc-fill) calc(var(--v) * 100%), var(--line2) 0); }
+.mt-four b { font: 600 15px/1.4 var(--serif); font-variant-numeric: tabular-nums; }
+.mt-lack { margin-top: 16px; font-size: 13px; color: var(--ink2); }
+.mt-more { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.mt-more > div { display: flex; gap: 14px; font-size: 13.5px; line-height: 1.6; } .mt-more dt { flex: none; width: 56px; color: var(--ink2); } .mt-more dd { min-width: 0; }
+.mt-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 -10px; font-size: 11.5px; color: var(--ink2); }
+.mt-card > footer p { line-height: 1.5; } .mt-card > footer button { flex: none; min-height: 44px; padding-left: 10px; font-size: 12.5px; font-weight: 600; color: var(--sel); }
+.mt-turn { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; font: 500 14px/1 var(--serif); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.mt .so-foot > .so-ib { flex: 0 0 48px; width: 48px; height: 48px; }
+
+/* 還沒加入 */
+.mt-intro { padding: 16px 20px 0; text-align: center; }
+.mt-intro h2 { margin-top: 30px; font: 700 23px/1.4 var(--serif); letter-spacing: .04em; } .mt-intro p { margin-top: 8px; font-size: 14.5px; color: var(--ink2); }
+.mt-lap { position: relative; display: flex; justify-content: center; align-items: flex-end; padding: 34px 0 11px; }
+.mt-lap > .dn-plank { position: absolute; left: 24px; right: 24px; bottom: 0; }
+.mt-lap > span:not(.dn-plank) { display: flex; align-items: flex-end; gap: 3px; }
+.mt-lap i { width: 24px; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--tone) 40%, var(--solid)); box-shadow: inset 0 0 0 1px rgba(90, 105, 125, .1); }
+.mt-lap .m { margin: 0 12px; padding: 14px 12px 0; border-radius: 16px 16px 0 0; background: var(--acc-soft); }
+.mt-lap .m i { background: color-mix(in srgb, var(--tone) 82%, #F6F2E9); width: 27px; }
+.mt-facts { margin: 28px 20px 0; border-top: 1px solid var(--line); }
+.mt-facts > div { display: flex; gap: 16px; padding: 14px 4px; border-bottom: 1px solid var(--line); } .mt-facts dt { flex: none; width: 76px; font-size: 14px; color: var(--ink2); } .mt-facts dd { font-size: 14.5px; line-height: 1.6; }
+.mt-facts + .so-list { margin: 20px; }
+
+/* 一疊蓋著的 */
+.mt-pile { padding: 28px 20px 0; text-align: center; } .mt-pile h2 { margin-top: 44px; font: 700 23px/1.4 var(--serif); letter-spacing: .04em; } .mt-pile > p { margin-top: 6px; font-size: 14.5px; color: var(--ink2); }
+.mt-backs { position: relative; width: 216px; height: 300px; margin: 0 auto; }
+.mt-backs span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 24px; background: var(--solid); box-shadow: var(--edge), var(--shadow); transform: translateY(calc(var(--k) * 7px)) rotate(calc((var(--k) - 1.2) * 2.4deg)); }
+.mt-backs span:last-child::before { content: ''; position: absolute; inset: 12px; border-radius: 15px; border: 1px solid var(--line2); }
+.mt-backs.gone { opacity: .5; } .mt-backs.gone span:not(:last-child) { display: none; }
+.mt-hint { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--sel); }
+
+/* 設定 */
+.mt-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 20px 0; } .mt-steps i { height: 3px; border-radius: 2px; background: var(--line2); } .mt-steps i.on { background: var(--acc-fill); }
+.mt-step { max-width: 640px; margin: 0 auto; padding-top: 16px; }
+.mt-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 20px 0; }
+.mt-kinds button { position: relative; display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--edge); font-size: 16px; color: var(--ink); } .mt-kinds .so-i { color: var(--ink2); }
+.mt-kinds button > i { margin-left: auto; width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; opacity: 0; background: var(--btn); } .mt-kinds button > i .so-i { color: var(--btn-ink); stroke-width: 2.4; }
+.mt-kinds [aria-pressed="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.4px var(--acc); font-weight: 600; } .mt-kinds [aria-pressed="true"] > .so-i { color: var(--acc); } .mt-kinds [aria-pressed="true"] > i { opacity: 1; }
+.mt-lines { border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--edge); overflow: hidden; }
+.mt-lines label { display: flex; align-items: center; min-height: 52px; padding: 0 16px; } .mt-lines label + label { border-top: 1px solid var(--line); }
+.mt-lines span { flex: none; width: 76px; font-size: 14.5px; color: var(--ink2); }
+.so .mt-lines .so-in1 { flex: 1; min-width: 0; height: 50px; padding: 0; border: 0; background: none; box-shadow: none; outline: none; font-size: 16px; }
+.mt-lines label:focus-within { background: var(--acc-soft); }
+.mt-chips { display: flex; gap: 12px; align-items: baseline; } .mt-chips + .mt-chips { margin-top: 16px; } .mt-chips > span { flex: none; width: 32px; font-size: 13.5px; color: var(--ink2); }
+.mt-talk > div { display: flex; align-items: center; gap: 12px; } .mt-talk > div + div { margin-top: 10px; } .mt-talk > div > span { flex: none; width: 76px; font-size: 14px; color: var(--ink2); } .mt-talk .so-seg { flex: 1; min-width: 0; margin: 0; }
+.mt-plain { font-size: 14.5px; line-height: 1.7; color: var(--ink2); padding: 0 4px; }
+.mt-how { display: grid; gap: 16px; } .mt-how dt { font-weight: 600; } .mt-how dd { margin-top: 2px; font-size: 14px; line-height: 1.65; color: var(--ink2); }
+.mt-card.own { box-shadow: var(--edge); }
+@media (min-width: 700px) { .mt-intro, .mt-facts { max-width: 560px; margin-left: auto; margin-right: auto; } .mt-kinds { grid-template-columns: repeat(4, 1fr); } .mt-kinds button { flex-direction: column; justify-content: center; height: 104px; gap: 8px; } .mt-kinds button > i { position: absolute; right: 10px; top: 10px; } }

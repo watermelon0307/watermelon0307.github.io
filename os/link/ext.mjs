@@ -31,6 +31,7 @@ const MODULES = [
   () => import('./bond.mjs'),       // 關係卡、共同暱稱、一起留下；專屬鈴聲
   () => import('./profile.mjs'),    // 自我介紹卡、自介問卷的卡片
   () => import('./list.mjs'),       // 坑單卡片
+  () => import('./arcade.mjs'),     // 小遊戲成績卡
   () => import('./moment.mjs'),     // 動態卡片
   () => import('./chat.mjs'),       // 引用轉發、書籤、提醒、翻譯、訊息串、定時、搜尋
   () => import('./rich.mjs'),       // Markdown、表格、公式、語音字幕、長截圖

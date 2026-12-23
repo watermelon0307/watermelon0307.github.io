@@ -1,0 +1,4 @@
+/* 聊天裡的小遊戲成績卡（arcade.mjs） */
+.la-card { display: block; width: 236px; max-width: 100%; padding: 14px 16px; border-radius: 20px; text-align: left; color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: var(--wk-edge); }
+.la-card .t { display: flex; align-items: center; gap: 10px; } .la-card small { font-size: 13px; color: var(--wk-ink-2); } .la-card .ar-art { stroke: var(--wk-ink-2); } .la-card .ar-art .f { fill: var(--wk-acc-soft); } .la-card .ar-art .s { fill: var(--wk-acc-fill); }
+.la-card b { display: block; margin-top: 8px; font: 700 30px/1.25 var(--wk-serif); overflow-wrap: anywhere; } .la-card b.long { font-size: 20px; line-height: 1.45; } .la-card i { margin-left: 5px; font: 400 13px/1 var(--wk-sans); color: var(--wk-ink-2); } .la-card p { margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: var(--wk-ink-2); overflow-wrap: anywhere; }

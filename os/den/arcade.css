@@ -1,0 +1,100 @@
+/* 二次元小遊戲（arcade*.mjs）。每個遊戲一張自己的紙：名牌、書頁、放映廳、燈箱、紙條、時間線、成分標示、信、索引卡、賓果卡。 */
+.ar-art { flex: none; fill: none; stroke: var(--ink2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .ar-art .f { fill: var(--acc-soft); } .ar-art .s { fill: var(--acc-fill); stroke: none; } .ar-art .b { stroke-width: 2.6; }
+.ar-at { padding-right: 12px; font: 600 15px/1 var(--serif); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.ar-pad { padding: 8px 20px 0; max-width: 560px; margin: 0 auto; } .ar-tip { text-align: center; margin-top: 14px; font-size: 13.5px; color: var(--ink2); }
+
+/* 首頁 */
+.ar-today { position: relative; display: block; width: calc(100% - 40px); margin: 8px 20px 0; padding: 22px 22px 14px; border-radius: 26px; text-align: left; background: var(--solid); box-shadow: var(--edge), var(--shadow); overflow: hidden; }
+.ar-today::after { content: '？'; position: absolute; right: 10px; top: -22px; font: 700 128px/1.2 var(--serif); color: var(--acc); opacity: .1; }
+.ar-today small { font-size: 12.5px; color: var(--ink2); } .ar-today p { margin-top: 6px; min-height: 64px; font: 600 21px/1.55 var(--serif); letter-spacing: .02em; }
+.ar-today .go { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; font-size: 14.5px; font-weight: 600; color: var(--sel); }
+.ar-games { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 20px 0; }
+.ar-games button { display: grid; grid-template-columns: 1fr; justify-items: start; padding: 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--edge); }
+.ar-games b { margin-top: 12px; font: 700 16.5px/1.4 var(--serif); letter-spacing: .02em; } .ar-games small { font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+@media (min-width: 700px) { .ar-games { grid-template-columns: repeat(4, 1fr); } }
+
+/* 四個選項 */
+.ar-opts { display: grid; gap: 10px; margin: 20px 20px 0; max-width: 560px; }
+.ar-opts button { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 8px 16px; border-radius: 16px; background: var(--surface); box-shadow: var(--edge); font-size: 16px; line-height: 1.4; }
+.ar-opts i { flex: none; width: 14px; font: 600 14px/1 var(--latin); color: var(--ink3); font-style: normal; } .ar-opts span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ar-opts .yes { background: color-mix(in srgb, var(--ok) 20%, var(--solid)); box-shadow: inset 0 0 0 1.4px var(--ok); font-weight: 600; } .ar-opts .no { background: var(--bad-soft); box-shadow: inset 0 0 0 1.4px var(--bad); } .ar-opts .rest { opacity: .5; }
+.ar-opts .yes .so-i { color: var(--ok); } .ar-opts .no .so-i { color: var(--bad); }
+.ar-src { margin: 14px 20px 0; min-height: 22px; text-align: center; font-size: 13.5px; color: var(--ink2); } .ar-src.hide { visibility: hidden; }
+
+/* 角色知識王：名牌 */
+.ar-tag { position: relative; margin: 30px 20px 0; padding: 54px 24px 26px; min-height: 214px; border-radius: 24px; text-align: center; background: var(--solid); box-shadow: var(--edge), var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ar-tag::before { content: ''; position: absolute; left: 50%; top: 12px; width: 52px; height: 9px; margin-left: -26px; border-radius: 5px; background: var(--wk-bg0, var(--line2)); box-shadow: inset 0 1px 2px rgba(40, 50, 70, .25); }
+.ar-tag::after { content: ''; position: absolute; left: 50%; top: -34px; width: 22px; height: 50px; margin-left: -11px; border-radius: 3px; background: linear-gradient(90deg, var(--acc-fill), color-mix(in srgb, var(--acc-fill) 70%, var(--solid)) 50%, var(--acc-fill)); }
+.ar-tag h2 { font: 700 21px/1.6 var(--serif); letter-spacing: .02em; text-wrap: balance; } .ar-tag .run { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--sel); }
+.ar-ring { position: absolute; right: 16px; top: 16px; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: radial-gradient(circle, var(--solid) 62%, transparent 64%), conic-gradient(var(--acc) calc(var(--p) * 360deg), var(--line2) 0); } .ar-ring b { font: 700 15px/1 var(--serif); font-variant-numeric: tabular-nums; }
+
+/* 世界觀：翻開的書 */
+.ar-book { position: relative; margin: 8px 20px 0; padding: 26px 26px 40px 34px; min-height: 206px; border-radius: 4px 20px 20px 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, transparent), transparent 26px), color-mix(in srgb, #F3E9D8 34%, var(--solid)); box-shadow: var(--edge), 3px 3px 0 -1px var(--solid2), 5px 5px 0 -1px var(--line2), var(--shadow); }
+.wk-night .ar-book { background: linear-gradient(90deg, rgba(0, 0, 0, .22), transparent 26px), var(--solid); }
+.ar-book small { display: block; padding-bottom: 12px; border-bottom: 1px solid var(--line2); font: 500 13.5px/1.5 var(--serif); color: var(--ink2); } .ar-book h2 { margin-top: 18px; font: 600 21px/1.7 var(--serif); }
+
+/* 意境：放映廳 */
+.ar-film { position: relative; margin: 8px 20px 0; aspect-ratio: 1.62; border-radius: 20px; overflow: hidden; background: #0B101A; display: flex; align-items: flex-end; max-width: 620px; }
+.ar-film > svg { position: absolute; inset: 9% 0; width: 100%; height: 82%; } .ar-film::after { content: ''; position: absolute; inset: 9% 0; background: linear-gradient(180deg, transparent 20%, rgba(8, 12, 20, .72)); }
+.ar-film p { position: relative; z-index: 1; width: 100%; padding: 0 22px calc(9% + 12px); font: 500 17px/1.7 var(--serif); color: #fff; text-align: center; text-wrap: pretty; }
+
+/* 剪影：燈箱 */
+.ar-light { position: relative; margin: 8px 20px 0; max-width: 460px; padding: 20px 0 16px; border-radius: 24px; text-align: center; background: radial-gradient(circle at 50% 42%, #FFFDF6, #E3EAF2 58%, #C3CEDB); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), var(--shadow); }
+.ar-light > span { display: grid; place-items: center; height: 220px; } .ar-light svg, .ar-light img { width: 210px; height: 210px; object-fit: contain; fill: #1B2433; transition: fill .4s; } .ar-light.on svg { fill: #41597C; } .ar-light .sil { filter: brightness(0); opacity: .88; }
+.ar-light small { display: block; font: 500 15px/1.5 var(--serif); color: #46546A; }
+@media (min-width: 700px) { .ar .ar-opts, .ar-tag, .ar-book, .ar-film, .ar-light, .ar-clues, .ar-guess, .ar-reveal, .ar-line, .ar-card { width: calc(100% - 40px); max-width: 560px; margin-left: auto; margin-right: auto; } }
+
+/* 猜謎：紙條 */
+.ar-clues { display: grid; gap: 10px; margin: 12px 20px 0; }
+.ar-clues li { padding: 14px 18px; border-radius: 3px; background: color-mix(in srgb, #F7F0E2 46%, var(--solid)); box-shadow: 0 1px 0 var(--line2), 0 8px 18px -14px rgba(40, 50, 70, .6); font: 500 17px/1.6 var(--serif); clip-path: polygon(0 0, 100% 0, 100% 100%, 98% 96%, 95% 100%, 92% 96%, 89% 100%, 86% 96%, 83% 100%, 0 100%); animation: ar-slip .3s var(--ease) both; }
+.wk-night .ar-clues li { background: var(--solid2); }
+.ar-clues li:nth-child(2n) { margin-left: 14px; margin-right: -6px; } .ar-clues li:nth-child(3n) { margin-left: 5px; margin-right: 4px; }
+.ar-clues li:not(.on) { background: none; box-shadow: inset 0 0 0 1px var(--line2); clip-path: none; font: 400 13.5px/1.6 var(--sans); color: var(--ink2); text-align: center; padding: 10px; margin: 0; animation: none; }
+@keyframes ar-slip { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
+.ar-guess { margin: 24px 20px 0; } .ar-guess > p { font-size: 13.5px; color: var(--ink2); margin-bottom: 8px; } .ar-guess .tips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .ar-guess .tips button { max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface); box-shadow: var(--edge); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-reveal { margin: 30px 20px 0; text-align: center; } .ar-reveal small { font-size: 14px; color: var(--ink2); } .ar-reveal h2 { margin-top: 4px; font: 700 25px/1.5 var(--serif); } .ar-reveal.yes small { color: var(--ok); font-weight: 600; }
+
+/* 年代：時間線 */
+.ar-hearts { display: flex; gap: 3px; padding-right: 10px; --i: 18px; color: var(--bad); } .ar-hearts .off { color: var(--ink3); opacity: .5; }
+.ar-card { position: sticky; top: 0; z-index: 3; margin: 4px 20px 0; padding: 14px 20px 16px; border-radius: 20px; text-align: center; background: var(--solid); box-shadow: var(--edge), var(--shadow); } .ar-card small { font-size: 12.5px; color: var(--ink2); } .ar-card h2 { font: 700 20px/1.45 var(--serif); }
+.ar-line { position: relative; margin: 14px 20px 0; padding-left: 62px; } .ar-line::before { content: ''; position: absolute; left: 50px; top: 0; bottom: 0; width: 1.5px; background: var(--line2); }
+.ar-line .it { position: relative; display: flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 14px; background: var(--surface); box-shadow: var(--edge); font-size: 15.5px; line-height: 1.4; } .ar-line .it b { position: absolute; left: -62px; width: 40px; text-align: right; font: 600 14px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.ar-line .it::before { content: ''; position: absolute; left: -15.5px; width: 9px; height: 9px; border-radius: 5px; background: var(--acc-fill); box-shadow: 0 0 0 3px var(--wk-bg0, var(--solid)); }
+.ar-line .it + .it { margin-top: 10px; } .ar-line .now { animation: ar-pop .3s var(--ease) both; } .ar-line .now.yes { box-shadow: inset 0 0 0 1.4px var(--ok); } .ar-line .now.no { box-shadow: inset 0 0 0 1.4px var(--bad); }
+@keyframes ar-pop { from { opacity: 0; transform: scale(.96); } }
+.ar-line .gap { position: relative; display: flex; align-items: center; width: 100%; height: 44px; } .ar-line .gap::before { content: ''; flex: 1; height: 0; border-top: 1.4px dashed var(--line2); order: 2; } .ar-line .gap i { order: 1; width: 26px; height: 26px; margin-right: 10px; border-radius: 13px; display: grid; place-items: center; background: var(--acc-soft); color: var(--sel); }
+
+/* 選看過的作品 */
+.ar-pick { display: flex; flex-wrap: wrap; gap: 9px; margin: 16px 20px 0; } .ar-pick button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 6px 15px; border-radius: 22px; background: var(--surface); box-shadow: var(--edge); font-size: 14.5px; } .ar-pick span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-pick [aria-pressed="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.4px var(--acc); font-weight: 600; color: var(--sel); }
+
+/* 成績單 */
+.ar-score { margin: 12px 20px 0; padding: 26px 20px 24px; text-align: center; } .ar-score .fig { display: block; } .ar-score .fig svg { margin: 0 auto; display: block; }
+.ar-score .n { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin-top: 14px; font-family: var(--serif); font-variant-numeric: tabular-nums; } .ar-score .n b { font-size: 76px; line-height: 1; font-weight: 700; } .ar-score .n i { font-size: 24px; font-style: normal; color: var(--ink2); } .ar-score .n span { font-size: 16px; color: var(--ink2); }
+.ar-new { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 600; background: var(--acc-soft); color: var(--sel); } .ar-score .nt { margin-top: 10px; font-size: 14.5px; color: var(--ink2); }
+.ar-miss { border-top: 1px solid var(--line); } .ar-miss li { padding: 12px 2px; border-bottom: 1px solid var(--line); } .ar-miss p { font-size: 13.5px; color: var(--ink2); line-height: 1.55; } .ar-miss b { font-size: 16px; } .ar-miss small { margin-left: 6px; font-size: 13px; color: var(--ink2); }
+
+/* 成分標示 */
+.ar-dna { padding: 18px; border: 2px solid var(--ink); border-radius: 6px; background: var(--solid); } .ar-dna header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; border-bottom: 7px solid var(--ink); } .ar-dna h2 { font: 700 29px/1.2 var(--serif); letter-spacing: .08em; } .ar-dna header small { font-size: 12px; color: var(--ink2); }
+.ar-dna .top { padding: 6px 0; border-bottom: 3px solid var(--ink); } .ar-dna .top div { display: flex; justify-content: space-between; font-size: 13.5px; line-height: 1.85; } .ar-dna .top dd { font-variant-numeric: tabular-nums; }
+.ar-dna .parts li { display: grid; grid-template-columns: 84px 1fr 44px; align-items: center; gap: 10px; min-height: 36px; border-bottom: 1px solid var(--line2); font-size: 15px; } .ar-dna .parts .a { min-height: 50px; font: 700 19px/1.2 var(--serif); } .ar-dna .parts i { height: 5px; background: linear-gradient(90deg, var(--acc-fill) calc(var(--v) * 100%), transparent 0); } .ar-dna .parts b { text-align: right; font-variant-numeric: tabular-nums; }
+.ar-dna .adds { padding-top: 12px; } .ar-dna h3 { font-size: 13px; font-weight: 700; } .ar-dna .adds p { margin-top: 2px; font-size: 14px; line-height: 1.7; } .ar-dna footer { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line2); font-size: 12px; color: var(--ink2); } .ar-dna footer span { font-weight: 700; margin-right: 8px; }
+
+/* 推角問卷 */
+.ar-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 4px 20px 0; } .ar-steps i { height: 3px; border-radius: 2px; background: var(--line2); } .ar-steps .on { background: var(--acc-fill); }
+.ar-two { display: grid; justify-items: center; gap: 12px; margin: 26px 20px 0; max-width: 520px; animation: ar-pop .24s var(--ease) both; } .ar-two h2 { min-height: 68px; font: 700 22px/1.55 var(--serif); text-align: center; text-wrap: balance; } .ar-two em { font: 500 14px/1 var(--serif); color: var(--ink2); }
+.ar-two button { width: 100%; min-height: 132px; padding: 18px 24px; border-radius: 24px; display: grid; place-items: center; text-align: center; font: 600 19px/1.6 var(--serif); box-shadow: var(--edge), var(--shadow); } .ar-two .a { background: linear-gradient(150deg, color-mix(in srgb, #A9BCD6 40%, var(--solid)), var(--solid) 74%); } .ar-two .b { background: linear-gradient(330deg, color-mix(in srgb, #EBCFC4 48%, var(--solid)), var(--solid) 74%); } .ar-two [aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.ar-letter { padding: 36px 28px 30px; border-radius: 4px; background: repeating-linear-gradient(transparent 0 35px, var(--line) 35px 36px) 0 118px no-repeat, var(--solid); box-shadow: var(--edge), var(--shadow); } .ar-letter small { font-size: 13px; color: var(--ink2); } .ar-letter h2 { margin-top: 4px; font: 700 27px/1.4 var(--serif); letter-spacing: .03em; } .ar-letter p { margin-top: 18px; font: 500 17px/36px var(--serif); text-align: justify; } .ar-letter ul { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; } .ar-letter li { padding: 5px 13px; border-radius: 14px; font-size: 13px; background: var(--acc-soft); color: var(--sel); }
+
+/* 百題：索引卡 */
+.ar-index { padding: 14px 20px 0; max-width: 560px; margin: 0 auto; } .ar-index article { position: relative; padding: 16px 20px 22px; border-radius: 10px; background: linear-gradient(transparent 51px, color-mix(in srgb, var(--bad) 46%, transparent) 51px 52px, transparent 52px), var(--solid); box-shadow: var(--edge), 0 7px 0 -3px var(--solid2), 0 8px 0 -3px var(--line2), var(--shadow); }
+.ar-index article.next { animation: ar-next .24s var(--ease) both; } .ar-index article.prev { animation: ar-prev .24s var(--ease) both; } @keyframes ar-next { from { opacity: 0; transform: translate3d(26px, 0, 0); } } @keyframes ar-prev { from { opacity: 0; transform: translate3d(-26px, 0, 0); } }
+.ar-index header { display: flex; justify-content: space-between; align-items: center; height: 24px; font-size: 13px; color: var(--ink2); } .ar-index header b { font: 600 17px/1 var(--latin); letter-spacing: .06em; } .ar-index h2 { margin: 30px 0 18px; min-height: 68px; font: 700 21px/1.6 var(--serif); } .ar-index nav { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; font-size: 13px; color: var(--ink2); }
+.ar-rep { padding: 26px 22px; border-radius: 8px; background: var(--solid); box-shadow: var(--edge), var(--shadow); } .ar-rep header { padding-bottom: 14px; border-bottom: 1.5px solid var(--ink); } .ar-rep h2 { font: 700 25px/1.3 var(--serif); letter-spacing: .06em; } .ar-rep header small { font-size: 12.5px; color: var(--ink2); } .ar-rep dl > div { padding: 12px 0; border-bottom: 1px solid var(--line); } .ar-rep dt { display: flex; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--ink2); } .ar-rep dt i { flex: none; min-width: 18px; font: 600 14px/1.45 var(--latin); color: var(--sel); font-style: normal; } .ar-rep dd { margin-left: 26px; font: 500 16.5px/1.6 var(--serif); overflow-wrap: anywhere; } .ar-pad + .so-list { margin-top: 20px; }
+
+/* 賓果 */
+.ar-bingo { padding: 18px 14px 14px; border-radius: 14px; background: var(--solid); box-shadow: var(--edge), var(--shadow); } .ar-bingo header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 12px; } .ar-bingo h2 { font: 700 22px/1.3 var(--serif); letter-spacing: .04em; } .ar-bingo header small { font-size: 13px; color: var(--ink2); }
+.ar-bingo .grid { display: grid; grid-template-columns: repeat(5, 1fr); border-left: 1px solid var(--line2); border-top: 1px solid var(--line2); } .ar-bingo button { position: relative; aspect-ratio: 1 / 1.12; padding: 4px; display: grid; place-items: center; text-align: center; font-size: 12.5px; line-height: 1.38; border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); overflow-wrap: anywhere; } .ar-bingo .won { background: var(--acc-soft); } .ar-bingo .free { font-family: var(--serif); font-weight: 600; }
+.ar-bingo button > span { position: relative; z-index: 1; } svg-ring { position: absolute; inset: -3px -4px; z-index: 0; display: block; pointer-events: none; } svg-ring svg { width: 100%; height: 100%; fill: none; stroke: color-mix(in srgb, var(--bad) 56%, var(--solid)); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; } svg-ring path { stroke-dasharray: 300; animation: ar-ring .36s ease-out both; } @keyframes ar-ring { from { stroke-dashoffset: 300; } }
+@media (min-width: 700px) { .ar-bingo button { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .ar *, .ar { animation: none !important; } } .wk-lite .ar * { animation: none !important; }
