@@ -100,11 +100,11 @@ export function pairs(r, plain = false) {
 export const toText = (rules) => (Array.isArray(rules) ? rules : []).filter((r) => Object.hasOwn(SEL, r?.s || '')).map((r) => '.' + r.s + ' {\n' + pairs(r, true).map(([k, v]) => '  ' + (k === 'text-decoration-line' ? 'text-decoration' : k) + ': ' + v + ';\n').join('') + '}').join('\n\n');
 
 const camel = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-export function applyCSS(root, rules, before = []) {
+export function applyCSS(root, rules, before = [], parts = SEL) {   // parts：別的頁面（個人主頁）用自己的零件對照，鍵一樣要在 SEL 裡
   for (const [el, k] of before) { el.style.removeProperty(k); const s = el.__p?.sty, v = s?.[k] ?? s?.[camel(k)]; if (v != null) el.style.setProperty(k, String(v)); }
   const done = []; if (!Array.isArray(rules)) return done;
   for (const r of rules.slice(0, MAX_RULES)) {
-    if (!r || !Object.hasOwn(SEL, r.s || '')) continue; const l = SEL[r.s][1] ? root.querySelectorAll(SEL[r.s][1]) : [root], p = pairs(r);
+    if (!r || !Object.hasOwn(parts, r.s || '')) continue; const l = parts[r.s][1] ? root.querySelectorAll(parts[r.s][1]) : [root], p = pairs(r);
     for (const el of l) for (const [k, v] of p) { el.style.setProperty(k, v); done.push([el, k]); }
   }
   return done;

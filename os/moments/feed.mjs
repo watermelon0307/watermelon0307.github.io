@@ -179,5 +179,6 @@ export async function install(inst, W, openOld) {
   inst.__moments = { open, over, D };   // 測試與其他檔案用
   // 好友（和我自己）戴著的頭像框：動態卡片上的頭像
   import('../profile/wear.mjs').then((m) => m.wearFaces(root(), 'article[data-moment] .ch > .av', (el) => D.S.rows.get(el.closest('article').dataset.moment - BASE)?.by)).catch(() => {});
+  import('../profile/homecover.mjs').then((m) => { m.moments(inst, redraw); redraw(); }).catch(() => {});   // 頂部封面和個人主頁同一張
 }
 export { gist };

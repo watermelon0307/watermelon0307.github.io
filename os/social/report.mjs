@@ -8,7 +8,7 @@ import { css } from './dom.mjs';
 import { rpc, cache } from './net.mjs';
 await css(import.meta.url, './friend.css');
 
-const WHY = ['騷擾', '詐騙', '不當內容', '兒少安全', '侵權', '其他'], WHAT = { account: '帳號', message: '訊息', moment: '動態', profile: '名片', card: '名片', list: '坑單', group: '群聊', comment: '留言', forge: '小程式' };
+const WHY = ['騷擾', '詐騙', '不當內容', '兒少安全', '侵權', '其他'], WHAT = { account: '帳號', message: '訊息', moment: '動態', profile: '名片', card: '名片', list: '坑單', group: '群聊', comment: '留言', forge: '小程式', home: '主頁', work: '作品', guest: '主頁留言' };
 const KIND = { image: '圖片', voice: '語音', video: '影片', file: '檔案', card: '卡片', activity: '活動', sticker: '貼圖' };
 const MOST = 10;
 
@@ -43,10 +43,10 @@ export function openReport(stage, { user, kind = 'account', ref, name: label, se
     v.draw(() => {
       if (done) return h('div', { key: 'done', style: { paddingTop: '56px' } }, empty({ icon: 'shield-check', title: '檢舉已送出', text: block ? '對方已加入黑名單' : '對方不會收到通知' }));
       return [
-        (label || known) && h('div.fq-who', { key: 'who' }, user && avatar(known || { id: user, nickname: label }, 48), h('span', h('b', name(label || known.nickname)), kind !== 'account' && h('small', '這則' + what))),
+        (label || known) && h('div.fq-who', { key: 'who' }, user && avatar(known || { id: user, nickname: label }, 48), h('span', h('b', name(label || known.nickname)), kind !== 'account' && h('small', (kind === 'home' ? '這個' : kind === 'work' ? '這件' : '這則') + what))),
         section('原因', { key: 'why' }, list(WHY.map((x) => row({ key: x, title: x, checked: why === x, onclick: () => { why = x; foot(); v.redraw(); } })))),
         section('補充', { key: 'note' }, area({ value: note, max: 300, rows: 3, placeholder: '選填', label: '補充說明', oninput: (t) => { note = t; } })),
-        section(null, { key: 'more', note: chat && !send ? ['將送出：原因、補充說明', kind === 'message' ? '、這則訊息' : '', mids.length ? '、所選 ' + mids.length + ' 則訊息' : '', '。'] : '將送出原因、補充說明與這則' + what + '的內容。' }, list(
+        section(null, { key: 'more', note: chat && !send ? ['將送出：原因、補充說明', kind === 'message' ? '、這則訊息' : '', mids.length ? '、所選 ' + mids.length + ' 則訊息' : '', '。'] : '將送出原因、補充說明與這' + (kind === 'home' ? '個' : kind === 'work' ? '件' : '則') + what + '的內容。' }, list(
           chat && !send && row({ key: 'm', title: '附上訊息', value: mids.length ? mids.length + ' 則' : '未附上', onclick: async () => { const x = await pickLines(stage, { user, mid, value: mids }); if (x) { mids = x; v.redraw(); } } }),
           user && switchRow({ key: 'b', title: '同時加入黑名單', sub: known ? '好友關係與聊天記錄會一併刪除' : '', on: block, onchange: (x) => { block = x; } }))),
         why === '兒少安全' && h('p.so-note', { key: 'sos', style: { padding: '0 24px' } }, '有人正處於危險時，請立即聯絡當地緊急電話。')
