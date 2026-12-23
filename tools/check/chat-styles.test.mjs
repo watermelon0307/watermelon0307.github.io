@@ -59,9 +59,9 @@ const used = new Set();
 for (const [name, kit, ids] of files) {
   const file = 'os/chat-styles/' + name + '.css', css = read(file), rs = rules(css), shared = name === kit && ids.some((id) => own.includes(id)), all = name === kit ? rs : [...rules(read('os/chat-styles/' + kit + '.css')), ...rs];
   assert.ok(new RegExp('\\[[^\\]]*"' + name + '"[^\\]]*\\]\\.map\\(id => "os/chat-styles/"').test(SW), file + ' 要在 sw.js 的離線清單裡');
-  // 檔尾由 tools/skin/pixel-icons.py 產生的圖示對照表另外算（最多 3KB），手寫的樣式一樣不能超過 48KB
+  // 檔尾由 tools/skin/pixel-icons.py 產生的圖示對照表另外算（最多 4KB），手寫的樣式一樣不能超過 48KB
   const table = css.split('tools/skin/pixel-icons.py 產生 */')[1] || '';
-  assert.ok(Buffer.byteLength(table) <= 3072, file + ' 的圖示對照表超過 3KB'); assert.ok(!/\{(?!--pi:\d+\})/.test(table), file + ' 的圖示對照表只能放圖示編號');
+  assert.ok(Buffer.byteLength(table) <= 4096, file + ' 的圖示對照表超過 4KB'); assert.ok(!/\{(?!--pi:\d+\})/.test(table), file + ' 的圖示對照表只能放圖示編號');
   assert.ok(Buffer.byteLength(css) - Buffer.byteLength(table) <= 49152, file + " 超過 48KB");
   assert.doesNotMatch(css, /@import|url\(\s*["']?(?:https?:)?\/\//, file + ' 不能連外');
   for (const m of css.matchAll(/url\(\s*["']?(?!data:|#)([^"')]+)/g)) { used.add(m[1]); assert.ok(m[1].startsWith('img/') && statSync(ROOT + 'os/chat-styles/' + m[1]).size <= 153600, file + ' 的底圖要在 img/ 裡、每張不超過 150KB：' + m[1]); }

@@ -67,7 +67,7 @@ html[data-chat-style="dialup"] svg:has(>[d^="M12 3.5a8.5 8.5 0 0 0"]){--pi:51}
 html[data-chat-style="dialup"] svg:has(>[d^="M13 2."]){--pi:52}
 html[data-chat-style="dialup"] svg:has(>[d^="M9 6l"]){--pi:53}
 html[data-chat-style="dialup"] svg:has(>[d^="M4 12.5l"]){--pi:54}
-html[data-chat-style="dialup"] :is(button,label,.cs-fi,.ic,.cs-chev,.cr-tool-ic,.xw-ic)>svg{background:var(--xs) calc(var(--pi)*100%/73) var(--xy)/7400% var(--xz) no-repeat;image-rendering:pixelated}
+html[data-chat-style="dialup"] :is(button,label,.cs-fi,.ic,.cs-chev,.cr-tool-ic,.xw-ic)>svg{background:var(--xs) calc(var(--pi)*100%/79) var(--xy)/8000% var(--xz) no-repeat;image-rendering:pixelated}
 html[data-chat-style="dialup"] :is(button,label,.cs-fi,.ic,.cs-chev,.cr-tool-ic,.xw-ic)>svg>*{opacity:calc(0 - var(--pi,-1))}
 html[data-chat-style="dialup"] :is(.cs-on,.cr-room,.cr-sheet,.tp-sheet,.xm-card,.gls){-webkit-font-smoothing:none;font-synthesis:none}
 html[data-chat-style="dialup"] :is(.cs-ib,.stkbtn,.cr-plus,.cr-send,.xp-mic,.cr-back,.cr-look,.cr-call,.cr-video)>svg{width:24px!important;height:24px!important}
@@ -136,7 +136,7 @@ html[data-chat-style="dialup"] .gls[style*="--cr-toast-top"]{border-radius:var(-
 html[data-chat-style="dialup"] :is(.yw-newmsg,.xp-stopgen,.yw-older){border-radius:var(--xr)!important;background:var(--xk)!important;color:var(--xi)!important;box-shadow:var(--xu)!important;font:14px/1 var(--xf)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-chat-style="dialup"] .yw-older{top:var(--cr-toast-top)!important}
 html[data-chat-style="dialup"] .xp-stopgen i{border-radius:0;background:currentColor;box-shadow:none}
-html[data-chat-style="dialup"] .cs-empty::before,html[data-chat-style="dialup"] .cr-room .cr-hello::before{content:"";display:block;width:64px;height:64px;margin:2px auto 10px;background:var(--xs) 1.370% var(--xy)/7400% var(--xz) no-repeat;image-rendering:pixelated}
+html[data-chat-style="dialup"] .cs-empty::before,html[data-chat-style="dialup"] .cr-room .cr-hello::before{content:"";display:block;width:64px;height:64px;margin:2px auto 10px;background:var(--xs) 1.266% var(--xy)/8000% var(--xz) no-repeat;image-rendering:pixelated}
 html[data-chat-style="dialup"] :is(.cs-time,.cs-pn small,.cs-title small){font-size:12px;color:var(--c-ink-2)}
 html[data-chat-style="dialup"] .cr-room .xz-os-lb{letter-spacing:0}
 /* 抽屜與話題面板 */
@@ -359,22 +359,30 @@ html[data-chat-style="dialup"] .cr-room .cr-inbar{gap:3px!important;padding-left
 [data-cs-pv="dialup"] .pr .in{left:0;right:0;bottom:0;height:13px;border-radius:0;background:linear-gradient(var(--cr-field),var(--cr-field)) 5px 3px/38px 7px no-repeat,var(--cr-bar);box-shadow:inset 0 1px var(--d-hi)}
 [data-cs-pv="dialup"] .pr .in::after{right:4px;top:3px;width:8px;height:7px;border-radius:0;background:var(--xk);box-shadow:inset 1px 1px var(--d-hi),inset -1px -1px var(--d-lo)}
 /* 好友、發現、我的與「＋」面板的圖示：tools/skin/pixel-icons.py 產生 */
-html[data-chat-style="dialup"] svg:has(>[d*="M14.622 17.897"]){--pi:6}
+html[data-chat-style="dialup"] svg:has(>[d*="M14.622 17.897"],>[d*="M21.174 6.812"]){--pi:6}
 html[data-chat-style="dialup"] svg:has(>[d*="M2 21a8 8 0 0 1 13.292-6"]){--pi:9}
-html[data-chat-style="dialup"] svg:has(>[d*="M21 15l-3.086-3.086"]){--pi:13}
+html[data-chat-style="dialup"] svg:has(>[d*="M18 21a8 8 0 0 0-16"]){--pi:10}
+html[data-chat-style="dialup"] svg:has(>[d*="M21 15l-3.086-3.086"],>[d*="M22 11l-1.296"]){--pi:13}
 html[data-chat-style="dialup"] svg:has(>[d*="M11.525 2.295a"]){--pi:14}
+html[data-chat-style="dialup"] svg:has(>[d*="M21 16V3a1 1"]){--pi:16}
 html[data-chat-style="dialup"] svg:has(>[d*="M3 14h3a2 2"]){--pi:17}
 html[data-chat-style="dialup"] svg:has(>[d*="M19 7V4a1 1"]){--pi:21}
 html[data-chat-style="dialup"] svg:has(>[d*="M4 3h5a1 1"]){--pi:23}
 html[data-chat-style="dialup"] svg:has(>[d*="M21 21l-4.34-4.34"],>[d*="M16 16l4 4"]){--pi:24}
 html[data-chat-style="dialup"] svg:has(>[d*="M11.017 2.814a"]){--pi:25}
-html[data-chat-style="dialup"] svg:has(>[d*="M2 9.5a5.5"]){--pi:28}
+html[data-chat-style="dialup"] svg:has(>[d*="M13.832 16.568"]){--pi:26}
+html[data-chat-style="dialup"] svg:has(>[d*="M16 13l5.223"]){--pi:27}
+html[data-chat-style="dialup"] svg:has(>[d*="M2 9.5a5.5"],>[d*="M19.414 14.414"]){--pi:28}
 html[data-chat-style="dialup"] svg:has(>[d*="M12 19v3M19 10v2"]){--pi:31}
+html[data-chat-style="dialup"] svg:has(>[d*="M12 5v16M20.001"]){--pi:33}
 html[data-chat-style="dialup"] svg:has(>[d*="M13.997 4a2 2"]){--pi:36}
-html[data-chat-style="dialup"] svg:has(>[d*="M12 6v6l4 2"]){--pi:40}
+html[data-chat-style="dialup"] svg:has(>[d*="M8 2h8a2 2"]){--pi:38}
+html[data-chat-style="dialup"] svg:has(>[d*="M12 6v6l4 2"],>[d*="M10 2L14 2"]){--pi:40}
 html[data-chat-style="dialup"] svg:has(>[d*="M12 7v14M20 11v8"]){--pi:41}
 html[data-chat-style="dialup"] svg:has(>[d*="M20 10c0 4.993"]){--pi:43}
+html[data-chat-style="dialup"] svg:has(>[d*="M12.296 3.464"],>[d*="M7 3v18M3 7.5"]){--pi:46}
 html[data-chat-style="dialup"] svg:has(>[d*="M8 2v3M16 2v3M5 3h14"]){--pi:47}
+html[data-chat-style="dialup"] svg:has(>[d*="M16 10a2 2 0 0 1-2 2H6"]){--pi:49}
 html[data-chat-style="dialup"] svg:has(>[d*="M15.914 4a1.5 1.5"]){--pi:52}
 html[data-chat-style="dialup"] svg:has(>[d*="M12.586 2.586A2 2"]){--pi:55}
 html[data-chat-style="dialup"] svg:has(>[d*="M12 8V4H8"]){--pi:56}
@@ -395,3 +403,9 @@ html[data-chat-style="dialup"] svg:has(>[d*="M6 12h9a4 4"]){--pi:70}
 html[data-chat-style="dialup"] svg:has(>[d*="M6 12h.01M12 12h.01M18 12h.01"]){--pi:71}
 html[data-chat-style="dialup"] svg:has(>[d*="M20 13c0 5-3.5 7.5"]){--pi:72}
 html[data-chat-style="dialup"] svg:has(>[d*="M4 11.2 12 4.8l8"]){--pi:73}
+html[data-chat-style="dialup"] svg:has(>[d*="M21.42 10.922"]){--pi:74}
+html[data-chat-style="dialup"] svg:has(>[d*="M13 5h8M13 12h8"]){--pi:75}
+html[data-chat-style="dialup"] svg:has(>[d*="M9 4a2 2 0 1 0 4"]){--pi:76}
+html[data-chat-style="dialup"] svg:has(>[d*="M20 9V6a2 2"]){--pi:77}
+html[data-chat-style="dialup"] svg:has(>[d*="M14.086 18.412"]){--pi:78}
+html[data-chat-style="dialup"] svg:has(>[d*="M19.07 4.93A10"]){--pi:79}
