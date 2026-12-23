@@ -84,7 +84,7 @@ export async function runTool(name, args = {}, ctx = {}) {
   if (ctx.signal?.aborted) throw new Denied('已停止');
   try {
     const before = store.lastTx, r = (await t.run(args, ctx)) || {}, out = typeof r === 'object' && !Array.isArray(r) ? r : { data: r };
-    let undoId = store.lastTx !== before ? store.lastTx : null; if (typeof out.undo === 'function') { undoId ||= store.addUndo(out.message || t.title, out.undo); delete out.undo; }
+    let undoId = store.lastTx !== before ? store.lastTx : null; if (typeof out.undo === 'function') { undoId = store.addUndo(out.message || t.title, out.undo); delete out.undo; } // 工具自己給的復原優先：分好幾步做的事，要一次全部還原
     writeLog({ ...base, args, ok: true, message: out.message || '', undoId, ms: Math.round(performance.now() - started) });
     return { ok: true, undoId, ...out };
   } catch (e) { writeLog({ ...base, args, ok: false, error: e.message, ms: Math.round(performance.now() - started) }); throw e; }

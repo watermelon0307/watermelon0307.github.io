@@ -59,8 +59,8 @@
 
 /* 選項格：圖示在上、名稱在下，選到的是起司黃外框 */
 .cz-opts { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; }
-.cz-opts > button { --ic: 22px; display: grid; justify-items: center; align-content: center; gap: 9px; min-height: 76px; padding: 12px 8px; border: 1px solid transparent; border-radius: var(--r-m); background: var(--surface-2); color: var(--ink); font-size: .875rem; font-weight: var(--w-m); line-height: 1.4; text-align: center; transition: background-color var(--t-fast), border-color var(--t-fast); } html[data-mode=dark] .cz-opts > button { background: var(--bg); }
-.cz-opts > button small { display: block; font-weight: 400; font-size: var(--fs-x); color: var(--ink-3); } @media (hover: hover) { .cz-opts > button:not(.is-on):hover { border-color: var(--line); } }
+.cz-opts > button { --ic: 22px; display: grid; justify-items: center; align-content: center; gap: 9px; min-height: 76px; padding: 12px 8px; border: 1px solid transparent; border-radius: var(--r-m); background: var(--surface-2); color: var(--ink); font-size: .875rem; font-weight: var(--w-m); line-height: 1.4; text-align: center; transition: background-color var(--t-fast), border-color var(--t-fast); } html[data-mode=dark] .cz-opts > button { background: transparent; border-color: var(--line-2); }
+.cz-opts > button small { display: block; font-weight: 400; font-size: var(--fs-x); color: var(--ink-3); } @media (hover: hover) { .cz-opts > button:not(.is-on):hover, html[data-mode=dark] .cz-opts > button:not(.is-on):hover { border-color: var(--line); } }
 .cz-opts > button.is-on, html[data-mode=dark] .cz-opts > button.is-on { background: var(--accent-soft); border-color: var(--accent-line); } .cz-opts > button:disabled { opacity: .45; }
 .cz-opts.is-row > button { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 11px; min-height: 52px; padding: 9px 14px; text-align: left; }
 

@@ -5,12 +5,14 @@
 // tasksOn(date)              { late, due, plan, doing, done }；openTasks(date) 是前四種排在一起
 // protects() gapsOn(date)    留給自己的時間、還空著的時間
 // taskBlocks(from, to)       排進日曆的待辦（plannedAt＋estimate），格式和 occurrences 一樣，event 就是那個 task
+// fromDraft(draft)          一句話解析出來的草稿（nl/ 的 Draft）→ { kind, data }，可以直接 store.create
 // 改日程用 editEvent／dropEvent／setEventStatus（會問清楚「只改這次、之後、全部」的 scope），完成待辦用 setTaskDone。
 import { store } from './store.mjs';
 import { settings } from './settings.mjs';
-import { today, localTz, ymd, addDays, nowISO, atISO, toDate } from './time.mjs';
+import { today, localTz, ymd, addDays, addMinutes, nowISO, atISO, toDate } from './time.mjs';
 import { expandAll, editSeries, removeFromSeries, nextOccurrence, occurrenceDays, taskAsEvent, taskBlock } from '../cal/recur.mjs';
 import { freeGaps, capacity } from '../cal/schedule.mjs';
+import { zonedToISO } from '../cal/tz.mjs';
 
 export const calTz = () => settings.get('cal.tz') || localTz();
 
@@ -93,6 +95,20 @@ export function setTaskDone(id, on = true, { label, ...opts } = {}) {
 }
 export const isTaskOpen = open;
 export const wasDoneOn = doneOn;
+
+// ---------- 草稿變成資料 ----------
+// 有日期的活動→日程；要做的事→待辦；「提醒我十點吃藥」也是待辦，時間到就提醒。
+// 「明天前交」是期限（due）；只說「明天買牛奶」是打算那天做（start），沒做也不算遲到。缺日期的活動先當待辦，不擅自填一天。
+export function fromDraft(d, extra = {}) {
+  const tz = d.timezone || calTz(), base = { title: d.title || '', category: d.category || 'other', priority: d.priority || 'normal', checklist: d.checklist || [], reminders: d.reminders || [] };
+  if (d.kind === 'event' && d.date) {
+    const allDay = !!d.allDay || !d.start, end = d.end || null, last = d.endDate || d.date, startAt = allDay ? d.date : zonedToISO(d.date, d.start, tz);
+    const endAt = allDay ? last : end ? zonedToISO(last, end, tz) : addMinutes(startAt, d.durationMin || settings.peek('nl.prefs', {}).defaultDuration || 60);
+    return { kind: 'event', data: { ...base, description: d.note || '', startAt, endAt, allDay, busy: allDay ? 'free' : 'busy', timezone: tz, flexibility: d.flexibility || 'fixed', recurrence: d.recurrence || null, exceptionDates: d.exceptionDates || [], location: d.location || null, url: d.url || null, participants: d.participants || [], ...extra } };
+  }
+  const remind = d.kind === 'reminder', due = d.due || (remind ? d.date : null), dueTime = d.due ? d.dueTime || null : remind ? d.start || null : null;
+  return { kind: 'task', data: { ...base, note: d.note || '', due, dueTime, start: due ? null : d.date || null, plannedAt: !due && d.date && d.start ? zonedToISO(d.date, d.start, tz) : null, estimate: d.durationMin || null, repeat: d.recurrence || null, ...(d.assignee && { assignee: d.assignee }), ...extra } };
+}
 
 // ---------- 留給自己的時間 ----------
 export const DEFAULT_PROTECT = [{ id: 'lunch', label: '吃飯、發呆', start: '12:00', end: '13:00' }, { id: 'evening', label: '自己的晚上', start: '21:00', end: '23:00' }, { id: 'sleep', label: '睡覺', start: '23:00', end: '07:30' }];

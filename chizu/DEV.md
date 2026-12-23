@@ -113,6 +113,8 @@
 
 ## 4. 引擎介面
 
+> 寫功能頁請直接看 [ENGINES.md](ENGINES.md)：實際的簽名、回傳形狀與最短範例。這一節是當初的約定，有出入時以 ENGINES.md 為準。
+
 ### `nl/index.mjs` 自然語言（離線規則，中文為主，也認英文與簡體）
 ```js
 parseSchedule(text, ctx) → { items: Draft[], questions: [{ field, text, options:[{label, value}] }], rest }
@@ -295,7 +297,9 @@ export default defineModule({
   match: (text, ctx) => null | { args, score: 0–1, ask: [{ field, text, options }] },   // 沒有模型時的離線規則：這句話是不是在叫這個工具；缺資訊就 ask，不要猜
   run: async (args, ctx) => ({ message: '給使用者看的一句結果', data: 給模型看的資料, ids: ['動到的物件'], open: '#/…' }) }
 ```
-- `run` 裡改資料要包在 `store.tx('說明', fn)`，這樣結果卡上就有「復原」；重要修改先 `snapshot(id, '芝芝修改前')`。改的不是物件（設定、檔案…）時，回傳多帶一個 `undo: () => …`，一樣會有「復原」。
+- `run` 裡改資料要包在 `store.tx('說明', fn)`，這樣結果卡上就有「復原」；重要修改先 `snapshot(id, '芝芝修改前')`。改的不是物件（設定、檔案…），或分成好幾步做時，回傳多帶一個 `undo: () => …`，一樣會有「復原」；有帶 `undo` 就只跑它，所以要把整件事都還原（物件的部分用 `store.undoStep(id)`）。
+- 想讓收件箱建議「變成我這裡的東西」（收據、名片、食譜、網頁…），在工具上加 `inbox: { label: '收據', icon: 'receipt', verb: '記一筆', match(item, text) }`。`match` 回 `{ score, args, why?, brief? }` 或 `null`：`score` 0–1，超過 0.6 才會被建議，`args` 直接交給 `run`，`why` 是一句「為什麼這樣猜」，`brief` 是套用前給人看的一行字。`item` 是收件（`content url files[] type from`），`text` 是全部文字。猜錯比猜不到更惹人厭，分數不要灌水。
+- 一句話要變成待辦或日程，用 `parseSchedule(text, nlContext())` 讀，再用 `core/agenda.mjs` 的 `fromDraft(draft)` 變成 `{ kind, data }`，直接 `store.create(kind, data)`。
 - 刪除一律是移到垃圾桶。
 - 錯誤用 `throw new Error('白話說明＋下一步')`。
 - 外部連線（`external`）的網址、對象要在 `preview` 寫清楚。

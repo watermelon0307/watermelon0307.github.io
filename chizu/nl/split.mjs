@@ -62,6 +62,11 @@ const HEADER = R`^(?:的)?(?:要做的|該做的|要處理的|預計)?(?:待辦(
 const LISTED = R`^\s*([^\s:,。]{0,8}(?:清單|要帶的(?:東西|物品)?|要買的(?:東西)?|待買|必買|必帶|行李|採買|採購|購物|買菜|買東西|補貨|備料|食材|材料|shopping list|packing list|checklist))\s*:\s*`;
 const LABEL_KIND = [['task', R`^\s*(?:待辦(?:事項)?|代辦(?:事項)?|任務|todo|to-do|task)\s?[:：]\s*`], ['reminder', R`^\s*(?:提醒|鬧鐘|reminder)\s?[:：]\s*`], ['event', R`^\s*(?:行程|日程|活動|event)\s?[:：]\s*`]];
 
+// 「另外電費也要繳」：東西放前面、動作在最後
+const OBJECT_FIRST = R`^[\u4e00-\u9fff]{1,8}?(?:也|還)?(?:要|得|需要|該)(?:去)?(?:繳|買|交|還|寄|拿|訂|修|換|洗|查|約|回|領|辦|倒|丟|餵|補|付|印|改)$`;
+// 時間後面只接一小段：帶健保卡、空腹、張老師
+const CARRY_ONLY = R`^(?:要|記得)?(?:帶|攜帶|自備)(?!小孩|孩子|狗|貓|媽|爸|他|她|我|你|團|隊|位|看|去|領|大家|朋友)[^\s]{1,10}$`, WEAR_ONLY = R`^(?:空腹|制服|便服|體育服|運動服|正式服裝|正裝|西裝|禮服|線上簽到)$`, PERSON_ONLY = R`^[\u4e00-\u9fff]{1,3}(?:老師|醫師|醫生|教練|教授|主任|經理|先生|小姐|女士|同學)$`;
+
 class Splitter {
   constructor({ text, key, plain, body }) { Object.assign(this, { text, key, plain, body, items: [], cur: null, gap: null, loose: [], context: {} }); }
 
@@ -134,9 +139,19 @@ class Splitter {
   joinMeeting(cur, w, parts, k) {
     // 「三天兩夜台南行 1/15 出發」補的是哪一天
     const p = parts[k + 1], has = cur.w, adds = has && !has.clock && !w.repeat && (w.date ? !has.date && !has.span && !has.repeat : !!w.clock);
-    if (!adds || p?.t !== 'T' || !MEETING.test(this.core(p.from, p.to))) return false;
+    if (!adds || p?.t !== 'T') return false;
+    const core = this.core(p.from, p.to), meets = MEETING.test(core);
+    // 「12/30 尾牙 18:30 晶華」：日期、名稱、時間、地方排成一行。後面又接時間的（數學九點英文十點）是另一件
+    const line = !meets && !this.gap && !this.label && parts[k + 2]?.t !== 'W', bring = line && CARRY_ONLY.test(core), wear = line && !bring && WEAR_ONLY.test(core), who = line && PERSON_ONLY.test(core) && !startsAction(core);
+    const place = line && !bring && !wear && !who && core.length <= 6 && !startsAction(core) && !EVENT_WORD.test(core) && !TASK_WORD.test(core);
+    if (!meets && !place && !bring && !wear && !who) return false;
     const joined = mergeWhen(cur.w, w, this.key);
     if (!joined) return false;
+    if (!meets) {
+      Object.assign(cur, { w: joined, last: 'when' }); p.t = 'X';
+      if (bring) cur.bring.push({ from: p.from, to: p.to }); else if (wear) cur.notes.push([p.from, p.to]); else if (who) cur.who ??= [p.from, p.to]; else cur.where ??= [p.from, p.to];
+      return true;
+    }
     Object.assign(cur, { w: joined, last: 'when' }); cur.aside.push({ from: p.from, to: p.to }); cur.notes.push([w.from, p.to]); p.t = 'X';
     return true;
   }
@@ -246,7 +261,7 @@ class Splitter {
     if (cur.last === 'bring' && !startsAction(core)) { cur.bring.push({ from: p.from, to: p.to, list: true }); return; }
     const text = s.trim();
     if (isShopping(this.plain.slice(cur.parts[0].from, cur.parts[0].to)) && !cur.w && !startsAction(core) && !EVENT_WORD.test(core)) { cur.parts[cur.parts.length - 1].to = p.to; return; }
-    if (!NOTE_START.test(text) && (startsAction(core) || (EVENT_WORD.test(core) && core.length <= 10) || !cur.w)) { this.open(); this.addText(this.cur, p); return; }
+    if (!NOTE_START.test(text) && (startsAction(core) || (this.gap.word && OBJECT_FIRST.test(core)) || (EVENT_WORD.test(core) && core.length <= 10) || !cur.w)) { this.open(); this.addText(this.cur, p); return; }
     cur.notes.push([p.from, p.to]);
   }
   // 「開會，帶筆電」「開會，準備好合約」是要帶的東西；「帶媽媽看醫生」「帶狗散步」是另一件事
