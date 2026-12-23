@@ -76,7 +76,7 @@ html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.o
 
 /* 位置與提醒的小圖示：有些排版用自己的主題色，放在使用者選的底色上會看不到，改跟字色 */
 html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-card:is(.xp-loc, .xp-remind) .xp-cart { color: inherit !important; background: rgba(128, 136, 150, .2) !important; background: color-mix(in srgb, currentColor 12%, transparent) !important; box-shadow: none !important; }
-html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-card:is(.xp-loc, .xp-remind) .xp-cic { stroke: currentColor; filter: none !important; }
+html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-card:is(.xp-loc, .xp-remind) .xp-cic { stroke: currentColor; }
 
 /* 底：有自己輪廓的造型，把氣泡原本的底收起來，改由下面這一層畫 */
 html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub, html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) :is(.xp-card, .ysg, .xp-vtx, .cr-tybub, .xp-voice:not(.vk-on)), .bsh.ob-sk .bsh-r .bsh-b { background: none !important; border: 0 !important; box-shadow: none !important; }
