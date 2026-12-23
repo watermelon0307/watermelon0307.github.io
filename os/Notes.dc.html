@@ -113,7 +113,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 
   <sc-if value="{{saveIssue.readable}}" hint-placeholder-val="{{true}}">
   <div class="layer" style="transform: {{nav.libT}}; visibility: {{nav.libV}}">
-    <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 18px 60px; box-sizing: border-box">
+    <div id="nt-library" class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 18px 60px; box-sizing: border-box">
       <div style="display: flex; align-items: center; gap: 10px">
         <a href="Home.dc.html" class="gls tap" aria-label="回主畫面" style="width: 42px; height: 42px; flex: none; border-radius: 21px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 6l-6 6 6 6"></path></svg></a>
         <span style="flex: 1"></span>
@@ -1040,8 +1040,18 @@ class Component extends DCLogic {
     this.timers.forEach(clearTimeout);
   }
   sameOwner() { return window.WOS?.isCurrentProfile?.() !== false; }
+  restoreLibrary() {
+    if (!this._resetLibrary || this._visible === false || this._leaving || this.state.scr !== 'lib') return;
+    const library = document.getElementById('nt-library');
+    // 快取中的隱藏視窗還沒有高度。等畫面回來再重設，不能提早清掉標記。
+    if (library?.clientHeight) {
+      library.scrollTop = 0;
+      this._resetLibrary = false;
+    }
+  }
   resumeNotes() {
     if (this._visible === false || this._leaving || !this.sameOwner()) return;
+    if (this._resetLibrary) requestAnimationFrame(() => this.restoreLibrary());
     if (!this.syncNotes()) return;
     if (this._refreshPhotos) { this._refreshPhotos = false; this.setState({}); }
     try {
@@ -1076,6 +1086,8 @@ class Component extends DCLogic {
     if ((s.scr === 'edit' && this.note()?.lock) || (s.scr === 'list' && s.fol === 'private')) {
       clearInterval(this._recI); clearInterval(this._plI);
       this._focusTitle = false; this._focusId = null;
+      // 私密頁面重新上鎖後回到首頁，別停在原先點進去的資料夾位置。
+      this._resetLibrary = true;
       Object.assign(patch, {
         scr: 'lib', nid: null, focus: null, slash: null, sheet: '', searchOn: false, fromSearch: false,
         deco: false, dsel: null, swipe: null, cov: null, sarg: null, rec: null, play: null, mplay: null,
@@ -1119,6 +1131,7 @@ class Component extends DCLogic {
     const patch = { db, noteIssue: '', toast: null, undo: null, nid };
     this._lsc = this._edc = this._shk = this._order = null;
     if (protectedChange) {
+      if (s.fol === 'private' || (close && this.note()?.lock)) this._resetLibrary = true;
       Object.assign(patch, { unlocked: false, lock: null, sheet: '', q: '' });
       if (s.fol === 'private') Object.assign(patch, { fol: 'all', scr: 'lib', listPage: 0 });
     }
@@ -1753,6 +1766,7 @@ class Component extends DCLogic {
   componentDidUpdate() {
     // DC 只傳入上一版 props。用實際顯示的頁碼比對，刪除末頁最後一筆時也會回到頁首。
     const s = this.state;
+    this.restoreLibrary();
     const location = s.scr === 'list' && this._lsc?.location;
     if (location && (this._turnPage || this._lastList !== location)) {
       this._lastList = location;
