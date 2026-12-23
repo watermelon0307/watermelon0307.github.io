@@ -7,6 +7,8 @@
 // 方法：
 //   configure({ sources: [id], places: [{label, lat, lon, r}] })   要採哪些、常去的地方（座標只留在這台手機）
 //   requestPermissions({ sources: [id] })                           依項目向系統要權限（健康、位置、動作、相簿、音樂、行事曆、提醒、專注）
+//   locate({ check? }) → { lat, lon }｜{ code: denied|error }        自動定位（yw-locate.js）：App 開著時拿一次大概的位置，和感知的開關無關；
+//                                                                   check＝true 只回 { state: granted|denied|prompt }，不會跳詢問
 //   drain() → { items: [{ source, value, at }] }                     App 在背景時排隊的東西，拿走就清掉
 // 事件：percept（App 在前景時直接送；網頁那邊重複收到也沒關係，核心會去重）
 //
@@ -40,6 +42,7 @@ public class PerceptPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelega
         CAPPluginMethod(name: "configure", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestPermissions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drain", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locate", returnType: CAPPluginReturnPromise),
     ]
 
     private static let queueKey = "warmth.percept.queue"
@@ -58,6 +61,7 @@ public class PerceptPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelega
         m.desiredAccuracy = kCLLocationAccuracyHundredMeters
         return m
     }()
+    private lazy var spot = SpotOnce()
     private let geocoder = CLGeocoder()
     private let motion = CMMotionActivityManager()
     private var motionOn = false
@@ -96,6 +100,16 @@ public class PerceptPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelega
             self.apply()
             self.snapshot()
             call.resolve(["ok": true, "sources": list])
+        }
+    }
+
+    /// 走系統的「使用 App 期間」權限，只問一次；內嵌網頁自己的定位會在重開 App 後再問一次。
+    /// 座標只交給網頁當場比對城市（四捨五入到約 1 公里），這裡不存。
+    @objc func locate(_ call: CAPPluginCall) {
+        let check = call.getBool("check") ?? false
+        DispatchQueue.main.async {
+            if check { call.resolve(["state": self.spot.state]); return }
+            self.spot.get { call.resolve($0) }
         }
     }
 
@@ -620,5 +634,59 @@ public class PerceptPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelega
         let added = now.all - was.all
         guard added > 0 else { return }
         emit("photos", ["added": added, "selfies": max(0, now.selfies - was.selfies), "screenshots": max(0, now.shots - was.shots)])
+    }
+}
+
+// MARK: - 自動定位：拿一次大概的位置
+
+/// 和感知用的 CLLocationManager 分開：不背景、不持續，同時間只有一個請求。只在主執行緒用。
+private final class SpotOnce: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var waiting: [([String: Any]) -> Void] = []
+
+    override init() {
+        super.init()
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.delegate = self
+    }
+
+    var state: String {
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: return "granted"
+        case .notDetermined: return "prompt"
+        default: return "denied"
+        }
+    }
+
+    func get(_ done: @escaping ([String: Any]) -> Void) {
+        waiting.append(done)
+        if waiting.count == 1 || state != "prompt" { start() }
+    }
+
+    private func start() {
+        switch state {
+        case "granted": manager.requestLocation()
+        case "prompt": manager.requestWhenInUseAuthorization()
+        default: finish(["code": "denied"])
+        }
+    }
+
+    private func finish(_ result: [String: Any]) {
+        let all = waiting
+        waiting = []
+        all.forEach { $0(result) }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        if !waiting.isEmpty && state != "prompt" { start() }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let c = locations.last?.coordinate else { return }
+        finish(["lat": (c.latitude * 100).rounded() / 100, "lon": (c.longitude * 100).rounded() / 100])
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        finish(["code": (error as? CLError)?.code == .denied ? "denied" : "error"])
     }
 }

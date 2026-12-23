@@ -42137,8 +42137,8 @@ async function tRA(e) {
   return A;
 }
 const Bq = { 0: "晴朗", 1: "大致晴朗", 2: "多雲", 3: "陰天", 45: "有霧", 48: "有霧", 51: "毛毛雨", 53: "毛毛雨", 55: "毛毛雨", 61: "小雨", 63: "下雨", 65: "大雨", 71: "小雪", 73: "下雪", 75: "大雪", 80: "陣雨", 81: "陣雨", 82: "強陣雨", 95: "雷雨", 96: "雷雨", 99: "雷雨" };
-async function iRA(e) {
-  const t = (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(e)}&count=1&language=zh&format=json`, { signal: AbortSignal.timeout(8e3) })).json()).results?.[0];
+async function iRA(e, at) {   // at：自動定位給的城市（座標只到小數一位），有它就不用再查地名
+  const t = at || (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(e)}&count=1&language=zh&format=json`, { signal: AbortSignal.timeout(8e3) })).json()).results?.[0];
   if (!t) return `找不到「${e}」這個地方`;
   const i = `https://api.open-meteo.com/v1/forecast?latitude=${t.latitude}&longitude=${t.longitude}&current=temperature_2m,apparent_temperature,weather_code,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto`, n = await (await fetch(i, { signal: AbortSignal.timeout(8e3) })).json(), s = n.current, a = n.daily, r = [`${t.name}：現在 ${Math.round(s?.temperature_2m ?? 0)}°C（體感 ${Math.round(s?.apparent_temperature ?? 0)}°C），${Bq[s?.weather_code ?? -1] ?? "天氣不明"}`];
   if (a) {
@@ -42150,7 +42150,13 @@ async function iRA(e) {
 }
 // 對方現在在哪個城市：只讀使用者開放給這位 TA 的感知，沒有就回空字串
 function ywCityNow(charId) {
-  try { return String(globalThis.YWPercept?.cityFor?.(charId) || "").trim(); } catch { return ""; }
+  try { return String(ywCityAt(charId)?.name || globalThis.YWPercept?.cityFor?.(charId) || "").trim(); } catch { return ""; }
+}
+// 自動定位的城市（yw-locate.js）：打開而且開放給這位 TA 才有；附近沒有認得的城市時不說名字，只拿來查天氣
+function ywCityAt(charId) {
+  let c = null;
+  try { c = globalThis.YWLocate?.cityFor?.(charId) || null; } catch { c = null; }
+  return c ? { name: c.vague ? "對方那裡" : c.name, latitude: c.lat, longitude: c.lon } : null;
 }
 // 聊到一半 TA 想知道細節：只列使用者開放給這位 TA、而且真的有資料的感知項目；翻了就記進感知頁的「角色查閱紀錄」
 function ywPerceptTool(A, t) {
@@ -42191,7 +42197,7 @@ async function nRA(e, A, t) {
   const wakeTools = !A.data.toolsOff && t?.type==="direct" && t.members?.[0]===A.id && globalThis.WarmthExtras?.prefs(A.id).model && ip(e,A.id)>0
     ? globalThis.WarmthExtras.nextTool(A.id,minutes=>ur(e,A.id,null,minutes)) : [];
   return A.data.toolsOff ? [] : [...wakeTools,...ywPerceptTool(A, t),...t && t.type === "direct" && ywOptOn(t, "web") && globalThis.YWWebSearch ? [{ name: "web_search", description: "上網搜尋。對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間時用；閒聊不要用。一則回覆最多查 8 次，查到夠用就停。回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]。", schema: { type: "object", properties: { query: { type: "string", description: "要搜尋的關鍵字（簡短，例如：台北 今天 天氣、某部電影 上映日期）" } }, required: ["query"] }, run: ywWebTool() }] : [], ...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京。對方沒說在哪個城市就留空，不要猜" } } }, run: async (n) => {
-    const iso = t?.settings?.noRecall === true, s = String(n.city ?? "").trim() || (iso ? "" : ywCityNow(A.id));   // 完全隔離的聊天室不拿感知到的東西
+    const iso = t?.settings?.noRecall === true, asked = String(n.city ?? "").trim(), at = asked || iso ? null : ywCityAt(A.id), s = asked || (iso ? "" : ywCityNow(A.id));   // 完全隔離的聊天室不拿感知到的東西
     if (!s && !iso) {   // 不知道城市，但對方開放了「天氣」：手機上查過的那一份就是對方那裡的
       let w = null;
       try { w = globalThis.YWPercept?.readable?.(A.id).some((x) => x.id === "weather") ? globalThis.YWPercept.look(["weather"], A.name, A.id) : null; } catch { w = null; }
@@ -42199,7 +42205,8 @@ async function nRA(e, A, t) {
     }
     if (!s) return { content: "不知道對方在哪個城市。先問一句再查，不要自己猜。", isError: true, chip: "想查天氣，但不知道你在哪個城市" };
     try {
-      return { content: await iRA(s), chip: `查了${s}的天氣` };
+      if (at) globalThis.YWPercept?.used?.("city", A.name, A.id);   // 用了開放的城市：記進角色查閱紀錄
+      return { content: await iRA(s, at), chip: `查了${at?.name === "對方那裡" ? "你那裡" : s}的天氣` };
     } catch {
       return { content: "天氣服務暫時連不上", isError: true, chip: `查${s}天氣沒成功` };
     }
@@ -49309,7 +49316,7 @@ function oGA(e, A = {}) {
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query, opt) => jFA(I, C) + RvA(I, C) + YvA(I, C) + (opt?.isolated ? "" : oyA(I, C)) + (() => {
     try {
       const sensing = opt?.isolated ? "" : globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
+      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C, opt) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
     } catch {
       return "";
     }

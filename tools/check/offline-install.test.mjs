@@ -103,6 +103,7 @@ const chatFiles=[
   ['os/chat-whisper.js'],
   ['os/chat-topics.js']
 ];
+const cityTable=['os/travel/places-cn.mjs','os/travel/geo.mjs','os/travel/places.mjs'];   // 自動定位認城市的表：用過才整組留著
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
   'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-memory-outage':[],'picker-notes-outage':[],'notebook-outage':[],
@@ -151,7 +152,7 @@ const retained={
   album:[album],settings:[settings],world:[world],combined:[notes,world,album,settings,connect,identity,life,routine,phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel],
   abandoned:[notes,album],
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
-  'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[],
+  'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[], 'locate-outage':[],
   'guest-outage':[], 'link-outage':[], 'subscription-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[], 'soul-outage':[],
   'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[],
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
@@ -210,7 +211,7 @@ const outage={
   'notes-review-outage':'os/notes/assistant.mjs','notes-model-outage':'os/shared/private-model.mjs','album-outage':'os/album-store.js',
   'world-outage':'os/context-menu.js','settings-outage':'os/skin/Settings.css',
   'privacy-outage':'os/proactive.js?v=20261217b','device-outage':'os/device-page.js',
-  'collector-outage':'yw-percept-collect.js',
+  'collector-outage':'yw-percept-collect.js','locate-outage':'yw-locate.js',
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
@@ -475,7 +476,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...courseFiles,...lessons,...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...travelFiles,...coastFiles,...streetFiles,...companyFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...caseFiles,...knowledgeFiles,...islands,...islandView,...islandScore,...sdkAssets,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...travelFiles,...coastFiles,...streetFiles,...companyFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       if(path!==pickerHelper)assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
@@ -515,7 +516,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/soul-day.js','os/soul-day.css'];
     for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
-      'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
+      'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
       'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);
       assert.ok(WARM_LIST.includes(scope+asset),asset);
@@ -930,7 +931,7 @@ async function probe(t){
   assert.equal(t.network.length,before);
   console.log('✓ only complete, current public shortcut files are available offline');
 }
-for(const [i,group] of [...chatFiles,topics,render2D,render3D].entries()){
+for(const [i,group] of [...chatFiles,topics,render2D,render3D,cityTable].entries()){
   const t=fixture('ok'), path=group[0];
   t.stores.get(i%2 || group===topics?ordinary:t.previous).set(scope+path,resource(path,'old'));
   await keepGroups(t,[group]);
