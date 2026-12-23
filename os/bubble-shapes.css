@@ -49,7 +49,7 @@
 .ob-s-star { --s-r: 16px; } /* 星星角貼 */
 .ob-s-star .g-first { --s-mt: 6px; --s-dx: ""; --s-dl: auto; --s-dr: -9px; --s-dt: -11px; --s-dw: 32px; --s-dh: 27px; --s-dz: 1; --s-dm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='81' viewBox='0 0 32 27' preserveAspectRatio='none'%3E%3Cpath d='M20.6 4.6L22.9 9.7L28.4 10.4L24.3 14.2L25.4 19.6L20.6 16.9L15.8 19.6L16.9 14.2L12.8 10.4L18.3 9.7Z' stroke='%23000' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M6 1.6C6.5 4.6 7.2 5.4 10.4 6C7.2 6.6 6.5 7.4 6 10.4C5.5 7.4 4.8 6.6 1.6 6C4.8 5.4 5.5 4.6 6 1.6Z'/%3E%3Ccircle cx='28.6' cy='24' r='1.7'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; --s-dg: var(--s-dc); }
 .ob-s-ears { --s-r: 18px; } /* 小耳朵 */
-.ob-s-ears .g-first { --s-mt: 11px; --s-dx: ""; --s-dl: clamp(4px, calc(50% - 17px), 13px); --s-dt: -11.5px; --s-dw: 34px; --s-dh: 23px; --s-dm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='69' viewBox='0 0 34 23' preserveAspectRatio='none'%3E%3Cpath d='M1 23C.2 14 1 5.4 3.6 2.2C4.8 .8 6.6 .8 8 2.2C11 5.2 13.4 9.4 14.4 14L15 23ZM33 23C33.8 14 33 5.4 30.4 2.2C29.2 .8 27.4 .8 26 2.2C23 5.2 20.6 9.4 19.6 14L19 23Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; --s-dg: radial-gradient(3.4px 6.6px at 7px 10px, var(--s-rc) 86%, #0000), radial-gradient(3.4px 6.6px at 27px 10px, var(--s-rc) 86%, #0000), linear-gradient(0deg, #0000 45%, var(--s-rc) 135%), var(--s-c); }
+.ob-s-ears .g-first { --s-mt: 11px; --s-dx: ""; --s-dl: clamp(4px, calc(50% - 17px), 13px); --s-dt: -11.5px; --s-dw: 34px; --s-dh: 23px; --s-dm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='69' viewBox='0 0 34 23' preserveAspectRatio='none'%3E%3Cpath d='M1 23C.2 14 1 5.4 3.6 2.2C4.8 .8 6.6 .8 8 2.2C11 5.2 13.4 9.4 14.4 14L15 23ZM33 23C33.8 14 33 5.4 30.4 2.2C29.2 .8 27.4 .8 26 2.2C23 5.2 20.6 9.4 19.6 14L19 23Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; --s-dg: radial-gradient(3.2px 6.4px at 7.2px 11px, var(--s-tc) 86%, #0000), radial-gradient(3.2px 6.4px at 26.8px 11px, var(--s-tc) 86%, #0000), linear-gradient(0deg, #0000 38%, var(--s-rc) 88%), var(--s-c); }
 
 .ob-sl { --s-la: .95 !important; }
 /* 描邊（沒有底色）：輪廓用很淡的字色墊出來，不然看不出是什麼造型 */
@@ -73,6 +73,10 @@ html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.o
 html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-card:is(.xf-file, .xmo-fwd) .xp-cft { translate: var(--s-pl) calc(0px - var(--s-pb, 0px)); }
 html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-vtx { padding: calc(8px + var(--s-pt, 0px)) calc(12px + var(--s-pr)) calc(8px + var(--s-pb, 0px)) calc(12px + var(--s-pl)); }
 html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-typing .cr-tybub { box-sizing: border-box; overflow: visible; height: calc(40px + var(--s-pt, 0px) + var(--s-pb, 0px)) !important; padding: var(--s-pt, 0px) calc(15px + var(--s-pr)) var(--s-pb, 0px) calc(15px + var(--s-pl)) !important; }
+
+/* 位置與提醒的小圖示：有些排版用自己的主題色，放在使用者選的底色上會看不到，改跟字色 */
+html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-card:is(.xp-loc, .xp-remind) .xp-cart { color: inherit !important; background: rgba(128, 136, 150, .2) !important; background: color-mix(in srgb, currentColor 12%, transparent) !important; box-shadow: none !important; }
+html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-card:is(.xp-loc, .xp-remind) .xp-cic { stroke: currentColor; filter: none !important; }
 
 /* 底：有自己輪廓的造型，把氣泡原本的底收起來，改由下面這一層畫 */
 html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub, html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) :is(.xp-card, .ysg, .xp-vtx, .cr-tybub, .xp-voice:not(.vk-on)), .bsh.ob-sk .bsh-r .bsh-b { background: none !important; border: 0 !important; box-shadow: none !important; }
@@ -120,7 +124,7 @@ html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.o
 .bshp-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 12px 10px; }
 .bshp-g[hidden] { display: none; }
 .bshp .bshp-c { position: relative; min-width: 0; text-align: center; }
-.bshp-s { display: flex; align-items: center; height: 100px; padding: 0 11px; border-radius: 16px; overflow: hidden; background: var(--bsh-stage, linear-gradient(180deg, #F3F6F9, #E4EAF1)); box-shadow: inset 0 0 0 1px var(--c-line, var(--wk-line, rgba(90, 110, 140, .18))); }
+.bshp-s { display: flex; align-items: center; height: 106px; padding: 0 11px; border-radius: 16px; overflow: hidden; background: var(--bsh-stage, linear-gradient(180deg, #F3F6F9, #E4EAF1)); box-shadow: inset 0 0 0 1px var(--c-line, var(--wk-line, rgba(90, 110, 140, .18))); }
 html.wk-night .bshp-s { background: var(--bsh-stage, linear-gradient(180deg, #2A3344, #1E2532)); }
 .bshp-s > .bsh { zoom: .74; gap: 12px; pointer-events: none; }
 .bshp-c b { display: block; margin-top: 6px; font-size: 12.5px; line-height: 17px; font-weight: 500; color: var(--c-ink-2, var(--wk-ink-2, #5A6780)); }

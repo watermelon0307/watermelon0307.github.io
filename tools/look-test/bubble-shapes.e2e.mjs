@@ -61,6 +61,40 @@ try {
   const code = await m.evaluate((key) => { const I = WOS.instance(), rec = I.state.look.bub[key]; I.lookSet((o) => { o.shape = 's_pixel'; o.bub = { all: rec }; return o; }, { one: true }); const c = YWLookSlots.encode(); const d = c.ok ? YWLookSlots.decode(c.code) : c; return { ok: d.ok, msg: d.msg || c.msg, bub: d.bub, quick: d.quick }; }, A.key);
   assert.ok(code.ok, code.msg); assert.equal(code.bub.b.shape, 'cloud'); assert.equal(code.bub.s.l.shape, 'cloud'); if (code.quick) assert.equal(code.quick.shape, 's_pixel');
   ok('美化碼帶得走造型');
+
+  /* ---- 別人給的碼裡塞了壞東西：校驗碼是對的，內容不是 ---- */
+  await m.evaluate(() => WOS.instance().lookSet((o) => { delete o.bub; o.shape = 'soft'; return o; }, { one: true }));
+  const evil = await m.evaluate(async (key) => {
+    // 和 look-slots.js 的 b64／hash 同一套算法，做得出「看起來完整」的壞碼
+    const hash = (s, seed) => { let a = 0x811c9dc5 ^ seed; for (let i = 0; i < s.length; i++) a = Math.imul(a ^ s.charCodeAt(i), 0x01000193); return (a >>> 0).toString(36).padStart(7, '0').slice(0, 6); };
+    const pack = (o) => { const b = btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return 'WL1:' + hash(b, 0x574c31) + ':' + b; };
+    const c = YWLookSlots.encode().code, open = (c) => JSON.parse(decodeURIComponent(escape(atob(c.split(':')[2].replace(/-/g, '+').replace(/_/g, '/')))));
+    const I = WOS.instance(), out = [], good = { th: '#FFF3DF', thInk: '#5B3320', mi: '#7CCFC4', mi2: '#7CCFC4', miInk: '#0C332F', r: 18, pad: 10, shadow: 14, tail: 'none', fill: 'solid' };
+    const same = YWLookSlots.decode(pack(open(c))).ok;
+    for (const bad of ['"><img src=x onerror=1>', 'stamp;} body{display:none', 'url(//bad.invalid/x)', 's_evil', 'evil', '__proto__', 'constructor', 'STAMP', ' stamp', ['stamp'], { a: 1 }, 7]) for (const col of ['#7CCFC4', 'red;} body{display:none', 'url(//bad.invalid/y)']) {
+      const o = open(c); o.b = { n: '<b>x', b: Object.assign({}, good, { shape: bad, mi: col, r: col === '#7CCFC4' ? 18 : '18px;}' }) }; o.q = Object.assign({}, o.q, { shape: typeof bad === 'string' ? 's_' + bad : bad }); o.x = Object.assign({}, o.x, { bubble: { shape: bad } });
+      const d = YWLookSlots.decode(pack(o)); if (!d.ok) { out.push({ ok: false }); continue; }
+      I.setState((s) => ({ look: Object.assign({}, s.look, d.quick || {}, { bub: d.bub ? { all: d.bub } : undefined }) })); await new Promise((r) => setTimeout(r, 60));
+      const all = JSON.stringify(d) + document.querySelector('.cr-room').className + [...document.querySelectorAll('style')].map((e) => e.textContent).join('') .replace(/\/\*[\s\S]*?\*\//g, '');
+      out.push({ ok: true, shape: d.bub ? String(d.bub.b.shape || '') : '', quick: String((d.quick || {}).shape || ''), leak: /bad\.invalid|onerror|body\{display:none|<img src=x|s_evil|ob-s-(?:evil|__proto__|constructor)/.test(all), shown: getComputedStyle(document.body).display !== 'none' });
+    }
+    // 不經過美化碼、直接被塞進存檔的也一樣
+    I.setState((s) => ({ look: Object.assign({}, s.look, { shape: 's_"><img src=x>', bub: { [key]: { b: { shape: 'x y' }, s: { l: { shape: 'evil;}' }, d: { shape: '__proto__' } } } } }) })); await new Promise((r) => setTimeout(r, 200));
+    return { same, out, cls: document.querySelector('.cr-room').className };
+  }, A.key);
+  assert.ok(evil.same, '測試自己做的碼要被當成完整的碼，不然等於沒測到'); assert.ok(evil.out.some((e) => e.ok), '至少要有讀得進來的'); 
+  for (const e of evil.out) if (e.ok) assert.deepEqual([e.shape, /^s_/.test(e.quick), e.leak, e.shown], ['', false, false, true], JSON.stringify(e));
+  assert.ok(!/ob-s-|[<>;"]/.test(evil.cls), evil.cls);
+  ok('壞的美化碼帶不進東西（' + evil.out.length + ' 種，' + evil.out.filter((e) => !e.ok).length + ' 種整份退回）');
+
+  /* ---- 誰說了算：這位自己的 > 角色固定主題 > 給大家的 ---- */
+  const who = async (own, all, ct) => { await m.evaluate(([key, id, own, all, ct]) => { const K = YWLook, I = WOS.instance(), mk = (shape) => { const b = K.cleanBubble({ th: '#FFF3DF', thInk: '#5B3320', mi: '#7CCFC4', mi2: '#7CCFC4', miInk: '#0C332F', r: 18, pad: 10, fill: 'solid', shape }).b; return { b, s: K.chatBub(b).s, n: 't' }; };
+      const k = YWPreferences.chat.keys.character + I.__live.charOf[key].id; if (ct) localStorage.setItem(k, ct); else localStorage.removeItem(k);
+      const bub = {}; if (own) bub[key] = mk(own); if (all) bub.all = mk(all); I.setState((s) => ({ look: Object.assign({}, s.look, { shape: 's_pixel', bub }) })); }, [A.key, '', own, all, ct]); await sleep(350); return cls(m); };
+  assert.match(await who('', '', ''), /ob-s-pixel/, '都沒設：快速美化的'); assert.match(await who('', 'cloud', ''), /ob-s-cloud/, '給大家的蓋過快速美化'); assert.match(await who('stamp', 'cloud', ''), /ob-s-stamp/, '這位自己的最大');
+  let c = await who('', 'cloud', 'letter'); assert.match(c, /ct-letter/); assert.ok(!/ob-s/.test(c), '角色固定主題：給大家的讓開 ' + c);
+  c = await who('stamp', 'cloud', 'letter'); assert.match(c, /ct-letter/); assert.match(c, /ob-s-stamp/, '特地給這位的還是照用');
+  await who('', '', ''); ok('優先順序：這位自己的、角色固定主題、給大家的');
   assert.deepEqual(r.errs, []); ok('沒有頁面錯誤');
 } finally { await r.close(); }
 process.exit(0);
