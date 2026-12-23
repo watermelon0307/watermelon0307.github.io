@@ -1,6 +1,6 @@
 /* 紫晶信箋 · 聊天排版（代號 crystal）
  * 深夜的書桌：一簇紫水晶、銀壺、乾燥花、沒寄出的信；對話是壓在上面的信箋。
- * 對方是霧紫的信箋、細白框、右上角斜切一刀；我是半透明的深色信紙。長回覆排成一頁信（os/chat-prose.js）。
+ * 對方是霧紫半透明的信箋，看得見底下的桌面、細白框、右上角斜切一刀；我是深色信紙。長回覆排成一頁信（os/chat-prose.js）。
  * 每天第一段是信頭：日期、狀態、天氣、簽名，配自己畫的郵票、郵戳和手寫的 Warmth。
  * 頂端的名字在發光的膠囊裡；送出鍵是紫色火漆；頭像切成六角。圖都是自己用 Blender 做的。
  */
@@ -22,7 +22,7 @@ html[data-chat-style="crystal"], html [data-cs-pv="crystal"] {
   --c-ring:linear-gradient(#5F449F,#5F449F);
   --cr-bg:#E8E3F0;--cr-top:#E8E3F0;--cr-bar:#F1EDF7;--cr-line:rgba(74,50,122,.28);
   --cr-ink:#2A1D44;--cr-ink-3:#54446F;
-  --cr-their:rgba(255,255,255,.9);--cr-their-c:#FCFBFE;--cr-their-ink:#2B1E46;--cr-their-sh:inset 0 0 0 1px rgba(95,68,159,.4);
+  --cr-their:rgba(255,255,255,.86);--cr-their-c:#FCFBFE;--cr-their-ink:#2B1E46;--cr-their-sh:inset 0 0 0 1px rgba(95,68,159,.4);
   --cr-mine:linear-gradient(168deg,#7259B4,#5A4099);--cr-mine-c:#654BA6;--cr-mine-ink:#FFF;--cr-mine-sh:inset 0 0 0 1px rgba(255,255,255,.55);
   --cr-chip:#F6F3FA;--cr-chip-ink:#3F2C68;--cr-quote:rgba(95,68,159,.1);--cr-field:#FBFAFD;
   --cr-send:#6B3B97;--cr-send-ink:#FFF;--cr-tick:#54446F;--cr-read:#6B3B97;--cr-dim:#EDE8F4;
@@ -47,14 +47,14 @@ html.wk-night[data-chat-style="crystal"], html.wk-night [data-cs-pv="crystal"] {
   --c-btn:#C9B4F6;--c-btn-ink:#1B1030;--c-ring:linear-gradient(#C9B4F6,#C9B4F6);
   --cr-bg:#0B0711;--cr-top:#0B0711;--cr-bar:#1A1127;--cr-line:rgba(226,212,250,.26);
   --cr-ink:#F3EEFA;--cr-ink-3:#CBC0DE;
-  --cr-their:linear-gradient(168deg,rgba(116,92,186,.95),rgba(80,57,146,.95) 62%,rgba(66,45,126,.95));--cr-their-c:#5A419E;--cr-their-ink:#FAF7FF;--cr-their-sh:inset 0 0 0 1px rgba(240,232,255,.5);
+  --cr-their:linear-gradient(168deg,rgba(116,92,186,.84),rgba(80,57,146,.8) 62%,rgba(66,45,126,.84));--cr-their-c:#5A419E;--cr-their-ink:#FAF7FF;--cr-their-sh:inset 0 0 0 1px rgba(240,232,255,.5);
   --cr-mine:rgba(26,17,40,.93);--cr-mine-c:#1C1329;--cr-mine-ink:#EADFFB;--cr-mine-sh:inset 0 0 0 1px rgba(206,186,244,.4);
   --cr-chip:#1A1127;--cr-chip-ink:#E4DAF6;--cr-quote:rgba(255,255,255,.12);--cr-field:#120B1C;
   --cr-send:#8E57B8;--cr-tick:#CBC0DE;--cr-read:#E3B0EA;--cr-dim:#120B1C;
   --cr-name:#CBC0DE;--cr-name-me:#F3EEFA;--cr-im-their:#E2D7F8;--cr-im-mine:#AB9EC4;
   --x-img:url("img/crystal-night-p.webp");--x-veil:linear-gradient(rgba(11,7,17,.35),rgba(11,7,17,0) 34%,rgba(11,7,17,.28));--x-lveil:linear-gradient(rgba(11,7,17,.42),rgba(11,7,17,.8) 330px,#0B0711 660px);
   --x-hair:rgba(226,212,250,.36);--x-hair2:rgba(226,212,250,.17);--x-row:rgba(30,20,46,.86);--x-un:linear-gradient(170deg,rgba(94,72,160,.95),rgba(58,40,108,.95));
-  --x-head:linear-gradient(150deg,rgba(98,58,176,.96),rgba(62,34,124,.96) 58%,rgba(84,48,150,.96));--x-head-ink:#FBF8FF;--x-head-2:#E2D7F8;
+  --x-head:linear-gradient(150deg,rgba(98,58,176,.86),rgba(62,34,124,.8) 58%,rgba(84,48,150,.84));--x-head-ink:#FBF8FF;--x-head-2:#E2D7F8;
   --x-q:#FFE0FA;--x-b:rgba(20,10,40,.42);--x-bl:#DCC8FF;--x-a:#E9DFFF;--x-n:#E2D7F8;--x-cap:#2B1950;--x-cap-ink:#FFF;--x-glow:inset 0 0 14px rgba(196,164,255,.55),0 0 20px rgba(178,142,255,.6);
   --x-mq:#F3BDEB;--x-mb:rgba(178,142,255,.2);--x-ma:#CDBBEF;
   --x-ornt:#D9CBF7;--x-ornm:#A58FD6;--x-stamp:url("img/crystal-stamp-n.svg");--x-write:#EFE4FF;
@@ -179,8 +179,7 @@ html[data-chat-style="crystal"] .cr-room .stkbtn svg{width:21px;height:21px;stro
 html[data-chat-style="crystal"] .cr-room .stkbtn[aria-pressed="true"]{color:var(--c-acc)!important}
 html[data-chat-style="crystal"] :is(.yw-newmsg,.xp-stopgen,.yw-older){font-family:var(--c-sans)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-chat-style="crystal"] .xp-stopgen i{background:var(--cr-ink);box-shadow:none}
-html[data-chat-style="crystal"] .cr-room .cr-reply{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html[data-chat-style="crystal"] .cr-room .cr-inbar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-chat-style="crystal"] .cr-room :is(.cr-reply,.cr-inbar){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-chat-style="crystal"] .cr-tool-ic svg{stroke-width:1.4}
 /* 長文佔滿一欄；唸出來的鈕放到信的右下角 */
 html[data-chat-style="crystal"] .cr-room .cr-row:has(.cp-long){max-width:100%!important;width:100%}
