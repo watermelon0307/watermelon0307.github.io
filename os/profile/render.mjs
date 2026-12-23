@@ -85,7 +85,7 @@ export function renderCard(card, o = {}) {
   if (o.onfield && !thumb) body.addEventListener('click', (e) => { const k = e.target.closest('[data-k]')?.dataset.k; e.preventDefault(); e.stopPropagation(); if (k) o.onfield(k); }, true);
   // 照 360×480 畫的封面：寬度變了就整張放大
   if (!thumb) new ResizeObserver(() => { const w = body.clientWidth; if (w) body.style.setProperty('--fk', w / 360); }).observe(body);
-  st.draw = () => {
+  const work = () => {
     const c = st.card, key = themeKey(c), T = mods.get(key), free = isFree(c), extra = needExtra(c);
     if (!T || (free && !FREE) || (extra && !EXTRA)) { body.className = 'pc pc-blank'; paint(body, h('b', { 'data-no-hans': '' }, nameOn(c))); if (!st.asked) { st.asked = true; Promise.all([loadTheme(key), free && loadFree(), extra && loadExtra()]).then(() => { st.asked = false; st.draw(); }, () => { st.asked = false; }); } return; }
     const acc = okHex(c.look?.accent) ? c.look.accent : T.accent;
@@ -96,6 +96,8 @@ export function renderCard(card, o = {}) {
     paint(body, h('div.pc-cover', { key: free ? 'free' : 'cover' }, free || T.fixed ? h('div.pc-fix', { key: 'fix' }, cover) : cover, kit?.over), thumb ? null : h('div.pc-in', { key: 'in' }, kit?.music, out.inside, kit?.qr));
     st.css = applyCSS(body, c.look?.css, st.css);
   };
+  // 內容怪到封面畫不出來：只放名字，不連累一起列出來的其他名片
+  st.draw = () => { try { work(); } catch (e) { console.warn('[card]', e); body.className = 'pc pc-blank'; paint(body, h('b', { 'data-no-hans': '' }, nameOn(st.card))); } };
   st.draw();
   Object.assign(root, {
     update(next) { if (next) st.card = next; st.draw(); return root; },

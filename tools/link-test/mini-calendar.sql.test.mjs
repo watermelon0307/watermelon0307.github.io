@@ -80,13 +80,14 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
 
   // ---------- 格式 ----------
   const bad = async (item, has = '') => fails(a.event(ab, item), 'LINK_BAD', has)
+  const mar = (d) => new Date().getUTCFullYear() + 1 + '-03-' + d   // 明年三月上旬：紐約還沒換日光節約，日子也不會過期
   await bad({ title: '', due: iso(T) }); await bad({ title: 'x' }, '時間'); await bad({ title: 'x', due: iso(T), data: { end: iso(T - HOUR) } }, '時間'); await bad({ title: 'x', due: iso(T), data: { end: '明天' } }, '時間')
-  await bad({ title: 'x', due: iso(T), state: 'done' }); await bad({ title: 'x', data: { allDay: true, start: '2027-02-30' } }, '時間'); await bad({ title: 'x', data: { allDay: true, start: '2027-03-05', end: '2027-03-01' } }, '時間')
-  e = await a.event(ab, { title: '露營', due: iso(T), data: { allDay: true, start: '2027-03-05', end: '2027-03-07', tz: 'America/New_York', repeat: 'week', stop: '不是日期', cap: 5, who: [z.id], remind: 999999, place: '  湖邊\n營地  ', skip: ['2027-03-12', 'x', '2027-03-12'] } })
-  assert.equal(new Date(e.due).toISOString(), '2027-03-05T05:00:00.000Z', '整天＝活動當地的那一天')
-  assert.deepEqual(e.data, { allDay: true, start: '2027-03-05', end: '2027-03-07', tz: 'America/New_York', repeat: 'week', skip: ['2027-03-12'], place: '湖邊 營地' }, '看不懂的欄位拿掉；私聊沒有名額')
+  await bad({ title: 'x', due: iso(T), state: 'done' }); await bad({ title: 'x', data: { allDay: true, start: '2027-02-30' } }, '時間'); await bad({ title: 'x', data: { allDay: true, start: mar('05'), end: mar('01') } }, '時間')
+  e = await a.event(ab, { title: '露營', due: iso(T), data: { allDay: true, start: mar('05'), end: mar('07'), tz: 'America/New_York', repeat: 'week', stop: '不是日期', cap: 5, who: [z.id], remind: 999999, place: '  湖邊\n營地  ', skip: [mar('12'), 'x', mar('12')] } })
+  assert.equal(new Date(e.due).toISOString(), mar('05T05:00:00.000Z'), '整天＝活動當地的那一天')
+  assert.deepEqual(e.data, { allDay: true, start: mar('05'), end: mar('07'), tz: 'America/New_York', repeat: 'week', skip: [mar('12')], place: '湖邊 營地' }, '看不懂的欄位拿掉；私聊沒有名額')
   await fails(a.join(e.id, 'perhaps'), 'LINK_BAD'); await fails(a.join(e.id, 'alt', { t: '明天' }), 'LINK_BAD')
-  assert.deepEqual(said(await a.join(e.id, 'yes', { r: 30, not: ['2027-03-19', 'x'], junk: 1 }), a), { s: 'yes', r: 30, not: ['2027-03-19'] })
+  assert.deepEqual(said(await a.join(e.id, 'yes', { r: 30, not: [mar('19'), 'x'], junk: 1 }), a), { s: 'yes', r: 30, not: [mar('19')] })
   await fails(z.event(ab, { title: 'x', due: iso(T) }), 'LINK_FORBIDDEN'); await fails(z.join(e.id, 'yes'), 'LINK_FORBIDDEN')
   ok('時間、名額、提醒的格式都由伺服器檢查')
 
