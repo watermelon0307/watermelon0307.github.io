@@ -1,6 +1,6 @@
 // 播放頁：左邊看、右邊寫。手機上下排，播放器黏在上面。
 import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
-import { Btn, EditText, Empty, Page, Seg, TagField, cx, pickFiles, removeObject, sheet, toast } from '../../core/ui.mjs';
+import { Btn, EditText, Empty, Field, Icon, Input, Page, Seg, TagField, cx, pickFiles, removeObject, sheet, toast } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
@@ -10,14 +10,15 @@ import { hasFile, patch, relink, setQuiet } from './data.mjs';
 import { clock } from './logic.mjs';
 import { Bar, Controls, Cover, Ends, LoopChip, Stage, showKeys, useKeys, useMedia } from './player.mjs';
 import { closeVoice } from './deck.mjs';
+import { aboutGroup, albumUrl, groupOf, keyOf, nextOf, skip } from './albums.mjs';
 import Transcript from './transcript.mjs';
 import Notes, { setNote, shoot } from './notes.mjs';
 import Chapters from './chapters.mjs';
 import Digest from './digest.mjs';
 import Typing, { Listening } from './typing.mjs';
 
-const TABS = [
-  { v: 'text', label: '逐字稿' },
+const TABS = (o) => [
+  { v: 'text', label: o.album ? '歌詞' : '逐字稿' },
   { v: 'chapters', label: '章節' },
   { v: 'notes', label: '筆記' },
   { v: 'digest', label: '重點' }
@@ -94,7 +95,13 @@ function Inside({ o, query, pane }) {
       toast(e.message, { tone: 'bad', ms: 6000 });
     }
   };
+  const key = keyOf(o),
+    turn = m.sound && [
+      nextOf(o, -1) && { label: '上一個', icon: 'skip-back', run: () => skip(-1) },
+      nextOf(o) && { label: '下一個', icon: 'skip-forward', run: () => skip(1) }
+    ];
   const more = () => [
+    key && { label: o.show ? '這個節目' : '這張專輯', icon: 'library', run: () => pane.go(albumUrl(key)) },
     { label: '字幕', icon: 'captions', run: () => pane.go('#/subtitles/' + o.id) },
     hasFile(o) && {
       label: o.mediaType === 'audio' ? '剪一段、降噪…' : '剪一段、轉 GIF、取出聲音…',
@@ -148,8 +155,8 @@ function Inside({ o, query, pane }) {
                 ? html`<${Notes} o=${o} deck=${deck} api=${notes} />`
                 : html`<${Digest} o=${o} deck=${deck} onText=${() => pick('text')} />`;
   return html`<${Page} class=${cx('mda-room', one && 'is-one')} wide flush back title=${html`<${EditText} tag="h1" value=${o.title} placeholder="未命名" onSave=${(title) => patch(o.id, { title: title || '未命名' }, '改名字')} />`} more=${more}>
-    <div class=${cx('mda-two', one && 'is-one')} ref=${box}><section class=${cx('mda-l', m.sound && 'is-sound')} aria-label="播放器"><div class="mda-screen"><${Stage} o=${o} m=${m} caps=${made ? null : caps} onRelink=${again} />${!m.gone && html`${one ? html`<${Ends} deck=${deck} total=${o.duration}>${bar}</${Ends}>` : bar}${(!made || deck.knows) && html`<${Controls} o=${o} deck=${deck} hasCaps=${!made && caps.all > 0} capsOn=${capsOn} onCaps=${flip} onShot=${shot} />`}`}</div><${LoopChip} deck=${deck} />${made && caps.items.length > 0 && html`<${Line} deck=${deck} items=${caps.items} />`}${!one && html`<${Below} o=${o} pane=${pane} />`}</section>
-      <section class="mda-r" aria-label="文字與筆記"><div class="mda-tabs"><${Seg} block value=${tab} onChange=${pick} label="右邊看什麼" options=${TABS} /></div>${panel}${one && tab === 'digest' && html`<${Below} o=${o} pane=${pane} />`}</section></div></${Page}>`;
+    <div class=${cx('mda-two', one && 'is-one')} ref=${box}><section class=${cx('mda-l', m.sound && 'is-sound')} aria-label="播放器"><div class="mda-screen"><${Stage} o=${o} m=${m} caps=${made ? null : caps} onRelink=${again} />${!m.gone && html`${one ? html`<${Ends} deck=${deck} total=${o.duration}>${bar}</${Ends}>` : bar}${(!made || deck.knows) && html`<${Controls} o=${o} deck=${deck} hasCaps=${!made && caps.all > 0} capsOn=${capsOn} onCaps=${flip} onShot=${shot} extra=${turn ? turn.filter(Boolean) : []} />`}`}</div><${LoopChip} deck=${deck} />${made && caps.items.length > 0 && html`<${Line} deck=${deck} items=${caps.items} />`}${!one && html`<${Below} o=${o} pane=${pane} />`}</section>
+      <section class="mda-r" aria-label="文字與筆記"><div class="mda-tabs"><${Seg} block value=${tab} onChange=${pick} label="右邊看什麼" options=${TABS(o)} /></div>${panel}${one && tab === 'digest' && html`<${Below} o=${o} pane=${pane} />`}</section></div></${Page}>`;
 }
 /** 官方播放器上面不能疊東西，字幕放在下面一行 */
 function Line({ deck, items }) {
@@ -172,14 +179,20 @@ function Below({ o, pane }) {
       clearTimeout(t);
     };
   }, [o.id, o.transcript?.length]);
-  return html`<div class="mda-below">${(o.author || o.site || o.note || o.tags?.length > 0) && html`<div class="mda-info">${(o.author || o.site) && html`<small>${[o.author, o.site].filter(Boolean).join('・')}</small>`}${o.note && html`<p>${o.note}</p>`}${o.tags?.length > 0 && html`<small>${o.tags.map((t) => '#' + t).join('　')}</small>`}</div>`}${near.length > 0 && html`<h3>講到類似的事</h3><div class="mda-near">${near.map(({ object: x, why, t }) => html`<button key=${x.id} type="button" onClick=${() => pane.go(`#/media/${x.id}${t ? `?t=${Math.floor(t)}` : ''}`)}><${Cover} o=${x} /><span><b>${x.title}</b><small>${why}${t ? `，${clock(t)}` : ''}</small></span></button>`)}</div>`}</div>`;
+  const key = keyOf(o),
+    group = groupOf(key),
+    g = group.length > 1 && aboutGroup(key, group);
+  return html`<div class="mda-below">${g && html`<a class="mda-of" href=${albumUrl(key)}><${Icon} n="library" /><span>${g.title}</span><small>${g.show ? `${group.length} 集` : `第 ${group.findIndex((x) => x.id === o.id) + 1} 首，共 ${group.length} 首`}</small><${Icon} n="chevron-right" /></a>`}${(o.author || o.site || o.note || o.tags?.length > 0) && html`<div class="mda-info">${(o.author || o.site) && html`<small>${[o.author, o.site].filter(Boolean).join('・')}</small>`}${o.note && html`<p>${o.note}</p>`}${o.tags?.length > 0 && html`<small>${o.tags.map((t) => '#' + t).join('　')}</small>`}</div>`}${near.length > 0 && html`<h3>講到類似的事</h3><div class="mda-near">${near.map(({ object: x, why, t }) => html`<button key=${x.id} type="button" onClick=${() => pane.go(`#/media/${x.id}${t ? `?t=${Math.floor(t)}` : ''}`)}><${Cover} o=${x} /><span><b>${x.title}</b><small>${why}${t ? `，${clock(t)}` : ''}</small></span></button>`)}</div>`}</div>`;
 }
 function about(id) {
   sheet(() => html`<${About} id=${id} />`, { title: '說明與標籤', size: 'm' });
 }
 function About({ id }) {
-  const o = store.get(id);
-  return html`<div class="mda-form"><div class="cz-field"><textarea class="mda-note" value=${o.note || ''} placeholder="這段影音是什麼、從哪裡來" aria-label="說明" onInput=${(e) => setNote(o, e.currentTarget.value)} /></div><${TagField} value=${o.tags || []} onChange=${(tags) => patch(id, { tags }, '改標籤')} /><dl class="mda-facts">${[
+  const o = store.get(id),
+    song = o.mediaType === 'audio' && !o.site,
+    field = (k, label, more) =>
+      html`<${Field} label=${label}><${Input} value=${String(o[k] || '')} onInput=${(v) => patch(id, { [k]: more ? +v || null : v }, '改資料', { merge: k + id })} aria-label=${label} ...${more} /></${Field}>`;
+  return html`<div class="mda-form">${song && html`<div class="mda-song">${field('author', o.show ? '節目' : '演出者')}${!o.show && field('album', '專輯')}${!o.show && field('track', '第幾首', { inputmode: 'numeric' })}</div>`}<div class="cz-field"><textarea class="mda-note" value=${o.note || ''} placeholder="這段影音是什麼、從哪裡來" aria-label="說明" onInput=${(e) => setNote(o, e.currentTarget.value)} /></div><${TagField} value=${o.tags || []} onChange=${(tags) => patch(id, { tags }, '改標籤')} /><dl class="mda-facts">${[
     ['長度', o.duration ? clock(o.duration) : ''],
     ['畫面', o.w ? `${o.w} × ${o.h}` : ''],
     ['格式', (o.codecs || []).join('、')],

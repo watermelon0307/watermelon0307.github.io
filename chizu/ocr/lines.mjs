@@ -15,9 +15,9 @@ export function noiseOf(img) {
 }
 
 /** 把圖變成白紙黑字。回傳 { img（灰階）, bin（字的點）, noise } */
-export function clean(gray, { radius, noise = noiseOf(gray) } = {}) {
+export function clean(gray, { radius, noise = noiseOf(gray), sign = 0 } = {}) {
   const src = noise >= 3 ? blur(gray, noise >= 9 ? 2 : 1) : gray, r = radius || clamp(Math.max(gray.w, gray.h) / 24, 18, 60);
-  const img = flatten(src, { radius: r, floor: clamp(noise * 5, 44, 96) });
+  const img = flatten(src, { radius: r, floor: clamp(noise * 5, 44, 96), sign });
   return { img, bin: inkOf(img, 138), noise, radius: r };
 }
 
@@ -26,9 +26,11 @@ function inky(b, W, H, dust, unit) {
   if (b.n < dust || (b.w < 2 && b.h < 2)) return false; const big = Math.max(b.w, b.h), fill = b.n / (b.w * b.h);
   if (b.h > H * 0.34 || b.w > W * 0.5) return false; if (big > 90 && fill < 0.06) return false; if (b.w > 60 && b.h > 60 && fill > 0.82) return false; if (b.w > b.h * 14 || b.h > b.w * 14) return false;
   if (!unit) return true; const thick = (2 * b.n) / b.e;
-  if (big > unit * 1.15 && thick > big * 0.21 && Math.min(b.w, b.h) > unit * 0.5) return false;
-  return !(b.h > unit * 2.2 && b.w < b.h * 0.35) && !(b.w > unit * 3 && b.h < unit * 0.3);
+  if (big > unit * 1.15 && thick > big * 0.27 && Math.min(b.w, b.h) > unit * 0.5) return false; if (b.w > b.h * 2.2 && fill > 0.82 && b.h > unit * 0.5) return false;
+  return !ruled(b, unit) && !(b.h > unit * 2.2 && b.w < b.h * 0.35);
 }
+// 表格線、底線斷掉剩下的一小截
+const ruled = (b, unit) => (b.w > unit * 1.3 && b.h < unit * 0.2) || (b.w > unit * 3 && b.h < unit * 0.3) || (b.h > unit * 1.5 && b.w < b.h * 0.2);
 // 框（儲存格、按鈕、照片邊）：比字大、中間空空的，裡面還有別的筆畫
 function dropFrames(list, unit) {
   const big = list.filter((b) => (b.w > unit * 1.5 || b.h > unit * 1.5) && b.n < b.w * b.h * 0.3); if (!big.length) return list;
@@ -62,7 +64,7 @@ const inkHeight = (r) => { const hs = r.parts.map(bulk).sort((a, b) => b - a); r
 // 這一行像不像字：只有一小塊、整塊實心、比字小太多的都不是
 function wordy(r, unit) {
   const n = r.parts.length, ink = r.parts.reduce((s, p) => s + p.n, 0), fill = ink / (r.w * r.h); r.em = Math.max(inkHeight(r), 4);
-  if (r.em < 5 || (n < 4 && r.em < unit * 0.42)) return false; if (n === 1 && (fill > 0.7 || r.w < unit * 0.25) && r.w < unit * 0.6) return false; if (fill > 0.8 && r.h > unit * 0.4) return false; return !(n <= 2 && r.h < unit * 0.3 && r.w < unit * 0.6);
+  if (r.em < 5 || (n < 4 && r.em < unit * 0.42)) return false; if (n < 3 && r.w < r.h * 0.2) return false; if (n === 1 && (fill > 0.7 || r.w < unit * 0.25) && r.w < unit * 0.6) return false; if (fill > 0.8 && r.h > unit * 0.4) return false; return !(n <= 2 && r.h < unit * 0.3 && r.w < unit * 0.6);
 }
 
 /** 一行裡隔很開的幾段（表格、收據）排成同一列 → [{ y, h, em, segs:[…] }] */
@@ -126,20 +128,35 @@ function paintOf(list, c) { const out = blank(c.bin.w, c.bin.h); for (const b of
 export function pageRows(lay) {
   const pick = (list) => rowsOf(list).filter((r) => wordy(r, lay.unit)), hit = (a, b) => over(a.x, right(a), b.x, right(b)) > Math.min(a.w, b.w) * 0.4 && over(a.y, low(a), b.y, low(b)) > Math.min(a.h, b.h) * 0.4; let rows = pick(lay.list);
   // 特別大的標題第一次會漏掉或只剩碎片：用看得遠的那一份補上
-  if (lay.big) for (const t of pick(strokes(lay.big, lay.src, lay.unit * 2.4)).filter((r) => r.em > lay.unit * 1.9 && r.parts.length > 1)) { const hits = rows.filter((r) => hit(r, t)); if (hits.every((r) => r.em < t.em * 0.6)) rows = [...rows.filter((r) => !hits.includes(r)), t]; }
+  if (lay.big) for (const t of pick(strokes(lay.big, lay.src, lay.unit * 2.4)).filter((r) => r.em > lay.unit * 1.9 && r.parts.length > 1)) { const hits = rows.filter((r) => hit(r, t)); if (hits.every((r) => r.em < t.em * 0.6 && (r.parts.length < 3 || r.em < lay.unit * 0.6))) rows = [...rows.filter((r) => !hits.includes(r)), t]; }
   return readingOrder(rows);
 }
 
-/** 一列 → 一張剛好的橫條（隔很開的幾段靠近一點，才有上下文）。spans 用來把辨識出來的位置換算回去 */
-export function stripOf(row, lay, { height = 46 } = {}) {
-  const em = row.em, pad = Math.max(2, Math.round(em * 0.16)), gap = Math.round(em * 1.1), spans = [], cuts = [], runs = [], x0 = row.x - pad, y0 = row.y - pad, h = row.h + pad * 2, z = height / h;
-  const sheet = local(row, lay, pad);                                                // 底色照這一行的字高重算一次：小按鈕、表頭、大標題都會變乾淨
-  for (const s of row.segs) { const r = runs.at(-1); if (r && s.x - r.to < em * 2.3) r.to = right(s); else runs.push({ from: s.x, to: right(s) }); }
-  let W = 0; runs.forEach((s, i) => { if (i) W += gap; const to = s.to - x0 + (i === runs.length - 1 ? tail(sheet, s.to - x0, pad, row.h, em) : 0), im = crop(sheet, s.from - x0 - pad, 0, to - (s.from - x0) + pad * 2, h); cuts.push([im, W]); spans.push({ from: W * z, to: (W + im.w) * z, x: s.from - pad }); W += im.w; });
-  const strip = blank(W, h, 255); for (const [im, at] of cuts) for (let r = 0; r < h; r++) strip.data.set(im.data.subarray(r * im.w, (r + 1) * im.w), r * W + at);
-  return { img: resize(strip, Math.max(8, W * z), height), z, spans, y: y0 };
+const high = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length * 0.72)] : 0; };
+// 底色照這一行的字高重算一次，再把外框收準：小按鈕、表頭、大標題都會變乾淨，被旁邊吃掉的字也找得回來
+function refine(row, lay, sign = 0) {
+  const tall = high(row.segs.flatMap((s) => s.parts).map(bulk).filter((h) => h > Math.min(row.em, lay.unit * 1.2) * 0.35)) || row.em, m = Math.ceil(tall * 1.3), ox = row.x - m, oy = row.y - m, img = crop(lay.src, ox, oy, row.w + m * 2, row.h + m * 2, lay.tone);
+  const c = clean(img, { radius: clamp(tall * 1.1, 8, 260), noise: lay.noise, sign }), dust = lay.noise >= 3 ? 7 : 3, mid = row.y + row.h / 2 - oy; let all = blobsOf(c.bin); if (eraseRules(c.img, c.bin, { long: tall * 2.4, thick: Math.max(3, tall / 5) })) all = blobsOf(c.bin);
+  const dash = (b) => b.w > tall * 1.3 && b.w < tall * 3.2 && b.h < tall * 0.2 && Math.abs(b.y + b.h / 2 - mid) < row.h * 0.22, dashes = all.filter(dash);          // 破折號留著，表格線擦掉
+  for (const b of all) if (ruled(b, tall) && !dash(b)) wipe(c.img, b);
+  const parts = dropFrames(all.filter((b) => inky(b, 1e6, 1e6, dust, tall)), tall), segs = rowsOf(parts).filter((r) => wordy(r, tall) && r.y < mid && low(r) > mid), { up, down } = c.img, mixed = !sign && up > 0 && down > 0 && Math.min(up, down) > Math.max(up, down) * 0.3;
+  if (!segs.length && inked(c.img, m, m + row.w, m, m + row.h) < tall * tall * 0.25) return null;
+  if (!segs.length) return { row: { ...row, x: m, y: m, segs: row.segs.map((s) => ({ ...s, x: s.x - ox, y: s.y - oy })) }, sheet: c.img, ox, oy, mixed };
+  for (const b of dashes) if (segs.some((q) => right(q) < b.x + 2) && segs.some((q) => q.x > right(b) - 2)) segs.push({ ...b, em: tall, parts: [b] });
+  // 重算後兩端少了字（花的底、描邊的字）就照原來的寬度，只收上下
+  const x0 = row.x - ox, x1 = x0 + row.w, left = Math.min(...segs.map((s) => s.x)), end = Math.max(...segs.map(right)), fill = (x, w) => segs.push({ x, y: segs[0].y, w, h: segs[0].h, em: tall, parts: [] }); if (left > x0 + tall * 0.5) fill(x0, left - x0); if (end < x1 - tall * 0.5) fill(end, x1 - end);
+  segs.sort((a, b) => a.x - b.x); const box = segs.reduce(join); return { row: { ...box, em: Math.max(...segs.map((s) => s.em)), segs }, sheet: c.img, ox, oy, mixed };
 }
-function local(row, lay, pad) { const m = Math.ceil(row.em * 1.2) + pad, img = crop(lay.src, row.x - m, row.y - m, row.w + m * 2, row.h + m * 2, lay.tone), c = clean(img, { radius: clamp(row.em * 1.05, 8, 260), noise: lay.noise }); return crop(c.img, m - pad, m - pad, row.w + pad * 2 + Math.round(row.em * 0.7), row.h + pad * 2); }
+const wipe = (img, b) => { for (let y = Math.max(0, b.y - 1); y < Math.min(img.h, low(b) + 1); y++) img.data.fill(255, y * img.w + Math.max(0, b.x - 1), y * img.w + Math.min(img.w, right(b) + 1)); };
+const inked = (img, x0, x1, y0, y1) => { let n = 0; for (let y = Math.max(0, y0); y < Math.min(img.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(img.w, x1); x++) if (img.data[y * img.w + x] < 120) n++; return n; };
+
+/** 一列 → 幾張剛好的橫條（表格、收據隔很開的各切一張，連在一起認空隙會變成亂碼）→ { pieces:[{ img, x, w, gap }], box, em, mixed }。mixed：亮暗都有（描邊的字），要用 sign 再切一次比較 */
+export function stripOf(found, lay, { height = 46, margin = 0.16, sign = 0 } = {}) {
+  const fine = refine(found, lay, sign); if (!fine) return null; const { row, sheet, ox, oy, mixed } = fine, em = row.em, pad = Math.max(2, Math.round(em * margin)), runs = [], h = row.h + pad * 2, z = height / h;
+  for (const s of row.segs) { const r = runs.at(-1), gap = r ? s.x - r.to : 0; if (r && gap < em) r.to = Math.max(r.to, right(s)); else runs.push({ from: s.x, to: right(s), gap: gap / em }); }
+  const pieces = runs.map((s, i) => { const to = s.to + (i === runs.length - 1 ? tail(sheet, s.to, row.y, row.h, em) : 0), w = to - s.from + pad * 2; return { img: resize(crop(sheet, s.from - pad, row.y - pad, w, h), Math.max(8, w * z), height), x: s.from - pad + ox, w, gap: s.gap }; });
+  return { pieces, box: { x: row.x + ox, y: row.y + oy, w: row.w, h: row.h }, em, mixed };
+}
 // 行尾淡淡的句號、逗號：右邊半個字裡只有淡的東西才一起帶進來，有黑的就是別的東西
 function tail(img, x, y, h, em) { const w = Math.round(em * 0.62), to = Math.min(img.w, x + w); let faint = false; for (let j = Math.max(0, y); j < Math.min(img.h, y + h); j++) for (let i = x + 2; i < to; i++) { const v = img.data[j * img.w + i]; if (v < 120) return 0; if (v < 200) faint = true; } return faint ? w : 0; }
 /** 直排的一欄 → 把每個字切開，改成橫的一排（這樣不用另外的直排語言檔） */

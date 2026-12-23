@@ -31,6 +31,10 @@
 /* 記一筆 */
 .lg-pad { display: flex; flex-direction: column; min-width: 0; }
 .lg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--top); }
+.lg-types { display: flex; gap: 18px; }
+.lg-types button { position: relative; min-height: var(--top); padding: 0 2px; color: var(--ink-3); }
+.lg-types .is-on { color: var(--ink); font-weight: var(--w-b, 600); }
+.lg-types .is-on::after { content: ''; position: absolute; left: 1px; right: 1px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--accent); }
 .lg-settle { font-weight: var(--w-m); }
 .lg-amt { padding: 4px 2px 12px; }
 .lg-amt[data-shake] { animation: lg-shake .36s; }
@@ -80,6 +84,10 @@
 .lg-parts { display: grid; gap: 8px; }
 .lg-parts label { display: grid; grid-template-columns: minmax(0, 1fr) 140px; align-items: center; gap: 12px; }
 .lg-parts label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-latest { margin-top: 26px; }
+.lg-latest h3 { margin: 0 2px 4px; font-size: var(--fs-s); font-weight: 400; color: var(--ink-3); }
+.lg-latest .cz-list { margin: 0 -10px; }
+@media (max-height: 999px) { .lg-latest { display: none; } }
 /* 放不下時縮幾級（pad.mjs 量出來的），第二級起分類收成一排 */
 .lg-pad { --key: 54px; --cat: 64px; --mid: 12px; --big: 62px; --digit: 56px; --step: 4.2px; --line-h: 32px; --top: 40px; }
 .lg-pad[data-fit="1"] { --key: 48px; --cat: 58px; --mid: 6px; --big: 54px; --digit: 48px; --step: 3.4px; }

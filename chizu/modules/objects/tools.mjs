@@ -35,7 +35,7 @@ export function createType(a) { if (typeBy(a.name)?.name === a.name) throw new E
 // ---------- 一句話 ----------
 export function matchCreate(text) {
   const names = typeList().filter((t) => ['place', 'book', 'work', 'item'].includes(t.key) || t.custom).map((t) => t.name).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), m = new RegExp(`^(?:請|幫我)?(?:新增|建立|記下|記錄|加入|加)(?:一?[個本件位部間])?(?:新的)?\\s*(${names})\\s*(?:叫做?|是)?\\s*[:：,，]?\\s*(.+)$`).exec(text.trim()); if (!m) return null;
-  const title = m[2].replace(/^[《「『]|[》」』]$/g, '').trim(); return title ? { args: { type: m[1], title }, score: 0.85 } : { args: { type: m[1] }, score: 0.7, ask: `這個${m[1]}叫什麼？` };
+  const title = m[2].replace(/^[《「『]|[》」』]$/g, '').trim(); return title ? { args: { type: m[1], title }, score: 0.85 } : { args: { type: m[1] }, score: 0.7, ask: [{ field: 'title', text: `這個${m[1]}叫什麼？` }] };
 }
 const RELS = [...new Set([...PAIRS.flat(), ...SAME.filter((r) => r !== '相關')])].sort((a, b) => b.length - a.length).join('|');
 export function matchLink(text) {

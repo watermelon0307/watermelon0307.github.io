@@ -36,6 +36,8 @@ export function useAwake(on) {
   return held;
 }
 
+/** 存起來的顏色：自己挑的是 #色碼，範例用的是色調名稱 */
+export const inkOf = (c) => (!c ? undefined : /^(?:#|rgb|hsl|var)/.test(c) ? c : `var(--${c})`);
 export const daysTo = (date, from = today()) => (date ? diffDays(from, date) : null);
 /** 剩幾天的說法 */
 export function leftText(n, { today: now = '今天到期', done = '過了', left = '剩' } = {}) {

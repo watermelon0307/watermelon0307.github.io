@@ -158,7 +158,8 @@ const SAYS =
 /** 話題換了、講到「接下來」、或停了一下的地方，就是新的一章 → [{ t, title }] */
 export function autoChapters(lines, seconds = lines.at(-1)?.end || 0) {
   if (lines.length < 8 || seconds < 90) return [];
-  const turns = lines.filter((x, i) => i && TURN.test(x.text) && SAYS.test(x.text)).length,
+  const said = (x) => TURN.test(x.text) && SAYS.test(x.text),
+    turns = lines.filter((x, i) => i && said(x)).length,
     want = Math.max(2, Math.min(14, Math.max(turns + 1, Math.round(seconds / (seconds < 600 ? 90 : seconds < 2400 ? 240 : 420))))),
     min = Math.max(25, seconds / (want * 2.4)),
     k = Math.max(3, Math.min(18, Math.round(lines.length / (want * 2)))),
@@ -167,18 +168,25 @@ export function autoChapters(lines, seconds = lines.at(-1)?.end || 0) {
     const a = bag(lines.slice(Math.max(0, i - k), i)),
       b = bag(lines.slice(i, i + k)),
       pause = lines[i].t - lines[i - 1].end;
+    const sure = said(lines[i]); // 講的人自己說「接下來看…」，比算出來的準
     cuts.push({
       i,
       t: lines[i].t,
+      sure,
       score:
-        1 - alike(a, b) + Math.min(0.5, pause * 0.12) + (TURN.test(lines[i].text) ? 0.45 : 0) + (/[。.!?！？]$/.test(lines[i - 1].text) ? 0.08 : 0)
+        1 -
+        alike(a, b) +
+        Math.min(0.5, pause * 0.12) +
+        (sure ? 1.2 : TURN.test(lines[i].text) ? 0.45 : 0) +
+        (/[。.!?！？]$/.test(lines[i - 1].text) ? 0.08 : 0)
     });
   }
-  const pick = [{ i: 0, t: lines[0].t }];
+  const pick = [{ i: 0, t: lines[0].t }],
+    apart = (a, b) => (a.sure || b.sure ? Math.min(min, 10) : min);
   for (const c of cuts.sort((a, b) => b.score - a.score)) {
     if (pick.length >= want) break;
-    if (c.t < min * 0.7 || seconds - c.t < min * 0.5) continue;
-    if (pick.every((p) => Math.abs(p.t - c.t) >= min)) pick.push(c);
+    if (!c.sure && (c.t < min * 0.7 || seconds - c.t < min * 0.5)) continue;
+    if (pick.every((p) => Math.abs(p.t - c.t) >= apart(p, c))) pick.push(c);
   }
   pick.sort((a, b) => a.i - b.i);
   const all = flow(lines).text,

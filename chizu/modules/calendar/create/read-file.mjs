@@ -4,7 +4,7 @@
 // readPassage(整段文字, base, { name, now }) → { name, forms, text }　　fromObject(筆記或待辦, base)　　askAI({ name, text, file }, base)
 import { calTz } from '../../../core/agenda.mjs';
 import { titleOf, kindInfo } from '../../../core/registry.mjs';
-import { today, addDays, weekday, startOfWeek, WEEK, toDate, dateOf, hasTime, mins } from '../../../core/time.mjs';
+import { today, isDate, isTime, addDays, weekday, startOfWeek, WEEK, toDate, dateOf, hasTime, mins } from '../../../core/time.mjs';
 import { nlContext } from '../../../ai/rules.mjs';
 import { extractEvents } from '../../../text/index.mjs';
 import { blankForm, fromDraft, readText, put, fromEvent } from './draft.mjs';
@@ -81,9 +81,9 @@ export async function fromObject(o, base = {}) {
 }
 
 // ---------- 用模型看圖或再找一次 ----------
-const D = /^\d{4}-\d{2}-\d{2}$/, H = /^([01]\d|2[0-3]):[0-5]\d$/, str = (v, n) => String(v ?? '').trim().slice(0, n);
+const str = (v, n) => String(v ?? '').trim().slice(0, n);
 export const fromItems = (items, base = {}) => (Array.isArray(items) ? items : []).slice(0, 200).filter((x) => x && str(x.title, 200)).map((x) => {
-  const date = D.test(x.date) ? x.date : null, start = H.test(x.start) ? x.start : null, f = blankForm({ ...keep(base), title: str(x.title, 200), date: date || today(), start: start || undefined, end: start && H.test(x.end) ? x.end : undefined, allDay: !start, endDate: D.test(x.endDate) && x.endDate >= date ? x.endDate : undefined, location: str(x.location, 200), description: str(x.note, 1000), recurrence: x.repeat === 'weekly' && date ? { freq: 'weekly', interval: 1, byWeekday: [weekday(date)], ...(D.test(x.until) ? { until: x.until } : null) } : null });
+  const date = isDate(x.date) ? x.date : null, start = isTime(x.start) ? x.start : null, f = blankForm({ ...keep(base), title: str(x.title, 200), date: date || today(), start: start || undefined, end: start && isTime(x.end) ? x.end : undefined, allDay: !start, endDate: isDate(x.endDate) && x.endDate >= date ? x.endDate : undefined, location: str(x.location, 200), description: str(x.note, 1000), recurrence: x.repeat === 'weekly' && date ? { freq: 'weekly', interval: 1, byWeekday: [weekday(date)], ...(isDate(x.until) ? { until: x.until } : null) } : null });
   return date ? f : { ...f, date: null, endDate: null };
 });
 export async function askAI({ name, text, file }, base = {}) {

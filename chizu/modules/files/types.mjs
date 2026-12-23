@@ -35,6 +35,8 @@ export const extFor = (name, mime) => extOf(name) || (mime && mime !== 'applicat
 export const viewFor = (name, mime) => VIEW[extFor(name, mime)] || typeInfo(typeOf(name, mime)).view;
 
 /** 左邊那幾個大類 */
+// 顏色標記。記的是主題色的名字，換主題、換夜晚都跟著變
+export const MARKS = [['strawberry', '粉紅'], ['caramel', '橘'], ['cheese', '黃'], ['matcha', '綠'], ['sea', '藍'], ['taro', '紫'], ['gray', '灰']], markName = (k) => MARKS.find(([x]) => x === k)?.[1] || '';
 export const PLACES = { images: ['image', 'design'], av: ['video', 'audio'], docs: ['pdf', 'doc', 'sheet', 'slide', 'text', 'book'] };
 export const splitName = (name) => { const s = String(name || ''), e = extOf(s); return e && s.length > e.length + 1 && s.slice(-e.length).toLowerCase() === e ? [s.slice(0, -(e.length + 1)), s.slice(-e.length)] : [s, '']; };
 

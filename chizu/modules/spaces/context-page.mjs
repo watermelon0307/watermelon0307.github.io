@@ -1,7 +1,7 @@
 // 一個情境：會改哪些開關、什麼時候自動開始。自動的都要自己打開。
 import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { titleOf, moduleList, modules } from '../../core/registry.mjs';
+import { titleOf, moduleList, modules, isOn } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { allThemes } from '../../core/theme.mjs';
 import { WEEK } from '../../core/time.mjs';
@@ -9,6 +9,7 @@ import { CATEGORIES } from '../../core/kinds.mjs';
 import { Page, Btn, Icon, EditText, Field, Options, Select, Toggle, TimeField, Input, Chip, Seg, Empty, Spinner, menu, sheet, toast, useAsync, confirm, cx } from '../../core/ui.mjs';
 import { PRESETS } from '../noise/sounds.mjs';
 import { layouts } from '../today/board.mjs';
+import { prefs } from '../planner/daykind.mjs';
 import { NOTIFY } from './presets.mjs';
 import { contextOf, setContext, dropContext, now, start, end } from './context.mjs';
 import { prepare } from './offline.mjs';
@@ -18,8 +19,8 @@ export default function ContextPage({ id }) {
   const pane = usePane(), c = contextOf(id), n = now(), on = n?.id === id;
   if (!c) return html`<${Page} title="情境" back=${pane.back}><${Empty} icon="sparkle" title="找不到這個情境" action=${html`<${Btn} onClick=${() => pane.go('#/spaces/context')}>看全部情境</${Btn}>`} /></${Page}>`;
   // 進行中改了開關，馬上照新的來；自動切換的條件不用重來
-  const set = (p) => { setContext(id, p); if (on && !('auto' in p) && !('tools' in p) && !('title' in p)) start(id, { by: n.by, why: n.why, until: n.until, key: n.key, again: true }); };
-  const time = { on: false, days: [1, 2, 3, 4, 5], from: c.from || '09:00', to: c.to || '12:00', ...c.auto?.time }, cal = { on: false, category: c.cat || '', word: c.word || '', ...c.auto?.cal }, rule = (k, v) => set({ auto: { ...c.auto, [k]: v } });
+  const set = (p) => { setContext(id, p); if (on && !('auto' in p) && !('tools' in p) && !('title' in p)) start(id, { by: n.by, why: n.why, until: n.until, key: n.key, allDay: n.allDay, again: true }); };
+  const time = { on: false, days: [1, 2, 3, 4, 5], from: c.from || '09:00', to: c.to || '12:00', ...c.auto?.time }, cal = { on: false, category: c.cat || '', word: c.word || '', ...c.auto?.cal }, rule = (k, v) => set({ auto: { ...c.auto, [k]: v } }), rest = prefs().rest, byRest = isOn('planner') && (c.id === 'off' || c.custom || c.auto?.rest?.on);
   const cals = [{ id: 'main', title: '我的日程' }, ...store.all('calendar').filter((x) => x.id !== 'main')], shown = c.cals || cals.map((x) => x.id), tools = (c.tools || []).map((x) => modules.get(x)).filter(Boolean);
   const go = async () => { if (on) return end(); try { await start(id); toast(`「${c.title}」開始`, { icon: c.icon }); if (c.offline) checkOffline(); } catch (e) { toast(e.message, { tone: 'bad' }); } }, drop = async () => { if (await confirm({ title: `刪除「${c.title}」？`, ok: '刪除', danger: true })) { const back = dropContext(id); toast('刪掉了', { undo: store.addUndo('刪除情境', back) }); pane.go('#/spaces/context', { replace: true }); } };
   return html`<${Page} class="sp is-context" back=${pane.back} more=${c.custom && [{ label: '刪除這個情境', icon: 'trash-2', danger: true, run: drop }]} title=${c.custom ? html`<h1><${EditText} value=${c.title} onSave=${(title) => title && set({ title })} /></h1>` : c.title} foot=${html`<${Btn} kind=${on ? 'soft' : 'primary'} size="l" block onClick=${go}>${on ? '結束，恢復原樣' : `開始「${c.title}」`}</${Btn}>`}>
@@ -30,6 +31,7 @@ export default function ContextPage({ id }) {
       <${Field} label="最常用的"><div class="cz-chips">${tools.map((m) => html`<${Chip} key=${m.id} icon=${m.icon} onRemove=${() => set({ tools: c.tools.filter((x) => x !== m.id) })}>${m.name}</${Chip}>`)}${tools.length < 4 && html`<${Chip} class="is-ghost" icon="plus" onClick=${(e) => menu(e.currentTarget, moduleList().filter((m) => !c.tools?.includes(m.id) && m.id !== 'spaces').map((m) => ({ label: m.name, icon: m.icon, run: () => set({ tools: [...(c.tools || []), m.id] }) })), { title: '放哪一個' })}>加一個</${Chip}>`}</div></${Field}></section>
     <section><h2>自動開始</h2><${Field} row label="時間到就開始"><${Toggle} on=${time.on} label="時間到就開始" onChange=${(v) => rule('time', { ...time, on: v })} /></${Field}>${time.on && html`<div class="sp-rule"><div class="sp-wd" role="group" aria-label="哪幾天">${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<button type="button" key=${d} aria-pressed=${time.days.includes(d)} aria-label=${'週' + WEEK[d % 7]} class=${cx(time.days.includes(d) && 'is-on')} onClick=${() => rule('time', { ...time, days: time.days.includes(d) ? time.days.filter((x) => x !== d) : [...time.days, d].sort() })}>${WEEK[d % 7]}</button>`)}</div><span class="sp-span"><${TimeField} value=${time.from} clear=${false} label="從幾點" onChange=${(from) => rule('time', { ...time, from })} /><i>到</i><${TimeField} value=${time.to} clear=${false} label="到幾點" onChange=${(to) => rule('time', { ...time, to })} /></span></div>`}
       <${Field} row label="日曆上有這種行程時開始"><${Toggle} on=${cal.on} label="日曆上有這種行程時開始" onChange=${(v) => rule('cal', { ...cal, on: v })} /></${Field}>${cal.on && html`<div class="sp-rule is-cal"><${Select} label="哪一類" value=${cal.category} options=${[{ v: '', label: '任何一類' }, ...CATEGORIES.map((x) => ({ v: x.id, label: x.name }))]} onChange=${(category) => rule('cal', { ...cal, category })} /><${Input} value=${cal.word} placeholder="名稱裡有…" aria-label="名稱裡有哪些字" onInput=${(word) => rule('cal', { ...cal, word: word.trim() })} /></div>${!cal.category && !cal.word && html`<p class="cz-dim">選一類，或寫名稱裡會有的字。</p>`}`}
+      ${byRest && html`<${Field} row label="休息日整天" hint=${rest.length ? `每${rest.map((d) => '週' + WEEK[d % 7]).join('、')}，還有單獨改成休息的那天` : '在設定的「規劃」選哪幾天休息'}><${Toggle} on=${!!c.auto?.rest?.on} label="休息日整天" onChange=${(on) => rule('rest', { on })} /></${Field}>`}
       <p class="cz-dim">自動切換時最上面會說明是哪一條，結束後恢復原樣。</p></section></${Page}>`;
 }
 /** 出門前看一眼：離線打不打得開、附件在不在 */

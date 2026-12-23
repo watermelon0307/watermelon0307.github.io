@@ -67,7 +67,7 @@ function Inner({ o, pane }) {
         by = '';
       for (const x of target) {
         signal.throwIfAborted();
-        const r = await fn(await blobs.blob(x.image), signal);
+        const r = await fn(await blobs.blob(x.image), signal, (k) => step((n + k) / target.length));
         by = r.by || by;
         if (r.text || r.look) {
           const i = got.findIndex((s) => Math.abs(s.t - x.t) < 0.2);
@@ -80,8 +80,8 @@ function Inner({ o, pane }) {
       if (!got.length) toast('這些畫面上沒有看到字');
     });
   const read = () =>
-      each('讀畫面上的字', async (b, signal) => {
-        const r = await readImageText(b, { signal });
+      each('讀畫面上的字', async (b, signal, onProgress) => {
+        const r = await readImageText(b, { signal, onProgress });
         return { text: r.text, by: r.by };
       }),
     look = () => each('描述畫面', async (b, signal) => ({ look: await describeImage(b, { signal }), by: 'ai' }));
@@ -107,6 +107,7 @@ function Inner({ o, pane }) {
         }
       },
       '-',
+      { label: '讀圖的語言', icon: 'languages', run: () => import('../../ocr/setup.mjs').then((m) => m.openReadSetup()) },
       { label: '重新找一次', icon: 'refresh-cw', run: find }
     ]);
   return html`<${Page} title="關鍵畫面" sub=${o.title} back wide class="mda-frames">${bad && html`<${Note} tone="bad">${bad}</${Note}>`}${run && html`<div class="mda-job" aria-live="polite"><${Progress} value=${run.k} max=${1} label=${run.name} /><span>${run.name}　${Math.round(run.k * 100)}%</span><${Btn} size="s" kind="plain" onClick=${() => stop.current.abort()}>停止</${Btn}></div>`}

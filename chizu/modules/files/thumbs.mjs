@@ -5,6 +5,9 @@ import { Icon, cx } from '../../core/ui.mjs';
 import { typeInfo, secondsText } from './types.mjs';
 import { thumbOf, keepThumb, setAbout, aboutOf } from './about.mjs';
 
+/** 長檔名從中間省略：分得出來的常常是結尾（第三版、副檔名） */
+export function Name({ name }) { const l = [...name], cut = l.length - 9; return cut < 6 ? html`<b>${name}</b>` : html`<b class="fx-nm"><span>${l.slice(0, cut).join('')}</span><span>${l.slice(cut).join('')}</span></b>`; }
+
 const urls = new Map(), queue = []; let busy = 0;
 const next = () => { while (busy < 2 && queue.length) { busy++; queue.pop()().finally(() => { busy--; next(); }); } };                 // 後來才捲到的先做
 const later = (fn) => new Promise((ok) => { queue.push(() => fn().then(ok, () => ok(null))); next(); });

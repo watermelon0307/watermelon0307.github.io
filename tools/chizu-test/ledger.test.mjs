@@ -24,13 +24,21 @@ test('數量、店名、型號裡的數字不當成價錢', () => {
   for (const [t, title, v] of [['7-11 咖啡 65', '7-11 咖啡', 65], ['咖啡 2 杯 130', '咖啡 2 杯', 130], ['買 3 送 1 洗髮精 299', '買 3 送 1 洗髮精', 299], ['PS5 遊戲 1,790', 'PS5 遊戲', 1790], ['iPhone 15 手機殼 590', 'iPhone 15 手機殼', 590], ['五十嵐 60', '五十嵐', 60], ['停車 2 小時 60', '停車 2 小時', 60]]) assert.deepEqual(brief(t)[0].slice(0, 2), [title, v], t);
   assert.equal(say('手機 0912345678').items.length, 0); assert.equal(say('買牛奶 2 瓶').items.length, 0);
 });
-test('日期往過去找：帳是已經發生的事', () => { for (const [t, d] of [['12/20 書 450', '2026-12-20'], ['12/28 書 450', '2025-12-28'], ['星期一早餐60', '2026-12-21'], ['20日房租 15000', '2026-12-20'], ['25日房租 15000', '2026-11-25'], ['上個月電費 1850', '2026-11-23'], ['前天計程車 235 元', '2026-12-21']]) assert.equal(say(t).items[0].date, d, t); assert.equal(brief('星期一早餐60')[0][0], '早餐'); });
+test('日期往過去找：帳是已經發生的事', () => { for (const [t, d] of [['12/20 書 450', '2026-12-20'], ['12/28 書 450', '2026-12-28'], ['11/3 書 450', '2026-11-03'], ['早上 8 點買早餐 60', '2026-12-23'], ['星期一早餐60', '2026-12-21'], ['20日房租 15000', '2026-12-20'], ['25日房租 15000', '2026-11-25'], ['上個月電費 1850', '2026-11-23'], ['前天計程車 235 元', '2026-12-21']]) assert.equal(say(t).items[0].date, d, t); assert.equal(brief('星期一早餐60')[0][0], '早餐'); });
 test('收入、轉帳、分帳、還錢、外幣、付款方式', () => {
   const one = (t) => say(t).items[0]; assert.deepEqual([one('薪水 45000').type, one('薪水 45000').category], ['in', '薪水']); assert.equal(one('包紅包 3600').type, 'out');
   assert.deepEqual([one('提款 3000').type, one('提款 3000').account, one('提款 3000').toAccount], ['transfer', 'bank1', 'cash']); assert.equal(one('玉山轉到國泰 CUBE 8000').toAccount, 'card1'); assert.equal(one('晚餐 刷卡 350').account, 'card1'); assert.equal(one('晚餐 刷卡 350').title, '晚餐');
   assert.deepEqual([one('晚餐 900，三個人分').amount, one('晚餐 900，三個人分').split.total], [300, 900]); assert.deepEqual(one('晚餐 1000 小安先付').split, { total: 1000, by: { name: '小安' }, parts: [] }); assert.deepEqual([one('小安還我 200').type, one('小安還我 200').dir], ['settle', 'in']); assert.equal(one('日幣1200 拉麵').currency, 'JPY'); assert.deepEqual(evenly(100, 3), { each: 33, mine: 34 });
 });
-test('不是在記帳的話不要搶：問句、待辦、行程', () => { for (const t of ['今天花了多少', '明天三點開會', '跑步 5 公里', '買牛奶 2 瓶', '提醒我繳電費 1850', '100']) assert.ok(say(t).score < 0.6, t); for (const t of ['午餐 120', '捷運 25', '記一筆 停車 40', '花了 300 買花', 'lunch 120']) assert.ok(say(t).score > 0.6, t); });
+test('口語的說法：一起分、誰先付、三萬五、誰欠誰、標籤；店名與物品的字不要被拿掉', () => {
+  const one = (t) => say(t).items[0], half = one('跟小安吃飯 900 平分'); assert.deepEqual([half.title, half.amount, half.split.parts], ['吃飯', 450, [{ name: '小安', amount: 450 }]]);
+  const paid = one('晚餐阿哲先付 800 兩個人分'); assert.deepEqual([paid.title, paid.amount, paid.category, paid.split.by.name], ['晚餐', 400, '餐飲', '阿哲']); assert.deepEqual([one('午餐 120 阿哲幫我付').amount, one('午餐 120 阿哲幫我付').split.total], [120, 120], '別人幫我付全部，我欠全部');
+  assert.deepEqual(['學費 3萬5', '夾克 2千5', '停車 1百2', '薪水 4.2萬'].map((t) => one(t).amount), [35000, 2500, 120, 42000]); assert.deepEqual([one('$30 USD 訂閱').currency, one('午餐 $120').currency], ['USD', 'TWD']); assert.equal(say('午餐 $12', { base: 'USD' }).items[0].currency, 'USD', '沒說哪一國就是自己的幣別');
+  assert.deepEqual([one('阿哲欠我 300'), one('我欠小安 250')].map((x) => [x.type, x.person, x.dir]), [['settle', '阿哲', 'out'], ['settle', '小安', 'in']]); assert.deepEqual([one('計程車 235 #報帳').title, one('計程車 235 #報帳').tags], ['計程車', ['報帳']]);
+  assert.deepEqual(brief('午餐 120 晚餐 200 昨天').map((x) => x[3]), ['12-22', '12-22']); assert.deepEqual([one('媽媽給我 2000').type, one('收紅包 3600').type], ['in', 'in']);
+  for (const [t, title] of [['我家牛排 599', '我家牛排'], ['記憶卡 500', '記憶卡'], ['請客吃飯 900', '請客吃飯'], ['花生糖 60', '花生糖'], ['加油站 1200', '加油站'], ['三百五十塊的外套', '外套'], ['花 250 看電影', '看電影'], ['我花了 120 元買午餐', '午餐'], ['買單 900', '買單']]) assert.equal(one(t).title, title, t);
+});
+test('不是在記帳的話不要搶：問句、待辦、行程', () => { for (const t of ['體重 62', '會議室 301', '公車 307', 'iPhone 17', '今天花了多少', '明天三點開會', '跑步 5 公里', '買牛奶 2 瓶', '提醒我繳電費 1850', '100']) assert.ok(say(t).score < 0.6, t); for (const t of ['午餐 120', '捷運 25', '記一筆 停車 40', '花了 300 買花', 'lunch 120']) assert.ok(say(t).score > 0.6, t); });
 test('分類會學：以前怎麼分，下次就怎麼分', () => { const learn = sums.learnFrom([{ title: '小農', category: '日用', amount: 1 }, { title: '小農', category: '日用', amount: 1 }, { title: '小農', category: '餐飲', amount: 1 }, { title: '百香果', category: '餐飲', amount: 1 }]); assert.equal(learn('小農'), '日用'); assert.equal(learn('小農鮮乳'), '日用'); assert.equal(learn('沒看過'), null); assert.equal(say('百香果 60', { learn }).items[0].category, '餐飲'); });
 const E = (o) => ({ id: Math.random().toString(36).slice(2), type: 'out', currency: 'TWD', category: '餐飲', ...o });
 test('月份加總：轉帳與結清不算花費，沒有匯率的外幣分開列，英文代號併回同一類', () => {

@@ -7,6 +7,7 @@ import { cloneBlocks, inlineText } from '../../fmt/blocks.mjs';
 import { blockText } from '../../text/diff.mjs';
 import { nameOf, wordsOf, excerptOf, cleanTags, paragraph, blocksOf, isSealed, homeOf } from './data.mjs';
 import { renameLinks } from './links.mjs';
+import { followName } from './todo.mjs';
 
 const many = (ids) => [].concat(ids).map((id) => store.peek(id)).filter((n) => n && !n.deletedAt);
 const how = (list, one, more) => (list.length === 1 ? one : more(list.length));
@@ -21,7 +22,7 @@ export const trash = (ids) => { const l = many(ids); return store.remove(l.map((
 /** 換名字，並把別則裡寫著舊名字的 [[連結]] 一起改。回傳改了幾則的連結 */
 export function rename(id, title, from = store.peek(id)?.title) {
   let n = 0; const next = String(title).trim();
-  store.tx('改名', () => { if (store.peek(id).title !== next) store.update(id, { title: next }); n = renameLinks(from, next); });
+  store.tx('改名', () => { if (store.peek(id).title !== next) store.update(id, { title: next }); followName(id, from); n = renameLinks(from, next); });
   return n;
 }
 

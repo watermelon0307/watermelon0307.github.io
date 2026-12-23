@@ -71,6 +71,16 @@ await withBrowser(async ({ open }) => {
     await desk.evaluate(() => settings.set('notes.view', 'list'));
   });
 
+  await test('變成待辦：標題底下看得到什麼時候到期，改了筆記名字待辦跟著改；待辦改了期限筆記也是新的', async () => {
+    const id = await desk.evaluate(() => add('寫提案', '三個重點')); await desk.nav('#/notes/' + id); await desk.waitForFunction(() => document.querySelector('.nt-title')?.value === '寫提案'); assert.equal(await desk.locator('.nt-line', { hasText: '待辦' }).count(), 0);
+    await desk.evaluate((i) => import('/chizu/modules/notes/ai/plan.mjs').then((m) => { m.openPlan(i); }), id); await desk.locator('.ntai-plan').getByRole('button', { name: '變成待辦' }).click(); await desk.locator('.nt-line button', { hasText: '在待辦裡' }).waitFor();
+    const task = () => desk.evaluate((i) => { const t = S.peek(S.peek(i).taskId); return [t.title, t.due || null, t.status]; }, id); assert.deepEqual(await task(), ['寫提案', null, 'todo']);
+    await desk.evaluate((i) => import('/chizu/core/time.mjs').then((T) => { S.update(S.peek(i).taskId, { due: T.addDays(T.today(), 1) }); }), id); await desk.locator('.nt-line button', { hasText: '明天到期' }).waitFor();
+    await desk.fill('.nt-title', '寫提案第二版'); await desk.locator('.nt-in [data-id]').first().click(); await desk.waitForFunction((i) => S.peek(S.peek(i).taskId).title === '寫提案第二版', id);
+    await desk.evaluate((i) => { S.update(S.peek(i).taskId, { title: '自己改過的名字' }); }, id); await desk.fill('.nt-title', '寫提案第三版'); await desk.locator('.nt-in [data-id]').first().click(); await desk.waitForTimeout(150); assert.equal((await task())[0], '自己改過的名字');
+    await desk.locator('.nt-line button', { hasText: '明天到期' }).click(); await desk.locator('.ntai-plan').getByRole('button', { name: '拿掉待辦' }).click(); await desk.waitForFunction((i) => !S.peek(i).taskId, id); assert.equal(await desk.locator('.nt-line button', { hasText: '到期' }).count(), 0); assert.deepEqual(desk.errors, []);
+  });
+
   await test('手機：資料夾、清單、筆記、每日、面板一層一層都不超出；打字時底下那一排收起來', async () => {
     const id = await phone.evaluate(() => add('這是一個很長很長很長很長很長很長很長很長的標題，看看會不會把畫面撐開來', '超級長的英文 Supercalifragilisticexpialidocious_Supercalifragilisticexpialidocious_long\n\n| 一 | 二 | 三 | 四 | 五 |\n| --- | --- | --- | --- | --- |\n| 很長的一格文字 | 很長的一格文字 | 很長的一格文字 | 很長的一格文字 | 很長的一格文字 |', { tags: ['很長的標籤名字一號', '很長的標籤名字二號', '很長的標籤名字三號'] }));
     for (const [h, s] of [['#/notes/folders', '.nt-si'], ['#/notes/smart/all', '.nt-row'], ['#/notes/daily', '.nt-week'], ['#/notes/' + id, '.nt-title']]) { await phone.nav(h); await phone.waitForSelector(s); await phone.waitForTimeout(150); assert.deepEqual(await overflow(phone), [], h); }

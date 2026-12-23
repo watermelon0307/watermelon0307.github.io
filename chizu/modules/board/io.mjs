@@ -10,10 +10,19 @@ export const readData = (dt) => ({ files: [...(dt.files || [])], html: dt.getDat
 function fromHtml(html) { if (!html) return {}; const d = new DOMParser().parseFromString(html, 'text/html'), img = d.querySelector('img'), big = (img?.getAttribute('srcset') || '').split(',').map((s) => s.trim().split(/\s+/)).filter((s) => /^https?:/.test(s[0])).sort((a, b) => parseFloat(b[1]) - parseFloat(a[1]))[0]?.[0]; return { src: big || img?.getAttribute('src') || '', alt: img?.getAttribute('alt') || '', page: d.querySelector('a[href^="http"]')?.getAttribute('href') || '' }; }
 const dataToBlob = (u) => { const [head, body] = u.split(','), raw = /;base64/i.test(head) ? atob(body) : decodeURIComponent(body); return new Blob([Uint8Array.from(raw, (c) => c.charCodeAt(0))], { type: /data:([^;,]+)/.exec(head)?.[1] || 'image/png' }); };
 
+/** 錄影軟體和瀏覽器錄的影片常常沒寫總長，要跳到最後面才量得出來 */
+export async function lengthOf(v) {
+  if (Number.isFinite(v.duration)) return v.duration;
+  await Promise.race([new Promise((ok) => { v.ondurationchange = () => Number.isFinite(v.duration) && ok(); v.currentTime = 1e7; }), new Promise((ok) => setTimeout(ok, 4000))]);
+  v.ondurationchange = null;
+  const all = Number.isFinite(v.duration) ? v.duration : v.currentTime || 0;
+  await Promise.race([new Promise((ok) => { v.addEventListener('seeked', ok, { once: true }); v.currentTime = 0; }), new Promise((ok) => setTimeout(ok, 2000))]);
+  return all;
+}
 /** 影片：抽一格當封面放在板子上，原檔留著可以逐格看 */
 export async function videoCover(file, at = 0) {
   const v = document.createElement('video'), url = URL.createObjectURL(file); Object.assign(v, { muted: true, playsInline: true, preload: 'auto', src: url });
-  try { await Promise.race([new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('這個影片格式瀏覽器打不開')); }), secs(20)]); const t = Math.min(at || Math.min(0.1, v.duration / 2), v.duration || 0); if (t) await Promise.race([new Promise((ok) => { v.onseeked = ok; v.currentTime = t; }), secs(8)]); const c = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight }); c.getContext('2d').drawImage(v, 0, 0); const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9)); if (!blob) throw new Error('抽不出畫面'); return { blob, dur: v.duration || 0 }; } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+  try { await Promise.race([new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('這個影片格式瀏覽器打不開')); }), secs(20)]); const all = await lengthOf(v), t = Math.min(at || Math.min(0.1, all / 2), all); if (t) await Promise.race([new Promise((ok) => { v.onseeked = ok; v.currentTime = t; }), secs(8)]); const c = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight }); c.getContext('2d').drawImage(v, 0, 0); const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9)); if (!blob) throw new Error('抽不出畫面'); return { blob, dur: all }; } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
 }
 async function nodeFrom(file, info = {}) {
   if (file.type.startsWith('video/')) { const { blob, dur } = await videoCover(file), blobId = await blobs.put(file, { name: file.name }); return storePicture(new File([blob], file.name || '影片.jpg', { type: 'image/jpeg' }), { ...info, media: { type: 'video', blobId, dur } }); }

@@ -11,7 +11,7 @@ import { micKey } from './dictate.mjs';
 import { openEar } from './ear.mjs';
 import { takeMic } from './mic.mjs';
 import { Shell } from './shell.mjs';
-import { clean, finish } from './tidy.mjs';
+import { clean, compose } from './tidy.mjs';
 import { useWhere } from './where.mjs';
 loadCSS(new URL('../translate/style.css', import.meta.url).href);
 
@@ -24,7 +24,7 @@ async function put(id, text, from, to) { try { const r = await translate({ text,
 function peek(text, from, to) { clearTimeout(timer); if (!quick || text === asked || text.length < 3) return; timer = setTimeout(async () => { asked = text; const me = ++turn; try { const r = await translate({ text, from, to }); if (me === turn && caps.peek().tail) set({ tailTr: r.text }); } catch { /* 說完那句會再翻 */ } }, 350); }
 async function begin(from, to) {
   stopSpeak(); const free = takeMic('captions'); let used = 0, wakeLock = null; set({ on: true, none: false, tail: '', tailTr: '' }); quick = false; try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* 沒有就算了 */ }
-  try { ear = await openEar({ who: 'captions', lang: langOf(from)?.speech, onChange: ({ segs, draft }) => { for (; used < segs.length; used++) { const text = finish(clean(segs[used])); if (!text) continue; const id = `${Date.now()}-${used}`; turn++; set({ lines: [...caps.peek().lines, { id, text, tr: '' }].slice(-300), tailTr: '' }); if (!caps.peek().none) put(id, text, from, to); } const tail = draft ? clean(draft) : ''; set({ tail }); if (tail) peek(tail, from, to); } }); await ear.done; } finally { ear = null; free(); clearTimeout(timer); set({ on: false, tail: '', tailTr: '' }); wakeLock?.release?.().catch(() => {}); }
+  try { ear = await openEar({ who: 'captions', lang: langOf(from)?.speech, onChange: ({ segs, draft }) => { for (; used < segs.length; used++) { const text = compose([segs[used]]); if (!text) continue; const id = `${Date.now()}-${used}`; turn++; set({ lines: [...caps.peek().lines, { id, text, tr: '' }].slice(-300), tailTr: '' }); if (!caps.peek().none) put(id, text, from, to); } const tail = draft ? clean(draft) : ''; set({ tail }); if (tail) peek(tail, from, to); } }); await ear.done; } finally { ear = null; free(); clearTimeout(timer); set({ on: false, tail: '', tailTr: '' }); wakeLock?.release?.().catch(() => {}); }
 }
 const Pair = ({ l }) => html`<li><p class="vc-src" dir="auto">${l.text}</p>${l.bad ? html`<p class="vc-tr is-bad">沒翻成：${l.bad}</p>` : l.tr ? html`<p class="vc-tr" dir="auto">${l.tr}</p>` : null}</li>`;
 export default function Captions() {

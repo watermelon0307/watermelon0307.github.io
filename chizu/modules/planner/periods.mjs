@@ -59,6 +59,12 @@ export function nameOf(level, period, now = today()) {
   if (level === 'week') { const n = diffDays(startOfWeek(now), from) / 7; return n === 0 ? '這一週' : n === 1 ? '下一週' : n === -1 ? '上一週' : `${year}${spanText(rangeOf(level, period))}`; }
   return `${year}${md(from).replace('/', ' 月 ')} 日`;
 }
+/** 不在今年的要寫年份，不然「12/22 會到」看起來像已經過了 */
+export const dayText = (d) => { const y = +d.slice(0, 4), now = +today().slice(0, 4); return y === now ? md(d) : y === now + 1 ? `明年 ${md(d)}` : `${y}/${md(d)}`; };
+/** 接在中文字後面用：數字開頭的前面空一格 */
+export const toDay = (d) => { const t = dayText(d); return /^\d/.test(t) ? ' ' + t : t; };
+/** 接在「晚」後面的長度：天數多就寫大約幾個月 */
+export const daysText = (n) => (n < 45 ? ` ${n} 天` : `約 ${Math.round(n / 30)} 個月`);
 export const weekdayName = (date) => '週' + WEEK[toDate(date).getDay()];
 /** 還剩幾天（含今天）；還沒開始是總天數，過了是 0 */
 export function daysLeft(level, period, now = today()) {

@@ -5,7 +5,7 @@ export const SPACES = [
   { id: 'space_dev', title: '開發', icon: 'code-xml', color: '#9ED3BD', desc: '程式碼、需求、GitHub', theme: 'mint', today: 'work', persona: 'engineer', first: '#/projects', pins: ['today', 'projects', 'dev', 'tasks', 'snippets', 'notes', 'canvas'] },
   { id: 'space_life', title: '生活', icon: 'sprout', color: '#B5CC95', desc: '日記、生活紀錄、待辦', theme: 'matcha', today: 'morning', persona: 'chizu', first: '#/today', pins: ['today', 'journal', 'tasks', 'calendar', 'habits', 'ledger', 'kitchen'] },
   { id: 'space_office', title: '辦公', icon: 'briefcase', color: '#CFCBC4', desc: '文件、會議、專案', theme: 'plain', today: 'work', persona: 'secretary', first: '#/today', pins: ['today', 'inbox', 'tasks', 'calendar', 'meeting', 'projects', 'notes', 'contacts'] },
-  { id: 'space_private', title: '私人', icon: 'lock-keyhole', color: '#B8B0DF', desc: '私密筆記、個人收藏', theme: 'taro', today: 'night', persona: 'chizu', first: '#/notes', pins: ['today', 'notes', 'journal', 'collection', 'keepsake', 'moods'] }
+  { id: 'space_private', title: '私人', icon: 'lock-keyhole', color: '#B8B0DF', desc: '私密筆記、個人收藏', theme: 'taro', today: 'night', persona: 'chizu', first: '#/notes', pins: ['today', 'notes', 'journal', 'collection', 'keepsake', 'mood'] }
 ];
 export const USUAL = { id: null, title: '平常', icon: 'house', color: '#FFD66B', desc: '沒有特別分的時候' };
 
@@ -19,6 +19,6 @@ export const CONTEXTS = [
   { id: 'out', title: '出門', icon: 'footprints', notify: 'all', offline: true, tools: ['calendar', 'travel', 'tasks'], word: '出門' },
   { id: 'travel', title: '旅行', icon: 'plane', notify: 'key', offline: true, tools: ['travel', 'calendar', 'ledger'], word: '旅行' },
   { id: 'night', title: '睡前', icon: 'moon', notify: 'quiet', mode: 'dark', today: 'night', pet: 'sleepy', tools: ['calendar', 'journal', 'noise'], from: '22:30', to: '23:59' },
-  { id: 'off', title: '休假', icon: 'palmtree', notify: 'key', today: 'morning', tools: ['journal', 'media', 'moods'], word: '休假' }
+  { id: 'off', title: '休假', icon: 'palmtree', notify: 'key', today: 'morning', tools: ['journal', 'media', 'mood'], word: '休假' }
 ];
 export const NOTIFY = [{ v: 'all', label: '全開', icon: 'bell-ring' }, { v: 'key', label: '只留重要', icon: 'bell-dot' }, { v: 'quiet', label: '安靜', icon: 'bell-off' }];

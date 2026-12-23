@@ -64,11 +64,12 @@ export function peakOf(img, radius) {
   return f === 1 ? c : spread(c, img.w, img.h, f);
 }
 
-/** 一律變成「白紙黑字」：深底白字、有色底、光線不均都處理掉。floor：比底色差不到這麼多的當成雜訊 */
-export function flatten(img, { radius = 40, floor = 46 } = {}) {
-  const bg = groundOf(img, radius), n = img.data.length, far = blank(img.w, img.h); for (let i = 0; i < n; i++) far.data[i] = Math.abs(img.data[i] - bg.data[i]);
+/** 一律變成「白紙黑字」：深底白字、有色底、光線不均都處理掉。floor：比底色差不到這麼多的當成雜訊；sign：1 只取比底亮的、-1 只取比底暗的（描邊的字幕兩種都有，要分開看） */
+export function flatten(img, { radius = 40, floor = 46, sign = 0 } = {}) {
+  const bg = groundOf(img, radius), n = img.data.length, far = blank(img.w, img.h); let up = 0, down = 0;
+  for (let i = 0; i < n; i++) { const d = img.data[i] - bg.data[i]; if (d > floor) up += d; else if (d < -floor) down -= d; far.data[i] = sign ? Math.max(0, d * sign) : Math.abs(d); }
   const top = peakOf(far, radius), out = blank(img.w, img.h); for (let i = 0; i < n; i++) { const m = top.data[i] < floor ? floor : top.data[i]; out.data[i] = 255 - Math.min(255, (far.data[i] * 255) / m); }
-  return out;
+  out.up = up; out.down = down; return out;
 }
 export const inkOf = (img, cut = 128) => { const out = blank(img.w, img.h); for (let i = 0; i < img.data.length; i++) out.data[i] = img.data[i] < cut ? 1 : 0; return out; };
 

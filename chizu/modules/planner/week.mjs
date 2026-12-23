@@ -20,13 +20,13 @@ export const focusOf = (week) => weekNote(week).focus.map((id) => store.get(id))
 const can = (t) => isOpen(t) && !t.someday && !isWaiting(t);
 /** 這一週之前就該做、到現在還沒做完的 */
 export function leftovers(week) { const { from } = rangeOf('week', week); return live().filter((t) => can(t) && dayOf(t) && dayOf(t) < from).sort((a, b) => scoreOf(b) - scoreOf(a)); }
-/** 可以挑成重要的：[{ t, why }]，最該做的在前面 */
-export function pool(week) {
+/** 可以挑成重要的：[{ t, why }]，最該做的在前面。picked 裡的做完就輪到的那一件也算，可以一起排 */
+export function pool(week, picked = []) {
   const { from, to } = rangeOf('week', week), going = new Set(goals().filter((g) => g.status === 'active').map((g) => g.id)), projects = new Map(store.all('project', { archived: false }).map((p) => [p.id, p]));
   const goalFor = (t) => goalOf(going.has(t.goalId) ? t.goalId : projects.get(t.projectId)?.goalId);
-  return live().filter((t) => can(t) && !blockersOf(t).length && !t.parentId).map((t) => {
-    const g = goalFor(t), day = t.due || dayOf(t), late = day && day < from, soon = t.due && t.due <= to;
-    const why = late ? '之前沒做完' : soon ? `${weekdayName(t.due)}到期` : g ? titleOf(g) : dayOf(t) && dayOf(t) <= to ? '打算這週做' : '';
+  return live().filter((t) => can(t) && !t.parentId && blockersOf(t).every((b) => picked.includes(b.id))).map((t) => {
+    const g = goalFor(t), wait = blockersOf(t)[0], day = t.due || dayOf(t), late = day && day < from, soon = t.due && t.due <= to;
+    const why = wait ? `接在「${titleOf(wait)}」後面` : late ? '之前沒做完' : soon ? `${weekdayName(t.due)}到期` : g ? titleOf(g) : dayOf(t) && dayOf(t) <= to ? '打算這週做' : '';
     return { t, goal: g, why, score: scoreOf(t, today()) + (g ? 25 : 0) + (soon ? 15 : 0) + (['high', 'critical'].includes(t.priority) ? 10 : 0) };
   }).sort((a, b) => b.score - a.score || a.t.createdAt.localeCompare(b.t.createdAt));
 }

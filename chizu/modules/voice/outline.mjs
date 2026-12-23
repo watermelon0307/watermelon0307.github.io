@@ -5,9 +5,11 @@ import { splitWho } from './tidy.mjs';
 const CUE = /^(?:首先|第[一二三四五六七八九十]+(?:個|點|件事?|部分)?|一來|二來|再來|再者|其次|另外|還有(?!沒有)|接下來|接著|最後|此外)(?:就?是|的話)?[，、：:\s]*/;
 const NOISE = /^(?:我覺得|我想要?|像是|例如|還有(?!沒有)|記得|我們(?:可以|要)?|然後|就是|其實|可能|應該|所以|那麼?|嗯|好|對|而且|或是|或者|可以|要)[，、\s]*/, TOPIC = /(?:(?:聊聊?|講講?|說說?|規劃|整理|想想?|討論|計畫|準備|來|要)(?:一下|了)?)+(?:關於)?([^，。！？\n]{2,20}?)(?:的?(?:計畫|事情?|想法))?$/;
 const CHAT = /^(?:有沒有問題|這樣(?:可以|好)嗎|好不好|大家好|大家要?記得|各位好|謝謝(?:大家)?|再見|以上)$/;
+// 「露營要準備什麼」：中心是露營
+const ASKED = /^(?:什麼|哪些)/, ASKING = /(?:需?要|該|可以|得)*(?:準備|帶|買|做|吃|寫|說)?(?:什麼|哪些)(?:東西|事情?)?$/;
 const tidyNode = (s) => { let t = splitWho(s.trim()).text.replace(/[。，、；！]+$/, ''); for (let i = 0; i < 3; i++) t = t.replace(NOISE, ''); return t; };
 /** 「要帶帳篷、睡袋和水」→ { head:'要帶', items:[帳篷, 睡袋, 水] } */
-export function listIn(s) { const m = /^(.*?)([^，。：:]{1,12}(?:、[^，。、]{1,14})+)$/.exec(s); if (!m) return null; const all = m[2].split('、').flatMap((x) => x.split(/(?:和|跟|還有|以及)(?=.)/)).map((x) => x.trim()).filter(Boolean); if (all.length < 3) return null; const lead = /^(.*?(?:像是|例如|比如說?|有|要帶|要買|要|包括|包含|分成|分為|是))(.+)$/.exec(m[1] + all[0]); return { head: (lead ? lead[1] : m[1]).replace(/(?:像是|例如|比如說?|包括|包含|是|有)$/, '').trim(), items: [lead ? lead[2] : all[0], ...all.slice(1)] }; }
+export function listIn(s) { const m = /^(.*?)([^，。：:]{1,12}(?:、[^，。、]{1,14})+)$/.exec(s); if (!m) return null; const all = m[2].split('、').flatMap((x) => x.split(/(?:和|跟|還有|以及)(?=.)/)).map((x) => x.trim()).filter(Boolean); if (all.length < 3) return null; const lead = /^(.*?(?:像是|例如|比如說?|有|要帶|要買|要|包括|包含|分成|分為|是)|(?:帶|買|準備|找)(?!子))(.+)$/.exec(m[1] + all[0]); return { head: (lead ? lead[1] : m[1]).replace(/(?:像是|例如|比如說?|包括|包含|是|有)$/, '').trim(), items: [lead ? lead[2] : all[0], ...all.slice(1)] }; }
 const bullet = (depth, text) => `${'  '.repeat(depth)}- ${text}`;
 function branch(list) {
   const [first, ...rest] = list, got = listIn(first), out = []; if (got && got.head) { out.push(bullet(1, got.head), ...got.items.map((x) => bullet(2, x))); } else { const bits = first.split(/[，,]/).map(tidyNode).filter((x) => x.length > 1 && !CHAT.test(x)); out.push(bullet(1, bits[0] || first), ...bits.slice(1).map((x) => bullet(2, x))); }
@@ -25,10 +27,18 @@ function byWord(text, parts) {
   return [...groups, ...[...left].map((p) => [nodeOf(p)])];
 }
 const nodeOf = (p) => [tidyNode(p.cue ? p.text.replace(CUE, '') : p.text), ...(p.kids || [])].join('，');
+const ABOUT = /(?:先看|看一下|聊聊?|講講?|說說?|討論|規劃|計畫|整理|複習)(?:一下|了|的是)?(?:關於)?([^，。！？\n]{2,16}?)(?:的?(?:事情?|想法))?$/, SETTLE = /把([^，。！？\n]{2,14}?)(?:定|談|講|排|訂)(?:下來|好|完|出來)/;
+/** 開頭就說了在談什麼：「今天聊了十二月的市集」「先把下個月的活動定下來」→ 拿來當標題。沒說就是空的 */
+export function topicOf(text) {
+  const first = splitWho(String(text).trim().split(/[，,。！？!?；;\n]/)[0]).text, m = SETTLE.exec(first) || ABOUT.exec(first), t = m ? m[1].trim() : ''; return ASKED.test(t) || /^(?:一下|[看說聊講完到])/.test(t) ? '' : t;
+}
+/** 說的話要叫什麼名字：在談什麼，不然就是第一句 */
+export const titleOf = (text) => topicOf(text) || suggestTitle(text).split(/[。！？!?\n]/)[0].trim();
 export function byRules(text) {
   const raw = String(text).split(/[。！？!?；;\n]+/).map((s) => s.trim()).filter(Boolean); if (!raw.length) return { title: '', outline: '' };
-  const first = splitWho(raw[0]).text, t = TOPIC.exec(first.replace(/[，,].*$/, '')), title = tidyNode((t && t[1]) || suggestTitle(text) || first.slice(0, 16)), parts = (t && raw.length > 2 ? raw.slice(1) : raw).flatMap((s) => split(splitWho(s).text)).filter((p) => tidyNode(p.text) && !CHAT.test(tidyNode(p.text)));
-  let groups; if (parts.filter((p) => p.cue).length > 1) { groups = []; for (const p of parts) { if (p.cue || !groups.length) groups.push([nodeOf(p)]); else groups.at(-1).push(nodeOf(p)); } } else groups = parts.length > 5 ? byWord(text, parts) : parts.map((p) => [nodeOf(p)]);
+  const first = splitWho(raw[0]).text, t = TOPIC.exec(first.replace(/[，,].*$/, '')), title = topicOf(text) || tidyNode((t && (ASKED.test(t[1]) ? first.replace(/[，,].*$/, '').replace(ASKING, '') || first : t[1])) || titleOf(text) || first.slice(0, 16)), parts = (t && raw.length > 2 ? raw.slice(1) : raw).flatMap((s) => split(splitWho(s).text)).filter((p) => tidyNode(p.text) && !CHAT.test(tidyNode(p.text)));
+  const only = parts.length === 1 && t && parts[0].kids;                               // 「聊了市集，首先…，另外…」：市集是中心，後面每一件就是一條主枝
+  let groups; if (only) groups = only.map((x) => [x]); else if (parts.filter((p) => p.cue).length > 1) { groups = []; for (const p of parts) { if (p.cue || !groups.length) groups.push([nodeOf(p)]); else groups.at(-1).push(nodeOf(p)); } } else groups = parts.length > 5 ? byWord(text, parts) : parts.map((p) => [nodeOf(p)]);
   return { title, outline: [bullet(0, title), ...groups.filter((g) => g[0]).flatMap(branch)].join('\n') };
 }
 /** → { title, outline, by }。outline 是縮排的清單，graph/ 的心智圖直接吃 */

@@ -12,6 +12,8 @@ import { fillPhrase, openPhrase } from './phrase-edit.mjs';
 import { whereTyping, caretRect, putInto } from './paste.mjs';
 
 const MOST = 60, isPhrase = (x) => x.kind === 'phrase';
+/** 剛複製的永遠在第一個（叫出來直接按 Enter 就是它），再來是釘住的 */
+function inOrder(all) { const [first, ...rest] = all; return first ? [first, ...rest.filter((c) => c.pinned), ...rest.filter((c) => !c.pinned)] : []; }
 /** 貼到 at；貼不進去（沒有在打字、那一格不收圖片）就改成複製 */
 async function paste(x, at, plain) {
   const made = isPhrase(x) ? await fillPhrase(x) : { text: x.text, html: plain || settings.peek('clip.plain', false) ? '' : x.html, blobId: x.blobId }; if (!made) return;
@@ -23,7 +25,7 @@ function Line({ x, on, onUse, onOver }) {
 }
 function Panel({ at, close }) {
   const [q, setQ] = useState(''), [tab, setTab] = useState('clip'), [i, setI] = useState(0), input = useRef(), box = useRef(), phone = isPhone.value;
-  const all = clips(), pool = tab === 'phrase' ? phrases().filter((p) => has([p.title, p.text], q)) : filter([...all.filter((c) => c.pinned), ...all.filter((c) => !c.pinned)], { q }), list = pool.slice(0, MOST), now = Math.min(i, list.length - 1);
+  const pool = tab === 'phrase' ? phrases().filter((p) => has([p.title, p.text], q)) : filter(inOrder(clips()), { q }), list = pool.slice(0, MOST), now = Math.min(i, list.length - 1);
   // 手機一打開就跳鍵盤會蓋住清單，要找東西再自己點
   useEffect(() => { warmFind(); if (!phone) input.current?.focus({ preventScroll: true }); const next = () => setI((n) => n + 1); addEventListener('chizu:clip-next', next); return () => removeEventListener('chizu:clip-next', next); }, []);
   useEffect(() => { box.current?.querySelector('.is-on')?.scrollIntoView({ block: 'nearest' }); }, [now, tab]);

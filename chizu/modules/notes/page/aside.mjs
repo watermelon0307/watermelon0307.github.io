@@ -9,6 +9,7 @@ import { fmtDate, fmtAgo, dateOf, timeOf } from '../../../core/time.mjs';
 import { nameOf, typeOf, folderPath, homeOf, isUnwritten, iconOfNote, plain, isSealed, eachBlock } from '../data.mjs';
 import { backlinksOf, outlinksOf, mentionsOf, linkMention, graphOf } from '../links.mjs';
 import { askMove, askType } from '../acts.mjs';
+import { planOf } from '../todo.mjs';
 import { useSettled } from '../list/scope.mjs';
 import { versionsOf } from '../../../core/versions.mjs';
 
@@ -36,9 +37,8 @@ function Links({ note }) {
     ${mentions.length > 0 && html`<${Part} title="提到但還沒連的" n=${mentions.length} end=${mentions.length > 1 && html`<button type="button" class="nt-link" onClick=${() => { store.tx(`連起 ${mentions.length} 則`, () => mentions.forEach((m) => linkMention(m.note.id, m.at, note.title))); toast('都連起來了', { undo: true }); }}>全部連起來</button>`}>${mentions.map((m) => html`<${LinkRow} key=${m.note.id} note=${m.note} at=${m.at} text=${m.text} end=${html`<${Btn} size="s" onClick=${() => { linkMention(m.note.id, m.at, note.title); toast('連起來了', { undo: true }); }}>連起來</${Btn}>`} />`)}</${Part}>`}
     ${out.length > 0 && html`<${Part} title="這裡連出去的" n=${out.length}>${out.map((o) => html`<${LinkRow} key=${o.note?.id || o.name} note=${o.note} name=${o.name} text=${o.note ? '' : '還沒寫'} />`)}</${Part}>`}
     <div class="nt-part"><${Relations} id=${id} title=${others ? '待辦、日程與其他' : '關聯'} /></div>
-    <div class="nt-part nt-make"><${Btn} size="s" icon="circle-check" onClick=${() => makeTask(note)}>變成待辦</${Btn}><${Btn} size="s" icon="calendar-plus" onClick=${async (e) => { const el = e.currentTarget; try { (await import('../../calendar/open.mjs')).openCreate({ title: nameOf(note), links: [id] }, el); } catch { pane.go('#/calendar'); } }}>排進日程</${Btn}></div>`;
+    <div class="nt-part nt-make"><${Btn} size="s" icon="circle-check" onClick=${() => import('../ai/plan.mjs').then((m) => m.openPlan(id))}>${planOf(note) ? '改待辦的安排' : '變成待辦'}</${Btn}><${Btn} size="s" icon="calendar-plus" onClick=${async (e) => { const el = e.currentTarget; try { (await import('../../calendar/open.mjs')).openCreate({ title: nameOf(note), links: [id] }, el); } catch { pane.go('#/calendar'); } }}>排進日程</${Btn}></div>`;
 }
-async function makeTask(note) { const { runTool } = await import('../../../core/registry.mjs'); try { const r = await runTool('create_task', { title: nameOf(note), parsed: true }, { source: 'user' }); store.link(r.ids[0], note.id, '來自筆記', { undo: false }); toast(r.message, { undo: r.undoId || true }); } catch (e) { toast(e.message, { tone: 'warn' }); } }
 function Near({ data, id }) {
   const [m] = useAsync(() => import('../../../graph/view.mjs'), []), pane = usePane();
   return m && html`<${Guard}><${m.GraphView} nodes=${data.nodes} edges=${data.edges} options=${{ colorBy: 'auto', layout: 'force', focus: id, depth: 1, embed: true, tools: false }} onOpen=${(x) => x.kind === 'note' && pane.go('#/notes/' + x.id)} label="附近的筆記" /></${Guard}>`;

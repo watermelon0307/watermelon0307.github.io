@@ -102,17 +102,33 @@ const BRIEF = { 和平紀念日: '二二八', 白色情人節: '白情人' };   
 export function DayNote({ date, brief }) { const n = dayNote(date); return n && html`<small class=${cx('cv-note', 'k-' + n.kind)}>${(brief && BRIEF[n.text]) || n.text}</small>`; }
 
 // ---------- 那一天的清單 ----------
+/** 左邊的時間：[開始, 結束]。只有期限的待辦和習慣沒有時段 */
 function whenOf(item, date) {
-  const p = pieceOn(item, date); if (!p) return ['', ''];
-  return [p.head ? hhmm(p.s) : '昨天起', p.tail ? hhmm(p.e) : `到 ${md(item.to)}`];
+  const p = item.type === 'due' || item.type === 'habit' || item.s == null ? null : pieceOn(item, date);
+  return p ? [p.head ? hhmm(p.s) : '昨天起', hhmm(p.tail ? p.e : item.e)] : ['', ''];
 }
-/** 一列：左邊時間、中間色線、右邊名稱與地點 */
+function dueWords({ task, late, s, from }) {
+  const day = from === today() ? '今天' : '這天';
+  return !task.due ? `打算${day}做` : late ? `${fmtRelDay(task.due)}到期` : s != null ? `${hhmm(s)} 前` : `${day}到期`;
+}
+/** 名稱下面那行小字 */
+function subOf(item, date) {
+  const people = isTask(item) ? [] : item.occ?.event.participants || [], next = !item.wide && item.to > item.from && date === item.from;
+  return [next && '到隔天', item.place, people.map((x) => x.name).join('、'), item.type === 'due' && dueWords(item), item.note, item.tentative && '還沒確定', item.started && '進行中'].filter(Boolean).join('・');
+}
+/** 整天、跨日的是一條色塊 */
+function WideLine({ item, p }) {
+  const span = item.from === item.to ? item.note || '整天' : `${md(item.from)} – ${md(item.to)}`;
+  return html`<div ...${p} class=${cx('cv-bar', toneClass(item))}>${item.icon && html`<${Icon} n=${item.icon} />`}<b>${item.title}</b><small>${span}</small></div>`;
+}
+/** 一列：左邊時間、中間色線（待辦是勾選圈）、右邊名稱。前兩欄固定寬，日程和待辦的名稱才對得齊 */
 export function Line({ item, date, onOpen }) {
-  const p = press(item, onOpen ? (_, el) => onOpen(el) : openItem), people = item.occ?.event.participants || [], ev = item.occ?.event;
-  const sub = [item.place, people.length > 0 && !isTask(item) && people.map((x) => x.name).join('、'), item.type === 'due' && (item.task.due ? (item.late ? `${fmtRelDay(item.task.due)}到期` : item.s != null ? `${hhmm(item.s)} 前` : '今天到期') : '打算今天做'), item.note, item.tentative && '還沒確定', item.started && '進行中'].filter(Boolean).join('・');
-  if (item.wide) return html`<div ...${p} class=${cx('cv-bar', toneClass(item))}>${item.icon && html`<${Icon} n=${item.icon} />`}<b>${item.title}</b><small>${item.from === item.to ? item.note || '整天' : `${md(item.from)} – ${md(item.to)}`}</small></div>`;
-  const [a, b] = isTask(item) && item.s == null ? ['', ''] : item.type === 'due' || item.type === 'habit' ? ['', ''] : whenOf(item, date);
-  return html`<div ...${p} class=${cx('cv-line', toneClass(item), !a && 'no-time')}>${a && html`<time>${a}<small>${b}</small></time>`}${isTask(item) ? html`<${Tick} item=${item} />` : item.type === 'habit' ? html`<${Icon} n=${item.icon} />` : html`<i />`}<span><b>${item.title}</b>${sub && html`<small>${sub}</small>`}</span>${item.done && !isTask(item) && html`<${Icon} n="circle-check" title="已完成" />`}${ev?.recurrence && html`<${Icon} n="repeat" title="重複" />`}${ev?.locked && html`<${Icon} n="lock" title="鎖住了" />`}</div>`;
+  const p = press(item, onOpen ? (_, el) => onOpen(el) : openItem); if (item.wide) return html`<${WideLine} item=${item} p=${p} />`;
+  const [from, till] = whenOf(item, date), sub = subOf(item, date), ev = item.occ?.event;
+  const mark = isTask(item) ? html`<${Tick} item=${item} />` : item.type === 'habit' ? html`<${Icon} n=${item.icon} />` : html`<i />`;
+  return html`<div ...${p} class=${cx('cv-line', toneClass(item), !from && 'no-time')}>
+    ${from && html`<time>${from}<small>${till}</small></time>`}${mark}<span><b>${item.title}</b>${sub && html`<small>${sub}</small>`}</span>
+    ${item.done && !isTask(item) && html`<${Icon} n="circle-check" title="已完成" />`}${ev?.recurrence && html`<${Icon} n="repeat" title="重複" />`}${ev?.locked && html`<${Icon} n="lock" title="鎖住了" />`}</div>`;
 }
 const NowMark = () => html`<div class="cv-now-l" aria-label="現在"><time>${hhmm(nowIn().min)}</time></div>`;
 /** 選到那天有什麼。short：不寫標題（上面已經有日期） */

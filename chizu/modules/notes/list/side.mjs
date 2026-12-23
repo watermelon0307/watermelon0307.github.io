@@ -5,9 +5,9 @@ import { settings } from '../../../core/settings.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { Btn, Icon, IconBtn, Page, menu, toast, prompt, cx, usePress, useDrag, useDrop, justDragged } from '../../../core/ui.mjs';
 import { dragging } from '../../../core/ui/sort.mjs';
-import { runTool } from '../../../core/registry.mjs';
 import { INBOX, childFolders, insideOf, makeFolder, homeOf, nameOf } from '../data.mjs';
 import * as ops from '../ops.mjs';
+import { planOf, savePlan } from '../todo.mjs';
 import { renameFolder, dropFolder, pickFolder } from '../acts.mjs';
 import { SMART, ARCHIVE, notesIn, hrefOf, usePaced } from './scope.mjs';
 import { useExt } from '../ext.mjs';
@@ -51,7 +51,7 @@ function Folder({ f, depth, scope, counts }) {
 // 拖著筆記時才出現：放上去就變成日程或待辦，兩邊互相連著
 const TURNS = [
   { id: 'event', icon: 'calendar-plus', label: '變成日程', run: async (n, el) => { const { openCreate } = await import('../../calendar/open.mjs'); return openCreate({ title: nameOf(n), links: [n.id] }, el); } },
-  { id: 'task', icon: 'circle-check', label: '變成待辦', run: async (n) => { const r = await runTool('create_task', { title: nameOf(n), parsed: true }, { source: 'user' }); store.link(r.ids[0], n.id, '來自筆記', { undo: false }); toast(r.message, { undo: r.undoId || true }); } }
+  { id: 'task', icon: 'circle-check', label: '變成待辦', run: async (n) => { const { openPlan } = await import('../ai/plan.mjs'), had = planOf(n, true); if (!had) savePlan(n.id, {}); toast(had ? '這則已經在待辦裡了' : '變成待辦了', { ...(!had && { undo: true }), action: { label: '排時間', run: () => openPlan(n.id) } }); } }
 ];
 function Turn({ icon, label, run }) {
   const ref = useRef();

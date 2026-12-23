@@ -3,6 +3,7 @@ import { html, signal, useEffect, useMemo, useRef, useState } from '../../core/l
 import { fmtShort, today } from '../../core/time.mjs';
 import { Btn, Empty, Icon, IconBtn, Img, Page, Search, Seg, cx, loadCSS, menu, pickFiles, prompt, toast, useFileDrop, useMore } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
+import { usePlace } from '../../ai/context.mjs';
 import { has } from '../../core/find.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { base } from '../ledger/data.mjs';
@@ -98,12 +99,13 @@ export default function Receipts({ path = [], query = {} }) {
         all.filter(
           (r) =>
             (tab === 'all' || r.state === 'new') &&
-            (!q.trim() || has([r.shop, r.title, r.invoice, r.note, String(r.total || ''), ...(r.items || []).map((i) => i.name)], q))
+            (!q.trim() || has([r.shop, r.title, r.invoice, r.note, r.text, String(r.total || ''), ...(r.items || []).map((i) => i.name)], q))
         ),
       [all, tab, q]
     ),
     sorted = useMemo(() => [...list.filter((r) => r.state === 'new'), ...list.filter((r) => r.state !== 'new')], [list]),
     [n, marker] = useMore(sorted.length, 60);
+  usePlace(path[0] ? { title: receiptOf(path[0])?.shop || '收據', ids: [path[0]] } : { title: '收據箱', ids: sorted.slice(0, 30).map((r) => r.id) });
   if (path[0]) return html`<${ReceiptPage} id=${path[0]} busy=${reading.value[path[0]]} onRead=${() => read(path[0])} />`;
   const more = (e) =>
       menu(e.currentTarget, [

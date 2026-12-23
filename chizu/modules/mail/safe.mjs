@@ -48,7 +48,7 @@ export function oddSender(from) { const hit = from?.email && BRANDS.find(([re]) 
 /** 放進 iframe 的整頁。沙盒裡不能跑程式，再加一層 CSP；外部圖片要使用者按了才放行 */
 export function frameDoc(html, { images = false, plain = false, vars = '' } = {}) {
   const look = plain ? `:root{${vars}}body{color:var(--ink);background:transparent;font:16px/1.75 var(--font,system-ui,sans-serif)}a{color:var(--link)}blockquote{margin:.6em 0;padding-left:12px;border-left:2px solid var(--line);color:var(--ink2)}` : 'body{color:#222;background:#fff;font:15px/1.6 system-ui,sans-serif;padding:14px}';
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${images ? ' https: http:' : ''}; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width"><meta name="referrer" content="no-referrer"><style>html{overflow-x:auto;overflow-y:hidden}body{margin:0;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}${look}</style></head><body>${html}</body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${images ? ' https: http:' : ''}; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html{overflow-x:auto;overflow-y:hidden}body{margin:0;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}${look}</style></head><body>${html}</body></html>`;
 }
 /** 退訂：List-Unsubscribe 標頭優先，沒有才找內文裡的退訂連結 */
 export function unsubOf(header, html = '') {

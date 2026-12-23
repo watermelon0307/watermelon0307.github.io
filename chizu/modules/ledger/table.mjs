@@ -1,15 +1,15 @@
 // 匯入別人的記帳檔：找出標題列、猜每一欄是什麼、一列一列讀成草稿。純函式。
 // 認得 Moze、AndroMoney、天天記帳這類 App 與銀行明細常見的欄名；猜錯的由使用者改，改過的對應會記住（key 是整列欄名）。
-import { isDate } from '../../core/time.mjs';
+import { isDate, today } from '../../core/time.mjs';
 import { guessCategory } from './cats.mjs';
 import { CODES, round } from './money.mjs';
 
 export const FIELDS = [
-  { id: 'date', name: '日期', need: true, re: /^(?:日期|交易日期?|消費日期?|記帳日期?|入帳日期?|時間|date|transaction date|day)$/i },
+  { id: 'date', name: '日期', need: true, re: /^(?:日期|交易日期?|消費日期?|記帳日期?|帳務日期|入帳日期?|時間|date|transaction date|day)$/i },
   { id: 'time', name: '時間', re: /^(?:時間|交易時間|time)$/i },
   { id: 'amount', name: '金額', re: /^(?:金額|交易金額|消費金額|台幣金額|新臺幣金額|新台幣金額|amount|價格|price)(?:\(.*\))?$/i },
-  { id: 'out', name: '支出金額', re: /^(?:支出金額|支出|提出金額?|提款金額?|轉出金額|支出額|扣款金額?|withdrawals?|debit(?: amount)?)$/i },
-  { id: 'in', name: '收入金額', re: /^(?:收入金額|收入|存入金額?|存款金額?|轉入金額|收入額|入帳金額|deposits?|credit(?: amount)?)$/i },
+  { id: 'out', name: '支出金額', re: /^(?:支出金額|支出|提出|提出金額?|提款|提款金額?|轉出金額|支出額|扣款金額?|withdrawals?|debit(?: amount)?)$/i },
+  { id: 'in', name: '收入金額', re: /^(?:收入金額|收入|存入|存入金額?|存款|存款金額?|轉入金額|收入額|入帳金額|deposits?|credit(?: amount)?)$/i },
   { id: 'type', name: '收支類型', re: /^(?:記錄類型|紀錄類型|類型|收支|收支類型|交易類型|收\/支|type)$/i },
   { id: 'category', name: '分類', re: /^(?:分類|類別|主類別|主分類|一級分類|大類|category)$/i },
   { id: 'sub', name: '子分類', re: /^(?:子分類|子類別|二級分類|小類|sub-?category)$/i },
@@ -55,14 +55,14 @@ export function guessMap(rows) {
   if (map.date === undefined) {
     const i = names.findIndex((_, k) => {
       const l = body.map((r) => cell(r[k])).filter(Boolean);
-      return l.length && l.filter(readDate).length > l.length * 0.8;
+      return l.length && l.filter((v) => readDate(v)).length > l.length * 0.8;
     });
     if (i >= 0) map.date = i;
   }
   if (map.amount === undefined && map.out === undefined && map.in === undefined) {
     const i = names.findIndex((_, k) => {
       const l = body.map((r) => cell(r[k])).filter(Boolean);
-      return k !== map.date && l.length && l.filter((v) => readAmount(v) !== null).length > l.length * 0.8 && !l.every((v) => /^\d{8,}$/.test(v));
+      return k !== map.date && !/餘額|結存|匯率|balance/i.test(names[k]) && l.length && l.filter((v) => readAmount(v) !== null).length > l.length * 0.8 && !l.every((v) => /^\d{8,}$/.test(v));
     });
     if (i >= 0) map.amount = i;
   }
@@ -71,8 +71,8 @@ export function guessMap(rows) {
   return { head, names, map, key: names.join('|').slice(0, 300), from };
 }
 
-/** '2026/12/1'、'20261201'、'115/12/01'（民國）、'12/01/2026'、'2026-12-01 13:05' → 'YYYY-MM-DD'，讀不出來回 null */
-export function readDate(v) {
+/** '2026/12/1'、'20261201'、'115/12/01'（民國）、'12/01/2026'、'2026-12-01 13:05' → 'YYYY-MM-DD'，讀不出來回 null。只有 '12/18' 的當成最近過去的那一天 */
+export function readDate(v, now = today()) {
   const s = cell(v)
     .replace(/[年月.]/g, '-')
     .replace(/日/g, ' ')
@@ -83,6 +83,7 @@ export function readDate(v) {
   if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(s)) || (m = /^(\d{4})(\d{2})(\d{2})(?!\d)/.exec(s))) d = [m[1], m[2], m[3]];
   else if ((m = /^(\d{2,3})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(s)) || (m = /^(1\d{2})(\d{2})(\d{2})(?!\d)/.exec(s))) d = [+m[1] + 1911, m[2], m[3]];
   else if ((m = /^(\d{1,2})-(\d{1,2})-(\d{4})(?!\d)/.exec(s))) d = +m[1] > 12 ? [m[3], m[2], m[1]] : [m[3], m[1], m[2]];
+  else if ((m = /^(\d{1,2})[/月](\d{1,2})日?$/.exec(cell(v)))) d = [now.slice(0, 4) - (`${p(m[1])}-${p(m[2])}` > now.slice(5) ? 1 : 0), m[1], m[2]];
   const out = d && `${d[0]}-${p(d[1])}-${p(d[2])}`;
   return out && isDate(out) ? out : null;
 }
@@ -143,6 +144,8 @@ const typeOf = (w) =>
             ? 'out'
             : null;
 
+// 信用卡帳單的正數是花掉的、負數是退款，和存摺剛好相反
+const CARD = /^(?:消費(?:日期?|明細|金額)|卡號|卡片|刷卡)/;
 /** 一列一列讀。opt.plus：金額欄的正數代表什麼（'out' 支出、'in' 收入；不給就看有沒有負數自己判斷） → { items, skipped:[{ line, why }] } */
 export function readRows(rows, { head, map }, opt = {}) {
   const at = (r, f) => (map[f] === undefined || map[f] === null ? '' : cell(r[map[f]])),
@@ -151,11 +154,12 @@ export function readRows(rows, { head, map }, opt = {}) {
     skipped = [],
     nums = body.map((r) => readAmount(at(r, 'amount'))).filter((v) => v),
     signed = nums.some((v) => v < 0) && nums.some((v) => v > 0),
-    plus = opt.plus || (signed || nums.every((v) => v < 0) ? 'in' : 'out');
+    card = (rows[head] || []).some((c) => CARD.test(tidy(c))),
+    plus = opt.plus || (nums.every((v) => v < 0) || (signed && !card) ? 'in' : 'out');
   body.forEach((r, i) => {
     const line = head + i + 2;
     if (!r.some((c) => cell(c))) return;
-    const date = readDate(at(r, 'date'));
+    const date = readDate(at(r, 'date'), opt.now);
     if (!date) return skipped.push({ line, why: '讀不出日期' });
     let raw = readAmount(at(r, 'amount')),
       type = typeOf(at(r, 'type'));

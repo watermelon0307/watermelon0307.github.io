@@ -1,8 +1,12 @@
 // 沒有連上 AI 時，從一句話看出使用者要記帳、查帳還是設預算。
 import { chineseNumber } from '../../nl/index.mjs';
-import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek, today } from '../../core/time.mjs';
-import { cats, say } from './data.mjs';
+import { addDays, addMonths, dateOf, endOfMonth, startOfMonth, startOfWeek, today } from '../../core/time.mjs';
+import { has } from '../../core/find.mjs';
+import { cats, entries, latest, nameOf, say } from './data.mjs';
+import { ahead, pending } from './plan.mjs';
+import { balances } from './sums.mjs';
 import { subs } from '../subs/data.mjs';
+import { serviceOf } from '../subs/services.mjs';
 
 const trim = (t) =>
   String(t || '')
@@ -11,6 +15,7 @@ const trim = (t) =>
 const RANGE = [
   [/今天|今日/, (t) => [t, t]],
   [/昨天|昨日/, (t) => [addDays(t, -1), addDays(t, -1)]],
+  [/前天/, (t) => [addDays(t, -2), addDays(t, -2)]],
   [/上週|上周|上個?禮拜|上個?星期/, (t) => [addDays(startOfWeek(t), -7), addDays(startOfWeek(t), -1)]],
   [/這週|這周|本週|這個?禮拜|這個?星期/, (t) => [startOfWeek(t), t]],
   [
@@ -22,12 +27,31 @@ const RANGE = [
   ],
   [/今年/, (t) => [t.slice(0, 4) + '-01-01', t]],
   [/去年/, (t) => [`${+t.slice(0, 4) - 1}-01-01`, `${+t.slice(0, 4) - 1}-12-31`]],
-  [/這個?月|本月|月/, (t) => [startOfMonth(t), t]]
+  [/這個?月|本月/, (t) => [startOfMonth(t), t]]
 ];
+const count = (w) => (/\d/.test(w) ? +w : w === '兩' ? 2 : chineseNumber(w));
+/** 「六月」「去年 11 月」：沒說哪一年就是最近過去的那一個 */
+function monthIn(s, t) {
+  const m = /(?:(去年|今年|\d{4}\s*年)的?\s*)?(\d{1,2}|十[一二]?|[一二三四五六七八九])\s*月份?(?!\s*\d)/.exec(s),
+    n = m && count(m[2]);
+  if (!(n >= 1 && n <= 12)) return null;
+  const now = +t.slice(0, 4),
+    first = (y) => `${y}-${String(n).padStart(2, '0')}-01`,
+    y = m[1] === '去年' ? now - 1 : +/\d{4}/.exec(m[1] || '')?.[0] || (first(now) > t ? now - 1 : now);
+  return [first(y), endOfMonth(first(y))];
+}
+/** 「最近 7 天」「過去兩個月」「這半年」 */
+function spanIn(s, t) {
+  const m = /(?:最近|過去|近|這)\s*(?:(\d{1,3}|[一二兩三四五六七八九十]+)\s*(天|日|週|周|個?禮拜|個?星期|個?月|年)|(半年))/.exec(s);
+  if (!m) return null;
+  const n = m[3] ? 6 : count(m[1]);
+  return [m[3] || /月/.test(m[2]) ? addDays(addMonths(t, -n), 1) : /年/.test(m[2]) ? addDays(addMonths(t, -12 * n), 1) : addDays(t, 1 - n * (/天|日/.test(m[2]) ? 1 : 7)), t];
+}
 const rangeIn = (s) => {
-    const f = RANGE.find(([re]) => re.test(s))?.[1],
-      [from, to] = (f || RANGE.at(-1)[1])(today());
-    return { from, to, sure: !!f };
+    const t = today(),
+      said = spanIn(s, t) || RANGE.find(([re]) => re.test(s) && !/年.*月/.test(s))?.[1](t) || monthIn(s, t),
+      [from, to] = said || [startOfMonth(t), t];
+    return { from, to, sure: !!said };
   },
   catIn = (s) => cats('out').find((c) => s.includes(c.name))?.name;
 const amountIn = (s) => {
@@ -37,11 +61,12 @@ const amountIn = (s) => {
   return z ? chineseNumber(z[0]) : null;
 };
 
+const EVERY = /每(?:個|兩個|半)?(?:週|周|月|季|年)|月繳|年繳/;
 export function log(text) {
   const t = trim(text),
     r = say(t.replace(/^(?:請|幫我|麻煩)*(?:記帳|記一筆|記下|記一下)[：:，,\s]*/, '')),
     score = /^(?:請|幫我|麻煩)*(?:記帳|記一筆)/.test(t) && r.items.length ? 0.96 : r.score;
-  if (!r.items.length || score < 0.45 || /訂閱|預算/.test(t)) return null;
+  if (!r.items.length || score < 0.45 || /訂閱|預算|改成|改為|刪掉|刪除|記錯/.test(t) || EVERY.test(t)) return null;
   const keep = ['title', 'amount', 'currency', 'type', 'category', 'date', 'shop', 'account', 'toAccount', 'person', 'dir'];
   return {
     args: {
@@ -56,7 +81,7 @@ export function log(text) {
 export function report(text) {
   const s = trim(text);
   if (!/花了?多少|支出多少|花費|開銷|花最多|收支|賺了?多少|收入多少|記帳(?:統計|報告|總結)/.test(s) || /預算設|訂閱/.test(s)) return null;
-  const { from, to } = rangeIn(s),
+  const { from, to } = rangeIn(/比/.test(s) ? '' : s), // 「跟上個月比」要看的是這個月，報告裡本來就有比較
     category = catIn(s);
   return { args: { from, to, ...(category && { category }) }, score: 0.93 };
 }
@@ -81,11 +106,71 @@ export function left(text) {
 }
 export function due(text) {
   const s = trim(text);
-  return /(?:接下來|這個?月|下個?月|最近|快|這週|下週).{0,8}(?:扣款|扣錢|要繳|要付|該繳|繳什麼|帳單)|有(?:什麼|哪些)(?:要繳|要付|帳單|扣款)|(?:什麼|哪些).{0,4}(?:快|要)扣款/.test(
+  return /(?:接下來|這個?月|下個?月|最近|快|這週|下週).{0,8}(?:扣款|扣錢|要繳|要付|該繳|繳什麼|帳單)|(?:繳|付)(?:了|過)?(?:嗎|沒有?)$|有(?:什麼|哪些)(?:要繳|要付|帳單|扣款)|(?:什麼|哪些).{0,4}(?:快|要)扣款/.test(
     s
   )
     ? { args: { days: /這週|下週/.test(s) ? 14 : 30 }, score: 0.92 }
     : null;
+}
+/** 「房租繳了」「電話費付了 499」：真的有這一筆在等才接，不然就是在說別的事 */
+export function paid(text) {
+  const s = trim(text),
+    price = /([\d,]+(?:\.\d+)?)\s*(?:元|塊)?(?!\s*[\d,.月日號期])/.exec(s),
+    m = /^(?:我|已經|把)*(.{1,20}?)\s*(?:已經)?(?:[繳付扣匯領](?:掉|完|好|過|清|到)?了|(?:入帳|進帳)了?)$/.exec((price ? s.replace(price[0], ' ') : s).trim());
+  if (!m) return null;
+  const name = m[1].trim(),
+    hit = [...pending(), ...ahead(60)].find((d) => d.title.includes(name) || name.includes(d.title));
+  return hit ? { args: { title: hit.title, ...(price && { amount: amountIn(price[1]) }) }, score: 0.96 } : null;
+}
+/** 說的是哪一筆：「昨天的全聯」「剛剛那筆」。真的記過才算，不然是在講別的事 */
+function recall(said) {
+  const word = said.replace(/^(?:今天|昨天|前天|剛剛|剛才)?的?\s*|(?:的?那[一]?筆|的?帳|的?金額|的?價錢)+$/g, '').trim();
+  if (!word) return /剛剛|剛才|那/.test(said) ? latest(1)[0] : null;
+  const day = /昨天|前天|今天/.test(said) && rangeIn(said).from;
+  return entries().find((e) => (!day || dateOf(e.date) === day) && has([nameOf(e), e.shop], word));
+}
+export function amend(text) {
+  const m = /^(?:把|將)?(.{1,20}?)(?:改成|改為|應該是|其實是)\s*(.+)$/.exec(trim(text)),
+    e = m && recall(m[1]);
+  if (!e) return null;
+  const amount = /^[\d,.]+\s*(?:元|塊)?$/.test(m[2]) && amountIn(m[2]),
+    category = cats(e.type).find((c) => m[2].includes(c.name))?.name;
+  return amount || category ? { args: { id: e.id, title: nameOf(e), ...(amount ? { new_amount: amount } : { new_category: category }) }, score: 0.95 } : null;
+}
+export function erase(text) {
+  const s = trim(text),
+    m = /^(?:刪掉|刪除|移除|拿掉)\s*(.{1,24})$/.exec(s) || /^(?:把|將)(.{1,24}?)(?:刪掉|刪除|移除|拿掉)$/.exec(s),
+    e = m && recall(m[1]);
+  return e ? { args: { id: e.id, title: nameOf(e) }, score: 0.9 } : null;
+}
+/** 「房租每個月 9500」「每個月 5 號繳房租 9500」：固定要付的，不是今天花掉的 */
+export function recurring(text) {
+  const s = trim(text),
+    amount = amountIn(s.replace(/\d{1,2}\s*[號日]/, ' '));
+  if (!amount || !EVERY.test(s) || /訂閱|預算|提醒|花|存/.test(s)) return null;
+  const on = /(\d{1,2})\s*[號日]/.exec(s)?.[1],
+    title = nameLeft(s.replace(/\d{1,2}\s*[號日]/, ' '));
+  if (!title || title.length > 16 || serviceOf(title)) return null;
+  return { args: { title, amount, cycle: /每兩個月/.test(s) ? 'month2' : cycleIn(s) || 'month', ...(on && { next: nextDay(+on) }) }, score: 0.94 };
+}
+/** 這個月或下個月的幾號，沒有那一天就是月底 */
+function nextDay(n, t = today()) {
+  const at = (m) => {
+    const end = endOfMonth(m);
+    return +end.slice(8) < n ? end : m.slice(0, 8) + String(n).padStart(2, '0');
+  };
+  const d = at(startOfMonth(t));
+  return d >= t ? d : at(addMonths(startOfMonth(t), 1));
+}
+export function owes(text) {
+  const s = trim(text);
+  if (!/誰.{0,4}(?:欠|沒還|還沒還)|欠(?:誰|我多少|多少)|我欠.{1,8}多少|分帳.{0,6}(?:清|誰|剩|多少)/.test(s)) return null;
+  const who = balances(entries()).find((b) => s.includes(b.name));
+  return { args: who ? { person: who.name } : {}, score: 0.93 };
+}
+export function balance(text) {
+  const s = trim(text);
+  return /(?:還有|還剩|剩下?)多少(?:錢|元)|餘額(?:還?有|剩|是)?(?:多少)?$|(?:戶頭|帳戶|存款).{0,6}多少/.test(s) && !/預算|花|存到|存了/.test(s) ? { args: {}, score: 0.92 } : null;
 }
 const CYCLE = [
   [/每週|每周|週繳/, 'week'],
@@ -94,18 +179,25 @@ const CYCLE = [
   [/每年|年繳|一年|年費/, 'year'],
   [/每個?月|月繳|一個月|月費/, 'month']
 ];
+const cycleIn = (s) => CYCLE.find(([re]) => re.test(s))?.[1];
+/** 金額與週期拿掉之後剩下的名字 */
+const nameLeft = (s) =>
+  s
+    .replace(/(\d[\d,.]*)\s*(?:元|塊|美金|usd|nt\$)?/i, ' ')
+    .replace(/每週|每兩個月|每個?月|每季|每半年|每年|月繳|年繳|一個月|一年|月費|年費|nt\$|\$|元/gi, ' ')
+    .replace(/[，,\s]+/g, ' ')
+    .replace(/^(?:\s|都?要|固定|我|繳|付)+(?=\S{2})|(?:\s|都?要|固定|繳|付|是)+$/g, '')
+    .trim();
 export function subscribe(text) {
   const s = trim(text),
-    m = /^(?:請|幫我|我)*(?:新增|加入?|記下|記一個)?(?:一個)?訂閱(?:了)?[：:，,\s]*(.+)$/.exec(s) || /^(.+?)(?:的)?訂閱[，,\s]*((?:每|一個?月|月|年).*\d.*)$/.exec(s);
-  if (!m || /什麼|哪些|多少|取消|清單/.test(s)) return null;
+    known = EVERY.test(s) && serviceOf(nameLeft(s)) && ['', s], // 「Netflix 每個月 390」沒說訂閱也知道
+    m =
+      /^(?:請|幫我|我)*(?:新增|加入?|記下|記一個)?(?:一個)?訂閱(?:了)?[：:，,\s]*(.+)$/.exec(s) || /^(.+?)(?:的)?訂閱[，,\s]*((?:每|一個?月|月|年).*\d.*)$/.exec(s) || known;
+  if (!m || /什麼|哪些|多少|取消|清單|改成|漲/.test(s)) return null;
   const rest = [m[1], m[2]].filter(Boolean).join(' '),
     amount = amountIn(rest),
-    cycle = CYCLE.find(([re]) => re.test(rest))?.[1];
-  const title = rest
-    .replace(/(\d[\d,.]*)\s*(?:元|塊|美金|usd|nt\$)?/i, ' ')
-    .replace(/每週|每個?月|每季|每半年|每年|月繳|年繳|一個月|一年|月費|年費|nt\$|\$|元/gi, ' ')
-    .replace(/[，,\s]+/g, ' ')
-    .trim();
+    cycle = cycleIn(rest),
+    title = nameLeft(rest);
   return title && amount
     ? { args: { title, amount, ...(cycle && { cycle }) }, score: 0.94 }
     : title && title.length < 30

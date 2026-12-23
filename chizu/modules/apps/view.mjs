@@ -5,6 +5,8 @@ import { has } from '../../core/find.mjs';
 import { usePane, link, openSplit, go } from '../../core/router.mjs';
 import { Page, Search, Icon, Btn, IconBtn, Toggle, Empty, menu, toast, cx, usePress } from '../../core/ui.mjs';
 import { isPinned, togglePin } from '../../shell/nav.mjs';
+import { Slot } from '../../shell/slot.mjs';
+import { phone } from '../../shell/state.mjs';
 import { recents, isSimple, simple } from './module.mjs';
 
 const tint = (m) => (m.tint ? { '--mt': `var(--${m.tint})`, '--mts': `var(--${m.tint}-soft)` } : undefined);
@@ -22,6 +24,7 @@ export default function Apps({ path }) {
   const groups = GROUPS.map(([g, name]) => [g, name, all.filter((m) => m.group === g && (manage || isOn(m.id)) && hit(m, k))]).filter((x) => x[2].length), rec = recents().slice(0, pane.size === 'narrow' ? 4 : 6), off = all.filter((m) => !isOn(m.id) && hit(m, k)), lean = isSimple();
   return html`<${Page} title=${manage ? '整理功能' : '全部功能'} back=${manage} wide sub=${manage ? `打開了 ${live.length}／${all.length} 個。收起來的功能只是不顯示，資料都還在。` : null} actions=${manage ? html`<${Btn} size="s" icon=${lean ? 'arrow-counter-clockwise' : 'minus-circle'} onClick=${() => { simple(!lean); toast(lean ? '已回到原本的樣子' : '只留下每天會用的功能', { action: { label: '復原', run: () => simple(lean) } }); }}>${lean ? '離開精簡模式' : '精簡模式'}</${Btn}>` : html`<${Btn} size="s" icon="sliders-horizontal" onClick=${() => pane.go('#/apps/manage')}>整理</${Btn}>`}>
     <div class="ap" ref=${box}>
+      ${phone.value && !manage && !k && html`<${Slot} at="nav" full />`}
       <${Search} value=${q} onInput=${setQ} placeholder="找功能" onEnter=${() => { const m = groups[0]?.[2][0]; if (m && !manage) pane.go(link(m.id)); }} />
       ${!k && !manage && rec.length > 2 ? html`<section class="ap-g is-rec"><h2>最近用過</h2><div class="ap-rec">${rec.map((id) => html`<${Tile} key=${id} m=${modules.get(id)} small />`)}</div></section>` : null}
       ${groups.map(([g, name, l]) => html`<section class="ap-g" key=${g}><h2>${name}${manage ? html`<small>${l.filter((m) => isOn(m.id)).length}／${l.length}</small>` : null}</h2>${manage ? html`<ul class="ap-ml">${l.map((m) => html`<${Manage} key=${m.id} m=${m} />`)}</ul>` : html`<div class="ap-grid">${l.map((m) => html`<${Tile} key=${m.id} m=${m} />`)}</div>`}</section>`)}

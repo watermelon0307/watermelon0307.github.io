@@ -13,46 +13,51 @@ import { addTrack, hasTr, isPicture, projects } from './model.mjs';
 import { parseSubs, readSubFile, spread } from './formats.mjs';
 
 const SUBS = '.srt,.vtt,.ass,.ssa,.lrc,.sbv,.ttml,.txt';
-/** 丟什麼進來都接：影片、字幕檔、圖片。影片和字幕檔一起放就直接配好 */
-export async function open(files) {
+/** 丟什麼進來都接：影片、字幕檔、圖片。影片和字幕檔一起放就直接配好 → 要去的那一頁。不能做字幕的會丟錯 */
+export async function take(files) {
   const list = [...files],
     video = list.find((f) => isMedia(f)),
     sub = list.find((f) => /\.(srt|vtt|ass|ssa|lrc|sbv|ttml|txt)$/i.test(f.name)),
     pic = list.find((f) => f.type.startsWith('image/'));
+  let cues = null;
+  if (sub) {
+    cues = parseSubs(await readSubFile(sub), { name: sub.name });
+    if (!cues.items.length) throw new Error(`「${sub.name}」裡面沒有讀到字幕。`);
+  }
+  if (video) {
+    const r = await addFile(video);
+    if (cues) addTrack(r.id, cues.timed ? cues.items : spread(cues.items, store.peek(r.id).duration || cues.items.length * 3), { from: sub.name });
+    return '#/subtitles/' + r.id;
+  }
+  if (cues) {
+    const items = cues.timed ? cues.items : spread(cues.items, cues.items.length * 3),
+      o = store.create('media', { title: bare(sub.name), mediaType: 'subs', duration: items.at(-1).end + 2 }, { label: '匯入字幕檔' });
+    addTrack(o.id, items, { from: sub.name });
+    return '#/subtitles/' + o.id;
+  }
+  if (pic) return '#/subtitles/image/' + (await addPicture(pic));
+  throw new Error('這種檔案不能做字幕。可以放影片、錄音、字幕檔或圖片。');
+}
+async function addPicture(pic) {
+  const size = await createImageBitmap(pic)
+    .then((b) => {
+      const s = { w: b.width, h: b.height };
+      b.close();
+      return s;
+    })
+    .catch(() => null);
+  if (!size) throw new Error('這張圖片打不開。換成 JPG 或 PNG 再試。');
+  const o = store.create(
+    'media',
+    { title: bare(pic.name) || '圖片', mediaType: 'image', blobId: await blobs.put(pic, { name: pic.name }), ...size, boxes: [] },
+    { label: '加入圖片' }
+  );
+  return o.id;
+}
+export async function open(files) {
+  if (!files.length) return;
   try {
-    let cues = null;
-    if (sub) {
-      cues = parseSubs(await readSubFile(sub), { name: sub.name });
-      if (!cues.items.length) throw new Error(`「${sub.name}」裡面沒有讀到字幕。`);
-    }
-    if (video) {
-      const r = await addFile(video);
-      if (cues) addTrack(r.id, cues.timed ? cues.items : spread(cues.items, store.peek(r.id).duration || cues.items.length * 3), { from: sub.name });
-      return go('#/subtitles/' + r.id);
-    }
-    if (cues) {
-      const items = cues.timed ? cues.items : spread(cues.items, cues.items.length * 3),
-        o = store.create('media', { title: bare(sub.name), mediaType: 'subs', duration: items.at(-1).end + 2 }, { label: '匯入字幕檔' });
-      addTrack(o.id, items, { from: sub.name });
-      return go('#/subtitles/' + o.id);
-    }
-    if (pic) {
-      const size = await createImageBitmap(pic)
-        .then((b) => {
-          const s = { w: b.width, h: b.height };
-          b.close();
-          return s;
-        })
-        .catch(() => null);
-      if (!size) throw new Error('這張圖片打不開。換成 JPG 或 PNG 再試。');
-      const o = store.create(
-        'media',
-        { title: bare(pic.name) || '圖片', mediaType: 'image', blobId: await blobs.put(pic, { name: pic.name }), ...size, boxes: [] },
-        { label: '加入圖片' }
-      );
-      return go('#/subtitles/image/' + o.id);
-    }
-    if (list.length) throw new Error('這種檔案不能做字幕。可以放影片、錄音、字幕檔或圖片。');
+    go(await take(files));
   } catch (e) {
     toast(e.message, { tone: 'bad', ms: 6000 });
   }

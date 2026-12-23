@@ -51,12 +51,15 @@ const savedOf = (id) => (id ? store.peek(id)?.saved : settings.peek('space.saved
 function apply(snap, to) {
   const list = snap.tabs?.length ? snap.tabs : [{ id: 't1', hash: HOME }], cur = list.find((t) => t.id === snap.tab) || list[0];
   batch(() => {
+    settings.set('ai.persona', snap.persona || 'chizu'); settings.set('ai.chat', chatOf(snap)?.id || null);
     for (const k of LOOKS) putUnder(k, snap.look?.[k]); for (const k of PLAIN.nav) settings.set(k, snap.nav?.[k]); for (const k of PLAIN.today) putUnder(k, snap.today?.[k]);
     tabs.value = list; activeTab.value = cur.id; settings.set('tabs', list); settings.set('tab', cur.id); if (snap.splitR !== undefined) settings.set('split.r', snap.splitR); if (snap.split) openSplit(snap.split); else closeSplit();
   });
   go(to || cur.hash, { replace: true });
 }
-async function talk(snap) { const m = await import('../chat/session.mjs'), c = snap.chat && store.peek(snap.chat); if (alive(c)) { settings.set('ai.persona', snap.persona); m.openChat(c.id); } else m.newChat(snap.persona || 'chizu'); }
+const chatOf = (snap) => { const c = snap.chat && store.peek(snap.chat); return alive(c) ? c : null; };
+/** 芝芝面板裡的那一段對話也換過去 */
+async function talk(snap) { const m = await import('../chat/session.mjs'), c = chatOf(snap); if (c) m.openChat(c.id); else m.newChat(snap.persona || 'chizu'); }
 
 /** 換到另一個空間。上鎖的會先問密碼；回傳 false 是沒有換 */
 export async function switchTo(id, { to, say = true, back = false } = {}) {

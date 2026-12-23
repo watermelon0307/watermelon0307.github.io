@@ -3,9 +3,9 @@
 //   measure { by:'tasks'|'number'|'habit'|'minutes', start, target, current, unit, habitId }；keyResults 的每一項也有同樣的 by、log。
 //   待辦的 krId：這件算在哪一個關鍵結果。
 import { store } from '../../core/store.mjs';
-import { today, addDays, diffDays, dateOf, fmtShort, nowISO } from '../../core/time.mjs';
+import { today, addDays, diffDays, dateOf, nowISO } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
-import { rangeOf, periodOf } from './periods.mjs';
+import { rangeOf, periodOf, dayText, toDay, daysText } from './periods.mjs';
 
 export const BY = [{ v: 'tasks', label: '做完的事', icon: 'list-checks' }, { v: 'number', label: '自己記的數字', icon: 'hash' }, { v: 'habit', label: '習慣的次數', icon: 'repeat' }, { v: 'minutes', label: '花的時間', icon: 'timer' }];
 const alive = (o) => o && !o.deletedAt && !o.archived;
@@ -90,14 +90,14 @@ export function paceOf(g, T = today()) {
   const { from, to } = spanOf(g), p = progressOf(g);
   if (p.ratio >= 1) return { state: 'done', text: '完成了', tone: 'ok' };
   if (p.empty) return { state: 'empty', text: '拆成幾步，就看得到什麼時候會到', short: '還沒拆成幾步' };
-  if (T < from) return { state: 'wait', text: `${fmtShort(from)} 開始` };
+  if (T < from) return { state: 'wait', text: `${dayText(from)} 開始` };
   const { rows, total, unit } = wholeTrail(g), now = valueAt(rows, T), since = from > addDays(T, 1 - WINDOW) ? from : addDays(T, 1 - WINDOW), days = diffDays(since, T) + 1, gained = now - valueAt(rows, addDays(since, -1));
   if (days < 3 || (gained <= 0 && days < 14)) return { state: 'early', text: '再記幾天，就看得出速度', short: '' };
   if (gained <= 0) return { state: 'still', text: '最近兩週沒有動', short: '兩週沒有動', late: null };
   const perDay = gained / days, left = Math.max(0, total - now), eta = addDays(T, Math.ceil(left / perDay)), late = diffDays(to, eta), perWeek = perDay * 7;
   const speed = `一週約 ${neat(perWeek)}${unit === '%' ? '%' : ' ' + unit}`;
-  if (late > 0) return { state: 'late', eta, late, perWeek, perDay, speed, reachable: now + perDay * Math.max(0, diffDays(T, to)), text: `照現在的速度 ${fmtShort(eta)} 會到，比預定晚 ${late} 天`, short: `會晚 ${late} 天`, tone: 'warn' };
-  return { state: 'on', eta, late, perWeek, perDay, speed, text: `照現在的速度 ${fmtShort(eta)} 會到`, short: `${fmtShort(eta)} 會到`, tone: 'ok' };
+  if (late > 0) return { state: 'late', eta, late, perWeek, perDay, speed, reachable: now + perDay * Math.max(0, diffDays(T, to)), text: `照現在的速度，${dayText(eta)} 會到，比預定晚${daysText(late)}`, short: `會晚${daysText(late)}`, tone: 'warn' };
+  return { state: 'on', eta, late, perWeek, perDay, speed, text: `照現在的速度，${dayText(eta)} 會到`, short: `${dayText(eta)} 會到`, tone: 'ok' };
 }
 /** 會晚的時候可以怎麼選。只給選擇，不替人決定 */
 export function choicesFor(g, pace = paceOf(g)) {
@@ -105,7 +105,7 @@ export function choicesFor(g, pace = paceOf(g)) {
   const out = [], m = g.measure, end = pace.eta || addDays(spanOf(g).to, 14);
   if (pace.reachable && m && m.by !== 'tasks' && !(g.keyResults || []).length) { const got = roundDown((m.start || 0) + pace.reachable); if (got > (m.current ?? m.start ?? 0) && got < m.target) out.push({ id: 'less', icon: 'minus', label: '少做一點', sub: `目標改成 ${neat(got)}${m.unit ? ' ' + m.unit : ''}`, patch: { measure: { ...m, target: got } } }); }
   else if (tasksOf(g.id).some(isOpen)) out.push({ id: 'drop', icon: 'minus', label: '少做一點', sub: '挑幾件先不做' });
-  out.push({ id: 'later', icon: 'calendar-plus', label: '往後延', sub: `改成 ${fmtShort(end)} 前`, patch: { due: end } });
+  out.push({ id: 'later', icon: 'calendar-plus', label: '往後延', sub: `改成${toDay(end)} 前`, patch: { due: end } });
   out.push({ id: 'split', icon: 'list-tree', label: '拆小', sub: '分成更小的幾步' });
   return out;
 }

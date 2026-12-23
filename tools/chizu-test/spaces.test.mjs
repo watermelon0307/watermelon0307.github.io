@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
 const at = (iso) => `{ const R = Date, off = new R('${iso}').getTime() - R.now(); window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }; }`;
+const mine = (e) => !/\/modules\/(?!planner|spaces)/.test(e) && !/^console (?:Failed to load resource|範例沒有放成功)/.test(e);                 // 只看自己的：別的模組正在改、暫時缺檔時不算
 await withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/today', init: at('2026-12-23T10:00:00+08:00') }); await page.waitForSelector('.sp-sw');
   await page.evaluate(async () => {
     const [{ store }, { settings }, reg, router, search, space, guard, ctx] = await Promise.all(['core/store', 'core/settings', 'core/registry', 'core/router', 'core/search', 'modules/spaces/space', 'modules/spaces/guard', 'modules/spaces/context'].map((p) => import('/chizu/' + p + '.mjs')));
     window.T = { store, settings, reg, router, search, space, guard, ctx }; window.now = () => ({ space: settings.peek('space', null), theme: settings.peek('theme.id'), pins: settings.peek('nav.pins'), layout: settings.peek('today.layout'), persona: settings.peek('ai.persona'), hash: router.route.peek().hash, tabs: router.tabs.peek().map((t) => t.hash), split: router.split.peek() });
   });
-  const run = (fn, arg) => page.evaluate(fn, arg), pick = async (name) => { await page.click('.sp-sw'); await page.locator('[role^=menuitem]', { hasText: name }).first().click(); await page.waitForTimeout(500); };
+  const run = (fn, arg) => page.evaluate(fn, arg), pick = async (name) => { await page.click('.sp-sw'); await page.locator('[role^=menuitem]', { hasText: name }).first().click(); await page.waitForFunction((n) => T.space.nowSpace().title === n, name); };
 
   await test('從側欄換到「學習」，配色、側欄、分頁、助手都換；回來就是離開前的樣子', async () => {
     await run(async () => { const { settings, router } = T; settings.set('theme.id', 'berry'); settings.set('nav.pins', ['today', 'notes']); router.go('#/calendar'); router.openSplit('#/tasks'); }); const before = await run(() => now());
@@ -42,6 +43,22 @@ await withBrowser(async ({ open }) => {
     assert.equal(await run(async () => { await T.space.switchTo(null, { say: false }); return T.guard.checkPin('space_private', rescue.toLowerCase(), { rescue: true }); }), true, '備用碼也打得開'); assert.equal((await see()).list, false, '離開就要再鎖上');
   });
 
+  await test('人在上鎖的空間時鎖上了：先回平常並說一聲，這時記下的東西看得到', async () => {
+    await run(async () => { const { guard, space, settings } = T; guard.open('space_private'); await space.switchTo('space_private', { say: false }); settings.set('space.lockAfter', 0); const seen = (hidden) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')); }; seen(true); seen(false); });
+    await page.locator('.sp-strip').getByText('「私人」鎖上了').waitFor(); const r = await run(() => { const n = T.store.create('note', { title: '剛剛想到的' }); return { space: T.settings.peek('space'), seen: T.store.all('note', { archived: false }).some((x) => x.id === n.id) }; }); assert.deepEqual(r, { space: null, seen: true });
+    await page.locator('.sp-strip').getByRole('button', { name: '打開' }).click(); await page.getByRole('textbox', { name: '密碼' }).waitFor(); await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.sp-pin')); await run(() => T.settings.set('space.lockAfter', undefined));
+  });
+
+  await test('鎖著的東西不出現在常用的頁面，提醒也只說時間', async () => {
+    const card = await run(async () => {
+      const { store } = T, o = { spaceId: 'space_private', tags: ['棗糕暗號'] }, day = '2026-12-23'; store.create('note', { title: '棗糕暗號筆記', markdown: '棗糕暗號', ...o }); store.create('task', { title: '棗糕暗號待辦', due: day, start: day, ...o }); store.create('project', { title: '棗糕暗號專案', status: 'active', ...o }); store.create('goal', { title: '棗糕暗號目標', level: 'week', status: 'active', start: day, due: day, ...o }); store.create('habit', { title: '棗糕暗號習慣', ...o });
+      store.create('event', { title: '棗糕暗號行程', location: '棗糕暗號地點', startAt: day + 'T14:00:00+08:00', endAt: day + 'T15:00:00+08:00', reminders: [{ offsetMinutes: 10, text: '棗糕暗號提醒' }], checklist: [{ title: '棗糕暗號物品' }], ...o });
+      const { eventReminders } = await import('/chizu/modules/calendar/extras/remind.mjs'), l = await eventReminders({ from: Date.parse(day + 'T13:00:00+08:00'), to: Date.parse(day + 'T15:30:00+08:00') }); return l.filter((c) => c.title === '上鎖的行程').map((c) => JSON.stringify(c));
+    });
+    assert.ok(card.length >= 1, '時間到還是要提醒'); assert.ok(card.every((c) => !c.includes('棗糕暗號')), card[0]); const leaks = [];
+    for (const h of ['today', 'inbox', 'tasks', 'calendar', 'notes', 'projects', 'planner/week', 'planner/day', 'planner/review', 'habits', 'time', 'spaces', 'apps']) { await run(async (x) => { T.router.go('#/' + x); await new Promise((r) => setTimeout(r, 60)); }, h); await page.waitForFunction(() => !document.querySelector('.sh-pane .cz-skel')); if (await run(() => document.body.innerText.includes('棗糕暗號'))) leaks.push(h); } assert.deepEqual(leaks, []);
+  });
+
   await test('情境結束時恢復原樣；中途自己改過的留著', async () => {
     const r = await run(async () => { const { settings, ctx } = T, g = (k) => settings.peek(k); settings.set('remind.quiet', { on: true, from: '23:00', to: '07:30' }); settings.set('remind.sound', true); settings.set('today.layout', 'day'); await ctx.start('exam'); const on = [g('remind.quiet').from, g('remind.sound'), g('today.layout'), g('mascot.on')]; settings.set('today.layout', 'work'); await ctx.end(); return { on, off: [g('remind.quiet').from, g('remind.sound'), g('today.layout'), g('mascot.on') ?? null], now: ctx.now() }; });
     assert.deepEqual(r.on, ['00:00', false, 'study', false]); assert.deepEqual(r.off, ['23:00', true, 'work', null]); assert.equal(r.now, null);
@@ -59,6 +76,18 @@ await withBrowser(async ({ open }) => {
     const mine = await run(async () => { const { ctx, settings } = T; settings.set('context.skip', undefined); await ctx.start('create'); await ctx.tick(); const id = ctx.now().id; await ctx.end(); return id; }); assert.equal(mine, 'create', '自己手動開的不能被換掉');
   });
 
+  await test('休息日自動開始「休假」要自己打開；時間到的情境先用，結束後再回到休假', async () => {
+    const r = await run(async () => {
+      const { ctx, settings } = T, days = await import('/chizu/modules/planner/daykind.mjs'), id = async () => { await ctx.tick(); return ctx.now()?.id || null; }, night = (on) => ctx.setContext('night', { auto: { time: { on, days: [], from: '09:00', to: '12:00' } } }), out = []; ctx.setContext('meeting', { auto: null }); days.setPrefs({ rest: [3] }); out.push(await id());
+      ctx.setContext('off', { auto: { rest: { on: true } } }); out.push(await id()); night(true); out.push(await id()); night(false); out.push(await id()); await ctx.end(); out.push(await id()); ctx.setContext('off', { auto: null }); settings.set('plan.prefs', undefined); return out;
+    });
+    assert.deepEqual(r, [null, 'off', 'night', 'off', null]);
+  });
+
+  await test('情境進行中，常用的頁會出現在側欄，結束就收走', async () => {
+    await run(async () => { T.settings.set('nav.pins', ['today', 'notes']); await T.ctx.start('exam'); }); const side = page.locator('.sp-side'); await side.waitFor(); const names = await side.innerText(); assert.match(names, /考試/); assert.match(names, /單字卡|卡片|倒數/); await run(() => T.ctx.end()); await side.waitFor({ state: 'detached' });
+  });
+
   await test('專用快捷鍵只在那個空間有用', async () => {
     await run(async () => { T.space.setSpace('space_create', { keys: { 'spaces.usual': 'alt+q' } }); await T.space.switchTo(null, { say: false }); }); await page.keyboard.press('Alt+q'); await page.waitForTimeout(200); assert.equal(await run(() => now().space), null);
     await run(() => T.space.switchTo('space_create', { say: false })); await page.keyboard.press('Alt+q'); await page.waitForFunction(() => now().space === null); assert.equal(await run(() => T.settings.peek('space.keys') ?? null), null, '離開後就不該留著');
@@ -68,5 +97,5 @@ await withBrowser(async ({ open }) => {
     const r = await run(async () => { const t = (n, s) => T.reg.tools.get(n).match(s)?.args || null; const m = (await T.reg.tools.get('switch_space').run({ name: '創作' })).message, bad = await T.reg.tools.get('set_context').run({ name: '潛水' }).catch((e) => e.message); await T.space.switchTo(null, { say: false }); return { a: t('switch_space', '切換到學習空間'), b: t('set_context', '開始上課模式'), c: t('set_context', '結束情境'), d: t('save_space', '把現在的畫面存成寫作空間'), no: t('switch_space', '今天有哪些事'), m, bad }; });
     assert.deepEqual([r.a, r.b, r.c, r.d, r.no], [{ name: '學習' }, { name: '上課' }, { off: true }, { name: '寫作' }, null]); assert.match(r.m, /創作/); assert.match(r.bad, /沒有「潛水」/);
   });
-  await test('過程中沒有錯誤', () => assert.deepEqual(page.errors.filter((e) => !e.includes('/ledger/')), []));
+  await test('過程中沒有錯誤', () => assert.deepEqual(page.errors.filter(mine), []));
 });

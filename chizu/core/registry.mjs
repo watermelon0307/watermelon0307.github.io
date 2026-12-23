@@ -15,7 +15,7 @@ const bump = () => { regSig.value = regSig.peek() + 1; };
 // ---------- 模組 ----------
 export const GROUPS = [['core', '每天'], ['make', '創作'], ['learn', '學習'], ['life', '生活'], ['ai', '智能'], ['tool', '工具'], ['small', '小應用'], ['system', '系統']];
 // { id, name, en, icon, tint, group, order, desc, base:import.meta.url, required?, hidden?, noStyle?, alias:[],
-//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[], slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples()→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
+//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[] 或 ()=>import(…)→清單（內容多的，用到才載）, slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples()→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
 export function defineModule(m) {
   modules.set(m.id, m);
   for (const [at, load] of Object.entries(m.slots || {})) defineSlot({ at, id: m.id + ':' + at, module: m.id, ...(typeof load === 'function' ? { load } : load) });
@@ -102,6 +102,15 @@ export async function runTool(name, args = {}, ctx = {}) {
 export const slots = new Map();
 export function defineSlot(s) { slots.set(s.id, s); return s; }
 export const slotList = (at) => { regSig.value; return [...slots.values()].filter((s) => s.at === at && (!s.module || isOn(s.module))).sort((a, b) => (a.order || 9) - (b.order || 9)); };
+
+// ---------- 模板 ----------
+// 各模組帶的模板收在一起：{ id, title, desc, icon, kind, group, vars, make(values)→物件 }。一個模組壞了不影響別的
+export async function templateList() {
+  const lists = await Promise.all([...modules.values()].filter((m) => m.templates && isOn(m.id)).map(async (m) => {
+    try { const l = typeof m.templates === 'function' ? await m.templates() : m.templates; return (l || []).map((t) => ({ module: m.id, ...t })); } catch (e) { console.error(`「${m.name}」的模板讀不到`, e); return []; }
+  }));
+  return lists.flat();
+}
 
 // ---------- 指令與小工具 ----------
 // 指令：{ id, title, icon, keywords, keys:'mod+shift+n' 或 ['mod+shift+n','alt+n'], run(), when? }　小工具：{ id, title, icon, sizes:['s','m','l'], load()→元件 }

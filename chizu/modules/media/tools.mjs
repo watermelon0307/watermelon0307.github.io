@@ -1,8 +1,9 @@
 // 芝芝、自動化、收件箱用的工具。重的東西用到才載入。
 import { store } from '../../core/store.mjs';
 import { place } from '../../ai/context.mjs';
+import { foldText } from '../../core/find.mjs';
 
-const all = () => store.all('media', { archived: false }).filter((o) => o.mediaType !== 'image' && o.mediaType !== 'subs');
+const all = () => store.all('media', { archived: false }).filter((o) => ['audio', 'video'].includes(o.mediaType) || o.site);
 /** 說的是哪一支：編號、標題、畫面上正在看的，都沒有就用最近加入的 */
 export function pickMedia(name, { fallback = true } = {}) {
   const s = String(name || '').trim(),
@@ -11,9 +12,9 @@ export function pickMedia(name, { fallback = true } = {}) {
   if (s) {
     const id = store.peek(s);
     if (id?.kind === 'media') return id;
-    const low = s.toLowerCase(),
+    const low = foldText(s),
       hit = l
-        .filter((o) => o.title.toLowerCase().includes(low) || low.includes(o.title.toLowerCase()))
+        .filter((o) => foldText(o.title).includes(low) || low.includes(foldText(o.title)))
         .sort((a, b) => Math.abs(a.title.length - s.length) - Math.abs(b.title.length - s.length))[0];
     if (hit) return hit;
     if (!/^(?:這|目前|現在|剛剛|影片|錄音|這支|這段)/.test(s)) throw new Error(`影音庫裡找不到「${s}」。說完整一點的名稱，或先把它加進來。`);

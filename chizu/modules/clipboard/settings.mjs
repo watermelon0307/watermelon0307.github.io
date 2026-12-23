@@ -12,6 +12,6 @@ export default function ClipSettings() {
     <${Field} row label="留多久"><${Select} size="s" label="留多久" value=${days()} options=${DAYS} onChange=${(v) => set('clip.days', v)} /></${Field}>
     <${Field} row label="最多留幾筆" hint="釘住的不算在內"><${Select} size="s" label="最多留幾筆" value=${most()} options=${MOST} onChange=${(v) => set('clip.max', v)} /></${Field}>
     <${Field} row label="一律去掉格式" hint="再複製一次時只留文字，不帶顏色和粗體"><${Toggle} label="一律去掉格式" on=${settings.get('clip.plain', false)} onChange=${(on) => settings.set('clip.plain', on)} /></${Field}>
-    <p class="cz-hint">密碼、驗證碼、金鑰、信用卡號和身分證字號不會留下來。</p>
-    ${loose.length > 0 && html`<${Btn} size="s" icon="trash" onClick=${clear}>清掉歷史</${Btn}>`}</div>`;
+    <p style="margin:0;color:var(--ink-3);font-size:var(--fs-s);line-height:1.6">密碼、驗證碼、金鑰、信用卡號和身分證字號不會留下來。</p>
+    ${loose.length > 0 && html`<div><${Btn} size="s" icon="trash" onClick=${clear}>清掉歷史</${Btn}></div>`}</div>`;
 }

@@ -13,7 +13,7 @@ export function spoken(text) { return text.replace(SAID, (all, before, word, aft
 const DOUBLE = ['然後', '就是', '所以', '因為', '但是', '那個', '這個', '我們', '他們', '可以', '應該', '可能', '如果', '其實', '我', '你', '他', '那', '就', '在', '是', '要'];
 const FILLER = /(^|[，。？！、；\s])(?:嗯+|呃+|欸+|痾+|那個那個|就是說|怎麼說呢?|you know|um+|uh+)(?=$|[，。？！、；\s\u3400-\u9fff])[，、\s]*/gi;
 /** 拿掉「嗯、呃」和口吃重複的字。「看看」「試試」是正常說法，不動 */
-export function trimFillers(text) { let t = text.replace(FILLER, '$1'); for (const w of DOUBLE) t = t.replace(new RegExp(`(?:${w}[，、\\s]*){2,}(?=${w})`, 'g'), '').replace(new RegExp(`${w}[，、\\s]+${w}`, 'g'), w).replace(new RegExp(`${w}${w}(?=[\\u3400-\\u9fff])`, 'g'), w); return t; }
+export function trimFillers(text) { let t = text.replace(FILLER, '$1').replace(/([\u3400-\u9fff])[嗯呃痾]+(?=[\u3400-\u9fff])(?!逆)/g, '$1'); for (const w of DOUBLE) t = t.replace(new RegExp(`(?:${w}[，、\\s]*){2,}(?=${w})`, 'g'), '').replace(new RegExp(`${w}[，、\\s]+${w}`, 'g'), w).replace(new RegExp(`${w}${w}(?=[\\u3400-\\u9fff])`, 'g'), w); return t; }
 
 // ---------- 斷句 ----------
 const TURN = ['但是', '可是', '不過', '所以', '因為', '然後', '而且', '如果', '另外', '接著', '最後', '雖然', '或者', '還有', '例如', '比如說', '像是', '同時', '否則', '至於', '首先', '其次', '第一', '第二', '第三', '結果', '後來', '記得', '不需要', '不然'];
@@ -34,7 +34,7 @@ function breakAt(bit, rest, word, min) {
   if (/[^呢]呢$/.test(bit) && AFTER_NE.test(rest)) return '，';
   if ((YES.test(bit) && /^[我那]/.test(rest)) || (/[好完到過成對懂]了$/.test(bit) && /^(?:[我你他她]|大家)/.test(rest) && bit.length > 3)) return '，';
   if (bit.length < min || OPENING.test(bit)) return '';
-  if (PERSON.test(rest) || (bit.length > 6 && DUE.test(rest) && !/^[把將]/.test(bit))) return '，';
+  if (PERSON.test(rest) || ((bit.length > 6 || /[做弄寫畫買找查訂]$/.test(bit)) && DUE.test(rest) && !/^[把將]/.test(bit))) return '，';
   const tail = word ? rest.slice(word.length) : ''; return word && !notTurn(word, tail) && tail.replace(/[，。？！\s]/g, '').length >= 2 ? '，' : '';
 }
 /** 一口氣說很長時，在換了一小句的地方補逗號。前後都要夠長，才不會切得碎碎的 */
@@ -56,7 +56,7 @@ const upper = (s) => s.replace(/^(\s*)([a-z])/, (_, a, b) => a + b.toUpperCase()
 export function clean(seg, { tidy = true } = {}) {
   let s = seg.text; if (!tidy) return s.trim();
   for (const [n, sec] of [...(seg.cuts || [])].reverse()) { const a = s.slice(0, n), b = s.slice(n); if (a.trim() && b.trim() && HAN.test(a.trim().slice(-1)) && !ANY.test(a.trim()) && !/^[，。？！、]/.test(b.trim())) s = a.trimEnd() + (sec > 2.2 ? (isAsk(lastBit(a)) ? '？' : '。') : '，') + b.trimStart(); }
-  s = trimFillers(spoken(s)).replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, '$1').replace(/^[，、。；\s]+/, (m) => (/\n/.test(m) ? m : '')); return commas(s).trim() || (/\n/.test(s) ? s : '');
+  s = trimFillers(spoken(s)).replace(/([\u3400-\u9fff])[^\S\n]+(?=[\u3400-\u9fff])/g, '$1').replace(/^[，、。；\s]+/, (m) => (/\n/.test(m) ? m : '')); return commas(s).trim() || (/\n/.test(s) ? s : '');
 }
 /** 把一句接到已經有的文字後面。gap 是跟上一句隔了幾秒；turn 是多人模式，停久一點就換一段 */
 export function append(text, seg, gap = Infinity, { tidy = true, turn = false } = {}) {
@@ -75,7 +75,7 @@ function dotAfter(base, gap, fresh) {
 export function punctuate(lines) {
   let said = ''; return lines.map((l, i) => {
     const text = l.text.trim(), next = lines[i + 1]; if (!text) return l; said = sinceStop(said + text);
-    const dot = next ? dotAfter(said, next.t - (l.end ?? l.t), false) : finish(said).slice(said.length); said += dot; return { ...l, text: text + dot };
+    const dot = next ? dotAfter(said, next.t - (l.end ?? l.t), false) : finish((i ? '。' : '') + said).slice(said.length + (i ? 1 : 0)); said += dot; return { ...l, text: text + dot };
   });
 }
 /** 停下來時補最後的標點；只有幾個字的（買牛奶）不補 */

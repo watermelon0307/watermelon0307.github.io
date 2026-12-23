@@ -45,4 +45,3 @@ function What({ free, close, p, pin, onSee }) {
   const make = () => attempt(() => { const [x] = putText(t, p.id); return things.save(x.id, { pin }); }, null).then((x) => x && done(x.id));
   return html`<div class="bx-what"><b>這裡放的是</b><${Input} value=${t} auto placeholder="新的東西" aria-label="這裡放的是" onInput=${set} onEnter=${() => t.trim() && make()} end=${html`<${Btn} size="s" disabled=${!t.trim()} onClick=${make}>標上去</${Btn}>`} />${free.length > 0 && html`<div class="cz-chips">${free.slice(0, 12).map((x) => html`<button type="button" class="cz-chip" key=${x.id} onClick=${() => { things.save(x.id, { pin }, { label: '標出位置' }); done(x.id); }}><span>${x.title}</span></button>`)}</div>`}</div>`;
 }
-export { openPut };

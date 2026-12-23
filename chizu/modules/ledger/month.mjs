@@ -4,6 +4,7 @@ import { fmtDate, today } from '../../core/time.mjs';
 import { BarChart } from '../../charts/bar.mjs';
 import { Btn, Card, Empty, Icon, IconBtn, Progress, Section, cx, menu, toast } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
+import { usePlace } from '../../ai/context.mjs';
 import { Prop } from '../../mascot/index.mjs';
 import { base, budgetOf, entries, myCats, nameOf, rates } from './data.mjs';
 import { catIcon, catName } from './cats.mjs';
@@ -157,6 +158,11 @@ export function MonthPage({ k = monthKey(today()), query = {}, active, wide }) {
     },
     swipe = useSwipe(move),
     wait = k === monthKey(t) ? pending() : [];
+  usePlace({
+    title: `記帳・${query.cat || query.day || monthName(k)}`,
+    ids: [],
+    text: sum.out ? `${monthName(k)}花了 ${num(sum.out)}：${sum.cats.slice(0, 8).map((c) => `${c.name} ${num(c.value)}`).join('、')}` : ''
+  });
   if (query.cat || query.day) return html`<${Part} k=${k} cat=${query.cat} day=${query.day} list=${list} />`;
   const nothing = !all.length,
     chart = daily(k, list, r);

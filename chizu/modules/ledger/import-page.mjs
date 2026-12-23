@@ -12,6 +12,12 @@ import { readWarmth, warmthPhotos } from './warmth.mjs';
 import { catIcon } from './cats.mjs';
 import { monthKey } from './sums.mjs';
 
+// 網路銀行下載的 .xls 有很多其實是網頁：列數最多的那張表就是明細
+function webTable(text) {
+  const tables = [...new DOMParser().parseFromString(text, 'text/html').querySelectorAll('table')].map((t) => [...t.rows].map((r) => [...r.cells].map((c) => c.textContent.trim())));
+  if (!tables.length) throw new Error('這份檔案裡沒有表格，另存成 CSV 或 .xlsx 再試一次');
+  return tables.sort((a, b) => b.length - a.length)[0];
+}
 async function rowsOf(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (file.size > 30e6) throw new Error('檔案太大了（超過 30 MB），先分成幾個月再匯入');
@@ -22,8 +28,10 @@ async function rowsOf(file) {
       b = s.bounds();
     return Array.from({ length: b.r2 + 1 }, (_, r) => Array.from({ length: b.c2 + 1 }, (_, c) => String(s.display(r, c) ?? '')));
   }
-  if (/\.xls$/i.test(file.name)) throw new Error('這是舊的 .xls 格式，先用 Excel 另存成 .xlsx 或 CSV');
-  const { parseDelimited } = await import('../../calc/csv.mjs');
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error('這是舊的 .xls 格式，先用 Excel 另存成 .xlsx 或 CSV');
+  const { decodeText, parseDelimited } = await import('../../calc/csv.mjs'),
+    { text } = decodeText(bytes);
+  if (/^\s*<(?:!doctype|html|head|meta|body|table|style)/i.test(text)) return webTable(text);
   return parseDelimited(bytes, {}).rows.map((r) => r.map((c) => String(c ?? '')));
 }
 /** 把勾選的寫進來。帳戶、專案照名字找，沒有就建立 */

@@ -14,6 +14,7 @@ const withRefs = (o) => { const refs = refsOf(o); return refs.length ? { ...o, l
 export const relations = (o) => relationsOf(o && withRefs(o), src);
 /** 畫面用：這個物件的所有關係（算一次就記住，資料變了才重算） */
 export function useRelations(id) { const s = useMemo(() => computed(() => relations(src.get(id))), [id]); return s.value; }
+export const mapUrl = (o) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.lat != null && !o.address ? `${o.lat},${o.lng}` : [o.title, o.address].filter(Boolean).join(' '))}`;
 export const countLinks = (o) => (o.links?.length || 0) + store.linksOf(o.id).filter((l) => l.dir === 'in').length;
 
 /** 連起來：back 是從對面看過來的叫法，有另外取名才需要存 */

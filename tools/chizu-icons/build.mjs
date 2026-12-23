@@ -42,7 +42,7 @@ const pick = out.length;
 const app = new URL('../../chizu/', import.meta.url).pathname, used = new Set();
 const scan = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) { if (!['vendor', 'icons', 'fonts'].includes(e.name)) scan(join(d, e.name)); } else if (/\.(mjs|html)$/.test(e.name)) for (const m of readFileSync(join(d, e.name), 'utf8').matchAll(/['"`]([a-z][a-z0-9]*(?:-[a-z0-9]+)*)['"`]/g)) used.add(m[1]); } };
 scan(app);
-for (const n of [...used].sort()) { const to = has.has(n) ? n : ALIAS[n]; if (to) add(n, to); }
+for (const n of [...used].sort()) { const to = has.has(n) ? n : Object.hasOwn(ALIAS, n) && ALIAS[n]; if (to) add(n, to); }
 const dir = app + 'icons/', put = (f, t) => { writeFileSync(f + '.tmp' + process.pid, t); renameSync(f + '.tmp' + process.pid, f); };   // 整個寫好才換上去，同時有人在讀也不會讀到一半
 put(dir + 'sprite.svg', `<svg xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>\n`);
 put(dir + 'names.json', JSON.stringify(groups) + '\n'); words(Object.values(groups).flat());

@@ -1,7 +1,8 @@
 // 反向排程：給截止日和一共要多久，算出每天要做多少；排不下就直接說差幾小時，並給三條路。
 import { store } from '../../core/store.mjs';
-import { today, addDays, diffDays, timeOf, addMinutes, fmtShort, fmtDuration } from '../../core/time.mjs';
+import { today, addDays, diffDays, timeOf, addMinutes, fmtDuration } from '../../core/time.mjs';
 import { roomOn, energyAt, prefs } from './days.mjs';
+import { toDay } from './periods.mjs';
 
 const STEP = 5, MIN_BLOCK = 25, MAX_BLOCK = 120;
 /** 把工作量平均倒進每一天的空位：空位少的日子裝滿為止，其他天一起分。純計算 → 每天幾分鐘 */
@@ -60,6 +61,6 @@ export async function applyQuota(q, { title, deadline, taskId, goalId }) {
 /** 一句話說清楚 */
 export function sayQuota(q, title = '這件事') {
   if (!q.days.length) return '截止日已經過了，換一個日期。';
-  if (q.short) return `到 ${fmtShort(q.last)} 還差 ${fmtDuration(q.short)} 排不下。`;
+  if (q.short) return `到${toDay(q.last)} 還差 ${fmtDuration(q.short)} 排不下。`;
   const n = q.days.filter((d) => d.minutes).length; return n > 1 ? `${title}：接下來 ${n} 天，一天大約 ${fmtDuration(q.each)}。` : `${title}：今天做 ${fmtDuration(q.each || q.total)} 就好。`;
 }

@@ -4,7 +4,8 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { today, addDays, diffDays, dateOf, nowISO } from '../../core/time.mjs';
+import { today, addDays, diffDays, dateOf, fmtDate, nowISO } from '../../core/time.mjs';
+import { toLunar, LUNAR_DAYS, LUNAR_MONTHS } from '../../cal/index.mjs';
 import { shortId } from '../../core/id.mjs';
 import { birthdayIn } from '../calendar/layers.mjs';
 import { mergePlan } from '../objects/merge.mjs';
@@ -46,10 +47,23 @@ export function saveGift(id, g) { const p = store.peek(id), rest = (p.gifts || [
 
 // ---------- 生日 ----------
 export function nextBirthday(p, from = today()) { const y = +from.slice(0, 4); for (const k of [y, y + 1, y + 2]) { let b = null; try { b = birthdayIn(p, k); } catch { return null; } if (b && b.date >= from) return { ...b, days: diffDays(from, b.date) }; } return null; }
+/** 生日讀起來的樣子：國曆寫年月日，農曆另外寫出這次是哪一天 */
+export function birthdayLine(p) {
+  const m = /^(?:(\d{4})|-)-(\d\d)-(\d\d)$/.exec(p.birthday || ''); if (!m) return null; const b = nextBirthday(p), born = +m[1] > 1 ? m[1] : '', count = b && (b.days === 0 ? '就是今天' : b.days <= 60 ? `還有 ${b.days} 天` : ''), turn = b?.age > 0 && (b.days === 0 ? `${b.age} 歲` : `下次 ${b.age} 歲`);
+  if (!p.birthdayLunar) return { main: `${born ? born + ' 年 ' : ''}${+m[2]} 月 ${+m[3]} 日`, sub: [count, turn].filter(Boolean).join('・') };
+  const l = born ? toLunar(p.birthday) : { month: +m[2], day: +m[3] }; return { main: l ? `農曆 ${LUNAR_MONTHS[l.month - 1]}${LUNAR_DAYS[l.day - 1]}${born ? `（${l.year || born} 年）` : ''}` : p.birthday, sub: [b && `這次是 ${fmtDate(b.date, { week: false })}`, count, turn].filter(Boolean).join('・') };
+}
 export const upcomingBirthdays = (within = 30, from = today()) => people().map((p) => ({ p, b: p.birthday ? nextBirthday(p, from) : null })).filter((x) => x.b && x.b.days <= within).sort((a, b) => a.b.days - b.b.days);
 export function birthdayReminders({ from, to }) {
   const lead = settings.peek('contacts.bday', 1); if (lead < 0) return []; const out = [], add = (p, b, before) => { const [y, m, d] = addDays(b.date, -before).split('-').map(Number), at = new Date(y, m - 1, d, 9, 0).getTime(); if (at >= from && at <= to) out.push({ key: `bday-${p.id}-${b.date}-${before}`, at, title: before ? `${before === 1 ? '明天' : `${before} 天後`}是${titleOf(p)}的生日` : `今天是${titleOf(p)}的生日`, body: [b.age > 0 && `${b.age} 歲`, p.likes && `喜歡${p.likes}`].filter(Boolean).join('・'), icon: 'cake', open: '#/contacts/' + p.id }); };
   const day = dateOf(new Date(from).toISOString()); for (const { p, b } of upcomingBirthdays(lead + 4, day)) { add(p, b, 0); if (lead) add(p, b, lead); } return out;
+}
+
+// ---------- 從名片來的 ----------
+/** 名片上讀到的字（text/ 的 parseCard）→ 聯絡人的欄位 */
+export function fromCard(c) {
+  const phones = [...new Set([...(c.phones || []), c.phone].filter(Boolean))].map((value) => ({ label: /^(?:\+?886|0)\s?-?9/.test(value.replace(/[()\s-]/g, '')) ? '手機' : '公司', value })); if (c.fax) phones.push({ label: '傳真', value: c.fax });
+  return { title: c.name || c.englishName || '', ...(c.name && c.englishName && { nick: c.englishName }), company: c.company || '', role: c.title || '', phones, emails: c.email ? [{ label: '公司', value: c.email }] : [], addresses: c.address ? [{ label: '公司', value: c.address }] : [], socials: c.url ? [{ label: '網站', value: c.url }] : [] };
 }
 
 // ---------- 匯入匯出 ----------

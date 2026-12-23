@@ -77,6 +77,18 @@ export function entries() {
     memo = { src, list: src.filter((e) => e.date).sort((a, b) => dateOf(b.date).localeCompare(dateOf(a.date)) || (b.createdAt || '').localeCompare(a.createdAt || '')) };
   return memo.list;
 }
+/** 最近動手記的幾筆（不是日期最近的），記錯了馬上找得到 */
+export function latest(n = 5) {
+  const out = [],
+    at = (e) => e.createdAt || '';
+  for (const e of entries())
+    if (out.length < n || at(e) > at(out.at(-1))) {
+      out.push(e);
+      out.sort((a, b) => at(b).localeCompare(at(a)));
+      out.length = Math.min(out.length, n);
+    }
+  return out;
+}
 export const base = () => settings.get('ledger.base', 'TWD');
 export const rates = () => {
   const b = base(),
@@ -232,14 +244,14 @@ export function setBudget(key, { total = 0, cats: c = {} }) {
     },
     old = store.peek(BUDGET),
     label = '設定預算';
-  return old && !old.deletedAt
-    ? store.update(BUDGET, { months: { ...old.months, [key]: v } }, { label })
-    : old
-      ? store.tx(label, () => {
-          store.restore([BUDGET]);
-          return store.update(BUDGET, { months: { [key]: v } });
-        })
-      : store.create('budget', { id: BUDGET, title: '預算', months: { [key]: v } }, { label });
+  if (!old) return store.create('budget', { id: BUDGET, title: '預算', months: { [key]: v } }, { label });
+  // 改過就是自己的預算，不再是範例：清掉範例時要留著
+  const own = (months) => store.update(BUDGET, { months: { ...months, [key]: v }, ...(old.sample && { sample: false }) }, { label });
+  if (!old.deletedAt) return own(old.months);
+  return store.tx(label, () => {
+    store.restore([BUDGET]);
+    return own({});
+  });
 }
 export const bills = () => store.all('bill', { archived: false }).filter((b) => b.next);
 export function saveBill(d, id) {

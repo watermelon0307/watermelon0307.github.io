@@ -11,6 +11,7 @@ import { Cover } from './player.mjs';
 import { Adding, addMenu, chooseFiles, linkSheet, takeFiles } from './add.mjs';
 import { cleanUrl } from './links.mjs';
 import { useLate } from './late.mjs';
+import { aboutGroup, albumUrl, groups, keyOf } from './albums.mjs';
 
 const SORT = {
   new: ['最近加入', (a, b) => b.createdAt.localeCompare(a.createdAt)],
@@ -29,7 +30,7 @@ export default function Home({ query }) {
     going = goingOn()[0];
   const count = { video: 0, audio: 0, link: 0 };
   for (const o of all) count[typeOf(o)]++;
-  const list = useMemo(() => all.filter((o) => kind === 'all' || typeOf(o) === kind).sort(SORT[sort][1]), [all, kind, sort]),
+  const list = useMemo(() => stacked(all.filter((o) => kind === 'all' || typeOf(o) === kind).sort(SORT[sort][1])), [all, kind, sort]),
     [n, mark] = useMore(list.length, 36),
     finding = late.trim();
   useFileDrop(box, ({ files, url, text }) => {
@@ -52,10 +53,27 @@ export default function Home({ query }) {
     }
   ];
   if (!all.length)
-    return html`<${Page} title="影音" class="mda-home"><div ref=${box} class="mda-drop"><${Adding} /><${Empty} art=${html`<${Chizu} state="music" size=${132} />`} title="放一支影片或錄音進來" text="邊看邊記，或變成文字、整理重點。檔案留在這台裝置上。" action=${html`<div class="mda-first"><${Btn} kind="primary" size="l" icon="file-video" onClick=${chooseFiles}>選檔案</${Btn}><${Btn} size="l" icon="link" onClick=${() => linkSheet()}>貼連結</${Btn}></div>`} /></div></${Page}>`;
+    return html`<${Page} title="影音" class="mda-home"><div ref=${box} class="mda-drop"><${Adding} /><${Empty} art=${html`<${Chizu} state="music" size=${132} />`} title="放一支影片或錄音進來" text="邊看邊記，或變成文字、整理重點。" action=${html`<div class="mda-first"><${Btn} kind="primary" size="l" icon="file-video" onClick=${chooseFiles}>選檔案</${Btn}><${Btn} size="l" icon="link" onClick=${() => linkSheet()}>貼連結</${Btn}></div>`} /></div></${Page}>`;
   return html`<${Page} title="影音" class="mda-home" actions=${html`<${Btn} kind="primary" icon="plus" onClick=${addMenu}>加入</${Btn}>`} more=${more}><div ref=${box} class="mda-drop"><${Adding} />
     <div class="mda-find"><${Search} value=${q} onInput=${setQ} placeholder="找標題，或影片裡講過的話" />${!finding && all.length > 4 && html`<${Seg} value=${kind} onChange=${setKind} label="看哪一種" options=${[{ v: 'all', label: '全部' }, count.video && { v: 'video', label: '影片' }, count.audio && { v: 'audio', label: '聲音' }, count.link && { v: 'link', label: '連結' }].filter(Boolean)} />`}</div>
-    ${finding ? html`<${Found} all=${all} q=${finding} />` : html`${going && kind === 'all' && html`<${Going} o=${going} />`}<div class="mda-grid">${list.slice(0, n).map((o) => html`<${Tile} key=${o.id} o=${o} />`)}</div>${mark}${!list.length && html`<p class="mda-empty">這裡還沒有東西</p>`}`}</div></${Page}>`;
+    ${finding ? html`<${Found} all=${all} q=${finding} />` : html`${going && kind === 'all' && html`<${Going} o=${going} />`}<div class="mda-grid">${list.slice(0, n).map((x) => (x.group ? html`<${Stack} key=${x.group} k=${x.group} list=${x.list} />` : html`<${Tile} key=${x.id} o=${x} />`))}</div>${mark}${!list.length && html`<p class="mda-empty">這裡還沒有東西</p>`}`}</div></${Page}>`;
+}
+/** 同一張專輯、同一個節目收成一格，不然加一張專輯就把影音庫洗掉了 */
+function stacked(list) {
+  const all = groups(list),
+    done = new Set();
+  return list.flatMap((o) => {
+    const k = keyOf(o),
+      l = all.get(k);
+    if (!l || l.length < 2) return o;
+    if (done.has(k)) return [];
+    done.add(k);
+    return { group: k, list: l };
+  });
+}
+function Stack({ k, list }) {
+  const g = aboutGroup(k, list);
+  return html`<a class="mda-tile" href=${albumUrl(k)}><span class="mda-tile-c"><${Cover} o=${g.face} /><em class="is-n">${list.length} ${g.unit}</em></span><b>${g.title}</b><small>${g.show ? '節目' : g.by || '專輯'}</small></a>`;
 }
 /** 接著看：一打開就想做的事，放最上面 */
 function Going({ o }) {

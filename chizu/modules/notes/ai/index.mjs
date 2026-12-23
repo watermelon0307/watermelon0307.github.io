@@ -13,7 +13,7 @@ export const openJob = (id, job, api) => sheet(({ close }) => html`<div class="n
 export const quick = [
   { id: 'summary', label: '摘要', icon: 'list-collapse', run: ({ id, api }) => openJob(id, 'summary', api) },
   { id: 'tasks', label: '抽出待辦', icon: 'list-checks', run: ({ id, api }) => openJob(id, 'tasks', api) },
-  { id: 'plan', label: '排進日程', icon: 'calendar-clock', run: ({ id }) => import('./plan.mjs').then((m) => m.openPlan(id)) },
+  { id: 'plan', label: '變成待辦', icon: 'circle-check', run: ({ id }) => import('./plan.mjs').then((m) => m.openPlan(id)) },
   { id: 'check', label: '筆記體檢', icon: 'stethoscope', run: ({ id, api }) => openJob(id, 'check', api) }
 ];
 /** 幾個整頁的入口，給筆記中心的「更多」用 */

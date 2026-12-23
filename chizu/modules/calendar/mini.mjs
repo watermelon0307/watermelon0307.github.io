@@ -17,7 +17,7 @@ export const shiftMonth = (m, n) => addMonths(m + '-01', n).slice(0, 7);
 export const landing = (m) => (monthOf(today()) === m ? today() : m + '-01');
 
 // 這天有什麼顏色的事，最多四個點
-function Dots({ list }) {
+export function Dots({ list }) {
   const seen = [], out = []; for (const i of list) { const k = i.own || i.cls; if (i.type === 'habit' || seen.includes(k)) continue; seen.push(k); out.push(i); if (out.length === 4) break; }
   return html`<i class="cv-dots">${out.map((i) => html`<u key=${i.key} class=${cx(i.cls, i.done && 'is-done')} style=${i.own ? { '--own': i.own } : undefined} />`)}</i>`;
 }

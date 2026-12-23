@@ -1,6 +1,6 @@
 // 芝芝用的記帳工具。每一個都回一句白話，說記了什麼、記到哪裡。
 import { store } from '../../core/store.mjs';
-import { dateOf, fmtRelDay, fmtShort, isDate, today } from '../../core/time.mjs';
+import { dateOf, endOfMonth, fmtRelDay, fmtShort, isDate, today } from '../../core/time.mjs';
 import { has } from '../../core/find.mjs';
 import {
   accountName,
@@ -130,6 +130,15 @@ export function listExpenses(a) {
     open: a.text || a.category ? '#/ledger/search?q=' + encodeURIComponent(a.text || a.category) : '#/ledger/month/' + monthKey(a.to || today())
   };
 }
+/** 「今天」「這個月」「11 月」「12/1 到 12/15」 */
+function spanName(a, z) {
+  if (a === z) return fmtRelDay(a);
+  const now = monthKey(today()),
+    key = monthKey(a);
+  if (key === monthKey(z) && a.endsWith('-01') && (z === endOfMonth(a) || z === today()))
+    return key === now ? '這個月' : `${key.slice(0, 4) === now.slice(0, 4) ? '' : `${key.slice(0, 4)} 年 `}${+key.slice(5)} 月`;
+  return `${fmtShort(a)} 到 ${fmtShort(z)}`;
+}
 export function expenseReport({ month, from, to, category }) {
   if (month && !/^\d{4}-\d{2}$/.test(month)) throw new Error('月份要寫成 2026-12 這樣');
   const key = month || monthKey(to || today()),
@@ -140,9 +149,9 @@ export function expenseReport({ month, from, to, category }) {
     whole = monthKey(a) === monthKey(z) && a.endsWith('-01'),
     v = whole && !category ? versus(entries(), monthKey(z), z > today() ? today() : z, r) : null,
     b = whole && !category ? budgetState(budgetOf(monthKey(z)), s, monthKey(z), today()) : null;
-  const when = a === z ? fmtRelDay(a) : `${fmtShort(a)} 到 ${fmtShort(z > today() ? today() : z)}`,
+  const when = spanName(a, z > today() ? today() : z),
     bits = [
-      `${when}${category ? `的${category}` : ''}花了 ${money(s.out, r.base)}`,
+      `${when}${category ? `${/\d$/.test(when) ? ' ' : ''}的${category}` : /\d$/.test(when) ? ' ' : ''}花了 ${money(s.out, r.base)}`,
       s.in && !category && `收入 ${money(s.in, r.base)}`,
       v && v.diff !== 0 && `比上個月同一段${v.diff > 0 ? '多' : '少'} ${money(Math.abs(v.diff), r.base)}`,
       !category &&
@@ -221,11 +230,13 @@ const patchOf = (a) => {
     return p;
   },
   shown = (f, v) => (f === 'account' ? accountName(v) || v || '沒有' : f === 'amount' ? num(v) : v || '沒有');
+/** 執行前給使用者看的「從什麼變成什麼」：確認卡讀 from／to，別的地方照 DEV.md 讀 before／after */
+export const diff = (title, from, to) => ({ title, from, to, before: from, after: to });
 export const before = {
   update: (a) => {
     const e = find(a),
       p = patchOf(a);
-    return Object.entries(p).map(([f, v]) => ({ title: `${nameOf(e)}・${NAME[f]}`, before: shown(f, e[f]), after: shown(f, v) }));
+    return Object.entries(p).map(([f, v]) => diff(`${nameOf(e)}・${NAME[f]}`, shown(f, e[f]), shown(f, v)));
   },
   remove: (a) => {
     const e = find(a);
@@ -234,12 +245,12 @@ export const before = {
   budget: (a) => {
     const { old } = budgetNext(a),
       was = a.category ? old.cats?.[catName(a.category)] : old.total;
-    return [{ title: a.category ? `${a.category}預算` : '每月預算', before: was ? num(was) : '沒有設', after: num(a.amount) }];
+    return [diff(a.category ? `${a.category}預算` : '每月預算', was ? num(was) : '沒有設', num(a.amount))];
   },
   balance: (a) => {
     const x = accounts().find((v) => v.title.includes(a.account)),
       now = x && balanceOf(x, entries(), rates());
-    return [{ title: x?.title || a.account, before: now == null ? '還沒填' : num(now), after: num(a.amount) }];
+    return [diff(x?.title || a.account, now == null ? '還沒填' : num(now), num(a.amount))];
   }
 };
 export function updateExpense(a) {

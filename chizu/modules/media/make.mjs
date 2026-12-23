@@ -147,7 +147,8 @@ export function Span({ o, deck, dur, from, to, onChange }) {
     }} /><button type="button" onClick=${() => put('b', deck.t.peek())}><small>到</small><time>${clock(to)}.${Math.floor((to * 10) % 10)}</time></button></div></div>`;
 }
 function Result({ r, o, onDrop }) {
-  const [kept, setKept] = useState(false),
+  const box = useRef(),
+    [kept, setKept] = useState(false),
     type = r.blob.type,
     media = /^(video|audio)\//.test(type),
     keep = async () => {
@@ -160,5 +161,6 @@ function Result({ r, o, onDrop }) {
         toast(e.message, { tone: 'bad' });
       }
     };
-  return html`<div class="mda-out">${/^image\//.test(type) ? html`<img src=${r.url} alt=${r.name} />` : /^video\//.test(type) ? html`<video src=${r.url} controls playsinline preload="metadata" />` : /^audio\//.test(type) ? html`<audio src=${r.url} controls />` : html`<span class="mda-out-i"><${Icon} n="file-archive" /></span>`}<div><b>${r.name}</b><small>${sizeOf(r.blob.size)}${r.was ? `（原本 ${sizeOf(r.was)}）` : ''}　${r.text}</small><p><${Btn} size="s" icon="download" onClick=${() => download(r.blob, r.name, type)}>下載</${Btn}>${media && html`<${Btn} size="s" kind="plain" disabled=${kept} onClick=${keep}>${kept ? '已收進影音庫' : '收進影音庫'}</${Btn}>`}<${IconBtn} n="x" size="s" label="不要這個" onClick=${onDrop} /></p></div></div>`;
+  useEffect(() => box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
+  return html`<div class="mda-out" ref=${box}>${/^image\//.test(type) ? html`<img src=${r.url} alt=${r.name} />` : /^video\//.test(type) ? html`<video src=${r.url} controls playsinline preload="metadata" />` : /^audio\//.test(type) ? html`<audio src=${r.url} controls />` : html`<span class="mda-out-i"><${Icon} n="file-archive" /></span>`}<div><b>${r.name}</b><small>${sizeOf(r.blob.size)}${r.was ? `（原本 ${sizeOf(r.was)}）` : ''}　${r.text}</small><p><${Btn} size="s" icon="download" onClick=${() => download(r.blob, r.name, type)}>下載</${Btn}>${media && html`<${Btn} size="s" kind="plain" disabled=${kept} onClick=${keep}>${kept ? '已收進影音庫' : '收進影音庫'}</${Btn}>`}<${IconBtn} n="x" size="s" label="不要這個" onClick=${onDrop} /></p></div></div>`;
 }

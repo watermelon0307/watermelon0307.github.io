@@ -2,6 +2,8 @@
 import { store, flush } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { nowISO, dateOf } from '../../core/time.mjs';
+import { settings } from '../../core/settings.mjs';
+import { punctuate } from '../voice/tidy.mjs';
 import { assemble, forget, headOf, leftovers } from './keep.mjs';
 
 export const when = (o) => o.recordedAt || o.createdAt;
@@ -26,8 +28,8 @@ export const extFor = (mime) => EXT[String(mime).split(';')[0]] || 'webm';
 export async function settle(id, head, { loose, wave } = {}) {
   const same = store.all('media').find((o) => o.recId === id); if (same) { await forget(id); return same; }                    // 上次已經存好，只差清掉小塊
   const raw = await assemble(id, head.mime, loose); if (raw.size < 400) { await forget(id); return null; }
-  const { blob, seconds } = await complete(raw), secs = Math.round((seconds || head.secs || 0) * 10) / 10, { lines = [], marks = [] } = head;
-  const { suggestTitle } = lines.length ? await import('../../text/index.mjs') : {}, said = lines.map((l) => l.text).join('\n'), title = head.title || (said.length > 30 && suggestTitle(said)) || nameFor(head.at);
+  const { blob, seconds } = await complete(raw), secs = Math.round((seconds || head.secs || 0) * 10) / 10, { marks = [] } = head, lines = settings.peek('voice.tidy', true) ? punctuate(head.lines || []) : head.lines || [];       // 辨識給的字沒有標點，存起來之前補上
+  const said = lines.map((l) => l.text).join(''), title = head.title || (said.length > 30 && (await import('../voice/outline.mjs')).titleOf(said)) || nameFor(head.at);
   const blobId = await blobs.put(blob, { name: fileName(title, blob.type) }), look = wave?.length > 20 ? { peaks: await blobs.put(new Blob([wave]), { name: '波形' }), wave: (await import('../media/engine/audio.mjs')).bars(wave) } : {};
   const o = store.create('media', { title, mediaType: 'audio', from: 'recorder', recId: id, recordedAt: new Date(head.at).toISOString(), others: !!head.others, blobId, duration: secs, size: blob.size, mime: blob.type, fileName: fileName(title, blob.type), marks: marks.filter((m) => m.t <= secs + 1), ...(lines.length && { transcript: lines, transcriptFrom: { by: 'live', at: nowISO() } }), ...look }, { label: '錄音' });
   await flush(); await forget(id); if (!look.peaks) import('../media/data.mjs').then((m) => m.wavesOf(o.id)).catch(() => {}); return o;

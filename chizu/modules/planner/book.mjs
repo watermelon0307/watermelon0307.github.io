@@ -1,5 +1,5 @@
 // 翻開的計畫本：左頁是這一層要完成的幾件事，右頁是它們落在哪些時間。左右翻頁換期間，點一件事往下一層拆。
-import { html, useMemo } from '../../core/lib.mjs';
+import { html, useMemo, useRef } from '../../core/lib.mjs';
 import { isOn } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { loadOn } from '../../core/agenda.mjs';
@@ -14,6 +14,7 @@ import { axisOf, allDayOf } from './day.mjs';
 import { Go, GoalLine, GoalDot, MarkLine, KindChip, RoomBar, BlockLine, roomWord, roughly } from './parts.mjs';
 import { WeekFocus, DayPicks } from './picks.mjs';
 import { DayAxis } from './axis.mjs';
+import { useFlip } from './flip.mjs';
 
 const link = (level, period) => `#/planner/${level}/${period}`;
 const WORD = { year: '這一年', quarter: '這一季', month: '這個月', week: '這一週', day: '這一天' }, PREV = { year: '上一年', quarter: '上一季', month: '上個月', week: '上一週', day: '前一天' }, NEXT = { year: '下一年', quarter: '下一季', month: '下個月', week: '下一週', day: '後一天' };
@@ -32,12 +33,12 @@ const MORE = (pane, period, level) => [
 ];
 
 export function Book({ level, period }) {
-  const pane = usePane(), narrow = pane.size === 'narrow'; useNow(60000);
+  const pane = usePane(), narrow = pane.size === 'narrow', book = useRef(); useNow(60000); useFlip(book, period, (n) => pane.go(link(level, shift(level, period, n)), { replace: true }));
   const at = pointIn(level, period), main = { week: ['calendar-range', '排這一週', () => pane.go('#/planner/plan/' + period)], day: ['wand-sparkles', isNow('day', period) ? '幫我排今天' : '幫我排這一天', () => import('./moves.mjs').then((m) => m.openFill(period))] }[level] || ['plus', '新目標', () => pane.go(`#/planner/new?level=${level}&period=${period}`)];
   const past = rangeOf(level, period).to < today(), button = !past && html`<${Btn} kind="primary" icon=${main[0]} size=${narrow ? 'l' : 'm'} block=${narrow} onClick=${main[2]}>${main[1]}</${Btn}>`;
   return html`<${Page} wide class=${'pl is-' + level} title=${html`<${Head} level=${level} period=${period} />`} actions=${!narrow && button} foot=${narrow && button} more=${() => MORE(pane, period, level)}
     tabs=${html`<${Seg} block=${narrow} label="看多遠" value=${level} onChange=${(v) => pane.go(link(v, periodOf(v, at)))} options=${LEVELS.map((l) => ({ v: l.id, label: l.name }))} />`}>
-    <div class="pl-book"><section class="pl-left">${level === 'day' ? html`<${DayPicks} date=${period} />` : html`${level === 'week' && html`<${WeekFocus} week=${period} />`}<${Goals} level=${level} period=${period} />`}</section>
+    <div class="pl-book" ref=${book}><section class="pl-left">${level === 'day' ? html`<${DayPicks} date=${period} />` : html`${level === 'week' && html`<${WeekFocus} week=${period} />`}<${Goals} level=${level} period=${period} />`}</section>
       <section class="pl-right">${{ year: YearSide, quarter: QuarterSide, month: MonthSide, week: WeekSide, day: DaySide }[level]({ period, narrow, size: pane.size })}</section></div>
   </${Page}>`;
 }
@@ -54,8 +55,8 @@ function Goals({ level, period }) {
 // ---------- 右頁：年 → 四季 ----------
 function YearSide({ period }) {
   return html`<div class="pl-rows">${partsOf('year', period).map((q) => {
-    const r = rangeOf('quarter', q), list = goalsIn('quarter', q), marks = marksIn(r.from, r.to).filter((m) => m.kind !== 'task').slice(0, 3), now = isNow('quarter', q);
-    return html`<div key=${q} class=${cx('pl-q', now && 'is-now', r.to < today() && 'is-past')}><${Go} to=${link('quarter', q)} class="pl-q-h"><b>第 ${q.slice(-1)} 季</b><small class="num">${+r.from.slice(5, 7)}–${+r.to.slice(5, 7)} 月</small></${Go}><div>${list.map((g) => html`<${GoalDot} key=${g.id} g=${g} />`)}${marks.map((m) => html`<${MarkLine} key=${m.id} m=${m} />`)}${!list.length && !marks.length && html`<${Go} to=${`#/planner/new?level=quarter&period=${q}`} class="pl-none">${r.to < today() ? '沒有留下目標' : '還沒安排'}</${Go}>`}</div></div>`;
+    const r = rangeOf('quarter', q), list = goalsIn('quarter', q), marks = marksIn(r.from, r.to).filter((m) => m.kind !== 'task').slice(0, 3), now = isNow('quarter', q), past = r.to < today();
+    return html`<div key=${q} class=${cx('pl-q', now && 'is-now', past && 'is-past', past && !list.length && !marks.length && 'is-gone')}><${Go} to=${link('quarter', q)} class="pl-q-h"><b>第 ${q.slice(-1)} 季</b><small class="num">${+r.from.slice(5, 7)}–${+r.to.slice(5, 7)} 月</small></${Go}><div>${list.map((g) => html`<${GoalDot} key=${g.id} g=${g} />`)}${marks.map((m) => html`<${MarkLine} key=${m.id} m=${m} />`)}${!list.length && !marks.length && html`<${Go} to=${`#/planner/new?level=quarter&period=${q}`} class="pl-none">${past ? '沒有留下目標' : '還沒安排'}</${Go}>`}</div></div>`;
   })}</div>`;
 }
 // ---------- 季 → 三個月、每一週 ----------
@@ -64,7 +65,7 @@ function QuarterSide({ period, narrow }) {
   const weeks = (m) => partsOf('month', m).filter((w) => { const x = rangeOf('week', w); return addDays(x.from, 3).slice(0, 7) === m; }), sum = (w) => daysOf(rangeOf('week', w).from, rangeOf('week', w).to).reduce((n, d) => n + (load.get(d) || 0), 0), top = Math.max(600, ...partsOf('quarter', period).flatMap(weeks).map(sum));
   return html`<div class="pl-3">${partsOf('quarter', period).map((m) => {
     const x = rangeOf('month', m), list = goalsIn('month', m), marks = marksIn(x.from, x.to).slice(0, 4), rows = weeks(m), bare = narrow && !rows.some(sum);
-    return html`<div key=${m} class=${cx('pl-m', isNow('month', m) && 'is-now', x.to < T && 'is-past')}><${Go} to=${link('month', m)} class="pl-m-h"><b>${+m.slice(5)} 月</b><${Icon} n="chevron-right" /></${Go}>
+    return html`<div key=${m} class=${cx('pl-m', isNow('month', m) && 'is-now', x.to < T && 'is-past', x.to < T && bare && !list.length && !marks.length && 'is-gone')}><${Go} to=${link('month', m)} class="pl-m-h"><b>${+m.slice(5)} 月</b><${Icon} n="chevron-right" /></${Go}>
       <div class="pl-m-g">${list.map((g) => html`<${GoalDot} key=${g.id} g=${g} />`)}${marks.map((k) => html`<${MarkLine} key=${k.id} m=${k} />`)}${!list.length && !marks.length && html`<span class="pl-none">${x.to < T ? '沒有留下紀錄' : '還沒安排'}</span>`}</div>
       ${!bare && html`<div class="pl-ws">${rows.map((w) => { const n = sum(w); return html`<${Go} key=${w} to=${link('week', w)} class=${cx('pl-w', isNow('week', w) && 'is-now')} title=${n ? `排了 ${fmtDuration(n)}` : '還沒排'}><small class="num">${spanText(rangeOf('week', w)).split(' ')[0]}</small><span class="pl-bar"><i style=${{ width: (n / top) * 100 + '%' }} /></span></${Go}>`; })}</div>`}</div>`;
   })}</div>${load.size > 0 && html`<p class="pl-key is-q"><i class="is-full" />那一週排了多少</p>`}`;

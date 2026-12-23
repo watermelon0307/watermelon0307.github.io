@@ -17,7 +17,7 @@ const ENOUGH = 2, GENERIC = new Set(['收藏', '紀錄', '記錄', '管理', '�
 /** 「蒐集咖啡豆」「登山紀錄」→ 記的是什麼 */
 const thingIn = (said) => { const m = said.match(/(?:收藏|蒐集|收集|管理|整理|記錄|紀錄|追蹤|盤點)(?:我的|我家的?|家裡的?|自己的|所有的?|每一?[天次個])?([^，。、！\s的和]{2,7})/) || said.match(/([^，。、！\s的我]{2,6})(?:收藏|紀錄|記錄|管理|清單|筆記)/); return m && !/每天|東西|資料|作品/.test(m[1]) ? m[1] : ''; };
 const thingOf = (name) => (/相簿|照片/.test(name) ? '照片' : String(name || '').replace(/^.*的(?=.{2,})/, '').replace(/^(?:我的|個人)/, '')).replace(/(?:管理器|管理|紀錄本|紀錄|記錄|清單|收藏館|收藏|筆記本?|手帳|本子|本|簿|系統|工具|App|圖鑑|資料庫)$/i, '').trim();
-const sameField = (t, f) => t.fields.some((x) => same(x.name, f.name) || x.id === f.id || (['rating', 'image', 'tags'].includes(f.type) && x.type === f.type) || (f.type === 'longtext' && x.type === 'longtext' && /心得|備註|筆記/.test(f.name + x.name)) || (/進度/.test(f.name) && /進度|第幾|讀到|看到/.test(x.name)) || (x.name.length > 1 && f.name.endsWith(x.name)));
+const sameField = (t, f) => t.fields.some((x) => same(x.name, f.name) || (x.id === f.id && (f.type !== 'date' || /^(?:日期|日子|紀錄日期)$/.test(f.name) || /^日期$/.test(x.name))) || (['rating', 'image', 'tags'].includes(f.type) && x.type === f.type) || (f.type === 'longtext' && x.type === 'longtext' && /心得|備註|筆記/.test(f.name + x.name)) || (/進度/.test(f.name) && /進度|第幾|讀到|看到/.test(x.name)) || (x.name.length > 1 && f.name.endsWith(x.name)));
 /** 一句話 → 草稿：{ said, name, base, spec, changes, template, by:'template'|'scratch', alts, look }。changes 每一件都能取消 */
 export function composeDraft(said, { pick, look } = {}) {
   const text = String(said || '').trim(), ranked = rankTemplates(text), fields = listed(text), found = mentioned(text), all = [...fields, ...found.filter((f) => !fields.some((x) => x.name === f.name || x.id === f.id))];

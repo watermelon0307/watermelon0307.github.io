@@ -1,11 +1,12 @@
 // 加進影音庫：選檔案、錄一段、貼連結。
 import { html, signal, useEffect, useRef, useState } from '../../core/lib.mjs';
-import { Btn, Check, Icon, IconBtn, Input, Note, Spinner, cx, menu, pickFiles, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Check, Icon, IconBtn, Input, Note, Seg, Spinner, cx, isTouch, menu, pickFiles, sheet, toast } from '../../core/ui.mjs';
 import { go } from '../../core/router.mjs';
 import { fmtRelDay } from '../../core/time.mjs';
 import { ACCEPT, isMedia } from './engine/probe.mjs';
-import { addFile, addLink, bare } from './data.mjs';
+import { addFile, addLink, bare, library } from './data.mjs';
 import { clock } from './logic.mjs';
+import { nowId, voice } from './deck.mjs';
 import { cleanUrl, look } from './links.mjs';
 
 export const adding = signal([]); // [{ id, name, bad }]
@@ -53,7 +54,7 @@ export const chooseFiles = async () => {
 export const addMenu = (e) =>
   menu(e.currentTarget, [
     { label: '選檔案', icon: 'file-video', run: chooseFiles },
-    { label: '錄一段', icon: 'mic', run: recordSheet },
+    { label: '錄一段', icon: 'mic', run: () => recordSheet() },
     { label: '貼連結', icon: 'link', run: () => linkSheet() }
   ]);
 export function Adding() {
@@ -117,7 +118,10 @@ function Link({ url: first, close }) {
     ${got?.type !== 'feed' && html`<${Btn} kind="primary" block disabled=${!got} onClick=${save}>加入影音庫</${Btn}>`}${got?.site && html`<p class="mda-hint">用 ${got.site} 自己的播放器看，不會下載影片。筆記、章節、貼上的字幕都能用。</p>`}</div>`;
 }
 function Feed({ feed, close }) {
-  const [on, set] = useState(() => new Set([0])),
+  const have = new Set(library().map((o) => o.url)),
+    fresh = feed.episodes.filter((e) => !have.has(e.url)),
+    old = feed.episodes.length - fresh.length,
+    [on, set] = useState(() => new Set([0])),
     flip = (i) =>
       set((s) => {
         const n = new Set(s);
@@ -126,7 +130,7 @@ function Feed({ feed, close }) {
       }),
     save = () => {
       const r = [...on].map((i) => {
-        const e = feed.episodes[i];
+        const e = fresh[i];
         return addLink({
           type: 'audio',
           url: e.url,
@@ -142,27 +146,85 @@ function Feed({ feed, close }) {
       if (r.length === 1) go('#/media/' + r[0].id);
       else toast(`加了 ${r.length} 集`);
     };
-  return html`<b class="mda-feed-t"><${Icon} n="podcast" />${feed.title}</b><ul class="mda-plan is-tall">${feed.episodes.slice(0, 100).map((e, i) => html`<li key=${e.url}><${Check} on=${on.has(i)} onChange=${() => flip(i)} label=${e.title} /><button type="button" onClick=${() => flip(i)}><b>${e.title}</b>${e.at && html`<small>${fmtRelDay(e.at.slice(0, 10))}</small>`}</button></li>`)}</ul><${Btn} kind="primary" block disabled=${!on.size} onClick=${save}>加入 ${on.size} 集</${Btn}>`;
+  const head = html`<b class="mda-feed-t"><${Icon} n="podcast" />${feed.title}${old > 0 && html`<small>已經加了 ${old} 集</small>`}</b>`;
+  if (!fresh.length) return html`${head}<p class="mda-hint">沒有新的，這個節目的每一集都在影音庫裡了。</p>`;
+  return html`${head}<ul class="mda-plan is-tall">${fresh.slice(0, 100).map((e, i) => html`<li key=${e.url}><${Check} on=${on.has(i)} onChange=${() => flip(i)} label=${e.title} /><button type="button" onClick=${() => flip(i)}><b>${e.title}</b>${e.at && html`<small>${fmtRelDay(e.at.slice(0, 10))}</small>`}</button></li>`)}</ul><${Btn} kind="primary" block disabled=${!on.size} onClick=${save}>加入 ${on.size} 集</${Btn}>`;
 }
 
 // ---------- 錄一段 ----------
+const WHAT = [
+  { v: 'mic', label: '聲音', name: '錄音' },
+  { v: 'cam', label: '鏡頭', name: '錄影' },
+  { v: 'screen', label: '螢幕', name: '螢幕錄影' }
+];
 export function recordSheet() {
   sheet(({ close }) => html`<${Record} close=${close} />`, { title: '錄一段', size: 's', sticky: true });
 }
+const stamped = (name, ext) => {
+  const d = new Date(),
+    p = (x) => String(x).padStart(2, '0');
+  return `${name} ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
+};
 function Record({ close }) {
-  const [rec, setRec] = useState(null),
+  const [what, setWhat] = useState('mic'),
+    [ways, setWays] = useState(['mic']),
+    [now, setNow] = useState('idle'), // idle 還沒開始｜ready 鏡頭開好了｜on 錄音中｜hold 暫停｜save 正在存
     [t, setT] = useState(0),
     [bad, setBad] = useState(''),
-    [hold, setHold] = useState(false),
-    [busy, setBusy] = useState(false),
+    [facing, setFacing] = useState('user'),
+    live = useRef(null),
+    free = useRef(null),
+    turn = useRef(0),
     meter = useRef(),
-    live = useRef(null);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const r = live.current;
+    view = useRef();
+  const drop = () => {
+      turn.current++;
+      live.current?.cancel();
+      live.current = null;
+      free.current?.();
+      free.current = null;
+    },
+    open = async () => {
+      const me = ++turn.current;
+      setBad('');
+      try {
+        const [{ openLive }, { takeMic }] = await Promise.all([import('./engine/record.mjs'), import('../voice/mic.mjs')]),
+          r = await openLive(what, { facing });
+        if (me !== turn.current) return r.cancel(); // 等的時候換成別種，或關掉視窗了
+        free.current = takeMic('recorder');
+        live.current = r;
+        r.onEnd = end;
+        return r;
+      } catch (e) {
+        if (me === turn.current) setBad(e.message);
+      }
+    },
+    end = async () => {
+      if (!live.current) return;
+      setNow('save');
+      const r = await live.current.stop();
+      live.current = null;
+      free.current?.();
+      try {
+        const x = await addFile(new File([r.blob], stamped(WHAT.find((w) => w.v === what).name, r.ext), { type: r.blob.type }), { from: what });
+        close();
+        go('#/media/' + x.id);
+      } catch (e) {
+        setBad(e.message);
+        setNow('idle');
+      }
+    },
+    press = async () => {
+      if (now === 'on' || now === 'hold') return end();
+      if (nowId.peek()) voice().pause(); // 不要把正在放的聲音錄進去
+      const r = live.current || (await open());
       if (!r) return;
-      setT(r.seconds());
-    }, 200);
+      r.begin();
+      setNow('on');
+    };
+  useEffect(() => {
+    import('./engine/record.mjs').then((m) => setWays(WHAT.map((w) => w.v).filter(m.canRecord)));
+    const timer = setInterval(() => live.current && setT(live.current.seconds()), 200);
     let raf = 0;
     const spin = () => {
       meter.current?.style.setProperty('--lv', live.current?.level() || 0);
@@ -172,43 +234,48 @@ function Record({ close }) {
     return () => {
       clearInterval(timer);
       cancelAnimationFrame(raf);
-      live.current?.cancel();
-      live.current = null;
+      drop();
     };
   }, []);
-  const start = async () => {
-    setBad('');
-    try {
-      const { recordMic } = await import('./engine/record.mjs');
-      live.current = await recordMic();
-      setRec(live.current);
-    } catch (e) {
-      setBad(e.message);
-    }
-  };
-  const end = async () => {
-    setBusy(true);
-    const r = await live.current.stop();
-    live.current = null;
-    const d = new Date(),
-      p = (x) => String(x).padStart(2, '0'),
-      name = `錄音 ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}.${r.ext}`;
-    try {
-      const x = await addFile(new File([r.blob], name, { type: r.blob.type }), { from: 'mic' });
-      close();
-      go('#/media/' + x.id);
-    } catch (e) {
-      setBad(e.message);
-      setBusy(false);
-    }
-  };
-  return html`<div class="mda-rec"><div class=${cx('mda-rec-dot', rec && !hold && 'is-on')} ref=${meter}><button type="button" onClick=${rec ? end : start} disabled=${busy} aria-label=${rec ? '停止並存起來' : '開始錄'}><${Icon} n=${rec ? 'square' : 'mic'} fill=${!!rec} /></button></div><time>${clock(t)}</time>${bad && html`<${Note} tone="warn">${bad}</${Note}>`}<p class="mda-hint">${busy ? '正在存' : rec ? (hold ? '暫停中' : '按一下停止，會存進影音庫') : '按一下開始'}</p>${
-    rec &&
-    !busy &&
-    html`<${Btn} icon=${hold ? 'mic' : 'pause'} onClick=${() => {
-      if (hold) rec.resume();
-      else rec.pause();
-      setHold(!hold);
-    }}>${hold ? '接著錄' : '暫停'}</${Btn}>`
-  }</div>`;
+  // 鏡頭先開好，看得到自己再開始錄
+  useEffect(() => {
+    if (what !== 'cam') return;
+    open().then((r) => {
+      if (!r) return;
+      setNow('ready');
+      if (view.current) view.current.srcObject = r.stream;
+    });
+    return () => {
+      drop();
+      setNow('idle');
+    };
+  }, [what, facing]);
+  const rolling = now === 'on' || now === 'hold',
+    say =
+      now === 'save'
+        ? '正在存'
+        : now === 'hold'
+          ? '暫停中'
+          : now === 'on'
+            ? '按一下停止，會存進影音庫'
+            : what === 'screen'
+              ? '按下去選要錄的畫面。要錄到它的聲音，記得打開分享音訊'
+              : '按一下開始';
+  return html`<div class=${cx('mda-rec', what === 'cam' && 'is-cam')}>${
+    ways.length > 1 &&
+    html`<${Seg} block value=${what} onChange=${(v) => {
+      if (rolling || now === 'save') return;
+      setBad('');
+      setWhat(v);
+    }} label="錄什麼" options=${WHAT.filter((w) => ways.includes(w.v))} />`
+  }
+    ${what === 'cam' && html`<div class="mda-cam"><video ref=${view} autoplay muted playsinline class=${facing === 'user' && 'is-mirror'} />${isTouch.value && now === 'ready' && html`<${IconBtn} n="switch-camera" label="換前後鏡頭" onClick=${() => setFacing(facing === 'user' ? 'environment' : 'user')} />`}</div>`}
+    <div class=${cx('mda-rec-dot', now === 'on' && 'is-on')} ref=${meter}><button type="button" onClick=${press} disabled=${now === 'save'} aria-label=${rolling ? '停止並存起來' : '開始錄'}><${Icon} n=${rolling ? 'square' : what === 'mic' ? 'mic' : 'video'} fill=${rolling} /></button></div><time>${clock(t)}</time>${bad && html`<${Note} tone="warn">${bad}</${Note}>`}<p class="mda-hint">${say}</p>${
+      rolling &&
+      html`<${Btn} icon=${now === 'hold' ? 'play' : 'pause'} onClick=${() => {
+        if (now === 'hold') live.current.resume();
+        else live.current.pause();
+        setNow(now === 'hold' ? 'on' : 'hold');
+      }}>${now === 'hold' ? '接著錄' : '暫停'}</${Btn}>`
+    }</div>`;
 }

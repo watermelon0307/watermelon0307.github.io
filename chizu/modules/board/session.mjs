@@ -8,7 +8,7 @@ import { nowISO } from '../../core/time.mjs';
 import { toast, copyText, reduced } from '../../core/ui.mjs';
 import { inkOn } from '../../core/color.mjs';
 import { createSurface, newId } from '../../canvas/surface.mjs';
-import { toLocal, inBox, centerOf, unionBoxes } from '../../canvas/geom.mjs';
+import { toLocal, inBox, centerOf, unionBoxes, overlaps, aabb } from '../../canvas/geom.mjs';
 import { diffDocs, fitPatches, readingOrder } from '../canvas/doc.mjs';
 import { kids, picsOf, placeNew, freshTitle, swatchNode } from './data.mjs';
 import { pack, packGroups, sizeOf } from './pack.mjs';
@@ -51,6 +51,7 @@ export class BoardSession {
   types() {
     return {
       image: { label: '圖片', title: (n) => n.data.alt || '圖片', w: 320, h: 240, minW: 20, minH: 20, ratio: true, zoomAware: true, connect: false, render: (n, el) => { dress(n, el); paintSoft(n, el, !!this.before); paintMarks(n, el); return false; }, lod: (n) => farThumb(n, () => this.surface?.refresh(n.id)), draw: async (n, p, ctx) => { if (plain(n) && !n.data.marks?.length) return false; const blob = await blobs.blob(n.data.blobId), pic = blob && await ctx.load(blob); if (!pic) return false; const b = bake(pic.img, n, ctx.scale); drawMarks(b.img.getContext('2d'), n, b.w); p.image({ ...b, blob: null }, 0, 0, n.w, n.h, { crop: n.data.crop, gray: n.data.gray, flipX: n.data.flipX, flipY: n.data.flipY, opacity: n.style.opacity ?? 1, radius: 0 }); return undefined; } },
+      frame: { draw: (n, p, { w, h }) => { p.rect(0, 0, w, h, { stroke: 'rgba(255, 255, 255, .16)', width: 1.5, radius: 6 }); p.text(n.data.title || '', 18, 30, { size: 28, weight: 600, color: DARK['--ink-2'] }); } },
       swatch: { label: '色卡', title: (n) => n.data.title || '色卡', w: 460, h: 116, minW: 90, minH: 50, connect: false, render: paintSwatch, lod: (n) => ({ fill: n.data.colors[0] }), draw: (n, p, { w, h }) => { const k = w / n.data.colors.length; n.data.colors.forEach((c, i) => { p.rect(i * k, 0, k, h, { fill: c }); p.text(c.toUpperCase(), i * k + k / 2, h - 16, { size: Math.min(13, k / 5.4), font: 'mono', color: inkOn(c, '#1b1b1b', '#ffffff'), align: 'center' }); }); } }
     };
   }
@@ -69,8 +70,28 @@ export class BoardSession {
   }
   // 寫在圖上的字跟著圖走
   follow(patches) {
-    const s = this.surface, own = new Set(patches.map((p) => p.id)), out = []; for (const p of patches) { const was = p.kind === 'node' && p.op === 'set' && GEO.some((k) => k in p.value) && this.geo.get(p.id), now = was && s.node(p.id); if (!now) continue; const kx = now.w / was.w, ky = now.h / was.h, t = (((now.rot || 0) - (was.rot || 0)) * Math.PI) / 180, a = centerOf(was), b = centerOf(now); for (const k of s.getDoc().nodes) if (k.data.on === p.id && !own.has(k.id)) { const c = centerOf(k), dx = (c.x - a.x) * kx, dy = (c.y - a.y) * ky, x = b.x + dx * Math.cos(t) - dy * Math.sin(t), y = b.y + dx * Math.sin(t) + dy * Math.cos(t); out.push({ op: 'set', kind: 'node', id: k.id, value: { x: x - k.w / 2, y: y - k.h / 2, rot: (k.rot || 0) + (now.rot || 0) - (was.rot || 0) } }); } }
+    const own = new Set(patches.map((p) => p.id)), moved = patches.filter((p) => p.kind === 'node' && p.op === 'set' && GEO.some((k) => k in p.value)).map((p) => [this.geo.get(p.id), this.surface.node(p.id)]);
+    const out = this.riders(moved.filter(([was, now]) => was && now)).filter((p) => !own.has(p.id));
     if (out.length) queueMicrotask(() => { if (this.surface) { this.surface.apply(out); this.later(); } });
+  }
+  /** 圖從 was 變成 now，寫在上面的字要去哪裡 */
+  riders(moved) {
+    const texts = this.surface.getDoc().nodes.filter((k) => k.data.on), out = [];
+    for (const [was, now] of moved) {
+      const kx = now.w / was.w, ky = now.h / was.h, turn = (now.rot || 0) - (was.rot || 0), t = (turn * Math.PI) / 180, a = centerOf(was), b = centerOf(now);
+      for (const k of texts.filter((x) => x.data.on === was.id)) {
+        const c = centerOf(k), dx = (c.x - a.x) * kx, dy = (c.y - a.y) * ky, x = b.x + dx * Math.cos(t) - dy * Math.sin(t), y = b.y + dx * Math.sin(t) + dy * Math.cos(t);
+        out.push({ op: 'set', kind: 'node', id: k.id, value: { x: x - k.w / 2, y: y - k.h / 2, rot: (k.rot || 0) + turn } });
+      }
+    }
+    return out;
+  }
+  /** 圖重新排過之後，色卡和字要是被壓到，就整排移到下面 */
+  makeWay(area, moving) {
+    const rest = this.surface.getDoc().nodes.filter((n) => !moving.has(n.id) && !n.data.on && !n.groupId && !n.parentId && !n.locked && !['image', 'frame'].includes(n.type));
+    if (!rest.some((n) => overlaps(aabb(n), area))) return [];
+    const box = unionBoxes(rest), dx = area.x - box.x, dy = area.y + area.h + 24 - box.y;
+    return rest.map((n) => ({ op: 'set', kind: 'node', id: n.id, value: { x: n.x + dx, y: n.y + dy } }));
   }
   later() { const now = performance.now(); this.since ||= now; clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), Math.max(0, Math.min(WAIT, this.since + LONGEST - now))); }
   flush() {
@@ -114,7 +135,8 @@ export class BoardSession {
   adjust(ids, key, value, done) { const s = this.surface, up = (n) => (key === 'opacity' ? { 'style.opacity': value >= 100 ? null : value / 100 } : { 'data.adj': (() => { const a = { ...adjOf(n), [key]: value }; for (const k of Object.keys(a)) if (!a[k]) delete a[k]; return Object.keys(a).length ? a : null; })() }), patches = ids.map((id) => ({ op: 'set', kind: 'node', id, value: up(s.node(id)) })); if (!done) { const back = s.apply(patches); this.before ||= back; this.rev.value++; return; } if (this.before) { s.apply(this.before); this.before = null; } s.commit(patches, '調整圖片'); }
   arrange(mode = settings.peek('board.pack', 'rows')) {
     const s = this.surface, ids = this.picked(), all = this.pictures.filter((n) => !n.locked), some = ids.length > 1, list = readingOrder(some ? all.filter((n) => ids.includes(n.id)) : all.filter((n) => !n.parentId)); settings.set('board.pack', mode); if (list.length < 2) { toast('要有兩張以上才需要排', { icon: 'layout-grid' }); return; } const was = unionBoxes(list), at = pack(list, { mode, gap: settings.peek('board.gap', 12), ratio: some ? Math.max(0.5, Math.min(2.4, was.w / was.h)) : this.view().ratio }), size = sizeOf(at), o = { x: was.x + was.w / 2 - size.w / 2, y: was.y + was.h / 2 - size.h / 2 };
-    this.glide(); s.commit(list.map((n) => { const p = at.get(n.id); return { op: 'set', kind: 'node', id: n.id, value: { x: o.x + p.x, y: o.y + p.y, w: p.w, h: p.h, rot: 0 } }; }), '排緊'); if (!some) s.fit(undefined, { maxZoom: 1.5 });
+    const moves = list.map((n) => { const p = at.get(n.id); return { op: 'set', kind: 'node', id: n.id, value: { x: o.x + p.x, y: o.y + p.y, w: p.w, h: p.h, rot: 0 } }; });
+    this.glide(); s.commit([...moves, ...(some ? [] : this.makeWay({ ...o, ...size }, new Set(list.map((n) => n.id))))], '排緊'); if (!some) s.fit(undefined, { maxZoom: 1.5 });
   }
   glide() { if (reduced.peek()) return; const el = this.surface.el; el.classList.add('is-gliding'); clearTimeout(this.glideT); this.glideT = setTimeout(() => el.classList.remove('is-gliding'), 460); }
 
@@ -125,6 +147,7 @@ export class BoardSession {
     const s = this.surface; if (!s || !groups?.length) return; const size = (id) => { const n = s.node(id); return { w: n.w, h: n.h }; }, was = unionBoxes(list), plan = packGroups(groups, size, { ratio: this.view().ratio, gap: settings.peek('board.gap', 12) }), all = sizeOf(new Map(plan.frames.map((f, i) => [i, f]))), o = { x: was.x + was.w / 2 - all.w / 2, y: was.y + was.h / 2 - all.h / 2 }, old = s.getDoc().nodes.filter((n) => n.type === 'frame' && n.data.auto && list.some((k) => k.parentId === n.id)), frameOf = new Map(), low = Math.min(0, ...s.getDoc().nodes.map((n) => n.z || 0)) - 1;
     const born = plan.frames.map((f) => { const id = newId(); f.ids.forEach((k) => frameOf.set(k, id)); return { op: 'add', kind: 'node', id, value: { id, type: 'frame', x: o.x + f.x, y: o.y + f.y, w: f.w, h: f.h, rot: 0, z: low, style: {}, data: { title: f.title, auto: true } } }; });
     this.plan = [...list.map((n) => ({ op: 'set', kind: 'node', id: n.id, value: { parentId: null, groupId: null } })), ...old.map((n) => ({ op: 'del', kind: 'node', id: n.id })), ...born, ...[...plan.spots].map(([id, p]) => ({ op: 'set', kind: 'node', id, value: { x: o.x + p.x, y: o.y + p.y, w: p.w, h: p.h, rot: 0, parentId: frameOf.get(id) } }))];
+    this.plan.push(...this.riders([...plan.spots].map(([id, p]) => [s.node(id), { x: o.x + p.x, y: o.y + p.y, w: p.w, h: p.h, rot: 0 }])), ...this.makeWay({ ...o, ...all }, new Set(list.map((n) => n.id))));
     s.clear(); this.glide(); this.undoTrial = s.apply(this.plan); s.setOptions({ readOnly: true }); s.fit(undefined, { maxZoom: 1.5 }); this.trial.value = { how, groups: groups.length, count: list.length };
   }
   endTrial(keep = false) { if (!this.trial.peek()) return; const s = this.surface; s.setOptions({ readOnly: false }); if (!keep) this.glide(); s.apply(this.undoTrial); this.trial.value = null; if (keep) { s.commit(this.plan, '自動分類'); toast('分好了', { icon: 'check' }); } else s.fit(undefined, { maxZoom: 1.5 }); this.plan = this.undoTrial = null; }

@@ -1,10 +1,10 @@
 // 計畫工具真正做的事。使用者、芝芝、流程都走這裡；定義在 module.mjs。
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { today, addDays, isDate, fmtShort, fmtRelDay, fmtDuration, timeOf, weekday, WEEK } from '../../core/time.mjs';
+import { today, addDays, isDate, fmtRelDay, fmtDuration, timeOf, weekday, WEEK } from '../../core/time.mjs';
 import { live, isOpen } from '../tasks/logic.mjs';
 import { has } from '../../core/find.mjs';
-import { periodOf, rangeOf, nameOf, isLevel } from './periods.mjs';
+import { periodOf, rangeOf, nameOf, isLevel, dayText, toDay } from './periods.mjs';
 import { createGoal, newKR, findGoal, goals } from './goals.mjs';
 import { draftLocal, measureFor } from './smart.mjs';
 import { propose, applyRows as split, canSplit } from './breakdown.mjs';
@@ -35,7 +35,7 @@ export const run = {
       let m = measureFor(way, due); if (!krs.length && m.by === 'habit') m = { ...m, habitId: store.create('habit', { title: d.title, schedule: m.perWeek >= 7 ? { type: 'daily' } : { type: 'weekly', times: m.perWeek }, target: 1, unit: '次' }).id };
       return createGoal({ title: d.title, why: a.why || '', level: lv, period: periodOf(lv, due < today() ? today() : due), due, parentId: parent?.id || null, ...(krs.length ? { method: 'okr', keyResults: krs } : { method: 'smart', measure: m }) });
     });
-    return { message: `目標定好了：${titleOf(g)}，${fmtShort(due)} 前。接著可以拆成幾步。`, data: { id: g.id, title: g.title, due, level: lv }, ids: [g.id], open: '#/planner/goal/' + g.id };
+    return { message: `目標定好了：${titleOf(g)}，${dayText(due)} 前。接著可以拆成幾步。`, data: { id: g.id, title: g.title, due, level: lv }, ids: [g.id], open: '#/planner/goal/' + g.id };
   },
   async break_down_goal(a, ctx) {
     const g = goalFrom(a.goal), into = a.into || (canSplit(g) ? 'goals' : 'tasks'), { rows } = await propose(g, into, { signal: ctx?.signal }), ids = split(g, rows, { source: ctx?.source });
@@ -54,8 +54,8 @@ export const run = {
   async backward_plan(a) {
     const b = a.text ? await readBack(a.text) : a; if (!b.deadline || !b.hours) return { message: '還要知道什麼時候要好、一共要幾小時。幫你打開來填。', open: `#/planner/back?title=${encodeURIComponent(b.title || '')}${b.deadline ? '&due=' + b.deadline : ''}${b.hours ? '&hours=' + b.hours : ''}` };
     if (b.deadline < today()) throw new Error('截止日已經過了，換一個日期。'); const q = quota({ minutes: b.hours * 60, deadline: b.deadline, perDay: b.per_day ? b.per_day * 60 : null }), head = sayQuota(q, b.title), data = { fits: q.fits, short: q.short, later: q.later, days: placeQuota(q).map((x) => `${x.date} ${timeOf(x.startAt)} ${fmtDuration(x.minutes)}`) };
-    if (b.dry || !data.days.length) return { message: head + (q.short && q.later ? `延到 ${fmtShort(q.later)} 就排得下。` : ''), data };
-    const r = await applyQuota(q, { title: b.title, deadline: b.deadline }); return { message: `${head}排進 ${r.ids.length} 個時間塊了。${q.short && q.later ? `延到 ${fmtShort(q.later)} 才排得完。` : ''}`, data, ids: [r.taskId, ...r.ids], open: '#/tasks/' + r.taskId, undo: r.undo };
+    if (b.dry || !data.days.length) return { message: head + (q.short && q.later ? `延到${toDay(q.later)} 就排得下。` : ''), data };
+    const r = await applyQuota(q, { title: b.title, deadline: b.deadline }); return { message: `${head}排進 ${r.ids.length} 個時間塊了。${q.short && q.later ? `延到${toDay(q.later)} 才排得完。` : ''}`, data, ids: [r.taskId, ...r.ids], open: '#/tasks/' + r.taskId, undo: r.undo };
   },
   async weekly_review(a) { const week = weekToReview(), f = factsOf(week), n = await saveReview(week, { good: a.good || '', stuck: a.stuck || '', next: a.next || '' }); return { message: `${sayFacts(f)}回顧存成筆記了。`, data: { ...f, done: f.done.map((t) => titleOf(t)) }, ids: [n.id], open: '#/planner/review/' + week }; },
   low_energy_day(a) {

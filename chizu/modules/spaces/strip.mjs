@@ -1,8 +1,9 @@
-// 情境的兩個小東西：最上面可以關掉的一條提示（說明是誰切的），和進行中時的小膠囊。
+// 情境在外殼上的三個小東西：可以關掉的一條提示（說明是誰切的）、進行中的小膠囊、側欄裡這個情境常用的頁。
 import { html, useEffect } from '../../core/lib.mjs';
 import { modules, isOn } from '../../core/registry.mjs';
-import { go } from '../../core/router.mjs';
+import { go, route } from '../../core/router.mjs';
 import { Icon, IconBtn, Btn, popover, loadCSS, isPhone, cx } from '../../core/ui.mjs';
+import { isPinned } from '../../shell/nav.mjs';
 import { strip, now, contextOf, end, untilText } from './context.mjs';
 import { NOTIFY } from './presets.mjs';
 
@@ -14,6 +15,11 @@ function Strip({ corner }) {
   const s = strip.value; useEffect(() => { if (!s?.brief) return; const t = setTimeout(() => { if (strip.peek() === s) strip.value = null; }, 7000); return () => clearTimeout(t); }, [s]);
   if (!s) return null; const shut = () => { strip.value = null; };
   return html`<div class=${cx('sp-strip', corner && 'is-corner')} role="status"><${Icon} n=${s.icon} /><p><b>${s.title}</b><span>${s.text}</span></p>${s.action && html`<${Btn} size="s" onClick=${() => { shut(); s.action.run(); }}>${s.action.label}</${Btn}>`}<${IconBtn} n="x" size="s" label="關掉這一條" onClick=${shut} /></div>`;
+}
+/** 側欄：情境進行中，把還沒釘在側欄的常用頁也放進來，結束就收走 */
+export function Side({ full }) {
+  const n = now(), c = n && contextOf(n.id), list = c ? toolsOf(c).filter((m) => !isPinned(m.id)) : []; if (!list.length) return null;
+  return html`<div class="sp-side">${full && html`<h3>${c.title}</h3>`}${list.map((m) => html`<a key=${m.id} href=${'#/' + m.id} class=${cx('sh-it', route.value.id === m.id && 'is-on')} title=${full ? undefined : m.name}><${Icon} n=${m.icon} /><span>${m.name}</span></a>`)}</div>`;
 }
 /** 進行中的情境：點一下看最常用的三頁，或結束 */
 export function Status() {

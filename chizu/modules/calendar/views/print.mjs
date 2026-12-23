@@ -29,7 +29,7 @@ function PrintSheet({ date, start, close }) {
     <div class="cv-print-r"><${Field} label="方向"><${Seg} block label="方向" value=${wide ? 'w' : 't'} options=${[{ v: 'w', label: '橫的' }, { v: 't', label: '直的' }]} onChange=${(v) => setWide(v === 'w')} /></${Field}>${many && html`<${Field} label="印幾頁"><${Stepper} value=${count} min=${1} max=${12} onChange=${setCount} label="印幾頁" /></${Field}>`}</div>
     <div class="cv-print-a"><${Btn} icon="image-down" busy=${busy} onClick=${() => run(async (l) => { if (await savePages(l, l.map((_, i) => nameOf(type, date, i, n)))) close(); })}>存成圖片</${Btn}><${Btn} kind="primary" icon="printer" busy=${busy} onClick=${() => run((l) => printPages(l, `日程 ${date.slice(0, 7)}`, wide))}>列印</${Btn}></div></div>`;
 }
-export const openPrint = ({ date, kind = 'month' }) => sheet(({ close }) => html`<${PrintSheet} date=${date} close=${close} start=${{ day: 'week', three: 'week', week: 'week', list: 'list', year: 'year', heat: 'year', wall: 'season' }[kind] || 'month'} />`, { title: '列印或存成圖片', size: 'm' });
+export const openPrint = ({ date, kind = 'month' }) => sheet(({ close }) => html`<${PrintSheet} date=${date} close=${close} start=${{ day: 'week', three: 'week', week: 'week', list: 'list', year: 'year', heat: 'year', wall: settings.peek('cal.wallZoom') === 'year' ? 'year' : 'season' }[kind] || 'month'} />`, { title: '列印或存成圖片', size: 'm' });
 
 // ---------- 時間格 ----------
 const SIZES = [{ v: 40, label: '小' }, { v: 52, label: '中' }, { v: 72, label: '大' }];

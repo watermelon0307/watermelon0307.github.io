@@ -8,7 +8,7 @@ import { rename } from './data.mjs';
 
 const START = [
   ['統一名字，後面編號', 'list-ordered', ['whole', 'number']], ['把某幾個字換掉', 'replace', ['replace']],
-  ['前面加上拍攝日期', 'calendar', ['date']], ['清掉「複製」「(1)」這種字', 'eraser', ['clean']]
+  ['前面加上拍攝日期', 'calendar', ['date']], ['清掉「(1)」「複製」', 'eraser', ['clean']]
 ];
 const AT = [{ v: 'start', label: '放前面' }, { v: 'end', label: '放後面' }], SEP = [{ v: ' ', label: '空一格' }, { v: '-', label: '-' }, { v: '_', label: '_' }, { v: '', label: '不隔開' }];
 const F = ({ label, children }) => html`<label class="fx-rn-f"><span>${label}</span>${children}</label>`;

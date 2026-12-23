@@ -141,3 +141,9 @@ test('名稱照內容取', () => {
   const name = (t) => made.get(t).flow.title; assert.equal(name('每天早上七點幫我整理今天的行程、天氣和待辦事項。如果有快到期的任務，就放在最上面。'), '晨間整理'); assert.equal(name('每天晚上備份所有筆記'), '每日筆記備份'); assert.equal(name('匯入影片後自動生成逐字稿'), '影片逐字稿'); assert.equal(name('每週整理專案開發報告'), '每週專案開發報告');
 });
 test.after(() => setTimeout(() => process.exit(process.exitCode || 0), 50));
+
+test('打簡體、用另一邊的說法也聽得懂，步驟和繁體一樣；自己寫的字照原本的樣子', async () => {
+  const shape = ({ flow }) => [flow.trigger.type, flow.trigger.time || '', ...flow.nodes.map((n) => n.type)].join(' ');
+  for (const [a, b] of [['匯入影片後自動生成逐字稿，再存成筆記', '导入视频后自动生成逐字稿，再存成笔记'], ['每天下午六點提醒我複習單字', '每天下午六点提醒我复习单词'], ['每週五下午五點整理專案開發報告，然後通知我', '每周五下午五点整理项目开发报告，然后通知我']]) assert.equal(shape(await make(b)), shape(await make(a)), b);
+  assert.equal((await make('每天下午六点提醒我复习单词')).flow.title, '提醒我复习单词'); assert.equal((await make('每天下午六點提醒我複習單字')).flow.title, '提醒我複習單字');
+});

@@ -8,7 +8,9 @@ import { copyText, toast } from '../../core/ui.mjs';
 import { sense, secretLike, typeInfo } from './sense.mjs';
 
 export const LIMIT = 200000, days = () => settings.get('clip.days', 30), most = () => settings.get('clip.max', 300);
-export const clips = () => store.all('clip').slice().sort((a, b) => (a.usedAt < b.usedAt ? 1 : a.usedAt > b.usedAt ? -1 : a.id < b.id ? 1 : -1));
+// 全站的時間只記到秒；同一秒內連著複製兩樣也要分得出先後，所以另外記毫秒的 at
+const stamp = () => ({ usedAt: nowISO(), at: Date.now() }), when = (c) => c.at || Date.parse(c.usedAt) || 0;
+export const clips = () => store.all('clip').slice().sort((a, b) => when(b) - when(a) || (a.id < b.id ? 1 : -1));
 export const phrases = () => store.all('phrase').slice().sort((a, b) => (b.usedAt || b.createdAt || '').localeCompare(a.usedAt || a.createdAt || ''));
 export const filter = (list, { q = '', type = '' } = {}) => list.filter((c) => (!type || c.type === type) && (!q.trim() || has([c.text, typeInfo(c.type).name, c.from], q.trim())));
 const headOf = (t) => t.trim().replace(/\s+/g, ' ').slice(0, 60);
@@ -16,17 +18,17 @@ const headOf = (t) => t.trim().replace(/\s+/g, ' ').slice(0, 60);
 /** 留一筆文字。一樣的不會多一筆，只是移到最前面 → { id, again, skipped:'' | 'empty' | 'long' | 'secret', why } */
 export function keep(text, { from = '', html = '', force = false } = {}) {
   const t = String(text ?? '').replace(/\r\n?/g, '\n'); if (!t.trim()) return { skipped: 'empty' }; if (t.length > LIMIT) return { skipped: 'long' }; const why = !force && secretLike(t); if (why) return { skipped: 'secret', why };
-  const same = store.all('clip').find((c) => c.text === t && !c.blobId); if (same) { store.update(same.id, { usedAt: nowISO() }, { undo: false }); return { id: same.id, again: true }; }
-  const o = store.create('clip', { title: headOf(t), text: t, ...(html && html.length < LIMIT && { html }), type: sense(t), from, usedAt: nowISO() }, { undo: false }); trim(); return { id: o.id };
+  const same = store.all('clip').find((c) => c.text === t && !c.blobId); if (same) { touch(same.id); return { id: same.id, again: true }; }
+  const o = store.create('clip', { title: headOf(t), text: t, ...(html && html.length < LIMIT && { html }), type: sense(t), from, ...stamp() }, { undo: false }); trim(); return { id: o.id };
 }
-export async function keepImage(blob, { from = '' } = {}) { const id = await blobs.put(blob, { name: `剪貼簿的圖片.${(blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}` }), o = store.create('clip', { title: '圖片', text: '', type: 'image', blobId: id, from, usedAt: nowISO() }, { undo: false }); trim(); return { id: o.id }; }
+export async function keepImage(blob, { from = '' } = {}) { const id = await blobs.put(blob, { name: `剪貼簿的圖片.${(blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}` }), o = store.create('clip', { title: '圖片', text: '', type: 'image', blobId: id, from, ...stamp() }, { undo: false }); trim(); return { id: o.id }; }
 
 // ── 清掉 ──
 // 圖片檔跟著走；但已經被放進筆記或檔案櫃的那一張不能動
 const freeBlobs = (list) => { const ids = list.map((c) => c.blobId).filter(Boolean); if (!ids.length) return; const rest = JSON.stringify([...store.everything(), ...store.everything({ trash: true })]); const gone = ids.filter((id) => !rest.includes(id)); if (gone.length) blobs.remove(gone); };
 export async function erase(list) { if (!list.length) return 0; await store.destroy(list.map((c) => c.id)); freeBlobs(list); return list.length; }
 /** 超過筆數、超過天數的清掉；釘住的一直留著 */
-export function trim(now = Date.now()) { const loose = clips().filter((c) => !c.pinned), keepDays = settings.peek('clip.days', 30), edge = keepDays ? new Date(now - keepDays * 86400000).toISOString() : '', old = loose.filter((c, i) => i >= settings.peek('clip.max', 300) || (edge && c.usedAt < edge)); if (old.length) erase(old).catch(() => {}); return old.length; }
+export function trim(now = Date.now()) { const loose = clips().filter((c) => !c.pinned), keepDays = settings.peek('clip.days', 30), edge = keepDays ? now - keepDays * 86400000 : 0, old = loose.filter((c, i) => i >= settings.peek('clip.max', 300) || when(c) < edge); if (old.length) erase(old).catch(() => {}); return old.length; }
 export function drop(ids) { ids = [].concat(ids); store.remove(ids, { label: ids.length > 1 ? `刪除 ${ids.length} 筆剪貼` : '刪除剪貼' }); toast(ids.length > 1 ? `刪掉 ${ids.length} 筆` : '刪掉了', { icon: 'trash', undo: true }); }
 
 // ── 拿出去 ──
@@ -40,7 +42,7 @@ async function writeRich(c) {
 async function writeImage(c) {
   try { const b = blobs.blob(c.blobId).then((x) => { if (!x) throw new Error('沒有這張圖'); return pngOf(x); }); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); return true; } catch { return false; }
 }
-export const touch = (id) => store.peek(id) && store.update(id, { usedAt: nowISO() }, { undo: false });
+export const touch = (id) => store.peek(id) && store.update(id, stamp(), { undo: false });
 export async function copyClip(c, { quiet, plain = settings.peek('clip.plain', false) } = {}) {
   const ok = c.blobId ? await writeImage(c) : (c.html && !plain && await writeRich(c)) || await copyText(c.text);
   if (!ok) toast(c.blobId ? '這個瀏覽器不能複製圖片，長按圖片選「拷貝」' : '瀏覽器不讓複製，請自己選起來複製', { tone: 'warn' }); else if (!quiet) toast('複製好了', { icon: 'check' });

@@ -3,6 +3,9 @@ import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { TOOLS } from './tools.mjs';
 
+// 底下那條小播放器會帶進整個播放頁，真的播了聲音才載入
+const heard = typeof addEventListener === 'function' ? new Promise((ok) => addEventListener('chizu-media', ok, { once: true })) : Promise.resolve();
+
 defineModule({
   id: 'media',
   name: '影音',
@@ -39,6 +42,6 @@ defineModule({
   widgets: [
     { id: 'media.going', title: '接著看', desc: '上次看到一半的影片或錄音', icon: 'video', sizes: ['s', 'm'], load: () => import('./widget.mjs') }
   ],
-  slots: { dock: { load: () => import('./mini.mjs'), order: 4 } }
+  slots: { dock: { load: () => heard.then(() => import('./mini.mjs')), order: 4 } }
 });
 export default null;

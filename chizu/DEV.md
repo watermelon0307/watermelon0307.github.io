@@ -275,7 +275,7 @@ export default defineModule({
   finders: [{ id, title, order, run: async (q, { signal }) => [{ id, icon, title, sub, run }] }],   // 搜尋列的額外來源
   captures: [{ id, title, icon, order, run: async ({ text, done }) => 物件或 null }],               // 快速記錄多一種方式
   settings: [{ id: 'habits', title: '習慣', icon: 'sprout', order: 20, load: () => import('./settings.mjs') }],   // 設定頁的一節
-  templates: [{ id, title, desc, icon, kind: 'note', group: '學習', vars: [{ id, label, type: 'text|date|select', default }], make: (vars) => 物件 }],
+  templates: [{ id, title, desc, icon, kind: 'note', group: '學習', vars: [{ id, label, type: 'text|date|select', default }], make: (vars) => 物件 }],   // 很多份就寫成 () => import('./templates.mjs').then((m) => m.list)，用到才載；全部的模板用 registry 的 templateList() 拿
   slots: { status: { load: () => import('./status.mjs'), view: 'default', order: 5 } },   // nav 側欄、status 頂端狀態、dock 底部、overlay 最上層
   samples({ create, day, at, ids }) { create('habit', { title: '喝水', … }); },            // 第一次打開時的範例，會標 sample:true，可以一次清掉
   onBoot() { addReminders('habits', async ({ from, to }) => [ … ]); },

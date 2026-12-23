@@ -21,7 +21,7 @@ import { Answer } from './answer.mjs';
 
 const MAIN = [['summary', '摘要', 'list-collapse'], ['tidy', '整理', 'wand-sparkles'], ['rewrite', '改寫', 'pen-line'], ['next', '續寫', 'text-cursor-input'], ['tasks', '待辦', 'list-checks'], ['events', '日程', 'calendar-plus']];
 const REST = [['寫', [['translate', '翻譯', 'languages'], ['proof', '校對', 'spell-check'], ['drafts', '平行草稿', 'columns-2']]],
-  ['整理', [['title', '取標題', 'heading'], ['tags', '分類與標籤', 'tags'], ['mind', '變成心智圖', 'network'], ['cards', '做成記憶卡', 'layers'], ['quiz', '考考自己', 'circle-help'], ['plan', '排進日程', 'calendar-clock']]],
+  ['整理', [['title', '取標題', 'heading'], ['tags', '分類與標籤', 'tags'], ['mind', '變成心智圖', 'network'], ['cards', '做成記憶卡', 'layers'], ['quiz', '考考自己', 'circle-help'], ['plan', '變成待辦', 'circle-check']]],
   ['看看', [['related', '相關的筆記', 'link'], ['terms', '名詞解釋', 'book-open'], ['check', '筆記體檢', 'stethoscope'], ['compare', '比較版本', 'git-compare'], ['trail', '怎麼寫成的', 'footprints']]]];
 const NAME = Object.fromEntries([...MAIN, ...REST.flatMap(([, l]) => l)].map(([k, n]) => [k, n]));
 const POP = { drafts: (id, api) => import('./drafts.mjs').then((m) => m.openDrafts(id, null, api)), quiz: (id, api) => import('./study.mjs').then((m) => m.openQuiz(id, api)), plan: (id) => import('./plan.mjs').then((m) => m.openPlan(id)), compare: (id) => import('./compare.mjs').then((m) => m.openCompare(id)), trail: (id) => import('./trail.mjs').then((m) => m.openTrail(id)) };

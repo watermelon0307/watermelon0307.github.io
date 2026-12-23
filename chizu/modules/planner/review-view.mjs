@@ -18,8 +18,9 @@ export default function Review({ id }) {
     { n: ends.inbox, icon: 'inbox', name: '收件箱', done: '清空了', todo: `還有 ${ends.inbox} 個沒整理`, go: () => pane.go('#/inbox') },
     { n: ends.late, icon: 'calendar-clock', name: '過期的', done: '沒有過期的', todo: `${ends.late} 件要重新排`, go: () => import('../tasks/light.mjs').then((m) => m.openOverdue()) },
     { n: ends.waiting.length, icon: 'hourglass', name: '在等別人的', done: '沒有在等的', todo: `${ends.waiting.length} 件，要不要問一下`, go: () => pane.go('#/tasks?list=waiting') },
-    { n: ends.stuck.length, icon: 'square-kanban', name: '沒有下一步的專案', done: '每個都有下一步', todo: ends.stuck.slice(0, 2).map((p) => `「${titleOf(p)}」`).join('') + (ends.stuck.length > 2 ? `等 ${ends.stuck.length} 個` : ''), go: () => pane.go('#/projects/' + ends.stuck[0].id) }
-  ];
+    { n: ends.stuck.length, icon: 'square-kanban', name: '沒有下一步的專案', done: '每個都有下一步', todo: ends.stuck.slice(0, 2).map((p) => `「${titleOf(p)}」`).join('') + (ends.stuck.length > 2 ? `等 ${ends.stuck.length} 個` : ''), go: () => pane.go('#/projects/' + ends.stuck[0].id) },
+    ends.someday > 0 && { n: ends.someday, icon: 'cloud', name: '將來也許', todo: `${ends.someday} 件，有沒有想開始的`, go: () => pane.go('#/tasks?list=someday') }
+  ].filter(Boolean);
   return html`<${Page} class="pl is-review" back=${pane.back} title="每週回顧" sub=${`第 ${weekNumber(f.from)} 週・${spanText(f)}`} actions=${html`<${IconBtn} n="chevron-left" label="前一週" onClick=${() => move(-1)} />${f.to < today() && html`<${IconBtn} n="chevron-right" label="後一週" onClick=${() => move(1)} />`}`} foot=${html`<${Btn} kind="primary" size="l" block busy=${busy} onClick=${save}>${old ? '更新這週的回顧' : '存成筆記'}</${Btn}>`}>
     <div class="pl-flow"><section><h2>先看一圈</h2><div class="pl-spots">${spots.map((s) => html`<button type="button" key=${s.name} class=${cx(!s.n && 'is-ok')} disabled=${!s.n} onClick=${s.go}><${Icon} n=${s.n ? s.icon : 'circle-check'} /><span><b>${s.name}</b><small>${s.n ? s.todo : s.done}</small></span>${s.n > 0 && html`<${Icon} n="chevron-right" />`}</button>`)}</div></section>
       <section><h2>${nameOf('week', week)}</h2><p class="pl-lead">${sayFacts(f)}</p>${f.goals.length > 0 && html`<div class="pl-gs">${f.goals.map((g) => html`<${Go} key=${g.id} to=${'#/planner/goal/' + g.id}><span><b>${g.title}</b><small class="num">${g.text}</small></span><${Progress} value=${g.ratio} label=${g.title} /></${Go}>`)}</div>`}

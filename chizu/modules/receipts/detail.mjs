@@ -103,7 +103,7 @@ export function ReceiptPage({ id, busy, onRead }) {
       ]);
   const wide = pane.size !== 'narrow',
     main = html`<${Btn} kind="primary" size="l" block disabled=${!(r.total > 0) || !!busy} onClick=${go}>${r.total > 0 ? `記成支出 ${money(r.total, r.currency)}` : '填了總額就能記'}</${Btn}>`;
-  return html`<${Page} key=${id} title=${r.shop || (r.state === 'new' ? '核對收據' : '收據')} back actions=${html`<${IconBtn} n="dots-three" label="更多" onClick=${more} />`} foot=${!logged && !wide && main} class="lg rc"><div class=${cx('rc-one', img && 'has-pic', pane.width > 720 && 'is-wide')}>
+  return html`<${Page} key=${id} title=${r.state === 'new' ? '核對收據' : r.shop || '收據'} back actions=${html`<${IconBtn} n="dots-three" label="更多" onClick=${more} />`} foot=${!logged && !wide && main} class="lg rc"><div class=${cx('rc-one', img && 'has-pic', pane.width > 720 && 'is-wide')}>
     ${img && html`<button type="button" class="rc-big" aria-label="放大看" onClick=${() => lightbox(r.files.map((f) => ({ blobId: f.id, caption: r.shop })))}><${Img} id=${img} alt="收據原圖" /></button>`}
     <div class="rc-form">${busy ? html`<p class="rc-busy" role="status"><${Spinner} size=${16} />${busy}…</p>` : r.readBy && r.state === 'new' ? html`<p class="lg-hint">${FROM[r.readBy] || ''}${r.missing > 0 ? `，還有 ${r.missing} 項沒讀到` : ''}</p>` : null}
       <${Field} label="店家"><${Input} value=${r.shop || ''} placeholder="店名" onChange=${(shop) => set({ shop })} /></${Field}>

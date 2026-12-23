@@ -7,6 +7,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { go, usePane } from '../../core/router.mjs';
 import { has } from '../../core/find.mjs';
+import { isDark } from '../../core/theme.mjs';
 import { useRef } from '../../core/lib.mjs';
 import { Book } from '../../calc/sheet.mjs';
 import { pack, thumbOf } from './model.mjs';
@@ -15,7 +16,7 @@ import { trash, pick } from './bars.mjs';
 
 export function createSheet({ title = '', book = null, live = null, ...more } = {}) { return store.create('sheet', { title, ...pack(live || new Book(book || { sheets: [{ name: '工作表 1' }] })), ...more }, { label: '新增試算表' }); }
 const looks = new Map(), lookOf = (st) => { if (!looks.has(st.id)) looks.set(st.id, thumbOf(new Book(st.make()), 7, 4)); return looks.get(st.id); };
-export function Thumb({ look, icon }) { if (!look) return html`<span class="ss-th is-blank">${html`<${Icon} n=${icon || 'table'} size=${26} />`}</span>`; const sum = look.w.reduce((a, b) => a + b, 0) || 1; return html`<span class="ss-th" aria-hidden="true"><span class="ss-th-g" style=${{ gridTemplateColumns: look.w.map((w) => `${(w / sum) * 100}fr`).join(' ') }}>${look.rows.flatMap((r, y) => r.map((c, x) => html`<i key=${y + '.' + x} class=${cx(c.b && 'is-b')} style=${{ background: c.bg ? `color-mix(in srgb, ${c.bg} var(--ss-tint), var(--surface))` : undefined, textAlign: c.a }}>${c.t}</i>`))}</span></span>`; }
+export function Thumb({ look, icon }) { if (!look) return html`<span class="ss-th is-blank">${html`<${Icon} n=${icon || 'table'} size=${26} />`}</span>`; const sum = look.w.reduce((a, b) => a + b, 0) || 1; return html`<span class="ss-th" aria-hidden="true" style=${{ '--ss-tint': isDark.value ? '28%' : '100%' }}><span class="ss-th-g" style=${{ gridTemplateColumns: look.w.map((w) => `${(w / sum) * 100}fr`).join(' ') }}>${look.rows.flatMap((r, y) => r.map((c, x) => html`<i key=${y + '.' + x} class=${cx(c.b && 'is-b')} style=${{ background: c.bg ? `color-mix(in srgb, ${c.bg} var(--ss-tint), var(--surface))` : undefined, textAlign: c.a }}>${c.t}</i>`))}</span></span>`; }
 function Starts({ onPick }) { return html`<div class="ss-starts"><button type="button" onClick=${() => onPick({ id: 'blank' })}><${Thumb} icon="plus" /><b>空白</b></button><button type="button" onClick=${() => onPick({ id: 'file' })}><${Thumb} icon="file-up" /><b>開啟檔案</b><small>Excel、CSV</small></button>${STARTS.map((st) => html`<button type="button" key=${st.id} onClick=${() => onPick(st)}><${Thumb} look=${lookOf(st)} /><b>${st.name}</b></button>`)}</div>`; }
 export async function openFile() { const [f] = await pickFiles({ accept: '.xlsx,.csv,.tsv,.txt,text/csv' }); if (f) (await import('./io.mjs')).openAsNew(f); }
 function use(st) { if (st.id === 'file') return openFile(); const o = createSheet({ title: st.id === 'blank' ? '' : st.name, book: st.make?.() }); go('#/sheet/' + o.id); return o; }

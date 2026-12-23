@@ -10,7 +10,7 @@ export function tidyLine(raw) {
   if (count(s, new RegExp(`[${HAN}]`, 'g')) >= 2) {
     s = s.replace(new RegExp(`([${HAN}]) *, *`, 'g'), '$1，').replace(new RegExp(`([${HAN}]) *; *`, 'g'), '$1；').replace(new RegExp(`([${HAN}]) *: *(?!//|\\d\\d(?!\\d))`, 'g'), '$1：').replace(new RegExp(`([${HAN}]) *\\? *`, 'g'), '$1？').replace(new RegExp(`([${HAN}]) *! *`, 'g'), '$1！')
       .replace(new RegExp(`([${HAN}])[.．](?=[${HAN}]|$)`, 'g'), '$1。').replace(new RegExp(`\\( *([^()（）]*[${HAN}][^()（）]*?) *\\)`, 'g'), '（$1）').replace(/（([^()（）]*)\)/g, '（$1）').replace(/\(([^()（）]*)）/g, '（$1）').replace(new RegExp(`([${HAN}])[-–—一]{2,}(?=[${HAN}])`, 'g'), '$1——');
-    s = s.replace(new RegExp(` *([${WIDE}]) *`, 'g'), '$1');
+    s = s.replace(/[。，、]+ *[,，]/g, '，').replace(/[•‧・·]/g, '・').replace(new RegExp(` *([${WIDE}]) *`, 'g'), '$1');
   }
   s = s.replace(/(\d) *([:：]) *(\d\d)(?!\d)/g, '$1:$3').replace(/(\d) +([.,]) *(?=\d)/g, '$1$2').replace(/(\d)[，](?=\d{3}(?!\d))/g, '$1,').replace(/([A-Za-z0-9_.+-]+) ?@ ?([A-Za-z0-9-]+(?: ?\. ?[A-Za-z0-9-]+)+)/g, (m) => m.replace(/ /g, '')).replace(/(https?) ?: ?\/ ?\/ ?/gi, '$1://');
   return s.replace(/[ \t]{2,}/g, ' ').trim();

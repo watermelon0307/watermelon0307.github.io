@@ -165,88 +165,133 @@ export async function renderVideo(
   }
 }
 
-/** 麥克風錄音。→ { stop() → Promise<{ blob, seconds, ext }>, pause, resume, cancel, level() 0～1, seconds(), stream } */
-export async function recordMic({ deviceId, clean = true } = {}) {
-  if (!navigator.mediaDevices?.getUserMedia) throw oops('這個瀏覽器不能錄音，或網址不是安全連線（https）。', 'unsupported');
-  const fmt = recordFormat('audio');
-  if (!fmt) throw oops('這個瀏覽器不能錄音。', 'unsupported');
-  let stream;
+const WHY = {
+  mic: ['麥克風沒有開放。到瀏覽器的網站設定，把麥克風改成允許。', '找不到麥克風。接上之後再試。', '麥克風打不開，可能被別的程式用著。'],
+  cam: ['鏡頭或麥克風沒有開放。到瀏覽器的網站設定，把它們改成允許。', '找不到鏡頭或麥克風。接上之後再試。', '鏡頭打不開，可能被別的程式用著。'],
+  screen: [
+    '沒有選要錄的畫面。再按一次，選一個分頁、視窗或整個螢幕。',
+    '找不到可以錄的畫面。',
+    '螢幕錄不起來。換成 Chrome、Edge 或電腦上的 Safari 再試。'
+  ]
+};
+export const canRecord = (what) =>
+  !!recordFormat(what === 'mic' ? 'audio' : 'video') && !!navigator.mediaDevices?.[what === 'screen' ? 'getDisplayMedia' : 'getUserMedia'];
+
+/** 開麥克風、鏡頭或螢幕 → 要錄的串流們。螢幕的聲音和麥克風是兩條，等一下混在一起 */
+async function openStreams(what, { deviceId, clean, facing }) {
+  const dev = navigator.mediaDevices,
+    audio = { deviceId, echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean };
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { deviceId, echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean }
-    });
+    if (what === 'mic') return [await dev.getUserMedia({ audio })];
+    if (what === 'cam') return [await dev.getUserMedia({ audio, video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } })];
+    const shown = await dev.getDisplayMedia({ video: { frameRate: 30 }, audio: true }),
+      voice = await dev.getUserMedia({ audio }).catch(() => null); // 沒有麥克風也可以只錄畫面
+    return [shown, voice].filter(Boolean);
   } catch (e) {
-    throw oops(
-      e.name === 'NotAllowedError'
-        ? '麥克風沒有開放。到瀏覽器的網站設定，把麥克風改成允許。'
-        : e.name === 'NotFoundError'
-          ? '找不到麥克風。接上之後再試。'
-          : '麥克風打不開，可能被別的程式用著。',
-      'mic'
-    );
+    throw oops(WHY[what][e.name === 'NotAllowedError' ? 0 : e.name === 'NotFoundError' ? 1 : 2], 'mic');
   }
-  const rec = new MediaRecorder(stream, { mimeType: fmt.mime, audioBitsPerSecond: 96e3 }),
-    parts = [];
+}
+
+/**
+ * openLive('mic'|'cam'|'screen', { facing:'user'|'environment' }) → 先開好，還沒開始錄（鏡頭可以先看到自己）
+ *   { stream, begin(), stop() → Promise<{ blob, seconds, ext }>, pause, resume, cancel, level() 0～1, seconds(), onEnd }
+ *   onEnd：使用者從瀏覽器停止分享螢幕時會叫
+ */
+export async function openLive(what = 'mic', { deviceId, clean = true, facing = 'user' } = {}) {
+  if (!navigator.mediaDevices?.getUserMedia) throw oops('這個瀏覽器不能錄音，或網址不是安全連線（https）。', 'unsupported');
+  const video = what !== 'mic',
+    fmt = recordFormat(video ? 'video' : 'audio');
+  if (!fmt || !canRecord(what)) throw oops(video ? '這個瀏覽器不能錄影。' : '這個瀏覽器不能錄音。', 'unsupported');
+  const open = await openStreams(what, { deviceId, clean, facing }),
+    C = globalThis.AudioContext || globalThis.webkitAudioContext,
+    ac = C && new C(),
+    an = ac?.createAnalyser(),
+    heard = open.filter((s) => s.getAudioTracks().length);
+  if (an) {
+    an.fftSize = 512;
+    for (const s of heard) ac.createMediaStreamSource(s).connect(an);
+    ac.resume?.().catch(() => {});
+  }
+  const stream =
+      open[0].getVideoTracks().length && an && heard.length > 1
+        ? mixed(ac, an, open[0])
+        : new MediaStream([...open[0].getVideoTracks(), ...(heard[0]?.getAudioTracks() || [])]),
+    rec = new MediaRecorder(stream, { mimeType: fmt.mime, audioBitsPerSecond: 96e3, ...(video && { videoBitsPerSecond: 4e6 }) }),
+    parts = [],
+    buf = new Uint8Array(256);
   rec.ondataavailable = (e) => {
     if (e.data?.size) parts.push(e.data);
   };
-  const C = globalThis.AudioContext || globalThis.webkitAudioContext,
-    ac = C && new C(),
-    an = ac?.createAnalyser();
-  if (an) {
-    an.fftSize = 512;
-    ac.createMediaStreamSource(stream).connect(an);
-  }
-  const buf = new Uint8Array(256);
   let ran = 0,
-    since = performance.now();
-  const close = () => {
-    stream.getTracks().forEach((t) => t.stop());
-    ac?.close().catch(() => {});
-  };
-  rec.start(1000);
-  const seconds = () => (ran + (rec.state === 'recording' ? performance.now() - since : 0)) / 1000;
-  return {
-    stream,
-    seconds,
-    level: () => {
-      if (!an) return 0;
-      an.getByteTimeDomainData(buf);
-      let m = 0;
-      for (const x of buf) m = Math.max(m, Math.abs(x - 128));
-      return Math.min(1, m / 90);
+    since = 0;
+  const seconds = () => (ran + (rec.state === 'recording' ? performance.now() - since : 0)) / 1000,
+    close = () => {
+      for (const s of open) s.getTracks().forEach((t) => t.stop());
+      ac?.close().catch(() => {});
     },
-    pause() {
-      if (rec.state !== 'recording') return;
-      ran += performance.now() - since;
-      rec.pause();
-    },
-    resume() {
-      if (rec.state !== 'paused') return;
-      since = performance.now();
-      rec.resume();
-    },
-    async stop() {
-      const s = seconds();
-      await new Promise((ok) => {
-        rec.onstop = ok;
-        if (rec.state === 'inactive') ok();
-        else rec.stop();
-      });
-      close();
-      let blob = new Blob(parts, { type: fmt.mime.split(';')[0] });
-      if (fmt.name === 'WebM')
-        blob = await openMkv(blob)
-          .then((m) => cutMkv(m, { video: false }))
-          .then(
-            (x) => new Blob([x.blob], { type: 'audio/webm' }),
-            () => blob
-          );
-      return { blob, seconds: s, ext: fmt.ext };
-    },
-    cancel() {
-      if (rec.state !== 'inactive') rec.stop();
-      close();
-    }
-  };
+    live = {
+      stream,
+      seconds,
+      onEnd: null,
+      begin() {
+        if (rec.state !== 'inactive') return;
+        since = performance.now();
+        rec.start(1000);
+      },
+      level: () => {
+        if (!an) return 0;
+        an.getByteTimeDomainData(buf);
+        let m = 0;
+        for (const x of buf) m = Math.max(m, Math.abs(x - 128));
+        return Math.min(1, m / 90);
+      },
+      pause() {
+        if (rec.state !== 'recording') return;
+        ran += performance.now() - since;
+        rec.pause();
+      },
+      resume() {
+        if (rec.state !== 'paused') return;
+        since = performance.now();
+        rec.resume();
+      },
+      async stop() {
+        const s = seconds();
+        await new Promise((ok) => {
+          rec.onstop = ok;
+          if (rec.state === 'inactive') ok();
+          else rec.stop();
+        });
+        close();
+        const type = fmt.mime.split(';')[0],
+          raw = new Blob(parts, { type });
+        // 直接錄的 WebM 沒寫長度，也不能拖進度，重新排一次就有了
+        const blob =
+          fmt.name !== 'WebM'
+            ? raw
+            : await openMkv(raw)
+                .then((m) => cutMkv(m, { video }))
+                .then((x) => new Blob([x.blob], { type }))
+                .catch(() => raw);
+        return { blob, seconds: s, ext: fmt.ext };
+      },
+      cancel() {
+        live.onEnd = null;
+        if (rec.state !== 'inactive') rec.stop();
+        close();
+      }
+    };
+  open[0].getVideoTracks()[0]?.addEventListener('ended', () => live.onEnd?.());
+  return live;
+}
+function mixed(ac, from, shown) {
+  const to = ac.createMediaStreamDestination();
+  from.connect(to);
+  return new MediaStream([...shown.getVideoTracks(), ...to.stream.getAudioTracks()]);
+}
+/** 麥克風錄音：開好就開始錄 */
+export async function recordMic(options) {
+  const live = await openLive('mic', options);
+  live.begin();
+  return live;
 }

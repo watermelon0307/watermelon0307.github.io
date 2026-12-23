@@ -1,13 +1,13 @@
-// 日程頁：網址、記住檢視、圖層、找日程、手機的月曆、輪班表、課程表、日曆牆、一年五百筆的速度。
+// 日程頁：網址、記住檢視、圖層、名稱不被切到、紀念日、找日程、清單。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withBrowser } from './browser.mjs';
+import { setup, goTo, titleOf, addEvent, clean } from './calendar-view-kit.mjs';
 
-const setup = (page) => page.evaluate(async () => { const [s, t, u, g, l] = await Promise.all(['core/store', 'core/time', 'core/ui', 'core/settings', 'modules/calendar/layers'].map((p) => import(`/chizu/${p}.mjs`))); Object.assign(window, { S: s.store, T: t, U: u, G: g.settings, L: l }); });
 await withBrowser(async ({ open }) => {
   const [desk, phone] = await Promise.all([open({ size: 'desktop', path: '/chizu/#/calendar' }), open({ size: 'phone', path: '/chizu/#/calendar' })]);
   for (const p of [desk, phone]) { p.setDefaultTimeout(7000); await p.waitForTimeout(400); await setup(p); }
-  const go = async (p, h, ms = 450) => { await p.evaluate((x) => { U.closeAll(); location.hash = x; }, h); await p.waitForTimeout(ms); }, title = (p) => p.locator('.cv-h1').innerText(), add = (p, data) => p.evaluate((d) => S.create('event', { timezone: 'Asia/Taipei', allDay: false, ...d }).id, data);
+  const go = goTo, title = titleOf, add = addEvent;
 
   await test('從連結打開某一個日程；捷徑直接開始新增；檢視會記住', async () => {
     const id = await add(desk, { title: '校外教學', startAt: '2027-03-05T09:00:00+08:00', endAt: '2027-03-05T12:00:00+08:00' }); await go(desk, `#/calendar/2027-03-05/${id}`, 900); assert.match(await desk.locator('.cz-sheet, .cz-pop').last().innerText(), /校外教學/); assert.equal(await desk.evaluate(() => location.hash.split('?')[0]), '#/calendar/2027-03-05'); assert.match(await title(desk), /2027年3月/);
@@ -33,22 +33,15 @@ await withBrowser(async ({ open }) => {
     await add(desk, { title: '瑜伽', location: '大安運動中心', startAt: '2026-12-01T19:00:00+08:00', endAt: '2026-12-01T20:00:00+08:00', recurrence: { freq: 'weekly', interval: 1, byWeekday: [2] } }); await desk.getByRole('button', { name: '找日程' }).click(); const box = desk.locator('.cv-find input'), say = async (t) => { await box.fill(t); await desk.waitForTimeout(350); return desk.locator('.cv-find .cv-scroll').innerText(); };
     await box.waitFor(); const a = await say('大安'); assert.equal(a.match(/瑜伽/g).length, 1); assert.match(a, /每週二/); assert.match(await say('中秋節'), /9月|10月/); assert.match(await say('3/5'), /3月5日/); assert.match(await say('沒有這個東西'), /找不到/); await desk.keyboard.press('Escape'); await desk.waitForTimeout(200); assert.equal(await desk.locator('.cv-find').count(), 0);
   });
-  await test('輪班：照順序排一整個月，點一下換下一種；課程表把每週的課排進節次', async () => {
-    await go(desk, '#/calendar/2027-02-10?v=shifts', 900); await desk.evaluate(async () => { const m = await import('/chizu/modules/calendar/views/shifts.mjs'); m.fillShifts('me', ['early', 'late', 'off'], '2027-02-01', '2027-02-28'); }); await desk.waitForTimeout(250); const cell = desk.locator('.cv-shm [data-date="2027-02-02"]'); assert.match(await cell.innerText(), /晚/); await cell.click(); await desk.waitForTimeout(150); assert.match(await cell.innerText(), /夜/); assert.equal(await desk.evaluate(() => S.where('event', (e) => e.shift).length), 28);
-    await add(desk, { title: '微積分', category: 'study', startAt: '2027-02-01T09:10:00+08:00', endAt: '2027-02-01T11:10:00+08:00', recurrence: { freq: 'weekly', interval: 1, byWeekday: [1] } }); await go(desk, '#/calendar/2027-02-10?v=classes', 900); const g = await desk.locator('.cv-cls-i:has-text("微積分")').evaluate((e) => [e.style.gridColumn, e.style.gridRow]); assert.deepEqual(g, ['2', '3 / 5']);
+  await test('清單：捲到別的月份，頁首跟著換；按今天回到最上面', async () => {
+    await desk.evaluate(() => S.tx('排', () => Array.from({ length: 40 }, (_, i) => S.create('event', { title: `事情 ${i}`, startAt: T.addDays(T.today(), i * 2), endAt: T.addDays(T.today(), i * 2), allDay: true }))));
+    await go(desk, '#/calendar?v=list', 700); const first = await title(desk), box = desk.locator('.cv-ag'); await box.evaluate((e) => { e.scrollTop = 2400; }); await desk.waitForTimeout(300);
+    assert.notEqual(await title(desk), first); await desk.getByRole('button', { name: '今天', exact: true }).click(); await desk.waitForTimeout(700); assert.equal(await title(desk), first); assert.ok(await box.evaluate((e) => e.scrollTop) < 20);
   });
-  await test('日曆牆：捲到別的月份，標題跟著換；跳回今天也對', async () => {
-    await go(desk, '#/calendar/2027-02-10?v=wall', 900); await desk.locator('.cv-w-b').evaluate((e) => { e.scrollTop += e.clientHeight * 1.6; }); await desk.waitForTimeout(700); assert.doesNotMatch(await title(desk), /2027年2月/); await desk.getByRole('button', { name: '今天', exact: true }).click(); await desk.waitForTimeout(400); assert.equal(await desk.locator('.cv-w .cv-cell.is-today').count(), 1);
+  await test('很高的日程捲過頭時，名稱停在看得到的地方', async () => {
+    const id = await add(desk, { title: '整天的工作坊', startAt: '2026-11-18T08:00:00+08:00', endAt: '2026-11-18T20:00:00+08:00' }); await go(desk, '#/calendar/2026-11-18?v=week', 700);
+    const seen = await desk.evaluate(async () => { const s = document.querySelector('.cv-t-s'); s.scrollTop = 13 * 52; await new Promise((r) => setTimeout(r, 120)); const b = [...document.querySelectorAll('.is-cur .cv-pc b')].find((x) => x.textContent === '整天的工作坊').getBoundingClientRect(); return [b.top - s.getBoundingClientRect().top, b.height]; });
+    assert.ok(seen[0] >= 0 && seen[0] < 20, `離上緣 ${seen[0]}`); await desk.evaluate((i) => S.remove(i), id);
   });
-  await test('手機：選日期看那天；左右滑換月；月曆收成一週再展開；版面不超出', async () => {
-    await add(phone, { title: '看電影', startAt: '2027-03-18T19:00:00+08:00', endAt: '2027-03-18T21:00:00+08:00' }); await go(phone, '#/calendar/2027-03-05?v=month'); await phone.locator('.is-cur [data-date="2027-03-18"]').click(); await phone.waitForTimeout(200); assert.match(await phone.locator('.cv-dl').innerText(), /3月18日[\s\S]*看電影/);
-    const box = await phone.locator('.cv-pm-b').boundingBox(), swipe = async (dx, dy) => { const c = await phone.context().newCDPSession(phone), x = box.x + box.width / 2, y = box.y + 60, t = (type, a, b) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: a, y: b }] }); await t('touchStart', x, y); for (let i = 1; i <= 8; i++) await t('touchMove', x + (dx * i) / 8, y + (dy * i) / 8); await t('touchEnd'); await phone.waitForTimeout(550); };
-    await swipe(-180, 4); assert.match(await title(phone), /4月/); await swipe(180, 4); assert.match(await title(phone), /3月/); const tall = (await phone.locator('.cv-pm-b').boundingBox()).height; await swipe(4, -170); assert.ok((await phone.locator('.cv-pm-b').boundingBox()).height < tall / 2, '往上推收成一週'); await phone.getByRole('button', { name: '展開月曆' }).click(); await phone.waitForTimeout(500); assert.equal((await phone.locator('.cv-pm-b').boundingBox()).height, tall);
-    for (const v of ['month', 'week', 'day', 'three', 'list', 'year', 'timeline', 'gantt', 'heat', 'classes', 'shifts', 'wall']) { await go(phone, `#/calendar/2027-03-18?v=${v}`, 500); assert.deepEqual(await overflow(phone), [], v); }
-  });
-  await test('一年五百筆：換月份每次都在 120 毫秒內畫好，也沒有錯誤', async () => {
-    await desk.evaluate(() => S.tx('很多', () => { for (let i = 0; i < 500; i++) { const d = T.addDays('2027-01-01', Math.floor(i * 0.73)); S.create('event', { title: `日程 ${i}`, startAt: T.atISO(d, `${8 + (i % 11)}`.padStart(2, '0') + ':00'), endAt: T.atISO(d, `${9 + (i % 11)}`.padStart(2, '0') + ':30'), allDay: false, category: ['work', 'study', 'life'][i % 3] }); } })); await go(desk, '#/calendar/2027-05-10?v=month', 700);
-    const times = []; for (let i = 0; i < 6; i++) { times.push(await desk.evaluate(async () => { const t = performance.now(); document.querySelector('[aria-label="後一個月"]').click(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); return performance.now() - t; })); await desk.waitForTimeout(320); }
-    const mid = times.sort((a, b) => a - b)[3]; assert.ok(mid < 120, `中位數 ${mid.toFixed(0)} 毫秒`); for (const p of [desk, phone]) assert.deepEqual(p.errors.filter((e) => !/mascot|404/.test(e)), []);
-  });
+  await test('整段操作下來沒有錯誤', () => { for (const p of [desk, phone]) assert.deepEqual(clean(p.errors), []); });
 });

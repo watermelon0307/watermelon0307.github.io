@@ -3,10 +3,10 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { titleOf, modules, isOn } from '../../core/registry.mjs';
-import { Btn, Icon, Row, List, TagField, menu, sheet, prompt, toast, download, pickFiles, confirm } from '../../core/ui.mjs';
-import { boxes, newBox, putIn, takeFrom, addTags, setStar, rename, removeFiles, addFiles, withJob, fileOf, rowOf, allFileTags, load } from './data.mjs';
-import { sizeText, splitName } from './types.mjs';
-import { openersOf, handTo } from './hand.mjs';
+import { Btn, Icon, Row, List, TagField, ColorDots, menu, sheet, popover, pickObject, prompt, toast, download, pickFiles, confirm } from '../../core/ui.mjs';
+import { boxes, newBox, putIn, takeFrom, addTags, setStar, setMark, rename, removeFiles, objOf, addFiles, withJob, fileOf, rowOf, allFileTags, load } from './data.mjs';
+import { sizeText, splitName, MARKS, markName } from './types.mjs';
+import { openersOf } from './hand.mjs';
 
 const oops = (e) => { if (e?.name !== 'AbortError') toast(/[\u4e00-\u9fff]/.test(e?.message) ? e.message : '沒有成功，再試一次', { tone: 'bad' }); };
 
@@ -52,15 +52,32 @@ export function removeAndTell(ids, after) {
   if (blocked.length) sheet(({ close }) => html`<div class="fx-used"><p>${blocked.length > 1 ? '這幾個檔案' : `「${blocked[0].name}」`}還有地方在用，刪了那裡就看不到。先到那邊拿掉，再回來刪。</p><${List}>${blocked.flatMap((r) => r.owners.map((o) => ({ r, o }))).slice(0, 40).map(({ r, o }) => { const x = store.peek(o.id); return html`<${Row} key=${r.id + o.id} icon=${x?.secret ? 'lock' : 'link'} title=${x?.secret ? '鎖起來的內容' : titleOf(x)} sub=${blocked.length > 1 ? r.name : ''} onClick=${() => { close(); import('../../core/ui/object.mjs').then((m) => m.openObject(x)); }} />`; })}</${List}></div>`, { title: '還在用', size: 's', center: true });
 }
 
+/** 整包解開：建一個同名的資料夾，一個一個取出來放進去，不會整包一起讀進記憶體 */
+export async function unpack(blob, list, title) {
+  await load(); const { takeOut } = await import('./zipread.mjs'), box = newBox(title), ids = []; let same = 0, bad = '', stopped = false;
+  try { await withJob('解開', list.length, async ({ signal, step }) => { for (const [i, e] of list.entries()) { if (signal.aborted) { stopped = true; break; } step(i, e.name.split('/').pop()); try { const r = await addFiles([await takeOut(blob, e)], { boxId: box.id, signal }); ids.push(...r.ids); same += r.same.length; if (r.failed[0]) bad ||= r.failed[0].why; } catch (x) { bad ||= x.message; } } }); } catch (e) { oops(e); }
+  if (!ids.length && !same) { store.remove(box.id, { undo: false }); toast(bad || '沒有解開任何檔案', { tone: 'warn' }); return; }
+  toast(`${ids.length + same} 個檔案放進「${title}」${stopped ? '，已停止' : ''}${bad ? `，有些取不出來：${bad}` : ''}`, { icon: 'check', tone: bad ? 'warn' : undefined, undo: store.addUndo('解開壓縮檔', () => store.tx('復原解開', () => { store.remove(ids.map((i) => objOf(i))); store.remove(box.id); })), action: { label: '去看看', run: () => go('#/files/box/' + box.id) } });
+}
+/** 標顏色：七個點，再點一次同一個就拿掉 */
+export const markDots = (value, onPick) => html`<${ColorDots} label="顏色" custom=${false} value=${value && `var(--${value})`} colors=${MARKS.map(([k, n]) => [`var(--${k})`, `${n}色`])} onChange=${(v) => { const k = v.slice(6, -1); onPick(k === value ? '' : k); }} />`;
+export const pickMark = (ids) => popover(anchor, ({ close }) => html`<div class="fx-mks">${markDots(ids.length === 1 ? rowOf(ids[0])?.mark : '', (k) => { close(); setMark(ids, k); toast(k ? `標上${markName(k)}色了` : '拿掉顏色了', { undo: true }); })}</div>`);
+/** 放進專案：寫進專案自己的附件清單，專案頁和「在哪裡用」兩邊都看得到 */
+export async function toProject(ids) {
+  const p = await pickObject(anchor, { kinds: ['project'], title: '放進哪個專案' }); if (!p) return; const o = store.peek(p.id || p), had = new Set((o.attachments || []).map((f) => f.id || f.blobId)), list = ids.map(rowOf).filter((r) => r && !had.has(r.id));
+  if (!list.length) { toast('這些檔案本來就在這個專案裡'); return; } store.update(o.id, { attachments: [...(o.attachments || []), ...list.map((r) => ({ id: r.id, name: r.name, mime: r.mime, size: r.size }))] }, { label: `放進專案「${titleOf(o)}」` }); toast(`放進「${titleOf(o)}」了`, { icon: 'check', undo: true, action: { label: '去看看', run: () => go('#/projects/' + o.id + '/notes') } });
+}
+
 /** 這種檔案接下來最可能想做的事 → [{ label, icon, run }] */
 export function nextFor(r) {
   const on = (id) => modules.has(id) && isOn(id), out = [], file = () => fileOf(r), add = (label, icon, run) => out.push({ label, icon, run: () => Promise.resolve().then(run).catch(oops) });
   for (const o of openersOf(r.ext)) add(o.title, o.icon || 'arrow-square-out', async () => { const h = await o.run({ id: r.id, objId: r.obj?.id, name: r.name }); if (h) go(h); });
   if (['audio', 'video'].includes(r.type) && r.obj && on('media')) add('逐字稿與章節', 'captions', () => go('#/media/' + r.obj.id));
-  if (r.ext === 'ics' && on('calendar')) add('放進日曆', 'calendar-plus', async () => { const { readICS, addRows } = await import('../calendar/sync/ics.mjs'), { plainText } = await import('./read-text.mjs'), d = readICS(await plainText(await file(), 8e6)), news = d.rows.filter((x) => x.kind !== 'same'); if (!news.length) { toast('這些日程日曆上都有了'); return; } addRows(news, { source: 'user' }); toast(`放進日曆 ${news.length} 個`, { undo: true }); });
-  if (/^(csv|tsv|xlsx)$/.test(r.ext) && on('database')) add('變成資料庫', 'database', async () => { const { readTable } = await import('../../views/io.mjs'), { openImport } = await import('../database/create.mjs'); openImport({ table: await readTable(await file()) }); });
+  if (r.ext === 'ics' && on('calendar')) add('放進日曆', 'calendar-plus', async () => (await import('./intake.mjs')).toCalendar(await file()));
+  if (/^(csv|tsv|xlsx)$/.test(r.ext) && on('sheet')) add('用試算表打開', 'table', async () => { (await import('./intake.mjs')).toSheet(await file()); });
+  if (/^(csv|tsv|xlsx)$/.test(r.ext) && on('database')) add('變成資料庫', 'database', async () => (await import('./intake.mjs')).toDatabase(await file()));
   if (/^(docx|md|markdown|txt|html?)$/.test(r.ext) && on('notes')) add('做成筆記', 'file-pen-line', async () => { const { importFiles } = await import('../notes/files.mjs'), got = await importFiles([await file()]); if (!got.notes.length) throw new Error(got.failed[0] || '讀不出來'); store.link(got.notes[0].id, r.obj?.id); toast('做成筆記了', { undo: true, action: { label: '打開', run: () => go('#/notes/' + got.notes[0].id) } }); go('#/notes/' + got.notes[0].id); });
-  if (/^(apkg|colpkg)$/.test(r.ext) && on('cards')) add('匯入成記憶卡', 'layers', async () => handTo('#/cards/import', await file(), '在這一頁選同一個檔案，就會匯入成卡片'));
+  if (/^(apkg|colpkg)$/.test(r.ext) && on('cards')) add('匯入成記憶卡', 'layers', async () => (await import('./intake.mjs')).toCards(await file()));
   if (r.type === 'font' && on('fonts')) add('加到字體', 'type', async () => { const { addFile } = await import('../fonts/library.mjs'); await addFile(await file()); toast('加到字體了，在主題工坊可以換成它', { action: { label: '去看看', run: () => go('#/fonts') } }); });
   if (r.type === 'image' && !/^(svg|gif|ico)$/.test(r.ext) && !r.temp) add('壓縮或轉檔', 'image-down', () => openShrink([r]));
   return out;
@@ -68,7 +85,7 @@ export function nextFor(r) {
 /** 右鍵、長按、更多 */
 export function fileMenu(r, { place, arg, select, open } = {}) {
   const share = typeof navigator !== 'undefined' && navigator.canShare;
-  return [open && { label: '整頁打開', icon: 'maximize-2', run: open }, ...nextFor(r).slice(0, 3), '-', { label: r.star ? '拿掉星號' : '加星號', icon: r.star ? 'star-off' : 'star', run: () => setStar([r.id], !r.star) }, { label: '放進資料夾…', icon: 'folder-input', run: () => chooseBox(anchor, [r.id], { from: place === 'box' && !store.peek(arg)?.rule ? arg : null }) }, { label: '標籤…', icon: 'tag', run: () => openTags([r.id]) }, { label: '改名', icon: 'pencil-simple', run: () => renameOne(r) }, r.type === 'image' && { label: '找相似的圖', icon: 'images', run: () => go('#/files/same?like=' + r.id) }, '-', { label: '存到這台裝置', icon: 'download', run: () => saveOut([r]) }, share && { label: '分享', icon: 'share', run: () => shareOut([r]) }, select && { label: '選取多個', icon: 'check-square', run: select }, '-', { label: '刪除', icon: 'trash', danger: true, run: () => removeAndTell([r.id]) }].filter(Boolean);
+  return [open && { label: '整頁打開', icon: 'maximize-2', run: open }, ...nextFor(r).slice(0, 3), '-', { label: r.star ? '拿掉星號' : '加星號', icon: r.star ? 'star-off' : 'star', run: () => setStar([r.id], !r.star) }, { label: '放進資料夾…', icon: 'folder-input', run: () => chooseBox(anchor, [r.id], { from: place === 'box' && !store.peek(arg)?.rule ? arg : null }) }, { label: '標籤…', icon: 'tag', run: () => openTags([r.id]) }, { label: '標顏色', icon: 'palette', run: () => pickMark([r.id]) }, modules.has('projects') && { label: '放進專案…', icon: 'kanban', run: () => toProject([r.id]) }, { label: '改名', icon: 'pencil-simple', run: () => renameOne(r) }, r.type === 'image' && { label: '找相似的圖', icon: 'images', run: () => go('#/files/same?like=' + r.id) }, '-', { label: '存到這台裝置', icon: 'download', run: () => saveOut([r]) }, share && { label: '分享', icon: 'share', run: () => shareOut([r]) }, select && { label: '選取多個', icon: 'check-square', run: select }, '-', { label: '刪除', icon: 'trash', danger: true, run: () => removeAndTell([r.id]) }].filter(Boolean);
 }
 // 選單裡再開選單時，用最後一次按的位置
 const anchor = { x: 0, y: 0 }; if (typeof addEventListener === 'function') addEventListener('pointerdown', (e) => { anchor.x = e.clientX; anchor.y = e.clientY; }, { capture: true, passive: true });

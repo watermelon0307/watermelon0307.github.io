@@ -10,7 +10,7 @@ import { today, addDays, addMinutes, diffDays, diffMinutes, nowISO, fmtDuration 
 import { conflicts, freeSlots } from '../../cal/index.mjs';
 import { zonedToISO, isoToZoned, isTz } from '../../cal/tz.mjs';
 import { readText, blankForm, put, asksOf, fromEvent, createForms, defaultLength, defaultReminders, CATS } from './create/draft.mjs';
-import { findNear } from './create/match.mjs';
+import { findNear, nearest, uniq } from './create/match.mjs';
 import { whenOf } from './create/many.mjs';
 import { busyList, clashOf, placesFor } from './plan/check.mjs';
 import { timeChoices } from './plan/choices.mjs';
@@ -18,21 +18,21 @@ import { occOf, isSeries, askScope, openCreate, openPlan, openExtra, moveEvent }
 import { sayDay, sayStart, sayWhen, saySpan, sayRemind, localDay, localTime, STATUS } from './create/words.mjs';
 import * as act from './extras/act.mjs';
 
-const byUser = (ctx) => !ctx?.source || ctx.source === 'user', fail = (m) => { throw new Error(m); }, uniq = (l) => [...new Map(l.map((o) => [o.event.id, o])).values()];
+const byUser = (ctx) => !ctx?.source || ctx.source === 'user', fail = (m) => { throw new Error(m); };
 const name = (o) => `「${titleOf(o.event || o)}」`, label = (o) => `${titleOf(o.event)}（${sayWhen(o)}）`, src = (ctx) => ({ source: ctx?.source || 'user' }), val = (v) => v?.value ?? v;
 const lines = (l, max = 12) => l.slice(0, max).map((x) => `- ${x}`).join('\n') + (l.length > max ? `\n還有 ${l.length - max} 個。` : '');
 const brief = (o) => ({ id: o.event.id, date: o.originalDate, title: titleOf(o.event), startAt: o.startAt, endAt: o.endAt, allDay: o.allDay, location: o.event.location || undefined, category: o.event.category, status: o.event.status, flexibility: o.event.flexibility, repeats: isSeries(o.event) || undefined });
 
 // ---------- 是哪一個 ----------
 const nowOn = () => occurrences(today()).filter((o) => !o.allDay && Date.parse(o.startAt) - Date.now() < 1800000 && Date.parse(o.endAt) > Date.now());
-function candidates({ id, query, date } = {}) {
+function candidates({ id, query, date } = {}, past) {
   if (id) { const o = String(id).includes('@') ? occOf(id) : (date && occOf(`${id}@${date}`)) || occOf(id); return o && o.event.kind === 'event' && !o.event.deletedAt ? [o] : fail('找不到這個日程，可能已經刪掉了。'); }
   if (!query && !date) { const l = nowOn(); return l.length ? l : fail('要說是哪一個日程，給名稱或日期都可以。'); }
-  const l = uniq(findNear(query, date, 180)), same = query ? l.filter((o) => titleOf(o.event) === query) : l;
+  const l = uniq(findNear(query, date, 180, past)), same = query ? l.filter((o) => titleOf(o.event) === query) : l;
   if (!l.length) fail(query ? `找不到叫「${query}」的日程${date ? `（${sayDay(date)}）` : ''}。` : `${sayDay(date)} 沒有日程。`); return same.length ? same : l;
 }
-async function which(args, ctx) {
-  const l = candidates(args); if (l.length === 1) return l[0]; const some = l.slice(0, 6);
+async function which(args, ctx, { past, near } = {}) {
+  const all = candidates(args, past), l = near ? nearest(all) : all; if (l.length === 1) return l[0]; const some = l.slice(0, 6);
   if (ctx?.ask) { const v = val(await ctx.ask('是哪一個日程？', some.map((o) => ({ label: label(o), value: o.key })))), o = some.find((x) => x.key === v || label(x) === v); return o || fail('沒有選日程，先不動。'); }
   return fail(`有 ${l.length} 個符合，說清楚一點：${some.map(label).join('、')}`);
 }
@@ -110,12 +110,15 @@ async function create_batch_events(args, ctx) {
 
 // ---------- 讀 ----------
 async function get_event(args, ctx) {
-  const o = await which(args, ctx), e = o.event, facts = [sayWhen(o), e.location && `在 ${e.location}`, e.participants?.length && `和 ${e.participants.map((p) => p.name).join('、')}`, e.checklist?.length && `要準備：${e.checklist.map((c) => c.title).join('、')}`, e.description].filter(Boolean);
+  const o = await which(args, ctx, { near: true }), e = o.event, facts = [sayWhen(o), e.location && `在 ${e.location}`, e.participants?.length && `和 ${e.participants.map((p) => p.name).join('、')}`, e.checklist?.length && `要準備：${e.checklist.map((c) => c.title).join('、')}`, e.description].filter(Boolean);
   const { links, version, ...data } = e; return { message: `${name(o)}\n${lines(facts)}`, data: { ...data, date: o.originalDate, startAt: o.startAt, endAt: o.endAt }, ids: [e.id], open: `#/calendar/${o.date}/${e.id}` };
 }
 const wordsIn = (e) => [e.title, e.location, e.description, ...(e.participants || []).map((p) => p.name), ...(e.checklist || []).map((c) => c.title), ...(e.tags || [])];
+// 「下一堂課」「今天有幾場會議」說的是一種事，不是名稱裡一定有這個字
+const SORT = [[/^(?:上課|課程?|堂課)$/, (e) => !!e.courseId || /課/.test(e.title || '')], [/^(?:開會|會議?|場會議)$/, (e) => /會議|開會|[週周月例晨早晚大]會|(?:讀書|說明|檢討|討論|籌備|家長|同學)會/.test(e.title || '')]];
+const isAbout = (e, q) => { const s = SORT.find(([re]) => re.test(q)); return has(wordsIn(e), q) || !!s?.[1](e); };
 function search_events({ query, from = today(), to, category, status, upcoming, limit = 30 }) {
-  const q = String(query || '').trim(), until = to && to >= from ? to : addDays(from, q ? 180 : 7); let l = occurrences(from, until, { all: true }).filter((o) => (status ? o.event.status === status : o.event.status !== 'cancelled') && (!category || o.event.category === category) && (!q || has(wordsIn(o.event), q)));
+  const q = String(query || '').trim(), until = to && to >= from ? to : addDays(from, q ? 180 : 7); let l = occurrences(from, until, { all: true }).filter((o) => (status ? o.event.status === status : o.event.status !== 'cancelled') && (!category || o.event.category === category) && (!q || isAbout(o.event, q)));
   if (upcoming) l = l.filter((o) => (o.allDay ? o.endAt >= today() : Date.parse(o.endAt) > Date.now())); const some = l.slice(0, Math.max(1, limit)), range = from === until ? sayDay(from) : `${sayDay(from, { plain: true })} 到 ${sayDay(until, { plain: true })}`;
   if (!l.length) return { message: q ? `${range}沒有和「${query}」有關的日程。` : `${range}沒有排事情。`, data: [] };
   return { message: some.length === 1 ? `${name(some[0])}${sayWhen(some[0])}${some[0].event.location ? `，在 ${some[0].event.location}` : ''}` : `${range}有 ${l.length} 個日程：\n${lines(some.map((o) => `${sayWhen(o)}　${titleOf(o.event)}${o.event.location ? `（${o.event.location}）` : ''}`))}`, data: some.map(brief), ids: [...new Set(some.map((o) => o.event.id))], open: `#/calendar/${some[0].date}` };
@@ -160,7 +163,7 @@ async function reschedule_event({ startAt, endAt, scope, onConflict = 'ask', ...
   await snapshot(o.event.id, '改時間之前'); const r = edited(o, { startAt: to.startAt, endAt: to.endAt, allDay: !!to.allDay }, s, `移動${name(o)}`, ctx); return { message: `${name(o)}改到 ${sayWhen(to)}${to.why ? `（${to.why}）` : ''}`, ids: [r.id], open: `#/calendar/${localDay(to.startAt)}` };
 }
 async function set_reminders({ reminders, scope, ...w }, ctx) { const o = await which(w, ctx), l = (reminders || []).map((r) => ({ channel: 'notification', ...r, offsetMinutes: Math.round(r.offsetMinutes ?? 15) })), r = edited(o, { reminders: l }, scope || (isSeries(o.event) ? 'all' : 'one'), `改${name(o)}的提醒`, ctx); return { message: l.length ? `${name(o)}會在${l.map((x) => sayRemind(x.offsetMinutes)).join('、')}提醒` : `${name(o)}不提醒`, ids: [r.id] }; }
-const mark = (fn, text) => async (w, ctx) => { const o = await which(w, ctx), r = fn(o, { quiet: true, ...src(ctx) }); if (!(r?.r || r)) fail('這一次已經不在了。'); return { message: text(o), ids: [o.event.id] }; };
+const mark = (fn, text) => async (w, ctx) => { const o = await which(w, ctx, { past: true }), r = fn(o, { quiet: true, ...src(ctx) }); if (!(r?.r || r)) fail('這一次已經不在了。'); return { message: text(o), ids: [o.event.id] }; };
 async function snooze_event({ minutes = 10, ...w }, ctx) { const o = await which(w, ctx); if (o.allDay) fail('整天的日程不能延後幾分鐘，改移到別天。'); const r = act.snooze(o, Math.max(1, minutes), { quiet: true, ...src(ctx) }); return { message: r.moved ? `${name(o)}改到 ${saySpan(r.startAt, r.endAt)}` : `${localTime(r.at)} 再提醒，${name(o)}的時間沒有改`, ids: [o.event.id], ...(r.undo && !r.moved ? { undo: () => store.undoStep(r.undo) } : null) }; }
 const BACK = { note: 'linkedNotes', task: 'linkedTasks', project: 'linkedProjects' };
 async function link_event_object({ objectId, objectQuery, rel = '相關', ...w }, ctx) {

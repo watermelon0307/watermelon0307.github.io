@@ -74,7 +74,11 @@ export const dropMark = (id) => set({ marks: live.peek().marks.filter((m) => m.i
 
 /** 邊錄邊出文字。瀏覽器自己的辨識，和錄音是兩件事：它停了，錄音照錄 */
 async function openText() {
-  const base = lines.peek(), me = S; try { const { openEar } = await import('../voice/ear.mjs'), ear = await openEar({ who: 'recorder', clock: secs, onChange: ({ segs, draft: d }) => { if (S !== me) return; lines.value = [...base, ...segs.map((s) => ({ t: Math.round(s.t * 100) / 100, end: Math.round(s.end * 100) / 100, text: s.text.trim() }))]; draft.value = d?.text || ''; } });
+  const base = lines.peek(), me = S, mine = [], r2 = (n) => Math.round(n * 100) / 100;
+  try {
+    const [{ openEar }, { clean }] = await Promise.all([import('../voice/ear.mjs'), import('../voice/tidy.mjs')]), tidy = settings.peek('voice.tidy', true), line = (s) => ({ t: r2(s.t), end: r2(s.end), text: clean(s, { tidy }) || s.text.trim() });
+    const hear = ({ segs, draft: d }) => { if (S !== me) return; for (let i = Math.max(0, mine.length - 1); i < segs.length; i++) mine[i] = line(segs[i]); lines.value = [...base, ...mine]; draft.value = d?.text || ''; };       // 最後一句可能還會被辨識改掉，所以多整理一次
+    const ear = await openEar({ who: 'recorder', clock: secs, onChange: hear });
     if (S !== me || live.peek()?.state !== 'on') return ear.stop(); S.ear = ear; await ear.done; } catch (e) { if (S === me) { set({ ear: false }); toast(`文字停了：${e.message}錄音還在繼續。`, { tone: 'warn' }); } }
 }
 

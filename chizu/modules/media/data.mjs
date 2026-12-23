@@ -5,9 +5,12 @@ import { nowISO } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
 import { extOf, mimeOf } from '../../fmt/media.mjs';
 import { oops } from './engine/bytes.mjs';
+import { tagsOf } from './engine/tags.mjs';
 import { tidy } from './logic.mjs';
 
-export const library = () => store.all('media', { archived: false }).filter((o) => o.mediaType !== 'image' && o.mediaType !== 'subs'); // 圖片字幕、沒有影片的字幕檔在字幕組看
+// 圖片和其他檔案在檔案櫃看，圖片字幕、沒有影片的字幕檔在字幕組看
+export const playable = (o) => ['audio', 'video'].includes(o.mediaType) || !!o.site;
+export const library = () => store.all('media', { archived: false }).filter(playable);
 export const bare = (name) =>
   String(name || '')
     .replace(/\.[^.]+$/, '')
@@ -21,9 +24,10 @@ export function seen(o) {
   const k = o.duration > 0 ? (o.position || 0) / o.duration : 0;
   return k > 0.97 || (o.duration > 120 && o.duration - (o.position || 0) < 8) ? 1 : k;
 }
+const isSong = (o) => !!o.album && o.duration < 600; // 歌聽到一半不用催人回去聽；有聲書一段很長，要接著聽
 export const goingOn = () =>
   library()
-    .filter((o) => o.watchedAt && (o.position || 0) > 4 && seen(o) < 1)
+    .filter((o) => o.watchedAt && (o.position || 0) > 4 && seen(o) < 1 && !isSong(o))
     .sort((a, b) => b.watchedAt.localeCompare(a.watchedAt));
 
 const quiet = { undo: false, keepTime: true };
@@ -59,17 +63,19 @@ export async function addFile(file, { title, tags = [], from = '' } = {}) {
   const video = p.box?.tracks.find((t) => t.type === 'video'),
     fps = video?.count && video.seconds ? Math.round((video.count / video.seconds) * 100) / 100 : 0,
     typed = file.type ? file : new Blob([file], { type: mimeOf(file.name || '') }),
+    said = p.kind === 'audio' ? await tagsOf(file) : null,
     blobId = await blobs.put(typed, { name: file.name || title || '影音' });
   const o = store.create(
     'media',
     {
-      title: title || bare(file.name) || '未命名',
+      title: title || said?.title || bare(file.name) || '未命名',
       mediaType: p.kind,
       blobId,
       duration: p.seconds,
       w: p.w,
       h: p.h,
       ...(fps && { fps }),
+      ...(said && (await songFields(said, p.seconds))),
       size: file.size,
       mime: typed.type,
       fileName: file.name || '',
@@ -82,6 +88,26 @@ export async function addFile(file, { title, tags = [], from = '' } = {}) {
   );
   dress(o.id, file, p).catch(() => {});
   return { id: o.id, why: p.plays ? '' : p.why };
+}
+/** 音樂檔裡寫好的資料 → 要存的欄位。歌詞有時間的就是逐字稿，沒有的放說明 */
+async function songFields(said, seconds) {
+  const { artist, album, albumArtist, track, disc, cover, lyrics, chapters } = said,
+    out = {
+      ...(artist && { author: artist }),
+      ...(album && { album }),
+      ...(albumArtist && { albumArtist }),
+      ...(track && { track }),
+      ...(disc && { disc }),
+      ...(chapters && { chapters }),
+      ...(cover && { cover: await blobs.put(cover, { name: '封面' }) })
+    };
+  if (lyrics) {
+    const { parseSubs } = await import('../subtitles/formats.mjs'),
+      p = parseSubs(lyrics, { name: '歌詞.lrc' });
+    if (p.timed) Object.assign(out, { transcript: tidy(p.items, seconds), transcriptFrom: { by: 'track', at: nowISO() } });
+    else out.note = lyrics;
+  }
+  return out;
 }
 /** 封面、波形、檔案裡附的字幕：加進來之後在背後做，不讓人等 */
 async function dress(id, file, p) {

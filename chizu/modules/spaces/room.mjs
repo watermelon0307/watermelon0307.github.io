@@ -8,6 +8,7 @@ import { themeOf, isDark } from '../../core/theme.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { has } from '../../core/find.mjs';
 import { Mini } from '../../core/ui/look.mjs';
+import { personaOf } from '../../ai/personas.mjs';
 import { Page, Btn, IconBtn, Icon, EditText, Field, Select, Toggle, IconField, ColorDots, Kbd, Empty, Input, confirm, pickObject, sheet, toast, showKey, isPhone } from '../../core/ui.mjs';
 import { comboOf, judge } from '../settings/keymap.mjs';
 import { layouts } from '../today/board.mjs';
@@ -36,7 +37,7 @@ const nameOfHash = (h) => { const r = parseHash(h), o = r.path.map((x) => store.
 /** 記住的樣子：不在這裡改，進去怎麼排就怎麼記 */
 function Kept({ s, on }) {
   const l = on ? null : settings.get('space.last', {})[s.id] || s.saved, theme = themeOf((on ? settings.get('theme.id') : l?.look?.['theme.id']) || s.theme || 'origin'), today = layouts().find((x) => x.id === ((on ? settings.get('today.layout') : l?.today?.['today.layout']) || s.today)), names = [...new Set((l?.tabs || (s.first && !on ? [{ hash: s.first }] : [])).map((t) => nameOfHash(t.hash)).filter(Boolean))];
-  const facts = [['配色', theme?.name], today && ['今日頁', today.name], names.length > 0 && ['打開著', names.slice(0, 3).join('、') + (names.length > 3 ? `等 ${names.length} 頁` : '')], savedAt(s.id) && ['上次存下', fmtAgo(savedAt(s.id))]].filter(Boolean);
+  const helper = personaOf((on ? settings.get('ai.persona') : l?.persona) || s.persona || 'chizu').title, facts = [['配色', theme?.name], today && ['今日頁', today.name], ['助手', helper], names.length > 0 && ['打開著', names.slice(0, 3).join('、') + (names.length > 3 ? `等 ${names.length} 頁` : '')], savedAt(s.id) && ['上次存下', fmtAgo(savedAt(s.id))]].filter(Boolean);
   return html`<section class="sp-kept"><${Mini} id=${theme?.id || 'origin'} t=${theme} mode=${isDark.value ? 'dark' : 'light'} /><div><dl>${facts.map(([k, v]) => html`<div key=${k}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl><p class="cz-dim">${on ? '側欄、配色、分頁怎麼排，離開時都會記住。' : '進去以後怎麼排，離開時都會記住。'}</p></div></section>`;
 }
 // ---------- 專用快捷鍵 ----------

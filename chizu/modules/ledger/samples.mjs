@@ -1,7 +1,7 @@
 // 範例：兩個月的日常。金額與日期固定，不用亂數，每次放進來都一樣。
 import { store } from '../../core/store.mjs';
 import { addDays, addMonths, today } from '../../core/time.mjs';
-import { ensureBook } from '../subs/data.mjs';
+import { book, newBook } from '../subs/data.mjs';
 import { statement } from './due.mjs';
 import { flowSum } from './sums.mjs';
 
@@ -77,10 +77,10 @@ export default async function samples({ create, day, ids }) {
     remind: 3
   });
   if (!store.peek('budget-main')) create('budget', { id: 'budget-main', title: '預算', months: { [t.slice(0, 7)]: { total: 26000, cats: { 餐飲: 9000, 購物: 3000 } } } });
-  const book = ensureBook(),
+  const shelf = book() || create('collection', newBook()),
     sub = (title, amount, cycle, next, more = {}, rest = {}) =>
       create('record', {
-        collectionId: book.id,
+        collectionId: shelf.id,
         home: '#/subs',
         title,
         wait: [],

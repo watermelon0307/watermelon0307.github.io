@@ -29,10 +29,12 @@ export function readBatch(reply, asked) { const list = Array.isArray(reply) ? re
 // ── 一句話裡想翻什麼 ──
 const NAMES = '繁體中文|簡體中文|简体中文|中文|國語|英文|英語|日文|日語|韓文|韓語|法文|法語|德文|德語|西班牙文|西語|義大利文|葡萄牙文|越南文|泰文|印尼文|馬來文|菲律賓文|俄文|阿拉伯文|荷蘭文|土耳其文|波蘭文|烏克蘭文|印地文', strip = (s) => s.trim().replace(/^[「『"“'：:]+|[」』"”'，,。]+$/g, '').trim();
 /** 「把 good morning 翻成日文」「起司的英文怎麼說」「翻譯 cheese」→ { text, to } */
+// 只說了「幫我翻成日文」「把這段翻成日文」，沒有給要翻的字
+const NOTHING = /^(?:請|幫我|麻煩|你|可以|能不能|給我|把|將|[這那](?:一)?(?:段|句|則|篇|個|些|張)?(?:話|字|文字|內容|筆記|文章|訊息)?|它|他|內文|全文|選取的?(?:文字|內容)?)*$/;
 export function readAsk(input, langId) {
   const s = String(input).trim(); let m; if (s.length > 4000) return null;
-  if ((m = new RegExp(`^(?:請|幫我|麻煩)*(?:把|將)?\\s*([\\s\\S]+?)\\s*(?:翻譯|翻)(?:成|為|到)\\s*(${NAMES})`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .95 };
-  if ((m = new RegExp(`^(?:請|幫我|麻煩)*(?:翻譯|翻)(?:成|為)\\s*(${NAMES})\\s*[：:，,\\s]\\s*([\\s\\S]+)$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .95 };
+  if ((m = new RegExp(`^(?:請|幫我|麻煩|把|將|[這那]一?[段句])*(?:翻譯|翻)(?:成|為)\\s*(${NAMES})\\s*[：:，,\\s]\\s*([\\s\\S]+)$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .95 };
+  if ((m = new RegExp(`^(?:請|幫我|麻煩)*(?:把|將)?\\s*([\\s\\S]*?)\\s*(?:翻譯|翻)(?:成|為|到)\\s*(${NAMES})`).exec(s))) return NOTHING.test(m[1].trim()) ? { text: '', to: langId(m[2]), sure: .9 } : { text: strip(m[1]), to: langId(m[2]), sure: .95 };
   if ((m = new RegExp(`^([\\s\\S]{1,80}?)\\s*的?\\s*(${NAMES})\\s*(?:怎麼說|怎麼講|怎麼寫|怎麼唸|怎麼念|是什麼|叫什麼)[?？]?$`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .95 };
   if ((m = new RegExp(`^(${NAMES})的?\\s*([\\s\\S]{1,60}?)\\s*(?:怎麼說|怎麼講|怎麼寫)[?？]?$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .93 };
   if ((m = new RegExp(`^([\\s\\S]{1,60}?)\\s*(?:怎麼說|怎麼講|怎麼寫)\\s*(?:成)?(${NAMES})[?？]?$`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .93 };

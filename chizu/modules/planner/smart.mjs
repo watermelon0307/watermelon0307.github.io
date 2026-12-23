@@ -1,9 +1,9 @@
 // 把一句話變成做得到的目標：要做到什麼、怎麼知道做到了、什麼時候前。
 // 有模型可用時請芝芝先寫一版；沒有就照這裡的常見作法寫，兩種都只是草稿，使用者改過才存。
-import { today, addDays, addMonths, endOfMonth, diffDays, isDate, fmtShort } from '../../core/time.mjs';
+import { today, addDays, addMonths, endOfMonth, diffDays, isDate } from '../../core/time.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import { parseWhen } from '../../nl/index.mjs';
-import { rangeOf, periodOf } from './periods.mjs';
+import { rangeOf, periodOf, dayText } from './periods.mjs';
 
 // ---------- 句子裡的數字 ----------
 const DIGIT = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -107,4 +107,4 @@ export async function draftGoal(text, o = {}) {
 export const weeksUntil = (due, now = today()) => weeksTo(due, now);
 /** 選好的衡量方式變成可以存的 measure。weekly 的總次數照剩幾週算 */
 export const measureFor = (way, due, now = today()) => (way.measure.by === 'habit' ? { by: 'habit', start: 0, target: way.measure.perWeek * weeksTo(due, now), unit: '次', perWeek: way.measure.perWeek } : way.measure);
-export const saySmart = (d) => `${d.title}・${fmtShort(d.due)} 前`;
+export const saySmart = (d) => `${d.title}・${dayText(d.due)} 前`;

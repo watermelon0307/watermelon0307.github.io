@@ -14,7 +14,8 @@ const ADDRESS = /(?:[縣市].{1,8}[區鄉鎮市].{0,14}|^.{0,10})(?:路|街|大�
 // 程式碼要有兩種以上的跡象才算，免得一句帶分號的話被當成程式
 const CODE = [/[;{]\s*$/m, /^\s*(?:const|let|var|function|class|import|export|return|if|for|while|def|print|from|public|private|static|void|fn|func|package|use|SELECT|INSERT|UPDATE|CREATE|DELETE)\b/m, /=>|===|!==|&&|\|\||::|->|\+=/, /<\/?[a-z][\w-]*(?:\s[^<>]*)?>/, /^\s*(?:#include|#!\/|@\w+\(|\/\/|\/\*|--\s)/m, /[\w$.]+\([^()\n]*\)\s*[;{:]?$/m, /^(?: {2,}|\t)\S/m, /^\s*[.#]?[\w-]+\s*\{[^}]*:[^}]*\}/m, /^\s*(?:\$ |npm |git |curl |pip |cd |sudo )/m];
 const isJSON = (t) => { if (!/^[[{]/.test(t) || !/[\]}]$/.test(t)) return false; try { return typeof JSON.parse(t) === 'object'; } catch { return false; } };
-const isCode = (t) => isJSON(t) || (t.length > 6 && CODE.reduce((n, re) => n + re.test(t), 0) >= 2);
+const PAIR = /<([a-z][\w-]*)(?:\s[^<>]*)?>[\s\S]*<\/\1>/i;   // 有開有關的標籤一定是網頁原始碼
+const isCode = (t) => isJSON(t) || PAIR.test(t) || (t.length > 6 && CODE.reduce((n, re) => n + re.test(t), 0) >= 2);
 
 export function sense(text) {
   const t = String(text || '').trim(); if (!t) return 'text'; const one = !/\n/.test(t);

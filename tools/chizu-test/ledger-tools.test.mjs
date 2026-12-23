@@ -22,5 +22,13 @@ await withBrowser(async ({ open }) => {
     assert.match((await run('add_subscription', { title: 'Netflix', amount: 390, next: '2026-12-27' })).say, /Netflix/); assert.match((await run('update_subscription', { title: 'netflix', amount: 450 })).say, /450/); assert.match((await run('list_subscriptions')).say, /450/); assert.match((await run('upcoming_bills', { days: 7 })).say, /Netflix/); assert.match((await run('remove_subscription', { title: 'Netflix' })).say, /Netflix/); assert.ok((await run('remove_subscription', { title: 'Netflix' })).bad);
     const s = await run('scan_receipt', { text: '巷口早餐店\n2026/12/20\n蛋餅 35\n大冰奶 40\n總計 75', log: true }); assert.match(s.say, /75/); assert.equal((await peek(s.ids[1])).amount, 75); assert.match((await run('list_receipts')).say, /1 張/);
   });
-  await test('沒有錯誤', () => assert.deepEqual(page.errors.filter((e) => !/模組「(?!ledger|receipts|subs)|404/.test(e)), []));
+  await test('清掉範例只清範例：自己加的訂閱、改過的預算還在，也不會留一本空的訂閱簿', async () => {
+    const got = await page.evaluate(async () => {
+      const { addSamples, removeSamples, samplesOf } = await import('/chizu/core/samples.mjs'), S = await import('/chizu/modules/subs/data.mjs'), D = await import('/chizu/modules/ledger/data.mjs'), { store } = await import('/chizu/core/store.mjs'), { today } = await import('/chizu/core/time.mjs'), month = today().slice(0, 7), out = {};
+      store.remove([...store.all('collection').filter((c) => c.system === 'subs').map((c) => c.id), 'budget-main']); await addSamples(); out.with = S.subs().length; removeSamples(); out.left = [samplesOf().length, S.subs().length, store.all('collection').filter((c) => c.system === 'subs').length];
+      await addSamples(); S.saveSub({ title: '自己的', amount: 100 }); D.setBudget(month, { total: 5000 }); removeSamples(); out.mine = S.subs().map((s) => s.title); out.budget = D.budgetOf(month).total; out.flag = samplesOf().length;
+      const other = store.create('collection', { title: '訂閱簿', system: 'subs' }); store.create('record', { collectionId: other.id, title: '別台裝置的', props: { amount: 50, cycle: 'month' } }); out.both = S.subs().map((s) => s.title).sort(); return out;
+    }); assert.ok(got.with > 3); assert.deepEqual(got.left, [0, 0, 0]); assert.deepEqual([got.mine, got.budget, got.flag], [['自己的'], 5000, 0]); assert.deepEqual(got.both, ['自己的', '別台裝置的'].sort());
+  });
+  await test('沒有錯誤', () => assert.deepEqual(page.errors.filter((e) => !/(?:模組「|沒有放成功 )(?!ledger|receipts|subs)|404/.test(e)), []));
 });

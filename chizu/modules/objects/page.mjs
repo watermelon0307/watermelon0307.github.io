@@ -8,14 +8,14 @@ import { Page, Btn, Icon, Img, Avatar, Empty, EditText, TagField, Progress, obje
 import { kindSource, collectionSource, Cell, isEmpty, isReadonly, iconFor } from '../../views/index.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { typeInfo, typeKey, picOf } from './types.mjs';
-import { useRelations } from './data.mjs';
+import { mapUrl, useRelations } from './data.mjs';
 import { factsOf } from './relate.mjs';
 import { RelPanel, money, dayText } from './relations.mjs';
 import { openLink, openType, takePicture, addPhotos } from './sheets.mjs';
 
 const HERO_FIELDS = { book: ['author', 'state', 'stars'], place: ['place'], item: ['keep', 'warranty'] }, HIDE = new Set(['title', 'tags', 'color', 'pinned', 'cover', 'icon']);
 const sourceOf = (o) => { try { return o.kind === 'record' ? collectionSource(o.collectionId) : kindSource(o.kind); } catch { return null; } };
-export const mapUrl = (o) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.lat != null && !o.address ? `${o.lat},${o.lng}` : [o.title, o.address].filter(Boolean).join(' '))}`;
+
 
 export function ObjectPage({ id }) {
   const o = store.get(id), pane = usePane(), groups = useRelations(id), t = typeInfo(typeKey(o)), title = o ? titleOf(o) : ''; usePlace({ title, ids: [id] });
@@ -37,7 +37,7 @@ const shortDay = (v) => (v ? dayText(dateOf(v)) : '');
 
 function Place({ o, t, facts, setPic }) {
   const pic = picOf(o); return html`<header class="ob-hero is-place">${pic && html`<${Picture} o=${o} setPic=${setPic} />`}<${KindTag} o=${o} t=${t} /><${Name} o=${o} />${o.address && o.address !== o.title && html`<p class="ob-sub">${o.address}</p>`}
-    <${Facts} list=${[facts.times && [`${facts.times} 次`, '去過'], facts.last && [shortDay(facts.last), '上次'], facts.next && [shortDay(facts.next), '下次'], facts.spent && [money(facts.spent), '花費']]} /><div class="ob-acts"><a class="cz-btn k-soft" href=${mapUrl(o)} target="_blank" rel="noopener"><${Icon} n="map-trifold" />開地圖</a><${Btn} icon="images" onClick=${() => addPhotos(o.id)}>加照片</${Btn}></div></header>`;
+    <${Facts} list=${[facts.times && [`${facts.times} 次`, '去過'], facts.last && [shortDay(facts.last), '上次'], facts.next && [shortDay(facts.next), '下次'], facts.spent && [money(facts.spent), '花費']]} /><div class="ob-acts"><a class="cz-btn is-soft sz-m" href=${mapUrl(o)} target="_blank" rel="noopener"><${Icon} n="map-trifold" />開地圖</a><${Btn} icon="images" onClick=${() => addPhotos(o.id)}>加照片</${Btn}></div></header>`;
 }
 const cell = (o, source, id, onlyValue) => { const f = source?.field?.(id) || source?.fields?.find((x) => x.id === id); return f ? html`<${Cell} field=${f} value=${source.get(o, id)} item=${o} source=${source} placeholder=${onlyValue || f.name} onChange=${isReadonly(f) ? undefined : (v) => source.set(o.id, id, v)} />` : null; };
 function Book({ o, t, source, setPic, facts }) { return html`<header class="ob-hero is-book"><${Picture} o=${o} setPic=${setPic}><em>${titleOf(o)}</em></${Picture}><div><${KindTag} o=${o} t=${t} /><${Name} o=${o} /><div class="ob-by">${cell(o, source, 'author', '作者')}</div><div class="ob-state">${cell(o, source, 'state', '讀到哪')}${cell(o, source, 'stars')}</div>${facts.notes > 0 && html`<p class="ob-sub">${facts.notes} 篇心得和摘錄</p>`}</div></header>`; }

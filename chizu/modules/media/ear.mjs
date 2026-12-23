@@ -1,6 +1,7 @@
 // 選會聽聲音的模型。名稱看不出來的（自己架的、改過名字的）讓使用者指定一次，之後都記得。
 import { html, useEffect, useState } from '../../core/lib.mjs';
 import { Btn, Icon, Input, Select, Spinner, cx, sheet } from '../../core/ui.mjs';
+import { has } from '../../core/find.mjs';
 import { listModels } from '../../ai/providers.mjs';
 import { earsOf, rememberEar } from './engine/speech.mjs';
 
@@ -24,7 +25,7 @@ function Pick({ now, close }) {
       on = false;
     };
   }, [pid]);
-  const hits = (models || []).filter((m) => !name.trim() || `${m.id} ${m.name}`.toLowerCase().includes(name.trim().toLowerCase())),
+  const hits = (models || []).filter((m) => has([m.id, m.name], name)),
     done = () => {
       const ear = { provider: p, model: name.trim() };
       rememberEar(ear);

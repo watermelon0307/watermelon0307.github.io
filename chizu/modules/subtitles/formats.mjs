@@ -2,6 +2,8 @@
 //   parseSubs(文字, { name }) → { format, items:[{ t, end, text, tr?, who? }], timed, bilingual }
 //   timed:false 表示檔案裡沒有時間（一般的文字稿），items 的 t 是 null，用 spread() 照字數估
 //   toSRT(items, { show:'both'|'text'|'tr', first:'text'|'tr' })、toVTT、toASS(items, { style, w, h })、toLRC、toTXT
+import { oldText } from '../media/engine/bytes.mjs';
+
 const p2 = (n) => String(n).padStart(2, '0');
 const parts = (s) => {
   const ms = Math.max(0, Math.round(s * 1000));
@@ -273,23 +275,10 @@ export function parseSubs(input, { name = '', bilingual = true } = {}) {
 }
 /** 檔案 → 文字。字幕檔常常是 Big5 或簡體編碼，直接當 UTF-8 會變亂碼 */
 export async function readSubFile(file) {
-  const b = new Uint8Array(await file.arrayBuffer()),
-    as = (enc, fatal) => {
-      try {
-        return new TextDecoder(enc, { fatal }).decode(b);
-      } catch {
-        return null;
-      }
-    };
-  if (b[0] === 0xff && b[1] === 0xfe) return as('utf-16le');
-  if (b[0] === 0xfe && b[1] === 0xff) return as('utf-16be');
-  const u = as('utf-8', true);
-  if (u !== null) return u;
-  const odd = (s) =>
-    s === null ? 1e9 : (s.match(/[\ufffd\ue000-\uf8ff]/g) || []).length * 5 - (s.match(/[的是不我一有了人在你他們這那們会说]/g) || []).length;
-  const big = as('big5'),
-    gb = as('gb18030');
-  return odd(big) <= odd(gb) ? big : gb;
+  const b = new Uint8Array(await file.arrayBuffer());
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b);
+  return oldText(b);
 }
 
 /** 沒有時間的文字稿：照字數把時間平均分給每一句 */

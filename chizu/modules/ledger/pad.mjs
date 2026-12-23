@@ -3,7 +3,7 @@ import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { addDays, dateOf, fmtRelDay, today } from '../../core/time.mjs';
-import { Btn, Icon, IconBtn, Img, Input, Seg, cx, hasLayer, inField, menu, pickDate, pickFiles, toast } from '../../core/ui.mjs';
+import { Btn, Icon, IconBtn, Img, Input, cx, hasLayer, inField, menu, pickDate, pickFiles, toast, useTalk } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
 import {
   accountChoices,
@@ -153,6 +153,9 @@ function Move({ d, set }) {
   };
   return html`<div class="lg-move">${side('account', '從')}<${IconBtn} n="arrow-left-right" label="對調" onClick=${() => set({ account: d.toAccount, toAccount: d.account })} />${side('toAccount', '到')}</div>`;
 }
+/** 收支切換做成一排字：上面已經有一排分頁，不要兩排長得一樣 */
+const Types = ({ value, onChange }) =>
+  html`<div class="lg-types" role="radiogroup" aria-label="收支">${TYPES.map((t) => html`<button type="button" key=${t.v} role="radio" aria-checked=${t.v === value} class=${cx(t.v === value && 'is-on')} onClick=${() => onChange(t.v)}>${t.label}</button>`)}</div>`;
 /** 一句話拆出來的幾筆，記下之前先看一眼 */
 function Said({ items, onFix }) {
   return html`<ul class="lg-said">${items.map((i, k) => html`<li key=${k}><button type="button" class="lg-said-c" aria-label=${`${i.category || '轉帳'}，換分類`} disabled=${!/^(?:out|in)$/.test(i.type)} onClick=${(e) => menu(e.currentTarget, cats(i.type).map((c) => ({ label: c.name, icon: c.icon, checked: c.name === i.category, run: () => onFix(k, { category: c.name }) })), { title: '分類' })}><${Icon} n=${iconOf(i)} size=${20} /></button><span><b>${i.title}</b><small>${[/^(?:out|in)$/.test(i.type) && i.category !== i.title && i.category, i.date !== today() && fmtRelDay(i.date), i.split && splitText(i), i.account && accountName(i.account)].filter(Boolean).join('・')}</small></span><em>${i.type === 'in' ? '+' : ''}${i.currency === base() ? num(i.amount) : money(i.amount, i.currency)}</em><${IconBtn} n="x" size="s" label=${`不要${i.title}`} onClick=${() => onFix(k, { off: true })} /></li>`)}</ul>`;
@@ -210,6 +213,12 @@ export function Pad({ entry, onDone, keys = true }) {
     const t = setTimeout(() => setNote(''), 6000);
     return () => clearTimeout(t);
   }, [note]);
+  const write = (title) => {
+      set({ title });
+      setFixes({});
+      setSaved(null);
+    },
+    talk = useTalk({ value: d.title, set: write, who: 'ledger', sep: '、' });
   const type = (v) => {
     const u = lastUsed();
     setSaved(null);
@@ -230,10 +239,8 @@ export function Pad({ entry, onDone, keys = true }) {
   function save() {
     try {
       if (many) {
-        const l =
-          list.length === 1
-            ? [record({ account: d.account, ...list[0], account: list[0].account || (list[0].type === 'out' ? d.account : null) })]
-            : recordAll(list.map((i) => ({ ...i, account: i.account || (i.type === 'out' ? d.account : null) })));
+        const all = list.map((i) => ({ ...i, account: i.account || (i.type === 'out' ? d.account : null) })),
+          l = all.length === 1 ? [record(all[0])] : recordAll(all);
         done(
           l.map((e) => e.id),
           l.length > 1 ? `${l.length} 筆` : `${nameOf(l[0])} ${money(l[0].amount, l[0].currency)}`,
@@ -264,8 +271,18 @@ export function Pad({ entry, onDone, keys = true }) {
       toast(e.message, { tone: 'bad' });
     }
   }
+  const now = useRef();
+  now.current = save;
+  /** 還在聽的話先等最後一句，畫面更新過再存 */
+  const go = async () => {
+    if (talk.on) {
+      await talk.done();
+      await new Promise((r) => setTimeout(r));
+    }
+    now.current();
+  };
   const hit = (k) => {
-    if (k === 'ok') return save();
+    if (k === 'ok') return go();
     if (many) return;
     if (saved) setSaved(null);
     setD((o) => ({ ...o, expr: press(o.expr, k) }));
@@ -287,13 +304,13 @@ export function Pad({ entry, onDone, keys = true }) {
     );
 
   return html`<div ref=${root} class=${cx('lg-pad', many && 'is-said', entry && 'is-edit')}>
-    <div class="lg-top">${settle ? html`<b class="lg-settle">${d.dir === 'in' ? `${d.person}給我` : `我給${d.person}`}</b>` : html`<${Seg} size="s" label="收支" value=${d.type} options=${TYPES} onChange=${type} />`}<${Btn} size="s" kind="plain" icon="calendar-days" onClick=${(e) => dayMenu(e.currentTarget, d.date, (date) => set({ date }))}>${fmtRelDay(d.date)}</${Btn}></div>
+    <div class="lg-top">${settle ? html`<b class="lg-settle">${d.dir === 'in' ? `${d.person}給我` : `我給${d.person}`}</b>` : html`<${Types} value=${d.type} onChange=${type} />`}<${Btn} size="s" kind="plain" icon="calendar-days" onClick=${(e) => dayMenu(e.currentTarget, d.date, (date) => set({ date }))}>${fmtRelDay(d.date)}</${Btn}></div>
     <div class="lg-amt" key=${'s' + shake} data-shake=${shake ? '' : undefined}>
       <p class="lg-line" role="status">${saved ? html`<button type="button" class="lg-just" onClick=${() => pane.go(saved.ids.length === 1 ? '#/ledger/' + saved.ids[0] : '#/ledger/month')}><${Icon} n="check" size=${16} /><span>剛記下 ${saved.text}</span></button><button type="button" class="lg-undo" onClick=${() => { store.undoStep(saved.tx); setSaved(null); }}>復原</button>` : note ? html`<span class="lg-note">${note}</span>` : isSum(d.expr) ? html`<span class="lg-sum">${showSum(d.expr)}</span>` : d.split && total ? html`<span class="lg-sum">${splitText({ ...shareOut(d.split, total, d.currency), currency: d.currency })}</span>` : null}</p>
       ${!many && html`<output class=${cx('lg-big', !d.expr && 'is-zero')} style=${{ '--n': Math.max(1, num(total || 0).length) }}><b>${d.expr ? (isSum(d.expr) ? num(total || 0) : showSum(d.expr)) : '0'}</b><button type="button" class="lg-cur" onClick=${() => openMore(d, set, { focus: 'currency' })}>${d.currency === 'TWD' ? '元' : curName(d.currency)}</button></output>`}
     </div>
-    ${!settle && html`<${Input} class="lg-text" value=${d.title} clear placeholder=${entry ? '名稱' : '寫名稱，或「午餐 120」'} aria-label="名稱，或一句話記好幾筆" enterkeyhint="done" onInput=${(title) => { set({ title }); setFixes({}); if (saved) setSaved(null); }} onEnter=${save} />`}
-    ${many ? html`<${Said} items=${items.map((i) => i)} onFix=${(k, p) => setFixes((o) => ({ ...o, [k]: { ...o[k], ...p } }))} /><${Btn} kind="primary" size="l" block class="lg-go" onClick=${save}>記下${list.length > 1 ? ` ${list.length} 筆` : ''}</${Btn}>` : html`
+    ${!settle && html`<${Input} class="lg-text" value=${d.title} clear placeholder=${entry ? '名稱' : '寫名稱，或「午餐 120」'} aria-label="名稱，或一句話記好幾筆" enterkeyhint="done" onInput=${write} onEnter=${go} end=${talk.can && (!d.title || talk.on) && html`<${IconBtn} n="microphone" label=${talk.on ? '說完了' : '用說的'} on=${talk.on || undefined} onClick=${talk.toggle} />`} />`}
+    ${many ? html`<${Said} items=${items.map((i) => i)} onFix=${(k, p) => setFixes((o) => ({ ...o, [k]: { ...o[k], ...p } }))} /><${Btn} kind="primary" size="l" block class="lg-go" onClick=${go}>記下${list.length > 1 ? ` ${list.length} 筆` : ''}</${Btn}>` : html`
       <div class="lg-mid">${d.type === 'transfer' ? html`<${Move} d=${d} set=${set} />` : plain ? html`<${Cats} key=${d.type} type=${d.type} value=${category} onPick=${(c) => set({ category: c === d.category ? null : c, picked: true })} />` : null}</div>
       <div class="lg-tools">${d.type !== 'transfer' && html`<${Btn} size="s" icon=${chosen ? accountIcon(accountOf(d.account)) : 'wallet'} class=${chosen ? 'is-set' : ''} onClick=${(e) => accountMenu(e.currentTarget, d.account, (account) => set({ account }), true)}>${chosen || '帳戶'}</${Btn}>`}
         ${plain && (seen ? html`<${Btn} size="s" class="is-set" icon="receipt" onClick=${() => pane.go('#/receipts/' + entry.receipt)}>看收據</${Btn}>` : html`<${Btn} size="s" class=${d.files.length ? 'is-set' : ''} icon=${d.files.length ? undefined : 'camera'} onClick=${(e) => menu(e.currentTarget, [{ label: '拍一張', icon: 'camera', run: () => photo(true) }, { label: '選圖片', icon: 'image', run: () => photo() }, ...(d.files.length ? ['-', { label: '拿掉', icon: 'x', run: () => set({ files: [] }) }] : [])])}>${d.files.length ? html`<${Img} id=${d.files[0].id} class="lg-thumb" />` : ''}收據</${Btn}>`)}

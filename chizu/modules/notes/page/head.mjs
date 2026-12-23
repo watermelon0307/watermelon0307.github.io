@@ -8,6 +8,7 @@ import { fmtDate, fmtAgo, dateOf, timeOf } from '../../../core/time.mjs';
 import { typeOf, dayOf } from '../data.mjs';
 import { renameLinks } from '../links.mjs';
 import { askType } from '../acts.mjs';
+import { followName, isLate, planOf, planText } from '../todo.mjs';
 
 // ---------- 封面與圖示 ----------
 export async function pickCover(save) {
@@ -35,7 +36,7 @@ export function Title({ note, save, readOnly, toBody }) {
   const leave = () => {
     const was = from.current, is = store.peek(id)?.title; from.current = is;
     if (!was || !is || was === is || note.sealed) return;
-    const n = renameLinks(was, is); if (n) toast(`${n} 則筆記裡的連結也改好了`, { undo: true });
+    followName(id, was); const n = renameLinks(was, is); if (n) toast(`${n} 則筆記裡的連結也改好了`, { undo: true });
   };
   const key = (e) => {
     if (e.isComposing || e.keyCode === 229) return;
@@ -51,13 +52,14 @@ function When({ note, save }) {
 }
 const Tags = ({ id, note, save }) => { const n = store.get(id) || note; return html`<div class="cz-pad nt-tagpop"><${TagField} value=${n.tags || []} onChange=${(tags) => save({ tags }, { label: '修改標籤', merge: 'tag' + id })} /></div>`; };
 export function MetaLine({ note, save, badge }) {
-  const pane = usePane(), tags = note.tags || [], type = typeOf(note.type), day = dayOf(note);
+  const pane = usePane(), tags = note.tags || [], type = typeOf(note.type), day = dayOf(note), todo = planOf(note);
   const editTags = (e) => popover(e.currentTarget, () => html`<${Tags} id=${note.id} note=${note} save=${save} />`, { width: 320 });
   return html`<div class="nt-line">${note.pinned && html`<span class="is-pin" title="釘選"><${Icon} n="pin" /></span>`}
     ${type.id !== 'block_document' && !note.daily && html`<button type="button" onClick=${(e) => askType(e.currentTarget, [note.id])}><${Icon} n=${type.icon} />${type.name}</button>`}
     ${tags.map((t) => html`<button type="button" key=${t} class="is-tag" onClick=${() => pane.go('#/notes/tag/' + encodeURIComponent(t))}>#${t}</button>`)}
     <button type="button" class=${tags.length ? 'is-add' : ''} onClick=${editTags} aria-label=${tags.length ? '改標籤' : undefined}><${Icon} n=${tags.length ? 'plus' : 'tag'} />${tags.length ? '' : '加標籤'}</button>
     ${!note.daily && html`<button type="button" onClick=${(e) => popover(e.currentTarget, () => html`<${When} note=${store.peek(note.id) || note} save=${save} />`, { width: 300 })}><${Icon} n="calendar" />${day ? fmtDate(day, { week: false }) : '今天'}</button>`}
+    ${todo && html`<button type="button" class=${isLate(todo) ? 'is-late' : ''} onClick=${() => import('../ai/plan.mjs').then((m) => m.openPlan(note.id))}><${Icon} n=${todo.status === 'done' ? 'circle-check-big' : 'circle-check'} />${planText(todo)}</button>`}
     ${note.sealed && html`<button type="button" onClick=${() => import('../lock.mjs').then((m) => m.closeNote(note.id))}><${Icon} n="lock-open" />鎖起來</button>`}
     ${badge && html`<span><${Icon} n=${badge.icon || 'share-2'} />${badge.label}</span>`}</div>`;
 }

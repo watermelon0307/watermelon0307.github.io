@@ -15,6 +15,7 @@ export default defineModule({
   onBoot: () => { if (typeof indexedDB !== 'undefined') setTimeout(() => bringBack().catch((e) => console.error('錄音沒救回來', e)), 1500); },
   samples: () => import('./samples.mjs').then((m) => m.addSample()),
   commands: [{ id: 'recorder.start', title: '開始錄音', icon: 'mic', keywords: '錄音 錄下來 會議', run: () => { go('#/recorder'); return import('./desk.mjs').then((m) => m.start()); } }],
+  captures: [{ id: 'recorder', title: '錄音', icon: 'record', order: 55, run: ({ close } = {}) => { close?.(); go('#/recorder'); } }],
   tools: [
     { name: 'start_recording', title: '打開錄音筆', perm: 'read', icon: 'mic', keywords: '錄音 錄下來 會議錄音', desc: '打開錄音筆，準備好錄音。不會自己開始錄：一定要使用者按下錄音鍵。使用者說有其他人在場時 others 填 true。', params: { type: 'object', properties: { others: { type: 'boolean', title: '有其他人在場' } } }, brief: () => '打開錄音筆，等你按下去', match: M('start_recording'), run: T('start_recording') },
     { name: 'list_recordings', title: '找錄音', perm: 'read', icon: 'audio-lines', keywords: '錄音 列出 找', desc: '列出錄音，新的在前。query 會找名稱、標記和逐字稿。', params: { type: 'object', properties: { query: { type: 'string', title: '找什麼' }, limit: { type: 'integer', title: '最多幾段', minimum: 1, maximum: 50 } } }, brief: (a) => `找錄音${a.query ? `「${a.query}」` : ''}`, match: M('list_recordings'), run: T('list_recordings') },

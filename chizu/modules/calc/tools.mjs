@@ -25,6 +25,9 @@ function zoneAnswer({ from, to, time, date }) {
   return { message: time ? `${here} ${clock} 的時候，${name}是${there}（比${here}${offsetText(r.diff)}）。` : `${name}現在是${there}，比${here}${offsetText(r.diff)}。`, data: { from: a.tz, to: b.tz, time: r.time, date: r.date } };
 }
 
+// 「美金換台幣」「日圓匯率多少」：沒說數字就當 1
+const COIN = '新台幣|台幣|美金|美元|日圓|日幣|日元|歐元|人民幣|港幣|港元|韓元|韓圜|韓幣|英鎊|新加坡幣|新幣|澳幣|泰銖|越南盾', MONEY = new RegExp(`^(?:請|幫我|查|看|問|一下|現在|今天|目前|的)*(${COIN})(?:的?匯率|(?:換|兌|對|轉)(?:成|換)?(${COIN})(?:的?匯率)?)(?:是)?(?:多少錢?|幾塊?|怎麼算)?\\s*[?？]?$`);
+
 export const calcTools = [
   {
     name: 'calculate', title: '計算', icon: 'calculator', perm: 'read', desc: '算數學算式、百分比、打折、日期加減、帶單位的算式。可以一次給多行，後面的行能用前面的變數。',
@@ -43,8 +46,9 @@ export const calcTools = [
     brief: (a) => (a.city ? `看${a.city}的時間` : `換算 ${a.text}`),
     match(text) {
       const zone = readZoneText(text.trim()); if (zone) return { args: { city: zone.to, from: zone.from || undefined, time: zone.time || undefined }, score: .93 };
-      const m = /^(?:請|幫我)?(?:換算)?\s*([\d.,一二兩三四五六七八九十百千萬半]+\s*[^\d\s]{1,8})\s*(?:換成|換|轉成|轉|等於|是|to|in|=)\s*(?:多少|幾)?\s*([^\d\s?？]{1,8})\s*[?？]?$/i.exec(text.trim());
-      return m ? { args: { text: `${m[1]} 換 ${m[2].replace(/[嗎呢]$/, '')}` }, score: .8 } : null;
+      const t = text.trim(), money = MONEY.exec(t); if (money) return { args: { text: `1 ${money[1]} 換 ${money[2] || '台幣'}` }, score: .86 };
+      const m = /^(?:請|幫我|算一下|算)*(?:換算|匯率)?\s*([\d.,一二兩三四五六七八九十百千萬半]+\s*[^\d\s]{1,8})\s*(?:換成|換|轉成|轉|等於|是|to|in|=)\s*(?:多少|幾)?\s*([^\d\s?？]{1,8})\s*[?？]?$/i.exec(t);
+      return m ? { args: { text: `${m[1]} 換 ${m[2].replace(/[嗎呢]$/, '')}` }, score: .86 } : null;
     },
     async run(a) {
       if (a.city) return zoneAnswer({ from: a.from, to: a.city, time: a.time, date: a.date });

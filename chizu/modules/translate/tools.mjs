@@ -7,7 +7,7 @@ const lang = (v, fallback) => { if (!v) return fallback; const id = langOf(v)?.i
 export const translateText = {
   name: 'translate_text', title: '翻譯文字', icon: 'translate', perm: 'read', desc: '把一段文字翻成別的語言，會套用使用者的固定譯名。繁簡互換不用連網；其他用瀏覽器內建翻譯或使用者的模型。',
   params: { type: 'object', required: ['text'], properties: { text: { type: 'string' }, to: { type: 'string', description: '翻成什麼：zh-Hant en ja ko zh-Hans fr de es it pt vi th id ms ru ar…，不給就翻成使用者的語言' }, from: { type: 'string', description: '原文語言，不給就自動判斷' }, tone: { type: 'string', enum: ['', 'casual', 'formal'], description: '輕鬆或正式' } } }, brief: (a) => `${String(a.text || '').slice(0, 40)} → ${nameOfLang(a.to) || a.to || '自己的語言'}`,
-  match: (t) => { const a = readAsk(t, readLang); return a?.text ? { args: { text: a.text, ...(a.to ? { to: a.to } : {}) }, score: a.sure } : null; },
+  match: (t) => { const a = readAsk(t, readLang), to = a?.to ? { to: a.to } : {}; return !a ? null : a.text ? { args: { text: a.text, ...to }, score: a.sure } : { args: to, score: a.sure, ask: [{ field: 'text', text: `要把哪一段翻成${nameOfLang(a.to)}？貼上來就好`, type: 'text' }] }; },
   async run({ text, to, from, tone = '' }, ctx) {
     if (!String(text || '').trim()) throw new Error('要翻什麼？給我一段文字。'); const [{ translate }, { targetOf, remember }, { detect }] = await Promise.all([import('./engine.mjs'), import('./state.mjs'), import('./langs.mjs')]), src = lang(from, detect(text)?.id || null), goal = lang(to, targetOf({ to: '' }, src));
     let r; try { r = await translate({ text, from: src || 'auto', to: goal, tone, signal: ctx?.signal }); } catch (e) { throw e.code === 'none' ? new Error(`還不能把${nameOfLang(src)}翻成${nameOfLang(goal)}。到「模型」接上一個模型，或用電腦版 Chrome 內建的翻譯。`) : e; } remember(text, r);

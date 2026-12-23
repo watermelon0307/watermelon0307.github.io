@@ -2,6 +2,7 @@
 import { html, useState, useEffect, useRef, useMemo } from '../../core/lib.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { Btn, IconBtn, Icon, Seg, Search, Input, Skeleton, Spinner, Md, Note, Row, List, lightbox, download, toast, sheet, useAsync, useSize, usePress, menu, cx } from '../../core/ui.mjs';
+import { has } from '../../core/find.mjs';
 import { typeOf, viewFor, extFor, splitName, sizeText } from './types.mjs';
 import { Cannot, InfoView } from './cannot.mjs';
 
@@ -69,9 +70,10 @@ function ZipView({ blob, r }) {
   const q = useAsync(async () => { const { openZip } = await import('./zipread.mjs'); return (await openZip(blob)).filter((e) => !e.dir && !/(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$)/.test(e.name)); }, [blob]), [find, setFind] = useState(''), [n, setN] = useState(100), [busy, setBusy] = useState('');
   const take = async (e) => { setBusy(e.name); try { return await (await import('./zipread.mjs')).takeOut(blob, e); } catch (x) { toast(x.message, { tone: 'bad' }); return null; } finally { setBusy(''); } };
   const look = async (e) => { const f = await take(e); if (f) openTemp(f); }, keep = async (e) => { const f = await take(e); if (f) (await import('./acts.mjs')).addAndTell([f]); }, save = async (e) => { const f = await take(e); if (f) download(f, f.name); };
+  const unpack = async (list) => (await import('./acts.mjs')).unpack(blob, list, splitName(r.name)[0]);
   return html`<${Load} q=${q} icon="file-archive">${(all) => {
-    const k = find.trim().toLowerCase(), list = k ? all.filter((e) => e.name.toLowerCase().includes(k)) : all, big = all.reduce((s, e) => s + e.size, 0); if (!all.length) return html`<${Cannot} icon="file-archive" title="這個壓縮檔是空的" />`;
-    return html`<div class="fx-zip"><p class="fx-cut">${all.length} 個檔案，解開後 ${sizeText(big)}</p>${all.length > 12 && html`<${Search} value=${find} onInput=${setFind} placeholder="找裡面的檔案" />`}<${List}>${list.slice(0, n).map((e) => { const parts = e.name.split('/'), name = parts.pop(), t = tempRow({ name, size: e.size, type: '' }); return html`<${Row} key=${e.name} icon=${iconOf(t)} title=${name} sub=${parts.join(' / ')} meta=${busy === e.name ? '取出中' : sizeText(e.size)} onClick=${() => look(e)} end=${html`<${IconBtn} n="dots-three" size="s" label=${`「${name}」的更多選項`} onClick=${(ev) => menu(ev.currentTarget, [{ label: '看看', icon: 'eye', run: () => look(e) }, { label: '收進檔案櫃', icon: 'folder-plus', run: () => keep(e) }, { label: '存到這台裝置', icon: 'download', run: () => save(e) }], { title: name })} />`} />`; })}</${List}>
+    const k = find.trim(), list = k ? all.filter((e) => has([e.name], k)) : all, big = all.reduce((s, e) => s + e.size, 0); if (!all.length) return html`<${Cannot} icon="file-archive" title="這個壓縮檔是空的" />`;
+    return html`<div class="fx-zip"><div class="fx-zip-h"><p class="fx-cut">${all.length} 個檔案，解開後 ${sizeText(big)}</p><${Btn} size="s" icon="folder-open" onClick=${() => unpack(list)}>${k ? `解開這 ${list.length} 個` : '全部解開'}</${Btn}></div>${all.length > 12 && html`<${Search} value=${find} onInput=${setFind} placeholder="找裡面的檔案" />`}<${List}>${list.slice(0, n).map((e) => { const parts = e.name.split('/'), name = parts.pop(), t = tempRow({ name, size: e.size, type: '' }); return html`<${Row} key=${e.name} icon=${iconOf(t)} title=${name} sub=${parts.join(' / ')} meta=${busy === e.name ? '取出中' : sizeText(e.size)} onClick=${() => look(e)} end=${html`<${IconBtn} n="dots-three" size="s" label=${`「${name}」的更多選項`} onClick=${(ev) => menu(ev.currentTarget, [{ label: '看看', icon: 'eye', run: () => look(e) }, { label: '收進檔案櫃', icon: 'folder-plus', run: () => keep(e) }, { label: '存到這台裝置', icon: 'download', run: () => save(e) }], { title: name })} />`} />`; })}</${List}>
       ${list.length > n && html`<${Btn} kind="plain" onClick=${() => setN(n + 300)}>再列 ${Math.min(300, list.length - n)} 個</${Btn}>`}${!list.length && html`<p class="fx-cut">沒有符合的檔案</p>`}</div>`;
   }}</${Load}>`;
 }

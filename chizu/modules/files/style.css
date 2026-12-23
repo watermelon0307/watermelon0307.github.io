@@ -54,6 +54,8 @@
 .fx-row-t b, .fx-row-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-row-t b { font-weight: var(--w-m); font-size: var(--fs-b); }
 .fx-row-t small { color: var(--ink-3); font-size: var(--fs-s); }
+.fx-nm { display: flex; min-width: 0; } .fx-nm > span { white-space: pre; } .fx-nm > :first-child { min-width: 2em; overflow: hidden; text-overflow: ellipsis; } .fx-nm > :last-child { flex: none; }
+.fx-mk { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); } .fx-pl .fx-mk { margin: 0 5px; } .fx-mks { padding: 12px; }
 .fx-row-s, .fx-row-d { flex: none; min-width: 64px; color: var(--ink-3); font-size: var(--fs-s); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .fx-row-s.is-big { color: var(--ink); font-weight: var(--w-m); }
 .fx-star { flex: none; width: 15px; height: 15px; color: var(--accent); }
@@ -221,7 +223,7 @@
 /* 重複與相似 */
 .fx-scan { display: grid; gap: 12px; justify-items: center; max-width: 420px; margin: 12vh auto 0; text-align: center; } .fx-scan p { margin: 0; } .fx-scan > .cz-pg, .fx-scan > [role=progressbar] { width: 100%; } .fx-scan small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
 .fx-grps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; } .fx-grp { padding-bottom: 24px; border-bottom: 1px solid var(--line); } .fx-grp:last-child { border: 0; }
-.fx-grp-l { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 260px); gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
+.fx-grp-l { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 260px); gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; } @container pane (max-width: 600px) { .fx-grp-l { grid-auto-columns: calc((100% - 12px) / 2); } }
 .fx-one { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; scroll-snap-align: start; background: var(--surface); } .fx-one.is-on { border-color: var(--accent-line); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent-line); }
 .fx-one-p { display: block; width: 100%; } .fx-one-p .fx-th { border-radius: 0; }
 .fx-one-t { position: relative; display: flex; gap: 8px; width: 100%; padding: 12px; text-align: left; } .fx-one-t > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; } .fx-one-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--w-m); font-size: var(--fs-s); } .fx-one-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: var(--fs-x); } .fx-one-t em { position: absolute; right: 8px; bottom: 100%; margin-bottom: 8px; padding: 0 8px; border-radius: var(--r-full); background: var(--accent); color: var(--accent-ink); font: var(--w-m) var(--fs-x)/24px var(--f-ui); }
@@ -246,3 +248,5 @@
 
 /* 今日頁的小工具 */
 .fx-w { display: grid; } .fx-w button { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; padding: 4px; text-align: left; border-radius: var(--r-b); } .fx-w button > span:last-child { display: grid; min-width: 0; } .fx-w b, .fx-w small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fx-w b { font-weight: var(--w-m); font-size: var(--fs-s); } .fx-w small { color: var(--ink-3); font-size: var(--fs-x); } .fx-w.is-l { grid-template-columns: 1fr 1fr; gap: 0 12px; } @media (hover: hover) { .fx-w button:hover { background: var(--fill); } }
+
+.fx-zip-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .fx-zip-h > .cz-btn { flex: none; }

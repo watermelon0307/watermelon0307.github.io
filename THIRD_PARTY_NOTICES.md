@@ -1614,6 +1614,9 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | [htm](https://github.com/developit/htm) | 3.1.1 | Apache-2.0 | 用樣板字串寫元件（`htm.mjs`） |
 | [KaTeX](https://github.com/KaTeX/KaTeX) | 0.19.1 | MIT（字型 OFL-1.1） | 筆記裡的數學公式（`chizu/vendor/katex/`，用到公式才載入） |
 | [Lucide](https://lucide.dev/)（部分圖示源自 Feather，MIT） | 1.95.0 | ISC | 全站線條圖示（`chizu/icons/sprite.svg`，由 `tools/chizu-icons/build.mjs` 產生） |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract)，網頁版核心 [tesseract.js-core](https://github.com/naptha/tesseract.js-core) | 7.0.0 | Apache-2.0 | 離線讀出圖片裡的字（`chizu/vendor/tesseract/core-*.mjs`、`.wasm`；`.mjs` 最後多一行 `export`，其他沒有改） |
+| [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) 語言資料（整數版，取自 [tesseract.js-data](https://github.com/naptha/tessdata)） | 4.0.0 | Apache-2.0 | 繁中、簡中、英、日、韓的辨識資料（`chizu/vendor/tesseract/*.gz`，用到才下載） |
+| [jsQR](https://github.com/cozmo/jsQR) | 1.4.0 | Apache-2.0 | 瀏覽器沒有內建時讀 QR（`chizu/vendor/jsqr.mjs`，只縮小過） |
 | [Simple Icons](https://simpleicons.org/) | 16.41.0 | CC0-1.0 | 「連接應用程式」裡的服務標誌（`chizu/icons/brands.svg`）。標誌是各服務自己的商標，只用來指出連的是哪一個服務 |
 | [Inter](https://github.com/rsms/inter) | 5.3.2（Fontsource） | OFL-1.1 | 英文與數字 |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | 5.3.1（Fontsource） | OFL-1.1 | 數據與程式碼 |

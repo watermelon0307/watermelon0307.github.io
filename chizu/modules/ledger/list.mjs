@@ -43,7 +43,7 @@ export function Amount({ e }) {
     plus = isIn(e) || (e.type === 'settle' && e.dir === 'in');
   return html`<span class=${cx('lg-n', plus && 'is-in', !isOut(e) && !plus && 'is-flat')}>${plus ? '+' : ''}${other ? money(e.amount, e.currency) : num(e.amount)}${v ? html`<small>${num(v)}</small>` : ''}</span>`;
 }
-export function Entry({ e, on, account }) {
+export function Entry({ e, on, account, when }) {
   const pane = usePane(),
     more = usePress((pt) =>
       menu(pt, [
@@ -54,7 +54,7 @@ export function Entry({ e, on, account }) {
         { label: '刪掉', icon: 'trash-2', danger: true, run: () => remove(e) }
       ])
     );
-  return html`<${Row} class="lg-row" on=${on} icon=${iconOf(e)} title=${html`${nameOf(e)}${e.receipt && html`<${Icon} n="paperclip" size=${14} class="lg-clip" title="有收據" />`}`} sub=${subOf(e, { account }) || undefined} meta=${html`<${Amount} e=${e} />`} href=${'#/ledger/' + e.id} ...${more} />`;
+  return html`<${Row} class="lg-row" on=${on} icon=${iconOf(e)} title=${html`${nameOf(e)}${e.receipt && html`<${Icon} n="paperclip" size=${14} class="lg-clip" title="有收據" />`}`} sub=${[when && fmtRelDay(dateOf(e.date)), subOf(e, { account })].filter(Boolean).join('・') || undefined} meta=${html`<${Amount} e=${e} />`} href=${'#/ledger/' + e.id} ...${more} />`;
 }
 export function Days({ list, account, active }) {
   const [n, marker] = useMore(list.length, 60),

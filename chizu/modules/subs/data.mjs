@@ -31,14 +31,26 @@ export const FIELDS = [
   F('steps', '取消的步驟', 'longtext'),
   F('note', '備註', 'longtext')
 ];
-export const book = () => store.all('collection').find((c) => c.system === 'subs' && !c.deletedAt);
-export const ensureBook = () =>
-  book() ||
-  store.create(
-    'collection',
-    { title: '訂閱簿', system: 'subs', home: '#/subs', icon: 'repeat', color: 'caramel', fields: FIELDS, views: [{ id: 'all', type: 'table', name: '全部' }] },
-    { undo: false }
-  );
+// 編號固定，兩台裝置各自開的那一本同步之後是同一本；以前各開各的，讀的時候也都算進來
+const MAIN = 'subs-main';
+const books = () => store.all('collection').filter((c) => c.system === 'subs' && !c.deletedAt);
+export const book = () => books().sort((a, b) => (a.id === MAIN ? -1 : b.id === MAIN ? 1 : String(a.createdAt).localeCompare(String(b.createdAt))))[0];
+export const newBook = () => ({
+  ...(!store.peek(MAIN) && { id: MAIN }),
+  title: '訂閱簿',
+  system: 'subs',
+  home: '#/subs',
+  icon: 'repeat',
+  color: 'caramel',
+  fields: FIELDS,
+  views: [{ id: 'all', type: 'table', name: '全部' }]
+});
+/** 放自己的訂閱用的那一本。範例開的就留下來用，之後清掉範例才不會一起不見 */
+function ownBook() {
+  const b = book() || store.create('collection', newBook());
+  if (b.sample) store.update(b.id, { sample: false });
+  return b;
+}
 const read = (r) => {
   const p = r.props || {};
   return {
@@ -67,17 +79,16 @@ const read = (r) => {
   };
 };
 export const subs = () => {
-  const b = book();
-  return b
-    ? store
-        .all('record', { archived: false })
-        .filter((r) => r.collectionId === b.id)
-        .map(read)
-    : [];
+  const mine = new Set(books().map((b) => b.id));
+  if (!mine.size) return [];
+  return store
+    .all('record', { archived: false })
+    .filter((r) => mine.has(r.collectionId))
+    .map(read);
 };
 export const subOf = (id) => {
   const r = id && store.get(id);
-  return r && !r.deletedAt && r.collectionId === book()?.id ? read(r) : null;
+  return r && !r.deletedAt && books().some((b) => b.id === r.collectionId) ? read(r) : null;
 };
 /** 只動日期相關的（記下、跳過、往後推） */
 export function patchSub(id, { next, start, wait }, opt) {
@@ -119,7 +130,7 @@ export function saveSub(d, id) {
   }
   const o = { title: d.title.trim(), props, prices, ...(moved && { start: props.next }), ...(d.icon !== undefined && { icon: d.icon }) };
   return store.tx(id ? `改「${o.title}」` : `記下訂閱「${o.title}」`, () =>
-    id ? store.update(id, o) : store.create('record', { collectionId: ensureBook().id, home: '#/subs', wait: [], ...o })
+    id ? store.update(id, o) : store.create('record', { collectionId: ownBook().id, home: '#/subs', wait: [], ...o })
   );
 }
 export const setSub = (id, patch, label) => {

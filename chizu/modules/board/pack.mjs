@@ -33,6 +33,6 @@ export function sizeOf(spots) { let w = 0, h = 0; for (const s of spots.values()
 
 /** 分好的每一堆各自排緊，再把堆排在一起。回傳 { spots, frames:[{ title, ids, x, y, w, h }] } */
 export function packGroups(groups, sizeById, { mode = 'rows', gap = 12, ratio = 1.5 } = {}) {
-  const HEAD = 44, EDGE = 16, made = groups.filter((g) => g.ids.length).map((g) => { const at = pack(g.ids.map((id) => ({ id, ...sizeById(id) })), { mode, gap, ratio: Math.min(2.2, Math.max(0.9, g.ids.length / 2.4)) }), s = sizeOf(at); return { ...g, at, w: s.w + EDGE * 2, h: s.h + HEAD + EDGE }; });
+  const HEAD = 62, EDGE = 18, made = groups.filter((g) => g.ids.length).map((g) => { const at = pack(g.ids.map((id) => ({ id, ...sizeById(id) })), { mode, gap, ratio: Math.min(2.2, Math.max(0.9, g.ids.length / 2.4)) }), s = sizeOf(at); return { ...g, at, w: s.w + EDGE * 2, h: s.h + HEAD + EDGE }; });
   const place = keep(made.map((g, i) => ({ id: i, w: g.w, h: g.h })), 48, ratio), spots = new Map(), frames = made.map((g, i) => { const p = place.get(i); for (const [id, s] of g.at) spots.set(id, { ...s, x: r1(p.x + EDGE + s.x), y: r1(p.y + HEAD + s.y) }); return { title: g.title, ids: g.ids, x: p.x, y: p.y, w: r1(g.w), h: r1(g.h) }; }); return { spots, frames };
 }

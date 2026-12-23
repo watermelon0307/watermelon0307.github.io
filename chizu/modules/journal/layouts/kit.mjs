@@ -1,14 +1,17 @@
 // 畫版型用的短工具。每個函式做一個元素；座標都在 400×560 的紙上。
 //   d:1    印在紙上的（鎖著，換版型時會換掉）
 //   role   給人填的地方：換版型時，字和照片照 role 搬過去
-import { uid, f } from '../draw.mjs';
+import { f } from '../draw.mjs';
+import { shortId } from '../../../core/id.mjs';
 import { styleOf } from '../styles.mjs';
 import { stickerRatio } from '../stickers.mjs';
 import { stampOf } from '../stamps.mjs';
 import { labelOf } from '../labels.mjs';
 
+/** 元素的編號會跟著頁面存起來，不能用每次開機都從頭算的號碼 */
+export const elId = () => 'e' + shortId(8);
 export function kit(styleId, pen) {
-  const st = styleOf(styleId), P = pen || st.pen, mk = (t, x, y, w, h, o) => ({ id: uid(), t, x: f(x), y: f(y), w: f(w), h: f(h), ...o });
+  const st = styleOf(styleId), P = pen || st.pen, mk = (t, x, y, w, h, o) => ({ id: elId(), t, x: f(x), y: f(y), w: f(w), h: f(h), ...o });
   const k = {
     st,
     /** 印好的字：{D} {MMMM} 這些會換成那一頁的日期 */

@@ -74,7 +74,7 @@ export const filterOf = (id) => M[id] || null;
 /** 照片在框裡的位置：先填滿，再照 fit 的縮放和偏移 */
 export function photoRect(el, [bx, by, bw, bh]) { const iw = el.iw || bw, ih = el.ih || bh, { x = 0, y = 0, z = 1 } = el.fit || {}, k = Math.max(bw / iw, bh / ih) * Math.max(1, z), w = iw * k, h = ih * k; return { x: f(bx + (bw - w) / 2 + (x * (w - bw)) / 2), y: f(by + (bh - h) / 2 + (y * (h - bh)) / 2), w: f(w), h: f(h) }; }
 function PhotoEl({ el, page, paper, mode, writing }) {
-  const id = 'p' + useId().replace(/\W/g, ''), g = useMemo(() => frameGeo(el.frame, el.w, el.h), [el.frame, el.w, el.h]), url = useBlobUrl((mode === 'mini' && el.small) || el.blob || null), st = styleOf(page.style), live = mode === 'view' || mode === 'edit', p = photoRect(el, g.box), m = filterOf(el.look);
+  const id = 'p' + useId().replace(/\W/g, ''), g = useMemo(() => frameGeo(el.frame, el.w, el.h), [el.frame, el.w, el.h]), url = useBlobUrl((mode === 'mini' && el.poster) || el.blob || null), st = styleOf(page.style), live = mode === 'view' || mode === 'edit', p = photoRect(el, g.box), m = filterOf(el.look);
   if (!el.blob && mode === 'out') return null;
   const [bx, by, bw, bh] = g.box, empty = !el.blob, cap = g.cap && { ...el, x: 0, y: 0, w: g.cap[2], h: g.cap[3], font: el.capFont || st.pen, size: Math.min(14, g.cap[3] * 0.5), lh: g.cap[3], color: el.capColor || '#5B4A40', align: 'center', fit: 1, hint: '' };
   return html`<svg class=${cx('jn-photo', g.shadow && mode !== 'mini' && 'has-lift', empty && 'is-empty')} width=${el.w} height=${el.h} viewBox=${`0 0 ${el.w} ${el.h}`} role=${el.blob ? 'img' : undefined} aria-label=${el.blob ? el.cap || '照片' : undefined}><defs><clipPath id=${id}><path d=${g.clip} /></clipPath>${m && html`<filter id=${id + 'f'} color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values=${[...m.slice(0, 3), 0, m[3], ...m.slice(4, 7), 0, m[7], ...m.slice(8, 11), 0, m[11], 0, 0, 0, 1, 0].join(' ')} /></filter>`}</defs>
@@ -107,6 +107,8 @@ function Box({ el, page, paper, mode, writing, children }) {
     ${C ? html`<${C} el=${el} page=${page} paper=${paper} mode=${mode} writing=${writing} />` : Simple[el.t] ? html`<${Raw} c=${cx('jn-svg', mode !== 'mini' && el.t === 'sticker' && 'has-edge')} s=${Simple[el.t](el, page)} />` : null}${children}</div>`;
 }
 
+/** 單獨畫一個東西（抽屜裡的預覽、圖層清單） */
+export function ElThumb({ el, page, w, h, pad = 0.84 }) { const k = Math.min((w * pad) / el.w, (h * pad) / el.h), e = { ...el, x: (w / k - el.w) / 2, y: (h / k - el.h) / 2 }; return html`<span class="jn-thumb" aria-hidden="true" style=${{ width: w + 'px', height: h + 'px' }}><span style=${{ transform: `scale(${f(k)})` }}><${Box} el=${e} page=${page} paper=${{}} mode="mini" /></span></span>`; }
 /** page：{ date, style, paper, elements, mood, weather, place }；w：畫面上的寬。writing：正在打字的 { id, k }；children 會疊在紙上面（編輯用的框） */
 export function PageView({ page, w = W, mode = 'mini', writing, class: cls, children, pageRef, ...rest }) {
   const meta = useMemo(() => ({ date: page.date, style: page.style, mood: page.mood, weather: page.weather, place: page.place }), [page.date, page.style, page.mood, page.weather, page.place]), paper = paperOf(page.paper), plain = mode === 'mini' && w < 180, bg = usePaper(page.paper, plain), list = page.elements || [];

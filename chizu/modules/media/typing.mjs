@@ -19,34 +19,29 @@ const add = (id, x, by) =>
 
 export default function Typing({ o, deck, onDone }) {
   const [v, set] = useState(''),
-    from = useRef(null),
-    was = useRef(false),
+    [from, setFrom] = useState(() => deck.t.peek()),
     box = useRef(),
     rewind = settings.get('media.rewind', 2),
     stopOnType = settings.get('media.typeStop', true),
     lines = (o.transcript || []).slice(-4),
     t = deck.t.value;
   useEffect(() => {
-    from.current = deck.t.peek();
     if (!isTouch.peek()) box.current?.focus();
   }, []);
-  const type = (x) => {
-    if (!v && x && from.current === null) from.current = deck.t.peek();
-    if (stopOnType && x.length > v.length && deck.playing.peek()) {
-      was.current = true;
-      deck.pause();
-    }
-    set(x);
-  };
+  const mark = () => setFrom(deck.t.peek()),
+    type = (x) => {
+      if (stopOnType && x.length > v.length && deck.playing.peek()) deck.pause();
+      set(x);
+    };
   const enter = () => {
     const text = v.trim(),
       now = deck.t.peek();
     if (text) {
-      const start = Math.min(from.current ?? now, now);
+      const start = Math.min(from, now);
       add(o.id, { t: start, end: Math.max(now, start + 0.8), text }, 'hand');
     }
     set('');
-    from.current = now;
+    setFrom(now);
     if (text && rewind) deck.seek(Math.max(0, now - Math.min(rewind, 1)));
     deck.play();
   };
@@ -55,6 +50,9 @@ export default function Typing({ o, deck, onDone }) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       enter();
+    } else if (e.key === ' ' && !v) {
+      e.preventDefault();
+      mark(); // 還沒打字時空白鍵沒別的用處，拿來打點最順手
     } else if (e.key === 'Tab') {
       e.preventDefault();
       deck.toggle();
@@ -76,12 +74,12 @@ export default function Typing({ o, deck, onDone }) {
     );
   return html`<div class="mda-panel mda-type"><header class="mda-top"><b>自己聽打</b><span class="mda-gap" /><${IconBtn} n="sliders-horizontal" label="聽打設定" size="s" onClick=${setup} /><${Btn} size="s" onClick=${onDone}>打完了</${Btn}></header>
     <ol class="mda-lines is-past">${lines.map((x) => html`<li key=${x.t}><button type="button" class="mda-line" onClick=${() => deck.seek(x.t, { play: true })}><time>${clock(x.t)}</time><span>${x.text}</span></button></li>`)}</ol>
-    <div class="mda-typing"><time>${clock(from.current ?? t)}<${Icon} n="arrow-right" />${clock(t)}</time><${Area} areaRef=${box} value=${v} onInput=${type} onKeyDown=${keys} rows=${3} max=${240} placeholder="聽到什麼就打什麼" aria-label="這一句" /></div>
+    <div class="mda-typing"><time><button type="button" title="這一句從現在開始" aria-label=${`開頭 ${clock(from)}，按一下改成現在`} onClick=${mark}>${clock(from)}</button><${Icon} n="arrow-right" />${clock(t)}</time><${Area} areaRef=${box} value=${v} onInput=${type} onKeyDown=${keys} rows=${3} max=${240} placeholder="聽到什麼就打什麼" aria-label="這一句" /></div>
     <div class="mda-typing-act"><${Btn} icon="rotate-ccw" onClick=${() => {
       deck.nudge(-rewind);
       deck.play();
     }}>重聽 ${rewind} 秒</${Btn}><${Btn} kind="primary" onClick=${enter}>${v.trim() ? '記下這一句' : '跳過，接著播'}</${Btn}></div>
-    ${!isTouch.value && html`<p class="mda-hint mda-kb"><${Kbd}>Enter</${Kbd}>記下<${Kbd}>Tab</${Kbd}>播放、暫停<${Kbd}>Esc</${Kbd}>重聽</p>`}</div>`;
+    ${!isTouch.value && html`<p class="mda-hint mda-kb"><${Kbd}>Enter</${Kbd}>記下<${Kbd}>空白</${Kbd}>從這裡開始<${Kbd}>Tab</${Kbd}>播放、暫停<${Kbd}>Esc</${Kbd}>重聽</p>`}</div>`;
 }
 
 /** 邊播邊聽寫。how：'listen' 用麥克風聽喇叭；'device' 直接把聲音交給裝置 */

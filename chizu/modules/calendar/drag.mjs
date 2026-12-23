@@ -1,5 +1,5 @@
 // 日曆的手勢：拖日程（滑鼠直接拖、觸控按住再拖）、左右滑換日週月。手感和其他頁面共用 core/ui 的 dragPress。
-import { html, useRef, useEffect, useLayoutEffect } from '../../core/lib.mjs';
+import { html, useRef, useState, useEffect, useLayoutEffect } from '../../core/lib.mjs';
 import { dragPress, dragScroll, useLatest, reduced, cx } from '../../core/ui.mjs';
 
 const EDGE = 26, TURN = 620;                                                        // 停在左右邊緣多久會翻頁
@@ -80,7 +80,13 @@ export function useSwipe(ref, key, opts) {
     return () => { clearTimeout(st.t); for (const [n, f] of [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['wheel', wheel]]) el.removeEventListener(n, f); el.removeEventListener('click', click, true); };
   }, []);
 }
-/** 前、現在、後三頁排成一列。key 不變的那一頁換位置時不會重畫，所以換月不閃 */
+/**
+ * 前、現在、後三頁排成一列。key 不變的那一頁換位置時不會重畫，所以換月不閃。
+ * 新補上來的那一頁還在畫面外，等眼前這頁先出來再畫，按「下個月」才會馬上有反應。
+ */
 export function Track({ keys, render, class: c }) {
-  return html`<div class=${cx('cv-tr', c)}>${keys.map((k, i) => html`<div key=${k} class=${cx('cv-tr-p', i === 1 && 'is-cur')} style=${{ '--i': i - 1 }} aria-hidden=${i === 1 ? undefined : 'true'} inert=${i !== 1}>${render(k, i === 1)}</div>`)}</div>`;
+  const [ready, setReady] = useState([keys[1]]);
+  useEffect(() => { const t = setTimeout(() => setReady(keys), 60); return () => clearTimeout(t); }, [keys.join()]);
+  return html`<div class=${cx('cv-tr', c)}>${keys.map((k, i) => html`
+    <div key=${k} class=${cx('cv-tr-p', i === 1 && 'is-cur')} style=${{ '--i': i - 1 }} aria-hidden=${i === 1 ? undefined : 'true'} inert=${i !== 1}>${(i === 1 || ready.includes(k)) && render(k, i === 1)}</div>`)}</div>`;
 }

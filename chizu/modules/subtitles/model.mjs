@@ -8,7 +8,7 @@ export const isPicture = (o) => o.mediaType === 'image';
 export const projects = () =>
   store
     .all('media', { archived: false })
-    .filter((o) => isPicture(o) || o.mediaType === 'subs' || o.subtitles?.length)
+    .filter((o) => (isPicture(o) && o.boxes) || o.mediaType === 'subs' || o.subtitles?.length) // 沒框過字的圖片是檔案櫃的照片
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 export const trackOf = (o, id) => (id && (o.subtitles || []).find((x) => x.id === id)) || o.subtitles?.[0] || null;
 const each = (mediaId, trackId, fn, label, more) =>

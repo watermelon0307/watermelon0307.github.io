@@ -17,9 +17,9 @@ import { Play } from './play.mjs';
 
 const words = (o) => fold([o.title, ...(o.marks || []).map((m) => m.text), ...(o.transcript || []).map((l) => l.text), ...(o.tags || [])].join(' '));
 function Take({ o, on, pick, setPick }) {
-  const pane = usePane(), press = usePress((e) => menu(e, objectMenu(o, { hide: ['open'] }))), marks = (o.marks || []).length, sub = [`${fmtRelDay(when(o))} ${timeOf(when(o)) || ''}`, o.others && '有其他人', marks && `${marks} 個標記`, o.transcript?.length && '有文字'].filter(Boolean).join('，'), sel = pick?.includes(o.id);
+  const pane = usePane(), press = usePress((e) => menu(e, objectMenu(o, { hide: ['open'] })), () => pane.go('#/recorder/' + o.id)), marks = (o.marks || []).length, sub = [`${fmtRelDay(when(o))} ${timeOf(when(o)) || ''}`, o.others && '有其他人', marks && `${marks} 個標記`, o.transcript?.length && '有文字'].filter(Boolean).join('，'), sel = pick?.includes(o.id);
   if (pick) return html`<${Row} lead=${html`<${Check} on=${sel} label=${o.title} onChange=${() => setPick(sel ? pick.filter((x) => x !== o.id) : [...pick, o.id])} />`} title=${o.title} sub=${sub} meta=${clock(o.duration)} on=${sel} onClick=${() => setPick(sel ? pick.filter((x) => x !== o.id) : [...pick, o.id])} />`;
-  return html`<${Row} title=${o.title} sub=${sub} meta=${clock(o.duration)} on=${on} onClick=${() => pane.go('#/recorder/' + o.id)} ...${press} />`;
+  return html`<${Row} title=${o.title} sub=${sub} meta=${clock(o.duration)} on=${on} ...${press} />`;
 }
 const flag = (key, label, def, after) => { const on = settings.get(key, def); return { label, checked: on, run: () => { settings.set(key, !on); after?.(!on); } }; };
 function Shelf({ id }) {

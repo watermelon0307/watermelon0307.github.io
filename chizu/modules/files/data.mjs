@@ -3,9 +3,9 @@
 import { signal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { db } from '../../core/db.mjs';
-import { blobs } from '../../core/blobs.mjs';
+import { blobs, blobIdsIn } from '../../core/blobs.mjs';
 import { settings } from '../../core/settings.mjs';
-import { dateOf, today, addDays } from '../../core/time.mjs';
+import { dateOf, today, addDays, nowISO } from '../../core/time.mjs';
 import { has } from '../../core/find.mjs';
 import { extOf } from '../../fmt/media.mjs';
 import { typeOf, typeInfo, extFor, splitName, PLACES } from './types.mjs';
@@ -39,14 +39,15 @@ const isMade = (o, keys) => [...keys].every((k) => k === 'poster' || (o.kind ===
 // 顯示的名字一定帶副檔名：影音的標題沒有、貼上的圖沒有，都照檔案本身補上
 const fullName = (o, f) => { const ext = extFor(f.name, f.mime), t = (o?.title || '').trim() || f.name; return !ext || (extOf(t) && typeOf(t) === typeOf(f.name, f.mime)) ? t : `${t}.${ext}`; };
 function build() {
-  clearTimeout(timer); const users = new Map(), mine = new Map(), auto = new Set(), binned = new Set(), old = new Map();
+  clearTimeout(timer); const users = new Map(), mine = new Map(), auto = new Set(), binned = new Set(), old = new Map(); blobIdsIn(settings.dump(), auto);   // 頭像這種只有設定在用的，和自動做的一樣不列出來
   for (const o of store.everything()) for (const [id, keys] of refsOf(o)) { if (o.kind === 'media' && o.blobId === id) { if (!mine.has(id)) mine.set(id, o); else users.set(id, users.get(id) || []); } else if (isMade(o, keys)) auto.add(id); else (users.get(id) || users.set(id, []).get(id)).push({ id: o.id, kind: o.kind }); }
   for (const o of store.everything({ trash: true })) for (const [id] of refsOf(o)) { if (o.kind === 'media' && o.blobId === id) binned.add(id); else old.set(id, (old.get(id) || 0) + 1); }
   rows = []; extras = []; byId.clear();
   for (const f of files.values()) {
-    const obj = mine.get(f.id) || null, owners = users.get(f.id) || []; if (!obj && (owners.length ? owners.every((o) => o.kind === 'clip') : auto.has(f.id))) { extras.push(f); continue; } if (!obj && !owners.length && binned.has(f.id)) { extras.push({ ...f, bin: true }); continue; }
-    const name = fullName(obj, f), type = typeOf(name, f.mime), [base, ext] = splitName(name), a = aboutOf(f.id);
-    const r = { ...f, name, title: name, base, ext: ext.toLowerCase(), type, obj, owners, old: old.get(f.id) || 0, tags: obj?.tags || [], star: !!obj?.pinned, boxes: obj?.folders || [], note: obj?.note || '', w: a.w || obj?.w || 0, h: a.h || obj?.h || 0, secs: obj?.duration || a.secs || 0, taken: a.taken || '' }; rows.push(r); byId.set(f.id, r);
+    const obj = mine.get(f.id) || null, owners = users.get(f.id) || [], name = fullName(obj, f), type = typeOf(name, f.mime), [base, ext] = splitName(name), a = aboutOf(f.id);
+    const r = { ...f, name, title: name, base, ext: ext.toLowerCase(), type, obj, owners, old: old.get(f.id) || 0, tags: obj?.tags || [], star: !!obj?.pinned, mark: obj?.mark || '', boxes: obj?.folders || [], note: obj?.note || '', w: a.w || obj?.w || 0, h: a.h || obj?.h || 0, secs: obj?.duration || a.secs || 0, taken: a.taken || '' }; byId.set(f.id, r);
+    // 沒有登記、也沒有內容在用的不列出來：自動做的小圖、剪貼簿的圖、垃圾桶裡的、復原掉的。只算空間
+    if (obj || owners.some((o) => o.kind !== 'clip')) rows.push(r); else extras.push(Object.assign(r, { bin: binned.has(f.id), auto: auto.has(f.id) || owners.length > 0 }));
   }
   rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1)); tick.value++;
 }
@@ -65,7 +66,7 @@ export const allFileTags = () => { const n = new Map(); for (const r of allRows(
 const SORT = { new: (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0), old: (a, b) => (a.at < b.at ? -1 : 1), name: (a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }), size: (a, b) => b.size - a.size };
 export function placeRows(place, arg) {
   const all = allRows(); if (PLACES[place]) return all.filter((r) => PLACES[place].includes(r.type)); if (place === 'recent') { const from = addDays(today(), -14); return all.filter((r) => r.at && dateOf(r.at) >= from).slice(0, 200); }
-  if (place === 'star') return all.filter((r) => r.star); if (place === 'tag') return all.filter((r) => r.tags.includes(arg)); if (place === 'box') { const b = store.get(arg); return b ? inBox(b, all) : []; } return all;
+  if (place === 'star') return all.filter((r) => r.star); if (place === 'free') return [...(free.value || [])].map(rowOf).filter(Boolean); if (place === 'tag') return all.filter((r) => r.tags.includes(arg)); if (place === 'mark') return all.filter((r) => r.mark === arg); if (place === 'box') { const b = store.get(arg); return b ? inBox(b, all) : []; } return all;
 }
 /** 名字、標籤、備註、用在哪裡，再來是文件裡的字 */
 export function filterRows(list, { q = '', type = '', sort = 'new' } = {}) { const k = q.trim(); let l = type ? list.filter((r) => r.type === type) : list; if (k) l = l.filter((r) => has([r.name, r.note, ...r.tags, ...r.owners.map((o) => store.peek(o.id)?.title || '')], k) || has(textOf(r.id), k)); return sort === 'new' && list === rows ? l : [...l].sort(SORT[sort] || SORT.new); }
@@ -79,6 +80,7 @@ const freshObj = (r, more) => ({ title: titleFor(r.type, r.name), mediaType: r.t
 export function objOf(id) { const r = rowOf(id); if (r?.obj && store.peek(r.obj.id)) return r.obj.id; const m = made.get(id); if (m && store.peek(m) && !store.peek(m).deletedAt) return m; if (!r) return null; const o = store.create('media', freshObj(r)); made.set(id, o.id); return o.id; }
 export const change = (ids, make, label) => store.tx(label, () => [].concat(ids).map((id) => { const oid = objOf(id), o = oid && store.peek(oid), p = o && make(o, rowOf(id)); if (p) store.update(oid, p); return oid; }).filter(Boolean));
 export const setStar = (ids, on) => change(ids, () => ({ pinned: on }), on ? '加星號' : '拿掉星號');
+export const setMark = (ids, mark) => change(ids, () => ({ mark: mark || null }), mark ? '標上顏色' : '拿掉顏色');
 export const addTags = (ids, tags, off = []) => change(ids, (o) => ({ tags: [...new Set([...(o.tags || []), ...tags])].filter((t) => !off.includes(t)) }), '改標籤');
 export const putIn = (ids, boxId) => change(ids, (o) => ({ folders: [...new Set([...(o.folders || []), boxId])] }), `放進「${store.peek(boxId)?.title || '資料夾'}」`);
 export const takeFrom = (ids, boxId) => change(ids, (o) => ({ folders: (o.folders || []).filter((b) => b !== boxId) }), '從資料夾拿出來');
@@ -121,12 +123,12 @@ const union = (...l) => [...new Set(l.flat().filter(Boolean))];
 /** 把 drops 併進 keep：引用改過去，標籤、資料夾、備註合起來，多的那幾份進垃圾桶（所以每一份都要先有自己的 media 物件） */
 export async function mergeInto(keep, drops) {
   const k = rowOf(keep), list = drops.map(rowOf).filter((r) => r && r.id !== keep); if (!k || !list.length) return null; const pairs = new Map(list.map((r) => [r.id, keep])), skip = new Set(); let bin = [];
-  const before = () => { const to = objOf(keep), o = store.peek(to), own = list.map((r) => r.obj).filter(Boolean); bin = list.map((r) => objOf(r.id)); [to, ...bin].forEach((i) => skip.add(i)); own.forEach((x) => pairs.set(x.id, to)); store.update(to, { tags: union(o.tags, ...own.map((x) => x.tags)), folders: union(o.folders, ...own.map((x) => x.folders)), note: union(o.note, ...own.map((x) => x.note)).join('\n'), pinned: !!o.pinned || own.some((x) => x.pinned) }); };
+  const before = () => { const to = objOf(keep), o = store.peek(to), own = list.map((r) => r.obj).filter(Boolean); bin = list.map((r) => objOf(r.id)); [to, ...bin].forEach((i) => skip.add(i)); own.forEach((x) => pairs.set(x.id, to)); store.update(to, { tags: union(o.tags, ...own.map((x) => x.tags)), folders: union(o.folders, ...own.map((x) => x.folders)), note: union(o.note, ...own.map((x) => x.note)).join('\n'), pinned: !!o.pinned || own.some((x) => x.pinned), mark: o.mark || own.find((x) => x.mark)?.mark || null }); };
   const r = await repoint(pairs, list.length > 1 ? `合併 ${list.length + 1} 個一樣的檔案` : `合併「${k.name}」`, { skip, before, after: () => store.remove(bin) }); return { ...r, bin, size: list.reduce((n, x) => n + x.size, 0) };
 }
 /** 用新的內容換掉一個檔案（壓縮、轉檔）：標籤與引用跟著走，舊的進垃圾桶，還換得回來 */
 export async function replaceFile(id, blob, name) {
-  const r = rowOf(id), to = await blobs.put(blob, { name }), a = aboutOf(id); if (a.taken) setAbout(to, { taken: a.taken }); let own, bin; files.set(to, metaOf({ id: to, name, blob, mime: blob.type, size: blob.size, at: new Date().toISOString() }));
+  const r = rowOf(id), to = await blobs.put(blob, { name }), a = aboutOf(id); if (a.taken) setAbout(to, { taken: a.taken }); let own, bin; files.set(to, metaOf({ id: to, name, blob, mime: blob.type, size: blob.size, at: nowISO() }));
   const res = await repoint(new Map([[id, to]]), `換成「${name}」`, { before: () => { own = objOf(id); }, after: () => { store.update(own, { title: titleFor(r.type, name), fileName: name, size: blob.size, mime: blob.type }); bin = store.create('media', freshObj(r, { note: `換成「${name}」之前的檔案` })).id; store.remove(bin); } });
   return { ...res, id: to, bin, saved: r.size - blob.size };
 }
@@ -135,24 +137,24 @@ export async function replaceFile(id, blob, name) {
 export const job = signal(null);                                             // { label, done, total, name, stop }：整批工作的進度，換頁也看得到
 export async function withJob(label, total, fn) { const ctl = new AbortController(); job.value = { label, done: 0, total, name: '', stop: () => ctl.abort() }; try { return await fn({ signal: ctl.signal, step: (done, name = '') => { if (job.peek()) job.value = { ...job.peek(), done, name }; } }); } finally { job.value = null; } }
 const roomFor = async (n) => { const e = await db.estimate(); return !e.quota || e.quota - e.used > n * 1.05; };
-// 內容一樣的已經有了就不再存一份；只有大小一樣的才需要真的比對
-async function twinOf(f, signal) {
-  const near = f.size ? rows.filter((r) => r.size === f.size) : []; if (!near.length) return { hash: '' }; const { hashBlob } = await import('./hash.mjs'), hash = await hashBlob(f, { signal });
+// 內容一樣的已經有了就不再存一份；只有大小一樣的才需要真的比對。同一批裡面重複的照樣放進來，要不要合併讓使用者在「重複與相似」決定
+async function twinOf(f, signal, had) {
+  const near = f.size ? rows.filter((r) => r.size === f.size && had.has(r.id)) : []; if (!near.length) return { hash: '' }; const { hashBlob } = await import('./hash.mjs'), hash = await hashBlob(f, { signal });
   for (const r of near) { let h = aboutOf(r.id).hash; if (!h) { const b = await blobs.blob(r.id); if (!b) continue; h = await hashBlob(b, { signal }); setAbout(r.id, { hash: h }); } if (h === hash) return { hash, same: r }; } return { hash };
 }
-async function addOne(f, { boxId, tags, from, signal }) {
-  const { hash, same } = await twinOf(f, signal); if (same) { if (boxId) putIn([same.id], boxId); if (tags.length) addTags([same.id], tags); return { same: same.id }; }
+async function addOne(f, { boxId, tags, from, signal, merge, had }) {
+  const { hash, same } = await twinOf(f, signal, had); if (same) { if (boxId) putIn([same.id], boxId); if (tags.length) addTags([same.id], tags); return { same: same.id }; }
   const name = f.name || '貼上的檔案', type = typeOf(name, f.type), more = { ...(boxId && { folders: [boxId] }), ...(tags.length && { tags }), ...(from && { from }) }, lib = AV.includes(type) ? await addMedia(f) : null;
-  const id = lib ? store.peek(lib).blobId : await blobs.put(f, { name }); files.set(id, metaOf({ id, name, mime: f.type, size: f.size, at: new Date().toISOString() }));
-  const oid = lib || store.create('media', { ...freshObj({ id, name, type, mime: f.type, size: f.size }), ...more }, { label: '放進檔案' }).id; if (lib && Object.keys(more).length) store.update(lib, more, { undo: false }); made.set(id, oid);
+  const id = lib ? store.peek(lib).blobId : await blobs.put(f, { name }); files.set(id, metaOf({ id, name, mime: f.type, size: f.size, at: nowISO() }));
+  const oid = lib || store.create('media', { ...freshObj({ id, name, type, mime: f.type, size: f.size }), ...more }, { label: '放進檔案', merge }).id; if (lib && Object.keys(more).length) store.update(lib, more, { undo: false }); made.set(id, oid);
   if (type === 'image') { const { exifDate, nameDate, readAt } = await import('./bits.mjs'), taken = exifDate(await readAt(f, 0, 262144)) || nameDate(name); if (taken) setAbout(id, { taken }); } if (hash) setAbout(id, { hash }); return { id, oid };
 }
 /** 放一批檔案 → { ids（blob id）, same（已經有的）, failed:[{ name, why }], stopped, undo（復原用的步驟 id） } */
 export async function addFiles(list, { boxId, tags = [], from = '', signal, step = () => {} } = {}) {
-  await load(); const out = { ids: [], same: [], failed: [], stopped: false, undo: null }, news = []; if (!(await roomFor(list.reduce((n, f) => n + f.size, 0)))) throw new Error('放不下：這台裝置剩下的空間不夠。先到「空間」清一些檔案，再放一次。');
+  await load(); const out = { ids: [], same: [], failed: [], stopped: false, undo: null }, news = [], merge = 'files' + Date.now(), had = new Set(files.keys()); if (!(await roomFor(list.reduce((n, f) => n + f.size, 0)))) throw new Error('放不下：這台裝置剩下的空間不夠。先到「空間」清一些檔案，再放一次。');
   for (const [i, f] of list.entries()) {
     if (signal?.aborted) { out.stopped = true; break; } step(i, f.name);
-    try { const r = await addOne(f, { boxId, tags, from, signal }); if (r.same) out.same.push(r.same); else { out.ids.push(r.id); news.push(r.oid); } } catch (e) { if (e.name === 'AbortError') { out.stopped = true; break; } out.failed.push({ name: f.name, why: /quota|空間/i.test(e.name + e.message) ? '這台裝置的空間不夠' : e.message || '讀不出來' }); }
+    try { const r = await addOne(f, { boxId, tags, from, signal, merge, had }); if (r.same) out.same.push(r.same); else { out.ids.push(r.id); news.push(r.oid); } } catch (e) { if (e.name === 'AbortError') { out.stopped = true; break; } out.failed.push({ name: f.name, why: /quota|空間/i.test(e.name + e.message) ? '這台裝置的空間不夠' : e.message || '讀不出來' }); }
   }
   build(); if (news.length) out.undo = store.addUndo(news.length > 1 ? `放進 ${news.length} 個檔案` : '放進檔案', () => store.remove(news)); return out;
 }
@@ -164,5 +166,12 @@ export const fileOf = async (r) => { const b = r.blob || (await blobs.blob(r.id)
 export const forTidy = (r) => ({ id: r.id, name: r.name, type: r.type, taken: r.taken, text: textOf(r.id), projects: [...new Set(r.owners.map((o) => { const x = store.peek(o.id); return x?.kind === 'project' ? x : store.peek(x?.projectId); }).filter((p) => p?.kind === 'project' && !p.deletedAt).map((p) => p.title))] });
 
 // ── 沒人在用的 ──
-/** 沒有任何內容、舊版本、設定在用的檔案。鎖起來的筆記看不到裡面，要先告訴使用者 → { rows, locked } */
-export async function leftovers() { await load(); const { filesInUse } = await import('../trash/used.mjs'), { used } = await filesInUse(), edge = new Date(Date.now() - 36e5).toISOString(); return { rows: [...files.values()].filter((f) => !used.has(f.id) && f.at < edge).map((f) => byId.get(f.id) || { ...f, title: f.name, type: typeOf(f.name, f.mime), owners: [], tags: [], boxes: [] }), locked: store.all('note').filter((n) => n.sealed).length }; }
+export const free = signal(null);                                            // Set（檔案 id）；要翻所有舊版本，所以打開那一頁才算
+// 使用者整理過的（標籤、資料夾、星號、備註）不算沒人在用；影音庫裡的影片本身就是內容
+const kept = (r) => r.owners.length || r.star || r.mark || r.tags.length || r.boxes.length || r.note || (r.obj && AV.includes(r.type));
+/** 沒有任何內容、舊版本、設定在用，也沒整理過的檔案。鎖起來的筆記看不到裡面，要先告訴使用者 → { rows, locked } */
+export async function leftovers(now = Date.now()) {
+  await load(); const { filesInUse } = await import('../trash/used.mjs'), own = rows.filter((r) => r.obj && !kept(r)), { used } = await filesInUse(new Set(own.map((r) => r.obj.id)));
+  const list = [...files.values()].filter((f) => { const r = byId.get(f.id); return !used.has(f.id) && !(r && kept(r)) && (r?.obj || Date.parse(f.at) < now - 36e5); });   // 沒登記的要放超過一小時：可能正在寫的筆記還沒存
+  free.value = new Set(list.map((f) => f.id)); return { rows: list.map((f) => byId.get(f.id) || { ...f, title: f.name, type: typeOf(f.name, f.mime), owners: [], tags: [], boxes: [] }), locked: store.all('note').filter((n) => n.sealed).length };
+}

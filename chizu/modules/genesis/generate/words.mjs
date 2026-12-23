@@ -24,16 +24,18 @@ const TAILS = [
 ];
 const NOT_FIELD = /^(東西|小工具|小東西|小程式|小軟體|資料|內容們|作品|項目|紀錄|功能|畫面|介面|事情|一切|所有|全部|它|他|這些|那些|自己|大家|朋友|使用者|應用|App|app|軟體|工具|系統|網站|程式|頁面|分頁|按鈕|名字|名稱|標題)$/;
 const tidy = (s) => String(s || '').replace(/[「」『』"'（）()【】]/g, '').replace(/^(?:每|各)(?:一)?(?:部|本|個|次|天|筆|位|張|件|首|隻|盆|家|道|場)/, '').replace(/^(?:一|幾|兩|三)?(?:個|種|項|些|份|欄|格)/, '').replace(/^.*的(?=.{1,8}$)/, '').replace(/(?:欄位|欄|這一欄|等等?|之類的?|的功能|功能|的地方|啦|喔|呢|吧|了)$/, '').trim();
+// 「哪天」「多少錢」「tag」這種口語才換成欄位的說法；講得出名字的（購買日期、花費）照他的話寫
+const CASUAL = /^(?:哪|幾|多|花了|花多|打|急不|在哪|是否|圖$|時間$|tags?$|hashtag$|e?mail$)|不急$/i;
 /** 一個名詞 → 欄位。看不懂的當文字；太長、像動作的不收 */
 export function guessField(noun, { strict } = {}) {
   const s = tidy(noun); if (!s || [...s].length > 10 || NOT_FIELD.test(s) || /[?？!！]/.test(s)) return null;
-  const k = KNOWN.find((x) => x.re.test(s)); if (k) return { id: k.id, name: k.name || s, type: k.type, ...k.more };
+  const k = KNOWN.find((x) => x.re.test(s)); if (k) return { id: k.id, name: CASUAL.test(s) && k.name ? k.name : s, type: k.type, ...k.more };
   const t = TAILS.find(([re]) => re.test(s)); if (t) return { id: '', name: s, type: t[1], ...t[2] };
   return strict || /^(可以|能|會|要|想|讓|把|用|在|很|不)/.test(s) ? null : { id: '', name: s, type: 'text' };
 }
 /** 整句話裡提到的常見欄位（評分、封面、標籤…），不管前後怎麼說 */
 const LOUD = new Set(['cover', 'rating', 'tags', 'review', 'price', 'due', 'state', 'photo', 'url', 'mood']);
-export const mentioned = (said) => KNOWN.filter((k) => LOUD.has(k.id) && k.any.test(said) && !(k.id === 'photo' && /圖鑑|圖表|地圖|圖庫|圖書/.test(said) && !/照片|相片|圖片/.test(said))).map((k) => ({ id: k.id, name: k.name || said.match(k.any)[0], type: k.type, ...k.more }));
+export const mentioned = (said) => KNOWN.filter((k) => LOUD.has(k.id) && k.any.test(said) && !(k.id === 'photo' && /圖鑑|圖表|地圖|圖庫|圖書/.test(said) && !/照片|相片|圖片/.test(said)) && !(k.id === 'url' && !/連結|網址/.test(said))).map((k) => ({ id: k.id, name: k.name || said.match(k.any)[0], type: k.type, ...k.more }));
 // 「…的小工具」「…的 App」這種收尾不是欄位
 const body = (said) => said.replace(/的\s*(?:小|簡單的?|可愛的?)?(?:工具|App|應用|軟體|程式|本子|網站|系統|東西|頁面|小遊戲)(?=$|[，。；！？\n])/gi, '').replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1、');
 const RECORD = /(?:可以|能夠?|要能?|想要?|用來|方便|讓我)?(?:記錄|紀錄|記下|記住|記|填寫|填|寫下|存|保存|整理|管理|包含|包括|需要|欄位有|欄位是|欄位：|裡面有|要有|加上|加入|新增|有)(?:每一?(?:部|本|個|次|天|筆|位|張|件|首|隻|盆|家|道|場))?([^，。；！？\n]+)/g;

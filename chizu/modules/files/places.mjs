@@ -6,6 +6,7 @@ import { usePane } from '../../core/router.mjs';
 import { Page, Btn, IconBtn, Icon, Check, Search, Empty, Skeleton, confirm, toast, useAsync, useMore, cx } from '../../core/ui.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { typeOf, typeInfo, extFor, splitName, sizeText } from './types.mjs';
+import { has } from '../../core/find.mjs';
 import { addAndTell, openRename, oops } from './acts.mjs';
 import { withJob } from './data.mjs';
 import { openTemp } from './viewers.mjs';
@@ -15,7 +16,7 @@ const dirAt = async (root, path) => { let d = root; for (const p of path.split('
 export default function At({ path = [], query = {} }) {
   const id = path[0], at = query.p || '', pane = usePane(), conn = settings.get('connect.list', []).find((c) => c.id === id), local = conn?.service === 'folder', [q, setQ] = useState(''), [sel, setSel] = useState(null), here = '#/files/at/' + id;
   const [list, err, again, loading] = useAsync(async () => { if (!conn) return []; const { filesOf } = await import('../../connect/index.mjs'); return (await filesOf(id).list(at)).filter((e) => !e.name.startsWith('.')).sort(order); }, [id, at]); useEffect(() => { setSel(null); setQ(''); }, [id, at]);
-  const shown = useMemo(() => (list || []).filter((e) => !q.trim() || e.name.toLowerCase().includes(q.trim().toLowerCase())), [list, q]), [n, mark] = useMore(shown.length, 100), files = shown.filter((e) => !e.dir), picked = files.filter((e) => sel?.has(e.path)), parts = at.split('/').filter(Boolean), go = (p) => pane.go(here + (p ? '?p=' + encodeURIComponent(p) : ''));
+  const shown = useMemo(() => (list || []).filter((e) => !q.trim() || has([e.name], q.trim())), [list, q]), [n, mark] = useMore(shown.length, 100), files = shown.filter((e) => !e.dir), picked = files.filter((e) => sel?.has(e.path)), parts = at.split('/').filter(Boolean), go = (p) => pane.go(here + (p ? '?p=' + encodeURIComponent(p) : ''));
   if (!conn) return html`<${Page} title="找不到這個連線" back><${Empty} icon="unplug" title="這個連線已經中斷" action=${html`<${Btn} onClick=${() => pane.go('#/flow/connect?back=files')}>去應用連接</${Btn}>`} /></${Page}>`;
   const allow = async () => { try { const { folderReady } = await import('../../connect/index.mjs'); await folderReady(await db.kvGet('connect.folder.' + id), { ask: true }); again(); } catch (e) { oops(e); } };
   const get = async (e) => { const { filesOf } = await import('../../connect/index.mjs'), b = await filesOf(id).get(e.path); return new File([b], e.name, { type: b.type || e.type || '', lastModified: Date.parse(e.at) || Date.now() }); };

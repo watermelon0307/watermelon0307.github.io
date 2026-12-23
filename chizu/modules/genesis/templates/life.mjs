@@ -79,7 +79,7 @@ const storage = template({ id: 'storage', name: '東西放哪裡', group: 'life'
 }));
 
 const MOODS = [['很好', 'cheese', 'laugh'], ['平靜', 'matcha', 'smile'], ['普通', 'gray', 'meh'], ['累', 'sea', 'frown'], ['難過', 'taro', 'annoyed']];
-const diary = template({ id: 'diary', name: '小日子', group: 'life', icon: 'notebook-pen', color: 'strawberry', main: 'days', desc: '每天留一點點，以後的自己會想看', words: '日記 日誌 心情 生活 紀錄 手札 隨筆 感謝 回憶', helper: ['日記本', '今天過得怎麼樣？', '你陪人寫日記。先聽，再問一個小問題，不要給建議。', '這個月我開心的事有哪些？'] }, () => ({
+const diary = template({ id: 'diary', name: '小日子', group: 'life', icon: 'notebook-pen', color: 'strawberry', main: 'days', desc: '每天留一點點，以後的自己會想看', words: '寫日記 日記本 日記 日誌 心情 生活 紀錄 手札 隨筆 感謝 回憶', helper: ['日記本', '今天過得怎麼樣？', '你陪人寫日記。先聽，再問一個小問題，不要給建議。', '這個月我開心的事有哪些？'] }, () => ({
   theme: { id: 'auto', accent: '#f2b8a6', font: 'serif', round: 'soft' },
   tables: [T('days', '日記', 'notebook-pen', '一句話', [F('day', '日期', 'date', { def: 'today' }), pick('mood', '心情', MOODS.map(([n, c]) => `${n}|${c}`), { def: '普通' }), pick('sky', '天氣', ['晴|cheese', '多雲|gray', '雨|sea', '冷|taro', '熱|strawberry']), F('body', '今天的事', 'longtext'), F('photo', '照片', 'image'), F('thanks', '想謝謝誰')],
     [{ title: '下雨天的熱可可', day: day(-1), mood: '平靜', sky: '雨', body: '下班繞去那間小店，老闆多送了一顆棉花糖。' }, { title: '終於把房間整理好了', day: day(-3), mood: '很好', sky: '晴', body: '丟了三袋東西，地板看起來大了一倍。', thanks: '來幫忙搬櫃子的弟弟' }])],

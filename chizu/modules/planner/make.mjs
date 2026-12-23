@@ -2,9 +2,9 @@
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
-import { today, fmtShort } from '../../core/time.mjs';
+import { today } from '../../core/time.mjs';
 import { Page, Btn, Input, Area, Field, Seg, Chip, Icon, DateField, Stepper, cx, toast } from '../../core/ui.mjs';
-import { GOAL_LEVELS, periodOf, rangeOf, nameOf } from './periods.mjs';
+import { GOAL_LEVELS, periodOf, rangeOf, nameOf, dayText } from './periods.mjs';
 import { draftGoal, measureFor } from './smart.mjs';
 import { createGoal, goalOf, newKR } from './goals.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -43,7 +43,7 @@ function Review({ d, setD, level, period, parent, pane, onBack }) {
     <${Field} label="要做到什麼"><${Input} value=${d.title} onInput=${(title) => set({ title })} aria-label="要做到什麼" maxlength=${60} /></${Field}>
     <${Field} label="做到的那天，會是什麼樣子？"><${Input} value=${d.why} onInput=${(why) => set({ why })} aria-label="做到的樣子" placeholder="可以留白" />${d.pictures.length > 1 && html`<div class="cz-chips pl-gap">${d.pictures.map((p) => html`<${Chip} key=${p} on=${d.why === p} onClick=${() => set({ why: p })}>${p}</${Chip}>`)}</div>`}</${Field}>
     <${Field} label="怎麼知道做到了？" hint=${d.ways.length > 1 ? (on.length > 1 ? `${on.length} 個結果會一起算進度` : '可以選不只一個，會一起算進度') : ''}><div class="pl-ways">${d.ways.map((w, i) => html`<div key=${w.label} class=${cx(w.on && 'is-on')}><button type="button" role="checkbox" aria-checked=${!!w.on} onClick=${() => toggle(i)}><i>${w.on && html`<${Icon} n="check" />`}</i><b>${sayWay(w)}</b></button>${w.on && html`<${Tune} m=${w.measure} onChange=${(p) => change(i, p)} />`}</div>`)}</div></${Field}>
-    <${Field} label="什麼時候前？"><div class="cz-chips">${d.dues.map((x) => html`<${Chip} key=${x} on=${d.due === x} onClick=${() => set({ due: x })}>${x === end ? `${fmtShort(x)}・${nameOf(level, period)}底` : fmtShort(x)}</${Chip}>`)}<${DateField} size="s" value=${d.dues.includes(d.due) ? null : d.due} placeholder="別的日子" clear=${false} min=${today()} label="別的日子" onChange=${(due) => due && set({ due })} /></div></${Field}></div></${Page}>`;
+    <${Field} label="什麼時候前？"><div class="cz-chips">${d.dues.map((x) => html`<${Chip} key=${x} on=${d.due === x} onClick=${() => set({ due: x })}>${x === end ? `${dayText(x)}・${nameOf(level, period)}底` : dayText(x)}</${Chip}>`)}<${DateField} size="s" value=${d.dues.includes(d.due) ? null : d.due} placeholder="別的日子" clear=${false} min=${today()} label="別的日子" onChange=${(due) => due && set({ due })} /></div></${Field}></div></${Page}>`;
 }
 // 改了數字，標題的說法跟著變
 const sayWay = (w) => { const m = w.measure; return m.by === 'habit' ? (m.perWeek >= 7 ? '每天做' : `每週 ${m.perWeek} 次`) : m.by === 'number' && /[\d,]+/.test(w.label) ? w.label.replace(/[\d,]+/, m.target.toLocaleString('en-US')) : w.label; };

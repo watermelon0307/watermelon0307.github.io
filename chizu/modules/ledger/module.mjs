@@ -223,6 +223,7 @@ export default defineModule({
       }),
       brief: (a) => a.title || '一筆帳',
       preview: look('update'),
+      match: say('amend'),
       run: run('updateExpense')
     },
     {
@@ -235,6 +236,7 @@ export default defineModule({
       params: P({ id: S('編號'), title: S('名稱'), amount: N('金額'), date: D('日期') }),
       brief: (a) => a.title || '一筆帳',
       preview: look('remove'),
+      match: say('erase'),
       run: run('deleteExpense')
     },
     {
@@ -258,6 +260,7 @@ export default defineModule({
         ['title']
       ),
       brief: (a) => [a.title, a.amount].filter(Boolean).join(' '),
+      match: say('recurring'),
       run: run('addBill')
     },
     {
@@ -269,6 +272,7 @@ export default defineModule({
       desc: '使用者說某個固定收支或訂閱已經付了、扣了、收到了，就記下這一次。這次金額不同就填 amount；這次沒有發生就 skip。',
       params: P({ title: S('名稱'), amount: N('這次的金額', { minimum: 0 }), skip: { type: 'boolean', title: '這次跳過' } }, ['title']),
       brief: (a) => a.title,
+      match: say('paid'),
       run: run('confirmBill')
     },
     {
@@ -279,6 +283,7 @@ export default defineModule({
       keywords: '誰欠誰 欠我多少 分帳',
       desc: '和朋友之間還沒結清的錢：誰要給誰多少。',
       params: P({ person: S('只看某個人') }),
+      match: say('owes'),
       run: run('whoOwes')
     },
     {
@@ -300,6 +305,7 @@ export default defineModule({
       keywords: '餘額 還有多少錢 存款',
       desc: '每個帳戶現在的餘額。',
       params: P({}),
+      match: say('balance'),
       run: run('listAccounts')
     },
     {

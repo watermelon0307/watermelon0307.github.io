@@ -1,50 +1,58 @@
-// 讀一張收據：先找電子發票的 QR（最準），再讀圖上的字，最後才請會看圖的助理。都不行就讓使用者自己填。
+// 讀一張收據：先找電子發票的 QR（最準），再在這台裝置上讀圖上的字，看不出總額才請會看圖的助理。都不行就讓使用者自己填。
 import { settings } from '../../core/settings.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { today } from '../../core/time.mjs';
 import { readInvoice } from './einvoice.mjs';
 
-const HERE = import.meta.url;
-let list = null;
-// 文字辨識是另一個部分，不一定裝了：看離線清單裡有沒有，沒有就跳過，不去抓不存在的檔案
-async function part(name) {
-  try {
-    list ||= await (await fetch(new URL('../../files.js', HERE))).text();
-    return list.includes(`"ocr/${name}"`) ? await import(new URL('../../ocr/' + name, HERE).href) : null;
-  } catch {
-    list = null;
-    return null;
-  }
-}
-/** 圖片、影像畫面裡的條碼文字 */
+/** 圖片、影像畫面裡的條碼文字。讀條碼的工具載不到，也不能擋住後面讀字 */
 export async function codesIn(source) {
-  const mod = await part('codes.mjs');
-  if (mod?.readCodes)
-    try {
-      const l = await mod.readCodes(source);
-      if (l?.length) return l.map((x) => x.text);
-    } catch {
-      /* 換內建的試 */
-    }
-  if (!('BarcodeDetector' in globalThis)) return [];
   try {
-    const img = source instanceof Blob ? await createImageBitmap(source) : source;
-    return (await new BarcodeDetector({ formats: ['qr_code'] }).detect(img)).map((x) => x.rawValue);
+    const { readCodes } = await import('../../ocr/codes.mjs');
+    return (await readCodes(source)).map((x) => x.text);
   } catch {
     return [];
   }
 }
-/** 這台裝置讀得了 QR 嗎（決定要不要出現「掃發票」） */
-export const canScan = async () => 'BarcodeDetector' in globalThis || !!(await part('codes.mjs'));
-async function words(blob, signal) {
-  const mod = await part('index.mjs');
-  if (!mod?.readText) return '';
+/** 這台裝置有沒有相機（決定要不要出現「掃發票」） */
+export async function canScan() {
   try {
-    const r = await mod.readText(blob, { signal });
-    return typeof r === 'string' ? r : r?.text || '';
+    return (await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === 'videoinput');
+  } catch {
+    return false;
+  }
+}
+/** 桌面花紋、紙的邊緣會被讀成零碎的英文字母，沒有把握的就丟掉，不然會變成店名 */
+const speck = (x) => x.confidence != null && x.confidence < 60 && !/[\u4e00-\u9fff\d]/.test(x.text);
+/** 品名在左、價錢在右，隔得遠的常被讀成兩塊：高度差不多的併回同一行 */
+export function rowsOf(lines) {
+  const rows = [],
+    l = lines
+      .filter((x) => x.box && x.text?.trim() && !speck(x))
+      .map((x) => ({ x: x.box.x, h: x.box.h, mid: x.box.y + x.box.h / 2, text: x.text.trim() }))
+      .sort((a, b) => a.mid - b.mid);
+  for (const x of l) {
+    const last = rows.at(-1);
+    if (last && x.mid - last[0].mid < Math.min(x.h, last[0].h) * 0.6) last.push(x);
+    else rows.push([x]);
+  }
+  return rows
+    .map((r) =>
+      r
+        .sort((a, b) => a.x - b.x)
+        .map((x) => x.text)
+        .join('  ')
+    )
+    .join('\n');
+}
+/** 圖上的字，圖不會離開這台裝置。第一次要先下載辨識用的檔案，沒有網路時 why 會說 */
+async function words(blob, signal, onStep) {
+  try {
+    const { readText } = await import('../../ocr/index.mjs'),
+      r = await readText(blob, { signal, mode: 'local', onProgress: (k, say) => onStep?.(say || '讀圖上的字') });
+    return { text: rowsOf(r.lines || []) || r.text || '' };
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    return '';
+    return { text: '', why: /[\u4e00-\u9fff]/.test(e.message) ? e.message : '' };
   }
 }
 export async function fromText(text) {
@@ -91,9 +99,9 @@ export async function readReceipt(source, { signal, onStep } = {}) {
   const inv = readInvoice(await codesIn(blob));
   if (inv) return { ...inv, by: 'qr' };
   onStep?.('讀圖上的字');
-  const text = await words(blob, signal),
+  const { text, why = '' } = await words(blob, signal, onStep),
     t = text ? await fromText(text) : null;
-  if (t?.total) return { ...t, by: 'text' };
+  if (t?.total) return { ...t, text, by: 'text' };
   const { aiReady } = await import('../../ai/agent.mjs');
   if (settings.peek('receipts.ai', true) && aiReady('vision')) {
     onStep?.('請芝芝看圖');
@@ -102,8 +110,8 @@ export async function readReceipt(source, { signal, onStep } = {}) {
       if (v.total || v.items.length || v.shop) return { ...v, by: 'ai' };
     } catch (e) {
       if (e.name === 'AbortError') throw e;
-      if (!t) return { by: 'none', why: e.code === 'none' ? '' : e.message };
+      if (!t) return { by: 'none', why: e.code === 'none' ? why : e.message };
     }
   }
-  return t ? { ...t, by: 'text' } : { by: 'none', why: '' };
+  return t ? { ...t, text, by: 'text' } : { by: 'none', why, text };
 }

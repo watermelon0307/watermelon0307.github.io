@@ -39,7 +39,7 @@ export function finishTask(t, on = true) {
 export function KindChip({ date, plain }) {
   const kind = kindOf(date), k = KINDS[kind];
   const pick = (e) => menu(e.currentTarget, Object.entries(KINDS).map(([v, x]) => ({ label: x.name, icon: x.icon, checked: v === kind, run: () => { const back = setKind(date, v); toast(`${+date.slice(5, 7)}/${+date.slice(8)} 改成「${x.name}」`, { undo: store.addUndo('改這一天', back) }); } })), { title: '這一天' });
-  return html`<button type="button" class=${cx('pl-kind', 'is-' + kind, plain && 'is-plain')} onClick=${pick} aria-label=${`這一天：${k.name}，點一下可以改`}><${Icon} n=${k.icon} />${(kind !== 'normal' || !plain) && k.name}</button>`;
+  return html`<button type="button" class=${cx('pl-kind', 'is-' + kind, plain && 'is-plain')} onClick=${pick} title=${k.name} aria-label=${`這一天：${k.name}，點一下可以改`}><${Icon} n=${k.icon} />${!plain && k.name}</button>`;
 }
 /** 已經排的（深）和還能排的（淺） */
 export function RoomBar({ d, max }) { const pct = (n) => Math.min(100, (n / max) * 100) + '%'; return html`<span class="pl-bar" aria-hidden="true"><i style=${{ width: pct(d.busy + d.planned) }} /><em style=${{ width: pct(d.room) }} /></span>`; }

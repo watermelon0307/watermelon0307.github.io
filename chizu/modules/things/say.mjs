@@ -1,0 +1,25 @@
+// 收納盒聽得懂的話：問在哪、說放在哪、借出、還了、保固。
+import { today } from '../../core/time.mjs';
+import { findPlace, lent, oneThing, places } from './data.mjs';
+import { catOf, isRoom, monthsIn, pathOf, readPut, readThings, readWarranty } from './words.mjs';
+
+const tidy = (s) => String(s || '').replace(/^[：:，,\s]+|[。．！!？?\s]+$/g, '').replace(/^(?:我的|我們的|那個|這個|請問|幫我找|找一下)/, '').trim();
+/** 像不像家裡的一個地方：記過的、房間、或名字裡有櫃子抽屜這種字 */
+const isSpot = (s) => !!s && s.length < 16 && (isRoom(pathOf(s)[0]) || /[櫃箱盒架屜袋桌床包罐籃]|抽屜|層$/.test(s) || (places.all().length > 0 && !!findPlace(s)));
+
+export function whereIs(t) {
+  const s = t.trim(), m = /^(?:請問|幫我找(?:一下)?|找(?:一下)?)?(.{1,16}?)(?:到底)?(?:放|收|擺|藏|丟)?(?:到|在)(?:哪(?:裡|裏|邊|兒)?|什麼地方)(?:了|啊|呢|去)*[？?]?$/.exec(s) || /^(?:哪裡|哪裏)(?:有|找得到)(.{1,12}?)[？?]?$/.exec(s) || /^(?:幫我)?找(?:一下)?(?:我的)?(.{1,12}?)[？?]?$/.exec(s); if (!m) return null;
+  const name = tidy(m[1]), own = name && oneThing(name); return name && (own || /放|收|擺|藏/.test(s) || /[在到]哪/.test(s)) ? { args: { name: own ? own.title : name }, score: own ? 0.95 : /^(?:幫我)?找/.test(s) ? 0.4 : 0.8 } : null;
+}
+export function put(t) { if (/冰箱|冷凍|冷藏|購物|清單|日曆|行事曆|待辦|哪|[？?]/.test(t)) return null; const m = readPut(t.trim()); return m && isSpot(m.where) && m.what.length < 60 ? { args: m, score: oneThing(m.what) ? 0.92 : 0.84 } : null; }
+export function lend(t) {
+  const s = t.trim(), a = /^(?:我)?(?:把|將)?(.{1,20}?)借給(?:了)?\s*(.{1,10}?)(?:了)?$/.exec(s), b = /^(?:我)?(?:跟|向)(.{1,10}?)借(?:了|來)?(?:一?[個本把台支張])?(.{1,20}?)$/.exec(s); if (/錢|元|塊|\d{3,}/.test(s)) return null;
+  if (a) return { args: { name: tidy(a[1]), who: tidy(a[2]) }, score: 0.9 }; return b ? { args: { name: tidy(b[2]), who: tidy(b[1]), borrowed: true }, score: 0.88 } : null;
+}
+export function back(t) { const m = /^(?:.{0,6}?(?:把|將))?(.{1,20}?)(?:還(?:我|給我|回來|給他|了)+|拿回來)(?:了)?$/.exec(t.trim()), x = m && lent().find((y) => m[1].includes(y.title) || (m[1].length > 1 && y.title.includes(tidy(m[1])))); return x ? { args: { name: x.title }, score: 0.92 } : null; }
+export const lentList = (t) => (/(?:借(?:出去|給別人|來)?的?(?:東西)?有(?:哪些|什麼)|(?:什麼|哪些)東西(?:借出去|借給)|誰(?:跟我)?借(?:了|走))/.test(t) ? { args: {}, score: 0.88 } : null);
+export function addWarranty(t) {
+  const w = readWarranty(t, today()); if (w && (t.length > 24 || w.price)) return w.title ? { args: { name: w.title, until: w.until, ...(w.bought && { bought: w.bought }), ...(w.price && { price: w.price }) }, score: 0.86, why: '看起來是保固卡或購買證明' } : null;
+  const s = t.trim(), months = monthsIn(s), m = months && /^(?:我)?(?:剛?買了?|新買的)?(?:一?[台支個件])?(.{1,20}?)[，,\s]*(?:有|享)?保固/.exec(s); return m && tidy(m[1]) ? { args: { name: tidy(m[1]), months }, score: 0.86 } : null;
+}
+export function warranty(t) { const m = /^(.{0,16}?)(?:的)?保固(?:還有|剩|還剩)?(?:到|多久|什麼時候|何時|幾天|過了|還在)/.exec(t.trim()), own = m && tidy(m[1]) && oneThing(tidy(m[1])); return own ? { args: { name: own.title }, score: 0.92 } : /(?:哪些|什麼)(?:東西)?.{0,3}(?:還在)?保固|保固(?:快到期|清單)/.test(t) ? { args: {}, score: 0.86 } : null; }

@@ -3,11 +3,12 @@
 import { signal, batch } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { titleOf, isOn } from '../../core/registry.mjs';
 import { occurrences } from '../../core/agenda.mjs';
 import { fade } from '../../core/theme.mjs';
 import { today, addDays, atISO, hm, nowISO, weekday, timeOf, dateOf, toDate } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
+import { kindOf } from '../planner/daykind.mjs';
 import { CONTEXTS } from './presets.mjs';
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -48,10 +49,10 @@ const showBack = (was, ids) => { for (const [id, hidden] of Object.entries(was |
 let line = Promise.resolve(); const inLine = (fn) => { const p = line.then(fn); line = p.catch(() => {}); return p; };
 export const start = (id, o) => inLine(() => begin(id, o));
 export const end = (o) => inLine(() => finish(o));
-async function begin(id, { by = 'me', why = '', until = null, key = null, again = false } = {}) {
-  const c = contextOf(id); if (!c) throw new Error('沒有這個情境。'); if (now()) await finish({ quiet: true });
+async function begin(id, { by = 'me', why = '', until = null, key = null, allDay = false, again = false } = {}) {
+  const c = contextOf(id); if (!c) throw new Error('沒有這個情境。'); if (now()) await finish({ quiet: true, by });
   const after = patchOf(c), before = Object.fromEntries(Object.keys(after).map((k) => [k, settings.peek(k)])), hush = c.notify === 'quiet' && c.quietTo ? nextTime(c.quietTo) : null;
-  await fade(() => batch(() => { settings.set('context.now', { id, by, why, until, key, at: nowISO(), hush, before, after, cals: null }); for (const [k, v] of Object.entries(after)) settings.set(k, v); }));
+  await fade(() => batch(() => { settings.set('context.now', { id, by, why, until, key, allDay, at: nowISO(), hush, before, after, cals: null }); for (const [k, v] of Object.entries(after)) settings.set(k, v); }));
   if (c.cals?.length) settings.set('context.now', (n) => ({ ...n, cals: showOnly(c.cals), show: c.cals }));
   if (c.noise) { const m = await import('../noise/player.mjs'); try { await m.playNoise(c.noise); settings.set('context.now', (n) => n && ({ ...n, noise: true })); } catch { /* 沒有聲音也照常 */ } }
   if (by === 'rule' && !again) strip.value = { icon: c.icon, title: `「${c.title}」開始了`, text: why, action: { label: '結束', run: () => end() } };
@@ -63,29 +64,33 @@ async function finish({ quiet = false, by = 'me' } = {}) {
   const n = settings.peek('context.now', null); if (!n) return null; const c = contextOf(n.id);
   await fade(() => batch(() => { back(n); settings.set('context.now', undefined); })); if (n.cals) showBack(n.cals, n.show || []);
   if (n.noise) import('../noise/player.mjs').then((m) => m.stopNoise(), () => {});
-  if (by === 'me' && n.key) settings.set('context.skip', n.key);                    // 自己提早結束的，這一次就不要再自動打開
+  if (by === 'me' && n.key) settings.set('context.skip', [n.key, ...skipped()].slice(0, 8));   // 自己提早結束的，這一次就不要再自動打開
   strip.value = by === 'rule' && !quiet ? { icon: c?.icon || 'circle-check', title: `「${c?.title || '情境'}」結束了`, text: '通知和畫面都恢復原樣', brief: true } : null;
   return c;
 }
 
 // ---------- 自動切換 ----------
-const inside = (t, a, b) => (a <= b ? t >= a && t < b : t >= a || t < b);
+const inside = (t, a, b) => (a <= b ? t >= a && t < b : t >= a || t < b), skipped = () => [].concat(settings.peek('context.skip') || []);
 /** 現在符不符合這個情境自己設的條件 → { key, until, why } 或 null */
 export function ruleNow(c, at = new Date()) {
   const a = c.auto; if (!a) return null; const d = today(), t = hm(at), iso = nowISO();
   if (a.time?.on && a.time.from !== a.time.to) { const late = a.time.from > a.time.to && t < a.time.to, day = late ? addDays(d, -1) : d; if (inside(t, a.time.from, a.time.to) && (!a.time.days?.length || a.time.days.includes(weekday(day)))) return { key: `${c.id}|${day}|${a.time.from}`, until: atISO(a.time.from > a.time.to && !late ? addDays(d, 1) : d, a.time.to), why: `你設定的時間：${a.time.from}–${a.time.to}` }; }
   if (a.cal?.on && (a.cal.category || a.cal.word)) {
     const o = occurrences(d, d).find((x) => x.event.status !== 'cancelled' && (x.allDay || (x.startAt <= iso && x.endAt > iso)) && (!a.cal.category || x.event.category === a.cal.category) && (!a.cal.word || titleOf(x.event).includes(a.cal.word)) && (!x.allDay || a.cal.word));
-    if (o) return { key: `${c.id}|${o.key}`, until: o.allDay ? atISO(addDays(d, 1), '00:00') : o.endAt, why: `日曆上的「${titleOf(o.event)}」${o.allDay ? '' : `，到 ${timeOf(o.endAt)}`}` };
+    if (o) return { key: `${c.id}|${o.key}`, allDay: o.allDay, until: o.allDay ? atISO(addDays(d, 1), '00:00') : o.endAt, why: `日曆上的「${titleOf(o.event)}」${o.allDay ? '' : `，到 ${timeOf(o.endAt)}`}` };
   }
+  if (a.rest?.on && isOn('planner') && kindOf(d) === 'rest') return { key: `${c.id}|rest|${d}`, allDay: true, until: atISO(addDays(d, 1), '00:00'), why: '今天是你設定的休息日' };
   return null;
 }
-export const hasRules = () => contexts().some((c) => c.auto?.time?.on || c.auto?.cal?.on);
-/** 每分鐘看一次：時間到的收掉、符合條件的打開。自己手動開的不會被換掉 */
+export const isAuto = (c) => !!(c.auto?.time?.on || c.auto?.cal?.on || c.auto?.rest?.on);
+export const hasRules = () => contexts().some(isAuto);
+/** 現在該自動開的：時間到、行程開始的，排在「整天都算」的前面 */
+function due() { const skip = skipped(), l = contexts().map((c) => ({ c, r: ruleNow(c) })).filter((x) => x.r && !skip.includes(x.r.key)); return l.find((x) => !x.r.allDay) || l[0] || null; }
+/** 每分鐘看一次：時間到的收掉、符合條件的打開。自己手動開的不會被換掉；整天的會讓給時間到的，等它結束再回來 */
 export async function tick() {
-  const n = settings.peek('context.now', null), iso = nowISO();
+  let n = settings.peek('context.now', null); const iso = nowISO();
   if (n?.hush && n.hush <= iso) { batch(() => { back(n, BELL.filter((k) => k in n.after)); settings.set('context.now', { ...n, hush: null, after: Object.fromEntries(Object.entries(n.after).filter(([k]) => !BELL.includes(k))) }); }); }
-  if (n) { if (n.until && n.until <= iso) await end({ by: 'rule' }); else if (n.by === 'rule' && contextOf(n.id) && !ruleNow(contextOf(n.id))) await end({ by: 'rule' }); else return; }
-  for (const c of contexts()) { const r = ruleNow(c); if (r && r.key !== settings.peek('context.skip')) { await start(c.id, { by: 'rule', ...r }); return; } }
+  if (n && ((n.until && n.until <= iso) || (n.by === 'rule' && contextOf(n.id) && !ruleNow(contextOf(n.id))))) { await end({ by: 'rule' }); n = null; }
+  const hit = due(); if (hit && (!n || (n.by === 'rule' && n.allDay && !hit.r.allDay))) await start(hit.c.id, { by: 'rule', ...hit.r });
 }
 export const untilText = (n) => (n?.until ? `到 ${dateOf(n.until) === today() ? timeOf(n.until) : `${toDate(n.until).getMonth() + 1}/${toDate(n.until).getDate()}`}` : '');

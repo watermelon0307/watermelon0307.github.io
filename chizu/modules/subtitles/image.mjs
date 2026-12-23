@@ -1,6 +1,23 @@
 // 圖片字幕：框出圖上的字 → 讀出來 → 翻譯 → 蓋上去，存成新的圖片。
 import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
-import { Btn, EditText, Empty, IconBtn, Note, Page, Progress, Seg, Select, cx, download, menu, removeObject, sheet, toast } from '../../core/ui.mjs';
+import {
+  Btn,
+  EditText,
+  Empty,
+  IconBtn,
+  Note,
+  Page,
+  Progress,
+  Seg,
+  Select,
+  cx,
+  download,
+  menu,
+  removeObject,
+  sheet,
+  toast,
+  useAsync
+} from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -68,25 +85,26 @@ function Inside({ o, pane }) {
       c.getContext('2d').drawImage(img, -b.x * img.width, -b.y * img.height);
       return png(c);
     };
-  const read = () =>
+  const read = (mode = 'auto') =>
     work('讀圖上的字', async (signal) => {
-      const empty = boxes.filter((b) => !b.text?.trim());
+      const empty = boxes.filter((b) => !b.text?.trim()),
+        onProgress = (k, name) => setBusy({ name: name || '讀圖上的字', k: Math.round(k * 100), of: 100, percent: true });
       if (empty.length) {
         let next = boxes;
         for (const b of empty) {
-          const r = await readImageText(await crop(b), { signal });
+          const r = await readImageText(await crop(b), { signal, onProgress, mode });
           next = next.map((x) => (x.id === b.id ? { ...x, text: r.text } : x));
         }
         put(next, '讀圖上的字');
         return;
       }
-      const r = await readImageText(await blobs.blob(o.blobId), { signal }),
+      const r = await readImageText(await blobs.blob(o.blobId), { signal, onProgress, mode }),
         made = r.lines.some((l) => l.w > 0)
           ? blocksOf(r.lines.filter((l) => l.w > 0 && l.h > 0))
           : r.text
             ? [{ id: shortId(), x: 0.05, y: 0.8, w: 0.9, h: 0.16, text: r.text, tr: '' }]
             : [];
-      if (!made.length) throw new Error('沒有讀到字。在圖上拖一個框，把字圈起來再讀一次。');
+      if (!made.length) throw new Error('沒有讀到字。在圖上拖一個框，把字圈起來再讀一次；不是中文或英文的圖，先到「更多」換讀圖的語言。');
       put(made, '讀圖上的字');
       toast(`讀到 ${made.length} 塊字`, { undo: true });
     });
@@ -133,21 +151,29 @@ function Inside({ o, pane }) {
     download(await png(c), `${safe(o.title)}（譯）.png`, 'image/png');
     toast('存好了');
   };
+  // 先把框清掉，下一次畫面更新之後再讀整張
+  const [redo, setRedo] = useState(null),
+    [smart] = useAsync(() => import('../../ocr/index.mjs').then((m) => m.canAsk()), []),
+    again = (mode) => {
+      put([], '清掉文字框');
+      setRedo(mode);
+    };
+  useEffect(() => {
+    if (!redo) return;
+    setRedo(null);
+    read(redo);
+  }, [redo]);
   const main =
       !boxes.length || boxes.every((b) => !b.text?.trim())
-        ? { label: '讀出圖上的字', run: read }
+        ? { label: '讀出圖上的字', run: () => read() }
         : left || !done
           ? { label: `翻譯 ${left || boxes.length} 塊`, run: pickLang }
           : { label: '存成圖片', run: save },
     more = () => [
-      {
-        label: '重新讀一次',
-        icon: 'scan-text',
-        run: () => {
-          put([], '清掉文字框');
-          setTimeout(read, 30);
-        }
-      },
+      { label: '重新讀一次', icon: 'scan-text', run: () => again('auto') },
+      smart && { label: '請模型重新讀', icon: 'sparkles', run: () => again('ai') },
+      { label: '讀圖的語言', icon: 'languages', run: () => import('../../ocr/setup.mjs').then((m) => m.openReadSetup()) },
+      '-',
       done > 0 && { label: '換一種語言', icon: 'languages', run: pickLang },
       done > 0 && { label: '存成圖片', icon: 'download', run: save },
       '-',
@@ -162,7 +188,7 @@ function Inside({ o, pane }) {
       }
     ],
     one = pane.size === 'narrow' || pane.width < 860;
-  return html`<${Page} class=${cx('sbt-room', one && 'is-one')} wide flush back title=${html`<${EditText} tag="h1" value=${o.title} placeholder="圖片" onSave=${(title) => patch(o.id, { title: title || '圖片' }, '改名字')} />`} actions=${html`<${Btn} kind="primary" busy=${!!busy} disabled=${!img} onClick=${main.run}>${main.label}</${Btn}>`} more=${more}><div class=${cx('sbt-img', one && 'is-one')}><section>${lost ? html`<${Empty} icon="image-off" title="圖片不在這台裝置上" text="框和文字都還在，把同一張圖片再加進來就能看。" />` : html`<${Board} img=${img} o=${o} boxes=${boxes} sel=${sel} onSel=${setSel} put=${put} cover=${view === 'tr'} />`}<div class="sbt-img-bar">${
+  return html`<${Page} class=${cx('sbt-room', one && 'is-one')} wide flush back title=${html`<${EditText} tag="h1" value=${o.title} placeholder="圖片" onSave=${(title) => patch(o.id, { title: title || '圖片' }, '改名字')} />`} actions=${html`<${Btn} kind="primary" busy=${!!busy} disabled=${!img} onClick=${main.run}>${busy ? (busy.name === '翻譯' ? '翻譯中' : '讀圖中') : main.label}</${Btn}>`} more=${more}><div class=${cx('sbt-img', one && 'is-one')}><section>${lost ? html`<${Empty} icon="image-off" title="圖片不在這台裝置上" text="框和文字都還在，把同一張圖片再加進來就能看。" />` : html`<${Board} img=${img} o=${o} boxes=${boxes} sel=${sel} onSel=${setSel} put=${put} cover=${view === 'tr'} />`}<div class="sbt-img-bar">${
     done > 0
       ? html`<${Seg} size="s" value=${view} onChange=${setView} label="看哪一種" options=${[
           { v: 'raw', label: '原圖' },
@@ -170,7 +196,7 @@ function Inside({ o, pane }) {
         ]} />`
       : html`<p class="mda-hint">在圖上拖一個框，可以自己圈出要翻的地方。</p>`
   }</div></section>
-    <section class="sbt-side">${busy && html`<div class="mda-job"><${Progress} value=${busy.k} max=${busy.of} label=${busy.name} /><span>${busy.name}${busy.of ? ` ${busy.k}／${busy.of}` : ''}</span><${Btn} size="s" kind="plain" onClick=${() => stop.current.abort()}>停止</${Btn}></div>`}${bad && html`<${Note} tone="bad">${bad}</${Note}>`}<ol class="sbt-boxes">${boxes.map(
+    <section class="sbt-side">${busy && html`<div class="mda-job"><${Progress} value=${busy.k} max=${busy.of} label=${busy.name} /><span>${busy.name}${busy.of ? (busy.percent ? ` ${busy.k}%` : ` ${busy.k}／${busy.of}`) : ''}</span><${Btn} size="s" kind="plain" onClick=${() => stop.current.abort()}>停止</${Btn}></div>`}${bad && html`<${Note} tone="bad">${bad}</${Note}>`}<ol class="sbt-boxes">${boxes.map(
       (b, i) =>
         html`<${Item} key=${b.id} b=${b} i=${i} on=${sel === b.id} onSel=${() => setSel(b.id)} onEdit=${(p, k) =>
           put(

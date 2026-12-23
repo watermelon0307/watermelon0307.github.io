@@ -3,6 +3,7 @@ import { similar } from '../../core/search.mjs';
 import { store } from '../../core/store.mjs';
 import { keywords, fold } from '../../text/index.mjs';
 import { flow } from './logic.mjs';
+import { playable } from './data.mjs';
 
 const textOf = (o) =>
   [o.title, o.note, flow(o.transcript || []).text, ...(o.chapters || []).map((c) => c.title), ...(o.marks || []).map((m) => m.text)]
@@ -16,7 +17,7 @@ export async function related(id, k = 3) {
       .filter((w) => w.length > 1),
     out = [];
   if (!mine.length) return out;
-  for (const r of (await similar(id, 40)).filter((x) => x.object.kind === 'media' && x.object.mediaType !== 'image')) {
+  for (const r of (await similar(id, 40)).filter((x) => x.object.kind === 'media' && playable(x.object))) {
     const text = fold(textOf(r.object)),
       both = mine.filter((w) => text.includes(fold(w)));
     const tags = (me.tags || []).filter((t) => (r.object.tags || []).includes(t));

@@ -306,11 +306,12 @@ export function voice() {
     const a = new Audio();
     a.preload = 'metadata';
     shared.attach(a);
+    a.addEventListener('ended', () => import('./albums.mjs').then((m) => m.skip(1))); // 專輯、節目放完接下一個
   }
   return shared;
 }
 /** 把某段聲音放上共用播放器。已經在播同一段就接著用 */
-export async function openVoice(o, src) {
+export async function openVoice(o, src, { fresh = false } = {}) {
   const d = voice();
   if (nowId.peek() === o.id && d.el.src) return d;
   const { keepPlace, seen } = await import('./data.mjs');
@@ -319,8 +320,9 @@ export async function openVoice(o, src) {
   d.loop.value = null;
   d.bad.value = '';
   nowId.value = o.id;
+  dispatchEvent(new Event('chizu-media')); // 底下的小播放器這時候才需要載入
   d.el.src = src;
-  const from = seen(o) >= 1 ? 0 : o.position || 0;
+  const from = fresh || seen(o) >= 1 ? 0 : o.position || 0;
   d.t.value = from;
   d.dur.value = o.duration || 0;
   if (from) d.el.currentTime = from;
@@ -338,18 +340,18 @@ export function closeVoice() {
 }
 
 /** 鎖定畫面、耳機按鍵也能控制 */
-export function tellSystem(deck, { title, artist = '', cover } = {}) {
+export function tellSystem(deck, { title, artist = '', album = '', cover, next = null, prev = null } = {}) {
   const m = navigator.mediaSession;
   if (!m) return;
   try {
-    m.metadata = new MediaMetadata({ title, artist, artwork: cover ? [{ src: cover, sizes: '512x512' }] : [] });
+    m.metadata = new MediaMetadata({ title, artist, album, artwork: cover ? [{ src: cover, sizes: '512x512' }] : [] });
     const on = {
       play: () => deck.play(),
       pause: () => deck.pause(),
       seekbackward: () => deck.nudge(-10),
       seekforward: () => deck.nudge(10),
-      previoustrack: null,
-      nexttrack: null,
+      previoustrack: prev,
+      nexttrack: next,
       seekto: (e) => deck.seek(e.seekTime)
     };
     for (const k in on)

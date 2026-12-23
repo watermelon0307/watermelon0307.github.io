@@ -4,6 +4,7 @@ import { fmtRelDay, isDate } from '../../core/time.mjs';
 import { ensureAccount } from '../ledger/data.mjs';
 import { cycleOf } from '../ledger/cycles.mjs';
 import { CODES, money } from '../ledger/money.mjs';
+import { diff } from '../ledger/tools.mjs';
 import { quitHelp, serviceOf } from './services.mjs';
 import { STATES, saveSub, subs, totals } from './data.mjs';
 
@@ -76,7 +77,7 @@ const NAME = { amount: '金額', cycle: '週期', next: '下次扣款', trial: '
   show = (k, v) => (k === 'cycle' ? cycleOf(v).label : k === 'state' ? stateName(v) : k === 'quit' ? (v ? '是' : '否') : (v ?? '沒有'));
 export const preview = (a) => {
   const s = find(a.title);
-  return Object.entries(patchOf(a)).map(([k, v]) => ({ title: `${s.title}・${NAME[k]}`, before: String(show(k, s[k])), after: String(show(k, v)) }));
+  return Object.entries(patchOf(a)).map(([k, v]) => diff(`${s.title}・${NAME[k]}`, String(show(k, s[k])), String(show(k, v))));
 };
 export function update(a) {
   const s = find(a.title),

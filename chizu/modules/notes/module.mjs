@@ -10,6 +10,7 @@ const write = () => import('./start.mjs').then((m) => m.startWriting()), acts = 
 export default defineModule({
   id: 'notes', name: '筆記', en: 'Notes', icon: 'note', tint: 'taro', group: 'core', order: 5, base: import.meta.url, desc: '十八種筆記、雙向連結、模板', keywords: '文件 文檔 markdown 記事 資料夾 標籤',
   tools: [...own, ...ai, ...types, ...templates, ...share],
+  templates: () => import('./templates/list.mjs').then((m) => m.noteTemplates),
   commands: [
     { id: 'notes.new', title: '寫一則筆記', icon: 'square-pen', keywords: '新增 空白 記下 new note', keys: ['mod+n', 'alt+shift+n'], run: write },
     { id: 'notes.form', title: '建立新筆記', icon: 'notebook-pen', keywords: '表單 類型 手寫 清單 便利貼', run: () => go('#/notes/new') },

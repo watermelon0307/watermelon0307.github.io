@@ -9,5 +9,15 @@ export const openersOf = (ext) => [...modules.values()].filter((m) => isOn(m.id)
 let held = null;
 /** 匯入頁載入時呼叫，拿得到檔案就直接讀 */
 export const takeHanded = () => { const f = held; held = null; return f; };
-/** 帶著檔案去別人的匯入頁。那一頁沒有來拿，就請使用者在那裡選同一個檔案 */
-export function handTo(hash, file, hint) { held = file; go(hash); setTimeout(() => { if (held === file) { held = null; toast(hint, { ms: 6000 }); } }, 1600); }
+const later = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/** 把檔案放到那一頁的拖放區，和使用者自己拖進去一樣 → 有沒有放成 */
+function dropOn(file) {
+  const el = document.querySelector('.cz-page button[class*="drop"], .cz-page [class*="-drop"]'); if (!el) return false;
+  try { const d = new DataTransfer(); d.items.add(file); const e = new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true }); return !!e.dataTransfer?.files?.length && !el.dispatchEvent(e); } catch { return false; }
+}
+/** 帶著檔案去別人的匯入頁。那一頁會自己來拿最好；沒有就幫它放到拖放區，都不行才請使用者再選一次 */
+export async function handTo(hash, file, hint) {
+  held = file; go(hash); const drop = () => { if (held !== file) return true; if (!dropOn(file)) return false; held = null; return true; };
+  for (let i = 0; i < 12; i++) { await later(150); if (held !== file) return; if (i > 1 && drop()) return; }
+  if (held === file) { held = null; toast(hint, { ms: 6000 }); }
+}

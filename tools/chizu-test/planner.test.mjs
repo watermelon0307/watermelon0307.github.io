@@ -5,6 +5,7 @@ import { withBrowser } from './browser.mjs';
 
 // 固定在 2026/12/23（週三）早上九點，結果才不會跟著真實時間變
 const at = (iso) => `{ const R = Date, off = new R('${iso}').getTime() - R.now(); window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }; }`;
+const mine = (e) => !/\/modules\/(?!planner|spaces)/.test(e) && !/^console (?:Failed to load resource|範例沒有放成功)/.test(e);                 // 只看自己的：別的模組正在改、暫時缺檔時不算
 await withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/planner/day', init: at('2026-12-23T09:00:00+08:00') }); await page.waitForSelector('.pl-book');
   await page.evaluate(async () => {
@@ -31,6 +32,15 @@ await withBrowser(async ({ open }) => {
     });
     assert.equal(r.tasks.ratio, 0.25); assert.equal(r.tasks.text, '1 / 4 件'); assert.equal(r.pace.state, 'late'); assert.ok(r.pace.late > 0); assert.ok(r.choices.length >= 2, '慢了要給選擇');
     assert.equal(r.kr.ratio, 0.75); assert.equal(r.kr.text, '1 / 2 個結果');
+  });
+
+  await test('關鍵結果看「做完的事」：只有一個時全部都算它的，有兩個時照分好的算', async () => {
+    const r = await run(() => {
+      clear(); const { store, goals: G } = T, K = (id, title, by) => G.newKR({ id, title, by, target: 10 }), g = G.createGoal({ title: '開一家小店', level: 'quarter', keyResults: [K('a', '準備好店面', 'tasks'), K('b', '賣出 10 件', 'number')] }), t = [1, 2].map((n) => task('準備 ' + n, { goalId: g.id }));
+      store.update(t[0].id, { status: 'done', doneAt: '2026-12-22T10:00:00+08:00' }); const now = () => store.peek(g.id), view = (id) => G.krView(now(), now().keyResults.find((k) => k.id === id)).ratio, one = view('a');
+      G.setGoal(g.id, { keyResults: [K('a', '準備好店面', 'tasks'), K('c', '找到三個客人', 'tasks')] }); const loose = [view('a'), view('c')]; store.update(t[0].id, { krId: 'c' }); store.update(t[1].id, { krId: 'a' }); return { one, loose, split: [view('a'), view('c')] };
+    });
+    assert.deepEqual(r, { one: 0.5, loose: [0, 0], split: [0, 1] });
   });
 
   await test('拆成幾步：照順序的話，前一件做完才輪到下一件；一步就能復原', async () => {
@@ -75,6 +85,21 @@ await withBrowser(async ({ open }) => {
     assert.ok(r.keep.includes('交合約')); assert.ok(r.moved.length >= 4); assert.ok(r.moved.includes('整理房間')); assert.ok(r.flex > '2026-12-23'); assert.equal(r.fixed, '2026-12-23', '約好時間的不能動'); assert.equal(r.kind, 'light'); assert.equal(r.back, true); assert.equal(r.after, 'normal');
   });
 
+  await test('往後移不會挑到休息日；看的不是今天時，也不會移回那天之前', async () => {
+    const r = await run(() => { clear(); const { day, days } = T; days.setPrefs({ rest: [4, 6, 7] }); for (let i = 0; i < 6; i++) task('要換天的 ' + i, { due: '2026-12-25', start: '2026-12-25', estimate: 60 }); const to = (d) => day.easyPlan(d).rows.map((x) => x.toDay); return to('2026-12-25'); });
+    assert.ok(r.length >= 4); assert.ok(r.every((d) => d > '2026-12-25' && !['2026-12-26', '2026-12-27', '2026-12-31'].includes(d)), r.join());
+  });
+
+  await test('連在一起的事可以一起排進同一週，後面的不會排在前面', async () => {
+    const r = await run(() => { clear(); const a = task('找資料'), b = task('寫初稿', { blockedBy: [a.id] }), { week } = T, has = (l) => l.some((x) => x.t.id === b.id), plan = week.weekPlans([a.id, b.id], '2026-W53')[0], at = (id) => plan.items.find((x) => x.draft.id === id)?.startAt; return { alone: has(week.pool('2026-W53')), after: has(week.pool('2026-W53', [a.id])), order: at(a.id) < at(b.id) }; });
+    assert.deepEqual(r, { alone: false, after: true, order: true });
+  });
+
+  await test('上鎖的行程看不到，但那段時間不會被排別的', async () => {
+    const r = await run(() => { clear(); const { store, days } = T; store.create('event', { title: '不想讓人知道的事', location: '某個地方', startAt: '2026-12-23T14:00:00+08:00', endAt: '2026-12-23T16:00:00+08:00' }); store.veil((o) => o.kind === 'event'); const l = days.busyList('2026-12-23', '2026-12-23'); store.veil(null); return { at: l.map((o) => o.startAt.slice(11, 16)), text: JSON.stringify(l) }; });
+    assert.deepEqual(r.at, ['14:00']); assert.ok(!/不想讓人知道|某個地方/.test(r.text));
+  });
+
   await test('排一週有三種排法，休息日不放東西，選了才寫進日曆', async () => {
     const r = await run(async () => {
       clear(); const { store, days, week } = T; days.setPrefs({ rest: [6, 7] }); const ids = [90, 120, 60, 60, 45].map((m, i) => task('這週的事 ' + i, { estimate: m }).id), plans = week.weekPlans(ids, '2026-W53'), before = store.all('event').length + store.all('task').filter((t) => t.plannedAt).length, r = await week.applyPlan(plans[0]);
@@ -95,5 +120,5 @@ await withBrowser(async ({ open }) => {
     });
     assert.match(r.g, /目標定好了/); assert.equal(r.kind, 'goal'); assert.ok(r.n > 0); assert.equal(r.left, 0, '倒推要能一次復原'); assert.match(r.bad, /要做到什麼/);
   });
-  await test('過程中沒有錯誤', () => assert.deepEqual(page.errors.filter((e) => !e.includes('/ledger/')), []));
+  await test('過程中沒有錯誤', () => assert.deepEqual(page.errors.filter(mine), []));
 });

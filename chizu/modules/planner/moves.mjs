@@ -37,7 +37,7 @@ function Shift({ date, easy, close }) {
     ${p.rows.length > 0 ? html`<section class="pl-move"><h4>${easy ? '這些挪到之後' : '這些往後移'}</h4>${p.rows.map((r) => html`<label key=${r.id} class=${cx(off.includes(r.id) && 'is-off')}><${Check} on=${!off.includes(r.id)} label=${`移走「${r.title}」`} onChange=${(v) => setOff(v ? off.filter((x) => x !== r.id) : [...off, r.id])} /><span><b>${r.title}</b><small>${r.from}<${Icon} n="arrow-right" />${r.to}</small></span></label>`)}</section>` : html`<p class="pl-lead">${easy ? '今天本來就沒有排什麼，好好休息。' : '剩下的今天都排得下，不用移。'}</p>`}
     ${p.stay.map((s, i) => html`<p key=${i} class="pl-tip">「${s.title}」沒有動：${s.why}</p>`)}
     ${easy && date === today() && isOn('spaces') && html`<label class="pl-chain"><${Check} on=${hush} label="今天只留重要的通知" onChange=${setHush} /><span>今天只留重要的通知</span></label>`}
-    <footer class="pl-foot"><${Btn} kind="primary" size="l" block disabled=${!easy && !on.length} onClick=${save}>${easy ? '今天就這樣' : on.length ? `往後移 ${on.length} 件` : '沒有要移的'}</${Btn}></footer></div>`;
+    <footer class="pl-foot">${!easy && !p.rows.length ? html`<${Btn} size="l" block onClick=${() => close()}>好</${Btn}>` : html`<${Btn} kind="primary" size="l" block disabled=${!easy && !on.length} onClick=${save}>${easy ? '今天就這樣' : on.length ? `往後移 ${on.length} 件` : '沒有要移的'}</${Btn}>`}</footer></div>`;
 }
 
 // ---------- 把目標拆小 ----------

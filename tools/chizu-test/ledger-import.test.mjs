@@ -29,6 +29,12 @@ test('銀行明細：前面有抬頭、民國日期、支出與存入分兩欄�
   assert.equal(g.head, 2); assert.deepEqual(items.map((i) => [i.type, i.amount, i.date]), [['out', 1280, '2026-12-02'], ['in', 42000, '2026-12-05']]); assert.equal(items[0].category, '日用'); assert.deepEqual(skipped, [{ line: 6, why: '讀不出日期' }]);
 });
 
+test('存摺的「提出、存入」、信用卡只寫月日而且退款是負的', () => {
+  const book = read(`交易日期,帳務日期,說明,提出,存入,餘額,備註\n2026/12/20,2026/12/20,跨行轉帳,"3,000",,"82,850",房租\n2026/12/05,2026/12/05,薪資,,"42,000","85,850",`);
+  assert.deepEqual(book.items.map((i) => [i.date, i.type, i.amount]), [['2026-12-20', 'out', 3000], ['2026-12-05', 'in', 42000]]); assert.equal(book.skipped.length, 0);
+  const card = read('消費日,入帳日,消費明細,金額,幣別\n12/18,12/20,UBER TRIP,235,TWD\n12/19,12/21,蝦皮退款,-499,TWD\n12/30,01/02,書店,380,TWD', { now: '2026-12-23' });
+  assert.deepEqual(card.items.map((i) => [i.date, i.type, i.amount]), [['2026-12-18', 'out', 235], ['2026-12-19', 'in', 499], ['2025-12-30', 'out', 380]]);
+});
 test('同一份再匯入一次全部認得出來；兩筆一模一樣的帳都留著；手動記過的先放旁邊', () => {
   const csv = `日期,名稱,金額\n2026/12/01,咖啡,65\n2026/12/01,咖啡,65\n2026/12/02,午餐,120`, first = compare(withKeys(read(csv).items), []); assert.deepEqual(first.map((i) => i.state), ['new', 'new', 'new']); assert.equal(new Set(first.map((i) => i.importKey)).size, 3);
   assert.deepEqual(compare(withKeys(read(csv).items), first).map((i) => i.state), ['again', 'again', 'again']);

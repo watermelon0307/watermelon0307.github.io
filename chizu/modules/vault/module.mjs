@@ -6,6 +6,7 @@ import { go } from '../../core/router.mjs';
 // 「打開密碼箱」，或直接問「我的 Netflix 密碼是多少」：芝芝不能代查，只能帶過去。「提醒我改密碼」不是在問密碼
 function wantsVault(text) {
   const s = text.replace(/[\s？?。]/g, ''), open = /^(請|幫我|麻煩)?(打開|開啟|開|去|看|進|到)?(我的|起司|芝芝)?(密碼箱|密碼庫|證件夾|證件包)$/.exec(s); if (open) return { args: { where: /證件/.test(open[3] + open[4]) ? 'idcards' : 'vault' }, score: 0.9 };
+  if (/^(我的|起司|芝芝)?(密碼箱|密碼庫|證件夾|證件包)(裡面?|裏)?(都|還)?(有|放了?|存了?)(什麼|哪些|幾|多少|沒有)/.test(s)) return { args: { where: /證件/.test(s) ? 'idcards' : 'vault' }, score: 0.9 };
   if (!/密碼/.test(s) || /產生|生成|一組|改|換|設|提醒|記得|待辦|筆記/.test(s)) return null;
   return /密碼(是|為)?(什麼|多少|幾號|哪個|忘)/.test(s) || /^(請|幫我|麻煩)?(查|找|看|告訴我|給我).{0,16}密碼$/.test(s) ? { args: { where: 'vault' }, score: 0.92 } : null;
 }

@@ -1,7 +1,5 @@
 /* 起司試算表。格子本身畫在畫布上，這裡排四周的列、面板和浮在格子上的東西。 */
-.ss-app { --ss-tint: 100%; position: relative; height: 100%; display: flex; flex-direction: column; min-width: 0; background: var(--surface); }
-[data-mode=dark] .ss-app, [data-mode=dark] .ss-list, [data-mode=dark] .ss-starts { --ss-tint: 28%; }
-.ss-list, .ss-starts { --ss-tint: 100%; }
+.ss-app { position: relative; height: 100%; display: flex; flex-direction: column; min-width: 0; background: var(--surface); }
 .ss-in { flex: 1; min-height: 0; display: flex; flex-direction: column; } .ss-app.is-small .ss-in { padding-bottom: var(--kb, 0px); padding-top: var(--safe-t); }
 .ss-wait { padding: 72px 24px; }
 
@@ -87,3 +85,9 @@
 
 /* 嵌在筆記、儀表板裡 */
 .ss-embed { display: block; border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; background: var(--surface); } .ss-embed > div { position: relative; height: 100%; } .ss-embed .ss-scroll { overscroll-behavior: auto; } .ss-embed footer { display: flex; align-items: center; gap: 2px; padding: 0 4px; height: 36px; border-top: 1px solid var(--line-2); } .ss-embed footer .ss-tabs-l { flex: 1; } .ss-embed footer .ss-tab { height: 28px; } .ss-embed-no { padding: 24px; text-align: center; color: var(--ink-3); font-size: var(--fs-s); }
+
+/* 筆記裡的區塊：標題點一下就過去 */
+.ss-note { display: grid; gap: 8px; }
+.ss-note-h { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--fs-s); text-align: left; cursor: pointer; }
+.ss-note-h b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ss-note-h .cz-i { color: var(--ink-3); flex: none; }

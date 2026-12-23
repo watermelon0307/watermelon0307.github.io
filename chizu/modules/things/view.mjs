@@ -4,7 +4,7 @@ import { usePane } from '../../core/router.mjs';
 import { today } from '../../core/time.mjs';
 import { Btn, Empty, Icon, Img, Page, Search, cx } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { Gone, Lazy, Tabs } from '../home/life/kit.mjs';
+import { Gone, Lazy, Tabs, inkOf } from '../home/life/kit.mjs';
 import { photoOf } from '../home/life/photo.mjs';
 import { covered, findThings, kids, lent, loose, placeIcon, places, qtyText, rooms, things, thingsIn } from './data.mjs';
 import { openPut } from './pick.mjs';
@@ -52,5 +52,5 @@ function RoomShelf({ r }) {
 /** 一個箱子：蓋子的顏色是自己貼的膠帶，標籤上寫裡面有什麼 */
 export function Box({ p, only }) {
   const inside = only || thingsIn(p.id, true), names = inside.map((t) => t.title), photo = !only && photoOf(p);
-  return html`<a class=${cx('bx-box', p.level === 'open' && 'is-open')} href=${'#/things/at/' + p.id} style=${p.color ? { '--tape': p.color } : undefined}>${photo && html`<${Img} id=${photo} alt="" />`}<span class="bx-label"><b>${p.title}</b><small>${names.length ? names.slice(0, 8).join('、') : '空的'}</small></span><em>${inside.length ? `${inside.length} 樣` : ''}</em></a>`;
+  return html`<a class=${cx('bx-box', p.level === 'open' && 'is-open')} href=${'#/things/at/' + p.id} style=${p.color ? { '--tape': inkOf(p.color) } : undefined}>${photo && html`<${Img} id=${photo} alt="" />`}<span class="bx-label"><b>${p.title}</b><small>${names.length ? names.slice(0, 8).join('、') : '空的'}</small></span><em>${inside.length ? `${inside.length} 樣` : ''}</em></a>`;
 }

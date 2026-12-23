@@ -4,6 +4,7 @@ import { store } from '../../core/store.mjs';
 import { WEEK, addDays, diffDays, fmtShort, startOfWeek, today, weekday } from '../../core/time.mjs';
 import { Btn, Card, Empty, Icon, IconBtn, List, Page, Row, Section, Tile, confirm, cx, menu, toast } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
+import { usePlace } from '../../ai/context.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { accountName, base, entries } from '../ledger/data.mjs';
 import { cycleOf, perYear } from '../ledger/cycles.mjs';
@@ -108,6 +109,7 @@ export default function Subs({ path = [], query = {} }) {
   const pane = usePane(),
     t = today(),
     one = path[0] && subOf(path[0]);
+  usePlace({ title: one ? one.title : '訂閱簿', ids: one ? [one.id] : subs().slice(0, 40).map((s) => s.id) });
   useEffect(() => {
     roll();
   }, []);

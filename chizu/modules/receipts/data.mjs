@@ -57,6 +57,7 @@ function fields(x) {
     seller: x.seller || '',
     category: guessCategory([shop, ...(x.items || []).slice(0, 5).map((i) => i.name)].join(' ')) || null,
     readBy: x.by || (x.invoice ? 'qr' : ''),
+    text: String(x.text || '').slice(0, 4000), // 圖上的字留著，之後用任何一個字都找得到這張
     missing: x.missing || 0
   };
 }

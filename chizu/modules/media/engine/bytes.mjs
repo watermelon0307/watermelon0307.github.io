@@ -55,4 +55,28 @@ export const joinBytes = (...parts) => {
   }
   return out;
 };
+const COMMON = /[的是不我一有了人在你他們這那們会说]/g,
+  BROKEN = /[\ufffd\ue000-\uf8ff]/g;
+/** 沒有寫編碼的舊文字：先當 UTF-8，不是的話看 Big5 和簡體哪一種讀起來像中文 */
+export function oldText(bytes) {
+  const as = (enc, fatal) => {
+    try {
+      return new TextDecoder(enc, { fatal }).decode(bytes);
+    } catch {
+      return null;
+    }
+  };
+  const utf8 = as('utf-8', true);
+  if (utf8 !== null) return utf8;
+  const odd = (s) => (s.match(BROKEN) || []).length * 5 - (s.match(COMMON) || []).length,
+    big = as('big5'),
+    gb = as('gb18030'),
+    best = odd(big) <= odd(gb) ? big : gb;
+  return western(best) ? as('windows-1252') : best;
+}
+/** 「Bj?rk」這種一個怪字夾在英文字母中間的，本來是西文，不是中文 */
+const western = (s) => {
+  const runs = s.match(/[^\x00-\x7f]+/g) || [];
+  return runs.every((x) => [...x].length === 1) && /[a-z][^\x00-\x7f]|[^\x00-\x7f][a-z]/i.test(s);
+};
 export const round3 = (n) => Math.round(n * 1000) / 1000;

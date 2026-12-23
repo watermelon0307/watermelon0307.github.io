@@ -1,7 +1,7 @@
 // 芝芝與自動化叫得到的健康工具。結果會回到對話裡，所以沒開放的種類只重複使用者剛說的，不多講累計和以前的紀錄。
 import { store } from '../../core/store.mjs';
 import { occurrencesOn } from '../../core/agenda.mjs';
-import { fmtDuration, fmtShort, hm, mins, timeOf, today } from '../../core/time.mjs';
+import { fmtDuration, fmtShort, hm, isDate, mins, timeOf, today } from '../../core/time.mjs';
 import * as D from './data.mjs';
 import { clock, qualityName } from './night.mjs';
 import { nameOf, SYMPTOMS, MOODS } from './cycle.mjs';
@@ -10,7 +10,7 @@ import { part } from './summary.mjs';
 
 const may = (area, ctx) => !ctx?.source || ctx.source === 'user' || D.aiMay(area), day = (d) => (!d || d === today() ? '' : fmtShort(d) + ' ');
 const time = (t, name) => { if (t == null || t === '') return undefined; const m = /^(\d{1,2}):(\d{2})/.exec(t); if (!m || +m[1] > 23 || +m[2] > 59) throw new Error(`${name}要寫成 HH:mm，例如 23:30`); return `${m[1].padStart(2, '0')}:${m[2]}`; };
-const date = (d) => { if (!d) return today(); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error('日期要寫成 YYYY-MM-DD'); return d; };
+const date = (d) => { if (!d) return today(); if (!isDate(d)) throw new Error('沒有這一天，日期要寫成 YYYY-MM-DD'); return d; };
 
 export function logWater(a, ctx) { const o = D.addWater({ ...a, date: date(a.date), time: time(a.time, '時間') }), sum = may('water', ctx) ? `，${o.date === today() ? '今天' : fmtShort(o.date)}共 ${D.drank(o.date).toLocaleString('en-US')} ml` : ''; return { message: `記下 ${day(o.date)}${o.value} ml${sum}`, ids: [o.id], open: '#/health' }; }
 export function logSleep(a, ctx) {

@@ -6,9 +6,12 @@ import { editByRules } from './gen/edit.mjs';
 import { draftByModel, editByModel, modelReady, loadBrain } from './gen/ai.mjs';
 import { modelFor } from './gen/explain.mjs';
 import { layout, order, TRIGGER } from './model.mjs';
+import { understood } from '../ai/hant.mjs';
 export { explainFlow, explainSteps } from './gen/explain.mjs';
 export { modelReady };
 
+// 打簡體、用另一邊的說法（导入视频）也要聽得懂：換成繁體去比對，名稱與內容再換回原本打的字
+const byRules = async (said, now, answers) => { const u = await understood(said); return u.back(buildFlow(u.text, now, answers)); };
 const wait = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
 /** 讓畫面上的節點一個一個長出來 */
 async function play(flow, onStep, pace, signal) {
@@ -27,7 +30,7 @@ async function modelNote(flow) {
  */
 export async function generateFlow(text, { answers = {}, onStep, signal, mode, ai = true, pace = 160, complete, ctx } = {}) {
   const said = String(text || '').trim(); if (!said) throw new Error('先寫下想自動完成的事。');
-  const now = ctx || await context(), rules = buildFlow(said, now, answers); let out = { ...rules, by: 'rules' }; if (ai && !complete) await loadBrain();
+  const now = ctx || await context(), rules = await byRules(said, now, answers); let out = { ...rules, by: 'rules' }; if (ai && !complete) await loadBrain();
   if (ai && (complete || modelReady())) { const r = await draftByModel({ text: said, answers, rules, ctx: now, onStep, signal, complete }); out = r.flow ? { ...rules, ...r, by: 'ai' } : { ...out, notes: [...out.notes, ...(r.note ? [r.note] : [])] }; }
   if (signal?.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
   const suggest = out.flow.executionMode; if (mode && !rules.plan.ctl.mode) out.flow = { ...out.flow, executionMode: mode };
@@ -40,7 +43,7 @@ export async function generateFlow(text, { answers = {}, onStep, signal, mode, a
  */
 export async function answerFlow(prev, text, answers, { before = {}, mode, ctx } = {}) {
   const now = ctx || await context(); if (prev.by !== 'ai') return generateFlow(text, { answers, mode, ctx: now, ai: false });
-  const old = buildFlow(text, { ...now }, before), next = buildFlow(text, { ...now }, answers), same = (a, b) => JSON.stringify(a) === JSON.stringify(b); let flow = prev.flow;
+  const [old, next] = await Promise.all([byRules(text, { ...now }, before), byRules(text, { ...now }, answers)]), same = (a, b) => JSON.stringify(a) === JSON.stringify(b); let flow = prev.flow;
   if (!same(old.flow.trigger, next.flow.trigger)) flow = { ...flow, trigger: { ...next.flow.trigger, x: null, y: null } };
   for (const n of next.flow.nodes) {
     const was = old.flow.nodes.find((x) => x.id === n.id && x.type === n.type)?.params || {}, diff = Object.fromEntries(Object.entries(n.params).filter(([k, v]) => !same(v, was[k]) && typeof v !== 'object'));
@@ -51,7 +54,7 @@ export async function answerFlow(prev, text, answers, { before = {}, mode, ctx }
 /** 用一句話改流程 → { flow, changes:[改了什麼], notes, by }。看不懂時 changes 是空的，flow 原封不動。 */
 export async function editFlow(flow, text, { ai = true, signal, complete, ctx } = {}) {
   const said = String(text || '').trim(); if (!said) return { flow, changes: [], notes: [], by: 'rules' };
-  const now = ctx || await context(), r = editByRules(flow, said, now); if (ai && !complete && r.left) await loadBrain(); if (r.changes.length && !r.left) return { flow: layout(r.flow), changes: r.changes, notes: r.notes, by: 'rules' };
+  const now = ctx || await context(), r = editByRules(flow, (await understood(said)).text, now); if (ai && !complete && r.left) await loadBrain(); if (r.changes.length && !r.left) return { flow: layout(r.flow), changes: r.changes, notes: r.notes, by: 'rules' };
   if (ai && (complete || modelReady())) { const m = await editByModel({ flow: r.flow, text: r.left || said, ctx: now, signal, complete }); if (m.flow) return { flow: layout(m.flow), changes: [...r.changes, ...m.changes], notes: [...r.notes, ...(m.notes || [])], by: 'ai' }; if (m.note) r.notes.push(m.note); }
   if (r.left) r.notes.push(r.changes.length ? `「${r.left}」這一句我看不懂，先沒有改。` : '這句我看不懂。可以說「改成八點」「加上天氣」「不要通知我」「先給我看再存」。');
   return { flow: r.changes.length ? layout(r.flow) : flow, changes: r.changes, notes: r.notes, by: 'rules' };

@@ -1,25 +1,13 @@
 // 一天的性質與空位：休息日、低負擔日、精力最好的時段、一天最多排多少。
 // 排程一律從這裡拿條件：休息日整天算占住，低負擔日只留一點點，所以怎麼排都不會排滿。
-import { settings } from '../../core/settings.mjs';
-import { occurrences, taskBlocks, scheduleOpts, isTaskOpen } from '../../core/agenda.mjs';
-import { today, addDays, daysOf, weekday, atISO, mins, nowISO, timeOf, diffMinutes, addMinutes } from '../../core/time.mjs';
+import { store } from '../../core/store.mjs';
+import { occurrences, taskBlocks, scheduleOpts, isTaskOpen, calTz } from '../../core/agenda.mjs';
+import { addDays, daysOf, atISO, mins, nowISO, timeOf, dateOf, diffMinutes, addMinutes } from '../../core/time.mjs';
 import { freeGaps } from '../../cal/index.mjs';
+import { expandAll } from '../../cal/recur.mjs';
+import { prefs, kindOf } from './daykind.mjs';
 
-export const KINDS = { normal: { name: '平常', icon: 'sun' }, light: { name: '少做一點', icon: 'feather' }, rest: { name: '休息', icon: 'coffee' } };
-const DEFAULTS = { rest: [], light: [], lightMax: 90, dayMax: 300, peak: { start: '09:00', end: '12:00' }, low: { start: '13:30', end: '15:30' } };
-export const prefs = () => ({ ...DEFAULTS, ...settings.get('plan.prefs', {}) });
-export const setPrefs = (patch) => settings.set('plan.prefs', (v = {}) => ({ ...v, ...patch }));
-const own = () => settings.get('plan.days', {});
-
-const weekly = (date, p = prefs()) => (p.rest.includes(weekday(date)) ? 'rest' : p.light.includes(weekday(date)) ? 'light' : 'normal');
-/** 這一天是平常、少做一點還是休息：單獨設過的優先，不然看每週固定的 */
-export const kindOf = (date) => own()[date] || weekly(date);
-/** 單獨改一天。和每週固定的一樣就不用另外記；太久以前的順手清掉。回傳復原 */
-export function setKind(date, kind) {
-  const before = settings.peek('plan.days', {}), keep = Object.fromEntries(Object.entries(before).filter(([d]) => d >= addDays(today(), -60) && d !== date));
-  settings.set('plan.days', kind === weekly(date) ? keep : { ...keep, [date]: kind });
-  return () => settings.set('plan.days', before);
-}
+export { KINDS, prefs, setPrefs, kindOf, setKind } from './daykind.mjs';
 
 // ---------- 空位 ----------
 const block = (date, a, b, title) => ({ key: `${title}:${a}`, date, originalDate: date, startAt: a, endAt: b, allDay: false, hold: true, event: { id: `hold:${a}`, kind: 'event', title, startAt: a, endAt: b, allDay: false, busy: 'busy', flexibility: 'fixed', status: 'scheduled' } });
@@ -29,7 +17,13 @@ const gapsIn = (list, from, to, min = 25) => freeGaps(list, scheduleOpts({ from,
 /** 已經有的行程和排好的待辦，加上休息日、低負擔日要留白的部分 */
 export function busyList(from, to, exclude = []) {
   const skip = new Set(exclude), real = [...occurrences(from, to), ...taskBlocks(from, to).filter((b) => isTaskOpen(b.event))].filter((o) => !skip.has(o.event.id) && !skip.has(o.key));
-  return [...real, ...holds(from, to, real)];
+  return [...real, ...locked(from, to), ...holds(from, to, real)];
+}
+// 上鎖空間裡的行程和待辦不顯示，但那段時間還是有事，不能把別的排進去
+function locked(from, to) {
+  const hid = (kind) => store.all(kind).filter((o) => store.veiled(o) && !o.archived), events = hid('event').filter((e) => e.busy !== 'free' && e.status !== 'cancelled');
+  const tasks = hid('task').filter((t) => t.plannedAt && isTaskOpen(t) && dateOf(t.plannedAt) >= from && dateOf(t.plannedAt) <= to).map((t) => block(dateOf(t.plannedAt), t.plannedAt, addMinutes(t.plannedAt, t.estimate || 30), '上鎖的事'));
+  return !events.length ? tasks : [...tasks, ...expandAll(events, { from, to, tz: calTz() }).filter((o) => !o.allDay && o.event.status !== 'cancelled').map((o) => block(o.date, o.startAt, o.endAt, '上鎖的行程'))];
 }
 function holds(from, to, real) {
   const p = prefs(), out = [];

@@ -18,7 +18,7 @@ function useWork() {
   const run = async (fn) => { const c = (stop.current = new AbortController()); setK(0); try { return await fn({ onProgress: setK, signal: c.signal }); } catch (e) { if (e.name !== 'AbortError') toast(e.message, { tone: 'bad' }); return null; } finally { setK(null); stop.current = null; } };
   return { k, run, stop: () => stop.current?.abort(), node: k !== null && html`<div class="rc-work"><${Progress} value=${k} label="處理進度" /><span class="num">${Math.round(k * 100)}%</span><${Btn} size="s" onClick=${() => stop.current?.abort()}>停</${Btn}></div>` };
 }
-const Edge = ({ label, t, onStep }) => html`<div class="rc-edge"><small>${label}</small><${IconBtn} n="minus" size="s" label=${`${label}早一點`} onClick=${() => onStep(-0.1)} /><b class="num">${fine(t)}</b><${IconBtn} n="plus" size="s" label=${`${label}晚一點`} onClick=${() => onStep(0.1)} /></div>`;
+const Edge = ({ label, t, onStep }) => html`<div class="rc-edge"><small>${label}</small><span><${IconBtn} n="minus" size="s" label=${`${label}早一點`} onClick=${() => onStep(-0.1)} /><b class="num">${fine(t)}</b><${IconBtn} n="plus" size="s" label=${`${label}晚一點`} onClick=${() => onStep(0.1)} /></span></div>`;
 
 export function Cut({ o, tab: first = 'trim' }) {
   const pane = usePane(), [tab, setTab] = useState(['trim', 'split', 'clean'].includes(first) ? first : 'trim'), { deck: d, peaks, gone } = useSound(o), dur = o.duration || d.dur.value || 1, [sel, setSel] = useState([0, dur]), work = useWork(), [noise, setNoise] = useState(0.75), [level, setLevel] = useState(true), back = () => pane.go('#/recorder/' + o.id, { replace: true });

@@ -52,8 +52,8 @@ export function hasPage(spec, kind) { if (kind === 'year') return spec.pages.som
 
 /** 沒有合適的骨架時，照說出來的欄位做一個 */
 export function scratch({ name, fields, thing }) {
-  // 列出來的第一個文字欄位（書名、路線、豆子）就是每一筆的名稱
-  const head = fields.length > 1 && fields[0].type === 'text' && !fields[0].id ? fields[0].name : ''; if (head) fields = fields.slice(1);
+  // 列出來的第一個欄位像名字（書名、路線），或不知道在記什麼的時候，它就是每一筆的名稱
+  const first = fields[0], head = fields.length > 1 && first.type === 'text' && !first.id && (!thing || first.name === thing || /(?:名|名稱|名字|標題|品項|項目|路線|題目|主題|題)$/.test(first.name)) ? first.name : ''; if (head) fields = fields.slice(1);
   const f = [], add = (x) => { if (!f.some((y) => y.id === x.id || y.name === x.name)) f.push(x); };
   fields.forEach((x, i) => add({ ...x, id: x.id && !f.some((y) => y.id === x.id) ? x.id : `f${i + 1}` })); if (f.length < 2) { add({ id: 'kind', name: '分類', type: 'tags' }); add({ id: 'day', name: '日期', type: 'date', def: 'today' }); add({ id: 'note', name: '備註', type: 'longtext' }); }
   thing = thing || head; name = name || (thing ? thing + '紀錄' : ''); const t = { id: 'items', name: thing || '紀錄', icon: 'folder', titleName: head || '名稱', fields: f }, r = rolesOf(t), base = { pages: [{ id: 'one', of: 'items' }] };

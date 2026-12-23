@@ -2,9 +2,9 @@
 import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { dateOf, today } from '../../core/time.mjs';
-import { Btn, Empty, IconBtn, Page, Seg, menu } from '../../core/ui.mjs';
+import { Btn, Empty, IconBtn, List, Page, Seg, menu } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
-import { accountOf, nameOf } from './data.mjs';
+import { accountOf, latest, nameOf } from './data.mjs';
 import { monthKey } from './sums.mjs';
 import { Pad } from './pad.mjs';
 import { MonthPage } from './month.mjs';
@@ -12,7 +12,7 @@ import { AccountPage, AccountsPage, accountMenu, openAccount } from './accounts.
 import { BillsPage, openBill } from './bills.mjs';
 import { BudgetPage } from './budget.mjs';
 import { SplitPage } from './split.mjs';
-import { SearchPage, remove } from './list.mjs';
+import { Entry, SearchPage, remove } from './list.mjs';
 import { ImportPage } from './import-page.mjs';
 
 const PAGES = { month: MonthPage, accounts: AccountsPage, bills: BillsPage, budget: BudgetPage, split: SplitPage, search: SearchPage, import: ImportPage },
@@ -28,6 +28,11 @@ const openMenu = (e, pane) =>
     { label: '匯入與匯出', icon: 'file-spreadsheet', run: () => pane.go('#/ledger/import') },
     { label: '分類與幣別', icon: 'sliders-horizontal', run: () => pane.go('#/settings/ledger') }
   ]);
+/** 平板直放時鍵盤下面空著一大塊，放剛記的幾筆 */
+function Latest() {
+  const list = latest(5);
+  return list.length ? html`<section class="lg-latest"><h3>最近記的</h3><${List}>${list.map((e) => html`<${Entry} key=${e.id} e=${e} when />`)}</${List}></section>` : null;
+}
 const TABS = [
   { v: 'month', label: '月份' },
   { v: 'accounts', label: '帳戶' },
@@ -60,5 +65,5 @@ export default function Ledger({ path = [], query = {} }) {
     if (!page) return html`<${Page} key="add" title="記帳" actions=${tools} tabs=${tabs([{ v: 'add', label: '記一筆' }, ...TABS])} flush class="lg lg-padpage"><${Pad} /></${Page}>`;
     return html`<${Page} key=${at} title=${sub || '記帳'} back=${back} actions=${tools} tabs=${back ? undefined : tabs([{ v: 'add', label: '記一筆' }, ...TABS])} class="lg">${body}</${Page}>`;
   }
-  return html`<${Page} title="記帳" actions=${tools} wide flush class="lg lg-widepage"><div class="lg-two"><aside class="lg-left" aria-label=${edit ? '改一筆' : '記一筆'}>${edit ? html`<div class="lg-edit"><${IconBtn} n="x" label="不改了" onClick=${close} /><b>改一筆</b>${del}</div>${edit}` : html`<${Pad} key="new" />`}</aside><div class="lg-right" key=${at}>${back && !entry && !gone ? html`<div class="lg-back"><${IconBtn} n="caret-left" label="返回" onClick=${pane.back} /><b>${sub}</b></div>` : html`<div class="lg-tabs">${tabs(TABS)}</div>`}${gone ? lost : body}</div></div></${Page}>`;
+  return html`<${Page} title="記帳" actions=${tools} wide flush class="lg lg-widepage"><div class="lg-two"><aside class="lg-left" aria-label=${edit ? '改一筆' : '記一筆'}>${edit ? html`<div class="lg-edit"><${IconBtn} n="x" label="不改了" onClick=${close} /><b>改一筆</b>${del}</div>${edit}` : html`<${Pad} key="new" /><${Latest} />`}</aside><div class="lg-right" key=${at}>${back && !entry && !gone ? html`<div class="lg-back"><${IconBtn} n="caret-left" label="返回" onClick=${pane.back} /><b>${sub}</b></div>` : html`<div class="lg-tabs">${tabs(TABS)}</div>`}${gone ? lost : body}</div></div></${Page}>`;
 }

@@ -184,7 +184,7 @@ export function taskFrom(id, extra = {}) {
   const first = titleOf(o) || String(o.content || '').split('\n')[0].slice(0, 80);
   return store.tx(`把「${first.slice(0, 20)}」變成待辦`, () => {
     const t = store.create('task', { title: first, note: o.kind === 'sticky' ? String(o.content || '').split('\n').slice(1).join('\n').trim() : '', due: o.due || null, start: o.start || null, assignee: o.assignee || null, priority: o.priority || 'normal', tags: o.tags || [], order: nextOrder(), source: { kind: o.kind, id }, ...extra });
-    store.link(t.id, id, '來自'); if (o.kind === 'sticky') store.update(id, { taskId: t.id }); return t;
+    store.link(t.id, id, '來自'); if (o.kind === 'sticky' || (o.kind === 'note' && !o.taskId)) store.update(id, { taskId: t.id }, { keepTime: true }); return t;
   });
 }
 export const spentOf = (id) => Math.round(store.all('session').filter((s) => s.taskId === id).reduce((n, s) => n + (s.minutes || 0), 0)) || store.peek(id)?.spentMinutes || 0;

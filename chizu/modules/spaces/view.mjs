@@ -1,7 +1,7 @@
 // 空間與情境。#/spaces　空間（換房間）與情境（換開關）；#/spaces/<id> 一個空間；#/spaces/context/<id> 一個情境
 import { html, useEffect, useState } from '../../core/lib.mjs';
 import { store, loaded } from '../../core/store.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { titleOf, modules, isOn } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { settings } from '../../core/settings.mjs';
 import { fmtAgo } from '../../core/time.mjs';
@@ -11,7 +11,7 @@ import { Page, Seg, Icon, IconBtn, Btn, Skeleton, Field, Input, IconField, Color
 import { spaces, nowId, newSpace, savedAt } from './space.mjs';
 import { USUAL, NOTIFY } from './presets.mjs';
 import { isShut } from './guard.mjs';
-import { contexts, now, start, end, untilText, newContext } from './context.mjs';
+import { contexts, now, start, end, untilText, newContext, isAuto } from './context.mjs';
 import { enter, keep, goBackTo } from './switcher.mjs';
 import Room from './room.mjs';
 import ContextPage from './context-page.mjs';
@@ -40,9 +40,10 @@ function NewRoom({ close }) {
 }
 
 // ---------- 情境：一組開關 ----------
-export const saySettings = (c) => [`通知${NOTIFY.find((x) => x.v === c.notify)?.label || '不變'}`, c.mode === 'dark' ? '夜晚' : c.mode === 'light' ? '白天' : '', c.noise ? '放聲音' : '', c.offline ? '準備離線' : ''].filter(Boolean).join('・');
+const toolNames = (c) => (c.tools || []).filter((id) => modules.has(id) && isOn(id)).map((id) => modules.get(id).name).join('、');
+export const saySettings = (c) => [`通知${NOTIFY.find((x) => x.v === c.notify)?.label || '不變'}`, c.mode === 'dark' ? '夜晚' : c.mode === 'light' ? '白天' : '', c.noise ? '放聲音' : '', c.offline ? '準備離線' : '', toolNames(c)].filter(Boolean).join('・');
 function Contexts({ pane }) {
   const n = now(), begin = async (c) => { try { await start(c.id); toast(`「${c.title}」開始`, { icon: c.icon, action: { label: '結束', run: () => end() } }); if (c.offline) import('./context-page.mjs').then((m) => m.checkOffline()); } catch (e) { toast(e.message, { tone: 'bad' }); } };
-  return html`<div class="sp-ctx">${contexts().map((c) => { const on = n?.id === c.id, auto = c.auto?.time?.on || c.auto?.cal?.on; return html`<div key=${c.id} class=${cx(on && 'is-on')}><button type="button" onClick=${() => pane.go('#/spaces/context/' + c.id)} aria-label=${`調整「${c.title}」`}><${Icon} n=${c.icon} /><span><b>${titleOf(c)}</b><small>${on ? ['進行中', untilText(n)].filter(Boolean).join('・') : saySettings(c)}${auto && !on ? '・自動' : ''}</small></span></button><${Btn} size="s" onClick=${() => (on ? end() : begin(c))}>${on ? '結束' : '開始'}</${Btn}></div>`; })}</div>`;
+  return html`<div class="sp-ctx">${contexts().map((c) => { const on = n?.id === c.id, auto = isAuto(c); return html`<div key=${c.id} class=${cx(on && 'is-on')}><button type="button" onClick=${() => pane.go('#/spaces/context/' + c.id)} aria-label=${`調整「${c.title}」`}><${Icon} n=${c.icon} /><span><b>${titleOf(c)}</b><small>${on ? ['進行中', untilText(n)].filter(Boolean).join('・') : `${auto ? '自動・' : ''}${saySettings(c)}`}</small></span></button><${Btn} size="s" onClick=${() => (on ? end() : begin(c))}>${on ? '結束' : '開始'}</${Btn}></div>`; })}</div>`;
 }
 

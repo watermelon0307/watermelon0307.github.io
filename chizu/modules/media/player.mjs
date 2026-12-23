@@ -9,6 +9,7 @@ import { Captions } from '../subtitles/overlay.mjs';
 import { ICON, keepPlace, seen, typeOf } from './data.mjs';
 import { clock, lineAt } from './logic.mjs';
 import { RATES, makeDeck, openVoice, nowId, remoteDeck, tellSystem, voice } from './deck.mjs';
+import { cardOf } from './albums.mjs';
 import { madeOf } from './links.mjs';
 
 /** 開一段影音 → { deck, src, gone, made, videoRef }。聲音用共用播放器，離開頁面也繼續播 */
@@ -45,8 +46,9 @@ export function useMedia(o, { start } = {}) {
       },
       off = deck.playing.subscribe((p) => {
         if (!p) keep();
+        else if (!sound && nowId.peek()) voice().pause();
         setDoing('music', p);
-        if (p) tellSystem(deck, { title: o.title, artist: o.author || '芝芝' });
+        if (p) cardOf(o).then((card) => tellSystem(deck, card));
       }),
       t = setInterval(() => deck.playing.peek() && keep(), 15000),
       hide = () => keep();
@@ -115,15 +117,23 @@ export function Stage({ o, m, caps, onRelink, children, plain }) {
     }</div>`;
   if (gone)
     return html`<div class="mda-stage is-none"><${Icon} n="file-x" /><p>檔案不在這台裝置上，筆記和逐字稿都還在。<br />選同一個檔案，就能接著看。</p><${Btn} onClick=${onRelink}>選檔案</${Btn}></div>`;
-  if (m.sound) return html`<${Wave} o=${o} deck=${deck} />`;
-  if (bad)
-    return html`<div class="mda-stage is-none"><${Icon} n="circle-alert" /><p>${o.why || '這個瀏覽器放不出這支影片。轉成 MP4（H.264）再加進來就可以。'}</p></div>`;
+  // 聲音共用一個播放器，錯誤要是這一段的才算
+  if (bad && (!m.sound || nowId.value === o.id)) return html`<div class="mda-stage is-none"><${Icon} n="circle-alert" /><p>${cannot(o, m)}</p></div>`;
+  if (m.sound)
+    return o.cover || o.coverUrl
+      ? html`<div class="mda-voice"><${Cover} o=${o} ratio=${1} /><${Wave} o=${o} deck=${deck} /></div>`
+      : html`<${Wave} o=${o} deck=${deck} />`;
   return html`<div class="mda-stage" style=${{ '--ratio': o.w && o.h ? o.w / o.h : 16 / 9 }} onClick=${(e) => {
     if (!plain && e.target.closest('video')) deck.toggle();
   }} onDblClick=${(e) => !plain && !isTouch.peek() && fullscreen(e.currentTarget.closest('.mda-screen') || e.currentTarget)}>
     <video ref=${take} src=${src || undefined} playsinline preload="metadata" aria-label=${o.title} onLoadedMetadata=${(e) => m.begin(e.currentTarget)} />
     ${caps?.items?.length > 0 && html`<${Captions} deck=${deck} items=${caps.items} style=${caps.style} show=${caps.show} w=${o.w || 16} h=${o.h || 9} version=${caps.version} />`}${children}</div>`;
 }
+const cannot = (o, m) =>
+  !o.blobId && o.url
+    ? '這個網址的檔案打不開。可能是沒有網路，或檔案已經搬走了。'
+    : o.why ||
+      (m.sound ? '這個瀏覽器放不出這段聲音。轉成 MP3 或 M4A 再加進來就可以。' : '這個瀏覽器放不出這支影片。轉成 MP4（H.264）再加進來就可以。');
 // 使用者已經按了播放，嵌入播放器打開就直接播
 const autoplay = (made) => made.src + (made.src.includes('?') ? '&' : '?') + (['youtube', 'vimeo'].includes(made.api || '') ? 'autoplay=1' : '');
 export function fullscreen(box) {
@@ -250,7 +260,7 @@ export function Controls({ o, deck, capsOn, hasCaps, onCaps, onShot, extra = [] 
     rate = deck.rate.value,
     video = deck.kind === 'file' && o.mediaType !== 'audio',
     small = isPhone.value,
-    free = deck.kind === 'file' || deck.knows;
+    free = deck.kind !== 'site' || deck.knows;
   if (!free) return null;
   const more = (e) =>
     menu(e.currentTarget, [
@@ -354,8 +364,10 @@ export function useKeys(deck, { onNote, onShot, onCaps, box, off } = {}) {
 export const captionsOn = () => settings.get('media.captions', true);
 export { ICON, typeOf };
 export const Cover = ({ o, ratio }) => {
-  const wave = o.mediaType === 'audio' && !o.cover && !o.coverUrl;
-  return html`<div class=${cx('mda-cover', wave && 'is-wave')} style=${ratio && { '--ratio': ratio }}>${
+  const sound = o.mediaType === 'audio',
+    art = o.cover || o.coverUrl,
+    wave = sound && !art;
+  return html`<div class=${cx('mda-cover', wave && 'is-wave', sound && art && 'is-art')} style=${ratio && { '--ratio': ratio }}>${
     o.cover
       ? html`<${Img} id=${o.cover} alt="" />`
       : o.coverUrl

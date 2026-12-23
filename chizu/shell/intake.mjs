@@ -15,4 +15,4 @@ export async function toInbox(text, files, from) {
   const r = await runTool('add_inbox', { text, files: list, from }, { source: 'user' }); toast('已放進收件箱', { undo: r.undoId }); go('#/inbox');
 }
 // 直接打開的檔案交給檔案功能判斷怎麼看；沒有那個功能就放收件箱
-export async function takeFiles(files) { const t = tools.get('import_file'); if (!t) return toInbox('', files, 'open'); for (const f of files) { try { const r = await t.run({ file: f }, { source: 'user' }); if (r.open) go(r.open); } catch (e) { toast(`${f.name}：${e.message}`, { tone: 'bad' }); } } }
+export async function takeFiles(files) { const t = tools.get('import_file'); if (!t) return toInbox('', files, 'open'); for (const f of files) { try { const r = await t.run({ file: f }, { source: 'user', opened: true }); if (r.open) go(r.open); if (r.trouble) toast(r.message, { tone: 'warn' }); } catch (e) { toast(`${f.name}：${e.message}`, { tone: 'bad' }); } } }
