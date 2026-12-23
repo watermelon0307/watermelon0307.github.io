@@ -1,23 +1,22 @@
 /* 群聊（Group）的統一介面：霧 Mist（淺色預設＋夜）（os/skin/kit.css）
    外框統一：霧白底、磨砂白卡、36px 圓鈕、標題 17px、區段標題只用中文、白玻璃抽屜。
-   每個群組自己選的主題色（鼠尾草／乾燥玫瑰／夜幕／奶茶）是使用者的選擇：進到那個群組時 group.js 會把 --ga／--gb 寫在 #groot 的 style 上，這裡不蓋；
-   只有預設的「霧藍」（列表頁、建群預設，--ga: #A0A6B5）換成實心墨色主要按鈕＋霧藍重點。聊天泡泡、頭像、群組封面是內容，不動。 */
+   群組自己選過顏色的：進到那個群組時 group.js 把 --ga／--gb 寫在 #groot 的 style 上，這裡不蓋。
+   沒選過的（#groot.gk）跟著聊天主題：os/group-look.css 把 --wk-* 對到聊天主題的 --c-*，這裡的規則不用改就一起換。 */
 html.wk #groot {
   --ink: var(--wk-ink); --sub: var(--wk-ink-2); --dim: var(--wk-ink-3); --line: var(--wk-line); --acc: var(--wk-acc);
   --card: var(--wk-surface); --card-bd: var(--wk-line);
   background: var(--wk-bg);
   color: var(--wk-ink); font-family: var(--wk-sans);
 }
-html.wk #groot[style*="--ga: #A0A6B5"] { --ga: var(--wk-btn) !important; --gb: var(--wk-acc) !important; --gink: var(--wk-btn-ink) !important; }
 /* 頂部：返回膠囊、圓鈕、標題 */
-html.wk #groot .g-bar h1 { font-size: 17px; font-weight: 600; }
-html.wk #groot :is(.g-pill:not(.g-new):not(.g-next), .g-ic, .g-x) {
+html.wk #groot .g-bar:where(:not(.cr-top)) h1 { font-size: 17px; font-weight: 600; }
+html.wk #groot :is(.g-pill:not(.g-new):not(.g-next), .g-ic:where(:not(.cr-top *)), .g-x) {
   color: var(--wk-ink); background: var(--wk-surface-2);
   box-shadow: none;
 }
 html.wk #groot .g-pill { height: 36px; border-radius: 18px; }
-html.wk #groot .g-ic, html.wk #groot .g-x { width: 36px; height: 36px; border-radius: 18px; }
-html.wk #groot .g-roombar { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: 0 1px 0 var(--wk-line); }
+html.wk #groot .g-ic:where(:not(.cr-top *)), html.wk #groot .g-x { width: 36px; height: 36px; border-radius: 18px; }
+html.wk #groot .g-roombar:where(:not(.cr-top)) { background: var(--wk-glass); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); box-shadow: 0 1px 0 var(--wk-line); }
 html.wk #groot .g-hero h2 { font-family: var(--wk-sans); font-size: 28px; font-weight: 600; letter-spacing: 0; }
 html.wk #groot :is(.g-sec, .g-isec) { color: var(--wk-ink-2); font-size: 13px; font-weight: 500; letter-spacing: 0; }
 html.wk #groot .g-isec em { font-family: var(--wk-sans); font-style: normal; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--wk-ink-3); }
@@ -33,7 +32,7 @@ html.wk #groot :is(.g-chip, .g-seg3) { background: var(--wk-surface-2); box-shad
 /* 按鈕：次要＝第二層表面；主要（霧藍預設時）＝實心墨色 */
 html.wk #groot .g-btn:not(.p):not(.bad) { background: var(--wk-surface-2); box-shadow: none; color: var(--wk-ink); }
 html.wk #groot .g-btn.bad { background: var(--wk-bad-soft); box-shadow: none; color: var(--wk-bad); }
-html.wk #groot[style*="--ga: #A0A6B5"] :is(.g-btn.p, .g-new, .g-next, .g-chip[aria-pressed="true"], .g-seg3 button[aria-pressed="true"]) {
+html.wk #groot.gk :is(.g-btn.p, .g-new, .g-next, .g-chip[aria-pressed="true"], .g-seg3 button[aria-pressed="true"]) {
   background: var(--wk-acc-grad); color: var(--wk-acc-ink); box-shadow: none;
 }
 /* 抽屜：#141925＋細亮邊；遮罩 */
@@ -53,22 +52,22 @@ html.wk #groot .g-search, html.wk #groot :is(.g-fld :is(input, textarea), .g-ta,
 /* 開關：凹槽軌道、打開＝群組色（預設＝主色填色）、鼓起的圓鈕、彈簧（原本軌道是白色半透明，淺色底上看不到） */
 html.wk #groot :is(.g-sw > i, .g-swi) { background: var(--wk-well); box-shadow: var(--wk-inset-deep); }
 html.wk #groot :is(.g-sw[aria-checked="true"] > i, [aria-checked="true"] > .g-swi) { background: var(--gb); }
-html.wk #groot[style*="--ga: #A0A6B5"] :is(.g-sw[aria-checked="true"] > i, [aria-checked="true"] > .g-swi) { background: var(--wk-acc-fill); }
+html.wk #groot.gk :is(.g-sw[aria-checked="true"] > i, [aria-checked="true"] > .g-swi) { background: var(--wk-acc-fill); }
 html.wk #groot :is(.g-sw > i, .g-swi)::after { background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }
 /* 主要按鈕（預設的群組色時）：果凍質感 */
 html.wk #groot .g-btn.p { border-radius: var(--wk-btn-r); }
-html.wk #groot[style*="--ga: #A0A6B5"] :is(.g-btn.p, .g-next) { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
+html.wk #groot.gk :is(.g-btn.p, .g-next) { background: var(--wk-btn); color: var(--wk-btn-ink); box-shadow: var(--wk-btn-shadow); }
 
 /* ---------- 逐頁細修（2026-12） ---------- */
 /* 可點範圍（外觀不變，::after 往外借；同一列的鈕之間原本就有 ≥6px 間距，各借一半不相疊）：
    膠囊鈕 36 高、圓鈕 36、@ 選單 36 高、建群頁「全選」、示範回覆條的「去設定」、回覆條的關閉 */
-html.wk #groot :is(.g-pill, .g-ic, .g-x, .g-mention button, .g-secrow button, .g-warn button, .g-replying button) { position: relative; }
+html.wk #groot :is(.g-pill, .g-ic:where(:not(.cr-top *)), .g-x, .g-mention button, .g-secrow button, .g-warn button, .g-replying:where(:not(.cr-reply)) button) { position: relative; }
 html.wk #groot .g-pill::after { content: ""; position: absolute; inset: -4px 0; }
-html.wk #groot :is(.g-ic, .g-x)::after { content: ""; position: absolute; inset: -4px -3px; }
+html.wk #groot :is(.g-ic:where(:not(.cr-top *)), .g-x)::after { content: ""; position: absolute; inset: -4px -3px; }
 html.wk #groot .g-mention button::after { content: ""; position: absolute; inset: -3px 0; }
 html.wk #groot .g-secrow button::after { content: ""; position: absolute; inset: -8px -6px; }
 html.wk #groot .g-warn button::after { content: ""; position: absolute; inset: -7px 0; }
-html.wk #groot .g-replying button::after { content: ""; position: absolute; inset: -8px; }
+html.wk #groot .g-replying:where(:not(.cr-reply)) button::after { content: ""; position: absolute; inset: -8px; }
 /* 輸入一律 16px（iOS 聚焦不放大）；原本 outline: none 沒有替代 → 補上看得見的鍵盤焦點 */
 html.wk #groot :is(.g-search input, .g-fld :is(input, textarea), .g-ta, .g-inp, .g-taginp, .g-composer textarea) { font-size: 16px; }
 html.wk #groot :is(.g-fld :is(input, textarea), .g-ta, .g-inp, .g-taginp, .g-composer textarea):focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
@@ -77,12 +76,16 @@ html.wk #groot .g-search:has(input:focus-visible) { outline: 2px solid var(--wk-
 html.wk #groot :is(.g-hero small, .g-row .l2 .ty, .g-role, .g-title-b, .g-file .fic, .g-memr .k) { font-size: 11px; }
 /* 列表的類型標籤原本是寫給深色底的淡藍字，淺色下看不見 */
 html.wk #groot .g-row .l2 .ty { color: var(--wk-ink-2); background: var(--wk-surface-2); }
+/* 公告、釘選、接龍的標題，資訊頁的標籤：原本是寫給深色底的白字與粉彩，淺色下看不見 */
+html.wk:not(.wk-night) #groot :is(.g-ann, .g-pinbar, .g-chainbar) b { color: var(--wk-ink); }
+html.wk:not(.wk-night) #groot:not(.gk) :is(.g-ann, .g-pinbar, .g-chainbar) > svg:first-child, html.wk:not(.wk-night) #groot:not(.gk) .g-iid .tags span { color: color-mix(in srgb, var(--gb) 62%, var(--wk-ink)); }
+html.wk #groot :is(.g-ann, .g-pinbar, .g-chainbar) { min-height: 40px; }
 /* 「更多功能」和「提到某人」浮層：原本是 96% 不透明的深藍＋20px 模糊（模糊幾乎看不到卻要算，淺色色調下還是深底配深字）→ 實色浮層 */
 html.wk #groot :is(.g-mention, .g-tools) { background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.wk #groot .g-mention button { background: var(--wk-surface-2); color: var(--wk-ink); }
 html.wk #groot .g-tools button { color: var(--wk-ink-2); }
 html.wk #groot .g-tools button span { color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
-html.wk #groot .g-replying { background: var(--wk-surface-2); }
+html.wk #groot .g-replying:where(:not(.cr-reply)) { background: var(--wk-surface-2); }
 /* 抽屜遮罩不需要再疊一層全螢幕模糊 */
 html.wk #groot .g-dim { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* 示範回覆提示條（文字不動）：粗體原本是淡黃字，淺色下看不見 → 跟著提示色；「去設定」的黃粉漸層換成實色鈕 */
@@ -100,11 +103,11 @@ html.wk #groot .g-role.mu { color: var(--wk-bad); background: var(--wk-bad-soft)
 html.wk #groot .g-steps i:not(.on):not(.done) { background: var(--wk-line-2); }
 html.wk #groot .g-steps i.on { box-shadow: none; }
 /* 別人的泡泡原本是白色 7.5%：淺色色調下等於沒有底，訊息像浮在背景上 → 淺色時給實色表面（夜色不變；自己的泡泡是群組色，不動） */
-html.wk:not(.wk-night) #groot .g-msg:not(.me) .g-bub { background: var(--wk-surface-solid); box-shadow: var(--wk-edge); }
+html.wk:not(.wk-night) #groot .g-msg:where(:not(.cr-row)):not(.me) .g-bub { background: var(--wk-surface-solid); box-shadow: var(--wk-edge); }
 /* 已選成員右上的移除小圓：原本深藍底＋深藍外圈（淺色下叉叉看不見） */
 html.wk #groot .g-chosen-i i { background: var(--wk-surface-solid); color: var(--wk-ink-2); box-shadow: 0 0 0 1px var(--wk-line-2); }
 /* 成員名字各自的顏色是給深色底挑的粉彩：淺色色調下往墨色壓深一半，仍分得出誰是誰（夜色不變） */
-html.wk:not(.wk-night) #groot :is(.g-name, .g-title-b) { color: color-mix(in srgb, var(--nc, var(--wk-sel-ink)) 50%, var(--wk-ink)); }
+html.wk:not(.wk-night) #groot :is(.g-name:where(:not(.cr-name)), .g-title-b) { color: color-mix(in srgb, var(--nc, var(--wk-sel-ink)) 50%, var(--wk-ink)); }
 
 /* 關係表單和下層的角色名稱要能分辨，包含未支援背景模糊的瀏覽器。 */
 html.wk #groot .g-scard.g-ties { background: var(--wk-bg); }

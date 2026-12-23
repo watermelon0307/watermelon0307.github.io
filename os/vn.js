@@ -3310,6 +3310,13 @@
     function placeToggle() {
       if (toggleBtn && toggleBtn.isConnected) return;
       var bar = view && view.querySelector('.g-roombar'); if (!bar) return;
+      if (bar.classList.contains('cr-top')) {   // 跟著聊天主題的群：頂欄跟私聊一樣三顆鈕，入口放在「更多」裡
+        var tray = view.querySelector('#gtools'); if (!tray || tray.querySelector('.vn-gtool')) return;
+        var tile = document.createElement('button'); tile.type = 'button'; tile.className = 'cr-tool vn-gtool';
+        tile.innerHTML = '<span class="cr-tool-ic" style="flex:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.story + '"/></svg></span>視覺小說';
+        tile.addEventListener('click', function () { var plus = view.querySelector('[data-g="tools"]'); if (plus) plus.click(); toggleFor(src); });
+        tray.insertBefore(tile, tray.querySelector('input')); curSrc = src; return;
+      }
       var anchor = bar.querySelector('[data-g="search"]'); if (!anchor) return;
       var b = toggleBtn && curSrc === src ? toggleBtn : makeToggle(src, 'g-ic vn-gtoggle');
       bar.insertBefore(b, anchor);

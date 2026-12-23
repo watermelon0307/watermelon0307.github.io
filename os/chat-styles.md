@@ -172,6 +172,15 @@
 - SVG data URI 裡的內部參照寫成 `%75rl(%23id)`，不然靜態檢查會當成外部檔案。
 - 氣泡造型（郵票、票根、雲朵……共 27 種）在 `os/bubble-shapes.js`／`.css`，任何排版都能套；使用者選的造型蓋過主題自己的氣泡。滿版框的 `pocket` 只套顏色。
 
+## 其他聊天室（群聊、好友聊天）
+
+`os/group-look.js`／`.css` 讓群聊（Group.html）與好友聊天（Link.html）的節點帶私聊那一套 class、屬性與變數，直接吃這裡的樣式檔，新主題不用另外寫。改主題時順手確認：
+
+- 選擇器只認 `.cr-room .cr-row.cr-their.g-first` 這類共用節點，不要依賴只有私聊才有的節點（好感度、快捷膠囊）存在。
+- 不畫頭像或名字的主題，群裡會由 `group-look.css` 補回來；版面特殊到補不好的，在那一份加一條，不要寫回主題檔。
+- 某個群自己選過顏色就不跟主題；自己的氣泡用一層 `display: contents` 的 `.cr-room.gk-own` 包住，一則一套。
+- 跑 `node tools/check/group-look.test.mjs` 和 `node tools/check/group-look.e2e.mjs`（`GROUP_SHOTS=資料夾` 會存截圖）。
+
 ## 加一種新排版
 
 1. 在 `os/chat-styles.js` 的登記表加一筆（分頁順序、標題、頂列）。名字與副標要五種語言。

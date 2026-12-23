@@ -175,7 +175,7 @@ export function groupStart(raw) {
   if(expected!==undefined&&(!Array.isArray(expected)||expected.length!==members.length||
     !expected.every(pair=>Array.isArray(pair)&&pair.length===2&&typeof pair[0]==='string'&&
       pair[0].length<=512&&Number.isSafeInteger(pair[1]))))invalid();
-  const s=obj(setup,['type','intro','tags','theme','privacy','speakMode','sharedMemory',
+  const s=obj(setup,['type','intro','tags','theme','themeOwn','privacy','speakMode','sharedMemory',
     'avatar','rules','world','activity','roomTies']);
   const type=one(s.type,['private','community','classroom','family','game','story','work','secret']);
   const mode=one(s.speakMode,['natural','turns','mention','story']);
@@ -202,6 +202,7 @@ export function groupStart(raw) {
     rules:field(s.rules??'',300),world:type==='story'||mode==='story'?field(s.world??'',600):'',
     activity:scheduled?{enabled:true,time:activity.time}:{enabled:false}
   };
+  if(s.themeOwn!==undefined)settings.themeOwn=flag(s.themeOwn,false);   // 這個群用自己的顏色，不跟著聊天主題
   // Legacy group creation also lets the user seed a first relationship.
   // Validate the full cast and every pair before touching the global graph.
   if(!Array.isArray(relations)||relations.length>66)invalid();

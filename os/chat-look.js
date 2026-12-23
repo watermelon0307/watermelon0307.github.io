@@ -58,6 +58,7 @@
     return null;
   }
 
+  function setVars(st, vars) { Object.keys(vars).forEach(function (k) { if (!/url\s*\(|image|src\s*\(|[<>\\"'@;{}]/i.test(String(vars[k]))) st.setProperty('--ob-' + k, String(vars[k])); }); }
   var el = null, last = '';
   function rule(vars) {   // 用 CSSOM 一個一個設，值不會變成別的規則
     var key = JSON.stringify(vars);
@@ -66,7 +67,7 @@
     var st = el.sheet && el.sheet.cssRules[0] && el.sheet.cssRules[0].style;
     if (!st) return;
     st.cssText = '';
-    Object.keys(vars).forEach(function (k) { if (!/url\s*\(|image|src\s*\(|[<>\\"'@;{}]/i.test(String(vars[k]))) st.setProperty('--ob-' + k, String(vars[k])); });
+    setVars(st, vars);
     last = key;
   }
   // 造型的樣式：第一次用到才載，載好再畫一次（那之前先是一般的圓角）
@@ -89,17 +90,24 @@
   }
   function sh(v) { return !v || v === 'none' ? '0 0 #0000' : v; }
 
+  /** 成品（kind: 's'）→ 要加的 class 與變數；g＝底色（l／d／p）。群聊（os/group-look.js）也用這一份 */
+  function ownBub(o, g, inst) {
+    var s = o.s, c = (lite() && s.o) || s[g] || s.l;
+    if (!c || !c.miBg) return null;
+    var big = Math.max(2, Math.min(28, +c.r || 18)), sm = Math.max(2, Math.min(28, +c.cr || 6)), tail = TAILS[c.tail] ? c.tail : 'none', pad = Math.max(5, Math.min(18, +c.pad || 10));
+    var sc = shapeCls(c.shape, tail, c.miBg === 'rgba(0,0,0,0)', inst);
+    return { vars: { tb: c.thBg, ti: c.thInk, ts: sh(c.thSh), tl: c.thOl && c.thOl !== 'none' ? c.thOl : '0', tt: c.thTail || 'transparent', mb: c.miBg, mi: c.miInk, ms: sh(c.miSh), ml: c.miOl && c.miOl !== 'none' ? c.miOl : '0', mt: c.miTail || 'transparent',
+      r: big + 'px', c: (tail === 'corner' || tail === 'sharp' ? Math.min(big, 8) : sm) + 'px', e: (tail === 'corner' ? 5 : tail === 'sharp' ? 3 : big) + 'px', pv: Math.round(pad * 0.9) + 'px', ph: Math.round(pad * 1.4) + 'px' },
+      cls: ' ob-on ob-m ob-t ob-r ob-p' + (sc ? sc : tail === 'dot' || tail === 'sharp' ? ' ob-x-' + tail : '') + (o.from === 'all' ? ' ob-g' : '') };
+  }
+
   function paint(inst, v, who) {
     var form = (v.cs && v.cs.form) || '', L = inst.state.look || {}, o = resolve(L, who, form), cls = '';
     if (!o) return null;
     if (o.kind === 's') {
-      var s = o.s, g = ground(v, form), c = (lite() && s.o) || s[g] || s.l;
-      if (!c || !c.miBg) return null;
-      var big = Math.max(2, Math.min(28, +c.r || 18)), sm = Math.max(2, Math.min(28, +c.cr || 6)), tail = TAILS[c.tail] ? c.tail : 'none', pad = Math.max(5, Math.min(18, +c.pad || 10));
-      rule({ tb: c.thBg, ti: c.thInk, ts: sh(c.thSh), tl: c.thOl && c.thOl !== 'none' ? c.thOl : '0', tt: c.thTail || 'transparent', mb: c.miBg, mi: c.miInk, ms: sh(c.miSh), ml: c.miOl && c.miOl !== 'none' ? c.miOl : '0', mt: c.miTail || 'transparent',
-        r: big + 'px', c: (tail === 'corner' || tail === 'sharp' ? Math.min(big, 8) : sm) + 'px', e: (tail === 'corner' ? 5 : tail === 'sharp' ? 3 : big) + 'px', pv: Math.round(pad * 0.9) + 'px', ph: Math.round(pad * 1.4) + 'px' });
-      var sc = shapeCls(c.shape, tail, c.miBg === 'rgba(0,0,0,0)', inst);
-      cls = ' ob-on ob-m ob-t ob-r ob-p' + (sc ? sc : tail === 'dot' || tail === 'sharp' ? ' ob-x-' + tail : '') + (o.from === 'all' ? ' ob-g' : '');
+      var own = ownBub(o, ground(v, form), inst);
+      if (!own) return null;
+      rule(own.vars); cls = own.cls;
     } else {
       var q = o.q, lib = qShape(q.shape), sp = lib ? ['soft', '', 18, 18, ''] : (inst.BSHAPE || []).filter(function (x) { return x[0] === q.shape; })[0] || inst.BSHAPE[0], shaped = !!lib || sp[0] !== 'soft';
       var csId = (window.WCS && window.WCS.get()) || 'warmth', th = csId !== 'warmth' || !inst.THEMES[inst.state.theme] ? 'mist' : inst.state.theme;
@@ -137,7 +145,7 @@
   });
 
   window.YWChatLook = {
-    shapes: SHAPE, qShape: qShape, resolve: resolve, whoSkin: whoSkin, skin: skin,
+    shapes: SHAPE, qShape: qShape, resolve: resolve, whoSkin: whoSkin, skin: skin, ownBub: ownBub, shapeCls: shapeCls, setVars: setVars, lite: lite,
     /** 這位有沒有自己的氣泡／背景（不含收起來的） */
     own: function (L, who) {
       var w = whoSkin(who), wl = (L && L.wall || {})[who];
