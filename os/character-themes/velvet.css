@@ -32,6 +32,8 @@ html body .cr-room.ct-velvet:not(#ct) .cr-who > span:last-child { flex: 0 1 auto
 html body .cr-room.ct-velvet:not(#ct) .cr-div { display: flex; align-items: center; gap: 8px; padding: 4px 6px !important; font-family: "Noto Serif TC", "Songti TC", serif !important; font-variant-numeric: lining-nums; letter-spacing: .1em !important; background: linear-gradient(90deg, transparent, var(--ct-chip) 22% 78%, transparent) !important; }
 html body .cr-room.ct-velvet:not(#ct) .cr-div::before, html body .cr-room.ct-velvet:not(#ct) .cr-div::after { content: ""; flex: none; width: 44px; height: 9px; background: linear-gradient(45deg, transparent 50%, var(--ct-own-edge) 50%) 100% 50% / 0 0 no-repeat, linear-gradient(90deg, transparent, var(--ct-own-edge)) 0 50% / 32px 1px no-repeat, conic-gradient(from 45deg at 50% 50%, var(--ct-own-edge) 0 0) 100% 50% / 0 0 no-repeat; clip-path: polygon(0 45%, 34px 45%, 39px 0, 44px 50%, 39px 100%, 34px 55%, 0 55%); background-color: var(--ct-own-edge); }
 html body .cr-room.ct-velvet:not(#ct) .cr-div::after { transform: scaleX(-1); }
+/* 使用者自己的照片當背景時，日期底下墊一塊實色，亮照片上也讀得到 */
+html body .cr-room.ct-velvet.ct-wall:not(#ct) .cr-div { background: var(--ct-chip) !important; border-radius: 3px !important; }
 /* 氣泡：琺瑯名牌與緞面；同一組只有第一則帶金色鈕釦 */
 html body .cr-room.ct-velvet:not([class*="ob-"]):not(#ct) .xp-bub { padding: 12px 18px !important; }
 html body .cr-room.ct-velvet:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub { background: linear-gradient(115deg, transparent 30%, rgba(255, 214, 190, .13) 44%, transparent 58%), var(--ct-own) !important; }

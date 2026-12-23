@@ -394,7 +394,7 @@ const CHAT_STYLE_COPIES = [
   ["os/character-themes/letter.css",8567,"56bf469bdf8024184be73216bf41811928d086da53d56fd3aa0d204bd8699efb"],
   ["os/character-themes/metro.css",6708,"0e29d95a86e4024d8fb89d552858372ff829153fa0e4b5dba6f961daef1b5693"],
   ["os/character-themes/trial.css",6164,"829f175f34ce7eea79309fdcfec4da22396752a8d96ec9e115c0f4fe2d27f892"],
-  ["os/character-themes/velvet.css",8935,"7f611745a17c434909d21bee5fd514d8e9d89a81507d969e033059695120f5d1"],
+  ["os/character-themes/velvet.css",9163,"b71bdde7321cfd4275d46059e80995c6fd9b806f3c69625c4435f3385ded6a2c"],
   ["os/character-themes/y2k.css",6715,"3eaff1bdc7c95529f0f9c83c3dd414c289c8eb4e07037ab9906a96e200466934"],
   ["os/chat-styles/chapel.css",45890,"6b456d8bbc5fdea56f0b84143e9c68aad82d26b0e39c892db323187fe4d91cbd"],
   ["os/chat-styles/custard.css",38367,"47edb5967fba77db186c7dfbabbfa199308ae64bd23fce5d191baf89b84a6f56"],
