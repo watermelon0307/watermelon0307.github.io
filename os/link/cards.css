@@ -1,4 +1,14 @@
 /* 聊天裡的卡片：同一家的尺寸。.lk-c＝標準外框；各家自己的類別在下面一起對齊（寬、圓角、內距、標題、頁尾、按鈕）。 */
-#lkroot { --lkc-w: 240px; --lkc-r: 18px; --lkc-p: 14px; }
+#lkroot { --lkc-w: 248px; --lkc-r: 18px; --lkc-p: 14px; }
 #lkroot .lk-c { display: grid; align-content: start; width: var(--lkc-w); max-width: 100%; padding: var(--lkc-p); border: 0; border-radius: var(--lkc-r); background: var(--solid); box-shadow: var(--edge), var(--shadow); color: var(--ink); text-align: left; }
 #lkroot .lk-c > b { font: 600 16px/1.45 var(--serif); overflow-wrap: anywhere; } #lkroot .lk-c.gone { opacity: .62; box-shadow: var(--edge); } #lkroot .lk-c:disabled { cursor: default; }
+/* 聊天裡每一張卡片：同一個寬；圓角與外框跟著聊天主題（--gk-* 在 os/group-look.css，沒有主題時用平常的圓角與落影）。直式的自我介紹卡只跟外框 */
+#lkroot .lk-msg .lk-col :is(.lk-c, .lk-minicard, .lp-card, .fk-card, .lpc-asks, .ll-card, .lm-card, .la-card, .aih-card, .lkc-merge, .sw-card, .mcal-card, .mpoll-card, .mtodo-card, .fb-post.sm) { width: var(--lkc-w); max-width: 100%; }
+#lkroot .lk-msg .lk-col :is(.lk-c, .lk-minicard, .lp-card, .fk-card, .lpc-asks, .ll-card, .lm-card, .la-card, .aih-card, .lkc-merge, .sw-card, .mcal-card, .mpoll-card, .mtodo-card, .lpc-card, .fb-post.sm) { border-radius: var(--gk-r, var(--lkc-r)); background: var(--solid); box-shadow: var(--gk-ln, var(--edge)), var(--shadow); color: var(--ink); }
+#lkroot .lk-msg .lk-col :is(.lpc-face, .mpoll-opt, .mcal-card .b button, .sw-card .go > button, .lpc-acts > button) { border-radius: var(--gk-br, 12px); }
+#lkroot .lk-msg .lk-col .lk-live .lk-minicard { width: 100%; }
+#lkroot .lk-msg .lk-col :is(.lk-minicard, .lkc-merge, .sw-card, .mtodo-card) b { font-family: var(--serif); font-size: 16px; font-weight: 600; line-height: 1.45; }
+#lkroot .lk-msg .lpc-card.gone { opacity: 1; } #lkroot .lk-msg .lpc-card.gone > * { opacity: .62; }   /* 底不能透，不然主題的照片會透過來 */
+#lkroot .sw-card .go > button { min-height: 44px; }
+/* 主題把沒寫大小的圖都縮成 20px，還給它描邊 */
+#lkroot .ll-card .dn-thing:not(.pic) { width: 78px; height: 78px; stroke: none; } #lkroot .la-card .ar-art { width: 40px; height: 40px; }

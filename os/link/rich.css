@@ -33,3 +33,10 @@
 /* 語音字幕 */
 #lkroot .lkc-voice .lkr-say { margin: 2px 9px 7px; } .lkr-say[hidden] { display: none; } .lkr-say.cues > span { display: block; transition: opacity .25s; } .lkr-say.cues.run > span { opacity: .46; } .lkr-say.cues.run > .on { opacity: 1; }
 .lkr-hearing > div { width: 280px; } .lkr-hear { min-height: 46px; margin: 14px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .lkr-hint { margin: 10px 2px 0; font-size: 13px; color: var(--ink2); } .lkr-hearing { display: grid; justify-items: center; margin-bottom: 16px; }
+.lkc-picking .cr-top { visibility: hidden; }   /* 多選時上面換成「已選 N 則」，原本的頂列不要從底下露出來 */
+/* 勾選：框和勾都用這則訊息自己的字色，三十款氣泡都看得見 */
+.lk-bub .md.chat .md-task.on > .md-box > span { color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); box-shadow: inset 0 0 0 1.4px currentColor; }
+/* 表格、程式碼會自己捲，所以要先把泡泡撐開，不然會縮到只剩兩個字寬 */
+.lk-bub .md.chat:has(> .md-tbl) { width: max-content; min-width: 200px; max-width: 100%; } .lk-bub .md.chat > .md-tbl > table { min-width: 100%; }
+.lk-bub .md.chat:has(> .md-code) { width: 280px; max-width: 100%; } .lk-bub .md.chat .md-code.one { display: block; } .lk-bub .md.chat .md-code.one > pre { padding: 0 12px 12px; } .lk-bub .md.chat .md-code.one > .md-code-h { padding-left: 12px; } .lk-bub .md.chat .md-code.one > .md-code-h > span { display: inline; }
+.lk-bub .md.chat :not(pre) > code { display: inline-block; max-width: 100%; padding-block: 0; line-height: 1.5; }

@@ -4,7 +4,7 @@
 //   #（空的）通訊錄   #add 新增好友（#add=邀請碼）   #u=<編號> 名片   #friend=<編號> 好友資料   #requests 新的朋友   #strangers 陌生訊息
 //   #stars 星標朋友   #buddies 遊戲搭子   #hidden 隱藏的聊天   #remark=<編號> 備註與標籤   #newgroup 發起群聊   #code 我的二維碼
 //   #scan #meet #invite #phones #members=<群組>   #tags #folders #groups #blocked #mood
-//   #search=<聊天室>（後面加 /關鍵字 就直接找） #favorites #bookmarks=<聊天室> #group=<群組> #joingroup=<群連結代碼>
+//   #gifts 收到的禮物（=<編號> 看好友的）  #search=<聊天室>（後面加 /關鍵字 就直接找） #favorites #bookmarks=<聊天室> #group=<群組> #joingroup=<群連結代碼>
 //   #privacy 隱私   #ai AI 權限中心   #notify 通知   #safety 登入裝置與兩步驟驗證   #export 匯出   #close 註銷帳號
 import { Stage } from './kit.mjs';
 import { enter } from './net.mjs';
@@ -19,6 +19,7 @@ export const ROUTES = {
   stars: ['星標朋友', 'stars', same], buddies: ['遊戲搭子', 'buddies', same], hidden: ['隱藏的聊天', 'hidden', same], remark: ['備註與標籤', 'remark', (v) => ({ id: v })], newgroup: ['發起群聊', 'newgroup', same], code: ['我的二維碼', 'code', same],
   mood: ['我的狀態', 'mood', same], search: ['查找聊天記錄', 'search', (v) => { const i = (v || '').indexOf('/'); return i < 0 ? room(v) : { room: v.slice(0, i), q: v.slice(i + 1) }; }], favorites: ['我的收藏', 'favorites', same], bookmarks: ['書籤', 'bookmarks', room], group: ['群組', 'group', room], joingroup: ['加入群聊', 'joingroup', (v) => ({ code: v })],
   blocked: ['黑名單', 'blocked', same], privacy: ['隱私', 'privacy', same], ai: ['AI 權限中心', 'ai', same], notify: ['通知', 'notify', same], safety: ['帳號安全', 'safety', same],
+  gifts: ['收到的禮物', 'gifts', (v) => (v ? { user: v } : {})],
   asks: ['自介問卷', 'asks', (v) => (v ? { id: v } : {})],
   joint: ['共同動態', 'joint', (v) => (v ? { id: v } : { list: true })], anon: ['匿名箱', 'anon', (v) => (v === 'sent' ? { tab: 'sent' } : v ? { code: v } : {})], review: ['年度回顧', 'review', same],
   export: ['匯出資料', 'export', same], close: ['註銷帳號', 'close', same]

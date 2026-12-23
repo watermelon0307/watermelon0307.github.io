@@ -27,7 +27,7 @@ export function art(kind, o = {}) {
   return svg('svg.gf-art', { viewBox: '0 0 96 96', class: [o.draw && 'draw', o.move && 'move', 'k-' + (x ? kind : 'none')], role: 'img', 'aria-label': giftName(kind), 'data-so': '' },
     svg('path.f', { d: x ? x[1] : 'M22 40h52v36H22Z' }), svg('g.l', line(x ? x[2] : 'M22 40h52v36H22ZM18 30h60v10H18ZM48 30v46')), x && svg('g.t', line(x[3])));
 }
-/** 包好的樣子：信封式的小紙包，繫一條線 */
+/** 包好的樣子：信封式的小紙包，繫一條線；四面各一個很淡的顏色，像珠光紙 */
 export const wrap = () => svg('svg.gf-wrap', { viewBox: '0 0 120 92', 'aria-hidden': 'true', 'data-so': '' },
-  svg('path.f', { d: 'M14 21h98v63H14Z' }), svg('path.l', { d: 'M10 17h98v63H10Z' }), svg('path.l.flap', { d: 'M10 17l49 37 49-37' }), svg('path.t', { d: 'M10 80l36-35M108 80L72 45' }),
+  ...[['a', 'M14 21l49 37 49-37Z'], ['b', 'M14 21v63l49-26Z'], ['c', 'M112 21v63L63 58Z'], ['d', 'M14 84l49-26 49 26Z']].map(([k, d]) => svg('path.f.' + k, { d })), svg('path.l', { d: 'M10 17h98v63H10Z' }), svg('path.l.flap', { d: 'M10 17l49 37 49-37' }), svg('path.t', { d: 'M10 80l36-35M108 80L72 45' }),
   svg('g.tie', svg('path.l', { d: 'M59 52c-7-10-20-9-18-2 1 5 11 5 18 2ZM59 52c7-10 20-9 18-2-1 5-11 5-18 2ZM58 53c-3 6-7 10-12 13M60 53c3 6 7 10 12 13' }), svg('circle.k', { cx: 59, cy: 52, r: 3 })));

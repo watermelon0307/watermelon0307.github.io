@@ -10,7 +10,7 @@ import { cues, words, pack, repack, at, MAX } from './say.mjs';
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition, modern = !!Rec && 'available' in Rec;   // 新版才收得了指定的聲音、才能指定只在裝置上辨識
 const lang = () => { let l = ''; try { l = localStorage.getItem('warmth.lang') || ''; } catch { /* 讀不到就用網頁的 */ } l ||= document.documentElement.lang || navigator.language || 'zh-Hant'; return /^zh/i.test(l) ? (/hans|cn|sg/i.test(l) ? 'zh-CN' : 'zh-TW') : { ja: 'ja-JP', ko: 'ko-KR', en: 'en-US' }[l.split('-')[0]] || l; };
-const local = async (l) => { if (!modern) return ''; try { return await Rec.available({ langs: [l], processLocally: true }); } catch { return ''; } };
+const local = async (l) => { if (!modern) return ''; try { return await Promise.race([Rec.available({ langs: [l], processLocally: true }), new Promise((r) => setTimeout(r, 1500, ''))]); } catch { return ''; } };   // 有些瀏覽器問了不回答：等一下就當作沒有，不讓錄音按了沒反應
 const WHY = { 'not-allowed': '沒有語音辨識權限', 'service-not-allowed': '這個瀏覽器不提供語音辨識', network: '辨識服務連不上', 'audio-capture': '麥克風正在錄音，無法同時辨識', 'language-not-supported': '不支援這個語言' };
 
 /** 聽一段聲音。track 給了就聽那一軌（新版瀏覽器），沒有就聽麥克風。回傳 { cues, live, why, stop() } */

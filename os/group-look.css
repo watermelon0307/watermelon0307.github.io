@@ -192,9 +192,9 @@ html[data-chat-style="warmth"] .gkr .gk-pop { left: 10px; right: 10px; bottom: c
    skin/Group.css 只認 --wk-*：在這裡換成聊天主題的顏色，每一頁不用另外寫 */
 html :is(#groot, #lkroot).gk {
   --ga: var(--c-acc); --gb: var(--c-acc); --gink: var(--c-on-acc);
-  --wk-bg: var(--c-bg2); --wk-bg1: var(--c-solid); --wk-ink: var(--c-ink); --wk-ink-2: var(--c-ink-2); --wk-ink-3: color-mix(in srgb, var(--c-ink-3) 35%, var(--c-ink-2));
+  --wk-bg: var(--c-bg2); --wk-bg1: var(--c-solid); --wk-bg0: var(--c-solid); --wk-ink: var(--c-ink); --wk-ink-2: var(--c-ink-2); --wk-ink-3: color-mix(in srgb, var(--c-ink-3) 35%, var(--c-ink-2));
   --wk-line: var(--c-line); --wk-line-2: var(--c-line-2); --wk-acc: color-mix(in srgb, var(--c-acc-ink) 60%, var(--c-ink)); --wk-acc-fill: var(--c-acc); --wk-acc-soft: var(--c-acc-soft); --wk-acc-ink: var(--c-btn-ink); --wk-acc-grad: var(--c-btn);
-  --wk-surface: var(--c-surface); --wk-surface-solid: var(--c-sheet); --wk-surface-2: var(--c-fill-2); --wk-card: var(--c-surface); --wk-well: var(--c-fill-2);
+  --wk-surface: var(--c-surface); --wk-surface-solid: var(--c-sheet); --wk-surface-solid-2: color-mix(in srgb, var(--c-ink) 6%, var(--c-sheet)); --wk-surface-2: var(--c-fill-2); --wk-card: var(--c-surface); --wk-well: var(--c-fill-2);
   --wk-inset: inset 0 0 0 1px var(--c-line); --wk-inset-deep: inset 0 0 0 1px var(--c-line-2); --wk-edge: 0 0 0 1px var(--c-line); --wk-shadow: var(--c-shadow); --wk-float-shadow: var(--c-float);
   --wk-glass: var(--c-sheet); --wk-glass-blur: none; --wk-btn: var(--c-btn); --wk-btn-ink: var(--c-btn-ink); --wk-btn-shadow: none; --wk-scrim: var(--c-scrim); --wk-bad: var(--c-bad); --wk-bad-soft: color-mix(in srgb, var(--c-bad) 14%, transparent);
   --wk-sans: var(--c-sans); --wk-cap: var(--c-sheet); --wk-puff: 0 1px 4px rgba(0, 0, 0, .3); --wk-sel-ink: var(--c-ink);
@@ -203,6 +203,7 @@ html :is(#groot, #lkroot).gk {
   background: var(--c-bg2); color: var(--c-ink); font-family: var(--c-sans);
 }
 html:is([data-chat-kit="scene"], [data-chat-style="chapel"]) :is(#groot, #lkroot).gk { --gk-bar: color-mix(in srgb, var(--c-sheet) 86%, transparent); }   /* 照片、線稿的底：公告、釘選、接龍後面的訊息不能透過來 */
+html:is([data-chat-kit="syrup"], [data-chat-style="chapel"], [data-chat-style="custard"], [data-chat-style="pocket"], [data-chat-style="riso"]) :is(#groot, #lkroot).gk { --wk-shadow: 0 0 0 transparent; }   /* 這幾款的 --c-shadow 是 none；「外框, 落影」寫在一起時 none 會讓整條失效，連外框都不見 */
 /* 公告、釘選、接龍、通話卡是群裡才有的：外框跟著那一款氣泡與卡片的輪廓（圓角、邊線），不是每一款都同一張圓角卡 */
 html[data-chat-style="warmth"] :is(#groot, #lkroot).gk { --gk-r: 18px; --gk-br: 14px; }
 html[data-chat-style="glass"] :is(#groot, #lkroot).gk { --gk-r: 18px; --gk-br: 14px; --gk-ln: inset 0 0 0 1px var(--c-line-2), inset 0 1.5px 0 rgba(255, 255, 255, .5), inset 0 -6px 10px -8px rgba(150, 140, 220, .55); }
@@ -320,6 +321,7 @@ html.wos-wide #lkroot .lk-main.cr-room :is(.lk-notice, .lk-direct, .lk-panel > *
 #lkroot .gkr .lk-top.cr-top { margin-bottom: 8px; }
 #lkroot .gkr :is(.cr-top > button, .cr-inbar > button) { min-width: 44px; min-height: 44px; }
 #lkroot .gkr .cr-who h1 { margin: 0; padding: 0; }
+html[data-chat-style="onyx"] #lkroot .gkr .cr-who h1 { padding: 3px 24px 3px 14px; }   /* 這款的名字是一顆膠囊，壓在頭像下緣 */
 #lkroot .gkr .gk-gav .sf { display: grid; place-items: center; background: var(--c-fill-3); color: var(--c-ink); }
 #lkroot .gkr .cr-mine .cr-meav > .lk-av { font-weight: 700; }
 #lkroot .gkr :is(.gk-gav .sf, .cr-av) > :is(.lk-av, .lk-av img) { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; font-size: inherit; }

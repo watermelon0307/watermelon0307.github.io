@@ -56,11 +56,11 @@ async function sendTo(stage) {
   await pickGift(stage, { send: async (c) => { await sendCard(room, c, '[禮物] 一份小禮物'); stage.toast('已送出'); } });
 }
 
-/** 挑一份、寫一句、送出。people＝群組裡可以送的人（給了才要挑）；send(卡片) */
-async function pickGift(stage, { people, send }) {
+/** 挑一份、寫一句、送出。people＝群組裡可以送的人（給了才要挑）；send(卡片)；mine＝打開收到的禮物 */
+async function pickGift(stage, { people, send, mine }) {
   let kind = 'tea', to = people?.length === 1 ? people[0].id : '', d = null, err = null, note = '';
   const load = async () => { try { d = await rpc('gifts'); err = null; } catch (e) { err = e; } s.redraw(); foot(); };
-  const s = stage.sheet({ title: '虛擬禮物', body: () => (err && !d ? broken(err, load) : people && !people.length ? empty({ small: true, icon: 'gift', title: '這裡沒有你的好友', text: '僅能送給好友。' }) : [
+  const s = stage.sheet({ title: '虛擬禮物', right: mine && textBtn('收到的', () => { s.close(); mine(); }), body: () => (err && !d ? broken(err, load) : people && !people.length ? empty({ small: true, icon: 'gift', title: '這裡沒有你的好友', text: '僅能送給好友。' }) : [
     h('div.gf-pick', { role: 'radiogroup', 'aria-label': '選一份禮物' }, KINDS.map(([k]) => h('button', { key: k, role: 'radio', 'aria-checked': k === kind, class: k === kind && 'on', onclick: () => { kind = k; s.redraw(); } }, art(k), h('span', plain(k))))),
     people?.length > 1 && field('送給', h('div.gf-who', people.map((p) => h('button', { key: p.id, 'aria-pressed': p.id === to, onclick: () => { to = p.id; s.redraw(); foot(); } }, avatar(p, 44), name(nameOf(p), { class: 'so-clip' }))))),
     h('div.gf-note-in', input({ value: note, max: 60, placeholder: '附一句話', label: '附一句話', raw: true, oninput: (t) => { note = t; } }))]) });
@@ -80,6 +80,7 @@ export default function (X) {
     } catch { /* 沒網路：卡片先照原樣，回來時再問 */ }
     if (want.size) t = setTimeout(flush, 60);
   }
+  X.giftOpen = (id) => !!seenGifts.get(id)?.opened;   // 長圖要知道該畫紙包還是裡面的東西
   X.on('open', () => { said.clear(); want.clear(); });
   X.L.listen?.((topic) => { if ((topic === 'gift' || topic === 'sync') && S.chat) for (const m of S.chat.msgs) if (m.meta?.card?.t === 'gift' && !seenGifts.get(m.meta.card.id)?.thanks) ask(m.meta.card.id); });
 
@@ -97,6 +98,6 @@ export default function (X) {
   X.act('gift-new', async () => {
     const C = S.chat; if (!C?.info) return; X.setPanel(''); let people = null;
     if (C.info.kind !== 'direct') { const mine = new Set((await contacts()).friends.map((f) => f.id)); if (S.chat !== C) return; people = Object.values(C.mem || {}).filter((p) => !p.me && mine.has(p.id) && !p.blocked).map((p) => ({ ...p, nickname: X.memName(p.id), remark: '' })); }
-    pickGift(X.sheets(), { people, send: async (card) => { if (S.chat === C) X.queue('card', '[禮物] 一份小禮物', { card }); } }).catch(X.fail);
+    pickGift(X.sheets(), { people, mine: () => X.over.open((stage) => openGifts(stage)), send: async (card) => { if (S.chat === C) X.queue('card', '[禮物] 一份小禮物', { card }); } }).catch(X.fail);
   });
 }

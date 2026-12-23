@@ -1,8 +1,8 @@
 // 長圖：挑好的訊息排成一張像樣的圖（不是畫面截圖）。聊天室的多選列會開它，別的地方有「一串誰說了什麼」也可以用。
 //
-//   openShot(stage, { items, room })
-//   items = [{ id, who, name, avatar, mine, bot, at, kind:'text'|'image'|'sticker'|'voice'|'note', text, src, w, h, secs, icon, quote }]
-//     src 可以是網址或回傳網址的函式（檔案要先抓）；note＝卡片、檔案這類，只寫一行（icon＋text）
+//   openShot(stage, { items, people })    people＝聊天室裡的人 [{ who, mine, names }]：沒被選到的人，名字出現在別人的話裡也要換掉
+//   items = [{ id, who, name, avatar, mine, bot, at, kind:'text'|'image'|'sticker'|'voice'|'note'|'card'|'gift', text, src, w, h, secs, icon, label, gift, quote:{ who, name, text } }]
+//     src 可以是網址或回傳網址的函式（檔案要先抓）；note＝檔案，只寫一行；card＝卡片，兩行（label、text）
 //
 // 一定要成立的事：
 // · 預設遮住別人：頭像變圓點、名字變甲乙丙，連內文與引用裡提到的名字一起換掉；圖片也可以遮。
@@ -13,17 +13,21 @@ import { snap } from './snap.mjs';
 import { save } from './media.mjs';
 import { body } from '../link/rich-body.mjs';
 import { mdReady } from './markdown.mjs';
-await css(import.meta.url, './shot.css');
+import { art, wrap, giftName } from '../link/gift-art.mjs';
+await Promise.all([css(import.meta.url, '../link/gifts.css'), css(import.meta.url, './shot.css')]);
 
 const WIDTHS = [[360, '窄'], [420, '標準'], [560, '寬']], NAMES = [['others', '遮住別人'], ['all', '全部遮住'], ['none', '顯示']];
 export const BGS = [['mist', '霧', ['#F6F9FD', '#E2EAF6']], ['night', '夜', ['#0A1124', '#152040']], ['paper', '紙', ['#FCFBF7', '#F2EEE4']], ['pink', '粉', ['#FEF6F8', '#F5E2EA']]];
+const DOODLE = { mist: 'plane', night: 'moon', paper: 'boat', pink: 'flower' };   // 右上角的小插畫
 const STEMS = '甲乙丙丁戊己庚辛壬癸'; const stem = (i) => STEMS[i % 10] + (i >= 10 ? Math.floor(i / 10) + 1 : '');
 const MAXPX = 15.5e6, MAXH = 16000, PER = 8;
 
 /** 每個人在圖上叫什麼：{ who: 名字 }，跟要換掉的 [[原名, 新名]…]（長的先換，不會只換到一半） */
-export function aliases(items, mode) {
+export function aliases(items, mode, people = []) {
   const map = new Map(), swap = []; let n = 0;
   for (const x of items) { if (map.has(x.who)) continue; const hide = !x.bot && (mode === 'all' || (mode === 'others' && !x.mine)); map.set(x.who, hide ? (x.mine ? '我' : stem(n++)) : x.name); if (hide) for (const nm of new Set([x.name, ...(x.names || [])])) if (nm && nm.length > 1) swap.push([nm, map.get(x.who)]); }
+  const cover = (x) => { if (map.has(x.who) || x.bot || !(mode === 'all' || (mode === 'others' && !x.mine))) return; const to = x.mine ? '我' : stem(n++); map.set(x.who, to); for (const nm of new Set([x.name, ...(x.names || [])])) if (nm && nm.length > 1) swap.push([nm, to]); };
+  for (const x of items) if (x.quote) cover(x.quote); people.forEach(cover);
   swap.sort((a, b) => b[0].length - a[0].length);
   return { map, clean: (t) => swap.reduce((s, [a, b]) => s.replaceAll(a, b), String(t || '')) };
 }
@@ -39,9 +43,9 @@ export function plan(parts, width, { top = 0, bottom = 0 } = {}) {
 const wave = () => svg('svg.sh-wave', { viewBox: '0 0 64 10', 'aria-hidden': 'true', 'data-so': '' }, svg('path', { d: 'M2 6c5-6 9 3 14-1s9 4 14 0 9 3 14-1 9 3 14 0' }), svg('path', { d: 'M61 2l1.6 1.6' }));
 const dot = (name, who, mine) => { let n = 0; for (const c of String(who)) n = (n * 31 + c.codePointAt(0)) >>> 0; return h('span.sh-dot', { class: mine ? 'me' : 'c' + (n % 5) }, name.slice(0, 1)); };
 
-export function openShot(stage, { items, room = '' }) {
+export function openShot(stage, { items, people = [] }) {
   return stage.push((v) => {
-    const o = { names: 'others', bg: 'mist', width: 420, foot: '餘溫', pics: true, ...prefs.peek('shot') }; let tab = 'names', busy = '', dead = false; v.on(() => { dead = true; }); void room;
+    const o = { names: 'others', bg: 'mist', width: 420, foot: '餘溫', pics: true, ...prefs.peek('shot') }; let tab = 'names', busy = '', dead = false; v.on(() => { dead = true; });
     const set = (patch) => { Object.assign(o, patch); prefs.set('shot', { names: o.names, bg: o.bg, width: o.width, foot: o.foot, pics: o.pics }); v.redraw(); feet(); };
     const src = new Map(); let left = 0;   // 檔案裡的圖要先抓下來；一次三張
     const load = items.filter((x) => typeof x.src === 'function'); const pull = async () => { for (let x; (x = load.shift());) { left++; try { src.set(x.id, await x.src()); } catch { src.set(x.id, ''); } left--; if (!dead) v.redraw(); } }; const pulled = Promise.all([pull(), pull(), pull()]);
@@ -49,19 +53,22 @@ export function openShot(stage, { items, room = '' }) {
     v.title('長圖', { sub: items.length + ' 則' });
 
     const pic = (x) => { const u = typeof x.src === 'function' ? src.get(x.id) : x.src, r = Math.max(.5, Math.min(2.2, (x.w || 4) / (x.h || 3))); if (!o.pics) return h('span.sh-note', icon('eye-off', 16), '圖片'); if (u === undefined) return h('span.sh-pic', { style: { aspectRatio: r } }); if (!u || !(u.startsWith('blob:') || okImg(u))) return h('span.sh-note', icon('image', 16), '圖片'); return h('span.sh-pic', { style: { aspectRatio: r, width: (r >= 1 ? 230 : Math.round(230 * Math.max(.62, r))) + 'px' } }, h('img', { src: u, alt: '' })); };
-    const what = (x, clean) => x.kind === 'text' ? h('div.sh-bub', x.quote && h('small', { 'data-no-hans': '' }, clean(x.quote)), body(clean(x.text)))
+    const said = (q, map, clean) => (map.get(q.who) || clean(q.name)) + '：' + clean(q.text);
+    const what = (x, map, clean) => x.kind === 'text' ? h('div.sh-bub', x.quote && h('small', { 'data-no-hans': '' }, said(x.quote, map, clean)), body(clean(x.text)))
       : x.kind === 'image' ? pic(x) : x.kind === 'sticker' ? (x.src && okImg(x.src) ? h('span.sh-stk', h('img', { src: x.src, alt: '' })) : h('span.sh-emo', x.text))
-        : x.kind === 'voice' ? h('div.sh-bub', h('span.sh-voice', icon('play', 15), h('i', Array.from({ length: 18 }, (_, i) => h('b', { style: { height: 5 + ((x.at / 7 | 0) * (i + 3) * 31 % 13) + 'px' } }))), h('span', x.secs + '″')), x.text && h('p', { 'data-no-hans': '' }, clean(x.text)))
-          : h('span.sh-note', icon(x.icon || 'file', 16), h('span', { 'data-no-hans': '' }, clean(x.text)));
+        : x.kind === 'voice' ? h('div.sh-bub', h('span.sh-voice', icon('play', 15), h('i', Array.from({ length: 18 }, (_, i) => h('b', { style: { height: 4 + (Math.imul(Number(x.id) || x.secs, 2654435761) >>> i & 15) * .95 + 'px' } }))), h('span', x.secs + '″')), x.text && h('p', { 'data-no-hans': '' }, clean(x.text)))
+          : x.kind === 'gift' ? h('span.sh-gift', x.gift ? art(x.gift) : wrap(), h('b', x.gift ? giftName(x.gift) : '一份小禮物'))
+            : x.kind === 'card' ? h('span.sh-card', h('i', icon(x.icon || 'layers', 19)), h('span', h('small', x.label), (!x.person || o.names === 'none') && x.text && h('b', { 'data-no-hans': '' }, clean(x.text))))
+              : h('span.sh-note', icon(x.icon || 'file', 16), h('span', { 'data-no-hans': '' }, clean(x.text)));
 
     /** 一段一段的節點：頭、每八則一段、尾 */
     const parts = () => {
-      const { map, clean } = aliases(items, o.names), out = [], many = map.size > 2 || items.every((x) => !x.mine), face = o.names === 'none', first = items[0], last = items.at(-1), sameDay = time.dayKey(first.at) === time.dayKey(last.at); let prev = null, box = [];
-      out.push(h('header.sh-part.sh-head', { key: 'head' }, h('h2', time.fullDate(first.at)), h('p', sameDay ? time.weekday(first.at) + '・' + time.clock(first.at) + (time.clock(last.at) !== time.clock(first.at) ? '–' + time.clock(last.at) : '') : '到 ' + time.fullDate(last.at)), wave()));
+      const { map, clean } = aliases(items, o.names, people), out = [], many = new Set(items.map((x) => x.who)).size > 2 || items.every((x) => !x.mine), face = o.names === 'none', first = items[0], last = items.at(-1), sameDay = time.dayKey(first.at) === time.dayKey(last.at); let prev = null, box = [];
+      out.push(h('header.sh-part.sh-head', { key: 'head' }, h('h2', time.fullDate(first.at)), h('p', sameDay ? time.weekday(first.at) + '・' + time.clock(first.at) + (time.clock(last.at) !== time.clock(first.at) ? '–' + time.clock(last.at) : '') : '到 ' + time.fullDate(last.at)), wave(), h('i.sh-doodle', art(DOODLE[o.bg] || 'plane'))));
       items.forEach((x, i) => {
         const newDay = prev && time.dayKey(prev.at) !== time.dayKey(x.at), gap = !prev || newDay || x.at - prev.at > 18e5, same = !gap && prev?.who === x.who && prev?.kind === x.kind || (!gap && prev?.who === x.who), nm = map.get(x.who), hid = o.names === 'all' || (o.names === 'others' && !x.mine);
         box.push(h('article.sh-row', { key: x.id, class: [x.mine && 'me', same && 'same'] }, gap && prev && h('time', newDay ? time.date(x.at) + ' ' + time.clock(x.at) : time.clock(x.at)),
-          h('div', !x.mine && h('span.sh-face', !same && (x.bot || (face && !hid) ? avatar({ id: x.who, nickname: x.name, avatar: x.avatar }, 34, { plain: true }) : dot(nm, x.who, false))), h('div.sh-col', !same && !x.mine && many && h('b.sh-name', { 'data-no-hans': '' }, nm), what(x, clean)))));
+          h('div', !x.mine && h('span.sh-face', !same && (x.bot || (face && !hid) ? avatar({ id: x.who, nickname: x.name, avatar: x.avatar }, 34, { plain: true }) : dot(nm, x.who, false))), h('div.sh-col', !same && !x.mine && many && !hid && h('b.sh-name', { 'data-no-hans': '' }, nm), what(x, map, clean)))));
         prev = x; if (box.length === PER || i === items.length - 1) { out.push(h('div.sh-part', { key: 'p' + out.length }, box)); box = []; }
       });
       out.push(h('footer.sh-part.sh-foot', { key: 'foot' }, o.foot && h('span', { 'data-no-hans': '' }, o.foot)));
