@@ -68,7 +68,7 @@
 /* 平板：內容欄置中 */
 html.wos-wide .so-view > :is(.so-bar, .so-body, .so-foot) { padding-left: max(8px, calc((100% - 720px) / 2)); padding-right: max(8px, calc((100% - 720px) / 2)); }
 html.wos-wide .so { --pad: 28px; }
-html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) / 2)); padding-right: max(28px, calc((100% - 664px) / 2)); }
+html.wos-wide .so-view > .so-foot { padding-left: max(36px, calc((100% - 664px) / 2)); padding-right: max(36px, calc((100% - 664px) / 2)); }
 
 /* ── 區塊、清單 ── */
 .so-sec { margin: 28px var(--pad) 0; }

@@ -3,7 +3,7 @@
 // 不想看到就關掉：聊天資訊的「約定提示」，或共同日程右上角的選單（設定 cal.hint，跟著帳號走）。
 import { h, icon } from '../social/kit.mjs';
 import { prefs } from '../social/net.mjs';
-import { plan, when } from '../shared/when.mjs';
+import { planAfter, when } from '../shared/when.mjs';
 import { css } from '../social/dom.mjs';
 import { clock, dateShort } from '../mini/calendar-core.mjs';
 
@@ -13,18 +13,20 @@ export default function (X) {
   const seen = new Map(), at = (m) => Date.parse(m.at || m.created_at || m.created || '') || (typeof m.at === 'number' ? m.at : Date.now());
   const on = () => prefs.peek('cal.hint') !== false;
   const usable = (C) => !!C?.info && !(C.info.kind === 'direct' && !C.info.peer?.friend);
+  /** 前面幾則文字，最近的在最前面 */
+  const before = (m, C) => { const l = C?.msgs || [], i = l.indexOf(m), out = []; for (let k = i - 1; k >= 0 && k >= i - 8; k--) if (l[k].kind === 'text' && l[k].body && !l[k].recalled) out.push({ text: l[k].body, at: at(l[k]) }); return out; };
   /** 這一則有沒有約定；同一句話只算一次 */
-  function find(m) {
+  function find(m, C) {
     if (m.kind !== 'text' || !m.id || m.recalled || !m.body) return null;
     const old = seen.get(m.id); if (old?.body === m.body) return old.r;
-    let r = null; try { if (Date.now() - at(m) < KEEP) r = plan(m.body, at(m)); } catch (e) { console.warn('[link] 約定辨識', e); }
+    let r = null; try { if (Date.now() - at(m) < KEEP) r = planAfter(m.body, at(m), before(m, C)); } catch (e) { console.warn('[link] 約定辨識', e); }
     if (seen.size > 800) seen.clear(); seen.set(m.id, { body: m.body, r }); return r;
   }
   const added = (C, m) => C.live?.calendar?.store.list('event', { where: (x) => x.data.msg === String(m.id) })[0] || null;
   /** 要顯示什麼：null＝不顯示 */
   function hint(m, C) {
     if (!usable(C)) return null; const x = C.live?.calendar && added(C, m); if (x && x.state !== 'canceled') return { x };
-    if (x || !on()) return null; const r = find(m); return r && (r.allDay ? (r.until || r.at) + 864e5 : r.at) > Date.now() ? { r } : null;
+    if (x || !on()) return null; const r = find(m, C); return r && (r.allDay ? (r.until || r.at) + 864e5 : r.at) > Date.now() ? { r } : null;
   }
   const say = (r) => dateShort(r.at) + (r.allDay ? '' : clock(r.at));
 
@@ -47,7 +49,7 @@ export default function (X) {
     } catch (e) { X.fail(e); }
   }
   // 長按任何一則提到時間的話都能加，就算提示關著、或沒認出是在約
-  X.menu(({ C, m, push }) => { if (m.kind !== 'text' || !m.body || !usable(C)) return; const r = find(m) || when(m.body, at(m)); if (r && r.at > Date.now() - 864e5) push('加到日程', () => add(C, m, r), { id: 'plan', icon: 'calendar-plus' }); });
+  X.menu(({ C, m, push }) => { if (m.kind !== 'text' || !m.body || !usable(C)) return; const r = find(m, C) || when(m.body, at(m)); if (r && r.at > Date.now() - 864e5) push('加到日程', () => add(C, m, r), { id: 'plan', icon: 'calendar-plus' }); });
   X.info(() => ({ at: 'tail', node: h('div.lk-list', X.sw('約定提示', '', on(), 'cal-hint')) }));
   X.act('cal-hint', (b) => { const next = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(next)); prefs.set('cal.hint', next ? null : false, 0); });
   X.on('ready', () => prefs.on('cal.', () => X.repaint()));

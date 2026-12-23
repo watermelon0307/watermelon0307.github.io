@@ -2,7 +2,7 @@
 // 每一句寫：原文｜說話的時間｜應該讀成什麼。繁體、簡體、斜線日期、ISO、範圍、節日、過去式都有。
 import assert from 'node:assert/strict';
 process.env.TZ = 'Asia/Taipei';
-const { when, plan, fold, num } = await import('../../os/shared/when.mjs');
+const { when, plan, planAfter, fold, num } = await import('../../os/shared/when.mjs');
 
 const WED = new Date(2026, 11, 23, 14, 0);   // 2026-12-23 星期三 14:00
 const two = (n) => String(n).padStart(2, '0');
@@ -78,6 +78,14 @@ const no = ['今天好累', '明天要上班', '明天應該會下雨', '星期�
 for (const line of yes) { n++; if (!plan(line, WED)) bad.push('應該提示：' + line); }
 for (const line of no) { n++; const r = plan(line, WED); if (r) bad.push('不該提示：' + line + '（讀成 ' + text(r) + '）'); }
 n++; if (plan('星期六下午一起開會。' + '這是一篇很長的文章。'.repeat(40), WED)) bad.push('長文章不提示');
+
+// ---------- 只說幾點：日子接著前一句 ----------
+const after = (line, ...earlier) => text(planAfter(line, WED.getTime(), earlier.map(([t, min]) => ({ text: t, at: WED.getTime() - min * 6e4 }))));
+for (const [got, want, why] of [
+  [after('好啊，九點車站集合', ['週六要不要去看海', 1]), '2026-12-26 09:00', '接著週六'], [after('那我們八點見', ['好', 1], ['明天一起吃飯嗎', 3]), '2026-12-24 20:00', '隔一則也接得上'],
+  [after('好啊，九點車站集合', ['週六要不要去看海', 180]), '2026-12-23 21:00', '太久以前的不算'], [after('後天三點見', ['週六要不要去看海', 1]), '2026-12-25 15:00', '自己說了日子就聽自己的'],
+  [after('八點上線可以嗎', ['今天要一起玩遊戲嗎？', 1]), '2026-12-23 20:00', '今天'], [after('三點見', ['昨天去看海了', 1]), '2026-12-23 15:00', '前一句在講過去']
+]) { n++; if (got !== want) bad.push('接前一句（' + why + '）\n    要 ' + want + '\n    得 ' + got); }
 
 // ---------- 標題、地點、重複、猜的 ----------
 const eq = (a, b, why) => { n++; try { assert.deepEqual(a, b); } catch { bad.push(`${why}\n    要 ${JSON.stringify(b)}\n    得 ${JSON.stringify(a)}`); } };

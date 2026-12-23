@@ -244,6 +244,8 @@ html.wk .wk-cap-soft > .wk-cap { background: var(--wk-acc-soft); box-shadow: var
 html.wk .wk-seg { display: flex; padding: 4px; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset); }
 html.wk .wk-seg > :not(.wk-cap) { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--wk-ink-2); font: 600 13.5px/1 var(--wk-sans); }
 html.wk .wk-seg > :is(.on, [aria-selected="true"], [aria-checked="true"]) { color: var(--wk-ink); background: var(--wk-cap); box-shadow: var(--wk-puff); }
+html.wk .wk-seg > button { position: relative; }
+html.wk .wk-seg > button::before { content: ""; position: absolute; inset: -4px 0; }   /* 看起來 36 高，手指按得到整條 44 */
 /* 開關：軌道是深的凹槽，圓鈕是鼓起的；按住時圓鈕會拉長成膠囊，放開彈到另一邊 */
 html.wk .wk-switch { position: relative; flex: none; width: 52px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: var(--wk-well); box-shadow: var(--wk-inset-deep); transition: background-color var(--wk-t-base) var(--wk-ease); }
 html.wk .wk-switch::before { content: ""; position: absolute; inset: -7px -4px; }   /* 觸控範圍 ≥ 44 */

@@ -290,3 +290,16 @@ export function plan(text, now = Date.now()) {
   const from = +new Date(now); if (r.allDay ? r.at < +midnight(from) + (r.until ? 0 : DAY / 2) : r.at < from + 10 * MIN) return null;   // 只說「今天」、沒說幾點：不用提示
   return r.at > from + 400 * DAY ? null : r;
 }
+/** 接著前面的話：「週六去看海？」「好啊，九點車站集合」——這一句只說了幾點，日子就用前面那句的。
+ * earlier＝前面幾則 [{ text, at }]，最近的排最前面；兩小時以前的不看 */
+export function planAfter(text, now, earlier = []) {
+  const r = plan(text, now); if (!r || r.day || !r.clock) return r;
+  for (const x of earlier) {
+    if (now - x.at > 2 * HOUR) break;
+    const d = when(x.text, x.at); if (!d?.day) continue;
+    const day = new Date(d.at), q = plan(`${day.getFullYear()}年${day.getMonth() + 1}月${day.getDate()}日 ${text}`, now); if (!q) return r;
+    // 前面在說吃飯、看電影：八點是晚上八點
+    return q.guess && q.alt > q.at && LATER.test(fold(x.text)) && !EARLY.test(fold(text)) ? { ...q, at: q.alt, alt: q.at, end: q.end && q.end + q.alt - q.at } : q;
+  }
+  return r;
+}

@@ -38,9 +38,10 @@
   var FALLBACK = {
     welcome: 3500,
     plans: [['初見', 0, 1800], ['晨曦', 28, 2500], ['微光', 48, 5000], ['暮光', 68, 6500], ['星語', 98, 8000], ['星環', 168, 13000], ['無垠', 298, 25000]],
-    modes: [['極簡', 45], ['日常', 100], ['詳細', 150], ['沉浸', 300], ['劇情', 600], ['長篇', 1200]]
+    modes: [['極簡', 45], ['日常', 100], ['詳細', 150], ['沉浸', 300], ['劇情', 600], ['長篇', 1200]],
+    actions: [['整理這段聊天', 200, '次'], ['AI 主持人', 500, '局'], ['整理共同記憶', 800, '次'], ['共同回憶冊', 1500, '本'], ['共同空間主題', 2500, '套']]
   };
-  var live = null;   // 問到後端的會員表就換上
+  var live = null, acts = null;   // 問到後端的會員表、AI 功能價目就換上；acts＝[] 是還沒開通
   function plans() { return live || FALLBACK.plans; }
 
   // ---------- 每一步 ----------
@@ -63,7 +64,12 @@
       cards: [['世界頻道', '角色們在這裡聊天，玩家也能一起說話。', ['World.html', '進入世界頻道']],
         ['情侶空間', '和戀人角色的專屬空間。戀愛向內容需要年滿 18 歲並自己確認。', ['Couple.html', '打開情侶空間']],
         ['ANGEL TALK 論壇', '論壇介面目前是示範版：可以逛逛看，但發的文不會保存，也還不是多人共用。', ['Forum.dc.html', '去看看']],
-        ['朋友圈與短信', '角色會發朋友圈、傳短信給你。', ['Moments.dc.html', '看朋友圈']]] },
+        ['朋友圈與短信', '角色和真人好友的動態都在朋友圈，每一則都能選誰看得到；角色也會傳短信給你。', ['Moments.dc.html', '看朋友圈']]] },
+    { k: 'friends', ic: 'people', tag: '好友', t: '和真人好友一起', lead: '真人好友和 AI 角色在同一個聊天列表，只有 AI 會標出來。',
+      cards: [['加好友', '掃一掃、搜尋虹信號、邀請連結，或面對面輸入同一組數字。對方接受之後才會成為好友。', ['Social.html#add', '去加好友']],
+        ['聊天室小程式', '在聊天室按「＋」選「小程式」：共同日程、投票、日記、寵物、畫板都在裡面，裝了的才會出現。'],
+        ['名片與坑單', '做一張自己的名片，整理看過和想看的作品。每一項都能選誰看得到。', ['Profile.html#cards', '做一張名片'], 0, ['Profile.html#library', '打開坑單']],
+        ['隱私由你決定', '不讀取定位，也沒有「附近的人」。沒有本人同意，AI 讀不到真人聊天；同意之後也能隨時收回。', ['Social.html#privacy', '看隱私設定']]] },
     { k: 'media', ic: 'note', tag: '一起', t: '一起聽、一起看', lead: '把日常也分享給 TA。',
       cards: [['音樂與一起聽', '「音樂」可以放歌，也能掃碼登入網易雲，和角色一起聽。', ['Music.dc.html', '打開音樂']],
         ['一起看', '一起看影片，TA 會陪你看、對內容有反應；一起看書，選一位角色，把想聊的那一段帶進聊天，TA 會接著跟你聊。', ['Watch.html', '一起看影片']]] },
@@ -103,6 +109,8 @@
     return '<div class="gd-card"><h2>怎麼拿到虹幣</h2><p>新手禮 <b>' + nf(FALLBACK.welcome) + '</b> 虹幣（註冊一次）。之後每天到「任務」按簽到，領當天的虹幣：免費會員 <b>' + nf(p[0][2]) + '</b>，會員更多。簽到領的虹幣只有當天有效，午夜（台北時間）沒用完就清掉；新手禮和儲值的虹幣不會過期。</p></div>' +
       '<div class="gd-card"><h2>聊一句要多少</h2><p>用官方 AI 聊天，依你選的長度扣：</p><table class="gd-tbl"><tr>' + m.map(function (x) { return '<th>' + x[0] + '</th>'; }).join('') + '</tr><tr>' + m.map(function (x) { return '<td>' + nf(x[1]) + '</td>'; }).join('') + '</tr></table>' +
       '<p class="gd-tip">官方語音每句 250 虹幣。自己填 API 金鑰的聊天不扣虹幣（微光以上會員才能用）。</p></div>' +
+      '<div class="gd-card"><h2>聊天室裡的 AI 功能</h2>' + (acts && !acts.length ? '<p>這幾項還沒開通。</p>' : '<p>按下去會先看到價格，確認才扣；沒做成功會退回。</p><table class="gd-tbl gd-acts">' + (acts || FALLBACK.actions).map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + nf(x[1]) + ' 虹幣／' + esc(x[2]) + '</td></tr>'; }).join('') + '</table>') +
+      '<p class="gd-tip">加好友、和真人聊天、群組、朋友圈、名片、坑單都不用虹幣。</p></div>' +
       '<div class="gd-card"><h2>看餘額</h2><p>聊天室上方會顯示你的虹幣；「錢包」可以看進出明細。</p><button type="button" class="gd-open" data-go="Wallet.dc.html">打開錢包' + svg(IC.next) + '</button></div>';
   }
   function payHtml() {
@@ -124,7 +132,7 @@
     else if (s.html === 'pay') cards = payHtml();
     else cards = (s.cards || []).map(function (c) {
       return '<div class="gd-card"><h2>' + esc(c[0]) + '</h2><p>' + esc(c[1]) + '</p>' +
-        (c[2] ? '<button type="button" class="gd-open' + (c[3] ? ' pri' : '') + '" data-go="' + esc(c[2][0]) + '">' + esc(c[2][1]) + svg(IC.next) + '</button>' : '') + '</div>';
+        [c[2], c[4]].filter(Boolean).map(function (b) { return '<button type="button" class="gd-open' + (c[3] ? ' pri' : '') + '" data-go="' + esc(b[0]) + '">' + esc(b[1]) + svg(IC.next) + '</button>'; }).join(' ') + '</div>';
     }).join('');
     return '<section class="gd-step"><div class="gd-hero"><span class="gd-badge">' + svg(IC[s.ic] || IC.hi) + '</span><div><em>' + esc(s.tag) + '</em><h1>' + esc(s.t) + '</h1></div></div>' +
       '<p class="gd-lead">' + esc(s.lead) + '</p>' + cards + '</section>';
@@ -163,6 +171,9 @@
   // 問得到後端的會員表就換上（欄位：plans[].name／month／dailyCoins）
   try {
     if (OF && typeof OF.plans === 'function') OF.plans().then(function (r) {
+      if (r && r.actionBilling === 1 && Array.isArray(r.actions)) acts = r.actions.filter(function (x) { return x.rc > 0; }).map(function (x) { return [x.name, x.rc, x.per || '次']; });
+      else if (r && r.plans) acts = [];
+      if (view_ === 'step' && STEPS[cur].html === 'coins') paint();
       var l = r && r.plans; if (!l || !l.length) return;
       var t = l.map(function (x) { return [x.name, Number(x.month) || 0, Number(x.dailyCoins) || 0]; }).filter(function (x) { return x[0] && x[2]; });
       if (t.length === FALLBACK.plans.length) { live = t; if (view_ === 'step' && (STEPS[cur].html)) paint(); }
