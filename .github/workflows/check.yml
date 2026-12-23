@@ -42,6 +42,28 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
 
+  social:
+    name: 真人好友、群組、朋友圈與小程式
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安裝 Playwright（Chromium）、PostgreSQL 與 WebSocket 套件
+        run: |
+          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 pg@8.16.3 ws@8.18.3
+          npx playwright install --with-deps chromium
+      - name: 離線清單、日期與作品辨識、筆記與看板的資料規則（不用瀏覽器）
+        run: |
+          node tools/check/social-files.mjs
+          for test in tools/social-test/*.test.mjs tools/den-test/*.test.mjs; do node "$test"; done
+      - name: 資料庫規則：權限、封鎖、限次、同意、收回（臨時的本機 PostgreSQL）
+        run: PG_BIN="$(pg_config --bindir)" node tools/link-test/sql.mjs
+      - name: 兩個帳號走一遍（本機的假登入與真的資料庫，不連正式環境）
+        run: PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs
+
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest
@@ -361,7 +383,7 @@ jobs:
 
   deploy:
     name: 發佈到 GitHub Pages（檢查通過才發佈）
-    needs: [check, connect, mode]
+    needs: [check, connect, social, mode]
     if: needs.mode.outputs.type == 'workflow'
     runs-on: ubuntu-latest
     permissions:

@@ -53,6 +53,9 @@ node tools/check/roadmap.e2e.mjs # 以原始 HTML 和離線瀏覽器檢查年度
 ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs # 另測全部 4,096 種勾選組合，在記憶體核對每次匯出
 node tools/check/review-2027.e2e.mjs # 以斷網設定檔核對兩代 HTML 副本、JSON、舊版 Markdown、跨分頁衝突與列印
 node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完成的快取、低容量、省流量與寫入失敗
+node tools/check/social-files.mjs # 好友中心、聊天、名片、小程式的離線清單跟真的 import 一致。加了檔案就跑 --write 重寫 sw.js 那一段，--lost 列出還沒寫的檔與沒人用的檔
+PG_BIN="$(pg_config --bindir)" node tools/link-test/sql.mjs # 好友、群組、朋友圈、小程式的全部資料庫測試，四支同時。後面可以接檔名開頭只跑幾支，不能用 root
+PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs # 兩到三個帳號真的走一遍：本機的假登入、真的 PostgreSQL 與全部 migrations，不連正式環境。需要 pg 和 ws
 node tools/check/offline-delay.test.mjs # 預載逾時與排程釋放
 node tools/check/offline-warm.test.mjs # 預載核對的有效期限、版本、斷網和異常回應
 node tools/check/offline-delay.e2e.mjs # 連線仍在但沒有回應時的前景讀取
