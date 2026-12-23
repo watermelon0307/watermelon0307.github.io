@@ -303,9 +303,9 @@ html[data-chat-style="capsule"] .cr-room .xq-in{border-radius:10px!important;box
 html[data-chat-kit="dream"] .cr-room .xs-sub{opacity:1;font-size:14px;line-height:21px;color:var(--cr-im-their)}
 html[data-chat-style="candywin"] .cr-room .xs-sub::before{height:0;background:none;border-top:2px dotted currentColor;opacity:1}
 /* 字幕：掛在泡泡下緣，不擋原文 */
-html[data-chat-style="capsule"] .cr-room .cr-list .xp-bub .xs-sub:not(.xs-wait){position:relative;z-index:2;width:fit-content;max-width:calc(100% + 26px);margin:1px -13px -21px;font-size:15px;line-height:21px;letter-spacing:.05em;-webkit-text-fill-color:#FFF;text-shadow:var(--p-out)}
+html[data-chat-style="capsule"] .cr-room .cr-list .xp-bub .xs-sub:not(.xs-wait){position:relative;z-index:2;width:fit-content;max-width:calc(100% + 26px);margin:13px -13px -31px;font-size:15px;line-height:21px;letter-spacing:.05em;-webkit-text-fill-color:#FFF;text-shadow:var(--p-out)}
 html[data-chat-style="capsule"] .cr-room .xs-sub:not(.xs-wait)::before{content:none}
-html[data-chat-style="capsule"] .cr-room .xp-bub:has(>.xs-sub:not(.xs-wait)){margin-bottom:12px}
+html[data-chat-style="capsule"] .cr-room .xp-bub:has(>.xs-sub:not(.xs-wait)){margin-bottom:26px}
 html[data-chat-kit="dream"] .cr-room .cr-div{margin:22px 0 6px!important;padding:0!important}
 html[data-chat-kit="dream"] .cr-room .cr-div>span{display:block;padding:4px 12px;font:12px/17px var(--xf)}
 html[data-chat-kit="dream"] .cr-room .cr-sys{padding:7px 14px!important;border-radius:var(--xr)!important;background:var(--xp)!important;color:var(--c-ink)!important;box-shadow:var(--xu)!important;font-size:13px!important}

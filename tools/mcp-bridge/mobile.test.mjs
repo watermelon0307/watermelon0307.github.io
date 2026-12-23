@@ -73,6 +73,7 @@ try {
   assert(await fits('#cnview'));
   for (const id of ['mcd-mcp','didi','baidu','wechat-moments','xiaohongshu','fetcher']) {
     const btn = $('.cn-readers [data-id="'+id+'"]');
+    await btn.waitFor();   // 清單分批畫出來，機器忙的時候後面幾顆會晚一點
     const box = await btn.boundingBox();
     assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= options.viewport.width + 1, id);
   }
