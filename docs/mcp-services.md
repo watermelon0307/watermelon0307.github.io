@@ -64,6 +64,16 @@
 - 金鑰放在「驗證方式」（Bearer、X-API-Key、自訂標頭、網址參數），走同一個裝置加密保管；定義會跟著雲端存檔，金鑰不會。
 - 只從瀏覽器直連，對方沒開跨網域（CORS）就用不了，畫面會照實說。餘溫的轉送函式目前只轉 MCP，不轉一般 HTTP。
 
+### GitHub 倉庫（不是 MCP，餘溫自己的頁面）
+
+入口：虛擬檔案 ›「GitHub」、工作空間 › 檔案、工具市集 ›「GitHub 倉庫」。畫面 `os/github.mjs`，連線 `os/github-api.js`，和虛擬檔案的對照 `os/github-files.mjs`。
+
+- 只連 `https://api.github.com`，從瀏覽器直連，拒絕轉址。Token 用 `os/mcp-vault.js` 的裝置金鑰加密存在這台的 IndexedDB，不進雲端存檔、匯出、紀錄與提示詞；換裝置要重新填。
+- 建議用只給單一倉庫的 Fine-grained Token：只看選 Contents Read-only，要推送選 Read and write。
+- 只收 128 KB 以內的文字檔，一次最多 200 個；其餘列在「跳過」。放進虛擬檔案的「GH·倉庫名」，對照表 `warmth.github.links` 只有路徑與版本，沒有內容。
+- 推送前重抓遠端並逐檔列差異，像金鑰的內容不能推；要寫提交說明並親手按確認，預設新分支。遠端變過就停，`force` 一律是 false，沒有刪除。TA 與工具載不到連線模組。
+- 測試：`node tools/work-test/github.test.mjs`、`node tools/work-test/github.e2e.mjs`，全用 `fake-github.mjs`，不連真的 GitHub。
+
 ### 三項公開資料服務的雲端部署與檢查
 
 `supabase/functions/readers` 是餘溫提供的唯讀 MCP 相容服務。B 站直接讀取公開影片、分段和播放器提供的 CC 字幕。Fetcher 使用 Readability 與 Turndown 擷取文章。完整的 Python 或 Chromium 程式可在下方另行部署。
