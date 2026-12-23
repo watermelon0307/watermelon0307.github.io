@@ -8,12 +8,14 @@ import {free,valid,near} from './grid.mjs';
 import {jobs} from './jobs.mjs';
 import {galleryValid,wallValid} from './glass-grid.mjs';
 import {bayValid,atSea} from './harbor-model.mjs';
+import {meetingAction,validMeet} from './meet-model.mjs';
 import {cityPlan} from './plan.mjs';
+import {validGarden,validPlants} from './garden-model.mjs';
 
 const date=s=>typeof s==='string'&&Number.isFinite(Date.parse(s));
 const changed=(a,b)=>JSON.stringify(a)!==JSON.stringify(b);
 const check=(ok,code='BAD_VIEW')=>{if(!ok)throw fault(code);};
-const room=r=>r&&id(r.room)&&typeof r.name==='string'&&r.name.length<=100&&typeof r.host==='boolean'&&
+const room=r=>r&&id(r.room)&&validPlants(r.myPlants)&&typeof r.name==='string'&&r.name.length<=100&&typeof r.host==='boolean'&&
   (r.outing===undefined||r.outing&&id(r.outing.id)&&date(r.outing.until)&&typeof r.outing.asName==='string'&&
     r.outing.asName.length<=128&&typeof r.outing.badge==='string'&&/^[a-f0-9]{64}$/.test(r.outing.badge)&&typeof r.outing.inside==='boolean'&&valid(r.outing.generation,1000000));
 const relay=(q,at)=>q&&id(q.id)&&valid(q.job,17)&&jobs[q.job].source===near(at)&&date(q.until)&&
@@ -25,7 +27,7 @@ const player=(p,r)=>p&&id(p.id)&&typeof p.name==='string'&&p.name.length<=128&&t
 const isLost=e=>!e.code||['NET','HTTP'].includes(e.code);
 const ownArgs=q=>({p_id:q.id,p_sid:q.sid,p_generation:q.generation});
 const actionErrors=['LINK_COAST_INPUT','LINK_COAST_PATH','LINK_COAST_SLOW','LINK_COAST_TURN',
-  'LINK_COAST_DONE','LINK_COAST_PLAN','LINK_COAST_PUZZLE','LINK_COAST_ORDER','LINK_RATE'];
+  'LINK_COAST_DONE','LINK_COAST_PLAN','LINK_COAST_PUZZLE','LINK_COAST_ORDER','LINK_RATE','LINK_GARDEN_GROWN'];
 const adapter={topic:'coast',code:'LINK_COAST',private:true};
 
 export class Outing extends LinkRoom{
@@ -59,7 +61,7 @@ export class Outing extends LinkRoom{
       // In the last 24 seconds the server cannot renew past the end.
       if(this.data.lease===this.data.until)ms=this.poll?2400:5500;
       for(const p of this.data.players){
-        for(const end of [Date.parse(p.gestured)+6000,Date.parse(p.relay?.until),Date.parse(p.aid?.until)]){
+        for(const end of [Date.parse(p.gestured)+6000,Date.parse(p.relay?.until),Date.parse(p.aid?.until),Date.parse(p.meet?.until)]){
           const remaining=end-this.time();
           if(remaining>-1400)ms=Math.min(ms,Math.max(300,remaining+120));
         }
@@ -85,12 +87,12 @@ export class Outing extends LinkRoom{
       typeof r.cursor==='string'&&/^[0-9a-f]{64}$/.test(r.cursor));
     if(r.same){
       check(prev&&r.cursor===prev.cursor&&!act);
-      r={...r,players:prev.players,done:prev.done,gallery:prev.gallery,harbor:prev.harbor};
+      r={...r,players:prev.players,done:prev.done,gallery:prev.gallery,harbor:prev.harbor,meet:prev.meet,garden:prev.garden};
     }else{
       check(bayValid(r.harbor),'PLAN');
       check(Array.isArray(r.players)&&r.players.length>=1&&r.players.length<=8&&
         r.players.every(p=>player(p,r))&&new Set(r.players.map(p=>p.id)).size===r.players.length&&
-        r.players.some(p=>p.id===this.me)&&valid(r.done,262143)&&galleryValid(r.gallery));
+        r.players.some(p=>p.id===this.me)&&valid(r.done,262143)&&galleryValid(r.gallery)&&validMeet(r)&&validGarden(r));
     }
     const ttl=Math.min(40000,Date.parse(r.lease)-Date.parse(r.now))-(performance.now()-start);
     check(ttl>0,'LINK_COAST_GONE');
@@ -214,6 +216,23 @@ export class Outing extends LinkRoom{
       this.acceptWall(r,start,true);
     });
   }
+  uproot(room,plant){
+    return this.write(async()=>{
+      const [area,,mark]=plant;
+      const row=()=>this.rooms.find(r=>r.room===room);
+      check(!this.seat&&!this.workshop&&row()?.myPlants?.some(p=>!changed(p,plant)),'LINK_COAST_STALE');
+      try{
+        const r=await this.rpc('uproot',{p_actor:this.me,p_room:room,p_area:area,p_mark:mark,p_confirm:true});
+        check(r.removed===true);
+      }catch(e){
+        if(!isLost(e))throw e;
+        // A lost reply can only be resolved by reading the same
+        // membership again. Never retry against a newly planted flower.
+      }
+      await this.readRooms();
+      check(row()&&!row().myPlants?.some(p=>p[2]===mark),'UNCERTAIN');
+    });
+  }
   manage(r,closing=false){
     return this.write(async()=>{
       check(!this.seat&&r.host&&this.rooms.some(x=>!changed(x,r)),'LINK_COAST_STALE');
@@ -244,10 +263,11 @@ export class Outing extends LinkRoom{
       const act={seq:this.data.seq+1,nonce:uuid(),op,payload};
       const req={...ownArgs(this.seat),p_actor:this.me,p_seq:act.seq,p_nonce:act.nonce,p_op:op,p_data:payload};
       let start=performance.now(),r;
-      try{r=await this.rpc('act',req);}
+      const rpc=op==='plant'?'plant':meetingAction(op)?'meet':'act';
+      try{r=await this.rpc(rpc,req);}
       catch(e){
         if(!isLost(e))throw e;
-        // Never repeat a movement or a relay. On an ambiguous response,
+        // Never repeat a movement, planting, relay or station invitation. On an ambiguous response,
         // require a fresh, authorized receipt for this exact operation.
         start=performance.now();
         r=await this.rpc('state',ownArgs(this.seat));
