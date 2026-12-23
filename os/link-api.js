@@ -329,6 +329,7 @@
       rpc('messages', { p_room: room, p_after: after, p_limit: 100 }).then(function (r) {
         busy = false; fails = 0;
         if (stopped || !r) return;
+        opt.onOk?.();
         var L = r.messages || [];
         // 畫面那邊的處理出錯也不能讓輪詢停下來
         try {

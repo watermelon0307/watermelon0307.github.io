@@ -1,0 +1,109 @@
+/* 聊天進階的樣子（os/link/chat-*.mjs）。類別以 lkc- 開頭；顏色走 #lkroot 上的變數與 --wk-*。 */
+#lkroot { --sel: var(--wk-sel-ink, var(--ink)); --cap: var(--wk-cap, var(--solid)); --glass: var(--wk-glass, var(--solid)); --bad-soft: var(--wk-bad-soft, rgba(184, 74, 68, .1)); }
+#lkroot .lkc-lay.so { z-index: 9; background: none; pointer-events: none; }
+.lkc-lay > :is(.so-dim, .so-sheet, .so-menu, .so-catch, .so-viewer) { pointer-events: auto; }
+
+/* ── 長按選單：那一則浮在霧上，上面表情、下面動作 ── */
+.lkc-menu { position: absolute; inset: 0; z-index: 12; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lkc-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--wk-bg0, #131B2B) 66%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); animation: lkcFade .18s var(--ease) both; }
+.lkc-held { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; animation: lkcRise .3s var(--wk-spring, var(--ease)) both; }
+.lkc-held.me { align-items: flex-end; }
+.lkc-faces { display: flex; height: 48px; padding: 2px 6px; border-radius: 24px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+#lkroot .lkc-faces button { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-size: 25px; line-height: 1; }
+#lkroot .lkc-faces button[aria-pressed="true"] { background: var(--acc-soft); }
+.lkc-lift { position: relative; overflow: hidden; border-radius: 18px; pointer-events: none; }
+.lkc-lift.cut { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+#lkroot .lkc-skin, #lkroot .lkc-skin .lk-msg, #lkroot .lkc-skin .lk-col { display: block; width: auto; max-width: none; margin: 0; padding: 0; background: none; }
+.lkc-card { width: var(--w); padding: 6px; border-radius: 22px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.lkc-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#lkroot .lkc-acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; border-radius: 16px; font-size: 12.5px; line-height: 1.3; text-align: center; color: var(--ink); }
+#lkroot .lkc-acts button .so-i { color: var(--ink2); }
+#lkroot .lkc-acts button.bad, #lkroot .lkc-acts button.bad .so-i { color: var(--bad); }
+#lkroot .lkc-more { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; margin-top: 7px; border-radius: 14px; font-size: 13.5px; font-weight: 500; color: var(--ink2); }
+.lkc-more::before { content: ""; position: absolute; left: 12px; right: 12px; top: -4px; height: 1px; background: var(--line); }
+.lkc-more .so-i { color: var(--ink3); }
+.lkc-ask { padding: 14px 12px 8px; } .lkc-ask p { margin: 0 2px 16px; font-size: 15px; line-height: 1.6; } .lkc-ask > div { display: flex; gap: 10px; }
+#lkroot .lkc-ask button { flex: 1; min-height: 46px; border-radius: 15px; font-size: 15px; font-weight: 600; text-align: center; background: var(--surface2); }
+#lkroot .lkc-ask button.bad { color: var(--bad); background: var(--bad-soft); }
+.lkc-menu.out { opacity: 0; transition: opacity .16s var(--ease); pointer-events: none; }
+@keyframes lkcFade { from { opacity: 0; } }
+@keyframes lkcRise { from { transform: translateY(var(--from, 0)) scale(.985); } }
+@keyframes lkcPop { from { opacity: 0; transform: scale(.9); } }
+.lkc-faces, .lkc-card { animation: lkcPop .24s var(--wk-spring, var(--ease)) both; transform-origin: 0 50%; } .me > :is(.lkc-faces, .lkc-card) { transform-origin: 100% 50%; }
+@media (pointer: coarse) { .lk-msg [data-menu] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
+
+/* ── 訊息旁：記號、訊息串、引用 ── */
+.lk-msg .lk-st:not(.bad) { display: flex; align-items: center; gap: 6px; }
+#lkroot .lk-st > svg { width: 12px; height: 12px; }
+.lkc-marks { display: inline-flex; gap: 5px; } .lkc-marks i { display: grid; }
+.lk-bub:has(> .lkc-marks) { position: relative; } .lkc-marks.side { position: absolute; left: 100%; bottom: 3px; margin-left: 7px; color: var(--ink3); } .lk-msg.me .lkc-marks.side { left: auto; right: 100%; margin: 0 7px 0 0; }
+.lkc-menu, .lkc-menu:focus-visible { outline: none; }
+#lkroot .lkc-thread { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 9px 0 6px; border-radius: 16px; font-size: 13px; font-weight: 500; color: var(--sel); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); --i: 14px; }
+.lkc-thread::after { content: ""; position: absolute; inset: -6px 0; } .lkc-thread .so-i { color: var(--ink3); }
+.lkc-thread.new::before { content: ""; position: absolute; right: -2px; top: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--acc-fill); box-shadow: 0 0 0 2px var(--solid); }
+#lkroot .lk-quote { max-width: 100%; min-height: 0; border: 0; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; text-align: left; color: var(--ink2); background: var(--surface2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lk-col > .lk-quote { position: relative; } #lkroot .lk-quote { overflow: clip; overflow-clip-margin: 8px; } .lk-quote::after { content: ""; position: absolute; inset: -7px 0; height: 44px; }
+#lkroot .lkc-redo { margin-left: 4px; min-height: 44px; margin-block: -12px; padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--sel); }
+.lk-sys:has(> .lkc-redo) { display: flex; align-items: center; justify-content: center; }
+.lkc-tr { display: block; margin-top: 7px; padding-top: 7px; font-size: 13.5px; line-height: 1.55; opacity: .82; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+#lkroot .lk-bub.lkc-voice { padding: 4px 6px; min-width: 210px; } .lkc-voice > div { background: none !important; color: inherit !important; padding: 0 8px 0 0 !important; --i: 19px; } .lkc-voice > div span { color: inherit !important; }
+.lkc-voice .so-ib { color: inherit; width: 40px; height: 40px; } .lkc-voice p { margin: 2px 8px 6px; padding-top: 7px; font-size: 14px; line-height: 1.6; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+
+/* ── 頂列下面、輸入框上面的一條 ── */
+#lkroot .lkc-note { display: flex; align-items: center; gap: 12px; margin: 0 12px 8px; padding: 0 8px 0 16px; min-height: 54px; border-radius: 18px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.lkc-note > .so-i { color: var(--acc); } .lkc-note > .so-i:last-child { color: var(--ink3); margin-right: 8px; }
+.lkc-note > button:not(.so-ib) { flex: 1; min-width: 0; min-height: 54px; text-align: left; }
+.lkc-note small, .lkc-note b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lkc-note small { font-size: 11.5px; line-height: 1.4; color: var(--ink2); } .lkc-note b { font-size: 14.5px; font-weight: 500; line-height: 1.45; }
+#lkroot .lk-strip { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 16px 2px; text-align: left; background: var(--solid); box-shadow: inset 0 1px 0 var(--line); }
+.lk-strip > span { flex: 1; min-width: 0; padding-left: 11px; border-left: 2.5px solid var(--acc-fill); } .lk-strip b { display: block; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--sel); } .lk-strip small { display: block; font-size: 13px; line-height: 1.45; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lkroot .lk-strip svg { width: 18px; height: 18px; color: var(--ink3); }
+.lk-strip:not([hidden]) ~ .lk-comp { box-shadow: none; }
+#lkroot .lkc-later { flex: none; align-self: center; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; font-size: 13px; color: var(--ink2); } .lkc-later .so-i { color: var(--ink3); } #lkroot .lkc-later.bad, .lkc-later.bad .so-i { color: var(--bad); }
+.lkc-inbox { position: relative; min-width: 0; }
+#lkroot .lkc-quick { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: none; place-items: center; color: var(--ink3); }
+.lk-in:placeholder-shown ~ .lkc-quick { display: grid !important; } .lk-in:placeholder-shown { padding-right: 44px !important; }
+
+#lkroot .lk-pill { color: var(--sel); background: var(--solid); box-shadow: var(--edge), var(--float); }
+
+/* ── 多選 ── */
+.lkc-pickhead { position: absolute; z-index: 5; left: 0; right: 0; top: 0; display: flex; align-items: center; min-height: calc(env(safe-area-inset-top, 0px) + 64px); padding: env(safe-area-inset-top, 0px) 8px 0; background: var(--wk-bg0, var(--solid)); }
+.lkc-pickhead b { flex: 1; text-align: center; font: 700 17px/1.4 var(--serif); letter-spacing: .04em; }
+#lkroot .lkc-pickhead .so-tb { width: 60px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--sel); text-align: center; }
+.lkc-picking :is(.lk-comp, .lk-strip, .lkc-later, .lk-direct, .lkc-note) { display: none !important; }
+.lkc-pickbar { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 12px calc(env(safe-area-inset-bottom, 0px) + 22px); background: var(--solid); box-shadow: inset 0 1px 0 var(--line); }
+#lkroot .lkc-pickbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 58px; font-size: 12.5px; text-align: center; color: var(--ink); } .lkc-pickbar .so-i { color: var(--ink2); } .lkc-pickbar button:disabled { opacity: .4; }
+.lkc-picking .lk-msg { position: relative; padding-left: 36px; } .lkc-picking .lk-msg * { pointer-events: none; }
+.lkc-check { position: absolute; left: 4px; top: 8px; } .lkc-check.no { visibility: hidden; }
+
+/* ── 聊天記錄（合併轉發）── */
+#lkroot .lkc-merge { display: block; width: 236px; max-width: 100%; padding: 13px 15px 0; border-radius: 18px; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.lkc-merge b { display: block; font: 600 15px/1.45 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lkc-merge .ls { display: block; margin: 5px 0 10px; font-size: 13px; line-height: 1.6; color: var(--ink2); } .lkc-merge .ls span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lkc-merge small { display: flex; justify-content: space-between; min-height: 32px; align-items: center; font-size: 12px; color: var(--ink2); border-top: 1px solid var(--line); } .lkc-merge i { font-style: normal; }
+.lkc-bundle { padding: 0 24px 24px; }
+.lkc-bundle .day { margin: 8px 0 20px; font: 400 13px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink2); } .lkc-bundle .bl + .day { margin-top: 28px; }
+.lkc-bundle .bl { padding: 14px 0; border-top: 1px solid var(--line); } .lkc-bundle .bl.same { border-top: 0; padding-top: 0; } .lkc-bundle .day + .bl { border-top: 0; padding-top: 0; }
+.lkc-bundle header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 13px; } .lkc-bundle header b { font-weight: 600; color: var(--sel); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lkc-bundle time { margin-left: auto; font-size: 11.5px; color: var(--ink3); } .lkc-bundle .same header { float: right; margin: 5px 0 0 12px; }
+.lkc-bundle .bl > p { font-size: 15.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; } .lkc-bundle p .so-i { display: inline; vertical-align: -2px; margin-right: 6px; color: var(--ink3); }
+.lkc-bimg { display: block; width: min(220px, 70%); margin-top: 6px; } .lkc-bimg > * { width: 100%; height: 100%; } .lkc-bstk { display: block; width: 96px; height: 96px; } .lkc-bstk > * { width: 100%; height: 100%; background: none; } .lkc-bemo { display: block; font-size: 44px; line-height: 1.3; }
+.lkc-file { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 6px; padding: 8px 14px; border-radius: 16px; background: var(--surface2); } .lkc-file span { min-width: 0; } .lkc-file b { display: block; font-size: 14.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lkc-file small { font-size: 12px; color: var(--ink2); }
+
+/* ── 訊息串 ── */
+.lkc-th .so-body { padding-bottom: 12px; } #lkroot .lkc-thin { position: static; overflow: visible; padding: 4px 16px 12px; }
+.lkc-rule { display: flex; align-items: center; gap: 12px; margin: 18px 0 8px; font-size: 12.5px; color: var(--ink2); } .lkc-rule::after { content: ""; flex: 1; height: 1px; background: var(--line2); }
+.lkc-gone { padding: 14px 16px; border-radius: 16px; font-size: 14px; color: var(--ink2); background: var(--surface2); }
+#lkroot .lkc-comp { grid-template-columns: minmax(0, 1fr) 44px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); padding-left: 16px; } .lkc-comp .so-i { stroke-width: 2.1; }
+.lkc-older { display: block; margin: 0 auto; min-height: 44px; font-size: 13px; color: var(--sel); }
+.lkc-ths { padding: 0 20px; } .lkc-ths > button { display: block; width: 100%; padding: 16px 4px; border-top: 1px solid var(--line); } .lkc-ths > button:first-child { border-top: 0; padding-top: 4px; }
+.lkc-ths header { display: flex; align-items: center; gap: 8px; font-size: 13px; } .lkc-ths header b { flex: 1; min-width: 0; font-weight: 500; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lkc-ths time { font-size: 12px; color: var(--ink3); }
+.lkc-ths p { margin: 7px 0 10px; font-size: 16px; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.lkc-ths footer { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--sel); } .lkc-ths footer > span:not(.so-avs) { flex: none; } .lkc-ths footer small { flex: 1; font-size: 13px; font-weight: 400; color: var(--ink2); }
+
+/* ── 定時訊息、常用回覆 ── */
+.lkc-sched { padding: 0 24px; } .lkc-sched article { padding: 12px 0 18px; border-top: 1px solid var(--line); } .lkc-sched article:first-child { border-top: 0; }
+.lkc-sched header { display: flex; align-items: baseline; gap: 10px; } .lkc-sched header b { font: 500 28px/1.3 var(--latin); font-variant-numeric: tabular-nums; } .lkc-sched header span { flex: 1; font-size: 13px; color: var(--ink2); } .lkc-sched header .so-ib { align-self: center; margin-right: -10px; }
+.lkc-sched p { font-size: 15.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; } .lkc-sched small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--ink2); } .lkc-sched .bad header b, .lkc-sched .why { color: var(--bad); }
+.lkc-tok { padding: 1px 7px; margin: 0 2px; border-radius: 8px; font-style: normal; color: var(--sel); background: var(--acc-soft); }
+.lkc-tokens { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; --i: 14px; }
+@media (prefers-reduced-motion: reduce) { .lkc-dim, .lkc-held, .lkc-faces, .lkc-card { animation-duration: .01s; } }
+html.wk-lite :is(.lkc-dim, .lkc-held, .lkc-faces, .lkc-card) { animation-duration: .01s; }

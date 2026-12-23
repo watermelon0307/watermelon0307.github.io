@@ -1,0 +1,77 @@
+// 真人聊天進階：兩個人各開一個瀏覽器，把長按選單、引用、編輯、撤回、轉發、多選、收藏、書籤、提醒、訊息串、定時、靜音、常用回覆、草稿、查找、離線補送走一遍。
+// 跑法跟其他 e2e 一樣（先開 tools/social-test/server.mjs）。定時與提醒的「時間到」要直接改測試資料庫，沒有給 DEV_DB 就跳過那兩項。
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { account, befriend, open, sleep, done } from './kit.mjs';
+
+const sql = (q) => execFileSync('psql', ['-qAt', '-d', process.env.DEV_DB, '-c', q], { env: { PGHOST: '127.0.0.1', PGPORT: '55471', PGUSER: 'warmth', ...process.env } }).toString().trim();
+let db = !!process.env.DEV_DB; if (db) try { sql('select 1'); } catch { db = false; }
+const [A, B, C] = await Promise.all(['Haru', '藍瀨', '小禾'].map((n) => account(n))), room = await befriend(A, B), r2 = await befriend(A, C); let n = 0;
+const say = (who, body, meta = {}, r = room, kind = 'text') => who.rpc('send', { p_room: r, p_kind: kind, p_body: body, p_meta: meta, p_client_id: 'e' + ++n });
+const until = async (fn, what, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(120)) { const v = await fn(); if (v) return v; } throw new Error('等不到：' + what); };
+const last = async (who, r = room, k = 30) => (await who.rpc('messages', { p_room: r, p_limit: k })).messages;
+await say(B, '今天要一起玩遊戲嗎？'); const plan = await say(B, '週六下午兩點，老地方門口集合');
+
+const enter = async (a) => { await a.nav('Link.html#room=' + room); const f = await until(() => a.frame('Link.html'), '聊天頁'); await f.waitForSelector('.lk-bub', { timeout: 20000 }); await f.waitForFunction(() => !!window.WarmthLinkExt?.S.chat?.mine); return f; };
+await open(A, { seed: { 'warmth.lang': 'zh-Hant' } }); await open(B, { seed: { 'warmth.lang': 'zh-Hant' } }); const f = await enter(A), g = await enter(B);
+const press = async (w, t) => { await w.waitForSelector('.lkc-menu', { state: 'detached' }); await sleep(120); await w.evaluate((t) => { const m = [...document.querySelectorAll('#lkroot .lk-msg')].reverse().find((x) => x.querySelector('[data-menu]')?.innerText.includes(t)), e = m.querySelector('[data-menu]'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 })); }, t); await w.waitForSelector('.lkc-menu[open]'); };
+const act = async (w, label) => { const it = w.getByRole('menuitem', { name: label, exact: true }); if (!await it.count()) await w.locator('.lkc-more').click(); await it.click(); };
+const type = async (w, t) => { await w.fill('#lk-in', t); await w.click('#lkmain .lk-send'); };
+const bub = (w, t) => w.locator('.lk-msg', { has: w.locator('.lk-bub', { hasText: t }) }).first();
+const sees = (w, t) => w.locator('.lk-msg', { hasText: t }).last().waitFor();
+const shut = async () => { await f.evaluate(() => window.WarmthLinkExt.over.close(true)); await sleep(150); };
+
+// 長按選單：先六個，其他在「更多」；沒有「撤回」別人的話
+await press(f, '老地方'); assert.equal(await f.locator('.lkc-acts [role=menuitem]').count(), 6); assert.equal(await f.getByRole('menuitem', { name: '撤回' }).count(), 0);
+await f.locator('.lkc-faces button').nth(1).click(); await until(async () => (await last(B)).find((m) => m.id === plan.id)?.reactions?.length, '表情回應');
+// 引用 → 對方即時看到；編輯在輸入框裡；撤回後可以重新編輯
+await press(f, '老地方'); await act(f, '引用'); await type(f, '收到，準時到'); await sees(g, '收到，準時到'); await g.locator('.lk-quote', { hasText: '老地方' }).waitFor();
+await press(f, '準時到'); await act(f, '編輯'); assert.equal(await f.inputValue('#lk-in'), '收到，準時到'); await type(f, '收到，會早點到'); await sees(g, '會早點到');
+await type(f, '打錯的一句'); await sees(g, '打錯的一句'); await press(f, '打錯的一句'); await act(f, '撤回'); await f.click('[data-confirm=ok]'); await until(async () => !await g.locator('.lk-msg', { hasText: '打錯的一句' }).count(), '對方那邊收回');
+await f.click('.lkc-redo'); assert.equal(await f.inputValue('#lk-in'), '打錯的一句'); await f.fill('#lk-in', '');
+
+// 收藏、書籤、提醒：只有自己看得到
+await press(f, '老地方'); await act(f, '收藏'); await press(f, '老地方'); await act(f, '書籤'); await f.getByRole('button', { name: '新增主題' }).click(); await f.fill('#so-ask', '週末'); await f.getByRole('button', { name: '建立' }).click();
+await until(async () => (await A.rpc('mine', { p_room: room })).books[plan.id], '書籤存好'); const mine = await A.rpc('mine', { p_room: room }); assert.deepEqual(mine.favs.map(Number), [plan.id]); assert.deepEqual((await B.rpc('mine', { p_room: room })).favs, []);
+await press(f, '老地方'); await act(f, '提醒'); await f.getByRole('button', { name: /明天早上/ }).click(); await until(async () => (await A.rpc('mine', { p_room: room })).reminds.length, '提醒存好');
+if (db) { sql(`update warmth_link_reminders set due = now() - interval '1 minute' where pid = '${A.me.id}'; select warmth_link__chat_tick()`); await f.locator('.lkc-note', { hasText: '老地方' }).waitFor(); await f.getByRole('button', { name: '完成提醒' }).click(); await until(async () => !(await A.rpc('mine', { p_room: room })).reminds.length, '提醒完成'); }
+
+// 多選 → 合併轉發給另一個人；點開是唯讀的聊天記錄
+await press(f, '老地方'); await act(f, '多選'); await bub(f, '一起玩遊戲').click(); await f.locator('.lkc-pickhead b', { hasText: '2 則' }).waitFor(); await f.getByRole('button', { name: '合併轉發' }).click(); await f.getByRole('checkbox', { name: /小禾/ }).click(); await f.locator('.so-sheet textarea, .so-sheet .so-in1').last().fill('給你看'); await f.getByRole('button', { name: '傳送', exact: true }).click();
+const got = await until(async () => (await last(C, r2)).find((m) => m.meta?.card?.t === 'merge'), '合併轉發送到'); assert.equal(got.meta.card.n, 2); assert.ok((await last(C, r2)).some((m) => m.body === '給你看')); const pack = await C.rpc('bundle', { p_msg: got.id, p_path: [] }); assert.deepEqual(pack.rows.map((x) => x.body), ['今天要一起玩遊戲嗎？', '週六下午兩點，老地方門口集合']); assert.ok(!JSON.stringify(pack).includes(room), '不帶出原本聊天室');
+await assert.rejects(B.rpc('bundle', { p_msg: got.id, p_path: [] }), '不在那個聊天室的人打不開');
+
+// 訊息串：回覆只在串裡；主聊天室顯示幾則回覆；對方有未讀提示
+await press(f, '老地方'); await act(f, '訊息串'); await f.locator('.lkc-th .lk-in').fill('我坐捷運過去'); await f.locator('.lkc-th .lk-send').click(); await f.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); await shut();
+await g.locator('.lkc-thread', { hasText: '1 則回覆' }).waitFor(); await g.locator('.lkc-note', { hasText: '1 則新回覆' }).click(); await g.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); assert.ok(!(await last(A)).some((m) => m.body === '我坐捷運過去'));
+await g.evaluate(() => window.WarmthLinkExt.over.close(true));
+
+// 靜音傳送、定時傳送、送不出去說原因
+const hold = async () => { await f.locator('#lkmain .lk-send').click({ button: 'right' }); await f.waitForSelector('.so-menu'); };
+await f.fill('#lk-in', '先不吵你'); await hold(); await f.getByRole('menuitem', { name: '靜音傳送' }).click(); assert.equal((await until(async () => (await last(B)).find((m) => m.body === '先不吵你'), '靜音訊息')).meta.silent, true);
+await f.fill('#lk-in', '生日快樂！'); await hold(); await f.getByRole('menuitem', { name: '定時傳送' }).click(); await f.getByRole('button', { name: /明天早上/ }).click(); await f.locator('.lkc-later', { hasText: '1 則定時訊息' }).waitFor(); assert.equal(await f.inputValue('#lk-in'), '');
+if (db) { sql(`update warmth_link_later set run_at = now() - interval '1 minute', due = now() - interval '1 minute' where pid = '${A.me.id}'; select warmth_link__chat_tick()`); await sees(g, '生日快樂！'); }
+
+// 常用回覆會換成對方的名字；草稿跟著帳號
+await f.click('.lkc-quick'); await f.getByRole('button', { name: /今天辛苦了/ }).click(); assert.equal(await f.inputValue('#lk-in'), '藍瀨，今天辛苦了');
+await until(async () => (await A.rpc('prefs', { p_prefix: 'draft:' }))['draft:' + room]?.v.t === '藍瀨，今天辛苦了', '草稿存到帳號'); await f.fill('#lk-in', '');
+
+// 查找：關鍵字、標出來、跳回去；收藏頁、書籤目錄
+await f.evaluate(() => window.WarmthLinkExt.call('search')); await f.locator('.fd-top input').fill('老地方'); await f.locator('.fd-row mark', { hasText: '老地方' }).waitFor(); await f.locator('.fd-row').first().click(); await until(async () => !await f.locator('.fd-row').count(), '回到聊天');
+await f.evaluate(() => window.WarmthLinkExt.call('favorites')); await f.locator('.fd-clip', { hasText: '老地方' }).waitFor(); await shut(); await f.evaluate(() => window.WarmthLinkExt.call('bookmarks')); await f.locator('.fd-toc', { hasText: '週末' }).locator('.ln', { hasText: '老地方' }).waitFor(); await shut();
+
+// 斷線：排隊、關掉頁面還在、照順序補送、不重複
+await A.ctx.setOffline(true); await type(f, '離線一'); await type(f, '離線二'); await f.locator('.lk-st', { hasText: '等待連線' }).nth(1).waitFor(); assert.equal(await f.evaluate(() => JSON.parse(localStorage.getItem('warmth.acct.social.outbox')).v.length), 2);
+await A.ctx.setOffline(false); await until(async () => (await last(B)).filter((m) => /^離線/.test(m.body)).length === 2, '補送'); assert.deepEqual((await last(B)).filter((m) => /^離線/.test(m.body)).map((m) => m.body), ['離線一', '離線二']);
+
+// 封鎖之後：定時的不會送，並說明原因；轉發也說原因
+await A.rpc('later_set', { p_id: crypto.randomUUID(), p_room: r2, p_body: '明天見', p_due: new Date(Date.now() + 36e5).toISOString(), p_meta: {} }); await C.rpc('block', { p_user: A.me.id });
+if (db) { sql(`update warmth_link_later set run_at = now() - interval '1 minute', due = now() - interval '1 minute' where pid = '${A.me.id}'; select warmth_link__chat_tick()`); const w = await A.rpc('later', { p_room: r2 }); assert.equal(w[0].state, 'fail'); assert.ok(w[0].why); }
+const no = await A.rpc('forward', { p_ids: [plan.id], p_rooms: [r2], p_merge: false, p_note: '', p_client: 'x1' }); assert.equal(no.rooms[0].ok, false); assert.ok(no.rooms[0].why);
+
+// 伺服器還沒更新：聊天照常，只是少了新功能；不會壞
+await A.ctx.route(/rpc\/warmth_link_(find|chat_days|mine|favorite|later_set|forward|thread)$/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"PGRST202","message":"Could not find the function"}' }));
+await A.nav('Home.dc.html'); await A.nav('Link.html#room=' + room); const h = await until(() => A.frame('Link.html'), '聊天頁'); await h.waitForSelector('.lk-bub'); await type(h, '舊伺服器也能聊'); await sees(g, '舊伺服器也能聊'); await h.evaluate(() => window.WarmthLinkExt.call('search')); await h.waitForSelector('#lk-q');
+
+assert.deepEqual(A.errors, []); assert.deepEqual(B.errors, []);
+await done(); console.log('chat.e2e 全部通過' + (db ? '' : '（沒有 DEV_DB：定時與提醒到點沒有測）'));

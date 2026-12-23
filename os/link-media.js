@@ -17,8 +17,8 @@ window.WarmthLinkMedia = function ({L,S,el,add,action,openSheet,closeSheet,fail,
     let mime=file.type.split(';')[0];
     if (file.name?.endsWith('.md')) mime='text/markdown';
     if (!Object.hasOwn(accepts,mime)) throw new Error('支援 MP3、MP4、WebM、OGG、GIF、PDF、ZIP、TXT 和 MD');
-    const data=await read(file);
-    if (C===S.chat) queue('asset','',{name:name || file.name,mime,data});
+    const data=await read(file), thumb=/^(image|video)\//.test(mime) ? await window.WarmthLinkExt?.ext?.thumb?.(file) : '';
+    if (C===S.chat) queue('asset','',{name:name || file.name,mime,data,...(thumb ? {thumb} : {})});
   }
   function files() {
     const C=S.chat;

@@ -201,7 +201,7 @@ const menuAction = async (fr,label) => {
   }
   await fr.waitForSelector('.warmth-context[open]',{state:'detached'});
 };
-/** 版面：不能左右溢出；按鈕、輸入框至少 44px（.wk-switch 是共用元件，摸得到的範圍用 ::before 撐到 44，這裡不量它的外觀大小） */
+/** 版面：不能左右溢出；按鈕、輸入框至少 44px（.wk-switch 是共用元件，摸得到的範圍用 ::before 撐到 44，這裡不量它的外觀大小；.mcal-hint 同樣用 ::after） */
 const layout = (fr) => fr.evaluate(() => {
   const root = document.getElementById('lkroot'), rw = root.clientWidth, rr = root.getBoundingClientRect(), k = rr.width / rw || 1, bad = [], small = [];
   root.querySelectorAll('*').forEach((el) => {
@@ -210,7 +210,7 @@ const layout = (fr) => fr.evaluate(() => {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
     if ((r.right - rr.left) / k > rw + 1 || (r.left - rr.left) / k < -1) bad.push((el.className && el.className.baseVal !== undefined ? 'svg' : el.className || el.tagName) + ' ' + Math.round((r.left - rr.left) / k) + '~' + Math.round((r.right - rr.left) / k));
-    if (el.matches('button, input, textarea') && !el.matches('.wk-switch') && (el.offsetHeight < 44 || el.offsetWidth < 44)) small.push((el.innerText || el.getAttribute('aria-label') || el.className).slice(0, 12) + ' ' + el.offsetWidth + 'x' + el.offsetHeight);
+    if (el.matches('button, input, textarea') && !el.matches('.wk-switch, .mcal-hint') && (el.offsetHeight < 44 || el.offsetWidth < 44)) small.push((el.innerText || el.getAttribute('aria-label') || el.className).slice(0, 12) + ' ' + el.offsetWidth + 'x' + el.offsetHeight);
   });
   const sc = [...root.querySelectorAll('.lk-body, .lk-msgs, .lk-sh-b')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.className);
   return { over: bad.slice(0, 6), small: small.slice(0, 8), scroll: sc };
@@ -332,7 +332,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '相簿|拍攝|視訊通話|語音通話|一起玩|檔案|名片|AI 助手|共同日程|一起聽|共同畫板|虛擬禮物|小程式|錄音|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|文字朗讀|紅包|轉帳', '核對現行私聊功能');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).slice(0, 26).join('|'), '相簿|拍攝|視訊通話|語音通話|一起玩|檔案|名片|AI 助手|共同日程|一起聽|共同畫板|虛擬禮物|小程式|錄音|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|文字朗讀|紅包|轉帳', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');
@@ -409,13 +409,15 @@ async function run() {
   await say(fa, '這句打錯了');
   ok(await sees(fa, '這句打錯了') && await sees(fb, '這句打錯了'), '送出一句（兩邊都看到）');
   await menuOn(fa, '這句打錯了');
-  eq((await texts(fa, '.warmth-context [role=menuitem]')).join('|'), '引用|編輯|表情回應|收藏|置頂|轉發|複製|撤回', '自己的訊息可以編輯和撤回');
+  eq((await texts(fa, '.warmth-context [role=menuitem]')).join('|'), '引用|複製|轉發|收藏|多選|撤回', '自己的訊息：最常用的六個，有撤回');
+  await fa.click('.lkc-more'); eq((await texts(fa, '.warmth-context [role=menuitem]')).filter((x) => !['貼到便利貼', '加到日程'].includes(x)).join('|'), '編輯|提醒|書籤|訊息串|置頂', '其他收在「更多」'); await fa.click('.lkc-more');
   await shot(A, 'message-menu');
   await menuAction(fa, '撤回'); await sheetGone(fa);
   ok(await until(async () => !(await bubbles(fa)).some((b) => /這句打錯了/.test(b.t)), 5000), '撤回：自己這邊那句不見了');
   ok(await until(async () => !(await bubbles(fb)).some((b) => /這句打錯了/.test(b.t)) && /撤回了一則訊息/.test((await sysLines(fb)).join()), 9000), '對方那邊也不見了，留一行「小禾 撤回了一則訊息」', await sysLines(fb));
   await menuOn(fb, '嗨，阿原');
-  eq((await texts(fb, '.warmth-context [role=menuitem]')).join('|'), '檢舉|引用|表情回應|收藏|置頂|轉發|複製', '別人的訊息可以檢舉、複製，不可編輯或撤回');
+  eq((await texts(fb, '.warmth-context [role=menuitem]')).join('|'), '引用|複製|轉發|收藏|多選|翻譯', '別人的訊息不可編輯或撤回');
+  await fb.click('.lkc-more'); eq((await texts(fb, '.warmth-context [role=menuitem]')).filter((x) => !['貼到便利貼', '加到日程'].includes(x)).join('|'), '提醒|書籤|訊息串|置頂|檢舉', '別人的訊息可以檢舉'); await fb.click('.lkc-more');
   await menuAction(fb, '複製'); await sleep(300);
   ok(/複製好了/.test(await toast(fb)), '複製', await toast(fb));
   await say(fa, '這句留著');
@@ -721,29 +723,17 @@ async function run() {
   ok(await has(fa, rowG + ' .lk-mi') && await has(fa, rowG + ' .lk-dot') && !(await has(fa, rowG + ' .lk-badge')), '免打擾的聊天：有靜音圖示，新訊息只顯示小點、不顯示數字');
   eq((await fa.evaluate(() => JSON.parse(localStorage.getItem('warmth.link.badge')))).unread, 0, '免打擾的不算進入口的數字');
   await lay(fa, '消息（置頂、免打擾）'); await shot2(A, 'home-msgs');
-  // 入口：聊天的通訊錄最上面、發現
+  // 入口：2026-12 起真人好友直接列在聊天的通訊錄裡，不再另外放一列「聯機好友」；這個假後端沒有新的通訊錄（MISSING），正好試退回舊名單的樣子
   const mf = await page(A.p, 'Main.dc.html');
-  // 切換期間兩個面板可能同時淡入與淡出，只在可互動的分頁核對列數及順序。
-  const goTab = async (label,tab) => {
-    await mf.getByRole('button',{name:label,exact:true}).click();
-    const pane = mf.locator('.wx-pane.on:not([inert])[data-pane="wx-'+tab+'"]');
-    await pane.locator('[data-p="Link.html"]').waitFor({state:'visible'});
-    return pane.locator('.wx-row:visible,.cs-row:visible').evaluateAll(rows=>{
-      const visible=rows.filter(row=>getComputedStyle(row).visibility==='visible')
-        .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);
-      return {rows:visible.filter(e=>e.dataset.p==='Link.html').map(e=>e.innerText.trim()),first:visible[0]?.dataset.p};
-    });
-  };
-  const entry = {contacts:await goTab('通訊錄','contacts'),discover:await goTab('發現','discover')};
-  ok(entry.contacts.rows.length === 1 && /聯機好友/.test(entry.contacts.rows[0]) && entry.contacts.first === 'Link.html', '聊天的「通訊錄」最上面那一列是「聯機好友」', entry);
-  ok(entry.discover.rows.length === 1 && /聯機好友/.test(entry.discover.rows[0]), '「發現」裡也有「聯機好友」', entry);
-  await mf.getByRole('button',{name:'通訊錄',exact:true}).click();
-  await mf.locator('[data-pane="wx-contacts"] [data-p="Link.html"]').waitFor({state:'visible'});
+  await mf.locator('[data-wx-tab="contacts"]:visible').first().click();
+  const book = mf.locator('.wx-pane.on[data-pane="wx-contacts"]');
+  await book.locator('[data-wx="bk-pal"]').first().waitFor({ state: 'visible' });
+  const pals = await book.locator('[data-wx="bk-pal"]').allInnerTexts();
+  ok(pals.length > 0, '聊天的「通訊錄」直接列出真人好友', pals);
+  eq(await book.locator('[data-wx="bk-go"][data-p="#tags"]').count(), 0, '伺服器還沒有好友標籤時，不放點了沒用的入口');
   await shot(A, 'entry-contacts');
-  await mf.locator('[data-pane="wx-contacts"].on [data-p="Link.html"]').click();
-  await sleep(1500);
-  eq(await A.p.evaluate(() => { const w = document.querySelector('.wos-win.top'); return w ? w.getAttribute('data-page') : ''; }), 'Link', '點那一列：打開聯機好友');
-  fa = frameOf(A.p, 'Link.html');
+  await page(A.p, 'Link.html');
+  fa = frameOf(A.p, 'Link.html'); await homeView(fa);
   await fa.waitForSelector('#lkroot .wk-seg', { timeout: 8000 });
   // 移出、退出
   await openRoomRow(fa, G.id); await act(fa, 'info'); await sleep(400);
@@ -779,7 +769,8 @@ async function run() {
   await say(fa,'測試近期搜尋定位');
   ok(await sees(fa,'測試近期搜尋定位'),'近期訊息已送達');
   await act(fa, 'info'); await sleep(400);
-  eq((await texts(fa, '#lkmain .lk-body .lk-row b')).join('|'), '氣泡工坊|本聊天室收藏|匯出文字紀錄|AI 授權與世界書|好友分組與權限|檢舉|發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
+  { const base = '查找聊天記錄|書籤目錄|訊息串|定時訊息|我的收藏|消息免打擾|置頂聊天|備註|好友分組與權限|發起群聊|氣泡工坊|聊天背景|AI 授權與世界書|匯出文字紀錄|語音字幕|檢舉|清空聊天記錄|封鎖|刪除聯機好友';   // 各組的小程式會自己多加列，這裡只看原本這些都在、順序沒變
+    eq((await texts(fa, '#lkmain .lk-body .lk-row b')).filter((x) => base.split('|').includes(x)).join('|'), base, '私聊的聊天資訊有這幾項'); }
   await lay(fa, '聊天資訊'); await shot2(A, 'direct-info');
   await act(fa, 'remark'); await sheetOpen(fa); await fa.fill('#lk-edit', '原原'); await sfn(fa, 'ok'); await sheetGone(fa);
   ok(await until(async () => /原原/.test(await text(fa, '.lk-who-card.big')), 5000) && /暱稱：阿原/.test(await text(fa, '.lk-who-card.big')), '設備註：顯示備註，底下留著原本的暱稱', await text(fa, '.lk-who-card.big'));

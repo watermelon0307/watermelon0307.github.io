@@ -129,7 +129,7 @@
   function top() { return S.nav[S.nav.length - 1]; }
   // ---------- 擴充 ----------
   // 新功能不寫進這個檔案，放在 os/link/*.mjs，用檔案最後面的 X 登記；怎麼寫看 os/link/ext.mjs 開頭。這裡只留掛勾。
-  var ext = { cards: {}, menus: [], infos: [], heads: [], views: {}, sends: [], salts: [], looks: [], formats: [], homes: [], subs: {}, panel: null, member: null, over: null, ready: false };
+  var ext = { cards: {}, menus: [], infos: [], heads: [], views: {}, sends: [], salts: [], looks: [], formats: [], homes: [], subs: {}, panel: null, member: null, asset: null, thumb: null, over: null, present: null, backs: [], ready: false };
   function emit(name, a, b) { (ext.subs[name] || []).forEach(function (f) { try { f(a, b); } catch (e) { console.warn('[link] ' + name, e); } }); }
   /** 逐一問每個擴充；其中一個壞掉不影響其他的，也不影響聊天本身 */
   function each(list, a, b, c) { var out = []; list.forEach(function (f) { try { var r = f(a, b, c); if (Array.isArray(r)) r.forEach(function (x) { if (x) out.push(x); }); else if (r) out.push(r); } catch (e) { console.warn('[link]', e); } }); return out; }
@@ -242,7 +242,7 @@
       if (location.hash === '#friends') S.tab='friends';
       if (location.hash === '#requests' && top().v === 'home') S.nav.push({v:'reqs'});
       render();
-      var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') openRoom(m[1]);
+      var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') { openRoom(m[1]); const at=/[&/]msg=(\d+)/.exec(location.hash), th=/thread=([0-9a-f-]{36})/i.exec(location.hash); S.chat.want=at||th ? {msg:at?Number(at[1]):0,thread:th?.[1]} : null; }
     });
   }
   function stopAll() { if (S.listW) { S.listW.stop(); S.listW = null; } stopChat(); }
@@ -549,7 +549,7 @@
         if (C.panel === 'plus') setPanel('plus', true);
       }
       markRead();
-      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:()=>syncChanges(C).catch(fail), cleared:r[1].cleared, onClear:upto=>{
+      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onError: e=>{ C.down=e.code==='NET'; }, onOk: ()=>{ C.down=false; }, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:()=>syncChanges(C).catch(fail), cleared:r[1].cleared, onClear:upto=>{
         if (S.chat!==C) return;
         lookupSession?.invalidate();
         C.msgs=C.msgs.filter(m=>m.id>upto); C.nodes={}; C.more=false;
@@ -603,7 +603,7 @@
       el('button.lk-send', { 'data-a': 'send', 'aria-label': '送出', 'aria-disabled': 'true' }, svg('send'))
     ]);
     const direct=el('button.lk-direct',{'data-a':'cancel-direct',hidden:true});
-    const reply=el('button.lk-notice',{'data-a':'cancel-reply','aria-label':'取消引用'});
+    const reply=el('button.lk-strip',{'data-a':'cancel-reply',hidden:true});
     var panel = el('div.lk-panel', { id: 'lk-panel', hidden: true });
     add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, direct, comp, panel]);
     C.dom = { direct, reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
@@ -611,7 +611,7 @@
     paintHead(); paintBg(); bubble(C); paintReply(C); paintList(true); grow(); paintPlanCounts(C);
     emit('composer', C);
     list.addEventListener('scroll', onScroll, { passive: true });
-    inp.addEventListener('input', function () { draft(C,inp.value); grow(); status(C, C.draft ? 'typing' : 'stop'); if (C.watcher) C.watcher.poke(); emit('input', C, inp.value); });
+    inp.addEventListener('input', function () { if (!C.editing) draft(C,inp.value); grow(); status(C, C.draft ? 'typing' : 'stop'); if (C.watcher) C.watcher.poke(); emit('input', C, inp.value); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) { e.preventDefault(); sendText(); } });
     inp.addEventListener('focus', function () { setPanel(''); });
   }
@@ -685,12 +685,15 @@
   }
   function paintPill() {
     var C = S.chat; if (!C || !C.dom) return; var p = C.dom.pill;
-    if (C.fresh > 0 && !C.atBottom) { clear(p); add(p, [svg('down'), C.fresh + ' 則新訊息']); p.hidden = false; } else p.hidden = true;
+    if (C.gap) { clear(p); add(p, [svg('down'), C.fresh > 0 ? C.fresh + ' 則新訊息' : '回到最新']); p.hidden = false; }
+    else if (C.fresh > 0 && !C.atBottom) { clear(p); add(p, [svg('down'), C.fresh + ' 則新訊息']); p.hidden = false; } else p.hidden = true;
   }
   function onScroll() {
     var C = S.chat; if (!C || !C.dom) return; var b = C.dom.list;
     C.atBottom = b.scrollHeight - b.scrollTop - b.clientHeight < 72;
     if (C.atBottom && C.fresh) { C.fresh = 0; paintPill(); markRead(); }
+    if (C.gap && b.scrollHeight - b.scrollTop - b.clientHeight < 300) loadNewer();
+    if (C.gap) C.atBottom=false;
     if (b.scrollTop < 90 && C.more && !C.older && !C.loading) loadOlder();
     if (C.watcher) C.watcher.poke();
   }
@@ -702,8 +705,39 @@
       C.older = false; C.more = !!r.more; C.msgs = (r.messages || []).concat(C.msgs); C.keepFromTop = true; paintList();
     }, function (e) { if (S.chat !== C) return; C.older = false; paintList(); fail(e); });
   }
+  async function locate(id) {
+    const C=S.chat; if (!C) return;
+    if (C.msgs.some(m=>m.id===id && !m.recalled)) return jumpTo(id);
+    const [a,b]=await Promise.all([L.messages(C.id,{before:id,limit:25}),L.messages(C.id,{after:id-1,limit:40})]);
+    if (S.chat!==C) return;
+    if (!b.messages.some(m=>m.id===id && !m.recalled)) throw new Error('原訊息已收回或清除');
+    const last=C.msgs[C.msgs.length-1]?.id||0;
+    if (b.more && b.messages[b.messages.length-1].id<last) { C.tail=last; C.gap=true; }
+    else C.gap=false;
+    C.msgs=a.messages.concat(b.messages); C.more=!!a.more; C.nodes={}; C.atBottom=false;
+    jumpTo(id);
+  }
+  function toLatest() {
+    const C=S.chat; if (!C?.gap) return Promise.resolve();
+    C.gap=false; C.fresh=0; C.loading=true; C.msgs=[]; C.atBottom=true; paintList(true);
+    return L.messages(C.id,{limit:40}).then(r=>{
+      if (S.chat!==C) return;
+      const have=new Set(C.msgs.map(m=>m.id));
+      C.loading=false; C.msgs=r.messages.filter(m=>!have.has(m.id)).concat(C.msgs).sort((a,b)=>a.id-b.id); C.more=!!r.more; paintList(true); markRead();
+    },e=>{ if (S.chat===C) { C.loading=false; C.gap=true; paintList(); fail(e); } });
+  }
+  function loadNewer() {
+    const C=S.chat; if (!C?.gap || C.newer || !C.msgs.length) return;
+    C.newer=true;
+    L.messages(C.id,{after:C.msgs[C.msgs.length-1].id,limit:60}).then(r=>{
+      if (S.chat!==C || !C.gap) return;
+      const have=new Set(C.msgs.map(m=>m.id)); C.msgs=C.msgs.concat(r.messages.filter(m=>!have.has(m.id)));
+      if (!r.more) { C.gap=false; C.fresh=0; }
+      C.atBottom=false; paintList();
+    },fail).finally(()=>{ C.newer=false; });
+  }
   function markRead() {
-    var C = S.chat; if (!C || L.hidden() || top().v!=='chat' || !C.atBottom || !C.msgs.length) return; var last = C.msgs[C.msgs.length - 1].id;
+    var C = S.chat; if (C?.gap) return; if (!C || L.hidden() || top().v!=='chat' || !C.atBottom || !C.msgs.length) return; var last = C.msgs[C.msgs.length - 1].id;
     if (last <= C.readUp) return; C.readUp = last;
     L.read(C.id, last).catch(function () { C.readUp = 0; });
   }
@@ -711,11 +745,17 @@
   function onIncoming(list, polled) {
     var C = S.chat; if (!C) return;
     var have = {}, added = [], other = 0; C.msgs.forEach(function (m) { have[m.id] = m; });
+    if (C.gap) {
+      C.fresh += list.filter(m=>!have[m.id] && !isMine(m) && m.kind!=='system').length;
+      const gone=list.filter(m=>m.meta?.recall).map(m=>have[m.meta.recall]).filter(Boolean); gone.forEach(m=>Object.assign(m,{recalled:true,body:'',meta:{}}));
+      if (gone.length) paintList(); else paintPill();
+      return;
+    }
     list.forEach(function (m) {
       if (have[m.id]) return;
       if (m.kind === 'system' && m.meta) {
         if (m.meta.recall) lookupSession?.invalidate();
-        if (m.meta.recall && have[m.meta.recall]) Object.assign(have[m.meta.recall],{recalled:true,body:'',meta:{}});
+        if (m.meta.recall && have[m.meta.recall]) { Object.assign(have[m.meta.recall],{recalled:true,body:'',meta:{}}); emit('changed',have[m.meta.recall]); }
         if (m.meta.packet && C.info && C.info.kind === 'direct') pkDone(m.meta.packet, true);   // 私聊的紅包、轉帳只有一份：有人領了就是結束了
       }
       if (m.cid && m.sender===S.me.id) {
@@ -727,7 +767,7 @@
           pending.notified=true;
           guestNudge(C,m);
         }
-        C.pend = C.pend.filter(function (p) { return p.cid !== m.cid; });
+        C.pend = C.pend.filter(function (p) { return p.cid !== m.cid; }); ext.outbox?.drop(m.cid);
       }
       C.msgs.push(m); have[m.id] = m; added.push(m);
       if (!isMine(m) && m.kind !== 'system') other++;
@@ -777,13 +817,14 @@
             const next=await L.rpc('react',{p_id:m.id,p_emoji:mine?null:emoji});
             if (C!==S.chat) return;
             if (b.isConnected) closeSheet();
-            m.reactions=next;delete C.nodes['m'+m.id];paintList();
+            m.reactions=next;touch(m);
           } catch(e){fail(e);} finally {b.disabled=false;}
         };
         return b;
       })
     ));
   }
+  function p_state(m) { return m.state==='waiting' ? el('div.lk-st',null,[svg('refresh'),el('span',{text:'等待連線'})]) : el('div.lk-st', { text: '傳送中…' }); }
   function buildMsg(m, read, key, pair) {
     var C = S.chat, meta = m.meta || {};
     if (m.kind === 'system') return el('div.lk-sys' + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: m.body || '' }));
@@ -795,7 +836,7 @@
     if (k === 'activity' || k === 'card') bub = extCard(m, C) || together.card(m);
     else if (k==='asset') {
       const type = meta.mime?.split('/')[0], desc = ({image:meta.mime==='image/gif'?'GIF':'原圖',audio:'音訊',video:'影片'})[type] || '檔案';
-      bub=el('button.lk-bub.lk-invite',{'data-a':m.pending?'noop':'asset','data-menu':'1','data-id':m.id},[
+      bub=each([ext.asset||(()=>null)],m,C)[0] || el('button.lk-bub.lk-invite',{'data-a':m.pending?'noop':'asset','data-menu':'1','data-id':m.id},[
         el('small',{text:desc+' · '+Math.ceil((meta.size||meta.data?.length*.75||0)/1024)+' KB'}),
         el('b',{text:media.label(meta)}), el('span',{text:m.pending?'上傳中':'點按載入  ›'})
       ]);
@@ -827,7 +868,7 @@
     } else bub = el('div.lk-bub.dim', { text: '[這個版本看不懂的訊息]' });
     if (m.reply || m.pending && meta.reply) {
       const id=m.reply || meta.reply, orig=C.msgs.find(x=>x.id===id && !x.recalled);
-      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':id,text:orig?'引用 · '+summary(orig):'查看原訊息'}));
+      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':id,text:orig?(orig.kind==='bot'?orig.meta?.name||'角色':orig.sender===S.me.id?'你':memName(orig.sender))+'：'+summary(orig):'查看原訊息'}));
     }
     if (!m.recalled && k==='text' && meta.to_guest) {
       const label = '點名 ' + directName(meta.to_guest);
@@ -846,11 +887,10 @@
       b.onclick=()=>reactions(C,m);
       return b;
     })));
-    if (m.edited) kids.push(el('small.lk-st',{text:'已編輯'}));
     var st = null;
     if (m.pending && m.state === 'failed') st = el('div.lk-st.bad', null, [el('span', { text: m.err || '沒送出去' }), el('button.lk-retry', { 'data-a': 'retry-msg', 'data-cid': m.cid, text: '重試' }), el('button.lk-retry', { 'data-a': 'drop-msg', 'data-cid': m.cid, text: m.kind === 'redpacket' || m.kind === 'transfer' ? '取消並退回' : '刪除' })]);
-    else if (m.pending) st = el('div.lk-st', { text: '傳送中…' });
-    else if (read) st = el('div.lk-st', { text: read });
+    else if (m.pending) st = p_state(m);
+    else if (read || m.edited) st = el('div.lk-st', null, [m.edited ? el('span', { text: '已編輯' }) : null, read ? el('span', { text: read }) : null]);
     var avn = null;
     if (!mine) {
       avn = bot ? av(name, g && g.avatar, 36) : av(name, C.mem[m.sender] && C.mem[m.sender].avatar, 36);
@@ -1000,13 +1040,18 @@
     var p = { cid: L.clientId(), kind: kind, body: body, meta: meta || {}, at: new Date().toISOString(), sender: S.me.id, pending: true, state: 'sending', paid: (o && o.paid) || 0, room: C.id };
     if(kind==='text' && o?.destination) p.destination=o.destination;
     if(o?.via) p.via=o.via;
-    C.pend.push(p); C.atBottom = true; paintList(true); deliver(p);
+    ext.outbox?.keep(p);
+    if (C.gap) toLatest();
+    C.pend.push(p); C.atBottom = true;
+    if (ext.outbox?.ahead(C,p)) { p.state='waiting'; paintList(true); } else { paintList(true); deliver(p); }
     return p;
   }
-  function deliver(p) {
-    var C = S.chat; if (!C || C.id !== p.room) return;
+  /** once：排隊補送的那一次，失敗就留在隊伍裡，不在這裡重試 */
+  function deliver(p, once) {
+    var C = S.chat; if (!C || C.id !== p.room) return Promise.resolve();
     p.state = 'sending'; p.err = ''; paintList();
-    (p.via?p.via(p):p.destination?sendDirect(p):L.send(p.room, p.kind, p.body, p.meta, p.cid)).then(function (m) {
+    return (p.via?p.via(p):p.destination?sendDirect(p):L.send(p.room, p.kind, p.body, p.meta, p.cid)).then(function (m) {
+      ext.outbox?.drop(p.cid);
       if (S.chat !== C) { if(!p.notified)guestNudge(C, m); return; }        // 送出前就離開了這個聊天室：角色照樣接話
       C.pend = C.pend.filter(function (x) { return x !== p; });
       onIncoming([m], false); C.atBottom = true; paintList(true); markRead();
@@ -1014,7 +1059,8 @@
       if(!p.notified)guestNudge(C, m);
     }, function (e) {
       if (S.chat !== C) { if (p.paid && /^LINK_/.test(e.code || '')) payTx('in', p.paid, '聯機紅包沒送出，退回'); return; }
-      if (e.code==='NET' && !p.paid && (p.tries||0)<2 && C.pend.includes(p)) {
+      if (e.code==='NET' && ext.outbox?.wait(C,p)) { paintList(); return; }
+      if (e.code==='NET' && !once && !p.paid && (p.tries||0)<2 && C.pend.includes(p)) {
         p.tries=(p.tries||0)+1;
         setTimeout(()=>{if (S.chat===C && C.pend.includes(p)) deliver(p);},1200*p.tries);
         return;
@@ -1028,19 +1074,19 @@
       if(p.destination && e.code==='MISSING') {
         p.state='failed';p.err='伺服器尚未提供指定點名，沒有改用一般訊息';paintList();return;
       }
-      p.state = 'failed'; p.err = final ? (e.message || '沒送出去') : '沒送出去（網路）'; p.final = final; paintList();
+      p.state = 'failed'; p.err = final ? (e.message || '沒送出去') : '沒送出去（網路）'; p.final = final; p.lost = false; if (final) ext.outbox?.drop(p.cid); paintList();
     });
   }
   function pendBy(cid) { var C = S.chat; return C ? C.pend.filter(function (x) { return x.cid === cid; })[0] : null; }
   function dropPend(p) {
     var C = S.chat; if (!C || !p) return;
-    C.pend = C.pend.filter(function (x) { return x !== p; }); paintList();
+    C.pend = C.pend.filter(function (x) { return x !== p; }); ext.outbox?.drop(p.cid); paintList();
     if (p.paid) payTx('in', p.paid, (p.kind === 'transfer' ? '聯機轉帳' : '聯機紅包') + '取消，退回').then(function () { toast('取消了，錢已經退回錢包'); }, fail);
   }
   function sendImage(file) {
     var C = S.chat; if (!C) return;
     toast('處理圖片中…');
-    return L.compress(file).then(function (r) { if (S.chat === C) queue('image', '', { img: r.img, w: r.w, h: r.h }); });
+    return L.compress(file).then(async function (r) { const thumb = await ext.thumb?.(r.img); if (S.chat === C) queue('image', '', { img: r.img, w: r.w, h: r.h, ...(thumb ? { thumb } : {}) }); });
   }
 
   // ---------- 輸入列下面的面板：更多功能、表情 ----------
@@ -1916,29 +1962,33 @@
     openSheet('聊天室裡的角色', kids);
   }
   // ---------- 訊息的選單、看圖 ----------
+  /** 這個聊天室裡的一則訊息；訊息串裡的那些放在 C.also */
+  function findMsg(C, id) { return C.msgs.find(m=>m.id===id) || C.also?.get(id); }
+  // 每個動作：{ id, icon, label, run }。長相與順序由 os/link/chat-menu.mjs 決定（ext.present）；它沒載到就用共用的快捷選單。
   function messageActions(node) {
     const C=S.chat, row=node.closest('.lk-msg');
-    if (!C || !row) return [];
+    if (!C || !row || C.picking) return [];
     const id=Number(row.dataset.id), cid=row.dataset.cid;
-    const current=()=>id ? C.msgs.find(m=>m.id===id) : pendBy(cid);
+    const current=()=>id ? findMsg(C,id) : pendBy(cid);
     const m=current();
     if (!m || m.recalled) return [];
     const valid=()=>S.chat===C && current()===m && !m.recalled;
-    const resolveTarget=()=>valid() && id && C.dom.list.querySelector('.lk-msg[data-id="'+id+'"] [data-menu]');
+    const resolveTarget=()=>valid() && id && root.querySelector('.lk-msg[data-id="'+id+'"] [data-menu]');
     const items=[];
     if (!m.pending) messageExtras(C,m,items,valid,resolveTarget);
     if (['text','voice','bot'].includes(m.kind) && m.body)
-      items.push({label:'複製',valid,resolveTarget,run:()=>copyText(m.body)});
-    if (!m.pending && isMine(m) && !['redpacket','transfer'].includes(m.kind)) {
-      const fresh=()=>Date.now() - (+new Date(m.at)) < 120000;
-      items.push({label:'撤回',resolveTarget,confirm:'撤回後對方將看不到這則訊息，確定撤回？',
-        disabled:fresh()?'':'超過 2 分鐘，不能撤回了',
+      items.push({id:'copy',icon:'copy',label:'複製',valid,resolveTarget,run:()=>copyText(m.body)});
+    const fresh=()=>Date.now() - (+new Date(m.at)) < 120000;
+    if (!m.pending && isMine(m) && !['redpacket','transfer'].includes(m.kind) && fresh()) {
+      items.push({id:'recall',icon:'undo',label:'撤回',resolveTarget,confirm:'撤回後對方將看不到這則訊息，確定撤回？',confirmLabel:'撤回',
         valid:()=>valid() && fresh() && isMine(m),
         run:()=>L.recall(m.id).then(()=>{
-          m.recalled=true;
-          if (S.chat===C) { m.meta={};m.body='';C.nodes={};paintReply(C);paintList(); C.watcher?.now(); }
+          const said=m.kind==='text' ? m.body : '';
+          m.recalled=true; m.meta={}; m.body='';
+          if (S.chat===C) { if (said) (C.unsaid ||= new Map()).set(m.id,said); C.nodes={};paintReply(C);paintList(); C.watcher?.now(); emit('changed',m); }
         },fail)});
     }
+    if (ext.present) items.present=n=>ext.present(n,items,{C,m,valid});
     return items;
   }
   function openViewer(src) {
@@ -1954,27 +2004,30 @@
     var C = S.chat, i = C && C.info; if (!i) { back(); return; }
     var body = el('div.lk-body'), hasBg = !!L.okImg(bgStore()[C.id]);
     add(main, [topbar(i.kind === 'group' ? '群聊資訊' : '聊天資訊'), body]);
-    add(body,el('div.lk-list',null,[
-      kv('氣泡工坊',null,'bubble'),kv('本聊天室收藏', null, 'saved'),kv('匯出文字紀錄',null,'export'),kv('AI 授權與世界書',null,'scope'),
-      i.peer?.friend ? kv('好友分組與權限',null,'preferences',{'data-id':i.peer.id}) : null,
-      i.peer ? kv('檢舉',null,'report',{'data-id':i.peer.id}) : null
-    ]));
+    // 三個地方共用的兩段：找東西、這個聊天室的樣子與資料
+    var finds = function () { var n = C.mine; return el('div.lk-list', null, [kv('查找聊天記錄', null, 'search')].concat(ACT.bookmarks ? [kv('書籤目錄', n?.books.size || '', 'bookmarks'), kv('訊息串', n?.threads.length ? n.threads.length + ' 個未讀' : '', 'threads'), kv('定時訊息', n?.later.fail ? '沒有送出' : n?.later.n || '', 'later-list')] : [], [kv(ACT.bookmarks ? '我的收藏' : '本聊天室收藏', null, 'saved')])); };
+    var looks = function () { return el('div.lk-list', null, [kv('氣泡工坊', null, 'bubble'), kv('聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復預設背景', null, 'bg-clear', null, { plain: true }) : null, kv('AI 授權與世界書', null, 'scope'), kv('匯出文字紀錄', null, 'export')]); };
+    var quiet = function () { return el('div.lk-list', null, [sw('消息免打擾', '', i.me.muted, 'tg-mute'), sw('置頂聊天', '', i.me.pinned, 'tg-pin')]); };
     var more = each(ext.infos, i, C), at = function (where) { return more.filter(function (x) { return (x.at || 'main') === where; }).map(function (x) { return x.node || x; }); };
     add(body, at('head'));
     if (i.kind === 'direct') {
       var p = i.peer || {}, nm = p.remark || p.nickname || '聯機好友';
       add(body, [
         el('div.lk-who-card.big', null, [av(nm, p.avatar, 60), el('span.lk-tx', null, [el('b', { text: nm }), el('small', { text: p.remark ? '暱稱：' + p.nickname : '聯機好友' })])]),
-        el('div.lk-list', null, [rowBtn('people', '發起群聊', '拉 TA 和其他好友一起聊', 'group-with'), kv('備註', p.remark || '沒有', 'remark'), kv('查找聊天記錄', null, 'search')]), at('main'),
-        el('div.lk-list', null, [sw('消息免打擾', '有新訊息時不算進入口的數字', i.me.muted, 'tg-mute'), sw('置頂聊天', '', i.me.pinned, 'tg-pin')]),
-        el('div.lk-list', null, [kv('設置當前聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復默認背景', null, 'bg-clear', null, { plain: true }) : null]),
-        at('tail'),
-        el('div.lk-list', null, [kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true }), kv('封鎖', null, 'block-peer', null, { danger: true, plain: true }), kv('刪除聯機好友', null, 'del-peer', null, { danger: true, plain: true })]),
+        finds(), quiet(),
+        el('div.lk-list', null, [kv('備註', p.remark || '沒有', 'remark'), p.friend ? kv('好友分組與權限', null, 'preferences', { 'data-id': p.id }) : null, kv('發起群聊', null, 'group-with')]), at('main'),
+        looks(), at('tail'),
+        el('div.lk-list', null, [kv('檢舉', null, 'report', { 'data-id': p.id }), kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true }), kv('封鎖', null, 'block-peer', null, { danger: true, plain: true }), kv('刪除聯機好友', null, 'del-peer', null, { danger: true, plain: true })]),
         el('p.lk-fine.center', { text: '清空只清你這邊看到的記錄，對方那邊不變。' })
       ]);
       return;
     }
     var own = i.me.owner, t = top(), ms = i.members || [], ownerM = ms.filter(function (m) { return m.owner; })[0];
+    if (t.slim) {   // 從新的群資料頁（os/social/group.mjs）的「聊天設定」進來：成員、群名、公告都在那一頁，這裡只留聊天本身的設定
+      add(body, [finds(), at('main'), looks(), el('div.lk-list', null, [kv('揪團約時間', C.planCounts?.pending ? C.planCounts.pending + ' 場待回覆' : C.planCounts?.total ? C.planCounts.total + ' 場' : '', 'group-plans')]), at('tail'),
+        el('div.lk-list', null, [kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true })])]);
+      return;
+    }
     add(body, [
       el('section.lk-members', { 'aria-label': '群成員' }, [
         el('div.lk-mgrid', null, ms.map(function (m) {
@@ -1994,9 +2047,7 @@
         kv('我在本群的暱稱', i.me.nick || '沒有', 'g-nick'),
         own ? kv('群主', '我 · 轉讓', 'g-owner') : kv('群主', ownerM ? (ownerM.remark || ownerM.nick || ownerM.nickname) : '')
       ]),
-      el('div.lk-list', null, [kv('查找聊天記錄', null, 'search'), sw('消息免打擾', '有新訊息時不算進入口的數字', i.me.muted, 'tg-mute'), sw('置頂聊天', '', i.me.pinned, 'tg-pin')]),
-      el('div.lk-list', null, [kv('設置當前聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復默認背景', null, 'bg-clear', null, { plain: true }) : null]),
-      at('tail'),
+      finds(), quiet(), looks(), at('tail'),
       el('div.lk-list', null, [kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true }), kv('退出群聊', null, 'leave', null, { danger: true, plain: true })]),
       el('p.lk-fine.center', { text: '清空只清你這邊看到的記錄。群主退出時，最早進群的人會成為新的群主。' })
     ]);
@@ -2338,46 +2389,30 @@
     const m=await manage(id,'get');
     if (C!==S.chat || m.room!==C.id) return;
     closeSheet();
-    if (C.msgs.some(x=>x.id===id)) return jumpTo(id);
-    openSheet('原訊息 · '+memName(m.sender),buildMsg(m,false,'m'+m.id));
+    return locate(id);
   }
   function messageExtras(C,m,items,valid,resolveTarget) {
-    const push=(label,fn)=>items.push({label,valid,resolveTarget,run:()=>Promise.resolve().then(fn).catch(fail)});
-    if(canCorrect(C,m)) push('更正稱呼與口吻',()=>correctReply(C,m,valid));
-    if (!isMine(m) && m.sender!==S.me.id) push('檢舉',()=>report(m.sender,m.id));
+    const push=(label,fn,o)=>items.push({label,valid,resolveTarget,run:()=>Promise.resolve().then(fn).catch(fail),...o});
+    if(canCorrect(C,m)) push('更正稱呼與口吻',()=>correctReply(C,m,valid),{id:'correct',icon:'wand'});
+    if (!isMine(m) && m.sender!==S.me.id) push('檢舉',()=>report(m.sender,m.id),{id:'report',icon:'flag'});
     each(ext.menus,{C,m,push,items,valid,resolveTarget});
     if (!['text','voice','asset','image','sticker','bot','card'].includes(m.kind)) return;
-    push('引用',()=>{
-      C.reply=m.id;
+    if (m.room===C.id) push('引用',()=>{
+      C.reply=m.id; emit('quote',C);
       paintReply(C);
       C.dom.inp.focus();
-    });
-    if (m.kind==='text' && isMine(m)) push('編輯',()=>editSheet('編輯訊息',m.body,{multi:true,max:2000},async v=>{
+    },{id:'quote',icon:'quote'});
+    if (m.kind==='text' && isMine(m) && !ext.edit) push('編輯',()=>editSheet('編輯訊息',m.body,{multi:true,max:2000},async v=>{
       const next=await manage(m.id,'edit',v);
-      if (valid()) {Object.assign(m,next);delete C.nodes['m'+m.id];paintList();}
-    }));
-    push('表情回應',()=>reactions(C,m));
-    push('收藏',async()=>{await manage(m.id,'save');toast('已加入本聊天室收藏');});
-    if (C.info.kind==='direct'||C.info.me.owner) push(C.scope?.pin===m.id?'取消置頂':'置頂',async()=>{
+      if (valid()) {Object.assign(m,next);touch(m);}
+    }),{id:'edit',icon:'pencil'});
+    if (!ext.present) push('表情回應',()=>reactions(C,m),{id:'react',icon:'smile-plus'});
+    if (m.room===C.id && (C.info.kind==='direct'||(C.info.me.owner&&!ext.pins))) push(C.scope?.pin===m.id?'取消置頂':'置頂',async()=>{
       await manage(m.id,'pin'); await scope(C);
-    });
-    if (['text','voice','image','sticker','asset'].includes(m.kind)) push('轉發',async()=>{
-      const list=await L.rooms();
-      if (!valid()) return;
-      openSheet('轉發至其他聊天',el('div.lk-list',null,
-        list.filter(r=>r.id!==C.id && (!r.peer || r.peer.friend)).map(r=>action(roomName(r),()=>{
-          confirmSheet('轉發給 '+roomName(r),summary(m),'確認轉發',false,async()=>{
-            const src=await manage(m.id,'get');
-            const meta=src.kind==='asset' ? await L.rpc('asset',{p_id:m.id}) : src.meta;
-            if (!valid()) return;
-            if (src.kind==='asset') meta.data=meta.data.replace(/\s/g,'');
-            await L.send(r.id,src.kind,src.body,meta);
-            toast('已轉發');
-          });
-        })).concat(el('p.lk-fine',{text:'僅列出其他真人聊天。請先取得對方同意，避免轉發私人資料。'}))
-      ));
-    });
+    },{id:'pin',icon:'pin'});
   }
+  /** 這一則變了（表情、編輯、書籤…）：只重做它 */
+  function touch(m) { const C=S.chat; if (!C) return; delete C.nodes['m'+m.id]; paintList(); emit('changed',m); }
   async function saved() {
     const C=S.chat, list=await L.rpc('saved',{p_room:C.id});
     if (S.chat!==C) return;
@@ -2386,15 +2421,21 @@
       action('取消收藏',async()=>{await manage(m.id,'unsave');await saved();})
     ])) : el('p.lk-p',{text:'長按一則訊息即可收藏。'}));
   }
+  /** 輸入框上面那一條：正在引用哪一則，或正在改哪一則 */
   function paintReply(C) {
-    const m=C.msgs.find(m=>m.id===C.reply && !m.recalled);
-    C.dom.reply.hidden=!m;
-    C.dom.reply.textContent=m?'引用 · '+summary(m)+'　×':'';
+    if (C.editing?.recalled) ext.edit?.stop(C);
+    const e=C.editing, m=e || C.msgs.find(m=>m.id===C.reply && !m.recalled), bar=C.dom?.reply;
     if (!m) C.reply=null;
+    if (!bar) return;
+    bar.hidden=!m; clear(bar);
+    if (!m) return;
+    const who=m.kind==='bot' ? m.meta?.name||'角色' : isMine(m) ? '自己' : memName(m.sender);
+    bar.setAttribute('aria-label',e?'取消編輯':'取消引用');
+    add(bar,[el('span',null,[el('b',{text:e?'編輯訊息':'引用'+who}),el('small',{text:summary(m)})]),svg('x')]);
   }
   function draftKey(C) {return 'warmth.friend.draft.'+uid()+'.'+C.id;}
   function draft(C,text) {
-    C.draft=text;
+    C.draft=text; emit('draft',C,text);
     try {if (text) sessionStorage.setItem(draftKey(C),text);else sessionStorage.removeItem(draftKey(C));} catch {}
   }
   function bubble(C) {
@@ -2497,7 +2538,7 @@
     asset:b=>media.view(b).catch(fail),
     privacy:()=>privacy().catch(fail),
     'cancel-direct':()=>{ const C=S.chat; if(C){selectDirect(C,null);C.dom.inp.focus();} },
-    'cancel-reply':()=>{ S.chat.reply=null;paintReply(S.chat); },
+    'cancel-reply':()=>{ const C=S.chat; if (C.editing) return ext.edit.stop(C); C.reply=null;paintReply(C); },
     saved:()=>saved().catch(fail),
     export:exportSheet,
     bubble:()=>bubble(S.chat)(),
@@ -2558,7 +2599,7 @@
     'guest-new': function () { var C = S.chat; if (C && C.guestMine) guestSheet(C.guestMine.key,C.guestMine.owner); else guestNew(); },
     guest: function (b) { guestSheet(b.getAttribute('data-k'),b.getAttribute('data-owner')); },
     notice: function () { var i = S.chat && S.chat.info; if (i) openSheet('群公告', el('p.lk-p.pre', { text: i.notice || '還沒有群公告。' })); },
-    tobottom: function () { var C = S.chat; C.fresh = 0; C.atBottom = true; paintList(true); markRead(); },
+    tobottom: function () { var C = S.chat; if (C.gap) return toLatest(); C.fresh = 0; C.atBottom = true; paintList(true); markRead(); },
     voice: function (b) { var C = S.chat, row = b.closest('.lk-msg'), key = row.getAttribute('data-key'), id = Number(row.getAttribute('data-id')), m = id ? C.msgs.filter(function (x) { return x.id === id; })[0] : pendBy(row.getAttribute('data-cid')); if (!m) return; var was = C.voiceOpen[key]; C.voiceOpen[key] = !was; if (!was) speak(key, m.body); else stopSpeak(); paintList(); },
     view: function (b) { var im = b.querySelector('img'); if (im) openViewer(im.getAttribute('src')); },
     packet: function (b) { openPacket(Number(b.getAttribute('data-id'))); },
@@ -2598,7 +2639,7 @@
   root.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b || !root.contains(b)) return;
     if (b.getAttribute('aria-disabled') === 'true') return;
-    var f = ACT[b.getAttribute('data-a')]; if (f) f(b, e);
+    var f = ACT[b.getAttribute('data-a')]; if (f) f(b, e); else if (b.classList.contains('lk-tool')) toast('「' + b.textContent.trim() + '」還沒開放');
   });
   scrim.addEventListener('click', function () { if(!shOpen?.roleReview?.back()&&!shOpen?.book?.back())closeSheet(); });
   viewer.addEventListener('click', function (e) { if (e.target === viewer || e.target.tagName === 'IMG') closeViewer(); });
@@ -2619,6 +2660,7 @@
 
   // 外殼的返回（手勢、返回鍵）先問這裡：有面板先收面板，再一層一層退
   function closeTop() {
+    if (each(ext.backs).length) return true;
     if (ext.over && ext.over.back()) return true;
     if (closeViewer() || shOpen?.roleReview?.back() || shOpen?.book?.back() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back()) return true;
     if (closeSheet()) return true;
@@ -2631,14 +2673,14 @@
   // 給 os/link/*.mjs 用的把手：登記用的函式、畫面小工具、聊天室的動作。S.chat 是現在的聊天室（C）。
   const X=window.WarmthLinkExt={
     W,L,S,root,main,ext,
-    act:(name,fn)=>{ACT[name]=fn;}, call:(name,b)=>ACT[name]?.(b),
+    act:(name,fn)=>{const was=ACT[name];ACT[name]=fn;return was;}, call:(name,b)=>ACT[name]?.(b),
     card:(type,fn)=>{ext.cards[type]=fn;}, view:(name,fn)=>{ext.views[name]=fn;}, menu:fn=>{ext.menus.push(fn);}, info:fn=>{ext.infos.push(fn);},
-    head:fn=>{ext.heads.push(fn);}, before:fn=>{ext.sends.push(fn);}, salt:fn=>{ext.salts.push(fn);}, look:fn=>{ext.looks.push(fn);}, format:fn=>{ext.formats.push(fn);},
+    head:fn=>{ext.heads.push(fn);}, onBack:fn=>{ext.backs.push(fn);}, before:fn=>{ext.sends.push(fn);}, salt:fn=>{ext.salts.push(fn);}, look:fn=>{ext.looks.push(fn);}, format:fn=>{ext.formats.push(fn);},
     on:(name,fn)=>{(ext.subs[name] ||= []).push(fn);}, emit, each,
     el,add,clear,svg,av,groupAv,iconBtn,topbar,kv,sw,rowBtn,action,toggle,section,gateView,
     toast,fail,run,openSheet,closeSheet,confirmSheet,editSheet,pickSheet,copyText,ls,uid,top,go,back,render,
-    openRoom,leaveToHome,refreshInfo,patchRoom,loadFriends,setPanel,setInfo,memName,chatTitle,roomName,isMine,summary,reference,jumpTo,manage,
-    queue,deliver,onIncoming,paintList,paintHead,paintReply,markRead,grow,draft,draftKey,scope,formatted,buildMsg,messageActions,media,together,calls,
+    openRoom,leaveToHome,refreshInfo,patchRoom,loadFriends,setPanel,setInfo,memName,chatTitle,roomName,isMine,summary,reference,jumpTo,manage,findMsg,touch,locate,toLatest,sendText,buildMsg,report,
+    queue,deliver,onIncoming,paintList,paintHead,paintReply,markRead,grow,draft,draftKey,scope,formatted,messageActions,media,together,calls,
     payLoad,payTx,money,pkDone,dayLabel,ago,hm,stickerChar,sendImage,openViewer,
     /** 訊息外觀變了：全部重做一次 */
     repaint(){const C=S.chat;if(!C)return;C.nodes={};if(top().v==='chat'){paintHead();paintList();if(C.panel)setPanel(C.panel,true);}else if(top().v==='info')render();},

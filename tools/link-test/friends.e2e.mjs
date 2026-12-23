@@ -99,7 +99,7 @@ async function open(a,width) {
   await p.evaluate(()=>WarmthOS.nav('Main.dc.html',{}));
   const main=p.frameLocator('iframe[src*="Main.dc.html"]').first();
   a.main=main; a.chat=main.frameLocator('iframe[title="Link"]');
-  await main.locator('.wf-add').waitFor({state:'visible'});
+  await main.locator('.wf-tabs').first().waitFor({state:'visible'});
   await sleep(650);
 }
 async function image(a,name) {
@@ -110,13 +110,15 @@ async function run(a,b) {
   await Promise.all([open(a,390),open(b,424)]);
   await a.main.getByText('晴子',{exact:true}).first().waitFor();
   await image(a,'home');
-  await a.main.locator('.wf-add').click();
+  // 2026-12：訊息列表不再放「好友與申請」鈕，加好友在通訊錄右上角、申請是通訊錄分頁上的數字；這裡測的是聯機好友頁本身的流程，直接打開它
+  await a.main.locator('body').evaluate(()=>window.WOS.openNested('Link','#friends'));
   await a.chat.locator('[data-a=add]').first().click();
   await a.chat.locator('#lk-code').fill(b.me.code);
   await a.chat.locator('[data-f=find]').click();
   await a.chat.locator('#lk-note').fill('一起讀書嗎？');
   await a.chat.locator('[data-f=req]').click();
-  await b.main.locator('.wf-request').click({timeout:5000});
+  await b.main.locator('[data-wx-tab=contacts]:visible .bd',{hasText:'1'}).waitFor({timeout:8000});
+  await b.main.locator('body').evaluate(()=>window.WOS.openNested('Link','#requests'));
   await b.chat.locator('[data-y="1"]').click();
   await row(a).waitFor({state:'attached',timeout:5000});
   assert.ok(a.pulses>0 && b.pulses>0,'Both clients must receive PostgreSQL changes over WebSocket');
@@ -140,19 +142,18 @@ async function run(a,b) {
   await a.chat.getByText('好，來畫海邊的夏天！',{exact:true}).first().waitFor({timeout:4500});
   await image(a,'chat');
   await b.chat.getByText('好，來畫海邊的夏天！',{exact:true}).first().press('Enter');
+  await b.chat.locator('.lkc-more').click();
   await b.chat.getByRole('menuitem',{name:'編輯'}).click();
-  await b.chat.locator('#lk-edit').fill('好，來畫海邊的夏天。');
-  await b.chat.locator('#lksheet [data-f=ok]').click();
+  await send(b,'好，來畫海邊的夏天。');
   await a.chat.getByText('好，來畫海邊的夏天。',{exact:true}).first().waitFor();
   await a.chat.getByText('已編輯',{exact:true}).first().waitFor();
   await a.chat.getByText('好，來畫海邊的夏天。',{exact:true}).first().press('Enter');
-  await a.chat.getByRole('menuitem',{name:'表情回應'}).click();
-  await a.chat.locator('.picker').getByText('👍',{exact:true}).click();
+  await a.chat.locator('.lkc-faces').getByText('👍',{exact:true}).click();
   await b.chat.locator('.lk-reactions').getByText('👍 1',{exact:true}).waitFor();
   await b.chat.locator('[data-a=info]').click();
   await b.chat.locator('[data-a=search]').click();
-  await b.chat.locator('#lk-q').fill('海邊');
-  await b.chat.locator('#lk-sr [data-a=jump]').filter({hasText:'好，來畫海邊的夏天。'}).first().click();
+  await b.chat.locator('.fd-top input').fill('海邊');
+  await b.chat.locator('.fd-row').filter({hasText:'好，來畫海邊的夏天。'}).first().click();
   await b.chat.locator('[data-a=info]').click();
   await b.chat.locator('[data-a=export]').click();
   const file=b.p.waitForEvent('download',{timeout:10000});
@@ -232,13 +233,13 @@ async function run(a,b) {
   console.log('PASS WebRTC A/V (Chromium synthetic devices) and hangup');
   await plus(a);
   await a.chat.locator('[data-a=record]').click();
-  await a.chat.getByText('停止錄音',{exact:true}).waitFor();
-  await sleep(700);
-  await cmd(a,'停止錄音'); await cmd(a,'送出錄音');
-  await b.chat.locator('[data-a=asset]').click();
-  const sound=b.chat.locator('#lksheet audio');
-  await sound.evaluate(x=>x.play());
-  await b.chat.locator('[data-a=sheet-close]').click();
+  const stop=a.chat.getByRole('button',{name:'停止',exact:true}), later=a.chat.getByRole('button',{name:'不用',exact:true});
+  await stop.or(later).first().waitFor();
+  if (await later.isVisible()) await later.click();   // 第一次錄音會問要不要字幕
+  await sleep(1200);
+  await stop.click(); await a.chat.getByRole('button',{name:'使用',exact:true}).click();
+  await b.chat.locator('.lkc-voice').getByRole('button',{name:'播放'}).click();
+  await b.chat.locator('.lkc-voice').getByRole('button',{name:'暫停'}).waitFor();
   console.log('PASS MediaRecorder, private upload, lazy download and playback');
   await plus(a);
   await a.chat.locator('[data-type=music]').click();
@@ -261,11 +262,11 @@ async function groups(a,b,back) {
   const {room}=await a.rpc('group_create',{p_name:'夏日畫室',p_ids:[b.me.id]});
   const labels=()=>b.main.locator('.wx-ibody .wf-type').allTextContents();
   const filter=f=>b.main.locator('.wf-tabs [data-f="'+f+'"]').click();
-  await b.main.locator('.wf-type',{hasText:'真人群'}).first().waitFor();
+  await b.main.locator('[data-k="friend:'+room+'"]').first().waitFor();
   await image(b,'groups');
   await filter('ai');assert.deepEqual(await labels(),['AI','AI']);
-  await filter('friend');assert.deepEqual(await labels(),['真人']);
-  await filter('group');assert.deepEqual((await labels()).sort(),['AI 群','真人群'].sort());
+  await filter('friend');assert.deepEqual(await labels(),[]);   // 只有 AI 會標出來，真人就是名字
+  await filter('group');assert.deepEqual(await labels(),['AI 群']);
   await a.rpc('guest_set',{p_room:room,p_name:'晴子',p_key:'sun'});
   await b.main.locator('.wf-type',{hasText:'混合群'}).first().waitFor();
   await filter('all');

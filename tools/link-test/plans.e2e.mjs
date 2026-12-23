@@ -136,10 +136,12 @@ async function launch(user, info = false, size = width) {
   if (info) {
     await q('button[data-p=plus][data-plans-pending="1"]').waitFor()
     await q('[data-a=info]').tap()
+    await q('.lk-over').getByText('聊天設定',{exact:true}).tap()
     assert.match(await q('[data-a=group-plans]').innerText(), /1 場待回覆/)
   } else {
     await q('button[data-p=plus]').tap()
-    await q('[data-a=group-plans]').waitFor()
+    await q('[data-a=group-plans]').scrollIntoViewIfNeeded()   // ＋面板的第二頁
+    await new Promise(r => setTimeout(r, 500))
     await shot('entry', q('[data-a=group-plans]'))
   }
   await q('[data-a=group-plans]').tap()

@@ -1,0 +1,32 @@
+/* 查找聊天記錄、我的收藏、書籤目錄。fd-top 放在捲動區外面，一直看得到 */
+.fd-top { flex: none; position: relative; z-index: 2; padding: 4px 0 10px; }
+.fd-top .so-find { margin-bottom: 12px; } .fd-top .so-chips { margin: 0; padding: 0 var(--pad, 20px); }
+.fd-row { display: flex; align-items: flex-start; gap: 14px; width: calc(100% - 40px); margin: 0 20px; padding: 13px 0; text-align: left; border-top: 1px solid var(--line); }
+.fd-row:first-child, .fd-head + .fd-row { border-top: 0; }
+.fd-row .tx { flex: 1; min-width: 0; } .fd-row small { display: flex; align-items: baseline; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.fd-row small bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fd-row small i { flex: 0 1 auto; font-style: normal; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fd-row time { flex: none; margin-left: auto; font-size: 12px; color: var(--ink3); }
+.fd-row .ct { display: flex; align-items: baseline; gap: 7px; margin-top: 2px; } .fd-row .ct .so-i { flex: none; align-self: center; width: 16px; height: 16px; color: var(--ink3); }
+.fd-row .ct b { min-width: 0; font: 400 15.5px/1.55 var(--sans); color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } .fd-row .ct > i { flex: none; margin-left: auto; font: 400 12px/1.5 var(--sans); color: var(--ink2); }
+:is(.fd-row, .fd-clip, .fd-toc) mark { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--acc-fill) 42%, transparent); color: inherit; font-weight: 600; }
+.fd-head { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 20px 12px; font: 700 18px/1.4 var(--serif); letter-spacing: .03em; } .fd-head small { font: 400 12.5px/1.4 var(--sans); color: var(--ink2); } .fd-head:first-child { margin-top: 6px; }
+.fd-wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 0 20px; } .fd-wall > button { position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: 6px; }
+.fd-wall .fd-pic { width: 100%; height: 100%; border-radius: 0; } .fd-wall > button > small { position: absolute; right: 6px; bottom: 5px; display: flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 9px; font-size: 11px; line-height: 1.5; color: #fff; background: rgba(12, 18, 30, .5); --i: 11px; }
+@media (min-width: 700px) { .fd-wall { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.fd-more { padding: 16px 20px 28px; }
+/* 月曆：有聊天的日子才按得下去 */
+.fd-cal { padding: 10px 20px 24px; } .fd-cal header { display: flex; align-items: center; margin: 0 -8px 8px 0; } .fd-cal header h2 { flex: 1; font: 700 20px/1.4 var(--serif); letter-spacing: .03em; }
+.fd-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; } .fd-days > span { height: 32px; font-size: 12px; line-height: 32px; color: var(--ink3); }
+.fd-days > button, .fd-days > i { position: relative; display: grid; place-items: center; height: 48px; font: 400 17px/1 var(--latin); font-variant-numeric: lining-nums tabular-nums; font-style: normal; } .fd-days > i { color: var(--ink3); opacity: .55; } .fd-days > .out { visibility: hidden; }
+.fd-days > button { font-weight: 600; color: var(--ink); } .fd-days > button::before { content: ""; position: absolute; z-index: -1; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--acc-fill) var(--heat), transparent); }
+.fd-days > .today::after { content: ""; position: absolute; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--acc); }
+/* 收藏：像一張張剪下來的字條 */
+.fd-clip { position: relative; margin: 0 20px 12px; border-radius: var(--r-md, 20px); background: var(--surface); box-shadow: var(--edge); }
+.fd-clip > .go { display: block; width: 100%; min-height: 44px; padding: 15px 18px 0; text-align: left; } .fd-clip .body { display: flex; align-items: center; gap: 14px; } .fd-clip .body b { min-width: 0; font: 400 16px/1.65 var(--sans); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; } .fd-clip .body small { display: block; font-size: 12.5px; color: var(--ink2); }
+.fd-clip .fd-pic { flex: none; width: 72px; height: 72px; border-radius: 12px; } .fd-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--ink2); background: var(--surface2); --i: 21px; }
+.fd-clip .nt { margin: 10px 0 0; padding-left: 11px; font: 400 14px/1.6 var(--serif); color: var(--ink2); border-left: 2px solid var(--acc-fill); overflow-wrap: anywhere; }
+.fd-clip footer { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px 0 18px; font-size: 12.5px; color: var(--ink2); } .fd-clip footer span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fd-clip footer .so-ib { color: var(--ink3); } .fd-clip.gone { background: none; box-shadow: inset 0 0 0 1px var(--line2); } .fd-clip.gone .body b { color: var(--ink2); font-size: 15px; }
+/* 書籤目錄：真的像一頁目錄，一行一件事，點線接到日期 */
+.fd-toc { padding: 0 24px 8px; } .fd-toc + .fd-toc { margin-top: 26px; } .fd-toc > header { display: flex; align-items: center; min-height: 44px; } .fd-toc > header h2 { flex: 1; min-width: 0; font: 700 21px/1.4 var(--serif); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fd-toc > header .so-ib { margin-right: -12px; }
+.fd-toc .ln { display: flex; align-items: center; } .fd-toc .ln .so-ib { flex: none; margin-right: -12px; color: var(--ink3); }
+.fd-toc .ln > button:first-child { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; min-height: 48px; padding: 12px 0; text-align: left; } .fd-toc .ln b { flex: 0 1 auto; min-width: 0; font: 400 16px/1.5 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fd-toc .ln u { flex: 1 1 24px; min-width: 24px; height: 1px; text-decoration: none; border-bottom: 1.5px dotted var(--line2); } .fd-toc .ln time { flex: none; font: 400 15px/1.4 var(--latin); font-variant-numeric: lining-nums tabular-nums; color: var(--ink2); } .fd-toc .ln.gone b { color: var(--ink3); }
+.fd-toc .nt { display: block; margin: -8px 0 10px; font: 400 13px/1.5 var(--serif); color: var(--ink2); }

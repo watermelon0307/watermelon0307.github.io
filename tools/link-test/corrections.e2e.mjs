@@ -198,6 +198,7 @@ async function run(lab) {
   const choice = frame.getByRole('menuitem', { name: '更正稱呼與口吻', exact: true })
   const open = async (guide = false) => {
     await line(answer).press('Enter')
+    await frame.locator('.lkc-menu .lkc-more').tap()
     await choice.waitFor()
     if (guide) await shot('menu', choice)
     await choice.tap()

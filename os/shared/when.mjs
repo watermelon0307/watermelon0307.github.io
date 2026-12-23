@@ -74,7 +74,7 @@ const DAYS = [
   [/\b(next |this )?(sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|s|r|rs)?\b/, (m, now) => weekday(now, m[1] || '', EN.indexOf(m[2]))],
   [new RegExp('\\b(' + MON.join('|') + ')[a-z]*\\.? (\\d{1,2})(?:st|nd|rd|th)?\\b'), (m, now) => soon(now, MON.indexOf(m[1]) + 1, +m[2])],
   [new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)? (' + MON.join('|') + ')[a-z]*\\b'), (m, now) => soon(now, MON.indexOf(m[2]) + 1, +m[1])],
-  [new RegExp('(^|[^\\d零〇一二兩三四五六七八九十第/.:])(' + N + ')[ ]*(號(?![線樓店館車碼機球桌門房位廳隊生院坑角])|日(?![遊子報記常用本期前後內之出落光])(?!元))' + TAIL), (m, now) => { const n = num(m[2]), a = midnight(now); if (m[2] === '一' && m[3] === '日') return null; let x = real(a.getFullYear(), a.getMonth() + 1, n); if (x && x >= a) return { at: x }; const b = new Date(a.getFullYear(), a.getMonth() + 1, 1); x = real(b.getFullYear(), b.getMonth() + 1, n); return x && { at: x, rolled: true }; }, 1],
+  [new RegExp('(^|[^\\d零〇一二兩三四五六七八九十第/.:])(' + N + ')[ ]*(號(?![線樓店館車碼機球桌門房位廳隊生院坑角攤櫃艙倉窗閘梯櫥]|出入?口|月[台臺]|公路|教室|會議室|航廈|登機|展[區館]|包廂|宿舍|寢室|選手|角色|病)|日(?![遊子報記常用本期前後內之出落光])(?!元))' + TAIL), (m, now) => { const n = num(m[2]), a = midnight(now); if (m[2] === '一' && m[3] === '日') return null; let x = real(a.getFullYear(), a.getMonth() + 1, n); if (x && x >= a) return { at: x }; const b = new Date(a.getFullYear(), a.getMonth() + 1, 1); x = real(b.getFullYear(), b.getMonth() + 1, n); return x && { at: x, rolled: true }; }, 1],
   [new RegExp('(' + N + ')[ ]*個?[ ]*(天|日|週|星期|禮拜|月)[ ]*(?:以|之)?後'), (m, now) => { const n = num(m[1]), a = midnight(now); if (!(n > 0)) return null; if (m[2] === '月') { const b = new Date(a.getFullYear(), a.getMonth() + n, 1), last = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate(); return { at: new Date(b.getFullYear(), b.getMonth(), Math.min(a.getDate(), last)) }; } return { at: shift(a, m[2] === '天' || m[2] === '日' ? n : n * 7) }; }],
   ...FEAST.map(([w, m, d]) => [new RegExp(w), (x, now) => soon(now, m, d)]),
   ...MOON.map(([w, k, plus]) => [new RegExp(w), (x, now) => { const at = lunar(now, k, plus); return at && { at }; }])
@@ -287,6 +287,6 @@ export function plan(text, now = Date.now()) {
   if (r.rolled && !joint) n -= 1;
   if (r.allDay && joint) n += r.loose ? .5 : 1;   // 12/27 一起吃飯、週末去爬山
   if (n < (joint ? 1.5 : 2)) return null;
-  const from = +new Date(now); if (r.allDay ? r.at < +midnight(from) : r.at < from + 10 * MIN) return null;
+  const from = +new Date(now); if (r.allDay ? r.at < +midnight(from) + (r.until ? 0 : DAY / 2) : r.at < from + 10 * MIN) return null;   // 只說「今天」、沒說幾點：不用提示
   return r.at > from + 400 * DAY ? null : r;
 }

@@ -69,7 +69,7 @@ async function main(){
   }
   const open=async()=>{
     await tap('info')
-    await tap('search')
+    await frame.getByText('查找聊天記錄',{exact:true}).first().tap()
     await out.getByText('顯示近期訊息').waitFor()
   }
   const find=async(s,r)=>{
@@ -77,6 +77,8 @@ async function main(){
     await input.press('Enter')
     await row(r.id).waitFor()
   }
+  // 這裡測的是伺服器還沒更新時的舊查找頁（新的在 os/social/search.mjs，見 tools/social-test/chat.e2e.mjs）
+  await p.route(/rpc\/warmth_link_(find|chat_days)$/,r=>r.fulfill({status:404,contentType:'application/json',body:'{"code":"PGRST202","message":"Could not find the function"}'}))
   await p.evaluate(()=>WarmthOS.nav('Link.html',{}))
   await q('#lk-home .lk-row.room[data-id="'+room+'"]').tap()
   await q('#lk-msgs .lk-msg[data-id="'+change.id+'"]').waitFor()
