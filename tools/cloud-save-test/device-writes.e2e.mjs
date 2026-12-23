@@ -39,7 +39,8 @@ try {
         row.parts.push(part);
         // Reproduce a late failure. An individual request can succeed while
         // the transaction containing the key, credentials and DB aborts.
-        if(state.block===part) req.addEventListener('success',()=>tx.abort());
+        // 存檔會主動 commit()，提交後就不能再 abort()：先讓這一筆的 commit() 不作用，再中止。
+        if(state.block===part){tx.commit=()=>{};req.addEventListener('success',()=>tx.abort());}
         return req;
       };
     }

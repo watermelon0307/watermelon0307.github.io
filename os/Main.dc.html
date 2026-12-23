@@ -470,7 +470,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-if>
         <!-- 封檔線（os/chat-tidy.js 填欄位、chat-tidy.css 畫樣式）：這條線以上的對話不再送給 TA；點一下可以解除 -->
         <sc-if value="{{m.xSeal}}" hint-placeholder-val="{{false}}">
-          <div class="in xz-seal" data-xmid="{{m.xid}}" style="margin-top: {{m.mt}}; color: {{t.muted}}"><i class="xz-ln" aria-hidden="true"></i><button type="button" class="xz-seal-b" data-xz="seal" aria-label="{{m.xzAria}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5h14v11H5zM8.5 8.5V5h7v3.5M10 13h4"></path></svg><b>{{m.xzLabel}}</b><small>{{m.xzSub}}</small></button><i class="xz-ln" aria-hidden="true"></i></div>
+          <div class="in xz-seal {{m.xzCls}}" data-xmid="{{m.xid}}" style="margin-top: {{m.mt}}; color: {{t.muted}}"><i class="xz-ln" aria-hidden="true"></i><button type="button" class="xz-seal-b" data-xz="seal" aria-label="{{m.xzAria}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{m.xzIc}}"></path></svg><b>{{m.xzLabel}}</b><small>{{m.xzSub}}</small></button><i class="xz-ln" aria-hidden="true"></i></div>
         </sc-if>
         <sc-if value="{{m.theirs}}" hint-placeholder-val="{{true}}">
           <div class="in cr-row cr-their {{m.csG}}" style="display: flex; align-items: flex-end; gap: 8px; margin-top: {{m.mt}}; max-width: 84%">

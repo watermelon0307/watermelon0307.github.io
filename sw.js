@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23y-save";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23z-chapter";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -659,6 +659,7 @@ const APP_REOPEN = [
 // 題庫另算，避免只打開聊天室就下載整份資料。
 const CHAT_REOPEN = [
   ["os/chat-tidy.js", "os/chat-tidy.css"],
+  ["os/chat-chapters.js", "os/chat-chapters.css"],
   ["os/chat-channels.js", "os/chat-channels.css"],
   ["os/chat-travel.js", "os/travel-steps.js"],
   ["os/chat-more.js", "os/chat-more.css"],
@@ -775,7 +776,7 @@ const CHAT_STYLE_COPIES = [
   ["os/chat-styles/img/street-pv-night.webp",1526,"564a3076f83f05ecc3f1f68506ed32a3e41ffc35c7c3bd259d6ae85d733ed36c"],
   ["os/chat-styles/img/street-pv.webp",2366,"b98ee7ed96636ab6c846f58d92fa1cb1cee42626364125f4f2611ef9d938fc57"],
   ["os/chat-styles/pocket.css",46324,"8fafa6d7c91c71902bd8f3b4e852e472a3b09faebd7c8fb00d9049276a6003ae"],
-  ["os/chat-styles/scene.css",34648,"407a97d2ca171e40a5554f7576016629adac70831227dbf75afc9b0c7557264f"],
+  ["os/chat-styles/scene.css",34744,"5a85b1f0f0c466cd55f39d87f5a47e50efcd7535abd464dfcf4286fd798ab67e"],
   ["os/chat-styles/snow.css",12903,"76c31d880b97accd8ecd6a2d70f535398856dfdb58a526b87a0c15867d81597d"],
   ["os/chat-styles/soda.css",48072,"2cb9009466c05f9f63ba11386e13771398d7665903b8fd0b31143c18a5aefc4a"],
   ["os/chat-styles/street.css",11478,"a8ad257158e5bfde7fe11bb24df7f30aaa14ac54155772ab87391739967d671a"]
@@ -788,10 +789,10 @@ const SHELL_LIST = [
   "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
   "os/dream-store.js", "os/ledger-agent.js", "os/music-shelf.js", "os/music-ta.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js", "os/ws-tools.js",
   "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-gift.css", "os/chat-gift.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js", "os/chat-docs.js",
-  "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
+  "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-chapters.css", "os/chat-chapters.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
-  "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-memfile.js", "yw-pay-ask.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
+  "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-pay-ask.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
   "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
@@ -967,7 +968,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23y-save";
+const STARTUP_VERSION = "2026-12-23z-chapter";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1097,7 +1098,7 @@ const REOPEN = [
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
   "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs",
   "os/chat-plus.js", "os/chat-plus.css", "os/chat-pics.js", "os/chat-pics.css", "os/voice-stream.js", "os/statusbar.js", "os/ime/ime.js",
-  "yw-mind.js", "yw-memfile.js", "yw-pay-ask.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
+  "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-pay-ask.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
   "yowen-id.js", "yowen-auth-config.js", "yowen-supabase.js", "vendor/supabase-js.2.119.2.js",
   "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/bridge.js", "os/bridge.css",
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",

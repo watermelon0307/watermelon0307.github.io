@@ -187,7 +187,8 @@ html[data-chat-kit="scene"] .cr-room .xz-os.xz-open { border: 0; background: var
 html[data-chat-kit="scene"] .cr-room .xz-os-lb { font-weight: 500; opacity: 1; }
 html[data-chat-kit="scene"] .cr-room .xz-os-tx { color: var(--s-ink); }
 html[data-chat-kit="scene"] .cr-room .xz-seal-b { background: var(--s-cap); box-shadow: var(--s-edge); color: var(--s-cap-ink); }
-html[data-chat-kit="scene"] .cr-room .xz-ln { background: linear-gradient(90deg, rgb(var(--s-t) / 0), rgb(var(--s-t) / .4)); }
+html[data-chat-kit="scene"] .cr-room .xz-seal-b small { color: var(--s-cap-ink2); }
+html[data-chat-kit="scene"] .cr-room .xz-ln { background: linear-gradient(90deg, rgb(var(--s-t) / 0), rgb(var(--s-t) / .4)); opacity: 1; }
 /* 思路、選項卡、搜尋卡 */
 html[data-chat-kit="scene"] .cr-room .xt-hd { min-height: 32px; border-radius: 16px; background: var(--s-dim) !important; box-shadow: var(--s-edge) !important; color: var(--s-ink) !important; font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room .xt-body { border-radius: 21px; background: var(--s-dim) !important; box-shadow: var(--s-edge) !important; color: var(--s-ink) !important; }

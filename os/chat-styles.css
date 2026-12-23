@@ -465,6 +465,8 @@ html .xm-peek p, html .xm-hit p { color: var(--c-ink); }
 html :is(.xm-note, .xm-wait, .xm-count, .xm-nlnote, .xm-hit em, .xm-sec em) { color: var(--c-ink-3); }
 html .xm-rl { color: var(--c-ink-2); }
 html .xm-rl.lose li::marker { color: var(--c-bad); }
+html .xm-tg small { color: var(--c-ink-3); }
+html .xm-tg[aria-checked="true"] i { background: var(--c-acc); }
 html .xm-tg i { background: var(--c-fill-3); }   /* 2026-12-17：關著的開關在淺色主題原本幾乎看不見（重置關係新加的開關預設是關的） */
 html .xm-reacts { background: var(--c-fill); box-shadow: none; }
 html .xm-reacts button[aria-pressed="true"] { background: var(--c-acc-soft) !important; box-shadow: inset 0 0 0 1.5px var(--c-acc); }

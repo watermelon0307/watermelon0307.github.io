@@ -140,6 +140,8 @@ jobs:
           node tools/check/group-memory.test.mjs
           # 記憶檔案：代稱、級別、字數、確認卡、旗標、紀錄與復原（tools/memfile-test/）
           node tools/memfile-test/memfile.test.mjs
+          # 封一章：提要帶多少、草稿、封檔／解開／回溯／清空／忘記／分支時章節有沒有跟著走（tools/chat-tidy-test/chapters.test.mjs）
+          node tools/chat-tidy-test/chapters.test.mjs
           node tools/check/group-turns.test.mjs
           node tools/check/group-voice.test.mjs
           # 群通話：話輪、導演設定、插話、掛斷卡（os/group-call.mjs）
@@ -193,6 +195,7 @@ jobs:
           node tools/check/memory-correction.e2e.mjs
           node tools/memfile-test/memfile.e2e.mjs
           node tools/memfile-test/memfile-edge.e2e.mjs
+          node tools/chat-tidy-test/chapters.e2e.mjs
           node tools/group-call-test/group-call.e2e.mjs
           node tools/check/feedback-sql.test.mjs
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs

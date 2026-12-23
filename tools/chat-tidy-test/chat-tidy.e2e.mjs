@@ -2,7 +2,7 @@
 /* 聊天整理 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
    用法：node tools/chat-tidy-test/chat-tidy.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置；CHAT_STYLE=排版代號 換一種聊天排版跑）
    做的事：本機伺服器 → 示範帳號進 App → 接上假模型（記下送給模型的內容）→ 建角色 → 聊天室裡：
-   內心獨白（折起來、點開、設定關掉）、封檔線（封了之後 AI 收不到線以上的話、移線、解除）、
+   內心獨白（折起來、點開、設定關掉）、封檔線（只封檔：AI 收不到線以上的話、移線、解除；封成一章在 chapters.e2e.mjs）、
    補記一則（接在某一則後面、選時間、不觸發回覆）、聊天日曆（每天幾則、點一天跳回去）、
    表情鍵盤的顏文字（八組預設、自己新增、長按刪除與還原）。
    測試架子（伺服器、假模型、開 App、建角色）跟 tools/chat-ops-test 是同一套。 */
@@ -251,10 +251,13 @@ async function run() {
   let labels = await mf.$$eval('.xm-sheet .xm-act span', (a) => a.map((x) => x.textContent));
   ok(labels.indexOf('封檔到這裡') > labels.indexOf('回溯到這裡') && labels.indexOf('後面補一則') > 0 && labels[labels.length - 1] === '刪除訊息', '長按選單多了「封檔到這裡」「後面補一則」（刪除還是最後一個）', labels);
   await shot(p, 'menu');
+  // 封成一章、寫提要在 chapters.e2e.mjs；這裡走「只封檔」
+  const onlySeal = async () => { await mf.click('.xm-sheet.in .xzc-opt[data-v="seal"]'); await mf.click('.xm-sheet.in [data-xm="ok"]'); };
   await act(mf, '封檔到這裡');
-  ok(/之後不會再讀到/.test(await sheetText(mf)) && /長期記憶不受影響/.test(await sheetText(mf)), '先問一次：說清楚封檔之後會怎樣');
+  await mf.waitForSelector('.xm-sheet.in .xzc-opt');
+  ok(/之後不會再讀到原文/.test(await sheetText(mf)) && /那段聊天記下的長期記憶\s*小雪 還想得起來/.test(await sheetText(mf)), '先問一次：說清楚封檔之後會怎樣，長期記憶還在不在由你決定', await sheetText(mf));
   await shot(p, 'seal-confirm');
-  await mf.click('.xm-sheet.in [data-xm="ok"]');
+  await onlySeal();
   await waitThread(mf, () => true, '');
   for (let i = 0; i < 30; i++) { f = await full(); if (f.some((m) => m.xk === 'seal')) break; await sleep(200); }
   const si = f.findIndex((m) => m.xk === 'seal'), wi = f.findIndex((m) => m.sid === water.sid), ci = f.findIndex((m) => m.text === '晚餐吃咖哩');
@@ -283,7 +286,8 @@ async function run() {
   labels = await mf.$$eval('.xm-sheet .xm-act span', (a) => a.map((x) => x.textContent));
   ok(labels.indexOf('封檔線移到這') >= 0, '已經有線：選單改成「封檔線移到這」', labels);
   await act(mf, '封檔線移到這');
-  await mf.click('.xm-sheet.in [data-xm="ok"]');
+  await mf.waitForSelector('.xm-sheet.in .xzc-opt');
+  await onlySeal();
   for (let i = 0; i < 30; i++) { f = await full(); if (f.filter((m) => m.xk === 'seal').length === 1 && f.findIndex((m) => m.xk === 'seal') > f.findIndex((m) => m.sid === rice.sid)) break; await sleep(200); }
   ok(f.filter((m) => m.xk === 'seal').length === 1 && f.findIndex((m) => m.xk === 'seal') === f.findIndex((m) => m.sid === rice.sid) + 1, '再封一次：線移過去，一段聊天只有一條', f.map((m) => m.xk || m.text.slice(0, 8)));
   ok(f.find((m) => m.xk === 'seal').seal.n === 5, '線上的則數跟著更新（5 則）', f.find((m) => m.xk === 'seal').seal);

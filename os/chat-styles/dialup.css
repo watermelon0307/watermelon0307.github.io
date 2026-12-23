@@ -212,6 +212,8 @@ html[data-chat-style="dialup"] .cs-on .cs-prof .av{width:64px;height:64px;margin
 html[data-chat-style="dialup"] .cs-pn b{font:20px/1.3 var(--c-title)}
 html[data-chat-style="dialup"] .cs-stat{min-height:34px;background:var(--cr-field);box-shadow:var(--d-dn);color:var(--c-ink);font:14px/1.3 var(--xf)}
 html[data-chat-style="dialup"] .cs-stin input{background:var(--cr-field);box-shadow:var(--d-dn);font:15px/1 var(--xf)}
+/* 抽屜裡最主要的那顆按鈕：灰底跟其他按鈕分不出來，用靛藍（夜裡琥珀） */
+html[data-chat-style="dialup"] .xm-btn.p{background:var(--c-acc)!important;color:var(--c-on-acc)!important}
 html[data-chat-style="dialup"] .cs-stin button{box-shadow:var(--d-up);font:14px/1 var(--xf)}
 html[data-chat-style="dialup"] .cs-seg{padding:2px;background:var(--c-solid);box-shadow:var(--d-dn)}
 html[data-chat-style="dialup"] .cs-seg .wk-cap{background:var(--c-surface)!important;box-shadow:var(--d-up)!important}
