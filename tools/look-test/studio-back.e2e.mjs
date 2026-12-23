@@ -47,7 +47,7 @@ try {
   /* 全部回到一開始：專屬設定留著，可以反悔 */
   await s.evaluate(() => WOS.instance().go('theme')); await sleep(300); await tap(s, '#sdpanel .card:has-text("午夜夢境")'); await tap(s, APPLY);
   await s.evaluate(() => { YWParts.set({ btn: 'pill' }); WOS.instance().reTok(); WOS.instance().go('more'); }); await sleep(400); const before = await all(s);
-  await tap(s, '.reset .gbtn'); assert.deepEqual(await all(s), before, '先問一次'); await tap(s, '.reset .pbtn', 800);
+  await tap(s, '.reset .gbtn'); assert.deepEqual(await all(s), before, '先問一次'); assert(await s.evaluate(() => document.querySelector('.reset .pbtn').getBoundingClientRect().bottom <= document.getElementById('sdnav').getBoundingClientRect().top), '確定的按鈕看得到，不用自己捲'); await tap(s, '.reset .pbtn', 800);
   a = await all(s); for (const k of ['warmth.theme', 'warmth.wallpaper', 'warmth.player', 'warmth.ui.parts']) assert.equal(a[k], null, k); assert(JSON.parse(a['warmth.os.skin']).who && !JSON.parse(a['warmth.os.skin']).chat);
   await tap(s, '.st-back', 800); a = await all(s); for (const k of ['warmth.theme', 'warmth.tokens', 'warmth.wallpaper', 'warmth.ui.parts']) assert.equal(a[k], before[k], k);
   ok('全部回到一開始：先問、各位 TA 的留著、可以反悔');

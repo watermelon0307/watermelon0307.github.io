@@ -284,10 +284,12 @@ html.wk-lite #sdroot :is(.zm, .zm-bg) { transition: none; }
 #sdroot #sd-parts [data-set] > small { min-height: 34px; min-height: 2lh; }
 /* 套用之後的退路、全部回到一開始、只改一位 */
 #sdroot .st-back { color: var(--wk-sel-ink); }
-#sdroot .reset .rs-a { flex: none; display: flex; gap: 6px; } #sdroot .reset .rs-a .mini { padding: 0 12px; }
+#sdroot .card.line.reset { flex-wrap: wrap; } #sdroot .card.line.reset > .rs-a { flex: 1 1 100%; display: flex; gap: 8px; } #sdroot .reset .rs-a .mini { flex: 1; }
 #sdroot .sh-go { position: relative; margin-left: auto; align-self: center; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 13px; font-weight: 600; color: var(--wk-sel-ink); background: var(--wk-acc-soft); } #sdroot .sh-go::after { content: ""; position: absolute; inset: -4px; }
 #sdroot .ppl { margin: 0 0 14px; } #sdroot .ppl p { margin: 0 2px 8px; font-size: 13px; line-height: 18px; color: var(--wk-ink-2); } #sdroot .ppl .chips.one { margin-bottom: 0; }
 #sdroot .ppl .chip { display: flex; align-items: center; gap: 7px; padding: 0 14px 0 6px !important; color: var(--wk-ink); }
 #sdroot .ppl-a { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; color: #FFFFFF; font: 600 12px/1 var(--wk-serif); }
 #sdroot .dk-ic { width: 100%; min-height: 44px; margin-top: 10px; border-radius: 14px; font-size: 13.5px; font-weight: 600; }
 #sdroot .dk-t { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--wk-line); }
+/* 沒有子頁列的時候：內容從把手下面開始捲，不從它底下穿過去 */
+#sdsheet > button:first-child + #sdtools + #sdpanel { margin-top: 7px; } #sdsheet > button:first-child + #sdtools + #sdpanel > .in > .sh-h:first-child { margin-top: 2px; }

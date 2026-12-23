@@ -684,7 +684,7 @@
       const k = {}, now = {}; this.SNAP.forEach((x) => { const v = this.get(x); if (v !== before[x]) { k[x] = before[x]; now[x] = this.sig(v); } });
       if (!Object.keys(k).length) return true;
       const put = (o) => this.set(PREV, JSON.stringify(o)), o = { v: 1, at: Date.now(), n: String(name || '').slice(0, 24), k, now };
-      if (put(o)) return true;
+      if (String(k['warmth.wallpaper'] || '').length < 9e5 && put(o)) return true;   // 太大的照片不重複存一份，免得把聊天要用的空間吃掉
       delete o.k['warmth.wallpaper']; o.noWall = true; this.set(PREV, null); return put(o);
     }
     sig(v) { v = String(v == null ? '' : v); let h = 5381; for (let i = 0; i < v.length; i++) h = (h * 33 ^ v.charCodeAt(i)) >>> 0; return v.length + ':' + h.toString(36); }
