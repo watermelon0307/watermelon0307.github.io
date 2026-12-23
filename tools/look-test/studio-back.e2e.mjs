@@ -26,7 +26,7 @@ try {
   /* 原本的樣子上只換氣泡：桌布、聊天室的底不動 */
   await s.evaluate(() => WOS.instance().go('bubble')); await sleep(400); await tap(s, '#sdpanel button:has-text("奶霜")'); await tap(s, APPLY);
   let a = await all(s); assert.equal(a['warmth.wallpaper'], null); assert.equal(JSON.parse(a['warmth.os.skin']).chat.active, false); assert(JSON.parse(a['warmth.chat.look']).bub.all.s);
-  assert.equal(await bar(s), '原本的樣子，改過一些'); await tap(s, '.st-back'); assert.deepEqual(await all(s), zero);
+  assert.equal(await bar(s), '已套用 · 原本的樣子改過'); await tap(s, '.st-back'); assert.deepEqual(await all(s), zero);
   ok('只換氣泡：桌布和聊天室的底照舊');
 
   /* 只改某一位，而且自己放的照片桌布要留著 */

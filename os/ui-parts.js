@@ -14,8 +14,8 @@
 
   /* 零件：[代號, 名字, 會換到的地方（一定是真的貼得到的，tools/look-test/parts.e2e.mjs 逐頁核對）, 款式] */
   var PARTS = [
-    ['btn', '按鈕', '設定、錢包與商店、日記、相簿、時鐘、信箱、筆記等的主要與次要按鈕', [['pill', '膠囊'], ['round', '圓角'], ['square', '方角'], ['candy', '立體糖果'], ['line', '描邊'], ['riso', '錯位印刷'], ['pixel', '像素'], ['satin', '緞面'], ['jelly', '果凍']]],
-    ['sw', '開關', '全部 App 的開關', [['candy', '糖果'], ['line', '線框'], ['slim', '細軌'], ['pixel', '像素'], ['riso', '印刷'], ['jelly', '果凍'], ['tick', '打勾']]],
+    ['btn', '按鈕', '設定、錢包與商店、日記、相簿、時鐘、筆記等的主要與次要按鈕', [['pill', '膠囊'], ['round', '圓角'], ['square', '方角'], ['candy', '立體糖果'], ['line', '描邊'], ['riso', '錯位印刷'], ['pixel', '像素'], ['satin', '緞面'], ['jelly', '果凍']]],
+    ['sw', '開關', '各 App 的開關（遊戲和 3D 場景除外）', [['candy', '糖果'], ['line', '線框'], ['slim', '細軌'], ['pixel', '像素'], ['riso', '印刷'], ['jelly', '果凍'], ['tick', '打勾']]],
     ['seg', '分段切換', '我的、商店、日記等「幾個選一個」的切換', [['solid', '實心'], ['under', '底線'], ['line', '線框'], ['candy', '糖果'], ['pixel', '像素'], ['paper', '紙標籤'], ['riso', '印刷']]],
     ['range', '滑桿與進度', '設定、日記、音樂等的滑桿和進度條', [['fine', '細線'], ['bar', '粗條'], ['candy', '糖果'], ['pixel', '像素'], ['riso', '斜紋'], ['jelly', '玻璃珠']]],
     ['inp', '輸入與搜尋', '聊天列表、設定的搜尋列，和各 App 的輸入框', [['line', '外框'], ['under', '底線'], ['pill', '膠囊'], ['paper', '信紙'], ['pixel', '像素'], ['jelly', '果凍'], ['riso', '印刷']]],
@@ -106,7 +106,7 @@
   function pick(kind, sel, put) {
     var list; try { list = D.querySelectorAll(sel); } catch (e) { return; }
     Array.prototype.forEach.call(list, function (e) {
-      if (skip(e)) return;
+      if (skip(e) || ((kind === 'btn' || kind === 'ghost') && e.closest('nav'))) return;   // 底部那一排裡的按鈕照那一排的樣子
       var b;
       if (kind === 'sw') { var k = trackOf(e); if (k) put(k, 'sw', { h: k.offsetHeight || 32 }); return; }
       if (kind === 'range') { if (/gradient/.test(getComputedStyle(e).getPropertyValue('--trk'))) return; put(e, 'range', { v: ratio(e) }); return; }   // 挑顏色的滑桿：軌道就是內容

@@ -12,14 +12,17 @@ const snap = (f) => f.evaluate(() => [...document.querySelectorAll('body *')].fi
 const trace = (f) => f.evaluate(() => ({ css: !!document.getElementById('ywp-css'), js: !!document.getElementById('ywp-js'), api: !!window.YWParts, tags: document.querySelectorAll('[data-ywp]').length, html: [...document.documentElement.attributes].filter((a) => /^data-ywp/.test(a.name)).map((a) => a.name), rad: document.documentElement.style.getPropertyValue('--wk-r') }));
 const put = (v) => r.page.evaluate(([k, v]) => { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); const all = [window]; for (const f of document.querySelectorAll('iframe')) try { all.push(f.contentWindow); } catch { /* 略過 */ } for (const w of all) try { w.dispatchEvent(new w.StorageEvent('storage', { key: k, newValue: v, storageArea: w.localStorage })); } catch { /* 略過 */ } }, [KEY, v && JSON.stringify({ v: 1, ...v })]);
 const settle = async (f) => { await sleep(700); await f.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => 0))).then(() => 1)).catch(() => 0); };
-const contrast = (f, kind) => f.evaluate((kind) => {
-  const rgb = (s) => [...String(s).matchAll(/rgba?\(([^)]+)\)/g)].map((m) => m[1].split(/[ ,/]+/).map(Number)).filter((c) => c.length < 4 || c[3] > 0.9);
-  const L = (c) => { const [a, b, d] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return a * 0.2126 + b * 0.7152 + d * 0.0722; };
-  return [...document.querySelectorAll('[data-ywp~="' + kind + '"]')].filter((e) => e.offsetWidth && e.textContent.trim() && !e.disabled && !e.closest('[data-ywp-warn]')).slice(0, 8).map((e) => {
-    const c = getComputedStyle(e), ink = rgb(c.color)[0]; let bgs = rgb(c.backgroundColor); if (!bgs.length) bgs = rgb(c.backgroundImage); for (let p = e.parentElement; !bgs.length && p; p = p.parentElement) bgs = rgb(getComputedStyle(p).backgroundColor);
-    if (!ink || !bgs.length) return null; const a = L(ink); return { t: e.textContent.trim().slice(0, 8), r: Math.min(...bgs.map((b) => { const y = L(b); return (Math.max(a, y) + 0.05) / (Math.min(a, y) + 0.05); })) };
-  }).filter(Boolean);
-}, kind);
+// 顏色一律用畫布算成 0–255（color-mix 算出來是 color(srgb …)，只認 rgb() 會漏看）；半透明的疊在底色上再比
+const COLOR = () => {
+  if (window.__cr) return; const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), memo = {};
+  const one = (v) => memo[v] || (memo[v] = (x.clearRect(0, 0, 1, 1), x.fillStyle = '#000', x.fillStyle = v, x.fillRect(0, 0, 1, 1), ((d) => [d[0], d[1], d[2], d[3] / 255])([...x.getImageData(0, 0, 1, 1).data])));
+  const all = (v) => (String(v).match(/(?:rgba?|color|oklab|oklch|hsla?)\([^()]*\)|#[0-9a-f]{3,8}\b/gi) || []).map(one);
+  const over = (c, u) => c.slice(0, 3).map((v, i) => v * c[3] + u[i] * (1 - c[3])), L = (c) => { const [a, b, d] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return a * 0.2126 + b * 0.7152 + d * 0.0722; };
+  // 一個元素的底色（可能好幾個：漸層的每一站）：不透明的才算底，不夠就往外找
+  const under = (e) => { for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p), base = one(c.backgroundColor), img = c.backgroundImage.includes('url(') ? [] : all(c.backgroundImage); if (base[3] > 0.9) return [base.slice(0, 3)].concat(img.filter((g) => g[3] > 0.5).map((g) => over(g, base))); const s = img.filter((g) => g[3] > 0.9); if (s.length) return s.map((g) => g.slice(0, 3)); } return [[255, 255, 255]]; };
+  window.__cr = { under, one, all, ratio: (ink, bgs) => Math.min(...bgs.map((b) => { const a = L(over(one(ink), b)), y = L(b); return (Math.max(a, y) + 0.05) / (Math.min(a, y) + 0.05); })) };
+};
+const contrast = async (f, kind) => { await f.evaluate(COLOR); return f.evaluate((kind) => [...document.querySelectorAll('[data-ywp~="' + kind + '"]')].filter((e) => e.offsetWidth && e.textContent.trim() && !e.disabled && !e.closest('[data-ywp-warn]')).slice(0, 8).map((e) => ({ t: e.textContent.trim().slice(0, 8), r: __cr.ratio(getComputedStyle(e).color, __cr.under(e)) })), kind); };
 try {
   /* ---- 沒選過：不載入、沒有任何記號 ---- */
   const base = {}, frames = {};
@@ -67,6 +70,26 @@ try {
   }
   if (sets.length > 3) for (const p of APPS) assert(looks[p].size >= sets.length - 1, p + '：每一組看起來都不一樣（' + looks[p].size + '／' + sets.length + '）');
   ok(sets.length + ' 組 × 3 個 App × 日夜：樣式真的換了、不撐壞版面，按鈕字對比最低 ' + low.toFixed(2));
+
+  /* ---- 底部分頁列：選中的那一格也要看得清楚（相簿是深色頁、時鐘和聊天是滑動膠囊） ---- */
+  let tl = 99; const TABS = ['Main.dc.html', 'Album.html', 'Clock.dc.html', 'Pay.html', 'Me.dc.html'];
+  for (const night of [false, true]) {
+    await s.evaluate((t) => WOS.instance().pickTone(t), night ? 'night' : 'mist'); await sleep(400);
+    for (const p of TABS) {
+      const f = await r.nav(p, 1200);
+      for (const x of sets) {
+        await put(x.p); await settle(f);
+        await f.evaluate(COLOR); const got = await f.evaluate(() => [...document.querySelectorAll('[data-ywp~="tab"]')].filter((n) => n.offsetWidth).flatMap((n) => {
+          const on = [...n.querySelectorAll('button, a')].find((b) => b.matches('.on, .active, .wk-cap-cur, [aria-selected="true"], [aria-current="page"]')); if (!on) return [];
+          // 細線、小圓點的樣子（no-repeat）不在字下面，底就是整排的底
+          const pad = n.querySelector(':scope > :is(.wk-cap, .ind)') || on, thin = /no-repeat/.test(getComputedStyle(pad).backgroundRepeat) && getComputedStyle(pad).backgroundSize !== 'auto', bg = __cr.under(thin ? n : pad);
+          return [...on.querySelectorAll('span, small, b')].concat(on).filter((e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim())).map((e) => ({ t: e.textContent.trim(), r: __cr.ratio(getComputedStyle(e).color, bg) }));
+        }));
+        assert(got.length, p + '「' + x.n + '」找得到選中的那一格'); for (const c of got) { tl = Math.min(tl, c.r); assert(c.r >= 4.5, `${night ? '夜' : '日'} ${p}「${x.n}」分頁「${c.t}」對比 ${c.r.toFixed(2)}`); }
+      }
+    }
+  }
+  ok('五個 App 的底部分頁列：選中的字日夜都看得清楚，最低 ' + tl.toFixed(2));
 
   /* ---- 卡片圓角：跟著色調算，拿掉就沒有 ---- */
   await s.evaluate(() => WOS.instance().pickTone('mist')); await sleep(400); await put({ rad: 50 }); let f = frames[APPS[0]] = await r.nav(APPS[0], 700); await settle(f);

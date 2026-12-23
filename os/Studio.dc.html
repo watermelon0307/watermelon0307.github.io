@@ -2040,7 +2040,7 @@ class Component extends DCLogic {
     const dr = s.holdTok ? { s: 'hold', txt: '這是套用中的樣子' }
       : toolK ? { s: toolSt.dirty ? 'pend' : 'ok', txt: toolSt.dirty ? tl0 + '改了，還沒套用' : tl0 + '都套用好了' }
       : pend ? { s: 'pend', txt: pendTxt + '還沒套用' }
-      : { s: 'ok', txt: tp === this.BASE ? (nOwn || t.parts || Object.keys(t.binds || {}).length ? '原本的樣子，改過一些' : '現在是原本的樣子') : '已套用「' + tp.n + '」' + (nOwn ? '改過的版本' : '') };
+      : { s: 'ok', txt: tp === this.BASE ? (nOwn ? '已套用 · 原本的樣子改過' : Object.keys(t.binds || {}).length ? '已套用 · 有幾位 TA 是專屬的' : t.parts ? '已套用 · 只換了元件' : '現在是原本的樣子') : '已套用「' + tp.n + '」' + (nOwn ? '改過的版本' : '') };
     dr.back = dr.s === 'ok' && !toolK && !!s.prevOn; dr.goBack = () => this.goPrev();
     Object.assign(dr, { pend: (pend || !!s.holdTok) && !toolK, can: String(toolK ? !!toolSt.dirty : pend), low: pend && r1 < 4.5 && !toolK, goLow: () => { this.go('color'); this.setState({ fine: Object.assign({}, this.state.fine, { color: true }) }); }, drop: () => this.dropDraft(),
       hold: (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ } this.hold(); }, free: () => this.free(), holdKey: (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); this.hold(); } } });
