@@ -1,0 +1,34 @@
+// 心情的資料。和健康模組共用同一種紀錄，所以私密的規則也一樣。
+import { store } from '../../core/store.mjs';
+import { settings } from '../../core/settings.mjs';
+import { addDays, at, dateOf, nowISO, timeOf, toISO, today } from '../../core/time.mjs';
+
+export const LEVELS = [{ v: 1, name: '很低落', tone: 'taro' }, { v: 2, name: '不太好', tone: 'sea' }, { v: 3, name: '普通', tone: 'gray' }, { v: 4, name: '不錯', tone: 'matcha' }, { v: 5, name: '很好', tone: 'cheese' }];
+export const levelOf = (v) => LEVELS[Math.min(5, Math.max(1, Math.round(v || 3))) - 1];
+export const WHY = ['睡眠', '身體', '學校', '工作', '家人', '朋友', '感情', '錢', '天氣', '獨處', '說不上來'];
+export const allMoods = () => store.all('health').filter((o) => o.type === 'mood' && o.date).sort((a, b) => (a.at || a.date).localeCompare(b.at || b.date));
+export function addMood(value, { date = today(), note = '', why = [] } = {}) {
+  if (!(value >= 1 && value <= 5)) throw new Error('心情是 1 到 5'); if (date > today()) throw new Error('這一天還沒到');
+  return store.create('health', { type: 'mood', title: '', value: Math.round(value), date, at: date === today() ? nowISO() : toISO(at(date, '21:00')), note, why }, { label: '記心情' });
+}
+/** 日期 → 那天的紀錄（依時間）；一天記好幾次時，格子的顏色用最後一次 */
+export function byDay(list) { const m = new Map(); for (const o of list) { if (!m.has(o.date)) m.set(o.date, []); m.get(o.date).push(o); } return m; }
+/** 最近連續幾天都在「不太好」以下（今天還沒記就從昨天看） */
+export function lowDays(list, T = today()) {
+  const days = byDay(list); let d = days.has(T) ? T : addDays(T, -1), n = 0;
+  while (days.has(d) && Math.max(...days.get(d).map((o) => o.value)) <= 2) { n++; d = addDays(d, -1); } return n;
+}
+// 連續三天低落才問一次；按過「先不用」就安靜七天
+export const shouldAsk = (list, T = today()) => lowDays(list, T) >= 3 && (settings.peek('mood.quiet', '') || '') <= T;
+export const stayQuiet = () => settings.set('mood.quiet', addDays(today(), 7));
+export const HOTLINE = { id: 'tw-1925', name: '安心專線', tel: '1925', note: '24 小時，免付費' };
+export const contacts = () => settings.get('mood.contacts', [HOTLINE]);
+export const timeText = (o) => (o.at && dateOf(o.at) === o.date ? timeOf(o.at) : '');
+
+export function fromTool({ value, note = '' }) { const o = addMood(value, { note: String(note).slice(0, 500) }); return { message: '記下來了', open: '#/mood', undo: () => store.remove(o.id, { undo: false }) }; }
+const WORDS = [[1, /很低落|超難過|很難過|崩潰|撐不住|非常糟|很糟/], [2, /不太好|不好|低落|難過|煩|累|沮喪|焦慮|生氣|悶|糟/], [5, /很好|超開心|很開心|超好|非常開心|太棒/], [4, /不錯|開心|還好好|愉快|輕鬆|平靜/], [3, /普通|還好|一般|沒什麼/]];
+export function matchMood(text) {
+  const m = /^(?:請|幫我)?(?:記(?:一下|錄)?|今天|現在)*(?:的)?心情[：:是]?\s*(.+)$/.exec(text.trim()); if (!m || /(怎麼樣|如何|多少|紀錄|\?|？|嗎)/.test(m[1])) return null;
+  const n = /^[1-5](?=$|[\s，,分])/.exec(m[1]), hit = WORDS.find(([, re]) => re.test(m[1])), value = n ? +n[0] : hit?.[0]; if (!value) return null;
+  const note = m[1].replace(/^[1-5]分?[\s，,]*/, '').trim(); return { args: { value, ...(note.length > 4 && { note }) }, score: 0.93 };
+}

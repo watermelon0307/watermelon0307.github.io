@@ -13,7 +13,7 @@ const solarIn = (year, date) => (date.slice(5) === '02-29' && !isLeapYear(year) 
 // 從 from 這天起（含），下一次是哪天
 export function nextDate(c, from) {
   if (c.mode !== 'yearly') return c.date;
-  if (c.festival) return nextFestival(c.festival, from)?.date || nextFestival(c.festival, from) || c.date;
+  if (c.festival) return nextFestival(c.festival, from) || c.date;
   if (c.lunar) { const y = toLunar(from)?.year ?? yearOf(from); for (let i = y - 1; i <= y + 2; i++) { const d = lunarIn(i, c.lunar); if (d && d >= from) return d; } return c.date; }
   const d = solarIn(yearOf(from), c.date); return d >= from ? d : solarIn(yearOf(from) + 1, c.date);
 }

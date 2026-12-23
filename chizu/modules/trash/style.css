@@ -1,0 +1,7 @@
+/* 垃圾桶 */
+.tr-rule { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 12px; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); }
+.tr-find { display: grid; gap: 12px; margin-bottom: 4px; } .tr-find .cz-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--px) * -1); padding-inline: var(--px); } .tr-find .cz-chips::-webkit-scrollbar { display: none; } .tr-find .cz-chip { flex: none; }
+.tr-day { margin-top: 20px; } .tr-day > h2 { margin: 0 0 4px; font: var(--w-m) var(--fs-s)/1.6 var(--f-ui); color: var(--ink-3); } .tr-day > .cz-list { margin-inline: -12px; }
+.tr-row .is-soon { color: var(--warn); } .tr-row .cz-ck { margin-right: 2px; }
+.tr-foot { display: flex; align-items: center; gap: 8px; width: 100%; } .tr-foot > span { flex: 1; min-width: 0; font-size: var(--fs-s); color: var(--ink-2); }
+.tr-peek { display: grid; gap: 16px; } .tr-peek > footer { display: grid; gap: 4px; }

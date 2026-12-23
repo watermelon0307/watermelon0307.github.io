@@ -7,7 +7,7 @@ import { titleOf, kindInfo } from '../../../core/registry.mjs';
 import { today, addDays, weekday, startOfWeek, WEEK, toDate, dateOf, hasTime, mins } from '../../../core/time.mjs';
 import { nlContext } from '../../../ai/rules.mjs';
 import { extractEvents } from '../../../text/index.mjs';
-import { blankForm, fromDraft, fromEvent, readText, put } from './draft.mjs';
+import { blankForm, fromDraft, readText, put, fromEvent } from './draft.mjs';
 import { localTime } from './words.mjs';
 
 const oops = (message, more) => Object.assign(new Error(message), more);

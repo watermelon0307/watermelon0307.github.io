@@ -14,6 +14,7 @@ for (const [id, a] of Object.entries(APPS)) {
   let s = swap(index, '<html lang="zh-Hant-TW">', `<html lang="zh-Hant-TW" data-solo="${id}">`);
   s = swap(s, 'src="../yw-idn.js"', 'src="../../yw-idn.js"');
   for (const d of ['src="shell/', 'href="fonts/', 'href="css/', 'href="icons/sprite.svg']) s = swap(s, d, d.replace('="', '="../'));
+  s = s.replace(/(<link rel="modulepreload" href=")(?![./])/g, '$1../');                  // 先下載的清單也要往上一層找
   s = swap(s, '<title>芝芝</title>', `<title>${a.title}</title>`); s = swap(s, 'apple-mobile-web-app-title" content="芝芝"', `apple-mobile-web-app-title" content="${a.title}"`);
   s = s.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${a.desc}">`).replace(/<link rel="icon" [^\n]*/, `<link rel="icon" href="${id}-192.png" sizes="192x192">`);
   s = swap(s, 'href="manifest.webmanifest"', `href="${id}.webmanifest"`); s = swap(s, 'href="icons/apple-touch-180.png"', `href="${id}-apple-180.png"`);

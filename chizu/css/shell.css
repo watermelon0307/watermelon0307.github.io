@@ -83,3 +83,7 @@
 .sh-cap-as { display: flex; flex-wrap: wrap; gap: 6px; } .sh-cap-as > button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-b); font-size: .875rem; line-height: 1; color: var(--ink-2); --ic: 16px; transition: background-color var(--t-fast), border-color var(--t-fast); } .sh-cap-as > button.is-on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink); font-weight: var(--w-m); } @media (hover: hover) { .sh-cap-as > button:not(.is-on):hover { background: var(--fill); } }
 .sh-cap > footer { display: flex; align-items: center; gap: 2px; margin: 0 -4px; } .is-live { color: var(--bad) !important; } .is-live .ic { animation: sh-live 1.1s var(--ease) infinite alternate; } @keyframes sh-live { to { transform: scale(1.14); } }
 @media (max-width: 420px) { .sh-cap > footer .cz-ib { --s: 40px; } }
+
+/* 上鎖（modules/settings/lock.mjs）：鎖以外的東西看不到、點不到、Tab 也到不了；鎖的畫面一直沒出來時至少有一句話 */
+html[data-locked] body * { visibility: hidden !important; } html[data-locked] .lk, html[data-locked] .lk * { visibility: visible !important; }
+html[data-locked] body::after { content: "芝芝上鎖了。如果一直停在這裡，重新整理一次。"; position: fixed; inset: auto 24px 48%; text-align: center; color: var(--ink-3); opacity: 0; animation: sh-locked .3s 6s forwards; } @keyframes sh-locked { to { opacity: 1; } }

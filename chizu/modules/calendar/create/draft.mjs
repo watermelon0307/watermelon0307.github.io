@@ -11,14 +11,14 @@ import { settings } from '../../../core/settings.mjs';
 import { snapshot } from '../../../core/versions.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { calTz, editEvent, occurrences } from '../../../core/agenda.mjs';
-import { today, addDays, diffDays, diffMinutes, weekday, startOfWeek, mins, minsToTime, nowISO, hm } from '../../../core/time.mjs';
+import { today, addDays, diffDays, weekday, startOfWeek, mins, minsToTime, hm } from '../../../core/time.mjs';
 import { toast } from '../../../core/ui/overlay.mjs';
 import { nlContext } from '../../../ai/rules.mjs';
 import { parseSchedule } from '../../../nl/index.mjs';
 import { zonedToISO } from '../../../cal/tz.mjs';
 import { expandAll, alignStart } from '../../../cal/recur.mjs';
 import { festivals } from '../../../cal/lunar.mjs';
-import { localDay, localTime, sayDay, sayWhen, sayRepeat, md, weekName } from './words.mjs';
+import { localDay, localTime, sayWhen, sayRepeat } from './words.mjs';
 
 export const CATS = [
   { v: 'study', label: '學習', icon: 'book-open' }, { v: 'work', label: '工作', icon: 'briefcase' }, { v: 'life', label: '生活', icon: 'coffee' },
@@ -154,4 +154,3 @@ export async function saveEdit(o, form, { scope } = {}) {
 }
 // 同一天已經有同名的：多半是重複加入
 export const twinOf = (f) => (f.date ? occurrences(f.date).find((o) => o.event.title?.trim() === f.title.trim() && (f.allDay || !f.start || localTime(o.startAt) === f.start || o.allDay))?.event || null : null);
-export { sayDay, md, weekName, nowISO, diffMinutes };

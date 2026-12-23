@@ -1,7 +1,6 @@
 // 新增日程的面板。「一句話」和「完整」是同一張，切換時填過的都帶著；沒建立就關掉的先留著，可以回來繼續填。
 import { html, signal, useState, useRef, useMemo, useLayoutEffect } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { today } from '../../../core/time.mjs';
 import { Icon, IconBtn, Btn, Seg, sheet, toast, menu, prompt, useDebounced, useFileDrop } from '../../../core/ui.mjs';
 import { aiReady } from '../../../ai/providers.mjs';
 import { blankForm, readText, put, problems, createForms, saveEdit, fromEvent, changesOf } from './draft.mjs';
@@ -79,4 +78,3 @@ function Editor({ o, close }) {
   const save = async () => { const bad = problems(f); if (bad.length) { setE(bad); setTimeout(() => box.current?.querySelector('.cz-field.is-bad input, .cz-field.is-bad .cz-sel')?.focus(), 30); return; } setBusy(true); try { const r = await saveEdit(o, finish(f)); if (r) close(r); } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setBusy(false); } };
   return html`<div class="cm-panel" ref=${box} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } }}><${FullForm} form=${f} set=${set} errors=${errors} exclude=${o.event.recurrence ? o.event.id : o.key} edit /><footer class="cm-foot"><${Btn} kind="primary" size="l" block busy=${busy} disabled=${!dirty} onClick=${save}>${dirty ? '存好' : '還沒有改動'}</${Btn}></footer></div>`;
 }
-export { today };

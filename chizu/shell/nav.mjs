@@ -30,7 +30,7 @@ const badgeOf = (id) => { const f = modules.get(id)?.badge; try { return f ? f()
 
 // 側欄最下面：帳號、外觀、設定（工作室的側欄也用這一塊）
 export const NavFoot = ({ full, u = me.value }) => html`<footer class="sh-foot">${update.value && html`<button type="button" class="sh-new" onClick=${() => update.value()}><${Icon} n="arrow-clockwise" />${full && html`<span>有新版本，按這裡更新</span>`}</button>`}
-      <button type="button" class="sh-me" onClick=${(e) => accountMenu(e)}><${Avatar} name=${u.name || '我'} size=${28} />${full && html`<span><b>${u.signedIn ? u.name || '餘溫帳號' : '尚未登入'}</b><${SaveLine} /></span>`}</button><${IconBtn} n="palette" label="切換外觀" onClick=${openLook} />${full && html`<${IconBtn} n="settings" label="設定" onClick=${() => go('#/settings')} />`}</footer>`;
+      <button type="button" class="sh-me" onClick=${(e) => accountMenu(e)}><${Avatar} name=${settings.get('me.name') || u.name || '我'} src=${settings.get('me.avatar')} size=${28} />${full && html`<span><b>${settings.get('me.name') || (u.signedIn ? u.name || '餘溫帳號' : '尚未登入')}</b><${SaveLine} /></span>`}</button><${IconBtn} n="palette" label="切換外觀" onClick=${openLook} />${full && html`<${IconBtn} n="settings" label="設定" onClick=${() => go('#/settings')} />`}</footer>`;
 export function Sidebar() {
   regSig.value; const full = navFull.value, list = pins(), sort = useRef(); useSort(sort, { onSort: ({ id, index }) => settings.set('nav.pins', [...moveIn(pins(), id, index), ...settings.peek('nav.pins', PINS).filter((i) => !pins().includes(i))]) });
   const open = settings.get('nav.groups', []), groups = GROUPS.map(([g, name]) => [g, name, moduleList().filter((m) => m.group === g && isOn(m.id) && !isPinned(m.id) && !m.noNav)]).filter(([, , l]) => l.length);

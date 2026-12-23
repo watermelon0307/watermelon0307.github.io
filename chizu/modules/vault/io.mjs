@@ -28,4 +28,4 @@ export async function restoreVault(text, by) {
 }
 export const fileName = (ext) => `芝芝密碼箱-${today()}.${ext}`;
 export const plainCsv = () => writeCsv(safe.live.peek());
-export const plainJson = () => JSON.stringify({ format: 'chizu-vault-plain', at: nowISO(), items: safe.live.peek().map(({ photos, ...it }) => it) }, null, 2);
+export const plainJson = () => JSON.stringify({ format: 'chizu-vault-plain', at: nowISO(), items: safe.live.peek().map(({ photos, files, ...it }) => it) }, null, 2);

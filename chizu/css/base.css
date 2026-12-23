@@ -27,6 +27,8 @@ html[data-font=one] { --w-t: 400; --w-m: 400; font-synthesis: style; }
 ::selection { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .cz-old { display: none; max-width: 30em; margin: 30vh auto 0; padding: 0 24px; text-align: center; }
 html[data-old] .cz-old { display: block; } html[data-old] #app { display: none; }
+/* 開得比較久（1.8 秒以上）才說一聲，畫面一出來就收起來 */
+.cz-wait { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; visibility: hidden; opacity: .7; animation: cz-wait .01s 1.8s forwards; } html.is-up .cz-wait, html[data-old] .cz-wait { display: none; } @keyframes cz-wait { to { visibility: visible; } }
 
 /* 捲動：手機用系統的，桌面細一點 */
 .cz-scroll, .cz-pb, .cz-sheet-b { overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

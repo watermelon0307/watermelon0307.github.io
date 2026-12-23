@@ -7,7 +7,7 @@ import { permission } from '../../core/notify.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Page, Duo, Search, Row, List, Avatar, Empty, Skeleton, Btn } from '../../core/ui.mjs';
 import { lookName } from '../../core/ui/look.mjs';
-import { sections, findSettings, bandOf, hashOf } from './sections.mjs';
+import { sections, findSettings, bandOf, hashOf, atOf } from './sections.mjs';
 import { lockCfg } from './lock.mjs';
 
 // 手機清單右邊的一句話：不用點進去就知道現在是什麼
@@ -24,8 +24,8 @@ function Listing({ cur, phone, go }) {
     const mine = s.id === 'account' ? { lead: html`<${Avatar} name=${name || '我'} src=${settings.get('me.avatar')} size=${phone ? 44 : 32} />`, title: name || s.title, sub: phone ? (u.signedIn ? '餘溫帳號已登入' : '這台裝置上的芝芝') : undefined } : { icon: s.icon, title: s.title };
     return html`${head && html`<h2 key=${'h' + head}>${head}</h2>`}<${Row} key=${s.id} ...${mine} on=${!phone && s.id === cur} meta=${phone ? NOW[s.id]?.() : undefined} onClick=${() => open(s.id)} />`;
   };
-  return html`<${Page} title="設定" class="st-side"><${Search} value=${q} onInput=${setQ} placeholder="找一項設定" onEnter=${() => hits[0] && open(hits[0].s.id, hits[0].item?.id)} />
-    ${q.trim() ? (hits.length ? html`<${List} class="st-nav">${hits.map((h) => html`<${Row} key=${h.s.id + (h.item?.title || '')} icon=${h.s.icon} title=${h.title} sub=${h.item ? h.s.title : undefined} onClick=${() => open(h.s.id, h.item && (h.item.id === 'x' ? h.item.title : h.item.id))} />`)}</${List}>` : html`<${Empty} small icon="magnifying-glass" title=${`沒有「${q.trim()}」這項設定`} text="換個說法，或到各個功能自己的頁面找。" />`) : html`<nav class="cz-list st-nav" aria-label="設定的分類">${all.map(row)}</nav>`}
+  return html`<${Page} title="設定" class="st-side"><${Search} value=${q} onInput=${setQ} placeholder="找一項設定" onEnter=${() => hits[0] && open(hits[0].s.id, atOf(hits[0].item))} />
+    ${q.trim() ? (hits.length ? html`<${List} class="st-nav">${hits.map((h) => html`<${Row} key=${h.s.id + (h.item?.title || '')} icon=${h.s.icon} title=${h.title} sub=${h.item ? h.s.title : undefined} onClick=${() => open(h.s.id, atOf(h.item))} />`)}</${List}>` : html`<${Empty} small icon="magnifying-glass" title=${`沒有「${q.trim()}」這項設定`} text="換個說法，或到各個功能自己的頁面找。" />`) : html`<nav class="cz-list st-nav" aria-label="設定的分類">${all.map(row)}</nav>`}
   </${Page}>`;
 }
 

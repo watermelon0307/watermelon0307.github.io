@@ -149,7 +149,7 @@ function fill(t, w, b) {
   const a = b.root.answers;
   if (t.type === 'rss' && !t.url && !(t.url = a.url || '')) b.ask(Q_URL);
   if (t.type === 'github' && !t.repo && !(t.repo = a.repo || '')) b.ask(Q_REPO);
-  if (t.type === 'mail' && !t.connection) { const box = (b.ctx.connections || []).filter((c) => c.mail); t.connection = a.mailbox || (box.length === 1 ? box[0].id : ''); if (!t.connection && box.length) b.ask({ id: 'mailbox', text: '要看哪個信箱？', options: box.map((c, i) => ({ label: c.name, value: c.id, best: !i })) }); else if (!t.connection) b.note('還沒連上信箱，到「應用連接」連好之後，在觸發器選它。'); }
+  if (t.type === 'mail' && !t.connection) { const box = (b.ctx.connections || []).filter((c) => c.mail); t.connection = a.mailbox || (box.length === 1 ? box[0].id : ''); if (!t.connection && box.length) b.ask({ id: 'mailbox', text: '要看哪個信箱？', options: box.map((c, i) => ({ label: c.name, value: c.id, best: !i })) }); else if (!t.connection) b.note('還沒連上信箱。按「連接信箱」就可以連，連好會自動選上。'); }
   if (t.type === 'github' && !t.connection) t.connection = (b.ctx.connections || []).find((c) => c.service === 'github')?.id || '';
   if (t.type === 'location' && !t.lat) { t.place = w.place || t.place || ''; const [lat, lng] = String(a.spot || '').split(',').map(Number); if (Number.isFinite(lat) && Number.isFinite(lng) && a.spot) Object.assign(t, { lat, lng, radius: t.radius || 200 }); else b.ask({ id: 'spot', text: `「${t.place || '那個地方'}」在哪裡？`, input: 'spot', options: [] }); }
   return t;

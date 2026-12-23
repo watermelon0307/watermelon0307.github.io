@@ -28,6 +28,7 @@ const plannedDay = (t) => (t.plannedAt ? dateOf(t.plannedAt) : null);
 export const dayOf = (t) => plannedDay(t) || t.start || t.due || null;
 // 還沒整理：沒有日期、沒有專案，也還沒逐條想過（釐清過、決定「有空就做」的不再算）
 export const isLoose = (t) => isOpen(t) && !dayOf(t) && !t.projectId && !t.parentId && !t.someday && !isWaiting(t) && !t.clarifiedAt;
+export const projectName = (t) => { const p = t.projectId && store.peek(t.projectId); return p && !p.deletedAt ? titleOf(p) : ''; };
 export const personName = (v) => (v ? titleOf(store.get(v)) && store.get(v) ? titleOf(store.get(v)) : String(v) : '');
 export const kidsMap = () => { const m = new Map(); for (const t of store.all('task')) if (t.parentId) (m.get(t.parentId) || m.set(t.parentId, []).get(t.parentId)).push(t); return m; };
 // 檢查清單、子任務合起來算；都沒有時看小步驟
@@ -116,17 +117,18 @@ export function groupsOf(key, { text, sort = sorter() } = {}) {
 }
 
 // ---------- 說法 ----------
+const spaced = (a, b) => (/\d$/.test(a) && b[0] !== ' ' ? `${a} ${b}` : a + b);                         // 2027/1/4 到期
 export function dueText(t, now = new Date()) {
   const T = ymd(now);
   if (t.due) {
     const n = diffDays(T, t.due), at = t.dueTime ? ' ' + t.dueTime : '';
-    if (!isOpen(t)) return { text: `${fmtRelDay(t.due)}到期` };
+    if (!isOpen(t)) return { text: spaced(fmtRelDay(t.due), '到期') };
     if (n < 0) return { text: n === -1 ? '昨天到期' : n === -2 ? '前天到期' : n > -31 ? `${-n} 天前到期` : `${fmtShort(t.due)} 到期`, tone: 'late' };
     if (n === 0) return at ? { text: hm(now) > t.dueTime ? `今天${at} 到期` : `今天${at} 前`, tone: hm(now) > t.dueTime ? 'late' : 'now' } : { text: '今天到期', tone: 'now' };
-    return { text: `${fmtRelDay(t.due)}${at ? at + ' 前' : '到期'}`.replace(/^(\d)/, ' $1').trim(), tone: n === 1 ? 'soon' : '' };
+    return { text: spaced(fmtRelDay(t.due), at ? at + ' 前' : '到期'), tone: n === 1 ? 'soon' : '' };
   }
   const d = plannedDay(t) || t.start; if (!d) return null;
-  return d === T ? { text: '今天做', quiet: true } : d < T ? { text: `原本排 ${fmtRelDay(d)}`, quiet: true } : { text: `${fmtRelDay(d)}做` };
+  return d === T ? { text: '今天做', quiet: true } : d < T ? { text: `原本排${fmtRelDay(d)}`, quiet: true } : { text: spaced(fmtRelDay(d), '做') };
 }
 export function planText(t) { if (!t.plannedAt) return ''; const d = dateOf(t.plannedAt); return `${d === today() ? '' : fmtRelDay(d) + ' '}${timeOf(t.plannedAt)}${t.estimate ? '–' + timeOf(addMinutes(t.plannedAt, t.estimate)) : ' 開始'}`; }
 export const shortMin = (m) => (m < 60 ? `${Math.round(m)} 分` : m % 60 ? `${Math.floor(m / 60)} 小時 ${Math.round(m % 60)} 分` : `${m / 60} 小時`);

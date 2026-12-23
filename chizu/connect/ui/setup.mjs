@@ -1,7 +1,7 @@
 // 連接一個服務：一頁做完。去哪裡拿金鑰 → 貼在哪 → 給哪些權限 → 測試。
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Page, Btn, Options, Seg, Toggle, Input, Field, Icon, Spinner, toast } from '../../core/ui.mjs';
+import { Page, Btn, Options, Seg, Toggle, Input, Field, Icon, Spinner, toast, isPhone } from '../../core/ui.mjs';
 import { fieldsOf, splitValues, defaultAllow, levelsOf, reachOf } from '../registry.mjs';
 import { addConnection, draftConnection, hostsFor, asConnectError } from '../connections.mjs';
 import { PROVIDERS, signIn } from '../oauth.mjs';
@@ -29,7 +29,7 @@ export function Levels({ s, allow, onChange, busy }) {
 }
 export function Choice({ f, value, onChange }) {
   const pane = usePane(), options = val(f.options);
-  return options.length > 3 ? html`<${Options} label=${f.label} cols=${pane.size === 'narrow' ? 2 : 4} value=${value} options=${options} onChange=${onChange} />` : html`<${Seg} label=${f.label} value=${value} options=${options} onChange=${onChange} block=${pane.size === 'narrow'} />`;
+  return options.length > 3 ? html`<${Options} label=${f.label} cols=${pane.size === 'narrow' || isPhone.value ? 2 : 4} value=${value} options=${options} onChange=${onChange} />` : html`<${Seg} label=${f.label} value=${value} options=${options} onChange=${onChange} block=${pane.size === 'narrow'} />`;
 }
 // 除了選項那一題以外的欄位。進階的收起來；轉接只有設定好了才出現
 export function Fields({ s, values, set, stored = {}, miss = [], base, more, setMore, name, setName }) {
@@ -42,9 +42,11 @@ export function Fields({ s, values, set, stored = {}, miss = [], base, more, set
 const safeHosts = (s, config) => { try { return hostsFor(s, s.tidy ? s.tidy({ ...config }) : config); } catch { return []; } };
 export const configOf = (s, values) => { const { config, secret } = splitValues(s, values); if (values.relay !== undefined) config.relay = !!values.relay; return { config, secret }; };
 
-export function Setup({ s, base, back, from, done }) {
+export function Setup({ s, base, back, from, need = [], done }) {
   const pane = usePane(), oauth = s.auth.oauth, who = oauth && PROVIDERS[oauth.provider].name, choice = choiceOf(s), blocked = s.usable?.(), panel = useRef();
-  const [values, setValues] = useState(() => startValues(s)), [allow, setAllow] = useState(() => defaultAllow(s)), [name, setName] = useState(''), [more, setMore] = useState(false);
+  // 從流程的某一步過來連的：那一步要用到的權限先打開，並且說清楚，按下連接之前都能關掉
+  const asked = levelsOf(s).filter((l) => need.includes(l.id) && !defaultAllow(s).includes(l.id));
+  const [values, setValues] = useState(() => startValues(s)), [allow, setAllow] = useState(() => [...new Set([...defaultAllow(s), ...asked.map((l) => l.id)])]), [name, setName] = useState(''), [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [miss, setMiss] = useState([]), stop = useRef(null);
   const set = (id, v) => { setValues((o) => ({ ...o, [id]: v })); setMiss((m) => m.filter((x) => x !== id)); };
   const { config, secret } = configOf(s, values), needFolder = val(s.auth.folder, config), hosts = safeHosts(s, config);
@@ -83,7 +85,7 @@ export function Setup({ s, base, back, from, done }) {
       ${choice && html`<li><h3>${choice.label}</h3><${Choice} f=${choice} value=${values[choice.id]} onChange=${(v) => { set(choice.id, v); setError(null); }} /></li>`}
       ${helps.map((h) => html`<li key=${h.text}><${Help} h=${h} base=${base} /></li>`)}
       ${form && html`<li><h3>填好這幾欄</h3><div class="cn-form"><${Fields} ...${{ s, values, set, miss, base, more, setMore, name, setName }} /></div></li>`}
-      <li><h3>芝芝可以做什麼</h3><${Levels} s=${s} allow=${allow} onChange=${setAllow} /><p class="cn-dim">之後隨時可以改。沒打開的，流程也不能做。</p></li>
+      <li><h3>芝芝可以做什麼</h3>${asked.length > 0 && html`<p class="cn-dim">剛才那一步要能「${asked.map((l) => l.name).join('、')}」，已經先打開。不想給就關掉。</p>`}<${Levels} s=${s} allow=${allow} onChange=${setAllow} /><p class="cn-dim">之後隨時可以改。沒打開的，流程也不能做。</p></li>
     </ol>
     <div class="cn-go" ref=${panel}>
       ${error && html`<${Trouble} error=${error} s=${s} base=${base}>${error.code === 'cors' && s.corsHelp?.blind && html`<${Btn} onClick=${() => save({ config: { blind: true } })}>改用只送出</${Btn}>`}${['unreachable', 'timeout', 'offline'].includes(error.code) && !oauth && !needFolder && html`<${Btn} onClick=${() => save({ test: false })}>先存起來，之後再測</${Btn}>`}</${Trouble}>`}

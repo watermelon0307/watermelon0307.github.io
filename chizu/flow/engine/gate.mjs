@@ -1,5 +1,6 @@
 // 做之前先過的關卡：權限、費用、整批預覽、緊急停止。只有這裡能決定「可不可以做」，節點自己不能跳過。
 import { settings } from '../../core/settings.mjs';
+import { PERMS, PERM_DEFAULT } from '../../core/registry.mjs';
 import { permOf, order } from '../model.mjs';
 import { nodeType } from '../registry.mjs';
 import { refsIn } from '../expr.mjs';
@@ -38,9 +39,17 @@ async function wanted(run, node) {
   return list;
 }
 const refused = (node, list) => new FlowError(`「${node.name}」要用到的權限（${list.map((p) => p.name).join('、')}），你沒有允許。`, 'permission', { perms: list.map((p) => p.id) });
+// 「權限」頁設成不允許的那幾類，流程也不能做，以前允許過的也一樣。發通知、用模型不碰你的內容，另外有自己的開關
+const APART = /^(ai\.|notification\.)/;
+const ruleFor = (run, level) => ({ ...PERM_DEFAULT, ...settings.peek('perm.class', {}), ...(run.flow.spaceId ? settings.peek('perm.space', {})[run.flow.spaceId] : null) })[level];
+async function passRule(run, node) {
+  const mine = permsOf(node).filter((p) => !APART.test(p)); if (!mine.length) return; const { permInfo } = await import('../nodes/perms.mjs');
+  const no = [...new Set(mine.map((p) => permInfo(p).level).filter((l) => ruleFor(run, l) === 'deny'))].map((l) => PERMS[l]);
+  if (no.length) throw new FlowError(`「權限」頁把「${no.join('、')}」設成不允許，所以「${node.name}」沒有做。`, 'ruled');
+}
 /** 沒有允許過的權限：停下來問。後面步驟也缺的一起列出來，只問一次。答應只算這一次，流程自己不能把權限加進去 */
 export async function passPermission(run, box) {
-  const { node } = box; let mine = await wanted(run, node); if (!mine.length) return;
+  const { node } = box; await passRule(run, node); let mine = await wanted(run, node); if (!mine.length) return;
   if (run.askingPerm) { await run.park(box, { status: 'waiting', why: 'batch' }, () => run.askingPerm); if (box.signal.aborted) throw stopError(); mine = await wanted(run, node); if (!mine.length) return; }
   if (mine.some((p) => run.refused?.has(p.id))) throw refused(node, mine);
   let free; run.askingPerm = new Promise((ok) => { free = ok; });

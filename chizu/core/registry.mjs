@@ -65,6 +65,8 @@ function writeLog(e) { const list = [secrets.redact(e), ...toolLog.peek()].slice
 untracked(() => { toolLog.value = settings.peek('log.tools', []); });
 
 export class Denied extends Error {}
+// 芝芝或流程一次動很多筆之前，先留一個還原點（時光機開機時登記；沒有開就略過）
+export const beforeBulk = { fn: null };
 // ctx：{ source:'user'|'ai'|'flow'|'plugin'|'app'|'voice', confirm(info)→Promise<false|true|改過的參數>, signal, spaceId, who }
 export async function runTool(name, args = {}, ctx = {}) {
   const t = tools.get(name), started = performance.now();
@@ -84,6 +86,7 @@ export async function runTool(name, args = {}, ctx = {}) {
     if (typeof ans === 'object') args = ans;
   }
   if (ctx.signal?.aborted) throw new Denied('已停止');
+  if (beforeBulk.fn && ctx.source && ctx.source !== 'user' && t.perm !== 'read' && (t.bulk?.(args) || 1) >= 20) await beforeBulk.fn(`「${t.title}」之前`);
   try {
     const before = store.lastTx, r = (await t.run(args, ctx)) || {}, out = typeof r === 'object' && !Array.isArray(r) ? r : { data: r };
     let undoId = store.lastTx !== before ? store.lastTx : null; if (typeof out.undo === 'function') { undoId = store.addUndo(out.message || t.title, out.undo); delete out.undo; } // 工具自己給的復原優先：分好幾步做的事，要一次全部還原

@@ -11,6 +11,7 @@ import { hm } from '../../core/time.mjs';
 import { connection, connections, filesOf } from '../../connect/connections.mjs';
 import { serviceOf } from '../../connect/registry.mjs';
 import { defineNode } from '../registry.mjs';
+import { connIssues } from './conn.mjs';
 import { bullets, clip, fail, joinParts, nowISO, oneLine, show, sizeText, stopped, toText, today } from './util.mjs';
 
 // ---------- 備份什麼 ----------
@@ -58,12 +59,13 @@ const clean = (path) => toText(path).trim().replace(/^\/+|\/+$/g, '');
 defineNode({
   type: 'backup.run', name: '備份', desc: '把筆記、待辦和附件打包，下載或存到你的空間', icon: 'archive', group: 'action', keywords: '備份 匯出 增量 webdav github s3 雲端 硬碟 nas backup',
   fields: [
-    { id: 'target', label: '備份到', type: 'select', required: true, default: 'device', options: targets, hint: '想存到 NAS、GitHub 或雲端硬碟，先到「應用連接」加入。' }, { id: 'what', label: '備份哪些', type: 'multi', default: PARTS.map((p) => p.v), options: PARTS.map(({ v, label }) => ({ v, label })) },
+    { id: 'target', label: '備份到', type: 'select', required: true, default: 'device', options: targets, connect: 'files', need: ['update'], hint: '想存到 NAS、GitHub 或雲端硬碟，按「連接新的」。' }, { id: 'what', label: '備份哪些', type: 'multi', default: PARTS.map((p) => p.v), options: PARTS.map(({ v, label }) => ({ v, label })) },
     { id: 'incremental', label: '只備份改過的', type: 'toggle', default: true, hint: '第一次會備份全部，之後只處理上次之後改過的，比較快。' }, { id: 'path', label: '放在哪個資料夾', type: 'text', default: '芝芝備份', vars: true, when: (p) => p.target !== 'device', hint: '連線裡的位置。' },
     { id: 'prune', label: '同步刪除', type: 'toggle', default: false, advanced: true, when: (p) => p.target !== 'device', hint: '芝芝裡已經沒有的檔案，備份那邊也刪掉。關著比較安全。' }, { id: 'includePrivate', label: '包含上鎖與私密的內容', type: 'toggle', default: false, advanced: true, hint: '備份檔沒有加密，拿到檔案的人都看得到。' }
   ],
   outputs: [{ id: 'files', name: '備份了幾個檔案', type: 'number', sample: 12 }, { id: 'bytes', name: '多大（位元組）', type: 'number', sample: 1258291 }, { id: 'skipped', name: '略過幾個', type: 'number', sample: 340 }, { id: 'text', name: '結果說明', type: 'longtext', sample: '備份了 12 個檔案（1.2 MB）到「家裡的 NAS」，340 個沒有變動，略過。' }],
   perm: (p) => (!p?.target || LOCAL[p.target] ? 'backup.run' : ['backup.run', 'backup.upload']), level: 'create',
+  check: (p) => (LOCAL[p.target] ? [] : connIssues(p.target, p.prune ? ['update', 'delete'] : ['update'], 'target')),
   summary: (p) => { const c = p.target && !LOCAL[p.target] ? connection(p.target) : null; return joinParts([p.target ? (LOCAL[p.target] || c?.name || '已中斷的連線') : '還沒選備份到哪裡', p.incremental === false ? '每次全部' : '只備份改過的'], '・'); },
   preview: async (ctx) => { const p = ctx.params, w = placeOf(p), plan = await planBackup(p), last = p.incremental === false ? {} : (await db.kvGet(memory(ctx, w)))?.files || {}, news = plan.files.filter((f) => last[f.path] !== f.hash); return joinParts([`會備份到「${w.name}」：\n${bullets(plan.counts.map((c) => `${c.label} ${c.n} 個`)) || '- 還沒有內容'}`, news.length ? `這次要處理 ${news.length} 個檔案，約 ${sizeText(news.reduce((n, f) => n + f.size, 0))}。` : plan.files.length ? '上次備份之後都沒有改過，這次不用再備份。' : '', plan.hidden && `不包含 ${plan.hidden} 個上鎖或私密的內容。`]); },
   run: async (ctx) => {

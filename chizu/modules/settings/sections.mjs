@@ -13,11 +13,11 @@ export const OWN = [
   own('voice', '語音', 'mic', 13, () => import('./voice.mjs'), [['lang', '聽寫的語言', '中文 英文 日文 粵語 辨識'], ['speaker', '朗讀的聲音', '人聲 男聲 女聲'], ['rate', '朗讀速度', '語速 快慢'], ['listen', '試聽', '播放']], '聽寫 朗讀 說話 麥克風'),
   own('privacy', '隱私與上鎖', 'shield', 80, () => import('./privacy.mjs'), [['local', '純本機模式', '離線 不連外 不上傳'], ['kinds', '芝芝能看哪些資料', 'AI 讀取 私密 健康'], ['perms', '芝芝能做哪些事', '權限 允許 詢問 刪除'], ['secrets', '金鑰與密碼', 'token api key 憑證'], ['device', '相機、麥克風與位置', '權限 定位 裝置'], ['lock', '上鎖', '密碼 PIN 圖形 指紋 臉部 face id'], ['after', '離開多久後上鎖', '自動鎖 時間'], ['bio', '指紋或臉部', 'touch id face id windows hello']], '安全 密碼 權限 指紋'),
   own('data', '資料與儲存', 'hard-drive', 90, () => import('./data.mjs'), [['space', '用了多少空間', '容量 大小 儲存空間'], ['kinds2', '各種資料各多少', '數量 統計'], ['persist', '請瀏覽器不要清掉', '永久 保留 持久'], ['unused', '沒有用到的附件', '清理 圖片 檔案'], ['samples', '範例資料', '示範 清除 放入'], ['sync', '同步與備份', '匯出 匯入 雲端 備份'], ['wipe', '刪除全部資料', '清空 重設 重新開始']], '空間 備份 匯出 清除'),
-  own('able', '這個瀏覽器做得到什麼', 'badge-check', 95, () => import('./able.mjs'), [], '支援 相容 功能 限制 不能用'),
+  own('able', '瀏覽器能做什麼', 'badge-check', 95, () => import('./able.mjs'), [], '這個瀏覽器做得到什麼 支援 相容 功能 限制 不能用'),
   own('about', '關於芝芝', 'info', 99, () => import('./about.mjs'), [['version', '版本', '更新 新版'], ['licenses', '開放原始碼授權', 'license 版權 字體 圖示'], ['diag', '複製診斷資訊', '回報 問題 錯誤 除錯']], '版本 更新 授權 診斷')
 ];
 const EXTRA = {
-  look: items([['t', '主題', '顏色 配色 介面 佈景'], ['m', '日夜', '深色 暗色 夜晚 白天 dark mode'], ['x', '毛玻璃', '透明 模糊'], ['x', '圓角', '方 圓'], ['x', '疏密', '緊湊 寬鬆 間距'], ['x', '字體', '字型 粉圓 手寫'], ['x', '字的大小', '放大 縮小 字級'], ['x', '動畫', '減少動態']]),
+  look: items([['x', '主題', '顏色 配色 介面 佈景'], ['x', '日夜', '深色 暗色 夜晚 白天 dark mode'], ['x', '毛玻璃', '透明 模糊'], ['x', '圓角', '方 圓'], ['x', '疏密', '緊湊 寬鬆 間距'], ['x', '字體', '字型 粉圓 手寫'], ['x', '字的大小', '放大 縮小 字級'], ['x', '動畫', '減少動態']]),
   mascot: items([['x', '把芝芝放到桌面上', '桌寵 貓 開關'], ['x', '個性', '安靜 活潑'], ['x', '大小', '桌寵大小'], ['x', '節日自動換帽子', '造型 節慶']]),
   inbox: items([['x', '每天提醒我整理', '收件箱 提醒']]),
   flow: items([['x', '同時最多跑幾個', '自動化 並行'], ['x', '錯過的時候', '補跑 排程'], ['x', '安靜時段裡不要打擾', '自動化 夜間'], ['x', '什麼時候告訴你', '自動化 通知'], ['x', '留多久', '執行紀錄 保留'], ['x', '花費上限', '虹幣 token 預算'], ['x', '浮動控制器', '浮窗 小視窗'], ['x', '從別的服務觸發', 'webhook 網址']])
@@ -41,4 +41,6 @@ export function findSettings(q, limit = 30) {
     return { ...r, i, score: (t === words.join(' ') ? 4 : t.startsWith(words[0]) ? 3 : words.every((w) => t.includes(w)) ? 2 : 1) };
   }).filter(Boolean).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, limit);
 }
+// 登錄的節沒有 data-set（id 是 x），用畫面上的字找到那一行
+export const atOf = (item) => item && (item.id === 'x' ? item.title : item.id);
 export const hashOf = (id, item) => `#/settings/${id}${item ? '?at=' + encodeURIComponent(item) : ''}`;

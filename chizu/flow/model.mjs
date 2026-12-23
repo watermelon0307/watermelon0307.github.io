@@ -220,6 +220,7 @@ export function validate(flow) {
     const d = nodeType(n.type); if (n.off) continue;
     if (!d) { add('error', n.id, `這個步驟（${n.type}）需要的功能沒有安裝或被關掉了`, { fix: { label: '停用這一步', apply: (f) => setNode(f, n.id, { off: true }) } }); continue; }
     for (const f of d.fields) if (f.required && (!f.when || f.when(n.params)) && isEmpty(n.params[f.id])) add('error', n.id, `還沒設定「${f.label}」`, { field: f.id });
+    for (const { level = 'error', text, ...more } of [d.check?.(n.params, { flow }) || []].flat()) add(level, n.id, text, more);   // 節點自己的檢查：連線還在不在、有沒有允許
     const up = new Set(upstream(flow, n.id));
     for (const r of refs(n.params)) { const id = r.split('.')[0]; if (GLOBALS.includes(id)) continue; const src = nodeOf(flow, id); if (!src) add('error', n.id, `用到了不存在的「${r}」`, { ref: r }); else if (!up.has(id)) add('error', n.id, `用到「${src.name}」的結果，但它不在這一步前面`, { ref: r, fix: whyNot(flow, id, portsOf(src)[0].id, n.id) ? undefined : { label: `接在「${src.name}」後面`, apply: (f) => connect(f, id, portsOf(src)[0].id, n.id) } }); }
     for (const dep of n.dependsOn) { const { id, port } = parseDep(dep), src = nodeOf(flow, id); if (src && !hasPort(src, port)) add('error', n.id, `接到「${src.name}」已經不存在的輸出口`, { fix: { label: '改接主要輸出', apply: (f) => patchNode(f, n.id, (x) => ({ dependsOn: x.dependsOn.map((y) => (y === dep ? depStr(id, portsOf(src)[0].id) : y)) })) } }); }

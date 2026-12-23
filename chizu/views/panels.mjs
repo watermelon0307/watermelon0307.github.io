@@ -58,7 +58,7 @@ export function ShowPanel({ live, close }) {
     ${['board', 'gallery', 'masonry'].includes(type) && pics.length > 0 && one('圖片', view.cover, pics, (cover) => patch({ cover }), '不放圖')}${timed && one('日期', view.date, dates, (date) => patch({ date }))}${timed && source.field(view.date)?.type === 'date' && one('結束', view.end, dates.filter((d) => d.v !== view.date), (end) => patch({ end }), '沒有')}${type === 'map' && one('地點', view.place, fieldOpts(pick(source, ['location'])), (place) => patch({ place }))}
     ${['table', 'list', 'board', 'gallery', 'masonry', 'gantt', 'timeline'].includes(type) && one(type === 'board' ? '分欄' : '分組', view.group, fieldOpts(groupable), (g) => patch({ group: g, opts: { ...view.opts, folded: [], groupOrder: undefined } }), type === 'board' ? null : '不分組')}
     ${group && ['date', 'range'].includes(familyOf(group, source)) && one('怎麼分', view.opts?.by || 'near', [{ v: 'near', label: '今天、明天、這週…' }, { v: 'day', label: '每天' }, { v: 'week', label: '每週' }, { v: 'month', label: '每月' }, { v: 'year', label: '每年' }], (by) => opt({ by: by || 'near' }))}
-    ${type === 'board' && one('橫向分組', view.opts?.lane, fieldOpts(groupable.filter((f) => f.id !== view.group)), (lane) => opt({ lane }), '不分')}</div>
+    ${type === 'board' && one('橫向分組', view.opts?.lane, fieldOpts(groupable.filter((f) => f.id !== view.group)), (lane) => opt({ lane }), '不分')}${info.panel && html`<${info.panel} source=${source} view=${view} patch=${patch} opt=${opt} />`}</div>
     ${!(info.noFields) && html`<${FieldList} source=${source} view=${view} patch=${patch} />`}<footer class="vw-foot is-phone"><${Btn} block onClick=${() => close()}>完成</${Btn}></footer></div>`;
 }
 /** 要顯示哪些欄位、順序 */

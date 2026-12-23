@@ -5,14 +5,14 @@ import { settings } from '../../../core/settings.mjs';
 import { blobs } from '../../../core/blobs.mjs';
 import { iconOf, titleOf } from '../../../core/registry.mjs';
 import { calTz } from '../../../core/agenda.mjs';
-import { today, fmtDuration, addDays, diffDays } from '../../../core/time.mjs';
+import { fmtDuration, diffDays } from '../../../core/time.mjs';
 import { lunarText, festivals, solarTerm } from '../../../cal/lunar.mjs';
-import { Icon, IconBtn, Btn, Chip, Check, Input, Area, Field, Toggle, Options, Seg, Select, Stepper, DateField, TimeField, RepeatField, ReminderField, ColorDots, IconField, menu, popover, pickObject, pickFiles, pickDate, cx } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Chip, Check, Input, Area, Field, Toggle, Options, Seg, Select, Stepper, DateField, TimeField, RepeatField, ReminderField, ColorDots, IconField, menu, pickObject, pickFiles, pickDate, cx } from '../../../core/ui.mjs';
 import { CATS, lengthOf, isHoliday } from './draft.mjs';
-import { fieldsOf, templateOf, allTemplates, applyTemplate, finish } from './templates.mjs';
-import { sayDay, sayRepeat, sayRemind, FLEX, BUSY, PRIO, SHARE, md } from './words.mjs';
+import { fieldsOf, templateOf, applyTemplate, finish, allTemplates } from './templates.mjs';
+import { sayDay, sayRemind, FLEX, BUSY, PRIO, SHARE, md } from './words.mjs';
 import { ClashLine } from '../plan/clash.mjs';
-import { ZONES, zoneName } from './zones.mjs';
+import { zoneName, ZONES } from './zones.mjs';
 
 // ---------- 小零件 ----------
 function Fold({ icon, title, value, start = false, children }) {
@@ -108,4 +108,3 @@ function OwnFields({ form: f, set }) {
   const [v, setV] = useState(''), add = () => { const t = v.trim(); if (!t) return; set({ props: { ...f.props, fields: [...(f.props.fields || []), { id: 'x' + (f.props.fields?.length || 0) + t, label: t, type: 'text' }] } }); setV(''); };
   return html`<div class="cm-own"><${Input} value=${v} placeholder="加一個自己的欄位，例如：花費" aria-label="欄位名稱" onInput=${setV} onEnter=${add} /><${Btn} icon="plus" onClick=${add} disabled=${!v.trim()}>加欄位</${Btn}></div>`;
 }
-export { popover, today, addDays, sayRepeat };

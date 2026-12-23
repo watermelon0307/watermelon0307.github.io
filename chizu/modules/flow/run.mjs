@@ -49,7 +49,7 @@ async function undoRun(run) {
 
 // ---------- 做出來的東西 ----------
 function Made({ run }) {
-  const ids = madeBy(run).filter((id) => { const o = store.get(id); return o && !o.deletedAt; }), last = run.flow.nodes.filter((n) => !n.parent && run.nodes[n.id]?.status === 'done').pop(), line = last && !ids.length ? resultLine(last, run.nodes[last.id]) : '';
+  const ids = madeBy(run).filter((id) => { const o = store.get(id); return o && !o.deletedAt; }), done = run.flow.nodes.filter((n) => !n.parent && run.nodes[n.id]?.status === 'done').reverse(), last = done.find((n) => n.type !== 'notification.send') || done[0], line = last && !ids.length ? resultLine(last, run.nodes[last.id]) : '';
   if (!ended(run) || run.mode === 'draft' || run.status === 'rolled_back' || (!ids.length && !line)) return null;
   return html`<section class="fs-made"><h3>${ids.length ? '做出來的' : '最後的結果'}</h3>${ids.length ? html`<div class="fs-objs">${ids.slice(0, 8).map((id) => html`<${ObjRow} key=${id} id=${id} />`)}</div>${ids.length > 8 && html`<p class="fs-inn">還有 ${ids.length - 8} 個，在下面各步驟裡</p>`}` : html`<p>${line}</p>`}</section>`;
 }

@@ -46,7 +46,8 @@ let back = null, chan = null;
 export function open(tell = true) { if (root) delete root.dataset.locked; locked.value = false; touch(); if (back?.isConnected) back.focus?.({ preventScroll: true }); back = null; if (tell) chan?.postMessage('open'); }
 export function lockNow(tell) {
   if (!lockCfg.peek().on || locked.peek()) return false;
-  back = document.activeElement; root.dataset.locked = ''; locked.value = true; back?.blur?.(); stopSpeak(); if (tell) chan?.postMessage('lock'); return true;
+  try { localStorage.setItem(SEEN, '0'); } catch { /* 空間滿了 */ }                      // 不清掉的話，重新整理會被當成「剛剛還在用」而直接打開
+  back = document.activeElement; root.dataset.locked = ''; locked.value = true; back?.blur?.(); stopSpeak(); try { globalThis.documentPictureInPicture?.window?.close(); } catch { /* 沒有開著的浮窗 */ } if (tell) chan?.postMessage('lock'); return true;
 }
 
 // ---------- 指紋或臉部（裝置自己驗證，芝芝只知道有沒有通過） ----------

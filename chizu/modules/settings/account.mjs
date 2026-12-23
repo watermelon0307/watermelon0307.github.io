@@ -38,7 +38,7 @@ function SignedIn() {
 }
 export default function Account() {
   const day = usedIn('day'), signed = me.value.signedIn;
-  return html`<${Me} /><div class="st-gap" />
+  return html`<${Me} />
     <${Group} title="餘溫帳號">${signed ? html`<${SignedIn} />` : html`<${Line} id="warmth" title="還沒登入" sub="筆記、待辦、日曆都不用登入。登入後可以用官方 AI，和芝芝關著時的提醒。"><${Btn} onClick=${() => openWarmth()}>去登入</${Btn}></${Line}>`}</${Group}>
     <${Group} title="這台裝置"><${Jump} title="今天用了幾次 AI" sub="包含你自己接的模型" meta=${day.calls ? `${num(day.calls)} 次` : '還沒用過'} href="#/agents/models" /></${Group}>`;
 }

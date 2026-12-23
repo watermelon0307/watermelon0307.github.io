@@ -11,7 +11,13 @@ const titleIn = (x) => (x && typeof x === 'object' ? x.title || x.name || x.text
 const real = (list) => list.filter((x) => !(typeof x === 'string' && /^…還有 \d+ 筆$/.test(x)));
 const total = (list, out) => { const more = /^…還有 (\d+) 筆$/.exec(typeof list.at(-1) === 'string' ? list.at(-1) : ''); return Number.isFinite(out?.count) && out.count >= list.length ? out.count : more ? list.length - 1 + +more[1] : list.length; };
 
-/** 一句話：這一步得到什麼 */
+// 「有沒有通知到」→ 有通知到／沒有通知到；「成不成立」→ 成立／不成立；「已寄出」→ 已寄出／沒有寄出
+function yesNo(name, yes) {
+  if (/^有沒有/.test(name)) return (yes ? '有' : '沒有') + name.slice(3); const m = /^(.)不(\1.*)$/.exec(name); if (m) return (yes ? '' : '不') + m[2];
+  return yes ? name : '沒有' + name.replace(/^已經?/, '');
+}
+const firstLine = (t) => clip(bare(t).split('\n').find((l) => l.trim()) || '');
+/** 一句話：這一步得到什麼。結果是數字或有沒有的，步驟自己寫的說明比較看得懂 */
 export function resultLine(node, s) {
   const out = s?.output; if (!out || typeof out !== 'object') return '';
   if (out.$draft) return clip(bare(typeof out.preview === 'string' ? out.preview : '會在正式執行時才做'));
@@ -19,10 +25,11 @@ export function resultLine(node, s) {
   const def = outputsOf(node), main = def[0], v = main && out[main.id];
   if (Array.isArray(v)) { const n = total(v, out); return n ? clip(`${n} 個：${real(v).slice(0, 4).map(titleIn).filter(Boolean).join('、')}`) : '沒有符合的'; }
   if (v && typeof v === 'object') return clip(titleIn(v) || '');
-  if (typeof v === 'string' && v.trim()) return clip(bare(v).split('\n').find((l) => l.trim()) || '');
+  if (typeof v === 'string' && v.trim()) return firstLine(v);
+  if ((typeof v === 'number' || typeof v === 'boolean') && typeof out.text === 'string' && out.text.trim()) return firstLine(out.text);
   if (typeof v === 'number') return `${main.name} ${v.toLocaleString('zh-TW')}`;
-  if (typeof v === 'boolean') return v ? main.name : `沒有${main.name}`;
-  return typeof out.text === 'string' ? clip(bare(out.text).split('\n').find((l) => l.trim()) || '') : '';
+  if (typeof v === 'boolean') return yesNo(main.name, v);
+  return typeof out.text === 'string' ? firstLine(out.text) : '';
 }
 
 /** 結果裡指到的、現在還在的物件 */

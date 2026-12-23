@@ -61,7 +61,7 @@ function byKey(was, a, b, path, clash) {
 function byId(was, a, b, path, clash) {
   const map = (l) => new Map(l.map((x) => [x.id, x])), W = map(was), A = map(a), B = map(b), out = [];
   const keep = (x, other) => !W.has(x.id) || !same(W.get(x.id), x) || other.has(x.id);
-  for (const x of a) if (B.has(x.id)) out.push(byKey(W.get(x.id) || {}, x, B.get(x.id), path, clash)); else if (keep(x, B)) out.push(x);
+  for (const x of a) if (B.has(x.id)) out.push(byKey(W.get(x.id) || {}, x, B.get(x.id), `${path}.#${x.id}`, clash)); else if (keep(x, B)) out.push(x);
   b.forEach((x, i) => { if (A.has(x.id) || !keep(x, A)) return; let k = 0; for (let j = i - 1; j >= 0 && !k; j--) k = out.findIndex((o) => o.id === b[j].id) + 1; out.splice(k, 0, x); });
   return out;
 }

@@ -24,7 +24,7 @@ function Matrix() {
   const move = (e, k) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = LEVELS.findIndex((x) => x.v === now[k]), n = LEVELS[(i + d + 3) % 3]; set(k, n.v); e.currentTarget.children[(i + d + 3) % 3 + 1]?.focus(); };
   return html`<div class="ag-mx"><div class="ag-mx-h" aria-hidden="true"><span>芝芝想要</span>${LEVELS.map((l) => html`<span key=${l.v}>${l.label}</span>`)}</div>
     ${Object.entries(PERMS).map(([k, name]) => html`<div key=${k} class="ag-mx-r" role="radiogroup" aria-label=${name} onKeyDown=${(e) => move(e, k)}><div class="ag-mx-n"><${Icon} n=${WHAT[k][0]} /><div><b>${name}</b><small>${WHAT[k][1]}</small></div></div>${LEVELS.map((l) => html`<button type="button" key=${l.v} role="radio" aria-checked=${now[k] === l.v} aria-label=${`${name}：${l.label}`} tabindex=${now[k] === l.v ? 0 : -1} class=${cx(now[k] === l.v && 'is-on')} onClick=${() => set(k, l.v)}><i>${now[k] === l.v && html`<${Icon} n=${l.v === 'deny' ? 'x' : 'check'} />`}</i></button>`)}</div>`)}</div>
-    <p class="cz-dim">你自己按的按鈕不受這張表限制。付款、寄信、下單，和一次動超過 5 筆的事，就算選了「直接做」也會先問你。</p>`;
+    <p class="cz-dim">你自己按的按鈕不受這張表限制。設成「不允許」的，已經啟用的自動化也不能做。付款、寄信、下單，和一次動超過 5 筆的事，就算選了「直接做」也會先問你。</p>`;
 }
 
 // ---------- 例外 ----------
@@ -63,7 +63,7 @@ function Grant({ icon, title, sub, items, onDrop, onAll, open, onToggle, to }) {
 const loadConnect = async () => { await import('../../connect/index.mjs'); const [r, c] = await Promise.all([import('../../connect/registry.mjs'), import('../../connect/connections.mjs')]); return { ...r, ...c }; };
 export function flowGrants() { return store.all('flow').filter((f) => f.granted?.length); }
 export function revokeFlow(f, ids = f.granted) { store.update(f.id, { granted: f.granted.filter((p) => !ids.includes(p)), enabled: false }, { label: `收回「${titleOf(f)}」的權限` }); }
-function Grants() {
+function Grants({ base }) {
   const [open, setOpen] = useState(''), [C] = useAsync(loadConnect, []), M = mcpSig.value, [, tick] = useState(0), flows = flowGrants(), list = C?.connections.value || [], w = window.WMCP, mine = M.state === 'ready' && w ? w.perms() : {};
   useEffect(() => { mcp().catch(() => {}); }, []);
   const conns = list.map((c) => { const s = C.serviceOf(c.service), does = s ? C.levelsOf(s) : []; return { c, items: (c.allow || []).map((id) => { const l = does.find((x) => x.id === id); return { id, name: l?.name || C.LEVEL_NAMES[id], desc: l?.does.slice(0, 4).join('、'), icon: WHAT[id]?.[0] || 'globe' }; }) }; }).filter((x) => x.items.length);
@@ -73,8 +73,8 @@ function Grants() {
   if (!flows.length && !conns.length && !mcpOn.length) return html`<${Section} title="已經允許出去的"><p class="ag-quiet">還沒有。自動化、應用連接和 MCP 服務拿到的權限會列在這裡，隨時可以收回。</p></${Section}>`;
   return html`<${Section} title="已經允許出去的" note="點開看細節，一項一項收回"><ul class="ag-grs">
     ${flows.map((f) => html`<${Grant} key=${f.id} icon=${f.icon || 'workflow'} title=${titleOf(f)} sub=${`自動化${f.enabled ? '，啟用中' : '，暫停中'}`} items=${f.granted.map(permInfo)} open=${open === f.id} onToggle=${open2(f.id)} to=${'#/flow/edit/' + f.id} onDrop=${(p) => { revokeFlow(f, [p.id]); toast(`「${titleOf(f)}」少了「${p.name}」，已先暫停`, { undo: true }); }} onAll=${() => { revokeFlow(f); toast(`「${titleOf(f)}」的權限全部收回，已暫停`, { undo: true }); }} />`)}
-    ${conns.map(({ c, items }) => html`<${Grant} key=${c.id} icon="plug" title=${c.name} sub=${`應用連接・${C.serviceOf(c.service)?.name || c.service}`} items=${items} open=${open === c.id} onToggle=${open2(c.id)} to=${'#/agents/connect/' + c.id} onDrop=${(p) => setConn(c, c.allow.filter((x) => x !== p.id))} onAll=${() => setConn(c, [])} />`)}
-    ${mcpOn.length > 0 && html`<${Grant} icon="blocks" title="MCP 服務" sub=${`${M.servers.length} 台共用這組權限`} items=${mcpOn.map((p) => ({ id: p.k, name: p.n, desc: p.d, icon: p.risk ? 'shield-alert' : 'check' }))} open=${open === 'mcp'} onToggle=${open2('mcp')} to="#/agents/mcp" onDrop=${(p) => setMcp(p.id)} onAll=${() => mcpOn.forEach((p) => setMcp(p.k))} />`}</ul></${Section}>`;
+    ${conns.map(({ c, items }) => html`<${Grant} key=${c.id} icon="plug" title=${c.name} sub=${`應用連接・${C.serviceOf(c.service)?.name || c.service}`} items=${items} open=${open === c.id} onToggle=${open2(c.id)} to=${base + '/connect/' + c.id} onDrop=${(p) => setConn(c, c.allow.filter((x) => x !== p.id))} onAll=${() => setConn(c, [])} />`)}
+    ${mcpOn.length > 0 && html`<${Grant} icon="blocks" title="MCP 服務" sub=${`${M.servers.length} 台共用這組權限`} items=${mcpOn.map((p) => ({ id: p.k, name: p.n, desc: p.d, icon: p.risk ? 'shield-alert' : 'check' }))} open=${open === 'mcp'} onToggle=${open2('mcp')} to=${base + '/mcp'} onDrop=${(p) => setMcp(p.id)} onAll=${() => mcpOn.forEach((p) => setMcp(p.k))} />`}</ul></${Section}>`;
 }
 // 一鍵收回：先列出會發生什麼，再一次做完
 async function revokeAll() {
@@ -88,6 +88,6 @@ async function revokeAll() {
 export default function Perms({ base = '#/agents' }) {
   const pane = usePane(), log = toolLog.value.filter((e) => e.source !== 'user' && e.perm !== 'read').slice(0, 5);
   return html`<${Frame} base=${base} title="權限" class="ag-perms" actions=${html`<${Btn} icon="shield-alert" kind="danger" onClick=${revokeAll}>全部收回</${Btn}>`}><div class="ag-stack">
-    <div class="ag-gap"><${Matrix} /></div><${Exceptions} /><${Kinds} /><${Grants} />
+    <div class="ag-gap"><${Matrix} /></div><${Exceptions} /><${Kinds} /><${Grants} base=${base} />
     <${Section} title="最近做過的事" action=${html`<${Btn} size="s" kind="plain" iconEnd="arrow-right" onClick=${() => pane.go('#/agents/log')}>全部紀錄</${Btn}>`}>${log.length ? html`<ol class="ag-card ag-led">${log.map((e) => html`<${Entry} key=${e.id} e=${e} compact />`)}</ol>` : html`<p class="ag-quiet">還沒有動過你的資料。</p>`}</${Section}></div></${Frame}>`;
 }

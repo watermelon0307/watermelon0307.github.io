@@ -1,0 +1,31 @@
+// 基本：標題、文字、圖片、按鈕、標籤、提示、引言、程式碼、空狀態
+import { html, useState } from '../../core/lib.mjs';
+import { Icon, Btn, IconBtn, Avatar, Note, Empty, Md, cx, copyText, toast, lightbox } from '../../core/ui.mjs';
+import { view } from '../node.mjs';
+import { truthy } from '../runtime.mjs';
+import { inkOf } from '../theme.mjs';
+import { Chizu } from '../../mascot/index.mjs';
+import { Pic, Tag, splitList, srcOf, tap, words, toneFor } from './parts.mjs';
+
+view('heading', ({ p, on, fire }) => { const lv = Math.min(4, Math.max(1, +p.level || 2)); return html`<div class=${'gk-h l' + lv} ...${tap(on('click') && (() => fire('click')))}><${'h' + lv}>${words(p.text)}</${'h' + lv}>${p.sub && html`<p>${words(p.sub)}</p>`}</div>`; });
+view('text', ({ p }) => html`<p class=${cx('gk-t', 'sz-' + (p.size || 'm'), p.bold && 'is-b')} style=${p.lines ? { '--n': p.lines } : undefined} data-clamp=${p.lines ? '' : undefined}>${words(p.text)}</p>`);
+view('markdown', ({ p }) => html`<div class="gk-md"><${Md} text=${words(p.text)} /></div>`);
+view('image', ({ p, on, fire, design, rt }) => { const id = srcOf(p.src); if (!id && !design) return null; const go = on('click') ? () => fire('click') : p.zoom && id ? () => lightbox([{ id, alt: p.alt }]) : null; return html`<figure class="gk-img" ...${tap(go, p.alt || '看大圖')}><${Pic} src=${p.src} alt=${p.alt} ratio=${p.ratio} fit=${p.fit} slow=${rt.slow} />${p.caption && html`<figcaption>${words(p.caption)}</figcaption>`}</figure>`; });
+view('icon', ({ p, on, fire, n }) => html`<span class="gk-icon" style=${{ color: inkOf(p.tone) || undefined }} ...${tap(on('click') && (() => fire('click')), n.aria)}><${Icon} n=${p.icon || 'star'} size=${+p.size || 28} title=${n.aria} /></span>`, { named: true });
+
+/** 按下去要等的時候轉圈，做完才能再按 */
+export function useBusy() { const [busy, set] = useState(false); return [busy, async (fn) => { if (busy) return; let slow = setTimeout(() => set(true), 180); try { await fn(); } finally { clearTimeout(slow); set(false); } }]; }
+view('button', ({ p, fire, look, ctx, n, design }) => { const [busy, run] = useBusy(), off = p.disabled !== '' && p.disabled !== undefined && truthy(p.disabled) && !design; return html`<${Btn} kind=${p.kind || 'soft'} size=${p.size || 'm'} icon=${p.icon || undefined} block=${!!p.block || n.style?.w === 'full'} busy=${busy} disabled=${off} aria-label=${n.aria} style=${look} onClick=${(e) => { e.stopPropagation(); if (design) return; run(async () => { if (p.submit && ctx.submit) await ctx.submit(); await fire('click'); }); }}>${words(p.text)}</${Btn}>`; }, { own: true, named: true });
+view('iconbutton', ({ p, fire, n, look }) => { const [busy, run] = useBusy(), on = p.on !== '' && p.on !== undefined && truthy(p.on); return html`<${IconBtn} n=${busy ? 'loader-circle' : p.icon || 'heart'} label=${n.aria || words(p.label) || '按鈕'} badge=${p.badge || undefined} on=${on} style=${look} onClick=${(e) => { e.stopPropagation(); run(async () => fire('click')); }} />`; }, { own: true, named: true });
+view('link', ({ p, fire, on, rt, design }) => { const u = /^www\./.test(p.url || '') ? 'https://' + p.url : p.url; return html`<a class="gk-link" href=${/^(https?:|mailto:|tel:)/i.test(u || '') ? u : '#'} target=${p.page ? undefined : '_blank'} rel="noopener noreferrer" onClick=${(e) => { e.stopPropagation(); if (design || p.page || !u || on('click')) e.preventDefault(); if (design) return; if (on('click')) return fire('click'); if (p.page) rt.go(p.page); }}>${words(p.text)}<${Icon} n=${p.page ? 'arrow-right' : 'arrow-up-right'} /></a>`; });
+view('badge', ({ p, on, fire }) => (words(p.text) === '' ? null : html`<${Tag} tone=${p.tone || toneFor(words(p.text))} icon=${p.icon} ...${tap(on('click') && (() => fire('click')))}>${words(p.text)}</${Tag}>`));
+view('tags', ({ p, on, fire }) => { const l = splitList(p.items); return l.length ? html`<div class="gk-tags">${l.map((t) => html`<${Tag} key=${t} tone=${p.tone || toneFor(t)} ...${tap(on('click') && ((e) => { e.stopPropagation(); fire('click', { value: t }); }))}>${t}</${Tag}>`)}</div>` : null; });
+view('avatar', ({ p, on, fire }) => html`<div class="gk-ava" ...${tap(on('click') && (() => fire('click')))}><${Avatar} name=${words(p.name)} src=${srcOf(p.src)} size=${+p.size || 40} color=${`var(--${toneFor(words(p.name))}-soft)`} /><span><b>${words(p.name)}</b>${p.sub && html`<small>${words(p.sub)}</small>`}</span></div>`);
+view('note', ({ p }) => html`<${Note} tone=${p.kind || 'info'}>${words(p.text)}</${Note}>`);
+view('quote', ({ p }) => html`<blockquote class="gk-quote"><p>${words(p.text)}</p>${p.by && html`<cite>${words(p.by)}</cite>`}</blockquote>`);
+view('code', ({ p }) => html`<div class="gk-code">${p.lang && html`<small>${p.lang}</small>`}<${IconBtn} n="copy" size="s" label="複製" onClick=${async () => toast((await copyText(words(p.text))) ? '已複製' : '複製不了')} /><pre tabindex="0"><code>${words(p.text)}</code></pre></div>`);
+view('divider', ({ p }) => (p.label ? html`<div class="gk-div" role="separator"><span>${words(p.label)}</span></div>` : html`<hr class="gk-hr" />`));
+view('spacer', ({ p, design }) => html`<div class=${cx('gk-space', design && 'is-seen')} style=${{ height: (+p.size || 16) + 'px' }} aria-hidden="true" />`);
+view('empty', ({ p, fire, on }) => html`<${Empty} art=${p.art ? html`<${Chizu} state=${p.art} size=${128} label="" />` : undefined} icon=${p.art ? undefined : p.icon || 'inbox'} title=${words(p.title)} text=${words(p.text)} action=${(p.action || on('click')) && html`<${Btn} kind="primary" onClick=${() => fire('click')}>${words(p.action) || '開始'}</${Btn}>`} />`);
+view('facts', ({ p }) => html`<dl class=${'gk-facts is-' + (p.look || 'row')}>${(p.items || []).map((x, i) => html`<div key=${i}><dt>${x.icon && html`<${Icon} n=${x.icon} />`}${words(x.label)}</dt><dd>${words(x.value) || '—'}</dd></div>`)}</dl>`);
+view('copy', ({ p }) => { const [ok, set] = useState(false), t = words(p.text); return html`<button type="button" class="gk-copy" aria-label=${`複製${p.label || ''} ${t}`} onClick=${async () => { if (await copyText(t)) { set(true); setTimeout(() => set(false), 1500); } else toast('複製不了，請自己選取後複製'); }}>${p.label && html`<small>${p.label}</small>`}<b>${t}</b><${Icon} n=${ok ? 'check' : 'copy'} /></button>`; });

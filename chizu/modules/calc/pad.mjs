@@ -107,7 +107,7 @@ export default function Pad() {
   return html`<${Shell} tab="" more=${more} class="cl"><div class=${cx('cl-pad', wide && 'is-wide')}>
     ${!wide && html`<${Tape} list=${history} calc=${calc} />`}
     <section class="cl-machine"><div class="cl-screen"><input ref=${input} class="cl-expr" aria-label="算式" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" value=${expr} placeholder="0" onInput=${change} onSelect=${spot} onKeyUp=${spot} onClick=${spot} onKeyDown=${typed} />
-      <button type="button" class=${cx('cl-out', !done && 'is-live', error && 'is-bad')} style=${{ '--n': Math.max(8, out.length) }} onClick=${copy} disabled=${!live || !!error} aria-live="polite" title="複製結果">${error ? error : live?.same ? '' : out}</button></div>
+      <button type="button" class=${cx('cl-out', !done && 'is-soon', error && 'is-bad')} style=${{ '--n': Math.max(8, out.length) }} onClick=${copy} disabled=${!live || !!error} aria-live="polite" title="複製結果">${error ? error : live?.same ? '' : out}</button></div>
       <div class="cl-bar"><${Memory} calc=${calc} /><${IconBtn} n="square-function" label="科學模式" on=${science} onClick=${() => setScience(!science)} /></div>
       ${science && html`<${Science} press=${press} degrees=${calc.degrees} />`}
       <div class="cl-keys">${KEYS.map(([f, v, n]) => html`<${Key} key=${f} face=${f} value=${v} name=${n} press=${press} />`)}</div></section>

@@ -50,7 +50,7 @@ const Row = pure(({ r, i, item, y, h, W, cols, source, narrow, on, picking, c1, 
 });
 const Gutter = ({ i, on, picking, item, select }) => html`<button type="button" class=${cx('vw-gut', (on || picking) && 'is-pick')} role="checkbox" aria-checked=${on} aria-label=${`選取第 ${i + 1} 筆`} data-gut onClick=${(e) => { e.stopPropagation(); select([item.id], e.shiftKey ? 'range' : 'toggle'); }}><small>${i + 1}</small><span class=${cx('cz-ck sz-s', on && 'is-on')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.6l3.6 3.5 7.4-8" /></svg></span></button>`;
 // 每一列都有的圖示直接畫，不去引用圖示檔：捲動時一直新增引用，瀏覽器會反覆解析整份圖示檔
-const OpenIcon = () => html`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M15 3v18" /><path d="m10 15-3-3 3-3" /></svg>`;
+const OpenIcon = () => html`<svg class="ic" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="fill:none;stroke-width:var(--sw,1.75)" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M15 3v18" /><path d="m10 15-3-3 3-3" /></svg>`;
 const TitleCell = ({ item, v, narrow, open }) => html`<span class="vw-tt">${item.icon && html`<${Icon} n=${item.icon} />`}<b class=${cx(!v && 'is-none')}>${v || '未命名'}</b></span>${!narrow && html`<button type="button" class="vw-open" data-ctl aria-label=${`打開「${v || '未命名'}」`} title="打開" onClick=${(e) => { e.stopPropagation(); open(item); }}><${OpenIcon} /></button>`}`;
 function Body({ f, v, item, source, act, cur, wrap, ro }) {
   const save = (x) => act.set(item.id, f.id, x), can = !ro && !isReadonly(f);

@@ -7,7 +7,6 @@ import { today, addDays, toDate, startOfMonth, endOfMonth, WEEK } from '../../co
 import { Page, Btn, Icon, Select, Slider, Empty, prompt, toast, menu, cx } from '../../core/ui.mjs';
 import { estimate, monthlyRuns, COINS_PER_YUAN, LIMITS } from '../../flow/index.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { Title } from './studio.mjs';
 import { flows, FlowIcon, coinText, yuan, useRuns, whole } from './parts.mjs';
 
 const num = (n) => Math.round(n).toLocaleString('zh-TW');
@@ -74,7 +73,7 @@ function Calc({ list }) {
 export default function BudgetPage() {
   const pane = usePane(), [v, setV] = useState('month'), span = spanOf(v), spent = useSpent(span), cap = settings.get('flow.caps', {})?.month, list = flows();
   usePlace({ title: '費用與預算', ids: [], text: () => `${span.name}花了 ${num(spent.total)} 虹幣。\n${Object.entries(spent.byFlow).map(([id, c]) => `${store.peek(id)?.title || '已刪除的流程'}：${num(c)}`).join('\n')}` });
-  return html`<${Page} class="fs-budget" title=${html`<${Title}>費用與預算</${Title}>`} actions=${html`<${Select} size="s" label="範圍" value=${v} options=${SPANS} onChange=${setV} />`}>
+  return html`<${Page} class="fs-budget" title="費用與預算" back=${pane.size === 'narrow' ? () => pane.go('#/flow/settings') : undefined} actions=${html`<${Select} size="s" label="範圍" value=${v} options=${SPANS} onChange=${setV} />`}>
     <${Spent} span=${span} spent=${spent} cap=${cap} />
     <div class="fs-bcols"><div><${ByFlow} span=${span} spent=${spent} pane=${pane} /><${Limits} list=${list} pane=${pane} /></div>
       <div>${list.length || spent.total ? html`<${Calc} list=${list} />` : html`<${Calc} list=${[]} />`}<section class="fs-which"><h2>哪些會花虹幣</h2><dl><div><dt><${Icon} n="smartphone" />不花</dt><dd>排程、整理文字、讀寫筆記和待辦、條件判斷、提醒，全部在這台裝置上做。</dd></div><div><dt><${Icon} n="sparkles" />會花</dt><dd>用官方模型的 AI 步驟，依實際用量計算，上面的數字是估計。</dd></div><div><dt><${Icon} n="key" />另外算</dt><dd>用你自己的模型金鑰時，費用由對方直接向你收，不會出現在這裡。</dd></div></dl></section></div></div>

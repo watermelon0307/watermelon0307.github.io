@@ -1,4 +1,7 @@
-// 跟錢有關的算法：專案成本、分期與利息。純函式，畫面與工具（estimate_cost、plan_loan）共用。
+// 跟錢有關的算法：專案成本、分期與利息、大寫金額。純函式，畫面、列印與工具共用。
+import { chineseNumeral } from '../../calc/chinese.mjs';
+import { addDays } from '../../core/time.mjs';
+
 const NO_CENTS = new Set(['TWD', 'JPY', 'KRW', 'VND', 'IDR']);
 export const digitsOf = (code) => (NO_CENTS.has(code) ? 0 : 2);
 export const roundMoney = (n, code = 'TWD') => { const k = 10 ** digitsOf(code); return Math.round((Number(n) || 0) * k + 1e-9) / k; };
@@ -16,6 +19,15 @@ export function costTotals({ people = [], costs = [], reserve = 0, profit = 0, t
   const labor = r(people.reduce((s, p) => s + amount(p.rate) * (p.unit === 'fixed' ? 1 : amount(p.qty)), 0)), other = r(costs.reduce((s, c) => s + amount(c.amount), 0));
   const base = labor + other, spare = r((base * amount(reserve)) / 100), cost = r(base + spare), earn = r((cost * amount(profit)) / 100), before = r(cost + earn), taxed = r((before * amount(tax)) / 100);
   return { labor, other, spare, cost, earn, before, tax: taxed, total: r(before + taxed) };
+}
+
+// ── 報價單 ──
+/** → { lines:[每一項金額], subtotal, discount, net, tax, total, until } */
+export function quoteTotals(q) {
+  const r = (n) => roundMoney(n, q.currency), lines = (q.items || []).map((i) => r(amount(i.qty) * amount(i.price))), subtotal = r(lines.reduce((s, n) => s + n, 0));
+  const off = amount(q.discount?.value), discount = r(Math.min(subtotal, q.discount?.kind === 'amount' ? off : (subtotal * Math.min(100, off)) / 100)), net = r(subtotal - discount), rate = amount(q.tax?.rate) / 100;
+  const tax = q.tax?.mode === 'add' ? r(net * rate) : q.tax?.mode === 'included' ? r(net - net / (1 + rate)) : 0;
+  return { lines, subtotal, discount, net, tax, total: q.tax?.mode === 'add' ? r(net + tax) : net, until: q.date && amount(q.validDays) > 0 ? addDays(q.date, amount(q.validDays)) : null };
 }
 
 // ── 貸款與分期 ──
@@ -63,4 +75,12 @@ export function bmiOf(cm, kg) {
   const h = amount(cm) / 100, w = amount(kg); if (!(h > 0.5 && h < 2.6 && w > 5 && w < 500)) return null;
   const bmi = Math.round((w / h ** 2) * 10) / 10;
   return { bmi, level: BMI_LEVELS.find((l) => bmi < l.to).name, from: Math.round(18.5 * h ** 2 * 10) / 10, to: Math.round(23.9 * h ** 2 * 10) / 10 };
+}
+
+// ── 大寫金額 ──  支票、收據、合約上寫的那一種
+/** 12345.67 → 壹萬貳仟參佰肆拾伍元陸角柒分；整數結尾加「整」 */
+export function capitalMoney(n) {
+  const cents = Math.round(Math.abs(Number(n) || 0) * 100), yuan = Math.floor(cents / 100), jiao = Math.floor(cents / 10) % 10, fen = cents % 10, word = (d) => chineseNumeral(d, 2);
+  const head = yuan || !cents ? word(yuan) + '元' : '', tail = (jiao ? word(jiao) + '角' : fen && head ? '零' : '') + (fen ? word(fen) + '分' : '');
+  return (n < 0 ? '負' : '') + head + tail + (fen ? '' : '整');
 }

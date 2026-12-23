@@ -24,9 +24,11 @@ function Where({ run, node, key: _, ...p }) {
 }
 
 // ---------- 一步一步修 ----------
-function Fixes({ steps, pane, onResume }) {
+// 去修連線時記住這一頁，改好按返回就能接著跑
+const withBack = (path, runId) => (path.startsWith('#/flow/connect/') ? `${path}?back=${encodeURIComponent('#/flow/doctor/' + runId)}` : path);
+function Fixes({ steps, pane, runId, onResume }) {
   const [did, setDid] = useState([]);
-  const act = async (a, i) => { setDid((l) => [...new Set([...l, i])]); try { if (a.open) return pane.go(a.open); const r = await a.run?.(); if (r?.id) onResume(r); } catch (e) { toast(e.message, { tone: 'bad' }); } };
+  const act = async (a, i) => { setDid((l) => [...new Set([...l, i])]); try { if (a.open) return pane.go(withBack(a.open, runId)); const r = await a.run?.(); if (r?.id) onResume(r); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   return html`<ol class="fs-fix">${steps.map((s, i) => html`<li key=${i} class=${did.includes(i) ? 'is-did' : ''}><i>${did.includes(i) ? html`<${Icon} n="check" />` : i + 1}</i><span>${s.text}</span>${s.action && html`<${Btn} size="s" onClick=${() => act(s.action, i)}>${s.action.label}</${Btn}>`}</li>`)}</ol>`;
 }
 // 同一步是不是常常失敗：連續出事的，先停下來比一直重試好
@@ -62,7 +64,7 @@ function Report({ run, pane }) {
   const main = html`<header class="fs-dh"><${Face} mood="think" size=${48} /><div><h2>${d.title}</h2><p><${FlowIcon} flow=${flow || run.flow} size=${20} /><span>${run.name}</span><time>${dayAt(run.startedAt)}</time></p></div></header>
     <p class="fs-why1">${d.why}</p>${!wide && map}
     ${d.causes?.length > 0 && html`<section class="fs-cause"><h3>可能的原因</h3><ul>${d.causes.map((c) => html`<li key=${c.text || c}>${c.text || c}</li>`)}</ul></section>`}
-    ${steps.length > 0 && html`<section><h3>可以這樣修</h3><${Fixes} steps=${steps} pane=${pane} onResume=${back} /></section>`}
+    ${steps.length > 0 && html`<section><h3>可以這樣修</h3><${Fixes} steps=${steps} pane=${pane} runId=${run.id} onResume=${back} /></section>`}
     <section class="fs-redo"><div><b>${d.canResume ? '修好之後，從這一步接著跑' : '修好之後，重新執行一次'}</b><small>${d.canResume ? '前面做完的不會重做，也不會重複寄出。' : flow ? '會從第一步開始。' : '原本的流程已經刪掉了，要先從垃圾桶放回來。'}</small></div>
       <footer>${d.canResume && html`<${Btn} kind="primary" icon="play" busy=${busy} onClick=${resume}>接著跑</${Btn}>`}<${Btn} kind=${d.canResume ? 'soft' : 'primary'} icon="rotate-cw" disabled=${!flow} onClick=${() => launch(flow, pane, { mode: run.mode === 'draft' ? 'draft' : 'live', like: run })}>整條重跑</${Btn}></footer></section>
     <button type="button" class="fs-help" onClick=${help}><${Icon} n="sparkles" /><span><b>請芝芝一起看</b><small>會把這次的錯誤說明交給芝芝，不包含金鑰</small></span><${Icon} n="caret-right" /></button>

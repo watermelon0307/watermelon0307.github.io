@@ -7,12 +7,14 @@ import { TRIGGER, GROUPS, nodeList, triggerList, nodeType, triggerType, groupOf 
 // ---------- 找 ----------
 const flat = (t) => String(t || '').toLowerCase().replace(/[\s_\-.・／/]+/g, '');
 const inOrder = (word, text) => { let i = 0; for (const c of text) if (c === word[i]) i++; return i === word.length; };
+// 說法和名稱前後對調也找得到：「新增筆記」→ 關鍵字裡有「筆記」和「新增」的步驟
+const nearly = (w, text) => { if (!/^[\u3400-\u9fff]{4,}$/.test(w)) return false; let hit = 0; for (let i = 0; i < w.length - 1; i++) if (text.includes(w.slice(i, i + 2))) hit++; return hit / (w.length - 1) >= 0.5; };
 /** 中文名稱、英文代號、關鍵字都找得到；打錯一兩個字母的英文也盡量猜 */
 export function findSteps(list, query) {
   const words = String(query).toLowerCase().split(/\s+/).map(flat).filter(Boolean); if (!words.length) return list;
   return list.map((d, i) => {
     const name = flat(d.name), type = flat(d.type), keys = flat(d.keywords), desc = flat(d.desc), group = flat(groupOf(d.type)?.name); let total = 0;
-    for (const w of words) { const p = name === w ? 120 : name.startsWith(w) ? 100 : name.includes(w) ? 80 : keys.includes(w) ? 60 : type.includes(w) ? 50 : desc.includes(w) || group === w ? 30 : /^[a-z0-9]{4,}$/.test(w) && inOrder(w, type) ? 12 : 0; if (!p) return null; total += p; }
+    for (const w of words) { const p = name === w ? 120 : name.startsWith(w) ? 100 : name.includes(w) ? 80 : keys.includes(w) ? 60 : type.includes(w) ? 50 : desc.includes(w) || group === w ? 30 : /^[a-z0-9]{4,}$/.test(w) && inOrder(w, type) ? 12 : nearly(w, name + '｜' + keys + '｜' + desc) ? 10 : 0; if (!p) return null; total += p; }
     return { d, p: total - (d.type.startsWith('tool.') ? 25 : 0) - i * 0.001 };
   }).filter(Boolean).sort((a, b) => b.p - a.p).map((x) => x.d);
 }
@@ -29,7 +31,10 @@ function StepList({ s, near, onPick, onGrab, triggers = false, auto = false, foo
   const [q, setQ] = useState(''), [group, setGroup] = useState(null), [open, setOpen] = useState(null), [at, setAt] = useState(0), box = useRef();
   const all = useMemo(() => [...(triggers ? triggerList().map((d) => ({ ...d, group: 'trigger' })) : []), ...nodeList()], [triggers]), groups = GROUPS.filter((g) => triggers || g.id !== 'trigger');
   const sections = useMemo(() => {
-    if (q.trim()) { const l = findSteps(all, q); return [{ id: 'q', items: l.slice(0, 60) }]; }
+    if (q.trim()) {   // 觸發方式選了會換掉開頭，和「加一步」分開列；已經選著一個步驟時，步驟排前面
+      const l = findSteps(all, q).slice(0, 60), starts = l.filter((d) => d.group === 'trigger'), steps = l.filter((d) => d.group !== 'trigger'), both = starts.length && steps.length, a = { id: 'q', name: both ? '加一步' : '', items: steps }, b = { id: 'qt', name: both ? '換掉開頭的觸發方式' : '', items: starts };
+      return (near && near !== TRIGGER ? [a, b] : [b, a]).filter((x) => x.items.length);
+    }
     if (group) {
       const l = all.filter((d) => d.group === group), app = l.filter((d) => /^(service|mcp)\./.test(d.type)), tool = l.filter((d) => d.type.startsWith('tool.')), rest = l.filter((d) => !app.includes(d) && !tool.includes(d));
       return [{ id: 'main', items: rest }, app.length && { id: 'app', name: '連接的應用', items: app, fold: rest.length > 0 }, tool.length && { id: 'tool', name: '芝芝的其他工具', items: tool, fold: rest.length > 0 }].filter(Boolean);

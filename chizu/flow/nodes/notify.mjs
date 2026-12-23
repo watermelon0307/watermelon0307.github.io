@@ -25,7 +25,14 @@ const tidyHeld = () => { const old = addDays(today(), -3), l = settings.peek(HEL
 // ---------- 送出 ----------
 // 卡片會把換行收成空白，條列的內容要自己隔開才看得懂
 const flat = (s) => s.split('\n').map((l) => l.replace(/^\s*・\s*/, '').trim()).filter(Boolean).reduce((a, l) => (a ? a + (/[。！？；，：:,.!?]$/.test(a) ? '' : '；') + l : l), '');
-const card = ({ key, title, body, open }) => { alerts.value = [...alerts.peek().filter((a) => a.key !== key), { key, t: Date.now(), title, body: flat(body), icon: 'workflow', tone: 'cheese', open: open.route || null, actions: open.url ? [{ id: 'web', label: '打開網頁', run: () => { window.open(open.url, '_blank', 'noopener'); } }] : [] }].slice(-6); };
+// 有人在用（動了滑鼠、按了鍵、碰了螢幕）才開始倒數，停在卡片上就等一下；沒有人在就一直留著
+const STAY = 9000, SIGNS = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
+function fade(key, t) {
+  const end = () => { if (!alerts.peek().some((a) => a.key === key && a.t === t)) return; if (document.querySelector('.sh-al:hover, .sh-al:focus-within')) setTimeout(end, 2000); else dismiss(key); };
+  const begin = () => { SIGNS.forEach((e) => removeEventListener(e, begin, true)); setTimeout(end, STAY); };
+  SIGNS.forEach((e) => addEventListener(e, begin, { capture: true, passive: true }));
+}
+const card = ({ key, title, body, open }) => { const t = Date.now(); fade(key, t); alerts.value = [...alerts.peek().filter((a) => a.key !== key), { key, t, title, body: flat(body), icon: 'workflow', tone: 'cheese', open: open.route || null, actions: open.url ? [{ id: 'web', label: '打開網頁', run: () => { window.open(open.url, '_blank', 'noopener'); } }] : [] }].slice(-6); };
 // 桌寵在的話會接走這個事件（preventDefault），沒有人接就回 false
 const petSays = (n) => !window.dispatchEvent(new CustomEvent('chizu:say', { cancelable: true, detail: { text: joinParts([n.title, n.body], '\n'), title: n.title, body: n.body, open: n.open.route || n.open.url || null, from: 'flow' } }));
 const SEND = {

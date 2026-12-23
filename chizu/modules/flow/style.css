@@ -155,6 +155,7 @@ html[data-motion=off] .fs-st1-ic::after, html[data-motion=off] .fs-st1-h small {
 .fs-wq { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .fs-wq.sz-s { grid-template-columns: minmax(0, 1fr); } .fs-wq.sz-l { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 
 /* ── 浮動控制器 ── */
+.fs-float .fs-okt { max-height: 148px; font-size: var(--fs-s); line-height: 1.6; }
 .fs-float, .fs-puck { position: fixed; z-index: 60; } .fs-float { display: flex; flex-direction: column; width: 320px; max-height: min(560px, calc(100vh - 24px)); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--sh-2); animation: fs-pop var(--t) var(--ease); } @keyframes fs-pop { from { opacity: 0; transform: translateY(8px); } } html[data-motion=off] .fs-float, html[data-motion=off] .fs-puck { animation: none; }
 .fs-float > header, .fs-pip > header { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 12px; border-bottom: 1px solid var(--line-2); } .fs-float > header { cursor: grab; touch-action: none; border-radius: var(--r-l) var(--r-l) 0 0; } .fs-float > header:active { cursor: grabbing; } .fs-float > header > b, .fs-pip > header > b { flex: 1; min-width: 0; font-weight: var(--w-t); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fs-float > header > span { display: flex; cursor: default; }
 .fs-puck { animation: fs-pop var(--t) var(--ease); } .fs-puck button { position: relative; display: grid; place-items: center; width: 60px; height: 60px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); box-shadow: var(--sh-2); touch-action: none; cursor: grab; } .fs-puck .cz-face { position: relative; } .fs-puck em { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--caramel); color: var(--surface); font: 600 .75rem/1 var(--f-num); }
@@ -200,3 +201,6 @@ html[data-motion=off] .fs-st1-ic::after, html[data-motion=off] .fs-st1-h small {
   .fs-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fs-set { flex-wrap: wrap; } .fs-set > div .cz-seg { max-width: 100%; } .fs-master { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 16px; gap: 4px 12px; }
   .fs-picks { grid-template-columns: minmax(0, 1fr); } .fs-ideas button { width: 100%; justify-content: space-between; } .fs-ideas { gap: 6px; } .fs-mine > header { flex-wrap: wrap; }
 }
+
+/* 長標題折行時兩行差不多長，不要只掉一個字下來 */
+.fs-view h1 { text-wrap: balance; }

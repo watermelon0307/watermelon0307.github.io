@@ -1,9 +1,9 @@
 // 一句話模式：打字、即時看到解析出來的膠囊，每個都能點了改；缺的才問，不擅自決定時刻。
 import { html, useState } from '../../../core/lib.mjs';
-import { Icon, IconBtn, Chip, Area, Input, Btn, Cat, menu, popover, prompt, pickDate, pickTime, presetRule, presetOf, toast, cx, isPhone } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Area, Cat, menu, popover, prompt, pickDate, pickTime, presetRule, presetOf, toast, cx, isPhone } from '../../../core/ui.mjs';
 import { listen, canListen } from '../../../core/speech.mjs';
 import { fmtDuration, today } from '../../../core/time.mjs';
-import { CATS, ON_CLASH, put, asksOf, lengthOf, remindAt } from './draft.mjs';
+import { CATS, ON_CLASH, asksOf, lengthOf, remindAt } from './draft.mjs';
 import { sayDay, sayRepeat, sayRemind, md, FLEX } from './words.mjs';
 import { ClashLine } from '../plan/clash.mjs';
 import { timeChoices } from '../plan/choices.mjs';
@@ -59,4 +59,3 @@ export function Sentence({ text, type, onEnter, auto = true }) {
 export function Result({ form: f, set, exclude }) {
   return html`<div class="cm-res"><input class="cm-title" value=${f.title} placeholder="日程名稱" aria-label="日程名稱" onInput=${(e) => set({ title: e.target.value })} /><${Chips} form=${f} set=${set} /><${Asks} form=${f} set=${set} /><${ClashLine} form=${f} set=${set} exclude=${exclude} /></div>`;
 }
-export { put, Btn, Chip, Input };

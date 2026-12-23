@@ -1,7 +1,7 @@
 // 健康紀錄的摘要：畫面、小工具、給芝芝看的資料、給醫生看的一頁共用同一份算法。只敘述，不評價。
 import { addDays, daysOf, fmtDuration, fmtShort, timeOf, today } from '../../core/time.mjs';
-import { averages, asleep, clock, pos, qualityName } from './night.mjs';
-import { gaps, nameOf, usualLength } from './cycle.mjs';
+import { averages, asleep, clock, qualityName } from './night.mjs';
+import { gaps, usualLength } from './cycle.mjs';
 import { MEASURES, TYPES, oddMeasure, shown, withUnit } from './measures.mjs';
 import { activeMeds, between, cycleDay, daysLeft, drank, guessNext, lastOf, listOf, nextVisit, nightOn, periods, prefs } from './data.mjs';
 
@@ -29,4 +29,3 @@ export const PARTS = ['water', 'sleep', 'cycle', 'visits', ...TYPES];
 
 // 這幾天有沒有和自己平常差很多的。只提一件最近的，不列一長串
 export function unusual() { const from = addDays(today(), -3); for (const t of TYPES) { const o = prefs().on.includes(t) && oddMeasure(t, listOf(t)); if (o && o.date >= from) return { ...o, type: t }; } return null; }
-export { clock, pos };

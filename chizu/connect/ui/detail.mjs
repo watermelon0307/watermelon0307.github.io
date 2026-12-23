@@ -40,7 +40,7 @@ function Health({ c, busy, onTest }) {
   return html`<div class=${`cn-health t-${st.tone}`}><${Icon} n=${st.icon} /><span><b>${{ ok: '連線正常', warn: '連得上，有一件事要留意' }[st.tone] || '還沒測試過'}</b><small>${[x?.ok && x.note, flows].filter(Boolean).join('・')}</small></span><${Btn} busy=${busy} onClick=${onTest}>測試</${Btn}></div>`;
 }
 
-export function Detail({ id, base, back }) {
+export function Detail({ id, base, back, from }) {
   const pane = usePane(), c = connection(id), s = c && serviceOf(c.service), [busy, setBusy] = useState(false), [level, setLevel] = useState(''), [fresh, setFresh] = useState(null);
   const [, resumed] = useState(() => { if (back?.resume?.id === id) (back.error ? Promise.reject(back.error) : takeTokens(id, back.tokens, back.resume.allow)).catch((e) => setFresh(asConnectError(e))); return 0; });
   if (!c || !s) return html`<${Page} title="應用連接" back=${() => pane.go(base + '/connect')} class="cn"><${Empty} icon="unplug" title="這個連線已經不在了" text="可能已經中斷，或是在別的裝置建立的。" action=${html`<${Btn} onClick=${() => pane.go(base + '/connect')}>回應用連接</${Btn}>`} /></${Page}>`;
@@ -54,13 +54,13 @@ export function Detail({ id, base, back }) {
     if (!more) { updateConnection(id, { allow }).catch((e) => toast(e.message, { tone: 'bad' })); return; }
     setLevel(l); toast(`要再登入一次 ${PROVIDERS[o.provider].name}，多給「${LEVEL_NAMES[l]}」這項權限`); again(allow).catch((e) => toast(e.message, { tone: 'bad' })).finally(() => setLevel(''));
   };
-  const edit = () => sheet(({ close }) => html`<${Edit} c=${c} s=${s} base=${base} close=${close} />`, { title: `${c.name}的設定`, size: 'm' });
+  const edit = () => sheet(({ close }) => html`<${Edit} c=${c} s=${s} base=${base} close=${close} />`, { title: `${c.name}${/[\w)]$/.test(c.name) ? ' ' : ''}的設定`, size: 'm' });
   const change = async () => { const f = await pickFolder(); if (f) await updateConnection(id, { folder: f }); };
   const fix = o ? html`<${Btn} icon="sign-in" onClick=${() => settle(again())}>重新授權</${Btn}>` : folder ? html`<${Btn} onClick=${() => settle(handle(c).folder().then((h) => folderReady(h, { ask: true })))}>重新允許</${Btn}><${Btn} onClick=${() => settle(change())}>換一個資料夾</${Btn}>` : html`<${Btn} onClick=${edit}>改設定</${Btn}>`;
   const run = async (fn, ok) => { setBusy(true); try { toast((await fn(handle(c)), ok), { tone: 'ok' }); } catch (e) { setFresh(asConnectError(e)); } finally { setBusy(false); } };
   const extra = async () => { setBusy(true); try { toast(await s.extra.run(handle(c)), { tone: 'ok', action: s.extra.page && { label: '去看看', run: () => openTo(pane, base, s.extra.page) } }); } catch (e) { setFresh(asConnectError(e)); } finally { setBusy(false); } };
 
-  return html`<${Page} class="cn" back=${() => pane.go(base + '/connect')} title=${html`<div class=${cx('cn-title', [...c.name].length > 14 && 'is-long')}><${Mark} s=${s} /><${EditText} tag="h1" value=${c.name} onSave=${(name) => updateConnection(id, { name })} /></div>`} sub=${[s.name !== c.name && s.name, c.status?.who !== c.name && c.status?.who].filter(Boolean).join('・') || s.desc}>
+  return html`<${Page} class="cn" back=${() => pane.go(from || base + '/connect')} title=${html`<div class=${cx('cn-title', [...c.name].length > 14 && 'is-long')}><${Mark} s=${s} /><${EditText} tag="h1" value=${c.name} onSave=${(name) => updateConnection(id, { name })} /></div>`} sub=${[s.name !== c.name && s.name, c.status?.who !== c.name && c.status?.who].filter(Boolean).join('・') || s.desc}>
     ${wrong ? html`<${Trouble} error=${wrong} s=${s} base=${base}>${fix}<${Btn} busy=${busy} onClick=${test}>再測一次</${Btn}></${Trouble}>` : html`<${Health} ...${{ c, busy, onTest: test }} />${c.status?.warn && html`<${Note} tone="warn">${c.status.warn}</${Note}>`}`}
     ${!wrong && c.status?.ask && html`<${Note} tone="info" action=${html`<${Btn} size="s" onClick=${() => confirmConnection(id)}>有收到</${Btn}>`}>${c.status.ask}</${Note}>`}
     <${Section} title="芝芝可以做什麼"><${Levels} s=${s} allow=${c.allow} busy=${level} onChange=${setAllow} /></${Section}>

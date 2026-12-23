@@ -170,7 +170,8 @@ export function defaultView(source, type = 'table', patch = {}) {
   const info = viewInfo(type), pick = (types) => { for (const t of types) { const f = source.fields.find((x) => x.type === t && !x.hidden); if (f) return f.id; } return null; };
   const v = { id: 'v_' + shortId(6), type, name: info.name, icon: null, sort: [], filter: { op: 'and', rules: [] }, group: null, opts: {} }, plain = source.fields.filter((f) => !f.main && !f.hidden && !['image', 'longtext', 'json', 'created', 'updated'].includes(f.type));
   if (type === 'board') v.group = pick(NEEDS.option.types); if (type === 'gallery' || type === 'masonry') v.cover = pick(['image']) || (source.kind === 'record' ? 'cover' : null);
-  if (['calendar', 'timeline', 'gantt'].includes(type)) { v.date = pick(['daterange', 'date', 'created']); const second = source.fields.filter((f) => f.type === 'date' && f.id !== v.date); v.end = source.field(v.date)?.type === 'date' ? second.find((f) => /(結束|截止|完成|到)/.test(f.name))?.id || null : null; }
+  // 待辦有「打算哪天做」和「期限」：從開始排到期限；「完成時間」不能改，不能拿來當結束
+  if (['calendar', 'timeline', 'gantt'].includes(type)) { const free = (id) => { const f = source.field(id); return f?.type === 'date' && !f.readonly; }; v.date = pick(['daterange', 'date', 'created']); if (source.field(v.date)?.type !== 'date') v.end = null; else if (free('start') && free('due')) { v.date = 'start'; v.end = 'due'; } else v.end = source.fields.find((f) => f.type === 'date' && f.id !== v.date && !f.readonly && /(結束|截止|完成|到)/.test(f.name))?.id || null; }
   if (type === 'map') v.place = pick(['location']);
   if (source.show) v.show = source.show.filter((x) => source.field(x) && x !== v.group); else if (type !== 'table') v.show = plain.filter((f) => f.id !== v.group && f.id !== v.cover).slice(0, type === 'list' ? 4 : 3).map((f) => f.id);
   return { ...v, ...patch };

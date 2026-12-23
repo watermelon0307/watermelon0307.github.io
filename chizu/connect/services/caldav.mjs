@@ -16,7 +16,7 @@ const LIST = find('<d:resourcetype/><d:displayname/><c:supported-calendar-compon
 const canWrite = (r) => { const set = kid(r.props, 'current-user-privilege-set'); return !set || kids(set, 'privilege').some((p) => kid(p, 'write') || kid(p, 'all') || kid(p, 'write-content') || kid(p, 'bind')); };
 
 // 使用者貼的可能是首頁、帳號那一層或某個日曆：照標準一路找到「日曆清單」那一層
-async function calendars(conn, o = {}) {
+export async function calendars(conn, o = {}) {
   const at = conn.config.url, list = (rows, base) => rows.filter((r) => r.props && isCalendar(r) && hasEvents(r)).map((r) => ({ url: new URL(r.href, base).href, name: textIn(r.props, 'displayname') || r.parts[r.parts.length - 1], readOnly: !canWrite(r) }));
   const here = await propfind(conn, at, { depth: 1, body: LIST, ...o }), found = list(here, at); if (found.length) return found;
   const [me] = await propfind(conn, at, { depth: 0, body: find('<d:current-user-principal/>'), ...o }), who = textIn(kid(me?.props, 'current-user-principal'), 'href'); if (!who) return [];

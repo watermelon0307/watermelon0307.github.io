@@ -10,9 +10,9 @@ const css = (path) => loadCSS(new URL(path, import.meta.url).href);
 css('./style.css');
 export const chatCSS = () => css('../chat/style.css');
 
-// 每一頁的外框。up：回到哪裡，null 是不要返回鈕；沒寫時，AI 中心回入口，Flow 工作室只有手機需要（桌面有側欄）
+// 每一頁的外框。up：回到哪裡，null 是不要返回鈕；沒寫時，AI 中心回入口，Flow 工作室只有手機需要（桌面有側欄），回到設定頁，那裡是這些頁面的入口
 export function Frame({ base = '#/agents', up, class: c, children, ...p }) {
-  const pane = usePane(), to = up === null ? null : up || (base === '#/agents' ? '#/agents' : pane.size === 'narrow' ? base : null);
+  const pane = usePane(), to = up === null ? null : up || (base === '#/agents' ? '#/agents' : pane.size === 'narrow' ? base + '/settings' : null);
   return html`<${Page} ...${p} class=${cx('ag', c)} back=${to ? () => pane.go(to) : undefined}>${children}</${Page}>`;
 }
 // 助手的臉：芝芝用自己的臉，其他人是淡淡的底色加圖示，也可以換成照片

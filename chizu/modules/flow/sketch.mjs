@@ -2,6 +2,7 @@
 // 生成頁（create.mjs）和模板頁（market.mjs）共用，兩邊說法才會一樣。
 import { html, signal, useMemo, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
+import { go, route } from '../../core/router.mjs';
 import { Btn, Icon, Select, Skeleton, useAsync, toast, loadCSS, cx } from '../../core/ui.mjs';
 import { MODES, validate, normalize, nodeType, triggerType, TRIGGER, setNode, estimate } from '../../flow/index.mjs';
 import { explainSteps } from '../../flow/generate.mjs';
@@ -48,7 +49,7 @@ export function gapsOf(flow) {
   try {
     return validate(normalize(flow)).filter((x) => x.level === 'error').map((x) => {
       const n = x.node === TRIGGER ? flow.trigger : flow.nodes.find((k) => k.id === x.node), d = x.node === TRIGGER ? triggerType(n?.type) : nodeType(n?.type), f = d?.fields?.find((k) => k.id === x.field);
-      return { node: x.node, name: x.node === TRIGGER ? d?.name || '觸發方式' : n?.name || d?.name || '', field: f || null, text: x.text };
+      return { node: x.node, name: x.node === TRIGGER ? d?.name || '觸發方式' : n?.name || d?.name || '', field: x.open ? null : f || null, text: x.text, open: x.open };
     });
   } catch (e) { console.warn('檢查不了流程', e); return []; }
 }
@@ -67,7 +68,7 @@ export function useGaps(flow) {
 const order = (list, k, key) => { const i = list.findIndex((x) => key(x) === k); return i < 0 ? 999 : i; };
 /** 直接在這裡把缺的填完，不必打開編輯器 */
 export function Gaps({ flow, list, onChange }) {
-  return html`<div class="fm-gaps">${list.map((g) => (g.field ? html`<div key=${g.node + g.field.id} class=${cx(g.done && 'is-done')}><${Blank} flow=${flow} f=${{ ...g.field, hint: `用在「${g.name}」這一步。${g.field.hint || ''}` }} value=${(g.node === TRIGGER ? flow.trigger : flow.nodes.find((n) => n.id === g.node)?.params)?.[g.field.id]} onChange=${(v) => onChange(fillGap(flow, g, v))} /></div>` : html`<p key=${g.node + g.text} class="fm-gap"><${Icon} n="circle-alert" />${g.text}</p>`))}</div>`;
+  return html`<div class="fm-gaps">${list.map((g) => (g.field ? html`<div key=${g.node + g.field.id} class=${cx(g.done && 'is-done')}><${Blank} flow=${flow} f=${{ ...g.field, hint: `用在「${g.name}」這一步。${g.field.hint || ''}` }} value=${(g.node === TRIGGER ? flow.trigger : flow.nodes.find((n) => n.id === g.node)?.params)?.[g.field.id]} onChange=${(v) => onChange(fillGap(flow, g, v))} /></div>` : html`<p key=${g.node + g.text} class="fm-gap"><${Icon} n="circle-alert" /><span>${g.text}</span>${g.open && html`<${Btn} size="s" onClick=${() => go(`${g.open.path}?back=${encodeURIComponent(route.peek().hash)}`)}>${g.open.label}</${Btn}>`}</p>`))}</div>`;
 }
 export const fillGap = (flow, g, v) => (g.node === TRIGGER ? setNode(flow, TRIGGER, { [g.field.id]: v }) : setNode(flow, g.node, { params: { ...flow.nodes.find((n) => n.id === g.node).params, [g.field.id]: v } }));
 

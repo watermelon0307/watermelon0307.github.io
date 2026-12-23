@@ -27,12 +27,14 @@ export const facts = signal({ devices: [], codeSeen: true });                   
 export const why = signal('');                                                     // 為什麼自動鎖上
 export const find = (id) => all.value.find((it) => it.id === id) || null;
 
-// 每次打開是一個工作階段：{ key, items, blanks }。上鎖時 session 立刻清空，但已經排隊的寫入還握著自己的那一份，會好好寫完
+// 每次打開是一個工作階段：{ key, items, blanks, bad }（bad：讀不出來的有幾格）。上鎖時 session 立刻清空，但已經排隊的寫入還握著自己的那一份，會好好寫完
 let head = null, session = null, tries = 0, line = Promise.resolve(), wire = null;
 const need = () => { if (!session) throw new CryptError('locked', '密碼箱鎖上了，打開後再試一次'); return session; };
 // 寫入排隊：兩個動作同時跑會用到同一批空格子
 const inLine = (work) => { const mine = line.then(work); line = mine.catch(() => {}); return mine; };
-const change = (work) => { try { const s = need(); return inLine(() => work(s)); } catch (e) { return Promise.reject(e); } };
+// 空間滿了的時候瀏覽器只丟英文代號，換成看得懂的
+const full = (e) => { throw e?.name === 'QuotaExceededError' ? new Error('這台裝置的空間滿了，存不進去。先清掉一些大的檔案再試。') : e; };
+const change = (work) => { try { const s = need(); return inLine(() => work(s)).catch(full); } catch (e) { return Promise.reject(e); } };
 const namesOf = async (start) => (await db.keys('kv')).filter((k) => typeof k === 'string' && k.startsWith(start));
 
 // ---------- 開機 ----------
@@ -73,9 +75,10 @@ export async function unlock(by) {
   if (by.password != null && head.pass.iterations < ITERATIONS) changePassword(by, by.password).catch(() => {});   // 以後調高次數時，順手換成新的
 }
 async function opened(key) {
-  const s = { key, items: [], blanks: [] }, before = await namesOf(PART); session = s; await load(s);
+  const s = { key, items: [], blanks: [], bad: 0 }, before = await namesOf(PART); session = s; await load(s);
   batch(() => { why.value = ''; state.value = 'open'; }); startWatch(); sweep(s, before).catch(console.warn);
 }
+export const missed = () => tries;
 export async function check(password) { await prove({ password }, (h) => openVault(h, { password })); }
 export async function changePassword(by, password) { await putHead((await prove(by, (h) => rewrap(h, by, { password }))).head); }
 export async function renewCode(by) { const made = await prove(by, (h) => rewrap(h, by, { code: true })); await putHead({ ...made.head, codeSeen: false }); return made.code; }
@@ -107,12 +110,12 @@ const showItems = (s) => { if (session === s) all.value = s.items; };           
 async function load(s) {
   const names = await namesOf(ROW), rows = await db.getMany('kv', names), list = [], free = []; let bad = 0;
   await Promise.all(names.map(async (name, i) => { const id = name.slice(ROW.length); try { const v = await unseal(s.key, 'row', id, rows[i]); if (v) list.push(v.type === 'draft' ? { ...v, id } : shape({ ...v, id })); else free.push(id); } catch { bad++; } }));
-  s.items = list; s.blanks = free; if (session === s) batch(() => { all.value = list; damaged.value = bad; });
+  s.items = list; s.blanks = free; s.bad = bad; if (session === s) batch(() => { all.value = list; damaged.value = bad; });
 }
 // 所有寫入都走這裡：內容、空格子、照片在同一個交易裡，中途斷電也不會只寫一半
 async function commit(s, puts, dels = [], { parts = [], drop = [] } = {}) {
-  const have = s.items, ids = new Set(have.map((it) => it.id)), gone = new Set(dels), real = have.length + puts.filter((p) => !ids.has(p.id)).length - dels.length;
-  const want = Math.max(have.length + s.blanks.length, Math.ceil(real / POOL) * POOL) - real, made = await Promise.all(Array.from({ length: Math.max(0, want - s.blanks.length) }, () => blank(s.key)));
+  const have = s.items, ids = new Set(have.map((it) => it.id)), gone = new Set(dels), real = have.length + s.bad + puts.filter((p) => !ids.has(p.id)).length - dels.length;
+  const want = Math.max(have.length + s.bad + s.blanks.length, Math.ceil(real / POOL) * POOL) - real, made = await Promise.all(Array.from({ length: Math.max(0, want - s.blanks.length) }, () => blank(s.key)));
   await db.kvWrite([...(await Promise.all(puts.map((it) => row(s.key, it)))), ...made, ...parts], [...s.blanks.slice(want), ...dels].map((id) => ROW + id).concat(drop.map((id) => PART + id)));
   const now = new Map(puts.map((it) => [it.id, it])); s.blanks = [...s.blanks.slice(0, want), ...made.map(([name]) => name.slice(ROW.length))];
   s.items = [...have.filter((it) => !gone.has(it.id)).map((it) => now.get(it.id) || it), ...puts.filter((it) => !ids.has(it.id))];
@@ -166,6 +169,7 @@ async function sealDraft(s, { route, form, photos = {} }) {
   const old = s.items.filter((it) => it.type === 'draft'), p = await withPhotos(s, { photos: {} }, null, photos);
   await commit(s, [{ id: newId(), type: 'draft', route, form, photos: p.item.photos, at: nowISO() }], old.map((it) => it.id), { parts: p.parts, drop: old.flatMap(partsOf) });
 }
+export const keepDraft = (d) => change((s) => sealDraft(s, d));
 export const draft = computed(() => all.value.find((it) => it.type === 'draft') || null);
 export async function takeDraft(d) { const photos = {}; for (const [side, ref] of Object.entries(d.photos || {})) photos[side] = await photoBlob(ref).catch(() => undefined); await purge([d.id]); return { form: d.form, photos }; }
 

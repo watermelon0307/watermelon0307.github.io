@@ -98,8 +98,9 @@ export function planSave(siblings, spec) {
 }
 
 // ---------- 打字的答案 ----------
-export const plainText = (s) => clozePlain(s).replace(/!\[[^\]]*\]\([^)]*\)|\[sound:[^\]]*\]/g, '').replace(/([\u3400-\u9fff々〆ヶ]+)\[([^\]]+)\](?!\()/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\{[^}]*\}/g, '$1').replace(/\*\*|__|~~|==|`|^\s*(?:#{1,6}|>|[-*+])\s+/gm, '').replace(/\\([!-/:-@[-`{-~])/g, '$1').trim();
-const keyOf = (ch) => { const k = fold(ch.normalize('NFKC').toLowerCase()); return /^[\s\p{P}\p{S}]*$/u.test(k) ? '' : k; };
+export const plainText = (s) => clozePlain(s).replace(/!\[[^\]]*\]\([^)]*\)|\[sound:[^\]]*\]/g, '').replace(/([\u3400-\u9fff\uf900-\ufaff々〆ヶ][\u3040-\u30ffー]*)\[([^\]\n]{1,24})\](?![({])/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\{[^}]*\}/g, '$1').replace(/\*\*|__|~~|==|`|^\s*(?:#{1,6}|>|[-*+])\s+/gm, '').replace(/\\([!-/:-@[-`{-~])/g, '$1').trim();
+// 簡繁不計較；重音符號要計較（café 寫成 cafe 是拼錯），所以拉丁字母不走 fold
+const keyOf = (ch) => { const low = ch.normalize('NFKC').toLowerCase(), k = /^[\u3400-\u9fff\uf900-\ufaff]/.test(low) ? fold(low) : low; return /^[\s\p{P}\p{S}]*$/u.test(k) ? '' : k; };
 const hira = (s) => s.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 const loose = (k) => hira(k.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));      // 重音符號、平片假名寫錯算「差一點」
 const units = (s) => [...String(s).normalize('NFC')].map((ch) => ({ ch, k: keyOf(ch) }));

@@ -11,6 +11,9 @@ const { describeTrigger } = await import('../../chizu/flow/triggers.mjs'), { est
 const tool = (name) => ({ name, title: name, desc: name, perm: 'update', params: { type: 'object', properties: { workflow: { type: 'string' } }, required: ['workflow'] }, run: async () => ({}) }), fake = ['pause_workflow', 'enable_workflow'].map(tool);
 linkTools({ list: () => fake, get: (n) => fake.find((t) => t.name === n) });
 
+// 檢查會看連線在不在、有沒有允許這一步要做的事，所以放一個什麼都允許的
+const { settings } = await import('../../chizu/core/settings.mjs'); settings.set('connect.list', [{ id: 'conn_1', service: 'webdav', name: '測試用', allow: ['read', 'create', 'update', 'delete', 'external', 'share'] }]);
+
 const SAMPLE = { text: '範例', connection: 'conn_1', place: '台北', project: 'project_1', folder: 'folder_1', collection: 'collection_1', object: 'object_1', file: 'blob_1', date: '2026-12-30', multi: ['a', 'b'], tags: ['甲/乙'], toggle: true, select: 'device', time: '08:00', number: 3, duration: 30 };
 const fillAll = (t) => Object.fromEntries(t.vars.map((v) => [v.id, v.default !== undefined && v.type !== 'toggle' ? v.default : v.id === 'url' ? 'https://example.com/feed' : v.id === 'repo' ? 'octocat/hello' : SAMPLE[v.type]]));
 const errors = (f) => validate(normalize(f)).filter((x) => x.level === 'error');

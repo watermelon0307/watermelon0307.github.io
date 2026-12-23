@@ -45,4 +45,4 @@ export async function startReminders() {
   // 從系統通知按下按鈕
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type !== 'cz-action') return; const a = alerts.peek().find((x) => tagOf(x.key) === e.data.tag), act = a?.actions?.find((x) => x.id === e.data.action); if (act) { act.run(); dismiss(a.key); } });
 }
-export { permission, check as checkReminders };
+export { permission, check as checkReminders, chime };

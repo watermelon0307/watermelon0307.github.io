@@ -1,0 +1,54 @@
+// 時光機：每天第一次改之前留一份（不重複、機密的不留、有上限）、回到某一天、只還原一個、另存、版本紀錄抽屜。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withBrowser, overflow } from './browser.mjs';
+
+const DAY = 86400000, ago = (n, h = 0) => new Date(Date.now() - n * DAY - h * 3600000).toISOString(), ymd = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date(iso));
+const p = (id, content) => ({ id, type: 'paragraph', content }), raw = (id, kind, title, made, edited, more = {}) => ({ id, kind, title, tags: [], links: [], props: {}, version: 1, createdAt: ago(made), updatedAt: ago(edited), deletedAt: null, pinned: false, archived: false, ...more });
+await withBrowser(async ({ open }) => {
+  const page = await open({ size: 'phone', path: '/chizu/#/history' }); await page.waitForSelector('.hs-strip', { timeout: 30000 });
+  const seed = (list) => page.evaluate(async (l) => { const { store } = await import('/chizu/core/store.mjs'); await store.destroy([...store.everything(), ...store.everything({ trash: true })].map((o) => o.id)); store.importRaw(l, { overwrite: true }); }, list);
+  const update = (id, patch) => page.evaluate(async ([i, d]) => { (await import('/chizu/core/store.mjs')).store.update(i, d); return (await import('/chizu/modules/history/keep.mjs')).flushKeep(); }, [id, patch]);
+  const kept = (id) => page.evaluate(async (i) => (await (await import('/chizu/core/db.mjs')).db.versionsOf(i)).filter((v) => v.reason === '每天').map((v) => v.data.title), id);
+  const get = (id) => page.evaluate((i) => import('/chizu/core/store.mjs').then(({ store }) => store.peek(i)), id), days = () => page.evaluate(async () => Object.fromEntries(Object.entries((await (await import('/chizu/modules/history/keep.mjs')).readIndex()).days).map(([d, x]) => [d, Object.keys(x).sort()])));
+  // 直接放好某一天留下的一份（測試裡沒辦法真的等好幾天）
+  const plant = (id, daysAgo, data) => page.evaluate(async ([i, at, day, d]) => { const { db } = await import('/chizu/core/db.mjs'), key = await db.addVersion({ obj: i, at, reason: '每天', label: '', version: 1, data: d, bytes: 500 }), ix = (await db.kvGet('history.index')) || { days: {} }; (ix.days[day] ||= {})[i] = [key, 500]; await db.kvSet('history.index', ix); (await import('/chizu/modules/history/keep.mjs')).indexSig.value++; }, [id, ago(daysAgo), ymd(ago(daysAgo)), data]);
+
+  await test('每天第一次改之前自動留一份，之後同一天不再留；重新整理也不會重複', async () => {
+    await seed([raw('a', 'note', '原本的標題', 10, 3), raw('locked', 'note', '鎖住的', 10, 3, { locked: true }), raw('secret', 'note', '機密的', 10, 3, { secret: true }), raw('chat', 'chat', '對話', 10, 3), raw('new', 'note', '今天才寫的', 0, 0)]);
+    await update('a', { title: '改第一次' }); await update('a', { title: '改第二次' }); for (const id of ['locked', 'secret', 'chat', 'new']) await update(id, { title: '改了' });
+    assert.deepEqual(await kept('a'), ['原本的標題']); for (const id of ['locked', 'secret', 'chat', 'new']) assert.deepEqual(await kept(id), [], id); assert.deepEqual(await days(), { [ymd(ago(0))]: ['a'] });
+    await page.evaluate(() => import('/chizu/core/store.mjs').then((m) => m.store.flush?.())); await page.reload(); await page.waitForSelector('.hs-strip', { timeout: 30000 }); await update('a', { title: '改第三次' }); assert.deepEqual(await kept('a'), ['原本的標題']);
+    await page.evaluate(() => import('/chizu/core/store.mjs').then(({ store }) => store.destroy(['a']))); await page.waitForFunction(async () => !Object.keys((await (await import('/chizu/modules/history/keep.mjs')).readIndex()).days).length);
+  });
+
+  await test('一次改兩千筆也不卡畫面，三十天以前的一週留一份，超過上限從最舊的開始丟', async () => {
+    const r = await page.evaluate(async ([made]) => { const { store } = await import('/chizu/core/store.mjs'), k = await import('/chizu/modules/history/keep.mjs'), { db } = await import('/chizu/core/db.mjs'), { settings } = await import('/chizu/core/settings.mjs'), { addDays, today } = await import('/chizu/core/time.mjs');
+      store.importRaw(Array.from({ length: 2000 }, (_, i) => ({ id: 'm' + i, kind: 'note', title: '第' + i, tags: [], links: [], props: {}, version: 1, createdAt: made, updatedAt: made, deletedAt: null })), { overwrite: true });
+      let slow = 0, last = performance.now(), run = true; const beat = () => { const n = performance.now(); slow = Math.max(slow, n - last); last = n; if (run) setTimeout(beat, 4); }; store.updateMany(Array.from({ length: 2000 }, (_, i) => 'm' + i), { pinned: true }); await new Promise((ok) => setTimeout(ok, 30)); last = performance.now(); beat(); const t = performance.now(), n = await k.flushKeep(), ms = performance.now() - t; run = false;
+      const ix = { days: {} }; for (let i = 0; i <= 60; i++) { const day = addDays(today(), -i); ix.days[day] = { one: [await db.addVersion({ obj: 'one', at: day + 'T03:00:00.000Z', reason: '每天', data: { id: 'one', title: day } }), 1e6] }; } await db.kvSet('history.index', ix); settings.set('history.max', 400); await k.tidyKeep(); const all = Object.keys((await k.readIndex()).days).sort(), recent = all.filter((d) => d >= addDays(today(), -30)).length, older = all.length - recent; settings.set('history.max', 20); await k.tidyKeep(); const less = Object.keys((await k.readIndex()).days).sort(), rows = (await db.versionsOf('one')).length; settings.set('history.max', undefined); await k.clearKeep(); return { n, ms, slow, recent, older, less: less.length, newest: less.at(-1) === today(), rows }; }, [ago(9)]);
+    assert.equal(r.n, 2000); assert.ok(r.ms < 6000, `寫完花了 ${Math.round(r.ms)} 毫秒`); assert.ok(r.slow < 250, `最久卡住 ${Math.round(r.slow)} 毫秒`); assert.equal(r.recent, 31); assert.ok(r.older >= 4 && r.older <= 6, `更早的留了 ${r.older} 份`); assert.equal(r.less, 20); assert.equal(r.rows, 20); assert.equal(r.newest, true);
+  });
+
+  await test('回到某一天：看得到那天改過、新增、刪掉的；看差異、只還原這一個、可以復原', async () => {
+    const old = raw('n', 'note', '主城設定', 12, 8, { blocks: [p('1', '鐘樓有三層。'), p('2', '每天敲兩次鐘。')], folderId: null }); await seed([{ ...old, title: '主城設定（新）', updatedAt: ago(1), blocks: [p('1', '鐘樓有五層。'), p('3', '貓咪住在頂樓。')] }, raw('made', 'task', '四天前加的', 4, 4), raw('dead', 'note', '四天前刪的', 9, 4, { deletedAt: ago(4) })]); await plant('n', 4, old);
+    const day = ymd(ago(4)); await page.locator(`.hs-strip [data-day="${day}"]`).click(); await page.waitForFunction((d) => document.querySelector('.hs-strip').dataset.at === d, day); await page.waitForFunction(() => document.querySelectorAll('.hs-part').length === 3); assert.match(await page.locator('.hs-part').nth(0).innerText(), /改過[\s\S]*主城設定/); assert.match(await page.locator('.hs-part').nth(1).innerText(), /新增[\s\S]*四天前加的/); assert.match(await page.locator('.hs-part').nth(2).innerText(), /刪掉[\s\S]*四天前刪的/); assert.match(page.url(), new RegExp('day=' + day)); assert.deepEqual(await overflow(page), []);
+    await page.locator('.hs-part').nth(0).locator('.cz-row-main').click(); await page.waitForSelector('.hs-diff'); const diff = page.locator('.hs-diff'); assert.match(await diff.locator('del').allTextContents().then((l) => l.join('|')), /三/); assert.match(await diff.locator('ins').allTextContents().then((l) => l.join('|')), /五[\s\S]*貓咪住在頂樓/);
+    await page.locator('.hs-past .cz-seg button', { hasText: '當時的樣子' }).click(); await page.waitForFunction(() => /鐘樓有三層/.test(document.querySelector('.hs-body').innerText)); await page.locator('.hs-past .is-primary').click(); await page.waitForSelector('.hs-past', { state: 'detached' }); let n = await get('n'); assert.equal(n.title, '主城設定'); assert.deepEqual(n.blocks.map((b) => b.content), ['鐘樓有三層。', '每天敲兩次鐘。']);
+    await page.locator('.cz-toast button', { hasText: '復原' }).last().click(); await page.waitForFunction(() => import('/chizu/core/store.mjs').then(({ store }) => store.peek('n').title === '主城設定（新）')); assert.ok((await page.evaluate(async () => (await (await import('/chizu/core/versions.mjs')).versionsOf('n')).map((v) => v.reason))).includes('還原前'));
+    await page.locator('.hs-part').nth(2).locator('.cz-row-main').click(); await page.locator('.hs-past .is-primary', { hasText: '放回來' }).click(); assert.equal((await get('dead')).deletedAt ?? null, null);
+  });
+
+  await test('某個時刻的樣子算得對：之前、之後、還沒有它、那天沒有留', async () => {
+    const r = await page.evaluate(async () => { const { stateAt } = await import('/chizu/modules/history/past.mjs'), t = (d) => Date.parse(`2026-03-${d}T00:00:00Z`), iso = (d) => new Date(t(d)).toISOString(), now = { title: '現在', createdAt: iso('01'), updatedAt: iso('20') }, v = [{ at: iso('10'), data: { title: '一', createdAt: iso('01'), updatedAt: iso('02') } }, { at: iso('20'), data: { title: '二', createdAt: iso('01'), updatedAt: iso('15') } }], at = (d) => { const s = stateAt(now, v, t(d)); return [s.data?.title ?? null, s.exact]; }; return { a: at('05'), b: at('16'), c: at('25'), d: stateAt({ ...now, createdAt: iso('08') }, [], t('03')).data, e: at('12') }; });
+    assert.deepEqual(r, { a: ['一', true], b: ['二', true], c: ['現在', true], d: null, e: ['二', false] });
+  });
+
+  await test('版本紀錄抽屜：每一版說得出後來改了什麼、取名、還原、另存成新的一份', async () => {
+    const v1 = raw('t', 'task', '交報告', 9, 9, { status: 'todo', priority: 'normal' }); await seed([{ ...v1, title: '交期末報告', priority: 'high', updatedAt: ago(0, 1) }]); await plant('t', 2, v1); await page.evaluate(() => { import('/chizu/modules/history/index.mjs').then((m) => m.openHistory('t')); }); await page.waitForFunction(() => /後來改了標題、重要度/.test(document.querySelector('.hs-line')?.innerText)); assert.match(await page.locator('.hs-line').innerText(), /現在/);
+    await page.locator('.hs-line button').first().click(); assert.match(await page.locator('.hs-diff').innerText(), /重要度\s*普通\s*高/); await page.locator('.hs-one [aria-label="更多"]').click(); await page.locator('[role=menu] button, .cz-menu button', { hasText: '取名字' }).click(); await page.locator('[role=dialog] input').last().fill('交出去之前'); await page.keyboard.press('Enter'); await page.waitForFunction(() => /交出去之前/.test(document.querySelector('.hs-one header')?.innerText));
+    await page.locator('.hs-past button', { hasText: '另存成新的一份' }).click(); const copies = await page.evaluate(() => import('/chizu/core/store.mjs').then(({ store }) => store.all('task').map((x) => x.title))); assert.equal(copies.length, 2); assert.ok(copies.some((t) => /^交報告（.+的樣子）$/.test(t))); assert.ok(copies.includes('交期末報告'));
+    await page.locator('.hs-line .is-named button').click(); await page.locator('.hs-past .is-primary').click(); await page.waitForFunction(() => import('/chizu/core/store.mjs').then(({ store }) => store.peek('t').title === '交報告')); await page.waitForFunction(() => /還原前/.test(document.querySelector('.hs-line')?.innerText)); assert.equal(await page.evaluate(() => import('/chizu/modules/history/index.mjs').then((m) => m.openHistory('沒有這個'))), null);
+  });
+  assert.deepEqual(page.errors.filter((e) => !/404|modules\/(?!settings|trash|history)/.test(e)), []);
+});

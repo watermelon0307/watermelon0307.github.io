@@ -19,15 +19,15 @@ export function fixAll(s) {
   s.edit('修好檢查出來的問題', (f) => { const tried = new Set(); for (let x; (x = validate(f).find((y) => y.fix && !tried.has(y.node + y.text))) && n < 60; n++) { tried.add(x.node + x.text); f = x.fix.apply(f); } return f; });
   s.check(); if (before) toast(`已修好 ${before} 個地方`, { tone: 'ok', action: { label: '復原', run: s.undo } });
 }
-function Issues({ s, close }) {
+function Issues({ s, pane, close }) {
   const flow = s.flow.value, list = s.issues.value, can = list.filter((x) => x.fix), go = (x) => { close(); s.show(x.node || TRIGGER, { at: x.field }); };
   return html`<div class="fe-iss-p"><header><b>${list.length ? `有 ${list.length} 個地方要看一下` : '都沒有問題'}</b>${can.length > 1 && html`<${Btn} size="s" icon="wand-sparkles" onClick=${() => fixAll(s)}>能修的一次修好</${Btn}>`}</header>
     ${!list.length && html`<p class="fe-hint">可以執行了。先試跑一次，會送出或修改的步驟只給你看結果，不會真的做。</p>`}
-    <ul>${list.map((x) => { const n = x.node && (x.node === TRIGGER ? TRIGGER : flow.nodes.find((y) => y.id === x.node)), i = n && nodeInfo(flow, n); return html`<li key=${x.key}><button type="button" class="fe-is-b" onClick=${() => (x.perms ? (close(), askPerms(flow)) : go(x))}><${Icon} n=${x.level === 'error' ? 'circle-alert' : 'info'} class=${x.level === 'error' ? 'is-bad' : 'is-warn'} /><span><b>${i?.name || '整條流程'}</b><small>${x.text}</small></span></button>${x.fix ? html`<${Btn} size="s" onClick=${() => fixIssue(s, x)}>${x.fix.label}</${Btn}>` : x.perms && html`<${Btn} size="s" onClick=${() => { close(); askPerms(flow); }}>看權限</${Btn}>`}</li>`; })}</ul></div>`;
+    <ul>${list.map((x) => { const n = x.node && (x.node === TRIGGER ? TRIGGER : flow.nodes.find((y) => y.id === x.node)), i = n && nodeInfo(flow, n); return html`<li key=${x.key}><button type="button" class="fe-is-b" onClick=${() => (x.perms ? (close(), askPerms(flow)) : go(x))}><${Icon} n=${x.level === 'error' ? 'circle-alert' : 'info'} class=${x.level === 'error' ? 'is-bad' : 'is-warn'} /><span><b>${i?.name || '整條流程'}</b><small>${x.text}</small></span></button>${x.fix ? html`<${Btn} size="s" onClick=${() => fixIssue(s, x)}>${x.fix.label}</${Btn}>` : x.open ? html`<${Btn} size="s" onClick=${() => { close(); pane.go(x.open.path); }}>${x.open.label}</${Btn}>` : x.perms && html`<${Btn} size="s" onClick=${() => { close(); askPerms(flow); }}>看權限</${Btn}>`}</li>`; })}</ul></div>`;
 }
-function Check({ s, short }) {
+function Check({ s, pane, short }) {
   const list = s.issues.value, bad = list.filter((x) => x.level === 'error').length, n = bad || list.length, text = bad ? `${bad} 個問題` : n ? `${n} 個提醒` : '沒有問題';
-  return html`<button type="button" class=${cx('fe-chk', bad ? 't-bad' : n ? 't-warn' : 't-ok')} aria-label=${`檢查結果：${text}`} title=${text} onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<${Issues} s=${s} close=${close} />`, { width: 360, cls: 'fe-pick-pop' })}><${Icon} n=${bad ? 'circle-alert' : n ? 'info' : 'circle-check'} />${short ? n > 0 && html`<b>${n}</b>` : html`<span>${text}</span>`}</button>`;
+  return html`<button type="button" class=${cx('fe-chk', bad ? 't-bad' : n ? 't-warn' : 't-ok')} aria-label=${`檢查結果：${text}`} title=${text} onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<${Issues} s=${s} pane=${pane} close=${close} />`, { width: 360, cls: 'fe-pick-pop' })}><${Icon} n=${bad ? 'circle-alert' : n ? 'info' : 'circle-check'} />${short ? n > 0 && html`<b>${n}</b>` : html`<span>${text}</span>`}</button>`;
 }
 
 // ---------- 版本、更多 ----------
@@ -55,7 +55,7 @@ export function Top({ s, play, save, view, setView }) {
   const views = html`<${Seg} size="s" value=${view} options=${small ? [{ v: 'steps', label: '步驟' }, { v: 'canvas', label: '畫布' }] : [{ v: 'canvas', icon: 'workflow', title: '畫布' }, { v: 'steps', icon: 'list', title: '步驟清單' }]} onChange=${setView} label="檢視方式" />`;
   return html`<header class="fe-top"><${IconBtn} n="arrow-left" label="回到我的工作流" onClick=${() => pane.go('#/flow/list')} />
       <div class="fe-top-t"><${EditText} tag="h1" value=${flow.title} placeholder="還沒取名" onSave=${(title) => title && s.edit('改名', (f) => ({ ...f, title }))} /><button type="button" class="fe-ver" title="版本" onClick=${(e) => versions(e.currentTarget, s, pane, save)}>V${flow.version}</button>${!small && html`<${Saved} short=${mid} />`}</div>
-      ${!small && views}<${Check} s=${s} short=${small || mid} />${!small && html`<${Btn} icon="eye" class="fe-dry" title="試跑：會送出、修改、刪除的步驟只預覽，不真的做" disabled=${active} onClick=${() => play('draft')}>${mid ? null : '試跑'}</${Btn}>`}${runBtn}${!small && on}
+      ${!small && views}<${Check} s=${s} pane=${pane} short=${small || mid} />${!small && html`<${Btn} icon="eye" class="fe-dry" title="試跑：會送出、修改、刪除的步驟只預覽，不真的做" disabled=${active} onClick=${() => play('draft')}>${mid ? null : '試跑'}</${Btn}>`}${runBtn}${!small && on}
       ${!small && html`<${IconBtn} n="sparkles" class="is-ai" label="芝芝助理" onClick=${() => toggleAI()} />`}<${IconBtn} n="ellipsis" label="更多" onClick=${(e) => more(e, s, pane, { save, small, view, setView })} /></header>
     ${small && html`<div class="fe-sub">${views}<i class="fe-gap" /><${Btn} size="s" kind="plain" icon="eye" disabled=${active} onClick=${() => play('draft')}>試跑</${Btn}>${on}</div>`}`;
 }

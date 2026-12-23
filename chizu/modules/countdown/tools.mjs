@@ -7,7 +7,7 @@ import { festivalName, nextFestival } from '../../cal/lunar.mjs';
 import { look, sayOf } from './days.mjs';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const nextOf = (name) => { const r = nextFestival(name, today()); return typeof r === 'string' ? r : r?.date || null; };
+const nextOf = (name) => nextFestival(name, today());
 const line = (c, l = look(c, today())) => (l.dir === 'today' ? `今天就是「${titleOf(c)}」` : `「${titleOf(c)}」${sayOf(c, l)} ${l.days.toLocaleString('en-US')} 天（${fmtDate(l.target)}）`);
 
 export function add({ title, date, mode, lunar, festival, remind }) {

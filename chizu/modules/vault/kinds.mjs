@@ -1,12 +1,12 @@
 // 種類與欄位：每一種東西要填什麼、怎麼顯示、怎麼檢查。純資料與純函式，Node 也能跑。
 //   KINDS[種類] = { name, short, icon, tone, fields }　fieldsOf(項目) → 欄位（證件會依哪一種證件而不同）
 //   欄位：{ k, label, type, secret?, place? }　type：text user pass otp url tel email digits month date area pick flag
-//   項目：{ id, type, title, tags, fav, note, f: { 欄位: 值 }, custom: [{ id, label, value, secret }], past: [{ pass, until }], photos: { front, back }, createdAt, updatedAt, passAt, usedAt, deletedAt }
+//   項目：{ id, type, title, tags, fav, note, f: { 欄位: 值 }, custom: [{ id, label, value, secret }], past: [{ pass, until }], photos: { front, back, 'file-編號' }, files: [{ id, name, size, type }], createdAt, updatedAt, passAt, usedAt, deletedAt }
 const NAME = { k: 'name', label: '姓名', type: 'text' }, UNTIL = { k: 'until', label: '有效期限', type: 'date' }, ISSUED = { k: 'issued', label: '發證日期', type: 'date' }, BIRTH = { k: 'birth', label: '生日', type: 'date' };
 const no = (label, extra = {}) => ({ k: 'number', label, type: 'text', mono: true, ...extra });
 
 export const KINDS = {
-  login: { name: '登入帳號', short: '登入', icon: 'key-round', tone: 'cheese', fields: [{ k: 'user', label: '帳號', type: 'user', place: '電子郵件或使用者名稱' }, { k: 'pass', label: '密碼', type: 'pass', secret: true }, { k: 'url', label: '網址', type: 'url', place: 'example.com' }, { k: 'otp', label: '兩步驟驗證', type: 'otp', secret: true }] },
+  login: { name: '登入帳號', short: '登入', icon: 'key-round', tone: 'cheese', fields: [{ k: 'user', label: '帳號', type: 'user', place: '電子郵件或使用者名稱' }, { k: 'pass', label: '密碼', type: 'pass', secret: true }, { k: 'otp', label: '兩步驟驗證', type: 'otp', secret: true, rare: true }, { k: 'url', label: '網址', type: 'url', place: 'example.com' }] },
   card: { name: '信用卡', short: '信用卡', icon: 'credit-card', tone: 'sea', fields: [{ k: 'bank', label: '發卡銀行', type: 'text' }, { k: 'number', label: '卡號', type: 'digits', secret: true, tail: true, mono: true }, { k: 'until', label: '有效期限', type: 'month', place: 'MM/YY', half: true }, { k: 'cvc', label: '安全碼', type: 'digits', secret: true, half: true, mono: true, place: '背面三碼' }, { k: 'holder', label: '持卡人', type: 'text', place: '卡片上的英文名字' }, { k: 'pin', label: '預借現金密碼', type: 'digits', secret: true, mono: true, rare: true }, { k: 'phone', label: '客服電話', type: 'tel', rare: true }] },
   id: { name: '證件', short: '證件', icon: 'id-card', tone: 'matcha', fields: [] },
   wifi: { name: 'Wi-Fi', short: 'Wi-Fi', icon: 'wifi', tone: 'sea', fields: [{ k: 'ssid', label: '網路名稱', type: 'text' }, { k: 'pass', label: '密碼', type: 'pass', secret: true }, { k: 'sec', label: '加密方式', type: 'pick', options: [['wpa', 'WPA／WPA2／WPA3'], ['wep', 'WEP'], ['none', '沒有密碼']], start: 'wpa', rare: true }, { k: 'hidden', label: '隱藏的網路', type: 'flag', rare: true }] },
@@ -15,18 +15,18 @@ export const KINDS = {
   note: { name: '安全筆記', short: '筆記', icon: 'sticky-note', tone: 'cocoa', fields: [{ k: 'body', label: '內容', type: 'area', rows: 9 }] },
   custom: { name: '其他', short: '其他', icon: 'shapes', tone: 'gray', fields: [] }
 };
-// 證件：ratio 是卡片的長寬比，lead 是預設提早幾天提醒（很多國家要求護照至少還有半年）
+// 證件：rear 是印在背面的欄位；ratio 是卡片的長寬比，lead 是預設提早幾天提醒（很多國家要求護照至少還有半年）
 const CARD = 1.586;
 export const IDS = {
-  nid: { name: '身分證', icon: 'id-card', tone: 'matcha', ratio: CARD, lead: 0, fields: [NAME, no('身分證字號', { check: 'twid', type: 'user' }), BIRTH, ISSUED] },
-  nhi: { name: '健保卡', icon: 'heart-pulse', tone: 'sea', ratio: CARD, lead: 0, fields: [NAME, no('卡片號碼'), { k: 'idno', label: '身分證字號', type: 'user', mono: true, check: 'twid' }, BIRTH] },
-  passport: { name: '護照', icon: 'book', tone: 'taro', ratio: 1.42, lead: 180, fields: [NAME, { k: 'eng', label: '英文姓名', type: 'text', mono: true }, no('護照號碼'), BIRTH, ISSUED, UNTIL, { k: 'place', label: '發照地', type: 'text' }] },
-  driver: { name: '駕照', icon: 'car', tone: 'caramel', ratio: CARD, lead: 60, fields: [NAME, no('駕照號碼'), { k: 'klass', label: '駕照種類', type: 'text', place: '例如 普通小型車' }, BIRTH, ISSUED, UNTIL] },
-  arc: { name: '居留證', icon: 'earth', tone: 'matcha', ratio: CARD, lead: 60, fields: [NAME, no('統一證號', { check: 'twid', type: 'user' }), BIRTH, ISSUED, UNTIL] },
+  nid: { name: '身分證', icon: 'id-card', tone: 'matcha', ratio: CARD, lead: 0, fields: [NAME, no('身分證字號', { check: 'twid', type: 'user' }), { ...BIRTH, half: true }, { ...ISSUED, half: true }] },
+  nhi: { name: '健保卡', icon: 'heart-pulse', tone: 'sea', ratio: CARD, lead: 0, fields: [NAME, no('卡片號碼'), { k: 'idno', label: '身分證字號', type: 'user', mono: true, check: 'twid', half: true }, { ...BIRTH, half: true }] },
+  passport: { name: '護照', icon: 'book', tone: 'taro', ratio: 1.42, lead: 180, fields: [NAME, { k: 'eng', label: '英文姓名', type: 'text', mono: true }, no('護照號碼'), { ...BIRTH, half: true }, { ...UNTIL, half: true }, { ...ISSUED, half: true, rear: true }, { k: 'place', label: '發照地', type: 'text', half: true, rear: true }] },
+  driver: { name: '駕照', icon: 'car', tone: 'caramel', ratio: CARD, lead: 60, fields: [NAME, no('駕照號碼'), { k: 'klass', label: '駕照種類', type: 'text', place: '例如 普通小型車', half: true }, { ...UNTIL, half: true }, { ...BIRTH, half: true, rear: true }, { ...ISSUED, half: true, rear: true }] },
+  arc: { name: '居留證', icon: 'earth', tone: 'matcha', ratio: CARD, lead: 60, fields: [NAME, no('統一證號', { check: 'twid', type: 'user' }), { ...BIRTH, half: true }, { ...UNTIL, half: true }, { ...ISSUED, rear: true }] },
   student: { name: '學生證', icon: 'graduation-cap', tone: 'strawberry', ratio: CARD, lead: 30, fields: [{ k: 'org', label: '學校', type: 'text' }, NAME, no('學號'), UNTIL] },
   work: { name: '工作證', icon: 'id-card-lanyard', tone: 'cocoa', ratio: CARD, lead: 30, fields: [{ k: 'org', label: '單位', type: 'text' }, NAME, no('員工編號'), UNTIL] },
   member: { name: '會員卡', icon: 'star', tone: 'cheese', ratio: CARD, lead: 30, fields: [{ k: 'org', label: '店家', type: 'text' }, no('會員號碼'), NAME, UNTIL] },
-  other: { name: '其他證件', icon: 'contact', tone: 'gray', ratio: CARD, lead: 60, fields: [NAME, no('號碼'), ISSUED, UNTIL] }
+  other: { name: '其他證件', icon: 'contact', tone: 'gray', ratio: CARD, lead: 60, fields: [NAME, no('號碼'), { ...ISSUED, half: true }, { ...UNTIL, half: true }] }
 };
 export const idKind = (it) => IDS[it.f.kind] || IDS.other;
 export const fieldsOf = (it) => (it.type === 'id' ? idKind(it).fields : KINDS[it.type]?.fields || []);
@@ -35,9 +35,9 @@ export const iconOf = (it) => (it.type === 'id' ? idKind(it).icon : KINDS[it.typ
 export const toneOf = (it) => (it.type === 'id' ? idKind(it).tone : KINDS[it.type]?.tone || 'gray');
 
 const START = { login: {}, wifi: { sec: 'wpa' }, id: { kind: 'nid' } };
-export const fresh = (type = 'login', f = {}) => ({ type: KINDS[type] ? type : 'login', title: '', tags: [], fav: false, note: '', f: { ...START[type], ...f }, custom: [], past: [], photos: {} });
+export const fresh = (type = 'login', f = {}) => ({ type: KINDS[type] ? type : 'login', title: '', tags: [], fav: false, note: '', f: { ...START[type], ...f }, custom: [], past: [], photos: {}, files: [] });
 // 舊版本或匯入的資料少了欄位時補齊，畫面就不用到處檢查
-export const shape = (it) => ({ ...fresh(it.type), ...it, type: KINDS[it.type] ? it.type : 'custom', f: { ...(it.f || {}) }, tags: it.tags || [], custom: it.custom || [], past: it.past || [], photos: it.photos || {} });
+export const shape = (it) => ({ ...fresh(it.type), ...it, type: KINDS[it.type] ? it.type : 'custom', f: { ...(it.f || {}) }, tags: it.tags || [], custom: it.custom || [], past: it.past || [], photos: it.photos || {}, files: it.files || [] });
 
 // ---------- 網址 ----------
 export function siteURL(text) { const t = String(text || '').trim(); if (!t) return null; try { const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : 'https://' + t); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u : null; } catch { return null; } }   // 只開一般網頁：javascript: 之類的不會變成連結
@@ -58,6 +58,14 @@ export function twid(v) {
 export function month(v) { const m = String(v || '').normalize('NFKC').match(/^\s*(\d{1,2})\s*[/.\- ]?\s*(\d{4}|\d{2})\s*$/); if (!m || +m[1] < 1 || +m[1] > 12) return null; return { m: +m[1], y: +m[2] < 100 ? 2000 + +m[2] : +m[2] }; }
 const monthEnd = (v) => { const x = month(v); return x ? new Date(Date.UTC(x.y, x.m, 0)).toISOString().slice(0, 10) : ''; };
 
+// 證件上的日期：1995/3/7、19950307、民國 84.3.7 或 840307、07 MAR 2031 都認得 → 'YYYY-MM-DD'，認不得回 null
+const MONTHS = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
+export function readDate(text) {
+  const t = String(text || '').normalize('NFKC').replace(/民國/, '').trim().toUpperCase(), en = /^(\d{1,2})[\s/-]*([A-Z]{3})[A-Z]*[\s/-]*(\d{4})$/.exec(t), cut = /^(\d{2,4})\s*[年/.\- ]\s*(\d{1,2})\s*[月/.\- ]\s*(\d{1,2})\s*日?$/.exec(t), solid = /^(\d{2,4})(\d\d)(\d\d)$/.exec(t);
+  let [y, m, d] = en ? [+en[3], MONTHS.indexOf(en[2]) + 1, +en[1]] : (cut || solid || []).slice(1).map(Number); if (!y) return null; if (y < 200) y += 1911;
+  const at = new Date(Date.UTC(y, m - 1, d)); return y > 1850 && y < 2200 && at.getUTCMonth() === m - 1 && at.getUTCDate() === d ? at.toISOString().slice(0, 10) : null;
+}
+
 // 填錯的提醒：只提醒，不擋著不給存（卡片真的長那樣的情況也有）
 export function hintFor(field, value) {
   const v = String(value || '').trim(); if (!v) return '';
@@ -71,7 +79,7 @@ export function hintFor(field, value) {
 
 // ---------- 顯示 ----------
 const DOTS = '••••••••••';                                                          // 固定長度：遮住的時候也看不出密碼有多長
-const slash = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? `${m[1]}/${m[2]}/${m[3]}` : d || ''; };
+export const slash = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d || ''); return m ? `${m[1]}/${m[2]}/${m[3]}` : d || ''; };
 export function show(field, value) {
   if (field.type === 'date') return slash(value);
   if (field.type === 'pick') return (field.options.find(([v]) => v === value) || [])[1] || '';
@@ -103,7 +111,7 @@ export function subOf(it) {
   return it.type === 'license' ? f.version || f.owner || '軟體授權' : nameOf(it);
 }
 // 搜尋只看不是祕密的欄位，打密碼的一部分不會找到東西
-export const haystack = (it) => [titleOf(it), it.title, nameOf(it), ...fieldsOf(it).filter((x) => !x.secret).map((x) => it.f[x.k]), hostOf(it.f.url), ...it.tags, it.note, ...it.custom.filter((c) => !c.secret).flatMap((c) => [c.label, c.value])].filter((x) => typeof x === 'string').join('\n').toLowerCase();
+export const haystack = (it) => [titleOf(it), it.title, nameOf(it), ...fieldsOf(it).filter((x) => !x.secret).map((x) => it.f[x.k]), hostOf(it.f.url), ...it.tags, it.note, ...it.custom.filter((c) => !c.secret).flatMap((c) => [c.label, c.value]), ...(it.files || []).map((f) => f.name)].filter((x) => typeof x === 'string').join('\n').toLowerCase();
 // 清單右邊那顆「複製」複製的是什麼
 export const mainField = (it) => { const k = { login: 'pass', card: 'number', id: 'number', wifi: 'pass', bank: 'account', license: 'key' }[it.type]; return k && it.f[k] ? fieldsOf(it).find((x) => x.k === k) : it.type === 'login' && it.f.user ? fieldsOf(it)[0] : null; };
 

@@ -4,6 +4,7 @@ import { alerts } from '../../core/remind.mjs';
 import { connection, connectionsFor, runAction } from '../../connect/connections.mjs';
 import { actionOf } from '../../connect/registry.mjs';
 import { defineNode } from '../registry.mjs';
+import { connIssues } from './conn.mjs';
 import { clip, dedupeField, dedupeKey, fail, inputText, joinParts, markSent, oneLine, plainText, sentBefore, show, stopped, toText, undoWrite, upsert, write } from './util.mjs';
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]{2,}$/, bare = (s) => /<([^>]+)>\s*$/.exec(s)?.[1] || s;
@@ -34,9 +35,9 @@ const LETTER = [{ id: 'subject', label: '主旨', type: 'text', vars: true, hint
 
 defineNode({
   type: 'mail.draft', name: '寫信件草稿', desc: '存成草稿，你看過再自己寄', icon: 'mail-plus', group: 'action', keywords: '信件 郵件 email gmail 草稿 回信',
-  fields: [FIELD, { id: 'to', label: '收件人', type: 'text', vars: true, placeholder: 'name@example.com', hint: '好幾位用逗號分開。' }, ...LETTER],
+  fields: [{ ...FIELD, need: ['create'] }, { id: 'to', label: '收件人', type: 'text', vars: true, placeholder: 'name@example.com', hint: '好幾位用逗號分開。' }, ...LETTER],
   outputs: [{ id: 'draftId', name: '草稿編號', type: 'text', sample: 'draft_sample' }, { id: 'where', name: '存在哪裡', type: 'text', sample: '收件箱' }, { id: 'url', name: '用郵件程式打開的連結', type: 'text', sample: 'mailto:name@example.com?subject=%E9%80%B1%E5%A0%B1' }],
-  perm: 'mail.draft', level: 'create', summary, preview: async (ctx) => { const c = boxOf(ctx.params, 'create_draft'); return `會存一封草稿到「${c?.name || (mcpTool('create_draft') ? 'MCP 的信箱' : '收件箱')}」，不會寄出\n${readLetter(letterOf(ctx, {}))}`; },
+  check: (p) => connIssues(p.connection, ['create']), perm: 'mail.draft', level: 'create', summary, preview: async (ctx) => { const c = boxOf(ctx.params, 'create_draft'); return `會存一封草稿到「${c?.name || (mcpTool('create_draft') ? 'MCP 的信箱' : '收件箱')}」，不會寄出\n${readLetter(letterOf(ctx, {}))}`; },
   run: async (ctx) => {
     const m = letterOf(ctx, {}), c = boxOf(ctx.params, 'create_draft'), t = !c && mcpTool('create_draft'); stopped(ctx.signal);
     if (c && m.to) { const r = await runAction(c.id, 'create_draft', m, { signal: ctx.signal, log: ctx.log }); return { draftId: r.draftId || r.id || '', where: c.name, url: mailto(m) }; }
@@ -47,9 +48,9 @@ defineNode({
 });
 defineNode({
   type: 'mail.send', name: '寄信', desc: '用你的信箱直接寄出，寄出後收不回來', icon: 'send', group: 'action', keywords: '寄信 郵件 email gmail 發送',
-  fields: [FIELD, { id: 'to', label: '收件人', type: 'text', required: true, vars: true, placeholder: 'name@example.com', hint: '好幾位用逗號分開。' }, ...LETTER, { ...dedupeField('day'), options: [{ v: 'day', label: '同一天一樣的信只寄一次' }, { v: 'off', label: '每次都寄' }], hint: '收件人、主旨和內容都一樣才算同一封。' }],
+  fields: [{ ...FIELD, need: ['external'] }, { id: 'to', label: '收件人', type: 'text', required: true, vars: true, placeholder: 'name@example.com', hint: '好幾位用逗號分開。' }, ...LETTER, { ...dedupeField('day'), options: [{ v: 'day', label: '同一天一樣的信只寄一次' }, { v: 'off', label: '每次都寄' }], hint: '收件人、主旨和內容都一樣才算同一封。' }],
   outputs: [{ id: 'sent', name: '已寄出', type: 'toggle', sample: true }, { id: 'id', name: '信件編號', type: 'text', sample: 'mail_sample' }, { id: 'text', name: '說明', type: 'text', sample: '已寄給 name@example.com' }],
-  perm: 'mail.send', level: 'external', once: true, summary, preview: async (ctx) => { const c = boxOf(ctx.params, 'send_mail'); return `${c || mcpTool('send_mail') ? `會用「${c?.name || 'MCP 的信箱'}」寄出這封信，寄出後收不回來` : '還沒有連接信箱，會先放進收件箱，由你自己寄'}\n${readLetter(letterOf(ctx, { needTo: true }))}`; },
+  perm: 'mail.send', level: 'external', once: true, summary, check: (p) => connIssues(p.connection, ['external']), preview: async (ctx) => { const c = boxOf(ctx.params, 'send_mail'); return `${c || mcpTool('send_mail') ? `會用「${c?.name || 'MCP 的信箱'}」寄出這封信，寄出後收不回來` : '還沒有連接信箱，會先放進收件箱，由你自己寄'}\n${readLetter(letterOf(ctx, { needTo: true }))}`; },
   run: async (ctx) => {
     const m = letterOf(ctx, { needTo: true }), key = dedupeKey(ctx, ['mail.send', m.to, m.subject, m.body], ctx.params.dedupe || 'day'), past = await sentBefore(key); if (past) { ctx.log?.('今天已經寄過一樣的信，沒有再寄一次', 'warn'); return { sent: false, id: past.id || '', text: '今天已經寄過一樣的信' }; }
     const c = boxOf(ctx.params, 'send_mail'), t = !c && mcpTool('send_mail'); stopped(ctx.signal);

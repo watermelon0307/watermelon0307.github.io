@@ -1,5 +1,5 @@
 // 快捷鍵中心：看得到全部、找得到、改得動；撞到別人或瀏覽器不給用時說清楚。
-import { html, useState, useEffect, useRef } from './use.mjs';
+import { html, useState, useLayoutEffect, useRef } from '../../core/lib.mjs';
 import { commandList, modules, defineCommand, tools } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
 import { Search, Seg, Btn, Kbd, Icon, Empty, dialog, confirm, toast, showKey, useMore, cx } from '../../core/ui.mjs';
@@ -8,8 +8,8 @@ import { comboOf, tidy, keysOf, flowKeys, judge, setKeys, bindable, toolCommand 
 
 function Recorder({ c, close }) {
   const [combo, set] = useState(''), box = useRef(), own = settings.get('keys.custom', {})[c.id], now = keysOf(c), r = combo ? judge(combo, c.id) : null;
-  useEffect(() => {
-    // 錄的時候先攔下來，不然按到現有的快捷鍵會真的執行
+  useLayoutEffect(() => {
+    // 錄的時候先攔下來，不然按到現有的快捷鍵會真的執行。畫面一出來就要開始攔，不能等到畫完之後
     const h = (e) => { if (e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ')) return; const k = comboOf(e); if ((k === 'esc' || k === 'tab' || k === 'shift+tab') || e.isComposing) return; e.preventDefault(); e.stopImmediatePropagation(); if (k) set(k); };
     window.addEventListener('keydown', h, true); box.current?.focus(); return () => window.removeEventListener('keydown', h, true);
   }, []);

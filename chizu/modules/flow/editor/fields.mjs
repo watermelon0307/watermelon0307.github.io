@@ -5,7 +5,7 @@ import { go, route, usePane } from '../../../core/router.mjs';
 import { titleOf, iconOf, kindInfo, moduleList, toolList, modules, PERMS } from '../../../core/registry.mjs';
 import { dateOf, timeOf, atISO, today } from '../../../core/time.mjs';
 import { secrets, secretsSig } from '../../../core/secrets.mjs';
-import { Btn, IconBtn, Icon, Input, Area, Field, Toggle, Select, Seg, Search, Check, DateField, TimeField, TagField, ColorDots, pickObject, sheet, toast, useAsync, cx, showKey, isMac } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Input, Area, Field, Toggle, Select, Seg, Search, Check, DateField, TimeField, TagField, ColorDots, pickObject, sheet, toast, useAsync, cx, menu, showKey, isMac } from '../../../core/ui.mjs';
 import { providers } from '../../../ai/providers.mjs';
 import { personaList } from '../../../ai/personas.mjs';
 import { TRIGGER, OPS, triggerList, triggerType, defaultsOf, resolveFields, isEmpty } from '../../../flow/index.mjs';
@@ -43,13 +43,23 @@ function Thing({ kinds, value, onChange, label, not }) {
 }
 // 去「應用連接」連一個新的：記住是替哪一格去的，連好回來就直接選上
 let errand = null;
+const ERRAND_MS = 60 * 60000, loadConnect = () => import('../../../connect/index.mjs');
+/** can：'files'＝能放檔案的服務；其他是服務的代號或它做得到的事（mail、relay…） */
+const fits = (service, can) => (can === 'files' ? !!service?.files : service?.id === can || !!service?.can?.includes(can));
+function ConnectNew({ s, id, f, can, onChange, children }) {
+  const [m] = useAsync(loadConnect, []), pane = usePane(), me = `${s.id}|${id}|${f.id}`, all = m ? m.connections.value : null;
+  useEffect(() => {
+    if (!all || errand?.me !== me) return; const made = all.find((c) => !errand.had.has(c.id)), late = Date.now() - errand.at > ERRAND_MS; if (made || late) errand = null;
+    if (made && !late && fits(m.serviceOf(made.service), can)) onChange(made.id);
+  }, [all]);
+  const leave = (service) => { errand = { me, had: new Set(all.map((c) => c.id)), at: Date.now() }; const back = s.id === 'sketch' ? route.peek().hash : `#/flow/edit/${s.id}?node=${id}&field=${f.id}`; pane.go(`#/flow/connect/${service.id}?back=${encodeURIComponent(back)}${f.need?.length ? '&need=' + f.need.join() : ''}`); };
+  const pick = (e) => { const list = m.serviceList().filter((x) => fits(x, can)); if (list.length === 1) leave(list[0]); else menu(e, list.map((x) => ({ label: x.name, icon: x.icon || 'plug', run: () => leave(x) })), { title: '要連接哪一個' }); };
+  return html`<${Btn} size="s" icon="plus" disabled=${!m} onClick=${pick}>${children}</${Btn}>`;
+}
 function Connection({ s, id, f, value, onChange }) {
-  const [m] = useAsync(() => import('../../../connect/index.mjs'), []), pane = usePane(), me = `${s.id}|${id}|${f.id}`, all = m ? m.connections.value : null;
-  useEffect(() => { if (!all || errand?.me !== me) return; const made = all.find((c) => !errand.had.has(c.id)); if (made || Date.now() - errand.at > 36e5) errand = null; if (made && !value && (made.service === f.service || m.connectionsFor({ can: f.service }).some((c) => c.id === made.id))) onChange(made.id); }, [all]);
-  if (!m) return html`<div class="cz-sel is-empty"><span>載入中…</span></div>`;
-  const of = m.connectionsFor({ service: f.service }), list = of.length ? of : m.connectionsFor({ can: f.service }), service = m.serviceOf?.(f.service), said = service?.name || { mail: '信箱', relay: '代讀服務', http: '連線' }[f.service] || '應用', name = /^[A-Za-z]/.test(said) ? ' ' + said : said;
-  const leave = () => { errand = { me, had: new Set(all.map((c) => c.id)), at: Date.now() }; const back = s.id === 'sketch' ? route.peek().hash : `#/flow/edit/${s.id}?node=${id}&field=${f.id}`; pane.go(`#/flow/connect${service ? '/' + f.service : ''}?back=${encodeURIComponent(back)}`); };
-  return html`<div class="fe-pair is-conn">${list.length > 0 ? html`<${Select} value=${value || ''} placeholder="選一個連線" label=${f.label} options=${[...(f.required ? [] : [{ v: '', label: '不指定' }]), ...list.map((c) => ({ v: c.id, label: c.name, icon: 'plug' }))]} onChange=${onChange} />` : html`<p class="fe-hint">還沒有連接${name}。</p>`}<${Btn} size="s" icon="plus" onClick=${leave}>${list.length ? '連接新的' : `連接${name}`}</${Btn}></div>`;
+  const [m] = useAsync(loadConnect, []); if (!m) return html`<div class="cz-sel is-empty"><span>載入中…</span></div>`;
+  const list = m.connections.value.filter((c) => fits(m.serviceOf(c.service), f.service)), service = m.serviceOf(f.service), said = service?.name || { mail: '信箱', relay: '代讀服務', http: '連線' }[f.service] || '應用', name = /^[A-Za-z]/.test(said) ? ' ' + said : said;
+  return html`<div class="fe-pair is-conn">${list.length > 0 ? html`<${Select} value=${value || ''} placeholder="選一個連線" label=${f.label} options=${[...(f.required ? [] : [{ v: '', label: '不指定' }]), ...list.map((c) => ({ v: c.id, label: c.name, icon: 'plug' }))]} onChange=${onChange} />` : html`<p class="fe-hint">還沒有連接${name}。</p>`}<${ConnectNew} s=${s} id=${id} f=${f} can=${f.service} onChange=${onChange}>${list.length ? '連接新的' : `連接${name}`}</${ConnectNew}></div>`;
 }
 function Secret({ value, onChange, label }) { const n = secretsSig.value, [list] = useAsync(() => secrets.list(), [n]); return html`<div class="fe-pair is-conn"><${Select} value=${value || null} placeholder=${list?.length ? '選一個機密' : '還沒有存任何機密'} label=${label} options=${(list || []).map((x) => ({ v: x.name, label: x.name, sub: x.note || (x.tail ? `結尾 ${x.tail}` : ''), icon: 'key-round' }))} onChange=${onChange} /><${Btn} size="s" icon="plus" onClick=${() => go('#/flow/keys')}>新增</${Btn}></div>`; }
 function Model({ value, onChange, label }) { const v = value && typeof value === 'object' ? `${value.provider}${value.model ? '/' + value.model : ''}` : value || 'auto', list = [{ v: 'auto', label: '智能路由', sub: '照 AI 中心的設定挑', icon: 'route' }, ...providers().filter((p) => p.model || p.type === 'warmth').map((p) => ({ v: p.id, label: p.name, sub: p.type === 'warmth' ? '' : p.model, icon: 'cpu' }))]; if (!list.some((o) => o.v === v)) list.push({ v, label: v, icon: 'cpu' }); return html`<${Select} value=${v} options=${list} label=${label} onChange=${onChange} />`; }
@@ -117,7 +127,8 @@ function Control({ s, id, f, value, set }) {
     case 'longtext': return vars ? html`<${VarInput} multi s=${s} id=${id} ...${p} placeholder=${f.placeholder} />` : html`<${Area} rows=${3} value=${value ?? ''} placeholder=${f.placeholder} aria-label=${f.label} onInput=${set} />`;
     case 'number': return html`<${Num} f=${f} ...${p} />`;
     case 'toggle': return html`<${Toggle} on=${!!value} label=${f.label} onChange=${set} />`;
-    case 'select': return isShort(f) ? html`<${Seg} block value=${value} options=${f.options} onChange=${set} label=${f.label} />` : html`<${Select} value=${value ?? null} options=${f.options || []} onChange=${set} label=${f.label} placeholder=${f.placeholder || '選一個'} />`;
+    case 'select': if (f.connect) return html`<div class="fe-pair is-conn"><${Select} value=${value ?? null} options=${f.options || []} onChange=${set} label=${f.label} placeholder=${f.placeholder || '選一個'} /><${ConnectNew} s=${s} id=${id} f=${f} can=${f.connect} onChange=${set}>連接新的</${ConnectNew}></div>`;
+      return isShort(f) ? html`<${Seg} block value=${value} options=${f.options} onChange=${set} label=${f.label} />` : html`<${Select} value=${value ?? null} options=${f.options || []} onChange=${set} label=${f.label} placeholder=${f.placeholder || '選一個'} />`;
     case 'multi': return isWeek(f) ? html`<${Week} ...${p} />` : html`<${Chips} ...${p} options=${f.options || []} />`;
     case 'date': return html`<${DateField} value=${value || null} onChange=${set} label=${f.label} />`;
     case 'time': return html`<${TimeField} value=${value || null} clear=${!f.required} onChange=${set} label=${f.label} />`;

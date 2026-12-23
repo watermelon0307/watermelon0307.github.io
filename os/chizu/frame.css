@@ -8,3 +8,6 @@ html[data-dark="1"], html[data-dark="1"] body { background: #0f0e0d; }
 .cz-off button { min-height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: #ffd66b; color: #443b32; font: inherit; font-weight: 600; cursor: pointer; }
 .cz-off button:focus-visible { outline: 2px solid #b98a1e; outline-offset: 2px; }
 html[data-dark="1"] .cz-off { color: #f6efe3; } html[data-dark="1"] .cz-off p { color: #b9ad9c; }
+#cz-exit { position: fixed; z-index: 2; left: 10px; top: calc(env(safe-area-inset-top, 0px) + 8px); min-height: 44px; padding: 0 16px 0 12px; border: 1px solid #e6dccb; border-radius: 10px; background: #fff; color: #443b32; font: 600 14px/1 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; cursor: pointer; }
+#cz-exit:focus-visible { outline: 2px solid #b98a1e; outline-offset: 2px; }
+html[data-dark="1"] #cz-exit { background: #1c1a18; border-color: #37322c; color: #f6efe3; }

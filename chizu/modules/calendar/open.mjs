@@ -16,7 +16,6 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { snapshot } from '../../core/versions.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { nlContext } from '../../ai/rules.mjs';
 import { occurrenceByKey, nextOf, editEvent, dropEvent, setEventStatus, calTz } from '../../core/agenda.mjs';
 import { today, diffMinutes, addMinutes, addDays, diffDays, dateOf } from '../../core/time.mjs';
 import { Icon, IconBtn, Btn, dialog, toast, loadCSS, useDebounced, cx } from '../../core/ui.mjs';

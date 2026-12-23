@@ -25,7 +25,7 @@ export function objectText(o, max = 6000) {
 export const wrapData = (label, text) => `<資料 來源="${String(label).replace(/["<>]/g, '')}">\n${String(text).replace(/<\/?資料/g, '＜資料')}\n</資料>`;
 
 export function systemPrompt(persona, { spaceId } = {}) {
-  const on = [...modules.values()].filter((m) => !m.hidden).map((m) => m.name), about = settings.peek('ai.about', ''), mem = settings.peek('ai.memory', []), tone = settings.peek('ai.tone', ''), sk = skillsFor(persona), space = spaceId && store.peek(spaceId);
+  const on = [...modules.values()].filter((m) => !m.hidden).map((m) => m.name), about = [settings.peek('me.name') && `希望你叫他「${settings.peek('me.name')}」。`, settings.peek('ai.about', '')].filter(Boolean).join('\n'), mem = settings.peek('ai.memory', []), tone = settings.peek('ai.tone', ''), sk = skillsFor(persona), space = spaceId && store.peek(spaceId);
   const at = place.peek(), where = modules.get(route.peek().id)?.name || route.peek().id, sel = (at?.ids || []).map((i) => store.peek(i)).filter(canShareWithAI);
   return [
     `你是${persona.id === 'chizu' ? '芝芝（CHIZU）' : `「${persona.title}」`}，住在「芝芝」這個 App 裡的助手，是一隻戴著起司帽的奶油小貓。你可以操作這個 App 裡的所有功能。`,

@@ -24,5 +24,5 @@ export function useBlobUrl(id) {
   useEffect(() => { if (direct || !id) { set(direct); return; } let live = true; blobs.url(id).then((x) => live && set(x)); return () => { live = false; }; }, [id]);
   return direct || u;
 }
-// 找出物件裡引用到的所有 blob id（清理沒人用的檔案、匯出備份時用）
-export function blobIdsIn(value, out = new Set()) { if (typeof value === 'string') { if (/^blob_[0-9A-Z]{26}$/.test(value)) out.add(value); } else if (value && typeof value === 'object') for (const k in value) blobIdsIn(value[k], out); return out; }
+// 找出物件裡引用到的所有 blob id（清理沒人用的檔案、匯出備份時用）。夾在一段字裡的也算：匯入的記憶卡把圖片寫成 ![](blob_…)，漏掉就會把還在用的圖刪掉
+export function blobIdsIn(value, out = new Set()) { if (typeof value === 'string') { if (value.includes('blob_')) for (const [id] of value.matchAll(/blob_[0-9A-Z]{26}/g)) out.add(id); } else if (value && typeof value === 'object' && !ArrayBuffer.isView(value)) for (const k in value) blobIdsIn(value[k], out); return out; }

@@ -64,7 +64,7 @@ const OUT = {
   backup(b, o) {
     const service = { nas: 'webdav', 'google-drive': 'gdrive' }[o.target] || o.target, local = ['folder', 'device'].includes(service), id = local ? service : connectionId(b.ctx, service) || b.root.answers.backup || '';
     if (!o.target && !id) { const list = (b.ctx.connections || []).filter((c) => c.files).slice(0, 3).map((c) => ({ label: c.name, value: c.id })); b.ask({ id: 'backup', text: '要備份到哪裡？', options: [...list, { label: '這台電腦的資料夾', value: 'folder' }, { label: '下載到這台裝置', value: 'device', best: !list.length }].map((x, i) => (list.length && !i ? { ...x, best: true } : x)) }); }
-    else if (!id) b.note(`還沒連上 ${SERVICE_NAME[service] || service.toUpperCase()}${o.target === 'nas' ? '（NAS 走 WebDAV）' : ''}，到「應用連接」連好之後，在「備份」那一步選它。`);
+    else if (!id) b.note(`還沒連上 ${SERVICE_NAME[service] || service.toUpperCase()}${o.target === 'nas' ? '（NAS 走 WebDAV）' : ''}。在「備份到」按「連接新的」，連好會自動選上。`);
     const what = { files: '附件', notes: '筆記', prompts: '提示詞' }[o.what] || '全部資料';
     const run = b.then('backup.run', { id: 'backup', name: `備份${what}`, params: { target: id, ...(BACK[o.what] && { what: BACK[o.what] }), incremental: !o.full } }); if (run) b.brief = `{{${run}.text}}`; b.title ||= `${what}備份`; return run;
   },

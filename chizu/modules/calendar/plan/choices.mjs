@@ -2,7 +2,7 @@
 import { nowISO, today, hm } from '../../../core/time.mjs';
 import { scheduleOpts, calTz } from '../../../core/agenda.mjs';
 import { freeSlots } from '../../../cal/index.mjs';
-import { put, lengthOf, defaultLength } from '../create/draft.mjs';
+import { lengthOf, defaultLength, put } from '../create/draft.mjs';
 import { localTime } from '../create/words.mjs';
 import { busyList, clashOf } from './check.mjs';
 

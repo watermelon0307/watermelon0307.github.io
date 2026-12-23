@@ -25,7 +25,7 @@ export const STUDIO = {
     { id: 'perms', label: '權限', icon: 'shield-check', href: '#/flow/perms', on: at('perms') },
     { id: 'nodes', label: '自訂節點', icon: 'puzzle', href: '#/flow/nodes', on: at('nodes') },
     { id: 'themes', label: '主題工坊', icon: 'palette', href: '#/themes', on: () => false },
-    { id: 'settings', label: '設定', icon: 'settings', href: '#/flow/settings', on: at('settings') }
+    { id: 'settings', label: '設定', icon: 'settings', href: '#/flow/settings', on: at('settings'), rest: true }
   ],
   bar: ['home', 'list', 'market', 'runs', 'settings'],
   action: { label: '建立自動化', icon: 'plus', run: () => go('#/flow/new') }

@@ -3,7 +3,8 @@
 import { db } from '../../core/db.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { go } from '../../core/router.mjs';
+import { effect } from '../../core/lib.mjs';
+import { go, route } from '../../core/router.mjs';
 import { inQuiet } from '../../core/remind.mjs';
 import { show, clear, permission } from '../../core/notify.mjs';
 import { parseKey } from './graph.mjs';
@@ -14,7 +15,10 @@ const seen = () => typeof document !== 'undefined' && !document.hidden;
 // 哪些執行的進度現在就擺在畫面上（控制台、浮窗、快捷面板自己登記）：看得到就不用再跳提示
 const shown = new Map(), LISTS = new Set(['#/flow', '#/flow/quick']);
 /** 畫面正在顯示這次執行；回傳收起來時要呼叫的函式 */
-export function onScreen(runId) { shown.set(runId, (shown.get(runId) || 0) + 1); let on = true; return () => { if (!on) return; on = false; const n = shown.get(runId) - 1; if (n > 0) shown.set(runId, n); else shown.delete(runId); }; }
+export function onScreen(runId) { takeBack(runId); shown.set(runId, (shown.get(runId) || 0) + 1); let on = true; return () => { if (!on) return; on = false; const n = shown.get(runId) - 1; if (n > 0) shown.set(runId, n); else shown.delete(runId); }; }
+// 還掛在畫面上的提示：打開那次執行，或浮窗已經列出來，就把提示收掉
+const told = new Map(), takeBack = (runId) => { told.get(runId)?.(); told.delete(runId); };
+if (typeof document !== 'undefined') effect(() => { const { hash = '' } = route.value || {}; for (const id of [...told.keys()]) if (hash.includes(id)) takeBack(id); });
 const watching = (id) => seen() && (location.hash.includes(id) || shown.has(id));
 const urlOf = (r) => (BAD.has(r.status) ? '#/flow/doctor/' : '#/flow/run/') + r.id;
 
@@ -39,7 +43,7 @@ export function noticeAsk(record) {
   for (const [key, s] of Object.entries(record.nodes)) {
     const id = `${record.id}/${key}`, waits = record.status === 'approval' && ['approval', 'unknown'].includes(s.status);
     if (!waits) { const off = asked.get(id); if (off) { asked.set(id, null); off.then((close) => close?.()); } continue; }
-    if (asked.has(id)) continue; if (LISTS.has(location.hash.split('?')[0]) && seen()) { asked.set(id, null); continue; } const name = record.flow.nodes.find((n) => n.id === parseKey(key).id)?.name || ''; asked.set(id, tellYou('ask', { key: id, title: `「${record.name}」等你確認`, body: s.ask?.title || (s.status === 'unknown' ? `不確定「${name}」有沒有送出去，請看一下` : name), url: `#/flow/run/${record.id}`, label: '去看看', tone: 'warn' }, record.id));
+    if (asked.has(id)) continue; if (seen() && LISTS.has(location.hash.split('?')[0])) { asked.set(id, null); continue; } const name = record.flow.nodes.find((n) => n.id === parseKey(key).id)?.name || ''; asked.set(id, tellYou('ask', { key: id, title: `「${record.name}」等你確認`, body: s.ask?.title || (s.status === 'unknown' ? `不確定「${name}」有沒有送出去，請看一下` : name), url: `#/flow/run/${record.id}`, label: '去看看', tone: 'warn' }, record.id));
   }
 }
 
@@ -48,9 +52,10 @@ export const noticeStop = (flow, body) => tellYou('bad', { key: `stop-${flow.id}
 
 /** 說出去；回傳一個可以把它收回來的函式 */
 async function tellYou(what, n, runId) {
-  const way = wayFor(what); if (way === 'none' || watching(runId)) return; const quiet = settings.peek('flow.quiet', {});
+  const way = wayFor(what); if (way === 'none' || watching(runId) || (what === 'bad' && seen() && location.hash.split('?')[0] === '#/flow')) return;   // 首頁會把沒做完的列在最上面
+  const quiet = settings.peek('flow.quiet', {});
   if (quiet?.on && inQuiet() && what !== 'ask' && !seen()) { const held = (await db.kvGet('flow.hush')) || []; await db.kvSet('flow.hush', [...held, n].slice(-50)); return; }
-  return speak(way, n);
+  const close = await speak(way, n); if (close && runId) { if (watching(runId)) close(); else told.set(runId, close); } return close;
 }
 async function speak(way, n) {
   const tag = `flow-${n.key}`.replace(/[^\w-]/g, '_').slice(0, 60);

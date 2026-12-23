@@ -18,7 +18,7 @@ export default function ConnectPage({ route, base = '#/flow' }) {
   if (wait) return html`<${Page} title=" " class="cn"><${Skeleton} lines=${6} /></${Page}>`;
   if (!id) return html`<${ConnectList} base=${base} from=${from} up=${from || base === '#/agents' ? () => pane.go(from || base) : undefined} />`;
   if (id === 'relay') return html`<${RelayPage} base=${base} />`;
-  if (id.startsWith('conn_')) return html`<${Detail} key=${id} id=${id} base=${base} back=${back} />`;
-  if (s && !s.page) return html`<${Setup} key=${id} s=${s} base=${base} back=${back} from=${from} done=${(c) => pane.go(from || `${base}/connect/${c.id}`)} />`;
+  if (id.startsWith('conn_')) return html`<${Detail} key=${id} id=${id} base=${base} back=${back} from=${from} />`;
+  if (s && !s.page) return html`<${Setup} key=${id} s=${s} base=${base} back=${back} from=${from} need=${String(route.query?.need || '').split(',').filter(Boolean)} done=${(c) => pane.go(from || `${base}/connect/${c.id}`)} />`;
   return html`<${Page} title="應用連接" class="cn" back=${() => pane.go(base + '/connect')}><${Empty} icon="question" title=${s ? `${s.name} 有自己的一頁` : '沒有這個服務'} text=${s ? '到那裡新增與管理。' : '網址可能打錯了。'} action=${html`<${Btn} onClick=${() => pane.go(s ? `${base}/${s.page}` : `${base}/connect`)}>${s ? '打開' : '回應用連接'}</${Btn}>`} /></${Page}>`;
 }

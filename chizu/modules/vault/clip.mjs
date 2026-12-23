@@ -25,9 +25,10 @@ async function late() {
 const back = () => { if (pending && Date.now() - pending.at >= HOLD) late(); };
 function due() { if (!pending) return; if (!document.hasFocus()) return; if (pending.away) late(); else wipe(); }   // 還沒回來就等回來的那一刻
 
-export async function copyOut(text, label = '', { secret = false } = {}) {
+// quiet：寫不進去時不跳提示，讓呼叫的人自己想別的辦法
+export async function copyOut(text, label = '', { secret = false, quiet = false } = {}) {
   text = String(text ?? ''); if (!text) return false; forgetIt(); marks.add(markOf(text));
-  if (!(await write(text))) { toast('這個瀏覽器不讓網站複製，按住文字自己選取', { tone: 'bad' }); return false; }
+  if (!(await write(text))) { if (!quiet) toast('這個瀏覽器不讓網站複製，按住文字自己選取', { tone: 'bad' }); return false; }
   if (!secret) { toast(`已複製${label}`, { tone: 'ok', icon: 'check' }); return true; }
   const auto = await granted('clipboard-write'); pending = { mark: markOf(text), at: Date.now(), away: false }; guard(true);
   addEventListener('blur', gone); addEventListener('focus', back); document.addEventListener('copy', forgetIt); document.addEventListener('cut', forgetIt); timer = setTimeout(due, HOLD);

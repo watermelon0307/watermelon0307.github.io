@@ -4,7 +4,9 @@
 .st-nav { margin-top: 8px; } .st-nav > h2 { margin: 18px 12px 4px; font: var(--w-m) var(--fs-s)/1.5 var(--f-ui); color: var(--ink-3); } .st-nav > .cz-row::after { display: none; }
 @container pane (max-width: 599px) { .st-side .cz-pb { padding-inline: var(--px); } .st-side .cz-ph { padding-inline: var(--px); } .st-nav { margin-inline: -12px; } .st-nav .cz-row-main { min-height: 52px; } }
 
-.st-grp > header { margin-bottom: 4px; }
+.st-grp > header { margin-bottom: 4px; } .st-body > :not(.cz-sec) + .cz-sec { margin-top: 28px; } .st-body > .cz-sec + .st-say { margin-top: 12px; }
+/* 左右並排時，問芝芝只留右邊那一顆 */
+.cz-duo:not(.is-one) .st-side .sh-cat { display: none; }
 .st-line { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; width: 100%; min-height: 56px; padding: 9px 0; text-align: left; } .st-line.has-lead { grid-template-columns: auto minmax(0, 1fr) auto; }
 .st-line + .st-line, .st-line + .st-more, .st-more + .st-line { border-top: 1px solid var(--line-2); }
 .st-lead { display: grid; place-items: center; min-width: 24px; --ic: 20px; color: var(--ink-2); }

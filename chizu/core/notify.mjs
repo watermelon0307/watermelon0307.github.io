@@ -13,7 +13,8 @@ export const whyNot = () => (!has ? (ios && !standalone() ? 'iPhone 要先把芝
 export async function askPermission() { if (!has) return 'unsupported'; const p = await Notification.requestPermission(); permission.value = p; return p; }
 const reg = async () => (sw ? navigator.serviceWorker.getRegistration() : null);
 export async function show({ title, body = '', tag, url = '#/today', actions = [], silent = false, keep = false }) {
-  if (permission.peek() !== 'granted') return false; const opt = { body, tag, silent, requireInteraction: keep, icon: new URL('../icons/icon-192.png', import.meta.url).href, lang: 'zh-Hant', data: { url }, actions: actions.slice(0, 2).map((a) => ({ action: a.id, title: a.label })) };
+  if (permission.peek() !== 'granted') return false; if ('locked' in document.documentElement.dataset) { title = '芝芝提醒你'; body = '打開就看得到內容'; actions = []; }   // 上鎖時通知也不能把內容寫出來
+  const opt = { body, tag, silent, requireInteraction: keep, icon: new URL('../icons/icon-192.png', import.meta.url).href, lang: 'zh-Hant', data: { url }, actions: actions.slice(0, 2).map((a) => ({ action: a.id, title: a.label })) };
   try { const r = await reg(); if (r?.active) { await r.showNotification(title, opt); return true; } delete opt.actions; const n = new Notification(title, opt); n.onclick = () => { window.focus(); import('./router.mjs').then((m) => m.go(url)); n.close(); }; return true; } catch { return false; }
 }
 export async function clear(tag) { const r = await reg(); (await r?.getNotifications?.({ tag }) || []).forEach((n) => n.close()); }

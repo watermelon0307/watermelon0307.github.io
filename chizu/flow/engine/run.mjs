@@ -90,7 +90,8 @@ export class FlowRun {
       const once = def && isOnce(def, s.input || node.params), sending = ['running', 'retrying'].includes(s.status), parked = ['waiting', 'approval'].includes(s.status);
       if (once && ((s.began && sending) || (s.acts && parked) || s.status === 'unknown' || (s.status === 'failed' && s.error?.unsure))) { this.doubt.add(key); nodes[key] = { ...s, status: 'idle', error: undefined }; continue; }
       const settled = s.status === 'done' || s.status === 'skipped' || (s.status === 'failed' && s.passed !== undefined && s.passed !== null);
-      const out = outs?.get(key), lost = s.status === 'done' && !def?.container && (!out || out.hidden) && s.output !== null && s.output !== undefined;
+      const over = key.split('.').slice(0, -1).some((_, i, l) => { const o = outs?.get(l.slice(0, i + 1).join('.')); return o && !o.hidden; });   // 迴圈這一輪已經整輪做完，不會再用到裡面的結果
+      const out = outs?.get(key), lost = !over && s.status === 'done' && !def?.container && (!out || out.hidden) && s.output !== null && s.output !== undefined;
       if (settled && lost && def && def.level === 'read' && !once) redo = true;        // 讀取類的重讀一次最準，不必勉強用截短過的內容
       nodes[key] = settled && !(lost && def?.level === 'read' && !once) ? drop({ ...s }) : { status: 'idle' };
       if (nodes[key].status === 'done') this.outs.set(key, out && !out.hidden ? out.out : out?.out ?? s.output ?? null); else if (settled) this.outs.set(key, s.passed === 'error' ? { error: s.error } : null);
@@ -171,8 +172,9 @@ export class FlowRun {
   }
   /** 等的時候讓出位子；等完再排隊坐回來 */
   async park(box, state, wait) {
-    this.letGo(box); box.free?.(); box.free = null; box.parked = true; box.timer?.stop(); this.setStep(box, state); this.watching(); await this.flush();
+    const from = Date.now(); this.letGo(box); box.free?.(); box.free = null; box.parked = true; box.timer?.stop(); this.setStep(box, state); this.watching(); await this.flush();
     try { return await wait(); } finally {
+      if (['approval', 'unknown'].includes(state.status)) box.idle = (box.idle || 0) + Date.now() - from;   // 等人回答的時間不算這一步花的
       if (!box.signal.aborted) { await this.open(); if (!box.signal.aborted) await this.sit(box); }
       box.parked = false; box.timer?.start(); if (box.changing && !box.signal.aborted) this.hold(box); if (!box.signal.aborted) this.setStep(box, { status: 'running', until: undefined, ask: undefined, why: undefined });
     }
@@ -244,12 +246,12 @@ export class FlowRun {
     if (ids.length) { const touched = await noteChanges(this.id, key, node.name, ids); markOrigin([...ids, ...touched], this.chain); }
     const output = raw ? out : null; this.outs.set(key, output); if (this.mode === 'live') await written();   // 改動先真的寫進去才算做完，不然這時候關掉分頁，紀錄說做了、東西卻不見
     await this.keepOut(key, output); delete this.memo[key];
-    this.patch(key, { status: 'done', startedAt: box.startedAt, ms: Date.now() - box.from, output: brief(output), port: realPort(node, $port || 'out') || $port || 'out', undoId: ids.at(-1), error: undefined, until: undefined, progress: undefined, began: undefined, attempt: undefined, ask: undefined, why: undefined, ...(box.spare ? { spare: box.spare } : {}), ...more });
+    this.patch(key, { status: 'done', startedAt: box.startedAt, ms: Date.now() - box.from - (box.idle || 0), output: brief(output), port: realPort(node, $port || 'out') || $port || 'out', undoId: ids.at(-1), error: undefined, until: undefined, progress: undefined, began: undefined, attempt: undefined, ask: undefined, why: undefined, ...(box.spare ? { spare: box.spare } : {}), ...more });
     if (box.def && isOnce(box.def, box.params || node.params)) await this.flush();
     if ($stop) this.stop($stop, $stop === 'failed' ? new FlowError(out.message || '流程設定在這裡停下來，並算作失敗。', 'ended') : null, (this.ending = { key, message: out.message }));
   }
   async failStep(box, e) {
-    const { key, node, layer } = box, err = readError(e), begun = !!box.sent && isOnce(box.def || {}, box.params || node.params || {}), base = { startedAt: box.startedAt, ms: Date.now() - box.from, until: undefined, ask: undefined, progress: undefined, attempt: undefined, why: undefined };
+    const { key, node, layer } = box, err = readError(e), begun = !!box.sent && isOnce(box.def || {}, box.params || node.params || {}), base = { startedAt: box.startedAt, ms: Date.now() - box.from - (box.idle || 0), until: undefined, ask: undefined, progress: undefined, attempt: undefined, why: undefined };
     if (box.ids.length) markOrigin([...box.ids, ...(await noteChanges(this.id, key, node.name, box.ids))], this.chain);
     if (!this.halt && (e?.aside || (layer.stopped && err.code === 'stopped'))) return this.patch(key, box.acts ? { ...base, status: 'failed', error: { code: 'stopped', message: '做到一半停下來了，不確定做到哪裡。', unsure: true } } : { ...base, status: 'idle', startedAt: undefined, ms: undefined });
     if (this.halt) {

@@ -19,6 +19,8 @@
   var lang = s.lang || 'auto', hans = lang === 'hans';
   if (lang === 'auto') { var l = []; try { l.push(localStorage.getItem('warmth.lang') || ''); } catch (e) { /* 讀不到就看裝置 */ } l = l.concat(navigator.languages || [navigator.language]); for (var i = 0; i < l.length; i++) { if (/^zh(?:[-_]?(?:hans|cn|sg)|$)/i.test(l[i])) { hans = true; break; } if (/^(?:zh[-_]?(?:hant|tw|hk|mo)|ja|ko|en)/i.test(l[i])) break; } }
   if (hans) { d.lang = 'zh-Hans'; window.WarmthI18n = { lang: function () { return document.documentElement.lang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant'; } }; var h = document.createElement('script'); h.src = new URL('../../yw-hans.js', document.currentScript.src).href; document.head.appendChild(h); }
+  // 上鎖：第一個畫面出現前就先蓋住（modules/settings/lock.mjs）。離開不到設定的時間就不用再輸入一次
+  try { var k = JSON.parse(localStorage.getItem('chizu.lock') || '{}') || {}, away = Date.now() - (+localStorage.getItem('chizu.seen') || 0); if (k.on && !(away >= 0 && away < (k.after || 0) * 60000)) d.dataset.locked = ''; } catch (e) { /* 沒有上鎖 */ }
   // 太舊的瀏覽器：照實說，不要留一片空白
   if (!('noModule' in document.createElement('script')) || !window.indexedDB || !CSS.supports('color', 'color-mix(in srgb, red, blue)') || !CSS.supports('container-type', 'inline-size')) d.dataset.old = '';
 })();

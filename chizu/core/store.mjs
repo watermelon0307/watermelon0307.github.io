@@ -174,7 +174,7 @@ export const store = {
   canStep(id) { undoSig.value; return extra.has(id) || undoStack.some((e) => e.id === id); },
   canUndo() { undoSig.value; return undoStack.length > 0; },
   canRedo() { undoSig.value; return redoStack.length > 0; },
-  history() { undoSig.value; return undoStack.slice().reverse().map(({ id, label, source, at, changes }) => ({ id, label, source, at, count: changes.length })); },
+  history() { undoSig.value; return undoStack.slice().reverse().map(({ id, label, source, at, changes }) => ({ id, label, source, at, count: changes.length, ids: changes.map((c) => c.id) })); },
 
   // ---- 其他 ----
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },

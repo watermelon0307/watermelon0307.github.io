@@ -7,7 +7,7 @@ import { createSurface } from '../../../canvas/surface.mjs';
 import { routeEdge } from '../../../canvas/edges.mjs';
 import { TRIGGER, LOOP_PAD, edgesOf, whyNot, disconnect, isContainer, groupOf } from '../../../flow/index.mjs';
 import { NodeCard, NODE_STATES, nodeInfo } from '../node-card.mjs';
-import { docOf, patchesTo, fromPatches, outsOf, mainPort, canSwap, swapUp } from './doc.mjs';
+import { docOf, patchesTo, fromPatches, outsOf, mainPort, canSwap, swapUp, NOTE } from './doc.mjs';
 import { pickStep } from './library.mjs';
 
 loadCSS(new URL('../../../canvas/canvas.css', import.meta.url).href);
@@ -189,12 +189,18 @@ function Over({ s, geo, hover, dropOn, routes, surface }) {
     ${(flow.groups || []).filter((g) => g.name).map((g) => { const b = surface.contentBox([g.id]); return b && html`<span key=${g.id} class="fe-group" style=${{ left: b.x + 'px', top: b.y - 26 + 'px' }}>${g.name}</span>`; })}`;
 }
 
+// 接線與拆線也能從選單做：只用鍵盤、或手指不好拉線的時候用
+function wires(s, id) {
+  const f = s.flow.peek(), name = (x) => nodeInfo(f, s.node(x)).name, outs = outsOf(s.node(id)).map((o) => ({ label: o.label || '接著做', icon: 'arrow-right', sub: f.nodes.filter((x) => x.id !== id && x.type !== NOTE && !whyNot(f, id, o.id, x.id)).map((x) => ({ label: x.name, icon: nodeInfo(f, x).icon, run: () => { try { s.link(id, o.id, x.id); } catch (e) { toast(e.message, { tone: 'warn' }); } } })) })).filter((o) => o.sub.length);
+  const lines = edgesOf(f).filter((e) => (e.to === id && e.from !== TRIGGER && e.port !== 'body') || (e.from === id && e.port !== 'body')), cut = lines.map((e) => ({ label: `「${name(e.from)}」到「${name(e.to)}」`, icon: 'x', run: () => s.unlink(e) }));
+  return [outs.length > 0 && { label: '接到…', icon: 'link', sub: outs.length > 1 ? outs : outs[0].sub }, cut.length > 0 && { label: '拿掉連線…', icon: 'unlink', sub: cut }];
+}
 /** 一個步驟的選單：畫布右鍵、步驟清單的三點都用這一份 */
 export function stepMenu(at, s, id) {
   if (id === TRIGGER) { menu(at, [{ label: '設定觸發方式', icon: 'sliders-horizontal', run: () => s.show(TRIGGER) }, { label: '後面加一步', icon: 'plus', run: () => pickStep(at, s, { after: TRIGGER }) }], { title: '觸發器' }); return; }
   const n = s.node(id); if (!n) return; const many = s.sel.peek().length > 1 && s.sel.peek().includes(id) ? s.sel.peek() : [id], flowId = n.type === 'logic.subflow' && store.peek(n.params.flowId) && n.params.flowId;
   menu(at, [{ label: '打開設定', icon: 'sliders-horizontal', hint: 'Enter', run: () => s.show(id) }, flowId && { label: '打開那條流程', icon: 'workflow', run: () => go('#/flow/edit/' + flowId) }, { label: '只跑這一步', icon: 'play', run: () => { s.show(id); s.tab.value = 'props'; s.test(id); } }, '-',
-    { label: '前面加一步', icon: 'arrow-left', run: () => pickStep(at, s, { before: id }) }, { label: '後面加一步', icon: 'arrow-right', run: () => pickStep(at, s, { after: id }) }, many.length < 2 && canSwap(s.flow.peek(), id) && { label: '往前移一步', icon: 'arrow-up', run: () => s.edit('往前移一步', (f) => swapUp(f, id)) }, n.parent && { label: '移出迴圈', icon: 'log-out', run: () => s.move(many, null) }, '-',
+    { label: '前面加一步', icon: 'arrow-left', run: () => pickStep(at, s, { before: id }) }, { label: '後面加一步', icon: 'arrow-right', run: () => pickStep(at, s, { after: id }) }, many.length < 2 && canSwap(s.flow.peek(), id) && { label: '往前移一步', icon: 'arrow-up', run: () => s.edit('往前移一步', (f) => swapUp(f, id)) }, n.parent && { label: '移出迴圈', icon: 'log-out', run: () => s.move(many, null) }, ...(many.length < 2 ? wires(s, id) : []), '-',
     { label: '再來一份', icon: 'copy', hint: showKey('mod+d'), run: () => s.duplicate(many) }, many.length > 1 && s.canvas && { label: '組成群組', icon: 'group', hint: showKey('mod+g'), run: () => s.canvas.surface.group() }, { label: n.off ? '啟用' : '停用', icon: n.off ? 'eye' : 'eye-off', run: () => s.toggleOff(many) }, { label: '刪除', icon: 'trash-2', danger: true, run: () => s.remove(many) }].filter(Boolean), { title: many.length > 1 ? `${many.length} 個步驟` : n.name });
 }
 

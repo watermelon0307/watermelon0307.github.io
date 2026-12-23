@@ -53,6 +53,8 @@ export const db = {
   versionsOf: (obj) => wrap(['versions'], 'readonly', (t) => t.objectStore('versions').index('obj').getAll(obj), (m) => [...m.versions.values()].filter((v) => v.obj === obj)),
   addVersion: (v) => wrap(['versions'], 'readwrite', (t) => t.objectStore('versions').add(v), (m) => { const key = ++m.n; m.versions.set(key, { ...v, key }); return key; }),
   delVersions: (keys) => wrap(['versions'], 'readwrite', (t) => { keys.forEach((k) => t.objectStore('versions').delete(k)); }, (m) => { keys.forEach((k) => m.versions.delete(k)); }),
+  // 一筆一筆讀，不整批載進記憶體；fn 回 false 就停
+  scan: (store, fn) => wrap([store], 'readonly', (t) => { t.objectStore(store).openCursor().onsuccess = (e) => { const c = e.target.result; if (c && fn(c.value, c.key) !== false) c.continue(); }; }, (m) => { for (const [k, v] of m[store]) if (fn(v, k) === false) break; }),
   // 執行紀錄由新到舊一批一批讀；keep(紀錄) 決定要不要
   runs: ({ before = '\uffff', limit = 50, keep = () => true } = {}) => wrap(['runs'], 'readonly', (t) => { const out = []; t.objectStore('runs').index('at').openCursor(IDBKeyRange.upperBound(before, true), 'prev').onsuccess = (e) => { const c = e.target.result; if (!c || out.length >= limit) return; if (keep(c.value)) out.push(c.value); c.continue(); }; return out; }, (m) => [...m.runs.values()].filter((r) => r.startedAt < before && keep(r)).sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, limit)),
   estimate: async () => { try { const e = await navigator.storage.estimate(); return { used: e.usage || 0, quota: e.quota || 0, persisted: await navigator.storage.persisted?.() || false }; } catch { return { used: 0, quota: 0, persisted: false }; } },

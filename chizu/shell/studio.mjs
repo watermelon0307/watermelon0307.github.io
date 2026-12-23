@@ -1,6 +1,7 @@
 // 工作室：像 Flow、造物這種自己就是一整套工具的功能，進去之後側欄與手機底欄換成它自己的選單，不會同時出現兩排導覽。
 //   const STUDIO = { id:'flow', name:'芝芝 Flow', sub:'自動化工作室', icon:'workflow', home:'#/flow',
 //     items:[{ id:'home', label:'首頁', icon:'house', href:'#/flow', on:(route)=>true/false, badge }, '-', …], bar:['home','list','market','runs','settings'], action:{ label, icon, run } }
+//   items 裡標 rest:true 的那一項，是手機底欄放不下的頁面的入口：人在那些頁面時，底欄亮這一項。
 //   在工作室的每一頁外框裡呼叫 useStudio(STUDIO)；rail:true 時桌面側欄先收成窄條（畫布這種需要寬度的頁面）。
 import { html, signal, useEffect, useRef } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
@@ -34,7 +35,7 @@ export function StudioNav({ foot }) {
     ${foot?.(full)}</nav>`;
 }
 export function StudioBar() {
-  const s = studio.value, r = route.value, list = s.bar.map((id) => s.items.find((x) => x.id === id)).filter(Boolean), at = list.find((x) => isOn(x, r));
+  const s = studio.value, r = route.value, list = s.bar.map((id) => s.items.find((x) => x.id === id)).filter(Boolean), at = list.find((x) => isOn(x, r)) || list.find((x) => x.rest);
   return html`<nav class="sh-bar cz-glass is-studio" aria-label=${s.name}><div class="sh-bar-r">${list.map((it) => html`<a key=${it.id} href=${it.href} class=${cx(it === at && 'is-on')} aria-current=${it === at ? 'page' : undefined} onClick=${(e) => { e.preventDefault(); if (it === at && r.hash === it.href) document.querySelector('.sh-pane .cz-pb')?.scrollTo({ top: 0, behavior: 'smooth' }); else go(it.href); }}><i><${Icon} n=${it.icon} />${badge(it)}</i><span>${it.short || it.label}</span></a>`)}</div></nav>`;
 }
 // 手機的工作室頁面左上角放這顆，才回得去

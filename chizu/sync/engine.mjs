@@ -171,7 +171,7 @@ export class Engine {
   // 衝突也是一筆資料：會跟著同步，在哪一台處理好，另一台就跟著消失
   clashCard({ id, kind, path, was, a, b, both, from, to }) {
     const o = this.rows.get(id)?.s || this.local.get(id), who = (c) => (!c || !c.d ? '' : c.d === this.meta.dev ? this.name : Object.values(this.meta.heads).find((h) => h.dev === c.d)?.name || ''), at = to?.u || from?.u || iso(this.now());
-    return { id: steadyId('conflict', JSON.stringify([id, path, a ?? null, b ?? null])), kind: 'conflict', title: o?.title || '', objectId: id, objectKind: kind, path, was: was ?? null, a: { value: a ?? null, device: who(from), at: from?.u || null }, b: { value: b ?? null, device: who(to), at: to?.u || null }, both: !!both, tags: [], links: [], props: {}, spaceId: o?.spaceId ?? null, createdAt: at, updatedAt: at, deletedAt: null, version: 1, source: 'sync' };
+    return { id: steadyId('conflict', JSON.stringify([id, path, a ?? null, b ?? null])), kind: 'conflict', title: o?.title || '', objectId: id, objectKind: kind, path, was: was ?? null, a: { value: a ?? null, device: who(from), at: from?.u || null }, b: { value: b ?? null, device: who(to), at: to?.u || null }, both: !!both, tags: [], links: [], props: {}, spaceId: o?.spaceId ?? null, ...(o?.secret ? { secret: true } : {}), createdAt: at, updatedAt: at, deletedAt: null, version: 1, source: 'sync' };
   }
 
   // ── 放上去 ──

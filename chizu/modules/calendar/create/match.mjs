@@ -1,0 +1,61 @@
+// 沒有模型時，這句話是不是在叫日程的工具。回 { args, score, ask }；看不出來就回 null，缺資訊就問，不替使用者決定。
+import { calTz, occurrences } from '../../../core/agenda.mjs';
+import { today, addDays, addMinutes, diffDays, diffMinutes, dateOf } from '../../../core/time.mjs';
+import { zonedToISO } from '../../../cal/tz.mjs';
+import { titleOf } from '../../../core/registry.mjs';
+import { parseSchedule, parseEdit, parseQuery } from '../../../nl/index.mjs';
+import { readText, asksOf, problems } from './draft.mjs';
+import { timeChoices } from '../plan/choices.mjs';
+import { sayDay, localDay, localTime } from './words.mjs';
+
+const ctxOf = (c) => ({ ...c, tz: calTz() });
+const TASKY = /(?:待辦|代辦|任務|todo|to-do|買|繳|記得(?!帶)|別忘了|提醒我(?!開會|上課)|截止)/i, LOOK = /(?:有什麼|有哪些|幾點|什麼時候|有沒有|排了|多少|幾個|在哪|[嗎?？]\s*$)/;
+
+// ---------- 新增 ----------
+function create(text, c) {
+  const x = ctxOf(c); if (LOOK.test(text) && !/安排|加|排一|約/.test(text)) return null; const items = parseSchedule(text, x).items; if (!items.length || items.every((d) => d.kind !== 'event')) return null;
+  const { forms } = readText(text, {}), f = forms[0]; if (!f?.title) return null; const said = items[0].confidence ?? 0.6, verb = /(?:日程|行程|行事曆|日曆|安排|約|開會|上課|會議)/.test(text), score = Math.min(0.97, Math.max(0.6, said) + (verb ? 0.08 : 0) - (TASKY.test(text) && !f.start ? 0.35 : 0));
+  const args = { text }, q = forms.length === 1 ? asksOf(f)[0] : null; if (!q) return { args, score };
+  // 「明天下午」只給建議，讓使用者選
+  if (q.field === 'start') return { args, score, ask: [{ field: 'start', text: q.text, options: [...timeChoices(f).map((o) => ({ label: `${o.label}${o.note ? `（${o.note}）` : ''}`, value: o.value })), { label: '整天', value: 'allDay' }], apply: (a, v) => { if (v === 'allDay') { a.allDay = true; delete a.start; } } }] };
+  return { args, score, ask: [{ field: q.field, text: q.text, options: q.options }] };
+}
+// ---------- 改、刪、狀態 ----------
+export const findNear = (q, date, days = 60) => { const t = today(), list = occurrences(date || addDays(t, -7), date || addDays(t, days)), k = String(q || '').trim().toLowerCase(); const hit = k ? list.filter((o) => titleOf(o.event).toLowerCase().includes(k)) : date ? list : []; return hit.sort((a, b) => Math.abs(Date.parse(a.startAt) - Date.now()) - Math.abs(Date.parse(b.startAt) - Date.now())); };
+const uniq = (l) => [...new Map(l.map((o) => [o.event.id, o])).values()];
+// 找到好幾個就讓使用者選；要改成什麼，等知道是哪一次才算得出來
+function target(query, date, build, score) {
+  const l = uniq(findNear(query, date)); if (!l.length) return null; const fill = (o) => ({ ...build(o), id: o.event.id, date: o.originalDate, query: titleOf(o.event) }); if (l.length === 1) return { args: fill(l[0]), score };
+  const some = l.slice(0, 5); return { args: {}, score, ask: [{ field: 'query', text: '哪一個？', options: some.map((o) => ({ label: `${titleOf(o.event)}（${sayDay(dateOf(o.startAt))}${o.allDay ? '' : ' ' + localTime(o.startAt)}）`, value: o.key })), apply: (a, v) => { const o = some.find((x) => x.key === v); if (o) Object.assign(a, fill(o)); } }] };
+}
+const edit = (build) => (text, c) => { const e = parseEdit(text, ctxOf(c)); if (!e || (e.confidence ?? 0) < 0.5 || (!e.target?.query && !e.target?.date)) return null; const make = build(e); return make && target(e.target.query, e.target.date, make, Math.min(0.96, e.confidence)); };
+const mark = (re) => (text) => { const q = re.exec(text.trim())?.groups?.q?.replace(/^(?:把|將|我)|(?:的)?(?:日程|行程)$/g, '').trim(); return q && findNear(q).length ? target(q, null, () => ({}), 0.86) : null; };
+// 新的日期、時刻、位移 → 新的開始和結束
+const moveTo = (e) => { const x = e.changes || {}; if (e.op !== 'move' || !(x.date || x.start || x.shift || x.durationMin)) return null; return (o) => { const shift = x.shift ? (x.shift.days || 0) * 1440 + (x.shift.minutes || 0) : 0, len = x.durationMin || (o.allDay ? 60 : diffMinutes(o.startAt, o.endAt)), day = x.date || localDay(o.startAt), scope = isSeries(o.event) && e.scope && e.scope !== 'one' ? { scope: e.scope } : null; if (shift) return { ...by(o, shift), ...scope }; if (o.allDay && !x.start) return { startAt: day, endAt: addDays(day, diffDays(o.startAt, o.endAt)), ...scope }; const startAt = zonedToISO(day, x.start || localTime(o.startAt), calTz()); return { startAt, endAt: x.end ? zonedToISO(x.end <= x.start ? addDays(day, 1) : day, x.end, calTz()) : addMinutes(startAt, len), ...scope }; }; };
+const by = (o, minutes) => (o.allDay ? { startAt: addDays(o.startAt, Math.round(minutes / 1440)), endAt: addDays(o.endAt, Math.round(minutes / 1440)) } : { startAt: addMinutes(o.startAt, minutes), endAt: addMinutes(o.endAt, minutes) });
+const isSeries = (ev) => !!(ev.recurrence || ev.extraDates?.length);
+// 「把讀書會往後一週」
+const N = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7 };
+function later(text) { const m = /^(?:把|將)?(?<q>.{1,20}?)(?:往|向)?(?<way>後|前)(?:挪|移|延|推|調)?\s*(?<n>\d{1,2}|[一兩二三四五六七])\s*個?(?<u>天|週|星期|禮拜|小時)/.exec(text.trim()); if (!m) return null; const g = m.groups, k = (N[g.n] || +g.n) * ({ 天: 1440, 小時: 60 }[g.u] || 10080) * (g.way === '前' ? -1 : 1); return target(g.q.trim(), null, (o) => by(o, k), 0.84); }
+const GONE = /(?:刪|移除|拿掉|丟掉)/;
+
+export const match = {
+  create_event: create,
+  create_batch_events: (text, c) => { if (!/\n/.test(text)) return null; const f = readText(text, {}).forms.filter((x) => !problems(x).length); return f.length > 2 ? { args: { text }, score: 0.7 } : null; },
+  search_events: (text, c) => { const q = parseQuery(text, ctxOf(c)); if (!q || !['list', 'count', 'next'].includes(q.type)) return null; const r = q.range || {}; return { args: { ...(q.filters?.text || q.filters?.query ? { query: q.filters.text || q.filters.query } : null), ...(q.filters?.category ? { category: q.filters.category } : null), from: r.from || today(), to: r.to || (q.type === 'next' ? addDays(today(), 30) : r.from || addDays(today(), 7)), ...(q.type === 'next' ? { limit: 1, upcoming: true } : null) }, score: /待辦|筆記|任務/.test(text) ? 0.4 : 0.82 }; },
+  find_free_slots: (text, c) => { const q = parseQuery(text, ctxOf(c)); if (q?.type !== 'free' && !/(?:有空|空檔|空閒|沒事)/.test(text)) return null; const r = q?.range || {}; return { args: { from: r.from || today(), to: r.to || r.from || addDays(today(), 6), ...(q?.durationMin ? { durationMinutes: q.durationMin } : null), ...(q?.filters?.timeFrom ? { after: q.filters.timeFrom } : null), ...(q?.filters?.timeTo ? { before: q.filters.timeTo } : null), ...(/週末不|不要週末|平日/.test(text) ? { avoidWeekend: true } : null) }, score: q?.type === 'free' ? 0.9 : 0.66 }; },
+  detect_conflicts: (text) => (/(?:撞|衝突|重疊|強碰)/.test(text) && /(?:有沒有|會不會|檢查|看看|哪些|嗎)/.test(text) && !/安排|加/.test(text) ? { args: { from: today(), to: addDays(today(), 13) }, score: 0.85 } : null),
+  suggest_schedule: (text, c) => { if (!/(?:排進|拆進|拆成|分配|時間塊|規劃時間|排程方案)/.test(text)) return null; const d = parseSchedule(text, ctxOf(c)).items.filter((x) => x.title); return d.length ? { args: { text }, score: 0.8 } : null; },
+  reschedule_event: (text, c) => edit(moveTo)(text, c) || later(text),
+  // 「刪掉、移除」是真的不要了；「取消」留著紀錄，只標成取消
+  delete_event: (text, c) => (GONE.test(text) ? edit((e) => (e.op === 'cancel' ? (o) => (isSeries(o.event) && e.scope && e.scope !== 'one' ? { scope: e.scope } : {}) : null))(text, c) : null),
+  cancel_event: (text, c) => (GONE.test(text) ? null : edit((e) => (e.op === 'cancel' ? () => ({}) : null))(text, c)),
+  complete_event: mark(/^(?<q>.{1,30}?)(?:已經)?(?:做完|完成|結束|上完|開完)了?[。.!！]?$/), start_event: mark(/^(?:開始|現在開始)(?<q>.{1,30})$/),
+  snooze_event: (text) => { const m = /(?<q>.{0,20}?)(?:延後|晚)\s*(?<n>\d{1,3})\s*分/.exec(text), q = m?.groups.q.replace(/^(?:把|將)/, '').trim(); return q ? target(q, null, () => ({ minutes: +m.groups.n }), 0.93) : null; },
+  sync_calendar: (text) => (/同步/.test(text) && /(?:日曆|行事曆|日程|google|行程)/i.test(text) ? { args: {}, score: 0.9 } : null),
+  undo_event_change: (text) => (/^(?:復原|撤銷|還原|undo).{0,6}(?:日程|行程|修改|剛剛)/i.test(text) ? { args: {}, score: 0.85 } : null),
+  rearrange_schedule: (text, c) => { if (!/(?:臨時有事|臨時要|突然有事|沒空了|重新安排今天|重排今天)/.test(text)) return null; const d = parseSchedule(text, ctxOf(c)).items[0], day = d?.date || today(); return { args: { from: `${day}T${d?.start || (day === today() ? new Date().toTimeString().slice(0, 5) : '08:00')}`, until: `${day}T${d?.start && d?.end ? d.end : '23:45'}` }, score: 0.82 }; },
+  schedule_capacity: (text) => (/(?:會不會太滿|多滿|太滿|多忙|忙不忙|容量)/.test(text) ? { args: { from: today(), days: 7 }, score: 0.84 } : null),
+  review_schedule: (text) => (/(?:回顧|時間花在哪|完成了多少)/.test(text) && !/日記|專案/.test(text) ? { args: { from: addDays(today(), -6), to: today() }, score: 0.72 } : null),
+  export_calendar: (text) => (/匯出/.test(text) && /(?:日曆|行事曆|日程|ics)/i.test(text) ? { args: {}, score: 0.88 } : null)
+};

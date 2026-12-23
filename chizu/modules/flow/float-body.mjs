@@ -24,7 +24,7 @@ function useWatch() {
     for (const [id, x] of seen.current) if (!x.at && !live.peek().has(id)) { x.at = Date.now(); getRun(id).then((r) => { if (r) x.run = r; tick((n) => n + 1); }, () => {}); }
     const t = setTimeout(() => { for (const [id, x] of seen.current) if (x.at && Date.now() - x.at > KEEP) seen.current.delete(id); tick((n) => n + 1); }, KEEP + 100); return () => clearTimeout(t);
   });
-  const all = [...seen.current.values()].map((x) => x.run);
+  const all = [...seen.current.values()].filter((x) => !x.at || Date.now() - x.at < KEEP).map((x) => x.run);
   return { going: all.filter((r) => !ended(r)), done: all.filter(ended).slice(-3) };
 }
 const moodOf = ({ going, done }) => (going.some((r) => r.status === 'approval') ? 'wait' : going.length ? (going.every((r) => r.status === 'paused') ? 'sleep' : 'busy') : done.length ? MOOD[done.at(-1).status] || 'happy' : 'idle');
@@ -32,7 +32,7 @@ function wordsOf({ going, done }) { const ask = going.filter((r) => r.status ===
 
 // ---------- 內容（浮窗與獨立小窗共用） ----------
 function Rows({ w, pip }) {
-  const open = (h) => { go(h); if (pip) window.focus(); }, busy = new Set(w.going.map((r) => r.flowId)), quick = quickFlows().filter((f) => !busy.has(f.id)).slice(0, 3);
+  const open = (h) => { go(h); if (pip) window.focus(); }, busy = new Set(w.going.map((r) => r.flowId)), waits = w.going.some((r) => r.status === 'approval'), quick = waits ? [] : quickFlows().filter((f) => !busy.has(f.id)).slice(0, 3);   // 有事要你決定時，只留那件事
   return html`<div class="fs-fl-in">${w.going.map((r) => { const asks = asksOf(r), [a, b] = doneCount(r); return html`<section key=${r.id} class="fs-fl-run"><header><button type="button" onClick=${() => open('#/flow/run/' + r.id)}><b>${r.name}</b>${!asks.length && html`<small>${headline(r)}</small>`}</button>${!asks.length && html`<${IconBtn} n="square" size="s" label=${`停止「${r.name}」`} onClick=${() => cancelRun(r.id)} />`}</header>
       ${asks.length ? asks.map((item) => html`<${Approve} key=${item.key} run=${r} item=${item} compact />`) : html`<div class="fs-fl-bar" role="progressbar" aria-valuemin="0" aria-valuemax=${b} aria-valuenow=${a} aria-label="做到第幾步"><i style=${{ width: Math.max(4, (a / (b || 1)) * 100) + '%' }} /></div>`}</section>`; })}
     ${w.done.map((r) => { const bad = r.status === 'failed' || r.status === 'timed_out'; return html`<button type="button" key=${r.id} class="fs-fl-done" onClick=${() => open(`#/flow/${bad ? 'doctor' : 'run'}/${r.id}`)}><${State} s=${r.status} label="" /><span><b>${r.name}</b><small>${bad ? r.error?.message || '沒有做完' : headline(r)}</small></span><${Icon} n="caret-right" /></button>`; })}
@@ -72,8 +72,8 @@ function useMove(box) {
 export default function FloatBody() {
   const w = useWatch(), small = settings.get('flow.float.small', false), box = useRef(), m = useMove(box), setSmall = (v) => settings.set('flow.float.small', v), [, paint] = useState(0);
   useEffect(() => { paint((n) => n + 1); }, [small]);                               // 大小變了，重新算一次會不會超出畫面
-  const here = route.value.id === 'flow' && ['', 'run', 'runs', 'quick'].includes(route.value.path[0] || '');
-  useOnScreen(pinned.value || here || small ? [] : w.going.map((r) => r.id));
+  const here = route.value.id === 'flow' && ['', 'run', 'runs', 'quick', 'doctor'].includes(route.value.path[0] || '');
+  useOnScreen(pinned.value || here || small ? [] : [...w.going, ...w.done].map((r) => r.id));
   if (pinned.value || here) return null;                                            // 已經在獨立小窗，或這一頁本來就看得到正在跑的
   const asks = w.going.filter((r) => r.status === 'approval').length, words = wordsOf(w), [a, b] = w.going.length ? w.going.map(doneCount).reduce((s, x) => [s[0] + x[0], s[1] + x[1]], [0, 0]) : [0, 1];
   const options = (e) => menu(e.currentTarget, [{ label: '打開自動化', icon: 'workflow', run: () => go('#/flow') }, { label: '快捷執行', icon: 'layout-grid', run: () => go('#/flow/quick') }, canPin && { label: '變成置頂的小窗', icon: 'app-window', hint: '切到別的程式也看得到', run: pin }, { label: '回到角落', icon: 'pin', run: () => settings.set('flow.float.at', null) }, '-', { label: '以後不要出現', icon: 'eye-closed', run: () => { settings.set('flow.float', 'off'); toast('浮窗不會再出現', { action: { label: '去設定', run: () => go('#/flow/settings') } }); } }]);

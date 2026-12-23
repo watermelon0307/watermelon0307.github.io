@@ -25,7 +25,10 @@ export async function diagnostics() {
   return [`芝芝 ${(await versionNow()) || '未知版本'}${inShell() ? '（在餘溫裡打開）' : ''}`, `時間：${new Date().toISOString()}`, `瀏覽器：${browserName()}`, `UA：${navigator.userAgent}`, `畫面：${innerWidth}×${innerHeight}，${devicePixelRatio} 倍，${matchMedia('(pointer: coarse)').matches ? '觸控' : '滑鼠'}`, `外觀：${d.theme}，${d.mode}`, `語言：${navigator.language}，時區 ${Intl.DateTimeFormat().resolvedOptions().timeZone}`, `網路：${online.peek() ? '連線' : '離線'}，登入：${me.peek().signedIn ? '有' : '沒有'}`,
     `空間：${sizeText(est.used)} / ${sizeText(est.quota)}，${est.persisted ? '保留' : '可能被清'}${isTemporary() ? '，資料庫打不開（暫存）' : ''}`, `通知：${permission.peek()}，推播：${push.peek().on ? '開' : '關'}`, `數量：${Object.entries(count).map(([k, n]) => `${k} ${n}`).join('、') || '沒有'}`, `設定：${own.join('、') || '都是預設'}`, `關掉的功能：${[...modules.keys()].filter((id) => !isOn(id)).join('、') || '沒有'}`, `做不到的：${checks.filter((c) => !c.ok).map((c) => c.name).join('、') || '沒有'}`].join('\n');
 }
-const openDiag = () => sheet(({ close }) => { const [t] = useAsync(diagnostics, []); return html`<div class="cz-form"><p class="st-say">回報問題時貼上這段就好。裡面只有數量、開關和瀏覽器版本，沒有你寫的內容。</p>${t ? html`<pre class="st-pre" tabindex="0">${t}</pre>` : html`<${Skeleton} lines=${8} />`}<${Btn} kind="primary" block icon="copy" disabled=${!t} onClick=${async () => { toast((await copyText(t)) ? '複製好了' : '沒有複製成功，可以自己選取文字。'); close(); }}>複製</${Btn}></div>`; }, { title: '診斷資訊', size: 's' });
+function Diag({ close }) {
+  const [t] = useAsync(diagnostics, []); return html`<div class="cz-form"><p class="st-say">回報問題時貼上這段就好。裡面只有數量、開關和瀏覽器版本，沒有你寫的內容。</p>${t ? html`<pre class="st-pre" tabindex="0">${t}</pre>` : html`<${Skeleton} lines=${8} />`}<${Btn} kind="primary" block icon="copy" disabled=${!t} onClick=${async () => { toast((await copyText(t)) ? '複製好了' : '沒有複製成功，可以自己選取文字。'); close(); }}>複製</${Btn}></div>`;
+}
+const openDiag = () => sheet(({ close }) => html`<${Diag} close=${close} />`, { title: '診斷資訊', size: 's' });
 
 export default function About() {
   const [v] = useAsync(versionNow, []), [say, setSay] = useState(''), [busy, set] = useState(false), fresh = update.value;

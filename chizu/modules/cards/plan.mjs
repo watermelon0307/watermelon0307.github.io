@@ -108,10 +108,11 @@ export function outlook({ cards, decks, now, deckId = null, base = {}, days = 7 
   out[0].due = q.counts.steps + q.counts.old; out[0].fresh = q.counts.fresh; const taken = new Set(q.list.map((c) => c.id));
   for (const c of cards) {
     if (c.deletedAt || c.archived || (scope && !scope.has(c.deckId))) continue; const rules = tree.map.has(c.deckId) ? rulesFor(tree, c.deckId, base) : { ...BASE, ...base }; if (rules.paused) continue; const st = stateOf(c); if (st === 'suspended') continue;
-    if (st === 'new') { if (!taken.has(c.id)) { const k = c.deckId; stock.set(k, { n: (stock.get(k)?.n || 0) + 1, rules }); } continue; }
+    const box = stock.get(c.deckId) || stock.set(c.deckId, { left: 0, today: 0, rules }).get(c.deckId); if (st !== 'new' && todays(c, now).some((e) => e[3] === 0)) box.today++;   // 今天已經學的也算進考前的進度，之後每天的量才不會越算越少
+    if (st === 'new') { if (taken.has(c.id)) box.today++; else box.left++; continue; }
     const at = daysBetween(today, dueOn(c, rules, now)); if (at > 0 && at < days) out[at].due++;
   }
-  for (const { n, rules } of stock.values()) { let left = n; const plan = examPlan(rules.exam, today, n), per = plan ? plan.perDay : rules.perDay; for (let i = 1; i < days && left > 0; i++) { const k = Math.min(per, left); out[i].fresh += k; left -= k; } }
+  for (const { left: n, today: t, rules } of stock.values()) { let left = n; const plan = examPlan(rules.exam, today, n, t), per = plan ? plan.perDay : rules.perDay; for (let i = 1; i < days && left > 0; i++) { const k = Math.min(per, left); out[i].fresh += k; left -= k; } }
   return out;
 }
 

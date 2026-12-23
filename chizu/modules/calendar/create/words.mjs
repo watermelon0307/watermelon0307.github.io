@@ -1,5 +1,5 @@
 // 日程的說法：什麼時候、多久、重複、提醒。卡片、提示、確認都用同一套，讀起來才像同一個人在說話。
-import { dateOf, timeOf, fmtRelDay, fmtDuration, diffMinutes, diffDays, weekday, today, WEEK, toDate } from '../../../core/time.mjs';
+import { dateOf, timeOf, fmtRelDay, fmtDuration, diffMinutes, diffDays, addDays, weekday, today, WEEK, toDate } from '../../../core/time.mjs';
 import { isoToZoned } from '../../../cal/tz.mjs';
 import { describe } from '../../../cal/recur.mjs';
 import { calTz } from '../../../core/agenda.mjs';
@@ -8,6 +8,7 @@ import { calTz } from '../../../core/agenda.mjs';
 export const localDay = (iso, tz = calTz()) => (String(iso).length === 10 ? iso : isoToZoned(iso, tz)?.date || dateOf(iso));
 export const localTime = (iso, tz = calTz()) => (String(iso).length === 10 ? null : isoToZoned(iso, tz)?.time || timeOf(iso));
 
+export const daysBetween = (a, b) => Array.from({ length: Math.max(0, diffDays(a, b)) + 1 }, (_, i) => addDays(a, i));
 export const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 export const weekName = (d) => '週' + WEEK[toDate(d).getDay()];
 // 近的說「明天 12/24」，遠的說「1/5 週二」
