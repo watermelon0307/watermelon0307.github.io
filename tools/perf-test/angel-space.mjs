@@ -272,17 +272,17 @@ async function verifyPins({p,api,f,snap,close,night,fit,ok}) {
   await f.waitForSelector('#ansheet .an-sp-lays .an-sp-lrow');
   ok(await fit(),'調整區塊');
   await snap('angel-space-layout-phone');
-  for(let i=0;i<3;i++) await f.click('#ansheet .an-sp-lrow:nth-child('+(4-i)+') [data-mv="-1"]');
+  for(let i=0;i<4;i++) await f.click('#ansheet .an-sp-lrow:nth-child('+(5-i)+') [data-mv="-1"]');
   r=await f.evaluate(()=>({order:[...document.querySelectorAll('#ansheet .an-sp-lrow b')].map(x=>x.textContent),focus:document.activeElement?.getAttribute('aria-label')||''}));
-  assert.deepEqual(r.order,['最近互動','我的收藏','我加入的社群','我的活動']);
+  assert.deepEqual(r.order,['最近互動','作品集','我的收藏','我加入的社群','我的活動']);
   assert.match(r.focus,/最近互動/,'焦點跟著移動的那一個');
-  await f.click('#ansheet .an-sp-lrow:nth-child(2) [role=switch]');
-  assert.equal(await f.evaluate(()=>document.querySelector('#ansheet .an-sp-lrow:nth-child(2) [role=switch]').getAttribute('aria-checked')),'false');
+  await f.click('#ansheet .an-sp-lrow:nth-child(3) [role=switch]');
+  assert.equal(await f.evaluate(()=>document.querySelector('#ansheet .an-sp-lrow:nth-child(3) [role=switch]').getAttribute('aria-checked')),'false');
   await f.click('#ansheet [data-save]');
   await f.waitForFunction(()=>document.querySelector('#ansheet .an-sh-h h2')?.textContent==='我的空間' && document.querySelector('#ansheet .an-sp-blk[data-blk]:not([data-blk=pins])')?.dataset.blk==='recent');
   r=await f.evaluate(()=>[...document.querySelectorAll('#ansheet .an-sp-blk[data-blk]')].map(x=>x.dataset.blk));
-  assert.deepEqual(r.filter(x=>x!=='pins'),['recent','comms','events'],'順序照存的、收藏區塊不見了');
-  assert.deepEqual((await api(p,'/api/an/space')).body.space.blocks,[{id:'recent',on:true},{id:'favs',on:false},{id:'comms',on:true},{id:'events',on:true}]);
+  assert.deepEqual(r.filter(x=>x!=='pins'),['recent','works','comms','events'],'順序照存的、收藏區塊不見了');
+  assert.deepEqual((await api(p,'/api/an/space')).body.space.blocks,[{id:'recent',on:true},{id:'works',on:true},{id:'favs',on:false},{id:'comms',on:true},{id:'events',on:true}]);
   await snap('angel-space-layout-saved-phone');
   console.log('✓ 調整區塊：上移、開關（44px、焦點跟著走），存了之後順序照改、關掉的不顯示');
 

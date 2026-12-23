@@ -1289,10 +1289,10 @@
   function missTxt(list) {
     return list.length === 1 ? list[0] + " 的鬧鐘沒響：那時餘溫不在畫面上" : "有 " + list.length + " 個鬧鐘沒響：那時餘溫不在畫面上";
   }
-  /** 時鐘 App 是不是就在畫面最上面（鎖機、舊 App 畫面蓋著、桌面收起來的時候都不算） */
+  /** 時鐘 App 是不是就在畫面最上面（鎖機、鎖屏、舊 App 畫面蓋著、桌面收起來的時候都不算） */
   function clockFront() {
     const O = OS();
-    if (!O || S.lock || html.classList.contains("wos-legacy")) return false;
+    if (!O || S.lock || html.classList.contains("wos-legacy") || html.classList.contains("wos-locked")) return false;
     try { return O.visible !== false && O.current === "Clock"; } catch { return false; }
   }
   // 時鐘的「誰叫你起床」代號 → App 裡的角色（跟 os/demo-chars.js 的 keyOf 一樣：沈硯 yan、江逾白 bai、顧聞舟 zhou，其他 c＋角色編號末 12 碼）

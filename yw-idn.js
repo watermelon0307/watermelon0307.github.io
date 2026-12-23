@@ -31,14 +31,15 @@
   var rKeys = function () { var a = [], n = rawLen(); for (var i = 0; i < n; i++) { var k = oKey.call(LS, i); if (k != null) a.push(k); } return a; };
 
   // 帳號層級：所有身分共用（登入、語言、介面密度與特效、虹幣與已購買的快取、裝置設定、開機引導、身分清單本身）
-  var SHARED = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|warmth\.cloud\.(on|asked|dev)$|yuwen\.onboarding|wos_mode$|sb-)/;
+  var SHARED = /^(yowen_|yw\.idn|yw_ui$|yw_fx$|yw_asr_lang$|yw_call_|yw-home-hint$|warmth\.lang$|warmth\.coins$|warmth\.coinlog$|warmth\.owned$|warmth\.ui\.tone$|warmth\.lowpower$|warmth\.3d\.quality$|warmth\.install\.hint$|warmth\.intro\.|warmth\.acct\.|warmth\.cloud\.(on|asked|dev)$|warmth\.local\.screenlock\.|yuwen\.onboarding|wos_mode$|sb-)/;
+  // 鎖屏（warmth.local.screenlock.*）：鎖的是這個帳號在這台裝置的畫面，切到小號也是同一把鎖。
   // The original owner keeps the original keys and DB names. Bind once, never
   // copy private data between accounts, and keep the binding across sign-out.
   var OWNER = '__warmth_origin_owner_v1';
   // A non-account sentinel (slash is not a valid account id) keeps an existing
   // local-only profile intact after the first sign-in and subsequent sign-out.
   var LOCAL_OWNER = 'local/guest';
-  var ACCOUNT_SHARED = /^(yw\.idn|warmth\.(coins$|coinlog$|owned$|acct\.|cloud\.(on|asked|optout)$)|yw_call_)/;
+  var ACCOUNT_SHARED = /^(yw\.idn|warmth\.(local\.screenlock\.|coins$|coinlog$|owned$|acct\.|cloud\.(on|asked|optout)$)|yw_call_)/;
   function readObject(k) { try { return JSON.parse(rGet(k) || 'null'); } catch (e) { return null; } }
   function validId(id) { return typeof id === 'string' && /^[a-zA-Z0-9_.@+-]{1,180}$/.test(id) ? id : ''; }
   function auth() {

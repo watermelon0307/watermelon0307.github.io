@@ -165,6 +165,7 @@
     const O = OS();
     return built && enabled() && !!O && O.visible && !html.classList.contains("wos-boot") && !html.classList.contains("wos-legacy");
   }
+  const screenLocked = () => html.classList.contains("wos-locked");
   function visibleActs() {
     const O = OS(), cur2 = O ? O.current : "";
     const list = [];
@@ -172,6 +173,7 @@
       if (a.kind === "music" && (!musicHere() || (O && O.music && O.music.state.open))) continue;
       if (a.kind === "timer" && (!srcOn("timer") || cur2 === "Clock")) continue;
       if (a.kind === "call" && !srcOn("call")) continue;
+      if (a.kind === "music" && screenLocked()) continue;   // 鎖屏上只露來電、計時與麥克風燈
       if (a.kind === "media") continue;   // 小燈另外畫
       list.push(a);
     }
@@ -551,6 +553,7 @@
   // ---------- 提示 ----------
   function pushAlert(n) {
     if (!enabled() || n.kind === "msg" && window.YWPhoneAgent?.locked) return;
+    if (screenLocked() && !/^(timerdone|power)$/.test(n.kind)) return;   // 鎖屏上不露訊息內容（未讀還在聊天列表）
     n.id = n.id || n.kind + ":" + Date.now() + ":" + Math.random().toString(36).slice(2, 6);
     n.born = Date.now();
     if (n.key) {
@@ -1041,6 +1044,11 @@
       hush();
       for (const timer of subWait.values()) clearTimeout(timer);
       subWait.clear();
+    });
+    window.addEventListener("wos:lock", (e) => {   // 鎖上的當下，正在跳或排隊中的訊息預覽一起收掉
+      if (retired) return;
+      if (e.detail?.on) { if (live) live.textContent = ""; expandedId = null; hush(); for (const timer of subWait.values()) clearTimeout(timer); subWait.clear(); }
+      render();
     });
     document.addEventListener("yw:owner-leaving",()=>{
       retired=true;
