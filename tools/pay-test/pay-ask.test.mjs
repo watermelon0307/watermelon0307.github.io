@@ -107,7 +107,7 @@ ok('卡的設定只收認得的值',()=>{
   const f=world({full:true}),i2=f.ask().id; r=await call(f,'POST',`/api/pay/ask/${i2}/pay`,{confirm:true,amount:128}); assert.equal(r.s,507); assert.match(r.v.error,/不會重複扣/); n++;
 }
 // 主程式真的有接上
-assert.match(app,/YWPayAsk\?\.tool\(e, ywPaDeps, conv, A\)/); assert.match(app,/YWPayAsk\?\.fromText\(e, ywPaDeps, A, t, i\)/); assert.match(app,/"wallet_request_pay" \? !A\.crisis/); assert.match(app,/"pay:forTa:", "letters:log:"/);
+assert.match(app,/YWPayAsk\?\.tool\(e, ywPaDeps, conv, A\)/); assert.match(app,/YWPayAsk\?\.fromText\(e, ywPaDeps, A, t, i\)/); assert.match(app,/"wallet_request_pay" \|\| !A\.crisis/); assert.match(app,/"pay:forTa:", "letters:log:"/);
 { const r=app.slice(app.indexOf('i.post("/api/pay/drafts/:id/:act"'),app.indexOf('i.get("/api/pay/ask"')); assert.ok(r.indexOf('A.db.tx(')>0&&r.indexOf('A.db.tx(')<r.indexOf('dr(A'),'記帳單的扣款和改狀態要在同一個交易'); }
 for(const f of ['os/adapters.js','os/vn.js']) assert.match(readFileSync(new URL('../../'+f,import.meta.url),'utf8'),/記帳\\s\+\|付款\\s\+/);
 console.log('AI 付：'+n+' 組通過');

@@ -77,8 +77,8 @@
       if (a.type === 'payreq') {   // TA 請你付款（yw-pay-ask.js）：這裡的「付款」只是打開確認畫面
         var ps = a.status === 'ask' && +a.expiresAt <= Date.now() ? 'expired' : a.status || 'ask', fc = FT[a.face] || FT.ink, wait = ps === 'ask', id = String(a.askId || '');
         var hr = Math.max(1, Math.ceil((+a.expiresAt - Date.now()) / 36e5));
-        return { pcOn: true, pcAR: 'auto', pcBg: fc[0], pcInk: fc[1], pcBank: 'WARMTH PAY · FOR TA', pcName: nm + ' 請你付', pcLabel: String(a.title || ''), pcAmt: (a.real ? '約 ' : '') + (a.real ? '¥' : a.sym || '¥') + ' ' + Math.round(+a.amount || 0).toLocaleString('en-US'),
-          pcNo: '•••• ' + String(a.card4 || ''), pcWho: a.real ? String(a.realName || '') + '・真錢' : '模擬餘額', pcAria: '看這張付款單：' + String(a.title || ''), pcGo: function () { payAsk(id); },
+        return { pcOn: true, pcAR: 'auto', pcBg: fc[0], pcInk: fc[1], pcBank: a.real ? '到官方頁面付 · FOR TA' : 'WARMTH PAY · FOR TA', pcName: nm + ' 請你付', pcLabel: String(a.title || ''), pcAmt: (a.real ? '約 ' : '') + (a.real ? '¥' : a.sym || '¥') + ' ' + Math.round(+a.amount || 0).toLocaleString('en-US'),
+          pcNo: a.real ? '' : '•••• ' + String(a.card4 || ''), pcWho: a.real ? String(a.realName || '') + '・真錢' : '模擬餘額', pcAria: '看這張付款單：' + String(a.title || ''), pcGo: function () { payAsk(id); },
           pcBtn: wait, pcNT: '不付', pcYT: a.real ? '看怎麼付' : '付款', pcN: function () { payDo('/api/pay/ask/' + encodeURIComponent(id) + '/no', '沒有付'); }, pcY: function () { payAsk(id); },
           pcFoot: (a.reason ? '「' + a.reason + '」' : '') + (wait ? (a.reason ? '・' : '') + (a.real ? '餘溫不代付，' : '還會再跟你確認一次，') + hr + ' 小時後過期' : (a.reason ? '・' : '') + (ps === 'paid' ? '已付款' : ps === 'self' ? '你自己付好了，餘溫沒有經手' : ps === 'expired' ? '過期了，沒有扣款' : '沒有付')) };
       }

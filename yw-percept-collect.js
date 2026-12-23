@@ -187,7 +187,7 @@
     if (!w.ok) return w;
     var t = spotText(w);
     if (!t) return { ok: false, code: "error", text: "拿到位置了，但附近沒有認得的城市，說不出是哪裡" };
-    return { ok: true, code: "ok", text: "妳現在" + t + "（只到城市，沒有給座標）", log: "拿了一次大概的位置（只到城市），座標沒有留下", data: { city: w.city, label: w.label }, verified: true };
+    return { ok: true, code: "ok", text: "你現在" + t + "（只到城市，沒有給座標）", log: "拿了一次大概的位置（只到城市），座標沒有留下", data: { city: w.city, label: w.label }, verified: true };
   }
   async function weatherFor(by) {
     var w = await where(by);
@@ -196,7 +196,7 @@
     try { r = await askWeather(w.coarse, stop.signal); } catch (e) { r = null; } finally { clearTimeout(timer); }
     if (!r) return { ok: false, code: "error", text: "拿到大概的位置了，但天氣服務現在連不上" };
     if (on("weather")) rep("weather", r);
-    return { ok: true, code: "ok", text: (w.city ? w.city + "附近" : "妳那裡") + "現在" + WX[r.cond] + "，" + Math.round(r.temp) + "°C（Open-Meteo 的即時天氣，沒有預報）", log: "查了一次當地天氣，座標沒有留下", data: { city: w.city, cond: r.cond, temp: Math.round(r.temp) }, verified: true };
+    return { ok: true, code: "ok", text: (w.city ? w.city + "附近" : "你那裡") + "現在" + WX[r.cond] + "，" + Math.round(r.temp) + "°C（Open-Meteo 的即時天氣，沒有預報）", log: "查了一次當地天氣，座標沒有留下", data: { city: w.city, cond: r.cond, temp: Math.round(r.temp) }, verified: true };
   }
 
   /* 感知頁「把現在的位置設成家／公司」用：座標只交給核心（四捨五入到約 100 公尺存在這台手機） */

@@ -163,8 +163,8 @@
     switch (tool.id) {
       case "device.getInfo": return "看這台裝置的型號與系統";
       case "device.getBattery": return "看這台裝置的電量";
-      case "location.get": return "看妳大概在哪裡（只到城市，座標不存、也不給 TA）";
-      case "weather.here": return "用妳大概的位置查當地天氣（約 10 公里精度，座標不存）";
+      case "location.get": return "看你大概在哪裡（只到城市，座標不存、也不給 TA）";
+      case "weather.here": return "用你大概的位置查當地天氣（約 10 公里精度，座標不存）";
       case "clipboard.writeText": return "取代剪貼簿內容";
       case "file.saveText": return "下載 warmth-note.txt";
       case "display.awake": return p.minutes ? "保持螢幕亮起 " + p.minutes + " 分鐘" : "結束餘溫的螢幕常亮";
@@ -398,7 +398,7 @@
           var col = env.YWPerceptCollect;
           if (!col || !col.locateFor) return ST("no", "這一頁拿不到位置（請從餘溫主畫面打開）");
           if (!col.canLocate()) return ST("no", "這台裝置不提供位置");
-          return ST("ready", id === "location.get" ? "妳按了可以才拿一次，只告訴 TA 靠近哪個城市" : "妳按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣", { via: "web" });
+          return ST("ready", id === "location.get" ? "你按了可以才拿一次，只告訴 TA 靠近哪個城市" : "你按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣", { via: "web" });
         }
         case "app.open": {
           if (!d) return ST("no", "這一頁沒有接上「這台手機」");

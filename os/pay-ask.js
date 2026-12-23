@@ -45,7 +45,7 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
 .pa-sw{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 2px;text-align:left;border-bottom:1px solid var(--pl)}.pa-sw span{flex:1;min-width:0}.pa-sw b{display:block;font-size:14.5px}.pa-sw small{display:block;color:var(--pd);font-size:12px}\
 .pa-sw i{flex:none;width:48px;height:28px;border-radius:14px;background:var(--pl);position:relative;transition:background .2s}.pa-sw i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}.pa-sw[aria-checked="true"] i{background:#B08F55}.pa-sw[aria-checked="true"] i::after{transform:translateX(20px)}\
 .pa-log{list-style:none}.pa-log li{display:flex;gap:12px;padding:10px 2px;border-bottom:1px solid var(--pl)}.pa-log li:last-child{border:0}.pa-log span{flex:1;min-width:0}.pa-log b{display:block;font-size:14px;overflow-wrap:anywhere}.pa-log small{display:block;color:var(--pd);font-size:12px}.pa-log em{flex:none;text-align:right;font-style:normal;font-weight:650;font-variant-numeric:tabular-nums}.pa-log em small{font-weight:500}.pa-none{padding:14px 4px;color:var(--pd);text-align:center;font-size:13px}\
-.pa-gift{display:block;width:100%;border-radius:20px}.pa-gift+.pa-gift{margin-top:12px}.pa-list{display:grid;gap:12px}@media (min-width:700px){.pa-list{grid-template-columns:1fr 1fr}}\
+.pa-gift{display:block;width:100%;border-radius:20px}.pa-list{display:grid;gap:12px}@media (min-width:700px){.pa-list{grid-template-columns:1fr 1fr}}\
 @keyframes paF{from{opacity:0}}@keyframes paU{from{transform:translateY(48px);opacity:.4}}\
 @media (prefers-reduced-motion:reduce){.pa-wrap,.pa-sheet{animation:none}.pa-sw i,.pa-sw i::after{transition:none}}';
   function style() { if (document.getElementById('pa-css')) return; var s = document.createElement('style'); s.id = 'pa-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -56,13 +56,14 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
   function when(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function api(p, o) { return window.WOS && WOS.api ? WOS.api(p, o) : Promise.reject(new Error('請從餘溫裡打開')); }
   function why(e) { return e && e.message && e.message !== 'offline' ? (/^HTTP \d+$|Failed to fetch|NetworkError|Load failed/.test(e.message) ? '沒有連上，不確定有沒有成功。再按一次不會重複扣款' : e.message) : '請從餘溫裡打開'; }
+  function nmOf(a) { return (/^[0-9A-Za-z]/.test(a.realName) ? ' ' : '') + a.realName; }
   var ST = { ask: '等你決定', paid: '已付款', no: '沒有付', expired: '已過期', self: '自己付了' };
 
-  /** 卡面。o = { face, label, amount, no, who, status, off } */
+  /** 卡面。o = { face, label, amount, no, who, status, off, brand } ；要花真錢的不掛 WARMTH PAY，免得以為是從錢包扣 */
   function card(o) {
     var f = FACE[o.face] || FACE.ink;
-    return '<span class="pa-card' + (o.off ? ' off' : '') + '" style="background:' + f.bg + ';color:' + f.ink + '"><span class="t"><span class="b">WARMTH PAY</span>' + (o.status ? '<span class="st">' + esc(o.status) + '</span>' : '<span class="f">For TA</span>') + '</span>' +
-      '<span class="m"><small>' + esc(o.label) + '</small><b>' + esc(o.amount) + '</b></span><span class="e"><span>•••• ' + esc(o.no) + '</span><span>' + esc(o.who) + '</span></span></span>';
+    return '<span class="pa-card' + (o.off ? ' off' : '') + '" style="background:' + f.bg + ';color:' + f.ink + '"><span class="t"><span class="b">' + esc(o.brand || 'WARMTH PAY') + '</span>' + (o.status ? '<span class="st">' + esc(o.status) + '</span>' : '<span class="f">For TA</span>') + '</span>' +
+      '<span class="m"><small>' + esc(o.label) + '</small><b>' + esc(o.amount) + '</b></span><span class="e"><span>' + (o.brand ? '' : '•••• ' + esc(o.no)) + '</span><span>' + esc(o.who) + '</span></span></span>';
   }
 
   // ---------- 面板 ----------
@@ -104,13 +105,13 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
     function draw() {
       var a = D.ask, live = a.status === 'ask', stop = live ? block() : '', h = '<div class="pa-grab"></div>';
       h += '<h3>' + (live ? (a.real ? '這筆要花真的錢' : '確認付款') : ST[a.status] || '付款單') + '</h3><p class="pa-sub">' + esc(a.charName) + ' 請你付</p><div style="margin-top:14px">' +
-        card({ face: D.face, label: a.title, amount: money(a.real ? '約 ¥' : D.sym, a.amount), no: D.card4, who: a.charName }) + '</div>';
+        card({ face: D.face, label: a.title, amount: money(a.real ? '約 ¥' : D.sym, a.amount), no: D.card4, who: a.charName, brand: a.real ? '到官方頁面付' : '' }) + '</div>';
       if (a.reason) h += '<p class="pa-say"><small>' + esc(a.charName) + ' 說</small>' + esc(a.reason) + '</p>';
       if (a.real) {
         h += '<dl class="pa-rows"><div><dt>在哪裡付</dt><dd>' + esc(a.realName) + ' 官方頁面</dd></div><div><dt>誰來付</dt><dd>你自己</dd></div><div><dt>金額</dt><dd>TA 估的，以官方頁面為準</dd></div></dl>';
         if (err || stop) h += '<p class="pa-err" role="alert">' + esc(err || stop) + '</p>';
         if (live || a.status === 'expired') h += went ? '<div class="pa-acts"><button type="button" data-k="no"' + (live ? '' : ' disabled') + '>沒有付</button><button type="button" class="go" data-k="self">我付好了</button></div>'
-          : '<div class="pa-acts"><button type="button" data-k="' + (live ? 'no' : 'x') + '">' + (live ? '不付' : '關閉') + '</button>' + (stop || !live ? '<button type="button" class="go" disabled>打開' + esc(a.realName) + '</button>' : '<a class="go" data-k="lead" href="' + esc(D.url) + '" target="_blank" rel="noopener noreferrer">打開' + esc(a.realName) + '</a>') + '</div>';
+          : '<div class="pa-acts"><button type="button" data-k="' + (live ? 'no' : 'x') + '">' + (live ? '不付' : '關閉') + '</button>' + (stop || !live ? '<button type="button" class="go" disabled>打開' + esc(nmOf(a)) + '</button>' : '<a class="go" data-k="lead" href="' + esc(D.url) + '" target="_blank" rel="noopener noreferrer">打開' + esc(nmOf(a)) + '</a>') + '</div>';
         else h += '<div class="pa-acts"><button type="button" data-k="x">關閉</button></div>';
         h += '<p class="pa-fine">餘溫不扣款、不代付，也看不到你付了沒有。密碼、驗證碼、付款碼不要告訴任何人，包括 TA。</p>';
       } else {
