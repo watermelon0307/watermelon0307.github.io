@@ -18,9 +18,9 @@ export FLOW_AUTH=/opt/local/bin/auth
 export FLOW_POSTGREST=/opt/local/bin/postgrest
 export FLOW_DENO=/opt/local/bin/deno
 
-node --test tools/check/flow-metrics.test.mjs
+node --test tools/check/{flow-metrics,flow-compare}.test.mjs
 python3 -B -u tools/flow-lab/delivery.py
-FLOW_MINUTES=12 FLOW_LAB_BROWSER=both FLOW_LAB_HANDOFF=1 python3 -B -u tools/flow-lab/delivery.py
+FLOW_MINUTES=12 FLOW_LAB_BROWSER=both FLOW_LAB_COMPARE=1 FLOW_LAB_HANDOFF=1 python3 -B -u tools/flow-lab/delivery.py
 ```
 
 ## 覆蓋範圍
@@ -35,4 +35,5 @@ SQL 來自 `supabase/sql/flow.sql`。測試移除安裝 pg_cron 與登記排程�
 
 - `FLOW_LAB_BROWSER=chromium`、`webkit` 或 `both`。瀏覽器只讀取本機檔案，將雲端清單與收據請求送至這次啟動的服務。測試核對帳號、最慢一次的各段時間、切換身分後的清除。Chromium 另核對下載檔不含工作內容、時間戳記、編號與憑證。
 - `FLOW_LAB_WIDTH` 預設 390，可選 320、390、768 或 1280。`FLOW_LAB_SHOTS` 可指定專用目錄，Chromium 會保存六張合成測試資料的截圖，同名截圖會更新。
+- 同時指定 `FLOW_LAB_COMPARE=1`，用同一批收據挑選多筆任務。預設短測核對有完成或已取消的任務。12 分鐘以上可比對含重試的回合。測試以實際收據重算次數，核對停止、斷線、延遲回應、退出帳號及只下載合計，另存截圖時使用測試帳號的任務。請用獨立目錄以免覆寫先前的圖片。
 - 同時指定 `FLOW_LAB_HANDOFF=1`，以另外兩個本機帳號跑 `tools/check/flow-handoff.e2e.mjs`，涵蓋多裝置接手、回覆遺失、暫停收回、重載與換帳號。接手耗時不應被列入雲端寫回。測試只異動這個暫存資料庫。

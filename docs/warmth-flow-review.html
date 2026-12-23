@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="比較同一帳號的多筆雲端任務，查出哪次等最久、何時重試，再下載不含任務名稱的合計。">
+<title>餘溫｜比較執行收據</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#entry">入口</a><a href="#choose">勾選</a><a href="#reading">停止</a><a href="#results">合計</a><a href="#file">分段</a><a href="#rows">明細</a>
+</div></nav>
+<main>
+<section id="entry">
+<header><span>餘溫　WARMTH AGENT</span><span>01 / 06</span></header>
+<h1>哪一筆任務等最久？</h1>
+<p>打開工作流的「雲端任務」，按「比較執行收據」。至少要有兩筆能查收據的任務。</p>
+<figure><img src="warmth-flow-review/entry.png" width="390" height="844" alt="雲端任務清單上方有比較執行收據按鈕，下方是每筆任務的詳細收據。"></figure>
+<p class="note">只比對目前帳號的紀錄。範例使用本機測試帳號，實際時間會因網路和工作而異。</p>
+<footer><span>比較執行收據 · 手機操作圖</span><a href="#choose">挑選任務</a></footer>
+</section>
+<section id="choose">
+<header><span>餘溫　WARMTH AGENT</span><span>02 / 06</span></header>
+<h2>先挑兩到十筆</h2>
+<p>勾選要一起核對的任務。名稱若相同，可以對照清單順序、版本和更新時間。</p>
+<figure><img src="warmth-flow-review/choose.png" width="390" height="844" alt="已勾選四筆任務，讀取所選收據按鈕已啟用。"></figure>
+<p class="note">按「讀取所選收據」才會查詢。它只讀時間和狀態，不讀任務輸入或輸出，也不會重跑。</p>
+<footer><span>比較執行收據 · 手機操作圖</span><a href="#reading">查看讀取中畫面</a></footer>
+</section>
+<section id="reading">
+<header><span>餘溫　WARMTH AGENT</span><span>03 / 06</span></header>
+<h2>隨時可以停止讀取</h2>
+<p>一次最多讀兩筆。選錯了就按「停止讀取」，已排定的工作仍會照常執行。</p>
+<figure><img src="warmth-flow-review/reading.png" width="390" height="844" alt="正在核對所選收據，下方有停止讀取按鈕。"></figure>
+<p class="note">有一筆讀不到或狀態已經改變，整組就不會顯示合計。重新整理清單，再選一次。</p>
+<footer><span>比較執行收據 · 手機操作圖</span><a href="#results">看比較結果</a></footer>
+</section>
+<section id="results">
+<header><span>餘溫　WARMTH AGENT</span><span>04 / 06</span></header>
+<h2>先看通常要等多久</h2>
+<p>這四次從到期至寫回的中位數是 1.889 秒。最慢一次超過兩分鐘，還有一次重試。</p>
+<figure><img src="warmth-flow-review/results.png" width="390" height="844" alt="四筆已完成的雲端任務共計四次，最長兩分一點九四三秒。"></figure>
+<p class="note">只統計能完整核對的雲端回合。單筆任務可能跑好幾次。滿 20 次才會列出 P95。</p>
+<footer><span>比較執行收據 · 手機操作圖</span><a href="#file">找出等候原因</a></footer>
+</section>
+<section id="file">
+<header><span>餘溫　WARMTH AGENT</span><span>05 / 06</span></header>
+<h2>時間花在哪裡？</h2>
+<p>展開「哪一筆等最久？」。第七筆有兩分鐘花在前次嘗試與等待重試，接收到寫回只用了 80 毫秒。</p>
+<figure><img src="warmth-flow-review/file.png" width="390" height="844" alt="第七筆的首次派送、等待重試、接收和寫回各自計時。下方可下載合計統計。"></figure>
+<p class="note">「下載合計統計」只存合計數量和耗時，不含任務名稱、編號、時間戳記或工作內容。</p>
+<footer><span>比較執行收據 · 手機操作圖</span><a href="#rows">核對單筆</a></footer>
+</section>
+<section id="rows">
+<header><span>餘溫　WARMTH AGENT</span><span>06 / 06</span></header>
+<h2>回到那筆收據</h2>
+<p>往下找出標有「這筆有最長的完整雲端耗時」的任務。按「執行收據」看每次派送的紀錄。</p>
+<figure><img src="warmth-flow-review/rows.png" width="390" height="844" alt="清單保留原順序。第七筆標出一次重試與一次補送後完成。"></figure>
+<p class="note">每筆最多顯示 96 個動作。若紀錄不完整，只看能連續核對的那一段。</p>
+<footer><span>比較執行收據 · 手機操作圖</span><a href="../index.html">開啟餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
