@@ -21,8 +21,9 @@ export function openDen(stage) {
       const full = ROOMS.filter(([key]) => got.get(key)), rest = ROOMS.filter(([key]) => !got.get(key));
       return [
         full.map(([key, title]) => { const { b, data } = got.get(key); return section(title, { key, more: { label: '全部', onclick: () => go(stage, key) } }, b.draw(data, { stage, user: me().id, mine: true, person: me() })); }),
-        h('div', { key: 'rest', style: { marginTop: full.length ? '28px' : '4px' } }, list(rest.map(([key, title, glyph, tone, sub]) => row({ key, icon: glyph, tone, title, sub: got.has(key) ? sub : '', onclick: () => go(stage, key) })),
-          row({ key: 'archive', icon: 'scroll', tone: 't7', title: '興趣檔案', onclick: () => go(stage, 'archive') }), row({ key: 'match', icon: 'users', tone: 't2', title: '同好匹配', onclick: () => go(stage, 'match') }), row({ key: 'arcade', icon: 'gamepad', tone: 't6', title: '小遊戲', onclick: () => go(stage, 'arcade') })))
+        full.length ? h('div', { key: 'gap', style: { height: '14px' } }) : null,
+        list(rest.map(([key, title, glyph, tone, sub]) => row({ key, icon: glyph, tone, title, sub: got.has(key) ? sub : '', onclick: () => go(stage, key) })),
+          row({ key: 'archive', icon: 'scroll', tone: 't7', title: '興趣檔案', onclick: () => go(stage, 'archive') }), row({ key: 'match', icon: 'users', tone: 't2', title: '同好匹配', onclick: () => go(stage, 'match') }), row({ key: 'arcade', icon: 'gamepad', tone: 't6', title: '小遊戲', onclick: () => go(stage, 'arcade') }), row({ key: 'oc', icon: 'feather', tone: 't0', title: 'OC 圖鑑', sub: '存在這台裝置', onclick: () => window.WOS.go('Anima.html#ocs') }))
       ];
     });
     read(); v.on(watch(['home'], read).stop); v.onShow?.(() => { if (got.size === ROOMS.length) read(); });

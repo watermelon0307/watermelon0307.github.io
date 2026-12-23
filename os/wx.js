@@ -470,7 +470,7 @@
       list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }).forEach(function (c) { var L = initial(c.name); (groups[L] = groups[L] || []).push(c); });
       var h = '<div class="wx-top"><button type="button" class="wx-ib wx-glass" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button><span class="wx-title">通訊錄</span><span class="wx-ib" aria-hidden="true"></span></div>';
       var d = (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 星期' + '日一二三四五六'.charAt(now.getDay());
-      h += '<div class="wx-cur wx-glass wx-newc"><div class="wx-rows">' + linkRow() + '</div></div>';   // 聯機好友（真人朋友，os/Link.html）
+      h += '<div class="wx-cur wx-glass wx-newc"><div class="wx-rows">' + linkRow() + '</div></div>';   // 好友（真人朋友，os/Social.html）
       h += '<button type="button" class="wx-today" data-wx="tab" data-t="inbox"><span class="bg"></span><span class="in"><b>今天</b><span><small>' + esc(d) + '</small><br><small>和 TA 們聊了 ' + today + ' 則</small></span></span></button>';
       h += '<div class="wx-tiles">' +
         tile('角色', list.length, 'radial-gradient(80% 90% at 30% 20%,#d9d9d9,#555 60%,#1a1a1a)', 'tab', 'contacts') +
@@ -497,16 +497,16 @@
       h += '<div class="wx-cur wx-glass"><button type="button" class="wx-hero" data-wx="go" data-p="Moments" style="height:128px"><span class="bg none"></span><span class="in"><span></span><span><h2>' + svg(I.moments) + '朋友圈</h2><p>看看 TA 們今天在做什麼</p></span></span></button>' +
         '<div class="wx-rows">' +
         linkRow() + drow('ANGEL TALK', '論壇與匿名樹洞', 'go', 'Forum', I.star) + drow('心情日曆', '每天的心情與日常', 'go', 'Mood', I.sun) + drow('一起聽', '網易雲播放器', 'm-open', '', I.music) +
-        drow('新霓市', '城市、工作與居民', 'go', 'NeonCity', I.city) + drow('次元小窩', '自介卡、谷子、同好、OC', 'go', 'Anima.html', I.home) + (function () { var v = false; try { v = (JSON.parse(localStorage.getItem('abyss.settings') || '{}') || {}).theme === 'vapor'; } catch (e) { v = false; } return v ? drow('蒸汽夢境', '薰衣草蒸汽波開場與動態桌面', 'go', 'Abyss.html', I.moon) : drow('深藍夢境', '月光湖面開場與動態桌面', 'go', 'Abyss.html', I.moon); })() +
+        drow('新霓市', '城市、工作與居民', 'go', 'NeonCity', I.city) + drow('次元小窩', '坑單、推角、周邊、同好', 'go', 'Profile.html#den', I.home) + (function () { var v = false; try { v = (JSON.parse(localStorage.getItem('abyss.settings') || '{}') || {}).theme === 'vapor'; } catch (e) { v = false; } return v ? drow('蒸汽夢境', '薰衣草蒸汽波開場與動態桌面', 'go', 'Abyss.html', I.moon) : drow('深藍夢境', '月光湖面開場與動態桌面', 'go', 'Abyss.html', I.moon); })() +
         '</div></div>';
       if (stack) h += '<div class="wx-sec">' + svg(I.people) + '最近聊過<em></em></div><div class="wx-groups wx-glass"><button type="button" class="wx-grp" data-wx="tab" data-t="contacts"><span class="gi">' + svg(I.people) + '</span><b>通訊錄</b><span class="stack">' + stack + '</span></button></div>';
       return h;
     }
-    // 「聯機好友」的入口（通訊錄最上面、發現）：沒讀的訊息＋新的好友申請的數字，是聯機那一頁上次存下來的（localStorage warmth.link.badge），這裡不另外連線
+    // 「好友」的入口（通訊錄最上面、發現）：沒讀的訊息＋新的好友申請的數字，是上次連線時存下來的（localStorage warmth.link.badge），這裡不另外連線
     function linkRow() {
       var n = 0;
       try { var lb = JSON.parse(localStorage.getItem('warmth.link.badge') || 'null'); if (lb && lb.u === me.id && Date.now() - lb.at < 6048e5) n = (Number(lb.unread) || 0) + (Number(lb.requests) || 0); } catch (e) { n = 0; }
-      return '<button type="button" class="wx-row" data-wx="go" data-p="Link.html" aria-label="聯機好友' + (n ? '，' + n + ' 則新的' : '') + '"><span class="av sm" style="border-radius:12px">' + svg(I.people) + '</span><span class="tx"><b><span>聯機好友</span></b><small>用好友碼加真人朋友，一起聊天</small></span>' + (n ? '<span class="wx-badge">' + (n > 99 ? '99+' : n) + '</span>' : '') + svg(I.chev) + '</button>';
+      return '<button type="button" class="wx-row" data-wx="go" data-p="Social.html" aria-label="好友' + (n ? '，' + n + ' 則新的' : '') + '"><span class="av sm" style="border-radius:12px">' + svg(I.people) + '</span><span class="tx"><b><span>好友</span></b><small>真人朋友、群聊與申請</small></span>' + (n ? '<span class="wx-badge">' + (n > 99 ? '99+' : n) + '</span>' : '') + svg(I.chev) + '</button>';
     }
     function drow(n, s, act, p, d) {
       return '<button type="button" class="wx-row" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '><span class="av sm" style="border-radius:12px">' + svg(d) + '</span><span class="tx"><b><span>' + n + '</span></b><small>' + s + '</small></span>' + svg(I.chev) + '</button>';
@@ -519,7 +519,7 @@
           : '<button type="button" class="wx-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : '＋ 狀態') + '</button>') +
         '<div class="wx-seg"><button type="button" data-wx="go" data-p="Pay">錢包</button><button type="button" data-wx="go" data-p="Wallet" data-center="1">充值中心</button><button type="button" data-wx="go" data-p="Photos">相簿</button><button type="button" data-wx="go" data-p="Moments">朋友圈</button></div>' +
         '<div class="wx-more"><h3>更多</h3><div class="list">' +
-          li('新增角色', 'go', 'Create.html') + li('表情', 'stickers', '') + li('聊天室外觀', 'look', '') + li('個人資料', 'go', 'Me') + li('介面工作室', 'go', 'Studio') + li('頭像框工坊', 'go', 'Frames.html') + li('設定', 'go', 'Settings') +
+          li('新增角色', 'go', 'Create.html') + li('表情', 'stickers', '') + li('聊天室外觀', 'look', '') + li('主頁與名片', 'go', 'Social.html#me') + li('個人資料', 'go', 'Me') + li('介面工作室', 'go', 'Studio') + li('頭像框工坊', 'go', 'Frames.html') + li('設定', 'go', 'Settings') +
         '</div></div></div>';
       return h;
     }
@@ -818,7 +818,7 @@
       if (a === 'themes' && CS) CS.resetSeg();
       if (LQ && /^th-lq/.test(a)) { if (CS && CS.id() !== 'warmth') WCS.set('warmth'); if (LQ.act(a, b)) { lookKey = ''; tone(); paint(true); openGallery(); } return; }
       if (LQ && /^lq-/.test(a) && LQ.inAct(a, b)) return;
-      if (a === 'friends') { if (friends) friends.open(null,b.dataset.f); else W.go('Link.html'); return; }
+      if (a === 'friends') { if (friends) friends.open(null,b.dataset.f); else W.go('Social.html'); return; }
       if (a === 'open' && b.dataset.k?.startsWith('aigroup:')) {
         const group=inst.__inboxGroups?.find(g=>g.key===b.dataset.k);
         if (group) {
@@ -850,7 +850,7 @@
       else if (a === 'filter') { var nf = b.getAttribute('data-f'); if (nf !== filter) { var cur0 = panes.inbox.querySelector('.wx-cur'), h0 = cur0 ? cur0.offsetHeight : 0; filter = nf; panes.inbox.firstChild.scrollTop = 0; paint(true); morphCur(h0); } }
       else if (a === 'tab') setTab(b.getAttribute('data-t'));
       else if (a === 'home') W.home();
-      else if (a === 'go') { var gp = b.getAttribute('data-p'); if (gp === 'Wallet') { try { sessionStorage.setItem('warmth.store.center', '1'); } catch (er) { /* 略過 */ } } if ((gp === 'Moments' || gp === 'Wallet' || gp === 'Pay') && W.openNested) W.openNested(gp); else W.go(gp, b); }   // 朋友圈、錢包：在聊天裡面滑進來，不跳出 App（錢包 2026-12 起不在主畫面）
+      else if (a === 'go') { var gp = b.getAttribute('data-p'); if (gp === 'Wallet') { try { sessionStorage.setItem('warmth.store.center', '1'); } catch (er) { /* 略過 */ } } var np = /^(Moments|Wallet|Pay|Social|Profile)(?:\.html)?(#.*)?$/.exec(gp || ''); if (np && W.openNested) W.openNested(np[1], np[2] || ''); else W.go(gp, b); }   // 朋友圈、錢包、好友、主頁：在聊天裡面滑進來，不跳出 App（錢包 2026-12 起不在主畫面）
       else if (a === 'look') inst.setState({ sheet: '', lkOn: true, lkScope: 'all' });
       else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
       else if (a === 'quick') openSheet(!sheet.classList.contains('on'));

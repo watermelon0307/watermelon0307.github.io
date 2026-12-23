@@ -51,8 +51,9 @@
     all: ['全部', '全部', 'すべて', '전체', 'All'],
     unread: ['未讀', '未读', '未読', '안 읽음', 'Unread'],
     nUnread: ['{n} 則未讀', '{n} 条未读', '未読 {n} 件', '안 읽음 {n}개', '{n} unread'],
-    link: ['聯機好友', '联机好友', 'オンラインの友だち', '온라인 친구', 'Online friends'],
-    linkSub: ['用好友碼加真人朋友，一起聊天', '用好友码加真人朋友，一起聊天', 'フレンドコードで実際の友だちを追加', '친구 코드로 실제 친구 추가', 'Add real friends with a friend code'],
+    link: ['好友', '好友', '友だち', '친구', 'Friends'],
+    linkSub: ['真人朋友、群聊與申請', '真人朋友、群聊与申请', '実際の友だち・グループ・申請', '실제 친구, 그룹, 요청', 'Real people, groups and requests'],
+    myPage: ['主頁與名片', '主页与名片', 'ホームと名刺', '홈과 명함', 'Page and cards'],
     groups: ['群聊', '群聊', 'グループ', '그룹 채팅', 'Group chats'],
     groupsSub: ['和幾位角色一起聊', '和几位角色一起聊', '複数のキャラと一緒に', '여러 캐릭터와 함께', 'Talk with several characters'],
     yday: ['昨天', '昨天', '昨日', '어제', 'Yesterday'],
@@ -89,7 +90,7 @@
     city: ['新霓市', '新霓市', '新霓市', '신예시', 'Neon City'],
     citySub: ['城市、工作與居民', '城市、工作与居民', '街・仕事・住民', '도시 · 일 · 주민', 'City, work and residents'],
     nest: ['次元小窩', '次元小窝', '次元の小部屋', '차원 아지트', 'Fandom nest'],
-    nestSub: ['自介卡、谷子、同好、OC', '自介卡、谷子、同好、OC', '自己紹介カード・グッズ・同好・OC', '소개 카드 · 굿즈 · 동호 · OC', 'Intro cards, merch, fans, OCs'],
+    nestSub: ['坑單、推角、周邊、同好', '坑单、推角、周边、同好', '作品リスト・推し・グッズ・同好', '작품 목록, 최애, 굿즈, 동호', 'Watchlists, favourites, merch, fans'],
     dream: ['深藍夢境', '深蓝梦境', '深藍の夢', '딥블루 드림', 'Deep-blue dream'],
     dreamSub: ['月光湖面開場與動態桌面', '月光湖面开场与动态桌面', '月明かりの湖のオープニング', '달빛 호수 오프닝과 라이브 배경', 'Moonlit-lake opening & live wallpaper'],
     vapor: ['蒸汽夢境', '蒸汽梦境', 'ヴェイパーの夢', '베이퍼 드림', 'Vapor dream'],
@@ -363,11 +364,11 @@
     function fn(act, p, ic, title, sub, right) {
       return '<button type="button" class="cs-row cs-fnrow" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '><span class="cs-fi">' + svg(ic) + '</span><span class="cs-tx"><b class="cs-name">' + esc(title) + '</b>' + (sub ? '<span class="cs-prev">' + esc(sub) + '</span>' : '') + '</span>' + (right || '') + '<span class="cs-chev">' + svg(I.chev) + '</span></button>';
     }
-    // 「聯機好友」的入口（os/Link.html，真人朋友）：數字是聯機那一頁上次存下來的沒讀＋新的好友申請（localStorage warmth.link.badge），這裡不另外連線
+    // 「好友」的入口（os/Social.html，真人朋友）：數字是上次連線時存下來的沒讀＋新的好友申請（localStorage warmth.link.badge），這裡不另外連線
     function linkFn() {
       var n = 0;
       try { var lb = JSON.parse(localStorage.getItem('warmth.link.badge') || 'null'); if (lb && lb.u === x.me.id && Date.now() - lb.at < 6048e5) n = (Number(lb.unread) || 0) + (Number(lb.requests) || 0); } catch (e) { n = 0; }
-      return fn('go', 'Link.html', I.people, t('link'), t('linkSub'), n ? '<i class="cs-badge">' + (n > 99 ? '99+' : n) + '</i>' : '');
+      return fn('go', 'Social.html', I.people, t('link'), t('linkSub'), n ? '<i class="cs-badge">' + (n > 99 ? '99+' : n) + '</i>' : '');
     }
     function contacts() {
       var list = x.convs(true).filter(function (c) { return !c.room; }), groups = {};   // 一位一格，話題頻道不另外算
@@ -388,7 +389,7 @@
       var vap = false; try { vap = (JSON.parse(localStorage.getItem('abyss.settings') || '{}') || {}).theme === 'vapor'; } catch (e) { vap = false; }
       return head('discover') + '<div class="cs-group cs-fn cs-lead">' + fn('go', 'Moments', I.moments, t('moments'), t('momentsSub'), stack ? '<span class="cs-stack">' + stack + '</span>' : '') + '</div>' +
         '<div class="cs-group cs-fn">' + linkFn() + fn('go', 'Forum', I.star, 'ANGEL TALK', t('forumSub')) + fn('go', 'Mood', I.sun, t('mood'), t('moodSub')) + fn('m-open', '', I.music, t('listen'), t('listenSub')) + '</div>' +
-        '<div class="cs-group cs-fn">' + fn('go', 'NeonCity', I.city, t('city'), t('citySub')) + fn('go', 'Anima.html', I.home, t('nest'), t('nestSub')) + fn('go', 'Abyss.html', I.moon, vap ? t('vapor') : t('dream'), vap ? t('vaporSub') : t('dreamSub')) + '</div>';
+        '<div class="cs-group cs-fn">' + fn('go', 'NeonCity', I.city, t('city'), t('citySub')) + fn('go', 'Profile.html#den', I.home, t('nest'), t('nestSub')) + fn('go', 'Abyss.html', I.moon, vap ? t('vapor') : t('dream'), vap ? t('vaporSub') : t('dreamSub')) + '</div>';
     }
     function mePane() {
       var me = x.me, sid = x.shortId();
@@ -398,7 +399,7 @@
       return head('me') + '<div class="cs-prof">' + av(me.name, me.av, 'cs-av-xl') + '<div class="cs-pn"><b>' + esc(me.name) + '</b>' + (sid ? '<small>' + esc(sid) + '</small>' : '') + stat + '</div></div>' +
         '<div class="cs-group cs-fn cs-apps">' + fn('go', 'Pay', I.wallet, t('pay'), t('paySub')) + fn('go', 'Wallet', I.wallet, t('wallet'), '') + fn('go', 'Photos', I.photo, t('photos'), '') + fn('go', 'Moments', I.moments, t('moments'), '') + '</div>' +
         '<div class="cs-group cs-fn">' + fn('go', 'Create.html', I.addc, t('newChar'), '') + fn('stickers', '', I.smile, t('stickers'), '') + fn('look', '', I.brush, t('roomLook'), '') + fn('themes', '', I.all, t('uiPick'), '') + '</div>' +
-        '<div class="cs-group cs-fn">' + fn('go', 'Me', I.me, t('profile'), '') + fn('go', 'Studio', I.studio, t('studio'), '') + fn('go', 'Frames.html', I.star, t('frames'), '') + fn('go', 'Settings', I.gear, t('settings'), '') + '</div>';
+        '<div class="cs-group cs-fn">' + fn('go', 'Social.html#me', I.people, t('myPage'), '') + fn('go', 'Me', I.me, t('profile'), '') + fn('go', 'Studio', I.studio, t('studio'), '') + fn('go', 'Frames.html', I.star, t('frames'), '') + fn('go', 'Settings', I.gear, t('settings'), '') + '</div>';
     }
     function pane(k) { return k === 'contacts' ? contacts() : k === 'discover' ? discover() : mePane(); }
 

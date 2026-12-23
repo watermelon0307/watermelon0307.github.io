@@ -60,7 +60,7 @@
       }, 30000);
     }
     const host = window.top.document;
-    const closed = e => { if (e.detail === 'Link') watch?.now(); };
+    const closed = e => { if (e.detail === 'Link' || e.detail === 'Social') watch?.now(); };
     document.addEventListener('wos:nest-closed',closed);
     host.addEventListener('yowen:logout',reset);
     host.addEventListener('yowen:authenticated',start);
@@ -120,7 +120,7 @@
       open(key,view) {
         const r = rooms.find(c=>c.key===key);
         if (r) W.openNested('Link','#room='+r.id);
-        else if (!key) W.openNested('Link',view==='requests'?'#requests':'#friends');
+        else if (!key) W.openNested('Social',view==='requests'?'#requests':'');
         else return false;
         return true;
       }

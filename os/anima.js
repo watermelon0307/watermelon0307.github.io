@@ -930,6 +930,7 @@
   };
 
   load().then(function () {
+    var want = /^#(home|cards|items|friends|ocs)$/.exec(location.hash); if (want) S.prefs.tab = want[1];   // 從別的地方指定分頁：新的次元小窩開「OC 圖鑑」
     var t = S.prefs.tab || 'home';
     applyLook();
     paintTabs(t);

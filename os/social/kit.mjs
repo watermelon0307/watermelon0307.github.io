@@ -32,12 +32,14 @@ const TONES = 8;
 export const tone = (seed) => { let n = 0; for (const c of str(seed)) n = (n * 31 + c.codePointAt(0)) >>> 0; return 't' + (n % TONES); };
 const IMG = /^(data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+|blob:.+|(\.\.\/)*avatars\/[\w./%-]+)$/;
 export const okImg = (u) => typeof u === 'string' && IMG.test(u);
-/** avatar(人, 44, { dot:'online|busy|away', group:true })；人＝{id, nick, avatar}。沒有照片就用名字第一個字。
+/** 沒有照片時頭像上的字：跟收件匣一樣，中日韓的名字取最後一個字；英文取第一個字母 */
+export const face = (label) => { const c = [...str(label).trim()]; return !c.length ? '？' : /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(c.at(-1)) ? c.at(-1) : c[0].toUpperCase(); };
+/** avatar(人, 44, { dot:'online|busy|away', group:true })；人＝{id, nick, avatar}。沒有照片就用名字裡的一個字（face）。
     頭像框由裝扮功能掛上來：avatar.wear = (人, 大小) => 節點 或 null；plain＝不要框 */
 export function avatar(p, size = 44, o = {}) {
-  const who = p || {}, label = nameOf(who), first = [...label.trim()][0] || '？';
+  const who = p || {}, label = nameOf(who);
   return h('span.so-av', { class: [tone(who.id || label), (o.group || who.group) && 'sq', o.class], style: { '--d': size + 'px' }, 'aria-hidden': 'true', 'data-no-hans': '' },
-    okImg(who.avatar) ? h('img', { src: who.avatar, key: who.avatar.length + who.avatar.slice(-24) }) : o.group || who.group ? icon('users', Math.round(size * .46)) : first.toUpperCase(), !o.plain && who.id && avatar.wear?.(who, size), o.dot && h('i.st', { class: o.dot === 'busy' ? 'busy' : o.dot === 'away' ? 'away' : '' }));
+    okImg(who.avatar) ? h('img', { src: who.avatar, key: who.avatar.length + who.avatar.slice(-24) }) : o.group || who.group ? icon('users', Math.round(size * .46)) : face(label), !o.plain && who.id && avatar.wear?.(who, size), o.dot && h('i.st', { class: o.dot === 'busy' ? 'busy' : o.dot === 'away' ? 'away' : '' }));
 }
 export const avatars = (people, size = 28, max = 5) => h('span.so-avs', { style: { '--d': size + 'px' } }, people.slice(0, max).map((p) => avatar(p, size)), people.length > max && h('span.so-av.t7', { style: { '--d': size + 'px' } }, '+' + (people.length - max)));
 
