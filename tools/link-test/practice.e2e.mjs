@@ -397,6 +397,7 @@ async function run(lab) {
       }
       await selectOther()
       if (trialMode === 'relation' || trialMode === 'relationLive') {
+        await shot('choices')
         await click('relation')
         assert.equal(await line.inputValue(), '我們是什麼關係？')
         assert(await panel.locator('[data-trial=nickname]').isHidden())
