@@ -263,7 +263,7 @@
     checkAccount();
     var account = storedAuth();
     var method = String(init?.method || input?.method || 'GET').toUpperCase();
-    if (method === 'POST' && /\/chat\/completions\/?$/.test(url.pathname) && !consented()) {
+    if (method === 'POST' && /\/(chat\/completions|action(\/turn)?)\/?$/.test(url.pathname) && !consented()) {
       return askConsent().then(function (ok) {
         if (ok) return officialFetch(input, init, url.href, account);
         return new Response(JSON.stringify({ error: { code: 'consent', message: '已取消傳送這次聊天。' } }), { status: 403, headers: { 'content-type': 'application/json' } });
@@ -637,6 +637,7 @@
     })();
   })();
 
+  var acts = {};
   window.YWOfficial = {
     base: BASE, v1: BASE ? BASE + '/v1' : '', provider: PROV, is: is, status: status, statusMessage: statusMessage, voiceOn: voiceOn, voiceLeft: voiceLeft, voiceHeaders:voiceHeaders, voiceFail: voiceFail, quota: quota, plans: plans,
     order: function (kind, sku, channel, mobile) { return api('/order', { body: { kind: kind, sku: sku, channel: channel || '', mobile: !!mobile } }); },
@@ -653,6 +654,17 @@
     welcome: function () { var S = window.YWShare; return api('/welcome', { body: { shares: S ? S.list() : [] }, headers: devHeader() }).catch(function (e) { if (e && e.code === 'need_share' && e.data) shareNeed({ shares: e.data.need }); throw e; }); },
     usageInfo: function () { return api('/usage'); },                                          // 用量查詢：{ today, month, pack, recent, packTx, callFree, dayRcCap, rcToday, ready }
     buyQpack: function (sku, ref) { return api('/qpack/buy', { body: { sku: sku, ref: ref } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 用充值虹幣買額外對話包（ref：按一次產生一個，重送不會重買）
+    // 固定價的 AI 功能：o.id＝這次確認的編號（重送用同一個，不會再扣）；o.quote＝畫面上顯示的價格。畫面離開之後做完，由這裡提醒（見 os/social/actions.mjs）
+    action: function (name, input, o) {
+      var a = acts[o.id] = acts[o.id] || {}; a.busy = true;
+      var say = function (t) { if (a.left) try { window.WarmthOS.toast(a.left + t); } catch (e) { /* 略過 */ } };
+      return api('/action', { body: { action: name, id: o.id, quote: o.quote, about: o.about || '', input: input || {} } }).then(function (r) {
+        delete acts[o.id]; if (r.rc) { state.quotaAt = 0; emit('yw-len-paid', { rc: r.dup ? 0 : r.rc, coins: r.coins }); } say('已完成'); return r;
+      }, function (e) { delete acts[o.id]; if (/退回/.test(e.message || '')) say('未完成，虹幣已退回'); throw e; });
+    },
+    actionLeave: function (id, label) { if (acts[id]) acts[id].left = label; },
+    actionTurn: function (body) { return api('/action/turn', { body: body }); },
+    refreshPlans: function () { state.plans = null; return plans(); },
     tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }
     claimTask: function (id) { return api('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
     redeemCode: function (code) { return api('/code', { body: { code: String(code || '') } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 兌換碼 → 紅利（贈送虹幣）：{ ok, got（這次領到的）, note, coins, paid, bonus（領完的餘額） }

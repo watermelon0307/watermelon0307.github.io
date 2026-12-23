@@ -136,7 +136,8 @@
 //   GET  /llm/admin/market?status=pending|reported|approved|rejected|hidden&limit=｜admin/market/counts｜admin/market/item?id=
 //   POST /llm/admin/market/review      { id, action: approve|reject|hide|delete, reason }
 
-import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf } from "./quota.ts";
+import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, CALL_RC, LEN_COST, WELCOME, COIN_PER_REPLY, firstDayDaily, CHECKIN_COINS, dailyCoinsOf, actionsOf } from "./quota.ts";
+import { JOBS as ACTION_JOBS, host as HOST_JOB, hostTurn, guessed, translate as TRANSLATE_JOB, assist as ASSIST_JOB } from "./action-prompt.mjs";
 import { selectBook } from "./link-book.mjs";
 import { originOk, siteList } from "../_shared/origins.ts";
 import { kit as SDK, release as publisher } from "../_shared/app-release.mjs";
@@ -1686,7 +1687,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const configured = Number(get("WARMTH_VOICE_RC") || "250");
     return Number.isSafeInteger(configured) && configured > 0 ? configured : 0;
   }
-  async function ledgerRpc(fn: "warmth_voice_begin" | "warmth_voice_finish" | "warmth_wallet_snapshot", args: Record<string,unknown>) {
+  async function ledgerRpc(fn: "warmth_voice_begin" | "warmth_voice_finish" | "warmth_wallet_snapshot" | "warmth_action_begin" | "warmth_action_finish", args: Record<string,unknown>) {
     const ctrl = new AbortController();
     const timeout = setTimeout(() => ctrl.abort(), 8000);
     try {
@@ -3814,6 +3815,259 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       (h ? "113 保護專線" : "安心專線 1925") + "，24 小時、免付費；中國大陸：" + (h ? "報警 110 或婦女維權熱線 12338" : "心理援助熱線 12356") +
       "；現在就有危險請打 110）。不要開玩笑、不要轉移話題、不要寫動作，也不要說「我永遠都在」這類做不到的承諾。\n";
   }
+  // ---------- 固定價的 AI 功能（要 20270412_warmth_ai_actions.sql、20270416_warmth_link_ai.sql）----------
+  //   POST /action       { action, id, quote, input, about }  id＝這一次確認的編號，重送用同一個；quote＝畫面上顯示的價格
+  //   POST /action/turn  { game, id, k: ask|guess|follow, text }  問 AI 主持人一句；開局已經付過，這裡不扣虹幣，有次數上限
+  // 順序：檢查同意、讀內容（伺服器自己讀，不收客戶端送來的聊天）→ 保留虹幣 → 生成 → 檢查格式（不合格重試一次）→ 再確認同意 → 成立。
+  // 任何一步失敗都退回；不確定的時候回 action_pending，不猜。
+  const actionsOn = () => !/^(off|0|false)$/i.test(get("WARMTH_ACTIONS") || "");
+  const actionList = () => actionsOf(get("WARMTH_ACTION_RC") || undefined);
+  const actionPlan = () => ({ actions: actionList().map(({ tok: _tok, ...x }) => x), actionBilling: actionsOn() ? 1 : 0 });
+  type ActionJob = {
+    scope: string; ask: { system: string; prompt: string }; parse: (text: string) => any;
+    keep?: (data: any) => Promise<any>;      // 成立之前先存好（主持人的謎底留在資料庫）；回傳的才會放進紀錄、回給 App
+    undo?: () => Promise<unknown>;           // 扣款沒有成立：把存好的收掉
+    still?: () => Promise<boolean>;          // 交付之前再確認一次同意
+    used?: () => Promise<unknown>;
+  };
+  class ActionStop extends Error {
+    status: number; code: string;
+    constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
+  }
+  const WHY: Record<string, [number, string, string]> = {
+    member: [403, "forbidden", "你不在這個聊天裡"], friend: [403, "forbidden", "你們現在不是好友"], consent: [403, "consent", "要先同意讓 AI 讀取"],
+    waiting: [403, "waiting", "還有成員沒有同意，AI 不能讀取"], changed: [409, "consent_changed", "授權已變動，內容沒有保留"],
+  };
+  const whyStop = (why: unknown) => { const [a, b, c] = WHY[String(why)] || [403, "forbidden", "現在不能使用"]; return new ActionStop(a, b, c); };
+  // 資料庫函式的 'LINK_XXX: 說明' → 看得懂的 4xx；遷移還沒跑（404）→ 還沒開通
+  async function linkRpc(fn: string, args: Record<string, unknown>) {
+    try { return await rpc(fn, args); }
+    catch (e: any) {
+      if (e?.http === 404) throw new ActionStop(503, "not_ready", "這個功能還沒開通，請稍後再試");
+      const m = /LINK_([A-Z_]+):\s*([^"\\]+)/.exec(String(e?.message || ""));
+      if (m) throw new ActionStop(m[1] === "RATE" ? 429 : m[1] === "NOT_FOUND" ? 404 : 409, "link_" + m[1].toLowerCase(), m[2].trim());
+      throw e;
+    }
+  }
+  const roomOf = (v: unknown) => { const s = String(v || "").toLowerCase(); if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s)) throw new ActionStop(400, "bad_request", "請求格式不對"); return s; };
+  const whenOf = (v: unknown) => { const t = Date.parse(String(v || "")); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
+  const wordsOf = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
+  async function prepareAction(uid: string, action: string, input: any, id: string): Promise<ActionJob> {
+    const room = roomOf(input.room), opt: any = { lang: String(input.lang || ""), want: wordsOf(input.want, 200) };
+    if (action === "game-host") {
+      const t = String(input.t || ""), lv = Number(input.lv);
+      if (!HOST_JOB.games.includes(t) || ![1, 2, 3].includes(lv)) throw new ActionStop(400, "bad_request", "選一種玩法和難度");
+      const g = await linkRpc("warmth_link__ai_gate", { p_caller: uid, p_room: room, p_feature: "host" });
+      if (!g?.ok) throw whyStop(g?.why);
+      const o = { ...opt, want: wordsOf(input.want, 40), t, lv };
+      return { scope: "room:" + room, ask: HOST_JOB.make(o), parse: (s) => HOST_JOB.parse(s, o),
+        keep: async (d) => { const r = await linkRpc("warmth_link__host_new", { p_caller: uid, p_room: room, p_id: id, p_game: d }); return { game: r.game, t, title: d.title }; },
+        undo: () => rpc("warmth_link__host_new", { p_caller: uid, p_room: room, p_id: id, p_drop: true }),
+        used: () => rpc("warmth_link__ai_used", { p_caller: uid, p_room: room, p_feature: "host" }) };
+    }
+    const J: any = (ACTION_JOBS as any)[action];
+    if (action === "space-theme") opt.goods = Array.isArray(input.goods) ? input.goods.filter((x: unknown) => typeof x === "string").slice(0, 60) : [];
+    let got: any = { items: [], lines: [] };
+    const reads = !J.free || input.memory === true;
+    if (reads) {
+      const ids = Array.isArray(input.ids) ? input.ids.slice(0, 300).map(roomOf) : null;
+      got = await linkRpc("warmth_link__ai_read", { p_caller: uid, p_room: room, p_feature: J.feature, p_app: J.app, p_ids: ids, p_from: whenOf(input.from), p_to: whenOf(input.to), p_max: Math.min(400, Math.max(10, intOf(input.max) || 400)) });
+      if (!got?.ok) throw whyStop(got?.why);
+      if (!J.free && (got.lines || got.items || []).length < J.least) throw new ActionStop(422, "empty", J.none);
+      if (J.trim) got = J.trim(got);
+    } else {
+      const g = await linkRpc("warmth_link__ai_gate", { p_caller: uid, p_room: room, p_feature: J.feature });
+      if (g?.why === "member" || g?.why === "friend") throw whyStop(g.why);
+    }
+    const care = action === "chat-digest" && !!awayCrisis(got.lines.map((x: any) => String(x.text || "")).join("\n"));
+    return { scope: "room:" + room, ask: J.make(got, opt), parse: (s) => { const d = J.parse(s, got, opt); return d && care ? { ...d, care: true } : d; },
+      ...(reads ? { still: async () => (await rpc("warmth_link__ai_gate", { p_caller: uid, p_room: room, p_feature: J.feature, p_was: got.yes }))?.ok === true,
+        used: () => rpc("warmth_link__ai_used", { p_caller: uid, p_room: room, p_feature: J.feature }) } : {}) };
+  }
+  // 向上游要串流、在這裡收齊：等整篇寫完才給標頭的話，長的內容會先被 60 秒的標頭逾時切斷
+  async function wholeText(U: any): Promise<string> {
+    if (!U.stream) {
+      const r = await completion(U.res, "warmth-basic");
+      if (!r.ok) throw new Error(r.code);
+      const c = JSON.parse(r.text).choices[0];
+      if (c.finish_reason === "length") throw new Error("upstream_invalid");
+      return String(c.message?.content || "");
+    }
+    const reader = U.stream.getReader(), dec = new TextDecoder();
+    let text = "", bad = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value.last) { bad ||= !!value.failed; break; }
+      const raw = dec.decode(value.bytes).slice(5).trim();
+      if (!raw || raw === "[DONE]") continue;
+      const c = JSON.parse(raw).choices?.[0];
+      if (c?.finish_reason === "length") bad = true;                       // 被切斷的 JSON 不能用
+      text += c?.delta?.content || "";
+    }
+    void reader.cancel().catch(() => null);
+    if (bad) throw new Error("upstream_invalid");
+    return text;
+  }
+  // 生成一次；格式不合格再試一次。回傳 { data } 或 { error }
+  async function generate(ask: { system: string; prompt: string }, tok: number, parse: (s: string) => any, uid: string, LC: LlmConf, signal: AbortSignal): Promise<{ data?: any; error?: string }> {
+    const effort = get("WARMTH_REASONING") || "low", think = effort === "off" || effort === "none" ? 0 : (THINK_TOK[effort] ?? 2048);
+    let error = "upstream_invalid";
+    for (let i = 0; i < 2 && !signal.aborted; i++) {
+      const U: any = await callUp({ stream: true, max_tokens: tok + think, ...(effort === "off" ? {} : { reasoning_effort: effort }),
+        messages: [{ role: "system", content: BRAND }, { role: "system", content: ask.system }, { role: "user", content: ask.prompt }] },
+        false, LC, signal, uid.slice(0, 8), null, "warmth-basic", true);
+      if (U.ok !== true) return { error: U.code };
+      let data: any = null;
+      try { data = parse(await wholeText(U)) ?? null; } catch { data = null; }
+      U.finish(data === null ? "upstream_invalid" : "");
+      if (data !== null) return { data };
+      error = "action_invalid";
+    }
+    return { error };
+  }
+  async function action(req: Request, who: { uid: string }) {
+    const b: any = await req.json().catch(() => null);
+    const item = actionList().find((x) => x.id === b?.action), id = String(b?.id || "").toLowerCase();
+    // warmth.cat＝action：App 才知道這是這裡說的話（不是閘道擋下來的），也不會跳「今天的對話額度用完了」
+    const stop = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) =>
+      oaiErr(req, status, code, message, { ...extra, warmth: { cat: "action" } }, { "x-should-retry": "false" });
+    if (!item) return stop(404, "action_none", "沒有這個功能");
+    if (!VOICE_UUID.test(id)) return stop(400, "action_id", "請求編號格式不正確");
+    if (!actionsOn() || !llmReady()) return stop(503, "not_ready", "這個功能還沒開通，請稍後再試");
+    if (b.quote !== item.rc) return stop(409, "action_quote", "價格已更新，請重新確認", { rc: item.rc });
+    if (tooFast("a:" + who.uid)) return stop(429, "too_fast", "操作太快了，請稍後再試");
+    const input = b.input && typeof b.input === "object" ? b.input : {};
+    if (!item.rc) return await freeAction(req, who, item, input, stop);
+    const ref = { p_user: who.uid, p_request: id };
+    let job: ActionJob;
+    try { job = await prepareAction(who.uid, item.id, input, id); }
+    catch (e) { if (e instanceof ActionStop) return stop(e.status, e.code, e.message); throw e; }
+    const [caps, LC] = await Promise.all([capsOf(who.uid), llmConf()]);
+    // 未成年帳號：虹幣一個月的花費上限跟現金同一個數字
+    if (caps.caps.minor) {
+      const m: any = await rpc("warmth_coin_month", { p_user: who.uid, p_since: new Date(new Date(dayStartIso()).getTime() + 8 * 36e5).toISOString().slice(0, 8) + "01T00:00:00+08:00" }).catch(() => null);
+      if (!m) return stop(503, "caps_unavailable", "無法確認消費上限，請稍後再試");
+      if (Number(m.out || 0) + item.rc > MINOR.month * RATE) return stop(402, "cap", "已達未成年帳號這個月的上限");
+    }
+    const pending = () => stop(503, "action_pending", "交易待核對，請先查看錢包明細，不用重送");
+    let missing = false;
+    const hold: any = await ledgerRpc("warmth_action_begin", { ...ref, p_action: item.id, p_scope: job.scope, p_amount: item.rc, p_note: item.name, p_cap: caps.caps.day_rc || null, p_about: wordsOf(b.about, 60) })
+      .catch((e: any) => { missing = e?.http === 404; return null; });
+    if (missing) return stop(503, "not_ready", "這個功能還沒開通，請稍後再試");
+    if (!hold) return pending();
+    if (hold.dup) {
+      if (hold.state === "complete" && hold.action === item.id && hold.result)
+        return json(req, 200, { ok: true, dup: true, id, action: item.id, rc: Number(hold.rc), coins: receiptAmount(hold.coins), data: hold.result });
+      if (hold.state === "reserved") return stop(409, "action_running", "還在生成，沒有重複扣款");
+      if (hold.state === "returned") return stop(409, "action_returned", "上次沒有完成，已退回虹幣，請重新確認");
+      return stop(409, "action_done", "這次請求已處理過，沒有重複扣款");
+    }
+    if (hold.busy) return stop(409, "action_busy", "同一份內容正在生成，沒有重複扣款", { request: hold.request });
+    if (hold.cap) return stop(402, "cap", "已達你設定的每日虹幣上限");
+    if (hold.ok === false) return stop(402, "coins", "虹幣不夠", { need: item.rc, coins: receiptAmount(hold.coins) });
+    if (hold.ok !== true || hold.state !== "reserved") return pending();
+
+    const ctrl = new AbortController();
+    let timedOut = false, kept = false;
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, Math.min(140_000, Math.max(100, Number(get("WARMTH_ACTION_TIMEOUT_MS")) || 110_000)));
+    (timer as any).unref?.();
+    let settled: Promise<{ state: string; coins: number | null }> | undefined;
+    const settle = (complete: boolean, data: unknown = null) => settled ??= (async () => {
+      clearTimeout(timer);
+      if (!complete) ctrl.abort();
+      let out = { state: "pending", coins: null as number | null };
+      for (let i = 0; i < 2 && out.state === "pending"; i++) {
+        const r: any = await ledgerRpc("warmth_action_finish", { ...ref, p_complete: complete, p_result: data }).catch(() => null);
+        if (r?.ok && ["complete", "returned"].includes(r.state)) out = { state: String(r.state), coins: receiptAmount(r.coins) };
+      }
+      if (out.state === "returned" && kept && job.undo) await job.undo().catch(() => null);
+      return out;
+    })();
+    const failed = async (status: number, code: string, why: string) => {
+      const s = await settle(false);
+      if (s.state !== "returned") return pending();
+      return timedOut ? stop(504, "action_timeout", "生成逾時，已退回虹幣", { coins: s.coins }) : stop(status, code, why + "，已退回虹幣", { coins: s.coins });
+    };
+    const run = async () => {
+      const g = await generate(job.ask, item.tok, job.parse, who.uid, LC, ctrl.signal);
+      if (g.error) {
+        if (g.error === "action_invalid") return await failed(502, "action_invalid", "AI 沒有寫出可用的內容");
+        const e = UP_ERR[g.error] || UP_ERR.upstream_request;
+        return await failed(e[0], g.error, e[1].split("（")[0].replace(/。$/, ""));
+      }
+      if (job.still && !(await job.still().catch(() => false))) return await failed(409, "consent_changed", "授權已變動，內容沒有保留");
+      let data = g.data;
+      if (job.keep) { kept = true; data = await job.keep(data); }
+      const s = await settle(true, data);
+      if (s.state === "returned") return stop(504, "action_timeout", "生成逾時，已退回虹幣", { coins: s.coins });
+      if (s.state !== "complete") return pending();
+      if (job.used) later(job.used().catch(() => null));
+      return json(req, 200, { ok: true, id, action: item.id, rc: item.rc, coins: s.coins ?? receiptAmount(hold.coins), data });
+    };
+    const work = run().catch((e) => e instanceof ActionStop ? failed(e.status, e.code, e.message) : failed(500, "server", "後端暫時出錯"));
+    later(work);   // 使用者關掉畫面也會寫完；同一個 id 再送一次就拿到結果
+    return await work;
+  }
+  // 不扣虹幣的兩個：翻譯、問 AI。一個帳號一天有次數
+  async function freeAction(req: Request, who: { uid: string }, item: { id: string; tok: number; day?: number }, input: any, stop: (s: number, c: string, m: string) => Response) {
+    let ask: { system: string; prompt: string }, parse: (s: string) => any, used: (() => Promise<unknown>) | null = null;
+    try {
+      const room = roomOf(input.room), feature = item.id;
+      if (feature === "translate") {
+        const g = await linkRpc("warmth_link__ai_gate", { p_caller: who.uid, p_room: room, p_feature: "translate" });
+        if (!g?.ok) throw whyStop(g?.why);
+        const ids = (Array.isArray(input.ids) ? input.ids : []).filter((x: unknown) => Number.isSafeInteger(x) && Number(x) > 0).slice(0, 20);
+        const texts: any[] = ids.length ? await linkRpc("warmth_link__ai_text", { p_caller: who.uid, p_room: room, p_ids: ids }) : [];
+        if (!texts?.length) throw new ActionStop(403, "waiting", "說這句話的人沒有同意，不能用雲端翻譯");
+        ask = TRANSLATE_JOB.make(texts, String(input.to || "")); parse = (s) => TRANSLATE_JOB.parse(s, texts);
+      } else {
+        const q = wordsOf(input.ask, 500);
+        if (!q) throw new ActionStop(400, "bad_request", "先寫想問什麼");
+        let got: any = null;
+        if (input.read === true) {
+          got = await linkRpc("warmth_link__ai_read", { p_caller: who.uid, p_room: room, p_feature: "assist", p_app: "chat", p_max: 80 });
+          if (!got?.ok) throw whyStop(got?.why);
+        } else {
+          const g = await linkRpc("warmth_link__ai_gate", { p_caller: who.uid, p_room: room, p_feature: "assist" });
+          if (g?.why === "member") throw whyStop("member");
+        }
+        ask = ASSIST_JOB.make({ ask: q, lang: String(input.lang || "") }, got); parse = ASSIST_JOB.parse;
+        const care = awayCrisis(q); if (care) ask.system += "\n" + care;
+        if (!got) used = null; else used = () => rpc("warmth_link__ai_used", { p_caller: who.uid, p_room: room, p_feature: "assist" });
+      }
+      if (feature === "translate") used = () => rpc("warmth_link__ai_used", { p_caller: who.uid, p_room: room, p_feature: "translate" });
+      const hit: any = await rpc("warmth_fn_hit", { p_user: who.uid, p_fn: "act-" + item.id, p_max: item.day || 20 }).catch((e: any) => { if (e?.http === 404) return null; throw e; });
+      if (hit && hit.ok === false) throw new ActionStop(429, "daily", feature === "translate" ? "今天的雲端翻譯用完了，明天再來" : "今天的提問用完了，明天再來");
+    } catch (e) { if (e instanceof ActionStop) return stop(e.status, e.code, e.message); throw e; }
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45_000);
+    try {
+      const g = await generate(ask, item.tok, parse, who.uid, await llmConf(), ctrl.signal);
+      if (g.error) { const e = UP_ERR[g.error]; return stop(e ? e[0] : 502, g.error, e ? e[1].split("（")[0] : "AI 沒有寫出可用的內容，再試一次"); }
+      if (used) later(used().catch(() => null));
+      return json(req, 200, { ok: true, action: item.id, rc: 0, data: g.data });
+    } finally { clearTimeout(timer); }
+  }
+  async function actionTurn(req: Request, who: { uid: string }) {
+    const b: any = await req.json().catch(() => null) || {};
+    const stop = (status: number, code: string, message: string) => oaiErr(req, status, code, message, { warmth: { cat: "action" } }, { "x-should-retry": "false" });
+    if (!llmReady()) return stop(503, "not_ready", "這個功能還沒開通，請稍後再試");
+    if (tooFast("at:" + who.uid)) return stop(429, "too_fast", "操作太快了，請稍後再試");
+    try {
+      const game = roomOf(b.game), id = roomOf(b.id), k = String(b.k || "");
+      const g: any = await linkRpc("warmth_link__host_turn", { p_caller: who.uid, p_game: game, p_id: id, p_k: k, p_text: wordsOf(b.text, 200) });
+      if (g?.done) return json(req, 200, { ok: true, dup: true });
+      if (!g?.ok) return g?.why === "running" ? stop(409, "action_running", "AI 還在想") : stop(403, "consent", "要先同意讓 AI 主持人讀取你的提問");
+      let reply: any = k === "guess" && g.t === "word" && guessed(g.text, g.vault) ? { a: "hit", hit: 100, say: "", win: true } : null;
+      if (!reply) {
+        const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 40_000);
+        try { const r = await generate(hostTurn.make(g, k, { lang: String(b.lang || "") }), 220, (s) => hostTurn.parse(s, g, k), who.uid, await llmConf(), ctrl.signal); reply = r.data || null; }
+        catch { reply = null; } finally { clearTimeout(timer); }
+      }
+      await rpc("warmth_link__host_reply", { p_caller: who.uid, p_turn: id, p_reply: reply });
+      return reply ? json(req, 200, { ok: true, left: g.left }) : stop(502, "action_invalid", "AI 沒有回答，這次不算次數");
+    } catch (e) { if (e instanceof ActionStop) return stop(e.status, e.code, e.message); throw e; }
+  }
   async function linkAway(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({})) as Record<string, unknown>;
     const uuid = (v: unknown) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v.toLowerCase() : "";
@@ -3988,7 +4242,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const ready = llmReady();
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, voice: !!get("WARMTH_ELEVEN_KEY") && voicePrice()>0, voiceReceipts: true, voiceRc: voicePrice(), adv: !!(await llmConf()).adv, cores: coreList(), v: VERSION });
-      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, flowBilling: 1, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
+      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, flowBilling: 1, ...actionPlan(), lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", name: "餘溫模型", object: "model", owned_by: "warmth" }, ...coreList().map((k) => ({ id: k, name: CORES[k].name, object: "model", owned_by: "warmth" })), ...((await llmConf()).adv ? [{ id: "warmth-advanced", name: "餘溫模型（進階）", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);
@@ -4024,6 +4278,8 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (req.method === "GET" && path === "/orders") return await orders(req, who);
       if (req.method === "POST" && path === "/order/cancel") return await cancelOrder(req, who);
       if (req.method === "POST" && path === "/spend") return await spend(req, who);
+      if (req.method === "POST" && path === "/action") return await action(req, who);
+      if (req.method === "POST" && path === "/action/turn") return await actionTurn(req, who);
       if (req.method === "POST" && path === "/search") return await webSearch(req, who);
       if (req.method === "POST" && path === "/link/away") return await linkAway(req, who);
       if (req.method === "GET" && path === "/wallet") return await wallet(req, who);

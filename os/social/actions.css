@@ -1,0 +1,16 @@
+/* 會花虹幣的確認面板（os/social/actions.mjs） */
+.ac-lines { margin: 0; }
+.so-lead + .ac-lines { margin-top: 12px; }
+.ac-line { display: flex; align-items: baseline; gap: 16px; padding: 12px 0; font-size: 15px; line-height: 1.5; border-bottom: 1px solid var(--line); }
+.ac-line > dt { flex: none; color: var(--ink2); }
+.ac-line > dd { flex: 1; min-width: 0; margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ac-line.on > dd { font: 700 19px/1.4 var(--serif); }
+.ac-line.bad > dd, .so .ac-bad { color: var(--bad); }
+.ac-bad { margin: 12px 0 0; font-size: 14px; line-height: 1.6; }
+.ac-run { display: flex; flex-direction: column; align-items: center; padding: 28px 0 24px; text-align: center; }
+.ac-run > i { position: relative; width: 120px; height: 3px; margin-bottom: 22px; border-radius: 2px; overflow: hidden; background: var(--line2); }
+.ac-run > i::before { content: ""; position: absolute; inset: 0; width: 45%; border-radius: inherit; background: var(--acc); animation: ac-run 1.5s var(--ease) infinite; }
+.ac-run > b { font: 700 19px/1.4 var(--serif); }
+.ac-run > p { margin-top: 6px; font-size: 14px; color: var(--ink2); }
+@keyframes ac-run { from { transform: translateX(-110%); } to { transform: translateX(330%); } }
+@media (prefers-reduced-motion: reduce) { .ac-run > i::before { animation: none; width: 100%; opacity: .6; } }

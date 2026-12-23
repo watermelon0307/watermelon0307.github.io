@@ -1,0 +1,71 @@
+/* AI 主持人（os/mini/host-*.mjs）。題目像印在紙上的一段文字，問答是一條一條的紀錄。類別以 hg- 開頭 */
+.hg-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hg-games > button { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; min-height: 76px; padding: 14px; border-radius: 20px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.hg-games .so-tile { grid-row: span 2; }
+.hg-games b { align-self: end; font: 700 16px/1.4 var(--serif); }
+.hg-games small { align-self: start; font-size: 12px; line-height: 1.45; color: var(--ink2); }
+.hg-games > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hg-set > small { display: block; margin: 18px 0 8px; font-size: 13px; color: var(--ink2); }
+.hg-set + .so-fld { margin-top: 18px; }
+
+.hg { padding: 0 var(--pad); }
+.hg-face { padding: 4px 0 22px; }
+.hg-face > small { font-size: 13px; color: var(--ink2); }
+.hg-face > h2 { margin-top: 6px; font: 700 27px/1.4 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.hg-face > p { margin-top: 12px; font: 400 17px/1.95 var(--serif); overflow-wrap: anywhere; }
+.hg-sec { margin-top: 26px; }
+.hg-face + .hg-sec { margin-top: 4px; }
+.hg-h { display: flex; align-items: baseline; gap: 12px; padding-bottom: 8px; font: 700 15px/1.5 var(--serif); letter-spacing: .03em; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.hg-h > span { flex: none; margin-left: auto; font: 400 13px/1.5 var(--sans); letter-spacing: 0; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.hg-sec ol { counter-reset: n; }
+.hg-sec ol > li { position: relative; padding: 11px 0 11px 32px; font-size: 15px; line-height: 1.65; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.hg-sec ol > li::before { counter-increment: n; content: counter(n); position: absolute; left: 2px; font-family: var(--serif); color: var(--ink3); }
+.hg-sec ol small { display: block; font-size: 13px; color: var(--ink2); }
+.hg-none { padding: 26px 0; font-size: 14px; text-align: center; color: var(--ink2); }
+
+/* 答案、我的詞：點了才看得到 */
+.hg-truth { padding: 6px 18px; border-radius: 18px; background: var(--surface2); }
+.hg-truth > button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; color: var(--ink2); }
+.hg-truth > button:disabled { opacity: 1; }
+.hg-truth.open { padding: 16px 18px; }
+.hg-truth small { font-size: 13px; color: var(--ink2); }
+.hg-truth > p { padding: 0 0 12px; font: 600 17px/1.8 var(--serif); overflow-wrap: anywhere; }
+.hg-truth.open > p { padding: 2px 0 6px; font-size: 22px; line-height: 1.5; }
+.hg-truth > em { display: block; padding-bottom: 12px; font-size: 14px; font-style: normal; color: var(--sel); } .hg-truth.open > em { padding: 0; color: var(--ink2); }
+
+.hg-turn { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.hg-turn > div { flex: 1; min-width: 0; }
+.hg-turn small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ink2); }
+.hg-turn p { font-size: 15.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.hg-turn .a { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; color: var(--ink2); font-size: 14px; }
+.hg-turn .a > b { flex: none; font: 700 16px/1.5 var(--serif); color: var(--ink2); }
+.hg-turn .a.is-yes > b, .hg-turn .a.is-hit > b { color: var(--sel); }
+.hg-turn .a.is-no > b { color: var(--ink); }
+.hg-turn .a.wait { font-size: 13.5px; }
+.hg-turn.one { align-items: center; } .hg-turn.one > b { flex: 1; min-width: 0; font-weight: 500; } .hg-turn.one > strong { font: 700 16px/1.4 var(--serif); font-variant-numeric: tabular-nums; }
+.hg-judge { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 4px 0 -6px -10px; }
+.hg-judge > button { min-width: 44px; height: 44px; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--sel); }
+
+.hg-three { display: grid; gap: 10px; margin-top: 14px; }
+.hg-three > button { display: block; min-height: 60px; padding: 14px 18px; border-radius: 18px; font-size: 16px; line-height: 1.6; background: var(--solid); box-shadow: var(--edge), var(--shadow); overflow-wrap: anywhere; }
+.hg-three > button:disabled { opacity: 1; }
+.hg-three > button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--acc); }
+.hg-three small { display: block; margin-top: 4px; font-size: 13px; color: var(--ink2); }
+.hg-three .lie small { font-weight: 600; color: var(--bad); }
+.hg-why { margin-top: 16px; font: 400 16px/1.85 var(--serif); }
+.hg-faces { display: flex; flex-wrap: wrap; gap: 14px 10px; padding-top: 16px; }
+.hg-faces > span { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 62px; } .hg-faces small { max-width: 100%; font-size: 12px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hg-sec > .so-chips { margin-top: 14px; }
+.hg-round { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; padding: 12px 0; font-size: 15px; border-bottom: 1px solid var(--line); } .hg-round > small { grid-column: 1 / -1; font-size: 13px; color: var(--ink2); overflow-wrap: anywhere; }
+.hg-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.hg-ask { padding: 14px 0; font: 600 17px/1.7 var(--serif); border-bottom: 1px solid var(--line); } .hg-ask > small { display: block; font: 400 12.5px/1.5 var(--sans); color: var(--ink2); }
+
+.hg-bar { display: flex; flex-direction: column; }
+.hg-bar > .pick { display: flex; gap: 4px; margin: 0 0 2px 4px; }
+.hg-bar > .pick > button { position: relative; height: 44px; padding: 0 12px; font-size: 14px; color: var(--ink2); }
+.hg-bar > .pick > button[aria-checked="true"] { font-weight: 600; color: var(--sel); }
+.hg-bar > .pick > button[aria-checked="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 7px; height: 2px; border-radius: 1px; background: currentColor; }
+.hg-bar > .box { display: flex; align-items: flex-end; gap: 4px; padding: 4px 4px 4px 16px; border-radius: 24px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.hg-bar textarea { flex: 1; min-width: 0; height: 44px; max-height: 110px; padding: 10px 0; border: 0; outline: none !important; resize: none; background: none; font-size: 16px; line-height: 24px; }
+.hg-bar textarea::placeholder { color: var(--ink3); }
+.hg-bar .go { color: var(--btn-ink); background: var(--btn); } .hg-bar .go:disabled { opacity: 1; color: var(--ink3); background: var(--well); }

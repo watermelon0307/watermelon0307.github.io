@@ -70,6 +70,9 @@ npx supabase functions deploy llm --project-ref lsgxrixqabdtlabjqyuz --no-verify
 | `WARMTH_VISION_AFTERGLOW`／`_BINARY`／`_CHAOS` |  | `1`＝這個核心看得懂圖 |
 | `WARMTH_MAX_TOKENS` |  | 每次回覆上限，預設 1200 |
 | `WARMTH_PER_MIN` |  | 每個帳號每分鐘最多幾次請求，預設 20 |
+| `WARMTH_ACTIONS` |  | `off`＝暫停付費 AI 功能（整理聊天、整理共同記憶、AI 主持人、共同空間主題、回憶冊），畫面顯示「尚未開通」；不影響一般聊天 |
+| `WARMTH_ACTION_RC` |  | 改付費 AI 功能的虹幣定價，JSON，例如 `{"memoir":1800}`；沒寫的照 `quota.ts` 的 `ACTIONS`。目前是建議定價，尚未根據實際 API、儲存及平台抽成成本核算，開放前請先核算 |
+| `WARMTH_ACTION_TIMEOUT_MS` |  | 付費 AI 功能等模型的時間上限；超過就退回虹幣 |
 | `WARMTH_ADMIN_TOKEN` |  | 管理員代碼（24 字以上，自己亂打一串）。設了才能手動開通會員、完成訂單 |
 | `WARMTH_PAY_NOTE` |  | 付款說明，下單後顯示給使用者，例如「加客服微信 xxx，備註訂單代碼」 |
 | `WARMTH_ORIGINS` |  | 允許呼叫的網站，預設 `https://watermelon0307.github.io` |

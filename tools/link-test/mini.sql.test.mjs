@@ -159,12 +159,14 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   ok('默契問答要自己答完、榜單要等結束才公開')
 
   // ---------- 謎底 ----------
-  const soup = (await a.put(group, 'host', 'game', { title: '海龜湯', body: '湯面' })).item
-  await db.query(`update warmth_mini_items set vault = '{"truth":"湯底"}' where id = $1`, [soup.id])
-  assert.ok(!JSON.stringify(await a.sync(group, 'host')).includes('湯底'))
-  await a.put(group, 'host', 'game', { state: 'done' }, { id: soup.id, ver: 1 })
-  assert.equal((await b.one(group, 'host', soup.id)).vault.truth, '湯底')
-  ok('謎底在結束之前，連主持的人也拿不到')
+  await fails(a.put(group, 'host', 'game', { title: '海龜湯', body: '湯面' }), 'LINK_BAD')   // 0416 起一局只能從 host_deal 開，不能直接寫
+  const soup = id(); await a.call('host_deal', group, soup, 'soup')
+  const truth = (await db.query('select vault ->> \'truth\' t from warmth_mini_items where id = $1', [soup])).rows[0].t; assert.ok(truth)
+  assert.ok(!JSON.stringify(await a.sync(group, 'host')).includes(truth)); assert.ok(!JSON.stringify(await b.sync(group, 'host')).includes(truth))
+  await fails(a.put(group, 'host', 'game', { state: 'done' }, { id: soup, ver: 1 }), 'LINK_FORBIDDEN')
+  await a.call('host_do', soup, 'open')
+  assert.equal((await b.one(group, 'host', soup)).vault.truth, truth)
+  ok('謎底在結束之前不會跟著同步出去，也不能繞過規則直接改')
 
   // ---------- 圖片 ----------
   const img = 'data:image/png;base64,iVBORw0KGgo='

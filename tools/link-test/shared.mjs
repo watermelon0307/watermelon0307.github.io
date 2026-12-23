@@ -27,6 +27,12 @@ export async function sharedDialogue(write = false) {
   const found=await readFile(book,'utf8').catch(e=>{if(e.code==='ENOENT')return ''; throw e;});
   if(write&&found!==expected)await writeFile(book,expected);
   else assert.equal(found,expected,'Regenerate the group book selector with node tools/link-test/shared.mjs --write');
+  // 固定價 AI 功能的提示詞與格式檢查：自己接模型的人在瀏覽器裡用同一份
+  const prompt=new URL('../../os/action-prompt.mjs',import.meta.url);
+  const wanted='// Generated from supabase/functions/llm/action-prompt.mjs. Do not edit this copy.\n'+await readFile(new URL('./action-prompt.mjs',source),'utf8');
+  const have=await readFile(prompt,'utf8').catch(e=>{if(e.code==='ENOENT')return ''; throw e;});
+  if(write&&have!==wanted)await writeFile(prompt,wanted);
+  else assert.equal(have,wanted,'Regenerate the action prompts with node tools/link-test/shared.mjs --write');
   return common;
 }
 

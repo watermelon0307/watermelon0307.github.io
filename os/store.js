@@ -1003,7 +1003,7 @@
     var k = TXK[x.kind] || '', note = String(x.note || '');      // 備註本身就以類別開頭（「充值 ¥6」）就不再重複寫一次類別
     const voice = (x.kind === 'voice' || x.kind === 'refund') && /^voice:/.test(x.ref);
     const showId = voice && !brief;
-    const reference = x.ref && !voice && x.kind !== 'welcome' && !/^(chat|task):/.test(x.ref);
+    const reference = x.ref && !voice && x.kind !== 'welcome' && !/^(chat|task|action):/.test(x.ref);
     const title = voice && x.kind === 'refund' ? '官方語音退回' :
       (k && note.indexOf(k) === 0 ? esc(note) : esc(k || x.kind) + (note ? ' · ' + esc(note) : ''));
     return '<div class="st-li tx">' + (bo !== 0 && Math.abs(bo) < Math.abs(x.amount) ? '<span class="pair">' + coin3d('paid', 24, true) + coin3d('free', 16, true) + '</span>' : coin3d(fr ? 'free' : 'paid', 24, true)) +

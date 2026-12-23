@@ -83,3 +83,23 @@ export const CHECKIN_COINS = DAILY_COINS.free;
 export const OWN_API_TIERS = ["plus", "twilight", "premium", "pro", "infinity"] as const;
 // 新人第一天能聊幾次（照模式價格）：註冊禮＋當天簽到的虹幣合併來扣
 export const firstDayDaily = (coins = WELCOME.coins as number, chats = WELCOME.chats as number, mode = "daily") => Math.floor((coins + CHECKIN_COINS) / (COIN_PER_REPLY[mode] || COIN_PER_REPLY.daily)) + chats;
+
+// 固定價的 AI 功能（虹幣）。「建議定價，尚未根據實際 API、儲存及平台抽成成本核算」：正式開放前要用真的用量算過；要改價只改這裡，
+// 或用後端設定 WARMTH_ACTION_RC='{"memoir":1800}' 先蓋過去。整組關掉：WARMTH_ACTIONS=off（App 會顯示還沒開通）。
+// tok＝正文輸出上限（不含思考）；day＝不扣虹幣的那兩個，一個帳號一天幾次。
+export type ActionItem = { id: string; name: string; rc: number; tok: number; per: string; day?: number };
+export const ACTIONS: ReadonlyArray<ActionItem> = [
+  { id: "chat-digest", name: "AI 聊天記錄摘要", rc: 200, tok: 1600, per: "次" },
+  { id: "game-host", name: "AI 群聊遊戲主持", rc: 500, tok: 1600, per: "局" },
+  { id: "memory-tidy", name: "AI 共同回憶整理", rc: 800, tok: 2400, per: "次" },
+  { id: "memoir", name: "AI 好友回憶冊", rc: 1500, tok: 5000, per: "次" },
+  { id: "space-theme", name: "AI 生成共同空間主題", rc: 2500, tok: 2400, per: "次" },
+  { id: "translate", name: "雲端翻譯", rc: 0, tok: 3000, per: "則", day: 150 },
+  { id: "assist", name: "問 AI", rc: 0, tok: 700, per: "次", day: 20 },
+];
+/** 現在的價目表：後端設定可以改價，寫錯的一律不理會 */
+export function actionsOf(override: string | undefined): ActionItem[] {
+  let o: Record<string, unknown> = {};
+  try { const j = JSON.parse(override || "{}"); if (j && typeof j === "object" && !Array.isArray(j)) o = j; } catch { /* 格式不對：用表裡的價格 */ }
+  return ACTIONS.map((x) => { const rc = o[x.id]; return x.rc > 0 && typeof rc === "number" && Number.isSafeInteger(rc) && rc > 0 && rc <= 100000 ? { ...x, rc } : { ...x }; });
+}
