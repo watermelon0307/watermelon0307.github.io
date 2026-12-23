@@ -92,6 +92,7 @@ const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspa
 const routine='os/Schedule.html',life='os/LifeFile.html',memfile='os/MemFile.html',groupCall='os/GroupCall.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html',nocturne='os/Nocturne.html',read='os/Read.html';
 const chatFiles=[
   ['os/chat-tidy.js','os/chat-tidy.css'],
+  ['os/chat-chapters.js','os/chat-chapters.css'],
   ['os/chat-travel.js','os/travel-steps.js'],
   ['os/chat-more.js','os/chat-more.css'],
   ['os/chat-files.js','os/chat-files.css','os/chat-docs.js'],

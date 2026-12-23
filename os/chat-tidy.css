@@ -1,19 +1,23 @@
 /* 聊天室：封檔線、內心獨白、補記一則、聊天日曆（os/chat-tidy.js；模板在 Main.dc.html 的 m.xSeal、m.osOn 區塊） */
 
-/* ---------- 封檔線：一條虹彩細線，中間一顆小膠囊 ---------- */
+/* ---------- 封檔線、一章的結尾：細線加一顆小膠囊。顏色跟聊天排版的色票走；底色不透明，蓋在照片、花紋上也讀得到 ---------- */
 .xz-seal { align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 4px 2px; }
-.xz-ln { flex: 1; min-width: 14px; height: 1px; background: linear-gradient(90deg, rgba(143, 184, 255, 0), rgba(143, 184, 255, .75) 45%, rgba(180, 156, 255, .75) 75%, rgba(255, 159, 207, .7)); }
+.xz-ln { flex: 1; min-width: 14px; height: 1px; background: linear-gradient(90deg, transparent, var(--c-acc, #8FB8FF)); opacity: .5; }
 .xz-ln:last-child { transform: scaleX(-1); }
 .xz-seal-b { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: 15px; cursor: pointer;
-  color: inherit; background: rgba(127, 140, 170, .12); box-shadow: inset 0 0 0 1px rgba(127, 140, 170, .24);
+  color: var(--c-ink, #2C3242); background: var(--c-sheet, #F7F9FC); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(127, 140, 170, .3));
   font: 600 11.5px/1 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; letter-spacing: .08em; -webkit-tap-highlight-color: transparent; transition: background .2s, transform .15s; }
 .xz-seal-b::after { content: ''; position: absolute; inset: -8px 0; }   /* 點得到的範圍補到 44px 高 */
-.xz-seal-b:active { transform: scale(.97); background: rgba(143, 184, 255, .2); }
-.xz-seal-b:focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
+.xz-seal-b:active { transform: scale(.97); }
+.xz-seal-b:focus-visible { outline: 2px solid var(--c-acc, #8FB8FF); outline-offset: 2px; }
 .xz-seal-b svg { flex: none; opacity: .85; }
 .xz-seal-b b { font-weight: 750; }
-.xz-seal-b small { font-size: 10.5px; letter-spacing: .02em; opacity: .72; }
-html.wk-night .xz-seal-b { color: rgba(222, 230, 246, .82); background: rgba(190, 215, 255, .08); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .2); }
+.xz-seal-b small { font-size: 10.5px; letter-spacing: .02em; color: var(--c-ink-2, inherit); }
+/* 一章的結尾：章名可以長，放不下就收尾，不把兩邊的線擠掉 */
+.xz-chap .xz-seal-b { flex: 0 1 auto; min-width: 0; letter-spacing: .03em; }
+.xz-chap .xz-seal-b b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
+.xz-chap .xz-seal-b small { flex: none; white-space: nowrap; }
+html:is([data-chat-style="pixel"], [data-chat-style="pocket"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="candywin"]) .xz-seal-b { border-radius: 3px; }   /* 像素、視窗類的排版沒有圓膠囊 */
 
 /* ---------- 內心獨白：泡泡下方一條折起來的小字，展開是虛線框的心裡話 ---------- */
 .xz-os { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; max-width: min(260px, 100%); min-height: 26px; margin: 0 2px; padding: 3px 10px 3px 7px;

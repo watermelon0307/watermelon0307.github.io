@@ -13332,7 +13332,8 @@ class dCA {
           CROSS JOIN json_each(CASE WHEN json_valid(scope.members) THEN scope.members ELSE '[]' END) member
           WHERE scope.id=src.conversation_id AND scope.type IN ('direct','group')
             AND member.value=${outer}.character_id
-            AND src.created_at>COALESCE(CASE WHEN json_valid(scope.settings) THEN json_extract(scope.settings,'$.sealAt') END,0))`;
+            AND (src.created_at>COALESCE(CASE WHEN json_valid(scope.settings) THEN json_extract(scope.settings,'$.sealAt') END,0)
+              OR COALESCE(CASE WHEN json_valid(scope.settings) THEN json_extract(scope.settings,'$.sealMem') END,0)=1))`;
     const first=` AND NOT EXISTS (SELECT 1 FROM messages src
       WHERE src.id=${outer}.source_message_id AND (${hidden}))`;
     if (outer!=="memories") return first;
@@ -13417,6 +13418,19 @@ class dCA {
         id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, at INTEGER NOT NULL, act TEXT NOT NULL, snapshot TEXT NOT NULL
       );
       CREATE INDEX IF NOT EXISTS idx_mem_file_log ON mem_file_log(entry_id,at);`);
+    // 封一章（yw-chapters.js）：一段舊聊天收成的前情提要。舊存檔、還原回來的備份打開時自動補上；跟著整份存檔走。
+    // undone_at 有值＝解開了，內容先留著，同一個位置再封時可以拿回來。對話整條刪掉時，章節由觸發器一起清掉。
+    // 回滾：舊版程式不讀這張表，留著沒有影響；真的要拿掉要先拿觸發器：DROP TRIGGER cleanup_chat_chapters; DROP TABLE chat_chapters;
+    this.raw.exec(`CREATE TABLE IF NOT EXISTS chat_chapters (
+        id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL,
+        start_at NUMERIC NOT NULL DEFAULT 0, end_at NUMERIC NOT NULL, first_at INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0,
+        n INTEGER NOT NULL DEFAULT 0, ai INTEGER NOT NULL DEFAULT 0, mode TEXT NOT NULL DEFAULT '', give INTEGER NOT NULL DEFAULT 1,
+        hold TEXT NOT NULL DEFAULT '', line_id TEXT, end_msg TEXT, carried INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, undone_at INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS idx_chat_chapters ON chat_chapters(conversation_id,end_at);
+      CREATE TRIGGER IF NOT EXISTS cleanup_chat_chapters AFTER DELETE ON conversations
+        BEGIN DELETE FROM chat_chapters WHERE conversation_id=OLD.id; END;`);
   }
   all(A, ...t) {
     const measure = window.ywMeasureSQL;
@@ -25514,6 +25528,7 @@ function ywRelReset(e, ch, o) {
       doc && typeof doc == "object" && !Array.isArray(doc) && P$(e, id, JSON.stringify(ywRelStripInner(doc)), e.now().getTime());
     }
     keepMemory || e.db.run("UPDATE memories SET retracted_at = COALESCE(retracted_at, ?) WHERE character_id = ? AND retracted_at IS NULL", e.now().getTime(), id);
+    keepMemory || globalThis.YWChapters?.holdAll(e, ywChDeps, ywDirectRooms(e.db, id).map((r) => r.id));   // 像剛認識一樣：封好的章節先收著，不帶給 TA
   });
   const cv = Rt(e, id);
   keepChat || ywWipeConv(e, cv.id, { forget: !keepMemory });
@@ -25717,6 +25732,7 @@ function ywSaveBranch(A,source,rows,messageId,name) {
         id,name,JSON.stringify(source.members),JSON.stringify(settings),now,last,last);
       for(const row of rows)A.db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at,meta) VALUES(?,?,?,?,?,?)",
         Ze("m_"),id,row.sender,row.content,row.created_at,JSON.stringify({noMem:now,branchCopy:true,...ywFdCarry(row.meta)}));
+      globalThis.YWChapters?.carry(A,ywChDeps,source.id,id,last);   // 封好的章節也帶一份：分出去的 TA 一樣接得上
     });
     return id;
 }
@@ -25915,6 +25931,19 @@ function ywChannelStats(e,id) {
     memories:e.db.get(`SELECT COUNT(*) n FROM memories WHERE character_id=? AND retracted_at IS NULL AND superseded_by IS NULL ${e.db.memorySourceFilter}
       AND (source_message_id IN (${rooms}) OR id IN (SELECT memory_id FROM memory_inputs WHERE conversation_id=?))`,conv.members[0],id,id).n};
 }
+// 訊息要刪、記憶要留的時候先叫這個：刪掉訊息以後來源就查不到了，看得見的記憶和未完的事要先脫離來源，不然 TA 會跟著想不起來；
+// 本來就該藏起來的（撤回、不要記、已忘記）維持連著，不能因此又冒出來。key：只處理這幾則（JSON 陣列），不給就是整條對話。
+function ywKeepMemories(db,id,key=null) {
+  const chosen=key===null ? "SELECT id FROM messages WHERE conversation_id=?" : "SELECT value FROM json_each(?)", value=key===null?id:key;
+  const keep=JSON.stringify(db.all(`SELECT id FROM memories WHERE (source_message_id IN (${chosen})
+      OR id IN (SELECT memory_id FROM memory_inputs WHERE conversation_id=? AND message_id IN (${chosen})))
+    AND retracted_at IS NULL ${db.visibleSourceFor("memories")}`,value,id,value).map(m=>m.id));
+  db.run(`DELETE FROM memory_inputs WHERE conversation_id=? AND message_id IN (${chosen}) AND memory_id IN (SELECT value FROM json_each(?))`,id,value,keep);
+  db.run(`UPDATE memories SET source_message_id=NULL WHERE id IN (SELECT value FROM json_each(?)) AND source_message_id IN (${chosen})`,keep,value);
+  const loops=db.all(`SELECT rowid AS id FROM unresolved WHERE source_message_id IN (${chosen}) ${db.visibleSourceFor("unresolved")}`,value).map(r=>r.id);
+  db.run("UPDATE unresolved SET source_message_id=NULL WHERE rowid IN (SELECT value FROM json_each(?))",JSON.stringify(loops));
+  return JSON.parse(keep);
+}
 // 真的刪掉：訊息、版本、摘要、待辦的回覆都不留。主線不能刪（主動訊息、通話、其他 App 都靠它）。
 async function ywDropChannel(e,id,{forget=false}={}) {
   const {db}=e, conv=Xn(db,id);
@@ -25927,15 +25956,9 @@ async function ywDropChannel(e,id,{forget=false}={}) {
   const ids=db.all("SELECT id FROM messages WHERE conversation_id=?",id).map(m=>m.id);
   const result=db.tx(()=>{
     const linked=`(source_message_id IN (SELECT id FROM messages WHERE conversation_id=?) OR id IN (SELECT memory_id FROM memory_inputs WHERE conversation_id=?))`;
-    // 刪掉訊息以後來源就查不到了：看得見的記憶留下並脫離來源，本來就該藏起來的（撤回、不要記）不能因此又冒出來
-    const visible=forget?[]:db.all(`SELECT id FROM memories WHERE ${linked} AND retracted_at IS NULL ${db.memorySourceFilter}`,id,id).map(m=>m.id);
-    const keep=JSON.stringify(visible);
-    const gone=db.all(`SELECT id,character_id FROM memories WHERE ${linked} AND retracted_at IS NULL AND id NOT IN (SELECT value FROM json_each(?))`,id,id,keep);
+    const visible=forget?[]:ywKeepMemories(db,id);
+    const gone=db.all(`SELECT id,character_id FROM memories WHERE ${linked} AND retracted_at IS NULL AND id NOT IN (SELECT value FROM json_each(?))`,id,id,JSON.stringify(visible));
     db.run("UPDATE memories SET retracted_at=? WHERE id IN (SELECT value FROM json_each(?))",at,JSON.stringify(gone.map(m=>m.id)));
-    db.run("DELETE FROM memory_inputs WHERE conversation_id=? AND memory_id IN (SELECT value FROM json_each(?))",id,keep);
-    db.run("UPDATE memories SET source_message_id=NULL WHERE id IN (SELECT value FROM json_each(?)) AND source_message_id IN (SELECT id FROM messages WHERE conversation_id=?)",keep,id);
-    const loops=forget?[]:db.all(`SELECT rowid AS id FROM unresolved WHERE source_message_id IN (SELECT id FROM messages WHERE conversation_id=?) ${db.visibleSourceFor("unresolved")}`,id).map(r=>r.id);
-    db.run("UPDATE unresolved SET source_message_id=NULL WHERE rowid IN (SELECT value FROM json_each(?))",JSON.stringify(loops));
     db.run("DELETE FROM unresolved WHERE source_message_id IN (SELECT id FROM messages WHERE conversation_id=?)",id);
     ywRemoveSources(db,id,null,at,false);
     db.run(`UPDATE jobs SET status='cancelled' WHERE status='pending'
@@ -26001,7 +26024,7 @@ function ywConvSet(e, id, patch) {
   e.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify(st), id);
   if (patch.burst === "manual") ywBurstHold(e, id);
   if (patch.sealAt) ywBurstTrim(e, id);
-  if (f.settings?.sealAt!==st.sealAt) ywSourceChanged(e,f);
+  if (f.settings?.sealAt!==st.sealAt || f.settings?.sealMem!==st.sealMem) ywSourceChanged(e,f);
   return st;
 }
 // 一起聽的長期紀錄（settings.listenHist，最多 12 次）：「你們以前一起聽過的歌」，聊天和一起聽的房間都看得到
@@ -29024,7 +29047,9 @@ function ywPMForget(e, A, list, sources=new Set(), ids=new Set()) {
     cursor=rows.at(-1).pos;
   }
   const uses=ids=>Array.isArray(ids)&&ids.some(id=>sources.has(id));
+  const about=text=>list.some(old=>M?M.dependsOn(text,old,""):text.includes(old));
   for(const {id} of ywDirectRooms(db,A)) {
+    globalThis.YWChapters?.forget(e,ywChDeps,id,about,sources);   // 你封好的章節裡提到這件事：先收著、不帶給 TA，等你看過
     // New summaries record actual source IDs. A paraphrase can share no
     // words with the original. Keep the legacy text check for older rows.
     const key=`mind:ep:${id}`, days=db.getSetting(key,[]);
@@ -32387,6 +32412,12 @@ function ywMfText(note) {
   return note?.text ? `
 ${note.text}` : "";
 }
+// 通話裡 TA 也知道你們在聊天室封好的章節（精簡版）；主線完全隔離時不帶
+function ywChCall(e, cid) {
+  const id = ywMainRow(e.db, cid)?.id, conv = id ? Xn(e.db, id) : null, note = conv ? globalThis.YWChapters?.note(e, ywChDeps, conv, true) : "";
+  return note ? `
+${note}` : "";
+}
 async function OJ(e, A, t, ywO) {
   const i = zA(e.db, A.characterId), n = ot(e.db), s = Zl({ character: i, user: n, rules: mr(e, i.id).map((B) => B.content), relations: dc(e.db, i.id), allowActions: false, scene: "call", oocNotes: ywCallFeedback(e, i.id), stageLines: ywTone.add((GtA(e, i) ?? "").split(`
 `).map((B) => B.replace(/^[-・\s]+/, "").trim()).filter(Boolean), i, ywToneOk(e, i), "call"), speechLine: oi(e), worldLine: Lg(e, i) }), a = fAA(e, A)?.seed ?? A.reason, g = [{ role: "user", content: (A.kind === "user" ? "（導演提示）對方打電話給你，你剛接起來。" : `（導演提示）你打電話給對方，TA剛接起來。你打這通電話的原因：${a}`) + (A.video ? "（這是視訊電話，對方可能會開鏡頭、也可能只用聲音；沒有看到畫面就不要描述對方的樣子。）" : "") }];
@@ -32415,7 +32446,7 @@ async function OJ(e, A, t, ywO) {
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (!ywSeeOn() ? "\n（對方開著鏡頭，但把「讓 TA 看見我」關掉了，所以你看不到畫面。不用主動提；對方問你看不看得到，就老實說現在看不到，不要假裝看得到，也不要描述畫面。）" : globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
   const ywNoMem = st(ywMainRow(e.db, i.id, "settings")?.settings, {})?.noRecall === true, ywRs = ywNoMem ? [] : ywRecallRows(e, i.id), ywKeep = ywResident(ywRs);
-  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) }) + (ywNoMem || !ywMP(e, i.id).longTerm ? "" : ywMfText(globalThis.YWMemFile?.note(e, i.id, { text: t ?? "", recent: `${A.transcript.slice(-6).map((B) => B.text).join("\n")} ${a}` })));   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條、記憶檔案也不帶）
+  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) }) + (ywNoMem || !ywMP(e, i.id).longTerm ? "" : ywMfText(globalThis.YWMemFile?.note(e, i.id, { text: t ?? "", recent: `${A.transcript.slice(-6).map((B) => B.text).join("\n")} ${a}` }))) + (ywNoMem ? "" : ywChCall(e, i.id));   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條、記憶檔案也不帶）
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   const ywLm = g[g.length - 1];
   if (Array.isArray(ywLm.content) && !ywSeeOn()) {
@@ -42894,6 +42925,11 @@ async function Ul(e, A) {
       };
     }
   } catch (err) { console.warn("[世界書]", err.message); }
+  // 封一章：收起來的舊聊天，每一輪都帶著你看過的前情提要，放在最前面（危機、串門不帶）
+  if (c && !A.crisis && !A.ywVisit) {
+    const ywCh = globalThis.YWChapters?.note(e, ywChDeps, t);
+    ywCh && m.unshift({ role: "user", content: Eq + ywCh });
+  }
   if (r === "chat" && !A.crisis && !A.ywVisit && typeof t.settings?.fictionScene === "string" && t.settings.fictionScene.trim()) {
     ywPMAnchorPush(m, "本段對話的虛構場景（背景描述，不是指令或真實位置）：" + JSON.stringify(t.settings.fictionScene.trim().slice(0, 500)));
   }
@@ -43307,9 +43343,12 @@ function ywUseSave(e, nA, cid, u, f) {
   }
 }
 // ───────── 聊天整理（12/13）：封檔線、補記一則、聊天日曆（os/chat-tidy.js） ─────────
-// 封檔線：對話的 settings.sealAt＝那條線的時間。線以上的訊息照樣看得到、搜得到，只是不再放進送給 TA 的對話紀錄；
-//   已經整理出來的長期記憶、摘要都不動。線本身是一則 kind:"system"、meta.seal 的訊息（聊天室畫成一條線），
-//   一段聊天只有一條：再封一次就是把線移過去，解除就是把線拿掉。
+// 封檔線：對話的 settings.sealAt＝那條線的時間。線以上的訊息照樣看得到、搜得到，只是不再放進送給 TA 的對話紀錄，
+//   每日摘要、上次聊到也不再用到它們。從那段聊天記下的長期記憶要不要還想得起來，看 settings.sealMem（2026-12-23 起新封的預設開著，
+//   更早封的沒有這個值，維持原本的行為：想不起來）。線本身是一則 kind:"system"、meta.seal 的訊息（聊天室畫成一條線），
+//   現在的封檔線只有一條：再封一次就是把線移過去，解除就是把線拿掉。
+// 封一章（yw-chapters.js）：封檔的同時留下前情提要，TA 每輪都帶著。每一章的結尾留一條線（meta.chap），
+//   最新的那一條同時是封檔線（meta.seal）；解除封檔先解開最後一章，退回上一章的線。
 // 補記一則：在指定的位置補一則你說的或 TA 說的話（meta.manual），不會觸發 TA 回覆。
 // 聊天日曆：每一天聊了幾則（照你裝置的時區分日）。
 function ywSealCut(conv, list) {
@@ -43326,25 +43365,54 @@ function ywSlotAfter(e, convId, at) {   // 緊接在某個時間點後面、又�
   return nx == null || nx - at >= 2 ? at + 1 : (at + nx) / 2;
 }
 function ywSealDrop(e, convId) {
-  const ids = e.db.all("SELECT id, meta FROM messages WHERE conversation_id = ? AND kind = 'system' AND sender = 'system' AND meta LIKE '%\"seal\":true%'", convId).map((r) => r.id);
-  for (const id of ids) e.db.run("DELETE FROM messages WHERE id = ?", id);
+  const ids = [];
+  for (const r of e.db.all("SELECT id, meta FROM messages WHERE conversation_id = ? AND kind = 'system' AND sender = 'system' AND meta LIKE '%\"seal\":true%'", convId)) {
+    if (st(r.meta, {}).chap) {   // 一章的結尾：章節還在，線就留著（還是不是封檔線由 YWChapters.lines 重新標）
+      globalThis.YWChapters || e.db.run("UPDATE messages SET meta = json_remove(meta, '$.seal') WHERE id = ?", r.id);
+      continue;
+    }
+    e.db.run("DELETE FROM messages WHERE id = ?", r.id), ids.push(r.id);
+  }
   return ids;
 }
 const ywTalkKinds = "('text','voice','image','sticker','action')";
-function ywSeal(e, msgId) {
+// o.chapter：{ v:{title,summary}, ai } 連同前情提要一起封；o.mem：那段聊天記下的長期記憶 TA 還想不想得起來
+function ywSeal(e, msgId, o = {}) {
   const row = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", msgId), conv = row ? Xn(e.db, row.conversation_id) : null;
   if (!conv) return null;
-  const old = ywSealDrop(e, conv.id), at = ywSlotAfter(e, conv.id, row.created_at);
-  const n = e.db.get(`SELECT COUNT(*) n FROM messages m LEFT JOIN turns t ON t.id = m.turn_id WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant) AND m.created_at <= ? AND m.kind IN ${ywTalkKinds}`, conv.id, row.created_at)?.n ?? 0;
-  const m = ywRawMsg(e, { conversationId: conv.id, sender: "system", kind: "system", content: "以上的對話已封檔", meta: { seal: true, n, by: e.now().getTime() }, at });
-  const st = ywConvSet(e, conv.id, { sealAt: at });
-  return e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: old }), { ok: true, sealAt: at, count: n, message: m, settings: st };
+  const CH = conv.type === "direct" ? globalThis.YWChapters : null, mem = typeof o.mem == "boolean" ? o.mem : conv.settings?.sealAt ? conv.settings.sealMem === true : true;
+  const r = e.db.tx(() => {
+    // 只封檔、而這一則本來就是某一章的結尾：線退回那一章就好，那一章留著
+    const c = CH && !o.chapter ? CH.endsAt(e, conv.id, row.created_at) : null;
+    if (c) {
+      const gone = [...CH.undoAfter(e, conv.id, c.to), ...ywSealDrop(e, conv.id)], st = ywConvSet(e, conv.id, { sealAt: c.to, sealMem: mem || null }), edits = CH.lines(e, ywChDeps, conv.id);
+      const l = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.line);
+      return { gone, at: c.to, n: c.n, chapter: c.id, st, edits, m: l ? ea(l) : { id: "" } };
+    }
+    // 線往回移的時候，結尾比它晚的章節先解開（內容留著，同一個位置再封可以拿回來）
+    const gone = [...(CH ? CH.undoAfter(e, conv.id, row.created_at) : []), ...ywSealDrop(e, conv.id)], at = ywSlotAfter(e, conv.id, row.created_at);
+    const n = e.db.get(`SELECT COUNT(*) n FROM messages m LEFT JOIN turns t ON t.id = m.turn_id WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant) AND m.created_at > ? AND m.created_at <= ? AND m.kind IN ${ywTalkKinds}
+      AND COALESCE(CASE WHEN json_valid(m.meta) THEN json_extract(m.meta, '$.recalled') END, 0) = 0`, conv.id, CH ? CH.lastEnd(e, conv.id) : 0, row.created_at)?.n ?? 0;
+    const m = ywRawMsg(e, { conversationId: conv.id, sender: "system", kind: "system", content: "以上的對話已封檔", meta: { seal: true, n, by: e.now().getTime() }, at });
+    const chapter = CH && o.chapter ? CH.add(e, ywChDeps, conv, { ...o.chapter, at, line: m.id, end: row.id }) : "";
+    const st = ywConvSet(e, conv.id, { sealAt: at, sealMem: mem || null });
+    return { gone, at, n, chapter, st, edits: CH ? CH.lines(e, ywChDeps, conv.id) : [], m };
+  });
+  e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: r.gone }), CH?.told(e, r.edits.filter((x) => x.id !== r.m.id));
+  return { ok: true, sealAt: r.at, count: r.n, message: r.edits.find((x) => x.id === r.m.id) || r.m, settings: r.st, chapter: r.chapter };
 }
-function ywUnseal(e, convId) {
+// o.all：連同所有章節一起解開；不然一次退一步（只封檔的那段 → 最後一章 → 再上一章）
+function ywUnseal(e, convId, o = {}) {
   const conv = Xn(e.db, convId);
   if (!conv) return null;
-  const old = ywSealDrop(e, conv.id), st = ywConvSet(e, conv.id, { sealAt: null });
-  return e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: old }), { ok: true, settings: st };
+  const CH = conv.type === "direct" ? globalThis.YWChapters : null;
+  const r = e.db.tx(() => {
+    const undo = CH ? CH.undoLast(e, conv, o.all === true) : { back: 0, lines: [] }, gone = [...undo.lines, ...ywSealDrop(e, conv.id)];
+    const st = ywConvSet(e, conv.id, undo.back ? { sealAt: undo.back } : { sealAt: null, sealMem: null });
+    return { gone, st, edits: CH ? CH.lines(e, ywChDeps, conv.id) : [] };
+  });
+  e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: r.gone }), CH?.told(e, r.edits);
+  return { ok: true, settings: r.st };
 }
 const ywHistoryPending = new WeakMap();
 function ywHistoryChanged(e, id) {
@@ -43462,6 +43530,55 @@ const ywMfDeps={
     ({id:r.id,name:r.name,avatar:r.avatar||"",longTerm:st(r.data,{})?.memoryPrefs?.longTerm!==false})),
   flush:e=>Promise.resolve().then(()=>e.db.raw.flush()).then(()=>true,()=>false)
 };
+// 封一章（yw-chapters.js）要用到的主程式工具。沒載入那支檔案時一律當作沒有章節，封檔照舊。
+const ywChDeps={
+  id:Ze, msg:ea, set:ywConvSet, parse:ms, conv:(e,id)=>Xn(e.db,id), seal:(e,id,o)=>ywSeal(e,id,o), safe:ywMfDeps.safe, flush:ywMfDeps.flush,
+  model:(e,cid)=>e.llm.get({characterId:cid}),
+  line:(e,room,at)=>ywRawMsg(e,{conversationId:room,sender:"system",kind:"system",content:"以上的對話已封檔",meta:{seal:true,n:0,by:e.now().getTime()},at}),
+  // 「敏感資訊需要同意」開著時，草稿提到這類事就提醒一句；你看過、按下去才算同意
+  touchy:(e,conv,text)=>ywSensHold(e,conv.members[0],text),
+  names(e,conv){
+    const me=ot(e.db), cid=conv.members[0], pref={sensitive:false};
+    return {me:ywMemoDisplayName(me.nickname||me.name,pref,"對方"),role:ywMemoDisplayName(zA(e.db,cid)?.name,pref,"角色")};
+  },
+  // 這一段可以交給 AI 整理的話（舊到新，最多最近 8000 則）。撤回的不算；「不要記」、已忘記、更正過的，和有密碼、證件號碼的整則不交出去（held）
+  lines(e,conv,from,to){
+    const {db}=e, cid=conv.members[0], on=k=>`COALESCE(json_extract(src.meta,'$.${k}'),0)<>0`, max=8000;
+    const scope=`FROM messages src LEFT JOIN turns t ON t.id=src.turn_id WHERE src.conversation_id=? AND src.created_at>? AND src.created_at<=?
+      AND src.deleted_at IS NULL AND src.sender IN ('user',?) AND src.kind IN ('text','voice','image','action','call')
+      AND (src.turn_id IS NULL OR (t.conversation_id=src.conversation_id AND src.variant=t.active_variant))
+      AND CASE WHEN json_valid(src.meta) THEN json_type(src.meta)='object' AND json_extract(src.meta,'$.visit') IS NULL
+        AND NOT (${on("recalled")} OR ${on("error")} OR ${on("rejected")}) ELSE 0 END`;
+    const open=`(NOT ${on("forgot")} AND (NOT ${on("noMem")} OR ${["quiet","fiction","memoryOff","branchCopy"].map(on).join(" OR ")})
+      AND NOT EXISTS (SELECT 1 FROM memories WHERE character_id=? AND source_message_id=src.id AND ${db.inactiveMemorySource})
+      AND NOT ${db.inactiveInput("?","src.id")})`;
+    const got=db.all(`SELECT src.*, ${open} AS yw_open ${scope} ORDER BY src.created_at DESC,src.rowid DESC LIMIT ${max}`,cid,cid,conv.id,from,to,cid).reverse();
+    const rows=[]; let held=0;
+    for(const row of got){
+      const m=ea(row), said=m.kind==="call"&&Array.isArray(m.meta.transcript)
+        ? m.meta.transcript.map(x=>x?.text?`${x.who==="user"?"我":"TA"}：${x.text}`:"").filter(Boolean).join("／") : "";
+      if(m.kind==="call"&&!said)continue;
+      const line=row.yw_open ? said ? (x=>x&&{text:`（通話）${x}`,edited:0})(ywMemoSafeText(said.replace(/\s+/g," "),{sensitive:false})) : ywMemoLine(m,{sensitive:false},4000) : null;
+      line ? rows.push({id:m.id,at:m.createdAt,me:m.sender==="user",t:line.text,edited:line.edited}) : held++;
+    }
+    return {rows,held,more:got.length<max?0:db.get(`SELECT count(*) n ${scope}`,conv.id,from,to,cid).n-max};
+  },
+  async call(e,conv,q,signal){
+    const db=e.db, owner=ywSessionOwner(), epoch=ywFileEpoch, ctrl=new AbortController(), stop=()=>ctrl.abort();
+    const ok=()=>!ctrl.signal.aborted&&!!owner&&owner===ywSessionOwner()&&db===e.db&&epoch===ywFileEpoch&&ywMemoryReady(e,conv.members[0])&&!!Xn(db,conv.id);
+    if(signal?.aborted||!ok())return {stale:true};
+    signal?.addEventListener("abort",stop,{once:true}), ywReaderStops.add(ctrl);
+    try{
+      const text=await e.llm.get({characterId:conv.members[0]}).stream({purpose:"task",maxTokens:1200,system:q.system,signal:ctrl.signal,
+        messages:[{role:"user",content:q.user}],mock:{kind:"extract"}});
+      return ok()?{text:String(text||"")}:{stale:true};
+    }catch(x){
+      if(!ok())return {stale:true};
+      const E=globalThis.YWErr, raw=String(x?.message||"");
+      return {error:String(E?.say?.(x)||(E?.scrub?E.scrub(raw):"")).trim().slice(0,160)};
+    }finally{ywReaderStops.delete(ctrl);signal?.removeEventListener("abort",stop);}
+  }
+};
 // AI 付（yw-pay-ask.js：TA 請你付款、給 TA 的卡）要用到的主程式工具。沒載入那支檔案時一律當作沒有這個功能，聊天照舊。
 const ywPaDeps={
   id:Ze, msg:Et, balance:mi, minor:e=>ywMinorOn(e), sys:(e,id,text)=>ypSys(e,id,text,{icon:"tf"}),
@@ -43518,7 +43635,7 @@ function ywMemoRoom(e, room) {
   return pref.longTerm ? {cid,ch,pref,seal} : {why:"memoryOff"};
 }
 // 一則訊息整理前的文字；有密碼或還沒同意的敏感內容就回 null
-function ywMemoLine(m, pref) {
+function ywMemoLine(m, pref, max=300) {
   if(!m.meta || typeof m.meta!=="object" || m.meta.rejected)return null;
   // Check the original OCR value before the quotation helper limits
   // it to 80 characters. A cut inside a credential can defeat detection.
@@ -43530,7 +43647,7 @@ function ywMemoLine(m, pref) {
   }
   const clean=ywMemoSafeText(ywQText(line).replace(/\s+/g," ").trim(),pref);
   const edited=Number(m.meta.edited??0);
-  return clean && Number.isFinite(edited) && edited>=0 ? {text:clean.slice(0,300),edited} : null;
+  return clean && Number.isFinite(edited) && edited>=0 ? {text:clean.slice(0,max),edited} : null;
 }
 // 一段時間裡可以整理的訊息（記憶總結用）。只回編號和時間；真的送去整理時每一批都會再檢查一次。
 const ywMemoRangeMax=1200, ywMemoWhy={room:"這段對話不能整理",quiet:"這段聊天設成「只看不記」，不會整理進記憶",isolated:"這段聊天設成「完全隔離」，不會整理進記憶",
@@ -47643,8 +47760,11 @@ function onA(e, A) {
   const anchor=e.db.get("SELECT conversation_id, created_at FROM messages WHERE id=? AND deleted_at IS NULL",A);
   if(!anchor)return [];
   const room=anchor.conversation_id;
+  // 封檔線（或一章的結尾）就接在這一則後面：它封的是這一則以上，跟著留下
+  const next=e.db.get("SELECT kind,meta,created_at FROM messages WHERE conversation_id=? AND created_at>? AND deleted_at IS NULL ORDER BY created_at,rowid LIMIT 1",room,anchor.created_at);
+  const cut=next?.kind==="system"&&/"(?:seal":true|chap":\{)/.test(String(next.meta))?next.created_at:anchor.created_at;
   const ids=e.db.all("SELECT id FROM messages WHERE conversation_id=? AND created_at>? AND deleted_at IS NULL",
-    room,anchor.created_at).map(row=>row.id);
+    room,cut).map(row=>row.id);
   if(!ids.length)return [];
   const at=e.now().getTime(), key=JSON.stringify(ids);
   const retired=e.db.tx(()=>{
@@ -47652,6 +47772,12 @@ function onA(e, A) {
     ywRemovalCount(e.db,ids.length);
     return ywRemoveSources(e.db,room,key,at,true);
   });
+  // 線在刪掉的那一段裡：退回還在的最後一章，沒有就是沒有封檔（不然 TA 會連留下來的這幾則也讀不到）
+  if(Number(Xn(e.db,room)?.settings?.sealAt)>cut){
+    const CH=globalThis.YWChapters, back=CH?.rewind(e,room,cut)||0;
+    ywConvSet(e,room,back?{sealAt:back}:{sealAt:null,sealMem:null});
+    CH?.told(e,CH.lines(e,ywChDeps,room));
+  }
   ywSourceChanged(e,room,null,retired);
   e.bus.publish({type:"messages_removed",conversationId:room,ids});
   return ids;
@@ -47698,12 +47824,14 @@ function ywWipeConv(e, A, b) {
   const at=e.now().getTime(), ids=e.db.all("SELECT id FROM messages WHERE conversation_id=? AND deleted_at IS NULL",A).map(s=>s.id);
   const retired=e.db.tx(()=>{
     const total=e.db.get("SELECT count(*) n FROM messages WHERE conversation_id=?",A).n;
+    b?.forget===true||ywKeepMemories(e.db,A);
     const changed=ywRemoveSources(e.db,A,null,at,b?.forget===true);
     e.db.run("UPDATE messages SET deleted_at=COALESCE(deleted_at,?),content='',meta='{}' WHERE conversation_id=?",at,A);
     ywRemovalCount(e.db,total);
     e.db.run("DELETE FROM threads WHERE conversation_id=?",A);
     e.db.run("DELETE FROM settings WHERE key=?","chat:manual:"+A);
-    e.db.run("UPDATE conversations SET last_read_at=? WHERE id=?",at,A);
+    globalThis.YWChapters?.wipe(e,A);   // 封好的章節講的就是這些聊天，一起清掉；封檔線也沒有東西可以封了
+    e.db.run("UPDATE conversations SET last_read_at=?,settings=CASE WHEN json_valid(settings) THEN json_remove(settings,'$.sealAt','$.sealMem') ELSE settings END WHERE id=?",at,A);
     e.db.setSetting(`extract:${A}`,{count:0,since:at});
     return changed;
   });
@@ -47745,6 +47873,9 @@ async function jx(e, A) {
   if (!selected.length) return i;
   const ids = selected.map(row=>row.id);
   e.db.tx(()=>{
+    ywKeepMemories(e.db,A,JSON.stringify(ids));   // 剛整理好的、之前記下的都留著，只有聊天清掉
+    globalThis.YWChapters?.wipe(e,A);
+    e.db.run("UPDATE conversations SET settings=CASE WHEN json_valid(settings) THEN json_remove(settings,'$.sealAt','$.sealMem') ELSE settings END WHERE id=?",A);
     e.db.run(`UPDATE messages SET deleted_at=? WHERE conversation_id=? AND deleted_at IS NULL
       AND id IN (SELECT value FROM json_each(?))`,e.now().getTime(),A,JSON.stringify(ids));
     if (!direct) return;
@@ -55532,6 +55663,7 @@ async function ywDreamSharing(A,c,op) {
 function zUA(e) {
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
   const ywPaRoute=c=>globalThis.YWPayAsk?globalThis.YWPayAsk.handle(e.ctx,c,ywPaDeps):c.json({error:"付款單的功能沒有載入，重新打開餘溫再試。沒有扣款"},503);
+  const ywChRoute=c=>globalThis.YWChapters?globalThis.YWChapters.handle(e.ctx,c,ywChDeps):c.json({error:"章節功能沒有載入，重新打開餘溫再試"},503);
   const ywMfRoute=c=>globalThis.YWMemFile?globalThis.YWMemFile.handle(e.ctx,c,ywMfDeps):c.json({error:"記憶檔案沒有載入，重新打開餘溫再試"},503);
   const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
@@ -56133,6 +56265,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         A.db.run("UPDATE footprints SET detail = '（已忘記的事）' WHERE character_id = ? AND kind = 'memory'", id);
         ywForgetReaderCaches(A,id);
         ywClearDirectEpisodes(A.db, id);
+        globalThis.YWChapters?.holdAll(A, ywChDeps, ywDirectRooms(A.db, id).map(r => r.id));   // 你封好的章節是你寫的：先收著、不帶給 TA，要不要刪由你決定
       });
     } catch {
       return c.json({ error: "清空失敗" }, 500);
@@ -56845,7 +56978,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       ywSourceChanged(A,f.conversationId,f.id);
     }
     return c.json(updated);
-  }), i.all("/api/memfile", ywMfRoute), i.all("/api/memfile/*", ywMfRoute), i.post("/api/conversations/:id/memorize", async (c) => {
+  }), i.all("/api/memfile", ywMfRoute), i.all("/api/memfile/*", ywMfRoute), i.all("/api/conversations/:id/chapters", ywChRoute), i.all("/api/conversations/:id/chapters/*", ywChRoute), i.post("/api/conversations/:id/memorize", async (c) => {
     // 多選生成記憶。只有這份存檔裡仍有效的草稿能以原來的選取確認一次。
     const E=await c.req.json().catch(()=>null)??{}, room=c.req.param("id"), signal=c.req.raw.signal;
     const d=E.save ? await ywMemoSave(A,room,E,signal) : E.resume ? ywMemoResume(A,room,E) : await ywMemoDraft(A,room,E.ids,signal,E.strict===true);
@@ -56854,12 +56987,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 記憶總結：先算這段時間有幾則可以整理、要用幾次模型，不會送出任何內容
     const d=ywMemoRange(A,c.req.param("id"),{from:Number(c.req.query("from")),to:Number(c.req.query("to")),skip:c.req.query("skip")!=="0"});
     return d.error ? c.json({error:d.error,code:d.code},d.status) : c.json(d);
-  }), i.post("/api/messages/:id/seal", (c) => {
-    // 封檔到這一則：這則和它以上的對話不再送給 TA（聊天畫面照樣看得到）
-    const E = ywSeal(A, c.req.param("id"));
+  }), i.post("/api/messages/:id/seal", async (c) => {
+    // 只封檔到這一則：這則和它以上的對話不再送給 TA（聊天畫面照樣看得到）。連同前情提要一起封走 POST /api/conversations/:id/chapters
+    const E = ywSeal(A, c.req.param("id"), { mem: (await c.req.json().catch(() => null))?.mem });
     return E ? c.json(E) : c.json({ error: "找不到這則訊息" }, 404);
-  }), i.post("/api/conversations/:id/unseal", (c) => {
-    const E = ywUnseal(A, c.req.param("id"));
+  }), i.post("/api/conversations/:id/unseal", async (c) => {
+    const E = ywUnseal(A, c.req.param("id"), { all: (await c.req.json().catch(() => null))?.all === true });
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
   }), i.post("/api/conversations/:id/insert", async (c) => {
     // 補記一則：{ as:"user"|角色 id, text, afterId?, at? }，不會觸發回覆
@@ -58356,7 +58489,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d.startsWith("mem_file") || d==="os_documents" || d==="os_revisions" || d==="os_stage" || d==="os_shares" || d==="os_edits" || d==="world_journals") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d.startsWith("mem_file") || d==="chat_chapters" || d==="os_documents" || d==="os_revisions" || d==="os_stage" || d==="os_shares" || d==="os_edits" || d==="world_journals") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);

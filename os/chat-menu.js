@@ -908,6 +908,7 @@
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
             '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去。你說「記住這件事」會先出一張卡問你' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來。你說「記住這件事」會先出一張卡問你' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="memfile">記憶檔案</button><button type="button" class="xm-btn" data-xm="memsum">整理過去的聊天</button></div>' +
+            (inst.__chapters ? '<div class="xm-sec">章節<em>聊得很長時把前面收成一章：TA 不再重讀原文，改成每一輪帶著一段提要</em></div><div class="xm-row"><button type="button" class="xm-btn" data-xm="chapters">看章節、封一章</button></div>' : '') +
             '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
             chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
             (inst.__voiceKeep ? '<div class="xm-sec">你傳的語音<em>' + (draft.vkeep === 'on' ? '錄音留在這台裝置，點一下就能重聽。給 TA 的還是文字' : '送出後只留文字，不存錄音') + '。所有聊天共用這個設定</em></div>' + chips('vkeep', [['on', '保留原聲'], ['off', '只留文字']], draft.vkeep) : '') +
@@ -941,6 +942,7 @@
           if (k === 'set' && b.getAttribute('data-k') === 'pro' && b.getAttribute('data-v') === 'more' && proLocked() && draft.pro !== 'more') { flash('「常常」（每天超過 4 次）是會員功能，開通會員（晨曦以上）就能用'); return; }
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); mountName(sheet); return; }
           if (k === 'memfile' || k === 'memsum') { closeSheet(); W.go('MemFile.html#' + (k === 'memsum' ? 'sum&' : '') + 'c=' + encodeURIComponent(ch.id)); return; }
+          if (k === 'chapters') { closeSheet(); inst.__chapters(who); return; }
           if (k === 'vskin') { closeSheet(); inst.__voiceSkin(who); return; }
           if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }
@@ -1122,7 +1124,7 @@
     }
     function wipeSheet(who) {
       var ch = chOf(who), L = live(), cv = L && L.convOf && L.convOf[who]; if (!ch || !cv) return; var keep = true;
-      function paint() { return '<div class="xm-peek"><b>刪除和 ' + esc(ch.name) + ' 的聊天？</b><p>聊天紀錄全部清掉，不能復原。關係進度不變。</p></div>' + tg('mem', '保留 TA 記得的事', keep ? '只清聊天，TA 的記憶還在' : '從這些聊天記下的事也一起清掉', keep) + '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn bad" data-xm="ok">刪除聊天</button></div>'; }
+      function paint() { return '<div class="xm-peek"><b>刪除和 ' + esc(ch.name) + ' 的聊天？</b><p>聊天紀錄和章節的提要全部清掉，不能復原。關係進度不變。</p></div>' + tg('mem', '保留 TA 記得的事', keep ? '只清聊天，TA 的記憶還在' : '從這些聊天記下的事也一起清掉', keep) + '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn bad" data-xm="ok">刪除聊天</button></div>'; }
       openSheet(paint(), '刪除聊天', function (k) {
         if (k === 'tg') { keep = !keep; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
         if (k !== 'ok') return; closeSheet();
