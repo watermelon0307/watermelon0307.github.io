@@ -28,7 +28,7 @@ function mixed(old, patch) { const d = { ...old, ...patch }; for (const k in d) 
 
 export class MiniStore {
   constructor(room, app) {
-    this.room = room; this.app = app; this.rev = 0; this.lead = false; this.loaded = false; this.error = null; this.skew = 0;
+    this.room = room; this.app = app; this.rev = 0; this.cut = '0'; this.lead = false; this.loaded = false; this.error = null; this.skew = 0;
     this.items = new Map();   // 伺服器給的樣子
     this.ops = new Map();     // id → 還在路上的動作
     this.line = new Map();    // id → 排隊用的 promise：同一個東西的修改一個接一個送
@@ -43,13 +43,13 @@ export class MiniStore {
 
   async open() {
     const old = await vault.get('kv', this.cacheKey);
-    if (old && Date.now() - old.at < 20 * 864e5) { for (const x of old.items) this.items.set(x.id, x); this.rev = old.rev; this.lead = old.lead; this.loaded = 'cache'; this.#tell(); }
+    if (old && Date.now() - old.at < 20 * 864e5) { for (const x of old.items) this.items.set(x.id, x); this.rev = old.rev; this.cut = old.cut || '0'; this.lead = old.lead; this.loaded = 'cache'; this.#tell(); }
     this.w = watch('mini', () => this.sync());
     try { await this.sync(); } catch (e) { if (!this.loaded) throw e; }
     return this;
   }
   close() { this.w?.stop(); clearTimeout(this.saveT); clearTimeout(this.ripeT); this.#keep(); this.subs.clear(); }
-  #keep() { if (this.loaded === true) vault.set('kv', this.cacheKey, { at: Date.now(), rev: this.rev, lead: this.lead, items: [...this.items.values()] }); }
+  #keep() { if (this.loaded === true && !this.anew) vault.set('kv', this.cacheKey, { at: Date.now(), rev: this.rev, cut: this.cut, lead: this.lead, items: [...this.items.values()] }); }
   sync() {
     if (this.busy) { this.again = true; return this.busy; }
     return (this.busy = (async () => {
@@ -58,7 +58,12 @@ export class MiniStore {
           this.again = false; let r;
           do {
             r = await rpc('mini', { p_room: this.room, p_app: this.app, p_since: this.rev });
-            for (const x of r.items) this.#take(x);
+            const cut = (r.wiped || 0) + (r.veil ? '.' + r.veil : '');
+            // 有人註銷（他寫的直接不見了）、我封鎖或解除了誰：都不會一筆一筆通知，手上這一份不能再用，從頭拿。拿完才把不在了的收掉，畫面不會先空一下
+            if (!this.rev) (this.anew || this).cut = cut;
+            else if (cut !== (this.anew || this).cut) { this.rev = 0; this.anew = { cut, ids: new Set(this.items.keys()) }; r.more = true; continue; }
+            for (const x of r.items) { this.anew?.ids.delete(x.id); this.#take(x); }
+            if (!r.more && this.anew) { for (const id of this.anew.ids) this.items.delete(id); this.cut = this.anew.cut; this.anew = null; }
             this.rev = r.rev; this.lead = !!r.lead; this.base = r.room; this.skew = Date.parse(r.now) - Date.now();
           } while (r.more);
         } while (this.again);
