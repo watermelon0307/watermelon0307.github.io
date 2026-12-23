@@ -1,5 +1,6 @@
 // 資料庫工具真正做事的地方。給模型看的一律用欄位名稱和文字，不用欄位編號。
 import { store } from '../../core/store.mjs';
+import { has } from '../../core/find.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
 import { collectionSource } from '../../views/source.mjs';
 import { newField, TYPES, guessType, statOf, uniqueName } from '../../views/fields.mjs';
@@ -96,6 +97,6 @@ export async function importText(a, ctx) {
 /** 「書單 在讀」這種打法：在那個資料庫裡找。沒提到資料庫時，補上一般搜尋找不到的選項、數字和關聯。 */
 export function findRows(q, hit, limit = 5) {
   if (hit) { const s = collectionSource(hit.c.id), rest = q.slice(0, q.toLowerCase().indexOf(hit.name.toLowerCase())) + ' ' + q.slice(q.toLowerCase().indexOf(hit.name.toLowerCase()) + hit.name.length); if (!rest.trim()) return []; const r = readQuery(s, rest); return (r.rules.length || r.query ? pickBy(s, r.rules, { query: r.query }) : []).slice(0, limit).map((o) => resultOf(s, o)); }
-  const t = q.trim().toLowerCase(), out = []; for (const c of databases()) { const s = collectionSource(c.id), fields = s.fields.filter((f) => !f.main && !['text', 'longtext', 'tags', 'url', 'email', 'phone'].includes(f.type)); for (const o of s.items) { if (titleOf(o).toLowerCase().includes(t)) continue; const f = fields.find((x) => s.text(o, x.id).toLowerCase().includes(t)); if (f) out.push(resultOf(s, o, f)); if (out.length >= limit) return out; } } return out;
+  const out = []; for (const c of databases()) { const s = collectionSource(c.id), fields = s.fields.filter((f) => !f.main && !['text', 'longtext', 'tags', 'url', 'email', 'phone'].includes(f.type)); for (const o of s.items) { if (has(titleOf(o), q)) continue; const f = fields.find((x) => has(s.text(o, x.id), q)); if (f) out.push(resultOf(s, o, f)); if (out.length >= limit) return out; } } return out;
 }
 const resultOf = (s, o, f) => { const side = f ? [f] : s.fields.filter((x) => !x.main && ['status', 'select', 'date', 'text', 'number', 'currency', 'rating'].includes(x.type) && s.text(o, x.id)).slice(0, 2); return { id: o.id, icon: o.icon || s.icon, title: titleOf(o), sub: [s.name, ...side.map((x) => `${x.name}：${s.text(o, x.id)}`)].join('・'), hash: `${open(s.id)}/${o.id}` }; };

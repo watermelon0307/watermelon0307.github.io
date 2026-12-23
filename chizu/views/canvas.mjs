@@ -18,7 +18,7 @@ const FILLS = [{ v: 'cheese-soft', t: 'cheese' }, { v: 'strawberry-soft', t: 'st
 /** 卡片裡面的樣子 */
 function Card({ p, item, fields, paint, on }) {
   const { source } = p, tone = toneOf(source, paint, item), done = source.done(item);
-  return html`<div class=${cx('mv-cc', tone.class, done && 'is-done', on && 'is-on')} style=${tone.style}><b>${nameOf(source, item)}</b><span class="mv-ir-m"><${Meta} source=${source} item=${item} fields=${fields} /></span></div>`;
+  return html`<div class=${cx('mv-cc', tone.class, done && 'is-done', on && 'is-on')} style=${tone.style}><b>${paint && html`<i class="mv-dot" />`}${nameOf(source, item)}</b><span class="mv-ir-m"><${Meta} source=${source} item=${item} fields=${fields} /></span></div>`;
 }
 
 export default function CanvasView(p) {
@@ -31,7 +31,7 @@ export default function CanvasView(p) {
   const wanted = () => { const { items: list, at: pos, saved: s, sizeOf: h } = now.current, cards = list.map((o) => ({ type: 'card', id: o.id, w: CARD_W, ...pos[o.id], h: h(o, pos[o.id]?.w), data: {} })), here = new Set([...cards, ...(s.nodes || NONE)].map((n) => n.id)); return { nodes: [...(s.nodes || NONE), ...cards], edges: (s.edges || NONE).filter((e) => [e.from, e.to].every((k) => !k.node || here.has(k.node))) }; };
 
   useLayoutEffect(() => {
-    const key = view.id, s = board.current = createSurface(host.current, {
+    const key = view.id, list = items, s = board.current = createSurface(host.current, {
       doc: { ...wanted(), view: cams.get(key) }, history: true, readOnly: readonly, label: `${source.name}的畫布`, edgeDefaults: { kind: 'curve', arrow: 'end' }, insets: { top: 24, right: 24, bottom: 88, left: 24 },
       nodeTypes: { card: { label: '卡片', title: (n) => { const o = now.current.source.item(n.id); return o ? nameOf(now.current.source, o) : ''; }, w: CARD_W, minW: 160, resize: 'x', rotate: false, editable: false,
         render(node, el, ctx) { const c = now.current, item = c.source.item(node.id); render(item ? html`<${Card} p=${c} item=${item} fields=${c.fields} paint=${c.paint} on=${ctx.selected} />` : null, el); return () => render(null, el); } } },
@@ -40,7 +40,7 @@ export default function CanvasView(p) {
       onBlank: ({ x, y }) => { if (!readonly) addCard(x, y); },
       onContext: ({ node, clientX, clientY }) => { const o = node && now.current.source.item(node.id); if (o) itemMenu(pointAt(clientX, clientY), now.current, o); }
     });
-    if (!cams.has(key)) requestAnimationFrame(() => board.current === s && s.fit());
+    if (!cams.has(key)) requestAnimationFrame(() => { if (board.current !== s) return; s.fit(); if (s.view.zoom < 0.6 && list.length) { s.zoomTo(0.75); s.center(list[0].id); } });      // 手機上全部塞進來會小到看不見字，改從第一張看起
     return () => { s.endEdit(); cams.set(key, s.view); s.destroy(); board.current = null; };
   }, []);
 
@@ -78,5 +78,5 @@ export default function CanvasView(p) {
 
   return html`<div class=${cx('mv-cv', auto && 'is-auto')}><div class="mv-cv-h" ref=${host} />${!items.length && !(saved.nodes || NONE).length && html`<div class="mv-float">${empty || html`<${Empty} small icon="frame" title="空白的畫布" />`}</div>`}
     <div class="mv-cv-t" role="toolbar" aria-label="畫布工具">${picked.length ? html`${one && html`<${Btn} size="s" kind="plain" icon="arrow-square-out" onClick=${() => open(one)}>打開</${Btn}>`}${!one && html`<span class="mv-cv-n">${picked.length} 個</span>`}${notes.length > 0 && !readonly && html`<button type="button" class="mv-cv-c" aria-label="便利貼顏色" onClick=${(e) => popover(e, ({ close }) => html`<div class="mv-cv-p">${FILLS.map((f) => html`<button type="button" key=${f.v} class=${'t-' + f.t} aria-label=${f.t} onClick=${() => { board.current.style({ fill: f.v }, notes); close(); }} />`)}</div>`, { width: 260 })}><i /></button>`}${!readonly && html`<${IconBtn} n="trash" label="刪除" onClick=${remove} />`}<${IconBtn} n="x" label="取消選取" onClick=${() => board.current.clear()} />`
-      : html`${!readonly && html`<${Btn} size="s" kind="plain" icon="plus" onClick=${() => addCard(...middle())}>${narrow ? '新增' : '新增一筆'}</${Btn}><i /><${IconBtn} n="sticky-note" label="貼一張便利貼" onClick=${() => addNode({ type: 'sticky', w: 180, h: 140, data: { text: '' } })} /><${IconBtn} n="type" label="寫字" onClick=${() => addNode({ type: 'text', w: 200, h: 40, data: { text: '', autoW: true } })} /><${IconBtn} n="frame" label="加外框" onClick=${() => addNode({ type: 'frame', w: 560, h: 380, data: { title: '新的框' } })} /><${IconBtn} n="layout-grid" label="排整齊" onClick=${tidy} /><i />`}<${IconBtn} n="magnifying-glass-minus" label="縮小" onClick=${() => board.current.zoomOut()} /><${IconBtn} n="magnifying-glass-plus" label="放大" onClick=${() => board.current.zoomIn()} /><${IconBtn} n="corners-out" label="看全部" onClick=${() => board.current.fit()} />`}</div></div>`;
+      : html`${!readonly && html`<${Btn} size="s" kind="plain" icon="plus" onClick=${() => addCard(...middle())}>${narrow ? '新增' : '新增一筆'}</${Btn}><i /><${IconBtn} n="sticky-note" label="貼一張便利貼" onClick=${() => addNode({ type: 'sticky', w: 180, h: 140, data: { text: '' } })} /><${IconBtn} n="type" label="寫字" onClick=${() => addNode({ type: 'text', w: 200, h: 40, data: { text: '', autoW: true } })} /><${IconBtn} n="frame" label="加外框" onClick=${() => addNode({ type: 'frame', w: 560, h: 380, data: { title: '新的框' } })} /><${IconBtn} n="layout-grid" label="排整齊" onClick=${tidy} /><i />`}${!narrow && html`<${IconBtn} n="magnifying-glass-minus" label="縮小" onClick=${() => board.current.zoomOut()} /><${IconBtn} n="magnifying-glass-plus" label="放大" onClick=${() => board.current.zoomIn()} />`}<${IconBtn} n="corners-out" label="看全部" onClick=${() => board.current.fit()} />`}</div></div>`;
 }

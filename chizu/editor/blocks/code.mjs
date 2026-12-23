@@ -46,13 +46,13 @@ function typing(e, lang) {
 }
 /** 上了色、可以打字的一段程式。api、id 給了才會在最上最下時離開到前後一塊 */
 export function CodeArea({ value = '', lang = '', onInput, onPaste, readOnly, numbers, wrap, label = '程式碼', placeholder, api, id, areaRef, enter = true }) {
-  const inner = useMemo(() => linesHtml(highlight(value, lang)), [value, lang]), digits = String(value.split('\n').length).length;
+  const ghost = !value && !readOnly && placeholder, inner = useMemo(() => linesHtml(ghost ? ghost.split('\n').map((l) => [['', l]]) : highlight(value, lang)), [value, lang, ghost]), digits = String(value.split('\n').length).length;
   const key = (e) => {
     if (e.isComposing || leaveKeys(e, api || { leave() {}, selectBlocks: () => e.target.blur() }, id) || typing(e, langOf(lang))) return;
     if (e.key === 'Backspace' && !value && api) { e.preventDefault(); const p = createBlock('paragraph'); api.replace([id], [p]); }
   };
   return html`<div class=${cx('eb-cs', wrap && 'is-wrap', numbers && 'is-num')} style=${{ '--g': digits + 'ch' }}><div class="eb-cm">
-    <pre class="eb-cl" aria-hidden=${readOnly ? undefined : 'true'} dangerouslySetInnerHTML=${{ __html: inner }} />
+    <pre class=${cx('eb-cl', ghost && 'is-ghost')} aria-hidden=${readOnly ? undefined : 'true'} dangerouslySetInnerHTML=${{ __html: inner }} />
     ${!readOnly && html`<textarea ref=${areaRef} class="eb-ct" value=${value} aria-label=${label} placeholder=${placeholder} spellcheck=${false} autocapitalize="off" autocomplete="off" autocorrect="off" wrap=${wrap ? 'soft' : 'off'} data-enter=${enter ? '' : undefined} onInput=${(e) => onInput(e.currentTarget.value)} onPaste=${onPaste} onKeyDown=${key} />`}</div></div>`;
 }
 

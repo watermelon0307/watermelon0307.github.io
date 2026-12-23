@@ -29,7 +29,9 @@ export function TaskDetail({ id, onClose, onBack, onOpen = (x) => go('#/tasks/' 
   const up = (patch, label = '修改待辦', opts) => store.update(id, patch, { label, ...opts }), done = t.status === 'done', open = L.isOpen(t), links = store.linksOf(id);
   const kids = store.all('task').filter((k) => k.parentId === id && !k.deletedAt).sort((a, b) => (a.order || 0) - (b.order || 0));
   const has = { plan: t.plannedAt, repeat: t.repeat, remind: t.reminders?.length, est: t.estimate || L.spentOf(id), who: t.assignee || L.isWaiting(t), tags: t.tags?.length, check: t.checklist?.length, kids: kids.length, block: t.blockedBy?.length, file: t.attachments?.length, link: links.length }, on = (k) => !!has[k] || show.includes(k), add = (k) => setShow((s) => [...s, k]);
-  const pick = async (k, e) => { const a = e.currentTarget; if (k === 'plan') { planMenu(a, t); return; } if (k === 'who') { whoMenu(a, t); return; } if (k === 'block') { const o = await pickBlocker(a, t); if (!o) return; } if (k === 'file') { await addFiles(t); return; } if (k === 'link') { const o = await pickObject(a, { not: [id], title: '連到哪裡' }); if (o) store.link(id, o.id, '相關'); return; } add(k); };
+  const pick = async (k, e) => { const a = e.currentTarget; if (k === 'plan') { planMenu(a, t); return; } if (k === 'who') { whoMenu(a, t); return; } if (k === 'block') { const o = await pickBlocker(a, t); if (!o) return; } if (k === 'file') { await addFiles(t); return; } if (k === 'link') { const o = await pickObject(a, { not: [id], title: '連到哪裡' }); if (o) store.link(id, o.id, '相關'); return; } add(k);
+    // 加上這一欄就直接開來選，不用再點一次
+    if (['repeat', 'remind', 'tags'].includes(k)) setTimeout(() => { const el = root.current?.querySelector(`[data-p="${k}"] .tk-p-v`)?.querySelector(k === 'tags' ? 'input' : 'button'); if (k === 'tags') el?.focus(); else el?.click(); }, 60); };
   const more = (e) => menu(e.currentTarget, [open && { label: '狀態', icon: 'circle-dashed', sub: statusItems([id]) }, { label: t.someday ? '不是將來也許了' : '放到將來也許', icon: 'cloud', run: () => { up({ someday: !t.someday, ...(!t.someday && { due: null, dueTime: null, start: null, plannedAt: null }) }, '將來也許'); toast(t.someday ? '放回清單了' : '放到將來也許了', { undo: true }); } }, '-', { label: '再製一份', icon: 'copy-simple', run: () => { const c = copyTask(t); toast('再製了一份', { undo: true }); onOpen(c.id); } }, { label: '變成筆記', icon: 'note', run: () => toNote(t) }, { label: '改動紀錄', icon: 'clock-counter-clockwise', run: () => root.current?.querySelector('.tk-log summary')?.click() }, '-', { label: '刪除', icon: 'trash', danger: true, run: () => { removeTasks([id]); (onBack || onClose)?.(); } }].filter(Boolean));
   return html`<div class=${cx('tk-d', page && 'is-page', done && 'is-done')} ref=${root}>
     <header class="tk-d-h">${onBack ? html`<${IconBtn} n="caret-left" label="回上一層" onClick=${onBack} />` : null}${t.parentId && store.get(t.parentId) && html`<button type="button" class="tk-d-up" onClick=${() => onOpen(t.parentId)}>${short(titleOf(store.get(t.parentId)), 14)}</button>`}<span class="sp" />
@@ -41,13 +43,13 @@ export function TaskDetail({ id, onClose, onBack, onOpen = (x) => go('#/tasks/' 
         <${Prop} icon="calendar-blank" label="期限" value=${t.due && `${fmtRelDay(t.due)}${/^\d/.test(fmtRelDay(t.due)) ? '' : ' ' + fmtDate(t.due, { week: false })}${t.dueTime ? ' ' + t.dueTime : ''}`} tone=${L.dueText(t)?.tone === 'late' ? 'late' : ''} auto=${focus === 'date'} onClick=${(e) => dueMenu(e.currentTarget, t)} onClear=${t.due && (() => up({ due: null, dueTime: null }, '拿掉期限'))} />
         <${Prop} icon="sun" label="打算哪天做" value=${t.start && fmtRelDay(t.start)} onClick=${async (e) => { const v = await pickDate(e.currentTarget, t.start); if (v !== undefined) up({ start: v, someday: false, ...(t.plannedAt && v && { plannedAt: atISO(v, timeOf(t.plannedAt)) }) }, '改打算哪天做'); }} onClear=${t.start && (() => up({ start: null }, '拿掉打算的日子'))} />
         ${on('plan') && html`<${Prop} icon="clock" label="排在" value=${L.planText(t)} onClick=${(e) => planMenu(e.currentTarget, t)} onClear=${t.plannedAt && (() => up({ plannedAt: null }, '拿出日曆'))} />`}
-        ${on('repeat') && html`<${Row} icon="repeat" label="重複"><${RepeatField} value=${t.repeat} date=${t.due || t.start || today()} onChange=${(repeat) => up({ repeat, ...(repeat && !t.due && { due: t.start || today() }) }, '改重複')} /></${Row}>`}
-        ${on('remind') && html`<${Row} icon="bell-simple" label="提醒"><${ReminderField} value=${t.reminders || []} onChange=${(reminders) => { up({ reminders }, '改提醒'); if (reminders.length && !t.due && !t.plannedAt) toast('還沒有日期，先填期限才會提醒'); }} /></${Row}>`}
+        ${on('repeat') && html`<${Row} k="repeat" icon="repeat" label="重複"><${RepeatField} value=${t.repeat} date=${t.due || t.start || today()} onChange=${(repeat) => up({ repeat, ...(repeat && !t.due && { due: t.start || today() }) }, '改重複')} /></${Row}>`}
+        ${on('remind') && html`<${Row} k="remind" icon="bell-simple" label="提醒"><${ReminderField} value=${t.reminders || []} onChange=${(reminders) => { up({ reminders }, '改提醒'); if (reminders.length && !t.due && !t.plannedAt) toast('還沒有日期，先填期限才會提醒'); }} /></${Row}>`}
         <${Prop} icon="flag" label="重要性" value=${t.priority && t.priority !== 'normal' && L.PRI[t.priority]} empty="普通" flag=${t.priority} onClick=${(e) => menu(e.currentTarget, priItems([id]), { title: '重要性' })} />
         <${ProjectProp} t=${t} up=${up} />
         ${(on('who') || t.status === 'waiting') && html`<${Prop} icon="user" label=${L.isWaiting(t) ? '在等誰' : '負責人'} value=${t.assignee && L.personName(t.assignee)} onClick=${(e) => whoMenu(e.currentTarget, t)} onClear=${t.assignee && (() => up({ assignee: null }, '拿掉負責人'))} />`}
         ${on('est') && html`<${Prop} icon="hourglass" label="時間" value=${timeText(t)} empty="估一下" onClick=${(e) => timePop(e.currentTarget, id)} />`}
-        ${on('tags') && html`<${Row} icon="tag" label="標籤"><${TagField} value=${t.tags || []} onChange=${(tags) => up({ tags }, '修改標籤', { merge: 'tg' + id })} suggest=${allTags().slice(0, 6).map((x) => x[0])} /></${Row}>`}
+        ${on('tags') && html`<${Row} k="tags" icon="tag" label="標籤"><${TagField} value=${t.tags || []} onChange=${(tags) => up({ tags }, '修改標籤', { merge: 'tg' + id })} suggest=${allTags().slice(0, 6).map((x) => x[0])} /></${Row}>`}
         ${on('block') && html`<${Blockers} t=${t} onOpen=${onOpen} />`}
       </div>
       ${t.steps?.length > 0 && open && html`<${StepsPeek} t=${t} onGo=${() => { onClose?.(); go('#/tasks/go/' + id); }} />`}
@@ -71,7 +73,7 @@ function NoteBox({ t, save }) {
 }
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
-const Row = ({ icon, label, children }) => html`<div class="tk-p is-wide"><span class="tk-p-l"><${Icon} n=${icon} />${label}</span><div class="tk-p-v">${children}</div></div>`;
+const Row = ({ icon, label, k, children }) => html`<div class="tk-p is-wide" data-p=${k}><span class="tk-p-l"><${Icon} n=${icon} />${label}</span><div class="tk-p-v">${children}</div></div>`;
 function Prop({ icon, label, value, empty = '沒有', tone, flag, dot, onClick, onClear, auto }) {
   const r = useRef(); useEffect(() => { if (auto) setTimeout(() => r.current?.click(), 120); }, []);
   return html`<div class="tk-p"><button type="button" class="tk-p-b" ref=${r} onClick=${onClick} aria-label=${`${label}：${value || empty}`}><span class="tk-p-l"><${Icon} n=${icon} />${label}</span><span class=${cx('tk-p-t', !value && 'is-empty', tone && 'is-' + tone)}>${dot && html`<i class="cz-dot" style=${{ background: dot }} />`}${flag && flag !== 'normal' && html`<${Icon} n="flag" class=${'p-' + flag} />`}${value || empty}</span></button>${onClear && html`<${IconBtn} n="x" size="s" label=${`拿掉${label}`} onClick=${onClear} />`}</div>`;
@@ -131,7 +133,7 @@ function Kids({ t, kids, auto, onOpen }) {
 }
 // ---------- 前置任務 ----------
 async function pickBlocker(a, t) {
-  const o = await pickObject(a, { kinds: ['task'], not: [t.id, ...(t.blockedBy || [])], title: '要先做完哪一件', create: (title) => store.create('task', { title, order: L.nextOrder(), projectId: t.projectId }) }); if (!o) return null;
+  const o = await pickObject(a, { kinds: ['task'], not: [t.id, ...(t.blockedBy || []), ...store.all('task').filter((x) => !L.isOpen(x) || x.parentId === t.id).map((x) => x.id)], title: '要先做完哪一件', create: (title) => store.create('task', { title, order: L.nextOrder(), projectId: t.projectId }) }); if (!o) return null;
   if (loops(o.id, t.id)) { toast('這樣會互相等，兩件都動不了', { tone: 'warn' }); return null; } store.update(t.id, { blockedBy: [...(t.blockedBy || []), o.id] }, { label: '加前置任務' }); return o;
 }
 // 甲等乙、乙又等甲就卡死了，先擋下來
@@ -152,4 +154,5 @@ function Log({ t }) {
   const list = [{ at: t.createdAt, text: t.source?.kind && store.peek(t.source.id) ? `從「${short(titleOf(store.peek(t.source.id)), 14)}」建立` : '建立' }, ...(t.doneLog || []).map((l) => ({ at: l.at, text: '做完一次' })), ...(t.doneAt ? [{ at: t.doneAt, text: '完成' }] : []), ...(t.waitingSince && L.isWaiting(t) ? [{ at: t.waitingSince, text: `開始等${L.personName(t.assignee) || '別人'}` }] : []), ...store.where('session', (s) => s.taskId === t.id).map((s) => ({ at: s.startAt, text: `做了 ${L.shortMin(s.minutes)}` }))].filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 40);
   return html`<details class="tk-log"><summary>紀錄<small>${fmtAgo(t.updatedAt)}改過</small></summary><ol>${list.map((x, i) => html`<li key=${i}><time>${fmtDate(x.at, { week: false })} ${timeOf(x.at)}</time><span>${x.text}</span></li>`)}</ol></details>`;
 }
-async function toNote(t) { const n = store.tx('待辦變成筆記', () => { const x = store.create('note', { title: t.title, markdown: [t.note, ...(t.checklist || []).map((c) => `- [${c.completed ? 'x' : ' '}] ${c.title}`)].filter(Boolean).join('\n\n'), tags: t.tags || [], excerpt: String(t.note || '').slice(0, 80) }); store.link(x.id, t.id, '來自'); return x; }); toast('寫成筆記了，待辦還留著', { undo: true, action: undefined }); go('#/notes/' + n.id); }
+// stay：整理時用，留在原地，原本那件收進垃圾桶
+export async function toNote(t, { stay } = {}) { const n = store.tx('待辦變成筆記', () => { const x = store.create('note', { title: t.title, markdown: [t.note, ...(t.checklist || []).map((c) => `- [${c.completed ? 'x' : ' '}] ${c.title}`)].filter(Boolean).join('\n\n'), tags: t.tags || [], excerpt: String(t.note || '').slice(0, 80) }); if (stay) store.remove([t.id]); else store.link(x.id, t.id, '來自'); return x; }); if (stay) { toast('存成筆記了', { undo: true, icon: 'note' }); return n; } toast('寫成筆記了，待辦還留著', { undo: true }); go('#/notes/' + n.id); }

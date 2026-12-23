@@ -74,9 +74,9 @@ export function Paper({ blocks }) {
   return html`<div class="nttp-zones">${part('cue', '重點與提問')}${part(null, '筆記')}${part('sum', '總結')}</div>`;
 }
 function Detail({ id, onUse, back, onEdit, onOpen }) {
-  const { data: t, loading: busy } = useAsync(() => templateOf(id), [id, store.get(id)?.updatedAt]), [vals, setVals] = useState({}), [wait, setWait] = useState(false);
+  const [got, bad] = useAsync(async () => ({ t: await templateOf(id) }), [id, store.get(id)?.updatedAt]), t = got?.t, [vals, setVals] = useState({}), [wait, setWait] = useState(false);
   const vars = useMemo(() => (t ? varsOf(t) : []), [t]), made = useMemo(() => t && fillIn(t, vals), [t, vals]);
-  if (busy && !t) return html`<div class="nttp-one"><${Skeleton} lines=${8} /></div>`;
+  if (!got && !bad) return html`<div class="nttp-one"><${Skeleton} lines=${8} /></div>`;
   if (!t) return html`<${Empty} small icon="stamp" title="這份模板不在了" action=${html`<${Btn} onClick=${back}>看其他模板</${Btn}>`} />`;
   const use = async () => { setWait(true); try { await onUse(made); } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setWait(false); } };
   const copy = () => { const n = addTemplate({ title: t.own ? t.title + '（另一份）' : t.title, desc: t.desc, icon: t.icon, ...(t.own ? { name: t.name, type: t.type, tags: t.tags, vars: t.vars, blocks: t.blocks } : rawOf(t)) }, '複製模板'); onEdit(n.id); };

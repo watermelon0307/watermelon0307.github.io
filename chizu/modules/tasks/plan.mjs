@@ -1,6 +1,6 @@
 // 今天怎麼排：1-3-5、今天很累時減量、過期的重新排。這裡只算出建議，按了才改，而且一步就能復原。
 import { store } from '../../core/store.mjs';
-import { openTasks, loadOn, wasDoneOn } from '../../core/agenda.mjs';
+import { tasksOn, loadOn, wasDoneOn } from '../../core/agenda.mjs';
 import { today, addDays, diffDays, daysOf, dateOf, fmtRelDay, toDate, ymd } from '../../core/time.mjs';
 import { nextOccurrence, taskAsEvent } from '../../cal/recur.mjs';
 import { live, isOpen, isWaiting, isLate, blockersOf, dayPatch, dayOf } from './logic.mjs';
@@ -27,7 +27,8 @@ export function slotsOf(date = today()) {
   const out = { big: [], mid: [], small: [] }; for (const t of live()) if (t.slot?.date === date && t.status !== 'cancelled') out[t.slot.size]?.push(t);
   for (const k in out) out[k].sort((a, b) => (a.slot.order || 0) - (b.slot.order || 0)); return out;
 }
-const slotPatch = (t, size, order, date) => ({ slot: { date, size, order }, ...(dayOf(t) !== date && t.due !== date && { ...dayPatch(t, date) }) });
+// 過期的不改期限：它本來就在今天的清單裡，改了就看不出已經晚了
+const slotPatch = (t, size, order, date) => ({ slot: { date, size, order }, ...(!isLate(t) && dayOf(t) !== date && t.due !== date && { ...dayPatch(t, date) }) });
 export const putSlot = (id, size, date = today(), order) => { const n = slotsOf(date)[size].filter((t) => t.id !== id); return store.tx('排進今天的 1-3-5', () => { const at = order ?? n.length; n.forEach((t, i) => store.update(t.id, { slot: { ...t.slot, order: i < at ? i : i + 1 } })); store.update(id, slotPatch(store.peek(id), size, at, date)); }); };
 export const dropSlot = (id) => store.update(id, { slot: null }, { label: '拿出 1-3-5' });
 export function suggest135(date = today()) {
@@ -53,7 +54,7 @@ export function spread(list, { from = addDays(today(), 1), days = 7, perDay = 3 
 }
 // 今天很累：只留必要的，其他換一天。→ [{ t, keep, why, to }]
 export function lightPlan(date = today()) {
-  const list = openTasks(date).filter((t) => !t.someday && !isWaiting(t)), must = (t) => (/藥/.test(t.title) ? '跟身體有關' : t.dueTime && t.due === date ? `約好 ${t.dueTime} 前` : (t.due && t.due <= date && ['critical', 'high'].includes(t.priority)) ? '今天到期，而且重要' : '');
+  const on = tasksOn(date), list = [...on.late, ...on.due, ...on.plan].filter((t) => !t.someday && !isWaiting(t)), must = (t) => (/藥/.test(t.title) ? '跟身體有關' : t.dueTime && t.due === date ? `約好 ${t.dueTime} 前` : (t.due && t.due <= date && ['critical', 'high'].includes(t.priority)) ? (t.due < date ? '過期了，而且重要' : '今天到期，而且重要') : '');
   const rows = list.map((t) => ({ t, why: must(t) })); if (rows.length && !rows.some((r) => r.why)) { const top = [...rows].sort((a, b) => scoreOf(b.t, date) - scoreOf(a.t, date) || (a.t.estimate || 30) - (b.t.estimate || 30))[0]; top.why = '只留這一件就好'; }
   const move = new Map(spread(rows.filter((r) => !r.why).map((r) => r.t), { perDay: 2 }).map((x) => [x.t.id, x])), all = new Map(spread(rows.map((r) => r.t), { perDay: 3 }).map((x) => [x.t.id, x]));
   return rows.map((r) => ({ ...r, keep: !!r.why, to: (move.get(r.t.id) || all.get(r.t.id)).to, repeat: !!r.t.repeat })).sort((a, b) => b.keep - a.keep);

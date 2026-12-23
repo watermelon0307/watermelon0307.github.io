@@ -3,6 +3,7 @@ import { html, useState, useRef, useLayoutEffect, useEffect, useId } from '../li
 import { cx, isPhone } from './hooks.mjs';
 import { Icon, IconBtn } from './base.mjs';
 import { menu } from './overlay.mjs';
+import { warmFind } from '../find.mjs';
 
 export const Toggle = ({ on, onChange, label, disabled, size }) => html`<button type="button" role="switch" class=${cx('cz-tg', on && 'is-on', size && 'sz-' + size)} aria-checked=${!!on} aria-label=${label} disabled=${disabled} onClick=${(e) => { e.stopPropagation(); onChange?.(!on); }}><i /></button>`;
 // 勾選。half：部分完成
@@ -22,7 +23,7 @@ export function Input({ value = '', onInput, onChange, onEnter, icon, clear, end
   const r = useRef(), ref = inputRef || r; useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), 60); }, []);
   return html`<span class=${cx('cz-in', p.disabled && 'is-off', c)}>${icon && html`<${Icon} n=${icon} />`}<input ref=${ref} value=${value} onInput=${(e) => onInput?.(e.target.value)} onChange=${(e) => onChange?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing && onEnter) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />${clear && value ? html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { onInput?.(''); ref.current?.focus(); }} />` : null}${end}</span>`;
 }
-export const Search = ({ placeholder = '搜尋', ...p }) => html`<${Input} type="search" enterkeyhint="search" icon="magnifying-glass" clear placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" ...${p} />`;
+export function Search({ placeholder = '搜尋', ...p }) { useEffect(() => { warmFind(); }, []); return html`<${Input} type="search" enterkeyhint="search" icon="magnifying-glass" clear placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" ...${p} />`; }
 // 自動長高的多行輸入
 export function Area({ value = '', onInput, onEnter, rows = 2, max = 320, class: c, areaRef, auto, ...p }) {
   const r = useRef(), ref = areaRef || r;

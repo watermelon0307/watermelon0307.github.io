@@ -9,7 +9,7 @@ import { HOWS, when } from './look.mjs';
 import { Mark, connectTo, PassFields, passReady, showCode, Switch, Oops } from './bits.mjs';
 
 const ORDER = ['gdrive', 'webdav', 'folder', 'dropbox', 'onedrive', 's3', 'github', 'obsidian'], rank = (s) => { const i = ORDER.indexOf(s.id); return i < 0 ? 99 : i; };
-const SAY = { gdrive: '每個人都有的那一個', webdav: 'NAS、Nextcloud、堅果雲', folder: '這台電腦、外接硬碟、iCloud 資料夾', dropbox: '應用程式資料夾', onedrive: '應用程式資料夾', s3: 'Cloudflare R2、MinIO', github: '私人的 repo，每次是一個 commit', obsidian: '只放筆記' };
+const SAY = { gdrive: '放在「芝芝」資料夾', webdav: 'NAS、Nextcloud、堅果雲', folder: '這台電腦、外接硬碟、iCloud 資料夾', dropbox: '應用程式資料夾', onedrive: '應用程式資料夾', s3: 'Cloudflare R2、MinIO', github: '私人的 repo，每次是一個 commit', obsidian: '只放筆記' };
 const services = () => serviceList().filter((s) => (s.can || []).includes('files') && !s.usable?.() && !(['folder', 'obsidian'].includes(s.id) && !canPickFolder())).sort((a, b) => rank(a) - rank(b));
 
 function Where({ pick }) {
@@ -39,7 +39,7 @@ function How({ connId, again }) {
     ${how === 'vault' && html`<${Switch} label="Obsidian 那邊改的也收進來" hint=${twoWay ? '兩邊改到同一則時，會讓你選' : '現在只從芝芝寫過去，那邊改過的不會蓋掉'} on=${twoWay} onChange=${setTwoWay} /><p class="sy-quiet">放在筆記庫裡的「芝芝」資料夾，其他檔案不會動。上鎖的筆記不會寫過去。</p>`}
     ${bad && html`<${Oops} e=${bad} />`}
     <${Btn} kind="primary" size="l" block busy=${busy} disabled=${taken} onClick=${start}>${taken ? '這種放法已經有了' : there.exists && how === 'sync' ? '加進來' : '開始備份'}</${Btn}>
-    ${need.length > 0 && !taken && html`<p class="sy-quiet sy-center">會打開這個連線的「${need.map((l) => ({ update: '修改', delete: '刪除' })[l]).join('」和「')}」權限：要寫入檔案，也要清掉自己放的舊檔。</p>`}</div>`;
+    ${need.length > 0 && !taken && html`<p class="sy-quiet sy-center">開始後會打開這個連線的「${need.map((l) => ({ update: '修改', delete: '刪除' })[l]).join('」和「')}」，用來寫入、清掉自己放的舊檔。</p>`}</div>`;
 }
 export default function Add({ query }) {
   const pane = usePane(), fromNew = query.new && connectionsFor({ can: 'files' }).filter((c) => c.service === query.new).sort((a, b) => ((a.createdAt || '') < (b.createdAt || '') ? 1 : -1))[0], [picked, set] = useState(query.conn || (fromNew && Date.now() - Date.parse(fromNew.createdAt) < 600000 ? fromNew.id : '')), ok = picked && connection(picked);

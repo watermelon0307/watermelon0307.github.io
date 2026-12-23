@@ -8,7 +8,7 @@ import { Page, Duo, Btn, IconBtn, Icon, Chip, Search, Note, Empty, useMore, useH
 import * as safe from './safe.mjs';
 import { KINDS, titleOf, subOf, haystack, mainField, toCopy, expiry } from './kinds.mjs';
 import { copyOut } from './clip.mjs';
-import { Avatar } from './parts.mjs';
+import { Avatar, tried } from './parts.mjs';
 import { Gate, paper } from './gate.mjs';
 import { Detail } from './detail.mjs';
 import { Editor } from './edit.mjs';
@@ -26,12 +26,12 @@ export function ItemRow({ it, on, href }) {
   const copy = () => { copyOut(toCopy(field, it.f[field.k]), field.label, { secret: field.secret }); safe.used(it.id); };
   return html`<li class=${cx('vt-i', on && 'is-on')}><a href=${href || `#/vault/${it.id}`} aria-current=${on ? 'true' : undefined}><${Avatar} it=${it} /><span><b>${titleOf(it)}</b>${(warn || sub) && html`<small class=${warn ? 'is-due' : ''}>${warn ? due.text : sub}</small>`}</span></a>${field && html`<${IconBtn} n="copy" label=${`複製${titleOf(it)}的${field.label}`} onClick=${copy} />`}</li>`;
 }
-// 上下鍵在清單裡移動
-const walk = (e) => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step) return; const all = [...e.currentTarget.querySelectorAll('input[type=search], .vt-i > a')], i = all.indexOf(document.activeElement); if (i < 0 || !all[i + step]) return; e.preventDefault(); all[i + step].focus(); };
+// 上下鍵在搜尋框和清單之間移動
+const walk = (e) => { const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step) return; const all = [...e.target.closest('.vt-side').querySelectorAll('input[type=search], .vt-i > a')], i = all.indexOf(document.activeElement); if (i < 0 || !all[i + step]) return; e.preventDefault(); all[i + step].focus(); };
 
 function Banner() {
   const d = safe.draft.value, pane = usePane(), title = d && (d.form.title || titleOf(d.form));
-  if (d && location.hash !== d.route) return html`<${Note} icon="pencil-line" action=${html`<${Btn} size="s" onClick=${() => pane.go(d.route)}>接著寫</${Btn}>`}>「${title}」還沒存。<button type="button" class="cz-link" onClick=${() => safe.purge([d.id])}>不要了</button></${Note}>`;
+  if (d && location.hash !== d.route) return html`<${Note} icon="pencil-line" action=${html`<${Btn} size="s" onClick=${() => pane.go(d.route)}>接著寫</${Btn}>`}>「${title}」還沒存。<button type="button" class="cz-link" onClick=${() => tried(() => safe.purge([d.id]))}>不要了</button></${Note}>`;
   if (safe.damaged.value) return html`<${Note} tone="bad" action=${html`<${Btn} size="s" onClick=${() => pane.go('#/vault/check')}>看看</${Btn}>`}>有 ${safe.damaged.value} 筆讀不出來</${Note}>`;
   if (!safe.facts.value.codeSeen) return html`<${Note} tone="warn" icon="key" action=${html`<${Btn} size="s" onClick=${() => pane.go('#/vault/settings')}>現在產生</${Btn}>`}>還沒有抄下復原碼</${Note}>`;
   return null;
@@ -46,7 +46,7 @@ function Side({ at, quiet }) {
   const more = () => [{ label: '產生密碼', icon: 'dices', run: () => openGenerator() }, { label: '檢查密碼', icon: 'shield-check', hint: check.bad ? `${check.bad} 組要注意` : undefined, run: () => pane.go('#/vault/check') }, { label: '證件夾', icon: 'id-card', run: () => pane.go('#/idcards') }, '-',
     { label: '排列方式', icon: 'arrow-up-narrow-wide', sub: [['name', '照名稱'], ['used', '最近用過的在前'], ['new', '最近加入的在前']].map(([v, label]) => ({ label, checked: sort === v, run: () => settings.set('vault.sort', v) })) }, { label: '匯入', icon: 'download', run: () => openImport() }, { label: '匯出', icon: 'upload', run: openExport }, '-',
     { label: '最近刪除', icon: 'trash-2', hint: safe.bin.value.length || undefined, run: () => pane.go('#/vault/trash') }, { label: '密碼箱設定', icon: 'settings', run: () => pane.go('#/vault/settings') }];
-  return html`<${Page} title="密碼箱" class=${cx('vt-side', !narrow && 'is-side')} more=${more} actions=${html`<${IconBtn} n="lock" label="上鎖" onClick=${() => safe.lock('', { tell: true })} /><${IconBtn} n="plus" label="新增" kind=${quiet ? 'plain' : 'primary'} onClick=${() => pane.go(`#/vault/new${kind ? '?type=' + kind : ''}`)} />`} tabs=${items.length > 0 && html`<${Search} value=${q} onInput=${setQ} inputRef=${box} placeholder="找名稱、帳號、標籤" onEnter=${() => list[0] && pane.go('#/vault/' + list[0].id)} />`}>
+  return html`<${Page} title="密碼箱" class=${cx('vt-side', !narrow && 'is-side')} more=${more} actions=${html`<${IconBtn} n="lock" label="上鎖" onClick=${() => safe.lock('', { tell: true })} /><${IconBtn} n="plus" label="新增" kind=${quiet ? 'plain' : 'primary'} onClick=${() => pane.go(`#/vault/new${kind ? '?type=' + kind : ''}`)} />`} tabs=${items.length > 0 && html`<${Search} value=${q} onInput=${setQ} inputRef=${box} onKeyDown=${walk} placeholder="找名稱、帳號、標籤" onEnter=${() => list[0] && pane.go('#/vault/' + list[0].id)} />`}>
     <div class="vt-sb" onKeyDown=${walk}><${Banner} />
       ${kinds.length > 1 && html`<div class="vt-kinds" role="group" aria-label="種類">${[['', '全部'], ...kinds.map((k) => [k, KINDS[k].short])].map(([k, label]) => html`<${Chip} key=${k} on=${kind === k} onClick=${() => setKind(k)}>${label}</${Chip}>`)}</div>`}
       ${narrow && !words.length && !kind && check.bad > 0 && html`<a class="vt-alert" href="#/vault/check"><${Icon} n="shield-alert" /><span>${check.bad} 組密碼要注意</span><${Icon} n="chevron-right" /></a>`}

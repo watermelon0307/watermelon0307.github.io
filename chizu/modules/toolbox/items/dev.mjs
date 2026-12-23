@@ -1,9 +1,9 @@
 // 時間戳、編碼、雜湊、UUID 與密碼。
 import { html, useState, useEffect, useMemo } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Seg, Input, Select, Slider, Stepper, Field, Check, useNow, pickFiles, toast, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Input, Select, Slider, Stepper, Field, useNow, pickFiles, toast, cx } from '../../../core/ui.mjs';
 import { localTz } from '../../../core/time.mjs';
 import { CITIES, cityOf } from '../../calc/cities.mjs';
-import { Two, Pane, Code, Values, CopyBtn, Bad, DropZone, useKept, copy, sizeText, openTool } from '../parts.mjs';
+import { Two, Pane, Code, Values, CopyBtn, Bad, DropZone, useKept, copy, sizeText, openTool, Tick } from '../parts.mjs';
 import { readTime, timeForms, agoText } from '../logic/time.mjs';
 import { CODECS, guessCodec, bytesToBase64 } from '../logic/encode.mjs';
 import { HASHES, hashOf, sameHash } from '../logic/hash.mjs';
@@ -49,10 +49,10 @@ export function Ids() {
   const made = useMemo(() => { try { const n = kind === 'password' ? Math.min(count, 20) : count; if (kind === 'number') return { list: numbers(Number(range.from) || 0, Number(range.to) || 0, n, range.unique) }; return { list: Array.from({ length: n }, () => (kind === 'uuid' ? (seven ? uuid7(Date.now()) : uuid4()) : kind === 'password' ? password(length, mix) : shortId(length))) }; } catch (e) { return { list: [], error: e.message }; } }, [kind, count, seven, length, mix, range, seed]);
   const bits = strength(length, mix), word = bits < 50 ? '太短，容易被猜到' : bits < 75 ? '一般網站夠用' : '很強';
   return html`<div class="tb-cron"><div class="tb-form"><${Seg} block label="要什麼" value=${kind} onChange=${setKind} options=${KINDS} />
-      ${kind === 'uuid' && html`<${Check} on=${seven} onChange=${setSeven} label="照時間排序（v7）" />`}
+      ${kind === 'uuid' && html`<${Tick} on=${seven} onChange=${setSeven} label="照時間排序（v7）" />`}
       ${(kind === 'password' || kind === 'short') && html`<${Field} label=${`長度 ${length}`}><${Slider} label="長度" min=${kind === 'password' ? 8 : 4} max=${kind === 'password' ? 48 : 32} value=${length} onChange=${setLength} /></${Field}>`}
-      ${kind === 'password' && html`<div class="tb-checks">${MIXES.map(([k, name]) => html`<${Check} key=${k} on=${mix.includes(k)} label=${name} onChange=${(on) => { const next = on ? [...mix, k] : mix.filter((x) => x !== k); if (next.length) setMix(next); }} />`)}</div><p class="tb-hint">${word}。不會出現 l、1、O、0 這種看不清楚的字。</p>`}
-      ${kind === 'number' && html`<div class="cz-form-2"><${Field} label="從"><${Input} inputmode="numeric" value=${String(range.from)} onInput=${(from) => setRange({ ...range, from })} /></${Field}><${Field} label="到"><${Input} inputmode="numeric" value=${String(range.to)} onInput=${(to) => setRange({ ...range, to })} /></${Field}></div><${Check} on=${range.unique} onChange=${(unique) => setRange({ ...range, unique })} label="不要重複" />`}
+      ${kind === 'password' && html`<div class="tb-checks">${MIXES.map(([k, name]) => html`<${Tick} key=${k} on=${mix.includes(k)} label=${name} onChange=${(on) => { const next = on ? [...mix, k] : mix.filter((x) => x !== k); if (next.length) setMix(next); }} />`)}</div><p class="tb-hint">${word}。不會出現 l、1、O、0 這種看不清楚的字。</p>`}
+      ${kind === 'number' && html`<div class="cz-form-2"><${Field} label="從"><${Input} inputmode="numeric" value=${String(range.from)} onInput=${(from) => setRange({ ...range, from })} /></${Field}><${Field} label="到"><${Input} inputmode="numeric" value=${String(range.to)} onInput=${(to) => setRange({ ...range, to })} /></${Field}></div><${Tick} on=${range.unique} onChange=${(unique) => setRange({ ...range, unique })} label="不要重複" />`}
       <${Field} label="幾個" row><${Stepper} label="幾個" value=${count} min=${1} max=${100} onChange=${setCount} /></${Field}></div>
     <section class="tb-cron-o"><header class="tb-gen"><${Btn} icon="rotate-cw" onClick=${() => again((n) => n + 1)}>換一批</${Btn}><${Btn} kind="plain" icon="copy" disabled=${!made.list.length} onClick=${() => copy(made.list.join('\n'))}>全部複製</${Btn}></header>${made.error ? html`<${Bad}>${made.error}</${Bad}>` : html`<ul class="tb-ids">${made.list.map((x, i) => html`<li key=${i + ':' + x}><button type="button" title="複製" onClick=${() => copy(String(x))}><code>${x}</code><${Icon} n="copy" /></button></li>`)}</ul>`}</section></div>`;
 }

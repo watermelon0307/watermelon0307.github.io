@@ -82,7 +82,8 @@ export function tasksIn(key, all = live()) {
   if (info.filter) return kept.filter((t) => matchFilter(t, info.filter.q, T));
   return roots(kept);
 }
-export const countOf = (key, all) => tasksIn(key, all).length;
+// 「今天」只數今天該做的；正在做、但期限還沒到的另外列一組，不算進數字
+export const countOf = (key, all) => { if (key !== 'today') return tasksIn(key, all).length; const t = tasksOn(today()); return [...t.late, ...t.due, ...t.plan].filter((x) => !x.someday).length; };
 
 // 做完的，一次算一筆（每天重複的待辦，每做一次都有一筆）
 export function doneEntries({ from, key = 'all', text } = {}) {
@@ -161,7 +162,10 @@ export function dayPatch(t, date) {
   return { start: t.due === date ? null : date, plannedAt: at, someday: false };
 }
 export const moveTo = (ids, date, label) => patchAll(ids, (t) => dayPatch(t, date), label || (date ? `改到${fmtRelDay(date)}` : '拿掉日期'));
-export const finish = (ids, on = true) => store.tx(on ? `完成${name(ids)}` : `取消完成${name(ids)}`, () => { for (const id of ids) setTaskDone(id, on); });
+export const finish = (ids, on = true) => store.tx(on ? `完成${name(ids)}` : `取消完成${name(ids)}`, () => { for (const id of ids) {
+  setTaskDone(id, on); const t = store.peek(id);
+  if (on && t?.repeat && t.steps?.length) store.update(id, { steps: t.steps.map((x) => ({ ...x, state: 'todo', at: null })) });   // 下一次從第一步開始
+} });
 export const dropTasks = (ids) => store.remove([...new Set(ids.flatMap((id) => [id, ...store.all('task').filter((t) => t.parentId === id).map((t) => t.id)]))], { label: `刪除${name(ids)}` });
 export const setPriority = (ids, priority) => patchAll(ids, { priority }, `重要性改成${PRI[priority]}`);
 export const addTags = (ids, tags) => patchAll(ids, (t) => ({ tags: [...new Set([...(t.tags || []), ...tags])] }), '加標籤');

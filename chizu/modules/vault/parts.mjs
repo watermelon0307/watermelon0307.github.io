@@ -15,6 +15,8 @@ export function Avatar({ it, size = 40 }) {
   return html`<span class=${cx('vt-av', 't-' + toneFor(it))} style=${{ '--sz': size + 'px' }} aria-hidden="true">${letter || html`<${Icon} n=${iconOf(it)} />`}</span>`;
 }
 
+// 按下去才發現剛好上鎖、空間滿了：說出原因，不要默默沒反應
+export const tried = (work) => Promise.resolve().then(work).catch((e) => { toast(e.message, { tone: 'bad' }); });
 // 內容會出現在裡面的小視窗都用這個開：上鎖時自己關掉，切到背景時跟著遮住
 export function openSheet(render, opts = {}) { const s = sheet(render, { ...opts, cls: cx('vt-sheet', opts.cls) }), off = onLock(() => s.close()); s.done.then(off); return s; }
 

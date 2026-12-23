@@ -46,27 +46,39 @@ export function edgeLook(e) {
   return out;
 }
 
-export function toDoc(d, { old = null } = {}) {
+// 文字寫法講得出來的形狀；講不出來的（雲、星星、文件…）留著原本的
+const PLAIN = new Set(['rect', 'round']), SAYABLE = new Set(['rect', 'round', 'pill', 'cylinder', 'ellipse', 'hexagon', 'parallelogram', 'diamond', 'trapezoid', 'subroutine']);
+/** old：原本的那一份（對得上的沿用）　avoid：畫布上別的東西已經用掉的 id */
+export function toDoc(d, { old = null, avoid = [] } = {}) {
   if (d.type === 'sequence') return sequenceDoc(d);
   if (d.type === 'mind') return mindDoc(d.root);
-  const was = new Map((old?.nodes || []).filter((n) => n.data?.key).map((n) => [n.data.key, n])), used = new Set([...(old?.nodes || []).map((n) => n.id)]), id = new Map(), nodes = [], edges = [];
+  const was = new Map((old?.nodes || []).filter((n) => n.data?.key).map((n) => [n.data.key, n])), used = new Set([...avoid, ...(old?.nodes || []).map((n) => n.id), ...(old?.edges || []).map((e) => e.id)]), id = new Map(), nodes = [], edges = [];
   let seq = 0;
-  const fresh = () => { let v; do v = 'd' + ++seq; while (used.has(v)); used.add(v); return v; };
+  const fresh = (head = 'd') => { let v; do v = head + ++seq; while (used.has(v)); used.add(v); return v; };
   const ident = (key) => { id.set(key, was.get(key)?.id || fresh()); return id.get(key); };
-  // 自己調過大小、改過顏色的留著；字變長了就用新的大小
-  const keep = (made, n) => { const o = was.get(n.id); if (!o) return made; const same = o.data.text === made.data.text && (o.data.shape || '') === (made.data.shape || ''); return { ...made, style: { ...made.style, ...(o.data.shape === made.data.shape ? o.style : {}) }, ...(same ? { w: o.w, h: o.h } : {}), locked: o.locked }; };
-  for (const g of d.groups) nodes.push({ id: ident(g.id), type: 'frame', x: 0, y: 0, w: 100, h: 100, data: { title: g.text, key: g.id }, style: was.get(g.id)?.style || { fill: 'surface-2', stroke: 'line' }, group: g.parent });
-  for (const n of d.nodes) { const made = keep(nodeDoc(n, d.type), n); nodes.push({ x: 0, y: 0, ...made, id: ident(n.id), data: { ...made.data, key: n.id }, group: n.group }); }
+  // 自己調過大小、改過顏色、連過資料的留著；字變長了就用新的大小。便利貼、資料卡這些不是形狀的，只有位置跟著排
+  const keep = (made, n) => {
+    const o = was.get(n.id); if (!o) return made;
+    if (o.type !== 'shape') return { ...o, data: o.type === 'sticky' || o.type === 'text' ? { ...o.data, text: made.data.text } : o.data };
+    const shape = PLAIN.has(made.data.shape) && !SAYABLE.has(o.data.shape) ? o.data.shape : made.data.shape, alike = o.data.shape === shape;
+    return { ...o, ...made, data: { ...o.data, ...made.data, shape }, style: { ...made.style, ...(alike ? o.style : {}) }, ...(alike && o.data.text === made.data.text ? { w: o.w, h: o.h } : {}) };
+  };
+  const spot = old?.nodes?.length ? { x: Math.min(...old.nodes.map((n) => n.x)), y: Math.min(...old.nodes.map((n) => n.y)) } : { x: 0, y: 0 };
+  for (const g of d.groups) nodes.push({ ...was.get(g.id), id: ident(g.id), type: 'frame', ...spot, w: 100, h: 100, data: { title: g.text, key: g.id }, style: was.get(g.id)?.style || { fill: 'surface-2', stroke: 'line' }, group: g.parent });
+  for (const n of d.nodes) { const made = keep(nodeDoc(n, d.type), n); nodes.push({ ...spot, ...made, id: ident(n.id), data: { ...made.data, key: n.id }, group: n.group }); }
   for (const n of nodes) { n.parentId = n.group ? id.get(n.group) || null : null; delete n.group; }
   const oldEdge = new Map((old?.edges || []).map((e) => [`${e.from.node}>${e.to.node}>${e.label || ''}`, e]));
   for (const e of d.edges) {
     if (!id.has(e.from) || !id.has(e.to)) continue;
-    const label = d.type === 'class' ? cardLabel(e) : e.text || '', o = oldEdge.get(`${id.get(e.from)}>${id.get(e.to)}>${label}`), eid = o?.id && !edges.some((x) => x.id === o.id) ? o.id : 'l' + fresh();
+    const label = d.type === 'class' ? cardLabel(e) : e.text || '', o = oldEdge.get(`${id.get(e.from)}>${id.get(e.to)}>${label}`), eid = o?.id && !edges.some((x) => x.id === o.id) ? o.id : fresh('l');
     edges.push({ id: eid, from: { node: id.get(e.from) }, to: { node: id.get(e.to) }, kind: o?.kind || (d.type === 'state' ? 'curve' : 'elbow'), label, color: o?.color || 'ink-3', ...edgeLook(e), ...(e.fromCard || e.toCard ? { card: [e.fromCard || '', e.toCard || ''], text: e.text || '' } : {}) });
   }
-  for (const n of d.nodes) if (n.shape === 'note' && n.of && id.has(n.of)) edges.push({ id: 'l' + fresh(), from: { node: id.get(n.of) }, to: { node: id.get(n.id) }, kind: 'straight', arrow: 'none', dash: 'dot', label: '', color: 'ink-3' });
+  for (const n of d.nodes) if (n.shape === 'note' && n.of && id.has(n.of)) edges.push({ id: fresh('l'), from: { node: id.get(n.of) }, to: { node: id.get(n.id) }, kind: 'straight', arrow: 'none', dash: 'dot', label: '', color: 'ink-3' });
   const doc = { nodes, edges }, at = arrange(doc, { dir: d.dir, type: d.type });
   for (const n of nodes) Object.assign(n, at.get(n.id));
+  // 打字的時候圖一直在長：讓第一個節點留在原地，眼睛才不會跟丟
+  const first = nodes.find((n) => n.type !== 'frame' && was.has(n.data.key)), o = first && was.get(first.data.key);
+  if (o) { const dx = o.x + o.w / 2 - first.x - first.w / 2, dy = o.y - first.y; for (const n of nodes) { n.x += dx; n.y += dy; } }
   return doc;
 }
 

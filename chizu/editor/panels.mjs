@@ -166,5 +166,5 @@ function MathForm({ value, fresh, close }) {
     <footer>${!fresh && html`<${IconBtn} n="trash-2" label="刪掉公式" onClick=${() => close('')} />`}<i></i><${Btn} size="s" kind="primary" disabled=${!v.trim()} onClick=${() => close(v.trim())}>完成</${Btn}></footer></div>`;
 }
 // 提示框左邊的圖示：換一種
-export const toneMenu = (s, el, b) => aside(s, menu(el, TONE_LIST.map((t) => ({ label: t.name, icon: t.icon, checked: b.tone === t.id && !b.icon, run: () => s.update(b.id, { tone: t.id, icon: undefined }, { label: '換提示樣式' }) })), { width: 200 }));
+export const toneMenu = (s, el, b) => aside(s, menu(el, [...TONE_LIST.map((t) => ({ label: t.name, icon: t.icon, checked: b.tone === t.id && !b.icon, run: () => s.update(b.id, { tone: t.id, icon: undefined }, { label: '換提示樣式' }) })), ...(blockType('callout')?.looks?.(b, s._api) || [])], { width: 200 }));
 export { toggleMark, spansOf };

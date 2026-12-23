@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useLayoutEffect, useMemo, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { titleOf, iconOf, kindInfo } from '../../core/registry.mjs';
+import { iconOf, kindInfo } from '../../core/registry.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { today, addDays, diffDays, toDate, timeOf, ymd, fmtDate, fmtRelDay, hm } from '../../core/time.mjs';
 import { Page, Seg, List, Row, Btn, IconBtn, Icon, Empty, Skeleton, Toggle, Select, Field, Note, sheet, prompt, confirm, toast, pickDate, useAsync, useMore, cx } from '../../core/ui.mjs';
@@ -12,9 +12,9 @@ import { activity, onDay, statesOn } from './past.mjs';
 import { Past, openHistory } from './drawer.mjs';
 import { Look } from './look.mjs';
 import { listPoints, makePoint, dropPoint, comparePoint, restorePoint, pointsSig } from './points.mjs';
-import { putBack } from '../trash/purge.mjs';
+import { putBack, kindName, nameOf } from '../trash/purge.mjs';
 
-const WD = ['日', '一', '二', '三', '四', '五', '六'], sizeText = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB'), nameOf = (o) => titleOf(o) || `沒有標題的${kindInfo(o.kind).name || '項目'}`;
+const WD = ['日', '一', '二', '三', '四', '五', '六'], sizeText = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1000)) + ' KB');
 
 // ---------- 日期軸 ----------
 // 可以左右拖，停在中間的就是選到的那一天；也可以點、用方向鍵
@@ -34,14 +34,14 @@ function Axis({ first, value, onPick, counts }) {
 // 一筆在那一天的樣子：改之前、改之後兩個時間點都看得到
 function OneDay({ o, day, close }) {
   const [s] = useAsync(() => flushKeep().then(() => statesOn(o.id, day)), [o.id, day]), [end, setEnd] = useState('before'); if (!s) return html`<${Skeleton} lines=${5} />`;
-  const pick = s[end], both = s.before.data && s.after.data, two = html`<${Seg} size="s" label="哪個時候" value=${end} options=${[{ v: 'before', label: '那天改之前' }, { v: 'after', label: '改完以後' }]} onChange=${setEnd} />`;
+  const pick = s[end], both = s.before.data && s.after.data, two = html`<${Seg} size="s" label="哪個時候" value=${end} options=${[{ v: 'before', label: '改之前' }, { v: 'after', label: '改之後' }]} onChange=${setEnd} />`;
   const use = both ? pick : s.after.data ? s.after : s.before;
   return html`<${Past} key=${end} id=${o.id} data=${use.data} at=${use.data?.updatedAt} exact=${use.exact} onDone=${close} extra=${both ? two : null} /><button type="button" class="hs-all" onClick=${() => { close(); openHistory(o.id); }}>看它的全部版本<${Icon} n="caret-right" size=${15} /></button>`;
 }
 const openOne = (o, day) => sheet(({ close }) => html`<${OneDay} o=${o} day=${day} close=${close} />`, { title: nameOf(o), sub: fmtDate(day), icon: iconOf(o), side: true, size: 'm' });
 const openGone = (o) => sheet(({ close }) => html`<div class="hs-past"><div class="hs-body"><${Look} o=${o} /></div><footer><${Btn} kind="primary" size="l" block icon="undo-2" onClick=${() => { putBack(o.id); close(); toast(`「${nameOf(o)}」放回來了`, { undo: true }); }}>放回來</${Btn}></footer></div>`, { title: nameOf(o), sub: `${fmtRelDay(ymd(new Date(o.deletedAt)))}刪掉的`, icon: iconOf(o), side: true, size: 'm' });
 // 一天裡同一種太多（匯入、一次加很多張卡）就收成一行，其他的才看得到
-function Many({ kind, list, row }) { const [open, set] = useState(false), [max, mark] = useMore(open ? list.length : 0, 40), k = kindInfo(kind); return html`<${Row} icon=${k.icon} title=${`${k.name} ${list.length} 筆`} onClick=${() => set(!open)} aria-expanded=${open} end=${html`<${Icon} n=${open ? 'caret-up' : 'caret-down'} size=${17} />`} />${open && list.slice(0, max).map(row)}${open && mark}`; }
+function Many({ kind, list, row }) { const [open, set] = useState(false), [max, mark] = useMore(open ? list.length : 0, 40), k = kindInfo(kind); return html`<${Row} icon=${k.icon} title=${`${kindName(kind)} ${list.length} 筆`} onClick=${() => set(!open)} aria-expanded=${open} end=${html`<${Icon} n=${open ? 'caret-up' : 'caret-down'} size=${17} />`} />${open && list.slice(0, max).map(row)}${open && mark}`; }
 function Part({ title, list, row }) {
   const [max, mark] = useMore(list.length, 40), by = new Map(); if (!list.length) return null; for (const o of list) by.set(o.kind, [...(by.get(o.kind) || []), o]);
   const many = by.size > 1 ? [...by].filter(([, l]) => l.length > 8) : [], few = list.filter((o) => !many.some(([k]) => k === o.kind));
@@ -52,7 +52,7 @@ function Day({ day, pick }) {
   const [ix] = useAsync(readIndex, [indexSig.value]), all = store.everything(), counts = useMemo(() => (ix ? activity(ix) : new Map()), [ix, all]), T = today(); useEffect(() => { flushKeep().catch(() => {}); }, []);
   if (!ix) return html`<${Skeleton} lines=${6} />`;
   const keep = Object.keys(ix.days).sort()[0] || T, base = addDays(T, -29), low = addDays(T, -179), first = keep < base ? (keep < low ? low : keep) : base, at = day > T ? T : day < first ? first : day, d = onDay(at, ix);
-  const row = (kind) => (o) => html`<${Row} key=${o.id} icon=${iconOf(o)} title=${nameOf(o)} sub=${kindInfo(o.kind).name} meta=${kind === 'edit' && ymd(new Date(o.updatedAt)) !== at ? '' : timeOf(kind === 'add' ? o.createdAt : kind === 'gone' ? o.deletedAt : o.updatedAt)} onClick=${() => (kind === 'gone' ? openGone(o) : openOne(o, at))} />`;
+  const row = (kind) => (o) => html`<${Row} key=${o.id} icon=${iconOf(o)} title=${nameOf(o)} sub=${kindName(o.kind)} meta=${kind === 'edit' && ymd(new Date(o.updatedAt)) !== at ? '' : timeOf(kind === 'add' ? o.createdAt : kind === 'gone' ? o.deletedAt : o.updatedAt)} onClick=${() => (kind === 'gone' ? openGone(o) : openOne(o, at))} />`;
   return html`<${Axis} first=${first} value=${at} onPick=${pick} counts=${counts} />
     <header class="hs-day"><h2>${fmtDate(at)}</h2><span>${at === T ? '今天' : `${diffDays(at, T)} 天前`}</span><${IconBtn} n="calendar" label="挑一天" onClick=${async (e) => { const v = await pickDate(e.currentTarget, at, { clear: false, min: first, max: T }); if (v) pick(v); }} />${at !== T && html`<${Btn} size="s" onClick=${() => pick(T)}>今天</${Btn}>`}</header>
     <${Part} key=${'e' + at} title="改過" list=${d.edit} row=${row('edit')} /><${Part} key=${'a' + at} title="新增" list=${d.add} row=${row('add')} /><${Part} key=${'g' + at} title="刪掉" list=${d.gone} row=${row('gone')} />

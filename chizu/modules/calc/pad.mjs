@@ -97,7 +97,7 @@ export default function Pad() {
   // 沒有點輸入框也能直接用鍵盤打
   const latest = useRef(typed); latest.current = typed;
   useEffect(() => {
-    const down = (e) => { if (inField(e.target) || e.target.closest?.('button,a,[role=dialog]') && !/^[\d.+\-*/%()^]$/.test(e.key) || document.querySelector('.cz-ov, dialog[open]')) return; if (/^[\d.+\-*/%()^]$|^(Enter|Backspace|=)$/.test(e.key)) latest.current(e); };
+    const down = (e) => { if (inField(e.target) || e.target.closest?.('button,a,[role=dialog]') && !/^[\d.+\-*/%()^]$/.test(e.key) || document.querySelector('.cz-over > *')) return; if (/^[\d.+\-*/%()^]$|^(Enter|Backspace|=)$/.test(e.key)) latest.current(e); };
     addEventListener('keydown', down); return () => removeEventListener('keydown', down);
   }, []);
   const spot = (e) => { caret.current = [e.target.selectionStart, e.target.selectionEnd]; };

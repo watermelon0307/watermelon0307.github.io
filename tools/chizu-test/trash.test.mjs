@@ -34,6 +34,16 @@ await withBrowser(async ({ open }) => {
     assert.deepEqual(left, { r: { n: 1, files: 1 }, have: [shared, inVersion, inSetting, inTrashOne], versions: 0 }); assert.equal(left.have.includes(only), false);
   });
 
+  await test('清掉沒有用到的附件：夾在卡片內文、執行紀錄、沒跑完的流程、草稿、還原點裡的都算有人用', async () => {
+    const r = await page.evaluate(async () => {
+      const { db } = await import('/chizu/core/db.mjs'), { store } = await import('/chizu/core/store.mjs'), { newId } = await import('/chizu/core/id.mjs'), at = new Date(Date.now() - 3 * 86400000).toISOString(), name = {}, file = async (n, when = at) => { const id = newId('blob'); name[id] = n; await db.write('blobs', [{ id, blob: new Blob([n]), name: n, mime: 'text/plain', size: n.length, at: when }]); return id; };
+      const pic = await file('卡片裡的圖'), voice = await file('卡片裡的聲音'), run = await file('執行紀錄'), step = await file('沒跑完的步驟'), draft = await file('草稿'), point = await file('還原點'); await file('沒人用'); await file('剛放進來', new Date().toISOString());
+      store.create('card', { front: `這是哪裡？![](${pic})`, back: `[sound:${voice}]` }); await db.write('runs', [{ id: 'run_t', flowId: 'f', at, steps: [{ out: { files: [{ id: run }] } }] }]); await db.kvSet('flow.out.test', { out: [{ id: step }] }); localStorage.setItem('chizu-draft-test', JSON.stringify({ files: [draft] }));
+      const n = store.create('note', { title: '有圖的', blocks: [{ id: 'b', type: 'image', props: { blobId: point } }] }); await (await import('/chizu/modules/history/points.mjs')).makePoint('留著'); store.update(n.id, { blocks: [] });
+      const left = await (await import('/chizu/modules/settings/space.mjs')).unusedFiles(); await db.write('runs', [], ['run_t']); await db.kvDel('flow.out.test'); localStorage.removeItem('chizu-draft-test'); return left.map((f) => name[f.id] || f.name);
+    }); assert.deepEqual(r.filter((n) => !/^\d\.txt$/.test(n)), ['沒人用']);
+  });
+
   await test('到期自動清；設成一直放著就不清', async () => {
     const list = [raw('old', 'note', '很久以前', 31), raw('new', 'note', '昨天', 1)], sweep = () => page.evaluate(() => import('/chizu/modules/trash/purge.mjs').then((m) => m.sweep())); await seed(list, 0); await sweep(); assert.deepEqual(await dead(), ['new', 'old']); await page.waitForFunction(() => /不會自動清掉/.test(document.querySelector('.tr-rule').innerText));
     await seed(list, 30); assert.deepEqual(await sweep(), { n: 1, files: 0 }); assert.deepEqual(await dead(), ['new']);

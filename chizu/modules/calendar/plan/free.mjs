@@ -20,6 +20,7 @@ export function free(args = {}) {
   const o = args.event ? occOf(args.event) : null; return sheet(({ close }) => html`<${Free} o=${o} date=${args.date} close=${close} />`, { title: o ? '重新安排' : '找空檔', sub: o ? `${titleOf(o.event)}・原本 ${sayStart(o.startAt)}` : undefined, size: 'm' }).done;
 }
 
+const why = (s) => (s.reasons.some((r) => /就是你想要的/.test(r)) ? '和原本同一個時刻' : s.reasons[0] || '這段時間是空的');
 // 每天一列：灰的是有事或休息，白的是空的
 export function Radar({ from, to, min = 30, list, onPick, now = nowISO(), limits }) {
   const w = workHours(), a = Math.floor(mins(w.start) / 60) * 60, b = Math.ceil(mins(w.end) / 60) * 60, all = b - a, gaps = freeGaps(list, scheduleOpts({ from, to, minMinutes: min, now, constraints: limits })), at = (t) => Math.max(0, Math.min(1, (mins(t) - a) / all)), end = (g) => (localTime(g.endAt) === '00:00' ? 1440 : mins(localTime(g.endAt)));
@@ -36,7 +37,7 @@ function Free({ o, date, close }) {
   const fromRadar = ({ date: d, start }) => { const startAt = zonedToISO(d, start, calTz()); use({ startAt, endAt: addMinutes(startAt, min) }); };
   return html`<div class="cm-panel"><div class="cm-three"><${Field} label="要多久"><${Select} label="要多久" value=${min} options=${[...new Set([...LONG, min])].sort((x, y) => x - y).map((v) => ({ v, label: fmtDuration(v) }))} onChange=${setMin} /></${Field}><${Field} label="哪幾天"><${Select} label="哪幾天" value=${span} options=${SPAN.map(([v, label]) => ({ v, label: v === 0 ? sayDay(from).split(' ')[0] : label }))} onChange=${setSpan} /></${Field}><${Field} label="什麼時段"><${Select} label="什麼時段" value=${part} options=${Object.entries(PART).map(([v, [label]]) => ({ v, label }))} onChange=${setPart} /></${Field}></div>
     ${span > 1 && html`<${Field} row label="週末也可以"><${Toggle} on=${week} label="週末也可以" onChange=${setWeek} /></${Field}>`}
-    <section class="cm-sec"><h4>${o ? '可以改到' : '最適合的時間'}</h4>${slots.length ? html`<div class="cm-pick">${slots.map((s, i) => html`<button type="button" key=${s.startAt} onClick=${() => use(s)}><b>${sayDay(localDay(s.startAt))}　${localTime(s.startAt)} – ${localTime(s.endAt)}</b><small>${i === 0 ? '優先建議・' : ''}${s.reasons[0] || ''}</small></button>`)}</div>` : html`<p class="cm-none">這段期間沒有 ${fmtDuration(min)} 的空檔。縮短一點，或多看幾天。</p>`}</section>
+    <section class="cm-sec"><h4>${o ? '可以改到' : '最適合的時間'}</h4>${slots.length ? html`<div class="cm-pick">${slots.map((s) => html`<button type="button" key=${s.startAt} onClick=${() => use(s)}><b>${sayDay(localDay(s.startAt))}<i>${localTime(s.startAt)} – ${localTime(s.endAt)}</i></b><small>${why(s)}</small></button>`)}</div>` : html`<p class="cm-none">這段期間沒有 ${fmtDuration(min)} 的空檔。縮短一點，或多看幾天。</p>`}</section>
     <section class="cm-sec"><h4>每天的空檔<small>白色是空的，點一下就能排</small></h4><${Radar} from=${from} to=${span > 13 ? addDays(from, 13) : to} min=${Math.min(min, 60)} list=${list} limits=${limits} onPick=${fromRadar} /></section></div>`;
 }
 

@@ -40,7 +40,7 @@ export function TaskRow({ t, done, out, fresh, list, group, kids, on, cur, picki
 export function MiniRow({ t, done = t.status === 'done', meta, big, onOpen, move, end, hideTick }) {
   const items = meta || L.metaOf(t).filter((m) => ['due', 'plan', 'who', 'est', 'block'].includes(m.k)).slice(0, 2);
   const more = (e) => taskMenu(e, t, { onOpen, move });
-  return html`<div class=${cx('tk-mini', big && 'is-' + big, done && 'is-done')} data-id=${t.id} onContextMenu=${(e) => { if (window.matchMedia('(pointer: coarse)').matches) return; e.preventDefault(); more(e); }}>${!hideTick && html`<${Tick} t=${t} on=${done} size=${big === 'big' ? '' : 's'} onChange=${(v) => check(t.id, v)} />`}<button type="button" class="tk-mini-x" onClick=${() => { if (!justDragged()) onOpen(t.id); }}><b>${t.title || '沒有標題'}</b><${Meta} items=${items} /></button>${end || html`<${IconBtn} n="dots-three" size="s" label=${`「${short(t.title)}」的選項`} class="tk-row-more" onClick=${more} />`}</div>`;
+  return html`<div class=${cx('tk-mini', big && 'is-' + big, done && 'is-done', hideTick && 'no-tick')} data-id=${t.id} onContextMenu=${(e) => { if (window.matchMedia('(pointer: coarse)').matches) return; e.preventDefault(); more(e); }}>${!hideTick && html`<${Tick} t=${t} on=${done} size=${big === 'big' ? '' : 's'} onChange=${(v) => check(t.id, v)} />`}<button type="button" class="tk-mini-x" onClick=${() => { if (!justDragged()) onOpen(t.id); }}><b>${t.title || '沒有標題'}</b><${Meta} items=${items} /></button>${end || html`<${IconBtn} n="dots-three" size="s" label=${`「${short(t.title)}」的選項`} class="tk-row-more" onClick=${more} />`}</div>`;
 }
 
 // ---------- 選單 ----------
@@ -84,7 +84,9 @@ function useLinger() {
 
 // sel：{ ids:Set, on } 選取狀態由上層管；cur 目前鍵盤停在哪一件
 export function TaskList({ list, text, onOpen, openId, cur, sel, onSel, fresh, showDone = true }) {
-  const box = useRef(), lg = useLinger(), groups = L.groupsOf(list, { text }), shown = lg.merge(groups), kids = L.kidsMap(), last = useRef(null);
+  const box = useRef(), lg = useLinger(), groups = L.groupsOf(list, { text }), kids = L.kidsMap(), last = useRef(null), flat = groups.flatMap((g) => g.items), [more, mark] = useMore(flat.length, 80), lim = Math.max(more, flat.findIndex((t) => t.id === cur) + 20);
+  // 幾百件時先畫前面的，捲到再補；數字仍然是整組的
+  let used = 0; const shown = lg.merge(groups).map((g) => { const rows = g.rows.slice(0, Math.max(0, lim - used)); used += g.rows.length; return { ...g, all: g.rows, rows }; }).filter((g) => g.rows.length);
   const check1 = (t, on, g) => { if (on) { const gi = groups.findIndex((x) => x.id === g.id), i = groups[gi]?.items.findIndex((x) => x.id === t.id) ?? 0; lg.hold(t.id, g, gi, i); } else lg.free(t.id); check(t.id, on); };
   const pick = (id, range) => { const flat = groups.flatMap((g) => g.items.map((t) => t.id)), s = new Set(sel.ids); if (range && last.current) { const [a, b] = [flat.indexOf(last.current), flat.indexOf(id)].sort((x, y) => x - y); flat.slice(Math.max(0, a), b + 1).forEach((x) => s.add(x)); } else if (s.has(id)) s.delete(id); else s.add(id); last.current = id; onSel(s); };
   useSort(box, { disabled: sel.on, skip: 'input,textarea,[data-nodrag]', onSort: ({ id, from, to, index }) => {
@@ -94,9 +96,9 @@ export function TaskList({ list, text, onOpen, openId, cur, sel, onSel, fresh, s
   } });
   useEffect(() => { if (cur) box.current?.querySelector(`[data-id="${cur}"]`)?.scrollIntoView({ block: 'nearest' }); }, [cur]);
   return html`<div class=${cx('tk-groups', sel.on && 'is-picking')} ref=${box}>${shown.map((g) => html`<section key=${g.id} class="tk-g">
-    ${g.title && !(list === 'today' && shown.length === 1 && g.id === 'today') && html`<header class=${g.tone ? 'is-' + g.tone : ''}><h2>${g.title}</h2><small>${g.note || g.rows.filter((r) => !r.done).length || ''}</small><span class="sp" />${g.id === 'late' && html`<${LateAct} items=${g.items} />`}</header>`}
+    ${g.title && !(list === 'today' && shown.length === 1 && g.id === 'today') && html`<header class=${g.tone ? 'is-' + g.tone : ''}><h2>${g.title}</h2><small>${g.note || g.all.filter((r) => !r.done).length || ''}</small><span class="sp" />${g.id === 'late' && html`<${LateAct} items=${g.items} />`}</header>`}
     <div class="tk-rows" data-list=${g.id}>${g.rows.map(({ t, done, out }) => html`<${TaskRow} key=${t.id} t=${t} done=${done} out=${out} fresh=${fresh?.includes(t.id)} list=${list} group=${g.id} kids=${kids.get(t.id) || []} on=${openId === t.id} cur=${cur === t.id} picking=${sel.on} picked=${sel.ids.has(t.id)} onOpen=${onOpen} onCheck=${(x, v) => check1(x, v, g)} onPick=${pick} onMenu=${(e, x) => taskMenu(e, x, { onOpen, onPick: (id) => pick(id) })} />`)}</div></section>`)}
-    ${showDone && html`<${DoneFold} list=${list} text=${text} hide=${lg.held} onOpen=${onOpen} />`}</div>`;
+    ${lim < flat.length ? mark : showDone && html`<${DoneFold} list=${list} text=${text} hide=${lg.held} onOpen=${onOpen} />`}</div>`;
 }
 const LateAct = ({ items }) => { const ids = items.map((t) => t.id); return html`<${Btn} kind="plain" size="s" onClick=${(e) => menu(e.currentTarget, [{ label: '都改到今天', icon: 'sun', run: () => { L.moveTo(ids, today(), '過期的改到今天'); toast(`${ids.length} 件改到今天`, { undo: true }); } }, { label: '分散到這幾天', icon: 'calendar-dots', run: () => import('./light.mjs').then((m) => m.openOverdue()) }, { label: '挑一天', icon: 'calendar-blank', run: () => askDay(e.target, ids) }])}>重新排</${Btn}>`; };
 

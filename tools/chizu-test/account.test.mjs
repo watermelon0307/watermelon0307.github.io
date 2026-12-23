@@ -44,7 +44,7 @@ test('餘溫帳號', { timeout: 120000 }, async (t) => {
       await page.reload(); await page.waitForSelector('html[data-ready]'); await page.waitForTimeout(1800); assert.equal(await page.locator('.cz-ask').count(), 0);
       const other = await run(() => new Promise((ok) => { const rq = window.__ywIdbRaw.open.call(indexedDB, 'chizu' + window.__ywIdbRaw.guest.db); rq.onsuccess = () => { const q = rq.result.transaction('objects').objectStore('objects').count(); q.onsuccess = () => { rq.result.close(); ok(q.result); }; }; })); assert.ok(other >= 3);
     });
-    await t.test('名字出現在側欄與帳號選單', async () => { assert.match(await foot(), /小起司/); await page.locator('.sh-me').click(); await page.locator('.cz-menu').waitFor(); assert.match(await page.locator('.cz-menu').innerText(), /小起司/); await page.keyboard.press('Escape'); });
+    await t.test('名字和虹幣餘額出現在帳號選單', async () => { assert.match(await foot(), /小起司/); await page.locator('.sh-me').click(); await page.locator('.cz-menu').waitFor(); assert.match(await page.locator('.cz-menu').innerText(), /小起司/); await page.locator('.cz-menu').getByText('虹幣 942').waitFor({ timeout: 4000 }); await page.keyboard.press('Escape'); });
 
     const ask = async (text) => { await run(() => import('/chizu/core/router.mjs').then((m) => m.go('#/chat'))); const box = page.locator('.sh-pane textarea, .sh-pane [contenteditable=true]').last(); await box.waitFor(); await box.click(); await page.keyboard.insertText(text); await page.keyboard.press('Enter'); };
     await t.test('和官方芝芝 AI 說話：看得到回覆，虹幣照最後實際扣的更新，也記進用量', async () => {

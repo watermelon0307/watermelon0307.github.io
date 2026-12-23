@@ -1,7 +1,7 @@
 // 我與帳號：芝芝怎麼稱呼你、頭像，還有餘溫帳號現在的狀態。沒登入也什麼都能用。
 import { html, useAsync } from './use.mjs';
 import { settings } from '../../core/settings.mjs';
-import { me, coins, quota, api, openWarmth } from '../../core/account.mjs';
+import { me, quota, readCoins, openWarmth } from '../../core/account.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { usedIn } from '../../ai/limits.mjs';
 import { online } from '../../shell/state.mjs';
@@ -26,15 +26,14 @@ function Me() {
     <div data-set="about"><${Field} label="讓芝芝認識你" hint="和芝芝說話時，會跟問題一起給 AI 看。"><${Area} rows=${3} maxlength=${1500} value=${settings.get('ai.about', '')} onInput=${(v) => settings.set('ai.about', v.trim() ? v : undefined)} placeholder="例如：我在做一款獨立遊戲，平日晚上才有空，喜歡簡短的回答。" aria-label="讓芝芝認識你" /></${Field}></div>`;
 }
 
-const readCoins = async () => { const r = await api('/wallet'); if (!r.ok) return null; const j = await r.json(); if (Number.isFinite(j.coins)) coins.value = j.coins; return j.coins; };
 const num = (n) => Number(n || 0).toLocaleString('en-US');
 function SignedIn() {
-  const u = me.value, net = online.value, [d, , again, busy] = useAsync(async () => { if (!net) return null; const [q, c] = await Promise.allSettled([quota(), readCoins()]); return { q: q.value || null, c: c.value ?? null, bad: q.status === 'rejected' && c.status === 'rejected' }; }, [u.id, net]);
+  const u = me.value, net = online.value, [d, , again, busy] = useAsync(async () => { if (!net) return null; const [q, c] = await Promise.allSettled([quota(), readCoins()]); const v = { q: q.value || null, c: c.value ?? null }; return { ...v, bad: (!v.q ? 1 : 0) + (v.c == null ? 1 : 0) }; }, [u.id, net]);
   const q = d?.q, used = (q?.used?.chat || 0) + (q?.used?.adv || 0), max = q?.limits?.chat || 0, wait = busy && !d ? '讀取中' : !net ? '離線' : '讀不到';
   return html`<${Line} id="warmth" title=${u.name || '餘溫帳號'} sub=${q?.name ? `已登入・${q.name}` : '已登入'}><${Btn} size="s" onClick=${() => openWarmth('Account.dc.html')}>帳號</${Btn}></${Line}>
     <${Line} id="coins" title="虹幣">${d?.c != null ? html`<b>${num(d.c)}</b>` : html`<em>${wait}</em>`}</${Line}>
     <div class="st-line" data-set="usage"><div class="st-t"><b>今天的對話</b>${max ? html`<div class="st-meter" role="img" aria-label=${`用了 ${used} 次，共 ${max} 次`}><i style=${{ width: Math.min(100, (used / max) * 100) + '%' }} /></div>` : ''}</div><div class="st-c">${q ? html`<b>${num(used)}</b><i>/ ${num(max)} 次</i>` : html`<em>${wait}</em>`}</div></div>
-    ${d?.bad && net && html`<${Line} title="現在讀不到餘溫的資料" sub="可能是服務在忙，本機的東西都不受影響。" bad><${Btn} size="s" busy=${busy} onClick=${again}>再試一次</${Btn}></${Line}>`}`;
+    ${!!d?.bad && net && html`<${Line} title=${d.bad > 1 ? '現在讀不到餘溫的資料' : '有一部分現在讀不到'} sub="可能是服務在忙，本機的東西都不受影響。" bad><${Btn} size="s" busy=${busy} onClick=${again}>再試一次</${Btn}></${Line}>`}`;
 }
 export default function Account() {
   const day = usedIn('day'), signed = me.value.signedIn;

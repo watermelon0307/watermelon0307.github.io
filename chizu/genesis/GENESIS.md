@@ -91,7 +91,7 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
 ### 節點
 ```js
 { id, type:'button', name:'圖層名稱',
-  props:{ text:'新增作品', icon:'plus' },                // 每一種元件有自己的，見第 5 節；文字都可以放 {{…}}
+  props:{ text:'新增作品', icon:'plus' },                // 每一種元件有自己的，用 guide({ part:'components' }) 看；文字都可以放 {{…}}
   data:{ table:'movies', filter:{ status:'{{vars.tab}}' }, search:'{{vars.q}}', sort:[{ field:'score', dir:'desc' }], limit:50 },
   bind:'vars.q',                                        // 輸入類：值放在哪。vars.x｜form.x（在表單、對話框裡）｜item.欄位（清單的這一筆）｜record.欄位（這一頁講的那一筆）
   show:'{{movies.count > 0}}',                          // 顯示條件；也可以用 { op:'and', rules:[{ left:'{{vars.tab}}', op:'eq', right:'全部' }] }
@@ -105,7 +105,7 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
 
 ### data 資料從哪來
 - `filter`：`{ 欄位: 值 }`（全部要符合；值可以是 `{ gte:4 }`、`['想看','觀看中']`），或 views/ 的 `{ op:'and'|'or', rules:[{ field, op, value }] }`。**值算出來是空的，那一條就不算數**，所以「全部」就把變數設成空字串。
-- `sort`、`limit`、`search`（全欄位搜尋）。`list:'{{…}}'` 直接給一份清單。
+- `sort`（欄位代號；`createdAt`、`updatedAt` 是加入、修改的時間）、`limit`、`search`（全欄位搜尋）。`list:'{{…}}'` 直接給一份清單。
 - 統計：`calc:'count'|'sum'|'avg'|'min'|'max'|'median'|'unique'|'percent'`＋`field`；圖表再加 `group:'欄位'`（日期欄加 `bucket:'day'|'week'|'month'|'year'`）。
 
 ### {{…}} 變數與算式
@@ -123,7 +123,7 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
 處理：`count first last join limit sort unique sum date time text number default json upper lower trim reverse list`。日期 `{{item.day | date:"M月D日"}}`。算式的函式見 `calc/formula.mjs`（`if`、`round`、`days`…）。
 
 ### 步驟（事件與動作的內容）
-一個一個照順序做；`if` 可以加在任何一步上（不成立就跳過），`as` 把結果存成名字給後面用。詳細欄位見第 6 節。
+一個一個照順序做；`if` 可以加在任何一步上（不成立就跳過），`as` 把結果存成名字給後面用。每一種步驟的欄位用 `guide({ part:'steps' })` 看。
 ```js
 [ { do:'check', rules:[{ left:'{{form.title}}', op:'filled', message:'先寫片名' }] },
   { do:'create', table:'movies', values:{ title:'{{form.title}}', status:'{{form.status}}' }, as:'made' },

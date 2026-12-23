@@ -45,4 +45,3 @@ export function Kiosk({ k }) {
     <${IconBtn} n="lock" label="離開資訊站" size="s" class="fz-kiosk-x" onClick=${() => setLeaving(true)} />
     ${idle !== null && !leaving && html`<div class="fz-leave" role="alertdialog" aria-label="還在嗎"><div class="fz-still"><h3>還在嗎？</h3><p>${idle} 秒後會清掉，回到開頭。</p><${Btn} kind="primary" onClick=${() => { last.current = Date.now(); setIdle(null); }}>我還在填</${Btn}></div></div>`}${leaving && html`<${Leave} k=${k} close=${() => setLeaving(false)} />`}</div>`;
 }
-export { Icon, cx };

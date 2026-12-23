@@ -12,7 +12,7 @@ export const renameDevice = () => sheet(({ close }) => html`<${Rename} close=${c
 
 function One({ p }) {
   const run = running.value[p.id], s = stateOfPlace(p, run), how = p.how === 'sync' ? (p.sealed ? '有加密' : '') : HOWS[p.how].name;
-  return html`<a class=${cx('sy-place', 't-' + s.tone)} href=${'#/sync/place/' + p.id}><${PlaceMark} p=${p} /><span class="sy-place-t"><b>${nameOf(p)}</b><small class="sy-state"><${Icon} n=${s.icon} />${s.text}</small></span><span class="sy-place-f"><span>${[facts(p), how].filter(Boolean).join('・') || '\u00a0'}</span><span>${s.next}</span></span><${Icon} n="caret-right" class="sy-go" /></a>`;
+  return html`<a class=${cx('sy-place', 't-' + s.tone)} href=${'#/sync/place/' + p.id}><${PlaceMark} p=${p} /><span class="sy-place-t"><b>${nameOf(p)}</b><small class="sy-state"><${Icon} n=${s.icon} />${s.text}</small></span><span class="sy-place-f"><span>${facts(p) || '\u00a0'}${how && html`<i>${facts(p) ? '・' : ''}${how}</i>`}</span><span>${s.next}</span></span><${Icon} n="caret-right" class="sy-go" /></a>`;
 }
 function Space() {
   const [e] = useAsync(() => db.estimate(), []); if (!e?.quota) return html`<${Row} icon="hard-drive" title="這台的空間" sub=${e ? `用了 ${sizeText(e.used || 0)}` : '計算中'} href="#/settings/data" />`;

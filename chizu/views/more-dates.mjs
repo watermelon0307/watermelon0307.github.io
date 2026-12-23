@@ -2,6 +2,7 @@
 import { addDays, dateOf, timeOf, hasTime, atISO, diffDays } from '../core/time.mjs';
 import { isReadonly } from './fields.mjs';
 
+export const isDue = (f) => !!f && (!!f.due || (f.type === 'date' && /期限|截止|到期|due|deadline/i.test(f.name)));
 const earlier = (a, b) => (a < b ? a : b), later = (a, b) => (a > b ? a : b);
 
 /**
@@ -12,7 +13,7 @@ export function dateFields(source, view) {
   const a = source.field(view.date) || null, range = a?.type === 'daterange';
   const b = !range && view.end && view.end !== view.date ? source.field(view.end) || null : null;
   const free = (f) => !!f && !isReadonly(f) && !source.readonly;
-  return { a, b, range, main: b?.due && free(b) ? b : a, canMove: free(a) || free(b), canStretch: range ? free(a) : free(a) && free(b) };
+  return { a, b, range, main: isDue(b) && free(b) ? b : a, canMove: free(a) || free(b), canStretch: range ? free(a) : free(a) && free(b) };
 }
 
 /** { start, end, time, endTime, from, to }：start、end 是日期；沒有日期回 null。只填一邊就當成那一天。 */

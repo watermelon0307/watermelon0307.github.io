@@ -70,7 +70,8 @@ function useMove(box) {
 }
 
 export default function FloatBody() {
-  const w = useWatch(), small = settings.get('flow.float.small', false), box = useRef(), m = useMove(box), setSmall = (v) => settings.set('flow.float.small', v), [, paint] = useState(0);
+  // 在編輯器裡先收成一小顆，才不會蓋住右邊的設定；按一下照樣能展開
+  const w = useWatch(), editing = route.value.id === 'flow' && route.value.path[0] === 'edit', [big, setBig] = useState(false), small = settings.get('flow.float.small', false) || (editing && !big), box = useRef(), m = useMove(box), setSmall = (v) => { setBig(!v); if (!editing || !v) settings.set('flow.float.small', v); }, [, paint] = useState(0);
   useEffect(() => { paint((n) => n + 1); }, [small]);                               // 大小變了，重新算一次會不會超出畫面
   const here = route.value.id === 'flow' && ['', 'run', 'runs', 'quick', 'doctor'].includes(route.value.path[0] || '');
   useOnScreen(pinned.value || here || small ? [] : [...w.going, ...w.done].map((r) => r.id));

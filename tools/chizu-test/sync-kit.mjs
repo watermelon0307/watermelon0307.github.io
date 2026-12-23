@@ -65,3 +65,15 @@ export const para = (id, content) => ({ id, type: 'paragraph', content });
 
 /** 附件的編號要是真的樣子：blob_ 加 26 個字 */
 export const pic = (s) => 'blob_' + String(s).toUpperCase().padStart(26, '0');
+
+// ── 瀏覽器測試共用 ──
+export const see = (page, words, ms = 20000) => page.waitForFunction((w) => document.body.innerText.includes(w), words, { timeout: ms }).catch(async () => { throw new Error(`沒有看到「${words}」：${(await page.evaluate(() => document.querySelector('.sy')?.innerText || document.body.innerText)).slice(0, 700)}`); });
+export const go = (page, hash) => page.evaluate((h) => import('/chizu/core/router.mjs').then((m) => m.go(h)), hash);
+export const press = (page, words) => page.locator('button, a').filter({ hasText: words }).filter({ visible: true }).first().click();
+export const run = (page, fn, arg) => page.evaluate(`import('/chizu/core/store.mjs').then(({ store }) => (${fn})(store, ${JSON.stringify(arg ?? null)}))`);
+export const device = async (open, dav, size, name) => {
+  const page = await open({ size, path: '/chizu/#/sync', permissions: ['clipboard-read', 'clipboard-write'] }); await page.waitForSelector('.sy-now'); page.name = name;
+  page.conn = await page.evaluate(([url, n]) => Promise.all([import('/chizu/connect/index.mjs'), import('/chizu/sync/index.mjs')]).then(async ([c, s]) => { s.setDeviceName(n); return (await c.addConnection('webdav', { name: 'NAS', config: { kind: 'other', url: url + '/dav', user: 'a', folder: '芝芝' }, secrets: { password: 'b' } })).id; }), [dav.url, name]); return page;
+};
+// WebDAV 問「有沒有這個檔」本來就會回 404；讀碼器在別的模組，還沒有的時候會退回用貼的
+export const mine = (page) => page.errors.filter((e) => !/status of (?:404|405|409|412)|ERR_INTERNET_DISCONNECTED|net::ERR_FAILED|ocr\/codes\.mjs/.test(e));

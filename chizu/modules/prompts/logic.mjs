@@ -1,6 +1,7 @@
 // 提示詞庫的資料邏輯：空格、分類、匯入匯出、存檔與版本。
 //   prompt = { title, desc, body, cat 分類代號, tags:[], fav, neg 不要出現的（圖像、影片）, params 參數, covers:[圖片], persona 送給哪位助手, from 從哪裡匯入, uses, usedAt }
 //   空格寫成 {{主題}}；{{語氣|輕鬆、正式}} 會變成可以選的，{{字數|300}} 會先填 300；{{今天}} 這類由 App 自動換好。
+import { foldText, wordsOf } from '../../core/find.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, nowISO } from '../../core/time.mjs';
@@ -54,10 +55,10 @@ export const used = (id) => { const o = store.peek(id); if (o) store.update(id, 
 // ---------- 找 ----------
 export const byRecent = (a, b) => ((b.usedAt || b.updatedAt || '') > (a.usedAt || a.updatedAt || '') ? 1 : -1);
 export function search(q, { cat, limit = 50 } = {}) {
-  const t = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return store.all('prompt').filter((p) => !cat || (cat === 'fav' ? p.fav : p.cat === cat)).map((p) => { const head = [p.title, catOf(p.cat).name, ...(p.tags || [])].join(' ').toLowerCase(), all = [head, p.desc, p.body].join(' ').toLowerCase(); return { p, n: t.every((w) => all.includes(w)) ? 1 + t.filter((w) => head.includes(w)).length : 0 }; }).filter((x) => x.n).sort((a, b) => b.n - a.n || byRecent(a.p, b.p)).slice(0, limit).map((x) => x.p);
+  const t = wordsOf(q);
+  return store.all('prompt').filter((p) => !cat || (cat === 'fav' ? p.fav : p.cat === cat)).map((p) => { const head = foldText([p.title, catOf(p.cat).name, ...(p.tags || [])].join(' ')), all = head + ' ' + foldText([p.desc, p.body].join(' ')); return { p, n: t.every((w) => all.includes(w)) ? 1 + t.filter((w) => head.includes(w)).length : 0 }; }).filter((x) => x.n).sort((a, b) => b.n - a.n || byRecent(a.p, b.p)).slice(0, limit).map((x) => x.p);
 }
-export const findPrompt = (key) => { const o = store.peek(key); if (o?.kind === 'prompt' && !o.deletedAt) return o; const t = String(key || '').replace(/[「」『』"]/g, '').trim().toLowerCase(); return store.all('prompt').find((p) => p.title.toLowerCase() === t) || search(t)[0] || null; };
+export const findPrompt = (key) => { const o = store.peek(key); if (o?.kind === 'prompt' && !o.deletedAt) return o; const t = String(key || '').replace(/[「」『』"]/g, '').trim(), k = foldText(t); return store.all('prompt').find((p) => foldText(p.title) === k) || search(t)[0] || null; };
 
 // ---------- 匯入 ----------
 const guess = (text) => (/--ar|--v \d|cinematic|photorealistic|8k|bokeh|構圖|畫面|插畫|海報/i.test(text) ? 'image' : /運鏡|鏡頭|分鏡|shot|camera pan|video/i.test(text) ? 'video' : /```|function|程式|程式碼|bug|SQL|regex/i.test(text) ? 'code' : /^(你是|You are|Act as|扮演)/im.test(text) ? 'model' : 'other');

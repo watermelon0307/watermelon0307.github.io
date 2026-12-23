@@ -15,7 +15,7 @@ const bytesIn = (m, k) => (k === 'objects' ? m.objects : m[k].bytes);
 function Room({ m }) {
   if (!m) return html`<div class="st-room" data-set="space"><${Skeleton} lines=${3} /></div>`;
   const list = PARTS.map(([k, name, c]) => ({ k, name, c, n: bytesIn(m, k) })).filter((x) => x.n > 0), sum = list.reduce((n, x) => n + x.n, 0);
-  return html`<div class="st-room" data-set="space"><b>${sizeText(sum)}</b><p>${m.quota ? `這個瀏覽器最多讓芝芝用大約 ${sizeText(m.quota)}。` : '這個瀏覽器不告訴我們上限是多少。'}${m.used > sum * 1.5 + 5e6 ? `另外有 ${sizeText(m.used - sum)} 是離線要用的程式和字體。` : ''}</p>
+  return html`<div class="st-room" data-set="space"><b>${sizeText(sum).split(' ')[0]}<i>${sizeText(sum).split(' ')[1]}</i></b><p>${m.quota ? `這個瀏覽器最多讓芝芝用大約 ${sizeText(m.quota)}。` : '這個瀏覽器不告訴我們上限是多少。'}${m.used > sum * 1.5 + 5e6 ? `另外有 ${sizeText(m.used - sum)} 是離線要用的程式和字體。` : ''}</p>
     ${sum > 0 && html`<div class="st-stack" role="img" aria-label=${list.map((x) => `${x.name} ${sizeText(x.n)}`).join('、')}>${list.map((x) => html`<i key=${x.k} style=${{ '--c': x.c, flex: `${x.n} 1 0` }} />`)}</div><div class="st-legend">${list.map((x) => html`<span key=${x.k}><i style=${{ '--c': x.c }} />${x.name}<em>${sizeText(x.n)}</em></span>`)}</div>`}</div>`;
 }
 const showKinds = (m) => sheet(() => html`<${List}>${m.kinds.map((k) => html`<${Row} key=${k.kind} icon=${k.icon} title=${k.name} sub=${k.dead ? `${k.n} 筆，垃圾桶裡還有 ${k.dead} 筆` : `${k.n} 筆`} meta=${sizeText(k.bytes)} />`)}</${List}>`, { title: '各種資料各多少', size: 's' });

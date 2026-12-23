@@ -16,7 +16,7 @@ function Item({ c, g, value, set }) {
   const o = g.o, gone = c.path === 'deletedAt';
   if (gone) { const who = c.a.value ? c.a : c.b; return html`<section class="sy-vs"><h2>要不要留</h2><div class="sy-sides" role="radiogroup" aria-label="要不要留"><${Side} c=${c} g=${g} side=${who === c.a ? 'b' : 'a'} on=${value === 'b'} pick=${() => set('b')}>留著，修改也都在</${Side}><${Side} c=${c} g=${g} side=${who === c.a ? 'a' : 'b'} on=${value === 'a'} pick=${() => set('a')}>移到垃圾桶</${Side}></div></section>`; }
   const label = labelOf(o || c, c.path), parts = hunksOf(c);
-  return html`<section class="sy-vs"><h2>${label}</h2>${parts.map((h, i) => html`<div key=${i} class="sy-sides" role=${c.both ? 'group' : 'radiogroup'} aria-label=${label}>${['a', 'b'].map((s) => html`<${Side} key=${s} c=${c} g=${g} side=${s} on=${value === s || value === 'both'} pick=${() => set(s)}>${c.both ? pieceOf(h[s]) : textOf(o || c, c.path, h[s])}</${Side}>`)}</div>`)}${c.both && html`<button type="button" class=${cx('sy-side sy-side-all', value === 'both' && 'is-on')} role="radio" aria-checked=${value === 'both'} onClick=${() => set('both')}><span class="sy-side-h"><i />兩段都留著</span></button>`}</section>`;
+  return html`<section class="sy-vs"><h2>${label}</h2>${parts.map((h, i) => html`<div key=${i} class="sy-sides" role="radiogroup" aria-label=${label}>${['a', 'b'].map((s) => html`<${Side} key=${s} c=${c} g=${g} side=${s} on=${value === s} pick=${() => set(s)}>${c.both ? pieceOf(h[s]) : textOf(o || c, c.path, h[s])}</${Side}>`)}</div>`)}${c.both && html`<button type="button" class=${cx('sy-side sy-side-all', value === 'both' && 'is-on')} role="radio" aria-checked=${value === 'both'} onClick=${() => set('both')}><span class="sy-side-h"><i />兩段都留著</span></button>`}</section>`;
 }
 function One({ id }) {
   const pane = usePane(), g = groupOf(id), rest = groups().filter((x) => x.id !== id), [picks, setPicks] = useState({}); useEffect(() => { setPicks({}); }, [id]);
@@ -25,7 +25,7 @@ function One({ id }) {
   const done = () => { const step = settle(id, Object.fromEntries(g.items.map((c) => [c.id, now(c)]))); toast(rest.length ? `決定好了，還有 ${rest.length} 則` : '都決定好了', { undo: step }); next(); };
   const both = () => { const r = keepBoth(id); toast(`另一份叫「${r.copy.title}」`, { undo: r.undo }); next(); };
   return html`<${Page} title=${g.title} note=${word(g)} class="sy sy-mid" back=${() => pane.go(groups().length > 1 ? '#/sync/conflicts' : '#/sync')} more=${g.o && [{ label: '打開來看', icon: 'arrow-square-out', run: () => pane.go(routeOf(g.o)) }]} foot=${html`<div class="sy-foot">${split && html`<${Btn} size="l" onClick=${both}>兩份都留</${Btn}>`}<${Btn} kind="primary" size="l" onClick=${done}>就這樣</${Btn}></div>`}>
-    <div class="sy-vs-top"><p>${g.names[0]}和${g.names[1]}改到同一處。${text ? '撞在一起的那幾段，現在兩段都在內容裡。' : '選要留哪一邊的。'}</p>${g.items.length > 1 && html`<div>${['a', 'b'].map((s, i) => html`<${Btn} key=${s} size="s" onClick=${() => all(s)}>都用${g.names[i]}的</${Btn}>`)}</div>`}</div>
+    <div class="sy-vs-top"><p>「${g.names[0]}」和「${g.names[1]}」改到同一處。${text ? '撞在一起的那幾段，現在兩段都在內容裡。' : '選要留哪一邊的。'}</p>${g.items.length > 1 && html`<div>${['a', 'b'].map((s, i) => html`<${Btn} key=${s} size="s" onClick=${() => all(s)}>都用「${g.names[i]}」的</${Btn}>`)}</div>`}</div>
     ${g.items.map((c) => html`<${Item} key=${c.id} c=${c} g=${g} value=${now(c)} set=${(v) => setPicks((x) => ({ ...x, [c.id]: v }))} />`)}</${Page}>`;
 }
 export default function Conflicts({ path }) {

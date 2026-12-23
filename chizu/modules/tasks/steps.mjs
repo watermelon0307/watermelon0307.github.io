@@ -101,5 +101,11 @@ export const replaceStep = (id, stepId, titles) => change(id, (l) => l.flatMap((
 export const editStep = (id, stepId, patch) => change(id, (l) => l.map((s) => (s.id === stepId ? { ...s, ...patch } : s)), '改步驟');
 export const dropStep = (id, stepId) => change(id, (l) => l.filter((s) => s.id !== stepId), '刪掉一步');
 export const retrySkipped = (id) => change(id, (l) => l.map((s) => (s.state === 'skip' ? { ...s, state: 'todo' } : s)), '回頭做跳過的');
-// 一步還是太大：切成更小的三個動作
-export function smaller(s) { const o = s.title.replace(/[，,].*$/, ''); return [{ title: `只準備「${o}」要用到的東西`, minutes: 1 }, { title: `做「${o}」的前兩分鐘就好`, minutes: 2 }, { title: '看看還差多少，補上', minutes: 3 }]; }
+// 一步還是太大：照這一步在做什麼，換成更小的三個動作
+const SMALL = [
+  [/寫|列|記下|草稿|大綱|標題|一句|填/, ['打開空白的地方，或拿出紙筆', '寫下三個想到的詞，不用成句', '挑一個詞，寫成一句話']], [/找|查|搜尋|參考/, ['打開搜尋的頁面，打上一個關鍵字', '先找到一個就好', '把找到的存下來']],
+  [/電話|訊息|聯絡|送出|回覆|回信|撥/, ['找到對方的名字，停在那個畫面', '打出要說的第一句', '送出去']], [/畫|草圖|設計|顏色|排版|素材/, ['打開檔案，或拿一張紙', '畫一個很醜的版本，一分鐘就好', '改最明顯的一個地方']],
+  [/讀|看|複習|背|頁/, ['翻到要看的那一頁', '只看第一段', '用自己的話說一句重點']], [/整理|收|清|丟|擦|分類|分成|打掃|放回/, ['只挑手邊的三樣東西', '決定這三樣要留還是要丟', '放到它們該去的地方']],
+  [/程式|跑起來|檔案|測試|修|改/, ['把檔案打開，捲到要改的地方', '只改一行', '看一下結果']]
+];
+export function smaller(s) { const o = s.title.replace(/[，,：:（(].*$/, ''), l = SMALL.find(([re]) => re.test(s.title))?.[1] || ['把會用到的東西拿到面前', `只做「${o.slice(0, 16)}」的前兩分鐘`, '看看還差多少，補上']; return l.map((title, i) => ({ title, minutes: i ? 2 : 1 })); }

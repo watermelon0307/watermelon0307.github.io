@@ -160,7 +160,7 @@ export class Engine {
       const mineToo = was ? diff(was, cur) : diff(next, cur);
       if (!mineToo) { if (!diff(cur, next)) { row.sig = sigOf(cur); continue; } const o = { ...next, ...bump(cur, next) }; puts.push(o); row.sig = sigOf(o); continue; }
       const found = [], late = was || (cur.updatedAt || '') >= (next.updatedAt || ''), merged = late ? mergeObject(was, next, cur, found) : mergeObject(was, cur, next, found), o = { ...merged, id, kind: cur.kind, ...bump(cur, next) }; puts.push(o); row.sig = null;
-      clashes.push(...found.map((c) => ({ ...c, id, kind: cur.kind, from: late ? { d: null } : { d: this.meta.dev, u: cur.updatedAt }, to: late ? { d: this.meta.dev, u: cur.updatedAt } : { d: null }, })));
+      const here = { d: this.meta.dev, u: cur.updatedAt }; clashes.push(...found.map((c) => { const there = this.author(row, c.path); return { ...c, id, kind: cur.kind, from: late ? there : here, to: late ? here : there }; }));
     }
     if (puts.length) this.local.put(puts);
     const cards = clashes.filter((c) => c.kind !== 'conflict').map((c) => this.clashCard(c)).filter((o) => !this.rows.has(o.id) && !this.local.get(o.id));
@@ -168,6 +168,8 @@ export class Engine {
     this.out.conflicts += cards.length; if (kills.length) await this.local.destroy(kills);
     await this.local.flush(); await this.save();
   }
+  /** 那一欄最後是別台的誰改的 */
+  author(row, path) { const key = path.split('.')[0], others = [...row.c].reverse().filter((c) => c.d !== this.meta.dev), c = others.find((x) => (x.set && key in x.set) || x.gone?.includes(key)) || others[0] || (row.ek && row.ek.d !== this.meta.dev ? row.ek : null); return c ? { d: c.d, u: c.u || row.s?.updatedAt || null } : { d: null }; }
   // 衝突也是一筆資料：會跟著同步，在哪一台處理好，另一台就跟著消失
   clashCard({ id, kind, path, was, a, b, both, from, to }) {
     const o = this.rows.get(id)?.s || this.local.get(id), who = (c) => (!c || !c.d ? '' : c.d === this.meta.dev ? this.name : Object.values(this.meta.heads).find((h) => h.dev === c.d)?.name || ''), at = to?.u || from?.u || iso(this.now());

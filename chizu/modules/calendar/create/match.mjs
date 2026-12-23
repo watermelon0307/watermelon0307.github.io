@@ -21,7 +21,8 @@ function create(text, c) {
   return { args, score, ask: [{ field: q.field, text: q.text, options: q.options }] };
 }
 // ---------- 改、刪、狀態 ----------
-export const findNear = (q, date, days = 60) => { const t = today(), list = occurrences(date || addDays(t, -7), date || addDays(t, days)), k = String(q || '').trim().toLowerCase(); const hit = k ? list.filter((o) => titleOf(o.event).toLowerCase().includes(k)) : date ? list : []; return hit.sort((a, b) => Math.abs(Date.parse(a.startAt) - Date.now()) - Math.abs(Date.parse(b.startAt) - Date.now())); };
+// 已經取消的，只有找不到別的時才算
+export const findNear = (q, date, days = 60) => { const t = today(), all = occurrences(date || addDays(t, -7), date || addDays(t, days), { all: true }), live = all.filter((o) => o.event.status !== 'cancelled'), k = String(q || '').trim().toLowerCase(); const has = (l) => (k ? l.filter((o) => titleOf(o.event).toLowerCase().includes(k)) : date ? l : []), some = has(live), hit = some.length ? some : has(all); return hit.sort((a, b) => Math.abs(Date.parse(a.startAt) - Date.now()) - Math.abs(Date.parse(b.startAt) - Date.now())); };
 const uniq = (l) => [...new Map(l.map((o) => [o.event.id, o])).values()];
 // 找到好幾個就讓使用者選；要改成什麼，等知道是哪一次才算得出來
 function target(query, date, build, score) {
@@ -39,7 +40,16 @@ const N = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7 };
 function later(text) { const m = /^(?:把|將)?(?<q>.{1,20}?)(?:往|向)?(?<way>後|前)(?:挪|移|延|推|調)?\s*(?<n>\d{1,2}|[一兩二三四五六七])\s*個?(?<u>天|週|星期|禮拜|小時)/.exec(text.trim()); if (!m) return null; const g = m.groups, k = (N[g.n] || +g.n) * ({ 天: 1440, 小時: 60 }[g.u] || 10080) * (g.way === '前' ? -1 : 1); return target(g.q.trim(), null, (o) => by(o, k), 0.84); }
 const GONE = /(?:刪|移除|拿掉|丟掉)/;
 
+// 「把讀書會的地點改成圖書館」「讀書會的提醒改成提前一小時」「把讀書會連到筆記讀書心得」
+const FIELD = { 地點: 'location', 名稱: 'title', 標題: 'title', 備註: 'description', 連結: 'url' }, bare = (v) => v.trim().replace(/^[「『"]|[」』"。]$/g, '');
+const said = (re, make) => (text, c) => { const g = re.exec(text.trim())?.groups; if (!g) return null; const q = g.q.replace(/^(?:把|將|我)/, '').trim(), args = q && findNear(q).length ? make(g, c) : null; return args && target(q, null, () => args, 0.9); };
+const bells = (v, c) => { const l = parseSchedule(`今天九點開會，${v}${/提醒/.test(v) ? '' : '提醒我'}`, ctxOf(c)).items[0]?.reminders; return l?.length ? { reminders: l.map((r) => ({ offsetMinutes: r.offsetMinutes })) } : null; };
+
 export const match = {
+  get_event: said(/^(?:看看?|看一下|打開)?(?<q>.{1,20}?)(?:的(?:內容|詳細|細節)|(?:是|要)?(?:在哪裡?|幾點|什麼時候|帶什麼|準備什麼|跟誰))[?？嗎]*$/, () => ({})),
+  update_event: said(/^(?<q>.{1,20}?)的(?<f>地點|名稱|標題|備註|連結)(?:改成|改為|換成|設成|寫)(?<v>.+)$/, (g) => ({ changes: { [FIELD[g.f]]: bare(g.v) } })),
+  set_reminders: (text, c) => said(/^(?<q>.{1,20}?)的?(?:不用|不要|取消|關掉)提醒了?$/, () => ({ reminders: [] }))(text, c) || said(/^(?<q>.{1,20}?)的?提醒(?:時間)?(?:改成|改為|設成|設為|換成|改)(?<v>.+)$/, (g) => bells(g.v, c))(text, c),
+  link_event_object: said(/^(?<q>.{1,20}?)(?:連到|連結到|關聯到|關聯)(?:筆記|待辦|專案)?(?<v>.+)$/, (g) => ({ objectQuery: bare(g.v) })),
   create_event: create,
   create_batch_events: (text, c) => { if (!/\n/.test(text)) return null; const f = readText(text, {}).forms.filter((x) => !problems(x).length); return f.length > 2 ? { args: { text }, score: 0.7 } : null; },
   search_events: (text, c) => { const q = parseQuery(text, ctxOf(c)); if (!q || !['list', 'count', 'next'].includes(q.type)) return null; const r = q.range || {}; return { args: { ...(q.filters?.text || q.filters?.query ? { query: q.filters.text || q.filters.query } : null), ...(q.filters?.category ? { category: q.filters.category } : null), from: r.from || today(), to: r.to || (q.type === 'next' ? addDays(today(), 30) : r.from || addDays(today(), 7)), ...(q.type === 'next' ? { limit: 1, upcoming: true } : null) }, score: /待辦|筆記|任務/.test(text) ? 0.4 : 0.82 }; },

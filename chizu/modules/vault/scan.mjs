@@ -1,16 +1,16 @@
 // 讀 QR：瀏覽器有內建的就用，沒有就用「掃描」那邊的解碼器。相機畫面只在這裡用，不存照片。
-import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
+import { html, signal, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { Btn, sheet, menu, pickFiles, toast } from '../../core/ui.mjs';
 import { during } from './safe.mjs';
 
-const READER = new URL('../../ocr/codes.mjs', import.meta.url).href; let ours = null;
+const READER = new URL('../../ocr/codes.mjs', import.meta.url).href, ours = signal(null);
 const builtIn = () => 'BarcodeDetector' in window;
-export const canScan = () => builtIn() || !!ours;
+export const canScan = () => !!ours.value || builtIn();
 // 沒有內建的瀏覽器：看離線清單裡有沒有解碼器，沒有就不出現掃描的按鈕，免得按了才說不行
-export async function findReader() { if (builtIn() || ours) return; try { const list = await (await fetch(new URL('../../files.js', import.meta.url))).text(); if (list.includes('"ocr/codes.mjs"')) ours = await import(READER); } catch { /* 離線或還沒有：就不提供掃描 */ } }
+export async function findReader() { if (builtIn() || ours.peek()) return; try { const list = await (await fetch(new URL('../../files.js', import.meta.url))).text(); if (list.includes('"ocr/codes.mjs"')) ours.value = await import(READER); } catch { /* 離線或還沒有：就不提供掃描 */ } }
 export async function readQr(source) {
-  if (builtIn()) { try { const hit = await new BarcodeDetector({ formats: ['qr_code'] }).detect(source); if (hit.length || !ours) return hit[0]?.rawValue || ''; } catch { if (!ours) return ''; } }
-  return ours ? (await ours.readCodes(source))[0]?.text || '' : '';
+  const mod = ours.peek(); if (mod) return (await mod.readCodes(source))[0]?.text || '';
+  try { return (await new BarcodeDetector({ formats: ['qr_code'] }).detect(source))[0]?.rawValue || ''; } catch { return ''; }
 }
 function Camera({ close }) {
   const v = useRef(), [bad, setBad] = useState('');

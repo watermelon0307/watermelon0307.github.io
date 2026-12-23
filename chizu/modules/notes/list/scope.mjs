@@ -27,7 +27,7 @@ export function scopeOf([a, b] = []) {
 }
 export const hrefOf = (scope) => (scope.startsWith('folder:') ? '#/notes/folder/' + scope.slice(7) : scope.startsWith('tag:') ? '#/notes/tag/' + encodeURIComponent(scope.slice(4)) : '#/notes/smart/' + scope);
 export function infoOf(scope) {
-  if (scope.startsWith('folder:')) return { name: folderName(scope.slice(7)), icon: 'folder', none: '這個資料夾還是空的' };
+  if (scope.startsWith('folder:')) return { name: store.get(scope.slice(7))?.title || folderName(scope.slice(7)), icon: 'folder', none: '這個資料夾還是空的' };
   if (scope.startsWith('tag:')) return { name: '#' + scope.slice(4), icon: 'tag', none: '沒有用這個標籤的筆記' };
   return smart.get(scope) || smart.get('all');
 }
@@ -71,8 +71,9 @@ export function sortNotes(list, scope, sort) {
   const pins = !at && !['pinned', 'daily'].includes(scope);
   return list.slice().sort((a, b) => (pins ? !!b.pinned - !!a.pinned : 0) || by(a, b));
 }
-/** 照日期分段：釘選、今天、昨天、最近 7 天、這個月、之前每個月 */
-export function groupNotes(list, scope, sort) {
+/** 照日期分段：釘選、今天、昨天、最近 7 天、這個月、之前每個月。loose：只分釘選和其他（卡片一格一格的，分太細會空一大片） */
+export function groupNotes(list, scope, sort, loose) {
+  if (loose) return withPins(list, () => (list.some((n) => n.pinned) ? '其他' : ''), scope);
   if (sort === 'title' && scope !== 'daily') return withPins(list, () => '');
   const now = today(), d1 = addDays(now, -1), d7 = addDays(now, -7), at = scope === 'recent' ? openedAt() : null;
   return withPins(list, (n) => {
@@ -90,6 +91,12 @@ export const stampOf = (n, sort) => { const v = sort === 'created' ? n.createdAt
 // ---------- 畫面狀態：走進一則再回來，搜尋與選取都還在 ----------
 export const ui = { q: signal(''), filter: signal(NO_FILTER), picked: signal(null) };
 export const lastScope = () => { const s = settings.get('notes.scope', 'all'); return scopeAlive(s) ? s : 'all'; };
+/** 值停下來一小段時間才換新：打字時不用每個字都重找一次 */
+export function useSettled(value, ms) {
+  const [v, set] = useState(value);
+  useEffect(() => { if (v === value) return; const t = setTimeout(() => set(value), ms); return () => clearTimeout(t); }, [value]);
+  return v;
+}
 /** 資料變了才重算，而且隔一小段時間才算一次：在右邊打字時，左邊不用每個字都重排一千則 */
 export function usePaced(make, deps, ms = 80) {
   const [tick, bump] = useState(0);

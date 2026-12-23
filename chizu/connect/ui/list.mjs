@@ -3,6 +3,7 @@ import { html, useState } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Page, Section, Btn, IconBtn, Search, Seg, Icon, Empty, menu, toast } from '../../core/ui.mjs';
 import { fmtAgo } from '../../core/time.mjs';
+import { has } from '../../core/find.mjs';
 import { GROUPS, LEVEL_NAMES, REACHES, serviceList, serviceOf, reachOf } from '../registry.mjs';
 import { connections, testConnection, usesOf } from '../connections.mjs';
 import { relayUrl, relayHost } from '../relay.mjs';
@@ -25,7 +26,7 @@ function One({ c, base }) {
     <span class="cn-conn-end">${pane.size !== 'narrow' && html`<${Btn} size="s" busy=${busy} onClick=${() => retest(c, setBusy)}>測試</${Btn}>`}<${IconBtn} n="dots-three" label=${`「${c.name}」的選項`} onClick=${(e) => menu(e.currentTarget, [{ label: '打開', icon: 'arrow-right', run: open }, { label: '測試連線', icon: 'plugs-connected', run: () => retest(c, setBusy) }, { label: '再連一個帳號', icon: 'plus', run: () => pane.go(`${base}/connect/${s.id}`) }, '-', { label: '中斷連線', icon: 'unplug', danger: true, run: () => askDrop(c) }])} /></span></article>`;
 }
 const Service = ({ s, base, n, from }) => { const pane = usePane(); return html`<button type="button" class="cn-card" onClick=${() => pane.go(s.page ? `${base}/${s.page}` : `${base}/connect/${s.id}${from ? '?back=' + encodeURIComponent(from) : ''}`)}><${Mark} s=${s} /><span><span class="cn-card-top"><b>${s.name}</b>${n ? html`<span class="cn-tag t-ok"><${Icon} n="check-circle" />已連 ${n} 個</span>` : html`<${Reach} s=${s} />`}</span><small>${s.desc}</small></span></button>`; };
-const hit = (s, q) => q.toLowerCase().split(/\s+/).every((w) => `${s.name} ${s.id} ${s.desc} ${s.keywords || ''} ${GROUPS.find((g) => g.id === s.group)?.name}`.toLowerCase().includes(w));
+const hit = (s, q) => has([s.name, s.id, s.desc, s.keywords, GROUPS.find((g) => g.id === s.group)?.name], q);
 
 export function ConnectList({ base, up, from }) {
   const pane = usePane(), [q, setQ] = useState(''), [reach, setReach] = useState(''), mine = connections.value, host = relayUrl() && relayHost();

@@ -101,6 +101,9 @@ export function Caption({ value = '', onChange, readOnly, placeholder = '加一�
   return html`<figcaption class="eb-cap"><${RichText} value=${value} singleLine placeholder=${placeholder} label="說明" onChange=${(v) => onChange(v)} onEnter=${() => onLeave?.('down')} onLeave=${onLeave} /></figcaption>`;
 }
 
+/** 跟著內容長高的輸入框。不量高度：同一格裡放一份看不見的字把它撐開，還沒放進畫面時也不會算錯 */
+export const Grow = ({ value = '', onInput, onEnter, class: c, ...p }) => html`<div class=${cx('eb-grow', c)} data-v=${value || p.placeholder || ''}><textarea rows="1" value=${value} onInput=${(e) => onInput(e.currentTarget.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && onEnter && !isTouch.value) { e.preventDefault(); onEnter(); } }} ...${p} /></div>`;
+
 // ── 拖曳調大小 ──
 /** 按住之後跟著手指走：dragBy(事件, { move(dx, dy), done(dx, dy) }) */
 export function dragBy(e, { move, done }) {

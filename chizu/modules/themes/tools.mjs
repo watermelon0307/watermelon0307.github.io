@@ -1,4 +1,5 @@
 // 工具的實作：芝芝、自動化、語音叫得到，畫面自己也用同一份。
+import { foldText } from '../../core/find.mjs';
 import { allThemes, themeOf, themeNow, look, setLook, pickTheme, resetLook, defineTheme, LOOK } from '../../core/theme.mjs';
 import { settings } from '../../core/settings.mjs';
 import { shortId } from '../../core/id.mjs';
@@ -7,7 +8,7 @@ import { complete } from '../../ai/agent.mjs';
 import { mend } from './check.mjs';
 
 const SAY = { mode: { light: '白天', dark: '夜晚', auto: '跟著系統' }, glass: { true: '毛玻璃開', false: '毛玻璃關' }, round: { sharp: '方角', normal: '標準圓角', soft: '更圓' }, dense: { true: '緊湊', false: '寬鬆' }, font: { noto: '思源黑體', system: '系統字', round: '粉圓', hand: '芫荽手寫', serif: '明體' }, icons: { line: '線條圖示', tint: '淡彩圖示' }, live: { none: '背景不動', flow: '流動漸層', stars: '星點', fall: '飄落', wave: '海浪' }, paper: { none: '素色', grid: '方格', dots: '點點', lines: '橫線', wash: '漸層底' } };
-export const byName = (n) => { const s = String(n || '').replace(/起司$|主題$/, '').trim(); return allThemes().find((t) => t.name === s || t.id === s) || allThemes().find((t) => s && (t.name.includes(s) || s.includes(t.name))); };
+export const byName = (n) => { const s = foldText(String(n || '').trim()).replace(/(?:起司|主題|主题)$/, '').trim(), all = allThemes().map((t) => [t, foldText(t.name)]); return (all.find(([t, x]) => x === s || t.id === s) || all.find(([, x]) => s && (x.includes(s) || s.includes(x))))?.[0]; };
 const words = (a) => [a.theme && `「${byName(a.theme)?.name || a.theme}」主題`, ...['mode', 'glass', 'round', 'dense', 'font', 'icons', 'live', 'paper'].filter((k) => a[k] !== undefined).map((k) => SAY[k][a[k]]), a.scale && `字 ${Math.round(a.scale * 100)}%`].filter(Boolean).join('、');
 export function previewLook(a) { return a.reset ? '外觀全部恢復成預設（自己做的主題會留著）' : `現在：${themeOf(themeNow.value).name}\n換成：${words(a)}`; }
 export async function changeLook(a) {

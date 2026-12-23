@@ -9,10 +9,12 @@ import { syncAll, syncPlace, places, startSync, nameOf, restorePoints, openPoint
 import { when } from './look.mjs';
 
 const NONE = { message: '還沒有放備份的地方。先選一個：雲端硬碟、NAS、電腦的資料夾都可以。', open: '#/sync/add' };
+// 每個地方都為了同一件事失敗時，只說一次
+const sayBad = (bad, n) => (!bad.length ? [] : bad.length === n && new Set(bad.map((r) => r.error.message)).size === 1 ? [bad[0].error.code === 'offline' ? '現在沒有網路，連上就會自動放' : `沒有備份成功：${bad[0].error.message}`] : bad.map((r) => `「${nameOf(r.place)}」沒有成功：${r.error.message}`));
 /** 一次備份的結果說成一句話 */
 export function sayResult(list) {
   if (!list.length) return NONE.message; const bad = list.filter((r) => !r.ok && !r.stopped), good = list.filter((r) => r.ok), sum = (k) => good.reduce((n, r) => n + (r[k] || 0), 0), up = sum('pushed'), down = sum('pulled'), clash = sum('conflicts');
-  const parts = [good.length && (up || down ? `備份好了${up ? `，放上 ${up} 項` : ''}${down ? `，收進 ${down} 項` : ''}` : '都是最新的，沒有要放的'), clash && `有 ${clash} 處兩邊都改過，等你決定`, ...bad.map((r) => `「${nameOf(r.place)}」沒有成功：${r.error.message}`)].filter(Boolean); return parts.join('。') || '已經停止，下次會接著做';
+  const parts = [good.length && (up || down ? `備份好了${up ? `，放上 ${up} 項` : ''}${down ? `，收進 ${down} 項` : ''}` : '都是最新的，沒有要放的'), clash && `有 ${clash} 處兩邊都改過，等你決定`, ...sayBad(bad, list.length)].filter(Boolean); return parts.join('。') || '已經停止，下次會接著做';
 }
 export async function pressBackup(id) { await startSync(); if (!places.peek().length) { go('#/sync/add'); return []; } const list = id ? [{ place: places.peek().find((p) => p.id === id), ...(await syncPlace(id, { point: true })) }] : await syncAll({ point: true }), bad = list.some((r) => !r.ok && !r.stopped); toast(sayResult(list), { tone: bad ? 'bad' : 'ok', ...(list.some((r) => r.conflicts) ? { action: { label: '去看', run: () => go('#/sync/conflicts') } } : {}) }); return list; }
 const all = async (o) => { await startSync(); if (!places.peek().length) return NONE; const list = await syncAll(o); return { message: sayResult(list) + '。', data: list.map((r) => ({ place: nameOf(r.place), ok: r.ok, pushed: r.pushed || 0, pulled: r.pulled || 0, conflicts: r.conflicts || 0, error: r.error?.message })), open: list.some((r) => r.conflicts) ? '#/sync/conflicts' : '#/sync' }; };

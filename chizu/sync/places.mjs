@@ -80,10 +80,10 @@ export function syncPlace(id, { point = false } = {}) {
   const job = locked(id, async () => {
     const p = peek(id); if (!p) return { ok: false, error: { message: '找不到這個地點', steps: [], code: 'missing' } };
     if (typeof window !== 'undefined' && store.isTemporary?.()) return { ok: false, error: { message: '這個瀏覽器視窗不能存東西，先不要同步', steps: ['無痕視窗關掉就清空了，換一般視窗打開芝芝'], code: 'temporary' } };
-    const stop = new AbortController(); stops.set(id, stop); report(id)({ text: '連線中', at: 0.02 }); await setStatus(id, { tried: nowISO() });
+    const stop = new AbortController(); stops.set(id, stop); report(id)({ text: '連線中', at: 0.02 }); await setStatus(id, { tried: nowISO() }); const upTo = tick;
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false && !onDisk(p)) throw new RepoError('現在沒有網路', 'offline', ['改過的都還在這台，連上網路會自動放上去']);
-      const r = await HOW[p.how](p, { point, signal: stop.signal, report: report(id) }), at = nowISO();
+      const r = await HOW[p.how](p, { point, signal: stop.signal, report: report(id) }), at = nowISO(); sentTo.set(id, upTo);
       await setStatus(id, { ok: true, at, error: null, fails: 0, retryAt: null, count: r.count, bytes: r.bytes, files: r.files, devices: r.devices || null, gap: r.gap || null, skipped: r.skipped || 0, waiting: r.waiting || 0, pointAt: r.pointAt || null, notes: r.notes || null, healed: r.healed || 0 }); return { ok: true, at, ...r };
     } catch (e) {
       if (stop.signal.aborted) { await setStatus(id, { retryAt: null }); return { ok: false, stopped: true, error: { message: '已經停止，下次會接著做', steps: [], code: 'stopped' } }; }
@@ -110,12 +110,15 @@ export async function startSync() {
 }
 let watched = false;
 function watchAuto() {
-  if (watched || typeof document === 'undefined') return; watched = true; watchStore(); onLocalChange(() => { if (places.peek().some((p) => p.auto)) autoSoon(); }); addEventListener('online', () => autoSoon(1500));
+  watchStore(); if (watched || typeof document === 'undefined') return; watched = true; onLocalChange((e) => { for (const c of e.changes || []) touched.set(c.id, { n: ++tick, ms: Date.now() }); if (places.peek().some((p) => p.auto)) autoSoon(); }); addEventListener('online', () => autoSoon(1500));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (timer && navigator.onLine !== false && places.peek().length) auto(); return; }                // 要離開了：還在排隊的先送
     book.get('kv', 'places').then((l) => { if (l && !busy.size) places.value = l; }); if (Date.now() - lastAuto > 300000) autoSoon(1500);
   });
   setInterval(() => { if (!document.hidden && Date.now() - lastAuto > 600000 && places.peek().length) auto(); }, 60000);
 }
+// 時間只記到秒，剛好同一秒改的分不出先後，所以這次打開之後改過的另外記順序
+const touched = new Map(), sentTo = new Map(); let tick = 0;
+const isWaiting = (p, o, t) => { const x = touched.get(o.id); return x ? x.n > (sentTo.get(p.id) || 0) && x.ms + 1000 > t : Date.parse(o.updatedAt) > t; };
 /** 還有幾項沒放上去（這個地點上次成功之後改過的） */
-export function waitingOf(p) { const at = p.status?.at; if (!at) return 0; const { wants } = rulesOf(p), t = Date.parse(at); return store.everything().filter((o) => Date.parse(o.updatedAt) > t && !o.sample && wants(o)).length; }
+export function waitingOf(p) { const at = p.status?.at; if (!at) return 0; const { wants } = rulesOf(p), t = Date.parse(at); return store.everything().filter((o) => !o.sample && isWaiting(p, o, t) && wants(o) && (p.how !== 'vault' || o.kind === 'note')).length; }

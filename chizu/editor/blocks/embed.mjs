@@ -36,7 +36,7 @@ function EmbedBlock({ block, update, api, readOnly, selected }) {
     { label: '複製網址', icon: 'copy', run: () => copy(url, '網址複製好了') }
   ];
   return html`<${Box} kind="embed" class=${cx(open && 'is-open')} ...${{ selected, readOnly }} tools=${html`${open && html`<${Tool} n="chevrons-down-up" label="收成卡片" onClick=${() => setOpen(false)} />`}<${More} items=${more} />`}>
-    <${WebCard} url=${url} title=${name} onLoad=${safe && !open ? () => setOpen(true) : null} />
+    <${WebCard} url=${url} title=${name} load=${made?.video ? '播放' : '載入'} onLoad=${safe && !open ? () => setOpen(true) : null} />
     ${open && html`<div class="eb-frame" style=${made?.ratio ? { aspectRatio: String(made.ratio), maxHeight: '78vh' } : { height: h + 'px' }}><${WebFrame} src=${made?.src || safe} title=${name} /></div>
       ${!made && html`<p class="eb-tip">如果一直是空白，代表這個網站不讓別人嵌入，改用右上角在新分頁打開</p>`}
       ${!readOnly && !made?.ratio && html`<${HeightGrip} h=${h} min=${120} max=${2000} onLive=${setLive} onDone=${(v) => update({ h: v }, { label: '調整高度', merge: 'h' + block.id })} />`}`}</${Box}>`;

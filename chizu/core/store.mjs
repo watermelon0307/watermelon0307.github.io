@@ -132,7 +132,7 @@ export const store = {
   update(id, patch, opts = {}) {
     const old = map.get(id); if (!old) return null;
     let next;
-    if (typeof patch === 'function') { next = structuredClone(old); const r = patch(next); if (r && typeof r === 'object') next = r; }
+    if (typeof patch === 'function') { next = structuredClone(old); const r = patch(next); if (r && typeof r === 'object') next = r.kind ? r : { ...next, ...r }; }   // 只回幾個欄位的當補丁，其他欄位要留著
     else { if (!Object.keys(patch).some((k) => patch[k] !== old[k])) return old; next = { ...old, ...patch }; }
     next.id = id; next.kind = old.kind; setEdits(next, (editsOf(old) || 1) + 1); if (!opts.keepTime) next.updatedAt = nowISO(); if (next.syncStatus === 'synced') next.syncStatus = 'local';
     return tx(opts.label || '修改', () => { record(id); put(id, next); return next; }, opts);

@@ -6,7 +6,7 @@ import { today, weekday, WEEK, nowISO, addDays } from '../../core/time.mjs';
 import { Page, Btn, IconBtn, Icon, Section, Empty, Skeleton, Note, menu, prompt, toast, useNow, cx } from '../../core/ui.mjs';
 import { BarChart } from '../../charts/bar.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { tree, cards, todayQueue, ahead, countByDeck, totalByDeck, newDeck } from './data.mjs';
+import { tree, cards, todayQueue, ahead, countByDeck, totalByDeck, newDeck, colorOf } from './data.mjs';
 import { countOf, reviewDays, keepRate, secondsPer } from './plan.mjs';
 import { openReview } from './session.mjs';
 import { openEditor } from './edit.mjs';
@@ -50,7 +50,7 @@ function Now({ q, n, total }) {
 }
 export function DeckTile({ d, n, total, kids }) {
   const note = d.paused ? '暫停中' : d.exam && d.exam >= today() ? `${d.exam === today() ? '今天考試' : `${Math.round((Date.parse(d.exam) - Date.parse(today())) / 86400000)} 天後考試`}` : `${total} 張${kids ? `・${kids} 副` : ''}`;
-  return html`<a class=${cx('kc-deck', 't-' + (d.color || 'taro'), total > 1 && 'has-1', total > 9 && 'has-2', d.paused && 'is-off')} href=${'#/cards/' + d.id}><b>${d.title || '未命名'}</b><span><small>${note}</small>${n > 0 && html`<em>${n}</em>`}</span></a>`;
+  return html`<a class=${cx('kc-deck t-taro', total > 1 && 'has-1', total > 9 && 'has-2', d.paused && 'is-off')} style=${{ '--tc': colorOf(d) }} href=${'#/cards/' + d.id}><b>${d.title || '未命名'}</b><span><small>${note}</small>${n > 0 && html`<em>${n}</em>`}</span></a>`;
 }
 // 接下來一週：今天那條是還剩的
 export function Week({ deckId, days = 7, height = 168, title = '接下來一週' }) {

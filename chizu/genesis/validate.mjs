@@ -40,7 +40,7 @@ export function checkSpec(spec) {
         const want = known ? (['by', 'sum', 'avg', 'min', 'max', 'median', 'first', 'last', 'rows'].includes(a) ? b : null) : a; if (want && !/^\d+\]?$/.test(want) && !['id', 'createdAt', 'updatedAt', 'title', 'first', 'last', 'count', 'length'].includes(want) && !f.has(want)) err(path, `「{{${r}}}」：「${tables.get(known ? root : table).name}」沒有「${want}」這個欄位。`, { node }); } });
   };
   const checkCond = (c, path, o) => { if (c && typeof c === 'object') { const go = (r) => (r.rules ? r.rules.forEach(go) : (refs(r.left, path, o), refs(r.right, path, o))); (Array.isArray(c) ? c : c.rules || []).forEach(go); } else refs(c, path, o); };
-  const checkFields = (table, l, path, node) => { const f = fieldsOf(table); if (f) for (const x of list(l)) if (typeof x === 'string' && x && !x.includes('{{') && !['createdAt', 'updatedAt'].includes(x) && !f.has(x)) err(path, `「${tables.get(table).name}」沒有「${x}」這個欄位。`, { node }); };
+  const checkFields = (table, l, path, node) => { const f = fieldsOf(table); if (f) for (const x of list(l)) if (typeof x === 'string' && x && !x.includes('{{') && !/^-?(created|updated)(At)?$/.test(x) && !f.has(x)) err(path, `「${tables.get(table).name}」沒有「${x}」這個欄位。`, { node }); };
 
   // 步驟
   let count = 0; const checkSteps = (steps, base, { node = null, table = null, extra = [] } = {}) => {

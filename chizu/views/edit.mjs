@@ -9,8 +9,10 @@ import { dateOf, hasTime } from '../core/time.mjs';
 const OPTIONY = ['select', 'status', 'multi'];
 export const canEdit = (source, field) => !source.readonly && !isReadonly(field);
 /** 選項裡沒有的就加進去；內建欄位（例如待辦的狀態）不能加，回 null。 */
+/** 選項能不能加、改名、換色。專案的欄位自己管選項，但不開放改型別和刪除 */
+export const canOptions = (source, f) => !!f?.options && !!(source.editable?.(f) || source.optionable?.(f));
 export function addOption(source, field, name) {
-  const cur = source.field(field.id) || field, hit = cur.options?.find((o) => o.name.toLowerCase() === String(name).trim().toLowerCase()); if (hit) return hit; if (!source.editable?.(cur)) return null;
+  const cur = source.field(field.id) || field, hit = cur.options?.find((o) => o.name.toLowerCase() === String(name).trim().toLowerCase()); if (hit) return hit; if (!canOptions(source, cur)) return null;
   const now = (store.peek(source.id)?.fields || source.fields).find((f) => f.id === field.id) || cur, o = newOption(name, now.options || []); source.updateField(field.id, { options: [...(now.options || []), o] }, { label: '新增選項' }); return o;
 }
 const WHY = { number: '這一格要填數字', currency: '這一格要填金額，例如 1,200', percent: '這一格要填百分比，例如 25', progress: '進度是 0 到 100', rating: '評分要填數字', vote: '這一格要填數字', duration: '看不懂這個時長，例如 90 或 1 小時 30 分', date: '看不懂這個日期，例如 3/15 或 2027-03-15', daterange: '看不懂這段日期，例如 3/1 ~ 3/5', time: '看不懂這個時刻，例如 14:30', check: '填「是」或「否」', color: '顏色要像 #FFD66B', json: '這不是正確的 JSON，看看有沒有少引號或括號', relation: '找不到同名的那一筆', select: '沒有這個選項', status: '沒有這個選項', multi: '沒有這個選項', image: '圖片要放檔案或 https 開頭的網址', file: '要放檔案或 https 開頭的網址' };

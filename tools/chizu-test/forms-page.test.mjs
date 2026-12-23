@@ -1,0 +1,43 @@
+// 表單從做到收：編輯、傳連結、單一檔案離線填、資訊站、匯入回覆、看結果。跑法：node --test tools/chizu-test/forms-page.test.mjs
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { withBrowser, overflow } from './browser.mjs';
+
+let page, browser, id, finish; const closed = new Promise((ok) => { finish = ok; });
+before(async () => { await new Promise((ready, no) => withBrowser(async (b) => { browser = b.browser; page = await b.open({ size: 'phone', path: '/chizu/#/forms' }); await page.evaluate(async () => { const { tools } = await import('/chizu/core/registry.mjs'); for (let i = 0; i < 100 && !tools.has('create_form'); i++) await new Promise((r) => setTimeout(r, 100)); }); ready(); await closed; }).catch(no)); });
+after(() => finish());
+const go = (h) => page.evaluate((x) => import('/chizu/core/router.mjs').then((m) => m.go(x)), h);
+const form = () => page.evaluate((i) => import('/chizu/core/store.mjs').then((m) => m.store.peek(i)), id);
+const rows = () => page.evaluate((i) => Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/model.mjs')]).then(([s, m]) => m.rowsOf(s.store.peek(i)).map((r) => ({ title: r.title, via: r.via, a: r.answers }))), id);
+// 對方那一邊：全新的瀏覽器，攔下「複製」拿到要傳回來的文字
+const guest = async (url, o = {}) => { const c = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, ...o }); await c.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } }); Object.defineProperty(navigator, 'share', { value: undefined }); }); const p = await c.newPage(); p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message)); await p.goto(url); await p.waitForSelector('.ff-q'); return p; };
+const fill = async (p, name, pick) => { await p.locator('.ff-q input[type=text]').first().fill(name); await p.getByText(pick, { exact: true }).click(); await p.getByRole('button', { name: '送出' }).click(); await p.getByRole('button', { name: '複製回覆' }).click(); await p.waitForFunction(() => window.copied); return p.evaluate(() => window.copied); };
+
+test('用一句話做出表單，點題目原地改，條件寫得出來，可以復原', async () => {
+  id = await page.evaluate(async () => { const { runTool } = await import('/chizu/core/registry.mjs'); const r = await runTool('create_form', { title: '班遊調查', questions: [{ type: 'short', title: '你的名字', required: true }, { type: 'single', title: '會去嗎', options: ['會', '不會'], required: true }, { type: 'long', title: '想做什麼' }, { type: 'file', title: '照片', accept: 'image' }] }, { source: 'user' }); return r.ids[0]; });
+  await go('#/forms/' + id); await page.waitForSelector('.fz-item'); await page.locator('.fz-item').nth(1).locator('.fz-hit').click(); await page.getByLabel('題目').fill('要不要一起去'); await page.getByLabel('選項 2').press('Enter'); await page.getByLabel('選項 3').fill('再看看'); const f = await form(); assert.equal(f.questions[1].title, '要不要一起去'); assert.deepEqual(f.questions[1].options.map((o) => o.name), ['會', '不會', '再看看']);
+  const r = { id: 'r1', if: [{ q: f.questions[1].id, op: 'is', v: [f.questions[1].options[1].id] }], do: 'hide', to: [f.questions[2].id] }; await page.evaluate(([i, rules]) => import('/chizu/core/store.mjs').then((m) => m.store.update(i, { rules }, { label: '加條件' })), [id, [r]]); await page.waitForTimeout(150); assert.match(await page.locator('.fz-rule').innerText(), /如果「要不要一起去」選了「不會」[\s\S]*就不問「想做什麼」/); assert.match(await page.locator('.fz-cond').innerText(), /不會/);
+  await page.locator('.fz-item.is-on').getByLabel('這一題的更多動作').click(); await page.getByRole('menuitem', { name: '刪掉這一題' }).click(); assert.equal((await form()).questions.length, 3); await page.getByRole('button', { name: '復原' }).click(); await page.waitForTimeout(100); assert.equal((await form()).questions.length, 4); assert.deepEqual(await overflow(page), []);
+});
+test('連結：對方在自己的手機填完，貼回來就變成一筆；重複貼不會變兩筆，改過的代碼會被擋下', async () => {
+  const url = await page.evaluate((i) => Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/send.mjs')]).then(([s, m]) => m.linkOf(s.store.peek(i))).then((r) => r.url), id); const p = await guest(url);
+  await p.getByText('不會', { exact: true }).click(); await p.waitForTimeout(80); assert.equal(await p.getByText('想做什麼').count(), 0, '條件在對方那邊也要作用'); const text = await fill(p, '小安', '會'); assert.deepEqual(p.errors, []); assert.deepEqual(await overflow(p), []); await p.context().close();
+  await go(`#/forms/${id}/answers`); await page.getByRole('button', { name: '收下回覆' }).click(); const box = page.getByRole('dialog').getByRole('textbox'); await box.fill('傳給你：\n' + text); await page.getByRole('dialog').getByRole('button', { name: /收下/ }).last().click(); await page.waitForTimeout(500); let l = await rows(); assert.equal(l.length, 1); assert.equal(l[0].title, '小安');
+  const again = await page.evaluate((t) => import('/chizu/modules/forms/receive.mjs').then(async (m) => [m.summary(await m.receiveText(t)), m.summary(await m.receiveText(t.replace(/(CZ1.{40})(.)/, (x, a, b) => a + (b === 'A' ? 'B' : 'A'))))]), text); assert.equal((await rows()).length, 1); assert.equal(again[1].ok, false); assert.ok(again[1].text.length > 6);
+});
+test('單一 HTML 檔：存到電腦離線打開也能填、能傳回來', async () => {
+  const html = await page.evaluate((i) => Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/send.mjs')]).then(([s, m]) => m.htmlOf(s.store.peek(i))), id); assert.ok(!/https?:\/\/(?!www\.w3\.org)[a-z]/i.test(html.replace(/\/\/.*$/gm, '').match(/src=["'][^"']+|href=["']http[^"']+/g)?.join() || ''), '不能連到外面'); const file = join(mkdtempSync(join(tmpdir(), 'chizu-form-')), '班遊.html'); writeFileSync(file, html);
+  const p = await guest('file://' + file, { offline: true }); const text = await fill(p, '阿哲', '再看看'); assert.deepEqual(p.errors, []); await p.context().close(); const s = await page.evaluate((t) => import('/chizu/modules/forms/receive.mjs').then(async (m) => m.summary(await m.receiveText(t))), text); assert.ok(s.ok, s.text); assert.equal((await rows()).length, 2);
+});
+test('資訊站：填完回到空白的開頭，看不到上一個人的答案，沒有密碼離不開，重新整理也還在', async () => {
+  await go(`#/forms/${id}/share`); await page.getByRole('radio', { name: /用這台填/ }).click(); await page.getByPlaceholder('4 個以上的數字').fill('2468'); await page.getByRole('button', { name: '開始讓人填' }).click(); const k = page.locator('.fz-kiosk'); await k.locator('.ff-q input[type=text]').first().fill('秘密的名字'); await k.getByText('會', { exact: true }).click(); await k.getByRole('button', { name: '送出' }).click(); await k.getByText(/下一位/).click(); await k.locator('.ff-q input[type=text]').first().waitFor();
+  assert.equal(await k.locator('.ff-q input[type=text]').first().inputValue(), ''); assert.ok(!(await k.innerText()).includes('秘密的名字')); assert.ok((await rows()).some((r) => r.title === '秘密的名字' && r.via === 'kiosk'));
+  await page.getByLabel('離開資訊站').first().click(); await page.getByPlaceholder('離開密碼').fill('0000'); await page.getByRole('button', { name: '離開', exact: true }).click(); await page.getByText('密碼不對').waitFor(); await page.reload(); await page.locator('.fz-kiosk .ff-q').first().waitFor(); await page.getByLabel('離開資訊站').first().click(); await page.getByPlaceholder('離開密碼').fill('2468'); await page.getByRole('button', { name: '離開', exact: true }).click(); await k.waitFor({ state: 'detached' });
+});
+test('回覆：總覽看得到人數，點一份看內容、改答案；匯出的 CSV 不會被當成公式', async () => {
+  await go(`#/forms/${id}/answers`); await page.waitForSelector('.fz-stat'); assert.match(await page.locator('.fz-count').innerText(), /3\s*份/); await page.getByRole('button', { name: '小安', exact: true }).click(); await page.waitForSelector('.fz-one'); assert.match(await page.locator('.fz-one').innerText(), /要不要一起去\s*會/); await page.getByRole('radio', { name: '表格' }).or(page.getByRole('tab', { name: '表格' })).or(page.getByRole('button', { name: '表格' })).first().click(); await page.getByText('阿哲').first().waitFor();
+  const csv = await page.evaluate(async (i) => { const [{ store }, m, x] = await Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/model.mjs'), import('/chizu/modules/forms/export.mjs')]); const f = store.peek(i); await m.take(i, { a: { [f.questions[0].id]: '=1+1' }, at: new Date().toISOString() }, { via: 'hand' }); const book = await x.xlsxOf(store.peek(i)); return { csv: x.csvOf(store.peek(i)), size: book.length, sig: String.fromCharCode(...book.slice(0, 2)) }; }, id); assert.match(csv.csv, /填寫時間/); assert.ok(!/(^|,)=1\+1/m.test(csv.csv)); assert.equal(csv.sig, 'PK'); assert.deepEqual(page.errors, []);
+});

@@ -14,7 +14,7 @@ export const KINDS = {
   auth: 'auth', expired: 'auth', login: 'auth', forbidden: 'auth',
   notfound: 'notfound', model: 'notfound', rate: 'rate', server: 'server',
   format: 'format', bad: 'format', empty: 'format', conflict: 'format',
-  setup: 'setup', missing: 'setup', none: 'setup', permission: 'setup', denied: 'setup', input: 'setup', expr: 'setup', invalid: 'setup', url: 'setup', unsupported: 'setup', refusal: 'setup', localonly: 'setup',
+  setup: 'setup', missing: 'setup', none: 'setup', permission: 'setup', ruled: 'setup', denied: 'setup', input: 'setup', expr: 'setup', invalid: 'setup', url: 'setup', unsupported: 'setup', refusal: 'setup', localonly: 'setup',
   budget: 'cost', quota: 'cost', emergency: 'stopped', ended: 'stopped', unknown: 'unknown', code: 'code', storage: 'storage', limit: 'limit', stopped: 'stopped', tool: 'other', internal: 'other'
 };
 export const kindOf = (code) => KINDS[code] || 'other';

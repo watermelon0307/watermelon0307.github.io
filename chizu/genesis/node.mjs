@@ -25,10 +25,10 @@ export const Nodes = ({ nodes, ctx, dir = 'column' }) => list(nodes).map((n, i) 
 export function Node({ n: raw, ctx, dir = 'column', i = 0 }) {
   const { rt, design } = ctx, size = rt.size.value, n = useMemo(() => sized(raw, size), [raw, size]), d = compOf(n.type), V = viewOf(n.type), [broken, retry] = useErrorBoundary((e) => rt.problem(e, { node: raw.id })), here = useMemo(() => ({ ...ctx, node: raw.id }), [ctx, raw.id]);
   let ok = !n.hidden; if (ok && n.show !== undefined) { try { ok = rt.test(n.show, here); } catch (e) { rt.problem(e, here); ok = false; } } if (!ok && !design) return null;
-  const look = lookStyle(n.style), m = n.motion || {}, cls = cx('gx-n', 'is-' + n.type, V?.box, !V?.own && (n.style?.bg || n.style?.border) && 'has-look', !ok && 'is-off', !design && m.in && 'in-' + m.in, m.hover && 'hv-' + m.hover, !design && m.loop && 'lp-' + m.loop);
-  const style = { ...(n.type === 'float' ? null : boxStyle(n.style, dir)), ...(V?.own ? null : look), ...(m.in ? { '--gx-delay': (m.delay || 0) + 'ms' } : null) }, wrap = (kids, more = '') => html`<div class=${cx(cls, more)} data-gid=${raw.id} data-dir=${dir} style=${style} role=${n.aria && !V?.named ? 'group' : undefined} aria-label=${n.aria && !V?.named ? n.aria : undefined}>${kids}</div>`;
-  if (!d || !V) return design ? wrap(html`<p class="gx-bad"><${Icon} n="circle-alert" />不認得的元件「${n.type}」</p>`) : null;
-  if (broken) return wrap(html`<p class="gx-bad" role="alert"><${Icon} n="circle-alert" />這一塊沒有畫出來：${broken.message}<button type="button" onClick=${retry}>再試一次</button></p>`);
+  const look = lookStyle(n.style), m = n.motion || {}, cls = cx('gn-n', 'is-' + n.type, V?.box, !V?.own && (n.style?.bg || n.style?.border) && 'has-look', !ok && 'is-off', !design && m.in && 'in-' + m.in, m.hover && 'hv-' + m.hover, !design && m.loop && 'lp-' + m.loop);
+  const style = { ...(n.type === 'float' ? null : boxStyle(n.style, dir)), ...(V?.own ? null : look), ...(m.in ? { '--gn-delay': (m.delay || 0) + 'ms' } : null) }, wrap = (kids, more = '') => html`<div class=${cx(cls, more)} data-gid=${raw.id} data-dir=${dir} style=${style} role=${n.aria && !V?.named ? 'group' : undefined} aria-label=${n.aria && !V?.named ? n.aria : undefined}>${kids}</div>`;
+  if (!d || !V) return design ? wrap(html`<p class="gn-bad"><${Icon} n="circle-alert" />不認得的元件「${n.type}」</p>`) : null;
+  if (broken) return wrap(html`<p class="gn-bad" role="alert"><${Icon} n="circle-alert" />這一塊沒有畫出來：${broken.message}<button type="button" onClick=${retry}>再試一次</button></p>`);
   return wrap(html`<${Body} n=${n} d=${d} V=${V} ctx=${here} look=${V.own ? look : null} dir=${dir} i=${i} />`);
 }
 
@@ -42,7 +42,7 @@ function Body({ n, d, V, ctx, look, i }) {
   const error = bound && n.bind.startsWith('form.') ? ctx.form?.errors.value[n.bind.slice(5)] : null, kids = (c, dir) => html`<${Kids} n=${n} ctx=${c || ctx} dir=${dir} design=${design} />`;
   return html`<${V.fn} ...${{ n, d, p, ctx, rt, design, fire, on, kids, value, set, field, rows, one, look, error, i, size: rt.size.value }} label=${n.aria || p.label || p.title || p.text || ''} />`;
 }
-const Kids = ({ n, ctx, dir, design }) => (n.children?.length ? html`<${Nodes} nodes=${n.children} ctx=${ctx} dir=${dir || 'column'} />` : design ? html`<div class="gx-drop" data-drop=${n.id}><${Icon} n="plus" />把元件放進來</div>` : null);
+const Kids = ({ n, ctx, dir, design }) => (n.children?.length ? html`<${Nodes} nodes=${n.children} ctx=${ctx} dir=${dir || 'column'} />` : design ? html`<div class="gn-drop" data-drop=${n.id}><${Icon} n="plus" />把元件放進來</div>` : null);
 function boundField(rt, bind, ctx) { const [root, k] = bind.split('.'); try { const s = root === 'form' ? ctx.form?.table && rt.table(ctx.form.table) : root === 'item' ? ctx.source : root === 'record' ? rt.recordRow(ctx)?.source : null; return s ? fieldOf(s, k) : null; } catch { return null; } }
 
 // ---------- 清單 ----------

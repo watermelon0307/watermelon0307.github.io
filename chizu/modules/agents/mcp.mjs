@@ -3,6 +3,7 @@
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { me } from '../../core/account.mjs';
+import { has } from '../../core/find.mjs';
 import { fmtAgo, nowISO } from '../../core/time.mjs';
 import { Icon, Btn, IconBtn, Field, Input, Seg, Toggle, Section, Search, Empty, Note, Skeleton, Md, sheet, confirm, toast, copyText, cx } from '../../core/ui.mjs';
 import { mcp, mcpSig, syncTools, refreshServer, toggleServer, dropServer } from '../../ai/mcp.mjs';
@@ -95,7 +96,7 @@ function Try({ w, s, t, again, close }) {
     <footer class="ag-foot">${ready ? html`<${Btn} disabled=${busy} onClick=${() => { setReady(null); setOut(null); }}>回去改</${Btn}>${busy ? html`<${Btn} icon="square" onClick=${() => ctl.current?.abort()}>停止</${Btn}>` : html`<${Btn} kind="primary" icon="send" onClick=${send}>${out ? '再送一次' : '送出'}</${Btn}>`}` : html`<${Btn} kind="primary" onClick=${look}>先看會送出什麼</${Btn}>`}</footer></div>`;
 }
 function Server({ s, w, base, again }) {
-  const pane = usePane(), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [bad, setBad] = useState(null), p = w.perms(), t = q.trim().toLowerCase(), list = (s.tools || []).filter((x) => !t || [x.name, x.title, x.desc].join(' ').toLowerCase().includes(t)), [tone, text] = stateOf(s);
+  const pane = usePane(), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [bad, setBad] = useState(null), p = w.perms(), list = (s.tools || []).filter((x) => has([x.name, x.title, x.desc], q)), [tone, text] = stateOf(s);
   const refresh = async (patch) => { setBusy(true); setBad(null); try { const r = await refreshServer({ ...s, ...patch }); toast(`有 ${r.tools.length} 個工具`, { icon: 'check' }); } catch (e) { setBad(diagnose(e, { ...s, ...patch })); } finally { setBusy(false); } };
   const remove = async () => { if (await confirm({ title: `移除「${nameOf(s)}」？`, text: '餘溫那邊也會一起移除，授權會刪掉。用到它的自動化會停在那一步。', ok: '移除', danger: true })) { await dropServer(s.id).catch(fail); pane.go(base + '/mcp'); toast('已移除'); } };
   const open = (x) => sheet(({ close }) => html`<${Try} w=${w} s=${s} t=${x} again=${again} close=${close} />`, { title: x.title || x.name, sub: x.title ? x.name : nameOf(s), size: 'm' });

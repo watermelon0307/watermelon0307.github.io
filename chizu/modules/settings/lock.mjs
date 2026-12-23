@@ -5,6 +5,7 @@
 // 畫面還沒出來前由 shell/boot.js 先標 html[data-locked]，css/shell.css 把鎖以外的東西全部藏起來。
 import { signal } from '../../core/lib.mjs';
 import { db } from '../../core/db.mjs';
+import { ready } from '../../core/store.mjs';
 import { stopSpeak } from '../../core/speech.mjs';
 
 const KEY = 'chizu.lock', SEEN = 'chizu.seen', root = globalThis.document?.documentElement;
@@ -76,7 +77,8 @@ function guard(e) {
 let started = false;
 export function startLock() {
   if (started) return; started = true;
-  if (typeof BroadcastChannel === 'function') { chan = new BroadcastChannel('chizu-lock'); chan.onmessage = (e) => { if (e.data === 'lock') lockNow(); else if (e.data === 'open' && locked.peek()) open(false); else if (e.data === 'cfg') lockCfg.value = read(); else if (e.data === 'wipe') location.reload(); }; }
+  // 頻道跟著資料庫走：同時開著兩個帳號時，一邊打開不能連另一邊也打開。要等 store 開好，第一次打開時這個名字才剛寫進去
+  if (typeof BroadcastChannel === 'function') ready.then(() => db.kvGet('channel')).catch(() => '').then((key) => { chan = new BroadcastChannel('chizu-lock:' + (key || '')); chan.onmessage = (e) => { if (e.data === 'lock') lockNow(); else if (e.data === 'open' && locked.peek()) open(false); else if (e.data === 'cfg') lockCfg.value = read(); else if (e.data === 'wipe') location.reload(); }; });
   for (const t of ['keydown', 'keypress', 'keyup', 'paste', 'beforeinput']) window.addEventListener(t, guard, true);
   // 資料庫被清掉、雜湊不見了：那就沒有東西可以比對，照實解開，不要把人永遠關在外面
   if (lockCfg.peek().on) db.kvGet('lock').then((k) => { if (!k?.pass) { setCfg({ on: false, bio: null }); open(); } }, () => {});

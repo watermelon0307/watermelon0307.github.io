@@ -5,7 +5,7 @@ import { today, fmtRelDay, fmtShort, diffDays } from '../core/time.mjs';
 import { viewInfo } from './registry.mjs';
 import { toneProps, Meta } from './cell.mjs';
 import { iconFor } from './fields.mjs';
-import { dateFields, spanOf, moveWrites, spanWrites, placeWrites, clearWrites, stretchSpan } from './more-dates.mjs';
+import { isDue, dateFields, spanOf, moveWrites, spanWrites, placeWrites, clearWrites, stretchSpan } from './more-dates.mjs';
 
 if (typeof document !== 'undefined') await loadCSS(new URL('./more.css', import.meta.url).href);      // 等樣式到了才算載入好，不會先閃一下沒排版的樣子
 
@@ -28,8 +28,8 @@ export function toneOf(source, field, item) {
   const v = field && source.get(item, field.id), one = Array.isArray(v) ? v[0] : v;
   return toneProps(field?.type === 'color' ? one : field?.options?.find((o) => o.id === one)?.color || 'gray');
 }
-/** 圖表、圖譜吃的顏色：色票名直接給，色盤裡沒有的換成變數 */
-export const paintOf = (color) => (!color || color === 'gray' ? 'var(--ink-3)' : color === 'red' ? 'var(--bad)' : color);
+/** 圖表、圖譜吃的顏色：色票名直接給，色盤裡沒有的換成變數（--mv-gray 在 more.css） */
+export const paintOf = (color) => (!color || color === 'gray' ? 'var(--mv-gray)' : color === 'red' ? 'var(--bad)' : color);
 export const colorOf = (source, field, item) => { const v = field && source.get(item, field.id), one = Array.isArray(v) ? v[0] : v; return field?.type === 'color' ? one || null : field?.options?.find((o) => o.id === one)?.color || null; };
 export const ColorPick = ({ source, view, opt }) => colorFields(source).length > 0 && html`<${Pick} label="顏色" value=${view.opts?.color === 'none' ? '' : colorField(source, view)?.id} none="不分顏色" options=${asOptions(colorFields(source))} onChange=${(v) => opt({ color: v || 'none' })} />`;
 
@@ -82,7 +82,7 @@ export function dateKeys(p, item, { up = 7 } = {}) {
     if (e.shiftKey) { if (f.canStretch) write(source, spanWrites(source, view, item, stretchSpan(span, 'end', addDay(span.end, n))), '調整長短'); } else write(source, moveWrites(source, view, item, n), '改日期');
   };
 }
-export function isLate(source, fields, item, span, day) { return !!span && span.end < day && !source.done(item) && !!(fields.b?.due || fields.a?.due || source.kind === 'task'); }
+export function isLate(source, fields, item, span, day) { return !!span && span.end < day && !source.done(item) && (isDue(fields.b) || isDue(fields.a) || source.kind === 'task'); }
 
 // ---------- 拖曳 ----------
 /**

@@ -43,9 +43,9 @@ const SEND = {
 };
 const keyOf = (ctx) => ['flow', ctx.flow?.id || 'try', ctx.node?.id || 'notice', ctx.index ?? ''].join('-').replace(/[^\w-]/g, '_').slice(0, 56);
 function noticeOf(ctx) {
-  const p = ctx.params, own = toText(p.title).trim(), text = plainText(inputText(ctx, p.body)).trim(), lines = text.split('\n').filter((l) => l.trim());
-  // 沒寫標題就用內容第一行，第一行太長就用流程的名稱
-  const first = !own && lines[0]?.length <= 30 && lines.length > 1 ? lines[0].replace(/^-\s*/, '') : '', title = own || first || clip(ctx.flow?.title || '自動化', 40); if (!own && !text) throw fail('沒有內容可以通知。寫一句話，或接在有結果的步驟後面。');
+  const p = ctx.params, own = toText(p.title).trim(), raw = plainText(inputText(ctx, p.body)).trim(), many = /^【[^】\n]+】[ \t]*$/m.test(raw), text = raw.replace(/^【([^】\n]+)】[ \t]*$/gm, '$1：'), lines = text.split('\n').filter((l) => l.trim());
+  // 沒寫標題就用內容第一行；第一行太長、或內容是好幾步合起來的，就用流程的名稱
+  const first = !own && !many && lines[0]?.length <= 30 && lines.length > 1 ? lines[0].replace(/^-\s*/, '') : '', title = own || first || clip(ctx.flow?.title || '自動化', 40); if (!own && !text) throw fail('沒有內容可以通知。寫一句話，或接在有結果的步驟後面。');
   return { key: keyOf(ctx), title: clip(title, 80), body: clip(first ? lines.slice(1).join('\n') : text, 600), open: openOf(p.open) };
 }
 defineNode({

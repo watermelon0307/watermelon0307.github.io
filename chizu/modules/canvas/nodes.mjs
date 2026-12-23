@@ -1,7 +1,8 @@
 // 畫布上自己的物件：資料卡、影片、聲音、網頁、表格、程式碼、分鏡格、裝置框、架構圖示，還有「還沒放圖」的圖片格。
 // 每一種都有兩份樣子：render 是畫面上能操作的，draw 是匯出圖片時畫的。
 import { html, render, useState, useEffect, useRef } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, Check, Progress, useBlobUrl, cx, whenText, openObject, pickFiles } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Check, Progress, cx, whenText, openObject, pickFiles } from '../../core/ui.mjs';
+import { useBlobUrl } from '../../core/blobs.mjs';
 import { store } from '../../core/store.mjs';
 import { kindInfo, titleOf, iconOf } from '../../core/registry.mjs';
 import { setTaskDone } from '../../core/agenda.mjs';

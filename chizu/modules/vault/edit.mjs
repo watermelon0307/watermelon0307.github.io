@@ -7,7 +7,7 @@ import * as safe from './safe.mjs';
 import { KINDS, IDS, idKind, fieldsOf, fresh, nameOf, titleOf, hintFor, readDate, slash, digits, groupCard, month, show, untilOf, readWifi, leadOf } from './kinds.mjs';
 import { readOtp, otpUri } from './totp.mjs';
 import { openGenerator } from './gen-sheet.mjs';
-import { scanCode, canScan } from './scan.mjs';
+import { scanCode, canScan, findReader } from './scan.mjs';
 import { TONES, toneFor, Strength, useCode, splitCode } from './parts.mjs';
 import { FilesEdit } from './files.mjs';
 import { PhotoSlot } from '../idcards/photo.mjs';
@@ -65,17 +65,19 @@ function clean(form) {
   return { ...form, title: form.title.trim(), f, custom: form.custom.filter((c) => c.label.trim() || c.value) };
 }
 
+// otpauth 網址裡本來就有網站和帳號，還沒填的話順便帶進來
+const inOtp = (v) => { try { return readOtp(v); } catch { return {}; } }, named = (o, v) => (!o.title && inOtp(v).issuer ? { title: inOtp(v).issuer } : {}), userIn = (o, v) => (!o.f.user && inOtp(v).account ? { user: inOtp(v).account } : {});
 export function Editor({ id, type = 'login', kind, base = 'vault' }) {
   const pane = usePane(), old = id ? safe.find(id) : null, route = `#/${base}/${id ? `${id}/edit` : 'new'}`, onlyId = base === 'idcards', saved = useRef(false), now = useRef();
   const [form, setForm] = useState(() => (old ? structuredClone(old) : fresh(onlyId ? 'id' : type, kind ? { kind } : {}))), [photos, setPhotos] = useState({}), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false), [all, setAll] = useState(false);
   now.current = { form, photos, dirty };
   const left = () => { const n = now.current; return n.dirty && !saved.current && filled(n.form, n.photos) ? { route, form: n.form, photos: n.photos } : null; };
   useEffect(() => {
-    const d = safe.draft.peek(); if (d?.route === route) safe.takeDraft(d).then((x) => { setForm(x.form); setPhotos(x.photos); setDirty(true); toast('接回剛才沒存完的內容'); }).catch(console.warn);
+    findReader(); const d = safe.draft.peek(); if (d?.route === route) safe.takeDraft(d).then((x) => { setForm(x.form); setPhotos(x.photos); setDirty(true); toast('接回剛才沒存完的內容'); }).catch(console.warn);
     const off = safe.beforeLock(left); return () => { off(); const rest = left(); if (rest) safe.keepDraft(rest).catch(() => {}); };
   }, []);
   if (id && !old) return html`<${Page} title="找不到這一筆" back=${() => pane.go('#/' + base)}><${Empty} icon="search" title="這一筆不在了" /></${Page}>`;
-  const edit = (part) => { setForm((o) => ({ ...o, ...part })); setDirty(true); }, setF = (k, v) => { setForm((o) => ({ ...o, f: { ...o.f, [k]: v } })); setDirty(true); };
+  const edit = (part) => { setForm((o) => ({ ...o, ...part })); setDirty(true); }, setF = (k, v) => { setForm((o) => ({ ...o, ...(k === 'otp' && named(o, v)), f: { ...o.f, ...(k === 'otp' && userIn(o, v)), [k]: v } })); setDirty(true); };
   const swap = (t) => { setForm((o) => ({ ...fresh(t, { user: o.f.user, pass: o.f.pass }), title: o.title, tags: o.tags, note: o.note, color: o.color, custom: o.custom, files: o.files })); setAll(false); };
   const leave = async () => { if (dirty && filled(form, photos) && !(await confirm({ title: '還沒存，要離開嗎？', ok: '不存了', cancel: '繼續寫', danger: true }))) return; saved.current = true; pane.go(old ? `#/${base}/${id}` : '#/' + base, { replace: true }); };
   const save = async () => {
@@ -86,7 +88,7 @@ export function Editor({ id, type = 'login', kind, base = 'vault' }) {
   const scanWifi = async () => { try { const t = await scanCode(), w = t && readWifi(t); if (w) edit({ f: { ...form.f, ...w } }); else if (t) toast('這不是 Wi-Fi 的 QR'); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   return html`<${Page} class="vt-ed" title=${old ? `修改${nameOf(old)}` : onlyId ? '新增證件' : '新增'} back=${leave} foot=${html`<div class="vt-save"><${Btn} kind="primary" size="l" block busy=${busy} onClick=${save}>存起來</${Btn}></div>`}><div class="cz-form" onKeyDown=${(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); }}>
     ${!old && !onlyId && html`<${Field} label="要放什麼"><${Options} cols=${4} label="種類" value=${form.type} onChange=${swap} options=${Object.entries(KINDS).map(([v, k]) => ({ v, label: k.short, icon: k.icon }))} /></${Field}>`}
-    ${form.type === 'id' && html`<${Field} label="哪一種證件"><${Options} cols=${3} label="哪一種證件" value=${form.f.kind} onChange=${(v) => setF('kind', v)} options=${Object.entries(IDS).map(([v, k]) => ({ v, label: k.name, icon: k.icon }))} /></${Field}>
+    ${form.type === 'id' && html`<${Field} label="哪一種證件"><${old ? Select : Options} cols=${old ? undefined : 3} label="哪一種證件" value=${form.f.kind} onChange=${(v) => setF('kind', v)} options=${Object.entries(IDS).map(([v, k]) => ({ v, label: k.name, icon: k.icon }))} /></${Field}>
       <${Field} label="照片" hint="會跟資料一起加密，不會存進相簿"><div class="vt-shots">${[['front', '正面'], ['back', '背面']].map(([side, label]) => html`<${PhotoSlot} key=${side} label=${label} ratio=${idKind(form).ratio} blob=${photos[side]} saved=${form.photos[side]} onChange=${(blob) => { setPhotos((o) => ({ ...o, [side]: blob })); if (!blob) edit({ photos: { ...form.photos, [side]: undefined } }); setDirty(true); }} />`)}</div></${Field}>`}
     ${form.type !== 'id' && html`<${Field} label="名稱"><${Input} value=${form.title} onInput=${(title) => edit({ title })} placeholder=${TITLES[form.type]} maxlength="120" aria-label="名稱" auto=${!old && matchMedia('(hover: hover)').matches} /></${Field}>`}
     ${form.type === 'wifi' && canScan() && !form.f.ssid && html`<${Btn} icon="scan-line" onClick=${scanWifi}>掃 Wi-Fi 的 QR 填進來</${Btn}>`}

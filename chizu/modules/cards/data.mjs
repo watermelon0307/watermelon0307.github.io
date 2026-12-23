@@ -44,7 +44,9 @@ export function deckAt(name, { create = true, color } = {}) {
   for (const title of path.length ? path : ['我的卡片']) { d = store.all('deck').find((x) => (x.parentId || null) === parentId && x.title.trim().toLowerCase() === title.toLowerCase()); if (!d) { if (!create) return null; d = newDeck({ title, parentId, color }); } parentId = d.id; }
   return d;
 }
-export const COLORS = ['taro', 'matcha', 'caramel', 'sea', 'strawberry', 'cheese'];
+export const TONES = { taro: '芋泥紫', matcha: '抹茶綠', caramel: '焦糖', sea: '海鹽藍', strawberry: '草莓粉', cheese: '起司黃' }, COLORS = Object.keys(TONES);
+// 存的是色調的名字，換主題時會跟著變；別的功能做的牌組可能存色碼，照著用
+export const colorOf = (d) => { const c = d?.color || ''; return /^#[0-9a-f]{3,8}$/i.test(c) ? c : `var(--${/^[a-z]+$/.test(c) ? c : 'taro'}, var(--taro))`; };
 export const newDeck = ({ title, parentId = null, color, ...rest }) => { const all = store.all('deck'); return store.create('deck', { title: String(title || '').trim() || '新的牌組', parentId, color: color || (parentId && store.peek(parentId)?.color) || COLORS[all.length % COLORS.length], order: all.length, ...rest, perDay: rest.perDay ?? null }, { label: '新增牌組' }); };
 // 一次加很多份。deckId 或 deck（名字）二選一；skipSame：同一副已經有一樣正面的就跳過 → { deckId, ids, added, skipped }
 export function createCards(specs, { deckId, deck, label, skipSame = false, source, ...fields } = {}) {

@@ -15,11 +15,12 @@ export const calcLines = (text) => evaluateNote(text, { now: nowISO(), rates: ra
 function Help({ onPick, close }) {
   return html`<ul class="eb-help">${NOTE_HELP.map((h) => html`<li key=${h.title}><button type="button" onClick=${() => { onPick(h.example); close(); }}><small>${h.title}</small><code>${h.example}</code><b>${h.result}</b></button></li>`)}</ul>`;
 }
+const HINT = '機票 = 12000\n飯店 3200 * 3\n總和';
 export function CalcPaper({ text, onInput, readOnly, onKeyDown, areaRef }) {
-  const minute = Math.floor(+useNow(60000) / 60000), book = rateBook(), rows = useMemo(() => calcLines(text), [text, book, minute]), lines = text.split('\n');
-  return html`<div class="eb-cp"><div class="eb-cp-m">${lines.map((line, i) => { const r = rows[i] || {}; return html`<div key=${i} class=${cx('eb-cp-l', r.kind && 'is-' + r.kind)}><span aria-hidden=${readOnly ? undefined : 'true'}>${line || '\u200b'}</span>
+  const minute = Math.floor(+useNow(60000) / 60000), book = rateBook(), rows = useMemo(() => calcLines(text), [text, book, minute]), ghost = !text && !readOnly, lines = (ghost ? HINT : text).split('\n');
+  return html`<div class="eb-cp"><div class=${cx('eb-cp-m', ghost && 'is-ghost')}>${lines.map((line, i) => { const r = rows[i] || {}; return html`<div key=${i} class=${cx('eb-cp-l', r.kind && 'is-' + r.kind)}><span aria-hidden=${readOnly ? undefined : 'true'}>${line || '\u200b'}</span>
       ${r.kind === 'value' ? html`<button type="button" class=${r.name ? 'is-named' : ''} title="複製" onClick=${() => copy(bare(r.display))}>${r.display}</button>` : r.kind === 'error' ? html`<button type="button" class="is-bad" aria-label=${r.error} title=${r.error} onClick=${() => toast(r.error, { icon: 'circle-alert' })}><${Icon} n="circle-alert" /></button>` : null}</div>`; })}</div>
-    ${!readOnly && html`<textarea ref=${areaRef} class="eb-cp-t" value=${text} data-enter="" aria-label="算式" placeholder=${'機票 = 12000\n飯店 3200 * 3\n總和'} spellcheck=${false} autocapitalize="off" autocomplete="off" autocorrect="off" onInput=${(e) => onInput(e.currentTarget.value)} onKeyDown=${onKeyDown} />`}</div>`;
+    ${!readOnly && html`<textarea ref=${areaRef} class="eb-cp-t" value=${text} data-enter="" aria-label="算式" placeholder=${HINT} spellcheck=${false} autocapitalize="off" autocomplete="off" autocorrect="off" onInput=${(e) => onInput(e.currentTarget.value)} onKeyDown=${onKeyDown} />`}</div>`;
 }
 function CalcBlock({ block, update, api, readOnly, selected }) {
   const text = block.content || '', area = useRef(), put = (content) => update({ content }, { merge: 'calc' + block.id, label: '改算式' });

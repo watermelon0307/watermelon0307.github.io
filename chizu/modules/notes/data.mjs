@@ -168,6 +168,8 @@ export function makeFolder(title, parentId = null) {
   return store.create('folder', { title: title.trim() || '新資料夾', parentId, order: last + 1024 }, { label: '新增資料夾' });
 }
 /** '創作/遊戲' → 沒有的一層一層建好，回傳最裡面那層的 id。收件箱回 null */
+/** 網址帶來的資料夾：真的在才用，不然就放收件箱 */
+export const folderOr = (id) => { const f = store.peek(id); return f?.kind === 'folder' && !f.deletedAt ? id : null; };
 export function ensureFolder(path) {
   if (!path) return null;
   if (alive(path)) return path;

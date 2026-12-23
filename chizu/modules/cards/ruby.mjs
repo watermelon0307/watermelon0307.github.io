@@ -12,5 +12,6 @@ const prepend = (x, l) => (l ? [x, ...l] : null);
 // 句子裡的「私は食べる[たべる]」：往前找到對得起來的那一段。→ { skip 前面不動的字數, parts }
 export function readingBefore(run, reading) {
   const r = String(reading || '').trim(); if (!isKana(r)) { const n = r.split(/[\s·]+/).length, at = n > 1 ? Math.max(0, [...run].length - n) : 0, parts = furigana(run.slice(at), r); return parts && { skip: at, parts }; }
-  for (let i = 0; i < run.length; i++) { const parts = HAN.test(run[i]) && furigana(run.slice(i), r); if (parts) return { skip: i, parts }; } return null;
+  // 「お母さん」「ご飯」的 お、ご 是字的一部分；其他假名多半是前一個字的助詞（と友達），不算進來
+  for (let i = 0; i < run.length; i++) { if (!HAN.test(run[i])) continue; const at = /[おご]/.test(run[i - 1] || '') && r[0] === run[i - 1] ? i - 1 : i, parts = furigana(run.slice(at), r); if (parts) return { skip: at, parts }; } return null;
 }

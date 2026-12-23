@@ -10,6 +10,7 @@ import { shortId } from '../../../core/id.mjs';
 import { nowISO } from '../../../core/time.mjs';
 import { toRRule } from '../../../cal/rule.mjs';
 import { uidOf } from '../../../cal/ics.mjs';
+import { connection } from '../../../connect/index.mjs';
 
 const KEY = 'cal.links', running = new Set();
 const SIDES = { gcal: () => import('./google.mjs'), caldav: () => import('./caldav.mjs'), feed: () => import('./feed.mjs') };
@@ -63,15 +64,21 @@ async function exchange(link, force) {
   await db.kvSet(mapKey(link.id), Object.fromEntries(byRid));
   // 上次還沒選的衝突繼續留著
   for (const c of link.conflicts || []) if (byRid.has(c.rid) && !out.conflicts.some((x) => x.rid === c.rid) && store.peek(c.id) && sigOf(store.peek(c.id)) !== byRid.get(c.rid).sig) out.conflicts.push(c);
-  if (link.twoWay) await send(link, side, byRid, out, force); return out;
+  if (link.twoWay) await send(link, guarded(side, link), byRid, out, force); return out;
 }
-// 2. 把這裡的變動送過去；一筆送完就記一筆，中途斷線也不會重送
+// 連線沒有開放的事不偷偷做，說清楚少了哪一項
+const NEED = { insert: ['create', '新增'], update: ['update', '修改'], remove: ['delete', '刪除'] };
+const guarded = (side, link) => Object.fromEntries(Object.entries(NEED).map(([fn, [act, name]]) => [fn, async (...a) => {
+  const allow = connection(link.connId)?.allow; if (allow && !allow.includes(act)) throw Object.assign(new Error(`這個連線沒有開放「${name}」，對方的日曆還沒更新。`), { steps: ['到「應用連接」打開這個連線，把這一項打勾', '或改成只從對方讀取'], code: 'perm' });
+  return side[fn](...a);
+}]));
+// 2. 把這裡的變動送過去；一筆送完就記一筆，中途斷線也不會重送。刪除放最後：權限不夠時，新增和修改照樣送得出去
 async function send(link, side, byRid, out, force) {
   const stuck = new Set(out.conflicts.map((c) => c.rid)), has = new Set([...byRid.values()].map((m) => m.id)), keep = () => db.kvSet(mapKey(link.id), Object.fromEntries(byRid));
   const gone = [...byRid].filter(([rid, m]) => { const e = store.peek(m.id); return !stuck.has(rid) && (!e || e.deletedAt || e.calendarId !== link.calendarId); });
-  if (gone.length > 20 && !force) out.hold = gone.length; else for (const [rid, m] of gone) { await side.remove(link, rid, m.etag); byRid.delete(rid); out.sent++; await keep(); }
   for (const [rid, m] of byRid) { const e = store.peek(m.id); if (!e || stuck.has(rid) || e.deletedAt || e.calendarId !== link.calendarId) continue; const sig = sigOf(e); if (sig === m.sig) continue; const r = await side.update(link, rid, e, m.etag); byRid.set(rid, { ...m, etag: r.etag, sig }); out.sent++; await keep(); }
   for (const e of store.where('event', (x) => x.calendarId === link.calendarId && !has.has(x.id))) { const r = await side.insert(link, e); byRid.set(r.rid, { id: e.id, etag: r.etag, sig: sigOf(e) }); out.sent++; await keep(); }
+  if (gone.length > 20 && !force) out.hold = gone.length; else for (const [rid, m] of gone) { await side.remove(link, rid, m.etag); byRid.delete(rid); out.sent++; await keep(); }
 }
 // 還有幾筆在等網路
 export async function waiting(link) { if (!link.twoWay) return 0; const map = await readMap(link.id), by = new Map(Object.values(map).map((m) => [m.id, m.sig])), here = store.where('event', (e) => e.calendarId === link.calendarId); return here.filter((e) => by.get(e.id) !== sigOf(e)).length + [...by.keys()].filter((id) => !here.some((e) => e.id === id)).length; }

@@ -64,8 +64,9 @@ export function parseLine(input, { ctx = nlContext(), skip = [] } = {}) {
   const parts = items.length > 1 && !no.length && !url && items.every((d) => d.title && !/\uE000/.test(d.title) && d.title.length > 1) ? items.map((d) => ({ title: tidy(d.title), data: { ...dataOf(d, '', T), ...tok, priority: data.priority || d.priority || 'normal', tags } })) : null;
   return { title, marks, data: own, split: parts, apart: !!parts && new Set(parts.map((p) => p.data.due || p.data.start || '')).size === parts.length };
 }
-const cutOut = (text, marks) => { let out = '', i = 0; for (const m of marks) { if (m.from < i) continue; out += text.slice(i, m.from) + ' '; i = m.to; } return (out + text.slice(i)).replace(/(^|\s)(?:以?前|之前|(?:以|之)?內)(?=\s*\S)/, '$1'); };
-const tidy = (s) => s.replace(/\s+/g, ' ').replace(/([\u3400-\u9fff]) (?=[\u3400-\u9fff])/g, '$1').replace(/^[\s,，、。:：;；]+|[\s,，、:：;；]+$/g, '').trim();
+const cutOut = (text, marks) => { let out = '', i = 0; for (const m of marks) { if (m.from < i) continue; out += text.slice(i, m.from) + '\uE001'; i = m.to; } return (out + text.slice(i)).replace(/(^|[\s\uE001])(?:以?前|之前|(?:以|之)?內)(?=\s*\S)/, '$1'); };
+// 拿掉設定後的缺口（\uE001）：中文之間直接接起來，其他補一個空白；使用者自己打的空白留著
+const tidy = (s) => s.replace(/\s*\uE001[\s\uE001]*/g, '\uE001').replace(/([\u3400-\u9fff])\uE001(?=[\u3400-\u9fff])/g, '$1').replace(/\uE001/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,，、。:：;；]+|[\s,，、:：;；]+$/g, '').trim();
 const hostOf = (u) => { try { return new URL(u.split('\n')[0]).hostname.replace(/^www\./, ''); } catch { return u; } };
 
 const BULLET = /^\s*(?:[-*•·●○◦▪–—]\s+|\d{1,3}[.)、．]\s*(?=\D)|[（(]\d{1,3}[)）]\s*|[□☐☑✓✔✅]\s*)?(?:\[( |x|X)\]\s*)?/;

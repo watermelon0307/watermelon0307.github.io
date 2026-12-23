@@ -63,8 +63,10 @@ function rule(source, id, op, value) {
 }
 /** 照節點的 data 查：filter、search、sort、limit */
 export function queryRows(source, data = {}, resolve = (v) => v) {
-  const sort = list(resolve(data.sort)).map((s) => (typeof s === 'string' ? (s.startsWith('-') ? { field: s.slice(1), dir: 'desc' } : { field: s, dir: 'asc' }) : s)).map((s) => ({ ...s, field: fieldOf(source, s.field)?.id })).filter((s) => s.field), search = data.search === undefined ? '' : resolve(data.search);
-  const r = applyView(source, { filter: toFilter(source, data.filter, resolve), sort, limit: +resolve(data.limit) || 0 }, { query: search === null || search === undefined ? '' : String(search) }); return { items: r.items, total: r.total };
+  const want = list(resolve(data.sort)).map((s) => (typeof s === 'string' ? (s.startsWith('-') ? { field: s.slice(1), dir: 'desc' } : { field: s, dir: 'asc' }) : s)), stamp = /^(created|updated)(At)?$/.exec(want[0]?.field || ''), sort = want.map((s) => ({ ...s, field: fieldOf(source, s.field)?.id })).filter((s) => s.field), search = data.search === undefined ? '' : resolve(data.search), limit = +resolve(data.limit) || 0;
+  const r = applyView(source, { filter: toFilter(source, data.filter, resolve), sort: stamp ? [] : sort, limit: stamp ? 0 : limit }, { query: search === null || search === undefined ? '' : String(search) }); if (!stamp || fieldOf(source, want[0].field)) return { items: r.items, total: r.total };
+  // 加入、修改的時間不是欄位，自己排；同一刻加的照原本的先後
+  const key = stamp[1] + 'At', sign = want[0].dir === 'desc' ? -1 : 1, l = r.items.map((it, i) => [it, i]).sort(([a, i], [b, j]) => (a[key] === b[key] ? i - j : (a[key] || '') < (b[key] || '') ? -sign : sign)).map(([it]) => it); return { items: limit ? l.slice(0, limit) : l, total: r.total };
 }
 
 // ---------- 統計 ----------

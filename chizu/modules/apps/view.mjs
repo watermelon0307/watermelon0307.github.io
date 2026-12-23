@@ -1,13 +1,14 @@
 import { html, useState, useRef } from '../../core/lib.mjs';
 import { modules, moduleList, isOn, setOn, GROUPS, regSig } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
+import { has } from '../../core/find.mjs';
 import { usePane, link, openSplit, go } from '../../core/router.mjs';
 import { Page, Search, Icon, Btn, IconBtn, Toggle, Empty, menu, toast, cx, usePress } from '../../core/ui.mjs';
 import { isPinned, togglePin } from '../../shell/nav.mjs';
 import { recents, isSimple, simple } from './module.mjs';
 
 const tint = (m) => (m.tint ? { '--mt': `var(--${m.tint})`, '--mts': `var(--${m.tint}-soft)` } : undefined);
-const hit = (m, q) => !q || (m.name + ' ' + (m.en || '') + ' ' + (m.desc || '') + ' ' + (m.keywords || '')).toLowerCase().includes(q);
+const hit = (m, q) => has([m.name, m.en, m.desc, m.keywords, ...(m.alias || [])], q);
 function Tile({ m, small }) {
   const pane = usePane(), press = usePress((at) => menu(at, [{ label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openSplit(link(m.id)) }, { label: '在新分頁打開', icon: 'tabs', run: () => go(link(m.id), { tab: true }) }, '-', { label: isPinned(m.id) ? '從側欄移除' : '釘在側欄', icon: 'push-pin', run: () => togglePin(m.id) }, ...(m.required ? [] : [{ label: '收起來', icon: 'eye-slash', run: () => { setOn(m.id, false); toast(`已收起「${m.name}」，資料還在`, { action: { label: '復原', run: () => setOn(m.id, true) } }); } }])], { title: m.name }));
   return html`<a class=${cx('ap-t', small && 'is-small')} href=${link(m.id)} style=${tint(m)} ...${press} onClick=${(e) => { if (e.metaKey || e.ctrlKey) return; press.onClick(e); if (e.defaultPrevented) return; e.preventDefault(); pane.go(link(m.id)); }}><i><${Icon} n=${m.icon} /></i><b>${m.name}</b>${!small && m.desc ? html`<span>${m.desc}</span>` : null}</a>`;

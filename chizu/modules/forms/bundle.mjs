@@ -1,8 +1,9 @@
 // 把填寫頁包成一個 HTML 檔：在瀏覽器裡把用到的模組讀進來、接成一支程式，不用另外裝打包工具。
+// 句尾的分號要留著：壓縮過的程式裡，下一句 import 就是靠它認出開頭。
 // 只處理這幾支檔案真的用到的寫法（具名匯入匯出、預設匯出、(await import('…')).名稱），不是通用的打包器；測試會真的打開產生的檔案。
 const HERE = new URL('./fill/', import.meta.url).href, QR_SRC = new URL('../../../vendor/qrcode-generator/qrcode.js', import.meta.url).href;
-const IMPORT = /(^|[;\n}])(\s*)import\s*(?:([\w$]+)\s*(?:,\s*)?)?(?:\{([^}]*)\}|\*\s*as\s+([\w$]+))?\s*(?:from\s*)?(["'])([^"'\n]+)\6\s*;?/g;
-const LAZY = /\(await import\((["'])([^"'\n]+)\1\)\)\.([\w$]+)/g, EXPORT_LIST = /(^|[;\n}])(\s*)export\s*\{([^}]*)\}\s*(?:from\s*(["'])([^"'\n]+)\4)?\s*;?/g;
+const IMPORT = /(^|[;\n}])(\s*)import\s*(?:([\w$]+)\s*(?:,\s*)?)?(?:\{([^}]*)\}|\*\s*as\s+([\w$]+))?\s*(?:from\s*)?(["'])([^"'\n]+)\6/g;
+const LAZY = /\(await import\((["'])([^"'\n]+)\1\)\)\.([\w$]+)/g, EXPORT_LIST = /(^|[;\n}])(\s*)export\s*\{([^}]*)\}\s*(?:from\s*(["'])([^"'\n]+)\4)?/g;
 const names = (s) => s.split(',').map((x) => x.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').trim()).filter(Boolean).map((x) => { const [a, b] = x.split(/\s+as\s+/); return [a.trim(), (b || a).trim()]; });
 const texts = new Map(), text = (url) => { if (!texts.has(url)) texts.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error('少了一支檔案，重新整理再試一次'); return r.text(); }).catch((e) => { texts.delete(url); throw e; })); return texts.get(url); };
 

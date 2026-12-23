@@ -1,10 +1,12 @@
 @import url("../vault/style.css");
 /* 證件夾：一疊卡片 */
-.idc-stack, .idc-pile { isolation: isolate; } .idc-stack { position: relative; transition: height var(--t-slow) var(--ease); } .idc-c { position: absolute; inset: 0 0 auto; transition: transform 340ms var(--ease), opacity var(--t) var(--ease); } .idc-c.is-away { opacity: 0; pointer-events: none; }
-.idc-p .cz-pb { overflow-x: hidden; } .idc-info { display: grid; gap: 16px; margin-top: 20px; animation: idc-in 260ms var(--ease); } @keyframes idc-in { from { opacity: 0; transform: translateY(14px); } }
-.idc-none { display: grid; padding: 8px 0; } .idc-none button { display: grid; justify-items: center; align-content: center; gap: 6px; width: 100%; aspect-ratio: 1.586; padding: 16px; border: 1.5px dashed var(--line); border-radius: 18px; color: var(--ink-2); --ic: 26px; text-align: center; } .idc-none b { color: var(--ink); font-weight: var(--w-m); } .idc-none span { font-size: var(--fs-s); line-height: 1.6; max-width: 17em; } .idc-none button:active { background: var(--fill); }
+.idc-stack, .idc-pile { isolation: isolate; } .idc-stack { position: relative; margin: 0 -14px -24px; overflow: clip; transition: height var(--t-slow) var(--ease); } .idc-c { position: absolute; inset: 0 14px auto; transition: transform 340ms var(--ease), opacity var(--t) var(--ease); } .idc-c.is-away { opacity: 0; pointer-events: none; }
+.idc-p .cz-pb { overflow-x: hidden; } .idc-p.is-none { --pw: 440px; } .idc-info { display: grid; gap: 16px; margin-top: 20px; animation: idc-in 260ms var(--ease); } @keyframes idc-in { from { opacity: 0; transform: translateY(14px); } }
+.idc-none { display: grid; padding: 8px 0; } .idc-none button { display: grid; justify-items: center; align-content: center; gap: 6px; width: 100%; aspect-ratio: 1.586; padding: 16px; border: 1.5px dashed var(--line); border-radius: 18px; color: var(--ink-2); --ic: 26px; text-align: center; } .idc-none b { color: var(--ink); font-weight: var(--w-m); } .idc-none span { font-size: var(--fs-s); line-height: 1.6; max-width: 22em; text-wrap: balance; } .idc-none button:active { background: var(--fill); }
+/* 疊著時只看得到標題那一條，底下的字不要露出半截 */
+.idc-t:not(:last-child) .vt-id-t, .idc-stack:not(.is-open) > .idc-c:not(:last-child) .vt-id-t { visibility: hidden; }
 /* 平板與電腦 */
 .idc-desk { display: grid; grid-template-columns: minmax(280px, 34%) minmax(0, 1fr); height: 100%; } .idc-desk > .cz-page + * { border-left: 1px solid var(--line-2); } .idc-desk > .cz-page:first-child { --pw: 400px; }
 .idc-t { position: relative; transition: transform var(--t) var(--ease); } .idc-t > .vt-id { position: absolute; inset: 0 0 auto; } .idc-t.is-on { transform: translateX(10px); } @media (hover: hover) { .idc-t:not(.is-on):hover { transform: translateY(-4px); } }
-.idc-big { --pw: 560px; } .idc-hold { display: grid; justify-items: center; gap: 12px; max-width: 460px; margin: 8px auto 0; animation: idc-in 260ms var(--ease); } .idc-hold p { font-size: var(--fs-s); color: var(--ink-3); }
+.idc-big { --pw: 560px; } .idc-hold { display: grid; justify-items: center; gap: 12px; max-width: 460px; margin: 8px auto 0; animation: idc-in 260ms var(--ease); } .idc-hold > p { font-size: var(--fs-s); color: var(--ink-3); }
 @container pane (max-width: 760px) { .idc-desk { grid-template-columns: 280px minmax(0, 1fr); } }

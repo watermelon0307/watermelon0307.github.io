@@ -1,6 +1,7 @@
 // 權限審核中心：一張看得懂的授權表。上面是六類動作的預設，中間是例外與資料範圍，下面是已經允許出去的，都可以收回。
 import { html, useState, useEffect, useMemo } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
+import { has } from '../../core/find.mjs';
 import { store } from '../../core/store.mjs';
 import { PERMS, kinds, tools, toolList, toolLog, titleOf, modules, PERM_DEFAULT } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
@@ -30,8 +31,8 @@ function Matrix() {
 // ---------- 例外 ----------
 function pickTool(done) {
   sheet(({ close }) => {
-    const [q, setQ] = useState(''), t = q.trim().toLowerCase(), own = settings.peek('perm.tool', {}), list = useMemo(() => toolList().filter((x) => !own[x.name] && !x.quiet), []);
-    const hit = list.filter((x) => !t || [x.title, x.desc, x.keywords, modules.get(x.module)?.name].join(' ').toLowerCase().includes(t));
+    const [q, setQ] = useState(''), own = settings.peek('perm.tool', {}), list = useMemo(() => toolList().filter((x) => !own[x.name] && !x.quiet), []);
+    const hit = list.filter((x) => has([x.title, x.desc, x.keywords, modules.get(x.module)?.name], q));
     return html`<div class="ag-gap"><${Search} value=${q} onInput=${setQ} placeholder="想單獨設定哪個動作" auto /><${List}>${hit.slice(0, 80).map((x) => html`<${Row} key=${x.name} title=${x.title} sub=${[modules.get(x.module)?.name || (x.mcp ? 'MCP' : ''), PERMS[x.perm]].filter(Boolean).join('・')} onClick=${() => { close(); done(x); }} />`)}</${List}>${!hit.length && html`<p class="ag-quiet">沒有這個動作，換個說法找找看。</p>`}${hit.length > 80 && html`<p class="cz-dim">還有 ${hit.length - 80} 個，用搜尋縮小範圍。</p>`}</div>`;
   }, { title: '哪個動作要單獨設定', size: 'm' });
 }

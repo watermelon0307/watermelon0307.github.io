@@ -70,7 +70,7 @@ function Prep({ o, locked }) {
 function Waiting({ ev }) { const list = ev.dependsOn.map((d) => store.get(d.id || d)).filter((x) => x && !x.deletedAt); return list.length ? html`<${Fact} icon="git-branch">${list.map((x) => html`<span key=${x.id} class="cm-wait-one">${x.status === 'done' ? '已完成' : '要先做完'}：${titleOf(x)}</span>`)}</${Fact}>` : null; }
 // 知識庫、筆記裡可能用得到的，最多三個
 function Maybe({ ev, close }) {
-  const r = useAsync(() => import('./extras/pack.mjs').then((m) => m.related(ev, 3)), [ev.id, ev.title]), list = r.data || [];
+  const [list] = useAsync(() => import('./extras/pack.mjs').then((m) => m.related(ev, 3)), [ev.id, ev.title]); if (!list) return null;
   return list.map((x) => html`<button type="button" key=${x.id} class="cz-chip is-ghost" title="可能用得到" onClick=${() => { close(); openObject(x); }}><${Icon} n=${iconOf(x)} /><span>${titleOf(x)}</span></button>`);
 }
 async function openFile(a, all) {

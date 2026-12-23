@@ -1,11 +1,13 @@
 // 某一天發生了什麼、那時候長什麼樣子、怎麼回去。
 import { store } from '../../core/store.mjs';
 import { db } from '../../core/db.mjs';
-import { snapshot } from '../../core/versions.mjs';
+import { snapshot, versionsOf } from '../../core/versions.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { ymd, addDays, toDate, fmtShort } from '../../core/time.mjs';
 import { keepable } from './keep.mjs';
 
+// 新的在前。同步或匯入進來的版本，編號的順序不一定等於時間的順序
+export const versionsByTime = async (id) => (await versionsOf(id)).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 const start = (day) => toDate(day).getTime(), dayOf = (iso) => (iso ? ymd(new Date(iso)) : '');
 const count = (map, day, k) => { if (!day) return; const d = map.get(day) || { add: 0, edit: 0, gone: 0 }; d[k]++; map.set(day, d); };
 // 每一天各動了幾筆，給日期軸畫高低

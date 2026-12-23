@@ -62,13 +62,21 @@ export function parsePaper(text) {
   push(); return out;
 }
 const TOPIC = [['dinner', /聚餐|吃飯|火鍋|餐廳|烤肉|尾牙|春酒/], ['quiz', /小考|測驗|考卷|考試|題庫/], ['order', /訂購|訂單|團購|預購|代購/], ['feedback', /滿意|回饋|意見|評價|檢討|建議/], ['signup', /報名|參加|活動登記/], ['vote', /投票|票選|排名|選一個|選哪/], ['daily', /每天記|每日|自己記/]];
+// 「想吃火鍋、燒肉還是義式」：這種話本身就是一題選擇題
+const WHAT = { 吃: '想吃什麼', 喝: '想喝什麼', 去: '想去哪裡', 到: '想去哪裡', 看: '想看什麼', 玩: '想玩什麼', 買: '想買哪一個', 約: '約哪一天好' }, VERB = /^(?:大家|你們)?(?:比較)?(?:想要?|要|喜歡)?[吃喝去到看玩買選約用辦做穿坐]?/;
+function choiceOf(said) {
+  const seg = said.split(/[，,：:；;。]/).find((s) => /還是|或是|或者/.test(s)); if (!seg) return null; const l = seg.trim().replace(/[？?呢啊]+$/, '').split(/\s*(?:、|還是|或是|或者)\s*/).map((s) => s.trim()).filter(Boolean); let verb = VERB.exec(l[0])?.[0] || '', lead = '';
+  if (!verb) { const m = /^(.{1,8}?)([吃喝去看玩買])(.+)$/.exec(l[0]); if (m) { lead = m[1]; verb = m[2]; l[0] = l[0].slice(lead.length); } }
+  const opts = l.map((s) => (verb && s.startsWith(verb) ? s.slice(verb.length) : s.replace(/^(?:想|要)?(?=[吃喝去])[吃喝去]/, ''))).filter(Boolean); return opts.length > 1 && opts.every((o) => [...o].length <= 14) ? { seg, lead, q: { title: lead + (WHAT[verb.at(-1)] || '選哪一個'), opts } } : null;
+}
 const HEAD = /^(?:請|麻煩)?(?:你)?(?:幫我|替我|我想要?|我要|想要?)?\s*(?:做|建立?|設計|新增|弄|出|寫|開|產生|準備)?(?:一)?(?:份|個|張)?\s*/;
 /** 一句話（「做一份問卷，問大家想吃什麼、哪天有空」）→ 設計 */
 export function parseIdea(text) {
-  const said = String(text).trim().replace(/[。.!！]+$/, ''), topic = TOPIC.find(([, re]) => re.test(said))?.[0], kind = /報名表?/.test(said) ? '報名' : /小考|測驗/.test(said) ? '小考' : /訂購單?|訂單/.test(said) ? '訂購' : /投票/.test(said) ? '投票' : '調查';
+  const whole = String(text).trim().replace(/[。.!！]+$/, ''), pick = choiceOf(whole), said = pick ? whole.replace(pick.seg, '').replace(/[，,：:；;]\s*$/, '') : whole, topic = TOPIC.find(([, re]) => re.test(said))?.[0], kind = /報名表?/.test(said) ? '報名' : /小考|測驗/.test(said) ? '小考' : /訂購單?|訂單/.test(said) ? '訂購' : /投票/.test(said) ? '投票' : '調查';
   const body = said.replace(HEAD, '').replace(/^(?:(.{0,14}?)的?)?(?:問卷調查|問卷|意見調查表?|調查表|表單|報名表|小考|測驗|訂購單|投票表?)\s*/, (_, a) => (a ? `${a}，` : '')).replace(/^[，,：:\s]+/, ''), what = /[，,：:]/.test(body) ? body.split(/[，,：:]/)[0] : '';
   const parts = body.replace(/^(?:來)?(?:問一?下?|調查一?下?|統計|了解|知道|收集|蒐集)/, '').split(/[，,、；;：:]|(?:以及|還有|跟|和)(?=[^，,、]{2,})/).map((s) => s.trim().replace(/^(?:來|用來|可以)?(?:問一?下?|調查一?下?|統計|了解|知道|要填|要有|包含|包括|收集|蒐集)(?:他們|大家|對方)?/, '').replace(/^(?:參加的人|同學|同事|朋友|客人|對方|大家)(?:的)?/, '').trim()).filter((s) => s.length > 1 && s !== what);
-  const base = topic && templateOf(topic), name = (said.match(/(?:一份|一個|一張|做|辦|的)?([\u4e00-\u9fa5A-Za-z0-9]{2,10}?)(?:的)?(?:報名表|報名|問卷|調查|小考|測驗|滿意度)/) || [])[1]?.replace(/^(?:幫我|我想|做|建立|設計|一份|一個|一張|份|個|張|問)+/, ''), title = name && name.length > 1 ? name + (kind === '調查' && /滿意/.test(said) ? '滿意度' : kind) : base?.title || '';
+  const base = topic && templateOf(topic), name = (said.match(/(?:一份|一個|一張|做|辦|的)?([\u4e00-\u9fa5A-Za-z0-9]{2,10}?)(?:的)?(?:報名表|報名|問卷|調查|小考|測驗|滿意度)/) || [])[1]?.replace(/^(?:幫我|我想|做|建立|設計|一份|一個|一張|份|個|張|問)+/, ''), title = name && name.length > 1 ? name + (kind === '調查' && /滿意/.test(said) ? (/滿意/.test(name) ? '調查' : '滿意度') : kind) : base?.title || '';
+  if (pick) { const rest = parts.map((p) => finish(readTitle(p))); return { title: what || body.slice(0, 20) || pick.lead || base?.title || '小調查', desc: '', look: base?.look, thanks: base?.thanks, questions: [Q('short', '你的名字', must), { ...finish(pick.q), required: true }, ...rest.filter((q) => !/名字|姓名/.test(q.title) && q.title !== what && q.title !== body)] }; }
   if (parts.length < 2) return base ? { ...base, title: name ? title : base.title } : { title: title || said.slice(0, 16), questions: [Q('short', '你的名字', must), ...parts.map((p) => ({ ...guess(p), title: p }))], look: undefined };
   const asks = parts.map((p) => finish(readTitle(p))), hasName = asks.some((q) => /姓名|名字|稱呼/.test(q.title));
   return { title: title || '小調查', desc: '', look: base?.look, thanks: base?.thanks, questions: [...(hasName ? [] : [Q('short', '你的名字', must)]), ...asks] };

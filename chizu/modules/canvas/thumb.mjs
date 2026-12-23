@@ -62,11 +62,11 @@ function wire(e, node, k) {
   return html`<g key=${e.id}><path d=${line.d} fill="none" stroke=${color} stroke-width=${w} stroke-dasharray=${dash ? dash.join(' ') : undefined} stroke-linecap="round" stroke-linejoin="round" />${heads}${at && 12.5 * k > 3 && html`<rect x=${at.x - em(e.label.split('\n')[0]) * 6.25 - 4} y=${at.y - 9} width=${em(e.label.split('\n')[0]) * 12.5 + 8} height="18" rx="4" fill="var(--cn-paper, var(--surface))" />${words(e.label.split('\n')[0], { x: at.x - 100, y: at.y - 9, w: 200, h: 18 }, 12.5, { color: 'var(--ink-2)', k, max: 1 })}`}</g>`;
 }
 
-/** doc 文件｜px 大約會顯示多寬（決定字要不要畫出來）｜ratio 寬高比 */
-export function Thumb({ doc, px = 300, ratio = 1.6, pad = 0.07, label, class: c }) {
+/** doc 文件｜px 大約會顯示多寬（決定字要不要畫出來）｜ratio 寬高比｜whole 一定要看到全部（不然很長的圖只畫最上面，才看得清楚是什麼） */
+export function Thumb({ doc, px = 300, ratio = 1.6, pad = 0.07, whole = false, label, class: c }) {
   const body = useMemo(() => {
     const b = boundsOf(doc); if (!b.w && !b.h) return null;
-    const m = Math.max(b.w, b.h * ratio) * pad + 8, w = Math.max(b.w + m * 2, (b.h + m * 2) * ratio, 260), h = w / ratio, k = px / w, x = b.x + b.w / 2 - w / 2, y = b.y + b.h / 2 - h / 2, node = new Map(doc.nodes.map((n) => [n.id, n]));
+    const m = Math.max(b.w, b.h * ratio) * pad + 8, full = Math.max(b.w + m * 2, (b.h + m * 2) * ratio, 260), w = whole ? full : Math.min(full, Math.max((b.w + m * 2) * 2, 420)), h = w / ratio, k = px / w, x = b.x + b.w / 2 - w / 2, y = w < full ? b.y - 24 : b.y + b.h / 2 - h / 2, node = new Map(doc.nodes.map((n) => [n.id, n]));
     const gone = (n) => { for (let at = n, i = 0; at && i < 20; i++) { if (at.hidden) return true; at = node.get(at.parentId) || node.get(at.groupId); } return false; };
     // 上層的框先畫；再多就只畫比較大的，兩千個物件的縮圖也不會卡
     const depth = (n) => { let d = 0; for (let at = node.get(n.parentId); at && d < 12; at = node.get(at.parentId)) d++; return d; };
@@ -76,6 +76,6 @@ export function Thumb({ doc, px = 300, ratio = 1.6, pad = 0.07, label, class: c 
     const back = list.filter((n) => n.type === 'frame' || n.data?.shape === 'lane' || n.type === 'device'), front = list.filter((n) => !back.includes(n));
     const one = (n) => { let v; try { v = (DRAW[n.type] || other)(n, k); } catch { v = other(n); } return html`<g key=${n.id} transform=${`translate(${n.x} ${n.y})${n.rot ? ` rotate(${n.rot} ${n.w / 2} ${n.h / 2})` : ''}`} opacity=${n.type !== 'ink' && n.style?.opacity < 1 ? n.style.opacity : undefined}>${v}</g>`; };
     return html`<svg viewBox=${`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">${back.map(one)}${doc.edges.length <= MAX && doc.edges.filter((e) => !e.hidden).map((e) => wire(e, node, k))}${front.map(one)}</svg>`;
-  }, [doc, px, ratio]);
+  }, [doc, px, ratio, whole]);
   return html`<span class=${'cn-th' + (c ? ' ' + c : '')} role=${label ? 'img' : undefined} aria-label=${label}>${body}</span>`;
 }

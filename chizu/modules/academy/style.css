@@ -1,0 +1,64 @@
+/* 學院。前綴 ac-；--c 是科目自己的顏色，只用在細線、圓點和很淡的底 */
+.ac .ac-home { display: grid; gap: 28px; } .ac .ac-home > div { display: grid; align-content: start; gap: 28px; min-width: 0; }
+@container pane (min-width: 860px) { .ac .ac-home { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 28px 48px; } }
+.ac-none { color: var(--ink-3); font-size: var(--fs-b); line-height: 1.7; padding: 4px 0; }
+.ac-bad { color: var(--bad); font-size: var(--fs-s); }
+.ac-lines { display: grid; margin: 0 -10px; }
+.ac-all { justify-self: start; margin: 4px 0 0 -10px; }
+
+/* 接著讀 */
+.ac-next { display: grid; gap: 4px; padding: 20px 20px 18px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
+.ac-next-l { font-size: var(--fs-s); color: var(--ink-3); }
+.ac-next h2 { font-size: 1.375rem; line-height: 1.45; font-weight: var(--w-t); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ac-next p { color: var(--ink-2); font-size: var(--fs-b); } .ac-next footer { display: flex; gap: 6px; margin-top: 14px; } .ac-next footer .is-primary { min-width: 160px; }
+@container pane (max-width: 599px) { .ac-next footer .is-primary { flex: 1; } }
+
+/* 第一次來 */
+.ac-start { display: grid; gap: 20px; padding-top: 12px; } .ac-start h2 { font-size: 1.25rem; font-weight: var(--w-t); }
+.ac-start > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.ac-start button { display: grid; justify-items: start; gap: 4px; padding: 18px 16px; text-align: left; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); --ic: 22px; } .ac-start button .ic { color: var(--ink-2); margin-bottom: 8px; } .ac-start b { font-weight: var(--w-t); font-size: var(--fs-b); } .ac-start small { font-size: var(--fs-s); line-height: 1.5; color: var(--ink-3); }
+@media (hover: hover) { .ac-start button:hover { border-color: var(--accent-line); background: var(--accent-soft); } }
+
+/* 一堂課的一行 */
+.ac-cl { display: grid; grid-template-columns: 48px 3px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; width: 100%; min-height: 56px; padding: 8px 10px; border-radius: var(--r-b); text-align: left; color: inherit; }
+@media (hover: hover) { .ac-cl:hover, .ac-ex:hover, .ac-wk:hover { background: var(--fill); } }
+.ac-cl time { display: grid; justify-items: end; line-height: 1.4; } .ac-cl time b { font-weight: var(--w-m); font-size: var(--fs-b); } .ac-cl small { font-size: var(--fs-s); color: var(--ink-3); } .ac-cl > i { align-self: stretch; margin: 2px 0; border-radius: 2px; background: var(--c, var(--line)); }
+.ac-cl > span { display: grid; min-width: 0; } .ac-cl > span b { font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ac-cl > span small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-cl em { font-style: normal; font-size: var(--fs-s); padding: 2px 8px; border-radius: var(--r-full); background: var(--accent-soft); color: var(--accent-ink); } .ac-cl em.is-plain { background: var(--fill); color: var(--ink-2); }
+.ac-cl.is-past { color: var(--ink-3); } .ac-cl.is-past > i { opacity: .4; } .ac-cl.is-off b { text-decoration: line-through; color: var(--ink-3); } .ac-cl.is-off > i { opacity: .3; }
+
+/* 作業與考試的一行 */
+.ac-wk { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 4px; min-height: 56px; padding: 6px 10px 6px 2px; border-radius: var(--r-b); } .ac-wk > a { display: grid; min-width: 0; color: inherit; padding: 2px 0; } .ac-wk b { font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-wk small { display: flex; gap: 10px; font-size: var(--fs-s); color: var(--ink-3); min-width: 0; } .ac-wk time, .ac-steps time { font-size: var(--fs-s); color: var(--ink-3); white-space: nowrap; } .ac time.is-late { color: var(--bad); } .ac time.is-today { color: var(--warn); } .ac-wk.is-done b { color: var(--ink-3); text-decoration: line-through; }
+.ac-co { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ac-co::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.ac-ex { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; column-gap: 14px; min-height: 60px; padding: 8px 10px; border-radius: var(--r-b); color: inherit; } .ac-ex > span:last-child { display: grid; min-width: 0; } .ac-ex > span:last-child b { font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ac-ex > span:last-child small { font-size: var(--fs-s); color: var(--ink-3); }
+.ac-days { display: flex; align-items: baseline; justify-content: flex-end; gap: 3px; white-space: nowrap; } .ac-days b { font-size: 1.5rem; line-height: 1.2; font-weight: var(--w-t); } .ac-days small { font-size: var(--fs-s); color: var(--ink-3); } .ac-days.is-soon b { color: var(--bad); }
+.ac-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 4px; } .ac-duo a { display: grid; gap: 2px; padding: 10px; margin: 0 -2px; border-radius: var(--r-b); color: inherit; } .ac-duo b { font-size: 1.5rem; line-height: 1.25; font-weight: var(--w-t); } .ac-duo span { font-size: var(--fs-s); color: var(--ink-3); } @media (hover: hover) { .ac-duo a:hover { background: var(--fill); } } .ac-duo a:first-child { margin-left: -10px; }
+
+/* 課表 */
+.ac-week { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0 0 8px -10px; } .ac-week b { font-weight: var(--w-m); white-space: nowrap; } .ac-week .cz-side { margin-left: 8px; } .ac-week .sp { flex: 1; }
+.ac-tt { display: grid; grid-template-columns: 40px repeat(var(--n), minmax(0, 1fr)); grid-template-rows: 48px repeat(var(--r), minmax(64px, auto)); margin: 0 -4px 32px; }
+.ac-th { display: grid; place-content: center; justify-items: center; line-height: 1.35; } .ac-th b { font-weight: var(--w-m); font-size: var(--fs-s); color: var(--ink-2); } .ac-th small { font-size: var(--fs-s); color: var(--ink-3); } .ac-th.is-today b { color: var(--ink); } .ac-th.is-today small { min-width: 24px; padding: 0 5px; border-radius: var(--r-full); text-align: center; background: var(--accent); color: var(--on-accent, #2B2217); }
+.ac-tp { display: grid; align-content: start; justify-items: center; padding-top: 6px; line-height: 1.35; border-top: 1px solid var(--line-2); } .ac-tp b { font-size: var(--fs-s); font-weight: var(--w-m); color: var(--ink-2); } .ac-tp small { font-size: .6875rem; color: var(--ink-3); }
+.ac-td { border-top: 1px solid var(--line-2); border-left: 1px solid var(--line-2); min-height: 64px; } @media (hover: hover) { .ac-td:hover { background: var(--fill); } }
+.ac-tc { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 2px; width: calc(100% / var(--of) - 5px); margin: 3px 0 3px calc(100% / var(--of) * var(--at) + 3px); padding: 7px 6px 6px 9px; overflow: hidden; text-align: left; border-radius: var(--r-s); background: color-mix(in srgb, var(--c) 13%, var(--surface)); color: var(--ink); }
+.ac-tc::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c); } .ac-tc b { font-size: var(--fs-s); line-height: 1.4; font-weight: var(--w-t); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .ac-tc.is-short b { -webkit-line-clamp: 2; } .ac-tc small { font-size: var(--fs-x); line-height: 1.35; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.ac-tc.is-off { background: var(--fill); color: var(--ink-3); } .ac-tc.is-off b { text-decoration: line-through; } .ac-tc.is-off::before { opacity: .35; } .ac-tc.is-moved { outline: 1.5px dashed var(--c); outline-offset: -1.5px; }
+@container pane (max-width: 599px) { .ac-tt { grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); } .ac-tc { padding: 6px 4px 5px 7px; } }
+.ac-one { display: grid; gap: 14px; } .ac-one > p { display: grid; gap: 3px; } .ac-one p b { font-weight: var(--w-m); } .ac-one p span { color: var(--ink-2); font-size: var(--fs-b); } .ac-one em { font-style: normal; color: var(--warn); font-size: var(--fs-s); }
+.ac-two { display: grid; gap: 8px; width: min(100%, 280px); margin: 0 auto; }
+
+/* 表單裡的小排版 */
+.ac-fromto { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; } .ac-fromto > span { color: var(--ink-3); font-size: var(--fs-s); }
+.ac-pers { display: grid; gap: 8px; } .ac-pers > div { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; } .ac-pers input { text-align: center; }
+.ac-rev { display: grid; } .ac-rev > div { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line-2); } .ac-rev > div:first-child { border-top: 0; padding-top: 0; } .ac-rev > div > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .ac-rev > div > div:first-child > :first-child { flex: 1; } .ac-rev > div > div + div > :last-child { flex: 1 1 90px; } .ac-rev small { font-size: var(--fs-s); color: var(--ink-3); }
+.ac-wait { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; color: var(--ink-2); }
+
+/* 科目 */
+.ac-ct { display: flex; align-items: center; gap: 10px; min-width: 0; } .ac-ct::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.ac-goal { font-size: 1.0625rem; line-height: 1.7; color: var(--ink-2); } .ac-soon { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 0 6px; } .ac-soon b { font-weight: var(--w-m); } .ac-soon span { color: var(--ink-2); } .ac-mat { white-space: pre-wrap; color: var(--ink-2); line-height: 1.7; overflow-wrap: anywhere; }
+.ac-gr { display: grid; margin: 0 -10px; } .ac-gr button { display: grid; grid-template-columns: minmax(0, 1fr) 72px 48px; align-items: center; gap: 12px; min-height: 52px; padding: 6px 10px; border-radius: var(--r-b); text-align: left; } @media (hover: hover) { .ac-gr button:hover { background: var(--fill); } } .ac-gr span { display: grid; min-width: 0; } .ac-gr b { font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ac-gr small { font-size: var(--fs-s); color: var(--ink-3); } .ac-gr i { height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; } .ac-gr u { display: block; height: 100%; border-radius: 3px; background: var(--ink-3); } .ac-gr em { font-style: normal; font-weight: var(--w-t); text-align: right; }
+
+/* 作業細節 */
+.ac-steps { display: grid; margin: 6px 0 0 -10px; } .ac-steps > div { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 4px; min-height: 46px; } .ac-steps .is-done .cz-edit { color: var(--ink-3); text-decoration: line-through; } .ac-steps form { margin: 6px 0 0 10px; }
+.ac-files { display: grid; } .ac-file { display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--line-2); } .ac-file:first-child { border-top: 0; } .ac-file > button:first-child { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; text-align: left; } .ac-file img, .ac-file i { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-s); object-fit: cover; background: var(--fill); font: var(--w-m) .625rem/1 var(--mono, monospace); color: var(--ink-2); } .ac-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -20,21 +20,18 @@ export function wouldLoop(links, from, to) {
 }
 
 /**
- * 關鍵路徑：晚一天，整個就會晚一天的那幾件。spans：Map(id → { start, end })。
- * 從最後往前推每一件還能晚幾天，0 天的就是。沒有任何相依時回空的，因為每一件都各做各的。
+ * 關鍵路徑：一件接一件、最長的那一串，決定整個最快什麼時候做完。spans：Map(id → { start, end })。
+ * 只算每件要幾天和先後順序，不管中間刻意留的空檔。沒有任何相依時回空的，因為每一件都各做各的。
  */
 export function criticalPath(spans, links) {
   const good = links.filter((l) => spans.has(l.from) && spans.has(l.to)), ids = new Set(), lines = new Set(); if (!good.length) return { ids, lines };
-  const next = new Map(); for (const l of good) (next.get(l.from) || next.set(l.from, []).get(l.from)).push(l.to);
-  let last = ''; for (const id of new Set(good.flatMap((l) => [l.from, l.to]))) if (spans.get(id).end > last) last = spans.get(id).end;
-  const slack = new Map(), gap = (a, b) => Math.max(0, diffDays(spans.get(a).end, spans.get(b).start) - 1);
-  const slackOf = (id, trail = new Set()) => {
-    if (slack.has(id)) return slack.get(id); if (trail.has(id)) return Infinity; trail.add(id);
-    const after = next.get(id) || [], v = after.length ? Math.min(...after.map((t) => gap(id, t) + slackOf(t, trail))) : diffDays(spans.get(id).end, last);
-    trail.delete(id); slack.set(id, v); return v;
-  };
-  for (const l of good) for (const id of [l.from, l.to]) if (slackOf(id) <= 0) ids.add(id);
-  for (const l of good) if (ids.has(l.from) && ids.has(l.to) && gap(l.from, l.to) + slackOf(l.to) <= 0) lines.add(l.from + '>' + l.to);
+  const all = [...new Set(good.flatMap((l) => [l.from, l.to]))], base = all.reduce((d, id) => (spans.get(id).start < d ? spans.get(id).start : d), spans.get(all[0]).start), days = (id) => diffDays(spans.get(id).start, spans.get(id).end) + 1;
+  const early = new Map(), late = new Map(), before = (id) => good.filter((l) => l.to === id).map((l) => l.from), after = (id) => good.filter((l) => l.from === id).map((l) => l.to);
+  // 互相等的資料（不該有，但可能從別處匯入）走到同一件就停
+  const finish = (id, trail = []) => { if (early.has(id)) return early.get(id); if (trail.includes(id)) return 0; const list = before(id), v = (list.length ? Math.max(...list.map((x) => finish(x, [...trail, id]))) : diffDays(base, spans.get(id).start)) + days(id); early.set(id, v); return v; };
+  const end = Math.max(...all.map((id) => finish(id))), latest = (id, trail = []) => { if (late.has(id)) return late.get(id); if (trail.includes(id)) return Infinity; const list = after(id), v = list.length ? Math.min(...list.map((x) => latest(x, [...trail, id]) - days(x))) : end; late.set(id, v); return v; };
+  for (const id of all) if (latest(id) <= finish(id)) ids.add(id);
+  for (const l of good) if (ids.has(l.from) && ids.has(l.to) && finish(l.from) + days(l.to) === finish(l.to)) lines.add(l.from + '>' + l.to);
   return { ids, lines };
 }
 

@@ -1,5 +1,6 @@
 import { defineModule } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
+import { has } from '../../core/find.mjs';
 import { go } from '../../core/router.mjs';
 import { agentTools } from './tools.mjs';
 import { agentSamples } from './samples.mjs';
@@ -31,6 +32,6 @@ export default defineModule({
     { id: 'agents.stop', title: '緊急停止所有 MCP 工具', icon: 'octagon-x', keywords: '停掉 中止 外部', run: async () => { const [{ mcp, syncTools }, { toast }] = await Promise.all([import('../../ai/mcp.mjs'), import('../../core/ui.mjs')]); try { (await mcp()).stop(true); syncTools(); toast('MCP 已全部停下，要到 MCP 工具頁才會再打開', { icon: 'octagon-x' }); } catch (e) { toast(e.message, { tone: 'bad' }); } } }
   ],
   // 在搜尋列打助手的名字，就能直接找他說話
-  finders: [{ id: 'agents', title: '助手', order: 7, run: async (q) => { const t = q.trim().toLowerCase(); if (t.length < 2) return []; return personaList().filter((p) => [p.title, p.role].some((x) => (x || '').toLowerCase().includes(t))).slice(0, 4).map((p) => ({ id: 'talk-' + p.id, icon: p.icon, title: `跟${p.title}說`, sub: p.desc, run: async () => (await import('./kit.mjs')).talkTo(p.id) })); } }],
+  finders: [{ id: 'agents', title: '助手', order: 7, run: async (q) => { if (q.trim().length < 2) return []; return personaList().filter((p) => has([p.title, p.role], q)).slice(0, 4).map((p) => ({ id: 'talk-' + p.id, icon: p.icon, title: `跟${p.title}說`, sub: p.desc, run: async () => (await import('./kit.mjs')).talkTo(p.id) })); } }],
   samples: agentSamples
 });

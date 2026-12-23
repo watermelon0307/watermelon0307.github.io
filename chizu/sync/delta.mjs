@@ -88,6 +88,7 @@ const matters = (c) => c.new || Object.keys(c.set || {}).some((k) => k !== 'dele
 /** row → { s, clashes:[{ path, was, a, b, from, to }], lost }。lost＝有人改了已經永久刪除的東西，但原本的內容已經不在底稿裡 */
 export function fold(row) {
   const clashes = [], by = {}, edits = row.ek ? [row.ek] : [];
+  const inBase = (c) => (row.ek && row.ek.d !== c.d ? { ...row.ek, u: row.b?.updatedAt } : null);   // 已經合進底稿的，只記得最後是誰改的
   let s = row.b ? { ...row.b } : null, dead = row.dk || null, last = null, lost = false;
   for (const c of row.c) {
     const found = [];
@@ -105,7 +106,7 @@ export function fold(row) {
     else {
       for (const [k, v] of Object.entries(c.set || {})) { if (k === 'deletedAt') continue; const before = s[k]; if (c.new && (k === 'createdAt' || k === 'source')) continue; s[k] = mergeValue(c.was?.[k], before, v, k, found); if (!same(s[k], before)) { if (!found.length || found.at(-1).path.split('.')[0] !== k) by[k] = c; } }
       for (const k of c.gone || []) if (same(s[k], c.was?.[k])) delete s[k];
-      for (const f of found) clashes.push({ ...f, from: by[f.path.split('.')[0]] || null, to: c });
+      for (const f of found) clashes.push({ ...f, from: by[f.path.split('.')[0]] || inBase(c), to: c });
       for (const f of found) by[f.path.split('.')[0]] = c;
       dead = trash(s, c, { edits, dead, clashes });
     }

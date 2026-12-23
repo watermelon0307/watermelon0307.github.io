@@ -30,27 +30,28 @@ export function saveTasks(list, label) {
 function shift(skip, a, b) { let i = 0; while (i < a.length && a[i] === b[i]) i++; const d = b.length - a.length; return skip.map(([f, t]) => (f >= i ? [f + d, t + d, a.slice(f, t)] : [f, t, a.slice(f, t)])).filter(([f, t, s]) => f >= 0 && b.slice(f, t) === s).map(([f, t]) => [f, t]); }
 
 export function AddBar({ list = 'today', date, inputRef, onAdded, placeholder = '新增待辦，例如：明天下午三點前交報告', auto, extra, text0 = '' }) {
-  const own = useRef(), ta = inputRef || own, [text, setText] = useState(text0), [skip, setSkip] = useState([]), [over, setOver] = useState({}), [focus, setFocus] = useState(false), [apart, setApart] = useState(null), [caret, setCaret] = useState(0);
+  const own = useRef(), ta = inputRef || own, [text, setText] = useState(text0), [skip, setSkip] = useState([]), [over, setOver] = useState({}), [focus, setFocus] = useState(false), [said, setSaid] = useState(null), blur = useRef(0), [apart, setApart] = useState(null), [caret, setCaret] = useState(0);
   const base = useMemo(() => ({ ...defaultsFor(list, date), ...extra }), [list, date, extra]), many = linesOf(text).length > 1;
   const p = useMemo(() => (text.trim() && !many ? parseLine(text, { skip }) : null), [text, skip, many]), rows = useMemo(() => (many ? parseMany(text) : []), [text, many]);
   const data = mix(base, p?.data, over), split = p?.split && (apart ?? p.apart), tok = focus && !many ? tokenAt(text, caret) : null, live = focus || !!text;
   useEffect(() => { if (auto) setTimeout(() => ta.current?.focus(), 80); }, []);
   useEffect(() => { setOver({}); }, [list, date]);
   useLayoutEffect(() => { const el = ta.current; if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 168) + 'px'; }, [text]);
-  const type = (v) => { setSkip((s) => shift(s, text, v)); setText(v); if (!v) { setOver({}); setSkip([]); setApart(null); } };
+  const type = (v) => { if (v) setSaid(null); setSkip((s) => shift(s, text, v)); setText(v); if (!v) { setOver({}); setSkip([]); setApart(null); } };
   const submit = () => {
     const l = many ? rows.map((r) => ({ title: r.title, data: mix(base, r.data, over), done: r.done })) : split ? p.split.map((r) => ({ title: r.title, data: mix(base, r.data, over) })) : p ? [{ title: p.title, data }] : []; if (!l.length || !l[0].title) return;
-    const ids = saveTasks(l); setText(''); setSkip([]); setOver({}); setApart(null); ta.current?.focus(); onAdded?.(ids);
+    const ids = saveTasks(l); setText(''); setSkip([]); setOver({}); setApart(null); ta.current?.focus(); setSaid(onAdded?.(ids) || null);
     if (l.length > 1) toast(`加了 ${l.length} 件`, { undo: true });
   };
   const key = (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } else if (e.key === 'Escape' && !text) e.target.blur(); };
+  // 點別的地方時膠囊列晚一點才收：馬上收的話下面整片會往上跳，那一下就點不到原本要點的東西（blur）
   // 拿掉膠囊：句子裡的字放回標題，清單帶的就不要了
   const drop = (f, fields = [f]) => { const ms = (p?.marks || []).filter((m) => fields.includes(m.field)); if (ms.length) setSkip((s) => [...s, ...ms.map((m) => [m.from, m.to])]); setOver((o) => ({ ...Object.fromEntries(Object.entries(o).filter(([k]) => !fields.includes(k))), ...Object.fromEntries(fields.filter((k) => has(base[k])).map((k) => [k, k === 'tags' ? [] : null])) })); };
   const put = (x) => setOver((o) => ({ ...o, ...x }));
-  return html`<div class=${cx('tk-new', live && 'is-live')} onFocusCapture=${() => setFocus(true)} onBlurCapture=${(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false); }}>
+  return html`<div class=${cx('tk-new', live && 'is-lit')} onFocusCapture=${() => { clearTimeout(blur.current); setFocus(true); }} onBlurCapture=${(e) => { if (e.currentTarget.contains(e.relatedTarget)) return; clearTimeout(blur.current); blur.current = setTimeout(() => { setFocus(false); setSaid(null); }, 240); }}>
     <div class="tk-new-l"><${Icon} n="plus" /><div class="tk-new-t"><div class="tk-new-hl" aria-hidden="true">${hl(text, p?.marks || [])}</div><textarea ref=${ta} rows="1" value=${text} placeholder=${placeholder} aria-label="新增待辦" enterkeyhint="done" autocomplete="off" onInput=${(e) => { type(e.target.value); setCaret(e.target.selectionStart); }} onKeyUp=${(e) => setCaret(e.target.selectionStart)} onClick=${(e) => setCaret(e.target.selectionStart)} onKeyDown=${key} /></div>
       ${text.trim() && html`<button type="button" class="tk-new-go" onClick=${submit}>${many || split ? `加 ${many ? rows.length : p.split.length} 件` : '加入'}</button>`}</div>
-    ${live && html`<div class="tk-new-c" onMouseDown=${(e) => { if (e.target.closest('button') && !e.target.closest('input')) e.preventDefault(); }}>${tok ? html`<${Hints} tok=${tok} onPick=${(s) => { const v = text.slice(0, tok.from) + s + ' ' + text.slice(tok.to); type(v); setCaret(tok.from + s.length + 1); requestAnimationFrame(() => { ta.current?.focus(); ta.current?.setSelectionRange(tok.from + s.length + 1, tok.from + s.length + 1); }); }} />` : html`<${Pills} data=${data} base=${base} put=${put} drop=${drop} many=${many} />`}
+    ${live && html`<div class="tk-new-c" onMouseDown=${(e) => { if (e.target.closest('button') && !e.target.closest('input')) e.preventDefault(); }}>${said && html`<small class="tk-new-n" role="status">${said.text}${said.run && html`<button type="button" onClick=${said.run}>看看</button>`}</small>`}${tok ? html`<${Hints} tok=${tok} onPick=${(s) => { const v = text.slice(0, tok.from) + s + ' ' + text.slice(tok.to); type(v); setCaret(tok.from + s.length + 1); requestAnimationFrame(() => { ta.current?.focus(); ta.current?.setSelectionRange(tok.from + s.length + 1, tok.from + s.length + 1); }); }} />` : html`<${Pills} data=${data} base=${base} put=${put} drop=${drop} many=${many} />`}
       ${p?.split && html`<button type="button" class=${cx('cz-chip', split && 'is-on')} aria-pressed=${!!split} onClick=${() => setApart(!split)}><${Icon} n="arrows-split" /><span>拆成 ${p.split.length} 件</span></button>`}</div>`}
   </div>`;
 }

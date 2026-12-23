@@ -21,7 +21,9 @@ test('重新整理：做完的不重做，沒做完的接著跑，做到一半�
     localStorage.setItem('t.hang', '1');
     const a = save([{ id: 'one', type: 't.note', params: { title: '第一則' } }, { id: 'big', type: 't.echo', params: { value: '長'.repeat(9000) }, dependsOn: ['one'] }, { id: 'slow', type: 't.echo', params: { value: '{{one.noteId}}', ms: 3000 }, dependsOn: ['big'] }, { id: 'end', type: 't.echo', params: { value: '{{big.value}}' }, dependsOn: ['slow'] }], { title: '接著跑' });
     const b = save([{ id: 'send', type: 't.send', params: { value: '哈囉', hang: '1' } }, { id: 'after', type: 't.echo', params: { value: '{{send.text}}' }, dependsOn: ['send'] }], { title: '送出' });
-    const x = F.runFlow(a), y = F.runFlow(b), z = F.runFlow(b); await until(() => x.run.peek().nodes.slow.status === 'running' && y.run.peek().nodes.send.status === 'running' && sent() === 1); await wait(150); return { a, b, x: x.id, y: y.id, z: z.id };
+    const y = F.runFlow(b), z = F.runFlow(b); await until(() => y.run.peek().nodes.send.status === 'running' && sent() === 1);
+    const x = F.runFlow(a); await until(() => x.run.peek().nodes.slow.status === 'running');   // 慢的那條最後才開始：電腦很忙時，才不會別條還沒開始它就跑完了
+    await wait(150); return { a, b, x: x.id, y: y.id, z: z.id };
   });
   await again();
   const r = await page.evaluate(async (ids) => {

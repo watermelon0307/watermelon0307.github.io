@@ -26,7 +26,7 @@ const plan = {
   async update_note(a, ctx) {
     const { note, blocks } = await body(a, ctx), patch = {};
     if (a.title !== undefined) patch.title = String(a.title).trim();
-    if (a.markdown !== undefined) { const r = mdToBlocks(a.markdown), next = r.title && !patch.title && r.title !== note.title ? toMd(a.markdown) : r.blocks; Object.assign(patch, noteFields({ blocks: keepIds(blocks, next) })); }
+    if (a.markdown !== undefined) { const r = mdToBlocks(a.markdown), next = r.title && !patch.title && r.title !== note.title ? toMd(a.markdown) : r.blocks; Object.assign(patch, noteFields({ blocks: ops.keepIds(blocks, next) })); }
     if (a.tags) patch.tags = cleanTags(a.tags);
     if (a.add_tags || a.remove_tags) { const drop = cleanTags(a.remove_tags); patch.tags = cleanTags([...(patch.tags || note.tags || []), ...cleanTags(a.add_tags)]).filter((t) => !drop.includes(t)); }
     for (const k of ['color', 'icon', 'pinned']) if (a[k] !== undefined) patch[k] = a[k] || (k === 'pinned' ? false : null);
@@ -59,11 +59,6 @@ const plan = {
   }
 };
 const lastFilled = (blocks) => { let n = blocks.length; while (n && blocks[n - 1].type === 'paragraph' && !blocks[n - 1].content) n--; return n; };
-// 整篇換掉時，內容一樣的區塊沿用原本的編號，別則引用它的地方才不會斷掉
-function keepIds(before, next) {
-  const pool = new Map(); for (const b of before) { const k = b.type + '|' + blockText(b); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(b.id); }
-  return next.map((b) => { const id = pool.get(b.type + '|' + blockText(b))?.shift(); return id ? { ...b, id } : b; });
-}
 const apply = async (p, label) => {
   await snapshot(p.note.id, '改寫之前');
   store.tx(label, () => {
@@ -123,7 +118,7 @@ export const run = {
   async search_notes({ query = '', folder, tag, type, days, limit = 12 }, ctx) {
     const inside = folder ? insideOf(folderId(folder)) : null, since = days ? addDays(today(), -days) : null, t = tag?.replace(/^#/, '');
     const ok = (n) => (!inside || inside.has(n.folderId)) && (!t || (n.tags || []).includes(t)) && (!type || n.type === type) && (!since || n.updatedAt >= since) && !(ctx.source === 'ai' && !canShareWithAI(n));
-    const hits = query.trim() ? search(query, { kinds: ['note'], limit: 200, forAI: ctx.source === 'ai' }).filter((h) => ok(h.object)).map((h) => ({ n: h.object, text: h.hits?.[0]?.snippet })) : store.all('note').filter((n) => ok(n) && !isSealed(n)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).map((n) => ({ n, text: n.excerpt }));
+    const hits = query.trim() ? (await search(query, { kinds: ['note'], limit: 200, forAI: ctx.source === 'ai' })).filter((h) => ok(h.object)).map((h) => ({ n: h.object, text: h.hits?.[0]?.snippet })) : store.all('note').filter((n) => ok(n) && !isSealed(n)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).map((n) => ({ n, text: n.excerpt }));
     const top = hits.slice(0, Math.min(50, limit));
     return { message: hits.length ? `找到 ${hits.length} 則${query ? `和「${short(query)}」有關的` : ''}筆記` : `沒有找到${query ? `「${short(query)}」` : '符合的筆記'}`, ids: top.map((h) => h.n.id), data: top.map(({ n, text }) => ({ id: n.id, title: nameOf(n), text: short(text || n.excerpt, 160), tags: n.tags || [], folder: folderPath(homeOf(n)), updatedAt: n.updatedAt })) };
   },

@@ -3,4 +3,4 @@ import { html } from '../../core/lib.mjs';
 import { Btn } from '../../core/ui.mjs';
 import { go } from '../../core/router.mjs';
 import { LockRows } from './prefs.mjs';
-export default () => html`<div class="cz-form"><${LockRows} /><div><${Btn} size="s" icon="vault" onClick=${() => go('#/vault/settings')}>主密碼、復原碼、匯出</${Btn}></div></div>`;
+export default () => html`<div class="cz-form"><${LockRows} /><div><${Btn} size="s" onClick=${() => go('#/vault/settings')}>主密碼、復原碼、匯出</${Btn}></div></div>`;

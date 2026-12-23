@@ -17,7 +17,7 @@ const fields = async (f) => ({ ...(await putFile(f)), name: f.name, size: f.size
 
 async function readText(b) {
   const blob = b.blobId ? await blobs.blob(b.blobId) : await (await fetch(b.url)).blob(), all = await blob.text(), cut = all.slice(0, 200000);
-  sheet(() => html`<pre class="eb-file-x">${cut}</pre>${all.length > cut.length && html`<p class="eb-tip">只顯示前面一部分，下載可以看全部</p>`}`, { title: nameOf(b), size: 'l' });
+  sheet(() => html`<pre class="eb-fl-x">${cut}</pre>${all.length > cut.length && html`<p class="eb-tip">只顯示前面一部分，下載可以看全部</p>`}`, { title: nameOf(b), size: 'l' });
 }
 function FileBlock({ block, update, api, readOnly, selected }) {
   const { src, gone } = useFile(block), [open, setOpen] = useState(false), [swap, setSwap] = useState(false), name = nameOf(block), ext = extOf(name), kind = kindOf(block);
@@ -40,7 +40,7 @@ function FileBlock({ block, update, api, readOnly, selected }) {
   ];
   const info = [ext && ext.toUpperCase(), sizeText(block.size), gone && '不在這台裝置上'].filter(Boolean).join('・');
   return html`<${Box} kind="file" class=${cx(open && 'is-open')} ...${{ selected, readOnly }}>
-    <div class="eb-file"><button type="button" class="eb-file-b" onClick=${show}><${Icon} n=${iconFor(block)} /><span><b>${name}</b>${info && html`<small>${info}</small>`}</span></button>
+    <div class="eb-fl"><button type="button" class="eb-fl-b" onClick=${show}><${Icon} n=${iconFor(block)} /><span><b>${name}</b>${info && html`<small>${info}</small>`}</span></button>
       <${Tool} n="download" label="下載" onClick=${() => saveFile(block, name)} />${!readOnly && html`<${More} items=${more} />`}</div>
     ${open && src && html`<div class="eb-frame is-pdf"><iframe src=${src} title=${name} /></div>`}</${Box}>`;
 }

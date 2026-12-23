@@ -5,7 +5,7 @@ import { settings } from '../../../core/settings.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { Btn, Icon, IconBtn, Page, menu, toast, prompt, cx, usePress, useDrag, useDrop, justDragged } from '../../../core/ui.mjs';
 import { dragging } from '../../../core/ui/sort.mjs';
-import { runTool, tools } from '../../../core/registry.mjs';
+import { runTool } from '../../../core/registry.mjs';
 import { INBOX, childFolders, insideOf, makeFolder, homeOf, nameOf } from '../data.mjs';
 import * as ops from '../ops.mjs';
 import { renameFolder, dropFolder, pickFolder } from '../acts.mjs';
@@ -48,16 +48,20 @@ function Folder({ f, depth, scope, counts }) {
     ${open && kids.map((k) => html`<${Folder} key=${k.id} f=${k} depth=${depth + 1} scope=${scope} counts=${counts} />`)}`;
 }
 
-// 拖著筆記時才出現：放上去就變成日程或待辦
-function Turn({ icon, label, tool, args }) {
-  const ref = useRef(), pane = usePane();
-  useDrop(ref, { accept: isNotes, onDrop: async (d) => { for (const id of d.ids) { const n = store.peek(id); if (n?.kind !== 'note') continue; try { const r = await runTool(tool, args(nameOf(n)), { source: 'user' }), made = r.ids?.[0]; if (made) store.link(made, n.id, '來自筆記', { undo: false }); toast(r.message, { undo: r.undoId || true, action: r.open && { label: '看看', run: () => pane.go(r.open) } }); } catch (e) { toast(e.message, { tone: 'warn' }); } } } });
+// 拖著筆記時才出現：放上去就變成日程或待辦，兩邊互相連著
+const TURNS = [
+  { id: 'event', icon: 'calendar-plus', label: '變成日程', run: async (n, el) => { const { openCreate } = await import('../../calendar/open.mjs'); return openCreate({ title: nameOf(n), links: [n.id] }, el); } },
+  { id: 'task', icon: 'circle-check', label: '變成待辦', run: async (n) => { const r = await runTool('create_task', { title: nameOf(n), parsed: true }, { source: 'user' }); store.link(r.ids[0], n.id, '來自筆記', { undo: false }); toast(r.message, { undo: r.undoId || true }); } }
+];
+function Turn({ icon, label, run }) {
+  const ref = useRef();
+  useDrop(ref, { accept: isNotes, onDrop: async (d) => { for (const id of d.ids) { const n = store.peek(id); if (n?.kind === 'note') try { await run(n, ref.current); } catch (e) { toast(e?.message || '沒有完成，再試一次。', { tone: 'warn' }); } } } });
   return html`<div class="nt-turn-i" ref=${ref}><${Icon} n=${icon} /><span>${label}</span></div>`;
 }
-const DropZone = () => {
-  const d = dragging.value?.data; if (!d || !isNotes(d)) return null; const day = new Date(), at = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  return html`<div class="nt-turn">${tools.has('create_event') && html`<${Turn} icon="calendar-plus" label="變成日程" tool="create_event" args=${(title) => ({ title, startAt: at, allDay: true })} />`}${tools.has('create_task') && html`<${Turn} icon="circle-check" label="變成待辦" tool="create_task" args=${(title) => ({ title, parsed: true })} />`}</div>`;
-};
+function Turns() {
+  const d = dragging.value?.data;
+  return d && isNotes(d) ? html`<div class="nt-turn">${TURNS.map((t) => html`<${Turn} key=${t.id} ...${t} />`)}</div>` : null;
+}
 
 export function Side({ scope, page, onHide }) {
   const pane = usePane(), counts = usePaced(countAll, [], 300), [allTags, setAll] = useState(false), templates = useExt('templates'), top = childFolders(null), tags = allTags ? counts.tags : counts.tags.slice(0, 8);
@@ -75,7 +79,7 @@ export function Side({ scope, page, onHide }) {
     ${templates.pickTemplate && html`<${Item} icon="layout-template" name="模板" href="#/notes/templates" />`}
     <${Item} icon=${ARCHIVE.icon} name=${ARCHIVE.name} on=${scope === 'archive'} href=${hrefOf('archive')} onDrop=${{ ok: isNotes, run: (d) => { ops.archive(d.ids); toast('收進封存了', { undo: true }); } }} />
     <${Item} icon="trash-2" name="垃圾桶" href="#/trash" onDrop=${{ ok: isNotes, run: (d) => { ops.trash(d.ids); toast('移到垃圾桶了', { undo: true }); } }} />
-  </nav><${DropZone} />`;
+  </nav><${Turns} />`;
   if (page) return html`<${Page} title="筆記" class="nt-side is-page">${body}</${Page}>`;
   return html`<aside class="nt-side"><div class="nt-side-h"><h1>筆記</h1><${IconBtn} n="panel-left-close" size="s" label="收起這一欄" onClick=${onHide} /></div><div class="nt-side-new"><${Btn} kind="primary" block icon="plus" onClick=${() => pane.go(newHref(scope))}>新筆記</${Btn}></div>${body}</aside>`;
 }

@@ -38,5 +38,6 @@ export async function api(path, init = {}) {
 }
 export async function quota() { const r = await api('/quota'); if (!r.ok) throw new Error('目前讀不到額度'); return r.json(); }
 export const coins = signal(null);                                                 // 最近一次官方回應帶回來的虹幣餘額
+export async function readCoins() { const r = await api('/wallet'); if (!r.ok) return null; const j = await r.json(); if (Number.isFinite(j.coins)) coins.value = j.coins; return coins.peek(); }
 // 去登入、去商城：在外殼裡就開外殼的頁面，獨立開啟就開新分頁
 export function openWarmth(page = '', hash = '') { const up = shell(); if (up && page) { up.WarmthOS.nav(page + hash); return true; } window.open(new URL(page ? 'os/' + page + hash : '', ROOT).href, '_blank', 'noopener'); return true; }

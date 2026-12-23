@@ -6,7 +6,7 @@ import { settings } from '../../core/settings.mjs';
 import { today, dateOf, fmtRelDay, fmtDate, diffDays, addDays } from '../../core/time.mjs';
 import { fold } from '../../text/hans.mjs';
 import { Page, Btn, IconBtn, Icon, Section, Empty, Note, Check, Search, Select, Field, Input, Toggle, Slider, Stepper, DateField, ColorDots, TagField, useMore, useNow, menu, sheet, confirm, toast, cx } from '../../core/ui.mjs';
-import { tree, cardsIn, todayQueue, countByDeck, totalByDeck, base, removeDeck, moveCards, pauseCards, resetCards, retagCards, replaceIn, tagsUsed } from './data.mjs';
+import { tree, cardsIn, todayQueue, countByDeck, totalByDeck, base, removeDeck, moveCards, pauseCards, resetCards, retagCards, replaceIn, tagsUsed, COLORS, TONES } from './data.mjs';
 import { countOf, stateOf, isLeech, rulesFor, examPlan, dueOn } from './plan.mjs';
 import { openReview } from './session.mjs';
 import { openEditor, DeckSelect, deckOptions, langOptions } from './edit.mjs';
@@ -18,7 +18,7 @@ const SHOW = { all: '全部', due: '今天', new: '新的', leech: '老是忘的
 
 export function DeckPage({ id, cardId }) {
   useNow(60000); const pane = usePane(), d = store.get(id), [text, setText] = useState(''), [show, setShow] = useState('all'), [sel, setSel] = useState(null), t = tree();
-  useEffect(() => { if (!cardId) return; const c = store.peek(cardId); pane.go('#/cards/' + id, { replace: true }); if (c && !c.deletedAt) openEditor(c); else toast('這張卡片不在了'); }, [cardId]);
+  useEffect(() => { if (!cardId) return; const c = store.peek(cardId); pane.go('#/cards/' + id, { replace: true }); if (c?.kind === 'card' && !c.deletedAt) openEditor(c); else toast('這張卡片不在了'); }, [cardId]);
   const all = d && !d.deletedAt ? cardsIn(id, t) : [], rules = rulesFor(t, id, base()), leech = base().leech;
   const list = useMemo(() => { const q = fold(text.trim().toLowerCase()), now = new Date().toISOString(); return all.filter((c) => (show === 'all' || (show === 'new' ? stateOf(c) === 'new' : show === 'off' ? stateOf(c) === 'suspended' : show === 'leech' ? isLeech(c, leech) : show === 'due' ? !['new', 'suspended'].includes(stateOf(c)) && dueOn(c, rules, now) <= today() : (c.tags || []).includes(show.slice(4)))) && (!q || fold([c.front, c.back, c.extra, ...(c.tags || [])].join('\n').toLowerCase()).includes(q))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.createdAt < b.createdAt ? -1 : 1)); }, [all.length, text, show, store.count('card'), all]), [n, end] = useMore(list.length, 80);
   if (!d || d.deletedAt) return html`<${Page} title="知識卡" back=${() => pane.go('#/cards')}><${Empty} icon="cards-three" title="這副牌組不在了" text="可能已經刪掉。30 天內都還在垃圾桶裡。" action=${html`<${Btn} onClick=${() => pane.go('#/cards')}>回知識卡</${Btn}>`} /></${Page}>`;
@@ -50,7 +50,7 @@ function Bulk({ sel, list, set, pane }) {
 const exams = () => store.all('event').filter((e) => /考|測驗|檢定|exam|test/i.test(e.title || '') && e.startAt && dateOf(e.startAt) > today()).sort((a, b) => (a.startAt < b.startAt ? -1 : 1)).slice(0, 3);
 function DeckForm({ id }) {
   const d = store.get(id), b = base(), t = tree(), set = (p) => store.update(id, p, { label: '修改牌組設定', merge: 'deck-' + id }); if (!d) return null; const under = new Set(t.under(id)), near = exams(), left = d.exam ? diffDays(today(), d.exam) : 0;
-  return html`<div class="ke"><${Field} label="名稱"><${Input} value=${d.title} onInput=${(title) => set({ title })} /></${Field}><${Field} label="顏色"><${ColorDots} value=${d.color} onChange=${(color) => set({ color })} /></${Field}>
+  return html`<div class="ke"><${Field} label="名稱"><${Input} value=${d.title} onInput=${(title) => set({ title })} /></${Field}><${Field} label="顏色"><${ColorDots} custom=${false} colors=${COLORS.map((c) => [`var(--${c})`, TONES[c]])} value=${`var(--${d.color || 'taro'})`} onChange=${(v) => set({ color: v.slice(6, -1) })} /></${Field}>
     <${Field} label="放在哪一副裡面"><${Select} label="放在哪一副裡面" value=${d.parentId || ''} options=${[{ v: '', label: '最外層' }, ...deckOptions(t).filter((o) => !under.has(o.v))]} onChange=${(v) => set({ parentId: v || null })} /></${Field}>
     <${Field} label="考試日期" hint=${d.exam ? (left > 0 ? `還有 ${left} 天。在那之前會排完，考前一週每張再看一次。` : '這一天過了，已經恢復平常的排法。') : '填了就會照著日子排完'}><${DateField} value=${d.exam} onChange=${(v) => set({ exam: v })} placeholder="沒有考試" />${!d.exam && near.length > 0 && html`<div class="kd-exams">${near.map((e) => html`<button type="button" key=${e.id} onClick=${() => set({ exam: dateOf(e.startAt) })}>${e.title}　${fmtDate(e.startAt)}</button>`)}</div>`}</${Field}>
     ${!(d.exam && left > 0) && html`<${Field} row label="每天新的" hint=${d.perDay == null ? '跟著總設定' : ''}><${Stepper} value=${d.perDay ?? b.perDay} min=${0} max=${500} step=${5} unit="張" label="每天新的" onChange=${(v) => set({ perDay: v })} /></${Field}>`}

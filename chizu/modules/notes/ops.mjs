@@ -4,6 +4,7 @@ import { snapshot } from '../../core/versions.mjs';
 import { fmtDate, dateOf } from '../../core/time.mjs';
 import { blockId } from '../../core/id.mjs';
 import { cloneBlocks, inlineText } from '../../fmt/blocks.mjs';
+import { blockText } from '../../text/diff.mjs';
 import { nameOf, wordsOf, excerptOf, cleanTags, paragraph, blocksOf, isSealed, eachBlock, homeOf } from './data.mjs';
 import { renameLinks } from './links.mjs';
 
@@ -108,6 +109,11 @@ export function keepOne(id, others) {
 }
 
 // ---------- 其他 ----------
+/** 整篇換掉時，內容一樣的區塊沿用原本的編號，別則引用它的地方才不會斷掉 */
+export function keepIds(before, next) {
+  const pool = new Map(); for (const b of before) { const k = b.type + '|' + blockText(b); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(b.id); }
+  return next.map((b) => { const id = pool.get(b.type + '|' + blockText(b))?.shift(); return id ? { ...b, id } : b; });
+}
 export function duplicateNote(id) {
   const n = store.peek(id), { id: _i, kind: _k, createdAt: _c, updatedAt: _u, version: _v, sealed: _s, ...rest } = n;
   if (n.sealed) throw new Error('上鎖的筆記要先打開、拿掉鎖，才能再做一份。');

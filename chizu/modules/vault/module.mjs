@@ -3,10 +3,16 @@ import { addReminders } from '../../core/remind.mjs';
 import { addDays, atISO, today } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
 
+// 「打開密碼箱」，或直接問「我的 Netflix 密碼是多少」：芝芝不能代查，只能帶過去。「提醒我改密碼」不是在問密碼
+function wantsVault(text) {
+  const s = text.replace(/[\s？?。]/g, ''), open = /^(請|幫我|麻煩)?(打開|開啟|開|去|看|進|到)?(我的|起司|芝芝)?(密碼箱|密碼庫|證件夾|證件包)$/.exec(s); if (open) return { args: { where: /證件/.test(open[3] + open[4]) ? 'idcards' : 'vault' }, score: 0.9 };
+  if (!/密碼/.test(s) || /產生|生成|一組|改|換|設|提醒|記得|待辦|筆記/.test(s)) return null;
+  return /密碼(是|為)?(什麼|多少|幾號|哪個|忘)/.test(s) || /^(請|幫我|麻煩)?(查|找|看|告訴我|給我).{0,16}密碼$/.test(s) ? { args: { where: 'vault' }, score: 0.92 } : null;
+}
 // 給芝芝的工具只有這兩個。產生的密碼直接放進剪貼簿，回給模型的只有「放好了」，不含密碼
 const tools = [
   { name: 'open_vault', title: '打開密碼箱', icon: 'vault', perm: 'read', desc: '帶使用者到密碼箱（要自己輸入主密碼）。看不到、也不能代查裡面的任何內容。', params: { type: 'object', properties: { where: { type: 'string', enum: ['vault', 'idcards'], description: '密碼箱或證件夾，預設密碼箱' } } },
-    match: (t) => { const s = t.replace(/\s/g, ''), id = /證件夾|證件包/.test(s); return (id || /密碼箱|密碼庫/.test(s)) && /^(請|幫我|麻煩)?(打開|開|開啟|去|看|進|到)?(我的|起司|芝芝)?(密碼箱|密碼庫|證件夾|證件包)$/.test(s) ? { args: { where: id ? 'idcards' : 'vault' }, score: 0.9 } : /(我的|查|找|記得|多少).*密碼.*(是|多少|什麼|嗎|？|\?)?$/.test(s) && !/產生|改|設/.test(s) ? { args: { where: 'vault' }, score: 0.5 } : null; },
+    match: wantsVault,
     run: ({ where } = {}) => { const to = where === 'idcards' ? '#/idcards' : '#/vault'; go(to); return { message: where === 'idcards' ? '證件夾打開了，輸入主密碼就能看' : '密碼箱打開了，輸入主密碼就能看', open: to }; } },
   { name: 'generate_password', title: '產生密碼', icon: 'dices', perm: 'read', desc: '產生一組隨機密碼，直接放進使用者的剪貼簿。不會把密碼告訴你。', params: { type: 'object', properties: { length: { type: 'number', description: '幾個字，8 到 48，預設 20' }, words: { type: 'boolean', description: '要好記的英文詞組' } } },
     match: (t) => { if (!/密碼/.test(t) || !/產生|生成|隨機|想一組|做一組|來一組|給我一組/.test(t)) return null; const n = +(/(\d{1,2})\s*(個字|位|字元|碼)/.exec(t)?.[1] || 0); return { args: { ...(n >= 8 && n <= 48 && { length: n }), ...(/好記|詞組|單字/.test(t) && { words: true }) }, score: 0.85 }; },

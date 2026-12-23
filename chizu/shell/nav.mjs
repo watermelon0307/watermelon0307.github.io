@@ -4,7 +4,7 @@ import { modules, moduleList, isOn, GROUPS, titleOf, iconOf, slotList, regSig } 
 import { settings } from '../core/settings.mjs';
 import { store, saveState } from '../core/store.mjs';
 import { route, go, link, tabs, activeTab, switchTab, closeTab, openSplit, closeSplit, split, parseHash, HOME } from '../core/router.mjs';
-import { me, coins, openWarmth, inShell, leave } from '../core/account.mjs';
+import { me, coins, readCoins, openWarmth, inShell, leave } from '../core/account.mjs';
 import { Icon, IconBtn, Kbd, Avatar, Dot } from '../core/ui/base.mjs';
 import { menu, toast } from '../core/ui/overlay.mjs';
 import { useSort, moveIn } from '../core/ui/sort.mjs';
@@ -47,9 +47,11 @@ export function Sidebar() {
     <${NavFoot} full=${full} />
   </nav>`;
 }
+// 打開選單時才去問餘額，問到了就換成數字
+const CoinWord = () => (coins.value == null ? '虹幣與方案' : `虹幣 ${coins.value.toLocaleString('en-US')}`);
 export function accountMenu(e) {
-  const u = me.peek();
-  return menu(e, [u.signedIn ? { label: coins.peek() == null ? '虹幣與方案' : `虹幣 ${coins.peek()}`, icon: 'coins', run: () => openWarmth('Store.html') } : { label: '用餘溫帳號登入', icon: 'sign-in', run: () => openWarmth(), hint: '官方 AI 需要登入' }, { label: '備份與同步', icon: 'cloud-arrow-up', run: () => go('#/sync') }, { label: '切換外觀', icon: 'palette', hint: lookName(), run: openLook }, { label: '設定', icon: 'settings', run: () => go('#/settings') }, '-', { label: '復原', icon: 'arrow-u-up-left', keys: 'mod+z', disabled: !store.canUndo(), run: () => { const l = store.undo(); if (l) toast('已復原：' + l); } }, { label: '重做', icon: 'arrow-u-up-right', keys: 'mod+shift+z', disabled: !store.canRedo(), run: () => { const l = store.redo(); if (l) toast('已重做：' + l); } }], { title: u.signedIn ? u.name : '這台裝置上的芝芝' });
+  const u = me.peek(); if (u.signedIn && online.peek()) readCoins().catch(() => {});
+  return menu(e, [u.signedIn ? { label: html`<${CoinWord} />`, icon: 'coins', run: () => openWarmth('Store.html') } : { label: '用餘溫帳號登入', icon: 'sign-in', run: () => openWarmth(), hint: '官方 AI 需要登入' }, { label: '備份與同步', icon: 'cloud-arrow-up', run: () => go('#/sync') }, { label: '切換外觀', icon: 'palette', hint: lookName(), run: openLook }, { label: '設定', icon: 'settings', run: () => go('#/settings') }, '-', { label: '復原', icon: 'arrow-u-up-left', keys: 'mod+z', disabled: !store.canUndo(), run: () => { const l = store.undo(); if (l) toast('已復原：' + l); } }, { label: '重做', icon: 'arrow-u-up-right', keys: 'mod+shift+z', disabled: !store.canRedo(), run: () => { const l = store.redo(); if (l) toast('已重做：' + l); } }], { title: u.signedIn ? u.name : '這台裝置上的芝芝' });
 }
 // 存檔與連線狀態，只在需要注意時變色
 export function SaveLine() { const s = saveState.value; return html`<small class=${cx('sh-save', s === 'error' && 'is-bad')}>${s === 'error' ? '有東西沒存進去' : s === 'saving' ? '儲存中' : online.value ? '已存在這台裝置' : '離線中，照常可用'}</small>`; }

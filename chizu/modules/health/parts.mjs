@@ -23,7 +23,7 @@ export function Lines({ items, onChange, placeholder, make = (text) => ({ id: sh
 }
 function grow(el) { if (!el) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
 const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
-function FileRow({ f, onDrop }) { const u = useBlobUrl(f.id), pic = /^image\//.test(f.mime || ''); return html`<${Row} icon=${pic ? 'image' : 'file-text'} title=${f.name} sub=${size(f.size)} ...${pic ? { onClick: () => u && lightbox([{ src: u, name: f.name }]) } : { href: u || undefined, target: '_blank' }} end=${html`<${IconBtn} n="x" size="s" label=${`拿掉「${f.name}」`} onClick=${onDrop} />`} />`; }
+function FileRow({ f, onDrop }) { const u = useBlobUrl(f.id), pic = /^image\//.test(f.mime || ''); return html`<${Row} icon=${pic ? 'image' : 'file-text'} title=${f.name} sub=${size(f.size)} ...${pic ? { onClick: () => lightbox([{ blobId: f.id, caption: f.name }]) } : { href: u || undefined, target: '_blank' }} end=${html`<${IconBtn} n="x" size="s" label=${`拿掉「${f.name}」`} onClick=${onDrop} />`} />`; }
 export function Files({ files, onChange }) {
   const [busy, set] = useState(false), pick = async () => { const l = await pickFiles({ accept: 'image/*,application/pdf,.doc,.docx,.txt', multiple: true }); if (!l.length) return; set(true); try { onChange([...files, ...(await keepFiles(l))]); } catch (e) { say(e); } finally { set(false); } };
   return html`<div class="hl-files">${files.length > 0 && html`<${List}>${files.map((f) => html`<${FileRow} key=${f.id} f=${f} onDrop=${() => { onChange(files.filter((x) => x.id !== f.id)); }} />`)}</${List}>`}<${Btn} icon="paperclip" busy=${busy} onClick=${pick}>${files.length ? '再加檔案' : '加照片或檔案'}</${Btn}></div>`;

@@ -20,7 +20,8 @@ export const between = (type, from, to) => listOf(type).filter((o) => o.date >= 
 export const lastOf = (type) => listOf(type).at(-1) || null;
 export const get = (id) => { const o = store.get(id); return o?.kind === 'health' && !o.deletedAt ? o : null; };
 export const drop = (ids, label = '刪掉紀錄') => store.remove(ids, { label });
-const add = (type, data, label) => store.create('health', { type, ...data, title: '' }, { label });
+// 標題一律中性：連到日程時看得到「看診單」，看不出科別
+const add = (type, data, label) => store.create('health', { type, ...data, title: type === 'visit' ? '看診單' : '' }, { label });
 
 // ---------- 設定 ----------
 const BASE = {
@@ -113,7 +114,7 @@ export function putOnCalendar(v, title = '回診') {
   if (!v.date) throw new Error('先選看診的日期'); const t = v.time, e = v.eventId && store.peek(v.eventId), data = { title: title.trim() || '回診', timezone: localTz(), allDay: !t, startAt: t ? atISO(v.date, t) : v.date, endAt: t ? addMinutes(atISO(v.date, t), 60) : v.date, category: 'life', status: 'scheduled' };
   return store.tx('排進日程', () => {
     if (e && !e.deletedAt) return store.update(e.id, data);
-    const ev = store.create('event', { ...data, reminders: [{ offsetMinutes: 1440, channel: 'notification' }, ...(t ? [{ offsetMinutes: 60, channel: 'notification' }] : [])], links: [{ to: v.id, rel: '看診單' }] }); store.update(v.id, { eventId: ev.id }); store.link(v.id, ev.id, '日程'); return ev;
+    const ev = store.create('event', { ...data, reminders: [{ offsetMinutes: 1440, channel: 'notification' }, ...(t ? [{ offsetMinutes: 60, channel: 'notification' }] : [])] }); store.update(v.id, { eventId: ev.id }); store.link(v.id, ev.id, '日程'); return ev;
   });
 }
 // 這次看完，順手排下一次：新的看診單、日程、兩張單子互相連好，一次復原
@@ -144,6 +145,6 @@ export async function keepFiles(files) { const out = []; for (const f of files) 
 // 連垃圾桶、附件、設定、操作紀錄一起清掉。日程上的回診不是健康紀錄，要不要刪由使用者決定
 export async function wipe({ events = false, tools = [] } = {}) {
   const all = [...store.everything(), ...store.everything({ trash: true })].filter((o) => o.kind === 'health'), files = [...all.reduce((s, o) => blobIdsIn(o, s), new Set())], evs = events ? all.map((o) => o.eventId).filter((id) => id && store.peek(id)) : [];
-  if (evs.length) store.remove(evs, { label: '刪掉回診日程' }); if (files.length) await blobs.remove(files); await store.destroy(all.map((o) => o.id));
+  if (files.length) await blobs.remove(files); await store.destroy([...all.map((o) => o.id), ...evs]);
   settings.set('ai.kinds', (v = {}) => { const { health, ...rest } = v; return rest; }); const names = new Set(tools), left = toolLog.peek().filter((e) => !names.has(e.tool)); toolLog.value = left; settings.set('log.tools', left.slice(0, 120)); return all.length;
 }

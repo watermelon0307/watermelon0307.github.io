@@ -1,6 +1,7 @@
 // 操作紀錄：像帳本一樣一天一頁，誰、什麼時候、做了什麼、可不可以復原，都是真的發生過的事。
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
+import { has } from '../../core/find.mjs';
 import { store } from '../../core/store.mjs';
 import { PERMS, toolLog } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
@@ -15,7 +16,7 @@ export const toCSV = (list) => '\uFEFF' + [['時間', '誰', '做了什麼', '�
 export default function Log({ route, base = '#/agents' }) {
   const pane = usePane(), all = toolLog.value, q0 = route?.query || {}, [q, setQ] = useState(''), [who, setWho] = useState(q0.by || 'others'), [what, setWhat] = useState('change');
   const list = useMemo(() => {
-    const t = q.trim().toLowerCase(); return all.filter((e) => (who === 'all' || (who === 'others' ? e.source !== 'user' : e.source === who)) && (what === 'all' || (what === 'bad' ? !e.ok : what === 'change' ? e.perm !== 'read' : e.perm === what)) && (!t || [e.title, e.message, e.error, whoOf(e).name, JSON.stringify(e.args)].join(' ').toLowerCase().includes(t)));
+    return all.filter((e) => (who === 'all' || (who === 'others' ? e.source !== 'user' : e.source === who)) && (what === 'all' || (what === 'bad' ? !e.ok : what === 'change' ? e.perm !== 'read' : e.perm === what)) && has([e.title, e.message, e.error, whoOf(e).name, JSON.stringify(e.args)], q));
   }, [all, q, who, what]);
   const days = useMemo(() => { const m = new Map(); for (const e of list) { const d = dateOf(e.at); if (!m.has(d)) m.set(d, []); m.get(d).push(e); } return [...m]; }, [list]);
   const undoable = list.filter((e) => e.undoId && store.canStep(e.undoId)), used = new Set(all.map((e) => e.source));

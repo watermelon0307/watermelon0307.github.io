@@ -1,6 +1,7 @@
 // 首頁的小工具格子：每一列一定排滿、同一列一樣高。版面（平日、晨間、工作…）各自記住放了哪些、多大。
 import { html, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
+import { has as matches } from '../../core/find.mjs';
 import { widgets, widgetList, modules, moduleList, regSig, GROUPS } from '../../core/registry.mjs';
 import { Btn, IconBtn, Icon, Guard, Skeleton, Row, List, Search, Seg, Empty, sheet, useSort, moveIn, useAsync, cx, toast } from '../../core/ui.mjs';
 import { shortId } from '../../core/id.mjs';
@@ -47,7 +48,7 @@ export function Board({ layout, size, edit }) {
 }
 export const addWidget = (layoutId) => sheet(({ close }) => html`<${Gallery} layoutId=${layoutId} close=${close} />`, { title: '加小工具', sub: '點一下就放到首頁', icon: 'squares-four', size: 'm' });
 function Gallery({ layoutId }) {
-  const [q, set] = useState(''), l = layouts().find((x) => x.id === layoutId), has = new Set(l.items.map((i) => i.id)), hit = (w) => !q || [w.title, w.desc, modules.get(w.module)?.name].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+  const [q, set] = useState(''), l = layouts().find((x) => x.id === layoutId), has = new Set(l.items.map((i) => i.id)), hit = (w) => matches([w.title, w.desc, modules.get(w.module)?.name], q);
   const list = widgetList().filter(hit), order = moduleList().map((m) => m.id), by = new Map(); for (const w of list) by.set(w.module, [...(by.get(w.module) || []), w]);
   const toggle = (w) => saveLayout(layoutId, (x) => ({ items: has.has(w.id) ? x.items.filter((i) => i.id !== w.id) : [...x.items, { id: w.id, size: w.sizes.includes('m') ? 'm' : w.sizes[0] }] }));
   return html`<div class="td-gal"><${Search} value=${q} onInput=${set} placeholder="找小工具" />${[...by].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ws]) => html`<section key=${id}><h4>${modules.get(id)?.name}</h4><${List}>${ws.map((w) => html`<${Row} key=${w.id} icon=${w.icon} title=${w.title} sub=${w.desc} onClick=${() => toggle(w)} end=${html`<span class="cz-side">${has.has(w.id) ? '已放上' : ''}</span><${IconBtn} n=${has.has(w.id) ? 'minus' : 'plus'} label=${has.has(w.id) ? '拿掉' : '放上'} onClick=${() => toggle(w)} />`} />`)}</${List}></section>`)}${!list.length && html`<${Empty} small title="沒有找到" />`}</div>`;

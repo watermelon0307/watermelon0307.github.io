@@ -6,7 +6,7 @@ import { fmtDate, today } from '../../core/time.mjs';
 import { Page, Btn, Field, Toggle, Select, Note, Icon, confirm, prompt, toast, useAsync } from '../../core/ui.mjs';
 import * as safe from './safe.mjs';
 import { canUse, enroll } from './device.mjs';
-import { openSheet } from './parts.mjs';
+import { openSheet, tried } from './parts.mjs';
 import { PassInput, NewPass, CodeCard, paper } from './gate.mjs';
 import { openImport, openExport } from './io-sheet.mjs';
 
@@ -46,7 +46,7 @@ export function Prefs() {
     <section><h2>上鎖</h2><${LockRows} /></section>
     <section><h2>打開的方法</h2><${Line} label="主密碼" hint="改了之後，裡面的內容不受影響"><${Btn} size="s" onClick=${changePass}>更改</${Btn}></${Line}>
       <${Line} label="復原碼" hint=${codeSeen ? '忘記主密碼時用' : '還沒有抄下來'}><${Btn} size="s" onClick=${newCode}>產生新的</${Btn}></${Line}>
-      ${devices.map((d, i) => html`<${Line} key=${i} label="指紋或臉部" hint=${d.name ? `${fmtDate(d.name)}加的` : ''}><${Btn} size="s" onClick=${async () => { await safe.dropDevice(d); toast('拿掉了。通行金鑰可以到系統設定裡刪除'); }}>拿掉</${Btn}></${Line}>`)}
+      ${devices.map((d, i) => html`<${Line} key=${i} label="指紋或臉部" hint=${d.name ? `${fmtDate(d.name)}加的` : ''}><${Btn} size="s" onClick=${() => tried(async () => { await safe.dropDevice(d); toast('拿掉了。通行金鑰可以到系統設定裡刪除'); })}>拿掉</${Btn}></${Line}>`)}
       ${!devices.length && able && html`<${Line} label="指紋或臉部" hint="不用每次都打主密碼"><${Btn} size="s" onClick=${addDevice}>打開</${Btn}></${Line}>`}</section>
     <section><h2>檢查與提醒</h2><${Field} row label="密碼用多久算太舊"><${Select} size="s" label="密碼用多久算太舊" value=${settings.get('vault.old', 365)} options=${OLD} onChange=${(v) => settings.set('vault.old', v)} /></${Field}>
       <${Field} row label="證件快到期時提醒" hint="通知不會寫是哪一張"><${Toggle} on=${settings.get('vault.remind', true)} label="證件快到期時提醒" onChange=${(v) => { settings.set('vault.remind', v); safe.saveDue(); }} /></${Field}></section>

@@ -16,7 +16,7 @@ export default function ConnectPage({ route, base = '#/flow' }) {
   // 整頁過去授權再回來的：先把結果收好，再打開原本那一頁
   useEffect(() => { if (wait) takeReturn().then(setBack, () => {}).finally(() => setWait(false)); }, []);
   if (wait) return html`<${Page} title=" " class="cn"><${Skeleton} lines=${6} /></${Page}>`;
-  if (!id) return html`<${ConnectList} base=${base} from=${from} up=${from || base === '#/agents' ? () => pane.go(from || base) : undefined} />`;
+  if (!id) return html`<${ConnectList} base=${base} from=${from} up=${from || base === '#/agents' ? () => pane.go(from || base) : pane.size === 'narrow' ? () => pane.go(base + '/settings') : undefined} />`;
   if (id === 'relay') return html`<${RelayPage} base=${base} />`;
   if (id.startsWith('conn_')) return html`<${Detail} key=${id} id=${id} base=${base} back=${back} from=${from} />`;
   if (s && !s.page) return html`<${Setup} key=${id} s=${s} base=${base} back=${back} from=${from} need=${String(route.query?.need || '').split(',').filter(Boolean)} done=${(c) => pane.go(from || `${base}/connect/${c.id}`)} />`;

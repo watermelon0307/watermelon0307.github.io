@@ -1,4 +1,4 @@
-// 產生 chizu/icons/sprite.svg、names.json 與 brands.svg。
+// 產生 chizu/icons/sprite.svg、names.json、words.json（中文名稱，來源是 words.txt）與 brands.svg。只改了 words.txt 時用 --words，不需要圖示套件。
 // 用法：在暫存資料夾 npm i lucide-static simple-icons，再跑 node tools/chizu-icons/build.mjs <node_modules 路徑>
 // 除了 names.mjs 列給使用者挑的，程式裡寫到的圖示名稱（Lucide 的，或 alias.mjs 對得到的舊名稱）也會自動收進來。
 import { readFileSync, existsSync, writeFileSync, renameSync, readdirSync } from 'node:fs';
@@ -7,6 +7,13 @@ import { GROUPS } from './names.mjs';
 import { ALIAS } from './alias.mjs';
 import { BRANDS } from './brands.mjs';
 
+const icons = new URL('../../chizu/icons/', import.meta.url).pathname;
+const words = (list) => {
+  const all = Object.fromEntries(readFileSync(new URL('words.txt', import.meta.url), 'utf8').split('\n').filter((l) => l && l[0] !== '#').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
+  writeFileSync(icons + 'words.json', JSON.stringify(Object.fromEntries(list.filter((n) => all[n]).map((n) => [n, all[n]]))) + '\n');
+  const no = list.filter((n) => !all[n]); console.log(`中文名稱 ${list.length - no.length} 個${no.length ? '；words.txt 還沒有：' + no.join(' ') : ''}`);
+};
+if (process.argv[2] === '--words') { words(Object.values(JSON.parse(readFileSync(icons + 'names.json', 'utf8'))).flat()); process.exit(0); }
 const nm = process.argv[2] || process.env.CHIZU_NPM || 'node_modules', root = join(nm, 'lucide-static/icons');
 if (!existsSync(root)) { console.error('找不到圖示套件：' + root); process.exit(1); }
 const has = new Set(readdirSync(root).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)));
@@ -38,7 +45,7 @@ scan(app);
 for (const n of [...used].sort()) { const to = has.has(n) ? n : ALIAS[n]; if (to) add(n, to); }
 const dir = app + 'icons/', put = (f, t) => { writeFileSync(f + '.tmp' + process.pid, t); renameSync(f + '.tmp' + process.pid, f); };   // 整個寫好才換上去，同時有人在讀也不會讀到一半
 put(dir + 'sprite.svg', `<svg xmlns="http://www.w3.org/2000/svg">${out.join('')}</svg>\n`);
-put(dir + 'names.json', JSON.stringify(groups) + '\n');
+put(dir + 'names.json', JSON.stringify(groups) + '\n'); words(Object.values(groups).flat());
 // 外部服務的標誌（Simple Icons，CC0；商標屬於各公司，只用來標示連線的對象）
 const si = join(nm, 'simple-icons/icons'); let b = 0;
 if (existsSync(si)) { put(dir + 'brands.svg', `<svg xmlns="http://www.w3.org/2000/svg">${Object.entries(BRANDS).map(([id, f]) => { const p = join(si, f + '.svg'); if (!existsSync(p)) { missing.push('品牌:' + f); return ''; } b++; return `<symbol id="${id}" viewBox="0 0 24 24">${readFileSync(p, 'utf8').match(/<path[^>]*>(?:<\/path>)?/)[0]}</symbol>`; }).join('')}</svg>\n`); put(dir + 'brands.mjs', `// 由 tools/chizu-icons/build.mjs 產生：brands.svg 裡有哪些標誌\nexport const BRANDS = new Set(${JSON.stringify(Object.keys(BRANDS).join(' '))}.split(' '));\n`); }

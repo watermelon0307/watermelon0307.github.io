@@ -10,7 +10,7 @@ export default defineModule({
   id: 'sync', name: '同步與備份', en: 'Sync', icon: 'cloud-arrow-up', tint: 'sea', group: 'system', order: 4, base: import.meta.url, desc: '備份、搬家、WebDAV、Obsidian、S3', keywords: '備份 匯出 匯入 同步 WebDAV NAS 還原 搬家 Notion Obsidian 雲端 加密 P2P',
   // 兩邊改到同一處時留下的那一份，會跟著同步，所以在哪一台處理都可以
   kinds: [{ kind: 'conflict', name: '同步衝突', icon: 'git-compare', linkable: false, recent: false, route: (o) => '#/sync/conflict/' + o.objectId, text: () => '', defaults: { objectId: null, objectKind: null, path: '', was: null, a: null, b: null, both: false } }],
-  badge: () => store.all('conflict').length,
+  badge: () => new Set(store.all('conflict').map((c) => c.objectId)).size,
   tools: [
     { name: 'backup_now', title: '現在備份', icon: 'cloud-arrow-up', perm: 'external', keywords: '備份 存起來 上傳', desc: '把改過的內容放到使用者設定好的每個地點，並留一個還原點。還沒有地點時會說明怎麼加。', params: obj(), match: matchTool('backup_now'), run: run('backupNow') },
     { name: 'sync_now', title: '現在同步', icon: 'refresh-cw', perm: 'external', keywords: '同步 更新 別台', desc: '和其他裝置交換改動：收進別台改的，也放上這台改的。', params: obj(), match: matchTool('sync_now'), run: run('syncNow') },

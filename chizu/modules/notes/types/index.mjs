@@ -1,1 +1,2 @@
-// 還沒寫（約定見 scratchpad/progress/notes-約定.md）
+export const bodies = {}, strips = {};
+export const starter = async () => null;

@@ -1,5 +1,5 @@
 // 一張打開的畫布：引擎、存檔、和別的視窗同步。編輯畫面、流程室、會議裡的白板都拿這個來用。
-import { signal, effect, batch } from '../../core/lib.mjs';
+import { signal, effect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { snapshot } from '../../core/versions.mjs';
@@ -20,7 +20,7 @@ export class Session {
     const o = store.peek(id);
     Object.assign(this, { id, readOnly: readOnly || !!o?.locked, saved: kids(o?.doc), growAll: o?.mode === 'flow', timer: 0, since: 0, snapAt: 0, stops: [] });
     this.sel = signal({ ids: [], edges: [] }); this.tool = signal({ name: 'select' }); this.zoom = signal(1); this.hist = signal([false, false]); this.rev = signal(0);
-    this.rect = signal(null); this.mode = signal(null); this.shots = signal(shotNumbers(this.saved)); this.peers = signal(0); this.trouble = signal(false); this.panel = signal(null); this.busy = signal('');
+    this.rect = signal(null); this.mode = signal(null); this.shots = signal(shotNumbers(this.saved)); this.peers = signal(0); this.trouble = signal(false); this.panel = signal(null); this.busy = signal(''); this.cover = signal(null);
   }
   get obj() { return store.peek(this.id); }
   get dir() { return this.obj?.dir || 'TB'; }
@@ -33,7 +33,8 @@ export class Session {
       loadImage: (n) => (n.data.blobId ? this.blob(n.data.blobId) : n.data.src),
       onChange: (patches, info) => this.changed(patches, info), onOpen: (n) => openNode(this, n), onLinkDrop: (d) => this.linkDrop(d),
       onBlank: ({ x, y }) => { if (!this.readOnly) s.add({ type: 'text', x, y: y - 12, data: { text: '' } }, { edit: true, select: true, label: '新增文字' }); },
-      onDropExternal: (data, at, info) => { import('./import.mjs').then((m) => m.dropInto(this, data, at, info)).catch((e) => this.fail(e)); },
+      // 拖放的資料離開事件就讀不到了，要先拿出來才去載匯入的程式
+      onDropExternal: (data, at) => { const got = { files: [...(data.files || [])], text: data.getData('text/plain'), url: data.getData('text/uri-list') }; import('./import.mjs').then((m) => m.dropInto(this, got, at)).catch((e) => this.fail(e, e.message)); },
       ...ui, ...extra
     });
     if (!view) s.fit(undefined, { animate: false, ms: 0 });

@@ -13,7 +13,7 @@ import { STATUS, TAX_MODES, blankItem, newQuote, copyQuote, quoteTotals, quoteNa
 import { quoteHTML, quotePage, quoteExcel, fileName, PAGE } from './quote-doc.mjs';
 import { QuoteRow } from './sums.mjs';
 
-const TINTS = ['#d9a441', '#d98c4a', '#c46a78', '#8d74b8', '#5e93b8', '#7fa05c', '#6b6259'];
+const TINT_DOTS = [['#d9a441', '起司黃'], ['#d98c4a', '焦糖'], ['#c46a78', '莓紅'], ['#8d74b8', '芋紫'], ['#5e93b8', '海藍'], ['#7fa05c', '抹茶'], ['#6b6259', '石灰']];
 const PARTY = [['name', '名稱'], ['contact', '聯絡人'], ['taxId', '統一編號'], ['phone', '電話'], ['email', 'Email'], ['address', '地址']];
 
 // ---------- 成品 ----------
@@ -48,7 +48,7 @@ function Form({ q, put }) {
         <div><dt>稅</dt><dd>${q.tax?.mode !== 'none' && html`<${Num} label="稅率" value=${q.tax?.rate ?? 5} onChange=${(rate) => put({ tax: { ...q.tax, rate: rate || 0 } }, true)} end="%" />`}<${Select} size="s" label="稅怎麼算" value=${q.tax?.mode || 'add'} options=${TAX_MODES} onChange=${(mode) => put({ tax: { ...q.tax, mode } })} /></dd></div><div class="is-total"><dt>總計</dt><dd>${money(t.total, q.currency)}</dd></div></dl></${Section}>
     <${Section} title="這張單"><div class="cz-form"><${Field} label="名稱"><${Input} value=${q.title} onInput=${(title) => put({ title }, true)} placeholder="例如：官網改版" /></${Field}><div class="cz-form-2"><${Field} label="日期"><${DateField} value=${q.date} clear=${false} onChange=${(date) => date && put({ date })} /></${Field}><${Field} label="單號"><${Input} value=${q.no} onInput=${(no) => put({ no }, true)} /></${Field}><${Field} label="有效"><${Stepper} label="有效幾天" value=${q.validDays} min=${0} max=${365} unit="天" onChange=${(validDays) => put({ validDays }, true)} /></${Field}><${Field} label="幣別"><${Select} label="幣別" value=${q.currency} options=${CURRENCIES.map((c) => ({ v: c.code, label: c.name, sub: c.code }))} onChange=${(currency) => put({ currency })} /></${Field}></div>
       <${Field} label="說明"><${Area} rows=${2} max=${240} value=${q.terms} onInput=${(terms) => habit({ terms })} placeholder="包含幾次修改、多久交件" /></${Field}><${Field} label="付款方式"><${Area} rows=${2} max=${240} value=${q.pay} onInput=${(pay) => habit({ pay })} placeholder="訂金幾成、匯款帳號" /></${Field}></div></${Section}>
-    <${Section} title="我的公司" note="填一次就記住"><${Party} value=${q.from} first="公司或自己的名字" onChange=${company} /><div class="cl-brand">${q.from?.logo ? html`<${Btn} size="s" kind="plain" icon="x" onClick=${() => company({ ...q.from, logo: null })}>拿掉標誌</${Btn}>` : html`<${Btn} size="s" icon="image" onClick=${addLogo}>放標誌</${Btn}>`}<${ColorDots} value=${q.tint} colors=${TINTS} onChange=${(tint) => habit({ tint })} /></div></${Section}></div>`;
+    <${Section} title="我的公司" note="填一次就記住"><${Party} value=${q.from} first="公司或自己的名字" onChange=${company} /><div class="cl-brand">${q.from?.logo ? html`<${Btn} size="s" kind="plain" icon="x" onClick=${() => company({ ...q.from, logo: null })}>拿掉標誌</${Btn}>` : html`<${Btn} size="s" icon="image" onClick=${addLogo}>放標誌</${Btn}>`}<${ColorDots} value=${q.tint} colors=${TINT_DOTS} onChange=${(tint) => habit({ tint })} /></div></${Section}></div>`;
 }
 
 async function logoData(id) { if (!id) return null; const b = await blobs.blob(id).catch(() => null); return b ? new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(b); }) : null; }

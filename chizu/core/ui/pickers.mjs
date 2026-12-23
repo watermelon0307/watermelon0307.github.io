@@ -7,6 +7,7 @@ import { Seg, Search, Select, Stepper, Input } from './form.mjs';
 import { popover, menu, toast } from './overlay.mjs';
 import { store } from '../store.mjs';
 import { settings } from '../settings.mjs';
+import { has, foldText } from '../find.mjs';
 import { kinds, kindInfo, iconOf, titleOf } from '../registry.mjs';
 import { today, addDays, addMonths, monthGrid, fmtDate, fmtRelDay, startOfWeek, WEEK, toDate, mins, minsToTime, fmtDuration, weekday } from '../time.mjs';
 
@@ -54,15 +55,18 @@ export const ColorDots = ({ value, onChange, colors = DOTS, label = '顏色', cu
 export const ColorField = ({ value, onChange, label = '顏色', clear }) => html`<button type="button" class="cz-swatch" aria-label=${label} title=${label} style=${{ background: value || 'transparent' }} onClick=${async (e) => { const v = await pickColor(e.currentTarget, value, { clear }); if (v !== undefined) onChange(v); }}>${!value && html`<${Icon} n="palette" />`}</button>`;
 
 const EMOJI = '🧀🍞🥐🥯🧈🥞🍰🍮🍪🍩🍓🍋🍑🍇🥝🍵☕🥛🍜🍚🐱🐈🐾🐶🐰🐻🐼🦊🐧🐤🐟🦋🌱🌿🍀🌸🌷🌻🌙⭐✨☁️🌈🔥💧❄️🎈🎀🎁🎨🎧🎵🎬🎮📷📚📖📝✏️📌📎📅⏰💡🔑🏠🏡🌍✈️🚲🚗🏖️⛰️💼💻📱💰🛒💊🏃🧘💤❤️🧡💛💚💙💜🤍😀😊😴🥰🤔😤😭🎉🏆🎯✅❗❓'.match(/\p{Extended_Pictographic}\uFE0F?/gu);
-let names = null;
+let names = null, said = {};                                                       // said：每個圖示的中文名稱與說法
 export function pickIcon(anchor, value) {
   return popover(anchor, ({ close }) => html`<${IconPicker} value=${value} close=${close} />`, { width: 328 }).done;
 }
 function IconPicker({ value, close }) {
-  const [q, set] = useState(''), [tab, setTab] = useState('icon'), [list, setList] = useState(names);
-  useEffect(() => { if (!names) fetch(new URL('../../icons/names.json', import.meta.url)).then((r) => r.json()).then((j) => { names = Object.entries(j); setList(names); }).catch(() => setList([])); }, []);
-  const s = q.trim().toLowerCase(), shown = (list || []).map(([g, l]) => [g, !s || g.includes(s) ? l : l.filter((n) => n.includes(s))]).filter(([, l]) => l.length), cell = (n) => html`<button type="button" key=${n} title=${n} aria-label=${n} class=${n === value ? 'is-on' : ''} onClick=${() => close(n)}><${Icon} n=${n} /></button>`;
-  return html`<div class="cz-pick cz-ip"><${Seg} block size="s" value=${tab} onChange=${setTab} options=${[{ v: 'icon', label: '圖示' }, { v: 'emoji', label: '表情' }]} />${tab === 'icon' && html`<${Search} value=${q} onInput=${set} placeholder="找圖示：天氣、書、cat" />`}<div class="cz-ip-g">${tab === 'icon' ? shown.map(([g, l]) => html`<h4 key=${g}>${g}</h4>${l.map(cell)}`) : EMOJI.map((e) => html`<button type="button" key=${e} aria-label=${e} class=${e === value ? 'is-on' : ''} onClick=${() => close(e)}>${e}</button>`)}</div>${tab === 'icon' && list && !shown.length && html`<p class="cz-dim">沒有找到，換個字或用英文試試</p>`}<footer>${value && html`<${Btn} kind="plain" size="s" onClick=${() => close(null)}>用預設圖示</${Btn}>`}</footer></div>`;
+  const [q, set] = useState(''), [tab, setTab] = useState('icon'), [list, setList] = useState(names), scroller = useRef();
+  useEffect(() => { if (!names) Promise.all(['names', 'words'].map((f) => fetch(new URL(`../../icons/${f}.json`, import.meta.url)).then((r) => r.json()))).then(([j, w]) => { said = w; names = Object.entries(j); setList(names); }).catch(() => setList([])); }, []);
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [q]);
+  // 中文比名稱和說法，英文從每個字的開頭比（cat 不會找到 scatter）；整類的名稱要打兩個字以上才算
+  const s = foldText(q.trim()), nameOf = (n) => said[n]?.split(' ')[0] || n, hit = (n) => foldText(said[n]).includes(s) || n.startsWith(s) || n.includes('-' + s), whole = (g) => s.length > 1 && foldText(g).includes(s);
+  const shown = (list || []).map(([g, l]) => [g, !s || whole(g) ? l : l.filter(hit)]).filter(([, l]) => l.length), cell = (n) => html`<button type="button" key=${n} title=${nameOf(n)} aria-label=${nameOf(n)} aria-pressed=${n === value} class=${n === value ? 'is-on' : ''} onClick=${() => close(n)}><${Icon} n=${n} /></button>`;
+  return html`<div class="cz-pick cz-ip"><${Seg} block size="s" value=${tab} onChange=${setTab} options=${[{ v: 'icon', label: '圖示' }, { v: 'emoji', label: '表情' }]} />${tab === 'icon' && html`<${Search} value=${q} onInput=${set} placeholder="找圖示：貓、書、天氣" />`}<div class="cz-ip-g" ref=${scroller}>${tab === 'icon' ? shown.map(([g, l]) => html`<h4 key=${g}>${g}</h4>${l.map(cell)}`) : EMOJI.map((e) => html`<button type="button" key=${e} aria-label=${e} class=${e === value ? 'is-on' : ''} onClick=${() => close(e)}>${e}</button>`)}</div>${tab === 'icon' && list && !shown.length && html`<p class="cz-dim">沒有找到，換個說法試試</p>`}<footer>${value && html`<${Btn} kind="plain" size="s" onClick=${() => close(null)}>用預設圖示</${Btn}>`}</footer></div>`;
 }
 export const IconField = ({ value, onChange, fallback = 'cube', color, size = 40 }) => html`<button type="button" class="cz-icon-f" style=${{ '--sz': size + 'px', '--tc': color }} aria-label="選圖示" title="選圖示" onClick=${async (e) => { const v = await pickIcon(e.currentTarget, value); if (v !== undefined) onChange(v); }}><${Icon} n=${value || fallback} /></button>`;
 
@@ -70,7 +74,7 @@ export const IconField = ({ value, onChange, fallback = 'cube', color, size = 40
 export const allTags = () => { const c = new Map(); for (const o of store.everything()) for (const t of o.tags || []) c.set(t, (c.get(t) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]); };
 export function TagField({ value = [], onChange, placeholder = '加標籤', suggest = [] }) {
   const [q, set] = useState(''), r = useRef(), add = (t) => { t = t.replace(/^#/, '').trim(); if (t && !value.includes(t)) onChange([...value, t]); set(''); r.current?.focus(); };
-  const hits = q ? allTags().map((x) => x[0]).filter((t) => t.toLowerCase().includes(q.toLowerCase()) && !value.includes(t)).slice(0, 6) : [];
+  const hits = q ? allTags().map((x) => x[0]).filter((t) => has(t, q) && !value.includes(t)).slice(0, 6) : [];
   return html`<div class="cz-tags" onClick=${() => r.current?.focus()}>${value.map((t) => html`<span key=${t} class="cz-chip"><span>#${t}</span><button type="button" class="cz-chip-x" aria-label=${'移除 ' + t} onClick=${() => onChange(value.filter((x) => x !== t))}><${Icon} n="x" /></button></span>`)}<input ref=${r} value=${q} placeholder=${value.length ? '' : placeholder} aria-label="加標籤" onInput=${(e) => set(e.target.value)} onKeyDown=${(e) => { if (e.isComposing) return; if ((e.key === 'Enter' || e.key === ',' || e.key === '、' || e.key === ' ') && q.trim()) { e.preventDefault(); add(q); } else if (e.key === 'Backspace' && !q && value.length) onChange(value.slice(0, -1)); }} onBlur=${() => setTimeout(() => q.trim() && add(q), 160)} />${(hits.length > 0 || (suggest.length > 0 && !q)) && html`<div class="cz-tags-s">${(q ? hits : suggest.filter((t) => !value.includes(t))).map((t) => html`<button type="button" key=${t} class="cz-chip is-ghost" onMouseDown=${(e) => e.preventDefault()} onClick=${() => add(t)}>#${t}</button>`)}</div>`}</div>`;
 }
 
@@ -79,7 +83,7 @@ export function TagField({ value = [], onChange, placeholder = '加標籤', sugg
 export function pickObject(anchor, { kinds: only, not = [], title = '連到哪裡', create } = {}) { return popover(anchor, ({ close }) => html`<${ObjectPicker} only=${only} not=${not} close=${close} title=${title} create=${create} />`, { width: 340 }).done; }
 function ObjectPicker({ only, not, close, title, create }) {
   const [q, set] = useState(''), ks = only || [...kinds.values()].filter((k) => k.linkable !== false).map((k) => k.kind);
-  const list = useMemo(() => { const s = q.trim().toLowerCase(); return ks.flatMap((k) => store.all(k)).filter((o) => !not.includes(o.id) && (!s || titleOf(o).toLowerCase().includes(s) || (s.length > 1 && kindInfo(o.kind).text(o)?.toLowerCase().includes(s)))).sort((a, b) => (s ? titleOf(a).toLowerCase().indexOf(s) - titleOf(b).toLowerCase().indexOf(s) : 0) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 40); }, [q]);
+  const list = useMemo(() => { const s = foldText(q.trim()), pos = (o) => foldText(titleOf(o)).indexOf(s); return ks.flatMap((k) => store.all(k)).filter((o) => !not.includes(o.id) && (!s || has(titleOf(o), s) || (s.length > 1 && has(kindInfo(o.kind).text(o), s)))).sort((a, b) => (s ? pos(a) - pos(b) : 0) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 40); }, [q]);
   return html`<div class="cz-pick cz-op"><${Search} auto value=${q} onInput=${set} placeholder=${title} onEnter=${() => list[0] && close(list[0])} /><div class="cz-op-l">${list.map((o) => html`<${Row} key=${o.id} icon=${iconOf(o)} title=${titleOf(o)} meta=${kindInfo(o.kind).name} onClick=${() => close(o)} />`)}${!list.length && html`<${Empty} small title=${q ? '沒有找到' : '還沒有可以連的東西'} action=${create && q.trim() && html`<${Btn} size="s" icon="plus" onClick=${() => close(create(q.trim()))}>新增「${q.trim()}」</${Btn}>`} />`}</div></div>`;
 }
 

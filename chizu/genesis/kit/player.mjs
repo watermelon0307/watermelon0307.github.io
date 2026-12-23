@@ -1,0 +1,24 @@
+// 影片與音樂。音樂可以是一首，也可以是資料表裡的一串；換頁不會停在半路，離開這一頁就停。
+import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
+import { useBlobUrl } from '../../core/blobs.mjs';
+import { Icon, IconBtn, cx } from '../../core/ui.mjs';
+import { fmtClock } from '../../core/time.mjs';
+import { view } from '../node.mjs';
+import { Pic, srcOf, tap, words } from './parts.mjs';
+
+const youtube = (u) => /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/.exec(u)?.[1], vimeo = (u) => /vimeo\.com\/(?:video\/)?(\d+)/.exec(u)?.[1];
+view('video', ({ p, design, fire, label }) => {
+  const id = srcOf(p.src), y = youtube(id), v = vimeo(id), u = useBlobUrl(id), [bad, set] = useState(false); useEffect(() => set(false), [id]); if (!id) return html`<div class="gk-media is-none"><${Icon} n="clapperboard" size=${26} /><span>${design ? '在右邊放影片或貼網址' : '還沒有影片'}</span></div>`;
+  return html`<figure class="gk-media">${y || v ? html`<iframe src=${y ? `https://www.youtube-nocookie.com/embed/${y}?rel=0` : `https://player.vimeo.com/video/${v}`} title=${label || '影片'} loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" />` : bad ? html`<div class="is-none"><${Icon} n="circle-alert" size=${26} /><span>這個影片播不出來，換成 MP4 試試看</span></div>` : u && html`<video src=${u} controls playsinline preload="metadata" loop=${!!p.loop} aria-label=${label || '影片'} onEnded=${() => fire('done')} onError=${() => set(true)} />`}${p.title && html`<figcaption>${words(p.title)}</figcaption>`}</figure>`;
+}, { named: true });
+
+view('audio', (v) => {
+  const { p, rows, one, design, fire, rt } = v, items = rows.entries.length ? rows.entries.map((_, i) => { const x = one(i), pick = (id) => x.raw && x.source ? x.source.get(x.raw, id) : x.raw?.[id], f = x.source?.fields.find((k) => k.type === 'file'), c = x.source?.fields.find((k) => k.type === 'image'); return { key: x.key, title: x.raw?.title || x.raw?.name || '未命名', by: words(pick(x.source?.fields.find((k) => k.type === 'text' && !k.main)?.id)), src: f ? pick(f.id) : x.raw?.src || x.raw?.url, cover: c ? pick(c.id) : x.raw?.cover }; }) : [{ key: 'one', title: words(p.title), by: words(p.by), src: p.src, cover: p.cover }];
+  const [at, setAt] = useState(0), cur = items[Math.min(at, items.length - 1)], u = useBlobUrl(srcOf(cur.src)), a = useRef(), want = useRef(false), [st, set] = useState({ on: false, t: 0, d: 0, bad: false }), patch = (x) => set((s) => ({ ...s, ...x }));
+  useEffect(() => { patch({ t: 0, d: 0, bad: false }); if (want.current && u) a.current?.play().catch(() => patch({ on: false })); }, [u]);
+  const play = () => { if (design || !u) return; const el = a.current; if (el.paused) { want.current = true; el.play().catch(() => patch({ bad: true })); } else { want.current = false; el.pause(); } }, go = (i) => { want.current = true; setAt((i + items.length) % items.length); if (items.length === 1 && a.current) { a.current.currentTime = 0; a.current.play().catch(() => {}); } }, end = () => { fire('done'); if (at < items.length - 1) go(at + 1); else want.current = false; };
+  return html`<div class="gk-audio"><audio ref=${a} src=${u || undefined} preload="metadata" onPlay=${() => patch({ on: true })} onPause=${() => patch({ on: false })} onTimeUpdate=${(e) => patch({ t: e.target.currentTime })} onLoadedMetadata=${(e) => patch({ d: Number.isFinite(e.target.duration) ? e.target.duration : 0 })} onEnded=${end} onError=${() => u && patch({ bad: true, on: false })} />
+    <div class="gk-audio-now"><${Pic} src=${cur.cover} title=${cur.title} ratio="1/1" slow=${rt.slow} /><div><b>${cur.title || '曲名'}</b><small>${st.bad ? '這個檔案播不出來' : cur.by || (srcOf(cur.src) ? '' : design ? '在右邊放聲音檔' : '還沒有聲音檔')}</small></div>${items.length > 1 && html`<${IconBtn} n="skip-back" label="上一首" onClick=${() => go(at - 1)} />`}<button type="button" class="gk-playb" aria-label=${st.on ? '暫停' : '播放'} disabled=${!u && !design} onClick=${play}><${Icon} n=${st.on ? 'pause' : 'play'} fill /></button>${items.length > 1 && html`<${IconBtn} n="skip-forward" label="下一首" onClick=${() => go(at + 1)} />`}</div>
+    <div class="gk-audio-bar"><small class="num">${fmtClock(Math.floor(st.t))}</small><input type="range" min="0" max=${st.d || 1} step="0.1" value=${st.t} aria-label="播放位置" style=${{ '--p': (st.d ? (st.t / st.d) * 100 : 0) + '%' }} disabled=${!st.d} onInput=${(e) => { if (a.current) a.current.currentTime = +e.target.value; }} /><small class="num">${st.d ? fmtClock(Math.floor(st.d)) : '--:--'}</small></div>
+    ${items.length > 1 && html`<ol>${items.map((x, i) => html`<li key=${x.key} class=${cx(i === at && 'is-on')} aria-current=${i === at} ...${tap(() => !design && go(i), x.title)}><i class="num">${i === at && st.on ? html`<${Icon} n="audio-lines" />` : i + 1}</i><b>${x.title}</b><small>${x.by}</small></li>`)}</ol>`}</div>`;
+});

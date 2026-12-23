@@ -4,6 +4,7 @@ import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { moduleList, commandList, isOn, kinds, kindInfo, titleOf, iconOf, routeOf, finders, runTool, regSig } from '../core/registry.mjs';
 import { search, searchSig, openSearch } from '../core/search.mjs';
+import { foldText, foldReady, warmFind } from '../core/find.mjs';
 import { go, link, openSplit } from '../core/router.mjs';
 import { fmtAgo } from '../core/time.mjs';
 import { Icon, IconBtn, Kbd, Spinner } from '../core/ui/base.mjs';
@@ -12,13 +13,13 @@ import { cx, isMac, isPhone, showKey, useDebounced } from '../core/ui/hooks.mjs'
 import { ask } from './ai.mjs';
 
 export const keysOf = (c) => { const own = settings.get('keys.custom', {})[c.id]; return own === '' ? [] : own ? [own] : [].concat(c.keys || []); };
-// 比對：開頭 > 中間 > 依序出現的字
+// 比對：開頭 > 中間 > 依序出現的字；q 要先用 foldText 折過
 export function match(q, ...texts) {
-  let best = 0; for (const t0 of texts) { const t = String(t0 || '').toLowerCase(); if (!t) continue; if (t === q) return 1; const i = t.indexOf(q); let s = i === 0 ? 0.92 : i > 0 ? 0.74 : 0; if (!s && q.length > 1) { let k = 0; for (const c of t) if (c === q[k]) k++; if (k === q.length) s = 0.34 * (q.length / t.length) + 0.2; } best = Math.max(best, s); } return best;
+  let best = 0; for (const t0 of texts) { const t = foldText(t0); if (!t) continue; if (t === q) return 1; const i = t.indexOf(q); let s = i === 0 ? 0.92 : i > 0 ? 0.74 : 0; if (!s && q.length > 1) { let k = 0; for (const c of t) if (c === q[k]) k++; if (k === q.length) s = 0.34 * (q.length / t.length) + 0.2; } best = Math.max(best, s); } return best;
 }
 const KINDS = [['', '全部'], ['note', '筆記'], ['task', '待辦'], ['event', '日程'], ['file', '檔案']];
 let open = null;
-export function openPalette(text = '', { kind = '' } = {}) { if (open) { open.close(); return; } open = sheet(({ close }) => html`<${Palette} close=${close} start=${text} kind0=${kind} />`, { bare: true, cls: 'is-find', title: '搜尋', size: 'l', keepFocus: true }); open.done.then(() => { open = null; }); }
+export function openPalette(text = '', { kind = '' } = {}) { warmFind(); if (open) { open.close(); return; } open = sheet(({ close }) => html`<${Palette} close=${close} start=${text} kind0=${kind} />`, { bare: true, cls: 'is-find', title: '搜尋', size: 'l', keepFocus: true }); open.done.then(() => { open = null; }); }
 
 // 「最近改過」只放自己寫的東西；AI 人格、技能、資料夾這些設定類的不佔位置（找得到，只是不列）
 const QUIET = new Set(['chat', 'persona', 'skill', 'team', 'prompt', 'flownode', 'flowtpl', 'folder', 'calendar', 'habitlog']);
@@ -28,7 +29,7 @@ const remember = (id) => settings.set('find.recent', (v = []) => [id, ...v.filte
 
 function Palette({ close, start, kind0 }) {
   regSig.value; const [q, setQ] = useState(start), [kind, setKind] = useState(kind0), [hits, setHits] = useState([]), [extra, setExtra] = useState([]), [plans, setPlans] = useState([]), [busy, setBusy] = useState(false), [at, setAt] = useState(0), inp = useRef(), list = useRef(), run = useRef(0);
-  const s = q.trim().toLowerCase(), onlyCmd = s.startsWith('>'), term = onlyCmd ? s.slice(1).trim() : s;
+  const s = foldText(q.trim()), onlyCmd = s.startsWith('>'), term = onlyCmd ? s.slice(1).trim() : s;
   useEffect(() => { const t = setTimeout(() => { inp.current?.focus(); inp.current?.select(); }, 60); openSearch().catch(() => {}); return () => clearTimeout(t); }, []);
   const look = useDebounced(async (text, k) => {
     const me = ++run.current; if (!text || text.startsWith('>')) { setHits([]); setExtra([]); setPlans([]); setBusy(false); return; }

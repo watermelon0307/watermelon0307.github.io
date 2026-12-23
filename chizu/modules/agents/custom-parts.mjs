@@ -2,6 +2,7 @@
 import { html, useState } from '../../core/lib.mjs';
 import { PERMS, tools, toolList, modules, titleOf } from '../../core/registry.mjs';
 import { today } from '../../core/time.mjs';
+import { has } from '../../core/find.mjs';
 import { Icon, Btn, IconBtn, Chip, Input, Area, Select, Seg, Toggle, Field, ColorDots, TagField, List, Row, Search, sheet, cx } from '../../core/ui.mjs';
 import { aiReady } from '../../ai/providers.mjs';
 import { tryCustom } from '../../flow/nodes/index.mjs';
@@ -37,7 +38,7 @@ export function Parts({ list = [], isOut, onChange, bad }) {
 // ---------- 能用的功能 ----------
 const hostsOf = (perm) => perm.filter((p) => p.startsWith('network.request:')).map((p) => p.slice(16));
 function pickTool(have, done) {
-  sheet(({ close }) => { const [q, setQ] = useState(''), t = q.trim().toLowerCase(), list = toolList().filter((x) => !x.quiet && !x.mcp && !have.includes('tool.' + x.name) && (!t || [x.title, x.desc, x.keywords, x.name].join(' ').toLowerCase().includes(t))); return html`<div class="ag-gap"><${Search} value=${q} onInput=${setQ} placeholder="找一個動作，例如建立待辦" auto /><${List}>${list.slice(0, 60).map((x) => html`<${Row} key=${x.name} title=${x.title} sub=${`${modules.get(x.module)?.name || ''}・${PERMS[x.perm]}`} onClick=${() => { close(); done(x.name); }} />`)}</${List}></div>`; }, { title: '讓節點用芝芝的功能', size: 'm' });
+  sheet(({ close }) => { const [q, setQ] = useState(''), list = toolList().filter((x) => !x.quiet && !x.mcp && !have.includes('tool.' + x.name) && has([x.title, x.desc, x.keywords, x.name], q)); return html`<div class="ag-gap"><${Search} value=${q} onInput=${setQ} placeholder="找一個動作，例如建立待辦" auto /><${List}>${list.slice(0, 60).map((x) => html`<${Row} key=${x.name} title=${x.title} sub=${`${modules.get(x.module)?.name || ''}・${PERMS[x.perm]}`} onClick=${() => { close(); done(x.name); }} />`)}</${List}></div>`; }, { title: '讓節點用芝芝的功能', size: 'm' });
 }
 export function Powers({ perm = [], onChange, timeout = 10, onTimeout, bad }) {
   const hosts = hostsOf(perm), mine = perm.filter((p) => p.startsWith('tool.')), ai = perm.includes('ai.generate'), other = perm.filter((p) => !p.startsWith('network.request:')), [host, setHost] = useState('');

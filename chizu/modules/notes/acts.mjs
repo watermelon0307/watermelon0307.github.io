@@ -126,7 +126,7 @@ function LockForm({ id, close }) {
     setBusy(true);
     try { const { lockNote } = await import('./lock.mjs'); await lockNote(id, a); close(true); toast('鎖好了，內容已經加密', { icon: 'lock' }); } catch (x) { setBusy(false); setErr(x?.message || '沒有鎖成功，再試一次。'); }
   };
-  return html`<form class="cz-form cz-pad nt-lockf" onSubmit=${run}><h3>幫這則筆記上鎖</h3><p>鎖著的時候，搜尋和芝芝都看不到內容。標題還是看得到；裡面的圖片和檔案不會加密。</p>
+  return html`<form class="cz-form cz-pad nt-lockf" onSubmit=${run}><p>鎖著的時候，搜尋和芝芝都看不到內容。標題還是看得到；裡面的圖片和檔案不會加密。</p>
     <${Field} label="密碼"><${Input} type="password" auto autocomplete="new-password" value=${a} onInput=${(v) => { setA(v); setErr(''); }} /></${Field}>
     <${Field} label="再輸入一次" error=${err}><${Input} type="password" autocomplete="new-password" value=${b} onInput=${(v) => { setB(v); setErr(''); }} /></${Field}>
     <p class="nt-warn"><${Icon} n="triangle-alert" />密碼忘記就打不開了，沒有人能幫你救回來。之前的版本紀錄也會清掉。</p>

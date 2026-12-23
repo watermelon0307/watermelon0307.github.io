@@ -1,11 +1,11 @@
 // 心智圖：中心是這份資料，往外是分組、再往外是每一筆和它的小項。在圖上改名、加、搬、刪，改的就是真的資料。
 import { html, useRef, useMemo, useState } from '../core/lib.mjs';
-import { cx, toast } from '../core/ui.mjs';
+import { cx, Btn, toast } from '../core/ui.mjs';
 import { store } from '../core/store.mjs';
 import { MindMap } from '../graph/mind.mjs';
 import { groupsOf, regroupValue } from './filter.mjs';
 import { viewState } from './parts.mjs';
-import { addOption } from './edit.mjs';
+import { addOption, canOptions } from './edit.mjs';
 import { parentField, buildTree, treeDiff } from './more-tree.mjs';
 import { NONE, nameOf, colorField, colorOf, paintOf, Pick, asOptions, setPanel } from './more-parts.mjs';
 
@@ -25,7 +25,7 @@ function build(source, items, groups, up, paint) {
 }
 
 export default function MindmapView(p) {
-  const { source, view, items, patch, open, readonly, auto, today } = p, up = useMemo(() => parentField(source, view), [source.fields]), field = branchOf(source, view, items, up), alias = useRef(new Map()), handle = useRef(), [turn, setTurn] = useState(0);
+  const { source, view, items, patch, open, readonly, auto, today } = p, up = useMemo(() => parentField(source, view), [source.fields]), field = branchOf(source, view, items, up), alias = useRef(new Map()), handle = useRef(), [turn, setTurn] = useState(0), [sel, setAt] = useState(null);
   const groups = useMemo(() => (field ? groupsOf(source, items, field.id, { all: false, today }).filter((g) => g.items.length || (field.options && !g.none)) : null), [items, field?.id, source, today]), paint = colorField(source, view);
   const value = useMemo(() => ({ id: 'root', text: source.name, children: build(source, items, groups, up, paint) }), [items, groups, up, source, turn]), now = useRef(); now.current = { p, value, groups, field, up };
   const real = (n) => ({ ...n, id: alias.current.get(n.id) || n.id, children: (n.children || NONE).map(real) }), again = () => setTurn((n) => n + 1);
@@ -39,10 +39,10 @@ export default function MindmapView(p) {
     try {
       store.tx('修改心智圖', () => {
         for (const o of ops) {
-          if (o.op === 'text') { if (o.id === 'root') { say('中間這個名字，到這份資料的標題改。'); continue; } const g = group(o.id); if (!g) { s.set([o.id], 'title', o.text); continue; } if (g.none || !s.editable?.(c.field)) { say('這個分組的名字不能在這裡改。'); continue; } s.updateField(c.field.id, { options: c.field.options.map((x) => (x.id === g.id ? { ...x, name: o.text } : x)) }); }
+          if (o.op === 'text') { if (o.id === 'root') { say('中間這個名字，到這份資料的標題改。'); continue; } const g = group(o.id); if (!g) { s.set([o.id], 'title', o.text); continue; } if (g.none || !canOptions(s, c.field)) { say('這個分組的名字不能在這裡改。'); continue; } s.updateField(c.field.id, { options: c.field.options.map((x) => (x.id === g.id ? { ...x, name: o.text } : x)) }); }
           else if (o.op === 'add') {
             const old = store.peek(idOf(o.id)); if (old) { if (old.deletedAt) store.restore(old.id); continue; }                                            // 圖上按了復原，把刪掉的救回來
-            if (o.parent === 'root' && c.field?.options && s.editable?.(c.field)) { const made = addOption(s, c.field, o.text); alias.current.set(o.id, 'g:' + made); continue; }
+            if (o.parent === 'root' && c.field?.options && canOptions(s, c.field)) { const made = addOption(s, c.field, o.text); if (made) alias.current.set(o.id, 'g:' + made.id); continue; }
             if (isItem(idOf(o.parent)) && !c.up) { say('這份資料還沒有「上一層」的欄位，不能再往下分。'); continue; }
             const after = idOf(o.after), made = s.create({ title: o.text, ...under(o.parent) }, after && isItem(after) ? { after } : {}); alias.current.set(o.id, made.id);
           } else if (o.op === 'move') {
@@ -57,7 +57,8 @@ export default function MindmapView(p) {
     if (back) again();
   }
   if (!items.length && !groups?.length) return p.empty;
-  return html`<div class=${cx('mv-mm', auto && 'is-auto')}><${MindMap} key=${view.id + '|' + (field?.id || '') + '|' + turn} value=${value} onChange=${(_, { tree }) => change(tree)} readOnly=${readonly} handle=${handle} label=${`${source.name}的心智圖`} title=${source.name}
-    options=${{ structure: 'both', look: 'soft', embed: auto, ...view.opts?.mind }} onOptions=${(m) => patch({ opts: { ...view.opts, mind: { ...view.opts?.mind, ...m } } }, viewState)} onLink=${() => {}}>${html`<${OpenBtn} handle=${handle} alias=${alias} source=${source} open=${open} />`}</${MindMap}></div>`;
+  // 圖上沒有「選到誰」的通知，點完或按完鍵再問一次
+  const look = () => setTimeout(() => { const n = handle.current?.selected?.(), id = n && (alias.current.get(n.id) || n.id); setAt(id || null); }, 30), at = sel && source.item(sel);
+  return html`<div class=${cx('mv-mm', auto && 'is-auto')} onPointerUp=${look} onKeyUp=${look}><${MindMap} key=${view.id + '|' + (field?.id || '') + '|' + turn} value=${value} onChange=${(_, { tree }) => change(tree)} readOnly=${readonly} handle=${handle} label=${`${source.name}的心智圖`} title=${source.name}
+    options=${{ structure: 'both', look: 'soft', embed: auto, ...view.opts?.mind }} onOptions=${(m) => patch({ opts: { ...view.opts, mind: { ...view.opts?.mind, ...m } } }, viewState)}/>${at && html`<div class="mv-mm-o"><${Btn} size="s" icon="arrow-square-out" onClick=${() => open(at)}>打開「${nameOf(source, at)}」</${Btn}></div>`}</div>`;
 }
-function OpenBtn() { return null; }

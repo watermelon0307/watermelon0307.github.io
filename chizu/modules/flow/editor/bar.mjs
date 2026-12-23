@@ -35,7 +35,7 @@ async function versions(at, s, pane, save) {
   const list = (await versionsOfFlow(s.id).catch(() => [])).slice(0, 5);
   menu(at, [{ label: '把現在這樣存成一個版本', icon: 'bookmark-plus', hint: showKey('mod+s'), run: save }, ...(list.length ? ['-', ...list.map((v) => ({ label: `V${v.version}　${v.note || v.changes?.[0]?.text || ''}`.trim(), hint: dayAt(v.at), icon: 'history', run: () => pane.go('#/flow/versions/' + s.id) }))] : []), '-', { label: '看全部版本，或回到以前', icon: 'git-branch', run: () => pane.go('#/flow/versions/' + s.id) }], { title: '版本' });
 }
-const KEYS = [['/', '加一步'], ['方向鍵', '移動選到的步驟'], ['Tab', '走到下一個步驟'], ['Enter', '打開設定'], ['Delete', '刪除'], ['mod+c', '複製，可以貼到別條流程'], ['mod+v', '貼上'], ['mod+d', '再來一份'], ['mod+a', '全選'], ['mod+g', '組成群組'], ['mod+z', '復原'], ['mod+shift+z', '重做'], ['mod+s', '存成一個版本'], ['mod+enter', '執行'], ['F', '看全部'], ['space', '按住可以拖曳畫布']];
+const KEYS = [['/', '加一步'], ['方向鍵', '移動選到的步驟'], ['Tab', '走到下一個步驟'], ['Enter', '打開設定'], ['shift+F10', '這一步的選單，可以接線'], ['Delete', '刪除'], ['mod+c', '複製，可以貼到別條流程'], ['mod+v', '貼上'], ['mod+d', '再來一份'], ['mod+a', '全選'], ['mod+g', '組成群組'], ['mod+z', '復原'], ['mod+shift+z', '重做'], ['mod+s', '存成一個版本'], ['mod+enter', '執行'], ['F', '看全部'], ['space', '按住可以拖曳畫布']];
 export const showKeys = () => dialog(() => html`<dl class="fe-keys">${KEYS.map(([k, t]) => html`<div key=${k}><dt>${t}</dt><dd><kbd>${k.includes('+') || k === 'space' ? showKey(k) : k}</kbd></dd></div>`)}</dl>`, { title: '鍵盤操作', size: 's' });
 
 function more(e, s, pane, { save, small, view, setView }) {

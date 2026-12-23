@@ -103,6 +103,6 @@ function Leech({ id, onDone }) { const c = store.get(id); if (!c) return null; r
 // ---------- 看完了 ----------
 function Done({ s, onClose, onMore }) {
   const { n, kept } = s.sum, next = s.tomorrow(), early = !!(s.opt.ahead || s.opt.ids);
-  return html`<main class="kr-done"><${Chizu} state=${n ? 'happy' : 'rest'} size=${132} label="" /><h1>${n ? (early ? '這些看完了' : '今天的看完了') : early ? '沒有可以提早看的' : '今天沒有要複習的'}</h1><p>${n ? `看了 ${n} 次，${kept === n ? '每一次都記得' : `記得 ${kept} 次`}。` : ''}${next ? `明天有 ${next} 張。` : '明天沒有要複習的。'}</p>
+  return html`<main class="kr-done"><${Chizu} state="rest" size=${132} label="" /><h1>${n ? (early ? '這些看完了' : '今天的看完了') : early ? '沒有可以提早看的' : '今天沒有要複習的'}</h1><p>${n ? `看了 ${n} 次，${kept === n ? '每一次都記得' : `記得 ${kept} 次`}。` : ''}${next ? `明天有 ${next} 張。` : '明天沒有要複習的。'}</p>
     <${Btn} kind="primary" size="l" onClick=${onClose}>好</${Btn}><div class="kr-more">${s.rest.old > 0 && html`<${Btn} kind="plain" onClick=${() => onMore({ ahead: 0.5, more: 0 })}>還有 ${s.rest.old} 張到期的，一起看完</${Btn}>`}${!early && s.rest.fresh > 0 && html`<${Btn} kind="plain" onClick=${() => onMore({ more: Math.min(10, s.rest.fresh), ahead: 0 })}>再學 ${Math.min(10, s.rest.fresh)} 張新的</${Btn}>`}${!early && next > 0 && html`<${Btn} kind="plain" onClick=${() => onMore({ ahead: 1, more: 0 })}>先看明天的</${Btn}>`}</div></main>`;
 }

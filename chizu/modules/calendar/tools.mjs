@@ -97,7 +97,7 @@ async function create_event(args, ctx) {
   const ids = await createForms(forms, { quiet: true, ...src(ctx) }), made = ids.map((id) => store.peek(id)); if (!made.length) return { message: '那段時間已經有事了，照你說的先跳過。', data: { created: false } };
   if (args.linkedNotes || args.linkedTasks || args.linkedProjects) made.slice(0, 1).forEach((e) => [...(args.linkedNotes || []), ...(args.linkedTasks || []), ...(args.linkedProjects || [])].forEach((to) => store.peek(to) && !store.peek(e.id).links?.some((l) => l.to === to) && store.link(e.id, to, '相關')));
   const was = forms[0], now = made[0], moved = was.start && !now.recurrence && localTime(now.startAt) !== was.start, off = Object.keys(now.overrides || {}).length;
-  return { message: made.length > 1 ? `已新增 ${made.length} 個日程：\n${lines(made.map((e) => `${titleOf(e)}　${sayWhen(e)}`))}` : `已新增${name(now)}${sayWhen(now)}${now.recurrence ? `（${sayRepeatOf(now)}）` : ''}${moved ? '，避開了原本撞到的時間' : off ? `，其中 ${off} 次撞到，另外找了空檔` : ''}`, ids, data: made.map(({ id, title, startAt, endAt }) => ({ id, title, startAt, endAt })), open: `#/calendar/${localDay(now.startAt)}` };
+  return { message: made.length > 1 ? `已新增 ${made.length} 個日程：\n${lines(made.map((e) => `${titleOf(e)}　${sayWhen(e)}`))}` : `已新增${name(now)}，${sayWhen(now)}${now.recurrence ? `（${sayRepeatOf(now)}）` : ''}${moved ? '，避開了原本撞到的時間' : off ? `，其中 ${off} 次撞到，另外找了空檔` : ''}`, ids, data: made.map(({ id, title, startAt, endAt }) => ({ id, title, startAt, endAt })), open: `#/calendar/${localDay(now.startAt)}` };
 }
 const sayRepeatOf = (e) => whenOf(fromEvent(e)).split('・').pop();
 const batchForms = (args) => (args.events?.length ? args.events.map((e) => ({ ...formOf(e), conflict: 'keep' })) : readText(args.text || fail('要給日程清單或一段文字。'), {}).forms.filter((f) => f.title && f.date && (f.allDay || f.start)).map((f) => ({ ...f, conflict: 'keep' })));
@@ -125,7 +125,7 @@ function find_free_slots({ durationMinutes = defaultLength(), from = today(), to
 }
 function detect_conflicts({ from = today(), to, startAt, endAt }) {
   if (startAt) { const s = spanOf({ startAt, endAt }), { hits } = clashOf({ ...s, title: '想排的時間' }), places = hits.length ? placesFor({ ...s, title: '' }) : []; return { message: hits.length ? `會撞到${hits.map((h) => `「${h.title}」（${h.span}）`).join('、')}。${places.length ? `可以改到：${placeText(places)}` : ''}` : `${sayDay(localDay(s.startAt))} ${saySpan(s.startAt, s.endAt)} 是空的。`, data: { conflicts: hits.map((h) => ({ title: h.title, date: h.date, minutes: h.minutes, span: h.span })), suggestions: places.map(({ startAt: a, endAt: b, why }) => ({ startAt: a, endAt: b, why })) } }; }
-  const b = to && to >= from ? to : addDays(from, 13), l = conflicts(busyList(from, b), { tz: calTz() }); return { message: l.length ? `有 ${l.length} 處撞到：\n${lines(l.map((c) => `${sayDay(localDay(c.b.startAt))}　${c.text}`))}` : `${sayDay(from)}到${sayDay(b)}都沒有撞到。`, data: l.map((c) => ({ a: brief2(c.a), b: brief2(c.b), minutes: c.minutes, move: c.move })), ...(l.length ? { open: `#/calendar/${localDay(l[0].b.startAt)}` } : null) };
+  const b = to && to >= from ? to : addDays(from, 13), l = conflicts(busyList(from, b), { tz: calTz() }); return { message: l.length ? `有 ${l.length} 處撞到：\n${lines(l.map((c) => `${sayDay(localDay(c.b.startAt))}　${c.text}`))}` : `${sayDay(from)} 到 ${sayDay(b)} 都沒有撞到。`, data: l.map((c) => ({ a: brief2(c.a), b: brief2(c.b), minutes: c.minutes, move: c.move })), ...(l.length ? { open: `#/calendar/${localDay(l[0].b.startAt)}` } : null) };
 }
 const brief2 = (o) => ({ id: (o.event || o).id, title: titleOf(o.event || o), startAt: o.startAt, endAt: o.endAt });
 async function suggest_schedule({ items, text, from, days = 7, maxBlock }, ctx) {
@@ -165,7 +165,7 @@ const BACK = { note: 'linkedNotes', task: 'linkedTasks', project: 'linkedProject
 async function link_event_object({ objectId, objectQuery, rel = '相關', ...w }, ctx) {
   const o = await which(w, ctx); let x = objectId && store.peek(objectId); if (!x && objectQuery) { const { search } = await import('../../core/search.mjs'), l = (await search(objectQuery, { limit: 5 })).map((r) => r.object).filter((y) => y && y.id !== o.event.id); if (l.length > 1 && ctx?.ask) { const v = val(await ctx.ask('要連哪一個？', l.map((y) => ({ label: titleOf(y), value: y.id })))); x = l.find((y) => y.id === v); } else x = l[0]; }
   if (!x) fail(objectQuery ? `找不到「${objectQuery}」。` : '要說連到哪一個。'); const k = BACK[x.kind];
-  store.tx(`把${name(o)}連到「${titleOf(x)}」`, () => { store.link(o.event.id, x.id, rel); if (k) store.update(o.event.id, (e) => ({ [k]: [...new Set([...(e[k] || []), x.id])] })); }, src(ctx)); return { message: `${name(o)}已連到「${titleOf(x)}」`, ids: [o.event.id, x.id] };
+  store.tx(`把${name(o)}連到「${titleOf(x)}」`, () => { store.link(o.event.id, x.id, rel); if (k) store.update(o.event.id, (e) => { e[k] = [...new Set([...(e[k] || []), x.id])]; }); }, src(ctx)); return { message: `${name(o)}已連到「${titleOf(x)}」`, ids: [o.event.id, x.id] };
 }
 async function sync_calendar({ calendarId } = {}, ctx) {
   const { links, syncAll, doneText } = await import('./sync/run.mjs'); if (!links().length) { if (byUser(ctx)) { openExtra('sync'); return { message: '還沒有要同步的日曆，先選一個。' }; } fail('還沒有要同步的日曆。到「日曆的匯入與同步」加訂閱網址，或連接 Google 日曆、CalDAV。'); }
@@ -209,6 +209,7 @@ const one = (fn) => async (args) => { const l = candidates(args); return l.lengt
 const state = (to) => one((o) => [{ title: titleOf(o.event), before: STATUS[o.event.status] || '還沒開始', after: to }]);
 const moves = (l) => l.map((m) => ({ title: m.title, before: sayWhen(m.from), after: sayWhen(m.to) }));
 export const preview = {
+  create_event: (a) => { const l = formsFrom(a); return l.map((f) => { const { hits } = clashOf(f), q = asksOf(f)[0]; return `會新增「${f.title}」${whenOf(f)}${q ? `。還要問：${q.text}` : ''}${hits.length ? `。會和「${hits[0].title}」撞到` : ''}`; }).join('\n'); },
   create_batch_events: (a) => { const f = batchForms(a); return f.length ? `會新增 ${f.length} 個日程：\n${lines(f.map((x) => `${x.title}　${whenOf(x)}${clashOf(x).hits.length ? '（和別的撞到）' : ''}`), 20)}` : '沒有找到可以新增的日程。'; },
   update_event: one((o, a) => { const c = fieldsOf(a.changes || {}, o), now = { ...o.event, startAt: o.startAt, endAt: o.endAt, allDay: o.allDay }; return Object.keys(c).filter((k) => NAMES[k]).map((k) => ({ title: `${titleOf(o.event)}・${NAMES[k]}${times(o, a.scope)}`, before: show(k, now), after: show(k, { ...now, ...c }) })); }),
   delete_event: one((o, a) => `會把${label(o)}移到垃圾桶${times(o, a.scope)}。30 天內都能還原。`),

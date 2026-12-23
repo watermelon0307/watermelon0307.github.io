@@ -14,7 +14,8 @@ export function kindOf(doc) {
   return 'flow';
 }
 
-/** titleOf(node)：不是形狀的東西（便利貼、資料卡）叫什麼名字。loose：沒有連線的形狀要不要也算進去 */
+/** used：這張圖用到畫布上的哪些東西（改文字時只動這些，旁邊的便利貼、照片不會被碰到）
+ *  titleOf(node)：不是形狀的東西（便利貼、資料卡）叫什麼名字。loose：沒有連線的形狀要不要也算進去 */
 export function readDoc(doc, { type = kindOf(doc), dir = 'TB', titleOf = text, loose = true } = {}) {
   if (type === 'sequence') return readSequence(doc);
   if (type === 'mind') return readMind(doc);
@@ -23,12 +24,13 @@ export function readDoc(doc, { type = kindOf(doc), dir = 'TB', titleOf = text, l
   const homeOf = (n) => { let at = n; for (let i = 0; at && i < 20; i++) { if (at.parentId && node.get(at.parentId)?.type === 'frame') return at.parentId; at = node.get(at.groupId || at.parentId); } return null; };
   const add = (id) => { for (let at = id, i = 0; at && !frames.has(at) && i < 20; i++) { frames.add(at); at = homeOf(node.get(at)); } };
   for (const n of real) add(homeOf(n)); for (const id of linked) if (node.get(id)?.type === 'frame') add(id);
-  const keys = new Map(), used = new Set(), keyOf = (n) => { let k = n.data?.key || n.id; if (used.has(k)) k = n.id; used.add(k); keys.set(n.id, k); return k; };
+  const keys = new Map(), seen = new Set(), keyOf = (n) => { let k = n.data?.key || n.id; if (seen.has(k)) k = n.id; seen.add(k); keys.set(n.id, k); return k; };
   const groups = [...frames].map((id) => ({ raw: node.get(id), id: keyOf(node.get(id)) })), group = (n) => keys.get(homeOf(n)) || null;
   const nodes = real.map((n) => ({ id: keyOf(n), group: group(n), ...shapeOf(n, type, titleOf) }));
   const edges = doc.edges.filter((e) => keys.has(e.from.node) && keys.has(e.to.node) && !(e.dash === 'dot' && (node.get(e.to.node).data?.role === 'note' || node.get(e.from.node).data?.role === 'note'))).map((e) => ({ from: keys.get(e.from.node), to: keys.get(e.to.node), ...edgeOf(e), ...(e.card ? { text: e.label === cardLabel({ text: e.text, fromCard: e.card[0], toCard: e.card[1] }) ? e.text || '' : e.label, fromCard: e.card[0], toCard: e.card[1] } : {}) }));
   for (const n of nodes) if (n.shape === 'note') { const e = doc.edges.find((x) => x.dash === 'dot' && (keys.get(x.to.node) === n.id || keys.get(x.from.node) === n.id)); n.of = e && (keys.get(e.to.node) === n.id ? keys.get(e.from.node) : keys.get(e.to.node)); }
-  return { type, dir, title: '', nodes, edges, groups: groups.map(({ raw, id }) => ({ id, text: raw.data?.title || '', parent: group(raw) })), notes: [] };
+  const used = { nodes: [...real.map((n) => n.id), ...frames], edges: doc.edges.filter((e) => keys.has(e.from.node) && keys.has(e.to.node)).map((e) => e.id) };
+  return { type, dir, title: '', nodes, edges, groups: groups.map(({ raw, id }) => ({ id, text: raw.data?.title || '', parent: group(raw) })), notes: [], used };
 }
 function shapeOf(n, type, titleOf) {
   const { role } = n.data || {}, fill = /^#[0-9a-f]{6}$/i.test(n.style?.fill || '') ? { fill: n.style.fill } : {};
@@ -51,7 +53,8 @@ function readSequence(doc) {
     if (n.data?.role === 'note') rows.push([n.y + 18, 1, { kind: 'note', side: n.data.side || 'over', of: (n.data.of || []).filter((k) => actors.some((a) => a.id === k)), text: text(n) }]);
   }
   rows.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  return { type: 'sequence', title: '', actors, steps: rows.map((r) => r[2]).filter((s) => s.kind !== 'note' || s.of.length), notes: [] };
+  const homes = new Set(lives.map((n) => n.groupId)), used = { nodes: doc.nodes.filter((n) => ['life', 'head', 'block', 'note'].includes(n.data?.role) || (n.type === 'group' && homes.has(n.id))).map((n) => n.id), edges: doc.edges.filter((e) => e.role === 'else' || (id.has(e.from.node) && id.has(e.to.node))).map((e) => e.id) };
+  return { type: 'sequence', title: '', actors, steps: rows.map((r) => r[2]).filter((s) => s.kind !== 'note' || s.of.length), notes: [], used };
 }
 
 export function mindRootOf(doc, id = null) {
@@ -63,7 +66,8 @@ export function mindRootOf(doc, id = null) {
 function readMind(doc, rootId = mindRootOf(doc)) {
   const node = new Map(doc.nodes.map((n) => [n.id, n])), root = node.get(rootId), seen = new Set();
   const walk = (n) => { seen.add(n.id); const right = doc.edges.filter((e) => e.mind && e.from.node === n.id && node.has(e.to.node) && !seen.has(e.to.node)).map((e) => node.get(e.to.node)).sort((a, b) => (a.x < n.x) - (b.x < n.x) || a.y - b.y); return { text: text(n) || '想法', children: right.map(walk) }; };
-  return { type: 'mind', root: root ? walk(root) : { text: '中心主題', children: [] }, notes: [] };
+  const tree = root ? walk(root) : { text: '中心主題', children: [] };
+  return { type: 'mind', root: tree, notes: [], used: { nodes: [...seen], edges: doc.edges.filter((e) => e.mind && seen.has(e.from.node) && seen.has(e.to.node)).map((e) => e.id) } };
 }
 /** 圖 → 縮排大綱（貼到筆記用） */
 export function toOutline(d) { const walk = (n, deep) => ['  '.repeat(deep) + '- ' + n.text.replace(/\n/g, ' '), ...n.children.flatMap((k) => walk(k, deep + 1))]; return walk(d.root, 0).join('\n'); }

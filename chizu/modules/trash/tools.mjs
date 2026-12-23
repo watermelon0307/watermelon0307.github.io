@@ -1,10 +1,10 @@
 // 芝芝用的：清空垃圾桶、把東西放回來
 import { store } from '../../core/store.mjs';
-import { kindInfo, kinds } from '../../core/registry.mjs';
+import { kinds } from '../../core/registry.mjs';
 import { today, ymd, addDays } from '../../core/time.mjs';
-import { inTrash, purge, putBack, nameOf } from './purge.mjs';
+import { inTrash, purge, putBack, nameOf, kindName } from './purge.mjs';
 
-const names = (l, n = 6) => l.slice(0, n).map((o) => `・${nameOf(o)}（${kindInfo(o.kind).name}）`).join('\n') + (l.length > n ? `\n・還有 ${l.length - n} 筆` : '');
+const names = (l, n = 6) => l.slice(0, n).map((o) => `・${nameOf(o)}（${kindName(o.kind)}）`).join('\n') + (l.length > n ? `\n・還有 ${l.length - n} 筆` : '');
 const kindOf = (s) => (s ? kinds.get(s)?.kind || [...kinds.values()].find((k) => k.name === s)?.kind || null : null);
 function chosen({ kind, olderThanDays } = {}) { const k = kindOf(kind); if (kind && !k) throw new Error(`沒有「${kind}」這種東西`); const edge = olderThanDays ? addDays(today(), -olderThanDays) : ''; return inTrash().filter((o) => (!k || o.kind === k) && (!edge || ymd(new Date(o.deletedAt)) <= edge)); }
 function wanted({ ids, query, kind, all, latest } = {}) {

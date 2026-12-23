@@ -88,6 +88,8 @@ function buildTable() {
   }
 }
 buildTable();
+// 找東西時多併一組：記帳、記賬、记账、记帐都算一樣。換字（foldCode）不能這樣做，帳篷的簡體是帐篷
+const KEY = TABLE.slice(); for (const c of '帳帐賬') KEY[c.charCodeAt(0)] = '账'.charCodeAt(0);
 
 const CHUNK = 4096;
 export function fold(text) {
@@ -95,7 +97,7 @@ export function fold(text) {
   let out = '';
   for (let i = 0; i < s.length; i += CHUNK) {
     const n = Math.min(CHUNK, s.length - i), codes = new Uint16Array(n);
-    for (let k = 0; k < n; k++) codes[k] = TABLE[s.charCodeAt(i + k)];
+    for (let k = 0; k < n; k++) codes[k] = KEY[s.charCodeAt(i + k)];
     out += String.fromCharCode.apply(null, codes);
   }
   return out;

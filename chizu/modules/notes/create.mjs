@@ -6,7 +6,7 @@ import { usePane } from '../../core/router.mjs';
 import { listen, canListen } from '../../core/speech.mjs';
 import { blockId } from '../../core/id.mjs';
 import { Page, Field, Options, Input, Area, Select, TagField, ColorDots, Btn, IconBtn, Icon, Tile, Img, prompt, toast, pickFiles, useFileDrop, useHotkey, isTouch, cx } from '../../core/ui.mjs';
-import { TYPES, typeOf, INBOX, folders, folderPath, makeFolder, createNote, startDraft, paragraph } from './data.mjs';
+import { TYPES, typeOf, INBOX, folders, folderOr, folderPath, makeFolder, createNote, startDraft, paragraph } from './data.mjs';
 import { ext, useExt } from './ext.mjs';
 
 const KEEP = 'notes.form';                              // 寫到一半離開，下次打開還在
@@ -29,7 +29,7 @@ const START_EMPTY = new Set(['ink', 'canvas', 'mindmap', 'sheet', 'meeting', 'le
 
 export default function CreateNote({ query = {} }) {
   const pane = usePane(), box = useRef(), area = useRef(), templates = useExt('templates');
-  const [f, setF] = useState(() => ({ ...BLANK, ...settings.peek(KEEP, null), ...(query.type && { type: typeOf(query.type).id }), ...(query.folder && { folderId: query.folder }), ...(query.text && { text: query.text }), ...(query.title && { title: query.title }) }));
+  const [f, setF] = useState(() => ({ ...BLANK, ...settings.peek(KEEP, null), ...(query.type && { type: typeOf(query.type).id }), ...(query.folder && { folderId: folderOr(query.folder) }), ...(query.tag && { tags: [query.tag] }), ...(query.text && { text: query.text }), ...(query.title && { title: query.title }) }));
   const [all, setAll] = useState(false), [busy, setBusy] = useState(false), [mic, setMic] = useState(null);
   const set = (patch) => setF((o) => ({ ...o, ...patch })), type = typeOf(f.type), open = all || !type.common;
   useEffect(() => { const t = setTimeout(() => settings.set(KEEP, f.title || f.text || f.files.length ? f : undefined), 300); return () => clearTimeout(t); }, [f]);

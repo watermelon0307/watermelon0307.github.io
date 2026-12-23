@@ -11,7 +11,7 @@ function Result({ p, job, fix }) {
   if (job?.run) return html`<div class="sy-chk-r"><p>${job.run.text || '讀回內容'}</p><${Progress} value=${job.run.at || 0} label="檢查進度" /></div>`;
   if (job?.error) return html`<div class="sy-chk-r t-bad"><p><${Icon} n="circle-alert" />${job.error.message}</p><${Steps} list=${job.error.steps} /></div>`;
   if (!c) return html`<div class="sy-chk-r"><p>${p.status?.at ? '還沒檢查過' : '還沒放過東西'}</p></div>`;
-  return html`<div class=${cx('sy-chk-r', c.ok ? 't-ok' : 't-bad')}><p><${Icon} n=${c.ok ? 'circle-check' : 'circle-alert'} />${c.ok ? `${c.objects} 項${c.files ? `、${c.files} 個附件` : ''}都讀得回來` : `有 ${c.bad.length} 個讀不回來`}</p>
+  return html`<div class=${cx('sy-chk-r', c.ok ? 't-ok' : 't-bad')}><p><${Icon} n=${c.ok ? 'circle-check' : 'circle-alert'} />${c.ok ? `${p.how === 'sync' ? `${c.objects} 項${c.files ? `、${c.files} 個附件` : ''}` : `${c.objects} 個檔案`}都讀得回來` : `有 ${c.bad.length} 個讀不回來`}</p>
     ${!c.ok && html`<ul class="sy-steps">${c.bad.slice(0, 8).map((b, i) => html`<li key=${i}>${b.name}：${b.why}</li>`)}</ul><${Btn} size="s" busy=${job?.fixing} onClick=${fix}>從這台補上去</${Btn}>`}<small>${when(c.at)}${c.bytes ? `・下載了 ${sizeText(c.bytes)}` : ''}${c.behind ? `・這台有 ${c.behind} 項比較新，下次備份會放上去` : ''}</small></div>`;
 }
 export default function CheckPage({ query }) {

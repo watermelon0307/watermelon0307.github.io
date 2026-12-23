@@ -1,5 +1,5 @@
 // 提醒：先看得到「現在收不收得到」，再調聲音、安靜時段，和芝芝關著時怎麼辦。
-import { html, useState } from './use.mjs';
+import { html, useState, useEffect } from './use.mjs';
 import { settings } from '../../core/settings.mjs';
 import { permission, whyNot, askPermission, show, push, enablePush, disablePush } from '../../core/notify.mjs';
 import { alerts, upcoming, chime } from '../../core/remind.mjs';
@@ -11,7 +11,10 @@ import { Group, Line, Jump, Switch } from './parts.mjs';
 
 const UA = navigator.userAgent;
 const REOPEN = /iPhone|iPad/.test(UA) ? '到 iPhone 的「設定」，找到「通知」裡的芝芝，打開允許通知。' : /Android/.test(UA) ? '按網址列左邊的圖示，進「權限」，把通知改成允許。' : /Firefox/.test(UA) ? '按網址列左邊的鎖頭，把「傳送通知」的封鎖拿掉。' : /Safari/.test(UA) && !/Chrome/.test(UA) ? '到 Safari 的「設定」→「網站」→「通知」，把這個網站改成允許。' : '按網址列左邊的圖示，把通知改成允許，再重新整理一次。';
+// 在瀏覽器或手機的設定裡打開通知，芝芝不會收到消息；回到這一頁時自己再看一次
+const look = () => { if (typeof Notification !== 'undefined' && permission.peek() !== Notification.permission) permission.value = Notification.permission; };
 function Now() {
+  useEffect(() => { look(); addEventListener('focus', look); document.addEventListener('visibilitychange', look); return () => { removeEventListener('focus', look); document.removeEventListener('visibilitychange', look); }; }, []);
   const p = permission.value, ask = async () => { const r = await askPermission(); toast(r === 'granted' ? '可以收到通知了' : '沒有打開。之後要用再按一次就好。', { tone: r === 'granted' ? 'ok' : undefined }); };
   const say = { granted: ['bell-ring', '通知開著', '時間到了會跳系統通知。'], default: ['bell', '還沒打開系統通知', '沒打開的話，只有看著芝芝時才會知道時間到了。'], denied: ['bell-off', '通知被瀏覽器關掉了', REOPEN], unsupported: ['bell-off', '這裡沒辦法跳系統通知', whyNot()] }[p] || [];
   return html`<div class=${'st-top' + (p === 'granted' ? '' : ' is-bad')} data-set="allow"><${Icon} n=${say[0]} /><div><b>${say[1]}</b><small>${say[2]}</small></div>${p === 'default' ? html`<${Btn} kind="primary" onClick=${ask}>打開通知</${Btn}>` : ''}</div>`;
@@ -23,7 +26,8 @@ async function tryOne() {
 }
 function Away() {
   const p = push.value, [busy, set] = useState(false), why = whyNot(), signed = me.value.signedIn;
-  const flip = async (on) => { set(true); try { if (on) await enablePush(); else await disablePush(); toast(on ? '芝芝關著也會提醒你' : '關著的時候不再提醒'); } catch (e) { toast(e.code === 'login' ? '要先登入餘溫帳號，才有人能在芝芝關著時送通知。' : e.message, { tone: 'warn', action: e.code === 'login' ? { label: '去登入', run: () => openWarmth() } : undefined, ms: 8000 }); } set(false); };
+  const login = () => toast('要先登入餘溫帳號，才有人能在芝芝關著時送通知。', { tone: 'warn', action: { label: '去登入', run: () => openWarmth() }, ms: 8000 });
+  const flip = async (on) => { if (on && !signed) return login(); set(true); try { if (on) await enablePush(); else await disablePush(); toast(on ? '芝芝關著也會提醒你' : '關著的時候不再提醒'); } catch (e) { if (e.code === 'login') login(); else toast(e.message, { tone: 'warn', ms: 8000 }); } set(false); };
   const cal = () => import('../calendar/open.mjs').then((m) => m.openExtra('sync', { date: today() }), () => go('#/calendar'));
   return html`<${Group} title="芝芝沒開著的時候">
       <${Line} id="push" title="關著也提醒我" sub=${why || p.state || (signed ? '把時間交給餘溫的推播服務，到了送一則通知。' : '要登入餘溫帳號，而且裝置連得上網。')} bad=${!!p.state}><${Toggle} on=${p.on} disabled=${busy || (!!why && !p.on)} label="關著也提醒我" onChange=${flip} /></${Line}>

@@ -30,6 +30,7 @@ import { outlineOf, statsOf } from './model.mjs';
 export const ready = loadCSS(new URL('./editor.css', import.meta.url).href);
 export { defineBlock, blockType, blockGroups, blockName, blockText, createBlock, outlineOf, statsOf };
 export { Inline } from './inline-view.mjs';
+export { BlockView } from './view.mjs';
 export const reviewEdit = (o) => import('./review.mjs').then((m) => m.reviewEdit(o));
 export const reviewText = (o) => import('./review.mjs').then((m) => m.reviewText(o));
 const HINT = '想到什麼就寫什麼，按 / 插入', HINT_TOUCH = '想到什麼就寫什麼';
@@ -116,12 +117,4 @@ export function RichText({ value = '', onChange, placeholder = '', ...props }) {
   return html`<${Editor} ...${props} single blocks=${now.current.blocks} onChange=${change} placeholder=${placeholder} />`;
 }
 
-// 唯讀顯示。正式的在 view.mjs；它載入之前先用唯讀的編輯器頂著，內容不會空白
-let View = null;
-export function BlockView(props) {
-  const [, again] = useState(0);
-  useEffect(() => { if (!View) import('./view.mjs').then((m) => { View = m.BlockView; again(1); }).catch(() => {}); }, []);
-  if (View) return html`<${View} ...${props} />`;
-  return html`<${Editor} blocks=${props.max ? (props.blocks || []).slice(0, props.max) : props.blocks} readOnly toolbar="none" onLink=${props.onLink} noteId=${props.noteId} />`;
-}
 export const taskOf = (block) => (block?.taskId ? store.get(block.taskId) : null);

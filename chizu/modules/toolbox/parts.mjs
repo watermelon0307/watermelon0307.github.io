@@ -1,25 +1,28 @@
 // 工具箱共用的小件：左右兩格、程式碼輸入框、複製、讀檔、錯誤一行字。
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, toast, copyText, pickFiles, useFileDrop, cx } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Check, toast, copyText, pickFiles, useFileDrop, cx } from '../../core/ui.mjs';
 import { decodeText } from '../../calc/csv.mjs';
-import { go } from '../../core/router.mjs';
+import { go, usePane } from '../../core/router.mjs';
 
 // 只在開著的時候記得：貼進來的東西可能有私密內容，不寫進瀏覽器
 const memory = new Map();
 export function useKept(key, first) { const [v, set] = useState(() => (memory.has(key) ? memory.get(key) : first)); return [v, (x) => set((old) => { const next = typeof x === 'function' ? x(old) : x; memory.set(key, next); return next; })]; }
 /** 帶著內容打開某個工具：openTool('json', { text }) */
-export function openTool(id, values = {}) { for (const [k, v] of Object.entries(values)) memory.set(`${id}.${k}`, v); go('#/toolbox/' + id); }
+export function keep(id, values) { for (const [k, v] of Object.entries(values)) memory.set(`${id}.${k}`, v); }
+export function openTool(id, values = {}) { keep(id, values); go('#/toolbox/' + id); }
 
+/** 勾選加一行字：字也點得到 */
+export const Tick = ({ on, onChange, label }) => html`<label class="tb-tick"><${Check} on=${on} label=${label} onChange=${onChange} /><span>${label}</span></label>`;
 export const Two = ({ children, class: c }) => html`<div class=${cx('tb-two', c)}>${children}</div>`;
 export const Pane = ({ title, actions, children, class: c }) => html`<section class=${cx('tb-pane', c)}>${(title || actions) && html`<header><h2>${title}</h2><span class="sp" />${actions}</header>`}${children}</section>`;
 export const Bad = ({ children, action }) => html`<p class="tb-bad" role="alert"><${Icon} n="circle-alert" /><span>${children}</span>${action}</p>`;
 export async function copy(text, note = '複製好了') { if (await copyText(text)) toast(note, { ms: 1400 }); else toast('這個瀏覽器不讓網頁複製，請自己選起來', { tone: 'warn' }); }
 export const CopyBtn = ({ text, label = '複製', disabled }) => html`<${IconBtn} n="copy" label=${label} disabled=${disabled ?? !text} onClick=${() => copy(typeof text === 'function' ? text() : text)} />`;
 export function Code({ value, onInput, label, placeholder, rows = 12, readonly, areaRef, plain, onDrop, class: c }) {
-  const own = useRef(), box = useRef(), ref = areaRef || own;
+  const own = useRef(), box = useRef(), ref = areaRef || own, narrow = usePane().size === 'narrow';
   useFileDrop(box, async ({ files, text }) => { if (files.length) onDrop ? onDrop(files) : onInput?.((await readText(files[0])).text); else if (text) onInput?.(text); });
   const tab = (e) => { if (e.key !== 'Tab' || plain || readonly || e.shiftKey) return; e.preventDefault(); const el = e.target, a = el.selectionStart, next = value.slice(0, a) + '  ' + value.slice(el.selectionEnd); onInput(next); setTimeout(() => el.setSelectionRange(a + 2, a + 2)); };
-  return html`<div class=${cx('tb-code', plain && 'is-plain', readonly && 'is-out', c)} ref=${box}><textarea ref=${ref} rows=${rows} value=${value} readonly=${readonly} aria-label=${label} placeholder=${placeholder} spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" onInput=${(e) => onInput?.(e.target.value)} onKeyDown=${tab} /></div>`;
+  return html`<div class=${cx('tb-code', plain && 'is-plain', readonly && 'is-out', c)} ref=${box}><textarea ref=${ref} rows=${narrow ? Math.min(rows, readonly ? 14 : 9) : rows} value=${value} readonly=${readonly} aria-label=${label} placeholder=${placeholder} spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" onInput=${(e) => onInput?.(e.target.value)} onKeyDown=${tab} /></div>`;
 }
 /** 名稱與值一列一列，點一下就複製 */
 export const Values = ({ rows }) => html`<dl class="tb-vals">${rows.filter((r) => r.value !== null && r.value !== undefined && r.value !== '').map((r) => html`<div key=${r.name}><dt>${r.name}</dt><dd><button type="button" title="複製" onClick=${() => copy(String(r.value))}><span>${r.show ?? r.value}</span><${Icon} n="copy" /></button></dd></div>`)}</dl>`;

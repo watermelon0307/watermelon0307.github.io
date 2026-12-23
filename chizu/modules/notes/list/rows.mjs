@@ -17,8 +17,8 @@ export function Marked({ hit }) {
   for (const [a, b] of marks) { if (a < at) continue; out.push(s.slice(at, a), html`<mark>${s.slice(a, b)}</mark>`); at = b; }
   return html`${out}${s.slice(at)}`;
 }
-const Meta = ({ n, sort, place }) => {
-  const t = openTodos(n), tags = (n.tags || []).slice(0, 2);
+const Meta = ({ n, sort, place, most = 2 }) => {
+  const t = openTodos(n), tags = (n.tags || []).slice(0, most);
   return html`<span class="nt-meta">${n.pinned && html`<i class="is-pin" title="釘選">${draw(PIN)}</i>`}${isSealed(n) && html`<i title="上鎖">${draw(LOCK)}</i>`}<time>${stampOf(n, sort)}</time>${place && homeOf(n) && html`<span>${folderName(n.folderId)}</span>`}${!PLAIN.has(n.type) && typeOf(n.type) !== typeOf() && html`<span>${typeOf(n.type).name}</span>`}${t.all > 0 && html`<span>${t.all - t.left}/${t.all}</span>`}${tags.map((x) => html`<span key=${x}>#${x}</span>`)}</span>`;
 };
 const Title = ({ n }) => html`<b>${n.color && html`<i class="nt-dot" style=${{ background: n.color }} />`}${n.icon && html`<${Icon} n=${n.icon} />`}<span>${nameOf(n)}</span></b>`;
@@ -52,12 +52,12 @@ export function NoteList({ items, openId, empty, ...p }) {
   useEffect(() => { const i = items.findIndex((x) => x.id === openId), el = ref.current; if (i < 0 || !el) return; if (tops[i] < el.scrollTop) el.scrollTop = tops[i] - HEAD; else if (tops[i + 1] > el.scrollTop + el.clientHeight) el.scrollTop = tops[i + 1] - el.clientHeight + 8; }, [openId]);
   // 方向鍵換一則
   const key = (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d || e.target.closest('input,textarea')) return; const l = items.filter((x) => x.note), i = l.findIndex((x) => x.id === openId), next = l[Math.max(0, Math.min(l.length - 1, i + d))]; if (next) { e.preventDefault(); p.onOpen(next.note, e); } };
-  return html`<div class="nt-list" ref=${ref} onScroll=${calc} onKeyDown=${key} tabindex="-1">${items.length ? html`<div class="nt-list-in" style=${{ height: tops[items.length] + 'px' }}>${items.slice(r[0], r[1]).map((x, k) => (x.head ? html`<h3 key=${x.id} style=${{ top: tops[r[0] + k] + 'px' }}>${x.head}</h3>` : html`<${Row} key=${x.id} n=${x.note} hit=${x.hit} on=${x.id === openId} top=${tops[r[0] + k]} ...${p} />`))}</div>` : empty}</div>`;
+  return html`<div class="nt-list" ref=${ref} onScroll=${calc} onKeyDown=${key} tabindex="-1">${items.length ? html`<div class="nt-list-in" style=${{ height: tops[items.length] + 'px', '--rh': H + 'px' }}>${items.slice(r[0], r[1]).map((x, k) => (x.head ? html`<h3 key=${x.id} style=${{ top: tops[r[0] + k] + 'px' }}>${x.head}</h3>` : html`<${Row} key=${x.id} n=${x.note} hit=${x.hit} on=${x.id === openId} top=${tops[r[0] + k]} ...${p} />`))}</div>` : empty}</div>`;
 }
 
 function Card({ n, hit, sort, place, ...p }) {
   const bind = useNote(n, p), im = thumbOf(n), is = p.picked?.has(n.id), text = previewOf(n);
-  return html`<a class=${cx('nt-card', n.color && 'has-c', im && 'has-im', is && 'is-pick')} style=${n.color ? { '--nc': n.color } : undefined} ...${bind}>${p.picked && html`<${Box} on=${is} />`}${im && html`<${Img} id=${im} alt="" />`}<b>${n.icon && html`<${Icon} n=${n.icon} />`}<span>${nameOf(n)}</span></b>${hit?.snippet && hit.field !== 'title' ? html`<p><${Marked} hit=${hit} /></p>` : text && html`<p>${text}</p>`}<${Meta} n=${n} sort=${sort} place=${place} /></a>`;
+  return html`<a class=${cx('nt-card', n.color && 'has-c', im && 'has-im', is && 'is-pick')} style=${n.color ? { '--nc': n.color } : undefined} ...${bind}>${p.picked && html`<${Box} on=${is} />`}${im && html`<${Img} id=${im} alt="" />`}<b>${n.icon && html`<${Icon} n=${n.icon} />`}<span>${nameOf(n)}</span></b>${hit?.snippet && hit.field !== 'title' ? html`<p><${Marked} hit=${hit} /></p>` : text && html`<p>${text}</p>`}<${Meta} n=${n} sort=${sort} place=${place} most=${1} /></a>`;
 }
 export function NoteCards({ items, empty, openId: _, ...p }) {
   const [n, mark] = useMore(items.length, 60);
