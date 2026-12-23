@@ -219,15 +219,20 @@
     }
   });
   if (window.visualViewport) {
-    var fit = function () {
+    var fit = function (event) {
       var vv = window.visualViewport;
       if (vv.scale !== 1) return;
-      $('auth').style.setProperty('--auth-room',Math.floor(vv.height)+'px');
-      $('auth').style.setProperty('--auth-top',Math.floor(vv.offsetTop)+'px');
-      if (app.dataset.state === 'auth' && $('auth').contains(d.activeElement))
+      [$('auth'), $('login')].forEach(function (pane) {
+        pane.style.setProperty('--auth-room', Math.floor(vv.height)+'px');
+        pane.style.setProperty('--auth-top', Math.floor(vv.offsetTop)+'px');
+      });
+      if (event && event.type === 'scroll') return;
+      var active = app.dataset.state;
+      if ((active === 'auth' || active === 'login') && $(active).contains(d.activeElement))
         d.activeElement.scrollIntoView({block:'nearest'});
     };
     window.visualViewport.addEventListener('resize',fit);
+    window.visualViewport.addEventListener('scroll',fit);
     fit();
   }
 
@@ -339,19 +344,7 @@
       });
   });
 
-  // ---------- 名字存進帳號（換裝置也認得你）；頭像留在這台（開了雲端存檔會同步） ----------
-  var card = $('loginCard');
-  if (card) card.addEventListener('submit', function (event) {
-    var ownerId = I.owner();
-    if (!ownerId) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      I.restart();
-      return;
-    }
-    var n = String(($('nameInput') || {}).value || '').trim();
-    if (n && I.provider) I.provider.updateProfile({ nick: n, ownerId: ownerId }).catch(function () { /* 下次在「帳號與安全」補上 */ });
-  }, true);
+  // 輸入名字時，另一個分頁可能已登出或切換帳號。
   window.addEventListener('storage', function () {
     if (app?.dataset.state === 'login' && !I.owner()) I.restart();
   });

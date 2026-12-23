@@ -131,7 +131,12 @@ async function open(platform,external,{shell=false,account=false,nameCard=false,
     }
     if(u.pathname==='/auth/v1/user'){
       if(nameCard){
-        if(req.method()==='PUT')trace.updatedNick=req.postDataJSON().data.nick;
+        if(req.method()==='PUT'){
+          (trace.nickWrites ||= []).push(req.postDataJSON().data.nick);
+          if(trace.holdName)await trace.holdName;
+          if(trace.rejectName)return r.fulfill({status:503,json:{msg:'temporarily unavailable'}});
+          trace.updatedNick=req.postDataJSON().data.nick;
+        }
         return r.fulfill({json:{...user,user_metadata:{nick:trace.updatedNick||''}}});
       }
       const linked=account&&trace.token.some(([code,pkce])=>code==='google-link'&&pkce);
@@ -306,7 +311,7 @@ async function directEntry(){
   }finally{await ctx.close()}
 }
 async function sharedDevice(){
-  for(const {motion,stale} of [{motion:true,stale:false},{motion:false,stale:true}]){
+  for(const {motion,stale,skip} of [{motion:true},{motion:false,stale:true},{motion:false,skip:true}]){
     const {p,agree,ctx,trace}=await open('ios',{email:true},{nameCard:true,motion});
     try {
       assert.equal(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),!motion);
@@ -342,17 +347,55 @@ async function sharedDevice(){
         assert.equal(trace.updatedNick,undefined);
         assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('warmth.profile')).name),'上一位使用者');
       }else{
-        await p.locator('#toApi').tap();
+        const finish=p.locator('#toApi'),later=p.locator('#nameLater');
+        const layout=await p.locator('#loginCard').evaluate(card=>{
+          const app=card.closest('#app');
+          const targets=[...card.querySelectorAll('.yw-lang button,.preset,#avatarBtn,#toApi')];
+          return [app.scrollLeft,app.scrollTop,targets.length,
+            targets.every(el=>el.offsetWidth>=44&&el.offsetHeight>=44)];
+        });
+        assert.deepEqual(layout,[0,0,10,true]);
+        let release;
+        trace.holdName=new Promise(resolve=>{release=resolve});
+        trace.rejectName=true;
+        try{
+          const write=p.waitForRequest(r=>r.method()==='PUT'&&new URL(r.url()).pathname==='/auth/v1/user');
+          await finish.tap();
+          assert.equal((await write).postDataJSON().data.nick,'新使用者');
+          assert.equal(await p.locator('#app').getAttribute('data-state'),'login');
+          assert.equal(await finish.isDisabled(),true);
+          assert.equal(await name.isEditable(),false);
+          await name.evaluate(el=>el.form.requestSubmit());
+          assert.deepEqual(trace.nickWrites,['新使用者']);
+          // Exercise network failure and the escape path during a long request separately.
+          if(!skip)release();
+          await later.waitFor({timeout:18000});
+          assert.equal(await name.inputValue(),'新使用者');
+          assert.equal(await finish.isDisabled(),!!skip);
+          assert.equal(await p.locator('#presets [aria-checked=true]').getAttribute('data-id'),'lily');
+          await p.setViewportSize(skip?{width:568,height:320}:{width:320,height:568});
+          await p.waitForFunction(()=>{
+            const card=document.getElementById('loginCard'),r=card.getBoundingClientRect();
+            return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+              card.scrollWidth<=card.clientWidth+1&&card.scrollHeight<=card.clientHeight+2;
+          });
+          assert.ok((await later.boundingBox()).height>=44);
+          if(!skip)trace.rejectName=false;
+          await (skip?later:finish).tap();
+        }finally{release()}
         await p.waitForURL(u=>u.origin===base&&['/','/index.html'].includes(u.pathname),{timeout:30000});
         await p.waitForFunction(id=>window.YWIdn?.account===id&&window.WarmthOS?.homeReady,user.id,{timeout:45000});
         const profile=await p.evaluate(()=>JSON.parse(localStorage.getItem('warmth.profile')));
         assert.equal(profile.name,'新使用者');
         assert.equal(profile.preset,'lily');
-        assert.equal(trace.updatedNick,profile.name);
+        assert.deepEqual(trace.nickWrites,skip?[profile.name]:[profile.name,profile.name]);
+        assert.equal(trace.updatedNick,skip?undefined:profile.name);
+        if(!skip)assert.equal(await p.evaluate(()=>YowenID.session().nick),profile.name);
       }
     } finally {await ctx.close()}
   }
   console.log('✓ 共用手機不預填上一位使用者的暱稱和頭像，登入過期不寫入');
+  console.log('✓ 等待暱稱儲存、不重複送出，失敗後保留名字和頭像，能重試或先進入');
 }
 async function run(){
   await sharedDevice();
