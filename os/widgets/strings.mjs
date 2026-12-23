@@ -1,5 +1,19 @@
 // Traditional Chinese is the canonical key. Translations are loaded with widgets only.
 const rows=`
+另一個視窗已儲存變更。草稿仍在，可以先比對。|另一个窗口已保存更改。草稿仍在，可以先比较。|別のウィンドウで変更が保存されました。下書きと比較できます。|다른 창에서 변경 사항을 저장했습니다. 초안과 비교할 수 있습니다.|Another window saved changes. Your draft is here to compare.
+比對排列|比较排列|配置を比較|배치 비교|Compare layouts
+我的草稿|我的草稿|自分の下書き|내 초안|My draft
+已儲存|已保存|保存済み|저장됨|Saved
+空白桌面|空白桌面|空のデスクトップ|빈 데스크톱|Empty desktop
+只合併大小和順序，顯示權限維持不變。|只合并大小和顺序，显示权限保持不变。|サイズと順番だけを統合します。表示の許可は変わりません。|크기와 순서만 병합합니다. 표시 권한은 그대로 유지됩니다.|Merge sizes and order only. Display permissions stay the same.
+兩種順序無法同時保留。選一種順序，其餘卡片會接在最後。|两种顺序无法同时保留。选择一种顺序，其余卡片会排在最后。|両方の順番は維持できません。優先する順番を選ぶと、残りのカードは最後に追加されます。|두 순서를 모두 유지할 수 없습니다. 우선할 순서를 선택하면 나머지 카드는 끝에 추가됩니다.|The orders conflict. Pick one order. Any extra cards follow at the end.
+卡片順序|卡片顺序|カードの順番|카드 순서|Card order
+草稿優先|草稿优先|下書き優先|초안 우선|Draft order first
+已儲存的順序優先|已保存的顺序优先|保存済みの順番を優先|저장된 순서 우선|Saved order first
+合併預覽|合并预览|統合プレビュー|병합 미리 보기|Merge preview
+請逐項選擇要保留的版本。|请逐项选择要保留的版本。|項目ごとに残す内容を選んでください。|항목마다 유지할 버전을 선택하세요.|Choose which version to keep for each item.
+放進草稿|放入草稿|下書きに反映|초안에 적용|Use in draft
+合併結果已放進草稿。確認後再按儲存。|合并结果已放入草稿。确认后再保存。|統合結果を下書きに反映しました。内容を確認して保存してください。|초안에 병합 결과를 적용했습니다. 확인한 후 저장하세요.|Merged into your draft. Review it, then save.
 戰役存檔|战役存档|キャンペーンのセーブ|캠페인 저장본|Campaign saves
 移動|移动|移動|이동|Move
 移除|移除|削除|제거|Remove
