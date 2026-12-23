@@ -21,7 +21,7 @@
 /* 沒套準的藍版：往右下偏 3px 的網點 */
 .isk[data-skin="riso"] .bk { translate: 3px 3px; background: radial-gradient(circle, var(--r-dot) .9px, transparent 1.3px) 0 0 / 5px 5px, var(--r-plate); }
 /* 手剪星：貼在左上角 */
-.isk[data-skin="riso"] .ft::before { content: ""; position: absolute; left: -4px; top: -6px; width: 15px; height: 15px; background: var(--r-plate); clip-path: polygon(48% 0, 61% 31%, 96% 27%, 72% 53%, 88% 86%, 54% 71%, 24% 98%, 28% 62%, 0 43%, 35% 35%); }
+.isk[data-skin="riso"] .ft::before { content: ""; position: absolute; left: -4px; top: -6px; width: 15px; height: 15px; background: var(--isk-ink); clip-path: polygon(48% 0, 61% 31%, 96% 27%, 72% 53%, 88% 86%, 54% 71%, 24% 98%, 28% 62%, 0 43%, 35% 35%); }
 .isk[data-skin="riso"] .isl-pill.orange { color: var(--r-on) !important; }
 .isk[data-skin="riso"] .isl-acts .isl-btn:first-child { rotate: -2deg; } .isk[data-skin="riso"] .isl-acts .isl-btn:last-child { rotate: 1.5deg; }
 .isk[data-skin="riso"] .isl-cv { border-radius: 4px; }
