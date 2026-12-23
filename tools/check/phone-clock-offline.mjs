@@ -2,6 +2,7 @@
 // real SW upgrade. Never grants a phone permission during the update.
 import assert from 'node:assert/strict'
 const find=process.env.OFFLINE_PHONE_FIND==='1'
+const hours=process.env.OFFLINE_PHONE_HOURS==='1'
 
 async function home(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'))
@@ -19,12 +20,13 @@ async function open(page){
 }
 
 export async function prepare(page){
-  await page.evaluate(async find=>{
+  await page.evaluate(async ([find,hours])=>{
     const {db}=YWVecMemApp, now=Date.now()
     db.tx(()=>{
+      if(hours)db.setSetting('yw:initMode','all')
       db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
         'offline_clock','日和',JSON.stringify({privacyLock:{phone:false,diary:true},timezone:'Asia/Kathmandu',
-          proactiveOff:true,growth:{enabled:false}}),now,now)
+          proactiveOff:!hours,growth:{enabled:false}}),now,now)
       if(find)for(const key of ['offline_clock_green','offline_clock_blue']){
         db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
           key,'小文',JSON.stringify({privacyLock:{phone:false},proactiveOff:true,growth:{enabled:false}}),now,now)
@@ -39,7 +41,7 @@ export async function prepare(page){
       }
     })
     await __yuwenLocal.flush()
-  },find)
+  },[find,hours])
   await open(page)
   await home(page)
 }
@@ -71,6 +73,23 @@ export async function verify(page,updated){
     await phone.locator('.tp-csch').getByText('圖書館借書',{exact:true}).waitFor()
     assert.equal(await toggle.getAttribute('aria-checked'),'false')
     assert.equal(await readings.count(),0)
+    if(hours){
+      const protectedRole=await body.evaluate(()=>WOS.api('/api/characters/offline_char/phone/calendar?hours=1'))
+      assert.equal(protectedRole.locked,true)
+      assert.equal('hoursKey' in protectedRole,false)
+      await phone.locator('[data-a=chours]').click()
+      assert.equal(await phone.locator('[data-a=chpersonal]').getAttribute('aria-checked'),'false')
+      await phone.locator('[data-a=chcheck]').click()
+      const free=phone.locator('.tp-hours-result')
+      await free.waitFor()
+      const text=await free.innerText()
+      assert.match(text,/未查你的個人行程/)
+      assert.match(text,/UTC\+05:45/)
+      assert.doesNotMatch(text,/PRIVATE_|offline_|圖書館借書|課堂討論/)
+      await phone.locator('[data-a=chours]').click()
+      assert.equal(await free.count(),0)
+      console.log('PASS role hours without a network, personal check or change to a locked phone')
+    }
     if(find){
       await phone.getByRole('button',{name:'回到桌面',exact:true}).last().click()
       await phone.locator('.tp-row[data-a=directory]').click()

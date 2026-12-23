@@ -30132,7 +30132,7 @@ function ywClubGrid(list,routine,tuning,stored) {
 // Calendar adapter for ANGEL.NET's optional, on-demand time suggestions.
 // Three states per half-hour: unavailable, routine only, saved schedule.
 // No plans, titles, coordinates, mood or calendar entries leave the adapter.
-function ywClubHours(e,id,from,count,zones,before) {
+function ywClubHours(e,id,from,count,zones,before,confirmStored) {
   const ch=ywMomentAuthor(e,id);
   // The daily schedule has its own relationship gate. Never request
   // a phone unlock or accept a borrowed phone as permission to compare.
@@ -30167,7 +30167,8 @@ function ywClubHours(e,id,from,count,zones,before) {
       const raw=ywDayRaw(e.db,id,day), stored=raw!=null;
       // Never call a model or create a day for a preview.
       const list=stored ? st(raw,null) : bwA(e,ch,local);
-      grid=ywClubGrid(list,ch.data.routine,tuning,stored);
+      const settled=stored && (!confirmStored || confirmStored(list,local));
+      grid=ywClubGrid(list,ch.data.routine,tuning,settled);
     }
     if (!grid) grid=new Uint8Array(1440);
     days.set(day,grid);
@@ -30185,10 +30186,24 @@ function ywClubHours(e,id,from,count,zones,before) {
   return {born,cells};
 }
 function ywEventBridge(e) {
-  const owner=ywSessionOwner(), epoch=Go(e);
+  const owner=ywSessionOwner(), epoch=Go(e), clocks=new Map();
   return { db:e.db,now:()=>e.now().getTime(),id:p=>Ze(p),
     current:()=>epoch===Go(e) && owner===ywSessionOwner() && ywBurstCurrent(e),
     canGenerate:()=>!ywPaused(e),allowed:(a,kind)=>ywAnPermit(e,a,kind),
+    // ANGEL gets one decision, never the role's timezone or wall clock.
+    // Global quiet periods continue to use the current device clock.
+    roleAwake(id,at,start,end) {
+      if (epoch!==Go(e) || owner!==ywSessionOwner() || !ywBurstCurrent(e) ||
+          !Number.isSafeInteger(at)) return false;
+      const ch=zA(e.db,id);
+      if (!ch) return false;
+      try {
+        const local=Fs(new Date(at),ch.data.timezone,clocks,true);
+        const m=local.getUTCHours()*60+local.getUTCMinutes();
+        if (!Number.isFinite(m)) return false;
+        return start===end || (start<end ? m<start || m>=end : m<start && m>=end);
+      } catch { return false; }
+    },
     clubHours:(id,from,count,zones,before)=>ywClubHours(e,id,from,count,zones,before),
     decideEvent:(id,request)=>ywEventDecision(e,id,request) };
 }
@@ -39331,6 +39346,75 @@ function ywTpFeed(A, id, q) {
     return console.error("[taphone feed]", er), [{ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500];
   }
 }
+// A borrowed phone can show the existing calendar. Comparing a routine
+// requires standing access and a current, visible simulation. The stamp
+// binds the open calendar to this profile and incarnation, not a name.
+function ywTpHoursKey(e,ch) {
+  if (!ch || !Ib(ch) || ch.data?.sandbox || ch.data.privacyLock?.phone!==false ||
+      !Number.isSafeInteger(ch.createdAt) || !ywMemoryReady(e,ch.id) ||
+      ac(e,ch.id,"phone").enabled || !ba(e,ch.id,"schedule") ||
+      !ywMomentAuthor(e,ch.id) || ch.data.activeness===0 || ch.data.proactiveDailyCap===0 ||
+      ywSoulPermission(e,ch)!=="running" || ywAutoOff(ch,"share")) return null;
+  const r=ywRelOf(e,ch);
+  if (r.hidden || r.muted || r.paused || !r.group) return null;
+  return Lo.createHash("sha256").update(JSON.stringify([ywFileEpoch,Go(e),ywSessionOwner(),
+    ch.id,ch.createdAt,ch.name,ch.data.timezone||null])).digest("hex");
+}
+async function ywTpHours(e,id,c) {
+  const revision=ywFileEpoch, owner=ywSessionOwner(), signal=c.req.raw.signal;
+  const current=()=>!signal.aborted && !document.hidden && revision===ywFileEpoch &&
+    owner===ywSessionOwner() && ywMemoryReady(e,id);
+  const blocked=()=>c.json({error:"查看權限或角色已變更，請重開行事曆。"},409);
+  const invalid=()=>c.json({error:"無法完整核對作息和行事曆，請稍後再試。"},409);
+  const p=await c.req.json().catch(()=>null);
+  if (!p || typeof p.personal!=="boolean" || ![30,60,90,120].includes(p.minutes) ||
+      typeof p.key!=="string" || !/^[a-f0-9]{64}$/.test(p.key) || Object.keys(p).length!==3)
+    return c.json({error:"請重新選擇時長與比對範圍。"},400);
+  if (!current()) return blocked();
+  try {
+    const {phoneStarts,nextPhoneHalfHour}=await import("./os/agenda-availability.mjs");
+    if (!current()) return blocked();
+    const ch=zA(e.db,id);
+    if (p.key!==ywTpHoursKey(e,ch)) return blocked();
+    if (typeof globalThis.YWTaskList?.meetingMinutes!=="function" ||
+        typeof globalThis.YWAngel?.roleCommitments!=="function") return invalid();
+    const now=e.now().getTime(), first=nextPhoneHalfHour(now);
+    const local=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!Number.isSafeInteger(now) || !local) return invalid();
+    const hours=ywClubHours(e,id,first,48,new Map(),undefined,
+      (list,day)=>["ai","once","weekly"].includes(ywTpSchedSrc(e,ch,list,day)));
+    if (!hours || hours.born!==ch.createdAt) return blocked();
+    const bridge=ywEventBridge(e);
+    bridge.canCompare=who=>who===id && bridge.current() && current() && !ac(e,id,"phone").enabled;
+    const social=globalThis.YWAngel.roleCommitments(bridge,id,first,first+864e5,ch.createdAt,{overlap:true});
+    if (social?.overflow) return invalid();
+    // This reader belongs to a single foreground request. Neither the
+    // character nor a social bridge can request the user's calendar.
+    const starts=phoneStarts({
+      first, minutes:p.minutes, cells:hours.cells, events:social?.items||[],
+      // User-owned tasks and plans are checked only with personal opt-in.
+      role:q=>ywLifeCalendar(e,{...q,char:id,src:"date,reminder",busyOnly:true}),
+      personal:p.personal?q=>ywLifeCalendar(e,{...q,busyOnly:true}):null
+    });
+    const formats=new Map();
+    const time=(at,zone)=>{
+      const d=Fs(new Date(at),zone,formats,true);
+      return {date:d.toISOString().slice(0,10),time:d.toISOString().slice(11,16),
+        offset:(d.getTime()-at)/60000};
+    };
+    const slots=starts.map(s=>({
+      role:[time(s.start,ch.data.timezone),time(s.end,ch.data.timezone)],
+      device:[time(s.start,local),time(s.end,local)],basis:s.basis,allDay:s.allDay
+    }));
+    if (!current() || local!==Intl.DateTimeFormat().resolvedOptions().timeZone ||
+        p.key!==ywTpHoursKey(e,zA(e.db,id)))return blocked();
+    // Return only times, basis and boolean flags. No reason for a conflict.
+    return c.json({minutes:p.minutes,personal:p.personal,slots,
+      club:!!social?.sources.includes("club"),world:!!social?.sources.includes("world"),
+      validFor:Math.min(120000,first-now)});
+  } catch { return invalid(); }
+}
+
 // TA 的手機「行事曆」（GET /api/characters/:id/phone/calendar?month=YYYY-MM(&together=YYYY-MM-DD)）→ [回應, 狀態碼]（2026-12-17，T2）。
 // 順序跟動態一樣：找不到角色 → 隱私鎖（手機上鎖只回 locked，不讀任何行程、待辦、計畫）→ 養成門檻（跟日程同一個 schedule）→ 讀。
 // 跟 TA 有關的都讀共用的行事曆 ywLifeCalendar（char=TA），不再自己查一次：TA 排好的行程、TA 的生日、你們的紀念日、TA 答應的提醒、
@@ -39404,7 +39488,7 @@ function ywTpCalendar(A, id, q) {
     met: memo || !ch.createdAt ? "" : Ye(new Date(Number(ch.createdAt))), together: !memo && /^\d{4}-\d{2}-\d{2}$/.test(tq) && tq >= "1950-01-01" && tq <= Ye(A.now()) ? tq : "",
     couple, diary
   });
-  return [{ ...r, ...(compare ? {clock:"role"} : {}), today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
+  return [{ ...r, ...(q("hours")==="1" ? {hoursKey:ywTpHoursKey(A,ch)} : {}), ...(compare ? {clock:"role"} : {}), today, conversationId: conv, diary, share: { todos: share.todos, saved: share.saved }, truncated: !!(life.next || mine.next), ai: A.llm.get({ characterId: id }).name !== "mock" }, 200];
 }
 function ywTpExtraRow(e, A, t) {
   const o = viA(e, A.id, t);
@@ -58337,7 +58421,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/characters/:id/phone/activity", (c)=>{
     const [body,status]=ywTpDirectory(A,c.req.param("id"),"activity");
     return c.json(body,status);
-  }), i.get("/api/characters/:id/phone/calendar", (c) => {
+  }), i.post("/api/characters/:id/phone/hours", c=>ywTpHours(A,c.req.param("id"),c)),
+  i.get("/api/characters/:id/phone/calendar", (c) => {
     const [body, status] = ywTpCalendar(A, c.req.param("id"), (k) => c.req.query(k));
     return c.json(body, status);
   }), i.get("/api/characters/:id/phone/feed", (c) => {

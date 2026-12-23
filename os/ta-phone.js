@@ -109,6 +109,7 @@
       (!W.draftOwner || W.draftOwner() === phoneOwner)));
   }
   function discard() {
+    dropHours();
     revision++; chatRevision++;
     requests.abort();
     requests = new AbortController();
@@ -642,12 +643,14 @@
   // 你在「綁定」選的在一起那天（os/bond.js；只存在這台裝置），行事曆的「在一起第 N 天」從那天算
   function together() { var v = ''; try { v = localStorage.getItem('warmth.together.' + cid) || ''; } catch (e) { v = ''; } return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }
   function openCalendar() {
+    dropHours();
     var t = /^\d{4}-\d{2}-\d{2}$/.test(String(P && P.date)) ? P.date : ymdNow();
     CAL = { m: {}, busy: {}, err: {}, view: 'week', sel: t, mon: t.slice(0, 7), today: t, conv: null, diary: null, gate: null, share: null, closed: {}, more: false };
     calNeed();
   }
   function refreshCalendar(){
     if (app !== 'calendar' || !CAL) return;
+    dropHours();
     // New object invalidates every in-flight month request. Preserve the
     // selected date and view, never another profile's results.
     CAL = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today, compare:!!CAL.compare,
@@ -668,18 +671,19 @@
       if (c.m[k] || c.busy[k] || !calOk(k)) return;
       c.busy[k] = 1; c.err[k] = '';
       var tg = together();
-      receive(api(cpath('/phone/calendar?month=' + k + (c.compare ? '&clock=role' : '') + (tg ? '&together=' + tg : ''))), function (r) {
+      receive(api(cpath('/phone/calendar?month=' + k + '&hours=1' + (c.compare ? '&clock=role' : '') + (tg ? '&together=' + tg : ''))), function (r) {
         if (CAL !== c) return;
         delete c.busy[k];
         if (r && r.locked) { CAL = null; app = ''; sub = null; reloadPhone(); return; }
-        if (r && r.gate) { c.gate = r.gate; paint(); return; }
+        if (r && r.gate) { dropHours(); c.gate = r.gate; paint(); return; }
         if (c.compare && (!r || r.clock !== 'role')) {
           c.err[k] = '還不能核對兩地時間，請重新讀取或先關閉對照。';
           paint();
           return;
         }
         seen(r); r = r || {};
-        c.m[k] = { items: Array.isArray(r.items) ? r.items : [], days: r.days || {} };
+        c.m[k] = { items: Array.isArray(r.items) ? r.items : [], days: r.days || {},
+          hoursKey:/^[a-f0-9]{64}$/.test(r.hoursKey || '') ? r.hoursKey : null };
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.today))) c.today = r.today;
         c.conv = r.conversationId || c.conv; c.diary = r.diary || c.diary;
         // A week can span two requests. The first expiring grant wins
@@ -695,6 +699,168 @@
     var r = CAL && CAL.m[d.slice(0, 7)];
     return r ? { items: r.items.filter(function (x) { return x.date === d; }), sched: r.days[d] || null } : null;
   }
+  // This optional comparison lives only in the visible calendar. No
+  // selected duration, personal preference or slot is saved into P.
+  function dropHours() {
+    const x=CAL?.hours;
+    if (!x) return;
+    CAL.hours=null;
+    clearTimeout(x.recheck);clearTimeout(x.deadline);clearTimeout(x.timeout);
+    x.ctrl?.abort();
+  }
+  function hoursLabel(times) {
+    const [a,b]=times;
+    const z=v=>'UTC'+(v<0?'−':'+')+p2(Math.floor(Math.abs(v)/60))+':'+p2(Math.abs(v)%60);
+    return mdOf(a.date)+' '+a.time+(a.offset!==b.offset?' '+z(a.offset):'')+
+      ' – '+(a.date!==b.date?mdOf(b.date)+' ':'')+b.time+' '+z(b.offset);
+  }
+  const timesPerPage=3;
+  function scrollHours(target) {
+    // Only scroll the phone's own pane. Keep the start of the time list
+    // below its sticky calendar header, including with larger system text.
+    const area=$('#tpbody'),head=$('#tpbody .tp-ah'),section=$('#tpbody '+target);
+    if (!area || !head || !section) return;
+    area.scrollTop+=section.getBoundingClientRect().top-head.getBoundingClientRect().bottom-8;
+  }
+  function hoursBody() {
+    const x=CAL.hours;
+    const key=CAL.m[CAL.sel.slice(0,7)]?.hoursKey;
+    if (!key) return '';
+    const toggle='<button type="button" class="tp-chours" data-a="chours" aria-expanded="'+!!x+
+      '"><b>一起找時間</b><span>'+(x?'收起':'未來 24 小時')+'</span></button>';
+    if (!x) return toggle;
+    const options=[30,60,90,120].map(n=>'<button type="button" data-a="chlength" data-n="'+n+
+      '" class="'+(n===x.minutes?'on':'')+'" aria-pressed="'+(n===x.minutes)+'">'+n+' 分</button>').join('');
+    const prefix=toggle+'<section class="tp-hours" aria-label="一起找時間">'+
+      '<p>從下一個整點或半點起，查 24 小時內的空檔。</p>'+
+      '<div class="tp-tabs" role="group" aria-label="時長">'+options+'</div>'+
+      '<button type="button" data-a="chpersonal" role="switch" class="tp-clocks" aria-checked="'+x.personal+'">'+
+      '<b>比對我的餘溫行事曆</b><i aria-hidden="true"></i></button>'+
+      '<p>只在本機核對，不會告訴角色、建立活動或傳送邀請。</p>';
+    const answer=x.answer;
+    let middle='';
+    if (x.busy) middle='<p role="status">正在比對時間…</p>';
+    else if (x.error) middle='<p role="alert">'+esc(x.error)+'</p>';
+    else if (answer) {
+      const {slots,club,world}=answer;
+      const scope=['角色作息與約定',club&&'社團',world&&'世界活動',x.personal&&'我的行事曆'].filter(Boolean);
+      middle='<div class="tp-hours-result" tabindex="-1"><p role="status">'+
+        (slots.length?'找到 '+slots.length+' 個可選的開始時間':'這段期間沒有完整的可選時段')+'</p>'+
+        '<p>已比對'+scope.join('、')+'。'+(!x.personal?'未查你的個人行程。':'')+'</p>';
+      const offset=x.page*timesPerPage;
+      if (slots.length) {
+        middle+='<ol start="'+(offset+1)+'">'+slots.slice(offset,offset+timesPerPage).map(s=>{
+          const role=hoursLabel(s.role),device=hoursLabel(s.device);
+          return '<li><strong>'+(role===device?'兩地 ':'TA ')+esc(role)+'</strong>'+
+            (role===device?'':'<span>你 '+esc(device)+'</span>')+
+            '<small>'+(s.basis==='saved'?'依當天行程':'依平常作息推估')+(s.allDay?' · 當天另有整日事項':'')+'</small></li>';
+        }).join('')+'</ol>';
+        if (slots.length>timesPerPage) middle+='<div class="tp-hour-nav">'+
+          '<button type="button" data-a="chprev"'+(!offset?' disabled':'')+'>上一頁</button>'+
+          '<span>'+(x.page+1)+' / '+Math.ceil(slots.length/timesPerPage)+'</span>'+
+          '<button type="button" data-a="chnext"'+(offset+timesPerPage>=slots.length?' disabled':'')+'>下一頁</button></div>';
+      }
+      middle+='</div>';
+    }
+    return prefix+middle+'<button type="button" data-a="chcheck" class="tp-pbtn pri wide"'+
+      (x.busy?' disabled':'')+'>'+(x.busy?'核對中…':x.error||answer?'再查一次':x.personal?'找雙方的空檔':'查看 TA 的空檔')+
+      '</button></section>';
+  }
+  function showHours(target) {
+    paint();
+    if (target) $('#tpbody [data-a="'+target+'"]:not(:disabled)')?.focus({preventScroll:true});
+  }
+  function changeHours(action,b) {
+    if (!watching || document.hidden || app!=='calendar' || !CAL || CAL.gate) return;
+    const key=CAL.m[CAL.sel.slice(0,7)]?.hoursKey;
+    if (!key) return;
+    const x=CAL.hours;
+    if (action==='chours') {
+      if (x) dropHours();
+      else CAL.hours={minutes:60,personal:false,page:0};
+      showHours(action);
+      if (CAL.hours) scrollHours('.tp-chours');
+      return;
+    }
+    if (!x) return;
+    if (action==='chlength'||action==='chpersonal') {
+      const length=action==='chlength'?Number(b.dataset.n):x.minutes;
+      if (![30,60,90,120].includes(length)) return;
+      dropHours();
+      CAL.hours={minutes:length,personal:action==='chpersonal'?!x.personal:x.personal,page:0};
+      paint();
+      scrollHours('.tp-chours');
+      $(action==='chpersonal'?'[data-a=chpersonal]':'[data-a=chlength][aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
+    if ((action==='chprev'||action==='chnext') && x.answer) {
+      if (Date.now()>=x.until) {dropHours();return showHours('chours');}
+      const n=x.page+(action==='chnext'?1:-1);
+      if (n>=0 && n*timesPerPage<x.answer.slots.length) {
+        x.page=n;
+        showHours(action);
+        scrollHours('.tp-hours-result');
+      }
+      return;
+    }
+    if (action!=='chcheck'||x.busy) return;
+    dropHours();
+    const state=CAL.hours={minutes:x.minutes,personal:x.personal,busy:true,page:0,ctrl:new AbortController()};
+    paint();
+    checkHours(CAL,state,key);
+  }
+  async function checkHours(c,x,key) {
+    const current=()=>CAL===c && c.hours===x && watching && !document.hidden &&
+      app==='calendar' && !expired() && !x.ctrl.signal.aborted;
+    const stop=error=>{
+      if (CAL!==c || c.hours!==x) return;
+      dropHours();
+      CAL.hours={minutes:x.minutes,personal:x.personal,page:0,error};
+      showHours('chcheck');
+      scrollHours('.tp-chours');
+    };
+    const changed='可見範圍或作息已變更，請重新核對。';
+    const wait='比對中斷，請檢查行事曆或稍後再試。';
+    const body={key,minutes:x.minutes,personal:x.personal};
+    const lookup=async()=>{
+      x.timeout=setTimeout(()=>stop(wait),12000);
+      const sent=Date.now();
+      const data=await api(cpath('/phone/hours'),{body,signal:x.ctrl.signal});
+      clearTimeout(x.timeout);
+      if (!current()) return null;
+      if (data?.minutes!==x.minutes || data.personal!==x.personal || !Array.isArray(data.slots) ||
+          data.slots.length>48 || !Number.isSafeInteger(data.validFor) || data.validFor<1 || data.validFor>120000)
+        throw Error('incomplete');
+      const {validFor,...answer}=data;
+      x.until=Math.min(x.until||Infinity,sent+validFor);
+      if (Date.now()>=x.until) throw Error('expired');
+      return answer;
+    };
+    try {
+      const answer=await lookup();
+      if (!answer || !current()) return;
+      const stamp=JSON.stringify(answer);
+      const verify=async()=>{
+        if (!current()) return;
+        try {
+          const fresh=await lookup();
+          if (!current()) return;
+          if (!fresh || JSON.stringify(fresh)!==stamp) return stop(changed);
+          if (x.busy) {
+            x.answer=fresh;x.busy=false;
+            showHours();
+            $('#tpbody .tp-hours-result')?.focus({preventScroll:true});
+            scrollHours('.tp-hours-result');
+          }
+          clearTimeout(x.deadline);
+          x.deadline=setTimeout(()=>stop('空檔預覽已到期，請重新查詢。'),Math.max(0,x.until-Date.now()));
+          x.recheck=setTimeout(verify,15000);
+        } catch(e) { if (current()) stop(e?.status===409?changed:wait); }
+      };
+      // A held response must not flash a withdrawn result onto the screen.
+      await verify();
+    } catch(e) { if (current()) stop(e?.status===409?changed:wait); }
+  }
   function calendarBody() {
     if (!CAL) return empty('讀取中…');
     if (CAL.gate) return empty(CAL.gate.hint || '現在還看不到。');
@@ -706,7 +872,7 @@
       !!CAL.compare + '" data-a="czone"><b>兩地時間</b><span>' +
       (CAL.compare ? '按 TA 當地日期排列' : '對照 TA 和你的裝置') +
       '</span><i aria-hidden="true"></i></button>';
-    return h + clocks + (CAL.view === 'week' ? calWeek() : calMonth()) + calAgenda() + calFoot();
+    return h + clocks + hoursBody() + (CAL.view === 'week' ? calWeek() : calMonth()) + calAgenda() + calFoot();
   }
   function calNav() {
     var wk = CAL.view === 'week', t;
@@ -802,6 +968,7 @@
   }
   function calMove(n) {
     if (!CAL || !n) return;
+    dropHours();
     if (CAL.view === 'week') {
       var s = dayShift(CAL.sel, 7 * n);
       if (!calOk(s.slice(0, 7))) return;
@@ -815,6 +982,7 @@
   }
   function calPick(d) {
     if (!CAL || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    dropHours();
     CAL.sel = d;
     if (CAL.view === 'month') CAL.mon = d.slice(0, 7);
     calNeed(); paint();
@@ -828,6 +996,7 @@
     // Navigation back must not restore a cached permission snapshot.
     // Keep just the view so pending month reads cannot refill it either.
     var selection = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today, compare:!!CAL.compare };
+    dropHours();
     CAL = null;
     app = 'diary'; sub = null; openDiary(); D.calendar = selection; openDay(d);
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
@@ -1242,7 +1411,7 @@
     paint();
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
   }
-  function home() { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; directory = null; paint(); }
+  function home() { dropHours(); stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; directory = null; paint(); }
   function up() {
     // 從行事曆翻開的日記：「返回」回到行事曆（同一週、同一天）
     if (app === 'diary' && D && D.calendar) {
@@ -1361,10 +1530,11 @@
     else if (a === 'take') { if (AL) { AL.tk = null; sub = 'take'; paint(); var tb = $('#tpbody'); if (tb) tb.scrollTop = 0; } }
     else if (a === 'scene') { if (AL && AL.tk && !AL.tk.busy) { AL.tk.pick = b.getAttribute('data-v') || ''; AL.tk.want = ''; paint(); } }
     else if (a === 'tochat') toChat(b.getAttribute('data-c') || '');
+    else if (['chours','chpersonal','chlength','chcheck','chprev','chnext'].includes(a)) changeHours(a,b);
     else if (a === 'czone') {
       if (CAL && !CAL.gate) { CAL.compare = !CAL.compare; refreshCalendar(); }
     }
-    else if (a === 'cview') { if (CAL) { var v = b.getAttribute('data-v') === 'month' ? 'month' : 'week'; if (v !== CAL.view) { CAL.view = v; CAL.mon = CAL.sel.slice(0, 7); calNeed(); paint(); } } }
+    else if (a === 'cview') { if (CAL) { var v = b.getAttribute('data-v') === 'month' ? 'month' : 'week'; if (v !== CAL.view) { dropHours(); CAL.view = v; CAL.mon = CAL.sel.slice(0, 7); calNeed(); paint(); } } }
     else if (a === 'cmove') calMove(Number(b.getAttribute('data-n')) || 0);
     else if (a === 'ctoday') { if (CAL) calPick(CAL.today); }
     else if (a === 'cday') calPick(b.getAttribute('data-d') || '');
@@ -1387,7 +1557,9 @@
     else if (f.getAttribute('data-f') === 'take') takeGo(String((f.elements.w && f.elements.w.value) || ''));
   });
   // 看不見的時候（外殼蓋住、收到背景）試聽停掉
-  document.addEventListener('visibilitychange', function () { if (document.hidden && song.audio) { stopSong(); paint(); } });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && CAL?.hours) {dropHours();paint();}
+    if (document.hidden && song.audio) { stopSong(); paint(); } });
   document.addEventListener('wos:covered', function () { if (song.audio) { stopSong(); paint(); } });
   // 從聊天室再點一次（換了一位角色）：重新讀
   // 關掉後很快又打開（外殼把這一頁留著），或從蓋在上面的畫面（聊天、朋友圈、ANGEL.NET、黑名單、AI 設定）返回：
@@ -1432,7 +1604,7 @@
   });
   if (W && W.on) W.on(function (event) {
     if (event?.type !== 'refresh' || !ownerCurrent()) return;
-    if (app==='calendar' && /^(?:an:|all$|characters|social|feed|life:calendar|life:share|privacy|pause|proactive)/.test(event.scope||'')) refreshCalendar();
+    if (app==='calendar' && /^(?:an:|all$|characters|relationship:|social|feed|life:calendar|life:share|privacy|pause|proactive)/.test(event.scope||'')) refreshCalendar();
     if (['an:contacts','an:events','an:world','life:outings','all','characters','social','feed','privacy','pause','proactive'].includes(event.scope)) {
       syncChatlog();
       if (app === 'directory' && watching) openDirectory(directory && directory.mode);
