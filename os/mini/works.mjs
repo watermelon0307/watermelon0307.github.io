@@ -23,7 +23,7 @@ export default {
         const all = s.list('work').sort((a, b) => b.made - a.made), kinds = Object.keys(KIND).filter((k) => all.some((x) => type(x) === k)), show = all.filter((x) => (on === 'star' ? mine(app, x, 'star') : !on || type(x) === on));
         if (best) show.sort((a, b) => n(b, 'like') - n(a, 'like') || b.made - a.made);
         v.foot(btn('發布', () => write(app), { kind: 'main', icon: 'plus', block: true }));
-        if (!all.length) return empty({ icon: 'wand', title: '還沒有作品', text: '畫、文章、連結，或做好的小工具，都可以放上來。' });
+        if (!all.length) return empty({ icon: 'wand', title: '還沒有作品', text: '放作品，或做好的小工具' });
         const col = [[], []], tall = [0, 0]; for (const x of show) { const i = tall[0] <= tall[1] ? 0 : 1; col[i].push(x); tall[i] += x.data.pics?.length ? 250 : 130 + Math.min(90, x.body.length); }
         return [h('div.gw-bar', { key: 'bar' }, chips([['', '全部'], ...(kinds.length > 1 ? kinds.map((k) => [k, KIND[k][0]]) : []), ...(all.some((x) => mine(app, x, 'star')) ? [['star', '收藏']] : [])], on, (x) => { on = x || ''; v.redraw(); }, { line: true, label: '類型' }), all.length > 3 && h('button.so-tb', { 'aria-pressed': best, onclick: () => { best = !best; v.redraw(); } }, best ? '最多讚' : '最新')),
           show.length ? h('div.gw-wall', { key: 'wall' }, col.map((c, i) => h('div', { key: i }, c.map(card)))) : empty({ small: true, title: '沒有符合的作品' })];

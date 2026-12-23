@@ -30,8 +30,8 @@ try {
   // 二、放一段對話：前天一則、今天幾則
   await page.evaluate(({ LONG, EVIL, MATH }) => {
     const I = WOS.instance(), who = Object.keys(I.state.threads)[0], n = Date.now(), M = 60000; let id = 88000;
-    const g = (from, text, ago) => ({ id: ++id, sid: 'pz' + id, srv: true, from, text, ts: n - ago });
-    window.src = [g('npc', '前天說過的話', 48 * 60 * M), g('me', '好。', 47 * 60 * M), g('npc', LONG, 4), g('me', EVIL, 3), g('npc', MATH, 2), g('npc', '明天見。', 1)];
+    const g = (from, text, ago) => ({ id: ++id, sid: 'pz' + id, srv: true, from, text, ts: n - ago }), noon = new Date(n); noon.setDate(noon.getDate() - 2); noon.setHours(12, 0, 0, 0);   // 前天兩則固定在中午：照「幾小時前」算，晚上十一點以後會落在兩天
+    window.src = [g('npc', '前天說過的話', n - noon), g('me', '好。', n - noon - 5 * M), g('npc', LONG, 4), g('me', EVIL, 3), g('npc', MATH, 2), g('npc', '明天見。', 1)];
     I.setState((s) => ({ who, view: 'chat', typing: null, threads: Object.assign({}, s.threads, { [who]: window.src }) }));
     WCS.set('crystal');
   }, { LONG, EVIL, MATH });
