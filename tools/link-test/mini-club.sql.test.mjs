@@ -138,5 +138,9 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await fails(b.raw(`select public.warmth_link__export_club($1)`, [b.id]), 'permission denied'); await fails(b.raw(`select public.warmth_link__club_open(null)`), 'permission denied')
   const sql = await readFile(new URL('../../supabase/migrations/' + FILE, import.meta.url), 'utf8'); await db.query(sql); await db.query(sql); assert.equal((await b.one(late.id)).body, '第十集的祕密是鐘聲')
   await run(`delete from public.warmth_link_profiles where id = $1`, b.id); assert.equal((await a.shelf(g)).length, 0); await run(`delete from public.warmth_link_rooms where id = $1`, g)
+  // 兩個人的聊天室裡有分享：其中一位註銷，聊天室跟著刪，不能因為收回分享而刪不掉
+  const [ac] = await run(`select m.room_id v from public.warmth_link_members m join public.warmth_link_rooms r on r.id = m.room_id where r.kind = 'direct' and m.user_id = $1`, c.id)
+  await c.share(ac.v, [W('mushishi', '蟲師', 'done')]); await run(`delete from auth.users where id = $1`, c.uid)
+  assert.equal((await run(`select count(*)::int n from public.warmth_mini_items where room_id = $1`, ac.v))[0].n, 0)
   ok('離開、註銷都會收回分享；內部函式叫不到；migration 重跑兩次沒事')
 })

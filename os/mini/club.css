@@ -1,0 +1,14 @@
+/* 同好的幾個小程式共用（club-kit.mjs）。類別以 cb- 開頭 */
+.cb-group { margin-top: 18px; } .cb-group > h3 { margin: 0 4px 4px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.cb-pick { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 6px 4px; text-align: left; }
+.cb-pick + .cb-pick::before { content: ""; position: absolute; left: 54px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.cb-pick > .x { flex: 1; min-width: 0; } .cb-pick b { display: block; font: 600 16px/1.4 var(--serif); } .cb-pick small { font-size: 12.5px; color: var(--ink2); }
+.cb-pick .dn-mini.add { display: grid; place-items: center; height: 50px; border-radius: 3px; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line2); }
+.cb-hint { padding: 44px 0; text-align: center; font-size: 14px; color: var(--ink2); }
+/* 蓋住的內容：幾條淡淡的斜線，像貼了一張紙條 */
+.cb-veil { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px 0 14px; border-radius: 12px; font-size: 14px; color: var(--ink2); background: repeating-linear-gradient(-52deg, transparent 0 7px, var(--line) 7px 8px), var(--surface2); }
+.cb-veil > i { display: none; } .cb-veil > span { flex: 1; min-width: 0; } .cb-veil > button { min-width: 56px; min-height: 44px; text-align: center; font-weight: 600; color: var(--sel); }
+/* 選作品的那一格（還沒選、選好了） */
+.cb-work { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 14px; border-radius: 16px; text-align: left; background: var(--well); box-shadow: var(--inset); } .cb-work b { flex: 1; min-width: 0; font: 600 17px/1.4 var(--serif); overflow-wrap: anywhere; } .cb-work > .so-i { color: var(--ink3); } .cb-work.none b { font: 400 16px/1.4 var(--sans); color: var(--ink2); }
+.cb-work + .so-fld, .cb-work + .pc-line { margin-top: 20px; }
+.cb-line { margin: 0 var(--pad) 6px; }   /* 一行橫著捲的標籤：外面包一層，左邊才會跟內容對齊 */

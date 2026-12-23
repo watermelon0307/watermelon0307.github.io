@@ -304,6 +304,7 @@ begin
   if m.kind not in ('mine', 'pass') then return null; end if;
   select * into i from public.warmth_mini_items where id = m.item;
   if i.id is null or i.app not in ('library', 'talk') then return null; end if;
+  if tg_op = 'DELETE' and not exists (select from public.warmth_link_rooms where id = i.room_id) then return null; end if;   -- 整個聊天室都要刪了（帳號註銷、解散）
   if m.kind = 'mine' then
     if tg_op = 'DELETE' and i.kind = 'work' and not i.gone and not exists (select from public.warmth_mini_marks where item = i.id and kind = 'mine') then
       perform set_config('warmth.club', '1', true);

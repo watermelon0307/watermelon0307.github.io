@@ -46,12 +46,12 @@ export const APPS = {
   live: A('直播間', 'radio', 't3', 'play', '分享畫面給大家看', { live: '直播' }, () => import('./live.mjs')),
   arcade: A('小遊戲', 'gamepad', 't2', 'play', '一起玩，成績並排', { round: '一局', score: '成績', paper: '交換問卷' }, () => import('./arcade.mjs')),
 
-  library: A('共同坑單', 'library', 't4', 'fandom', '誰看過、誰想看', { work: '作品', pitch: '安利' }, () => import('./library.mjs')),
+  library: A('共同坑單', 'library', 't4', 'fandom', '誰看過、誰想看', { work: '作品', pitch: '安利', plan: '一起補', say: '一句話', scene: '名場面' }, () => import('./library.mjs')),
   watch: A('觀影清單', 'film', 't7', 'fandom', '想看、在看、看完', { film: '片子' }, () => import('./watch.mjs')),
   books: A('閱讀清單', 'book', 't1', 'fandom', '進度、畫線、短評', { book: '書', note: '書摘' }, () => import('./books.mjs')),
-  swap: A('交換片單', 'repeat', 't2', 'fandom', '各交一份，一起打開', { round: '一次交換' }, () => import('./swap.mjs')),
-  talk: A('作品討論室', 'messages', 't0', 'fandom', '依進度看，不怕劇透', { topic: '討論', post: '發言' }, () => import('./talk.mjs')),
-  ranking: A('年度榜單', 'trophy', 't1', 'fandom', '各自投票，一起揭曉', { year: '榜單' }, () => import('./ranking.mjs')),
+  swap: A('交換片單', 'repeat', 't2', 'fandom', '各交一份，一起打開', { round: '一次交換', pick: '片單', note: '感想' }, () => import('./swap.mjs')),
+  talk: A('作品討論室', 'messages', 't0', 'fandom', '依進度看，不怕劇透', { topic: '討論', post: '發言', ep: '集數標題' }, () => import('./talk.mjs')),
+  ranking: A('年度榜單', 'trophy', 't1', 'fandom', '各自投票，一起揭曉', { year: '榜單', pick: '提名' }, () => import('./ranking.mjs')),
 
   works: A('工坊', 'wand', 't4', 'room', '放作品與自己做的小工具', { work: '作品', say: '留言' }, () => import('./works.mjs'), { only: 'group' }),
   poll: A('投票', 'vote', 't0', 'room', '記名、匿名、限時', { poll: '投票' }, () => import('./poll.mjs')),
