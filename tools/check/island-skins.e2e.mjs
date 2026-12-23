@@ -3,7 +3,7 @@
    斷網載不到不壞、鎖屏照舊、真動態島的挖孔不擋內容、對比與點擊範圍。ISL_SHOTS=資料夾 會存截圖。 */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { clear, contrast, covered, hole, openShell, poor, settle, states, wear } from './island-kit.mjs';
+import { HOLE, clear, contrast, covered, hole, openShell, poor, settle, states, wear } from './island-kit.mjs';
 
 const OUT = process.env.ISL_SHOTS || '';
 if (OUT) mkdirSync(OUT, { recursive: true });
@@ -146,6 +146,33 @@ const shot = async (page, name) => { if (OUT) await page.screenshot({ path: `${O
       }
     }
     done('假挖孔疊上去：精簡、小圓、來電、訊息、展開都沒有內容被擋');
+    // 在提示亮著時切換安全區，檢查內外兩層，避免提示在較小的膠囊裡被裁掉。
+    await wear(page, 'classic', false);
+    for (const input of ['mic', 'cam']) {
+      await states[input](page);
+      const label = page.locator('#wos-island .isl-v:not(.out) .isl-usew');
+      await label.waitFor();
+      for (const top of [59, 0, 59]) {
+        await env.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom: 34 } });
+        await page.evaluate(() => dispatchEvent(new Event('resize')));
+        await page.waitForFunction(hw => document.getElementById('wos-island').hasAttribute('data-hw') === hw, !!top);
+        await settle(page);
+        const box = await label.evaluate(el => {
+          const r = el.closest('.isl').getBoundingClientRect(), text = document.createRange();
+          text.selectNodeContents(el);
+          const a = text.getBoundingClientRect(), b = el.parentElement.querySelector('svg').getBoundingClientRect();
+          return { width: r.width, body: el.parentElement.offsetWidth, fits: b.left >= r.left && a.right <= r.right, gap: a.left - innerWidth / 2 };
+        });
+        assert.equal(box.body, box.width, input + ' 安全區變動後內容寬度');
+        assert.ok(box.fits, input + ' 圖示與文字留在膠囊內');
+        if (top) {
+          assert.ok(box.gap >= HOLE.w / 2 + 3, input + ' 字型取整後仍留出間距');
+          assert.deepEqual(await covered(page), [], input + ' 切回挖孔螢幕');
+        } else assert.equal(box.width, 120, input + ' 一般模式');
+      }
+      await clear(page);
+    }
+    done('轉向後相機和麥克風提示都留在挖孔外、膠囊內');
     assert.deepEqual(errors, []);
   } catch (e) { console.log(errors); await page.screenshot({ path: (OUT || '/tmp') + '/island-skins-fail.png' }).catch(() => {}); throw e; } finally { await env.browser.close(); env.srv.close(); }
 }

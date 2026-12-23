@@ -226,8 +226,10 @@
     }
     if (a.kind === "media") {
       const k = mediaKinds();
-      const w = hw() ? 200 : 120;   // 120 會整顆躲在真的動態島後面
-      return { w, sig: "m" + k.mic + k.cam, label: mediaLabel(k) + "，長按看是哪個畫面", html: `<div class="isl-v isl-c" style="width:${w}px"><span class="isl-lead isl-use ${k.cam ? "isl-camc" : "isl-orange"}">${k.cam ? camIcon() : I.mic}</span><span class="isl-trail isl-usew ${k.cam ? "isl-camc" : "isl-orange"}" style="font-size:12px">使用中</span></div>` };
+      // 挖孔兩側各留 45px，扣掉內距還有 39px，容納「使用中」及字型取整的差異。
+      // 轉向時內層有自己的行內寬度，也要跟著外框換。
+      const w = hw() ? 216 : 120;
+      return { w, sig: "m" + w + k.mic + k.cam, label: mediaLabel(k) + "，長按看是哪個畫面", html: `<div class="isl-v isl-c" style="width:${w}px"><span class="isl-lead isl-use ${k.cam ? "isl-camc" : "isl-orange"}">${k.cam ? camIcon() : I.mic}</span><span class="isl-trail isl-usew ${k.cam ? "isl-camc" : "isl-orange"}" style="font-size:12px">使用中</span></div>` };
     }
     return null;
   }
