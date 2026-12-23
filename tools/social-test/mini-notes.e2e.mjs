@@ -20,8 +20,8 @@ await write(a, f, 0, 'Haru加的'); await write(b, g, 1, '藍瀨加的'); await 
 await f.click(T + '.so-bar > .so-ib'); await g.click(T + '.so-bar > .so-ib'); await sleep(400);
 
 // 檔案庫：放、對方看得到、放新版本、刪掉真的把空間還回來
-f = await mini(a, 'files'); await choose(a, f, T + '.so-empty .so-btn', [file('流程.md', '# 流程\n\n- [x] 場地', 'text/markdown'), file('名單.csv', '名字,到場\n阿落,可以', 'text/csv')]); await f.locator(T + '.fl-row', { hasText: '名單' }).waitFor({ timeout: 15000 });
-g = await mini(b, 'files'); await g.click(T + '.fl-row:has-text("流程")'); await g.waitForSelector(T + '.fl-in h1, ' + T + '.fl-in .md', { timeout: 10000 }); const used = await a.rpc('mini_files', { p_room: room }); assert.equal(used.n, 2); ok('檔案兩邊都看得到，Markdown 直接預覽');
+f = await mini(a, 'files'); await choose(a, f, T + '.so-empty .so-btn', [file('流程.md', '# 流程\n\n- [x] 場地', 'text/markdown'), file('名單.csv', '名字,到場\n阿落,可以', 'text/csv')]); await f.locator(T + '.fl-item', { hasText: '名單' }).waitFor({ timeout: 15000 });
+g = await mini(b, 'files'); await g.click(T + '.fl-item:has-text("流程")'); await g.waitForSelector(T + '.fl-in h1, ' + T + '.fl-in .md', { timeout: 10000 }); const used = await a.rpc('mini_files', { p_room: room }); assert.equal(used.n, 2); ok('檔案兩邊都看得到，Markdown 直接預覽');
 
 // 收藏夾：貼「標題＋網址」自動分開；喜歡、留一句
 f = await mini(a, 'clips'); await f.click(T + '.so-empty .so-btn'); await f.fill('.cl-url', '散步路線 https://www.example.com/walk'); await f.click('.so-sheet .so-btn.main'); await f.waitForSelector(T + '.cl-tile');

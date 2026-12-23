@@ -27,6 +27,8 @@ try {
   const inA = F().locator('.tb-dock input').first(), inB = G().locator('.tb-dock :is(input, textarea)').first(); await inA.fill('480'); await inB.fill('星期三拿'); await Promise.all([inA.press('Enter'), inB.press('Enter')]);
   await until(async () => { const r = (await items(a, 'table')).find((x) => x.title === '窗簾送洗'); return r.data.n === 480 && r.data.m === '星期三拿'; }, '兩個人改的格子都留下'); await until(async () => /480/.test(await cell(G, '窗簾', 1).innerText()) && /星期三拿/.test(await cell(F, '窗簾', 2).innerText()), '兩邊都看到對方改的');
   ok('兩個人同時改同一列的不同格，兩格都留下');
+  await F().locator('.tb-dock [aria-label="好了"]').click(); await F().locator('input[aria-label="加一筆"]').evaluate((el) => { const d = new DataTransfer(); d.setData('text', '項目\t花費\t次數\n拖把\t250\t3\n抹布\t60\t12'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  await F().locator('.so-btn.main', { hasText: '匯入 2 列' }).click(); await until(async () => (await items(b, 'table')).some((x) => x.title === '抹布' && x.data.n === 60) && /拖把/.test(await G().locator('.so-view').last().innerText()), '貼上的兩列'); await F().locator('.tb-row', { hasText: '拖把' }).waitFor(); ok('從試算表貼上幾列，連新的數字欄一起匯入');
   const big = await put(a, 'table', 'sheet', { title: '書單', data: { c_t: { n: '書名', t: 'text', o: 0 }, c_n: { n: '頁數', t: 'num', o: 1, s: 'sum' }, c_d: { n: '日期', t: 'date', o: 2 }, c_m: { n: '備註', t: 'text', o: 3 } } });
   for (let i = 0; i < 800; i += 200) await many(a, 'table', Array.from({ length: 200 }, (_, k) => ({ id: id(), kind: 'row', item: { title: '第 ' + (i + k + 1) + ' 本', parent: big, pos: (i + k + 1) * 1024, data: { n: 200 + k, d: '2026-0' + (1 + (k % 9)) + '-11', m: '備註 ' + k } } })));
   await a.nav('Friends.html'); await go(a, 'table'); await F().locator('button:visible', { hasText: '書單' }).first().waitFor();
@@ -41,6 +43,10 @@ try {
   const lane = await until(async () => { const c = (await items(b, 'project')).find((x) => x.title === '第二章'); return c.state !== 'a' && c.state; }, '卡片換了欄'); await until(() => G().evaluate(() => [...document.querySelectorAll('.ln-lane')].findIndex((l) => /第二章/.test(l.textContent)) > 0), '對方看到卡片在別的欄');
   assert.ok(['b', 'z'].includes(lane)); ok('手指按住卡片，拖到旁邊的欄，對方也看到');
 
+  // 成員：幫對方排分工，對方看到自己的分工和手上的卡片
+  const chap = (await items(a, 'project')).find((x) => x.title === '第一章'); await b.rpc('mini_put', { p_room: room, p_app: 'project', p_kind: 'card', p_id: chap.id, p_item: { duty: b.me.id }, p_ver: chap.ver }); const tab = (X) => X().locator('.pj-view .so-seg button', { hasText: '成員' }).click(); await tab(F);
+  await F().locator('.so-row', { hasText: '藍瀨' }).click(); await F().locator('.so-sheet .so-chip', { hasText: '校稿' }).click(); await F().locator('.so-sheet .so-row', { hasText: '第一章' }).waitFor(); await F().locator('.so-sheet .so-btn.main').click(); await tab(G); await G().locator('.so-row', { hasText: '校稿' }).filter({ hasText: '進行中 1' }).waitFor(); ok('專案成員：分工與進行中的卡片兩邊都看得到');
+
   // ---------- 參考板 ----------
   const wall = await put(b, 'board', 'board', { title: '新房間', data: { look: 'wall' } }), pin = (body, x, y, data = {}) => ({ id: id(), kind: 'pin', item: { body, parent: wall, pos: 1024 + y + x, data: { t: 'note', c: 't1', x, y, w: 180, ...data } } }), P = [pin('床靠窗', 0, 0), pin('紗簾', 240, 0), pin('先量窗台', 0, 220), { ...pin('', 260, 240), item: { parent: wall, pos: 9999, data: { t: 'color', hex: '#8FA3BF', x: 260, y: 240, w: 110 } } }];
   await many(b, 'board', P); await Promise.all([go(a, 'board', wall), go(b, 'board', wall)]); const on = (X, t) => X().locator('.bd-pin', { hasText: t }), spot = (X, t) => on(X, t).evaluate((e) => e.style.transform);
@@ -52,12 +58,16 @@ try {
   const pct = async () => +(await F().locator('.bd-zoom span').innerText()).replace('%', ''), k0 = await pct(); await T.pinch([195, 420], 90, 45); await until(async () => (await pct()) < k0 * .7, '兩指縮小'); const k1 = await pct(); await T.pinch([195, 420], 45, 110); await until(async () => (await pct()) > k1 * 1.6, '兩指放大'); ok('兩指縮放');
   await F().locator('.bd-zoom').click(); await F().locator('.so-menu button', { hasText: '看全部' }).click(); await sleep(500);
   await T.tap([30, 720]); await sleep(150); await F().locator('.bd-tool', { hasText: '更多' }).click(); await F().locator('.so-menu button', { hasText: '整理' }).click(); await until(async () => (await items(b, 'board')).filter((x) => x.kind === 'pin').every((x) => x.data.w === 220 || x.data.t === 'color'), '整理'); await F().locator('.so-toast button', { hasText: '復原' }).click(); await until(async () => (await items(b, 'board')).find((x) => x.id === P[1].id).data.x === 240, '復原'); ok('整理成幾欄，按復原全部回到原位');
+  // 同一頁已經開過專案的看板：看板的樣式不能跑到牆上的連結卡片
+  await put(b, 'board', 'pin', { title: '這家店的窗簾有很多種布料可以挑，價錢也寫得很清楚', parent: wall, pos: 9000, data: { t: 'link', u: 'https://example.com/curtain', x: 0, y: 420, w: 200 } }); const link = on(F, '這家店的窗簾'); await link.waitFor();
+  const wide = await link.evaluate((e) => [e.offsetWidth, e.querySelector('b').offsetWidth]); assert.ok(wide[1] <= wide[0], '連結的字超出卡片 ' + wide); assert.ok(await F().evaluate(() => [...document.styleSheets].some((x) => /lanes\.css/.test(x.href || ''))), '同一頁開過看板'); ok('開過專案之後，牆上的連結卡片還是好好的');
 
   // ---------- 聊天：貼到便利貼 ----------
   const say = (w, t) => w.rpc('send', { p_room: room, p_kind: 'text', p_body: t, p_meta: {}, p_client_id: id() }); await say(b, 'Wi-Fi 密碼貼在冰箱側邊'); await a.nav('Link.html#room=' + room); const L = a.frame('Link.html'), msg = L.locator('.lk-msg', { hasText: 'Wi-Fi' }).locator('[data-menu]').first(); await msg.waitFor(); await sleep(400);
   await msg.click({ button: 'right' }); const stick = L.getByRole('menuitem', { name: '貼到便利貼', exact: true }); await L.locator('.lkc-acts').waitFor(); if (!await stick.count()) await L.locator('.lkc-more').click(); await stick.click(); await L.locator('button', { hasText: '看看' }).waitFor(); const made = await items(b, 'board'), note = made.find((x) => /Wi-Fi/.test(x.body)); assert.equal(made.find((x) => x.id === note.parent).data.look, 'notes');
   await L.locator('button', { hasText: '看看' }).click(); await L.locator('.bd-note', { hasText: 'Wi-Fi' }).waitFor(); ok('長按訊息貼到便利貼，沒有就自動開一面');
   await go(b, 'board', note.parent); await G().locator('.bd-note', { hasText: 'Wi-Fi' }).waitFor(); await G().locator('.bd-quick textarea').fill('謝啦，記下來了'); await G().locator('.bd-quick .go').click(); await L.locator('.bd-note', { hasText: '記下來了' }).waitFor(); ok('兩個人寫在同一面便利貼');
+  await L.evaluate(() => { WarmthLinkExt.over.close(true); WarmthLinkExt.mini(); }); await L.locator('.mi-tile', { hasText: '便利貼' }).click(); await L.locator('.bd-note', { hasText: '記下來了' }).waitFor(); assert.equal((await items(a, 'board')).filter((x) => x.data.look === 'notes').length, 1); ok('抽屜的「便利貼」直接到同一面');
 
   // ---------- 斷線 ----------
   await b.ctx.setOffline(true); await G().locator('.bd-quick textarea').fill('斷線的時候寫的'); await G().locator('.bd-quick .go').click(); const redo = G().locator('.so-toast button', { hasText: '再試' }); await redo.waitFor(); await b.ctx.setOffline(false); await redo.click(); await L.locator('.bd-note', { hasText: '斷線的時候寫的' }).waitFor(); ok('斷線寫的不會不見，連上按再試就貼上');

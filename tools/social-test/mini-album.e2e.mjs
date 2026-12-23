@@ -17,8 +17,8 @@ try {
   // ---------- 聊天裡的圖 → 相冊 ----------
   await a.nav('Social.html'); await sleep(500); const pics = await paint(a.frame('Social.html'), 8);
   await b.rpc('send', { p_room: room, p_kind: 'image', p_body: '', p_meta: { img: pics[0].d }, p_client_id: randomUUID() });
-  await a.nav('Link.html#room=' + room); const L = a.frame('Link.html'); await L.waitForSelector('#lkroot .lk-msg img');
-  const toAlbum = async () => { await L.locator('#lkroot .lk-msg img').last().click({ button: 'right' }); await L.waitForSelector('.lkc-menu[open]'); const m = L.getByRole('menuitem', { name: '存到…' }); if (!await m.count()) await L.locator('.lkc-more').click(); await m.click(); await L.locator('.so-sheet .so-row', { hasText: '共同相冊' }).click(); };
+  await a.nav('Link.html#room=' + room); const L = a.frame('Link.html'); await L.waitForSelector('#lkroot .lk-msg img'); await L.evaluate(() => import('./context-menu.js').then(() => 1));
+  const toAlbum = async () => { await L.locator('#lkroot .lk-msg img').last().click({ button: 'right' }); await L.waitForSelector('.lkc-menu:not(.out)'); const m = L.getByRole('menuitem', { name: '存到…' }); if (!await m.count()) await L.locator('.lkc-more').click(); await m.click(); await L.locator('.so-sheet .so-row', { hasText: '共同相冊' }).click(); };
   await toAlbum(); const kept = await until(async () => (await items(b, 'album')).find((x) => x.kind === 'photo'), '存進相冊'); assert.ok(kept.data.msg && kept.data.w > 100);
   await L.getByText('已存到相冊').waitFor(); await toAlbum(); await L.getByText('相冊裡已經有了').waitFor(); assert.equal((await items(a, 'album')).length, 1);
   ok('聊天裡的圖存進共同相冊，存過的不會變兩張');
@@ -57,9 +57,13 @@ try {
   const small = await paint(f, 4, 120); for (let i = 0; i < 192; i += 24) await Promise.all(Array.from({ length: 24 }, (_, j) => { const p = small[(i + j) % 4]; return a.rpc('album_put', { p_room: room, p_id: randomUUID(), p_data: p.d, p_thumb: p.d, p_item: { data: { w: p.w, h: p.h, at: Date.now() - (i + j) * 864e5 / 3 } }, p_name: '' }); }));
   f = await go(a, 'album'); await until(async () => await f.locator('.al-p img.ok').count() > 4, '相冊打開'); const n = (await items(a, 'album')).filter((x) => x.kind === 'photo').length; assert.equal(n, 200);
   const slow = await f.evaluate(async () => { const b = document.querySelector('.so-view .so-body'), t = []; let last = performance.now(); for (let i = 0; i < 50; i++) { b.scrollTop += 120; await new Promise(requestAnimationFrame); const now = performance.now(); t.push(now - last); last = now; } return t.sort((x, y) => x - y)[25]; }); assert.ok(slow < 60, '捲動太慢：' + slow);
+  // 按「新增照片」選一張遊戲截圖：檔名認得出來，對方那邊用「遊戲截圖」篩得到
+  const [choose] = await Promise.all([a.p.waitForEvent('filechooser'), top(f).locator('.so-foot .so-btn.main').click()]); await choose.setFiles({ name: 'Screenshot_星露谷.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(pics[7].d.split(',')[1], 'base64') });
+  await f.locator('.so-sheet:not(.out) .so-btn', { hasText: '上傳' }).click(); const game = await until(async () => (await items(b, 'album')).find((x) => x.data.shot), '截圖上傳好了'); assert.equal(game.author, a.me.id);
+  g = await go(b, 'album'); await g.getByRole('button', { name: '篩選' }).click(); await g.locator('[role^="menuitem"]', { hasText: '遊戲截圖' }).click(); await until(async () => await top(g).locator('.al-p').count() === 1, '只剩那一張截圖');
   await go(a, 'yearbook', bk.id); await sleep(1700); await a.ctx.setOffline(true); f = await go(a, 'yearbook').catch(() => a.frame('Mini.html')); await f.waitForSelector('.yb-one', { timeout: 20000 }); await a.ctx.setOffline(false);
   await b.rpc('unfriend', { p_friend: a.me.id }); f = await go(a, 'collage'); await f.getByText('你們現在不是好友').waitFor(); assert.equal(await top(f).locator('.so-foot .so-btn').count(), 0);
   await assert.rejects(a.rpc('mini_put', { p_room: room, p_app: 'collage', p_kind: 'collage', p_id: co.id, p_item: { title: '還想改' }, p_ver: (await items(a, 'collage'))[0].ver })); await assert.rejects(b.rpc('mini', { p_room: room, p_app: 'album', p_since: 0 }), '離開的人拿不到');
-  ok('200 張順、斷線不會空白、解除好友只能看');
+  ok('200 張順、遊戲截圖篩得到、斷線不會空白、解除好友只能看');
   assert.deepEqual(a.errors, []); assert.deepEqual(b.errors, []); console.log('全部通過');
 } finally { await done(); }

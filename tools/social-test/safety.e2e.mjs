@@ -11,6 +11,9 @@ const seed = { 'warmth.lang': 'zh-Hant' }, say = (p, room, body, kind = 'text', 
 const a = await account('Haru'), b = await account('藍瀨'), room = await befriend(a, b), PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 await say(a, room, '週六去看展'); await say(b, room, '好啊幾點'); await say(b, room, '', 'image', { img: PNG, w: 1, h: 1 }); const oops = await say(b, room, '說錯的那句'); await b.rpc('recall', { p_id: oops.id });
 await b.rpc('remark', { p_friend: a.me.id, p_remark: '我的秘密備註' });
+// 名片上的語音自介、自己的表情：匯出要拿得到檔案，不能只剩編號
+const media = async (data, info) => { const id = crypto.randomUUID(); await a.rpc('media_put', { p_id: id, p_data: data, p_info: info }); return id; }, talk = await media('data:audio/webm;base64,GkXfo0AAAA==', { secs: 3 }), face = await media(PNG, { w: 1, h: 1 }), pack = crypto.randomUUID();
+await a.rpc('card_save', { p_id: crypto.randomUUID(), p_card: { purpose: 'daily', title: '匯出用的名片', see: 'friends', data: [{ k: 'name', v: 'Haru' }, { k: 'talk', v: { snd: talk, secs: 3 } }] } }); await a.rpc('sticker_pack_save', { p_id: pack, p_name: '貓貓包' }); await a.rpc('stickers_put', { p_pack: pack, p_items: [{ id: crypto.randomUUID(), m: face, name: '收到', w: 1, h: 1 }] }); await a.rpc('badges');
 let two = null;
 try {
   await open(a, { seed }); const p = a.p, F = () => a.frame('Social.html'), top = () => F().locator('.so-view:not(.out)').last(), sheet = () => F().locator('.so-sheet:not(.out)').last();
@@ -31,6 +34,7 @@ try {
   assert.ok(names.includes('打開我.html') && names.some((n) => n.startsWith('圖片/') && zip[n][1] === 0x50), '有目錄、圖片是真的 PNG：' + names.join(' ')); const data = JSON.parse(strFromU8(zip['資料.json']));
   assert.equal(data.data.account.account.email, a.cred.email); assert.ok(data.chats[0].messages.some((m) => m.text === '好啊幾點'));
   for (const bad of [b.cred.email, '我的秘密備註', '說錯的那句', b.session.user.id]) assert.ok(!text.includes(bad), '匯出裡不能有：' + bad);
+  assert.ok(names.some((n) => n.startsWith('圖片/名片/') && n.endsWith('.webm')) && names.some((n) => n.startsWith('圖片/裝扮與貼圖/')), '語音自介和表情也是檔案：' + names.join(' ')); assert.ok(strFromU8(zip['網頁/個人主頁.html']).includes('推門') && !Object.values(zip).some((x, i) => /^網頁/.test(names[i]) && strFromU8(x).includes('<h2>其他</h2>')), '每一段都有名字');
   for (const [, href] of strFromU8(zip['打開我.html']).matchAll(/href="([^"]+)"/g)) assert.ok(zip[decodeURIComponent(href)], '目錄連得到：' + href); console.log('✓ 匯出：壓縮檔打得開、圖片在、沒有對方的信箱、備註與撤回的話');
 
   // ---------- 註銷 ----------
@@ -53,7 +57,7 @@ try {
   assert.match(await a.rpc('contacts', { p_known: {} }).then(() => 'ok', (e) => e.message), /LINK_/, '開之前拿到的登入不能再用');
   await p.evaluate(() => YowenID.logout()).catch(() => {}); await sleep(1500); await p.goto(WEB + '/intro/').catch(() => {});
   await until(async () => (await p.evaluate(() => { const x = document.getElementById('app')?.dataset.state; if (x === 'intro' || x === 'short') document.getElementById('skipBtn').click(); else if (x !== 'auth') [...document.querySelectorAll('button,a')].find((y) => /靜音進入/.test(y.textContent))?.click(); return x; })) === 'auth', '登入畫面');
-  await sleep(1200); await p.locator('[data-am=pass]').click(); await p.locator('#pwEmail').fill(a.cred.email); await p.locator('#pwInput').fill(a.cred.password); await p.evaluate(() => { document.getElementById('agree').checked = true; }); await p.locator('#pwGo').click();
+  await sleep(1200); await p.locator('[data-am=pass]').click({ timeout: 25000 }); await p.locator('#pwEmail').fill(a.cred.email); await p.locator('#pwInput').fill(a.cred.password); await p.evaluate(() => { document.getElementById('agree').checked = true; }); await p.locator('#pwGo').click();
   await p.locator('.y2').waitFor({ timeout: 15000 }); await p.locator('.y2 input').fill('111111'); await until(() => p.locator('.y2 .er').innerText(), '錯的第二步要說'); assert.ok(await p.locator('.y2').isVisible(), '錯的第二步進不去');
   await p.locator('.y2 input').fill(totp(secret)); await p.waitForFunction(() => window.WarmthOS && window.YowenID?.session()?.id, null, { timeout: 40000 }); assert.equal(await p.evaluate(async (API) => (await fetch(API + '/rest/v1/rpc/warmth_link_contacts', { method: 'POST', headers: { apikey: 'local-public', 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await YowenID.accessToken()) }, body: '{"p_known":{}}' })).ok, API), true); console.log('✓ 兩步驟：開了之後登入一定要第二步，過了才進得去');
   assert.deepEqual(a.errors, []);

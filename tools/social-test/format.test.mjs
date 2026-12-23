@@ -45,3 +45,13 @@ test('網址與長度', () => {
   assert.deepEqual(links('http://a.com javascript:alert(1) https://localhost'), ['http://a.com javascript:alert(1) https://localhost']); assert.deepEqual(links('https://a@b.com/x'), ['https://a@b.com/x']);
   assert.equal(long('好'.repeat(200)), false); assert.equal(long('好'.repeat(400)), true); assert.equal(long('a\n'.repeat(20)), true); assert.equal(mathy('5 和 '), false);
 });
+
+// 一行預覽（聊天列表、引用、收藏、書籤、提醒、訊息串）用的是 os/link-api.js 的 gist：同一批純文字也一個字都不能動
+test('預覽：純文字不動，有排版的不露出記號', async () => {
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../../os/link-api.js', import.meta.url), 'utf8')), from = src.indexOf('  function gist(s) {'), gist = new Function(src.slice(from, src.indexOf('\n  // ---------- 呼叫函式', from)) + '\nreturn gist;')();
+  for (const s of PLAIN) assert.equal(gist(s), s, s);
+  for (const [s, want] of [['**今天** 見', '今天 見'], ['今天**一定**要來', '今天一定要來'], ['## 行程\n- 早上集合\n- 中午吃飯', '行程 早上集合 中午吃飯'], ['- [ ] 買票 - [x] 訂房', '買票 訂房'], ['看這個 [連結](https://a.b/c) 喔', '看這個 連結 喔'], ['> 引用的話\n回覆', '引用的話 回覆'],
+    ['| 項目 | 價錢 |\n| --- | ---: |\n| 布景 | 300 |', '項目 價錢 布景 300'], ['| 項目 | 價錢 | | --- | ---: | | 布景 | 300 |', '項目 價錢 布景 300'], ['| 項目 | 誰準備 | 價錢 | | --- |', '項目 誰準備 價錢'], ['說明 `npm i` 就好', '說明 npm i 就好'], ['這個 ~~不要~~ 要', '這個 不要 要'], ['說 *重點* 喔', '說 重點 喔'],
+    ['```js\nconst a = 1\n```', 'const a = 1'], ['$$x = \\frac{a}{b}$$', '[公式]'], ['$$E = mc^2$$', 'E = mc^2'], ['大家注意 **這一次的活動真的真的非常非常重要所以請一定要準時到', '大家注意 這一次的活動真的真的非常非常重要所以請一定要準時到']]) assert.equal(gist(s).replace(/\s+/g, ' ').trim(), want, s);
+  const t = Date.now(); for (const c of ['*', '**a', '`', '$', '[', '~~a', '> ', '- ', '|', '| a ', '# ']) gist(c.repeat(2000 / c.length)); assert.ok(Date.now() - t < 800, '很多記號不會卡住');
+});

@@ -54,7 +54,7 @@ await A.p.evaluate(() => window.WarmthOS.back?.()); await until(async () => (awa
 
 // 6 發現、我的：每一列都有去處
 await tab(f, 'discover'); const seen = await pane(f).innerText(); for (const s of ['朋友圈', '同好匹配', '我的坑單', '小遊戲', '掃一掃', 'AI 角色中心']) assert.ok(seen.includes(s), '發現少了 ' + s);
-await tab(f, 'me'); const mine = await pane(f).innerText(); for (const s of [A.me.handle, '名片與主頁', '我的收藏', '裝扮', '錢包', '隱私', '帳號安全', '設定']) assert.ok(mine.includes(s), '我的少了 ' + s);
+await tab(f, 'me'); const mine = await pane(f).innerText(); for (const s of [A.me.handle, '個人主頁', '我的名片', '我的收藏', '裝扮', '錢包', '隱私', '帳號安全', '設定']) assert.ok(mine.includes(s), '我的少了 ' + s);
 
 // 7 長按：置頂、免打擾、隱藏；在另一台也一樣
 await tab(f, 'inbox'); const g = await start(B);
@@ -99,4 +99,7 @@ assert.deepEqual([A.errors, B.errors], [[], []]);
 const N = await account('小滿', null, { fresh: true }); await open(N, { seed }); await N.nav('Main.dc.html'); const nf = N.frame('Main.dc.html'); await nf.waitForSelector('[data-wx-tab="contacts"]:visible', { timeout: 30000 });
 await tab(nf, 'contacts'); await until(async () => /還沒有好友/.test(await pane(nf).innerText()), '空的通訊錄'); assert.ok(!/載入中/.test(await pane(nf).innerText()));
 await pane(nf).locator('.wf-go').click(); await until(() => N.frame('Social.html'), '加好友'); await N.frame('Social.html').waitForSelector('text=我的虹信號'); assert.ok((await N.rpc('hello', {})).handle, '名片自動建好了'); assert.deepEqual(N.errors, []);
-await done(); console.log('contacts: 四個分頁、通訊錄、長按與兩台同步 PASS');
+// 12 單獨打開的通訊錄（從連結、通知進來）：順序跟分頁裡的一樣；群聊、標籤都搜得到
+await A.nav('Social.html'); const so = A.frame('Social.html'), whole = () => so.locator('.so-view:not(.out)').last().innerText(); await so.waitForSelector('text=真人好友'); const all = await whole(), at = ['新的朋友', '群聊', '好友標籤', '星標朋友', '我的 AI 角色', '遊戲搭子', '真人好友'].map((t) => all.indexOf(t));
+assert.ok(at.every((x, i) => x >= 0 && (!i || x > at[i - 1])), '順序：' + at.join()); await so.locator('.so-find input').fill('週末'); await until(async () => /週末看片會/.test(await whole()), '搜得到群聊'); await so.locator('.so-find input').fill('同學'); await until(async () => /Akira/.test(await whole()) && /Mio/.test(await whole()), '用標籤找得到人'); assert.deepEqual(A.errors, []);
+await done(); console.log('contacts: 四個分頁、通訊錄、長按與兩台同步、單獨打開的通訊錄 PASS');

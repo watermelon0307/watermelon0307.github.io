@@ -23,6 +23,7 @@ const shut = async () => { await f.evaluate(() => window.WarmthLinkExt.over.clos
 
 // 長按選單：先六個，其他在「更多」；沒有「撤回」別人的話
 await press(f, '老地方'); assert.equal(await f.locator('.lkc-acts [role=menuitem]').count(), 6); assert.equal(await f.getByRole('menuitem', { name: '撤回' }).count(), 0);
+assert.ok(await f.evaluate(() => { const c = document.querySelector('.lkc-lift .lk-bub'), o = [...document.querySelectorAll('#lk-msgs .lk-bub')].find((x) => x.textContent === c.textContent); return Math.abs(c.offsetWidth - o.offsetWidth) <= 1 && c.offsetHeight === o.offsetHeight; }), '浮起來的那一則跟原來一樣大，沒有折行、沒有被切');
 await f.locator('.lkc-faces button').nth(1).click(); await until(async () => (await last(B)).find((m) => m.id === plan.id)?.reactions?.length, '表情回應');
 // 引用 → 對方即時看到；編輯在輸入框裡；撤回後可以重新編輯
 await press(f, '老地方'); await act(f, '引用'); await type(f, '收到，準時到'); await sees(g, '收到，準時到'); await g.locator('.lk-quote', { hasText: '老地方' }).waitFor();
@@ -41,9 +42,12 @@ await press(f, '老地方'); await act(f, '多選'); await bub(f, '一起玩遊�
 const got = await until(async () => (await last(C, r2)).find((m) => m.meta?.card?.t === 'merge'), '合併轉發送到'); assert.equal(got.meta.card.n, 2); assert.ok((await last(C, r2)).some((m) => m.body === '給你看')); const pack = await C.rpc('bundle', { p_msg: got.id, p_path: [] }); assert.deepEqual(pack.rows.map((x) => x.body), ['今天要一起玩遊戲嗎？', '週六下午兩點，老地方門口集合']); assert.ok(!JSON.stringify(pack).includes(room), '不帶出原本聊天室');
 await assert.rejects(B.rpc('bundle', { p_msg: got.id, p_path: [] }), '不在那個聊天室的人打不開');
 
+// 置頂條寫出內容（兩邊都看得到）；一行的預覽不露出排版記號
+await say(B, '**記得帶** 雨傘'); await sees(f, '雨傘'); await press(f, '雨傘'); await act(f, '置頂'); for (const w of [f, g]) await w.locator('.lk-notice', { hasText: '記得帶 雨傘' }).waitFor(); assert.match(await f.locator('.lk-notice').first().innerText(), /^置頂\s*藍瀨：記得帶 雨傘$/);
+
 // 訊息串：回覆只在串裡；主聊天室顯示幾則回覆；對方有未讀提示
 await press(f, '老地方'); await act(f, '訊息串'); await f.locator('.lkc-th .lk-in').fill('我坐捷運過去'); await f.locator('.lkc-th .lk-send').click(); await f.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); await shut();
-await g.locator('.lkc-thread', { hasText: '1 則回覆' }).waitFor(); await g.locator('.lkc-note', { hasText: '1 則新回覆' }).click(); await g.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); assert.ok(!(await last(A)).some((m) => m.body === '我坐捷運過去'));
+await g.locator('.lkc-thread', { hasText: '1 則回覆' }).waitFor(); await g.locator('.lkc-note', { hasText: '1 則新回覆' }).click(); await g.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); assert.ok(!(await last(A)).some((m) => m.body === '我坐捷運過去')); assert.equal(await g.locator('.lkc-th.cr-room .lk-msg.cr-row .xp-bub').count(), 2, '訊息串跟聊天室同一套氣泡');
 await g.evaluate(() => window.WarmthLinkExt.over.close(true));
 
 // 靜音傳送、定時傳送、送不出去說原因
@@ -60,6 +64,11 @@ await until(async () => (await A.rpc('prefs', { p_prefix: 'draft:' }))['draft:' 
 await f.evaluate(() => window.WarmthLinkExt.call('search')); await f.locator('.fd-top input').fill('老地方'); await f.locator('.fd-row mark', { hasText: '老地方' }).waitFor(); await f.locator('.fd-row').first().click(); await until(async () => !await f.locator('.fd-row').count(), '回到聊天');
 await f.evaluate(() => window.WarmthLinkExt.call('favorites')); await f.locator('.fd-clip', { hasText: '老地方' }).waitFor(); await shut(); await f.evaluate(() => window.WarmthLinkExt.call('bookmarks')); await f.locator('.fd-toc', { hasText: '週末' }).locator('.ln', { hasText: '老地方' }).waitFor(); await shut();
 
+// 停在最新一則：訊息多到要捲、之後版面又長高（主題的樣式比訊息晚到），還是停在最新
+for (let i = 1; i < 13; i++) await say(B, '第 ' + i + ' 句'); await sees(f, '第 12 句');
+const low = () => f.evaluate(() => { const l = document.querySelector('#lk-msgs'); return l.scrollHeight > l.clientHeight + 100 && l.scrollHeight - l.scrollTop - l.clientHeight < 2; }); await until(low, '停在最新一則');
+await f.evaluate(() => { const s = document.createElement('style'); s.id = 'late'; s.textContent = '.lk-msg{margin-top:30px!important}'; document.head.append(s); }); await sleep(400); assert.ok(await low(), '長高之後還在最新一則'); await f.evaluate(() => document.getElementById('late').remove());
+
 // 斷線：排隊、關掉頁面還在、照順序補送、不重複
 await A.ctx.setOffline(true); await type(f, '離線一'); await type(f, '離線二'); await f.locator('.lk-st', { hasText: '等待連線' }).nth(1).waitFor(); assert.equal(await f.evaluate(() => JSON.parse(localStorage.getItem('warmth.acct.social.outbox')).v.length), 2);
 await A.ctx.setOffline(false); await until(async () => (await last(B)).filter((m) => /^離線/.test(m.body)).length === 2, '補送'); assert.deepEqual((await last(B)).filter((m) => /^離線/.test(m.body)).map((m) => m.body), ['離線一', '離線二']);
@@ -72,6 +81,13 @@ const no = await A.rpc('forward', { p_ids: [plan.id], p_rooms: [r2], p_merge: fa
 // 伺服器還沒更新：聊天照常，只是少了新功能；不會壞
 await A.ctx.route(/rpc\/warmth_link_(find|chat_days|mine|favorite|later_set|forward|thread)$/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"PGRST202","message":"Could not find the function"}' }));
 await A.nav('Home.dc.html'); await A.nav('Link.html#room=' + room); const h = await until(() => A.frame('Link.html'), '聊天頁'); await h.waitForSelector('.lk-bub'); await type(h, '舊伺服器也能聊'); await sees(g, '舊伺服器也能聊'); await h.evaluate(() => window.WarmthLinkExt.call('search')); await h.waitForSelector('#lk-q');
+
+// 離開聊天室：這一頁真的收掉，原因由下一頁說；之後再點同一個聊天室打得開（外殼會把關掉的那一頁留幾分鐘，不能停在舊畫面）
+const told = (p, t) => until(() => p.p.evaluate((t) => window.WarmthOS.current !== 'Link' && [...document.querySelectorAll('iframe')].some((x) => { try { return x.contentDocument.querySelector('.wos-toast.on')?.innerText === t; } catch { return false; } }), t), '下一頁說「' + t + '」');
+const again = async (p, r) => { await p.nav('Link.html#room=' + r); const w = await until(() => p.frame('Link.html'), '聊天頁'); await w.waitForFunction((r) => window.WarmthLinkExt?.S.chat?.id === r && window.WarmthLinkExt.S.chat.opened, r); return w; };
+await g.evaluate(() => window.WarmthLinkExt.call('info')); await g.locator('[data-a="block-peer"]').click(); await g.locator('.lk-sheet button', { hasText: /^封鎖$/ }).last().click(); await told(B, '已封鎖');
+await B.rpc('unblock', { p_user: A.me.id }); await befriend(A, B); await h.evaluate(() => window.WOS.handleBack()); await type(await again(B, room), '又見面了'); await sees(h, '又見面了');
+const club = (await A.rpc('group_create', { p_name: '讀書會', p_ids: [B.me.id] })).room; await again(B, club); await A.rpc('remove', { p_room: club, p_user: B.me.id }); await told(B, '你已不在「讀書會」'); await A.rpc('invite', { p_room: club, p_ids: [B.me.id] }); await again(B, club);
 
 assert.deepEqual(A.errors, []); assert.deepEqual(B.errors, []);
 await done(); console.log('chat.e2e 全部通過' + (db ? '' : '（沒有 DEV_DB：定時與提醒到點沒有測）'));

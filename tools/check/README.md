@@ -56,6 +56,7 @@ node tools/check/offline-install.test.mjs # 換版核對必要檔、前次未完
 node tools/check/social-files.mjs # 好友中心、聊天、名片、小程式的離線清單跟真的 import 一致。加了檔案就跑 --write 重寫 sw.js 那一段，--lost 列出還沒寫的檔與沒人用的檔
 PG_BIN="$(pg_config --bindir)" node tools/link-test/sql.mjs # 好友、群組、朋友圈、小程式的全部資料庫測試，四支同時。後面可以接檔名開頭只跑幾支，不能用 root。臨時資料庫照正式站的文字規則（ICU en-US，tools/relay-test/pg-locale.mjs）；upgrade-social 會拿一個有內容的舊資料庫套上全部更新逐欄比對
 node tools/social-test/safe-update.test.mjs                 # 正式站會擋或意思不同的 SQL 寫法：沒有條件的 UPDATE／DELETE、\d \w \M 這些跟文字規則有關的比對
+node tools/social-test/styles.test.mjs                      # 兩份樣式不能用同一個名字：聊天頁會一路留著開過的每一份樣式，後開的會把先開的弄歪
 PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs # 兩到三個帳號真的走一遍：本機的假登入、真的 PostgreSQL 與全部 migrations，不連正式環境。需要 pg 和 ws
 node tools/check/offline-delay.test.mjs # 預載逾時與排程釋放
 node tools/check/offline-warm.test.mjs # 預載核對的有效期限、版本、斷網和異常回應

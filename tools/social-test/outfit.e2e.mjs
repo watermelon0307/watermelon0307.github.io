@@ -11,6 +11,8 @@ await info(A, 'wear-open'); await A.locator('.of-g .of-c').nth(4).waitFor({ time
 await A.locator('.of-tabs button', { hasText: '氣泡' }).click(); await A.locator('.of-g.bubs .of-c').nth(5).click(); await A.locator('.of-tabs button', { hasText: '進場' }).click(); await A.locator('.of-g .of-c').nth(3).click();
 await A.locator('.so-foot .so-btn', { hasText: '穿上' }).click(); await A.locator('.so-foot .so-btn', { hasText: '穿上' }).waitFor({ state: 'detached', timeout: 8000 });
 const now = (await a.rpc('outfit')).now; assert.ok(now.frame?.src && now.bub?.mi && now.enter, '三樣都存到伺服器');
+// 穿上之後去別頁再回來，不能說「還沒穿上」（現成的氣泡字色是手挑的，跟自動算的不一樣）
+await A.locator('.of-tabs button', { hasText: '整套' }).click(); await A.locator('.so-row', { hasText: '主題工坊' }).click(); await A.locator('.so-view.ws').waitFor({ timeout: 15000 }); await sleep(500); await back(A); await A.locator('.so-view.ws').waitFor({ state: 'detached', timeout: 8000 }); await A.locator('.of-tabs button', { hasText: '氣泡' }).click(); await sleep(400); assert.equal(await A.locator('.so-foot .so-btn', { hasText: '穿上' }).count(), 0, '已經穿上了，不能再要他穿一次');
 await B.locator('.lk-msg.bsh:not(.me)').first().waitFor({ timeout: 15000 }); await B.locator('.lk-msg:not(.me) i.wr > img').first().waitFor({ timeout: 15000 }); assert.equal(await B.locator('.lk-msg.me.bsh').count(), 0, 'B 自己的氣泡不變');
 // 另一台換了強調色：開著的裝扮間跟著變。沒有還沒存的改動，不能又冒出「穿上」，按返回也不能被問「還沒穿上」
 await a.rpc('wear', { p_patch: { acc: '#C97F8E' } }); await A.waitForFunction(() => /C97F8E/i.test(document.querySelector('.of-top .of-cd')?.style.getPropertyValue('--c') || ''), null, { timeout: 15000 }); await sleep(600);
@@ -26,4 +28,17 @@ await sleep(500); assert.equal(await B.locator('.lk-msg.bsh').count(), 0); asser
 
 const png = await A.evaluate(async () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#c33'; g.beginPath(); g.arc(32, 32, 20, 0, 7); g.fill(); const u = await window.WarmthLink.stickerFrom(c.toDataURL('image/png')), im = new Image(); im.src = u; await im.decode(); const d = document.createElement('canvas'); d.width = d.height = 64; const x = d.getContext('2d'); x.drawImage(im, 0, 0, 64, 64); return [x.getImageData(1, 1, 1, 1).data[3], x.getImageData(32, 32, 1, 1).data[3]]; });
 assert.deepEqual(png, [0, 255]); console.log('✓ 透明的表情傳出去還是透明');
+// AI 生成表情：用自己填的生圖服務（這裡是假的），只送那一句話；先看過，按了才放進表情包
+const draws = []; let pic = ''; await a.ctx.route('**/fake-image/v1/images/generations', (r) => { draws.push(r.request().postDataJSON().prompt); return r.fulfill({ json: { data: [{ b64_json: pic }] } }); });
+await a.nav('Profile.html#outfit'); const W = a.frame('Profile.html'), sheet = W.locator('.so-sheet:not(.out)').last(), main = (t) => W.locator('.so-btn:visible', { hasText: t }).last(); await W.locator('.of-tabs button', { hasText: '表情' }).click(); await main('AI 生成').click(); await sheet.getByText('還沒設定生圖服務').waitFor(); await sheet.locator('[aria-label="關閉"]').click();
+pic = await W.evaluate(async () => { await window.WOS.api('/api/settings/image', { method: 'PUT', body: { baseUrl: location.origin + '/fake-image/v1', apiKey: 'only-for-test', model: 'fake' } }); const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96); g.fillStyle = '#c33'; g.arc(48, 48, 30, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; }); await sleep(400);
+await main('AI 生成').click(); await sheet.locator('input').fill('某某明星本人的照片'); await main('生成').click(); await sheet.getByText('不能生成成人內容或真人的樣子').waitFor(); assert.equal(draws.length, 0, '擋下來的不能送出去');
+await sheet.locator('input').fill('貓咪比讚'); await main('生成').click(); await sheet.locator('.sk-ai img').waitFor(); assert.ok(draws.length === 1 && draws[0].includes('貓咪比讚') && !draws[0].includes('雲好低'), '只送那一句話'); assert.equal((await a.rpc('stickers')).mine.length, 0, '還沒按就不能存');
+await main('用這張').click(); await main('放進去').click(); let got = []; for (let i = 0; i < 40 && !got.length; i++) { await sleep(200); got = (await a.rpc('stickers')).mine.flatMap((p) => p.items); } assert.equal(got.length, 1); console.log('✓ AI 生成表情：先看過才放進表情包');
+
+// 進場特效：打開聊天室播一次對方選的；從列表再點進來是重新開一頁，五分鐘內也不重播；關掉就不播
+await b.ctx.addInitScript(() => { const add = Element.prototype.append; Element.prototype.append = function (...l) { if (l.some((x) => x?.className === 'enter-fx')) window.top.__fx = (window.top.__fx || 0) + 1; return add.apply(this, l); }; });
+const fx = () => b.p.evaluate(() => window.__fx || 0), again = async (n) => { await b.frame('Link.html').evaluate(() => location.reload()); await sleep(600); await b.frame('Link.html').waitForSelector('.lk-bub', { timeout: 20000 }); for (let i = 0; i < 60 && (await fx()) < n; i++) await sleep(200); await sleep(2500); return fx(); };
+assert.equal(await again(1), 1, '打開聊天室要播對方選的特效'); assert.equal(await again(1), 1, '五分鐘內再打開不重播');
+const E = b.frame('Link.html'); await info(E, 'wear-open'); await E.locator('.of-tabs button', { hasText: '進場' }).click(); await E.locator('.of-end [role="switch"]').click(); await sleep(900); await b.p.evaluate(() => sessionStorage.removeItem('warmth.local.enterfx')); assert.equal(await again(1), 1, '關掉就不播'); console.log('✓ 進場特效播一次、不重播、可以關');
 assert.deepEqual([a.errors, b.errors], [[], []]); await done();

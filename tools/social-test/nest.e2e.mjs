@@ -3,7 +3,7 @@
 import { strict as assert } from 'node:assert';
 import { account, befriend, open, sleep, done } from './kit.mjs';
 import { old, plant, dig, PICS } from './nest-old.mjs';
-const a = await account('Haru'), b = await account('藍瀨'), c = await account('路人'); await befriend(a, b); const seed = { 'warmth.lang': 'zh-Hant' }, NOTE = old.friends[0].note, sent = [], secret = [NOTE, '不吃甜', 'FF 場次'];
+const a = await account('Haru'), b = await account('藍瀨'), c = await account('路人'); await befriend(a, b); const seed = { 'warmth.lang': 'zh-Hant' }, NOTE = old.friends[0].note, sent = [], secret = [NOTE, '不吃甜', 'FF 場次'], DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
 await open(a, { seed }); a.p.on('request', (r) => { const t = r.postData(); if (t) sent.push(t); }); await plant(a.p);
 const nest = () => a.frame('Anima.html'), run = (f, fn, arg) => f.evaluate(fn, arg), wait = async (fn, what, ms = 20000) => { const end = Date.now() + ms; for (;;) { try { const x = await fn(); if (x) return x; } catch { /* 還沒好 */ } if (Date.now() > end) throw new Error('等不到：' + what); await sleep(200); } };
 const tab = async (k) => { await nest().locator(`.nt-pane:not([hidden]) [data-tab=${k}]`).click(); await sleep(500); }, inside = () => run(a.frame('Moments.dc.html'), () => window.WMomentsNest.on), topPage = () => run(a.p, () => document.querySelector('.wos-win.top iframe')?.src || ''), back = () => run(a.p, () => WarmthOS.back());
@@ -22,6 +22,7 @@ const still = await dig(a.p); for (const k of ['cards', 'items', 'friends', 'ocs
 await tab('oc'); await nest().locator('.oc-grid button', { hasText: '澪' }).waitFor(); await tab('archive'); assert.equal(await nest().locator('.ar-dr').count(), 3); assert.equal(await nest().locator('.ar-no').count(), 12); await tab('list'); await tab('cards'); await nest().locator('.nt-oldrow .so-row').click(); await sleep(500);
 assert.ok(await run(nest(), () => document.getElementById('nest').classList.contains('old'))); await back(); await sleep(400); assert.ok(!(await run(nest(), () => document.getElementById('nest').classList.contains('old')))); assert.ok(await inside()); await tab('home');
 assert.ok(await run(nest(), () => document.getElementById('nest').classList.contains('themed'))); await run(nest(), () => window.AnimaNest.plain()); await sleep(300); assert.ok(!(await run(nest(), () => document.getElementById('nest').classList.contains('themed'))));
+await nest().locator('.nt-pane:not([hidden]) [aria-label="佈置小窩"]').click(); const menu = await nest().locator('.so-menu').boundingBox(); assert.ok(menu.y < 160, '選單要開在按鈕底下'); await back(); await sleep(400);
 await nest().locator('.nt-mates').click(); await nest().locator('.so-row', { hasText: '阿綠' }).click(); await nest().locator('.nt-paper', { hasText: '私人筆記' }).waitFor(); console.log('✓ 五個分頁、舊的自介卡、主題、同好筆記都打得開');
 
 // ---- 返回、左滑、重新整理 ----
@@ -47,10 +48,10 @@ const v1 = { app: 'ANIMA', version: 1, ...old, images: still.pics.length ? box.i
 const BAD = '<img src=x onerror="window.top.__hit=1">'; await open(b, { seed }); await b.nav('Link.html#friends'); await sleep(1500);
 const look = (who, id) => run(who === c ? h : who.frame('Link.html'), async (id) => { const { theirs } = await import('/os/den/room.mjs'), { den } = await import('/os/den/store.mjs'); try { const r = await theirs(id); if (!r) return null; const all = []; for (const f of r.faces) all.push(await den.open({ id: f.id })); return JSON.stringify([r.parts, r.door, all]); } catch (e) { return 'ERR ' + e.code; } }, id);
 assert.equal(await look(b, a.me.id), null);
-await run(nest(), async (bad) => { const R = await import('/os/den/room.mjs'), { den } = await import('/os/den/store.mjs'); await R.setPart('notice', { text: '公告' + bad, hide: false }); await R.setPart('door', { name: '春野' + bad, sign: bad }); await R.setPart('music', { hide: true }); await R.setSee('friends'); await den.share(den.lists({ kind: 'oc' })[0].id, { see: 'friends' }); await den.sync(); }, BAD);
-const seen = await wait(() => look(b, a.me.id), '好友看得到'); assert.ok(seen.includes('春野')); assert.ok(seen.includes('澪')); for (const x of [...secret, '某位繪師', '3500', '夜に駆ける', '2001-10-27', '生日徽章', '澪（舊）']) assert.ok(!seen.includes(x), '不該看到：' + x); assert.equal(await look(c, a.me.id), null);
+await run(nest(), async (bad) => { const R = await import('/os/den/room.mjs'), { den } = await import('/os/den/store.mjs'); await R.setPart('notice', { text: '公告' + bad, hide: false }); await R.setPart('door', { name: '春野' + bad, sign: bad, face: null }); await R.setPart('music', { hide: true }); await R.setSee('friends'); await den.share(den.lists({ kind: 'oc' })[0].id, { see: 'friends' }); await den.sync(); }, BAD);
+await a.rpc('profile_set', { p_avatar: DOT }); const seen = await wait(() => look(b, a.me.id), '好友看得到'); assert.ok(seen.includes('春野')); assert.ok(seen.includes('澪')); for (const x of [...secret, '某位繪師', '3500', '夜に駆ける', '2001-10-27', '生日徽章', '澪（舊）']) assert.ok(!seen.includes(x), '不該看到：' + x); assert.equal(await look(c, a.me.id), null);
 await b.nav('Social.html#friend=' + a.me.id); const g = () => b.frame('Social.html'); await g().locator('.so-row', { hasText: '次元小窩' }).click({ timeout: 15000 });
-await g().locator('.nt-who h1', { hasText: '春野' }).waitFor(); await g().locator('.nt-polas button').first().waitFor(); assert.equal(await g().locator('.nt-more, [aria-label="佈置小窩"]').count(), 0); await sleep(600); assert.equal(await run(b.p, () => window.__hit), undefined);
+await g().locator('.nt-who h1', { hasText: '春野' }).waitFor(); await g().locator('.nt-polas button').first().waitFor(); assert.equal(await g().locator('.nt-more, [aria-label="佈置小窩"]').count(), 0); await sleep(600); assert.equal(await run(b.p, () => window.__hit), undefined); await wait(() => run(g(), () => [...document.querySelectorAll('.nt-face img')].some((x) => /^data:image/.test(x.src))), '相框裡沒放照片的，用他的頭像');
 await run(nest(), async () => { const R = await import('/os/den/room.mjs'); await R.setSee('me'); }); assert.equal(await look(b, a.me.id), null); console.log('✓ 好友只看到打開的部分；沒開、陌生人、收回都看不到；壞字只是字');
 
 // ---- 離線、私人筆記 ----

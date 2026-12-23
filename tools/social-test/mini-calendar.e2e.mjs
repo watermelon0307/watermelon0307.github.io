@@ -13,7 +13,7 @@ try {
   await a.nav('Link.html#room=' + room); await b.nav('Link.html#room=' + room);
   const f = a.frame('Link.html'), g = b.frame('Link.html');
   await f.waitForSelector('.mcal-hint'); assert.equal(await f.locator('.mcal-hint').count(), 1, '只有真的約定才提示');
-  assert.match(await f.locator('.mcal-hint').innerText(), /加到共同日程 · \d+月\d+日（六）下午 3:00/);
+  assert.match(await f.locator('.mcal-hint').innerText(), /加到共同日程 · (\d+\/\d+（六）|今天|明天)下午 3:00/);
   ok('認出「星期六下午一起開會」，沒有把「昨天三點」當成約定');
 
   // A 確認之後發到聊天：還不在日程裡
@@ -38,6 +38,18 @@ try {
   assert.equal(mine[0].title, '開會'); assert.equal(new Date(mine[0].at).getHours(), 16); assert.equal(mine[0].event.answer, 'yes');
   ok('對方按可以：進共同日程，也進本人的日程總表');
 
+  // 共同小組件：B 從聊天室放到自己的主畫面；沒答應過就不顯示，只顯示這個聊天室的
+  const home = b.frame('Home.dc.html'), onHome = () => home.locator('.wlk[data-lk]').evaluateAll((l) => l.filter((e) => !e.closest('x-dc')).map((e) => e.dataset.lkK + ':' + e.textContent));   // 被聊天室蓋住時 innerText 是空的
+  await g.locator('[data-p="plus"]').last().click(); await g.locator('.lk-grid button', { hasText: '小程式' }).first().click(); await g.locator('.mi-tile', { hasText: '共同小組件' }).click();
+  const slot = g.locator('.lk-over .so-sec', { hasText: '好友約定' }); await until(async () => /開會[\s\S]*下午 4:30・Haru/.test(await slot.innerText()), '先看得到放上去的樣子');
+  assert.equal(await b.p.evaluate(() => localStorage.getItem('warmth.acct.link.widget')), null); assert.deepEqual(await onHome(), []);
+  await slot.getByText('放上去').click(); await g.locator('.so-sheet:not(.out) .so-btn.main').click(); await until(async () => /^plan:.*開會下午 4:30・Haru/.test((await onHome())[0] || ''), 'B 的主畫面有這個約定');
+  await slot.getByText('已在主畫面').waitFor(); await g.evaluate(() => WarmthLinkExt.over.close(true));
+  const night = await g.evaluate(async () => {   // 昨晚開始、還沒結束的約定：寫「今天、進行中」，不是「-1 天後」
+    const { fill } = await import('./shared/friend-widget.mjs'), now = new Date(2027, 0, 5, 0, 40).getTime(); return ['s', 'm'].map((size) => { const d = document.createElement('div'); fill(d, { k: 'plan', now, L: [{ key: 'x', name: '藍瀨', title: '跨夜看流星', at: now - 72e5 }] }, 'plan', size); return d.textContent; });
+  }); assert.ok(night.every((t) => /今天/.test(t) && /進行中/.test(t) && !/-1|天前|1 ?月 ?4/.test(t)), night.join('｜'));
+  ok('共同小組件：從聊天室放到主畫面，第一次會先問');
+
   // 改時間：A 改，B 要再確認
   await f.locator('.mcal-card .o').click(); await f.waitForSelector('.mcal-hero');
   const id = (await items(a))[0].id, x = (await items(a))[0];
@@ -46,7 +58,9 @@ try {
   await g.locator('.mcal-card .b button', { hasText: '不會' }).click();
   await until(async () => /不會[\s\S]*藍瀨/.test(await f.locator('.lk-over .so-view').last().innerText()), 'A 在活動頁看到藍瀨不會到');
   await until(async () => (await agenda(b)).every((i) => i.event.answer !== 'yes'), 'B 說不會到之後，個人日程不再算會到');
-  ok('改時間要再確認；回覆即時看得到');
+  await until(async () => /還沒有約定/.test((await onHome())[0] || ''), 'B 說不會到，主畫面的小組件也拿掉');
+  await g.evaluate(() => { WarmthLinkExt.mini('widget'); }); await slot.getByText('收起').click(); await until(async () => !(await onHome()).length, '收起之後主畫面就沒有了'); await g.evaluate(() => WarmthLinkExt.over.close(true));
+  ok('改時間要再確認；回覆即時看得到，主畫面的小組件跟著變、收得起來');
 
   // 投票：在聊天裡直接投
   await f.evaluate(() => WarmthLinkExt.over.close(true));
@@ -55,6 +69,17 @@ try {
   await f.locator('.mpoll-opt', { hasText: '拉麵' }).click();
   await until(async () => /拉麵\s*1/.test(await g.locator('.mpoll-card').innerText()), 'B 看到票數變了');
   ok('投票：聊天裡直接投，對方即時看到');
+  // 記名：點「1 人投了」看得到是誰投哪一個、誰還沒投；匿名的點不開，伺服器也不給名字
+  await g.locator('.mpoll-card .o').click(); await g.locator('.so-view:not(.out) button.mpoll-who').click(); const roll = g.locator('.so-sheet:not(.out) .mpoll-roster'); await roll.waitFor(); assert.match((await roll.innerText()).replace(/\s+/g, ' '), /拉麵 1 .*Haru.*還沒投 1 .*我/);
+  await g.evaluate(() => WarmthLinkExt.over.close(true)); const hid = (await b.rpc('mini_put', { p_room: room, p_app: 'poll', p_kind: 'poll', p_id: randomUUID(), p_item: { title: '誰最常遲到', data: { options: [{ t: '甲' }, { t: '乙' }], secret: true } }, p_ver: null })).item; await a.rpc('mini_mark', { p_id: hid.id, p_kind: 'vote', p_value: { o: [0] } }); assert.ok(!JSON.stringify((await b.rpc('mini', { p_room: room, p_app: 'poll', p_since: 0 })).items.find((x) => x.id === hid.id)).includes(a.me.id));
+  await g.evaluate((id) => WarmthLinkExt.mini('poll', id), hid.id); await g.locator('.so-view:not(.out) p.mpoll-who', { hasText: '1 人投了' }).waitFor(); assert.equal(await g.locator('.so-view:not(.out) button.mpoll-who').count(), 0); await g.evaluate(() => WarmthLinkExt.over.close(true));
+  ok('投票：記名看得到名單，匿名看不到');
+  // 小程式架：「正在用」的可以收起，收起不刪內容，從下面再打開就回來；每一個小程式首頁右上角的「⋯」都有東西可以按
+  const top = f.locator('.so-view:not(.out)').last(), using = () => top.locator('.so-list').first().locator('.so-row', { hasText: '投票' }).count();
+  await f.evaluate(() => WarmthLinkExt.mini()); await until(using, '投票在「正在用」'); await top.locator('.so-row', { hasText: '投票' }).first().click(); await top.locator('.mpoll-row', { hasText: '晚餐吃什麼' }).waitFor();
+  await top.locator('.so-ib[aria-label="更多"]').click(); await f.locator('.so-menu button', { hasText: '收起這個小程式' }).click(); await f.locator('.so-sheet:not(.out) .so-btn', { hasText: '收起' }).click(); await until(async () => await top.locator('.mi-tile', { hasText: '投票' }).count() && !await using(), '投票收回架子上');
+  await top.locator('.mi-tile', { hasText: '投票' }).click(); await top.locator('.mpoll-row', { hasText: '晚餐吃什麼' }).waitFor(); await f.evaluate(() => WarmthLinkExt.over.close(true));
+  ok('小程式：收起不刪內容，再打開還在');
 
   // 離線再上線；重新整理還在
   await a.ctx.setOffline(true); await a.nav('Link.html#room=' + room).catch(() => {}); await a.ctx.setOffline(false);

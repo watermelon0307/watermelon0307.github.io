@@ -66,19 +66,22 @@ const whole = () => p.evaluate(async () => {
     const db = await new Promise((ok, no) => { const r = R.open.call(indexedDB, name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
     kv[name] = await new Promise((ok) => { const t = db.transaction(['kv', 'blob', 'face']), out = []; for (const s of ['kv', 'blob', 'face']) t.objectStore(s).getAllKeys().onsuccess = (e) => out.push(...e.target.result.map((k) => s + ' ' + k)); t.oncomplete = () => ok(out); }); db.close();
   }
-  const ls = Object.keys(localStorage); return { kv, box: ls.filter((k) => k.includes('acct.social.')).map((k) => k.split('acct.social.')[1]), bell: ls.filter((k) => k.endsWith('notify.v1')).flatMap((k) => JSON.parse(localStorage[k]).list.map((e) => e.kind)), mark: ls.some((k) => k.endsWith('warmth.acct.left')) };
+  const ls = Object.keys(localStorage); return { kv, box: ls.filter((k) => k.includes('acct.social.')).map((k) => k.split('acct.social.')[1]), bell: ls.filter((k) => k.endsWith('notify.v1')).flatMap((k) => JSON.parse(localStorage[k]).list.map((e) => e.kind)), mark: ls.some((k) => k.endsWith('warmth.acct.left')), plans: ls.some((k) => k.endsWith('warmth.acct.link.plans')) };
 });
 await p.evaluate(async ({ me, ALT }) => {   // 平常要用很久才會有的：看過的名片、轉成文字的語音、草稿、通知、小號的資料庫
-  const put = (k, v) => localStorage.setItem('warmth.acct.social.' + k, JSON.stringify({ u: me, t: 1, v })); put('cardseen', { cards: [{ id: 'x' }] }); put('heard', { 9: '她說的話' }); put('diary.draft.x.new', '我寫到一半'); put('outbox', []);
-  WarmthNotify.friend({ key: 'room:x', room: 'x', id: 1, name: '藍瀨', text: '明天見', full: true }); WarmthNotify.timer(); await new Promise((r) => setTimeout(r, 400));
+  const put = (k, v) => localStorage.setItem('warmth.acct.social.' + k, JSON.stringify({ u: me, t: 1, v })); put('cardseen', { cards: [{ id: 'x' }] }); put('heard', { 9: '她說的話' }); put('diary.draft.x.new', '我寫到一半'); put('outbox', []); localStorage.setItem('warmth.acct.link.plans', JSON.stringify({ v: 1, u: me, t: 1, d: { rooms: [{ id: 'x', name: '藍瀨' }] }, rows: [] }));
+  WarmthNotify.timer(); await new Promise((r) => setTimeout(r, 400));
   localStorage.setItem('yw.idn', JSON.stringify({ acct: me, origin: 'main', active: 'main', list: [{ identity_id: 'main', status: 'active' }, { identity_id: ALT, status: 'active' }] }));
   await new Promise((ok) => { const r = __ywIdbRaw.open.call(indexedDB, 'warmth-social~' + ALT, 1); r.onupgradeneeded = () => { for (const s of ['blob', 'face', 'kv']) r.result.createObjectStore(s); r.transaction.objectStore('kv').put({ list: [] }, 'last:' + me + ':rooms'); }; r.onsuccess = () => { r.result.close(); ok(); }; });
 }, { me, ALT });
-const before = await whole(); assert.ok(before.kv['warmth-social'].some((k) => k.startsWith('kv last:' + me)) && before.bell.includes('friend') && before.box.includes('contacts'), JSON.stringify(before).slice(0, 600));
+const before = await until(async () => {   // 每次對過未讀，沒有未讀的聊天室會從通知裡拿掉；這一間是假的，剛好碰上就再放一次
+  await p.evaluate(async () => { WarmthNotify.friend({ key: 'room:x', room: 'x', id: 1, name: '藍瀨', text: '明天見', full: true }); await new Promise((r) => setTimeout(r, 300)); }); const w = await whole(); return w.bell.includes('friend') && w;
+}, '通知中心有好友的一則');
+assert.ok(before.kv['warmth-social'].some((k) => k.startsWith('kv last:' + me)) && before.box.includes('contacts') && before.plans, JSON.stringify({ plans: before.plans, ...before }).slice(0, 600));
 p.evaluate(() => { YowenID.logout(); }).catch(() => {}); await until(async () => /\/intro\//.test(p.url()), '回到登入頁', 45000);
 let after; await until(async () => !(after = await whole()).mark, '登入頁把剩下的刪完', 45000);
 assert.deepEqual(Object.values(after.kv).flat().filter((k) => /^kv (last|mini|room|faces|th|forge):|^(blob|face) /.test(k)), [], '資料庫'); assert.ok('warmth-social~' + ALT in after.kv);
-assert.deepEqual(after.box.filter((k) => /^(me|contacts|moments|bonds|cardseen|heard|looks|home\..*|badge)$/.test(k)), [], '小快取'); assert.ok(after.box.includes('outbox') && after.box.includes('diary.draft.x.new'), '自己寫的還在：' + after.box);
+assert.deepEqual(after.box.filter((k) => /^(me|contacts|moments|bonds|cardseen|heard|looks|home\..*|badge)$/.test(k)), [], '小快取'); assert.ok(after.box.includes('outbox') && after.box.includes('diary.draft.x.new'), '自己寫的還在：' + after.box); assert.ok(!after.plans, '好友約定與寵物的那一份');
 assert.ok(!after.bell.includes('friend') && after.bell.includes('timer'), '通知中心：' + after.bell);
 ok('登出之後不留好友的聊天、名片與通知；自己寫的還在');
 assert.deepEqual(A.errors, []); await done(); console.log('離線看聊天：通過');

@@ -10,16 +10,21 @@ const sql = (q) => execFileSync('psql', ['-qAt', '-d', process.env.DEV_DB, '-c',
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
 const a = await account('小安'), b = await account('藍瀨'), c = await account('Haru'), d = await account('路人'); for (const [x, y] of [[a, b], [a, c], [b, c]]) await befriend(x, y); for (const [x, ys] of [[a, [b, c]], [b, [a, c]], [c, [a, b]]]) await x.rpc('moment_allow', { p_on: ys.map((y) => y.me.id) });
 let n = 0; const ok = (t) => console.log('ok ' + ++n + ' ' + t), post = (u, p) => u.rpc('moment_post', { p: { key: uuid(), see: 'friends', data: {}, ...p } });
-await open(a, { seed: { 'warmth.lang': 'zh-Hant' } }); await a.nav('Moments.dc.html'); await sleep(1500); let f = a.frame('Moments.dc.html');
+await open(a, { seed: { 'warmth.lang': 'zh-Hant' } }); a.p.setDefaultTimeout(20000); await a.nav('Moments.dc.html'); await sleep(1500); let f = a.frame('Moments.dc.html');
 await f.waitForFunction(() => window.WOS?.instance?.()?.__moments?.D.S.state === 'ok', null, { timeout: 45000 });
 const top = (s, o) => f.locator('.mvx-over:not(.out) ' + s, o), go = async (k, p = {}) => { await f.evaluate(([k, p]) => WOS.instance().__moments.open(k, p), [k, p]); await top('.so-view').last().waitFor(); await sleep(900); }, back = async () => { await f.evaluate(() => WOS.handleBack()); await sleep(450); };
 const home = async () => { for (let i = 0; i < 6 && await f.evaluate(() => !!document.querySelector('.mvx-over:not(.out)')); i++) await back(); await sleep(300); }, pull = () => f.evaluate(() => WOS.instance().__moments.D.pull());
 const until = async (fn, ms = 12000) => { const end = Date.now() + ms; for (;;) { try { const r = await fn(); if (r) return r; } catch (e) { if (Date.now() > end) throw e; } if (Date.now() > end) throw new Error('等不到：' + fn); await sleep(250); } };
 
+/** 時間線的卡片捲動時會位移：停下來才按 */
+const press = async (l) => { let was = null; for (let i = 0; i < 60; i++) { const r = await l.boundingBox(); if (r && was && Math.abs(r.y - was.y) < .5) return a.p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); was = r; await sleep(200); } throw new Error('一直在動'); };
+
 // 1 投票：沒投之前伺服器不給結果
 const poll = await post(b, { type: 'poll', text: '去哪裡看日出？', data: { opts: ['海邊', '山上'] } }); await c.rpc('vote', { p_id: poll.id, p_picks: [1] });
 const before = await a.rpc('moment', { p_id: poll.id }); assert.ok(!JSON.stringify(before.data).includes(c.me.id)); assert.equal(before.data.tally ?? null, null);
-await go('moment', { id: poll.id }); await top('.mvx-poll .opt', { hasText: '海邊' }).click(); await until(async () => /50%|1 票/.test(await top('.mvx-poll').innerText())); await home(); ok('投票：投了才看得到結果');
+await go('moment', { id: poll.id }); await top('.mvx-poll .opt', { hasText: '海邊' }).click(); await until(async () => /50%|1 票/.test(await top('.mvx-poll').innerText())); await home();
+{ const mine = await post(a, { type: 'poll', text: '週末做什麼？', data: { opts: ['睡覺', '看海'] } }); await b.rpc('vote', { p_id: mine.id, p_picks: [1] }); await pull(); await f.evaluate(() => { document.querySelector('#mfeed').scrollTop = 0; }); const card = f.locator('article[data-moment]', { hasText: '週末做什麼？' }).first(); await card.evaluate((e) => e.scrollIntoView({ block: 'center' })); await sleep(1300); await press(card.locator('button.opt', { hasText: '看海' })); await top('.so-sheet').waitFor(); assert.match(await top('.so-sheet').innerText(), /藍瀨/); await home(); await f.waitForFunction(() => !document.querySelector('.mvx-over'), null, { timeout: 9000 }); }
+ok('投票：投了才看得到結果；作者在時間線上點選項看得到誰投的');
 
 // 2 問答：好友提問、作者回答、公開後別人看得到；匿名的人作者看不到
 const ask = await post(b, { type: 'ask', text: '問我', data: { anon: true } }); await go('moment', { id: ask.id }); await top('.mvx-ask .gb').click(); await top('.so-sheet textarea').fill('冬天去哪裡？'); await top('.so-sf .so-btn').click(); await until(() => b.rpc('moment', { p_id: ask.id }).then((m) => m.data.asks?.length)); await home();
@@ -50,10 +55,10 @@ await top('.so-foot .main').click(); await top('.so-sheet').getByText('發成動
 await a.ctx.setOffline(true); await go('review', { year: Y }); await top('.mr-book').waitFor(); await home(); await go('moment', { id: ask.id }); await a.ctx.setOffline(false); await sleep(400); await home(); await go('moment', { id: ask.id }); await top('.mvx-ask .gb').click(); await top('.so-sheet textarea').fill('離線寫的提問'); await a.ctx.setOffline(true); await top('.so-sf .so-btn').click(); await sleep(1800); assert.equal(await top('.so-sheet textarea').inputValue(), '離線寫的提問'); await a.ctx.setOffline(false); await home(); ok('離線：年冊讀得到、提問的字不會不見');
 
 // 8 封鎖：投票、匿名箱都打不開
-await b.rpc('block', { p_user: a.me.id }); await assert.rejects(a.rpc('vote', { p_id: poll.id, p_picks: [0] })); await assert.rejects(a.rpc('ask_send', { p: { user: b.me.id, text: '還在嗎' } })); await go('anon', { user: b.me.id }); assert.match(await top('.so-view, .so-sheet').last().innerText(), /匿名箱已關閉/); await home(); ok('封鎖後投票與投稿都不行');
+await b.rpc('block', { p_user: a.me.id }); await assert.rejects(a.rpc('vote', { p_id: poll.id, p_picks: [0] })); await assert.rejects(a.rpc('ask_send', { p: { user: b.me.id, text: '還在嗎' } })); await go('anon', { user: b.me.id }); await until(async () => /匿名箱已關閉/.test(await top('.so-view, .so-sheet').last().innerText())); await home(); ok('封鎖後投票與投稿都不行');
 
 // 9 連結投稿：不是好友也能從連結進來
-const box = await c.rpc('box', { p: { live: true, who: 'link', title: '問吧' } }); await a.nav('Social.html#anon=' + box.code); await sleep(1800); const s = a.frame('Social.html'); assert.match(await s.locator('body').innerText(), /問吧/); ok('從連結打開匿名箱');
+const box = await c.rpc('box', { p: { live: true, who: 'link', title: '問吧' } }); await a.nav('Social.html#anon=' + box.code); const s = a.frame('Social.html'); await s.getByText('問吧').first().waitFor(); ok('從連結打開匿名箱');
 
 // 10 伺服器還沒更新：入口不出現、時間線照常
 await a.ctx.route(/rpc\/warmth_link_(moment_desk|vote|box|box_of|ask_\w+|asks_\w+|joint\w*|yearbook\w*)$/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }) })); await a.p.reload(); await a.p.waitForFunction(() => window.WarmthOS && window.YowenID?.session()?.id, null, { timeout: 45000 }); await sleep(2500); await a.nav('Moments.dc.html'); await sleep(1500); f = a.frame('Moments.dc.html'); await f.waitForFunction(() => window.WOS?.instance?.()?.__moments?.D.S.state === 'ok', null, { timeout: 45000 }); await sleep(1500); assert.equal(await f.getByText('匿名箱', { exact: true }).count(), 0); assert.ok(await f.locator('#mfeed .mvx').count()); await go('review', { year: Y }); await top('.mr-book').waitFor(); await home(); ok('伺服器還沒更新：入口收起來，年冊仍在這台裝置');

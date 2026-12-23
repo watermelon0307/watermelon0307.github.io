@@ -19,8 +19,12 @@ const sheet = f.locator('.so-sheet').last(), press = (name, exact = true) => f.g
 // 1 只有一方同意：送不出去，也沒有扣款；邀請對方，對方從聊天裡的卡片同意
 await home(); await press(/整理聊天/, false); await press('開始整理'); await press('同意授權'); await f.getByText('尚有 1 位成員未同意').waitFor(); assert.equal((await model()).seen.length, 0); assert.equal(coins(A), 150);
 await press('邀請同意'); await g.locator('.aih-card').click(); await g.getByRole('switch').first().click(); await g.getByRole('button', { name: '同意授權' }).click();
-await until(async () => { const v = await B.rpc('ai_view', { p_room: room }); return JSON.stringify(v).includes('digest') && (await scope(B, room, 'digest', true)) !== undefined; }, 'B 的同意'); await scope(A, room, 'digest', true);
+await until(async () => { const v = await B.rpc('ai_view', { p_room: room }); return JSON.stringify(v).includes('digest') && (await scope(B, room, 'digest', true)) !== undefined; }, 'B 的同意');
 ok('單方同意時不送出、不扣款，對方可以從卡片同意');
+
+// 1b 我用預設（只有後續訊息）同意：先前的聊天讀不到，先說清楚、當場能改，不會走到付費那一步才失敗
+await press('開始整理'); await f.getByText('你只授權了後續訊息').waitFor(); assert.equal((await model()).seen.length, 0); await press('包含歷史訊息'); await sheet.getByText('還差').waitFor(); await sheet.getByRole('button', { name: '關閉' }).click(); await f.locator('.so-row', { hasText: 'AI 可讀取' }).getByText('含歷史訊息').waitFor();
+ok('只授權後續訊息：先說明，改成包含歷史訊息就能整理');
 
 // 2 餘額不足 → 加值；補足之後先失敗一次（退回）再成功（只扣一次）
 await press('開始整理'); await sheet.getByText('還差').waitFor(); assert.equal(await sheet.getByRole('button', { name: '加值' }).count(), 1); await sheet.getByRole('button', { name: '關閉' }).click(); rich(A, 1000);
