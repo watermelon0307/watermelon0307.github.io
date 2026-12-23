@@ -27,7 +27,7 @@ html[data-chat-style="bluefly"], html [data-cs-pv="bluefly"] {
   --cr-chip:#F1F2EE;--cr-chip-ink:#1A2FB4;--cr-quote:rgba(27,52,190,.07);--cr-field:transparent;
   --cr-send:#1B34C8;--cr-send-ink:#FFF;--cr-tick:#34429A;--cr-read:#1B34C8;--cr-dim:#F1F2EE;
   --cr-name:#34429A;--cr-name-me:#101C6E;--cr-im-their:#4C59A6;--cr-im-mine:#4C59A6;
-  --f-img:url("img/bluefly-day-p.webp");--f-r:#1B34C8;--f-r2:rgba(27,52,190,.32);--f-blk:#1B34C8;--f-q:#0A1258;--f-b:#0A1258;--f-act:#34429A;--f-panel:#F8F9F6;--f-back:rgba(241,242,238,.88);
+  --f-img:url("img/bluefly-day-p.webp");--f-r:#1B34C8;--f-r2:rgba(27,52,190,.32);--f-blk:#1B34C8;--f-q:#0A1258;--f-b:#0A1258;--f-act:#34429A;--f-panel:#F8F9F6;--f-back:rgba(241,242,238,.95);
   --f-num:linear-gradient(100deg,#1B34C8,#101C6E);--f-veil:linear-gradient(transparent 58%,#F1F2EE 88%),linear-gradient(90deg,rgba(241,242,238,.6),rgba(241,242,238,.1));
 }
 html.wk-night[data-chat-style="bluefly"], html.wk-night [data-cs-pv="bluefly"] {
@@ -48,7 +48,7 @@ html.wk-night[data-chat-style="bluefly"], html.wk-night [data-cs-pv="bluefly"] {
   --cr-chip:#000;--cr-chip-ink:#A9BBFF;--cr-quote:rgba(60,88,255,.16);--cr-field:transparent;
   --cr-send:#2740FF;--cr-tick:#93A9FF;--cr-read:#C9D4FF;--cr-dim:#000;
   --cr-name:#93A9FF;--cr-name-me:#C9D4FF;--cr-im-their:#93A9FF;--cr-im-mine:#93A9FF;
-  --f-img:url("img/bluefly-night-p.webp");--f-r:#3650FF;--f-r2:rgba(70,98,255,.45);--f-blk:#1B34FF;--f-q:#DCE4FF;--f-b:#F0F3FF;--f-act:#93A9FF;--f-panel:#040718;--f-back:rgba(0,0,0,.8);
+  --f-img:url("img/bluefly-night-p.webp");--f-r:#3650FF;--f-r2:rgba(70,98,255,.45);--f-blk:#1B34FF;--f-q:#DCE4FF;--f-b:#F0F3FF;--f-act:#93A9FF;--f-panel:#040718;--f-back:rgba(0,0,0,.92);
   --f-num:linear-gradient(100deg,#8FA6FF,#3E5AFF);--f-veil:linear-gradient(transparent 58%,#000 88%),linear-gradient(90deg,rgba(0,0,0,.8),rgba(0,0,0,.42) 55%,transparent);
 }
 
@@ -372,6 +372,7 @@ html.wos-wide[data-chat-style="bluefly"] .cr-room .cr-row:has(.cp-long){max-widt
   html[data-chat-style="bluefly"] .cr-room .cr-who-n{font-size:16px!important;letter-spacing:.06em}
   html[data-chat-style="bluefly"] .cr-room .cr-list{padding-left:18px!important;padding-right:18px!important}
   html[data-chat-style="bluefly"] .cr-room .is-today .cp-dd{font-size:72px}
+  html[data-chat-style="bluefly"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last:not(.g-first) .cp-tiny{font-size:1.4em;letter-spacing:.14em}
   html[data-chat-style="bluefly"] .cs-title{font-size:29px;letter-spacing:.14em}
   html[data-chat-style="bluefly"] .cs-nav [data-wx-tab]{font-size:12px;letter-spacing:.02em}
   html[data-chat-style="bluefly"] .cr-room .stkbtn{width:32px}
