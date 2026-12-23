@@ -53,7 +53,7 @@
 | 儲存寫入 | `localStorage setItem warmth.coins` | [os/Main.dc.html#L1639](../os/Main.dc.html#L1639)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
 | 儲存寫入 | `localStorage setItem warmth.gallery` | [os/gallery-atelier.js#L1896](../os/gallery-atelier.js#L1896)、[os/gallery.js#L84](../os/gallery.js#L84) |
 | 儲存寫入 | `localStorage setItem warmth.gallery.halls` | [os/gallery-archive.js#L77](../os/gallery-archive.js#L77)、[os/gallery.js#L55](../os/gallery.js#L55) |
-| 儲存寫入 | `localStorage setItem warmth.icons` | [os/icons.js#L570](../os/icons.js#L570)、[warmth-os.js#L1032](../warmth-os.js#L1032) |
+| 儲存寫入 | `localStorage setItem warmth.icons` | [os/icons.js#L572](../os/icons.js#L572)、[warmth-os.js#L1032](../warmth-os.js#L1032) |
 | 儲存寫入 | `localStorage setItem warmth.studio.open` | [os/Me.dc.html#L354](../os/Me.dc.html#L354)、[os/settings-hub.js#L89](../os/settings-hub.js#L89) |
 | 儲存寫入 | `sessionStorage setItem an:compose` | [os/files.mjs#L489](../os/files.mjs#L489)、[os/hop.js#L967](../os/hop.js#L967) |
 | 儲存寫入 | `sessionStorage setItem warmth.alts.open` | [os/alts-moments.js#L176](../os/alts-moments.js#L176)、[os/alts-world.js#L21](../os/alts-world.js#L21) |

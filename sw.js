@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23w-themes";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23x-seam";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -88,7 +88,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",135126,"e27d76f2950582f5d0d7ea8d3bae57b941f118b4007f3e1ac8476a2023bb4a47"],
+  ["os/bridge.js",135454,"56f87f175cc58ba720c706c1faf1c7a99236136c3140af6502dd2055a64c21a8"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -577,10 +577,10 @@ const PUBLIC_COPIES = [
   ["os/art/themes/aurora-day-w.webp",30856,"bbbaea7b35c5d1471f824d178dc8e6519f2a1e456765dd01415f30449dd3abde"],
   ["os/art/themes/aurora-night-p.webp",58416,"d845b1358c95b2636d280def0fa5a2e40480938e7d15c1ad98b62e0297788a82"],
   ["os/art/themes/aurora-night-w.webp",66036,"f9a663d994809f826c6832e8d4f7f3baf0202c62eaaf79483655d27906f31446"],
-  ["os/art/themes/berrynote-day-p.webp",66620,"82a4112d9270ecc6a809382271e1a99e9abc87b57d67fabfd680ad54015b939d"],
-  ["os/art/themes/berrynote-day-w.webp",65732,"a98e8f2a04bb4fdc858d8a0642b9a53538b49d5b9bb14acda2d82e64fdd01905"],
-  ["os/art/themes/berrynote-night-p.webp",60320,"d988a6b6d8e267fbe7cb0831454369a4f32d37740c53080e8a511a9a005831c2"],
-  ["os/art/themes/berrynote-night-w.webp",63576,"00f8dc1cd1b952cd1f36015ece52d1a759798395b81f7e2912a550db445df82c"],
+  ["os/art/themes/berrynote-day-p.webp",65234,"b6249bb27ae0f9ebabdb70da57a134d40e7ad081fff4855169b21b616eb23fc4"],
+  ["os/art/themes/berrynote-day-w.webp",65198,"c071461b94c8bbeaa5f556dd4774861a9627e7061400fea61ba2ab4d50dd4bd3"],
+  ["os/art/themes/berrynote-night-p.webp",58842,"09442c0fb890d7817865b784d96b63485478a52d29ee462f925286a61230a388"],
+  ["os/art/themes/berrynote-night-w.webp",62798,"526bcd56bfdcf623ed9567c3a1e682229dc0ee90b0d08746b54de8a76fb1e17c"],
   ["os/art/themes/celadon-day-p.webp",69240,"00f1ef4cf52c7bdc350f9673b136c27045266ae92ace2ba1d1c93e3cec2908dd"],
   ["os/art/themes/celadon-day-w.webp",69104,"f7bb094bc6dbbdfe93b014cb8516bdc8d17065bc347c95ed356cd3d8cee05e1e"],
   ["os/art/themes/celadon-night-p.webp",72910,"02e91476c0a8fe73f28a5d4b61456481f0d4bbf6db5f05cc6642ffe44f116655"],
@@ -636,7 +636,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23w-themes";
+const STARTUP_VERSION = "2026-12-23x-seam";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
