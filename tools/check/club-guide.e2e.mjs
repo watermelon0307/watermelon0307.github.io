@@ -7,6 +7,7 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['SAME_GUEST','same-guest','v1707'],
   ['VOTE_TIME','vote-time','v1704'],
   ['STATION_BOOK','station-book','v1700'],
   ['ROLE_PAIR','role-pair','v1699'],
