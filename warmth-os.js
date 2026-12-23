@@ -1006,12 +1006,13 @@
   let surfOn = [], mqT = null;
   try { mqT = window.matchMedia('(prefers-reduced-transparency: reduce)'); } catch (e) { mqT = null; }
   function surface() {
-    var o = null, de = html, out = {}, lite = false;
-    try { o = JSON.parse(localStorage.getItem('warmth.ui.surface') || 'null'); lite = localStorage.getItem('yw_fx') === 'lite'; } catch (e) { o = null; }
+    var o = null, de = html, out = {}, lite = false, low = false;
+    try { o = JSON.parse(localStorage.getItem('warmth.ui.surface') || 'null'); lite = localStorage.getItem('yw_fx') === 'lite'; low = localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { o = null; }
     if (o && o.v === 1) {
       var night = de.classList.contains('wk-night'), c = o.c && (night ? o.c.d : o.c.l), op = Number(o.op), bl = Number(o.blur), mixOk = window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, red 50%, blue)');
       if (o.acc && c) Object.keys(c).forEach(function (k) { if (/^--wk-(acc(-2|-soft|-fill|-grad|-ink)?|btn(-ink|-shadow)?)$/.test(k) && /^[#a-z0-9(),.%\s-]{4,220}$/i.test(c[k]) && !/url|var|expression/i.test(c[k])) out[k] = c[k]; });
-      if (!lite && !(mqT && mqT.matches)) {
+      if (low && (o.op != null || o.blur != null)) { out['--wk-surface'] = out['--wk-glass'] = 'var(--wk-surface-solid)'; out['--wk-glass-blur'] = 'none'; }   // 流暢優先：調過面板的人維持實色
+      else if (!lite && !(mqT && mqT.matches)) {
         var pane = function (n) { return mixOk ? 'color-mix(in srgb, var(--wk-surface-solid) ' + n + '%, transparent)' : (night ? 'rgba(44,52,66,' : 'rgba(255,255,255,') + n / 100 + ')'; };
         // 浮在內容上面的那一層（選單、提示）疊著字，背景不夠模糊時不能太透
         if (o.op != null && op >= 50 && op <= 100) { out['--wk-surface'] = pane(op); out['--wk-glass'] = pane(Math.max(op, o.blur != null && bl < 12 ? 86 : 68)); }
@@ -1046,7 +1047,7 @@
     if (booted) syncDream();
   };
   window.addEventListener("online", () => { if (PROFILE_MODES[toneKey()]) loadProfiles(); });
-  window.addEventListener("storage", (e) => { if (e.key === "warmth.ui.tone" || e.key === null) toneChanged(); if (e.key === "warmth.ui.surface" || e.key === "yw_fx" || e.key === null) surface(); });
+  window.addEventListener("storage", (e) => { if (e.key === "warmth.ui.tone" || e.key === null) toneChanged(); if (e.key === "warmth.ui.surface" || e.key === "yw_fx" || e.key === "warmth.lowpower" || e.key === null) surface(); });
   try { if (mqT) mqT.addEventListener("change", surface); } catch { /* 舊瀏覽器 */ }
   try { darkMQ && darkMQ.addEventListener("change", () => { let k = ""; try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; } if (k === "auto") toneChanged(); }); } catch { /* 舊瀏覽器 */ }
   window.addEventListener("storage", (e) => {

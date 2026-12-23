@@ -167,7 +167,7 @@
     if (!S.inf || !S.inf.ready) { byWord(q); return; }
     var seq = ++S.seq, me = S; busy(true);
     window.YWMaker.ask({ system: SYS, prompt: promptOf(q, S.b), maxTokens: 500, timeoutMs: 60000 }).then(function (r) {
-      if (S !== me || seq !== S.seq) return;
+      if (S !== me || seq !== S.seq) { var late = readAi(window.YWMaker.json(r.text), me.b, q); if (late) add({ q: q, n: late.n, b: late.b, by: 'ai' }); return; }   // 等的時候關掉了：已經花了額度，配好的留在「試過的」
       if (!done(readAi(window.YWMaker.json(r.text), S.b, q), 'ai', q)) throw new Error('AI 回的內容看不懂');
     }).catch(function (e) {
       if (S !== me || seq !== S.seq) return;
@@ -197,7 +197,7 @@
       sheet.open('<header class="bl-hd"><div><h2>氣泡實驗室</h2><p>說一句想要的樣子，先看再套用</p></div><button type="button" class="bl-x" aria-label="關閉"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>' +
         '<div class="bl-main"><div class="bl-col1"><div class="bl-pv" role="img" aria-label="假對話預覽"><div class="bl-row"><span class="bl-b">到家了嗎？</span></div><div class="bl-row"><span class="bl-b last">外面變冷了，記得加件外套。</span></div><div class="bl-row me"><span class="bl-b">剛到，手還冰冰的</span></div><div class="bl-row me"><span class="bl-b last">晚點打給你？</span></div><div class="bl-row opt"><span class="bl-b last">好，我等你。</span></div></div>' +
         '<div class="bl-under"><div class="bl-now" aria-live="polite"><b></b><span class="bl-by"></span></div><div class="bl-seg bl-gd" role="group" aria-label="預覽的背景"><button type="button" data-g="l">淺色</button><button type="button" data-g="d">深色</button><button type="button" data-g="p">照片</button></div></div><p class="bl-fix" aria-live="polite"></p></div>' +
-        '<div class="bl-col2"><p class="bl-lbl" id="bl-l">想要什麼樣子</p><div class="bl-ask"><textarea rows="1" maxlength="300" aria-labelledby="bl-l" placeholder="例如：粉色液態玻璃，圓一點"></textarea><button type="button" class="bl-go">配一個</button></div><div class="bl-ex"></div><p class="bl-msg" role="status"></p><p class="bl-cost"></p>' +
+        '<div class="bl-col2"><p class="bl-lbl" id="bl-l">想要什麼樣子</p><div class="bl-ask"><textarea rows="1" maxlength="300" aria-labelledby="bl-l" placeholder="粉色液態玻璃，圓一點"></textarea><button type="button" class="bl-go">配一個</button></div><div class="bl-ex"></div><p class="bl-msg" role="status"></p><p class="bl-cost"></p>' +
         '<div class="bl-hh"><b>試過的<span></span></b><button type="button" class="bl-clr">清空</button></div><div class="bl-list"></div><p class="bl-empty">配過的會留在這裡，隨時換回來。</p></div></div>',
         '<footer class="bl-ft"><div class="bl-seg bl-sc" role="group" aria-label="套用到"></div><div class="bl-act"><button type="button" class="bl-back">回上一版</button><button type="button" class="bl-ok">套用</button></div></footer>', '氣泡實驗室');
       if (opt.scope !== false) [['one', '只和' + opt.name], ['all', '所有聊天']].forEach(function (x) { var b = el('button', '', x[1]); b.type = 'button'; b.dataset.v = x[0]; b.onclick = function () { S.one = x[0] === 'one'; paint(); }; $('.bl-sc').append(b); });

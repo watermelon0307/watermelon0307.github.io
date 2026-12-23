@@ -21,6 +21,7 @@ html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their.
 html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-radius: var(--ob-r) var(--ob-c) var(--ob-c) var(--ob-r) !important; }
 html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine.g-first :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-top-right-radius: var(--ob-r) !important; }
 html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine.g-last :is(.xp-bub, .xp-card, .ysg, .xp-voice:not(.vk-on)) { border-bottom-right-radius: var(--ob-e) !important; }
+html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-vtx { border-radius: min(var(--ob-r), 18px) !important; }
 html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-typing .cr-tybub { border-radius: var(--ob-r) !important; }
 html body .cr-room.ob-leaf:not(#ob1):not(#ob2) .cr-list .cr-their.cr-their:not(.ts-narr) :is(.xp-bub, .xp-card, .xp-voice:not(.vk-on)) { border-radius: var(--ob-c) var(--ob-r) var(--ob-r) var(--ob-r) !important; }
 html body .cr-room.ob-leaf:not(#ob1):not(#ob2) .cr-list .cr-mine.cr-mine :is(.xp-bub, .xp-card, .xp-voice:not(.vk-on)) { border-radius: var(--ob-r) var(--ob-c) var(--ob-r) var(--ob-r) !important; }

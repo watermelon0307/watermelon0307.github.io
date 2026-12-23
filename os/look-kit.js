@@ -533,7 +533,7 @@
         const base = { dark, b0: g, tx: dark ? '#EEF1FF' : '#1E1D2A' };
         if (n.fill === 'line') { n.thInk = this.inkFor(n.thInk || base.tx, [g], 7); n.mi = this.inkFor(n.mi, [g], 4.5); }
         const s = this.bubbleSkin(n, base);
-        if (n.fill === 'glass') { const hi = 'inset 0 1px 0 rgba(255,255,255,' + (dark ? 0.3 : 0.7) + '), inset 0 0 0 1px rgba(255,255,255,' + (dark ? 0.16 : 0.42) + ')'; s.thSh = this.joinSh(hi, s.thSh); s.miSh = this.joinSh(hi, s.miSh); }
+        if (n.fill === 'glass') { const hi = 'inset 0 1px 0 rgba(255,255,255,' + (dark ? 0.3 : 0.7) + '), inset 0 0 0 1px rgba(255,255,255,' + (dark ? 0.16 : 0.42) + ')' + (dark ? '' : ', 0 0 0 .5px rgba(60,84,110,.22)'); s.thSh = this.joinSh(hi, s.thSh); s.miSh = this.joinSh(hi, s.miSh); }
         s.bBf = 'none';   // 氣泡會跟著捲動，不用 backdrop-filter（iPhone 會卡）；玻璃感靠半透明的底和亮邊
         return s;
       };
@@ -642,6 +642,22 @@
       if (L.wall && typeof L.wall === 'object') Object.keys(L.wall).forEach((w) => { if (L.wall[w] && L.wall[w].own && j((pb[w] || {}).chat) !== j((nb[w] || {}).chat)) delete L.wall[w].own; });
       if (j(L) === was) return;
       this.set(LOOK, JSON.stringify(L)); this.poke(LOOK);
+    }
+    // 換整套外觀（方案、美化碼、市場的復原）時，各位 TA 的專屬設定照現在的留著：next＝要寫進去的字串，now＝現在的
+    keepOwn(k, next, now) {
+      const parse = (t) => { try { const v = JSON.parse(t); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
+      var a = parse(next), b = parse(now) || {};
+      if (k === 'warmth.tokens' || k === 'warmth.bubbles') { var bd = b.binds || {}; if (!a) return !Object.keys(bd).length ? next : JSON.stringify(k === 'warmth.tokens' ? { tpl: 'star-glass', binds: bd } : { binds: bd }); a.binds = bd; return JSON.stringify(a); }
+      if (k === 'warmth.os.skin') { if (!a) return b.who ? JSON.stringify({ v: 1, who: b.who }) : next; if (b.who) a.who = b.who; else delete a.who; return JSON.stringify(a); }
+      if (k === 'warmth.chat.look') {
+        var others = function (p, all) { var r = {}; Object.keys((b[p] && typeof b[p] === 'object' && b[p]) || {}).forEach(function (w) { if (w !== all) r[w] = b[p][w]; }); return r; };
+        var bub = others('bub', 'all'), wall = others('wall', 'all'), deco = others('deco', 'me');
+        if (!a) { if (!Object.keys(bub).length && !Object.keys(wall).length && !Object.keys(deco).length) return next; a = {}; }
+        a.bub = Object.assign({}, a.bub, bub); if (!Object.keys(a.bub).length) delete a.bub;
+        a.wall = Object.assign({}, a.wall, wall); a.deco = Object.assign({}, a.deco, deco);
+        return JSON.stringify(a);
+      }
+      return next;
     }
     // 給 Studio 的實例：資料表共用同一份，純計算的函式照原本的名字放上去
     into(inst) {

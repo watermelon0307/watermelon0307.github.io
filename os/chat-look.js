@@ -62,7 +62,7 @@
     var st = el.sheet && el.sheet.cssRules[0] && el.sheet.cssRules[0].style;
     if (!st) return;
     st.cssText = '';
-    Object.keys(vars).forEach(function (k) { if (!/url\s*\(|[<>]/i.test(String(vars[k]))) st.setProperty('--ob-' + k, String(vars[k])); });
+    Object.keys(vars).forEach(function (k) { if (!/url\s*\(|image|src\s*\(|[<>\\"'@;{}]/i.test(String(vars[k]))) st.setProperty('--ob-' + k, String(vars[k])); });
     last = key;
   }
   function sh(v) { return !v || v === 'none' ? '0 0 #0000' : v; }

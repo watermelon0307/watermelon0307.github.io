@@ -190,13 +190,13 @@
   function snapshot(label) {
     var o = { at: Date.now(), label: label, keys: {} }, n = 0;
     SNAP_KEYS.forEach(function (k) { var v = lsGet(k); o.keys[k] = v; n += v ? v.length : 0; });
-    if (n > 1500000) return false;                       // 桌布照片太大：這次不記，免得把空間塞滿
+    if (n > 1500000) { lsDel(UNDO); return false; }                       // 桌布照片太大：這次不記，免得把空間塞滿；更早的那一份也不能留，不然「復原」會回到別的樣子
     return lsSet(UNDO, JSON.stringify(o));
   }
   function canUndo() { var o = parse(lsGet(UNDO), null); return o && o.keys ? { at: o.at, label: o.label || '' } : null; }
   function undo() {
     var o = parse(lsGet(UNDO), null); if (!o || !o.keys) return false;
-    Object.keys(o.keys).forEach(function (k) { if (SNAP_KEYS.indexOf(k) < 0) return; if (o.keys[k] == null) lsDel(k); else lsSet(k, o.keys[k]); poke(k); });
+    Object.keys(o.keys).forEach(function (k) { if (SNAP_KEYS.indexOf(k) < 0) return; var v = window.YWLook.keepOwn(k, o.keys[k], lsGet(k)); if (v == null) lsDel(k); else lsSet(k, v); poke(k); });   // 各位 TA 的專屬設定照現在的留著
     iconsChanged();
     lsDel(UNDO);
     return true;
@@ -246,7 +246,7 @@
     var c = clean(kind, content); if (!c.ok) return { ok: false, msg: c.errors.join('；') };
     var x = c.content, done = [];
     if (kind === 'app') return { ok: false, msg: 'App 要用「打開」' };
-    snapshot(opt.title || KIND_N[kind]);
+    if (!opt.noUndo) snapshot(opt.title || KIND_N[kind]);   // 美化碼有自己的「剛才的樣子」（look-slots.js）
     if (kind === 'theme') {
       var P = opt.parts || {}, on = function (k) { return P[k] !== false; };
       if (on('tokens')) { var tk = put.tokens(x.tokens, x.base); if (!tk.ok) return { ok: false, msg: tk.msg }; done.push('介面配色'); }

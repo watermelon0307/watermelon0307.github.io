@@ -4,7 +4,7 @@
  *   op／blur／acc 沒設＝照系統配色原本的；c 是這支先算好的強調色變數（淺色、深色各一組，對比不夠的已經調過），
  *   各畫面的 os/bridge.js 與外殼 warmth-os.js 只負責照著放上去，不用每一頁都載這支。
  * 蓋的變數：--wk-surface、--wk-glass、--wk-glass-blur；--wk-acc 一組、--wk-btn 一組。不動 --wk-blur（會捲動的卡片一直不模糊，iPhone 才不卡）。
- * 簡化特效（html.wk-lite）與系統的「減少透明」：透明度與模糊不套用，維持實色。 */
+ * 簡化特效（html.wk-lite）、流暢優先與系統的「減少透明」：透明度與模糊不套用，維持實色。 */
 (function () {
   'use strict';
   if (window.YWSurface) return;
@@ -48,6 +48,6 @@
   /** 強調色被調過多少（給畫面說明用） */
   function note(a) { a = hex(a); if (!a) return ''; var l = vars(a, false), d = vars(a, true), t = []; if (l['--wk-acc'] !== a) t.push('淺色畫面的字會用深一點的 ' + l['--wk-acc']); if (d['--wk-acc'] !== a) t.push('深色畫面的字會用亮一點的 ' + d['--wk-acc']); return t.length ? t.join('；') + '，才看得清楚' : ''; }
   /** 這台現在會不會畫透明與模糊 */
-  function solid() { try { return document.documentElement.classList.contains('wk-lite') || matchMedia('(prefers-reduced-transparency: reduce)').matches; } catch (e) { return false; } }
+  function solid() { try { return document.documentElement.classList.contains('wk-lite') || localStorage.getItem('warmth.lowpower') === '1' || matchMedia('(prefers-reduced-transparency: reduce)').matches; } catch (e) { return false; } }
   window.YWSurface = { get: get, set: set, clean: clean, vars: vars, note: note, solid: solid, KEY: KEY };
 })();

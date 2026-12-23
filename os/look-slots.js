@@ -54,26 +54,17 @@
     }
     return raw;
   }
-  function keepOwn(k, next, now) {
-    var a = parse(next), b = parse(now) || {};
-    if (k === 'warmth.tokens' || k === 'warmth.bubbles') { var bd = b.binds || {}; if (!a) return !Object.keys(bd).length ? next : JSON.stringify(k === 'warmth.tokens' ? { tpl: 'star-glass', binds: bd } : { binds: bd }); a.binds = bd; return JSON.stringify(a); }
-    if (k === 'warmth.os.skin') { if (!a) return b.who ? JSON.stringify({ v: 1, who: b.who }) : next; if (b.who) a.who = b.who; else delete a.who; return JSON.stringify(a); }
-    if (k === 'warmth.chat.look') {
-      var others = function (p, all) { var r = {}; Object.keys((b[p] && typeof b[p] === 'object' && b[p]) || {}).forEach(function (w) { if (w !== all) r[w] = b[p][w]; }); return r; };
-      var bub = others('bub', 'all'), wall = others('wall', 'all'), deco = others('deco', 'me');
-      if (!a) { if (!Object.keys(bub).length && !Object.keys(wall).length && !Object.keys(deco).length) return next; a = {}; }
-      a.bub = Object.assign({}, a.bub, bub); if (!Object.keys(a.bub).length) delete a.bub;
-      a.wall = Object.assign({}, a.wall, wall); a.deco = Object.assign({}, a.deco, deco);
-      return JSON.stringify(a);
-    }
-    return next;
-  }
+  function keepOwn(k, next, now) { return K().keepOwn(k, next, now); }   // 市場的「復原」也用同一份
 
   // ---------- 縮圖（一支小手機） ----------
+  // 「快速美化」給大家的顏色（代號和 os/Main.dc.html 的 BMINE／BTHEIRS 一樣），只給縮圖用
+  var QM = { grass: '#95E06C', peach: '#FF9DA6', lavender: '#B5A5FF', sea: '#7AC0FF', butter: '#FFE7A3', berry: '#E462D4', ink: '#2D3250', mint: '#8CE3CB', coral: '#FF8A6B' };
+  var QT = { white: '#FFFFFF', frost: 'rgba(255,255,255,.4)', grey: '#EDEFF5', night: '#2A2D3A', tea: '#EBD9C6', lilac: '#E6DFFF', pink: '#FFE1EA', sky: '#DDF0FF', lemon: '#FFF6C9' };
+  function quick(L) { var pk = function (p) { return Array.isArray(p) && PAINT.test(p[0]) ? p[0] : ''; }; return L ? { miBg: L.mine === 'pk' ? pk(L.pkM) : QM[L.mine] || '', thBg: L.theirs === 'pk' ? pk(L.pkT) : QT[L.theirs] || '' } : {}; }
   function firstColor(s) { var m = /#[0-9a-f]{6}\b/i.exec(String(s || '')); return m ? m[0] : ''; }
   function thumb(g) {
     var tok = parse(g('warmth.tokens')), sk = parse(g('warmth.os.skin')), wp = parse(g('warmth.wallpaper')), L = parse(g('warmth.chat.look')), sf = parse(g('warmth.ui.surface'));
-    var c = (L && L.bub && L.bub.all && L.bub.all.s && L.bub.all.s.l) || (sk && sk.chat && sk.chat.active && sk.chat) || {}, wall = String((wp && wp.bg) || (sk && sk.chat && sk.chat.wall) || '');
+    var c = (L && L.bub && L.bub.all && L.bub.all.s && L.bub.all.s.l) || (sk && sk.chat && sk.chat.active && sk.chat) || quick(L), wall = String((wp && wp.bg) || (sk && sk.chat && sk.chat.wall) || '');
     var tone = g('warmth.ui.tone') || 'mist', dark = /^(night|deep|graphite|darkroom)$/.test(tone);
     if (/^data:|^https?:/i.test(wall)) wall = '';
     return { w: wall.length > 1800 && !/^url\("?data:/.test(wall) ? firstColor(wall) : wall.slice(0, 1800), h: wp && wp.light ? '#27313D' : wall ? '#FFFFFF' : dark ? '#DDE3EB' : '#27313D', bg: dark ? '#252C38' : '#E6ECF3', tb: c.thBg || (dark ? '#3A4556' : '#FFFFFF'), mb: c.miBg || (dark ? '#5E7FA3' : '#AFC6DD'), s: dark ? 'rgba(20,26,36,.55)' : 'rgba(255,255,255,.6)', a: (sf && sf.acc) || (tok && firstColor(tok.accent)) || '#557DA6', a2: (tok && firstColor(tok.accent2)) || c.miBg && firstColor(c.miBg) || '#AFC6DD', k: (tok && firstColor(tok.text)) || (dark ? '#DDE3EB' : '#27313D') };
@@ -88,8 +79,9 @@
   }
 
   // ---------- 存、換 ----------
-  function rawHash() { return hash(KEYS().map(function (k) { return k + '=' + (get(k) || ''); }).join('\n')); }
-  function capture(name) {
+  function rawHash() { return hash(KEYS().map(function (k) { var v = get(k); return k + '=' + (v ? strip(k, v) : ''); }).join('\n')); }
+  // keep：照片存不進 IndexedDB 時（無痕模式），原樣留在格子裡，不能因為換方案就把照片弄丟
+  function capture(name, keep) {
     var out = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: String(name || '').trim().slice(0, 12) || '我的方案', at: Date.now(), k: {}, pv: thumb(get) }, imgs = {}, lost = false;
     KEYS().forEach(function (k) {
       var v = get(k); if (v == null) { out.k[k] = null; return; }
@@ -98,7 +90,7 @@
     if (/^url\("?data:/.test(out.pv.w)) { var m = /yw-img:[a-z0-9]+/.exec(out.k['warmth.wallpaper'] || ''); out.pv.w = m ? 'url("' + m[0] + '") center / cover no-repeat' : ''; }   // 縮圖的字串截斷過，直接用桌布的參照
     var ids = Object.keys(imgs);
     if (!ids.length) return Promise.resolve({ slot: out, lost: false });
-    return tx('readwrite', function (st) { ids.forEach(function (id) { st.put(imgs[id], id); }); }).catch(function () { lost = true; }).then(function () { return { slot: out, lost: lost }; });
+    return tx('readwrite', function (st) { ids.forEach(function (id) { st.put(imgs[id], id); }); }).catch(function () { if (keep) KEYS().forEach(function (k) { if (out.k[k]) out.k[k] = out.k[k].replace(REF, function (m, id) { return imgs[id] || m; }); }); else lost = true; }).then(function () { return { slot: out, lost: lost }; });
   }
   function images(slot) {
     var ids = refs(slot), out = {};
@@ -107,14 +99,17 @@
   }
   /** 換成這一格。先把現在的樣子存成 prev；回傳 { ok, msg, noPhoto } */
   function restore(slot) {
-    return Promise.all([images(slot), capture('剛才的樣子')]).then(function (r) {
+    return Promise.all([images(slot), capture('剛才的樣子', true)]).then(function (r) {
       var im = r[0], prev = r[1].slot, miss = false, st = load(), jobs = [], before = {};
-      if (r[1].lost) { prev.noPhoto = true; }
       KEYS().forEach(function (k) {
         if (!Object.prototype.hasOwnProperty.call(slot.k, k)) return;   // 存的時候還沒有這個設定：不動
         var v = slot.k[k], gone = false;
         if (v != null) v = String(v).replace(REF, function (m, id) { if (im[id]) return im[id]; gone = true; return BLANK; });
-        if (gone) { miss = true; if (k === 'warmth.wallpaper' || k === WALLIMG) return; }   // 照片不在這台：桌布維持現在的
+        if (gone) {   // 照片不在這台：桌布維持現在的；聊天背景用那套主題的底色
+          miss = true; if (k === 'warmth.wallpaper' || k === WALLIMG) return;
+          var sk = k === 'warmth.os.skin' && parse(v), tk = parse(slot.k['warmth.tokens']);
+          if (sk && sk.chat && String(sk.chat.wall).indexOf(BLANK) >= 0) { sk.chat.wall = tk && firstColor(tk.bg) || (sk.chat.dark ? '#141A2E' : '#F1F3F7'); v = JSON.stringify(sk); }
+        }
         jobs.push([k, keepOwn(k, v, get(k))]);
       });
       jobs.forEach(function (j) { before[j[0]] = get(j[0]); });
@@ -143,16 +138,34 @@
   function b64(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64(s) { return decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))); }
   function sum(s) { return hash(s, 0x574c31).slice(0, 6); }
+  var PAINT = /^(#[0-9a-f]{6}|rgba?\([\d., ]{5,30}\)|linear-gradient\(\d{1,3}deg(, ?#[0-9a-f]{6}){2,3}\))$/i, ID = /^[a-z0-9_]{1,24}$/;
+  // 「快速美化」給大家的形狀、顏色、背景：只收代號與色碼。字級、頭像裝飾是自己的，不放
+  function quickOut(L) {
+    L = L || {}; var o = {}, w = (L.wall && L.wall.all) || {}, id = function (v) { return typeof v === 'string' && ID.test(v); }, pair = function (p) { return Array.isArray(p) && p.length === 2 && PAINT.test(p[0]) && PAINT.test(p[1]); };
+    ['shape', 'mine', 'theirs', 'theme', 'pk', 'avs'].forEach(function (k) { if (id(L[k])) o[k] = L[k]; });
+    if (pair(L.pkM)) o.pkM = L.pkM.slice(); else if (o.mine === 'pk') delete o.mine;
+    if (pair(L.pkT)) o.pkT = L.pkT.slice(); else if (o.theirs === 'pk') delete o.theirs;
+    if (w.k !== 'custom') { var n = function (v, m) { v = Math.round(+v); return v > 0 ? Math.min(m, v) : 0; }; o.wall = { k: id(w.k) ? w.k : 'theme', blur: n(w.blur, 20), dim: n(w.dim, 80) }; if (o.wall.k === 'lib' && typeof w.id === 'string' && /^[\w-]{1,40}$/.test(w.id)) o.wall.id = w.id; }
+    return o;
+  }
+  // 放進聊天室的外觀：給大家的整組換掉（沒帶背景＝對方用的是照片，維持自己的），各位 TA 的和字級、頭像裝飾不動
+  function quickIn(L, q) {
+    L = Object.assign({ fs: 'm', deco: { me: { d: 'none', f: 'none' } }, meShow: true }, L);
+    ['shape', 'mine', 'theirs', 'theme', 'pk', 'avs', 'pkM', 'pkT'].forEach(function (k) { delete L[k]; });
+    Object.assign(L, { shape: 'soft', mine: 'theme', theirs: 'theme', theme: 'mist' }, q); L.wall = Object.assign({}, (parse(get('warmth.chat.look')) || {}).wall); if (q.wall) L.wall.all = q.wall; L.tv = 2;
+    return L;
+  }
   function encode() {
-    var cur = M().currentTheme(), c = M().clean('theme', cur), tok = parse(get('warmth.tokens')) || {}, L = parse(get('warmth.chat.look')) || {}, wp = parse(get('warmth.wallpaper')), notes = [];
+    var cur = M().currentTheme(), c = M().clean('theme', cur), tok = parse(get('warmth.tokens')) || {}, L = parse(get('warmth.chat.look')) || {}, wp = parse(get('warmth.wallpaper')), sk = parse(get('warmth.os.skin')), notes = [];
     if (!c.ok) return { ok: false, msg: '現在的外觀有讀不懂的地方：' + c.errors.join('；') };
     var o = { v: 1, t: c.content, x: {} }; if (!get('warmth.tokens') && !get('warmth.theme')) o.n = 1;   // 沒在工作室套過主題：對方也回到原本的介面
     ['chat', 'chatFont', 'bubble', 'player', 'wBlur'].forEach(function (k) { if (tok[k] !== undefined) o.x[k] = tok[k]; });
     if (L.bub && L.bub.all && L.bub.all.b && !L.bub.all.off) o.b = { b: L.bub.all.b, n: L.bub.all.n };
+    if (!(sk && sk.chat && sk.chat.active)) o.q = quickOut(L);   // 聊天室用的是「快速美化」給大家的樣子
     var lay = window.YWPreferences && window.YWPreferences.chat.layout(); if (lay && lay !== 'warmth') o.l = lay;
     var tone = get('warmth.ui.tone'); if (tone && tone !== 'mist') o.o = tone;
     var sf = parse(get('warmth.ui.surface')); if (sf) o.s = sf;
-    if (wp && /^studio:/.test(String(wp.id || ''))) { if (/url\(/i.test(String(wp.bg))) notes.push('photo'); else o.w = 1; } else if (wp && /url\(/i.test(String(wp.bg || ''))) notes.push('photo');
+    if (wp && /^studio:/.test(String(wp.id || ''))) { if (/url\(/i.test(String(wp.bg))) notes.push('photo'); else o.w = 1; } else if (wp && /url\(/i.test(String(wp.bg || '')) && !/^dream:/.test(String(wp.id || ''))) notes.push('photo');   // dream:＝系統預設的夜景，對方換成夜就會有
     if (L.wall && L.wall.all && L.wall.all.k === 'custom') notes.push('photo');
     var body = b64(JSON.stringify(o)), code = 'WL1:' + sum(body) + ':' + body;
     if (code.length > CODE_MAX) return { ok: false, msg: '內容太長了，做不成美化碼' };
@@ -179,6 +192,7 @@
     var ok = K().sanitize(tk).tok; delete ok.binds; delete ok.saved; if (!x.player) delete ok.player;   // 沒帶的沿用使用者原本的（look-kit 的 apply 會補）
     var r = { ok: true, theme: c.content, tok: ok, wall: o.w === 1, bub: null, layout: '', tone: '', surface: null };
     r.none = o.n === 1;
+    if (o.q && typeof o.q === 'object' && !Array.isArray(o.q)) r.quick = quickOut(Object.assign({}, o.q, { wall: o.q.wall && typeof o.q.wall === 'object' ? { all: o.q.wall } : { all: { k: 'custom' } } }));
     if (o.b && o.b.b && typeof o.b.b === 'object') { var cb = K().chatBub(o.b.b); r.bub = { b: cb.b, s: cb.s, n: String(o.b.n || '').replace(/[<>]/g, '').slice(0, 14) }; }
     if (typeof o.l === 'string' && /^[a-z]{2,16}$/.test(o.l)) r.layout = o.l;
     r.tone = typeof o.o === 'string' && /^[a-z0-9]{2,12}$/.test(o.o) ? o.o : c.content.tone || 'mist';
@@ -186,28 +200,36 @@
     return r;
   }
   function describe(d) {
-    var out = d.none ? ['介面回到系統配色原本的樣子'] : ['介面配色與字體', '聊天室與氣泡'], t = d.theme;
+    var out = d.none ? ['介面回到系統配色原本的樣子'] : ['介面配色與字體'], t = d.theme; if (!d.none || d.quick || d.bub) out.push('聊天室與氣泡');
     if (d.wall || t.wallpaper) out.push('主畫面桌布'); if (t.icons) out.push('圖示'); if (t.statusbar) out.push('狀態欄'); if (d.tok.player && !d.none) out.push('播放器');
     if (d.surface && (d.surface.op != null || d.surface.blur != null || d.surface.acc)) out.push('面板與強調色');
     return out;
   }
   function preview(d) {
     var r = K().skinOf(d.tok, {}), wp = d.theme.wallpaper ? { bg: M().wallCss(d.theme.wallpaper), light: d.theme.wallpaper.light } : d.wall ? K().wallpaperOf(d.tok, r.T) : null;
-    var fake = { 'warmth.tokens': d.none ? null : JSON.stringify(d.tok), 'warmth.os.skin': d.none ? null : JSON.stringify(r.skin), 'warmth.wallpaper': wp ? JSON.stringify(wp) : get('warmth.wallpaper'), 'warmth.chat.look': d.bub ? JSON.stringify({ bub: { all: d.bub } }) : null, 'warmth.ui.tone': d.tone, 'warmth.ui.surface': d.surface ? JSON.stringify(d.surface) : null };
+    if (d.quick) r.skin.chat.active = false;
+    var fake = { 'warmth.tokens': d.none ? null : JSON.stringify(d.tok), 'warmth.os.skin': d.none ? null : JSON.stringify(r.skin), 'warmth.wallpaper': wp ? JSON.stringify(wp) : get('warmth.wallpaper'), 'warmth.chat.look': d.bub || d.quick ? JSON.stringify(Object.assign({}, d.quick, d.bub ? { bub: { all: d.bub } } : {})) : null, 'warmth.ui.tone': d.tone, 'warmth.ui.surface': d.surface ? JSON.stringify(d.surface) : null };
     var pv = thumb(function (k) { return fake[k] || null; }), cw = parse(fake['warmth.wallpaper']); pv.w = String((cw && cw.bg) || ''); return pv;
   }
-  /** 套用讀好的美化碼；先存「剛才的樣子」 */
+  /** 套用讀好的美化碼；先存「剛才的樣子」。中途有一項存不進去就整份退回 */
   function applyCode(d) {
-    return capture('剛才的樣子').then(function (r) {
-      var o = load(); o.prev = r.slot; o.cur = null;
+    return capture('剛才的樣子', true).then(function (r) {
+      var o = load(), ks = KEYS(), before = {}, full = '裝置空間不夠，沒有換，還是原本的樣子', own = 'warmth.chat.look';
+      ks.forEach(function (k) { before[k] = get(k); });
+      o.prev = r.slot; o.cur = null;
       if (!save(o)) return { ok: false, msg: '裝置空間不夠，沒辦法先存下現在的樣子，所以沒有換' };
-      if (d.none) ['warmth.theme', 'warmth.tokens', 'warmth.os.skin', 'warmth.player', 'warmth.bubbles'].forEach(function (k) { set(k, keepOwn(k, null, get(k))); poke(k); });
-      else { var a = K().apply(d.tok, { wallpaper: d.wall && !d.theme.wallpaper }); if (!a.ok) return a; }
-      var b = M().apply('theme', d.theme, { title: '美化碼', parts: { tokens: false, tone: false } }); if (!b.ok) return b;
-      set('warmth.ui.tone', d.tone === 'mist' ? null : d.tone); poke('warmth.ui.tone');
-      if (window.YWPreferences) { window.YWPreferences.chat.setLayout(d.layout || (d.theme.bubble && d.theme.bubble.style) || 'warmth'); poke('warmth.chat.look.style'); }
-      if (d.bub) { var L = parse(get('warmth.chat.look')) || {}; L.bub = Object.assign({}, L.bub, { all: d.bub }); set('warmth.chat.look', JSON.stringify(L)); poke('warmth.chat.look'); }
-      set('warmth.ui.surface', d.surface ? JSON.stringify(d.surface) : null); poke('warmth.ui.surface');
+      var fail = function (msg) { ks.forEach(function (k) { if (get(k) !== before[k]) { set(k, before[k]); poke(k); } }); M().iconsChanged(); return { ok: false, msg: msg || full }; };
+      if (d.none) { if (!['warmth.theme', 'warmth.tokens', 'warmth.os.skin', 'warmth.player', 'warmth.bubbles'].every(function (k) { return set(k, keepOwn(k, null, get(k))); })) return fail(); }
+      else { var a = K().apply(d.tok, { wallpaper: d.wall && !d.theme.wallpaper }); if (!a.ok) return fail(a.msg); }
+      var b = M().apply('theme', d.theme, { title: '美化碼', parts: { tokens: false, tone: false }, noUndo: true }); if (!b.ok) return fail(b.msg);
+      var L = parse(get(own)) || {}, sk = parse(get('warmth.os.skin')), ok = set('warmth.ui.tone', d.tone === 'mist' ? null : d.tone);
+      if (d.quick) { L = quickIn(L, d.quick); if (sk && sk.chat && sk.chat.active) { sk.chat.active = false; ok = set('warmth.os.skin', JSON.stringify(sk)) && ok; } }
+      if (d.bub) L.bub = Object.assign({}, L.bub, { all: d.bub }); else if (L.bub) { delete L.bub.all; if (!Object.keys(L.bub).length) delete L.bub; }
+      if (d.quick || d.bub || get(own)) ok = set(own, JSON.stringify(L)) && ok;
+      if (window.YWPreferences) ok = window.YWPreferences.chat.setLayout(d.layout || (d.theme.bubble && d.theme.bubble.style) || 'warmth') && ok;
+      ok = set('warmth.ui.surface', d.surface ? JSON.stringify(d.surface) : null) && ok;
+      if (!ok) return fail();
+      ks.forEach(function (k) { if (get(k) !== before[k]) poke(k); });
       sweep();
       return { ok: true };
     });
@@ -224,7 +246,7 @@
       busy = false; if (host) host.removeAttribute('aria-busy');
       if (!r.ok) { toast(r.msg || '沒有換成，再試一次'); draw(); return false; }
       if (opt.changed) opt.changed();
-      toast(r.noPhoto ? '換好了；那張照片桌布不在這台裝置，桌布維持現在的' : r.lost ? '存好了，但照片桌布存不進這台裝置，方案裡沒有那張照片' : okMsg); draw(); return true;
+      toast(r.noPhoto ? '換好了；那張照片不在這台裝置，桌布維持現在的' : r.lost ? '存好了，但照片桌布存不進這台裝置，方案裡沒有那張照片' : okMsg); draw(); return true;
     }, function () { busy = false; if (host) host.removeAttribute('aria-busy'); toast('沒有成功，再試一次'); draw(); return false; });
   }
   function css() {
@@ -275,7 +297,7 @@
     if (!host || !host.isConnected) return;
     var o = load(), h = o.cur ? rawHash() : '', box = document.createDocumentFragment();
     var t = el('div', 'ls-t', '整套方案'); t.append(el('span', '', o.list.length + '/' + MAX)); box.append(t, el('p', 'ls-d', '桌布、配色、字體、圖示和聊天氣泡一起存，點一下就換。各位 TA 的專屬設定不會動到。'));
-    if (o.prev) { var p = el('div', 'ls-prev'), s = el('span', '', '剛才的樣子'), b = el('button', '', '換回去'); s.append(el('small', '', when(o.prev.at) + (o.prev.noPhoto ? ' · 沒有照片桌布' : ''))); b.onclick = function () { run(back(), '換回剛才的樣子了'); }; p.append(s, b); box.append(p); }
+    if (o.prev) { var p = el('div', 'ls-prev'), s = el('span', '', '剛才的樣子'), b = el('button', '', '換回去'); s.append(el('small', '', when(o.prev.at) + '')); b.onclick = function () { run(back(), '換回剛才的樣子了'); }; p.append(s, b); box.append(p); }
     var g = el('div', 'ls-grid');
     if (o.list.length < MAX) {
       var c0 = el('div', 'ls-c'), ad = el('button', 'ls-add'); ad.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'; ad.append(el('span', '', '存下現在的樣子'));

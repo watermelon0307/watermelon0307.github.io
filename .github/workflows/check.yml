@@ -149,6 +149,7 @@ jobs:
           node tools/check/chat-styles.test.mjs
           node tools/look-test/look.test.mjs
           node tools/look-test/look.e2e.mjs
+          node tools/look-test/look-safe.e2e.mjs
           for test in shared-ui preferences character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node --check os/app-switcher.js
           node --check os/notify-center.js

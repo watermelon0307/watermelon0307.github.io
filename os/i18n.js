@@ -623,7 +623,7 @@
     'sf.blur': { 'zh-Hant': "背景模糊", 'zh-Hans': "背景模糊", ja: "背景のぼかし", ko: "배경 흐림", en: "Background blur" },
     'sf.auto': { 'zh-Hant': "照系統配色", 'zh-Hans': "照系统配色", ja: "システムカラーに合わせる", ko: "시스템 색상대로", en: "Match system colors" },
     'sf.reset': { 'zh-Hant': "回到原本", 'zh-Hans': "回到原本", ja: "元に戻す", ko: "원래대로", en: "Reset" },
-    'sf.solid': { 'zh-Hant': "你開了「簡化特效」或系統的「減少透明度」，面板會維持實色，這兩個設定先不生效。", 'zh-Hans': "你开了「简化特效」或系统的「降低透明度」，面板会保持实色，这两个设置先不生效。", ja: "「エフェクトを減らす」または端末の「透明度を下げる」がオンのため、パネルは不透明のままです。", ko: "효과 줄이기 또는 시스템의 투명도 줄이기가 켜져 있어 패널이 불투명하게 유지돼요.", en: "Reduced effects or the system Reduce Transparency setting is on, so panels stay solid." },
+    'sf.solid': { 'zh-Hant': "「流暢優先」、「簡化特效」或系統的「減少透明度」開著，面板會維持實色，這兩個設定先不生效。", 'zh-Hans': "「流畅优先」、「简化特效」或系统的「降低透明度」开着，面板会保持实色，这两个设置先不生效。", ja: "「なめらか優先」「エフェクトを減らす」または端末の「透明度を下げる」がオンのため、パネルは不透明のままです。", ko: "부드러움 우선, 효과 줄이기 또는 시스템의 투명도 줄이기가 켜져 있어 패널이 불투명하게 유지돼요.", en: "Smoothness first, reduced effects or the system Reduce Transparency setting is on, so panels stay solid." },
     'sf.acc': { 'zh-Hant': "強調色用到全部畫面", 'zh-Hans': "强调色用到全部画面", ja: "アクセントカラーを全画面で使う", ko: "강조색을 모든 화면에 사용", en: "Use accent color everywhere" },
     'sf.acc.d': { 'zh-Hant': "按鈕、開關、選中的地方換成上面選的顏色，太淺或太深會自動調到看得清楚", 'zh-Hans': "按钮、开关、选中的地方换成上面选的颜色，太浅或太深会自动调到看得清楚", ja: "ボタン、スイッチ、選択中の色を上で選んだ色に。見えにくいときは自動で濃さを調整します", ko: "버튼, 스위치, 선택된 부분을 위에서 고른 색으로 바꿔요. 잘 안 보이면 자동으로 조절해요", en: "Buttons, switches and selections use the color above. Shades that are hard to read are adjusted automatically" },
     'sf.acc.on': { 'zh-Hant': "按鈕、開關、選中的地方都用你選的顏色", 'zh-Hans': "按钮、开关、选中的地方都用你选的颜色", ja: "ボタン、スイッチ、選択中の色に使っています", ko: "버튼, 스위치, 선택된 부분에 사용 중이에요", en: "Used for buttons, switches and selections" },

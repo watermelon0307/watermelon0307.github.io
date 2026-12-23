@@ -2236,6 +2236,7 @@
           } catch (er) {}
           try { top.indexedDB.deleteDatabase('anima'); } catch (er) {}
           try { top.indexedDB.deleteDatabase('warmth-chat-video'); } catch (er) {}   // 聊天裡傳過的影片本體（chat-pics.js）
+          try { top.indexedDB.deleteDatabase('warmth-look-slots'); } catch (er) {}   // 外觀方案裡的照片（look-slots.js）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
@@ -2522,7 +2523,7 @@
     window.addEventListener('storage', function (e) {
       if (e.key !== 'warmth.chat.look' && !(e.key && e.key.indexOf('warmth.chat.wallimg.') === 0)) return;
       if (e.key.indexOf('warmth.chat.wallimg.') === 0 && !e.newValue && inst.imgs) delete inst.imgs['w_' + e.key.slice(20)];
-      try { inst.setState({ look: inst.lookLoad() }); } catch (x) { /* 略過 */ }
+      try { var L = inst.lookLoad(), p = { look: L }; if (e.key === 'warmth.chat.look' && inst.THEMES && inst.THEMES[L.theme]) p.theme = L.theme; inst.setState(p); } catch (x) { /* 略過 */ }   // 換方案時底色主題也要跟著換
     });
   });
 
@@ -3118,6 +3119,7 @@
       if (active && active.conv === convOf[key] && active.status) return active.status;
       return convOf[key] && olderFailed[key] === convOf[key] ? 'older' : '';
     };
+    inst.__threadLoaded = function (key) { var a = threadRound[key]; return !!(a && a.conv === convOf[key] && a.done); };   // 紀錄真的讀完了：空的才是「還沒說過話」
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
@@ -3179,7 +3181,9 @@
       }).then(function () {
         clearTimeout(indicator);
         read.finish();
+        token.done = true;
         status('');
+        if (threadRound[key] === token && inst.state.who === key && inst.state.view === 'chat' && !(inst.state.threads[key] || []).length) inst.setState({});
       },function (error) {
         clearTimeout(indicator);
         read.finish();

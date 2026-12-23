@@ -33,7 +33,7 @@
 .ls { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center; font-family: var(--wk-sans, system-ui, sans-serif); color: var(--wk-ink); }
 .ls[hidden] { display: none; }
 .ls-dim { position: absolute; inset: 0; background: var(--wk-scrim); animation: ls-fade .22s both; }
-.ls-sheet { position: relative; width: 100%; max-width: 520px; max-height: min(90vh, 90dvh); overflow-y: auto; border-radius: 26px 26px 0 0; background: var(--wk-bg0); outline: 0; padding: 20px 20px calc(18px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; animation: ls-up .34s var(--wk-ease-sheet, cubic-bezier(.32, .72, 0, 1)) both; }
+.ls-sheet { position: relative; width: 100%; max-width: 520px; max-height: min(90vh, 90dvh); overflow-y: auto; border-radius: 26px 26px 0 0; background: var(--wk-bg0); outline: 0; padding: 20px 20px calc(26px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; animation: ls-up .34s var(--wk-ease-sheet, cubic-bezier(.32, .72, 0, 1)) both; }
 .ls.out .ls-dim { opacity: 0; animation: none; transition: opacity .18s; }
 .ls.out .ls-sheet { transform: translateY(100%); animation: none; transition: transform .2s ease-in; }
 @keyframes ls-fade { from { opacity: 0; } }

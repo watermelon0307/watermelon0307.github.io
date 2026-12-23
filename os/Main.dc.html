@@ -219,8 +219,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .skwho i{width:24px;height:24px;flex:none;border-radius:12px;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center}
 .skft{display:flex;gap:10px;margin-top:18px}.skft button{height:48px;border-radius:24px;font-size:14.5px;font-weight:800}.skft .gbtn{flex:1}.skft .pbtn{flex:2}
 .wlcs{display:flex;gap:6px;overflow-x:auto;margin:0 -18px;padding:2px 18px 10px}
-.wlcs button{flex:none;height:30px;padding:0 12px;border-radius:15px;font-size:12px;font-weight:800;background:var(--c-fill, rgba(255,255,255,.07));color:var(--c-ink-2, #AEBCDC);box-shadow:inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12));transition:background .2s,color .2s}
-.wlcs button[aria-selected="true"]{background:linear-gradient(135deg,rgba(255,159,186,.4),rgba(157,140,255,.4));color:#fff}
+.wlcs button{flex:none;height:40px;padding:0 14px;border-radius:20px;font-size:12px;font-weight:800;background:var(--c-fill, rgba(255,255,255,.07));color:var(--c-ink-2, #AEBCDC);box-shadow:inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12));transition:background .2s,color .2s}
+.wlcs button[aria-selected="true"]{background:linear-gradient(135deg,rgba(255,159,186,.4),rgba(157,140,255,.4));color:var(--c-ink, #fff)}
 .wlg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .wlt{aspect-ratio:108/234;border-radius:12px;background:#1a2040 url("assets/091567c1466a5ee1e974.jpg") 0 0/1000% 900% no-repeat;transition:box-shadow .25s,transform .2s}
 :where(html:not(.wos-press)) .wlt:active{transform:scale(.96)}
@@ -1923,14 +1923,14 @@ class Component extends DCLogic {
     o.wall = Object.assign({}, def.wall, o.wall && typeof o.wall === 'object' ? o.wall : {});
     o.deco = Object.assign({}, def.deco, o.deco && typeof o.deco === 'object' ? o.deco : {});
     if (!o.tv && o.theme === 'night' && !o.pk && o.mine === 'theme' && o.theirs === 'theme' && Object.keys(o.wall).length <= 1 && (!o.wall.all || o.wall.all.k === 'theme')) o.theme = 'mist';
-    const okPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string' && x.length < 200);
+    const okPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string' && x.length < 200 && !/url|image|src\s*\(|["'\\<>;{}]/i.test(x));
     if (!okPair(o.pkM)) { delete o.pkM; if (o.mine === 'pk') o.mine = 'theme'; } if (!okPair(o.pkT)) { delete o.pkT; if (o.theirs === 'pk') o.theirs = 'theme'; }
     if (['circle', 'round', 'square'].indexOf(o.avs) < 0) o.avs = 'circle'; if (o.pk && !this.CTH.some((x) => x[0] === o.pk)) delete o.pk;
     Array.from(new Set(['all'].concat(Object.keys(o.wall)))).forEach((k) => { try { const v = window.localStorage.getItem('warmth.chat.wallimg.' + k); if (v) this.imgs['w_' + k] = v; } catch (x) {} });
     try { const v = window.localStorage.getItem('warmth.chat.meav'); if (v) this.imgs.meav = v; } catch (x) {}
     return o;
   }
-  lookSave(o) { o.tv = 2; try { window.localStorage.setItem('warmth.chat.look', JSON.stringify(o)); } catch (x) {} }
+  lookSave(o) { o.tv = 2; try { window.localStorage.setItem('warmth.chat.look', JSON.stringify(o)); } catch (x) { setTimeout(() => this.flash('沒存成功，手機的儲存空間可能滿了'), 0); } }
   lookSet(fn, opt) { void opt; this.setState((st) => { const o = fn(JSON.parse(JSON.stringify(st.look))); this.lookSave(o); return { look: o }; }); }
   lookReset() {   // 其他人專屬的氣泡與背景不動，只還原大家共用的和這一位的
     const th = this.state.theme, who = this.state.who; this.oneClear(who, 'bub'); this.oneClear(who, 'wall');
@@ -1976,10 +1976,11 @@ class Component extends DCLogic {
   }
   labApply(rec, one) {
     const who = one ? this.state.who : 'all';
-    if (one) this.oneClear(who, 'bub');
     this.lookSet((o) => { o.bub = o.bub || {}; o.bub[who] = rec; return o; }, { one: true });
     this.setState({ bkScope: one ? 'one' : 'all' });
     let ok = false; try { ok = JSON.stringify(JSON.parse(window.localStorage.getItem('warmth.chat.look')).bub[who]) === JSON.stringify(rec); } catch (x) {}
+    if (!ok) { this.setState({ look: this.lookLoad() }); return false; }   // 沒存成：畫面也回到原本的
+    if (one) this.oneClear(who, 'bub');
     return ok;
   }
   /** 換「所有聊天」的背景：在這裡替別人選的專屬背景留著，這一位跟著換 */
@@ -2723,7 +2724,7 @@ class Component extends DCLogic {
       cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: window.YWCharacterTheme?.className(this.__live?.charOf?.[s.who]?.id) || '' },
       fm: { on: false, label: '', to: '', aria: '', go: () => {} },
       t, npc: { name, mark: ch.mark, bg: ch.av[np.av % 4], ink: ch.ink, ringB: ch.ringB, deco: ch.deco, decoC: ch.decoC, dot: ch.dot, sig: ch.sigs[np.sig], line: s.typing === who ? '輸入中…' : (lbOn ? '和你一起聽〈' + lsong.t + '〉' : ch.status + ' · ' + ch.sigs[np.sig]), lineC: s.typing === who || lbOn ? 'var(--c-ok, #7FE3BD)' : t.muted },
-      hello: { on: !!window.WarmthTone && Array.isArray(s.threads[who]) && !list.length && s.typing !== who, t: window.WarmthTone ? window.WarmthTone.text('chat', { n: name }) : '', s: window.WarmthTone ? window.WarmthTone.text('chat.sub') : '' },
+      hello: { on: !!window.WarmthTone && Array.isArray(s.threads[who]) && !list.length && (!this.__threadLoaded || this.__threadLoaded(who)) && s.typing !== who, t: window.WarmthTone ? window.WarmthTone.text('chat', { n: name }) : '', s: window.WarmthTone ? window.WarmthTone.text('chat.sub') : '' },
       msgs, typing: s.typing === who, draft: s.draft, ph: '傳訊息給 ' + name + '…',
       clearReply: () => this.setState({ replyTo: null }),
       hasReply: !!s.replyTo, replyWho: s.replyTo ? s.replyTo.who : '', replyText: s.replyTo ? s.replyTo.text : '',

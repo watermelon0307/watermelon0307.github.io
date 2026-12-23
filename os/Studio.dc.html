@@ -1182,7 +1182,7 @@ class Component extends DCLogic {
     const o = this.state.sf || {}, X = window.YWSurface, L = (k, z) => this.tr(k, z), a = this.state.tok.accent, auto = L('sf.auto', '照系統配色');
     return { title: L('sf.title', '全站面板'), sub: L('sf.sub', '所有畫面一起換，拉了就生效，不用按套用'), any: o.op != null || o.blur != null || !!o.acc, resetT: L('sf.reset', '回到原本'), reset: () => this.surfSet({ op: null, blur: null, acc: null }),
       sl: this.sliders([{ k: 'op', n: L('sf.op', '面板不透明度'), min: 50, max: 100, v: o.op != null ? o.op : 72, txt: o.op != null ? o.op + '%' : auto }, { k: 'blur', n: L('sf.blur', '背景模糊'), min: 0, max: 36, v: o.blur != null ? o.blur : 22, txt: o.blur != null ? o.blur + ' px' : auto }], (k, v) => this.surfSet({ [k]: v })),
-      solid: !!(X && X.solid()), solidT: L('sf.solid', '你開了「簡化特效」或系統的「減少透明度」，面板會維持實色，這兩個設定先不生效。'),
+      solid: !!(X && X.solid()), solidT: L('sf.solid', '「流暢優先」、「簡化特效」或系統的「減少透明度」開著，面板會維持實色，這兩個設定先不生效。'),
       sw: this.switches([{ n: L('sf.acc', '強調色用到全部畫面'), d: o.acc ? (X && X.note(a)) || L('sf.acc.on', '按鈕、開關、選中的地方都用你選的顏色') : L('sf.acc.d', '按鈕、開關、選中的地方換成上面選的顏色，太淺或太深會自動調到看得清楚'), on: !!o.acc, tog: () => this.surfSet({ acc: this.state.sf && this.state.sf.acc ? null : this.state.tok.accent }) }]) };
   }
   pickVals() {
@@ -1416,7 +1416,7 @@ class Component extends DCLogic {
 
   // ---------- colour ----------
   lvl(r) { return r >= 7 ? 'AAA' : r >= 4.5 ? 'AA' : r >= 3 ? '大字可' : '偏低'; }
-  lvlC(r) { return r >= 4.5 ? '#5FE0B0' : r >= 3 ? '#FFC98A' : '#FF7D93'; }
+  lvlC(r) { const n = document.documentElement.classList.contains('wk-night'); return r >= 4.5 ? (n ? '#5FE0B0' : '#2F6F57') : r >= 3 ? (n ? '#FFC98A' : '#8A5A14') : (n ? '#FF7D93' : '#B14742'); }
 
   // ---------- model ----------
   diffCount(tok) {
