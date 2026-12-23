@@ -21,6 +21,8 @@ for (const x of items) {
   const d = C.shapes[x.id].split(' '); assert.deepEqual(d.slice(1), J(x.tails).filter((t) => t !== 'none'), x.id + ' 可以配的尾巴'); assert.equal(/ob-sk/.test(X.cls(x.id)), d[0] === '1', x.id);
 }
 assert.ok(!/backdrop-filter\s*:|[^-]filter\s*:|@keyframes|url\((?!"data:image\/svg)/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), '不用濾鏡、動畫與外部圖');
+// --s-c／--s-tc／--s-dc／--s-rc／--s-kc 是每一則訊息才算得出來的顏色，寫在最外層那條規則裡會整個失效（畫不出來也不報錯）
+for (const m of css.matchAll(/^\.ob-s-[a-z]+ \{.*$/gm)) assert.ok(!/var\(--s-(?:c|tc|dc|rc|kc)\)/.test(m[0]), '顏色要放在訊息那一層：' + m[0].slice(0, 30));
 ok(ids.length + ' 種造型：清單、資料、聊天室、樣式四處一致');
 
 const olds = ['follow', 'cream', 'lime', 'navy', 'clear', 'sticky', 'outline', 'peach', 'inkb', 'cotton', 'knit', 'dawn'], P = (id) => K.BUBBLES.find((p) => p.id === id);
