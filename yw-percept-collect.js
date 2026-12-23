@@ -161,6 +161,17 @@
       });
     },
     sync: function () { kick(); },
+    /* 「連藍牙裝置」（os/bluetooth.js）：用到才載。感知頁打開「我的裝置」時先叫一次，按的當下就能直接開清單 */
+    bluetooth: function () {
+      if (W.YWBluetooth) return Promise.resolve(W.YWBluetooth);
+      return btLoad = btLoad || new Promise(function (ok, no) {
+        var el = document.createElement("script");
+        el.src = "./os/bluetooth.js"; el.async = true;
+        el.onload = function () { W.YWBluetooth ? ok(W.YWBluetooth) : no(new Error("bluetooth")); };
+        el.onerror = function () { btLoad = null; el.remove(); no(new Error("bluetooth")); };
+        document.head.appendChild(el);
+      });
+    },
     native: function () { return !!NAT; },
     // 原生 App 才做得到的項目（網頁版在感知頁標「要裝 App」）
     webCan: { battery: !!navigator.getBattery, weather: !!navigator.geolocation, place: !!navigator.geolocation, city: !!navigator.geolocation, return: true, headphones: !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices), music: true, screenshare: true, cycle: true, mood: true, calendar: true },
@@ -174,6 +185,22 @@
   };
 
   /* ---------- 耳機（網頁：裝置清單多了一個耳機類的輸出；標籤要先有過麥克風權限才看得到名字） ---------- */
+  /* 耳機、車機、音響：看得到名字的才認得出來；電腦手機自己的喇叭、螢幕、「預設」不算 */
+  var btLoad = null;
+  var GEAR = /airpods|head\s?phone|headset|ear\s?(?:bud|phone)|hands.?free|buds|bluetooth|speaker|sound\s?(?:core|link|bar)|car\b|carplay|homepod|sonos|\bjbl\b|\bbose\b|beats|marshall|\bsony\b|\bw[hf]-|edifier|漫步者|藍牙|蓝牙|耳機|耳机|音響|音响|音箱|車|车/i;
+  var BUILTIN = /built.?in|internal|realtek|conexant|high definition|\bhdmi\b|display|monitor|macbook|imac|iphone|ipad|speakerphone|earpiece|內建|内置|聽筒|听筒/i;
+  function gear(list) {
+    var names = [];
+    list.forEach(function (d) {
+      if (d.kind !== "audiooutput" && d.kind !== "audioinput" || d.deviceId === "default" || d.deviceId === "communications") return;
+      var full = String(d.label || "").replace(/^(?:default|communications|預設|默认)\s*[-－:：]\s*/i, "").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, "").trim();
+      var m = /^(speakers?|headphones?|headset|earphones?|揚聲器|扬声器|喇叭|耳機|耳机)\s*\((?:\d+\s*-\s*)?(.+)\)$/i.exec(full);   // Windows 的寫法：「Headphones (AirPods Pro)」，真的名字在括號裡
+      var n = (m && !/^bluetooth$/i.test(m[2]) ? m[2].replace(/\s+(?:stereo|hands-free.*)$/i, "") : full.replace(/\s*\(.*\)$/, "")).trim().slice(0, 40);
+      if (!n || /^(?:speakers?|揚聲器|扬声器|喇叭)$/i.test(n) || !GEAR.test(d.label) || BUILTIN.test(d.label) || names.indexOf(n) >= 0) return;
+      names.push(n);
+    });
+    return names;
+  }
   var outs = null, audioQuery=0;
   function headphones() {
     var request=++audioQuery;
@@ -183,12 +210,14 @@
     }
     navigator.mediaDevices.enumerateDevices().then(function (list) {
       if (request!==audioQuery || paused() || !on("headphones")) return;
-      var o = list.filter(function (d) { return d.kind === "audiooutput" || d.kind === "audioinput"; });
-      var hp = o.filter(function (d) { return /airpods|headphone|headset|earbud|耳機|buds|bluetooth|藍牙/i.test(d.label || ""); });
-      var key = hp.map(function (d) { return d.label; }).join("|");
-      if (outs !== null && key && key !== outs) rep("headphones", { on: true, name: (hp[0].label || "").replace(/\s*\(.*\)$/, "").slice(0, 40) });
-      else if (outs && !key) rep("headphones", { on: false });
-      outs = key;
+      var now = gear(list), before = outs;
+      outs = now;
+      if (before === null) {   // 剛開始看：本來就連著的不算「剛連上」，但上次留下的「還連著」要收掉
+        if (!now.length && P().devices && P().devices().some(function (d) { return d.on && d.via !== "ble"; })) rep("headphones", { on: false });
+        return;
+      }
+      before.filter(function (n) { return now.indexOf(n) < 0; }).forEach(function (n) { rep("headphones", { on: false, name: n }); });
+      now.filter(function (n) { return before.indexOf(n) < 0; }).forEach(function (n) { rep("headphones", { on: true, name: n }); });
     }).catch(function () { /* 略過 */ });
   }
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", headphones);
