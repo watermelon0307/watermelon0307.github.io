@@ -1,4 +1,5 @@
 import {h} from '../shared/markup.mjs';
+import {widgetTitle} from '../shared/widget-labels.mjs';
 import {t,lang} from './strings.mjs';
 const icons={
   clock:'M12 7v5l4 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
@@ -13,11 +14,7 @@ const icons={
   pin:'M6 3h12M8 3v6l-3 5h14l-3-5V3M12 14v7',
   locked:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3'
 };
-const names={
-  clock:'時鐘',month:'月曆',tasks:'待辦',agenda:'七天行程',files:'近期文件',table:'戰役存檔',
-  stage:'劇本',receipts:'活動紀錄',shortcut:'主畫面捷徑',s:'小',m:'中',l:'大'
-};
-export const title=k=>t(names[k]||k);
+export const title=k=>widgetTitle(k,lang());
 export const route={
   clock:'Clock.dc.html',month:'Settings.dc.html#todo',tasks:'Settings.dc.html#todo',
   agenda:'Settings.dc.html#todo',files:'Files.html',table:'Files.html',stage:'Stage.html',receipts:'Universe.html'
@@ -59,7 +56,7 @@ function rows(kind,size,value,now){
   if(!value)return h`<p class="blank">${icon('locked')} ${t('內容已隱藏')}</p>`;
   if(value.error)return h`<p class="blank">${t('無法讀取，請重試。')}</p>`;
   if(kind==='receipts')return value.last?
-    h`<p class="blank"><b>${t('最近一筆')}</b>${globalThis.WarmthI18n?.t("core."+value.last.topic,t("活動紀錄"))||t("活動紀錄")}<small>${date(value.last.at,{dateStyle:'short',timeStyle:'short'})}</small></p>`:
+    h`<p class="blank"><b>${t('最近一筆')}</b>${globalThis.WarmthI18n?.t("core."+value.last.topic,title('receipts'))||title('receipts')}<small>${date(value.last.at,{dateStyle:'short',timeStyle:'short'})}</small></p>`:
     h`<p class="blank">${t('尚無可顯示的紀錄')}</p>`;
   if(!value.items?.length)return h`<p class="blank">${t(kind==='tasks'?'目前沒有待辦':kind==='agenda'?'這週沒有安排':'尚無可顯示的檔案')}</p>`;
   return h`<ul>${value.items.slice(0,size==='l'?4:2).map(row=>h`<li>
