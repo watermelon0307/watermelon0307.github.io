@@ -26225,14 +26225,37 @@ function lJ(e, A) {
   let C;
   return /準備睡|睡前|洗澡|準備休息/.test(g.activity) ? C = I + m7 : /睡|就寢|上床/.test(g.activity) ? C = I : I < b3 ? C = I + D3 : C = Math.max(I + D3, _hA), { start: FF(C), end: a };
 }
+// A role's wall time may be nonexistent on the viewer's device. Reuse
+// the formatter across a simulation pass. Never normalise that local
+// minute through a Date in the device zone. Legacy Dates still work.
+function ywScheduleWall(instant,zone,formats=new Map()) {
+  let stamp;
+  try { stamp=Fs(instant,zone,formats,true); }
+  catch { stamp=Fs(instant,null,null,true); } // legacy unknown zone
+  return ywScheduleParts(stamp);
+}
+function ywScheduleParts(stamp) {
+  return {date:stamp.toISOString().slice(0,10),minute:stamp.getUTCHours()*60+stamp.getUTCMinutes(),stamp};
+}
+// The existing daily generator accepts a Date for calendar fields. Use
+// noon for the carrier and keep the actual time separate. A skipped
+// civil day must never cause a write to a different schedule.
+function ywScheduleDay(date) {
+  const value=new Date(date+"T12:00:00");
+  if (Ye(value)!==date) throw ywDayError(409,"裝置無法表示角色當地這一天，已保留原行程。");
+  return value;
+}
+function ywScheduleMinute(value) {
+  return typeof value==="number" ? value : value.getHours()*60+value.getMinutes();
+}
 function ES(e, A, t) {
   const i = lJ(e, t);
-  if (WhA(A.getHours() * 60 + A.getMinutes(), i.start, i.end)) return "asleep";
+  if (WhA(ywScheduleMinute(A), i.start, i.end)) return "asleep";
   const n = fg(e, A);
   return n && gJ(n.activity) ? "busy" : "free";
 }
 function fg(e, A) {
-  const t = A.getHours() * 60 + A.getMinutes(), i = p7(e ?? []);
+  const t = ywScheduleMinute(A), i = p7(e ?? []);
   let n = null;
   for (const s of i) Bg(s.time) <= t && (n = s);
   return n ?? i[i.length - 1] ?? null;
@@ -30268,7 +30291,7 @@ function I0A(e, A, t, i, n) {
     if(clocks)try{wall=Fs(new Date(y),t.timeZone,clocks,true);}catch{/* old invalid timezone */}
     const S = wall ? wall.toISOString().slice(0,10) : Dg(y, t.timeZone);
     S !== C.day && (C = { ...C, day: S, footprintsToday: 0, copyToday: 0 }), C.hold && y >= C.hold.until && (C = { ...C, hold: null });
-    const b = wall ? wall.getUTCHours() : Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
+    const b = wall ? wall.getUTCHours() : Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y,wall), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
     C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(t.captureDay ? {day:S} : {}), ...(wall ? {offset:Math.round((wall.getTime()-y)/60000),span:i.stepMin} : {}), ...(L.visit ? { visit:L.visit } : {}) });
   }
   const E = r === g ? e.doing : null, d = R$(B, { day: e.day, footprints: e.footprintsToday, copy: e.copyToday, continuing: E }, t.timeZone, i), f = C.day === e.day, m = d.filter((p) => p.day === C.day);
@@ -30959,7 +30982,10 @@ function GJ(e, A) {
   return !!e.db.get("SELECT id FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE type = 'direct' AND members = ?) AND sender = 'user' AND deleted_at IS NULL LIMIT 1", JSON.stringify([A]));
 }
 function bwA(e, A, t) {
-  const i = Ye(t), n = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'schedule' AND ref = ?", i, A.id), s = n ? st(n.data, []) : [];
+  return ywScheduleRowsByDate(e,A,Ye(t));
+}
+function ywScheduleRowsByDate(e,A,i) {
+  const n = e.db.get("SELECT data FROM daily WHERE date = ? AND kind = 'schedule' AND ref = ?", i, A.id), s = n ? st(n.data, []) : [];
   return Array.isArray(s) && s.length ? s : ywWeekPlan(e,A,i) ?? IJ(`${A.data.occupation ?? ""}${A.data.persona}`, Number(i.replace(/-/g, "")) % 97, A.data.routine);
 }
 const $$ = { energyRecoverMul: (e, A) => 1 };
@@ -30993,13 +31019,13 @@ function UJ(e, A, t, doc) {
     return mood;
   };
   const rhythm = doc && globalThis.YWLivingSoul ? (ms => (reader ??= ywSoulRhythm(e,A,doc,observed()))(ms)) : null;
-  const i = /* @__PURE__ */ new Map(), n = (s) => {
-    const a = Fs(new Date(s), A.data.timezone), r = Ye(a);
-    let g = i.get(r);
-    return g || i.set(r, g = bwA(e, A, a)), { local: a, items: g };
+  const days=new Map(), formats=new Map(), n=(at,wall)=>{
+    const {date,minute}=wall ? ywScheduleParts(wall) : ywScheduleWall(new Date(at),A.data.timezone,formats);
+    if (!days.has(date)) days.set(date,ywScheduleRowsByDate(e,A,date));
+    return {local:minute,items:days.get(date)};
   };
-  return { captureDay:!!(doc && globalThis.YWLivingSoul?.recordDays), observed, timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), dims: ywDimsN(A.data.dims), at: (s) => {
-    const { local: a, items: r } = n(s), g = fg(r, a);
+  return { captureDay:!!(doc && globalThis.YWLivingSoul?.recordDays), observed, timeZone: A.data.timezone ?? null, recoverMul: SwA(e, A.id), dims: ywDimsN(A.data.dims), at: (s,wall) => {
+    const { local: a, items: r } = n(s,wall), g = fg(r, a);
     let I = ES(r, a, A.data.routine);
     if (I === "free" && g?.busy === true && !k$(g.activity, t.life)) I = "busy";
     const school = (r[0]?.source==="weekly" || r[0]?.source==="once") && r[0].weekKind==="study" && g?.busy===true;
@@ -36304,8 +36330,8 @@ async function ZSA(e, A, t) {
 function qSA(e,id,locked,brief=false) {
   const ch=zA(e.db,id);
   if (!ch) return null;
-  const day=Mg(e,id);
-  const activity=locked ? null : fg(ywDayPublic(ywDayRows(ywDayRaw(e.db,id,Ye(day)))),day);
+  const wall=ywScheduleWall(e.now(),ch.data.timezone);
+  const activity=locked ? null : fg(ywDayPublic(ywDayRows(ywDayRaw(e.db,id,wall.date))),wall.minute);
   const info=locked ? {activity:null,scheduleLocked:locked} : {activity};
   if (brief) return info;
   const conv=ywMainRow(e.db,id);
@@ -37951,10 +37977,9 @@ function Mg(e, A) {
 function uNA(e, A) {
   const t = zA(e.db, A)?.data.timezone;
   if (!t) return null;
-  const i = e.now(), n = Fs(i, t);
-  if (Math.abs(n.getTime() - i.getTime()) < 30 * 6e4) return null;
-  const s = (a) => String(a).padStart(2, "0");
-  return `${n.getMonth() + 1}/${n.getDate()} ${s(n.getHours())}:${s(n.getMinutes())}`;
+  const instant=e.now(), wall=ywScheduleWall(instant,t);
+  if (Math.abs(wall.stamp.getTime()-Fs(instant,null,null,true).getTime())<30*6e4) return null;
+  return `${wall.stamp.getUTCMonth()+1}/${wall.stamp.getUTCDate()} ${FF(wall.minute)}`;
 }
 // 一個資料庫、角色與當地日期只共用一個進行中的生成。舊行程在
 // 新版本通過驗證前可繼續讀取，最後一位讀者取消才中止模型。
@@ -38276,7 +38301,8 @@ function BNA(e,id,day) {
 const ywNowSimMaxMs = 2 * 36e5;
 function ywNowSched(e,ch) {
   if (!ch || !ba(e,ch.id,"schedule")) return null;
-  const now=Fs(e.now(),ch.data?.timezone), row=fg(ywDayPublic(ywDayRows(ywDayRaw(e.db,ch.id,Ye(now)))),now);
+  const wall=ywScheduleWall(e.now(),ch.data?.timezone);
+  const row=fg(ywDayPublic(ywDayRows(ywDayRaw(e.db,ch.id,wall.date))),wall.minute);
   return row ? {time:row.time,activity:row.activity,place:row.place,busy:row.busy} : null;
 }
 function ywNowSchedSafe(e,ch) {
@@ -38300,48 +38326,46 @@ async function ywSchedView(e,id,lock,regen,signal,request={}) {
   ywDayGuard(signal);
   let ch=zA(e.db,id);
   if (!ch) return null;
-  const start=Fs(e.now(),ch.data.timezone), next=new Date(start);
-  next.setDate(start.getDate()+1);
+  const start=ywScheduleWall(e.now(),ch.data.timezone);
   let locked=lock(id,"schedule") || null;
   if (!locked) {
     if (regen) {
-      const day=regen==="tomorrow" ? next : start;
-      if (request.date!=null && request.date!==Ye(day))
+      const day=regen==="tomorrow" ? new Date(start.stamp.getTime()+86400000).toISOString().slice(0,10) : start.date;
+      if (request.date!=null && request.date!==day)
         throw ywDayError(409,"角色當地日期已變更，請重新讀取");
-      await Wo(e,id,day,{signal,lock,regen:true,expected:request.revision});
-    } else if (!request.peek && ywDayRaw(e.db,id,Ye(start))==null) {
+      await Wo(e,id,ywScheduleDay(day),{signal,lock,regen:true,expected:request.revision});
+    } else if (!request.peek && ywDayRaw(e.db,id,start.date)==null) {
       // peek（主畫面的「TA 的近況」）：只看已經排好的行程。今天還沒排就回空的，不替 TA 排、不呼叫模型、不寫資料庫
-      await Wo(e,id,start,{signal,lock});
+      await Wo(e,id,ywScheduleDay(start.date),{signal,lock});
     }
     ywDayGuard(signal);
     ch=zA(e.db,id);
     if (!ch) return null;
     locked=lock(id,"schedule") || null;
   }
-  const now=Fs(e.now(),ch.data.timezone), tmr=new Date(now);
-  tmr.setDate(now.getDate()+1);
-  const raw=locked ? null : ywDayRaw(e.db,id,Ye(now));
-  const future=locked ? null : ywDayRaw(e.db,id,Ye(tmr));
+  const now=ywScheduleWall(e.now(),ch.data.timezone), weekday=now.stamp.getUTCDay();
+  const tomorrowDate=new Date(now.stamp.getTime()+86400000).toISOString().slice(0,10);
+  const raw=locked ? null : ywDayRaw(e.db,id,now.date);
+  const future=locked ? null : ywDayRaw(e.db,id,tomorrowDate);
   const currentRows=ywDayRows(raw), futureRows=ywDayRows(future);
   const today=ywDayPublic(currentRows), tomorrow=ywDayPublic(futureRows);
   const canEditWeek=!locked && globalThis.YWLivingSoul?.week && ["custom","memorial"].includes(ch.kind);
   const week=canEditWeek ? ywWeekRead(e,ch) : null;
-  const currentPlan=canEditWeek ? ywWeekAt(e,ch,Ye(now),week) : null;
-  const nextPlan=canEditWeek ? ywWeekAt(e,ch,Ye(tmr),week) : null;
-  const pad=n=>String(n).padStart(2,"0");
+  const currentPlan=canEditWeek ? ywWeekAt(e,ch,now.date,week) : null;
+  const nextPlan=canEditWeek ? ywWeekAt(e,ch,tomorrowDate,week) : null;
   return {
     id:ch.id,name:ch.name,avatar:ch.avatar ?? null,kind:ch.kind,timezone:ch.data.timezone || null,
     busyReplies:ch.data.busyReplies===true,   // 忙的時候晚點回（_FA）；Schedule 頁的開關與「忙，回覆會晚一點」文案照這個
     routine:locked ? null : ch.data.routine || null, ai:e.llm.get({characterId:id}).name!=="mock",
-    date:Ye(now),tomorrowDate:Ye(tmr),clock:pad(now.getHours())+":"+pad(now.getMinutes()),
-    weekday:now.getDay(), locked, today,tomorrow:tomorrow.length ? tomorrow : null,now:fg(today,now)?.time ?? null,
+    date:now.date,tomorrowDate,clock:FF(now.minute),
+    weekday, locked, today,tomorrow:tomorrow.length ? tomorrow : null,now:fg(today,now.minute)?.time ?? null,
     revisions:{today:ywDayRevision(raw,currentPlan),tomorrow:ywDayRevision(future,nextPlan)},
     ...(canEditWeek?{once:{today:currentPlan?.source==="once"?currentPlan.slot.kind:null,
       tomorrow:nextPlan?.source==="once"?nextPlan.slot.kind:null}}:{}),
     ...(canEditWeek ? {weekContext:ywWeekContext(e,ch)} : {}),
-    ...(week?.slots ? {weekly:{today:week.slots[now.getDay()]?.kind??null,tomorrow:week.slots[tmr.getDay()]?.kind??null,count:week.slots.filter(Boolean).length}} : {}),
+    ...(week?.slots ? {weekly:{today:week.slots[weekday]?.kind??null,tomorrow:week.slots[(weekday+1)%7]?.kind??null,count:week.slots.filter(Boolean).length}} : {}),
     sources:{today:currentRows[0]?.source,tomorrow:futureRows[0]?.source},
-    resting:currentRows.length ? ES(currentRows,now,ch.data.routine)==="asleep" : null,
+    resting:currentRows.length ? ES(currentRows,now.minute,ch.data.routine)==="asleep" : null,
     unreadable:{today:raw!=null&&!today.length,tomorrow:future!=null&&!tomorrow.length},
     sim:locked ? null : ywNowSim(e,ch)   // L3：生活模擬的「此刻」（只讀，見 ywNowSim）；主畫面近況寫「行程：…・此刻：…（模擬）」
   };
@@ -38412,7 +38436,8 @@ ${a ? `
   return r;
 }
 async function Cc(e, A, live = false) {
-  const t = Mg(e, A), i = fg(await Wo(e, A, t, {live}), t);
+  const wall=ywScheduleWall(e.now(),zA(e.db,A)?.data.timezone);
+  const i=fg(await Wo(e,A,ywScheduleDay(wall.date),{live}),wall.minute);
   return i ? `${i.activity}${i.place ? `（${i.place}）` : ""}` : null;
 }
 function IiA(e) {
