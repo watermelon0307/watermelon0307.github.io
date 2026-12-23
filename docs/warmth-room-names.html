@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="真人群組裡有兩個小文。核對稱呼、找出重疊的暱稱，單獨修改一位，再帶入試句。">
+<title>餘溫｜核對群內稱呼</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#entry">人設</a><a href="#names">核對</a><a href="#pair">篩選</a><a href="#edit">修改</a><a href="#clean">確認</a><a href="#draft">試句</a>
+</div></nav>
+<main>
+<section id="entry">
+<header><span>餘溫　ANGEL.NET</span><span>01 / 06</span></header>
+<h1>群裡有兩個小文</h1>
+<p>在真人群組點自己邀來的角色，打開「群內人設與關係」。填好稱呼後，按「核對稱呼」。</p>
+<figure><img src="warmth-room-names/entry.png" width="390" height="844" alt="手作社的邀請人和成員都叫小文。邀請人設定為阿文仔，成員是阿文。"></figure>
+<p class="note">核對前須全員同意。這一步只連線查成員和授權，稱呼在本機比對，不使用模型，也不會發到群裡。</p>
+<footer><span>核對群內稱呼 · 手機操作圖</span><a href="#names">看看角色會怎麼叫人</a></footer>
+</section>
+<section id="names">
+<header><span>餘溫　ANGEL.NET</span><span>02 / 06</span></header>
+<h2>先看每個人對應的稱呼</h2>
+<p>阿澄叫邀請人「阿文仔」，叫另一位小文「阿文」。兩個名字只差一個字，系統會同時提醒這兩位。</p>
+<figure><img src="warmth-room-names/names.png" width="390" height="844" alt="三位成員的稱呼依序是阿文仔、夏社長、阿文。兩位小文下方都有名字互相包含的提示。"></figure>
+<p class="note">上方的人數指收到提醒的對象。名字相近也可以保留，是否調整由你決定。</p>
+<footer><span>核對群內稱呼 · 手機操作圖</span><a href="#pair">只看有提醒的兩位</a></footer>
+</section>
+<section id="pair">
+<header><span>餘溫　ANGEL.NET</span><span>03 / 06</span></header>
+<h2>只看容易混淆的稱呼</h2>
+<p>按「只看提醒」暫時收起其他成員。找標有「成員」的那位小文，按下方的「修改這一位」。</p>
+<figure><img src="warmth-room-names/pair.png" width="390" height="844" alt="畫面留下兩位小文。其中一位標明是我和邀請人，另一位標為成員。"></figure>
+<p class="note">如果只寫了關係，系統可能認不出稱呼。想指定暱稱，可以填「新同學，叫『小禾』」。</p>
+<footer><span>核對群內稱呼 · 手機操作圖</span><a href="#edit">改一個人的暱稱</a></footer>
+</section>
+<section id="edit">
+<header><span>餘溫　ANGEL.NET</span><span>04 / 06</span></header>
+<h2>幫新同學換個暱稱</h2>
+<p>回到編輯頁時已選好要改的成員。把「阿文」改成「小禾」，再按一次「核對稱呼」。</p>
+<figure><img src="warmth-room-names/edit.png" width="390" height="844" alt="成員小文的稱呼已改為小禾，上方邀請人的稱呼依然是阿文仔。"></figure>
+<p class="note">修改還在草稿裡。核對、篩選和切回設定都不會替你按下「儲存」。</p>
+<footer><span>核對群內稱呼 · 手機操作圖</span><a href="#clean">再核對一次</a></footer>
+</section>
+<section id="clean">
+<header><span>餘溫　ANGEL.NET</span><span>05 / 06</span></header>
+<h2>這次沒有重疊了</h2>
+<p>核對邀請人是「阿文仔」，成員是「小禾」。要看看阿澄能否分清楚，在小禾那一列按「帶入試句」。</p>
+<figure><img src="warmth-room-names/clean.png" width="390" height="844" alt="三個稱呼都辨認出來，提醒為零。小文的名字相同，角色使用的暱稱各自不同。"></figure>
+<p class="note">沒有提醒只代表未發現這幾類問題。想直接套用，可按「回到人設」，再按「儲存」。</p>
+<footer><span>核對群內稱呼 · 手機操作圖</span><a href="#draft">試著問阿澄</a></footer>
+</section>
+<section id="draft">
+<header><span>餘溫　ANGEL.NET</span><span>06 / 06</span></header>
+<h2>讓小禾自己問</h2>
+<p>確認提問的人是成員小文。你可以改寫問題，按「核對內容」看將交給模型的文字。確認送出才會使用模型，可能計入用量。</p>
+<figure><img src="warmth-room-names/draft.png" width="390" height="844" alt="發問者已選小文成員，試句是「你平常怎麼叫我？」。尚未勾選帶入本群世界書。"></figure>
+<p class="note">試答只給你看。回到人設再按「儲存」，更新這台裝置的設定。若已啟用離線代答，請另外核對代答設定。</p>
+<footer><span>核對群內稱呼 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

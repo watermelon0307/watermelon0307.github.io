@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在真人群組設定本群短人設、試答、核對代答卡，並確認還原本機設定。">
+<title>餘溫｜真人群聊的本群短人設</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#room">角色</a><a href="#brief">短人設</a><a href="#try">試句</a><a href="#check">核對</a><a href="#away">代答</a><a href="#reset">還原</a>
+</div></nav>
+<main>
+<section id="room">
+<header><span>餘溫　ANGEL.NET</span><span>01 / 06</span></header>
+<h1>為同一個角色留兩種寫法</h1>
+<p>從「聯機好友」進入真人群組，點你帶來的 AI 角色，再選「群內人設與關係」。</p>
+<figure><img src="warmth-room-brief/room.png" width="390" height="844" alt="放學手作社裡，角色阿澄旁寫著「你帶來的」。"></figure>
+<p class="note">手作社的阿澄喜歡摺紙船。換到別群，仍可使用這個角色原來的背景與故事。</p>
+<footer><span>群內人設 · 手機操作圖</span><a href="#brief">寫下短人設</a></footer>
+</section>
+<section id="brief">
+<header><span>餘溫　ANGEL.NET</span><span>02 / 06</span></header>
+<h2>給這個群一小段人設</h2>
+<p>寫下身分、喜歡的事和說話方式。這裡只用了 30 字。回覆速度選「最快」，模型寫完並核對後就送出。</p>
+<figure><img src="warmth-room-brief/brief.png" width="390" height="844" alt="回覆速度選最快。本群短人設有阿澄的身分、喜好和口吻，計數顯示 30 / 240。"></figure>
+<p class="note">這段只取代本機在這個群使用的角色人設。下方的說話習慣、關係和稱呼仍會使用。請只寫能在群裡提到的事。</p>
+<footer><span>群內人設 · 手機操作圖</span><a href="#try">選擇試句對象</a></footer>
+</section>
+<section id="try">
+<header><span>餘溫　ANGEL.NET</span><span>03 / 06</span></header>
+<h2>聽聽角色怎麼稱呼不同的人</h2>
+<p>填好你和其他成員的關係。例子裡，阿澄叫邀請人「文姐」，叫群主「夏社長」。往下按「先試一句」。</p>
+<figure><img src="warmth-room-brief/try.png" width="390" height="844" alt="畫面分開顯示邀請人和群主的稱呼，下面有先試一句和儲存。"></figure>
+<p class="note">全員同意後才能試句。選擇要扮演的對象，輸入問題，先看送給模型的內容。</p>
+<footer><span>群內人設 · 手機操作圖</span><a href="#check">核對這次的提問</a></footer>
+</section>
+<section id="check">
+<header><span>餘溫　ANGEL.NET</span><span>04 / 06</span></header>
+<h2>先核對，再決定要不要試答</h2>
+<p>這次用邀請人的身分問「你最喜歡摺什麼？」。看一下人設、語氣和稱呼。確認試答才會呼叫模型，可能消耗額度。</p>
+<figure><img src="warmth-room-brief/check.png" width="390" height="844" alt="核對試句列出角色短人設和文姐的稱呼，沒有其他成員的關係。"></figure>
+<p class="note">試答不會發到群裡。回到設定按「儲存」才會保留這段人設。取消會放棄未儲存的修改。</p>
+<footer><span>群內人設 · 手機操作圖</span><a href="#away">另外核對代答卡</a></footer>
+</section>
+<section id="away">
+<header><span>餘溫　ANGEL.NET</span><span>05 / 06</span></header>
+<h2>決定你不在時要怎麼回答</h2>
+<p>回到角色卡，打開「我不在時也能聊」。已經開啟時，按「核對並更新代答卡」。看清楚這次要分享的文字。</p>
+<figure><img src="warmth-room-brief/away.png" width="390" height="844" alt="核對代答卡標示本群短人設，確認啟用前能看到要分享的全部文字。"></figure>
+<p class="note">確認才會交給伺服器。別的分頁若改了人設，請重新核對。換人設會清掉雲端原有的群內補充。</p>
+<footer><span>群內人設 · 手機操作圖</span><a href="#reset">還原本機人設</a></footer>
+</section>
+<section id="reset">
+<header><span>餘溫　ANGEL.NET</span><span>06 / 06</span></header>
+<h2>清空前，先確認要改回原文</h2>
+<p>把短人設清空，勾選「確認改回角色原人設」再儲存。下次本機回話最多使用原人設的前 1,200 字。</p>
+<figure><img src="warmth-room-brief/reset.png" width="390" height="844" alt="輸入框已經清空，原人設確認方塊尚未勾選。"></figure>
+<p class="note">代答仍沿用你上次確認的文字。要移除伺服器上的代答卡，請關閉代答，等畫面顯示伺服器已確認關閉。</p>
+<footer><span>群內人設 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

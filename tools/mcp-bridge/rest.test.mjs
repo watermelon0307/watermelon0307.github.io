@@ -129,8 +129,12 @@ try {
   await $('#cn-tool-form [type=submit]').click();
   await $('[data-wmc=allow]').click();
   await page.waitForFunction(() => /跨網域/.test(document.getElementById('cntoast').textContent));
+  // Confirmation already dismissed the panel. The failed request produced
+  // a toast, so there is no result dialog to close. Verify dismissal instead
+  // of chasing the disappearing close button during its exit animation.
+  await $('#cnsheet').waitFor({state:'hidden'});
+  assert.equal(await $('.cn-output').count(), 0);
   mode = 'ok';
-  await $('.cn-shx').click();
   // 有金鑰的 POST：加密存、每次確認、按不要就不送
   await $('[data-a=rest-new]').click();
   await $('#cnrf [name=title]').fill('記一則筆記');

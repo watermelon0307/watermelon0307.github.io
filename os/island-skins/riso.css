@@ -1,0 +1,27 @@
+/* 靈動島造型「藍印」：一張撕下來的孔版印刷票券。下緣是撕的，後面露出沒套準的藍墨網點，左上角一顆手剪星 */
+.isk[data-skin="riso"] {
+  --isk-surface: #F4F6FC; --isk-ink: #111B55; --isk-ink-2: #1E2A6C; --isk-dim: #3F4A85; --isk-line: #111B55;
+  --isk-font: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Roboto Mono", "PingFang TC", "PingFang SC", monospace;
+  --isk-accent: #2346D2; --isk-timer: #2346D2; --isk-timer-soft: #2346D2; --isk-timer-track: rgba(35, 70, 210, .24); --isk-green: #1B6B42; --isk-red: #A92A22; --isk-red-soft: #F7DEDB;
+  --isk-btn: #D9E1FC; --isk-btn-r: 7px; --isk-pill-r: 3px; --isk-bar: rgba(35, 70, 210, .2); --isk-bar-fg: #2346D2; --isk-bar-r: 0; --isk-r: 6px; --isk-b-r: 6px; --isk-av-r: 5px;
+  --isk-ring-w: 4; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #2346D2; --isk-hw: #0C1340; --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: inset 0 0 0 1.5px var(--isk-line);
+  --r-plate: #2346D2; --r-dot: #F4F6FC; --r-on: #fff;
+}
+.isk[data-skin="riso"][data-night], .isk[data-skin="riso"][data-hw][data-state="compact"] {
+  --isk-surface: #141E5C; --isk-ink: #EEF1FD; --isk-ink-2: #DCE3FC; --isk-dim: #BAC6F4; --isk-line: #A9BAFA; --isk-accent: #B4C3FF; --isk-timer: #C3CFFF; --isk-timer-soft: #C3CFFF; --isk-timer-track: rgba(174, 190, 245, .26);
+  --isk-green: #8BE0AE; --isk-red: #FFB3AB; --isk-red-soft: rgba(255, 150, 140, .2); --isk-btn: #2A3B9A; --isk-bar: rgba(174, 190, 245, .26); --isk-bar-fg: #C3CFFF; --isk-focus: #C3CFFF;
+  --r-plate: #3D5DF0; --r-dot: #0C1340; --r-on: #0C1340;
+}
+/* 撕邊：下緣 5px 用一條不規則的邊剪掉 */
+.isk[data-skin="riso"] .isl {
+  --t: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='97' height='5' preserveAspectRatio='none'><path d='M0 0H97V3L91 4.4 84 2.6 77 4 69 3.4 63 4.8 55 2.4 48 3.8 41 3 34 4.9 26 2.8 19 4.2 11 2.4 5 4.4 0 3z'/></svg>");
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 3.4px) no-repeat, var(--t) 0 100% / 97px 5px repeat-x; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 3.4px) no-repeat, var(--t) 0 100% / 97px 5px repeat-x;
+}
+.isk[data-skin="riso"] .isl::before { content: ""; position: absolute; inset: 0 0 -8px; border: 1.5px solid var(--isk-line); border-radius: inherit; }
+/* 沒套準的藍版：往右下偏 3px 的網點 */
+.isk[data-skin="riso"] .bk { translate: 3px 3px; background: radial-gradient(circle, var(--r-dot) .9px, transparent 1.3px) 0 0 / 5px 5px, var(--r-plate); }
+/* 手剪星：貼在左上角 */
+.isk[data-skin="riso"] .ft::before { content: ""; position: absolute; left: -4px; top: -6px; width: 15px; height: 15px; background: var(--isk-ink); clip-path: polygon(48% 0, 61% 31%, 96% 27%, 72% 53%, 88% 86%, 54% 71%, 24% 98%, 28% 62%, 0 43%, 35% 35%); }
+.isk[data-skin="riso"] .isl-pill.orange { color: var(--r-on) !important; }
+.isk[data-skin="riso"] .isl-acts .isl-btn:first-child { rotate: -2deg; } .isk[data-skin="riso"] .isl-acts .isl-btn:last-child { rotate: 1.5deg; }
+.isk[data-skin="riso"] .isl-cv { border-radius: 4px; }

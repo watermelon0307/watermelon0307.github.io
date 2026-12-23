@@ -1,0 +1,176 @@
+/* 清透 glass：一塊厚玻璃磨出來的介面。
+   白天是上午的光穿過玻璃，底下散開一片焦散的亮紋；夜裡是山上的星空，銀河從右上角彎過去，字會經過的地方不放星星。
+   招牌：每一塊玻璃都有磨斜的邊——上緣一道彎進去的白光、下緣一彎帶一點虹彩的折射，光穿過去，右下角的底上落著一小彎亮光（img/glass-edge-*）。 */
+/* ===== 變數 ===== */
+/* 白天 */
+html[data-chat-style="glass"], html [data-cs-pv="glass"] {
+  --c-bg: radial-gradient(70% 34% at 92% 16%, rgba(229,216,241,.75), transparent 72%), radial-gradient(70% 30% at 0% 52%, rgba(200,221,244,.7), transparent 72%), radial-gradient(90% 26% at 30% 100%, rgba(176,202,234,.75), transparent 72%), linear-gradient(180deg, #F3F7FB 0%, #E1EAF4 45%, #C6D5E8 100%);
+  --c-bg2: var(--c-bg); --c-solid: #DFE8F2; --c-top: transparent; --c-surface: rgba(255,255,255,.6); --c-sheet: #F4F8FC;
+  --c-ink: #15273C; --c-ink-2: #3F526B; --c-ink-3: #4A5C74;
+  --c-line: rgba(58,92,136,.13); --c-line-2: rgba(58,92,136,.26);
+  --c-fill: rgba(255,255,255,.42); --c-fill-2: rgba(255,255,255,.7); --c-fill-3: rgba(58,92,136,.24);
+  --c-acc: #355F92; --c-on-acc: #FFFFFF; --c-acc-soft: rgba(53,95,146,.12); --c-acc-ink: #2C5483;
+  --c-badge: #355F92; --c-badge-ink: #FFFFFF;
+  --c-nav: rgba(244,249,254,.6); --c-nav-solid: #F1F6FB; --c-nav-ink: #45566D; --c-nav-on: #15273C;
+  --c-search: rgba(255,255,255,.5); --c-scrim: rgba(24,40,64,.32); --c-ok: #3E8A6C; --c-love: #A45273; --c-bad: #A8433E;
+  --c-edge: inset 0 1px 0 #FFFFFF; --c-shadow: 0 12px 26px -20px rgba(36,64,108,.55); --c-float: 0 20px 38px -18px rgba(36,64,108,.5);
+  --c-btn: #21406A; --c-btn-ink: #F7FAFE; --c-av-r: 50%;
+  --c-title: 'WarmthLatin', 'Cormorant Garamond', 'Songti TC', 'Songti SC', 'Noto Serif TC', 'Noto Serif SC', 'Source Han Serif TC', Georgia, serif;
+  --c-sans: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'PingFang SC', 'Hiragino Sans', 'Apple SD Gothic Neo', 'Noto Sans TC', 'Noto Sans KR', 'Microsoft JhengHei', sans-serif;
+  --c-ring: linear-gradient(135deg, #BCD2F0, #E6D3EE, #CBE8E3);
+  --cr-bg: var(--c-bg); --cr-top: rgba(244,249,254,.6); --cr-bar: rgba(244,249,254,.6); --cr-line: rgba(58,92,136,.13);
+  --cr-ink: #15273C; --cr-ink-3: #42546C;
+  --cr-their: rgba(255,255,255,.66); --cr-their-c: #F7FAFD; --cr-their-ink: #15273C; --cr-their-sh: none;
+  --cr-mine: #C3D8F2; --cr-mine-c: #C3D8F2; --cr-mine-ink: #0F2440; --cr-mine-sh: none;
+  --cr-chip: rgba(255,255,255,.62); --cr-chip-ink: #3F526B; --cr-quote: rgba(58,92,136,.09); --cr-field: rgba(255,255,255,.44);
+  --cr-send: #21406A; --cr-send-ink: #FFFFFF; --cr-tick: #42546C; --cr-read: #2C5483; --cr-dim: #F4F8FC;
+  --cr-name: #3F526B; --cr-name-me: #2C5483; --cr-im-their: #4A5C74; --cr-im-mine: #33475F; --k-sub: #3F526B;
+  /* 玻璃：填色只管「透過去的顏色」，邊緣的光在 --g-edge 那張圖裡 */
+  --g-t: linear-gradient(158deg, rgba(255,255,255,.86) 0%, rgba(255,255,255,.58) 34%, rgba(236,244,253,.6) 70%, rgba(255,255,255,.78) 100%);
+  --g-m: linear-gradient(158deg, rgba(222,235,251,.95) 0%, rgba(176,204,240,.86) 38%, rgba(166,197,237,.86) 70%, rgba(205,224,249,.95) 100%);
+  --g-p: linear-gradient(172deg, rgba(255,255,255,.74) 0%, rgba(255,255,255,.46) 30%, rgba(247,251,255,.5) 100%);
+  --g-bar: linear-gradient(180deg, rgba(255,255,255,.76), rgba(238,245,252,.5));
+  --g-bead: radial-gradient(70% 60% at 32% 12%, #FFFFFF, rgba(255,255,255,0) 70%), linear-gradient(180deg, rgba(255,255,255,.9), rgba(206,223,246,.78));
+  --g-bead-sh: inset 0 1px 0 #FFFFFF, inset 0 0 0 .75px rgba(255,255,255,.95), inset 0 -5px 8px -6px rgba(66,112,180,.6), 0 5px 10px -6px rgba(36,64,108,.6), 0 9px 8px -7px rgba(255,255,255,.95);
+  --g-ink: radial-gradient(60% 46% at 34% 14%, rgba(255,255,255,.42), rgba(255,255,255,0) 72%), linear-gradient(180deg, #426A9C 0%, #234373 52%, #305B92 100%);
+  --g-ink-sh: inset 0 1px 0 rgba(255,255,255,.65), inset 0 0 0 .75px rgba(28,58,104,.5), inset 0 -7px 9px -6px rgba(164,208,255,.85), 0 6px 11px -5px rgba(33,64,106,.65), 0 11px 9px -8px rgba(214,234,255,.95);
+  --g-rim: 0 0 0 2px rgba(255,255,255,.92), 0 0 0 2.75px rgba(96,134,190,.42), 0 7px 12px -6px rgba(36,64,108,.55);
+  --g-face: radial-gradient(80% 70% at 30% 16%, #FFFFFF, rgba(255,255,255,0) 70%), linear-gradient(160deg, #EAF2FC, #BBD1EE);
+  --k-chip: linear-gradient(180deg, rgba(255,255,255,.88), rgba(255,255,255,.54)); --k-chip-sh: inset 0 1px 0 #FFFFFF, inset 0 0 0 .75px rgba(255,255,255,.9), inset 0 -4px 6px -5px rgba(66,112,180,.45), 0 4px 9px -6px rgba(36,64,108,.5); --k-chip-ink: #33475F; --k-chip-r: 20px; --k-tag-r: 11px;
+  --k-on: var(--g-ink); --k-on-ink: #FFFFFF; --k-on-sh: var(--g-ink-sh); --k-badge: linear-gradient(180deg, #4C76A9, #2A4D7F); --k-badge-sh: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 4px -2px rgba(33,64,106,.7);
+  --k-field: rgba(255,255,255,.5); --k-field-sh: inset 0 2px 5px -2px rgba(48,84,134,.34), inset 0 0 0 .75px rgba(74,112,166,.24), 0 1px 0 rgba(255,255,255,.9); --k-field-r: 22px;
+  --k-card: linear-gradient(170deg, rgba(255,255,255,.92), rgba(246,250,255,.74)); --k-card-sh: inset 0 1px 0 #FFFFFF, inset 0 0 0 .75px rgba(255,255,255,.95), inset 0 -8px 12px -10px rgba(66,112,180,.42), 0 12px 20px -14px rgba(36,64,108,.6); --k-card-r: 20px;
+  --k-tool: var(--g-face); --k-tool-sh: inset 0 1px 0 #FFFFFF, inset 0 0 0 .75px rgba(255,255,255,.95), inset 0 -6px 8px -6px rgba(66,112,180,.45), 0 6px 10px -7px rgba(36,64,108,.6); --k-tool-ink: #2C5483; --k-tool-r: 16px;
+  --k-tab: var(--g-bead); --k-tab-sh: var(--g-bead-sh); --k-send: var(--g-ink); --k-send-sh: var(--g-ink-sh); --k-send-ink: #FFFFFF; --k-sheet: #F2F7FC; --k-pic-r: 20px; --k-pic-sh: 0 0 0 3px rgba(255,255,255,.75), 0 0 0 3.75px rgba(96,134,190,.35), 0 14px 22px -14px rgba(36,64,108,.7);
+  --k-rp: radial-gradient(70% 90% at 12% 0%, rgba(255,255,255,.45), transparent 62%), linear-gradient(160deg, #B45B78, #8B3A58 60%, #A44D6B); --k-rp-ink: #FFFFFF; --k-tf: radial-gradient(70% 90% at 12% 0%, rgba(255,255,255,.42), transparent 62%), linear-gradient(160deg, #456F9F, #26466F 60%, #355F92); --k-tf-ink: #FFFFFF;
+  --k-empty: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 84'%3E%3Cg fill='none' stroke='%237F9CC4' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 32h17M80 32h16M4 45h18M84 45h12M12 58h15M81 58h11'/%3E%3C/g%3E%3Cg stroke='%235C7BA8' stroke-width='1.6'%3E%3Crect x='24' y='15' width='38' height='52' rx='8' transform='rotate(-9 43 41)' fill='%23E3EDFA'/%3E%3Crect x='43' y='17' width='38' height='52' rx='8' transform='rotate(7 62 43)' fill='%23C4D8F2'/%3E%3C/g%3E%3Cg fill='none' stroke='%237F9CC4' stroke-width='2.600' stroke-linecap='round'%3E%3Cpath d='M31 27l9-1.500M30 40l12-2M33 53l9-1.500'/%3E%3Cpath d='M55 39l17 2M53 52l17 2M57 26.500l17 2'/%3E%3C/g%3E%3Cpath d='M50.500 27.500 47 57' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+/* 夜裡（品牌色：#090E19 #131B2B #E8EDF6 #9AAAC3 #AEC8F5 #CDB58A） */
+html.wk-night[data-chat-style="glass"], html.wk-night [data-cs-pv="glass"] {
+  --c-bg: radial-gradient(80% 34% at 96% 6%, rgba(70,96,170,.42), transparent 72%), radial-gradient(90% 22% at 10% 102%, rgba(72,68,150,.5), transparent 74%), linear-gradient(180deg, #0F1A33 0%, #090F1E 45%, #0B1228 100%);
+  --c-bg2: var(--c-bg); --c-solid: #0B1325; --c-surface: #131D33; --c-sheet: #141E34;
+  --c-ink: #EDF2FB; --c-ink-2: #B4C2DA; --c-ink-3: #A0AFC9;
+  --c-line: rgba(174,200,245,.13); --c-line-2: rgba(174,200,245,.26);
+  --c-fill: rgba(174,200,245,.07); --c-fill-2: rgba(174,200,245,.13); --c-fill-3: rgba(174,200,245,.26);
+  --c-acc: #AEC8F5; --c-on-acc: #0B1530; --c-acc-soft: rgba(174,200,245,.15); --c-acc-ink: #C9DAF8;
+  --c-badge: #CFE0FF; --c-badge-ink: #0B1530;
+  --c-nav: rgba(18,28,50,.7); --c-nav-solid: #131D33; --c-nav-ink: #A0AFC9; --c-nav-on: #F4F8FF;
+  --c-search: rgba(174,200,245,.07); --c-scrim: rgba(2,5,12,.62); --c-ok: #86CFB0; --c-love: #F0B0C6; --c-bad: #F39B93;
+  --c-edge: inset 0 1px 0 rgba(255,255,255,.16); --c-shadow: 0 14px 30px -18px #000000; --c-float: 0 20px 40px -16px #000000;
+  --c-btn: #DCE8FD; --c-btn-ink: #0B1530;
+  --c-ring: linear-gradient(135deg, #AEC8F5, #CDB58A);
+  --cr-bg: var(--c-bg); --cr-top: rgba(18,28,50,.7); --cr-bar: rgba(18,28,50,.7); --cr-line: rgba(174,200,245,.13);
+  --cr-ink: #EDF2FB; --cr-ink-3: #A9B8D1;
+  --cr-their: #1A2540; --cr-their-c: #1A2540; --cr-their-ink: #EDF2FB;
+  --cr-mine: #2D4676; --cr-mine-c: #2D4676; --cr-mine-ink: #F5F9FF;
+  --cr-chip: rgba(26,37,64,.9); --cr-chip-ink: #B9C7DF; --cr-quote: rgba(174,200,245,.12); --cr-field: rgba(174,200,245,.07);
+  --cr-send: #AEC8F5; --cr-send-ink: #0B1530; --cr-tick: #A9B8D1; --cr-read: #C9DAF8; --cr-dim: #0B1325;
+  --cr-name: #B4C2DA; --cr-name-me: #C9DAF8; --cr-im-their: #A0AFC9; --cr-im-mine: #C2D2EE; --k-sub: #B9C7DF;
+  --g-t: linear-gradient(158deg, #2A395C 0%, #1B2745 36%, #16203A 72%, #1F2C4C 100%);
+  --g-m: linear-gradient(158deg, #4E70AE 0%, #345088 38%, #2B4478 70%, #3F609C 100%);
+  --g-p: linear-gradient(172deg, rgba(38,53,88,.9) 0%, rgba(21,31,56,.88) 30%, rgba(17,25,46,.9) 100%);
+  --g-bar: linear-gradient(180deg, rgba(42,58,96,.78), rgba(18,28,50,.66));
+  --g-bead: radial-gradient(70% 60% at 32% 10%, rgba(214,230,255,.42), rgba(214,230,255,0) 70%), linear-gradient(180deg, #40598F, #22345C);
+  --g-bead-sh: inset 0 1px 0 rgba(226,238,255,.5), inset 0 0 0 .75px rgba(174,200,245,.4), inset 0 -6px 8px -6px rgba(150,190,255,.6), 0 6px 12px -6px #000000;
+  --g-ink: radial-gradient(60% 46% at 34% 14%, #FFFFFF, rgba(255,255,255,0) 72%), linear-gradient(180deg, #DDE9FF 0%, #9DBBEE 54%, #C4D8FA 100%);
+  --g-ink-sh: inset 0 1px 0 #FFFFFF, inset 0 -7px 9px -6px rgba(255,255,255,.8), 0 0 16px -4px rgba(150,186,246,.55), 0 6px 12px -5px #000000;
+  --g-rim: 0 0 0 1.5px rgba(196,216,250,.55), 0 0 0 3px rgba(9,14,28,.8), 0 0 14px -2px rgba(150,186,246,.4);
+  --g-face: radial-gradient(80% 70% at 30% 14%, rgba(204,222,255,.4), rgba(204,222,255,0) 70%), linear-gradient(160deg, #3A5288, #1D2B4C);
+  --k-chip: linear-gradient(180deg, #25335A, #18223E); --k-chip-sh: inset 0 1px 0 rgba(214,230,255,.24), inset 0 0 0 .75px rgba(174,200,245,.2), inset 0 -4px 6px -5px rgba(140,180,250,.4), 0 5px 10px -6px #000000; --k-chip-ink: #C2D0E8;
+  --k-on-ink: #0B1530; --k-badge: linear-gradient(180deg, #E4EEFF, #A9C4F2); --k-badge-sh: 0 0 9px -2px rgba(150,186,246,.8);
+  --k-field: rgba(4,8,18,.5); --k-field-sh: inset 0 2px 6px -2px #000000, inset 0 0 0 .75px rgba(174,200,245,.2), 0 1px 0 rgba(174,200,245,.12);
+  --k-card: linear-gradient(170deg, #26345A, #18223E); --k-card-sh: inset 0 1px 0 rgba(214,230,255,.24), inset 0 0 0 .75px rgba(174,200,245,.2), inset 0 -8px 12px -10px rgba(140,180,250,.42), 0 14px 22px -14px #000000;
+  --k-tool-sh: inset 0 1px 0 rgba(214,230,255,.34), inset 0 0 0 .75px rgba(174,200,245,.24), inset 0 -6px 8px -6px rgba(140,180,250,.5), 0 6px 12px -7px #000000; --k-tool-ink: #D5E3FC;
+  --k-send-ink: #0B1530; --k-sheet: #141E34; --k-pic-sh: 0 0 0 1px rgba(174,200,245,.4), 0 14px 24px -14px #000000;
+  --k-empty: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 84'%3E%3Cg fill='none' stroke='%236F8CC0' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 32h17M80 32h16M4 45h18M84 45h12M12 58h15M81 58h11'/%3E%3C/g%3E%3Cg stroke='%23A9C2EC' stroke-width='1.6'%3E%3Crect x='24' y='15' width='38' height='52' rx='8' transform='rotate(-9 43 41)' fill='%231E2C4E'/%3E%3Crect x='43' y='17' width='38' height='52' rx='8' transform='rotate(7 62 43)' fill='%2333508A'/%3E%3C/g%3E%3Cg fill='none' stroke='%236F8CC0' stroke-width='2.600' stroke-linecap='round'%3E%3Cpath d='M31 27l9-1.500M30 40l12-2M33 53l9-1.500'/%3E%3Cpath d='M55 39l17 2M53 52l17 2M57 26.500l17 2'/%3E%3C/g%3E%3Cpath d='M50.500 27.500 47 57' fill='none' stroke='%23DCE8FF' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* 底圖與玻璃的邊（圖的位置要寫在這個檔裡才對得到） */
+html[data-chat-style="glass"] body :is(.cs-on > .wos-pane.wx-pane.wx-pane, .cs-on > .wx-floor, .cr-room) { background: url("img/glass-day-p.webp") 50% 100% / cover, var(--c-bg) !important; }
+html.wk-night[data-chat-style="glass"] body :is(.cs-on > .wos-pane.wx-pane.wx-pane, .cs-on > .wx-floor, .cr-room) { background: url("img/glass-night-p.webp") 50% 0 / cover, var(--c-bg) !important; }
+@media (min-aspect-ratio: 1/1) {
+  html[data-chat-style="glass"] body :is(.cs-on > .wos-pane.wx-pane.wx-pane, .cs-on > .wx-floor, .cr-room) { background-image: url("img/glass-day-w.webp"), var(--c-bg) !important; }
+  html.wk-night[data-chat-style="glass"] body :is(.cs-on > .wos-pane.wx-pane.wx-pane, .cs-on > .wx-floor, .cr-room) { background-image: url("img/glass-night-w.webp"), var(--c-bg) !important; }
+}
+/* 同一張邊，照圓角的大小放大：20 → 31／10，26 → 40／13，28 → 43／14，33 → 50／16 */
+html[data-chat-style="glass"] .cs-on :is(.cs-list, .cs-group, .cs-prof), html[data-chat-style="glass"] .cs-music .wx-music, html[data-chat-style="glass"] .cs-on .wx-sres :is(.wx-cur, .wx-sgrp) { border: 1px solid transparent; border-image: url("img/glass-edge-day.webp") 93 / 40px / 13px stretch; border-radius: 26px; background: var(--g-p) border-box; box-shadow: none; }
+html.wk-night[data-chat-style="glass"] .cs-on :is(.cs-list, .cs-group, .cs-prof), html.wk-night[data-chat-style="glass"] .cs-music .wx-music, html.wk-night[data-chat-style="glass"] .cs-on .wx-sres :is(.wx-cur, .wx-sgrp) { border-image-source: url("img/glass-edge-night.webp"); }
+html[data-chat-style="glass"] .cs-nav[data-kind="float"] { border: 1px solid transparent; border-image: url("img/glass-edge-day.webp") 93 / 50px / 16px stretch; }
+html.wk-night[data-chat-style="glass"] .cs-nav[data-kind="float"] { border-image-source: url("img/glass-edge-night.webp"); }
+html[data-chat-style="glass"] .cr-room :is(.cr-top, .cr-inbar) { border: 1px solid transparent !important; border-image: url("img/glass-edge-day.webp") 93 / 43px / 14px stretch !important; }
+html.wk-night[data-chat-style="glass"] .cr-room :is(.cr-top, .cr-inbar) { border-image-source: url("img/glass-edge-night.webp") !important; }
+html[data-chat-style="glass"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub):is([style*="--cr-their)"], [style*="--cr-mine)"]) { border: 1px solid transparent !important; border-image: url("img/glass-edge-day.webp") 93 / 31px / 10px stretch !important; }
+html.wk-night[data-chat-style="glass"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub):is([style*="--cr-their)"], [style*="--cr-mine)"]) { border-image-source: url("img/glass-edge-night.webp") !important; }
+
+/* ===== 列表四頁 ===== */
+html[data-chat-style="glass"] .cs-title { row-gap: 2px; font: 600 31px/1.25 var(--c-title); letter-spacing: .06em; }
+html[data-chat-style="glass"] .cs-title::before { content: "CLEAR \00B7  GLASS"; font: 500 10.5px/1.4 var(--c-sans); letter-spacing: .34em; color: var(--c-ink-3); }
+html[data-chat-style="glass"] .cs-title small { font-size: 12.5px; letter-spacing: .04em; }
+html[data-chat-style="glass"] .cs-on .cs-list { margin-top: 16px; padding: 2px 0; }
+html[data-chat-style="glass"] .cs-on .cs-row { min-height: 77px; }
+html[data-chat-style="glass"] .cs-on .cs-row:active { background: var(--c-fill); }
+html[data-chat-style="glass"] .cs-on .cs-row + .cs-row::before { background: linear-gradient(90deg, var(--c-line-2), var(--c-line) 60%, transparent); box-shadow: 0 1px 0 rgba(255,255,255,.55); }
+html.wk-night[data-chat-style="glass"] .cs-on .cs-row + .cs-row::before { box-shadow: none; }
+html[data-chat-style="glass"] .cs-name { letter-spacing: .01em; }
+html[data-chat-style="glass"] .cs-time { font-size: 11.5px; letter-spacing: .03em; }
+html[data-chat-style="glass"] .cs-on .av { background: var(--g-face); color: var(--c-acc-ink); box-shadow: var(--g-rim); }
+html[data-chat-style="glass"] .cs-on .cs-stack .av { box-shadow: 0 0 0 2px var(--c-solid); }
+html[data-chat-style="glass"] .cs-on .cs-nav .av { box-shadow: 0 0 0 1.5px var(--c-line-2); }
+html[data-chat-style="glass"] .cs-on .wx-pane .wf-tabs { margin-top: 10px; padding-block: 6px 10px; }
+html[data-chat-style="glass"] .cs-on .wx-pane .wf-tabs ~ .cs-list { margin-top: 8px; }
+html[data-chat-style="glass"] .cs-sect { font: 600 13.5px/1.3 var(--c-title); letter-spacing: .16em; color: var(--c-ink-2); }
+html[data-chat-style="glass"] .cs-pn b { font: 600 24px/1.3 var(--c-title); letter-spacing: .04em; }
+/* 分頁列：浮著的一塊玻璃，選中的那一格底下是一顆凸透鏡 */
+html[data-chat-style="glass"] .cs-nav[data-kind="float"] { background: var(--g-bar) border-box; box-shadow: none; -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+html[data-chat-style="glass"] .cs-nav .bd { box-shadow: 0 0 0 1.5px var(--c-nav-solid), 0 3px 5px -1px rgba(33,64,106,.5); }
+
+/* ===== 聊天室 ===== */
+html[data-chat-style="glass"] .cr-room .cr-top { margin: 8px 10px 0 !important; padding: 4px 6px 4px 2px !important; min-height: 58px; border-radius: 28px !important; background: var(--g-bar) border-box !important; box-shadow: none !important; -webkit-backdrop-filter: blur(22px) saturate(1.5) !important; backdrop-filter: blur(22px) saturate(1.5) !important; }
+html[data-chat-style="glass"] .cr-room .cr-who-n { font: 600 17px/21px var(--c-title) !important; letter-spacing: .05em !important; }
+html[data-chat-style="glass"] .cr-room .cr-who-s { font-size: 11.5px !important; color: var(--c-ink-2) !important; }
+html[data-chat-style="glass"] .cr-room .cr-who-av .sf { box-shadow: var(--g-rim) !important; }
+html[data-chat-style="glass"] .cr-room .cr-aff { height: 34px !important; padding: 0 10px !important; border-radius: 17px !important; background: var(--k-chip) !important; box-shadow: var(--k-chip-sh) !important; }
+html[data-chat-style="glass"] .cr-room .cr-list { padding: 12px 14px 18px !important; }
+/* 氣泡：填色是透過玻璃的顏色，邊是那張磨過的邊；靠頭像那一角磨得比較小 */
+html[data-chat-style="glass"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { min-height: 43px; box-sizing: border-box; border-radius: 20px !important; }
+html[data-chat-style="glass"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub)[style*="--cr-their)"] { background: var(--g-t) border-box !important; color: var(--cr-their-ink) !important; box-shadow: none !important; }
+html[data-chat-style="glass"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice)[style*="--cr-mine)"] { background: var(--g-m) border-box !important; color: var(--cr-mine-ink) !important; box-shadow: none !important; }
+html[data-chat-style="glass"] .cr-room .cr-list[data-shape="def"] .xp-bub { padding: 9px 15px !important; letter-spacing: .01em; }
+html[data-chat-style="glass"] .cr-room .cr-list[data-shape="def"] .cr-row:not(.g-last) { margin-bottom: 2px; }
+html[data-chat-style="glass"] .cr-room .cr-tybub > span { background: var(--c-acc) !important; }
+html[data-chat-style="glass"] .cr-room .cr-av { border-radius: 50% !important; box-shadow: var(--g-rim); }
+html[data-chat-style="glass"] .cr-room .cr-av > span:first-child { border-radius: 50% !important; }
+html[data-chat-style="glass"] .cr-room .cr-meta { letter-spacing: .05em !important; }
+/* 日期：中間一行小字，兩邊兩條淡出的細線 */
+html[data-chat-style="glass"] .cr-room .cr-div { display: flex !important; align-items: center; gap: 11px; margin: 20px 0 8px !important; padding: 0 !important; background: none !important; font: 500 11.5px/1 var(--c-sans) !important; letter-spacing: .14em !important; color: var(--cr-ink-3) !important; }
+html[data-chat-style="glass"] .cr-room .cr-div::before, html[data-chat-style="glass"] .cr-room .cr-div::after { content: ""; width: 54px; height: 1px; background: linear-gradient(90deg, transparent, var(--c-line-2)); }
+html[data-chat-style="glass"] .cr-room .cr-div::after { transform: scaleX(-1); }
+/* 思路：字是襯線，像心裡小聲說的話 */
+html[data-chat-style="glass"] .cr-room .xt-note { font-family: var(--c-title); font-size: 15px; letter-spacing: .02em; }
+html[data-chat-style="glass"] .cr-room .xc-opt { border-radius: 18px !important; }
+/* 輸入列：浮起的玻璃膠囊；傳送鈕是一顆藍寶石 */
+html[data-chat-style="glass"] .cr-room .cr-foot { padding: 0 10px 14px !important; }
+html[data-chat-style="glass"] .cr-room .cr-chips { margin: 0 -10px !important; padding: 4px 14px 12px !important; }
+html[data-chat-style="glass"] .cr-room .cr-inbar { min-height: 58px; padding: 6px 6px 6px 4px !important; gap: 2px !important; border-radius: 28px !important; background: var(--g-bar) border-box !important; box-shadow: none !important; -webkit-backdrop-filter: blur(22px) saturate(1.5) !important; backdrop-filter: blur(22px) saturate(1.5) !important; }
+html[data-chat-style="glass"] .cr-room .cr-input { padding: 0 13px !important; }
+
+/* 換了桌布：玻璃霧一點，底下再花也讀得到 */
+html[data-chat-style="glass"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) { --g-t: linear-gradient(158deg, #FDFEFF, #EEF4FB 40%, #EBF2FA 72%, #F8FBFE); }
+html.wk-night[data-chat-style="glass"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) { --g-t: linear-gradient(158deg, #2A395C 0%, #1B2745 36%, #16203A 72%, #1F2C4C 100%); }
+
+/* 更多面板：跟聊天室同一塊材料，只留一點點紋理 */
+html[data-chat-style="glass"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(244,248,253,.8), rgba(244,248,253,.6)), url("img/glass-day-p.webp") 50% 100% / cover !important; }
+html.wk-night[data-chat-style="glass"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(20,30,52,.62), rgba(20,30,52,.84)), url("img/glass-night-p.webp") 50% 100% / cover !important; }
+
+/* ===== 選擇器的小預覽 ===== */
+[data-cs-pv="glass"] .pl .r { background: rgba(255,255,255,.62); box-shadow: inset 0 .8px 0 #FFFFFF; }
+html.wk-night [data-cs-pv="glass"] .pl .r { background: rgba(40,56,94,.8); box-shadow: inset 0 .6px 0 rgba(214,230,255,.3); }
+[data-cs-pv="glass"] .pl .a { background: linear-gradient(160deg, #FFFFFF, #A9C4E8); }
+[data-cs-pv="glass"] .pr .t { margin: 4px -1px 3px; height: 10px; border-radius: 5px; background: var(--g-bar); box-shadow: inset 0 0 0 .8px rgba(255,255,255,.8), 0 2px 4px -2px rgba(36,64,108,.5); }
+html.wk-night [data-cs-pv="glass"] .pr .t { box-shadow: inset 0 0 0 .7px rgba(174,200,245,.4); }
+[data-cs-pv="glass"] .pr :is(.bt, .bm) { height: 13px; border-radius: 6.5px; background: var(--g-t); box-shadow: inset 0 0 0 .8px rgba(255,255,255,.95), inset 0 -2px 2px -1px rgba(120,110,220,.35), 0 2px 3px -1px rgba(36,64,108,.45); }
+[data-cs-pv="glass"] .pr .bm { background: var(--g-m); }
+html.wk-night [data-cs-pv="glass"] .pr :is(.bt, .bm) { box-shadow: inset 0 0 0 .7px rgba(190,212,250,.45), 0 2px 3px -1px #000000; }
+[data-cs-pv="glass"] .pr .in::after { background: var(--g-ink); }
+html.wk-night [data-cs-pv="glass"] .pr { background: radial-gradient(.7px .7px at 78% 24%, #FFFFFF 60%, transparent), radial-gradient(.6px .6px at 88% 40%, #FFFFFF 60%, transparent), radial-gradient(.7px .7px at 70% 12%, #FFFFFF 60%, transparent), var(--c-bg); }
+html.wk-night [data-cs-pv="glass"] .pl { background: radial-gradient(.7px .7px at 70% 7%, #FFFFFF 60%, transparent), radial-gradient(.6px .6px at 86% 12%, #FFFFFF 60%, transparent), var(--c-bg); }

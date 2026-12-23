@@ -1,0 +1,23 @@
+/* 靈動島造型「夜談」：熄燈後還亮著的那個頻道。方方的深灰面板、左邊一條靛藍的「目前頻道」亮條、燈從那邊照過來；右上角掛著月牙和兩顆星 */
+.isk[data-skin="night"] {
+  --isk-surface: linear-gradient(90deg, #D9DDFD, #EBEDF8 46%, #F2F3F5); --isk-ink: #1E1F25; --isk-ink-2: #313338; --isk-dim: #4C4F58; --isk-line: rgba(71, 82, 196, .3);
+  --isk-accent: #4450C2; --isk-timer: #3F4ABA; --isk-timer-soft: #4F5BD9; --isk-timer-track: rgba(71, 82, 196, .2); --isk-green: #14663A; --isk-red: #991F25; --isk-red-soft: rgba(218, 55, 60, .13);
+  --isk-btn: #FFF; --isk-btn-r: 14px; --isk-pill-r: 8px; --isk-bar: rgba(71, 82, 196, .18); --isk-bar-fg: #5865F2; --isk-r: 11px; --isk-b-r: 12px; --isk-ring-w: 3.4; --isk-eq-r: 1px; --isk-focus: #4752C4; --isk-hw: #1C1E3E;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 8px 18px -10px rgba(40, 46, 110, .7);
+  --n-bar: #5865F2; --n-drop: rgba(40, 46, 110, .5);
+  --n-moon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'><path d='M25.5 11.500A7.5 7.5 0 1 1 18.5 1.200a6 6 0 0 0 7 10.300z' fill='%23FFE08A' stroke='%234450C2' stroke-width='1.4' stroke-linejoin='round'/><path d='M5 5l1 2.500L8.5 8.5 6 9.5 5 12 4 9.5 1.5 8.5 4 7.500zM25.5 1l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z' fill='%235865F2'/></svg>");
+}
+.isk[data-skin="night"][data-night], .isk[data-skin="night"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(90deg, #363B72, #2D2F44 46%, #26272C); --isk-ink: #F5F6FA; --isk-ink-2: #DFE1E8; --isk-dim: #B9BDCB; --isk-line: rgba(169, 176, 249, .28);
+  --isk-accent: #B5BBFF; --isk-timer: #C3C8FF; --isk-timer-track: rgba(181, 187, 255, .2); --isk-green: #83DDA6; --isk-red: #FFADAF; --isk-red-soft: rgba(242, 63, 67, .22);
+  --isk-btn: rgba(220, 224, 255, .15); --isk-bar: rgba(181, 187, 255, .2); --isk-bar-fg: #949CF7; --isk-focus: #A9B0F9; --n-bar: #A9B0F9; --n-drop: rgba(4, 5, 16, .85);
+  --n-moon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'><path d='M25.5 11.500A7.5 7.5 0 1 1 18.5 1.200a6 6 0 0 0 7 10.300z' fill='%23FFE9A8'/><path d='M5 5l1 2.500L8.5 8.5 6 9.5 5 12 4 9.5 1.5 8.5 4 7.500zM25.5 1l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z' fill='%23C3C8FF'/></svg>");
+}
+.isk[data-skin="night"]:not([data-state="compact"]) { --isk-r: 18px; }
+.isk[data-skin="night"] .bk { box-shadow: 0 12px 24px -12px var(--n-drop); }
+/* 目前頻道的亮條：貼著左緣 */
+.isk[data-skin="night"] .isl::before { content: ""; position: absolute; left: 0; top: 50%; width: 4px; height: min(56%, 46px); translate: 0 -50%; border-radius: 0 4px 4px 0; background: var(--n-bar); }
+.isk[data-skin="night"] .ft::after { content: ""; position: absolute; right: 42px; top: -7px; width: 27px; height: 16px; background: var(--n-moon) center / contain no-repeat; }
+.isk[data-skin="night"][data-hw][data-state="compact"] .ft::after { right: 11px; }
+.isk[data-skin="night"] .isl-pill.orange { color: #fff !important; }
+.isk[data-skin="night"] .isl-cv { border-radius: 8px; }

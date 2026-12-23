@@ -1,0 +1,23 @@
+/* 靈動島造型「藍窗」：即時通軟體的工具列，亮面在正中間切成兩段，左邊用分隔線隔出一格；打開是亮藍標題帶、藍框、白色內頁 */
+.isk[data-skin="skywin"] {
+  --isk-surface: linear-gradient(#F4FBFF 1px, #D9F0FD 2px, #B5DFF8 49%, #93D0F5 51%, #BDE4FA); --isk-surface-big: linear-gradient(90deg, #E2F3FD, #FCFEFF 34%); --isk-ink: #0D3558; --isk-ink-2: #1F4A6E; --isk-dim: #2D5576; --isk-line: #3E97CB;
+  --isk-font: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Roboto Mono", "PingFang TC", "PingFang SC", "Noto Sans TC", monospace;
+  --isk-accent: #0D4C7E; --isk-timer: #0D4C7E; --isk-timer-soft: linear-gradient(#8ED2F8, #55B5EE 48%, #3FA6E6 52%, #74C8F5); --isk-timer-track: #1668A633; --isk-green: #0B5A44; --isk-red: #A32A17; --isk-red-soft: linear-gradient(#fff, #FBE3DA 48%, #F7CFC0 52%, #FCE9E1);
+  --isk-btn: linear-gradient(#fff, #DCF1FC 48%, #B9E0F6 52%, #E6F6FE); --isk-btn-r: 7px; --isk-pill-r: 5px; --isk-bar: #CFE6F4; --isk-bar-fg: linear-gradient(#7CCAF7 50%, #3FA6E6 50%); --isk-bar-r: 2px; --isk-r: 9px 9px 4px 4px; --isk-b-r: 7px; --isk-av-r: 7px; --isk-ring-w: 3.6; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #1668A6; --isk-hw: #0F2C52;
+  --k-hi: #FFFFFFD9; --k-ttl: linear-gradient(#9FDBFB, #5DBBF2 48%, #2F9BE3 52%, #56B9F2); --k-frame: #A9DAF7; --k-drop: #1048746B;
+  --isk-shadow: inset 0 0 0 1.5px var(--isk-line), inset 0 0 0 2.5px var(--k-hi); --isk-shadow-big: inset 0 0 0 1.5px var(--isk-line), inset 0 0 0 5px var(--k-frame), inset 0 0 0 6px var(--isk-line); --isk-shadow-b: var(--isk-shadow), 0 3px 5px -2px var(--k-drop);
+}
+.isk[data-skin="skywin"][data-night], .isk[data-skin="skywin"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(#5088BD 1px, #2A5E95 2px, #1B4A7F 49%, #133B6A 51%, #1E4C80); --isk-surface-big: linear-gradient(90deg, #11305A, #0A1C38 34%); --isk-ink: #E4F3FF; --isk-ink-2: #C9E1F5; --isk-dim: #B1D0EA; --isk-line: #4C8DC4; --isk-accent: #B5E0FC; --isk-timer: #C4E6FD; --isk-timer-soft: linear-gradient(#3E8CC8, #1F6CAB 48%, #175A95 52%, #2A74B0); --isk-timer-track: #A3D7FB40; --isk-green: #9FE3C4; --isk-red: #FFBFA8; --isk-red-soft: linear-gradient(#7A4238, #5E2C24 48%, #4C211B 52%, #653129);
+  --isk-btn: linear-gradient(#4C7EB0, #275788 48%, #1A4371 52%, #2A5C90); --isk-bar: #1B3A62; --isk-bar-fg: linear-gradient(#7CC4F5 50%, #4A9AD6 50%); --isk-focus: #7CC4F5; --k-hi: #BEE2FF3D; --k-ttl: linear-gradient(#4A86C2, #235C98 48%, #143F73 52%, #23588F); --k-frame: #1B4A7F; --k-drop: #000A;
+}
+.isk[data-skin="skywin"] .bk { box-shadow: 0 6px 12px -5px var(--k-drop); }
+/* 縮小：左邊那一格的分隔線（一條深、一條亮） */
+.isk[data-skin="skywin"] .isl::before { content: ""; position: absolute; left: 34px; top: 2px; bottom: 2px; width: 1px; background: var(--isk-line); box-shadow: 1px 0 var(--k-hi); }
+/* 打開：標題帶 */
+.isk[data-skin="skywin"] .isl.big:not(:has(.isl-c))::before { left: 1.5px; right: 1.5px; top: 1.5px; bottom: auto; width: auto; height: 9px; border-radius: 7.5px 7.5px 0 0; background: var(--k-ttl); box-shadow: 0 1px var(--isk-line); }
+.isk[data-skin="skywin"] .isl.big:has(.isl-c) { background: var(--isk-surface); box-shadow: var(--isk-shadow); }
+.isk[data-skin="skywin"] :is(.isl-pill, .isl-acts .isl-btn) { box-shadow: 0 0 0 1px var(--isk-line), inset 0 0 0 1px var(--k-hi); }
+.isk[data-skin="skywin"] .isl-pill.orange { color: #052A49 !important; } .isk[data-skin="skywin"][data-night] .isl-pill.orange { color: #fff !important; }
+.isk[data-skin="skywin"] .isl-bar { height: 8px; }
+.isk[data-skin="skywin"] :is(.isl-x .isl-av, .isl-top .isl-cv) { border-radius: 7px; box-shadow: 0 0 0 1.5px var(--isk-line), 0 0 0 3px var(--k-hi); }

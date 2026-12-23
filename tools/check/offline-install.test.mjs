@@ -76,8 +76,8 @@ const play='os/Play.html',sharedLive='os/shared/live.mjs';
 const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
   'os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
-const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
-const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/finder/group.mjs','os/skin/Group.css'];
+const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs','os/group-look.css','os/group-look.js'];
+const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/group-look.css','os/group-look.js','os/finder/group.mjs','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
 const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
   'os/air/script.mjs','os/air/poll.mjs','os/air/audition.mjs','os/air/replay.mjs','os/air/bookmarks.mjs', 'os/air/questions.mjs','os/air/session.mjs','os/air/strings.mjs','os/air/views.mjs','os/air/program-file.mjs','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive,sharedAudio,'os/stage/cast.mjs'];
@@ -106,6 +106,7 @@ const chatFiles=[
 const cityTable=['os/travel/places-cn.mjs','os/travel/geo.mjs','os/travel/places.mjs'];   // 自動定位認城市的表：用過才整組留著
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
+  'picker-boards-outage':[],'picker-board-view-outage':[],'picker-widget-labels-outage':[],
   'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-library-outage':[],'picker-memory-outage':[],'picker-notes-outage':[],'notebook-outage':[],
   designer:[designer],art:[art],skin:[skin],'all-art':[art,skin,designer],
   'art-outage':[art],'skin-outage':[skin],'css-outage':[designer],'editor-outage':[designer],
@@ -160,6 +161,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'picker-boards-outage':'yw-cloud-boards.mjs','picker-board-view-outage':'yw-cloud-board-view.mjs','picker-widget-labels-outage':'os/shared/widget-labels.mjs',
   'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-text-outage':'yw-cloud-text.mjs','picker-library-outage':'yw-cloud-library.mjs','picker-memory-outage':'yw-cloud-memory.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
   'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js?v=20261221looks','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261221role',
@@ -412,7 +414,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     // The shared escaping helper is also a direct dependency of the cloud
     // selection dialog. No other optional view or renderer should warm.
     const pickerHelper='os/shared/markup.mjs';
-    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
+    for(const path of [pickerHelper,'yw-cloud-boards.mjs','yw-cloud-board-view.mjs','os/shared/widget-labels.mjs','yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
       assert.ok(WARM_LIST.includes(scope+path)&&REOPEN.includes(scope+path),'cloud picker requires '+path);
     }
     const usedNotes=APP_REOPEN.find(b=>b[0]===notes);
@@ -449,7 +451,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       }
       for (const file of ['runtime.mjs','calendar-access.mjs','table-brief.mjs','store.mjs','browser.mjs','events.mjs'])
         assert.ok(files.has('os/flow/'+file));
-      for (const file of ['bootstrap.mjs','studio.mjs','calendar-panel.mjs','tasks.mjs','cloud-metrics.mjs','team-panel.mjs','brief-panel.mjs','validate-worker.mjs'])
+      for (const file of ['bootstrap.mjs','studio.mjs','calendar-panel.mjs','tasks.mjs','cloud-metrics.mjs','cloud-compare.mjs','team-panel.mjs','brief-panel.mjs','validate-worker.mjs'])
         assert.equal(files.has('os/flow/'+file),entry===flow);
     }
     assert.ok(REOPEN.includes(scope+'yw-widgets.js'));
@@ -521,7 +523,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/soul-day.js','os/soul-day.css'];
     for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
       'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
-      'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
+      'yw-device-iphone.js','yw-device-web.js','os/island.js','os/island-skins.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);
       assert.ok(WARM_LIST.includes(scope+asset),asset);
     }
@@ -666,8 +668,11 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
   const names=rows.filter(r=>r[3]==='weather').map(r=>r[0]);
   assert.equal(names.length,4);
   assert.equal(names.at(-1),w3);
-  assert.equal(rows.length,27);
-  assert.ok(rows.reduce((sum,r)=>sum+r[1],0)<2097152);
+  const walls=rows.filter(r=>r[0].startsWith('os/art/themes/')),rest=rows.filter(r=>!walls.includes(r));
+  assert.equal(rest.length,27);
+  assert.ok(rest.reduce((sum,r)=>sum+r[1],0)<2097152);
+  assert.equal(walls.length,64);                    // 十六套 × 日夜 × 直橫：只沿用這台用過的
+  assert.ok(walls.every(r=>r[1]<=120*1024));
   for(const [i,path] of names.entries()){
     if(path===w3&&scenario==='entry missing'||i===1&&scenario==='dependency missing')continue;
     const data=bytesOf(path);
@@ -950,6 +955,17 @@ for(const [i,group] of [...chatFiles,topics,render2D,render3D,cityTable].entries
   await keepGroups(t,[...chatFiles,topics]);
   assert.equal(t.network.filter(p=>p===topics[1]).length,1);
   console.log('✓ shared topic script and data use one copy');
+}
+// 靈動島造型：主程式一定留著；各款樣式不整批下載，換版時只重取這台裝置存過的那幾款。
+{
+  const t=fixture('ok'), used='os/island-skins/riso.css';
+  t.stores.get(t.previous).set(scope+used,resource(used,'old'));
+  await keepGroups(t,[[used]]);
+  assert.deepEqual(t.network.filter(p=>p.startsWith('os/island-skins/')),[used]);
+  const w=fixture('ok');
+  await w.dispatch('message',{type:'yw-warm'});
+  assert.deepEqual(w.network.filter(p=>p.startsWith('os/island-skins/')),[],'do not warm island skins');
+  console.log('✓ only the island skins already used on this device are kept');
 }
 const path='os/chat-tidy.js';
 for(const [kind,make] of [

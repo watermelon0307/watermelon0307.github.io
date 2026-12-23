@@ -69,6 +69,10 @@ SOFTWARE.
 - `os/fonts/playfair-display-900.woff2`：Playfair Display Black（拉丁字元，取自 npm 套件 @fontsource/playfair-display 5.3.0，檔案沒有改動，保留字體名稱 "Playfair Display"），
   給主畫面時鐘的「粗襯線」字體與「手繪灰」套裝用（CSS 裡叫 WarmthDidone）。Copyright 2017 The Playfair Display Project Authors，
   SIL Open Font License 1.1（Reserved Font Name "Playfair Display"），全文在 `os/fonts/OFL-PlayfairDisplay.txt`。
+- `os/fonts/px/`（聊天排版「撥接年代、藍窗、粉雲視窗、糖衣夢」用，選到才下載）：縫合像素字體 Fusion Pixel 12px Proportional（取自 npm 套件 @fontsource/fusion-pixel-12px-proportional-sc 5.3.1），依常用度切成小包並改名為 WarmthPixel。
+  Copyright (c) 2022 TakWolf，SIL Open Font License 1.1（Reserved Font Name "Fusion Pixel"），全文在 `os/fonts/OFL-FusionPixel.txt`。
+- `os/fonts/hand/`（聊天排版「塗鴉」等手寫字用，選到才下載）：小賴字體 Xiaolai（取自 npm 套件 @fontsource/xiaolai 5.2.1），只留常用字、切成小包並改名為 WarmthHand。
+  Copyright 2020-2024 LXGW；Copyright 2014 Nozomi Seto，SIL Open Font License 1.1，其他來源列在 `os/fonts/OFL-Xiaolai.txt`。
 
 ## 手繪灰套裝插畫（`os/art/shenmo/`）— @沉沉默animals，經作者同意使用
 

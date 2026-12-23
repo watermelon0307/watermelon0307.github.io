@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23-v1685-quick";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23z-quick";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -88,13 +88,13 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",129742,"f3f9ac1fc9074810940864c1a9960a85bac924cf10512bcab4f9afea647eac23"],
+  ["os/bridge.js",135454,"56f87f175cc58ba720c706c1faf1c7a99236136c3140af6502dd2055a64c21a8"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",256748,"2afdd9a2b74803832b0b7664794eb4d9d8a16448cd4608ad8bc46c9119749faf"],
-  ["yw-idn.js",33216,"f510cc3502e4cae0db5c590104a8f0cc7e8513b052a4238c47d4b56d66856a37"],
+  ["os/i18n.js",259292,"aa643c0d1745c0f44ada95ffd38b8c3e7dc41aa7979377af09f297adea58eed9"],
+  ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
   ["os/developer/app.mjs",23664,"84dd59ad8b4138c81c5d430c93d6386fbca0071b06d6e8c99d0c92637a01fa0b"],
@@ -247,7 +247,7 @@ const FLOW_BUNDLE = [
   "os/Flow.html", ...FLOW_RUNNER, "vendor/fflate/fflate.umd.js", "os/flow/bootstrap.mjs",
   "os/flow/studio.css", "os/flow/studio.mjs", "os/flow/calendar-panel.mjs", "os/flow/tasks.mjs", "os/flow/team-panel.mjs",
   "os/flow/team.mjs", "os/flow/brief-panel.mjs", "os/flow/agent.mjs", "os/flow/agent-panel.mjs",
-  "os/flow/canvas.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/cloud-handoff.mjs", "os/flow/cloud-metrics.mjs", "os/flow/cost-panel.mjs",
+  "os/flow/canvas.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/cloud-handoff.mjs", "os/flow/cloud-metrics.mjs", "os/flow/cloud-compare.mjs", "os/flow/cost-panel.mjs",
   "os/flow/diagnostics.mjs", "os/flow/fields.mjs", "os/flow/library.mjs", "os/flow/link.mjs",
   "os/flow/remote.mjs", "os/flow/validate-worker.mjs"
 ];
@@ -280,14 +280,14 @@ const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 // The notebook is usable offline with text and navigation alone. Do not
 // require the optional 3D runtime for reviewing or deleting a correction.
 const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
-const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/group-call-card.js","os/finder/group.mjs","os/skin/Group.css"];
+const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/group-call-card.js","os/group-look.css","os/group-look.js","os/finder/group.mjs","os/skin/Group.css"];
 // 群通話：第一次從群聊右上角打開才下載，不放進啟動清單
 const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call.js","os/group-call.mjs"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
 const APP_REOPEN = [
-  [...LINK_BUNDLE, SHARED_REVIEW],
+  [...LINK_BUNDLE, SHARED_REVIEW, "os/group-look.css","os/group-look.js"],
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
   [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css","os/chat-docs.js"],
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
@@ -342,52 +342,113 @@ const CHAT_REOPEN = [
   ["os/chat-topics.js"],
   ["os/topics-data.js", "os/chat-topics.js", "yw-hans.js"]
 ];
-const LAZY_REOPEN = [...CHAT_REOPEN, RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE, CITY_TABLE];
+// 開場主題的手機材質：一次只用一個，用過的那個換版時一起更新，其餘不下載。
+const DREAM_SKINS = ["abyss","vapor","christmas","valentine","gothic","amethyst"].map(id => "os/skin/dream-" + id + ".css");
+// 靈動島造型：一款一個小檔，用到才下載（不在 yw-warm 裡），這台裝置存過的那幾款換版時保留。
+const ISLAND_SKINS = ["warmth","glass","letter","lace","pixel","rain","mono","sprout","doodle","tears","dialup","skywin","candywin","capsule","scrapdot","scrapbow","crystal","bluefly","jadedesk","liquid","riso","ribbon","tide","syrup","syrupmint","onyx","curtain","snow","street","grove","chapel","custard","pocket","soda","green","sky","ink","butter","plane","lime","dusk","night","mint","abyss","vapor","christmas","valentine","gothic","amethyst"].map(id => "os/island-skins/" + id + ".css");
+const LAZY_REOPEN = [...CHAT_REOPEN, ...DREAM_SKINS.map(path => [path]), RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE, CITY_TABLE, ...ISLAND_SKINS.map(path => [path])];
 // Public files for optional chat layouts. Never enumerate the previous
 // cache or request the other layouts just because one was opened.
 // Generated by tools/check/offline-carry.mjs.
 const CHAT_STYLE_COPIES = [
-  ["os/chat-styles/chapel.css",45890,"6b456d8bbc5fdea56f0b84143e9c68aad82d26b0e39c892db323187fe4d91cbd"],
-  ["os/chat-styles/custard.css",38367,"47edb5967fba77db186c7dfbabbfa199308ae64bd23fce5d191baf89b84a6f56"],
-  ["os/chat-styles/img/chapel-day-p.webp",100144,"ad9c70a1dce1c6bf1ece861ed64fd020e39ad914e7705c33e7904231f7aac236"],
-  ["os/chat-styles/img/chapel-day-w.webp",107368,"13466a74e3b7dc02cfbd0d2bc8934c877800bd55cf37d154b3d61995ed01e53b"],
-  ["os/chat-styles/img/chapel-night-p.webp",107256,"d2e4298df64f7d0033ebbfa7ad9bc16b2734323095d9bff3df72c5ac9c4273c9"],
-  ["os/chat-styles/img/chapel-night-w.webp",107252,"bda17e2998d53e02ebb27f0bebf4b653f894580a858dc32be8cf8358309b1b9f"],
-  ["os/chat-styles/img/curtain-day-b.webp",2018,"5fdcf61fa6eafa5b7da63c087fa7f0161cd8d91df255e2fb13f189680301f4aa"],
-  ["os/chat-styles/img/curtain-day-p.webp",57276,"5bc33254546cf2e4c29be168bf4866d07f2133afe3597cff2db1366d10518074"],
-  ["os/chat-styles/img/curtain-day-w.webp",54558,"5e2877c1337b88c58d4c9bb54d577c9b8dcd5255303bdbb66ecdd7de3f0b6f20"],
-  ["os/chat-styles/img/curtain-night-b.webp",1754,"e8d0337e8d3906169632b022bf5f30057e07bb974290b17566f8ed6728979126"],
-  ["os/chat-styles/img/curtain-night-p.webp",72688,"5105eb782de7d52fc939f6c40cee7e3015542114146cac14dd9e45aa3f37caf3"],
+  ["os/character-themes/base.css",30258,"e8ce2cc4e5a1632abf12eac007a53e68bb93d3e876ab2ddb0e3bade975c08ea5"],
+  ["os/character-themes/campus.css",9807,"fd6e392ac749d22ad6b6e44a024256548d4098f9aa75af3e151283a7d00b755f"],
+  ["os/character-themes/film.css",7343,"ba2374819e13229e47bc54310b134db7a691b1704cf3028ab2867b48c89426e3"],
+  ["os/character-themes/img/campus-d-pv.webp",2320,"d2d5ec6dfa64d2a9a1783519e12cf85f92227c20a2a8810a93f689455df13343"],
+  ["os/character-themes/img/campus-dp.webp",26336,"3f9d3c13f161422cd4aafbf5e962c3e4dca8143e3ad9a376fe5773eeb7d95a48"],
+  ["os/character-themes/img/campus-dw.webp",32068,"09843669e27762bfedc9ad9e073ee88b07f6480c9b5d6c3da186ffa5aead2e20"],
+  ["os/character-themes/img/campus-n-pv.webp",1284,"d934026ffe271b27e217e144eb406c9bf3025d11ee4be7d8de822a087f8e6667"],
+  ["os/character-themes/img/campus-np.webp",46304,"f1a887ce5383b61e91ab52363bd5ee3867d7264821edd572c896407814052612"],
+  ["os/character-themes/img/campus-nw.webp",60902,"f2bdf86370368c5fdc131212919572db8e7ee0ee2fdf0db2e9f0cf5524488d91"],
+  ["os/character-themes/img/film-d-pv.webp",2880,"1dafee9101fe97c3334ebe86aec10a85daea71120b283415a03bbadc58e05925"],
+  ["os/character-themes/img/film-dp.webp",59930,"aabeb4a28d83b363b2fd30f9ef59dc191bd6fc1324864d969f54d007c2adbc70"],
+  ["os/character-themes/img/film-dw.webp",36876,"7a2761e2d56d34f670143a46234ce9b320bff1f5bdf2596bfb72cb2be8e956c4"],
+  ["os/character-themes/img/film-n-pv.webp",2508,"98497d291d3a4d23920b390d26cef5e52ef253a3d2ba804f1e846500bd925493"],
+  ["os/character-themes/img/film-np.webp",57448,"cf1a1fc63e40b884eef4628eb867119bca9a4b668147d729b4ff7c2d503cb720"],
+  ["os/character-themes/img/film-nw.webp",37928,"298901d07667584ccc2caa3d4b6fc69d60e3c319208250f49cc1b60c821cf9a3"],
+  ["os/character-themes/img/letter-d-pv.webp",1606,"c8ded796525bcb13757c1652396fbb7ee04aa05ccf57ef82f632775d6c88ddfd"],
+  ["os/character-themes/img/letter-dp.webp",21500,"4022dea31a936ca97e4400d23658042363786d35c2ac172fd94fb42141946875"],
+  ["os/character-themes/img/letter-dw.webp",24898,"cbc95732f0ebf55f7dc49deae26d9ad1879dc9a8747cfc21a1ae94ab756849c5"],
+  ["os/character-themes/img/letter-n-pv.webp",1124,"4cf6e24aa32968f2a041517ff3ca7c12d64d982f3b0818340647853b5fe050ca"],
+  ["os/character-themes/img/letter-np.webp",23448,"ed28b59bc03c8de1b88069e4481cc59ad074c83174d5e8652d8b1c5148a6476f"],
+  ["os/character-themes/img/letter-nw.webp",25182,"8ebcf295fba47df343ffa73be2f28b15c825e769732a9c0452fc22408a13fc47"],
+  ["os/character-themes/img/metro-d-pv.webp",1768,"cf5db4b72fce1329f57f3d62c4376d895f3164283069973731ca76ba35475b2b"],
+  ["os/character-themes/img/metro-dp.webp",27022,"ac88f2e47741a12c15ebea6b960d61f5575718c900e811c550c8ea8cdd16288d"],
+  ["os/character-themes/img/metro-dw.webp",39406,"78ea9b9627efe167c561e00060d5e72af7888fe6d5f1727f6678343edd24d8a9"],
+  ["os/character-themes/img/metro-n-pv.webp",3034,"8c2255067de3d5e20924da062e13b525519495dd2f29bf25055c7757447b5288"],
+  ["os/character-themes/img/metro-np.webp",43144,"11adb34581e33093a49f9647533c394a806e1561660e50a31900dd72991b1d8d"],
+  ["os/character-themes/img/metro-nw.webp",60794,"54ec4c8db93359f5d0ef29b7a64abbf0b285e6e5eaed279b28a16548beb80cb0"],
+  ["os/character-themes/img/trial-d-pv.webp",1892,"0bb0d68b6cef5749c01fb65de49fb1e623a4d5d775bc5f0d67f2fe34f6e828ac"],
+  ["os/character-themes/img/trial-dp.webp",45428,"33a2144c4587669aeb1a7db787520dba45f5d5fb7d62689238d95c3a69c08500"],
+  ["os/character-themes/img/trial-dw.webp",57560,"c3401881a125b76a27595f5e9d5ab1cace621d9912976b8cfc2d088b65b98846"],
+  ["os/character-themes/img/trial-n-pv.webp",2826,"ad771c9909d11e936c824273e417f6c0d9469b9e87f98560ee9c5a7e81ab2de8"],
+  ["os/character-themes/img/trial-np.webp",53160,"34743acb581f0bbbafcd759abde5d5d1328dbd1d8bab968faae0cf035dd7ead6"],
+  ["os/character-themes/img/trial-nw.webp",58584,"07efcb249b15aedcc9576cd3906c09028aa8e4e12aa33d34bf877f4e6ca086f7"],
+  ["os/character-themes/img/velvet-d-pv.webp",5200,"04d3768ce8e41e51503321a92f028bcec57baa490fcfcae0a3707fdb51691439"],
+  ["os/character-themes/img/velvet-dp.webp",49062,"27253fe7a0c25a81b86b0a6755094f07df9bbacac6a005fc89ccb6beb0665494"],
+  ["os/character-themes/img/velvet-dw.webp",59310,"d0a2123625c287a200851625c935a797625102b1461268d71282b77ce7378701"],
+  ["os/character-themes/img/velvet-n-pv.webp",4054,"d0fb012f95525d502aedacc094c8c94a601261d54683b1a8930c9d9bd0eed232"],
+  ["os/character-themes/img/velvet-np.webp",42558,"823010ce076862ce73a9d74d92e6f41f491f6bdf666195363a3574e30b781805"],
+  ["os/character-themes/img/velvet-nw.webp",50346,"2f0c57b8ea50b99d6697208b9b85685590d78d7e1618e65ece4ba3f10c17e06b"],
+  ["os/character-themes/img/y2k-d-pv.webp",1944,"875ac42b1753231b6bf4f578688c61512095dafdfac29dfd8e0ed2ff8ad50362"],
+  ["os/character-themes/img/y2k-dp.webp",27044,"b33caeec7f3958571733d789d2024427a9c69945bdbcf6ddf9cd56902309d2eb"],
+  ["os/character-themes/img/y2k-dw.webp",33774,"8f5a7b3c4c49377d884796e20d3354489ece71f7213cbae9af383153cdcbbc93"],
+  ["os/character-themes/img/y2k-n-pv.webp",3202,"502d63089e4da4f4f5e1931796593d9920375f8fdcc05044b1ccf26d456cf9ec"],
+  ["os/character-themes/img/y2k-np.webp",29204,"73814efc3f75f352915785258356bcf23657a571524d66368f15f7c56db1a777"],
+  ["os/character-themes/img/y2k-nw.webp",37082,"ff3b9e63ed1e7b026944620c539f9d10fb087d96b4843eef45a906b3bf701b16"],
+  ["os/character-themes/letter.css",8586,"e3c0249d6c17ee99266dafa39f7cb894bb4570ddb2e382308da9dcc2b746a9da"],
+  ["os/character-themes/metro.css",6708,"0e29d95a86e4024d8fb89d552858372ff829153fa0e4b5dba6f961daef1b5693"],
+  ["os/character-themes/trial.css",6164,"829f175f34ce7eea79309fdcfec4da22396752a8d96ec9e115c0f4fe2d27f892"],
+  ["os/character-themes/velvet.css",9173,"aa70010ca7de89729b3190e1c2726cde79c127f63817204e0d2e3914a8e406ef"],
+  ["os/character-themes/y2k.css",6715,"3eaff1bdc7c95529f0f9c83c3dd414c289c8eb4e07037ab9906a96e200466934"],
+  ["os/chat-styles/chapel.css",48027,"9b06aae9411f90bf4810c2ff32fce7a51d2ca4bfdc0002bd19472305744b8161"],
+  ["os/chat-styles/curtain.css",11537,"ca40e4ef87c47d0fc3a239799c5494c0b8156705e1d4d1294049548174021381"],
+  ["os/chat-styles/custard.css",42157,"de41165dce6b292540d1ece343dfa92417e428b517f5ef5d290b88db324b4840"],
+  ["os/chat-styles/grove.css",9933,"1d51e9858addf5d9494fd2b7f3fc63d217c06be1125ad8ee2a347c2ac13a33dd"],
+  ["os/chat-styles/img/chapel-day-p.webp",68218,"cc68add43f42dae730a78688cf794629e16ec07f70eeac760007d279a83cafdd"],
+  ["os/chat-styles/img/chapel-day-w.webp",69372,"245bd849a28cd560c379da91ea8c78551437715848af31ca84f24422f584bed8"],
+  ["os/chat-styles/img/chapel-night-p.webp",66706,"2d3a91588b1a0240e8b0433fc0344371f9acecd49ddef7e0a269cb65860d641b"],
+  ["os/chat-styles/img/chapel-night-w.webp",67626,"ed0b76b6190a0f4914ef6880d7cab9705be88adbaab03120fa9f17706be8e27f"],
+  ["os/chat-styles/img/curtain-day-b.webp",2442,"7b434b479acbf489c1a42748834536ae3edb13c8fa426333676e6768cf1bb5d8"],
+  ["os/chat-styles/img/curtain-day-p.webp",61726,"4ee8b74742ff1b4fca2dbeb2dce911c609ad9bbe51af2308498669a30326a044"],
+  ["os/chat-styles/img/curtain-day-w.webp",58318,"b2a50d6ce7e4af050f14f5df4f1ba75638459749de30d61882240f9af1ebf0af"],
+  ["os/chat-styles/img/curtain-night-b.webp",1708,"191d95b003f293ac34bcc9985a8cf37603640f9491d5a2630b998b9c799fc0f3"],
+  ["os/chat-styles/img/curtain-night-p.webp",50370,"a54c474139bfad1a47b6dff2e09144de0d3d9895b0c4ad6f8d68bba7136244a5"],
   ["os/chat-styles/img/curtain-night-w.webp",68258,"ccd6da99624cb7c81020873e562e2de6fdda25950e12b66cfa2ea45b36f14268"],
-  ["os/chat-styles/img/curtain-pv-night.webp",1384,"1a67eb76bd3c4e5cd20bf62d609e80d221bb951745db6d58cda50ace614ae1bc"],
-  ["os/chat-styles/img/curtain-pv.webp",1912,"0d71abd45cdf80d9363603ba53bbfdd5c4adcf64ad0dc8b5b71ad3fb9d3cc4e6"],
-  ["os/chat-styles/img/grove-day-b.webp",2982,"c30c9bcf74ec76d4aafe7b08d9797a0846cc3f4529902abc60a53b9baa918cdf"],
-  ["os/chat-styles/img/grove-day-p.webp",88428,"be8c677d59d8744a7aa481bc6eeed0b5581482b69bf4be7750be9c1963520355"],
-  ["os/chat-styles/img/grove-day-w.webp",86486,"a386b8e30199a37b88d25862a099d7e6d0b2529da9da75c74ca09b23550fb555"],
-  ["os/chat-styles/img/grove-night-b.webp",2278,"5eec12bcc6e9b07ac7c64908b1e5449aa3a04b53b9e0335a53b4372cf7960a7b"],
-  ["os/chat-styles/img/grove-night-p.webp",85848,"447a72e28b9bdb02ab36bf59af9b8af0bd4482527ae9caf01f2c36a44c8e8784"],
-  ["os/chat-styles/img/grove-night-w.webp",96520,"1b13930cd6e59638af1124ebc82084ca6f1f0ab28db2f14df678da6717595e77"],
-  ["os/chat-styles/img/grove-pv-night.webp",2010,"570510cbd23719af655a6c6339209c98999c6aef4323e342a5322974a592fb61"],
-  ["os/chat-styles/img/grove-pv.webp",2548,"b693fdd5f140c9454965a7c00c1562b2394b7d2fcbbd674d00a52626ec5a31ec"],
-  ["os/chat-styles/img/snow-day-b.webp",1634,"493183acfead55b98890df2ff56cd92b827d99916287a0e4e7d5b186e0b0907a"],
-  ["os/chat-styles/img/snow-day-p.webp",60838,"a42f92aaa455894ccfe470a696556a7b913c7fc7ed6d0bbaf6e1f5ffc809d7bf"],
-  ["os/chat-styles/img/snow-day-w.webp",63522,"d28afe2040a09fdb3f851e150bf5f40dba6769c307b109d812ad9c1bebf55d5f"],
-  ["os/chat-styles/img/snow-night-b.webp",2156,"7244b2ba7e68de3b32046697471d20002567b0b1197a4ba4289b2779fa13b3aa"],
-  ["os/chat-styles/img/snow-night-p.webp",92796,"e4792a744a06a0e46206f8f2f4354ba4b7e9231a9f89adb3bbf3b679bbe5224f"],
-  ["os/chat-styles/img/snow-night-w.webp",83394,"0be4c5c63662c32a8abbfd9ab75dd1eeb3f6e99ea17ab09c9922c5a30f1072c3"],
-  ["os/chat-styles/img/snow-pv-night.webp",1588,"f926c0b1f579aba13ddb7b8e713de7caf83f78f0e3449316829f7cb26ca64e73"],
-  ["os/chat-styles/img/snow-pv.webp",1624,"ed2be0ec1378d47b41a036993756b6bdb8b6187e51fbdc242294c1d19187e245"],
-  ["os/chat-styles/img/street-day-b.webp",2646,"6adfa224a91fc62bc5dc3cf6a2fb325125d6d1fdb6549a0e40f4955207112467"],
-  ["os/chat-styles/img/street-day-p.webp",86822,"cfb46d6823023cda0e7fb840cc5930a6e509710011c5396cd68f06cddab1506b"],
-  ["os/chat-styles/img/street-day-w.webp",93604,"d1e038cccdab764ffde42abbc26c0e81e81f7aeebe1756ab5d86e9ae944a780b"],
-  ["os/chat-styles/img/street-night-b.webp",2090,"32cd57ae54be48064bdcb45cad68741c1368e2af705d5230fe7271948a3fdfe8"],
-  ["os/chat-styles/img/street-night-p.webp",77086,"ffda23d1ab3c296711f7c6bbeca7980fa17eb2eaf41c6f10298b328f5cc38c3e"],
-  ["os/chat-styles/img/street-night-w.webp",85412,"d65ca72ac94627c21603a9202c6c5eee59ccdb393ff640416e58783c49949ed5"],
-  ["os/chat-styles/img/street-pv-night.webp",2334,"347c7f468fee520e72a11412ff4687d91f514c676ad866171274aff70e820fb1"],
-  ["os/chat-styles/img/street-pv.webp",2500,"dfcbd73fba61839806d9531db19aa623042f98ac5b54186da813c4a421ee5830"],
-  ["os/chat-styles/pocket.css",45895,"cbdcb271c9a7f1c7888e7d1dcf1e19e232f05e3b72c95a10b68faed8a07a9968"],
-  ["os/chat-styles/scene.css",45428,"6f0a1d46a472970c0bb67b2d7a36099f1585fa4654d1d60da32d65b7b0ba35a7"],
-  ["os/chat-styles/soda.css",47471,"bc7d4025822c9e94e19fcad289e1c1b895648b437aa0afbebb8c038309781b5f"]
+  ["os/chat-styles/img/curtain-pv-night.webp",866,"dfb881191bf50d57b0d5638ad04f868a72ac9c40ed8f0d7811421b44e092d113"],
+  ["os/chat-styles/img/curtain-pv.webp",1136,"ca7d068ddf5fb7d356a078d6ea28408b37dacb51309068d82c544c002a31e856"],
+  ["os/chat-styles/img/curtain-weave.webp",4616,"2a11af1356c0c8df5a9b8b3ee16f74c2da67e80e8bdaba0cf8ad272284be816e"],
+  ["os/chat-styles/img/custard-dessert-day.webp",29734,"7506486d25d4964bfe34185c83c38bd90d09e9d498a2014a5c69108fa5dbe07d"],
+  ["os/chat-styles/img/custard-dessert-night.webp",30866,"43b35b6d6b98e6b8fe60a28ce9937915cc389ac6fd6c138e1b92c12eca36f905"],
+  ["os/chat-styles/img/grove-day-b.webp",4388,"14585496e196dba1493ad13f3c58eea71fc0056b84571d6426b7563b2baa517d"],
+  ["os/chat-styles/img/grove-day-p.webp",69666,"5962a165f394a7ac420afd69e2687d79b5d41360ce105d2691a5f480fc21bffb"],
+  ["os/chat-styles/img/grove-day-w.webp",70644,"1068c9f5ea601e39a47b6ff826a0898ec0e0176bb35397693d7c060f8e31ef1d"],
+  ["os/chat-styles/img/grove-night-b.webp",2160,"fd6af554d7e6e122ca86c723dc6d5c663ae10b95cdda60c266becc7a1bd56bb6"],
+  ["os/chat-styles/img/grove-night-p.webp",67890,"234d5d8fe800dca1d65cde3a8d81dbd5ca20a4058508fc636a395257c09452ff"],
+  ["os/chat-styles/img/grove-night-w.webp",73310,"92ff119104efe814b1bfd17b7f87434fc3fa5874f30afee49425076b4a2b7aab"],
+  ["os/chat-styles/img/grove-pv-night.webp",1612,"b607892b250008b463154c8cf6d803a6b36a5884cea6a5ec42651e998eac2122"],
+  ["os/chat-styles/img/grove-pv.webp",2922,"ffcc23198e0381cf94f60ec2ec26994162bb6d9247323aa0566ccf04a828ebf4"],
+  ["os/chat-styles/img/snow-day-b.webp",1824,"e8d3b00a7cce9747cb677dac66f3159b67d7e159eecec71bcb0ec75be20fe756"],
+  ["os/chat-styles/img/snow-day-p.webp",63284,"b3aaa2f977da91b53e8e5382badeb43cb1c738877de9e51fac921d53ff57e292"],
+  ["os/chat-styles/img/snow-day-w.webp",66070,"2d82d5141bcfa6e9c4f3c4c6d06f704ce8530c7baf0348adce3731edfa0ad2ae"],
+  ["os/chat-styles/img/snow-night-b.webp",2116,"56184e8ed4179bfbf9ff9e3de020f51183283d89013c3be1b7d4cde7c82eb8a5"],
+  ["os/chat-styles/img/snow-night-p.webp",72118,"7c241db57cb7823b7624d463f9e3ec1b2b1ea324726f1424039e53757cfdce36"],
+  ["os/chat-styles/img/snow-night-w.webp",63086,"8584ce033210fd9aec38357dff7535a1f491056d53f4985f8a7090ac0e5d8503"],
+  ["os/chat-styles/img/snow-pv-night.webp",1264,"1ce28e6b12cb7fd481d872aafbb4ecd158672ba798643e608ebb47ba82b9fc04"],
+  ["os/chat-styles/img/snow-pv.webp",1380,"6c29dadf8f42349d8da00de0e1b413a8edcca5fad06f4d090157e66a09a6cc7e"],
+  ["os/chat-styles/img/street-day-b.webp",3022,"78d5fd39f88afa75820641582234929a826d71de402956c805c157491ffc0aef"],
+  ["os/chat-styles/img/street-day-p.webp",61754,"dfae2dba8275f2b3d396f792aa996888fedc3cd0e952061fcbb98515c0514e9b"],
+  ["os/chat-styles/img/street-day-w.webp",67562,"6166c62e1910db933cffdfd790f92c7a88a8915cb9de6641de244ba3b7076f2b"],
+  ["os/chat-styles/img/street-night-b.webp",2370,"31b7afc1a5c92f176971fb3eda4e002db1e7625d8786e23e48fef7fb4f4c6e8e"],
+  ["os/chat-styles/img/street-night-p.webp",60228,"429e537f771e2ccd3b067c65bcc61b48a569e39668d2f7b9710f8b9ebedc2ada"],
+  ["os/chat-styles/img/street-night-w.webp",64578,"6dc332a014e0d4fb9ee29a3fc155180c43ef56adf2af1cbbbaab0c547720160f"],
+  ["os/chat-styles/img/street-pv-night.webp",1526,"564a3076f83f05ecc3f1f68506ed32a3e41ffc35c7c3bd259d6ae85d733ed36c"],
+  ["os/chat-styles/img/street-pv.webp",2366,"b98ee7ed96636ab6c846f58d92fa1cb1cee42626364125f4f2611ef9d938fc57"],
+  ["os/chat-styles/pocket.css",46324,"8fafa6d7c91c71902bd8f3b4e852e472a3b09faebd7c8fb00d9049276a6003ae"],
+  ["os/chat-styles/scene.css",34745,"f60db18addcfbc575ce7eec1393870080c598cf2db1330f36054e41f571cb904"],
+  ["os/chat-styles/snow.css",12903,"76c31d880b97accd8ecd6a2d70f535398856dfdb58a526b87a0c15867d81597d"],
+  ["os/chat-styles/soda.css",48072,"2cb9009466c05f9f63ba11386e13771398d7665903b8fd0b31143c18a5aefc4a"],
+  ["os/chat-styles/street.css",11478,"a8ad257158e5bfde7fe11bb24df7f30aaa14ac54155772ab87391739967d671a"]
 ]; // chat style copies
 const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"];
 const SHELL_LIST = [
@@ -405,7 +466,7 @@ const SHELL_LIST = [
   "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
-  "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
+  "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
   "yw-diag.js", "yw-official.js", "yw-cores.js", "yw-ads-config.js", "yw-ads.js", "yw-notice.js", "yw-visit.js", "yw-profile-sync.js", "yw-phone-tools.js", "yw-len.js", "yw-hans.js", "yw-music-account.js", "yw-ncm.js", "yw-audio.js", "yw-sing.js",
   "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-voice-form.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
   "yw-city3d-guard.js", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-locate.js", "os/locate-panel.js", CITY_TABLE[0], "yw-percept-collect.js", "os/bluetooth.js", "yw-device-web.js", "yw-device-iphone.js",
@@ -416,7 +477,7 @@ const SHELL_LIST = [
   "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
   "theme-studio/materials/shaders.mjs", ...WALLPAPER_FILES, "theme-studio/studio.css",
   "theme-studio/art-editor.mjs", "theme-studio/art-panels.mjs", "theme-studio/art-strings.mjs", "theme-studio/art.css",
-  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
+  "os/island.css", "os/island.js", "os/island-skins.js", ...ISLAND_SKINS, "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261216a", "os/crystal-boot.js?v=20261216a",
   // 主畫面
@@ -430,11 +491,11 @@ const SHELL_LIST = [
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
-  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
+  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", ...DREAM_SKINS, "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
-  "os/Main.dc.html", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["scene","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx"].map(id => "os/chat-styles/" + id + ".css"), "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
+  "os/Main.dc.html", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", ...["base","letter","velvet","trial","film","campus","y2k","metro"].map(id => "os/character-themes/" + id + ".css"), "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["glass","letter","lace","pixel","rain","mono","scene","curtain","snow","street","grove","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx","plane","dusk","night","mint","sprout","doodle","tears","dialup","skywin","dream","scrap","crystal","bluefly","jadedesk","liquid","green","sky","ink","butter","lime"].map(id => "os/chat-styles/" + id + ".css"), "os/chat-prose.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
   "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
   "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-memfile.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
@@ -464,12 +525,13 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (path === "os/shared/markup.mjs") return true;
   if (OST_BUNDLE.includes(path) || SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
   if (STUDIO_PATH.includes(path) || RENDER_2D.includes(path) || RENDER_3D.includes(path)) return false;
-  if (FLOW_BUNDLE.includes(path)) return false;
+  if (FLOW_BUNDLE.includes(path) || DREAM_SKINS.includes(path)) return false;
   if (NOTE_REVIEW.includes(path) || CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
   if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || CITY_TABLE.includes(path) || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
   if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
+  if (ISLAND_SKINS.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
       NOCTURNE_BUNDLE.includes(path) || READ_BUNDLE.includes(path) || SCHEDULE_BUNDLE.includes(path) || GIFTS_BUNDLE.includes(path) || TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
@@ -505,6 +567,70 @@ const PUBLIC_COPIES = [
   ["os/dream-wall/christmas-live.webp",84508,"2a91312d248da030fb971e7c863865f24c2384af3290f8cd097d6dddf351edb2"],
   ["os/dream-wall/gothic-live.webp",23064,"a7ac82c0d6deaac5c9933fccb1215cf61ce45e9ad32def60af9257b64029e8b2"],
   ["os/dream-wall/valentine-live.webp",8650,"3e5a348a96ccdc3d43fe791af981c4497890d03540058ea59e5d194a5097ff91"],
+  ["os/art/themes/aether-day-p.webp",61804,"025832bf48a7774d32c6a899da14fc8d0b4e7732d2917db51b2df5877b310265"],
+  ["os/art/themes/aether-day-w.webp",58724,"cc4cbf77f31a4a26aeb03bd2b7336c3f9bb4c1580bd6c881a0864ad4df0bbc7c"],
+  ["os/art/themes/aether-night-p.webp",74214,"442f4ca05e01b0e8a7ec6c398d279c090337eb8ddfe5e4fab2e97b883a730bee"],
+  ["os/art/themes/aether-night-w.webp",69992,"df09b64ea1877816611696dcfd185daabba35406c79ba900971c8a7faccef061"],
+  ["os/art/themes/apricot-day-p.webp",54812,"c5e49846aa7c8c8f7e5ee5e040dd1ed9b260a84c298c4994d8ea6ea2e5a59a5f"],
+  ["os/art/themes/apricot-day-w.webp",66986,"f7f359713d4a13d531895d2bc037d816fc7c625de82cba64137604533ef78ad2"],
+  ["os/art/themes/apricot-night-p.webp",38264,"de892bd350ab9c759943d4c9babc6c064001248b8885ae22a84bea0d6b0557ba"],
+  ["os/art/themes/apricot-night-w.webp",38580,"ec3c8062ab2a4b5c591d42b54a240bdd1d2f64876f11a69de993bf8c9cc091ed"],
+  ["os/art/themes/aurora-day-p.webp",28070,"fd5bde7d006f6dffa0d36f3511ec3e583508eb3cb2993e362d9fddcc08ad9c6c"],
+  ["os/art/themes/aurora-day-w.webp",30856,"bbbaea7b35c5d1471f824d178dc8e6519f2a1e456765dd01415f30449dd3abde"],
+  ["os/art/themes/aurora-night-p.webp",58416,"d845b1358c95b2636d280def0fa5a2e40480938e7d15c1ad98b62e0297788a82"],
+  ["os/art/themes/aurora-night-w.webp",66036,"f9a663d994809f826c6832e8d4f7f3baf0202c62eaaf79483655d27906f31446"],
+  ["os/art/themes/berrynote-day-p.webp",65234,"b6249bb27ae0f9ebabdb70da57a134d40e7ad081fff4855169b21b616eb23fc4"],
+  ["os/art/themes/berrynote-day-w.webp",65198,"c071461b94c8bbeaa5f556dd4774861a9627e7061400fea61ba2ab4d50dd4bd3"],
+  ["os/art/themes/berrynote-night-p.webp",58842,"09442c0fb890d7817865b784d96b63485478a52d29ee462f925286a61230a388"],
+  ["os/art/themes/berrynote-night-w.webp",62798,"526bcd56bfdcf623ed9567c3a1e682229dc0ee90b0d08746b54de8a76fb1e17c"],
+  ["os/art/themes/celadon-day-p.webp",69240,"00f1ef4cf52c7bdc350f9673b136c27045266ae92ace2ba1d1c93e3cec2908dd"],
+  ["os/art/themes/celadon-day-w.webp",69104,"f7bb094bc6dbbdfe93b014cb8516bdc8d17065bc347c95ed356cd3d8cee05e1e"],
+  ["os/art/themes/celadon-night-p.webp",72910,"02e91476c0a8fe73f28a5d4b61456481f0d4bbf6db5f05cc6642ffe44f116655"],
+  ["os/art/themes/celadon-night-w.webp",72414,"94742786e071f6f2ff59ee359da0f3c7933e0d1075436656be5285242ae19cf0"],
+  ["os/art/themes/clearsky-day-p.webp",15942,"e1c6b00c030c980e2b0fbc899a4b67380d8c783c1992161a1c773bc624d0afcb"],
+  ["os/art/themes/clearsky-day-w.webp",21024,"b6f07ddeb78ab141c91efff2bad44d0d1e97d15d48f8fb81eec6c6ab12bacb10"],
+  ["os/art/themes/clearsky-night-p.webp",22376,"79a352a69ac683a4e8b15c9dc8bcfe4f951af6a064af3e629615f01489b66a97"],
+  ["os/art/themes/clearsky-night-w.webp",37296,"fc894951016aca2dd7eb442f7f49086dadead751abc566a3093bf420817aa1c9"],
+  ["os/art/themes/dream-day-p.webp",21086,"c019d33e72049b402cf7d9bdb594d796ece8f229f0dbb6cc8c7fc72281a16741"],
+  ["os/art/themes/dream-day-w.webp",26384,"b24aeb218950b08586b050ca3be30f219c9fd4a6f93978031182ab12c08aac29"],
+  ["os/art/themes/dream-night-p.webp",31562,"8ab1c96297ec55863d68874c3708da448a7839f3b96426ea8d79fb231517711b"],
+  ["os/art/themes/dream-night-w.webp",46414,"d1c9d308972142c51c57a3fc57bc742e47a211d782708534692c49625c4a40b1"],
+  ["os/art/themes/ember-day-p.webp",74406,"a220b30ffe4c2d839623dfb83a400615190fbd09313387b109b765bbc8e23e26"],
+  ["os/art/themes/ember-day-w.webp",77054,"bb0de06e51693306ca29017fed395b30502f420fe64d541fdee9328ebe5ef9ae"],
+  ["os/art/themes/ember-night-p.webp",71190,"587359309b73aae9558f5d062c878f8c82571d2558cb54adb8d808a29ebeee66"],
+  ["os/art/themes/ember-night-w.webp",71828,"b4b4e11248f2132c905d75bbee115bf6b2ad9145ac0dbf520d012044d79d38a4"],
+  ["os/art/themes/milktea-day-p.webp",40930,"a828e69dcdba7f181ea965035779d1fe21a88eca912347ee25267c86e6f41824"],
+  ["os/art/themes/milktea-day-w.webp",50072,"96338cb5a1c969c4f8df221e92e802148528ba26236862b1c4cddb3f5eb4347a"],
+  ["os/art/themes/milktea-night-p.webp",34248,"e6af0fd5bb1401c7732a6567476d9679703d1a90c30b0b06f70c10816da98ceb"],
+  ["os/art/themes/milktea-night-w.webp",41752,"98b5271ae0efe2e71224ce3293645a1664d9fea754cb26c41c64ec9540b211b5"],
+  ["os/art/themes/mintdiary-day-p.webp",56612,"28c7e1f3b6e234f60f9422bedc72318f2c67548ad9f950f8fdb8a0bb15689e29"],
+  ["os/art/themes/mintdiary-day-w.webp",57082,"18a57f10021d76749ddc5d1f98b9eefbeebde6171c783430d0f9333744da9d00"],
+  ["os/art/themes/mintdiary-night-p.webp",63914,"0e137471a96034ba281820613d387949575f6d4a4f2798dc99bec43e5919973e"],
+  ["os/art/themes/mintdiary-night-w.webp",66788,"456171cd85803da3f4e42ffbb44622ef380928ed8d1e40f1811635463f618eec"],
+  ["os/art/themes/moon-day-p.webp",24972,"0fac2ece783160b84cb619154e3731a095931121d262e582bbd1232ba8de10ec"],
+  ["os/art/themes/moon-day-w.webp",24256,"ce43720d048db2aaaf821ba80715ff4fde38c87d4d23aee1957ab675d4ca5db2"],
+  ["os/art/themes/moon-night-p.webp",29386,"2ba2c99ef9ec9a7b4b008adcc408f9de2904a885b427fd8326d25e622465ff9d"],
+  ["os/art/themes/moon-night-w.webp",32276,"dc3d39119cf3b687e39160742fb4da4ad982e3a2ae24c4dbec2ca5812f3e9500"],
+  ["os/art/themes/neon-day-p.webp",47764,"2eda73c4076a58db0ccf1cd585399bfa60ad718e0d4bd5368805798d9c183326"],
+  ["os/art/themes/neon-day-w.webp",59086,"9754945ee34791bb6f558e9353214b78b56814d35d1fa22aca625ba3044a3eb2"],
+  ["os/art/themes/neon-night-p.webp",53594,"29c40d736f5be4764f791b1a92eb02fca2b76f41e5e7ded42402d3119634265f"],
+  ["os/art/themes/neon-night-w.webp",61910,"b39d80bea00d51bd8f07c59fbcf9e8a18973db6d5d6ba2cf54898098708feccd"],
+  ["os/art/themes/pinkfog-day-p.webp",24530,"70c4d210adbd96eb7ca97078e159eef4be4b4d70d27f6eda1adcdf2965dc3c84"],
+  ["os/art/themes/pinkfog-day-w.webp",33320,"cc15eabcc484d17b8fbfbe7b003d76c3846994ef2d9ec5c23aafc31c338009ac"],
+  ["os/art/themes/pinkfog-night-p.webp",23984,"2c9e8fbdc36fdbbc32a67ffaa39015f4a2a14ba0d081120ef93f51fbf7168580"],
+  ["os/art/themes/pinkfog-night-w.webp",34650,"745d4250c9a56df2faf385249c782d5a51817391627be77f65772efa3290de35"],
+  ["os/art/themes/ribbon-day-p.webp",40564,"b2b85a4c4c577119443a7aef1a80807ebaf0669bda7cefa10fa2e46e676455ed"],
+  ["os/art/themes/ribbon-day-w.webp",50776,"ef3306c0384886e9576458d8652ef0097f4517098b054757900b462120ea1248"],
+  ["os/art/themes/ribbon-night-p.webp",32974,"666121744e92261406e3d0f68854b908c9cfb49dcebb1f2d48aa92eba88f9c50"],
+  ["os/art/themes/ribbon-night-w.webp",38558,"234035566255c6001b1655693ae3e5521304755cb59927c429649e7baa71a2e1"],
+  ["os/art/themes/starglass-day-p.webp",32352,"01564b6e2f1aafeea01eb4affc9ab83dca794fca2d75c12d401c7c5db5582345"],
+  ["os/art/themes/starglass-day-w.webp",43868,"4feaedfad2efd485e88436ce4e29e08e5831a29de1bb35462f1b48d35ffb354c"],
+  ["os/art/themes/starglass-night-p.webp",64186,"1320d5b84c65ec74ccb4ce72cc2c66b4623ec2abc35b9d6a11bb3cef6c8bf9a8"],
+  ["os/art/themes/starglass-night-w.webp",73856,"f9b6425a8c90b71e50759553815444c1bd025ab30e4e36d8b7fd3ba4a186a7c3"],
+  ["os/art/themes/wisteria-day-p.webp",70510,"3fc87cd413569313c0a59c7aa1a0822a5178f8004a2e95ea1fa80f1f7722381b"],
+  ["os/art/themes/wisteria-day-w.webp",73918,"c43addf1914dc083af8969389dc3fdddbc33ee6280ef707905082b4cef7a2df3"],
+  ["os/art/themes/wisteria-night-p.webp",74300,"07424111412ac017d5f1380eb8e3871410a9fce8432e20db2f65ad378fea3a8b"],
+  ["os/art/themes/wisteria-night-w.webp",71784,"75dc19eb3b049445a8083f103c3988ad408047954206427328515755f74e516b"],
   ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
   ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
   ["os/weather-bottle/wb-3d-parts.js",30165,"5ce90868cb74300465a7af1c3005956be98b035a36b00dad8741100afa1e464d","weather"],
@@ -512,7 +638,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23-v1685-quick";
+const STARTUP_VERSION = "2026-12-23z-quick";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -570,7 +696,7 @@ const STARTUP_COPIES = [
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
   ["os/stk-plus.js",86812,"a0a93d908a6fc70f076f70dee93a77a81b30a16e751d02bd0d9af5ee434d395a"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
-  ["os/vn.js",232798,"22b4c12687cfe7500464925a8a23718785faca3a1f15855d9ad0b09e93135598"],
+  ["os/vn.js",233562,"e7a87d020fc30f5310ecf414c0f87b431381afd427fb22b1ecaec24e7634458f"],
   ["os/write-style.css",6704,"de31b313f4910afcfb2801291c6edc3f6a70204b997449248ebfa0c9a6ebf918"],
   ["os/write-style.js",33503,"26dc3130125ffdbf10a0da9f32604292d82f4dd9a1b8860d4c6808bcf70f38f9"],
   ["os/wx-liquid.css",16063,"410fef60cc4c1e17e2cd3e4c2905583cb4d119839ffcc62e4adc77fb14343e04"],
@@ -630,7 +756,7 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 const REOPEN = [
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/nocturne-widget.js", "os/agenda-widget.js", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-locate.js", "os/locate-panel.js", "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
-  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js",
+  "os/island.css", "os/island.js", "os/island-skins.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
   // 已儲存的鬧鐘由主程式檢查，即使這台裝置從沒開過時鐘也要能執行。
@@ -638,7 +764,7 @@ const REOPEN = [
   "os/mcp-agent.js", ...FLOW_COMMON,
   "os/mcp-vault.js", "os/mcp.js", "os/ocr.js", "os/link-api.js", "os/link-guests.js",
   "yw-quick-core.js", "yw-quick.css", "yw-quick.js",
-  "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
+  "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
   "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs",
@@ -650,7 +776,7 @@ const REOPEN = [
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
   "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
-  "os/chat-look.js", "os/chat-cover.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
+  "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-prose.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
   "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);

@@ -3,15 +3,19 @@
    照片存不進 IndexedDB 時換方案不會弄丟、市場的復原不動各位 TA 的專屬、流暢優先維持實色、實驗室關掉後配好的還在。
    PLAYWRIGHT_MODULE=… node tools/look-test/look-safe.e2e.mjs */
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { start, sleep, LLM } from './rig.mjs';
 const r = await start({ seed: { 'warmth.chat.look': JSON.stringify({ tv: 2, theme: 'night', shape: 'candy', mine: 'peach', theirs: 'tea', wall: { all: { k: 'galaxy', blur: 0, dim: 10 } } }) } }), ok = (t) => console.log('✓ ' + t);
 const J = (f, k) => f.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), k);
+/* 別的頁、別的框要過一會兒才跟上：等到對了就往下走，等 8 秒還不對就照樣判失敗 */
+const until = async (get, want, why) => { let got; for (let i = 0; i < 80; i++) { got = await get(); if (isDeepStrictEqual(got, want)) return; await sleep(100); } assert.deepEqual(got, want, why); };
 try {
   const [A, B] = r.ids; let m = await r.chatWith(0);
 
   /* ---- 還沒說過話那句：讀取中、讀取失敗都不出現 ---- */
   const c = (await r.api('/api/characters', { name: '新朋友', kind: 'custom', data: { age: '24', persona: '安靜。' } })).body, id = (c.character || c).id, key = 'c' + String(id).replace(/[^\w]/g, '').slice(-12);
   await r.api('/api/conversations', { characterId: id }); await r.boot(); await r.nav('Main.dc.html', 2000); m = await r.chatWith(0);
+  await m.waitForFunction((k) => !!(WOS.instance().__live.convOf || {})[k], key, { timeout: 30000 });   // 新朋友的對話從伺服器載入之後才拿得到
   const hello = () => m.evaluate(() => document.querySelector('.cr-hello')?.textContent || '');
   await m.evaluate((k) => { const I = WOS.instance(); window.__api = WOS.api; WOS.api = (p, o) => (/\/messages\?/.test(p) && window.__hold ? window.__hold : window.__api.call(WOS, p, o)); window.__hold = new Promise((s, f) => { window.__fail = f; }); I.__openConv(I.__live.convOf[k].id); I.__loadThread(k).catch(() => {}); }, key);
   await sleep(500); assert.equal(await hello(), '', '讀取中不說「第一句話」');
@@ -62,10 +66,10 @@ try {
   ok('市場復原：共用的回去，各位 TA 的專屬留著');
 
   /* ---- 流暢優先：維持實色 ---- */
-  await s.evaluate(() => YWSurface.set({ op: 60, blur: 8 })); await sleep(200);
+  await s.evaluate(() => YWSurface.set({ op: 60, blur: 8 }));
   const v = (f) => f.evaluate(() => { const c = getComputedStyle(document.documentElement); return [c.getPropertyValue('--wk-glass-blur').trim(), c.getPropertyValue('--wk-surface').trim() === c.getPropertyValue('--wk-surface-solid').trim()]; });
-  assert.deepEqual((await v(m))[0].slice(0, 8), 'blur(8px'); await s.evaluate(() => localStorage.setItem('warmth.lowpower', '1')); await sleep(300);
-  for (const f of [r.page, m]) assert.deepEqual(await v(f), ['none', true]); assert.equal(await s.evaluate(() => YWSurface.solid()), true);
+  await until(async () => (await v(m))[0].slice(0, 8), 'blur(8px', '聊天頁跟上新的模糊'); await s.evaluate(() => localStorage.setItem('warmth.lowpower', '1'));
+  for (const f of [r.page, m]) await until(() => v(f), ['none', true], '流暢優先：外殼和聊天頁都是實色'); assert.equal(await s.evaluate(() => YWSurface.solid()), true);
   await s.evaluate(() => { localStorage.removeItem('warmth.lowpower'); YWSurface.set({ op: null, blur: null }); }); ok('流暢優先：面板維持實色、不模糊');
 
   /* ---- 實驗室：等 AI 時關掉，配好的留在紀錄 ---- */

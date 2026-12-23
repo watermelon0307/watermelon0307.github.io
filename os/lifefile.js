@@ -210,6 +210,10 @@
     const txt=(k,base,n,v)=>String(window.WarmthI18n?.t('soul.'+k,base) || base)
       .replace('{n}',n).replace('{v}',v);
     const trend=s.state?.trend;
+    const compare=!window.WarmthSoulDay?.compare || !Number.isSafeInteger(s.born)?'':
+      s.days.length>1?'<button type="button" class="lf-link" data-no-press data-a="soul-pair">'+
+        esc(txt('compare','比較兩天'))+'</button>':
+        '<p class="lf-note">'+esc(txt('needTwo','至少要有兩天可查看的紀錄，才能比較。'))+'</p>';
     const rows=s.days.slice().reverse().map(d=>{
       const mean=Number.isInteger(d.mood) ? txt('mean','平均心情 {v}%（{n} 筆）',d.samples,d.mood) : '';
       const work=d.activities.map(x=>x.label+' '+txt('duration','{n} 分鐘',x.minutes)).join(' · ');
@@ -221,7 +225,7 @@
     return '<details data-part="week" class="lf-week"><summary>'+esc(txt('week','近 7 天的生活紀錄'))+'</summary>'+
       '<p class="lf-note">'+esc(txt('note','按角色當地日期整理。只計入已模擬的時段，缺少取樣時不估算心情。'))+'</p>'+
       (trend ? '<p class="lf-note"><b>'+esc(txt('trend','近期心境 {v}%（{n} 日平均）',trend.days,trend.mood))+'</b></p>' : '')+
-      rows.join('')+'</details>';
+      compare+rows.join('')+'</details>';
   }
   function soulHtml(s) {
     if (!s || s.status==='off') return '';
@@ -1382,6 +1386,12 @@
     else if (a === 'more') { if (S.ex) { S.ex.err = ''; loadMore(); } }
     else if (a === 'gfp-retry') { S.gfp = null; renderPanel(true); }
     else if (a === 'chat') goChat(b);
+    else if (a === 'soul-pair') {
+      const actor=S.id,{born,days}=S.d?.soul||{};
+      if(!actor||!Number.isSafeInteger(born)||!(days?.length>=2))return;
+      window.WarmthSoulDay?.compare?.({actor,born,day:days.at(-2).day,compare:days.at(-1).day},
+        ()=>valid()&&S.id===actor&&S.d?.soul?.born===born);
+    }
     else if (a === 'soul-review') {
       const actor=S.id,day=b.dataset.day,born=S.d?.soul?.born;
       if(!actor||!Number.isSafeInteger(born)||!S.d.soul.days?.some(r=>r.day===day))return;

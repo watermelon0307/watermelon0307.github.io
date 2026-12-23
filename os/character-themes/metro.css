@@ -1,0 +1,42 @@
+/* 賽博都市（ct-metro）：日＝清晨薄霧裡的藍綠天際線，夜＝霓虹雨夜與倒影；線條像招牌的燈管，沒有任何數據字樣
+   變數接到哪裡看 base.css；底圖 img/metro-{d,n}{p,w}.webp（日夜 × 直橫）自己畫的。 */
+:is(html[data-ct="metro"], .ct-active.ct-metro) {
+  --ct-img: url(img/metro-dp.webp); --ct-img-w: url(img/metro-dw.webp);
+  --ct-paper: #f3fbf8; --ct-ink: #0f343f; --ct-edge: #4f9ba3; --ct-own: #4b3a9e; --ct-own-ink: #f7f3ff; --ct-own-edge: #8f7be0; --ct-radius: 3px 15px 3px 15px; --ct-own-radius: 15px 3px 15px 3px;
+  --ct-acc: #0b6a70; --ct-on-acc: #f3fffc; --ct-bar: #103d4b; --ct-bar-ink: #e9fffa; --ct-bar-love: #ffc4d9; --ct-field: #0a2c37; --ct-field-ink: #e9fffa; --ct-field-ln: #4f9ba3; --ct-focus: #66e6da; --ct-wall: #7fb2b9; --ct-wall-ink: #ecfffb; --ct-chip: rgba(10, 46, 58, .93); --ct-neon: #46d8cb; --ct-neon-2: #a991ff;
+  --ct-font: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .08em; --ct-pill: 2px 11px 2px 11px; --ct-chip-r: 2px 10px; --ct-card-r: 3px 16px; --ct-ring-r: 4px 28px; --ct-field-r: 3px 14px; --ct-tool-r: 4px 18px; --ct-av-r: 12px 3px;
+  --ct-their-sh: 0 10px 18px -12px rgba(6, 34, 42, .85); --ct-mine-sh: 0 10px 18px -12px rgba(26, 14, 70, .9); --ct-lift: 0 12px 20px -14px rgba(6, 34, 42, .9);
+  --ct-av-sh: 0 0 0 2px #103d4b, 0 0 0 3px #46d8cb; --ct-dot: #103d4b; --ct-sheet-r: 4px 28px 0 0; --ct-tool: #dcf0ee; --ct-tool-2: #e6e0fb; --ct-tool-sh: inset 0 0 0 1px rgba(79, 155, 163, .55); --ct-top-sh: 0 14px 24px -16px rgba(6, 34, 42, .95); --ct-send-r: 4px 16px;
+  --ct-rp: #b32a5c; --ct-rp-ink: #fff; --ct-rp-art: linear-gradient(115deg, transparent 0 74%, rgba(255, 255, 255, .14) 74% 79%, transparent 79% 83%, rgba(255, 255, 255, .14) 83% 88%, transparent 88%); --ct-tf: #103d4b; --ct-tf-ink: #e9fffa; --ct-tf-art: linear-gradient(115deg, transparent 0 74%, rgba(70, 216, 203, .26) 74% 79%, transparent 79% 83%, rgba(169, 145, 255, .34) 83% 88%, transparent 88%);
+}
+:is(html.wk-night[data-ct="metro"], html.wk-night .ct-active.ct-metro) {
+  --ct-img: url(img/metro-np.webp); --ct-img-w: url(img/metro-nw.webp);
+  --ct-paper: #10263a; --ct-ink: #dcfff8; --ct-edge: #2f9b95; --ct-own: #3a2b6e; --ct-own-ink: #f3eaff; --ct-own-edge: #a87ee6;
+  --ct-acc: #5fe6d8; --ct-on-acc: #04211f; --ct-bar: #0a1828; --ct-bar-ink: #dcfff8; --ct-bar-love: #ffb0d2; --ct-field: #112a3e; --ct-field-ink: #dcfff8; --ct-field-ln: #2f9b95; --ct-focus: #5fe6d8; --ct-wall: #0a1528; --ct-wall-ink: #dcfff8; --ct-chip: rgba(8, 21, 36, .86); --ct-neon: #4df0df; --ct-neon-2: #cf9bff;
+  --ct-ok: #8df0c4; --ct-bad: #ffa3b6; --ct-their-sh: inset 0 0 16px -8px rgba(77, 240, 223, .55), 0 0 14px -6px rgba(77, 240, 223, .55); --ct-mine-sh: inset 0 0 16px -8px rgba(207, 155, 255, .7), 0 0 14px -6px rgba(207, 155, 255, .6); --ct-lift: 0 12px 20px -14px #000;
+  --ct-av-sh: 0 0 0 2px #0a1828, 0 0 0 3px #4df0df, 0 0 10px rgba(77, 240, 223, .5); --ct-dot: #0a1828; --ct-tool: #17354c; --ct-tool-2: #33285f; --ct-tool-sh: inset 0 0 0 1px rgba(77, 240, 223, .45); --ct-top-sh: 0 10px 26px -12px rgba(77, 240, 223, .5);
+  --ct-rp: #4a1236; --ct-rp-ink: #ffc6dd; --ct-tf: #0c2b3c; --ct-tf-ink: #a7f7ec;
+}
+.ct-active.ct-metro.ct-mini { --ct-img: url(img/metro-d-pv.webp); --ct-img-w: url(img/metro-d-pv.webp); }
+html.wk-night .ct-active.ct-metro.ct-mini { --ct-img: url(img/metro-n-pv.webp); --ct-img-w: url(img/metro-n-pv.webp); }
+/* 頂欄：滿版招牌底座，下緣一段青、一段紫的燈管 */
+html body .cr-room.ct-metro:not(#ct) .cr-top { margin: 0 0 8px !important; padding: 8px 8px 10px 4px !important; min-height: 64px; border: 0 !important; border-radius: 0 !important; }
+html body .cr-room.ct-metro:not(#ct) .cr-top::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; pointer-events: none; border-radius: 2px; background: linear-gradient(90deg, var(--ct-neon) 0 calc(72% - 5px), transparent calc(72% - 5px) calc(72% + 5px), var(--ct-neon-2) calc(72% + 5px)); }
+html.wk-night body .cr-room.ct-metro:not(#ct) .cr-top::after { box-shadow: 0 0 10px color-mix(in srgb, var(--ct-neon) 70%, transparent); }
+/* 日期靠右：兩道斜線 */
+html body .cr-room.ct-metro:not(#ct) .cr-div { align-self: flex-end !important; padding: 4px 14px 4px 32px !important; font-weight: 600 !important; letter-spacing: .1em !important; background: linear-gradient(115deg, transparent 45%, var(--ct-neon) 46% 54%, transparent 55%) 10px 50% / 9px 13px no-repeat, linear-gradient(115deg, transparent 45%, var(--ct-neon-2) 46% 54%, transparent 55%) 17px 50% / 9px 13px no-repeat, var(--ct-chip) !important; }
+/* 氣泡：兩個角是圓的、兩個角是利的；外側一小段燈管 */
+html body .cr-room.ct-metro:not([class*="ob-"]):not(#ct) .xp-bub { padding: 11px 17px !important; }
+html body .cr-room.ct-metro:not([class*="ob-"]):not(#ct) .cr-their .xp-bub::before, html body .cr-room.ct-metro:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub::before { content: ""; position: absolute; top: 9px; width: 3px; height: 16px; pointer-events: none; border-radius: 2px; }
+html body .cr-room.ct-metro:not([class*="ob-"]):not(#ct) .cr-their .xp-bub::before { left: -2px; background: var(--ct-neon); }
+html body .cr-room.ct-metro:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub::before { right: -2px; background: var(--ct-neon-2); }
+html.wk-night body .cr-room.ct-metro:not([class*="ob-"]):not(#ct) .cr-their .xp-bub::before { box-shadow: 0 0 8px var(--ct-neon); }
+html.wk-night body .cr-room.ct-metro:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub::before { box-shadow: 0 0 8px var(--ct-neon-2); }
+html body .cr-room.ct-metro:not(#ct) .cr-inbar { border-width: 1px 0 0 !important; border-radius: 4px 20px 4px 20px !important; box-shadow: inset 0 -3px 0 -1px var(--ct-neon-2), var(--ct-lift) !important; }
+html body .cr-room.ct-metro:not(#ct) .cr-chip { box-shadow: inset 0 0 0 1px var(--ct-edge), var(--ct-lift) !important; }
+html body .cr-room.ct-metro:not(#ct) .xc-opt > i { border-radius: 8px 2px; }
+html body .cr-room.ct-metro:not(#ct) .xp-pic { --ct-pic-b: 3px solid var(--ct-paper); --ct-pic-r: 3px 16px; }
+@media (prefers-reduced-motion: no-preference) { .cr-room.ct-metro .cr-top { animation: ct-scan .28s linear; } }
+@keyframes ct-scan { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+/* 夜裡的紅包、轉帳：燈管框 */
+html.wk-night body .cr-room.ct-metro:not(#ct) .mcard:is([style*="(251, 123, 92)"], [style*="(248, 176, 103)"]) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-m-ink) 55%, transparent), 0 0 14px -5px var(--ct-m-ink) !important; }

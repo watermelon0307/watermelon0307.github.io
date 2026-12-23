@@ -35,15 +35,21 @@ async function open(u,width,room,useLink){
     if(dir)await page.screenshot({path:join(dir,(wk?'wk':'ch')+name+'.png'),scale:'css'});
     assert.deepEqual(overflow,[],name);
   };
-  u.enter=async()=>{
+  u.enter=async(limit=8)=>{
     await u.panel('style',room);
     await u.panel('trait-group',2);
     await get('#city-sheet [data-feature="9"][data-key="'+(width===390?4:3)+'"]').tap();
     await u.panel('review');
     const roomInfo=(await u.rpc('coast_list')).rooms.find(r=>r.room===room);
     assert.equal(await get('#city-label').textContent(),roomInfo.outing.asName);
+    if(limit===16){
+      assert.equal(roomInfo.outing.capacity,16);
+      assert.match(await get('#city-sheet').innerText(),/16/);
+      await u.shot('review-'+width);
+    }
     await u.panel('go');
     await get('#coast[data-shared="inside"]:is([data-mode="3d"],[data-mode="flat"])').waitFor({timeout:11000});
+    assert.equal(u.logs.filter(x=>x.op==='enter').at(-1)?.args.p_capacity,limit===16?16:undefined);
   };
   u.state=async()=>{
     const seat=u.logs.filter(x=>x.op==='enter').at(-1)?.args;assert(seat);
@@ -78,7 +84,7 @@ async function open(u,width,room,useLink){
   await get('#city-sheet .ct-room').waitFor({timeout:13500});
   assert(!u.logs.some(x=>x.op==='enter'||x.op==='create'));
 }
-export async function tour(fn,{link=true,extra=0,before}={}){
+export async function tour(fn,{link=true,extra=0,before,limit=8,mobileHost=false,inspect}={}){
   const pair=[];
   try{
     const a=await account('輕舟'),b=await account('岸邊');
@@ -91,18 +97,38 @@ export async function tour(fn,{link=true,extra=0,before}={}){
       await a.rpc('respond',{p_id:from.id,p_accept:true});
     }
     const {room}=await a.rpc('group_create',{p_name:'黃昏小隊',p_ids:[b,...guests].map(u=>u.me.id)});
-    await Promise.all([open(a,1024,room,link),open(b,390,room,false)]);
+    await Promise.all([open(a,mobileHost?390:1024,room,link),open(b,mobileHost?1024:390,room,false)]);
     if(before)await before(a,b,room,guests);
     assert.equal(await b.cmd('organize').count(),0);
     await a.panel('organize',room);
     assert(!a.logs.some(x=>x.op==='create'));
+    if(limit===16){
+      assert.equal(await a.cmd('capacity',8).getAttribute('aria-pressed'),'true');
+      await a.panel('capacity',16);
+      await a.panel('return');
+      await a.panel('organize',room);
+      assert.equal(await a.cmd('capacity',8).getAttribute('aria-pressed'),'true');
+      await a.shot('choose');
+      await a.panel('capacity',16);
+      assert.equal(await a.cmd('capacity',16).getAttribute('aria-pressed'),'true');
+      if(inspect)await inspect(a,'organize');
+      await a.shot('party');
+      assert(!a.logs.some(x=>x.op==='create'));
+    }
     await a.panel('new');
     await Promise.all(pair.map(u=>u.cmd('style',room).waitFor({timeout:18000})));
     const party=(await b.rpc('coast_list')).rooms.find(r=>r.room===room);
     assert(!party.outing.inside);
+    assert.equal(party.outing.capacity??8,limit);
+    assert.equal(a.logs.filter(x=>x.op==='create').at(-1)?.args.p_capacity,limit===16?16:undefined);
+    if(limit===16){
+      assert.match(await a.get('#city-sheet').innerText(),/16/);
+      await a.shot('opened');
+      if(inspect)await inspect(b,'lobby');
+    }
     console.log('actual group and outing created. No presence until each reviewed');
     await b.shot('lobby');
-    await a.enter();await b.enter();
+    await a.enter(limit);await b.enter(limit);
     await Promise.all(pair.map(u=>u.count(2)));
     await fn(a,b,room,guests);
     for(const u of pair){
