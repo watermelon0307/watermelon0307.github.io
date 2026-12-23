@@ -22,7 +22,7 @@
 .gc-title small { font-size: 12.5px; color: var(--wk-ink-2); }
 
 /* 頭像 */
-.gc-face { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--wk-surface-solid-2, #F1F4F8); color: var(--wk-sel-ink); font: 600 20px/1 var(--wk-serif); }
+.gc-face { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--wk-surface-solid-2, #F1F4F8); background: color-mix(in srgb, var(--wk-acc) 16%, var(--wk-surface-solid, #fff)); color: var(--wk-sel-ink); font: 600 20px/1 var(--wk-serif); }
 .gc-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .gc-face.s { width: 38px; height: 38px; font-size: 15px; }
 .gc-face.more { font: 600 14px/1 var(--wk-sans); color: var(--wk-ink-2); }
@@ -66,7 +66,8 @@
 .gc-over .gc-note { max-width: 300px; margin-top: 14px; font-size: 13px; }
 .gc-over .gc-note + .gc-note { margin-top: 4px; }
 .gc-over .wk-btn { min-width: 200px; margin-top: 26px; }
-.gc-over .wk-btn-ghost { min-width: 200px; margin-top: 10px; color: var(--wk-bad); }
+.gc-over .wk-btn-ghost { min-width: 200px; margin-top: 10px; }
+html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 
 /* 格子 */
 .gc-stage { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 6px 14px; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(132px, 1fr); width: 100%; max-width: 1080px; margin: 0 auto; scrollbar-width: none; }
@@ -88,7 +89,7 @@
 @keyframes gc-bar { to { transform: scaleY(1); } }
 
 /* 視訊：立繪或頭像鋪滿，名字壓在下面 */
-.gc-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gc-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .gc-pic.art { object-position: 50% 12%; }
 .gc-tile.v .gc-pic ~ .gc-name, .gc-tile.v.cam .gc-name { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); display: flex; align-items: center; gap: 8px; padding: 4px 11px; border-radius: 12px; color: #fff; background: rgba(24, 32, 44, .66); }
 .gc-tile.v .gc-pic ~ .gc-name b { font-size: 13px; }
@@ -100,7 +101,7 @@
 .gc-tile.me.cam > .gc-face { visibility: hidden; }
 .gc-tile.me.v:not(.cam) .gc-name { position: static; max-width: 100%; display: grid; padding: 0; gap: 0; color: inherit; background: none; }
 .gc-tile.me.v:not(.cam) .gc-name small { color: var(--wk-ink-2); }
-.gc-local { position: absolute; left: 8px; right: 8px; top: 8px; justify-self: center; width: fit-content; max-width: calc(100% - 16px); margin: 0 auto; display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 11px; font: 500 12px/1.4 var(--wk-sans); color: var(--wk-ink-2); background: var(--wk-surface-2); }
+.gc-local { position: absolute; left: 8px; right: 8px; top: 8px; justify-self: center; width: fit-content; max-width: calc(100% - 16px); margin: 0 auto; display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 11px; white-space: nowrap; font: 500 12px/1.4 var(--wk-sans); color: var(--wk-ink-2); background: var(--wk-surface-2); }
 .gc-local svg { width: 13px !important; height: 13px !important; }
 .gc-tile.cam .gc-local { color: #fff; background: rgba(24, 32, 44, .66); }
 
@@ -173,11 +174,14 @@
 .gc-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* 窄機、平板、橫放 */
-@media (max-width: 350px) { .gc-in { padding-inline: 16px; } .gc-card { padding: 16px; } .gc-ctl > span { width: 44px; height: 44px; } #gc .gc-mini.t { padding: 0 9px; font-size: 13px; } .gc-sheet-b { padding-inline: 16px; } }
+@media (max-height: 700px) and (max-width: 699px) { .gc-stage { grid-auto-rows: minmax(108px, 1fr); gap: 8px; } .gc-tile { gap: 5px; padding: 8px; } .gc-face.l { width: 48px; height: 48px; font-size: 20px; } .gc-cap { min-height: 84px; } }
+@media (max-width: 350px) { .gc-local { padding: 4px 7px; } .gc-local svg { display: none !important; } .gc-in { padding-inline: 16px; } .gc-card { padding: 16px; } .gc-ctl > span { width: 44px; height: 44px; } #gc .gc-mini.t { padding: 0 9px; font-size: 13px; } .gc-sheet-b { padding-inline: 16px; } }
 @media (min-width: 700px) {
   .gc-stage { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 10px 28px; grid-auto-rows: minmax(200px, 1fr); }
   .gc-stage[data-n="2"], .gc-stage[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gc-stage[data-n="3"] > :first-child, .gc-stage[data-n="5"] > :first-child { grid-column: auto; }
+  .gc-stage[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .gc-stage[data-n="5"] > :nth-child(n) { grid-column: span 2; } .gc-stage[data-n="5"] > :nth-child(n+4) { grid-column: span 3; }
   .gc-face.l { width: 104px; height: 104px; font-size: 40px; }
   .gc-name b { font-size: 16px; } .gc-tile.v .gc-pic ~ .gc-name b { font-size: 15px; }
   .gc-line1 span { font-size: 19px; }
