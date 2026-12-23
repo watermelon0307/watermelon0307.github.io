@@ -117,7 +117,7 @@ const WAYS = [
 ];
 /** 這串字可以怎麼查：九位數是 UID，像手機號就補上國碼，其他當虹信號或暱稱 */
 export function guesses(text) {
-  const s = text.trim().replace(/^(?:我的)?(?:虹信[號号]|好友[碼码]|UID)\s*[:：]?\s*(?=\S)/i, ''), bare = s.replace(/[\s\-().]/g, ''), out = [];
+  const s = text.trim().replace(/^(?:(?:我的)?(?:虹信[號号]|好友[碼码])(?:\s*[:：]\s*|\s+)(?=\S)|UID\s*[:：]?\s*(?=\d))/i, ''), bare = s.replace(/[\s\-().]/g, ''), out = [];
   if (!s) return out;
   const link = /https?:\/\/\S+[?&](?:add|card|group)=[\w-]+/i.exec(s); if (link) return [{ key: link[0], title: '開啟連結', kind: 'link' }];   // 朋友傳來的邀請連結，整段貼上也認得
   if (/^\d{9}$/.test(bare)) out.push({ key: bare, title: ['搜尋 ', name(bare)], sub: 'UID', kind: 'uid' });
@@ -150,7 +150,7 @@ export function openAdd(stage, code) {
       return [
         finder({ value: q, placeholder: '虹信號 / UID / 手機號', oninput: (t) => { q = t; miss = null; v.redraw(); }, onenter: () => (ways.length === 1 || ways[0]?.kind === 'uid') && find(ways[0]) }),   // 手機號有好幾個國家可能時，讓人自己選
         miss ? h('div.ad-miss', { key: 'miss', role: 'status' }, h('h2', miss.title), h('p', miss.text), miss.invite && btn('改用邀請連結', go(WAYS[3][5]), { small: true, icon: 'link' }))
-          : ways.length ? list(ways.map((g) => row({ key: g.key, icon: 'search', tone: 't0', title: g.title, sub: g.sub, value: busy === g.key ? '搜尋中…' : '', chevron: busy !== g.key, onclick: () => find(g) }))) : [
+          : ways.length ? list(ways.map((g) => row({ key: g.key, icon: g.kind === 'link' ? 'link' : 'search', tone: 't0', title: g.title, sub: g.sub, value: busy === g.key ? '搜尋中…' : '', chevron: busy !== g.key, onclick: () => find(g) }))) : [
             p && h('div.ad-mine', { key: 'mine' }, h('button.ad-id', { 'aria-label': '複製我的虹信號', onclick: async () => stage.toast((await copy(p.handle || p.code)) ? '已複製虹信號' : '複製不了，請長按選取') }, h('span.so-clip', '我的虹信號：', h('b', name(p.handle || p.code))), icon('copy')), iconBtn('qr', '我的二維碼', () => myCode(stage))),
             list(WAYS.filter((w) => !(minor() && ['phones', 'meet'].includes(w[0]))).map(([key, glyph, tone, title, sub, load]) => row({ key, icon: glyph, tone, title, sub, badge: key === 'requests' ? n : 0, onclick: go(load) })))]
       ];

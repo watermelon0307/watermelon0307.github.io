@@ -8,7 +8,7 @@ import { go } from './go.mjs';
 await css(import.meta.url, './group.css');
 
 // ---------- 資料 ----------
-const store = cache('groups', 1200000), KEEP = 6;
+const store = cache('groupinfo', 1200000), KEEP = 6;   // 不要跟群聊列表（groups.mjs 的 'groups'，一列只有名字和人數）共用一格
 /** 上次看到的群資料（離線、先畫一次用） */
 export const last = (room) => (store.get() || []).find((x) => x.id === room || x.chans?.some((c) => c.id === room)) || null;
 function keep(G) { store.set([G, ...(store.get() || []).filter((x) => x.id !== G.id)].slice(0, KEEP)); return G; }
