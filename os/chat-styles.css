@@ -872,10 +872,6 @@ html.wk.wk-lite .cs-top::before { animation: none !important; opacity: .55; }
 [data-cs-pv="warmth"] .pr :is(.bt, .bm) { box-shadow: 0 0 0 .5px var(--c-line-2), 0 2px 3px -1.5px color-mix(in srgb, var(--wk-ink, #1C2A38) 45%, transparent); }
 [data-cs-pv="warmth"] .pr .bm { background: linear-gradient(90deg, transparent 20%, var(--w-warm) 40% 60%, transparent 80%) 50% 100% / 100% 1px no-repeat, var(--cr-mine); }
 /* 藍天：浮起的分頁列也是一顆會流動的膠囊（原本就是膠囊底） */
-html[data-chat-style="plane"] .cs-nav.wk-cap-soft > .wk-cap { background: var(--c-fill-2); box-shadow: none; border-radius: 22px; }
-html[data-chat-style="plane"] .cs-nav [data-wx-tab].on .ic::before { display: none; }
-html[data-chat-style="plane"] .cs-nav [data-wx-tab] { height: 52px; border-radius: 22px; }
-html[data-chat-style="plane"] .cs-nav [data-wx-tab].on:not(.wk-cap-cur) { background: var(--c-fill-2); }
 /* 其他排版的篩選膠囊：選中那一顆的底換成會流動的膠囊，顏色照各自的習慣 */
 html:not([data-chat-style="warmth"]) .cs-chips > .wk-cap { box-shadow: none; }
 html[data-chat-style="ink"] .cs-chips > .wk-cap { background: var(--c-btn); }
