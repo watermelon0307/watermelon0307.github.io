@@ -117,6 +117,7 @@ export function openImport(W, {back, saved}) {
       return run('read')
     }
     if (['limit','encoding','format','method','empty','zone'].includes(code)) return landing(code)
+    if (code === 'calendar_unavailable') return landing('noCalendar')
     if (e?.status === 409) return landing('stale')
     landing(op === 'add' ? 'check' : 'retry')
   }
@@ -136,7 +137,7 @@ export function openImport(W, {back, saved}) {
     picker.value = ''
     receive()
   }
-  async function run(op, file) {
+  async function run(op, file, minutes, slot) {
     if (job || !alive()) return
     clearTimeout(expiry)
     const controller = job = new AbortController()
@@ -164,12 +165,16 @@ export function openImport(W, {back, saved}) {
       } else {
         b.ticket = page.ticket
         if (op === 'review') b.chosen = [...chosen]
+        else if (op === 'compare') Object.assign(b, {proof:page.proof, minutes})
+        else if (op === 'omit') Object.assign(b, {proof:page.proof, slot})
         else Object.assign(b, {proof:page.proof, confirm:true})
       }
       const value = await call(b, controller.signal)
       if (!active()) { discard(value); return }
       finish()
-      if (op === 'add') {
+      // A newly occupied time produces a fresh, uncommitted review.
+      // Only a second explicit approval can add those reminders.
+      if (op === 'add' && value?.changed !== true) {
         if (value?.created !== chosen.size || value.scheduled !== chosen.size) return landing('check')
         const start = Math.min(...page.items.map(row => row.dueAt))
         page = null
@@ -179,6 +184,10 @@ export function openImport(W, {back, saved}) {
         button(content, 'show', t('show'), () => goBack(start)).className = 'td-primary'
         button(content, 'more', t('more'), () => landing())
       } else {
+        if (op === 'omit') {
+          if (!chosen.delete(slot) || value?.items?.length !== chosen.size ||
+              value.items.some(row => !chosen.has(row.slot))) return landing('stale')
+        }
         page = value
         expiry = setTimeout(() => landedIfVisible(), Math.max(0, page.until - Date.now()))
         content.replaceChildren()
@@ -221,6 +230,7 @@ export function openImport(W, {back, saved}) {
     // names, at confirmation. Never change what is written to the task.
     if (row.title) node(info, 'bdi', '', onChange ? shown(row.title) : row.title).setAttribute('data-no-hans','')
     if (row.occurrence) node(info, 'small', '', t('instance')+' '+row.occurrence)
+    let startLabel
     if (row.dueAt) {
       const d = new Date(row.dueAt)
       const pad = n => String(n).padStart(2,'0')
@@ -228,9 +238,21 @@ export function openImport(W, {back, saved}) {
       const clock = [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(':')
       const local = node(info, 'time', '', date + ' ' + clock)
       local.dateTime = d.toISOString()
+      startLabel = local.textContent
       if (row.allDay) node(info, 'small', '', I.t('agenda.allDay'))
       else if (row.source !== page.zone) node(info, 'small', '', t('from') + ' ' + row.source)
     } else if (row.day) node(info, 'time', '', row.day)
+    if (!onChange && row.busy) {
+      const {overlap, day, peers} = row.busy
+      const line = node(info, 'small', 'ci-note', overlap ? t('busy', overlap) : t('clear'))
+      line.dataset.icsOverlap = overlap
+      if (peers) node(info, 'small', 'ci-note', t('peers', peers))
+      if (day) node(info, 'small', 'ci-note', t('dayNotes', day))
+      if (page.items.length > 1) {
+        const omit = button(box, 'omit', t('omit'), () => run('omit', undefined, undefined, row.slot))
+        omit.setAttribute('aria-label', [t('omit'), row.title, startLabel].join(' · '))
+      }
+    }
     if (row.state !== 'ready') {
       const note = node(info, 'small', 'ci-note', (row.title ? '' : '#' + (row.slot+1) + ' · ') + t(row.expandable ? 'canExpand' : row.reason === 'title' ? 'badTitle' : row.reason || row.state))
       if (row.state === 'removed') note.classList.add('ag-bad')
@@ -392,9 +414,24 @@ export function openImport(W, {back, saved}) {
   }
   function review() {
     title.textContent = t('confirm')
-    announce(t('zoneHint') + ' ' + page.zone)
+    const zone = t('zoneHint') + ' ' + page.zone
+    announce(page.changed ? t('busyChanged') + ' ' + zone : zone, page.changed)
     if (page.items.some(row=>row.occurrence)) currentRange()
     node(content, 'p', '', t('copy'))
+    if (!page.minutes) {
+      button(content, 'compare', t('compare'), () => run('compare', undefined, 1))
+    } else {
+      const label = node(content, 'label', 'ag-field', t('span'))
+      const field = node(label, 'select')
+      field.name = 'minutes'
+      for (const n of [1, 30, 60, 120]) {
+        const option = node(field, 'option', '', n === 1 ? t('oneMinute') : t('minutes', n))
+        option.value = String(n)
+        option.selected = n === page.minutes
+      }
+      field.onchange = () => run('compare', undefined, Number(field.value))
+      node(content, 'p', '', t('compareHint'))
+    }
     const removed = page.items.filter(r => r.state === 'removed').length
     if (removed) node(content, 'p', 'ag-bad', t('restore', removed))
     const list = node(content, 'div', 'ci-list')

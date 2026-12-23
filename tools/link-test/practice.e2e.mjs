@@ -225,10 +225,43 @@ async function run(lab) {
       assert.deepEqual(model, { purpose: 'chat', kind: 'link', hasLength: false, pay: false })
       await saved()
     }
+    if (trialMode === 'relation' || trialMode === 'relationLive') {
+      // Three real accounts, two identical names. No model requested
+      // while selecting a speaker, changing input or reviewing settings.
+      for (const [question, tie, mode] of [
+        ['阿澄，我們是什麼關係？', labels[2], 'bond'],
+        ['我是你的誰？', '搭檔，叫小禾', 'bond'],
+        [message, labels[2], 'name'],
+        ['我們是什麼關係？再問明天哪裡見？', labels[2], ''],
+        ['你跟我是什麼關係？', '同學，曾一起摺紙', ''],
+        ['你跟我是什麼關係？', '', ''],
+        ['誰帶你來的？', labels[2], ''],
+      ]) {
+        const r = await review({ ...draft, message: question, tie })
+        assert.equal(r.focus || '', mode, question)
+        assert.equal(r.mine, mode ? '' : labels[0])
+        assert.equal(r.target, other.label)
+        if (mode) assert.doesNotMatch(JSON.stringify(r), /文姐|帶你入社|夏社長/)
+        if (mode === 'bond') assert.equal(r.relation, tie.split('，')[0])
+        await trial({ op: 'discard', ticket: r.ticket })
+      }
+      const own = { ...draft, targetKey: mine.key, targetLabel: mine.label,
+        message: '我們是什麼關係？', mine: '搭檔，叫「文姐」', tie: '' }
+      const r = await review(own)
+      assert.equal(r.mine, '搭檔')
+      assert.equal(r.nickname, '文姐')
+      assert.equal(r.focus, 'bond')
+      assert.doesNotMatch(JSON.stringify(r), /阿文|新同學|夏社長/)
+      await assert.rejects(ask(r, { ...own, mine: '同事' }), /approval_ended/)
+      assert.equal(requests.length, 0)
+      await saved()
+    }
     if (trialMode === 'api' || trialMode === 'first') {
       const preview = await review(draft)
       assert.equal(preview.target, other.label)
       assert.equal(preview.nickname, '阿文')
+      assert.equal(preview.focus, 'name')
+      assert.equal(preview.mine, '')
       assert.equal(preview.mode, 'official')
       assert.equal(preview.book, '')
       assert.doesNotMatch(JSON.stringify(preview), /PRIVATE/)
@@ -254,7 +287,7 @@ async function run(lab) {
       await assert.rejects(ask(canceled, draft), /(consent|role|profile)_changed/)
       await verifyMeter(owner, 2)
     } else {
-      assert(['ui', 'lite', 'interrupt', 'character', 'reverse', 'own', 'member'].includes(trialMode))
+      assert(['ui', 'lite', 'interrupt', 'character', 'reverse', 'own', 'member', 'relation', 'relationLive'].includes(trialMode))
       const frame = p.frameLocator('iframe[src*="Link.html"]').last()
       const q = (s) => frame.locator(s),
         panel = q('#lksheet.on .lk-practice')
@@ -291,7 +324,7 @@ async function run(lab) {
         target = panel.locator('select'),
         box = panel.locator('input[type=checkbox]')
       const shot = async (label, node = panel) => {
-        if (['example', 'peer', 'inviter'].includes(label))
+        if (['example', 'peer', 'inviter', 'result'].includes(label))
           await p.locator('.ywc.on').waitFor({ state: 'hidden', timeout: 5000 })
         await node.evaluate(async (el) => {
           await document.fonts.ready
@@ -363,6 +396,28 @@ async function run(lab) {
         await target.selectOption(id)
       }
       await selectOther()
+      if (trialMode === 'relation' || trialMode === 'relationLive') {
+        await shot('choices')
+        await click('relation')
+        assert.equal(await line.inputValue(), '我們是什麼關係？')
+        assert(await panel.locator('[data-trial=nickname]').isHidden())
+        await line.blur()
+        await shot('question')
+        await click('review')
+        await stage('review')
+        const body = await panel.innerText()
+        assert.match(body, /你們是新同學/)
+        assert.match(body, /阿文/)
+        assert.doesNotMatch(body, /文姐|帶你入社|夏社長|PRIVATE/)
+        assert.equal(requests.length, 0)
+        await shot('relation')
+        await click('edit')
+        await stage('draft')
+        assert.equal(await line.inputValue(), '我們是什麼關係？')
+        await line.fill('')
+        await click('nickname')
+        assert.equal(await line.inputValue(), '你平常怎麼叫我？')
+      }
       await line.fill(message)
       await line.blur()
       await shot('draft')
@@ -374,7 +429,7 @@ async function run(lab) {
         mine.label,
         persona,
         unsaved,
-        labels[0],
+        '這句不帶入邀請人另填的關係和稱呼',
         labels[2],
         '阿文',
         message,
@@ -383,6 +438,7 @@ async function run(lab) {
         assert.ok(shown.includes(disclosed), disclosed)
       assert.ok(!shown.includes(world))
       assert.ok(!shown.includes(labels[1]))
+      assert.ok(!shown.includes(labels[0]))
       assert.doesNotMatch(shown, /PRIVATE/)
       assert.equal(requests.length, 0)
       await shot('review')
@@ -397,13 +453,33 @@ async function run(lab) {
       await stage('draft')
       assert.equal(await line.inputValue(), '')
       await selectOther()
-      await line.fill(message)
+      if (trialMode === 'relationLive') await click('relation')
+      else await line.fill(message)
       await click('review')
       await stage('review')
       await panel.evaluate((el) => (el.scrollTop = el.scrollHeight))
       await shot('consent')
       assert.equal(requests.length, 0)
-      if (trialMode === 'ui') {
+      if (trialMode === 'relationLive') {
+        await click('ask')
+        await panel.locator('[role=alert],.spoken').first().waitFor({ timeout: 97000 })
+        if (await panel.locator('[role=alert]').count())
+          throw Error((await panel.innerText()).slice(0, 96) + ' local trial ' + JSON.stringify(lab.answers[0]).slice(0,120))
+        await stage('result')
+        assert.equal(lab.requests.length, 1)
+        const input = JSON.stringify(lab.requests[0].messages)
+        assert.match(input, /新同學/)
+        assert.match(input, /親口說你們的關係/)
+        assert.match(input, /阿文/)
+        assert.doesNotMatch(input, /文姐|帶你入社|夏社長|PRIVATE/)
+        const response = await panel.locator('.spoken p').textContent()
+        assert.match(response, /新同[學学]/)
+        assert.doesNotMatch(response, /文姐|夏社長|主人|叫|稱呼/)
+        assert.equal(requests.length, 1)
+        await verifyMeter(owner, 1)
+        await shot('result')
+        console.log('✓ One approved private rehearsal', response)
+      } else if (trialMode === 'ui') {
         await click('ask')
         await stage('asking')
         await shot('sending')
