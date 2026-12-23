@@ -45,11 +45,11 @@ try{
       if(new Set(pixels).size<24)throw Error('blank output');
       return pixels;
     };
-    const render=(id,clock,done,ride)=>{
+    const render=(id,clock,done,ride,angle=-.6)=>{
       city.at=map.pins[id].at;city.clock=clock;
       city.done=done?jobs.map(j=>({id:j.id,at:0})):[];
       const {x,z}=ride||map.pins[id];
-      const pose={x,z,city,angle:-.6,zoom:.78,heading:-.38,stride:0,trail:[],ride,elapsed:0,mode:'street'};
+      const pose={x,z,city,angle,zoom:.78,heading:-.38,stride:0,trail:[],ride,elapsed:0,mode:'street'};
       batches=instances=0;
       return [sample(camera,canvas,pose),sample(flat,paper,pose)];
     };
@@ -57,6 +57,21 @@ try{
       const before=render(id,clock,false,ride),after=render(id,clock,true,ride);
       const changes=before.map((pixels,k)=>pixels.reduce((n,p,i)=>n+(p!==after[k][i]),0));
       return {batches,instances,changes};
+    };
+    window.islandGroup=()=>{
+      const {x,z}=map.pins[0],solo=render(0,240,false);
+      city.peers=Array.from({length:15},(_,i)=>({
+        ...initial(),x:x-3+i%5*1.4,z:z-2+Math.floor(i/5)*1.6,gesture:i%2?1:undefined
+      }));
+      const team=render(0,240,false);
+      render(0,240,false,null,1.23);
+      const back=render(0,240,false);
+      city.peers=[];
+      const clear=render(0,240,false);
+      return solo.map((pixels,k)=>{
+        const changed=(a,b)=>a.reduce((n,p,i)=>n+(p!==b[i]),0);
+        return [changed(pixels,team[k]),changed(team[k],back[k]),changed(pixels,clear[k])];
+      });
     };
     window.cleanup=()=>{camera.dispose();flat.dispose();};
     return jobs.map(j=>j.target.id);
@@ -67,6 +82,13 @@ try{
     console.log(id,JSON.stringify(r));
     assert(r.batches>0&&r.batches<80&&r.instances>0&&r.instances<9000);
     if(ids.includes(id))assert(r.changes.every(n=>n>40),'site '+id+' should visibly change in both modes');
+  }
+  const changes=await page.evaluate(()=>islandGroup());
+  console.log('visitors, return to heading, leave',JSON.stringify(changes));
+  for(const [seen,drift,left] of changes){
+    assert(seen>40,'the visitors are visible at the harbour');
+    assert.equal(drift,0,'returning to the same angle must restore the group');
+    assert.equal(left,0,'no guest pixels after everyone leaves');
   }
   await page.evaluate(()=>cleanup());
   assert.deepEqual(errors,[]);
