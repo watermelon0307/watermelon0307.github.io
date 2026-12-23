@@ -302,7 +302,11 @@
     l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE.replace(/chat-styles\/$/, 'fonts/') + f + '/' + f + '.css'; l.setAttribute('data-wcs-font', f);
     l.onerror = function () { l.remove(); delete sheets['@' + f]; }; document.head.appendChild(l);
   }
-  function need(id) { return Promise.all(sheetsOf(id).map(load)).then(function (r) { return r.every(Boolean); }); }
+  var asks = {};   // 還在等的那幾種：重疊的請求共用同一個結果
+  function need(id) {
+    if (asks[id]) return asks[id];
+    return (asks[id] = Promise.all(sheetsOf(id).map(load)).then(function (r) { delete asks[id]; return r.every(Boolean); }));
+  }
   function load(f) {
     if (sheets[f] === 1) return Promise.resolve(true);
     if (sheets[f]) return sheets[f];
@@ -339,10 +343,14 @@
     } catch (e) { /* 略過 */ }
     finally { notifying = previous; }
   }
-  function refresh() { need(get()); emit(); }
+  function refresh() {   // 別的視窗換了排版或語言：一樣等樣式到了才換
+    var id = get(), turn = ++selection;
+    if (ready(id)) emit();
+    else need(id).then(function () { if (turn === selection && get() === id) emit(); });
+  }
   function retry() {
-    var id = get(), f = sheetOf(id);
-    if (!f || sheets[f]) return;
+    var id = get();
+    if (sheetsOf(id).every(function (f) { return sheets[f]; })) return;   // 都載好了，或還在載
     var turn = ++selection;
     need(id).then(function (ok) { if (ok && turn === selection && get() === id) emit(); });
   }
