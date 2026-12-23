@@ -14,6 +14,14 @@ try {
   assert.equal(await bar(s), '現在是原本的樣子'); assert.equal(await s.locator('.st-back').count(), 0); assert.equal(zero['warmth.tokens'], null);
   ok('沒換過主題：說的是「原本的樣子」，不是別的主題名');
 
+  /* 夜：桌布是系統自己放的夜景，不能說成「改過」，預覽畫的就是那一張；換了主題再換回來，夜景還在 */
+  await s.evaluate(() => WOS.instance().pickTone('night')); for (let i = 0; i < 40 && !(await all(s))['warmth.wallpaper']; i++) await sleep(150); await sleep(900);
+  const nite = await all(s); assert.match(nite['warmth.wallpaper'], /"dream:/); await s.evaluate(() => WOS.instance().reTok()); await sleep(300);
+  assert.equal(await bar(s), '現在是原本的樣子'); assert(await s.evaluate(() => WOS.instance().T().wall.includes('dream-wall/') && !WOS.instance().T().cwall.includes('dream-wall/')), '主畫面畫夜景，聊天室是系統的底');
+  await tap(s, '#sdpanel .card:has-text("草莓信箋")'); await tap(s, APPLY); await tap(s, '.st-back'); assert.equal((await all(s))['warmth.wallpaper'], nite['warmth.wallpaper']);
+  await s.evaluate(() => { localStorage.removeItem('warmth.local.studioprev'); WOS.instance().pickTone('mist'); }); for (let i = 0; i < 40 && (await all(s))['warmth.wallpaper']; i++) await sleep(150); await sleep(900); await s.evaluate(() => WOS.instance().reTok()); await sleep(300);
+  assert.deepEqual(await all(s), zero); ok('夜裡：系統放的夜景不算改過，預覽和真的主畫面一樣');
+
   /* 換整套 → 一下換回來 → 再一下又換過去 */
   await tap(s, '#sdpanel .card:has-text("草莓信箋")'); assert.match(await bar(s), /草莓信箋/); await tap(s, APPLY);
   const berry = await all(s); assert.equal(berry['warmth.theme'], 'strawberry-letter'); assert(berry['warmth.wallpaper']);

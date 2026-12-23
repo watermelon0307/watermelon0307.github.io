@@ -313,7 +313,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </div></sc-if>
 
 <sc-if value="{{pn.desk}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div class="card line" style="margin-top: 14px"><span><b>真的主畫面在這裡排</b><small>長按空白處：拖圖示、放資料夾、加小工具、換頁</small></span><a href="Home.dc.html" class="pbtn mini tap">去主畫面</a></div>
+  <div class="card line" style="margin-top: 6px"><span><b>真的主畫面在這裡排</b><small>長按空白處：拖圖示、放資料夾、加小工具、換頁</small></span><a href="Home.dc.html" class="pbtn mini tap">去主畫面</a></div>
   <div class="gc" style="margin-top: 10px; padding: 12px 14px; border-radius: 14px"><b style="font-size: 13.5px">大時鐘的字</b> <span style="font-size: 12.5px; color: var(--wk-ink-2)">點了就換</span>
     <div style="display: flex; gap: 8px; margin-top: 10px"><sc-for list="{{clockFonts}}" as="k" hint-placeholder-count="3"><button sc-camel-on-click="{{k.go}}" aria-pressed="{{k.on}}" style="flex: 1; height: 58px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: {{k.bg}}; color: {{k.c}}; box-shadow: inset 0 0 0 1px var(--wk-line)"><span style="font-family: {{k.ff}}; font-weight: {{k.fw}}; font-size: 22px; line-height: 26px; font-variant-numeric: tabular-nums">9:41</span><span style="font-size: 11px; font-weight: 600">{{k.n}}</span></button></sc-for></div>
   </div>
@@ -942,7 +942,7 @@ class Component extends DCLogic {
     tok: this.fromTpl('warmth'), applied: '', prevOn: false, resetAsk: false, hist: [], bindWho: 'all', bubSide: 'mine',
     plPlay: true,
     sheet: null, sheetLast: 'export', imp: { text: '', diag: [], ok: false, clean: null }, svName: '', schemes: [], assets: [],
-    asType: 'wall', up: null, asLic: false, upWall: '', photo: '', toast: null, toastLast: '', copied: false, lowpower: false,
+    asType: 'wall', up: null, asLic: false, upWall: '', photo: '', sysWall: '', toast: null, toastLast: '', copied: false, lowpower: false,
     fontFor: 'ui', fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false, roomStyle: 'glass', roomNight: false
   };
 
@@ -962,7 +962,7 @@ class Component extends DCLogic {
     } catch (e) { /* 草稿壞了就不接 */ }
     this._draftJ = JSON.stringify(patch.tok || this.state.tok);
     try { const sc = JSON.parse((ls && ls.getItem('warmth.schemes')) || '[]'); patch.schemes = Array.isArray(sc) ? sc.filter((x) => x && x.tok && x.n).slice(0, 12) : []; } catch (e) { patch.schemes = []; }
-    try { const w = JSON.parse((ls && ls.getItem('warmth.wallpaper')) || 'null'); if (w && w.bg) patch.photo = String(w.bg); } catch (e) {}
+    setTimeout(() => this.wallSync(this.state.tok), 0);
     patch.lowpower = !!(ls && ls.getItem('warmth.lowpower') === '1');
     try { const rs = JSON.parse((ls && ls.getItem('warmth.roomstyle')) || 'null'); if (rs && this.RSTY[rs.style]) { patch.roomStyle = rs.style; patch.roomNight = rs.night === true; } } catch (e) {}
     // 從別的畫面直接開到某個分頁：網址後面的 #icons／#keyboard／#color…（見 linkOf），或是舊的 warmth.studio.open（'quick:icon'、'creator:bubble'）
@@ -1025,7 +1025,7 @@ class Component extends DCLogic {
   readTok() {
     const ls = this.ls(); let o = null, th = '';
     try { o = JSON.parse(ls.getItem('warmth.tokens') || 'null'); th = ls.getItem('warmth.theme') || ''; } catch (e) { o = null; }
-    const own = (t) => { try { const w = JSON.parse(ls.getItem('warmth.wallpaper') || 'null'); if (w && w.bg && !/^studio:/.test(String(w.id || ''))) t.wp = 'photo'; } catch (e) { /* 略過 */ } return t; };
+    const own = (t) => { if (this.LK.wallNow().who === 'own') t.wp = 'photo'; return t; };
     if (o && typeof o === 'object' && o.tpl && (th || o.tpl !== 'star-glass')) { const t = this.sanitize(o).tok; return this.withParts(t.tpl === 'warmth' && t.wp === 'mist' ? own(t) : t); }
     if (!o && this.TPL.some((x) => x.id === th)) return this.withParts(this.fromTpl(th));
     const t = own(this.fromTpl('warmth')); if (o && o.binds) t.binds = this.sanitize({ tpl: 'warmth', binds: o.binds }).tok.binds;   // 只剩各位 TA 的專屬設定（換過方案留下的）
@@ -1095,8 +1095,13 @@ class Component extends DCLogic {
       eye: typeof window.EyeDropper === 'function', eyeT: this.tr('pick.eye', '用吸管取色'), wallT: this.tr('pick.wall', '從桌布取色'), drop: () => { try { new window.EyeDropper().open().then((x) => put(String(x.sRGBHex).toUpperCase()), () => {}); } catch (e) { this.toastMsg(this.tr('pick.noeye', '這個瀏覽器不能用吸管')); } } };
   }
   // 外觀在別處換過了（方案、美化碼、市場）：讀回套用中的主題
+  // 預覽裡的「現在這張」：只有自己換過的（或主題本來就用它的）才算；系統夜裡放的那張只拿來畫預覽
+  wallSync(tok) {
+    const w = this.LK.wallNow(), photo = w.who === 'own' || (w.bg && tok.wp === 'photo') ? w.bg : '', sysWall = w.who === 'sys' ? w.bg : '';
+    if (photo !== this.state.photo || sysWall !== this.state.sysWall) this.setState({ photo, sysWall });
+  }
   reTok() {
-    const tok = this.readTok();
+    const tok = this.readTok(); this.wallSync(tok);
     const j = JSON.stringify(tok), pv = this.prevHas(); if (pv !== this.state.prevOn) this.setState({ prevOn: pv }); if (j === JSON.stringify(this.state.tok) && j === this.state.applied) return;
     clearTimeout(this._dt); this._dt = 0; this._forked = false; this._base = j;
     try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
@@ -1252,6 +1257,7 @@ class Component extends DCLogic {
         try { window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone' })); }
         catch (e) { /* 舊瀏覽器 */ } finally { this._sendingTone = false; }
         const current = this.TONES.find((r) => r[0] === key);
+        setTimeout(() => this.wallSync(this.state.tok), 600);   // 夜與日的系統桌布由外殼換
         if (current) window.WOS.toast(this.tr('tone.done', '已換成「{n}」').replace('{n}', this.tr('tone.' + key, current[1])), 1500);
       }, 0);
     });
@@ -1715,7 +1721,7 @@ class Component extends DCLogic {
     const T = this.T();
     const tp = this.tplOf(t.tpl);
     const nDiff = this.diffCount(t);
-    const dirty = nDiff > 0, nOwn = this.diffKeys(t, this.fromTpl(t.tpl)).filter((k) => k !== 'parts').length;
+    const dirty = nDiff > 0, nOwn = this.diffKeys(t, this.fromTpl(t.tpl)).filter((k) => k !== 'parts' && !(k === 'wp' && t.tpl === 'warmth' && t.wp === 'photo')).length;   // 沒換主題、只是主畫面放了自己的照片（或系統配色附的桌布）：不算改過
     const pane = s.pane, main = this.mainOf(pane);
     const toolK = pane === 'icon' ? 'icons' : pane === 'kbd' ? 'keyboard' : '';
     const baseJ = s.applied || this._base || '', pend = !s.holdTok && !!baseJ && JSON.stringify(t) !== baseJ;
@@ -1810,10 +1816,13 @@ class Component extends DCLogic {
     const ctd = { t1: ctFmt(r1), c1: this.lvlC(r1), t2: ctFmt(r2), c2: this.lvlC(r2), t3: ctFmt(r3), c3: this.lvlC(r3) };
 
     // ----- quick: theme -----
-    const themes = [this.BASE].concat(this.TPL).map((x) => {
+    // 「原本的樣子」畫的是這支手機真的會回到的樣子：晚上是暗的，桌布是系統放的那張
+    const nt = this.LK.T(this.fromTpl('warmth'), { night: this.LK.night(), sysWall: s.sysWall }), bw = { id: 'mist', n: '原本的', bg: nt.wall, dark: nt.wallDark };
+    const themes = [this.BASE].concat(this.TPL).map((x0) => {
+      const x = x0 === this.BASE && nt.dark ? Object.assign({}, x0, { bg: nt.bg, surface: nt.sf, text: nt.tx }) : x0;
       const on = t.tpl === x.id;
       const glassy = x.mat === 'glass' || x.mat === 'liquid';
-      const wl0 = this.wallOf(x.wp), round = x.mat === 'tech' ? 3 : x.mat === 'parchment' || x.mat === 'satin' ? 5 : x.mat === 'paper' ? 8 : 10;
+      const wl0 = x0 === this.BASE ? bw : this.wallOf(x.wp), round = x.mat === 'tech' ? 3 : x.mat === 'parchment' || x.mat === 'satin' ? 5 : x.mat === 'paper' ? 8 : 10;
       return Object.assign(this.sel(on), { pick: () => this.pickTpl(x.id), n: x.n, d: x.d, wall: wl0.bg, surf: glassy ? this.rgba(x.surface, 0.78) : x.surface, tx: wl0.dark && !glassy ? this.inkOn(x.surface) : x.text, ff: this.fontOf(x.font).ff, on2: this.inkOn(x.accent), bl: round + 'px ' + round + 'px ' + round + 'px 2px', br: round + 'px ' + round + 'px 2px ' + round + 'px', ac: x.accent, ac2: this.autoAc2(x.accent), draft: on && nOwn > 0 });
     });
     const PS = window.YWParts ? window.YWParts.SETS : [], samePt = (a, b) => !!window.YWParts && window.YWParts.same(a || {}, b || {});
@@ -1835,8 +1844,8 @@ class Component extends DCLogic {
     const modeCards = this.cards('mode', [['auto', '跟著主題'], ['dark', '深色'], ['light', '淺色']], t.mode, (v) => this.edit((x) => { x.mode = v; }));
 
     // ----- quick: wall -----
-    const wl = this.WALLS.filter((w) => w.id === 'mist').concat(this.WALLS.filter((w) => w.id !== 'mist')).map((w) => ({ id: w.id, n: w.n, bg: w.bg, dark: w.dark, tagT: '' }));
-    if (s.photo) wl.unshift({ id: 'photo', n: '相簿照片', bg: s.photo, dark: true, tagT: '相簿' });
+    const wl = [t.tpl === 'warmth' ? bw : this.wallOf('mist')].concat(this.WALLS.filter((w) => w.id !== 'mist')).map((w) => ({ id: w.id, n: w.n, bg: w.bg, dark: w.dark, tagT: '' }));
+    if (s.photo) wl.unshift({ id: 'photo', n: '現在這張', bg: s.photo, dark: true, tagT: '目前' });
     if (s.upWall) wl.unshift({ id: 'upload', n: '我匯入的', bg: 'center / cover no-repeat url("' + s.upWall + '")', dark: true, tagT: '匯入' });
     const walls = wl.map((w) => { const on = t.wp === w.id; return Object.assign(this.sel(on), { pick: () => this.edit((x) => { x.wp = w.id; }), n: w.n, bg: w.bg, tx: w.dark ? '#FFFFFF' : 'rgba(40,40,60,.72)', ring: on ? this.SEL : 'inset 0 0 0 1px rgba(255,255,255,.12)', tag: !!w.tagT, tagT: w.tagT }); });
     const wallSl = this.sliders([

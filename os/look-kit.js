@@ -115,7 +115,7 @@
     ];
     /* 原本的樣子：手機一開始的樣子，不算在 16 套裡。單獨套用它＝把主題的設定拿掉（見 plain／reset），所以桌布、聊天室會回到系統自己畫的、跟著系統配色與日夜的樣子；
        在它上面改了別的（氣泡、桌布、字體…）才會存成一份主題，沒改到的地方照系統的 */
-    BASE = { id: 'warmth', n: '原本的樣子', d: '餘溫一開始的霧白', bg: '#EDF2F7', surface: '#FFFFFF', accent: '#557DA6', text: '#27313D', mat: 'glass', wp: 'mist', font: 'sys', night: ['#252C38', '#3A4556', '#DDE3EB'], mine: ['#AFC6DD', '#1F2B38'], mineN: ['#5E7FA3', '#F4F7FA'] };
+    BASE = { id: 'warmth', n: '原本的樣子', d: '餘溫一開始的樣子', bg: '#EDF2F7', surface: '#FFFFFF', accent: '#557DA6', text: '#27313D', mat: 'glass', wp: 'mist', font: 'sys', night: ['#252C38', '#3A4556', '#DDE3EB', '#A9C4E0'], mine: ['#AFC6DD', '#1F2B38'], mineN: ['#5E7FA3', '#F4F7FA'] };
     WALLS = [
       { id: 'starglass', n: '星夜', dark: true, bg: 'radial-gradient(60% 40% at 15% 10%, rgba(111,160,255,.45), rgba(111,160,255,0) 70%), radial-gradient(55% 45% at 90% 30%, rgba(255,140,210,.3), rgba(255,140,210,0) 70%), radial-gradient(60% 50% at 40% 90%, rgba(110,230,200,.2), rgba(110,230,200,0) 70%), #070A1A' },
       { id: 'paper', n: '奶茶紙', dark: false, bg: 'radial-gradient(80% 60% at 30% 20%, #FFFDF8, rgba(255,253,248,0) 70%), linear-gradient(180deg, #F4F0EA, #E8DFD2)' },
@@ -272,9 +272,9 @@
       const s = env || {};
       const tp = this.tplOf(t.tpl);
       let bg = t.bg, sf = t.surface, tx = t.text;
-      const ac = t.accent;
+      let ac = t.accent;
       const raw = tp === this.BASE && t.mode === 'auto' && bg === tp.bg && sf === tp.surface && tx === tp.text, nite = raw && !!s.night;   // 原本的樣子：晚上跟著變暗
-      if (nite) { bg = tp.night[0]; sf = tp.night[1]; tx = tp.night[2]; }
+      if (nite) { bg = tp.night[0]; sf = tp.night[1]; tx = tp.night[2]; if (ac === tp.accent) ac = tp.night[3]; }
       const H = this.toHsl(ac);
       const baseDark = this.lum(bg) < 0.2;
       if (t.mode === 'dark' && !baseDark) { bg = this.hsl(H.h, 28, 10); sf = this.hsl(H.h, 24, 17); tx = '#EEF0FA'; }
@@ -314,15 +314,17 @@
         wall = 'radial-gradient(70% 50% at 70% 8%, ' + this.rgba(ac, dark ? 0.35 : 0.4) + ', rgba(0,0,0,0) 70%), radial-gradient(60% 50% at 10% 90%, ' + this.rgba(ac2, dark ? 0.22 : 0.3) + ', rgba(0,0,0,0) 70%), linear-gradient(180deg, ' + this.mix(bg, dark ? '#FFFFFF' : '#000000', 0.04) + ', ' + bg + ')';
         wallDark = dark;
       }
-      if (nite && t.wp === tp.wp) { wall = 'radial-gradient(90% 46% at 82% 0%, rgba(96,124,160,.3), rgba(96,124,160,0) 72%), linear-gradient(180deg, #2B3444, #1E242E)'; wallDark = true; }
+      const nw = 'radial-gradient(90% 46% at 82% 0%, rgba(96,124,160,.3), rgba(96,124,160,0) 72%), linear-gradient(180deg, #2B3444, #1E242E)';
+      if (nite && t.wp === tp.wp) { wall = nw; wallDark = true; }
+      if (tp === this.BASE && t.wp === tp.wp && s.sysWall) { wall = s.sysWall; wallDark = true; }
       const F = this.fontOf(t.font);
-      return { mine: raw && ac === tp.accent && !t.accent2 ? (nite ? tp.mineN : tp.mine) : null, bg, sf, tx, ac, ac2, muted, onAc, dark, surfA, surfSh, bf, wall, wallDark, font: F.ff, r2: Math.round(22 * t.radius), H };
+      return { mine: raw && t.accent === tp.accent && !t.accent2 ? (nite ? tp.mineN : tp.mine) : null, cwall: raw ? (nite ? nw : this.wallOf(tp.wp).bg) : wall, bg, sf, tx, ac, ac2, muted, onAc, dark, surfA, surfSh, bf, wall, wallDark, font: F.ff, r2: Math.round(22 * t.radius), H };
     }
     chatBase(cfg, T, chatFont) {
       const st = this.CHATSTYLES.find((x) => x.id === cfg.chat.style) || this.CHATSTYLES[0];
       let b;
       if (st.id === 'follow') {
-        b = { wall: T.wall, surf: T.surfA, surfSh: T.surfSh, bf: T.bf, tx: T.tx, muted: T.muted, ac: T.ac, th: T.dark ? this.mix(T.sf, '#FFFFFF', 0.06) : T.sf, thInk: T.tx, mi: T.ac, mi2: T.ac2, miInk: T.onAc, font: T.font, fill: '', dark: T.dark, b0: T.bg };
+        b = { wall: T.cwall || T.wall, surf: T.surfA, surfSh: T.surfSh, bf: T.bf, tx: T.tx, muted: T.muted, ac: T.ac, th: T.dark ? this.mix(T.sf, '#FFFFFF', 0.06) : T.sf, thInk: T.tx, mi: T.ac, mi2: T.ac2, miInk: T.onAc, font: T.font, fill: '', dark: T.dark, b0: T.bg };
         if (T.mine) { b.mi = b.mi2 = T.mine[0]; b.miInk = T.mine[1]; }
       } else {
         b = { wall: st.wall, surf: st.surf, surfSh: st.dark ? 'inset 0 0 0 1px rgba(255,255,255,.08), 0 12px 26px -14px rgba(0,0,0,.6)' : '0 1px 2px rgba(0,0,0,.05), 0 10px 22px -12px rgba(0,0,0,.18)', bf: st.glass ? 'blur(16px) saturate(1.5)' : 'none', tx: st.tx, muted: this.mix(st.tx, st.b0, 0.42), ac: st.ac, th: st.th, thInk: st.thInk, mi: st.mi, mi2: st.mi2, miInk: st.miInk, font: st.font ? this.fontOf(st.font).ff : T.font, fill: st.fill || '', dark: !!st.dark, b0: st.b0 };
@@ -615,6 +617,8 @@
     json(k, d) { try { const v = JSON.parse(this.get(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
     // 同一個視窗的 storage 事件瀏覽器不會自己發；外殼與別的畫面本來就會收到
     poke(k) { try { window.dispatchEvent(new StorageEvent('storage', { key: k, newValue: this.get(k), storageArea: localStorage })); } catch (e) { /* 舊瀏覽器 */ } }
+    /** 主畫面現在的桌布是誰的：sys＝系統自己放的（夜裡的開場夜景 dream:…、霧），own＝使用者自己換的，''＝工作室放的或沒有 */
+    wallNow() { const w = this.json('warmth.wallpaper', null), id = w ? String(w.id || '') : ''; return { bg: w && w.bg ? String(w.bg) : '', who: !w || !w.bg || /^studio:/.test(id) ? '' : /^(dream:|mist$)/.test(id) ? 'sys' : 'own' }; }
     savedPhoto() { const w = this.json('warmth.wallpaper', null); return w && w.bg ? String(w.bg) : ''; }
 
     // 把一套主題套到整支手機。tok 可以缺欄位（市場、專業工作室只帶顏色），會用那個主題的預設補滿。
@@ -644,7 +648,7 @@
         ['warmth.player', JSON.stringify(Object.assign({}, t.player, { colors: { bg: S.bg, box: S.box, p: S.p, s: S.s, a: S.a } }))],
         ['warmth.bubbles', JSON.stringify({ chat: t.chat, bubble: t.bubble, binds: t.binds })],
         [SKIN, JSON.stringify(skin)]
-      ].concat(w ? [['warmth.wallpaper', sysWall ? null : JSON.stringify(w)]] : []);
+      ].concat(w ? [['warmth.wallpaper', sysWall ? (this.wallNow().who === 'sys' ? this.get('warmth.wallpaper') : null) : JSON.stringify(w)]] : []);
       const before = jobs.map((j) => [j[0], this.get(j[0])]);
       // 空間不夠就整份退回，不要留一半新一半舊
       if (!jobs.every((j) => this.set(j[0], j[1]))) { before.forEach((b) => this.set(b[0], b[1])); return { ok: false, msg: '裝置空間不夠，沒有套用' }; }
@@ -664,6 +668,7 @@
     allBub(B) { const L = this.json(LOOK, null) || {}, c = this.chatBub(B); L.bub = Object.assign({}, L.bub, { all: { s: c.s, b: c.b, n: '介面工作室' } }); this.set(LOOK, JSON.stringify(L)); this.poke(LOOK); }
     // 回到一開始：主題自己寫過的那幾個鍵拿掉；各位 TA 的專屬設定留著
     reset(tok, prev, keepWall) {
+      keepWall = keepWall || this.wallNow().who === 'sys';
       const ks = ['warmth.theme', 'warmth.tokens', 'warmth.player', 'warmth.bubbles', SKIN].concat(keepWall ? [] : ['warmth.wallpaper']), before = ks.map((k) => [k, this.get(k)]);
       const own = Object.keys(tok.binds || {}).length || tok.saved, who = this.skinOf(tok, { night: this.night() }).skin.who;
       const next = { 'warmth.tokens': own ? JSON.stringify(tok) : null, 'warmth.bubbles': own ? JSON.stringify({ binds: tok.binds || {} }) : null, [SKIN]: who ? JSON.stringify({ v: 1, who }) : null };
