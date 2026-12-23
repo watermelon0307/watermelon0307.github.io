@@ -42,7 +42,7 @@ export function defineCoreKinds() {
     // 習慣：schedule {type:'daily'|'weekdays'|'weekly', days:[1..7], times:3}、target 一天幾次（或多少）、unit、logs{'YYYY-MM-DD':數量}
     { kind: 'habit', name: '習慣', icon: 'plant', color: 'matcha', route: (o) => '#/habits/' + o.id, defaults: { schedule: { type: 'daily' }, target: 1, unit: '次', logs: {}, reminders: [], order: 0, cue: '', paused: false } },
     // 專注與工時：type focus|break|manual|track
-    { kind: 'session', name: '專注紀錄', icon: 'timer', linkable: false, when: (o) => o.startAt, route: () => '#/time', defaults: { type: 'focus', startAt: null, endAt: null, minutes: 0, taskId: null, projectId: null, category: null, note: '' } },
+    { kind: 'session', name: '專注紀錄', icon: 'timer', linkable: false, recent: false, text: (o) => o.title || `${o.minutes || 0} 分鐘${o.note ? '・' + plain(o.note) : ''}`, when: (o) => o.startAt, route: () => '#/time', defaults: { type: 'focus', startAt: null, endAt: null, minutes: 0, taskId: null, projectId: null, category: null, note: '' } },
     // 收件箱：type text|link|image|voice|file|mail|chat|qr、state new|done、doneTo 變成了哪些物件 [id]、remindAt 之後再看的時間、ocr 圖片裡的字
     { kind: 'inbox', name: '收件箱', icon: 'tray', color: 'caramel', linkable: false, route: (o) => '#/inbox/' + o.id, text: (o) => [o.title, o.content, o.url, o.ocr].filter(Boolean).join('\n'), sub: (o) => plain(o.content).slice(0, 60), defaults: { content: '', type: 'text', from: null, url: null, files: [], state: 'new', doneTo: null, doneAt: null, remindAt: null, ocr: '' } },
     { kind: 'space', name: '空間', icon: 'squares-four', linkable: false, route: (o) => '#/spaces/' + o.id },

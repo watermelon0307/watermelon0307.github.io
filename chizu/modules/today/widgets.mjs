@@ -5,7 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { titleOf, routeOf, iconOf, runTool, tools, modules, isOn } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, addDays, weekOf, WEEK, toDate, timeOf, fmtAgo, fmtDuration, fmtRelDay, nowISO, hm, dateOf, weekday } from '../../core/time.mjs';
-import { occurrences, occurrencesOn, openTasks, tasksOn, setTaskDone, isLate, gapsOn, minutesOn, childrenOf } from '../../core/agenda.mjs';
+import { occurrences, occurrencesOn, openTasks, tasksOn, setTaskDone, isLate, gapsOn, minutesOn, childrenOf, inboxNow } from '../../core/agenda.mjs';
 import { catName } from '../../core/kinds.mjs';
 import { Btn, IconBtn, Icon, Check, Chip, Cat, Row, List, Progress, MonthCal, menu, objectMenu, usePress, useNow, toast, cx } from '../../core/ui.mjs';
 import { openCapture } from '../../shell/capture.mjs';
@@ -72,8 +72,8 @@ export function notes({ size }) {
   return html`<${Box} title="最近的筆記" to="#/notes" action=${html`<${IconBtn} n="plus" size="s" label="寫一篇筆記" onClick=${() => openCapture({ as: 'note' })} />`}>${list.length ? html`<${List}>${list.map((n) => html`<${Row} key=${n.id} title=${titleOf(n)} sub=${size === 's' ? fmtAgo(n.updatedAt) : n.excerpt || '還沒有內容'} meta=${size === 's' ? undefined : fmtAgo(n.updatedAt)} onClick=${() => pane.go(routeOf(n))} />`)}</${List}>` : html`<p class="td-quiet">還沒有筆記。先寫下來，之後再決定放哪裡。</p>`}</${Box}>`;
 }
 export function inbox({ size }) {
-  const list = store.where('inbox', (o) => o.state === 'new', { archived: false }).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)), pane = usePane();
-  return html`<${Box} title="收件箱" to="#/inbox" note=${list.length ? list.length + ' 則' : ''}>${list.length ? html`<${List}>${list.slice(0, 3).map((o) => html`<${Row} key=${o.id} title=${o.title || o.content || '沒有文字'} sub=${size === 's' ? undefined : fmtAgo(o.createdAt)} onClick=${() => pane.go('#/inbox')} />`)}</${List}>` : html`<p class="td-quiet">都整理好了。</p>`}</${Box}>`;
+  const list = inboxNow().sort((a, b) => b.createdAt.localeCompare(a.createdAt)), pane = usePane();
+  return html`<${Box} title="收件箱" to="#/inbox" note=${list.length ? list.length + ' 則' : ''}>${list.length ? html`<${List}>${list.slice(0, 3).map((o) => html`<${Row} key=${o.id} title=${titleOf(o)} sub=${size === 's' ? undefined : fmtAgo(o.createdAt)} onClick=${() => pane.go('#/inbox/' + o.id)} />`)}</${List}>` : html`<p class="td-quiet">都整理好了。</p>`}</${Box}>`;
 }
 export function projects({ size }) {
   const list = store.all('project', { archived: false }).filter((p) => p.status !== 'done').slice(0, { s: 3, m: 4, l: 8 }[size]), T = store.all('task');

@@ -2,14 +2,14 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, addDays, timeOf, nowISO, fmtDuration, hm, mins } from '../../core/time.mjs';
-import { occurrencesOn, openTasks, tasksOn, gapsOn, minutesOn } from '../../core/agenda.mjs';
+import { occurrencesOn, openTasks, tasksOn, gapsOn, minutesOn, inboxNow } from '../../core/agenda.mjs';
 import { toast } from '../../core/ui/overlay.mjs';
 
 const part = (t) => { const h = +t.slice(0, 2); return h < 12 ? '上午' : h < 18 ? '下午' : '晚上'; };
 const say = (t) => { const [h, m] = t.split(':').map(Number); return `${part(t)} ${h > 12 ? h - 12 : h} 點${m ? (m === 30 ? '半' : ` ${m} 分`) : ''}`; };
 export function counts(date = today()) {
   const occ = occurrencesOn(date);
-  return { tasks: openTasks(date).length, events: occ.filter((o) => o.event.status !== 'done').length, notes: store.all('note', { archived: false }).length, inbox: store.where('inbox', (o) => o.state === 'new', { archived: false }).length, focus: minutesOn(date), late: tasksOn(date).late.length, done: tasksOn(date).done.length, occ };
+  return { tasks: openTasks(date).length, events: occ.filter((o) => o.event.status !== 'done').length, notes: store.all('note', { archived: false }).length, inbox: inboxNow().length, focus: minutesOn(date), late: tasksOn(date).late.length, done: tasksOn(date).done.length, occ };
 }
 // 白天說今天有什麼、下一件是什麼；晚上說做了什麼、明天有什麼
 export function briefText(date = today()) {

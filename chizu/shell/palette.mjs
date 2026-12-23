@@ -20,6 +20,9 @@ const KINDS = [['', '全部'], ['note', '筆記'], ['task', '待辦'], ['event',
 let open = null;
 export function openPalette(text = '', { kind = '' } = {}) { if (open) { open.close(); return; } open = sheet(({ close }) => html`<${Palette} close=${close} start=${text} kind0=${kind} />`, { bare: true, cls: 'is-find', title: '搜尋', size: 'l', keepFocus: true }); open.done.then(() => { open = null; }); }
 
+// 「最近改過」只放自己寫的東西；AI 人格、技能、資料夾這些設定類的不佔位置（找得到，只是不列）
+const QUIET = new Set(['chat', 'persona', 'skill', 'team', 'flownode', 'flowtpl', 'folder', 'calendar', 'habitlog']);
+const bare = (t) => String(t).replace(/[\s…，。、,.]/g, '').slice(0, 24), same = (a, b) => { const x = bare(a), y = bare(b); return !!y && (x.startsWith(y) || y.startsWith(x)); };
 const recentCmds = () => settings.peek('find.recent', []);
 const remember = (id) => settings.set('find.recent', (v = []) => [id, ...v.filter((x) => x !== id)].slice(0, 8));
 
@@ -42,11 +45,12 @@ function Palette({ close, start, kind0 }) {
     const mods = moduleList(), cmds = commandList();
     const cmdItem = (c) => ({ key: 'c' + c.id, icon: c.icon || 'terminal-window', title: c.title, keys: keysOf(c)[0], sub: c.sub, run: () => { remember('c' + c.id); c.run(); } });
     const modItem = (m) => ({ key: 'm' + m.id, icon: m.icon, title: m.name, sub: isOn(m.id) ? m.desc : '目前收起來了', hash: link(m.id), run: () => { remember('m' + m.id); go(link(m.id)); } });
-    const objItem = (o, snippet) => ({ key: o.id, icon: iconOf(o), title: titleOf(o), sub: snippet || kindInfo(o.kind).sub?.(o) || `${kindInfo(o.kind).name}・${fmtAgo(o.updatedAt)}`, hash: routeOf(o), run: () => go(routeOf(o) || '#/apps') });
+    // 副標和標題講同一句話時，換成「種類・多久以前」
+    const objItem = (o, snippet) => ({ key: o.id, icon: iconOf(o), title: titleOf(o), sub: [snippet, kindInfo(o.kind).sub?.(o)].find((x) => x && !same(x, titleOf(o))) || `${kindInfo(o.kind).name}・${fmtAgo(o.updatedAt)}`, hash: routeOf(o), run: () => go(routeOf(o) || '#/apps') });
     if (!term) {
       if (onlyCmd) { act('指令', cmds.map(cmdItem)); return out; }
       if (!kind) { const rec = recentCmds().map((k) => (k[0] === 'c' ? cmds.find((c) => c.id === k.slice(1)) : mods.find((m) => m.id === k.slice(1)))).filter(Boolean).slice(0, 5); act('最近用過', rec.map((x) => (x.run ? cmdItem(x) : modItem(x)))); }
-      act('最近改過', store.everything().filter((o) => !o.deletedAt && !o.secret && (kind ? o.kind === kind : kinds.has(o.kind) && kindInfo(o.kind).route(o) && !['chat'].includes(o.kind))).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, kind ? 30 : 8).map((o) => objItem(o)));
+      act('最近改過', store.everything().filter((o) => !o.deletedAt && !o.secret && (kind ? o.kind === kind : kinds.has(o.kind) && !QUIET.has(o.kind) && kindInfo(o.kind).recent !== false && kindInfo(o.kind).route(o))).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, kind ? 30 : 8).map((o) => objItem(o)));
       if (!kind) act('可以試試', cmds.filter((c) => c.tip).slice(0, 6).map(cmdItem)); return out;
     }
     if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));

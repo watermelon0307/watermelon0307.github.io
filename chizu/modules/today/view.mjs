@@ -27,6 +27,7 @@ function Welcome() {
 export default function Today({ query }) {
   const pane = usePane(), [edit, setEdit] = useState(!!query?.edit), [busy, setBusy] = useState(false), now = useNow(60000), h = new Date(now).getHours(), L = currentLayout(), show = settings.get('today.show', {}), text = saved()?.text || briefText();
   usePlace({ title: '今日', ids: [], text: () => `今天是 ${today()}。${briefText()}` });
+  useEffect(() => { if (query?.edit) setEdit(true); }, [query?.edit]);
   useEffect(() => { const k = (e) => { if (e.key === 'Escape' && edit) setEdit(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [edit]);
   const pick = (e) => menu(e.currentTarget, [
     ...layouts().map((l) => ({ label: l.name, icon: l.icon, checked: l.id === L.id, run: () => { settings.set('today.auto', false); settings.set('today.layout', l.id); } })), '-',

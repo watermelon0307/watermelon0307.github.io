@@ -93,6 +93,8 @@ export function setTaskDone(id, on = true, { label, ...opts } = {}) {
     return store.update(id, on ? { status: 'done', doneAt: at } : { status: 'todo', doneAt: null });
   }, opts);
 }
+// 收件箱裡現在該看的（說了「晚點再看」而時間還沒到的不算）
+export const inboxNow = (now = Date.now()) => store.where('inbox', (o) => o.state === 'new' && !(o.remindAt && toDate(o.remindAt) > now), { archived: false }).slice();
 export const isTaskOpen = open;
 export const wasDoneOn = doneOn;
 

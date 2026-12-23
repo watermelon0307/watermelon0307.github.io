@@ -34,14 +34,16 @@ export const moduleList = () => { regSig.value; return [...modules.values()].fil
 
 // ---------- 物件種類 ----------
 // { kind, name, icon, color, defaults, route(o)→'#/notes/id', text(o)→可搜尋的文字, when(o)→日期, sub(o)→一行說明,
-//   private:true（健康、證件這類：AI、搜尋摘要、匯出預設都不碰，要使用者在權限頁另外打開） }
+//   recent:false（設定類的東西，不列在「最近改過」）、private:true（健康、證件這類：AI、搜尋摘要、匯出預設都不碰，要使用者在權限頁另外打開） }
 export function defineKind(k) { kinds.set(k.kind, { icon: 'cube', route: () => null, text: (o) => o.title, ...k }); if (k.defaults) store.setDefaults(k.kind, k.defaults); return k; }
 export const kindInfo = (kind) => kinds.get(kind) || { kind, name: kind, icon: 'cube', route: () => null, text: (o) => o?.title || '' };
 export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
 export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
 // 這個物件的內容能不能給 AI 看（設了密碼的、私密種類、使用者關掉的種類都不行）
 export function canShareWithAI(o) { if (!o || o.secret) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
-export const titleOf = (o) => (o?.title || '').trim() || `未命名的${kindInfo(o?.kind).name}`;
+// 沒有標題的，用內容的第一行當名字；設了密碼的不透露內容
+const firstLine = (s) => { const t = String(s || '').split('\n').map((l) => l.replace(/^[#>\-*+\s]+/, '').trim()).find(Boolean) || ''; return [...t].length > 40 ? [...t].slice(0, 40).join('') + '…' : t; };
+export const titleOf = (o) => (o?.title || '').trim() || (o && !o.secret && firstLine(kindInfo(o.kind).text?.(o))) || `未命名的${kindInfo(o?.kind).name}`;
 
 // ---------- 工具 ----------
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };
