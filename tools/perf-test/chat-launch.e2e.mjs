@@ -8,6 +8,9 @@ const {browser,base,srv}=await localBrowser();
 const friends=['link-api.js','friends.js'];
 const assets=['wx-themes.js','wx-liquid.js','wx-manage.js',...friends,'wx.js','wx.css','wx-liquid.css'];
 const shell=await readFile(new URL('../../warmth-os.js',import.meta.url),'utf8');
+const bridge=await readFile(new URL('../../os/bridge.js',import.meta.url),'utf8');
+const fallback='setTimeout(go, 1500);';
+assert.equal(bridge.split(fallback).length,2,'Track the actual inbox bridge deadline');
 const signal='screenReady(page, title, win) {';
 assert.ok(shell.includes(signal));
 
@@ -16,6 +19,11 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
   let release;
   const gate=new Promise(resolve=>{release=resolve;});
   const requests=[],shellRequests=[],errors=[];
+  // Resource order and the deadline are separate races. A Playwright round
+  // trip can take >1.5s on a busy host. In the order cases, hold just this
+  // deadline until the actual data, styles and scripts have settled. Leave
+  // the independent timeout case and the shell's own timer untouched.
+  const controlDeadline=data!=='timeout' && !!(data || delay || fail);
   try {
     const page=await context.newPage();
     page.setDefaultTimeout(16000);
@@ -23,11 +31,18 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url());
       if (url.origin!==base) return route.abort();
+      if ((controlDeadline || data==='timeout') && url.pathname==='/os/bridge.js' &&
+          new URL(route.request().frame().url()).pathname==='/os/Main.dc.html') {
+        return route.fulfill({contentType:'text/javascript',
+          body:bridge.replace(fallback,'window.inboxTimerAt=performance.now(); '+
+            (controlDeadline?'window.expireInboxBridge=go;':fallback))});
+      }
       if (url.pathname==='/warmth-os.js') {
         return route.fulfill({contentType:'text/javascript',body:shell.replace(signal,signal+`
           if (page==="Main") {
             const doc=win.document;
             window.inboxSignals.push({
+              ...(win.inboxTimerAt!=null?{timerMs:win.performance.now()-win.inboxTimerAt}:{}),
               base:!!doc.querySelector('.wos-chatnav [data-wos-tab]'),
               themed:!!doc.querySelector('.wx-on .wx-nav') && !!doc.querySelector('#wx-q'),
               friends:!!doc.querySelector('.wf-add[data-wx="friends"]') && !!win.WarmthLink && !!win.WarmthFriends,
@@ -95,8 +110,13 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
         const {ORDER,state}=WOS.instance();
         return [ORDER,Object.keys(state.threads),Object.keys(state.unread)];
       }),[[],[],[]]);
-      assert.deepEqual(await page.evaluate(()=>inboxSignals),[]);
-      if (data==='timeout') await page.waitForFunction(()=>inboxSignals.length===1);
+      if (data==='timeout') {
+        await page.waitForFunction(()=>inboxSignals.length===1);
+        const [timed]=await page.evaluate(()=>inboxSignals);
+        assert(timed.timerMs>=1490,'A pending inbox must wait for the real 1.5s bridge timer '+JSON.stringify(timed));
+        assert.equal(timed.fixture,false);
+        assert.equal(timed.retry,false);
+      } else assert.deepEqual(await page.evaluate(()=>inboxSignals),[]);
       await page.evaluate(()=>unblockInbox());
     }
     if (delay) {
@@ -115,6 +135,10 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
       !document.querySelector('.wos-moving,.wos-slash'));
     const signals=await page.evaluate(()=>inboxSignals);
     assert.equal(signals.length,1,JSON.stringify({signals,requests,errors}));
+    if (controlDeadline) {
+      await frame.evaluate(()=>window.expireInboxBridge());
+      assert.equal(await page.evaluate(()=>inboxSignals.length),1,'Late timer must not announce the inbox twice');
+    }
     assert.equal(signals[0].base,true);
     assert.equal(signals[0].themed,!disabled && (!fail || friends.includes(fail)));
     assert.equal(signals[0].friends,!disabled && !fail);

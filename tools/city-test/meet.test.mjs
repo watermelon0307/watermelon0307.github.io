@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {near,pins} from '../../os/city/grid.mjs';
-import {action,activeSign,hasStamp,peer,validMeet} from '../../os/city/meet-model.mjs';
+import {near,pins,areas} from '../../os/city/grid.mjs';
+import {action,activeSign,hasStamp,peer,validMeet,districtCard} from '../../os/city/meet-model.mjs';
 import {stationPanel,route,stampFile} from '../../os/city/meet.mjs';
 
 const now=1836000000000,after=n=>new Date(now+n).toISOString();
@@ -60,6 +60,26 @@ const complete=stationPanel({...d,meet:{...d.meet,stamps:63}},now,{action:'stati
 assert.match(complete.body.html,/6\/6/);
 assert.equal((complete.body.html.match(/已集到/g)||[]).length,6);
 assert(!complete.body.html.includes('data-city="ride"'));
+assert.doesNotMatch(complete.body.html,/district-preview/);
+assert.equal((stationPanel(d,now,{action:'stations'},true).body.html.match(/district-preview/g)||[]).length,3);
+const preview={action:'district-preview',area:'2',mask:22};
+const display=stationPanel(d,now,preview,true);
+assert.match(display.body.html,/學園站/);
+assert.match(display.body.html,/學院區/);
+assert.doesNotMatch(display.body.html,/小帆|木木|[a-f0-9]{8}-/);
+assert(!stationPanel(d,now,preview).actions);
+assert(!stationPanel(d,now,{...preview,mask:23},true).actions);
+for(const key of [2,null,'-1','22','0','1.0','2 ',['2'],'2\n'])assert.equal(districtCard(d,key,22),undefined);
+assert.equal(districtCard(old,'2',22),undefined);
+assert.equal(districtCard({...d,harbor:{inside:true}},'2',22),undefined);
+for(let mask=0;mask<64;mask++){
+  const m={...d,meet:{version:1,stamps:mask}};
+  for(let i=0;i<6;i++){
+    const key=String(i);
+    assert.equal(districtCard(m,key,mask),mask&(1<<i)?areas[i].key:undefined);
+    assert.equal(districtCard(m,key,mask^32),undefined);
+  }
+}
 const doc=stampFile(4,one);
 assert.equal(doc.kind,'text');
 assert.equal(doc.id,one);
