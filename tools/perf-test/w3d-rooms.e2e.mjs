@@ -51,7 +51,8 @@ async function inspect(name, missing=false) {
         };
       }
     },name);
-    await page.goto(base+'/os/'+name+'.html',{waitUntil:'domcontentloaded'});
+    // 人格調配在角色的聊天裡打開，是誰由網址決定
+    await page.goto(base+'/os/'+name+'.html'+(name==='Persona'?'#c=room_fixture':''),{waitUntil:'domcontentloaded'});
     const selector=name==='Atlas'?'.frame:not([inert]) canvas.room-view':name==='Persona'?'[data-3d].is3d canvas.ps-3d':'#manor.three canvas';
     async function drawn(){
       await page.waitForFunction(sel=>{

@@ -958,7 +958,10 @@
 
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
-  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
+  // TA 的一天、人格調配、病嬌模式 2026-12-23 起也不是主畫面上的 App：在跟那位角色的聊天裡疊開（os/chat-inner.js），網址帶 #c=<角色 id>
+  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link', 'Schedule', 'Persona', 'Shadow'], LifeFile: ['Schedule'], Dream: ['Persona'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
+  // 看哪一位由網址決定的三頁：同一位才接著用原本那一層，換了人就重新載入；它們自己有抽屜和子頁，返回先退那一步
+  var INNER = { Schedule: 1, Persona: 1, Shadow: 1 };
   // 獨立開頁或舊版外殼沒有 pageFile 時，使用同一批檔名產生的相容清單。
   var PLAIN_PG = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   function pageFile(target) {
@@ -983,7 +986,7 @@
     document.head.appendChild(st);
   }
   function nestFrame(pg, route) {
-    if (nest && nest.page === pg && pg !== 'Link') return nest;
+    if (nest && nest.page === pg && pg !== 'Link' && (!INNER[pg] || nest.route === (route || ''))) return nest;
     if (nest) dropNest();
     nestCSS();
     var layer = document.createElement('div'), fr = document.createElement('iframe'), edge = document.createElement('div'), shade = document.createElement('div'), wait = document.createElement('i');
@@ -992,12 +995,12 @@
     fr.title = pg; fr.setAttribute('allow', 'microphone; camera; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen');
     layer.appendChild(fr); layer.appendChild(wait); layer.appendChild(edge);
     document.body.appendChild(shade); document.body.appendChild(layer);
-    nest = { page: pg, layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0, cov: false, park: false };
+    nest = { page: pg, route: route || '', layer: layer, fr: fr, shade: shade, open: false, ready: false, idleT: 0, cov: false, park: false };
     var me = nest;
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
     // 內嵌虹幣錢包直接載入目的頁，略過 Wallet.dc.html 的二次導向和重複身分初始化。
-    fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg) + (pg === 'Link' ? route || '' : '');
+    fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg) + (pg === 'Link' || INNER[pg] ? route || '' : '');
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
     edge.addEventListener('pointerdown', function (e) { if (!me.open) return; pid = e.pointerId; sx = e.clientX; dx = 0; st0 = performance.now(); sw = layer.getBoundingClientRect().width || 1; layer.classList.add('drag'); try { edge.setPointerCapture(pid); } catch (er) {} });
@@ -1073,6 +1076,11 @@
     nestCrumb();   // 載入中也先收起下層的返回鍵，等 markReady 再檢查子頁
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(pg); } catch (e) {}
     setTimeout(function () { try { if (nest === n && n.open && n.fr.contentWindow) n.fr.contentWindow.focus(); } catch (e) {} }, n.quiet ? 0 : 350);
+  }
+  // 外殼的返回（系統返回鍵）：疊開的那一頁自己還有抽屜或子頁開著，就先退那一步，不要整層收掉
+  function nestBack() {
+    if (!nest || !nest.open || !INNER[nest.page]) return false;
+    try { var CW = nest.fr.contentWindow.WOS; return !!(CW && CW.handleBack && CW.handleBack()); } catch (e) { return false; }
   }
   function closeNested() {
     var n = nest;
@@ -1917,7 +1925,7 @@
     /** 把一個 iframe 嵌在這個畫面的某個分頁裡（聊天的「角色」分頁）：WOS.embedFrame(iframe, { close, ready })，回傳 { show(看得見嗎), drop() } */
     embedFrame: embedFrame,
     /** 外殼按返回時先問這裡：有疊開的畫面就先收起來 */
-    handleBack: function () { return closeNested(); },
+    handleBack: function () { return nestBack() || closeNested(); },
     /** 外殼的邊緣右滑：有疊開的畫面時拉的是那一層（p＝拉了畫面寬度的幾成，v＝每毫秒幾成） */
     nestDrag: function () {
       var n = nest;

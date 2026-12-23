@@ -101,6 +101,7 @@ const chatFiles=[
   ['os/chat-gift.js','os/chat-gift.css'],
   ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css','yw-voice-out.js'],
   ['os/chat-whisper.js'],
+  ['os/chat-inner.js','os/chat-inner.css'],
   ['os/chat-topics.js']
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
@@ -201,7 +202,7 @@ const outage={
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
   'dream-privacy-outage':'os/dream-sharing.mjs','dream-outage':'os/dream.js?v=20261221grant','dream-shell-outage':'os/dream-store.js',
-  'week-outage':'os/schedule-week.mjs','routine-outage':'os/schedule.js?v=20261221impact',
+  'week-outage':'os/schedule-week.mjs','routine-outage':'os/schedule.js?v=20261223chat',
   'life-outage':'os/lifefile.js?v=20261221find','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
   'connect-outage':'os/connect.js?v=20261216-mobile1','identity-outage':'os/identity.js?v=20261208a',

@@ -1389,11 +1389,11 @@
     }
     else if (a === 'soul-relation') setTab('growth');
     else if (a === 'soul-schedule' || a === 'soul-phone') {
-      const schedule = a === 'soul-schedule';
-      try { sessionStorage.setItem(schedule ? 'warmth.schedule.char' : 'warmth.taphone.char', S.id); }
-      catch { if (schedule) { toast('無法傳送角色資料，請從日程選擇角色。'); return; } }
       S.stale=true;
-      W.go(schedule ? 'Schedule.html' : 'TaPhone.html?c='+enc(S.id));
+      // TA 的一天疊在這一頁上面，收起來就回到原本的位置（bridge.js 的 NESTABLE）
+      if (a === 'soul-schedule') { W.openNested('Schedule','#c='+enc(S.id)); return; }
+      try { sessionStorage.setItem('warmth.taphone.char', S.id); } catch { /* 網址也帶了角色 */ }
+      W.go('TaPhone.html?c='+enc(S.id));
     }
     else if (a === 'proactive') { S.stale = true; W.go('Proactive.html#c=' + enc(S.id)); }
     else if (a === 'ai') { S.stale = true; W.go('AI.html'); }
@@ -1500,6 +1500,7 @@
   document.addEventListener('wos:covered', () => { covered = true; socialLeave(); });
   document.addEventListener('wos:shown', () => { parked = false; resume(); });
   document.addEventListener('wos:uncovered', () => { covered = false; resume(); });
+  document.addEventListener('wos:nest-closed', () => resume());   // 從疊開的 TA 的一天回來：行程可能改過
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); else socialLeave(); });
   window.addEventListener('wos:discard', () => { socialLeave(); retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); if (io) io.disconnect(); });
   window.addEventListener('pagehide', (e) => { socialLeave(); if (!e.persisted) { retired = true; if (job) job.abort(); if (draftJob) draftJob.abort(); } });

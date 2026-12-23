@@ -1,4 +1,5 @@
 /* TA 的一天（os/Schedule.html 的邏輯）
+   看哪一位由網址決定（#c=<角色 id>）：在跟那位角色的聊天裡疊開（os/chat-inner.js），從生命檔案進來也是同一條；這裡不換人。
    資料：GET /api/characters/:id/schedule → { name, today:[{time, activity, place, mood, busy}], tomorrow（排好了才有）, now（現在那一段的 time）,
          clock（TA 那邊現在幾點）, locked（關係還沒到，看不到行程時的說明）, routine（固定作息）, ai（false＝沒設定 AI，用範本排） }
    重新安排：POST /api/characters/:id/schedule/regen { day, date, revision }。通過檢查後才寫入。
@@ -12,7 +13,6 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var toast = function (m) { if (W && W.toast) W.toast(m); };
   var api = function (p, o) { return W && W.live ? W.api(p, o) : Promise.reject(new Error('要從餘溫主畫面打開才看得到')); };
-  var lsGet = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
   var lsSet = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 略過 */ } };
   var safeImg = function (u) { return typeof u === 'string' && /^(https?:|data:image\/|blob:|\/|\.\/)/i.test(u.trim()) ? u.trim() : ''; };
   var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -25,8 +25,8 @@
     moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>'
   };
 
-  var chars = [], byId = new Map(), visible = [], id = '', data = null, day = 'today', sheet = null;
-  var active = null, sheetFocus, sheetTimer, minute, frame, refresh, pending = false;
+  var id = '', data = null, day = 'today', sheet = null;
+  var active = null, sheetFocus, sheetTimer, minute, refresh, pending = false;
   var parked = false, covered = false, retired = false;
   function valid() { return !retired && W?.isCurrentProfile?.() !== false; }
   function foreground() { return valid() && !document.hidden && !parked && !covered; }
@@ -61,97 +61,11 @@
   function working() { return active?.kind === 'regen'; }
   function message(e,fallback) { return String(e?.message || fallback).slice(0,180); }
 
-  // 角色列。只保留畫面附近的按鈕與大型頭像。相同區間不重建節點。
-  const stride = 68, overscan = 5;
-  var range = '', avatars = null;
   function initial(n) { var a = Array.from(String(n || 'T')); return a[a.length - 1] || 'T'; }
   function avatar(c, cls) {
     var u = safeImg(c.avatar);
     return '<span class="' + cls + '" aria-hidden="true">' + esc(initial(c.name)) + (u ? '<img loading="lazy" decoding="async" alt="" src="' + esc(u) + '" onerror="this.remove()">' : '') + '</span>';
   }
-  async function loadAvatars(list) {
-    avatars?.abort(); avatars = null;
-    const ids = list.filter(c=>c.deferred).map(c=>c.id);
-    if (!ids.length || !foreground()) return;
-    const ctrl = avatars = new AbortController();
-    try {
-      for (let start=0; start<ids.length; start+=24) {
-        const query = new URLSearchParams({view:'schedule'});
-        ids.slice(start,start+24).forEach(k=>query.append('avatar',k));
-        const rows = await api('/api/characters?'+query, {signal:ctrl.signal});
-        if (ctrl !== avatars || !valid()) return;
-        const items = new Map(rows.map(c=>[c.id,c]));
-        for (const b of $('sd-chars').querySelectorAll('.sd-char')) {
-          const row = items.get(b.dataset.id);
-          if (row && safeImg(row.avatar)) b.firstElementChild.outerHTML=avatar({...row,name:charById(row.id)?.name},'sd-av');
-        }
-      }
-    } catch { /* 行程仍可用，保留名字縮寫。 */ }
-    finally { if (ctrl===avatars) avatars=null; }
-  }
-  // A list position is a display aid only. Filtering the strip never
-  // renumbers namesakes or changes the id used in the route.
-  function labelNamesakes() {
-    const key=c=>String(c.name||'').normalize('NFKC').trim().toLocaleLowerCase();
-    const counts=new Map(), order=new Map();
-    for(const c of chars){
-      const k=key(c);
-      counts.set(k,(counts.get(k)||0)+1);
-    }
-    for(const c of chars){
-      const k=key(c), n=(order.get(k)||0)+1;
-      order.set(k,n);
-      c.rank=counts.get(k)>1?n:0;
-    }
-  }
-  function displayName(c) { return c?.rank ? (c.name||'TA')+'（'+c.rank+'）' : c?.name||'TA'; }
-  function renderChars(focusIndex) {
-    const box = $('sd-chars');
-    box.hidden = chars.length < 2;
-    if (box.hidden || !valid()) return;
-    const width=box.clientWidth || 390, n=visible.length;
-    const focus=Number.isInteger(focusIndex);
-    const left = focus ? Math.max(0, Math.min(Math.max(0, n*stride+34-width),focusIndex*stride+51-width/2)) : box.scrollLeft;
-    const lo=Math.max(0,Math.min(n,Math.floor(left/stride)-overscan));
-    const hi=Math.min(n,Math.ceil((left+width)/stride)+overscan);
-    const key=lo+':'+hi+':'+id;
-    if (range === key && !focus) return;
-    range=key;
-    const list=visible.slice(lo,hi), roving=list.some(c=>c.id===id) ? id : list[0]?.id;
-    const spacer=k=>k ? '<i aria-hidden="true" style="flex:0 0 '+(k*stride-6)+'px"></i>' : '';
-    const inside=box.contains(document.activeElement) && document.activeElement.dataset.id;
-    box.innerHTML = n ? spacer(lo)+list.map(function (c,i) {
-      const on=c.id === id;
-      return '<button type="button" role="tab" class="sd-char' + (on ? ' on' : '') +
-        '" aria-selected="' + on + '" aria-setsize="'+n+'" aria-posinset="'+(lo+i+1)+'" tabindex="'+(c.id===roving?'0':'-1')+
-        '" data-id="' + esc(c.id) + '" title="'+esc(displayName(c))+'" aria-label="'+esc(displayName(c))+'">' + avatar(c, 'sd-av') +
-        '<span>' + (c.rank?'<b>'+c.rank+' · </b>':'') + esc(c.name) + '</span></button>';
-    }).join('')+spacer(n-hi) : '<span class="sd-none" role="status">找不到符合的角色</span>';
-    if (focus) box.scrollLeft = left;
-    const target=focus ? visible[focusIndex]?.id : inside;
-    if (target) {
-      const buttons=[...box.querySelectorAll('.sd-char')];
-      (buttons.find(b=>b.dataset.id===target) || buttons[0])?.focus({preventScroll:true});
-    }
-    loadAvatars(list);
-  }
-  function queueChars() {
-    if (!frame && foreground()) frame=requestAnimationFrame(()=>{ frame=0; renderChars(); });
-  }
-  function filterChars(follow) {
-    const query=$('sd-find').value.trim().toLocaleLowerCase();
-    visible=query ? chars.filter(c=>c.name.toLocaleLowerCase().includes(query)) : chars;
-    range='';
-    const i=follow ? visible.findIndex(c=>c.id===id) : -1;
-    const box=$('sd-chars');
-    if (i<=0) box.scrollLeft=0;
-    renderChars();
-    if (i>0) {
-      box.scrollLeft=Math.max(0,i*stride+51-box.clientWidth/2);
-      renderChars();
-    }
-  }
-  function charById(x) { return byId.get(x); }
   function path(actor) { return '/api/characters/'+encodeURIComponent(actor); }
   async function load(quiet) {
     if (!id || !valid() || (quiet && (active || sheet || !foreground()))) return;
@@ -178,6 +92,7 @@
   }
   function clearView() {
     document.title = 'TA 的一天';
+    $('sd-title').textContent = 'TA 的一天';
     $('sd-routine').disabled=true;
     $('sd-line')._dayKey=$('sd-now')._dayKey=null;
     $('sd-line').replaceChildren();
@@ -197,7 +112,7 @@
     pending=false;
     clearView();
     $('sd-now').innerHTML='<div class="sd-msg"><b>現在看不到行程</b><span>'+esc(msg)+'</span></div>';
-    notice('可以重新讀取，或選擇另一位角色。',true);
+    notice('可以重新讀取。',true);
   }
 
 
@@ -216,12 +131,9 @@
     var d = data;
     if (!d) return;
     $('sd-routine').disabled=!!d.locked || working();
-    const char=charById(id);
-    if (char && (char.name!==d.name || char.kind!==d.kind)) {
-      char.name=d.name; char.kind=d.kind; labelNamesakes(); filterChars(false);
-    }
-    var name = char ? displayName(char) : d.name || 'TA';
+    var name = d.name || 'TA';
     document.title = name + ' 的一天';
+    $('sd-title').textContent = name + '的一天';
     var seg = $('sd-day').querySelectorAll('[data-day]');
     for (var i = 0; i < seg.length; i++) { var on = seg[i].getAttribute('data-day') === day; seg[i].setAttribute('aria-selected', String(on)); seg[i].classList.toggle('on', on); }
     $('sd-day').parentNode.hidden = !!d.locked;
@@ -408,7 +320,7 @@
       const mod=await import(new URL('schedule-week.mjs',document.baseURI).href);
       if(!current())return;
       weekly=mod.open({
-        root:$('sd-sheet-b'),heading:$('sd-sheet-t'),id:actor,name:displayName(charById(actor)),routine:data.routine,
+        root:$('sd-sheet-b'),heading:$('sd-sheet-t'),id:actor,name:data.name||'TA',routine:data.routine,
         valid:current,api,foreground,context:data.weekContext,focusDate:day==='tomorrow'?data.tomorrowDate:data.date,
         done:()=>{if(current())closeSheet();},
         changed:()=>{if(current())pending=true;},
@@ -551,41 +463,16 @@
     if (pending) queueUpdate();
     return true;
   }
-  function pick(x,follow=false) {
-    if (!x || !valid() || !charById(x) || (x===id && data)) return;
-    closeSheet();
-    cancel();
-    peekAfterWeek=false; id=x; day='today'; lsSet(LAST,id);
-    $('sd-scroll').scrollTop=0;
-    if (follow) { $('sd-find').value=''; filterChars(true); }
-    else renderChars();
-    load();
-  }
-  function takeTarget() {
-    try {
-      const want=sessionStorage.getItem('warmth.schedule.char');
-      sessionStorage.removeItem('warmth.schedule.char');
-      return want;
-    } catch { return ''; }
-  }
-  async function start(want) {
+  function start() {
     if (!valid()) return;
-    const t=begin('list');
-    renderLoading('正在找角色…');
-    try {
-      const list=await api('/api/characters?view=schedule',{signal:t.ctrl.signal});
-      if (!finish(t)) return;
-      chars=(Array.isArray(list)?list:[]).filter(c=>c?.id && c.kind!=='npc');
-      byId=new Map(chars.map(c=>[c.id,c]));
-      labelNamesakes();
-      $('sd-search').hidden=chars.length<12;
-      if (!chars.length) { id=''; filterChars(false); renderError('還沒有角色。先到「聊天」認識一位角色吧。'); return; }
-      const preferred=takeTarget() || want || lsGet(LAST);
-      data=null;
-      pick(charById(preferred)?preferred:chars[0].id,true);
-    } catch(e) {
-      if (finish(t)) renderError(message(e,'讀不到角色'));
+    id=new URLSearchParams(location.hash.slice(1)).get('c') || '';
+    if (!id) {
+      renderError('TA 的一天跟著每一位角色：點進 TA 的聊天，按輸入框旁的 ＋ 就能打開。');
+      notice('');
+      return;
     }
+    lsSet(LAST,id);
+    load();
   }
 
   $('sd-back').addEventListener('click',()=>{ if (!backSheet()) { cancel(); if(W?.back) W.back(); else history.back(); } });
@@ -595,35 +482,12 @@
   $('sd-scroll').addEventListener('click',e=>{ if (e.target.closest('#sd-busy-on:not([disabled])')) saveBusy(); });
   $('sd-scrim').addEventListener('click',backSheet);
   $('sd-sheet-x').addEventListener('click',backSheet);
-  $('sd-retry').addEventListener('click',()=>data ? load() : start(id));
+  $('sd-retry').addEventListener('click',()=>load());
   $('sd-cancel').addEventListener('click',()=>{
     if (!active) return;
     cancel();
     if (data) { render(); notice('已停止安排。',true); }
     else renderError('已停止讀取。');
-  });
-  $('sd-chars').addEventListener('click',e=>{
-    const b=e.target.closest('[data-id]');
-    if (b) pick(b.dataset.id);
-  });
-  $('sd-chars').addEventListener('keydown',e=>{
-    const b=e.target.closest('[data-id]');
-    if (!b) return;
-    const index=visible.findIndex(c=>c.id===b.dataset.id);
-    const target={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:visible.length-1}[e.key];
-    if (target===undefined) return;
-    e.preventDefault();
-    const i=Math.min(visible.length-1,Math.max(0,target));
-    // 移動焦點不連續呼叫模型。按 Enter 或空白鍵才選取。
-    renderChars(i);
-  });
-  $('sd-chars').addEventListener('scroll',queueChars,{passive:true});
-  const resizer=typeof ResizeObserver!=='undefined' ? new ResizeObserver(queueChars) : null;
-  resizer?.observe($('sd-chars'));
-  $('sd-find').addEventListener('input',e=>{ if (!e.isComposing) filterChars(false); });
-  $('sd-find').addEventListener('compositionend',()=>filterChars(false));
-  $('sd-find').addEventListener('keydown',e=>{
-    if (e.key==='Enter' && !e.isComposing && visible.length) { e.preventDefault(); pick(visible[0].id); }
   });
   $('sd-day').addEventListener('click',e=>{
     const b=e.target.closest('[data-day]');
@@ -678,25 +542,17 @@
   function suspend() {
     weekly?.hideActivities('離開畫面後已收起活動時段，可重新比對。');
     clearTimeout(minute); clearTimeout(refresh);
-    if (frame) cancelAnimationFrame(frame);
-    frame=0; range='';
-    avatars?.abort(); avatars=null;
     if (active?.kind==='refresh') cancel();
   }
   function resume() {
     if (!foreground()) return;
     tick();
-    queueChars();
-    const target=takeTarget();
-    if (target && target!==id) {
-      if (charById(target)) pick(target,true);
-      else { closeSheet(); start(target); }
-    } else if (data && !active && !sheet) { pending=true; queueUpdate(); }
+    if (data && !active && !sheet) { pending=true; queueUpdate(); }
   }
   function stop() {
     if(sheet==='week') closeSheet();
     suspend(); cancel();
-    clearTimeout(sheetTimer); resizer?.disconnect();
+    clearTimeout(sheetTimer);
   }
   document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
   document.addEventListener('wos:hidden',()=>{ parked=true; suspend(); });
@@ -727,11 +583,10 @@
   });
   W?.onOwnerChange?.(()=>{
     retired=true; stop(); closeSheet();
-    data=null; chars=[]; visible=[]; byId.clear();
-    id=''; $('sd-find').value='';
-    $('sd-chars').replaceChildren(); $('sd-sheet-b').replaceChildren();
+    data=null; id='';
+    $('sd-sheet-b').replaceChildren();
     renderError('帳號已切換，請重新開啟。');
-    notice(''); $('sd-search').hidden=true;
+    notice('');
   });
   tick();
   start();

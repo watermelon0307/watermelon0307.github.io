@@ -159,8 +159,13 @@ try {
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('warmth.taphone.char')),'book');
   } else {
     await box.locator('[data-a="soul-schedule"]').click();
-    await page.frameLocator('iframe[src*="Schedule.html"]').last().locator('#sd-chars [data-id="book"][aria-selected="true"]').waitFor();
-    assert.equal(await page.evaluate(()=>sessionStorage.getItem('warmth.schedule.char')),null);
+    // 疊在生命檔案上面，返回還在生命檔案
+    const life=page.frameLocator('iframe[src*="LifeFile.html"]').last(), layer=life.locator('.wos-nest.on iframe');
+    await life.frameLocator('.wos-nest.on iframe').locator('#sd-line li').first().waitFor();
+    assert.equal(await layer.evaluate(x=>x.contentWindow.location.hash),'#c=book');
+    await page.evaluate(()=>WarmthOS.back());
+    await layer.waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>document.querySelector('.wos-win.top').dataset.page),'LifeFile');
   }
   const outcome=await page.evaluate(()=>({calls:soulTest.calls,versions:YWVecMemApp.db.all("SELECT COUNT(*) n FROM daily WHERE kind='schedule' AND ref='book'")}));
   assert.equal(outcome.calls,0);assert.equal(outcome.versions[0].n,1);

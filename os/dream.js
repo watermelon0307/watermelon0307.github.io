@@ -1668,7 +1668,10 @@
     h += '<button type="button" class="dr-ghost" data-s="' + (backTo ? 'back' : 'x') + '">' + (backTo ? '回上一頁' : '完成') + '</button>';
     sheet(h, function (a, b) {
       if (a === 'back') { if (backTo) backTo(); else closeSheet(); return; }
-      if (a === 'studio') { try { sessionStorage.setItem('warmth.persona.char', d.cid); } catch (e) { /* 略過 */ } closeSheet(); W.go('Persona.html'); return; }
+      if (a === 'studio') {   // 疊在夢境上面調，收起來就回到這張單子，剛調好的那一瓶已經在上面
+        document.addEventListener('wos:nest-closed', function () { if (dreamOf(id)) personaSheet(id, backTo); }, { once: true });
+        W.openNested('Persona', '#c=' + encodeURIComponent(d.cid)); return;
+      }
       if (a !== 'ver' && a !== 'mix') return;
       var v = b.getAttribute('data-id'), np = { ver: p.ver, verName: p.verName, mix: p.mix, mixName: p.mixName };
       if (a === 'ver') { var pv = vs.filter(function (x) { return x.id === v; })[0]; np.ver = v; np.verName = pv ? pv.name : ''; }

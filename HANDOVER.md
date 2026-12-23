@@ -26,6 +26,17 @@
 - 測試：`node tools/percept-test/percept.test.mjs`、`node tools/percept-test/percept-wake.test.mjs`（CI 也跑）。
 - 驗不到：iOS 真機（Swift 沒在這個沙盒編過，CI 的 iOS 工作會編）、HealthKit 背景傳送、真實模型的決定品質。
 
+## 0.6 病嬌模式、TA 的一天、人格調配住在聊天裡，不是 App（2026-12-23）
+
+使用者：「病嬌模式 TA的一天 人格調配 合併在角色聊天裏面能直接打開 不要做成app」。
+
+- **入口兩處、同一組三張卡**（`os/chat-inner.js`、`chat-inner.css`）：聊天室 ＋ 面板最上面，和角色資料卡的好感度下面。三張各畫自己的現況：TA 的一天＝24 小時錶面（`GET /schedule?peek=1`，今天還沒排就照實說，不替 TA 排）、人格調配＝現在用的那一瓶、病嬌模式＝黑信封與封蠟（開始之後封蠟上是第幾階段）。只讀，不叫模型。
+- **點了在聊天上疊一層**：`bridge.js` 的 `openNested('Schedule'|'Persona'|'Shadow', '#c=<角色 id>')`。這三頁只看網址的 `#c=`，不再有「換一位角色」的選單；換了人就重新載入那一層（`INNER`）。返回鍵先退那一頁自己的抽屜（`nestBack`），再收掉整層。頁面檔案都還在：`Schedule.html`、`Persona.html`、`Shadow.html`。
+- **從別的地方進來**：主畫面「TA 的近況」（點哪一列就開哪一位）、舊的連結、短信裡的連結 → 外殼 `warmth-os.js` 的 `IN_CHAT`／`intoChat` 記下 `sessionStorage warmth.chat.inner {page,id,t}`，打開聊天，由 `chat-inner.js` 接手開那位的聊天再疊上去。舊的 `warmth.schedule.char`／`warmth.persona.char`／`warmth.shadow.char` 只剩這裡會讀。生命檔案直接疊 TA 的一天，夢境直接疊人格調配。
+- **主畫面**：三個圖示拿掉；存過的排列裡有它們會自動清掉；在 App 資料庫搜尋「病嬌／行程／人格調配」找到的是聊天（`chat` 的 `k`）。
+- 資料沒有搬：`YWPersona`、`YWShadow` 和行程的存法都沒動。
+- 測試：`weekly.e2e`、`week-activities.e2e`、`living-soul.e2e`、`proactive.e2e`、`perf-test/schedule.mjs`、`w3d-rooms.e2e` 都改成帶 `#c=` 打開。
+
 ## 1. 專案是什麼
 
 - 倉庫：`watermelon0307.github.io`（GitHub Pages，直接推 `main` 就上線）
@@ -884,7 +895,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 ## 7s. 主畫面和「我的」不放假資料（2026-12-17）
 
 - **天氣小組件**（`os/Home.dc.html` 的 `wxRead`／`wxView`／`wxSync`）：只讀天氣瓶存在這台裝置的 `warmth.bottle.v1`（城市、來源）和 `warmth.bottle.wx`（天氣），新霓市來源讀 `warmth.neon.save` 並標「新霓市（虛構）」。寫死的小雨／晴朗／多雲三筆、按同步就輪播下一筆的假同步、另一份死碼都刪了。右上角的按鈕走天氣瓶同一套 `WeatherBottle.weather().refresh(city,{force})`，剛更新過或失敗都照實說。沒有資料時是空狀態（虛線雲＋原因：還沒有天氣資料／連不上天氣服務／還沒選城市，怎麼拿到）。主畫面有放天氣才載 `weather-bottle/wb-core.js`。
-- **TA 的近況**：`os/adapters.js` 新的 Home 轉接器 `inst.wosLife(k,'sched')` 讀 `GET /api/characters/:id/schedule?peek=1`。`index.app.js` 的 `ywSchedView` 多了 `request.peek`（`ywScheduleResponse` 的 GET 帶 `?peek=1` 時才有）：當天還沒排行程就回空的 `today:[]`，不呼叫 `Wo`（不替 TA 排、不呼叫模型、不寫 `daily`）；POST regen 不受影響。畫面標「AI 生成」（行程沒有 `source`）或「依資料整理」（`local`／`fallback`）；沒有行程寫「今天還沒有行程」，關係還沒到寫後端的原因（例如「到「朋友」就能…」）。設計稿的 `SCHED` 作息表、日期亂數的 `moodOf`、`NMOOD` 拿掉了。點小組件打開 TA 的一天（`sessionStorage warmth.schedule.char` 帶角色）。
+- **TA 的近況**：`os/adapters.js` 新的 Home 轉接器 `inst.wosLife(k,'sched')` 讀 `GET /api/characters/:id/schedule?peek=1`。`index.app.js` 的 `ywSchedView` 多了 `request.peek`（`ywScheduleResponse` 的 GET 帶 `?peek=1` 時才有）：當天還沒排行程就回空的 `today:[]`，不呼叫 `Wo`（不替 TA 排、不呼叫模型、不寫 `daily`）；POST regen 不受影響。畫面標「AI 生成」（行程沒有 `source`）或「依資料整理」（`local`／`fallback`）；沒有行程寫「今天還沒有行程」，關係還沒到寫後端的原因（例如「到「朋友」就能…」）。設計稿的 `SCHED` 作息表、日期亂數的 `moodOf`、`NMOOD` 拿掉了。點小組件打開跟那一位的聊天，上面疊著 TA 的一天（見 0.6）。
 - **TA 的心情**：`inst.wosLife(k,'mood')` 讀 `GET /api/characters/:id/state`；後端只在角色的 `emotion.showMood` 為真時給 `emoji`（聊天頁頁首同一個判斷），沒有 emoji 就只寫「已設定不顯示心情」，情緒引擎關掉寫「沒有開啟心情功能」，有的話顯示情緒引擎的八種心情之一並標「依資料整理」。近況和心情每位角色快取 10 分鐘（失敗 1 分鐘），主畫面看不到、桌面上沒有這兩種小組件時不發請求，`refresh characters` 事件時標成過期重抓。之後 L3 統一「TA 現在在做什麼」時，近況卡直接讀同一個欄位。
 - **徽章**：聊天 7、信箱 1 的寫死值刪了；`/api/home/badges` 失敗時保留上一次真的讀到的數字，沒讀到過就不顯示。連上 App 時電話圖示的示範未接「1」和五筆示範通話一開始就拿掉（`os/demo-chars.js`）。
 - **小組件預設**：新加的便條、倒數日、待辦、文字是空的（小組件上寫怎麼填），心情預設第一位角色。舊版自動帶入、還留著的示範內容（今天也要開心呀、晚安，新霓市。、新霓市週年、買牛奶／回沈硯的訊息／預約剪頭髮至少剩兩件）標「範例」，不改也不刪使用者的資料。

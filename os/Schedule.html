@@ -8,24 +8,21 @@
 <link rel="modulepreload" href="schedule-week.mjs">
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Schedule" data-fit="flex"></script>
-<link rel="stylesheet" href="schedule.css?v=20261221impact">
+<link rel="stylesheet" href="schedule.css?v=20261223chat">
 </head>
 <body>
 <!-- TA 的一天（os/Schedule.html）：角色今天的行程時間軸。
      行程本來就由舊後端每天排一次（index.app.js 的 QNA：6–10 個時段，含忙不忙、心情），存在 daily 表，聊天時 TA 會照著說「我現在在…」。
      這一頁只是把它攤開來看：現在在哪一段、每段做什麼、什麼時候忙（開了「忙的時候晚點回」才會晚一點回）；可以重新安排今天、看明天（排好了才有）、改固定作息。
-     後端：GET /api/characters/:id/schedule、POST …/schedule/regen、PUT /api/characters/:id（固定作息、忙的時候晚點回 busyReplies）。從聊天室的角色資料卡或主畫面圖示進來。 -->
+     後端：GET /api/characters/:id/schedule、POST …/schedule/regen、PUT /api/characters/:id（固定作息、忙的時候晚點回 busyReplies）。在跟那位角色的聊天裡疊開（os/chat-inner.js），網址帶 #c=<角色 id>。 -->
 <div id="sd" data-wos-root>
   <header class="sd-top">
     <button type="button" class="wk-round" id="sd-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
-    <div class="sd-head"><span class="wk-kicker" data-no-hans>A DAY OF</span><h1>TA 的一天</h1></div>
+    <div class="sd-head"><span class="wk-kicker" data-no-hans>A DAY OF</span><h1 id="sd-title">TA 的一天</h1></div>
     <button type="button" class="wk-round" id="sd-routine" aria-label="固定作息"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h9M18 7.5h1M5 16.5h1M10 16.5h9"/><circle cx="16" cy="7.5" r="2"/><circle cx="8" cy="16.5" r="2"/></svg></button>
   </header>
 
   <main class="sd-scroll" id="sd-scroll">
-    <label id="sd-search" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="sd-find" type="search" placeholder="搜尋角色" aria-label="搜尋角色" aria-controls="sd-chars" maxlength="80" autocomplete="off"></label>
-    <div class="sd-chars" id="sd-chars" role="tablist" aria-label="選一位角色"></div>
-
     <section class="sd-now wk-card" id="sd-now" aria-live="polite"></section>
 
     <div id="sd-feedback">
@@ -58,6 +55,6 @@
     <div class="sd-sheet-b" id="sd-sheet-b"></div>
   </section>
 </div>
-<script src="schedule.js?v=20261221impact"></script>
+<script src="schedule.js?v=20261223chat"></script>
 </body>
 </html>

@@ -714,6 +714,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     <div style="width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--c-fill-3, rgba(255,255,255,.22))"></div>
     <div style="font-size: 17px; font-weight: 800">{{sh.title}}</div>
     <sc-if value="{{sh.more}}" hint-placeholder-val="{{true}}">
+      <!-- TA 的一天、人格調配、病嬌模式：內容由 os/chat-inner.js 畫 -->
+      <sc-if value="{{inner.has}}" hint-placeholder-val="{{false}}"><div class="ci-slot"></div></sc-if>
       <div class="cr-tools" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
         <sc-for list="{{tools}}" as="o" hint-placeholder-count="8">
           <sc-if value="{{o.btn}}" hint-placeholder-val="{{true}}">
@@ -779,6 +781,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       <span style="flex: 1; font-size: 14px; font-weight: 700">{{af.word}} {{af.total}} · Lv.{{af.lv}} {{af.name}}</span>
       <span style="font-size: 12px; color: var(--c-love, #FF9FBA)">心情與好感 ›</span>
     </button>
+    <sc-if value="{{inner.has}}" hint-placeholder-val="{{false}}"><div class="ci-slot" style="margin-top: 10px"></div></sc-if>
     <sc-if value="{{grow.has}}" hint-placeholder-val="{{false}}">
     <button sc-camel-on-click="{{grow.charSet}}" aria-label="角色設定" style="width: 100%; min-height: 48px; margin-top: 10px; padding: 8px 14px; border-radius: 20px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); display: flex; align-items: center; gap: 10px; text-align: left; color: var(--c-ink, #EAF1FF)">
       <b style="flex: none; font-size: 14px">角色設定</b><span style="flex: 1; min-width: 0; font-size: 12px; color: var(--c-ink-3, #8C9BC2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{grow.charSub}}</span>
@@ -807,12 +810,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">生命檔案</b><span style="font-size: 12px; line-height: 17px; color: var(--c-ink-3, #8C9BC2); margin-top: 2px">{{grow.lifeSub}}</span></span>
       <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
     </button>
-    <!-- TA 的一天（os/Schedule.html）與「讓 TA 幫我記帳」（os/ledger-agent.js）：值由 os/char-plus.js 給 -->
-    <button sc-camel-on-click="{{grow.dayGo}}" aria-label="TA 的一天：現在在做什麼、今天每個時段" style="width: 100%; margin-top: 8px; padding: 11px 14px; border-radius: 20px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); display: flex; align-items: center; gap: 12px; text-align: left; color: var(--c-ink, #EAF1FF)">
-      <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#AEC8F5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"></path></svg>
-      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">TA 的一天</b><span style="font-size: 12px; line-height: 17px; color: var(--c-ink-3, #8C9BC2); margin-top: 2px">{{grow.daySub}}</span></span>
-      <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
-    </button>
+    <!-- 「讓 TA 幫我記帳」（os/ledger-agent.js）：值由 os/char-plus.js 給 -->
     <button sc-camel-on-click="{{grow.ledToggle}}" role="switch" aria-checked="{{grow.ledOn}}" aria-label="讓 TA 幫我記帳" style="width: 100%; margin-top: 8px; padding: 11px 14px; border-radius: 20px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); display: flex; align-items: center; gap: 12px; text-align: left; color: var(--c-ink, #EAF1FF)">
       <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">讓 TA 幫我記帳</b><span style="font-size: 12px; line-height: 17px; color: var(--c-ink-3, #8C9BC2); margin-top: 2px">{{grow.ledSub}}</span></span>
       <span aria-hidden="true" style="position: relative; width: 50px; height: 30px; flex: none; border-radius: 15px; background: {{grow.ledBg}}; transition: background .25s"><span style="position: absolute; left: 2px; top: 2px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: {{grow.ledKx}}; transition: transform .3s cubic-bezier(.3,1.3,.5,1)"></span></span>
@@ -826,18 +824,6 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     <button sc-camel-on-click="{{grow.avatar}}" aria-label="形象：視訊通話時 TA 的樣子" style="width: 100%; margin-top: 8px; padding: 11px 14px; border-radius: 20px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); display: flex; align-items: center; gap: 12px; text-align: left; color: var(--c-ink, #EAF1FF)">
       <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFB3CF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3.5a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20.5c.6-4 3.4-6.5 7-6.5s6.4 2.5 7 6.5M17.5 3.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"></path></svg>
       <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">形象</b><span style="font-size: 12px; line-height: 17px; color: var(--c-ink-3, #8C9BC2); margin-top: 2px">{{grow.avatarSub}}</span></span>
-      <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
-    </button>
-    <!-- 人格調配（os/Persona.html，os/char-plus.js 填 grow.persona／grow.personaSub）：PERSONA STUDIO，混性格包、存人格版本 -->
-    <button sc-camel-on-click="{{grow.persona}}" aria-label="人格調配：混合性格包、切換人格版本" style="width: 100%; margin-top: 8px; padding: 11px 14px; border-radius: 20px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); display: flex; align-items: center; gap: 12px; text-align: left; color: var(--c-ink, #EAF1FF)">
-      <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#D7C2FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M10 3h4v3.2c0 .6.3 1 .8 1.4A6.5 6.5 0 0 1 18 13v4.5a3.5 3.5 0 0 1-3.5 3.5h-5A3.5 3.5 0 0 1 6 17.5V13a6.5 6.5 0 0 1 3.2-5.4c.5-.4.8-.8.8-1.4zM6.5 14.5h11"></path></svg>
-      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">人格調配</b><span style="font-size: 12px; line-height: 17px; color: var(--c-ink-3, #8C9BC2); margin-top: 2px">{{grow.personaSub}}</span></span>
-      <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
-    </button>
-    <!-- 病嬌模式（os/Shadow.html，os/char-plus.js 填 grow.shadow／grow.shadowSub）：自己選擇進入的虛構心理驚悚劇情 -->
-    <button sc-camel-on-click="{{grow.shadow}}" aria-label="病嬌模式：虛構心理驚悚劇情" style="width: 100%; margin-top: 8px; padding: 11px 14px; border-radius: 20px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); display: flex; align-items: center; gap: 12px; text-align: left; color: var(--c-ink, #EAF1FF)">
-      <svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FF7FAA" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 20.5C5 15.4 3.5 12 3.5 9a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2c0 3-1.5 6.4-8.5 11.5zM12 7l-1.5 4 3 1.5L12 17"></path></svg>
-      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><b style="font-size: 14px">病嬌模式</b><span style="font-size: 12px; line-height: 17px; color: var(--c-ink-3, #8C9BC2); margin-top: 2px">{{grow.shadowSub}}</span></span>
       <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#8C9BC2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg>
     </button>
     <!-- TA 的小號（os/Alts.html，os/char-plus.js 填 grow.alts／grow.altSub）：角色的分身帳號 -->

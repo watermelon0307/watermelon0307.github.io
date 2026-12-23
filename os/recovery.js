@@ -122,7 +122,7 @@
       }
       if (task) {
         append(article,'p',row.kind === 'vn-bookmark' ? '請回到原對話的劇情書籤核對存檔。' :
-          row.kind === 'routine' ? '請到「TA 的一天」選擇原角色，打開固定作息核對草稿。' :
+          row.kind === 'routine' ? '請回到跟這位角色的聊天，按 ＋ 打開「TA 的一天」，在固定作息核對草稿。' :
           row.kind === 'chat-import' ? '請到「從 DeepSeek 匯入」選回同一段聊天，核對進度。接續時不會呼叫 AI。' :
           '請到角色匯入重新選擇原檔，核對已建立的角色後再接續。');
         if (row.conflict) button(article,'捨棄衝突副本',()=>resolve(row,'local'));

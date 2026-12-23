@@ -102,20 +102,32 @@ export async function verifySchedule({p,api,page,errs}) {
       return data.length;
   },imageId);
   if(!before) assert.ok(size>4096);
-  const f=await page(p,'Schedule.html');
+  // TA 的一天是角色聊天裡的一層：舊連結（sessionStorage 帶著是誰）會開那一位的聊天，再疊上 TA 的一天。
+  let f=await page(p,'Schedule.html');
   await f.waitForFunction(()=>document.title.includes('秋原'));
-  const switchTo=async id=>f.locator('[data-id="'+id+'"]').first().click({timeout:12000});
+  const chat=()=>p.frames().find(x=>x.url().includes('/os/Main.dc.html'));
+  const inChat=()=>chat().evaluate(()=>{const I=WOS.instance();return {view:I.state.view,id:I.__live.charOf[I.state.who]?.id};});
+  assert.deepEqual(await inChat(),{view:'chat',id:'sched_0'});
+  const openDay=async(id,name)=>{
+    await p.evaluate(id=>WarmthOS.nav('Schedule.html#c='+encodeURIComponent(id),{}),id);
+    let next;
+    for(let i=0;i<120 && !next;i++) {
+      next=p.frames().find(x=>x.url().endsWith('/os/Schedule.html#c='+id) && x!==f);
+      if(!next) await p.waitForTimeout(100);
+    }
+    assert.ok(next,'沒有打開 '+id+' 的一天');
+    await next.waitForFunction(name=>document.title.includes(name),name,{timeout:12000});
+    return next;
+  };
   await f.locator('#sd-regen').click({timeout:12000});
   await f.locator('[data-k="regen"]').click({timeout:12000});
   await waitModel(1);
-  await switchTo('sched_1');
-  await f.waitForFunction(()=>document.title.includes('清禾'));
+  f=await openDay('sched_1','清禾');
   await reply(1,'晚回來的秋原');
   await p.waitForFunction(()=>schedTest.read()?.includes('晚回來') || schedTest.calls[1]?.opts.signal?.aborted,undefined,{timeout:12000});
   await f.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
-  Object.assign(report,await f.evaluate(()=>({active:document.querySelector('.sd-char.on')?.dataset.id,
-    title:document.title,buttons:document.querySelectorAll('.sd-char').length,
-    late:document.querySelector('#sd-line').textContent.includes('晚回來')})));
+  Object.assign(report,await f.evaluate(()=>({active:new URLSearchParams(location.hash.slice(1)).get('c'),
+    title:document.title,late:document.querySelector('#sd-line').textContent.includes('晚回來')})));
   console.log(JSON.stringify(report));
   if(before)return report;
   assert.equal(report.privateFieldInHome,false);
@@ -127,7 +139,7 @@ export async function verifySchedule({p,api,page,errs}) {
   assert.equal(report.active,'sched_1');
   assert.equal(report.late,false);
   assert.match(report.title,/清禾/);
-  assert.ok(report.buttons<=40);
+  assert.deepEqual(await inChat(),{view:'chat',id:'sched_1'});
   const modelCount=()=>p.evaluate(()=>schedTest.calls.length);
   const check=async(name,run)=>{
     await run();
@@ -248,23 +260,18 @@ export async function verifySchedule({p,api,page,errs}) {
     assert.equal(await modelCount(),i+2);
   });
   const title=title=>f.waitForFunction(title=>document.title.includes(title),title,{timeout:12000});
-  const field=f.locator('#sd-find');
-  await check('keyboard navigation, filtered window and IME input',async()=>{
+  await check('one role per layer, reused after back, no model call',async()=>{
     const i=await modelCount();
-    await f.locator('.sd-char.on').focus();
-    await p.keyboard.press('End');
-    assert.equal(await f.evaluate(()=>document.activeElement.getAttribute('aria-posinset')),String(n));
-    assert.equal(await modelCount(),i);
-    assert.ok((await f.locator('.sd-char').count())<40);
-    await field.fill('無符合結果');
-    await f.locator('.sd-none').waitFor({state:'visible',timeout:12000});
-    await field.fill('行程角色'+(n-1));
-    await field.press('Enter');
-    await title('行程角色'+(n-1));
-    await field.fill('清禾');
-    await field.press('Enter');
+    assert.equal(await f.locator('#sd-find,.sd-char').count(),0);
+    await p.evaluate(()=>WarmthOS.back());
+    await chat().waitForFunction(()=>!document.querySelector('.wos-nest.on'),undefined,{timeout:12000});
+    assert.deepEqual(await inChat(),{view:'chat',id:'sched_1'});
+    assert.equal(await p.evaluate(()=>document.querySelector('.wos-win.top').dataset.page),'Main');
+    await f.evaluate(()=>{window.sameLayer=true;});
+    await chat().evaluate(()=>WOS.instance().__openInner('Schedule'));
+    await chat().waitForSelector('.wos-nest.on iframe',{state:'attached',timeout:12000});
+    assert.equal(await f.evaluate(()=>window.sameLayer),true);
     await title('清禾');
-    await field.fill('');
     assert.equal(await modelCount(),i);
   });
   await check('stop and late response isolation',async()=>{
@@ -354,7 +361,7 @@ export async function verifySchedule({p,api,page,errs}) {
     });
     assert.equal(replaced,false);
   });
-  await check('large avatars fetched only near selection',async()=>{
+  await check('large avatars deferred in the role list',async()=>{
     const id=imageId;
     const meta=(await api(p,selector)).body.find(row=>row.id===id);
     assert.equal(meta.avatar,null);
@@ -363,10 +370,6 @@ export async function verifySchedule({p,api,page,errs}) {
     assert.equal(images.body[0].avatar.length,size);
     assert.deepEqual(Object.keys(images.body[0]).sort(),['avatar','id']);
     assert.equal((await api(p,selector+'&avatar=x'.repeat(25))).status,400);
-    await field.fill('行程角色'+(n-2));
-    await f.waitForFunction(()=>document.querySelector('.sd-char img')?.naturalWidth>0,undefined,{timeout:12000});
-    await field.fill('');
-    await title('清禾');
   });
   report.viewports=[];
   await check('phone, landscape, tablet and desktop',async()=>{
@@ -378,11 +381,10 @@ export async function verifySchedule({p,api,page,errs}) {
         const q=s=>document.querySelector(s);
         const scroll=q('#sd-scroll'), line=q('#sd-line'), current=q('#sd-now');
         const top=q('.sd-top');
-        return {w:innerWidth,h:innerHeight,buttons:document.querySelectorAll('.sd-char').length,
+        return {w:innerWidth,h:innerHeight,
           overflow:Math.max(0,...[scroll,line,top,current].map(node=>node.scrollWidth-node.clientWidth)),
           visible:line.children.length>0 && current.offsetWidth>0 && scroll.clientHeight>0};
       });
-      assert.ok(layout.buttons>0 && layout.buttons<40,JSON.stringify(layout));
       assert.ok(layout.visible && layout.overflow<=1,JSON.stringify(layout));
       report.viewports.push({width,height,...layout});
       if (process.env.SCHEDULE_SHOTS)

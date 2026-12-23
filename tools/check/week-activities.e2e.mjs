@@ -254,7 +254,10 @@ await withAngel(
       console.log('✓ No access for a locked phone, temporary loan, disabled participation or another account')
       return
     }
-    const view = p.frameLocator('iframe[src*="Schedule.html"]').last()
+    const view = p
+      .frameLocator('iframe[src*="Main.dc.html"]')
+      .last()
+      .frameLocator('.wos-nest.on iframe')
     const loc = (s) => view.locator(s)
     const root = loc('#sd-sheet-b')
     const act = (k) => root.locator('[data-week-action="' + k + '"]')

@@ -88,7 +88,7 @@
       "id": "ch07", "n": 7, "title": "角色自主行為", "en": "ALIVE", "icon": "life",
       "sum": "角色會主動找你、過自己的一天；頻率可以調，也能關掉。",
       "steps": [
-        { "step_id": "day", "title": "TA 的一天", "text": "角色有自己的作息，會在適合的時候主動傳訊息給你。主動找你的頻率在「聊天設定」調。教學角色不會主動打擾你。", "action": { "go": "Schedule.html" }, "page": "Schedule", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+        { "step_id": "day", "rev": 2, "title": "TA 的一天", "text": "在聊天裡按輸入框旁的 ＋，最上面就是「TA 的一天」：TA 現在在做什麼、今天每個時段。TA 會在適合的時候主動找你，頻率在「聊天設定」調；教學角色不會主動打擾你。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": ".cr-sheet .ci-day" }, { "sel": ".cr-plus" }], "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
       ]
     },
     {

@@ -97,12 +97,6 @@
           // 形象（os/Avatar.html）：視訊通話時用內建、我的 Live2D 或我的 VRM（os/avatar.js 讀 sessionStorage「warmth.avatar.char」）
           avatar: function () { if (!ch) return; try { sessionStorage.setItem('warmth.avatar.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Avatar.html'); },
           avatarSub: avatarSub(ch),
-          // 人格調配（os/Persona.html）：PERSONA STUDIO（os/persona.js 讀 sessionStorage「warmth.persona.char」；配方在 yw-persona.js）
-          persona: function () { if (!ch) return; try { sessionStorage.setItem('warmth.persona.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Persona.html'); },
-          // 病嬌模式 V2（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情（os/shadow.js 讀 sessionStorage「warmth.shadow.char」；存檔在 yw-shadow.js）
-          shadow: function () { if (!ch) return; try { sessionStorage.setItem('warmth.shadow.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Shadow.html'); },
-          shadowSub: (function () { try { var Y = (window.top && window.top.YWShadow) || window.YWShadow, sv = ch && Y && Y.store.get(ch.id); return sv && sv.started ? (sv.on ? '劇情進行中：' : '已退出：') + '第 ' + Y.stageOf(sv.prog).i + ' 階段「' + Y.stageOf(sv.prog).n + '」' : '虛構心理驚悚劇情：秘密日記、表裏人格、多結局'; } catch (er) { return '虛構心理驚悚劇情'; } })(),
-          personaSub: (function () { try { var P = (window.top && window.top.YWPersona) || window.YWPersona, a = ch && P && P.store.active(ch.id); return a ? '使用中：「' + a.name + '」' : '混合傲嬌、腹黑、貓系…不用重新創角色'; } catch (er) { return '混合性格包，存好幾個人格版本'; } })(),
           // 進入夢境（os/Dream.html）：帶這位角色過去開一場 IF 線／AU（os/dream.js 讀 sessionStorage「warmth.dream.char」）
           dream: function () { if (!ch) return; try { sessionStorage.setItem('warmth.dream.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Dream.html'); },
           dreamSub: dreamSub(ch),
@@ -110,10 +104,8 @@
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
         };
-        // TA 的一天（os/Schedule.html）、讓 TA 幫我記帳（外殼的 os/ledger-agent.js，每位角色分開，預設開）
+        // 讓 TA 幫我記帳（外殼的 os/ledger-agent.js，每位角色分開，預設開）。TA 的一天、人格調配、病嬌模式在 os/chat-inner.js
         var LA = ledgerAgent(), led = !!(ch && LA && LA.perm(ch.id));
-        v.grow.dayGo = function () { if (!ch) return; try { sessionStorage.setItem('warmth.schedule.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Schedule.html'); };
-        v.grow.daySub = '現在在做什麼、今天每個時段、什麼時候忙';
         // 生命檔案（os/LifeFile.html）：讀 GET /api/characters/:id/life（只讀，不會叫模型）；os/lifefile.js 讀 sessionStorage「warmth.life.char」
         v.grow.life = function () { if (!ch) return; try { sessionStorage.setItem('warmth.life.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('LifeFile.html'); };
         v.grow.lifeSub = 'TA 的人生故事、成長、經歷、興趣和夢';

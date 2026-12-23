@@ -772,8 +772,7 @@ async function partToggles() {
   // ---- TA 的一天（Schedule 頁）：開關與文案 ----
   // 固定在當天下午兩點：晚上跑的時候 TA 正在睡，頁面會（正確地）寫「休息時段」，就看不到忙碌的文案
   await p.evaluate(() => { const app = YWVecMemApp, d = app.__now0.call(app); d.setHours(14, 0, 0, 0); const at = d.getTime(); app.now = () => new Date(at); });
-  await p.evaluate((id) => sessionStorage.setItem('warmth.schedule.char', id), B0.id);
-  const sf = await page(p, 'Schedule.html');
+  const sf = await page(p, 'Schedule.html#c=' + B0.id);   // 在跟那位角色的聊天裡疊開
   await sf.waitForSelector('#sd-busy-on', { timeout: 15000 }); await sleep(400);
   const ui = () => sf.evaluate(() => ({ sw: document.querySelector('#sd-busy-on').getAttribute('aria-checked'), tag: (document.querySelector('#sd-now .sd-busy') || {}).textContent || '', line: [...document.querySelectorAll('#sd-line .sd-busy')].map((e) => e.textContent), foot: document.querySelector('#sd-foot').textContent, h: document.querySelector('#sd-busy-on').getBoundingClientRect().height, over: document.querySelector('#sd-scroll').scrollWidth > document.querySelector('#sd-scroll').clientWidth + 1 }));
   let u = await ui();
@@ -796,9 +795,8 @@ async function partToggles() {
   ok(!!met && !!met.character, '（準備）認識一位內建角色', met && Object.keys(met));
   if (met && met.character) {
     await api(p, '/api/characters/' + met.character.id, { method: 'PUT', body: { data: { growth: { enabled: false } } } });   // 不用等關係，看得到行程
-    await p.evaluate((id) => sessionStorage.setItem('warmth.schedule.char', id), met.character.id);
     await p.evaluate(() => WarmthOS.home && WarmthOS.home()); await sleep(800);
-    const sf2 = await page(p, 'Schedule.html');
+    const sf2 = await page(p, 'Schedule.html#c=' + met.character.id);
     await sf2.waitForSelector('#sd-busy-on', { timeout: 15000 }); await sleep(300);
     const o = await sf2.evaluate(() => ({ dis: document.querySelector('#sd-busy-on').disabled, txt: document.querySelector('#sd-reply').innerText }));
     ok(o.dis && /只能查看/.test(o.txt), 'TA 的一天：內建角色照原本的規則，開關只能看', o);

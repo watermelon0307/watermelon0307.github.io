@@ -88,7 +88,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",129742,"f3f9ac1fc9074810940864c1a9960a85bac924cf10512bcab4f9afea647eac23"],
+  ["os/bridge.js",130669,"90586fe4a412051046b5337d766cb029aebf812883c58c254b4cf0594338b57e"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -196,7 +196,7 @@ const GIFTS_BUNDLE = ["os/Gifts.html", "os/gifts.css", "os/gifts.js", "yw-gifts-
 const NOCTURNE_BUNDLE = ["os/Nocturne.html", "os/nocturne.css", "os/nocturne.js", "os/nocturne-staff.js", "os/nocturne-page.js"];
 // 一起看書：同樣打開過才留著
 const READ_BUNDLE = ["os/Read.html", "os/read-side.js", "os/read-side.css", "os/skin/Read.css"];
-const SCHEDULE_BUNDLE = ["os/Schedule.html", "os/schedule.css?v=20261221impact", "os/schedule.js?v=20261221impact", "os/schedule-week.mjs", "os/skin/Schedule.css"];
+const SCHEDULE_BUNDLE = ["os/Schedule.html", "os/schedule.css?v=20261223chat", "os/schedule.js?v=20261223chat", "os/schedule-week.mjs", "os/skin/Schedule.css"];
 const MEMFILE_BUNDLE = ["os/MemFile.html", "os/memfile.css", "os/memfile.js"];   // 記憶檔案（聊天室的確認卡、記憶館、聊天設定進來）
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261221topic", "os/lifefile.js?v=20261221find", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
@@ -334,6 +334,7 @@ const CHAT_REOPEN = [
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
   ["os/chat-call.js", "os/chat-call.css"],
   ["os/chat-gift.js", "os/chat-gift.css"],
+  ["os/chat-inner.js", "os/chat-inner.css"],
   ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css", VOICE_OUTPUT],
   ["os/chat-whisper.js"],
   ["os/chat-topics.js"],
@@ -393,7 +394,7 @@ const SHELL_LIST = [
   ...NOTES_BUNDLE, ...NOTE_REVIEW, ...ALBUM_BUNDLE, ...GROUP_BUNDLE, ...MEMORY_BUNDLE,
   "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
   "os/dream-store.js", "os/ledger-agent.js", "os/music-shelf.js", "os/music-ta.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js", "os/ws-tools.js",
-  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-gift.css", "os/chat-gift.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js", "os/chat-docs.js",
+  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-gift.css", "os/chat-gift.js", "os/chat-inner.css", "os/chat-inner.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js", "os/chat-docs.js",
   "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
@@ -510,14 +511,14 @@ const PUBLIC_COPIES = [
 // skip these optional copies as well. Never substitute stale program code.
 const STARTUP_VERSION = "2026-12-23n-themes";
 const STARTUP_COPIES = [
-  ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
+  ["os/char-plus.js",13889,"6238d589ed38e4f3c616b1c7553a2b42403445548a20f2377873c71c40e2d001"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
   ["os/shop-chat.js",3511,"991ad0da895b49e194fe3755432199419452e017a824135106c820d1d298661f"],
   ["os/snoop-chat.js",3772,"3e610349a4d94bd1f5ba8c202e4bc7ca70b245d2f021ca18b0a6cd149e964ced"],
   ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
   ["os/fx.js",23175,"a5819ad65650423dd9f813121e047ca8d4d0076c3528718cd96a5ecb866b8a1a"],
   ["os/vn.css",65414,"643c58712a458e549fae87cef0fa7dffbe28232e937ed83426bca9ae62032dce"],
-  ["os/tutorial.json",25082,"17e64a55d510ee84c3b31e356407ec4485dd452c0f1e59df402e061162eae6cb"],
+  ["os/tutorial.json",25221,"fa20da365d013640c39615a53e1d1aa258be0c07b6e79ee52df1dd2b526094c9"],
   ["yw-hans.js",38638,"db9d251f44eb5e42784d6040fddd961a2c0d91c49de5874174d88e42fe50be83"],
   ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],

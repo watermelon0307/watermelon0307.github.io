@@ -18,19 +18,11 @@
 .sd-head { text-align: center; display: grid; gap: 3px; }
 .sd-head .wk-kicker { font-size: 9.5px; letter-spacing: .32em; }
 .sd-head h1 { font: 600 16px/1.2 var(--wk-serif, serif); letter-spacing: .16em; text-indent: .16em; }
-.sd-scroll { position: absolute; inset: 64px 0 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 0 44px; }
+.sd-scroll { position: absolute; inset: 64px 0 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 8px 0 44px; }
 
-/* 角色列 */
-.sd-chars { display: flex; gap: 6px; padding: 4px 20px 12px; overflow-x: auto; scrollbar-width: none; }
-.sd-chars::-webkit-scrollbar { display: none; }
-.sd-char { flex: none; width: 62px; display: grid; justify-items: center; gap: 5px; padding: 6px 0; border-radius: 16px; color: var(--wk-ink-2); }
-.sd-char > span:last-child { max-width: 58px; font: 500 11.5px/1.2 var(--wk-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sd-char.on { color: var(--wk-ink); background: var(--wk-acc-soft); }
-.sd-char.on > span:last-child { font-weight: 650; }
 .sd-av { position: relative; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none;
   background: var(--wk-acc-soft); color: var(--wk-acc); font: 700 16px/1 var(--wk-sans); box-shadow: inset 0 0 0 1px var(--wk-line); }
 .sd-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.sd-char.on .sd-av { box-shadow: 0 0 0 2px var(--wk-acc); }
 .sd-av-l { width: 48px; height: 48px; font-size: 18px; }
 
 /* 現在 */
@@ -114,14 +106,7 @@
 
 /* 保留時間軸的閱讀寬度，狹窄視窗和橫向螢幕都能捲動。 */
 .sd-top, .sd-scroll, .sd-sheet { max-width: 680px; margin-inline: auto; }
-.sd-chars { overflow-anchor: none; overscroll-behavior-x: contain; }
-.sd-none { color: var(--wk-ink-2); margin: 6px auto; }
-#sd-search { display: flex; align-items: center; gap: 8px; margin: 6px 20px 12px; padding: 0 13px;
-  background: var(--wk-surface-2); color: var(--wk-ink-2); border-radius: 16px; }
-#sd-search input { width: 100%; min-width: 0; height: 40px; color: var(--wk-ink); font: inherit; font-size: 16px;
-  background: transparent; border: 0; outline: none; }
-#sd-search input::placeholder { color: var(--wk-ink-2); font-size: 14px; }
-#sd-search:focus-within, #sd button:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
+#sd button:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 1px; }
 #sd-feedback { display: flex; margin: 0 20px; align-items: center; justify-content: center; }
 #sd-notice, #sd-form-error { color: var(--wk-ink-2); font-size: 13px; }
 #sd-form-error:not(:empty), #sd-notice:not([hidden]) { padding-block: 8px; }

@@ -4040,6 +4040,8 @@
     loadScript('chat-call.js');
     var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-gift.css'; document.head.appendChild(l15);   // 送禮物與禮物卡片（chat-gift.js；動畫點了才載）
     loadScript('chat-gift.js');
+    var lci = document.createElement('link'); lci.rel = 'stylesheet'; lci.href = 'chat-inner.css'; document.head.appendChild(lci);   // TA 的一天、人格調配、病嬌模式：＋ 面板與資料卡裡的入口，在聊天上面疊開（chat-inner.js）
+    loadScript('chat-inner.js');
     loadScript('chat-live.js').then(function () { return loadScript('chat-memfile.js'); });
     var lmf = document.createElement('link'); lmf.rel = 'stylesheet'; lmf.href = 'chat-memfile.css'; document.head.appendChild(lmf);   // 記憶檔案的確認卡（chat-memfile.js）
     // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）

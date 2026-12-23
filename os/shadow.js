@@ -4,7 +4,7 @@
  * - 每一幕：POST /api/ai/design（你目前的 AI 設定；官方照聊天計費）寫場景、台詞、三個選項；沒接 AI 或寫壞了就用內建的示範劇情
  * - 分級：GET /api/theater/gate（未成年：黑暗程度最多 40、不寫戀愛；角色本來不能談戀愛也不寫戀愛）
  * - 退出劇情＝立刻停止所有特殊演出（包含聊天裡的伏筆）；清除劇情資料、關閉模式永遠免費
- * - 角色資料卡進來：sessionStorage「warmth.shadow.char」＝角色 id */
+ * - 在跟那位角色的聊天裡疊開（＋ 面板或資料卡，os/chat-inner.js），網址帶 #c=<角色 id>；只看這一位，不在這裡換人 */
 (function () {
   'use strict';
   var W = window.WOS, Y = window.YWShadow;
@@ -31,13 +31,13 @@
     return W.api('/api/characters').then(function (r) { var l = (r && (r.characters || r)) || []; S.chars = (Array.isArray(l) ? l : []).filter(function (c) { return c && c.id && c.kind !== 'npc'; }); }, function () { S.chars = []; });
   }
   function pick(id) {
-    S.cid = id; S.draft = ''; S.own = ''; S.mbusy = false; try { sessionStorage.setItem('warmth.shadow.char', id); } catch (e) { /* 略過 */ }
+    S.cid = id; S.draft = ''; S.own = ''; S.mbusy = false;
     var c = cur(), sv = Y.store.get(id);
     if (!sv) { var P = window.YWPersona, a = P && P.store.active(id); sv = Y.fresh(c, a && a.recipe); }
     S.sv = sv; theme(); paintWho();
     W.api('/api/theater/gate?ids=' + encodeURIComponent(id)).then(function (g) { var ch = ((g && g.chars) || [])[0] || {}; S.gate = { minor: !!(g && g.minor), romance: !!ch.romance }; if (S.gate.minor && S.sv.dark > 40) { S.sv.dark = 40; } }, function () { S.gate = {}; });
   }
-  function paintWho() { var c = cur(); whoEl.innerHTML = c ? avatar(c, 'sh-av sm') + '<span>' + esc(c.name) + '</span>' : '<span>選角色</span>'; }
+  function paintWho() { var c = cur(); whoEl.hidden = !c; whoEl.innerHTML = c ? avatar(c, 'sh-av sm') + '<span>' + esc(c.name) + '</span>' : ''; }
   function theme() { var t = S.sv ? S.sv.theme : 'rose'; root.className = 'th-' + t + (S.sv && S.sv.ext.glitch ? ' fx' : ''); root.style.setProperty('--fx', String((S.sv ? S.sv.fx : 70) / 100)); }
 
   // ---------- 外框 ----------
@@ -48,8 +48,12 @@
     view.classList.toggle('msgv', S.view === 'msg' && !!cur()); paintComposer();
     view.scrollTop = S.view === 'msg' ? view.scrollHeight : keep ? y : 0;
   }
-  function empty() { return '<section class="sh-empty"><b>先選一位角色</b><p>病嬌模式是角色自己的人格擴充：不重新創角色，只建立一份獨立的劇情存檔。</p><button type="button" class="sh-btn" data-a="who">選角色</button></section>'; }
-  function back() { if (!sheetWrap.hidden) { closeSheet(); return; } if (S.back.length) { S.view = S.back.pop(); render(); return; } W.back(); }
+  function empty() { return '<section class="sh-empty"><b>找不到這位角色</b><p>病嬌模式跟著每一位角色：點進 TA 的聊天，按輸入框旁的 ＋ 就能打開。</p><button type="button" class="sh-btn" data-a="back">回到聊天</button></section>'; }
+  // 先收底板、再退子頁，都沒有了才收掉整層；系統的返回鍵走同一條（W.handleBack）
+  function step() { if (!sheetWrap.hidden) { closeSheet(); return true; } if (S.back.length) { S.view = S.back.pop(); render(); return true; } return false; }
+  function back() { if (!step()) W.back(); }
+  var hostBack = W.handleBack;
+  W.handleBack = function () { return step() || (hostBack ? hostBack.call(W) : false); };
 
   // ---------- 主介面 ----------
   function gauge(n, v, cls) { return '<div class="sh-g ' + (cls || '') + '"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27"/><circle class="v" cx="32" cy="32" r="27" stroke-dasharray="' + (v * 1.696).toFixed(1) + ' 170"/></svg><b>' + v + '%</b><small>' + n + '</small></div>'; }
@@ -244,18 +248,12 @@
   // ---------- 底板 ----------
   function openSheet(html) { sheetWrap.innerHTML = '<div class="sh-scrim" data-a="close"></div><div class="sh-sheet" role="dialog" aria-modal="true"><i class="sh-grab"></i>' + html + '</div>'; sheetWrap.hidden = false; requestAnimationFrame(function () { sheetWrap.classList.add('on'); }); }
   function closeSheet() { sheetWrap.classList.remove('on'); setTimeout(function () { if (!sheetWrap.classList.contains('on')) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; } }, 260); }
-  function whoSheet() {
-    if (!S.chars.length) { openSheet('<b class="sh-st">還沒有角色</b><button type="button" class="sh-btn2 wide" data-a="close">好</button>'); return; }
-    openSheet('<b class="sh-st">選擇角色</b><div class="sh-whos">' + S.chars.map(function (c) { var sv = Y.store.get(c.id); return '<button type="button" data-a="setWho" data-k="' + esc(c.id) + '" aria-pressed="' + (c.id === S.cid) + '">' + avatar(c) + '<span>' + esc(c.name) + '</span><small>' + (sv && sv.started ? Y.stageOf(sv.prog).n : '未開始') + '</small></button>'; }).join('') + '</div>');
-  }
 
   // ---------- 動作 ----------
   function act(a, el) {
     var k = el.getAttribute('data-k'), i = +el.getAttribute('data-i'), sv = S.sv;
     if (a === 'back') { back(); return; }
     if (a === 'close') { closeSheet(); return; }
-    if (a === 'who') { whoSheet(); return; }
-    if (a === 'setWho') { closeSheet(); pick(k); S.view = 'home'; S.back = []; render(); return; }
     if (a === 'nav') { go(k); return; }
     if (!sv) return;
     if (a === 'start') { sv.started = Date.now(); sv.on = true; save(); go('play'); nextTurn(''); return; }
@@ -309,8 +307,8 @@
 
   view.innerHTML = '<p class="sh-mini sh-pad">讀取檔案中…</p>';
   loadChars().then(function () {
-    var want = ''; try { want = sessionStorage.getItem('warmth.shadow.char') || ''; } catch (e) { /* 略過 */ }
-    if (want && charOf(want)) pick(want); else if (S.chars.length === 1) pick(S.chars[0].id); else paintWho();
+    var want = new URLSearchParams(location.hash.slice(1)).get('c') || '';
+    if (charOf(want)) pick(want); else paintWho();
     render();
   });
 })();

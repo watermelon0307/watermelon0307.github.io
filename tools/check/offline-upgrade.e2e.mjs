@@ -422,7 +422,8 @@ async function openWeekly() {
     sessionStorage.setItem('warmth.schedule.char','offline_week');
     WarmthOS.nav('Schedule.html',{});
   });
-  const frame=page.frameLocator('.wos-win.top.ready iframe[src*="Schedule.html"]').last();
+  // TA 的一天疊在那位角色的聊天上面
+  const frame=page.frameLocator('.wos-win.top.ready iframe[src*="Main.dc.html"]').last().frameLocator('.wos-nest.on iframe');
   await frame.locator('#sd-regen').waitFor({timeout:18000}).catch(async e=>{
     console.log('schedule',await frame.locator('#sd-now').textContent({timeout:1000}).catch(()=>''));throw e;
   });

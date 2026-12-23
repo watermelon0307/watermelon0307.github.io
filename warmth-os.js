@@ -3082,6 +3082,19 @@
   // 2026-12：MCP 控制中心併進萬物互聯（#分頁 照帶）；外賣 App 收掉，外賣改在萬物互聯的「外賣」分頁
   // 2026-12：新霓市改成像素版（os/NeonEntry.html）。文字版 NeonCity.dc.html 的檔案還在，但所有入口（主畫面、短信、朋友圈、聊天選單…）都開像素版
   const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
+  // TA 的一天、人格調配、病嬌模式 2026-12-23 起不再是 App，在跟那位角色的聊天裡疊開（os/chat-inner.js）。
+  // 從別的畫面進來（主畫面「TA 的近況」、舊的連結）：記下要看誰的哪一頁，打開聊天，由聊天接手。值是舊的帶人方式（sessionStorage 的鍵），網址的 #c=<角色 id> 優先
+  const IN_CHAT = { Schedule: "warmth.schedule.char", Persona: "warmth.persona.char", Shadow: "warmth.shadow.char" };
+  function intoChat(page, url) {
+    let id = "";
+    try { id = new URLSearchParams(new URL(url, OS_BASE).hash.slice(1)).get("c") || ""; } catch { /* 略過 */ }
+    try {
+      id = id || sessionStorage.getItem(IN_CHAT[page]) || "";
+      sessionStorage.removeItem(IN_CHAT[page]);
+      sessionStorage.setItem("warmth.chat.inner", JSON.stringify({ page, id, t: Date.now() }));
+    } catch { /* 存不進去：只打開聊天 */ }
+    return new URL(pageFile("Main"), OS_BASE).href;
+  }
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
@@ -3096,6 +3109,7 @@
       if (hash) { u.search = ""; u.hash = hash; }   // 外賣頁原本的 #分頁、?查詢 在這裡沒有意義
       url = u.href; page = to; into = u.hash;
     }
+    if (Object.hasOwn(IN_CHAT, page)) { url = intoChat(page, url); page = "Main"; }
     if (!visible) show();
     if (!wins.length) return false;
     if (page === wins[0].page) { home(); return true; }

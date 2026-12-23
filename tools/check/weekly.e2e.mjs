@@ -452,7 +452,11 @@ async function race() {
   )
 }
 async function interact() {
-  const f = p.frameLocator('iframe[src*="Schedule.html"]').last()
+  // TA 的一天疊在那位角色的聊天上面
+  const f = p
+    .frameLocator('iframe[src*="Main.dc.html"]')
+    .last()
+    .frameLocator('.wos-nest.on iframe')
   const q = (s) => f.locator(s),
     stage = (name) => q('[data-week-stage="' + name + '"]')
   const body = q('#sd-sheet-b'),
@@ -484,14 +488,12 @@ async function interact() {
           .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming()?.endTime < 1400)
           .map((x) => x.finished),
       )
-      // The avatar carousel scrolls independently. The standard switch expands
-      // the touch target by four pixels on each side.
+      // The standard switch expands the touch target by four pixels on each side.
       return [el, ...el.querySelectorAll('label,p,fieldset,button,div,b,li,span')]
         .filter((x) => {
           const pad = x.matches('.wk-switch,.sd-row') ? 4 : 0
           return (
             x.clientWidth &&
-            !x.closest('#sd-chars') &&
             (x.scrollWidth > x.clientWidth + pad + 2 || x.clientWidth > innerWidth)
           )
         })
@@ -545,8 +547,10 @@ async function interact() {
   assert.match(await q('#sd-now').textContent(), /休息時段/)
   await shot('entry', q('#sd-scroll'))
   await open()
-  assert((await body.textContent()).includes('夏晴（1）'))
-  assert.equal(await q('#sd-chars [data-id=weekly_other]').getAttribute('aria-label'), '夏晴（2）')
+  // 有兩位夏晴，這一層只看聊天裡的這一位
+  assert.match(await body.textContent(), /夏晴/)
+  assert.equal(await f.locator('html').evaluate(() => location.hash), '#c=' + id)
+  assert.equal(await q('#sd-title').textContent(), '夏晴的一天')
   assert.match(await body.textContent(), /Asia\/Taipei/)
   await shot('week')
   if (mode === 'annual') {

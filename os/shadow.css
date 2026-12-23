@@ -196,11 +196,6 @@
 .sh-sheetwrap.on .sh-sheet { transform: none; }
 .sh-grab { display: block; width: 40px; height: 5px; margin: 0 auto 12px; border-radius: 3px; background: rgba(255, 255, 255, .2); }
 .sh-st { display: block; font: 600 17px var(--serif); margin-bottom: 10px; }
-.sh-whos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.sh-whos button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 16px; background: var(--card); }
-.sh-whos button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--acc); }
-.sh-whos span { font-size: 13px; }
-.sh-whos small { font-size: 11px; color: var(--dim); }
 .sh-end { text-align: center; padding: 18px 0 6px; }
 .sh-end small { font: 11px var(--mono); letter-spacing: .2em; color: var(--acc); }
 .sh-end b { display: block; margin-top: 6px; font: 700 26px var(--serif); color: var(--pale); }
