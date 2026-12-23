@@ -242,9 +242,24 @@
       if (location.hash === '#friends') S.tab='friends';
       if (location.hash === '#requests' && top().v === 'home') S.nav.push({v:'reqs'});
       render();
-      var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') { openRoom(m[1]); const at=/[&/]msg=(\d+)/.exec(location.hash), th=/thread=([0-9a-f-]{36})/i.exec(location.hash); S.chat.want=at||th ? {msg:at?Number(at[1]):0,thread:th?.[1]} : null; }
+      const to=route(); if (to && top().v === 'home') { openRoom(to.room); S.chat.want=to.want; }
     });
   }
+  /** 網址裡的聊天室：#room=…&msg=…&thread=…（&call=1：打開那一通來電） */
+  function route() {
+    const h=String(location.hash || ''), room=/room=([0-9a-f-]{36})/i.exec(h); if (!room) return null;
+    const at=/[&/]msg=(\d+)/.exec(h), thread=/thread=([0-9a-f-]{36})/i.exec(h);
+    return { room:room[1], want:at||thread ? {msg:at?Number(at[1]):0,thread:thread?.[1],call:/&call=1/.test(h)} : null };
+  }
+  // 這一頁已經開著，又從訊息提醒、推播點進來：換到那個聊天室、跳到那一則
+  addEventListener('hashchange',async ()=>{
+    const to=route(); if (!to || S.gate?.state!=='ok') return;
+    if (ext.over?.stage && !(await ext.over.leave())) return;   // 寫到一半的不直接關掉
+    if (S.chat?.id!==to.room) { openRoom(to.room); S.chat.want=to.want; return; }
+    closeViewer(); closeSheet(); if (S.chat.panel) setPanel('');
+    while (S.nav.length>2) S.nav.pop(); if (!S.chat.dom?.list.isConnected) render();
+    if (to.want) emit('want',to.want);
+  });
   function stopAll() { if (S.listW) { S.listW.stop(); S.listW = null; } stopChat(); }
   function loadFriends() { return L.friends().then(function (f) { S.friends = f; if (top().v === 'home') paintHome(); return f; }, function () { /* 下一輪 */ }); }
   function onList(d) {
@@ -691,10 +706,9 @@
   }
   function onScroll() {
     var C = S.chat; if (!C || !C.dom) return; var b = C.dom.list;
-    C.atBottom = b.scrollHeight - b.scrollTop - b.clientHeight < 72;
-    if (C.atBottom && C.fresh) { C.fresh = 0; paintPill(); markRead(); }
+    C.atBottom = !C.gap && b.scrollHeight - b.scrollTop - b.clientHeight < 72;
+    if (C.atBottom) { if (C.fresh) { C.fresh = 0; paintPill(); } markRead(); }
     if (C.gap && b.scrollHeight - b.scrollTop - b.clientHeight < 300) loadNewer();
-    if (C.gap) C.atBottom=false;
     if (b.scrollTop < 90 && C.more && !C.older && !C.loading) loadOlder();
     if (C.watcher) C.watcher.poke();
   }
@@ -738,7 +752,8 @@
     },fail).finally(()=>{ C.newer=false; });
   }
   function markRead() {
-    var C = S.chat; if (C?.gap) return; if (!C || L.hidden() || top().v!=='chat' || !C.atBottom || !C.msgs.length) return; var last = C.msgs[C.msgs.length - 1].id;
+    var C = S.chat; if (C?.gap || ext.over?.stage) return;   // 小程式或別的畫面蓋著：關掉才算看過
+    if (!C || L.hidden() || top().v!=='chat' || !C.atBottom || !C.msgs.length) return; var last = C.msgs[C.msgs.length - 1].id;
     if (last <= C.readUp) return; C.readUp = last;
     L.read(C.id, last).catch(function () { C.readUp = 0; });
   }
@@ -2229,7 +2244,8 @@
     while (top().v !== 'chat' && S.nav.length > 1) S.nav.pop();
     render();
     var C = S.chat, n = C && C.dom && C.dom.list.querySelector('.lk-msg[data-id="' + id + '"],.lk-sys[data-id="' + id + '"]');
-    if (n) { C.atBottom = false; n.tabIndex = -1; n.focus({preventScroll:true}); n.scrollIntoView({ block: 'center' }); n.classList.add('hi'); setTimeout(function () { n.classList.remove('hi'); }, 1800); }
+    if (n) { C.atBottom = false; n.tabIndex = -1; n.focus({preventScroll:true}); n.scrollIntoView({ block: 'center' }); n.classList.add('hi'); setTimeout(function () { n.classList.remove('hi'); }, 1800);
+      onScroll(); }   // 訊息很少、捲不動時沒有 scroll 事件，自己算一次在不在最底下
   }
 
   function action(title, fn, value) {

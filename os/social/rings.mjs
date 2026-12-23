@@ -91,8 +91,9 @@ export async function play(tone, kind = 'msg', { loop = false, gain = 1 } = {}) 
   const ended = new Promise((r) => { s.onended = r; });
   return { secs: b.duration, ended, stop() { try { g.gain.setTargetAtTime(0, c.currentTime, .03); s.stop(c.currentTime + .12); } catch { /* 已經停了 */ } } };
 }
-// iPhone 要使用者先碰過畫面才准出聲：第一次按下時先把聲音打開
-addEventListener('pointerdown', () => { try { const c = live(); if (c.state !== 'running') c.resume().catch(quiet); } catch { /* 沒有 WebAudio */ } }, { capture: true, once: true });
+/** iPhone 要使用者先碰過畫面才准出聲：第一次按下時先把聲音打開（外殼收不到畫面裡的手指，由 os/bridge.js 轉告） */
+export function unlock() { try { const c = live(); if (c.state !== 'running') c.resume().catch(quiet); } catch { /* 沒有 WebAudio */ } }
+addEventListener('pointerdown', unlock, { capture: true, once: true });
 
 // ---------- 誰用哪一段 ----------
 /** 這位好友的這一種聲音：'drop'、'none'、'm:<編號>'；沒有另外設就是預設 */

@@ -7,6 +7,7 @@ export default function (X) {
     const gone = () => { s.destroy(); b.remove(); };
     if (now) gone(); else { b.classList.add('out'); b.inert = true; setTimeout(gone, 240); }
     X.main.inert = false; try { X.main.focus({ preventScroll: true }); } catch { /* 頁面正在換 */ }
+    X.markRead();   // 蓋著的時候進來的訊息，現在才看到
   };
   return {
     /** open((stage) => …, { onClose })：已經有一層就接著往裡面走 */
@@ -20,6 +21,8 @@ export default function (X) {
     },
     /** 有東西可以退就退一步，回傳 true */
     back() { if (!stage) return false; stage.back(); return true; },
+    /** 要換到別的聊天室：最上面那一頁說不能走（還沒存）就留著，回傳 false */
+    async leave() { const v = stage?.top; if (v?.ask && (await v.ask()) === false) return false; close(true); return true; },
     close, get stage() { return stage; }
   };
 }

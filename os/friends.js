@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   const L = window.WarmthLink;
+  const shellNews = () => { try { return !!window.top.WarmthNews; } catch { return false; } };   // 外殼的新訊息提醒（os/social/news.mjs）在跑
   const CODES = ['zh-Hant','zh-Hans','ja','ko','en'];
   // [繁中, 簡中, 日, 韓, 英]
   const D = {
@@ -134,7 +135,7 @@
         if (!book) await Promise.race([load(),new Promise(ok=>setTimeout(ok,4000))]);
         if (generation !== run) return;
         raw = data.rooms.map(project); sift();
-        import('./social/rings.mjs').then(m => m.heard(data.rooms)).catch(() => {});   // 專屬鈴聲（好友組）：免打擾、特別關注、隱藏由 heard() 判斷
+        if (!shellNews()) import('./social/rings.mjs').then(m => m.heard(data.rooms)).catch(() => {});   // 專屬鈴聲（好友組）：免打擾、特別關注、隱藏由 heard() 判斷。外殼的 news.mjs 在跑就由它響
         const strangers = data.requests.strangers?.length || 0;
         asks = {n:data.requests.incoming.length,talk:strangers};
         offline = false;

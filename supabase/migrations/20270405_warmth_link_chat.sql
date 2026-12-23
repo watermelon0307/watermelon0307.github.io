@@ -221,11 +221,14 @@ language sql stable set search_path = '' as $$
 $$;
 
 /* ---------- 通知 ---------- */
--- 這個人要不要為了誰的訊息響一下：特別關注的人就算免打擾也算；隱藏的好友、封鎖的人不算。推播和 App 裡的提示用同一條
+-- 這個人要不要為了誰的訊息響一下：特別關注的人就算免打擾也算；隱藏的聊天、封鎖的人不算（隱藏一位好友只收起跟他的私聊，他在群裡說話照舊）。
+-- 群隱藏了，底下的頻道也安靜（免打擾不用看上一層：關掉整個群的時候頻道已經跟著關，之後可以一個一個再打開）。推播、App 裡的提示、圖示上的數字用同一條
 create or replace function public.warmth_link__loud(x public.warmth_link_members, p_from uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select (f.special or not x.muted) and not f.hidden from public.warmth_link_friends f where f.user_id = x.user_id and f.friend_id = p_from), not x.muted)
-    and not exists (select from public.warmth_link_blocks b where b.user_id = x.user_id and b.blocked_id = p_from)
+  select coalesce((select (f.special or not x.muted) and not (f.hidden and r.kind = 'direct') from public.warmth_link_friends f where f.user_id = x.user_id and f.friend_id = p_from), not x.muted)
+      and not exists (select from public.warmth_link_blocks b where b.user_id = x.user_id and b.blocked_id = p_from)
+      and not exists (select from public.warmth_link_prefs h where h.user_id = x.user_id and h.key = 'rooms.hidden' and (h.value ? r.id::text or h.value ? r.parent::text))
+    from public.warmth_link_rooms r where r.id = x.room_id
 $$;
 
 -- 推播只說「誰傳了一則訊息」，不放內容
@@ -850,7 +853,7 @@ $$;
 -- 這個聊天室在我這邊叫什麼（收藏跨聊天室，要說是哪裡的）
 create or replace function public.warmth_link__place(p_room uuid, p_me uuid) returns text
 language sql stable security definer set search_path = '' as $$
-  select case when r.kind = 'group' then r.name else public.warmth_link__called(p_me, r.id, case when r.a_id = p_me then r.b_id else r.a_id end) end from public.warmth_link_rooms r where r.id = p_room
+  select case when r.kind = 'group' then coalesce((select h.name || '・' from public.warmth_link_rooms h where h.id = r.parent), '') || r.name else public.warmth_link__called(p_me, r.id, case when r.a_id = p_me then r.b_id else r.a_id end) end from public.warmth_link_rooms r where r.id = p_room
 $$;
 
 /* ---------- 收藏 ---------- */
@@ -1176,24 +1179,44 @@ begin
   return jsonb_build_object('rooms', out, 'n', (select count(*) from jsonb_array_elements(out) z where z -> 'ok' = 'true'::jsonb));
 end $$;
 
-/* ---------- App 開著時的提示 ---------- */
--- 從某一則之後，哪些聊天室有該響的新訊息（規則跟推播一樣，見 __loud）。p_after 不給就只回現在到哪裡
+/* ---------- 新訊息提醒與圖示上的數字 ---------- */
+-- 主畫面「聊天」圖示的數字：會出聲的聊天裡還沒看的則數（免打擾、隱藏的不算），加上等我回覆的申請。取代 0403 的那一支
+create or replace function public.warmth_link_badge() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v_uid uuid := public.warmth_link__uid(); me uuid; u integer; q integer; w integer;
+begin
+  select id into me from public.warmth_link_profiles where user_id = v_uid;
+  if me is null then return jsonb_build_object('unread', 0, 'requests', 0); end if;
+  select coalesce(sum(public.warmth_link__unread(m.room_id, me, greatest(m.last_read_id, m.cleared_before_id))), 0)::integer into u
+    from public.warmth_link_members m join public.warmth_link_rooms r on r.id = m.room_id
+   where m.user_id = me and (r.last_id > greatest(m.last_read_id, m.cleared_before_id) or exists (select from public.warmth_link_threads f where f.pid = me and f.follow and f.room_id in (select t.id from public.warmth_link_rooms t where t.parent = r.id)))
+     and public.warmth_link__loud(m, case when r.kind = 'direct' then case when r.a_id = me then r.b_id else r.a_id end end);
+  select count(*) filter (where r.kind = 'add')::integer, count(*) filter (where r.kind = 'talk')::integer into q, w from public.warmth_link_requests r
+   where r.to_id = me and r.status = 'pending' and r.expires_at > now() and not public.warmth_link__is_blocked(me, r.from_id);
+  return jsonb_build_object('unread', u, 'requests', q) || case when w > 0 then jsonb_build_object('strangers', w) else '{}'::jsonb end;
+end $$;
+
+-- 現在有哪些聊天有新訊息（一個聊天室只給最新的一則，最多 8 則）。p_after＝已經提醒過的最後一個編號，沒給就只回現在到哪裡。
+-- 該不該出聲在這裡就決定好：免打擾（特別關注照樣響）、靜音傳送、隱藏、封鎖、沒有在跟的訊息串都不會出現。call＝還在等人接的通話
 create or replace function public.warmth_link_news(p_after bigint default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); v_last bigint;
+declare me uuid := public.warmth_link__me(); v_last bigint; o jsonb;
 begin
   select coalesce(max(greatest(r.last_id, (select max(t.last_id) from public.warmth_link_threads f join public.warmth_link_rooms t on t.id = f.room_id where f.pid = me and t.parent = r.id))), 0) into v_last
     from public.warmth_link_members x join public.warmth_link_rooms r on r.id = x.room_id where x.user_id = me;
-  if p_after is null then return jsonb_build_object('last', v_last, 'items', '[]'::jsonb); end if;
-  return jsonb_build_object('last', greatest(v_last, p_after), 'items', (select coalesce(jsonb_agg(jsonb_build_object('id', q.mid, 'room', q.room, 'thread', q.thread, 'from', q.sender_id, 'who', public.warmth_link__called(me, q.room, q.sender_id),
-      'title', public.warmth_link__place(q.room, me), 'group', q.kind = 'group', 'text', q.text, 'at', q.at, 'special', q.special) order by q.mid desc), '[]'::jsonb)
+  o := public.warmth_link_badge() || jsonb_build_object('last', greatest(v_last, coalesce(p_after, 0)), 'now', now(), 'items', '[]'::jsonb);
+  if p_after is null then return o; end if;
+  return o || jsonb_build_object('items', (select coalesce(jsonb_agg(jsonb_build_object('id', q.mid, 'room', q.room, 'thread', q.thread, 'from', q.sender_id, 'who', public.warmth_link__called(me, q.room, q.sender_id),
+      'title', public.warmth_link__place(q.room, me), 'group', q.kind = 'group', 'text', q.text, 'at', q.at, 'special', q.special, 'call', q.call) order by q.mid desc), '[]'::jsonb)
     from (
-      select r.id room, null::uuid thread, r.kind, m.id mid, m.sender_id, public.warmth_link__gist(m, 80) text, m.created_at at, coalesce((select f.special from public.warmth_link_friends f where f.user_id = me and f.friend_id = m.sender_id), false) special
+      select r.id room, null::uuid thread, r.kind, m.id mid, m.sender_id, public.warmth_link__gist(m, 80) text, m.created_at at, coalesce((select f.special from public.warmth_link_friends f where f.user_id = me and f.friend_id = m.sender_id), false) special,
+          case when m.kind = 'activity' and m.meta ->> 'type' in ('voicecall', 'videocall') and m.created_at > now() - interval '45 seconds'
+            and exists (select from public.warmth_friend_activities a where a.invite = m.id and a.phase = 'lobby') then m.meta ->> 'type' end call
         from public.warmth_link_members x join public.warmth_link_rooms r on r.id = x.room_id join public.warmth_link_messages m on m.id = r.last_id
        where x.user_id = me and r.last_id > greatest(p_after, x.last_read_id, x.cleared_before_id) and m.kind <> 'system' and m.sender_id <> me and m.recalled_at is null
          and m.meta -> 'silent' is distinct from 'true'::jsonb and public.warmth_link__loud(x, m.sender_id)
       union all
-      select r.id, t.id, r.kind, m.id, m.sender_id, public.warmth_link__gist(m, 80), m.created_at, coalesce((select f.special from public.warmth_link_friends f where f.user_id = me and f.friend_id = m.sender_id), false)
+      select r.id, t.id, r.kind, m.id, m.sender_id, public.warmth_link__gist(m, 80), m.created_at, coalesce((select f.special from public.warmth_link_friends f where f.user_id = me and f.friend_id = m.sender_id), false), null::text
         from public.warmth_link_threads w join public.warmth_link_rooms t on t.id = w.room_id join public.warmth_link_rooms r on r.id = t.parent
         join public.warmth_link_members x on x.room_id = r.id and x.user_id = me join public.warmth_link_messages m on m.id = t.last_id
        where w.pid = me and w.follow and t.last_id > greatest(p_after, w.last_read_id, x.cleared_before_id) and m.kind <> 'system' and m.sender_id <> me and m.recalled_at is null
@@ -1259,7 +1282,7 @@ begin
     'warmth_link_follow', 'warmth_link_threads', 'warmth_link__thread_unread', 'warmth_link__called', 'warmth_link__lite', 'warmth_link__sort',
     'warmth_link__place', 'warmth_link__favor', 'warmth_link_favorite', 'warmth_link_favorites', 'warmth_link_topic', 'warmth_link_bookmark',
     'warmth_link_bookmarks', 'warmth_link_remind', 'warmth_link_reminders', 'warmth_link_later', 'warmth_link_later_set', 'warmth_link_later_drop',
-    'warmth_link__chat_tick', 'warmth_link_mine', 'warmth_link_find', 'warmth_link_chat_days', 'warmth_link_forward', 'warmth_link_news',
+    'warmth_link__chat_tick', 'warmth_link_mine', 'warmth_link_find', 'warmth_link_chat_days', 'warmth_link_forward', 'warmth_link_badge', 'warmth_link_news',
     'warmth_link__chat_sweep', 'warmth_link__export_chat']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;

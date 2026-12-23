@@ -7,6 +7,7 @@ import { ring } from '../social/rings.mjs';
 import { cache, prefs } from '../social/net.mjs';
 
 const CALL = { voicecall: 1, videocall: 1 };
+const shellNews = () => { try { return !!window.top.WarmthNews; } catch { return false; } };   // 外殼（os/social/news.mjs）在響的時候這裡就不響，免得響兩次
 export default function (X) {
   const peer = (C) => C?.info?.peer?.id, page = (key, params) => X.over.open((stage) => go(stage, key, params));
   const open = (C, key, more) => { const id = peer(C); if (id) page(key, { id, ...more }); };
@@ -34,7 +35,7 @@ export default function (X) {
     const fresh = list.filter((m) => !X.isMine(m) && m.kind !== 'system' && Date.now() - Date.parse(m.at) < 45000); if (!fresh.length) return;
     const f = cache('contacts', 2500000).get()?.friends.find((x) => x.id === id), silent = fresh.every((m) => m.meta?.silent) || f?.hidden || (C.info?.me?.muted && !f?.special);
     if (fresh.some((m) => m.kind === 'activity' && CALL[m.meta?.type]) && !f?.hidden) { hush(); ring(id || '', 'call').then((s) => { hush(); stop = s; timer = setTimeout(hush, 30000); }); return; }
-    if (silent || !X.L.hidden() || Date.now() - last < 1500) return; last = Date.now(); ring(id || '', 'msg');
+    if (silent || !X.L.hidden() || shellNews() || Date.now() - last < 1500) return; last = Date.now(); ring(id || '', 'msg');
   });
   X.root.addEventListener('pointerdown', hush, true); X.on('close', hush); addEventListener('pagehide', hush);
 }

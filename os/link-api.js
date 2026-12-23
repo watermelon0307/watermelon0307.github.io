@@ -313,7 +313,7 @@
       }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
       if (topic === 'plans') { if (!hidden()) opt.onPlans?.(); return; }
-      if (topic === 'activity' || topic === 'isles' || topic === 'coast' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice' || topic === 'mini' || topic === 'mood' || topic === 'meet' || topic === 'party' || topic === 'prefs' || topic === 'ai' || topic === 'moment' || topic === 'home') return;
+      if (topic === 'activity' || topic === 'isles' || topic === 'coast' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice' || topic === 'mini' || topic === 'mood' || topic === 'meet' || topic === 'party' || topic === 'prefs' || topic === 'ai' || topic === 'moment' || topic === 'home' || topic === 'stage') return;
       if (busy) again = true; else plan(40,true);
     });
     function plan(ms, earlier) {
@@ -380,7 +380,7 @@
   function watchList(cb, onError) {
     var stopped = false, timer = 0, busy = false, again = false;
     const off = listen(topic => {
-      if (['fallback','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice','mini','mood','meet','party','prefs','ai','moment','home'].includes(topic)) return;
+      if (['fallback','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice','mini','mood','meet','party','prefs','ai','moment','home','stage'].includes(topic)) return;
       if (busy) { again=true; return; }
       clearTimeout(timer); timer=setTimeout(tick,100);
     });
@@ -414,7 +414,7 @@
   var BADGE_KEY = 'warmth.link.badge';
   function badgeSave(rooms, incoming) {
     var n = 0; (rooms || []).forEach(function (r) { if (!r.muted) n += r.unread || 0; });
-    try { localStorage.setItem(BADGE_KEY, JSON.stringify({ u: (session() || {}).id || '', unread: n, requests: (incoming || []).length, at: Date.now() })); } catch (e) { /* 略過 */ }
+    try { localStorage.setItem(BADGE_KEY, JSON.stringify({ u: (session() || {}).id || '', unread: n, requests: (incoming || []).length, rooms: (rooms || []).length, at: Date.now() })); } catch (e) { /* 略過 */ }
   }
   /** 沒讀的訊息＋新的好友申請。沒登入、沒開通都回 0，不報錯 */
   function badge() {

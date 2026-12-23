@@ -60,6 +60,16 @@ await withRoomDatabase('20270405_warmth_link_chat.sql', async ({ db, person, loa
   assert.deepEqual([news.items.length, news.items[0].from, news.items[0].text, news.items[0].title, news.last], [1, b.id, '叮', '藍瀨', ding.id])
   assert.deepEqual((await b.call('news', mark)).items, [], '自己說的不響'); assert.deepEqual((await c.call('news', mark)).items, [])
   await a.call('read', room, ding.id); assert.deepEqual((await a.call('news', mark)).items, [], '看過的不響')
+  // 圖示上的數字跟提示一起回來；隱藏的聊天不算、不響，好友在群裡說話照舊
+  const beep = await say(b, room, '嗶'); news = await a.call('news', ding.id); assert.deepEqual([news.unread, news.requests, news.items.length, news.items[0].call], [1, 0, 1, null]); assert.ok(Math.abs(Date.parse(news.now) - Date.now()) < 60000)
+  await run('update warmth_link_friends set hidden = true where user_id=$1 and friend_id=$2', a.id, b.id)
+  assert.deepEqual([(await a.call('news', ding.id)).items.length, (await a.call('badge')).unread], [0, 0], '隱藏的好友不響也不算')
+  const trio = (await a.call('group_create', '三個人', [b.id, d.id])).room, hum = await say(b, trio, '群裡說話'); assert.deepEqual((await a.call('news', beep.id)).items.map((x) => [x.id, x.group, x.title]), [[hum.id, true, '三個人']], '隱藏私聊不影響群')
+  await a.call('pref_set', 'rooms.hidden', { [trio]: { m: false } }, new Date().toISOString()); assert.deepEqual([(await a.call('news', beep.id)).items.length, (await a.call('badge')).unread], [0, 0], '隱藏的群也一樣')
+  await a.call('pref_set', 'rooms.hidden', null, new Date().toISOString()); await run('update warmth_link_friends set hidden = false where user_id=$1 and friend_id=$2', a.id, b.id); assert.equal((await a.call('badge')).unread, 2)
+  // 還在等人接的語音通話
+  const ring = await b.call('create_activity', room, 'voicecall', 'call1'); assert.equal((await a.call('news', hum.id)).items[0].call, 'voicecall'); await a.call('call', ring.meta.activity, 'end'); assert.equal((await a.call('news', hum.id)).items[0].call, null, '掛掉了就不用再響')
+  await a.call('leave', trio); await a.call('read', room, ring.id); assert.equal((await a.call('badge')).unread, 0)
   ok('App 開著時的提示跟推播同一條規則')
 
   // ---------- 已讀回執 ----------

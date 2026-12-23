@@ -398,6 +398,7 @@
     var done = false;
     function un(event) {
       // 程式點擊無法授予音訊播放權。等頁內真的收到第一個手勢再通知外殼。
+      if (event.isTrusted) try { window.parent.WarmthNews?.unlock(); } catch (e) { /* 外殼沒有真人訊息提醒 */ }
       if (done || !event.isTrusted) return;
       try { var M = window.parent && window.parent !== window && window.parent.WarmthOS && window.parent.WarmthOS.music; if (M && M.unlock) M.unlock(); else done = true; } catch (e) { done = true; }
     }

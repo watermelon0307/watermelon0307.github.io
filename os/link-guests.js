@@ -1169,3 +1169,33 @@
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { sync(); }, { once: true }); else sync();
 })();
+
+/* 真人好友的新訊息提醒（os/social/news.mjs）：人不在聊天室也看得到、聽得到。有真人聊天的帳號才載入，等畫面閒下來再載。 */
+(function () {
+  'use strict';
+  if (window.top !== window) return;
+  var KEY = 'warmth.link.badge', L = window.WarmthLink, mod = null, loading = false, asked = '';
+  function me() { return window.YowenID && window.YowenID.mode === 'supabase' && L && L.session() ? L.session().id : ''; }
+  function known() { try { var b = JSON.parse(localStorage.getItem(KEY) || 'null'); return b && b.u === me() ? b : null; } catch (e) { return null; } }
+  function due() { var b = known(); return !!(b && (b.rooms || b.unread || b.requests)); }
+  function idle(fn, ms) { setTimeout(function () { (window.requestIdleCallback || setTimeout)(fn, { timeout: 4000 }); }, ms); }
+  function run() {
+    if (!me()) return;
+    if (due()) {
+      if (mod) mod.start();
+      else if (!loading) { loading = true; import('./social/news.mjs').then(function (m) { mod = m; if (due()) m.start(); }, function () { loading = false; }); }
+    } else if (asked !== me()) {   // 這台裝置還沒打開過聊天：問一次有沒有真人聊天
+      var id = asked = me();
+      L.rpc('news', { p_after: null }).then(function (r) {
+        if (id !== me() || !r || !(r.last || r.unread || r.requests)) return;
+        try { localStorage.setItem(KEY, JSON.stringify({ u: id, unread: r.unread || 0, requests: r.requests || 0, rooms: 1, at: Date.now() })); } catch (e) { return; }
+        run();
+      }, function () { /* 沒用過好友功能，或伺服器還沒更新 */ });
+    }
+  }
+  function halt() { asked = ''; if (mod) mod.stop(); }
+  document.addEventListener('yowen:authenticated', function () { halt(); idle(run, 1500); });
+  document.addEventListener('yowen:logout', halt); document.addEventListener('yw:owner-leaving', halt);
+  window.addEventListener('storage', function (e) { if (String(e.key || '').indexOf(KEY) >= 0 && !window.WarmthNews) idle(run, 300); });   // 第一次打開聊天首頁、加了第一位好友
+  if (document.readyState === 'complete') idle(run, 2500); else window.addEventListener('load', function () { idle(run, 2500); }, { once: true });
+})();

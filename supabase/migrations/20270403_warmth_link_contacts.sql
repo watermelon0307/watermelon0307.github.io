@@ -820,6 +820,7 @@ begin
   return r - 'id';
 end $$;
 
+-- 0405 會換成也不算隱藏聊天的那一支（要等 0404 的帳號設定）
 create or replace function public.warmth_link_badge() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare v_uid uuid := public.warmth_link__uid(); me uuid; u integer; q integer; w integer;

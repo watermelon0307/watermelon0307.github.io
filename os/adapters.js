@@ -407,7 +407,20 @@
   W.adapt('Home', function (inst) {
     if (!LIVE) return;
     // 徽章不訂閱無關的資料，不為每個角色下載一份完整信箱。
-    let controller=null, pending=true, retired=false, timer, sequence=0;
+    let controller=null, pending=true, retired=false, timer, sequence=0, chats=0;
+    // 真人好友沒讀的訊息與新申請也算在「聊天」（os/link-api.js、os/social/news.mjs 寫的數字）
+    function pals() {
+      try {
+        const b=JSON.parse(localStorage.getItem('warmth.link.badge')||'null'), me=window.top.WarmthLink?.session?.()?.id;
+        return b && me && b.u===me ? (b.unread||0)+(b.requests||0) : 0;
+      } catch (e) { return 0; }
+    }
+    function palsChanged(e) {
+      if (retired || !String(e.key||'').includes('warmth.link.badge') || !inst.A?.chat || inst.A.chat.badge===chats+pals()) return;
+      inst.A.chat.badge=chats+pals();
+      W.refresh();
+    }
+    window.addEventListener('storage',palsChanged);
     function widget({incoming,sent}) {
       if (incoming) {
         const d=new Date(incoming.createdAt);
@@ -433,9 +446,11 @@
         const value=await W.api('/api/home/badges',{signal:ctrl.signal});
         if (version!==sequence || retired || W.isCurrentProfile?.()===false) return;
         const mail=widget(value);
-        if (inst.A?.chat?.badge===value.chat && inst.A?.mail?.badge===value.unread &&
+        chats=value.chat||0;
+        const total=chats+pals();
+        if (inst.A?.chat?.badge===total && inst.A?.mail?.badge===value.unread &&
             inst.wosMail?.t===mail.t && inst.wosMail?.s===mail.s) return;
-        if (inst.A?.chat) inst.A.chat.badge=value.chat;
+        if (inst.A?.chat) inst.A.chat.badge=total;
         if (inst.A?.mail) inst.A.mail.badge=value.unread;
         inst.wosMail=mail;
         W.refresh();

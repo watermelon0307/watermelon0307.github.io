@@ -97,7 +97,7 @@
     }
   }
   const avatar = (c, ringing) => {
-    const a = c.avatar ? `<img class="isl-av" alt="" src="${esc(c.avatar)}">` : `<span class="isl-av" aria-hidden="true">${esc(Array.from(c.name || "?").slice(-1)[0] || "?")}</span>`;
+    const a = c.avatar ? `<img class="isl-av" alt="" src="${esc(c.avatar)}">` : `<span class="isl-av" aria-hidden="true">${esc(c.mark || Array.from(c.name || "?").slice(-1)[0] || "?")}</span>`;
     return ringing ? `<span class="isl-ringing">${a}</span>` : a;
   };
 
@@ -231,7 +231,7 @@
   function alertSpec(n) {
     const w = WIDE();
     if (n.kind === "msg") {
-      const c = who(n.sender);
+      const c = n.card || who(n.sender);
       const two = n.text.length > Math.floor((w - 110) / 13.5);
       return { w, h: two ? 90 : 72, r: two ? 40 : 36, sig: n.id + c.name + c.avatar, label: `${c.name || "新訊息"}：${n.text}`, html:
         `<div class="isl-v isl-x" style="width:${w}px">${avatar(c)}<span class="isl-txt"><span class="isl-nm"><b>${esc(c.name || "新訊息")}</b><small>現在</small></span><p>${esc(n.text)}</p></span></div>` };
@@ -582,9 +582,11 @@
     if (!cur) return;
     if (cur.t > 0) clearTimeout(cur.t);
     if (cur.kind === "timerdone") stopChime();
+    const gone = cur.gone;
     cur = queue.shift() || null;
     render();
     if (cur) arm();
+    if (gone) try { gone(); } catch { /* 那一頁已經關了 */ }
   }
 
   // ---------- 來電與通話 ----------
@@ -1116,6 +1118,19 @@
     openConv,
     /** 通知中心打開了：收起訊息橫幅 */
     hush,
+    /** 真人好友的訊息（os/social/news.mjs）：樣子和開關都跟角色的訊息一樣。x：{ key, name, text, avatar, secs, tap, gone }，gone＝收起時叫一次 */
+    friend(x) {
+      if (retired || !started || !enabled() || !srcOn("msg") || document.hidden || window.WarmthNotify?.isOpen?.()) return false;
+      const text = String(x.text || ""), name = String(x.name || "");
+      pushAlert({ kind: "msg", key: "friend:" + x.key, card: { name, mark: Array.from(name)[0], avatar: safeImg(x.avatar) }, text: text.length > 90 ? text.slice(0, 88) + "…" : text, ttl: (x.secs || 4.8) * 1000, tap: x.tap, gone: x.gone });
+      return true;
+    },
+    /** 不用提醒了（別的地方看過、電話掛了） */
+    friendOff(key) {
+      key = "friend:" + key;
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].key === key) queue.splice(i, 1);
+      if (cur && cur.key === key) dismiss();
+    },
     note: (text) => pushAlert({ kind: "note", text: String(text || ""), ttl: 2600 }),
     refresh: render,
   });

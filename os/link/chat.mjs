@@ -35,7 +35,11 @@ export default async function (X) {
   for (const part of [mine, menu, forward, later, threads, outbox, read]) try { part(X); } catch (e) { console.warn('[link] 聊天進階', e); }
 
   // 從收藏、查找、推播帶著訊息編號進來：直接到那一則
-  X.on('open', (C) => { const w = C.want; C.want = null; if (!w) return; if (w.thread) X.openThread({ id: w.thread, at: w.msg }); else if (w.msg) X.locate(w.msg).catch(X.fail); });
+  const want = (w) => {
+    if (w.thread) return X.openThread({ id: w.thread, at: w.msg }); if (!w.msg) return;
+    const call = w.call && X.findMsg(X.S.chat, w.msg)?.meta?.activity; if (call) X.calls.view(call).catch(X.fail); else X.locate(w.msg).catch(X.fail);
+  };
+  X.on('open', (C) => { const w = C.want; C.want = null; if (w) want(w); }); X.on('want', want);
 
   // 查找、收藏、書籤是共用的畫面（os/social）；在聊天室裡點了結果就關掉那一層，直接跳到那一則
   const jump = (x) => { if (x.room && x.room !== X.S.chat?.id) { X.over.close(true); X.openRoom(x.room); X.S.chat.want = { msg: x.id, thread: x.thread }; return; } X.over.close(true); if (x.thread) { X.openThread({ id: x.thread, at: x.id }); } else X.locate(x.id).catch(X.fail); };

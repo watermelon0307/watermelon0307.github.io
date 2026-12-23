@@ -6,6 +6,7 @@
      你正在看那段聊天時不記；在聊天裡讀過（後端的未讀歸零）就自動拿掉，跟 iPhone 一樣。
    - TA 打來的電話（call 事件）：打開時向 /api/calls/:id 確認，接了、拒接的拿掉，沒接的寫「未接來電」。
    - TA 在聊天裡幫你加的待辦（關閉預覽不儲存標題、時間，完成或刪除後移除。後端 refresh todos 事件 → POST /api/todos/query，只算 TA 建的、這台裝置開始記錄之後的）。
+   - 真人好友傳來的訊息與來電（os/social/news.mjs 叫 friend()；同一個聊天室疊成一則，看過了用 friendsRead() 拿掉）。
    - 計時器時間到（靈動島的計時器，時鐘不在畫面上時）。
    「訊息通知」關掉時不記訊息、來電、待辦（設定 › 通知與聲音）。
    存在 localStorage「warmth.local.notify.v1」＝{ v:1, list:[…], dropped, todoAt }：
@@ -43,7 +44,7 @@
   const hm = (t) => { const d = new Date(t); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
 
   // ---------------------------------------------------------------- 紀錄
-  const KINDS = ["msg", "call", "todo", "timer"];
+  const KINDS = ["msg", "call", "todo", "timer", "friend"];
   const valid = (n) => n && typeof n === "object" && typeof n.id === "string" && KINDS.includes(n.kind) && Number.isFinite(n.at);
   let S = null, saveT = 0, saveErr = false;
   const listeners = new Set();
@@ -88,7 +89,7 @@
   function scrub() {
     if (!S || prefs().preview === "full") return false;
     let changed = false;
-    for (const e of S.list) if (e.kind === "msg" && !e.priv) { e.text = GENERIC[e.mk] || GENERIC.text; e.priv = true; changed = true; }
+    for (const e of S.list) if ((e.kind === "msg" || e.kind === "friend") && !e.priv) { e.text = GENERIC[e.mk] || GENERIC.text; e.priv = true; changed = true; }
     for(const e of S.list) if(e.kind==="todo" && (!e.priv || e.title || e.due)){
       e.title="";e.due=null;e.priv=true;changed=true;
     }
@@ -309,6 +310,7 @@
     const O = OS();
     if (!O) return;
     if (e.kind === "msg") { drop(e.id); close(); openConv(e.convId); return; }
+    if (e.kind === "friend") { drop(e.id); close(); O.nav(PAGE("Link.html#room=" + e.room + "&msg=" + e.mid + (e.thread ? "&thread=" + e.thread : ""))); return; }
     if (e.kind === "timer") { drop(e.id); close(); O.nav(PAGE("Clock.dc.html")); return; }
     if (e.kind === "call") {
       let st = "";
@@ -387,7 +389,7 @@
     heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.2s-7-4.3-7-9.4A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.2c0 5.1-7 9.4-7 9.4z"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.8v2.1M12 18.1v2.1M3.8 12h2.1M18.1 12h2.1M6.2 6.2l1.5 1.5M16.3 16.3l1.5 1.5M17.8 6.2l-1.5 1.5M7.7 16.3l-1.5 1.5"/></svg>',
   };
-  const APP = { msg: ["聊天", SVG.chat], call: ["電話", SVG.phone], todo: ["待辦", SVG.todo], timer: ["時鐘", SVG.timer] };
+  const APP = { msg: ["聊天", SVG.chat], call: ["電話", SVG.phone], todo: ["待辦", SVG.todo], timer: ["時鐘", SVG.timer], friend: ["好友", SVG.chat] };
   let ui = null, openNow = false, view = "n", fresh = new Set(), clockT = 0, lastFocus = null, inertSet = [], liveT = 0, armClear = 0;
 
   function build() {
@@ -460,6 +462,11 @@
       body = e.text || GENERIC.text;
       if ((e.n || 1) > 1) sub = "共 " + e.n + " 則新訊息";
       label = title + "：" + body;
+    } else if (e.kind === "friend") {
+      title = e.name || "好友";
+      body = e.text || GENERIC.text;
+      if ((e.n || 1) > 1) sub = "共 " + e.n + " 則新訊息";
+      label = title + "：" + body;
     } else if (e.kind === "call") {
       title = name || "TA";
       const kindTxt = e.ck === "wake" ? "叫醒電話" : e.ck === "reminder" ? "提醒電話" : e.video ? "視訊來電" : "語音來電";
@@ -475,7 +482,8 @@
       body = "時間到了";
       label = "計時器時間到了";
     }
-    const av = e.kind === "timer" || !e.charId ? '<span class="wos-nc-av sys">' + icon + "</span>"
+    const av = e.kind === "friend" ? '<span class="wos-nc-av"><i>' + esc(Array.from(title)[0]) + "</i></span>"
+      : e.kind === "timer" || !e.charId ? '<span class="wos-nc-av sys">' + icon + "</span>"
       : (c && c.avatar ? '<span class="wos-nc-av"><img alt="" src="' + esc(c.avatar) + '" onerror="this.remove()"><i>' + esc(Array.from(name || "TA").slice(-1)[0]) + "</i></span>"
         : '<span class="wos-nc-av"><i>' + esc(Array.from(name || "TA").slice(-1)[0]) + "</i></span>");
     const missed = e.kind === "call" && e.st === "missed";
@@ -854,5 +862,21 @@
     on(fn) { if (typeof fn !== "function") return () => {}; listeners.add(fn); return () => listeners.delete(fn); },
     /** 靈動島：計時器時間到（時鐘不在畫面上時）記一則 */
     timer() { add({ kind: "timer", key: "timer", at: Date.now() }); },
+    /** 真人好友的新訊息：{ key, room, id, thread, name, text, at, full }。訊息本身在伺服器，這裡只記預覽的那一句 */
+    friend(x) {
+      if (!current() || !prefs().notify) return;
+      load();
+      const key = "friend:" + x.key, e = S.list.find((o) => o.key === key);
+      if (e && e.mid === String(x.id)) return;
+      add({ kind: "friend", key, room: String(x.room), mid: String(x.id), thread: String(x.thread || ""), name: String(x.name || "").slice(0, 40), text: String(x.text || "").slice(0, TEXT), at: Number(x.at) || Date.now(), priv: !x.full, n: e ? (e.n || 1) + 1 : 1 });
+    },
+    /** 還沒看的聊天室有這些（key）：其他的已經看過，拿掉 */
+    friendsRead(keys) {
+      if (!current()) return;
+      load();
+      const left = new Set(keys.map((k) => "friend:" + k)), n = S.list.length;
+      S.list = S.list.filter((e) => e.kind !== "friend" || left.has(e.key));
+      if (S.list.length !== n) { save(); emit(); }
+    },
   });
 })();

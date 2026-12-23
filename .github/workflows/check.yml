@@ -60,7 +60,12 @@ jobs:
           node tools/check/social-files.mjs
           for test in tools/social-test/*.test.mjs tools/den-test/*.test.mjs; do node "$test"; done
       - name: 資料庫規則：權限、封鎖、限次、同意、收回（臨時的本機 PostgreSQL）
-        run: PG_BIN="$(pg_config --bindir)" node tools/link-test/sql.mjs
+        run: |
+          export PG_BIN="$(pg_config --bindir)"
+          node tools/link-test/sql.mjs
+          # 固定價的 AI 功能：先看到價錢才扣、沒做成就退回、十六條連線同時按也只扣一次
+          node tools/link-test/ai-route.test.mjs
+          node tools/relay-test/action-concurrency.test.mjs
       - name: 兩個帳號走一遍（本機的假登入與真的資料庫，不連正式環境）
         run: PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs
 
