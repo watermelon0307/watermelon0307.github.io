@@ -175,3 +175,12 @@ html.wk .hroot.hroot.wth.t-moon { --hw-rgb:30,42,54;--hw-ink:#EAF0F6;--hw-sub:#B
 html.wk .hroot.hroot.wth.t-ribbon { --hw-rgb:38,29,40;--hw-ink:#F8EAF1;--hw-sub:#CDB6C5;--tc:#EFABC7 }
 html.wk .hroot.hroot.wth.t-neon { --hw-rgb:23,23,60;--hw-ink:#E8EAFF;--hw-sub:#B2B6DD;--tc:#B0A3FF }
 html.wk .hroot.hroot.wth.t-ember { --hw-rgb:36,24,20;--hw-ink:#F8E9DF;--hw-sub:#D0B7A8;--tc:#F6AB6E }
+
+/* 主畫面兩旁：桌布鏡像接出去再柔掉（os/Home.dc.html 的 sideWall） */
+#hmside, #hmside > div { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#hmside > div { inset: -48px; filter: blur(22px); }
+#hmside > .thin { filter: none; }
+#hmside:has(> .thin)::after { display: none; }
+#hmside i { position: absolute; left: 48px; top: 48px; display: block; overflow: hidden; transform-origin: 0 0; }
+#hmside::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 14, 26, .1), rgba(10, 14, 26, 0) 24%, rgba(10, 14, 26, 0) 76%, rgba(10, 14, 26, .1)); }
+html.wos-covered.wos-home-obscured #hmside { display: none; }

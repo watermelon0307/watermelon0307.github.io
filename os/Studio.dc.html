@@ -1486,7 +1486,7 @@ class Component extends DCLogic {
     const t = this.state.tok, N = this.kitOf(t.tpl); if (!N) return;
     if (!this._tcTone && document.querySelector('.kitc')) { this._tcTone = true; this.toneCss(0); }
     document.querySelectorAll('#sdpanel [data-ki]').forEach((x) => {
-      const k = x.dataset.ki, on = this.kitOnOf(k), base = this.kitBase(), now = this.LK.kitNow(), src = on ? N : now, B = on ? this.kitBub(t.tpl) : base.bubble, o = { wall: on ? this.wallThumb(this.wallOf(this.tplOf(t.tpl).wp), this.LK.night()) : this.state.photo || this.wallThumb(this.wallOf(base.wp), this.LK.night()), ic: src.icons, clock: src.clock, cs: src.cs, deco: src.deco, tone: src.tone, parts: (on ? this.kitParts(t.tpl) : base.parts) || {}, c: k === 'bubble' ? this.bubbleCss(B, this.chatBase({ chat: t.chat, bubble: B }, this.T())) : null };
+      const k = x.dataset.ki, on = this.kitOnOf(k), base = this.kitBase(), now = this.LK.kitNow(), src = on ? N : now, B = this.LK.kitSeen(on ? this.kitBub(t.tpl) : base.bubble, this.LK.night()), o = { wall: on ? this.wallThumb(this.wallOf(this.tplOf(t.tpl).wp), this.LK.night()) : this.state.photo || this.wallThumb(this.wallOf(base.wp), this.LK.night()), ic: src.icons, clock: src.clock, cs: src.cs, deco: src.deco, tone: src.tone, parts: (on ? this.kitParts(t.tpl) : base.parts) || {}, c: k === 'bubble' ? this.bubbleCss(B, this.chatBase({ chat: t.chat, bubble: B }, this.T())) : null };
       if (k === 'cs' && window.WCS) { const y = window.WCS.list.find((z) => z.id === src.cs); o.csKit = y ? (y.css === true ? src.cs : y.css || '') : ''; }
       const key = JSON.stringify(k === 'wall' ? o.wall : k === 'cs' ? [o.cs, o.csKit, this.state.csOk] : k === 'bubble' ? o.c : [o[k === 'icons' ? 'ic' : k]]); if (x.dataset.k === key) return; x.dataset.k = key;
       x.innerHTML = window.YWThemeCards.mini(k, o);
@@ -1494,7 +1494,7 @@ class Component extends DCLogic {
   }
   cardOf(id) {
     const C = this._card || (this._card = {}), nt = this.LK.night(), base = id === 'warmth', key = id + nt + (base ? JSON.stringify([this.state.sysWall]) : ''); if (C[key]) return C[key];
-    const tk = this.fromTpl(id), x = this.tplOf(id), T = this.LK.T(tk, { night: nt, sysWall: this.state.sysWall }), N = this.kitOf(id) || this.kit0(), B = this.kitBub(id) || tk.bubble, W = this.wallOf(x.wp);
+    const tk = this.fromTpl(id), x = this.tplOf(id), T = this.LK.T(tk, { night: nt, sysWall: this.state.sysWall }), N = this.kitOf(id) || this.kit0(), B = this.LK.kitSeen(this.kitBub(id) || tk.bubble, nt), W = this.wallOf(x.wp);
     const r = { wall: base ? T.wall : this.wallThumb(W, nt), h: T.wallDark ? '#FFFFFF' : T.tx, clock: N.clock, ic: N.icons, b: { shape: B.shape || '', r: B.r, tail: B.tail }, c: this.bubbleCss(B, this.chatBase({ chat: tk.chat, bubble: B }, T)), parts: this.kitParts(id) || {}, ac: T.ac, on: this.inkOn(T.ac) };
     if (!base && !this.state.vwOk) return r; C[key] = r; return r;
   }

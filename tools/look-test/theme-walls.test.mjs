@@ -76,3 +76,12 @@ for (const t of sets) {
   const mine = LK.chatBub(Object.assign({}, B, { th: '#FFF0F0', thInk: '#402020' })).s; assert.ok(mine.l && !mine.d, t.id + ' 自己改過顏色就只有自己的那一組');
 }
 ok('主題搭的氣泡日夜各一組，字都清楚；自己改過顏色的照自己的');
+
+/* ---- 主畫面的字、小工具、強調色跟著每一張桌布 ---- */
+{
+  const css = read('os/skin/Home.css'), pal = [...css.matchAll(/\.wth\.t-([a-z]+)(\.lt|:not\(\.lt\)|) \{ --hw-rgb:([\d,]+);--hw-ink:(#\w{6});--hw-sub:(#\w{6});--tc:(#\w{6}) \}/g)];
+  for (const t of sets) assert.ok(pal.some((m) => m[1] === String(t.wp).replace(/^art-/, '')), t.id + ' 的主畫面有自己的配色 ' + t.wp);
+  for (const m of pal) { const bg = '#' + m[3].split(',').map((n) => (+n).toString(16).padStart(2, '0')).join(''); for (const c of m.slice(4, 7)) assert.ok(cr(bg, c) >= 4.5, `主畫面 ${m[1]}${m[2]} ${bg} ${c} ${cr(bg, c).toFixed(2)}`); }
+  assert.match(read('os/Home.dc.html'), /' wth t-' \+ String\(w\.id\)\.slice\(3\)/);
+}
+ok('主畫面的小工具與強調色跟著十六張桌布，字和底 4.5 以上');

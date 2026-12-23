@@ -54,14 +54,14 @@
   // 樣式跟著這支檔案走：只有打開介面工作室的主題頁才會有
   var st = document.createElement('style'); st.id = 'yw-theme-cards';
   st.textContent = [
-    '#sdroot .th-pv{height:auto;aspect-ratio:10/11;padding:0;display:block;isolation:isolate}',
+    '#sdroot .th-pv{height:auto;aspect-ratio:10/11;padding:0;display:block;isolation:isolate;container-type:inline-size}',
     '#sdroot :is(.th-pv,.tc-pv)>*{position:absolute}',
     '.tc-w{inset:0;z-index:-1}',
     '#sdroot .th-pv>.ck{left:auto;right:8px;top:8px;bottom:auto;z-index:2}',
-    '.tc-ck{left:11px;top:9px;font-size:27px;line-height:30px;letter-spacing:-.01em}',
-    '.tc-ics{left:11px;right:11px;top:46px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}',
+    '.tc-ck{left:11px;top:9px;font-size:27px;font-size:min(27px,17cqw);line-height:1.12;letter-spacing:-.01em}',
+    '.tc-ics{left:11px;right:11px;top:46px;top:min(46px,28cqw);display:grid;grid-template-columns:repeat(4,1fr);gap:7px}',
     '.tc-ic{display:block;aspect-ratio:1;background:center/contain no-repeat}',
-    '.tc-m{left:9px;right:9px;bottom:10px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:15px;pointer-events:none}#sdroot .tc-m .bsh{font-size:inherit;line-height:inherit;gap:5px;max-width:none;align-self:stretch}#sdroot .tc-m :is(.bsh-r,.bsh-b){white-space:nowrap;max-width:none}#sdroot .tc-m .bsh-b{flex:none}',
+    '.tc-m{left:9px;right:9px;bottom:10px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-size:min(11.5px,7.4cqw);line-height:1.3;pointer-events:none}#sdroot .tc-m .bsh{font-size:inherit;line-height:inherit;gap:5px;max-width:none;align-self:stretch}#sdroot .tc-m :is(.bsh-r,.bsh-b){white-space:nowrap;max-width:none}#sdroot .tc-m .bsh-b{flex:none}',
     '.tc-m .tc-b,.tc-m>*{align-self:flex-start;max-width:78%}.tc-m .tc-b{font-style:normal;padding:5px 10px}.tc-m .me{align-self:flex-end}',
     '.tc-p{left:12px;bottom:12px;display:flex}',
     '#sdroot .kitc{grid-column:1/-1;padding:14px 14px 6px;border-radius:18px;background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}',

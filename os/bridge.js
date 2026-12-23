@@ -192,7 +192,14 @@
       loadProfiles();
       document.addEventListener('wos:retry-profile', loadProfiles);
     }
+    // 聊天用「餘溫」排版、底又是介面工作室的主題：整個聊天跟著主題的深淺（不然夜的主題配淺色系統，分類和輸入列的字會讀不到）
     function key() {
+      var k = base(), d = null;
+      if (PAGE !== 'Main') return k;
+      try { var ls = localStorage.getItem('warmth.chat.look.style'), s = !ls || ls === 'warmth' ? JSON.parse(localStorage.getItem('warmth.os.skin') || 'null') : null; if (s && s.v === 1 && s.chat && s.chat.active) d = !!s.chat.dark; } catch (e) { d = null; }
+      return d === null || d === (/^(night|deep|graphite)$/.test(k) || PROFILE_MODES[k] === 'dark') ? k : d ? 'night' : 'mist';
+    }
+    function base() {
       var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
       if (k === 'auto') return mq && mq.matches ? 'night' : 'mist';
       return k === 'night' || k === 'deep' || k === 'graphite' || Object.prototype.hasOwnProperty.call(PROFILE_MODES, k) || /^(violet|sakura|amber|mint|ocean|aero|lagoon)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）、graphite＝灰（黑白灰階）：一樣加 wk-night，kit.css 再把變數換成各自那組
@@ -236,7 +243,7 @@
     var toned = false;
     apply(); surface(); toned = true;
     window.addEventListener('online', function () { if (PAGE === 'Studio' || PROFILE_MODES[key()]) loadProfiles(); });
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null) apply(); if (e.key === 'warmth.ui.surface' || e.key === 'yw_fx' || e.key === 'warmth.lowpower' || e.key === null) surface(); });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null || (PAGE === 'Main' && (e.key === 'warmth.os.skin' || e.key === 'warmth.chat.look.style'))) apply(); if (e.key === 'warmth.ui.surface' || e.key === 'yw_fx' || e.key === 'warmth.lowpower' || e.key === null) surface(); });
     try { if (mqT) mqT.addEventListener('change', surface); } catch (e) { /* 舊瀏覽器 */ }
     try { if (mq) mq.addEventListener('change', apply); } catch (e) { /* 舊瀏覽器 */ }
   })();
