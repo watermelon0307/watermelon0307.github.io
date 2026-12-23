@@ -14,7 +14,7 @@ const night=on=>page.evaluate(v=>{localStorage.setItem('warmth.tone',v?'night':'
 try{
   await page.route('**/index.app.js*',async route=>{
     const r=await route.fetch();
-    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={DAA,ru,OJ,ywListenLogDo,ki,bnA,skA,mnA,Rt,conv:Xn};'});
+    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={ywMemoSys,DAA,ru,OJ,ywListenLogDo,ki,bnA,skA,mnA,Rt,conv:Xn};'});
   });
   await page.addInitScript(origin=>{
     if(top!==window||location.origin!==origin)return;
@@ -32,7 +32,8 @@ try{
       cards:room=>app.db.all("SELECT id,meta FROM messages WHERE conversation_id=? AND kind='action' AND deleted_at IS NULL ORDER BY created_at",room).map(r=>({id:r.id,...JSON.parse(r.meta).action})).filter(a=>a.type==='memfile')};
     app.llm.get=()=>({name:'recording',stream:async(input,cb)=>{
       const text=JSON.stringify(input); T.calls.push({purpose:input.purpose,text});
-      if(input.mock?.kind==='extract'&&T.sum)return T.sum(input);
+      // 只攔截手動整理選取的訊息。其他任務也會使用 extract。
+      if(T.sum&&input.mock?.kind==='extract'&&input.system===mfT.ywMemoSys)return T.sum(input);
       if(input.purpose&&input.purpose!=='chat'&&input.purpose!=='reply')return '{}';
       cb?.(T.say); return T.say;}});
   });
@@ -102,6 +103,10 @@ try{
       db.run("UPDATE characters SET data=json_set(data,'$.memoryPrefs.longTerm',json('true')) WHERE id='yu'");}); return fetch('/api/conversations/r_yu/memo-range?from=0&to='+Date.now()+'&skip=1').then(async r=>{const t=performance.now();const j=await r.json();const a=performance.now();const b=await fetch('/api/conversations/r_yu/memo-range?from=0&to='+Date.now()+'&skip=1').then(x=>x.json());return {ms:performance.now()-a,n:b.items.length,count:b.count,over:b.over,t};});});
   console.log('  7000 則要算',Math.round(cost.ms),'ms'); assert.deepEqual([cost.n,cost.count,cost.over],[1200,6000,true]);
   await page.evaluate(()=>{T.sums=0;T.sum=async()=>{T.sums++;throw Object.assign(Error('API 錯誤 429: {"error":{"code":"insufficient_quota","message":"You exceeded your current quota sk-abcdefghijklmnop1234567890"}}'),{status:429});};});
+  // 背景任務共用 extract，不能吃掉整理聊天的失敗次數或草稿回覆。
+  const otherTask=await page.evaluate(()=>T.app.llm.get().stream({purpose:'task',system:'其他背景工作',mock:{kind:'extract'}}));
+  assert.equal(otherTask,'{}');
+  assert.equal(await page.evaluate(()=>T.sums),0,'背景工作不計入整理的次數');
   await page.evaluate(()=>WarmthOS.nav('MemFile.html#sum&c=yu')); f=await frame('MemFile.html'); await f.locator('[data-m="span"][data-v="all"]').click(); await f.locator('[data-m="start"]').waitFor();
   assert.match(await f.locator('.mf-cost').innerText(),/會用 20 次模型[\s\S]*後面還有 4800 則以上/); await shot('50-sum-many-phone-day');
   await f.locator('[data-m="start"]').click(); await f.locator('.mf-note').waitFor(); assert.equal(await page.evaluate(()=>T.sums),2,'連續兩批失敗就停');
@@ -109,6 +114,10 @@ try{
   // 刪掉第一批裡的幾則、整批第二批，再接著做：都不會卡住
   await page.evaluate(()=>{T.db.run("UPDATE messages SET deleted_at=1 WHERE id IN ('y00000','y00001') OR id BETWEEN 'y00060' AND 'y00119'"); T.sums=0;T.sent=[];T.sum=async i=>{T.sums++;T.sent.push(JSON.stringify(i));return '{"memories":[]}';};});
   await f.locator('[data-m="go"]').click(); await f.locator('[data-m="next"]').waitFor({timeout:40000}); assert.equal(await page.evaluate(()=>T.sums),19);
+  const sent=await page.evaluate(()=>T.sent.flatMap(row=>JSON.parse(row).messages.flatMap(m=>
+    Array.from(m.content.matchAll(/第 (\d+) 句，聊到河岸圖書館和今天的晚餐/g),match=>Number(match[1])))));
+  const remaining=Array.from({length:1200},(_,i)=>i+1).filter(n=>n>2&&(n<61||n>120));
+  assert.deepEqual(sent,remaining,'刪除的 62 則不會送出，其餘訊息按順序各送出一次');
   assert.match(await f.locator('.mf-bs li').nth(1).innerText(),/刪掉/); await shot('52-sum-next-phone-day');
   await page.evaluate(()=>{const now=T.sum;T.sum=async i=>{const r=await now(i);await new Promise(ok=>setTimeout(ok,250));return r;};});
   await f.locator('[data-m="next"]').click(); await f.locator('[data-m="start"]').waitFor(); assert.equal(await f.locator('[data-v="next"]').getAttribute('aria-checked'),'true');
