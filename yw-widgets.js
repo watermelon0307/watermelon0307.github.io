@@ -233,5 +233,5 @@
     }
     return {read,write};
   }
-  root.YWDeskWidgets=Object.freeze({open,kinds,scopes,sizes,layout,pack,defaults,combine});
+  root.YWDeskWidgets=Object.freeze({open,kinds,scopes,sizes,layout,pack,defaults,combine,clean});
 })(globalThis);
