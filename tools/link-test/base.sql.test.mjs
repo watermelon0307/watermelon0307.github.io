@@ -61,6 +61,8 @@ await withRoomDatabase('20270404_warmth_link_base.sql', async ({ db, person, loa
   r = await lines(a); assert.deepEqual(r.lines.map((x) => [x.by, x.text]), [['小安', '同意之前說的'], ['Akira', '同意之後說的']]); assert.equal(r.missing, 1)
   assert.deepEqual((await lines(a, 'memoir')).why, 'consent', '每個用途分開同意')
   await c.call('ai_scope', room, 'digest', false); assert.equal((await lines(a)).lines.length, 1, '收回之後馬上讀不到')
+  s = await a.call('ai_scope', room, 'digest', true, false); assert.equal(s.people.find((x) => x.id === a.id).all, false); assert.deepEqual((await lines(a)).lines, [], '再同意一次但沒勾「包括之前的」：之前的就讀不到了')
+  await a.call('send', room, 'text', '改成從現在開始'); await a.call('ai_scope', room, 'digest', true, false); assert.equal((await lines(a)).lines.length, 1, '本來就是從某天開始的，再按一次不會往後推')
   assert.equal((await a.call('ai_scopes')).scopes.length, 1); await a.call('ai_scopes', true); assert.equal((await a.call('ai_scopes')).scopes.length, 0)
   const z = await person('路人'); assert.equal((await one('select public.warmth_link__ai_lines($1,$2,$3) v', z.uid, room, 'digest')).why, 'member')
   await fails(z.call('ai_scope', room, 'digest', true), 'LINK_FORBIDDEN')

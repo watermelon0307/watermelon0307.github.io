@@ -19,7 +19,7 @@ export const FEATURES = {
 /** 問同意。我同意了就回傳 { ok:全部的人都同意, people }，不同意是 null */
 export async function askConsent(stage, { room, feature }) {
   let s = await rpc('ai_scope', { p_room: room, p_feature: feature }); if (s.mine && s.ok) return s;
-  let past = false; const [, use] = FEATURES[feature], me = pid();
+  const [, use] = FEATURES[feature], me = pid(); let past = !!s.people.find((p) => p.id === me)?.all;   // 以前同意過「包括之前的」就照實顯示
   const sheet = stage.sheet({ title: '允許 AI 讀取聊天？', body: () => { const rest = s.people.filter((p) => p.id !== me && !p.on).length; return [
     h('p.so-lead', 'AI 僅讀取已同意成員的訊息，用於' + use + '。'),
     list(switchRow({ title: '包含歷史訊息', sub: past ? '過去與後續訊息' : '僅讀取後續訊息', on: past, onchange: (v) => { past = v; sheet.redraw(); } })),

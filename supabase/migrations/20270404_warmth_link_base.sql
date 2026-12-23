@@ -215,7 +215,8 @@ begin
     perform public.warmth_link__hit(me, 'ai_scope', 60, interval '10 minutes', '改得太快了，等一下再試');
     if p_on then
       insert into public.warmth_link_ai_scopes(room_id, user_id, feature, since) values (p_room, me, p_feature, case when p_past then '-infinity'::timestamptz else now() end)
-        on conflict (room_id, feature, user_id) do update set since = case when p_past then '-infinity'::timestamptz else public.warmth_link_ai_scopes.since end, at = now();
+        on conflict (room_id, feature, user_id) do update set at = now(),   -- 再同意一次、沒勾「包括之前的」：原本包括之前的就改成從現在開始，畫面寫什麼就是什麼
+          since = case when p_past then '-infinity'::timestamptz when public.warmth_link_ai_scopes.since = '-infinity' then now() else public.warmth_link_ai_scopes.since end;
     else delete from public.warmth_link_ai_scopes where room_id = p_room and user_id = me and feature = p_feature; end if;
     select array_agg(user_id) into ids from public.warmth_link_members where room_id = p_room;
     perform public.warmth_link__wake(ids, 'ai');

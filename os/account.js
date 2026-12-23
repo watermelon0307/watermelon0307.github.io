@@ -401,6 +401,9 @@
       try { TOP.WMCPVault.wipe(); } catch (e) { /* 略過 */ }   // 萬物互聯的金鑰與 GitHub Token（mcp-vault.js）
       try { TOP.indexedDB.deleteDatabase('warmth-look-slots'); } catch (e) { /* 略過 */ }   // 外觀方案裡的照片（look-slots.js）
       try { TOP.indexedDB.deleteDatabase('warmth-social'); } catch (e) { /* 略過 */ }   // 好友頭像、聊天室小程式與照片的快取（os/social/media.mjs）
+      try { TOP.indexedDB.deleteDatabase('warmth-den'); } catch (e) { /* 略過 */ }   // 坑單、推角、周邊（os/den/store.mjs）
+      try { TOP.indexedDB.deleteDatabase('warmth-travel'); } catch (e) { /* 略過 */ }   // 行跡的照片（os/travel/steps.mjs）
+      try { TOP.localStorage.removeItem('yowen_invite'); } catch (e) { /* 略過 */ }   // 登入前點過的邀請（index.html）
     });
   }
   function deleted(j) {
