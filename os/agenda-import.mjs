@@ -1,10 +1,13 @@
 // The source is supplied anew by the active file picker, never saved to
 // settings, a log, or the approvals. Neither approval step calls a model.
 import { parse, fail, MAX_SELECTED } from './agenda-ics.mjs'
+import { compareStarts } from './agenda-availability.mjs'
 
 const shapes = {
   read: ['text', 'time'],
   review: ['text', 'time', 'ticket', 'chosen'],
+  compare: ['text', 'time', 'ticket', 'proof', 'minutes'],
+  omit: ['text', 'time', 'ticket', 'proof', 'slot'],
   add: ['text', 'time', 'ticket', 'proof', 'confirm'],
   discard: ['ticket'],
 }
@@ -43,13 +46,15 @@ export function open(host) {
     const now = host.clock()
     return !!lease && now >= lease.at && now < lease.until
   }
-  function issue(version, slots) {
-    const at = host.clock(), until = at + (slots ? 120000 : 300000)
+  function issue(version, slots, comparison, deadline) {
+    // Checking another window must never extend the original approval.
+    const at = host.clock(), until = deadline ?? at + (slots ? 120000 : 300000)
+    guard(at < until)
     const ticket = host.uuid()
-    const proof = slots ? digest([ticket, version, slots, until]) : undefined
+    const proof = slots ? digest([ticket, version, slots, until, comparison]) : undefined
     for (const [id, value] of tickets) if (!valid(value)) tickets.delete(id)
     while (tickets.size >= 8) tickets.delete(tickets.keys().next().value)
-    tickets.set(ticket, {at, until, version, slots, proof})
+    tickets.set(ticket, {at, until, version, slots, proof, comparison})
     return slots ? {ticket, until, proof} : {ticket, until}
   }
   function inspect({text, time, range}, zone) {
@@ -96,8 +101,14 @@ export function open(host) {
     tickets.delete(b.ticket)
     guard(valid(lease))
     const approving = b.op === 'add'
-    if (approving) {
-      guard(lease.slots && b.confirm === true && b.proof === lease.proof)
+    const comparing = b.op === 'compare'
+    const omitting = b.op === 'omit'
+    if (approving || comparing || omitting) {
+      guard(lease.slots && b.proof === lease.proof)
+      if (approving) guard(b.confirm === true)
+      if (omitting && (!lease.comparison || lease.slots.length < 2 ||
+          !Number.isSafeInteger(b.slot) || !lease.slots.includes(b.slot))) fail('selection')
+      if (comparing && ![1, 30, 60, 120].includes(b.minutes)) fail('input')
     } else {
       guard(!lease.slots)
       if (!Array.isArray(b.chosen) || !b.chosen.length || b.chosen.length > MAX_SELECTED ||
@@ -105,11 +116,35 @@ export function open(host) {
     }
     const {rows, version} = inspect(b, zone)
     guard(version === lease.version)
-    const slots = approving ? lease.slots : [...b.chosen].sort((a, b) => a - b)
+    // Narrow a checked selection by exactly one. Never allow an unchecked
+    // row to be added back under the same approval, even with a valid UID.
+    const slots = omitting ? lease.slots.filter(slot => slot !== b.slot) :
+      lease.slots || [...b.chosen].sort((a, b) => a - b)
     const selected = slots.map(i => rows[i])
     if (!selected.every(r => r && eligible(r))) fail('selection')
     check(lease)
+    if (comparing || lease.comparison) {
+      const minutes = comparing ? b.minutes : lease.comparison.minutes
+      let counts
+      try {
+        counts = compareStarts(host.calendar, selected.map(r => r.dueAt), minutes)
+      } catch {
+        check(lease)
+        fail('calendar_unavailable', 409)
+      }
+      check(lease)
+      // Retain only the check window and a digest of what was displayed.
+      // Never put an existing calendar ID, time, name or title in this reply.
+      const summary = digest(counts)
+      if (comparing || omitting || summary !== lease.comparison.summary) {
+        const items = selected.map((r, i) => ({...display(r), busy: counts[i]}))
+        return {items, zone, minutes, changed: approving,
+          ...issue(version, slots, {minutes, summary}, lease.until)}
+      }
+    }
     if (!approving) return {items: selected.map(display), zone, ...issue(version, slots)}
+    // Synchronous through the local SQLite transaction. The transaction
+    // repeats the duplication, consent, identity and expiry checks.
     return host.tasks.addFromCalendar(selected, () => check(lease))
   }
   return Object.freeze({request})
