@@ -96,7 +96,7 @@ export class Theme {
 export const FONTS = { ui: '--f-ui', title: '--f-title', hand: '--f-hand', num: '--f-num', mono: '--f-mono', serif: '--f-serif' };
 export const fontVar = (name, fallback = 'ui') => FONTS[name] || FONTS[fallback];
 
-// 主題切換（日夜、九個主題）會改根元素的屬性或系統設定，兩邊都要聽
+// 主題切換（日夜、換主題）會改根元素的屬性或系統設定，兩邊都要聽
 export function watchTheme(onChange) {
   const mo = new MutationObserver(onChange), mq = matchMedia('(prefers-color-scheme: dark)');
   mo.observe(document.documentElement, { attributes: true });

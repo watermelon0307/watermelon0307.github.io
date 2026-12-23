@@ -62,7 +62,7 @@
 .cht-title { display: block; font: var(--cht-bold) calc(var(--cht-fs) + 2px)/1.45 var(--cht-font-title); overflow-wrap: anywhere; }
 .cht-sub { display: block; color: var(--cht-ink-2); font-size: var(--cht-fs); line-height: 1.5; }
 .cht-tools { display: flex; flex: none; align-items: center; margin: -2px -6px 0 0; }
-.cht-ic { width: 18px; height: 18px; fill: currentColor; display: block; }
+.cht-ic { width: 18px; height: 18px; display: block; }
 .cht-btn { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 32px; height: 32px; justify-content: center; padding: 0 7px; border: 0; border-radius: var(--r-b, 10px); background: none; color: var(--cht-ink-3); font: inherit; cursor: pointer; transition: color var(--cht-quick), background-color var(--cht-quick); }
 /* 看起來小小一顆，手指按得到的範圍是 44px */
 .cht-btn::after { content: ""; position: absolute; inset: -6px; }

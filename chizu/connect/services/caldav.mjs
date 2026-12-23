@@ -68,8 +68,8 @@ export default defineService({
     ]
   },
   corsHelp: { kind: 'dav' }, errors: { 401: { message: '帳號或應用程式密碼不對', steps: ['帳號注意大小寫；iCloud 用的是 Apple 帳號的信箱', '一定要用應用程式密碼，不是平常登入的那組'] }, 405: { message: '這個網址不是 CalDAV 的位置', steps: ['照上面選對「哪一種」，網址會自動補好'], code: 'url' } },
-  other: [{ title: '匯入 .ics 檔', text: '在原本的行事曆匯出，再到芝芝的日曆匯入', open: 'import' }, { title: '自己的轉接', text: '伺服器改不了設定時用', open: 'relay' }],
-  tidy(c) { c.url = tidyUrl(c.kind === 'icloud' ? 'https://caldav.icloud.com/' : c.url); const u = new URL(c.url); if (c.kind === 'nextcloud' && !/\/remote\.php\/dav\/calendars\//.test(u.pathname)) c.url = `${u.origin}/remote.php/dav/calendars/${encodeURIComponent(c.user)}/`; return c; },
+  other: [{ title: '匯入 .ics 檔', text: '在原本的行事曆匯出 .ics，選進來就會變成日程', open: 'import:ics' }, { title: '自己的轉接', text: '伺服器改不了設定時用', open: 'relay' }],
+  tidy(c) { c.url = tidyUrl(c.kind === 'icloud' ? 'https://caldav.icloud.com/' : c.url); if (c.kind === 'icloud') c.relay = true; const u = new URL(c.url); if (c.kind === 'nextcloud' && !/\/remote\.php\/dav\/calendars\//.test(u.pathname)) c.url = `${u.origin}/remote.php/dav/calendars/${encodeURIComponent(c.user)}/`; return c; },
   test: async (conn) => { const all = await calendars(conn, { timeout: 20 }); if (!all.length) throw fail('notfound', '帳密正確，但找不到任何日曆', { steps: ['確認網址指到你的帳號那一層', '到伺服器看看有沒有建立過日曆'] }); return { who: conn.config.user, note: all.slice(0, 3).map((c) => c.name).join('、') + (all.length > 3 ? ` 等 ${all.length} 個` : '') }; },
   actions: [
     { id: 'list_events', name: '讀取 CalDAV 行程', desc: '某段時間的行程', icon: 'calendar-days', level: 'read', fields: [...RANGE_FIELDS, { id: 'query', label: '包含的字', type: 'text', vars: true, advanced: true }, { id: 'calendar', label: '哪個日曆', type: 'text', vars: true, advanced: true, placeholder: '不填就是全部' }], outputs: EVENT_OUT, run: listEvents },

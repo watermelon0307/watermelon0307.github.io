@@ -37,8 +37,10 @@ const SOURCES = [
   ['orphans', G`(?:孤立|落單|(?:沒有|缺少)(?:任何)?(?:連結|關聯))的?筆記`],
   ['project', G`專案(?:的)?(?:開發)?(?:進度|狀況|更新|開發|任務)?`],
   ['calendar', G`${EVENT_WORD}`],
-  ['overdue', G`(?:逾期|過期|沒做完|還沒完成|未完成|沒完成)的?(?:${TASK_WORD}|事情?|工作)`],
-  ['tasks', G`(?:快?要?到期的?|未完成的?)?${TASK_WORD}`],
+  ['overdue', G`(?:逾期|過期|昨天沒(?:做|完成)完?)了?的?(?:${TASK_WORD}|事情?|工作)`],
+  ['tasks', G`(?:未完成|還沒(?:做完?|完成)|沒(?:做完?|完成))的?(?:${TASK_WORD}|事情?|工作)`, () => ({ all: true })],
+  ['done', G`(?:已經?)?(?:完成|做完)了?的?(?:${TASK_WORD}|事情?|工作|項目)|(?:完成|做完)了(?:什麼|哪些(?:事情?)?)`],
+  ['tasks', G`(快?要?到期的?)?${TASK_WORD}`, (h) => ({ soon: R`到期`.test(h.m[1] || '') })],
   ['inbox', G`收件箱`],
   ['ideas', G`(?:寫的|新增的)?靈感(?:筆記)?`],
   ['prompts', G`提示詞|prompt`],
@@ -94,9 +96,11 @@ const SERVICE = `(${Object.keys(SERVICES).join('|')})`;
 const TARGETS = [['webdav', 'webdav'], ['nas', 'nas|群暉|synology|qnap'], ['github', 'github|git'], ['obsidian', 'obsidian'], ['s3', 's3|r2|minio'], ['google-drive', 'google\\s*drive|雲端硬碟'], ['folder', '(?:電腦的?|這台電腦的?|本機的?)?資料夾|硬碟'], ['device', '下載|這台裝置|本機|手機裡']];
 const targetOf = (s) => TARGETS.find(([, w]) => new RegExp(fold(w)).test(s))?.[0] || null;
 const LEAD = '(?:請|幫我|就|再|然後|並且?|最後|自動|先|順便|也|都|同時|直接)*';
+// 「不用通知」要比「通知」先讀，不然意思會相反
+const STOP = G`${LEAD}(?:不(?:用|要|必)?(?:跑|執行|做)(?!完)|什麼都不(?:用|要)做|停下來|跳過|略過|(?:不(?:用|要|必)|別)(?:再)?(?:發|傳|跳)?(?:通知|提醒|理)(?:我)?)`;
 const OUTS = [
   // 備份那一整句都是在說備份什麼、備份到哪
-  ['backup', G`[^，。；\n]{0,24}?備份[^，。；\n]*`, (h) => { const s = h.m[0]; return { target: targetOf(s), what: R`附件|檔案|圖片|照片`.test(s) ? 'files' : R`筆記`.test(s) ? 'notes' : R`提示詞`.test(s) ? 'prompts' : 'all', incremental: R`增量|新增及修改|改過的|變動|修改的`.test(s), name: named(h) }; }],
+  ['backup', G`[^，。；\n]{0,24}?備份[^，。；\n]*`, (h) => { const s = h.m[0]; return { target: targetOf(s), what: R`附件|檔案|圖片|照片`.test(s) ? 'files' : R`筆記`.test(s) ? 'notes' : R`提示詞`.test(s) ? 'prompts' : 'all', full: R`完整|整份|全量`.test(s), name: named(h) }; }],
   ['snapshot', G`${LEAD}(?:建立|留|存|做|保存)?(?:一[份個])?(?:本地|工作區)?的?(?:快照|存檔點|還原點|歷史版本)`],
   ['mail', G`${LEAD}(?:用\s*(?:gmail|email|信箱)\s*)?(?:寄|發|傳|送)(?:出|成)?(?:一封)?(?:e-?mail|電子郵件|郵件|信)?(?:寄?給|到|去)\s*${MAIL}|${LEAD}${MAIL}(?=收)`, (h) => ({ to: h.raw(1) || h.raw(2) })],
   ['mail', G`${LEAD}(?:寄|發)(?:出|成)?(?:一封)?(?:e-?mail|電子郵件|郵件|信)(?:寄?給|到|去)?\s*((?:我(?:自己)?|[^，。；\s的]{1,8}))?`, (h) => ({ who: h.raw(1) })],
@@ -108,7 +112,6 @@ const OUTS = [
   ['record', G`${LEAD}(?:存|加|寫|記|放|更新|新增)(?:到|進|入)?\s*(?:${NAME}|(oc|角色|素材|作品)\s*)的?(?:資料庫|資料表|表格)`, (h) => ({ name: h.raw(1) || h.raw(2) })],
   ['file', G`${LEAD}(?:匯出|輸出|存|另存|轉)(?:成|到|為)?(?:一個)?\s*(csv|json|markdown|md|txt|純文字|檔案|資料夾)(?:檔)?`, (h) => ({ format: h.m[1] })],
   ['inbox', G`${LEAD}(?:丟|放|存|加|記)(?:到|進)(?:去)?收件箱`],
-  ['stop', G`${LEAD}(?:不要?執行|什麼都不(?:用|要)做|停下來|跳過|略過|不用做|就?不(?:用|要|必)(?:通知|提醒|理)(?:我)?)`],
   ['note', G`${LEAD}(?:存|寫|記|做|整理|變|放|轉|建立|新增|生成|產生|留)(?:成|到|進|入|下)?(?:一[則篇份])?(?:新的?)?(?:芝芝(?:的)?)?(?:${NAME}(?:資料夾)?(?:裡面?|的)?)?(?:筆記(?!本)(?:裡面?|草稿)?|${NAME}資料夾)|(?:讀書|閱讀|課堂|會議|學習)?筆記草稿|存(?:起來|下來)|留(?:下)?草稿`, (h) => ({ folder: h.raw(1) || h.raw(2) })]
 ];
 const named = (h) => { const m = new RegExp(fold(NAME)).exec(h.m[0]); return m ? h.raw(0).slice(m.index + 1, m.index + 1 + m[1].length) : ''; };
@@ -127,7 +130,7 @@ function readNotify(sh) {
   return out;
 }
 export function readOuts(sh) {
-  const out = readNotify(sh); for (const [kind, re, read] of OUTS) for (const h of takeAll(sh, re)) out.push({ kind, at: h.at, ...read?.(h) });
+  const stops = takeAll(sh, STOP).map((h) => ({ kind: 'stop', at: h.at, mute: R`通知|提醒|理`.test(h.m[0]) })), out = [...stops, ...readNotify(sh)]; for (const [kind, re, read] of OUTS) for (const h of takeAll(sh, re)) out.push({ kind, at: h.at, ...read?.(h) });
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -156,7 +159,7 @@ const IFS = [
 ];
 const ELSE = G`[，,。；\s]*(?:不然|否則|要不然|沒有的話|不是的話|其他(?:情況|時候)?|如果沒有|如果不是)(?:的話)?[，,]?(?:就|則|請)?`;
 const ORDER = R`(?:放|排|列|擺)(?:在|到)?(?:最)?(?:上面|前面|開頭|最前|第一|上方)|優先|置頂|標(?:出來|紅|記|示)|特別(?:標|提|列)|排前`;
-function readIfs(sh, ranges) {
+export function readIfs(sh, ranges = []) {
   const out = [];
   for (const [i, re] of IFS.entries()) for (let h; (h = find(sh, re));) {
     const text = h.raw(1), then = i ? h.raw(3) : h.raw(2), at = i ? h.m.indices[3]?.[0] : h.m.indices[2]?.[0], order = ORDER.test(h.m[i ? 3 : 2] || '');

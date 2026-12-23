@@ -18,7 +18,7 @@ export async function setRelay(url, key) {
 // 原本的目的地放在網址參數，其他照舊；通關密語不能用原本的 Authorization，那個要留給對方
 export async function viaRelay(target, headers) {
   const base = settings.peek(KEY, '');
-  if (!base) throw fail('setup', '還沒設定自己的轉接', { steps: ['到第三方連接最下面的「自己的轉接」設定'] });
+  if (!base) throw fail('setup', '還沒設定自己的轉接', { steps: ['到第三方連接最下面的「自己的轉接」設定'], open: 'relay' });
   const u = new URL(base); u.searchParams.set('to', String(target));
   return { url: u, headers: { ...headers, 'X-Relay-Key': await secrets.use(SECRET, u.hostname) } };
 }

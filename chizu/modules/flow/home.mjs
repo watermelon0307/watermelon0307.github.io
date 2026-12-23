@@ -75,7 +75,7 @@ function MyFlows({ list }) {
 // 側欄看得到「建立自動化」時，這裡就放一句話的輸入框，不重複同一顆按鈕；手機與並排的格子沒有側欄，放按鈕
 function Begin({ main }) {
   const pane = usePane(), [text, set] = useState(''), t = text.trim(), start = () => pane.go('#/flow/new' + (t ? '?text=' + encodeURIComponent(t) : ''));
-  if (!main || phone.value) return html`<${Btn} kind="primary" size="l" icon="plus" onClick=${start}>建立自動化</${Btn}>`;
+  if (!main || phone.value) return html`<div class="fs-go"><${Btn} kind="primary" size="l" icon="plus" onClick=${start}>建立自動化</${Btn}><${Btn} size="l" icon="layout-grid" onClick=${() => pane.go('#/flow/quick')}>快捷執行</${Btn}></div>`;
   return html`<form class="fs-ask" onSubmit=${(e) => { e.preventDefault(); start(); }}><${Icon} n="sparkles" /><input value=${text} onInput=${(e) => set(e.currentTarget.value)} placeholder="每天晚上備份所有筆記" aria-label="想讓什麼自動完成" enterkeyhint="go" /><button type="submit">建立自動化</button></form>`;
 }
 export default function Home() {

@@ -1,14 +1,14 @@
 // 七個顏色名與 CSS 顏色互換：匯出成 HTML、Word 時要有實際色碼，貼上別處的彩色文字時要收斂成這七色。
 
-// text：白底、深色底都讀得清楚的文字色　bg：淺色底　dark：深色模式的底色
+// 和畫面上同一組（css/tokens.css 的 --名字-ink、--名字-soft）。text、bg：白天的字與底　textDark、dark：深色時的字與底
 export const PALETTE = {
-  cheese:     { label: '起司黃', text: '#a87900', bg: '#fff0bf', dark: '#5a4a1c', textDark: '#ffd66b' },
-  caramel:    { label: '焦糖橘', text: '#b8671a', bg: '#fbe3c8', dark: '#5c3d20', textDark: '#f0b877' },
-  taro:       { label: '芋泥紫', text: '#6f5fb0', bg: '#e7e2f7', dark: '#403a63', textDark: '#c3baf0' },
-  matcha:     { label: '抹茶綠', text: '#4f7a35', bg: '#e1efd2', dark: '#354a28', textDark: '#aed492' },
-  strawberry: { label: '草莓紅', text: '#c0394f', bg: '#fbdde1', dark: '#5e2c36', textDark: '#f59aaa' },
-  sea:        { label: '海鹽藍', text: '#2f709f', bg: '#d8e8f3', dark: '#274558', textDark: '#96c8ea' },
-  cocoa:      { label: '可可棕', text: '#7a4f34', bg: '#ecdfd5', dark: '#4a382d', textDark: '#d5b39b' }
+  cheese:     { label: '起司黃', text: '#72510e', bg: '#fff1c9', dark: '#3a3323', textDark: '#ffdf8f' },
+  caramel:    { label: '焦糖橘', text: '#7f4a16', bg: '#fcefdc', dark: '#3d3022', textDark: '#f3c691' },
+  taro:       { label: '芋泥紫', text: '#5b4a86', bg: '#f3eff9', dark: '#2f2a3d', textDark: '#d3c6ee' },
+  matcha:     { label: '抹茶綠', text: '#466130', bg: '#edf4e4', dark: '#2c3524', textDark: '#c8dcaf' },
+  strawberry: { label: '草莓粉', text: '#953c47', bg: '#fcebec', dark: '#40292b', textDark: '#f5bcc1' },
+  sea:        { label: '海鹽藍', text: '#2c5c78', bg: '#e8f2f8', dark: '#243541', textDark: '#b9d9ea' },
+  cocoa:      { label: '可可棕', text: '#5d5046', bg: '#f1ece6', dark: '#322d28', textDark: '#d8ccbf' }
 };
 export const COLOR_NAMES = Object.keys(PALETTE);
 export const isColorName = (n) => Object.prototype.hasOwnProperty.call(PALETTE, n);

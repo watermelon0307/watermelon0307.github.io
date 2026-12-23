@@ -21,7 +21,8 @@
     { "name": "記下新的東西", "short_name": "快速記錄", "url": "./?capture=1#/today" },
     { "name": "今天的日程", "short_name": "日曆", "url": "./#/calendar" },
     { "name": "筆記", "url": "./#/notes" },
-    { "name": "開始專注", "short_name": "專注", "url": "./#/focus" }
+    { "name": "開始專注", "short_name": "專注", "url": "./#/focus" },
+    { "name": "快捷執行自動化", "short_name": "快捷執行", "url": "./#/flow/quick" }
   ],
   "share_target": { "action": "share", "method": "POST", "enctype": "multipart/form-data", "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["image/*", "audio/*", "video/*", "text/*", "application/pdf", ".md", ".docx", ".xlsx", ".csv", ".ics", ".epub"] }] } },
   "file_handlers": [{ "action": "./", "accept": { "text/markdown": [".md", ".markdown"], "text/plain": [".txt"], "text/calendar": [".ics"], "text/csv": [".csv"], "application/pdf": [".pdf"], "application/epub+zip": [".epub"] } }],

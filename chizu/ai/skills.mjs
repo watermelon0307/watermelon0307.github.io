@@ -14,7 +14,7 @@ export function parseSkill(text, name = '') {
 export const skillToText = (s) => `---\nname: ${s.title}\ndescription: ${(s.desc || '').replace(/\n/g, ' ')}\n---\n\n${s.body}\n`;
 
 // ---------- 讀取 ----------
-const FIELDS = ['title', 'desc', 'body', 'on', 'icon', 'who', 'not', 'files'];
+export const FIELDS = ['title', 'desc', 'body', 'on', 'icon', 'who', 'not', 'files'];
 const overlay = (b, o) => (o ? { ...b, ...Object.fromEntries(FIELDS.filter((k) => o[k] !== undefined && (o[k] !== null || k === 'who')).map((k) => [k, o[k]])), changed: o.id, updatedAt: o.updatedAt } : b);
 const overrides = () => new Map(store.all('skill').filter((o) => o.base).map((o) => [o.base, o]));
 // 全部技能（連關掉的）：內建在前、自己加的在後
@@ -32,10 +32,10 @@ export function readSkill(name, file) {
 }
 
 // ---------- 修改 ----------
-export function saveSkill(id, patch) {
-  const b = BUILTIN_SKILLS.find((x) => x.id === id); if (!b) return store.update(id, patch);
+export function saveSkill(id, patch, opts = {}) {
+  const b = BUILTIN_SKILLS.find((x) => x.id === id), label = `修改技能「${(b || store.peek(id))?.title || ''}」`; if (!b) return store.update(id, patch, { label, ...opts });
   const o = overrides().get(id);
-  return o ? store.update(o.id, patch) : store.create('skill', { title: b.title, ...patch, base: id }, { label: `修改技能「${b.title}」` });
+  return o ? store.update(o.id, patch, { label, ...opts }) : store.create('skill', { title: b.title, ...patch, base: id }, { label, ...opts });
 }
 // 讓某位助手用或不用某個技能
 export function giveSkill(id, personaId, on) {

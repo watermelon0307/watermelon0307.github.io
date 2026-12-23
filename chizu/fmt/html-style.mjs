@@ -2,8 +2,8 @@
 import { PALETTE } from './palette.mjs';
 
 const each = (fn) => Object.entries(PALETTE).map(([name, p]) => fn(name, p)).join('');
-const LIGHT = `--bg:#fffdf8;--card:#fff;--soft:#fbf5e6;--ink:#302c28;--ink2:#6b6055;--line:#e9dfcc;--accent:#e2a63f;--link:#8a5a12;--mark:#ffe8a3;--note:#5f8fb0;--tip:#6f9150;--warn:#c98a2b;--idea:#8d80c6;--quote:#a48f78;${each((n, p) => `--c-${n}:${p.text};--b-${n}:${p.bg};`)}`;
-const DARK = `--bg:#23201d;--card:#2b2824;--soft:#322e29;--ink:#f1e9dc;--ink2:#b9ad9d;--line:#453f38;--accent:#e9af63;--link:#ffd66b;--mark:#6a5520;--note:#8fbcdb;--tip:#a6c486;--warn:#f0b862;--idea:#b8b0df;--quote:#c7b49c;${each((n, p) => `--c-${n}:${p.textDark};--b-${n}:${p.dark};`)}`;
+const LIGHT = `--bg:#fff9ed;--card:#ffffff;--soft:#f8f3e9;--ink:#443b32;--ink2:#6a5f54;--line:rgba(68,59,50,.19);--accent:#e9af63;--link:#72510e;--mark:#ffe9ae;--note:#326581;--tip:#4c7034;--warn:#8a560c;--idea:#5b4a86;--quote:#5d5046;${each((n, p) => `--c-${n}:${p.text};--b-${n}:${p.bg};`)}`;
+const DARK = `--bg:#0f0e0d;--card:#1b1a18;--soft:#262421;--ink:#f7f2e9;--ink2:#bdb5aa;--line:rgba(255,250,240,.19);--accent:#e9af63;--link:#ffdf8f;--mark:#5a4a22;--note:#9fc8e0;--tip:#b0cf8d;--warn:#f0bf6c;--idea:#d3c6ee;--quote:#d8ccbf;${each((n, p) => `--c-${n}:${p.textDark};--b-${n}:${p.dark};`)}`;
 
 export const COLOR_CLASSES = each((n) => `.c-${n}{color:var(--c-${n})}.bg-${n}{background:var(--b-${n});border-radius:4px;padding:0 .15em}`);
 
@@ -29,7 +29,7 @@ ul,ol{padding-left:1.6em}li{margin:.28em 0}li>p,li>ul,li>ol{margin:.28em 0}li::m
 ul.tasks{list-style:none;padding-left:.1em}
 .task{position:relative;padding-left:1.75em}
 .task>input{appearance:none;-webkit-appearance:none;position:absolute;left:0;top:.38em;width:1.1em;height:1.1em;margin:0;border:1.5px solid var(--ink2);border-radius:5px;opacity:1}
-.task>input:checked{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8.4 2.7 2.7L12 5.4' fill='none' stroke='%23302c28' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+.task>input:checked{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8.4 2.7 2.7L12 5.4' fill='none' stroke='%23443b32' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 .done>.t{color:var(--ink2);text-decoration:line-through;text-decoration-color:var(--line)}
 time.due,.tag{font-size:.85em;color:var(--ink2);background:var(--soft);border-radius:99px;padding:.1em .6em;white-space:nowrap}
 .tag{color:var(--link)}
@@ -46,7 +46,7 @@ code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Noto Sans M
 code{font-size:.88em;background:var(--soft);border-radius:5px;padding:.12em .38em}
 pre{font-size:.86em;line-height:1.65;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:1em 1.15em;overflow:auto;tab-size:4}
 pre code{font-size:1em;background:none;padding:0}
-pre.terminal{background:#2b2724;color:#f3eadc;border-color:#2b2724}
+pre.terminal{background:#3b332b;color:#fffaf0;border-color:#3b332b}
 kbd{font-size:.8em;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:.1em .45em;background:var(--card)}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 .12em}
 math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math","Noto Sans Math",math}.math-block{overflow-x:auto;overflow-y:hidden;font-size:1.1em}
@@ -64,7 +64,7 @@ sup a{text-decoration:none;padding:0 .15em}
 ${COLOR_CLASSES}
 @media screen and (min-width:1180px){.has-toc .page{max-width:66rem;display:grid;grid-template-columns:15rem minmax(0,1fr);column-gap:3.5rem}.has-toc .page>*{grid-column:2}.has-toc .toc{grid-column:1;grid-row:1/span 3;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;margin:0;padding:.7em 0 40px}.has-toc .toc details{border:0;background:none;padding:0}}
 @media (max-width:560px){body{font-size:16px}pre{border-radius:10px;padding:.85em .95em}}
-@media print{:root{--bg:#fff;--card:#fff;--soft:#f7f4ec;--ink:#1d1a17;--ink2:#5a5148;--line:#d8cfbf}body{font-size:11pt;line-height:1.7;background:#fff}.page{max-width:none;padding:0}.toc{display:none}a{color:inherit}pre,code{white-space:pre-wrap;overflow-wrap:anywhere}pre.terminal{background:#f7f4ec;color:#1d1a17;border-color:#d8cfbf}h1,h2,h3,h4,h5,h6{break-after:avoid}figure,.callout,.card,tr,.gallery figure{break-inside:avoid}pre{break-inside:auto}.tbl{overflow:visible}img{max-height:22cm}thead{display:table-header-group}audio,video{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{:root{--bg:#fff;--card:#fff;--soft:#f8f3e9;--ink:#1d1a17;--ink2:#5a5148;--line:#d8cfbf}body{font-size:11pt;line-height:1.7;background:#fff}.page{max-width:none;padding:0}.toc{display:none}a{color:inherit}pre,code{white-space:pre-wrap;overflow-wrap:anywhere}pre.terminal{background:#f8f3e9;color:#1d1a17;border-color:#d8cfbf}h1,h2,h3,h4,h5,h6{break-after:avoid}figure,.callout,.card,tr,.gallery figure{break-inside:avoid}pre{break-inside:auto}.tbl{overflow:visible}img{max-height:22cm}thead{display:table-header-group}audio,video{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `.replace(/\n+/g, '\n').trim();
 
 // 提示框的五個小圖示（單色線條，顏色跟著提示框）

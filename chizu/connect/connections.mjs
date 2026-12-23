@@ -16,7 +16,8 @@ export const connections = computed(() => settings.get(KEY, []));
 export const connection = (id) => settings.get(KEY, []).find((c) => c.id === id) || null;
 const peek = (id) => settings.peek(KEY, []).find((c) => c.id === id) || null;
 // 某個服務、或「能做某件事」的連線（can：files 備份與同步、mail 寄信、calendar、message、feed）
-export const connectionsFor = ({ service, can } = {}) => connections.value.filter((c) => (!service || c.service === service) && (!can || serviceOf(c.service)?.can.includes(can)));
+// service 也可以寫能力的名稱（例如 'mail'、'feed'）：流程的欄位只在乎「能寄信的都可以」
+export const connectionsFor = ({ service, can } = {}) => connections.value.filter((c) => { const does = serviceOf(c.service)?.can || []; return (!service || c.service === service || does.includes(service)) && (!can || does.includes(can)); });
 const patch = (id, change) => settings.set(KEY, (l = []) => l.map((c) => (c.id === id ? { ...c, ...(typeof change === 'function' ? change(c) : change) } : c)));
 
 // ── 給服務用的連線物件 ──
@@ -37,6 +38,8 @@ function handleOf(c, { secretOf, keep }) {
 const hostOf = (url) => { try { return new URL(url).hostname; } catch { return ''; } };
 // 沒有說要送去哪裡就不給：主機鎖定才有意義
 const needHost = (url) => { const h = hostOf(url); if (!h) throw fail('setup', '網址不對，金鑰沒有送出去'); return h; };
+// 主機鎖定擋下來的，說清楚是芝芝不肯送，不是對方拒絕
+const useSecret = (name, host) => secrets.use(name, host).catch((e) => { throw /沒有允許/.test(e.message) ? fail('denied', `「${name}」不能送到 ${host}`, { steps: ['這組金鑰只給當初設定的那個主機用', '真的換了主機的話，到這個連線的設定重新貼一次金鑰'] }) : fail('setup', e.message, { steps: ['到這個連線的設定重新貼一次'] }); });
 export function hostsFor(s, config) {
   const own = s.hostsOf ? s.hostsOf(config) : [...s.hosts, ...s.auth.fields.filter((f) => f.type === 'url').map((f) => hostOf(config[f.id]))];
   return [...new Set([...own, config.relay && relayHost()].filter(Boolean))];
@@ -45,7 +48,7 @@ export function handle(c) {
   if (!c) throw fail('missing', '這個連線已經不在了', { steps: ['到第三方連接重新連一次，再回來選它'] });
   const s = serviceOf(c.service);
   return handleOf({ ...c, config: { ...c.config }, saved: true }, {
-    secretOf: { has: (f) => c.secrets?.[f], get: async (f, url) => { const name = peek(c.id)?.secrets?.[f]; if (!name) throw fail('setup', `還沒填${s.auth.fields.find((x) => x.id === f)?.label || '金鑰'}`, { steps: ['到這個連線的設定補上'] }); return secrets.use(name, needHost(url)); } },
+    secretOf: { has: (f) => c.secrets?.[f], get: async (f, url) => { const name = peek(c.id)?.secrets?.[f]; if (!name) throw fail('setup', `還沒填${s.auth.fields.find((x) => x.id === f)?.label || '金鑰'}`, { steps: ['到這個連線的設定補上'] }); return useSecret(name, needHost(url)); } },
     keep: async (field, value) => { const now = peek(c.id); if (now) await saveSecrets(now, s, { [field]: value }); }
   });
 }
@@ -60,7 +63,8 @@ function draft(s, { name, config, secret, allow, folder }) {
 // 名稱是給人看的：Secret Manager 頁面會列出來
 async function saveSecrets(c, s, values) {
   const names = { ...c.secrets }, hosts = hostsFor(s, c.config);
-  for (const [field, value] of Object.entries(values)) {                            // 一個一個存：它們共用同一筆資料
+  for (const [field, value] of Object.entries(values)) {
+    if (!value) continue;
     const label = s.auth.fields.find((f) => f.id === field)?.label || { access: '短期權杖', refresh: '更新權杖' }[field] || field;
     names[field] ||= `${s.name} ${label} ${c.id.slice(-4)}`;
     await secrets.set(names[field], value, { hosts, note: `第三方連接「${c.name}」在用，中斷連線時會一起刪掉` });
@@ -81,12 +85,14 @@ export async function addConnection(serviceId, { name, config = {}, secrets: sec
   checkFields(s, config, secret);
   const box = { name: (name || '').trim() || s.name, config: tidy(s, config), secret: { ...secret }, allow: allow || defaultAllow(s), folder };
   const conn = draft(s, box), result = test ? await check(conn) : null;
-  const c = { id: 'conn_' + shortId(8), service: s.id, name: nameFor(box.name, result), config: conn.config, secrets: {}, allow: box.allow, createdAt: nowISO(), usedAt: null, status: statusOf(result) };
+  const c = { id: 'conn_' + shortId(8), service: s.id, name: nameFor((name || '').trim() || result?.name || s.name, result), config: conn.config, secrets: {}, allow: box.allow, createdAt: nowISO(), usedAt: null, status: statusOf(result) };
   if (folder) await db.kvSet(FOLDER + c.id, folder);
   settings.set(KEY, (l = []) => [...l, c]);
-  await saveSecrets(c, s, box.secret);
+  try { await saveSecrets(c, s, box.secret); } catch (e) { await dropConnection(c.id); throw fail('quota', '金鑰沒有存成功，這次的連線沒有建立', { steps: ['瀏覽器的空間可能滿了，清出一些再試', '無痕視窗不能存金鑰，改用一般視窗'], detail: e.message }); }   // 不留下少了金鑰的半套連線
   return peek(c.id);
 }
+/** 還沒存的連線，給設定頁「自動找」這類按鈕用（例如列出聊天室、模型） */
+export function draftConnection(serviceId, { name = '', config = {}, secrets: secret = {}, allow, folder } = {}) { const s = serviceOf(serviceId); return draft(s, { name, config: tidy(s, config), secret: { ...secret }, allow: allow || defaultAllow(s), folder }); }
 // 同一個服務連第二個帳號時，用帳號名稱區分
 function nameFor(name, result) { const used = settings.peek(KEY, []).map((c) => c.name); if (!used.includes(name)) return name; if (result?.who && !used.includes(`${name}（${result.who}）`)) return `${name}（${result.who}）`; let n = 2; while (used.includes(`${name} ${n}`)) n++; return `${name} ${n}`; }
 
@@ -103,8 +109,8 @@ export async function updateConnection(id, { name, allow, config, secrets: secre
   return peek(id);
 }
 
-const statusOf = (r) => (r ? { ok: true, at: nowISO(), who: r.who || '', note: r.note || '', warn: r.warn || '' } : null);
-const badStatus = (e) => ({ ok: false, at: nowISO(), code: e.code || 'server', message: e.message });
+const statusOf = (r) => (r ? { ok: true, at: nowISO(), who: r.who || '', note: r.note || '', warn: r.warn || '', ask: r.ask || '' } : null);
+const badStatus = (e) => ({ ok: false, at: nowISO(), code: e.code || 'server', message: e.message, steps: e.steps || [] });
 async function check(conn) {
   const s = conn.service, r = (await s.test(conn)) || {};
   if (s.files?.tryWrite && conn.allow.includes('update') && !r.warn) { try { await tryWrite(conn, s.files); r.note = [r.note, '可以讀寫'].filter(Boolean).join('・'); } catch (e) { r.warn = `可以讀，但不能寫：${e.message}`; } }
@@ -112,6 +118,8 @@ async function check(conn) {
 }
 // 備份要真的寫得進去才算通：寫一個小檔再刪掉
 async function tryWrite(conn, files) { const f = '.chizu-check.txt'; await files.put(conn, f, '芝芝的連線測試，可以刪除', {}); await files.remove(conn, f, {}); }
+/** 對方看不到回覆、要人自己去確認的（flomo）：確認過就不再問 */
+export const confirmConnection = (id) => patch(id, (x) => ({ status: { ...x.status, ask: '' } }));
 /** 不丟錯：{ ok, who, note, warn } 或 { ok:false, error } */
 export async function testConnection(id) {
   const c = peek(id);
@@ -150,7 +158,7 @@ function allowed(c, s, level) {
   throw fail('denied', `你沒有允許「${c.name}」${LEVEL_NAMES[level]}`, { steps: [`到第三方連接的「${c.name}」打開「${LEVEL_NAMES[level]}」`] });
 }
 // 每分鐘最多記一次，避免迴圈裡一直寫設定
-const used = (id) => { const c = peek(id); if (!c.usedAt || Date.now() - Date.parse(c.usedAt) > 60000 || c.status?.ok === false) patch(id, (x) => ({ usedAt: nowISO(), status: x.status?.ok === false ? { ...x.status, ok: true, code: undefined, message: undefined, at: nowISO() } : x.status })); };
+const used = (id) => { const c = peek(id); if (!c.usedAt || Date.now() - Date.parse(c.usedAt) > 60000 || c.status?.ok === false) patch(id, (x) => ({ usedAt: nowISO(), status: x.status?.ok === false ? { ok: true, who: x.status.who || '', at: nowISO() } : x.status })); };
 const broken = (id, e) => { if (['auth', 'expired', 'cors', 'missing'].includes(e.code)) patch(id, (x) => ({ status: { ...badStatus(e), who: x.status?.who || '' } })); };
 async function guarded(id, level, fn) {
   const c = peek(id); const conn = handle(c); allowed(c, conn.service, level);

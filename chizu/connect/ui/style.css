@@ -1,0 +1,79 @@
+/* 第三方連接：服務清單、步驟式設定、一個連線的詳情、自己的轉接 */
+.cn .cz-pb > * + * { margin-top: 20px; } .cn .cz-pb > .cz-sec + .cz-sec { margin-top: 32px; }
+.cn-title { display: flex; align-items: center; gap: 12px; min-width: 0; } .cn-title h1 { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; } .cn-title.is-long h1 { font-size: var(--fs-t); line-height: 1.5; }
+.cn .cz-sec > .cz-list { margin: 0 -12px; }
+.cn-dim { font-size: var(--fs-s); line-height: 1.65; color: var(--ink-3); }
+.cn-mark { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-m); background: var(--fill); color: var(--ink-2); } .cn-title .cn-mark { width: 36px; height: 36px; }
+.cn-mark .cz-logo { color: var(--ink); }
+.cn-mono, .cn-mono textarea { font-family: var(--f-mono); font-size: .875rem; }
+
+/* 小標記：怎麼連、現在的狀態。只有圖示上色，字保持好讀 */
+.cn-tag { display: inline-flex; align-items: center; gap: 4px; flex: none; font-size: var(--fs-s); line-height: 1.5; color: var(--ink-2); white-space: nowrap; --ic: 14px; } .cn-tag .ic { color: var(--ti, var(--tc, var(--ink-3))); }
+.cn-tag.t-ok .ic { color: var(--ok); } .cn-tag.t-warn .ic { color: var(--warn); } .cn-tag.t-bad, .cn-tag.t-bad .ic { color: var(--bad); }
+
+/* 已連接 */
+.cn-conns { border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); }
+.cn-conn { display: flex; align-items: center; min-width: 0; } .cn-conn + .cn-conn { border-top: 1px solid var(--line-2); }
+.cn-conn-main { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; padding: 14px 4px 14px 16px; text-align: left; border-radius: var(--r-l); }
+@media (hover: hover) { .cn-conn-main:hover b { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; } }
+.cn-conn-tx { display: grid; gap: 1px; min-width: 0; flex: 1; } .cn-conn-tx > span { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; min-width: 0; } .cn-conn-tx b { min-width: 0; max-width: 100%; font-weight: var(--w-m); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-conn-tx small { font-size: var(--fs-s); line-height: 1.55; color: var(--ink-2); overflow-wrap: anywhere; } .cn-conn-tx small.is-bad { color: var(--bad); } .cn-conn-tx .cn-facts { color: var(--ink-3); }
+.cn-conn-end { display: flex; align-items: center; gap: 4px; flex: none; padding: 0 10px 0 4px; }
+
+/* 可以連的服務 */
+.cn-pick > * + * { margin-top: 14px; } .cn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; } .cn-bar .cz-in { flex: 1 1 240px; max-width: 360px; } .cn-bar .cz-seg { max-width: 100%; }
+.cn-group h3 { font-size: var(--fs-s); font-weight: var(--w-m); line-height: 1.6; color: var(--ink-3); margin-bottom: 8px; } .cn-pick > .cn-group { margin-top: 24px; }
+.cn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 10px; }
+.cn-card { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 14px; text-align: left; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); transition: border-color var(--t-fast), background-color var(--t-fast); } @media (hover: hover) { .cn-card:hover { border-color: var(--line); background: var(--fill); } }
+.cn-card > span:last-child { flex: 1; min-width: 0; } .cn-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; } .cn-card b { min-width: 0; font-weight: var(--w-m); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cn-card small { display: block; font-size: var(--fs-s); line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.cn-relay { display: grid; grid-template-columns: 24px minmax(0, 1fr) 20px; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; border-top: 1px solid var(--line-2); --ic: 20px; color: var(--ink-2); } .cn .cz-pb > .cn-relay { margin-top: 32px; } .cn-relay b { display: block; font-weight: var(--w-m); color: var(--ink); } .cn-relay small { display: block; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); } .cn-relay > .ic:last-child { --ic: 16px; color: var(--ink-3); }
+
+/* 步驟：左邊數字，右邊一次只說一件事 */
+.cn-why { max-width: 44em; line-height: 1.75; color: var(--ink-2); text-wrap: pretty; } .cn-why > .cn-tag { margin-right: 10px; vertical-align: 1px; font-weight: var(--w-m); color: var(--ink); }
+.cn-steps { list-style: none; margin: 0; padding: 0; counter-reset: cn; max-width: 680px; } .cn-steps > li { counter-increment: cn; position: relative; padding: 0 0 28px 42px; } .cn-steps > li:last-child { padding-bottom: 4px; }
+.cn-steps > li::before { content: counter(cn); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; font-size: var(--fs-s); font-weight: var(--w-m); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.cn-steps > li:not(:last-child)::after { content: ""; position: absolute; left: 13px; top: 32px; bottom: 6px; border-left: 1px solid var(--line-2); }
+.cn-steps p { line-height: 1.75; text-wrap: pretty; overflow-wrap: anywhere; } .cn-steps h3 { font-size: 1rem; font-weight: var(--w-m); line-height: 26px; margin-bottom: 10px; } .cn-steps > li > * + * { margin-top: 10px; } .cn-steps > li > h3 + * { margin-top: 0; }
+.cn-steps .cz-opts > button { min-height: 46px; padding: 8px 10px; }
+.cn-links { display: flex; flex-wrap: wrap; gap: 8px; } .cn-links a { text-decoration: none; }
+.cn-form { display: grid; gap: 18px; min-width: 0; } .cn-form > * { min-width: 0; }
+.cn-free { margin-left: 8px; font-weight: 400; font-size: var(--fs-s); color: var(--ink-3); }
+.cn-with { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; } .cn-with.is-tall { grid-template-columns: minmax(0, 1fr); justify-items: start; } .cn-with.is-tall > .cz-area { width: 100%; }
+.cn-none { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 4px 6px 4px 14px; border: 1px solid var(--line-2); border-radius: var(--r-m); font-size: .92rem; color: var(--ink-2); } .cn-none > span { min-width: 0; overflow-wrap: anywhere; }
+.cn-more { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; margin: -4px 0 -4px -4px; padding: 0 8px 0 4px; font-size: .92rem; color: var(--ink-2); border-radius: var(--r-s); --ic: 14px; }
+.cn-pairs { display: grid; gap: 8px; } .cn-pairs > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+.cn-levels > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; } .cn-levels > div + div { border-top: 1px solid var(--line-2); } .cn-levels span { min-width: 0; } .cn-levels b { display: block; font-weight: var(--w-m); line-height: 1.5; } .cn-levels small { display: block; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); }
+.cn-levels > div:first-child { padding-top: 0; } .cn-levels + .cn-dim { margin-top: 6px; }
+.cn-go { display: grid; gap: 14px; max-width: 680px; padding-left: 42px; } .cn-go .cn-acts { justify-content: flex-start; } .cn-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* 要複製的內容 */
+.cn-copy small { display: block; margin-bottom: 4px; font-size: var(--fs-s); color: var(--ink-2); } .cn-copy > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 2px 4px 2px 12px; border-radius: var(--r-m); background: var(--fill); } .cn-copy code { padding: 8px 0; font: .8125rem/1.6 var(--f-mono); overflow-wrap: anywhere; } .cn-copy > div.is-many { align-items: start; } .cn-copy .is-many code { display: block; max-height: 240px; overflow: auto; white-space: pre; overflow-wrap: normal; } .cn-copy .is-many .cz-ib { margin-top: 2px; }
+.cn-steps .cn-copy + .cn-copy { margin-top: 12px; } .cn-recipes { display: grid; gap: 8px; min-width: 0; } .cn-recipes .cz-seg { justify-self: start; max-width: 100%; }
+
+/* 出錯與其他辦法 */
+.cn-bad { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-left: 3px solid var(--bad); border-radius: var(--r-m); background: var(--surface); min-width: 0; } .cn-bad > * { min-width: 0; } .cn-bad h3 { display: flex; align-items: flex-start; gap: 8px; font-size: 1rem; font-weight: var(--w-m); line-height: 1.6; --ic: 20px; } .cn-bad h3 .ic { color: var(--bad); margin-top: 3px; flex: none; }
+.cn-bad ol { margin: 0; padding-left: 1.4em; list-style: decimal; display: grid; gap: 4px; line-height: 1.7; color: var(--ink-2); } .cn-bad li::marker { color: var(--ink-3); } .cn-bad li:only-child { list-style: none; margin-left: -1.4em; } .cn-bad .cn-acts { justify-content: flex-start; } .cn-bad details { font-size: var(--fs-s); color: var(--ink-3); } .cn-bad summary { cursor: pointer; min-height: 28px; line-height: 28px; } .cn-bad details code { display: block; margin-top: 4px; font: .78rem/1.6 var(--f-mono); overflow-wrap: anywhere; }
+.cn-ways > b { display: block; margin-bottom: 4px; font-size: var(--fs-s); font-weight: var(--w-m); color: var(--ink-3); } .cn-ways > button, .cn-ways > p { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 10px 0; text-align: left; --ic: 16px; } .cn-ways > :is(button, p) + :is(button, p) { border-top: 1px solid var(--line-2); } .cn-ways span b { display: block; font-weight: var(--w-m); } .cn-ways small { display: block; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); } .cn-ways .ic { color: var(--ink-3); flex: none; } .cn .cz-pb > .cn-ways { max-width: 680px; margin-top: 32px; padding-left: 42px; }
+.cn-aside { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 16px 0; border-top: 1px solid var(--line-2); } .cn-aside.is-flat { padding: 0; border: 0; } .cn-aside > span { flex: 1 1 240px; } .cn-aside b { display: block; font-weight: var(--w-m); } .cn-aside small { font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); }
+
+/* 一個連線 */
+.cn-health { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); --ic: 22px; } .cn-health > .ic { color: var(--ink-3); } .cn-health.t-ok > .ic { color: var(--ok); } .cn-health.t-warn > .ic { color: var(--warn); } .cn-health.t-bad > .ic { color: var(--bad); } .cn-health b { display: block; font-weight: var(--w-m); line-height: 1.5; } .cn-health small { display: block; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
+.cn-off { opacity: .62; } .cn .cz-row .cz-row-end .ic { --ic: 16px; color: var(--ink-3); margin-right: 8px; }
+.cn-dl { margin: 0; } .cn-dl > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 10px 0; } .cn-dl > div + div { border-top: 1px solid var(--line-2); } .cn-dl dt { color: var(--ink-2); } .cn-dl dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.cn-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 20px; border-top: 1px solid var(--line-2); } .cn-end small { font-size: var(--fs-s); color: var(--ink-3); }
+
+/* 視窗裡 */
+.cn-sheet { display: grid; gap: 18px; padding-bottom: 4px; } .cn-sheet > * { min-width: 0; } .cn-big b { display: block; font-size: var(--fs-t); font-weight: var(--w-t); } .cn-big span { color: var(--ink-2); font-size: .92rem; }
+.cn-will { padding: 10px 14px; border-radius: var(--r-m); background: var(--fill); font-size: .92rem; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; color: var(--ink-2); }
+.cn-result.is-none { display: none; } .cn-out { display: grid; gap: 10px; } .cn-out > * { min-width: 0; } .cn-out h3 { display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: var(--w-m); --ic: 20px; } .cn-out h3 .ic { color: var(--ok); } .cn-out p { overflow-wrap: anywhere; } .cn-out p small { display: block; font-size: var(--fs-s); color: var(--ink-3); } .cn-out-text { max-height: 340px; overflow: auto; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r-m); overflow-wrap: anywhere; }
+.cn-hit { text-align: left; font-size: .92rem; } .cn-hit p { color: var(--ink-2); line-height: 1.6; } .cn-hit ul { list-style: none; margin: 8px 0; padding: 0; } .cn-hit li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; --ic: 18px; } .cn-hit li + li { border-top: 1px solid var(--line-2); } .cn-hit li .ic { color: var(--ink-3); margin-top: 2px; flex: none; } .cn-hit li b { display: block; font-weight: var(--w-m); } .cn-hit li small { color: var(--ink-3); font-size: var(--fs-s); }
+
+/* 窄的時候：清單改成一條一條，步驟的數字靠近一點 */
+@container pane (max-width: 600px) {
+  .cn-grid { gap: 0; } .cn-card { padding: 12px 0; border: 0; border-radius: 0; background: none; } .cn-card + .cn-card { border-top: 1px solid var(--line-2); } .cn-card:hover { background: none; } .cn-pick > .cn-group { margin-top: 28px; }
+  .cn-conn-main { padding: 14px 0 14px 14px; } .cn-conn-end { padding: 0 6px 0 0; }
+  .cn-steps > li { padding-left: 38px; } .cn-go, .cn .cz-pb > .cn-ways { padding-left: 0; } .cn-go .cn-acts > .cz-btn.is-primary { flex: 1; }
+  .cn-dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; } .cn-dl dt { font-size: var(--fs-s); } .cn-bar .cz-in { flex-basis: 100%; max-width: none; }
+  .cn-with { grid-template-columns: minmax(0, 1fr); } .cn-with > .cz-btn { justify-self: start; }
+}
+@media (pointer: coarse) { .cn-more { min-height: 44px; } .cn-bad summary { min-height: 40px; line-height: 40px; } }

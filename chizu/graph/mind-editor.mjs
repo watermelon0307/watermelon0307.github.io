@@ -1,5 +1,5 @@
 // 心智圖的編輯狀態：現在的樹、選到誰、復原與重做。不碰畫面，指令都是「對選到的節點做某件事」。
-//   const ed = new MindEditor(tree, { onChange(tree), onSelect(id) }, { readOnly })
+//   const ed = new MindEditor(tree, { onChange(tree), onSelect(id), onView() }, { readOnly })　　onView：唯讀時收合了，畫面要重排，但內容沒變
 //   ed.child() ed.sibling('after'|'before') ed.remove() ed.duplicate() ed.set(欄位) ed.paste(大綱) ed.copy() ed.undo() …
 //   會新增節點的指令回傳新節點的 id；沒做成（例如刪中心主題）回傳 null。
 import { outlineToTree, treeToOutline } from './outline.mjs';
@@ -69,7 +69,7 @@ export class MindEditor {
   view(next) {
     if (next === this.tree) return false;
     if (!this.readOnly) return this.apply(next);
-    this.tree = next; this.select = this.visible(this.select); this.on.onSelect?.(this.select); return true;
+    this.tree = next; this.select = this.visible(this.select); this.on.onView?.(); this.on.onSelect?.(this.select); return true;
   }
 
   // ---------- 剪貼：就是大綱文字，可以貼到任何地方，也可以從任何地方貼進來 ----------

@@ -9,7 +9,7 @@ const isDefault = (u) => /^\/(index\.php\/?.*|apps\/.*|login\/?.*)?$/.test(u.pat
 function tidy(c) {
   c.url = tidyUrl(c.url || (c.kind === 'jianguoyun' ? 'https://dav.jianguoyun.com/dav/' : ''));
   const u = new URL(c.url);
-  if (/(^|\.)jianguoyun\.com$/.test(u.hostname)) c.url = 'https://dav.jianguoyun.com/dav/';
+  if (/(^|\.)jianguoyun\.com$/.test(u.hostname)) { c.url = 'https://dav.jianguoyun.com/dav/'; c.relay = true; }   // 堅果雲不讓網頁連，只能走使用者自己的轉接
   else if (c.kind === 'nextcloud' && (isDefault(u) || /\/remote\.php\/(web)?dav\/?$/.test(u.pathname))) c.url = `${u.origin}/remote.php/dav/files/${encodeURIComponent(c.user)}/`;
   return c;
 }

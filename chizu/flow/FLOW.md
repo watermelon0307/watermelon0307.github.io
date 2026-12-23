@@ -51,6 +51,21 @@ run = { id:'run_…', flowId, name, version, mode:'live'|'draft'|'test', source:
 ```
 存進去之前先 `secrets.redact`；輸出太大只留摘要；預設留 90 天。
 
+### 全站設定（`settings`；畫面在 `modules/flow/settings.mjs`，引擎照著做）
+| 鍵 | 預設 | 意思 |
+| --- | --- | --- |
+| `flow.on` | `true` | 總開關。`false`：時間與事件都不會自動開始；手動按的照樣執行，正在跑的不受影響 |
+| `flow.maxRuns` | `3` | 同時最多跑幾條流程，其餘排隊 |
+| `flow.missed` | `'ask'` | 芝芝關著時錯過的：`'ask'` 列出來問、`'run'` 每條自動補做最近一次、`'skip'` 直接略過 |
+| `flow.quiet` | `{ on:false, mode:'mute' }` | 安靜時段，時間共用提醒的 `remind.quiet`（`{ on, from, to }`）。`'mute'` 照常執行、通知留到時段結束；`'hold'` 不自動開始，時段結束再補一次 |
+| `flow.caps` | `{ run:null, day:null, month:null }` | 全部流程加起來的虹幣上限，`null`＝不另外限制；和每條自己的 `limits` 取較小的 |
+| `flow.defaults` | `{ executionMode:'approval', limits:{} }` | 新建流程的預設 |
+| `flow.notify` | `{ ok:'none', bad:'system', ask:'system' }` | 跑完、沒成功、等你確認時怎麼說：`'none'`、`'app'`（芝芝裡面）、`'system'`（系統通知） |
+| `flow.keepDays` | `90` | 執行紀錄留幾天，`0`＝一直留著 |
+
+### 自己存的模板 `kind: 'flowtpl'`（`modules/flow/module.mjs` 登錄；分享頁存、模板市場顯示）
+`{ title, desc, icon, tags, flow: 清理過的流程 JSON（toJSON 的格式，已拿掉金鑰與連線）, from: 原本流程的 id }`。讀：`store.all('flowtpl')`；套用：`fromJSON(o.flow).flow` 再 `store.create('flow', …)`；網址 `#/flow/market/<物件 id>`。
+
 ## 3. 引擎介面（`flow/index.mjs` 匯出這些；畫面只從這裡 import）
 ```js
 // model.mjs（純函式，回傳新的流程，不改原本的）

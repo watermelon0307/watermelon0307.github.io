@@ -5,8 +5,8 @@ import { escapeXml } from './chars.mjs';
 export const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14"';
 export const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 export const STEP = 420;                              // 一層縮排（twip）
-const INK = '302C28', SOFT = '6B6055', LINE = 'DDD2BE', PAPER = 'FBF5E6', ACCENT = 'E2A63F';
-export const TONE = { note: ['5F8FB0', 'EDF3F7'], tip: ['6F9150', 'EFF4EA'], warn: ['C98A2B', 'FBF3E3'], idea: ['8D80C6', 'F1EFF9'], quote: ['A48F78', 'F6F1EA'] };
+const INK = '443B32', SOFT = '6A5F54', LINE = 'DBD5C9', PAPER = 'F8F3E9', ACCENT = 'E9AF63';
+export const TONE = { note: ['A3C8DE', 'E8F2F8'], tip: ['B4CB95', 'EDF4E4'], warn: ['E9AF63', 'FFF1D6'], idea: ['B8A7D9', 'F3EFF9'], quote: ['A8988A', 'F1ECE6'] };
 
 const para = (id, name, { based = 'Normal', next, pPr = '', rPr = '', link = '' } = {}) => `<w:style w:type="paragraph"${/^Chizu/.test(id) ? ' w:customStyle="1"' : ''} w:styleId="${id}"><w:name w:val="${name}"/>${based ? `<w:basedOn w:val="${based}"/>` : ''}${next ? `<w:next w:val="${next}"/>` : ''}${link}<w:qFormat/>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}</w:style>`;
 const border = (side, size, space, color) => `<w:${side} w:val="single" w:sz="${size}" w:space="${space}" w:color="${color}"/>`;
@@ -27,16 +27,16 @@ ${para('ListParagraph', 'List Paragraph', { pPr: '<w:spacing w:after="60"/>' })}
 ${para('ChizuToggle', 'Chizu Toggle', { rPr: '<w:b/><w:bCs/>' })}
 ${para('Quote', 'Quote', { pPr: `<w:pBdr>${border('left', 24, 12, ACCENT)}</w:pBdr><w:ind w:left="300"/>`, rPr: `<w:color w:val="${SOFT}"/>` })}
 ${para('ChizuCode', 'Source Code', { pPr: `<w:keepLines/>${box(LINE)}<w:shd w:val="clear" w:color="auto" w:fill="${PAPER}"/><w:spacing w:before="120" w:after="200" w:line="260" w:lineRule="auto"/><w:ind w:left="140" w:right="140"/>`, rPr: `${mono(C)}<w:noProof/>${size(19)}` })}
-${para('ChizuTerminal', 'Chizu Terminal', { based: 'ChizuCode', pPr: `${box('2B2724')}<w:shd w:val="clear" w:color="auto" w:fill="2B2724"/>`, rPr: '<w:color w:val="F3EADC"/>' })}
+${para('ChizuTerminal', 'Chizu Terminal', { based: 'ChizuCode', pPr: `${box('3B332B')}<w:shd w:val="clear" w:color="auto" w:fill="3B332B"/>`, rPr: '<w:color w:val="FFFAF0"/>' })}
 ${para('Caption', 'caption', { next: 'Normal', pPr: '<w:spacing w:before="60" w:after="220"/><w:jc w:val="center"/>', rPr: `<w:color w:val="${SOFT}"/>${size(19)}` })}
 ${para('ChizuRule', 'Chizu Rule', { next: 'Normal', pPr: `<w:pBdr>${border('bottom', 6, 1, LINE)}</w:pBdr><w:spacing w:before="120" w:after="240"/>` })}
 ${para('Footer', 'footer', { pPr: '<w:tabs><w:tab w:val="center" w:pos="4513"/><w:tab w:val="right" w:pos="9026"/></w:tabs><w:spacing w:after="0"/>', rPr: `<w:color w:val="${SOFT}"/>${size(18)}` })}
 ${para('FootnoteText', 'footnote text', { pPr: '<w:spacing w:after="40" w:line="264" w:lineRule="auto"/>', rPr: size(18) })}
 <w:style w:type="character" w:styleId="FootnoteReference"><w:name w:val="footnote reference"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>
-<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:color w:val="8A5A12"/><w:u w:val="single"/></w:rPr></w:style>
+<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:rPr><w:color w:val="72510E"/><w:u w:val="single"/></w:rPr></w:style>
 <w:style w:type="character" w:customStyle="1" w:styleId="ChizuCodeText"><w:name w:val="Verbatim Char"/><w:qFormat/><w:rPr>${mono(C)}<w:noProof/>${size(21)}<w:shd w:val="clear" w:color="auto" w:fill="${PAPER}"/></w:rPr></w:style>
-<w:style w:type="character" w:customStyle="1" w:styleId="ChizuTag"><w:name w:val="Chizu Tag"/><w:rPr><w:color w:val="8A5A12"/></w:rPr></w:style>
-<w:style w:type="character" w:customStyle="1" w:styleId="ChizuDue"><w:name w:val="Chizu Due"/><w:rPr><w:color w:val="8A8078"/>${size(20)}</w:rPr></w:style>
+<w:style w:type="character" w:customStyle="1" w:styleId="ChizuTag"><w:name w:val="Chizu Tag"/><w:rPr><w:color w:val="72510E"/></w:rPr></w:style>
+<w:style w:type="character" w:customStyle="1" w:styleId="ChizuDue"><w:name w:val="Chizu Due"/><w:rPr><w:color w:val="746859"/>${size(20)}</w:rPr></w:style>
 <w:style w:type="character" w:customStyle="1" w:styleId="ChizuKey"><w:name w:val="Chizu Key"/><w:rPr>${mono(C)}<w:noProof/>${size(19)}<w:bdr w:val="single" w:sz="4" w:space="0" w:color="${LINE}"/></w:rPr></w:style>
 <w:style w:type="table" w:customStyle="1" w:styleId="ChizuTable"><w:name w:val="Chizu Table"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0" w:line="276" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => border(s, 4, 0, LINE)).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="70" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblStylePr w:type="firstRow"><w:rPr><w:b/><w:bCs/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="${PAPER}"/></w:tcPr></w:tblStylePr></w:style>
 <w:style w:type="table" w:customStyle="1" w:styleId="ChizuColumns"><w:name w:val="Chizu Columns"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="216" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>

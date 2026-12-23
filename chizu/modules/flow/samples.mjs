@@ -29,4 +29,13 @@ const SAMPLES = [
     { id: 'notify', type: 'notification.send', name: '提醒我複習', dependsOn: ['any:true'], params: { title: '今天有 {{cards.count}} 張卡片要複習', body: '十分鐘就好，做到哪算到哪。', channel: 'app', open: '#/cards' } }
   ] }
 ];
-export const addFlowSamples = ({ create }) => { for (const f of SAMPLES) create('flow', { ...structuredClone(f), enabled: false }); };
+// 上面省略沒寫的欄位在這裡補齊，存進去的就是完整的步驟
+const full = (s) => ({ ...structuredClone(s), enabled: false, nodes: s.nodes.map((n) => ({ params: {}, dependsOn: [], parent: null, off: false, ...structuredClone(n) })) });
+export const addFlowSamples = ({ create }) => { for (const f of SAMPLES) create('flow', full(f)); };
+// 給模板工廠：同樣這五條，可以先改時間再放進來。放進來一樣是停用的
+const clockOf = (t) => { const m = /(\d{1,2})[:：](\d{2})/.exec(t || ''); return m && +m[1] < 24 && +m[2] < 60 ? [+m[1], +m[2]] : null; };
+export const flowTemplates = SAMPLES.map((s, i) => {
+  const cron = s.trigger.cron?.split(' '), time = cron && `${cron[1].padStart(2, '0')}:${cron[0].padStart(2, '0')}`;
+  return { id: 'flow.sample' + (i + 1), title: s.title, desc: s.desc, icon: s.icon, kind: 'flow', group: '自動化', vars: time ? [{ id: 'time', label: '每天幾點', type: 'text', default: time }] : [],
+    make: (v = {}) => { const at = time && clockOf(v.time), f = full(s); if (at) f.trigger.cron = `${at[1]} ${at[0]} * * *`; return f; } };
+});

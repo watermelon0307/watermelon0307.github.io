@@ -61,7 +61,7 @@ export default function PersonaPage({ route, base = '#/agents' }) {
     <div class="ag-facts">${fact('scope', 'library', '看得到', scopeText(p), html`<${ScopeEdit} p=${p} save=${save} />`)}${fact('tools', 'wrench', '能做到', toolsText(p), html`<${ToolsEdit} p=${p} save=${save} />`)}${fact('skills', 'graduation-cap', '會的技能', skillsText(p), html`<${SkillsEdit} p=${p} base=${base} />`)}${fact('model', 'brain', '用的模型', modelText(p), html`<${ModelEdit} p=${p} save=${save} base=${base} />`)}</div>
     <section class="ag-sec"><h2>可以這樣跟他說</h2><${Lines} label="範例句子" value=${p.tips || []} onChange=${(tips) => save({ tips }, 'tips')} placeholder="例如：把這份會議紀錄變成待辦" /></section></div>`;
   const chat = html`<${TryOut} key=${id} p=${p} tips=${(p.tips || []).filter((t) => t.trim())} base=${base} />`;
-  return html`<${Frame} base=${base} title=${p.title} wide class="ag-per" more=${more} actions=${html`<${Btn} kind="primary" icon="message-circle" onClick=${() => talkTo(id)}>${pane.size === 'narrow' ? '聊聊' : '跟他說'}</${Btn}>`}
+  return html`<${Frame} base=${base} title="助手" wide class="ag-per" more=${more} actions=${html`<${Btn} kind="primary" icon="message-circle" onClick=${() => talkTo(id)}>${pane.size === 'narrow' ? '聊聊' : '跟他說'}</${Btn}>`}
     tabs=${!wide && html`<${Seg} block value=${tab} onChange=${setTab} label="助手" options=${[{ v: 'about', label: '認識他' }, { v: 'try', label: '試聊' }]} />`}>
     <div class=${cx('ag-per-g', pane.size)}>${wide ? html`${about}${chat}` : tab === 'about' ? about : chat}</div></${Frame}>`;
 }

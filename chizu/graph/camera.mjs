@@ -4,10 +4,11 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const GLIDE = 300;               // 慣性衰減的時間常數（毫秒）
+const KEEP = 72;                 // 平移、滑行之後，內容至少留這麼多像素在畫面裡
 
 export class Camera {
   constructor({ min = 0.02, max = 4 } = {}) {
-    Object.assign(this, { x: 0, y: 0, z: 1, w: 1, h: 1, min, max, anim: null, glide: null });
+    Object.assign(this, { x: 0, y: 0, z: 1, w: 1, h: 1, min, max, anim: null, glide: null, limits: null });
     this.inset = { top: 0, right: 0, bottom: 0, left: 0 };        // 工具列擋住的邊，置中時要避開
   }
   get view() { return { x: this.x, y: this.y, z: this.z }; }
@@ -24,13 +25,20 @@ export class Camera {
   // 看得到的世界範圍；pad 是畫面像素
   visible(pad = 0) { const a = this.toWorld(-pad, -pad), b = this.toWorld(this.w + pad, this.h + pad); return { x0: a.x, y0: a.y, x1: b.x, y1: b.y }; }
 
-  pan(dx, dy) { this.anim = null; this.x -= dx / this.z; this.y -= dy / this.z; }
+  pan(dx, dy) { this.anim = null; this.x -= dx / this.z; this.y -= dy / this.z; this.keep(); }
+  // 用力一滑不會滑到什麼都沒有的地方，找不到路回來。limits() 回傳內容的世界範圍，沒給就不限制
+  keep() {
+    const b = this.limits?.(); if (!b) return false; const { x, y, z } = this, { top, right, bottom, left } = this.inset, m = Math.min(KEEP, this.w / 3, this.h / 3);
+    this.x = clamp(x, b.x - (this.w / 2 - right - m) / z, b.x + b.w + (this.w / 2 - left - m) / z); this.y = clamp(y, b.y - (this.h / 2 - bottom - m) / z, b.y + b.h + (this.h / 2 - top - m) / z);
+    return this.x !== x || this.y !== y;
+  }
   // 縮放時游標（或兩指中間）底下的東西要黏在原地
   zoomAt(sx, sy, z) {
     const p = this.toWorld(sx, sy);
     this.anim = null; this.z = this.fence(z);
     this.x = p.x - (sx - this.w / 2) / this.z;
     this.y = p.y - (sy - this.h / 2) / this.z;
+    this.keep();
   }
 
   // 讓整個框剛好放進（扣掉工具列後的）畫面。回傳鏡頭位置，不直接移動
@@ -91,7 +99,7 @@ export class Camera {
     // 位移用積分算：掉格時滑行的距離也一樣
     this.x -= (g.vx * GLIDE * (1 - k)) / this.z; this.y -= (g.vy * GLIDE * (1 - k)) / this.z;
     g.vx *= k; g.vy *= k; g.t = now;
-    if (Math.hypot(g.vx, g.vy) < 0.02) this.glide = null;
+    if (this.keep() || Math.hypot(g.vx, g.vy) < 0.02) this.glide = null;
   }
 }
 export { clamp, lerp, easeOut };

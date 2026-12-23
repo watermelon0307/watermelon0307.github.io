@@ -33,7 +33,7 @@ function ml(n, o) {
     case 'row': return rowMl(n.list, o);
     case 'sym': return symbol(n, o);
     case 'op': return n.e ? `<mrow>${ml(n.e, { ...o, font: 'rm' })}</mrow>` : `<mi${[...n.name].length === 1 ? ' mathvariant="normal"' : ''}>${escapeText(n.name)}</mi>`;
-    case 'text': return `<mtext${n.bad ? ' style="color:#c0394f"' : n.font === 'bf' ? ' style="font-weight:bold"' : n.font === 'it' ? ' style="font-style:italic"' : n.font === 'tt' ? ' style="font-family:monospace"' : ''}>${escapeText(n.text).replace(/^ | $/g, '\u00A0')}</mtext>`;
+    case 'text': return `<mtext${n.bad ? ' style="color:#b0413a"' : n.font === 'bf' ? ' style="font-weight:bold"' : n.font === 'it' ? ' style="font-style:italic"' : n.font === 'tt' ? ' style="font-family:monospace"' : ''}>${escapeText(n.text).replace(/^ | $/g, '\u00A0')}</mtext>`;
     case 'space': return `<mspace width="${em(n.w)}"></mspace>`;
     case 'frac': { const f = `<mfrac${n.bar ? '' : ' linethickness="0"'}>${wrap(n.a, small)}${wrap(n.b, small)}</mfrac>`; return n.size === 'd' ? `<mstyle displaystyle="true" scriptlevel="0">${f}</mstyle>` : n.size === 't' ? `<mstyle displaystyle="false" scriptlevel="1">${f}</mstyle>` : f; }
     case 'sqrt': return n.deg ? `<mroot>${wrap(n.e, o)}${wrap(n.deg, small)}</mroot>` : `<msqrt>${ml(n.e, o)}</msqrt>`;

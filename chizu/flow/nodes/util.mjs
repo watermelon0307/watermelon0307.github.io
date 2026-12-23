@@ -119,6 +119,16 @@ export function richText(v, rich = true) {
   return v.map((x) => (x && typeof x === 'object' ? [`## ${x.title || x.name || '未命名'}`, x.text || ''].filter(Boolean).join('\n') : toText(x))).join('\n\n');
 }
 
+// 迴圈裡的「這一筆」不一定已經放進 scope，要再查一次變數時得自己補上
+export const scopeOf = (ctx) => (ctx.item === undefined || ctx.item === null ? ctx.scope || {} : { ...ctx.scope, item: ctx.item, index: ctx.index });
+
+/** 清單欄位沒填時，拿前一步的第一份清單來用 */
+export function materialList(ctx, id) {
+  const own = asList(ctx.params[id]); if (own.length) return own;
+  for (const dep of ctx.node?.dependsOn || []) { const out = outputOf(ctx, parseDep(dep).id); if (Array.isArray(out)) return out; const hit = out && typeof out === 'object' && Object.values(out).find((v) => Array.isArray(v) && v.length); if (hit) return hit; }
+  return [];
+}
+
 // ---------- 可以撤銷的寫入 ----------
 // 復原紀錄只在記憶體裡，重新整理就沒了；流程可能隔天才要撤銷，所以把「改之前的樣子」另外留一份。
 const LOG = 'flow.undo', KEEP = 400, DAYS = 45, ROOM = 6e6;
@@ -174,4 +184,8 @@ export function upsert(ctx, kind, data, { key, i } = {}) {
   if (old.flowRef.v !== old.version) return { object: old, reused: true, kept: true };                     // 你改過了，不蓋掉
   return { object: store.update(old.id, { ...data, ...stamp(ctx, key, old.version + 1, i) }), reused: true };
 }
+// 寄出、送出的東西收不回來，也沒有物件可以對照，所以另外記一份「今天送過什麼」
+const SENT = 'flow.sent';
+export async function sentBefore(key) { return key ? ((await db.kvGet(SENT)) || []).find((e) => e.key === key) || null : null; }
+export const markSent = (key, info = {}) => (!key ? Promise.resolve() : (line = line.catch(() => {}).then(async () => { const old = addDays(today(), -7); await db.kvSet(SENT, [...((await db.kvGet(SENT)) || []).filter((e) => e.at.slice(0, 10) >= old && e.key !== key), { ...info, key, at: nowISO() }].slice(-500)); })));
 export { ExprError };

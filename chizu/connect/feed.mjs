@@ -46,7 +46,7 @@ function fromJson(j, url) {
   if (!Array.isArray(j.items)) throw notFeed();
   return { title: j.title || '', link: j.home_page_url || '', desc: j.description || '', items: j.items.map((e) => itemOf({ id: String(e.id ?? ''), title: e.title, link: e.url || e.external_url, at: dateOf(e.date_published || e.date_modified), author: e.authors?.[0]?.name || e.author?.name, body: e.content_html || e.content_text, brief: e.summary, image: e.image || e.banner_image, tags: e.tags || [], media: e.attachments?.[0]?.url || '' }, url)) };
 }
-const notFeed = (found = []) => fail('format', '這個網址不是訂閱', { steps: found.length ? found.map((f) => `這一頁有訂閱可以用：${f}`) : ['到那個網站找「RSS」或「訂閱」的連結，把那個網址貼上來', '很多部落格的訂閱是網址後面加 /feed 或 /rss.xml'] });
+const notFeed = (found = []) => fail('format', '這個網址不是訂閱', { found, steps: found.length ? found.map((f) => `這一頁有訂閱可以用：${f}`) : ['到那個網站找「RSS」或「訂閱」的連結，把那個網址貼上來', '很多部落格的訂閱是網址後面加 /feed 或 /rss.xml'] });
 
 /** 解析一份訂閱 → { title, link, desc, items:[{ id, title, link, at, author, summary, html, image, tags, media }] } */
 export function parseFeed(text, url = '') {
@@ -61,6 +61,8 @@ export function parseFeed(text, url = '') {
 export function findFeeds(html, base) {
   return [...String(html).matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]).filter((t) => /type\s*=\s*["']?application\/(rss|atom|feed)\+(xml|json)/i.test(t)).map((t) => absolute(decodeEntities(/href\s*=\s*["']?([^"'\s>]+)/i.exec(t)?.[1] || ''), base)).filter(Boolean);
 }
+// OPML（其他閱讀器匯出的訂閱清單）→ [{ title, url }]
+export const feedsIn = (opml) => { const out = []; const go = (n) => { for (const c of n?.children || []) if (c.tag) { const a = c.attrs || {}, url = a.xmlUrl || a.xmlurl || a.XMLURL; if (url) out.push({ title: a.title || a.text || '', url: url.trim() }); go(c); } }; go(parseXml(String(opml))); return out; };
 // 舊網站的訂閱可能是 Big5 或 GBK：照標頭或檔案開頭寫的編碼解
 export function decodeFeed(bytes, type = '') {
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 200)), name = /charset=["']?([\w-]+)/i.exec(type)?.[1] || /encoding=["']([\w-]+)["']/i.exec(head)?.[1] || 'utf-8';

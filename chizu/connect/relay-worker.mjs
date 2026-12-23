@@ -18,11 +18,16 @@ export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: open(req.headers.get('Access-Control-Request-Headers')) });
     if (!env.KEY || req.headers.get('X-Relay-Key') !== env.KEY) return no(403, '轉接的通關密語不對');
-    let to; try { to = new URL(new URL(req.url).searchParams.get('to')); } catch { return no(400, '沒有寫要轉到哪裡'); }
-    if (to.protocol !== 'https:' || !HOSTS.includes(to.hostname)) return no(403, '轉接沒有放行這個主機：' + to.hostname);
-    const headers = new Headers(req.headers);
+    let to, res; try { to = new URL(new URL(req.url).searchParams.get('to')); } catch { return no(400, '沒有寫要轉到哪裡'); }
+    const headers = new Headers(req.headers), read = ['GET', 'HEAD'].includes(req.method);
     DROP.forEach((k) => headers.delete(k));
-    const res = await fetch(to, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : req.body, redirect: 'follow' });
+    // 對方要轉去別的網址時也要在清單裡，不然帶著的金鑰會跟著送出去
+    for (let hop = 0; hop < 5; hop++) {
+      if (to.protocol !== 'https:' || !HOSTS.includes(to.hostname)) return no(403, '轉接沒有放行這個主機：' + to.hostname);
+      res = await fetch(to, { method: req.method, headers, body: read ? undefined : req.body, redirect: 'manual' });
+      const next = [301, 302, 303, 307, 308].includes(res.status) && read && res.headers.get('Location'); if (!next) break;
+      to = new URL(next, to);
+    }
     const out = new Headers(res.headers);
     for (const [k, v] of Object.entries(open())) out.set(k, v);
     return new Response(res.body, { status: res.status, headers: out });

@@ -19,7 +19,7 @@
 .gx ul, .mm ul { list-style: none; margin: 0; padding: 0; } .gx p, .mm p, .gx h4, .mm h4 { margin: 0; }
 .gx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .gx-sp { flex: 1 1 0; min-width: 0; }
-.gx-ic { width: var(--gi, 19px); height: var(--gi, 19px); fill: currentColor; flex: none; display: block; } .gx-ic.is-emoji { width: auto; height: auto; font-size: var(--gi, 19px); line-height: 1; }
+.gx-ic { width: var(--gi, 19px); height: var(--gi, 19px); flex: none; display: block; } .gx-ic.is-emoji { width: auto; height: auto; font-size: var(--gi, 19px); line-height: 1; }
 
 /* 圖示鈕、關閉、文字鈕、主要按鈕 */
 .gx .gx-btn, .mm .gx-btn { display: grid; place-items: center; width: var(--bh); height: var(--bh); flex: none; border-radius: var(--g-rb); color: var(--g-ink2); background: var(--g-raised); border: 1px solid var(--g-line2); box-shadow: var(--g-sh2); transition: color var(--g-fast), background-color var(--g-fast); }

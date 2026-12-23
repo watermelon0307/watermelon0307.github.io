@@ -5,11 +5,14 @@
 //   stopped 使用者停止　setup 還沒設定好　denied 你沒有允許　unsupported 這個瀏覽器做不到　format 回來的東西看不懂　missing 連線不見了　tool 對方的工具回報失敗
 import { secrets } from '../core/secrets.mjs';
 
+// 句子裡會放進服務的名稱，可能是中文也可能是英文：兩邊都是中文時，中間不留空格
+export const snug = (s) => String(s ?? '').replace(/([\u3000-\u9fff\uff00-\uffef]) (?=[\u3000-\u9fff\uff00-\uffef])/g, '$1');
+
 export class ConnectError extends Error {
-  constructor(message, { code = 'server', status = 0, steps = [], retryAfter = null, detail = '', copy = null } = {}) {
-    super(message);
+  constructor(message, { code = 'server', status = 0, steps = [], retryAfter = null, detail = '', copy = null, found = null, open = '' } = {}) {
+    super(snug(message));
     this.name = 'ConnectError';
-    Object.assign(this, { code, status, steps, retryAfter, detail: secrets.redact(detail), copy });
+    Object.assign(this, { code, status, steps: steps.map(snug), retryAfter, detail: secrets.redact(detail), copy, found, open });   // open：要去哪一頁設定才會好
   }
 }
 export const fail = (code, message, more = {}) => new ConnectError(message, { code, ...more });

@@ -41,7 +41,7 @@ export function MindMap(props) {
   useLayoutEffect(() => {
     const refresh = () => setUi((u) => ({ ...u, turn: u.turn + 1 })), ed = new MindEditor(read(value), {
       onChange: (tree) => { if (gone.current) { queueMicrotask(() => emit(tree)); return; } stage.current?.refresh(); emit(tree); refresh(); },   // 元件被拿掉時存的最後一次：等外面那一輪重繪結束再通知
-      onSelect: (select) => { patch({ select }); stage.current?.wake(); }
+      onView: () => { stage.current?.refresh(); refresh(); }, onSelect: (select) => { patch({ select }); stage.current?.wake(); }
     }, { readOnly });
     const s = stage.current = new MindStage(root.current, canvas.current, input.current, ed, {
       edit: (editing) => patch({ editing, ...(editing && s.touch ? { panel: null } : null) }), menu: (p, on) => { const r = root.current.getBoundingClientRect(); patch({ panel: on ? 'more' : 'blank', at: p.touch ? null : { x: p.clientX - r.left, y: p.clientY - r.top } }); },
@@ -70,7 +70,7 @@ export function MindMap(props) {
   const grow = (make) => { s.commit(true); const next = make(); if (s.touch) close(); if (next) s.edit(next, { fresh: true }); };
   const act = {
     child: () => grow(() => ed().child()), sibling: (where) => grow(() => ed().sibling(where)), edit: () => { if (s.touch) close(); s.edit(ed().select); },
-    remove: () => { ed().remove(); patch({ panel: null, at: null }); s.reveal(ed().select); back(); }, step: (fn) => { s.commit(); if (fn(ed()) !== false) s.reveal(ed().select); }, fold: () => { ed().fold(); close(); }, done: () => { ed().toggleDone(); close(); },
+    remove: () => { ed().remove(); patch({ panel: null, at: null }); stage.current.reveal(ed().select); back(); }, step: (fn) => { s.commit(); if (fn(ed()) !== false) s.reveal(ed().select); }, fold: () => { s.fold(); close(); }, done: () => { ed().toggleDone(); close(); },
     undo: () => { s.commit(); if (ed().undo()) s.reveal(ed().select); }, redo: () => { s.commit(); if (ed().redo()) s.reveal(ed().select); },
     copy: async () => { const t = ed().copy(); close(); try { await navigator.clipboard.writeText(t); say('複製好了，貼到哪裡都是大綱'); } catch { say(`瀏覽器不讓網頁寫剪貼簿，請按 ${MOD}C`); } },
     paste: async () => { close(); try { const t = await navigator.clipboard.readText(); const hit = ed().paste(t); if (hit) s.reveal(hit); else say('剪貼簿裡沒有文字'); } catch { say(`瀏覽器不讓網頁讀剪貼簿，請按 ${MOD}V`); } }
@@ -84,7 +84,7 @@ export function MindMap(props) {
     } catch (e) { say(e?.message || '存不起來，請再試一次'); return false; }
   }
   const down = (e) => keys(e, s, act, root.current, ui.panel, close);
-  const clip = (e) => { if (s.editing || !ui.select || !idle(e, s, root.current)) return; if (e.type === 'paste') { const t = e.clipboardData?.getData('text/plain'); e.preventDefault(); const hit = t && ed().paste(t); if (hit) s.reveal(hit); return; } if (e.type === 'cut' && readOnly) return; e.preventDefault(); if (!e.clipboardData || e.type.startsWith('before')) return; e.clipboardData.setData('text/plain', ed().copy()); if (e.type === 'cut') act.remove(); };
+  const clip = (e) => { const s = stage.current; if (!s || s.editing || !s.editor.select || !idle(e, s, root.current)) return; if (e.type === 'paste') { const t = e.clipboardData?.getData('text/plain'); e.preventDefault(); const hit = t && ed().paste(t); if (hit) s.reveal(hit); return; } if (e.type === 'cut' && readOnly) return; e.preventDefault(); if (!e.clipboardData || e.type.startsWith('before')) return; e.clipboardData.setData('text/plain', ed().copy()); if (e.type === 'cut') act.remove(); };
   useEffect(() => { const el = root.current, all = ['copy', 'cut', 'paste', 'beforecopy', 'beforecut']; all.forEach((t) => el.addEventListener(t, clip)); return () => all.forEach((t) => el.removeEventListener(t, clip)); });
 
   const bar = options.tools !== false && (!options.embed || node || ui.panel || ui.outline), blank = s && !s.editor.tree.children.length, at = node && find(s.editor.tree, node.id), kids = node?.children?.length || 0, isRoot = !!node && s.editor.isRoot;
@@ -146,7 +146,7 @@ function keys(e, s, act, root, panel, close) {
   if (dir) { done(); if (e.altKey && ed.select && !ed.readOnly) { nudge(s, act, dir); return; } const to = s.neighbour(...dir); if (to) { ed.pick(to); s.reveal(to); if (!s.touch) s.ready_(); } return; }
   if (e.key === 'Home') { done(); ed.pick(ed.tree.id); s.reveal(ed.tree.id); return; }
   if (!ed.select || e.altKey) { if (e.key === 'Enter') { done(); ed.pick(ed.tree.id); s.reveal(ed.tree.id); if (!s.touch) s.ready_(); } return; }
-  if (e.key === ' ') { done(); if (!ed.isRoot) ed.fold(); return; }
+  if (e.key === ' ') { done(); if (!ed.isRoot) s.fold(); return; }
   if (ed.readOnly) { if (e.key === 'Enter' && ed.node.link) { done(); s.on.link(); } return; }
   if (e.key === 'Tab') { done(); if (e.shiftKey) act.step((x) => x.outdent()); else act.child(); }
   else if (e.key === 'Enter') { done(); act.sibling(e.shiftKey ? 'before' : 'after'); } else if (e.key === 'F2') { done(); act.edit(); } else if (e.key === 'Delete' || e.key === 'Backspace') { done(); act.remove(); }

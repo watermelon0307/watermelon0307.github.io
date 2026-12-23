@@ -40,7 +40,7 @@ function printStyle(title, { paper, landscape, margin, header = false, footer = 
   // 有頁首頁尾時，留白至少要放得下一行小字
   if (head) m[0] = Math.max(m[0], 14);
   if (foot) m[2] = Math.max(m[2], 14);
-  const boxes = (side, list) => (list ? Object.entries(list).map(([where, text]) => `@${side}-${where}{content:${content(text, title)};font:8.5pt/1.3 ${FONT};color:#6b6055;white-space:pre}`).join('') : '');
+  const boxes = (side, list) => (list ? Object.entries(list).map(([where, text]) => `@${side}-${where}{content:${content(text, title)};font:8.5pt/1.3 ${FONT};color:#6a5f54;white-space:pre}`).join('') : '');
   return `@page{size:${landscape ? `${h}mm ${w}mm` : `${w}mm ${h}mm`};margin:${m.map((x) => x + 'mm').join(' ')};${boxes('top', head)}${boxes('bottom', foot)}}`
     + (head && !firstHeader ? `@page:first{${Object.keys(head).map((k) => `@top-${k}{content:none}`).join('')}}` : '')
     + `:root{color-scheme:light}html,body{background:#fff}`
@@ -69,7 +69,7 @@ const shorten = (s) => { const all = [...s]; return all.length > 40 ? all.slice(
 // ── 舊瀏覽器：@page 裡不能放頁首頁尾，改用每頁會重複的表頭表尾 ──
 
 const REPEAT_STYLE = '.print-frame{display:none}@media print{table.print-frame{display:table;width:100%;border-collapse:collapse;table-layout:fixed;margin:0;font:inherit}.print-frame>*>tr{break-inside:auto}.print-frame>*>tr>td{border:0;padding:0;background:none}.print-frame>thead{display:table-header-group}.print-frame>tfoot{display:table-footer-group}'
-  + `.print-bar{display:flex;gap:1em;font:8.5pt/1.3 ${FONT};color:#6b6055}.print-bar>span{flex:1;overflow:hidden;white-space:nowrap}.print-bar>:nth-child(2){text-align:center}.print-bar>:nth-child(3){text-align:right}thead .print-bar{padding-bottom:5mm}tfoot .print-bar{padding-top:4mm}}`;
+  + `.print-bar{display:flex;gap:1em;font:8.5pt/1.3 ${FONT};color:#6a5f54}.print-bar>span{flex:1;overflow:hidden;white-space:nowrap}.print-bar>:nth-child(2){text-align:center}.print-bar>:nth-child(3){text-align:right}thead .print-bar{padding-bottom:5mm}tfoot .print-bar{padding-top:4mm}}`;
 export function hasMarginBoxes() {
   try { const sheet = new CSSStyleSheet(); sheet.replaceSync('@page{@top-left{content:"x"}}'); return (sheet.cssRules[0]?.cssRules?.length || 0) > 0; } catch { return false; }
 }

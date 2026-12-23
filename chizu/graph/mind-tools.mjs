@@ -60,8 +60,17 @@ export function StructurePanel({ options, onChange, onClose }) {
   <//>`;
 }
 const DEMO = { id: 'r', text: '主題', children: [{ id: 'a', text: '想法', children: [{ id: 'a1', text: '細節', children: [] }, { id: 'a2', text: '細節', children: [] }] }, { id: 'b', text: '想法', children: [] }] };
+// 縮圖裡的字小到看不清楚，畫成一條線就好；手寫造型畫成波浪
+class BarPen extends SvgPen {
+  constructor(look) { super(); this.wavy = look === 'hand'; }
+  text(s, x, y) {
+    const size = +/([\d.]+)px/.exec(this.font)[1], w = [...s].length * size * 0.96, n = Math.round(w / size) * 2, step = w / n, color = this.strokeStyle;
+    this.beginPath(); this.moveTo(x, y); if (this.wavy) for (let i = 0; i < n; i++) this.quadraticCurveTo(x + step * (i + 0.5), y + (i % 2 ? 1 : -1) * size * 0.36, x + step * (i + 1), y); else this.lineTo(x + w, y);
+    Object.assign(this, { strokeStyle: this.fillStyle, lineWidth: size * (this.wavy ? 0.14 : 0.24), lineCap: 'round' }); this.stroke(); this.strokeStyle = color;
+  }
+}
 function LookArt({ look, theme }) {
-  const svg = useMemo(() => { const map = buildMap(DEMO, { structure: 'right', look, spacing: 0.7 }, theme, newMemo()), s = still(map, theme), pen = new SvgPen(); s.draw(pen); return pen.toString({ w: s.w, h: s.h }).replace(/ width="[\d.]+" height="[\d.]+" role="img"/, ' aria-hidden="true"'); }, [look, theme]);
+  const svg = useMemo(() => { const map = buildMap(DEMO, { structure: 'right', look, spacing: 0.7 }, theme, newMemo()), s = still(map, theme), pen = new BarPen(look); s.draw(pen); return pen.toString({ w: s.w, h: s.h }).replace(/ width="[\d.]+" height="[\d.]+" role="img"/, ' aria-hidden="true"'); }, [look, theme]);
   return html`<i class="mm-lk" dangerouslySetInnerHTML=${{ __html: svg }}></i>`;
 }
 export function LookPanel({ options, theme, onChange, onClose }) {

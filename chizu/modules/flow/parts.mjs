@@ -1,11 +1,11 @@
 // 工作室各頁共用：流程圖示、狀態、時間的寫法、開關與執行（先檢查、先問權限）、流程的選單。
-import { html, useState, useEffect } from '../../core/lib.mjs';
+import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { go } from '../../core/router.mjs';
 import { today, dateOf, timeOf, fmtRelDay, toDate, WEEK } from '../../core/time.mjs';
 import { Btn, Icon, Tile, dialog, confirm, prompt, toast, menu, cx, download, copyText } from '../../core/ui.mjs';
-import { stateInfo, MODES, validate, neededPermissions, permOf, triggerType, describeTrigger, nextRuns, runFlow, setEnabled, listRuns, runsSig, toJSON, bumpVersion } from '../../flow/index.mjs';
+import { stateInfo, MODES, validate, neededPermissions, permOf, triggerType, describeTrigger, nextRuns, runFlow, setEnabled, listRuns, runsSig, toJSON, bumpVersion, normalize } from '../../flow/index.mjs';
 import { permInfo } from '../../flow/nodes/perms.mjs';
 import { start } from './live.mjs';
 
@@ -22,6 +22,9 @@ export const modeInfo = (id) => MODES.find((m) => m.id === id) || MODES[1];
 export const flows = () => store.all('flow', { archived: false });
 export const flowOf = (run) => store.peek(run.flowId) || run.flow || { title: run.name, trigger: run.trigger, nodes: [] };
 
+// 舊紀錄、別人給的檔案不一定每個欄位都有；要排順序、畫圖之前先補齊
+const filled = new WeakMap();
+export function whole(flow) { if (!flow || filled.has(flow)) return filled.get(flow) || flow; const f = normalize(flow); filled.set(flow, f); return f; }
 // 狀態：圖示加文字，不只靠顏色
 export const State = ({ s, label, class: c }) => { const i = stateInfo(s); return html`<span class=${cx('fs-st t-' + i.tone, 's-' + i.id, c)}><${Icon} n=${i.icon} />${label ?? i.name}</span>`; };
 
@@ -59,7 +62,8 @@ export function nextText(flow) {
 
 // ---------- 開關與執行 ----------
 // 還沒允許的權限：一次列出是哪幾步要用、會做到什麼程度
-export function missingPerms(flow) {
+export function missingPerms(raw) {
+  const flow = whole(raw);
   return neededPermissions(flow).filter((p) => !(flow.granted || []).includes(p)).map((id) => ({ ...permInfo(id), steps: flow.nodes.filter((n) => !n.off && permOf(n).includes(id)).map((n) => n.name) }));
 }
 const RISK = { read: 0, create: 1, update: 2, share: 3, external: 3, delete: 4 };
@@ -70,13 +74,14 @@ export async function askPerms(flow, ok = '允許') {
   const list = missingPerms(flow); if (!list.length) return true;
   const yes = await dialog(({ close }) => html`<${PermAsk} flow=${flow} list=${list} close=${close} ok=${ok} />`, { title: '需要你的允許', icon: 'shield-check' }).done;
   if (!yes) return false;
-  store.update(flow.id, { granted: [...new Set([...(flow.granted || []), ...list.map((p) => p.id)])], permissions: neededPermissions(flow) }, { label: `允許「${flow.title}」的權限` });
+  store.update(flow.id, { granted: [...new Set([...(flow.granted || []), ...list.map((p) => p.id)])], permissions: neededPermissions(whole(flow)) }, { label: `允許「${flow.title}」的權限` });
   return true;
 }
-const oops = (e, action) => toast(e.message || String(e), { tone: 'bad', action });
+// 程式自己的錯誤是英文，也幫不上忙：記到主控台，畫面說人話
+const oops = (e, action) => { const inner = e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError; if (inner) console.error(e); toast(inner ? '出了點問題，沒有開始執行。重新整理頁面再試一次，還是不行就到編輯器看看這條流程。' : e.message || String(e), { tone: 'bad', action }); };
 // 有設定沒填完就不能跑：說出第一個問題，並帶去修
-function firstError(flow, pane) {
-  const bad = validate(flow).find((x) => x.level === 'error'); if (!bad) return false;
+function firstError(raw, pane) {
+  const flow = whole(raw), bad = validate(flow).find((x) => x.level === 'error'); if (!bad) return false;
   const where = flow.nodes.find((n) => n.id === bad.node)?.name;
   oops({ message: `${where ? `「${where}」` : ''}${bad.text}` }, { label: '去設定', run: () => pane.go(`#/flow/edit/${flow.id}${bad.node ? '?node=' + bad.node : ''}`) });
   return true;
@@ -107,7 +112,7 @@ export async function launch(flow, pane, { mode = 'live', open = true, data } = 
 export const fileName = (flow) => `${(flow.title || '自動化').replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 60) || '自動化'}.flow.json`;
 export const saveFile = (flow) => download(JSON.stringify(toJSON(flow), null, 2), fileName(flow), 'application/json');
 export function copyFlow(flow) {
-  const { id, createdAt, updatedAt, lastRun, sample, pinned, ...rest } = structuredClone(flow);
+  const { id, createdAt, updatedAt, lastRun, sample, pinned, rev, ...rest } = structuredClone(flow);
   return store.create('flow', { ...rest, title: `${flow.title}（副本）`, enabled: false, granted: [], version: '1.0.0', lastRun: null }, { label: `複製「${flow.title}」` });
 }
 export async function dropFlows(list) {
@@ -119,8 +124,14 @@ export async function dropFlows(list) {
   return true;
 }
 export const quickIds = () => settings.get('flow.quick.list', null);
+/** 快捷面板放哪幾顆：自己排過就照自己的；沒排過先放手動的，再照建立的順序。位置要固定，不能按一下就換位子 */
+export function quickFlows() {
+  const all = flows(), ids = quickIds(), hand = (f) => +(f.trigger?.type === 'manual' || f.executionMode === 'manual');
+  if (ids) return ids.map((id) => all.find((f) => f.id === id)).filter(Boolean);
+  return all.slice().sort((a, b) => hand(b) - hand(a) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id).localeCompare(String(b.id))).slice(0, 6);
+}
 export function setQuick(id, on) {
-  const cur = settings.peek('flow.quick.list', null) || []; settings.set('flow.quick.list', on ? [...new Set([...cur, id])] : cur.filter((x) => x !== id));
+  const cur = settings.peek('flow.quick.list', null) || quickFlows().map((f) => f.id); settings.set('flow.quick.list', on ? [...new Set([...cur, id])] : cur.filter((x) => x !== id));
   toast(on ? '已放進快捷面板' : '已從快捷面板拿掉', on ? { action: { label: '看看', run: () => go('#/flow/quick') } } : {});
 }
 export const flowMenu = (flow, pane) => [
@@ -131,7 +142,7 @@ export const flowMenu = (flow, pane) => [
   { label: '版本歷史', icon: 'git-branch', run: () => pane.go('#/flow/versions/' + flow.id) },
   { label: '分享', icon: 'share-2', run: () => pane.go('#/flow/share/' + flow.id) }, '-',
   { label: '改名', icon: 'pencil', run: async () => { const n = await prompt({ title: '改名', value: flow.title }); if (n?.trim()) store.update(flow.id, { title: n.trim() }, { label: '改名' }); } },
-  (settings.peek('flow.quick.list', null) || []).includes(flow.id) ? { label: '從快捷面板拿掉', icon: 'pin', run: () => setQuick(flow.id, false) } : { label: '放進快捷面板', icon: 'pin', run: () => setQuick(flow.id, true) },
+  quickFlows().some((f) => f.id === flow.id) ? { label: '從快捷面板拿掉', icon: 'pin', run: () => setQuick(flow.id, false) } : { label: '放進快捷面板', icon: 'pin', run: () => setQuick(flow.id, true) },
   { label: '複製一份', icon: 'copy', run: () => { const n = copyFlow(flow); toast(`已複製成「${n.title}」，先停用著`, { undo: true }); } },
   { label: '刪除', icon: 'trash-2', danger: true, run: () => dropFlows([flow]) }
 ];
@@ -144,6 +155,12 @@ export function useRuns(query, deps = []) {
   const n = runsSig.value, [s, set] = useState({ list: null, error: null });
   useEffect(() => { let live = true; Promise.resolve().then(() => listRuns(query)).then((list) => live && set({ list, error: null }), (error) => live && set((o) => ({ ...o, error }))); return () => { live = false; }; }, [n, ...deps]);
   return [s.list, s.error];
+}
+// 執行中每一步都會存一次紀錄；要重算整頁的地方用這個，最多每 0.8 秒動一次
+export function useSoon(ms = 800) {
+  const n = runsSig.value, [v, set] = useState(n), at = useRef(0);
+  useEffect(() => { if (n === v) return; const wait = Math.max(0, ms - (Date.now() - at.current)), t = setTimeout(() => { at.current = Date.now(); set(runsSig.peek()); }, wait); return () => clearTimeout(t); }, [n, v]);
+  return v;
 }
 export const useLater = (fn, deps) => { const [v, set] = useState(null); useEffect(() => { let live = true; Promise.resolve().then(fn).then((x) => live && set(x), (e) => { console.warn(e); }); return () => { live = false; }; }, deps); return v; };
 export const nextVersion = (flow) => bumpVersion(flow.version, 'patch');

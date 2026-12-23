@@ -34,10 +34,10 @@ function byName(text, verb, score = 0.94) {
 const when = (iso) => `${fmtRelDay(iso)} ${timeOf(iso)}`;
 const line = (m, f) => ({ id: f.id, 名稱: titleOf(f), 觸發: m.describeTrigger(f.trigger), 狀態: f.enabled ? '啟用中' : '已暫停', 下次: (f.enabled && m.nextRuns(f, { count: 1 })[0]) || undefined, 上次: f.lastRun ? `${m.stateInfo(f.lastRun.status).name}（${when(f.lastRun.at)}）` : '還沒跑過' });
 const steps = (m, f) => m.order(f).map((id) => f.nodes.find((n) => n.id === id)).filter((n) => n && !n.off).map((n) => n.name);
-const lacking = (m, f) => m.neededPermissions(f).filter((p) => !(f.granted || []).includes(p));
+const lacking = (m, f) => m.neededPermissions(m.normalize(f)).filter((p) => !(f.granted || []).includes(p));
 // 沒允許過的權限不能由芝芝代為允許，只能帶使用者去按
 function mustAllow(m, f) {
-  const bad = m.validate(f).find((x) => x.level === 'error'); if (bad) throw new Error(`「${titleOf(f)}」還不能執行：${bad.text}。打開它設定好再試：#/flow/edit/${f.id}`);
+  const bad = m.validate(m.normalize(f)).find((x) => x.level === 'error'); if (bad) throw new Error(`「${titleOf(f)}」還不能執行：${bad.text}。打開它設定好再試：#/flow/edit/${f.id}`);
   const n = lacking(m, f).length; if (n) throw new Error(`「${titleOf(f)}」有 ${n} 項權限還沒經過使用者允許，這只能由使用者自己按。請他打開 #/flow/list ，把這一條的開關打開或按執行，畫面會列出要允許什麼。`);
 }
 const doing = async (which) => { const m = await engine(), f = pick(which); return `${titleOf(f)}（${m.describeTrigger(f.trigger)}）\n步驟：${steps(m, f).join(' → ') || '還沒有步驟'}`; };

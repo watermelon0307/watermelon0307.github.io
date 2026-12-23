@@ -47,35 +47,39 @@ const NOT_UNITS = new Set('點 號 樓 巷 弄 室 班 級 版 章 換 打 折 �
 const WORD = /^[\p{L}\p{M}_][\p{L}\p{M}\p{N}_]*/u, LETTER = /[\p{L}\p{M}_]/u;
 const MAX_LINE = 2000, MAX_DEPTH = 60;
 
-class Unreadable extends Error {}
+/** 看不懂的一行（當成一般文字）。常常發生，所以不做成 Error，省下抓呼叫堆疊的時間。unknown 是還沒定義的名字：{ at, error() }。 */
+class Unreadable { constructor(unknown = null, next = '') { this.unknown = unknown; this.next = next; } }
 /** 變數、換算表和前面幾行的結果。 */
 class Notebook {
   constructor({ now, vars, rates }, names) {
-    this.now = now ? parseISO(String(now)) || parseDate(String(now)) : null; this.names = names; this.vars = new Map(); this.rates = []; this.lines = [];
+    Object.assign(this, { now: now ? parseISO(String(now)) || parseDate(String(now)) : null, names, vars: new Map(), lengths: [], rates: [], last: null, all: [], block: [], closed: false });
     for (const [k, v] of Object.entries(vars || {})) this.setVar(k, typeof v === 'number' ? new Amount(v) : v);
     for (const [code, v] of Object.entries(rates || {})) if (MONEY.has(code.toLowerCase())) this.rates.push({ a: currencyUnit(MONEY.get(code.toLowerCase())), b: currencyUnit(CURRENCIES[0]), rate: +v });
   }
-  setVar(name, value) { this.vars.set(name.toLowerCase(), value); this.sorted = null; }
-  /** 最長的名字先比，「單價表」才不會被「單價」搶走。 */
+  setVar(name, value) {
+    const key = name.toLowerCase();
+    if (!this.lengths.includes(key.length)) this.lengths = [...this.lengths, key.length].sort((a, b) => b - a);
+    this.vars.set(key, value);
+  }
+  /** 開頭是哪個變數。最長的先比，「單價表」才不會被「單價」搶走；只試有出現過的長度，變數再多也一樣快。 */
   varAt(s) {
-    this.sorted ??= [...this.vars.keys()].sort((a, b) => b.length - a.length);
-    const low = s.toLowerCase();
-    return this.sorted.find((name) => low.startsWith(name) && !(/[a-z0-9_]$/.test(name) && /[a-z0-9_]/.test(low[name.length] || ''))) ?? null;
+    const low = s.slice(0, (this.lengths[0] || 0) + 1).toLowerCase();
+    for (const n of this.lengths) { const name = low.slice(0, n); if (name.length === n && this.vars.has(name) && !(/[a-z0-9_]$/.test(name) && /[a-z0-9_]/.test(low[n] || ''))) return name; }
+    return null;
   }
   today(offset = 0) { if (!this.now) throw new NoteError('這裡拿不到今天的日期。'); return new DateValue(Math.floor(this.now.serial) + offset, 'date'); }
-  /** sum、avg 看「上面這一段」：往上到空白行或標題為止；total 看整份。加總的那一行自己不會再被加進去。 */
-  block(kind) {
-    const out = [];
-    for (let i = this.lines.length - 1; i >= 0; i--) {
-      const l = this.lines[i];
-      if (kind !== 'total' && (l.kind === 'heading' || (l.kind === 'blank' && out.length))) break;
-      if (l.amount instanceof Amount && !l.amount.pct && !l.aggregate) out.unshift(l.amount);
-    }
-    return out;
+  /** 記下算好的一行。sum、avg 看「上面這一段」：到空白行或標題為止；total 看整份。加總的那一行自己不會再被加進去。 */
+  add({ kind, amount, aggregate }) {
+    if (kind === 'heading') this.block = [];
+    if (kind === 'heading' || kind === 'blank') { this.closed = kind === 'blank'; return; }
+    if (amount) this.last = amount;
+    if (!(amount instanceof Amount) || amount.pct || aggregate) return;
+    if (this.closed) { this.block = []; this.closed = false; }
+    this.block.push(amount); this.all.push(amount);
   }
   aggregate(kind) {
-    if (kind === 'prev') { const l = this.lines.findLast ? this.lines.findLast((x) => x.amount) : [...this.lines].reverse().find((x) => x.amount); if (!l) throw new NoteError('上面還沒有算好的結果。'); return l.amount; }
-    const list = this.block(kind);
+    if (kind === 'prev') { if (!this.last) throw new NoteError('上面還沒有算好的結果。'); return this.last; }
+    const list = kind === 'total' ? this.all : this.block;
     if (!list.length) throw new NoteError('上面還沒有可以加總的數字。');
     let sum = list[0];
     try { for (const a of list.slice(1)) sum = add(sum, a, 1, this.rates); } catch (e) { if (!(e instanceof NoteError)) throw e; throw new NoteError(`上面幾行的單位不一樣，加不起來：${e.message}`); }
@@ -295,10 +299,9 @@ class Line {
     const key = Object.keys(AGGREGATES).filter((k) => low.startsWith(k) && !(/[a-z]$/.test(k) && /[a-z0-9_]/.test(low[k.length] || ''))).sort((a, b) => b.length - a.length)[0];
     if (key) { this.i += key.length; if (AGGREGATES[key] !== 'prev') this.aggregate = true; return this.book.aggregate(AGGREGATES[key]); }
     if (this.take(/^半價/)) return new Amount(0.5, [], { pct: true });
-    const unknown = /^.+?(?=除以|乘以|[乘加減打的是]|$)/u.exec(word)[0], later = this.book.names.get(unknown.toLowerCase()), e = new Unreadable();
-    e.unknown = this.fail(later ? `「${unknown}」在第 ${later} 行才出現，要移到這一行的上面。` : `還沒有「${unknown}」。先在上面寫一行「${unknown} = 數字」。`, at);
-    e.next = this.rest.slice(unknown.length);
-    throw e;
+    const unknown = /^.+?(?=除以|乘以|[乘加減打的是]|$)/u.exec(word)[0], later = this.book.names.get(unknown.toLowerCase());
+    const error = () => this.fail(later ? `「${unknown}」在第 ${later} 行才出現，要移到這一行的上面。` : `還沒有「${unknown}」。先在上面寫一行「${unknown} = 數字」。`, at);
+    throw new Unreadable({ at: this.offset + at, error }, this.rest.slice(unknown.length));
   }
   call(name, shown, at) {
     const [least, most, fn] = FUNCTIONS[name], args = [];
@@ -366,13 +369,14 @@ function shiftDate(d, a, sign) {
 // ── 一行一行算 ──────────────────────────────────────────────
 const HALF = { '（': '(', '）': ')', '，': ',', '．': '.', '＊': '*', '／': '/', '＋': '+', '－': '-', '＝': '=', '％': '%', '：': ':', '　': ' ' };
 const half = (s) => s.replace(/[（），．＊／＋－＝％：　０-９Ａ-Ｚａ-ｚ]/g, (c) => HALF[c] || String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); // 一個字換一個字，位置才對得上
-const NAME = /^\s*((?![\d.,]+\s*[:=])[^=:+*/^()%<>]*[\p{L}\p{M}][^=:+*/^()%<>]*?)\s*(=|:(?!\/\/))(?!=)\s*(?=\S)/u;
+const HEAD = /^[^=:+*/^()%<>]*/;
 
-/** 把一行拆成「名字」和「算式」；1 美金 = 32.1 元 這種是在訂換算。 */
+/** 把一行拆成「名字」和「算式」；1 美金 = 32.1 元 這種是在訂換算。網址的 : 和時刻的 14:30 不是名字。 */
 function splitName(text) {
-  const m = NAME.exec(text);
-  if (!m || (m[2] === ':' && /(?:^|[^A-Za-z\d])\d{1,2}$/.test(m[1]) && /^\d{2}(?!\d)/.test(text.slice(m[0].length)))) return { name: null, at: 0 };
-  return { name: m[1].trim().replace(/^[-*•]\s+/, ''), at: m[0].length, sign: m[2] };
+  const head = HEAD.exec(text)[0], sign = text[head.length], rest = text.slice(head.length + 1), at = head.length + 1 + /^\s*/.exec(rest)[0].length, name = head.trim(), none = { name: null, at: 0 };
+  if ((sign !== '=' && sign !== ':') || !/[\p{L}\p{M}]/u.test(name) || rest[0] === '=' || (sign === ':' && rest.startsWith('//')) || at >= text.length) return none;
+  if (sign === ':' && /(?:^|[^A-Za-z\d])\d{1,2}$/.test(name) && /^\d{2}(?!\d)/.test(text.slice(at))) return none;
+  return { name: name.replace(/^[-*•]\s+/, ''), at, sign };
 }
 function customRate(name, value, book) {
   const m = /^1\s*([\p{L}\p{M}]+)$/u.exec(name);
@@ -412,8 +416,8 @@ function readLoose(text, book, offset, named = false) {
     }
   }
   if (first instanceof NoteError) throw first;
-  if (first?.unknown && ((named && !first.next.trim()) || /[+*/^(]\s*$|\s-\s+$/.test(text.slice(0, first.unknown.at - offset)))) throw first.unknown;
-  if (first?.unknown && /^\s*(?:[+*/×÷^]|-\s|乘|除以|打)/.test(first.next)) throw first.unknown;
+  if (first?.unknown && ((named && !first.next.trim()) || /[+*/^(]\s*$|\s-\s+$/.test(text.slice(0, first.unknown.at - offset)))) throw first.unknown.error();
+  if (first?.unknown && /^\s*(?:[+*/×÷^]|-\s|乘|除以|打)/.test(first.next)) throw first.unknown.error();
   return null;
 }
 function tryRead(text, book, offset) {
@@ -429,7 +433,7 @@ export function evaluateNote(text, { now = null, vars = null, rates = null } = {
   const rows = String(text ?? '').split(/\r\n?|\n/), names = new Map();
   rows.forEach((row, i) => { const { name } = splitName(half(row)); if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), i + 1); });
   const book = new Notebook({ now, vars, rates }, names);
-  return rows.map((row, i) => { const r = evaluateLine(row, book); book.lines.push(r); const { amount, aggregate, ...out } = r; return { line: i + 1, ...out }; });
+  return rows.map((row, i) => { const r = evaluateLine(row, book); book.add(r); const { amount, aggregate, ...out } = r; return { line: i + 1, ...out }; });
 }
 const empty = (kind, more) => ({ kind, value: null, display: '', error: null, ...more });
 

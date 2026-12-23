@@ -18,6 +18,7 @@ export * from './versions.mjs';
 // 別人負責的部分：還沒寫好、或正在改到一半壞掉時，不能讓整個引擎載入不了
 const optional = (path) => import(path).catch((e) => { console.warn('Flow 有一部分沒有載入：' + path, e); return null; });
 await optional('./nodes/index.mjs');
+await optional('../connect/index.mjs');                                             // 每個第三方服務的動作：service.<服務>.<動作>
 const [maker, shelf] = await Promise.all([optional('./generate.mjs'), optional('./templates/index.mjs')]);
 const missing = (what) => () => { throw new Error(`${what}沒有載入成功，請重新整理再試一次。`); };
 export const generateFlow = maker?.generateFlow || missing('自動化生成器'), editFlow = maker?.editFlow || missing('自動化生成器'), explainFlow = maker?.explainFlow || missing('自動化生成器');

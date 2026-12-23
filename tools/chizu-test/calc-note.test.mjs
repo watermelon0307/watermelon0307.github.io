@@ -64,7 +64,8 @@ test('亂打也不會出錯，長筆記很快算完', () => {
   for (let i = 0; i < 3000; i++) { const text = Array.from({ length: 1 + Math.floor(next() * 14) }, () => words[Math.floor(next() * words.length)]).join(''); const r = run(text); assert.equal(r.length, text.split('\n').length, text); assert.ok(r.every((x) => x.error === null || /。$/.test(x.error)), JSON.stringify([text, r])); }
   const t = performance.now(), long = run(Array.from({ length: 3000 }, (_, i) => `項目${i} = ${i} 元 * 3 // 註解`).join('\n') + '\n總計');
   assert.equal(long.at(-1).value, 3 * 2999 * 3000 / 2);
-  assert.ok(performance.now() - t < 3000, `${Math.round(performance.now() - t)} 毫秒`);
+  assert.ok(performance.now() - t < 1000, `${Math.round(performance.now() - t)} 毫秒`);
+  assert.deepEqual(run('早餐 65\n午餐 120\n\nsum\n點心 40\nsum\n# 晚上\n晚餐 200\nsum\ntotal').filter((r) => /^(?:sum|total)$/.test(r.name || '') || !r.name).map((r) => r.value), [null, 185, 40, null, 200, 425], '一段一段加');
   const t2 = performance.now();
   run('('.repeat(5000) + '1' + ')'.repeat(5000)); run('1' + '+1'.repeat(20000)); run('1 '.repeat(20000)); run('公'.repeat(20000));
   assert.ok(performance.now() - t2 < 2000, `${Math.round(performance.now() - t2)} 毫秒`);

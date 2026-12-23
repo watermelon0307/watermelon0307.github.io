@@ -55,6 +55,7 @@ function bodyOf({ json, form, body }, headers) {
 export async function request(url, { method = 'GET', headers = {}, query, as = 'json', timeout = 30, accept = [], signal, name, hints, cors, relay = false, onProgress, redirect = 'follow', ...rest } = {}) {
   const target = checkUrl(withQuery(checkUrl(url), query)), who = name || target.hostname, sent = { ...headers }, body = bodyOf(rest, sent);
   const hop = relay ? await viaRelay(target, sent) : { url: target, headers: sent };
+  checkHeaders(hop.headers);
   const clock = stopwatch(patience(timeout, body), signal);
   try {
     const res = await fetch(hop.url, { method, headers: hop.headers, body, redirect, signal: clock.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
@@ -65,6 +66,10 @@ export async function request(url, { method = 'GET', headers = {}, query, as = '
     if (e instanceof ConnectError) throw e;
     throw await explain(e, hop.url, { who, why: clock.why(), cors, timeout, relay });
   } finally { clock.done(); }
+}
+// 標頭只能放英數符號。金鑰裡混進中文或全形字時，瀏覽器只會說「連不上」，會讓人往錯的方向找
+function checkHeaders(headers) {
+  if (Object.values(headers).some((v) => /[^\t\x20-\x7e]/.test(String(v)))) throw fail('auth', '金鑰裡有不能用的字', { steps: ['多半是複製到別的文字，或混進了全形符號、換行', '回到原本的網站，重新複製一次'] });
 }
 async function refused(res, { who, hints }) {
   const text = await res.text().catch(() => '');

@@ -10,9 +10,9 @@ const css = (path) => loadCSS(new URL(path, import.meta.url).href);
 css('./style.css');
 export const chatCSS = () => css('../chat/style.css');
 
-// 每一頁的外框。up：回到哪裡；沒寫時，AI 中心回入口，Flow 工作室只有手機需要（桌面有側欄）
+// 每一頁的外框。up：回到哪裡，null 是不要返回鈕；沒寫時，AI 中心回入口，Flow 工作室只有手機需要（桌面有側欄）
 export function Frame({ base = '#/agents', up, class: c, children, ...p }) {
-  const pane = usePane(), to = up || (base === '#/agents' ? '#/agents' : pane.size === 'narrow' ? base : null);
+  const pane = usePane(), to = up === null ? null : up || (base === '#/agents' ? '#/agents' : pane.size === 'narrow' ? base : null);
   return html`<${Page} ...${p} class=${cx('ag', c)} back=${to ? () => pane.go(to) : undefined}>${children}</${Page}>`;
 }
 // 助手的臉：芝芝用自己的臉，其他人是淡淡的底色加圖示，也可以換成照片
@@ -45,5 +45,5 @@ export function Lazy({ load, h = 120, ...p }) {
 export const fail = (e) => { console.warn(e); toast(e.message || '沒有成功', { tone: 'bad' }); };
 export const num = (n) => (n || 0).toLocaleString('en-US');
 // 大數字用萬：12,345 → 1.2 萬
-export const short = (n) => ((n || 0) < 10000 ? num(Math.round(n || 0)) : `${(n / 10000).toFixed(n < 1e6 ? 1 : 0)} 萬`);
+export const short = (n) => ((n || 0) < 10000 ? num(Math.round(n || 0)) : `${+(n / 10000).toFixed(n < 1e6 ? 1 : 0)} 萬`);
 export const PermChip = ({ perm, name }) => html`<${Chip} tone=${{ read: 'sea', create: 'matcha', update: 'caramel', delete: 'red', share: 'strawberry', external: 'taro' }[perm]}>${name}</${Chip}>`;

@@ -34,7 +34,7 @@ export async function withBrowser(fn, { args = [] } = {}) {
   process.once('exit', done);
   for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { done(); process.exit(1); });
   const { chromium } = require('playwright');
-  const browser = await chromium.launch({ args });
+  const browser = await chromium.launch({ args, env: { ...process.env, LC_ALL: 'C.UTF-8' } });          // 系統語系不是 UTF-8 時，Chromium 會把中文檔名換成 download
   try {
     const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [] } = {}) => {
       const ctx = await browser.newContext({ ...(SIZES[size] || size), deviceScaleFactor: dsf, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference', locale: 'zh-TW', timezoneId: 'Asia/Taipei', permissions, serviceWorkers: 'block' });

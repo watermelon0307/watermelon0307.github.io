@@ -58,7 +58,10 @@ let cur = null;
 const undoStack = [], redoStack = [], extra = new Map();
 const LIMIT = 200;
 function record(id) { if (cur && !cur.before.has(id)) cur.before.set(id, map.get(id) || null); }
-function changedFields(a, b) { const out = []; for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) if (a?.[k] !== b?.[k] && k !== 'version' && k !== 'updatedAt') out.push(k); return out; }
+function changedFields(a, b) { const out = []; for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) if (a?.[k] !== b?.[k] && k !== 'version' && k !== 'rev' && k !== 'updatedAt') out.push(k); return out; }
+// 改過幾次：分頁之間比新舊用。平常就是 version；流程的 version 是給人看的 '1.0.0'（文字，不能加一），所以另外記在 rev
+const editsOf = (o) => (typeof o?.version === 'string' ? o.rev : o?.version) || 0;
+const setEdits = (o, n) => { if (typeof o.version === 'string') o.rev = n; else o.version = n; return o; };
 function emit(e) { for (const f of [...listeners]) { try { f(e); } catch (err) { console.error(err); } } }
 
 function tx(label, fn, opts = {}) {
@@ -92,8 +95,8 @@ function revert(entry, dir) {
     for (const c of entry.changes) {
       const from = dir === 'undo' ? c.after : c.before, to = dir === 'undo' ? c.before : c.after, now = map.get(c.id) || null;
       if (!to) { if (now) put(c.id, null); }
-      else if (!now || !from) put(c.id, { ...to, version: (now?.version || to.version) + 1, updatedAt: nowISO() });
-      else { const n = { ...now }; for (const k of changedFields(from, to)) if (now[k] === from[k] || JSON.stringify(now[k]) === JSON.stringify(from[k])) { if (to[k] === undefined) delete n[k]; else n[k] = to[k]; } n.version = now.version + 1; n.updatedAt = nowISO(); put(c.id, n); }
+      else if (!now || !from) put(c.id, setEdits({ ...to, updatedAt: nowISO() }, editsOf(now || to) + 1));
+      else { const n = { ...now }; for (const k of changedFields(from, to)) if (now[k] === from[k] || JSON.stringify(now[k]) === JSON.stringify(from[k])) { if (to[k] === undefined) delete n[k]; else n[k] = to[k]; } setEdits(n, editsOf(now) + 1).updatedAt = nowISO(); put(c.id, n); }
       inverse.push({ id: c.id, before: now, after: map.get(c.id) || null });
     }
   });
@@ -131,7 +134,7 @@ export const store = {
     let next;
     if (typeof patch === 'function') { next = structuredClone(old); const r = patch(next); if (r && typeof r === 'object') next = r; }
     else { if (!Object.keys(patch).some((k) => patch[k] !== old[k])) return old; next = { ...old, ...patch }; }
-    next.id = id; next.kind = old.kind; next.version = (old.version || 1) + 1; if (!opts.keepTime) next.updatedAt = nowISO(); if (next.syncStatus === 'synced') next.syncStatus = 'local';
+    next.id = id; next.kind = old.kind; setEdits(next, (editsOf(old) || 1) + 1); if (!opts.keepTime) next.updatedAt = nowISO(); if (next.syncStatus === 'synced') next.syncStatus = 'local';
     return tx(opts.label || '修改', () => { record(id); put(id, next); return next; }, opts);
   },
   updateMany(ids, patch, opts = {}) { return tx(opts.label || `修改 ${ids.length} 項`, () => ids.map((i) => store.update(i, patch)), opts); },
@@ -178,7 +181,7 @@ export const store = {
   setDefaults(kind, d) { defaults.set(kind, d); },
   flush, isTemporary,
   // 匯入備份用：原樣放進來（保留 id、時間、版本）
-  importRaw(objects, { overwrite = false } = {}) { let n = 0; batch(() => { for (const o of objects) { if (!o?.id || !o.kind) continue; const old = map.get(o.id); if (old && !overwrite && (old.version || 0) >= (o.version || 0)) continue; put(o.id, o); n++; } }); schedule(); emit({ type: 'import', count: n }); return n; }
+  importRaw(objects, { overwrite = false } = {}) { let n = 0; batch(() => { for (const o of objects) { if (!o?.id || !o.kind) continue; const old = map.get(o.id); if (old && !overwrite && editsOf(old) >= editsOf(o)) continue; put(o.id, o); n++; } }); schedule(); emit({ type: 'import', count: n }); return n; }
 };
 
 // ---------- 開機 ----------
@@ -193,7 +196,7 @@ export const ready = (async () => {
       if (!data || data.from === me) return;
       const rows = await db.getMany('objects', data.ids);
       batch(() => {
-        rows.forEach((o) => { if (!o) return; const mine = map.get(o.id); if (dirty.has(o.id) && (mine?.version || 0) > o.version) return; put(o.id, o); dirty.delete(o.id); });
+        rows.forEach((o) => { if (!o) return; const mine = map.get(o.id); if (dirty.has(o.id) && editsOf(mine) > editsOf(o)) return; put(o.id, o); dirty.delete(o.id); });
         (data.dels || []).forEach((id) => { if (map.has(id)) { put(id, null); gone.delete(id); } });
       });
       emit({ type: 'remote', ids: data.ids });

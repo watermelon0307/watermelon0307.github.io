@@ -17,6 +17,7 @@ const LIST = {
   'files.read': P('讀取檔案', 'read', '看檔案清單與檔案的文字', 'folder-open'),
   'files.write': P('存檔案', 'create', '把結果存成新的檔案，不會改原本的', 'file-plus'),
   'cards.read': P('讀取記憶卡', 'read', '看哪些卡片該複習', 'layers'),
+  'cards.write': P('建立記憶卡', 'create', '在卡組裡新增卡片，可以撤銷', 'layers'),
   'habits.read': P('讀取習慣', 'read', '看今天的習慣做了沒', 'sprout'),
   'focus.read': P('讀取專注紀錄', 'read', '看專注與工時的時間', 'timer'),
   'ledger.read': P('讀取收支', 'read', '看記帳的金額與分類', 'wallet'),
@@ -49,13 +50,15 @@ const LIST = {
   'microphone.listen': P('聽關鍵句', 'external', '芝芝開著時用瀏覽器的語音辨識，聲音可能會經過瀏覽器廠商', 'mic')
 };
 const splitPerm = (perm) => { const s = String(perm), i = s.indexOf(':'); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 1)]; };
+/** 對象要換成看得懂的名稱時，由管那件事的檔案登記：{ 'mcp.call': (target) => '使用「公司文件」的搜尋' } */
+export const targetNames = {};
 export const hostText = (h) => (h === '*' ? '網址由變數決定的網站' : h);
 /** 權限代號 → { id, name, level, levelName, desc, icon, target } */
 export function permInfo(perm) {
   const [base, target] = splitPerm(perm); let d = LIST[base];
   if (base.startsWith('tool.')) { const t = tools.get(base.slice(5)); d = t ? P(t.title, t.perm, t.desc || '', t.icon || 'wrench') : P(base.slice(5), 'update', '這個工具目前沒有安裝或被關掉了', 'wrench'); }
   if (!d) { const n = nodeList({ withTools: false }).find((x) => typeof x.perm !== 'function' && [].concat(x.perm || []).includes(perm)); d = n ? P(n.name, n.level, n.desc, n.icon) : P(base, 'external', '', 'shield'); }
-  const name = !target ? d.name : base === 'network.request' ? `連到 ${hostText(target)}` : base === 'mcp.call' ? `使用 MCP 工具：${target}` : base === 'rss.read' ? `讀取 ${hostText(target)} 的文章` : `${d.name}：${target}`;
+  const name = !target ? d.name : targetNames[base] ? targetNames[base](target) : base === 'network.request' ? `連到 ${hostText(target)}` : base === 'rss.read' ? `讀取 ${hostText(target)} 的文章` : `${d.name}：${target}`;
   return { id: perm, ...d, name, target, levelName: PERMS[d.level] || '讀取' };
 }
 // 網址 → 權限要寫的對象。主機名稱是變數時寫 *，執行時會再核對一次

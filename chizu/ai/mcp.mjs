@@ -3,6 +3,8 @@
 import { signal } from '../core/lib.mjs';
 import { tools as registry, defineTool, regSig } from '../core/registry.mjs';
 import { config } from '../core/account.mjs';
+import { settings } from '../core/settings.mjs';
+import { isLocal } from './providers.mjs';
 import { loadScript } from '../core/ui/hooks.mjs';
 
 const OS = new URL('../../os/', import.meta.url);
@@ -26,7 +28,10 @@ export function syncTools() {
     name: toolName(t.sid, t.name), title: `${t.sname}：${t.title || t.name}`, desc: `[${t.sname}] ${t.desc || t.title || t.name}`.slice(0, 900), perm: 'external', mcp: { sid: t.sid, name: t.name, need: t.need },
     always: !!W.ALWAYS[t.need], params: t.schema?.type === 'object' ? t.schema : { type: 'object', properties: {} },
     preview: (args) => [W.actionWarning({ name: t.name, need: t.need }) || `會連到「${t.sname}」並送出下面的內容。`, JSON.stringify(args, null, 2)].join('\n\n'),
-    async run(args, ctx) { const r = await W.run(t.sid, t.name, args, { confirmed: true, signal: ctx.signal }); if (!r.ok) throw new Error((r.text || '服務回報失敗').slice(0, 400)); return { message: '已完成', data: r.structured || r.text, external: true }; }
+    async run(args, ctx) {
+      if (settings.peek('ai.localOnly', false) && !isLocal({ base: W.server(t.sid)?.url })) throw new Error('純本機模式開著，不會連到外面的 MCP 服務。要用的話到模型頁關掉');
+      const r = await W.run(t.sid, t.name, args, { confirmed: true, signal: ctx.signal }); if (!r.ok) throw new Error((r.text || '服務回報失敗').slice(0, 400)); return { message: '已完成', data: r.structured || r.text, external: true };
+    }
   });
   regSig.value = regSig.peek() + 1; mcpSig.value = { state: 'ready', servers: W.servers(), tools: list.length, error: '' };
 }

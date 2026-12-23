@@ -17,6 +17,7 @@ export class MindStage {
   constructor(root, canvas, input, editor, on) {
     Object.assign(this, { root, canvas, input, editor, on, pen: canvas.getContext('2d'), camera: new Camera({ min: 0.12, max: 3 }), memo: newMemo(), pose: new Map(), options: {}, map: null, hover: null, editing: null, drag: null, awake: 0, last: 0, visible: true, ready: false, auto: true, touch: false });
     this.theme = readTheme(root);
+    this.camera.limits = () => this.map?.bounds;
     this.offs = [watchTheme((fonts) => this.retheme(fonts)), attachGestures(canvas, this.handlers(), { embed: () => !!this.options.embed })];
     const sizes = new ResizeObserver(() => this.resize()), eyes = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; if (this.visible) this.wake(); });
     sizes.observe(root); eyes.observe(root); this.offs.push(() => sizes.disconnect(), () => eyes.disconnect());
@@ -118,6 +119,12 @@ export class MindStage {
     const v = all.z >= least || this.options.wholeAlways ? all : c.center(clamp(lean * room.x, b.x, b.x + b.w), clamp(down * room.y, b.y, b.y + b.h), z);
     if (ms) this.fly(v, ms); else { c.stop(); c.set(v); this.wake(); }
   }
+  // 收合、打開會重排整張圖：讓那個節點留在原地，其他的自己滑過去
+  fold(id = this.editor.select, want) {
+    const was = this.map.at.get(id), c = this.camera; this.editor.fold(id, want); const now = this.map.at.get(id); if (!was || !now || was === now) return;
+    const dx = now.cx - was.cx, dy = now.cy - was.cy; for (const p of this.pose.values()) { p.x += dx; p.y += dy; }
+    this.auto = false; c.stop(); c.set({ x: c.x + dx, y: c.y + dy, z: c.z }); this.wake();
+  }
   whole() { this.auto = true; this.fly(this.camera.fit(this.map.bounds, { pad: 30, max: 1.15 })); }
   zoomBy(k) { const c = this.camera; this.auto = false; this.fly({ x: c.x, y: c.y, z: c.z * k }, 200); }
   reveal(id, ms = 260) { const b = this.box(id), v = b && this.camera.reveal({ x: b.x - 14, y: b.y - 6, w: b.w + 28, h: b.h + 12 }, 14); if (v) { this.auto = false; this.fly(v, ms); } }
@@ -145,8 +152,7 @@ export class MindStage {
       const dx = Math.max(0, Math.abs(w.x - q.x) - i.w / 2), dy = Math.max(0, Math.abs(w.y - q.y) - i.h / 2), d = Math.hypot(dx, dy); if (d < slack && d < score) { score = d; best = i; }
     }
     if (!best) return null;
-    const q = this.pose.get(best.id), left = q.x - best.w / 2, mark = best.m.marks.find((m) => m.kind !== 'icon' && Math.abs(left + m.x - w.x) < (p.touch ? 15 : 10) && Math.abs(q.y - w.y) < best.h / 2);
-    return { id: best.id, part: mark?.kind || 'node' };
+    return { id: best.id, part: markAt(best, w.x - this.pose.get(best.id).x + best.w / 2, p.touch) || 'node' };
   }
   setHover(p) {
     const at = p && !this.drag ? this.hit(p) : null, id = at?.id ?? null; this.canvas.style.cursor = at ? (at.part === 'node' && !this.editor.readOnly ? 'default' : 'pointer') : 'grab';
@@ -157,7 +163,7 @@ export class MindStage {
   handlers() {
     const c = this.camera, free = () => { this.auto = false; };
     return {
-      down: (p) => { c.stop(); this.touch = p.touch; this.root.dataset.by = 'pointer'; if (this.editing && this.hit(p)?.id !== this.editing.id) this.commit(); if (!p.touch) this.ready_(); else if (!this.editing) this.root.focus({ preventScroll: true }); },
+      down: (p) => { c.stop(); this.touch = p.touch; this.root.dataset.by = 'pointer'; if (this.editing && this.hit(p)?.id !== this.editing.id) this.commit(); if (!p.touch && !this.editor.readOnly) this.ready_(); else if (!this.editing) this.root.focus({ preventScroll: true }); },
       grab: (p) => { const at = this.hit(p); return at && at.part !== 'fold' && at.id !== this.editor.tree.id && !this.editor.readOnly ? at : null; },
       // 手指：先選到或長按才拿得起來，不然那一劃是要移動畫面
       lift: (t, p) => !p.touch || t.id === this.editor.select,
@@ -173,11 +179,12 @@ export class MindStage {
   tap(p, n) {
     const at = this.hit(p), was = this.editor.select;
     if (!at) { this.editor.pick(null); this.wake(); return; }
-    if (at.part === 'fold') { this.editor.fold(at.id); return; }
+    if (at.part === 'fold') { this.fold(at.id); return; }
     this.editor.pick(at.id); this.wake();
     if (at.part === 'done') { this.editor.toggleDone(at.id); return; }
     if (at.part === 'link') { this.on.link?.(at.id); return; }
     if (at.part === 'note') { this.on.note?.(at.id); return; }
+    if (this.editor.readOnly && this.editor.node?.link) { this.on.link?.(at.id); return; }              // 只能看的時候，整個節點就是一個連結
     if (!this.editor.readOnly && (p.touch ? was === at.id : n === 2)) this.edit(at.id);
   }
 
@@ -188,7 +195,7 @@ export class MindStage {
     const d = this.drag, w = this.camera.toWorld(d.p.x, d.p.y - (d.p.touch ? 26 : 0)), slot = pickSlot(d.slots, this.map, d.id, w, 150 / this.camera.z); d.slot = slot;
     // 停在收起來的節點上一下子就幫忙打開
     const into = slot?.into && this.map.at.get(slot.parent)?.node.collapsed ? slot.parent : null; if (into === d.wait) return;
-    clearTimeout(this.opening); d.wait = into; if (into) this.opening = setTimeout(() => { if (this.drag !== d || d.wait !== into) return; this.editor.fold(into, false); d.dim = family(this.map, d.id); d.slots = dropSlots(this.map, d.id); this.aim(); }, 700);
+    clearTimeout(this.opening); d.wait = into; if (into) this.opening = setTimeout(() => { if (this.drag !== d || d.wait !== into) return; this.fold(into, false); d.dim = family(this.map, d.id); d.slots = dropSlots(this.map, d.id); this.aim(); }, 700);
   }
   putDown(p, cancelled) {
     const d = this.drag; this.drag = null; clearTimeout(this.opening); this.canvas.style.cursor = ''; this.wake(); if (!d) return;
@@ -242,13 +249,10 @@ export class MindStage {
   cancel() { const e = this.editing; if (!e) return; this.stopEdit(); if (e.fresh) this.editor.forget(); else this.refresh(); }
   stopEdit(stay) { this.editing = null; this.input.value = ''; this.input.classList.remove('is-on'); this.camera.inset.bottom = this.dock || 0; if (this.touch && !stay) { this.holdBlur = true; this.input.blur(); this.holdBlur = false; this.keyboard(); this.root.focus({ preventScroll: true }); } this.on.edit?.(null); this.wake(); }
 
-  // ---------- 鍵盤移動：往那個方向找，親戚優先 ----------
+  // ---------- 鍵盤移動 ----------
   neighbour(dx, dy) {
-    const from = this.map.at.get(this.editor.select) || null; if (!from) return this.map.items[0].id; let best = null, score = Infinity;
-    for (const i of this.map.items) {
-      if (i === from) continue; const ax = i.cx - from.cx, ay = i.cy - from.cy, along = ax * dx + ay * dy, side = Math.abs(ax * dy) + Math.abs(ay * dx), kin = i.parent === from.id || from.parent === i.id ? 0.35 : i.parent === from.parent ? 0.5 : 1;
-      if (along < 4 || along < side * (kin < 1 ? 0.12 : 0.45)) continue; const s = (along + side * 1.6) * kin; if (s < score) { score = s; best = i; }
-    }
+    const from = this.map.at.get(this.editor.select); if (!from) return this.map.items[0].id; let best = null, score = Infinity;
+    for (const i of this.map.items) { const s = i === from ? Infinity : cost(this.map.structure, from, i, dx, dy); if (s < score) { score = s; best = i; } }
     return best?.id ?? null;
   }
 
@@ -258,3 +262,22 @@ export class MindStage {
   async toSVG({ title = '', background = true } = {}) { await loadIcons(); const s = this.still(), pen = new SvgPen(); s.draw(pen); return pen.toString({ w: s.w, h: s.h, title, background: background ? css(this.theme.bg) : '' }); }
 }
 const hexed = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
+
+// 點到節點裡的哪個小記號（x 從節點左緣算起）。最靠邊的那個，外側的留白也算它的
+function markAt({ m, w }, x, touch) {
+  const slack = touch ? 15 : 10, list = m.marks.filter((k) => k.kind !== 'icon');
+  return list.find((k, n) => x > (n === 0 && k.kind === 'done' ? -Infinity : k.x - slack) && x < (n === list.length - 1 && k.kind !== 'done' ? Infinity : k.x + slack) && x > -slack && x < w + slack)?.kind;
+}
+// 往 (dx, dy) 走到 to 有多遠；走不到就是 Infinity。
+// 左右長的圖，左右是父子、上下是同一層；上下長的反過來。放射、魚骨、時間軸沒有固定方向，找那個方向上最近的，親戚優先
+const FLOW = { both: 'x', right: 'x', left: 'x', org: 'y', up: 'y' }, WAY = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
+function cost(structure, from, to, dx, dy) {
+  const ax = to.cx - from.cx, ay = to.cy - from.cy, along = ax * dx + ay * dy, side = Math.abs(ax * dy) + Math.abs(ay * dx), far = along + side * 1.6; if (along < 4) return Infinity;
+  const child = to.parent === from.id ? to : from.parent === to.id ? from : null, kin = to.parent === from.parent, same = to.depth === from.depth, flow = FLOW[structure];
+  if (!flow) return along < side * (child || same ? 0.45 : 1) ? Infinity : far * (child ? 0.35 : kin ? 0.5 : 1);
+  if (child) { const [wx, wy] = WAY[child.side]; return (wx * dx + wy * dy) * (child === to ? 1 : -1) > 0 ? far * 0.35 : Infinity; }
+  if (!same || to.side !== from.side) return Infinity;
+  const stacked = Math.abs(ax) < (from.w + to.w) / 2;                             // 組織圖裡往下掛成一串的，也是上下走
+  if (flow === 'x') return dy ? along : Infinity;
+  return dy ? (kin && stacked ? along : Infinity) : stacked ? Infinity : along + side * 0.4;
+}

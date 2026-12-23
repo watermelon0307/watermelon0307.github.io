@@ -145,7 +145,7 @@ class DocxWriter {
       case 'heading': return this.p('Heading' + b.level, this.inline(b.content, { ...base, bold: true }), { align });
       case 'bullet': return this.p('ListParagraph', this.inline(b.content, base), { num: { id: 1, level: Math.min(8, depth) }, last: this.last });
       case 'numbered': return this.p('ListParagraph', this.inline(b.content, base), { num: this.number(b, depth), last: this.last });
-      case 'checkbox': return this.p('ListParagraph', box(b.checked) + '<w:r><w:tab/></w:r>' + this.inline(b.content, b.checked ? { ...base, tint: tint || '8A8078' } : base) + (b.due ? textRuns(`　${b.due}`, () => runProps(new Map(), { style: 'ChizuDue' })) : ''), { left: left + STEP, hanging: STEP, last: this.last });
+      case 'checkbox': return this.p('ListParagraph', box(b.checked) + '<w:r><w:tab/></w:r>' + this.inline(b.content, b.checked ? { ...base, tint: tint || '746859' } : base) + (b.due ? textRuns(`　${b.due}`, () => runProps(new Map(), { style: 'ChizuDue' })) : ''), { left: left + STEP, hanging: STEP, last: this.last });
       case 'toggle': return this.p('ChizuToggle', this.inline(b.content, base), { left });
       case 'quote': return paras(b.content).map((s) => this.p('Quote', this.inline(s, base), { left: depth ? left + 300 : 0 })).join('');
       case 'callout': return this.box('ChizuCallout' + (b.tone || 'note')[0].toUpperCase() + (b.tone || 'note').slice(1), paras(b.content).map((s) => this.p('', this.inline(s, base))).join('') + inner, left);

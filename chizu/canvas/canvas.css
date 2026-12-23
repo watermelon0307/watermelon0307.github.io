@@ -104,7 +104,7 @@
 .cv-grip.is-end::after { left: -6px; top: -6px; width: 12px; height: 12px; }
 .cv-grip.is-dot::after { left: -5px; top: -5px; background: var(--cv-line); border-color: var(--raised); opacity: .82; }
 .cv-grip.is-rotate { color: var(--cv-line); } .cv-grip.is-rotate::after { display: none; } .cv-grip.is-rotate .cv-ic { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; padding: 2px; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--sh-1); }
-.cv-ic { width: 18px; height: 18px; fill: currentColor; display: block; flex: none; }
+.cv-ic { width: 18px; height: 18px; display: block; flex: none; }
 .cv-lock { position: absolute; left: 0; top: 0; visibility: hidden; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--raised); color: var(--ink-2); box-shadow: 0 0 0 1px var(--line), var(--sh-1); } .cv-lock.is-on { visibility: visible; } .cv-lock .cv-ic { width: 13px; height: 13px; }
 .cv-badge { position: absolute; left: 0; top: 0; visibility: hidden; padding: 3px 9px; border-radius: var(--r-full); background: var(--pop, var(--ink)); color: var(--pop-ink, var(--bg)); font: 500 12px/1.5 var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; } .cv-badge.is-on { visibility: visible; }
 .cv-crop-full { position: absolute; left: 0; top: 0; opacity: .34; pointer-events: none; }

@@ -8,8 +8,9 @@ import { Face } from '../../core/ui/face.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { phone } from '../../shell/state.mjs';
 import { ended, start } from './live.mjs';
-import { State, fmtMs, clock, dayAt, coinText, modeInfo, launch, askPerms } from './parts.mjs';
-import { Timeline, useTick, doing } from './timeline.mjs';
+import { State, fmtMs, clock, dayAt, coinText, modeInfo, launch, askPerms, whole } from './parts.mjs';
+import { Timeline, useTick } from './timeline.mjs';
+import { MOOD, headline, doneCount, nodeAt } from './progress.mjs';
 import { madeBy, resultLine } from './output.mjs';
 import { asksOf } from './asks.mjs';
 import { Mini } from './mini.mjs';
@@ -17,26 +18,10 @@ import { Mini } from './mini.mjs';
 // 正在跑的看即時的，跑完的從紀錄讀
 export function useRun(id) {
   const now = live.value.get(id)?.value, n = runsSig.value, [old, set] = useState(null);
-  useEffect(() => { if (now) return; let on = true; getRun(id).then((r) => on && set(r || false), () => on && set(false)); return () => { on = false; }; }, [id, !now, !now && n]);
+  useEffect(() => { if (now) return; let on = true; getRun(id).then((r) => on && set(r ? { ...r, flow: whole(r.flow || { title: r.name, trigger: r.trigger, nodes: [] }) } : false), () => on && set(false)); return () => { on = false; }; }, [id, !now, !now && n]);
   return now || old;
 }
-const nodeAt = (run, key) => run.flow.nodes.find((n) => n.id === key.slice(key.lastIndexOf('.') + 1));
-const doneCount = (run) => { const top = run.flow.nodes.filter((n) => !n.parent && !n.off); return [top.filter((n) => ['done', 'skipped', 'failed'].includes(run.nodes[n.id]?.status)).length, top.length]; };
-const MOOD = { completed: 'happy', partial: 'happy', failed: 'sad', timed_out: 'sad', approval: 'ask', paused: 'sleep', cancelled: 'idle', rolled_back: 'idle' };
 
-// 最上面一句話：現在在做什麼，或這次的結果
-function headline(run) {
-  if (run.status === 'approval') return '停下來等你確認';
-  if (run.status === 'paused') return '先暫停在這裡';
-  if (run.status === 'completed') return run.mode === 'draft' ? '預覽好了，沒有動到任何資料' : '都做好了';
-  if (run.status === 'partial') return '大部分做好了，有幾步沒有成功';
-  if (run.status === 'failed') return '沒有做完';
-  if (run.status === 'timed_out') return '超過時間上限，停下來了';
-  if (run.status === 'cancelled') return '你停止了這次執行';
-  if (run.status === 'rolled_back') return '這次的變更已經撤銷';
-  const key = Object.keys(run.nodes).filter((k) => ['running', 'retrying', 'waiting'].includes(run.nodes[k].status)).pop();
-  return key ? doing(nodeAt(run, key), run.nodes[key]) : run.status === 'queued' ? '排隊中，馬上輪到' : '正在安排下一步';
-}
 function Now({ run }) {
   const busy = !ended(run), [a, b] = doneCount(run); useTick(busy && !['approval', 'paused'].includes(run.status), 100);
   const ms = busy ? Date.now() - Date.parse(run.startedAt) : run.ms;

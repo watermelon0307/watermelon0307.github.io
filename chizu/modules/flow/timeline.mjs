@@ -21,8 +21,16 @@ export function doing(node, s) {
   if (s.status === 'approval') return '停在這裡，等你看過';
   if (s.status === 'waiting') return s.until ? `等到 ${timeOf(s.until)}，還有 ${left(s.until)}` : '等事情發生';
   if (s.status === 'retrying') return `${s.error?.message ? s.error.message.replace(/。$/, '') + '，' : ''}${s.until ? `${left(s.until)}後` : ''}再試一次${s.attempt ? `（第 ${s.attempt} 次）` : ''}`;
-  if (s.status === 'running') return `正在${name}${s.progress > 0 && s.progress < 1 ? `，${Math.round(s.progress * 100)}%` : ''}`;
+  if (s.status === 'running') return `正在${/^[A-Za-z0-9]/.test(name) ? '用 ' : ''}${name}${s.progress > 0 && s.progress < 1 ? `，${Math.round(s.progress * 100)}%` : ''}`;
   return '';
+}
+/** 整條流程現在在做什麼：給清單、浮窗、快捷面板的一行字 */
+export function doingNow(run) {
+  if (run.status === 'approval') return '停下來等你確認';
+  if (run.status === 'paused') return '先暫停在這裡';
+  if (run.status === 'queued') return '排隊中，馬上輪到';
+  const key = Object.keys(run.nodes).filter((k) => ['running', 'retrying', 'waiting'].includes(run.nodes[k].status)).pop(), node = key && run.flow.nodes.find((n) => n.id === key.slice(key.lastIndexOf('.') + 1));
+  return key ? doing(node, run.nodes[key]) : '正在安排下一步';
 }
 function subText(node, s, run) {
   if (BUSY.includes(s.status) || s.status === 'waiting' || s.status === 'approval') return doing(node, s);
