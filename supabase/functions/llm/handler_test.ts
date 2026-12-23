@@ -1500,6 +1500,39 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     lines: [{ who: "阿原", bot: false, self: false, owner: false, text: "阿澈，我最近不想活了", id: 41 },
             { who: "小雪", bot: true, self: false, owner: false, text: "抱抱你", id: 42 }], ...over });
   const away = { room: ROOM, owner: OWNER, trigger: 41 };
+  // Only an explicit nickname agreed in this group can be confirmed.
+  // A longer nickname, denial or reversed identity is not a match.
+  for (const [reply,accept] of [
+    ["阿文。",true],["我叫你阿文呀！",true],["阿文仔。",false],["不是阿文。",false],
+    ["大阿文！",false],["阿文學姊。",false],["我是阿文。",false],["叫你阿文仔。",false],
+    ["你是我的主人阿文。",false],["阿文，或是阿文仔。",false],
+  ] as const) {
+    const phrase="阿澈，你平常怎麼叫我？";
+    const lines=[
+      {who:"小文",bot:false,owner:true,seat:1,id:40,text:"明天的值日表另發。"},
+      {who:"小文",bot:false,owner:false,seat:2,id:41,text:phrase,tie:"新同學，叫「阿文」",to_me:true}
+    ];
+    let prompt="";
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_name:"小文",owner_tie:"老同學，叫「阿文仔」",
+        book:"教室在東棟。",style:"繁體中文，口吻簡短。"}),
+      warmth_consume2:()=>({ok:true,src:"day",used:1,month:1,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:42,kind:"bot",body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join("\n");
+      return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
+    }});
+    const response=await call("POST","/link/away",{...away,nickname:"假稱呼",note:"假設定"});
+    assert.equal(response.status,200);
+    const data:any=await response.json();
+    for(const part of [phrase,"小文","新同學","叫「阿文」","教室在東棟","口吻簡短","在場有未成年人","現在不在","是你的邀請人","只答這個稱呼一次"])assert(prompt.includes(part),part);
+    assert.doesNotMatch(prompt,/老同學|阿文仔|值日表|假稱呼|假設定/);
+    assert.equal(calls.filter(c=>c.fn==="warmth_consume2").length,1);
+    assert.equal(calls.filter(c=>c.fn==="warmth_link__away_post").length,accept?1:0,reply);
+    assert.equal(calls.filter(c=>c.fn==="warmth_refund").length,accept?0:1,reply);
+    if (accept) assert.equal(data.msg.body,reply);
+    else assert.deepEqual(data,{skip:true});
+  }
   // A claim is the only source of relationships. Do not trust a forged
   // request, a duplicate display name, or an unconfirmed speaker.
   for (const scenario of ["known","wrong","reverse","roster","third","quote","mixed","story","no-seat","not-directed","no-tie"]) {
@@ -1545,7 +1578,7 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 27, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 29, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();

@@ -78,6 +78,60 @@ assert.deepEqual(rows.restart,{older:0,newer:1,models:2});
 assert.deepEqual(rows.rateOK,{attempts:2,once:1,events:1});
 console.log('✓ 角色排程、打字、確認、重試均重新核對原訊息、成員及授權；新訊息能重新啟動');
 
+// A saved brief must be scoped to the signed-in member, active group and
+// exact invitation. A bad record must stop a turn, not reveal a longer bio.
+{
+  const x=await guest({local:true,others:[]}),G=x.win.WarmthGuests;
+  const cfg={key:'mine',charId:'reader'},slot='warmth.local.link.role.member-A.books';
+  const bio='在手作社只摺紙船';
+  const profile={brief:bio,style:'熱心',wpm:0,ties:{}};
+  const read=()=>G.roomContext('books','reader',1);
+  assert(G.localProfile('member-A','books',cfg,profile));
+  assert(G.localProfile('member-A','poetry',cfg,{...profile,brief:'在詩社讀宋詞'}));
+  assert.equal(read().brief,bio);
+  assert.equal(read().style,'熱心');
+  assert.doesNotMatch(JSON.stringify(read()),/宋詞/);
+  assert.doesNotMatch(x.win.localStorage.getItem('warmth.link.guest.member-A'),/摺紙船/);
+  assert.equal(G.localProfile('member-B','books',cfg),null);
+  assert.equal(G.localProfile('member-A','books',{...cfg,key:'changed'}),null);
+  assert.equal(G.localProfile('member-A','books',{...cfg,charId:'another'}),null);
+  for(const brief of ['','  ',null,false,{},'紙'.repeat(241),'\ud800','\u202e','\u0000']){
+    assert.equal(G.localProfile('member-A','books',cfg,{...profile,brief}),false);
+    assert.equal(read().brief,bio);
+  }
+  const hold=deferred();
+  x.local=()=>hold.promise;
+  x.message();await x.advance(240);
+  assert.equal(x.notes.length,1);
+  x.config({groupRole:{...profile,brief:'改去做紙飛機'}});
+  G.profileChanged('books');
+  assert(x.notes[0].signal.aborted);
+  hold.resolve(response({text:'舊稿',seen:11,epoch:1}));
+  await x.advance(2500);
+  assert.equal(x.sent.length,0);
+  for(const invalid of ['{','null',JSON.stringify({...cfg,profile:{brief:''}}),JSON.stringify(cfg)]){
+    x.win.localStorage.setItem(slot,invalid);
+    assert.equal(G.localProfile('member-A','books',cfg),undefined);
+    assert.equal(read(),null);
+  }
+  x.message(15);await x.advance(2500);
+  assert.equal(x.notes.length,1);
+  assert.equal(x.sent.length,0);
+  const revocations=[];
+  const rpc=x.win.WarmthLink.rpc;
+  x.win.WarmthLink.rpc=async (op,d)=>{
+    if(op!=='guest_review')return rpc(op,d);
+    revocations.push({...d});
+    return {away:false};
+  };
+  x.win.localStorage.setItem('warmth.link.card.member-A',JSON.stringify({books:'?'}));
+  await G.sync();await x.advance(0);
+  assert.deepEqual(revocations,[{p_room:'books',p_owner:'member-A',p_key:'mine',p_op:'stop'}]);
+  assert.equal(read(),null);
+  const other=await guest({local:true});
+  other.config({groupRole:profile});
+  assert.equal(other.win.WarmthGuests.roomContext('books','reader',1).brief,undefined);
+}
 // Only the current room/profile/epoch may supply the model with group
 // cues. Identically named members keep independent notes across renames.
 {

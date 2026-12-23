@@ -6,14 +6,14 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { localBrowser } from '../check/browser-fixture.mjs'
 
-const { api, anon, identity, job, expected, mine } = JSON.parse(readFileSync(0,'utf8'))
+const { api, anon, identity, job, expected, mine, observed } = JSON.parse(readFileSync(0,'utf8'))
 assert.match(api,/^http:\/\/127\.0\.0\.1:\d+$/)
 assert.match(job,/^[a-f0-9-]{36}$/)
 const wk=process.env.CHECK_WEBKIT==='1'
 const width=Number(process.env.FLOW_LAB_WIDTH || 390)
 assert([320,390,768,1280].includes(width))
 const { page,context,browser,base,srv }=await localBrowser({width,height:844},[],{mobileTouch:width<700})
-const errors=[],actions=[]
+const errors=[],actions=[],batch={ enabled:false, read:[] }
 page.on('pageerror',e=>errors.push(e.name))
 page.setDefaultTimeout(20000)
 const snapshots=process.env.FLOW_LAB_SHOTS
@@ -39,19 +39,25 @@ try{
     if(request.method()!=='POST'||path.href!=='https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/flow')
       return route.abort()
     const body=request.postDataJSON()
-    if(!['list','journal'].includes(body.action)||body.action==='journal'&&body.id!==job){
+    if(!['list','journal'].includes(body.action)||body.action==='journal'&&!(batch.enabled?mine.includes(body.id):body.id===job)){
       errors.push('Unexpected action')
       return route.abort()
     }
+    const gate = batch.mode
+    if(body.action==='journal' && batch.enabled) batch.read.push(body.id)
     const response=await fetch(api+path.pathname,{
       method:'POST',redirect:'error',headers:{'content-type':'application/json',
         authorization:request.headers().authorization,apikey:anon},body:JSON.stringify(body)
     })
     actions.push(body.action)
     if(!response.ok)errors.push('Unexpected status '+response.status)
+    if (gate && body.action==='journal') {
+      if(gate.fail) return route.abort().catch(()=>{})
+      await gate.pause
+    }
     return route.fulfill({status:response.status,body:await response.text(),headers:{
       'access-control-allow-origin':base,'cache-control':'no-store','content-type':'application/json'
-    }})
+    }}).catch(e=>{if(!gate)throw e})
   })
   await page.addInitScript(session=>{
     localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify(session))
@@ -120,6 +126,11 @@ try{
   assert.deepEqual(errors,[])
   console.log('PASS',wk?'WebKit':'Chromium',width,'account scope, summary, event labels, account exit',
     wk?'':'and downloaded timings')
+  if(process.env.FLOW_LAB_COMPARE==='1'){
+    batch.enabled=true
+    const { checkComparison }=await import('./compare-ui.mjs')
+    await checkComparison({page,inspect,press,button,mine,observed,batch,actions,errors,wk,job})
+  }
   if(process.env.FLOW_LAB_HANDOFF==='1'){
     await context.close()
     Object.assign(process.env,{LOCAL_WEB_URL:base,LOCAL_SUPABASE_URL:api,LOCAL_ANON_KEY:anon})

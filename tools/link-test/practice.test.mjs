@@ -106,6 +106,135 @@ function setup() {
   return { h, draft, gate, review, submit }
 }
 
+function asOwner(d) {
+  return { ...d, targetKey: own.key, targetLabel: own.label, tie: '' }
+}
+test('A second private speaker gets a fresh approval, own input and no transcript', async () => {
+  for (const reverse of [false, true]) {
+    const { h, draft, review, submit } = setup()
+    draft.brief = '試紙船'
+    draft.includeBook = true
+    h.action = () => '只留在本機的第一句'
+    const a = reverse ? asOwner(draft) : draft
+    const b = reverse ? draft : asOwner(draft)
+    const first = await submit(await review(a), a)
+    assert.deepEqual(Object.keys(first.comparison).sort(), ['id','until'])
+    assert.equal(first.comparison.until, h.at + 180000)
+    assert.doesNotMatch(JSON.stringify(first.comparison), /PRIVATE|新同學|書|紙船|小文|OWNER|PEER|第一句/)
+    const against = first.comparison.id
+    const other = { ...b, against }
+    const view = await review(other)
+    const replay = await review(other)
+    assert.equal(h.sends.length, 1)
+    assert.equal(view.who, reverse ? 'member' : 'me')
+    assert.doesNotMatch(JSON.stringify(view), /第一句/)
+    h.action = () => '另一句'
+    const result = await submit(view, other)
+    assert(result.compared === true && !result.comparison && result.line === '另一句')
+    assert.equal(h.sends.length, 2)
+    const call = JSON.stringify(h.sends.at(-1))
+    assert.match(call, /試紙船/)
+    assert(!call.includes(against))
+    assert.doesNotMatch(call, /第一句|PRIVATE|OWNER_ID|PEER_ID|ROOM_ID/)
+    if (!reverse) assert.doesNotMatch(call, /叫阿文/)
+    await assert.rejects(submit(replay, other), /comparison_ended/)
+    await assert.rejects(review(other), /comparison_ended/)
+    assert.equal(h.sends.length, 2)
+  }
+})
+test('A comparison is rejected if anything except the selected speaker changes', async () => {
+  const cases = [
+    (h, d) => { d.message += '！' },
+    (h, d) => { d.style = '長句' },
+    (h, d) => { d.brief = '不同的人設' },
+    (h, d) => { d.mine = '不同的稱呼' },
+    (h, d) => { d.includeBook = false },
+    (h) => { h.scope.book = '新的世界' },
+    (h) => { h.slot.profile += '-updated' },
+    (h) => { h.who.persona += '更新' },
+    (h) => { h.at += 180000 },
+    (h) => { h.at-- },
+    (h) => { h.r.key = 'b'.repeat(64) },
+    (h) => { h.policy = () => 'changed' },
+    (h) => { h.info.members.push({ key: 'later', id: 'friend', label: '後來的人' }) },
+    (h, d) => { d.against = randomUUID() },
+    (h, d) => Object.assign(d, { targetKey: peer.key, targetLabel: peer.label, tie: '同學' }),
+  ]
+  for (const change of cases) {
+    const { h, draft, review, submit } = setup()
+    draft.includeBook = true
+    const { comparison } = await submit(await review())
+    const next = { ...asOwner(draft), against: comparison.id }
+    change(h, next)
+    await assert.rejects(review(next), /comparison_ended/, String(change))
+    assert.equal(h.sends.length, 1)
+  }
+})
+test('A revoked, expired, forgotten or superseded comparison cannot produce a usable reply', async () => {
+  for (const what of ['forget', 'consent', 'replace', 'expireDuring', 'forgetDuring']) {
+    const { h, draft, review, submit, gate } = setup()
+    const { comparison } = await submit(await review())
+    const next = { ...asOwner(draft), against: comparison.id }
+    const approved = await review(next)
+    const forget = () => gate.request({ op: 'forget', id: comparison.id })
+    if (what === 'forget') await forget()
+    if (what === 'consent') h.scope.consent = false
+    if (what === 'replace') await submit(await review())
+    h.action = async () => {
+      if (what === 'expireDuring') h.at += 180001
+      if (what === 'forgetDuring') await forget()
+      return 'expired'
+    }
+    await assert.rejects(submit(approved, next), /comparison_ended|consent_changed/)
+    assert.equal(h.sends.length, what.endsWith('During') || what === 'replace' ? 2 : 1)
+  }
+})
+test('Only humans can compare, no foreign handle, result injection or extra model content', async () => {
+  const { h, draft, review, submit, gate } = setup()
+  const botDraft = { ...draft, targetLabel: other.label, targetKey: other.key }
+  assert.equal((await submit(await review(botDraft), botDraft)).comparison, undefined)
+  const { comparison } = await submit(await review(asOwner(draft)), asOwner(draft))
+  const b = { ...draft, against: comparison.id }
+  await assert.rejects(review({ ...botDraft, against: comparison.id }), /comparison_ended/)
+  await assert.rejects(setup().review(b), /comparison_ended/)
+  for (const invalid of [{ ...b, previous: 'private' }, { ...b, against: '' }, { ...b, against: comparison }])
+    await assert.rejects(async () => review(invalid), /bad_input/)
+  await assert.rejects(async () => gate.request({ op: 'forget', id: comparison.id, answer: 'private' }), /bad_input/)
+  const ticket = await review(b)
+  await assert.rejects(submit(ticket, draft), /approval_ended/)
+  assert.equal(h.sends.length, 2)
+})
+
+test('A short bio replaces the original for this rehearsal only. The approval binds both.', async () => {
+  const { h, draft, review, submit } = setup()
+  const persona = h.who.persona
+  const selected = { ...draft, brief: '  手作社的阿澄，最喜歡摺紙船。  ' }
+  const visible = selected.brief.trim()
+  const view = await review(selected)
+  assert.equal(view.persona, visible)
+  assert.equal(view.tone, h.who.tone)
+  assert.equal(h.sends.length, 0)
+  await assert.rejects(submit(view, draft), /approval_ended/)
+  await assert.rejects(submit(await review(selected), { ...selected, brief: '換了身分' }), /approval_ended/)
+  const next = await review(selected)
+  h.who.persona = '已經換人'
+  await assert.rejects(submit(next, selected), /role_changed/)
+  h.who.persona = persona
+  assert.equal(h.sends.length, 0)
+  await submit(await review(selected), selected)
+  assert.equal(h.sends.length, 1)
+  const sent = JSON.parse(h.sends[0].system.split('\n')[0])
+  assert.equal(sent.bio, visible)
+  assert.equal(sent.style, draft.style)
+  assert.equal(sent.cast.at(-1).tie, draft.tie)
+  assert.doesNotMatch(JSON.stringify([view, h.sends]), /做手工紙|PRIVATE_/)
+  assert.equal(h.who.persona, persona)
+  assert.equal((await review()).persona, persona)
+  for (const brief of ['', ' ', null, {}, '\u202e', '\ud800', '紙'.repeat(241)])
+    await assert.rejects(async () => review({ ...draft, brief }), /bad_input/)
+  assert.equal((await review({ ...draft, brief: '紙'.repeat(240) })).persona.length, 240)
+})
+
 test('A directed question reads one approved relationship and keeps the roster private', async () => {
   const { h, draft, review, submit } = setup()
   draft.message = '我們是什麼關係？'

@@ -565,6 +565,7 @@
     shOpen?.correction?.check();
     shOpen?.book?.check();
     shOpen?.roleReview?.check();
+    shOpen?.cardCheck?.();
     shOpen?.plans?.checkGuest?.();
     lookupSession?.refreshPeople();
   }
@@ -1203,9 +1204,13 @@
   async function reviewRpc(C,owner,key,op,params={}) {
     let data;
     try{
-      data=await L.rpc('guest_review',{p_room:C.id,p_owner:owner,p_key:key,p_op:op,...params});
+      const scope={p_room:C.id,p_owner:owner,p_key:key};
+      data=op==='keep'
+        ?await L.rpc('guest_refresh',{...scope,...params})
+        :await L.rpc('guest_review',{...scope,p_op:op,...params});
     }catch(e){
       if(e?.code==='MISSING'){
+        if(op==='keep')throw e;
         if(op==='stop')return L.rpc('guest_card',{p_room:C.id,p_key:key,p_persona:null,p_every:false});
         throw new Error('代答卡核對功能等待伺服器更新，請暫時只用本機回覆。');
       }
@@ -1213,6 +1218,9 @@
     }
     if(!data?.version||data.owner!==owner||data.key!==key||data.room!==C.id||
         typeof data.away!=='boolean'||typeof data.every!=='boolean')throw new Error('未收到代答設定，請重新核對。');
+    if(op==='keep'&&(!data.away||data.shared!==true||data.managed!==true||data.epoch!==params.p_epoch||
+        data.every!==params.p_every||typeof data.version!=='string'||data.version===params.p_expected))
+      throw new Error('未收到保留確認，請先核對代答卡');
     return data;
   }
   const cardFlag=room=>(ls('warmth.link.card.'+uid())||{})[room]==='?';
@@ -1230,47 +1238,151 @@
     const check=guestStore()[C.id];
     return check?.key===key&&Object.entries(values).every(([k,v])=>check[k]===v);
   }
-  async function localAwayText(charId){
-    const card=await api('/api/link/card',{body:{characterId:charId}});
+  async function localAwayText(C,g,cfg,owner){
+    const card=await api('/api/link/card',{body:{characterId:cfg.charId}});
     const persona=String(card?.persona||'').trim().slice(0,1200).replace(/[\ud800-\udbff]$/,'');
     if(/[\u0000\ud800-\udfff]/u.test(persona))throw new Error('角色設定含有無法儲存的字元，請先修正。');
     if(!persona)throw new Error('沒有可分享的人設。請先確認角色設定及群聊權限。');
-    return persona;
+    // A new invitation cannot inherit a past role. For an existing group
+    // choose exactly one bio and require the same choice at confirmation.
+    if(g&&C.info?.kind==='group'){
+      const G=guests(),profile=G?.localProfile?.(owner,C.id,{key:g.key,charId:cfg.charId});
+      if(profile===undefined||!G?.validBrief)throw new Error('無法核對本群人設，請重開聊天室後再試。');
+      if(profile?.brief)return {persona:profile.brief.trim(),short:true};
+    }
+    return {persona,short:false};
   }
   async function previewAway(button,C,g,cfg,submit) {
-    const access=cardAccess(C,g?.key), {owner}=access, original=shTok;
-    const current=()=>access.valid()&&(!g||(C.guestCfg?.charId===cfg.charId&&
-      guestStore()[C.id]?.key===g.key&&!cardFlag(C.id)));
+    const access=cardAccess(C,g?.key), {owner}=access, original=shTok, login=L.loginGuard();
+    const current=()=>{
+      if(!access.valid()||!login()||L.hidden())return false;
+      if(!g)return true;
+      const saved=guestStore()[C.id];
+      return C.guestCfg?.charId===cfg.charId&&saved?.key===g.key&&saved.charId===cfg.charId&&!cardFlag(C.id);
+    };
     if(!current())return toast('請重新核對邀請身分和代答狀態');
-    let persona='',prior;
+    let persona='',short=false,prior;
     try {
-      [persona,prior]=await run(button,Promise.all([localAwayText(cfg.charId),
-        g?reviewRpc(C,owner,g.key,'read'):null]));
+      [{persona,short},prior]=await run(button,Promise.all([localAwayText(C,g,cfg,owner),
+        g?reviewRpc(C,owner,g.key,'read'):null,
+        g&&C.info?.kind==='group'?scope(C):null]));
     }catch(e){if(current()&&original===shTok&&!e?.quiet)fail(e);return;}
     if(!current()||original!==shTok)return;
-    let token,sending=false;
-    const valid=()=>current()&&shOpen?.tok===token;
+    let token,sending=false,stopWatch,reading,keeping=false,closed=false;
+    const G=guests(),epoch=C.scope?.epoch;
+    const eligible=()=>g&&prior?.away&&epoch&&C.info?.kind==='group'&&C.scope?.epoch===epoch&&
+      C.scope?.shared===true&&C.scope?.enabled===true&&C.scope?.consent===true&&G?.roomPeers;
+    const peers=eligible()?G.roomPeers(C.info):null;
+    const valid=()=>!closed&&current()&&shOpen?.tok===token&&(!peers||eligible()&&
+      C.guestMine.name===g.name&&JSON.stringify(peers)===JSON.stringify(G.roomPeers(C.info)));
+    const stale=()=>{
+      if(closed||shOpen?.tok!==token)return;
+      closeSheet();
+      toast('成員、角色或授權已變更。請重新核對代答卡。');
+    };
+    const check=()=>{if(!valid())stale();};
+    const preview=el('p.lk-p.pre',{'data-card-preview':'',dir:'auto',text:persona});
+    const extra=el('div',{'data-keep-view':''});
+    const guidance=el('p.lk-fine',{text:'不附上私聊、記憶或本機群內補充。'+(peers?
+      '若直接替換，人設變更時會清除原有的雲端補充。想沿用時請先查看。':
+      '換人設會清除雲端原有的群內補充，本機仍保留。')});
     const note=el('p.lk-fine',{role:'status','aria-live':'polite'});
     const approve=el('button.wk-btn',{'data-a':'sheet-fn','data-f':'cardAccept',
       text:g?(prior.away?'確認替換代答卡':'確認啟用代答'):'確認帶入並啟用代答'});
+    const inspect=el('button.wk-btn-ghost',{'data-keep-read':'',text:'查看要保留的語氣和稱呼'});
+    if(peers){
+      extra.append(el('div.lk-acts.one',null,inspect));
+      inspect.addEventListener('click',async()=>{
+        if(sending||reading||keeping||inspect.disabled||approve.disabled)return;
+        if(!valid())return stale();
+        inspect.disabled=approve.disabled=true;
+        guidance.textContent='這次不附上私聊、記憶或本機群內補充。';
+        note.textContent='正在核對這張代答卡的群內補充…';
+        const controller=reading=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),25000);
+        try{
+          const [mod,reply]=await Promise.all([
+            import(new URL('link-profile-review.mjs',document.baseURI).href),
+            L.rpc('profile_review',{p_room:C.id,p_owner:owner,p_key:g.key,p_epoch:epoch,p_op:'read'},controller.signal)
+          ]);
+          if(!valid())return stale();
+          if(controller.signal.aborted)throw new Error();
+          mod.displayRetention(extra,{room:C.id,owner,key:g.key,epoch},peers,prior.version,reply);
+          keeping=true;
+          approve.textContent='確認替換並保留';
+          approve.disabled=false;
+          note.textContent='已讀取雲端補充。請核對後再確認。';
+        }catch{
+          if(!valid())return stale();
+          clear(extra);
+          note.textContent='無法核對這一版的群內補充，尚未替換代答卡。請關閉後重試。';
+        }finally{
+          clearTimeout(timer);controller.abort();reading=null;
+        }
+      });
+    }
+    let receipt=null;
+    const query=el('button.wk-btn-ghost',{'data-keep-query':'',text:'查詢這次更新'});
+    const buttons=el('div.lk-acts.one',null,approve);
+    query.addEventListener('click',async()=>{
+      if(!receipt||query.disabled||sending)return;
+      if(!valid())return stale();
+      query.disabled=true;
+      note.textContent='正在查詢這次更新，不會重送人設…';
+      try{
+        const status=await L.rpc('guest_receipt',{
+          p_room:C.id,p_owner:owner,p_key:g.key,p_epoch:epoch,p_expected:prior.version,p_receipt:receipt
+        });
+        if(!valid())return stale();
+        if(status?.room!==C.id||status.owner!==owner||status.key!==g.key||status.epoch!==epoch||
+          !status.version||typeof status.version!=='string'||typeof status.confirmed!=='boolean'||
+          (status.confirmed&&status.version===prior.version))throw new Error();
+        if(status.confirmed){
+          receipt=null;clear(buttons);
+          note.textContent='伺服器已確認這次更新，代答卡已保留語氣和稱呼。';
+          cardPreference(C,g.key,{away:true,reviewed:true});
+          guestSync();
+        }else{
+          note.textContent=status.version===prior.version?'尚未查到這次更新。請稍後再查，不會重送。':
+            '目前是另一版代答卡，無法確認這次更新。請關閉後重新核對。';
+          if(status.version!==prior.version){receipt=null;clear(buttons);}
+        }
+      }catch{
+        if(!valid())return stale();
+        note.textContent='目前無法確認這次更新。連線後可以再查一次，不會重送。';
+      }finally{query.disabled=false;}
+    });
     const accept=async b=>{
-      if(sending||!valid())return;
-      sending=true;note.textContent='正在重新核對人設…';
+      if(sending||reading||approve.disabled)return;
+      if(!valid())return stale();
+      sending=true;inspect.disabled=true;note.textContent='正在重新核對人設…';
       try {
         await run(b,(async()=>{
-          const checked=await localAwayText(cfg.charId);
-          if(!valid())return;
-          if(checked!==persona||g&&!!guestStore()[C.id]?.every!==cfg.every){
+          const checked=await localAwayText(C,g,cfg,owner);
+          if(!valid())return stale();
+          if(checked.persona!==persona||checked.short!==short||g&&!!guestStore()[C.id]?.every!==cfg.every){
             note.textContent='人設或接話方式剛剛變更。請關閉後重新核對。';
             approve.disabled=true;
             return;
           }
           note.textContent='正在送出已核對的代答卡…';
-          await submit(b,owner,persona,prior,valid);
+          if(keeping)receipt=crypto.randomUUID();
+          await submit(b,owner,persona,prior,valid,keeping?{p_epoch:epoch,p_receipt:receipt}:null);
         })());
       }catch(e){
         if(valid()&&!e?.quiet){
-          note.textContent=(e.message||'連線中斷')+'。請關閉後重新確認代答狀態。';
+          if(keeping){
+            clear(extra);
+            const rejected=/^LINK_/.test(e?.code);
+            if(!receipt)note.textContent='無法重新核對人設。尚未送出，請關閉後再試。';
+            else if(e?.code==='MISSING')note.textContent='伺服器尚未支援保留補充，未替換代答卡。';
+            else if(rejected)note.textContent=(e.message||'設定已變更')+'。未替換代答卡，請關閉後重新核對。';
+            else{
+              note.textContent='未收到更新確認，可能已成功。請在關閉前查詢，不會重送人設。';
+              buttons.replaceChildren(query);
+              query.focus({preventScroll:true});
+            }
+          }else note.textContent=(e.message||'連線中斷')+'。請關閉後重新確認代答狀態。';
           approve.disabled=true;
         }
       }finally{sending=false;}
@@ -1279,13 +1391,19 @@
     openSheet('核對代答卡',[
       el('p.lk-p',{text:cfg.name+' · '+(C.info?.name||C.info?.peer?.name||'目前的聊天室')}),
       el('p.lk-p',{text:'以下是這次分享的人設，最多 1200 字。確認後會存到餘溫伺服器，供官方模型在你不在時以角色身分回覆。'}),
-      el('p.lk-p.pre',{'data-card-preview':'',dir:'auto',text:persona}),
+      ...(short?[el('b',{'data-brief-source':'',text:paceCopy().brief})]:[]),
+      preview,
       el('p.lk-p',{text:'接話方式 · '+(cfg.every?'每句都回':'點名或引用才回')}),
       el('p.lk-fine',{text:'群友可以看到回覆，不能直接讀取人設。費用算叫 TA 的那個人的對話額度。請移除私人資訊。你修改本機人設後，需要重新核對才會替換。'}),
-      el('p.lk-fine',{text:'這次不附上私聊、記憶或群內補充。換人設會清除雲端原有的群內補充，本機仍保留。關閉代答要等伺服器確認才生效。'}),
-      note,el('div.lk-acts.one',null,approve)
-    ],{cls:'tall',onClose:()=>{persona='';if(sheetFns.cardAccept===accept)delete sheetFns.cardAccept;}});
+      guidance,extra,note,buttons
+    ],{cls:'tall',onClose:()=>{
+      closed=true;persona='';receipt=null;clear(preview);clear(extra);reading?.abort();stopWatch?.();
+      if(sheetFns.cardAccept===accept)delete sheetFns.cardAccept;
+    }});
     token=shTok;
+    shOpen.cardCheck=check;
+    stopWatch=W?.onVisibility?.(shown=>{if(!shown&&!closed&&shOpen?.tok===token)closeSheet();});
+    if(closed)stopWatch?.();
   }
   function guestNew() {
     var C = S.chat; if (!C || !C.info) return;
@@ -1499,6 +1617,12 @@
     const index=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
     const pick=(...choices)=>choices[index]||choices[0];
     return {
+      brief:pick('本群短人設','本群简短人设','このグループの人物設定','이 그룹의 짧은 캐릭터 설정','Short bio for this group'),
+      example:pick('例如，園藝社的阿澄。喜歡仙人掌，常用植物打比方。','例如，园艺社的阿澄。喜欢仙人掌，常用植物打比方。','例　園芸部のアキ。サボテンが好きで、よく植物にたとえる。','예시　원예부 하늘. 선인장을 좋아하고 식물에 자주 비유한다.','For example, Ren from the gardening club loves cacti and uses plant metaphors.'),
+      scope:pick('選填。這台裝置在本群回話時，改用這段文字取代角色原人設，語氣與關係照常。留白沿用原人設。','选填。这台设备在本群回话时，改用这段文字替换角色原人设，语气和关系照常。留空沿用原人设。','任意。この端末でこのグループに返信するときだけ元の人物設定を置き換えます。口調と関係はそのままです。空欄なら元の設定を使います。','선택 사항입니다. 이 기기에서 이 그룹에 답할 때만 원래 소개 대신 사용합니다. 말투와 관계는 그대로입니다. 비워 두면 원래 소개를 사용합니다.','Optional. Replaces the original bio on this device in this group. Tone and relationships stay in effect. Leave blank to use the original.'),
+      remote:pick('離線代答仍用上次確認的人設。若要更換，先儲存，再到角色卡按「核對並更新代答卡」。','离线代答仍用上次确认的人设。若要更换，先保存，再到角色卡按“核对并更新代答卡”。','留守中は前回確認した設定を使います。変更するには保存後に代理応答カードを確認して更新します。','부재중에는 마지막으로 승인한 소개를 사용합니다. 저장한 뒤 부재중 답장 카드를 확인하고 갱신하세요.','Away replies keep the last approved bio. To change it, save here, then review and update the away card.'),
+      reset:pick('確認改回角色原人設，最多使用前 1200 字。','确认改回角色原人设，最多使用前 1200 字。','元の人物設定に戻します（冒頭の最大1200文字）。','기존 소개로 돌아갑니다. 앞부분 최대 1200자까지 사용합니다.','Use the original character bio again, up to its first 1,200 characters.'),
+      invalid:pick('短人設含無法使用的字元或超過長度。','简短人设包含无法使用的字符或超过长度。','設定が長すぎるか使えない文字があります。','소개가 너무 길거나 지원하지 않는 문자가 있습니다.','This bio is too long or contains unsupported characters.'),
       speed:pick('回覆速度','回复速度','返信速度','답장 속도','Reply speed'),
       fast:pick('最快','最快','最速','가장 빠르게','Fastest'),
       hint:pick('最快會在模型寫完、確認授權後送出。自訂速度包含模型生成時間。同一人補充後中止第一稿，已等的時間也會算入。兩者都遵守群聊發言間隔。',
@@ -1554,9 +1678,36 @@
     if (!G?.roomPeers || !G.localProfile || !login || g.owner!==user) return toast('請重新開啟聊天室');
     const peers=G.roomPeers(C.info), owner=peers.find(p=>p.me&&p.id===user);
     if (!owner) return toast('請重新確認聊天室成員');
-    const others=peers.filter(p=>!p.me), original=G.localProfile(user,C.id,cfg)||{}, ties=Object.create(null);
+    const localRecord=G.localProfile(user,C.id,cfg);
+    if(localRecord===undefined)return toast('無法讀取本機的群內設定。請檢查儲存空間後重試。');
+    const others=peers.filter(p=>!p.me), original=localRecord||{}, ties=Object.create(null);
     for (const p of peers) ties[p.key]=Array.from(String(original.ties?.[p.key]||'')).slice(0,80).join('');
     const speed=paceCopy();
+    const group=C.info?.kind==='group';
+    const brief=group&&G.validBrief?el('textarea.wk-input.lk-area',{rows:3,maxlength:240,'aria-label':speed.brief,
+      'data-role-brief':'',placeholder:speed.example,dir:'auto',autocomplete:'off'}):null;
+    const useOriginal=el('input',{type:'checkbox','data-brief-reset':''});
+    const reset=el('label.lk-fine',{hidden:true},[useOriginal,' '+speed.reset]);
+    const note=el('p.lk-fine',{'data-brief-count':'',role:'status'});
+    const briefValue=()=>brief?brief.value.trim():original.brief||'';
+    const needsReset=()=>!!original.brief&&!briefValue();
+    function reflectBrief(){
+      if(!brief)return;
+      note.textContent=brief.value.length+' / 240';
+      reset.hidden=!needsReset();
+      if(reset.hidden)useOriginal.checked=false;
+    }
+    if(brief){
+      brief.value=original.brief||'';
+      brief.addEventListener('input',reflectBrief);
+      reflectBrief();
+    }
+    const usableBrief=()=>{
+      if(!brief)return true;
+      if(briefValue()&&!G.validBrief(brief.value)){brief.focus();toast(speed.invalid);return false;}
+      if(needsReset()&&!useOriginal.checked){useOriginal.focus();toast(speed.reset);return false;}
+      return true;
+    };
     const rate=el('select.wk-input',{'aria-label':speed.speed},[0,80,70,60].map(n=>
       el('option',{value:String(n),text:n?n+' WPM':speed.fast})));
     rate.value=String([60,70,80].includes(original.wpm)?original.wpm:0);
@@ -1593,13 +1744,13 @@
       if(!valid()||!loginGuard()||W?.isCurrentProfile?.()===false||C.guestMine.name!==g.name)return false;
       const latest=guestStore()[C.id];
       return latest?.key===g.key && latest.charId===cfg.charId &&
-        JSON.stringify(G.localProfile(user,C.id,latest)||{})===JSON.stringify(original) &&
+        JSON.stringify(G.localProfile(user,C.id,latest))===JSON.stringify(localRecord) &&
         JSON.stringify(G.roomPeers(C.info))===JSON.stringify(peers);
     };
     const access=()=>!!epoch && C.scope?.epoch===epoch && C.scope.enabled===true && C.scope.consent===true;
     const collect=()=>{
       remember();ties[owner.key]=mine.value.trim();
-      return {wpm:Number(rate.value),style:style.value.trim(),
+      return {wpm:Number(rate.value),style:style.value.trim(),...(briefValue()?{brief:briefValue()}:{}),
         ties:Object.fromEntries(peers.filter(p=>ties[p.key]).map(p=>[p.key,ties[p.key]]))};
     };
     const initial=JSON.stringify(collect());
@@ -1607,7 +1758,7 @@
     const sharing=el('p.lk-fine'), clearAction=el('button.lk-link',{'data-a':'sheet-fn','data-f':'clearRole',text:'清除代答用的群內補充'});
     const refreshShared=shared=>{
       clearAction.hidden=!shared;
-      sharing.textContent=(shared?'代答已留有上次同步的補充。':'代答尚未收到群內補充。')+'可先比較兩邊的說話習慣與稱呼，選擇帶回本頁。確認同步後才會交給本群的代答卡使用。更換人設、關閉代答或群內授權重設後會清除。';
+      sharing.textContent=(shared?'代答已留有上次同步的補充。':'代答尚未收到群內補充。')+'可先比較兩邊的說話習慣與稱呼，選擇帶回本頁。確認同步後才會交給本群的代答卡使用。更換人設時可先核對並保留。關閉代答或群內授權重設後會清除。';
     };
     refreshShared(C.scope?.shared);
     const saveLocal=(groupRole,synced=false)=>{
@@ -1615,10 +1766,13 @@
       if(!G.localProfile(user,C.id,cfg,groupRole)||
         JSON.stringify(G.localProfile(user,C.id,cfg))!==JSON.stringify(groupRole))return toast(synced?'已同步到代答，本機儲存失敗。':'儲存失敗，請檢查裝置空間');
       G.profileChanged(C.id);
-      closeSheet();toast(synced?'已儲存並同步到離線代答':C.scope?.shared?'已儲存在這台裝置，離線代答仍用上次同步的內容':'已儲存，下次回話時生效');
+      const separate=cfg.away&&(groupRole.brief||original.brief);
+      closeSheet();
+      toast(separate?(synced?'語氣與稱呼已同步。代答人設未變更。':'已儲存到這台裝置。代答人設未變更。'):
+        synced?'已儲存並同步到離線代答':C.scope?.shared?'已儲存在這台裝置，離線代答仍用上次同步的內容':'已儲存，下次回話時生效');
     };
     const canCompare=()=>configured()&&access()&&!document.hidden&&guestStore()[C.id]?.away===true;
-    sheetFns.saveRole=()=>{if(!loading&&!comparison&&!trial)saveLocal(collect());};
+    sheetFns.saveRole=()=>{if(!loading&&!comparison&&!trial&&usableBrief())saveLocal(collect());};
     sheetFns.shareRole=b=>compareRole(b,false);
     sheetFns.clearRole=b=>{
       if(!valid()||loading||comparison||trial)return;
@@ -1628,9 +1782,10 @@
     };
     async function compareRole(b,clearOnly){
       if(comparison||trial||loading)return;
+      if(!clearOnly&&!usableBrief())return;
       if(!canCompare())return toast('請先確認代答已開啟、成員與全員授權沒有變更。');
       const local=collect(), label=b.textContent;
-      const fresh=()=>canCompare()&&JSON.stringify(collect())===JSON.stringify(local);
+      const fresh=()=>canCompare()&&(clearOnly||!needsReset()||useOriginal.checked)&&JSON.stringify(collect())===JSON.stringify(local);
       const stale=()=>{
         if(shOpen?.tok===token){closeSheet();toast('成員、角色或授權已更新。請重新核對本機和代答設定。');}
       };
@@ -1666,32 +1821,48 @@
       finally{loading=b.disabled=false;b.textContent=label;}
     }
     const label=text=>el('b',{text});
-    const group=C.info?.kind==='group';
     const tryLine=el('button.wk-btn-ghost',{type:'button','data-a':'sheet-fn','data-f':'practice',text:'先試一句'});
-    const fresh=()=>group&&configured()&&access()&&!document.hidden;
-    sheetFns.practice=async()=>{
-      if(comparison||loading||trial)return;
+    const fresh=()=>group&&configured()&&access()&&!document.hidden&&(!needsReset()||useOriginal.checked);
+    const checkNames=el('button.wk-btn-ghost',{type:'button','data-a':'sheet-fn','data-f':'names',text:'核對稱呼'});
+    sheetFns.names=()=>openTrial(true);
+    sheetFns.practice=()=>openTrial(false);
+    async function openTrial(names){
+      if(comparison||loading||trial||!usableBrief())return;
       if(!fresh())return toast('請確認全員同意，並重新開啟角色卡。');
+      const snapshot=names?collect():null;
+      const exact=()=>fresh()&&(!names||JSON.stringify(collect())===JSON.stringify(snapshot));
       remember();
-      loading=true;
-      tryLine.disabled=true;
-      tryLine.textContent='正在載入⋯';
+      const field=names?checkNames:tryLine, title=field.textContent;
+      loading=field.disabled=true;
+      field.textContent='正在載入⋯';
       try{
         const panel=await import(new URL('link-practice-panel.mjs',document.baseURI).href);
-        if(!fresh()){if(valid())toast('成員或授權已改變，請重新開啟角色卡。');return;}
+        if(!exact()){if(valid())toast('成員、草稿或授權已改變，請重新核對。');return;}
         trial=panel.open({
-          W,sheet,valid:fresh,field:tryLine,owner,preferred,characterId:cfg.charId,peers:[owner,...others],
+          W,sheet,valid:exact,field,owner,preferred,characterId:cfg.charId,peers:[owner,...others],
+          names:names?{
+            scope:{roomId:C.id,ownerId:user,epoch,guestKey:g.key,guestName:g.name,characterId:cfg.charId},
+            ties:snapshot.ties,
+            edit:p=>{
+              if(!exact())return;
+              if(p===owner){mine.focus();return;}
+              const index=others.indexOf(p);
+              if(index<0)return;
+              remember();select.value=String(index);load();other.focus();
+            },
+          }:null,
           payload:(target,message,includeBook)=>({
             roomId:C.id,ownerId:user,epoch,guestKey:g.key,guestName:g.name,characterId:cfg.charId,
             ownerKey:owner.key,targetKey:target.key,ownerLabel:owner.label,targetLabel:target.label,
-            message,style:style.value.trim(),mine:mine.value.trim(),tie:target.me?'':ties[target.key]||'',includeBook
+            message,style:style.value.trim(),mine:mine.value.trim(),tie:target.me?'':ties[target.key]||'',includeBook,
+            ...(briefValue()?{brief:briefValue()}:{})
           }),
           close:()=>{trial=null;if(shOpen?.tok===token)shOpen.practice=null;},
           stale:()=>{if(shOpen?.tok===token){closeSheet();toast('成員或設定已變更，請重新開啟角色卡。');}}
         });
         if(shOpen?.tok===token)shOpen.practice=trial;
       }catch{if(valid())toast('載入試句工具失敗，請重新開啟。');}
-      finally{loading=false;tryLine.disabled=false;tryLine.textContent='先試一句';}
+      finally{loading=field.disabled=false;field.textContent=title;}
     };
     const paceBox=el('div',{'data-pace-box':''});
     const duration=ms=>ms<1000?ms+speed.ms:(ms/1000).toFixed(2)+speed.sec;
@@ -1707,15 +1878,17 @@
       const detail=paceBox.querySelector('details');
       if(expanded&&detail)detail.open=true;
     };
-    const handlers=['fillRole','practice','saveRole','shareRole','clearRole'].map(k=>[k,sheetFns[k]]);
+    const handlers=['fillRole','practice','names','saveRole','shareRole','clearRole'].map(k=>[k,sheetFns[k]]);
     openSheet('群內人設與關係',[
       el('p.lk-p',{text:g.name+' 會記得是你帶 TA 進來的。只填可以在群裡提到的內容。留白時，對其他人會保持初識的分寸。'}),
       label(speed.speed),rate,el('p.lk-fine',{text:speed.hint}),
       paceBox,
+      ...(brief?[label(speed.brief),brief,note,reset,el('p.lk-fine',{text:speed.scope}),
+        ...(cfg.away?[el('p.lk-fine',{text:speed.remote})]:[])]:[]),
       label('群內說話習慣'),style,label('與你（'+owner.label+'，邀請人）的關係和稱呼'),mine,
       el('button.lk-link',{'data-a':'sheet-fn','data-f':'fillRole',text:'從角色設定帶入空白欄位，先預覽'}),
       ...(others.length?[label('與其他成員或角色的關係和稱呼'),select,other]:[]),
-      ...(group?[el('div.lk-acts.one',null,tryLine),el('p.lk-fine',{text:'使用目前填寫的關係與說話習慣。須全員同意，試句不會發到群裡。'})]:[]),
+      ...(group?[el('div.lk-acts',null,[checkNames,tryLine]),el('p.lk-fine',{text:'須全員同意。核對稱呼只查成員和授權，不使用模型。試句不會發到群裡。'})]:[]),
       el('p.lk-fine',{text:'「儲存」只更新這台裝置。全員同意後，你的模型會根據設定在群裡回話。'}),
       ...(cfg.away===true&&typeof C.scope?.shared==='boolean'?[
         sharing,
@@ -1725,6 +1898,7 @@
       el('div.lk-acts',null,[el('button.wk-btn-ghost',{'data-a':'sheet-close',text:'取消'}),el('button.wk-btn',{'data-a':'sheet-fn','data-f':'saveRole',text:'儲存'})])
     ],{cls:'tall',onClose:()=>{
       trial?.stop();comparison?.stop();
+      if(brief)brief.value='';
       for(const [k,fn] of handlers)if(sheetFns[k]===fn)delete sheetFns[k];
     }});
     const token=shTok;
@@ -1807,12 +1981,14 @@
       const local=current();
       if(!local||busy||!here()||cardFlag(C.id))return;
       ++seq;
-      return previewAway(b,C,g,{...local,name:g.name,every:!!local.every},async(_b,who,persona,prior,active)=>{
-        const sent=await reviewRpc(C,who,g.key,'share',{p_expected:prior.version,p_persona:persona,p_every:!!local.every});
+      return previewAway(b,C,g,{...local,name:g.name,every:!!local.every},async(_b,who,persona,prior,active,keep)=>{
+        const sent=await reviewRpc(C,who,g.key,keep?'keep':'share',{
+          p_expected:prior.version,p_persona:persona,p_every:!!local.every,...keep
+        });
         if(!valid()||!sent.away)return;
         const saved=cardPreference(C,g.key,{away:true,reviewed:true});
         if(active())closeSheet();
-        toast(saved?'已啟用核對過的代答卡':'已啟用代答，本機儲存失敗。請重新檢查設定。');
+        toast(saved?(keep?'已更新代答卡並保留語氣和稱呼':'已啟用核對過的代答卡'):'已啟用代答，本機儲存失敗。請重新檢查設定。');
         guestSync();
         await refreshInfo();
       });
@@ -2250,6 +2426,7 @@
     shOpen?.correction?.check();
     shOpen?.book?.check(data.epoch);
     shOpen?.roleReview?.check();
+    shOpen?.cardCheck?.();
     paintHead();
   }
 
