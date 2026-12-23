@@ -17,6 +17,10 @@ const close = async () => {
   await $('#cnsheet').waitFor({state:'hidden'});
 };
 const fits = selector => $(selector).evaluate(el => el.scrollWidth <= el.clientWidth + 1);
+// Keep the initial relay probe in flight until a phone user has focused a
+// tool. A background check must not replace that button mid-interaction.
+let releaseProbe;
+const probe = new Promise(resolve => { releaseProbe = resolve; });
 let protectedBridge = false, upstream = 'xiaohongshu';
 page.setDefaultTimeout(6500);
 page.on('pageerror', e => errors.push(e.message));
@@ -47,6 +51,7 @@ try {
         traffic.push({type:'probe',url:u.href,auth});
         return route.fulfill({headers,status:protectedBridge ? 401 : 200,json:{}});
       }
+      if (u.origin === relay && u.pathname.endsWith('/functions/v1/mcp')) await probe;
       return route.fulfill({headers,json:{ok:true}});
     }
     const body = req.postDataJSON(), rpc = direct ? body : body.rpc;
@@ -70,6 +75,15 @@ try {
   });
   await page.goto(origin+'/os/Connect.html#mobile');
   await $('.cn-p-mobile').waitFor();
+  await $('#cnrelay.wait').waitFor();
+  const target = $('.cn-readers [data-id="wechat-moments"]');
+  await target.focus();
+  const pressed = await target.elementHandle();
+  releaseProbe();
+  await $('#cnrelay.ok').waitFor();
+  assert(await pressed.evaluate(el => el.isConnected && el === document.activeElement),
+    'relay readiness must preserve the focused phone tool');
+  await pressed.dispose();
   assert(await fits('#cnview'));
   for (const id of ['mcd-mcp','didi','baidu','wechat-moments','xiaohongshu','fetcher']) {
     const btn = $('.cn-readers [data-id="'+id+'"]');
