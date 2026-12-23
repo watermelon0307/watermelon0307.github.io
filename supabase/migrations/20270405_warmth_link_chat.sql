@@ -1247,6 +1247,18 @@ begin
     from public.warmth_link_members x join public.warmth_link_rooms r on r.id = x.room_id where x.user_id = me;
   o := public.warmth_link_badge() || jsonb_build_object('last', greatest(v_last, coalesce(p_after, 0)), 'now', now(), 'items', '[]'::jsonb);
   if p_after is null then return o; end if;
+  -- 剛到的好友申請、剛成為好友的人：正開著 App 的話跳一下；一分鐘以前的只算進數字
+  o := o || jsonb_build_object(
+    'asks', (select coalesce(jsonb_agg(q.j), '[]'::jsonb) from (
+        select jsonb_build_object('id', r.id, 'name', p.nickname, 'avatar', p.avatar, 'text', public.warmth_link__veil(me, r.note), 'at', r.created_at) j
+          from public.warmth_link_requests r join public.warmth_link_profiles p on p.id = r.from_id
+         where r.to_id = me and r.status = 'pending' and r.kind = 'add' and r.created_at > now() - interval '1 minute' and not public.warmth_link__is_blocked(me, r.from_id)
+         order by r.id desc limit 3) q),
+    'pals', (select coalesce(jsonb_agg(q.j), '[]'::jsonb) from (
+        select jsonb_build_object('id', p.id, 'name', p.nickname, 'avatar', p.avatar, 'at', f.created_at, 'asked', f.source -> 'out' = 'true'::jsonb, 'by', f.source ->> 'by',
+            'room', (select d.id from public.warmth_link_rooms d where d.kind = 'direct' and d.a_id = least(me, p.id) and d.b_id = greatest(me, p.id) limit 1)) j
+          from public.warmth_link_friends f join public.warmth_link_profiles p on p.id = f.friend_id
+         where f.user_id = me and f.created_at > now() - interval '1 minute' order by f.created_at desc limit 3) q));
   return o || jsonb_build_object('items', (select coalesce(jsonb_agg(jsonb_build_object('id', q.mid, 'room', q.room, 'thread', q.thread, 'from', q.sender_id, 'who', public.warmth_link__called(me, q.room, q.sender_id),
       'title', public.warmth_link__place(q.room, me), 'group', q.kind = 'group', 'text', q.text, 'at', q.at, 'special', q.special, 'call', q.call) order by q.mid desc), '[]'::jsonb)
     from (

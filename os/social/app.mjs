@@ -33,5 +33,6 @@ if (root && document.getElementById('social')) {
   // 帳號安全、通知、匯出、註銷是帳號自己的事：好友功能被停用、還沒開通時也要打得開
   const own = ['safety', 'notify', 'export', 'close'].includes(parse(location.hash).key) && window.WarmthLink?.session();
   if (own) open(stage, location.hash); else enter(stage, parse(location.hash).title, () => open(stage, location.hash));
+  try { window.top.document.dispatchEvent(new Event('warmth:friends')); } catch { /* 單獨開這一頁 */ }   // 正在加人：外殼開始盯著，對方一申請就跳出來
   addEventListener('hashchange', () => { stage.reset(); open(stage, location.hash); });   // 已經開著又從別的地方點進來
 }

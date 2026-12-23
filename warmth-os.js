@@ -4761,11 +4761,12 @@
     } catch { /* 略過 */ }
   })();
 
-  // ---------- 真人好友的新訊息提醒（os/social/news.mjs）：人不在聊天室也看得到、聽得到。有真人聊天的帳號才載入，等畫面閒下來再載 ----------
+  // ---------- 真人好友的新訊息提醒（os/social/news.mjs）：人不在聊天室也看得到、聽得到。有真人聊天的帳號才載入，等畫面閒下來再載；
+  // 打開過好友中心的人（os/social/app.mjs 發 warmth:friends）還沒有好友也先盯著：對方一申請就看得到 ----------
   (() => {
-    const KEY = "warmth.link.badge"; let mod = null, loading = false, asked = "";
+    const KEY = "warmth.link.badge"; let mod = null, loading = false, asked = "", want = "";
     const me = () => (window.YowenID?.mode === "supabase" && window.WarmthLink?.session()?.id) || "";
-    const due = () => { try { const b = JSON.parse(localStorage.getItem(KEY) || "null"); return !!(b && b.u === me() && (b.rooms || b.unread || b.requests)); } catch { return false; } };
+    const due = () => { if (want && want === me()) return true; try { const b = JSON.parse(localStorage.getItem(KEY) || "null"); return !!(b && b.u === me() && (b.rooms || b.unread || b.requests)); } catch { return false; } };
     const idle = (fn, ms) => setTimeout(() => (window.requestIdleCallback || setTimeout)(fn, { timeout: 4000 }), ms);
     const run = () => {
       const id = me(); if (!id) return;
@@ -4780,7 +4781,8 @@
         }).catch(() => {}); // 沒用過好友功能，或伺服器還沒更新
       }
     };
-    const halt = () => { asked = ""; mod?.stop(); };
+    const halt = () => { asked = want = ""; mod?.stop(); };
+    document.addEventListener("warmth:friends", () => { want = me(); if (want && !window.WarmthNews) idle(run, 300); });
     document.addEventListener("yowen:authenticated", () => { halt(); idle(run, 1500); });
     document.addEventListener("yowen:logout", halt); document.addEventListener("yw:owner-leaving", halt);
     window.addEventListener("storage", e => { if (String(e.key || "").includes(KEY) && !window.WarmthNews) idle(run, 300); }); // 第一次打開聊天首頁、加了第一位好友

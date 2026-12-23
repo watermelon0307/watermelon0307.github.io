@@ -67,6 +67,12 @@ await withRoomDatabase('20270405_warmth_link_chat.sql', async ({ db, person, loa
   const trio = (await a.call('group_create', '三個人', [b.id, d.id])).room, hum = await say(b, trio, '群裡說話'); assert.deepEqual((await a.call('news', beep.id)).items.map((x) => [x.id, x.group, x.title]), [[hum.id, true, '三個人']], '隱藏私聊不影響群')
   await a.call('pref_set', 'rooms.hidden', { [trio]: { m: false } }, new Date().toISOString()); assert.deepEqual([(await a.call('news', beep.id)).items.length, (await a.call('badge')).unread], [0, 0], '隱藏的群也一樣')
   await a.call('pref_set', 'rooms.hidden', null, new Date().toISOString()); await run('update warmth_link_friends set hidden = false where user_id=$1 and friend_id=$2', a.id, b.id); assert.equal((await a.call('badge')).unread, 2)
+  // 剛成為好友、剛到的申請也在同一次回來；一分鐘以前的只算進數字，別人的看不到
+  await run('update warmth_link_friends set created_at = now()'); news = await a.call('news', 0)
+  assert.deepEqual(news.pals.map((x) => [x.id, x.asked, x.room]).sort(), [[b.id, true, room], [d.id, true, ad]].sort()); assert.deepEqual((await d.call('news', 0)).pals.map((x) => [x.id, x.asked]), [[a.id, false]], '被加的那一邊不說「通過了」')
+  await c.call('request', d.code, '我是旅人'); assert.deepEqual((await d.call('news', 0)).asks.map((x) => [x.name, x.text]), [['旅人', '我是旅人']]); assert.deepEqual([(await a.call('news', 0)).asks, (await c.call('news', 0)).asks], [[], []], '別人的申請看不到')
+  await run("update warmth_link_requests set created_at = created_at - interval '2 minutes' where to_id = $1 and status = 'pending'", d.id); await run("update warmth_link_friends set created_at = created_at - interval '2 minutes'")
+  news = await d.call('news', 0); assert.deepEqual([news.asks, news.pals, news.requests], [[], [], 1], '舊的只算進數字'); await run("delete from warmth_link_requests where to_id = $1 and status = 'pending'", d.id)
   // 還在等人接的語音通話
   const ring = await b.call('create_activity', room, 'voicecall', 'call1'); assert.equal((await a.call('news', hum.id)).items[0].call, 'voicecall'); await a.call('call', ring.meta.activity, 'end'); assert.equal((await a.call('news', hum.id)).items[0].call, null, '掛掉了就不用再響')
   await a.call('leave', trio); await a.call('read', room, ring.id); assert.equal((await a.call('badge')).unread, 0)
