@@ -212,6 +212,20 @@ const mine = {
   assert.equal(P(e.store.get('warmth.connect.servers'))[0].auth, 'sk-mcp-AAA');
 }
 
+// 3b. HTTP 工具：定義跟著走、金鑰不走；定義在別台被改過時，不沿用這台給過角色的自動授權（綁在 connectionId 上）
+{
+  const row = (o) => ({ id: 'h', name: 'H', url: 'https://h.example/', transport: 'rest', via: 'direct', authType: 'header', authName: 'X-Token', rest: [{ name: 'get_a', method: 'GET', template: '/a' }], on: true, ...o });
+  const d = make({ ...mine, 'warmth.connect.servers': J([row({ auth: 'sk-mcp-AAA', connectionId: 'c1', tools: [{ name: 'get_a' }] })]) });
+  const up = P(d.lsExport()['warmth.connect.servers']);
+  assert.deepEqual(up, [row()]);
+  d.lsApply({ 'warmth.connect.servers': J([row()]) });
+  assert.deepEqual([P(d.store.get('warmth.connect.servers'))[0].auth, P(d.store.get('warmth.connect.servers'))[0].connectionId], ['sk-mcp-AAA', 'c1']);
+  d.lsApply({ 'warmth.connect.servers': J([row({ rest: [{ name: 'get_a', method: 'GET', template: '/b' }] })]) });
+  assert.deepEqual([P(d.store.get('warmth.connect.servers'))[0].auth, P(d.store.get('warmth.connect.servers'))[0].connectionId], ['sk-mcp-AAA', undefined]);
+  d.lsApply({ 'warmth.connect.servers': J([row({ authName: 'X-Other' })]) });
+  assert.equal(P(d.store.get('warmth.connect.servers'))[0].auth, undefined, '金鑰要放的位置變了就要重填');
+}
+
 // 4. 雲端那份沒有這個設定＝別台刪了：這台跟著刪（原本的規則）；網易雲通行證不動
 {
   const d = make(mine);

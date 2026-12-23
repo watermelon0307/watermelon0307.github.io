@@ -161,7 +161,7 @@
 .cn-srv b, .cn-li b { display: block; font-size: 15px; }
 .cn-srv small, .cn-li small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: 12.5px; line-height: 1.55; color: var(--wk-ink-2); }
 .cn-tag { flex: none; display: inline-block; padding: 3px 9px; border-radius: var(--wk-r-xs); font-size: 12px; font-style: normal; font-weight: 600; line-height: 1.5; white-space: nowrap; color: var(--wk-ink-2); background: var(--wk-surface-2); }
-.cn-tag.ok, .cn-tag.k-official, .cn-tag.k-builtin { color: var(--wk-ok); background: color-mix(in srgb, var(--wk-ok) 14%, transparent); }
+.cn-tag.ok, .cn-tag.k-official, .cn-tag.k-builtin, .cn-tag.k-page { color: var(--wk-ok); background: color-mix(in srgb, var(--wk-ok) 14%, transparent); }
 .cn-tag.mcp, .cn-tag.k-server { color: var(--wk-sel-ink); background: var(--wk-acc-soft); }
 .cn-tag.wait, .cn-tag.k-self { color: var(--wk-warn); background: color-mix(in srgb, var(--wk-warn) 14%, transparent); }
 .cn-tag.self { color: var(--wk-warn); background: color-mix(in srgb, var(--wk-warn) 14%, transparent); }
@@ -548,3 +548,59 @@
 #cnrelay[hidden] { display: none; }
 .cn-p-qq .cn-mcp a.cn-btn { color: var(--wk-btn-ink); text-decoration: none; }
 .cn-p-qq .cn-mcp a.cn-btn.ghost { color: var(--wk-ink); }
+
+/* ---------- HTTP 工具（os/connect-rest.js） ---------- */
+.cn-form textarea.cn-plain { font-family: inherit; font-size: 16px; }
+.cn-form textarea[name=url] { overflow-wrap: anywhere; field-sizing: content; min-height: 76px; max-height: 40vh; }
+.cn-rest > .cn-mini { margin-top: 12px; }
+.cn-seg { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+.cn-seg legend { padding: 0; font-size: 13px; font-weight: 500; color: var(--wk-ink-2); }
+.cn-seg > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-top: 6px; }
+@media (min-width: 700px) { .cn-seg > div { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 340px) { .cn-seg label:last-child { grid-column: span 2; } }
+.cn-form .cn-seg label { position: relative; margin: 0; cursor: pointer; }
+.cn-form .cn-seg input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.cn-seg span { display: block; min-height: 50px; padding: 8px 12px; border-radius: 14px; background: var(--wk-well); transition: background var(--wk-t-fast) var(--wk-ease); }
+.cn-seg b { display: block; font: 600 13.5px/1.35 var(--cn-mono); color: var(--wk-ink); }
+.cn-seg small { display: block; font-size: 11.5px; line-height: 1.4; color: var(--wk-ink-2); }
+.cn-seg input:checked + span { background: var(--wk-acc-soft); box-shadow: inset 0 0 0 1.5px var(--wk-acc); }
+.cn-seg input:focus-visible + span { outline: 2px solid var(--wk-acc); outline-offset: 2px; }
+.cn-rsec { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--wk-line); }
+.cn-rsec b { font-size: 15px; }
+.cn-rsec small { font-size: 12.5px; color: var(--wk-ink-2); }
+.cn-rps, .cn-rhs, .cn-rlist { list-style: none; margin: 0; padding: 0; }
+.cn-rp { margin-top: 10px; padding: 14px; border-radius: var(--wk-r-sm); background: var(--wk-surface-2); }
+.cn-rph { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.cn-rph b { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.cn-rph small { flex: 1; font-size: 12px; color: var(--wk-ink-2); }
+.cn-rp label { margin-top: 10px; }
+.cn-form .cn-rp .cn-ck { min-height: 44px; align-items: center; padding: 8px 12px; }
+.cn-form .cn-rp .cn-ck input { margin: 0; }
+.cn-rh { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 40px; gap: 8px; align-items: center; margin-top: 8px; }
+.cn-form .cn-rh input { margin-top: 0; }
+.cn-more { margin-top: 18px; border-top: 1px solid var(--wk-line); }
+.cn-more > summary { display: flex; align-items: center; min-height: 48px; font-size: 14px; font-weight: 600; color: var(--wk-ink-2); cursor: pointer; }
+.cn-more > summary::after { content: ""; width: 7px; height: 7px; margin: 0 6px 4px auto; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+.cn-more[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.cn-more > summary::-webkit-details-marker { display: none; }
+.cn-more .cn-rsec { margin-top: 0; padding-top: 0; border: 0; }
+.cn-rview { margin-top: 18px; padding: 14px 16px; border-radius: var(--wk-r-sm); background: var(--wk-surface-2); font-size: 13px; line-height: 1.65; color: var(--wk-ink-2); }
+.cn-rview:empty { display: none; }
+.cn-rview > small { display: block; font-size: 12px; }
+.cn-rview > b { display: block; margin-top: 2px; font-size: 15px; color: var(--wk-ink); }
+.cn-rview code { font: 12px var(--cn-mono); color: var(--wk-ink-2); }
+.cn-rview .mono { margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; color: var(--wk-ink); }
+.cn-rview .cn-tag { margin-right: 8px; }
+.cn-rview .cn-tag, .cn-rlist .cn-tag { display: inline-block; }
+.cn-rview p + p { margin-top: 8px; }
+.cn-rlist { margin-top: 12px; }
+.cn-rlist li { display: flex; align-items: center; gap: 4px; padding: 10px 0; border-top: 1px solid var(--wk-line); }
+.cn-rlist li > div { flex: 1; min-width: 0; margin-right: 6px; }
+.cn-rlist b { display: block; font-size: 14.5px; }
+.cn-rlist small { display: block; margin: 2px 0 6px; font-size: 11.5px; color: var(--wk-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 380px) { .cn-rlist li { flex-wrap: wrap; } .cn-rlist li > div { flex-basis: 100%; } }
+#cnroot .wmc-warn { font-size: 12.5px; line-height: 1.6; }
+/* 新增服務時的一句話步驟（高德、瑞幸） */
+.cn-ftip { margin-top: 12px; padding: 14px 16px; border-radius: var(--wk-r-sm); background: var(--wk-surface-2); }
+.cn-ftip p { font-size: 13px; line-height: 1.7; color: var(--wk-ink-2); }
+.cn-ftip a { margin-top: 10px; text-decoration: none; color: var(--wk-ink); background: var(--wk-surface); }

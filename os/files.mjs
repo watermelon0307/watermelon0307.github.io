@@ -115,7 +115,7 @@ function render() {
     ${state.q&&button('reset',t('reset'))}
   </form>
   ${!state.trash&&h`<div class="row">
-    ${button('folder',t('newFolder'))}${button('text',t('newFile'),'primary')}${button('knowledge',t('knowledge'))}
+    ${button('folder',t('newFolder'))}${button('text',t('newFile'),'primary')}${button('knowledge',t('knowledge'))}${button('github','GitHub')}
     <label class="file">${t('import')}<input id="source" type="file" multiple accept=".txt,.md,.csv,.json,.html,.htm,.docx,.xlsx,.pdf,.png,.jpg,.jpeg,.webp,.gif,text/plain,image/png,image/jpeg,image/webp,image/gif"></label>
   </div>`}
   ${!state.trash&&!state.q&&d.dir.length>0&&h`<nav>${button('parent',t('root'),'plain')}
@@ -377,6 +377,7 @@ async function action(key,id) {
   const item=state.data?.items.find(r=>r.id===id)||current;
   const epoch=state.epoch;
   if (key==='folder'||key==='text') return draft(key);
+  if (key==='github') return W.go('GitHub.html');
   if (key==='parent') return navigate(id);
   if (key==='trash') return navigate('','',!state.trash);
   if (key==='reset') return navigate(state.parent,'',state.trash);
@@ -556,6 +557,7 @@ async function visit(id) {
   try { data=await W.api(api+'/'+encodeURIComponent(id)); }
   catch(e) { await navigate();throw e; }
   if (!active())return;
+  if (data.kind==='folder')return navigate(data.id);
   await navigate(data.parent);
   if (!active())return;
   await loadNames(data);

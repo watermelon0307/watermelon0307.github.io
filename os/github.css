@@ -1,0 +1,142 @@
+/* GitHub 倉庫。和虛擬檔案（files.css）同一套面板、按鈕與深色首卡。 */
+#gh {
+  --ink:var(--wk-ink,#172b3c);--muted:var(--wk-ink-2,#556577);
+  --accent:var(--wk-acc,#155d68);--paper:var(--wk-panel,#fffffff5);--on:#fff;--bad:#a23b32;--good:#1d7a4a;
+  --line:color-mix(in srgb,var(--ink) 15%,transparent);
+  color:var(--ink);font:15px/1.55 var(--wk-sans,system-ui,sans-serif);
+  background:var(--wk-bg,linear-gradient(152deg,#ddecf0,#f2f3f7 48%,#f5efe6));
+  height:100%;min-height:0;display:flex;flex-direction:column;
+  padding-top:var(--wos-top,env(safe-area-inset-top,0px));box-sizing:border-box;
+}
+#gh * {box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+#gh [hidden],#gh dialog:not([open]) {display:none!important}
+#gh :is(h1,h2,p,ol,ul,dl,dd,fieldset) {margin:0;padding:0;border:0}
+#gh h1 {font-size:19px;line-height:1.3}
+#gh h2 {font-size:17px;line-height:1.4}
+#gh small,#gh p {color:var(--muted);font-size:13.5px}
+#gh small {display:block;font-size:12.5px}
+#gh :is(.row,.line,header,nav) {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#gh .line {justify-content:space-between}
+#gh header,#feedback,#view,#bar {width:min(100%,850px);margin:0 auto;padding:14px clamp(14px,4vw,28px)}
+#gh header {flex-wrap:nowrap}
+#gh header>div {flex:1}
+#gh header small {font-size:10.5px;letter-spacing:.1em;font-weight:700}
+#gh svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex-shrink:0}
+#gh #feedback {margin:0 auto;padding:0 clamp(16px,4.4vw,30px) 12px;font-size:14px}
+#gh :is(#feedback,#failure):empty {display:none}
+#gh #failure {padding-top:12px;font-size:14px}
+#gh :is(button,select,input,textarea,.btn) {font:inherit;color:inherit;min-height:44px;line-height:1.45;border:1px solid var(--line);background:var(--paper);border-radius:13px;padding:9px 13px}
+#gh :is(button,.btn) {display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:14px;font-weight:600;text-decoration:none}
+#gh .btn svg {width:16px;height:16px}
+#gh header button {width:44px;padding:0}
+#gh button:disabled {opacity:.5;cursor:default}
+#gh :is(input:not([type=checkbox],[type=radio]),textarea,select) {font-size:16px;width:100%;-webkit-user-select:text;user-select:text}
+#gh input:is([type=checkbox],[type=radio]) {appearance:auto;width:20px;height:20px;min-height:0;margin:0;padding:0;accent-color:var(--accent);flex:none}
+#gh input:is([type=checkbox],[type=radio]):not(:checked,:indeterminate) {appearance:none;border:1.5px solid color-mix(in srgb,var(--ink) 48%,transparent);border-radius:5px;background:none}
+#gh input[type=radio]:not(:checked) {border-radius:50%}
+#gh input:is([type=checkbox],[type=radio]):disabled {opacity:.35}
+#gh textarea {resize:vertical}
+#gh label {display:grid;gap:6px;font-size:14px}
+#gh button.plain {color:var(--accent);background:transparent;border-color:transparent;padding-inline:9px}
+#gh :is(button,.btn).primary {background:var(--accent);border-color:transparent;color:var(--on)}
+#gh :is(button.warn,.error) {color:var(--bad)}
+#gh :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+
+#view {flex:1;display:grid;gap:16px;grid-template-columns:minmax(0,1fr);overflow:auto;overscroll-behavior:contain;align-content:start;padding-top:4px;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+#view section:not(.card,.hero),#view .cards {display:grid;gap:10px}
+#view h2 {padding-inline:2px}
+#gh .card {display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--paper);border:1px solid var(--line);box-shadow:0 10px 32px #18334a08}
+#gh .card.bad {border-color:color-mix(in srgb,var(--bad) 42%,transparent)}
+#gh .card>.row:last-child {margin-top:2px}
+#gh .hero {display:grid;gap:8px;padding:20px;border-radius:20px;color:#fff;background:linear-gradient(123deg,#113642,#265464 56%,#486675)}
+#gh .hero :is(p,small) {color:#d6eaf0}
+#gh .hero.me {grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;padding:15px 16px}
+#gh .hero .face {display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#ffffff24;font-weight:700;font-size:18px}
+#gh .hero .light {background:#ffffff17;border-color:#ffffff35;color:#fff}
+#gh .warnbox {padding:12px 14px;border-radius:14px;color:var(--ink);background:color-mix(in srgb,#d89a2b 17%,var(--paper));border:1px solid color-mix(in srgb,#d89a2b 40%,transparent)}
+#gh ol {display:grid;gap:9px;counter-reset:n;list-style:none}
+#gh ol li {position:relative;padding-left:32px;font-size:14px;counter-increment:n}
+#gh ol li::before {content:counter(n);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,transparent)}
+#gh form {display:grid;gap:12px}
+#gh form.one {display:flex;flex-wrap:nowrap}
+#gh form.one input {flex:1}
+#gh form.one button {flex:none}
+
+#gh .rows {background:var(--paper);border-radius:18px;border:1px solid var(--line);box-shadow:0 10px 32px #18334a08;overflow:hidden}
+#gh .rows>*+* {border-top:1px solid var(--line)}
+#gh .empty {padding:26px 18px;text-align:center}
+#gh button.item {width:100%;min-height:58px;justify-content:flex-start;text-align:start;gap:13px;padding:10px 14px;background:none;border-width:0;border-radius:0}
+#gh .rows>button.item+button.item {border-top:1px solid var(--line)}
+#gh .item>span {flex:1;display:grid;gap:1px}
+#gh .item b {font-weight:600;line-height:1.4}
+#gh .item small {font-weight:400}
+#gh .item .about {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#gh .item>svg:first-child {color:var(--accent);width:22px;height:22px}
+#gh .item>svg:last-child:not(:first-child) {width:16px;height:16px;opacity:.45}
+#gh .pickrow {display:flex}
+#gh .pickrow .tick {width:50px;flex:none;place-items:center;padding-left:8px;cursor:pointer}
+#gh .pickrow button.item {padding-left:6px;flex:1}
+#gh :focus-visible.item {outline-offset:-3px;border-radius:14px}
+
+#gh .tools {gap:10px;padding:12px}
+#gh .branch {grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding-left:4px}
+#gh .branch:has(span) {grid-template-columns:auto auto minmax(0,1fr)}
+#gh .branch svg {color:var(--accent)}
+#gh .branch select {appearance:none;padding-right:38px;text-overflow:ellipsis;background-repeat:no-repeat;background-size:5px 5px;background-position:calc(100% - 20px) 54%,calc(100% - 15px) 54%;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)}
+#gh nav {gap:2px;margin:-6px 0 -8px}
+#gh nav button {min-height:40px;padding:6px}
+#gh nav .here {color:var(--ink)}
+#gh nav span {opacity:.4}
+#gh .tag {display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;color:var(--muted);background:color-mix(in srgb,var(--ink) 8%,transparent);white-space:nowrap}
+#gh .tag.on {color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#gh .tags {gap:6px}
+#gh .result {border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+#gh .result ul {list-style:none;display:grid;gap:8px;max-height:220px;overflow:auto;padding-top:10px;font-size:13.5px}
+#gh summary {cursor:pointer;color:var(--accent);min-height:40px;display:flex;align-items:center;font-size:14px;font-weight:600}
+#gh summary::before {content:"";width:7px;height:7px;margin:0 9px 0 3px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .16s}
+#gh details[open]>summary::before {transform:rotate(45deg)}
+
+#gh .change {gap:8px;padding:10px 14px}
+#gh .change .line {flex-wrap:nowrap}
+#gh .change .tick {flex:1;display:flex;align-items:center;gap:11px;min-height:44px;cursor:pointer}
+#gh .stat {flex:none;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#gh .stat i {font-style:normal}
+#gh .add {color:var(--good)} #gh .del {color:var(--bad)}
+#gh .diff .dw-diff {max-height:56vh;margin-bottom:6px}
+#gh legend {padding:0 0 8px;font-size:14px}
+#gh fieldset {display:grid;gap:8px}
+#gh .opt {display:flex;gap:12px;align-items:center;min-height:52px;padding:9px 13px;border:1px solid var(--line);border-radius:13px;cursor:pointer}
+#gh .opt:has(input:checked) {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+#gh .opt b {font-weight:600}
+#gh #ship>.primary {width:100%}
+#gh #missing:empty {display:none}
+#gh .done {justify-items:center;text-align:center;padding:30px 20px}
+#gh .done .row {justify-content:center}
+#gh .ok {display:grid;place-items:center;width:58px;height:58px;border-radius:50%;color:var(--good);background:color-mix(in srgb,var(--good) 15%,transparent)}
+#gh .ok svg {width:28px;height:28px;stroke-width:2.2}
+
+#bar {display:flex;align-items:center;gap:8px;padding-block:10px calc(10px + max(env(safe-area-inset-bottom,0px),12px));background:var(--paper);border:1px solid var(--line);border-width:1px 0 0;box-shadow:0 -10px 30px #18334a12}
+#bar>div {flex:1}
+#bar button.primary {min-width:92px}
+@media(min-width:850px) { #bar {border-width:1px 1px 0;border-radius:20px 20px 0 0} }
+
+#gh dialog {margin:auto;inset:0;width:min(94%,620px);max-height:90%;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);color:inherit;border-radius:22px;background:var(--paper);padding:18px;box-shadow:0 16px 64px #0002}
+#gh dialog::backdrop {background:#0b22346e;backdrop-filter:blur(5px)}
+#modal {display:grid;gap:12px}
+#modal .line {flex-wrap:nowrap;align-items:flex-start}
+#modal .line h2 {padding-top:9px}
+#gh #look {padding:14px;border-radius:16px;border:1px solid var(--line);max-height:54vh;overflow:auto;overscroll-behavior:contain}
+#look img {display:block;max-width:100%;margin:0 auto;border-radius:10px}
+#gh dl {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;font-size:14px}
+#gh dt {color:var(--muted)}
+#gh dd {white-space:pre-wrap;font-weight:600}
+#gh dd span {display:block;font-weight:400}
+@media(prefers-color-scheme:dark) {
+  #gh {--ink:var(--wk-ink,#e9f2f5);--muted:var(--wk-ink-2,#b3c9d1);--paper:var(--wk-panel,#1c2d3b);--accent:var(--wk-acc,#a7dfdd);--on:#0c2931;--bad:#ffb5a9;--good:#7fe3bd;background:var(--wk-bg,#11212c)}
+}
+/* App 自己的日夜設定優先於裝置 */
+html.wk #gh {--paper:var(--wk-surface-solid,#fff)}
+html.wk:not(.wk-night) #gh {--on:#fff;--bad:#a23b32;--good:#1d7a4a}
+html.wk-night #gh {--on:#0c2931;--bad:#ffb5a9;--good:#7fe3bd}
+@media(prefers-reduced-motion:reduce) { #gh * {transition:none!important} }
