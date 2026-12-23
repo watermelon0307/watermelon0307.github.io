@@ -39181,6 +39181,28 @@ function _kA(e, A, t) {
 // 每一塊記 src（'ai'／'template'）、why（no-model／failed）；track 記寫的時候是戀愛線還是親情線（相冊用來分開「偷拍你」）。
 // 範本只留在快取裡，不給畫面（zkA、qkA、PkA、相冊都會濾掉）。opt.regen（「重試」）：只重寫還是範本的那幾塊，'ai' 的不動；
 // 同一位角色同一天同時只跑一次。舊快取沒有 src 的，ywTpExtraSrc 用同樣的種子重算範本比對。
+// Use only the bounded, already visible list to decide who needs a suffix.
+// Contact and permission views may have different members. A display label
+// is never a capability, a model input or a key for changing a grant.
+function ywTpLabels(from,visible) {
+  const match=name=>String(name).normalize("NFKC").replace(/\s+/gu,"").toLowerCase();
+  const own=match(from.name), counts=new Map([[own,1]]), used=new Set([own]), labels=new Map();
+  for(const peer of visible){
+    const key=match(peer.name);
+    counts.set(key,(counts.get(key)||0)+1);
+    used.add(key);
+  }
+  for(const peer of visible){
+    let name=peer.name;
+    if(counts.get(match(name))>1){
+      name+=" · "+AM(JSON.stringify([peer.id,peer.createdAt])).toString(36).slice(-4).toUpperCase();
+      while(used.has(match(name)))name+="·";
+      used.add(match(name));
+    }
+    labels.set(peer.id,name);
+  }
+  return labels;
+}
 // 聯絡人與 App 紀錄共用手機鎖。只讀取本機已經存在的關係與活動，
 // 不會開起其他 App、產生日程或對話，也不會把點閱動作寫回角色生活。
 function ywTpDirectory(A,id,mode) {
@@ -39212,11 +39234,14 @@ function ywTpDirectory(A,id,mode) {
       for(const r of db.all("SELECT a,b FROM social_friends WHERE status='friends' AND (a=? OR b=?) "+
           "ORDER BY updated_at DESC,a,b LIMIT 32",id,id))add(r.a===id?r.b:r.a,"friend");
     }
-    const relations=db.all("SELECT b,description FROM relations WHERE a=? ORDER BY b LIMIT 32",id);
-    for(const r of relations)add(r.b,"relation");
+    const descriptions=new Map();
+    for(const r of db.all("SELECT b,description FROM relations WHERE a=? ORDER BY b LIMIT 32",id)){
+      add(r.b,"relation");
+      descriptions.set(r.b,r.description);
+    }
     for(const peer of globalThis.YWAngel?.phonePeers?.(ywEventBridge(A),id)||[])add(peer,"meeting");
     if(!sources.size)return [empty,200];
-    const peers=db.all("SELECT id,name,data,kind FROM characters c WHERE c.id IN (SELECT value FROM json_each(?))"+
+    const peers=db.all("SELECT id,name,data,kind,created_at FROM characters c WHERE c.id IN (SELECT value FROM json_each(?))"+
       (blocks?" AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=c.id)":"")+
       (tables.has("an_accounts")?" AND NOT EXISTS(SELECT 1 FROM an_accounts a WHERE a.id=c.id AND a.active=0)":""),
       JSON.stringify([...sources.keys()]));
@@ -39224,16 +39249,17 @@ function ywTpDirectory(A,id,mode) {
     for(const row of peers){
       const peer=Q7(row);
       if(!visible(peer))continue;
-      const desc=relations.find(x=>x.b===peer.id)?.description;
+      const desc=descriptions.get(peer.id);
       if(desc && (ch.data.familyLock || peer.data.familyLock) && (u7(desc) || ywKinRomRe.test(desc)))continue;
-      allowed.set(peer.id,peer.name);
+      allowed.set(peer.id,{id:peer.id,name:peer.name,createdAt:peer.createdAt});
     }
-    const items=[];
-    for(const [peer,source] of sources){
-      if(allowed.has(peer))items.push({name:allowed.get(peer),source});
-      if(items.length===32)break;
+    const list=[];
+    for(const peer of sources.keys()){
+      if(allowed.has(peer))list.push(allowed.get(peer));
+      if(list.length===32)break;
     }
-    return [{contacts:items},200];
+    const labels=ywTpLabels(ch,list);
+    return [{contacts:list.map(p=>({name:labels.get(p.id),source:sources.get(p.id)}))},200];
   }
   // 依本地曆日（今天及前六天），不將存取時間、範本或角色未曾參與的排程算成 App 使用。
   const date=A.now(), now=date.getTime(), start=new Date(now);
@@ -39504,16 +39530,8 @@ function ywTpLinks(e,id) {
       version:saved||"",born:Math.max(from.createdAt,peer.createdAt)});
     if(out.size===64)break;
   }
-  // Match the same locally disambiguated name in both the approval card and
-  // the thread. An opaque suffix is a display cue only, never a lookup key.
-  const counts=new Map([[from.name,1]]), used=new Set();
-  for(const x of out.values())counts.set(x.peer.name,1+(counts.get(x.peer.name)||0));
-  for(const x of out.values()){
-    let label=x.peer.name;
-    if(counts.get(label)>1)label+=" · "+AM(JSON.stringify([x.peer.id,x.peer.createdAt])).toString(36).slice(-4).toUpperCase();
-    while(used.has(label))label+="·";
-    used.add(label);x.label=label;
-  }
+  const labels=ywTpLabels(from,Array.from(out.values(),x=>x.peer));
+  for(const x of out.values())x.label=labels.get(x.b);
   return out;
 }
 function ywTpLinkStamp(e,x,brief=false) {
