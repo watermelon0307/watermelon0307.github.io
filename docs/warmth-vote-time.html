@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在真人群組回覆揪團邀請前，用自己的行事曆和角色當地作息找時間。">
+<title>餘溫｜收到揪團邀請時比對角色作息</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#open">邀請</a><a href="#mine">自己</a><a href="#both">角色</a><a href="#picked">勾選</a><a href="#review">確認</a><a href="#sent">送達</a>
+</div></nav>
+<main>
+<section id="open">
+<header><span>餘溫　WARMTH LINK</span><span>01 / 06</span></header>
+<h1>揪團時一起看角色作息</h1>
+<p>在真人群組點「＋」→「揪團約時間」，打開一場投票中的邀請。已勾選的時段還能改。</p>
+<figure><img src="warmth-vote-time/open.png" width="390" height="844" alt="手作社邀請三位成員做手工書，有三個時段可投票。"></figure>
+<p class="note">只能看自己帶來的角色。全群要同意 AI 參與，角色須啟用自主生活，並開放手機和行程。</p>
+<footer><span>回覆揪團 · 手機操作圖</span><a href="#mine">看自己的空檔</a></footer>
+</section>
+<section id="mine">
+<header><span>餘溫　WARMTH LINK</span><span>02 / 06</span></header>
+<h2>先看看自己的行事曆</h2>
+<p>點「對照我的行事曆」。圖中的第三個時段和私人待辦重疊，前兩個時段都沒看到衝突。</p>
+<figure><img src="warmth-vote-time/mine.png" width="390" height="844" alt="三個時段按日期排序。最後一個時段顯示有一件重疊。"></figure>
+<p class="note">只讀取餘溫裡的行程，手機系統的日曆不在比對範圍。畫面以 UTC 示範，請依自己裝置的時區確認。</p>
+<footer><span>回覆揪團 · 手機操作圖</span><a href="#both">也對照角色作息</a></footer>
+</section>
+<section id="both">
+<header><span>餘溫　WARMTH LINK</span><span>03 / 06</span></header>
+<h2>再對照自己帶來的角色</h2>
+<p>點「回到揪團」→「也對照角色作息」。第一個時段阿澄有事，第二個時段兩邊都有空。</p>
+<figure><img src="warmth-vote-time/both.png" width="390" height="844" alt="阿澄第一個時段有衝突。其他兩個時段角色日程有空，只有第二個適合兩人。"></figure>
+<p class="note">若角色當天尚未存下日程，會按平日作息推估。推估的空檔只供參考，你仍可手動選。</p>
+<footer><span>回覆揪團 · 手機操作圖</span><a href="#picked">核對勾選</a></footer>
+</section>
+<section id="picked">
+<header><span>餘溫　WARMTH LINK</span><span>04 / 06</span></header>
+<h2>核對後只勾有空的時段</h2>
+<p>點「核對並勾選 1 個時段」。舊的勾選會被取代。上方顯示尚未送出，你還能自己調整。</p>
+<figure><img src="warmth-vote-time/picked.png" width="390" height="844" alt="第一個時段已取消勾選。第二個時段打勾，回覆數仍為零。"></figure>
+<p class="note">套用前會再查一次。若權限、作息或投票已改變，請重新比對。畫面上的結果最多保留兩分鐘。</p>
+<footer><span>回覆揪團 · 手機操作圖</span><a href="#review">確認時段</a></footer>
+</section>
+<section id="review">
+<header><span>餘溫　WARMTH LINK</span><span>05 / 06</span></header>
+<h2>哪些資料會傳給群組？</h2>
+<p>點「核對回覆」，確認群名和所選時段。想再改就點「返回」。按「送出回覆」才會投票。</p>
+<figure><img src="warmth-vote-time/review.png" width="390" height="844" alt="確認頁只列出一個已選時段，沒有角色資料或撞期原因。"></figure>
+<p class="note">你的選票會存入餘溫雲端。群友看到統計和自己的選擇。人少時，仍可能從票數猜到是誰回覆。</p>
+<footer><span>回覆揪團 · 手機操作圖</span><a href="#sent">核對選票</a></footer>
+</section>
+<section id="sent">
+<header><span>餘溫　WARMTH LINK</span><span>06 / 06</span></header>
+<h2>查看已儲存的選票</h2>
+<p>活動顯示「已儲存你的回覆」。你選的時間會標「我已投」。若連線中斷，重開投票核對。</p>
+<figure><img src="warmth-vote-time/sent.png" width="390" height="844" alt="第二個時段已有一人可以參加。回覆數從零變成一。"></figure>
+<p class="note">送出的是你自己的回覆。系統沒有替角色答應出席、通知其他人或建立私人行程。</p>
+<footer><span>回覆揪團 · 手機操作圖</span><a href="../index.html">回餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
