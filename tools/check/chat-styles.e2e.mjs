@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)), hits = []; let broken = false;
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><script>window.YWPreferences={chat:{keys:{layout:'warmth.chat.look.style'},layout:()=>localStorage.getItem('warmth.chat.look.style')||'warmth',setLayout:id=>{localStorage.setItem('warmth.chat.look.style',id);return true}}}</script>
@@ -18,7 +18,7 @@ const srv = createServer((q, r) => {
   try { const b = readFileSync(join(ROOT, p)); r.writeHead(200, { 'content-type': TYPE[extname(p)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(b); } catch { r.writeHead(404).end(); }
 }).listen(0, '127.0.0.1');
 await new Promise((ok) => srv.once('listening', ok));
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const browser = process.env.CHECK_WEBKIT === '1' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
   const page = await browser.newPage(), url = 'http://127.0.0.1:' + srv.address().port + '/os/t.html';
   const ink = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-ink').trim());
@@ -44,8 +44,80 @@ try {
   assert.equal(new Set(looks).size, ids.length, '每一種的配色都不同');
   // 抓不到：不會卡住，回到可用的預設配色；網路恢復再選一次就載得到
   await page.evaluate(() => localStorage.clear()); await page.goto(url); broken = true; hits.length = 0;
-  await page.evaluate((id) => new Promise((ok) => { WCS.on(ok); WCS.set(id); }), ids.at(-1));
+  const selected = ids.at(-1), file = sheet[selected];
+  const failedLinks = await page.evaluate((id) => new Promise((ok, fail) => {
+    const unsubscribe = WCS.on(() => {
+      unsubscribe();
+      // The open picker also repaints when the preference notification arrives.
+      try { WCS.attach({esc: String, svg: String, I: {check: ''}, layer: document.body}).gallery('', false); }
+      catch (e) { fail(e); return; }
+      ok([...document.querySelectorAll('link[data-wcs]')].map((link) => link.dataset.wcs));
+    });
+    WCS.set(id);
+  }), selected);
+  assert(!failedLinks.includes(file), '切換失敗後，通知訂閱者不能重複載入同一檔案');
+  assert.equal(hits.filter((f) => f === file).length, 1);
   assert.equal(await ink(), base, '抓不到樣式時退回預設配色，字還是看得見');
   broken = false; assert.equal(await page.evaluate((id) => WCS.need(id), ids.at(-1)), true, '之後會再試一次'); assert.notEqual(await ink(), base);
-  console.log('聊天排版載入：' + ids.length + ' 種，通過');
+  assert.equal(hits.filter((f) => f === file).length, 2);
+  // The parser-inserted startup link must follow the same rules as late selection.
+  broken = true; hits.length = 0;
+  await page.reload();
+  assert.equal(await page.evaluate(() => window.first), base);
+  assert.deepEqual(hits, [file]);
+  assert.deepEqual(await order(), ['chat-styles.css', 'chat-styles-art.css', 'chat-err.css']);
+  assert.equal(await page.evaluate(() => WCS.get()), selected, '失敗仍保留選擇');
+  broken = false;
+  const retried = await page.evaluate(async (id) => {
+    const button = document.createElement('button');
+    button.setAttribute('data-p', id);
+    const layout = WCS.attach({esc: String, svg: String, I: {check: ''}, layer: document.body});
+    layout.act('th-cs-style', button);
+    const count = document.querySelectorAll('link[data-wcs]').length;
+    WCS.set(id);
+    const a = WCS.need(id), b = WCS.need(id);
+    return [count, a === b, await a, await b];
+  }, selected);
+  assert.deepEqual(retried, [1, true, true, true], '再點同一排版可以重試，重疊請求合併');
+  assert.deepEqual(hits, [file, file]);
+  assert.notEqual(await ink(), base);
+  assert.deepEqual(await order(), ['chat-styles.css', 'chat-styles-art.css', file, 'chat-err.css']);
+  // A reconnect retries the selected file only, without opening the picker.
+  broken = true; hits.length = 0;
+  await page.reload();
+  assert.equal(await ink(), base);
+  broken = false;
+  assert.deepEqual(await page.evaluate(async () => {
+    window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('online'));
+    const count = document.querySelectorAll('link[data-wcs]').length;
+    return [count, await WCS.need(WCS.get())];
+  }), [1, true]);
+  assert.deepEqual(hits, [file, file]);
+  assert.notEqual(await ink(), base);
+  // A stale completion must neither undo nor notify twice about the last choice.
+  hits.length = 0;
+  const raced = await page.evaluate(async (id) => {
+    const changes = [], unsubscribe = WCS.on((value) => changes.push(value));
+    WCS.set(id);
+    WCS.set('warmth');
+    WCS.set(id);
+    await WCS.need(id);
+    unsubscribe();
+    return [WCS.get(), document.documentElement.dataset.chatStyle, changes];
+  }, ids[0]);
+  assert.deepEqual(raced, [ids[0], ids[0], ['warmth', ids[0]]]);
+  assert.deepEqual(hits, [sheet[ids[0]]]);
+  // Do not bring back a failed style after someone has switched away.
+  broken = true; hits.length = 0;
+  await page.reload();
+  broken = false;
+  assert.equal(await page.evaluate(() => {
+    WCS.set('warmth');
+    window.dispatchEvent(new Event('online'));
+    return document.querySelectorAll('link[data-wcs]').length;
+  }), 0);
+  assert.equal(await ink(), base);
+  assert.deepEqual(hits, [sheet[ids[0]]]);
+  console.log('聊天排版載入與恢復共 ' + ids.length + ' 種，通過');
 } finally { await browser.close(); srv.close(); }

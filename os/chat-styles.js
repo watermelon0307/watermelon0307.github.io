@@ -238,20 +238,36 @@
   var BASE = (document.currentScript && document.currentScript.src || 'chat-styles.js').replace(/chat-styles\.js.*$/, 'chat-styles/'), sheets = {};
   function sheetOf(id) { var c = BY[id] && BY[id].css; return c === true ? id : c || ''; }   // 這種排版的樣式檔叫什麼（沒有自己的檔就是空字串）
   function ready(id) { var f = sheetOf(id); return !f || sheets[f] === 1; }
+  // 初次開頁的 link 由解析器建立。先在文件捕捉它的結果，仍讓樣式擋住
+  // 後面第一個腳本。選單後加的 link 則直接聽自己的結果。
+  function watch(f, link) {
+    var host = link || document;
+    return (sheets[f] = new Promise(function (done) {
+      function finish(e) {
+        var el = e.target;
+        if (!link && (el.tagName !== 'LINK' || el.getAttribute('data-wcs') !== f)) return;
+        host.removeEventListener('load', finish, true);
+        host.removeEventListener('error', finish, true);
+        if (e.type === 'load') { sheets[f] = 1; done(true); }
+        else { el.remove(); delete sheets[f]; done(false); }
+      }
+      host.addEventListener('load', finish, true);
+      host.addEventListener('error', finish, true);
+    }));
+  }
   function need(id) {
     var f = sheetOf(id);
     if (ready(id)) return Promise.resolve(true);
     if (sheets[f]) return sheets[f];
-    return (sheets[f] = new Promise(function (done) {
-      var l = document.createElement('link'), after = null;
-      l.rel = 'stylesheet'; l.href = BASE + f + '.css'; l.setAttribute('data-wcs', f);
-      l.onload = function () { sheets[f] = 1; done(true); };
-      l.onerror = function () { l.remove(); delete sheets[f]; done(false); };   // 離線又沒快取過：下次再試
-      document.querySelectorAll('link[data-wcs], link[href^="chat-styles-art.css"]').forEach(function (x) { after = x; });
-      if (after) after.parentNode.insertBefore(l, after.nextSibling); else document.head.appendChild(l);
-    }));
+    var l = document.createElement('link'), after = null;
+    l.rel = 'stylesheet'; l.href = BASE + f + '.css'; l.setAttribute('data-wcs', f);
+    var pending = watch(f, l);
+    document.querySelectorAll('link[data-wcs], link[href^="chat-styles-art.css"]').forEach(function (x) { after = x; });
+    if (after) after.parentNode.insertBefore(l, after.nextSibling); else document.head.appendChild(l);
+    return pending;
   }
-  function needAll() { S.forEach(function (s) { need(s.id); }); }
+  // 選單開著時，變更通知也會重畫預覽。不要把這次重畫當成使用者重試。
+  function needAll() { if (!notifying) S.forEach(function (s) { need(s.id); }); }
 
   // ---------- 目前的選擇 ----------
   function get() {
@@ -265,24 +281,42 @@
     if (R.getAttribute('data-chat-lang') !== lang()) R.setAttribute('data-chat-lang', lang());
     return id;
   }
-  var subs = [];
-  function emit() { var id = apply(); need(id); subs.slice().forEach(function (fn) { try { fn(id); } catch (e) { /* 略過 */ } }); try { window.dispatchEvent(new CustomEvent('wcs:change', { detail: { id: id } })); } catch (e) { /* 略過 */ } }
+  var subs = [], notifying = false, selection = 0;
+  function emit() {
+    var id = apply(), previous = notifying;
+    notifying = true;
+    try {
+      subs.slice().forEach(function (fn) { try { fn(id); } catch (e) { /* 略過 */ } });
+      window.dispatchEvent(new CustomEvent('wcs:change', { detail: { id: id } }));
+    } catch (e) { /* 略過 */ }
+    finally { notifying = previous; }
+  }
+  function refresh() { need(get()); emit(); }
+  function retry() {
+    var id = get(), f = sheetOf(id);
+    if (!f || sheets[f]) return;
+    var turn = ++selection;
+    need(id).then(function (ok) { if (ok && turn === selection && get() === id) emit(); });
+  }
   function set(id) {
     if (!BY[id]) return false;
-    if (id === get()) return true;
+    if (id === get()) { retry(); return true; }
     if (!prefs.setLayout(id)) return false;
-    if (ready(id)) emit(); else need(id).then(function () { if (get() === id) emit(); });   // 樣式到了才換，不會先看到沒穿衣服的版面
+    var turn = ++selection;
+    if (ready(id)) emit();
+    else need(id).then(function () { if (turn === selection && get() === id) emit(); });
     return true;
   }
   (function () {
     var id = apply();
     if (ready(id)) return;
     if (document.readyState !== 'loading' || !document.currentScript) { need(id); return; }
-    var f = sheetOf(id); sheets[f] = 1;
+    var f = sheetOf(id); watch(f);
     document.write('<link rel="stylesheet" data-wcs="' + f + '" href="' + BASE + f + '.css">');
   })();
-  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.lang' || e.key === null) emit(); });
-  document.addEventListener('warmth:lang', emit);
+  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.lang' || e.key === null) refresh(); });
+  document.addEventListener('warmth:lang', refresh);
+  window.addEventListener('online', retry);
 
   // ---------- 圖示（餘溫自己的線條圖示，24 格、1.6 線寬） ----------
   var IC = {
@@ -432,7 +466,12 @@
     }
     function act(a, b) {
       if (a === 'th-cs-seg') { seg = b.getAttribute('data-p') === 'theme' ? 'theme' : 'layout'; return 'seg'; }
-      if (a === 'th-cs-style') { var id = b.getAttribute('data-p'); if (BY[id] && id !== get()) { set(id); return 'style'; } return 'none'; }
+      if (a === 'th-cs-style') {
+        var id = b.getAttribute('data-p');
+        if (!BY[id]) return 'none';
+        if (id === get()) { retry(); return 'none'; }
+        return set(id) ? 'style' : 'none';
+      }
       return '';
     }
     return { id: get, style: st, head: head, inbox: inbox, pane: pane, nav: nav, navBuild: navBuild, gallery: gallery, act: act, resetSeg: function () { seg = ''; }, t: t };
