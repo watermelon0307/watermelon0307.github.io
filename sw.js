@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23-v1687-mobile-relay";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23-v1696-keep-names";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -93,7 +93,7 @@ const SDK_PLAYER_COPIES = [
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",256748,"2afdd9a2b74803832b0b7664794eb4d9d8a16448cd4608ad8bc46c9119749faf"],
+  ["os/i18n.js",259292,"aa643c0d1745c0f44ada95ffd38b8c3e7dc41aa7979377af09f297adea58eed9"],
   ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
@@ -247,7 +247,7 @@ const FLOW_BUNDLE = [
   "os/Flow.html", ...FLOW_RUNNER, "vendor/fflate/fflate.umd.js", "os/flow/bootstrap.mjs",
   "os/flow/studio.css", "os/flow/studio.mjs", "os/flow/calendar-panel.mjs", "os/flow/tasks.mjs", "os/flow/team-panel.mjs",
   "os/flow/team.mjs", "os/flow/brief-panel.mjs", "os/flow/agent.mjs", "os/flow/agent-panel.mjs",
-  "os/flow/canvas.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/cloud-handoff.mjs", "os/flow/cloud-metrics.mjs", "os/flow/cost-panel.mjs",
+  "os/flow/canvas.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/cloud-handoff.mjs", "os/flow/cloud-metrics.mjs", "os/flow/cloud-compare.mjs", "os/flow/cost-panel.mjs",
   "os/flow/diagnostics.mjs", "os/flow/fields.mjs", "os/flow/library.mjs", "os/flow/link.mjs",
   "os/flow/remote.mjs", "os/flow/validate-worker.mjs"
 ];
@@ -412,7 +412,7 @@ const SHELL_LIST = [
   "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
-  "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
+  "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
   "yw-diag.js", "yw-official.js", "yw-cores.js", "yw-ads-config.js", "yw-ads.js", "yw-notice.js", "yw-visit.js", "yw-profile-sync.js", "yw-phone-tools.js", "yw-len.js", "yw-hans.js", "yw-music-account.js", "yw-ncm.js", "yw-audio.js", "yw-sing.js",
   "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-voice-form.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
   "yw-city3d-guard.js", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-locate.js", "os/locate-panel.js", CITY_TABLE[0], "yw-percept-collect.js", "os/bluetooth.js", "yw-device-web.js", "yw-device-iphone.js",
@@ -520,7 +520,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23-v1687-mobile-relay";
+const STARTUP_VERSION = "2026-12-23-v1696-keep-names";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -645,7 +645,7 @@ const REOPEN = [
   "yw-ring.js", "yw-phone-tools.js", "os/remote-link.js", "os/phone-agent.js", "os/phone-agent-page.js", "os/dream-store.js",
   "os/mcp-agent.js", ...FLOW_COMMON,
   "os/mcp-vault.js", "os/mcp.js", "os/ocr.js", "os/link-api.js", "os/link-guests.js",
-  "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
+  "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
   "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs",

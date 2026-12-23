@@ -1,9 +1,9 @@
 /* The same private day works in both the event log and the role profile. */
-#universe [data-cmd="dayReview"], #lf-soul button[data-a="soul-review"] {
+#universe [data-cmd="dayReview"], #lf-soul button:is([data-a="soul-review"],[data-a="soul-pair"]) {
   color:var(--wk-acc,#315f93);
   min-height:max(44px,calc(44px / var(--wos-s,1)));
 }
-#lf-soul button[data-a="soul-review"] {
+#lf-soul button:is([data-a="soul-review"],[data-a="soul-pair"]) {
   margin:4px 0 10px; padding:7px 14px; border-radius:14px;
   background:color-mix(in srgb,currentColor 9%,transparent); max-width:100%;
   white-space:normal; overflow-wrap:anywhere;
@@ -73,7 +73,49 @@ dialog.soul-review::backdrop {background:rgba(25,38,58,.42)}
 .soul-review .sd-periods li:last-child>div::before {bottom:auto;height:23px}
 .soul-review .sd-periods li:only-child>div::before {display:none}
 .soul-review .sd-periods li>div::after {content:"";position:absolute;left:-4px;top:19px;width:9px;height:9px;background:var(--wk-acc-fill,#749bbb);border-radius:50%}
+.soul-review .sd-role {display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:17px}
+.soul-review .sd-role small,.soul-review .sd-day small {font-size:12px;color:var(--sd-sub);font-weight:500}
+.soul-review .sd-role small {flex:none;max-width:56%;text-align:end}
+.soul-review .sd-days {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.soul-review .sd-day {
+  padding:11px 12px;border-radius:15px;border:1px solid var(--sd-line);
+  display:flex;flex-direction:column;align-items:stretch;gap:3px
+}
+.soul-review .sd-day:last-child {background:var(--sd-tint)}
+.soul-review .sd-day label {color:var(--sd-sub);font-size:13px}
+.soul-review .sd-day strong,.soul-review .sd-day time {display:block;font-size:16px;font-weight:650;color:var(--sd-ink)}
+.soul-review .sd-day select {
+  display:block;width:100%;height:auto;min-height:max(44px,calc(44px / var(--wos-s,1)));
+  padding:3px 1px;font:inherit;font-size:14px;font-weight:600;letter-spacing:0;
+  margin:4px 0;border:1px solid var(--sd-line);border-radius:9px;
+  background:var(--sd-paper);color:var(--sd-ink);cursor:pointer
+}
+.soul-review .sd-options {display:flex;gap:6px 10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:12px 0}
+.soul-review .sd-options label {
+  display:flex;gap:7px;align-items:center;cursor:pointer;
+  min-height:max(44px,calc(44px / var(--wos-s,1)))
+}
+.soul-review .sd-options input {width:18px;height:18px;flex:none;accent-color:var(--sd-blue);margin:0}
+.soul-review .sd-explain {color:var(--sd-sub);font-size:13px;line-height:1.6}
+.soul-review .sd-explain strong {color:var(--sd-ink)}
+.soul-review .sd-compare {width:100%;table-layout:fixed;border-collapse:collapse;margin:10px 0 0;font-size:14px}
+.soul-review .sd-compare :is(th,td) {
+  padding:10px 4px;text-align:end;vertical-align:middle;border-bottom:1px solid var(--sd-line);font-weight:500
+}
+.soul-review .sd-compare th:first-child {width:35%;text-align:start;padding-inline-start:0}
+.soul-review .sd-compare thead th {font-size:13px;color:var(--sd-sub)}
+.soul-review .sd-compare td:last-child {color:var(--sd-blue);font-weight:700}
+.soul-review .sd-compare tfoot :is(th,td) {font-weight:700;border-bottom:none}
+.soul-review .sd-compare tbody tr[hidden] {display:none}
+.soul-review .sd-compare [scope=row] {line-height:1.35}
 @media(max-width:360px){
+  .soul-review .sd-days {gap:6px}
+  .soul-review .sd-day {padding:8px 6px}
+  .soul-review .sd-options button {padding:8px 10px}
+  .soul-review .sd-options {font-size:13px}
+  .soul-review .sd-compare :is(th,td) {padding:9px 2px}
+  .soul-review .sd-compare th:first-child {width:34%}
+  .soul-review .sd-day select {font-size:13px}
   .soul-review .sd-body {padding:13px}
   .soul-review .sd-intro {display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:12px}
   .soul-review .sd-intro>div {align-items:baseline;justify-content:space-between;flex-direction:row;flex-wrap:wrap;gap:4px 8px;margin-top:5px;text-align:start}

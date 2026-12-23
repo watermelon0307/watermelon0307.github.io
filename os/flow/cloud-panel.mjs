@@ -1,3 +1,4 @@
+import { candidates, compare, chooser, selectRows, selection, compared, limit } from './cloud-compare.mjs'
 import { analyze } from './cloud-metrics.mjs'
 import { chain, check } from './graph.mjs'
 import { validateCloud } from './cloud.mjs'
@@ -14,13 +15,13 @@ const selectedAccount = () => {
   check(!window.YWIdn?.scope, '雲端任務目前僅開放原始身分')
   return session
 }
-let pending, transfer, controller, report
+let pending, transfer, controller, report, comparison
 const initialOwner = window.WMCP.owner()
 const versions = new Map()
 const modal = $('#modal')
 function retire() {
   controller?.abort()
-  pending = transfer = controller = report = undefined
+  pending = transfer = controller = report = comparison = undefined
   versions.clear()
   if ($('#dialogbody [data-flow-cloud]')) {
     $('#dialogbody').replaceChildren()
@@ -84,6 +85,12 @@ export async function cloudPanel(action, id, project, render, currentOwner) {
     return result
   }
   try {
+    if (action.startsWith('cloudCompare')) {
+      report = pending = transfer = undefined
+      const batch = controller
+      return openCompare(action, show, request, active, () => batch.abort())
+    }
+    comparison = undefined
     return await open(action, id, project, show, request, active)
   } catch (e) {
     if (!active()) return
@@ -91,6 +98,47 @@ export async function cloudPanel(action, id, project, render, currentOwner) {
       '</p>' + back + btn('dismiss', '關閉'))
   }
 }
+function openCompare(action, show, request, active, cancel) {
+  const view = comparison
+  check(active() && view && view.owner === selectedAccount().user.id, '請重新整理雲端任務。')
+  if (action === 'cloudCompareFile') {
+    check(view.summary && $('#dialogbody [data-flow-summary]'), '請重新讀取收據。')
+    download('warmth-flow-comparison.json', JSON.stringify(view.summary, null, 2))
+    return
+  }
+  view.summary = undefined
+  if (action === 'cloudCompare') {
+    show('比較執行收據', chooser(view.items, view.picked))
+    selection($('#dialogbody [data-flow-chooser]'), view.items)
+    return
+  }
+  const root = $('#dialogbody [data-flow-chooser]')
+  check(action === 'cloudCompareRead' && root, '請重新選擇收據。')
+  const rows = selectRows(root, view.items)
+  check(rows.length >= 2 && rows.length <= limit, '請選取 2 至 10 筆不同的任務。')
+  view.picked = new Set(rows.map(r => r.id))
+  show('比較執行收據', '<p role="status" data-reading>正在核對所選收據…</p>' + btn('cloudCompare', '停止讀取'))
+  const status = $('#dialogbody [data-reading]')
+  const live = () => active() && comparison === view && status.isConnected && modal.open
+  // Return control to the studio dispatcher so the stop button can abort
+  // in-flight reads. Every new action supersedes the prior controller.
+  void compare(rows, id => request('journal', { id }), live, (done, size) => {
+    if (live()) status.textContent = '已核對 ' + done + ' / ' + size + ' 筆收據。'
+  }).then(result => {
+    if (!live() || view.owner !== selectedAccount().user.id) return
+    view.summary = result.report
+    show('收據比對結果', compared(result))
+  }).catch(error => {
+    if (!live()) return
+    view.summary = undefined
+    const reason = error.name === 'TimeoutError' ? '讀取逾時。' :
+      error.message === '任務已有新紀錄，請重新整理清單再比較。' ? error.message : '有收據無法讀取或核對。'
+    show('比較執行收據', '<p role="alert">' + reason + '這次沒有合計。請重新整理清單或改選其他任務。</p>' +
+      btn('cloud', '重新整理清單') + btn('cloudCompare', '重新選擇') + btn('dismiss', '關閉'))
+    cancel()
+  })
+}
+
 async function open(action, id, project, show, request, active) {
   const last = project.versions.at(-1)
   const revision = versions.get(id)
@@ -258,12 +306,15 @@ async function open(action, id, project, show, request, active) {
     return
   }
   for (const task of list) versions.set(task.id, task.revision)
+  const items = candidates(list)
+  if (items.length >= 2) comparison = { owner: selectedAccount().user.id, items, picked: new Set() }
   show(
     '雲端任務',
     '<p>關閉網頁後仍可執行。每分鐘派送，支援時間、分支、資料轉換和輸出。僅接受無角色、無斷點的已發布版本。</p><p>想改用另一台裝置執行一次？先暫停，再登入同一帳號選「在這台接手」。裝置執行時需保持頁面開啟。</p>' +
       '<div class="actions">' +
       (last ? btn('cloudNew', '排程 v' + last.version, 'plus', 'primary') : '請先發布工作流') +
       btn('cloudProbe', '跨裝置核對', 'network') +
+      (comparison ? btn('cloudCompare', '比較執行收據') : '') +
       btn('tasks', '任務中心') +
       btn('cloud', '重新整理') +
       (list.some((r) => ['queued', 'running', 'paused'].includes(r.state))
