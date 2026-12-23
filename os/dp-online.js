@@ -860,14 +860,14 @@
     function card(t, small, body) { return '<section class="dp-card"><div class="dp-card-h"><b>' + esc(t) + '</b>' + (small ? '<small>' + esc(small) + '</small>' : '') + '</div>' + body + '</section>'; }
     function paint() {
       var h = DP.head('和朋友聯機', { kicker: '傳話遊戲' }) + '<div class="dp-room dp-onl">';
-      if (!ready) h += '<div class="dp-onl-wait">' + DP.art('pencil', 'lg') + '<p>正在確認聯機帳號…</p></div>';
+      if (!ready) h += '<div class="dp-onl-wait">' + DP.art('pencil', 'lg') + '<p>正在確認帳號…</p></div>';
       else if (ready.state !== 'ok') {
         h += '<section class="dp-card dp-onl-off"><div class="dp-card-h"><b>' + esc(STATE_TXT[ready.state] || '用不了') + '</b></div><p class="dp-p">' + esc(ready.msg || '現在用不了聯機。') + '</p>' +
           '<div class="dp-row"><button type="button" class="dp-btn" data-a="retry">' + ic('refresh') + '再試一次</button></div>' +
           '<p class="dp-note">不用聯機也能玩：回到大廳按「和角色一起玩」，和 AI 角色在這台裝置上玩。</p></section>';
       } else {
         var me = ready.me || {};
-        h += '<div class="dp-onl-me">' + DP.face({ name: me.nickname || '我', avatar: me.avatar || '' }, 40) + '<span><b>' + esc(me.nickname || '我') + '</b><small>用聯機名片的名字和頭像進房間</small></span></div>';
+        h += '<div class="dp-onl-me">' + DP.face({ name: me.nickname || '我', avatar: me.avatar || '' }, 40) + '<span><b>' + esc(me.nickname || '我') + '</b><small>用你的好友暱稱和頭像進房間</small></span></div>';
         h += card('開一個房間', '朋友用房間碼加入',
           '<button type="button" class="dp-modepick t-' + ((DP.ART && DP.ART.TINT[mode.id]) || 'pink') + '" data-a="mode">' + DP.art(mode.id, 'md') + '<span><small>玩法 ・ 點一下換</small><b>' + esc(mode.zh) + '</b><em>' + esc(mode.desc) + ' ・ ' + mode.min + '–' + mode.max + ' 人</em></span>' + ic('next') + '</button>' +
           '<label class="dp-field"><span>房間密碼<small>可以不設；設了要密碼才能進來</small></span><input class="dp-in dp-pass" data-k="pass" maxlength="24" autocomplete="off" placeholder="不設密碼"></label>' +
@@ -1069,7 +1069,7 @@
       var sh = DP.sheet('<p class="dp-note">選好友，會在聊天裡傳房間碼給對方。</p><div class="dp-people" data-k="fr"><p class="dp-note">讀取好友中…</p></div>', { title: '邀請好友', wide: true });
       W.friends().then(function (list) {
         var box = $('[data-k=fr]', sh.el); if (!box) return;
-        if (!list.length) { box.innerHTML = '<p class="dp-note">還沒有聯機好友。可以先在「聯機好友」用好友碼加朋友，或直接把房間碼傳給他。</p>'; return; }
+        if (!list.length) { box.innerHTML = '<p class="dp-note">還沒有好友。可以先到聊天的「通訊錄」加好友，或直接把房間碼傳給對方。</p>'; return; }
         box.innerHTML = list.map(function (f) { return '<button type="button" class="dp-person" data-id="' + esc(f.id) + '">' + DP.face({ name: f.remark || f.nickname, avatar: f.avatar }, 40) + '<span><b>' + esc(f.remark || f.nickname || '朋友') + '</b><small>' + esc(f.remark ? f.nickname : '') + '</small></span>' + ic('send', 'dp-i ck') + '</button>'; }).join('');
         DP.hydrate(box);
       }, function (e) { var box = $('[data-k=fr]', sh.el); if (box) box.innerHTML = '<p class="dp-note">' + esc(msgOf(e, '讀不到好友')) + '</p>'; });
@@ -1121,7 +1121,7 @@
         if (k === 'kick') { sh.close(); DP.confirm(x.ai ? '請離座位' : '請離房間', x.ai ? '這位角色會離開座位。' : '請離之後，' + o.name + ' 不能再用房間碼回來。', '請離', true).then(function (ok) { if (ok) rpc('kick', { p_room: s.room, p_seat: seat }).then(function () { s.poke(0); }, function (er) { DP.toast(msgOf(er)); }); }); }
         else if (k === 'host') { sh.close(); rpc('host_set', { p_room: s.room, p_seat: seat }).then(function () { DP.toast('房主交給 ' + o.name + ' 了'); s.poke(0); }, function (er) { DP.toast(msgOf(er)); }); }
         else if (k === 'report') { sh.close(); reportSheet(seat, o.name); }
-        else if (k === 'block') { sh.close(); DP.confirm('封鎖 ' + o.name, '封鎖後你看不到他的聊天和留言，他也不能再加入你在的房間。可以在「聯機好友」解除封鎖。', '封鎖', true).then(function (ok) { if (ok && WL()) WL().block(x.pid).then(function () { DP.toast('封鎖了'); s.poke(0); }, function (er) { DP.toast(msgOf(er)); }); }); }
+        else if (k === 'block') { sh.close(); DP.confirm('封鎖 ' + o.name, '封鎖後你看不到他的聊天和留言，他也不能再加入你在的房間。可以在聊天的「通訊錄 → 黑名單」解除封鎖。', '封鎖', true).then(function (ok) { if (ok && WL()) WL().block(x.pid).then(function () { DP.toast('封鎖了'); s.poke(0); }, function (er) { DP.toast(msgOf(er)); }); }); }
         else if (k === 'watchme') { sh.close(); rpc('watch', { p_room: s.room, p_watch: seat < 100 }).then(function () { s.poke(0); }, function (er) { DP.toast(msgOf(er)); }); }
       };
       sh.el.onchange = function (e) {

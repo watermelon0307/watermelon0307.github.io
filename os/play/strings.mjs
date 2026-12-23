@@ -160,7 +160,7 @@ const rows=`
 輪流操作|轮流操作|交代プレイ|번갈아 하기|Take turns
 更多遊戲|更多游戏|ほかのゲーム|다른 게임|More games
 雙人房使用餘溫雲端帳號和真人好友。離開畫面仍保留進度，重新開啟可接著玩。|双人房使用余温云端账号和真人好友。离开画面仍保留进度，重新开启可接着玩。|二人用はクラウドアカウントとフレンドが必要です。画面を離れても進行状況は残ります。|2인 플레이에는 클라우드 계정과 친구가 필요해요. 나중에 돌아와서 이어 할 수 있어요.|Co-op uses your WARMTH cloud account and a friend. Leave the screen and pick up where you left off.
-會讀取聯機名片與你的房間。首次使用好友聯機會以目前的暱稱與頭像建立名片。|会读取联机名片与你的房间。首次使用好友联机会以目前的暱称与头像建立名片。|通信プロフィールと部屋を読み込みます。初回のみ現在のニックネームと画像でプロフィールを作ります。|프로필과 방을 불러와요. 처음에는 현재 닉네임과 사진으로 친구 프로필을 만들어요.|Load your friend profile and rooms. The first time, your current nickname and avatar create your friend profile.
+會讀取你的好友名片與房間。首次使用會以目前的暱稱與頭像建立名片。|会读取你的好友名片与房间。首次使用会以目前的昵称与头像建立名片。|通信プロフィールと部屋を読み込みます。初回のみ現在のニックネームと画像でプロフィールを作ります。|프로필과 방을 불러와요. 처음에는 현재 닉네임과 사진으로 친구 프로필을 만들어요.|Load your friend profile and rooms. The first time, your current nickname and avatar create your friend profile.
 邀請要另外確認。遊戲只會傳送操作，不會取得麥克風、檔案或位置。|邀请要另外确认。游戏只会传送操作，不会取得麦克风、文件或位置。|招待は別途確認します。ゲーム操作だけを送信し、マイクやファイル、位置情報にはアクセスしません。|초대는 별도 확인해요. 게임 동작만 전송하며 마이크, 파일, 위치는 사용하지 않아요.|Invites require a separate confirmation. Only game moves are sent. No microphone, files or location access.
 選擇關卡|选择关卡|ステージを選ぶ|단계 선택|Choose a level
 只列出你已開啟私聊和邀請的好友。|只列出你已开启私聊和邀请的好友。|個別チャットと招待を許可したフレンドのみ表示されます。|내가 개인 채팅과 초대를 허용한 친구만 보여요.|Only friends you allow to chat and invite appear.

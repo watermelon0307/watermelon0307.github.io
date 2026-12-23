@@ -748,7 +748,7 @@ begin
   end if;
   if v_name = '' then
     select left(string_agg(nickname, '、' order by nickname), 26) into names from public.warmth_link_profiles where id = any(ids || me);
-    v_name := left(coalesce(names, '聯機群聊'), 30);
+    v_name := left(coalesce(names, '群聊'), 30);
   end if;
   insert into public.warmth_link_rooms(kind, name, owner_id) values ('group', v_name, me) returning id into v;
   insert into public.warmth_link_members(room_id, user_id) values (v, me);

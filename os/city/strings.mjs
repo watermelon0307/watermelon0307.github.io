@@ -350,7 +350,7 @@ const rows=`
 選擇旅人|选择旅人|旅人を選ぶ|여행자 선택|Choose a traveler
 結束同行|结束同行|全員のお出かけを終了|동행 종료|End outing
 開啟同行|开启同行|お出かけを開く|동행 열기|Start outing
-請先到聯機好友建立或加入真人群組。|请先到联机好友创建或加入真人群组。|まずオンラインフレンドでグループに参加するか作成してください。|온라인 친구에서 그룹을 만들거나 참여하세요.|Create or join a group in Online Friends first.
+請先到通訊錄建立或加入真人群聊。|请先到通讯录创建或加入真人群聊。|まず連絡先でグループを作成するか参加してください。|먼저 연락처에서 그룹을 만들거나 참여하세요.|Create or join a group in Contacts first.
 群主開場後，原本就在群組的成員才能加入。最多八人同時在場。|群主开场后，原本就在群组的成员才能加入。最多八人同时在场。|開始時点でグループにいるメンバーだけが参加できます。同時に8人までです。|그룹장이 시작할 때 이미 그룹에 있는 사람만 참여할 수 있어요. 최대 8명이 함께할 수 있어요.|Only members present when the owner starts the outing can join. Up to eight people at a time.
 確認分享範圍|确认分享范围|共有範囲を確認|공유 범위 확인|Review sharing
 同場群友會看見群組暱稱、旅人造型、遊戲位置、招呼和接力圖案。|同场群友会看见群组昵称、旅人造型、游戏位置、招呼和接力图案。|参加者にはグループ内の名前、旅人の姿、ゲーム内の位置、あいさつと図形が見えます。|동행자는 그룹 닉네임, 여행자 모습, 게임 속 위치, 인사와 릴레이 모양을 볼 수 있어요.|Other participants see your group name, traveler, game position, greetings and relay shapes.

@@ -364,7 +364,7 @@ async function act(a,k,b){
     return;
   }
   if(a==='stage')return W.go('Stage.html',b);
-  if(a==='friends')return W.go('Link.html',b);
+  if(a==='friends')return W.go('Social.html',b);
   if(a==='takes')return openBooth();
   if(a==='joint')return openJoint();
   if(a==='reel')return openReel();

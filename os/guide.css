@@ -39,6 +39,7 @@
 .gd-card p { margin: 0; font-size: 13.5px; color: var(--sub); }
 .gd-card + .gd-card { margin-top: 0; }
 .gd-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 6px 12px; border-radius: 14px; font-size: 13px; background: var(--acc-soft); color: var(--acc); }
+.gd-open + .gd-open { margin-left: 8px; }
 .gd-open svg { width: 14px; height: 14px; }
 /* 主要按鈕（例如「現在就去聊天」）：實心主色、大一點 */
 .gd-open.pri { padding: 9px 16px; border-radius: 18px; font-size: 14px; font-weight: 700; background: var(--acc); color: #0E1A30; }

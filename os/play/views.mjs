@@ -34,7 +34,7 @@ export function home(friend,connected){
     <p class="guide">${t('雙人房使用餘溫雲端帳號和真人好友。離開畫面仍保留進度，重新開啟可接著玩。')}</p>`;
 }
 export function authorize(){
-  return h`<p>${t('會讀取聯機名片與你的房間。首次使用好友聯機會以目前的暱稱與頭像建立名片。')}</p>
+  return h`<p>${t('會讀取你的好友名片與房間。首次使用會以目前的暱稱與頭像建立名片。')}</p>
     <p>${t('邀請要另外確認。遊戲只會傳送操作，不會取得麥克風、檔案或位置。')}</p>
     <div class="actions">${button('dismiss',t('取消'))}${button('connect',t('連接'),'main')}</div>`;
 }
@@ -52,7 +52,7 @@ export function people(list,selected){
     ${icon('group')}<span><bdi>${label(p)}</bdi>${duplicates.has(label(p))&&h`<small>${t('同名好友，請先設定備註。')}</small>`}
     ${selected===p.id&&h`<small>${t('來自私聊')}</small>`}</span>${icon('arrow')}</button>`)}</div>
     ${!list.length&&h`<p>${t('還沒有符合條件的好友。')}</p>`}
-    <div class="actions">${button('app',t('好友聯機'),'','Link')}</div>`;
+    <div class="actions">${button('app',t('好友聯機'),'','Social')}</div>`;
 }
 export function confirmation({friend,mode,layout}){
   return h`${modeInfo(mode)}<dl>

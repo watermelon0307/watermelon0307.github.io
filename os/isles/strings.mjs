@@ -198,7 +198,7 @@ const rows=`
 節目已結束或權限有變動。|节目已结束或权限有变动。|番組が終了したか権限が変わりました。|방송이 끝났거나 권한이 바뀌었어요.|The show ended or your access changed.
 無法播放配樂，請確認裝置的聲音設定。|无法播放配乐，请确认设备的声音设置。|再生できません。音声設定を確認してください。|재생하지 못했어요. 기기의 소리 설정을 확인하세요.|Couldn’t play music. Check your device’s sound settings.
 請先關閉配樂。|请先关闭配乐。|先に音楽を止めてください。|배경음을 먼저 꺼 주세요.|Stop the music first.
-首次連接 ANGEL.NET 會以目前的暱稱和頭像建立聯機名片。|首次连接 ANGEL.NET 会用当前昵称和头像创建联机名片。|初回接続時は現在の名前とアイコンで ANGEL.NET のプロフィールを作成します。|처음 연결할 때 현재 별명과 아바타로 ANGEL.NET 프로필을 만듭니다.|The first time you connect, ANGEL.NET creates a profile using your current nickname and avatar.
+首次連接 ANGEL.NET 會以目前的暱稱和頭像建立好友名片。|首次连接 ANGEL.NET 会用当前昵称和头像创建好友名片。|初回接続時は現在の名前とアイコンで ANGEL.NET のプロフィールを作成します。|처음 연결할 때 현재 별명과 아바타로 ANGEL.NET 프로필을 만듭니다.|The first time you connect, ANGEL.NET creates a profile using your current nickname and avatar.
 `.trim().split('\n');
 const dict=new Map(rows.map(r=>{const cols=r.split('|');return [cols[0],cols];}));
 export function t(key){

@@ -259,7 +259,7 @@ async function perform(a,id,b){
       return start(d.next);
     }
     case 'app':
-      if(['Casebook','Table','Farm','Hop','Link','DrawParty','Files'].includes(id))W.go(id+'.html',b);
+      if(['Casebook','Table','Farm','Hop','Link','Social','DrawParty','Files'].includes(id))W.go(id+'.html',b);
       return;
     case 'friend':{
       const p=d.list.find(p=>p.id===id);

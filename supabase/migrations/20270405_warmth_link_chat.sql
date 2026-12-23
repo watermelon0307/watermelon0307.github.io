@@ -421,6 +421,13 @@ begin
 end $$;
 
 /* ---------- 送出 ---------- */
+-- 這個人在聊天裡傳過的檔案、影片、錄音加起來多大（撤回的不算）
+create index if not exists warmth_link_messages_files on public.warmth_link_messages (sender_id) where kind = 'asset';
+create or replace function public.warmth_link__sent_bytes(p_me uuid) returns bigint
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum(case when meta ->> 'size' ~ '^\d{1,9}$' then (meta ->> 'size')::bigint else 0 end), 0)::bigint from public.warmth_link_messages where sender_id = p_me and kind = 'asset' and recalled_at is null;
+$$;
+
 create or replace function public.warmth_link__send(p_me uuid, p_room uuid, p_kind text, p_body text, p_meta jsonb, p_client_id text) returns public.warmth_link_messages
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -464,6 +471,7 @@ begin
     perform public.warmth_link__hit(me, 'copy', 100, interval '1 day', '今天轉發太多檔案了，明天再試');
     select content into raw from public.warmth_friend_assets where id = src.id;
     if raw is null then raise exception 'LINK_GONE: 這個檔案已經不在了'; end if;
+    perform public.warmth_link__fits('chat', public.warmth_link__sent_bytes(me), octet_length(raw), '你在聊天裡傳過的檔案滿了（%s MB），撤回一些舊的再傳');
     o := src.meta - 'silent'; mime := o ->> 'mime'; body := ''; sm := public.warmth_link__gist(src, 100);
   elsif k = 'asset' then
     perform public.warmth_link__hit(me,'upload',30,interval '1 day','今日附件已達上限');
@@ -474,6 +482,7 @@ begin
       or coalesce(length(meta->>'data'),0) not between 4 and 6990508 then raise exception 'LINK_BAD: 不支援此附件類型或大小'; end if;
     raw:=decode(meta->>'data','base64');
     if octet_length(raw) not between 1 and 5242880 then raise exception 'LINK_TOO_BIG: 附件上限 5 MB'; end if;
+    perform public.warmth_link__fits('chat', public.warmth_link__sent_bytes(me), octet_length(raw), '你在聊天裡傳過的檔案滿了（%s MB），撤回一些舊的再傳');
     o:=jsonb_build_object('name',fname,'mime',mime,'size',octet_length(raw));
     if mime like 'audio/%' then   -- 錄音：秒數、字幕（送出前本人看過的字）
       o := o || jsonb_strip_nulls(jsonb_build_object('rec', case when meta -> 'rec' = 'true'::jsonb then true end, 'dur', public.warmth_link__int(meta, 'dur', 1, 3600)));
@@ -499,6 +508,7 @@ begin
     v_name := public.warmth_link__line(meta ->> 'name', 40);
     if coalesce(meta ->> 'img', '') <> '' then
       o := jsonb_build_object('name', v_name, 'img', public.warmth_link__img(meta ->> 'img', 102400, '表情'));
+      perform public.warmth_link__fits('database', 0, octet_length(o ->> 'img'));
     elsif coalesce(meta ->> 'id', '') ~ '^[A-Za-z0-9_.:-]{1,60}$' then
       o := jsonb_build_object('name', v_name, 'id', meta ->> 'id');
     else
@@ -508,6 +518,8 @@ begin
   elsif k = 'image' then
     v_img := public.warmth_link__img(meta ->> 'img', 409600, '圖片');
     if v_img is null then raise exception 'LINK_BAD: 沒有圖片'; end if;
+    perform public.warmth_link__hit(me, 'picture', 500, interval '1 day', '今天傳太多圖片了，明天再傳');
+    perform public.warmth_link__fits('database', 0, octet_length(v_img));
     o := jsonb_build_object('img', v_img, 'w', coalesce(public.warmth_link__int(meta, 'w', 1, 8000), 0), 'h', coalesce(public.warmth_link__int(meta, 'h', 1, 8000), 0));
     body := ''; sm := '[圖片]';
   elsif k = 'bot' then
@@ -1242,13 +1254,13 @@ begin
     'warmth_link__seat_of', 'warmth_link__seat', 'warmth_link__top', 'warmth_link__sees', 'warmth_link__visible', 'warmth_link__late_seat',
     'warmth_link__thread', 'warmth_link__mj', 'warmth_link__loud', 'warmth_link__sent', 'warmth_link__notify', 'warmth_link__unread',
     'warmth_link__card', 'warmth_link__card_person', 'warmth_link__gist', 'warmth_link__card_merge', 'warmth_link__bundle', 'warmth_link_bundle',
-    'warmth_link_bundle_file', 'warmth_link__send', 'warmth_link_send', 'warmth_link_recall', 'warmth_link_messages', 'warmth_link_read',
-    'warmth_link_changes', 'warmth_link_clear', 'warmth_link_react', 'warmth_link_manage', 'warmth_link_thread', 'warmth_link_follow',
-    'warmth_link_threads', 'warmth_link__thread_unread', 'warmth_link__called', 'warmth_link__lite', 'warmth_link__sort', 'warmth_link__place',
-    'warmth_link__favor', 'warmth_link_favorite', 'warmth_link_favorites', 'warmth_link_topic', 'warmth_link_bookmark', 'warmth_link_bookmarks',
-    'warmth_link_remind', 'warmth_link_reminders', 'warmth_link_later', 'warmth_link_later_set', 'warmth_link_later_drop', 'warmth_link__chat_tick',
-    'warmth_link_mine', 'warmth_link_find', 'warmth_link_chat_days', 'warmth_link_forward', 'warmth_link_news', 'warmth_link__chat_sweep',
-    'warmth_link__export_chat']) loop
+    'warmth_link_bundle_file', 'warmth_link__sent_bytes', 'warmth_link__send', 'warmth_link_send', 'warmth_link_recall', 'warmth_link_messages',
+    'warmth_link_read', 'warmth_link_changes', 'warmth_link_clear', 'warmth_link_react', 'warmth_link_manage', 'warmth_link_thread',
+    'warmth_link_follow', 'warmth_link_threads', 'warmth_link__thread_unread', 'warmth_link__called', 'warmth_link__lite', 'warmth_link__sort',
+    'warmth_link__place', 'warmth_link__favor', 'warmth_link_favorite', 'warmth_link_favorites', 'warmth_link_topic', 'warmth_link_bookmark',
+    'warmth_link_bookmarks', 'warmth_link_remind', 'warmth_link_reminders', 'warmth_link_later', 'warmth_link_later_set', 'warmth_link_later_drop',
+    'warmth_link__chat_tick', 'warmth_link_mine', 'warmth_link_find', 'warmth_link_chat_days', 'warmth_link_forward', 'warmth_link_news',
+    'warmth_link__chat_sweep', 'warmth_link__export_chat']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

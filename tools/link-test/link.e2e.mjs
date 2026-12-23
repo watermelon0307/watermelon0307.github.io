@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 聯機好友 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
+/* 真人好友 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
    用法：node tools/link-test/link.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置；要跑三、四分鐘）
    做的事：本機伺服器 → 三個互不相干的瀏覽器（小禾、阿原、小魚）各自用示範帳號進 App → 打開 os/Link.html。
    三個人共用記憶體內的 FriendsLink。舊版協定用 parity.test.mjs 與 PostgreSQL 比對，新版群聊授權另跑 guests.e2e.mjs。
@@ -230,7 +230,7 @@ async function aiSetup(U, name, persona) {
 
 async function run() {
   /* ============ 一、進不來的三種情況 ============ */
-  console.log('\n聯機好友：狀態（沒接雲端、沒登入、還沒開通）');
+  console.log('\n真人好友：狀態（沒接雲端、沒登入、還沒開通）');
   const A = await openUser('a', '小禾');
   let fa = await page(A.p, 'Link.html');
   await fa.waitForSelector('.lk-gate', { timeout: 10000 });
@@ -256,7 +256,7 @@ async function run() {
 
   /* ============ 二、我的好友碼、名片 ============ */
   console.log('\n我的好友碼');
-  ok(/還沒有聊天/.test(await text(fa, '#lk-home')), '還沒有聊天時：說明＋「添加聯機好友」', await text(fa, '#lk-home'));
+  ok(/還沒有聊天/.test(await text(fa, '#lk-home')), '還沒有聊天時：說明＋「新增好友」', await text(fa, '#lk-home'));
   await lay(fa, '消息（空的）'); await shot(A, 'home-empty');
   await tab(fa, 'friends');
   const codeA = prof(A).code;
@@ -267,7 +267,7 @@ async function run() {
   await act(fa, 'profile'); await sheetOpen(fa);
   await fa.fill('#lk-nick', '小禾');
   await sfn(fa, 'ok'); await sheetGone(fa);
-  eq(prof(A).nickname, '小禾', '改聯機暱稱');
+  eq(prof(A).nickname, '小禾', '改暱稱');
   await lay(fa, '聯絡人（沒有好友）');
 
   /* ============ 三、用好友碼加好友 ============ */
@@ -279,7 +279,7 @@ async function run() {
   let fb = await page(B.p, 'Link.html'); await fb.waitForSelector('#lkroot .wk-seg', { timeout: 10000 });
   let fc = await page(C.p, 'Link.html'); await fc.waitForSelector('#lkroot .wk-seg', { timeout: 10000 });
   await act(fa, 'menu'); await sheetOpen(fa);
-  eq((await texts(fa, '#lksheet .lk-row b')).join('|'), '添加聯機好友|發起聯機群聊|我的好友碼', '右上角「＋」：添加聯機好友、發起聯機群聊、我的好友碼');
+  eq((await texts(fa, '#lksheet .lk-row b')).join('|'), '新增好友|發起群聊|我的好友碼', '右上角「＋」：新增好友、發起群聊、我的好友碼');
   await sfn(fa, 'a'); await sleep(500);
   await fa.fill('#lk-code', 'ZZZZ2222'); await sfn(fa, 'find'); await sleep(500);
   ok(/找不到這個好友碼/.test(await text(fa, '#lk-found')), '打錯的好友碼：說找不到', await text(fa, '#lk-found'));
@@ -287,7 +287,7 @@ async function run() {
   await fa.waitForSelector('#lk-found .lk-who-card', { timeout: 5000 });
   ok(/阿原/.test(await text(fa, '#lk-found .lk-who-card')), '輸入對的好友碼（小寫也可以）：看到對方的暱稱', await text(fa, '#lk-found'));
   await fa.fill('#lk-note', '我是小禾');
-  await lay(fa, '添加聯機好友'); await shot2(A, 'add-friend');
+  await lay(fa, '新增好友'); await shot2(A, 'add-friend');
   await sfn(fa, 'req'); await sheetGone(fa);
   ok(/申請送出了/.test(await toast(fa)), '送出好友申請', await toast(fa));
   await poke(fa); await act(fa, 'reqs'); await sleep(400);
@@ -302,7 +302,7 @@ async function run() {
   ok(/小禾/.test(await text(fb, '.lk-row.req')) && /我是小禾/.test(await text(fb, '.lk-row.req')), '申請裡有對方的暱稱和那句話', await text(fb, '.lk-row.req'));
   await lay(fb, '新的好友'); await shot2(B, 'requests');
   await fb.click('.lk-row.req [data-a="respond"][data-y="1"]'); await sleep(700);
-  ok(/聯機好友了/.test(await toast(fb)), '接受', await toast(fb));
+  ok(/你們是好友了/.test(await toast(fb)), '接受', await toast(fb));
   await backBtn(fb); await poke(fb);
   ok(await until(async () => /小禾/.test(await text(fb, '#lk-home')), 5000), '接受的人：好友列表有對方');
   await poke(fa);
@@ -314,7 +314,7 @@ async function run() {
   /* ============ 四、私聊：每一種訊息 ============ */
   console.log('\n私聊：文字、沒讀的數字、已讀');
   await openRoomRow(fa, dAB.id);
-  ok(/已經是聯機好友了/.test((await sysLines(fa)).join()), '聊天室一開始有一行「你們已經是聯機好友了」');
+  ok(/你們已經是好友了/.test((await sysLines(fa)).join()), '聊天室一開始有一行「你們已經是好友了」（這個假後端還是舊的字，畫面上一律說好友）', await sysLines(fa));
   await say(fa, '嗨，阿原');
   ok(await sees(fa, '嗨，阿原'), '小禾送出文字');
   await homeView(fb); await tab(fb, 'msgs'); await poke(fb);
@@ -410,14 +410,15 @@ async function run() {
   ok(await sees(fa, '這句打錯了') && await sees(fb, '這句打錯了'), '送出一句（兩邊都看到）');
   await menuOn(fa, '這句打錯了');
   eq((await texts(fa, '.warmth-context [role=menuitem]')).join('|'), '引用|複製|轉發|收藏|多選|撤回', '自己的訊息：最常用的六個，有撤回');
-  await fa.click('.lkc-more'); eq((await texts(fa, '.warmth-context [role=menuitem]')).filter((x) => !['貼到便利貼', '加到日程'].includes(x)).join('|'), '編輯|提醒|書籤|訊息串|置頂', '其他收在「更多」'); await fa.click('.lkc-more');
+  const MORE = ['編輯', '提醒', '書籤', '訊息串', '置頂', '檢舉'];   // 小程式會再多加幾個（貼到便利貼、加到日程…），這裡只看聊天自己的
+  await fa.click('.lkc-more'); eq((await texts(fa, '.warmth-context [role=menuitem]')).filter((x) => MORE.includes(x)).join('|'), '編輯|提醒|書籤|訊息串|置頂', '其他收在「更多」'); await fa.click('.lkc-more');
   await shot(A, 'message-menu');
   await menuAction(fa, '撤回'); await sheetGone(fa);
   ok(await until(async () => !(await bubbles(fa)).some((b) => /這句打錯了/.test(b.t)), 5000), '撤回：自己這邊那句不見了');
   ok(await until(async () => !(await bubbles(fb)).some((b) => /這句打錯了/.test(b.t)) && /撤回了一則訊息/.test((await sysLines(fb)).join()), 9000), '對方那邊也不見了，留一行「小禾 撤回了一則訊息」', await sysLines(fb));
   await menuOn(fb, '嗨，阿原');
   eq((await texts(fb, '.warmth-context [role=menuitem]')).join('|'), '引用|複製|轉發|收藏|多選|翻譯', '別人的訊息不可編輯或撤回');
-  await fb.click('.lkc-more'); eq((await texts(fb, '.warmth-context [role=menuitem]')).filter((x) => !['貼到便利貼', '加到日程'].includes(x)).join('|'), '提醒|書籤|訊息串|置頂|檢舉', '別人的訊息可以檢舉'); await fb.click('.lkc-more');
+  await fb.click('.lkc-more'); eq((await texts(fb, '.warmth-context [role=menuitem]')).filter((x) => MORE.includes(x)).join('|'), '提醒|書籤|訊息串|置頂|檢舉', '別人的訊息可以檢舉'); await fb.click('.lkc-more');
   await menuAction(fb, '複製'); await sleep(300);
   ok(/複製好了/.test(await toast(fb)), '複製', await toast(fb));
   await say(fa, '這句留著');
@@ -488,7 +489,7 @@ async function run() {
   ok(!(await has(fa, '#lkroot .lk-pill')) && await fa.evaluate(() => { const b = document.getElementById('lk-msgs'); return b.scrollHeight - b.scrollTop - b.clientHeight < 4; }), '點提示：跳到最下面');
 
   /* ============ 五、聯機群 ============ */
-  console.log('\n聯機群：建群、邀請、改群資料');
+  console.log('\n群聊：建群、邀請、改群資料');
   // 小魚和另外兩個人先成為好友（這一段直接對伺服器做，前面已經走過畫面）
   for (const U of [A, B]) { srv(C, 'request', { p_code: prof(U).code, p_note: '' }); srv(U, 'respond', { p_id: FAKE.requests[FAKE.requests.length - 1].id, p_accept: true }); }
   await homeView(fa); await tab(fa, 'friends'); await poke(fa);
@@ -499,7 +500,7 @@ async function run() {
   await fa.fill('#lk-gname', '週末小隊');
   await fa.click('#lksheet .lk-list.pick [data-id="' + pid(B) + '"]');
   ok(/建立群聊（1）/.test(await text(fa, '#lksheet [data-f="ok"]')), '選了一位好友：按鈕寫（1）', await text(fa, '#lksheet [data-f="ok"]'));
-  await lay(fa, '發起聯機群聊'); await shot2(A, 'group-new');
+  await lay(fa, '發起群聊'); await shot2(A, 'group-new');
   await sfn(fa, 'ok');
   await fa.waitForSelector('#lk-in', { timeout: 8000 }); await sleep(900);
   const G = [...FAKE.rooms.values()].find((r) => r.kind === 'group');
@@ -538,7 +539,7 @@ async function run() {
   await openRoomRow(fc, G.id);
   ok(await sees(fc, '有空，我可以開車'), '小魚進群也看得到');
 
-  console.log('\n聯機群：群紅包、群轉帳');
+  console.log('\n群聊：群紅包、群轉帳');
   const a1 = await balance(A), b1 = await balance(B), c1 = await balance(C);
   await openRoomRow(fa, G.id);
   await panel(fa, 'plus'); await act(fa, 'packet-new'); await sheetOpen(fa);
@@ -711,7 +712,7 @@ async function run() {
   await closeSheet(fa);
 
   /* ============ 七、免打擾、置頂、移出、退群 ============ */
-  console.log('\n聯機群：免打擾、置頂、移出、退出');
+  console.log('\n群聊：免打擾、置頂、移出、退出');
   await openRoomRow(fa, G.id); await act(fa, 'info'); await sleep(400);
   await act(fa, 'tg-pin'); await sleep(500); await act(fa, 'tg-mute'); await sleep(600);
   eq([G.members.get(pid(A)).pinned, G.members.get(pid(A)).muted], [true, true], '置頂、免打擾存到伺服器');
@@ -769,7 +770,7 @@ async function run() {
   await say(fa,'測試近期搜尋定位');
   ok(await sees(fa,'測試近期搜尋定位'),'近期訊息已送達');
   await act(fa, 'info'); await sleep(400);
-  { const base = '查找聊天記錄|書籤目錄|訊息串|定時訊息|我的收藏|消息免打擾|置頂聊天|備註|好友分組與權限|發起群聊|氣泡工坊|聊天背景|AI 授權與世界書|匯出文字紀錄|語音字幕|檢舉|清空聊天記錄|封鎖|刪除聯機好友';   // 各組的小程式會自己多加列，這裡只看原本這些都在、順序沒變
+  { const base = '查找聊天記錄|書籤目錄|訊息串|定時訊息|我的收藏|消息免打擾|置頂聊天|備註|好友分組與權限|發起群聊|氣泡工坊|聊天背景|AI 授權與世界書|匯出文字紀錄|語音字幕|檢舉|清空聊天記錄|封鎖|刪除好友';   // 各組的小程式會自己多加列，這裡只看原本這些都在、順序沒變
     eq((await texts(fa, '#lkmain .lk-body .lk-row b')).filter((x) => base.split('|').includes(x)).join('|'), base, '私聊的聊天資訊有這幾項'); }
   await lay(fa, '聊天資訊'); await shot2(A, 'direct-info');
   await act(fa, 'remark'); await sheetOpen(fa); await fa.fill('#lk-edit', '原原'); await sfn(fa, 'ok'); await sheetGone(fa);
@@ -824,7 +825,7 @@ async function run() {
   near(await balance(A), a4, '錢包沒有少');
   eq(dAB.msgs.filter((m) => m.kind === 'redpacket').length, 1, '伺服器沒有多出紅包');
   await say(fa, '還在嗎'); await sleep(1500);
-  ok(await until(async () => (await view(fa)) === 'home' || /不能|封鎖|不是聯機好友/.test(await text(fa, '#lk-msgs .lk-msg.failed .lk-st')), 8000), '被封鎖的人：訊息送不出去（寫明原因），不會假裝送到', { view: await view(fa), st: await text(fa, '#lk-msgs') });
+  ok(await until(async () => (await view(fa)) === 'home' || /不能|封鎖|不是好友/.test(await text(fa, '#lk-msgs .lk-msg.failed .lk-st')), 8000), '被封鎖的人：訊息送不出去（寫明原因），不會假裝送到', { view: await view(fa), st: await text(fa, '#lk-msgs') });
   eq(dAB.msgs.filter((m) => m.body === '還在嗎').length, 0, '伺服器沒有收下那一句');
   await homeView(fa); await tab(fa, 'friends'); await poke(fa);
   ok(await until(async () => !(/原原|阿原/.test(await text(fa, '#lk-home .lk-sec:last-of-type'))), 6000), '被封鎖的人：好友列表裡沒有對方了');
@@ -841,7 +842,7 @@ async function run() {
   await fa.click('#lk-home [data-a="friend"][data-id="' + pid(C) + '"]'); await sheetOpen(fa);
   await lay(fa, '好友名片'); await shot(A, 'friend-sheet');
   await sfn(fa, 'del'); await sleep(600); await sfn(fa, 'ok'); await sheetGone(fa);
-  ok(await until(async () => (await count(fa, '#lk-home [data-a="friend"]')) === 0, 6000) && !FAKE.isFriend(pid(A), pid(C)), '刪除聯機好友：兩邊都解除');
+  ok(await until(async () => (await count(fa, '#lk-home [data-a="friend"]')) === 0, 6000) && !FAKE.isFriend(pid(A), pid(C)), '刪除好友：兩邊都解除');
   await homeView(fc); await tab(fc, 'friends'); await poke(fc);
   ok(await until(async () => (await count(fc, '#lk-home [data-a="friend"]')) === 1, 6000), '對方的好友列表也少了我', await count(fc, '#lk-home [data-a="friend"]'));
 
@@ -853,7 +854,7 @@ async function run() {
   await sleep(1500);
   fa = await until(() => frameOf(A.p, 'Link.html'), 8000);
   await fa.waitForSelector('#lkroot .wk-seg', { timeout: 10000 });
-  ok(await until(async () => Math.abs((await balance(A)) - (a3 + 5)) < 0.051, 8000), '超過 24 小時沒人領的紅包：重新打開聯機好友時，5 退回遊戲錢包', await balance(A));
+  ok(await until(async () => Math.abs((await balance(A)) - (a3 + 5)) < 0.051, 8000), '超過 24 小時沒人領的紅包：重新打開好友頁時，5 退回遊戲錢包', await balance(A));
   await sleep(600); await fa.evaluate(() => location.reload()); await sleep(2500);
   fa = await until(() => frameOf(A.p, 'Link.html'), 8000); await fa.waitForSelector('#lkroot .wk-seg', { timeout: 10000 }); await sleep(1200);
   near(await balance(A), a3 + 5, '只退一次');

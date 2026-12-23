@@ -597,7 +597,7 @@ begin
   update public.warmth_link_requests set status = 'accepted', decided_at = now()
    where status = 'pending' and ((from_id = p_a and to_id = p_b) or (from_id = p_b and to_id = p_a));
   v_room := public.warmth_link__direct_room(p_a, p_b);
-  perform public.warmth_link__sys(v_room, null, '你們已經是聯機好友了，打個招呼吧', '{}'::jsonb, true);
+  perform public.warmth_link__sys(v_room, null, '你們已經是好友了，打個招呼吧', '{}'::jsonb, true);
   return v_room;
 end $$;
 
@@ -813,7 +813,7 @@ begin
   select * into t from public.warmth_link_profiles where code = v;
   if t.id is null or not t.requests_on then return jsonb_build_object('state', 'not_found'); end if;
   if t.id = me then raise exception 'LINK_BAD: 這是你自己的好友碼'; end if;
-  if public.warmth_link__is_friend(me, t.id) then raise exception 'LINK_ALREADY: 你們已經是聯機好友了'; end if;
+  if public.warmth_link__is_friend(me, t.id) then raise exception 'LINK_ALREADY: 你們已經是好友了'; end if;
   perform public.warmth_link__look(me, t.id, 'code', '');
   r := public.warmth_link_apply(t.id, p_note, '{}'::jsonb);
   if r ->> 'state' = 'ask' then raise exception 'LINK_ASK: 對方設了驗證問題，請更新 App 後從名片送出申請'; end if;

@@ -1,13 +1,13 @@
-/* 聯機好友 · 資料層（window.WarmthLink）
+/* 真人好友 · 資料層（window.WarmthLink）
  *
- * 用好友碼加真人朋友、聯機聊天、聯機群、紅包轉帳、帶自己的角色進聊天室。畫面在 os/Link.html（link.js）。
+ * 用好友碼加真人朋友、私聊、群聊、紅包轉帳、帶自己的角色進聊天室。畫面在 os/Link.html（link.js）。
  * 後端是 Supabase 的資料庫函式 warmth_link_*（supabase/migrations/20270104_warmth_link.sql），這裡只是把它們包成 Promise：
  *   POST <supabaseUrl>/rest/v1/rpc/warmth_link_<名字>，帶 apikey 與登入的 access token。
  * 伺服器的錯誤訊息開頭是代碼（LINK_XXX: 中文說明），這裡拆成 e.code 與 e.message。
  *
  * WarmthLink.ready() → { state, me?, msg }
- *   signedOut    沒有登入雲端帳號（示範帳號也算：沒有雲端身分就不能聯機）
- *   notDeployed  這個版本沒有設定後端，或資料庫還沒套用聯機的那一份（函式不存在）
+ *   signedOut    沒有登入雲端帳號（示範帳號也算：沒有雲端身分就不能加好友）
+ *   notDeployed  這個版本沒有設定後端，或資料庫還沒套用好友系統的那一份（函式不存在）
  *   offline      連不上
  *   ok           可以用了；me＝{ id, code, nickname, avatar }
  *
@@ -26,6 +26,8 @@
   function token() { var Y = yid(); if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
   function session() { var Y = yid(); try { var s = Y && Y.session ? Y.session() : null; return s && s.id ? s : null; } catch (e) { return null; } }
   function err(code, msg) { var e = new Error(msg); e.code = code; return e; }
+  /** 舊的伺服器訊息、以前存下來的系統訊息還寫著「聯機好友」：畫面上一律說好友 */
+  function tidy(s) { return String(s || '').replace(/聯機(?=好友|群聊|名片|暱稱)/g, ''); }
 
   // ---------- 呼叫函式 ----------
   const account = () => session()?.id || '';
@@ -58,7 +60,7 @@
     if (!bound && owner) bind(owner);
     const revision = generation, current = () => generation === revision && account() === owner;
     var c = cfg();
-    if (!c.url) return Promise.reject(err('MISSING', '這個版本沒有接上雲端，聯機功能用不了'));
+    if (!c.url) return Promise.reject(err('MISSING', '這個版本沒有接上雲端，好友功能用不了'));
     return token().then(function (tok) {
       if (!tok || !current()) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
       if (signal?.aborted) throw err('NET', '已中止連線');
@@ -69,14 +71,14 @@
           if (!current()) throw stale();
           if (r.ok) return j;
           var raw = String((j && (j.message || j.msg || j.error_description || j.error)) || ''), m = /^(LINK_[A-Z_]+)\s*:?\s*([\s\S]*)$/.exec(raw);
-          if (m) throw err(m[1], m[2] || m[1]);
+          if (m) throw err(m[1], tidy(m[2]) || m[1]);
           var pg = String((j && j.code) || '');
           // Only an explicit PostgREST "function missing" permits using
           // the older send API. Never retry a network or permission failure.
           if (name === 'history_page' && r.status === 404 && pg === 'PGRST202') throw err('LOOKUP_MISSING','此版本尚未支援群內發言者標示');
           if (name === 'direct_checks' && r.status === 404 && pg === 'PGRST202') throw err('DIRECT_CHECK_MISSING', '尚未提供點名訊息核對');
           if (name === 'send_turn' && r.status === 404 && pg === 'PGRST202') throw err('TURN_MISSING', '尚未提供回合確認');
-          if (r.status === 404 || pg === 'PGRST202' || pg === '42883' || /could not find the function|does not exist/i.test(raw)) throw err('MISSING', '聯機功能還沒開通');
+          if (r.status === 404 || pg === 'PGRST202' || pg === '42883' || /could not find the function|does not exist/i.test(raw)) throw err('MISSING', '好友功能還沒開通');
           if (r.status === 401 || r.status === 403 || pg === 'PGRST301' || /jwt/i.test(raw)) throw err('AUTH', '登入過期了，請重新登入');
           if (r.status === 413 || /too large|payload/i.test(raw)) throw err('LINK_TOO_BIG', '內容太大了，傳不上去');
           throw err('HTTP', r.status >= 500 ? '伺服器暫時有狀況，等一下再試' : '沒有成功（' + r.status + '）');
@@ -146,7 +148,7 @@
     await rpc('privacy',{p_options:{presence:'hidden',searchable:false}});
   }
   function host() { try { return window.WOS && window.WOS.live && window.WOS.api ? window.WOS : null; } catch (e) { return null; } }
-  /** App 裡現有的暱稱與頭像（第一次建立聯機名片時帶過去；之後在聯機名片裡自己改） */
+  /** App 裡現有的暱稱與頭像（第一次用好友系統時帶過去；之後在個人資料裡自己改） */
   function localProfile() {
     var s = session() || {}, W = host(), base = { nick: String(s.nick || '旅人').slice(0, 24), avatar: '' };
     if (!W) return Promise.resolve(base);
@@ -164,13 +166,13 @@
     const current = () => attempt === welcome && generation === revision && owner === account();
     readyAt = Date.now();
     var c = cfg(), Y = yid();
-    if (!c.url) { ME = null; return (readyP = Promise.resolve({ state: 'notDeployed', msg: '這個版本沒有接上雲端，聯機功能用不了。' })); }
+    if (!c.url) { ME = null; return (readyP = Promise.resolve({ state: 'notDeployed', msg: '這個版本沒有接上雲端，好友功能用不了。' })); }
     readyP = token().then(function (tok) {
       if (!current()) return signedOut();
       if (!tok || !owner) {
         ME = null;
         var demo = !!session() && Y && Y.mode && Y.mode !== 'supabase';
-        return { state: 'signedOut', msg: demo ? '現在用的是只存在這台裝置的帳號，沒有雲端身分。用 WARMTH 雲端帳號登入後就能聯機。' : '登入 WARMTH 帳號之後，才能用好友碼加朋友、一起聊天。' };
+        return { state: 'signedOut', msg: demo ? '現在用的是只存在這台裝置的帳號，沒有雲端身分。用 WARMTH 雲端帳號登入後就能加好友。' : '登入 WARMTH 帳號之後，才能用好友碼加朋友、一起聊天。' };
       }
       var p = ME ? Promise.resolve({ nick: null, avatar: null }) : localProfile();
       return p.then(function (lp) {
@@ -182,7 +184,7 @@
       }, function (e) {
         if (!current()) return signedOut();
         ME = null;
-        if (e.code === 'MISSING') return { state: 'notDeployed', msg: '聯機功能還沒開通：伺服器那邊還沒準備好。等開通之後，這裡就能用好友碼加朋友。' };
+        if (e.code === 'MISSING') return { state: 'notDeployed', msg: '伺服器那邊還沒準備好。開通之後，這裡就能加好友。' };
         if (e.code === 'AUTH' || e.code === 'LINK_AUTH') return { state: 'signedOut', msg: '登入過期了，請重新登入 WARMTH 帳號。' };
         if (e.code === 'NET') return { state: 'offline', msg: '現在連不上伺服器。檢查一下網路，再試一次。' };
         return { state: 'offline', msg: e.message || '現在用不了，等一下再試。' };
@@ -408,7 +410,7 @@
     return { stop, now: wake };
   }
 
-  // ---------- 入口的小紅點（聊天首頁的「聯機好友」那一列用） ----------
+  // ---------- 入口的小紅點（聊天首頁用） ----------
   var BADGE_KEY = 'warmth.link.badge';
   function badgeSave(rooms, incoming) {
     var n = 0; (rooms || []).forEach(function (r) { if (!r.muted) n += r.unread || 0; });
@@ -460,7 +462,7 @@
     ready: ready,
     me: function () { return bound === account() ? ME : null; },
     session: session, protectedMode, protect, voiceRoute,
-    rpc: rpc,
+    rpc: rpc, tidy: tidy,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
     // 名片

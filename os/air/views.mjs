@@ -100,7 +100,7 @@ export function lobby(s) {
       <span class="dial">ANGEL.NET　／　FM</span>
       <h1>${t('群組電台')}</h1>
       <p>${t('和群友一起聽首歌，聊聊今天。')}</p>
-      ${host?button('create',t('預告新節目'),'gold','','plus'):button('link',t('聯機好友'),'gold','','next')}
+      ${host?button('create',t('預告新節目'),'gold','','plus'):button('link',t('真人好友'),'gold','','next')}
     </div></section>
     <div class="line"><h2>${t('我的節目單')}</h2>
     ${!!rooms.length&&h`<select id="room" aria-label="${t('篩選群組')}">${option('',t('所有群組'))}
@@ -113,11 +113,11 @@ export function lobby(s) {
       const items=shows.filter(r=>r.phase===phase);
       if (phase==='planned')items.sort((a,b)=>Date.parse(a.due)-Date.parse(b.due));
       return !!items.length&&h`<div class="panel slate">${items.map(show=>slot(show,s))}</div>`;
-    }):h`<div class="panel empty"><b>${t('目前沒有節目')}</b><p>${host?t('選擇你主持的群組，先建立節目預告。'):t('節目由聯機群主建立。已加入的群有節目時，會在這裡列出。')}</p></div>`}
+    }):h`<div class="panel empty"><b>${t('目前沒有節目')}</b><p>${host?t('選擇你主持的群組，先建立節目預告。'):t('節目由群主建立。已加入的群有節目時，會在這裡列出。')}</p></div>`}
     <div class="line">${s.before&&button('first',t('回到最新'))}${shows.length===30&&button('next',t('更早的節目'),'','', 'next')}</div>
     <div class="explain"><p>${t('只有建立節目時就在群裡、仍保有原成員資格的群友能查看。文字和點歌會保留供回看，電台不錄音。')}</p>
       <p>${t('離開畫面會停止收聽和語音。節目由主持人手動開播，每場最多三小時。')}</p>
-      <div class="row">${host&&button('link',t('聯機好友'),'flat')}${button('angel','ANGEL.NET','flat')}${button('festival',t('公開展演'),'flat')}</div></div>
+      <div class="row">${host&&button('link',t('真人好友'),'flat')}${button('angel','ANGEL.NET','flat')}${button('festival',t('公開展演'),'flat')}</div></div>
   </div>`;
 }
 export function agenda(s){
@@ -158,7 +158,7 @@ export function agenda(s){
 }
 export function createForm(s) {
   return h`<form data-form="create">
-    ${select('room',s.lobby.rooms.filter(r=>r.host).map(r=>option(r.id,r.name,r.id===s.room)),t('聯機群組'))}
+    ${select('room',s.lobby.rooms.filter(r=>r.host).map(r=>option(r.id,r.name,r.id===s.room)),t('好友群聊'))}
     <label>${t('節目名稱')}<input name="title" required maxlength="50" autocomplete="off"></label>
     ${select('mode',[option('radio',t('音樂電台')),option('studio',t('談話節目'))],t('節目類型'))}
     <label>${t('預定時間（選填，三十天內）')}<input name="due" type="datetime-local"></label>

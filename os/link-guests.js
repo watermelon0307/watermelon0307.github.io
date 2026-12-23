@@ -1,4 +1,4 @@
-/* 聯機好友 · 你帶進聊天室的 AI 角色，在背景照樣回話（window.WarmthGuests）
+/* 真人好友 · 你帶進聊天室的 AI 角色，在背景照樣回話（window.WarmthGuests）
  *
  * 只在最外層的外殼（index.html）跑。角色的人設留在這台裝置，回話由你自己設定的模型產生（POST /api/link/reply），
  * 再用角色的名義發到聊天室（WarmthLink.send，kind 'bot'）。以前這件事在聊天室那一頁（os/link.js）做，離開聊天室角色就安靜；
@@ -6,7 +6,7 @@
  * App 關掉、放到背景（手機會暫停背景的網頁）就停；回到前景時，離開不到 5 分鐘的補回，超過 5 分鐘的那段不回了（太舊）。
  *
  * 主人不在時也能說話（預設關閉，核對代答卡後開啟。資料庫 supabase/migrations/20270113_warmth_link_away.sql，後端 supabase/functions/llm 的 /link/away）：
- *   你選擇分享後，聯機好友把核對過的人設（1200 字內）和接話方式送到伺服器，只有後端讀得到；App 開著、這台會回話時每 25 秒報一次「我在」，
+ *   你選擇分享後，聊天頁把核對過的人設（1200 字內）和接話方式送到伺服器，只有後端讀得到；App 開著、這台會回話時每 25 秒報一次「我在」，
  *   放到背景馬上報「不在」。你不在的時候，叫到 TA 的成員的 App 請官方模型代 TA 說話，費用扣叫 TA 的那個人。
  *   反過來，別人帶來的角色主人不在時，你說的話（或你帶來的角色說的話）叫到 TA，這台就請官方模型代說，扣你自己的對話額度。
  *
@@ -715,7 +715,7 @@
   }
   function cardStore() { return (me && me.id && read('warmth.link.card.' + me.id)) || {}; }
   function cardSave(st) { if (me && me.id) try { localStorage.setItem('warmth.link.card.' + me.id, JSON.stringify(st)); } catch (e) { /* 略過 */ } }
-  /** 代答卡只在聯機好友核對並明確同意時更新。
+  /** 代答卡只在本人核對並明確同意時更新。
       背景只檢查本機能否回覆、重試待撤銷的授權或清除失效角色。
       舊版雜湊不能視為同意。'?' 為還未收到清除確認。 */
   function cardSync(R) {

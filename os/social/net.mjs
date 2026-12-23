@@ -7,7 +7,7 @@ const L = () => window.WarmthLink;
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
 /** rpc('contacts', { p_known: {} }) → warmth_link_contacts。錯誤有 .code（LINK_XXX、MISSING、NET、AUTH）和看得懂的 .message */
-export const rpc = (name, args, signal) => (L() ? L().rpc(name, args || {}, signal) : Promise.reject(fail('MISSING', '聯機功能還沒載入')));
+export const rpc = (name, args, signal) => (L() ? L().rpc(name, args || {}, signal) : Promise.reject(fail('MISSING', '好友功能還沒載入')));
 /** 登入帳號的編號：只拿來分開這台裝置上的快取。跟伺服器給的人比對要用 pid() */
 export const uid = () => L()?.session()?.id || '';
 /** 我的名片 { id, code, nickname, avatar, handle, uid, sign, mood }；還沒連上是 null */
@@ -35,7 +35,7 @@ export async function enter(stage, title, start) {
       return;
     }
     const W = window.WOS, out = gate.state === 'signedOut';
-    wait.draw(() => h('div', { style: { paddingTop: '56px' } }, empty({ icon: out ? 'user' : gate.state === 'offline' ? 'cloud-off' : 'hourglass', title: out ? '先登入 WARMTH 帳號' : gate.state === 'offline' ? '連不上伺服器' : '聯機功能還沒開通', text: gate.msg,
+    wait.draw(() => h('div', { style: { paddingTop: '56px' } }, empty({ icon: out ? 'user' : gate.state === 'offline' ? 'cloud-off' : 'hourglass', title: out ? '先登入 WARMTH 帳號' : gate.state === 'offline' ? '連不上伺服器' : '好友功能還沒開通', text: gate.msg,
       action: out ? { label: '帳號與登入', onclick: () => W?.go?.('Account') } : null }), h('div', { style: { textAlign: 'center' } }, btn('再試一次', stage.run(go), { kind: 'text', icon: 'refresh' }))));
   };
   await go();

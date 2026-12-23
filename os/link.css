@@ -1,4 +1,4 @@
-/* 聯機好友（os/Link.html）— 霧 Mist 的樣子：霧白／夜藍的底、宋體標題、細線分隔的清單、一個主色。
+/* 真人好友的聊天（os/Link.html）— 霧 Mist 的樣子：霧白／夜藍的底、宋體標題、細線分隔的清單、一個主色。
    顏色全部走 os/skin/kit.css 的 --wk-* 變數（霧、夜、深夜、灰、粉、薄荷都跟著換）；kit 沒載到時用後面的深色備用值。
    聊天泡泡：自己＝主要按鈕色（--wk-btn），別人＝實色表面＋細邊，角色＝淡主色。紅包、轉帳是紙卡＋一條沙金細線（不是大紅）。 */
 /* The shell scales this canvas on compact phones. The inner message list,
@@ -168,6 +168,15 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 
 .lk-p { font-size: 14px; line-height: 1.7; color: var(--ink2); margin-bottom: 14px; }
 .lk-p.pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+/* AI 會讀到什麼、不會讀到什麼：左邊小標、右邊逐條 */
+.lk-list > .lk-p { margin: 0; padding: 13px 16px; }
+.lk-list > .lk-fine { margin: 0; padding: 0 16px 12px; }
+.lk-reads { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 4px 12px; padding: 14px 16px; border-radius: 20px; background: var(--surface2); font-size: 14px; line-height: 1.6; }
+.lk-reads dt { grid-column: 1; color: var(--ink2); font-size: 13px; line-height: 1.75; }
+.lk-reads dd { grid-column: 2; margin: 0; color: var(--ink); }
+.lk-reads dt + dd { margin-top: 0; }
+.lk-reads dd + dt { margin-top: 8px; }
+.lk-reads dd + dt + dd { margin-top: 8px; }
 .lk-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .lk-acts.one { grid-template-columns: 1fr; }
 #lkroot .lk-acts > button { min-width: 0; width: 100%; }

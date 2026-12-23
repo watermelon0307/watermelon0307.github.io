@@ -1,7 +1,7 @@
 export const lang=()=>globalThis.WarmthI18n?.lang()||'zh-Hant';
 const labels=`
 連接真人好友|连接真人好友|友達に接続|친구 연결|Connect to Link
-會讀取你的聯機名片和調查室。首次使用真人好友時，會以目前暱稱與頭像建立雲端名片。|会读取你的联机名片和调查室。首次使用真人好友时，会以当前昵称与头像创建云端名片。|友達の自分のプロフィールと調査室を読み込みます。初回は現在の名前と画像でクラウドにプロフィールを作ります。|내 친구 프로필과 조사실을 불러옵니다. 처음에는 현재 별명과 사진으로 클라우드 프로필을 만들어요.|Loads your Link profile and cases. On first use of Link, your current nickname and avatar will create a cloud profile.
+會讀取你的好友名片和調查室。首次使用真人好友時，會以目前暱稱與頭像建立雲端名片。|会读取你的好友名片和调查室。首次使用真人好友时，会以当前昵称与头像创建云端名片。|友達の自分のプロフィールと調査室を読み込みます。初回は現在の名前と画像でクラウドにプロフィールを作ります。|내 친구 프로필과 조사실을 불러옵니다. 처음에는 현재 별명과 사진으로 클라우드 프로필을 만들어요.|Loads your friend profile and cases. On first use, your current nickname and avatar will create a cloud profile.
 有相同名稱的對象，請先修改備註或群組名稱。|有重名的对象，请先修改备注或群组名称。|同名の相手がいます。別名かグループ名を変更してください。|이름이 겹쳐요. 별명 또는 그룹 이름을 바꾸세요.|Duplicate names. Set a unique friend alias or group name first.
 霧港調查社|雾港调查社|霧港探偵社|안개항 조사단|Mist Harbour
 迷霧劇場|迷雾剧场|霧の劇場|안개 극장|Mystery Theatre

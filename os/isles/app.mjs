@@ -251,7 +251,7 @@ async function browse(){
     dialog('music',t('跟隨配樂'),ui.choices(list),{list,instance});
 }
 function authorize(){
-  prompt('allow',t('連接群組大廳'),t('將讀取你的 ANGEL.NET 群組與可加入的場次。開島和入場要另外確認。')+' '+t('首次連接 ANGEL.NET 會以目前的暱稱和頭像建立聯機名片。'),'connect','group');
+  prompt('allow',t('連接群組大廳'),t('將讀取你的 ANGEL.NET 群組與可加入的場次。開島和入場要另外確認。')+' '+t('首次連接 ANGEL.NET 會以目前的暱稱和頭像建立好友名片。'),'connect','group');
 }
 function startEdit(layout=home.layout){
   editor={layout:recipe(layout),slot:0,history:[],at:{x:home.x,z:home.z}};

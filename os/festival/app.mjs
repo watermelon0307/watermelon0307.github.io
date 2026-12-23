@@ -301,7 +301,7 @@ async function choose(key,id,b){
   if(key==='account')return W.go('Account',b);
   if(key==='stage')return W.go('Stage.html',b);
   if(key==='air')return W.go('Air.html',b);
-  if(key==='link')return W.go('Link.html',b);
+  if(key==='link')return W.go('Social.html',b);
   if(key==='home')return open(null);
   if(key==='program')return open(target());
   if(key==='catalog')return open(target('browse',true));

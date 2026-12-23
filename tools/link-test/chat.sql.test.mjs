@@ -115,6 +115,13 @@ await withRoomDatabase('20270405_warmth_link_chat.sql', async ({ db, person, loa
   const pic = 'data:image/png;base64,' + Buffer.from('a picture of the sea').toString('base64'), thumb = 'data:image/webp;base64,' + Buffer.from('tiny').toString('base64')
   const photo = await a.call('send', g, 'image', '', { img: pic, w: 40, h: 30, thumb }, 'p1'), file = await b.call('send', g, 'asset', '', { name: '行程.pdf', mime: 'application/pdf', data: Buffer.from('%PDF hello').toString('base64') }, 'p2')
   assert.equal(photo.meta.thumb, undefined, '小圖另外放，訊息不變重')
+  // 空間上限寫在表裡：一個人傳過的檔案滿了先擋新的，撤回就空出來；整個資料庫快滿時不收圖片和檔案，文字照常
+  await run(`update warmth_link_limits set mb = 1 where name = 'chat'`)
+  const big = (n) => ({ name: n + '.zip', mime: 'application/zip', data: Buffer.alloc(700000, 7).toString('base64') }), first = await c.call('send', other, 'asset', '', big('一'), 'full1')
+  await fails(c.call('send', other, 'asset', '', big('二'), 'full2'), 'LINK_LIMIT: 你在聊天裡傳過的檔案滿了（1 MB）'); await c.call('recall', first.id); await c.call('send', other, 'asset', '', big('三'), 'full3')
+  await run(`update warmth_link_limits set mb = 120 where name = 'chat'`); await run(`update warmth_link_limits set mb = 1 where name = 'database'`)
+  await fails(c.call('send', other, 'image', '', { img: pic, w: 4, h: 3 }, 'full4'), 'LINK_FULL'); await fails(c.call('send', other, 'asset', '', big('四'), 'full5'), 'LINK_FULL'); await say(c, other, '文字還是傳得出去')
+  await run(`update warmth_link_limits set mb = 400 where name = 'database'`); ok('檔案空間：每個人有上限、撤回就空出來；資料庫快滿時只停圖片和檔案')
   const pack = await a.call('send', g, 'redpacket', '', { amount: 30, count: 2 }, 'p3')
   await fails(a.call('forward', [ask.id, pack.id], [ad], true).then((r) => { throw new Error(r.rooms[0].code) }), 'LINK_BAD')
   let f = await a.call('forward', [ask.id, photo.id, file.id], [ad, room], false, '看這裡', 'f1'); assert.deepEqual(f.rooms.map((x) => x.ok), [true, true]); assert.equal(f.n, 2)

@@ -55,6 +55,7 @@ insert into public.warmth_link_limits(name, mb, about) values
   ('database', 400, '整個資料庫到這個大小，就先不收新的照片、影片和檔案'),
   ('person', 60, '每個人的照片、聲音與影片（名片、朋友圈、坑單）'),
   ('room', 60, '每個聊天室小程式裡的照片'),
+  ('chat', 120, '每個人在聊天裡傳過的檔案、影片和錄音'),
   ('files', 100, '每個聊天室的檔案庫'),
   ('files_person', 200, '每個人放進所有檔案庫的總量')
 on conflict (name) do nothing;

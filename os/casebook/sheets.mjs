@@ -10,7 +10,7 @@ export function sheet(title,body){
     <p role="alert" hidden id="warning"></p>
   </div>`;
 }
-export const authorize=()=>sheet('連接真人好友',h`<p>${t('會讀取你的聯機名片和調查室。首次使用真人好友時，會以目前暱稱與頭像建立雲端名片。')}</p>
+export const authorize=()=>sheet('連接真人好友',h`<p>${t('會讀取你的好友名片和調查室。首次使用真人好友時，會以目前暱稱與頭像建立雲端名片。')}</p>
   <div class="row">${btn('connect','連接真人好友','accent')}${btn('dismiss','取消','quiet')}</div>`);
 export const how=()=>sheet('玩法',rules());
 export const stop=()=>sheet('停止追蹤',h`<p>${t('停止追蹤不會取消已送達的操作，請先核對進度。')}</p>

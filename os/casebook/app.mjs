@@ -264,7 +264,7 @@ async function command(b,e){
     case 'rules':return show('rules',ui.how());
     case 'story':return show('story',ui.story(i,signed()),{index:i});
     case 'solo':case 'files':case 'settings':case 'friends':case 'account':{
-      const to={solo:'Mystery.html',files:'Files.html',settings:'AI.html',friends:'Link.html',account:'Account'}[a];
+      const to={solo:'Mystery.html',files:'Files.html',settings:'AI.html',friends:'Social.html',account:'Account'}[a];
       dismiss();return W.go(to,b);
     }
     case 'list':case 'solved':return open(listing(a==='solved'),e);

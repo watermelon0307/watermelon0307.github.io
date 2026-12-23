@@ -40,12 +40,12 @@
   function project(r) {
     const peer = r.peer, last = r.last;
     const prefix = last?.kind === 'bot' ? 'AI · ' : last?.kind === 'system' ? '系統 · ' :
-      last?.kind === 'activity' ? '聯機 · ' : last?.by ? last.by + '：' : '';
+      last?.kind === 'activity' ? '一起玩 · ' : last?.by ? last.by + '：' : '';
     return {
       remote: true, key: 'friend:' + r.id, id: r.id, pid: peer?.id || '', name: peer ? peer.remark || peer.nickname : r.name, alt: peer?.nickname || '',
       avatar: L.okImg(peer ? peer.avatar : r.avatar), isGroup: r.kind === 'group' || r.ai, mixed: r.ai, n: r.n || 0,
       ts: Date.parse(r.at) || 0, pinned: r.pinned, muted: !!r.muted, unread: r.muted ? 0 : r.unread, quiet: !!r.muted && r.unread > 0, threads: [],
-      sig: last ? prefix + last.text : t('noMsg')
+      sig: last ? prefix + (last.kind === 'system' ? L.tidy(last.text) : last.text) : t('noMsg')
     };
   }
   /** x：wx.js 給的 { esc, svg, avatar, I, tab(), canon(), people()（AI 角色幾位） } */

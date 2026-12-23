@@ -367,18 +367,18 @@ const rows=`
 登入帳號|登录账号|ログイン|로그인|Sign in
 我主持|我主持|自分が司会|내가 진행|Hosting
 和群友一起聽首歌，聊聊今天。|和群友一起听首歌，聊聊今天。|仲間と音楽を聴きながら、今日のことを話そう。|그룹 친구들과 노래를 들으며 오늘 이야기를 나눠요.|Share a song and catch up with your group.
-聯機好友|联机好友|オンラインの友達|온라인 친구|Online friends
+真人好友|真人好友|友だち|친구|Friends
 我的節目單|我的节目单|マイ番組表|내 방송 목록|My shows
 篩選群組|筛选群组|グループで絞り込む|그룹 필터|Filter groups
 所有群組|所有群组|すべてのグループ|모든 그룹|All groups
 目前沒有節目|目前没有节目|まだ番組はありません|아직 방송이 없습니다|No shows yet
 選擇你主持的群組，先建立節目預告。|选择你主持的群组，先建立节目预告。|主催するグループを選んで番組を予告しましょう。|운영하는 그룹을 선택해 첫 방송을 예고하세요.|Choose a group you host to announce a show.
-節目由聯機群主建立。已加入的群有節目時，會在這裡列出。|节目由联机群主建立。已加入的群有节目时，会在这里列出。|グループのオーナーが番組を作成すると、ここに表示されます。|참여한 그룹의 방장이 만든 방송이 여기에 표시됩니다.|Shows announced by the owners of your groups will appear here.
+節目由群主建立。已加入的群有節目時，會在這裡列出。|节目由群主建立。已加入的群有节目时，会在这里列出。|グループのオーナーが番組を作成すると、ここに表示されます。|참여한 그룹의 방장이 만든 방송이 여기에 표시됩니다.|Shows announced by the owners of your groups will appear here.
 回到最新|回到最新|最新に戻る|최신 방송으로|Latest shows
 更早的節目|更早的节目|以前の番組|이전 방송|Earlier shows
 只有建立節目時就在群裡、仍保有原成員資格的群友能查看。文字和點歌會保留供回看，電台不錄音。|只有建立节目时就在群里、仍保有原成员资格的群友能查看。文字和点歌会保留供回看，电台不录音。|作成時から同じグループに所属するメンバーだけが視聴できます。テキストとリクエストは残ります。音声は録音しません。|방송 생성 당시부터 계속 속한 멤버만 볼 수 있습니다. 텍스트와 신청곡은 다시보기로 남고 음성은 녹음하지 않습니다.|Only members who have stayed in the group since the show was created can view it. Replays keep text and song requests. Radio does not record voice.
 離開畫面會停止收聽和語音。節目由主持人手動開播，每場最多三小時。|离开画面会停止收听和语音。节目由主持人手动开播，每场最多三小时。|画面を離れると再生も音声通話も停止します。司会者が手動で開始し、1回最長3時間です。|화면을 벗어나면 듣기와 음성 연결이 중단됩니다. 진행자가 직접 시작하며 최대 3시간까지 방송합니다.|Leaving this screen stops audio and voice. The host starts each show manually. Shows last up to three hours.
-聯機群組|联机群组|オンライングループ|온라인 그룹|Online group
+好友群聊|好友群聊|グループ|그룹|Group
 節目名稱|节目名称|番組名|방송 이름|Show title
 節目類型|节目类型|番組の種類|방송 유형|Show type
 預定時間（選填，三十天內）|预定时间（选填，三十天内）|予定日時（任意、30日以内）|예정 시간(선택, 30일 이내)|Scheduled time (optional, within 30 days)

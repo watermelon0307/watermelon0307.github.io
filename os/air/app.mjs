@@ -770,7 +770,7 @@ async function questionAction(key,id,d){
 async function action(key,id,d){
   if(key==='back')return back();
   if(key==='account')return W.go('Account');
-  if(key==='link')return W.go('Link.html');
+  if(key==='link')return W.go('Social.html');
   if(key==='festival')return W.go('Festival.html');
   if(key==='angel')return W.go('Angel.html');
   if(key==='refresh')return s.refresh();

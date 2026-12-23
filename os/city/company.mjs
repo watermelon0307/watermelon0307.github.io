@@ -34,7 +34,7 @@ function list(rooms,hint,large){
           ${signal&&!signal.inside?chip('style','選擇旅人',r.room,'strong','person'):''}
           ${r.host?signal?chip('finish','結束同行',r.room):chip('organize','開啟同行',r.room,'strong','map'):''}
         </div></div>`;
-    })}</div>`:h`<p>${t('請先到聯機好友建立或加入真人群組。')}</p>`}
+    })}</div>`:h`<p>${t('請先到通訊錄建立或加入真人群聊。')}</p>`}
     <small>${t(large?'只有開場時已在群組的成員可以加入。':'群主開場後，原本就在群組的成員才能加入。最多八人同時在場。')}</small>`};
 }
 function review(form){
