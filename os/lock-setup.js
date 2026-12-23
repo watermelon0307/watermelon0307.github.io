@@ -11,8 +11,8 @@
   function toast(s) { var t = document.getElementById('lstoast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 3200); }
   var svg = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; };
   var IC = {
-    lock: 'M6.5 10.5h11v9.5h-11zM8.7 10.5V8a3.3 3.3 0 0 1 6.6 0v2.5M12 14.2v2', pat: 'M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01M6 6l6 6h6',
-    pin: 'M7 6v4M6 7l1-1M11 6h2.500v2H11v2h2.500M17 6h1.800v4H17M17.400 8h1.400M5 15h14v4H5zM8.500 17h.01M12 17h.01M15.500 17h.01', bio: 'M7.5 18.5c1.4-2 2-4.2 2-6.5a2.5 2.5 0 0 1 5 0c0 3-.6 5.600-1.8 8M5 14.5c.4-.8.6-1.600.6-2.500a6.400 6.400 0 0 1 12.800 0c0 2-.2 3.900-.7 5.700M7 5.700a9 9 0 0 1 10 0',
+    lock: 'M6.5 10.5h11v9.5h-11zM8.7 10.5V8a3.3 3.3 0 0 1 6.6 0v2.5M12 14.2v2', pat: 'M5 5l7 7h7M5 5v14M19 5h.01M12 5h.01M12 19h.01M19 19h.01',
+    pin: 'M10 4 8 20M16.500 4l-2 16M4.500 9h15.500M4 15h15.500', bio: 'M7.5 18.5c1.4-2 2-4.2 2-6.5a2.5 2.5 0 0 1 5 0c0 3-.6 5.600-1.8 8M5 14.5c.4-.8.6-1.600.6-2.500a6.400 6.400 0 0 1 12.800 0c0 2-.2 3.900-.7 5.700M7 5.700a9 9 0 0 1 10 0',
     hide: 'M4 4l16 16M9.500 5.800A9 9 0 0 1 12 5.500c5 0 8.500 4.500 9 6.500a11 11 0 0 1-2.600 3.700M6.300 7.300A12 12 0 0 0 3 12c.5 2 4 6.500 9 6.500a9 9 0 0 0 3.700-.8M10 10a2.800 2.800 0 0 0 4 4', qa: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM9.600 9.400a2.500 2.500 0 0 1 4.800 1c0 1.700-2.400 2.100-2.400 3.600M12 17h.01',
     acct: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20a7.500 7.500 0 0 1 15 0', wait: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2', veil: 'M4 6.500h16v11H4zM8 21h8M4 13l16-3', call: 'M6 4.500h3l1.500 4-2 1.600a11 11 0 0 0 5.400 5.400l1.600-2 4 1.500v3A1.800 1.800 0 0 1 17.600 20 14 14 0 0 1 4 6.400 1.800 1.800 0 0 1 6 4.500z', key: 'M14.500 14.500a5 5 0 1 0-4.700-3.300L4 17v3h3v-2h2v-2h2l.800-.8a5 5 0 0 0 2.700.3zM16 8h.01'
   };
@@ -100,14 +100,14 @@
     var kind = r[r.main] ? r.main : r.pat ? 'pat' : 'pin';
     (function ask(k) {
       var other = k === 'pat' ? r.pin && 'pin' : r.pat && 'pat', w = K.waitLeft(k);
-      var P = board({ kind: k, title: '先確認是你', sub: why, tip: w ? '錯太多次，' + K.dur(w) + ' 後再試' : (k === 'pat' ? '畫現在的圖案' : '輸入現在的數字'), link: other ? (other === 'pat' ? '改用圖案' : '改用數字') : '', onLink: function () { ask(other); },
+      var P = board({ kind: k, title: '先確認是你', sub: why, tip: w ? '錯太多次，' + K.dur(w) + '後再試' : (k === 'pat' ? '畫現在的圖案' : '輸入現在的數字'), link: other ? (other === 'pat' ? '改用圖案' : '改用數字') : '', onLink: function () { ask(other); },
         extra: '<p class="ls-note">忘記了？按「現在鎖上」，再點鎖屏右下角的「忘記了」。</p>',
         onDone: function (v, P, say) {
           if (busy) return; busy = true; P.off(true); say('對一下…');
           K.check(k, v).then(function (x) {
             busy = false; if (flow.hidden) return;
             if (x.ok) { okUntil = Date.now() + 300000; then(); return; }
-            P.off(false); P.bad(); say(x.nohash ? '這個瀏覽器現在沒辦法核對' : x.wait ? '錯太多次，' + K.dur(x.wait) + ' 後再試' : x.left > 0 && x.left <= 2 ? '不對，再錯 ' + x.left + ' 次要等一下' : '不對，再試一次', true);
+            P.off(false); P.bad(); say(x.nohash ? '這個瀏覽器現在沒辦法核對' : x.wait ? '錯太多次，' + K.dur(x.wait) + '後再試' : x.left > 0 && x.left <= 2 ? '不對，再錯 ' + x.left + ' 次要等一下' : '不對，再試一次', true);
           }, function () { busy = false; P.off(false); P.clear(); say('這個瀏覽器現在沒辦法核對', true); });
         } });
       if (w) { P.off(true); setTimeout(function () { if (!flow.hidden && flow.querySelector('.lk-pad')) ask(k); }, Math.min(w, 60000) + 200); }

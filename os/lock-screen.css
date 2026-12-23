@@ -91,7 +91,7 @@ html.wos-locked #ywp-root .ywp-stage > *:not(.ywp-alarm, .ywp-lock) { display: n
 .lk-pin.bad .lk-beads { animation: lkNo .42s ease; } .lk-pin.bad .lk-beads i { box-shadow: inset 0 0 0 1.5px var(--lk-bad); }
 @keyframes lkNo { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 .lk-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 4px 0 2px; }
-.lk-key { height: clamp(46px, 7.2vh, 60px); border-radius: 17px; display: grid; place-items: center; font: 300 27px/1 'WarmthLock', 'Avenir Next', sans-serif; font-variant-numeric: lining-nums tabular-nums; background: linear-gradient(170deg, var(--lk-key2), var(--lk-key) 52%); box-shadow: inset 0 0 0 1px var(--lk-edge); transition: transform .14s, background .14s; touch-action: manipulation; }
+.lk-key { height: clamp(46px, 7.2vh, 60px); border-radius: 17px; display: grid; place-items: center; font: 300 27px/1 'WarmthLock', 'Avenir Next', sans-serif; font-variant-numeric: lining-nums tabular-nums; background: linear-gradient(170deg, color-mix(in srgb, var(--lk-key2) 45%, var(--lk-key)), var(--lk-key) 60%); box-shadow: inset 0 0 0 1px var(--lk-edge); transition: transform .14s, background .14s; touch-action: manipulation; }
 .lk-key:active { transform: scale(.955); background: var(--lk-key2); }
 .lk-key.s { background: none; box-shadow: none; } .lk-key svg { width: 25px; height: 25px; }
 .lk-key.go:not(:disabled) { color: #4A2412; background: linear-gradient(160deg, #FFE0BE, #FFB98A); }
@@ -110,7 +110,7 @@ html.wos-locked #ywp-root .ywp-stage > *:not(.ywp-alarm, .ywp-lock) { display: n
 
 /* ---------- 下方面板：求助、忘記了、重設 ---------- */
 .lk-sheet { position: absolute; inset: 0; z-index: 3; display: flex; align-items: flex-end; justify-content: center; padding: 60px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); background: hsl(var(--lk-h) 30% 8% / .36); touch-action: auto; animation: lkFade .22s ease; }
-.lk-card { width: 100%; max-width: 420px; max-height: 100%; overflow: auto; overscroll-behavior: contain; padding: 22px 20px 12px; border-radius: 30px; outline: none; background: color-mix(in srgb, var(--lk-solid) 96%, transparent); box-shadow: inset 0 0 0 1px var(--lk-edge), 0 30px 60px -30px rgba(0, 0, 0, .5); -webkit-user-select: text; user-select: text; animation: lkUp .34s cubic-bezier(.2, .85, .2, 1); }
+.lk-card { width: 100%; max-width: 420px; max-height: 100%; overflow: auto; overscroll-behavior: contain; padding: 22px 20px 12px; border-radius: 30px; outline: none; background: var(--lk-solid); box-shadow: inset 0 0 0 1px var(--lk-edge), 0 30px 60px -30px rgba(0, 0, 0, .5); -webkit-user-select: text; user-select: text; animation: lkUp .34s cubic-bezier(.2, .85, .2, 1); }
 .lk-card h2 { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
 .lk-card p { margin: 7px 0 0; font-size: 14.5px; line-height: 1.65; color: var(--lk-ink2); text-wrap: pretty; }
 .lk-card .lk-fine { font-size: 13px; }

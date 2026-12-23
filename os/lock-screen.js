@@ -134,7 +134,7 @@
     busy: ['對一下…', '核对中…', '確認中…', '확인 중…', 'Checking…'],
     bad: ['不對，再試一次', '不对，再试一次', '違います。もう一度', '틀렸어요. 다시 해 보세요', 'Not quite. Try again'],
     badn: ['不對，再錯 {n} 次要等一下', '不对，再错 {n} 次要等一下', '違います。あと {n} 回で待ち時間に入ります', '틀렸어요. {n}번 더 틀리면 잠시 기다려야 해요', 'Not quite. {n} more before a short wait'],
-    wait: ['錯太多次，{t} 後再試', '错太多次，{t} 后再试', '間違いが続きました。{t} 後にもう一度', '여러 번 틀렸어요. {t} 뒤에 다시', 'Too many tries. Again in {t}'],
+    wait: ['錯太多次，{t}後再試', '错太多次，{t}后再试', '間違いが続きました。{t} 後にもう一度', '여러 번 틀렸어요. {t} 뒤에 다시', 'Too many tries. Again in {t}'],
     few: ['至少連 4 個點', '至少连 4 个点', '4 点以上つないでください', '점을 4개 이상 이어 주세요', 'Connect at least 4 dots'],
     m_pat: ['圖案', '图案', 'パターン', '패턴', 'Pattern'], m_pin: ['數字', '数字', '数字', '숫자', 'PIN'], m_bio: ['Face ID／指紋', 'Face ID／指纹', 'Face ID／指紋', 'Face ID·지문', 'Face ID / Touch'],
     bio_no: ['沒有通過，也可以用下面的方式', '没有通过，也可以用下面的方式', '確認できませんでした。下の方法でも開けます', '확인되지 않았어요. 아래 방법으로도 열 수 있어요', 'Not verified. You can use the other way below'],
@@ -370,7 +370,7 @@
     el.addEventListener('submit', onSubmit);
     ['pointerdown', 'keydown'].forEach(function (k) { el.addEventListener(k, function (e) { e.stopPropagation(); }); });
   }
-  var ABOVE = '#wos-island,#ywp-root,#wos-stuck,#ywlock,[class*="captcha" i],[id*="captcha" i]';   // 鎖著時還露在上面的：來電與計時、鬧鐘、打不開時的說明、人機驗證
+  var ABOVE = '#wos-island,#ywp-root,#wos-stuck,#wos-lockfail,#ywlock,[class*="captcha" i],[id*="captcha" i]';   // 鎖著時還露在上面的：來電與計時、鬧鐘、打不開時的說明、人機驗證
   function above(n) { return !!(n && n.closest && n.closest(ABOVE)); }
   function setMode(m) {
     var r = read(); if (!r) return; var L = modes(r); if (L.indexOf(m) < 0) m = L.indexOf(r.main) >= 0 ? r.main : L[0]; mode = m; seq++; busy = false;

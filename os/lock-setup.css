@@ -69,7 +69,7 @@ button.ls-row:active { background: var(--wk-surface-2); }
 .ls-step input:focus { outline: 2px solid var(--wk-acc); outline-offset: 0; }
 .ls-qs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .ls-qs button { min-height: 40px; padding: 6px 14px; border-radius: 20px; font-size: 14px; background: var(--wk-surface-2); }
 .ls-err { min-height: 22px; margin: 10px 4px 0; font-size: 14px; color: var(--wk-bad); }
-.ls-toast { position: absolute; z-index: 9; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); max-width: 84%; padding: 11px 18px; border-radius: 18px; font-size: 14.5px; line-height: 1.45; color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .28s cubic-bezier(.2, .8, .2, 1); }
+.ls-toast { position: absolute; z-index: 9; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); width: max-content; max-width: 88%; padding: 11px 18px; border-radius: 18px; font-size: 14.5px; line-height: 1.45; color: var(--wk-ink); background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow); transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .28s cubic-bezier(.2, .8, .2, 1); }
 .ls-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @keyframes lsIn { from { opacity: 0; transform: translateX(24px); } }
 @media (max-height: 640px) { .ls-step { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); } .ls-board { margin-top: 12px; padding: 14px; } }

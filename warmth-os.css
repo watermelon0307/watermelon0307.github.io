@@ -247,22 +247,22 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 .wos-tab .wos-opening:not(.front) .wos-opening-frame { pointer-events: auto; }
 .wos-opening.covered .wos-opening-frame { pointer-events: none; }
 /* 載入太久（warmth-os.js 的 stuck）：疊在開機遮罩上面；不用 backdrop-filter（那時正卡） */
-#wos-stuck {
+:is(#wos-stuck, #wos-lockfail) {
   position: fixed; z-index: 10070; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); transform: translateX(-50%);
   width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 20px 16px; border-radius: 20px; text-align: left;
   font: 400 13px/1.5 var(--wk-sans); color: var(--wk-ink-2);
   background: var(--wk-surface-solid); box-shadow: var(--wk-edge), var(--wk-float-shadow);
   animation: wos-open-skip .4s ease both;
 }
-#wos-stuck p { margin: 0; }
-#wos-stuck .t { font: 600 17px/1.35 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); }
-#wos-stuck .s { margin-top: 6px; }
-#wos-stuck .e { margin-top: 8px; font-size: 12px; color: var(--wk-ink-3); word-break: break-all; }
-#wos-stuck .r { display: flex; gap: 8px; margin-top: 16px; }
-#wos-stuck button { flex: 1; height: 48px; border: 0; border-radius: max(14px, var(--wk-btn-r, 14px)); font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+:is(#wos-stuck, #wos-lockfail) p { margin: 0; }
+:is(#wos-stuck, #wos-lockfail) .t { font: 600 17px/1.35 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); }
+:is(#wos-stuck, #wos-lockfail) .s { margin-top: 6px; }
+:is(#wos-stuck, #wos-lockfail) .e { margin-top: 8px; font-size: 12px; color: var(--wk-ink-3); word-break: break-all; }
+:is(#wos-stuck, #wos-lockfail) .r { display: flex; gap: 8px; margin-top: 16px; }
+:is(#wos-stuck, #wos-lockfail) button { flex: 1; height: 48px; border: 0; border-radius: max(14px, var(--wk-btn-r, 14px)); font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   color: var(--wk-ink); background: var(--wk-surface-2); box-shadow: none; }
-#wos-stuck button.go { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); }
-@media (prefers-reduced-motion: reduce) { #wos-stuck { animation: none; } }
+:is(#wos-stuck, #wos-lockfail) button.go { color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); }
+@media (prefers-reduced-motion: reduce) { :is(#wos-stuck, #wos-lockfail) { animation: none; } }
 /* 開場卡住時的出口（warmth-os.js 的 openSkipBtn）：開場在前面太久、或量到畫不動才出現；不用 backdrop-filter（那時正卡） */
 .wos-open-skip {
   position: absolute; z-index: 2; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); transform: translateX(-50%);
@@ -293,7 +293,7 @@ html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming 
 }
 
 /* 鎖屏（os/lock-screen.js）：鎖著時，底下除了來電、鬧鐘與打不開時的說明，全部看不見也按不到。沒開鎖屏的人不會有這個 class */
-html.wos-locked body > *:not(#wos-island, #wos-isl-scrim, .isl-live, #ywp-root, #wos-splash, #wos-stuck, #ywlock, #wos-reload, .yw-captcha) { opacity: 0 !important; pointer-events: none !important; }
+html.wos-locked body > *:not(#wos-island, #wos-isl-scrim, .isl-live, #ywp-root, #wos-splash, #wos-stuck, #wos-lockfail, #ywlock, #wos-reload, .yw-captcha) { opacity: 0 !important; pointer-events: none !important; }
 
 /* 通話畫面：底部全是通話按鈕與打字列，回桌面的膠囊改到右上角 */
 html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bottom: auto; height: 40px; }
@@ -376,8 +376,8 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-inst-card .wos-inst-toast { top: auto; bottom: calc(100% + 8px); }
 
 /* 外殼的按鈕（不在 App 畫面裡，bridge.js 的按壓管不到）：按下微縮；比 44 小的補上看不見的觸控範圍，彼此不重疊 */
-.wos-inst-btn, .wos-inst-done, .wos-inst-go, .wos-inst-x, .wos-inst-cx, #wos-stuck button, .wos-open-skip { transition: scale .12s cubic-bezier(.2, .8, .2, 1); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.wos-inst-btn:active, .wos-inst-done:active, .wos-inst-go:active, #wos-stuck button:active, .wos-open-skip:active { scale: .97; }
+.wos-inst-btn, .wos-inst-done, .wos-inst-go, .wos-inst-x, .wos-inst-cx, :is(#wos-stuck, #wos-lockfail) button, .wos-open-skip { transition: scale .12s cubic-bezier(.2, .8, .2, 1); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.wos-inst-btn:active, .wos-inst-done:active, .wos-inst-go:active, :is(#wos-stuck, #wos-lockfail) button:active, .wos-open-skip:active { scale: .97; }
 .wos-inst-x:active, .wos-inst-cx:active { scale: .92; }
 .wos-inst-x, .wos-inst-go, .wos-inst-cx { position: relative; }
 .wos-inst-x::after, .wos-inst-go::after, .wos-inst-cx::after { content: ""; position: absolute; }
