@@ -1172,6 +1172,12 @@
       '<div id="cntest" class="cn-test" aria-live="polite"></div>' +
       '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="srv-cancel">取消</button><button type="button" class="cn-btn ghost" data-a="srv-test">' + svg(IC.plug) + '測連線</button><button type="button" class="cn-btn" data-a="srv-save">' + (isNew ? '新增並測連線' : '儲存') + '</button></div></form>';
   }
+  // 瑞幸的 Token 只送到瑞幸自己的網域：測連線和儲存都先過這一關
+  function luckinHost(s) {
+    if (s.marketId !== 'luckin' || !s.auth || /^https:\/\/(?:[a-z0-9-]+\.)*(?:lkcoffee|luckincoffee)\.com(?::\d+)?(?:[/?]|$)/i.test(s.url)) return true;
+    toast('這個網址不是瑞幸的網域。請核對後再填 Token；要接別的服務，請用「新增 MCP Server」');
+    return false;
+  }
   function formTip(e) {
     var m = MARKET.find(function (x) { return x.id === e.marketId && x.tip; });
     return m ? '<div class="cn-ftip"><p>' + esc(m.tip.t) + '</p><a class="cn-mini" href="' + esc(m.tip.u) + '" target="_blank" rel="noopener noreferrer">' + esc(m.tip.n) + svg(IC.ext) + '</a></div>' : '';
@@ -2093,11 +2099,11 @@
       return;
     }
     if (a === 'tok-eye') { var inp = el.parentNode.querySelector('input'); inp.type = inp.type === 'password' ? 'text' : 'password'; return; }
-    if (a === 'srv-test') { var s1 = formRead(); if (s1) testUI(s1); return; }
+    if (a === 'srv-test') { var s1 = formRead(); if (s1 && luckinHost(s1)) testUI(s1); return; }
     if (a === 'srv-save') {
       var s2 = formRead(); if (!s2) return;
       if (!s2.name) { toast('先填名字'); return; }
-      if (s2.marketId === 'luckin' && s2.auth && !/^https:\/\/(?:[a-z0-9-]+\.)*(?:lkcoffee|luckincoffee)\.com(?::\d+)?\//i.test(s2.url + '/')) { toast('這個網址不是瑞幸的網域。請核對後再填 Token；要接別的服務，請用「新增 MCP Server」'); return; }
+      if (!luckinHost(s2)) return;
       if (s2.transport !== 'stdio') {
         var u = null; try { u = new URL(s2.url); } catch (er) { u = null; }
         if (!u || u.username || u.password || !(u.protocol==="https:" || (s2.via==="direct" && u.protocol==="http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname)))) { toast('填一個 https:// 開頭的網址'); return; }

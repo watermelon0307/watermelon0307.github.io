@@ -44,7 +44,7 @@ await p.addInitScript((dark) => {
   sessionStorage.setItem('warmth.intro.session', '1');
   if (!sessionStorage.getItem('seeded')) {
     sessionStorage.setItem('seeded', '1');
-    for (const [k, v] of Object.entries({ 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1', 'warmth.create.auto': 'off', 'warmth.ost': '{"on":false}', 'warmth.ui.tone': dark ? 'night' : 'mist', yowen_landing_seen_v1: '1' })) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries({ 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1', 'warmth.create.auto': 'off', 'warmth.ost': '{"on":false}', 'warmth.ui.tone': dark ? 'night' : 'mist', yowen_session: JSON.stringify({ id: 'u_github', login: 'local', nick: '測試' }) })) localStorage.setItem(k, v);
   }
 }, DARK);
 const boot = async () => { await p.goto(BASE + '/index.html?from=intro', { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__yuwenLocal && window.WarmthOS?.homeReady, null, { timeout: 60000 }); };
@@ -90,7 +90,7 @@ try {
   await nav('GitHub.html'); await f.locator('#back').click(); await f.locator('.tag.on', { hasText: '4 個有改動' }).waitFor(); await shot('7-linked');
   await op('changes').click(); await f.locator('#ship').waitFor(); await idle(); await wide('改動'); await small('改動');
   assert.deepEqual(await f.locator('.change .tick b').allInnerTexts(), ['src/app.js', 'src/keys.js', 'src/notes.md', 'win.txt']);
-  const bad = f.locator('.change.bad'); await bad.locator('.error', { hasText: '第 1 行的GitHub Token' }).waitFor(); assert.ok(await bad.locator('input').isDisabled());
+  const bad = f.locator('.change.bad'); await bad.locator('.error', { hasText: '第 1 行的你現在用的 Token' }).waitFor(); assert.ok(await bad.locator('input').isDisabled());
   await f.locator('.change', { hasText: 'win.txt' }).locator('.stat', { hasText: '+1' }).waitFor();
   await f.locator('.change', { hasText: 'app.js' }).locator('summary').click(); await f.locator('.dw-diff .da', { hasText: '回家' }).waitFor(); await shot('8-diff');
   await f.locator('.change', { hasText: 'notes.md' }).locator('summary').click(); await f.locator('.dw-diff .da', { hasText: 'onerror' }).waitFor(); assert.equal(await p.evaluate(() => window.hacked), undefined);
