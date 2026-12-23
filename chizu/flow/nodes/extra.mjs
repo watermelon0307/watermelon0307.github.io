@@ -1,7 +1,7 @@
-// 模板常用到的幾個步驟：做完的待辦、把重點變成記憶卡、找相關的筆記。
+// 模板常用到的幾個步驟：做完的待辦、把重點變成記憶卡、找相關的筆記、讀收件箱。
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { dateOf, today } from '../../core/time.mjs';
+import { addDays, dateOf, today } from '../../core/time.mjs';
 import { defineNode } from '../registry.mjs';
 import { findNote } from './data.mjs';
 import { noteRow, taskRow } from './shape.mjs';
@@ -59,5 +59,19 @@ defineNode({
     if (ctx.params.noteId) hits = (await similar(findNote(ctx.params.noteId).id, n * 3)).filter((r) => ok(r.object));
     else { const text = plainText(toText(ctx.params.text) || materialList(ctx, 'text').map(toText).join('\n')).trim(); if (!text) throw fail('選一則筆記，或給一段文字，才知道要找什麼。'); const { keywords } = await import('../../text/keywords.mjs'), found = new Map(); for (const k of keywords(text, { top: 6 })) for (const r of await search(k.word, { kinds: ['note'], limit: 12 })) { const o = r.object || store.peek(r.id); if (ok(o)) found.set(o.id, { object: o, score: (found.get(o.id)?.score || 0) + k.score }); } hits = [...found.values()].sort((a, b) => b.score - a.score); }
     const notes = hits.slice(0, n).map((r) => ({ ...noteRow(r.object), score: Math.round((r.score || 0) * 100) / 100 })); return { notes, count: notes.length, text: notes.length ? bullets(notes.map((x) => `[[${x.title}]]${x.excerpt ? `：${oneLine(x.excerpt, 60)}` : ''}`)) : '沒有找到相關的筆記。' };
+  }
+});
+
+// ---------- 收件箱 ----------
+const BOX = { text: '文字', link: '連結', image: '圖片', voice: '錄音', file: '檔案', mail: '信件', chat: '對話', qr: 'QR code' };
+defineNode({
+  type: 'inbox.list', name: '讀取收件箱', desc: '收件箱裡還沒整理的東西', icon: 'inbox', group: 'data', keywords: '收件箱 待整理 靈感 收集',
+  fields: [{ id: 'type', label: '只看這種', type: 'select', default: '', options: [{ v: '', label: '全部' }, ...Object.entries(BOX).map(([v, label]) => ({ v, label }))] }, { id: 'days', label: '最近幾天放進來的', type: 'number', min: 1, max: 3650, placeholder: '不限' }, { id: 'limit', label: '最多幾筆', type: 'number', default: 50, min: 1, max: 500, advanced: true }],
+  outputs: [{ id: 'items', name: '還沒整理的', type: 'list', sample: [{ id: 'inbox_sample', title: '光線參考圖的網址', text: 'https://example.com/light', type: 'link', at: '2026-12-23T21:10:00+08:00' }] }, { id: 'count', name: '幾筆', type: 'number', sample: 1 }, { id: 'text', name: '排好的文字', type: 'longtext', sample: '收件箱有 1 筆還沒整理\n- 光線參考圖的網址（連結）' }],
+  perm: 'inbox.read', summary: (p) => joinParts([p.type ? BOX[p.type] : '還沒整理的', p.days && `最近 ${show(p.days)} 天`], '・'),
+  run: async ({ params: p }) => {
+    const since = p.days ? addDays(today(), 1 - Math.round(clampNum(p.days, 7, 1, 3650))) : '', later = (o) => o.remindAt && Date.parse(o.remindAt) > Date.now();                    // 說好「之後再看」的先不算
+    const all = store.all('inbox', { archived: false }).filter((o) => o.state !== 'done' && !later(o) && (!p.type || o.type === p.type) && (!since || dateOf(o.createdAt) >= since)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), items = all.slice(0, clampNum(p.limit, 50, 1, 500)).map((o) => ({ id: o.id, title: titleOf(o), text: clip(joinParts([o.content, o.url, o.ocr], '\n'), 4000), url: o.url || '', type: o.type, from: o.from || '', at: o.createdAt }));
+    return { items, count: all.length, text: all.length ? `收件箱有 ${all.length} 筆還沒整理\n${bullets(items.map((x) => `${oneLine(x.title, 60)}（${BOX[x.type] || '其他'}）`))}${all.length > items.length ? `\n\n另外還有 ${all.length - items.length} 筆。` : ''}` : '收件箱都整理好了。' };
   }
 });

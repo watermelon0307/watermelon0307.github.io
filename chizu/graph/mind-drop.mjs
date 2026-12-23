@@ -24,9 +24,8 @@ function groups(map, item, kids) {
   return map.structure === 'fishbone' ? by(['up', 'down']).map((g) => ({ kids: g.kids })) : [{ kids }];
 }
 // 兄弟往哪個方向排
-function axisOf(map, depth, kids) {
+function axisOf(map, depth) {
   switch (map.structure) {
-    case 'org': case 'up': { const [p, q] = kids; return q && Math.abs(p.item.cx - q.item.cx) < 30 && Math.abs(p.item.cy - q.item.cy) > 8 ? 'y' : 'x'; }        // 往下掛的一串是直的
     case 'fishbone': return depth ? 'y' : 'x';
     case 'timeline': return depth || map.dir === 'v' ? 'y' : 'x';
     case 'radial': return 'r';
@@ -36,7 +35,8 @@ function axisOf(map, depth, kids) {
 
 function gaps(map, parent, { kids, side }) {
   if (!kids.length) return side ? [emptySide(parent, side)] : [];
-  const axis = axisOf(map, parent.depth, kids), out = [], put = (index, a, b) => out.push({ parent: parent.id, index, a, b, ...(side ? { side } : null) });
+  if (map.structure === 'org' || map.structure === 'up') return rowGaps(parent, kids);
+  const axis = axisOf(map, parent.depth), out = [], put = (index, a, b) => out.push({ parent: parent.id, index, a, b, ...(side ? { side } : null) });
   // 沿著排列方向看過去：前一個的尾巴和後一個的頭，中間就是可以放的地方
   const sorted = axis === 'r' ? kids : [...kids].sort((p, q) => (axis === 'y' ? p.item.cy - q.item.cy : p.item.cx - q.item.cx)), flipped = axis !== 'r' && sorted.length > 1 && sorted[0].index > sorted[sorted.length - 1].index;
   for (let i = 0; i <= sorted.length; i++) {
@@ -44,6 +44,17 @@ function gaps(map, parent, { kids, side }) {
     put(index, ...(axis === 'r' ? spoke(parent, p?.item, q?.item) : between(axis, p?.item, q?.item)));
   }
   return out;
+}
+// 組織圖的一排裡可能混著往下掛的一串：同一串的靠左對齊、上下排，其他的左右排。所以兩兩分開看
+const sameColumn = (p, q) => !!p && !!q && Math.abs(p.cx - p.w / 2 - q.cx + q.w / 2) < 2 && Math.abs(p.cy - q.cy) > 8;
+function rowGaps(parent, kids) {
+  const items = kids.map((k) => k.item), hung = items.map((k, i) => sameColumn(items[i - 1], k) || sameColumn(k, items[i + 1]));
+  return Array.from({ length: kids.length + 1 }, (_, i) => {
+    const p = items[i - 1], q = items[i], down = sameColumn(p, q) || (!q && hung[i - 1]) || (!p && hung[0]);
+    // 一串的最後一個在很下面，下一個在上面那一排：線只畫在下一個的旁邊
+    const [a, b] = between(down ? 'y' : 'x', !down && q && hung[i - 1] ? null : p, q);
+    return { parent: parent.id, index: q ? kids[i].index : kids[i - 1].index + 1, a, b };
+  });
 }
 function between(axis, p, q) {
   const one = p || q;

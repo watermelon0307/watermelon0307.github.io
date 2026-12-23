@@ -45,19 +45,43 @@ async function search(conn, p, o) {
   return { mails, count: mails.length, text: mails.map((m) => `- ${m.subject}（${m.from.replace(/\s*<.*>/, '')}）：${m.snippet.slice(0, 100)}`).join('\n') };
 }
 const NEW_MAIL = [{ id: 'to', label: '收件人', type: 'text', required: true, vars: true, placeholder: 'a@example.com' }, { id: 'subject', label: '主旨', type: 'text', required: true, vars: true }, { id: 'body', label: '內容', type: 'longtext', required: true, vars: true }, { id: 'cc', label: '副本', type: 'text', vars: true, advanced: true }, { id: 'file', label: '附件', type: 'file', vars: true, advanced: true }];
+// 回覆要接在同一串對話裡：帶上原信的編號，主旨前面加 Re:
+async function replyDraft(conn, p, o) {
+  if (!has(conn, 'read')) throw fail('denied', '要回覆一封信，得先看得到它', { steps: [`到應用連接的「${conn.name}」打開「讀取」`] });
+  const { data: m } = await google(conn, `${API}/messages/${encodeURIComponent(p.id)}`, { signal: o.signal, query: { format: 'metadata' } }), from = head(m, 'reply-to') || head(m, 'from'), subject = head(m, 'subject');
+  const { raw } = await rawOf({ to: /<([^<>]+)>/.exec(from)?.[1] || from, subject: /^(re|回覆|回复)[:：]/i.test(subject) ? subject : `Re: ${subject}`, body: p.body, file: p.file, replyTo: head(m, 'message-id') });
+  return { draftId: (await google(conn, `${API}/drafts`, { method: 'POST', signal: o.signal, timeout: 60, json: { message: { raw, threadId: m.threadId } } })).data.id };
+}
+// 標籤用名稱找編號，沒有就建立
+async function labelId(conn, name, signal) {
+  const { data } = await google(conn, `${API}/labels`, { signal }), old = data.labels?.find((l) => l.name.toLowerCase() === name.toLowerCase());
+  return old?.id || (await google(conn, `${API}/labels`, { method: 'POST', signal, json: { name, labelListVisibility: 'labelShow', messageListVisibility: 'show' } })).data.id;
+}
+const TIDY = { read: { removeLabelIds: ['UNREAD'] }, unread: { addLabelIds: ['UNREAD'] }, archive: { removeLabelIds: ['INBOX'] }, star: { addLabelIds: ['STARRED'] } }, TIDY_NAMES = [{ v: 'read', label: '標成已讀' }, { v: 'archive', label: '封存' }, { v: 'star', label: '加星號' }, { v: 'label', label: '加標籤' }, { v: 'unread', label: '標成未讀' }];
+// 上一步給的可能是整份信件清單、編號清單，或手打的幾個編號
+function idsIn(v) { let l = v; if (typeof v === 'string' && /^\s*\[/.test(v)) { try { l = JSON.parse(v); } catch { /* 不是清單，照文字切 */ } } return [...new Set((Array.isArray(l) ? l.map((x) => x?.id ?? x) : String(l ?? '').split(/[\s,，、]+/)).map((x) => String(x).trim()).filter(Boolean))]; }
+async function tidyMail(conn, p, o) {
+  const ids = idsIn(p.ids); if (!ids.length) return { count: 0 };
+  if (p.todo === 'label' && !String(p.label || '').trim()) throw fail('bad', '還沒填標籤名稱', { steps: ['補上再執行一次'] });
+  const change = p.todo === 'label' ? { addLabelIds: [await labelId(conn, p.label.trim(), o.signal)] } : TIDY[p.todo || 'read'];
+  for (let i = 0; i < ids.length; i += 1000) await google(conn, `${API}/messages/batchModify`, { method: 'POST', as: 'none', signal: o.signal, json: { ids: ids.slice(i, i + 1000), ...change } });
+  return { count: ids.length };
+}
 const show = (p) => `收件人：${p.to}\n主旨：${p.subject}\n\n${String(p.body || '').slice(0, 400)}`;
 
 export default defineService({
-  id: 'gmail', name: 'Gmail', logo: 'gmail', group: 'plan', desc: '摘要新信、存草稿、寄信', keywords: 'google mail 信件 郵件 email', can: ['mail'],
+  id: 'gmail', name: 'Gmail', logo: 'gmail', group: 'plan', desc: '整理新信、寫回覆草稿、寄信', keywords: 'google mail 信件 郵件 email', can: ['mail'],
   hosts: GOOGLE_HOSTS, how: 'direct', cors: 'ok', prep: '要先申請一組自己的 Client ID', why: GOOGLE_WHY,
-  auth: googleAuth({ api: 'gmail.googleapis.com', apiName: 'Gmail API', scopes: (c) => [...(has(c, 'read') || !c.allow ? ['gmail.readonly'] : []), ...(has(c, 'create') ? ['gmail.compose'] : has(c, 'external') ? ['gmail.send'] : [])] }),
+  auth: googleAuth({ api: 'gmail.googleapis.com', apiName: 'Gmail API', scopes: (c) => (has(c, 'update') ? ['gmail.modify'] : [...(has(c, 'read') || !c.allow ? ['gmail.readonly'] : []), ...(has(c, 'create') ? ['gmail.compose'] : has(c, 'external') ? ['gmail.send'] : [])]) }),
   errors: googleErrors, revoke: googleRevoke,
   // 只開寄信的人沒有讀取權限，就不能用個人資料那個介面測
-  test: async (conn) => { if (!has(conn, 'read') && !has(conn, 'create')) return { who: conn.config.account || '', note: '只能寄信' }; const { data } = await google(conn, `${API}/profile`, { timeout: 20 }); conn.set({ account: data.emailAddress }); return { who: data.emailAddress, note: '' }; },
+  test: async (conn) => { if (!['read', 'create', 'update'].some((l) => has(conn, l))) return { who: conn.config.account || '', note: '只能寄信' }; const { data } = await google(conn, `${API}/profile`, { timeout: 20 }); conn.set({ account: data.emailAddress }); return { who: data.emailAddress, note: '' }; },
   actions: [
     { id: 'search_mail', name: '找信', desc: '用 Gmail 的搜尋語法找信，連內文一起讀', icon: 'mail-search', level: 'read', fields: [{ id: 'query', label: '條件', type: 'text', vars: true, default: 'is:unread newer_than:1d', hint: '和 Gmail 搜尋框一樣，例如 from:學校 newer_than:7d' }, { id: 'limit', label: '最多幾封', type: 'number', default: 10 }], outputs: [{ id: 'mails', name: '信件', type: 'list', sample: [{ id: 'm1', subject: '選課通知', from: '教務處', at: '2026-05-01T08:00:00.000Z', text: '請在期限前完成…' }] }, { id: 'text', name: '整理成文字', type: 'text', sample: '- 選課通知（教務處）：請在期限前完成…' }, { id: 'count', name: '數量', type: 'number', sample: 1 }], run: search },
     { id: 'create_draft', name: '存成草稿', desc: '放進 Gmail 草稿匣，你看過再自己寄', icon: 'mail-plus', level: 'create', once: true, fields: NEW_MAIL, outputs: [{ id: 'draftId', name: '草稿編號', type: 'text', sample: 'r123' }], preview: (p) => `會存一封草稿，不會寄出\n${show(p)}`,
       run: async (conn, p, o) => ({ draftId: (await google(conn, `${API}/drafts`, { method: 'POST', signal: o.signal, timeout: 60, json: { message: await rawOf(p) } })).data.id }) },
+    { id: 'reply_draft', name: '寫回覆草稿', desc: '接在原本那封信後面存成草稿，你看過再寄', icon: 'reply', level: 'create', once: true, fields: [{ id: 'id', label: '回覆哪一封', type: 'text', required: true, vars: true, placeholder: '「找信」拿到的信件編號' }, ...NEW_MAIL.filter((f) => ['body', 'file'].includes(f.id))], outputs: [{ id: 'draftId', name: '草稿編號', type: 'text', sample: 'r123' }], preview: (p) => `會存一封回覆草稿，不會寄出\n\n${String(p.body || '').slice(0, 400)}`, run: replyDraft },
+    { id: 'tidy_mail', name: '整理信件', desc: '標成已讀、封存、加星號或加標籤', icon: 'tags', level: 'update', fields: [{ id: 'ids', label: '哪些信', type: 'text', required: true, vars: true, placeholder: '「找信」拿到的信件，或信件編號' }, { id: 'todo', label: '做什麼', type: 'select', default: 'read', options: TIDY_NAMES }, { id: 'label', label: '標籤名稱', type: 'text', vars: true, when: (p) => p.todo === 'label', placeholder: '學校', hint: '沒有這個標籤時會建立' }], outputs: [{ id: 'count', name: '整理了幾封', type: 'number', sample: 3 }], preview: (p) => `會把 ${idsIn(p.ids).length} 封信${TIDY_NAMES.find((t) => t.v === (p.todo || 'read')).label}${p.todo === 'label' ? `「${p.label || ''}」` : ''}`, run: tidyMail },
     { id: 'send_mail', name: '寄信', desc: '用你的 Gmail 寄出', icon: 'send', level: 'external', fields: NEW_MAIL, outputs: [{ id: 'sent', name: '已寄出', type: 'toggle', sample: true }, { id: 'id', name: '信件編號', type: 'text', sample: 'm1' }], preview: (p) => `會寄出這封信\n${show(p)}`,
       run: async (conn, p, o) => ({ sent: true, id: (await google(conn, `${API}/messages/send`, { method: 'POST', signal: o.signal, timeout: 60, json: await rawOf(p) })).data.id }) }
   ]

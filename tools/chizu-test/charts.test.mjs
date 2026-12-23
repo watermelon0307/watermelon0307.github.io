@@ -10,7 +10,7 @@ import { valueAxis, linePath, areaPath, stack, trend, decimate, segments, ringSl
 import { cartesian, groupRows, items, foldSeries } from '../../chizu/charts/data.mjs';
 import { squarify } from '../../chizu/charts/treemap.mjs';
 import { foldItems } from '../../chizu/charts/donut.mjs';
-import { calendarRows, levels } from '../../chizu/charts/heatmap.mjs';
+import { calendarRows, calendarData, levels } from '../../chizu/charts/heatmap.mjs';
 import { funnelSteps } from '../../chizu/charts/funnel.mjs';
 import { gaugeBands } from '../../chizu/charts/gauge.mjs';
 import { compare } from '../../chizu/charts/stat.mjs';
@@ -214,6 +214,10 @@ test('圖塊、分組、併成其他：總和不變', () => {
   const s = foldSeries(Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: 's' + i, slot: i < 8 ? i : -1, values: [i, 1] }))); assert.equal(s.length, 8); assert.equal(s.reduce((a, q) => a + q.values[0], 0), 66); assert.deepEqual(s.slice(0, 7).map((q) => q.slot), [0, 1, 2, 3, 4, 5, 6]);
 });
 
+test('日曆熱圖：填 0 的日子不算有紀錄；有正有負的資料每天都算', () => {
+  const make = (list) => { const d = calendarData({ data: list.map((value, i) => ({ date: `2026-12-0${i + 1}`, value })), today: '2026-12-23' }); return [d.count, d.streak]; };
+  assert.deepEqual(make([5, 0, 3, 4, 0]), [3, 2]); assert.deepEqual(make([1, -1, 0, 2]), [4, 4]);
+});
 test('日曆熱力圖：每一天剛好出現一次，位置和星期對得上', () => {
   for (const [from, to, W, start] of [['2026-01-01', '2026-12-31', 300, 1], ['2024-01-01', '2024-12-31', 800, 7], ['2025-11-20', '2026-02-10', 1200, 1], ['2026-12-23', '2026-12-23', 320, 1]]) {
     const a = Date.parse(from), b = Date.parse(to), { rows, pitch } = calendarRows(a, b, W, { weekStart: start, min: 9 });

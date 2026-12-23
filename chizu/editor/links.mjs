@@ -11,9 +11,11 @@ import { okHref } from './inline.mjs';
 let titles = null, places = null;
 const watchers = new Set();
 store.on((e) => {
-  titles = places = null;
+  places = null;
   const named = e.type !== 'change' || e.changes.some((c) => c.before?.title !== c.after?.title || c.before?.icon !== c.after?.icon || c.before?.deletedAt !== c.after?.deletedAt);
-  if (named) for (const f of [...watchers]) f();
+  if (!named) return;
+  titles = null;
+  for (const f of [...watchers]) f();
 });
 export const onNames = (fn) => { watchers.add(fn); return () => watchers.delete(fn); };       // 有東西改名、新增、刪除時通知
 

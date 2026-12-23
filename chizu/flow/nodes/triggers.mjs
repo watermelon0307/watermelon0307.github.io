@@ -91,7 +91,7 @@ export const keysText = (k) => String(k).split('+').map((x) => ({ mod: /Mac|iPho
 const noteTypes = () => [{ v: '', label: '任何一種' }, ...[...new Set(['block_document', ...store.all('note').map((n) => n.type).filter(Boolean)])].map((v) => ({ v, label: v === 'block_document' ? '普通筆記' : v }))];
 const NOTE_OUT = [{ id: 'note', name: '筆記', type: 'json', sample: NOTE }, { id: 'noteId', name: '筆記編號', type: 'text', sample: NOTE.id }, { id: 'title', name: '標題', type: 'text', sample: NOTE.title }, { id: 'text', name: '內容', type: 'longtext', sample: NOTE.text }, AT];
 trig({
-  type: 'note.created', name: '新增筆記', desc: '有新的筆記時', icon: 'notebook-pen', keywords: '筆記 新增 建立',
+  type: 'note.created', name: '新增筆記', desc: '新的筆記寫了內容、停筆一分鐘後', icon: 'notebook-pen', keywords: '筆記 新增 建立',
   fields: [{ id: 'folderId', label: '資料夾', type: 'folder', hint: '不選就是全部。' }, { id: 'tags', label: '有這些標籤', type: 'tags', hint: '有其中一個就算。' }, { id: 'noteType', label: '筆記種類', type: 'select', default: '', options: noteTypes, advanced: true }],
   outputs: NOTE_OUT,
   describe: (t) => `${t.folderId ? `在「${clip(titleOf(t.folderId), 14)}」` : ''}新增${t.tags?.length ? `有「${clip(t.tags.join('、'), 14)}」標籤的` : ''}筆記時`

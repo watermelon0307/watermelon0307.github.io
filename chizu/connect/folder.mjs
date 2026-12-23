@@ -4,7 +4,7 @@ import { fail } from './errors.mjs';
 import { cleanPath, toBlob } from './http.mjs';
 
 export const canPickFolder = () => typeof globalThis.showDirectoryPicker === 'function';
-const NEED = { steps: ['打開第三方連接裡的這個資料夾，按「重新允許」', '瀏覽器問的時候選「每次造訪都允許」，之後就不用再按'] };
+const NEED = { steps: ['打開應用連接裡的這個資料夾，按「重新允許」', '瀏覽器問的時候選「每次造訪都允許」，之後就不用再按'] };
 
 export async function pickFolder() {
   if (!canPickFolder()) throw fail('unsupported', '這個瀏覽器不能直接讀寫資料夾', { steps: ['電腦上改用 Chrome 或 Edge', '手機上可以用 WebDAV、雲端硬碟，或下載備份檔'] });
@@ -12,7 +12,7 @@ export async function pickFolder() {
 }
 // 重開瀏覽器後授權可能要再按一次；requestPermission 只能在使用者按下去的當下呼叫
 export async function folderReady(handle, { ask = false } = {}) {
-  if (!handle) throw fail('missing', '找不到這個資料夾', { steps: ['資料夾只能在當初選它的那台電腦使用', '到第三方連接重新選一次'] });
+  if (!handle) throw fail('missing', '找不到這個資料夾', { steps: ['資料夾只能在當初選它的那台電腦使用', '到應用連接重新選一次'] });
   const o = { mode: 'readwrite' }; let state = await (handle.queryPermission?.(o) ?? 'granted');
   if (state !== 'granted' && ask) state = await handle.requestPermission(o);
   if (state !== 'granted') throw fail('expired', `瀏覽器要你再允許一次使用「${handle.name}」`, NEED);

@@ -22,6 +22,9 @@ export class History {
   // 到這裡為止算一步（移動游標、句子結束），接著打的另起一步
   close() { const top = this.undos[this.undos.length - 1]; if (top) top.closed = true; }
 
+  get canUndo() { return this.undos.length > 0; }
+  get canRedo() { return this.redos.length > 0; }
+
   // 回 { blocks, sel, label }；沒有可以動的就回 null
   step(blocks, dir) {
     const from = dir === 'undo' ? this.undos : this.redos, to = dir === 'undo' ? this.redos : this.undos;

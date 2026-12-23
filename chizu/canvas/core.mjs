@@ -195,7 +195,7 @@ export class Core {
   pick(p, { pointer = 'mouse', skip = null, edges = true } = {}) {
     const tol = this.tol(pointer), ranks = this.model.ranks(), near = this.model.index.query({ x: p.x - tol, y: p.y - tol, w: tol * 2, h: tol * 2 }).filter((id) => !skip?.has(id) && !this.model.isHidden(id)).sort((a, b) => ranks.get(b) - ranks.get(a));
     const over = edges ? this.wires.at(p, tol) : null;
-    if (over && this.wires.isOver(over)) return { edge: over };
+    if (over && (this.wires.isOver(over) || this.wires.labelRaised(over, undefined, p))) return { edge: over };
     // 先看有沒有剛好點在上面的，手指點不準時再放寬；不然旁邊的小東西會搶走
     let soft = null;
     for (const slack of pointer === 'mouse' ? [0] : [0, tol * 0.7]) {

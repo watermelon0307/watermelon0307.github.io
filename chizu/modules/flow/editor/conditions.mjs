@@ -23,7 +23,9 @@ function Group({ s, id, value, vars, onChange, onDrop, nested }) {
     ${rules.map((r, i) => (r.rules ? html`<${Group} key=${i} nested s=${s} id=${id} value=${r} vars=${vars} onChange=${(x) => set(i, x)} onDrop=${() => drop(i)} />` : html`<${Rule} key=${i} s=${s} id=${id} rule=${r} vars=${vars} onChange=${(x) => set(i, x)} onDrop=${() => drop(i)} />`))}
     <div class="fe-cond-f"><${Btn} size="s" icon="plus" onClick=${() => onChange({ op: value.op || 'and', rules: [...rules, { ...EMPTY }] })}>加條件</${Btn}>${!nested && rules.length > 0 && html`<${Btn} size="s" kind="plain" onClick=${() => onChange({ op: value.op || 'and', rules: [...rules, { op: 'or', rules: [{ ...EMPTY }] }] })}>加一組</${Btn}>`}</div></div>`;
 }
+// 只寫欄位名的（篩選清單）換成中文，念起來才像一句話
+const named = (r) => (r.rules ? { ...r, rules: r.rules.map(named) } : /^\w+$/.test(r.left || '') && fieldName(r.left) !== r.left ? { ...r, left: fieldName(r.left) } : r);
 export function Conditions({ s, id, value, onChange }) {
   const v = Array.isArray(value) ? { op: 'and', rules: value } : value?.rules ? value : { op: 'and', rules: [] }, vars = varsFor(s, id), done = (v.rules || []).filter((r) => r.rules?.length || r.left);
-  return html`<div class="fe-conds"><${Group} s=${s} id=${id} value=${v} vars=${vars} onChange=${onChange} />${done.length > 0 && html`<p class="fe-say"><${Icon} n="split" />${describeConditions({ ...v, rules: done }, s.flow.value)}</p>`}</div>`;
+  return html`<div class="fe-conds"><${Group} s=${s} id=${id} value=${v} vars=${vars} onChange=${onChange} />${done.length > 0 && html`<p class="fe-say"><${Icon} n="split" />${describeConditions({ ...v, rules: done.map(named) }, s.flow.value)}</p>`}</div>`;
 }

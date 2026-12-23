@@ -6,7 +6,7 @@ import { usePane, go } from '../../core/router.mjs';
 import { Page, Btn, IconBtn, Icon, Ring, Empty, sheet, confirm, menu, toast, copyText, loadCSS, usePress, useSort, moveIn, cx } from '../../core/ui.mjs';
 import { live, stateInfo, cancelRun } from '../../flow/index.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { flows, FlowIcon, launch, dayAt, fmtMs, quickIds, quickFlows, setQuick } from './parts.mjs';
+import { flows, FlowIcon, launch, dayAt, quickIds, quickFlows, setQuick } from './parts.mjs';
 import { start, ended } from './live.mjs';
 import { doneCount, headline } from './progress.mjs';
 import { asksOf, Approve } from './asks.mjs';
@@ -22,7 +22,8 @@ function AskSheet({ id, close, pane }) {
   useEffect(() => { if (!items.length) close(); }, [items.length]);
   return html`<div class="fs-asks">${items.map((item) => html`<${Approve} key=${item.key} run=${run} item=${item} />`)}<${Btn} kind="plain" size="s" onClick=${() => { close(); pane.go('#/flow/run/' + id); }}>看整個過程</${Btn}></div>`;
 }
-export const openAsk = (run, pane = MAIN) => sheet(({ close }) => html`<${AskSheet} id=${run.id} close=${close} pane=${pane} />`, { title: run.name, icon: 'shield-check' });
+// 中斷過、不確定有沒有送出去的，要看過程才答得出來，直接打開執行面板
+export const openAsk = (run, pane = MAIN) => (!asksOf(run).length ? pane.go('#/flow/run/' + run.id) : sheet(({ close }) => html`<${AskSheet} id=${run.id} close=${close} pane=${pane} />`, { title: run.name, icon: 'shield-check' }));
 
 // ---------- 一顆按鈕 ----------
 const linkTo = (flow) => `${location.origin}${location.pathname}#/flow/quick?run=${flow.id}`;
@@ -35,7 +36,7 @@ const quickMenu = (flow, pane, last) => [
 export function QuickButton({ flow, pane = MAIN, edit, small }) {
   const run = runningOf(flow.id), last = flow.lastRun, bad = !run && last && BAD.includes(last.status), [a, b] = run ? doneCount(run) : [0, 1], ask = run?.status === 'approval';
   const tap = () => (edit ? undefined : ask ? openAsk(run, pane) : run ? pane.go('#/flow/run/' + run.id) : launch(flow, pane, { open: false }));
-  const press = usePress((e) => menu(e, quickMenu(flow, pane, last), { title: flow.title }), tap), sub = run ? headline(run) : last ? `${dayAt(last.at)} ${stateInfo(last.status).name}${last.ms && !bad ? `，${fmtMs(last.ms)}` : ''}` : '還沒跑過';
+  const press = usePress((e) => menu(e, quickMenu(flow, pane, last), { title: flow.title }), tap), sub = run ? headline(run) : last ? (bad ? `${dayAt(last.at).split(' ')[0]} ${stateInfo(last.status).name}` : `${dayAt(last.at)} ${stateInfo(last.status).name}`) : '還沒跑過';
   return html`<div class=${cx('fs-key', run && 'is-run', ask && 'is-ask', small && 'is-small', edit && 'is-edit')} data-id=${flow.id}><button type="button" class="fs-key-main" aria-label=${ask ? `「${flow.title}」等你確認` : run ? `「${flow.title}」${sub}，打開看過程` : `執行「${flow.title}」`} ...${edit ? {} : press}>
       <span class="fs-key-ic">${run ? html`<${Ring} value=${Math.max(0.04, a / (b || 1))} size=${48} width=${3}><${Icon} n=${ask ? 'shield-check' : 'loader'} /></${Ring}>` : html`<${FlowIcon} flow=${flow} size=${small ? 36 : 44} />`}</span><b>${flow.title}</b>${!small && html`<small class=${bad ? 'is-bad' : ''}>${sub}</small>`}${small && run && html`<small>${sub}</small>`}</button>
     ${edit ? html`<${IconBtn} n="x" size="s" label=${`把「${flow.title}」拿掉`} class="fs-key-x" onClick=${() => setQuick(flow.id, false)} data-nodrag />` : run && !ask ? html`<${IconBtn} n="square" size="s" label=${`停止「${flow.title}」`} class="fs-key-x" onClick=${() => cancelRun(run.id)} />` : bad && !small ? html`<button type="button" class="fs-key-why" onClick=${() => pane.go('#/flow/doctor/' + last.id)}>看原因</button>` : null}</div>`;
@@ -57,17 +58,16 @@ export function openQuick() {
 }
 
 // ---------- 從別的地方直接執行 ----------
-// 不離開現在的畫面：用提示說開始了、停下來等你、做好了或沒有成功
+// 不離開現在的畫面，用提示說結果。等你確認和沒有成功，引擎會照通知設定說；設成「不用」的時候才由這裡說，自己按的總要有個交代
 function follow(r, flow) {
-  let asked = false;
+  let asked = false; const mute = (what) => settings.peek('flow.notify', {})?.[what] === 'none';
   const stop = effect(() => {
     const run = r.run.value; if (!run) return;
     if (run.status !== 'approval') asked = false;
-    else if (!asked) { asked = true; toast(`「${flow.title}」停下來等你確認`, { tone: 'warn', ms: 12000, action: { label: '看看', run: () => openAsk(run) } }); }
+    else if (!asked && mute('ask')) { asked = true; toast(`「${flow.title}」停下來等你確認`, { tone: 'warn', ms: 12000, action: { label: '看看', run: () => openAsk(run) } }); }
     if (!ended(run)) return;
     queueMicrotask(() => stop());
-    if (BAD.includes(run.status)) toast(`「${flow.title}」沒有成功${run.error?.message ? '：' + run.error.message : ''}`, { tone: 'bad', action: { label: '看原因', run: () => go('#/flow/doctor/' + run.id) } });
-    else if (run.status !== 'cancelled') toast(`「${flow.title}」做好了`, { tone: 'ok', action: { label: '看結果', run: () => go('#/flow/run/' + run.id) } });
+    if (BAD.includes(run.status)) { if (mute('bad')) toast(`「${flow.title}」沒有成功${run.error?.message ? '：' + run.error.message : ''}`, { tone: 'bad', action: { label: '看原因', run: () => go('#/flow/doctor/' + run.id) } }); } else if (run.status !== 'cancelled') toast(`「${flow.title}」做好了`, { tone: 'ok', action: { label: '看結果', run: () => go('#/flow/run/' + run.id) } });
   });
 }
 /** ask：先問一聲再跑（從網址進來、又不在快捷面板上的） */

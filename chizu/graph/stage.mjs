@@ -6,7 +6,8 @@ import { centrality, shortestPath } from './network.mjs';
 import { Camera, clamp, lerp, easeOut } from './camera.mjs';
 import { attachGestures, wheelFactor } from './gesture.mjs';
 import { readTheme, watchTheme } from './theme.mjs';
-import { Painter, makePaints, pointOn } from './paint.mjs';
+import { Painter, makePaints, pointOn, textScaleAt } from './paint.mjs';
+import { nameOf } from './labels.mjs';
 import { Clock } from './clock.mjs';
 import { css } from './color.mjs';
 import { SvgPen, toPng, loadIcons } from './pen.mjs';
@@ -20,7 +21,7 @@ export class Stage {
     Object.assign(this, { root, canvas, on, pen: canvas.getContext('2d'), options: {}, scene: buildScene([], []), camera: new Camera({ min: 0.03, max: 4 }), clock: new Clock(), painter: new Painter() });
     Object.assign(this, { auto: true, ready: false, awake: 0, visible: true, last: 0, hover: -1, select: -1, marked: null, markIds: null, path: null, hits: [], blocks: [], pinned: new Set(), layoutKey: '', shift: null, grabbed: null, waiting: false, hush: 0, stats: { paint: 0, frame: 0 } });
     this.alloc(0);
-    this.theme = readTheme(root); this.paints = makePaints(this.theme, this.scene);
+    this.theme = readTheme(root); this.paints = makePaints(this.theme, this.scene); this.camera.limits = () => this.bounds();
     this.runner = createRunner({ onFrame: (f) => this.receive(f) });
     this.offs = [watchTheme((fonts) => this.retheme(fonts)), attachGestures(canvas, this.handlers(), { embed: () => !!this.options.embed })];
     const sizes = new ResizeObserver(() => this.resize()), eyes = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; if (this.visible) this.wake(); });
@@ -209,7 +210,22 @@ export class Stage {
     if (ids) for (const i of ids) eat(i); else for (let i = 0; i < tx.length; i++) eat(i);
     return x0 === Infinity ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
-  fitView(ids) { const b = this.bounds(ids), few = (ids || this.scene.nodes).length; return b && this.camera.fit({ ...b, h: b.h + 12 }, { pad: 44, max: few <= 4 ? 1.5 : 1.25 }); }
+  fitView(ids) {
+    const b = this.bounds(ids); if (!b) return null;
+    const few = (ids || this.scene.nodes).length <= 4, go = (box) => this.camera.fit({ ...box, h: box.h + 12 }, { pad: 44, max: few ? 1.5 : 1.25 }), view = go(b), wide = this.withNames(b, ids, view.z);
+    return wide === b ? view : go(wide);
+  }
+  // 名稱比節點寬：最靠左右兩邊的幾個要連字一起算，不然會被畫面切掉
+  withNames(b, ids, z) {
+    if (this.options.labels === false) return b;
+    const pad = Math.min(44, this.camera.w * 0.16) - 8, f = { scene: this.scene, theme: this.theme, textScale: textScaleAt(this.theme, z) }; let left = 0, right = 0;
+    const eat = (i) => {
+      const l = (this.tx[i] - b.x) * z, r = (b.x + b.w - this.tx[i]) * z; if (!(l < 90 || r < 90)) return;
+      const half = nameOf(f, i).w / 2 - pad; left = Math.max(left, half - l); right = Math.max(right, half - r);
+    };
+    if (ids) for (const i of ids) eat(i); else for (let i = 0; i < this.tx.length; i++) eat(i);
+    return left || right ? { ...b, x: b.x - left / z, w: b.w + (left + right) / z } : b;
+  }
   // 還沒有人動過鏡頭時，畫面自動跟著整張圖
   follow(dt) {
     const v = this.fitView(), c = this.camera; if (!v) return false;

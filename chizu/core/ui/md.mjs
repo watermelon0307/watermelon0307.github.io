@@ -6,7 +6,9 @@ import { store } from '../store.mjs';
 import { titleOf, iconOf, routeOf } from '../registry.mjs';
 import { usePane } from '../router.mjs';
 
-const TOK = /(`+)([\s\S]+?)\1|\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]|!?\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|(https?:\/\/[^\s<>（）「」【】，。、；]+)|\*\*([\s\S]+?)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|==([^=\n]+)==|\$([^$\n]+)\$|\*([^*\s][^*\n]*)\*/;
+const TOK = /(`+)([\s\S]+?)\1|\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]|!?\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|(https?:\/\/[^\s<>（）「」【】，。、；]+)|\*\*([\s\S]+?)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|==([^=\n]+)==|\$([^$\n]+)\$|\*([^*\s][^*\n]*)\*|\\([!-/:-@[-`{-~])|\[([^\]\n]+)\]\{((?:u|c=\w+|bg=\w+)(?: (?:u|c=\w+|bg=\w+))*)\}|\(\((b_\w+)\)\)/;
+// 編輯器存的寫法：[文字]{u c=顏色 bg=底色}（完整規則在 fmt/inline.mjs）
+const span = (k, text, how, depth) => { const c = /(?:^| )c=(\w+)/.exec(how)?.[1], bg = /bg=(\w+)/.exec(how)?.[1], out = html`<span key=${k} class=${cx(c && 'cz-c t-' + c)} style=${/(?:^| )u(?: |$)/.test(how) ? 'text-decoration:underline' : undefined}>${inline(text, depth + 1)}</span>`; return bg ? html`<span key=${k} class=${'cz-bg t-' + bg}>${out}</span>` : out; };
 const okHref = (u) => (/^(https?:|mailto:|tel:|#\/)/i.test(u) ? u : null);
 // 用標題找物件（[[標題]]）；同名時取最近改過的
 export function byTitle(t) { const s = t.split('#')[0].trim().toLowerCase(); let hit = null; for (const o of store.everything()) if ((o.title || '').trim().toLowerCase() === s && (!hit || o.updatedAt > hit.updatedAt)) hit = o; return hit; }
@@ -21,7 +23,8 @@ export function inline(s, depth = 0) {
     else if (m[7]) out.push(html`<a key=${k} href=${m[7]} target="_blank" rel="noopener noreferrer">${m[7].replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)}</a>`);
     else if (m[8]) out.push(html`<strong key=${k}>${inline(m[8], depth + 1)}</strong>`); else if (m[9]) out.push(html`<strong key=${k}>${inline(m[9], depth + 1)}</strong>`);
     else if (m[10]) out.push(html`<s key=${k}>${inline(m[10], depth + 1)}</s>`); else if (m[11]) out.push(html`<mark key=${k}>${inline(m[11], depth + 1)}</mark>`);
-    else if (m[12]) out.push(html`<code key=${k} class="is-math">${m[12]}</code>`); else out.push(html`<em key=${k}>${inline(m[13], depth + 1)}</em>`);
+    else if (m[12]) out.push(html`<code key=${k} class="is-math">${m[12]}</code>`); else if (m[14]) out.push(m[14]);
+    else if (m[15]) out.push(span(k, m[15], m[16], depth)); else if (m[17]) out.push(html`<span key=${k} class="cz-wl is-none">引用的內容</span>`); else out.push(html`<em key=${k}>${inline(m[13], depth + 1)}</em>`);
     s = s.slice(m.index + m[0].length);
   }
   return out;

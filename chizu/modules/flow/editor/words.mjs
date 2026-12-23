@@ -98,3 +98,10 @@ export function nodeInfo(flow, node) {
   if (node === 'trigger' || node === flow.trigger) { const d = triggerType(flow.trigger.type); return { id: 'trigger', def: d, name: flow.trigger.name || d?.name || '觸發器', icon: d?.icon || 'zap', tone: 'cheese', group: '觸發器', sum: summaryOf(flow, 'trigger') }; }
   const d = nodeType(node.type), g = groupOf(node.type); return { id: node.id, def: d, name: node.name || d?.name || node.type, icon: node.icon || d?.icon || 'puzzle', tone: d ? g.tone : 'gray', group: g.name, sum: summaryOf(flow, node) };
 }
+
+// 常見欄位的中文名稱：條件裡寫「標題 包含 會議」，不要寫 title
+const FIELD = { title: '標題', name: '名稱', text: '文字', content: '內容', body: '內容', due: '期限', dueAt: '期限', startAt: '開始', endAt: '結束', start: '開始', end: '結束', date: '日期', status: '狀態', done: '做完了', priority: '優先程度', tags: '標籤', projectId: '專案', folderId: '資料夾', createdAt: '建立時間', updatedAt: '修改時間', count: '數量', amount: '金額', link: '連結', url: '網址', author: '作者', location: '地點', type: '種類', size: '大小', kind: '種類', summary: '摘要', from: '寄件人', to: '收件人', subject: '主旨' };
+export const fieldName = (key) => FIELD[key] || key;
+/** 說明與範例文字裡不要露出 {{…}}：說明整句拿掉，範例拿掉那一項 */
+export const cleanHint = (t) => (typeof t === 'string' && t.includes('{{') ? (t.match(/[^。]+。?/g) || []).filter((x) => !x.includes('{{')).join('') : t);
+export const cleanSample = (t) => (typeof t !== 'string' || !t.includes('{{') ? t : t.includes('、') ? t.split('、').filter((x) => !x.includes('{{')).join('、') : t.replace(/\{\{[^}]*\}\}/g, '…'));

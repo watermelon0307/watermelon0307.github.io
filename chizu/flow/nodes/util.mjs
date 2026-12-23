@@ -16,7 +16,7 @@ export const stopped = (signal) => { if (signal?.aborted) throw Object.assign(ne
 export const clip = (s, n = 60) => { const t = [...String(s ?? '').trim()]; return t.length > n ? t.slice(0, n).join('') + '…' : t.join(''); };
 export const oneLine = (s, n = 60) => clip(String(s ?? '').replace(/\s+/g, ' '), n);
 export const bullets = (lines) => lines.filter(Boolean).map((l) => '- ' + l).join('\n');
-export const joinParts = (parts, sep = '\n\n') => parts.filter((p) => p !== null && p !== undefined && String(p).trim()).join(sep);
+export const joinParts = (parts, sep = '\n\n') => parts.filter((p) => p && String(p).trim()).join(sep);       // 條件不成立的 false、0 也要拿掉
 export function sizeText(n) { if (!(n > 0)) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB'], i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024))), v = n / 1024 ** i; return `${i && v < 10 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v)} ${u[i]}`; }
 export const money = (n, cur = 'TWD') => `${cur === 'TWD' ? 'NT$' : cur + ' '}${Math.round(n * 100) / 100 === Math.round(n) ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 100) / 100).toLocaleString('en-US')}`;
 export { toText, itemText };

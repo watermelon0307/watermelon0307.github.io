@@ -28,10 +28,11 @@ export function slice(d, w, from, to) {
   const n = w.length - 1, at = (t) => { const u = t * n, i = Math.min(n - 1, Math.floor(u)), k = u - i, e = k * k * (3 - 2 * k); return w[i] + (w[i + 1] - w[i]) * e; };
   return { d: `M${r1(out[0][0])} ${r1(out[0][1])}` + out.map((p) => `C${p.slice(2).map(r1).join(' ')}`).join(''), w: [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => r1(at(from + (to - from) * t))) };
 }
-// 手、腳：填色＋開口的外緣線，接在身體上的那一端沒有線（from＝線從哪裡開始）。sleeve＝袖子的顏色，袖口之後露出毛色
-export function limb(d, fill, { w = [13.5, 15, 15.5], sleeve = null, cuff = 0.6, from = 0.3 } = {}) {
-  const e = sleeve && slice(d, w, cuff, 1), edge = slice(d, w, from, 1);
-  return path(brush(d, w), sleeve || fill) + (e ? path(brush(e.d, e.w), fill) + cuffLine(e) : '') + ink(rim(edge.d, edge.w), [0.6, 2.1, 2.3, 2.1, 0.6]);
+// 手、腳：填色＋開口的外緣線，接在身體上的那一端沒有線（from＝線從哪裡開始）。sleeve＝袖子的顏色，袖口之後露出毛色。
+// cutAt＝只畫那之後的一截（切口是平的）：手要蓋在臉上、手臂根部又要壓在領子底下時，前後各畫一次
+export function limb(d, fill, { w = [13.5, 15, 15.5], sleeve = null, cuff = 0.6, from = 0.3, cutAt = 0 } = {}) {
+  const e = sleeve && slice(d, w, Math.max(cuff, cutAt), 1), edge = slice(d, w, Math.max(from, cutAt), 1), end = rim(edge.d, edge.w), thin = cutAt ? 1.1 : 0.6;
+  return path(cutAt ? end + 'Z' : brush(d, w), sleeve || fill) + (e ? path(rim(e.d, e.w) + 'Z', fill) + cuffLine(e) : '') + ink(end, [thin, 2.1, 2.3, 2.1, thin]);
 }
 const cuffLine = (e) => { const c = cubics(e.d)[0], x = c[2] - c[0], y = c[3] - c[1], l = Math.hypot(x, y) || 1, h = e.w[0] / 2, nx = -y / l * h, ny = x / l * h, bx = x / l * 2.2, by = y / l * 2.2; return ink(`M${r1(c[0] + nx)} ${r1(c[1] + ny)}Q${r1(c[0] - bx)} ${r1(c[1] - by)} ${r1(c[0] - nx)} ${r1(c[1] - ny)}`, [0.8, 1.5, 0.8]); };
 // 尾巴：尖端是起司黃
@@ -42,7 +43,7 @@ export function tail(d, p, { w = [12, 14.5, 15.5, 15.5, 14.5], tip = 0.34 } = {}
 
 // ---------- 頭 ----------
 export const HEAD = 'M0 -42C26 -42 45 -34.500 55 -18C61.500 -7.500 65 3 65 13C65 36.500 41 47 0 47C-41 47 -65 36.500 -65 13C-65 3 -61.500 -7.500 -55 -18C-45 -34.500 -26 -42 0 -42Z';
-const EAR = 'M-54 -15C-57.500 -27 -59 -40 -57.500 -49.500C-56.500 -55 -51.500 -57.300 -46.500 -54.600C-37.500 -49.700 -28.500 -43.500 -21 -36.500L-13 -27L-30 -8Z';
+export const EAR = 'M-54 -15C-57.500 -27 -59 -40 -57.500 -49.500C-56.500 -55 -51.500 -57.300 -46.500 -54.600C-37.500 -49.700 -28.500 -43.500 -21 -36.500L-13 -27L-30 -8Z';
 const EAR_IN = 'M-51.300 -28C-52.700 -34 -53.300 -40.300 -52.800 -45C-52.500 -47.600 -50.200 -48.700 -47.800 -47.400C-42.400 -44.500 -37 -41 -32.300 -37.200C-39.700 -36 -46.500 -32.700 -51.300 -28Z';
 const SHADE = 'M63 1C64.300 5 65 9 65 13C65 36.500 41 47 0 47C-19 47 -34.500 44.700 -45.500 40.300C-33 43 -20 44 -7 44C36 44 61.500 32.500 63.500 10C63.700 7 63.600 4 63 1Z';
 // ears：兩耳各轉幾度（正的往外倒）；over：畫在毛上面、臉下面的東西（花色、耳機帶）

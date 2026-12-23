@@ -1,4 +1,5 @@
 // 顏色與字體：文件裡存的是顏色名（taro、cheese-soft…）或 #RRGGBB；DOM 用 CSS 變數，canvas 要換成當下主題算出來的實際顏色。
+import { ensureFont } from '../core/fonts.mjs';
 
 const HEX = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const FUNC = /^(rgb|rgba|hsl|hsla)\([\d\s.,%/a-z-]+\)$/i;
@@ -95,6 +96,8 @@ export class Theme {
 
 export const FONTS = { ui: '--f-ui', title: '--f-title', hand: '--f-hand', num: '--f-num', mono: '--f-mono', serif: '--f-serif' };
 export const fontVar = (name, fallback = 'ui') => FONTS[name] || FONTS[fallback];
+// 手寫字體平常不下載，畫布上真的用到才去拿；字到齊時瀏覽器會通知，畫布自己重量一次
+export const needFont = (name) => (name === 'hand' ? ensureFont('hand') : null);
 
 // 主題切換（日夜、換主題）會改根元素的屬性或系統設定，兩邊都要聽
 export function watchTheme(onChange) {

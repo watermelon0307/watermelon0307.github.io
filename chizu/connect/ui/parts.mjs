@@ -1,7 +1,7 @@
-// 第三方連接各頁共用的小元件：標誌、狀態、複製框、錯誤說明、一個欄位。
+// 應用連接各頁共用的小元件：標誌、狀態、複製框、錯誤說明、一個欄位。
 import { html, useState, useEffect } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Icon, Btn, IconBtn, Brand, Seg, Select, Input, Area, Toggle, Field, Skeleton, cx, copyText, toast, pickFiles, menu, loadCSS } from '../../core/ui.mjs';
+import { closeAll, Icon, Btn, IconBtn, Brand, Seg, Select, Input, Area, Toggle, Field, Skeleton, cx, copyText, toast, pickFiles, menu, loadCSS } from '../../core/ui.mjs';
 import { mcp, mcpSig } from '../../ai/mcp.mjs';
 import { reachOf } from '../registry.mjs';
 import { pageOrigin, corsRecipes, bucketCors } from '../cors.mjs';
@@ -40,22 +40,25 @@ export function Recipes({ list }) {
 export const recipesOf = (kind) => corsRecipes(kind);
 
 // ── 帶人去別的地方 ──
+// 從「改設定」這類面板裡離開時，面板要先收起來，不然會蓋在新的一頁上面
+export const leave = (pane, hash) => { closeAll(); pane.go(hash); };
 export function openTo(pane, base, to) {
   if (String(to).startsWith('import:')) return importFrom(to.slice(7));
-  const at = { relay: '/connect/relay', folder: '/connect/folder', mcp: '/mcp', models: '/models' }[to]; if (at) pane.go(base + at);
+  const at = { relay: '/connect/relay', folder: '/connect/folder', mcp: '/mcp', models: '/models' }[to]; if (at) leave(pane, base + at);
 }
 export function Ways({ s, base, skip }) {
   const pane = usePane(), list = (s.other || []).filter((o) => o.open !== skip); if (!list.length) return null;
   return html`<div class="cn-ways"><b>也可以這樣做</b>${list.map((o) => html`<${o.open ? 'button' : 'p'} type=${o.open ? 'button' : undefined} key=${o.title} onClick=${o.open ? () => openTo(pane, base, o.open) : undefined}><span><b>${o.title}</b><small>${o.text}</small></span>${o.open && html`<${Icon} n="caret-right" />`}</${o.open ? 'button' : 'p'}>`)}</div>`;
 }
 // 出錯時的說明：發生什麼事、接下來怎麼做、可以直接貼的設定。原始訊息收起來，需要的人再看
+const GO = { relay: '設定自己的轉接', mcp: '打開 MCP 工具' };
 export function Trouble({ error, s, base, children }) {
-  const e = asConnectError(error), list = e.copy ? [].concat(val(e.copy)) : null;
+  const pane = usePane(), e = asConnectError(error), list = e.copy ? [].concat(val(e.copy)) : null;
   return html`<div class="cn-bad" role="alert"><h3><${Icon} n="warning-circle" />${e.message}</h3>
     ${e.steps?.length > 0 && html`<ol>${e.steps.map((t) => html`<li key=${t}>${t}</li>`)}</ol>`}
     ${list?.length > 0 && html`<${Recipes} list=${list} />`}
-    ${children && html`<div class="cn-acts">${children}</div>`}
-    ${s && (['cors', 'unreachable', 'unsupported', 'mixed'].includes(e.code) || e.open) && html`<${Ways} s=${s} base=${base} />`}
+    ${(children || GO[e.open]) && html`<div class="cn-acts">${GO[e.open] && html`<${Btn} onClick=${() => openTo(pane, base, e.open)}>${GO[e.open]}</${Btn}>`}${children}</div>`}
+    ${s && ['cors', 'unreachable', 'unsupported', 'mixed'].includes(e.code) && html`<${Ways} s=${s} base=${base} />`}
     ${e.detail && html`<details><summary>原始訊息</summary><code>${e.detail}</code></details>`}</div>`;
 }
 
@@ -76,7 +79,7 @@ function ServerPick({ f, value, onChange, base }) {
   if (state === 'idle' || state === 'loading') return html`<${Skeleton} lines=${1} />`;
   const fit = servers.filter((x) => x.tools?.some((t) => t.name === f.match));
   if (fit.length) return html`<${Select} label=${f.label} value=${value} placeholder="選一台" options=${fit.map((x) => ({ v: x.id, label: x.name, sub: x.on ? '' : '目前關著' }))} onChange=${onChange} />`;
-  return html`<div class="cn-none"><span>${error ? `MCP 沒有載入：${error}` : '還沒有加好的 MCP 服務'}</span><${Btn} size="s" onClick=${() => pane.go(base + '/mcp')}>去 MCP 工具新增</${Btn}></div>`;
+  return html`<div class="cn-none"><span>${error ? `MCP 沒有載入：${error}` : '還沒有加好的 MCP 服務'}</span><${Btn} size="s" onClick=${() => leave(pane, base + '/mcp')}>去 MCP 工具新增</${Btn}></div>`;
 }
 function FilePick({ value, onChange, label }) {
   const pick = async () => { const [x] = await pickFiles(); if (x) onChange(x); };
@@ -106,7 +109,8 @@ export function One({ f, values, set, conn, stored, miss, base }) {
     mcp: () => html`<${ServerPick} f=${f} value=${v} base=${base} onChange=${put} />`,
     url: () => html`<${Input} type="url" inputmode="url" aria-label=${f.label} value=${v || ''} placeholder=${place} onInput=${put} ...${plain} />`
   }[f.type] || (() => html`<${Input} aria-label=${f.label} value=${Array.isArray(v) ? v.join('、') : v || ''} placeholder=${place} onInput=${put} ...${plain} />`);
-  const side = f.find ? html`<${Btn} icon="search" busy=${busy} onClick=${find}>${f.find.label}</${Btn}>` : f.make ? html`<${Btn} icon="shuffle" onClick=${() => put(f.make.run())}>${f.make.label}</${Btn}>` : f.file ? html`<${Btn} icon="upload" onClick=${load}>${f.file.label}</${Btn}>` : null;
+  const copy = async () => { const ok = await copyText(v || ''); toast(ok ? '複製好了' : '這個瀏覽器不讓網頁複製，按眼睛看完整內容再抄', { tone: ok ? 'ok' : 'warn' }); };
+  const side = f.find ? html`<${Btn} icon="search" busy=${busy} onClick=${find}>${f.find.label}</${Btn}>` : f.make ? html`<span class="cn-two"><${Btn} icon="copy" onClick=${copy}>複製</${Btn}><${Btn} icon="shuffle" onClick=${() => put(f.make.run())}>${f.make.label}</${Btn}></span>` : f.file ? html`<${Btn} icon="upload" onClick=${load}>${f.file.label}</${Btn}>` : null;
   const free = !f.required && !stored && !['select', 'file', 'mcp', 'map'].includes(f.type) && f.default === undefined;
   return html`<${Field} label=${f.label} end=${free && html`<small class="cn-free">可以不填</small>`} hint=${val(f.hint, values)} error=${bad || (miss ? '這一欄要填' : '')}>${side ? html`<div class=${cx('cn-with', f.type === 'longtext' && 'is-tall')}>${input()}${side}</div>` : input()}</${Field}>`;
 }

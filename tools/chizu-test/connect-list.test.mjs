@@ -32,7 +32,7 @@ test('流程節點：每個動作都登錄了；只連一個時不用選；兩�
   assert.equal(nodeType('service.github.create_issue').perm, 'service.github.create'); assert.equal(nodeType('service.telegram.send_message').once, true); assert.match(cn.permName('service.github.create'), /GitHub：/);
   const ctx = (params) => ({ params, signal: undefined, log() {}, progress() {} }); assert.equal((await t.run(ctx({ path: '/a' }))).data.path, '/v1/a');
   const two = await make({ name: '第二個' }); await assert.rejects(t.run(ctx({ path: '/a' })), (e) => e.code === 'setup' && /還沒選/.test(e.message)); assert.equal((await t.run(ctx({ connection: two.id, path: '/b' }))).data.path, '/v1/b');
-  await assert.rejects(nodeType('service.github.list_issues').run(ctx({})), (e) => /還沒連接 GitHub/.test(e.message) && e.steps.length); await cn.dropConnection(two.id); await assert.rejects(t.run(ctx({ connection: two.id })), (e) => e.code === 'missing');
+  await assert.rejects(nodeType('service.github.list_issues').run(ctx({})), (e) => /還沒連接 GitHub/.test(e.message) && e.steps.length > 0); await cn.dropConnection(two.id); await assert.rejects(t.run(ctx({ connection: two.id })), (e) => e.code === 'missing');
 });
 test('誰在用：流程、觸發器、沒寫明連線的，還有備份', async () => {
   const [c] = cn.connections.value; store.create('flow', { title: '每天抓資料', enabled: true, nodes: [{ id: 'a', name: '讀取', type: 'service.http.get', params: { connection: c.id } }, { id: 'b', type: 'ai.generate', params: {} }] }); store.create('flow', { title: '沒寫明', enabled: false, nodes: [{ id: 'x', type: 'service.http.get', params: {} }] }); store.create('flow', { title: '無關', nodes: [{ id: 'x', type: 'note.create', params: {} }] });
@@ -45,6 +45,9 @@ test('中斷連線：金鑰一起刪掉，並回報哪些流程受影響', async
 test('同時存金鑰和用金鑰，不會互相蓋掉', async () => {
   await secrets.set('並行 a', 'aaaaaaaaaa'); await Promise.all([secrets.use('並行 a'), secrets.set('並行 b', 'bbbbbbbbbb'), secrets.use('並行 a'), secrets.set('並行 c', 'cccccccccc')]);
   assert.deepEqual((await secrets.list()).map((x) => x.name).filter((n) => n.startsWith('並行')), ['並行 a', '並行 b', '並行 c']);
+});
+test('一開始只給讀取；用途就是傳訊息的才先打開傳送，會改東西的一律要自己打開', () => {
+  for (const x of cn.serviceList()) { const allow = cn.defaultAllow(x); assert.ok(!allow.some((l) => ['create', 'update', 'delete', 'share'].includes(l)), x.id); if (allow.includes('external')) assert.ok(['ntfy', 'telegram', 'discord', 'flomo'].includes(x.id), x.id); }
 });
 test('每個服務都說清楚：能不能直接連、怎麼拿金鑰、出錯怎麼辦', () => {
   const ids = cn.serviceList().map((x) => x.id); for (const id of ['webdav', 'github', 'gcal', 'gmail', 'gdrive', 'notion', 'obsidian', 'flomo', 'memos', 'discord', 'telegram', 'homeassistant', 'rss', 's3', 'ollama', 'mcp', 'http', 'folder', 'dropbox', 'onedrive', 'caldav', 'ntfy']) assert.ok(ids.includes(id), id);

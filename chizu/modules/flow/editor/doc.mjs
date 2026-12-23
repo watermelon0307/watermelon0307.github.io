@@ -27,7 +27,7 @@ export function portsFor(flow, n) {
     { id: 'in', side: 'left', at: axis, kind: 'in' },
     ...outs.map((p, i) => ({ id: p.id, side: 'right', at: isContainer(n) ? axis : at2(box.h, i, outs.length), kind: 'out', ...(named ? { label: p.label ?? p.name } : null) })),
     ...(isContainer(n) ? [{ id: 'body', side: 'left', at: axis, kind: 'out' }] : []),
-    ...(hasError(n) ? [{ id: 'error', side: 'bottom', at: 0.5, kind: 'out', color: 'bad', label: '出錯時' }] : [])
+    ...(hasError(n) ? [{ id: 'error', side: 'right', at: (box.h - 12) / box.h, kind: 'out', color: 'bad', label: '出錯時' }] : [])
   ];
 }
 const deep = (flow, n) => { let k = 0; for (let p = n.parent && nodeOf(flow, n.parent); p && k < 9; p = p.parent && nodeOf(flow, p.parent)) k++; return k; };
@@ -186,7 +186,7 @@ export function makeRoom(flow, id) {
   const n = nodeOf(flow, id); if (!n) return flow;
   const b = boxOf(flow, n), down = new Set(downstream(flow, id)), mates = flow.nodes.filter((x) => x.id !== id && x.x != null && (x.parent || null) === (n.parent || null)), all = (f, list) => list.flatMap((x) => withKids(f, x.id));
   const level = (x) => { const a = boxOf(flow, x); return a.y < b.y + b.h + GAP_Y / 2 && a.y + a.h + GAP_Y / 2 > b.y && a.x + a.w > b.x; };
-  let f = flow; const near = mates.filter((x) => down.has(x.id) && level(x)).map((x) => x.x), from = Math.min(...near), dx = near.length ? b.x + b.w + GAP_X - from : 0;
+  let f = flow; const heirs = new Set(edgesOf(flow).filter((e) => e.from === id && e.port !== 'error').map((e) => e.to)), near = mates.filter((x) => down.has(x.id) && (level(x) || (heirs.has(x.id) && x.x < b.x + b.w))).map((x) => x.x), from = Math.min(...near), dx = near.length ? b.x + b.w + GAP_X - from : 0;
   if (dx > 0) f = shift(f, all(f, mates.filter((x) => down.has(x.id) && x.x >= from)), dx, 0);
   const cover = mates.filter((x) => !down.has(x.id)).map((x) => boxOf(f, nodeOf(f, x.id))).filter((a) => a.x < b.x + b.w && a.x + a.w > b.x && a.y >= b.y && a.y < b.y + b.h), top = Math.min(...cover.map((a) => a.y));
   if (cover.length) f = shift(f, all(f, mates.filter((x) => !down.has(x.id) && nodeOf(f, x.id).y >= top)), 0, b.y + b.h + GAP_Y - top);

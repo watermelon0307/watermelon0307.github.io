@@ -1,16 +1,17 @@
 // 資料來源：把資料庫（collection＋record）或共用物件（待辦、日程、筆記…）包成同一種樣子，視圖不用知道資料存在哪裡。
 //
 //   const s = collectionSource(資料庫id)      在元件裡直接呼叫，資料變了會自己更新；資料庫不見了回 null
-//   const s = kindSource('task', { filter:(t)=>t.projectId===id, create:{ projectId:id }, fields:[多加或蓋掉的欄位], key })
+//   const s = kindSource('task', { filter:(t)=>t.projectId===id, create:{ projectId:id }, fields:[多加或蓋掉的欄位]或回傳它的函式, key })
 //   s.items　s.fields（第一欄 main:true 是標題）　s.get(item, 欄位id)　s.set(ids, 欄位id, 值)　s.setMany([{ id, field, value }])　s.create({ title, [欄位id]: 值 })
 //   s.remove(ids)　s.duplicate(ids)　s.move(ids, { before, after, values })　s.open(item, 'page'|'split'|'tab')　s.menu(item)　s.nameOf(id)　s.idOf(名字, 欄位)
-//   可以改欄位的來源另外有 addField updateField previewType changeType dropField copyField moveField（schema.mjs）
+//   s.again() 拿最新的一份（面板、選單裡用，因為打開當下的那份會過時）
+//   可以改欄位的來源另外有 editable(欄位) addField updateField previewType changeType dropField copyField moveField（schema.mjs）
 // 所有寫入都是一步可復原；錯誤（例如不能重複）用 throw new Error('白話') 告訴畫面。
 import { store } from '../core/store.mjs';
 import { kindInfo, titleOf } from '../core/registry.mjs';
 import { openObject, objectMenu } from '../core/ui/object.mjs';
 import { shortId } from '../core/id.mjs';
-import { normalize, isEmpty, isComputed, isReadonly, typeInfo, toText } from './fields.mjs';
+import { normalize, isEmpty, isComputed, isReadonly, isDone, typeInfo, toText } from './fields.mjs';
 import { computeField, rollupLook, isStable } from './compute.mjs';
 import { viewInfo, NEEDS } from './registry.mjs';
 import { schemaApi } from './schema.mjs';
@@ -42,6 +43,7 @@ function reader(source, own) {
   source.idOf = (name, f) => { const s = String(name).trim().toLowerCase(), hit = (o) => titleOf(o).toLowerCase() === s || o.nick?.toLowerCase() === s; if (alive(name)) return name; return (f?.type === 'person' ? store.all('person').find(hit) : source.related(f)?.items.find(hit))?.id || null; };
   source.item = (id) => { const o = alive(id); return o && source.owns(o) ? o : null; };
   source.open = (item, how) => { if (how) return openObject(item, how); return import('./form.mjs').then((m) => m.openRecord(source, item)); };
+  const state = source.fields.find((f) => f.type === 'status' && f.options?.some((o) => o.done)); source.stateField = state || null; source.done = (item) => !!state && !!item && isDone(state, source.get(item, state.id));
   source.menu = (item) => objectMenu(item, { hide: source.fields.some((f) => f.type === 'tags') ? ['tags', 'dup'] : ['dup'] });
   return source;
 }
@@ -72,7 +74,7 @@ function fieldList(col) { const own = col.fields || []; let l = looks.get(own); 
 
 function buildCollection(col, all) {
   const base = fieldList(col), source = { id: col.id, kind: 'record', name: titleOf(col), icon: col.icon || 'database', collection: col, items: all.filter((r) => r.collectionId === col.id).sort(byOrder), fields: base, readonly: !!col.readonly, valueOf: (o, f) => o.props?.[f.id], owns: (o) => o.collectionId === col.id, show: null };
-  const now = () => collectionSource(col.id) || source;
+  const now = () => collectionSource(col.id) || source; source.again = () => collectionSource(col.id);
   if (base.some((f) => f.type === 'rollup')) source.fields = base.map((f) => (f.type === 'rollup' ? { ...f, ...rollupLook(f, f.rollup?.relation && lookTarget(source, base, f)) } : f));
   source.textKey = base.some((f) => ['person', 'relation', 'rollup', 'formula'].includes(f.type)) ? source : base;
   reader(source, base);
@@ -114,7 +116,9 @@ function buildCollection(col, all) {
     },
     remove(ids) { ids = [].concat(ids); return store.remove(ids, { label: ids.length > 1 ? `刪除 ${ids.length} 筆` : `刪除「${titleOf(store.peek(ids[0]))}」` }); },
     duplicate(ids) { ids = [].concat(ids); return store.tx(ids.length > 1 ? `複製 ${ids.length} 筆` : '複製一筆', () => ids.map((id) => { const o = store.peek(id), values = { title: titleOf(o) + '（副本）' }; for (const f of source.fields) if (!f.main && !isComputed(f) && !f.unique && o.props?.[f.id] !== undefined) values[f.id] = o.props[f.id]; return source.create(values, { after: id, more: { icon: o.icon, cover: o.cover, blocks: o.blocks ? structuredClone(o.blocks) : undefined } }); })); },
-    views: col.views || [], setViews: (views, o) => store.update(col.id, { views }, { label: '修改視圖', ...o })
+    views: col.views || [],
+    // 視圖的設定（欄寬、篩選…）不佔復原步驟，免得想復原資料時先復原到版面；刪除視圖才算一步
+    setViews: (views, o = {}) => store.tx(o.label || '修改視圖', () => store.update(col.id, { views }, { keepTime: true }), { undo: !!o.undo })
   });
   source.move = mover(source, write);
   if (!col.readonly) Object.assign(source, schemaApi({ id: col.id, own: () => store.peek(col.id).fields || [], save: (fields, text) => store.update(col.id, { fields }, { label: text || '修改欄位' }), rows: () => store.all('record').filter((r) => r.collectionId === col.id), source: now }), { renameTitle: (name) => store.update(col.id, { titleName: name.trim() || null }, { label: '改名' }) });
@@ -128,8 +132,8 @@ const kindCache = new Map();
  * filter：函式或 { 欄位: 值 }；create：新增時一定要帶的值（物件或函式）；fields：多加的欄位，id 和內建的一樣就是蓋掉它。
  * onFields：給了就能在畫面上加自訂欄位（id 是 f_ 開頭，值放在物件的 props）。key：給固定的字串就會記住結果（清單很長時用）。
  */
-export function kindSource(kind, { filter, create, fields: extra, onFields, key, name, open, show, readonly, items: given } = {}) {
-  const def = KINDS[kind] || {}, info = kindInfo(kind), all = given || store.all(kind, { archived: false }), people = store.all('person'), cid = key && `${kind}|${key}`, deps = [all, people, extra], hit = cid && kindCache.get(cid); if (hit && same(hit.deps, deps)) return hit.source;
+export function kindSource(kind, opt = {}) {
+  const { filter, create, onFields, key, name, open, show, readonly, items: given } = opt, extra = typeof opt.fields === 'function' ? opt.fields() : opt.fields, def = KINDS[kind] || {}, info = kindInfo(kind), all = given || store.all(kind, { archived: false }), people = store.all('person'), cid = key && `${kind}|${key}`, deps = [all, people, extra], hit = cid && kindCache.get(cid); if (hit && same(hit.deps, deps)) return hit.source;
   const test = typeof filter === 'function' ? filter : filter ? (o) => Object.entries(filter).every(([k, v]) => o[k] === v) : null, builtin = (def.fields || genericFields)(), more = extra || [], over = new Map(more.map((f) => [f.id, f]));
   const main = builtin.map((f) => (over.has(f.id) ? { ...f, ...over.get(f.id) } : f)), tail = main.findIndex((f) => f.type === 'created'), added = more.filter((f) => !builtin.some((b) => b.id === f.id)), fields = tail < 0 ? [...main, ...added] : [...main.slice(0, tail), ...added, ...main.slice(tail)];
   const items = (test ? all.filter(test) : all).slice(); if (!given) items.sort(kind === 'event' ? (a, b) => (a.startAt < b.startAt ? -1 : 1) : ['task', 'habit', 'folder', 'sticky'].includes(kind) ? byOrder : (a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
@@ -147,7 +151,7 @@ export function kindSource(kind, { filter, create, fields: extra, onFields, key,
     remove(ids) { ids = [].concat(ids); return store.remove(ids, { label: ids.length > 1 ? `刪除 ${ids.length} 筆` : `刪除「${titleOf(store.peek(ids[0]))}」` }); },
     duplicate(ids) { return store.tx('複製', () => [].concat(ids).map((id) => { const { id: _, createdAt, updatedAt, version, ...rest } = structuredClone(store.peek(id)); return store.create(kind, { ...rest, title: titleOf(rest) + '（副本）', pinned: false }); })); }
   });
-  source.move = mover(source, write); if (open) source.open = open; else if (!def.sheet) source.open = (item, how) => openObject(item, how === 'page' ? undefined : how);
+  source.again = () => kindSource(kind, opt); source.move = mover(source, write); if (open) source.open = open; else if (!def.sheet) source.open = (item, how) => openObject(item, how === 'page' ? undefined : how);
   if (onFields) Object.assign(source, schemaApi({ id: source.id, own: () => more.filter((f) => f.id.startsWith('f_')), save: (list) => onFields([...more.filter((f) => !f.id.startsWith('f_')), ...list]), rows: () => source.items.map((o) => store.peek(o.id) || o), source: () => source }));
   if (cid) kindCache.set(cid, { deps, source }); return source;
 }

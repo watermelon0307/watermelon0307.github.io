@@ -1,7 +1,7 @@
 // 從一句話裡讀出「要做什麼」：資料從哪來、怎麼處理、結果放哪、有什麼條件、要不要先問過你。
 // 讀到的部分會從句子裡劃掉，後面的規則才不會重複認；剩下認不得的字留在 plan.left，給後面判斷有沒有漏掉。
 //   readPlan(sheet, ctx) → { sources, works, outs, ifs, ctl, left }
-import { G, R, NUM, NAME, URL, MAIL, LENGTH, num, minutes, take, takeAll, find, findAll, strike, fold, tidy } from './words.mjs';
+import { G, R, NUM, NAME, URL, MAIL, LENGTH, num, minutes, take, takeAll, find, findAll, strike, leftover, fold, tidy } from './words.mjs';
 import { startsAction } from '../../nl/lexicon.mjs';
 
 // ---------- 哪一段時間的資料 ----------
@@ -62,10 +62,11 @@ const BEFORE = '((?:(?!整理|生成|產生|彙整|列出|的|把|將|成|出|�
 const REPORT = '(?:晨間簡報|早報|晚報|日報|週報|周報|月報|季報|簡報|報告|總覽|總結|回顧|計畫|規劃|攜帶清單|準備清單|檢查清單|購物清單|複習清單|清單|行前準備|準備事項|changelog|更新說明|更新日誌|版本說明|建議|大綱|草稿|日記)';
 const WORKS = [
   ['transcribe', G`(?:自動)?(?:生成|產生|轉成?|做成?|寫成?|打成|整理成?|變成)?(?:一份)?(?:的)?(?:逐字稿|文字稿)|(?:轉|打|變)成?文字|聽打|轉錄(?:成文字)?`],
-  ['bilingual', G`(?:生成|產生|翻譯|做成?|製作)?(?:成)?(?:雙語|中英|中日)(?:對照)?(?:的)?字幕(?:草稿)?`], ['subtitle', G`(?:生成|產生|翻譯|做成?|製作)?(?:成)?字幕(?:檔)?(?:草稿)?`],
+  ['bilingual', G`(?:生成|產生|翻譯|做成?|製作)?(?:成)?(?:(?:雙語|中英|中日|對照)){1,3}(?:的)?字幕(?:檔)?(?:草稿)?`], ['subtitle', G`(?:加上?|生成|產生|翻譯|做成?|製作)?(?:成)?(?:${LANG}(?:的)?)?字幕(?:檔)?(?:草稿)?`],
   ['timeline', G`(?:帶|有|附)?時間戳記?(?:的)?(?:筆記|重點|章節)?|時間軸`],
   ['quiz', G`出(?:成)?(?:幾|${NUM})?\s*[題道]?(?:題目?|考題|練習題)|(?:生成|產生|做成?|變成|轉成|製作)?(?:考題|練習題|測驗題?|小考|問答題?)`],
-  ['cards', G`(?:轉成?|做成?|變成|整理成|生成|產生|建立|製作)(?:一張張的?)?(?:知識|記憶|問答|閃|單字)?卡片?`],
+  ['cards', G`(?:轉成?|做成?|變成|整理成|生成|產生|建立|製作)(?:一張張的?)?(?:知識|記憶|問答|閃|單字|複習|學習)?卡片?`],
+  ['postpone', G`(?:就|再|然後|都|自動|並)*(?:把(?:它們?|這些|剩下的))?(?:移|延|挪|順延|延後|改)(?:期)?(?:到|至|成)\s*(明天|後天|下週|下個?(?:禮拜|星期))(?:再做|去)?`],
   ['todos', G`(?:抽出|找出|列出|挑出|抓出|擷取|提取|整理出|整理成|轉成|變成|列成|做成)(?:裡面的?|所有的?|其中的?|要做的?|新的?|一[個張份])*(?:待辦|任務|行動項目|要做的事)(?:事項|清單)?`],
   ['facts', G`(?:抽出|找出|提取|擷取)(?:裡面的?)?(?:重要)?(?:概念|關鍵字|名詞)`],
   ['related', G`(?:推薦|找出?|尋找|連結?|建立|補上)?(?:出)?(?:相關(?:的)?筆記|知識關聯|(?:筆記)?關聯|雙向連結|相關內容)`],
@@ -125,7 +126,7 @@ function readNotify(sh) {
   if (aloud) { out.push({ kind: 'notify', at: aloud.at, voice: true, say: '' }); strike(sh, aloud.at, aloud.end); take(sh, G`給我聽`); }
   for (let h; (h = find(sh, NOTIFY));) {
     const [from, to] = h.m.indices[2], object = sh.s.slice(from, to).trim(), own = chore(object), voice = R`唸|念|播報|給我聽`.test(h.m[1]);
-    out.push({ kind: 'notify', at: h.at, voice, system: R`系統|桌面|手機|推播`.test(h.m[1]), say: own ? tidy(sh.raw.slice(from, to)) : '' }); strike(sh, h.at, own ? to : from);
+    out.push({ kind: 'notify', at: h.at, voice, system: R`系統|桌面|手機|推播`.test(h.m[1]), say: own ? tidy(leftover(sh).slice(from, to)) : '' }); strike(sh, h.at, own ? to : from);
   }
   return out;
 }
@@ -170,11 +171,24 @@ export function readIfs(sh, ranges = []) {
 }
 function findElse(sh, from) { const h = find(sh, ELSE, from); if (!h || h.at - from > 40) return null; const stop = sh.s.slice(h.end).search(/[。；;\n]/), end = stop < 0 ? sh.s.length : h.end + stop; return { at: h.at, end, text: sh.raw.slice(h.end, end) }; }
 
+// 「查台中的天氣」「台中明天會下雨」：句子裡說了地點就用那裡，不用平常的地點
+const CITY = '(?:[台臺][北中南東]|新北|桃園|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|高雄|屏東|宜蘭|花蓮|澎湖|金門|馬祖|東京|大阪|京都|沖繩|福岡|札幌|首爾|釜山|香港|澳門|新加坡|曼谷|上海|北京|深圳|廣州|紐約|洛杉磯|舊金山|倫敦|巴黎|柏林|雪梨)(?:市|縣)?|[一-龥]{2,3}[市縣區鄉鎮]';
+const SPOT = G`(${CITY})(?:的|今天|明天|後天|現在|這週|週末|早上|晚上)*(?:天氣|氣溫|溫度|降雨|會(?:不會)?下雨|下雨)|(?:查|看)(?:一下)?(?!今|明|昨|這|下|本|每|最|目前|現在)([一-龥]{2,5}?)的(?:天氣|氣溫)`;
+const ANY_SPOT = G`(${CITY})`;
+/** loose：已經知道在說天氣，只要找到地名就算 */
+export function placeIn(sh, loose = false) { const h = find(sh, SPOT) || (loose ? find(sh, ANY_SPOT) : null); if (!h) return ''; const n = h.m.indices[1] || h.m.indices[2]; strike(sh, ...n); return sh.raw.slice(...n); }
+
+// 看懂之後還剩下的字：真的有內容的才算漏掉，虛字和時間不算
+const FILLER = G`(?:請|麻煩|幫我|幫忙|讓|把|將|給我|給|和|跟|與|及|或|並且?|再|然後|接著|最後|自動|就|也|都|要|想|的|了|時|後|當|用|在|到|成|裡|上|檢查|一下|查|看看?|抓|列|有沒有(?:正常|問題)|哪些|有哪些|有|還|快|重要|名稱|知識|考我|每次|每當|以及|還有|另外|順便|直接|可以|希望|我|這些|那些|它們?|所有|全部|內容|資料|是|會|先|才|每|個|一)`;
+export const noRange = (s) => fold(s).replace(RANGE, ' ');
+/** 沒排進去的部分，拿來老實告訴使用者 */
+export const missed = (left) => left.split(/[\s，。、；：,.;:！!？?~～（）()「」]+/).map((t) => ({ t, rest: fold(t).replace(RANGE, '').replace(FILLER, '') })).filter(({ rest }) => rest.length > 1 && /[一-龥]{2}|[a-z]{3}/i.test(rest)).map(({ t }) => t.replace(/^(?:並且?|和|跟|再|然後|也|就|把)+|(?:並|和|跟|的|再)+$/g, '')).slice(0, 2);
+
 export function readPlan(sh) {
-  const ctl = readControls(sh), ranges = findAll(sh, RANGE).map((h) => ({ at: h.at, end: h.end, range: rangeOf(h.m) })), ifs = readIfs(sh, ranges);
+  const ctl = readControls(sh), ranges = findAll(sh, RANGE).filter((h) => !R`[移延挪改]期?[到至成]\s*$`.test(sh.s.slice(0, h.at))).map((h) => ({ at: h.at, end: h.end, range: rangeOf(h.m) })), ifs = readIfs(sh, ranges);
   const works0 = readEarly(sh), outs = readOuts(sh), works = [...works0, ...readWorks(sh)].sort((a, b) => a.at - b.at), sources = readSources(sh, ranges);
-  return { sources, works, outs, ifs, ctl, ranges, left: tidy(sh.s.replace(RANGE, ' ')) };
+  return { sources, works, outs, ifs, ctl, ranges, left: leftover(sh) };
 }
 // 「整理成待辦」「轉成知識卡片」看起來像要存東西，其實是處理方式，要比「結果放哪」先讀
-const EARLY = WORKS.filter(([k]) => ['todos', 'cards', 'timeline'].includes(k));
-function readEarly(sh) { return EARLY.flatMap(([kind, re]) => takeAll(sh, re).map((h) => ({ kind, at: h.at, text: h.raw() }))); }
+const EARLY = WORKS.filter(([k]) => ['postpone', 'todos', 'cards', 'timeline'].includes(k));
+function readEarly(sh) { return EARLY.flatMap(([kind, re]) => takeAll(sh, re).map((h) => ({ kind, at: h.at, text: h.raw(), word: kind === 'postpone' ? h.raw(1) : '' }))); }

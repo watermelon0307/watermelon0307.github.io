@@ -32,6 +32,12 @@ view('打開：依螢幕密度畫、顏色照種類、還沒建立的是空心',
   await start(p); const r = await p.evaluate(() => ({ w: document.querySelector('canvas').width, note: ink('cake'), same: ink('oven'), event: ink('trip'), ghost: ink('wish'), alone: ink('alone'), stats: ref.current.stats() })); assert.equal(r.w, 2000); assert.deepEqual(r.note.slice(0, 3), r.same.slice(0, 3)); assert.notDeepEqual(r.note, r.event); assert.ok(r.ghost[3] < 40 || r.ghost.join() === '255,249,237,255', '虛線空心：中間是底色'); assert.notDeepEqual(r.alone, r.note, '孤立的比較淡'); assert.equal(r.stats.nodes, 11); assert.equal(r.stats.edges, 10);
   const spots = Object.values(await all(p)); for (const s of spots) assert.ok(s.x > 10 && s.x < 990 && s.y > 40 && s.y < 690, '一打開就整張看得到');
 });
+view('手機上看全部：每個名稱都完整在畫面裡，不會被切掉', { size: 'phone', dsf: 2 }, async (p) => {
+  await p.evaluate(() => { const P = CanvasRenderingContext2D.prototype, draw = P.fillText; window.texts = []; P.fillText = function (t, x, ...more) { const m = this.getTransform(), w = this.measureText(t).width, left = this.textAlign === 'center' ? x - w / 2 : x; if (this.canvas.isConnected) texts.push([t, m.a * left + m.e, m.a * (left + w) + m.e, this.canvas.width]); return draw.call(this, t, x, ...more); }; });
+  await start(p); await p.evaluate(() => ref.current.fit()); await wait(p, 800);
+  await p.evaluate(() => { texts.length = 0; document.documentElement.dataset.mode = 'dark'; }); await wait(p, 500);                 // 換日夜會整張重畫一次
+  const { seen, cut } = await p.evaluate(() => ({ seen: texts.length, cut: texts.filter(([, a, b, w]) => a < -1 || b > w + 1).map((t) => t[0]) })); assert.ok(seen > 5, `畫了 ${seen} 個名稱`); assert.deepEqual(cut, []);
+});
 view('點一下：只亮相關的、出現卡片；連按兩下打開；點空白、按 Esc 取消', BOX, async (p) => {
   await start(p); const a = await pos(p, 'trip'); const before = await p.evaluate(() => [ink('gift'), ink('shop')]); await p.mouse.click(a.x, a.y); await wait(p, 500); assert.deepEqual(await log(p, 'select'), [['trip']]);
   const after = await p.evaluate(() => [ink('gift'), ink('shop')]), paper = [255, 249, 237], gap = (c) => Math.hypot(...paper.map((v, i) => v - c[i])); assert.ok(gap(after[0]) > gap(before[0]) * 0.9, '相連的還是亮的'); assert.ok(gap(after[1]) < gap(before[1]) * 0.6, '不相關的變淡');

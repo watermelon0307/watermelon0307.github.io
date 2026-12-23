@@ -1,5 +1,5 @@
 // 元件庫與「接什麼？」：同一份清單、同一種找法。左邊的面板可以拖進畫布；小選單用在連線、「＋」與右鍵。
-import { html, useState, useMemo, useRef, useEffect } from '../../../core/lib.mjs';
+import { html, useState, useMemo, useRef, useEffect, useLayoutEffect } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { Icon, IconBtn, Search, popover, cx, isPhone } from '../../../core/ui.mjs';
 import { TRIGGER, GROUPS, nodeList, triggerList, nodeType, triggerType, groupOf } from '../../../flow/index.mjs';
@@ -21,6 +21,7 @@ const COMMON = ['calendar.get_events', 'tasks.get_pending', 'notes.search', 'wea
 const NEXT = { data: ['ai.generate', 'ai.summarize', 'logic.if', 'logic.foreach', 'data.filter', 'notification.send'], ai: ['user.approval', 'note.create', 'notification.send', 'logic.if', 'task.create', 'file.write'], action: ['notification.send', 'logic.if', 'note.create', 'logic.wait'], logic: ['ai.generate', 'task.create', 'notification.send', 'note.create', 'logic.stop'], approval: ['note.create', 'task.create', 'mail.send', 'notification.send'], error: ['notification.send', 'error.undo', 'logic.stop'], code: ['logic.if', 'data.filter', 'ai.generate', 'note.create'] };
 const real = (types) => types.map((t) => nodeType(t)).filter(Boolean);
 
+const SHORT = { logic: '條件流程' };
 const Row = ({ d, at, onPick, onGrab }) => { const g = d.group === 'trigger' ? { tone: 'cheese' } : groupOf(d.type); return html`<button type="button" role="option" aria-selected=${!!at} class=${cx('fe-row t-' + g.tone, at && 'is-at')} data-type=${d.type} title=${d.desc} onClick=${(e) => { if (e.currentTarget.dataset.dragged) { delete e.currentTarget.dataset.dragged; return; } onPick(d); }} onPointerDown=${onGrab ? (e) => onGrab(e, d) : undefined}><span class="fe-ic"><${Icon} n=${d.icon} /></span><span class="fe-row-t"><b>${d.name}</b><small>${d.desc}</small></span></button>`; };
 
 /** 清單本體。triggers：要不要列觸發器 */
@@ -39,11 +40,13 @@ function StepList({ s, near, onPick, onGrab, triggers = false, auto = false, foo
   const shown = sections.flatMap((x) => (x.fold && open !== x.id ? [] : x.items)), pick = Math.min(at, shown.length - 1);
   useEffect(() => { setAt(0); }, [q, group]);
   useEffect(() => { box.current?.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' }); }, [pick, q]);
+  // 打開就能打字，不等動畫
+  useLayoutEffect(() => { if (auto && !isPhone.peek()) box.current?.parentElement.querySelector('input')?.focus({ preventScroll: true }); }, []);
   const key = (e) => { if (e.isComposing) return; const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); setAt((pick + d + shown.length) % Math.max(1, shown.length)); } else if (e.key === 'Enter' && shown[pick] && (e.target.tagName === 'INPUT' || e.target.classList.contains('fe-lib-l'))) { e.preventDefault(); onPick(shown[pick]); } };
   let n = -1;
   return html`<div class="fe-lib-b" onKeyDown=${key}>
     <${Search} placeholder="找步驟，例如 摘要、notify" value=${q} onInput=${setQ} auto=${auto && !isPhone.peek()} />
-    ${!q.trim() && html`<div class="fe-kinds" role="group" aria-label="分類">${groups.map((g) => html`<button type="button" key=${g.id} class=${cx('t-' + g.tone, group === g.id && 'is-on')} aria-pressed=${group === g.id} title=${g.desc} onClick=${() => setGroup(group === g.id ? null : g.id)}><${Icon} n=${g.icon} /><span>${g.name}</span></button>`)}</div>`}
+    ${!q.trim() && html`<div class="fe-kinds" role="group" aria-label="分類">${groups.map((g) => html`<button type="button" key=${g.id} class=${cx('t-' + g.tone, group === g.id && 'is-on')} aria-pressed=${group === g.id} title=${g.desc} onClick=${() => setGroup(group === g.id ? null : g.id)}><${Icon} n=${g.icon} /><span>${SHORT[g.id] || g.name}</span></button>`)}</div>`}
     <div class="fe-lib-l" ref=${box} role="listbox" aria-label="步驟">
       ${sections.map((x) => html`<div key=${x.id} class="fe-lib-s">${x.name && (x.fold !== undefined && x.fold ? html`<button type="button" class="fe-lib-h is-fold" aria-expanded=${open === x.id} onClick=${() => setOpen(open === x.id ? null : x.id)}><${Icon} n=${open === x.id ? 'chevron-down' : 'chevron-right'} />${x.name}<small>${x.items.length}</small></button>` : html`<h4 class="fe-lib-h">${x.name}</h4>`)}${(!x.fold || open === x.id) && x.items.map((d) => { n++; const i = n; return html`<${Row} key=${d.type} d=${d} at=${i === pick && !isPhone.value && (q.trim() || at > 0)} onPick=${onPick} onGrab=${onGrab} />`; })}</div>`)}
       ${!shown.length && html`<p class="fe-none">${q.trim() ? `找不到「${q.trim()}」。換個說法，或用「自訂程式」「連到網址」自己做。` : '這一類還沒有東西。'}</p>`}

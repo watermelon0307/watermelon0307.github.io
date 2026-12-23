@@ -23,7 +23,9 @@ addReminders('flow.notice', ({ from, to }) => settings.peek(HELD, []).filter((n)
 const tidyHeld = () => { const old = addDays(today(), -3), l = settings.peek(HELD, []), left = l.filter((n) => n.at.slice(0, 10) >= old); if (left.length !== l.length) settings.set(HELD, left); };
 
 // ---------- 送出 ----------
-const card = ({ key, title, body, open }) => { alerts.value = [...alerts.peek().filter((a) => a.key !== key), { key, t: Date.now(), title, body, icon: 'workflow', tone: 'cheese', open: open.route || null, actions: open.url ? [{ id: 'web', label: '打開網頁', run: () => { window.open(open.url, '_blank', 'noopener'); } }] : [] }].slice(-6); };
+// 卡片會把換行收成空白，條列的內容要自己隔開才看得懂
+const flat = (s) => s.split('\n').map((l) => l.replace(/^\s*・\s*/, '').trim()).filter(Boolean).reduce((a, l) => (a ? a + (/[。！？；，：:,.!?]$/.test(a) ? '' : '；') + l : l), '');
+const card = ({ key, title, body, open }) => { alerts.value = [...alerts.peek().filter((a) => a.key !== key), { key, t: Date.now(), title, body: flat(body), icon: 'workflow', tone: 'cheese', open: open.route || null, actions: open.url ? [{ id: 'web', label: '打開網頁', run: () => { window.open(open.url, '_blank', 'noopener'); } }] : [] }].slice(-6); };
 // 桌寵在的話會接走這個事件（preventDefault），沒有人接就回 false
 const petSays = (n) => !window.dispatchEvent(new CustomEvent('chizu:say', { cancelable: true, detail: { text: joinParts([n.title, n.body], '\n'), title: n.title, body: n.body, open: n.open.route || n.open.url || null, from: 'flow' } }));
 const SEND = {
@@ -50,7 +52,7 @@ defineNode({
   preview: async (ctx) => { const n = noticeOf(ctx); return joinParts([`會用「${CHANNELS.find((c) => c.v === (ctx.params.channel || 'app'))?.label}」通知你：`, n.title, n.body], '\n'); },
   run: async (ctx) => {
     const n = noticeOf(ctx), way = SEND[ctx.params.channel] ? ctx.params.channel : 'app';
-    if (quiet()) { tidyHeld(); const at = quietEnd(); hold({ key: n.key, at, title: n.title, body: n.body, open: n.open.route || '#/today' }); ctx.log?.(`現在是安靜時段，${at.slice(11, 16)} 再通知你`); return { sent: false, channel: 'later', key: n.key, at }; }
+    if (quiet()) { tidyHeld(); const at = quietEnd(); hold({ key: n.key, at, title: n.title, body: flat(n.body), open: n.open.route || '#/today' }); ctx.log?.(`現在是安靜時段，${at.slice(11, 16)} 再通知你`); return { sent: false, channel: 'later', key: n.key, at }; }
     const channel = await SEND[way](n, ctx); return { sent: true, channel, key: n.key, at: nowISO() };
   },
   undo: async (out) => { if (!out?.key) return 0; dismiss(out.key); settings.set(HELD, (l = []) => l.filter((x) => x.key !== out.key)); return 1; }

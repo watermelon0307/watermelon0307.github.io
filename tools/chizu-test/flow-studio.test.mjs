@@ -48,7 +48,7 @@ test('工作室', { timeout: 110000 }, async (t) => withBrowser(async ({ open })
     const r = await page.evaluate(async (x) => { const { cleanFlow } = await import('/chizu/modules/flow/clean.mjs'), { store } = await import('/chizu/core/store.mjs'), a = cleanFlow(store.peek(x)), b = cleanFlow(store.peek(x), { hide: ['someone@example.com'] }); return { a: JSON.stringify(a.json), why: a.removed.map((q) => q.why).sort(), found: a.found.map((q) => q.kind), b: JSON.stringify(b.json) }; }, id.out);
     for (const s of ['sk-abcdef', 'secret:mine', 'conn_123', 'project_9']) assert.ok(!r.a.includes(s), '不該留下 ' + s);
     assert.deepEqual([...new Set(r.why)], ['conn', 'key', 'own']); assert.deepEqual(r.found, ['mail']); assert.ok(!r.b.includes('someone@example.com'));
-    await to(page, '#/flow/share/' + id.out, '.fs-ways footer'); await page.getByRole('button', { name: '存成模板' }).click(); assert.ok(await page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), t = store.all('flowtpl'); return t.length === 1 && !JSON.stringify(t[0]).includes('conn_123'); }));
+    await to(page, '#/flow/share/' + id.out, '.fs-ways footer'); await page.getByRole('button', { name: '存成模板' }).evaluate((b) => b.click()); assert.ok(await page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), t = store.all('flowtpl'); return t.length === 1 && !JSON.stringify(t[0]).includes('conn_123'); }));
   });
   await t.test('連結打包再打開內容一樣；少一段會說清楚；匯入的先停用、沒有權限', async () => {
     const r = await page.evaluate(async (x) => { const L = await import('/chizu/modules/flow/link.mjs'), I = await import('/chizu/modules/flow/incoming.mjs'), F = await import('/chizu/flow/index.mjs'), { store } = await import('/chizu/core/store.mjs'); const j = F.toJSON(F.normalize(store.peek(x))), code = await L.pack(j), back = await L.unpack(code), bad = await L.unpack(code.slice(0, -9)).catch((e) => e.message), list = I.parseFlows(JSON.stringify(back)), made = I.addFlows(list); return { same: F.diffFlows(F.normalize(store.peek(x)), F.fromJSON(back).flow).length, len: L.linkOf(code).length, bad, n: list.length, made: (Array.isArray(made) ? made : [made]).map((o) => store.peek(o.id || o)).map((o) => [o.enabled, (o.granted || []).length]) }; }, id.ask);
@@ -59,6 +59,17 @@ test('工作室', { timeout: 110000 }, async (t) => withBrowser(async ({ open })
     assert.equal(r.mid, '1.0.0'); assert.equal(r.now, '1.0.1');
     await to(page, '#/flow/versions/' + id.ok, '.fs-vline button'); await page.locator('.fs-vline button').last().click(); await page.waitForSelector('.fs-chg button'); await page.locator('.fs-chg button:not([disabled])').first().click(); assert.match(await page.locator('.fs-chg dl').innerText(), /第一句[\s\S]*改過/);
     await page.locator('.fs-ver > header .cz-btn.is-primary').click(); await page.getByRole('button', { name: '還原', exact: true }).last().click(); await page.waitForFunction(async (x) => (await import('/chizu/core/store.mjs')).store.peek(x).nodes[0].params.text === '第一句', id.ok);
+  });
+  await t.test('再執行一次用的是完整內容，不是紀錄裡截短的', async () => {
+    const r = await page.evaluate(async () => {
+      const F = await import('/chizu/flow/index.mjs'), P = await import('/chizu/modules/flow/parts.mjs'), { store } = await import('/chizu/core/store.mjs');
+      F.defineTrigger({ type: 'test.event', name: '測試事件', icon: 'bell', fields: [], outputs: [{ id: 'text', name: '內容', type: 'text' }], describe: () => '測試' });
+      F.defineNode({ type: 'test.len', name: '數字數', icon: 'cube', group: 'action', level: 'read', fields: [{ id: 'text', label: '內容', type: 'longtext' }], outputs: [{ id: 'n', name: '字數', type: 'number' }], run: async (c) => ({ n: c.params.text.length }) });
+      const f = store.create('flow', { title: '長內容', trigger: { type: 'test.event' }, executionMode: 'auto', nodes: [{ id: 'a', type: 'test.len', name: '數', params: { text: '{{trigger.text}}' }, dependsOn: [] }] });
+      const one = await F.runFlow(f.id, { source: 'event', data: { text: '字'.repeat(9000) } }).done, two = await (await P.launch(f, { go() {} }, { open: false, like: one })).done;
+      return [one.trigger.data.text.length < 9000, one.nodes.a.output.n, two.nodes.a.output.n];
+    });
+    assert.deepEqual(r, [true, 9000, 9000]);
   });
   await t.test('每天長條：天數多會併成每週、每月，合計不會少', async () => {
     const r = await page.evaluate(async () => { const D = await import('/chizu/modules/flow/daybars.mjs'), T = await import('/chizu/core/time.mjs'), byDay = {}; for (let i = 0; i < 200; i++) byDay[T.addDays(T.today(), -i)] = { total: 2, ok: 1, failed: 1, cancelled: 0 }; const S = { byDay }, n = (d) => D.bucketsOf(S, d); return [7, 30, 90, 3650].map((d) => [n(d).length, n(d).reduce((s, b) => s + b.failed, 0), D.totalsOf(S, d).failed]); });

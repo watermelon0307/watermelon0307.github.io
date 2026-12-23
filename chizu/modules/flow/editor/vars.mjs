@@ -2,7 +2,7 @@
 import { html, render, useState, useMemo, useRef, useEffect, useLayoutEffect } from '../../../core/lib.mjs';
 import { Icon, IconBtn, Search, popover, menu, prompt, cx, isPhone } from '../../../core/ui.mjs';
 import { TRIGGER, variablesFor, split, toText } from '../../../flow/index.mjs';
-import { varInfo, varText, cutPipes } from './words.mjs';
+import { varInfo, varText, cutPipes, fieldName } from './words.mjs';
 
 // ---------- 有哪些變數、現在是什麼值 ----------
 const TYPE = { text: '文字', longtext: '文字', number: '數字', toggle: '是或否', list: '清單', json: '資料', date: '日期', datetime: '時間', time: '時間', file: '檔案', tags: '標籤' };
@@ -90,5 +90,5 @@ export function VarInput({ s, id, value = '', onChange, multi, mono, placeholder
 /** 只放一個變數的格子（條件左邊、清單來源） */
 export function VarButton({ s, id, value, onChange, label = '選變數', want }) {
   const m = /^\s*\{\{([\s\S]*)\}\}\s*$/.exec(value || ''), one = m && !m[1].includes('{{') ? m[1] : null;
-  return html`<button type="button" class=${cx('cz-sel fe-vb', !value && 'is-empty')} aria-label=${label} onClick=${async (e) => { const p = await pickVar(e.currentTarget, s, id, { want }); if (p) onChange(`{{${p}}}`); }}>${one ? html`<${VarChip} flow=${s.flow.value} expr=${one} />` : html`<span>${value || label}</span>`}<${Icon} n="caret-down" class="cz-sel-c" /></button>`;
+  return html`<button type="button" class=${cx('cz-sel fe-vb', !value && 'is-empty')} aria-label=${label} onClick=${async (e) => { const p = await pickVar(e.currentTarget, s, id, { want }); if (p) onChange(`{{${p}}}`); }}>${one ? html`<${VarChip} flow=${s.flow.value} expr=${one} />` : html`<span>${value ? fieldName(value) : label}</span>`}<${Icon} n="caret-down" class="cz-sel-c" /></button>`;
 }

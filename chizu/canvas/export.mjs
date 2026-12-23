@@ -8,14 +8,14 @@ import { laneOpts } from './types.mjs';
 import { labelPoint } from './edges.mjs';
 import { inkPath } from './ink.mjs';
 import { pathCommands } from './bezier.mjs';
-import { inkVar, parseRGB } from './theme.mjs';
+import { inkVar, parseRGB, needFont } from './theme.mjs';
 import { maxCanvasArea } from './sheet.mjs';
 import { loadImage, safeImageUrl } from './images.mjs';
 import { aabb, inflate, unionBoxes } from './geom.mjs';
 
 const SIDE = 16000;              // 瀏覽器的 canvas 單邊上限
 const SLICE = 40;                // 畫這麼久（毫秒）就讓畫面喘口氣，不要整頁卡住
-const FOLD = 16;                 // 便利貼右下角折起來的大小
+const CORNER = 8;                // 便利貼的圓角，和 canvas.css 的 .cv-sticky 一樣
 
 const failure = (message, code) => Object.assign(new Error(message), { code });
 
@@ -46,6 +46,7 @@ function labelRect(b, edge, route) {
 
 // 分段下載的中文字型：畫之前先把會用到的字載好，不然匯出的圖會混進替代字型
 async function loadFonts(b, nodes, edges) {
+  if (nodes.some((n) => n.style.font === 'hand')) await needFont('hand');
   const need = new Map(), add = (weight, family, text) => { if (!text) return; const key = `${weight} 16px ${family}`, set = need.get(key) || new Set(); for (const ch of String(text)) set.add(ch); need.set(key, set); };
   for (const n of nodes) { const f = b.theme.font(n.type === 'frame' ? '--f-title' : { title: '--f-title', hand: '--f-hand', num: '--f-num', mono: '--f-mono', serif: '--f-serif' }[n.style.font] || '--f-ui'); add(n.type === 'frame' ? b.theme.number('--w-t', 600) : n.style.weight || (n.style.bold ? 700 : 400), f, n.data.text || n.data.title || b.titleOf(n)); }
   for (const { edge } of edges) add(500, b.theme.font('--f-ui'), edge.label);
@@ -60,11 +61,13 @@ async function drawAll(p, b, { nodes, edges }, { asData, scale, clear, onProgres
   let done = 0;
   const each = async (list, fn) => { for (const it of list) { await fn(it); done++; if (performance.now() - env.t > SLICE) { onProgress?.(done / total); await new Promise((r) => setTimeout(r, 0)); env.t = performance.now(); } } };
   // 標籤等線都畫完再放，才不會被別條線劃過去
-  const wires = async (list) => { await each(list, (it) => drawEdge(it, env)); for (const it of list) if (it.edge.label) drawLabel(it, env); };
+  const raised = (it) => !over(it) && b.wires.labelRaised(it.edge, it.route);
+  const wires = async (list) => { await each(list, (it) => drawEdge(it, env)); for (const it of list) if (it.edge.label && !raised(it)) drawLabel(it, env); };
   await each(nodes.filter(isBack), (n) => drawNode(n, env));
   await wires(edges.filter((it) => !over(it)));
   await each(nodes.filter((n) => !isBack(n)), (n) => drawNode(n, env));
   await wires(edges.filter(over));
+  for (const it of edges) if (it.edge.label && raised(it)) drawLabel(it, env);
   onProgress?.(1);
   return [...env.warnings];
 }
@@ -96,12 +99,12 @@ const DRAW = {
   text(p, node, { b }) { const size = node.style.fontSize || 16; p.textBox(node.data.text, { x: 0, y: 0, w: node.w, h: Infinity }, { ...textStyle(b, node, size), wrap: !node.data.autoW }); },
 
   sticky(p, node, { b }) {
-    const { w, h } = node, fill = stickyFill(node), size = stickyFontSize(node, node, b.measureFor(node)), f = Math.min(FOLD, w / 3, h / 3);
-    p.path(`M2 0H${w - 2}Q${w} 0 ${w} 2V${h - f}L${w - f} ${h}H2Q0 ${h} 0 ${h - 2}V2Q0 0 2 0Z`, { fill, shadow: true });
+    const { w, h } = node, fill = stickyFill(node), size = stickyFontSize(node, node, b.measureFor(node));
+    p.rect(0, 0, w, h, { radius: CORNER, fill, shadow: true });
+    p.path(rectPath(0.5, 0.5, w - 1, h - 1, CORNER - 0.5), { stroke: b.theme.readable(fill), width: 1, opacity: 0.12 });
     p.save(); p.clip(rectPath(0, 0, w, h));
     p.textBox(node.data.text, { x: STICKY_PAD, y: STICKY_PAD, w: w - STICKY_PAD * 2, h: Infinity }, textStyle(b, node, size, fill));
     p.restore();
-    p.path(`M${w} ${h - f}L${w - f} ${h}V${h - f + 3}Q${w - f} ${h - f} ${w - f + 3} ${h - f}Z`, { fill: b.theme.readable(fill), opacity: 0.16 });
   },
 
   shape(p, node, { b }) {

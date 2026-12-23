@@ -24,17 +24,21 @@ const OPS = {
   create: { method: 'POST', path: () => 'pages', tools: ['API-post-page'] },
   append: { method: 'PATCH', path: (a) => `blocks/${a.block_id}/children`, tools: ['API-patch-block-children'], keys: ['block_id'] }
 };
+const NAMES = { self: '確認身分', search: '找頁面', page: '讀取頁面', kids: '讀取內容', database: '讀取資料庫', query: '查資料庫', source: '讀取資料庫', querySource: '查資料庫', create: '建立頁面', append: '寫入內容' };
 async function serverOf(conn) {
   const { mcp } = await import('../../ai/mcp.mjs'), w = await mcp(), s = w.server(conn.config.server);
   if (!s) throw fail('missing', '找不到這一台 MCP 服務', { steps: ['可能已經移除了，到這個連線的設定重新選一次'] });
-  if (!s.on) throw fail('setup', `「${s.name}」這台 MCP 服務是關著的`, { steps: ['到「MCP 工具」把它打開'] });
+  if (!s.on) throw fail('setup', `「${s.name}」這台 MCP 服務是關著的`, { steps: ['到「MCP 工具」把它打開'], open: 'mcp' });
   return { w, s };
 }
 const has = (s, op) => OPS[op].tools.find((n) => s.tools?.some((t) => t.name === n));
 async function viaMcp(conn, op, args, { signal } = {}) {
   const { w, s } = await serverOf(conn), tool = has(s, op);
   if (!tool) throw fail('unsupported', `「${s.name}」沒有提供這個功能`, { steps: ['確認接的是 Notion 官方的 notion-mcp-server', '到「MCP 工具」按重新整理，更新工具清單'] });
-  let r; try { r = await w.run(s.id, tool, args, { confirmed: true, signal }); } catch (e) { throw signal?.aborted ? fail('stopped', '已經停止') : fail('unreachable', `「${s.name}」沒有回應`, { detail: e.message, steps: ['確認電腦上的 MCP 程式還開著', '到「MCP 工具」測試這一台，看看哪些工具還沒允許'] }); }
+  // MCP 的權限由使用者在「MCP 工具」開關，這裡不能替他打開
+  const need = s.tools.find((t) => t.name === tool).need, gate = w.gate(need), what = w.PERMS.find((x) => x.k === need)?.n || need;
+  if (!gate.ok) throw fail('denied', `「${NAMES[op]}」在 MCP 那邊歸在「${what}」，這一項還沒打開`, { detail: `${tool}：${gate.why}`, steps: [`到「MCP 工具」的「它們可以做什麼」，打開「${what}」，再試一次`, '這一項是所有 MCP 服務共用的。不想打開的話，改用「自己的轉接」'], open: 'mcp' });
+  let r; try { r = await w.run(s.id, tool, args, { confirmed: true, signal }); } catch (e) { throw signal?.aborted ? fail('stopped', '已經停止') : fail('unreachable', `「${s.name}」沒有回應`, { detail: e.message, steps: ['確認電腦上的 MCP 程式還開著', '到「MCP 工具」測試這一台'], open: 'mcp' }); }
   let data = r.structured; if (!data) { try { data = JSON.parse(r.text); } catch { data = null; } }
   if (!r.ok || data?.object === 'error' || data?.status >= 400) throw data?.status ? fromStatus(data.status, { name: 'Notion', detail: data.message, hints: conn.service.errors }) : fail('tool', 'Notion 沒有做到', { detail: r.text, steps: ['照下面的原始訊息檢查'] });
   if (!data) throw fail('format', '回來的內容看不懂', { detail: String(r.text).slice(0, 200), steps: ['確認接的是 Notion 官方的 notion-mcp-server'] });
@@ -91,7 +95,7 @@ async function query(conn, p, o) {
 async function appendAll(conn, block_id, blocks, o) { for (let i = 0; i < blocks.length; i += 90) await call(conn, 'append', { block_id, children: blocks.slice(i, i + 90) }, o); }
 // 建在頁面底下只要標題；建在資料庫裡要先看它有哪些欄位，才知道標題叫什麼、值要寫成什麼型別
 async function createPage(conn, p, o) {
-  const id = idOf(p.parent), title = String(p.title || titleIn(p.content) || '未命名').slice(0, 2000), blocks = toNotion(p.content), text = [{ type: 'text', text: { content: title } }]; let parent = { page_id: id }, properties = { title: { title: text } };
+  const id = idOf(p.parent), first = titleIn(p.content), title = String(p.title || first || '未命名').slice(0, 2000), blocks = toNotion(p.content, { title: first === title }), text = [{ type: 'text', text: { content: title } }]; let parent = { page_id: id }, properties = { title: { title: text } };
   const page = await call(conn, 'page', { page_id: id }, o).catch((e) => { if (['notfound', 'bad'].includes(e.code)) return null; throw e; });
   if (!page) {
     const source = await sourceOf(conn, id, o), box = source ? await call(conn, 'source', { data_source_id: source }, o) : await call(conn, 'database', { database_id: id }, o), props = box.properties || {};
@@ -105,7 +109,7 @@ async function createPage(conn, p, o) {
 }
 async function test(conn) {
   if (conn.config.mode !== 'relay') { const { s } = await serverOf(conn); if (!has(s, 'search')) throw fail('unsupported', `「${s.name}」不是 Notion 的 MCP 服務`, { steps: ['選 Notion 官方的 notion-mcp-server 那一台', '剛加好的話，到「MCP 工具」按重新整理'] }); }
-  const me = await call(conn, 'self', {}, { timeout: 20 }).catch((e) => { if (e.code === 'unsupported') return null; throw e; }), { results } = await call(conn, 'search', { page_size: 5 }, { timeout: 20 });
+  const me = await call(conn, 'self', {}, { timeout: 20 }).catch((e) => { if (['unsupported', 'denied'].includes(e.code)) return null; throw e; }), { results } = await call(conn, 'search', { page_size: 5 }, { timeout: 20 });
   return { who: me?.bot?.workspace_name || me?.name || 'Notion', note: '', warn: results?.length ? '' : '連上了，但看不到任何頁面。到 Notion 打開要用的頁面，在右上角「⋯ → 連接」加入你的整合' };
 }
 const PAGE = { id: 'page', label: '頁面', type: 'text', required: true, vars: true, placeholder: '貼上頁面的連結' };
@@ -124,7 +128,7 @@ export default defineService({
       { text: '在 Notion 建立一個內部整合，複製它的權杖。要能寫入的話，把「插入內容」也打開。', link: { label: '建立整合', url: 'https://www.notion.so/profile/integrations' } },
       { text: '打開要給芝芝用的頁面，按右上角「⋯ → 連接」，加入剛剛的整合。沒加的頁面它看不到。' },
       { when: (c) => c.mode !== 'relay', text: '在電腦上裝好 Node.js，下載橋接器，用這行啟動 Notion 官方的 MCP。密語自己取一串長的字。', copy: MCP_COMMAND, link: { label: '下載橋接器', url: 'https://github.com/watermelon0307/watermelon0307.github.io/tree/main/tools/mcp-bridge' } },
-      { when: (c) => c.mode !== 'relay', text: '到「MCP 工具」新增一台，網址是 http://localhost:8810/mcp，金鑰填剛剛的密語。', open: { label: '打開 MCP 工具', to: 'mcp' } },
+      { when: (c) => c.mode !== 'relay', text: '到「MCP 工具」新增一台，網址是 http://localhost:8810/mcp，金鑰填剛剛的密語。第一次測試時，芝芝會告訴你還要打開哪一項 MCP 權限。', open: { label: '打開 MCP 工具', to: 'mcp' } },
       { when: (c) => c.mode === 'relay', text: '先設定好自己的轉接，並在轉接的 HOSTS 裡保留 api.notion.com。', open: { label: '設定自己的轉接', to: 'relay' } }
     ]
   },

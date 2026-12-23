@@ -36,7 +36,7 @@ export const actionOf = (serviceId, actionId) => serviceOf(serviceId)?.actions.f
 function nodeOf(s, a) {
   return {
     type: `service.${s.id}.${a.id}`, name: a.name, desc: a.desc || `${s.name}：${a.name}`, icon: a.icon, logo: s.logo, service: s.id, group: a.level === 'read' ? 'data' : 'action', keywords: `${s.name} ${s.id} ${a.keywords || ''}`,
-    fields: [{ id: 'connection', label: `用哪個 ${s.name}`, type: 'connection', service: s.id, required: true, hint: '在「第三方連接」連好的帳號' }, ...a.fields],
+    fields: [{ id: 'connection', label: `用哪個 ${s.name}`, type: 'connection', service: s.id, required: true, hint: '在「應用連接」連好的帳號' }, ...a.fields],
     outputs: a.outputs, perm: permOf(s.id, a.level), level: a.level, once: a.once ?? ['external', 'share'].includes(a.level),
     run: (ctx) => runner(s, a, ctx),
     preview: async (ctx) => { const { connection, ...params } = ctx.params; return a.preview ? a.preview(params) : `會在 ${s.name}「${a.name}」`; }

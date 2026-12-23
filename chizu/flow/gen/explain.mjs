@@ -10,7 +10,7 @@ const summary = (flow, n) => { try { return nodeType(n.type)?.summary?.(n.params
 const phrase = (flow, n) => words(flow, n).replace(/我/g, '你');                       // 步驟的名字是使用者的口吻（通知我），說明是芝芝在說（通知你）
 function words(flow, n) {
   const def = nodeType(n.type); if (!def) return n.name || n.type; const own = n.name && n.name !== def.name, more = own ? '' : summary(flow, n);
-  if (n.type === 'logic.if') return `如果${ifText(flow, n)}`;
+  if (n.type === 'logic.if') return /^如果./.test(n.name || '') ? n.name : `如果${ifText(flow, n)}`;
   if (n.type === 'user.approval') return '停下來給你看，你同意才繼續';
   return more ? `${n.name}（${clip(more, 26)}）` : n.name || def.name;
 }
@@ -19,6 +19,7 @@ export const whenText = (t) => { const s = describeTrigger(t); return ['once', '
 const ifText = (flow, n) => { try { return describeConditions(n.params?.conditions, flow); } catch { return n.name; } };
 const kids = (flow, id, port) => flow.nodes.filter((n) => !n.off && n.dependsOn.some((d) => { const p = parseDep(d); return p.id === id && (port === undefined || p.port === port); }));
 
+const PORT = { true: '成立時', false: '不成立時', rejected: '不同意時', error: '連不上時' };
 /** 一步一行：[{ id, text, icon, tone, ai, branch:'如果…'|'不然'|'' , depth }] */
 export function explainSteps(flow) {
   const at = new Map(), out = [], rank = order(flow);
@@ -26,10 +27,13 @@ export function explainSteps(flow) {
     const g = groupOf(n.type); out.push({ id: n.id, text: phrase(flow, n), icon: nodeType(n.type)?.icon || 'puzzle', tone: g.tone, ai: n.type.startsWith('ai.') || ['image.describe', 'audio.transcribe'].includes(n.type), depth, branch }); at.set(n.id, depth);
     for (const k of order(flow, n.id)) put(flow.nodes.find((x) => x.id === k), depth + 1, '每一筆都');
   };
-  for (const id of rank) {
-    const n = flow.nodes.find((x) => x.id === id); if (n.off || at.has(id)) continue; const deps = n.dependsOn.map(parseDep), gate = deps.find((d) => ['true', 'false', 'rejected', 'error'].includes(d.port) && flow.nodes.some((x) => x.id === d.id));
-    const up = Math.max(0, ...deps.map((d) => at.get(d.id) ?? 0)); put(n, gate ? (at.get(gate.id) ?? 0) + 1 : up, gate ? { true: '成立時', false: '不成立時', rejected: '不同意時', error: '連不上時' }[gate.port] : '');
-  }
+  // 分支裡的步驟緊接在「如果」後面列完，再回到主線；不然縮排會掛在別的步驟底下
+  const visit = (id) => {
+    const n = flow.nodes.find((x) => x.id === id); if (!n || n.off || at.has(id)) return; const deps = n.dependsOn.map(parseDep).filter((d) => flow.nodes.some((x) => x.id === d.id && !x.off)); if (deps.some((d) => !at.has(d.id))) return;
+    const gate = deps.find((d) => PORT[d.port]), depth = gate ? at.get(gate.id) + 1 : Math.max(0, ...deps.map((d) => at.get(d.id))); put(n, depth, gate ? PORT[gate.port] : '');
+    const yes = (k) => (k.dependsOn.includes(`${id}:true`) ? 0 : 1); for (const k of kids(flow, id).sort((a, b) => yes(a) - yes(b))) if (depth || k.dependsOn.some((d) => { const p = parseDep(d); return p.id === id && PORT[p.port]; })) visit(k.id);
+  };
+  for (const id of rank) visit(id);
   return out;
 }
 const MODE = { approval: '會改到資料或送到外面之前，先給你看過。', draft: '只產生草稿，不會改到正式資料。' };

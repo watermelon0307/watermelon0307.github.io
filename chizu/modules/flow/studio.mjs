@@ -10,7 +10,7 @@ const at = (...names) => (r) => r.id === 'flow' && names.includes(r.path[0] || '
 export const STUDIO = {
   id: 'flow', name: '芝芝 Flow', sub: '自動化工作室', icon: 'workflow', home: '#/flow',
   items: [
-    { id: 'home', label: '首頁', icon: 'house', href: '#/flow', on: at('') },
+    { id: 'home', label: '首頁', icon: 'house', href: '#/flow', on: at('', 'quick') },
     { id: 'list', label: '我的工作流', short: '工作流', icon: 'workflow', href: '#/flow/list', on: at('list', 'edit', 'versions', 'share') },
     { id: 'market', label: '模板市場', short: '模板', icon: 'layout-template', href: '#/flow/market', on: at('market') },
     { id: 'runs', label: '執行紀錄', short: '紀錄', icon: 'history', href: '#/flow/runs', on: at('runs', 'run', 'doctor'), badge: () => waiting.value },
@@ -25,7 +25,7 @@ export const STUDIO = {
     { id: 'perms', label: '權限', icon: 'shield-check', href: '#/flow/perms', on: at('perms') },
     { id: 'nodes', label: '自訂節點', icon: 'puzzle', href: '#/flow/nodes', on: at('nodes') },
     { id: 'themes', label: '主題工坊', icon: 'palette', href: '#/themes', on: () => false },
-    { id: 'settings', label: '設定', icon: 'settings', href: '#/flow/settings', on: at('settings', 'quick') }
+    { id: 'settings', label: '設定', icon: 'settings', href: '#/flow/settings', on: at('settings') }
   ],
   bar: ['home', 'list', 'market', 'runs', 'settings'],
   action: { label: '建立自動化', icon: 'plus', run: () => go('#/flow/new') }

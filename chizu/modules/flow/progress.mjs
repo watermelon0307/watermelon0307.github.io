@@ -2,7 +2,7 @@
 import { ended } from './live.mjs';
 import { doingNow } from './timeline.mjs';
 
-export const MOOD = { completed: 'happy', partial: 'happy', failed: 'sad', timed_out: 'sad', approval: 'ask', paused: 'sleep', cancelled: 'idle', rolled_back: 'idle' };
+export const MOOD = { completed: 'happy', partial: 'happy', failed: 'sad', timed_out: 'sad', approval: 'wait', paused: 'sleep', cancelled: 'idle', rolled_back: 'idle' };
 export const nodeAt = (run, key) => run.flow.nodes.find((n) => n.id === key.slice(key.lastIndexOf('.') + 1));
 /** 最外層做好了幾步、總共幾步 → [做好, 全部] */
 export function doneCount(run) { const top = (run.flow?.nodes || []).filter((n) => !n.parent && !n.off); return [top.filter((n) => ['done', 'skipped', 'failed'].includes(run.nodes[n.id]?.status)).length, top.length]; }

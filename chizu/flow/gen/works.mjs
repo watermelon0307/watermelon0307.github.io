@@ -2,8 +2,9 @@
 import { nodeType } from '../registry.mjs';
 import { langOf } from './plan.mjs';
 import { contentOf, joinParts } from './bench.mjs';
+import { SRT, captionPrompt } from './srt.mjs';
 
-const LANG_NAME = { 'zh-TW': '繁體中文', 'zh-CN': '簡體中文', en: '英文', ja: '日文', ko: '韓文', fr: '法文', de: '德文', es: '西班牙文', th: '泰文', vi: '越南文' };
+const LANG_NAME = { both: '繁體中文（原文已經是中文的就翻成英文）', 'zh-TW': '繁體中文', 'zh-CN': '簡體中文', en: '英文', ja: '日文', ko: '韓文', fr: '法文', de: '德文', es: '西班牙文', th: '泰文', vi: '越南文' };
 const TODAY = '{{current_date | date:"M月D日"}}';
 // 這些資料本來就是一份排好的清單，不必再請 AI 整理一次：比較快，也不花錢
 const READY = new Set(['orphans', 'storage', 'subs', 'birthdays', 'slots', 'habits', 'cards', 'overdue', 'focus', 'ledger']);
@@ -12,8 +13,10 @@ const push = (b, title, text) => { b.sections.push({ title, text }); };
 
 // ---------- 檔案：先變成文字 ----------
 // 一句話裡常把同一件事說兩次（「整理…寫成週報」「摘要重點」）：每一種只做一次，有更明確的說法就不另外「整理」
-const PRODUCT = new Set(['report', 'summary', 'translate', 'quiz', 'cards', 'facts', 'dedupe', 'transcribe', 'timeline', 'subtitle', 'bilingual', 'tags', 'related', 'classify', 'palette', 'describe', 'compress']);
-export function tidyWorks(works) {
+const PRODUCT = new Set(['report', 'summary', 'translate', 'quiz', 'cards', 'facts', 'dedupe', 'transcribe', 'timeline', 'subtitle', 'bilingual', 'tags', 'related', 'classify', 'palette', 'describe', 'compress', 'postpone']);
+export function tidyWorks(list) {
+  // 「翻成日文字幕」是一件事：語言歸字幕，不另外翻一份譯文
+  const cap = list.find((w) => ['subtitle', 'bilingual'].includes(w.kind)), works = cap ? list.filter((w) => w.kind !== 'translate').map((w) => (w === cap ? { ...w, text: list.map((x) => (x === cap || x.kind === 'translate' ? x.text : '')).join(' ') } : w)) : list;
   const last = works.filter((w) => w.kind === 'report').at(-1), some = works.some((w) => PRODUCT.has(w.kind)), seen = new Set();
   return works.filter((w) => !((w.kind === 'tidy' || w.kind === 'analyze') && some) && !(w.kind === 'report' && w !== last) && !(w.kind === 'summary' && last && works.length > 1 && w.at < last.at) && !seen.has(w.kind) && seen.add(w.kind));
 }
@@ -65,7 +68,7 @@ export const WORKS = {
     readFile(b); if (!b.lines) return b.note('時間戳記只有影片和錄音才有，這次先沒有放。');
     const id = b.aside('data.transform', { id: 'marks', name: '排成時間戳記', params: { list: `{{${b.lines}.lines}}`, as: 'text', template: '- {{item.time}}　{{item.text}}' } }); push(b, '時間戳記', `{{${id}.text}}`); b.named('時間戳筆記');
   },
-  subtitle(b, w) { subtitles(b, langOf(w.text) || 'zh-TW', false); }, bilingual(b, w) { subtitles(b, /中英/.test(w.text) ? 'en' : langOf(w.text) || 'zh-TW', true); },
+  subtitle(b, w) { subtitles(b, langOf(w.text), false); }, bilingual(b, w) { subtitles(b, /中英/.test(w.text) ? 'both' : langOf(w.text) || 'zh-TW', true); },
   summary(b) {
     const text = input(b), id = b.aside('ai.summarize', { id: 'summary', name: '抓出重點', params: { input: text, length: 'points' } }); if (!id) return; const at = b.sections.findIndex((s) => s.title === '逐字稿');
     b.sections.splice(at < 0 ? b.sections.length : at, 0, { title: '重點', text: `{{${id}.text}}` }); b.named('重點');
@@ -98,9 +101,21 @@ export const WORKS = {
     const list = b.parts[0]?.list; if (!list) return b.note('不知道要從哪裡找重複的，這次先沒有放。');
     const id = b.then('data.dedupe', { id: 'same', name: '找出重複的', params: { list, by: 'title', like: true } }); replace(b, '可能重複的', `{{${id}.removed | list}}`); b.brief = `找到 {{${id}.removed | count}} 個可能重複的`; b.named('重複檢查');
   },
-  palette(b) { const file = b.root.subject?.file; if (!file) return b.note('抓色卡要有圖片，這次先沒有放。'); const id = b.aside('image.process', { id: 'palette', name: '抓出主要顏色', params: { file, op: 'palette' } }); if (id) { push(b, '色卡', `{{${id}.colors | list}}`); b.named('色卡'); } },
+  palette(b) { const file = b.root.subject?.file; if (!file) return b.note('抓色卡要有圖片，這次先沒有放。'); const id = b.aside('image.process', { id: 'palette', name: '抓出主要顏色', params: { file, op: 'palette' } }); const list = id && b.then('data.transform', { id: 'swatches', name: '排成色卡', params: { list: `{{${id}.colors}}`, as: 'text', template: '- {{item.hex}}　{{item.name}}' } }); if (list) { push(b, '色卡', `{{${list}.text}}`); b.named('色卡'); } },
   describe(b) { const file = b.root.subject?.file; if (!file) return; const id = b.aside('image.describe', { id: 'picture', name: '看懂這張圖', params: { file } }); if (id) { push(b, '圖片說明', `{{${id}.text}}`); b.named('圖片說明'); } },
   compress(b, w) { const file = b.root.subject?.file; if (!file) return b.note('壓縮要有檔案，這次先沒有放。'); const to = /webp|png|jpe?g/i.exec(w.text)?.[0]?.toLowerCase().replace('jpg', 'jpeg'); if (b.aside('image.process', { id: 'small', name: to ? `轉成 ${to.toUpperCase()}` : '壓縮圖片', params: { file, op: to ? 'convert' : 'compress', ...(to && { format: to }) } })) b.did = [...(b.did || []), to ? '轉檔' : '壓縮']; },
+  // 改期會動到現有的待辦：一件一件改，執行方式會跟著變成「確認後執行」
+  postpone(b, w) {
+    const p = b.parts.find((x) => ['tasks', 'overdue', 'project'].includes(x.of)); if (!p?.list) return b.note('不知道要移動哪些待辦，這次先沒有放。');
+    const days = /後天/.test(w.word) || /后天/.test(w.word) ? 2 : /明/.test(w.word) ? 1 : 7, to = days === 7 ? '下週' : days === 2 ? '後天' : '明天', loop = b.then('logic.foreach', { id: 'each', name: '每一件都改期', params: { list: p.list, max: 50 } }); if (!loop) return;
+    b.add('task.update', { id: 'move', name: `期限改到${to}`, params: { taskId: '{{item.id}}', due: `{{current_date + ${days}}}` }, after: [], parent: loop, onError: { mode: 'skip' } });
+    if (days === 7) b.note('「下週」會改成執行那天的 7 天後。'); b.did = [...(b.did || []), '待辦']; b.brief = `{{${loop}.count}} 件待辦移到${to}了`; b.named('待辦改期');
+  },
+  // 不靠任何資料、直接請 AI 寫一段東西：「寫一首關於貓的詩」
+  craft(b, w) {
+    const what = w.text.replace(/^(?:請|麻煩)?(?:幫我|幫忙|替我)?(?:寫|想|擬|編|列|生成|產生|設計|規劃|推薦|出|給我)(?:出|成|一下)?/, '').replace(/^[一兩三四五六七八九十幾\d]*[個首篇段則句條份封張題道些]/, '').replace(/^關於/, '').replace(/給我$/, '') || '內容';
+    const id = b.then('ai.generate', { id: 'draft', name: `寫${what}`.slice(0, 20), params: { prompt: w.text.replace(/^(?:請|麻煩)?(?:幫我|幫忙|替我)/, ''), input: b.parts.length ? input(b) : '', format: 'markdown', maxCost: 300 } }); if (!id) return; replace(b, what, `{{${id}.text}}`); b.title = what.slice(0, 16);
+  },
   report(b, w) { write(b, w.word, w.topic || ''); },
   analyze(b, w) { write(b, /統計/.test(w.text) ? '統計' : '分析', ''); },
   tidy(b) { if (!b.sections.length) write(b, '整理', ''); }
@@ -108,9 +123,9 @@ export const WORKS = {
 // 字幕檔：先排成一句一段的時間碼，翻譯時只動文字
 function subtitles(b, to, both) {
   readFile(b); if (!b.lines) return b.note('字幕要有影片或錄音，這次先沒有放。');
-  const id = b.then('data.transform', { id: 'captions', name: '排成字幕', params: { list: `{{${b.lines}.lines}}`, as: 'text', template: b.ctx.srt || '{{index}}\n{{item.time}}\n{{item.text}}\n' } });
-  const t = b.then('ai.generate', { id: 'subtitle', name: both ? '翻成雙語字幕' : `翻成${LANG_NAME[to]}字幕`, params: { prompt: `這是一份字幕。把每一句翻成${LANG_NAME[to]}，${both ? '原文留在上面一行、譯文放在下面一行' : '只留譯文'}。編號和時間碼一個字都不要改，不要加任何說明。`, input: `{{${id}.text}}`, format: 'text', maxCost: 300 } });
-  if (t) { replace(b, both ? '雙語字幕' : '字幕', `{{${t}.text}}`); b.named(both ? '雙語字幕' : '字幕'); b.ext = 'srt'; }
+  const id = b.then('code.js', { id: 'captions', name: '排成字幕格式', params: { input: { lines: `{{${b.lines}.lines}}` }, code: SRT } }); if (!id) return;
+  const name = both ? '雙語字幕' : '字幕'; b.ext = 'srt'; b.named(name); if (!to) return replace(b, name, `{{${id}.text}}`);        // 沒說要翻譯就照原來的語言
+  const t = b.then('ai.generate', { id: 'subtitle', name: both ? '翻成雙語字幕' : `翻成${LANG_NAME[to]}字幕`, params: { prompt: captionPrompt(LANG_NAME[to], both), input: `{{${id}.text}}`, format: 'text', maxCost: 800 } }); if (t) replace(b, name, `{{${t}.text}}`);
 }
 export const dayTitle = (word) => `${word} ${TODAY}`;
 export { joinParts };

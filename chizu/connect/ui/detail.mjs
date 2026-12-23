@@ -16,16 +16,18 @@ import { askDrop } from './drop.mjs';
 import { tryAction } from './try.mjs';
 import { importFrom } from './import.mjs';
 
+const LATER = new Set(['unreachable', 'timeout', 'offline', 'server']);                 // 不是設定錯，是對方現在連不到
 // 改設定：和連接時同一張表單。機密不會顯示出來，要換才重新填
 function Edit({ c, s, base, close }) {
   const [values, setValues] = useState(() => ({ ...c.config })), [more, setMore] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(null), [miss, setMiss] = useState([]);
   const set = (id, v) => { setValues((o) => ({ ...o, [id]: v })); setMiss([]); }, choice = choiceOf(s);
-  const save = async () => {
+  // 先測過才存；對方剛好沒開機時，也可以先存起來
+  const save = async (test) => {
     const lack = missing(s, values, c.secrets); setMiss(lack); if (lack.length) return;
     const { config, secret } = configOf(s, values); setBusy(true); setError(null);
-    try { await updateConnection(c.id, { config, secrets: secret }); const r = await testConnection(c.id); if (r.ok) { toast('改好了，測試也通過', { tone: 'ok' }); close(); } else setError(r.error); } catch (e) { setError(asConnectError(e)); } finally { setBusy(false); }
+    try { await updateConnection(c.id, { config, secrets: secret, test }); toast(test ? '改好了，測試也通過' : '改好了，還沒測試', { tone: test ? 'ok' : undefined }); close(); } catch (e) { setError(asConnectError(e)); } finally { setBusy(false); }
   };
-  return html`<div class="cn-sheet"><div class="cn-form">${choice && html`<${Choice} f=${choice} value=${values[choice.id]} onChange=${(v) => set(choice.id, v)} />`}<${Fields} ...${{ s, values, set, stored: c.secrets || {}, miss, base, more, setMore }} /></div>${error && html`<${Trouble} error=${error} s=${s} base=${base} />`}<div class="cn-acts"><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" busy=${busy} onClick=${save}>儲存並測試</${Btn}></div></div>`;
+  return html`<div class="cn-sheet"><div class="cn-form">${choice && html`<${Choice} f=${choice} value=${values[choice.id]} onChange=${(v) => set(choice.id, v)} />`}<${Fields} ...${{ s, values, set, stored: c.secrets || {}, miss, base, more, setMore }} /></div>${error && html`<${Trouble} error=${error} s=${s} base=${base}>${LATER.has(error.code) && html`<${Btn} onClick=${() => save(false)}>先存起來，之後再測</${Btn}>`}</${Trouble}>`}<div class="cn-acts"><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" busy=${busy} onClick=${() => save(true)}>測試並儲存</${Btn}></div></div>`;
 }
 function Config({ c, s }) {
   const [kept] = useAsync(() => secrets.list(), [secretsSig.value]), tail = (id) => kept?.find((k) => k.name === c.secrets?.[id])?.tail;
@@ -42,7 +44,7 @@ export function Detail({ id, base, back }) {
   const pane = usePane(), c = connection(id), s = c && serviceOf(c.service), [busy, setBusy] = useState(false), [level, setLevel] = useState(''), [fresh, setFresh] = useState(null);
   const [, resumed] = useState(() => { if (back?.resume?.id === id) (back.error ? Promise.reject(back.error) : takeTokens(id, back.tokens, back.resume.allow)).catch((e) => setFresh(asConnectError(e))); return 0; });
   if (!c || !s) return html`<${Page} title="應用連接" back=${() => pane.go(base + '/connect')} class="cn"><${Empty} icon="unplug" title="這個連線已經不在了" text="可能已經中斷，或是在別的裝置建立的。" action=${html`<${Btn} onClick=${() => pane.go(base + '/connect')}>回應用連接</${Btn}>`} /></${Page}>`;
-  const o = s.auth.oauth, folder = val(s.auth.folder, c.config), flows = usesOf(id), wrong = fresh || (c.status?.ok === false ? new ConnectError(c.status.message, { code: c.status.code, steps: c.status.steps || [] }) : null);
+  const o = s.auth.oauth, folder = val(s.auth.folder, c.config), flows = usesOf(id), wrong = fresh || (c.status?.ok === false ? new ConnectError(c.status.message, { code: c.status.code, steps: c.status.steps || [], open: c.status.open }) : null);
   const test = async () => { setFresh(null); const r = await retest(c, setBusy); if (!r.ok) setFresh(r.error); };
   const settle = async (p) => { try { await p; setFresh(null); await test(); } catch (e) { const x = asConnectError(e); if (x.code !== 'stopped') setFresh(x); } };
   // 要在按下的當下開視窗，所以 signIn 前面不能等任何東西

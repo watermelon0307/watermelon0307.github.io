@@ -23,7 +23,7 @@ import { MindStage } from './mind-stage.mjs';
 import { outlineToTree, treeToOutline } from './outline.mjs';
 import { find, count, plain } from './mind-ops.mjs';
 import { buildMap, newMemo, still } from './mind-draw.mjs';
-import { readTheme } from './theme.mjs';
+import { readTheme, needHand } from './theme.mjs';
 import { css } from './color.mjs';
 import { SvgPen, download, fileName, loadIcons } from './pen.mjs';
 import { Tool, Item, Panel, StructurePanel, LookPanel, StylePanel, NotePanel, OutlineBox, MOD, ALT } from './mind-tools.mjs';
@@ -176,6 +176,7 @@ function makeApi(s, ed, save) {
 
 // 不放元件，直接把大綱變成一張 SVG（筆記匯出、列印、縮圖）。el 用來讀目前主題的顏色，預設是整頁
 export async function mindToSvg(value, { el = document.body, title = '', background = true, ...options } = {}) {
-  await loadIcons(); const theme = readTheme(el), s = still(buildMap(read(value), { ...DEFAULTS, ...options }, theme, newMemo()), theme), pen = new SvgPen(); s.draw(pen);
+  await loadIcons(); const theme = readTheme(el), tree = read(value); if (options.look === 'hand') await needHand(theme, treeToOutline(tree));
+  const s = still(buildMap(tree, { ...DEFAULTS, ...options }, theme, newMemo()), theme), pen = new SvgPen(); s.draw(pen);
   return pen.toString({ w: s.w, h: s.h, title, background: background ? css(theme.bg) : '' });
 }

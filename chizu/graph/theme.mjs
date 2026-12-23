@@ -2,6 +2,7 @@
 //   readTheme(元素) → { key, dark, bg, surface, ink, …, tone:{ taro:{ base, soft, ink } }, nodes:[八格節點色], font:{ ui, title, hand, num }, weight:{ title, medium, plain }, stroke（圖示線條粗細）, scale（全站字級）, calm（少一點動畫） }
 //   watchTheme(fn) → 取消監看的函式。fn(true) 代表字型剛載入完，量過的文字寬度要重量
 import { parse, over, palette, isDark, mix, toHex, BRAND } from './color.mjs';
+import { ensureFont } from '../core/fonts.mjs';
 
 const SOFT = { cheese: '#fff1c9', caramel: '#fcefdc', taro: '#f3eff9', matcha: '#edf4e4', strawberry: '#fcebec', sea: '#e8f2f8', cocoa: '#f1ece6' };
 const INK = { cheese: '#72510e', caramel: '#7f4a16', taro: '#5b4a86', matcha: '#466130', strawberry: '#953c47', sea: '#2c5c78', cocoa: '#5d5046' };
@@ -43,6 +44,12 @@ function paperBehind(el, fallback) {
     if (c[3] > 0.98) return layers.reduceRight((under, top) => over(top, under), c);
   }
   return layers.reduceRight((under, top) => over(top, under), fallback);
+}
+
+// 手寫字體平常不下載，選了手寫造型才去拿。給 text 就等到那些字真的能畫（匯出用）
+export async function needHand(theme, text = '') {
+  await ensureFont('hand');
+  if (text) await document.fonts?.load(`16px ${theme.font.hand}`, text).catch(() => null);
 }
 
 export function readTheme(el) {

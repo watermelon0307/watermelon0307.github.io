@@ -2,7 +2,7 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today } from '../../core/time.mjs';
-import { sheet, toast, pickFiles, download, prompt, Btn, Row, List, Area, Check, Clamp, Note, Icon } from '../../core/ui.mjs';
+import { sheet, toast, pickFiles, download, prompt, Btn, Row, List, Area, Check, Clamp, Note } from '../../core/ui.mjs';
 import { parseSkill, skillToText, allSkills } from '../../ai/skills.mjs';
 import { complete } from '../../ai/agent.mjs';
 import { aiReady } from '../../ai/providers.mjs';
@@ -62,4 +62,3 @@ function New({ close, done }) {
     <${List}><${Row} icon="pencil-line" title="從空白開始" sub="有基本的段落，填進去就好" onClick=${() => make({ title: '新的技能', desc: '', body: BLANK }, '自己寫的')} /><${Row} icon="upload" title="匯入檔案" sub="SKILL.md，或整包 zip" onClick=${() => { close(); importFiles(done); }} /><${Row} icon="text" title="貼上內容" onClick=${() => { close(); importText(done); }} /><${Row} icon="link" title="從網址" sub="GitHub 上的檔案頁也可以" onClick=${() => { close(); importUrl(done); }} /></${List}></div>`;
 }
 export const newSkill = (done) => sheet(({ close }) => html`<${New} close=${close} done=${done} />`, { title: '加一個技能', size: 'm' });
-export { Icon };

@@ -1,7 +1,7 @@
 // 心智圖的舞台：排版、動畫、鏡頭、手勢、拖曳換位置、直接在節點上打字。資料的改動一律交給 MindEditor。
 import { Camera, clamp, lerp } from './camera.mjs';
 import { attachGestures, wheelFactor } from './gesture.mjs';
-import { readTheme, watchTheme } from './theme.mjs';
+import { readTheme, watchTheme, needHand } from './theme.mjs';
 import { loadIcons, SvgPen, toPng } from './pen.mjs';
 import { forgetWidths } from './text.mjs';
 import { css, mix } from './color.mjs';
@@ -36,6 +36,7 @@ export class MindStage {
     if (!first && (before.structure !== options.structure || before.spacing !== options.spacing || before.textScale !== options.textScale)) this.auto = true;
     if (before.tones !== options.tones) this.memo.slots.clear();
     this.refresh();
+    if (options.look === 'hand' && before.look !== 'hand') needHand(this.theme).then(() => { if (!this.dead) this.retheme(true); });      // 字體換上來後寬度不同，要重排
   }
   // 正在打的字先當成已經存了來排版，框會跟著字變大
   tree() { const e = this.editing; return e ? update(this.editor.tree, e.id, { text: e.text }) : this.editor.tree; }

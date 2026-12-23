@@ -2,7 +2,7 @@
 //   readWhen(text, ctx) → { trigger, cut:[從, 到], said, ask, notes } 或 null（整句都沒說什麼時候）
 //   ask 是還不確定的地方：{ kind:'time'|'half'|'day'|'before'|'repeat', part, … }，由 questions.mjs 變成選項，不在這裡亂猜。
 import { parseWhen } from '../../nl/index.mjs';
-import { G, R, NUM, NAME, URL, LENGTH, num, minutes, sheet, find, fold } from './words.mjs';
+import { G, R, NUM, NAME, URL, LENGTH, num, minutes, sheet, find, strike, fold } from './words.mjs';
 
 const AFTER = '(?:之?後|以後|的?時候?|就|，|,)';                                       // 事件後面要有這些字才算「什麼時候」，不然只是在說要做的事
 const EVERY = '(?:每次|每當|當|只要|一|如果|若)?(?:我)?';
@@ -33,6 +33,7 @@ const EVENTS = [
   [G`${EVERY}(?:github|repo|儲存庫|專案)?\s*(?:上|裡)?(?:有人|有|收到|出現)?(?:新增|開了?|建立|發了?|推送)?(?:新的?)?\s*(issue|pr|pull request|release|commit|push|star|議題|合併請求|新版本|推送|提交)s?\s*(?:被?建立|合併|更新|發布)?\s*${AFTER}`, (h) => ({ type: 'github', events: [gitEvent(h.m[1])].filter(Boolean) })],
   [G`${EVERY}(?:收到|有)(?:一封)?(?:新的?)?(?:來自)?([^，。\s]{0,16}?)(?:寄來)?的?(?:新的?)?(?:電子)?(?:信件?|郵件|email|e-mail|gmail|mail)\s*(?:進來)?${AFTER}`, (h) => ({ type: 'mail', query: mailQuery(h) })],
   [G`${EVERY}(?:${URL}|[^，。\s]{0,12}?)\s*(?:的)?\s*(?:rss|部落格|網誌|頻道|專欄|電子報|訂閱(?:的網站|來源)?)\s*(?:有|出|更新|發布|發)(?:了|現)?(?:新的?)?(?:文章|內容|東西|消息|影片|集數|一集)?\s*${AFTER}?`, (h) => ({ type: 'rss', url: h.raw(1) || '' })],
+  [G`${EVERY}(?:有|出現|發布|更新)了?新的?(?:文章|貼文|新聞|報導)\s*${AFTER}`, () => ({ type: 'rss', url: '' })],
   [G`(?:待辦|任務|作業|報告|工作|事項)*(?:快要?)?(?:到期|截止|期限)日?的?(?:之?前)\s*的?\s*${LENGTH}(?:前)?(?:的?時候)?`, (h) => ({ type: 'task.due', beforeMinutes: minutes(h.m[1], h.m[2]) })],
   [G`(?:待辦|任務|作業|報告|工作|事項)+(?:快要?)?(?:到期|截止)(?:的)?(?:之?前)\s*(?=提醒|通知|叫|告訴|跟)`, () => ({ type: 'task.due', beforeMinutes: 1440, $ask: { kind: 'before', of: 'task' } })],
   [G`(?:待辦|任務|作業|報告|工作|事項)+(?:快要|要|快)(?:到期|截止)了?\s*${AFTER}`, () => ({ type: 'task.due', beforeMinutes: 1440, $ask: { kind: 'before', of: 'task' } })],
@@ -77,9 +78,17 @@ const REPEAT = [
   `每隔?\\s*${NUM}\\s*天`, `(?:每一?天|每日(?!記|誌)|天天)`, `每個?(?=${PART})`
 ].join('|');
 const PHRASE = G`(?:在|於|到了?)?\s*(${REPEAT})(?:\s*的?\s*(${CLOCKS}|${PART}?${ROUTINE}|${PART}))?\s*(?:左右|整(?![理合個天年週]))?(?:的時候|時(?!間))?`;
+// 「週末不用」「除了週日以外」：從重複的日子裡拿掉幾天
+const OFF = G`[，,]?\s*(?:但是?|不過)?(?:(?:除了|跳過|不含)\s*(?:每?${WEEK}([一二三四五六日天]+)|週末|假日)(?:以外|之外)?(?:都?不(?:要|用|必)?跑?)?|(?:週末|假日|${WEEK}([一二三四五六日天]+))(?:的話)?就?(?:都?不(?:要|用|必)(?:跑|執行|提醒|通知|叫)?我?|不跑|休息|除外))`;
+export function offDays(sh) { const h = find(sh, OFF); if (!h) return []; strike(sh, h.at, h.end); const w = h.m[1] || h.m[2]; return w ? [...w].map((c) => '一二三四五六日'.indexOf(c.replace('天', '日')) + 1) : [6, 7]; }
+export function without(t, off) {
+  if (!off.length || t.type !== 'repeat' || !['day', 'week'].includes(t.every) || t.interval) return t;
+  const days = (t.every === 'week' ? t.days : [1, 2, 3, 4, 5, 6, 7]).filter((d) => !off.includes(d)); return days.length ? { ...t, every: 'week', days } : t;
+}
 const HOURLY = G`(?:(平日|工作日|上班日|上班時間)的?)?(?:\s*(?:從)?(${CLOCK})\s*(?:到|至|~|-)\s*(${CLOCK})(?:之?間|期間)?[，,]?)?\s*每(?:隔|過)?\s*(${NUM})?\s*個?(半)?\s*(分鐘?|小時|鐘頭|刻鐘)(?:整點)?`;
 const ONCE = G`(?:在|於)?\s*((?:今天|今晚|明天|明早|明晚|後天|大後天|(?:下?個?|這個?|本)${WEEK}${WD}|\d{1,2}\s*\/\s*\d{1,2}|(?:\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*(?:\d{1,2}|[一二三四五六七八九十]{1,3})\s*[日號]|${NUM}\s*天後)的?\s*(${CLOCK}))`;
-const ONCE_DAY = G`((?:明天|明早|明晚|今晚|後天|下?個?${WEEK}${WD}|\d{1,2}\s*\/\s*\d{1,2})(?:${PART})?)的?(?=[^，。]{0,3}(?:提醒|通知|叫)我)`;
+const SOON = G`(?:^|[，。,；;\s])(?:在|過|再過?)?\s*((${NUM})\s*(個?半?(?:小時|鐘頭)|分鐘?|刻鐘))\s*(?:之?後|以後)的?\s*[，,]?`;
+const ONCE_DAY = G`((?:${NUM}\s*天後|明天|明早|明晚|今晚|後天|下?個?${WEEK}${WD}|\d{1,2}\s*\/\s*\d{1,2})(?:${PART})?)的?(?=[^，。]{0,3}(?:提醒|通知|叫)我)`;
 const BARE = G`(?:^|[，。,；;\s])(?:在)?(${CLOCK})(?=\s*(?:提醒|通知|叫|幫|自動|整理|備份|把|告訴|跟|寄|傳|產生|生成|執行|跑|就|，|,|$))`;
 
 const hhmm = (h, m = 0) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -154,11 +163,13 @@ function readHourly(sh, ctx) {
 function readOnce(sh, ctx) {
   const h = find(sh, ONCE);
   if (h) { const w = parseWhen(h.m[1], ctx); if (w?.date && w.time) return { trigger: { type: 'once', at: iso(w.date, w.time, ctx) }, cut: [h.at, h.end], said: h.raw(1), ask: null, notes: [] }; }
+  const s = find(sh, SOON); if (s) { const n = minutes(s.m[2], s.m[3].replace(/半/, '')); if (n) return { trigger: { type: 'once', at: later(n + (/半/.test(s.m[3]) ? 30 : 0), ctx) }, cut: [s.m.indices[1][0], s.end], said: s.raw(1) + '後', ask: null, notes: [] }; }
   const d = find(sh, ONCE_DAY);
   if (d) { const w = parseWhen(d.m[1], ctx); if (w?.date) return { trigger: { type: 'once', at: iso(w.date, '09:00', ctx) }, cut: [d.at, d.end], said: d.raw(1), ask: { kind: 'time', part: partOf(d.m[1]), once: true }, notes: [] }; }
   const b = find(sh, BARE); if (!b) return null; const c = readClock(b.m[1], ctx); if (!c) return null;
   return { trigger: { type: 'repeat', every: 'day', time: c.time }, cut: [b.m.indices[1][0], b.m.indices[1][1]], said: b.raw(1), ask: { kind: 'repeat', time: c.time }, notes: [] };
 }
+function later(min, ctx) { const z = /([+-])(\d{2}):?(\d{2})$/.exec(ctx.now), shift = z ? (z[1] === '-' ? -1 : 1) * (Number(z[2]) * 60 + Number(z[3])) : 0, d = new Date(Date.parse(ctx.now) + (min + shift) * 6e4).toISOString(); return iso(d.slice(0, 10), d.slice(11, 16), ctx); }
 const iso = (date, time, ctx) => `${date}T${time}:00${/([+-]\d{2}:?\d{2}|Z)$/.exec(ctx.now)?.[1] || ''}`;
 
 function readEvent(sh, ctx) {

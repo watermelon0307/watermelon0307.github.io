@@ -5,8 +5,8 @@ import { nowISO } from '../../core/time.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { openWarmth } from '../../core/account.mjs';
 import { shortId } from '../../core/id.mjs';
-import { sheet, menu, Icon, Btn, Field, Input, Row, List, Seg, Select, Note, Spinner, Toggle, Search, toast } from '../../core/ui.mjs';
-import { PRESETS, providers, saveProvider, listModels, testProvider, chat, isLocal, AIError } from '../../ai/providers.mjs';
+import { sheet, menu, Icon, Btn, Field, Input, Row, List, Seg, Note, Spinner, Toggle, Search, toast } from '../../core/ui.mjs';
+import { PRESETS, saveProvider, listModels, testProvider, chat, isLocal, AIError } from '../../ai/providers.mjs';
 import { short } from './kit.mjs';
 
 export const presetOf = (p) => PRESETS.find((x) => x.id === p?.preset) || PRESETS[1];

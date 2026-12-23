@@ -72,6 +72,7 @@ export function replaceRange(blocks, i, j, insert) {
   const near = insert.at(-1) || list[Math.min(i, list.length - 1)];
   return { blocks: list, sel: insert.length ? { anchor: endOf(near), focus: endOf(near) } : at(near.id) };
 }
+export { MAX_INDENT };
 export function removeBlocks(blocks, ids) {
   const gone = new Set(ids), first = blocks.findIndex((b) => gone.has(b.id));
   if (first < 0) return { blocks, sel: null };

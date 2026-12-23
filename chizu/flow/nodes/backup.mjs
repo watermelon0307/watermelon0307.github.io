@@ -65,7 +65,7 @@ defineNode({
   outputs: [{ id: 'files', name: '備份了幾個檔案', type: 'number', sample: 12 }, { id: 'bytes', name: '多大（位元組）', type: 'number', sample: 1258291 }, { id: 'skipped', name: '略過幾個', type: 'number', sample: 340 }, { id: 'text', name: '結果說明', type: 'longtext', sample: '備份了 12 個檔案（1.2 MB）到「家裡的 NAS」，340 個沒有變動，略過。' }],
   perm: (p) => (!p?.target || LOCAL[p.target] ? 'backup.run' : ['backup.run', 'backup.upload']), level: 'create',
   summary: (p) => { const c = p.target && !LOCAL[p.target] ? connection(p.target) : null; return joinParts([p.target ? (LOCAL[p.target] || c?.name || '已中斷的連線') : '還沒選備份到哪裡', p.incremental === false ? '每次全部' : '只備份改過的'], '・'); },
-  preview: async (ctx) => { const p = ctx.params, w = placeOf(p), plan = await planBackup(p), last = p.incremental === false ? {} : (await db.kvGet(memory(ctx, w)))?.files || {}, news = plan.files.filter((f) => last[f.path] !== f.hash); return joinParts([`會備份到「${w.name}」：\n${bullets(plan.counts.map((c) => `${c.label} ${c.n} 個`)) || '- 還沒有內容'}`, `這次要處理 ${news.length} 個檔案，約 ${sizeText(news.reduce((n, f) => n + f.size, 0))}。`, plan.hidden && `不包含 ${plan.hidden} 個上鎖或私密的內容。`]); },
+  preview: async (ctx) => { const p = ctx.params, w = placeOf(p), plan = await planBackup(p), last = p.incremental === false ? {} : (await db.kvGet(memory(ctx, w)))?.files || {}, news = plan.files.filter((f) => last[f.path] !== f.hash); return joinParts([`會備份到「${w.name}」：\n${bullets(plan.counts.map((c) => `${c.label} ${c.n} 個`)) || '- 還沒有內容'}`, news.length ? `這次要處理 ${news.length} 個檔案，約 ${sizeText(news.reduce((n, f) => n + f.size, 0))}。` : plan.files.length ? '上次備份之後都沒有改過，這次不用再備份。' : '', plan.hidden && `不包含 ${plan.hidden} 個上鎖或私密的內容。`]); },
   run: async (ctx) => {
     const p = ctx.params, w = placeOf(p, ctx.log), key = memory(ctx, w), old = (await db.kvGet(key))?.files || {}, plan = await planBackup(p), full = p.incremental === false, news = full ? plan.files : plan.files.filter((f) => old[f.path] !== f.hash), now = Object.fromEntries(plan.files.map((f) => [f.path, f.hash])); stopped(ctx.signal);
     const gone = p.prune && w.type === 'files' ? Object.keys(old).filter((x) => !(x in now)) : [], skipped = plan.files.length - news.length, tail = [skipped && `${skipped} 個沒有變動，略過`, plan.hidden && `${plan.hidden} 個上鎖或私密的內容沒有放進去`].filter(Boolean).join('；');
@@ -80,14 +80,15 @@ defineNode({
     const text = `備份了 ${news.length} 個檔案（${sizeText(bytes)}）到${w.type === 'device' ? `下載項目：${name}` : `「${w.name}」`}${gone.length ? `，刪掉 ${gone.length} 個已經不在的` : ''}${tail ? `。${tail}` : ''}。`; ctx.log?.(text); return { files: news.length, bytes, skipped, text, at: nowISO(), name };
   }
 });
-/** 把備份檔（zip 的 Blob 或位元組）放回芝芝。已經有、而且比較新的不會蓋掉，除非 overwrite。回傳 { objects, files } */
+/** 把備份檔（zip 的 Blob 或位元組）放回芝芝：不見的、在垃圾桶的會回來；還在的不動，除非 overwrite。可以復原。回傳 { objects, files } */
 export async function restoreBackup(input, { overwrite = false } = {}) {
   const [{ unzip, toText: decode }, { blobs }] = await Promise.all([import('../../fmt/zip.mjs'), import('../../core/blobs.mjs')]); let got; try { got = unzip(input instanceof Blob ? new Uint8Array(await input.arrayBuffer()) : input); } catch { throw fail('這個檔案打不開，它可能不是芝芝的備份檔，或下載時壞掉了。', 'format'); }
   const list = got instanceof Map ? [...got] : Array.isArray(got) ? got.map((f) => [f.name || f.path, f.data || f.bytes]) : Object.entries(got), objects = []; let index = [];
   for (const [path, data] of list) { if (!/(?:^|\/)資料\/[^/]+\.json$/.test(path)) continue; const j = JSON.parse(decode(data)); if (j.type === 'chizu.backup') objects.push(...j.objects); if (j.type === 'chizu.files') index = j.files; }
   if (!objects.length && !index.length) throw fail('這個檔案裡沒有芝芝的資料。', 'format'); const have = new Set(await blobs.keys()); let files = 0;
   for (const f of index) { const data = list.find(([path]) => path === f.path || path.endsWith('/' + f.path))?.[1]; if (data && !have.has(f.id)) { await blobs.put(new Blob([data], { type: f.mime }), { name: f.name, id: f.id }); files++; } }
-  return { objects: store.importRaw(objects, { overwrite }), files };
+  const lost = objects.filter((o) => !store.peek(o.id)), here = objects.filter((o) => { const now = store.peek(o.id); return now && !o.deletedAt && (overwrite || now.deletedAt); }); let n = store.importRaw(lost, { overwrite: true });
+  store.tx('放回備份', () => { for (const o of here) { const keys = differ(store.peek(o.id), o); if (keys.length) { store.update(o.id, Object.fromEntries(keys.map((k) => [k, o[k]]))); n++; } } }, { source: 'flow' }); return { objects: n, files };
 }
 
 // ---------- 還原點 ----------

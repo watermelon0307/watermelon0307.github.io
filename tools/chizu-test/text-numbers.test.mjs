@@ -51,3 +51,8 @@ test('空的名片每一欄都是空值，不會編資料', () => {
   assert.deepEqual([c.name, c.company, c.title, c.phone, c.email, c.address, c.url], [null, null, null, null, null, null, null]);
   assert.deepEqual(parseCard(null).phones, []);
 });
+
+test('台灣的收據也寫「合計」：有日圓符號或假名才當成日圓', () => {
+  assert.equal(parseReceipt('阿姨自助餐\n雞腿飯 90\n豆漿 20\n合計 110').currency, 'TWD');
+  assert.equal(parseReceipt('食堂\n定食 ¥800\n合計 ¥800').currency, 'JPY');
+});

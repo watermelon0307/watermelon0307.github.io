@@ -25,6 +25,12 @@ test('兩條線靠得很近：點到哪條就選哪條', async () => {
   await click(page, 200, 5); assert.deepEqual((await selection(page)).edges, ['c']);
 });
 
+test('兩個節點貼得很近：線上的字放到節點上面，不會被蓋掉一半，也點得到', async () => {
+  const page = await board(open, { doc: doc([box('a', 0, 0, { w: 160 }), box('b', 176, 0, { w: 160 })], [link('e', 'a', 'b', { label: '先確定日期' })]) });
+  await click(page, 146, 25); assert.deepEqual((await selection(page)).edges, ['e'], '點在字上（底下是 a）選到的是線');           // 線太短時字會放在線的上方
+  await click(page, 50, 66); assert.deepEqual((await selection(page)).ids, ['a']);
+});
+
 test('拖到一半才進到畫面裡的線：路線照真正的位置算，按 Esc 取消後還在原位', async () => {
   // a、b 和中間的線一開始在畫面右邊外面，路線還沒算過；全選往左拖才第一次出現
   const page = await board(open, { doc: doc([box('c', 700, 400), box('a', 1500, 300), box('b', 1850, 500)], [link('e', 'a', 'b', { kind: 'elbow' })]) });

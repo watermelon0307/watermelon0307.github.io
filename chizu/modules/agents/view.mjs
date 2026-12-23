@@ -7,7 +7,7 @@ import { Frame } from './kit.mjs';
 const PAGES = {
   '': () => import('./home.mjs'), persona: () => import('./persona.mjs'), team: () => import('./team.mjs'), log: () => import('./log.mjs'),
   models: () => import('./models.mjs'), mcp: () => import('./mcp.mjs'), skills: () => import('./skills.mjs'), keys: () => import('./keys.mjs'),
-  perms: () => import('./perms.mjs'), nodes: () => import('./custom-node.mjs'), connect: () => import('./connect.mjs')
+  perms: () => import('./perms.mjs'), nodes: () => import('./custom-node.mjs'), node: () => import('./custom-node.mjs'), connect: () => import('./connect.mjs')
 };
 const ready = new Map();
 export default function Agents({ path = [], query, hash }) {

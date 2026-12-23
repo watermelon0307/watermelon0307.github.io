@@ -27,6 +27,9 @@ export async function readOuts(runId) {
   for (const k of keys) got.set(k.slice(head.length), await db.kvGet(k));
   return got;
 }
+export const dropOut = async (runId, keys) => { for (const k of keys) await db.kvDel(`${OUT}${runId}:${k}`); };
+/** 接著跑的時候開了新的一次執行：把前面做完的結果帶過去 */
+export async function copyOuts(from, to, keys) { for (const [k, v] of await readOuts(from)) if (keys(k)) await db.kvSet(`${OUT}${to}:${k}`, v); }
 export async function dropOuts(runId, test = () => true) { const head = `${OUT}${runId}:`; for (const k of await keysWith(head)) if (test(k.slice(head.length))) await db.kvDel(k); }
 
 /** 這次執行改了什麼（撤銷要用）：[{ key, id, label, at, made:{ 物件: 指紋 }, changes }] */

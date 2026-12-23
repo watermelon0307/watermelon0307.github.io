@@ -4,7 +4,7 @@ import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { me } from '../../core/account.mjs';
 import { fmtAgo, nowISO } from '../../core/time.mjs';
-import { Icon, Btn, IconBtn, Chip, Field, Input, Seg, Toggle, Section, Search, Empty, Note, Skeleton, Md, Spinner, sheet, menu, confirm, toast, copyText, cx } from '../../core/ui.mjs';
+import { Icon, Btn, IconBtn, Field, Input, Seg, Toggle, Section, Search, Empty, Note, Skeleton, Md, sheet, confirm, toast, copyText, cx } from '../../core/ui.mjs';
 import { mcp, mcpSig, syncTools, refreshServer, toggleServer, dropServer } from '../../ai/mcp.mjs';
 import { localOnly, isLocal } from '../../ai/providers.mjs';
 import { Frame, fail } from './kit.mjs';
@@ -15,9 +15,12 @@ const iso = (ms) => (ms ? nowISO().replace(/^.*$/, new Date(ms).toISOString()) :
 const RISK = ['ok', 'warn', 'bad'], needInfo = (w, k) => w.PERMS.find((p) => p.k === k) || { k, n: '沒有分類', d: '重新整理工具清單後再試', risk: 2 };
 
 // ---------- 連不上是哪個原因 ----------
-/** 錯誤訊息 → { why 一句話, steps 照著做, relay 可以改走轉送 } */
+/** 錯誤訊息 → { why 一句話, steps 照著做, relay 可以改走轉送, resume 是因為全部停止中 } */
 export function diagnose(e, { url = '', via = 'direct', auth = '' } = {}) {
   const m = String(e?.message || e || ''), local = isLocal({ base: url }), R = (why, ...steps) => ({ why, steps, relay: false });
+  // 緊急停止的訊息裡也有「帳號已切換」幾個字，要先判斷
+  if (/MCP 已停用/.test(m)) return { ...R('MCP 現在全部停止中', '要用的話先恢復；恢復之後，每一類動作的開關還是照你設的。'), resume: true };
+  if (/工具已停用或移除/.test(m)) return R('那邊已經沒有這個工具了', '回到這台服務按「重新整理」，拿最新的工具清單。');
   if (/拒絕存取|HTTP 40[13]|未授權|unauthori[sz]ed|forbidden/i.test(m)) return R(auth ? '服務說授權不對，或已經過期' : '這台服務需要授權', auth ? '到服務的網站重新拿一把，貼上完整內容，不要多空白。' : '選「權杖」或「X-API-Key」，貼上服務給你的那一把。', '確認那一把有開通你要用的功能。');
   if (/HTTP 404/.test(m)) return R('網址對，但那裡沒有 MCP', '看網址最後面是不是少了 /mcp 或 /sse。', '到服務的說明頁複製完整網址。');
   if (/HTTP (400|405|406|415)/.test(m)) return R('對方聽不懂這種連線方式', '它可能是舊版的 SSE 服務：把「連線方式」改成 SSE 再試。', '確認網址是 MCP 專用的，不是一般 API。');
@@ -27,12 +30,11 @@ export function diagnose(e, { url = '', via = 'direct', auth = '' } = {}) {
   if (/JSON-RPC|看不懂|編號|沒有傳回|有效結果/.test(m)) return R('那個網址有回應，但不是 MCP', '確認複製的是 MCP 的網址，不是網站首頁。');
   if (/登入|帳號已/.test(m)) return R('要先登入餘溫帳號', '登入後回到這裡再按一次。');
   if (/https/i.test(m) && /只能|僅接受/.test(m)) return R('網址要用 https', '只有這台電腦上的服務可以用 http://localhost。');
-  if (/停用/.test(m)) return R('MCP 目前是緊急停止的狀態', '按上面的「恢復」再試。');
   if (/無法連線|fetch|network|TypeError|連不到/i.test(m)) return local ? R('連不到這台電腦上的服務', '確認它正在執行，連接埠號碼也對。', `在它的設定裡允許 ${location.origin} 連線（CORS）。`, '手機上的 localhost 是手機自己，要改填電腦的位址。') : { ...R(via === 'direct' ? '對方沒有允許網頁直接連線，或網址打錯了' : '轉送也連不到，網址可能打錯了', '在瀏覽器打開那個網址，看有沒有回應。', via === 'direct' ? '改用「經由餘溫轉送」：由餘溫的伺服器代替瀏覽器連過去，內容和授權會經過它。' : '確認那台服務是公開的，不是只能在公司或家裡連。'), relay: via === 'direct' };
   return R(m || '沒有連上', '再試一次；還是不行的話，把這段訊息給服務的提供者看。');
 }
-export function Broken({ d, onRelay }) {
-  return html`<div class="ag-trouble" role="alert"><p><${Icon} n="circle-alert" />${d.why}</p><ul>${d.steps.map((s) => html`<li key=${s}>${s}</li>`)}</ul>${d.relay && onRelay && html`<${Btn} size="s" onClick=${onRelay}>改用餘溫轉送再試</${Btn}>`}</div>`;
+export function Broken({ d, onRelay, onResume }) {
+  return html`<div class="ag-trouble" role="alert"><p><${Icon} n="circle-alert" />${d.why}</p><ul>${d.steps.map((s) => html`<li key=${s}>${s}</li>`)}</ul>${d.relay && onRelay && html`<${Btn} size="s" onClick=${onRelay}>改用餘溫轉送再試</${Btn}>`}${d.resume && onResume && html`<${Btn} size="s" onClick=${() => { window.WMCP.stop(false); syncTools(); onResume(); }}>恢復並再試一次</${Btn}>`}</div>`;
 }
 
 // ---------- 加一台、改授權 ----------
@@ -54,7 +56,7 @@ function Form({ s, close, onDone }) {
     <${Field} label="授權"><${Seg} label="授權方式" value=${v.authType} options=${AUTHS} onChange=${(authType) => put({ authType })} />${v.authType !== 'none' && html`<div class="ag-under"><${Input} type="password" value=${v.auth} onInput=${(auth) => put({ auth })} autocomplete="new-password" placeholder=${s?.auth ? '已經存好，要換才填' : '貼上服務給你的那一把'} /></div>`}</${Field}>
     <button type="button" class="ag-more" aria-expanded=${more} onClick=${() => setMore(!more)}><${Icon} n=${more ? 'caret-down' : 'caret-right'} />怎麼連</button>
     ${more && html`<div class="ag-form-m"><${Field} label="路線" hint=${v.via === 'relay' ? '餘溫的伺服器代替瀏覽器連過去，內容和授權會經過它' : '從這個瀏覽器直接連，不經過別人'}><${Seg} label="路線" value=${v.via} options=${[{ v: 'direct', label: '直接連' }, { v: 'relay', label: '經由餘溫轉送' }]} onChange=${(via) => put({ via })} /></${Field}><${Field} label="連線方式"><${Seg} label="連線方式" value=${v.transport} options=${[{ v: 'http', label: '一般' }, { v: 'sse', label: '舊版 SSE' }]} onChange=${(transport) => put({ transport })} /></${Field}></div>`}
-    ${bad ? html`<${Broken} d=${bad} onRelay=${local ? null : () => go({ via: 'relay' })} />` : !s && html`<p class="cz-dim">連上後先看有哪些工具。每一類動作都要你另外開放，付款、下單、發訊息每次都會問你。</p>`}
+    ${bad ? html`<${Broken} d=${bad} onRelay=${local ? null : () => go({ via: 'relay' })} onResume=${() => go()} />` : !s && html`<p class="cz-dim">連上後先看有哪些工具。每一類動作都要你另外開放，付款、下單、發訊息每次都會問你。</p>`}
     <footer class="ag-foot"><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" busy=${busy} onClick=${() => go()}>${s ? '重新連線' : '連上'}</${Btn}></footer></div>`;
 }
 export const editServer = (s, onDone) => sheet(({ close }) => html`<${Form} s=${s} close=${close} onDone=${onDone} />`, { title: s ? `「${nameOf(s)}」的連線` : '加一台 MCP 服務', size: 'm' });
@@ -99,7 +101,7 @@ function Server({ s, w, base, again }) {
   const open = (x) => sheet(({ close }) => html`<${Try} w=${w} s=${s} t=${x} again=${again} close=${close} />`, { title: x.title || x.name, sub: x.title ? x.name : nameOf(s), size: 'm' });
   return html`<${Frame} base=${base} up=${base + '/mcp'} title=${nameOf(s)} class="ag-mcp" actions=${pane.size === 'narrow' ? html`<${IconBtn} n="refresh-cw" label="重新整理工具清單" disabled=${busy} onClick=${() => refresh()} />` : html`<${Btn} icon="refresh-cw" busy=${busy} onClick=${() => refresh()}>重新整理</${Btn}>`} more=${() => [{ label: '改網址與授權', icon: 'pencil', run: () => editServer(s) }, { label: s.on === false ? '打開' : '關閉', icon: 'power', run: () => toggleServer(s.id, s.on === false).catch(fail) }, '-', { label: '移除', icon: 'trash', danger: true, run: remove }]}>
     <div class="ag-stack"><div class="ag-gap"><p class="ag-srv-f"><span class=${'ag-dot t-' + tone}>${text}</span><span>${s.url.replace(/([?&](?:key|token|ak|api_key)=)[^&]+/gi, '$1••••')}</span><span>${s.via === 'relay' ? '經由餘溫轉送' : '直接連'}</span>${s.at && html`<span>${fmtAgo(iso(s.at))}加入</span>`}</p>
-      ${bad ? html`<${Broken} d=${bad} onRelay=${() => refresh({ via: 'relay' })} />` : s.locked ? html`<${Note} tone="warn" icon="lock" action=${html`<${Btn} size="s" onClick=${() => editServer({ ...s, auth: '' })}>重新填</${Btn}>`}>授權只放在原本那台裝置，這裡要重新填一次。</${Note}>` : s.err && html`<${Broken} d=${diagnose(s.err, s)} onRelay=${() => refresh({ via: 'relay' })} />`}
+      ${bad ? html`<${Broken} d=${bad} onRelay=${() => refresh({ via: 'relay' })} onResume=${() => refresh()} />` : w.stopped() ? html`<${Broken} d=${diagnose('MCP 已停用')} onResume=${() => refresh()} />` : s.locked ? html`<${Note} tone="warn" icon="lock" action=${html`<${Btn} size="s" onClick=${() => editServer({ ...s, auth: '' })}>重新填</${Btn}>`}>授權只放在原本那台裝置，這裡要重新填一次。</${Note}>` : s.err && html`<${Broken} d=${diagnose(s.err, s)} onRelay=${() => refresh({ via: 'relay' })} />`}
       ${(s.tools?.length || 0) > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="找工具" />`}
       ${list.length ? html`<ul class="ag-tools">${list.map((x) => { const n = needInfo(w, x.need), on = p[x.need]; return html`<li key=${x.name}><button type="button" onClick=${() => open(x)}><span><b>${x.title || x.name}</b><small>${x.desc || x.name}</small></span><em class=${'t-' + (on ? RISK[n.risk] : 'gray')}>${on ? n.n : html`<${Icon} n="lock" />${n.n}`}</em><${Icon} n="caret-right" class="ag-go" /></button></li>`; })}</ul>` : html`<p class="ag-quiet">${q ? '沒有這個工具。' : s.tools ? '這台服務沒有提供工具。' : '還沒讀過工具清單，按「重新整理」。'}</p>`}</div>
       <${Calls} w=${w} sid=${s.id} again=${again} /></div></${Frame}>`;
@@ -116,4 +118,3 @@ export default function Mcp({ route, base = '#/agents' }) {
         <${Section} title="服務" note=${[M.servers.length && `${M.servers.length} 台`, me.value.signedIn ? '和餘溫的萬物互聯共用' : '還沒登入，只存在這台裝置'].filter(Boolean).join('，')}>${M.servers.length ? html`<${Servers} list=${M.servers} base=${base} />` : html`<${Empty} small icon="blocks" title="還沒加服務" text="加一台 MCP 服務，芝芝和自動化就能用它的工具，例如查地圖、管理專案、讀公司文件。" action=${html`<${Btn} icon="plus" onClick=${add}>加服務</${Btn}>`} />`}</${Section}>
         <${Calls} w=${w} again=${again} /></div><${Shared} w=${w} again=${again} /></div>`}</${Frame}>`;
 }
-export { Chip, menu, Spinner };

@@ -12,8 +12,8 @@ import { USES, WHENS, rules, routeFor } from '../../ai/route.mjs';
 import { UNITS, SPANS, usedIn, byDay } from '../../ai/limits.mjs';
 import { embedder, embedSig, vectorCount, clearVectors } from '../../ai/embed.mjs';
 import { personaList } from '../../ai/personas.mjs';
-import { Frame, Lazy, short, num, fail } from './kit.mjs';
-import { presetOf, hostName, EFFORTS, testAll, saveTest, pickModel, setModel, addProvider, editProvider, Trouble, signIn } from './model-edit.mjs';
+import { Frame, Lazy, short, num } from './kit.mjs';
+import { hostName, EFFORTS, testAll, saveTest, pickModel, setModel, addProvider, editProvider, Trouble, signIn } from './model-edit.mjs';
 
 const OFFICIAL = { id: 'warmth', preset: 'warmth', type: 'warmth', name: '官方芝芝 AI', model: 'warmth-basic', vision: true, tools: true };
 // 官方的一定排第一個，就算設定檔裡沒有它
@@ -31,8 +31,10 @@ function stateOf(p) {
 function Where() {
   const on = localOnly(), { provider: p } = routeFor({ use: 'chat' }), local = connections().filter((x) => isLocal(x) && x.model);
   const say = !p ? (on ? '還沒有接本機模型，芝芝改用離線規則' : '現在沒有接模型，芝芝用離線規則') : isLocal(p) ? `對話留在你的裝置，由「${p.name}」回答` : `對話內容會送到「${p.name}」`;
+  // 預設的那個暫時不能用時，內容其實送到別的地方，要說清楚
+  const def = connections().find((x) => x.id === settings.get('ai.default', 'warmth')), swap = p && def && def.id !== p.id && !usable(def) ? `預設的「${def.name}」${def.type === 'warmth' && !on ? '要先登入餘溫才能用' : '現在不能用'}，先由它代替。` : '';
   const sub = on ? `停用中：雲端模型、外面的 MCP 服務、需要連網的語音。${local.length ? '' : '接上本機模型就能照常聊天；'}新增、查詢、提醒、搜尋都不受影響，同步與備份照你自己的設定。` : '打開純本機模式後，AI 只用這台電腦或家裡網路的模型，內容不會送到外面。';
-  return html`<section class=${cx('ag-where', on && 'is-on')}><${Icon} n=${on || (p && isLocal(p)) ? 'hard-drive' : p ? 'cloud' : 'cloud-off'} /><div><b>${say}</b><p>${sub}</p></div><label><span>純本機模式</span><${Toggle} on=${on} label="純本機模式" onChange=${(v) => settings.set('ai.localOnly', v)} /></label></section>`;
+  return html`<section class=${cx('ag-where', on && 'is-on')}><${Icon} n=${on || (p && isLocal(p)) ? 'hard-drive' : p ? 'cloud' : 'cloud-off'} /><div><b>${say}</b><p>${swap}${sub}</p></div><label><span>純本機模式</span><${Toggle} on=${on} label="純本機模式" onChange=${(v) => settings.set('ai.localOnly', v)} /></label></section>`;
 }
 
 // ---------- 規格卡 ----------
@@ -111,4 +113,3 @@ function Usage() {
 export default function Models({ base = '#/agents' }) {
   return html`<${Frame} base=${base} title="模型" wide actions=${html`<${Btn} kind="primary" icon="plus" onClick=${(e) => addProvider(e.currentTarget)}>接上模型</${Btn}>`}><div class="ag-stack ag-models"><${Where} /><${Compare} /><${Uses} /><${Rules} /><${Usage} /></div></${Frame}>`;
 }
-export { fail, presetOf };

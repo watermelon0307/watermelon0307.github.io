@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withLab } from './flow-nodes-kit.mjs';
 
-const doc = readFileSync(new URL('../../chizu/flow/FLOW.md', import.meta.url), 'utf8'), icons = new Set(Object.values(JSON.parse(readFileSync(new URL('../../chizu/icons/names.json', import.meta.url), 'utf8'))).flat());
+const doc = readFileSync(new URL('../../chizu/flow/FLOW.md', import.meta.url), 'utf8'), icons = new Set([...readFileSync(new URL('../../chizu/icons/sprite.svg', import.meta.url), 'utf8').matchAll(/<symbol id="([^"]+)"/g)].map((m) => m[1]));
 const flat = (s = '') => { let t = s; for (let i = 0; i < 4; i++) t = t.replace(/\[[^\[\]]*\]/g, ''); return t; };
 const part = (from, to) => doc.slice(doc.indexOf(from), doc.indexOf(to));
 // 只檢查這個資料夾裡的節點；第三方服務的（service.*）由 connect 自己的測試負責。
 // `型別`{欄位, …}→輸出, …　欄位裡的 key:'a'|'b' 只取名稱
 const names = (s = '') => flat(s).replace(/'[^']*'/g, '').split(',').map((x) => x.replace(/[:|].*$/s, '').trim()).filter((x) => /^[a-zA-Z]\w*$/.test(x));
-const entries = (text) => [...text.matchAll(/`([a-z]+(?:\.[a-z_]+)?)`(?:\{([^}]*(?:\{[^}]*\}[^}]*)*)\})?(?:（[^）]*）)*(?:→([^·|　\n（]*))?/g)].map(([, type, fields, outputs]) => ({ type, fields: names(flat(fields)), outputs: names(outputs) }));
+const entries = (text) => [...text.matchAll(/`([a-z]+(?:\.[a-z_]+)?)`(?:\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\})?(?:（[^）]*）)*(?:→([^·|　\n（]*))?/g)].map(([, type, fields, outputs]) => ({ type, fields: names(flat(fields)), outputs: names(outputs) }));
 
 test('表上的 24 種觸發器與全部節點都在，欄位與輸出的名字一樣', () => withLab(async (page) => {
   const have = await page.evaluate(() => { const outs = (d) => (typeof d.outputs === 'function' ? d.outputs({}) : d.outputs).map((o) => o.id); return { triggers: Object.fromEntries(T.triggerList().map((d) => [d.type, d.fields.map((f) => f.id)])), nodes: Object.fromEntries(T.nodeList({ withTools: false }).map((d) => [d.type, { fields: d.fields.map((f) => f.id), outputs: outs(d) }])) }; });

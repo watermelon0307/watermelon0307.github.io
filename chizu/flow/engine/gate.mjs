@@ -85,8 +85,10 @@ async function foresee(run, box, node) {
   text ||= String(def.summary?.(node.params, { flow: run.flow }) || def.desc || '');
   return { id: node.id, name: node.name, icon: def.icon, level: def.level, text: text.slice(0, 1500), known, again: !known && BIG.has(def.level) };
 }
+// 照順序列出全部步驟，迴圈裡面的接在迴圈後面
+const inOrder = (flow, parent = null) => order(flow, parent).flatMap((id) => { const n = flow.nodes.find((x) => x.id === id); return [n, ...(nodeType(n.type)?.container ? inOrder(flow, id) : [])]; });
 async function askBatch(run, box) {
-  const nodes = order(run.flow).map((n) => (typeof n === 'string' ? run.flow.nodes.find((x) => x.id === n) : n)).filter((n) => { const def = n && nodeType(n.type); return def && !n.off && !def.container && changesThings(def, n.params) && (n.id === box.node.id || !isSettled(run, n.id)); });
+  const nodes = inOrder(run.flow).filter((n) => { const def = n && nodeType(n.type); return def && !n.off && !def.container && changesThings(def, n.params) && (n.id === box.node.id || !isSettled(run, n.id)); });
   const items = await Promise.all(nodes.map((n) => foresee(run, box, n)));
   const show = items.map((x, i) => `**${i + 1}. ${x.name}**${x.again ? '（內容要等前面做完才知道，輪到時會再給你看一次）' : ''}\n\n${x.text}`).join('\n\n');
   const r = await run.ask(box, { title: items.length > 1 ? `接下來會做 ${items.length} 件事，可以嗎` : `要「${box.node.name}」了，可以嗎`, show, kind: 'batch', items: items.map(({ text, ...x }) => x), allowEdit: false, value: null }, 'batch');

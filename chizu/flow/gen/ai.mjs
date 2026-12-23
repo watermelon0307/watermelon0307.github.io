@@ -75,16 +75,16 @@ async function talk(complete, opt, signal) {
 const why = (e) => (e?.code === 'none' ? '' : e?.name === 'AbortError' ? '模型等太久沒有回覆，先用規則排好。' : `模型這次沒有幫上忙（${String(e?.message || e).slice(0, 60)}），先用規則排好。`);
 const readJSON = (r) => { if (r && typeof r === 'object') return r; try { return brain?.parseJSON ? brain.parseJSON(r) : JSON.parse(r); } catch { return null; } };
 /** 模型一邊寫，節點一邊長出來：每多讀到一個完整的節點就通知一次 */
-function growing({ rules, onStep }) {
+function growing({ text, rules, onStep }) {
   let shown = 0; return (full) => {
-    const part = readJSON(full), list = (Array.isArray(part?.nodes) ? part.nodes : []).filter((n) => n?.id && nodeType(n.type)), ready = list.slice(0, Math.max(0, list.length - 1)); if (ready.length <= shown) return; shown = ready.length;
+    const part = readJSON(full), list = (Array.isArray(part?.nodes) ? part.nodes : []).filter((n) => n?.id && nodeType(n.type) && wanted(n.type, text, rules.flow)), ready = list.slice(0, Math.max(0, list.length - 1)); if (ready.length <= shown) return; shown = ready.length;
     try { onStep(layout(normalize({ ...rules.flow, title: part.title || rules.flow.title, nodes: ready.map((n) => ({ id: n.id, type: n.type, name: n.name, params: n.params || {}, dependsOn: [].concat(n.dependsOn || []).filter((d) => d !== 'trigger'), parent: n.parent || null })) }))); } catch { /* 寫到一半，等下一段 */ }
   };
 }
 export async function draftByModel({ text, answers, rules, ctx, onStep, signal, complete }) {
   await loadBrain(); const run = complete || brain?.complete; if (!run) return { note: '' };
   try {
-    const got = readJSON(await talk(run, { system: SYSTEM, prompt: ask({ text, answers, rules, ctx }), ...(onStep && { onText: growing({ rules, onStep }) }) }, signal)), r = repair(got, { text, ctx, rules });
+    const got = readJSON(await talk(run, { system: SYSTEM, prompt: ask({ text, answers, rules, ctx }), ...(onStep && { onText: growing({ text, rules, onStep }) }) }, signal)), r = repair(got, { text, ctx, rules });
     if (!r.flow) return { note: `模型排的流程不能用（${r.bad}），改用規則排的。` }; onStep?.(r.flow); return { flow: r.flow, notes: [...new Set([...rules.notes, ...r.notes])] };
   } catch (e) { if (signal?.aborted) throw e; return { note: why(e) }; }
 }

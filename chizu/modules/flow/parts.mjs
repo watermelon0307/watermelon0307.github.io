@@ -97,12 +97,21 @@ export async function turn(flow, on, pane) {
   } catch (e) { oops(e); return false; }
 }
 // mode：live 真的做；draft 預覽，不動到任何資料。open：開始後打開執行面板
-export async function launch(flow, pane, { mode = 'live', open = true, data } = {}) {
+// 紀錄裡的觸發內容太長會截短。拿截短的重跑，等於把殘缺的內容寫進筆記，所以先找完整的那一份
+const isCut = (v) => /…（共 [\d,]+ 字）|…還有 \d+ 筆|（內容太大，沒有存進紀錄）|•••/.test(JSON.stringify(v ?? null));
+async function sameData(run) {
+  const { type, data } = run.trigger || {}; if (!type || /^(manual|schedule|once|cron|interval)/.test(type)) return undefined;   // 按下去的、到點的：用現在的時間
+  const kept = await import('../../flow/engine/keep.mjs').then((m) => m.readOuts(run.id)).then((l) => l.get('$trigger')?.out).catch(() => null);
+  if (!kept && isCut(data)) throw new Error('那次觸發的內容太長，紀錄裡只留了一部分，不能照原樣重跑。請回到原本的地方再觸發一次。');
+  return kept || data || undefined;
+}
+/** like：照這一次的觸發內容再跑一遍 */
+export async function launch(flow, pane, { mode = 'live', open = true, data, like } = {}) {
   try {
     await start();
     if (firstError(flow, pane)) return null;
     if (mode === 'live' && !(await askPerms(flow, '允許並執行'))) return null;
-    const r = await runFlow(flow.id, { mode, source: 'manual', data });
+    const r = await runFlow(flow.id, { mode, source: 'manual', data: like ? await sameData(like) : data });
     if (open) pane.go('#/flow/run/' + r.id);
     return r;
   } catch (e) { oops(e); return null; }

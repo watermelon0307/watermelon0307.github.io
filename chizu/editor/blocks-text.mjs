@@ -12,11 +12,12 @@ export const TONE_LIST = [
 export const toneOf = (id) => TONE_LIST.find((t) => t.id === id) || TONE_LIST[0];
 
 const HEADS = ['大標題', '中標題', '小標題', '標題 4', '標題 5', '標題 6'];
+const HEAD_ICONS = ['heading-1', 'heading-2', 'heading-3', 'heading-4', 'heading-5', 'heading-6'];      // 圖示要寫出完整名稱，建圖示的工具才找得到
 
 defineBlock({ type: 'paragraph', name: '文字', group: 'text', icon: 'type', keywords: '段落 內文 text paragraph wenzi', text: true });
 defineBlock({
   type: 'heading', name: '標題', group: 'text', icon: 'heading', keywords: 'heading title biaoti', text: true, make: () => ({ level: 2 }),
-  variants: HEADS.map((name, i) => ({ id: 'h' + (i + 1), name, icon: 'heading-' + (i + 1), keywords: `h${i + 1} 標題${i + 1} ${'#'.repeat(i + 1)}`, fields: { level: i + 1 } })),
+  variants: HEADS.map((name, i) => ({ id: 'h' + (i + 1), name, icon: HEAD_ICONS[i], keywords: `h${i + 1} 標題${i + 1} ${'#'.repeat(i + 1)}`, fields: { level: i + 1 } })),
   menu: (b, api) => [{ label: b.folded ? '展開底下的內容' : '收起底下的內容', icon: b.folded ? 'chevrons-up-down' : 'chevrons-down-up', run: () => api.toggleFold(b.id) }]
 });
 defineBlock({ type: 'quote', name: '引用', group: 'text', icon: 'text-quote', keywords: 'quote yinyong > 引言', text: true });

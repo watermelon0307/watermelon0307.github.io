@@ -19,7 +19,7 @@ export function bindInput(s) {
     on('compositionstart', onComposeStart), on('compositionend', onComposeEnd),
     listen(window, 'pagehide', () => s.composing && syncFromDom(s, s.composing.id)),              // 組字到一半關掉頁面：先把畫面上的留下來
     listen(s.root, 'focus', () => { s.focused.value = true; if (s.current) s.rows.get(s.current)?.classList.add('is-cur'); s.root.classList.add('is-on'); }),
-    listen(s.root, 'blur', () => { s.focused.value = false; s.root.classList.remove('is-on'); s.leaveHost(); s.history.close(); s.opts.onBlur?.(); })
+    listen(s.root, 'blur', (e) => { if (s.composing) onComposeEnd(s, { data: '', timeStamp: e.timeStamp }); s.focused.value = false; s.root.classList.remove('is-on'); s.leaveHost(); s.history.close(); s.opts.onBlur?.(); })
   ];
   return () => stops.forEach((f) => f());
 }
@@ -39,12 +39,15 @@ function onBeforeInput(s, e) {
     return typeText(s, text, rangeOf(s, e, type));
   }
   e.preventDefault();
+  if (type === 'insertParagraph' && s.popup.peek()?.i >= 0 && s.opts.popupKey?.({ key: 'Enter' })) return undefined;          // 手機鍵盤的 Enter 只送這個，不送按鍵
   if (type === 'insertParagraph') return s.opts.single ? s.opts.onEnter?.() ?? (s.opts.singleLine ? null : typeText(s, '\n')) : enter(s);
   if (type === 'insertLineBreak') return s.opts.singleLine ? null : lineBreak(s);
   if (type.startsWith('delete')) return erase(s, e, type);
   if (type === 'historyUndo') return s.undo();
   if (type === 'historyRedo') return s.redo();
   if (FORMAT[type]) return toggleMark(s, FORMAT[type]);
+  const text = type.startsWith('insert') && (e.data ?? e.dataTransfer?.getData('text/plain'));          // 聽寫、鍵盤的剪貼簿建議
+  return text ? typeText(s, text) : undefined;
 }
 const FORMAT = { formatBold: 'bold', formatItalic: 'italic', formatUnderline: 'underline', formatStrikeThrough: 'strike', formatSuperscript: 'sup', formatSubscript: 'sub' };
 
@@ -115,7 +118,7 @@ function onComposeEnd(s, e) {
   setTimeout(() => {
     if (s.composing || !s.rows.has(was.id)) return;
     s.settle(was.id);
-    if (s.waiting) { const next = s.waiting; s.waiting = null; s.load(next); }
+    if (s.late) { s.late = false; s.draw(); if (s.hasFocus() && s.sel) s.place(s.sel); }
     if (changed) { s.reveal(); afterTyping(s, e.data || ''); }
   }, 0);
 }
@@ -164,7 +167,7 @@ function join(s, r) {
   if (r.pick) s.apply(r.blocks, { pick: r.pick, label: '刪除' }); else s.apply(r.blocks, { sel: r.sel, label: '接成一段' });
 }
 export function removePicked(s, label = '刪除') {
-  const ids = s.picked.peek();
+  const picked = s.picked.peek(), ids = picked && s.withHidden(picked).map((b) => b.id);
   if (!ids || s.refuseLocked(ids)) return;
   const r = M.removeBlocks(s.doc, ids);
   s.apply(r.blocks, isTextType(r.blocks.find((b) => b.id === r.sel.focus.id)?.type) ? { sel: r.sel, label } : { pick: r.sel.focus.id, label });

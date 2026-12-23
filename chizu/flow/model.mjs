@@ -203,7 +203,9 @@ export const needsLayout = (flow) => flow.trigger.x == null || flow.nodes.some((
 
 // ---------- 權限與檢查 ----------
 export const permOf = (n) => { const d = nodeType(n.type), p = typeof d?.perm === 'function' ? d.perm(n.params || {}) : d?.perm; return p ? [].concat(p) : []; };
-export const neededPermissions = (flow) => [...new Set(flow.nodes.filter((n) => !n.off).flatMap(permOf))].sort();
+// 出錯時的備援、觸發方式（收信、聽口令、看位置…）也要允許過才能用
+const triggerPerms = (t) => { const p = triggerType(t?.type)?.perm; return [].concat((typeof p === 'function' ? p(t) : p) || []); };
+export const neededPermissions = (flow) => [...new Set([...flow.nodes.filter((n) => !n.off).flatMap((n) => [...permOf(n), ...(n.onError?.fallback?.type ? permOf(n.onError.fallback) : [])]), ...triggerPerms(flow.trigger)])].sort();
 export const isEmpty = (v) => v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && (v.rules ? !v.rules.length : !Object.keys(v).length));
 const refs = (v, out = new Set()) => { if (typeof v === 'string') for (const m of v.matchAll(REF)) { const s = m[1].replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, ''); for (const r of s.matchAll(/(^|[^\w.])([a-z][a-z0-9_]*)(\.[\w.[\]]+)?(?!\s*[\w(])/g)) out.add(r[2] + (r[3] || '')); } else if (v && typeof v === 'object') for (const x of Object.values(v)) refs(x, out); return out; };
 export const refsOf = (value) => [...refs(value)];

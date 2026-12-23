@@ -21,6 +21,8 @@ export function find(sh, re, from = 0) {
 }
 export function findAll(sh, re) { re.lastIndex = 0; const list = [...sh.s.matchAll(re)]; re.lastIndex = 0; return list.map((m) => hit(sh, m)); }
 const hit = (sh, m) => ({ at: m.index, end: m.index + m[0].length, m, raw: (n = 0) => { const span = m.indices?.[n]; return span ? sh.raw.slice(...span).trim() : ''; } });
+/** 還沒被劃掉的字，照原文（折過的字可能變成簡體，不能拿給人看） */
+export const leftover = (sh) => [...sh.s].length === sh.s.length ? [...sh.s].map((c, i) => (c === ' ' ? ' ' : sh.raw[i])).join('') : sh.s;
 /** 找到就順便劃掉。 */
 export function take(sh, re) { const h = find(sh, re); if (h) strike(sh, h.at, h.end); return h; }
 export function takeAll(sh, re) { const list = findAll(sh, re); for (const h of list) strike(sh, h.at, h.end); return list; }

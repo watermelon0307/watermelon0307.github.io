@@ -3,7 +3,7 @@ import { html, useState, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Page, Btn, Icon, Note, Empty, ObjRow, Skeleton, confirm, download, toast, cx } from '../../core/ui.mjs';
-import { live, getRun, dropRuns, exportRuns, cancelRun, pauseRun, resumeRun, rollback, runFlow, stateInfo, runsSig } from '../../flow/index.mjs';
+import { live, getRun, dropRuns, exportRuns, cancelRun, pauseRun, resumeRun, rollback, canRollback, runFlow, stateInfo, runsSig } from '../../flow/index.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { phone } from '../../shell/state.mjs';
@@ -29,22 +29,28 @@ function Now({ run }) {
 }
 
 // ---------- 控制 ----------
+// 有東西能撤銷才放按鈕
+function useUndo(run) {
+  const marked = Object.values(run.nodes).some((s) => s.undoId && !s.undone), [more, set] = useState(false), over = ended(run) && run.mode === 'live';
+  useEffect(() => { set(false); if (over) canRollback(run.id).then(set, () => {}); }, [run.id, over]);
+  return over && (marked || more);
+}
 function Controls({ run, size, pane }) {
-  const flow = store.get(run.flowId), again = async (mode) => { if (!flow) return toast('原本的流程已經刪掉了，沒辦法再執行。', { tone: 'warn' }); await launch(flow, pane, { mode, data: run.trigger?.data }); }, undo = Object.values(run.nodes).some((s) => s.undoId);
+  const flow = store.get(run.flowId), again = async (mode) => { if (!flow) return toast('原本的流程已經刪掉了，沒辦法再執行。', { tone: 'warn' }); await launch(flow, pane, { mode, like: run }); }, undo = useUndo(run);
   if (!ended(run)) return html`${run.status === 'paused' ? html`<${Btn} size=${size} kind="primary" icon="play" onClick=${() => resumeRun(run.id)}>繼續</${Btn}>` : run.status !== 'approval' && html`<${Btn} size=${size} icon="pause" onClick=${() => { if (pauseRun(run.id) === false) toast('這一步停不下來，做完會再看一次。', { tone: 'warn' }); }}>暫停</${Btn}>`}<${Btn} size=${size} icon="square" onClick=${() => cancelRun(run.id)}>停止</${Btn}>`;
   if (run.status === 'failed' || run.status === 'timed_out') return html`<${Btn} size=${size} kind="primary" onClick=${() => pane.go('#/flow/doctor/' + run.id)}>看原因和修法</${Btn}><${Btn} size=${size} icon="rotate-cw" onClick=${() => again(run.mode)}>重新執行</${Btn}>`;
   return html`${run.mode === 'draft' ? html`<${Btn} size=${size} kind="primary" icon="play" disabled=${!flow} onClick=${() => again('live')}>真的執行</${Btn}>` : html`<${Btn} size=${size} icon="rotate-cw" disabled=${!flow} onClick=${() => again('live')}>再執行一次</${Btn}>`}${undo && run.status !== 'rolled_back' && html`<${Btn} size=${size} icon="undo-2" onClick=${() => undoRun(run)}>撤銷這次的變更</${Btn}>`}`;
 }
 async function undoRun(run) {
   const n = madeBy(run).length;
-  if (!(await confirm({ title: '撤銷這次做的變更？', text: `${n ? `建立或改過的 ${n} 個項目會回到執行之前的樣子。` : '改過的內容會回到執行之前的樣子。'}之後你自己又改過的部分也會一起退回；寄出的信、送到外面的資料收不回來。`, ok: '撤銷', icon: 'undo-2' }))) return;
-  try { const { undone, kept } = await rollback(run.id); toast(kept?.length ? `退回 ${undone} 項，${kept.length} 項收不回來` : undone ? `已退回 ${undone} 項` : '沒有可以退回的東西', { tone: kept?.length ? 'warn' : 'ok' }); } catch (e) { toast(e.message, { tone: 'bad' }); }
+  if (!(await confirm({ title: '撤銷這次做的變更？', text: `${n ? `建立或改過的 ${n} 個項目會回到執行之前的樣子。` : '改過的內容會回到執行之前的樣子。'}之後你自己又改過的不會動；寄出的信、送到外面的資料收不回來。`, ok: '撤銷', icon: 'undo-2' }))) return;
+  try { const { undone, kept } = await rollback(run.id); const left = kept?.length ? `${kept[0]}${kept.length > 1 ? `另外 ${kept.length - 1} 項寫在過程紀錄裡。` : ''}` : ''; toast(undone ? `已退回 ${undone} 項${left ? '。' + left : ''}` : left || '沒有可以退回的東西', { tone: left ? 'warn' : 'ok', ms: left ? 9000 : undefined }); } catch (e) { toast(e.message, { tone: 'bad' }); }
 }
 
 // ---------- 做出來的東西 ----------
 function Made({ run }) {
-  const ids = madeBy(run), last = run.flow.nodes.filter((n) => !n.parent && run.nodes[n.id]?.status === 'done').pop(), line = last && !ids.length ? resultLine(last, run.nodes[last.id]) : '';
-  if (!ended(run) || run.mode === 'draft' || (!ids.length && !line)) return null;
+  const ids = madeBy(run).filter((id) => { const o = store.get(id); return o && !o.deletedAt; }), last = run.flow.nodes.filter((n) => !n.parent && run.nodes[n.id]?.status === 'done').pop(), line = last && !ids.length ? resultLine(last, run.nodes[last.id]) : '';
+  if (!ended(run) || run.mode === 'draft' || run.status === 'rolled_back' || (!ids.length && !line)) return null;
   return html`<section class="fs-made"><h3>${ids.length ? '做出來的' : '最後的結果'}</h3>${ids.length ? html`<div class="fs-objs">${ids.slice(0, 8).map((id) => html`<${ObjRow} key=${id} id=${id} />`)}</div>${ids.length > 8 && html`<p class="fs-inn">還有 ${ids.length - 8} 個，在下面各步驟裡</p>`}` : html`<p>${line}</p>`}</section>`;
 }
 const Facts = ({ run }) => html`<dl class="fs-facts"><div><dt>開始</dt><dd>${dayAt(run.startedAt)}（${clock(run.startedAt)}）</dd></div>${run.endedAt && html`<div><dt>結束</dt><dd>${clock(run.endedAt)}</dd></div>`}<div><dt>方式</dt><dd>${run.mode === 'draft' ? '預覽' : run.mode === 'test' ? '試跑一步' : modeInfo(run.flow.executionMode).name}</dd></div><div><dt>版本</dt><dd>${run.version}</dd></div>${run.mode === 'live' && html`<div><dt>花費</dt><dd>${run.cost > 0 ? coinText(run.cost) : '沒有花虹幣'}</dd></div>`}</dl>`;

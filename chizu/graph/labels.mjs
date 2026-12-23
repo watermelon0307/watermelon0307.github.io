@@ -46,6 +46,13 @@ const TRY = SIDES.map((_, k) => k);
 const SLIDE = [0.5, 0.4, 0.6, 0.31, 0.69];                  // 關係名稱先放線的正中間，被擋住就沿著線往兩端挪
 const SEAT = 1e7;                                           // 留位子用的號碼，不會和節點的混在一起
 
+// 一個節點的名稱要用多大的字、多寬（畫面像素）
+export function nameOf({ scene, theme, textScale }, i) {
+  const hub = scene.r[i] > 15, size = Math.round((11.5 + Math.min(3.5, Math.max(0, scene.r[i] - 9) * 0.26)) * textScale * 2) / 2, weight = hub ? theme.weight.title : theme.weight.medium;
+  const measure = (s) => textWidth(s, size, theme.font.ui, weight), line = clip(scene.titles[i], size * 11.5, measure);
+  return { lines: [line], size, weight, w: measure(line), h: size * 1.25 };
+}
+
 export class Labeler {
   constructor() { this.boxes = new Boxes(); this.live = new Map(); this.words = new Map(); this.slid = new Map(); }
   // 換資料時照節點 id 帶過去；字型換了就全部重排
@@ -89,7 +96,7 @@ export class Labeler {
     let side = -1, best = Infinity;
     for (const k of was ? [was.side, ...TRY] : TRY) {
       const [ox, oy] = SIDES[k](r, s.w, s.h), out = Math.max(0, 4 - x - ox, x + ox + s.w - f.w + 4) / s.w;          // 超出畫面左右的部分會被切掉
-      const hit = boxes.cover(x + ox, y + oy, s.w, s.h, i) * 2.5 + out * 1.2, cost = hit + (k === was?.side ? 0 : 0.012 * k + 0.01);
+      const hit = boxes.cover(x + ox, y + oy, s.w, s.h, i) * 2.5 + out * 4, cost = hit + (k === was?.side ? 0 : 0.012 * k + 0.01);
       if (cost < best) { best = cost; side = k; }
       if (hit < 0.001) break;                                                       // 照喜好順序試的，第一個完全沒擋到的就是最好的
     }
@@ -101,9 +108,7 @@ export class Labeler {
   }
   // 大節點的字大一點、粗一點；拉近時整體再放大一些
   text(f, i) {
-    const { scene, theme } = f, hub = scene.r[i] > 15, size = Math.round((11.5 + Math.min(3.5, Math.max(0, scene.r[i] - 9) * 0.26)) * f.textScale * 2) / 2, weight = hub ? theme.weight.title : theme.weight.medium, family = theme.font.ui;
-    const measure = (s) => textWidth(s, size, family, weight), line = clip(scene.titles[i], size * 11.5, measure);
-    const t = { key: f.z2, lines: [line], size, weight, w: measure(line), h: size * 1.25 };
+    const t = { key: f.z2, ...nameOf(f, i) };
     this.words.set(i, t);
     return t;
   }

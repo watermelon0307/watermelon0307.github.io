@@ -1,30 +1,53 @@
-// 觸發器：什麼時候開始一條流程。
+// 觸發器的介面：什麼時候會執行、啟用與暫停、錯過的要不要補。
+// 這個檔案開機就會載入（物件種類要用），所以真正值班的程式（engine/duty.mjs）用到才載入。
 import { signal } from '../core/lib.mjs';
 import { store, ready } from '../core/store.mjs';
-import { localTz, toISO, nowISO } from '../core/time.mjs';
-import { nextRuns as cronRuns, describeCron } from '../calc/cron.mjs';
+import { nowISO, toISO, hm, dateOf, timeOf, fmtRelDay } from '../core/time.mjs';
+import { describeCron } from '../calc/cron.mjs';
 import { triggerType } from './registry.mjs';
-import { validate, neededPermissions } from './model.mjs';
+import { normalize, validate, neededPermissions } from './model.mjs';
+import { timesOf } from './engine/schedule.mjs';
 
-export const missed = signal([]);                                                   // [{ flowId, at }]：芝芝關著時錯過的
-const WEEK = ['', '一', '二', '三', '四', '五', '六', '日'];
-const cronOf = (t) => { const [h, m] = String(t.time || '09:00').split(':').map(Number); if (t.type === 'schedule') return t.cron; if (t.type !== 'repeat') return null; return t.every === 'week' ? `${m} ${h} * * ${(t.days?.length ? t.days : [1]).map((d) => d % 7).join(',')}` : t.every === 'month' ? `${m} ${h} ${t.monthDay === -1 ? 'L' : t.monthDay || 1} * *` : `${m} ${h} * * *`; };
+/** 芝芝關著時錯過的：[{ flowId, at 最近錯過的那一次, count 一共幾次 }]，一條流程只有一筆 */
+export const missed = signal([]);
+const duty = () => import('./engine/duty.mjs');
+
+/** 接下來什麼時候會執行 → [ISO]。until：只看幾天內。跟著日程、待辦走的也算得出來；其他事件類是空的 */
 export function nextRuns(flow, { count = 5, from = nowISO(), until } = {}) {
-  const t = flow.trigger || {}, tz = flow.timezone || localTz();
-  if (t.type === 'once') return t.at && Date.parse(t.at) > Date.parse(from) ? [t.at] : [];
-  const cron = cronOf(t); if (!cron) return []; return cronRuns(cron, { from, tz, count, until: until ? toISO(new Date(Date.now() + until * 86400000)) : null });
+  return timesOf(flow, { from, count, until: until ? toISO(new Date(Date.parse(from) + until * 86400000)) : null });
 }
-export function describeTrigger(t = {}) {
-  if (t.type === 'schedule') { try { return describeCron(t.cron); } catch { return '還沒設定時間'; } }
-  if (t.type === 'repeat') return `${t.every === 'week' ? '每週' + (t.days || []).map((d) => WEEK[d]).join('、') : t.every === 'month' ? `每月 ${t.monthDay === -1 ? '最後一天' : (t.monthDay || 1) + ' 日'}` : '每天'} ${t.time || ''}`.trim();
-  return triggerType(t.type)?.name || '還沒設定觸發方式';
+
+const WEEK = ['', '一', '二', '三', '四', '五', '六', '日'], NAMES = { manual: '你按的時候', voice: '說出口令時', hotkey: '按快捷鍵時', 'note.created': '新增筆記時', 'note.updated': '筆記更新時', 'task.created': '新增待辦時', 'task.done': '完成待辦時', 'task.due': '待辦快到期時', 'event.start': '日程開始前', 'event.end': '日程結束時', 'file.added': '新增檔案時', 'record.changed': '資料庫變動時', mail: '收到新信時', webhook: '收到外部資料時', rss: '有新文章時', github: 'GitHub 有動態時', location: '到達或離開某個地方時', nfc: '靠近 NFC 標籤時', device: '裝置狀態改變時', 'app.open': '打開芝芝時', 'flow.done': '另一條流程跑完時' };
+function plainText(t) {
+  if (t.type === 'once') return t.at ? `${fmtRelDay(dateOf(t.at))} ${timeOf(t.at)}，一次` : '還沒選時間';
+  if (t.type === 'schedule') { try { return t.cron ? describeCron(t.cron) : '還沒設定排程'; } catch { return '排程寫法有錯'; } }
+  if (t.type === 'repeat') return `${t.every === 'week' ? '每週' + (t.days || []).map((d) => WEEK[d]).join('、') : t.every === 'month' ? `每月 ${Number(t.monthDay) === -1 ? '最後一天' : (t.monthDay || 1) + ' 日'}` : '每天'} ${t.time || ''}`.trim();
+  return NAMES[t.type] || '還沒設定觸發方式';
 }
-export const sampleData = (t = {}) => Object.fromEntries((triggerType(t.type)?.outputs || []).map((o) => [o.id, structuredClone(o.sample ?? null)]));
-export function setEnabled(flowId, on) {
-  const flow = store.peek(flowId); if (!flow) throw new Error('找不到這條流程。');
-  if (on) { const bad = validate(flow).filter((v) => v.level === 'error'); if (bad.length) throw Object.assign(new Error(`還不能啟用：${bad[0].text}`), { code: 'invalid', problems: bad }); const perms = neededPermissions(flow).filter((p) => !flow.granted.includes(p)); if (perms.length) throw Object.assign(new Error(`還有 ${perms.length} 項權限要你允許`), { code: 'permission', perms }); }
-  return store.update(flowId, { enabled: !!on }, { label: on ? '啟用自動化' : '暫停自動化' });
+/** 觸發方式的白話，例如「每天 07:00」。節點庫載入後用它寫得更細的說法 */
+export function describeTrigger(t = {}) { const d = triggerType(t?.type); try { return (d?.describe && d.describe(t)) || plainText(t || {}); } catch { return plainText(t || {}); } }
+/** 試跑用的範例資料：每個輸出的 sample */
+export const sampleData = (t = {}) => Object.fromEntries((triggerType(t?.type)?.outputs || []).map((o) => [o.id, structuredClone(o.sample ?? null)]));
+
+/** 啟用或暫停。有錯誤、有權限還沒允許就不能啟用，會說明原因（code：invalid | permission） */
+export async function setEnabled(flowId, on) {
+  await ready; const own = store.peek(flowId), flow = own && !own.deletedAt ? normalize(own) : null; if (!flow) throw Object.assign(new Error('找不到這條流程，可能已經刪掉了。'), { code: 'notfound' });
+  if (on) {
+    const bad = validate(flow).filter((v) => v.level === 'error'), where = flow.nodes.find((n) => n.id === bad[0]?.node)?.name; if (bad.length) throw Object.assign(new Error(`還不能啟用：${where ? `「${where}」` : ''}${bad[0].text}${bad.length > 1 ? `（還有 ${bad.length - 1} 個問題）` : ''}`), { code: 'invalid', problems: bad });
+    if (flow.trigger.type === 'once' && Date.parse(flow.trigger.at) <= Date.now()) throw Object.assign(new Error(`設定的時間已經過了（現在是 ${hm()}），請換一個之後的時間。`), { code: 'invalid', problems: [{ level: 'error', node: 'trigger', field: 'at', text: '時間已經過了' }] });
+    const perms = neededPermissions(flow).filter((p) => !(flow.granted || []).includes(p)); if (perms.length) throw Object.assign(new Error(`還有 ${perms.length} 項權限要你允許，才能啟用。`), { code: 'permission', perms });
+  }
+  const next = store.update(flowId, { enabled: !!on, enabledAt: on ? nowISO() : null }, { label: on ? `啟用「${flow.title}」` : `暫停「${flow.title}」` });
+  if (!on && missed.peek().some((m) => m.flowId === flowId)) await skipMissed([{ flowId }]); return next;
 }
-export async function startFlows() { await ready; }
-export async function runMissed(list = missed.peek()) { const { runFlow } = await import('./runner.mjs'); skipMissed(list); return list.map((m) => runFlow(m.flowId, { source: 'schedule', data: { at: m.at, late: true } })); }
-export function skipMissed(list = missed.peek()) { const gone = new Set(list.map((m) => m.flowId + m.at)); missed.value = missed.peek().filter((m) => !gone.has(m.flowId + m.at)); }
+
+/** 開機呼叫一次：好幾個分頁只有一頁會負責排程；沒跑完的也在這時候接著跑 */
+export async function startFlows() { await ready; await (await duty()).startDuty(); }
+
+/** 補做錯過的：每一條最多補最近那一次 → 每一次執行的把手 */
+export async function runMissed(list = missed.peek()) {
+  const { fire, setMissed } = await duty(), ids = [...new Set([].concat(list).map((m) => m.flowId))], mine = ids.map((id) => missed.peek().find((m) => m.flowId === id) || [].concat(list).findLast?.((m) => m.flowId === id) || { flowId: id, at: nowISO() });
+  setMissed(missed.peek().filter((m) => !ids.includes(m.flowId))); const got = await Promise.all(mine.map((m) => fire(m.flowId, { source: 'schedule', data: { ...m.data, at: m.at, late: true }, key: null, at: m.at, force: true }))); return got.filter(Boolean);
+}
+/** 這幾條不用補了 */
+export async function skipMissed(list = missed.peek()) { const { setMissed } = await duty(), ids = new Set([].concat(list).map((m) => m.flowId)); setMissed(missed.peek().filter((m) => !ids.has(m.flowId))); }

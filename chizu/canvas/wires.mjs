@@ -68,6 +68,13 @@ export class Wires {
   // 固定在節點上的線畫在節點底下；有自由端點的箭頭多半是在圖上做標記，要蓋在上面
   isOver(edge) { return edge.over ?? !(edge.from.node && edge.to.node); }
 
+  // 兩個節點靠得很近時，線中間的字會被蓋掉一半：這種字改放到節點上面。給 p 就再看有沒有點在字上
+  labelRaised(edge, route = this.route(edge.id), p = null) {
+    if (!edge.label || !route) return false;
+    const box = labelBox(route, edge); if (p && !inBox(p, box)) return false;
+    return [edge.from.node, edge.to.node].some((id) => { const n = id && this.s.model.get(id); return n && !this.s.isContainer(n) && overlaps(box, aabb(this.s.model.box(id))); });
+  }
+
   at(p, tol) {
     let best = null, low = Infinity;
     for (const id of this.index.query({ x: p.x - tol, y: p.y - tol, w: tol * 2, h: tol * 2 })) {

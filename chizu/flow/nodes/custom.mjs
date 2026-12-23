@@ -62,6 +62,7 @@ async function runNode(o, outs, ctx) {
   const undo = [], first = (o.fields || [])[0], input = { ...ctx.params }; stopped(ctx.signal);
   // 第一個文字欄位沒填，就用前一步的結果，和內建的節點一樣
   if (first && ['text', 'longtext'].includes(first.type) && (input[first.id] === undefined || input[first.id] === '')) input[first.id] = inputText(ctx, null);
+  const miss = (o.fields || []).filter((f) => f.required && (!f.when || String(input[f.when.field]) === String(f.when.is)) && (input[f.id] === undefined || input[f.id] === null || input[f.id] === '' || (Array.isArray(input[f.id]) && !input[f.id].length))); if (miss.length) throw fail(`還沒填${miss.map((f) => `「${f.label || f.id}」`).join('')}。`);
   const { value, logs } = await runCode(ctx, o.code, { input, seconds: clampNum(o.timeoutSeconds, 10, 1, 120), api: apiOf(o, ctx, undo) }), keyed = value && typeof value === 'object' && !Array.isArray(value) && outs.some((x) => x.id in value);
   const out = keyed ? value : { [outs[0].id]: value }; return { ...out, ...(typeof out.text === 'string' ? {} : { text: toText(out[outs[0].id]) }), logs, ...(undo.length ? { undoIds: undo, undoId: undo.at(-1), $undo: undo.at(-1) } : {}) };
 }

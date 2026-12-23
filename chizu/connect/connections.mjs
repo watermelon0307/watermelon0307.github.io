@@ -45,7 +45,7 @@ export function hostsFor(s, config) {
   return [...new Set([...own, config.relay && relayHost()].filter(Boolean))];
 }
 export function handle(c) {
-  if (!c) throw fail('missing', '這個連線已經不在了', { steps: ['到第三方連接重新連一次，再回來選它'] });
+  if (!c) throw fail('missing', '這個連線已經不在了', { steps: ['到應用連接重新連一次，再回來選它'] });
   const s = serviceOf(c.service);
   return handleOf({ ...c, config: { ...c.config }, saved: true }, {
     secretOf: { has: (f) => c.secrets?.[f], get: async (f, url) => { const name = peek(c.id)?.secrets?.[f]; if (!name) throw fail('setup', `還沒填${s.auth.fields.find((x) => x.id === f)?.label || '金鑰'}`, { steps: ['到這個連線的設定補上'] }); return useSecret(name, needHost(url)); } },
@@ -54,10 +54,18 @@ export function handle(c) {
 }
 // 還沒存的（設定頁按「測試並連接」）：機密只在記憶體裡，一樣檢查主機
 function draft(s, { name, config, secret, allow, folder }) {
-  const hosts = hostsFor(s, config);
   return handleOf({ id: 'draft', service: s.id, name, config: { ...config }, allow, handle: folder }, {
-    secretOf: { has: (f) => secret[f], get: async (f, url) => { const h = needHost(url); if (hosts.length && !hosts.some((x) => h === x || h.endsWith('.' + x))) throw fail('denied', `這組金鑰只能送到 ${hosts[0]}，不能送到 ${h}`); return secret[f] || ''; } },
+    secretOf: { has: (f) => secret[f], get: async (f, url) => { onlyTo(s, config, url); return secret[f] || ''; } },
     keep: async (field, value) => { secret[field] = value; }
+  });
+}
+function onlyTo(s, config, url) { const hosts = hostsFor(s, config), h = needHost(url); if (hosts.length && !hosts.some((x) => h === x || h.endsWith('.' + x))) throw fail('denied', `這組金鑰只能送到 ${hosts[0]}，不能送到 ${h}`); }
+// 改設定時先試新的：這次重填的用新的，沒重填的照舊從保險箱拿
+function rehearsal(c, s, { config, secret = {}, allow, folder }) {
+  const kept = handle(c);
+  return handleOf({ ...c, config: { ...config }, allow, handle: folder }, {
+    secretOf: { has: (f) => secret[f] || c.secrets?.[f], get: async (f, url) => { if (!secret[f]) return kept.secret(f, url); onlyTo(s, config, url); return secret[f]; } },
+    keep: async (field, value) => { if (secret[field]) secret[field] = value; else await kept.keep(field, value); }
   });
 }
 // 名稱是給人看的：Secret Manager 頁面會列出來
@@ -67,7 +75,7 @@ async function saveSecrets(c, s, values) {
     if (!value) continue;
     const label = s.auth.fields.find((f) => f.id === field)?.label || { access: '短期權杖', refresh: '更新權杖' }[field] || field;
     names[field] ||= `${s.name} ${label} ${c.id.slice(-4)}`;
-    await secrets.set(names[field], value, { hosts, note: `第三方連接「${c.name}」在用，中斷連線時會一起刪掉` });
+    await secrets.set(names[field], value, { hosts, note: `應用連接「${c.name}」在用，中斷連線時會一起刪掉` });
   }
   patch(c.id, { secrets: names });
   return names;
@@ -96,21 +104,23 @@ export function draftConnection(serviceId, { name = '', config = {}, secrets: se
 // 同一個服務連第二個帳號時，用帳號名稱區分
 function nameFor(name, result) { const used = settings.peek(KEY, []).map((c) => c.name); if (!used.includes(name)) return name; if (result?.who && !used.includes(`${name}（${result.who}）`)) return `${name}（${result.who}）`; let n = 2; while (used.includes(`${name} ${n}`)) n++; return `${name} ${n}`; }
 
-export async function updateConnection(id, { name, allow, config, secrets: secret, folder } = {}) {
+/** 改設定。test:true 先用新的設定連連看，通了才存，打錯字不會弄壞原本能用的 */
+export async function updateConnection(id, { name, allow, config, secrets: given, folder, test = false } = {}) {
   const c = peek(id); if (!c) throw fail('missing', '這個連線已經不在了');
-  const s = serviceOf(c.service), next = config ? tidy(s, { ...c.config, ...config }) : c.config;
+  const s = serviceOf(c.service), secret = given && { ...given }; let next = config ? tidy(s, { ...c.config, ...config }) : c.config, result = null;
   if (config) {
     const before = hostsFor(s, c.config).join(), after = hostsFor(s, next).join(), kept = Object.keys(c.secrets || {}).filter((f) => !secret?.[f]);
     if (before !== after && kept.length) throw fail('setup', '換了主機，金鑰和密碼要重新貼一次', { steps: ['這樣原本的密碼才不會被送到別的地方'] });
   }
-  patch(id, { ...(name !== undefined ? { name: name.trim() || s.name } : {}), ...(allow ? { allow } : {}), ...(config ? { config: next } : {}) });
+  if (test) { const conn = rehearsal(c, s, { config: next, secret, allow: allow || c.allow, folder }); result = await check(conn); next = conn.config; }
+  patch(id, { ...(name !== undefined ? { name: name.trim() || s.name } : {}), ...(allow ? { allow } : {}), ...(config || result ? { config: next } : {}), ...(result ? { status: statusOf(result) } : {}) });
   if (folder) await db.kvSet(FOLDER + id, folder);
   if (secret && Object.keys(secret).length) await saveSecrets(peek(id), s, secret);
   return peek(id);
 }
 
 const statusOf = (r) => (r ? { ok: true, at: nowISO(), who: r.who || '', note: r.note || '', warn: r.warn || '', ask: r.ask || '' } : null);
-const badStatus = (e) => ({ ok: false, at: nowISO(), code: e.code || 'server', message: e.message, steps: e.steps || [] });
+const badStatus = (e) => ({ ok: false, at: nowISO(), code: e.code || 'server', message: e.message, steps: e.steps || [], ...(e.open ? { open: e.open } : {}) });
 async function check(conn) {
   const s = conn.service, r = (await s.test(conn)) || {};
   if (s.files?.tryWrite && conn.allow.includes('update') && !r.warn) { try { await tryWrite(conn, s.files); r.note = [r.note, '可以讀寫'].filter(Boolean).join('・'); } catch (e) { r.warn = `可以讀，但不能寫：${e.message}`; } }
@@ -155,7 +165,7 @@ export function usesOf(id) {
 // ── 執行 ──
 function allowed(c, s, level) {
   if (c.allow?.includes(level)) return;
-  throw fail('denied', `你沒有允許「${c.name}」${LEVEL_NAMES[level]}`, { steps: [`到第三方連接的「${c.name}」打開「${LEVEL_NAMES[level]}」`] });
+  throw fail('denied', `你沒有允許「${c.name}」${LEVEL_NAMES[level]}`, { steps: [`到應用連接的「${c.name}」打開「${LEVEL_NAMES[level]}」`] });
 }
 // 每分鐘最多記一次，避免迴圈裡一直寫設定
 const used = (id) => { const c = peek(id); if (!c.usedAt || Date.now() - Date.parse(c.usedAt) > 60000 || c.status?.ok === false) patch(id, (x) => ({ usedAt: nowISO(), status: x.status?.ok === false ? { ok: true, who: x.status.who || '', at: nowISO() } : x.status })); };
@@ -176,7 +186,7 @@ export async function runAction(connId, actionId, params = {}, { signal, log = (
 setRunner(async (s, a, ctx) => {
   const { connection: id, ...params } = ctx.params, all = settings.peek(KEY, []).filter((c) => c.service === s.id);
   const c = id ? peek(id) : all.length === 1 ? all[0] : null;
-  if (!c) throw id ? fail('missing', `這一步用的 ${s.name} 連線已經中斷`, { steps: ['重新連接，再到這一步選新的連線'] }) : fail('setup', all.length ? `有 ${all.length} 個 ${s.name}，這一步還沒選要用哪一個` : `還沒連接 ${s.name}`, { steps: all.length ? ['點這一步，選一個連線'] : [`到第三方連接連好 ${s.name}`] });
+  if (!c) throw id ? fail('missing', `這一步用的 ${s.name} 連線已經中斷`, { steps: ['重新連接，再到這一步選新的連線'] }) : fail('setup', all.length ? `有 ${all.length} 個 ${s.name}，這一步還沒選要用哪一個` : `還沒連接 ${s.name}`, { steps: all.length ? ['點這一步，選一個連線'] : [`到應用連接連好 ${s.name}`] });
   return runAction(c.id, a.id, params, { signal: ctx.signal, log: ctx.log, progress: ctx.progress });
 });
 

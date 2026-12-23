@@ -5,7 +5,9 @@ import { icon } from './overlay.mjs';
 const make = (tag, cls, attrs = {}) => { const e = document.createElement(tag); e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 /** corner：'bottom-right'（預設）'bottom-left' 'top-right' 'top-left' → { el, redraw(), destroy() } */
-export function createMinimap(s, { parent = null, width = 176, height = 118, corner = 'bottom-right' } = {}) {
+export function createMinimap(s, { parent = null, width, height, corner = 'bottom-right' } = {}) {
+  const small = !parent && s.root.clientWidth < 520;               // 手機上要和縮放列並排，小一號才不會黏在一起
+  width ??= small ? 132 : 176; height ??= small ? 92 : 118;
   const el = make('div', `cv-ui cv-map${parent ? '' : ' is-float is-' + corner}`, { 'aria-hidden': 'true' }), canvas = make('canvas', 'cv-map-c'), pane = make('div', 'cv-map-view'), ctx = canvas.getContext('2d');
   el.style.width = width + 'px'; el.style.height = height + 'px';
   el.append(canvas, pane); (parent || s.root).append(el);

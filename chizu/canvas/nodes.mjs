@@ -4,7 +4,7 @@ import { shapeCommands, toPath, textBox, shapeName } from './shapes.mjs';
 import { laneOpts } from './types.mjs';
 import { inkPath, brushOf } from './ink.mjs';
 import { pathCommands } from './bezier.mjs';
-import { cssColor, inkVar, fontVar } from './theme.mjs';
+import { cssColor, inkVar, fontVar, needFont } from './theme.mjs';
 import { fitFontSize, wrapText } from './text.mjs';
 import { dashOf } from './paint.mjs';
 
@@ -25,6 +25,7 @@ export const stickyFill = (node) => node.style.fill || 'cheese-soft';
 // 字的樣子：文件裡的 style → CSS
 function textCss(node, ctx, size, fill) {
   const st = node.style;
+  needFont(st.font);
   return {
     fontSize: size + 'px', lineHeight: String(LINE), fontFamily: `var(${fontVar(st.font)})`, fontWeight: st.weight || (st.bold ? 700 : 400), fontStyle: st.italic ? 'italic' : 'normal',
     textAlign: ['left', 'center', 'right'].includes(st.align) ? st.align : '', color: cssColor(st.color) || (fill ? inkVar(fill) || ctx.theme.readable(fill) : 'var(--ink)')
@@ -78,7 +79,7 @@ function renderSticky(node, el, ctx) {
   const fill = stickyFill(node), css = textCss(node, ctx, stickyFontSize(node, ctx.box, ctx.measure(node)), fill);
   el.className = 'cv-body cv-sticky';
   el.style.setProperty('--paper', cssColor(fill, 'var(--cheese-soft)'));
-  el.style.setProperty('--fold', inkVar(fill) || ctx.theme.readable(fill));   // 淺紙摺角深一點，深紙摺角亮一點
+  el.style.setProperty('--rim', inkVar(fill) || ctx.theme.readable(fill));    // 細邊：淺紙深一點，深紙亮一點
   if (ctx.editing) return editor(el, ctx, node, { key: 'sticky', value: node.data.text || '', css, placeholder: '寫點什麼', pad: STICKY_PAD });
   const p = part(el, 'sticky', (h) => { const d = div('cv-sticky-run'); h.append(d); return { d }; });
   dress(p.d, css);

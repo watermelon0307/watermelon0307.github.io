@@ -5,6 +5,7 @@ import { sendSpec, SERVICE_NAME, connectionId, partOf, sourceSpec } from './step
 import { fold } from './words.mjs';
 
 const DAY = '{{current_date | date:"M月D日"}}';
+const BACK = { notes: ['notes'], files: ['files'], prompts: ['notes', 'other'] };                    // 沒寫就是全部
 const byName = (list, name) => { const f = fold(name || ''); return (f && ((list || []).find((x) => fold(x.title || '') === f) || (list || []).find((x) => fold(x.title || '').includes(f)))) || null; };
 // 觸發器帶來的東西用它自己的名字當標題；定時跑的用「做什麼 日期」
 export function titleFor(b) {
@@ -46,7 +47,7 @@ const OUT = {
   file(b, o) {
     const f = (o.format || '').toLowerCase(), ext = b.ext || (f === 'csv' ? 'csv' : f === 'json' ? 'json' : /txt|純文字/.test(f) ? 'txt' : 'md'), list = b.parts[0]?.list; let content = contentOf(b);
     if (['csv', 'json'].includes(ext) && list) { const id = b.then('data.transform', { id: 'table', name: ext === 'csv' ? '排成表格' : '排成 JSON', params: { list, as: ext } }); content = `{{${id}.text}}`; }
-    return b.then('file.write', { id: 'export', name: '存成檔案', params: { name: `${titleFor(b)}.${ext}`, content } });
+    b.filed = true; return b.then('file.write', { id: 'export', name: ext === 'srt' ? '存成字幕檔' : '存成檔案', params: { name: `${titleFor(b)}.${ext}`, content } });
   },
   inbox: (b) => b.then('inbox.add', { id: 'inbox', name: '放進收件箱', params: { text: contentOf(b) } }),
   snapshot: (b) => b.then('snapshot.create', { id: 'snapshot', name: '存一份快照', params: { label: `自動快照 ${DAY}` } }),
@@ -65,14 +66,14 @@ const OUT = {
     if (!o.target && !id) { const list = (b.ctx.connections || []).filter((c) => c.files).slice(0, 3).map((c) => ({ label: c.name, value: c.id })); b.ask({ id: 'backup', text: '要備份到哪裡？', options: [...list, { label: '這台電腦的資料夾', value: 'folder' }, { label: '下載到這台裝置', value: 'device', best: !list.length }].map((x, i) => (list.length && !i ? { ...x, best: true } : x)) }); }
     else if (!id) b.note(`還沒連上 ${SERVICE_NAME[service] || service.toUpperCase()}${o.target === 'nas' ? '（NAS 走 WebDAV）' : ''}，到「應用連接」連好之後，在「備份」那一步選它。`);
     const what = { files: '附件', notes: '筆記', prompts: '提示詞' }[o.what] || '全部資料';
-    const run = b.then('backup.run', { id: 'backup', name: `備份${what}`, params: { target: id, what: o.what === 'prompts' ? 'notes' : o.what, incremental: !o.full } }); if (run) b.brief = `{{${run}.text}}`; b.title ||= `${what}備份`; return run;
+    const run = b.then('backup.run', { id: 'backup', name: `備份${what}`, params: { target: id, ...(BACK[o.what] && { what: BACK[o.what] }), incremental: !o.full } }); if (run) b.brief = `{{${run}.text}}`; b.title ||= `${what}備份`; return run;
   },
   notify(b, o) {
     const s = b.root.subject, say = o.say, made = b.made && !say, reading = o.voice && !say, site = b.parts.find((p) => p.of === 'web'), first = b.parts[0];
-    const content = contentOf(b), counted = made || b.brief, name = b.title || b.did?.join('、') || '';
+    const content = contentOf(b), counted = made || b.filed || b.brief, name = b.title || b.did?.join('、') || '';
     const title = say ? remember(say) : b.alert && site ? `${b.alert} 有狀況` : counted || b.did ? `${name || '整理'}好了` : b.parts.length === 1 && !b.sections.length ? first.label : s && !b.sections.length ? s.title : name || '芝芝整理好了';
     const body = say ? s?.title || (first ? first.text : '') : s && title === s.title && !b.sections.length ? s.brief ?? s.text : b.alert && site ? '回應：{{web.status | default:"連不上"}}'.replace('web', site.id) : reading ? content : counted || b.did ? briefOf(b) : content;
-    const open = made ? `#/notes/{{${b.made}.noteId}}` : { note: '#/notes/{{trigger.noteId}}', task: '#/tasks', event: '#/calendar' }[s?.kind];
+    const open = made ? `#/notes/{{${b.made}.noteId}}` : b.filed ? '#/files' : { note: '#/notes/{{trigger.noteId}}', task: '#/tasks', event: '#/calendar' }[s?.kind];
     return b.then('notification.send', { id: 'notify', name: o.voice ? '唸給我聽' : say ? `提醒我${say.slice(0, 12)}` : '通知我', params: { title, body, channel: o.voice ? 'voice' : o.system ? 'system' : 'app', ...(open && { open }) } });
   }
 };

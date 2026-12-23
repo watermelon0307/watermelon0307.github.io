@@ -16,7 +16,7 @@ function deliver() {
   });
 }
 async function main() {
-  if (!params.state) { show('idle', '這一頁是給授權用的', '從芝芝的「第三方連接」開始，登入完會自動回來。'); return; }
+  if (!params.state) { show('idle', '這一頁是給授權用的', '從芝芝的「應用連接」開始，登入完會自動回來。'); return; }
   const wait = waiting();
   if (wait?.state === params.state) {                                              // 整頁過去再回來的：沒有另一個視窗在等
     sessionStorage.setItem(BACK, JSON.stringify(params));

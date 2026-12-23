@@ -1,8 +1,8 @@
 // 一句話 → 一條真的能跑的流程（不用模型的作法）。順序固定：什麼時候 → 拿資料 → 看條件 → 處理 → 先給你看 → 放到指定的地方。
 import { blankFlow, layout } from '../model.mjs';
 import { sheet, strike, tidy, fold, R } from './words.mjs';
-import { readWhen } from './when.mjs';
-import { readPlan } from './plan.mjs';
+import { readWhen, offDays, without } from './when.mjs';
+import { readPlan, placeIn, missed } from './plan.mjs';
 import { readCondition, flip } from './cond.mjs';
 import { subjectOf, SAME } from './steps.mjs';
 import { askWhen, answerWhen, bestOf } from './ask.mjs';
@@ -75,7 +75,9 @@ function more(t, sources, from) { for (const s of sources) { const p = addSource
 const ONLY_SAID = new Set(['subs', 'birthdays']);                                          // 這兩種沒說哪幾天時，用它們自己的預設（往前看幾天）比較有用
 function gather(b, sources, trigger, plan, text) {
   const all = plan.works.some((w) => w.kind === 'dedupe'), word = plan.works.map((w) => (w.topic || '') + (w.word || '')).join(' '), subject = b.root.subject, skip = new Set(subject ? SAME[subject.kind] || [] : []);
-  for (const s of sources) {
+  const move = plan.works.some((w) => w.kind === 'postpone');                                // 只移該做的那些，不能連下個月的也一起移
+  for (const s0 of sources) {
+    const s = { ...s0, said: !!s0.range || move, ...(move && s0.kind === 'tasks' && !s0.range && { range: 'today' }) };
     if (skip.has(s.kind) && !s.range) continue;                                          // 「完成任務時，把任務…」說的是同一個任務
     const p = addSource(b, askPlace(b, { ...s, range: s.range || (all || ONLY_SAID.has(s.kind) ? null : spanFor(s.kind, trigger, word)) }, text)); if (p && !b.parts.some((x) => x.id === p.id)) b.parts.push(p);
   }
@@ -83,6 +85,7 @@ function gather(b, sources, trigger, plan, text) {
 }
 // 沒說結果放哪：寫出來的東西存成筆記再通知；只是看資料就直接通知；已經動手做了（加標籤）就不吵
 function usualOuts(b, works) {
+  if (b.ext === 'srt') return [{ kind: 'file' }, { kind: 'notify' }];                      // 字幕要是檔案，播放器才讀得到
   if (b.sections.length || works.some((w) => ['report', 'tidy', 'analyze'].includes(w.kind))) return [{ kind: 'note' }, { kind: 'notify' }];
   if (b.did) return b.did.some((x) => ['待辦', '知識卡片'].includes(x)) ? [{ kind: 'notify' }] : [];
   if (b.kindly) return [{ kind: 'notify' }];
@@ -114,12 +117,14 @@ function main(b, plan, trigger, text) {
     else if (!idle(c.then)) side(b, g.yes, c.then, g.ref);
     if (c.other && !idle(c.other)) side(b, g.no, c.other, g.ref);
   }
+  if (!works.length && !given.length && !subject && !ifs.length && is(CRAFT, tidy(plan.left))) { works = [{ kind: 'craft', text: tidy(plan.left) }]; plan.left = ''; }
   for (const w of works) WORKS[w.kind]?.(b, w);
   if (subject?.kind === 'file' && !b.source && !works.length && outs.some((o) => ['note', 'append', 'mail', 'service'].includes(o.kind))) { const t = readFile(b); if (t) b.sections.push({ title: '內容', text: t }); }
   const mute = plan.outs.some((o) => o.mute);                                              // 「不要通知我」：預設的通知也不放
   b.outs = outs.length ? outs : usualOuts(b, works).filter((o) => !mute || o.kind !== 'notify'); if (plan.ctl.approve && b.outs.some((o) => o.kind !== 'notify')) review(b); if (pause && works.length) b.then(...pause);
   return deliver(b, b.outs).length > 0 || b.root.nodes.some((n) => n.type === 'notification.send');
 }
+const CRAFT = R`^(?:請|麻煩)?(?:幫我|幫忙|替我)?(?:寫|想|擬|編|列|生成|產生|設計|規劃|推薦|出|給我)(?:出|成|一下)?[一兩三四五六七八九十幾\d]*[個首篇段則句條份封張題道些]`;
 const hostOf = (url) => { try { return new URL(url).host; } catch { return '網站'; } };
 function review(b) {
   const what = b.title || (b.parts.length === 1 ? b.parts[0].label : '內容'), id = b.then('user.approval', { id: 'approval', name: '先給你看過', params: { title: `${what}這樣可以嗎？`, show: contentOf(b), allowEdit: true } });
@@ -157,6 +162,8 @@ function readAnswer(q, v) {
 
 // ---------- 收尾：名字、分類、執行方式、保護 ----------
 const OFTEN = (t) => (t.type !== 'repeat' ? '' : t.every === 'month' ? '每月' : t.every === 'week' ? ((t.days || []).join() === '1,2,3,4,5' ? '平日' : (t.days || []).join() === '6,7' ? '週末' : '每週') : '每日');
+// 「晨間整理」比「每日行程、天氣、待辦整理」好念
+const moment = (t) => (OFTEN(t) !== '每日' || !t.time || t.time < '04:30' || (t.time >= '10:30' && t.time < '19:00') ? OFTEN(t) : t.time < '10:30' ? '晨間' : '晚間');
 const FILE = { video: '影片', audio: '錄音', image: '圖片', pdf: '文件', doc: '文件' };
 const ABOUT = { 'note.created': '新筆記', 'note.updated': '筆記修改', mail: '信件', rss: '新文章', github: 'GitHub ', 'task.created': '新待辦', 'task.done': '完成待辦', 'task.due': '待辦到期', 'event.start': '行程', 'event.end': '結束後', 'record.changed': '資料變動', webhook: '外部通知' };
 const spaced = (s) => s.replace(/([\u4e00-\u9fff])([A-Za-z0-9])/g, '$1 $2').replace(/([A-Za-z0-9])([\u4e00-\u9fff])/g, '$1 $2').replace(/\s+/g, ' ').trim();
@@ -166,8 +173,8 @@ function nameFor(b, trigger, rest) {
   const about = trigger.type === 'file.added' ? FILE[trigger.types?.[0]] || '檔案' : ABOUT[trigger.type] || '';
   if (what) return spaced(is(R`^(?:下|這|本|上)[週個]|^[日週月季早晚]報`, what) ? what : `${often || about}${what}`).slice(0, 24);
   const list = [...new Set(b.parts.map((p) => p.short))];
-  if (list.length) return spaced(`${often}${list.slice(0, 3).join('、')}${b.outs?.some((o) => o.kind === 'notify') && !b.sections.length && !b.made ? '提醒' : '整理'}`).slice(0, 24);
-  const short = tidy(rest).replace(/^(?:每次|每當|當|請|幫我|自動|就|再|先|\s)+/, '').replace(/^(?:提醒|通知)(?:一下)?我?$/, '提醒'); return spaced(`${about || often}${about && !short ? '提醒' : short}`).slice(0, 22) || '新的自動化';
+  if (list.length > 2) return `${moment(trigger)}整理`; if (list.length) return spaced(`${often}${list.join('與')}${b.outs?.some((o) => o.kind === 'notify') && !b.sections.length && !b.made ? '提醒' : '整理'}`).slice(0, 24);
+  const short = tidy(rest).replace(/^(?:每次|每當|當|請|幫我|自動|就|再|先|\s)+/, '').replace(/^(?:提醒|通知)(?:一下)?我?$/, '提醒').replace(/^把.+?(?=[加記寫存放]到)/, '').replace(/^(?:存|做|建立|留)一[份個次](?=快照|備份)/, ''); return spaced(`${about || often}${about && !short ? '提醒' : short}`).slice(0, 22) || '新的自動化';
 }
 const GROUPS = [['資料同步', /backup|snapshot|service\.(webdav|s3|dropbox|gdrive|onedrive|obsidian)/, 'hard-drive'], ['影音創作', /audio|video|image/, 'film'], ['開發', /github|http\.request/, 'git-branch'], ['學習計畫', /quiz|cards/, 'graduation-cap']];
 const ICONS = [[/晨間|早報/, 'sun'], [/晚|睡前/, 'moon'], [/計畫|週|月/, 'calendar-days'], [/生日/, 'cake'], [/天氣|傘/, 'cloud-sun'], [/訂閱|花費|帳/, 'receipt'], [/信件/, 'mail'], [/文章/, 'rss'], [/標籤/, 'tags'], [/待辦|任務/, 'list-checks'], [/行程|日程/, 'calendar-days'], [/筆記/, 'notebook-text']];
@@ -192,7 +199,8 @@ function finish(b, { text, trigger, plan, rest }) {
 export function buildFlow(text, ctx, answers = {}) {
   const sh = sheet(text), w = readWhen(sh, ctx), b = bench({ ...ctx }); b.root.answers = answers; for (const n of w?.notes || []) b.note(n);
   const rest = sheet(w ? sh.raw.slice(0, w.cut[0]) + ' ' + sh.raw.slice(w.cut[1]) : sh.raw).raw; if (w) { strike(sh, ...w.cut); if (w.also) strike(sh, ...w.also); }
-  const plan = readPlan(sh), trigger = whenOf(sh, w, b.ctx, plan.outs.some((o) => ['backup', 'snapshot'].includes(o.kind)), b);
-  b.root.subject = subjectOf(trigger); b.root.types = trigger.types; b.root.often = OFTEN(trigger); if (plan.ctl.limit) b.ctx.limit = plan.ctl.limit; if (WEEKLY(trigger)) b.ctx.span = 7; if (trigger.type === 'event.end') b.title = '整理';
-  const known = main(b, plan, trigger, text); return { flow: finish(b, { text, trigger, plan, rest }), questions: b.root.asks, notes: b.root.notes, known, plan };
+  const off = w ? offDays(sh) : [], spot = placeIn(sh); if (spot) b.ctx.place = spot; const plan = readPlan(sh), trigger = without(whenOf(sh, w, b.ctx, plan.outs.some((o) => ['backup', 'snapshot'].includes(o.kind)), b), off);
+  b.root.subject = subjectOf(trigger); b.root.types = trigger.types; b.root.often = moment(trigger); if (plan.ctl.limit) b.ctx.limit = plan.ctl.limit; if (WEEKLY(trigger)) b.ctx.span = 7; if (trigger.type === 'event.end') b.title = '整理';
+  const known = main(b, plan, trigger, text), lost = known ? missed(plan.left) : []; if (lost.length) b.note(`${lost.map((x) => `「${x}」`).join('、')}這部分我沒有排進去。可以換個說法，或到編輯器加。`);
+  return { flow: finish(b, { text, trigger, plan, rest }), questions: b.root.asks, notes: b.root.notes, known, plan };
 }

@@ -109,7 +109,7 @@ const sumOf = (items) => items.reduce((n, i) => n + i.price, 0), round2 = (n) =>
 function currencyOf(src) {
   const f = fold(src);
   if (/nt\$|ntd|统一编号|统编|电子发票|元/.test(f)) return 'TWD';
-  if (/円|合計|領収|レシート|[ぁ-ん]/.test(src)) return 'JPY';
+  if (/円|領収|レシート|[ぁ-ん]/.test(src) || (/合計/.test(src) && /[¥￥]/.test(src))) return 'JPY';       // 台灣的收據也寫「合計」，不能只看這兩個字
   if (/us\$|usd|sales tax/.test(f)) return 'USD';
   return /€/.test(src) ? 'EUR' : /£/.test(src) ? 'GBP' : /₩/.test(src) ? 'KRW' : /hk\$/.test(f) ? 'HKD' : /[\u4e00-\u9fff]/.test(src) ? 'TWD' : /\$/.test(src) ? 'USD' : null;
 }

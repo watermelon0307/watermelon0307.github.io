@@ -2,9 +2,9 @@
 import { html, useState, useEffect, useMemo } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
-import { PERMS, PERM_DEFAULT, kinds, kindInfo, tools, toolList, toolLog, titleOf, modules } from '../../core/registry.mjs';
+import { PERMS, kinds, tools, toolList, toolLog, titleOf, modules, PERM_DEFAULT } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Icon, Btn, IconBtn, Chip, Select, Section, Row, List, Search, Toggle, Empty, sheet, menu, confirm, toast, useAsync, cx } from '../../core/ui.mjs';
+import { Icon, Btn, IconBtn, Chip, Select, Section, Row, List, Search, sheet, menu, confirm, toast, useAsync, cx } from '../../core/ui.mjs';
 import { permInfo } from '../../flow/nodes/perms.mjs';
 import { mcp, mcpSig, syncTools } from '../../ai/mcp.mjs';
 import { Frame, fail } from './kit.mjs';
@@ -91,4 +91,3 @@ export default function Perms({ base = '#/agents' }) {
     <div class="ag-gap"><${Matrix} /></div><${Exceptions} /><${Kinds} /><${Grants} />
     <${Section} title="最近做過的事" action=${html`<${Btn} size="s" kind="plain" iconEnd="arrow-right" onClick=${() => pane.go('#/agents/log')}>全部紀錄</${Btn}>`}>${log.length ? html`<ol class="ag-card ag-led">${log.map((e) => html`<${Entry} key=${e.id} e=${e} compact />`)}</ol>` : html`<p class="ag-quiet">還沒有動過你的資料。</p>`}</${Section}></div></${Frame}>`;
 }
-export { Toggle, Empty, kindInfo };

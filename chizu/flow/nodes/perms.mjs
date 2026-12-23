@@ -11,6 +11,7 @@ const LIST = {
   'tasks.write': P('建立與修改待辦', 'create', '新增待辦、改狀態與期限，可以撤銷', 'square-check'),
   'notes.read': P('讀取筆記', 'read', '看筆記的內容；設了密碼的不會讀', 'notebook-text'),
   'notes.write': P('建立與修改筆記', 'create', '新增筆記、接著寫、加標籤，可以撤銷', 'notebook-pen'),
+  'inbox.read': P('讀取收件箱', 'read', '還沒整理的文字、連結、圖片與檔案名稱', 'inbox'),
   'inbox.write': P('放進收件箱', 'create', '在收件箱新增一筆，可以撤銷', 'inbox'),
   'database.read': P('讀取資料庫', 'read', '看你選的資料庫裡的資料', 'database'),
   'database.write': P('寫入資料庫', 'create', '新增或修改資料庫裡的資料，可以撤銷', 'database'),

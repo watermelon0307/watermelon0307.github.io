@@ -2,7 +2,7 @@
 // 改權限一定會先問（always）：就算「修改」設成允許，芝芝也不能自己把權限放寬。
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { PERMS, PERM_DEFAULT, tools as allTools, toolLog, titleOf } from '../../core/registry.mjs';
+import { PERMS, tools as allTools, toolLog, titleOf, PERM_DEFAULT } from '../../core/registry.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { addDays, today, dateOf, fmtAgo } from '../../core/time.mjs';
 import { providers, usable, isLocal, localOnly } from '../../ai/providers.mjs';

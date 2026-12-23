@@ -36,7 +36,7 @@ const nodeName = (run, key) => { const id = String(key || '').split('.').pop(); 
 function Todo({ runs }) {
   const pane = usePane(), late = missed.value, waits = [...live.value.values()].map((s) => s.value).filter((r) => r.status === 'approval'), broken = lastFailed(runs), [all, setAll] = useState(false);
   const rows = [
-    ...waits.map((r) => ({ key: r.id, tone: 'cocoa', icon: 'shield-check', title: `${r.name}等你確認`, sub: nodeName(r, Object.keys(r.nodes).find((k) => r.nodes[k].status === 'approval')), acts: html`<${Btn} size="s" onClick=${() => pane.go('#/flow/run/' + r.id)}>查看</${Btn}>` })),
+    ...waits.map((r) => ({ key: r.id, tone: 'cocoa', icon: 'shield-check', title: `${r.name}等你確認`, sub: nodeName(r, Object.keys(r.nodes).find((k) => ['approval', 'unknown'].includes(r.nodes[k].status))), acts: html`<${Btn} size="s" onClick=${() => pane.go('#/flow/run/' + r.id)}>查看</${Btn}>` })),
     late.length > 0 && { key: 'late', tone: 'cheese', icon: 'clock-alert', title: `芝芝關著的時候，錯過了 ${late.length} 次`, sub: [...new Set(late.map((m) => flowOf(m).title))].slice(0, 3).join('、') + `・最近一次 ${dayAt(late.at(-1).at)}`, acts: html`<${Btn} size="s" onClick=${async () => { const n = late.length; await runMissed(late); toast(`正在補做 ${n} 次`); }}>補做</${Btn}><${Btn} size="s" kind="plain" onClick=${() => skipMissed(late)}>略過</${Btn}>` },
     ...broken.map((r) => ({ key: r.id, tone: 'bad', icon: 'circle-alert', title: `${r.name}${r.status === 'failed' ? '沒有成功' : '超過時間，停下來了'}`, sub: `${dayAt(r.startedAt)}・${r.error?.message || nodeName(r, r.error?.node) || '看看是哪一步'}`, acts: html`<${Btn} size="s" onClick=${() => pane.go('#/flow/doctor/' + r.id)}>看原因</${Btn}><${IconBtn} n="x" size="s" label="知道了，不用再提醒" onClick=${() => markSeen(r.id)} />` }))
   ].filter(Boolean);

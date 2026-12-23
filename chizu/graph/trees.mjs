@@ -32,7 +32,7 @@ export function grow(root, kids, side, o) {
 // 組織圖很容易寬到看不清楚：連續 hang 個以上的末端節點，改成一條一條往下掛
 const HANG_IN = 18;
 function hang(kids, o) {
-  const out = [], most = o.hang ?? 4;
+  const out = [], most = o.hang ?? 3;
   const visit = (n) => {
     const all = n.kids, next = [];
     for (let i = 0; i < all.length;) {

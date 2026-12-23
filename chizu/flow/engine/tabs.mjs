@@ -88,6 +88,7 @@ let opened = null;
 export const openHub = () => (opened ||= (async () => {
   await announce(); if (typeof BroadcastChannel !== 'function') return;
   chan = new BroadcastChannel(await lockName('hub'));
+  addEventListener('pagehide', () => tell('bye'));                                    // 關掉前說一聲，負責的那頁馬上接手沒跑完的
   chan.onmessage = async ({ data }) => {
     if (data.type === 'answer') { if (data.to === tabId) waiting.get(data.no)?.(data.value); return; }
     for (const fn of ears.get(data.type) || []) { let value; try { value = await fn(data); } catch (e) { console.error(e); } if (data.no && value !== undefined) tell('answer', { to: data.from, no: data.no, value }); }

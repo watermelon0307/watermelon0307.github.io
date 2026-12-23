@@ -96,7 +96,10 @@ export const lineColor = (theme, color, root) => readable(parseColor(paint(theme
 export function resolve(color, root) {
   const direct = parseColor(color);
   if (direct || typeof document === 'undefined') return direct;
-  const p = prober(root || document.body), v = p.color(color, '#888888');
+  // 沒有定義的變數會繼承到文字的黑色，看起來像刻意畫成黑的：當成沒指定
+  const el = root || document.body, name = /^var\(\s*(--[\w-]+)\s*\)$/.exec(color)?.[1];
+  if (name && !getComputedStyle(el).getPropertyValue(name).trim()) return null;
+  const p = prober(el), v = p.color(color, '#888888');
   p.done();
   return v;
 }

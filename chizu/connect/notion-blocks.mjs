@@ -8,9 +8,10 @@ const isWeb = (u) => /^https?:\/\//i.test(u || '');
 const MARKS = { bold: 'bold', italic: 'italic', strike: 'strikethrough', del: 'strikethrough', code: 'code', underline: 'underline' };
 export function richText(content) {
   return inlineRuns(inlineTokens(String(content || ''))).flatMap((r) => {
-    const link = r.href || r.marks?.href, annotations = {};
-    for (const [k, v] of Object.entries(MARKS)) if (r.marks?.[k] || r.t === k) annotations[v] = true;
-    return pieces(r.text ?? '').filter(Boolean).map((text) => ({ type: 'text', text: { content: text, ...(isWeb(link) ? { link: { url: link } } : {}) }, ...(Object.keys(annotations).length ? { annotations } : {}) }));
+    if (r.t === 'math') return [{ type: 'equation', equation: { expression: String(r.text || '') } }];
+    const link = r.marks?.get('link')?.href, annotations = {};
+    for (const [k, v] of Object.entries(MARKS)) if (r.marks?.has(k) || r.t === k) annotations[v] = true;
+    return pieces(r.t === 'br' ? '\n' : r.text ?? '').filter(Boolean).map((text) => ({ type: 'text', text: { content: text, ...(isWeb(link) ? { link: { url: link } } : {}) }, ...(Object.keys(annotations).length ? { annotations } : {}) }));
   });
 }
 const plainRich = (s) => pieces(s).filter(Boolean).map((content) => ({ type: 'text', text: { content } }));
@@ -36,9 +37,10 @@ function blockOf(b) {
 }
 const NESTS = new Set(['bulleted_list_item', 'numbered_list_item', 'to_do', 'toggle', 'paragraph', 'quote', 'callout']);
 // 一次送出最多只能包兩層，更深的接在第二層後面
-export function toNotion(markdown) {
-  const out = [], stack = [];
-  for (const b of mdToBlocks(String(markdown || '')).blocks) {
+export function toNotion(markdown, { title: used = false } = {}) {
+  const out = [], stack = [], { title, blocks } = mdToBlocks(String(markdown || ''));
+  if (title && !used) out.push(blockOf({ type: 'heading', level: 1, content: title }));                   // 開頭的大標題：已經拿去當頁面標題才不用再寫一次
+  for (const b of blocks) {
     const n = blockOf(b); if (!n) continue;
     const depth = Math.min(b.indent || 0, 2, stack.length); stack.length = depth;
     const parent = depth && stack[depth - 1];
@@ -79,6 +81,7 @@ export function lineOf(b, n = 1) {
     default: return t;
   }
 }
+const ITEM = /list_item|to_do|toggle|child_/;
 /** 區塊樹（每個區塊可能有 kids）→ Markdown */
 export function fromNotion(blocks, depth = 0) {
   const out = []; let n = 0;
@@ -87,9 +90,9 @@ export function fromNotion(blocks, depth = 0) {
     const flat = ['column_list', 'column', 'synced_block'].includes(b.type), line = lineOf(b, n), pad = '  '.repeat(depth);
     if (b.type === 'table') { const rows = (b.kids || []).map((r) => lineOf(r)); if (rows.length) out.push([rows[0], rows[0].replace(/[^|]+/g, (c, at, all) => (at && at < all.length - 1 ? ' --- ' : c)), ...rows.slice(1)].join('\n')); continue; }
     if (line) out.push(line.split('\n').map((l) => pad + l).join('\n'));
-    if (b.kids?.length) out.push(fromNotion(b.kids, flat ? depth : depth + 1));
-    // 清單的各項緊接著，其他段落中間空一行
-    const next = blocks[i + 1]; if (next && /list_item|to_do|toggle|child_/.test(b.type) && /list_item|to_do|toggle|child_/.test(next.type)) out.push(null);
+    if (b.kids?.length) { if (line && ITEM.test(b.type)) out.push(null); out.push(fromNotion(b.kids, flat ? depth : depth + 1)); }
+    // 同一種清單的各項緊接著，其他段落中間空一行
+    if (ITEM.test(b.type) && blocks[i + 1]?.type === b.type) out.push(null);
   }
   return out.reduce((s, x) => (x === null ? { ...s, tight: true } : { text: s.text + (s.text ? (s.tight || depth ? '\n' : '\n\n') : '') + x, tight: false }), { text: '', tight: false }).text;
 }

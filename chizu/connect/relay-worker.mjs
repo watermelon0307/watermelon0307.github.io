@@ -25,7 +25,8 @@ export default {
     for (let hop = 0; hop < 5; hop++) {
       if (to.protocol !== 'https:' || !HOSTS.includes(to.hostname)) return no(403, '轉接沒有放行這個主機：' + to.hostname);
       res = await fetch(to, { method: req.method, headers, body: read ? undefined : req.body, redirect: 'manual' });
-      const next = [301, 302, 303, 307, 308].includes(res.status) && read && res.headers.get('Location'); if (!next) break;
+      const next = [301, 302, 303, 307, 308].includes(res.status) && res.headers.get('Location'); if (!next) break;
+      if (!read) return no(502, '對方把這個位置移到了 ' + next + '，請改填那個網址');
       to = new URL(next, to);
     }
     const out = new Headers(res.headers);

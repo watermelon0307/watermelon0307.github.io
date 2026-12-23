@@ -311,12 +311,12 @@ export class Stage {
     const mark = s.marks.get(id), width = mark?.width || edgeWidth(edge);
     return { edge, route, width, dash: dashOf(edge, width), color: s.theme.color(mark?.color || edge.color, 'var(--ink-3)') || s.theme.color('var(--ink-3)'), labelColor: edge.color ? s.theme.color('var(--ink)') : null, dim: s.dimmed(id) };
   }
-  edgesIn(area, over) {
+  edgesIn(area, over, named = false) {
     const { s } = this, t0 = now(), out = [];
     for (const id of s.wires.index.query(area)) {
       if (s.liveEdges.has(id) && !s.copying) continue;
       const edge = s.model.edge(id);
-      if (!edge || s.wires.isOver(edge) !== over) continue;
+      if (!edge || s.wires.isOver(edge) !== over || (named && !edge.label)) continue;
       // 第一次看到兩千條線時分幾幀算完，不要一次卡住
       if (!s.wires.routes.has(id) && now() - t0 > 7) { this.wireDebt = true; continue; }
       const it = this.edgeItem(id);
@@ -326,10 +326,14 @@ export class Stage {
   }
   paintWires(ctx, items, cam) {
     if (!items.length) return;
-    const { theme } = this.s, paperAt = (p) => this.paperAt(p);
-    paintEdges(ctx, items, { zoom: cam.zoom, paperAt });
-    if (cam.zoom * LABEL_SIZE >= 6) { const l = items.filter((i) => i.edge.label && this.s.labelEdit !== i.edge.id); if (l.length) paintLabels(ctx, l, { theme, font: theme.font('--f-ui'), paperAt }); }
+    paintEdges(ctx, items, { zoom: cam.zoom, paperAt: (p) => this.paperAt(p) });
+    this.paintNames(ctx, items.filter((i) => !this.raised(i)), cam);
   }
+  paintNames(ctx, items, cam) {
+    const { theme } = this.s, list = cam.zoom * LABEL_SIZE >= 6 ? items.filter((i) => i.edge.label && this.s.labelEdit !== i.edge.id) : [];
+    if (list.length) paintLabels(ctx, list, { theme, font: theme.font('--f-ui'), paperAt: (p) => this.paperAt(p) });
+  }
+  raised = (it) => !this.s.liveEdges.has(it.edge.id) && !this.s.wires.isOver(it.edge) && this.s.wires.labelRaised(it.edge, it.route);
   // 標籤的底色要和它後面的紙一樣：落在外框裡就用外框的顏色
   paperAt(p) { const { theme } = this.s, frame = this.frameColorAt(p); return frame ? theme.solid(frame) : theme.color('var(--cv-paper)'); }
   frameColorAt(p) {
@@ -370,7 +374,9 @@ export class Stage {
     if (tops.length) paintBoxes(ctx, tops, { boxOf: this.stillBox, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) });
     if (inks.length) paintInk(ctx, inks, { theme: s.theme, boxOf: this.stillBox, dimmed: (id) => s.dimmed(id) });
     this.paintWires(ctx, wires, cam);
-    return inks.length > 0 || wires.length > 0 || tops.length > 0;
+    const names = cam.zoom * LABEL_SIZE >= 6 ? this.edgesIn(area, false, true).filter(this.raised) : [];
+    this.paintNames(ctx, names, cam);
+    return inks.length > 0 || wires.length > 0 || tops.length > 0 || names.length > 0;
   }
 
   // 正在動的東西：每一幀重畫，只有這幾個，所以便宜

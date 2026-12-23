@@ -45,7 +45,7 @@ export function resolveTeam(t) {
   if (Array.isArray(t)) t = { roles: t };
   const roles = (t.roles || []).map((r) => (typeof r === 'string' ? makeRole(r) : { ...makeRole(r.role || r.id), ...r })).filter((r) => !r.off && ROLES.some((x) => x.id === r.role));
   if (!roles.some((r) => r.role !== 'guardian')) throw new Error('小隊裡至少要有一位會做事的角色');
-  return { title: t.title || '小隊', mode: t.mode === 'lead' ? 'lead' : 'order', perms: t.perms?.length ? t.perms : DEFAULT_PERMS, limits: { ...DEFAULT_LIMITS, ...t.limits }, roles };
+  return { title: t.title || '小隊', mode: t.mode === 'lead' ? 'lead' : 'order', perms: Array.isArray(t.perms) ? t.perms : DEFAULT_PERMS, limits: { ...DEFAULT_LIMITS, ...t.limits }, roles };
 }
 // 這個角色真正能用的權限：角色該有的 ∩ 整隊允許的 ∩ 那位助手自己被允許的
 export const permsOf = (r, t) => roleOf(r.role).perms.filter((p) => t.perms.includes(p) && (!personaRaw(r.persona || roleOf(r.role).persona)?.tools?.perms || personaRaw(r.persona || roleOf(r.role).persona).tools.perms.includes(p)));
@@ -79,7 +79,7 @@ export async function runTeam(which, { goal, input = '', signal, maxCost, spaceI
       run.used = { ...run.used, calls: base.calls + step.calls, coins: base.coins + step.coins, tokens: base.tokens + (m.usage?.in || 0) + (m.usage?.out || 0) };
       for (const x of m.parts) {                                                     // 需要使用者決定的，轉給外面；沒有人可以問就當作不同意
         if (seen.has(x.id)) continue;
-        if (x.t === 'step' && x.status === 'ask') { seen.add(x.id); Promise.resolve(confirm ? confirm({ title: x.title, perm: x.perm, args: x.args, preview: x.preview, step: { ...step } }) : false).then((v) => s.reply(x.id, v || null)); }
+        if (x.t === 'step' && x.status === 'ask') { seen.add(x.id); Promise.resolve(confirm ? confirm({ title: x.title, name: x.name, perm: x.perm, args: x.args, preview: x.preview, step: { ...step } }) : false).then((v) => s.reply(x.id, v || null)); }
         if (x.t === 'ask' && !x.done) { seen.add(x.id); Promise.resolve(ask ? ask(`${d.name}想問：${x.question}`, x.options) : null).then((v) => s.reply(x.id, v)); }
       }
       tell(); if (over() && s.busy.peek() && !step.halted) { step.halted = true; setTimeout(halt); }

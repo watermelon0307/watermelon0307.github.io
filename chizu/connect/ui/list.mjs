@@ -1,4 +1,4 @@
-// 第三方連接首頁：已經連好的在最上面，下面照用途分組列出可以連的服務。
+// 應用連接首頁：已經連好的在最上面，下面照用途分組列出可以連的服務。
 import { html, useState } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Page, Section, Btn, IconBtn, Search, Seg, Icon, Empty, menu, toast } from '../../core/ui.mjs';
@@ -21,7 +21,7 @@ function One({ c, base }) {
   if (!s) return null;
   const facts = [`可以${c.allow.map((l) => LEVEL_NAMES[l]).join('、') || '……目前什麼都不行'}`, flows.length ? `${flows.length} 個流程在用` : '', c.usedAt ? `${fmtAgo(c.usedAt)}用過` : '還沒用過'].filter(Boolean);
   return html`<article class="cn-conn"><button type="button" class="cn-conn-main" onClick=${open}><${Mark} s=${s} /><span class="cn-conn-tx"><span><b>${c.name}</b><${State} c=${c} /></span>
-    ${c.status?.ok === false ? html`<small class="is-bad">${c.status.message}</small>` : c.status?.warn ? html`<small>${c.status.warn}</small>` : c.status?.who && c.status.who !== c.name && html`<small>${c.status.who}</small>`}<small class="cn-facts">${facts.join('・')}</small></span></button>
+    ${c.status?.ok === false ? html`<small class="is-bad">${c.status.message}</small>` : c.status?.warn ? html`<small>${c.status.warn}</small>` : c.status?.who && c.status.who !== c.name && html`<small>${c.status.who}</small>`}<small class="cn-facts">${facts.map((f, i) => html`<span key=${i}>${f}${i < facts.length - 1 ? '・' : ''}</span>`)}</small></span></button>
     <span class="cn-conn-end">${pane.size !== 'narrow' && html`<${Btn} size="s" busy=${busy} onClick=${() => retest(c, setBusy)}>測試</${Btn}>`}<${IconBtn} n="dots-three" label=${`「${c.name}」的選項`} onClick=${(e) => menu(e.currentTarget, [{ label: '打開', icon: 'arrow-right', run: open }, { label: '測試連線', icon: 'plugs-connected', run: () => retest(c, setBusy) }, { label: '再連一個帳號', icon: 'plus', run: () => pane.go(`${base}/connect/${s.id}`) }, '-', { label: '中斷連線', icon: 'unplug', danger: true, run: () => askDrop(c) }])} /></span></article>`;
 }
 const Service = ({ s, base, n }) => { const pane = usePane(); return html`<button type="button" class="cn-card" onClick=${() => pane.go(s.page ? `${base}/${s.page}` : `${base}/connect/${s.id}`)}><${Mark} s=${s} /><span><span class="cn-card-top"><b>${s.name}</b>${n ? html`<span class="cn-tag t-ok"><${Icon} n="check-circle" />已連 ${n} 個</span>` : html`<${Reach} s=${s} />`}</span><small>${s.desc}</small></span></button>`; };

@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef, useLayoutEffect } from '../../core/lib.mjs';
 import { Session } from '../../ai/agent.mjs';
 import { aiReady } from '../../ai/providers.mjs';
-import { Icon, IconBtn, Chip, Area, cx } from '../../core/ui.mjs';
+import { IconBtn, Chip, Area, cx } from '../../core/ui.mjs';
 import { Message } from '../chat/message.mjs';
 import { Portrait, NeedModel, chatCSS } from './kit.mjs';
 

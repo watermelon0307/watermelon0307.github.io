@@ -50,6 +50,7 @@ function shortcut(s, e) {
   if (k === 'z') { if (shift) s.redo(); else s.undo(); return true; }
   if (k === 'y' && !shift) { s.redo(); return true; }
   if (k === 'a' && !shift) return selectMore(s);
+  if (k === 'v') { s.plainPaste = shift ? e.timeStamp : 0; return false; }            // ⌘Shift+V 只貼文字；貼上本身由 paste 事件處理
   if (s.readOnly) return k === 'f' && !shift && !single ? s.opts.find?.() ?? true : undefined;
   if (!shift && !e.altKey && MARK_KEYS[k]) { toggleMark(s, MARK_KEYS[k]); return true; }
   if (shift && (k === 'x' || k === 's')) { toggleMark(s, 'strike'); return true; }
@@ -125,7 +126,7 @@ function vertical(s, dir, extend) {
   if (!atEdge(s, dir)) return false;
   const next = M.neighbor(s.doc, focus.id, dir, s.hidden);
   if (!next) { if (!extend && s.opts.onLeave?.(dir < 0 ? 'up' : 'down') === true) return true; return go(s, dir < 0 ? { id: focus.id, off: 0 } : M.endOf(s.block(focus.id)), extend); }
-  if (!isTextType(next.type)) return extend ? go(s, dir < 0 ? M.startOf(next) : M.endOf(next), true) : s.readOnly ? false : (s.pick([next.id]), true);
+  if (!isTextType(next.type)) return extend ? go(s, dir < 0 ? M.startOf(next) : M.endOf(next), true) : s.readOnly ? false : pass(s, next.id);
   return go(s, { id: next.id, off: offsetAtX(s, next.id, s.goalX, dir > 0) }, extend);
 }
 function go(s, focus, extend) {
@@ -147,17 +148,18 @@ export function offsetAtPoint(s, row, x, y) {
   return node && row._txt.contains(node) ? offsetIn(row._txt, node, p ? p.offset : r.startOffset) : null;
 }
 // 左右：跨到上一塊的尾巴、下一塊的開頭；筆記連結、公式這類一次跳過一顆
-function sideways(s, dir) {
-  if (!M.isCaret(s.sel)) return false;
-  const { id, off } = s.sel.focus, b = s.block(id), text = isTextType(b.type) ? plainOf(M.runsOf(b)) : '', edge = dir < 0 ? off === 0 : off >= text.length;
+function sideways(s, dir, over) {
+  if (!over && !M.isCaret(s.sel)) return false;
+  const { id, off } = over ? { id: over, off: dir < 0 ? 0 : 1 } : s.sel.focus, b = s.block(id), text = isTextType(b.type) ? plainOf(M.runsOf(b)) : '', edge = over || (dir < 0 ? off === 0 : off >= text.length);
   if (!edge) { if (text[dir < 0 ? off - 1 : off] !== ATOM) return false; s.select(M.at(id, off + dir)); return true; }
   const next = M.neighbor(s.doc, id, dir, s.hidden);
   if (!next) return dir < 0 && s.opts.onLeave?.('up') === true;
   if (isTextType(next.type)) { const p = dir < 0 ? M.endOf(next) : M.startOf(next); s.select({ anchor: p, focus: p }); return true; }
   if (s.readOnly) return false;
-  s.pick([next.id]);
-  return true;
+  return pass(s, next.id);
 }
+// 方向鍵走到圖片、表格上：先選起來，再按一次就走過去
+function pass(s, id) { const x = s.goalX; s.pick([id]); s.passing = true; s.goalX = x; return true; }
 
 // ── 整塊選取時 ──
 function pickedKey(s, e, mod) {
@@ -169,11 +171,13 @@ function pickedKey(s, e, mod) {
   if (dir && !mod && !e.altKey) {
     const next = M.neighbor(s.doc, s.head || ids[0], dir, s.hidden);
     if (!next) return true;
+    if (s.passing && !e.shiftKey) { if (!isTextType(next.type)) return pass(s, next.id); go(s, { id: next.id, off: offsetAtX(s, next.id, s.goalX, dir > 0) }); return true; }
     s.head = next.id;
     if (e.shiftKey) { const origin = s.origin || ids[0]; s.pick(between(s, origin, next.id)); s.origin = origin; s.head = next.id; } else { s.origin = null; s.pick([next.id]); }
     s.rows.get(next.id).scrollIntoView({ block: 'nearest' });
     return true;
   }
+  if (SIDE[e.key] && s.passing) { s.goalX = null; return sideways(s, SIDE[e.key], ids[0]); }
   if (SIDE[e.key] && ids.length === 1 && !mod) { const p = SIDE[e.key] < 0 ? M.startOf(s.block(ids[0])) : M.endOf(s.block(ids[0])); if (isTextType(s.block(ids[0]).type)) s.select({ anchor: p, focus: p }); return true; }
   // 單獨打一個字不會蓋掉整塊；要取代就先按 Enter 進去改
   return e.key.length === 1 && !mod && !e.ctrlKey && !e.metaKey;

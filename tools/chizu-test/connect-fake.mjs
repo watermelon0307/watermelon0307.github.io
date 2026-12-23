@@ -6,7 +6,7 @@ const bodyOf = async (req) => { const parts = []; for await (const p of req) par
 export async function fake(handler, { cors = false } = {}) {
   const hits = [], open = new Set();
   const server = createServer(async (req, res) => {
-    const u = new URL(req.url, 'http://x'), body = await bodyOf(req), hit = { method: req.method, path: decodeURIComponent(u.pathname), raw: u.pathname, query: Object.fromEntries(u.searchParams), search: u.search, headers: req.headers, body, get text() { return body.toString('utf8'); }, get json() { return JSON.parse(body.toString('utf8') || 'null'); } };
+    const u = new URL(req.url, 'http://x'), body = await bodyOf(req), hit = { method: req.method, path: decodeURIComponent(u.pathname), raw: u.pathname, query: Object.fromEntries(u.searchParams), search: u.search, headers: req.headers, body, get text() { return body.toString('utf8'); }, get json() { try { return JSON.parse(body.toString('utf8') || 'null'); } catch { return null; } } };
     const allow = cors ? { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] || '*', 'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, PATCH, DELETE, PROPFIND, REPORT, MKCOL', 'Access-Control-Expose-Headers': '*' } : {};
     if (req.method === 'OPTIONS') { res.writeHead(cors ? 204 : 405, allow); res.end(); return; }
     hits.push(hit);
@@ -24,7 +24,7 @@ export async function fake(handler, { cors = false } = {}) {
 /** 連到這些主機的請求都改送到假伺服器，路徑前面加上主機名稱：/api.github.com/user。回傳還原的函式 */
 export function reroute(url, hosts) {
   const real = globalThis.fetch;
-  globalThis.fetch = (target, o) => { const u = new URL(typeof target === 'string' || target instanceof URL ? target : target.url); return hosts.some((h) => u.hostname === h || u.hostname.endsWith('.' + h)) ? real(`${url}/${u.hostname}${u.pathname}${u.search}`, o) : real(target, o); };
+  globalThis.fetch = (target, o) => { const u = new URL(typeof target === 'string' || target instanceof URL ? target : target.url); return hosts.some((h) => u.hostname === h || u.hostname.endsWith('.' + h)) ? real(`${url}/${u.hostname}${u.pathname}${u.search}`, o?.body instanceof ReadableStream ? { ...o, duplex: 'half' } : o) : real(target, o); };
   return () => { globalThis.fetch = real; };
 }
 // Node 沒有瀏覽器的儲存空間：設定放記憶體就好；沒有 IndexedDB 的提醒不需要看到

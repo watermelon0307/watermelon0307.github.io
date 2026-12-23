@@ -98,9 +98,9 @@ test('拖曳落點：八種結構，提示線的位置和放下後的順序一�
       // 左右、上下兩排的結構，要拿同一側的兄弟來比
       const spot = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }, home = map.at.get(s.parent), row = sib.filter((k) => k.id !== drag && map.at.has(k.id)).map((k) => map.at.get(k.id)).filter((k) => !s.side || k.side === s.side); if (!row.length || home.depth === 0 && structure === 'fishbone') continue;
       if (structure === 'radial') { const turn = (p) => (Math.atan2(p.y - home.cy, p.x - home.cx) + 2 * Math.PI) % (2 * Math.PI), me = turn(spot), prev = sib[up.index - 1] && turn({ x: map.at.get(sib[up.index - 1].id).cx, y: map.at.get(sib[up.index - 1].id).cy }), after = sib[up.index + 1] && turn({ x: map.at.get(sib[up.index + 1].id).cx, y: map.at.get(sib[up.index + 1].id).cy }); if (prev !== undefined && after !== undefined) { const gap = (a, b) => (b - a + 2 * Math.PI) % (2 * Math.PI); assert.ok(gap(prev, me) <= gap(prev, after) + 1e-6, `放射：${s.parent}#${s.index}`); checked++; } continue; }
-      // 兄弟排成直的還是橫的：上下範圍互相錯開的就是直的
-      const one = row.length === 1, stacked = row.every((i, m) => row.every((j, k) => k <= m || Math.abs(i.cy - j.cy) >= (i.h + j.h) / 2 - 0.5)), axis = one ? (Math.abs(s.a.y - s.b.y) < 1 ? 'y' : 'x') : stacked ? 'y' : 'x', c = axis === 'y' ? 'cy' : 'cx';
-      const order = sib.filter((k) => k.id === drag || row.some((i) => i.id === k.id)), i = order.findIndex((k) => k.id === drag), of = (k) => map.at.get(k.id)[c], flip = !one && of(order.filter((k) => k.id !== drag)[0]) > of(order.filter((k) => k.id !== drag).at(-1)) ? -1 : 1;
+      // 兄弟排成直的還是橫的：上下範圍互相錯開的就是直的。組織圖同一排裡直的橫的都有，照提示線的方向比
+      const one = row.length === 1, mixed = structure === 'org' || structure === 'up', stacked = row.every((i, m) => row.every((j, k) => k <= m || Math.abs(i.cy - j.cy) >= (i.h + j.h) / 2 - 0.5)), axis = one || mixed ? (Math.abs(s.a.y - s.b.y) < 1 ? 'y' : 'x') : stacked ? 'y' : 'x', c = axis === 'y' ? 'cy' : 'cx';
+      const order = sib.filter((k) => k.id === drag || row.some((i) => i.id === k.id)), i = order.findIndex((k) => k.id === drag), of = (k) => map.at.get(k.id)[c], flip = !one && !mixed && of(order.filter((k) => k.id !== drag)[0]) > of(order.filter((k) => k.id !== drag).at(-1)) ? -1 : 1;
       if (order[i - 1]) assert.ok((spot[axis] - of(order[i - 1])) * flip > 0, `${structure}：${s.parent}#${s.index} 提示線在前一個的前面`); if (order[i + 1]) assert.ok((of(order[i + 1]) - spot[axis]) * flip > 0, `${structure}：${s.parent}#${s.index} 提示線在後一個的後面`); checked++;
     }
   }

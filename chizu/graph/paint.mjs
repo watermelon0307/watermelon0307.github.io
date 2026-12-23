@@ -50,6 +50,9 @@ export function pointOn(g, t) {
   return { x: at(g.ax, g.bx, g.cx, g.dx), y: at(g.ay, g.by, g.cy, g.dy) };
 }
 
+// 拉近看時字也跟著大一點，但不會像節點那樣一直放大
+export const textScaleAt = (theme, z) => (theme.scale || 1) * (z > 1 ? Math.min(1.5, Math.round(Math.sqrt(z) * 8) / 8) : 1);
+
 export class Painter {
   constructor() {
     this.labeler = new Labeler(); this.nodeBaskets = new Baskets(); this.wireBaskets = new Baskets(); this.arrows = new Baskets(); this.size(0);
@@ -63,7 +66,7 @@ export class Painter {
     const { scene, cam } = f;
     if (this.px.length !== scene.nodes.length) this.size(scene.nodes.length);
     Object.assign(f, { px: this.px, py: this.py, pr: this.pr, shown: this.shown, seen: this.seen, z: cam.z, w: cam.w, h: cam.h, fading: false });
-    f.textScale = (f.theme.scale || 1) * (cam.z > 1 ? Math.min(1.5, Math.round(Math.sqrt(cam.z) * 8) / 8) : 1);
+    f.textScale = textScaleAt(f.theme, cam.z);
     f.z2 = `${f.textScale}|${f.theme.font.ui}|${f.theme.weight.title}`; f.labelScale = f.options.labelScale || 1; f.labels = f.options.labels;
     f.labelLimit = f.still ? 4000 : clamp(Math.round((cam.w * cam.h) / 5600), 22, 170); f.labelTop = clamp(Math.round((cam.w * cam.h) / 24000), 6, 60);
     this.project(f);

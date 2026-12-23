@@ -4,6 +4,7 @@
 // 「停住」有三種：這一步在等（parked：等時間、等你回覆，不占位子也不算時間）、整條暫停（paused）、整條要結束（halt）。
 import { signal } from '../../core/lib.mjs';
 import { db } from '../../core/db.mjs';
+import { store } from '../../core/store.mjs';
 import { newId } from '../../core/id.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -16,13 +17,14 @@ import { addSpent } from '../cost.mjs';
 import { plan, parseKey } from './graph.mjs';
 import { FlowError, stopError, readError, errorRecord, canRetry, isUnsure, backoff } from './errors.mjs';
 import { sleepUntil, orStop, untilOnline, anySignal, reasonOf, Stopwatch, Slots } from './clock.mjs';
-import { brief } from './brief.mjs';
-import { saveOpen, dropOpen, saveOut, dropOuts } from './keep.mjs';
-import { noteChanges } from './undo.mjs';
+import { brief, plain } from './brief.mjs';
+import { saveOpen, dropOpen, saveOut, dropOut } from './keep.mjs';
+import { noteChanges, undoRun } from './undo.mjs';
 import { markOrigin, startWork } from './origin.mjs';
 import { passPermission, passBudget, passBatch, passEmergency, isOnce } from './gate.mjs';
 import { runContainer } from './loops.mjs';
-import { makeCtx } from './ctx.mjs';
+import { makeCtx, waitFor } from './ctx.mjs';
+import { runSub } from './launch.mjs';
 
 export const END = new Set(['completed', 'partial', 'failed', 'cancelled', 'timed_out', 'rolled_back']);
 export const isEnded = (r) => END.has(r?.status);
@@ -30,6 +32,8 @@ const MAX_STEPS = 5000, MAX_LOG = 500, OFFLINE_WAIT = 12 * 3600000;
 const free = { take: async () => {}, give: () => {} };                                // 子流程、試跑不排隊，也不占「同時跑幾條」的名額
 const drop = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 const seconds = (n) => fmtDuration(n / 60).replace(/^0 分鐘$/, `${n} 秒`);
+
+const written = async () => { await store.flush(); await store.flush(); };                // 正好有別人在寫時，第一次會提早回來
 
 export const childLayer = (up, parent, prefix, frame) => new Layer(up, parent, prefix, frame);
 /** 一層：最外層，或迴圈的某一輪。failed 之後這一層（和它裡面的）不再開始新的步驟 */
@@ -47,7 +51,7 @@ export class FlowRun {
     this.flow = flow; this.id = o.id || newId('run'); this.mode = o.mode || 'live'; this.source = o.source || 'manual'; this.data = o.data || {};
     this.chain = o.chain || (flow.id ? [flow.id] : []); this.depth = o.depth || 0; this.up = o.up || null; this.due = o.due || null; this.only = o.only || null; this.real = !!o.real; this.forError = !!o.forError;
     this.seat = o.seat || free; this.outs = new Map(); this.busy = new Map(); this.doubt = new Set(); this.doors = new Map(); this.kids = new Set();
-    this.memo = {}; this.allow = new Set(); this.batch = null; this.count = 0; this.halt = null; this.paused = false; this.waiters = new Set(); this.used = 0;
+    this.memo = {}; this.allow = new Set(); this.batch = null; this.count = 0; this.halt = null; this.paused = false; this.waiters = new Set(); this.used = 0; this.stored = new Set();
     this.ctl = new AbortController(); this.slots = new Slots(flow.limits.maxParallelNodes); this.saved = !o.only && o.mode !== 'test';
     const nodes = Object.fromEntries(flow.nodes.filter((n) => !n.parent).map((n) => [n.id, { status: 'idle' }])), safe = secrets.redact(structuredClone(flow));
     this.record = signal({ id: this.id, flowId: flow.id || null, name: flow.title, version: flow.version, mode: this.mode, source: this.source, trigger: { type: flow.trigger.type, data: brief(this.data) }, status: 'queued', startedAt: nowISO(), endedAt: null, ms: 0, cost: 0, nodes, log: [], flow: safe, error: null, resumeOf: o.resumeOf || null, ...(this.due ? { due: this.due } : {}), ...(this.up ? { parentRun: this.up.id } : {}) });
@@ -143,7 +147,7 @@ export class FlowRun {
 
   // ---------- 一步 ----------
   async step(layer, node, key) {
-    const def = nodeType(node.type), box = { key, node, def, layer, ctl: new AbortController(), parked: false, mood: 'running', counts: {}, startedAt: nowISO(), ids: [] };
+    const def = nodeType(node.type), box = { key, node, def, layer, ctl: new AbortController(), parked: false, mood: 'running', counts: {}, startedAt: nowISO(), from: Date.now(), ids: [] };
     const both = anySignal(this.ctl.signal, box.ctl.signal); box.signal = both.signal; this.busy.set(key, box);
     try {
       if (++this.count > MAX_STEPS) throw new FlowError(`這次執行已經做了 ${MAX_STEPS} 步，先停下來。請檢查迴圈是不是跑太多次。`, 'limit');
@@ -235,13 +239,14 @@ export class FlowRun {
     const { $port, $undo, $stop, $cost, ...out } = raw || {}, { key, node } = box, ids = [].concat(out.undoIds || [], $undo || [], out.undoId || [], box.ids).filter(Boolean);
     if ($cost) this.spend($cost, box);
     if (ids.length) { const touched = await noteChanges(this.id, key, node.name, ids); markOrigin([...ids, ...touched], this.chain); }
-    const output = raw ? out : null; this.outs.set(key, output); if (this.saved || this.only) await saveOut(this.id, key, output);
-    this.patch(key, { status: 'done', startedAt: box.startedAt, ms: Math.max(0, Date.now() - Date.parse(box.startedAt)), output: brief(output), port: realPort(node, $port || 'out') || $port || 'out', undoId: ids.at(-1), error: undefined, until: undefined, progress: undefined, began: undefined, attempt: undefined, ask: undefined, why: undefined, ...(box.spare ? { spare: box.spare } : {}), ...more });
+    const output = raw ? out : null; this.outs.set(key, output); if (this.mode === 'live') await written();   // 改動先真的寫進去才算做完，不然這時候關掉分頁，紀錄說做了、東西卻不見
+    await this.keepOut(key, output); delete this.memo[key];
+    this.patch(key, { status: 'done', startedAt: box.startedAt, ms: Date.now() - box.from, output: brief(output), port: realPort(node, $port || 'out') || $port || 'out', undoId: ids.at(-1), error: undefined, until: undefined, progress: undefined, began: undefined, attempt: undefined, ask: undefined, why: undefined, ...(box.spare ? { spare: box.spare } : {}), ...more });
     if (box.def && isOnce(box.def, box.params || node.params)) await this.flush();
     if ($stop) this.stop($stop, $stop === 'failed' ? new FlowError(out.message || '流程設定在這裡停下來，並算作失敗。', 'ended') : null, (this.ending = { key, message: out.message }));
   }
   async failStep(box, e) {
-    const { key, node, layer } = box, err = readError(e), begun = !!box.sent && isOnce(box.def || {}, box.params || node.params || {}), base = { startedAt: box.startedAt, ms: Math.max(0, Date.now() - Date.parse(box.startedAt)), until: undefined, ask: undefined, progress: undefined, attempt: undefined, why: undefined };
+    const { key, node, layer } = box, err = readError(e), begun = !!box.sent && isOnce(box.def || {}, box.params || node.params || {}), base = { startedAt: box.startedAt, ms: Date.now() - box.from, until: undefined, ask: undefined, progress: undefined, attempt: undefined, why: undefined };
     if (box.ids.length) markOrigin([...box.ids, ...(await noteChanges(this.id, key, node.name, box.ids))], this.chain);
     if (!this.halt && (e?.aside || (layer.stopped && err.code === 'stopped'))) return this.patch(key, box.acts ? { ...base, status: 'failed', error: { code: 'stopped', message: '做到一半停下來了，不確定做到哪裡。', unsure: true } } : { ...base, status: 'idle', startedAt: undefined, ms: undefined });
     if (this.halt) {
@@ -250,7 +255,7 @@ export class FlowRun {
       if (this.ending && !(begun && !box.parked)) return this.patch(key, { ...base, status: 'skipped', why: 'ended' });
       return this.patch(key, { ...base, status: 'failed', error: begun && !box.parked ? { code: whole ? 'timeout' : 'stopped', message: '停下來的時候正在送出，不確定對方有沒有收到。', unsure: true } : { code: whole ? 'timeout' : 'stopped', message: whole ? '時間到了，這一步還沒做完。' : '停下來的時候還沒做完。' } });
     }
-    const error = errorRecord(err); if (e?.unsure) error.unsure = true; this.log(err.message, 'error', key);
+    const error = errorRecord(err); if (e?.unsure) error.unsure = true; if (!err.key || err.key === key) this.log(err.message, 'error', key);
     const state = { ...base, status: 'failed', error, began: undefined }, wired = this.flow.nodes.some((n) => (n.dependsOn || []).some((d) => { const p = parseDep(d); return p.id === node.id && p.port === 'error'; }));
     this.firstError ||= { node: err.key || key, message: err.message, code: err.code };
     if (node.onError.mode === 'branch' || wired) { this.outs.set(key, { error }); await this.keepOut(key, { error }); return this.patch(key, { ...state, passed: 'error' }); }
@@ -258,7 +263,12 @@ export class FlowRun {
     this.patch(key, state); if (this.flow.errorPolicy === 'continue') return;
     throw { ...err, key: err.key || key };
   }
-  keepOut(key, value) { return this.saved ? saveOut(this.id, key, value) : Promise.resolve(); }
+  keepOut(key, value) { if (!this.saved) return Promise.resolve(); this.stored.add(key); return saveOut(this.id, key, value); }
+  /** 一輪迴圈做完，裡面每一步的完整輸出就不用留了 */
+  forget(prefix) {
+    for (const k of this.outs.keys()) if (k.startsWith(prefix)) this.outs.delete(k); for (const k of Object.keys(this.memo)) if (k.startsWith(prefix)) delete this.memo[k];
+    const old = [...this.stored].filter((k) => k.startsWith(prefix)); old.forEach((k) => this.stored.delete(k)); if (old.length) dropOut(this.id, old).catch(() => {});
+  }
   /** 記虹幣：這一步、這次執行、上一層、日帳 */
   spend(coins, box, booked = false) {
     const n = Math.max(0, Math.round(Number(coins) || 0)); if (!n) return;
@@ -266,10 +276,37 @@ export class FlowRun {
     if (!booked && this.flow.id) addSpent(this.flow.id, n); this.up?.spend(n, this.upBox, true);
   }
   async askDoubt(box) {
+    if (this.sure !== undefined) { this.doubt.delete(box.key); return this.sure; }
     this.log(`上次在「${box.node.name}」中斷了，不確定有沒有送出去，等你確認`, 'warn', box.key);
     const answer = await this.park(box, { status: 'unknown', error: { code: 'unknown', message: '上次執行到這裡中斷了，不確定對方有沒有收到。' } }, () => orStop(new Promise((ok) => this.doors.set(box.key, ok)), box.signal)).finally(() => this.doors.delete(box.key));
     this.doubt.delete(box.key); this.log(answer.sent ? '你確認已經送出，接著往下做' : '你確認沒有送出，重新做一次', 'info', box.key); return answer.sent;
   }
+
+  // ---------- 問你、等待：都會記住，重新整理之後不會再問一次、也不會重新計時 ----------
+  /** 這一步第幾次問、第幾次等：重跑到同一個地方時，拿回上次的結果 */
+  memoOf(box, slot) {
+    const n = (box.counts[slot] = (box.counts[slot] || 0) + 1), name = slot + n, all = () => (this.memo[box.key] ||= {});
+    return { get: () => this.memo[box.key]?.[name], set: (v) => { all()[name] = v; return this.keepOpen(); } };
+  }
+  /** 停下來問你。同一步一次只問一件事 → { ok, value, note, timedOut } */
+  async ask(box, ask, slot = 'own') {
+    const before = box.asking; let release; box.asking = new Promise((ok) => { release = ok; }); await before;
+    try {
+      const memo = this.memoOf(box, slot), old = memo.get(), mine = ask.value ?? ask.show; if (old?.answer) return old.answer.same ? { ...old.answer, value: mine } : old.answer;
+      const until = old?.until || ask.until || (Number(ask.timeoutMinutes) > 0 ? new Date(Date.now() + ask.timeoutMinutes * 60000).toISOString() : null), shown = secrets.redact(plain({ ...ask, until: undefined })); await memo.set({ until });
+      const answer = await this.park(box, { status: 'approval', ask: shown, until: until || undefined }, () => this.door(box, until)), same = JSON.stringify(answer.value) === JSON.stringify(shown.value ?? shown.show);
+      await memo.set({ until, answer: { ...answer, ...(same ? { value: undefined, same } : {}) } }); if (answer.note) this.log(`你留了一句話：${answer.note}`, 'info', box.key);
+      return same ? { ...answer, value: mine } : answer;
+    } finally { release(); }
+  }
+  /** 等 approve() 從外面把答案送進來；有期限的時間到了就當作沒有回覆 */
+  door(box, until) {
+    const answer = new Promise((ok) => this.doors.set(box.key, ok)), stop = new AbortController(), late = until ? sleepUntil(Date.parse(until), stop.signal).then(() => ({ ok: false, timedOut: true }), () => new Promise(() => {})) : null;
+    return orStop(late ? Promise.race([answer, late]) : answer, box.signal).finally(() => { stop.abort(); this.doors.delete(box.key); });
+  }
+  answer(key, a) { const open = this.doors.get(key); if (!open) return false; this.doors.delete(key); open(a); return true; }
+  waitFor(box, o) { return waitFor(this, box, o); }
+  runSub(box, flowId, data, o) { return runSub(this, box, flowId, data, o); }
 
   // ---------- 收尾 ----------
   async finish(error) {
@@ -277,9 +314,14 @@ export class FlowRun {
     if (halt) { status = halt.status; if (halt.error && status !== 'cancelled') problem = { node: this.ending?.key || halt.key || null, message: halt.error.message, code: halt.error.code }; }
     else if (error) { const err = readError(error); status = 'failed'; problem = { node: error.key || null, message: err.message, code: err.code }; }
     else { status = failed.length ? 'partial' : 'completed'; if (failed.length) problem = this.firstError || null; }
-    const say = { completed: this.ending?.message || '全部完成', partial: '做完了，但有幾步沒有成功', failed: '沒有完成', cancelled: this.ending?.message || halt?.error?.message || '已經停止', timed_out: problem?.message }[status]; if (say) this.log(say, status === 'completed' ? 'info' : status === 'cancelled' ? 'info' : 'warn');
+    if (this.flow.errorPolicy === 'rollback' && this.mode === 'live' && (status === 'failed' || status === 'timed_out') && (await this.undoAll())) status = 'rolled_back';
+    const say = { rolled_back: '沒有完成，改過的東西已經還原', completed: this.ending?.message || '全部完成', partial: '做完了，但有幾步沒有成功', failed: '沒有完成', cancelled: this.ending?.message || halt?.error?.message || '已經停止', timed_out: problem?.message }[status]; if (say) this.log(say, status === 'completed' ? 'info' : status === 'cancelled' ? 'info' : 'warn');
     this.set({ status, error: problem, endedAt: nowISO(), ms: Math.round(this.watch.used) }); this.seat.give(); await this.flush(); await dropOpen(this.id);
-    if (this.only) await dropOuts(this.id);
     return this.now;
+  }
+  /** 出錯就全部還原（流程設定的 rollback）。還原不了的、你後來改過的照實寫進紀錄 */
+  async undoAll() {
+    await this.flush(); const { undone, kept, keys } = await undoRun(this.now), nodes = { ...this.now.nodes }; for (const k of keys) nodes[k] = { ...nodes[k], undone: true }; this.set({ nodes });
+    if (undone) this.log(`照設定還原了 ${undone} 個變更`); for (const text of kept) this.log(text, 'warn'); await written(); return undone > 0;
   }
 }

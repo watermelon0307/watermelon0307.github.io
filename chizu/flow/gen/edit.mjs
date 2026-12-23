@@ -4,8 +4,8 @@ import { removeNodes, parseDep, TRIGGER, upstream } from '../model.mjs';
 import { whenText } from './explain.mjs';
 import { parseWhen } from '../../nl/index.mjs';
 import { G, R, NAME, LENGTH, minutes, sheet, strike, take, find, tidy, spanText } from './words.mjs';
-import { readWhen, setTime } from './when.mjs';
-import { readPlan, readControls, readIfs, langOf } from './plan.mjs';
+import { readWhen, setTime, offDays, without } from './when.mjs';
+import { readPlan, readControls, readIfs, langOf, placeIn, noRange } from './plan.mjs';
 import { readCondition, flip } from './cond.mjs';
 import { sourceSpec, partOf, RANGE_NAME, subjectOf } from './steps.mjs';
 import { bench } from './bench.mjs';
@@ -41,11 +41,7 @@ function retime(e, sh, ctx) {
   if (move && t.beforeMinutes != null) return apply(e, { ...t, beforeMinutes: Math.max(0, t.beforeMinutes + minutes(move.m[2], move.m[3]) * (R`提|早`.test(move.m[1]) ? 1 : -1)) });
   return days(e, sh) || rest(e, sh, ctx);
 }
-function days(e, sh) {
-  const t = e.flow.trigger, off = take(sh, G`(?:除了|跳過|不含)\s*(?:每?(?:週|星期|禮拜)([一二三四五六日天]+)|週末|假日)(?:以外|之外)?(?:不要?跑|都?不要|不用)?|(?:週末|假日)(?:不要?跑|都?不要|不用)`);
-  if (off) { const cut = off.m[1] ? [...off.m[1]].map((c) => '一二三四五六日'.indexOf(c.replace('天', '日')) + 1) : [6, 7], days = (t.every === 'week' ? t.days : [1, 2, 3, 4, 5, 6, 7]).filter((d) => !cut.includes(d)); if (t.type === 'repeat' && days.length) return apply(e, { ...t, every: 'week', days }); }
-  return '';
-}
+function days(e, sh) { const t = e.flow.trigger, next = without(t, offDays(sh)); return next === t ? '' : apply(e, next); }
 function rest(e, sh, ctx) {
   const t = e.flow.trigger, clock = t.time || '';
   const w = readWhen(sh, ctx), own = w && !(w.trigger.type === 'once' && t.type !== 'once') && w.trigger.type !== 'manual';
@@ -174,12 +170,14 @@ const FILLER = G`(?:幫我|通知|這個|這條|流程|請|麻煩|可以|把|將
 export function editByRules(flow, text, ctx) {
   const e = { flow, notes: [] }, say = [], sh = sheet(text), add = (x) => { for (const s of [].concat(x || [])) if (s && !say.includes(s)) say.push(s); };
   const name = take(sh, G`(?:(?:把)?(?:名字|名稱|標題)(?:改成?|改為|叫做?|換成?)|改名(?:成|為|叫)?|叫做)\s*(?:${NAME}|([^，。；\s]{1,24}))`); if (name) { const t = name.raw(1) || name.raw(2); e.flow = { ...e.flow, title: t }; add(`名稱改成「${t}」`); }
+  const spot = placeIn(sh, R`天氣|地點`.test(sh.s)), sky = spot && flow.nodes.find((n) => n.type === 'weather.forecast');
+  if (sky) { e.flow = patch(e.flow, sky.id, { place: spot }); take(sh, G`的?(?:天氣|地點)`); add(`天氣改看${spot}`); } else if (spot) ctx = { ...ctx, place: spot };
   add(control(e, sh)); add(restyle(e, sh)); add(days(e, sh)); const ifs = readIfs(sh);              // 條件要先讀：「沒有行程就不要跑」不是要拿掉行程
   // 先看「不要…」「拿掉…」，剩下的才是要加的
   for (const re of [G`(?:把)?([^，。；\n]{1,14}?)(?:拿掉|去掉|移除|刪掉|刪除|取消)`, G`(?:不要|不用|別|拿掉|去掉|移除|刪掉|取消|不必|不看)(?:再)?(?:看|放|有|列)?\s*([^，。；\n]{1,16})`]) for (let h; (h = find(sh, re));) { const [a, z] = h.m.indices[1], part = sheet(sh.raw.slice(a, z)), plan = readPlan(part), mute = R`通知|提醒`.test(part.s); strike(sh, h.at, h.end); const did = drop(e, mute ? { sources: [], works: [], outs: [{ kind: 'stop', mute: true }] } : plan, ctx); add(did); }
   add(retime(e, sh, ctx)); const plan = readPlan(sh); add(drop(e, { sources: [], works: [], outs: plan.outs.filter((o) => o.kind === 'stop' && o.mute) }, ctx));
   for (const s of plan.sources) add(addData(e, s, ctx)); for (const w of plan.works.filter((x) => x.kind !== 'tidy')) add(addWork(e, w, ctx)); for (const i of ifs) { const done = i.order ? order(e, i) : addIf(e, i, ctx); if (done) add(done); else e.notes.push(`「${tidy(i.text)}」這個條件我看不懂，先沒有改。`); }
   for (const o of plan.outs.filter((x) => x.kind !== 'stop')) add(addOut(e, o, ctx));
-  const left = tidy(sheet(plan.left).s.replace(FILLER, ' ')), real = left.replace(/[\s，。、；]/g, ''); return { flow: e.flow, changes: say, notes: [...new Set(e.notes)], left: real.length > 1 ? tidy(plan.left) : '' };
+  const left = tidy(noRange(plan.left).replace(FILLER, ' ')), real = left.replace(/[\s，。、；]/g, ''); return { flow: e.flow, changes: say, notes: [...new Set(e.notes)], left: real.length > 1 ? tidy(plan.left) : '' };
 }
 function order(e, i) { const n = e.flow.nodes.find((x) => x.type === 'ai.generate'); if (!n) return ''; e.flow = patch(e.flow, n.id, { prompt: `${n.params.prompt || ''}\n${tidy(i.text)}時，${i.orderText}。` }); return `${tidy(i.text)}時，${i.orderText}`; }

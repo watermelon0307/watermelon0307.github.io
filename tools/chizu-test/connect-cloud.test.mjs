@@ -76,6 +76,7 @@ test('GitHub：issue 不會混進 PR；建立 issue；次數限制和沒有權�
 const items = []; let n = 0;
 function drive({ method, path, query, headers, json }) {
   if (headers.authorization !== 'Bearer ya29.good') return { status: 401, body: { error: { message: 'Invalid Credentials' } } };
+  if (path === '/drive/v3/about') return { body: { user: { emailAddress: 'ming@example.com' }, storageQuota: { limit: '16106127360', usage: '1106127360' } } };
   if (path === '/drive/v3/files' && method === 'GET') { const name = /name='((?:[^'\\]|\\.)*)'/.exec(query.q)?.[1]?.replace(/\\(.)/g, '$1'), dir = /'([^']*)' in parents/.exec(query.q)[1], isDir = /mimeType='/.test(query.q), notDir = /mimeType!='/.test(query.q); return { body: { files: items.filter((i) => i.parents[0] === dir && (!name || i.name === name) && (!isDir || /folder/.test(i.mimeType)) && (!notDir || !/folder/.test(i.mimeType))) } }; }
   if (path === '/drive/v3/files') { const i = { id: 'f' + ++n, ...json }; items.push(i); return { body: { id: i.id } }; }
   const up = web.last(); if (path.startsWith('/upload/')) { const edge = /boundary=(.+)$/.exec(headers['content-type'])[1], [, meta, body] = up.text.split('--' + edge), i = { id: 'f' + ++n, mimeType: 'text/markdown', ...JSON.parse(meta.split('\r\n\r\n')[1]), data: body.split('\r\n\r\n').slice(1).join('\r\n\r\n').replace(/\r\n$/, '') }; items.push(i); return { body: { id: i.id, md5Checksum: md5(i.data) } }; }

@@ -1,7 +1,7 @@
 // 請你確認：停下來等你看過、改過、填好再繼續。沒有回覆絕對不會當成同意。
 import { addMinutes, fmtDuration } from '../../core/time.mjs';
 import { defineNode } from '../registry.mjs';
-import { clampNum, fail, inputText, nowISO, show, toText } from './util.mjs';
+import { clampNum, fail, inputText, nowISO, show, toText, num, asList } from './util.mjs';
 
 const MONTH = 43200;
 // 引擎會記住期限（重新打開也算數）；這裡再看一次時鐘，引擎沒有處理時也不會永遠卡著
@@ -46,8 +46,13 @@ defineNode({
     const value = Object.fromEntries(fields.map((f) => [f.id, f.default ?? (f.type === 'toggle' ? false : f.type === 'tags' ? [] : '')]));
     const r = await askWithin(ctx, { title: toText(p.title).trim() || '繼續之前，需要你填一下', fields, value, until: deadline(p) });
     if (r.timedOut || r.timeout) throw fail(`等了 ${fmtDuration(clampNum(p.timeoutMinutes, 0, 0, MONTH))}沒有填，先停下來。`, 'timeout'); if (!r.ok) throw fail('你選擇先不填，流程停在這裡。', 'stopped');
-    const values = { ...value, ...(r.value && typeof r.value === 'object' ? r.value : {}) }, miss = fields.filter((f) => f.required && blank(values[f.id])); if (miss.length) throw fail(`還沒填${miss.map((f) => `「${f.label || f.id}」`).join('')}。`);
+    const raw = { ...value, ...(r.value && typeof r.value === 'object' ? r.value : {}) }, values = { ...raw, ...Object.fromEntries(fields.map((f) => [f.id, typed(f, raw[f.id])])) }, miss = fields.filter((f) => f.required && blank(values[f.id])); if (miss.length) throw fail(`還沒填${miss.map((f) => `「${f.label || f.id}」`).join('')}。`);
     return { values, ...values };
   }
 });
+// 表單回來的可能都是文字，照題目的型別轉好，後面的條件和算式才能直接用
+function typed(f, v) {
+  if (f.type === 'number') { if (blank(v)) return null; const n = num(v); if (n === null) throw fail(`「${f.label || f.id}」要填數字。`); return n; }
+  return f.type === 'toggle' ? v === true || v === 'true' : f.type === 'tags' ? asList(v) : v;
+}
 function sampleOf(f) { return f.default ?? (f.type === 'select' ? f.options?.[0]?.v ?? '' : SAMPLE[f.type] ?? '範例'); }

@@ -22,7 +22,7 @@ async function send(conn, p, o) {
   if (!id) throw fail('bad', '沒有內容可以傳', {}); return { sent: true, id };
 }
 export default defineService({
-  id: 'telegram', name: 'Telegram', logo: 'telegram', group: 'send', desc: '傳通知給自己，或把傳給機器人的訊息收進來', keywords: '訊息 通知 bot 機器人 tg', can: ['message'],
+  id: 'telegram', name: 'Telegram', logo: 'telegram', group: 'send', desc: '傳通知給自己，或把傳給機器人的訊息收進來', keywords: '訊息 通知 bot 機器人 tg', can: ['message'], allow: ['read', 'external'],
   hosts: ['api.telegram.org'], how: 'direct', cors: 'ok', why: 'Telegram 允許網頁直接連，建立一個自己的機器人就能用。',
   auth: { type: 'token', fields: [{ id: 'token', label: '機器人權杖', type: 'secret', secret: true, required: true, placeholder: '123456789:AAF…' }, { id: 'chat', label: '傳到哪個聊天室', type: 'text', placeholder: '按右邊的按鈕自動找', find: { label: '找聊天室', run: findChats }, hint: '先在 Telegram 跟機器人說一句話，才找得到' }],
     help: [{ text: '在 Telegram 找 @BotFather，傳 /newbot，照著取名字，它會給你一組權杖。', link: { label: '打開 BotFather', url: 'https://t.me/BotFather' } }, { text: '打開你剛建立的機器人，按「開始」或傳一句話，它才能傳訊息給你。' }, { text: '把權杖貼到下面，再按「找聊天室」。' }] },

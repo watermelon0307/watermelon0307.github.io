@@ -16,16 +16,30 @@ async function play(flow, onStep, pace, signal) {
 /**
  * text → { flow, questions:[{ id, text, options:[{ label, value, best }], input, hint }], notes:[給使用者看的話], by:'ai'|'rules', known }
  * answers：{ [問題 id]: 答案 }，把問題的答案帶進來再生成一次。mode：指定執行方式。onStep(flow)：生成途中的流程，節點逐步變多。
- * known 為 false 代表看不懂要做什麼（flow 可能沒有步驟），畫面要請使用者換個說法。
+ * known 為 false 代表看不懂要做什麼（flow 可能沒有步驟），畫面要請使用者換個說法。suggest 是照內容建議的執行方式，給畫面提醒用。
  */
 export async function generateFlow(text, { answers = {}, onStep, signal, mode, ai = true, pace = 160, complete, ctx } = {}) {
   const said = String(text || '').trim(); if (!said) throw new Error('先寫下想自動完成的事。');
   const now = ctx || await context(), rules = buildFlow(said, now, answers); let out = { ...rules, by: 'rules' }; if (ai && !complete) await loadBrain();
   if (ai && (complete || modelReady())) { const r = await draftByModel({ text: said, answers, rules, ctx: now, onStep, signal, complete }); out = r.flow ? { ...rules, ...r, by: 'ai' } : { ...out, notes: [...out.notes, ...(r.note ? [r.note] : [])] }; }
   if (signal?.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
-  if (mode && !rules.plan.ctl.mode) out.flow = { ...out.flow, executionMode: mode };
+  const suggest = out.flow.executionMode; if (mode && !rules.plan.ctl.mode) out.flow = { ...out.flow, executionMode: mode };
   if (onStep && out.by === 'rules' && out.flow.nodes.length) await play(out.flow, onStep, pace, signal);
-  const { flow, notes, known, by } = out; return { flow, questions: rules.questions.slice(0, 2), notes, by, known: by === 'ai' ? flow.nodes.length > 0 : known };
+  const { flow, notes, known, by } = out; return { flow, questions: rules.questions.slice(0, 2), notes, by, known: by === 'ai' ? flow.nodes.length > 0 : known, suggest };
+}
+/**
+ * 回答問題之後的流程。規則排的重新排一次（很快）；模型排的只換掉這個答案影響到的設定，步驟不動，不必再等一次模型。
+ * prev 是 generateFlow 的結果，before 是上一次的答案。
+ */
+export async function answerFlow(prev, text, answers, { before = {}, mode, ctx } = {}) {
+  const now = ctx || await context(); if (prev.by !== 'ai') return generateFlow(text, { answers, mode, ctx: now, ai: false });
+  const old = buildFlow(text, { ...now }, before), next = buildFlow(text, { ...now }, answers), same = (a, b) => JSON.stringify(a) === JSON.stringify(b); let flow = prev.flow;
+  if (!same(old.flow.trigger, next.flow.trigger)) flow = { ...flow, trigger: { ...next.flow.trigger, x: null, y: null } };
+  for (const n of next.flow.nodes) {
+    const was = old.flow.nodes.find((x) => x.id === n.id && x.type === n.type)?.params || {}, diff = Object.fromEntries(Object.entries(n.params).filter(([k, v]) => !same(v, was[k]) && typeof v !== 'object'));
+    if (Object.keys(diff).length) flow = { ...flow, nodes: flow.nodes.map((x) => (x.type === n.type ? { ...x, params: { ...x.params, ...diff } } : x)) };
+  }
+  return { ...prev, flow: layout(flow), questions: next.questions.slice(0, 2) };
 }
 /** 用一句話改流程 → { flow, changes:[改了什麼], notes, by }。看不懂時 changes 是空的，flow 原封不動。 */
 export async function editFlow(flow, text, { ai = true, signal, complete, ctx } = {}) {

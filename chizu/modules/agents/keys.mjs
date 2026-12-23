@@ -1,15 +1,14 @@
 // 憑證：每一把鑰匙叫什麼、能送到哪裡、誰在用、多久沒用了。看不到內容，只有末四碼。
 import { html, useState } from '../../core/lib.mjs';
-import { settings } from '../../core/settings.mjs';
-import { store } from '../../core/store.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtAgo, diffDays, today } from '../../core/time.mjs';
-import { Icon, Btn, Chip, Input, Field, Empty, Note, sheet, menu, confirm, toast, cx } from '../../core/ui.mjs';
+import { Icon, Btn, Chip, Input, Field, Empty, sheet, menu, confirm, toast, cx } from '../../core/ui.mjs';
+import { Frame, fail, useSecrets } from './kit.mjs';
+import { store } from '../../core/store.mjs';
 import { providers } from '../../ai/providers.mjs';
 import { connections } from '../../connect/connections.mjs';
-import { Frame, useSecrets, fail } from './kit.mjs';
 
 const IDLE = 60;                                                                    // 幾天沒用就提醒
 const mentions = (v, name) => (typeof v === 'string' ? v === name || v.includes(`secret:${name}}`) || v.includes(`secret:${name} `) : Array.isArray(v) ? v.some((x) => mentions(x, name)) : v && typeof v === 'object' ? Object.values(v).some((x) => mentions(x, name)) : false);
@@ -55,4 +54,3 @@ export default function Keys({ base = '#/agents' }) {
     ${list.length ? html`<ul class="ag-keys">${list.map((k) => html`<${Key} key=${k.name} k=${k} base=${base} />`)}</ul>` : html`<${Empty} icon="key-round" title="還沒有存放憑證" text="接模型、連第三方服務、寫自動化要用的金鑰和密碼都放這裡。流程和匯出檔只會有名字，不會有內容。" action=${html`<${Btn} icon="plus" onClick=${add}>新增憑證</${Btn}>`} />`}
     <div class="ag-key-f"><${Icon} n="lock" /><div><b>只放在這台裝置</b><p>內容加密後存在這個瀏覽器，不會跟著同步、備份或分享出去。換一台裝置，或清掉瀏覽器資料之後，要重新填一次。MCP 服務的授權另外放在餘溫的憑證庫，到<button type="button" class="cz-link" onClick=${() => pane.go(base + '/mcp')}>MCP 工具</button>管理。</p></div></div></div></${Frame}>`;
 }
-export { settings, Note };

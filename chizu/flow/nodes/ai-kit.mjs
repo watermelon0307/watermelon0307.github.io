@@ -80,16 +80,20 @@ export async function callModel(ctx, { use = 'write', system, prompt, json = fal
 export async function callJSON(ctx, { schema, ...o }) {
   let last = '';
   for (let i = 0; i < 2; i++) {
-    const v = await callModel(ctx, { ...o, json: true, prompt: i ? `${o.prompt}\n\n上一次的輸出不符合要求：${last}。請重新輸出完整、正確的 JSON。` : o.prompt }); if (!schema) return v;
+    let v; try { v = await callModel(ctx, { ...o, json: true, prompt: i ? `${o.prompt}\n\n上一次的輸出不符合要求：${last}。請重新輸出完整、正確的 JSON。` : o.prompt }); } catch (e) { if (e.code !== 'format' || i) throw e; last = '讀不出 JSON'; continue; } if (!schema) return v;
     const r = check(schema, v); if (!r.errors.length) return r.value; last = r.errors.slice(0, 5).join('；');
   }
   throw fail(`模型給的資料不符合要的格式：${last}。可以換一個模型，或把格式寫得簡單一點。`, 'format');
 }
-/** 使用者寫的格式：可以是 JSON Schema，也可以是一個例子（{ "標題": "文字", "分數": 5 }），例子自動換成結構 */
+// 欄位右邊寫的白話 → 型別
+const KIND = [[/^(數字|數量|金額|分數|number|integer)$/i, { type: 'number' }], [/^(是否|對錯|真假|boolean|toggle)$/i, { type: 'boolean' }], [/^(日期|date)$/i, { type: 'string', description: '日期，寫成 YYYY-MM-DD' }], [/^(時間|日期時間|datetime)$/i, { type: 'string', description: '時間，寫成 YYYY-MM-DDTHH:mm' }], [/^(清單|多個|標籤|list|tags|array)$/i, { type: 'array', items: { type: 'string' } }], [/^(文字|文本|string|text)$/i, { type: 'string' }]];
+const textKind = (s) => KIND.find(([re]) => re.test(s.trim()))?.[1] || { type: 'string', ...(s.trim() ? { description: s.trim() } : {}) };
+/** 使用者寫的格式：「店名、金額」、名稱＝型別、一個例子（{ "標題": "文字", "分數": 5 }），或 JSON Schema，都換成結構 */
 export function schemaOf(v) {
-  if (v === null || v === undefined || v === '') return null; if (typeof v === 'string') { try { v = JSON.parse(v); } catch { throw fail('「輸出格式」不是正確的 JSON。'); } }
+  if (v === null || v === undefined || v === '' || (typeof v === 'object' && !Object.keys(v).length)) return null;
+  if (typeof v === 'string') { const t = v.trim(); if (/^[[{]/.test(t)) { try { v = JSON.parse(t); } catch { throw fail('要的格式不是正確的 JSON，檢查一下括號和引號有沒有成對。'); } } else { v = Object.fromEntries(t.split(/[,，、\n]+/).map((x) => x.split(/[：:=＝]/).map((y) => y.trim())).filter(([k]) => k).map(([k, y]) => [k, y || '文字'])); if (!Object.keys(v).length) return null; } }
   if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.type === 'string' && (v.properties || v.items || v.enum || !['object', 'array'].includes(v.type)) && ['object', 'array', 'string', 'number', 'integer', 'boolean'].includes(v.type)) return v;
-  const like = (x) => (Array.isArray(x) ? { type: 'array', items: x.length ? like(x[0]) : {} } : x && typeof x === 'object' ? { type: 'object', properties: Object.fromEntries(Object.entries(x).map(([k, y]) => [k, like(y)])), required: Object.keys(x) } : typeof x === 'number' ? { type: 'number' } : typeof x === 'boolean' ? { type: 'boolean' } : { type: 'string', ...(x ? { description: String(x) } : {}) }); return like(v);
+  const like = (x) => (Array.isArray(x) ? { type: 'array', items: x.length ? like(x[0]) : {} } : x && typeof x === 'object' ? { type: 'object', properties: Object.fromEntries(Object.entries(x).map(([k, y]) => [k, like(y)])), required: Object.keys(x) } : typeof x === 'number' ? { type: 'number' } : typeof x === 'boolean' ? { type: 'boolean' } : textKind(String(x ?? ''))); return like(v);
 }
 
 // ---------- 沒有模型時 ----------

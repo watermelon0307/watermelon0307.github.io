@@ -1,4 +1,4 @@
-// 第三方連接的總出口。Flow、備份與同步、匯入、信件、日曆訂閱都從這裡 import；載入時把每個服務的動作登錄成 Flow 的節點（service.<服務>.<動作>）。
+// 應用連接的總出口。Flow、備份與同步、匯入、信件、日曆訂閱都從這裡 import；載入時把每個服務的動作登錄成 Flow 的節點（service.<服務>.<動作>）。
 //
 //   connections（signal，元件裡讀 .value 會自動更新）　connection(id)　connectionsFor({ service, can })　can：files 能存檔案、mail 能寄信、calendar、message、feed
 //   addConnection(serviceId, { name, config, secrets, allow, folder })→連線（先測通才存；測不通丟 ConnectError）

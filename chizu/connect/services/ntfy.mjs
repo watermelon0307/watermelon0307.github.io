@@ -32,10 +32,10 @@ export function listenTopic({ url = 'https://ntfy.sh/', topic, token, since = ''
 export async function readTopic({ url = 'https://ntfy.sh/', topic, token, since = '12h', signal }) { const { data } = await request(`${url.replace(/\/+$/, '')}/${topic}/json`, { query: { poll: 1, since }, as: 'text', name: 'ntfy', signal, headers: token ? { Authorization: `Bearer ${token}` } : {} }); return parseLines(data); }
 
 export default defineService({
-  id: 'ntfy', name: 'ntfy', icon: 'bell-ring', group: 'send', desc: '推播到手機，也能收別的程式送來的訊息', keywords: '推播 通知 手機 webhook', can: ['message'],
+  id: 'ntfy', name: 'ntfy', icon: 'bell-ring', group: 'send', desc: '推播到手機，也能收別的程式送來的訊息', keywords: '推播 通知 手機 webhook', can: ['message'], allow: ['read', 'external'],
   how: 'direct', cors: 'ok', why: 'ntfy 允許網頁直接連，不用註冊。手機裝 ntfy App、訂閱同一個主題就會收到。',
   auth: { type: 'token', fields: [{ id: 'topic', label: '主題', type: 'secret', secret: true, required: true, make: { label: '換一個', run: randomTopic }, hint: '主題等於密碼：知道名稱的人都能讀和送。建議用自動產生的' }, { id: 'url', label: '伺服器', type: 'url', default: 'https://ntfy.sh/', advanced: true, hint: '用自己架的才要改' }, { id: 'token', label: '存取權杖', type: 'secret', secret: true, advanced: true, hint: '公開的 ntfy.sh 不用填' }],
-    help: [{ text: '在手機安裝 ntfy App。', link: { label: '取得 ntfy', url: 'https://ntfy.sh/' } }, { text: '在 App 按加號，訂閱下面這個主題。按「顯示」可以看到完整名稱。' }, { text: '傳一則測試，手機有響就好了。' }] },
+    help: [{ text: '在手機安裝 ntfy App。', link: { label: '取得 ntfy', url: 'https://ntfy.sh/' } }, { text: '在 App 按加號，貼上下面的主題。連好之後按「傳一則測試推播」，手機有響就成功了。' }] },
   hostsOf: (c) => [new URL(c.url || 'https://ntfy.sh/').hostname],
   tidy: (c) => ({ ...c, url: tidyUrl(c.url || 'https://ntfy.sh/') }),
   errors: { 401: { message: '這個主題要登入才能用', steps: ['主題被別人保留了，換一個名稱', '自己架的伺服器，填上存取權杖'] }, 403: { message: '不能使用這個主題', steps: ['換一個主題名稱，或填上有權限的存取權杖'] }, 429: { message: 'ntfy 今天的次數用完了', steps: ['公開伺服器每天有上限，明天再試，或自己架一台'], code: 'rate' } },

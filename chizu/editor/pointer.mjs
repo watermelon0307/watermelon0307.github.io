@@ -17,9 +17,10 @@ export function bindPointer(s) {
 }
 function onDown(s, e) {
   const t = e.target.nodeType === 1 ? e.target : e.target.parentElement, row = s.rowOf(t);
+  s.pressed = t;
   if (e.button !== 0 || !row || t.closest('.ed-body') !== s.root) return;
   s.goalX = null;
-  if (t.closest('.ed-mk')) { e.preventDefault(); return; }                         // 按勾選框時游標不要跑掉
+  if (t.closest('.ed-mk,.ed-fd')) { e.preventDefault(); return; }                         // 按勾選框時游標不要跑掉
   if (row._isl) return pickByMouse(s, e, t, row);
   if (e.shiftKey && s.picked.peek()) { e.preventDefault(); return s.pick(between(s, s.origin || s.picked.peek()[0], row._b.id)); }
   if (e.detail === 3 && row._txt) { e.preventDefault(); s.select({ anchor: M.startOf(row._b), focus: M.endOf(row._b) }, { reveal: false }); }
@@ -42,7 +43,7 @@ function onClick(s, e) {
   if (atom && row) { e.preventDefault(); return s.opts.openAtom?.(atom, e); }
   if (link) { if (s.readOnly && !/^#\//.test(link.getAttribute('href') || '')) return; e.preventDefault(); return s.opts.openLink?.(link, e); }
   if (tag && (s.readOnly || e.metaKey || e.ctrlKey)) { e.preventDefault(); return s.opts.openTag?.(tag.textContent.replaceAll(ZW, '').slice(1), e); }
-  if (t === s.root && !s.readOnly && !s.opts.single) below(s, e);
+  if (t === s.root && s.pressed === t && !s.readOnly && !s.opts.single) below(s, e);          // 跨區塊拖選放開時，click 也會落在根節點上，那不是點空白
 }
 function onMark(s, act, row) {
   const id = row._b.id, what = act.dataset.act;

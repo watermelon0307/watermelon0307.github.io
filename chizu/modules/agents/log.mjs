@@ -2,10 +2,10 @@
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
-import { PERMS, toolLog, tools } from '../../core/registry.mjs';
+import { PERMS, toolLog } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { dateOf, today, fmtDate, fmtRelDay } from '../../core/time.mjs';
-import { Btn, Search, Select, Seg, Empty, Section, confirm, download, toast } from '../../core/ui.mjs';
+import { Btn, Search, Select, Seg, Empty, confirm, download, toast } from '../../core/ui.mjs';
 import { Frame } from './kit.mjs';
 import { Entry, SOURCES, whoOf } from './ledger.mjs';
 
@@ -27,4 +27,3 @@ export default function Log({ route, base = '#/agents' }) {
     ${days.length ? html`${days.map(([d, l]) => html`<section class="ag-day" key=${d}><h2>${fmtRelDay(d)}<small>${fmtRelDay(d) === fmtDate(d) ? '' : fmtDate(d)}</small><span>${l.length} 筆${l.some((e) => !e.ok) ? `，${l.filter((e) => !e.ok).length} 筆沒做成` : ''}</span></h2><ol>${l.map((e) => html`<${Entry} key=${e.id} e=${e} />`)}</ol></section>`)}
       <p class="cz-dim ag-log-n">存在這台裝置，重新打開後留最近 120 筆。金鑰和密碼不會寫進來。${undoable.length ? `現在有 ${undoable.length} 筆可以復原。` : ''}</p>` : html`<${Empty} icon="receipt-text" title=${none.title} text=${none.text} action=${!all.length ? html`<${Btn} onClick=${() => pane.go('#/agents/perms')}>看芝芝能做什麼</${Btn}>` : (q || who !== 'all' || what !== 'all') && html`<${Btn} onClick=${() => { setQ(''); setWho('all'); setWhat('all'); }}>看全部紀錄</${Btn}>`} />`}</${Frame}>`;
 }
-export { tools, Section };

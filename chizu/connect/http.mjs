@@ -67,9 +67,11 @@ export async function request(url, { method = 'GET', headers = {}, query, as = '
     throw await explain(e, hop.url, { who, why: clock.why(), cors, timeout, relay });
   } finally { clock.done(); }
 }
-// 標頭只能放英數符號。金鑰裡混進中文或全形字時，瀏覽器只會說「連不上」，會讓人往錯的方向找
+// 標頭只能放英數符號。混進中文或全形字時，瀏覽器只會說「連不上」，會讓人往錯的方向找
 function checkHeaders(headers) {
-  if (Object.values(headers).some((v) => /[^\t\x20-\x7e]/.test(String(v)))) throw fail('auth', '金鑰裡有不能用的字', { steps: ['多半是複製到別的文字，或混進了全形符號、換行', '回到原本的網站，重新複製一次'] });
+  const [name] = Object.entries(headers).find(([, v]) => /[^\t\x20-\x7e]/.test(String(v))) || []; if (!name) return;
+  if (/auth|key|token|secret/i.test(name)) throw fail('auth', '金鑰裡有不能用的字', { steps: ['多半是複製到別的文字，或混進了全形符號、換行', '回到原本的網站，重新複製一次'] });
+  throw fail('bad', `標頭「${name}」裡有不能用的字`, { steps: ['標頭只能放英文、數字和半形符號', '中文要放在內容裡，或先轉成網址編碼'] });
 }
 async function refused(res, { who, hints }) {
   const text = await res.text().catch(() => '');

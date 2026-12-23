@@ -27,7 +27,7 @@ function useWatch() {
   const all = [...seen.current.values()].map((x) => x.run);
   return { going: all.filter((r) => !ended(r)), done: all.filter(ended).slice(-3) };
 }
-const moodOf = ({ going, done }) => (going.some((r) => r.status === 'approval') ? 'ask' : going.length ? (going.every((r) => r.status === 'paused') ? 'sleep' : 'busy') : done.length ? MOOD[done.at(-1).status] || 'happy' : 'idle');
+const moodOf = ({ going, done }) => (going.some((r) => r.status === 'approval') ? 'wait' : going.length ? (going.every((r) => r.status === 'paused') ? 'sleep' : 'busy') : done.length ? MOOD[done.at(-1).status] || 'happy' : 'idle');
 function wordsOf({ going, done }) { const ask = going.filter((r) => r.status === 'approval').length; return ask ? `${ask} 件等你確認` : going.length ? `正在跑 ${going.length} 個` : done.length ? headline(done.at(-1)) : '現在沒有在跑的'; }
 
 // ---------- 內容（浮窗與獨立小窗共用） ----------

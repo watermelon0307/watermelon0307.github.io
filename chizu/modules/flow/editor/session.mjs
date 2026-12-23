@@ -47,11 +47,11 @@ export function createSession(id) {
   const undo = () => travel(past, future, 'before'), redo = () => travel(future, past, 'after');
 
   // ---------- 選取與面板 ----------
-  const sel = signal([]), line = signal(null), side = signal(settings.peek('flow.edit.side', true)), tab = signal('props'), dock = signal(false), lib = signal(null), sheet = signal(null), field = signal(null);
+  const sel = signal([]), line = signal(null), side = signal(settings.peek('flow.edit.side', true)), tab = signal('props'), dock = signal(false), lib = signal(null), sheet = signal(null), field = signal(null), hand = signal(false), pin = signal(false), ui = { small: false };
   const node = (x) => (x === TRIGGER ? TRIGGER : flow.peek()?.nodes.find((n) => n.id === x) || null);
   const one = computed(() => { const list = sel.value, f = flow.value; return f && list.length === 1 && (list[0] === TRIGGER || f.nodes.some((n) => n.id === list[0])) ? list[0] : null; });
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-  const choose = (ids, { open = false } = {}) => batch(() => { if (!same(ids, sel.peek())) sel.value = ids; if (ids.length) line.value = null; if (open && ids.length) { tab.value = 'props'; setSide(true); } });
+  const choose = (ids, { open = false } = {}) => batch(() => { if (!same(ids, sel.peek())) sel.value = ids; if (ids.length) line.value = null; if (open && ids.length) { tab.value = 'props'; if (ui.small) sheet.value = 'props'; else setSide(true); } });
   const setSide = (on) => { side.value = on; settings.set('flow.edit.side', on); };
   const looks = new Set();                                                           // 「帶我去看」：畫布移鏡頭、步驟清單捲過去
   const show = (x, { open = true, at = null } = {}) => { if (!x) return; choose([x], { open }); field.value = at ? { id: x, field: at, t: Date.now() } : null; for (const fn of looks) fn(x); };
@@ -139,10 +139,10 @@ export function createSession(id) {
   check(); reload();
 
   const session = {
-    id, flow, edit, undo, redo, past, future, touched, sel, line, one, node, choose, show, looks, field, side, setSide, tab, dock, lib, sheet, issues, issueOf, check,
+    id, flow, edit, undo, redo, past, future, touched, sel, line, one, node, choose, show, looks, field, side, setSide, tab, dock, lib, sheet, hand, pin, ui, issues, issueOf, check,
     add, remove, duplicate, toggleOff, set, setParam, setTrigger, link, unlink, move, addNote, pasteFlow, tidy, recent, canvas: null,
     runId, run, runs, states, active, watch, tests, resultOf, test, reload, stateInfo,
-    async keepVersion(note = '') { await saveVersion(id, note); touched.value = false; },
+    async keepVersion(note = '') { const v = await saveVersion(id, note); touched.value = false; return v; },
     dispose() { clearTimeout(wait); clearTimeout(reload.t); off.forEach((fn) => fn()); if (touched.peek() && store.peek(id)) saveVersion(id).catch(() => {}); }
   };
   return session;

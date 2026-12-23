@@ -47,6 +47,9 @@ test('網址：不是 https 的外部網址、看不懂的網址，先擋下來�
   assert.equal(checkUrl('http://localhost:11434').port, '11434'); assert.equal(checkUrl('https://a.example.com/x').host, 'a.example.com');
   for (const u of ['http://192.168.1.20:5005', 'ftp://a.com', '不是網址', '', 'javascript:alert(1)']) assert.throws(() => checkUrl(u), (e) => e.steps.length > 0 && /[\u4e00-\u9fff]/.test(e.message), u);
 });
+test('金鑰或標頭混進中文：說清楚是哪一個，不會說成連不上，也不會送出去', async () => {
+  const n = s.hits.length, key = await bad('/a', { headers: { Authorization: 'Bearer 我的金鑰' } }), other = await bad('/a', { headers: { 'X-Title': '標題' } }); assert.equal(key.code, 'auth'); assert.equal(other.code, 'bad'); assert.match(other.message, /X-Title/); assert.equal(s.hits.length, n);
+});
 test('對方把金鑰印在錯誤訊息裡，顯示與紀錄也看不到', async () => {
   await secrets.set('測試金鑰', 'my-private-value-123', {}); const e = await bad('/echo', { headers: { Authorization: 'Bearer ' + await secrets.use('測試金鑰') } });
   assert.doesNotMatch(JSON.stringify({ ...e, m: e.message }), /my-private-value-123/);

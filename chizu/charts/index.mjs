@@ -43,7 +43,7 @@
 // StackedArea 總量與組成一起看。percent 改看占比；有負數會說明畫不出來
 // DonutChart  各占多少。max=${6} 其餘併成「其他」；sort="none" 照給的順序；center 省略＝合計，或 '文字'、{ value, label }、false；list=${false} 不要旁邊的清單
 //             onPick → { id, name, value, share, rows }
-// Heatmap     日曆：data=${[{ date, value }]} 或 { '2026-12-24': 3 }；year=${2026}（或 from、to；省略＝最近一年）today weekStart=${7}（週日開頭）stats=${false}
+// Heatmap     日曆：data=${[{ date, value }]} 或 { '2026-12-24': 3 }；year=${2026}（或 from、to；省略＝最近一年）today weekStart=${7}（週日開頭）stats=${false} 不寫「幾天有紀錄」（填 0 的日子不算）
 //             矩陣：data=${{ rows:['一','二'], cols:['早','晚'], values:[[1,2],[3,4]] }}、表格、一列好幾個數字欄（groupRows 加 split 的結果）、或一筆一格的列＋x、y、value；rows、cols 可指定順序
 //             共用：color thresholds=${[0, 30, 60]}（每階下界）max diverging=${{ mid:0 }}（兩邊各一色）valueName。onPick → { date, value, rows } 或 { row, col, value }
 // RadarChart  幾個面向一起比，最多 4 組。max=${100} 共同滿分；或每一列自己帶 max 欄位（單位不同也能放一起）。不到 3 個面向改畫長條

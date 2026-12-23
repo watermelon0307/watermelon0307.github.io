@@ -4,7 +4,7 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, fmtAgo } from '../../core/time.mjs';
-import { PERMS, PERM_DEFAULT, toolLog } from '../../core/registry.mjs';
+import { PERMS, toolLog, PERM_DEFAULT } from '../../core/registry.mjs';
 import { Btn, IconBtn, Icon, Section, Row, List, menu, cx } from '../../core/ui.mjs';
 import { pickProvider, localOnly } from '../../ai/providers.mjs';
 import { usedIn } from '../../ai/limits.mjs';

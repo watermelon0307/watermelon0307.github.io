@@ -22,14 +22,22 @@ const CK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.6l3.6 3
 
 export class Surface {
   // opts 會跟著 props 更新：{ readOnly checkable single placeholder noteId pane onChange onLeave api bottomInset }
-  constructor(root, blocks, opts) {
+  // wire(surface)：畫之前先把 api、選單、面板接上來（index.mjs）
+  constructor(root, blocks, opts, wire) {
     Object.assign(this, { root, opts, rows: new Map(), sel: null, current: null, pending: null, composing: null, goalX: null, folds: new Map(), hidden: new Set() });
     this.tick = signal(0);                 // 選取或內容變了；工具列、字數、選單看這個
     this.picked = signal(null);            // 整塊選取：[id…]，沒有就是 null
     this.focused = signal(false);
     this.popup = signal(null);             // 打字叫出來的小選單（見 menus.mjs）
+    this.finder = signal(null);            // 尋找（find.mjs）
+    this.shade = signal(null);             // 開面板時，原本選到的範圍要留著顏色
+    this.away = signal(false);             // 選單或面板開著：貼著鍵盤的工具列先收起來
+    this.busy = signal(null);              // 芝芝正在處理哪幾塊
     this.tasks = signal([]);
+    root._surface = this;
+    wire?.(this);
     this.history = new History();
+    this.sent = new WeakSet();
     this.doc = blocks?.length ? blocks : [M.paragraph()];
     this.draw();
     this.stops = [
@@ -57,7 +65,7 @@ export class Surface {
       const key = record ? this.history.record(prev, next, { before: this.sel, after: sel || this.sel, label, merge }) : null;
       this.doc = next;
       this.draw(prev);
-      this.opts.onChange?.(next, { merge: key || undefined, label });
+      this.emit({ merge: key || undefined, label });
     }
     if (pick) this.pick([].concat(pick)); else if (sel) this.select(sel);
     this.tick.value++;
@@ -73,10 +81,15 @@ export class Surface {
     const key = this.history.record(this.doc, next, { before: this.sel, after: sel || this.sel, label, merge });
     this.doc = next;
     this.rows.get(id)._b = block;
-    this.opts.onChange?.(next, { merge: key, label });
+    this.emit({ merge: key, label });
     if (sel) this.sel = sel;
     this.settle(id);
     this.tick.value++;
+  }
+  emit(info) {
+    this.sentAt = performance.now();
+    this.sent.add(this.doc);
+    this.opts.onChange?.(this.doc, info);
   }
   update(id, patch, { merge, label = '修改內容' } = {}) {
     const i = M.indexOf(this.doc, id);
@@ -88,7 +101,9 @@ export class Surface {
   // 外面換掉內容（復原、同步、芝芝修改）：只重畫不一樣的，游標留在原本的字旁邊
   load(blocks) {
     if (blocks === this.doc) return;
-    if (this.composing) { this.waiting = blocks; return; }                 // 組字中先不動，結束再換
+    if (this.sent.has(blocks) && performance.now() - this.sentAt < 60) return;           // 外面慢半拍，還在回我們前一個字的內容
+    if (blocks?.length) { const old = new Map(this.doc.map((b) => [b.id, b])); blocks = blocks.map((b) => { const had = old.get(b.id); return had && had !== b && JSON.stringify(had) === JSON.stringify(b) ? had : b; }); }       // 內容一樣就沿用，不必整篇重畫
+    if (this.composing) return this.loadLater(blocks);
     const next = blocks?.length ? blocks : [M.paragraph()], prev = this.doc, sel = this.sel && this.carry(prev, next, this.sel), had = this.hasFocus();
     this.doc = next;
     this.draw(prev);
@@ -97,6 +112,13 @@ export class Surface {
     this.sel = sel;
     if (had && sel && !this.picked.peek()) this.place(sel);
     this.tick.value++;
+  }
+  // 正在組字：內容先換好，正在打的那一塊留自己的；畫面等組完字再更新（input.mjs）
+  loadLater(blocks) {
+    const id = this.composing.id, mine = this.block(id), at = M.indexOf(blocks, id), next = blocks.slice();
+    if (at < 0) next.splice(Math.min(next.length, M.indexOf(this.doc, id)), 0, mine); else next[at] = mine;
+    this.doc = next;
+    this.late = true;
   }
   carry(prev, next, sel) {
     const move = (p) => {
@@ -111,11 +133,12 @@ export class Surface {
   undo() { this.replay('undo'); }
   redo() { this.replay('redo'); }
   replay(dir) {
-    const r = this.history.step(this.doc, dir), was = this.doc;
+    const r = this.history.step(this.doc, dir), was = this.doc, outer = this.root.parentElement.closest('.ed-body')?._surface;
+    if (!r && outer) return outer.replay(dir);                             // 表格裡的一格沒有步驟了，換外面整篇的
     if (!r) return toast(dir === 'undo' ? '沒有可以復原的步驟' : '沒有可以重做的步驟');
-    store.tx(dir === 'undo' ? '復原' : '重做', () => { this.apply(r.blocks, { sel: this.valid(r.sel), record: false, label: (dir === 'undo' ? '復原：' : '重做：') + r.label }); this.followTasks(was); });
+    store.tx(dir === 'undo' ? '復原' : '重做', () => { this.apply(r.blocks, { sel: this.valid(r.sel, r.blocks), record: false, label: (dir === 'undo' ? '復原：' : '重做：') + r.label }); this.followTasks(was); });
   }
-  valid(sel) { return sel && this.rows.has(sel.anchor.id) && this.rows.has(sel.focus.id) ? sel : null; }
+  valid(sel, blocks = this.doc) { return sel && [sel.anchor, sel.focus].every((p) => M.indexOf(blocks, p.id) >= 0) ? sel : null; }
 
   // ── 畫 ──
   draw(prev) {
@@ -140,6 +163,7 @@ export class Surface {
       row._txt = make('div', 'ed-txt');
       if (mark) { row._mk = mark; row.append(mark); }
       row.append(row._txt);
+      if (b.type === 'heading') { row._fold = make('button', 'ed-fd', { type: 'button', contenteditable: 'false', tabindex: '-1', 'data-act': 'fold' }); row._fold.append(iconEl('chevron-down')); row.append(row._fold); }
     } else {
       row._isl = make('div', 'ed-isl', { contenteditable: 'false' });
       row.append(row._isl);
@@ -221,6 +245,7 @@ export class Surface {
     row.classList.toggle('is-shut', shut);
     if (b.type === 'toggle') { row._mk.setAttribute('aria-expanded', !shut); row._mk.setAttribute('aria-label', shut ? '展開' : '收合'); }
     if (shut && inside) row.dataset.more = inside; else delete row.dataset.more;
+    if (row._fold) { row._fold.hidden = !inside; row._fold.setAttribute('aria-expanded', !shut); row._fold.setAttribute('aria-label', shut ? `展開這一節，裡面有 ${inside} 塊` : '收合這一節'); }
   }
   hint(b, alone) {
     if (b.type === 'paragraph') return alone ? this.opts.placeholder ?? '' : this.opts.touch ? '' : '按 / 插入';
@@ -257,7 +282,7 @@ export class Surface {
   // 瀏覽器的 selectionchange 會晚一步，動作開始前先讀一次最新的
   refresh() { if (!this.picked.peek() && this.hasFocus()) { const got = this.readSelection(); if (got && !sameSel(got, this.sel)) { this.sel = got; this.pending = null; } } return this.sel; }
   onSelectionChange() {
-    if (this.composing) return;
+    if (this.composing || (!this.readOnly && !this.hasFocus())) return;      // 焦點在特殊區塊自己的輸入框裡，不關我們的事
     const got = this.readSelection();
     if (!got) return;
     if (this.picked.peek()) { if (this.held && sameSel(got, this.held)) return; this.showPicks(null); }
@@ -318,7 +343,7 @@ export class Surface {
   showPicks(list) {
     const old = this.picked.peek() || [], now = list || [];
     this.picked.value = list;
-    if (!list) this.held = this.origin = this.head = null;
+    if (!list) this.held = this.origin = this.head = this.passing = null;
     this.root.classList.toggle('is-picking', !!list);
     for (const id of new Set([...old, ...now])) { const row = this.rows.get(id); if (!row || old.includes(id) === now.includes(id)) continue; row.classList.toggle('is-pick', now.includes(id)); if (row._isl) this.mount(row, row._isl); }
   }
@@ -327,6 +352,12 @@ export class Surface {
     if (this.picked.peek()) return this.doc.filter((b) => this.isPicked(b.id)).map((b) => b.id);
     const r = M.ordered(this.doc, this.sel);
     return r ? this.doc.slice(r.i, r.j + 1).filter((b, k, all) => k < all.length - 1 || !k || r.to.off > 0 || r.i === r.j).map((b) => b.id) : [];
+  }
+  // 收起來的內容跟著標題一起走：剪下、刪除時看不到的那些也算在內
+  withHidden(ids) {
+    const set = new Set(ids);
+    this.doc.forEach((b, i) => { if (set.has(b.id) && (b.type === 'toggle' || b.type === 'heading') && this.isFolded(b)) for (let j = i + 1, end = M.foldEnd(this.doc, i); j < end; j++) set.add(this.doc[j].id); });
+    return this.doc.filter((b) => set.has(b.id));
   }
   text() { const r = this.picked.peek() ? null : this.sel; return r && !M.isCaret(r) ? readableSlice(this.doc, r) : ''; }
   // 接著打字要帶的樣式

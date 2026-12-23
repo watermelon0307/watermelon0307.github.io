@@ -141,7 +141,7 @@ defineNode({
   preview: async (ctx) => { const f = targetFlow(ctx), steps = f.nodes.filter((n) => !n.off); return `會執行「${f.title}」的 ${steps.length} 個步驟：\n${bullets(steps.slice(0, 12).map((n) => n.name))}`; },
   run: async (ctx) => {
     const f = targetFlow(ctx), data = ctx.params.data || {};
-    if (ctx.params.wait === false) { Promise.resolve(ctx.sub(f.id, data, { wait: false })).catch((e) => console.warn('另一條流程沒有成功', e)); ctx.log?.(`「${f.title}」已經開始，不等它做完`); return { output: null, text: '', status: 'running', runId: null }; }
+    if (ctx.params.wait === false) { const run = await ctx.sub(f.id, data, { wait: false }), now = run?.peek?.() || run; ctx.log?.(`「${f.title}」已經開始，不等它做完`); return { output: null, text: '', status: now?.status || 'running', runId: now?.id || null }; }
     const run = await ctx.sub(f.id, data), done = run?.peek?.() || run;
     if (done?.status && !['completed', 'partial'].includes(done.status)) throw fail(`「${f.title}」沒有做完：${done.error?.message || '中途停下來了'}`, done.error?.code || 'tool');
     return { ...runResult(done), status: done?.status || 'completed', runId: done?.id || null };

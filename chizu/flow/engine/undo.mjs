@@ -68,6 +68,7 @@ export async function undoRun(record, { ctx } = {}) {
   const steps = Object.entries(record.nodes || {}).filter(([, s]) => !s.undone && (s.status === 'done' || s.status === 'failed' || s.status === 'unknown')).sort((a, b) => String(b[1].startedAt || '').localeCompare(String(a[1].startedAt || '')));
   for (const [key, state] of steps) {
     const node = record.flow?.nodes?.find((n) => n.id === parseKey(key).id), def = node && nodeType(node.type), mine = log.filter((e) => e.key === key).reverse(); let n = 0;
+    if (state.child) { const child = await db.get('runs', state.child), r = child && (await undoRun(child, { ctx })); if (r) { undone += r.undone; kept.push(...r.kept); if (r.undone) keys.push(key); } continue; }   // 子流程改的東西記在它自己名下
     for (const e of mine) n += revert(e, kept);
     if (!mine.length && def && !def.container && def.level !== 'read' && state.status !== 'failed') n += await undoByNode(def, node, state, outs.get(key)?.out, kept, ctx);
     if (n || mine.length) keys.push(key); undone += n;

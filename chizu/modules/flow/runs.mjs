@@ -12,7 +12,7 @@ import { flows, flowOf, FlowIcon, State, SOURCES, fmtMs, clock, dayTitle, launch
 import { DayBars, totalsOf, firstDay } from './daybars.mjs';
 import { doingNow } from './timeline.mjs';
 
-const RANGES = [{ v: 1, label: '今天' }, { v: 7, label: '最近 7 天' }, { v: 30, label: '最近 30 天' }, { v: 90, label: '最近 90 天' }, { v: 3650, label: '全部' }];
+const RANGES = [{ v: 1, label: '今天' }, { v: 7, label: '最近 7 天' }, { v: 30, label: '最近 30 天' }, { v: 90, label: '最近 90 天' }, { v: 3650, label: '全部' }], SHORT = RANGES.map((r) => ({ ...r, label: r.label.replace('最近 ', '') }));
 const RESULTS = [
   { id: 'ok', key: 'ok', name: '成功', icon: 'circle-check', tone: 'ok', status: ['completed', 'partial'] },
   { id: 'bad', key: 'failed', name: '失敗', icon: 'circle-alert', tone: 'bad', status: ['failed', 'timed_out'] },
@@ -63,7 +63,7 @@ function Going({ flowId, pane }) {
 // ---------- 一列 ----------
 const rowMenu = (r, pane) => {
   const flow = flows().find((f) => f.id === r.flowId), bad = r.status === 'failed' || r.status === 'timed_out';
-  return [{ label: '看執行過程', icon: 'list-tree', run: () => pane.go('#/flow/run/' + r.id) }, bad && { label: '看原因和修法', icon: 'stethoscope', run: () => pane.go('#/flow/doctor/' + r.id) }, flow && { label: '再執行一次', icon: 'rotate-cw', run: () => launch(flow, pane, { mode: r.mode === 'live' ? 'live' : 'draft', data: r.trigger?.data }) }, flow && { label: '只看這條流程', icon: 'filter', run: () => pane.go('#/flow/runs?flow=' + r.flowId) }, '-',
+  return [{ label: '看執行過程', icon: 'list-tree', run: () => pane.go('#/flow/run/' + r.id) }, bad && { label: '看原因和修法', icon: 'stethoscope', run: () => pane.go('#/flow/doctor/' + r.id) }, flow && { label: '再執行一次', icon: 'rotate-cw', run: () => launch(flow, pane, { mode: r.mode === 'live' ? 'live' : 'draft', like: r }) }, flow && { label: '只看這條流程', icon: 'filter', run: () => pane.go('#/flow/runs?flow=' + r.flowId) }, '-',
     { label: '下載這次的紀錄', icon: 'download', hint: '不含金鑰', run: () => saveJson([r.id], r.name) }, { label: '刪除這筆', icon: 'trash-2', danger: true, run: () => dropSome([r.id]) }].filter(Boolean);
 };
 function RunRow({ r, on, picking, pick, pane }) {
@@ -119,7 +119,7 @@ export default function RunsPage({ route }) {
   const menuItems = () => [{ label: '選取', icon: 'square-check', disabled: !done.length, run: () => setPicked([]) }, { label: '匯出成表格', icon: 'file-spreadsheet', disabled: !done.length, hint: '目前篩選到的', run: async () => saveTable((await readMore(want, [], 20000)).rows) }, { label: '費用與預算', icon: 'coins', run: () => pane.go('#/flow/budget') }, '-', { label: '清空篩選到的紀錄', icon: 'trash-2', danger: true, disabled: !done.length, run: async () => dropSome(await everyId(want)) }];
   const none = filtered ? html`<${Empty} small icon="search" title=${trial ? '沒有預覽或試跑的紀錄' : '沒有符合的紀錄'} text=${flowId && !list.some((f) => f.id === flowId) ? '這條流程已經刪掉了，它的紀錄也可能已經清掉。' : '換一個範圍或篩選看看。'} action=${html`<${Btn} size="s" onClick=${() => { setResult(''); setDay(null); setTrial(false); to({ flow: '', status: '', days: '' }); }}>清除篩選</${Btn}>`} />`
     : html`<${Empty} icon="history" title=${days === 1 ? '今天還沒有跑過' : '這段時間沒有執行紀錄'} text="自動化跑過之後，每一次的時間、結果和做了什麼都會留在這裡。" action=${html`<${Btn} onClick=${() => pane.go('#/flow/quick')} icon="play">挑一條來跑</${Btn}>`} />`;
-  return html`<${Page} class=${cx('fs-runs', picked && 'is-picking')} title=${html`<${Title}>執行紀錄</${Title}>`} actions=${html`<${Select} size="s" label="範圍" value=${days} options=${RANGES} onChange=${setDays} />`} more=${menuItems} foot=${picked && html`<${Batch} rows=${done} ids=${picked} clear=${clear} all=${all} />`}>
+  return html`<${Page} class=${cx('fs-runs', picked && 'is-picking')} title=${html`<${Title}>執行紀錄</${Title}>`} actions=${html`<${Select} size="s" label="範圍" value=${days} options=${pane.size === 'narrow' ? SHORT : RANGES} onChange=${setDays} />`} more=${menuItems} foot=${picked && html`<${Batch} rows=${done} ids=${picked} clear=${clear} all=${all} />`}>
     <${Summary} days=${days} flowId=${flowId || undefined} result=${result} setResult=${setResult} day=${day} setDay=${setDay} />
     <div class="fs-filt"><${Select} size="s" label="哪一條流程" value=${flowId} options=${[{ v: '', label: '全部流程' }, ...list.map((f) => ({ v: f.id, label: f.title }))]} onChange=${(v) => to({ flow: v })} /><${Select} size="s" label="哪一種" value=${trial} options=${[{ v: false, label: '正式執行' }, { v: true, label: '預覽與試跑' }]} onChange=${setTrial} />
       ${kind && html`<button type="button" class="fs-pill" onClick=${() => setResult('')}>只看${kind.name}<${Icon} n="x" /></button>`}${day && html`<button type="button" class="fs-pill" onClick=${() => setDay(null)}>${day.name}<${Icon} n="x" /></button>`}</div>

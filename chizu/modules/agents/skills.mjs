@@ -1,10 +1,10 @@
 // 技能：左邊挑、中間寫、右邊看成品或真的試一次。一份技能就是一張寫給芝芝看的做法說明（SKILL.md）。
-import { html, useState } from '../../core/lib.mjs';
+import { html, useState, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Icon, Btn, IconBtn, Chip, Area, Seg, Toggle, Duo, EditText, Empty, Md, Section, pickIcon, pickFiles, confirm, toast, useFileDrop, cx } from '../../core/ui.mjs';
 import { personaList, personaRaw } from '../../ai/personas.mjs';
-import { allSkills, skillOf, skillFits, saveSkill, giveSkill, resetSkill, skillToText } from '../../ai/skills.mjs';
+import { allSkills, skillOf, skillFits, saveSkill, giveSkill, resetSkill } from '../../ai/skills.mjs';
 import { Frame, fail, num } from './kit.mjs';
 import { TryOut } from './try.mjs';
 import { newSkill, importFiles, exportSkill, exportAll, addSkills } from './skill-io.mjs';
@@ -14,7 +14,7 @@ function Item({ s, on, go }) {
   return html`<li class=${cx('ag-sk', on && 'is-on', s.on === false && 'is-off')}><button type="button" aria-current=${on ? 'true' : undefined} onClick=${() => go(s.id)}><${Icon} n=${s.icon || 'graduation-cap'} /><span><b>${s.title}</b><small>${s.desc || '還沒寫什麼時候用'}</small></span>${s.on === false && html`<em>關著</em>`}</button></li>`;
 }
 function Listing({ list, cur, go, base }) {
-  const mine = list.filter((s) => !s.builtin), built = list.filter((s) => s.builtin), drop = useFileDrop((files) => importFiles(go, files));
+  const mine = list.filter((s) => !s.builtin), built = list.filter((s) => s.builtin), drop = useRef(); useFileDrop(drop, ({ files }) => { if (files.length) importFiles(go, files); });
   return html`<${Frame} base=${base} title="技能" actions=${html`<${IconBtn} n="plus" label="加一個技能" onClick=${() => newSkill(go)} />`} more=${() => [{ label: '匯入檔案', icon: 'upload', run: () => importFiles(go) }, { label: '匯出自己加的', icon: 'download', disabled: !mine.length, run: () => exportAll(mine).catch(fail) }]}><div class="ag-gap" ref=${drop}>
     ${mine.length > 0 && html`<${Section} title="自己加的"><ul class="ag-sks">${mine.map((s) => html`<${Item} key=${s.id} s=${s} on=${s.id === cur} go=${go} />`)}</ul></${Section}>`}
     <${Section} title="內建" note="也可以改成你習慣的做法"><ul class="ag-sks">${built.map((s) => html`<${Item} key=${s.id} s=${s} on=${s.id === cur} go=${go} />`)}</ul></${Section}></div></${Frame}>`;
@@ -51,4 +51,3 @@ export default function Skills({ route, base = '#/agents' }) {
   const lost = html`<${Frame} base=${base} up=${base + '/skills'} title="技能"><${Empty} icon="graduation-cap" title="找不到這個技能" text="可能已經刪掉了，垃圾桶裡 30 天內找得到。" action=${html`<${Btn} onClick=${() => pane.go(base + '/skills')}>看所有技能</${Btn}>`} /></${Frame}>`;
   return html`<${Duo} id="skills" width=${312} open=${!!id} list=${html`<${Listing} list=${list} cur=${cur?.id} go=${go} base=${base} />`} detail=${cur ? html`<${Detail} key=${cur.id} s=${cur} base=${base} single=${narrow} go=${go} />` : lost} />`;
 }
-export { skillToText };

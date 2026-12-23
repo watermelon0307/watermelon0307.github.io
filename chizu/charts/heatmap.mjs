@@ -105,7 +105,7 @@ function calendar(ctx, d, p, fmt) {
 }
 const monthsIn = (q) => { const out = [{ t: q.from }]; for (let t = addUnit(floorUnit(q.from, 'month'), 'month', 1); t <= q.to; t = addUnit(t, 'month', 1)) out.push({ t }); return out; };
 
-function calendarData(p) {
+export function calendarData(p) {
   const src = p.data && !Array.isArray(p.data) && !p.data.series && !p.data.labels ? Object.entries(p.data).map(([date, value]) => ({ date, value })) : p.data, c = cartesian({ ...p, data: src, every: 'day', agg: p.agg || 'sum' }), s = c.series[0];
   if (c.kind !== 'time' || !s) return { map: new Map(), dates: [], name: '', note: c.n ? '日期看不懂，請用 2026-12-24 這種寫法' : '' };
   const map = new Map(c.ts.map((t, i) => [t, { value: s.values[i], rows: [].concat(c.rows?.[i] || []) }])), weekStart = p.weekStart === 7 || p.weekStart === 0 ? 7 : 1;
@@ -118,8 +118,10 @@ function calendarData(p) {
   const dates = [];
   for (let t = from; t <= to; t += DAY) dates.push(t);
   const inside = c.ts.filter((t) => t >= from && t <= to && isNum(map.get(t).value)), out = c.ts.filter((t) => (t < from || t > to) && isNum(map.get(t).value)).length;
+  // 0 分鐘、0 次是「那天沒有做」，不算一天的紀錄；有正有負的資料（例如心情增減）才每天都算
+  const signed = inside.some((t) => map.get(t).value < 0), did = signed ? inside : inside.filter((t) => map.get(t).value > 0);
   const name = s.name === '數值' ? '' : s.name;
-  return { kind: 'calendar', from, to, map, today, weekStart, dates, name, oneYear: parts(from).y === parts(to).y, count: inside.length, note: [c.note, out ? `另有 ${out} 天在這個範圍外` : ''].filter(Boolean).join('；'), streak: streakOf(inside.filter((t) => map.get(t).value > 0)) };
+  return { kind: 'calendar', from, to, map, today, weekStart, dates, name, oneYear: parts(from).y === parts(to).y, count: did.length, note: [c.note, out ? `另有 ${out} 天在這個範圍外` : ''].filter(Boolean).join('；'), streak: streakOf(did) };
 }
 function streakOf(ts) { let best = 0, run = 0, prev = NaN; for (const t of ts) { run = t - prev === DAY ? run + 1 : 1; best = Math.max(best, run); prev = t; } return best; }
 

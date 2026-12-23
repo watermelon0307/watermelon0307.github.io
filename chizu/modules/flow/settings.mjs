@@ -41,7 +41,7 @@ function Running() {
 }
 function Awake() {
   const p = push.value, [busy, set] = useState(false), why = whyNot(), signed = me.value.signedIn;
-  const flip = async (on) => { set(true); try { if (on) { await enablePush(); toast('推播打開了', { tone: 'ok' }); } else { await disablePush(); toast('推播關掉了'); } } catch (e) { toast(e.code === 'login' ? '要先登入餘溫帳號才能用推播。' : e.message, { tone: 'warn', action: e.code === 'login' ? { label: '去登入', run: () => openWarmth('account') } : undefined }); } set(false); };
+  const flip = async (on) => { set(true); try { if (on) { await enablePush(); toast('推播打開了', { tone: 'ok' }); } else { await disablePush(); toast('推播關掉了'); } } catch (e) { toast(e.code === 'login' ? '要先登入餘溫帳號才能用推播。' : e.message, { tone: 'warn', action: e.code === 'login' ? { label: '去登入', run: () => openWarmth() } : undefined }); } set(false); };
   return html`<${Group} title="芝芝沒開著的時候" note="自動執行在這個瀏覽器裡進行，所以芝芝開著時才會跑，放在背景的分頁也算。關著時錯過的，下次打開會列出來。"><${Line} title="關著也提醒我" sub=${why || (signed ? '時間到了送一則通知，點開就會接著跑。只送時間，不送流程內容。' : '要登入餘溫帳號，才有人能在芝芝關著時送通知。')}><${Toggle} on=${p.on} disabled=${busy || (!!why && !p.on)} label="關著也提醒我" onChange=${flip} /></${Line}></${Group}>`;
 }
 

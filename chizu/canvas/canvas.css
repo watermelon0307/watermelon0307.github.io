@@ -1,6 +1,6 @@
 /* 無限畫布。只用 DEV.md 第 5 節的變數；世界裡的東西（.cv-world 底下）尺寸是世界單位，會跟著縮放。 */
 .cv-surface {
-  --cv-line: color-mix(in srgb, var(--accent-2) 66%, var(--ink));       /* 選取框、手把：焦糖色壓深一點，奶油底上才看得清楚 */
+  --cv-line: color-mix(in srgb, var(--accent-line) 64%, var(--ink));    /* 選取框、手把：主色的線壓深一點，淺底上才看得清楚 */
   --cv-guide: color-mix(in srgb, var(--strawberry) 45%, var(--bad));    /* 對齊線 */
   --cv-zoom: 1;
   --cv-paper: var(--canvas, var(--bg));                                 /* 畫布的底；連線標籤墊在字後面的也是這個顏色 */
@@ -45,11 +45,9 @@
 .cv-text.is-auto :is(.cv-text-run, .cv-edit-ghost, .cv-edit-area) { white-space: pre; }
 
 /* 紙片和右下角折起來的一小塊各是一層：影子留在外層，才不會跟著被切掉 */
-.cv-sticky { overflow: hidden; border-radius: 2px 2px 14px 2px; box-shadow: var(--sh-1); }
-.cv-sticky::before { content: ""; position: absolute; inset: 0; background: var(--paper); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%); }
+.cv-sticky { overflow: hidden; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rim, var(--ink)) 12%, transparent), var(--sh-1); }
 .cv-sticky-run { position: absolute; inset: 0; padding: 14px; }
 .cv-sticky .cv-edit { position: absolute; left: 0; top: 0; width: 100%; min-height: 100%; }
-.cv-sticky::after { content: ""; position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; background: color-mix(in srgb, var(--fold, var(--ink)) 16%, transparent); clip-path: polygon(0 0, 100% 0, 0 100%); border-radius: 3px 0 0; pointer-events: none; }
 
 .cv-shape-text { position: absolute; display: flex; flex-direction: column; justify-content: center; text-align: center; overflow: hidden; }
 .cv-shape-text.v-top { justify-content: flex-start; } .cv-shape-text.v-bottom { justify-content: flex-end; }
@@ -136,13 +134,13 @@
 .cv-ui.is-float { position: absolute; z-index: 5; } .is-float.is-bottom-right { right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); } .is-float.is-bottom-left { left: calc(12px + var(--safe-l)); bottom: calc(12px + var(--safe-b)); } .is-float.is-top-right { right: calc(12px + var(--safe-r)); top: calc(12px + var(--safe-t)); } .is-float.is-top-left { left: calc(12px + var(--safe-l)); top: calc(12px + var(--safe-t)); }
 .cv-map { position: relative; overflow: hidden; border-radius: var(--r-m); background: var(--raised); box-shadow: 0 0 0 1px var(--line-2), var(--sh-2); touch-action: none; cursor: pointer; }
 .cv-map-c { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cv-map-view { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 1.5px solid var(--cv-line, var(--accent-2)); border-radius: 4px; box-shadow: 0 0 0 999px color-mix(in srgb, var(--ink) 7%, transparent); pointer-events: none; }
-.cv-zoom { display: inline-flex; align-items: center; gap: 1px; padding: 3px; border-radius: var(--r-full); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 0 0 1px var(--line-2), var(--sh-2); color: var(--ink-2); }
+.cv-map-view { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 1.5px solid var(--cv-line, var(--accent-2)); border-radius: 4px; box-shadow: 0 0 0 999px color-mix(in srgb, var(--canvas, var(--bg)) 55%, transparent); pointer-events: none; }
+.cv-zoom { display: inline-flex; align-items: center; gap: 1px; padding: 3px; border-radius: var(--r-m); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 0 0 1px var(--line-2), var(--sh-2); color: var(--ink-2); }
 .cv-zoom:not(.is-float) { box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
-.cv-btn { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-full); background: none; color: inherit; cursor: pointer; font: 500 13px/1 var(--f-num); font-variant-numeric: tabular-nums; transition: background-color var(--t-fast); } .cv-btn.is-pct { min-width: 50px; } .cv-btn:disabled { opacity: .36; cursor: default; }
-.cv-back { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 9px; margin-left: 4px; border: 0; border-radius: var(--r-full); background: var(--fill-2); color: var(--ink); font: 500 13px/1 var(--f-ui); white-space: nowrap; cursor: pointer; } .cv-back[hidden] { display: none; }
-:is(.cv-btn, .cv-back):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: var(--r-full); }
+.cv-btn { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: max(calc(var(--r-m) - 3px), 2px); background: none; color: inherit; cursor: pointer; font: 500 13px/1 var(--f-num); font-variant-numeric: tabular-nums; transition: background-color var(--t-fast); } .cv-btn.is-pct { min-width: 50px; } .cv-btn:disabled { opacity: .36; cursor: default; }
+.cv-back { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px 0 9px; margin-left: 4px; border: 0; border-radius: max(calc(var(--r-m) - 3px), 2px); background: var(--fill-2); color: var(--ink); font: 500 13px/1 var(--f-ui); white-space: nowrap; cursor: pointer; } .cv-back[hidden] { display: none; }
+:is(.cv-btn, .cv-back):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 @media (hover: hover) { .cv-btn:not(:disabled):hover { background: var(--fill); color: var(--ink); } }
-@media (pointer: coarse) { .cv-btn { min-width: 40px; height: 40px; } .cv-back { height: 40px; } }
+@media (pointer: coarse) { .cv-btn { min-width: 44px; height: 44px; } .cv-back { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .cv-surface *, .cv-surface *::before, .cv-surface *::after { transition: none; } }
 @media print { .cv-ui, .cv-overlay { display: none; } }

@@ -21,6 +21,7 @@ export function schemaApi({ id, own, save, rows, source }) {
   }
   function unpair(f) { const r = f.relation; if (!r?.back || !r.collectionId || r.collectionId === id) return; const t = store.peek(r.collectionId); if (t) store.update(t.id, { fields: t.fields.map((x) => (x.id === r.back ? { ...x, relation: { ...x.relation, back: null } } : x)) }); }
   return {
+    editable: (f) => !!f && !!find(f.id),
     addField(def, { after, label } = {}) {
       return store.tx(label || '新增欄位', () => { const f = newField(def.type || 'text', { ...def, name: uniqueName((def.name || typeInfo(def.type).name).trim(), names()) }), made = [].concat(f.type === 'relation' ? pair(f) : f); const at = after ? own().findIndex((x) => x.id === after) + 1 : after === null ? 0 : -1; let list = own(); made.forEach((x, i) => { list = put(list, x, at < 0 ? -1 : at + i); }); save(list); if (f.type === 'autonumber') number(f); return made[0]; });
     },

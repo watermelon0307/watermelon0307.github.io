@@ -16,7 +16,7 @@ const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : /^[\w-]+(\.[\w-]+)+(
 const shortUrl = (u) => String(u).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 const pic = (f) => f?.blobId || f?.url || null, isPic = (f) => f?.mime?.startsWith('image/') || RE_IMAGE.test(f?.url || '') || /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(f?.name || '');
 export const picsOf = (v) => many(v).filter((f) => pic(f) && (isPic(f) || !f.mime));
-async function openFile(files, f) { if (isPic(f)) { const l = picsOf(files); return lightbox(l.map((x) => ({ id: pic(x), src: x.url, name: x.name, title: x.name })), l.indexOf(f)); } const u = f.blobId ? await blobs.url(f.blobId) : safeUrl(f.url); if (!u) return toast('這個檔案不在這台裝置上', { tone: 'warn' }); const a = document.createElement('a'); a.href = u; if (f.blobId) a.download = f.name || '檔案'; else { a.target = '_blank'; a.rel = 'noopener noreferrer'; } a.click(); }
+async function openFile(files, f) { if (isPic(f)) { const l = picsOf(files); return lightbox(l.map((x) => ({ blobId: x.blobId, url: x.url, caption: x.name })), Math.max(0, l.indexOf(f))); } const u = f.blobId ? await blobs.url(f.blobId) : safeUrl(f.url); if (!u) return toast('這個檔案不在這台裝置上', { tone: 'warn' }); const a = document.createElement('a'); a.href = u; if (f.blobId) a.download = f.name || '檔案'; else { a.target = '_blank'; a.rel = 'noopener noreferrer'; } a.click(); }
 
 // ---------- 顯示 ----------
 /** wrap：可以換行；link：名稱點了會跳過去；bare：不要多餘的圖示（卡片、清單用） */
@@ -29,7 +29,7 @@ export function Value({ field, value: v, source, item, link, wrap, bare }) {
     case 'person': return html`<span class=${cx('vw-many', wrap && 'is-wrap')}>${many(v).map((x) => { const o = store.get(x), name = o ? titleOf(o) : String(x); return html`<span key=${x} class="vw-who"><${Avatar} name=${name} src=${o?.avatar || o?.cover} size=${20} />${name}</span>`; })}</span>`;
     case 'relation': return html`<span class=${cx('vw-many', wrap && 'is-wrap')}>${many(v).map((x) => { const o = store.get(x); if (!o || o.deletedAt) return null; const T = link ? 'button' : 'span'; return html`<${T} key=${x} type=${link ? 'button' : undefined} class="vw-ref" onClick=${link ? (e) => { e.stopPropagation(); openObject(o); } : undefined}>${!bare && html`<${Icon} n=${iconOf(o)} />`}<span>${titleOf(o)}</span></${T}>`; })}</span>`;
     case 'rating': { const max = field.max || 5; return html`<span class="vw-stars" role="img" aria-label=${`${v} 顆星，最多 ${max}`}>${Array.from({ length: bare ? v : max }, (_, i) => html`<${Icon} key=${i} n="star" fill=${i < v} class=${i < v ? 'is-on' : ''} />`)}</span>`; }
-    case 'progress': return html`<span class="vw-bar" role="img" aria-label=${`進度 ${v}%`}><i style=${{ '--p': Math.max(0, Math.min(100, v)) + '%' }} /><b>${Math.round(v)}%</b></span>`;
+    case 'progress': return html`<span class="vw-pg" role="img" aria-label=${`進度 ${v}%`}><i style=${{ '--p': Math.max(0, Math.min(100, v)) + '%' }} /><b>${Math.round(v)}%</b></span>`;
     case 'vote': return html`<span class="vw-ic"><${Icon} n="thumbs-up" />${v}</span>`;
     case 'date': { const late = field.due && dateOf(v) < today() && !source?.done?.(item); return html`<span class=${cx('vw-t', late && 'is-late')}>${dateText(v, field)}</span>`; }
     case 'image': return html`<span class="vw-pics">${picsOf(v).slice(0, wrap ? 40 : 6).map((f, i) => (link ? html`<button type="button" key=${i} aria-label=${f.name || '看圖'} onClick=${(e) => { e.stopPropagation(); openFile(v, f); }}><${Img} id=${pic(f)} /></button>` : html`<${Img} key=${i} id=${pic(f)} />`))}</span>`;
