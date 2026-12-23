@@ -2304,6 +2304,8 @@
           try { top.WMCPVault.wipe(); } catch (er) {}   // 萬物互聯的金鑰與 GitHub Token（mcp-vault.js）
           try { top.indexedDB.deleteDatabase('warmth-look-slots'); } catch (er) {}   // 外觀方案裡的照片（look-slots.js）
           try { top.indexedDB.deleteDatabase('warmth-social'); } catch (er) {}   // 好友頭像、聊天室小程式與照片的快取（os/social/media.mjs）
+          try { top.indexedDB.deleteDatabase('warmth-den'); } catch (er) {}   // 坑單、推角、周邊（os/den/store.mjs）
+          try { top.localStorage.removeItem('yowen_invite'); } catch (er) {}   // 登入前點過的邀請（index.html）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
@@ -2656,7 +2658,7 @@
     };
     return api;
   };
-  /** 外殼按返回：「角色」分頁開著時，先收它裡面的東西，再回消息分頁。cur()＝現在的分頁、pane()＝角色分頁的底、toInbox()＝切回消息 */
+  /** 外殼按返回：角色中心開著時，先收它裡面的東西，再回到進來的那個分頁。cur()＝現在的分頁、pane()＝角色中心的底、toInbox()＝切回去 */
   W.hubBack = function (cur, pane, toInbox) {
     var prev = W.handleBack;
     W.handleBack = function () {
@@ -2666,7 +2668,7 @@
   };
 
   // ============================================================
-  // 聊天底部：消息／角色／發現／我。角色＝角色搜尋（上面的 W.hubTab）；發現＝朋友圈與其他入口；我＝個人頁（頭像、ID、錢包、表情、外觀、設定）
+  // 聊天底部：訊息／通訊錄／發現／我的。角色中心（上面的 W.hubTab）從通訊錄進去；發現＝朋友圈與其他入口；我＝個人頁（頭像、ID、錢包、表情、外觀、設定）
   // ============================================================
   W.adapt('Main', function (inst) {
     var root = W.root(), nav = root && root.querySelector('.wos-chatnav');
@@ -2725,9 +2727,15 @@
           row({ n: dreamVapor() ? '蒸汽夢境' : '深藍夢境', s: dreamVapor() ? '薰衣草蒸汽波開場與動態桌面（可設成主畫面）' : '月光湖面開場與動態桌面（可設成主畫面）', href: 'Abyss.html', bg: 'linear-gradient(135deg,#73B8FF,#0B1A4A)', d: 'M15.5 4.5A8 8 0 1 0 19.5 16a6.5 6.5 0 0 1-4-11.5zM3 19.5c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0' }) +
         '</div>';
     }
+    // 通訊錄（wx.js 沒載到時的備用畫面）：真人好友在好友中心，自己的角色在角色中心
+    function contactsHtml() {
+      return head('通訊錄', 'CONTACTS') + '<div class="gc wos-rows">' +
+        row({ n: '真人好友', act: 'pals', bg: 'linear-gradient(135deg,#8FB8FF,#7ED9C4)', d: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.4 3.5 5.4' }) +
+        row({ n: '我的 AI 角色', act: 'hub', bg: 'linear-gradient(135deg,#B49CFF,#FF9FCF)', d: 'M10 11a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM3.5 20c.7-3.5 3.3-5.6 6.5-5.6 1 0 2 .2 2.8.6M17.2 18.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zM19.1 18.4l2 2' }) + '</div>';
+    }
     function meHtml(u) {
       var av = u.av ? ' style="background-image:url(\'' + u.av.replace(/'/g, '%27') + '\')"' : '';
-      return head('我', 'ME // PROFILE') +
+      return head('我的', 'ME // PROFILE') +
         '<a class="gc wos-mecard" href="Me.dc.html"><span class="av"' + av + '>' + (u.av ? '' : esc(u.ini)) + '</span><span style="flex:1;min-width:0"><b>' + esc(u.name) + '</b><small>WARMTH ID：' + esc(u.id) + '</small><small>' + (u.about ? esc(u.about) : '點這裡編輯個人資料') + '</small></span>' + CH + '</a>' +
         '<div class="gc wos-rows">' + row({ n: '錢包', s: 'WARMTH PAY・身分帳戶、角色給的卡、記帳', act: 'pay', bg: 'linear-gradient(135deg,#D9C49A,#9C8355)', d: 'M4 7.5h16v11H4zM4 7.5l2.5-3h11l2.5 3M15.5 13h1.5' }) + row({ n: '充值中心', s: (u.coins != null ? '餘額 ' + u.coins.toLocaleString('en-US') + ' 虹幣・' : '') + '充值虹幣、會員、消費明細', act: 'center', bg: 'linear-gradient(135deg,#7ED957,#2FBF71)', d: 'M4 7h16v12H4zM4 7l2-3h12l2 3M16 13h.01' }) + '</div>' +
         '<div class="gc wos-rows">' +
@@ -2748,14 +2756,15 @@
       el.className = 'wos-pane';
       el.setAttribute('data-pane', k);
       el.setAttribute('role', 'region');
-      el.setAttribute('aria-label', { me: '我', hub: '角色', discover: '發現' }[k] || k);
+      el.setAttribute('aria-label', { me: '我的', hub: '角色中心', contacts: '通訊錄', discover: '發現' }[k] || k);
       try { var cs = getComputedStyle(root); el.style.background = cs.backgroundImage !== 'none' ? cs.backgroundImage : cs.backgroundColor; } catch (e) {}
       el.innerHTML = '<div class="ns" style="position:absolute;inset:0;overflow-y:auto;padding:14px 18px 120px;box-sizing:border-box"></div>';
       layer.insertBefore(el, nav);
       return el;
     }
-    var panes = { hub: pane('hub'), discover: pane('discover'), me: pane('me') };
-    panes.hub.firstChild.remove();   // 角色分頁的內容是一個 iframe（第一次點開才放進去）
+    var panes = { contacts: pane('contacts'), discover: pane('discover'), me: pane('me'), hub: pane('hub') };
+    panes.hub.firstChild.remove();   // 角色中心的內容是一個 iframe（第一次點開才放進去）
+    panes.contacts.firstChild.innerHTML = contactsHtml();
     panes.discover.firstChild.innerHTML = discoverHtml();
     function user() {
       var u = { name: '我', id: '—', ini: '我', av: (inst.imgs && inst.imgs.meav) || '', about: '', coins: null };
@@ -2794,18 +2803,18 @@
     function setTab(k) {
       cur = k;
       Array.prototype.forEach.call(nav.querySelectorAll('[data-wos-tab]'), function (b) {
-        var on = b.getAttribute('data-wos-tab') === k;
+        var on = b.getAttribute('data-wos-tab') === (k === 'hub' ? 'contacts' : k);
         b.classList.toggle('on', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
       if (k === 'me') paintMe();
-      if (k === 'hub') W.hubTab(panes.hub, { close: function () { setTab('inbox'); } });
+      if (k === 'hub') W.hubTab(panes.hub, { close: function () { setTab('contacts'); } });
       if (panes.hub.__hub) panes.hub.__hub.show(k === 'hub');
       Object.keys(panes).forEach(function (p) { panes[p].classList.toggle('on', p === k); });
       layer.classList.toggle('wos-paneon', k !== 'inbox');
     }
     // 微信風格（wx.js）蓋上來之後，返回鍵由它那邊接手（它的分頁不是這裡的）
-    W.hubBack(function () { return layer.classList.contains('wx-on') ? '' : cur; }, function () { return panes.hub; }, function () { setTab('inbox'); });
+    W.hubBack(function () { return layer.classList.contains('wx-on') ? '' : cur; }, function () { return panes.hub; }, function () { setTab('contacts'); });
     nav.addEventListener('click', function (e) {
       var b = e.target.closest('[data-wos-tab]');
       if (!b) return;
@@ -2816,7 +2825,9 @@
       var b = e.target.closest && e.target.closest('.wos-pane [data-act]');
       if (!b) return;
       var a = b.getAttribute('data-act');
-      if (a === 'music') { var h = W.host; if (h && h.music) { if (h.music.configured) h.music.open(); else h.music.setup(); } else W.toast('從 WARMTH OS 打開才能使用播放器'); }
+      if (a === 'hub') setTab('hub');
+      else if (a === 'pals') { if (W.openNested) W.openNested('Social', '#'); else W.go('Social.html'); }
+      else if (a === 'music') { var h = W.host; if (h && h.music) { if (h.music.configured) h.music.open(); else h.music.setup(); } else W.toast('從 WARMTH OS 打開才能使用播放器'); }
       else if (a === 'pay') { if (W.openNested) W.openNested('Pay'); else W.go('Pay.html'); }   // WARMTH PAY 餘溫錢包：模擬的生活錢包（和虹幣分開）
       else if (a === 'center') { try { sessionStorage.setItem('warmth.store.center', '1'); } catch (er) { /* 略過 */ } if (W.openNested) W.openNested('Wallet'); else W.go('Wallet.dc.html'); }   // 充值中心：在聊天裡滑進來，直接到虹幣充值中心
       else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
@@ -3967,6 +3978,8 @@
     var friendsReady = Promise.all(['link-api.js', 'friends.js'].map(function (src) {
       return loadScript(src, true);
     }));
+    // 發現的「朋友圈」那一列：好友的新動態、讚與留言的未讀
+    friendsReady.then(function () { return import(new URL('moments/badge.mjs', document.baseURI).href); }).catch(function () {});
     var styles = [['wx-css', 'wx.css'], ['wxl-css', 'wx-liquid.css']];
     function preload(src, type) {
       var link = document.createElement('link');
@@ -4144,7 +4157,7 @@
       var text = v && typeof v.text === 'string' ? v.text.slice(0, 2000) : '';
       if (!v || (!imgs.length && !text.trim()) || Date.now() - (v.t || 0) > 120000) return;
       try { sessionStorage.removeItem('warmth.moments.compose'); } catch (e) { /* 略過 */ }
-      setTimeout(function () { try { var p = { imgs: imgs.slice(0, 9).map(function (d) { return { d: d }; }) }; if (text.trim()) p.text = text; inst.openComp(p); } catch (e) { /* 略過 */ } }, 380);
+      setTimeout(function () { try { var p = { imgs: imgs.slice(0, 9).map(function (d) { return { d: d }; }) }; if (text.trim()) p.text = text; if (v.game && typeof v.game === 'object') p.game = v.game; inst.openComp(p); } catch (e) { /* 略過 */ } }, 380);
     }
     take();
     document.addEventListener('wos:shown', function () { setTimeout(take, 80); });
