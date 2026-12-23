@@ -700,7 +700,18 @@ async function checkChat(expected) {
       pass('社團共同空檔離線比對與取消授權，發起及改期後立即重開仍只有第二版');
     }
     if(phoneClocks) {
+      const holding=expected===build && process.env.OFFLINE_PHONE_HOLD==='1';
+      if(holding)assert.equal(await page.evaluate(async build=>
+        !!(await (await caches.open('yw-shell-'+build)).match('/os/agenda-holds.mjs'))?.ok,build),true);
       await phoneClocks.verify(page,expected===build);
+      if(holding){
+        const records=()=>page.evaluate(()=>YWVecMemApp.db.all("SELECT * FROM todos WHERE id LIKE 'td_note_meet_%'"));
+        const rows=await records();
+        assert.equal(rows.length,1);
+        await boot(build);
+        assert.deepEqual(await records(),rows);
+        pass('離線預留時間後冷啟動，私人待辦仍為同一筆');
+      }
       if(expected===build)pass('離線更新後保留原行程與上鎖狀態，角色時差含 45 分鐘、前一天及再次開啟時關閉對照');
     }
     if (roleApps && expected===build) {
@@ -1195,7 +1206,9 @@ try {
   }
   await page.goto(base+'/check.html');
   if(phoneClocks){
-    for(drop of ['yw-taphone.js','os/ta-phone.js','os/ta-phone.css']){
+    const phoneFiles=['yw-taphone.js','os/ta-phone.js','os/ta-phone.css'];
+    if(process.env.OFFLINE_PHONE_HOLD==='1')phoneFiles.push('os/agenda-holds.mjs');
+    for(drop of phoneFiles){
       assert.equal(await update(),'redundant','missing '+drop);
       assert.equal((await shell(build)).files,0);
       assert.deepEqual((await shell(old)).missing,[]);
