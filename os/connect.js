@@ -1936,10 +1936,18 @@
 
   /* ---------- 畫 ---------- */
   // keep：原地更新（開關、等級、搜尋），不捲回頂端、不重播進場
-  function paint(keep) {
+  // 探測轉送和工具時可能正好按下按鈕。手機清單內容沒變就保留
+  // 原節點，讓點擊、鍵盤焦點與捲動延續；換頁或狀態變更仍照常畫。
+  var mobileMarkup = null;
+  function paint(keep, background) {
     var y = keep ? view.scrollTop : 0, p = S.page, f = RENDER[p] || RENDER[''];
+    var content = f();
+    if (background && p === 'mobile' && content === mobileMarkup) {
+      sideEl.innerHTML = side(); relayChip(); return;
+    }
+    mobileMarkup = p === 'mobile' ? content : null;
     starOff();
-    view.innerHTML = '<div class="cn-wrap ' + (p ? 'sub cn-p-' + p : 'cn-p-home') + (keep ? ' still' : '') + '">' + f() + '</div>';
+    view.innerHTML = '<div class="cn-wrap ' + (p ? 'sub cn-p-' + p : 'cn-p-home') + (keep ? ' still' : '') + '">' + content + '</div>';
     view.scrollTop = y;
     sideEl.innerHTML = side();
     ttlEl.textContent = p ? SEC[p].n : '萬物互聯';
@@ -1954,7 +1962,7 @@
     if ((S.page === 'mcp' && S.editing) || sheetOpen()) { sideEl.innerHTML = side(); relayChip(); return; }
     var a = document.activeElement;
     if (a && a.id === 'cnq') return;
-    paint(true);
+    paint(true, true);
   }
   function dismissLogin() {
     if (sheetOpen() && sheetWrap.querySelector('#cn-qr-pending, .cn-login')) closeSheet(true);

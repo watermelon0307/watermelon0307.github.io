@@ -1,12 +1,18 @@
 // An isolated PostgreSQL socket with independent authenticated sessions.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {launch,uuid} from '../table-test/db.mjs';
+import {randomUUID as uuid} from 'node:crypto';
+import {withRoomDatabase} from './rooms-postgres.mjs';
 
 const upgrade=readFileSync(new URL('../../supabase/migrations/20270214_warmth_link_review.sql',import.meta.url),'utf8');
-await launch(async({login,query,friend,pg})=>{
-  const host=await login('H'),owner=await login('A'),other=await login('B'),remote=await login('A');
-  for(const u of [owner,other])await friend(host,u);
+await withRoomDatabase(null,async({db:pg,person,session})=>{
+  const query=async(q,args)=>(await pg.query(q,args)).rows;
+  const host=await person('H'),me=await person('A'),peer=await person('B');
+  const owner={...await session(me),pid:me.id},other={...peer,pid:peer.id},remote=await session(me);
+  for(const u of [me,peer]){
+    await host.call('request',u.code);
+    await u.call('respond',(await u.call('requests')).incoming[0].id,true);
+  }
   const {room}=await host.call('group_create','路上見',[owner.pid,other.pid]);
   const invite=k=>owner.call('guest_set',room,'晨風',null,k);
   const key='wind';

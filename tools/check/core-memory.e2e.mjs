@@ -39,6 +39,17 @@ async function rights(page){
     await get(400,cmd,{op:'take',token:32},'invalid key')
     await get(409,route,{revision:event.revision+1},'wrong revision')
     await get(404,route.replace('/'+event.id+'/','/777777/'),{revision:1},'absent')
+    // Advancing the simulated clock by 31 s below also crosses the
+    // default 30 s delivery. Exercise staleness explicitly, then defer the
+    // actual event so the background worker cannot race the expiry tests.
+    const preliminary=await open()
+    const next=await api('core/events/'+event.id,{command:'defer',revision:event.revision})
+    if(next.id!==event.id||next.revision!==event.revision+1)throw Error('defer did not advance revision')
+    await act('edit',preliminary,409,'revision changed between read and edit')
+    await open(409,'original revision')
+    event.revision=next.revision
+    const current=(await api('core/events?source=memory')).items.find(item=>item.id===event.id)
+    if(!current||current.status!=='pending'||current.dueAt<=sim.now+31000)throw Error('unexpected delivery window')
     const first=await open()
     if(first.content!==content || !/^[a-f0-9]{40}$/.test(first.token) ||
        Object.keys(first).sort().join(',')!=='at,content,expiry,label,token,until')throw Error('preview bounds')

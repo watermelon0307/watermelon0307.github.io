@@ -247,7 +247,7 @@ class Lab:
                 child.wait(timeout=4)
 
 
-    async def verify_browser(self, job, session, ids, journal):
+    async def verify_browser(self, job, session, ids, journal, records):
         # Session credentials exist only inside this fresh cluster and
         # are sent via stdin, never as a command line parameter or URL.
         runner=os.getenv('FLOW_LAB_BROWSER')
@@ -264,12 +264,26 @@ class Lab:
         end=millis(final['at'])
         expected=dict(actions=len(events),retried=retried,ms=end-millis(first['due']),
                       recovery=(end-millis(first['at'])) if retried else None)
-        task=dict(api=self.url,anon=self.anon,identity=session,job=job,mine=ids,expected=expected)
+        # Calculate the expected combined timings from actual server
+        # receipts independently from the browser analyzer. No synthetic
+        # results or task inputs are used in the browser.
+        observed={}
+        for jid, entry in records.items():
+            if jid not in ids:
+                continue
+            timeline=entry['events']
+            if entry['state']=='cancelled':
+                observed[jid]=dict(cancelled=True)
+            else:
+                sent=next(e for e in timeline if e['event']=='dispatched')
+                observed[jid]=dict(ms=millis(timeline[-1]['at'])-millis(sent['due']),
+                                   retry=sum(e['event']=='retry' for e in timeline))
+        task=dict(api=self.url,anon=self.anon,identity=session,job=job,mine=ids,expected=expected,observed=observed)
         for browser in (['chromium','webkit'] if runner=='both' else [runner]):
             env=dict(self.env)
             for key in ['PLAYWRIGHT_MODULE','PLAYWRIGHT_BROWSERS_PATH','CHROMIUM_PATH','GSETTINGS_SCHEMA_DIR',
                         'XDG_DATA_DIRS','LD_LIBRARY_PATH','PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS','FLOW_LAB_WIDTH',
-                        'FLOW_LAB_HANDOFF','CHROME_PATH']:
+                        'FLOW_LAB_HANDOFF','FLOW_LAB_COMPARE','CHROME_PATH']:
                 if key in os.environ:
                     env[key]=os.environ[key]
             if os.getenv('FLOW_LAB_SHOTS') and browser=='chromium':
@@ -380,7 +394,7 @@ class Lab:
         require(retries==int(self.lost),'Missing or repeated recovery')
         subprocess.run(['node','tools/flow-lab/check-receipts.mjs'],cwd=ROOT,env=self.env,
                        input=json.dumps(journals).encode(),timeout=15,check=True)
-        await self.verify_browser(*sample)
+        await self.verify_browser(*sample, dict(zip([job[1] for job in jobs],journals,strict=True)))
         print('PASS',json.dumps(dict(ticks=ticks,submitted=len(jobs),cancelled=1,accepted=self.accepted,
             rejected_replays=self.replays,transport_retries=retries,median_ms=sorted(delays)[(len(delays)-1)//2],
             longest_ms=max(delays),elapsed_s=round((dt.datetime.now(UTC)-start).total_seconds()))))

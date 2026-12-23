@@ -74,6 +74,27 @@ export function compare(scope, peers, local, reply) {
   }
 }
 
+// Card replacement can reuse a reviewed server revision. The view has
+// no copy-back action and never includes a client profile in the write.
+export function retention(scope, peers, version, reply) {
+  const view = compare(scope, peers, { style: '', ties: {} }, reply)
+  ensure(version === view.version && view.shared && view.rows.length)
+  return view.rows.map(({ label, there }) => ({ label, text: there }))
+}
+
+export function displayRetention(panel, scope, peers, version, reply) {
+  const rows = retention(scope, peers, version, reply)
+  const title = el('b', '', '這次一併保留')
+  title.tabIndex = -1
+  panel.replaceChildren(
+    title,
+    ...rows.map(({ label, text }) => value(label, text)),
+    note('只沿用上面的雲端補充。本機草稿不變。若成員、授權或代答卡有變更，請重新核對。'),
+  )
+  title.focus({ preventScroll: true })
+  title.scrollIntoView({ block: 'start' })
+}
+
 // Selected fields return to a draft. This never deletes a local field,
 // changes the WPM preference, writes storage, or sends anything.
 export function take(local, chosen) {

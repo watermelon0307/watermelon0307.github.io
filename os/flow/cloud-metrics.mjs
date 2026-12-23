@@ -4,7 +4,7 @@
 const categories = ['scheduled', 'delivery', 'processing', 'overall', 'handoff', 'retryWait', 'dueToResult', 'recovery']
 const counters = ['dispatched', 'claimed', 'retry', 'failed', 'taken', 'expired', 'recalled',
   'paused', 'cancelled', 'resumed', 'cloudDone', 'deviceDone']
-function distribution(ms) {
+export function distribution(ms) {
   if (!ms.length) return { count: 0, medianMs: null, p95Ms: null, maxMs: null }
   const sorted = ms.slice().sort((a, b) => a - b)
   const rank = fraction => sorted[Math.ceil(fraction * sorted.length) - 1]

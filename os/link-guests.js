@@ -88,12 +88,21 @@
   }
   /** 這個聊天室裡我帶來的角色在這台裝置的設定（請 TA 離開了、換了一個角色就是 null）：每次都重新讀，「每句都回」改了馬上算數 */
   function active(R) { return !R.dead && rooms[R.id] === R && current(R.session); }
-  function cfgOf(R) {
+  function invitationOf(R) {
     if (!active(R)) return null;
     var c = store()[R.id];
     if (!c || !R.mine || c.key !== R.mine.key || c.charId !== R.charId) return null;
+    return c;
+  }
+  function cfgOf(R) {
+    const c=invitationOf(R);
+    if(!c)return null;
     // 永遠忽略舊備份或匯入的 guest 記錄裡夾帶的 groupRole。
-    return { ...c, groupRole: localProfile(me.id,R.id,c) };
+    const groupRole=localProfile(me.id,R.id,c);
+    // If this device cannot read a selected brief, never send the
+    // character's original long persona as a fallback.
+    if(groupRole===undefined)return null;
+    return { ...c, groupRole };
   }
   function permitted(scope) { return scope?.enabled === true && scope.consent === true && !!scope.epoch; }
   function lastId(R) { return R.msgs.length ? R.msgs[R.msgs.length - 1].id : 0; }
@@ -131,13 +140,32 @@
   }
   // warmth.local.* 在雲端匯出及還原範圍之外。另一分頁可設定角色，
   // 但只有持有這台裝置發言鎖的分頁會生成回覆。
+  function validBrief(value){
+    return typeof value==='string' && value.length<=240 && value.trim().length>0 &&
+      !/[\p{Cs}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value);
+  }
+  function supportsBrief(profile){
+    return !!profile&&typeof profile==='object'&&!Array.isArray(profile)&&
+      (!Object.hasOwn(profile,'brief')||validBrief(profile.brief));
+  }
   function localProfile(member,room,cfg,value) {
     const login = L.session()?.id;
     if (!login || (acct && acct !== login) || !member || (me && member !== me.id) ||
         !room || !cfg?.key || !cfg.charId) return null;
     const slot = 'warmth.local.link.role.' + member + '.' + room;
-    const row = read(slot), match = row?.key === cfg.key && row.charId === cfg.charId;
-    if (value === undefined) return match ? row.profile : null;
+    // null means this invitation has no local override. An unreadable
+    // record is distinct from that, including while checking an away card.
+    let row;
+    try {
+      const raw=localStorage.getItem(slot);
+      if(raw!==null){
+        row=JSON.parse(raw);
+        if(!row?.key||!row.charId)throw Error('invalid_profile');
+      }
+    }catch{return value===undefined?undefined:false;}
+    const match = row?.key === cfg.key && row.charId === cfg.charId;
+    if (value === undefined) return !match?null:supportsBrief(row.profile)?row.profile:undefined;
+    if(value!==null&&!supportsBrief(value))return false;
     try {
       if (value === null) {
         if (match) localStorage.removeItem(slot);
@@ -150,7 +178,10 @@
   function profileKey(cfg) { return JSON.stringify(cfg?.groupRole || null); }
   function profileChanged(room) {
     const R = rooms[room];
-    if (R && active(R) && R.job && R.profileKey !== profileKey(cfgOf(R))) abandon(R);
+    if (R && active(R) && R.job) {
+      const cfg=cfgOf(R);
+      if (!cfg || R.profileKey !== profileKey(cfg)) abandon(R);
+    }
   }
   function roomContext(room, characterId, epoch, lines, guests) {
     const R = rooms[room];
@@ -191,7 +222,9 @@
     // display name. Return offsets only. An unknown key has no room tie.
     const roster = Array.isArray(guests) ? guests.map(g => peers.findIndex(p =>
       p.bot && p.owner === g?.owner && p.id === g?.key)) : [];
-    return { key: R.mine.key, group: R.info?.kind === 'group', cast, roster, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
+    const group=R.info?.kind==='group';
+    return { key:R.mine.key, group, cast, roster, authors, replies, addressed, every:!!cfg.every,
+      style:clip(profile.style,180),...(group&&profile.brief?{brief:profile.brief.trim()}:{}) };
   }
   function typingMs(text, cfg) {
     const rate = cfg?.groupRole?.wpm;
@@ -719,16 +752,17 @@
       背景只檢查本機能否回覆、重試待撤銷的授權或清除失效角色。
       舊版雜湊不能視為同意。'?' 為還未收到清除確認。 */
   function cardSync(R) {
-    if (!cfgOf(R) || cardOff || R.dead) return;
+    // A damaged local profile must never block a pending withdrawal.
+    if (!invitationOf(R) || cardOff || R.dead) return;
     R.cardP = (R.cardP || Promise.resolve()).then(function () { return cardOnce(R); }).catch(function (e) { if (active(R) && e?.code === 'MISSING') cardOff = true; });   // 一次一個，最後一次照最新的設定
   }
   function cardOnce(R) {
-    var c0 = cfgOf(R); if (!c0 || cardOff || R.dead) return;
+    var c0 = invitationOf(R); if (!c0 || cardOff || R.dead) return;
     return api('/api/link/card', { characterId: c0.charId }).catch(function (e) {
       if (e && /找不到這個角色/.test(e.message || '')) return { persona: '', ready: false };   // 這台把角色刪了：伺服器上的角色卡也清掉
       throw e;
     }).then(function (d) {
-      var cfg = cfgOf(R); if (R.dead || !cfg || cfg.charId !== c0.charId || cardOff) return;   // 等的時候改了設定：用改過的
+      var cfg = invitationOf(R); if (R.dead || !cfg || cfg.charId !== c0.charId || cardOff) return;   // 等的時候改了設定：用改過的
       var was = R.ready; R.ready = !!(d && d.ready);
       if (R.ready && !was) aliveSoon(300);
       // Never transfer a local persona from the watcher. A new card can
@@ -1125,7 +1159,7 @@
   });
 
   window.WarmthGuests = {
-    roomPeers, roomContext, localProfile, profileChanged, pendingTurnUpdate, watchDraft,
+    roomPeers, roomContext, localProfile, validBrief, profileChanged, pendingTurnUpdate, watchDraft,
     // A practice line is not an incoming turn. Check the invitation without
     // touching the message queue, the typing indicator or away delivery.
     practiceSeat(room,member,character,key,epoch) {

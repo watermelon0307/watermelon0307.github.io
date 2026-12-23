@@ -50,6 +50,7 @@
   const LANGS = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
   const T = {
     recheck: ['剛才的核對後，資料或設定已變更。請重新確認版本，本次沒有取代任何存檔。', '刚才核对后，数据或设置已更改。请重新确认版本，本次没有替换任何存档。', '確認後にデータまたは設定が変わりました。もう一度確認してください。セーブは置き換えていません。', '확인한 뒤 데이터나 설정이 바뀌었습니다. 버전을 다시 확인하세요. 저장본을 바꾸지 않았습니다.', 'Data or settings changed after review. Check the versions again. No save was replaced.'],
+    compareBoards: ['比對桌面小組件','比较桌面小组件','ウィジェットを比較','데스크톱 위젯 비교','Compare desktop widgets'],
     compareNotes: ['比較備忘錄','比较备忘录','メモを比較','메모 비교','Compare notes'],
     compare: ['比較文字檔與待辦', '比较文本文件和待办', '文書とタスクを比較', '문서 및 할 일 비교', 'Compare text files and tasks'],
     added: ['整份同步已暫停。請先核對兩邊的其他內容，需要時可選「先不要」。', '整份同步已暂停。请先核对两边的其他内容，需要时可选「先不要」。', '同期を一時停止しました。両方の他の内容を確認してから続けてください。', '동기화가 일시 중지되었습니다. 양쪽의 다른 내용도 확인한 후 진행하세요.', 'Sync is on hold. Check the rest of both saves before continuing. You can decide later.'],
@@ -1358,7 +1359,8 @@
         (V.recheck ? '<p role="alert" data-review-changed>' + esc(t('recheck')) + '</p>' : '') +
         (V.kind !== 'conflict' && V.local && V.local.fresh ? '<p>' + esc(t('ch_fresh')) + '</p>' : '') +
         (heldForReview() ? '<p>' + esc(t('added')) + '</p>' : '') +
-        '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) + btn('compare-notes', t('compareNotes'), '', !!comparison) : '') +
+        '<div class="bs">' + (canCompare() ? btn('compare', t('compare'), 'pri', !!comparison) + btn('compare-notes', t('compareNotes'), '', !!comparison) +
+          (W.YWDeskWidgets?.clean && typeof W.WarmthOS?.widgetContext==='function' ? btn('compare-boards',t('compareBoards'),'',!!comparison) : '') : '') +
         btn('use-cloud', t('b_cloud'), canCompare() ? '' : 'pri') + btn('use-local', t('b_local')) + btn('hist', t('b_hist')) + btn('later', t('b_later'), 'txt') + '</div><div class="nt">' + esc(t('ch_safe')) + '</div>';
     } else if (V.mode === 'hist') {
       const notes=canUseHistory();
@@ -1415,6 +1417,7 @@
   }
   async function compareCloud(notes=false,earlier=null,kind='hist-items') {
     const messages=kind==='hist-messages',memories=kind==='hist-memories',library=kind==='hist-library';
+    const boards=!earlier&&kind==='boards';
     const excerpts=messages||memories||library;
     const available=()=>earlier ? canUseHistory() && V.items?.includes(earlier) : canCompare();
     if (comparison || !available())return;
@@ -1432,7 +1435,7 @@
         if ((!earlier||(committed&&isOn())) && S.pending?.mode==='choose')V=S.pending;
         paint();
         const trigger=earlier && V===prior?'[data-a='+kind+'][data-i="'+V.items.indexOf(earlier)+'"]':
-          notes?'[data-a=compare-notes]':'[data-a=compare]';
+          boards?'[data-a=compare-boards]':notes?'[data-a=compare-notes]':'[data-a=compare]';
         root.querySelector(trigger)?.focus({preventScroll:true});
       }
     }
@@ -1464,6 +1467,11 @@
       catch {throw mkErr('SAVE_CORRUPT');}
       if(!data || typeof data!=='object' || Array.isArray(data) || !Object.values(data).every(v=>typeof v==='string'))
         throw mkErr('SAVE_CORRUPT');
+      if(boards){
+        const {boardDirectory}=await import('./yw-cloud-boards.mjs');
+        check();
+        return boardDirectory(data,uid);
+      }
       if(memories){
         const {memorySettings}=await import('./yw-cloud-memory.mjs');
         check();
@@ -1507,11 +1515,11 @@
       decideLater();
       W.WarmthOS.nav('Notes.dc.html');
     }
-    if(notes||earlier){
+    if(notes||earlier||boards){
       const hidden=()=>{if(document.hidden && !committed)back();};
       const changed=event=>{
         if(!preview || committed || comparison!==ticket || !ticket.sheet)return;
-        if(event.key==null || (memories ? event.key.includes('warmth.mem.meta.') : event.key==='warmth.notes' || event.key.endsWith(':warmth.notes'))){
+        if(event.key==null || (boards&&event.key.includes('warmth.vdesk.v1.')) || (memories ? event.key.includes('warmth.mem.meta.') : event.key==='warmth.notes' || event.key.endsWith(':warmth.notes'))){
           if(!preview.current()){
             clearPreview();
             ticket.sheet.fail('SAVE_STALE');
@@ -1520,14 +1528,14 @@
       };
       const unwatch=notes?null:access.watchHistory?.(()=>{
         if(!waiting && !committed && comparison===ticket && ticket.sheet && preview){
-          if(excerpts&&preview.current())return;
+          if((boards||excerpts)&&preview.current())return;
           clearPreview();
           ticket.sheet.fail('SAVE_STALE');
         }
-      },excerpts,memories,library);
-      if(notes||memories)W.addEventListener('storage',changed);
+      },excerpts,memories,library,boards);
+      if(notes||memories||boards)W.addEventListener('storage',changed);
       const checkLocks=()=>changed({key:null});
-      if(library||memories)W.addEventListener('focus',checkLocks);
+      if(library||memories||boards)W.addEventListener('focus',checkLocks);
       if(memories){
         W.addEventListener('warmth:memory-policy',checkLocks);
       }
@@ -1590,7 +1598,10 @@
         }
       }else source=full;
       let plan;
-      if(earlier&&!notes){
+      if(boards){
+        if(typeof access.fromBoards!=='function')throw mkErr('SAVE_OLD');
+        plan=await access.fromBoards(settings=>readPart(full,settings),uid);
+      }else if(earlier&&!notes){
         const compare=library?access.fromLibrary:memories?access.fromMemories:messages?access.fromMessages:access.fromHistory;
         if(typeof compare!=='function')throw mkErr('SAVE_OLD');
         plan=await compare(settings=>readPart(full,settings),settings=>readPart(source,settings),source.rev);
@@ -1602,7 +1613,7 @@
       }
       try {
         await verifyHead();
-        if((notes||earlier) && !plan.current())throw mkErr('SAVE_STALE');
+        if((boards||notes||earlier) && !plan.current())throw mkErr('SAVE_STALE');
       } catch (error) { plan.release?.(); throw error; }
       preview=plan;
       ticket.sheet.show({entries:plan.entries,same:plan.same,skipped:plan.skipped,tree:plan.tree,
@@ -1631,7 +1642,7 @@
       if (!preview || committed)throw mkErr('SAVE_STALE');
       await L.flush();
       await verifyHead();
-      if(notes && !preview?.current())throw mkErr('SAVE_STALE');
+      if((boards||notes) && !preview?.current())throw mkErr('SAVE_STALE');
       const held=heldForReview();
       if (!held && (!lsSet(K_REVIEW,reviewOwner()) || !heldForReview()))throw mkErr('SAVE_LOCAL');
       let result;
@@ -1679,9 +1690,11 @@
       });
     }
     try {
-      const {openChoice}=await import('./yw-cloud-choice.mjs');
+      const [{openChoice},panel]=await Promise.all([import('./yw-cloud-choice.mjs'),
+        boards?import('./yw-cloud-board-view.mjs'):null]);
       if(ticket!==comparison)return;
-      ticket.sheet=openChoice({lang:lang(),back,notes,messages,memories,library,earlier:!!earlier,syncOn:isOn(),
+      if(boards&&!panel?.boardView)throw mkErr('SAVE_OLD');
+      ticket.sheet=openChoice({lang:lang(),back,notes,messages,memories,library,boardView:panel?.boardView,earlier:!!earlier,syncOn:isOn(),
         visit:notes&&typeof W.WarmthOS?.nav==='function'?visit:null,
         retry:()=>action(()=>download(true)),
         apply:(selected,tree,dates)=>action(()=>add(selected,tree,dates),true)});
@@ -1709,6 +1722,7 @@
     if (a === 'sync') { run('manual', { force: true }); return; }
     if (a === 'compare') return compareCloud();
     if (a === 'compare-notes') return compareCloud(true);
+    if (a === 'compare-boards') return compareCloud(false,null,'boards');
     if (a === 'resolve') { if (S.pending) show(S.pending); return; }
     if (a === 'later') return decideLater();
     if (a==='create-local' && V?.kind==='missing' && heldForReview()) {
