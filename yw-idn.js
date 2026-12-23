@@ -428,7 +428,7 @@
   // 建立時「複製桌面／聊天外觀」：只複製外觀類的鍵，不碰聊天紀錄與記憶
   var GROUPS = {
     desktop: /^warmth\.(wallpaper|home\.|widgets|icons|os\.skin|ui\.surface$|settings$|fontfav|fx|stk|roomwall)/,
-    chatlook: /^warmth\.(chat\.look|chat\.wallimg\.|wx\.tone|dream\.)/
+    chatlook: /^warmth\.(chat\.look|chat\.wallimg\.|wx\.tone|dream\.|island\.skin$)/
   };
   function copyLocal(from, to, groups) {
     if (!knownIdentity(from) || !validId(to)) return 0;

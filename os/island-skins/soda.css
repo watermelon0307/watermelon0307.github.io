@@ -1,0 +1,24 @@
+/* 靈動島造型「汽水」：一顆薄荷果凍。上半一道亮光、下緣透著水色，右上角一顆描邊星，底下冒著小氣泡 */
+.isk[data-skin="soda"] {
+  --isk-surface: linear-gradient(180deg, #D9F7F2 0%, #B5EBE4 50%, #A6E3E4 62%, #C9F1F3 100%); --isk-ink: #14414E; --isk-ink-2: #1B4B59; --isk-dim: #2A5866; --isk-line: rgba(40, 140, 148, .5);
+  --isk-font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Yuanti TC", "Yuanti SC", "PingFang TC", sans-serif;
+  --isk-accent: #A8244F; --isk-timer: #1B5E80; --isk-timer-soft: #F9B7CE; --isk-timer-track: rgba(255, 255, 255, .75); --isk-green: #0F5F38; --isk-red: #8F1F36; --isk-red-soft: rgba(255, 255, 255, .66);
+  --isk-btn: rgba(255, 255, 255, .66); --isk-bar: rgba(255, 255, 255, .72); --isk-bar-fg: #D9527F; --isk-bar-r: 5px; --isk-ring-w: 3.6; --isk-eq-r: 3px; --isk-focus: #1B5E80; --isk-hw: #0C3A48;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -7px 9px -5px rgba(255, 255, 255, .75); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 8px 16px -10px rgba(28, 110, 120, .8);
+  --s-gloss: rgba(255, 255, 255, .85); --s-drop: rgba(28, 110, 120, .62); --s-bub: #fff; --s-star: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'><path d='M0-9 2.8-3.9 8.6-2.8 4.5 1.5 5.3 7.3 0 4.8-5.3 7.3-4.5 1.5-8.6-2.8-2.8-3.9z' fill='%23FFD3E1' stroke='%23C8446F' stroke-width='2.4' stroke-linejoin='round'/></svg>");
+}
+html.wk-night .isk[data-skin="soda"], .isk[data-skin="soda"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #1C6478 0%, #124D62 52%, #0F4659 62%, #1A6072 100%); --isk-ink: #EFFCFC; --isk-ink-2: #DDF6F6; --isk-dim: #C0E6EA; --isk-line: rgba(160, 232, 238, .42);
+  --isk-accent: #FFB7CF; --isk-timer: #BDEBFF; --isk-timer-track: rgba(160, 232, 238, .26); --isk-green: #A2F0C2; --isk-red: #FFC9D2; --isk-red-soft: rgba(12, 46, 60, .5);
+  --isk-btn: rgba(12, 46, 60, .5); --isk-bar: rgba(12, 46, 60, .55); --isk-bar-fg: #FFB7CF; --isk-focus: #BDEBFF;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -7px 10px -6px rgba(150, 236, 240, .5);
+  --s-gloss: rgba(210, 252, 255, .12); --s-drop: rgba(2, 20, 28, .8); --s-bub: rgba(190, 244, 250, .85);
+}
+/* 果凍的高光（在字的後面） */
+.isk[data-skin="soda"] .isl::before { content: ""; position: absolute; left: 12px; right: 12px; top: 2.5px; height: min(42%, 26px); border-radius: 14px; background: linear-gradient(180deg, var(--s-gloss), transparent); }
+.isk[data-skin="soda"] .bk { box-shadow: 0 12px 24px -12px var(--s-drop); }
+/* 下緣冒出來的氣泡、右上角的星 */
+.isk[data-skin="soda"] .ft::before { content: ""; position: absolute; left: 20px; bottom: -6px; width: 34px; height: 12px; background: radial-gradient(circle at 5px 5px, var(--s-bub) 0 2.6px, transparent 3.2px), radial-gradient(circle at 15px 8px, var(--s-bub) 0 1.6px, transparent 2.2px), radial-gradient(circle at 25px 6px, var(--s-bub) 0 2px, transparent 2.6px); }
+.isk[data-skin="soda"] .ft::after { content: ""; position: absolute; right: 15px; top: -7px; width: 15px; height: 15px; rotate: 14deg; background: var(--s-star) center / contain no-repeat; }
+.isk[data-skin="soda"] .isl-pill.orange { color: #6B1B3C !important; }
+.isk[data-skin="soda"] :is(.isl-btn.red, .isl-btn.green, .isl-pill) { box-shadow: inset 0 2px 1px rgba(255, 255, 255, .55), inset 0 -5px 7px -4px rgba(255, 255, 255, .45); }

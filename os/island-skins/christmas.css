@@ -1,0 +1,7 @@
+/* 靈動島造型「冬日奇蹟之樹」（代號 christmas）：製作中，先用這個開場主題的深色玻璃 */
+.isk[data-skin="christmas"] {
+  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(241,234,222, .12), transparent 55%), linear-gradient(160deg, rgb(19,36,30), rgb(14,23,20) 60%, rgb(5,7,11)); --isk-ink: rgb(252,248,240); --isk-ink-2: rgba(241,234,222, .9); --isk-dim: rgba(241,234,222, .72); --isk-line: rgba(245,232,205, .18);
+  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  --isk-accent: rgb(214,190,140); --isk-focus: rgb(214,190,140); --isk-btn: rgba(245,232,205, .15); --isk-hw: rgb(19,36,30);
+  --isk-shadow: inset 0 1px 0 rgba(252,248,240, .16), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(214,190,140, .55), 0 12px 32px -14px rgba(5,7,11, .8); --isk-shadow-big: inset 0 1px 0 rgba(252,248,240, .2), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(214,190,140, .55), 0 22px 48px -18px rgba(5,7,11, .9); --isk-shadow-b: var(--isk-shadow);
+}

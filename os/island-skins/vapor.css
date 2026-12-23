@@ -1,0 +1,7 @@
+/* 靈動島造型「蒸汽夢境」（代號 vapor）：製作中，先用這個開場主題的深色玻璃 */
+.isk[data-skin="vapor"] {
+  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(243,226,240, .12), transparent 55%), linear-gradient(160deg, rgb(48,33,74), rgb(32,22,49) 60%, rgb(24,14,38)); --isk-ink: rgb(255,244,250); --isk-ink-2: rgba(243,226,240, .9); --isk-dim: rgba(243,226,240, .72); --isk-line: rgba(249,222,235, .18);
+  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  --isk-accent: rgb(240,184,218); --isk-focus: rgb(240,184,218); --isk-btn: rgba(249,222,235, .15); --isk-hw: rgb(48,33,74);
+  --isk-shadow: inset 0 1px 0 rgba(255,244,250, .16), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(240,184,218, .55), 0 12px 32px -14px rgba(24,14,38, .8); --isk-shadow-big: inset 0 1px 0 rgba(255,244,250, .2), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(240,184,218, .55), 0 22px 48px -18px rgba(24,14,38, .9); --isk-shadow-b: var(--isk-shadow);
+}

@@ -1,0 +1,7 @@
+/* 靈動島造型「紫晶之心」（代號 amethyst）：製作中，先用這個開場主題的深色玻璃 */
+.isk[data-skin="amethyst"] {
+  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(226,220,240, .12), transparent 55%), linear-gradient(160deg, rgb(30,22,48), rgb(18,13,30) 60%, rgb(9,7,15)); --isk-ink: rgb(246,243,252); --isk-ink-2: rgba(226,220,240, .9); --isk-dim: rgba(226,220,240, .72); --isk-line: rgba(222,206,250, .18);
+  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  --isk-accent: rgb(190,160,250); --isk-focus: rgb(190,160,250); --isk-btn: rgba(222,206,250, .15); --isk-hw: rgb(30,22,48);
+  --isk-shadow: inset 0 1px 0 rgba(246,243,252, .16), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(190,160,250, .55), 0 12px 32px -14px rgba(9,7,15, .8); --isk-shadow-big: inset 0 1px 0 rgba(246,243,252, .2), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(190,160,250, .55), 0 22px 48px -18px rgba(9,7,15, .9); --isk-shadow-b: var(--isk-shadow);
+}

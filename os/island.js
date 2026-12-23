@@ -7,6 +7,7 @@
    - 麥克風／相機：這個網站經由 getUserMedia 正在使用時亮橘燈／綠燈
    - 充電：瀏覽器有提供 Battery API 才顯示（iPhone Safari 沒有）
    AirDrop、地圖導航、外送、航班、比分：網頁拿不到這些資料，所以不做假的。
+   造型（跟著聊天排版／開場主題、經典黑、固定一款）：os/island-skins.js；這裡只負責大小、位置、狀態（data-state、data-hw）與內容。
    手勢：點一下＝打開對應的 App；點旁邊的小圓＝切換活動；長按＝展開細節與控制；往上滑＝收合；往下滑＝通知中心（os/notify-center.js）。最多同時 3 個活動。 */
 (() => {
   "use strict";
@@ -107,7 +108,7 @@
   let cur = null;             // 正在顯示的提示
   let expandedId = null;      // 長按展開的活動
   let chosen = null;          // 點小圓選的主要活動
-  let root = null, main = null, scrim = null, live = null, built = false;
+  let root = null, main = null, parts = [], scrim = null, live = null, built = false;
   let shown = { key: "", w: 0, h: 0, bubbles: new Map(), dots: new Map() };
   let tickT = 0, rafQ = 0;
 
@@ -117,6 +118,7 @@
     built = true;
     root = document.createElement("div");
     root.id = "wos-island";
+    root.className = "isk";
     root.hidden = true;
     root.setAttribute("role", "region");
     root.setAttribute("aria-label", "靈動島");
@@ -124,7 +126,10 @@
     main.className = "isl gone";
     main.tabIndex = 0;
     main.setAttribute("role", "button");
-    root.appendChild(main);
+    // 造型的裝飾層：一層在膠囊後面、一層在前面，跟著膠囊一起變形，不攔點擊
+    const deco = (k) => { const i = document.createElement("i"); i.className = "isl-deco gone " + k; i.setAttribute("aria-hidden", "true"); return i; };
+    parts = [deco("bk"), main, deco("ft")];
+    root.append(...parts);
     scrim = document.createElement("div");
     scrim.id = "wos-isl-scrim";
     scrim.hidden = true;
@@ -137,6 +142,9 @@
     place();
     window.addEventListener("resize", place);
   }
+  const mark = (name, on) => parts.forEach((el) => el.classList.toggle(name, on));   // 膠囊和兩層裝飾一起加、一起拿掉
+  function size(w, h, r, x) { const st = root.style; st.setProperty("--isl-w", w + "px"); st.setProperty("--isl-h", h + "px"); st.setProperty("--isl-r", r + "px"); st.setProperty("--isl-x", x + "px"); }
+  const hw = () => !!root && root.hasAttribute("data-hw");   // 疊在真的動態島上（挖孔約 126×37，和膠囊同頂同心）
   function safeTop() {
     const p = document.createElement("div");
     p.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none";
@@ -148,16 +156,18 @@
   function place() {
     if (!root) return;
     const W = window.innerWidth || 390, tablet = W >= 600;
-    let top = 8;
+    let top = 8, hole = false;
     if (!tablet) {
       const standalone = (() => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch { return false; } })();
       const sa = safeTop();
       // 主畫面 App 模式的 iPhone：疊在真的動態島上（11px）；瀏海機放在瀏海下面
-      top = standalone && sa >= 51 ? 11 : (sa > 0 ? Math.round(sa + 4) : 8);
+      hole = standalone && sa >= 51;
+      top = hole ? 11 : (sa > 0 ? Math.round(sa + 4) : 8);
     } else top = 10;
     root.style.setProperty("--isl-top", top + "px");
     root.style.setProperty("--isl-s", tablet ? (getComputedStyle(html).getPropertyValue("--wos-s").trim() || "1") : "1");
     root.classList.toggle("lite", reduced());
+    if (hole !== hw()) { root.toggleAttribute("data-hw", hole); render(); }
   }
 
   // ---------- 要顯示什麼 ----------
@@ -210,17 +220,17 @@
       return { w: 200, sig: (s.songId || s.name) + ":" + !!a.st.playing, label: `${a.st.playing ? "正在播放" : "暫停中"}：${s.name || ""}，點一下打開播放器`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-pink">${I.note}</span>`}</span><span class="isl-mid"></span><span class="isl-trail">${eq(a.st.playing)}</span></div>` };
     }
     if (a.kind === "timer") {
-      return { w: 200, sig: "t" + !!a.paused, label: `計時器 ${fmtLeft(a)}，點一下打開時鐘`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span><span class="isl-mid"></span><span class="isl-trail isl-orange" data-k="left">${fmtLeft(a)}</span></div>` };
+      return { w: 200, sig: "t" + !!a.paused, label: `計時器 ${fmtLeft(a)}，點一下打開時鐘`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span><span class="isl-mid"></span><span class="isl-trail isl-time" data-k="left">${fmtLeft(a)}</span></div>` };
     }
     if (a.kind === "media") {
       const k = mediaKinds();
-      return { w: 120, sig: "m" + k.mic + k.cam, label: mediaLabel(k) + "，長按看是哪個畫面", html: `<div class="isl-v isl-c" style="width:120px"><span class="isl-lead ${k.cam ? "isl-green" : "isl-orange"}">${k.cam ? camIcon() : I.mic}</span><span class="isl-trail ${k.cam ? "isl-green" : "isl-orange"}" style="font-size:12px">使用中</span></div>` };
+      const w = hw() ? 200 : 120;   // 120 會整顆躲在真的動態島後面
+      return { w, sig: "m" + k.mic + k.cam, label: mediaLabel(k) + "，長按看是哪個畫面", html: `<div class="isl-v isl-c" style="width:${w}px"><span class="isl-lead isl-use ${k.cam ? "isl-camc" : "isl-orange"}">${k.cam ? camIcon() : I.mic}</span><span class="isl-trail isl-usew ${k.cam ? "isl-camc" : "isl-orange"}" style="font-size:12px">使用中</span></div>` };
     }
     return null;
   }
   const camIcon = () => '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6.5h11a2 2 0 0 1 2 2v1.6l3.4-2.3a1 1 0 0 1 1.6.82v6.76a1 1 0 0 1-1.6.82L17 13.9v1.6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"/></svg>';
-  function bigSpec(a) {
-    const c = who(a.characterId), w = WIDE();
+  function bigSpec(a, c = who(a.characterId), w = WIDE()) {
     let muted = false;
     try { const R = window.YWRing; muted = !!(R && R.inDnd() && R.settings().dndSilent && R.settings().inOn && !(a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")); } catch { muted = false; }
     const sub = muted ? (a.video ? "靜音視訊" : "勿擾中，已靜音") : (a.video ? "視訊來電" : a.reason || "WARMTH 語音通話");
@@ -243,7 +253,7 @@
     }
     if (n.kind === "timerdone") {
       return { w, h: 76, r: 38, sig: "td", label: "計時結束", html:
-        `<div class="isl-v isl-x" style="width:${w}px"><span class="isl-lead lg isl-orange">${ring(0)}</span><span class="isl-txt"><small>計時器</small><b>時間到了</b></span><span class="isl-acts"><button type="button" class="isl-pill orange" data-a="timerstop">停止</button></span></div>` };
+        `<div class="isl-v isl-x" style="width:${w}px"><span class="isl-lead lg isl-time">${ring(0)}</span><span class="isl-txt"><small>計時器</small><b>時間到了</b></span><span class="isl-acts"><button type="button" class="isl-pill orange" data-a="timerstop">停止</button></span></div>` };
     }
     if (n.kind === "note") {
       return { w: 260, h: 36, r: 18, sig: "n" + n.id, label: n.text, html:
@@ -270,7 +280,7 @@
     }
     if (a.kind === "timer") {
       return { w, h: 138, r: 42, sig: "te" + !!a.paused, label: `計時器 ${fmtLeft(a)}`, html:
-        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-row"><span class="isl-txt"><small>計時器${a.paused ? " · 已暫停" : ""}</small><span class="isl-big isl-orange" data-k="left">${fmtLeft(a)}</span></span><span class="isl-lead lg" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span></div>` +
+        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-row"><span class="isl-txt"><small>計時器${a.paused ? " · 已暫停" : ""}</small><span class="isl-big isl-time" data-k="left">${fmtLeft(a)}</span></span><span class="isl-lead lg" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span></div>` +
         `<div class="isl-row"><button type="button" class="isl-pill red" data-a="t-cancel">取消</button><button type="button" class="isl-pill orange" data-a="t-toggle">${a.paused ? "繼續" : "暫停"}</button><button type="button" class="isl-pill" data-a="t-open">打開時鐘</button></div></div>` };
     }
     if (a.kind === "media") {
@@ -289,6 +299,11 @@
     if (a.kind === "timer") return ring(timerLeft(a) / (a.total || 1));
     return "";
   }
+  /** 選造型的小樣：同一套版面，內容是示意（計時器、來電），不讀任何人的資料 */
+  function sampleSpec(kind) {
+    if (kind === "call") return bigSpec({ kind: "call", callKind: "wake", reason: "語音通話", status: "ringing" }, { name: "TA", avatar: "" }, 300);
+    return compactSpec({ kind: "timer", paused: true, left: 204000, total: 300000 });
+  }
   const bubbleLabel = (a) => ({ music: "切換到正在播放", call: "切換到通話", timer: "切換到計時器" })[a.kind] || "切換";
 
   // ---------- 畫出來 ----------
@@ -300,6 +315,7 @@
     build();
     if (!built) return;
     needTick();
+    try { window.WarmthIslandSkins && window.WarmthIslandSkins.sync(); } catch { /* 造型換不了就維持現在的樣子 */ }
     const v = view();
     if (!v) { hideAll(); return; }
     let spec = null;
@@ -308,22 +324,25 @@
     else if (v.type === "alert") spec = alertSpec(cur);
     else spec = compactSpec(v.act);
     if (!spec) { hideAll(); return; }
-    const h = spec.h || 36, r = spec.r || 18, w = spec.w;
+    // 真的動態島：高的狀態多留一截，內容整個排在挖孔下面
+    const hole = hw(), tall = v.type !== "compact" && hole ? ((spec.h || 36) <= 36 ? 38 : 30) : 0;
+    const h = (spec.h || 36) + tall, r = tall ? Math.max(spec.r || 18, 32) : spec.r || 18, w = spec.w;
     const key = v.type + ":" + (v.act ? v.act.id : cur.id) + ":" + spec.sig;
     const others = v.type === "compact" ? v.list.filter((a) => a !== v.act && a.kind !== "media") : [];
     const total = w + others.length * 42;
-    const startLeft = -total / 2;
+    const startLeft = -(hole ? w : total) / 2;   // 真的動態島上：主要那顆要對準挖孔，小圓往右排
+    root.dataset.state = v.type;
     // 第一次出現：從一顆小膠囊長出來
     if (root.hidden || main.classList.contains("gone")) {
       root.hidden = false;
       place();
-      main.style.transition = "none";
-      main.style.width = "96px"; main.style.height = "32px"; main.style.borderRadius = "16px"; main.style.left = "-48px";
+      root.classList.add("pre");
+      size(96, 32, 16, -48);
       void main.offsetWidth;
-      main.style.transition = "";
-      main.classList.remove("gone");
+      root.classList.remove("pre");
+      mark("gone", false);
     }
-    main.style.width = w + "px"; main.style.height = h + "px"; main.style.borderRadius = r + "px"; main.style.left = startLeft + "px";
+    size(w, h, r, startLeft);
     main.classList.toggle("big", v.type !== "compact");
     main.setAttribute("aria-label", spec.label || "靈動島");
     if (v.type === "compact") { main.setAttribute("role", "button"); main.setAttribute("aria-expanded", "false"); }
@@ -361,7 +380,7 @@
       let d = shown.dots.get(kind);
       if (!d) { d = document.createElement("i"); d.className = "isl-pdot " + kind + " out"; root.appendChild(d); shown.dots.set(kind, d); void d.offsetWidth; }
       d.classList.remove("out");
-      d.style.left = (startLeft + total + 7 + i * 12) + "px";
+      d.style.left = (hole && others.length > 1 ? startLeft - 15 - i * 12 : startLeft + total + 7 + i * 12) + "px";   // 真的動態島＋兩顆小圓：右邊放不下，改到左邊
     });
     for (const [kind, d] of shown.dots) if (want.indexOf(kind) < 0) { shown.dots.delete(kind); d.classList.add("out"); setTimeout(() => d.remove(), 320); }
     shown.w = w; shown.h = h;
@@ -411,7 +430,7 @@
     if (!built) return;
     scrim.hidden = true;
     if (root.hidden) return;
-    main.classList.add("gone");
+    mark("gone", true);
     for (const [, b] of shown.bubbles) { b.classList.add("out"); setTimeout(() => b.remove(), 400); }
     shown.bubbles.clear();
     for (const [, d] of shown.dots) d.remove();
@@ -449,11 +468,11 @@
       if (e.target.closest && e.target.closest("button")) return;
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, long: false, moved: false, swiped: false };
       try { main.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
-      main.classList.add("press");
+      mark("press", true);
       press.t = setTimeout(() => {
         if (!press || press.moved) return;
         press.long = true;
-        main.classList.remove("press");
+        mark("press", false);
         haptic(10);
         onLong();
       }, 430);
@@ -461,14 +480,14 @@
     main.addEventListener("pointermove", (e) => {
       if (!press || e.pointerId !== press.id) return;
       const dx = e.clientX - press.x, dy = e.clientY - press.y;
-      if (!press.moved && Math.hypot(dx, dy) > 9) { press.moved = true; clearTimeout(press.t); main.classList.remove("press"); }
+      if (!press.moved && Math.hypot(dx, dy) > 9) { press.moved = true; clearTimeout(press.t); mark("press", false); }
       if (!press.swiped && dy < -18 && Math.abs(dy) > Math.abs(dx)) { press.swiped = true; onSwipeUp(); }
       else if (!press.swiped && dy > 22 && Math.abs(dy) > Math.abs(dx) * 1.2) { press.swiped = true; onSwipeDown(); }
     });
     const end = (e) => {
       if (!press || e.pointerId !== press.id) return;
       clearTimeout(press.t);
-      main.classList.remove("press");
+      mark("press", false);
       const p = press;
       press = null;
       if (e.type === "pointerup" && !p.long && !p.moved) onTap();
@@ -572,7 +591,7 @@
       const v = view();
       if (!v || v.type !== "alert") { cur.t = setTimeout(() => { cur && (cur.t = 0); arm(); }, 600); return; }   // 被來電擋住就晚點再算
       announce(alertSpec(cur)?.label || "");
-      main.classList.remove("nudge"); void main.offsetWidth; main.classList.add("nudge");
+      mark("nudge", false); void main.offsetWidth; mark("nudge", true);
       if (cur.ttl) cur.t = setTimeout(dismiss, cur.ttl);
       else cur.t = -1;
     };
@@ -927,9 +946,9 @@
       });
       panel.addEventListener("change", (e) => {
         const c = e.target;
-        if (c && c.name === "wos-theme") { const O = OS(); if (O && O.setTheme) O.setTheme(c.value); setTimeout(paintSettings, 60); return; }
+        if (c && c.name === "wos-theme") { const O = OS(); if (O && O.setTheme) O.setTheme(c.value); setTimeout(paintSettings, 60); render(); return; }
         if (c && c.name === "wos-intro") { const O = OS(); if (O && O.setIntro) O.setIntro(c.value); return; }
-        if (c && c.name === "wos-dreamui") { const O = OS(); if (O && O.setDreamUI) O.setDreamUI(c.checked); setTimeout(paintSettings, 60); return; }
+        if (c && c.name === "wos-dreamui") { const O = OS(); if (O && O.setDreamUI) O.setDreamUI(c.checked); setTimeout(paintSettings, 60); render(); return; }
         if (c && c.name === "wos-livewall") { const O = OS(); if (O && O.setLiveWall) O.setLiveWall(c.checked); setTimeout(paintSettings, 60); return; }
         if (!c || !c.matches || !c.matches("input[data-k]")) return;
         const k = c.getAttribute("data-k");
@@ -946,6 +965,7 @@
     }
     paintSettings();
     panel.hidden = false;
+    if (root) root.classList.add("over");   // 選造型時，示範要看得到
     panel.classList.add("in");
     void panel.offsetWidth;
     panel.classList.remove("in");
@@ -969,6 +989,7 @@
     }).join("");
     panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與開場</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
       `<h3>靈動島</h3><div class="fxp-group"><label class="fxp-row"><span><b>顯示靈動島</b><small>在頂端顯示來電、正在播放、計時器與提醒</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="island"${on ? " checked" : ""} aria-label="顯示靈動島"></label></div>` +
+      (window.WarmthIslandSkins ? `<h3>靈動島造型</h3><div class="fxp-skins"></div>` : "") +
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
       (window.WarmthMini ? `<button type="button" class="fxp-test" data-x="mini">離開音樂後的顯示方式：${window.WarmthMini.MODES.find((m) => m.id === window.WarmthMini.mode()).name}</button>` : "") +
       `<h3>介面效果</h3><div class="fxp-group">` + FX_TOGGLES.map(([k, t, d]) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${fxOn(k) ? " checked" : ""} aria-label="${t}"></label>`).join("") + `</div>` +
@@ -976,6 +997,8 @@
       `<p class="fxp-note"><b>點一下</b>打開對應的 App；有好幾個活動時，<b>點旁邊的小圓</b>切換；<b>長按</b>展開細節與控制；<b>往上滑</b>收合；<b>往下滑</b>打開通知中心。最多同時顯示 3 個活動。</p>` +
       `<p class="fxp-note">AirDrop、地圖導航、外送進度、航班與比分需要手機系統或原生 App 提供資料，網頁版拿不到，所以不會出現。</p>` +
       `<button type="button" class="fxp-test" data-x="test"${on ? "" : " disabled"}>顯示測試提示</button></div></div>`;
+    const sk = panel.querySelector(".fxp-skins");
+    if (sk) window.WarmthIslandSkins.picker(sk);
   }
   function homeRows() {
     const O = OS(), cur = (O && O.themeSetting) || "abyss", len = (O && O.introSetting) || "short", ui = !O || O.dreamUI !== false;
@@ -1010,6 +1033,7 @@
   }
   function closeSettings() {
     if (!panel || panel.hidden) return;
+    if (root) root.classList.remove("over");
     panel.classList.add("in");
     setTimeout(() => { panel.hidden = true; panel.classList.remove("in"); }, 300);
   }
@@ -1116,7 +1140,12 @@
     openConv,
     /** 通知中心打開了：收起訊息橫幅 */
     hush,
-    note: (text) => pushAlert({ kind: "note", text: String(text || ""), ttl: 2600 }),
+    /** 小提示；key 相同的後一則直接換掉前一則 */
+    note: (text, key) => pushAlert({ kind: "note", key, text: String(text || ""), ttl: 2600 }),
+    /** 靈動島開著嗎 */
+    enabled,
+    /** 造型小樣的版面："timer"｜"call"（os/island-skins.js 用） */
+    sample: sampleSpec,
     refresh: render,
   });
 

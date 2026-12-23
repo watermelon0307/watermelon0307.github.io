@@ -1,0 +1,7 @@
+/* 靈動島造型「巧克力情書」（代號 valentine）：製作中，先用這個開場主題的深色玻璃 */
+.isk[data-skin="valentine"] {
+  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(246,237,224, .12), transparent 55%), linear-gradient(160deg, rgb(46,26,22), rgb(36,19,16) 60%, rgb(18,9,8)); --isk-ink: rgb(255,250,244); --isk-ink-2: rgba(246,237,224, .9); --isk-dim: rgba(246,237,224, .72); --isk-line: rgba(246,232,226, .18);
+  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+  --isk-accent: rgb(233,200,197); --isk-focus: rgb(233,200,197); --isk-btn: rgba(246,232,226, .15); --isk-hw: rgb(46,26,22);
+  --isk-shadow: inset 0 1px 0 rgba(255,250,244, .16), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(233,200,197, .55), 0 12px 32px -14px rgba(18,9,8, .8); --isk-shadow-big: inset 0 1px 0 rgba(255,250,244, .2), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(233,200,197, .55), 0 22px 48px -18px rgba(18,9,8, .9); --isk-shadow-b: var(--isk-shadow);
+}
