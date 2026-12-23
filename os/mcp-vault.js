@@ -102,7 +102,7 @@
   }
   const legacyEndpoint = (s) => String(s.url || '').split(/[?#]/)[0]
   const endpoint = (s) => inspectUrl(s.url)?.endpoint || ''
-  const binding = (s,legacy) => JSON.stringify([initial, s.id, legacy ? legacyEndpoint(s) : endpoint(s), s.via, s.transport, s.authType])
+  const binding = (s,legacy) => JSON.stringify([initial, s.id, legacy ? legacyEndpoint(s) : endpoint(s), s.via, s.transport, s.authType].concat(s.authName ? [s.authName] : []))
   function needsSeal(s) {
     return !!(s.auth || s.session || (s.url && endpoint(s) !== s.url))
   }

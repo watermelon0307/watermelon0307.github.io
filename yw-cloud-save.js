@@ -474,8 +474,11 @@
         }
       } else if (k === 'warmth.connect.servers') {
         const url = mcpPublicUrl(y.url);
+        // HTTP 工具的定義會同步。內容和這台不一樣時，不沿用這台給過角色的自動授權。
+        if (m?.connectionId && JSON.stringify([m.rest,m.authName]) !== JSON.stringify([y.rest,y.authName])) { m = {...m}; delete m.connectionId; }
         if (!m || !url || mcpPublicUrl(m.url) !== url || (m.via || 'relay') !== (y.via || 'relay') ||
             (m.transport || 'http') !== (y.transport || 'http') || m.authType !== y.authType ||
+            (m.authName || '') !== (y.authName || '') ||
             (m.protocol || 'legacy') !== (y.protocol || 'legacy') || m.marketId !== y.marketId) m = null;
         y.url = m ? m.url : url;
         delete y.builtin;

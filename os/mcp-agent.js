@@ -129,7 +129,7 @@
   // 會把地址、電話、收件人這類個人資料送給對方的（美團外賣這類服務常有）：不管權限怎麼設，每一次都先問你（看工具名稱與參數名稱）
   const PII = /addr|address|consignee|receiver|recipient|phone|mobile|地址|收貨|收货|收件|手機|手机|電話|电话/i;
   function piiOf(t, args) {
-    if (/^wyc_(estimate|new_order)$|^map_(geocode|reverse_geocode|directions|directions_matrix|ip_location)$/.test(t && t.name) || PII.test(String((t && t.name) || ""))) return true;
+    if (/^wyc_(estimate|new_order)$|^map_(geocode|reverse_geocode|directions|directions_matrix|ip_location)$|^maps_(geo|regeocode|ip_location|bicycling|distance|around_search|direction_\w+|schema_\w+)$/.test(t && t.name) || PII.test(String((t && t.name) || ""))) return true;
     try { return /"[^"]*(addr|address|consignee|receiver|recipient|phone|mobile|地址|收貨|收货|收件|手機|手机|電話|电话)[^"]*"\s*:/i.test(JSON.stringify(args || {})); } catch { return true; }
   }
   function count(cid) { const a = avail(cid); return { tools: a.length, confirm: a.filter((x) => x.confirm).length, servers: new Set(a.map((x) => x.sid)).size, chat: !!(W() && W().chatOn(cid)) }; }
@@ -180,6 +180,8 @@
     [/記得|記住|記下|記憶|回想|回憶|remember|recall/i,/memory/],
     [/搜尋|查詢|找找|幫我查|search|lookup/i,/search|lookup|find|query/],
     [/百度地[圖图]|baidu maps?/i,/map_(geocode|reverse_geocode|search_places|place_details|directions|weather|road_traffic|district_search|geoconv)/],
+    [/高德|amap/i,/高德|amap/],
+    [/瑞幸|luckin|咖啡/i,/瑞幸|luckin|lkcoffee/],
     [/滴滴|didi|預估車資|预估车费/i,/maps_(textsearch|regeocode|place_around|direction_)|(?:taxi|wyc)_estimate/],
     [/麥當勞|麦当劳|巨無霸|巨无霸|mcdonald/i,/mcd_(menu|product|news)|麥當勞|麦当劳/],
     [/菜單|菜单|餐點|餐点|麥當勞.{0,8}早餐|麦当劳.{0,8}早餐/,/mcd_menu|mcd_product/],
@@ -197,9 +199,20 @@
     [/備份|工作流|自動化|workflow|task/i,/workflow|task|backup/],
     [/工具|服務|mcp|幫我用|調用|呼叫|外賣|叫車|領券/i,/./]
   ];
+  // 名稱、說明裡有沒有這句話提到的東西（連續兩個字以上；「查詢、工具」這種到處都有的不算）
+  function hinted(x,q) {
+    const text=(x.sname+' '+(x.t.title||'')+' '+(x.t.desc||'')).toLowerCase();
+    for(const run of q.match(/[一-鿿]{2,}/g)||[])for(let i=0;i<run.length-1;i++){
+      const two=run.slice(i,i+2);
+      if(!/^(查詢|查询|工具|資料|资料|什麼|什么|可以|時候|时候|知道|現在|现在|想要|幫我|帮我|一個|一个|一下|這個|这个|那個|那个|的)|[的了嗎吗呢想我你它是]/.test(two)&&text.includes(two))return true;
+    }
+    return (q.match(/[a-z][a-z0-9-]{2,}/g)||[]).some(w=>!/^(the|and|for|you|what|http|https|www|com|api)$/.test(w)&&text.includes(w));
+  }
   function route(id,query) {
     const q=String(query).slice(-800).toLowerCase(), rules=intents.filter(([re])=>re.test(q));
-    if (!rules.length && !/[a-z]+[_.][a-z]+/.test(q)) return [];
+    // 自己加的 HTTP 工具沒有固定名字可比，用她取的名稱和說明對。
+    const own=avail(id).filter(x=>x.t.http&&hinted(x,q));
+    if (!rules.length && !own.length && !/[a-z]+[_.][a-z]+/.test(q)) return [];
     // A complete tool name wins even if only a shorter prefix already has a
     // vector. Also recognise ASCII IDs next to CJK text without a separator.
     const names=new Set(q.match(/[\p{L}\p{N}_]+(?:[.:/-]+[\p{L}\p{N}_]+)*/gu)||[]);
@@ -213,7 +226,7 @@
       if(x.builtin&&!includeMemory)continue;
       const name=(x.sname+' '+x.t.name+' '+(x.t.title||'')).toLowerCase();
       const exact=names.has(x.t.name.toLowerCase());
-      let score=exact?1:0;
+      let score=exact?1:own.includes(x)?6:0;
       for(const [,re] of rules)if(re.test(name))score+=5;
       for(const word of words)if(name.includes(word))score++;
       if(queryVector&&(vectors.has(x.t)||cold++<24)){
@@ -248,6 +261,8 @@
     }
     if (list.length) {
       if (list.some(x => x.t.name==='maps_textsearch' && /滴滴/.test(x.sname))) t += '\n滴滴查詢只能使用本次由 maps_textsearch 查得的座標，經度在前、緯度在後。先詢問缺少的地點和城市，有多個結果時讓使用者選擇。查到預估車資不代表已叫車。';
+      if (list.some(x => /^maps_(geo|text_search)$/.test(x.t.name))) t += '\n高德的座標是「經度,緯度」。算路線前先用 maps_geo 或 maps_text_search 查到座標，有好幾個同名地點就讓對方選。叫車和導航要對方自己在高德 App 完成，不要說已經叫好了。';
+      if (list.some(x => /瑞幸|luckin/i.test(x.sname))) t += '\n瑞幸：下單前先把門市、品項、規格、價格說清楚，等對方確認。付款只能由對方本人在瑞幸的頁面完成，沒有付款結果就不要說已經買好了。';
       const lines = toolLines(list);
       if (list.length > 24) t += "\n工具參數名稱後的 * 表示必填。";
       const mem = list.some((x) => x.builtin);
@@ -362,7 +377,7 @@
       } catch(e) {return blocked("參數無效，請檢查工具 Schema");}
     }
     if (confirm) {
-      const yes = await queueApproval({ cid, line, label, sname: s.name, endpoint:builtin?"":new URL(s.url).origin,t, args, high: highRisk(t), pii });
+      const yes = await queueApproval({ cid, line, label, sname: s.name, endpoint:builtin?"":t.http?t.http.method+" "+t.http.origin+t.http.template:new URL(s.url).origin,t, args, high: highRisk(t), pii });
       if (!yes) {
         M.log({ kind: "cancel", sid: s.id, tool: t.name, need: t.need, ok: false, note: "聊天：" + name + "。你沒有確認，沒有執行" });
         return { label, st: "denied", small: "你沒有讓 " + name + " 用「" + label + "」" };
@@ -394,7 +409,7 @@
       // Never persist private memory content in the system line.
       return { label, st: r.ok ? "done" : "fail", text: clip(txt, RES_MAX) || "（沒有回傳內容）", hide: builtin || !!pii, small: r.ok ? name + " 用了「" + label + "」" : "「" + label + "」回報失敗", args };
     } catch (e) {
-      const ms = Math.round(performance.now() - t0), why = "工具呼叫失敗或權限已變更，請先核對紀錄";
+      const ms = Math.round(performance.now() - t0), why = t.http ? clip((e&&e.message)||"沒有成功",120) : "工具呼叫失敗或權限已變更，請先核對紀錄";
       M.log({ kind: "call", sid: s.id, tool: t.name, need: t.need, ok: false, note: "聊天：" + name + "。執行失敗" });
       addCall({ at: Date.now(), sid: s.id, sname: s.name, tool: t.name, ms, ok: false, note: "執行失敗", cid });
       return { label, st: "fail", why, small: name + " 用「" + label + "」沒成功：" + clip(why, 40), args };

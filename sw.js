@@ -56,7 +56,7 @@ const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottl
 const CONNECT_BUNDLE = [
   "os/Connect.html", "os/connect.css?v=20261216-mobile1", "os/mcp.js?v=20261216-mobile1",
   "os/mcp-cards.js?v=20261215-flow3", "os/didi.js?v=20261216-mobile1",
-  "os/connect-mobile.js?v=20261216-mobile1", "os/connect.js?v=20261216-mobile1"
+  "os/connect-mobile.js?v=20261216-mobile1", "os/connect-rest.js", "os/rest-tools.mjs", "os/connect.js?v=20261216-mobile1"
 ];
 const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
 // 工作空間的專用檔只保留給用過的人。待辦由設定共用，心情、相簿統計各有自己的相依檔。

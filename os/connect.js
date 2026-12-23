@@ -106,12 +106,13 @@
   var SVC = [
     { k: 'food', n: '外賣與美食', d: '搜尋餐廳、推薦餐點、建立購物車、追蹤訂單', items: [
       { n: '美團', u: 'https://www.meituan.com/', s: 'self', w: '官方沒有給一般 App 的點餐介面。社群的 Meituan-Mcp-Server 用你自己的登入狀態操作美團 H5：找店、看菜單、加購物車（結算作者還沒做）', k: 'meituan', mk: 'mt' },
-      { n: '餓了麼', u: 'https://www.ele.me/', s: 'oauth', w: '沒有給一般 App 的點餐介面，要企業合作才拿得到下單介面' }
+      { n: '餓了麼', u: 'https://www.ele.me/', s: 'oauth', w: '沒有給一般 App 的點餐介面，要企業合作才拿得到下單介面' },
+      { n: '瑞幸咖啡', u: 'https://open.lkcoffee.com/', s: 'mcp', w: '瑞幸有自己的開放平台。到那裡用自己的帳號取得網址和 Token，再填進來。下單每次都會先問你，付款由你本人在瑞幸完成。', mk: 'luckin' }
     ] },
     { k: 'ride', n: '出行與打車', d: '查詢路線、預估車資、建立叫車請求', items: [
       { n: '百度地圖', u: 'https://lbsyun.baidu.com/', s: 'mcp', w: '在手機以個人 AK 連接百度官方服務，或用電腦的 Python 版查地點、路線與天氣。', mk: 'baidu' },
       { n: '滴滴出行', u: 'https://www.didiglobal.com/', s: 'mcp', w: '以個人 MCP Key 查詢中國大陸城市的地點、路線與預估車資。', mk: 'didi' },
-      { n: '高德地圖', u: 'https://www.amap.com/', s: 'mcp', w: '高德有公開的 Web 服務 API（要自己申請 key），路線與地點查詢可以接；叫車不行', mk: 'amap' },
+      { n: '高德地圖', u: 'https://www.amap.com/', s: 'mcp', w: '用你自己的高德 Key 接官方 MCP，查中國大陸的地點、路線、距離與天氣。叫車、導航要回高德 App 完成。', mk: 'amap' },
       { n: 'Uber', u: 'https://www.uber.com/', s: 'oauth', w: 'Rides API 已經收回，只給合作夥伴' },
       { n: 'Grab', u: 'https://www.grab.com/', s: 'oauth', w: '只給合作夥伴' }
     ] },
@@ -356,7 +357,17 @@
     { id: 'qq', n: 'QQ（NapCat）', dom: 'chat', kind: 'self', src: 'https://github.com/mouse114514/Xadeus-QQ-MCP', tr: 'STDIO → 本機橋接器', cred: 'NapCat 登入你自己的 QQ（掃碼）', os: 'Windows／macOS／Linux（NapCat，加上 Python 3.11 以上）', warn: '社群寫的、非官方（NapCat 是第三方的 QQ 協定端），有被 QQ 限制或凍結的風險，建議用小號。一定要設 WARMTH_QQ：沒設的話它會用作者寫死的號碼，services.mjs 不讓它啟動。send_message 固定 wait_reply=false，wait_for_reply 最多等 20 秒。', how: 'Python FastMCP，MIT，33 個工具：讀群／好友清單與最近訊息、傳文字／圖片／語音／檔案、群公告、收回、禁言、踢人、改群名片、喚醒規則、定時器。傳出去與群組管理每一次都要你確認，確認時寫出對象；喚醒規則與定時器只有你自己能用。用 tools/mcp-bridge/services.mjs qq 啟動。', preset: { name: 'QQ（NapCat 本機橋接）', dom: 'chat', transport: 'http', via: 'direct', url: 'http://localhost:8796/mcp', authType: 'bearer' }, match: /napcat|onebot|xadeus|localhost:8796|qq[\s_-]*(agent|mcp|bot)|^qq(?![\s_-]*(music|音樂|音乐|mail|郵箱|邮箱))(\s|[（(]|$)/i },
     { id: 'dym', n: '抖音私信', dom: 'chat', kind: 'self', how: 'Lozzi1910/Douyin-mcp，stdio，經橋接。你自己掃碼登入。發私信算「發文與傳訊息」，每一次都要你確認。非官方。', match: /douyin.*(dm|msg)|私信/i },
     { id: 'ncm', n: '網易雲音樂', dom: 'music', kind: 'server', how: 'music-server/ 的 MCP 端點（部署到 Render 後，網址是 /mcp/<MUSIC_SECRET>）。搜歌、收歌、批注、播放器控制。要你自己部署並填 MUSIC_U。', match: /music|ncm|網易|网易/i },
-    { id: 'amap', n: '高德地圖', dom: 'travel', kind: 'server', how: '高德有公開的 Web 服務 API（要自己申請 key），路線與地點查詢可以接成 MCP；叫車不行。', match: /amap|高德/i },
+    { id: 'amap', n: '高德地圖', dom: 'travel', kind: 'official', src: 'https://lbs.amap.com/api/mcp-server/gettingstarted', tr: 'Streamable HTTP · 經轉送函式',
+      cred: '高德開放平台「Web 服務」類型的 Key，填在「網址裡的金鑰」',
+      how: '查中國大陸的地點、周邊、路線、距離與天氣。會送出地點的查詢每次都先問你；叫車和導航要自己回高德 App 完成。',
+      warn: '次數與計費以高德帳號為準。網址格式照高德官方文件，工具名稱照官方 npm 套件核對過；你的 Key 實際開放哪些工具，以測連線列出來的為準。',
+      tip: { t: '到高德開放平台建立應用，新增一把「Web 服務」類型的 Key，貼到「網址裡的金鑰」。', u: 'https://lbs.amap.com/api/webservice/create-project-and-key', n: '看怎麼申請' },
+      preset: { name: '高德地圖', dom: 'travel', transport: 'http', via: 'relay', url: 'https://mcp.amap.com/mcp?key=', authType: 'none', keyInUrl: 1, protocol: 'legacy' }, match: /amap|高德/i },
+    { id: 'luckin', n: '瑞幸咖啡', dom: 'food', kind: 'official', src: 'https://open.lkcoffee.com/', cred: '你在瑞幸開放平台取得的網址與 Token', add: '填官方給的網址',
+      how: '瑞幸有開放平台，接上後可以查門市與餐點。餘溫沒辦法替你核對它的服務網址，所以不預先填，請照開放平台給你的填。',
+      warn: '下單每次都會先問你，TA 不能自動下單。付款一律由你本人在瑞幸的官方頁面完成，餘溫不經手。',
+      tip: { t: '用自己的瑞幸帳號登入開放平台，把那裡給你的 MCP 網址貼到「網址」，Token 貼到「認證金鑰」。網址主機應該是 lkcoffee.com 或 luckincoffee.com，不是的話先別填 Token。', u: 'https://open.lkcoffee.com/', n: '打開瑞幸開放平台' },
+      preset: { name: '瑞幸咖啡', dom: 'food', transport: 'http', via: 'relay', url: '', authType: 'bearer', protocol: 'auto' }, match: /luckin|lkcoffee|瑞幸/i },
     { id: 'ride', n: 'Uber／Grab 叫車', dom: 'travel', kind: 'none', how: 'Uber、Grab 的叫車介面只給簽約合作夥伴，個人開發者現在拿不到。中國大陸可以用上面的滴滴官方 MCP。' },
     { id: 'wx', n: '天氣服務', dom: 'weather', kind: 'server', how: '任何提供天氣工具的 Streamable HTTP MCP Server 都可以加（例如自己架 open-meteo 包成的 Server）。餘溫目前沒有內建天氣來源。', match: /weather|天氣|天气|meteo/i },
     { id: 'cal', n: '行程與提醒', dom: 'calendar', kind: 'device', how: 'iOS／Android App 版透過 WARMTH Remote 讀寫手機行事曆（yw-phone-tools.js，還沒在真機上跑過）；網頁版做不到。也可以自己加 Calendar MCP Server。', match: /calendar|日曆|日历|schedule/i },
@@ -616,8 +627,8 @@
   }
   function askConfirm(s, tool, args, ctx) {
     return new Promise(function (res) {
-      var to = M.targets ? M.targets(args) : [];
-      var html = C ? C.render('confirm', { who: ctx.who || '工作流', tool: (s.name || '') + ' · ' + tool.name, need: DEL.test(tool.name) ? 'del' : tool.need, args: Object.keys(args || {}).length ? args : null, warning: M.actionWarning(tool), to: to, toLabel: moderate(tool) ? '對誰做' : '操作對象' }, { source: s.name || 'MCP' }) : '<p class="cn-p">' + esc((s.name || '') + ' · ' + tool.name) + '</p>' + (to.length ? '<p class="cn-p">對象：' + esc(to.join('、')) + '</p>' : '') + '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="deny">不要</button><button type="button" class="cn-btn" data-a="allow">確認這一次</button></div>';
+      var to = tool.http ? [tool.http.method + ' ' + tool.http.origin + tool.http.template] : M.targets ? M.targets(args) : [];
+      var html = C ? C.render('confirm', { who: ctx.who || '工作流', tool: (s.name || '') + ' · ' + tool.name, need: DEL.test(tool.name) ? 'del' : tool.need, args: Object.keys(args || {}).length ? args : null, warning: M.actionWarning(tool), to: to, toLabel: tool.http ? '送到' : moderate(tool) ? '對誰做' : '操作對象' }, { source: s.name || 'MCP' }) : '<p class="cn-p">' + esc((s.name || '') + ' · ' + tool.name) + '</p>' + (to.length ? '<p class="cn-p">對象：' + esc(to.join('、')) + '</p>' : '') + '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="deny">不要</button><button type="button" class="cn-btn" data-a="allow">確認這一次</button></div>';
       openSheet('<h3 class="cn-sh3">這一步要你確認</h3>' + html, '這一步要你確認', function (a) {
         if (a === 'allow' || a === 'deny') { closeSheet(); res(a === 'allow'); return true; }
       }, function () { res(false); });
@@ -713,7 +724,7 @@
     return live(hit) ? 'on' : hit.on ? 'err' : 'off';
   }
   function needName(x) { if (x && x.builtin) return needLabel(x); if (DEL.test(x.name)) return '刪除'; var p = M.PERMS.filter(function (y) { return y.k === x.need; })[0]; return p ? p.n : x.need; }
-  function trName(tr) { return tr === 'sse' ? 'SSE（舊版相容）' : tr === 'stdio' ? 'STDIO（本地程序）' : tr === 'builtin' ? '餘溫後端' : tr === 'local' ? '本機 MCP 服務' : 'Streamable HTTP'; }
+  function trName(tr) { return tr === 'sse' ? 'SSE（舊版相容）' : tr === 'stdio' ? 'STDIO（本地程序）' : tr === 'rest' ? 'HTTP 工具' : tr === 'builtin' ? '餘溫後端' : tr === 'local' ? '本機 MCP 服務' : 'Streamable HTTP'; }
 
   /* ---------- 畫面 ---------- */
   var RENDER = {};
@@ -748,6 +759,9 @@
 
   // Separate identities keep local installations and private coupon accounts intact.
   var didi = window.WarmthDidi({ M, esc, live, openSheet, sheetOpen, openServer, testServer, exec, paint, toast });
+  // HTTP 工具（os/connect-rest.js）：表單、卡片；沒載到時其他功能照常
+  var rest = window.WarmthRestTools ? window.WarmthRestTools({ M, S, esc, svg, IC, paint, toast, go, openSheet, closeSheet, openTool, needName, sensitive, storageError, when }) : null;
+  var isRest = function (s) { return !!(rest && rest.is(s)); };
   var mobile = window.WarmthMobileTools({ M, esc, live, openSheet, sheetOpen, openServer, testServer, paint, toast });
   var READERS = {
     'mcd-mcp': { slug: 'mcd', name: '麥當勞中國', hint: '公開菜單、營養和活動。個人券另需綁定。', aliases: '麦当劳 菜单', more: '綁定個人優惠券', tools: ['mcd_menu','mcd_product','mcd_news'] },
@@ -969,7 +983,7 @@
       if (q && (m.n + ' ' + m.id + ' ' + m.how + ' ' + (m.src || '') + ' ' + DOMK[m.dom].z + (c ? ' 雲端 云端 ' + c.aliases + ' ' + c.hint : '')).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    return '<p class="cn-lead">登入餘溫後，按「啟用雲端版」即可使用公開查詢。其他服務可按「一鍵新增」帶入設定。</p>' +
+    return '<p class="cn-lead">登入餘溫後，按「啟用雲端版」即可使用公開查詢。其他服務可按「一鍵新增」帶入設定。' + (rest ? '對方只有網址文件、沒有 MCP 的，<button type="button" class="cn-inl" data-a="rest-new">自己做一個 HTTP 工具</button>。' : '') + '</p>' +
       '<label class="cn-search">' + svg(IC.search) + '<input type="search" id="cnq" placeholder="搜尋服務、領域…" value="' + esc(S.q) + '" autocomplete="off" aria-label="搜尋工具市集"></label>' +
       '<div class="cn-chips" role="group" aria-label="分類">' + MKCATS.map(function (c) { return '<button type="button" class="cn-chip' + (S.cat === c.k ? ' on' : '') + '" aria-pressed="' + (S.cat === c.k) + '" data-a="cat" data-cat="' + c.k + '">' + esc(c.n) + (c.k === 'fav' && fv.length ? ' ' + fv.length : '') + '</button>'; }).join('') + '</div>' +
       '<div class="cn-mkgrid">' + (list.length ? list.map(function (m) {
@@ -988,7 +1002,7 @@
           '<footer><span class="cn-tag ' + badge[1] + '">' + esc(badge[0]) + '</span>' +
           (m.kind === 'client' ? '<a class="cn-mini go" href="cline.example.json" download="cline.example.json">下載設定範本</a>' :
            m.builtin ? '<button type="button" class="cn-mini" data-a="srv" data-sid="' + m.builtin + '">' + svg(IC.eye) + '看工具</button>' :
-           m.kind === 'server' || m.kind === 'self' || m.kind === 'official' ? '<button type="button" class="cn-mini' + (READERS[m.id] || m.id === 'didi' ? '' : ' go') + '" data-a="mk-add" data-id="' + m.id + '">' + svg(IC.plus) + (m.id === 'didi' ? '手動設定' : READERS[m.id]?.more || (m.preset ? '一鍵新增' : '加進來')) + '</button>' : m.kind === 'device' ? '<button type="button" class="cn-mini" data-a="go-phone">' + svg(IC.ext) + '打開</button>' : '') +
+           m.kind === 'server' || m.kind === 'self' || m.kind === 'official' ? '<button type="button" class="cn-mini' + (READERS[m.id] || m.id === 'didi' ? '' : ' go') + '" data-a="mk-add" data-id="' + m.id + '">' + svg(IC.plus) + (m.id === 'didi' ? '手動設定' : READERS[m.id]?.more || (m.add || (m.preset ? '一鍵新增' : '加進來'))) + '</button>' : m.kind === 'device' ? '<button type="button" class="cn-mini" data-a="go-phone">' + svg(IC.ext) + '打開</button>' : '') +
           '</footer></article>';
       }).join('') : '<p class="cn-empty">' + (cat.k === 'fav' ? '還沒有收藏' : '找不到符合的服務') + '</p>') + '</div>';
   };
@@ -1038,6 +1052,11 @@
             return {id:uid(), name:profile.name + ' · 查詢', marketId:profile.authType, dom:'travel', url:profile.endpoint,
               via:'relay', transport:'http', protocol:'legacy', ms:25, authType:profile.authType, on:false, tools:[]};
           }
+          if (e.transport === 'rest') {
+            if (url.protocol !== 'https:' || url.pathname !== '/' || !Array.isArray(e.rest) || !e.rest.length || e.rest.length > 20 || JSON.stringify(e.rest).length > 200000) throw Error();
+            return {id:uid(),name:e.name,url:url.origin+'/',via:'direct',transport:'rest',protocol:'legacy',dom:'auto',ms:Math.max(5,Math.min(120,Number(e.ms)||30)),
+              authType:M.rest.AUTH.includes(e.authType)?e.authType:'bearer',authName:String(e.authName||'').slice(0,64),rest:e.rest,on:false,tools:[]};
+          }
           return {id:uid(),name:e.name,url:url.href,via:e.via==='direct'?'direct':'relay',transport:e.transport==='sse'?'sse':'http',protocol:['legacy','auto','2026-07-28'].includes(e.protocol)?e.protocol:'auto',ms:Math.max(5,Math.min(300,Number(e.ms)||30)),authType:['none','apikey','oauth'].includes(e.authType)?e.authType:'bearer',on:false,tools:[]};
         });
         if(!M.importPublicServers(rows))throw Error();
@@ -1070,13 +1089,16 @@
     if (!e) h = '<div class="cn-list"><button type="button" class="cn-item" data-a="go" data-p="mobile">' +
       '<span class="cn-ti">' + svg(IC.grid) + '</span><span class="tx"><b>手機工具</b><small>' +
       SEC.mobile.d + '</small></span>' + svg(IC.chev,'cv') + '</button>' + qqLink() + '</div>' + h;
-    h += e ? serverForm(e) : '<button type="button" class="cn-btn cn-add" data-a="srv-new">' + svg(IC.plus) + '新增 MCP Server</button>';
+    if (e && rest && rest.editing()) return rest.form();
+    h += e ? serverForm(e) : '<button type="button" class="cn-btn cn-add" data-a="srv-new">' + svg(IC.plus) + '新增 MCP Server</button>' +
+      (rest ? '<button type="button" class="cn-btn ghost cn-add" data-a="rest-new">' + svg(IC.globe) + '新增 HTTP 工具</button><p class="cn-note">對方沒有 MCP、只有網址文件的，用 HTTP 工具。</p>' : '');
     if(!e) h+='<div class="cn-acts"><button class="cn-mini" data-a="config-import">匯入 JSON</button><button class="cn-mini" data-a="config-export">匯出無憑證設定</button><button class="cn-mini" data-a="vault-upgrade">加密舊憑證</button></div>';
     h += memCard();
     h += oldCard();
     h += '<div class="cn-h2"><h2>你的 Server</h2><small>' + sv.length + ' 台</small></div>';
     if (!sv.length) h += '<p class="cn-empty">還沒有加過。Notion、Google Calendar、高德這類服務都有現成的 MCP Server，申請好之後貼進來就能用；工具市集裡也有一鍵帶入的設定。</p>';
     h += sv.map(function (s) {
+      if (isRest(s)) return rest.card(s);
       var ok = live(s), n = (s.tools || []).length;
       return '<article class="cn-mcp' + (s.on ? ' on' : '') + '"><div class="hd"><i class="cn-dot ' + (ok ? 'ok' : s.on ? (s.err ? 'no' : 'idle') : 'off') + '" aria-hidden="true"></i><b>' + esc(s.name || (s.info && s.info.name) || 'MCP Server') + '</b>' +
         '<button type="button" class="cn-sw" role="switch" data-a="srv-tog" data-sid="' + esc(s.id) + '" aria-checked="' + !!s.on + '" aria-label="啟用「' + esc(s.name || 'Server') + '」"></button></div>' +
@@ -1128,6 +1150,7 @@
     return '<form class="cn-form cn-card" id="cnsf" autocomplete="off" onsubmit="return false">' +
       '<h3>' + (isNew ? '新增 MCP Server' : '編輯「' + esc(e.name || 'Server') + '」') + '</h3>' +
       personalLinks(MARKET.find(function (m) { return m.id === e.marketId && m.kit && m.preset.url === e.url; }), true) +
+      formTip(e) +
       (e.url === qqEndpoint ? '<p class="cn-note">只接受管理頁建立的 wqq_ 開頭 MCP Token。請勿在此貼上 AppSecret。</p>' : '') +
       '<label>名字<input name="name" maxlength="40" value="' + esc(e.name || '') + '" placeholder="例如：Notion、我的天氣服務" required></label>' +
       '<label>說明（選填）<input name="desc" maxlength="120" value="' + esc(e.desc || '') + '"></label>' +
@@ -1148,6 +1171,10 @@
       '<label class="cn-ck" data-for="http"><input type="checkbox" name="memWrite"' + (e.memWrite ? ' checked' : '') + '><span><b>TA 記新記憶時也寫一份過去</b><small>「餘溫記憶」的 memory.add 成功後，只同步給明確授予 L4 且支援命名空間的草稿工具，工作流不會自動同步</small></span></label>' +
       '<div id="cntest" class="cn-test" aria-live="polite"></div>' +
       '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="srv-cancel">取消</button><button type="button" class="cn-btn ghost" data-a="srv-test">' + svg(IC.plug) + '測連線</button><button type="button" class="cn-btn" data-a="srv-save">' + (isNew ? '新增並測連線' : '儲存') + '</button></div></form>';
+  }
+  function formTip(e) {
+    var m = MARKET.find(function (x) { return x.id === e.marketId && x.tip; });
+    return m ? '<div class="cn-ftip"><p>' + esc(m.tip.t) + '</p><a class="cn-mini" href="' + esc(m.tip.u) + '" target="_blank" rel="noopener noreferrer">' + esc(m.tip.n) + svg(IC.ext) + '</a></div>' : '';
   }
   // https://…?key=XXX → { base: 'https://…?key=', key: 'XXX' }
   function splitKey(u) { var m = /^(.*[?&]key=)([^&#]*)(.*)$/i.exec(String(u || '')); var k = ''; if (m && !m[3]) { try { k = decodeURIComponent(m[2]); } catch (e) { k = m[2]; } return { base: m[1], key: k }; } return { base: String(u || ''), key: '' }; }
@@ -1804,7 +1831,7 @@
     if (reader === 'mcd') tools = tools.slice().sort(function (a,b) {return Number(b.name === 'mcd_menu') - Number(a.name === 'mcd_menu');});
     openSheet('<small class="cn-k">' + (reader ? '餘溫雲端 · 公開查詢' : esc(trName(s.transport)) + (s.builtin ? '' : ' · ' + esc(s.via === 'direct' ? '瀏覽器直連' : '經轉送函式'))) + '</small><h3 class="cn-sh3">' + esc(s.name || 'MCP Server') + '</h3>' +
       (s.desc ? '<p class="cn-p">' + esc(s.desc) + '</p>' : '') +
-      (reader ? '' : '<dl class="cn-dl"><dt>網址</dt><dd class="mono">' + esc(maskUrl(s.url) || '—') + '</dd><dt>狀態</dt><dd>' + esc(!s.on ? '已停用' : s.err ? '錯誤' : tools.length ? M.baidu.is(s) ? '已取得工具清單，AK 權限以實際查詢為準' : '已連接' : '未連接') + '</dd>' +
+      (reader ? '' : '<dl class="cn-dl"><dt>網址</dt><dd class="mono">' + esc(maskUrl(s.url) || '—') + '</dd><dt>狀態</dt><dd>' + esc(!s.on ? '已停用' : s.err ? '錯誤' : isRest(s) ? '設定好了，能不能連要試了才知道' : tools.length ? M.baidu.is(s) ? '已取得工具清單，AK 權限以實際查詢為準' : '已連接' : '未連接') + '</dd>' +
       (s.info && s.info.name ? '<dt>Server</dt><dd>' + esc(s.info.name + ' ' + (s.info.version || '')) + '</dd><dt>協定</dt><dd class="mono">' + esc(s.info.proto || '') + '</dd>' : '') + '</dl>') +
       (s.err ? '<p class="cn-err">' + esc(s.err) + '</p>' : '') +
       '<h4>工具（' + tools.length + '）</h4>' + (reader ? '<p class="cn-note">' + (!s.on ? '已停用' : '依照你的工具與角色權限使用。') + '</p>' : '<p class="cn-note">餘溫照工具的名字、說明和它自己標的提示，判斷每個工具屬於哪一項權限。看不懂的一律當成要你確認的那一類。</p>') +
@@ -1823,7 +1850,7 @@
        M.baidu.is(s) ? '<div class="cn-acts"><button class="cn-btn ghost" data-a="mobile-tool" data-id="baidu" data-sid="' + esc(s.id) + '">更換 AK</button><button class="cn-btn ghost" data-a="go" data-p="mcp">管理連線</button></div>' :
        M.didi.is(s) ? '<div class="cn-acts"><button class="cn-btn ghost" type="button" data-a="didi-key" data-sid="' + esc(s.id) + '">更換 Key</button><button class="cn-btn ghost" type="button" data-a="go" data-p="mcp">管理連線</button></div>' :
        reader ? '<div class="cn-acts"><button class="cn-btn ghost" type="button" data-a="go" data-p="perm">工具權限</button><button class="cn-btn ghost" type="button" data-a="go" data-p="mcp">管理連線</button></div>' :
-       s.builtin ? '<p class="cn-note">這是餘溫自己的後端服務，不能編輯；部署 supabase/functions/' + esc(s.url.split('：')[1] || '') + ' 之後就會亮起來。</p>' : '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="perm">' + svg(IC.shield) + '工具權限</button><button type="button" class="cn-btn" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + '編輯／測試</button></div>'), s.name || 'MCP Server');
+       s.builtin ? '<p class="cn-note">這是餘溫自己的後端服務，不能編輯；部署 supabase/functions/' + esc(s.url.split('：')[1] || '') + ' 之後就會亮起來。</p>' : '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="perm">' + svg(IC.shield) + '工具權限</button><button type="button" class="cn-btn" data-a="srv-edit" data-sid="' + esc(s.id) + '">' + svg(IC.edit) + (isRest(s) ? '管理工具' : '編輯／測試') + '</button></div>'), s.name || 'MCP Server');
   }
 
   /* ---------- 底部面板（手機）／置中的卡片（平板、電腦） ---------- */
@@ -1910,7 +1937,7 @@
     root.classList.toggle('sub', !!p);
     relayChip();
     if (!p) mountStar();
-    if (p === 'mcp') formSync();
+    if (p === 'mcp') { formSync(); if (rest) rest.mounted(); }
   }
   // 資料在背後變了（轉送檢查完、內建服務探測完、別的分頁改了 Server）：正在填表單時只更新側欄，不把你打到一半的字洗掉
   function soft() {
@@ -2020,8 +2047,10 @@
       rows.reduce(function(p,s){return p.then(function(){return M.saveSecure(s);});},Promise.resolve()).then(function(){paint(true);toast('已加密 '+rows.length+' 台服務的憑證');},function(){el.disabled=false;toast('部分憑證無法加密，請檢查儲存空間');});
       return;
     }
+    if (rest && rest.act(a, el)) return;
     if (a === 'srv-new') { openForm({}); return; }
     if (['srv-tog','srv-edit','srv-del','srv-qtest'].includes(a)&&M.server(sid)?.locked){toast('請使用原帳號及裝置解鎖。也可以另外新增服務。');return;}
+    if (a === 'srv-edit' && isRest(M.server(sid))) { closeSheet(); go('mcp'); return; }
     if (a === 'srv-edit') { if (M.baidu.is(M.server(sid))) return mobile.begin('baidu',false,sid); if (M.didi.is(M.server(sid))) return didi.begin(sid,true); closeSheet(); openForm(M.server(sid)); return; }
     if (a === 'srv-cancel') { S.editing = null; S.tested = null; paint(true); return; }
     if (a === 'srv-qtest') { quickTest(sid, el); return; }
@@ -2068,6 +2097,7 @@
     if (a === 'srv-save') {
       var s2 = formRead(); if (!s2) return;
       if (!s2.name) { toast('先填名字'); return; }
+      if (s2.marketId === 'luckin' && s2.auth && !/^https:\/\/(?:[a-z0-9-]+\.)*(?:lkcoffee|luckincoffee)\.com(?::\d+)?\//i.test(s2.url + '/')) { toast('這個網址不是瑞幸的網域。請核對後再填 Token；要接別的服務，請用「新增 MCP Server」'); return; }
       if (s2.transport !== 'stdio') {
         var u = null; try { u = new URL(s2.url); } catch (er) { u = null; }
         if (!u || u.username || u.password || !(u.protocol==="https:" || (s2.via==="direct" && u.protocol==="http:" && /^(localhost|127\.0\.0\.1)$/.test(u.hostname)))) { toast('填一個 https:// 開頭的網址'); return; }
@@ -2140,8 +2170,9 @@
       return;
     }
     if (e.target.closest && e.target.closest('#cnsf')) formSync();
+    if (rest && e.target.closest && e.target.closest('#cnrf')) rest.sync();
   });
-  root.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('#cnsf')) formSync(); });
+  root.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('#cnsf')) formSync(); if (rest && e.target.closest && e.target.closest('#cnrf')) rest.sync(); });
   // 別的畫面（或別的分頁）改了 Server、權限：這頁跟著更新
   window.addEventListener('storage', function (e) { if (e.key && /^warmth\.(connect|mcp)\./.test(e.key)) soft(); });
 
@@ -2159,7 +2190,7 @@
     // 開著的 Server 進來時靜靜重問一次工具清單，才不會是舊的（連不上的方式就不試，免得把工具清單洗掉）
     if(M.stopped() || !M.watchServer)return;
     M.servers().forEach(function (s, i) {
-      if (!s.on || !s.url || M.credentialError(s) || s.transport === 'stdio' || s.transport === 'sse' || s.authType === 'oauth') return;
+      if (!s.on || !s.url || M.credentialError(s) || s.transport === 'stdio' || s.transport === 'sse' || s.transport === 'rest' || s.authType === 'oauth') return;
       if (s.via !== 'direct' && !r.ok) return;
       setTimeout(async function () {
         var cur = M.server(s.id);

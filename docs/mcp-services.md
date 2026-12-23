@@ -42,6 +42,28 @@
 
 測試使用 `node tools/mcp-bridge/didi.test.mjs`。隔離的瀏覽器測試涵蓋驗證失敗、取得地點、核對座標、估價、路線規劃、撤銷權限、取消及帳號切換。使用合成資料，不會向滴滴發送真實地點或訂單。
 
+### 高德地圖 · 自己的 Key（2026-12-23）
+
+工具市集的「高德地圖」會帶入官方 Streamable HTTP 端點 `https://mcp.amap.com/mcp?key=`，Key 填在「網址裡的金鑰」，加密存在這台裝置。
+
+- 核對過的：端點格式來自高德官方文件 <https://lbs.amap.com/api/mcp-server/gettingstarted>；12 個工具的名稱與參數來自官方 npm 套件 `@amap/amap-maps-mcp-server` 0.0.8（`fixtures/amap-tools.json`）。
+- 沒核對過的：官方雲端端點實際的 `tools/list`（需要真的 Key）。清單以測連線列出來的為準；認不得的工具一律每次確認，`maps_schema_…`（叫車、導航這類喚起連結）也是。
+- 會送出地點的查詢每次都先問。叫車與導航由本人在高德 App 完成。
+
+### 瑞幸咖啡 · 填官方給的網址
+
+瑞幸有開放平台 <https://open.lkcoffee.com/>，但服務端點與工具清單沒辦法在開發時核對，所以市集只放說明與空白欄位，不預填網址，也不接受把 Token 送到非瑞幸網域。下單類工具最多 L3（每次確認）；付款一律由本人在瑞幸官方頁面完成。
+
+### HTTP 工具（沒有 MCP、只有網址文件的服務）
+
+萬物互聯 › MCP Server ›「新增 HTTP 工具」。畫面在 `os/connect-rest.js`，網址規則與回應處理在 `os/rest-tools.mjs`，權限、確認卡與紀錄沿用 `os/mcp.js`。
+
+- 一個服務是一台固定的 `https://` 主機，底下最多 20 個工具。網址寫成樣板，例如 `https://api.example.com/v1/items/{id}?lang={lang}`；主機不能放參數。
+- 參數編碼後才代入。路徑參數不能有斜線、`.`、`..`；送出前再驗一次主機與路徑。IP 位址、localhost、內網網域與把 IP 包成網域的服務一律擋掉。瀏覽器看不到 DNS 結果，一般網域若自己解析到內網，無從得知。
+- 只有 GET 可能算「查資料」；其他方法每次都要本人確認，角色最多 L3。使用者寫的說明只會讓分類變嚴，存檔裡的分類不算數，每次由定義重推。
+- 金鑰放在「驗證方式」（Bearer、X-API-Key、自訂標頭、網址參數），走同一個裝置加密保管；定義會跟著雲端存檔，金鑰不會。
+- 只從瀏覽器直連，對方沒開跨網域（CORS）就用不了，畫面會照實說。餘溫的轉送函式目前只轉 MCP，不轉一般 HTTP。
+
 ### 三項公開資料服務的雲端部署與檢查
 
 `supabase/functions/readers` 是餘溫提供的唯讀 MCP 相容服務。B 站直接讀取公開影片、分段和播放器提供的 CC 字幕。Fetcher 使用 Readability 與 Turndown 擷取文章。完整的 Python 或 Chromium 程式可在下方另行部署。
