@@ -131,7 +131,8 @@ console.log('✓ day requests share a single reservation, retain cancellation, c
     assert.ok(from>=0,'找不到 '+head);
     return src.slice(from,src.indexOf('\n',from));
   }
-  const names=['Fs','Ye','Bg','p7','fg','gJ','ES','lJ','WhA','FF','ywDayRaw','ywDayRows','ywDayPublic','ywDayError','ywDayRevision','ywDayGuard',
+  const names=['ywScheduleWall','ywScheduleParts','ywScheduleMinute','ywScheduleDay',
+    'Fs','Ye','Bg','p7','fg','gJ','ES','lJ','WhA','FF','ywDayRaw','ywDayRows','ywDayPublic','ywDayError','ywDayRevision','ywDayGuard',
     'ywSchedView','ywNowSched','ywNowSchedSafe','ywNowSim','hAA','bn','CyA'];
   const NOW=new Date(2026,11,17,10,30), TODAY='2026-12-17', T=NOW.getTime();
   const daily=new Map(), inner=new Map();
