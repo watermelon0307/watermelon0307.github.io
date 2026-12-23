@@ -376,7 +376,7 @@
         (e.list.length > 1 ? '<div class="cnt">' + (i + 1) + ' / ' + e.list.length + '</div>' : '') + '</div>' +
         '<div class="tsswatch">' + [['底色', t.paper], ['卡片', t.sheet], ['文字', t.ink], ['重點', t.accent], ['點綴', t.petal]].map(function (x) { return '<div><i style="background:' + x[1] + '"></i>' + x[0] + '<code>' + x[1] + '</code></div>'; }).join('') + '</div>' +
         '<dl class="tsspec">' + spec.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' +
-        '<p class="tslic">主題代號 ' + esc(b.custom ? b.id : 'ANM-' + mm.id) + '・第 ' + (t.v || 1) + ' 版・作者 ' + esc(b.custom ? '你' : t.author) + '<br>' + esc(b.custom ? '你的混搭只存在這台裝置，可以匯出成主題檔分享。' : t.license) + '</p>';
+        '<p class="tslic">主題代號 ' + esc(b.custom ? b.id : 'ANM-' + mm.id) + '・第 ' + (t.v || 1) + ' 版・作者 ' + esc(b.custom ? '你' : t.author) + '<br>' + esc(b.custom ? '你的混搭會跟著帳號同步，也可以匯出成主題檔分享。' : t.license) + '</p>';
       paintDetailState(e);
       e.fx.set(t, { quality: q(), off: reduced() || look().power, scale: 0.8 });
     };

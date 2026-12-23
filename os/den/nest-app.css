@@ -1,0 +1,19 @@
+/* 次元小窩那一頁的骨架（os/Anima.html、nest-app.mjs） */
+#nest { background: var(--wk-bg, #F4F7FA); }
+#nest > #anroot { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+#nest:not(.old) > #anroot > :not(.bgl):not(.fxl) { display: none !important; }
+#nest.old > #anroot { z-index: 20; animation: so-in .3s var(--wk-ease, ease) both; } #nest.old > #ntpanes { visibility: hidden; }
+#nest.old[data-old="cards"] > #anroot > .tabs, #nest.old[data-old="studio"] > #anroot > :is(.top, .view, .tabs, .fab) { display: none !important; }
+#nest.old[data-old="cards"] > #anroot > .top [data-act], #nest.old[data-old="items"] > #anroot > .top [data-act], #nest.old[data-old="items"] > #anroot > .fab { display: none !important; }
+#ntpanes { position: absolute; inset: 0; z-index: 1; } .nt-pane[hidden] { display: none; }
+/* 換了主題：第一層透明，看得到底紋；往裡面走的每一頁是實色的紙 */
+#nest.themed, #nest.themed .nt-pane, #nest.themed .nt-pane > .so-view.nt-root { background: transparent; }
+#nest:not(.themed) > #anroot { visibility: hidden; } #nest.old > #anroot { visibility: visible !important; }
+
+/* 底下的分頁：跟著每個分頁的第一頁走，往裡面走就被蓋住 */
+.nt-tabs { position: absolute; z-index: 4; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); width: calc(100% - 40px); max-width: 420px; transform: translateX(-50%); display: flex; padding: 5px; border-radius: 30px; background: var(--glass); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--solid) 70%, transparent), 0 0 0 .8px var(--line2), var(--float); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.nt-tabs > button { flex: 1; min-width: 0; height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 25px; font-size: 11px; line-height: 1.2; color: var(--ink2); --i: 21px; } .nt-tabs > button[aria-current="page"] { color: var(--acc); font-weight: 600; background: var(--acc-soft); }
+.nt-root > .so-body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 118px); } .nt-root > .so-foot { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
+.nt-pane.enter .nt-root > .so-body, .nt-pane.enter .nt-root > .so-bar { animation: nt-enter .24s var(--ease) both; } @keyframes nt-enter { from { opacity: 0; transform: translate3d(0, 8px, 0); } }
+@media (prefers-reduced-motion: reduce) { .nt-pane.enter .nt-root > *, #nest.old > #anroot { animation: none !important; } }
+.nt-oldrow { margin-top: 26px; }

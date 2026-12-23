@@ -1,0 +1,14 @@
+/* 個人興趣檔案（os/den/archive.mjs）。類別以 ar- 開頭 */
+.ar-cab { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0 var(--pad); }
+.ar-dr { position: relative; display: block; min-width: 0; text-align: left; }
+/* 後面露出來的索引卡 */
+.ar-dr > .back { position: relative; display: block; height: 78px; margin: 0 12px; }
+.ar-dr .cd { position: absolute; left: calc(var(--i) * 5px); right: calc(var(--i) * 5px); bottom: calc(var(--i) * 21px - 4px); height: 40px; padding: 5px 10px 0; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, transparent 23px, color-mix(in srgb, #C9675F 34%, transparent) 23px 24px, transparent 24px), #FCFAF4; color: #3B4350; box-shadow: 0 0 0 .8px rgba(50, 66, 90, .14), 0 -4px 8px -6px rgba(40, 55, 80, .3); } .ar-dr .cd > b { display: block; font: 600 12px/1.45 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-dr > .front { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; height: 86px; padding: 0 12px 0 8px; border-radius: 5px; background: linear-gradient(180deg, color-mix(in srgb, var(--solid) 97%, var(--ink)), color-mix(in srgb, var(--solid) 90%, var(--c))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 11%, transparent), inset 0 1.500px 0 rgba(255, 255, 255, .75), inset 0 -8px 12px -10px color-mix(in srgb, var(--ink) 26%, transparent), 0 14px 20px -16px rgba(40, 55, 80, .6); }
+html.wk-night .ar-dr > .front { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 13%, transparent), inset 0 1px 0 rgba(255, 255, 255, .08), 0 14px 20px -16px rgba(0, 0, 0, .7); }
+.ar-dr .pic { flex: none; width: 58px; display: grid; place-items: center; } .ar-dr .lb { flex: 1; min-width: 0; padding-bottom: 10px; } .ar-dr .lb > b { display: block; font: 700 14.500px/1.4 var(--serif); letter-spacing: .02em; } .ar-dr .lb > small { display: block; font-size: 12px; color: var(--ink2); } .ar-dr .lb i { font: 700 19px/1.2 var(--serif); font-variant-numeric: tabular-nums; color: var(--ink); }
+.ar-dr .pull { position: absolute; right: 12px; bottom: 9px; width: 34px; height: 9px; border-radius: 2px 2px 9px 9px; background: linear-gradient(180deg, #EEF3F8, #B9C7D8 60%, #93A5BC); box-shadow: 0 2px 3px -1px rgba(40, 55, 80, .45); }
+.ar-off { margin: 38px var(--pad) 0; } .ar-off.all { margin-top: 4px; } .ar-off h2 { font: 600 14px/1.4 var(--serif); letter-spacing: .05em; color: var(--ink2); } .ar-off > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; margin: 10px -8px 0; }
+.ar-no { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 2px; border-radius: 14px; font-size: 12.500px; color: var(--ink2); } .ar-off:not(.all) .ar-no svg { filter: saturate(.35); opacity: .74; }
+@media (min-width: 700px) { .ar-cab { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px; } }
+.ar-more { margin: 30px var(--pad) 0; } .ar-more > * { margin: 0 !important; }

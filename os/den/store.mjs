@@ -135,7 +135,7 @@ export function asItem(r) {
 }
 const asList = (r) => ({ kind: r.kind, title: kindOf(r.kind).name, main: false, note: '', cover: {}, fields: [], priv: [], view: {}, rate: 'five', ...Object.fromEntries(Object.entries(r.v).filter(([k]) => k !== 'gone')), id: r.id, see: r.see || 'me', see_ids: r.see_ids || [], reveal: r.reveal || [], code: r.code || '', hidden: r.hidden || '', born: r.born || 0, edited: lastOf(r), mine: true });
 const liveList = (id) => { const r = rows.lists.get(id); return r && !isGone(r) ? r : null; };
-const idsIn = function* (list) { if (list) { if (liveList(list)) yield* inside.get(list) || []; } else for (const [id, s] of inside) if (liveList(id)) yield* s; };
+const idsIn = function* (list) { if (list) { if (liveList(list)) yield* inside.get(list) || []; } else for (const [id, s] of inside) { const l = liveList(id); if (l && isKind(l.kind)) yield* s; } };
 const listOut = (r) => { const base = view(r, asList); let n = 0, at = base.edited; for (const id of inside.get(r.id) || []) { const i = rows.items.get(id); if (i && !isGone(i)) { n++; const a = view(i, asItem).at; if (a > at) at = a; } } return { ...base, n, at }; };
 
 const collator = new Intl.Collator('zh-Hant', { numeric: true, sensitivity: 'base' });
@@ -185,7 +185,7 @@ async function put(x) {
     jobs.push(['items', id, (old) => {
       if (!old && (!p.list || !patch.title)) return undefined;
       let r = edit(old || { ...fresh(id, { list: '' }), born: p.born || now() - nth }, patch, now());   // 一次放很多筆：第一筆排最上面
-      if (r !== old && (patch.title || 'cat' in patch || !r.key)) r = { ...r, key: keyOf({ title: r.v.title, cat: r.v.cat || '' }), kt: r.t.title };
+      if (r !== old && (patch.title || 'cat' in patch || !r.key)) r = { ...r, key: isKind((rows.lists.get(r.list) || {}).kind || 'anime') ? keyOf({ title: r.v.title, cat: r.v.cat || '' }) : '', kt: r.t.title };   // 小窩、OC、虛擬收藏不是作品：沒有比對鍵，就不會出現在和朋友的對照裡
       if (r !== old) r.no = undefined; return r;
     }]);
   }

@@ -39,14 +39,14 @@ export function openLibrary(stage, { user } = {}) {
 function theirs(stage, user) {
   return stage.push((v) => {
     let ls = null, err = null; v.title(user.id && (user.remark || user.nickname) ? h('span', name(nameOf(user)), ' 的坑單') : '坑單');
-    const load = () => den.of(user.id).then((x) => { ls = x; }, (e) => { err = e; }).then(() => v.alive && v.redraw());
+    const load = () => den.of(user.id).then((x) => { ls = x.filter((l) => l.raw !== 'nest'); }, (e) => { err = e; }).then(() => v.alive && v.redraw());
     v.draw(() => (!ls ? (err ? broken(err, () => { err = null; v.redraw(); load(); }) : waiting()) : !ls.length ? empty({ icon: 'library', title: '沒有給你看的坑單' }) : h('div.dn-rack', { style: { marginTop: '8px' } }, ls.map((l) => cell(stage, l)))));
     load();
   });
 }
 const cell = (stage, l, menu) => h('button.dn-cell', { key: l.id, onclick: () => open(stage, l), oncontextmenu: menu }, h('span.up', thing(l.kind, { tone: toneOf(l), n: l.n, img: l.cover?.img })), h('span.dn-plank'), h('b', l.title), h('small', l.n + ' ' + kindOf(l.kind).unit));
 /** 推角、周邊、虛擬收藏各有自己的畫面；其他都是一般坑單。別人的那幾種先向伺服器拿看得到的部分 */
-const OWN = { oshi: () => import('./oshi.mjs'), goods: () => import('./goods.mjs'), vault: () => import('./vault.mjs') };
+const OWN = { oc: () => import('./oc.mjs'), oshi: () => import('./oshi.mjs'), goods: () => import('./goods.mjs'), vault: () => import('./vault.mjs') };
 export const ownRoom = (l) => OWN[l?.raw || l?.kind] || null;
 const open = async (stage, l, o) => {
   const room = ownRoom(l); if (!room) return go(stage, 'list', { id: l.id, ...o }); if (l.mine !== false) return go(stage, l.kind);

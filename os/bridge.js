@@ -1919,11 +1919,12 @@
     /** 把一個 iframe 嵌在這個畫面的某個分頁裡（聊天的「角色」分頁）：WOS.embedFrame(iframe, { close, ready })，回傳 { show(看得見嗎), drop() } */
     embedFrame: embedFrame,
     /** 外殼按返回時先問這裡：有疊開的畫面就先收起來 */
-    handleBack: function () { return closeNested(); },
+    handleBack: function () { if (nest && nest.open) try { var C = nest.fr.contentWindow.WOS; if (C && C.handleBack && C.handleBack()) return true; } catch (e) { /* 還沒載好 */ } return closeNested(); },   // 疊開的那一頁裡面還有上一層（朋友圈的小窩、好友頁）就先退那一層
     /** 外殼的邊緣右滑：有疊開的畫面時拉的是那一層（p＝拉了畫面寬度的幾成，v＝每毫秒幾成） */
     nestDrag: function () {
       var n = nest;
       if (!n || !n.open) return null;
+      try { var D = n.fr.contentWindow.WOS.nestDrag(); if (D) return D; } catch (e) { /* 還沒載好 */ }
       var wd = n.layer.getBoundingClientRect().width || 1;
       n.layer.classList.add('drag');
       return {

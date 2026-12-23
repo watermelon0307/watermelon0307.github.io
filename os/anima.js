@@ -1,5 +1,6 @@
 /* ANIMA 次元小窩：個人小窩主頁、自介卡工坊、次元展示櫃（谷子）、同好手帳、OC 角色圖鑑。
-   資料只存在這台裝置的 IndexedDB「anima」（kv：資料、img：圖片），可匯出／匯入 JSON 備份。
+   2026-12-23 起小窩本身在 os/den/（nest-app.mjs 接手畫面）；這一支留著：主題引擎的家、舊的自介卡工坊、搬家前的資料、同好筆記的資料庫。
+   這裡的資料存在這台裝置的 IndexedDB「anima」（kv：資料、img：圖片），可匯出／匯入 JSON 備份。
    私人筆記不會出現在任何分享出去的圖片裡。真實同好與角色（NPC）分開標示。 */
 (function () {
   'use strict';
@@ -101,8 +102,9 @@
     prefs: { theme: 'mint', tab: 'home', view: 'grid', itemStatus: '', itemCat: '', friendFilter: 'all', q: '' }
   };
   var timers = {};
+  var saved = function (key) { try { window.dispatchEvent(new CustomEvent('anima:save', { detail: key })); } catch (e) { /* 略過 */ } };
   function persist(key) {
-    clearTimeout(timers[key]);
+    clearTimeout(timers[key]); saved(key);
     timers[key] = setTimeout(function () { kv.set(key, S[key]).catch(function () { if (dbOK) { dbOK = false; toast('沒有存到：這個瀏覽器不能使用本機儲存'); } }); }, 200);
   }
   var lookLoaded = false;
@@ -210,7 +212,7 @@
   function closeSheet() {
     SH.classList.remove('on'); SC.classList.remove('on');
     var f = sheetOnClose; sheetOnClose = null; if (f) f();
-    setTimeout(function () { if (!SH.classList.contains('on')) SH.innerHTML = ''; }, 380);
+    setTimeout(function () { if (!SH.classList.contains('on')) { SH.innerHTML = ''; ed = null; } }, 380);   // 關掉就放掉編到一半的那張
   }
   function confirmSheet(title, msg, okLabel, fn) {
     openSheet(title, '<p class="fm" style="line-height:1.7">' + esc(msg) + '</p>', '<button class="btn" data-act="close">取消</button><button class="btn p warn" data-act="confirm-ok">' + esc(okLabel) + '</button>');
@@ -229,6 +231,7 @@
     var wkdef = a.id === 'forest-02' && S.look.recent.indexOf('forest-02') < 0 ? '1' : '0';
     R.setAttribute('data-wkdef', wkdef);
     if (window.AnimaStudio && AnimaStudio.isOpen()) AL.pauseApp(true);
+    try { window.dispatchEvent(new CustomEvent('anima:look')); } catch (e) { /* 略過 */ }
     try {
       localStorage.setItem('anima.lookc', JSON.stringify({ id: a.id, p: a.t.paper, v: AT.vars(a.t), a: { mat: a.t.mat, nav: a.t.nav, btn: a.t.btn, frame: a.t.frame, music: a.t.music, deco: a.t.motifs.length ? 'on' : 'none', dark: a.t.dark ? '1' : '0', wkdef: wkdef } }));
     } catch (e) {}
@@ -297,7 +300,7 @@
     if (stk) h += '<div class="stks">' + stk + '</div>';
     h += '<div class="sec row" style="margin-top:16px"><button class="btn p" data-act="edit-profile">' + I.edit + '布置小窩</button><button class="btn" data-act="share-home">' + I.share + '分享小窩</button></div>';
     if (!p.name && !S.items.length && !S.ocs.length && !S.cards.length) {
-      h += '<div class="sec paper empty"><b>歡迎來到你的次元小窩</b>放上頭像、名字、喜歡的作品和推し，<br>再把谷子、同好和 OC 收進來。<br>所有資料只存在這台裝置。</div>';
+      h += '<div class="sec paper empty"><b>歡迎來到你的次元小窩</b>放上頭像、名字、喜歡的作品和推し，<br>再把谷子、同好和 OC 收進來。<br>坑單、周邊、OC 會跟著帳號同步。</div>';
     }
     (p.sections || []).forEach(function (s) { if (s.on) h += homeSection(s.id); });
     return h + '<div class="foot"></div>';
@@ -707,10 +710,10 @@
     var a = AL.active(S.look), mm = AT.BYID[a.base], sr = AT.SERIES.filter(function (x) { return x.id === mm.series; })[0];
     var body = '<div class="sec" style="margin-top:4px"><div class="sec-h"><h2>主題</h2></div></div>' +
       '<button class="tsentry" data-act="studio">' + AL.mock(a.t, { w: 78 }) + '<span><small>目前主題</small><b>' + esc(a.name) + '</b><small>' + esc(a.custom ? '我的主題・以「' + mm.name + '」混搭' : sr.n) + '</small><span class="btn p">打開主題工作室</span></span></button>' +
-      '<div class="sec"><div class="sec-h"><h2>備份</h2></div><p class="muted" style="margin:0 2px 10px;font-size:13px;line-height:1.6">所有資料只存在這台裝置。換手機或清除瀏覽器資料前，先匯出備份檔（含圖片和私人筆記，請自己保管）。</p>' +
+      '<div class="sec"><div class="sec-h"><h2>備份</h2></div><p class="muted" style="margin:0 2px 10px;font-size:13px;line-height:1.6">坑單、推角、周邊和 OC 會跟著帳號同步。同好筆記和舊的自介卡只在這台裝置，換手機前先匯出備份（含圖片和私人筆記，請自己保管）。</p>' +
       '<div class="row wrap"><button class="btn p" data-act="export-json">匯出備份</button><button class="btn" data-act="import-json">從備份還原</button></div></div>' +
       '<div class="sec"><div class="sec-h"><h2>隱私</h2></div><p class="muted" style="margin:0 2px;font-size:13px;line-height:1.6">分享出去的自介卡、小窩圖片只會有你勾選的欄位；同好的私人筆記永遠不會被放進任何圖片。</p></div>' +
-      '<div class="sec"><button class="btn warn" data-act="wipe">清除 ANIMA 的所有資料</button></div><div class="foot"></div>';
+      '<div class="sec"><button class="btn warn" data-act="wipe">清除這台裝置上的舊資料</button></div><div class="foot"></div>';
     openSheet('主題與備份', body, '', { full: true });
   }
   function exportJSON() {
@@ -754,7 +757,7 @@
     JSONF.click();
   }
   function wipe() {
-    confirmSheet('清除所有資料', '會刪掉 ANIMA 裡的小窩、自介卡、收藏、同好、OC 和所有圖片，無法復原。建議先匯出備份。', '全部清除', function () {
+    confirmSheet('清除所有資料', '會刪掉這台裝置上的主題、舊的自介卡、同好筆記和搬家前的資料，無法復原。已經搬進小窩的坑單、周邊和 OC 不受影響。建議先匯出備份。', '全部清除', function () {
       img.all().then(function (keys) { return Promise.all((keys || []).map(img.del)); }).catch(function () {}).then(function () {
         S.profile = { name: '', handle: '', bio: '', mbti: '', birthday: '', avatar: '', cover: '', tags: [], oshi: [], music: { title: '', artist: '' }, notice: '', homeCard: '', sections: SECTIONS.map(function (s) { return { id: s[0], on: true }; }) };
         S.cards = []; S.items = []; S.friends = []; S.ocs = []; S.look = AL.norm(null);
@@ -780,7 +783,7 @@
   R.addEventListener('click', function (e) {
     var tab = e.target.closest('.tabs [data-tab]');
     if (tab) { setTab(tab.getAttribute('data-tab')); return; }
-    if (e.target.closest('#toHome')) { if (W && W.back) W.back(); else location.href = 'Home.dc.html'; return; }
+    if (e.target.closest('#toHome')) { if (window.AnimaNest) AnimaNest.leave(); else if (W && W.back) W.back(); else location.href = 'Home.dc.html'; return; }
     var t = e.target.closest('[data-act]');
     if (!t || !R.contains(t) || t.disabled) return;
     var a = t.getAttribute('data-act'), id = t.getAttribute('data-id');
@@ -789,8 +792,8 @@
       case 'confirm-ok': { var f = confirmFn; confirmFn = null; if (f) f(); break; }
       case 'settings': openSettings(); break;
       case 'studio': if (window.AnimaStudio) { if (SH.classList.contains('on')) { closeSheet(); setTimeout(function () { AnimaStudio.open(); }, 160); } else AnimaStudio.open(); } break;
-      case 'export-json': exportJSON(); break;
-      case 'import-json': importJSON(); break;
+      case 'export-json': if (window.AnimaNest) AnimaNest.backup('out'); else exportJSON(); break;
+      case 'import-json': if (window.AnimaNest) AnimaNest.backup('in'); else importJSON(); break;
       case 'wipe': wipe(); break;
       // 小窩
       case 'edit-profile': editProfile(); break;
@@ -909,6 +912,10 @@
     setLook: function (L) { S.look = L; persist('look'); },
     saveLook: function () { persist('look'); },
     applyLook: applyLook,
+    /** 小窩（os/den/nest-app.mjs）用的：現在的主題、換到舊畫面的哪一頁、資料庫被別處改過就重讀那一格、把匯出入的整份資料放回來 */
+    current: function () { return { t: curTheme, def: R.getAttribute('data-wkdef') === '1' }; },
+    tab: function (t) { setTab(t); },
+    reload: function (key) { return kv.get(key).then(function (v) { if (v === undefined || v === null || !(key in S)) return; if (key === 'look') { S.look = AL.norm(v); applyLook(); } else if (key === 'profile' || key === 'prefs') S[key] = Object.assign(S[key], v); else if (Array.isArray(v)) S[key] = v; if (window.AnimaNest && !AnimaNest.showing()) return; render(); }); },
     refreshView: function () { render(); },
     openSheet: openSheet, closeSheet: closeSheet, sheetOpen: function () { return SH.classList.contains('on'); },
     confirmSheet: function (title, msg, ok, fn) { confirmSheet(title, msg, ok, fn); },
@@ -933,6 +940,7 @@
     var t = S.prefs.tab || 'home';
     applyLook();
     paintTabs(t);
-    render(true);
+    if (!window.AnimaNest) render(true);
+    window.AnimaApp.ready = true; window.dispatchEvent(new CustomEvent('anima:ready'));
   });
 })();

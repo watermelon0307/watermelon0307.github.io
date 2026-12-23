@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ANIMA 次元小窩</title>
+<title>次元小窩</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Anima"></script>
 <script src="anima-cards.js"></script>
@@ -14,9 +14,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Iansui&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="anima.css">
 <link rel="stylesheet" href="anima-studio.css">
+<link rel="stylesheet" href="social/kit.css">
+<link rel="stylesheet" href="den/nest-app.css">
 </head>
 <body>
-<div id="anroot" data-wos-root>
+<!-- #nest：小窩（os/den/nest-app.mjs）。#anroot 墊在最底下：主題的底紋與特效一直看得到；主題工作室、舊的自介卡工坊、搬家前的資料要用時才升到上面 -->
+<div id="nest" class="so-canvas" data-wos-root>
+<div id="anroot">
   <div class="bgl" aria-hidden="true"></div>
   <header class="top">
     <button class="ib" id="toHome" aria-label="回主畫面"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -39,7 +43,11 @@
   <input type="file" id="file" accept="image/*" hidden>
   <input type="file" id="jsonFile" accept="application/json,.json" hidden>
 </div>
+<div id="ntpanes"></div>
+</div>
 <script src="anima.js"></script>
 <script src="anima-studio.js"></script>
+<script src="link-api.js"></script>
+<script type="module" src="den/nest-app.mjs"></script>
 </body>
 </html>
