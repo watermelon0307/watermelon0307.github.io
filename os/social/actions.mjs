@@ -26,7 +26,7 @@ export const SOLO = new Set(['host', 'translate', 'assist']);
 /** 問同意。我同意了就回傳 { ok:全部的人都同意, people }，不同意是 null */
 export async function askConsent(stage, { room, feature }) {
   let s = await rpc('ai_scope', { p_room: room, p_feature: feature }); if (s.mine && (s.ok || SOLO.has(feature))) return s;
-  const [, use] = FEATURES[feature], me = pid(), what = SHARED[feature], old = s.people.find((p) => p.id === me); let past = old?.all ?? !!what;   // 以前同意過就照當時選的
+  const [, use] = FEATURES[feature], me = pid(), what = SHARED[feature], old = s.people.find((p) => p.id === me); let past = !!old?.all || !!what && !s.mine;   // 以前同意過「包括之前的」就照實顯示
   const rest = () => s.people.filter((p) => p.id !== me && !p.on).length, asked = () => s.mine && rest() > 0;
   const invite = stage.run(async () => { await rpc('send', { p_room: room, p_kind: 'card', p_body: '', p_meta: { card: { t: 'consent', feature } }, p_client_id: uuid() }); stage.toast('已發到聊天'); sheet.close(s.people.length > 2 ? 'ok' : undefined); });
   const agree = stage.run(async () => { s = await rpc('ai_scope', { p_room: room, p_feature: feature, p_on: true, p_past: past }); if (!s.ok && !SOLO.has(feature) && s.people.length === 2) { sheet.title('等待對方同意'); sheet.redraw(); foot(); } else sheet.close('ok'); });

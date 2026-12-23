@@ -53,6 +53,16 @@ await model({ mode: 'down' }); await f.locator('.hg-bar textarea').fill('有人�
 await until(async () => { if (await f.locator('.hg-bar .go').isEnabled()) await f.locator('.hg-bar .go').click(); await sleep(900); return await f.locator('.a.is-yes').count() > 0; }, 'AI 回答', 30000); await f.getByRole('radio', { name: '猜答案' }).click(); await f.locator('.hg-bar textarea').fill('媽媽在對面的醫院'); await f.locator('.hg-bar .go').click(); await f.locator('.hg-truth p').waitFor(); assert.equal(coins(A), 100);
 ok('主持人：題庫免費；AI 一局 500，問答不再扣，謎底結束才公開');
 
+// 6b 共同空間主題：說清楚讀的是一起做的內容；兩個人都同意才讀；先預覽再套用，AI 挑的家具真的擺進房間
+await f.evaluate(() => WarmthLinkExt.over.close(true)); await sleep(400); rich(A, 3000); await scope(B, room, 'theme', true); await B.rpc('mini_put', { p_room: room, p_app: 'wish', p_kind: 'wish', p_id: crypto.randomUUID(), p_item: { title: '去看流星' } });
+const rooms = async () => (await B.rpc('mini', { p_room: room, p_app: 'nest', p_since: 0 })).items, home1 = async () => (await rooms()).find((x) => !x.slot);
+await f.evaluate(() => WarmthLinkExt.mini('nest')); await f.locator('.mnt-looks button').first().waitFor(); await f.locator('.so-view:not(.out) .so-foot .so-btn.main').last().click(); await until(home1, '住進去');
+await f.locator('.so-row', { hasText: '換個樣子' }).last().click(); await press('AI 設計主題'); await f.locator('.so-sheet textarea').last().fill('退潮的房間'); await f.getByRole('switch', { name: '參考共同記憶' }).click(); await press('下一步');
+await f.getByText('允許 AI 讀取共同內容？').waitFor(); assert.match(await sheet.innerText(), /大家都看得到的記憶、日記、日程等文字/); assert.match(await sheet.innerText(), /過去與後續內容/, '預設包含以前的，畫面上寫明'); await press('同意授權');
+await f.getByText(/2,500/).last().waitFor(); assert.equal(coins(A), 3000, '看到價錢之前不扣'); await press('確認使用'); await f.getByText('退潮之後的房間').last().waitFor({ timeout: 20000 }); assert.equal(coins(A), 500);
+assert.ok((await model()).seen.some((x) => JSON.stringify(x).includes('去看流星')), '兩個人都同意了才讀得到共同內容'); await press('套用');
+await until(async () => { const r = await home1(); return r && Object.values(r.data).filter((x) => x?.k).length >= 4 && JSON.stringify(r.data).includes('wave'); }, 'AI 挑的家具擺進房間'); ok('空間主題：說清楚讀什麼、兩人同意、先預覽再套用，家具真的擺進去');
+
 // 7 斷線與伺服器還沒更新：說得出原因，不會卡住
 await f.evaluate(() => WarmthLinkExt.over.close(true)); await sleep(400); await A.p.route('**/rest/v1/rpc/warmth_link_ai_view', (r) => r.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"code":"PGRST202","message":"Could not find the function"}' }));
 await home(); await f.locator('.lk-over .so-view').last().waitFor(); await sleep(900); const text = await f.locator('.lk-over .so-view').last().innerText(); assert.match(text, /更新|開通/, text.slice(0, 200)); await A.p.unroute('**/rest/v1/rpc/warmth_link_ai_view');
