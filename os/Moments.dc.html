@@ -2213,6 +2213,7 @@ class Component extends DCLogic {
   kbGet() { const s = this.state; if (s.kbT === 'comp' && s.cd) return { t: s.cd.text, c: s.cd.cur }; return { t: s.rtext, c: s.rcur }; }
   kbPut(t, cur) { const s = this.state, v = String(t).slice(0, s.kbT === 'comp' ? 500 : 200), c = Math.max(0, Math.min(v.length, cur)); if (s.kbT === 'comp') this.cdSet({ text: v, cur: c }); else this.setState({ rtext: v, rcur: c }); }
   kbReturn() { if (this.state.kbT === 'comp') this.kbIns('\n'); else this.sendRt(); }
+  kbDone(look) { const I = window.WarmthIME; return !!I?.settle?.(this, look); }   // 送出鈕在鍵盤外面：還在組的字先定下來再送
   kbFocus(t) { this.setState((s) => ({ kbT: t, kb: Object.assign({}, s.kb, { on: !s.kb.native, panel: '' }) })); if (this.state.kb.native) this.later(60, () => { const el = document.getElementById('kbnat'); if (el) el.focus(); }); }
   onNative(e) { const v = String((e && e.target && e.target.value) || ''); this.kbPut(v, v.length); }
   // ---------- theme ----------
@@ -2344,7 +2345,7 @@ class Component extends DCLogic {
     // ---- reply bar ----
     const r = s.reply, rp = r ? this.post(r.id) : null;
     out.rb = { on: !!r, lead: r && r.to ? '回覆' : '評論', toName: r ? (W[r.to || (rp ? rp.by : 'me')] || W.me).who : '', hasTo: !!(r && r.to), quote: rp && !(r && r.to) ? '「' + (rp.text || '圖片').slice(0, 22) + '」' : '', clearTo: () => this.setState({ reply: Object.assign({}, r, { to: null }) }),
-      b: kbOn ? kb.h + 8 : 10, ph: r && r.to ? '回覆 ' + (W[r.to] || W.me).who + '…' : '說點什麼…', pre: s.rtext.slice(0, s.rcur), post: s.rtext.slice(s.rcur), has: !!s.rtext, empty: !s.rtext, caret: kbOn && s.kbT === 'reply', send: () => this.sendRt(), sendOn: String(!!s.rtext.trim()), close: () => this.closeReply(), focus: () => this.kbFocus('reply'),
+      b: kbOn ? kb.h + 8 : 10, ph: r && r.to ? '回覆 ' + (W[r.to] || W.me).who + '…' : '說點什麼…', pre: s.rtext.slice(0, s.rcur), post: s.rtext.slice(s.rcur), has: !!s.rtext, empty: !s.rtext, caret: kbOn && s.kbT === 'reply', send: () => { this.kbDone(); this.sendRt(); }, sendOn: String(!!s.rtext.trim() || this.kbDone(true)), close: () => this.closeReply(), focus: () => this.kbFocus('reply'),
       native: !!s.kb.native, std: !s.kb.native, text: s.rtext, onNat: (e) => this.onNative(e), back: () => this.kbNative(false), emoOn: String(s.emo), emo: s.emo, togEmo: () => this.setState({ emo: !s.emo, kb: Object.assign({}, s.kb, { on: s.emo && !s.kb.native }) }),
       emos: this.EMOS.map((e) => ({ e, add: () => this.kbIns(e) })) };
     out.kb = kb;
@@ -2368,7 +2369,7 @@ class Component extends DCLogic {
       achs: ach.map((a, i) => ({ n: a.n, dd: a.d, cls: 'badge sm t-' + a.tier, on: String(cd.ach === i), go: () => this.cdSet({ ach: i }) })), noAch: !ach.length,
       ref: src ? Object.assign(this.face(src.by), { text: (src.text || '').slice(0, 40), rm: () => this.cdSet({ ref: null }) }) : { who: '', mark: '', color: 'transparent', ink: '#fff', text: '原動態已失效', rm: () => this.cdSet({ ref: null }) },
       rows: [row('music', '添加音樂', songN, 'M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'), row('place', '所在位置', placeN, 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'), row('mood', '此刻心情', moodO ? moodO[1] : '選擇心情', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2M9 9.5h.01M15 9.5h.01'), row('men', '提醒誰看', menN.length ? menN.join('、') : '未選擇', 'M16 8a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 21a8 8 0 0 1 16 0'), row('vis', '可見範圍', visN, 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'), row('style', '動態樣式', (this.STYLES.find((x) => x[0] === cd.style) || ['', ''])[1], 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'), row('sched', '定時發布', (this.SCHED.find((x) => x[0] === cd.sched) || ['', '立即發布'])[1], 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2')],
-      pubT: cd.sched === 'now' ? '發布' : '排程', pub: () => this.publish(), close: () => this.closeComp(), drafts: () => this.setState({ csub: 'drafts' }), draftN: (d.drafts || []).length, saveD: () => this.saveDraft(false), prev: () => this.setState({ csub: 'preview' }), schedN: (d.sched || []).length, hasSched: (d.sched || []).length > 0, kbOn };
+      pubT: cd.sched === 'now' ? '發布' : '排程', pub: () => { this.kbDone(); this.publish(); }, close: () => this.closeComp(), drafts: () => this.setState({ csub: 'drafts' }), draftN: (d.drafts || []).length, saveD: () => this.saveDraft(false), prev: () => this.setState({ csub: 'preview' }), schedN: (d.sched || []).length, hasSched: (d.sched || []).length > 0, kbOn };
     // pickers inside the composer
     cp.sub = { on: !!sub, music: sub === 'music', place: sub === 'place', mood: sub === 'mood', men: sub === 'men', vis: sub === 'vis', style: sub === 'style', sched: sub === 'sched', drafts: sub === 'drafts', leave: sub === 'leave', preview: sub === 'preview', gallery: sub === 'gallery', close: () => this.setState({ csub: '' }),
       songs: this.SONGS.map((x, i) => ({ n: x[0], a: x[1], on: String(cd.song === i), go: () => { this.cdSet({ song: cd.song === i ? -1 : i }); this.setState({ csub: '' }); } })),
