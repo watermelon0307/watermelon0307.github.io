@@ -1,0 +1,9 @@
+// 黑緞緞帶：黑色緞面的摺子，斜斜拉過一條玫瑰色緞帶，中間翻了一面
+float hgt(vec2 p){ vec2 q=rot(.62)*p; q.x+=.16*fbm(q*vec2(1.6,.9)+4.,3); float w=.10*sin(q.y*2.7+1.)+.06*sin(q.y*6.1); float a=sin((q.x+w)*17.),b=sin((q.x*1.4-w*1.3)*9.+1.7); return .020*sign(a)*pow(abs(a),1.6)+.026*b+.010*sin((q.x+w*1.7)*41.+q.y*3.)*S(-.2,.8,b)+.03*fbm(q*vec2(3.,1.2),3); }
+vec3 satin(vec2 p,vec2 g,vec3 lo,vec3 hi,float an){ vec3 n=normalize(vec3(-g*1.0,1.)); vec3 L=normalize(vec3(-.55,.72,.62)),H=normalize(L+vec3(0,0,1)); vec3 T=normalize(vec3(cos(an),sin(an),0)-n*dot(n,vec3(cos(an),sin(an),0))); float th=dot(T,H),as=pow(sqrt(max(0.,1.-th*th)),26.)*sat(dot(n,L)+.25); float df=sat(dot(n,L)); return lo*(.22+.95*df*df)+hi*(as*.78*sat(dot(n,H))+.18*pow(sat(dot(n,H)),60.)); }
+float band(vec2 p,float s,out float v,out float u){ vec2 q=rot(-.88)*p; float w=.055*sin(q.x*4.2+1.2+s)+.02*sin(q.x*9.+s); v=q.y-w-.02; u=q.x; return v; }
+vec3 scene(vec2 p,float A,float px){
+  bool wide=A>.4; float e=.0014; float z=wide?1.:1.18; vec2 q=p*z; float h=hgt(q); vec2 g=vec2(hgt(q+vec2(e,0))-h,hgt(q+vec2(0,e))-h)/e*1.35; vec3 lo=mix(hex(0x2B2533),hex(0x0A080E),N),hi=mix(hex(0x9A8AA2),hex(0x5E5068),N); vec3 col=satin(p,g,lo,hi*mix(.85,.62,N),.62+.5); col*=.62+.5*S(-.07,.05,h); col*=.98+.04*n2(rot(.62)*p*vec2(900.,60.));
+  // 緞帶
+  vec2 r=p-(wide?vec2(A*.42,-.12):vec2(A*.10,-.215)); float hw=wide?.062:.050,v,u; band(r,0.,v,u); float tw=1.-.24*sin(u*5.+.4); float ww=hw*tw; float d=abs(v)-ww; float sv,su; band(r+vec2(-.010,.020),0.,sv,su); col*=1.-.72*S(.035,-.02,abs(sv)-ww); vec3 rl=mix(hex(0xB4587E),hex(0x64203E),N),rh=mix(hex(0xFFD3E0),hex(0xE79AB6),N); float vv=v/ww; vec2 bg=rot(.88)*vec2(1.1*cos(u*5.+.4)+.35*cos(u*13.+vv),-.85*vv+.30*sin(vv*7.+u*6.)); vec3 rc=satin(p,bg,rl,rh*.8,-.88); rc*=1.-.30*S(.80,.97,abs(vv))*S(1.,.9,abs(vv)); rc+=rh*.22*ln(abs(vv)-.90,.012,.01); col=mix(col,rc,S(px,-px,d));
+  return film(col*mix(1.7,1.55,N)*(1.-.35*dot(p,p))); }

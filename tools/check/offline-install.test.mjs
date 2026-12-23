@@ -674,8 +674,11 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
   const names=rows.filter(r=>r[3]==='weather').map(r=>r[0]);
   assert.equal(names.length,4);
   assert.equal(names.at(-1),w3);
-  assert.equal(rows.length,27);
-  assert.ok(rows.reduce((sum,r)=>sum+r[1],0)<2097152);
+  const walls=rows.filter(r=>r[0].startsWith('os/art/themes/')),rest=rows.filter(r=>!walls.includes(r));
+  assert.equal(rest.length,27);
+  assert.ok(rest.reduce((sum,r)=>sum+r[1],0)<2097152);
+  assert.equal(walls.length,64);                    // 十六套 × 日夜 × 直橫：只沿用這台用過的
+  assert.ok(walls.every(r=>r[1]<=120*1024));
   for(const [i,path] of names.entries()){
     if(path===w3&&scenario==='entry missing'||i===1&&scenario==='dependency missing')continue;
     const data=bytesOf(path);

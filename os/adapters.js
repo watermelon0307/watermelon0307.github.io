@@ -804,7 +804,7 @@
       '.tile>.bdg{z-index:2}' +
       '.wos-nolabel .app>span:last-child{visibility:hidden!important}' +
       // 主畫面大時鐘的「粗襯線」（WarmthDidone＝Playfair Display Black，bridge.css）：比開場主題的細字規則更優先
-      'html.wos-ckdid.wos-ckdid .wos-fit .tm{font-family:\'WarmthDidone\',\'Playfair Display\',Georgia,\'Noto Serif TC\',serif!important;font-weight:900!important;letter-spacing:.01em!important;font-feature-settings:\'lnum\' 1}' +
+      'html.wos-ckdid.wos-ckdid .wos-fit .tm{font-family:\'WarmthDidone\',\'Playfair Display\',Georgia,\'Noto Serif TC\',serif!important;font-weight:900!important;font-size:72px!important;position:relative;top:5px;letter-spacing:.01em!important;font-feature-settings:\'lnum\' 1}' +
       // 膽大黨套裝：App 名稱是白字粗黑邊（漫畫字），大時鐘粗斜體＋青／洋紅色差錯位
       'html.wos-ddd .wos-fit .app>span:last-child{color:#FFFFFF!important;font-weight:900!important;letter-spacing:.02em;text-shadow:1.6px 1.6px 0 #0B0B14,-1.2px -1.2px 0 #0B0B14,1.2px -1.2px 0 #0B0B14,-1.2px 1.2px 0 #0B0B14,0 1.6px 0 #0B0B14!important}' +
       'html.wos-ddd:not(.wos-ckdid) .wos-fit .tm{font-weight:900!important;font-style:italic;letter-spacing:-2px!important;color:#FFFFFF!important;-webkit-text-stroke:2.5px #0B0B14;paint-order:stroke fill;text-shadow:-4px -2px 0 #2CE6FF,4px 3px 0 #FF2E9A,7px 8px 0 #0B0B14!important}';
@@ -2513,7 +2513,7 @@
   W.adapt('Main', function (inst) {
     var t0 = Date.now(), style = null;
     var oTheme = inst.lookTheme, oShape = inst.shapeOf, oWall = inst.wallVals, oSet = inst.lookSet;
-    function cur() { var k = readSkin(); return k && k.chat && k.chat.active ? k.chat : null; }
+    function cur() { var k = readSkin(), c = k && k.chat && k.chat.active ? k.chat : null; if (c && window.YWThemeWall && window.YWThemeWall.id(c.wall)) c.wall = window.YWThemeWall.turn(c.wall); return c; }   // 主題桌布：直橫換成對的那張
     // 只給某一位的背景（介面工作室的「專屬設定」）；使用者在聊天室替這位選過的（own）優先。氣泡在 chat-look.js
     function ownWall(who) { var w = ((inst.state && inst.state.look || {}).wall || {})[who]; return !!(w && w.own); }
     function wallSkin(who) { var k = readSkin(), w = k && k.who && k.who[who]; return w && w.hasWall && w.wall && !ownWall(who) ? w : null; }

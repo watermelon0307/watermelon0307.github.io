@@ -1,0 +1,10 @@
+// 草莓信箋：格紋桌巾上一張花邊信紙，角落印一枝兩色的草莓（berrynote.js 畫）。夜裡是酒紅桌巾、燭光
+float lace(vec2 q,vec2 b,out float dd){ float d=box(q,b,.03); vec2 e=abs(q)-b; bool sx=e.x>e.y; float u=sx?q.y:q.x; float st=.040,L=(sx?b.y:b.x)*2.; st=L/floor(L/st); float f=(fract(u/st+.5)-.5)*st; vec2 g=vec2(f,(sx?e.x:e.y)); float sc=length(g-vec2(0,.004))-st*.52; dd=min(d,max(sc,-1.)); float h=1.; h*=S(.0040,.0052,length(g-vec2(0,.012))); for(int i=-2;i<=2;i++){ float a=float(i)*.62; h*=S(.0017,.0026,length(g-vec2(0,.004)-vec2(sin(a),cos(a))*.0155)); } return h; }
+vec3 scene(vec2 p,float A,float px){
+  bool wide=A>.4; vec2 q=rot(.30)*p; float gs=wide?.105:.084; vec2 g=q/gs; float sx=S(.0,.01,.25-abs(fract(g.x)-.5)),sy=S(.0,.01,.25-abs(fract(g.y)-.5)); float tw=.5+.5*sin((q.x+q.y)*1300.);
+  vec3 w=mix(hex(0xFFF6F6),hex(0x4A1A28),N),r=mix(hex(0xE86F86),hex(0x9E2440),N); float k=mix(sx,sy,.5); vec3 col=mix(w,r,k*mix(.86,.92,N)*(k<.75?.62+.06*tw:1.)); col*=.95+.08*fbm(p*vec2(150.,150.),2); float fo=fbm(rot(.6)*p*vec2(1.3,4.),4); col*=.80+.42*fo;
+  vec2 b=wide?vec2(A*.70,.405):vec2(A*.85,.415),c0=wide?vec2(-.03,.0):vec2(-.008,.004); float a=wide?-.035:-.030; vec2 u=rot(a)*(p-c0); float dd; float h=lace(u,b,dd); float ds; lace(rot(a)*(p-c0-vec2(.006,-.014)),b,ds); col*=1.-.50*S(.030,-.014,ds); float d2; lace(rot(a)*(p-c0-vec2(.002,-.004)),b,d2);
+  float lm=S(px,-px,dd)*h; col=mix(col,mix(hex(0xFFFFFF),hex(0xA06468),N)*(.93+.05*sin(u.x*900.)*sin(u.y*900.)),lm*.97);
+  vec2 bi=b-.012; float di=box(u,bi,.02); col*=1.-.10*S(.006,0.,di)*(1.-S(px,-px,di)); vec3 pg=mix(hex(0xFFF4F1),hex(0x7D3C46),N); pg*=.965+.05*fbm(u*vec2(70.,60.),4); pg=mix(pg,mix(hex(0xF0B4BE),hex(0xB06A72),N),(ln(di+.020,.0012,px)+ln(di+.026,.0004,px))*.9);
+  float ly=u.y/.0435,lx=S(0.,.02,bi.x-.052-abs(u.x)); pg=mix(pg,mix(hex(0xF1BFC6),hex(0x9C5A62),N),S(.5-px/.0435*.7,.5,abs(fract(ly)-.5))*.62*lx*step(abs(u.y),bi.y-.055)); col=mix(col,pg,S(px,-px,di));
+  vec2 lp=p-vec2(-A*.4,.34); float l=exp(-dot(lp,lp)*mix(.6,3.0,N)); col*=mix(vec3(.84)+vec3(.20,.18,.17)*l,vec3(.34,.27,.30)+hex(0xFFD09A)*1.15*l,N); return fin(col); }

@@ -192,7 +192,14 @@
       loadProfiles();
       document.addEventListener('wos:retry-profile', loadProfiles);
     }
+    // 聊天用「餘溫」排版、底又是介面工作室的主題：整個聊天跟著主題的深淺（不然夜的主題配淺色系統，分類和輸入列的字會讀不到）
     function key() {
+      var k = base(), d = null;
+      if (PAGE !== 'Main') return k;
+      try { var ls = localStorage.getItem('warmth.chat.look.style'), s = !ls || ls === 'warmth' ? JSON.parse(localStorage.getItem('warmth.os.skin') || 'null') : null; if (s && s.v === 1 && s.chat && s.chat.active) d = !!s.chat.dark; } catch (e) { d = null; }
+      return d === null || d === (/^(night|deep|graphite)$/.test(k) || PROFILE_MODES[k] === 'dark') ? k : d ? 'night' : 'mist';
+    }
+    function base() {
       var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
       if (k === 'auto') return mq && mq.matches ? 'night' : 'mist';
       return k === 'night' || k === 'deep' || k === 'graphite' || Object.prototype.hasOwnProperty.call(PROFILE_MODES, k) || /^(violet|sakura|amber|mint|ocean|aero|lagoon)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）、graphite＝灰（黑白灰階）：一樣加 wk-night，kit.css 再把變數換成各自那組
@@ -236,7 +243,7 @@
     var toned = false;
     apply(); surface(); toned = true;
     window.addEventListener('online', function () { if (PAGE === 'Studio' || PROFILE_MODES[key()]) loadProfiles(); });
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null) apply(); if (e.key === 'warmth.ui.surface' || e.key === 'yw_fx' || e.key === 'warmth.lowpower' || e.key === null) surface(); });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null || (PAGE === 'Main' && (e.key === 'warmth.os.skin' || e.key === 'warmth.chat.look.style'))) apply(); if (e.key === 'warmth.ui.surface' || e.key === 'yw_fx' || e.key === 'warmth.lowpower' || e.key === null) surface(); });
     try { if (mqT) mqT.addEventListener('change', surface); } catch (e) { /* 舊瀏覽器 */ }
     try { if (mq) mq.addEventListener('change', apply); } catch (e) { /* 舊瀏覽器 */ }
   })();
@@ -576,6 +583,27 @@
     setVar(st, '--wos-dw', g.dw.toFixed(2) + 'px');
     document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1);
   }
+  // 平板兩旁露出來的底：跟畫面同一個顏色。開場主題的材質、換配色是後來才到的，到了要再量一次，不然兩邊會停在舊的顏色
+  var sideWas = '';
+  function sideBg(again) {
+    if (!root) return;
+    try {
+      var H = document.documentElement, bg = getComputedStyle(root).backgroundColor, m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(bg);
+      var none = !bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent';
+      if (none && !H.hasAttribute('data-dmat')) { if (again && sideWas && H.style.getPropertyValue('--wos-bg').trim() === sideWas) { H.style.removeProperty('--wos-bg'); sideWas = ''; } return; }
+      // 材質的底是由上到下的漸層：兩旁用同一條，中間那欄就沒有邊
+      if ((m || none) && H.hasAttribute('data-dmat')) {
+        var cs = getComputedStyle(H), b1 = cs.getPropertyValue('--wk-bg1').trim(), b0 = cs.getPropertyValue('--wk-bg0').trim();
+        var hex = none ? b1.toLowerCase() : '#' + [m[1], m[2], m[3]].map(function (n) { return ('0' + (+n).toString(16)).slice(-2); }).join('');
+        if (b0 && b1 && hex === b1.toLowerCase()) bg = 'linear-gradient(180deg, ' + b1 + ', ' + b0 + ')';
+      }
+      if (/^rgba\(0, 0, 0, 0\)$|^transparent$|^$/.test(bg)) return;
+      // 頁面自己指定過兩旁的顏色（月汐、時空書信…）就照它的，只換自己量過的那一個
+      var now = H.style.getPropertyValue('--wos-bg').trim();
+      if (again && now !== sideWas) return;
+      H.style.setProperty('--wos-bg', bg); sideWas = H.style.getPropertyValue('--wos-bg').trim();
+    } catch (e) {}
+  }
   function findRoot() {
     if (root && root.isConnected) return root;
     // Explicit DC roots can be fitted before measuring. Keep the original
@@ -603,10 +631,7 @@
     if (!root) { var own = document.querySelector('body > div[data-wos-root]'); if (own) root = own; }
     if (root) {
       root.classList.add('wos-fit');
-      try {
-        var bg = getComputedStyle(root).backgroundColor;
-        if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') document.documentElement.style.setProperty('--wos-bg', bg);
-      } catch (e) {}
+      sideBg();
       fit();
       document.dispatchEvent(new CustomEvent('wos:mounted', { detail: { root: root } }));
       // 轉接器（例如聊天的微信風格、開場動畫）先跑完、蓋好自己的畫面，才告訴外殼可以顯示，舊畫面就不會閃一下。
@@ -819,9 +844,37 @@
     if (H.getAttribute('data-dream') !== th) H.setAttribute('data-dream', th);
     Object.keys(C).forEach(function (k) { setVar(H.style, '--d-' + k, C[k]); });
   }
-  dreamSkin();
-  window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); });
+  // 開場主題的材質（os/skin/dream-<主題>.css，一次只載一個）：系統配色是霧或夜、沒有套用介面工作室的整套主題時才用；自己挑過顏色的人照他挑的
+  function dreamMat() {
+    var H = document.documentElement, tone = H.getAttribute('data-wos-tone'), tpl = '';
+    try { tpl = (JSON.parse(localStorage.getItem('warmth.tokens') || 'null') || {}).tpl || ''; } catch (e) { tpl = ''; }
+    var th = dreamOn() && (tone === 'mist' || tone === 'night') && (!tpl || tpl === 'warmth') && H.classList.contains('wk') ? dreamTheme() : '', link = document.getElementById('wos-dmat');
+    if (!th) { if (H.hasAttribute('data-dmat')) { H.removeAttribute('data-dmat'); if (link) link.remove(); sideBg(true); } else if (link) link.remove(); return; }
+    if (link && link.getAttribute('data-k') === th) return;
+    var n = document.createElement('link'); n.id = 'wos-dmat'; n.rel = 'stylesheet'; n.setAttribute('data-k', th);
+    n.href = new URL('skin/dream-' + th + '.css', script && script.src || location.href).href;
+    n.onload = function () { H.setAttribute('data-dmat', th); sideBg(true); };
+    if (link) link.remove();
+    (document.head || H).appendChild(n);
+  }
+  dreamSkin(); dreamMat();
+  document.addEventListener('DOMContentLoaded', dreamMat);
+  document.addEventListener('wos:night', function () { sideBg(true); });
+  try { new MutationObserver(dreamMat).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wos-tone'] }); } catch (e) { /* 舊瀏覽器：下次打開再換 */ }
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); if (/^warmth\.(intro\.settings|dream\.ui|tokens)$/.test(e.key || '')) dreamMat(); });
   var DREAM = { theme: dreamTheme, on: dreamOn, pal: function () { return DREAM_PAL[dreamTheme()]; } };
+
+  // ---------- 整套主題自己的桌布（os/art/themes/<代號>-<day|night>-<p|w>.webp）：存下來的是其中一張的網址，畫的時候照現在是白天還是夜裡、直的還是橫的換成對的那張 ----------
+  //            網址後面有 #on＝主題指定了深色，不跟日夜換。主畫面、聊天室、鎖屏（lock-screen.js 自己有一份）都走這裡
+  var TW = /art\/themes\/([a-z]+)-(day|night)-(?:p|w|pv)\.webp(#on)?/g, TW_DARK = /^(starglass|dream|ribbon|neon|ember|moon)$/;
+  window.YWThemeWall = {
+    id: function (bg) { var m = typeof bg === 'string' && bg.length < 600 ? /art\/themes\/([a-z]+)-(?:day|night)-/.exec(bg) : null; return m ? m[1] : ''; },
+    // night 沒給＝日夜照原本存的
+    turn: function (bg, night) { var w = innerWidth > innerHeight ? 'w' : 'p'; return String(bg).replace(TW, function (_, id, t, on) { return 'art/themes/' + id + '-' + (on || night === undefined ? t : night ? 'night' : 'day') + '-' + w + '.webp' + (on || ''); }); },
+    // 日夜的另一張先放著：換到夜裡時沒網路也有圖。只跟主畫面走一次，省流量模式不做
+    warm: function (bg) { var id = this.id(bg), c = navigator.connection || {}; if (!id || /#on/.test(bg) || c.saveData || this._w === id) return; this._w = id; var u = (/art\/themes\/[\w-]+\.webp/.exec(this.turn(bg, !/-night-/.test(bg))) || [])[0]; if (u) setTimeout(function () { new Image().src = u; }, 6000); },
+    light: function (bg) { var m = /art\/themes\/([a-z]+)-(day|night)-/.exec(String(bg)); return !!m && m[2] === 'day' && !TW_DARK.test(m[1]); }
+  };
 
   // ---------- 介面工作室「套用」的介面字體（聊天室、工作室、Icon 工坊與自帶主題的 ANIMA 自己處理） ----------
   var FONT_SKIP = { Main: 1, Studio: 1, StudioPro: 1, IconStudio: 1, Anima: 1 };

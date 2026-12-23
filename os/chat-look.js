@@ -12,7 +12,7 @@
   'use strict';
   var W = window.WOS, SKIN = 'warmth.os.skin';
   if (!W || !W.adapt || window.YWChatLook) return;
-  var CT_DARK = /\bct-(velvet|trial|film|metro)\b/, PHOTO = { curtain: 1, snow: 1, street: 1, grove: 1, chapel: 1, tide: 1 }, TAILS = { dot: 1, sharp: 1, corner: 1, beak: 1 };
+  var CT_DARK = /\bct-(velvet|trial|film|metro)\b/, CT_NIGHT = /\bct-(letter|campus|y2k)\b/, PHOTO = { curtain: 1, snow: 1, street: 1, grove: 1, chapel: 1, tide: 1 }, TAILS = { dot: 1, sharp: 1, corner: 1, beak: 1 };
   // 造型 → 種類：1＝有自己的輪廓（氣泡原本的底收起來）、0＝照氣泡原本的方框再加線條裝飾；後面是可以配的尾巴。跟 os/bubble-shapes.js 同一份（tools/look-test 會對）
   var SHAPE = { pill: '0 dot sharp', leaf: '0 dot sharp', pillow: '1 dot', bevel: '1 dot', frame: '0 dot', stamp: '1', torn: '1', sticky: '1', stitch: '0 dot sharp', coupon: '0', lace: '1', tag: '1', sketch: '0 dot', misprint: '1', double: '0 dot', comic: '1', pixel: '1', ticket: '1', film: '1', window: '0', cloud: '1', drop: '0', jelly: '0 dot sharp', ribbon: '0', star: '0', ears: '0' };
 
@@ -37,13 +37,16 @@
   // 現在這間聊天室的底是亮、暗還是照片
   function ground(v, form) {
     var H = document.documentElement, tone = v.wp && v.wp.on ? v.wp.tone : '';
-    if (/\bct-active\b/.test(form) && !/\bct-wall\b/.test(form)) return CT_DARK.test(form) ? 'd' : 'l';
+    if (/\bct-active\b/.test(form) && !/\bct-wall\b/.test(form)) return CT_DARK.test(form) || (CT_NIGHT.test(form) && document.documentElement.classList.contains('wk-night')) ? 'd' : 'l';
     if (tone === 'img' || H.getAttribute('data-ts')) return 'p';
     if (tone) return tone === 'dark' ? 'd' : 'l';
     if (PHOTO[(window.WCS && window.WCS.get()) || '']) return 'p';
     var l = lumOf(v.t && v.t.text);
     return l >= 0 ? (l > 0.55 ? 'd' : 'l') : H.classList.contains('wk-night') ? 'd' : 'l';
   }
+
+  // 介面工作室的主題氣泡日夜各一組（l、d）、沒有照片底那一組：聊天室的底是照片時，看現在是白天還是夜裡
+  function photoTone(s) { return s.d && !s.p ? Object.assign({}, s, { p: document.documentElement.classList.contains('wk-night') ? s.d : s.l }) : s; }
 
   /** 這位現在用哪一套：{ kind: 'q'|'s', from: 'one'|'studio'|'all', … }；null＝照原本的 */
   function resolve(L, who, form) {
@@ -52,7 +55,7 @@
     if (w && w.hasBub) return { kind: 's', s: { l: w }, from: 'studio' };
     if (fixed) return null;   // 角色固定主題有自己的氣泡，給大家的那一套讓給它
     r = recOf(L, 'all');
-    if (r && r.s) return { kind: 's', s: r.s, from: 'all' };
+    if (r && r.s) return { kind: 's', s: photoTone(r.s), from: 'all' };
     if (k && k.chat && k.chat.active && k.chat.own) return { kind: 's', s: { l: k.chat }, from: 'all' };
     if (L && qShape(L.shape)) return { kind: 'q', q: { shape: L.shape, mine: L.mine, theirs: L.theirs, pkM: L.pkM, pkT: L.pkT }, from: 'all' };   // 快速美化給大家的造型
     return null;

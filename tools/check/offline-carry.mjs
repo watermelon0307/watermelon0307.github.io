@@ -10,25 +10,30 @@ const worker=new URL('sw.js',root);
 const src=await readFile(worker,'utf8');
 const themes=['abyss','amethyst','christmas','gothic','valentine','vapor'];
 const graphics=['vendor/three/three.min.js','os/weather-bottle/wb-3d-glsl.js','os/weather-bottle/wb-3d-parts.js','os/weather-bottle/wb-3d.js'];
+const walls=['aether','apricot','aurora','berrynote','celadon','clearsky','dream','ember','milktea','mintdiary','moon','neon','pinkfog','ribbon','starglass','wisteria']
+  .flatMap(name=>['day-p','day-w','night-p','night-w'].map(kind=>'os/art/themes/'+name+'-'+kind+'.webp'));
 const paths=[
   'icons/apple-touch-icon.png','icons/icon-96.png',
   ...themes.flatMap(name=>['','-tab','-tab-l'].map(kind=>'os/dream-wall/'+name+kind+'.webp')),
   ...['christmas','gothic','valentine'].map(name=>'os/dream-wall/'+name+'-live.webp'),
+  // 十六套主題的桌布（日夜 × 直橫）：只有這台裝置用過的那幾張會沿用，不會替沒選過的主題下載
+  ...walls,
   ...graphics
 ];
 assert.equal(new Set(paths).size,paths.length);
 const lines=[];
-let total=0;
+let total=0,wallSize=0;
 for(const path of paths){
   const body=await readFile(new URL(path,root));
   assert.ok(body.length>0 && body.length<=1024*1024,path);
-  total+=body.length;
+  if(walls.includes(path)){ assert.ok(body.length<=120*1024,path+' over 120 KB'); wallSize+=body.length; } else total+=body.length;
   const digest=createHash('sha256').update(body).digest('hex');
   const fields=[path,body.length,digest];
   if(graphics.includes(path))fields.push('weather');
   lines.push('  '+JSON.stringify(fields));
 }
 assert.ok(total<2*1024*1024,'Optional carry-over exceeds 2 MiB');
+assert.ok(wallSize<16*300*1024,'Theme wallpapers exceed 300 KB per theme');
 const prefix='const PUBLIC_COPIES = [\n',suffix='\n]; // public copies';
 assert.equal(src.split(prefix).length,2);
 assert.equal(src.split(suffix).length,2);
@@ -149,6 +154,13 @@ for(const path of [...lookFiles]){
     lookFiles.add('os/chat-styles/'+name);
   }
 }
+// 角色固定主題（os/character-theme.js 用到才載）：樣式檔與它們引用的底圖，換版本時一起搬過去
+const persona='os/character-themes/',personas=['base','letter','velvet','trial','film','campus','y2k','metro'];
+for(const id of personas){
+  lookFiles.add(persona+id+'.css');
+  const css=await readFile(new URL(persona+id+'.css',root),'utf8');
+  for(const [,name] of css.matchAll(/url\(\s*["']?(img\/[a-z0-9-]+\.webp)["']?\s*\)/g))lookFiles.add(persona+name);
+}
 const looks=[];
 let lookSize=0;
 for(const path of [...lookFiles].sort()){
@@ -157,7 +169,7 @@ for(const path of [...lookFiles].sort()){
   lookSize+=body.length;
   looks.push('  '+JSON.stringify([path,body.length,createHash('sha256').update(body).digest('hex')]));
 }
-assert(lookSize<2*1024*1024,'Chat layout files exceed the local verification budget');
+assert(lookSize<4*1024*1024,'Chat layout files exceed the local verification budget');
 const lookStart='const CHAT_STYLE_COPIES = [\n',lookEnd=']; // chat style copies';
 assert.equal(developer.split(lookStart).length,2);
 assert.equal(developer.split(lookEnd).length,2);
@@ -166,5 +178,5 @@ console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
-console.log(paths.length+' optional assets, '+total+' bytes');
+console.log(paths.length+' optional assets, '+(total+wallSize)+' bytes');
 console.log(rows.length+' startup files, '+size+' bytes, '+version);

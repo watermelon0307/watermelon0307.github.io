@@ -58,6 +58,8 @@ html.wk .hroot.wdef:not(.lt) .fmini svg[stroke^="url(#g"] { stroke: var(--hw-sub
 html.wk .hroot .dl { letter-spacing: .12em !important; }
 /* 「強調色用到全部畫面」：主畫面的主色也換；桌布深淺和明暗對不上時照原本的，字才看得清楚 */
 html[data-wos-acc]:not(.wk-night) .hroot.lt, html[data-wos-acc].wk-night .hroot:not(.lt) { --hw-acc: var(--wk-acc); }
+/* 有自己主色的系統配色：Dock 選中、小組件的連結也用同一個主色（原本留著霧的藍） */
+html:is([data-wos-tone="amber"], [data-wos-tone="ocean"], [data-wos-tone="violet"], [data-wos-tone="deep"], [data-wos-tone="deardiary"], [data-wos-tone="animeglass"], [data-wos-tone="darkroom"]):not(.wk-night) .hroot.lt, html:is([data-wos-tone="amber"], [data-wos-tone="ocean"], [data-wos-tone="violet"], [data-wos-tone="deep"], [data-wos-tone="deardiary"], [data-wos-tone="animeglass"], [data-wos-tone="darkroom"]).wk-night .hroot:not(.lt) { --hw-acc: var(--wk-acc); }
 /* 日期下面那句問候（os/tone-text.js）：不佔高度，大時鐘和小組件的位置不變 */
 .hroot .hmood { box-sizing: border-box; max-width: 250px; height: 16px; margin: 1px 0 -17px; overflow: hidden; font-size: 12px; line-height: 16px; letter-spacing: .04em; white-space: nowrap; text-overflow: ellipsis; color: var(--hsub); text-shadow: var(--hsh); }
 
@@ -140,3 +142,46 @@ html.wk[data-fluid-lite] .hroot.wimg .wgt { --hw-ga:.8; --hw-blur:none; }
 /* A covered Home keeps its size and state. The shell releases the paint
    hold before a back gesture, even if that gesture is later cancelled. */
 html.wos-covered.wos-home-obscured .hroot { content-visibility: hidden; }
+
+/* ── 十六套主題桌布：主畫面的卡片、底部列、資料夾和字跟著那張桌布（白天 .lt、夜裡各一組），不再都是同一塊灰藍 ──
+   只換這一頁的顏色；桌布不是主題桌布時完全不作用。自己開了「強調色用到全部畫面」的人，主色照他選的。 */
+html.wk .hroot.hroot.wth { --hink: var(--hw-ink); --hsub: var(--hw-sub); --hglass: rgba(var(--hw-rgb), .56); --htile: rgba(var(--hw-rgb), .64); --hw-line: color-mix(in srgb, var(--tc) 20%, transparent); --hw-edge: inset 0 0 0 1px color-mix(in srgb, var(--tc) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, .1); --hsh: 0 0 2px rgba(var(--hw-rgb), .9), 0 1px 3px rgba(var(--hw-rgb), .9), 0 0 7px rgba(var(--hw-rgb), .75), 0 0 14px rgba(var(--hw-rgb), .6); }
+html.wk .hroot.hroot.wth.lt { --hw-edge: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 0 0 2px color-mix(in srgb, var(--tc) 9%, transparent); --hsh: 0 0 2px rgba(var(--hw-rgb), .95), 0 0 8px rgba(var(--hw-rgb), .85); }
+html.wk:not([data-wos-acc]) .hroot.hroot.wth { --hw-acc: var(--tc); }
+html.wk:not(.wk-lite):not([data-fluid-lite]) .hroot.hroot.wth.lt:not(.hwed) .wgt { --hw-ga: .7; }
+html.wk .hroot.hroot.wth.t-milktea.lt { --hw-rgb:255,251,243;--hw-ink:#4A3A33;--hw-sub:#6F5B51;--tc:#96573E }
+html.wk .hroot.hroot.wth.t-milktea:not(.lt) { --hw-rgb:46,35,29;--hw-ink:#F3E8DC;--hw-sub:#CBBAAA;--tc:#E3B38F }
+html.wk .hroot.hroot.wth.t-mintdiary.lt { --hw-rgb:250,255,251;--hw-ink:#22463A;--hw-sub:#4F695F;--tc:#2B775B }
+html.wk .hroot.hroot.wth.t-mintdiary:not(.lt) { --hw-rgb:18,44,34;--hw-ink:#E4F3EA;--hw-sub:#A9C7B8;--tc:#92D3B1 }
+html.wk .hroot.hroot.wth.t-berrynote.lt { --hw-rgb:255,250,249;--hw-ink:#5B2436;--hw-sub:#7E5160;--tc:#BE2A4E }
+html.wk .hroot.hroot.wth.t-berrynote:not(.lt) { --hw-rgb:64,22,28;--hw-ink:#FBE9E7;--hw-sub:#DDB6B7;--tc:#F7A9B4 }
+html.wk .hroot.hroot.wth.t-aurora.lt { --hw-rgb:249,247,255;--hw-ink:#33305A;--hw-sub:#5E5B83;--tc:#5B4DB4 }
+html.wk .hroot.hroot.wth.t-aurora:not(.lt) { --hw-rgb:32,29,60;--hw-ink:#ECEAFB;--hw-sub:#B9B5DA;--tc:#BCB1F6 }
+html.wk .hroot.hroot.wth.t-aether.lt { --hw-rgb:253,247,232;--hw-ink:#46361C;--hw-sub:#6D5A3C;--tc:#855F1D }
+html.wk .hroot.hroot.wth.t-aether:not(.lt) { --hw-rgb:11,40,29;--hw-ink:#F1E9D2;--hw-sub:#C1BFA1;--tc:#DFBC6D }
+html.wk .hroot.hroot.wth.t-clearsky.lt { --hw-rgb:255,255,255;--hw-ink:#1D3350;--hw-sub:#4E6279;--tc:#286BC5 }
+html.wk .hroot.hroot.wth.t-clearsky:not(.lt) { --hw-rgb:23,40,70;--hw-ink:#E6EFFB;--hw-sub:#ACBFD7;--tc:#9FC6F6 }
+html.wk .hroot.hroot.wth.t-pinkfog.lt { --hw-rgb:255,250,253;--hw-ink:#53304A;--hw-sub:#775871;--tc:#B03E7F }
+html.wk .hroot.hroot.wth.t-pinkfog:not(.lt) { --hw-rgb:46,36,64;--hw-ink:#F6EAF4;--hw-sub:#CAB7D0;--tc:#F2AED1 }
+html.wk .hroot.hroot.wth.t-celadon.lt { --hw-rgb:249,254,251;--hw-ink:#1F4238;--hw-sub:#4B675E;--tc:#226C5C }
+html.wk .hroot.hroot.wth.t-celadon:not(.lt) { --hw-rgb:14,42,36;--hw-ink:#E3F2EB;--hw-sub:#A9C6BB;--tc:#97D6C2 }
+html.wk .hroot.hroot.wth.t-wisteria.lt { --hw-rgb:254,252,255;--hw-ink:#3B2F60;--hw-sub:#625882;--tc:#6B4DBB }
+html.wk .hroot.hroot.wth.t-wisteria:not(.lt) { --hw-rgb:38,30,64;--hw-ink:#EFEAFB;--hw-sub:#BEB4D9;--tc:#C7B1F7 }
+html.wk .hroot.hroot.wth.t-apricot.lt { --hw-rgb:255,251,245;--hw-ink:#54301F;--hw-sub:#7A5847;--tc:#B04820 }
+html.wk .hroot.hroot.wth.t-apricot:not(.lt) { --hw-rgb:57,30,17;--hw-ink:#FBEADC;--hw-sub:#DDBCA6;--tc:#F6B286 }
+html.wk .hroot.hroot.wth.t-starglass { --hw-rgb:16,24,58;--hw-ink:#E6EEFF;--hw-sub:#ACB9DA;--tc:#8CC4FF }
+html.wk .hroot.hroot.wth.t-dream { --hw-rgb:34,32,76;--hw-ink:#EFEBFF;--hw-sub:#BDB8DF;--tc:#C6B9FB }
+html.wk .hroot.hroot.wth.t-moon { --hw-rgb:30,42,54;--hw-ink:#EAF0F6;--hw-sub:#B2C0CC;--tc:#D5DFF6 }
+html.wk .hroot.hroot.wth.t-ribbon { --hw-rgb:38,29,40;--hw-ink:#F8EAF1;--hw-sub:#CDB6C5;--tc:#EFABC7 }
+html.wk .hroot.hroot.wth.t-neon { --hw-rgb:23,23,60;--hw-ink:#E8EAFF;--hw-sub:#B2B6DD;--tc:#B0A3FF }
+html.wk .hroot.hroot.wth.t-ember { --hw-rgb:36,24,20;--hw-ink:#F8E9DF;--hw-sub:#D0B7A8;--tc:#F6AB6E }
+
+/* 主畫面兩旁：桌布鏡像接出去再柔掉（os/Home.dc.html 的 sideWall） */
+#hmside, #hmside > div { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+/* 柔掉的那層上下多拉一點：模糊的邊緣推到畫面外，兩側上下就沒有暗邊 */
+#hmside > div { inset: -48px; filter: blur(22px); transform: scaleY(1.13); }
+#hmside > .thin { filter: none; transform: none; }
+#hmside:has(> .thin)::after { display: none; }
+#hmside i { position: absolute; left: 48px; top: 48px; display: block; overflow: hidden; transform-origin: 0 0; }
+#hmside::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 14, 26, .1), rgba(10, 14, 26, 0) 24%, rgba(10, 14, 26, 0) 76%, rgba(10, 14, 26, .1)); }
+html.wos-covered.wos-home-obscured #hmside { display: none; }
