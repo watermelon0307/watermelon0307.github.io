@@ -76,7 +76,7 @@ const play='os/Play.html',sharedLive='os/shared/live.mjs';
 const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
   'os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
-const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
+const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/finder/group.mjs','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
 const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
@@ -106,7 +106,7 @@ const chatFiles=[
 const cityTable=['os/travel/places-cn.mjs','os/travel/geo.mjs','os/travel/places.mjs'];   // 自動定位認城市的表：用過才整組留著
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
-  'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-memory-outage':[],'picker-notes-outage':[],'notebook-outage':[],
+  'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-library-outage':[],'picker-memory-outage':[],'picker-notes-outage':[],'notebook-outage':[],
   designer:[designer],art:[art],skin:[skin],'all-art':[art,skin,designer],
   'art-outage':[art],'skin-outage':[skin],'css-outage':[designer],'editor-outage':[designer],
   music:[music],'music-outage':[music],'music-style-outage':[music],
@@ -136,7 +136,7 @@ const retained={
   play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
   museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],
   link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
-  'link-practice':[linkApp],'link-panel':[linkApp],'link-shared':[linkApp],
+  'link-questions':[linkApp],'link-practice':[linkApp],'link-panel':[linkApp],'link-shared':[linkApp],
   'link-plans':[linkApp],'link-plans-panel':[linkApp],'link-agenda':[linkApp],'link-agenda-panel':[linkApp],
   'link-correction':[linkApp],'link-correction-panel':[linkApp],
   'link-book':[linkApp],'link-topics':[linkApp],'link-profile':[linkApp],'link-finder':[linkApp],'link-finder-panel':[linkApp],
@@ -160,7 +160,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
-  'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-text-outage':'yw-cloud-text.mjs','picker-memory-outage':'yw-cloud-memory.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
+  'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-text-outage':'yw-cloud-text.mjs','picker-library-outage':'yw-cloud-library.mjs','picker-memory-outage':'yw-cloud-memory.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
   'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js?v=20261221looks','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261221role',
   'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
@@ -185,7 +185,7 @@ const outage={
   'play-outage':'os/play/game.mjs','live-outage':sharedLive,'air-live-outage':sharedLive,
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
   'link-script':'os/link.js','link-style':'os/link.css','link-page':linkApp,
-  'link-practice':'os/link-practice.mjs','link-panel':'os/link-practice-panel.mjs','link-shared':'os/shared/private-model.mjs',
+  'link-questions':'os/link-questions.mjs','link-practice':'os/link-practice.mjs','link-panel':'os/link-practice-panel.mjs','link-shared':'os/shared/private-model.mjs',
   'link-plans':'os/link-plans.mjs','link-plans-panel':'os/link-plans-panel.mjs',
   'link-agenda':'os/link-agenda.mjs','link-agenda-panel':'os/link-agenda-panel.mjs',
   'link-correction':'os/link-correction.mjs','link-correction-panel':'os/link-correction-panel.mjs',
@@ -412,7 +412,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     // The shared escaping helper is also a direct dependency of the cloud
     // selection dialog. No other optional view or renderer should warm.
     const pickerHelper='os/shared/markup.mjs';
-    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
+    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
       assert.ok(WARM_LIST.includes(scope+path)&&REOPEN.includes(scope+path),'cloud picker requires '+path);
     }
     const usedNotes=APP_REOPEN.find(b=>b[0]===notes);

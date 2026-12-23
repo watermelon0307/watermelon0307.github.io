@@ -15,7 +15,7 @@ const source=calendar(
     'RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5\r\nEXDATE;TZID=America/New_York:20270315T090000'),
   event('single','領書',':20270503T120000Z'),
   event('dates','書展',';VALUE=DATE:20270330','RRULE:FREQ=DAILY;COUNT=2'),
-  event('skip','未開放',';VALUE=DATE:20270312','RRULE:FREQ=MONTHLY'))
+  event('skip','未開放',';VALUE=DATE:20270312','RRULE:FREQ=MONTHLY;BYSETPOS=1'))
 const before='2027-03-01', last='2027-03-31'
 
 await withAngel(async page=>{
