@@ -34,8 +34,9 @@ console.log('外殼');
 const made = await p.evaluate(async () => { const r = await fetch('/api/characters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '零號', data: { persona: '安靜、可靠，喜歡在水邊發呆', occupation: '倉庫管理員', speech: { catchphrases: ['交給我。'] } } }) }); return { ok: r.ok, body: await r.json().catch(() => null) }; });
 const list = await p.evaluate(async () => { const r = await fetch('/api/characters'); const j = await r.json(); return (Array.isArray(j) ? j : j.characters || []).map((c) => c.name); });
 ok(made.ok && list.includes('零號'), '在 App 的角色庫建一位角色「零號」', { made: made.ok, list });
-const homeFr = frameOf('Home');
-ok(homeFr && await homeFr.evaluate(() => document.body.innerHTML.includes('小小田園')), '主畫面有「小小田園」的圖示');
+let icon = false;   // 主畫面什麼時候畫好跟機器快慢有關：等它，不猜秒數
+for (let i = 0; i < 80 && !icon; i++) { icon = !!await frameOf('Home')?.evaluate(() => document.body.innerHTML.includes('小小田園')).catch(() => false); if (!icon) await sleep(250); }
+ok(icon, '主畫面有「小小田園」的圖示');
 ok(await p.evaluate(() => WarmthOS.pageFile ? WarmthOS.pageFile('Farm') === 'Farm.html' : true), '外殼知道 Farm 是 os/Farm.html');
 await p.evaluate(() => WarmthOS.nav('Farm.html', {}));
 let fr = null; for (let i = 0; i < 100 && !fr; i++) { fr = frameOf('Farm.html'); if (!fr) await sleep(100); }
