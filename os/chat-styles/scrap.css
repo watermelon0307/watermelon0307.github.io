@@ -215,6 +215,10 @@ html[data-chat-kit="scrap"] .cr-room .cr-row > .cr-av{display:flex!important;wid
 html[data-chat-kit="scrap"] .cr-room .cr-mine > .cr-av{margin:4px 4px 0 3px}
 html[data-chat-kit="scrap"] .cr-room .cr-row > .cr-av > span:first-child{border-radius:9px!important}
 html.wos-meav-none[data-chat-kit="scrap"] .cr-room .cr-row > .cr-meav::after{right:-6px;bottom:-6px;width:15px;height:15px;border-radius:0;background:var(--k-b);color:var(--k-l);font:700 12px/13px var(--c-sans);box-shadow:inset 0 0 0 1.5px var(--k-l)}
+/* 還沒放照片、只有一個字的頭像：跟著印成黑白；放了照片的照原樣 */
+html[data-chat-kit="scrap"] .cr-room :is(.cr-av.sf,.cr-who-av > .sf):not([style*="url"]){background:var(--k-b2)!important;color:var(--k-l)!important}
+html[data-chat-kit="scrap"] .cr-room .cr-meav > span:first-child:not([style*="url"]){background:var(--k-l)!important;color:var(--k-b)!important}
+html[data-chat-kit="scrap"] .cr-room .cr-dot{background:var(--k-l)!important}
 html[data-chat-kit="scrap"] .cr-room .cr-row:not(.g-first) > .cr-av{visibility:hidden;height:1px!important;margin-top:0}
 /* 名字與時間：每組第一則上面一小條 */
 html[data-chat-kit="scrap"] .cr-room .cr-row.g-first > .cr-col > .cr-hd{display:flex;align-items:baseline;gap:7px;max-width:230px;padding:0 7px;border-radius:2px;background:var(--k-b);color:var(--cr-ink)}
@@ -242,8 +246,8 @@ html[data-chat-style="scrapdot"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-
 html[data-chat-style="scrapbow"] .cr-room .cr-list[data-shape="def"] .xp-bub[style*="--cr-their)"]{background:var(--k-in3)!important}
 html[data-chat-style="scrapbow"] .cr-room .cr-list[data-shape="def"] .xp-bub{box-shadow:var(--k-e),inset 0 -11px 13px -9px var(--k-glow)!important}
 html[data-chat-style="scrapbow"] .cr-room .cr-list[data-shape="def"] .cr-mine .xp-bub{box-shadow:var(--k-o),inset 0 -11px 13px -9px var(--k-glow2)!important}
-html[data-chat-style="scrapbow"]{--k-in3:#FFF;--k-glow:#CFCFCF;--k-glow2:#4C4C4C}
-html.wk-night[data-chat-style="scrapbow"]{--k-in3:#181818;--k-glow:#4A4A4A;--k-glow2:#C2C2C2}
+html[data-chat-style="scrapbow"]{--k-in3:#FFF;--k-glow:#DCDCDC;--k-glow2:#363636}
+html.wk-night[data-chat-style="scrapbow"]{--k-in3:#181818;--k-glow:#383838;--k-glow2:#D4D4D4}
 html[data-chat-style="scrapbow"] .cr-room .cr-list[data-shape="def"] .g-first .xp-bub::before{content:"";position:absolute;right:-3px;top:-5px;width:16px;height:16px;background:var(--k-mk) var(--k-star) 0/1100% 100%;pointer-events:none}
 html[data-chat-style="scrapbow"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-first .xp-bub::before{right:auto;left:-3px;background-position:var(--k-starm) 0}
 html[data-chat-style="scrapbow"] .cr-room .cr-list[data-shape="def"] .g-last .xp-bub::after{content:"";position:absolute;left:-7px;bottom:-7px;width:22px;height:22px;background:var(--k-mk) var(--k-arr) 0/1100% 100%;pointer-events:none}
@@ -323,7 +327,8 @@ html[data-chat-kit="scrap"] .cr-room :is(.xa-body,.xmf,.kc-card,.cr-pay,.cr-inv,
 html[data-chat-kit="scrap"] .cr-room .cr-typing .cr-tybub{height:42px!important;padding:0 17px!important}
 html[data-chat-kit="scrap"] .cr-room .cr-tybub > span{width:7px!important;height:7px!important;border-radius:1px!important;background:var(--k-l)!important}
 html[data-chat-style="scrapbow"] .cr-room .cr-tybub > span{border-radius:50%!important}
-html[data-chat-style="scrapbow"] .cr-room .cr-typing .cr-tybub{background:var(--k-in3)!important}
+html[data-chat-kit="scrap"] .cr-room .cr-typing .cr-tybub::after{content:none}
+html[data-chat-style="scrapbow"] .cr-room .cr-typing .cr-tybub[style*="--cr-their)"]{background:var(--k-in3)!important}
 
 /* ===== 四、輸入列：黑底白點，細白框 ===== */
 html[data-chat-kit="scrap"] .cr-room .cr-foot{padding:14px 0 18px!important;background:var(--k-rail),var(--k-pin) 0 12px/26px 26px,var(--k-b);box-shadow:none}
