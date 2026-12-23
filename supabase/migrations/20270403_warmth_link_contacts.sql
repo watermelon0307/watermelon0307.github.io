@@ -251,7 +251,8 @@ alter table public.warmth_link_friends
   add column if not exists memo text not null default '',
   add column if not exists source jsonb not null default '{}'::jsonb,
   add column if not exists see_me boolean not null default false,
-  add column if not exists see_them boolean not null default true;
+  add column if not exists see_them boolean not null default true,
+  add column if not exists data_on boolean not null default true;   -- 允許查看資料：關掉的好友只看得到公開的個人空間、名片、坑單，也看不到狀態
 
 create table if not exists public.warmth_link_folders (
   id uuid primary key default gen_random_uuid(),
@@ -499,6 +500,12 @@ language sql stable security definer set search_path = '' as $$
   select mood from public.warmth_link_profiles where id = p and mood is not null
     and (mood ->> 'until' is null or (mood ->> 'until')::timestamptz > now())
     and (p = me or (public.warmth_link__is_friend(me, p) and public.warmth_link__can(p, 'mood')))
+$$;
+
+-- p_owner 讓不讓 p_me 看「好友看得到的」資料：是好友，而且沒有關掉「允許查看資料」。看動態另外由 see_me 決定
+create or replace function public.warmth_link__lets(p_owner uuid, p_me uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select from public.warmth_link_friends where user_id = p_owner and friend_id = p_me and data_on)
 $$;
 
 -- 名片的摘要：找到人之後先看到的那一小塊
@@ -1095,11 +1102,11 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'handle', p.handle, 'sign', p.sign,
       'face', p.face, 'avatar', case when k ->> p.id::text = p.face then null else p.avatar end,
       'remark', f.remark, 'memo', f.memo, 'folder', f.folder, 'starred', f.starred, 'hidden', f.hidden, 'special', f.special, 'ring', f.ring,
-      'since', f.created_at, 'source', f.source, 'card', public.warmth_link__can(p.id, 'card'), 'see_me', f.see_me, 'see_them', f.see_them, 'messages', f.messages_on, 'invites', f.invites_on,
+      'since', f.created_at, 'source', f.source, 'card', public.warmth_link__can(p.id, 'card'), 'see_me', f.see_me, 'see_them', f.see_them, 'data', f.data_on, 'messages', f.messages_on, 'invites', f.invites_on,
       'tags', (select coalesce(jsonb_agg(t.tag), '[]'::jsonb) from public.warmth_link_tag_members t where t.pid = me and t.friend = p.id),
       'nick', coalesce((select x.nick from public.warmth_link_pairs x where x.a = least(me, p.id) and x.b = greatest(me, p.id)), ''),
       'mood', public.warmth_link__mood(me, p.id),
-      'online', case when p.presence <> 'hidden' and p.active_at > now() - interval '65 seconds' and not public.warmth_link__minor(p.id) then p.presence end,
+      'online', case when p.presence <> 'hidden' and p.active_at > now() - interval '65 seconds' and not public.warmth_link__minor(p.id) and (p.privacy ->> 'presence_to' = 'all' or public.warmth_link__lets(p.id, me)) then p.presence end,
       'room', (select r.id from public.warmth_link_rooms r where r.kind = 'direct' and r.a_id = least(me, p.id) and r.b_id = greatest(me, p.id)))
       order by f.created_at), '[]'::jsonb) into fs
     from public.warmth_link_friends f join public.warmth_link_profiles p on p.id = f.friend_id
@@ -1129,10 +1136,11 @@ begin
     folder = case when p ? 'folder' then v else folder end,
     starred = coalesce((p ->> 'starred')::boolean, starred), hidden = coalesce((p ->> 'hidden')::boolean, hidden),
     special = coalesce((p ->> 'special')::boolean, special), ring = case when p ? 'ring' then public.warmth_link__line(p ->> 'ring', 24) else ring end,
-    see_me = coalesce((p ->> 'see_me')::boolean, see_me), see_them = coalesce((p ->> 'see_them')::boolean, see_them),
+    see_me = coalesce((p ->> 'see_me')::boolean, see_me), see_them = coalesce((p ->> 'see_them')::boolean, see_them), data_on = coalesce((p ->> 'data')::boolean, data_on),
     messages_on = coalesce((p ->> 'messages')::boolean, messages_on), invites_on = coalesce((p ->> 'invites')::boolean, invites_on)
    where user_id = me and friend_id = p_friend;
   if not found then raise exception 'LINK_NOT_FRIEND: 你們不是好友'; end if;
+  if p ? 'data' then perform public.warmth_link__wake(array[p_friend], 'list'); end if;   -- 對方的通訊錄馬上換成看得到的那一份
   if jsonb_typeof(p -> 'tags') = 'array' then
     if jsonb_array_length(p -> 'tags') > 20 then raise exception 'LINK_LIMIT: 一位好友最多 20 個標籤'; end if;
     delete from public.warmth_link_tag_members where pid = me and friend = p_friend and tag::text not in (select jsonb_array_elements_text(p -> 'tags'));
@@ -1369,7 +1377,7 @@ begin
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link__handle', 'warmth_link__uid_new', 'warmth_link__ids', 'warmth_link__is_quiet', 'warmth_link__can', 'warmth_link_privacy', 'warmth_link__self',
     'warmth_link_hello', 'warmth_link_profile_set', 'warmth_link_handle_set', 'warmth_link_mood', 'warmth_link__pair_end', 'warmth_link__pair_lock', 'warmth_link__cut', 'warmth_link_block', 'warmth_link_unblock', 'warmth_link_unfriend', 'warmth_link_direct', 'warmth_link__state',
-    'warmth_link__mutuals', 'warmth_link__mutual', 'warmth_link__mood', 'warmth_link__brief', 'warmth_link__look', 'warmth_link__phone',
+    'warmth_link__mutuals', 'warmth_link__mutual', 'warmth_link__mood', 'warmth_link__lets', 'warmth_link__brief', 'warmth_link__look', 'warmth_link__phone',
     'warmth_link_lookup', 'warmth_link_search', 'warmth_link_phones', 'warmth_link__met', 'warmth_link_mutuals', 'warmth_link__answer',
     'warmth_link_ask', 'warmth_link__veil', 'warmth_link__first', 'warmth_link__knock', 'warmth_link_request_seen', 'warmth_link__expire', 'warmth_link__befriend', 'warmth_link__mine',
     'warmth_link_apply', 'warmth_link_requests', 'warmth_link_respond', 'warmth_link_request_note', 'warmth_link_request_report',

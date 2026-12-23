@@ -81,7 +81,7 @@ declare m jsonb;
 begin
   select x.mood into m from public.warmth_link_profiles x where x.id = p and x.mood is not null;
   if m is null or (m ->> 'until')::timestamptz <= now() then return null; end if;
-  return case when p = me or (public.warmth_link__is_friend(me, p) and public.warmth_link__can(p, 'mood') and public.warmth_link__mood_to(p, me)) then m end;
+  return case when p = me or (public.warmth_link__lets(p, me) and public.warmth_link__can(p, 'mood') and public.warmth_link__mood_to(p, me)) then m end;
 end $$;
 
 -- p 現在在不在線上，p_me 有沒有權看：online、busy，看不到就是 null
@@ -89,8 +89,30 @@ create or replace function public.warmth_link__online(p_me uuid, p uuid) returns
 language sql stable security definer set search_path = '' as $$
   select presence from public.warmth_link_profiles where id = p and presence <> 'hidden' and active_at > now() - interval '65 seconds'
     and not public.warmth_link__minor(p) and not public.warmth_link__is_blocked(p_me, p)
-    and (p = p_me or public.warmth_link__is_friend(p_me, p) or (privacy ->> 'presence_to' = 'all' and public.warmth_link__met(p_me, p)))
+    and (p = p_me or public.warmth_link__lets(p, p_me) or (privacy ->> 'presence_to' = 'all' and public.warmth_link__met(p_me, p)))
 $$;
+
+-- 聊天室上面的「在線」：換掉 0109 的同名函式，最後那段改問上面這一支（同一套規則，不讓看資料的好友這裡也看不到）
+create or replace function public.warmth_link_status(p_room uuid default null, p_action text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me(); who text; busy boolean; state text;
+begin
+  update public.warmth_link_profiles set active_at = now() where id = me and presence <> 'hidden' and (active_at is null or active_at < now() - interval '20 seconds');
+  if p_room is null then return '{}'::jsonb; end if;
+  perform public.warmth_link__member(p_room, me);
+  if p_action in ('typing', 'recording', 'stop') then
+    update public.warmth_link_members set typing_at = case when p_action <> 'stop' then now() end, recording = p_action = 'recording'
+     where room_id = p_room and user_id = me and (typing_at is null or typing_at < now() - interval '2 seconds' or p_action = 'stop')
+       and exists (select from public.warmth_link_profiles where id = me and presence <> 'hidden') and not public.warmth_link__minor(me);
+  end if;
+  select p.nickname, m.recording into who, busy from public.warmth_link_members m join public.warmth_link_profiles p on p.id = m.user_id
+   where m.room_id = p_room and p.id <> me and m.typing_at > now() - interval '6 seconds' and p.presence <> 'hidden' and not public.warmth_link__is_blocked(me, p.id) and not public.warmth_link__minor(p.id)
+     and (exists (select from public.warmth_link_rooms where id = p_room and kind = 'group') or exists (select from public.warmth_link_friends where user_id = me and friend_id = p.id and messages_on))
+   order by m.typing_at desc limit 1;
+  select public.warmth_link__online(me, m.user_id) into state from public.warmth_link_members m
+   where m.room_id = p_room and m.user_id <> me and public.warmth_link__is_friend(me, m.user_id) and public.warmth_link__online(me, m.user_id) is not null limit 1;
+  return jsonb_build_object('who', who, 'recording', busy, 'presence', state);
+end $$;
 
 -- 名片上的小狀態：還不是好友的人也可以問，答案照對方的設定
 create or replace function public.warmth_link_peek(p_user uuid) returns jsonb
@@ -494,7 +516,7 @@ declare f record;
 begin
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__pair_nick_at', 'warmth_link__folder_deep', 'warmth_link__mood_to', 'warmth_link__mood_tag_gone', 'warmth_link__mood', 'warmth_link__online', 'warmth_link_peek',
+    'warmth_link__pair_nick_at', 'warmth_link__folder_deep', 'warmth_link__mood_to', 'warmth_link__mood_tag_gone', 'warmth_link__mood', 'warmth_link__online', 'warmth_link_status', 'warmth_link_peek',
     'warmth_link_privacy_more', 'warmth_link__adds_guard', 'warmth_link__on_day', 'warmth_link__did', 'warmth_link__like_key', 'warmth_link__likes',
     'warmth_link__both_like', 'warmth_link_bond', 'warmth_link__pair_of', 'warmth_link__card_bond', 'warmth_link__card_nick', 'warmth_link__card_day',
     'warmth_link__days_due', 'warmth_link__block_any', 'warmth_link_report_send', 'warmth_link_report_lines', 'warmth_link_ring_files',
