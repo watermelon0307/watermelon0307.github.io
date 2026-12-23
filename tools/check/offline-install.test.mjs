@@ -105,6 +105,7 @@ const chatFiles=[
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
+  'picker-boards-outage':[],'picker-board-view-outage':[],'picker-widget-labels-outage':[],
   'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-library-outage':[],'picker-memory-outage':[],'picker-notes-outage':[],'notebook-outage':[],
   designer:[designer],art:[art],skin:[skin],'all-art':[art,skin,designer],
   'art-outage':[art],'skin-outage':[skin],'css-outage':[designer],'editor-outage':[designer],
@@ -159,6 +160,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'picker-boards-outage':'yw-cloud-boards.mjs','picker-board-view-outage':'yw-cloud-board-view.mjs','picker-widget-labels-outage':'os/shared/widget-labels.mjs',
   'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-text-outage':'yw-cloud-text.mjs','picker-library-outage':'yw-cloud-library.mjs','picker-memory-outage':'yw-cloud-memory.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
   'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js?v=20261221looks','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261221role',
@@ -411,7 +413,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     // The shared escaping helper is also a direct dependency of the cloud
     // selection dialog. No other optional view or renderer should warm.
     const pickerHelper='os/shared/markup.mjs';
-    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
+    for(const path of [pickerHelper,'yw-cloud-boards.mjs','yw-cloud-board-view.mjs','os/shared/widget-labels.mjs','yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
       assert.ok(WARM_LIST.includes(scope+path)&&REOPEN.includes(scope+path),'cloud picker requires '+path);
     }
     const usedNotes=APP_REOPEN.find(b=>b[0]===notes);

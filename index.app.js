@@ -67212,6 +67212,14 @@ function ywMergeAccess() {
     if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
     return readOnly(await earlier(),remote=>compareMessages(host,remote,rev,eligible));
   }
+  async function fromBoards(head,uid) {
+    const {compareBoards}=await import('./yw-cloud-boards.mjs');
+    const ids=await head(true);
+    const host={db,current,owner:uid,core:globalThis.YWDeskWidgets,
+      desks:()=>globalThis.WarmthOS?.widgetContext(),
+      changed:()=>e.bus.publish({type:'refresh',scope:'widgets:change'})};
+    return readOnly(await head(false),remote=>compareBoards(host,remote,ids));
+  }
   async function fromLibrary(head,earlier,rev) {
     const {libraryScope,compareLibrary}=await import('./yw-cloud-library.mjs');
     if(!ywPM()?.secrets)throw Object.assign(new Error('update required'),{code:'SAVE_OLD'});
@@ -67233,8 +67241,13 @@ function ywMergeAccess() {
   }
   // Subscribe only while an older version is on screen. No document data
   // leaves the owner and a file put in Trash disappears before the next tap.
-  function watchHistory(changed,excerpts=false,memories=false,library=false) {
+  function watchHistory(changed,excerpts=false,memories=false,library=false,boards=false) {
     return e.bus.subscribe(event=>{
+      if(boards){
+        // Message streaming and unrelated refreshes must not reread the widget layouts.
+        if(event.type==='refresh'&&event.scope==='widgets:change')changed();
+        return;
+      }
       if(excerpts){
         if(library&&event.type==='flow_source'&&event.source==='world')return changed();
         if(memories&&event.type==='memory_change')return changed();
@@ -67242,7 +67255,7 @@ function ywMergeAccess() {
       }else if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
     });
   }
-  return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,fromLibrary,watchHistory};
+  return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,fromLibrary,fromBoards,watchHistory};
 }
 function uKA() {
   window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {

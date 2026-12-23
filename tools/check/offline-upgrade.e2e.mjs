@@ -214,6 +214,7 @@ async function boot(expected) {
   }
   if(offline && process.env.OFFLINE_PICKER==='1'){
     const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
+    if(expected===build)files.push('yw-cloud-boards.mjs','yw-cloud-board-view.mjs','os/shared/widget-labels.mjs');
     if(expected===build)files.push('yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs');
     const found=await page.evaluate(async({files,expected})=>{
       const cache=await caches.open('yw-shell-'+expected);
@@ -227,6 +228,8 @@ async function boot(expected) {
       if(files.some(f=>!hashes[f]))return hashes;
       const {openChoice}=await import('/yw-cloud-choice.mjs');
       const {compare}=await import('/yw-cloud-merge.mjs');
+      if(files.includes('yw-cloud-boards.mjs') && (typeof (await import('/yw-cloud-boards.mjs')).compareBoards!=='function'||
+        typeof (await import('/yw-cloud-board-view.mjs')).boardView?.create!=='function'||typeof window.YWDeskWidgets?.clean!=='function'))return {};
       if(files.includes('yw-cloud-library.mjs') && typeof (await import('/yw-cloud-library.mjs')).compareLibrary!=='function')return {};
       if(files.includes('yw-cloud-memory.mjs') && typeof (await import('/yw-cloud-memory.mjs')).compareMemories!=='function')return {};
       if(files.includes('yw-cloud-text.mjs') && typeof (await import('/yw-cloud-text.mjs')).compareMessages!=='function')return {};
@@ -1528,7 +1531,7 @@ try {
     pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、代答核對、更正和揪團檔案');
   }
   if(process.env.OFFLINE_PICKER==='1'){
-    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
+    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-boards.mjs','yw-cloud-board-view.mjs','os/shared/widget-labels.mjs',...(checkNotes?noteTools:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' 缺檔不可啟用半套更新');
       assert.equal((await shell(build)).files,0);
