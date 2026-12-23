@@ -48,7 +48,8 @@ function rules(css) {
 function parts(sel) { const o = []; let d = 0, q = '', s = ''; for (const c of sel) { if (q) { if (c === q) q = ''; } else if (c === '"' || c === "'") q = c; else if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; if (c === ',' && !d && !q) { o.push(s.trim()); s = ''; } else s += c; } o.push(s.trim()); return o.filter(Boolean); }
 const vars = (body) => new Set([...body.matchAll(/(?:^|[;{\s])(--c[r]?-[\w-]+)\s*:/g)].map((m) => m[1]));
 
-const art = rules(read('os/chat-styles-art.css')), SW = read('sw.js');
+/* 「完整的一組變數」以 mono 為準 */
+const art = rules(read('os/chat-styles/mono.css')), SW = read('sw.js');
 const want = (night) => { const r = art.find((x) => x.sel && x.sel.startsWith((night ? 'html.wk-night' : 'html') + '[data-chat-style="mono"]') && x.body.includes('--c-ink:')); return [...vars(r.body)]; };
 const used = new Set();
 for (const [kit, ids] of Object.entries(kits)) {
