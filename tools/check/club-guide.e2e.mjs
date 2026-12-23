@@ -19,6 +19,7 @@ const guides=[
   ['FREE_TIME','free-time','v1660'],
   ['SOUL_REVIEW','soul-review','v1658'],
   ['MEMORY_REVIEW','memory-review','v1657'],
+  ['ASK_TWO','ask-two','v1682'],
   ['SHARED_TIME','shared-time','v1681'],
   ['TRY_GROUP','try-group','v1680'],
   ['CALENDAR_CHECK','calendar-check','v1678'],
