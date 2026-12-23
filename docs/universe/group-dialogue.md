@@ -4,6 +4,16 @@
 
 只有自己和 AI 角色的群聊，請看[角色群的開場與關係](group-start.md)。兩種群聊各自管理成員、記憶和授權。
 
+## V1.6.86 剛開放代答就能點名
+
+[操作與本機測量](../warmth-v1.6.86-release.md)
+
+朋友開啟離線代答後，你可以立刻發問。核對只用你自己剛送出的提問編號。同時問兩位會共用一次查詢，撤回其中一題不會讓另一題取消。兩人的代答權限、發言回合和可能使用的額度仍分開計算。
+
+- `tools/link-test/direct-checks.sql.test.mjs` 使用隔離 PostgreSQL 驗證舊資料升級、重複套用、同名雙席、授權、封鎖和撤回。
+- `tools/link-test/guest-direct-lookup.test.mjs` 驗證慢回應、清除和切換身分。`tools/link-test/guest-checks.e2e.mjs` 需使用隔離的登入、資料庫、即時通知與代答服務。測量模式 `directBase` 用前版，`directCold` 用本版。
+- `tools/link-test/question-pair.e2e.mjs` 搭配本機模型驗證遺失回執後兩人各回一則，草稿、費用和對話範圍各自獨立。
+
 ## V1.6.83 單獨問角色喜好
 
 [本機實測與使用方法](../warmth-v1.6.83-release.md) · [兩位同名角色的實際回覆](../warmth-ask-two/answers.png)

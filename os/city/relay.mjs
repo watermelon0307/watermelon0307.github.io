@@ -42,7 +42,15 @@ export function projection(d,now,prev){
     const pos=point(p.cell),n=counts.get(p.cell),i=placed.get(p.cell)||0;
     placed.set(p.cell,i+1);
     if(n>1){
-      const same=p.cell===me.cell,angle=(i+.18)*Math.PI*2/(same?n-1:n),r=n>5?1.55:same?1.15:.67;
+      // A busy platform needs a second ring. Keep the player's centre
+      // free and use only the projected coordinates to group visitors.
+      const same=p.cell===me.cell,total=same?n-1:n,split=total>8,inner=split&&i<5;
+      const slots=split?(inner?5:total-5):total;
+      let r=same?1.15:.67;
+      if(split)r=inner?1.05:2.03;
+      else if(n>5)r=1.55;
+      else if(!same&&n===5)r=.82;
+      const angle=(i+.18+(split&&!inner ? .5 : 0))*Math.PI*2/slots;
       pos.x+=Math.cos(angle)*r;pos.z+=Math.sin(angle)*r;
     }
     return {...pos,face:p.face,gesture:says(p,now)?p.gesture:undefined,relay:sea?Date.parse(p.aid?.until)>now:!!hasTime(p,now)};
@@ -82,7 +90,7 @@ export function projection(d,now,prev){
 export function crew(d,now){
   const sea=d.harbor?.inside;
   const where=at=>sea?t(islandNear(at)?.name||areas[islandAt(at)].name):placeName(at);
-  return {title:'同行旅人',body:h`<div class="ct-row"><b>${d.players.length} / 8</b>
+  return {title:'同行旅人',body:h`<div class="ct-row"><b>${t('同區可見')} ${d.players.length} · ${t('全場上限')} ${d.capacity||8}</b>
     <small>${t('結束時間')} · ${format(d.until)}</small></div>
     ${d.meet||d.garden?h`<div class="ct-actions">
       ${d.meet?chip('stations','六站會合','','','seal'):''}
