@@ -11,7 +11,7 @@ const over = (f, sel, t) => f.locator('.lk-over ' + sel, t ? { hasText: t } : un
 
 // 1 沒開過頻道的小群：頂列沒有頻道切換，輸入框照舊
 let A = await link(a, room), B = await link(b, room);
-assert.equal(await A.locator('.gc-title').count(), 0); assert.equal(await A.locator('.gc-gate').count(), 0);
+assert.equal(await A.locator('.gc-open').count(), 0); assert.equal(await A.locator('.gc-gate').count(), 0);
 // 2 群主新增一個只有管理員看得到的頻道、一個大家都能用的
 const add = async (title, only) => {
   await A.locator('[data-a=info]').click(); await over(A, '.so-list, .gr-row', '').waitFor().catch(() => {}); await over(A, 'button', '頻道').click(); await over(A, '[aria-label=新增頻道], .so-empty button').click();
@@ -23,7 +23,7 @@ await add('日常'); await add('管理室', true);
 const ch = (await a.rpc('group_get', { p_room: room })).chans, talk = ch.find((x) => x.name === '日常').id, staff = ch.find((x) => x.name === '管理室').id;
 assert.deepEqual((await b.rpc('group_get', { p_room: room })).chans.map((x) => x.name), ['日常'], '一般成員看不到管理室');
 await assert.rejects(b.rpc('messages', { p_room: staff })); await say(a, staff, '只有管理員的話');
-await b.p.waitForFunction(() => true); await B.evaluate(() => WarmthLinkExt.refreshInfo()); await B.locator('.gc-title').click(); await B.waitForSelector('.gc-draw .gc-row'); assert.ok(!(await B.locator('.gc-draw').innerText()).includes('管理室'));
+await b.p.waitForFunction(() => true); await B.evaluate(() => WarmthLinkExt.refreshInfo()); await B.locator('.gc-open').click(); await B.waitForSelector('.gc-draw .gc-row'); assert.ok(!(await B.locator('.gc-draw').innerText()).includes('管理室'));
 await B.locator('.gc-draw .gc-row', { hasText: '日常' }).click(); await B.waitForFunction((id) => WarmthLinkExt.S.chat?.id === id && WarmthLinkExt.S.chat.info, talk); assert.match(await head(B), /日常/);
 // 3 公告：置頂的公告，成員頂端有一條，點開看過就收起來
 await a.rpc('notice_save', { p_room: room, p_id: crypto.randomUUID(), p_item: { title: '週六兩點集合', body: '車站東三門', top: true } });

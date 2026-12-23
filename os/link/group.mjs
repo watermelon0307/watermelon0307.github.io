@@ -55,7 +55,13 @@ export default function (X) {
     if (tt && (chans.length || i.parent)) {
       const here = chans.find((c) => c.id === C.id), wait = [i.main && { ...i.main }, ...chans].some((c) => c && c.id !== C.id && c.unread && !c.muted);
       const typing = C.presence && /輸入/.test(C.presence) ? C.presence : '';
-      tt.replaceChildren(h('button.gc-title', { 'aria-label': '頻道，目前在' + (here?.name || '大廳') + (wait ? '，其他頻道有新訊息' : ''), onclick: drawer }, h('h1', name(i.main?.name || i.name)), h('small', typing ? h('b', typing) : [icon(chanIcon(here || {})), h('b', name(here?.name || '大廳')), icon('chevron-down')], wait && h('i.new'))));
+      const label = '頻道，目前在' + (here?.name || '大廳') + (wait ? '，其他頻道有新訊息' : ''), title = name(i.main?.name || i.name);
+      const line = [typing ? h('b', typing) : [icon(chanIcon(here || {})), h('b', name(here?.name || '大廳')), icon('chevron-down')], wait && h('i.new')];
+      const who = tt.querySelector('.gk-who');
+      if (who) {   // 頂列跟著聊天主題：頭像、字的位置都不動，整塊變成按鈕，第二行換成頻道
+        const bt = h('button', { class: tt.className + ' gc-open', 'aria-label': label, onclick: drawer }); who.replaceChildren(h('span.cr-who-n', title), h('span.cr-who-s.gc-line', line));
+        bt.append(...tt.childNodes); tt.replaceWith(bt);
+      } else tt.replaceChildren(h('button.gc-title', { 'aria-label': label, onclick: drawer }, h('h1', title), h('small', line)));
     }
     const n = i.news; if (!n || n.seen || closed.has(n.id)) return null;
     return h('div.gc-news', h('button', { 'aria-label': '公告：' + n.title, onclick: () => { page(openNotices, { room: main(i), id: n.id }); } }, icon('megaphone'), h('b', name(n.title))),
