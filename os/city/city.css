@@ -114,6 +114,12 @@
 #city-sheet #city-feedback[data-bad=true]{color:#fff;background:#983f32}
 #city-sheet .ct-footer .ct-actions{padding:12px var(--pad);border-top:1px solid var(--line)}
 #city-sheet .ct-actions{gap:9px;flex-wrap:wrap}
+#city-sheet .ct-flowers,#city-sheet .ct-flowers>span{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px}
+#city-sheet .ct-flowers:empty{display:none}
+#city-sheet .ct-flowers>span{gap:4px;font-size:13px}
+#city-sheet .ct-flowers>small{width:100%}
+#city-sheet .ct-bloom{flex:none}
+#city-sheet .ct-note .ct-seeds .ct-chip{width:auto;flex:1 1 7.1em;min-height:46px;justify-content:center}
 #city-sheet .ct-actions>*{flex:1 1 auto}
 #coast .ct-chip,#city-sheet .ct-zones button{padding:10px 14px;display:inline-flex;
   align-items:center;justify-content:center;font-size:14px;gap:7px;font-weight:710;color:var(--active);
