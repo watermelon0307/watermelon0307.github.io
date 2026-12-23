@@ -1449,11 +1449,13 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - **真人訊息提醒**（人不在聊天室時的橫幅與鈴聲，加上好友申請與申請通過）由 `warmth-os.js` 最後一段等畫面閒下來才載入 `os/social/news.mjs`；全站只有外殼響一份。
 - **正式站的資料庫跟預設不一樣**（2026-12-23 看過）：文字規則是 ICU `en-US`，而且開著 `safeupdate`。沒有 WHERE 的 UPDATE／DELETE 會失敗；`\d` 連全形數字都算，`\y`、`\w` 會把貼在英文旁邊的中文當成同一個字。寫法與檢查在 docs/social/README.md 第 13 條，本機與 CI 的臨時資料庫已經改成同一套（`tools/relay-test/pg-locale.mjs`）。
 - **小程式有一筆內容壞到畫不出來時**，只收起那一筆，其他照常（`os/mini/store.mjs` 的 `heal`）。新的小程式把畫面寫在 `v.draw()` 裡就會有。
+- **沒有網路也看得到最近的聊天**：聊天列表和最近打開過的 30 個聊天室在這台裝置留一份（`os/social/last.mjs`，IndexedDB `warmth-social`），打開先畫這一份，連上之後一律換成伺服器的。`YowenID.status().lost` 是「連不上」，跟「登入失效」是兩件事：連不上時不要叫人重新登入，也不要說「還沒有聊天」。
+- **登出時預設全部刪掉**（`os/social/left.mjs`）：好友寫的內容、頭像、通知中心裡真人的那幾則，連小號的都刪；只留 `MINE` 名單裡自己寫到一半的。登出後頁面會馬上重新載入、換成訪客那一份儲存空間，所以刪除分兩次做，而且用原始名稱找。新增 `cache('…')` 沒有寫清楚登出後留不留，`tools/social-test/left.test.mjs` 就不會過。
 - **AI 讀真人聊天要每個人各自同意**，分聊天室、分用途；沒有例外，也不要為了方便加例外。
 - **次元小窩搬進朋友圈**、「允許查看動態」預設關、付費 AI 的定價（500 虹幣＝1 元人民幣，尚未核算成本），都是使用者決定的。
 - 使用者說過不要骰子；芝芝風格不要起司洞與切邊。
 
-**還沒驗證的**（本機測試碰不到）：真的 iPhone／Android（長按、錄音、相機、存圖、拖曳手感）、Safari、真的 AI 模型（辨識、整理、主持、自訂小程式）、推播送達、正式環境的 pg_cron、兩個不同網路之間的通話與直播。作品對照表 1911 部的年份與譯名、183 位角色的生日是憑知識整理的，沒有逐一對照外部資料。
+**還沒驗證的**（本機測試碰不到）：真的 iPhone／Android（長按、錄音、相機、存圖、拖曳手感）、Safari、真的 AI 模型（辨識、整理、主持、自訂小程式）、推播送達、正式環境的 pg_cron、兩個不同網路之間的通話與直播。作品對照表 1911 部的年份與譯名、小遊戲題庫是憑知識整理的，沒有逐一對照外部資料；183 位角色的生日都看過一遍，其中 49 位另外上網查過，都對得上（《殺戮的天使》艾迪沒查到）。
 
 ## 8. localStorage 一覽
 
@@ -1466,13 +1468,14 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 | 名稱 | 放什麼 | 會不會上雲端存檔 |
 |---|---|---|
 | `warmth.acct.social.*` | 別人的內容在這台的副本：好友名單、聊天室摘要、小程式、名片、裝扮、沒送出的訊息（`os/social/net.mjs` 的 `cache`）、朋友圈清過的時間（`moments-clr.`） | 不會；換帳號、登出就清 |
+| `warmth.acct.left` | 剛登出的是誰；重新載入後照著再刪一次，刪完就移除 | 不會 |
 | `warmth.link.badge` | 未讀、申請、聊天室數量，外殼用它決定要不要載入真人訊息提醒 | 會（只有數字） |
 | `warmth.link.bg.<帳號>`、`warmth.link.guest.<帳號>` | 每個好友的聊天背景、帶進聊天室的角色 | 會 |
 | `warmth.acct.closing` | 註銷倒數（橫幅用） | 不會 |
 | `warmth.acct.link.plans`、`warmth.acct.link.widget` | 揪團與主畫面小組件的副本 | 不會 |
 | `warmth.arcade.*`、`warmth.goods.cur`、`warmth.goods.view`、`warmth.group.open`、`warmth.cardfx`、`warmth.moments.card` | 小遊戲最佳成績、周邊的幣別與版面、收合的頻道、名片動態開關、朋友圈頂端名片收合 | 會 |
 | `yowen_invite`（local）、`warmth.link.then`（session） | 從連結進來要打開的畫面，登入後用掉 | 不會 |
-| IndexedDB `warmth-den`、`warmth-social`、`warmth-files`、`warmth-dav`、`warmth-travel` | 坑單、頭像與圖片、檔案庫快取（最多 200 MB）、WebDAV 帳密（只在這台）、旅行手帳的照片 | 不會；「清除全部資料」與登出的清單在 `os/account.js`、`os/adapters.js`，加了新的庫要兩邊一起加 |
+| IndexedDB `warmth-den`、`warmth-social`、`warmth-files`、`warmth-dav`、`warmth-travel` | 坑單、頭像與圖片和最近的聊天、檔案庫快取（最多 200 MB）、WebDAV 帳密（只在這台）、旅行手帳的照片 | 不會；「清除全部資料」與登出的清單在 `os/account.js`、`os/adapters.js`，加了新的庫要兩邊一起加 |
 
 ## 9. 提交紀錄（本輪，新→舊）
 
