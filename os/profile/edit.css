@@ -1,0 +1,35 @@
+/* 填名片：一題一頁、欄位面板、編輯頁 */
+.ak-steps { display: flex; gap: 6px; margin: 2px var(--pad) 44px; } .ak-steps > i { flex: 1; height: 3px; border-radius: 2px; background: var(--line2); transition: background-color .3s var(--ease); } .ak-steps > i.on { background: var(--acc-fill); }
+.ak-q { margin: 0 var(--pad) 26px !important; font: 700 28px/1.4 var(--serif); letter-spacing: .02em; }
+.ak-a { margin: 0 var(--pad); } .ask .so-in1 { min-height: 54px; font-size: 18px; }
+.cv-born { margin-top: 6px; animation: cv-born .5s var(--wk-spring, var(--ease)) both; } @keyframes cv-born { from { opacity: 0; transform: translate3d(0, 26px, 0) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .cv-born { animation: none; } } html.wk-lite .cv-born { animation: none; }
+
+/* 欄位 */
+.fe-page .so-in { padding: 6px var(--pad) 0; } .fe-page .so-in > :is(.so-list, .so-chips, .so-fld, .so-seg) { margin-left: 0; margin-right: 0; }
+.fe-sheet > .so-fld + .so-fld, .fe-sheet > * + .so-fld, .fe-sheet > .so-fld + * { margin-top: 18px; }
+.fe-sheet .so-sec, .fe-page .so-sec, .ak-a .so-sec { margin-left: 0; margin-right: 0; }
+.fe-gap { display: grid; gap: 10px; margin-top: 18px; } .fe-or { margin-top: 14px; }
+.fe-add { display: flex; gap: 10px; margin-top: 16px; } .fe-add > .so-in1 { flex: 1; min-width: 0; width: auto; } .fe-add > .so-btn { flex: none; min-height: 48px; padding: 0 18px; }
+.fe-lb { margin: 24px 4px 8px; font-size: 13px; font-weight: 500; color: var(--ink2); }
+.fe-date { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; } .fe-date.two { grid-template-columns: 1fr 1fr; margin: 18px 0; }
+.fe-photo { display: grid; justify-items: center; } .fe-frame { position: relative; width: 186px; height: 232px; border-radius: 10px; overflow: hidden; background: var(--well); box-shadow: var(--inset); } .fe-frame > :is(img, .fe-th) { width: 100%; height: 100%; object-fit: cover; }
+:is(.fe-frame, .fe-pics, .fe-pic) .no { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink3); } .fe-photo-x { display: flex; justify-content: center; gap: 8px; margin-top: 16px; } .fe-photo .so-note { text-align: center; }
+.fe-th { position: relative; display: block; overflow: hidden; background: var(--surface2); } .fe-th > img { width: 100%; height: 100%; object-fit: cover; } .fe-th.sm { flex: none; width: 36px; height: 44px; border-radius: 6px; }
+.fe-pic { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; } .fe-pic > button:first-child { width: 96px; height: 120px; border-radius: 10px; overflow: hidden; background: var(--well); box-shadow: var(--inset); } .fe-pic .fe-th { width: 100%; height: 100%; }
+.fe-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .fe-pics > button { min-width: 0; } .fe-pics .fe-th { aspect-ratio: 1; border-radius: 10px; } .fe-pics > .no.no { aspect-ratio: 1; height: auto; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--line2); } .fe-pics small { display: block; margin-top: 5px; font-size: 12.5px; color: var(--ink2); }
+.fe-bars > div { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; padding: 6px 4px 2px 16px; } .fe-bars > div + div::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line); } .fe-bars b { font-weight: 500; font-size: 16px; } .fe-bars output { font: 600 18px/1 var(--latin); font-variant-numeric: tabular-nums; } .fe-bars .so-range { grid-column: 1 / 3; }
+.fe-when { flex: none; width: 58px; font-size: 13px; color: var(--ink2); }
+.fe-rec { display: grid; justify-items: center; gap: 12px; padding: 18px 0 8px; } .fe-rec > button { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none); } .fe-rec p { font-size: 13.5px; color: var(--ink2); }
+.fe-voice { display: grid; justify-content: center; }
+.fe-see { margin-top: 6px; } .fe-page .fe-see { padding-bottom: 20px; }
+
+/* 編輯頁：預覽固定在上面 */
+.ce-top { flex: none; display: grid; place-items: center; padding: 4px 0 14px; } .ce-peek { border-radius: 6px; overflow: hidden; box-shadow: 0 1px 1px rgba(30, 32, 44, .08), 0 16px 26px -18px rgba(30, 32, 44, .55); }
+.ce-tabs { position: sticky; z-index: 3; top: -4px; margin: 0 var(--pad) 20px; } .ce-tabs .so-seg { background: var(--solid2); } .ce-view .so-bar { min-height: calc(env(safe-area-inset-top, 0px) + 54px); }
+.ce-v { display: flex; align-items: center; gap: 5px; max-width: 190px; } .so-row-v:has(> .ce-v) { max-width: 60%; }
+.ce-themes { display: flex; gap: 16px; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad) 6px; overflow-x: auto; scrollbar-width: none; } .ce-themes::-webkit-scrollbar { display: none; } .ce-themes > button { flex: none; width: 108px; text-align: center; border-radius: 6px; } .ce-themes > button > b { display: block; margin-top: 10px; font-size: 14px; font-weight: 500; } .ce-themes [aria-checked="true"] > .cv-th { box-shadow: 0 0 0 2px var(--wk-bg0, #0B1220), 0 0 0 4px var(--acc); } .ce-themes [aria-checked="true"] > b { font-weight: 600; color: var(--sel); }
+.ce-inks { display: flex; flex-wrap: wrap; gap: 8px; } .ce-inks > * { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; } .ce-inks > *::before { content: ""; width: 32px; height: 32px; border-radius: 50%; background: var(--c); } .ce-inks > :is([aria-checked="true"], .on) { box-shadow: inset 0 0 0 2px var(--acc); }
+.ce-inks > .auto { width: auto; padding: 0 14px; border-radius: 22px; font-size: 14px; font-weight: 500; color: var(--ink2); } .ce-inks > .auto::before { display: none; } .ce-inks .any { color: #fff; } .ce-inks .any > .so-i { position: absolute; } .ce-inks .any > input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.ce-frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; } .ce-frames > button { aspect-ratio: 1; padding: 6px; border-radius: 16px; background: var(--solid2); } .ce-frames > button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--acc); } .ce-frames img { width: 100%; height: 100%; object-fit: contain; }
+.ce-hint { text-align: center; margin: 0 0 12px !important; }

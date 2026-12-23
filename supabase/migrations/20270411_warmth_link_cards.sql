@@ -597,12 +597,12 @@ begin
     if how is null and k.id is not null and public.warmth_link__pc_kept_ok(k, c) then how := 'kept'; end if;
   end if;
   if how is null then return jsonb_build_object('gone', true); end if;
-  o := public.warmth_link__pc_json(c, me, p_as) || jsonb_build_object('how', how);
+  o := public.warmth_link__pc_json(c, me, p_as) || jsonb_build_object('how', how, 'open', c.see = 'public' and how = 'open');   -- open：公開的，別人也能轉傳
   if c.owner = me then return o; end if;
   if k.id is not null then o := o || jsonb_build_object('kept', jsonb_build_object('id', k.id, 'follow', k.follow, 'changed', not k.follow and c.rev > greatest(k.rev, k.skip) and public.warmth_link__pc_plain(public.warmth_link__pc_snap(c, me)) is distinct from public.warmth_link__pc_plain(k.snap))); end if;
   select * into s from public.warmth_link_card_swaps where ((from_id = me and to_id = c.owner and state in ('wait', 'no')) or (from_id = c.owner and to_id = me and state = 'wait') or (state = 'done' and ((give = c.id and to_id = me) or (back = c.id and from_id = me))))
     order by (state = 'wait' and from_id <> me and give = c.id) desc, (state = 'done') desc, at desc limit 1;
-  if s.id is not null and (not c.alias or c.id in (s.give, s.back)) then o := o || jsonb_build_object('swap', jsonb_build_object('id', s.id, 'dir', case when s.state = 'done' then 'done' when s.from_id = me then 'out' else 'in' end, 'here', c.id is not distinct from s.give or c.id is not distinct from s.back)); end if;
+  if s.id is not null and (not c.alias or c.id in (s.give, s.back)) then o := o || jsonb_build_object('swap', jsonb_build_object('id', s.id, 'dir', case when s.state = 'done' then 'done' when s.from_id = me then 'out' else 'in' end, 'note', case when s.state = 'wait' and s.to_id = me then s.note else '' end, 'here', c.id is not distinct from s.give or c.id is not distinct from s.back)); end if;
   -- 從公開的名片、分享碼認識的人：可以直接在這裡申請加好友
   if not c.alias and public.warmth_link__state(me, c.owner) = 'none' then perform public.warmth_link__look(me, c.owner, 'card', ''); end if;
   return o;

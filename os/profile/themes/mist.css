@@ -2,7 +2,7 @@
 .pc-mist { --paper: #F6F4EE; --pi: #2A2B31; --pi2: #68655F; --pl: rgba(42, 43, 49, .15); --serif: var(--wk-serif, serif); }
 html.wk-night .pc-mist:not(.day) { --paper: #25262C; --pi: #DEDAD1; --pi2: #A19D95; --pl: rgba(222, 218, 209, .16); }
 .pc-mist .mi-head { position: absolute; z-index: 2; right: 30px; top: 38px; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 14px; }
-.pc-mist .nm { writing-mode: vertical-rl; max-height: 300px; font-family: var(--serif); font-weight: 600; line-height: 1.18; letter-spacing: .07em; }
+.pc-mist .nm { writing-mode: vertical-rl; max-height: 262px; overflow-wrap: anywhere; font-family: var(--serif); font-weight: 600; line-height: 1.18; letter-spacing: .07em; }
 .pc-mist .ro { writing-mode: vertical-rl; max-height: 270px; overflow: hidden; margin-top: 5px; font: 400 14px/1 var(--wk-latin, serif); letter-spacing: .3em; color: var(--pi2); }
 .pc-mist .mi-art { position: absolute; left: 30px; top: 42px; width: 152px; }
 .pc-mist .mi-art .pc-face { height: 206px; box-shadow: 0 0 0 1px var(--pl); }
@@ -15,7 +15,7 @@ html.wk-night .pc-mist:not(.day) { --paper: #25262C; --pi: #DEDAD1; --pi2: #A19D
 .pc-mist .mi-obi { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; min-height: 124px; padding: 22px 88px 24px 30px; background: color-mix(in srgb, var(--pa) 17%, var(--paper)); box-shadow: 0 -8px 14px -12px rgba(30, 32, 44, .42), 0 -1px 0 rgba(30, 32, 44, .04); }
 .pc-mist .mi-obi.thin { min-height: 68px; padding-top: 22px; }
 .pc-mist .mi-obi .ln { font: 600 16px/1.6 var(--serif); letter-spacing: .03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.pc-mist .mi-obi .pc-tags { margin: 9px -56px 0 0; } .pc-mist .mi-obi .pc-tags .row { gap: 4px 14px; } .pc-mist .mi-obi .pc-tag { padding: 0; font-size: 13px; line-height: 1.7; border: 0; background: none; color: var(--pi); }
+.pc-mist .mi-obi .pc-tags { margin: 9px -56px 0 0; } .pc-mist .mi-obi .pc-tags .row { gap: 4px 14px; max-height: 49px; overflow: hidden; } .pc-mist .mi-obi.long .pc-tags .row { max-height: 23px; } .pc-mist .mi-obi .pc-tag { padding: 0; font-size: 13px; line-height: 1.7; border: 0; background: none; color: var(--pi); }
 .pc-mist .mi-obi .ln + .pc-tags { margin-top: 8px; }
 .pc-mist .mi-obi .at { margin-top: 9px; font: 400 14px/1.4 var(--wk-latin, serif); letter-spacing: .05em; color: var(--pi2); }
 .pc-mist .mi-seal { position: absolute; right: 30px; top: -20px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 3px; font: 600 23px/1 var(--serif); color: var(--po); background: var(--pa); box-shadow: inset 0 0 0 2.5px var(--pa), inset 0 0 0 3.5px color-mix(in srgb, var(--po) 60%, var(--pa)); transform: rotate(-3deg); }

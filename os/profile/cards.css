@@ -1,0 +1,48 @@
+/* 我的名片、看名片、名片夾、版本、交換。卡片本身的樣式在 render.css 與 themes/。 */
+.cv-page .so-body { padding-top: 2px; }
+.cv-full { margin: 0 auto; width: calc(100% - 28px); max-width: 440px; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 1px rgba(30, 32, 44, .07), 0 18px 34px -22px rgba(30, 32, 44, .42); }
+.cv-as { margin: 0 var(--pad) 14px; }
+.cv-tip { display: flex; align-items: center; gap: 7px; width: calc(100% - 2 * var(--pad)); max-width: 440px; min-height: 44px; margin: 0 auto 10px; padding: 0 14px; border-radius: 14px; font-size: 13.5px; color: var(--ink2); background: var(--surface2); }
+button.cv-tip { color: var(--sel); font-weight: 500; } button.cv-tip > .so-i:last-child { margin-left: auto; } .cv-tip.bad { color: var(--bad); background: var(--bad-soft); }
+.cv-say { width: calc(100% - 28px); max-width: 440px; margin: 0 auto 14px; padding: 0 8px; font: 600 17px/1.7 var(--serif); }
+.cv-more { display: flex; gap: 14px; margin: 0 calc(var(--pad) * -1); padding: 2px var(--pad) 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .cv-more::-webkit-scrollbar { display: none; }
+.cv-more > button { flex: none; width: 104px; } .cv-more small { display: block; margin-top: 8px; font-size: 13px; color: var(--ink2); text-align: center; }
+.cv-th { display: block; border-radius: 5px; overflow: hidden; box-shadow: 0 1px 1px rgba(30, 32, 44, .08), 0 10px 20px -14px rgba(30, 32, 44, .5); }
+.cv-shoot { position: absolute; left: -3000px; top: 0; width: 400px; pointer-events: none; }
+.cv-qr { display: grid; justify-items: center; text-align: center; padding: 4px 0 8px; } .cv-qr .so-qr { width: 232px; } .cv-qr p { margin-top: 14px; font: 500 16px/1.4 var(--latin); letter-spacing: .22em; } .cv-qr small { margin-top: 2px; font-size: 13px; color: var(--ink2); }
+
+/* 挑一張 */
+.cv-pick { display: flex; gap: 14px; margin: 0 -24px; padding: 4px 24px 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .cv-pick::-webkit-scrollbar { display: none; }
+.cv-pickone { flex: none; width: 140px; padding: 4px; border-radius: 9px; text-align: center; } .cv-pickone > .cv-th { width: 132px; } .cv-pickone b { display: block; margin-top: 10px; font-size: 14.5px; } .cv-pickone small { display: block; font-size: 12.5px; color: var(--ink2); }
+.cv-pickone[aria-checked="true"] > .cv-th { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc); }
+
+/* 我的名片：一疊，左右翻 */
+.cd-deck { display: flex; gap: 18px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 10px max(20px, calc((100% - 276px) / 2)) 26px; } .cd-deck::-webkit-scrollbar { display: none; }
+.cd-deck > button { flex: none; width: 276px; scroll-snap-align: center; scroll-snap-stop: always; border-radius: 8px; }
+.cd-deck .cv-th { width: 276px; height: 368px; border-radius: 8px; box-shadow: 0 1px 1px rgba(30, 32, 44, .08), 0 22px 30px -22px rgba(30, 32, 44, .55); }
+.cd-new { display: grid; place-content: center; justify-items: center; gap: 10px; height: 368px; color: var(--ink2); box-shadow: inset 0 0 0 1.5px var(--line2); --i: 26px; font: 600 17px/1.4 var(--serif); }
+.cd-cap { padding: 0 var(--pad); text-align: center; min-height: 58px; } .cd-cap h2 { font: 700 21px/1.35 var(--serif); letter-spacing: .03em; } .cd-cap p { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 3px; font-size: 13.5px; color: var(--ink2); --i: 15px; } .cd-cap p i { font-style: normal; } .cd-cap p i + i::before { content: "・"; margin-right: 0; } .cd-cap p i + i { margin-left: -6px; }
+.cd-acts { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 16px var(--pad) 4px; } .cd-acts .so-btn { min-width: 132px; } .cd-acts .so-ib { width: 50px; height: 50px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line2); background: var(--surface); }
+.cd-hello { padding: 8px var(--pad) 22px; } .cd-hello h2 { font: 700 27px/1.4 var(--serif); letter-spacing: .02em; }
+/* 新名片：六種用途 */
+.cd-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 14px; margin: 0 var(--pad); } .cd-kinds > button { text-align: center; } .cd-kinds .cv-th { width: 100%; } .cd-kinds b { display: block; margin-top: 10px; font-size: 14.5px; font-weight: 500; }
+html.wos-wide .cd-kinds { gap: 30px 28px; }
+
+/* 名片夾 */
+.kp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; margin: 0 var(--pad); } html.wos-wide .kp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kp-one { position: relative; display: block; width: 100%; } .kp-one .cv-th { width: 100%; } .kp-one > b { display: block; margin-top: 11px; font-size: 15px; font-weight: 500; } .kp-one > small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.kp-one .new { position: absolute; right: 8px; top: 8px; padding: 2px 9px; border-radius: 9px; font: 600 12px/1.6 var(--sans); color: var(--btn-ink); background: var(--btn); }
+.kp-gone { display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: 5px; color: var(--ink3); box-shadow: inset 0 0 0 1.5px var(--line2); font: 600 15px/1.4 var(--serif); }
+.kp-mon { margin: 28px var(--pad) 14px; font: 600 15px/1.4 var(--serif); letter-spacing: .04em; color: var(--ink2); } .kp-mon:first-child { margin-top: 6px; }
+.kp-filter { margin: 0 var(--pad) 16px; }
+.sw-one { display: flex; align-items: flex-start; gap: 16px; padding: 16px; } .sw-one + .sw-one { border-top: 1px solid var(--line); } .sw-one > button:first-child { flex: none; width: 92px; } .sw-one .x { flex: 1; min-width: 0; } .sw-one .x > b { display: block; font-size: 16px; font-weight: 500; line-height: 1.45; } .sw-one .x > p { margin-top: 2px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); overflow-wrap: anywhere; } .sw-one .acts { display: flex; gap: 10px; margin-top: 12px; }
+.kp-vs { margin: 0 var(--pad) 14px; }
+
+/* 版本紀錄 */
+.pv-strip { display: flex; gap: 18px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 8px max(20px, calc((100% - 252px) / 2)) 22px; } .pv-strip::-webkit-scrollbar { display: none; } .pv-strip > button { flex: none; width: 252px; scroll-snap-align: center; } .pv-strip .cv-th { width: 252px; height: 336px; border-radius: 8px; }
+.pv-when { text-align: center; padding: 0 var(--pad); min-height: 66px; } .pv-when h2 { font: 700 21px/1.4 var(--serif); } .pv-when p { font-size: 13.5px; color: var(--ink2); }
+.pv-line { position: relative; display: flex; gap: 0; margin: 8px 0 0; padding: 0 calc(50% - 24px); overflow-x: auto; scrollbar-width: none; } .pv-line::-webkit-scrollbar { display: none; }
+.pv-line > button { position: relative; flex: none; width: 48px; height: 52px; display: grid; place-items: center; } .pv-line > button::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line2); } .pv-line > button:first-child::before { left: 50%; } .pv-line > button:last-child::before { right: 50%; } .pv-line > button:only-child::before { display: none; } .pv-line i { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--ink3); box-shadow: 0 0 0 4px var(--wk-bg0, #090E19); } .pv-line .tag i { background: var(--acc); } .pv-line .on i { width: 15px; height: 15px; background: var(--acc-fill); }
+
+/* 好友頁上的主要名片 */
+.cv-brief { margin: 20px var(--pad) 0; } .cv-brief > button { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 14px 14px 14px; border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); } .cv-brief .cv-th { flex: none; width: 84px; height: 112px; } .cv-brief .x { flex: 1; min-width: 0; display: grid; gap: 3px; } .cv-brief small { font-size: 12.5px; color: var(--ink2); } .cv-brief b { font: 600 17px/1.5 var(--serif); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; } .cv-brief i { font-style: normal; font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cv-brief .so-i { color: var(--ink3); }

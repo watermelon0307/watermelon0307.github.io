@@ -99,7 +99,7 @@ export function openFriend(stage, { id, ask } = {}) {
         section('關於對方', { key: 'about' }, list(
           row({ key: 'remark', title: '備註與標籤', value: f.tags.length > 2 ? f.tags.length + ' 個標籤' : f.tags.length ? f.tags.map((t) => all.tags.find((x) => x.id === t)?.name).filter(Boolean).join('、') : f.remark || f.memo ? '已設定' : '未設定', onclick: () => openRemark(stage, f, all, set) }),
           b && row({ key: 'nick', title: '共同暱稱', value: nick.want ? (nick.mine ? '待對方同意' : '待你同意') : nick.nick ? name(nick.nick) : '未設定', onclick: () => openNick(stage, f, b, load) }),
-          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }), row({ key: 'wall', title: '動態', onclick: () => go(stage, 'wall', { user: id }) }))),
+          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }), row({ key: 'wall', title: '動態', onclick: () => go(stage, 'wall', { user: id }) }), row({ key: 'library', title: '坑單', onclick: () => go(stage, 'library', { user: { id, nickname: f.nickname, remark: f.remark } }) }))),
 
         section('聊天', { key: 'chat' }, h('div.fr-quick', { role: 'group', class: !b && 'two' },
           b && quick('pin', '置頂', b.pinned, (on) => roomSet({ pinned: on })), b && quick('bell-off', '免打擾', b.muted, (on) => roomSet({ muted: on })),

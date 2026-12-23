@@ -22,7 +22,7 @@ export const PURPOSES = {
   custom: { t: '自訂', icon: 'pencil', theme: 'mist', ask: ['name', 'avatar', 'line', 'tags', 'about'], next: ['mbti', 'motto', 'links'] }
 };
 export const SEE = {
-  public: { t: '公開', icon: 'image', s: '任何人可看' }, friends: { t: '好友', icon: 'users', s: '僅好友可看' }, picked: { t: '指定好友', icon: 'user-check', s: '僅選中的人' },
+  public: { t: '公開', icon: 'globe', s: '任何人可看' }, friends: { t: '好友', icon: 'users', s: '僅好友可看' }, picked: { t: '指定好友', icon: 'user-check', s: '僅選中的人' },
   link: { t: '有連結的人', icon: 'link', s: '持連結可看' }, private: { t: '僅自己', icon: 'lock', s: '他人不可見' }
 };
 export const CATS = [['basic', '基本資料'], ['self', '人格屬性'], ['lang', '語言'], ['like', '興趣'], ['fan', '二次元屬性'], ['make', '創作者'], ['seek', '交友偏好'], ['habit', '交流習慣'], ['bound', '互動界線'], ['show', '個人展示'], ['quote', '個人語錄'], ['link', '社交連結'], ['more', '動態與問答']];

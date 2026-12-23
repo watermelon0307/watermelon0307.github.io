@@ -11,14 +11,17 @@ const roman = (card, p) => { const ok = (s) => /^[\x20-\x7e\u00c0-\u024f]{2,}$/.
 export default {
   accent: '#8E2F3C', papers: ['#EFEBE3', '#212024'],
   build(card, p) {
-    const face = p.portrait(), pic = p.bg || face, rm = roman(card, p), len = widthOf(rm), at = p.v('at'), size = fit(p.name, 262, 66, 24);
+    const face = p.portrait(), pic = p.bg || face, rm = roman(card, p), len = widthOf(rm), at = p.v('at');
+    // 沒有照片時羅馬字最寬 148，右邊的字從它旁邊開始排，不會疊在一起
+    const big = Math.round(Math.min(pic ? 104 : 164, (pic ? 452 : 440) / (len * 1.02))), left = pic ? 96 : Math.max(96, Math.round(big * .84) + 40), line = p.v('line'), two = widthOf(line) > (338 - left) / 14.5, size = fit(p.name, pic ? 218 : 336 - left, 66, 24);
+    const id = at && p.raw('at', 'p.at', /^[@＠]/.test(at) ? at : '@' + at);
     const foot = typeof card.look?.opt?.foot === 'string' ? card.look.opt.foot : 'ANGEL.NET', facts = p.block('facts');
     return {
       cover: [
         p.bg && h('div.ak-photo', { key: 'bg', style: { '--dim': p.dim } }, p.shot(p.bg, { key: 'b' + p.bg })), !p.bg && face && h('div.ak-photo', { key: 'fc', class: card.look?.frame && 'fr' }, face),
-        h('div.ak-roman', { key: 'rm', class: !pic && 'solo', 'aria-hidden': 'true', 'data-no-hans': '' }, h('b', { style: { fontSize: Math.round(Math.min(pic ? 104 : 168, (pic ? 452 : 440) / (len * 1.02))) + 'px' } }, rm)),
-        h('div.ak-name', { key: 'nm', class: !pic && 'solo' }, p.bg && face && h('div.sm', face), h('div.pp', h('b.nm', { 'data-no-hans': '', data: { k: 'name' }, style: { fontSize: size + 'px' } }, p.name)), at && p.raw('at', 'p.at', /^[@＠]/.test(at) ? at : '@' + at)),
-        h('div.ak-low', { key: 'lo' }, p.text('line', 'p.ln'), p.tags('tags', { max: 5 }))
+        h('div.ak-roman', { key: 'rm', class: !pic && 'solo', 'aria-hidden': 'true', 'data-no-hans': '' }, h('b', { style: { fontSize: big + 'px' } }, rm)),
+        h('div.ak-name', { key: 'nm', class: !pic && 'solo', style: pic ? null : { left: left + 'px' } }, p.bg && face && h('div.sm', face), h('div.pp', h('b.nm', { 'data-no-hans': '', data: { k: 'name' }, style: { fontSize: size + 'px' } }, p.name)), !pic && id),
+        h('div.ak-low', { key: 'lo', class: [(line ? !(id && pic) && !two : true) && 'two', !pic && 'solo'], style: { marginLeft: left + 'px' } }, pic && id, p.text('line', 'p.ln'), p.tags('tags', { max: 6 }))
       ],
       inside: [
         facts && h('section.pc-b.facts', { key: 'facts', data: { b: 'facts' } }, facts),

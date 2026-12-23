@@ -131,7 +131,7 @@ function partsOf(st) {
     traits: () => tags('traits'),
     now() {
       const x = X('now') || {}, it = x.items || []; if (!it.length && !x.mood) return null;
-      return h('div.pc-now', { data: { k: 'now' } }, x.mood && h('p.mood', [x.mood.emoji, x.mood.text || MOOD[x.mood.key]].filter(Boolean).join(' ')), h('ul', it.map((i, n) => h('li', { key: n }, h('i', NOW[i.c] || '最近'), h('b', i.t), i.s && h('small', i.s)))), x.at && h('time', '更新於 ' + time.ago(x.at)));
+      return h('div.pc-now', { data: { k: 'now' } }, x.mood && h('p.mood', [x.mood.emoji, x.mood.text || MOOD[x.mood.key]].filter(Boolean).join(' ')), h('ul', it.map((i, n) => h('li', { key: n }, h('i', NOW[i.c] || '最近'), h('b', i.t), i.s && h('small', i.s)))), x.at && h('time', '更新於' + time.ago(x.at)));
     },
     bars: () => h('ul.pc-bars', { data: { k: 'bars' } }, L('bars').map((x, i) => h('li', { key: i }, tap('bars', i, !!x.n, '.pc-bar', {}, h('span.lb', x.t), h('span.tr', { 'aria-hidden': 'true' }, h('i', { style: { transform: 'scaleX(' + Math.max(0, Math.min(100, +x.v || 0)) / 100 + ')' } })), h('b.nu', Math.round(+x.v || 0))), isOpen('bars', i) && h('p.pc-note', { key: 'n' }, x.n)))),
     like: () => h('dl.pc-like', ['anime', 'music', 'game', 'book'].filter(has).map((k) => { const l = L(k), i = l.findIndex((x, n) => isOpen(k, n)); return h('div', { key: k, data: { k } }, h('dt', FIELDS[k].t), h('dd', l.map((x, n) => tap(k, n, !!x.s, '.it', { key: n }, x.t)), i >= 0 && h('p.pc-note', { key: 'n' + i }, l[i].s))); })),
