@@ -40,18 +40,28 @@ try {
       db.setSetting('test:before', 'newer');
       dispatchEvent(new Event('pagehide'));
       const last = writes;
-      // The unload listener belongs to all open databases. One database
-      // finishing cannot release the guard for a still-pending sibling.
+      // Exercise a setting arriving after the last snapshot, while the
+      // browser is still committing it. The old receipt cannot clear this.
+      db.setSetting('test:late', 'queued');
+      const late = navigating() && writes === last + 1;
       await window.__yuwenLocal.flush();
+      // Boot tasks also write settings. A receipt covers only the snapshot
+      // it began with. Any new edit must have its own working unload guard.
+      for (let i = 0; i < 6 && (raw.changed || raw.pendingSave); i++) {
+        const before = calls;
+        if (!navigating() || calls !== before + 1) throw new Error('補寫尚未結束，離頁監聽已提前解除');
+        await window.__yuwenLocal.flush();
+      }
+      const settled = !raw.changed && !raw.pendingSave && !raw.saveFailed;
       const done = calls;
       navigating();
-      return { allowed, started, both, last, clean: calls === done };
+      return { allowed, started, both, last, late, settled, clean: calls === done };
     } finally {
       IDBObjectStore.prototype.put = put;
       delete raw.flush;
     }
   });
-  assert.deepEqual(early, { allowed: true, started: 1, both: 1, last: 2, clean: true });
+  assert.deepEqual(early, { allowed: true, started: 1, both: 1, last: 2, late: true, settled: true, clean: true });
   console.log('✓ 提早提交、連續離頁事件不重寫、最後修改也寫入，存完移除監聽');
 
   // 二、真的離開。wait：改完隔多久離開（毫秒）；again：離開前一刻又改了一筆。
@@ -68,6 +78,7 @@ try {
     await ready(); const why = name + '（改完 ' + wait + ' 毫秒離開' + (again ? '，離開前又改一筆' : '') + '）';
     assert.equal(await read('test:leave'), v, why + '：回來時不見了');
     assert.equal(await read('test:before'), 'newer', why + '：提早寫入的舊值蓋過後來的修改');
+    assert.equal(await read('test:late'), 'queued', why + '：上一份快照之後新增的設定消失');
     if (again) assert.equal(await read('test:again'), v, why + '：最後那一筆不見了');
   };
   for (const [wait, again] of [[0, false], [0, true], [0, false], [40, false], [230, true]]) await leave('一般大小的存檔', wait, again);
