@@ -52388,6 +52388,21 @@ function ywPrivateModelHost(e,h,tag,forRoom=false){
 // presence, publish to the room or write a local or server character card.
 // Group activity data are re-read with the signed-in user's own room
 // access. Never include the local calendar in a Link RPC.
+// A guest can be considered only on the inviting device, for a single
+// explicit proposal. A temporary pass to view the phone never suffices.
+function ywLinkGuestSchedule(e,room,g) {
+  const seat=globalThis.WarmthGuests?.practiceSeat?.(room,g.owner,g.character,g.key,g.epoch);
+  if(!seat || seat.name!==g.name)return null;
+  const ch=zA(e.db,g.character);
+  if(!ch || !Ib(ch) || ch.data?.sandbox || String(ch.name).slice(0,24)!==g.name ||
+      !Number.isSafeInteger(ch.createdAt) || ch.data.privacyLock?.phone!==false ||
+      ch.data.activeness===0 || ch.data.proactiveDailyCap===0 ||
+      ywSoulPermission(e,ch)!=="running" || ywAutoOff(ch,"share") ||
+      (pi(ch)&&!QS("schedule",bg(e,ch,true,false).stage,true)))return null;
+  const rel=ywRelOf(e,ch), phone=ac(e,ch.id,"phone");
+  if(!rel.group || rel.hidden || rel.muted || rel.paused || phone.enabled || phone.locked)return null;
+  return ch;
+}
 function ywLinkAgenda(e,h,engine){
   const link=globalThis.WarmthLink;
   if(h.linkAgenda?.current())return h.linkAgenda.client;
@@ -52398,6 +52413,27 @@ function ywLinkAgenda(e,h,engine){
   const client=engine.open({
     current,writable:()=>globalThis.ywLock?.writable?.()!==false,
     read:(room,signal)=>link.rpc('plans',{p_room:room,p_action:'list',p_input:{}},signal),
+    seat:(room,g)=>ywLinkGuestSchedule(e,room,g)?.createdAt,
+    async participants(room,signal){
+      const [info,scope]=await Promise.all(["room","ai"].map(name=>link.rpc(name,{p_room:room},signal)));
+      return {info,scope};
+    },
+    schedule(room,g,born){
+      const ch=ywLinkGuestSchedule(e,room,g), formats=new Map();
+      if(!ch || ch.createdAt!==born)return null;
+      return {
+        wall:at=>Fs(new Date(at),ch.data.timezone,formats,true).getTime(),
+        grid:day=>{
+          const local=new Date(day+"T12:00:00");
+          if(Ye(local)!==day)return null;
+          const raw=ywDayRaw(e.db,ch.id,day), stored=raw!=null;
+          // bwA reads saved routines, single-day overrides and defaults.
+          // This view must not create a day or wake a model.
+          const rows=stored?st(raw,null):bwA(e,ch,local);
+          return ywClubGrid(rows,ch.data.routine,e.data.tuning.inner.life,stored);
+        }
+      };
+    },
     tasks:ywTodoStore(e),calendar:q=>ywLifeCalendar(e,{...q,busyOnly:true}),clock:Date.now,
     hash:s=>Lo.createHash('sha256').update(s).digest('hex'),
     uuid:()=>globalThis.crypto.randomUUID()

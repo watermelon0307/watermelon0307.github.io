@@ -1,7 +1,7 @@
-import {randomUUID} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {open} from '../../os/link-agenda.mjs'
+import {open, guestWindows} from '../../os/link-agenda.mjs'
 import {draft, localMinute, minute, optionsFor, proposedTimes} from '../../os/link-plans.mjs'
 
 const min=60000, day=24*60*min, begin=Date.parse('2027-07-01T00:00Z')
@@ -23,6 +23,119 @@ function fixture(t) {
   return {env,calls,query,b,current,data,a,client:open(env)}
 }
 const reject=(p,message,status=409)=>assert.rejects(p,{message,status})
+
+function together(t) {
+  const c=fixture(t)
+  const guest={owner:randomUUID(),key:'g_readonly',character:'c_hello',name:'同名',epoch:randomUUID()}
+  const invited={owner:guest.owner,key:guest.key,mine:true,name:guest.name}
+  const proof={
+    info:{me:{id:guest.owner},id:c.b.room,kind:'group',guests:[invited]},
+    scope:{enabled:true,consent:true,epoch:guest.epoch,guests:[{...invited}],lines:[{text:'PRIVATE'}]},
+  }
+  c.b={...c.b,action:'suggestGuest',guest}
+  const reads=[], days=new Map()
+  c.env.uuid=randomUUID
+  c.env.hash=text=>createHash('sha256').update(text).digest('hex')
+  c.env.seat=()=>begin-1
+  c.env.participants=async(...args)=>{reads.push(args);return proof}
+  c.env.schedule=()=>({wall:at=>at+8*3600000,grid:d=>days.get(d)??new Uint8Array(1440).fill(1)})
+  return {...c,reads,days,proof}
+}
+
+test('a fresh local role or profile invalidates the first read even when times and names match',async t=>{
+  const {env,client,b}=together(t)
+  const signal=new AbortController().signal
+  const x=await client.request(b,signal)
+  assert.match(x.revision,/^[0-9a-f]{64}$/)
+  assert.equal(x.revision,(await client.request(b,signal)).revision)
+  assert.notEqual(x.revision,(await open(env).request(b,signal)).revision)
+  env.seat=()=>begin
+  const y=await client.request(b,signal)
+  assert.deepEqual(y.rows,x.rows)
+  assert.notEqual(y.revision,x.revision)
+  assert(!JSON.stringify(x).includes(String(begin-1)))
+})
+test('compare against a guest on request, respecting half-open intervals and both calendars',async t=>{
+  const {b,client,query,calls,a,reads,days,data}=together(t)
+  const grid=new Uint8Array(1440).fill(2)
+  grid.fill(0,20*60,21*60)
+  days.set('2027-07-01',grid)
+  data.push({at:a-30*min,src:'todo',id:'hidden-a',title:'PRIVATE'})
+  data.push({at:a+day+30*min,src:'todo',id:'hidden-b',title:'PRIVATE'})
+  const signal=new AbortController().signal
+  const {guest,...regular}=b
+  const own=await client.request({...regular,action:'suggest'},signal)
+  assert.equal(reads.length,0)
+  assert.equal(own.rows[0].overlap,false)
+  assert.equal('guest' in own.rows[0],false)
+  const result=await client.request(b,signal)
+  assert.deepEqual(reads,[[b.room,signal]])
+  assert.deepEqual(calls,[[b.room,signal],[b.room,signal]])
+  assert.equal(query.length,2)
+  assert.equal(result.rows[0].overlap,true)
+  assert.equal(result.rows[0].mine,false)
+  assert.equal(result.rows[0].guest,'busy')
+  // −60 overlaps the private deadline at −30. At equal distance later comes first.
+  assert.deepEqual(result.rows[0].alternatives.map(x=>x.start),[a+60*min,a+90*min])
+  assert(result.rows[0].alternatives.every(x=>x.guest==='saved'))
+  assert.equal(result.rows[1].mine,true)
+  assert.equal(result.rows[1].guest,'routine')
+  assert(!JSON.stringify(result).includes(b.room))
+  for(const value of [...Object.values(guest),'PRIVATE','hidden-a','hidden-b'])assert(!JSON.stringify(result).includes(value))
+})
+
+test('malformed references, changed identities, lost consent and damaged days fail closed',async t=>{
+  for(const flag of ['extra','spoof','unknown','no-seat','changed','login','offline','scope','epoch','room','owner','key','name','mine','missing','schedule','grid','abort']){
+    const {b,client,proof,env,query,reads}=together(t)
+    const ctrl=new AbortController()
+    if(flag==='extra')b.title='private'
+    if(flag==='spoof')b.guest.style='private'
+    if(flag==='unknown')b.guest.epoch=123
+    if(flag==='no-seat')env.seat=()=>null
+    if(flag==='changed'){
+      let born=1
+      env.seat=()=>born++
+    }
+    if(flag==='scope')proof.scope.consent=false
+    if(flag==='epoch')proof.scope.epoch=randomUUID()
+    if(flag==='room')proof.info.id=randomUUID()
+    if(flag==='owner')proof.info.me.id=randomUUID()
+    if(flag==='key')proof.scope.guests[0].key='new'
+    if(flag==='name')proof.info.guests[0].name='changed'
+    if(flag==='mine')proof.info.guests[0].mine=false
+    if(flag==='missing')proof.scope.guests=[]
+    if(flag==='schedule')env.schedule=()=>null
+    if(flag==='grid')env.schedule=()=>({wall:t=>t,grid:()=>new Uint8Array(900)})
+    if(flag==='login')env.participants=async()=>{env.valid=false;return proof}
+    if(flag==='offline')env.participants=async()=>{throw Error('PRIVATE')}
+    if(flag==='abort')env.participants=async()=>{ctrl.abort();return proof}
+    await assert.rejects(client.request(b,ctrl.signal),e=>!e.message.includes('PRIVATE'),flag)
+    assert.equal(query.length,0,flag)
+    if(['unknown','spoof','extra','no-seat'].includes(flag))assert.equal(reads.length,0)
+  }
+})
+
+test('guest windows span dates and use actual minutes across both DST transitions',()=>{
+  const midnight=Date.parse('2027-07-01T23:45Z')
+  const values=new Map()
+  const dayGrid=date=>{
+    if(!values.has(date))values.set(date,new Uint8Array(1440).fill(2))
+    return values.get(date)
+  }
+  dayGrid('2027-07-02')[0]=0
+  assert.deepEqual(guestWindows([midnight],15,x=>x,dayGrid),['saved'])
+  assert.deepEqual(guestWindows([midnight],30,x=>x,dayGrid),['busy'])
+  const clock=Date.parse('2027-07-01T01:45Z')
+  dayGrid('2027-07-01').fill(0,120,180)
+  const spring=at=>at<clock+15*min?at:at+60*min
+  assert.deepEqual(guestWindows([clock],30,spring,dayGrid),['saved'])
+  const fall=at=>at<clock+15*min?at:at-60*min
+  dayGrid('2027-07-01')[60]=0
+  assert.deepEqual(guestWindows([clock],30,fall,dayGrid),['busy'])
+  assert.throws(()=>guestWindows([clock],181,x=>x,dayGrid),/guest_unavailable/)
+  assert.throws(()=>guestWindows([clock],15,x=>x,()=>null),/guest_unavailable/)
+  assert.throws(()=>guestWindows(Array(49).fill(clock),15,x=>x,dayGrid),/guest_unavailable/)
+})
 
 test('a draft does not require a name for a local comparison',t=>{
   const {b}=fixture(t)
