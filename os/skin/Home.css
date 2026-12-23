@@ -145,7 +145,7 @@ html.wos-covered.wos-home-obscured .hroot { content-visibility: hidden; }
 
 /* ── 十六套主題桌布：主畫面的卡片、底部列、資料夾和字跟著那張桌布（白天 .lt、夜裡各一組），不再都是同一塊灰藍 ──
    只換這一頁的顏色；桌布不是主題桌布時完全不作用。自己開了「強調色用到全部畫面」的人，主色照他選的。 */
-html.wk .hroot.hroot.wth { --hink: var(--hw-ink); --hsub: var(--hw-sub); --hglass: rgba(var(--hw-rgb), .56); --htile: rgba(var(--hw-rgb), .64); --hw-line: color-mix(in srgb, var(--tc) 20%, transparent); --hw-edge: inset 0 0 0 1px color-mix(in srgb, var(--tc) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, .1); --hsh: 0 1px 2px rgba(var(--hw-rgb), .8), 0 0 9px rgba(var(--hw-rgb), .6); }
+html.wk .hroot.hroot.wth { --hink: var(--hw-ink); --hsub: var(--hw-sub); --hglass: rgba(var(--hw-rgb), .56); --htile: rgba(var(--hw-rgb), .64); --hw-line: color-mix(in srgb, var(--tc) 20%, transparent); --hw-edge: inset 0 0 0 1px color-mix(in srgb, var(--tc) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, .1); --hsh: 0 0 2px rgba(var(--hw-rgb), .9), 0 1px 3px rgba(var(--hw-rgb), .9), 0 0 7px rgba(var(--hw-rgb), .75), 0 0 14px rgba(var(--hw-rgb), .6); }
 html.wk .hroot.hroot.wth.lt { --hw-edge: inset 0 0 0 1px rgba(255, 255, 255, .7), inset 0 0 0 2px color-mix(in srgb, var(--tc) 9%, transparent); --hsh: 0 0 2px rgba(var(--hw-rgb), .95), 0 0 8px rgba(var(--hw-rgb), .85); }
 html.wk:not([data-wos-acc]) .hroot.hroot.wth { --hw-acc: var(--tc); }
 html.wk:not(.wk-lite):not([data-fluid-lite]) .hroot.hroot.wth.lt:not(.hwed) .wgt { --hw-ga: .7; }
@@ -178,8 +178,9 @@ html.wk .hroot.hroot.wth.t-ember { --hw-rgb:36,24,20;--hw-ink:#F8E9DF;--hw-sub:#
 
 /* 主畫面兩旁：桌布鏡像接出去再柔掉（os/Home.dc.html 的 sideWall） */
 #hmside, #hmside > div { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-#hmside > div { inset: -48px; filter: blur(22px); }
-#hmside > .thin { filter: none; }
+/* 柔掉的那層上下多拉一點：模糊的邊緣推到畫面外，兩側上下就沒有暗邊 */
+#hmside > div { inset: -48px; filter: blur(22px); transform: scaleY(1.13); }
+#hmside > .thin { filter: none; transform: none; }
 #hmside:has(> .thin)::after { display: none; }
 #hmside i { position: absolute; left: 48px; top: 48px; display: block; overflow: hidden; transform-origin: 0 0; }
 #hmside::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 14, 26, .1), rgba(10, 14, 26, 0) 24%, rgba(10, 14, 26, 0) 76%, rgba(10, 14, 26, .1)); }

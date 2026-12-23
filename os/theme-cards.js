@@ -11,7 +11,7 @@
   var CLOCKN = { '': '跟著圖示', sans: '細黑', didone: '粗襯線' };
   var DECO = { none: '不戴', white: '白邊', grad: '夢幻', rainbow: '虹彩', gold: '鎏金', neon: '霓虹', dash: '虛線', dot: '點點', double: '雙圈', lace: '蕾絲', sakura: '櫻花' };
   // 聊天排版的名字：聊天主題的程式還沒載入時用（tools/look-test/theme-walls.test.mjs 會跟 chat-styles.js 對）
-  var CS = { warmth: '餘溫', glass: '清透', letter: '紙間', lace: '蕾絲', pixel: '像素', rain: '雨霧', mono: '黑白', riso: '藍印', ribbon: '緞帶', tide: '水影', syrup: '滴糖・莓', syrupmint: '滴糖・薄荷', onyx: '黑糖', curtain: '窗紗', snow: '雪站', street: '夜街', grove: '綠影', chapel: '聖堂', custard: '奶油', pocket: '掌機', soda: '汽水', green: '綠泡泡', sky: '晴藍', ink: '墨線', butter: '奶油黃', plane: '藍天', lime: '青檸', dusk: '晚霞', night: '夜談', mint: '薄荷' };
+  var CS = { warmth: '餘溫', glass: '清透', letter: '紙間', lace: '蕾絲', pixel: '像素', rain: '雨霧', mono: '黑白', riso: '藍印', ribbon: '緞帶', tide: '水影', syrup: '滴糖・莓', syrupmint: '滴糖・薄荷', onyx: '黑糖', curtain: '窗紗', snow: '雪站', street: '夜街', grove: '綠影', chapel: '聖堂', custard: '奶油', pocket: '掌機', soda: '汽水', green: '綠泡泡', sky: '晴藍', ink: '墨線', butter: '奶油黃', plane: '藍天', lime: '青檸', dusk: '晚霞', night: '夜談', mint: '薄荷', sprout: '萌芽', doodle: '塗鴉', tears: '淚滴', dialup: '撥接年代', skywin: '藍窗', candywin: '粉雲視窗', capsule: '糖衣夢', scrapdot: '黑白剪貼・圓點', scrapbow: '黑白剪貼・緞帶', crystal: '紫晶信箋', bluefly: '藍蝶', jadedesk: '墨綠手稿', liquid: '液態' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function by(list, id) { for (var i = 0; list && i < list.length; i++) if (list[i].id === id || list[i].k === id) return list[i]; return null; }
   function icon(app, ic) {
