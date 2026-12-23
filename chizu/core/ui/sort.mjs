@@ -71,12 +71,12 @@ export function useSort(ref, opts) {
 // 把陣列照拖曳結果重排（同一個清單裡）
 export function moveIn(list, id, index, key = 'id') { const a = list.slice(), i = a.findIndex((x) => (typeof x === 'object' ? x[key] : x) === id); if (i < 0) return a; const [x] = a.splice(i, 1); a.splice(index, 0, x); return a; }
 
-export function useDrag(ref, make, { handle, disabled } = {}) {
+export function useDrag(ref, make, { handle, disabled, skip } = {}) {
   const f = useLatest(make), d = useLatest(disabled);
   useEffect(() => { const el = ref.current; if (!el) return; let over = null, raf = 0, pt = null;
     const find = (x, y) => { let best = null; for (const t of drops) { const r = t.el.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && t.o.current.accept?.(dragging.peek().data) !== false && (!best || best.el.contains(t.el))) best = t; } return best; };
     const at = (t, x, y) => { const r = t.el.getBoundingClientRect(); return { x: x - r.left + t.el.scrollLeft, y: y - r.top + t.el.scrollTop, clientX: x, clientY: y }; };
-    return press(el, { handle,
+    return press(el, { handle, skip,
       begin(e) { if (d.current) return false; const data = f.current(); if (!data) return false; dragging.value = { data, x: e.clientX, y: e.clientY, title: data.title, icon: data.icon }; return true; },
       move(e) { pt = [e.clientX, e.clientY]; dragging.value = { ...dragging.peek(), x: pt[0], y: pt[1] }; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { autoScroll(...pt); const t = find(...pt); if (t !== over) { over?.o.current.onLeave?.(); over?.el.classList.remove('is-drop'); over = t; t?.el.classList.add('is-drop'); } t?.o.current.onOver?.(dragging.peek().data, at(t, ...pt)); }); },
       end(e, s, cancel) { cancelAnimationFrame(raf); const dt = dragging.peek()?.data, t = !cancel && pt ? find(...pt) : null; over?.o.current.onLeave?.(); over?.el.classList.remove('is-drop'); over = null; dragging.value = null; if (t && dt) t.o.current.onDrop(dt, at(t, ...pt)); }
