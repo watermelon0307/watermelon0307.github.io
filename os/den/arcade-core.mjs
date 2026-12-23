@@ -10,8 +10,8 @@ import { STATES, catName } from './kinds.mjs';
 /** 代碼 → [名稱, 一句話, 成績單位, 朋友圈與聊天用的] */
 export const GAMES = {
   riddle: { name: '動漫猜謎', sub: '線索一條一條給', unit: '分' }, roles: { name: '角色知識王', sub: '每題 15 秒', unit: '題' }, world: { name: '世界觀競賽', sub: '只考你看過的', unit: '題' },
-  scene: { name: '意境猜番', sub: '看畫面猜作品', unit: '題' }, shadow: { name: '剪影猜角色', sub: '看物件認出主人', unit: '題' }, years: { name: '年代挑戰', sub: '排出先後', unit: '部' },
-  dna: { name: '成分鑑定', sub: '坑單變成成分表', unit: '' }, type: { name: '推角問卷', sub: '你會喜歡哪種人', unit: '' }, hundred: { name: '百題問答', sub: '想停就停', unit: '題' }, bingo: { name: '主題賓果', sub: '圈起來，連成線', unit: '條線' }
+  scene: { name: '意境猜番', sub: '看畫面猜作品', unit: '題' }, shadow: { name: '剪影猜角色', sub: '看輪廓猜是誰', unit: '題' }, years: { name: '年代挑戰', sub: '排出先後', unit: '部' },
+  dna: { name: '成分鑑定', sub: '坑單變成成分表', unit: '' }, type: { name: '推角問卷', sub: '你會喜歡哪種人', unit: '' }, hundred: { name: '百題問答', sub: '寫出興趣報告', unit: '題' }, bingo: { name: '主題賓果', sub: '圈起來，連成線', unit: '條線' }
 };
 const FILES = { roles: 'quiz-roles', world: 'quiz-world', riddle: 'quiz-riddles', scene: 'quiz-scenes', years: 'quiz-years', shadow: 'quiz-shadows', dna: 'dna-labels', type: 'oshi-quiz', hundred: 'ask-hundred', bingo: 'bingo', swap: 'ask-swap' };
 const box = new Map();
@@ -35,7 +35,10 @@ export async function deal(game, { seed: s = seed(), n = 10, only } = {}) {
     return [...first, ...more].slice(0, n).map(([w, q, a, x]) => ({ w, q, ...mix(a, x, r), from: title(w) }));
   }
   if (game === 'scene') return shuffle(rows, r).slice(0, n).map(([q, w, x]) => ({ w, q, ...mix(title(w), x.map(title), r), from: title(w) }));
-  if (game === 'shadow') return shuffle(rows, r).slice(0, n).map(([who, w, what, art]) => ({ w, art, what, ...mix(who, shuffle(rows.filter((y) => y[0] !== who), r).slice(0, 3).map((y) => y[0]), r), from: title(w) }));
+  if (game === 'shadow') {   // 七成是人物的輪廓，其他是隨身的東西；錯的選項從同一類裡挑
+    const [man, its] = [1, 0].map((k) => shuffle(rows.filter((y) => !!y[4] === !!k), r)), k = Math.min(man.length, Math.ceil(n * .7));
+    return shuffle([...man.slice(0, k), ...its.slice(0, n - k)], r).map(([who, w, what, art, body]) => ({ w, art, what, body: !!body, ...mix(who, shuffle((body ? man : its).filter((y) => y[0] !== who), r).slice(0, 3).map((y) => y[0]), r), from: title(w) }));
+  }
   if (game === 'riddle') return shuffle(rows, r).slice(0, n).map(([w, clues]) => ({ w, clues, answer: title(w), from: title(w) }));
   if (game === 'years') return shuffle(rows, r).slice(0, n).map((id) => { const w = workById(id); return { w: id, title: w.title, cat: w.cat, year: w.year }; });
   throw new Error('沒有這個遊戲');
@@ -92,6 +95,18 @@ export function dna(items, rows) {
   const value = { topic: (k) => { const ks = k.split(','); return all.filter((x) => ks.some((t) => String(x.topic || '').includes(t))).length; }, cat: inCats, catpct: (k) => (n >= 10 ? inCats(k) / n * 100 : 0), sub: (k) => all.filter((x) => x.sub === k).length, era: (k) => { const [a, b] = k.split('-').map(Number); return years.filter((y) => y >= a && y <= b).length; }, span: () => (years.length > 1 ? Math.max(...years) - Math.min(...years) : 0), state: (k) => all.filter((x) => k.split(',').includes(x.state)).length, donepct: () => (seen.length >= 10 ? done.length / seen.length * 100 : 0), low: (_, m) => (scores.length >= 5 && avg <= m ? m : 0), high: (_, m) => (scores.length >= 5 && avg >= m ? m : 0), series: () => Math.max(0, ...series.values()), total: () => n, few: (_, m) => (n && n < m ? m : 0) };
   const labels = rows.map(([name, kind, key, min]) => ({ name, why: how[kind](key, min), over: value[kind](key, min) / min })).filter((x) => x.over >= 1 && Number.isFinite(x.over)).sort((a, b) => b.over - a.over);
   return { n, tagged, parts: parts.map((p, i) => [p[0], pct[i]]).filter((p) => p[1] > 0), labels, facts: { done: done.length, want: all.filter((x) => x.state === 'want').length, avg, from: years.length ? Math.min(...years) : 0, to: years.length ? Math.max(...years) : 0 } };
+}
+
+// ---------- 百題：個人興趣報告 ----------
+const LINES = [['第一名', /^人生第一名/], ['最推', /^現在最推/], ['入坑作', /開始掉進二次元/], ['想去', /去一個作品的世界/], ['期待', /最期待的新作/]], cut = (t) => String(t).split(/[\n、，,;；。！!？?]|\s{2,}/).map((x) => x.trim()).filter(Boolean);
+/** a：{ 題號: 答案 }、q：題目 → [[標題, 內容]…]。只從寫下來的字整理：題材來自自己寫的題材與認得出的作品，不認得的照原文放 */
+export function interest(a, q) {
+  const hit = new Map(), sum = new Map(), out = [], add = (t, n) => family(t).forEach((k) => k !== '其他' && sum.set(k, (sum.get(k) || 0) + n)), say = (re) => q.flatMap((x, i) => (re.test(x[1]) && a[i]?.trim() && !/^(不知道|沒有|還沒有?|無|都可以|[\p{P}\p{S}\s]*)$/u.test(a[i].trim()) ? [a[i].trim().split('\n')[0]] : []));
+  q.forEach((x, i) => { if (a[i]?.trim() && /作品|看什麼|動畫|漫畫|遊戲|電影版|哪一部/.test(x[1])) for (const s of [a[i], ...cut(a[i])]) { const w = find(s)?.work; if (w) hit.set(w.id, w); } });
+  for (const w of hit.values()) add(w.topic, 1); for (const t of say(/^喜歡的題材/)) cut(t).forEach((x) => add(x, 2));
+  const top = [...sum].sort((x, y) => y[1] - x[1]).slice(0, 4).map((x) => x[0]), names = [...hit.values()].map((w) => w.title);
+  if (top.length) out.push(['題材', top.join('、')]); for (const [k, re] of LINES) { const t = [...new Set(say(re))].join('、'); if (t) out.push([k, t]); }
+  if (names.length > 1) out.push(['提到', names.slice(0, 5).join('、') + (names.length > 5 ? ' 等 ' + names.length + ' 部' : '')]); return out;
 }
 
 /** 推角問卷：十二個 0/1 → 四軸各看多數（每軸三題，不會平手） */

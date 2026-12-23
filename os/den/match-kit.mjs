@@ -15,7 +15,7 @@ export const TALK = [['reply', '回訊息', [['fast', '很快'], ['free', '有�
   ['spoil', '劇透', [['no', '不要劇透'], ['warn', '先說一聲'], ['ok', '不介意']]], ['depth', '聊什麼', [['chat', '日常閒聊'], ['long', '深入討論'], ['any', '都可以']]], ['first', '誰先開口', [['me', '我先'], ['you', '等對方'], ['any', '都可以']]]];
 const GAMES = new Map(GAME.flatMap((g) => g[1])), TALKS = new Map(TALK.flatMap(([k, , o]) => o.map(([v, t]) => [k + v, t])));
 export const gameText = (a) => a.map((x) => GAMES.get(x)).filter(Boolean);
-export const talkText = (o) => TALK.map(([k, t]) => o[k] && [t, TALKS.get(k + o[k])]).filter((x) => x?.[1]);
+export const talkText = (o) => TALK.map(([k, t]) => o[k] && o[k] !== 'any' && [t, TALKS.get(k + o[k])]).filter((x) => x?.[1]);   // 「都可以」單獨寫出來看不懂在說哪一題，不列
 /** 可以自己決定公開的欄位 */
 export const SHOW = [['nick', '暱稱'], ['avatar', '頭像'], ['sign', '個性簽名'], ['topics', '常看題材'], ['game', '遊戲偏好'], ['talk', '交流習慣']];
 export const NOTE = '興趣相似度不代表真實的人際關係契合程度';

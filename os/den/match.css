@@ -30,7 +30,8 @@
 .mt-card h3 { display: flex; align-items: baseline; justify-content: space-between; font: 600 14px/1.5 var(--sans); }
 .mt-card h3 small { font-weight: 400; font-size: 12.5px; color: var(--ink2); }
 .mt-card .dn-shelf { height: 126px; margin-top: 6px; padding: 0 8px; }
-.mt-card .bits { margin-top: 14px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+.mt-card .bits { margin-top: 14px; font-size: 14.5px; line-height: 1.6; }
+.mt-card .bits + .sg { margin-top: 6px; }
 .mt-four { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; margin-top: 20px; }
 .mt-four dt { font-size: 12.5px; color: var(--ink2); }
 .mt-four dd { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
@@ -39,8 +40,9 @@
 .mt-lack { margin-top: 16px; font-size: 13px; color: var(--ink2); }
 .mt-more { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
 .mt-more > div { display: flex; gap: 14px; font-size: 13.5px; line-height: 1.6; } .mt-more dt { flex: none; width: 56px; color: var(--ink2); } .mt-more dd { min-width: 0; }
-.mt-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 -10px; font-size: 11.5px; color: var(--ink2); }
-.mt-card > footer p { line-height: 1.5; } .mt-card > footer button { flex: none; min-height: 44px; padding-left: 10px; font-size: 12.5px; font-weight: 600; color: var(--sel); }
+/* 相似度的但書：緊跟在分數與共同作品後面，不用捲就看得到 */
+.mt-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 -10px; font-size: 11.5px; color: var(--ink2); } .mt-note + .mt-more { margin-top: 8px; }
+.mt-note p { line-height: 1.5; } .mt-note button { flex: none; min-height: 44px; padding-left: 10px; font-size: 12.5px; font-weight: 600; color: var(--sel); }
 .mt-turn { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; font: 500 14px/1 var(--serif); color: var(--ink2); font-variant-numeric: tabular-nums; }
 .mt .so-foot > .so-ib { flex: 0 0 48px; width: 48px; height: 48px; }
 

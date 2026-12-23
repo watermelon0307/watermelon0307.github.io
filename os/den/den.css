@@ -76,7 +76,7 @@
 .dn-three.top > button.on small { color: var(--sel); font-weight: 600; } .dn-three.top > button.on b { color: var(--acc); }
 .dn-three.top > button:nth-child(3) { min-width: 0; margin-left: 10px; }
 .dn-bar { position: sticky; top: -4px; z-index: 2; display: flex; align-items: center; margin: 0 0 6px; padding: 4px 8px 4px 0; }
-.dn-stuck .dn-bar { background: color-mix(in srgb, var(--wk-bg0, #090E19) 94%, transparent); box-shadow: 0 1px 0 var(--line); }
+.dn-stuck .dn-bar { background: var(--wk-bg0, #090E19); box-shadow: 0 1px 0 var(--line); }
 .dn-bar > .so-chips { flex: 1; min-width: 0; margin: 0; padding: 4px var(--pad); }
 .dn-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px var(--pad) 10px; } .dn-tags .so-i { color: var(--ink3); }
 .dn-wait { margin: 14px calc(var(--pad) + 2px); }

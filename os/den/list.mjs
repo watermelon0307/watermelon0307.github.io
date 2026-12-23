@@ -107,7 +107,7 @@ export function openList(stage, { id, code, state = '' } = {}) {
       K.cats.length ? row({ icon: 'layers', title: '從常見作品挑', onclick: () => add({ browse: true }) }) : null)); };
     const owner = (l) => l.owner && h('button.dn-owner', { key: 'own', onclick: () => go(stage, 'person', { person: l.owner, id: l.owner.id }) }, avatar(l.owner, 28), h('span', name(nameOf(l.owner))), icon('chevron-right', 14));
 
-    v.body.addEventListener('scroll', () => { const b = v.el.querySelector('.dn-bar'); v.el.classList.toggle('dn-stuck', !!b && v.body.scrollTop > 40 && b.offsetTop <= v.body.scrollTop + 1); }, { passive: true });
+    v.body.addEventListener('scroll', () => { const b = v.el.querySelector('.dn-bar'); v.el.classList.toggle('dn-stuck', !!b && v.body.scrollTop > 40 && b.getBoundingClientRect().top <= v.body.getBoundingClientRect().top + 1); }, { passive: true });
     bar(); v.on(den.on((hit) => { if (!data || my()) if (!id || hit.has(id) || !hit.size) read(); })); v.onShow(() => { if (data) read(); }); read(true);
   });
 }

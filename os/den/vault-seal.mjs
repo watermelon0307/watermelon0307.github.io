@@ -52,7 +52,7 @@ export function milestones() {
   return { out: out.sort((a, b) => ((a.d || '') < (b.d || '') ? 1 : -1)), next: next.sort((a, b) => a[0] - b[0]) };
 }
 const say = (m) => [m.t, m.b].filter(Boolean).join(' ');
-export const look = (p, w = 160) => h('div.se-one', { style: { width: w + 'px' } }, mark(p.d, w)); export const mini = (w) => mark({ k: 'round', t: '推了一千天', b: '紀念', g: 'heart', d: '', s: 9 }, w);
+export const look = (p, w = 160) => h('div.vs-one', { style: { width: w + 'px' } }, mark(p.d, w)); export const mini = (w) => mark({ k: 'round', t: '推了一千天', b: '紀念', g: 'heart', d: '', s: 9 }, w);
 const page = (m, i, w) => h('div.se-pg', { style: { '--r': [-7, 5, -3, 8, -5][seed(m.id || m.t || 'x') % 5] + 'deg' } }, h('b', { 'data-no-hans': '' }, say(m)), h('span', mark(m, w)), h('time', (m.d || '').split('-').join('.')));
 export function openSeals(stage) {
   return stage.push((v) => {

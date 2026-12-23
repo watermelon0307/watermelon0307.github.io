@@ -15,7 +15,7 @@ export class Board {
   constructor(o) {
     Object.assign(this, { w: 100, h: 100, items: [], min: .3, max: 4, turn: true, scale: true, lockOut: true, ...o });
     this.nodes = new Map(); this.on = null; this.past = []; this.next = []; this.fingers = new Map();
-    this.guides = h('div.bd-guides', { 'aria-hidden': 'true' }); this.layer = h('div.bd-layer'); this.el = h('div.bd', { class: this.class, 'data-no-press': '' }, this.layer, this.guides);
+    this.guides = h('div.bd-guides', { 'aria-hidden': 'true' }); this.layer = h('div.bd-layer'); this.el = h('div.bd-base', { class: this.class, 'data-no-press': '' }, this.layer, this.guides);
     this.el.addEventListener('pointerdown', (e) => this.#down(e)); this.el.addEventListener('pointermove', (e) => this.#move(e));
     for (const t of ['pointerup', 'pointercancel']) this.el.addEventListener(t, (e) => this.#up(e));
     this.el.addEventListener('keydown', (e) => this.#key(e));

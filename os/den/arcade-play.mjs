@@ -29,7 +29,7 @@ function choice(stage, game, o) {
       roles: (q) => h('div.ar-tag', { key: 't' }, h('span.ar-ring', { style: { '--p': left / TIME }, role: 'timer', 'aria-label': '剩下時間' }, h('b', String(Math.ceil(left)))), h('h2', { key: 'q' + i }, q.q), run > 1 && h('span.run', '連對 ' + run)),
       world: (q) => h('div.ar-book', { key: 't' }, h('small', '《' + q.from + '》'), h('h2', { key: 'q' + i }, q.q)),
       scene: (q) => h('div.ar-film', { key: 't' }, sky(q.w), h('p', { key: 'q' + i }, q.q)),
-      shadow: (q) => h('div.ar-light', { key: 't', class: pick != null && 'on' }, h('span', silhouette(q.art)), h('small', pick != null ? q.what : '這是誰的東西？'))
+      shadow: (q) => h('div.ar-light', { key: 't', class: pick != null && 'on' }, h('span', silhouette(q.art)), h('small', pick != null ? q.what : q.body ? '這是誰？' : '這是誰的東西？'))
     };
     v.draw(() => { if (!qs) return v.err ? broken(v.err, again) : waiting(); const q = qs[i]; return [LOOK[game](q), opts(q), src(q)]; });
   });

@@ -18,8 +18,9 @@ export function openMatch(stage) {
   return stage.push((v) => {
     let S = null, error = null, at = 0, turn = '', dry = false;
     v.title('同好匹配'); v.el.classList.add('mt');
-    const take = (s) => { if (!v.alive) return; S = s; S.deck.sort((x, y) => (y.score.all ?? -1) - (x.score.all ?? -1)); error = null; at = Math.min(at, Math.max(0, S.deck.length - 1)); v.redraw(); foot(); };
-    const load = async () => { try { take(await rpc('match')); } catch (e) { if (!S) error = e; if (v.alive) { v.redraw(); foot(); } } };
+    let sent = 0, last = 0;   // 每次讀取編號：比較早送出、比較晚回來的，不能蓋掉剛翻開的名片
+    const take = (s, n = ++sent) => { if (!v.alive || n < last) return; last = n; S = s; S.deck.sort((x, y) => (y.score.all ?? -1) - (x.score.all ?? -1)); error = null; at = Math.min(at, Math.max(0, S.deck.length - 1)); v.redraw(); foot(); };
+    const load = async () => { const n = ++sent; try { take(await rpc('match'), n); } catch (e) { if (!S) error = e; if (v.alive) { v.redraw(); foot(); } } };
     const flip = (k) => { if (S.deck.length < 2) return; at = (at + k + S.deck.length) % S.deck.length; turn = k > 0 ? 'next' : 'prev'; v.redraw(); foot(); v.body.scrollTo({ top: 0 }); };
     const act = (d, what, said, back) => async () => { take(await rpc('match_act', { p_token: d.token, p_act: what })); stage.toast(said, back ? { action: { label: '復原', run: stage.run(async () => { take(await rpc('match_act', { p_token: d.token, p_act: 'back' })); }) } } : undefined); };
     const draw = stage.run(async () => { const had = S.deck.length; turn = 'deal'; at = 0; take(await rpc('match_draw')); dry = S.deck.length <= had; if (dry) v.redraw(); });
@@ -65,18 +66,17 @@ const who = (d) => d.nick || buddyName(d.kinds?.[0]);
 const kindText = (a) => BUDDY.filter((b) => a.includes(b[0])).map((b) => b[1]).join('、');
 // ---------- 一張匹配名片 ----------
 function face(d, v, own) {
-  const s = d.score, line = Object.keys(d.lines || {}).length > 0 && BUDDY.map((b) => d.lines[b[0]] && [b[1], d.lines[b[0]]]).filter(Boolean), same = s?.same || [], has = s ? PARTS.filter(([k]) => s[k] != null) : [], bits = s ? [...s.topics, ...s.likes.filter((x) => !s.topics.includes(x))].slice(0, 5) : [];
+  const s = d.score, line = Object.keys(d.lines || {}).length > 0 && BUDDY.map((b) => d.lines[b[0]] && [b[1], d.lines[b[0]]]).filter(Boolean), same = s?.same || [], has = s ? PARTS.filter(([k]) => s[k] != null) : [], bits = s ? [...s.topics, ...s.likes.filter((x) => !s.topics.includes(x))].slice(0, 5) : [], plays = gameText(d.game || []), says = talkText(d.talk || {});
   return [
     h('header', d.avatar ? avatar({ id: 'm', nickname: d.nick || '同好', avatar: d.avatar }, 56, { plain: true }) : sigil(d.token || 'me'), h('div', h('h2', d.nick ? name(d.nick) : buddyName(d.kinds[0])), h('small', d.nick ? kindText(d.kinds) + '搭子' : d.kinds.length > 1 ? '也找' + kindText(d.kinds.slice(1)) + '搭子' : '沒有公開暱稱')),
       s && s.all != null && (h('span.mt-all', h('b', String(s.all)), h('i', '%'), h('small', '相似度')))),
+    bits.length > 0 && h('p.bits', '都喜歡', bits.map((t, i) => [!i ? '' : i === bits.length - 1 ? '與' : '、', name(t)])),
     d.sign && h('p.sg', { 'data-no-hans': '' }, d.sign),
     line && h('div.say', line.slice(0, 3).map(([t, x]) => h('p', { key: t, 'data-no-hans': '' }, line.length > 1 && h('small', t), x))),
-    s && h('div.both', h('h3', same.length ? '你們都有' : '還沒有共同作品', s.same_n > same.length && h('small', '共 ' + s.same_n + ' 部')),
-      same.length > 0 && [h('span.dn-shelf', same.slice(0, fit(same, v)).map((x, i) => spine({ id: 's' + i, title: x.title, cat: x.cat }, { h: 116 }))), h('span.dn-plank')],
-      bits.length > 0 && h('p.bits', '都喜歡', bits.map((t, i) => [i ? '、' : '', name(t)]))),
     s && [has.length > 0 && h('dl.mt-four', has.map(([k, t]) => h('div', { key: k }, h('dt', t), h('dd', h('i', { style: { '--v': s[k] / 100 } }), h('b', s[k] + '%'))))), has.length < 4 && h('p.mt-lack', has.length ? PARTS.filter(([k]) => s[k] == null).map((x) => x[1]).join('、') + '：資料不夠' : '資料不夠，還算不出相似度')],
-    (d.topics || d.game || d.talk) && h('dl.mt-more', d.topics && h('div', h('dt', '常看題材'), h('dd', d.topics.join('、'))), d.game && h('div', h('dt', '遊戲偏好'), h('dd', gameText(d.game).join('、'))), d.talk && h('div', h('dt', '交流習慣'), h('dd', talkText(d.talk).map((x) => x[1]).join('、')))),
-    !own && h('footer', h('p', NOTE), h('button', { onclick: () => how(v.stage) }, '怎麼算的'))
+    same.length > 0 && h('div.both', h('h3', '共同入坑作品', s.same_n > same.length && h('small', '共 ' + s.same_n + ' 部')), h('span.dn-shelf', same.slice(0, fit(same, v)).map((x, i) => spine({ id: 's' + i, title: x.title, cat: x.cat }, { h: 116 }))), h('span.dn-plank')),
+    !own && h('div.mt-note', h('p', NOTE), h('button', { onclick: () => how(v.stage) }, '怎麼算的')),
+    (d.topics || plays.length > 0 || says.length > 0) && h('dl.mt-more', d.topics && h('div', h('dt', '常看題材'), h('dd', d.topics.join('、'))), plays.length > 0 && h('div', h('dt', '遊戲偏好'), h('dd', plays.join('、'))), says.length > 0 && h('div', h('dt', '交流習慣'), h('dd', says.map((x) => x[1]).join('、'))))
   ];
 }
 // 書架放得下幾本：書背 25–37 寬

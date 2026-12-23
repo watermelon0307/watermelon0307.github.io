@@ -38,9 +38,11 @@ export function start(stage, game) {
 }
 
 // 猜謎：題庫，或拿自己的坑單出題
+let asking = false;
 async function riddleFrom(stage) {
-  await den.ready().catch(() => {}); await ready('riddle').catch(() => {});
-  const mine = den.lists().flatMap((l) => den.items(l.id)).filter((x) => SEEN.has(x.state) && !x.hide).map(clues).filter(Boolean);
+  if (asking) return null; asking = true;
+  try { await den.ready(); if (!den.lists().length && den.state === 'busy') await Promise.race([den.sync(), new Promise((r) => setTimeout(r, 2500))]); } catch { /* 沒網路：用這台有的 */ } finally { asking = false; }   // 新裝置第一次：等坑單同步下來，才知道能不能拿來出題
+  await ready('riddle').catch(() => {}); const mine = den.lists().flatMap((l) => den.items(l.id)).filter((x) => SEEN.has(x.state) && !x.hide).map(clues).filter(Boolean);
   if (mine.length < 5) return play(stage, 'riddle');
   const k = await stage.choose({ title: '題目從哪裡來', items: [{ id: 'bank', icon: 'book', title: '題庫' }, { id: 'mine', icon: 'library', title: '我的坑單', value: mine.length + ' 部' }] }); if (!k) return null;
   return play(stage, 'riddle', k === 'mine' ? { qs: shuffle(mine).slice(0, 5), again: () => play(stage, 'riddle', { qs: shuffle(mine).slice(0, 5) }) } : {});

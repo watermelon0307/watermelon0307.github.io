@@ -97,6 +97,8 @@ async function mutate(jobs, { quiet = false } = {}) {
   return done;
 }
 const tell = (hit) => { for (const fn of [...subs]) { try { fn(hit || new Set()); } catch (e) { console.warn('[den]', e); } } };
+/** 名片開了「跟著坑單更新」：作品一改，「最近在看」就跟著換（沒開就什麼都不做） */
+let nowT = 0; subs.add(() => { clearTimeout(nowT); nowT = setTimeout(() => import('../social/net.mjs').then(({ prefs }) => prefs.peek('cardnow')?.auto && import('../profile/now.mjs').then((m) => m.syncNow())).catch(() => {}), 1200); });
 if (chan) chan.onmessage = async (e) => {   // 別的視窗改了：把那幾列重新讀一次
   const m = e.data; if (!booted || memoryOnly || m?.who !== who) return;
   try {

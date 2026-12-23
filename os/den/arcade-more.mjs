@@ -2,11 +2,13 @@
 import { h, icon, btn, iconBtn, area, input, field, list, row, section, empty, waiting, broken, css } from '../social/kit.mjs';
 import { go } from '../social/go.mjs';
 import { den } from './store.mjs';
-import { GAMES, bank, ready, dna, typeOf, lines, shuffle, norm } from './arcade-core.mjs';
+import { GAMES, bank, ready, dna, typeOf, interest, lines, shuffle, norm } from './arcade-core.mjs';
 import { share, local, keepBest } from './arcade-kit.mjs';
 import { shoot, inner } from './made.mjs';
 await css(import.meta.url, './arcade.css');
 export const SEEN = new Set(['done', 'doing', 'hold', 'again', 'in', 'fade']);
+/** 存成圖片時跟畫面上一樣寬 */
+const wide = (v, node) => shoot(h('div', { style: { width: inner(v, 460) + 'px' } }, node), { bg: true, pad: 16 });
 const today = () => { const d = new Date(); return d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'); };
 const start = (v, ids, then) => { const go = () => ready(...ids).then(async () => { const got = await Promise.all(ids.map(bank)); if (v.alive) { v.err = null; then(...got); v.redraw(); } }, (e) => { v.err = e; if (v.alive) v.redraw(); }); go(); return go; };
 
@@ -17,9 +19,9 @@ export function openDna(stage) {
     let rules = null, r = null, seen = false; v.title(GAMES.dna.name); v.el.classList.add('ar');
     const count = () => { if (!rules || !v.alive) return; const got = new Set(), items = den.lists().filter((l) => !NOT.has(l.kind)).flatMap((l) => den.items(l.id)).filter((x) => { const k = norm(x.title) + x.cat; if (got.has(k)) return false; got.add(k); return true; }); r = dna(items, rules); v.redraw(); tools(); };
     const again = start(v, ['dna'], (b) => { rules = b.rows; den.ready().catch(() => {}).then(() => { seen = true; count(); }); }); v.on(den.on(count));
-    const tools = () => { const ok = r && r.tagged >= 5; v.right(ok && iconBtn('share', '分享', () => share(stage, { game: 'dna', score: r.labels[0] ? r.labels[0].name : r.parts[0][0] + ' ' + r.parts[0][1] + '%', note: r.parts.slice(0, 3).map((p) => p[0] + ' ' + p[1] + '%').join('、'), make: () => shoot(card(r), { bg: true, pad: 16 }) }))); };
+    const tools = () => { const ok = r && r.tagged >= 5; v.right(ok && iconBtn('share', '分享', () => share(stage, { game: 'dna', score: r.labels[0] ? r.labels[0].name : r.parts[0][0] + ' ' + r.parts[0][1] + '%', note: r.parts.slice(0, 3).map((p) => p[0] + ' ' + p[1] + '%').join('、'), make: () => wide(v, card(r)) }))); };
     v.draw(() => { if (!r || !seen) return v.err ? broken(v.err, again) : waiting();
-      if (r.tagged < 5) return empty({ icon: 'library', title: '坑單的作品還不夠', text: '有題材的作品滿 5 部，才驗得出成分。現在有 ' + r.tagged + ' 部。', action: { label: '新增作品', onclick: () => go(stage, 'library') } });
+      if (r.tagged < 5) return empty({ icon: 'library', title: '坑單的作品還不夠', text: (r.n < 5 ? '滿 5 部才能鑑定，現在 ' : '填了題材、沒棄坑的才算，現在 ') + r.tagged + ' 部', action: { label: r.n < 5 ? '新增作品' : '打開坑單', onclick: () => go(stage, 'library') } });
       return [h('div.ar-pad', { key: 'c' }, card(r)), r.labels.length > 0 && section('為什麼有這些標示', { key: 'w' }, list(r.labels.slice(0, 12).map((x) => row({ key: x.name, title: x.name, sub: x.why }))))]; });
   });
 }
@@ -31,7 +33,7 @@ export function openType(stage) {
   return stage.push((v) => {
     let q = null, types = null, at = 0, picks = [], res = null; v.title(GAMES.type.name); v.el.classList.add('ar');
     const again = start(v, ['type'], (b) => { q = b.rows; types = b.types; });
-    const pick = (k) => { picks[at] = k; if (at + 1 < q.length) { at++; v.redraw(); } else { res = types[typeOf(picks, q)]; v.ask = null; v.redraw(); v.right(iconBtn('share', '分享', () => share(stage, { game: 'type', score: res[0], note: res[2].join('、'), make: () => shoot(letter(), { bg: true, pad: 16 }) }))); v.foot(btn('重新作答', () => { at = 0; picks = []; res = null; v.right(); v.foot(); v.redraw(); }, { block: true })); } };
+    const pick = (k) => { picks[at] = k; if (at + 1 < q.length) { at++; v.redraw(); } else { res = types[typeOf(picks, q)]; v.ask = null; v.redraw(); v.right(iconBtn('share', '分享', () => share(stage, { game: 'type', score: res[0], note: res[2].join('、'), make: () => wide(v, letter()) }))); v.foot(btn('重新作答', () => { at = 0; picks = []; res = null; v.right(); v.foot(); v.redraw(); }, { block: true })); } };
     const letter = () => h('article.ar-letter', h('small', '你會推的人'), h('h2', res[0]), h('p', res[1]), h('ul', res[2].map((x) => h('li', { key: x }, x))));
     v.guard(() => { if (!res && at > 0) { at--; v.redraw(); return false; } return true; });
     v.draw(() => { if (!q) return v.err ? broken(v.err, again) : waiting(); if (res) return h('div.ar-pad', { key: 'res' }, letter());
@@ -55,10 +57,10 @@ export function openHundred(stage) {
 }
 const PAGE = 14;
 function report(stage, q, d, wipe) {
-  const mine = Object.keys(d.a).map(Number).filter((i) => d.a[i].trim()).sort((a, b) => a - b); let on = mine.slice(0, PAGE); keepBest('hundred', mine.length);
+  const mine = Object.keys(d.a).map(Number).filter((i) => d.a[i].trim()).sort((a, b) => a - b), sum = interest(d.a, q); let on = mine.slice(0, PAGE); keepBest('hundred', mine.length);
   return stage.push((v) => {
-    v.title('百題報告'); v.el.classList.add('ar'); const sheet = () => h('article.ar-rep', h('header', h('h2', '百題問答'), h('small', '答了 ' + mine.length + ' 題・' + today())), h('dl', on.map((i) => h('div', { key: i }, h('dt', h('i', String(i + 1)), q[i][1]), h('dd', { 'data-no-hans': '' }, d.a[i].trim())))));
-    v.right(iconBtn('share', '分享', () => share(stage, { game: 'hundred', score: mine.length, unit: '題', note: on.length ? '最喜歡的一題：' + q[on[0]][1] : '', make: () => shoot(sheet(), { bg: true, pad: 16 }) })), wipe && iconBtn('more', '更多', (e) => stage.menu(e.currentTarget, [{ icon: 'trash', label: '清掉全部答案', bad: true, run: async () => { if (await stage.confirm({ title: '清掉全部答案？', text: '這台裝置上的 ' + mine.length + ' 個答案都會刪除，無法復原。', ok: '清掉', danger: true })) { v.close(); wipe(); } } }])));
+    v.title('興趣報告'); v.el.classList.add('ar'); const sheet = () => h('article.ar-rep', h('header', h('h2', '興趣報告'), h('small', '百題問答・答了 ' + mine.length + ' 題・' + today())), sum.length > 0 && h('dl.sum', sum.map(([k, t]) => h('div', { key: k }, h('dt', k), h('dd', { 'data-no-hans': '' }, t)))), h('dl', on.map((i) => h('div', { key: i }, h('dt', h('i', String(i + 1)), q[i][1]), h('dd', { 'data-no-hans': '' }, d.a[i].trim())))));
+    v.right(iconBtn('share', '分享', () => share(stage, { game: 'hundred', score: mine.length, unit: '題', note: sum[0]?.[1] || '', make: () => wide(v, sheet()) })), wipe && iconBtn('more', '更多', (e) => stage.menu(e.currentTarget, [{ icon: 'trash', label: '清掉全部答案', bad: true, run: async () => { if (await stage.confirm({ title: '清掉全部答案？', text: '這台裝置上的 ' + mine.length + ' 個答案都會刪除，無法復原。', ok: '清掉', danger: true })) { v.close(); wipe(); } } }])));
     v.draw(() => [h('div.ar-pad', { key: 'r' }, sheet()), mine.length > PAGE && list(row({ key: 'c', title: '放哪幾題', value: on.length + ' / ' + PAGE, onclick: pick }))]);
     const pick = () => { const s = stage.sheet({ title: '選最多 ' + PAGE + ' 題', full: true, body: () => list(mine.map((i) => row({ key: i, title: q[i][1], sub: d.a[i], checked: on.includes(i), square: true, onclick: () => { on = on.includes(i) ? on.filter((x) => x !== i) : on.length < PAGE ? [...on, i].sort((a, b) => a - b) : on; s.redraw(); v.redraw(); } }))) }); };
   });
@@ -71,7 +73,7 @@ export function openBingo(stage) {
     const fresh = (t) => { const s = sets.find((x) => x[0] === t) || sets[0], c = shuffle(s[1]).slice(0, 24); c.splice(12, 0, '送你一格'); d = { t: s[0], c, m: c.map((_, i) => (i === 12 ? 1 : 0)) }; keep(); };
     const again = start(v, ['bingo'], (b) => { sets = b.rows; if (!d?.c || d.c.length !== 25) fresh(sets[0][0]); tools(); });
     const won = () => lines(d.m), board = () => { const L = won(), in_ = new Set(L.flat()); return h('article.ar-bingo', h('header', h('h2', d.t), h('small', L.length ? L.length + ' 條線' : today())), h('div.grid', { role: 'group', 'aria-label': d.t }, d.c.map((t, i) => h('button', { key: i, class: [in_.has(i) && 'won', i === 12 && 'free'], 'aria-pressed': !!d.m[i], onclick: () => { if (i === 12) return; const had = won().length; d.m[i] = d.m[i] ? 0 : 1; keep(); const n = won().length; if (n > had) keepBest('bingo', n); v.redraw(); } }, d.m[i] ? ring(i) : null, h('span', t))))); };
-    const tools = () => v.right(iconBtn('share', '分享', () => share(stage, { game: 'bingo', score: won().length, unit: '條線', note: d.t + '，圈了 ' + (d.m.reduce((a, b) => a + b, 0) - 1) + ' 格', make: () => shoot(h('div', { style: { width: inner(v, 460) + 'px' } }, board()), { bg: true, pad: 16 }) })));
+    const tools = () => v.right(iconBtn('share', '分享', () => share(stage, { game: 'bingo', score: won().length, unit: '條線', note: d.t + '，圈了 ' + (d.m.reduce((a, b) => a + b, 0) - 1) + ' 格', make: () => wide(v, board()) })));
     v.draw(() => { if (!sets) return v.err ? broken(v.err, again) : waiting(); return [h('div.ar-pad', { key: 'b' }, board()), list(row({ key: 't', title: '主題', value: d.t, onclick: change }), row({ key: 'n', title: '重新抽一張', chevron: false, onclick: async () => { if (d.m.filter(Boolean).length > 1 && !(await stage.confirm({ title: '重新抽一張？', text: '現在圈好的會清掉。', ok: '重新抽' }))) return; fresh(d.t); v.redraw(); } }))]; });
     const change = async () => { const t = await stage.choose({ title: '主題', value: d.t, items: sets.map((s) => ({ id: s[0], title: s[0] })) }); if (t && t !== d.t) { if (d.m.filter(Boolean).length > 1 && !(await stage.confirm({ title: '換成「' + t + '」？', text: '現在圈好的會清掉。', ok: '換主題' }))) return; fresh(t); v.redraw(); } };
   });
@@ -87,7 +89,7 @@ export function openShade(stage) {
     const pick = stage.run(async () => { const { pickPhotos } = await import('../social/media.mjs'), [p] = await pickPhotos({ multi: false, max: 1, side: 900, bytes: 500000 }); if (!p) return; const { cutSheet } = await import('./cutout.mjs'), got = await cutSheet(stage, p.data); if (got) { img = got; shown = false; paint(); } });
     const paint = () => { v.redraw(); v.right(img && iconBtn('share', '分享', send)); v.foot(img ? [btn('換一張', pick, { class: 'fit' }), btn(shown ? '蓋回去' : '看答案', () => { shown = !shown; paint(); }, { kind: 'main' })] : btn('選圖片', pick, { kind: 'main', block: true, icon: 'image-plus' })); };
     const card = (open) => h('div.ar-light', { class: open && 'on' }, h('span', h('img', { src: img, alt: '', class: open ? '' : 'sil' })), h('small', open && name ? name : '這是誰？'));
-    const send = () => share(stage, { game: 'shadow', score: '這是誰？', unit: '', note: '我出的一題', make: async () => shoot(h('div', { style: { width: inner(v, 460) + 'px' } }, await baked()), { bg: true, pad: 16 }) });
+    const send = () => share(stage, { game: 'shadow', score: '這是誰？', unit: '', note: '我出的一題', make: async () => wide(v, await baked()) });
     // 存成圖時先把剪影畫死在圖裡，別人拿到的檔案裡不會有原圖
     const baked = async () => { const im = await new Promise((ok, no) => { const x = new Image(); x.onload = () => ok(x); x.onerror = () => no(new Error('圖片讀不出來')); x.src = img; }), c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#1B2433'; g.fillRect(0, 0, c.width, c.height); return h('div.ar-light', h('span', h('img', { src: c.toDataURL('image/png'), alt: '' })), h('small', '這是誰？')); };
     v.draw(() => (img ? [h('div', { key: 'c' }, card(shown)), h('div.ar-pad', { key: 'n' }, field('答案', input({ value: name, max: 20, placeholder: '角色名字', label: '答案', oninput: (x) => { name = x; } })))] : empty({ key: 'e', icon: 'image-plus', title: '拿你的推角來出題', text: '剪影用你自己的圖片產生，只在這台裝置處理，不會上傳。' }))); paint();

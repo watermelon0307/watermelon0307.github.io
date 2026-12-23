@@ -44,7 +44,7 @@
 .md-iris { position: relative; } .md-iris::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--e, 1.4px); background: var(--md-iris); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
 
 /* 自由擺放的板子（board.mjs） */
-.bd { position: relative; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; } .bd-layer, .bd-guides { position: absolute; inset: 0; } .bd-guides { pointer-events: none; }
+.bd-base { position: relative; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; } .bd-layer, .bd-guides { position: absolute; inset: 0; } .bd-guides { pointer-events: none; }
 .bd-it { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; outline: none; -webkit-touch-callout: none; } .bd-it > * { display: block; width: 100%; height: 100%; pointer-events: none; }
 .bd-it.move { cursor: grabbing; } .bd-it.on::after { content: ""; position: absolute; inset: -5px; border-radius: var(--on, 10px); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.8px var(--acc-fill); pointer-events: none; }
 .bd-guides > i { position: absolute; background: var(--acc-fill); opacity: .8; } .bd-guides > .v { top: 0; bottom: 0; width: 1px; } .bd-guides > .h { left: 0; right: 0; height: 1px; }

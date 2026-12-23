@@ -21,7 +21,7 @@ export function openCosts(stage) {
       const parts = group(by), top = parts[0]?.[1] || 1, shown = open ? parts : parts.slice(0, 7), sum = (k) => rows.reduce((s, r) => s + Math.round(r[k] * conv(r) * 100), 0) / 100, wait = all.filter((g) => paid(g) && within(g, span) && !g.book && spent(g)?.all > 0);
       return [
         segmented([['m', '月'], ['y', '年'], ['all', '全部']], mode, (x) => { span = x === 'm' ? (span.length === 4 && span !== today.slice(0, 4) ? span + '-12' : today.slice(0, 7)) : x === 'y' ? (span || today).slice(0, 4) : ''; open = false; v.redraw(); }, { label: '期間', key: 'seg', name: 'gc-span' }),
-        h('div.gc-top', { key: 'top' }, mode !== 'all' && h('div.gc-when', iconBtn('chevron-left', '往前', () => { span = shift(span, -1); v.redraw(); }), h('span', say(span)), iconBtn('chevron-right', '往後', () => { span = shift(span, 1); v.redraw(); }, { disabled: future })),
+        h('div.gx-top', { key: 'top' }, mode !== 'all' && h('div.gc-when', iconBtn('chevron-left', '往前', () => { span = shift(span, -1); v.redraw(); }), h('span', say(span)), iconBtn('chevron-right', '往後', () => { span = shift(span, 1); v.redraw(); }, { disabled: future })),
           h('p.gc-sum', h('i', MONEY[main][0]), h('b', show(one.sum, main, { sign: false }))),
           u != null && h('div.gc-bud', h('span.bar', { class: u > 1 && 'over' }, h('i', { style: { width: Math.min(100, u * 100) + '%' } })), h('small', h('span', u > 1 ? '超出 ' + show(one.sum - cap, main) : '還有 ' + show(cap - one.sum, main)), h('span', '預算 ' + show(cap, main)))), u == null && mode !== 'all' && btn('設定預算', () => setup(stage, L.id), { small: true })),
         mode === 'y' ? year(all, span, main, rate, (m) => { span = m; v.redraw(); }) : null,

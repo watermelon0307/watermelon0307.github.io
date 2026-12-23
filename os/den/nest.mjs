@@ -105,7 +105,7 @@ export function openNest(stage, o = {}) {
   return stage.push((v) => {
     let ready = false, err = null, notes = [], friends = [];
     v.el.classList.add('nt-room'); v.title('我的小窩', { big: true });
-    v.right(iconBtn('eye', '誰看得到', () => set().then((m) => m.openSee(stage))), iconBtn('sliders', '佈置小窩', (e) => set().then((m) => m.menu(stage, e.currentTarget))));
+    v.right(iconBtn('eye', '誰看得到', () => set().then((m) => m.openSee(stage))), iconBtn('sliders', '佈置小窩', (e) => { const at = e.currentTarget; return set().then((m) => m.menu(stage, at)); }));
     const loadMates = () => mates.all().then((l) => { notes = l.filter((x) => !x.npc); if (v.alive && ready) v.redraw(); });
     const load = async () => { try { err = null; await den.ready(); ready = true; if (v.alive) v.redraw(); const got = await import('./moved.mjs').then((m) => m.move()); if (got) { await loadMates(); if (v.alive) { v.redraw(); if (got.goods || got.ocs || got.oshi || got.door) stage.toast('原本的東西都搬進來了'); } } } catch (e) { if (!ready) err = e; else stage.fail(e); if (v.alive) v.redraw(); } };
     const act = {
@@ -132,7 +132,7 @@ export function openNest(stage, o = {}) {
 function visit(stage, user) {
   return stage.push((v) => {
     let r = undefined, err = null, d = { now: [], books: [], count: 0, oshi: [], goods: [], tickets: [], ocs: [], mates: 0, friends: [] };
-    const nick = nameOf(user), title = () => { const n = r?.door?.name || (user.id && (user.remark || user.nickname || user.nick) ? nick : ''); return n ? h('span', { 'data-no-hans': '' }, n + ' 的小窩') : '小窩'; };
+    let who = user; const nick = () => nameOf(who), title = () => { const n = r?.door?.name || (who.id && (who.remark || who.nickname || who.nick) ? nick() : ''); return n ? h('span', { 'data-no-hans': '' }, n + ' 的小窩') : '小窩'; };
     v.el.classList.add('nt-room'); v.title(title(), { big: true });
     const see = (t) => r.parts.some((p) => p.t === t), of = (k) => r.faces.filter((f) => f.raw === k);
     const load = async () => {
@@ -145,13 +145,15 @@ function visit(stage, user) {
         }), see('oshi') && open('oshi').then((l) => { d.oshi = l.map(asPerson).filter((p) => !['out', 'fade'].includes(p.state)); }), see('cabinet') && open('goods').then((l) => { d.goods = l.map(asGood).filter((g) => g.state === 'done'); }), see('ticket') && open('vault').then((l) => { d.tickets = l.map(asPiece).filter((p) => p.t === 'ticket'); }), see('oc') && open('oc').then((l) => { d.ocs = l.map(asOc); })]);
       } catch (e) { err = e; } if (v.alive) v.redraw();
     };
-    const u = { id: user.id, nickname: nick }, act = { shelf: () => go(stage, 'library', { user: u }), work: () => d.main && go(stage, 'list', { id: d.main.id }), oshi: () => go(stage, 'oshi', { user: u }), person: () => go(stage, 'oshi', { user: u }), goods: () => go(stage, 'goods', { user: u }), good: () => go(stage, 'goods', { user: u }), tickets: () => go(stage, 'vault', { user: u }), ticket: () => go(stage, 'vault', { user: u }), ocs: () => go(stage, 'oc', { user: u }), oc: (x) => import('./oc.mjs').then((m) => m.openOne(stage, { o: x, all: d.ocs })), music: () => {}, notice: () => stage.sheet({ title: '公告', body: h('p.nt-full', { 'data-no-hans': '' }, r.parts.find((p) => p.t === 'notice').x.text) }), mates: () => {} };
+    const u = { id: user.id, get nickname() { return nick(); } }, act = { shelf: () => go(stage, 'library', { user: u }), work: () => d.main && go(stage, 'list', { id: d.main.id }), oshi: () => go(stage, 'oshi', { user: u }), person: () => go(stage, 'oshi', { user: u }), goods: () => go(stage, 'goods', { user: u }), good: () => go(stage, 'goods', { user: u }), tickets: () => go(stage, 'vault', { user: u }), ticket: () => go(stage, 'vault', { user: u }), ocs: () => go(stage, 'oc', { user: u }), oc: (x) => import('./oc.mjs').then((m) => m.openOne(stage, { o: x, all: d.ocs })), music: () => {}, notice: () => stage.sheet({ title: '公告', body: h('p.nt-full', { 'data-no-hans': '' }, r.parts.find((p) => p.t === 'notice').x.text) }), mates: () => {} };
     v.draw(() => {
       if (r === undefined) return err ? broken(err, () => { err = null; v.redraw(); load(); }) : waiting();
       if (!r) return empty({ icon: 'door', title: '這間小窩沒有開門' });
-      return [door(r.door, { nick, person: user.id ? { ...user, nickname: nick } : null }), wall(d, r.parts, inner(v), act)];
+      return [door(r.door, { nick: nick(), person: user.id ? { ...who, nickname: nick() } : null }), wall(d, r.parts, inner(v), act)];
     });
     const ro = new ResizeObserver(() => r && v.redraw()); ro.observe(v.body); v.on(() => ro.disconnect()); load();
+    // 相框裡沒放照片的，用他的頭像；進來的地方不一定帶得到，是好友就從通訊錄補
+    if (user.id && !user.avatar && signedIn()) import('../social/share.mjs').then((m) => m.contacts((c) => { const f = (c.friends || []).find((x) => x.id === user.id); if (!f || !v.alive) return; who = { ...f, ...user, avatar: f.avatar }; v.title(title(), { big: true }); if (r) v.redraw(); })).catch(() => {});
   });
 }
 export { door, seeName, partOf, old };

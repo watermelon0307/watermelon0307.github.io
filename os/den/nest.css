@@ -19,7 +19,7 @@
 .nt-face > .so-pic, .nt-face > .so-av { width: 100% !important; height: 100% !important; border-radius: 3px !important; } .nt-face .so-pic img, .nt-face .so-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
 .nt-who { flex: 1; min-width: 0; padding-top: 13px; } .nt-who h1 { font: 700 27px/1.24 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; } .nt-who h1.long { font-size: 21px; }
 .nt-who p { margin-top: 4px; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.7; color: var(--ink2); }
-.nt-sign { margin: 14px 0 0 !important; padding: 0 4px; font: 500 15.5px/1.75 var(--serif); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; }
+.nt-sign { white-space: pre-line; margin: 14px 0 0 !important; padding: 0 4px; font: 500 15.5px/1.75 var(--serif); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; }
 
 /* ── 牆 ── */
 .nt-sec { margin: 34px var(--pad) 0; }

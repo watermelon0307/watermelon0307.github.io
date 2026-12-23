@@ -30,7 +30,10 @@ const all = (kind) => den.lists({ kind }).flatMap((l) => den.items(l.id, { sort:
 
 // ---------- 顏色 ----------
 export const COLORS = ['#7FA3C9', '#5F7FB0', '#8E8CC4', '#A98BBF', '#C98FAE', '#D08484', '#D3A06F', '#D2BC74', '#8FB48E', '#6FAEA6', '#8C98A8', '#5C6675'];
-export const isColor = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
+export const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+// x. 開頭的欄位伺服器只管大小，裡面長什麼樣由寫的人決定。別人的推角、收藏讀進來先對一次形狀和顏色：
+// 壞掉的一筆不會讓整面牆打不開，顏色也不能換成 url(…) 去載外面的圖
+const arr = (x) => (Array.isArray(x) ? x : []), rec = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : null), str = (x) => (typeof x === 'string' ? x : typeof x === 'number' ? String(x) : ''), hue = (c) => (isColor(c) ? c : ''), few = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x));
 export const seed = (s) => { let n = 7; for (const ch of String(s)) n = (n * 33 + ch.codePointAt(0)) >>> 0; return n; };
 export const colorOf = (p) => (isColor(p?.color) ? p.color : COLORS[seed(p?.name || p?.title || '') % COLORS.length]);
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), hex = (a) => '#' + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
@@ -46,7 +49,8 @@ export const swatches = (value, onchange) => h('div.md-sw', { role: 'radiogroup'
 export const FANS = [['in', '本命'], ['doing', '推'], ['want', '想了解'], ['fade', '淡了'], ['done', '畢業']];
 export const fanName = (s) => FANS.find((x) => x[0] === s)?.[1] || '推';
 /** 伺服器或這台的一筆 → 一位（或一團、一對）推角 */
-export const asPerson = (i) => { const x = i.x || {}; return { id: i.id, list: i.list, name: i.title, k: x.k || 'solo', work: i.f.work || i.series || '', birth: i.f.birth || '', cv: i.f.cv || '', color: x.c || '', since: i.since || '', state: i.state === 'wait' ? 'doing' : i.state, why: i.note || '', cover: i.cover || '', form: x.f || '', mem: x.mem || [], pair: x.pair || null, days: x.days || [], hist: x.hist || [], pics: x.pics || [], cal: x.cal || {}, same: x.same || '', ord: i.ord ?? null, hide: !!i.hide, at: i.at, born: i.born, raw: i }; };
+export const asPerson = (i) => { const x = i.x || {}; return { id: i.id, list: i.list, name: i.title, k: ['group', 'cp'].includes(x.k) ? x.k : 'solo', work: str(i.f.work) || i.series || '', birth: str(i.f.birth), cv: str(i.f.cv), color: hue(x.c), since: i.since || '', state: i.state === 'wait' ? 'doing' : i.state, why: i.note || '', cover: i.cover || '', form: str(x.f), mem: arr(x.mem).map(rec).filter((m) => m && str(m.n)).map((m) => ({ n: str(m.n), c: hue(m.c), i: str(m.i), top: !!m.top })), pair: rec(x.pair) && { a: str(x.pair.a), b: str(x.pair.b), ca: hue(x.pair.ca), cb: hue(x.pair.cb) },
+  days: arr(x.days).map(rec).filter((d) => d && str(d.id)).map((d) => ({ id: str(d.id), n: str(d.n), d: str(d.d), y: d.y !== false })), hist: arr(x.hist).map(rec).filter((e) => e && str(e.d)).map((e) => ({ d: str(e.d), s: str(e.s), ...(str(e.t) ? { t: str(e.t) } : {}) })), pics: arr(x.pics).map(rec).filter((q) => q && str(q.i)).map((q) => few({ i: str(q.i), k: str(q.k), by: str(q.by), src: str(q.src), n: str(q.n), d: str(q.d) })), cal: rec(x.cal) || {}, same: str(x.same), ord: i.ord ?? null, hide: !!i.hide, at: i.at, born: i.born, raw: i }; };
 const place = { in: 0, doing: 1, want: 2, fade: 3, out: 3, hold: 3, heard: 2, done: 4 };
 export const people = (o = {}) => all('oshi').map(asPerson).filter((p) => !o.k || p.k === o.k).sort((a, b) => place[a.state] - place[b.state] || (a.ord ?? 1e15) - (b.ord ?? 1e15) || a.born - b.born);
 export const person = (id) => { const i = den.item(id); return i ? asPerson(i) : null; };
@@ -55,14 +59,17 @@ export const cpName = (p) => (p.pair ? [p.pair.a, p.pair.b].filter(Boolean).join
 
 // ---------- 周邊 ----------
 export const TYPES = ['徽章', '立牌', '小卡', '色紙', '掛件', '玩偶', '海報', '其他'];
-export const HAVE = [['done', '已收'], ['hold', '預購'], ['doing', '待到貨'], ['want', '願望'], ['out', '已轉讓']];
+export const HAVE = [['done', '已收'], ['hold', '預購'], ['doing', '待到貨'], ['want', '願望'], ['out', '已轉讓'], ['ret', '已退款']];   // 退款＝狀態一樣是 out，另外記 x.ret；錢算出去也算回來
 export const haveName = (s) => HAVE.find((x) => x[0] === s)?.[1] || (s === 'drop' ? '不收了' : '待確認');
-export const asGood = (i) => { const x = i.x || {}, at = x.at || null; return { id: i.id, list: i.list, name: i.title, type: TYPES.includes(i.f.type) ? i.f.type : i.f.type === '吧唧' ? '徽章' : '其他', num: Math.max(1, +i.f.num || 1), cost: i.f.cost ?? null, cur: x.cur || 'TWD', ship: x.ship ?? null, back: x.back ?? null, since: i.since || '', state: i.state, series: i.topic || '', set: i.series || '', ver: i.sub || '', who: x.who || i.tags.find((t) => t !== '最愛') || '', mm: x.mm || null, from: x.from || '', shop: x.shop || '', due: x.due || '', place: i.f.place || '', at, note: i.note || '', cover: i.cover || (typeof i.f.pic === 'string' ? i.f.pic : '') || '', fav: i.tags.includes('最愛'), book: x.book || null, bell: x.bell || '', born: i.born, raw: i }; };
+/** 還在手上，或已經付錢在等：痛包、祭壇、紀念冊挑周邊時只看這些 */
+export const kept = (g) => ['done', 'hold', 'doing'].includes(g.state);
+export const asGood = (i) => { const x = i.x || {}, at = rec(x.at); return { id: i.id, list: i.list, name: i.title, type: TYPES.includes(i.f.type) ? i.f.type : i.f.type === '吧唧' ? '徽章' : '其他', num: Math.max(1, +i.f.num || 1), cost: i.f.cost ?? null, cur: str(x.cur) || 'TWD', ship: x.ship ?? null, back: x.back ?? null, since: i.since || '', state: i.state, ret: i.state === 'out' && !!x.ret, st: i.state === 'out' && x.ret ? 'ret' : i.state, series: i.topic || '', set: i.series || '', ver: i.sub || '', who: str(x.who) || i.tags.find((t) => t !== '最愛') || '', mm: x.mm || null, from: str(x.from), shop: str(x.shop), due: str(x.due), place: str(i.f.place), at: at && { ...(str(at.c) ? { c: str(at.c) } : {}), ...(+at.n ? { n: +at.n } : {}) }, note: i.note || '', cover: i.cover || (typeof i.f.pic === 'string' ? i.f.pic : '') || '', fav: i.tags.includes('最愛'), book: rec(x.book), bell: str(x.bell), born: i.born, raw: i }; };
 export const goods = () => all('goods').map(asGood);
 
 // ---------- 虛擬收藏 ----------
 export const KINDS = { altar: '角色祭壇', bag: '痛包', shelf: '虛擬書櫃', ticket: '電子票根', album: '角色紀念冊', seal: '紀念章', doll: '娃娃衣櫃', poster: '展覽海報', stamp: '興趣郵票', card: '收藏卡冊' };
-export const asPiece = (i) => ({ id: i.id, list: i.list, t: i.x.t || '', title: i.title, d: i.x.d || {}, x: i.x, cover: i.cover || '', show: !i.hide, born: i.born, at: i.at, raw: i });
+const tidy = (d) => { const o = { ...rec(d) }; if (o.c != null && !isColor(o.c)) delete o.c; return o; };
+export const asPiece = (i) => ({ id: i.id, list: i.list, t: str(i.x.t), title: i.title, d: tidy(i.x.d), x: i.x, cover: i.cover || '', show: !i.hide, born: i.born, at: i.at, raw: i });
 export const pieces = (t) => all('vault').map(asPiece).filter((p) => !t || p.t === t);
 export const piece = (id) => { const i = den.item(id); return i ? asPiece(i) : null; };
 /** 新的一律先不公開 */
@@ -82,7 +89,7 @@ export const scribble = (n, o = {}) => svg('svg.md-scr', { viewBox: '0 0 24 24',
 const single = (t) => /^[\x20-\x7e]+$/.test(t);
 /** 名字排成的一張牌：應援色的水彩底、直排宋體、一點手寫的筆畫。o.flat＝小尺寸只留名字的頭一兩個字 */
 export function nameplate(name, color, o = {}) {
-  const n = [...String(name || '')], s = seed(name), latin = single(name), c = color || COLORS[s % COLORS.length];
+  const n = [...String(name || '')], s = seed(name), latin = single(name), c = hue(color) || COLORS[s % COLORS.length];
   return h('span.md-np', { key: 'np', class: ['v' + (s % 3), latin && 'latin', o.flat ? 'flat' : n.length > 9 ? 'long' : n.length > 4 ? 'mid' : 'few'], style: { '--c': c, '--k': inkOn(mix(c, '#FFFFFF', s % 3 === 1 ? .08 : .58)) } }, h('b', { 'data-no-hans': '' }, o.flat ? (latin ? n.slice(0, 2).join('') : n[0] || '？') : name), !o.flat && scribble(s >>> 4), !o.flat && o.sub && h('small', { 'data-no-hans': '' }, o.sub));
 }
 /** 一位推角的圖。團推沒有圖就把成員拼在一起，CP 沒有圖就是兩張半邊 */
