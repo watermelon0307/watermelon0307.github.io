@@ -51,9 +51,9 @@ async function launchRoutes() {
   }
   console.log('✓ Native startup handles signed-out, saved and legacy sessions, blocked storage and invalid local records');
 }
-async function open(platform,external,{shell=false,account=false,nameCard=false}={}) {
+async function open(platform,external,{shell=false,account=false,nameCard=false,motion=false}={}) {
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-TW',
-    reducedMotion:'reduce',serviceWorkers:'block'});
+    reducedMotion:motion?'no-preference':'reduce',serviceWorkers:'block'});
   const p=await ctx.newPage();
   const trace={otp:[],verified:[],token:[],prefetch:[],redirect:null,link:null,allowLink:false};
   p.on('pageerror',e=>errors.push(e.message));
@@ -62,9 +62,9 @@ async function open(platform,external,{shell=false,account=false,nameCard=false}
     if(location.pathname==='/intro/index.html'&&!localStorage.getItem('yowen_supabase_auth_v1'))
       localStorage.setItem('warmth.profile',JSON.stringify({name:'上一位使用者',preset:'butterfly'}));
   });
-  await p.addInitScript(({base,platform})=>{
+  await p.addInitScript(({base,platform,motion})=>{
     window.YOWEN_AUTH_CONFIG={supabaseUrl:base,supabasePublishableKey:'fixture-only',provider:'supabase',googleOAuthEnabled:true,appleOAuthEnabled:true};
-    localStorage.setItem('warmth.intro.settings',JSON.stringify({v:2,intro:'short',quality:'low',reduce:true,theme:'abyss',sound:false}));
+    localStorage.setItem('warmth.intro.settings',JSON.stringify({v:2,intro:'short',quality:'low',reduce:!motion,theme:'abyss',sound:false}));
     for(const k of ['warmth.intro.v2','warmth.intro.v3','warmth.intro.seen'])localStorage.setItem(k,'1');
     if(platform==='web')return;
     // A new account has no saves or other linked services. Resolve those
@@ -90,7 +90,7 @@ async function open(platform,external,{shell=false,account=false,nameCard=false}
       App:{addListener,getLaunchUrl:async()=>({url:sessionStorage.getItem('mock-launch')})},
       Browser:{addListener,open:async({url})=>{mock.opened=url},close:async()=>{mock.closed++}}
     }};
-  },{base,platform});
+  },{base,platform,motion});
   await ctx.route('**/*',async r=>{
     const req=r.request(),u=new URL(req.url());
     if(u.origin!==base)return r.abort();
@@ -169,6 +169,11 @@ async function open(platform,external,{shell=false,account=false,nameCard=false}
     await p.waitForURL(gate,{waitUntil:'domcontentloaded',timeout:30000});
     assert.equal(new URL(p.url()).searchParams.get('next'),'/');
     if(!shell)assert.equal(main.length,0,'signed-out startup should not fetch the desktop');
+  }
+  if(motion){
+    await p.waitForFunction(()=>['gate','auth'].includes(document.querySelector('#app')?.dataset.state));
+    if(await p.locator('#app').getAttribute('data-state')==='gate')
+      await p.locator('#gateDirect').tap({timeout:25000});
   }
   await p.locator('#app[data-state="auth"] #emailInput').waitFor();
   await p.waitForFunction(()=>!!window.WARMTH_INTRO?.provider && !!window.__warmthAuthUI);
@@ -301,9 +306,11 @@ async function directEntry(){
   }finally{await ctx.close()}
 }
 async function sharedDevice(){
-  for(const stale of [false,true]){
-    const {p,agree,ctx,trace}=await open('ios',{email:true},{nameCard:true});
+  for(const {motion,stale} of [{motion:true,stale:false},{motion:false,stale:true}]){
+    const {p,agree,ctx,trace}=await open('ios',{email:true},{nameCard:true,motion});
     try {
+      assert.equal(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),!motion);
+      assert.equal(await p.locator('#pane-code').evaluate(el=>getComputedStyle(el).filter),'none');
       await p.locator('#emailInput').fill(user.email);
       await agree();
       await p.locator('#sendCode').tap();
@@ -311,6 +318,7 @@ async function sharedDevice(){
       await p.locator('#otpInput').fill('123456');
       const name=p.locator('#app[data-state="login"] #nameInput');
       await name.waitFor();
+      assert.equal(await p.locator('#authCard').evaluate(el=>getComputedStyle(el).filter),'none');
       assert.equal(await name.inputValue(),'');
       assert.equal(await p.locator('#presets [aria-checked=true]').getAttribute('data-id'),'moon');
       await name.fill('新使用者');

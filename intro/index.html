@@ -1194,6 +1194,9 @@ html.official #auth .kicker { display:block; color:var(--crystal); font-size:13p
 #guestForum header { padding:2px 14px 2px 8px; display:flex; align-items:center; justify-content:space-between; gap:8px; font:500 13px var(--sans); }
 #guestForum button { min-height:44px; padding:0 8px; font-size:14px; }
 #guestForum iframe { min-height:0; flex:1; width:100%; display:block; border:0; background:#121418; }
+/* WebKit 在輸入框自動聚焦時疊加模糊轉場，可能中斷驗證。保留位移、淡入和開場動畫。 */
+html.official #auth .pane, html.official #auth .sg,
+html.official #auth .card, html.official #login .card { filter:none!important; }
 @media (prefers-reduced-motion:reduce) {
   html.official #auth .card,html.official #auth .card > *,html.official #auth .pane,
   html.official #auth .suggest,html.official #auth .sg,html.official #auth .field-line { transition:none!important; animation:none!important; }
