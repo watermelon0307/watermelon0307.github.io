@@ -29,5 +29,7 @@ export function CastRow({ list, end }) {
 }
 const nameOfKind = (o) => (o.kind === 'record' ? (o.props?.type && o.collectionId && loreType(o.props.type).id === o.props.type ? loreType(o.props.type).name : store.peek(o.collectionId)?.title) : kindInfo(o.kind).name) || '';
 /** 最近改過的東西：什麼、哪一種、多久以前 */
-export const Recent = ({ list }) => html`<ul class="cr-recent">${list.map((o) => html`<li key=${o.id}><a href=${routeOf(o)}><${Icon} n=${o.kind === 'record' && o.props?.type ? loreType(o.props.type).icon : iconOf(o) || 'file'} /><span>${titleOf(o)}</span><small>${nameOfKind(o)}・${fmtAgo(o.updatedAt)}</small></a></li>`)}</ul>`;
+// 角色、素材都是 record：圖示看它在哪個集合，世界設定再分地點、組織、歷史
+const recentIcon = (o) => { const set = o.kind === 'record' && store.peek(o.collectionId); return (set && (set.part === 'lore' ? loreType(o.props?.type).icon : set.icon)) || iconOf(o) || 'file'; };
+export const Recent = ({ list }) => html`<ul class="cr-recent">${list.map((o) => html`<li key=${o.id}><a href=${routeOf(o)}><${Icon} n=${recentIcon(o)} /><span>${titleOf(o)}</span><small>${nameOfKind(o)}・${fmtAgo(o.updatedAt)}</small></a></li>`)}</ul>`;
 export const countText = (w) => { const n = castOf(w.id).length; return n ? `${n} 位角色` : typeOf(w).name; };

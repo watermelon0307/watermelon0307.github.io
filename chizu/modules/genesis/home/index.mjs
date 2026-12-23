@@ -5,7 +5,7 @@ import { blobs } from '../../../core/blobs.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { Page, Btn, IconBtn, Icon, Img, Area, Seg, Row, List, Chip, Spinner, useTalk, useFileDrop, useDebounced, pickFiles, sheet, toast, prompt, isPhone, cx } from '../../../core/ui.mjs';
 import { usePlace } from '../../../ai/context.mjs';
-import { modelFor, canSee } from '../generate/model.mjs';
+import { modelFor, eyes } from '../generate/model.mjs';
 import { job, loadJob, start, discard } from '../generate/job.mjs';
 import { myApps } from '../apps/list.mjs';
 import { AppIcon, Phone, LookPick, MODES, lookName } from './parts.mjs';
@@ -27,8 +27,8 @@ function Pending({ pane }) {
 export const pickApp = (title) => sheet(({ close }) => html`<${List}>${myApps().map((a) => html`<${Row} key=${a.id} lead=${html`<${AppIcon} icon=${a.icon} color=${a.color} size=${40} />`} title=${a.title} sub=${a.desc} onClick=${() => close(a.id)} />`)}</${List}>`, { title, size: 's' }).done;
 
 export default function Home({ query }) {
-  const pane = usePane(), wide = pane.size === 'wide', apps = myApps(), [text, setText] = useState(memo.text || query?.say || ''), [mode, setModeRaw] = useState(memo.mode || settings.peek('genesis.mode', 'smart')), [look, setLookRaw] = useState(memo.look), [images, setImages] = useState(memo.images), [busy, setBusy] = useState(false), drop = useRef(), area = useRef();
-  Object.assign(memo, { text, mode, look, images }); const setMode = (m) => { settings.set('genesis.mode', m); setModeRaw(m); }, talk = useTalk({ value: text, set: setText, who: 'genesis', sep: '，' }), model = modelFor(null, { images: images.length > 0 }), draft = useDraft(text, look, wide), empty = !text.trim() && !images.length;
+  const pane = usePane(), wide = pane.size === 'wide', apps = myApps(), [text, setText] = useState(memo.text || query?.say || ''), [mode, setModeRaw] = useState(memo.mode || settings.peek('genesis.mode', 'smart')), [look, setLookRaw] = useState(memo.look), [images, setImages] = useState(memo.images), [busy, setBusy] = useState(false), [seen, setSeen] = useState(null), drop = useRef(), area = useRef();
+  Object.assign(memo, { text, mode, look, images }); const setMode = (m) => { settings.set('genesis.mode', m); setModeRaw(m); }, talk = useTalk({ value: text, set: setText, who: 'genesis', sep: '，' }), model = modelFor(), seer = images.length > 0 ? eyes() : null, draft = useDraft(text, look, wide), empty = !text.trim() && !images.length;
   useEffect(() => { loadJob(); }, []); usePlace({ title: '造物：做一個新的應用', ids: [] });
 
   const addImages = async (files) => { const pics = files.filter((f) => f.type.startsWith('image/')).slice(0, 4); if (!pics.length) return; const ids = await Promise.all(pics.map((f) => blobs.put(f))); setImages((l) => [...l, ...ids].slice(0, 4)); area.current?.focus(); };
@@ -36,8 +36,14 @@ export default function Home({ query }) {
   useFileDrop(drop, ({ files }) => files.length && fromFiles(files));
   const begin = async () => {
     const said = (await talk.done()).trim(); if ((!said && !images.length) || busy) return area.current?.focus();
-    if (images.length && !canSee(model)) return toast('看圖要有看得懂圖片的模型。先接上，或拿掉圖片、用說的。', { tone: 'warn', action: { label: '接上模型', run: () => pane.go('#/agents/models') } });
+    if (images.length && !seer) return readHere(said);
     setBusy(true); try { await start({ said, mode, look, images }); memo.text = ''; memo.images = []; pane.go('#/genesis/make'); } catch (e) { console.error(e); toast(e.message, { tone: 'bad' }); setBusy(false); }
+  };
+  // 圖不離開這台裝置：讀出字和框，照位置拼第一版
+  const readHere = async (words) => {
+    if (busy) return; const said = words ?? (await talk.done()).trim(), ctl = new AbortController(); setBusy(true); setSeen({ k: 0, stop: () => ctl.abort() });
+    try { const { readPicture, sketchDraft } = await import('../generate/sketch.mjs'), got = []; for (const [i, id] of images.entries()) { got.push(await readPicture(id, { signal: ctl.signal, onProgress: (k) => setSeen((s) => s && { ...s, k: (i + k) / images.length }) })); ctl.signal.throwIfAborted?.(); } await start({ said, mode, look, images, sketch: sketchDraft(got, { said, look }) }); memo.text = ''; memo.images = []; pane.go('#/genesis/make'); }
+    catch (e) { if (e.name !== 'AbortError') { if (!/[\u4e00-\u9fff]/.test(e.message || '')) console.error(e); toast(/[\u4e00-\u9fff]/.test(e.message || '') ? e.message : '這張圖讀不了。換一張，或直接用說的。', { tone: 'warn', ms: 8000 }); } setBusy(false); } finally { setSeen(null); }
   };
   const blank = async () => { const name = await prompt({ title: '從零開始', text: '先取個名字，之後還能改。', placeholder: '例如：我的小書房', ok: '打開編輯器', validate: (v) => (v.trim() ? '' : '取個名字才找得到它') }); if (!name) return; const [{ installApp }, { blankApp }] = await Promise.all([import('../../../genesis/install.mjs'), import('../../../genesis/spec.mjs')]); const app = installApp({ ...blankApp(), name: name.trim(), theme: { id: look || 'auto' } }); pane.go('#/genesis/build/' + app.id); };
   const remake = async () => { if (!apps.length) return toast('還沒有應用可以改。先做一個，之後想改哪裡說一聲就好。'); const id = apps.length === 1 ? apps[0].id : await pickApp('要改哪一個'); if (id) pane.go('#/genesis/edit/' + id); };
@@ -52,7 +58,8 @@ export default function Home({ query }) {
         <form class=${cx('ge-say', talk.on && 'is-hearing')} onSubmit=${(e) => { e.preventDefault(); begin(); }}>
           <${Area} areaRef=${area} rows=${3} max=${240} value=${text} onInput=${setText} onEnter=${begin} auto=${!isPhone.peek() && !text} aria-label="想做什麼" placeholder="例如：記錄看過的動畫，有評分、標籤和觀看進度，還想看年度回顧" />
           ${images.length > 0 && html`<div class="ge-pics">${images.map((id) => html`<span key=${id}><${Img} id=${id} alt="參考圖" /><${IconBtn} n="x" size="s" label="拿掉這張圖" onClick=${() => setImages((l) => l.filter((x) => x !== id))} /></span>`)}</div>`}
-          <footer><${IconBtn} n="image-plus" label="放圖片或手繪稿" onClick=${sketch} />${talk.can && html`<${IconBtn} n=${talk.on ? 'square' : 'mic'} label=${talk.on ? '說完了' : '用說的'} on=${talk.on} onClick=${talk.toggle} />`}<span class="sp" /><${Btn} kind="primary" type="submit" busy=${busy} disabled=${empty} iconEnd="arrow-right">開始創造</${Btn}></footer></form>
+          <footer><${IconBtn} n="image-plus" label="放圖片或手繪稿" onClick=${sketch} />${talk.can && html`<${IconBtn} n=${talk.on ? 'square' : 'mic'} label=${talk.on ? '說完了' : '用說的'} on=${talk.on} onClick=${talk.toggle} />`}<span class="sp" /><${Btn} kind="primary" type="submit" busy=${busy} disabled=${empty} iconEnd="arrow-right">${!images.length ? '開始創造' : seer ? '送出圖片，開始創造' : '讀圖上的字，開始創造'}</${Btn}></footer></form>
+        ${images.length > 0 && html`<div class="ge-look">${seen ? html`<p role="status"><${Spinner} size=${16} />正在這台裝置上讀圖 ${Math.round(seen.k * 100)}%</p><button type="button" class="cz-link" onClick=${seen.stop}>停下來</button>` : seer ? html`<p>圖片會送給「${seer.name}」看。</p><button type="button" class="cz-link" disabled=${busy} onClick=${() => readHere()}>不送出去，只讀圖上的字</button>` : html`<p>圖片留在這台裝置，只讀上面的字和框，看不懂圖案。</p><a class="cz-link" href="#/agents/models">接上看得懂圖的模型</a>`}</div>`}
         <div class="ge-ideas" role="group" aria-label="靈感">${IDEAS.map(([name, icon, said]) => html`<${Chip} key=${name} icon=${icon} on=${text === said} onClick=${() => { setText(text === said ? '' : said); area.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }}>${name}</${Chip}>`)}</div>
         <section class="ge-pick"><h2>怎麼做</h2><${Seg} block label="怎麼做" value=${mode} onChange=${setMode} options=${MODES.map(({ v, label, icon }) => ({ v, label, icon }))} /><p>${how.sub}${offline ? html`。還沒接上模型，會先用現成骨架拼。<a href="#/agents/models">接上模型</a>` : ''}</p></section>
         <section class="ge-pick"><h2>長什麼樣子<small>${look ? lookName(look) : '不選就照內容配'}</small></h2><${LookPick} value=${look} onChange=${setLookRaw} /></section>

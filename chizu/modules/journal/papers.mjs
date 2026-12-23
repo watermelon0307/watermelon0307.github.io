@@ -12,6 +12,11 @@ const frame = (m, c, w = 0.7) => `<rect x="${m}" y="${m}" width="${W - m * 2}" h
 const vignette = (c, k = 0.24) => `<radialGradient id="v" cx=".5" cy=".48" r=".78"><stop offset=".55" stop-color="${c}" stop-opacity="0"/><stop offset="1" stop-color="${c}" stop-opacity="${k}"/></radialGradient>${fill('v')}`;
 const grad = (stops, x2 = 0, y2 = 1) => `<linearGradient id="g" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>${fill('g')}`;
 
+// 霧光：幾團很柔的光疊在一起。用放射漸層，不用模糊濾鏡，印出來一樣滑順
+const glow = (spots) => spots.map(([x, y, r, c, o], i) => `<radialGradient id="m${i}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${r}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset=".45" stop-color="${c}" stop-opacity="${f(o * 0.62)}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>${fill('m' + i)}`).join('');
+const cross = (c, s = 40, a = 3) => tile(s, s, `<path d="M${s / 2 - a} ${s / 2}h${2 * a}M${s / 2} ${s / 2 - a}v${2 * a}" stroke="${c}" stroke-width=".8"/>`) + fill();
+const modules = (c) => `<path d="${range(28, 292, 88).flatMap((x) => range(28, 448, 84).map((y) => `M${x} ${y}h80v76h-80Z`)).join('')}" stroke="${c}" stroke-width=".6"/>`;
+
 // 暈染：幾團顏色，用雜訊把邊緣推開，像水彩乾掉的樣子
 const wash = (spots, { seed = 4, push = 110, soft = 5, edge = 0.5 } = {}) => svg(W, H, `<filter id="w" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".011 .014" numOctaves="4" seed="${seed}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="${push}" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="${soft}"/></filter>${spots.map(([x, y, rx, ry, c, o]) => `<g filter="url(#w)" opacity="${o}"><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"/><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" stroke="${c}" stroke-width="5" opacity="${edge}"/></g>`).join('')}`);
 
@@ -41,6 +46,8 @@ export const PAPERS = [
   { id: 'dots-taro', name: '紫色點陣', group: '格線', base: '#FCFBFF', tex: 'fine', gap: 16, art: () => dots('#CBC3E3') },
   { id: 'seyes', name: '法式格', group: '格線', base: '#FFFFFC', tex: 'fine', gap: 32, top: 64, art: () => range(16, H - 1, 8).map((y, i) => hl(y, i % 4 === 2 ? '#B9B6DA' : '#DEE6F0', i % 4 === 2 ? 0.7 : 0.45)).join('') + range(72, W - 1, 32).map((x) => vl(x, '#D3CFE6', 0.5)).join('') + vl(56, '#E3A0A6', 0.8) },
   { id: 'iso', name: '三角格', group: '格線', base: '#FDFEFD', tex: 'fine', art: () => isometric('#DDE4DF') },
+  { id: 'cross', name: '十字格', group: '格線', base: '#FFFFFF', gap: 40, art: () => cross('#C4C4BF') },
+  { id: 'module', name: '模矩格', group: '格線', base: '#FFFFFF', gap: 84, top: 28, art: () => modules('#DADAD5') },
   { id: 'music', name: '樂譜', group: '格線', base: '#FFFCF3', tex: 'fine', art: () => staves('#B7A993') },
   { id: 'penman', name: '四線格', group: '格線', base: '#FFFFFD', tex: 'fine', gap: 52, art: () => penman('#B9CBD8', '#EFC3C3') },
   { id: 'manuscript', name: '稿紙', group: '格線', base: '#FFFDF6', tex: 'fine', art: () => manuscript('#D9A08E') },
@@ -60,6 +67,10 @@ export const PAPERS = [
   { id: 'wash-matcha', name: '抹茶暈', group: '暈染', base: '#FEFEFA', tex: 'fine', wash: () => wash([[50, 500, 170, 90, '#C4D3A2', 0.52], [350, 550, 130, 60, '#DCE2B4', 0.5], [370, 40, 90, 60, '#D8E3C1', 0.5]], { seed: 3 }) },
   { id: 'wash-berry', name: '莓果暈', group: '暈染', base: '#FFFDFC', tex: 'fine', wash: () => wash([[70, 50, 150, 70, '#F6C3C6', 0.55], [350, 480, 120, 110, '#F9D9C6', 0.5], [330, 30, 90, 50, '#F6CFDD', 0.45]], { seed: 17 }) },
   { id: 'dawn', name: '晨霧', group: '暈染', base: '#FFFDFA', tex: 'fine', art: () => grad([[0, '#F9DFD0', 0.75], [0.38, '#FBF2E6', 0.5], [0.75, '#E9F0F4', 0.55], [1, '#D3E2EC', 0.8]]) },
+  { id: 'mist', name: '霧光', group: '霧光', base: '#F5F4FF', tex: 'fine', art: () => glow([[340, 70, 260, '#FFC6DE', 0.72], [40, 40, 250, '#C9D4FF', 0.85], [60, 420, 280, '#D9C9FF', 0.72], [370, 520, 270, '#BFE3FF', 0.8]]) },
+  { id: 'mist-peach', name: '霧桃', group: '霧光', base: '#FFF8F4', tex: 'fine', art: () => glow([[70, 60, 270, '#FFD2BF', 0.75], [360, 180, 250, '#FFDDEB', 0.8], [60, 500, 260, '#FFEBC4', 0.8], [360, 520, 240, '#E3D4FF', 0.6]]) },
+  { id: 'mist-mint', name: '霧青', group: '霧光', base: '#F3FBFA', tex: 'fine', art: () => glow([[330, 60, 270, '#BDEBDF', 0.75], [40, 180, 250, '#CFE6FF', 0.8], [350, 430, 260, '#E1DBFF', 0.65], [70, 540, 250, '#D4F2D8', 0.75]]) },
+  { id: 'mist-night', name: '霧夜', group: '霧光', base: '#23284A', tex: 'fine', ink: '#F1F0FF', dark: true, art: () => glow([[330, 70, 260, '#7B6BC9', 0.6], [30, 230, 260, '#3E6CA6', 0.55], [340, 430, 260, '#9A5E9E', 0.42], [90, 560, 240, '#4A56A8', 0.6]]) },
   { id: 'gingham', name: '粉格布', group: '花樣', base: '#FFFAF9', tex: 'fine', art: () => tile(28, 28, '<path d="M0 0h14v28H0Z" fill="#F0AEB5" opacity=".26"/><path d="M0 0h28v14H0Z" fill="#F0AEB5" opacity=".26"/>') + fill() },
   { id: 'check-butter', name: '奶油格布', group: '花樣', base: '#FFFDF6', tex: 'fine', art: () => tile(32, 32, '<path d="M0 0h10v32H0Z" fill="#F1D48C" opacity=".32"/><path d="M0 0h32v10H0Z" fill="#F1D48C" opacity=".32"/><path d="M20.500 0V32M0 20.500H32" stroke="#D9B765" stroke-width=".6" opacity=".5"/>') + fill() },
   { id: 'pinstripe', name: '細條紋', group: '花樣', base: '#FDFEFF', tex: 'fine', art: () => tile(12, 12, '<path d="M6 0V12" stroke="#C6DAE6" stroke-width=".8"/>') + fill() },

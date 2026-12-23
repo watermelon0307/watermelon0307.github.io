@@ -87,3 +87,10 @@ function readRis(text) {
   }).filter(Boolean);
 }
 export const readRefs = (text) => { const t = String(text || ''); return (/^TY\s{2}-/m.test(t) ? readRis(t) : readBib(t)).map((r) => ({ id: shortId(8), ...r })); };
+
+/** 研究室的一份來源 → 這裡的一筆。from 記著是哪一份，同一份不會加兩次 */
+const AS = { article: 'paper', conf: 'paper', preprint: 'paper', book: 'book', chapter: 'book', thesis: 'thesis', report: 'report', news: 'news' };
+export function fromSource(s) {
+  const name = (a) => a.literal || (isHan((a.family || '') + (a.given || '')) ? `${a.family || ''}${a.given || ''}` : [a.family, a.given].filter(Boolean).join(', ')), type = AS[s.type] || 'web', where = s.type === 'chapter' ? [s.container, s.publisher] : type === 'book' || type === 'thesis' ? [s.publisher || s.container] : [s.container || s.publisher];
+  return { id: shortId(8), from: s.id, type, title: s.title, authors: (s.authors?.length ? s.authors : s.editors || []).map(name).filter(Boolean), year: String(s.date || '').slice(0, 4), source: where.filter(Boolean).join('，'), vol: s.volume || '', issue: s.issue || '', pages: s.pages || '', url: s.url || '', doi: s.doi || '', visited: s.accessed || '' };
+}

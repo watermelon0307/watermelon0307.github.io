@@ -1,4 +1,5 @@
 // 第一次打開看得到的範例：一篇讀到一半、有畫線的，一篇英文附對照的，一個只有網址的，一組分頁。
+import { store } from '../../core/store.mjs';
 import { mdToBlocks } from '../../fmt/md.mjs';
 
 const RAIN = `山上的雨下來之後，不會馬上流走。大約三成滲進土裡，慢慢往下走。這個過程可能要好幾個月，也可能要幾十年。
@@ -32,7 +33,8 @@ const NAMES = [['We forget names faster than faces, and there is a simple reason
 
 export function samples({ create, day }) {
   const rain = mdToBlocks(RAIN).blocks, mark = (id, text, color, note = '') => ({ id, from: 0, to: 0, text, color, type: 'highlight', note, at: day(-1) + 'T21:10:00+08:00' });
-  create('webclip', { title: '一場雨怎麼變成山泉', url: 'https://example.com/mountain/spring-water', site: '山邊讀物', byline: '林小滿', published: day(-20), lang: 'zh-Hant', excerpt: '山上的雨下來之後，不會馬上流走。大約三成滲進土裡，慢慢往下走。', blocks: rain, state: 'reading', progress: 0.24, tags: ['自然'], marks: [mark('m_s1', '大約三成滲進土裡，慢慢往下走。', 'cheese', '其他七成去哪裡了？蒸發和地表流走？'), mark('m_s2', '水走得愈慢，就愈乾淨。', 'matcha'), mark('m_s3', '同一座山的幾個泉口，常常排在差不多的高度', 'sea', '下次爬山可以找找看')], via: 'bookmarklet' });
+  const clip = create('webclip', { title: '一場雨怎麼變成山泉', url: 'https://example.com/mountain/spring-water', site: '山邊讀物', byline: '林小滿', published: day(-20), lang: 'zh-Hant', excerpt: '山上的雨下來之後，不會馬上流走。大約三成滲進土裡，慢慢往下走。', blocks: rain, state: 'reading', progress: 0.24, tags: ['自然'], marks: [mark('m_s1', '大約三成滲進土裡，慢慢往下走。', 'cheese', '其他七成去哪裡了？蒸發和地表流走？'), mark('m_s2', '水走得愈慢，就愈乾淨。', 'matcha'), mark('m_s3', '同一座山的幾個泉口，常常排在差不多的高度', 'sea', '下次爬山可以找找看')], via: 'bookmarklet' });
+  const cited = store.all('source').find((o) => o.sample && o.title === clip.title && !o.from); if (cited) store.update(cited.id, { from: clip.id }, { undo: false });   // 研究室的範例引用這一篇，誰先建都接得起來
   const en = NAMES.map(([t], i) => ({ id: 'b_name0' + i, type: i === 2 ? 'heading' : 'paragraph', ...(i === 2 ? { level: 2 } : null), content: t, indent: 0 }));
   create('webclip', { title: 'Why names slip away', url: 'https://example.com/mind/why-names-slip-away', site: 'Small Notes', byline: 'Ada Lin', published: day(-6), lang: 'en', excerpt: 'We forget names faster than faces, and there is a simple reason for it.', blocks: en, state: 'new', tags: ['記憶'], trans: { from: 'en', to: 'zh-Hant', items: Object.fromEntries(NAMES.map(([, t], i) => ['b_name0' + i, t])) }, via: 'bookmarklet' });
   create('webclip', { title: '泉水 - 維基百科', url: 'https://zh.wikipedia.org/wiki/%E6%B3%89', site: 'zh.wikipedia.org', excerpt: '', state: 'new', via: 'link' });

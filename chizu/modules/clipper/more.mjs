@@ -6,7 +6,7 @@ import { go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { nowISO, fmtAgo, isDate } from '../../core/time.mjs';
 import { Btn, Icon, IconBtn, Input, Field, DateField, TagField, Note, Spinner, Empty, sheet, toast, download, copyText, menu, cx } from '../../core/ui.mjs';
-import { textOf, hasText, refreshClip, dayText } from './data.mjs';
+import { textOf, hasText, refreshClip, dayText, lookClip } from './data.mjs';
 import { checkOne, STATES, isBroken } from './check.mjs';
 import { archiveLinks, searchLinks, cleanUrl, hostOf, textLink } from './url.mjs';
 
@@ -30,7 +30,7 @@ export function openMarks(clip, { jump, open }) {
   return sheet(({ close }) => html`<${Marks} id=${clip.id} jump=${(mid) => { close(); setTimeout(() => jump(mid), 200); }} open=${open} />`, { title: '畫線', side: true });
 }
 function Marks({ id, jump, open }) {
-  const c = store.get(id), list = (c?.marks || []).slice().sort((a, b) => a.from - b.from); if (!list.length) return html`<${Empty} small icon="highlighter" title="這一篇沒有畫線了" />`;
+  const c = lookClip(id), list = (c?.marks || []).slice().sort((a, b) => a.from - b.from); if (!list.length) return html`<${Empty} small icon="highlighter" title="這一篇沒有畫線了" />`;
   return html`<div class="cw-marks"><div class="mk-list">${list.map((m) => html`<button type="button" key=${m.id} class=${cx('mk-it', 't-' + m.color, m.type === 'underline' && 'is-u')} onClick=${() => jump(m.id)}><i /><span><b>${m.text}</b>${m.note && html`<p>${m.note}</p>`}</span></button>`)}</div><footer><${Btn} icon="notebook-text" onClick=${() => marksToNote(c)}>整理成筆記</${Btn}><${Btn} icon="copy" kind="plain" onClick=${async () => { await copyText(list.map((m) => `「${m.text}」${m.note ? '\n' + m.note : ''}`).join('\n\n') + `\n\n——${c.title}${c.url ? '\n' + c.url : ''}`); toast('複製好了', { icon: 'check' }); }}>全部複製</${Btn}></footer></div>`;
 }
 
@@ -46,7 +46,7 @@ function Info({ clip, close }) {
 export function openHealth(clip) { return sheet(({ close }) => html`<${Health} id=${clip.id} close=${close} />`, { title: '原文與連結', size: 'm' }); }
 const FEW = 40;
 function Health({ id, close }) {
-  const c = store.get(id), [busy, set] = useState(''), [diff, setDiff] = useState(null); if (!c) return null;
+  const c = lookClip(id), [busy, set] = useState(''), [diff, setDiff] = useState(null); if (!c) return null;
   const run = async (k, fn) => { set(k); try { await fn(); } catch (e) { if (e.name !== 'AbortError') toast(e.message, { tone: 'warn', ms: 5000 }); } set(''); };
   const look = () => run('look', async () => { store.update(id, { check: await checkOne(c.url) }, { undo: false, keepTime: true }); });
   const compare = () => run('diff', async () => { const { fetchPage } = await import('./take.mjs'), fresh = await fetchPage(c.url), { diffLines } = await import('../../text/diff.mjs'), { blocksToText } = await import('../../fmt/blocks.mjs'), d = diffLines(textOf(c), blocksToText(fresh.blocks)).filter((x) => x.text.trim()); setDiff({ fresh, add: d.filter((x) => x.op === 'add'), del: d.filter((x) => x.op === 'del') }); });

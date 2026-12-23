@@ -47,8 +47,8 @@ export function AgendaView({ ctx }) {
     const top = box.current.getBoundingClientRect().top + 40, at = [...box.current.querySelectorAll('.cv-g')].find((g) => g.getBoundingClientRect().bottom > top)?.dataset.date;
     if (at && monthOf(at) !== monthOf(seen.current || ctx.date)) { seen.current = at; ctx.look(at); }
   };
-  return html`<div class="cv-scroll cv-ag" ref=${box} onScroll=${follow}><button type="button" class="cv-back" onClick=${back}><${Icon} n="chevron-up" />看更早的</button>
+  return html`<div class="cv-scroll cv-ag" ref=${box} onScroll=${follow}><button type="button" class="cv-past" onClick=${back}><${Icon} n="chevron-up" />看更早的</button>
     ${groups.length > 0 && html`<${Months} ctx=${ctx} groups=${groups} title=${ctx.embed ? null : monthOf(ctx.date)} />`}
     ${!groups.length && !more && html`<${Empty} icon="calendar" title="接下來沒有安排" text="有新的日程就會列在這裡。" action=${ctx.canAdd && html`<${Btn} icon="plus" onClick=${(e) => ctx.add({ date: ctx.date }, e.currentTarget)}>加日程</${Btn}>`} />`}
-    <i ref=${end} class="cv-end" />${!more && groups.length > 0 && html`<button type="button" class="cv-back" onClick=${() => grow((s) => ({ far: s.far + 360, ahead: s.ahead + STEP }))}><${Icon} n="chevron-down" />${dayTitle(to)}以後的</button>`}</div>`;
+    <i ref=${end} class="cv-tail" />${!more && groups.length > 0 && html`<button type="button" class="cv-past" onClick=${() => grow((s) => ({ far: s.far + 360, ahead: s.ahead + STEP }))}><${Icon} n="chevron-down" />${dayTitle(to)}以後的</button>`}</div>`;
 }

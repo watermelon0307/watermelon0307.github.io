@@ -4,7 +4,7 @@ import { go } from '../../core/router.mjs';
 
 const pet = () => import('./pet.mjs');
 export default defineModule({
-  id: 'mascot', name: '桌寵', en: 'Mascot', icon: 'cat', tint: 'cheese', group: 'system', order: 9, base: import.meta.url, desc: '芝芝的房間：衣服、動作與陪伴', keywords: '寵物 芝芝 桌面寵物 換裝 帽子 衣服 小貓 吉祥物 GIF VRM GLB 3D',
+  id: 'mascot', name: '桌寵', en: 'Mascot', icon: 'cat', tint: 'cheese', group: 'system', order: 9, base: import.meta.url, desc: '芝芝的房間：衣服、動作與陪伴', keywords: '寵物 芝芝 桌面寵物 換裝 帽子 衣服 小貓 吉祥物 GIF VRM GLB 3D Live2D',
   // type：set 一套搭配、act 自訂動作、body 自己的角色
   kinds: [{ kind: 'mascot', name: '桌寵', icon: 'cat', linkable: false, recent: false, route: () => '#/mascot', defaults: { type: 'set' } }],
   tools: () => import('./late.mjs').then((m) => m.tools),

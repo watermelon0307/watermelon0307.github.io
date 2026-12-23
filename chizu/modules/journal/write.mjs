@@ -8,7 +8,7 @@ import { paperOf } from './papers.mjs';
 import { frameGeo } from './tapes.mjs';
 import { styleOf, faceList } from './styles.mjs';
 import { settle, setEl, setMood, setSky, savePage, spill, roomOf, TIGHT } from './data.mjs';
-import { tapTrack } from './model.mjs';
+import { tapTrack, calMonth } from './model.mjs';
 import { keepPhotos, placePhotos } from './photos.mjs';
 
 const MARK = 23;                                                                       // 清單記號佔的寬度，和 paper.css 的 .jn-li 一樣
@@ -31,7 +31,7 @@ function fieldOf(page, el, k) {
   if (el.t === 'text') return { box: [0, 0, el.w, el.h], t: el, text: el.text || '', list: !!el.mark, one: el.role === 'title' || (el.fit && el.h < el.lh * 1.9) };
   const st = styleOf(page.style);
   if (el.t === 'photo') { const g = frameGeo(el.frame, el.w, el.h).cap; return g && { box: g, t: { font: el.capFont || st.pen, size: Math.min(14, g[3] * 0.5), lh: g[3], color: el.capColor || '#5B4A40', align: 'center' }, text: el.cap || '', one: true }; }
-  if (el.t !== 'table') return null; const c = modelOf(el, page).cells.find((x) => x.k === k), lh = c && Math.min(18, c.box[3]); return c && { box: c.box, t: { font: st.pen, size: c.size, lh, color: el.color || st.ink, align: el.look === 'soft' ? 'center' : 'left', py: Math.max(0, (c.box[3] - lh) / 2) }, text: c.text, one: true };
+  if (el.t !== 'table') return null; const c = modelOf(el, page).cells.find((x) => x.k === k), lh = c && Math.min(c.lh || 18, c.box[3]); return c && { box: c.box, t: { font: st.pen, size: c.size, lh, color: el.color || st.ink, align: el.look === 'soft' ? 'center' : 'left', py: Math.max(0, (c.box[3] - lh) / 2) }, text: c.text, one: true };
 }
 function offsetAt(e) {
   const d = document, p = d.caretPositionFromPoint?.(e.clientX, e.clientY), r = p ? { n: p.offsetNode, o: p.offset } : ((x) => x && { n: x.startContainer, o: x.startOffset })(d.caretRangeFromPoint?.(e.clientX, e.clientY)), tx = r?.n?.nodeType === 3 && r.n.parentElement.closest('.jn-tx'); if (!tx || tx.classList.contains('is-hint')) return null;
@@ -84,7 +84,7 @@ export function useWriter({ page, save, peek }, { onPhoto } = {}) {
   const cell = async (x, key, anchor) => {
     const p = peek(), id = x.id; if (x.t === 'table') return start(id, String(key));
     if (x.t === 'track') { const c = modelOf(x, p).cells.find((v) => String(v.k) === String(key)); if (!c) return; const r = tapTrack(x, c.k); if (r.page?.mood) return void setMood(p, r.page.mood); if (r.page?.sky) return void setSky(p, r.page.sky); if (!r.ask) return void save({ elements: setEl(p, id, r) }, { label: '點一格', merge: 'jntap' + id }); const d = await pickDate(anchor, x.to, { quick: false }); if (d !== undefined) save((q) => ({ elements: setEl(q, id, { to: d }) }), { label: '改倒數的日子' }); return; }
-    const m = x.m || p.date.slice(0, 7), v = await prompt({ title: `${+m.slice(5)} 月 ${key} 日`, value: x.notes?.[key] || '', placeholder: '這一天的事', multiline: true }); if (v !== null) save((q) => ({ elements: q.elements.map((o) => (o.id === id ? { ...o, notes: { ...o.notes, [key]: v.trim() } } : o)) }), { label: '寫月曆' });
+    const m = calMonth(x, p), v = await prompt({ title: `${+m.slice(5)} 月 ${key} 日`, value: x.notes?.[key] || '', placeholder: '這一天的事', multiline: true }); if (v !== null) save((q) => ({ elements: q.elements.map((o) => (o.id === id ? { ...o, notes: { ...o.notes, [key]: v.trim() } } : o)) }), { label: '寫月曆' });
   };
   const click = (e) => {
     const box = e.target.closest('[data-el]'); if (!box || !e.currentTarget.contains(box)) return; const p = peek(), id = box.dataset.el, x = p.elements.find((v) => v.id === id), chk = e.target.closest('[data-check]'), one = e.target.closest('[data-k]'); if (!x) return;

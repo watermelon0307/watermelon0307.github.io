@@ -64,19 +64,20 @@ export const nameOfId = (id) => { const o = store.peek(id); return o ? titleOf(o
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };
 export const PERM_DEFAULT = { read: 'allow', create: 'allow', update: 'ask', delete: 'ask', share: 'ask', external: 'ask' };
 // { name, title, desc, perm, params(JSON Schema), run(args, ctx)→{ message, data?, ids?, open? }, preview?(args)→文字或變更清單, bulk?(args)→筆數,
-//   always?:true（付款、寄信這類：就算設成允許也每次都問）, dry?(args)→這一次只是看看、不會改東西（照「讀取」的權限走）, match?(text, ctx)→null|{ args, score } }
-export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); const had = tools.get(t.name); if (had && had.module !== t.module) console.error(`工具 ${t.name} 有兩個模組在用：${had.module}、${t.module}`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
+//   over?:'模組'（功能包含那個模組的同名工具，由這一支接手），always?:true（付款、寄信這類：就算設成允許也每次都問）, dry?(args)→這一次只是看看、不會改東西（照「讀取」的權限走）, match?(text, ctx)→null|{ args, score } }
+export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); const had = tools.get(t.name); if (had && had.over === t.module) return; if (had && had.module !== t.module && t.over !== had.module) console.error(`工具 ${t.name} 有兩個模組在用：${had.module}、${t.module}`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
 export const toolList = () => { regSig.value; return [...tools.values()].filter((t) => !t.module || isOn(t.module)); };
 export function permFor(tool, ctx = {}) {
   const t = typeof tool === 'string' ? tools.get(tool) : tool; if (!t) return 'deny';
   if (!ctx.source || ctx.source === 'user') return 'allow';                        // 使用者自己按的按鈕
-  const own = settings.peek('perm.tool', {})[t.name]; if (own) return own === 'allow' && t.always ? 'ask' : own;
+  const own = settings.peek('perm.tool', {})[t.name]; const first = t.always || ctx.always?.includes(t.perm); if (own) return own === 'allow' && first ? 'ask' : own;      // ctx.always：這一段對話哪幾類一定要先問
   const base = { ...PERM_DEFAULT, ...settings.peek('perm.class', {}), ...(ctx.spaceId ? settings.peek('perm.space', {})[ctx.spaceId] : null) }[t.perm];
-  return base === 'allow' && t.always ? 'ask' : base;
+  return base === 'allow' && first ? 'ask' : base;
 }
 export const toolLog = signal([]);
 const MAXLOG = 400;
-function writeLog(e) { const list = [secrets.redact(e), ...toolLog.peek()].slice(0, MAXLOG); toolLog.value = list; settings.set('log.tools', list.slice(0, 120)); }
+function writeLog(e) { const hush = e.args && tools.get(e.tool)?.hush; if (hush) e = { ...e, args: Object.fromEntries(Object.entries(e.args).filter(([k]) => !hush.includes(k))) };   // 工具說不能留下的欄位（膠囊裡的信），紀錄裡也不留
+  const list = [secrets.redact(e), ...toolLog.peek()].slice(0, MAXLOG); toolLog.value = list; settings.set('log.tools', list.slice(0, 120)); }
 untracked(() => { toolLog.value = settings.peek('log.tools', []); });
 
 export class Denied extends Error {}

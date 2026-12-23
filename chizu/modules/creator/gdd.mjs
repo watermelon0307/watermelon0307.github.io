@@ -1,5 +1,5 @@
 // 遊戲企劃書：左邊章節，右邊內容。每一種章節有自己的樣子（循環是一圈、數值是表和曲線、經濟算得出要存幾天）。
-import { html, useRef } from '../../core/lib.mjs';
+import { html, useEffect, useRef } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { store } from '../../core/store.mjs';
 import { blocksToText } from '../../fmt/blocks.mjs';

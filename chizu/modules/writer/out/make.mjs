@@ -20,7 +20,7 @@ async function plainImage(f) {
 /** 圖片先讀好：按「存成 PDF」的當下就要叫出列印視窗，不能再等 */
 export async function loadPictures(book, sections) { const files = new Map(), urls = new Map(); for (const id of pictures(sections, book)) { const f = await blobs.get(id).catch(() => null); if (!f || !/^image\//.test(f.mime || f.blob?.type || '')) continue; try { files.set(id, await plainImage({ ...f, mime: f.mime || f.blob.type })); urls.set(id, await dataUrl(f.blob)); } catch { /* 這張讀不出來就略過 */ } } return { files, urls }; }
 
-export const defaultsFor = (book) => ({ cover: book.form !== 'article', contents: true, breaks: book.form !== 'article', indent: book.form === 'novel', vertical: book.form === 'novel' && !!book.vertical, layout: 'tw', way: book.form === 'novel' ? 'paper' : 'web', size: 500, numbered: true, author: book.author || '' });
+export const defaultsFor = (book) => ({ cover: book.form !== 'article', contents: true, breaks: book.form !== 'article', indent: book.form === 'novel', vertical: book.form === 'novel' && !!book.vertical, layout: 'tw', way: book.form === 'novel' ? 'paper' : 'web', chars: 500, numbered: true, author: book.author || '' });
 export const partsFor = (book, partId, opt) => sectionsOf(book, partsOf(book.id), { only: partId ? new Set([partId]) : null, layout: opt.layout, numbered: opt.numbered });
 /** → { data, name, mime }。PDF 不在這裡（要在按下去的當下叫列印視窗，見 sheet.mjs） */
 export async function makeFile(book, format, { partId, pics, ...o } = {}) {
@@ -28,7 +28,7 @@ export async function makeFile(book, format, { partId, pics, ...o } = {}) {
   if (!sections.some((s) => s.blocks.some((b) => (b.content || '').trim() || b.blobId || b.rows)) && format !== 'json') throw new Error('還沒有內容可以匯出。');
   if (format === 'docx') { const { bookDocx } = await import('./docx.mjs'); data = bookDocx(named, sections, { ...opt, images: Object.fromEntries(pic.files) }); }
   else if (format === 'epub') { const { bookEpub } = await import('./epub.mjs'); data = bookEpub(named, sections, { author: opt.author, vertical: opt.vertical, cover: pic.files.get(book.cover) || await paintCover(named), images: pic.files }); }
-  else if (format === 'txt') { const { toPlain, cutPosts, WAYS } = await import('./text.mjs'), way = WAYS.find((w) => w.id === opt.way) || WAYS[0], t = toPlain(sections, way.opts); data = way.opts.cut ? cutPosts(t, opt.size || way.opts.cut).join('\n\n──────\n\n') : t; }
+  else if (format === 'txt') { const { toPlain, cutPosts, WAYS } = await import('./text.mjs'), way = WAYS.find((w) => w.id === opt.way) || WAYS[0], t = toPlain(sections, way.opts); data = way.opts.cut ? cutPosts(t, opt.chars || way.opts.cut).join('\n\n──────\n\n') : t; }
   else if (format === 'md') { const { blocksToMd } = await import('../../../fmt/md.mjs'); data = blocksToMd({ title, blocks: joined(sections) }); }
   else if (format === 'html') { const { blocksToHtml } = await import('../../../fmt/html.mjs'); data = blocksToHtml({ title, blocks: joined(sections) }, { standalone: true, toc: opt.contents, asset: (id) => pic.urls.get(id) || '' }); }
   else if (format === 'fountain') { const [{ toFountain }, { flat }, { partName }] = await Promise.all([import('../script/fountain.mjs'), import('../tree.mjs'), import('../data.mjs')]), all = partsOf(book.id); data = toFountain({ title, author: opt.author, parts: flat(all).map((r) => r.part).filter((p) => !partId || p.id === partId).map((p) => ({ title: partName(book, p, all), blocks: p.blocks })) }); }

@@ -6,7 +6,7 @@
 //   checkPlace(id) → { ok, objects, files, bytes, bad }　真的讀回來核對
 //   readFrom(來源, 檔案) → plan(批) → commit(批, 計畫) → undoImport(id)　搬進來
 export { places, running, loadedPlaces, placesReady, place, setPlace, addPlace, dropPlace, lookAt, lacking, unlockPlace, newPass, restartPlace, syncPlace, syncAll, stopPlace, startSync, waitingOf, nameOf, serviceOfPlace, deviceName, setDeviceName, repoOf } from './places.mjs';
-export { PARTS, ALL, SIZES, MB, rulesOf, partOf, isPrivate } from './parts.mjs';
+export { PARTS, ALL, SIZES, MB, rulesOf, partOf, isPrivate, staysHere } from './parts.mjs';
 export { restorePoints, openPoint, openFile, compare, restore, checkPlace, repairPlace } from './restore.mjs';
 export { packAll, packMarkdown, packICS, packCSV } from './pack.mjs';
 export { SOURCES, sourceOf, readFrom, guessSource, plan, commit, imports, undoImport } from './intake/index.mjs';

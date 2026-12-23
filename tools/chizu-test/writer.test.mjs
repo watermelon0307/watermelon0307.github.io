@@ -7,7 +7,7 @@ import { flat, dropAt, nudge } from '../../chizu/modules/writer/tree.mjs';
 import { byStory, backSteps, whenKey } from '../../chizu/modules/writer/when.mjs';
 import { tidyText, tidyBlocks, defaultRules } from '../../chizu/modules/writer/tidy.mjs';
 import { checkAll, replaceIn, guessNames, topWords, parasOf } from '../../chizu/modules/writer/check.mjs';
-import { citeText, formatRef, restyle, readRefs, citedIds } from '../../chizu/modules/writer/cite.mjs';
+import { citeText, formatRef, restyle, readRefs, citedIds, fromSource } from '../../chizu/modules/writer/cite.mjs';
 import { autoLayout } from '../../chizu/modules/writer/layout.mjs';
 import { toFountain, fromFountain } from '../../chizu/modules/writer/script/fountain.mjs';
 import { scenesOf, castOf, speechOf, lengthOf, afterEnter } from '../../chizu/modules/writer/script/format.mjs';
@@ -80,4 +80,8 @@ test('比較：加、刪、改、搬動分得開；留原本的那一處會換�
 });
 test('第一個讀者：沒有模型也問得出「他是誰」「什麼時候」', () => {
   const pt = part('a', 'chapter', null, 0, { blocks: ['沈墨把信放下。', '「你確定？」', '「確定。」', '他把椅子拉開。', '門外有人。', '他沒有回頭。'].map((t) => P(t)) }), got = readerAsks({ form: 'novel' }, pt, { people: [{ name: '沈墨' }], parts: [pt], open: [] }).map((x) => x.title); assert.ok(got.includes('沈墨是誰？')); assert.ok(got.includes('現在是什麼時候？'));
+});
+test('研究室的來源拿來引用：作者、年份、出處都對得上', () => {
+  const a = fromSource({ id: 's1', type: 'article', title: 'The post-lunch dip in performance', authors: [{ family: 'Monk', given: 'T. H.' }], date: '2005-04', container: 'Clinics in Sports Medicine', volume: '24', issue: '2', pages: 'e15–e23' }), b = fromSource({ id: 's2', type: 'thesis', title: '夜班護理師的睡眠', authors: [{ family: '王', given: '小明' }, { literal: '李大同' }], date: '2021', publisher: '某大學護理系' });
+  assert.match(formatRef(a, 'apa'), /^Monk, T\. H\. \(2005\)\. The post-lunch dip in performance\. \*Clinics in Sports Medicine\*, \*24\*\(2\), e15–e23\.$/); assert.equal(a.from, 's1'); assert.deepEqual([b.type, b.authors, b.year, b.source], ['thesis', ['王小明', '李大同'], '2021', '某大學護理系']); assert.match(formatRef(b, 'apa'), /王小明、李大同（2021）/);
 });

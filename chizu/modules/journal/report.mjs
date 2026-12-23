@@ -10,7 +10,7 @@ import { kit, elId } from './layouts/kit.mjs';
 import { arrange } from './collage.mjs';
 import { f, mix, circ, rrect } from './draw.mjs';
 
-const MADE = ['note', 'canvas', 'idea', 'thought', 'card', 'sheet', 'form', 'site', 'media', 'letter', 'memo', 'word', 'clip', 'project', 'meeting'];
+const MADE = ['note', 'canvas', 'idea', 'thought', 'card', 'sheet', 'form', 'site', 'media', 'letter', 'memo', 'word', 'webclip', 'project', 'meeting'];
 const SKIP = new Set('今天 昨天 明天 現在 時候 後來 然後 因為 所以 但是 可是 還是 或者 如果 雖然 而且 就是 不是 沒有 什麼 怎麼 這樣 那樣 這個 那個 一個 一下 一點 一直 一樣 已經 可以 覺得 自己 我們 他們 她們 你們 大家 真的 有點 比較 非常 很多 起來 出來 下來 回來 回去 過去 之後 以後 之前 以前 其實 只是 好像 應該 需要 開始 結束 終於 還有 另外 東西 事情 地方 不要 不會 不能 知道 看到 the and for you that with was this are but'.split(' '));
 const count = (list) => { const m = new Map(); for (const x of list) if (x) m.set(x, (m.get(x) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
 const months = (dates) => { const a = Array(12).fill(0); for (const [d, n] of dates) a[+d.slice(5, 7) - 1] += n; return a; };

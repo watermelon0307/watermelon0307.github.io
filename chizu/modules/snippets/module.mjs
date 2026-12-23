@@ -9,7 +9,7 @@ export default defineModule({
   kinds: [{ kind: 'snippet', name: '程式碼片段', icon: 'code', color: 'sea', route: (o) => '#/snippets/' + o.id, text: (o) => [o.title, o.note, o.code, cmds(o.cmds), ...(o.tags || [])].filter(Boolean).join('\n'), sub: (o) => o.note || (o.type === 'set' ? cmds(o.cmds) : String(o.code || '')).trim().split('\n')[0].slice(0, 80), defaults: { type: 'code', lang: '', code: '', note: '', cmds: [], blanks: [], vals: {}, gist: null, used: 0, usedAt: null } }],
   commands: [
     { id: 'snippets.new', title: '新增程式碼片段', icon: 'code', keywords: 'snippet 指令 存程式', run: () => M().then((m) => m.openNew()) },
-    { id: 'snippets.gist', title: '從 Gist 拿程式碼', icon: 'github', keywords: 'github gist 匯入', run: () => import('./gist-sheet.mjs').then((m) => m.openImport()) }
+    { id: 'snippets.gist', title: '從 Gist 拿程式碼', icon: 'cloud-download', keywords: 'github gist 匯入', run: () => import('./gist-sheet.mjs').then((m) => m.openImport()) }
   ],
   // 在搜尋列打片段的名字就能直接複製，不用先進到這一頁
   finders: [{ id: 'snippets', title: '複製程式碼', order: 9, run: (q) => D().then((m) => m.quick(q)) }],

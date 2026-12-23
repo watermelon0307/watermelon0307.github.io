@@ -40,10 +40,10 @@ function useLook(q, kind, off) {
 }
 
 function Palette({ close, start, kind0, off0 }) {
-  regSig.value; const [q, setQ] = useState(start), [kind, setKind] = useState(kind0), [off, setOff] = useState(() => off0.map((id) => ({ id, label: '' }))), [at, setAt] = useState(0), [wide, setWide] = useState(''), inp = useRef(), list = useRef();
+  regSig.value; const [q, setQ] = useState(start), [kind, setKind] = useState(kind0), [off, setOff] = useState(() => off0.map((id) => ({ id, label: '' }))), [pick, setPick] = useState({ sig: '', i: 0, key: '' }), [wide, setWide] = useState(''), inp = useRef(), list = useRef();
   const text = q.trim(), s = foldText(text), onlyCmd = s.startsWith('>'), term = onlyCmd ? s.slice(1).trim() : s, { res, busy, extra, plans } = useLook(q, kind, off), words = res.fixed || res.sense.words || text, tools = useTools(term ? words : '');
   useEffect(() => { const t = setTimeout(() => { inp.current?.focus(); inp.current?.select(); }, 60); openSearch().catch(() => {}); return () => clearTimeout(t); }, []);
-  useEffect(() => { setAt(0); setWide(''); }, [q, kind, off]);
+  useEffect(() => { setWide(''); }, [q, kind, off]);
   const type = (v) => { setQ(v); if (!v.trim()) setOff([]); else if (off.length) setOff(off.filter((c) => c.word && v.includes(c.word))); };
   const again = (v, saved = {}) => { setQ(v); setKind(saved.kind || ''); setOff((saved.off || []).map((id) => ({ id, label: '' }))); inp.current?.focus(); };
   const toggle = (c) => { setOff(off.some((x) => x.id === c.id) ? off.filter((x) => x.id !== c.id) : [...off, c]); inp.current?.focus(); };
@@ -51,15 +51,17 @@ function Palette({ close, start, kind0, off0 }) {
   const heard = useMemo(() => { const t = tools?.typedSound(term); return t && tools.canHear() ? (name) => tools.heardIn(tools.spell(name), t) * 0.8 : undefined; }, [tools, term]);
   const groups = useMemo(() => {
     if (!term && !onlyCmd) return idleGroups({ kind, search: again }); if (onlyCmd) return commandGroups(term, { only: true, heard });
-    // 「阿明上禮拜的待辦」是在找，不是要新增：聽得出是在找的，把「照這句話做」排到後面
-    const doing = plans.length ? [planGroup(plans, text)] : [], hits = hitGroups(res, { spots, wide, onWiden: setWide }), seeking = hits.length && (res.sense.chips.length > 1 || res.sense.chips.some((c) => c.type === 'kind'));
+    // 「阿明上禮拜的待辦」是在找，不是要新增；打的字就在某一則的標題裡，也多半是在找那一則：這兩種都把「照這句話做」排到後面
+    const doing = plans.length ? [planGroup(plans, text)] : [], hits = hitGroups(res, { spots, wide, onWiden: setWide }), named = term.length > 1 && res.best.slice(0, 5).some((x) => foldText(String(x.object.title || '')).includes(term)), seeking = hits.length && (named || res.sense.chips.length > 1 || res.sense.chips.some((c) => c.type === 'kind'));
     const out = seeking ? [] : doing; if (!kind) out.push(...commandGroups(term, { heard })); out.push(...hits, ...(seeking ? doing : []));
     // 自己寫的內容排在各功能另外找到的（助手、提示詞…）前面；同一份檔案已經列出來就不再列一次
     const had = new Set(res.best.map((x) => x.object.title)); for (const { f, r } of extra) { const l = f.id === 'files' ? r.filter((x) => !had.has(x.title) && !had.has(String(x.title).replace(/\.\w+$/, ''))) : r; if (l.length) out.push({ title: f.title, items: l.map((x, i) => ({ key: f.id + i, ...x })) }); }
     if (!kind) out.push({ title: '', items: [...(isOn('brain') && [...text].length > 3 ? [{ key: 'know', icon: 'brain', title: '問我的筆記', about: '從你寫過的東西裡找答案，附上出處', sub: `「${text}」`, run: () => go('#/brain/ask?q=' + encodeURIComponent(text)) }] : []), { key: 'ask', icon: 'cat', tone: 'cheese', title: '問芝芝', about: '交給芝芝回答或動手做', sub: `「${text}」`, keys: 'mod+enter', run: () => ask(text) }] });
     return out;
   }, [q, term, kind, res, spots, wide, extra, plans, heard, regSig.value, foldReady()]);
-  const flat = groups.flatMap((g) => g.items), cur = Math.min(at, Math.max(0, flat.length - 1));
+  // 記的是「選了哪一個」不是「第幾個」：後面的結果陸續進來把它往下擠，Enter 打開的還是眼睛看著的那一個；換了要找的字就回到第一個
+  const flat = groups.flatMap((g) => g.items), sig = [q, kind, ...off.map((c) => c.id)].join('\n'), setAt = (i) => setPick({ sig, i, key: flat[i]?.key });
+  const cur = pick.sig !== sig ? 0 : flat[pick.i]?.key === pick.key ? pick.i : Math.max(0, flat.findIndex((x) => x.key === pick.key));
   const fire = (it, e) => { if (!it) return; if (it.stay) return it.run(); if (it.object || it.key === 'know') rememberQuery(q); close(); if (e?.altKey && it.hash) return openSplit(it.hash); setTimeout(() => it.run(), 0); };
   const move = (n) => { const to = (n + flat.length) % Math.max(1, flat.length); setAt(to); list.current?.querySelectorAll('[role=option]')[to]?.scrollIntoView({ block: 'nearest' }); };
   const key = (e) => {

@@ -21,18 +21,18 @@ function fill(s, text, next) {
   const i = M.indexOf(doc, b.id), line = M.paragraph({}); s.apply([...doc.slice(0, i + 1), { ...line, type: next }, ...doc.slice(i + 1)], { sel: M.at(line.id), label: '填入' });
 }
 // 一行打完「阿哲（小聲）：我在等雨停。」再按 Enter：拆成角色、括號、對白。像「時間：」「他說：」這種不是名字的不動
-const NOT_NAME = /^(?:時間|地點|場景|音效|音樂|字幕|畫面|鏡頭|人物|備註|附註|注意|特效|燈光|動作|螢幕|招牌|簡訊|標題|片名)$|[說道問寫著是了上]$/;
+const NOT_NAME = /^(?:時間|地點|場景|音效|音樂|字幕|畫面|鏡頭|人物|備註|附註|注意|特效|燈光|動作|螢幕|招牌|簡訊|標題|片名)$|[說道問寫著是了上聲響樂曲]$/;
 function spoken(s, b, style, names) {
   const m = /^([^：:，。！？\s（(]{1,8})(?:[（(]([^）)]*)[）)])?[：:]\s*(\S.*)$/.exec(b.content || ''), who = m && whoOf(m[1]); if (!m || !(names.includes(who) || b.type === 's-char' || ([...who].length >= 2 && [...who].length <= 4 && !NOT_NAME.test(who)))) return false;
   const i = M.indexOf(s.doc, b.id), line = (type, content) => ({ ...M.paragraph({ content }), type }), next = line(afterEnter(style, 's-line', false), '');
   s.apply([...s.doc.slice(0, i), { ...b, type: 's-char', content: who, indent: 0 }, ...(m[2] ? [line('s-paren', m[2])] : []), line('s-line', m[3]), next, ...s.doc.slice(i + 1)], { sel: M.at(next.id), label: '拆成角色和對白' }); return true;
 }
-function enter(s, style, names) {
+function enter(s, style, names, people) {
   const b = s.block(s.sel.focus.id), type = typeAt(b), blank = M.isBlank(b);
   if (blank) return setLine(s, afterEnter(style, type, true));
   const caret = M.isCaret(s.sel), end = caret && s.sel.focus.off === M.sizeOf(b);
-  if (end && ['s-action', 's-char', 'paragraph'].includes(b.type) && spoken(s, b, style, names)) return;
-  if (end && type === 's-char') { const t = whoOf(b.content), hit = t && names.filter((n) => n !== t && n.startsWith(t)); if (hit?.length === 1 && !names.includes(t)) return fill(s, hit[0], afterEnter(style, type, false)); }     // 打「林」就知道是林雨晴
+  if (end && ['s-action', 's-char', 's-cue', 'paragraph'].includes(b.type) && spoken(s, b, style, names)) return;
+  if (end && type === 's-char') { const t = whoOf(b.content), known = new Set([...people, ...castOf(s.doc.filter((x) => x.id !== b.id), style).map((c) => c.name)]), hit = t && [...known].filter((n) => n !== t && n.startsWith(t)); if (hit?.length === 1 && !known.has(t)) return fill(s, hit[0], afterEnter(style, type, false)); }     // 打「林」就知道是林雨晴
   const was = new Set(s.doc.map((x) => x.id)), r = M.splitBlock(s.doc, s.sel), to = end ? afterEnter(style, type, false) : type;
   s.apply(r.blocks.map((x) => (was.has(x.id) ? x : { ...x, type: to, indent: 0 })), { sel: r.sel, label: '換行' });
 }
@@ -51,10 +51,10 @@ function shape(s, style, names) {
 }
 
 export function ScriptText({ book, part, blocks, onChange, apiRef, tail }) {
-  const box = useRef(), style = book.style, [now, setNow] = useState(null), names = [...new Set([...castOf(blocks, style).map((c) => c.name), ...peopleOf(book).map((p) => p.name)])], live = useRef({}); Object.assign(live.current, { style, names });
+  const box = useRef(), style = book.style, [now, setNow] = useState(null), people = peopleOf(book).map((p) => p.name), names = [...new Set([...castOf(blocks, style).map((c) => c.name), ...people])], live = useRef({}); Object.assign(live.current, { style, names, people });
   useEffect(() => {
     const el = box.current, get = () => apiRef.current?.surface, stop = (e) => { e.preventDefault(); e.stopPropagation(); }, ours = (e) => el.contains(e.target) && get() && !get().composing && !e.isComposing && !get().picked.peek() && !get().popup.peek();
-    const before = (e) => { if (!ours(e)) return; const s = get(); s.refresh(); if (!s.sel) return; if (e.inputType === 'insertParagraph') { stop(e); enter(s, live.current.style, live.current.names); } else if (e.inputType === 'deleteContentBackward' && M.isCaret(s.sel) && s.sel.focus.off === 0 && back(s)) stop(e); };
+    const before = (e) => { if (!ours(e)) return; const s = get(); s.refresh(); if (!s.sel) return; if (e.inputType === 'insertParagraph') { stop(e); enter(s, live.current.style, live.current.names, live.current.people); } else if (e.inputType === 'deleteContentBackward' && M.isCaret(s.sel) && s.sel.focus.off === 0 && back(s)) stop(e); };
     const key = (e) => { if (!ours(e) || e.ctrlKey || e.metaKey) return; const s = get(), l = styleOf(live.current.style).lines, cur = () => { s.refresh(); return typeAt(s.block(s.sel?.focus.id)); }; if (e.key === 'Tab' && !e.altKey) { stop(e); setLine(s, cycle(live.current.style, cur(), e.shiftKey ? -1 : 1)); } else if (e.altKey && /^Digit[1-9]$/.test(e.code) && l[+e.code[5] - 1]) { stop(e); setLine(s, l[+e.code[5] - 1]); } };
     el.addEventListener('beforeinput', before, true); el.addEventListener('keydown', key, true);
     const s = get(), off = s?.tick.subscribe(() => { const b = s.sel && s.block(s.sel.focus.id); setNow((x) => { const n = b && s.focused.peek() ? { id: b.id, type: typeAt(b), text: b.content || '' } : null; return x?.id === n?.id && x?.type === n?.type && x?.text === n?.text ? x : n; }); }), off2 = s?.focused.subscribe((on) => { if (!on) setTimeout(() => { if (!s.focused.peek()) setNow(null); }, 150); });

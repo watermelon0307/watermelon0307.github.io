@@ -11,6 +11,7 @@ import { checkSpec } from './validate.mjs';
 import { compOf } from './catalog.mjs';
 import { needName } from './runtime.mjs';
 import { toValues } from './scope.mjs';
+import { dupesOf } from '../views/rules.mjs';
 
 const HOME = (id) => '#/genesis/app/' + id, FLOW_TABLE = 'table:';
 const alive = (id) => { const o = id && store.peek(id); return o && !o.deletedAt ? o : null; };
@@ -26,10 +27,10 @@ const known = new WeakMap(), fieldCache = new WeakMap();
 export function specOf(x) {
   const app = typeof x === 'string' ? store.get(x) : x?.kind === 'app' ? store.get(x.id) || x : null; if (!app) return x && typeof x === 'object' && x.pages ? x : null; const base = app.spec; if (!base) return null;
   const cols = base.tables.map((t) => (t.kind ? null : store.get(app.tables?.[t.id]) || null)), hit = known.get(app); if (hit && hit.cols.every((c, i) => c === cols[i])) return hit.spec;
-  const back = new Map(Object.entries(app.tables || {}).map(([t, c]) => [c, t])), tables = base.tables.map((t, i) => { const c = cols[i]; if (!c || c.deletedAt) return t; let fields = fieldCache.get(c.fields); if (!fields) fieldCache.set(c.fields, fields = c.fields.map((f) => toSpec(f, back))); return { ...t, name: c.title || t.name, icon: c.icon || t.icon, titleName: c.titleName || t.titleName, fields }; });
+  const back = new Map(Object.entries(app.tables || {}).map(([t, c]) => [c, t])), tables = base.tables.map((t, i) => { const c = cols[i]; if (!c || c.deletedAt) return t; let fields = fieldCache.get(c.fields); if (!fields) fieldCache.set(c.fields, fields = c.fields.map((f) => toSpec(f, back))); return { ...t, name: c.title || t.name, icon: c.icon || t.icon, titleName: c.titleName || t.titleName, titleUnique: c.titleUnique || undefined, fields }; });
   const spec = { ...base, name: app.title || base.name, desc: app.desc || '', icon: app.icon || base.icon, color: app.color || base.color, tables }; known.set(app, { cols, spec }); return spec;
 }
-const collectionOf = (t, id, app, tables) => ({ id, title: t.name, icon: t.icon || 'database', titleName: t.titleName || null, fields: t.fields.map((f) => toLive(f, tables)), appId: app, home: HOME(app) });
+const collectionOf = (t, id, app, tables) => ({ id, title: t.name, icon: t.icon || 'database', titleName: t.titleName || null, ...(t.titleUnique ? { titleUnique: true } : null), fields: t.fields.map((f) => toLive(f, tables)), appId: app, home: HOME(app) });
 function putRows(tables, spec) {
   const later = []; for (const t of spec.tables) { if (t.kind || !tables[t.id] || !t.rows?.length) continue; const src = collectionSource(tables[t.id]), rel = t.fields.filter((f) => f.type === 'relation'); const values = t.rows.map((r) => { const v = {}; for (const f of src.fields) { const raw = f.main ? r.title ?? r.name ?? r[f.name] : r[f.id] ?? r[f.name]; if (raw === undefined || rel.some((x) => x.id === f.id)) continue; try { Object.assign(v, toValues(src, { [f.main ? 'title' : f.id]: raw })); } catch { /* 範例資料裡看不懂的一格留空，不擋住整個應用 */ } } return v; }); const made = src.createMany(values); if (rel.length) later.push([t, rel, made]); }
   for (const [t, rel, made] of later) made.forEach((o, i) => { for (const f of rel) { const raw = t.rows[i][f.id] ?? t.rows[i][f.name]; if (raw === undefined) continue; const src = collectionSource(tables[t.id]), ids = list(raw).map((x) => src.idOf(typeof x === 'object' ? x.title || x.id : x, src.field(f.id))).filter(Boolean); if (ids.length) src.set(o.id, f.id, ids); } });
@@ -53,13 +54,15 @@ async function adoptFiles(id) {
   store.tx('存下圖片', () => { const now = store.peek(id); store.update(id, { spec: mapText(now.spec, swap) }, { keepTime: true }); for (const r of recs) { const cur = store.peek(r.id), props = Object.fromEntries(Object.entries(cur.props || {}).map(([k, v]) => [k, Array.isArray(v) ? v.map((f) => (f?.url && done.has(f.url) ? { ...f, url: undefined, blobId: done.get(f.url) } : f)) : v])); store.update(r.id, { props }, { keepTime: true }); } }, { undo: false });
 }
 
-const FIELD_KEYS = ['name', 'options', 'def', 'formula', 'required', 'unique', 'max', 'unit', 'currency', 'format', 'desc', 'rollup', 'time'], same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const FIELD_KEYS = ['name', 'options', 'def', 'formula', 'required', 'unique', 'min', 'max', 'unit', 'currency', 'format', 'desc', 'rollup', 'time'], same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** 已經有重複的就先不設成不能重複，不然之後連改別的欄位都會被擋 */
+function noDupes(source, f) { const all = dupesOf(source, f); if (all.length) throw new Error(`「${source.name}」的「${f.name}」現在有 ${all.length} 組重複（${all[0].items.slice(0, 2).map((o) => o.title || '沒有名稱').join('和')}都是 ${all[0].text}）。先到「資料」把重複的改掉，再設成不能重複。`); }
 /** 規格裡的資料表 → 真的資料庫。只動不一樣的地方；拿掉的欄位只是不再顯示，值還在 */
 export function syncTables(app, spec, { dropTables = [] } = {}) {
   const tables = { ...app.tables }, fresh = []; for (const t of spec.tables) if (!t.kind && !alive(tables[t.id])) { tables[t.id] = newId('collection'); fresh.push(t); } for (const t of fresh) store.create('collection', collectionOf(t, tables[t.id], app.id, tables)); if (fresh.length) putRows(Object.fromEntries(fresh.map((t) => [t.id, tables[t.id]])), { tables: fresh });
   for (const t of spec.tables) {
-    if (t.kind || fresh.includes(t)) continue; const id = tables[t.id], src = () => collectionSource(id), col = store.peek(id), head = {}; if (t.name && t.name !== col.title) head.title = t.name; if (t.icon && t.icon !== col.icon) head.icon = t.icon; if (t.titleName && t.titleName !== col.titleName) head.titleName = t.titleName; if (Object.keys(head).length) store.update(id, head);
-    const want = t.fields.map((f) => toLive(f, tables)); for (const f of want) { const cur = store.peek(id).fields.find((x) => x.id === f.id); if (!cur) src().addField(f); else if (cur.type !== f.type) src().changeType(f.id, f); else { const patch = {}; for (const k of FIELD_KEYS) if (f[k] !== undefined && !same(cur[k], f[k])) patch[k] = f[k]; if (f.relation && !same({ ...cur.relation, back: undefined }, { ...f.relation, back: undefined })) patch.relation = { ...cur.relation, ...f.relation }; if (Object.keys(patch).length) src().updateField(f.id, patch); } }
+    if (t.kind || fresh.includes(t)) continue; const id = tables[t.id], src = () => collectionSource(id), col = store.peek(id), head = {}; if (t.name && t.name !== col.title) head.title = t.name; if (t.icon && t.icon !== col.icon) head.icon = t.icon; if (t.titleName && t.titleName !== col.titleName) head.titleName = t.titleName; if (t.titleUnique !== undefined && !!t.titleUnique !== !!col.titleUnique) { if (t.titleUnique) noDupes(src(), { ...src().fields[0], unique: true }); head.titleUnique = t.titleUnique || undefined; } if (Object.keys(head).length) store.update(id, head);
+    const want = t.fields.map((f) => toLive(f, tables)); for (const f of want) { const cur = store.peek(id).fields.find((x) => x.id === f.id); if (!cur) src().addField(f); else if (cur.type !== f.type) src().changeType(f.id, f); else { const patch = {}; for (const k of FIELD_KEYS) if (f[k] !== undefined && !same(cur[k], f[k])) patch[k] = f[k]; if (f.relation && !same({ ...cur.relation, back: undefined }, { ...f.relation, back: undefined })) patch.relation = { ...cur.relation, ...f.relation }; if (patch.unique) noDupes(src(), { ...cur, ...patch }); if (Object.keys(patch).length) src().updateField(f.id, patch); } }
     const ids = want.map((f) => f.id); for (const f of store.peek(id).fields) if (!ids.includes(f.id)) src().dropField(f.id); const now = store.peek(id).fields, sorted = [...now].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); if (sorted.some((f, i) => f !== now[i])) store.update(id, { fields: sorted });
   }
   for (const t of dropTables) { const c = alive(tables[t]); if (c) store.remove([c.id, ...store.all('record').filter((r) => r.collectionId === c.id).map((r) => r.id)]); delete tables[t]; } return tables;

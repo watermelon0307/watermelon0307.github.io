@@ -8,8 +8,8 @@ const urls = new Map(), pending = new Map(), hearing = new Set(), tell = (ids) =
 export const blobs = {
   on: (fn) => { hearing.add(fn); return () => hearing.delete(fn); },                      // 檔案多了或少了（檔案櫃要跟著更新）
   async put(blob, { name = blob.name || '未命名', id = newId('blob') } = {}) { await db.write('blobs', [{ id, blob, name, mime: blob.type || 'application/octet-stream', size: blob.size, at: nowISO() }]); tell([id]); return id; },
-  get: (id) => db.get('blobs', id),
-  async blob(id) { return (await db.get('blobs', id))?.blob || null; },
+  get: async (id) => (id ? db.get('blobs', id) : null),
+  async blob(id) { return (id && (await db.get('blobs', id))?.blob) || null; },
   async url(id) {
     if (!id) return null; if (urls.has(id)) return urls.get(id);
     if (!pending.has(id)) pending.set(id, db.get('blobs', id).then((r) => { pending.delete(id); if (!r) return null; const u = URL.createObjectURL(r.blob); urls.set(id, u); return u; }));

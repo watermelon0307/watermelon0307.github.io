@@ -22,6 +22,13 @@
 
 .pt-poster { display: grid; gap: 24px; } .pt-poster canvas { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; border: 1px solid var(--line-2); border-radius: 6px; box-shadow: var(--sh-2); } .pt-go { display: flex; flex-wrap: wrap; gap: 10px; } .pt-go .is-primary { flex: 1 1 100%; } .pt-go .cz-btn { flex: 1; }
 .pt-wg { display: grid; gap: 14px; } .pt-wg a { display: flex; align-items: center; gap: 11px; } .pt-wg a span:last-child { min-width: 0; display: grid; } .pt-wg b { font-weight: var(--w-m); } .pt-wg small { overflow: hidden; color: var(--ink-3); font-size: var(--fs-s); text-overflow: ellipsis; white-space: nowrap; } .pt-wg p { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; } .pt-wg button { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 18px; background: var(--fill); font-size: var(--fs-s); --ic: 16px; } .pt-wg button::after { content: ''; position: absolute; inset: -4px 0; } .pt-wg .is-done { background: var(--matcha-soft); color: var(--matcha-ink); }
+.pt-low { display: grid; margin-top: 12px; border-top: 1px solid var(--line-2); --ic: 18px; }
+.pt-low li { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink-3); font-size: var(--fs-s); }
+.pt-low li + li { border-top: 1px solid var(--line-2); }
+.pt-low a { display: grid; flex: 1; min-width: 0; color: var(--ink); }
+.pt-low b { overflow: hidden; font-weight: var(--w-m); text-overflow: ellipsis; white-space: nowrap; }
+.pt-low small { flex: none; color: var(--ink-3); font-size: var(--fs-x); }
+.pt-low button { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-b); font-size: var(--fs-s); }
 
 @container pane (min-width: 820px) { .pt-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; } .pt-page > div:last-child > .pt-sec:first-child { margin-top: 0; } .pt-poster { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 36px; align-items: start; } .pt-pass pre { font-size: .75rem; } }
 @container pane (max-width: 360px) { .pt-id { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; } }

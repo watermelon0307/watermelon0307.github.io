@@ -62,11 +62,21 @@ const amountIn = (s) => {
 };
 
 const EVERY = /每(?:個|兩個|半)?(?:週|周|月|季|年)|月繳|年繳/;
+// 「買了衛生紙」「繳了電話費」：花了錢但沒說多少，問一聲就能記
+const PAID = /^(?:我)?(?:今天|昨天|前天|剛剛?|剛才|已經)*(?:[在去]\S{1,8}?)?(?:買|繳|付)(?:好|到|完)?了(?=\S{2})(?!.*(?:嗎|沒|再|就|之後|以後|然後|\?|？)).{2,24}$/;
+function unpriced(t) {
+  const s = t.replace(/^(\S{2,10}?)(?:已經)?(買|繳|付)(?:好|到|完)?了$/, '$2了$1'), // 「電話費繳了」也是同一句
+    it = PAID.test(s) && !/\d/.test(s) && say(`${s} 100`).items[0];
+  if (!it?.title) return null;
+  const { title, category, date, shop } = it;
+  return { args: { items: [{ title, date, type: 'out', ...(category && { category }), ...(shop && { shop }) }] }, score: 0.7, ask: [{ field: 'items.0.amount', type: 'number', text: `「${title}」花了多少？` }] };
+}
 export function log(text) {
   const t = trim(text),
     r = say(t.replace(/^(?:請|幫我|麻煩)*(?:記帳|記一筆|記下|記一下)[：:，,\s]*/, '')),
     score = /^(?:請|幫我|麻煩)*(?:記帳|記一筆)/.test(t) && r.items.length ? 0.96 : r.score;
-  if (!r.items.length || score < 0.45 || /訂閱|預算|改成|改為|刪掉|刪除|記錯|[漲降](?:價|到|成)/.test(t) || EVERY.test(t)) return null;
+  if (!r.items.length) return unpriced(t);
+  if (score < 0.45 || /訂閱|預算|改成|改為|刪掉|刪除|記錯|[漲降](?:價|到|成)/.test(t) || EVERY.test(t)) return null;
   const keep = ['title', 'amount', 'currency', 'type', 'category', 'date', 'shop', 'account', 'toAccount', 'person', 'dir'];
   return {
     args: {

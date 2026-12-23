@@ -22,7 +22,7 @@ export function LiveWave() {
       if (state === 'on') { g.fillStyle = on; g.fillRect(now + 3, 4, 1.5, h - 8); }
     }; raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
   }, []);
-  return html`<canvas class="rc-wave rc-wave-live" ref=${ref} aria-hidden="true" />`;
+  return html`<canvas class="rec-wave rec-wave-live" ref=${ref} aria-hidden="true" />`;
 }
 
 /** 整段的波形。deck 播放器；sel=[從,到] 有兩個把手（剪頭尾）；cut 顯示一條切線的位置 */
@@ -41,6 +41,6 @@ export function PeakWave({ peaks, deck, dur, marks = [], sel, onSel, onDrop, cut
   const down = (e, what) => { if (e.button) return; e.stopPropagation(); drag.current = what; box.current.setPointerCapture(e.pointerId); if (what === 'now') deck.seek(tOf(e)); };
   const up = () => { const w = drag.current; drag.current = null; if (w === 'a' || w === 'b') onDrop?.(w); };
   const key = (e) => { const d = { ArrowLeft: -5, ArrowRight: 5, PageDown: -30, PageUp: 30 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); deck.nudge(d); } };
-  const knob = (k, i) => html`<button type="button" class="rc-knob" style=${{ left: `${(sel[i] / dur) * 100}%` }} role="slider" aria-label=${i ? '結束的地方' : '開始的地方'} aria-valuemin="0" aria-valuemax=${Math.round(dur)} aria-valuenow=${Math.round(sel[i])} aria-valuetext=${clock(sel[i])} onPointerDown=${(e) => down(e, k)} onKeyDown=${(e) => { const d = { ArrowLeft: -0.1, ArrowRight: 0.1 }[e.key]; if (!d) return; e.preventDefault(); onSel(i ? [sel[0], Math.min(dur, Math.max(sel[0] + 0.5, sel[1] + d))] : [Math.max(0, Math.min(sel[1] - 0.5, sel[0] + d)), sel[1]]); }}><i /></button>`;
-  return html`<div class=${cx('rc-peaks', sel && 'has-sel', cut && 'has-cut')} ref=${box} onPointerDown=${(e) => down(e, 'now')} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}><canvas class="rc-wave" ref=${ref} aria-hidden="true" /><i class="rc-now" ref=${now} role="slider" tabindex="0" aria-label=${label} aria-valuemin="0" aria-valuemax=${Math.round(dur || 0)} aria-valuenow=${Math.round(deck.t.value)} aria-valuetext=${clock(deck.t.value)} onKeyDown=${key} />${sel && [knob('a', 0), knob('b', 1)]}</div>`;
+  const knob = (k, i) => html`<button type="button" class="rec-knob" style=${{ left: `${(sel[i] / dur) * 100}%` }} role="slider" aria-label=${i ? '結束的地方' : '開始的地方'} aria-valuemin="0" aria-valuemax=${Math.round(dur)} aria-valuenow=${Math.round(sel[i])} aria-valuetext=${clock(sel[i])} onPointerDown=${(e) => down(e, k)} onKeyDown=${(e) => { const d = { ArrowLeft: -0.1, ArrowRight: 0.1 }[e.key]; if (!d) return; e.preventDefault(); onSel(i ? [sel[0], Math.min(dur, Math.max(sel[0] + 0.5, sel[1] + d))] : [Math.max(0, Math.min(sel[1] - 0.5, sel[0] + d)), sel[1]]); }}><i /></button>`;
+  return html`<div class=${cx('rec-peaks', sel && 'has-sel', cut && 'has-cut')} ref=${box} onPointerDown=${(e) => down(e, 'now')} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}><canvas class="rec-wave" ref=${ref} aria-hidden="true" /><i class="rec-now" ref=${now} role="slider" tabindex="0" aria-label=${label} aria-valuemin="0" aria-valuemax=${Math.round(dur || 0)} aria-valuenow=${Math.round(deck.t.value)} aria-valuetext=${clock(deck.t.value)} onKeyDown=${key} />${sel && [knob('a', 0), knob('b', 1)]}</div>`;
 }

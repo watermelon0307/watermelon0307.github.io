@@ -10,7 +10,7 @@ import { fmtAgo } from '../../core/time.mjs';
 import { blocksToHtml } from '../../fmt/html.mjs';
 import { useSelection, SelectBar, Colors, toCard, oops } from '../reader/select.mjs';
 import { rectsOf } from '../reader/textmap.mjs';
-import { STATE, textOf, hasText, minutesOf, dayText, setState, keepPlace, addMark, setMark, dropMark } from './data.mjs';
+import { STATE, textOf, hasText, minutesOf, dayText, setState, keepPlace, addMark, setMark, dropMark, lookClip } from './data.mjs';
 import { paint, clear, readSelection, mapArticle, anchor, findQuote } from './marks.mjs';
 import { swapped, doneOf, partsOf } from './trans.mjs';
 import { letterOf, hostOf } from './url.mjs';
@@ -42,7 +42,7 @@ function Body({ clip, mode, box, onReady }) {
 
 /** 點到一處畫線：換顏色、寫批註、刪掉 */
 function MarkCard({ id, mid, close, focus }) {
-  const m = store.get(id)?.marks?.find((x) => x.id === mid), [note, setNote] = useState(m?.note || ''), ref = useRef(note); ref.current = note;
+  const m = lookClip(id)?.marks?.find((x) => x.id === mid), [note, setNote] = useState(m?.note || ''), ref = useRef(note); ref.current = note;
   const keep = () => { const now = store.peek(id)?.marks?.find((x) => x.id === mid); if (now && ref.current.trim() !== (now.note || '')) setMark(id, mid, { note: ref.current.trim() }, '寫批註'); }; useEffect(() => keep, []);
   if (!m) return null; const drop = () => { dropMark(id, mid); close(); toast('畫線刪掉了', { undo: true }); };
   return html`<div class=${cx('mk-pop', 't-' + m.color)}><blockquote>${m.text}</blockquote><div class="mk-r"><${Colors} value=${m.color} onPick=${(color) => setMark(id, mid, { color }, '換顏色')} /><span class="is-end" /><${Seg} size="s" label="樣式" value=${m.type} onChange=${(type) => setMark(id, mid, { type }, '換樣式')} options=${[{ v: 'highlight', icon: 'highlighter', title: '螢光筆' }, { v: 'underline', icon: 'underline', title: '底線' }]} /></div>
@@ -73,7 +73,7 @@ function Bare({ clip }) {
 }
 
 export function Reader({ id, query = {}, back }) {
-  const clip = store.get(id), pane = usePane(), box = useRef(), scroll = useRef(), wrap = useRef(), size = useSize(wrap), [tick, setTick] = useState(0), [mode, setMode] = useState(query.show === 'to' ? 'to' : 'from'), [tr, setTr] = useState(null), ac = useRef(), live = !!clip && !clip.deletedAt, body = live && hasText(clip);
+  const clip = lookClip(id), pane = usePane(), box = useRef(), scroll = useRef(), wrap = useRef(), size = useSize(wrap), [tick, setTick] = useState(0), [mode, setMode] = useState(query.show === 'to' ? 'to' : 'from'), [tr, setTr] = useState(null), ac = useRef(), live = !!clip && !clip.deletedAt, body = live && hasText(clip);
   const fs = settings.get('clipper.fs', 1), serif = settings.get('clipper.serif', false), wide = (size?.w || 0) >= 740, hasNotes = clip?.marks?.some((m) => m.note);
   const [at, drop] = useSelection((s) => (box.current && mode !== 'to' ? readSelection(box.current, s) : null), body);
   usePlace(live ? { title: `剪藏「${clip.title}」`, ids: [id], text: () => at?.text || textOf(clip).slice(0, 8000) } : null);

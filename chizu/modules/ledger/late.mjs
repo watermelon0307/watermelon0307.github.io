@@ -35,7 +35,7 @@ const brief = (a) =>
   a.items?.length
     ? a.items
         .slice(0, 4)
-        .map((i) => `${i.title || i.shop || i.category || ''} ${Number(i.amount || 0).toLocaleString('en-US')}`.trim())
+        .map((i) => `${i.title || i.shop || i.category || ''} ${i.amount ? Number(i.amount).toLocaleString('en-US') : ''}`.trim())
         .join('、') + (a.items.length > 4 ? ` 等 ${a.items.length} 筆` : '')
     : a.text || '';
 // 收件箱裡的「午餐 120、捷運 25」：每一段都是「名稱＋金額」，而且認得出至少一個分類或有寫元

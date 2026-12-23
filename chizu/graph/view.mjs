@@ -4,10 +4,10 @@
 //   html`<${GraphView} nodes=${nodes} edges=${edges} options=${{ colorBy: 'auto' }} onOpen=${(node) => …} onSelect=${(node) => …} handle=${ref} />`
 //   元件會填滿外層容器，外層要有高度。樣式檔（graph.css）會自己載入。
 //
-//   nodes [{ id, title, kind?, icon?（圖示名稱或表情）, color?, tags?, group?, time?, weight?, ghost?, pinned?, aliases? }]
+//   nodes [{ id, title, kind?, icon?（圖示名稱或表情）, color?, tags?, group?, time?, weight?, ghost?, pinned?, aliases?, solid?（沒有連線也畫成實色）, picture?（圖或 canvas，近看時畫成圓形照片） }]
 //   edges [{ from, to, rel?（關係名稱）, directed?, weight?, color? }]　指到不存在的節點會略過，重複的會合併
 //   onOpen(node)　打開（連按兩下、手機再點一次、Enter）　　onSelect(node | null)　　onContext({ type:'node'|'edge'|'canvas', node, edge, x, y })　右鍵或長按，x、y 是視窗座標
-//   onEdge(edge)　點到連線　　onLayout(positions)　停下來時的位置，存起來下次放進 options.positions　　onOptions(patch)　使用者在面板改了什麼　　onZoom(倍率)　縮放時
+//   onEdge(edge)　點到連線　　onLayout(positions)　停下來時的位置，存起來下次放進 options.positions　　onOptions(patch)　使用者在面板改了什麼（時間列打開、關上是 { timeline }）　　onZoom(倍率)　縮放時
 //   renderCard(node)　自己決定點選後那張卡片的內容；回傳 null 就不顯示　　empty　沒有資料時顯示的內容　　label　給螢幕報讀的名稱　　children 疊在圖上面
 //
 //   options（全部可省略，會跟使用者在面板上的調整合併）：
@@ -49,7 +49,7 @@ export function GraphView(props) {
   useLayoutEffect(() => { reserve(root.current, stage.current); }, [styled, ui.selected, ui.time, ui.panel, options.embed]);
 
   const s = stage.current, scene = s?.scene, count = scene?.nodes.length ?? 0, node = ui.selected != null ? scene?.nodes[scene.at.get(ui.selected)] : null, hasTime = (scene?.times.length ?? 0) > 1 && scene.times[0] < scene.times[scene.times.length - 1];
-  const openTime = (on) => { patch({ time: on }); if (on) { s.clock.play(); s.wake(); } else { s.clock.set(null); setClock(null); s.wake(); } };
+  const openTime = (on) => { latest.current.onOptions?.({ timeline: on }); patch({ time: on }); if (on) { s.clock.play(); s.wake(); } else { s.clock.set(null); setClock(null); s.wake(); } };
   const size = () => reserve(root.current, stage.current);
   const mark = (key) => { const next = ui.marked === key ? null : key; patch({ marked: next }); s.mark(next === null ? null : scene.nodes.filter((n, i) => scene.cat.key[i] === next).map((n) => n.id)); };
 

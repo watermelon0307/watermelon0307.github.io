@@ -1,0 +1,23 @@
+// 寫作室的匯出與匯入：從畫面按匯出，檔案真的下載得到、讀得回來；PDF 的排版（頁碼、頁首、直排）真的印得出來。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { withBrowser } from './browser.mjs';
+import { boot, inPage, go, samples } from './writer-kit.mjs';
+
+await withBrowser(async ({ open }) => {
+  const page = await open({ size: 'desktop', path: '/chizu/#/writer' }); await boot(page); const ids = await samples(page), novel = ids['星期三的燈'], W = '/chizu/modules/writer/';
+  const save = async (id, label, more) => { await inPage(page, `async ({ load, arg }) => { (await load("${W}out/sheet.mjs")).openExport(arg); }`, id); await page.waitForSelector('.cz-sheet .cz-opts'); await page.click(`.cz-sheet .cz-opts button:has-text("${label}")`); await more?.(); const [d] = await Promise.all([page.waitForEvent('download'), page.click('.cz-sheet button.is-primary')]), bytes = await readFile(await d.path()); await page.waitForTimeout(200); if (await page.$('.cz-sheet')) await page.keyboard.press('Escape'); await page.waitForSelector('.cz-sheet', { state: 'detached' }); return { name: d.suggestedFilename(), bytes }; };
+  const got = {};
+  await test('Word、EPUB、Markdown、純文字、完整備份都下載得到', async () => { for (const [k, label] of [['docx', 'Word'], ['epub', 'EPUB'], ['md', 'Markdown'], ['txt', '純文字'], ['json', '完整備份']]) { got[k] = await save(novel, label); assert.match(got[k].name, new RegExp(`^星期三的燈.*\\.${k}$`)); assert.ok(got[k].bytes.length > 500, k); } assert.match(got.txt.bytes.toString('utf8'), /鐵捲門卡在一半/); });
+  await test('匯入自己匯出的 Word 和備份：章節、人物都在', async () => {
+    const put = async (f, mime) => { await inPage(page, `async ({ load, arg }) => { const { openImport } = await load("${W}open.mjs"); openImport(new File([Uint8Array.from(atob(arg.b), (c) => c.charCodeAt(0))], arg.name, { type: arg.mime })); }`, { b: f.bytes.toString('base64'), name: f.name, mime }); await page.waitForSelector('.cz-sheet button.is-primary'); await page.fill('.cz-sheet input', '再匯入 ' + f.name); await page.click('.cz-sheet button.is-primary'); await page.waitForSelector('.cz-sheet', { state: 'detached' }); return inPage(page, '({ store, arg }) => { const b = store.all("manuscript").find((x) => x.title === arg); return { people: b.people.length, parts: store.all("chapter").filter((p) => p.bookId === b.id).map((p) => [p.type, p.title, p.words]) }; }', '再匯入 ' + f.name); };
+    const w = await put(got.docx, 'application/octet-stream'); assert.equal(w.parts.filter((p) => p[0] === 'volume').length, 2); assert.equal(w.parts.filter((p) => p[0] === 'chapter').length, 5); assert.ok(w.parts.some((p) => p[1].includes('鐵捲門') && p[2] > 200)); const j = await put(got.json, 'application/json'); assert.equal(j.people, 4); assert.equal(j.parts.length, 7);
+  });
+  await test('劇本存成 Fountain；文章的引用變成文字和參考資料', async () => { const f = await save(ids['末班車'], 'Fountain'); assert.match(f.bytes.toString('utf8'), /老周/); const m = await save(ids['午睡多久剛好'], 'Markdown'), t = m.bytes.toString('utf8'); assert.ok(!t.includes('cite:'), '不留內部連結'); assert.match(t, /參考|References/); assert.match(t, /Brooks/); });
+  await test('PDF：直排、頁碼、頁首都在，每一章換頁', async () => {
+    const h = await inPage(page, `async ({ load, arg, store }) => { const m = await load("${W}out/make.mjs"), { bookPage } = await load("${W}out/page.mjs"), P = await load("/chizu/fmt/print.mjs"), b = store.get(arg), o = { ...m.defaultsFor(b), vertical: true, author: "安" }; return P.printDocument(bookPage(b, m.partsFor(b, null, o), o), b.title, { paper: "A4", landscape: true, header: "{title}", footer: "{page}", margin: "wide" }); }`, novel); assert.match(h, /writing-mode:\s*vertical-rl/); assert.match(h, /counter\(page\)/); assert.match(h, /@page/);
+    const p2 = await open({ size: 'desktop', path: '/chizu/DEV.md' }); await p2.setContent(h, { waitUntil: 'load' }); const px = await p2.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.wb-ch p')).fontSize)); assert.ok(px > 13 && px < 20, `內文字的大小 ${px}`); const pdf = await p2.pdf({ preferCSSPageSize: true, printBackground: true }), pages = (pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length; assert.ok(pages >= 9 && pages <= 13, `封面、目錄、兩卷、五章大約九到十三頁，現在 ${pages} 頁`);
+  });
+  await test('讀劇：角色分開；沒有聲音的瀏覽器會說清楚', async () => { await inPage(page, `async ({ load, arg, store }) => { const m = await load("${W}read.mjs"); m.openRead(store.get(arg), store.all("chapter").find((p) => p.bookId === arg)); }`, ids['末班車']); await page.waitForSelector('.cz-sheet'); await page.waitForTimeout(300); const t = await page.textContent('.cz-sheet'); assert.ok(t.includes('老周') && t.includes('小蔓')); await page.keyboard.press('Escape'); });
+});

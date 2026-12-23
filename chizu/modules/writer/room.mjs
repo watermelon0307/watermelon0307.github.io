@@ -8,7 +8,8 @@ import { partsOf, lastPart, partName, bookName, urlOf, touch, addPart, flushType
 import { fmtCount } from './count.mjs';
 import { Outline, Headings } from './outline.mjs';
 import { Paper } from './paper.mjs';
-import { Side, TABS } from './side.mjs';
+import { store } from '../../core/store.mjs';
+import { Side, tabsOf } from './side.mjs';
 import { startReview, addComment } from './review.mjs';
 import { sayLength, fmtSec } from './script/time.mjs';
 import { lengthOf, shotTime, styleOf } from './script/format.mjs';
@@ -21,7 +22,8 @@ function useQuiet(on, set) {
   useEffect(() => {
     if (!on) return undefined; root().classList.add('wr-full'); const el = root(); el.requestFullscreen?.().then(() => { full.current = true; }).catch(() => {});
     const out = () => { if (!document.fullscreenElement && full.current) set(false); }; document.addEventListener('fullscreenchange', out);
-    return () => { document.removeEventListener('fullscreenchange', out); root().classList.remove('wr-full'); if (full.current && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); full.current = false; };
+    const key = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !document.querySelector('.cz-over :is(.cz-pop-w, .cz-sheet)')) set(false); }; document.addEventListener('keydown', key);                        // 手機沒有全螢幕，外接鍵盤的 Esc 要自己接
+    return () => { document.removeEventListener('fullscreenchange', out); document.removeEventListener('keydown', key); root().classList.remove('wr-full'); if (full.current && document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); full.current = false; };
   }, [on]);
 }
 function LookPanel({ book }) {
@@ -48,13 +50,14 @@ export function Room({ book, partId, query }) {
   if (!part) return html`<${Page} title=${bookName(book)} back><${Empty} title="這本還沒有章節" action=${html`<${Btn} kind="primary" icon="plus" onClick=${() => goPart(addPart(book))}>加一${unitOf(book)}</${Btn}>`} /></${Page}>`;
 
   const heads = article ? outlineOf(part.blocks) : [], openOut = () => { const s = sheet(({ close }) => (article ? html`<${Headings} list=${heads} onGo=${(id) => { close(); setTimeout(() => apiNow()?.scrollTo(id), 260); }} />` : html`<${LiveOutline} book=${book} cur=${part} onGo=${(p) => { close(); goPart(p); }} onJump=${(id) => { close(); setTimeout(() => apiNow()?.scrollTo(id), 260); }} />`), { title: bookName(book), size: 'm' }); return s; };
-  const openSide = (tab) => (one ? sheet(() => html`<${LiveSide} book=${book} part=${part} tab=${tab} api=${apiNow} />`, { title: TABS.find((t) => t.v === tab)?.label || '旁邊', side: !narrow }) : setSide(tab));
+  const sideName = article ? '參考資料和筆記' : '人物和筆記', firstTab = tabsOf(book)[0].v;
+  const openSide = (tab) => (one ? sheet(() => html`<${LiveSide} book=${book} part=${part} tab=${tab} api=${apiNow} />`, { title: sideName, side: !narrow }) : setSide(tab));
   const zhi = async (e) => { const anchor = e?.currentTarget || e; (await import('./zhi.mjs')).openZhi(anchor, { book, part: partNow(), api: apiNow() }); };
   const cut = async (type) => { const p = partNow(), id = apiNow()?.surface?.sel?.focus.id, x = id && splitPart(book, p, id, type); if (!x) return toast('把游標放在要切開的那一段（不能是第一段）'); if (type === 'chapter') goPart(x); toast('切好了', { undo: true }); };
   const all = (tab) => pane.go(`#/writer/${book.id}/all/${tab}`), rev = !!part.review;
   const more = (e) => menu(e.currentTarget, [
     { label: '字體與打字', icon: 'a-large-small', run: () => popover(e.currentTarget, () => html`<${LookPanel} book=${book} />`, { width: 300 }) },
-    ...(narrow ? [{ label: '人物和筆記', icon: 'users-round', run: () => openSide('people') }] : []),
+    ...(narrow ? [{ label: sideName, icon: article ? 'book-marked' : 'users-round', run: () => openSide(firstTab) }] : []),
     { label: '白噪音', icon: 'waves', run: () => import('../noise/quick.mjs').then((m) => m.openNoise(e.currentTarget)) }, '-',
     { label: '念給我聽', icon: 'audio-lines', run: () => import('./read.mjs').then((m) => m.openRead(book, part)) },
     book.style !== 'short' && { label: '整理標點與錯字', icon: 'spell-check', run: () => import('./tidy-view.mjs').then((m) => m.openTidy(book, part)) },
@@ -76,13 +79,14 @@ export function Room({ book, partId, query }) {
       <header class="wr-top">${quiet ? html`<span class="sp" />${count}<${IconBtn} n="waves" label="白噪音" onClick=${(e) => { const a = e.currentTarget; import('../noise/quick.mjs').then((m) => m.openNoise(a)); }} /><${Btn} kind="plain" icon="minimize-2" onClick=${() => setQuiet(false)}>離開</${Btn}>`
         : html`<${IconBtn} n="arrow-left" label="回到寫作室" onClick=${() => pane.go('#/writer')} />${wide && !article ? html`<${IconBtn} n="panel-left" label=${out ? '收起大綱' : '打開大綱'} on=${out} onClick=${() => settings.set('writer.out', !out)} />` : null}
           ${!wide ? html`<button type="button" class="wr-crumb" onClick=${openOut}><b>${article ? bookName(book) : partName(book, part, parts)}</b><small>${article ? (heads.length ? `${heads.length} 個標題` : '大綱') : solo ? styleOf(book.style).name + '劇本' : bookName(book)}</small></button>` : html`<span class="sp" />`}
-          ${!narrow && count}<${IconBtn} n="sparkles" label="請芝芝" class="t-ai" onClick=${zhi} />${!narrow && html`<${IconBtn} n="maximize-2" label="專心寫" onClick=${() => setQuiet(true)} /><${IconBtn} n="panel-right" label="人物和筆記" on=${wide && !!side} onClick=${() => (wide && side ? setSide('') : openSide(side || (article ? 'refs' : 'people')))} />`}
+          ${!narrow && count}<${IconBtn} n="sparkles" label="請芝芝" class="t-ai" onClick=${zhi} />${!narrow && html`<${IconBtn} n="maximize-2" label="專心寫" onClick=${() => setQuiet(true)} /><${IconBtn} n="panel-right" label=${sideName} on=${wide && !!side} onClick=${() => (wide && side ? setSide('') : openSide(side || firstTab))} />`}
           <${IconBtn} n="ellipsis" label="更多" onClick=${more} />`}</header>
       <div class=${cx('wr-scroll', vertical && 'is-v')} ref=${scroll} onWheel=${vertical ? sideways : undefined}><${Paper} key=${part.id} book=${book} parts=${parts} part=${part} reg=${reg} fresh=${!!query?.new && !narrow} focus=${asked?.type === 'scene' ? asked.id : query?.at} />${narrow && html`<p class="wr-foot">${count}</p>`}</div>
     </section>
-    ${wide && side && !quiet && html`<aside class="wr-side" aria-label="人物和筆記"><${Side} book=${book} part=${part} parts=${parts} tab=${side} onTab=${setSide} api=${apiNow} /></aside>`}</div>`;
+    ${wide && side && !quiet && html`<aside class="wr-side" aria-label=${sideName}><${Side} book=${book} part=${part} parts=${parts} tab=${side} onTab=${setSide} api=${apiNow} /></aside>`}</div>`;
 }
 // 直排的時候，滑鼠滾輪往下就是往左讀下去
 function sideways(e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && !e.ctrlKey) { e.currentTarget.scrollLeft -= e.deltaY; } }
 function LiveOutline({ book, ...rest }) { return html`<${Outline} book=${book} parts=${partsOf(book.id)} ...${rest} />`; }
-function LiveSide({ book, part, tab, api }) { const [at, set] = useState(tab), b = partsOf(book.id); return html`<${Side} book=${book} part=${b.find((p) => p.id === part.id) || part} parts=${b} tab=${at} onTab=${set} api=${api} plain />`; }
+// 手機的面板是另外打開的：作品要現拿，不然剛加的人物、來源要關掉再開才看得到
+function LiveSide({ book, part, tab, api }) { const [at, set] = useState(tab), b = partsOf(book.id); return html`<${Side} book=${store.get(book.id) || book} part=${b.find((p) => p.id === part.id) || part} parts=${b} tab=${at} onTab=${set} api=${api} plain />`; }

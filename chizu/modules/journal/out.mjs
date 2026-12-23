@@ -49,7 +49,7 @@ async function drawPhoto(c, el, K) {
   if (g.shadow) { lift(true); c.fillStyle = g.paper || '#EDE7DD'; c.fill(new Path2D(g.out || g.clip)); lift(false); } else if (g.out) { c.fillStyle = g.paper || '#fff'; c.fill(new Path2D(g.out)); }
   c.save(); const clip = new Path2D(g.clip); c.clip(clip); c.fillStyle = '#EDE7DD'; c.fill(clip); const p = photoRect(el, g.box), m = filterOf(el.look);
   if (b) { const url = URL.createObjectURL(b); try { let im = await imageOf(url); if (m) { const [bx, by, bw, bh] = g.box, t = canvasOf(bw * K, bh * K), x = t.getContext('2d'); x.scale(K, K); x.drawImage(im, p.x - bx, p.y - by, p.w, p.h); tint(x, t, m); c.drawImage(t, bx, by, bw, bh); im = null; } else c.drawImage(im, p.x, p.y, p.w, p.h); } catch { /* 這張打不開就留底色，其他的照樣匯出 */ } finally { URL.revokeObjectURL(url); } }
-  c.restore(); if (g.over) c.drawImage(await imageOf(urlOf(`<svg ${NS} width="${el.w * K}" height="${el.h * K}" viewBox="0 0 ${el.w} ${el.h}">${g.over}</svg>`)), 0, 0, el.w, el.h);
+  c.restore(); if (g.over) c.drawImage(await imageOf(urlOf(`<svg ${NS} width="${el.w * K}" height="${el.h * K}" viewBox="0 0 ${el.w} ${el.h}" fill="none">${g.over}</svg>`)), 0, 0, el.w, el.h);
 }
 function tint(x, t, m) { const d = x.getImageData(0, 0, t.width, t.height), a = d.data; for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2]; a[i] = m[0] * r + m[1] * g + m[2] * b + m[3] * 255; a[i + 1] = m[4] * r + m[5] * g + m[6] * b + m[7] * 255; a[i + 2] = m[8] * r + m[9] * g + m[10] * b + m[11] * 255; } x.putImageData(d, 0, 0); }
 

@@ -14,6 +14,9 @@ export async function spaceOf(id) {
 /** 會同步到哪些地方。同步是整個芝芝一起設定的，這裡只照實說現在的狀態 */
 export async function syncedTo(id) { const m = await import('../../../sync/index.mjs'); await m.placesReady(); const app = store.peek(id); return m.places.value.filter((p) => !p.paused && m.rulesOf(p).wants(app)).map((p) => m.nameOf(p)); }
 
+/** 只留在這台裝置，或跟著整個芝芝一起同步。資料表、紀錄、流程、助手都跟著應用走（sync/parts.mjs 的 staysHere） */
+export function setOnlyHere(id, on) { const app = store.peek(id); store.update(id, { onlyHere: on ? true : undefined }, { label: `「${app.title}」${on ? '只留在這台裝置' : '一起同步'}` }); }
+
 // ---------- 今日頁 ----------
 const ID = 'genesis.app', board = () => import('../../today/board.mjs');
 /** 今日頁現在的版面有沒有放這個應用；小工具沒有挑過時是全部都放 */

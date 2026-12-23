@@ -6,9 +6,14 @@ const oops = (m, code) => Object.assign(new Error(m), { code });
 
 /** 打開來改。password 只在有密碼的檔案需要 */
 export async function openDoc(bytes, password) {
-  const { PDFDocument } = await pdfLib();
-  try { return await PDFDocument.load(bytes, { password, updateMetadata: false, throwOnInvalidObject: false }); }
-  catch (e) { const m = String(e?.message || ''); if (/password/i.test(m)) throw oops('密碼不對，再試一次。', 'wrong'); if (/encrypted/i.test(m)) throw oops('這份 PDF 有密碼，要先輸入密碼。', 'password'); throw oops('這份 PDF 沒辦法修改，檔案可能壞了。', 'bad'); }
+  const { PDFDocument, PDFName: N } = await pdfLib();
+  try {
+    const doc = await PDFDocument.load(bytes, { password, updateMetadata: false, throwOnInvalidObject: false });
+    // 加過密的檔案，舊的索引表和物件包會被當成一般物件留在新檔案裡，上面還寫著「有加密」，下次再改就會以為有密碼
+    const stale = (o) => { const t = o?.dict?.get?.(N.of('Type')); return t ? t === N.of('XRef') || t === N.of('ObjStm') : !!o?.data?.subarray && /\/Type\s*\/XRef/.test(new TextDecoder('latin1').decode(o.data.subarray(0, 2000))); };
+    for (const [ref, o] of doc.context.enumerateIndirectObjects()) if (stale(o)) doc.context.delete(ref); return doc;
+  }
+  catch (e) { const m = String(e?.message || ''); if (/password/i.test(m)) throw oops('密碼不對，再試一次。', 'wrong'); if (/encrypted/i.test(m)) { const free = password === undefined && await PDFDocument.load(bytes, { password: '', updateMetadata: false, throwOnInvalidObject: false }).then(() => true, () => false); throw free ? oops('這份 PDF 的作者設了限制，不能改檔案。還是可以閱讀、畫線、轉成文字。', 'limited') : oops('這份 PDF 有密碼，要先輸入密碼。', 'password'); } throw oops('這份 PDF 沒辦法修改，檔案可能壞了。', 'bad'); }
 }
 // 欄位的字可能是中文，讓函式庫自己重畫會失敗；維持原樣就好
 export const saveDoc = (doc, password) => { if (password) doc.encrypt({ userPassword: password, ownerPassword: password }); return doc.save({ updateFieldAppearances: false, addDefaultPage: false }); };
@@ -68,7 +73,10 @@ async function paint(doc, L, d, text) {
 /** form：{ 批註編號（像 12R）: { value } } */
 export async function paintFields(bytes, form, { password } = {}) {
   const list = Object.entries(form).filter(([, v]) => typeof v?.value === 'string' && !LATIN.test(v.value)); if (!list.length) return bytes; const L = await pdfLib(), doc = await openDoc(bytes, password);
-  for (const [id, v] of list) { const d = doc.context.lookup(L.PDFRef.of(parseInt(id, 10), +(id.split('R')[1] || 0))); if (d?.lookup) await paint(doc, L, d, v.value); } return saveDoc(doc, password);
+  for (const [id, v] of list) { const d = doc.context.lookup(L.PDFRef.of(parseInt(id, 10), +(id.split('R')[1] || 0))); if (d?.lookup) await paint(doc, L, d, v.value); }
+  // 「請軟體自己重畫」的記號會蓋掉剛畫好的中文；每一格都有樣子了才拿掉它
+  const key = L.PDFName.of('NeedAppearances'), af = doc.catalog.lookup(L.PDFName.of('AcroForm')); if (af?.has?.(key)) { const blank = doc.getForm().getFields().some((x) => x.acroField.dict.has(L.PDFName.of('V')) && x.acroField.getWidgets().some((w) => { try { return !w.getNormalAppearance(); } catch { return true; } })); if (!blank) af.delete(key); }
+  return saveDoc(doc, password);
 }
 /** 表單先壓平：抄到另一份檔案後欄位會失效，至少填好的字要留著 */
 async function flatten(doc, L) {

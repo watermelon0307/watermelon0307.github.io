@@ -10,7 +10,7 @@ import { usePane } from '../../core/router.mjs';
 import { Btn, Icon, Spinner, copyText, cx, isTouch, menu, toast } from '../../core/ui.mjs';
 import { folders, paragraph } from '../notes/data.mjs';
 import { answer } from './rag.mjs';
-import { coreOf } from './rag-logic.mjs';
+import { coreOf, isFar } from './rag-logic.mjs';
 import { loadTopics, topicName, topicSig, writeNew } from './data.mjs';
 import { PARA } from './think.mjs';
 
@@ -35,7 +35,7 @@ export default function Ask({ route }) {
   return html`<div class="br-qa"><form class="br-qbox" onSubmit=${(e) => { e.preventDefault(); go(q); }}><textarea ref=${box} rows="2" value=${q} placeholder=${res || busy ? '再問別的' : '想問什麼？例如：上次旅行住在哪裡'} aria-label="問題" onInput=${(e) => setQ(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(q); } }} /><footer><button type="button" class="br-scope" onClick=${pick}><${Icon} n="layers" size=${16} />${scope.type === 'all' ? '全部的筆記' : scope.name}<${Icon} n="caret-down" size=${14} /></button><${Btn} kind="primary" type="submit" disabled=${!q.trim()} busy=${busy}>問</${Btn}></footer></form>
     ${busy && html`<div class="br-ans" role="status"><h2>${now}</h2><div class="br-thinking">${live ? html`<p>${live}</p>` : html`<p><${Spinner} size=${16} />正在翻你的筆記</p>`}</div></div>`}
     ${res && html`<${Answer} res=${res} onRetry=${() => go(res.q, res.scope)} />`}
-    ${!res && !busy && html`${tips.length > 0 && html`<section class="br-tips"><h2>可以這樣問</h2>${tips.map((x) => html`<button type="button" key=${x} onClick=${() => go(x)}>${x}</button>`)}</section>`}${asks.length > 0 && html`<section class="br-asks"><h2>問過的</h2><ul>${asks.slice(0, 8).map((x) => html`<li key=${x.q}><button type="button" onClick=${() => { setScope(x.scope || ALL); setRes(x); }}><span>${x.q}</span><small>${fmtAgo(x.at)}</small></button></li>`)}</ul></section>`}`}</div>`;
+    ${!res && !busy && html`${tips.length > 0 && html`<section class="br-tips"><h2>可以這樣問</h2>${tips.map((x) => html`<button type="button" key=${x} onClick=${() => go(x)}>${x}</button>`)}</section>`}${asks.length > 0 && html`<section class="br-asks"><header><h2>問過的</h2><${Btn} size="s" kind="plain" onClick=${async () => { await db.kvSet(KEEP, []); setAsks([]); toast('清掉了'); }}>清掉</${Btn}></header><ul>${asks.slice(0, 8).map((x) => html`<li key=${x.q}><button type="button" onClick=${() => { setScope(x.scope || ALL); setRes(x); }}><span>${x.q}</span><small>${fmtAgo(x.at)}</small></button></li>`)}</ul></section>`}`}</div>`;
 }
 
 /** 句子後面的出處：點了到原文 */
@@ -47,7 +47,7 @@ function Answer({ res, onRetry }) {
   return html`<article class="br-ans"><h2>${res.q}</h2>
     ${res.by === 'none' ? html`<p class="br-no">筆記裡沒有寫到。</p><p class="br-dim">${res.list.length ? '下面是最接近的幾段，也許有幫助。' : res.scope?.type && res.scope.type !== 'all' ? '範圍是「' + res.scope.name + '」，換成全部再問一次看看。' : '換個說法，或先把它記下來。'}</p>`
     : res.by === 'model' ? html`<p class="br-text">${res.parts.map((p, i) => html`<span key=${i} class=${cx(!p.ok && 'is-loose')} title=${p.ok ? undefined : '在筆記裡找不到這句話的根據'}>${p.text}${p.refs.map((n) => html`<${Ref} key=${n} n=${n} list=${res.list} />`)}</span>`)}</p>${loose > 0 && html`<p class="br-dim">畫底線的 ${loose} 句對不到原文，要自己再確認。</p>`}`
-    : html`<p class="br-dim">在 ${new Set(res.list.map((x) => x.id)).size} 則裡找到最接近的段落。${res.why?.go === '去接上' ? '接上模型，就能整理成一段話。' : res.why?.text || ''}${res.why?.to ? html` <a href=${res.why.to}>${res.why.go}</a>` : ''}</p>`}
+    : html`<p class="br-dim">${isFar(res.list) ? '筆記裡沒有直接寫到，最接近的是這些。' : `在 ${new Set(res.list.map((x) => x.id)).size} 則裡找到最接近的段落。`}${res.why?.go === '去接上' ? '接上模型，就能整理成一段話。' : res.why?.text || ''}${res.why?.to ? html` <a href=${res.why.to}>${res.why.go}</a>` : ''}</p>`}
     ${first.length > 0 && html`<ol class="br-src">${(all ? [...first, ...rest] : first).slice(0, 14).map((x) => { const c = clip(x.text, terms, 220); return html`<li key=${x.n}><a href=${x.hash}><i>${x.n}</i><span><b><${Icon} n=${iconOf(store.peek(x.id) || { kind: x.kind })} size=${15} />${x.title}${x.place && html`<small>${x.place}</small>`}</b><q>${slices(c.snippet, c.marks).map((s, i) => (s.on ? html`<mark key=${i}>${s.t}</mark>` : s.t))}</q></span></a></li>`; })}</ol>`}
     <footer>${(res.parts.length > 0 || first.length > 0) && html`<${Btn} size="s" icon="note" onClick=${save}>存成筆記</${Btn}>`}${text && html`<${Btn} size="s" kind="plain" icon="copy" onClick=${async () => { if (await copyText(text)) toast('複製了'); }}>複製</${Btn}>`}<${Btn} size="s" kind="plain" icon="rotate-ccw" onClick=${onRetry}>再問一次</${Btn}>${rest.length > 0 && html`<${Btn} size="s" kind="plain" onClick=${() => setAll(!all)}>${all ? '只看用到的' : `其他找到的 ${rest.length} 段`}</${Btn}>`}</footer></article>`;
 }

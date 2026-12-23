@@ -17,7 +17,7 @@ async function noteOf(v, ctx) {
 }
 async function topicBy(name, ctx) {
   const t = await loadTopics(), w = f(name), hit = t.topics.find((x) => f(topicName(x)) === w) || t.topics.find((x) => f(topicName(x)).includes(w) || w.includes(f(topicName(x)))); if (hit) return { ...hit, ids: hit.ids.filter((id) => may(store.peek(id), ctx)) };
-  const tagged = pool().filter((o) => may(o, ctx) && (o.tags || []).some((x) => f(x) === w)), list = tagged.length > 1 ? tagged : (await search(name, { kinds: ['note', 'clip'], limit: 20, forAI: !own(ctx) })).filter((x) => x.score > 0.4).map((x) => x.object);
+  const tagged = pool().filter((o) => may(o, ctx) && (o.tags || []).some((x) => f(x) === w)), list = tagged.length > 1 ? tagged : (await search(name, { kinds: ['note', 'webclip'], limit: 20, forAI: !own(ctx) })).filter((x) => x.score > 0.4).map((x) => x.object);
   if (list.length < 2) throw new Error(`關於「${name}」的筆記還不到兩則，整理不成一頁`); return { id: 't_' + list[0].id, hub: list[0].id, name, words: [], ids: list.map((o) => o.id) };
 }
 const scopeBy = (name) => { const w = f(name); if (!w) return null; const s = store.all('folder').find((x) => f(x.title) === w), sp = store.all('space').find((x) => f(x.title) === w), p = PARA.find((x) => x.name === name); return s ? { type: 'folder', id: s.id, name } : sp ? { type: 'space', id: sp.id, name } : p ? { type: 'para', id: p.id, name } : { type: 'tag', id: name.replace(/^#/, ''), name }; };

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "芝芝剪藏",
+  "version": "1.0.0",
+  "description": "把網頁剪進芝芝：整篇、選取的部分、截圖、畫線、稍後讀。只在你按下去的那一頁動作。",
+  "minimum_chrome_version": "111",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "剪進芝芝", "default_popup": "popup.html", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_permissions": ["tabs"],
+  "externally_connectable": { "matches": ["https://watermelon0307.github.io/*"] },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+C" } },
+    "later": { "suggested_key": { "default": "Alt+Shift+L" }, "description": "放進稍後讀" }
+  }
+}

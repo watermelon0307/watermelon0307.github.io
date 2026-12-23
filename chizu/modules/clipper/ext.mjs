@@ -22,6 +22,6 @@ export async function buildZip(home) {
   const { zip } = await import('../../fmt/zip.mjs'), here = new URL('../../../tools/chizu-clipper/', import.meta.url).href, out = {};
   const get = async (name) => { for (const base of [here, BACKUP]) { try { const r = await fetch(base + name); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch { /* 換下一個地方拿 */ } } throw new Error('擴充功能的檔案沒有下載完整，檢查網路後再試一次。'); };
   await Promise.all(FILES.map(async (f) => { out['芝芝剪藏/' + f] = await get(f); })); const text = (f) => new TextDecoder().decode(out['芝芝剪藏/' + f]), base = home.replace(/#.*$/, ''), m = JSON.parse(text('manifest.json'));
-  m.externally_connectable = { matches: [new URL(base).origin + '/*'] }; out['芝芝剪藏/manifest.json'] = JSON.stringify(m, null, 2); out['芝芝剪藏/background.js'] = text('background.js').replace(/const HOME = '[^']*'/, `const HOME = '${base}'`);
+  const at = new URL(base); m.externally_connectable = { matches: [`${at.protocol}//${at.hostname}/*`] }; out['芝芝剪藏/manifest.json'] = JSON.stringify(m, null, 2); out['芝芝剪藏/background.js'] = text('background.js').replace(/const HOME = '[^']*'/, `const HOME = '${base}'`);
   return zip(out);
 }

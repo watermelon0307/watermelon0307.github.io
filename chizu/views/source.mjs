@@ -2,7 +2,7 @@
 //
 //   const s = collectionSource(資料庫id)      在元件裡直接呼叫，資料變了會自己更新；資料庫不見了回 null
 //   const s = kindSource('task', { filter:(t)=>t.projectId===id, create:{ projectId:id }, fields:[多加或蓋掉的欄位]或回傳它的函式, key })
-//   s.items　s.fields（第一欄 main:true 是標題）　s.get(item, 欄位id)　s.set(ids, 欄位id, 值)　s.setMany([{ id, field, value }])　s.create({ title, [欄位id]: 值 })
+//   s.items　s.fields（第一欄 main:true 是標題）　s.get(item, 欄位id)　s.set(ids, 欄位id, 值)　s.setMany([{ id, field, value }])　s.create({ title, [欄位id]: 值 }, { strict:true 沒給的必填欄也擋 })
 //   s.remove(ids)　s.duplicate(ids)　s.move(ids, { before, after, values })　s.open(item, 'page'|'split'|'tab')　s.menu(item)　s.nameOf(id)　s.idOf(名字, 欄位)
 //   s.again() 拿最新的一份（面板、選單裡用，因為打開當下的那份會過時）
 //   可以改欄位的來源另外有 editable(欄位) addField updateField previewType changeType dropField copyField moveField（schema.mjs）
@@ -17,6 +17,7 @@ import { rollupLook, computeField, isStable } from './compute.mjs';
 import { viewInfo, NEEDS } from './registry.mjs';
 import { schemaApi } from './schema.mjs';
 import { KINDS, genericFields } from './kinds.mjs';
+import { sameKey, inRange, canRange, problemsOf, say } from './rules.mjs';
 
 const many = (v) => (v === null || v === undefined || v === '' ? [] : Array.isArray(v) ? v : [v]);
 const alive = (id) => { const o = store.peek(id); return o && !o.deletedAt ? o : null; };
@@ -71,7 +72,7 @@ export function collectionSource(id) {
   const source = buildCollection(col, all); cache.set(id, { deps, source }); return source;
 }
 // 欄位定義沒變時沿用同一份清單，搜尋文字與公式結果才留得住
-function fieldList(col) { const own = col.fields || []; let l = looks.get(own); if (!l || l.name !== col.titleName) { const list = [{ id: 'title', name: col.titleName || '名稱', type: 'text', main: true }, ...own]; looks.set(own, l = { name: col.titleName, list }); } return l.list; }
+function fieldList(col) { const own = col.fields || []; let l = looks.get(own); if (!l || l.name !== col.titleName || l.only !== !!col.titleUnique) { const list = [{ id: 'title', name: col.titleName || '名稱', type: 'text', main: true, ...(col.titleUnique ? { unique: true } : null) }, ...own]; looks.set(own, l = { name: col.titleName, only: !!col.titleUnique, list }); } return l.list; }
 
 function buildCollection(col, all) {
   const base = fieldList(col), source = { id: col.id, kind: 'record', name: titleOf(col), icon: col.icon || 'database', collection: col, items: all.filter((r) => r.collectionId === col.id).sort(byOrder), fields: base, readonly: !!col.readonly, valueOf: (o, f) => o.props?.[f.id], owns: (o) => o.collectionId === col.id, show: null };
@@ -83,10 +84,12 @@ function buildCollection(col, all) {
   // 不能重複的欄位：值 → 哪一筆。同一批裡彼此重複也要抓到，所以邊寫邊記；整批失敗時清掉重算
   const taken = new Map();
   function unique(f, id, v) {
-    let m = taken.get(f.id); if (!m) { taken.set(f.id, m = { by: new Map(), of: new Map() }); for (const o of source.items) { const x = source.get(o, f.id); if (!isEmpty(x)) { const t = toText(f, x, source).toLowerCase(); m.by.set(t, o.id); m.of.set(o.id, t); } } }
+    let m = taken.get(f.id); if (!m) { taken.set(f.id, m = { by: new Map(), of: new Map() }); for (const o of source.items) { const x = source.get(o, f.id); if (!isEmpty(x)) { const t = sameKey(f, x, source); m.by.set(t, o.id); m.of.set(o.id, t); } } }
     if (m.by.get(m.of.get(id)) === id) m.by.delete(m.of.get(id)); if (isEmpty(v)) return;
-    const t = toText(f, v, source).toLowerCase(), hit = m.by.get(t); if (hit && hit !== id && alive(hit)) throw new Error(`「${f.name}」不能重複，「${titleOf(store.peek(hit))}」已經是 ${toText(f, v, source)} 了。`); m.by.set(t, id); m.of.set(id, t);
+    const t = sameKey(f, v, source), hit = m.by.get(t); if (hit && hit !== id && alive(hit)) throw new Error(say.taken(f, v, store.peek(hit), source)); m.by.set(t, id); m.of.set(id, t);
   }
+  // 新增一列空白的可以先放著；填過的必填欄不能清掉，超出範圍的不收
+  const limit = (f, v, was) => { if (!isEmpty(v)) { if (!inRange(f, v)) throw new Error(say.range(f)); } else if (f.required && f.type !== 'check' && !isEmpty(was)) throw new Error(say.lack(f)); };
   const careful = (fn) => { try { return fn(); } catch (e) { taken.clear(); throw e; } };
   // 關聯的另一邊：有對應欄位就寫進去，沒有就記成一般的關聯，對方那一頁也看得到
   function mirror(f, id, was, now) {
@@ -100,8 +103,8 @@ function buildCollection(col, all) {
   function apply(id, before, patch) {
     const props = { ...before }, up = {}, links = [];
     for (const [fid, v] of Object.entries(patch)) {
-      const f = source.field(fid); if (!f || isReadonly(f)) continue; if (f.main) { up.title = String(v ?? ''); continue; }
-      const next = f.type === 'relation' && f.relation?.many === false ? many(v).slice(-1) : normalize(f, v); if (f.unique) unique(f, id, next);
+      const f = source.field(fid); if (!f || isReadonly(f)) continue; if (f.main) { up.title = String(v ?? ''); if (f.unique) unique(f, id, up.title); continue; }
+      const next = f.type === 'relation' && f.relation?.many === false ? many(v).slice(-1) : normalize(f, v); limit(f, next, before?.[fid]); if (f.unique) unique(f, id, next);
       if (f.type === 'relation') links.push([f, many(props[fid]), next]); if (isEmpty(next)) delete props[fid]; else props[fid] = next; if (f.type === 'tags') up.tags = [...new Set(source.fields.filter((x) => x.type === 'tags').flatMap((x) => many(props[x.id])))];
     }
     return { props, up, links };
@@ -111,12 +114,13 @@ function buildCollection(col, all) {
     set(ids, fid, value, o = {}) { ids = [].concat(ids); return store.tx(o.label || label(source, ids, fid), () => write(new Map(ids.map((id) => [id, { [fid]: value }]))), o); },
     setMany(list, o = {}) { return store.tx(o.label || `修改 ${list.length} 格`, () => write(grouped(list)), o); },
     create(values, o) { return source.createMany([values || {}], o)[0]; },
-    createMany(list, { label: text, after, before, more, ...o } = {}) {
+    createMany(list, { label: text, after, before, more, strict, ...o } = {}) {
       return store.tx(text || (list.length > 1 ? `新增 ${list.length} 筆` : '新增一筆'), () => careful(() => {
         const autos = source.fields.filter((f) => f.type === 'autonumber'), next = new Map(autos.map((f) => [f.id, f.next || source.items.reduce((n, r) => Math.max(n, +r.props?.[f.id] || 0), 0) + 1])); let last = Math.max(0, source.items.at(-1)?.order || 0);
         const out = list.map((values) => {
           const first = {}; for (const f of source.fields) { if (f.type === 'autonumber') { first[f.id] = next.get(f.id); next.set(f.id, first[f.id] + 1); } else if (f.def !== undefined && f.def !== null) first[f.id] = f.def === 'today' ? today() : f.def; else if (f.type === 'status' && f.options?.[0]) first[f.id] = f.options[0].id; }
-          const id = newId('record'), { title = '', ...rest } = values, { props, up, links } = apply(id, first, rest), made = store.create('record', { id, title: String(title ?? ''), collectionId: col.id, order: (last += GAP), props, ...up, ...(col.home ? { home: col.home } : null), ...(col.spaceId ? { spaceId: col.spaceId } : null), ...more }); links.forEach(([f, a, b]) => mirror(f, id, a, b)); return links.length ? store.peek(id) : made;
+          const id = newId('record'), { title = '', ...rest } = values, { props, up, links } = apply(id, first, rest), head = source.fields[0]; if (head.unique) unique(head, id, String(title ?? ''));
+          if (strict) for (const f of source.fields) if (f.required && !isReadonly(f) && f.type !== 'check' && isEmpty(f.main ? title : props[f.id])) throw new Error(say.lack(f)); const made = store.create('record', { id, title: String(title ?? ''), collectionId: col.id, order: (last += GAP), props, ...up, ...(col.home ? { home: col.home } : null), ...(col.spaceId ? { spaceId: col.spaceId } : null), ...more }); links.forEach(([f, a, b]) => mirror(f, id, a, b)); return links.length ? store.peek(id) : made;
         });
         if (autos.length) store.update(col.id, { fields: store.peek(col.id).fields.map((f) => (next.has(f.id) ? { ...f, next: next.get(f.id) } : f)) });
         if (after || before) for (const [id, order] of orderAt([...source.items, ...out], out.map((x) => x.id), { after, before })) store.update(id, { order }); return out;
@@ -129,7 +133,7 @@ function buildCollection(col, all) {
     setViews: (views, o = {}) => store.tx(o.label || '修改視圖', () => store.update(col.id, { views }, { keepTime: true }), { undo: !!o.undo })
   });
   source.move = mover(source, write);
-  if (!col.readonly) Object.assign(source, schemaApi({ id: col.id, own: () => store.peek(col.id).fields || [], save: (fields, text) => store.update(col.id, { fields }, { label: text || '修改欄位' }), rows: () => store.all('record').filter((r) => r.collectionId === col.id), source: now }), { renameTitle: (name) => store.update(col.id, { titleName: name.trim() || null }, { label: '改名' }) });
+  if (!col.readonly) Object.assign(source, schemaApi({ id: col.id, own: () => store.peek(col.id).fields || [], save: (fields, text) => store.update(col.id, { fields }, { label: text || '修改欄位' }), rows: () => store.all('record').filter((r) => r.collectionId === col.id), source: now }), { renameTitle: (name) => store.update(col.id, { titleName: name.trim() || null }, { label: '改名' }), titleRule: ({ unique: on }) => store.update(col.id, { titleUnique: on || undefined }, { label: on ? '名稱不能重複' : '名稱可以重複' }) });
   return source;
 }
 const lookTarget = (source, fields, f) => { const rel = fields.find((x) => x.id === f.rollup.relation), r = rel?.relation || {}; if (r.collectionId === source.id) return { fields }; if (r.collectionId) return { fields: fieldList(store.peek(r.collectionId) || {}) }; return r.kind ? { fields: (KINDS[r.kind]?.fields || genericFields)() } : null; };
@@ -147,7 +151,7 @@ export function kindSource(kind, opt = {}) {
   const items = (test ? all.filter(test) : all).slice(); if (!given) items.sort(kind === 'event' ? (a, b) => (a.startAt < b.startAt ? -1 : 1) : ['task', 'habit', 'folder', 'sticky'].includes(kind) ? byOrder : (a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   const inProps = (f) => f.prop || f.id.startsWith('f_'), source = { id: cid || kind, kind, name: name || info.name, icon: info.icon, items, fields, readonly: !!readonly, show: show || def.show || null, valueOf: (o, f) => (inProps(f) ? o.props?.[f.id] : o[f.id]), owns: (o) => o.kind === kind };
   reader(source, fields); source.textKey = source;
-  function writeOne(id, patch) { for (const [fid, v] of Object.entries(patch)) { const f = source.field(fid), o = store.peek(id); if (!f || !o || isReadonly(f)) continue; const value = f.main ? String(v ?? '') : normalize(f, v); if (f.apply) f.apply(o, value, {}); else store.update(id, f.write ? f.write(o, value) : inProps(f) ? { props: { ...o.props, [fid]: value } } : { [fid]: value }); } }
+  function writeOne(id, patch) { for (const [fid, v] of Object.entries(patch)) { const f = source.field(fid), o = store.peek(id); if (!f || !o || isReadonly(f)) continue; const value = f.main ? String(v ?? '') : normalize(f, v), bad = (f.unique || f.required || canRange(f)) && problemsOf(source, { [f.main ? 'title' : f.id]: value }, { id })[0]; if (bad) throw new Error(bad.text); if (f.apply) f.apply(o, value, {}); else store.update(id, f.write ? f.write(o, value) : inProps(f) ? { props: { ...o.props, [fid]: value } } : { [fid]: value }); } }
   const write = (changes) => { for (const [id, patch] of changes) writeOne(id, patch); };
   Object.assign(source, {
     set(ids, fid, value, o = {}) { ids = [].concat(ids); return store.tx(o.label || label(source, ids, fid), () => write(new Map(ids.map((id) => [id, { [fid]: value }]))), o); },

@@ -11,7 +11,7 @@ import { createNote, isBlankNote, isSealed, openedAt, startDraft, wordsOf } from
 import { dryness, paraOf, stageOf, WATER } from './think.mjs';
 
 // 自己寫的、讀進來留著的。待辦、日程、檔案不算「知識」，但有連到的會出現在圖上
-export const KNOW = ['note', 'clip', 'book', 'paper', 'textbook', 'idea', 'thought', 'transdoc'];
+export const KNOW = ['note', 'webclip', 'book', 'paper', 'textbook', 'idea', 'thought', 'transdoc'];
 export function pool({ archived = true } = {}) { return KNOW.filter((k) => kinds.has(k)).flatMap((k) => store.all(k, archived ? {} : { archived: false })).filter((o) => !o.secret && !(o.kind === 'note' && (isSealed(o) || isBlankNote(o)))); }
 export const peek = (id) => store.peek(id);
 export const para = (o) => paraOf(o, peek);
@@ -51,7 +51,7 @@ async function run(act, ...args) {
 }
 export const forTopics = (o) => { const d = docOf(o); return { id: o.id, title: titleOf(o), tags: d.tags, text: d.text.slice(0, 20000), time: o.updatedAt }; };
 /** 最近寫的各種東西（待辦、收件箱也看），拿來找「最近在想什麼」 */
-const lately = () => ['note', 'idea', 'thought', 'memo', 'journal', 'inbox', 'task', 'sticky', 'clip'].filter((k) => kinds.has(k)).flatMap((k) => store.all(k)).filter((o) => !o.secret && !(o.kind === 'note' && isSealed(o)));
+const lately = () => ['note', 'idea', 'thought', 'memo', 'journal', 'inbox', 'task', 'sticky', 'webclip'].filter((k) => kinds.has(k)).flatMap((k) => store.all(k)).filter((o) => !o.secret && !(o.kind === 'note' && isSealed(o)));
 export async function loadTopics(force = false) {
   const list = pool(), key = stampOf(list); if (!force && key === last && topicSig.peek().ready) return topicSig.peek(); if (topicSig.peek().busy) return topicSig.peek();
   topicSig.value = { ...topicSig.peek(), busy: true }; last = key; await openInside();

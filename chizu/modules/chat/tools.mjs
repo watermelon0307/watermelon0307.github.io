@@ -2,7 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { tools, toolList, runTool, kinds, kindInfo, titleOf, routeOf, canShareWithAI, PERMS, modules } from '../../core/registry.mjs';
-import { search } from '../../core/search.mjs';
+import { find } from '../../core/search.mjs';
 import { go } from '../../core/router.mjs';
 import { shortId } from '../../core/id.mjs';
 import { nowISO } from '../../core/time.mjs';
@@ -25,7 +25,7 @@ export const chatTools = [
     async run({ question, options = [] }, ctx) { if (!ctx.ask) throw new Error('現在沒辦法問使用者'); const v = await ctx.ask(question, options.slice(0, 6)); return { message: v == null ? '使用者沒有回答，先停下來' : `使用者選了：${v}`, data: { answer: v } }; } },
   { name: 'search_all', title: '搜尋全部內容', core: true, perm: 'read', keywords: '找 查 在哪 哪裡 之前 寫過', desc: '在筆記、待辦、日程、收藏、附件文字等所有內容裡搜尋，回傳最相關的幾筆與片段。回答和使用者自己的資料有關的問題前先用它。',
     params: obj({ query: S('關鍵字或問題'), kinds: { type: 'array', items: { type: 'string' }, title: '只找哪些種類（例如 note、task、event、record）' }, limit: { type: 'integer', minimum: 1, maximum: 20, default: 8, title: '幾筆' } }, ['query']),
-    async run({ query, kinds: only, limit }, ctx) { const who = talker(ctx), many = await search(query, { kinds: only?.filter((k) => kinds.has(k)), limit: who ? 400 : 40, forAI: ctx.source !== 'user', filter: who && ((o) => inScope(who, o)) }), r = (ctx.source === 'user' ? many : await rerank(query, many.slice(0, 40))).slice(0, limit); return { message: r.length ? `找到 ${r.length} 筆` : '沒有找到', ids: r.map((x) => x.id), sources: r.slice(0, 6).map((x) => ({ id: x.id, title: titleOf(x.object) })), data: r.map((x) => ({ ...brief(x.object), 片段: x.hits.map((h) => h.snippet).filter(Boolean).slice(0, 3) })) }; } },
+    async run({ query, kinds: only, limit }, ctx) { const who = talker(ctx), got = await find(query, { kinds: only?.filter((k) => kinds.has(k)), limit: who ? 400 : 40, forAI: ctx.source !== 'user', filter: who && ((o) => inScope(who, o)) }), many = [...got.best, ...got.near], r = (ctx.source === 'user' ? many : await rerank(query, many.slice(0, 40))).slice(0, limit); return { message: r.length ? `找到 ${r.length} 筆` : '沒有找到', ids: r.map((x) => x.id), sources: r.slice(0, 6).map((x) => ({ id: x.id, title: titleOf(x.object) })), data: r.map((x) => ({ ...brief(x.object), 片段: x.hits.map((h) => h.snippet).filter(Boolean).slice(0, 3) })) }; } },
   { name: 'get_object', title: '讀內容', core: true, perm: 'read', desc: '用編號讀一筆內容的全文（筆記、待辦、日程、收藏…）。', params: obj({ id: S('編號') }, ['id']),
     run({ id }, ctx) { const o = store.peek(id); if (!o || o.deletedAt) throw new Error('找不到這一筆'); if (ctx.source !== 'user' && !canShareWithAI(o)) throw new Error('這一筆設了密碼或屬於私密資料，沒有開放給 AI'); const who = talker(ctx); if (who && !inScope(who, o)) throw new Error(`這一筆不在「${who.title}」的知識範圍裡`); return { message: titleOf(o), ids: [id], sources: [{ id, title: titleOf(o) }], data: objectText(o, 12000) }; } },
   { name: 'open_page', title: '打開畫面', core: true, perm: 'read', keywords: '打開 開啟 切到 帶我去 顯示', desc: '打開某個功能的畫面，或打開某一筆內容。page 填功能代號，id 填內容編號，二選一。', params: obj({ page: S('功能代號'), id: S('內容編號') }),

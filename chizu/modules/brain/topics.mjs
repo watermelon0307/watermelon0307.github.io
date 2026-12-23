@@ -10,8 +10,8 @@ import { fold } from '../../text/hans.mjs';
 
 const READ = 6000, KEEP = 26, COMMON = 140, LIKE = 0.13, PER_NOTE = 8;
 // 每一則都會出現、說不出在講什麼的詞
-const DULL = new Set(['时候', '东西', '事情', '地方', '方式', '问题', '内容', '部分', '开始', '觉得', '需要', '可以', '一下', '一点', '一个', '今天', '明天', '昨天', '现在', '笔记', '记录', '资料', '第一', '第二', '第三', '重点', '整理', '使用', '相关', '其他', '之后', '之前', '每天', '一次', '有点', '下次', '最后', '分钟', '小时', '星期', '左右'].map(fold));
-const useful = (w) => (/[\u3400-\u9fff]/.test(w) ? w.length > 1 && !/^[只很]/.test(w) : /^[a-z][a-z0-9+#.-]{2,}$/i.test(w)) && !isStop(w) && !DULL.has(fold(w));
+const DULL = new Set(['时候', '东西', '事情', '地方', '方式', '问题', '内容', '部分', '开始', '觉得', '需要', '可以', '一下', '一点', '一个', '今天', '明天', '昨天', '现在', '笔记', '记录', '资料', '第一', '第二', '第三', '重点', '整理', '使用', '相关', '其他', '之后', '之前', '每天', '一次', '有点', '下次', '最后', '分钟', '小时', '做法', '效果', '星期', '左右'].map(fold));
+const useful = (w) => (/[\u3400-\u9fff]/.test(w) ? w.length > 1 && !/^[只很這那哪这]/.test(w) : /^[a-z][a-z0-9+#.-]{2,}$/i.test(w)) && !isStop(w) && !DULL.has(fold(w));
 
 /** 一段文字裡有意義的詞 → Map(折過的詞 → { n, w 原本的寫法 }) */
 export function termsIn(text) {
@@ -44,7 +44,7 @@ const shared = (va, vb, written) => [...va].filter(([k]) => vb.has(k)).map(([k, 
 /** 寫到別則的名字：名字的前兩個字當線索，整份文字只掃一遍 */
 function mentionsIn(docs) {
   const names = new Map(); for (const d of docs) { const t = fold(d.title || '').toLowerCase().trim(); if (t.length < 2 || t.length > 24 || (t.length === 2 && isStop(d.title))) continue; const k = t.slice(0, 2); (names.get(k) || names.set(k, []).get(k)).push({ t, id: d.id }); }
-  const out = []; for (const d of docs) { const s = fold(d.text || '').toLowerCase().slice(0, 20000), seen = new Set([d.id]); for (let i = 0; i + 1 < s.length; i++) for (const x of names.get(s.slice(i, i + 2)) || []) if (!seen.has(x.id) && s.startsWith(x.t, i) && !(/[a-z0-9]/.test(x.t[0]) && /[a-z0-9]/.test(s[i - 1] || ''))) { seen.add(x.id); out.push({ from: d.id, to: x.id }); } }
+  const out = []; for (const d of docs) { const s = fold(d.text || '').toLowerCase().slice(0, 20000), seen = new Set([d.id]); for (let i = 0; i + 1 < s.length; i++) for (const x of names.get(s.slice(i, i + 2)) || []) if (!seen.has(x.id) && s.startsWith(x.t, i) && !(/[a-z0-9]/.test(x.t[0]) && /[a-z0-9]/.test(s[i - 1] || '')) && !(/[a-z0-9]$/.test(x.t) && /[a-z0-9]/.test(s[i + x.t.length] || ''))) { seen.add(x.id); out.push({ from: d.id, to: x.id }); } }
   return out;
 }
 

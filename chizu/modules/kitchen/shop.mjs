@@ -6,8 +6,8 @@ import { Btn, Check, Empty, Field, Icon, IconBtn, Input, Page, Toggle, cx, isPho
 import { Chizu } from '../../mascot/index.mjs';
 import { openForm } from '../home/life/form.mjs';
 import { Foot, attempt, shareText, shortDate, useAwake } from '../home/life/kit.mjs';
-import { AISLES, PLACES, fillIn, foodInfo, isKnown, placeName, readOne } from './foods.mjs';
-import { byAisle, checkout, mergeWants, oftenBought, wantList, wantMore, wantText, wants, wantsAsText } from './data.mjs';
+import { AISLES, PLACES, fillIn, foodInfo, isKnown, placeName } from './foods.mjs';
+import { asFood, byAisle, checkout, mergeWants, oftenBought, wantList, wantMore, wantText, wants, wantsAsText } from './data.mjs';
 import { Food } from './art.mjs';
 
 export function Shop({ tabs }) {
@@ -29,7 +29,7 @@ function Want({ w }) {
 
 export const openCheckout = (items) => sheet(({ close }) => html`<${Checkout} items=${items} close=${close} />`, { title: '買好了', sub: '要放進冰箱的打勾', size: 's' }).done;
 function Checkout({ items, close }) {
-  const base = useMemo(() => items.map((w) => { const q = readOne('_ ' + (w.amount || '')), x = fillIn({ name: w.title, qty: q.qty, unit: q.unit, size: q.size }, today()); return { w, x, fresh: isKnown(w.title) && !['home', 'sauce'].includes(foodInfo(w.title).aisle) }; }), [items]);
+  const base = useMemo(() => items.map(asFood), [items]);
   const [d, setD] = useState({}), [shop, setShop] = useState(''), [total, setTotal] = useState(''), [book, setBook] = useState(false), rows = base.map((b) => { const own = d[b.w.id] || {}; return { ...b, on: own.on ?? b.fresh, x: own.place ? fillIn({ ...b.x, expire: b.x.guess ? undefined : b.x.expire, place: own.place }, today()) : b.x }; });
   const put = (id, p) => setD({ ...d, [id]: { ...d[id], ...p } }), next = (v) => PLACES[(PLACES.findIndex((p) => p.v === v) + 1) % 3].v;
   const save = async () => {

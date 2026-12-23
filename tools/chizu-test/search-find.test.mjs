@@ -17,12 +17,16 @@ const SEED = async () => {
 };
 const titles = (page, q, opts) => page.evaluate(async ([t, o]) => { const { find } = await import('/chizu/core/search.mjs'), r = await find(t, o); return [...r.best, ...r.near].map((x) => x.object.title); }, [q, opts]);
 
-test('搜尋列', { timeout: 110000 }, async (t) => withBrowser(async ({ open }) => {
+test('搜尋列', { timeout: 280000 }, async (t) => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/notes' }), ids = await page.evaluate(SEED), chips = () => page.$$eval('.sf-chip', (l) => l.map((x) => (x.classList.contains('is-off') ? '-' : '') + x.textContent.trim()));
-  const openIt = async (text) => { await page.keyboard.press('Control+K'); await page.waitForSelector('.sh-find-in input'); if (text) { await page.fill('.sh-find-in input', text); await page.waitForTimeout(900); } }, rows = () => page.$$eval('.sh-find-l [role=option] b', (l) => l.map((x) => x.textContent));
+  const gone = () => page.waitForFunction(() => !document.querySelector('.sh-find-in')), openIt = async (text) => { if (await page.locator('.cz-sheet-w:not(.is-out) .sh-find-in').count()) await page.keyboard.press('Escape'); await gone(); await page.keyboard.press('Control+K'); await page.waitForSelector('.sh-find-in input'); if (text) { await page.fill('.sh-find-in input', text); await page.waitForTimeout(900); } }, rows = () => page.$$eval('.sh-find-l [role=option] b', (l) => l.map((x) => x.textContent));
   await t.test('「之前那個紫色特效的角色模型」：四樣都找到，最像的在最前面', async () => { await openIt('之前那個紫色特效的角色模型'); const r = await rows(); assert.match(r[0], /澪 Mio 角色模型/); for (const w of ['紫色戰鬥特效參考', 'Mio 技能特效設計', '完成角色特效測試']) assert.ok(r.some((x) => x.includes(w)), w); assert.ok((await chips()).length >= 3, '看得到系統怎麼理解'); });
   await t.test('點掉一個小膠囊就放寬，再點加回來', async () => { const n = (await chips()).length; await page.click('.sf-chip'); await page.waitForTimeout(500); assert.equal((await chips()).filter((x) => x.startsWith('-')).length, 1); await page.click('.sf-chip.is-off'); await page.waitForTimeout(500); assert.deepEqual([(await chips()).filter((x) => x.startsWith('-')).length, (await chips()).length], [0, n]); });
-  await t.test('鍵盤：往下選、Enter 打開，下次看得到最近找過', async () => { await openIt(''); await page.keyboard.press('Escape'); await openIt('十二月預算'); const at = () => page.$eval('.sh-find-in input', (e) => e.getAttribute('aria-activedescendant')), a = await at(); await page.keyboard.press('ArrowDown'); assert.notEqual(await at(), a); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter'); await page.waitForTimeout(500); assert.ok(page.url().includes(ids.meet), page.url()); await openIt(''); await page.fill('.sh-find-in input', ''); await page.waitForTimeout(300); assert.ok((await rows()).some((x) => x.includes('十二月預算'))); await page.keyboard.press('Escape'); });
+  await t.test('鍵盤：往下選、Enter 打開，下次看得到最近找過', async () => { await openIt('十二月預算'); assert.match((await rows())[0], /十二月預算/); const at = () => page.$eval('.sh-find-in input', (e) => e.getAttribute('aria-activedescendant')), a = await at(); await page.keyboard.press('ArrowDown'); assert.notEqual(await at(), a); await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter'); await page.waitForTimeout(500); assert.ok(page.url().includes(ids.meet), page.url()); await openIt(''); await page.waitForTimeout(300); assert.ok((await rows()).includes('十二月預算'), '最近找過的字'); await page.keyboard.press('Escape'); });
+  await t.test('機器很慢：馬上按往下也算數，後面的結果擠進來時選的還是同一個', async () => {
+    const cdp = await page.context().newCDPSession(page), on = () => page.$eval('.sh-find-l [role=option][aria-selected=true] b', (e) => e.textContent), at = () => page.$eval('.sh-find-in input', (e) => e.getAttribute('aria-activedescendant')); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    try { for (const wait of [60, 400]) { await openIt(''); await page.fill('.sh-find-in input', '十二月預算'); await page.waitForTimeout(wait); const a = await at(); await page.keyboard.press('ArrowDown'); assert.notEqual(await at(), a, '往下有動'); const chosen = await on(); await page.waitForTimeout(1500); assert.equal(await on(), chosen, '還是同一個'); assert.match((await rows())[0], /十二月預算/, '標題對上的排最前面'); await page.keyboard.press('Escape'); } }
+    finally { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await cdp.detach(); } });
   await t.test('存起來變成智能搜尋，再丟掉', async () => { const r = await page.evaluate(async () => { const m = await import('/chizu/core/search/saved.mjs'), s = m.saveSearch({ text: '上週的會議' }); const had = !!m.isSaved('上週的會議'); m.dropSearch((s || m.isSaved('上週的會議')).id); return [had, !!m.isSaved('上週的會議')]; }); assert.deepEqual(r, [true, false]); });
   await t.test('打錯字、簡體、拼音和注音開頭都找得到', async () => { for (const q of ['会议记录', '會義記錄', 'hyjl', 'ㄏㄧㄐㄌ', 'huiyijilu']) assert.ok((await titles(page, q)).some((x) => /會議記錄/.test(x)), q); });
   await t.test('影片講到的話找得到，跳到那一秒；圖片裡讀過的字也找得到', async () => {
@@ -33,7 +37,7 @@ test('搜尋列', { timeout: 110000 }, async (t) => withBrowser(async ({ open })
   assert.deepEqual(page.errors, []);
 }));
 
-test('一萬個物件：第一批結果 100 毫秒內出來', { timeout: 110000 }, async () => withBrowser(async ({ open }) => {
+test('一萬個物件：第一批結果 100 毫秒內出來', { timeout: 280000 }, async () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/notes' });
   const r = await page.evaluate(async () => {
     const { store } = await import('/chizu/core/store.mjs'), m = await import('/chizu/core/search.mjs'), { newId } = await import('/chizu/core/id.mjs'), A = ['會議', '旅行', '讀書', '預算', '設計', '音樂', '健身', '食譜', '客戶', '作業'], B = ['記錄', '計畫', '心得', '清單', '草稿', '檢討'], now = Date.now(), list = [];

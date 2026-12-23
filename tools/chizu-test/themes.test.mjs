@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { withBrowser, overflow } from './browser.mjs';
 
 await withBrowser(async ({ open }) => {
-  const page = await open({ size: 'desktop', path: '/chizu/#/themes' }); await page.waitForSelector('.tm .cz-themes', { timeout: 30000 });
+  const page = await open({ size: 'desktop', path: '/chizu/#/themes' }); await page.waitForSelector('.thm .cz-themes', { timeout: 30000 });
   const run = (fn, arg) => page.evaluate(fn, arg), M = { theme: '/chizu/core/theme.mjs', check: '/chizu/modules/themes/check.mjs', color: '/chizu/core/color.mjs', tools: '/chizu/modules/themes/tools.mjs', words: '/chizu/modules/themes/words.mjs', reg: '/chizu/core/registry.mjs', set: '/chizu/core/settings.mjs', store: '/chizu/core/store.mjs' };
   const now = () => run(() => ({ theme: document.documentElement.dataset.theme, mode: document.documentElement.dataset.mode, bg: getComputedStyle(document.body).backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() }));
 
@@ -29,24 +29,24 @@ await withBrowser(async ({ open }) => {
   });
 
   await test('點一下主題，整個介面馬上換，重新整理還在', async () => {
-    const a = await now(); await page.locator('.tm .cz-themes button', { hasText: '抹茶' }).first().click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'matcha'); const b = await now(); assert.notEqual(a.bg, b.bg);
-    await page.waitForTimeout(700); await page.reload(); assert.equal((await now()).theme, 'matcha', '畫面還沒載入完就該是抹茶，不能先閃一下原味'); await page.waitForSelector('.tm .cz-themes'); assert.equal((await now()).theme, 'matcha');
+    const a = await now(); await page.locator('.thm .cz-themes button', { hasText: '抹茶' }).first().click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'matcha'); const b = await now(); assert.notEqual(a.bg, b.bg);
+    await page.waitForTimeout(700); await page.reload(); assert.equal((await now()).theme, 'matcha', '畫面還沒載入完就該是抹茶，不能先閃一下原味'); await page.waitForSelector('.thm .cz-themes'); assert.equal((await now()).theme, 'matcha');
   });
 
   await test('夜晚用另一套：選夜晚那一格時先變成夜晚的樣子，離開這頁就變回來', async () => {
-    await page.locator('.tm-mode .cz-tg').click(); await page.waitForFunction(() => !!document.querySelector('.tm-two')); await page.locator('.tm-two button').nth(1).click(); await page.waitForFunction(() => document.documentElement.dataset.mode === 'dark');
-    await page.locator('.tm .cz-themes button', { hasText: '芋泥' }).first().click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'taro');
+    await page.locator('.thm-mode .cz-tg').click(); await page.waitForFunction(() => !!document.querySelector('.thm-two')); await page.locator('.thm-two button').nth(1).click(); await page.waitForFunction(() => document.documentElement.dataset.mode === 'dark');
+    await page.locator('.thm .cz-themes button', { hasText: '芋泥' }).first().click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'taro');
     await run(() => { location.hash = '#/apps'; }); await page.waitForFunction(() => document.documentElement.dataset.mode === 'light' && document.documentElement.dataset.theme === 'matcha');
     await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForFunction(() => document.documentElement.dataset.theme === 'taro' && document.documentElement.dataset.mode === 'dark'); await page.emulateMedia({ colorScheme: 'light' });
-    await run(async (m) => { await (await import(m.theme)).setLook({ night: null }); }, M); await page.waitForFunction(() => document.documentElement.dataset.mode === 'light' && document.documentElement.dataset.theme === 'matcha'); await run(() => { location.hash = '#/themes'; }); await page.waitForSelector('.tm .cz-themes');
+    await run(async (m) => { await (await import(m.theme)).setLook({ night: null }); }, M); await page.waitForFunction(() => document.documentElement.dataset.mode === 'light' && document.documentElement.dataset.theme === 'matcha'); await run(() => { location.hash = '#/themes'; }); await page.waitForSelector('.thm .cz-themes');
   });
 
   await test('做一套自己的：邊改邊看、取消就變回來、儲存後可以編輯和刪除', async () => {
-    const before = await now(); await page.locator('.cz-ph .is-primary').click(); await page.waitForSelector('.tm-make'); await page.locator('.tm-dots > button').nth(5).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'draft'); assert.notEqual((await now()).bg, before.bg);
-    await page.locator('.tm-make footer button', { hasText: '取消' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme !== 'draft'); assert.deepEqual(await now(), before);
-    await page.locator('.cz-toast button', { hasText: '接著編輯' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'draft'); await page.locator('.tm-make .cz-in input[aria-label=主題名稱]').fill('晴天'); await page.locator('.tm-make footer .is-primary').click();
-    await page.waitForFunction(() => /^my_/.test(document.documentElement.dataset.theme)); const mine = await now(); await page.waitForTimeout(700); await page.reload(); const boot = await now(); assert.equal(boot.bg, mine.bg, '重新整理時自己的主題不能先閃成別的顏色'); await page.waitForSelector('.tm-own'); assert.equal(await page.locator('.tm-own b').innerText(), '晴天');
-    await page.locator('.tm-own .cz-ib').click(); await page.getByText('刪除', { exact: true }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'origin'); await page.locator('.cz-toast button', { hasText: '復原' }).click(); await page.waitForFunction(() => /^my_/.test(document.documentElement.dataset.theme)); assert.equal((await now()).bg, mine.bg);
+    const before = await now(); await page.locator('.cz-ph .is-primary').click(); await page.waitForSelector('.thm-make'); await page.locator('.thm-dots > button').nth(5).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'draft'); assert.notEqual((await now()).bg, before.bg);
+    await page.locator('.thm-make footer button', { hasText: '取消' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme !== 'draft'); assert.deepEqual(await now(), before);
+    await page.locator('.cz-toast button', { hasText: '接著編輯' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'draft'); await page.locator('.thm-make .cz-in input[aria-label=主題名稱]').fill('晴天'); await page.locator('.thm-make footer .is-primary').click();
+    await page.waitForFunction(() => /^my_/.test(document.documentElement.dataset.theme)); const mine = await now(); await page.waitForTimeout(700); await page.reload(); const boot = await now(); assert.equal(boot.bg, mine.bg, '重新整理時自己的主題不能先閃成別的顏色'); await page.waitForSelector('.thm-own'); assert.equal(await page.locator('.thm-own b').innerText(), '晴天');
+    await page.locator('.thm-own .cz-ib').click(); await page.getByText('刪除', { exact: true }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'origin'); await page.locator('.cz-toast button', { hasText: '復原' }).click(); await page.waitForFunction(() => /^my_/.test(document.documentElement.dataset.theme)); assert.equal((await now()).bg, mine.bg);
   });
 
   await test('用說的換外觀：聽得懂，也不會把別的句子誤認成換外觀', async () => {
@@ -75,13 +75,13 @@ await withBrowser(async ({ open }) => {
   await test('CSS 少一個括號會說在哪一行；?safe 打開就不套用', async () => {
     const r = await run(async () => { const { checkCSS } = await import('/chizu/modules/themes/code.mjs'); return [checkCSS('.a { color: red; }'), checkCSS('.a {\n color: red;\n.b { }'), checkCSS('.a { }\n}'), checkCSS('/* } */ .a::before { content: "}"; }'), checkCSS('.a { content: "x\n }')]; });
     assert.equal(r[0], null); assert.equal(r[1].line, 1); assert.equal(r[2].line, 2); assert.equal(r[3], null); assert.equal(r[4].line, 1);
-    await run(async (m) => { await (await import(m.theme)).setLook({ css: 'body { display: none !important; }' }); }, M); await page.waitForTimeout(700); await page.goto(page.url().replace('/chizu/', '/chizu/?safe')); await page.waitForSelector('.tm'); assert.equal(await run(() => getComputedStyle(document.body).display === 'none'), false); await run(async (m) => { await (await import(m.theme)).setLook({ css: '' }); }, M);
+    await run(async (m) => { await (await import(m.theme)).setLook({ css: 'body { display: none !important; }' }); }, M); await page.waitForTimeout(700); await page.goto(page.url().replace('/chizu/', '/chizu/?safe')); await page.waitForSelector('.thm'); assert.equal(await run(() => getComputedStyle(document.body).display === 'none'), false); await run(async (m) => { await (await import(m.theme)).setLook({ css: '' }); }, M);
   });
 
   await test('四個分頁在手機、平板、電腦、日夜都沒有左右捲動，也沒有錯誤', async () => {
     for (const [size, dark] of [['small', false], ['phone', true], ['tablet', false], ['desktop', true]]) {
-      const p = await open({ size, dark, path: '/chizu/#/themes' }); await p.waitForSelector('.tm .cz-themes', { timeout: 30000 });
-      for (const h of ['', '/ui', '/back', '/code']) { await p.evaluate((x) => { location.hash = '#/themes' + x; }, h); await p.waitForTimeout(350); assert.deepEqual(await overflow(p), [], `${size} ${h}`); const cut = await p.evaluate(() => [...document.querySelectorAll('.tm .cz-pb')].filter((e) => e.scrollWidth > e.clientWidth + 1).length); assert.equal(cut, 0, `${size} ${h} 內容被切掉`); }
+      const p = await open({ size, dark, path: '/chizu/#/themes' }); await p.waitForSelector('.thm .cz-themes', { timeout: 30000 });
+      for (const h of ['', '/ui', '/back', '/code']) { await p.evaluate((x) => { location.hash = '#/themes' + x; }, h); await p.waitForTimeout(350); assert.deepEqual(await overflow(p), [], `${size} ${h}`); const cut = await p.evaluate(() => [...document.querySelectorAll('.thm .cz-pb')].filter((e) => e.scrollWidth > e.clientWidth + 1).length); assert.equal(cut, 0, `${size} ${h} 內容被切掉`); }
       assert.deepEqual(p.errors.filter((e) => !/404|mascot|float\.mjs/.test(e)), []); await p.context().close();
     }
   });

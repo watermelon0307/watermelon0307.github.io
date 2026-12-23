@@ -1,6 +1,7 @@
 // 模型連線：把不同服務收成同一種呼叫方式。
 //   chat({ provider, system, messages, tools, signal, onText, maxTokens }) → { text, calls:[{ id, name, args }], raw, usage, stop }
 // messages：[{ role:'user'|'assistant'|'tool', content, images?:[dataURL], calls?, callId?, raw? }]；raw 是該服務的原始回覆，同一輪工具往返要原樣帶回去。
+//   heat：創意程度 0～1，收得下的服務才送（takesHeat）
 // 金鑰只從 Secret Manager 拿，不會出現在設定、日誌或匯出檔。
 import { settings } from '../core/settings.mjs';
 import { secrets } from '../core/secrets.mjs';
@@ -18,7 +19,7 @@ export const PRESETS = [
   { id: 'ollama', type: 'openai', name: 'Ollama（本機）', note: '資料不離開這台電腦；要先在 Ollama 允許這個網站（OLLAMA_ORIGINS）', icon: 'desktop-tower', base: 'http://localhost:11434/v1', keyless: true },
   { id: 'lmstudio', type: 'openai', name: 'LM Studio（本機）', note: '資料不離開這台電腦；要在伺服器設定打開 CORS', icon: 'desktop-tower', base: 'http://localhost:1234/v1', keyless: true }
 ];
-// 使用者加的連線：{ id, preset, type, name, base, model, secret(機密名稱), vision, tools, effort?(思考深度，有設定才送), context?(最多帶多少字的對話), maxOut?(一次最多回多少 token), embedModel?, tested? }
+// 使用者加的連線：{ id, preset, type, name, base, model, secret(機密名稱), vision, tools, effort?(思考深度，有設定才送), context?(最多帶多少字的對話), maxOut?(一次最多回多少 token), noHeat?:[哪些模型退回過創意程度], embedModel?, tested? }
 export const providers = () => settings.get('ai.providers', [{ id: 'warmth', preset: 'warmth', type: 'warmth', name: '官方芝芝 AI', model: 'warmth-basic', vision: true, tools: true }]);
 export const saveProvider = (p) => settings.set('ai.providers', (l = providers()) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, ...p } : x)) : [...l, { ...p, id: p.id || 'p' + shortId() }]));
 export const dropProvider = (id) => settings.set('ai.providers', providers().filter((x) => x.id !== id));
@@ -31,6 +32,8 @@ export function pickProvider(use = 'chat', want) {
   const list = providers(), id = want || settings.get('ai.route', {})[use] || settings.get('ai.default', 'warmth');
   const p = list.find((x) => x.id === id); return usable(p) ? p : settings.get('ai.fallback', true) ? list.find(usable) || null : null;
 }
+// 創意程度（temperature）不是每個服務都收：直連 Messages 格式的不收，設了思考深度的不收；送過被退回來的記在連線上，以後不再送
+export const takesHeat = (p) => !!p && p.type !== 'anthropic' && !p.effort && !(p.noHeat || []).includes(p.model);
 export const aiReady = (use) => navigator.onLine !== false && !!pickProvider(use);
 
 export class AIError extends Error { constructor(m, code, extra) { super(m); this.code = code; Object.assign(this, extra); } }
@@ -55,7 +58,7 @@ const host = (u) => new URL(u).hostname;
 // ---- OpenAI 相容（官方芝芝也走這種格式）----
 const toOpenAI = (system, messages) => [...(system ? [{ role: 'system', content: system }] : []), ...messages.map((m) => (m.role === 'tool' ? { role: 'tool', tool_call_id: m.callId, content: m.content } : m.role === 'assistant' ? { role: 'assistant', content: m.content || (m.calls?.length ? null : ''), ...(m.calls?.length ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args || {}) } })) } : null), ...m.raw } : { role: 'user', content: m.images?.length ? [{ type: 'text', text: m.content }, ...m.images.map((u) => ({ type: 'image_url', image_url: { url: u } }))] : m.content }))];
 async function openai(p, o) {
-  const body = { model: p.model, messages: toOpenAI(o.system, o.messages), stream: true, ...(p.effort ? { reasoning_effort: p.effort } : null), ...(o.tools?.length ? { tools: o.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.desc, parameters: t.params } })) } : null) };
+  const body = { model: p.model, messages: toOpenAI(o.system, o.messages), stream: true, ...(p.effort ? { reasoning_effort: p.effort } : null), ...(o.heat != null && takesHeat(p) ? { temperature: o.heat } : null), ...(o.tools?.length ? { tools: o.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.desc, parameters: t.params } })) } : null) };
   let res, paid = 0;
   if (p.type === 'warmth') {
     body.max_tokens = Math.min(o.maxTokens || 2048, 4096); body.warmth = { p: 'task', k: 'chizu', id: o.reqId };
@@ -105,7 +108,9 @@ async function anthropic(p, o) {
 export async function chat(o) {
   const p = o.provider || pickProvider(o.use); if (!p) throw new AIError('還沒有可以用的模型', 'none');
   const local = (id) => isLocal(providers().find((x) => x.id === id) || {}), over = !isLocal(p) && overLimit(local); if (over) throw new AIError(over.text, 'limit');
-  const t0 = performance.now(), r = await (p.type === 'anthropic' ? anthropic : openai)(p, { reqId: shortId(12), ...o }); note(p, r, performance.now() - t0); return { ...r, provider: p.id };
+  const t0 = performance.now(), call = (more) => (p.type === 'anthropic' ? anthropic : openai)(p, { reqId: shortId(12), ...o, ...more }); let r;
+  try { r = await call(); } catch (e) { if (o.heat == null || !takesHeat(p) || !/temperature|sampling/i.test(e.message)) throw e; if (providers().some((x) => x.id === p.id)) saveProvider({ id: p.id, noHeat: [...(p.noHeat || []), p.model] }); r = await call({ heat: null }); }      // 這個模型不收創意程度：記下來，不帶它再送一次
+  note(p, r, performance.now() - t0); return { ...r, provider: p.id };
 }
 // 有些服務會在清單裡附上規格（上下文長度、看不看得懂圖、會不會用工具）；沒附的就不寫，不用猜的
 function specOf(m) {

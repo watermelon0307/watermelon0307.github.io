@@ -15,7 +15,7 @@ export default defineModule({
   ],
   tools: [
     T('add_memory', '寫下一段回憶', 'create', 'images', '把一件發生過的事記成回憶。life=true 會放上人生地圖（搬家、畢業、第一次出國這類大事）。', P({ title: S('發生了什麼'), date: S('哪天 YYYY-MM-DD，不知道就不填'), note: S('細節'), place: S('在哪裡'), people: L('和誰', { type: 'string' }), life: B('放上人生地圖') }, ['title']), { keywords: '回憶 記下 人生 里程碑', match: say('addMemory'), inbox: inbox('addMemory', '存成回憶', 'images'), brief: (a) => `記下「${a.title}」`, run: run('addMemory') }),
-    T('create_capsule', '封一個時光膠囊', 'create', 'package', '把一段話封進時光膠囊，到 open_date 才打得開，之前連使用者自己都看不到內容。', P({ title: S('膠囊外面寫什麼'), text: S('裡面的內容'), open_date: S('哪天打開 YYYY-MM-DD') }, ['text', 'open_date']), { keywords: '時光膠囊 未來 封起來', match: say('capsule'), brief: (a) => `封起來，${a.open_date} 才打得開`, run: run('capsule') }),
+    T('create_capsule', '封一個時光膠囊', 'create', 'package', '把一段話封進時光膠囊，到 open_date 才打得開，之前連使用者自己都看不到內容。', P({ title: S('膠囊外面寫什麼'), text: S('裡面的內容'), open_date: S('哪天打開 YYYY-MM-DD') }, ['text', 'open_date']), { keywords: '時光膠囊 未來 封起來', match: say('capsule'), hush: ['text'], brief: (a) => `封起來，${a.open_date} 才打得開`, run: run('capsule') }),
     T('look_back', '翻回憶', 'read', 'images', '看某天、某年某月、和某人、或某一趟旅行的回憶。', P({ text: S('想看什麼，例如「去年今天」「和小安」「台南」「2025 年 10 月」') }), { keywords: '去年今天 回顧 那年', match: say('lookBack'), run: run('lookBack') })
   ],
   commands: [

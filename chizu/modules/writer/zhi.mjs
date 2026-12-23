@@ -4,7 +4,7 @@ import { go } from '../../core/router.mjs';
 import { canShareWithAI } from '../../core/registry.mjs';
 import { Btn, menu, sheet, toast, prompt } from '../../core/ui.mjs';
 import { newBlock } from '../../fmt/blocks.mjs';
-import { aiReady, complete, parseJSON } from '../../ai/agent.mjs';
+import { aiReady, complete } from '../../ai/agent.mjs';
 import { wrapData } from '../../ai/context.mjs';
 import { store } from '../../core/store.mjs';
 import { shortId } from '../../core/id.mjs';
@@ -19,7 +19,7 @@ const RULE = '你是小說家與編劇的編輯助手。守則：照作者原本
 const busy = new Set();
 async function ask(key, opts) {
   if (busy.has(key)) { toast('芝芝還在寫，等一下'); return null; } busy.add(key); const stop = new AbortController(), t = toast('芝芝正在想…', { icon: 'sparkles', ms: 90000, action: { label: '停止', run: () => stop.abort() } });
-  try { return (await complete({ use: 'write', system: RULE, signal: stop.signal, ...opts }))?.trim() || null; }
+  try { const said = await complete({ use: 'write', system: RULE, signal: stop.signal, ...opts }); return (typeof said === 'string' ? said.trim() : said) || null; }                        // 要 JSON 的時候拿到的已經是物件
   catch (e) { if (!stop.signal.aborted) toast(e.code === 'none' ? '還沒有可以用的模型' : /[\u4e00-\u9fff]/.test(e.message) ? e.message : '芝芝沒有回應，等一下再試', { tone: 'bad' }); return null; }
   finally { busy.delete(key); t?.(); }
 }
@@ -53,7 +53,7 @@ async function roads(c) {
   const { at, blocks } = spotOf(c.api, c.part), out = await ask('rd:' + c.part.id, { json: true, prompt: `${wrapData('背景', backdrop(c.book, c.part) || '（沒有）')}\n\n${wrapData('寫到這裡', textOf(blocks.slice(0, at + 1)).slice(-2200) || '（還沒開始）')}\n\n接下來可以怎麼走？給三個差別很大的方向。輸出 JSON 陣列：[{"title":"八個字以內","what":"會發生什麼，兩句話","why":"這樣寫的好處與代價，一句話"}]` }), list = out && safe(out); if (!list?.length) { if (out) toast('這次沒有想好，再試一次'); return; }
   sheet(({ close }) => html`<div class="wr-roads">${list.slice(0, 3).map((x, i) => html`<section key=${i}><h3>${x.title}</h3><p>${x.what}</p><small>${x.why}</small><${Btn} size="s" onClick=${() => { close(); writeOn(c, `${x.title}。${x.what}`); }}>照這個寫一段</${Btn}></section>`)}</div>`, { title: '接下來的三個方向', size: 'm' });
 }
-const safe = (t) => { try { const j = parseJSON(t); return Array.isArray(j) ? j : Array.isArray(j?.list) ? j.list : Object.values(j || {}).find(Array.isArray) || null; } catch { return null; } };
+const safe = (j) => (Array.isArray(j) ? j : Object.values(j || {}).find(Array.isArray) || null)?.filter((x) => x && typeof x === 'object') || null;                // 有些模型會在外面再包一層
 // ── 口吻檢查 ──
 async function voice(c) {
   const who = peopleOf(c.book); if (!who.length) { toast('先在「人物」記下誰怎麼說話'); return; } const text = textOf(c.part.blocks).slice(0, 9000), out = await ask('vo:' + c.part.id, { json: true, prompt: `${wrapData('人物', who.slice(0, 16).map((p) => [p.name, p.age && `${p.age} 歲`, p.job, p.line, p.say && `說話：${p.say}`, p.note?.slice(0, 200)].filter(Boolean).join('，')).join('\n'))}\n\n${wrapData('這一章', text)}\n\n找出不像那個人會說的話，最多 8 句；沒有就輸出空陣列。輸出 JSON 陣列：[{"who":"角色","quote":"原文一字不差","why":"哪裡不像，一句話","better":"比較像他會說的"}]` }), list = out && safe(out); if (!out) return;

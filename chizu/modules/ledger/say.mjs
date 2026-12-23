@@ -209,7 +209,7 @@ function share(it, { n, names, by }) {
 // ---------- 名稱：把日期、價錢、連接詞拿掉之後剩下的 ----------
 // 每個字後面不接什麼，都是踩過的：我家牛排、記憶卡、請客、再生紙、和牛、加油站
 const LEAD =
-    /^(?:[\s,，、；;:：。.\-–—]|(?:還有|以及|然後|另外|加上|幫我|記帳|記一筆|記下|花了|付了|支出|收入|的|我(?!家|們|的)|請(?!客)|記(?!憶|者|號|事)|[再又](?=\s|買|去|吃|喝|搭|坐|加))(?=[\s\S]{2})|花(?=\s))+/,
+    /^(?:[\s,，、；;:：。.\-–—]|(?:還有|以及|然後|另外|加上|幫我|記帳|記一筆|記下|花了|付了|支出|收入|的|我(?!家|們|的)|請(?!客|\S{0,6}[吃喝看])|記(?!憶|者|號|事)|[再又](?=\s|買|去|吃|喝|搭|坐|加))(?=[\s\S]{2})|花(?=\s))+/,
   JOIN = /^(?:[和跟與](?!牛|風|服|室)|加(?!油|班|值|購|入))(?=[\s\S]{2})/,
   TAIL = /(?:[\s,，、；;:：。.\-–—!！~]|花了|共|總共|一共|付了|的錢|都?是|都|要)+$/,
   TAG = /#(?!\d+(?:\s|$))([^\s#、，,。；;]{1,20})/g;
@@ -229,8 +229,15 @@ function clean(s, words = [], joined = false) {
   }
   return t.slice(0, 80);
 }
-/** 「買早餐」記成「早餐」、「和朋友吃了」記成「和朋友」；猜分類要用還沒縮短的 */
-const shorten = (t) => t.replace(/^買(?!單|賣|菜)(?=\S{2})/, '').replace(/(\S)[吃喝買用刷]了$|(餐|飯|宵夜|下午茶)[吃喝]$/, '$1$2');
+/** 「買早餐」「在全聯買了早餐」記成「早餐」、「喝了一杯咖啡」記成「咖啡」、「看了醫生」記成「看醫生」；猜分類要用還沒縮短的 */
+const shorten = (t) =>
+  t
+    .replace(/^(?:我)?(?:剛剛?|剛才|已經|順便)+(?=\S{2})/, '')
+    .replace(/^(?:在|去|到)\S{1,8}?(?=買了?\S)/, '')
+    .replace(/^買(?!單|賣|菜|了)(?=\S{2})|^[買喝吃繳付點叫]了(?=\S{2})/, '')
+    .replace(/^([^\s為除算罷])了(?=\S)/, '$1')
+    .replace(/^一(?!個人)[杯個份包瓶碗盤顆張件條支雙盒袋罐台臺本](?=\S{2})/, '')
+    .replace(/(\S)[吃喝買用刷]了$|(餐|飯|宵夜|下午茶)[吃喝]$/, '$1$2');
 
 // 斷句：頓號、句號、換行、不在數字裡的逗號；沒有標點時，每遇到一個價錢就是一筆。回傳 [起, 迄, 價錢, 是不是接著前一筆說的]
 function pieces(src) {
@@ -318,7 +325,7 @@ function spend(say, sign, ctx) {
   const income = sign === '+' || (IN_WORDS.test(say) && !OUT_WORDS.test(say)) || (guessCategory(long, 'in', ctx.cats) && learnt('in') && !learnt('out')),
     type = income ? 'in' : 'out',
     shop = shopIn(say),
-    cat = learnt(type) || guessCategory(long, type, ctx.cats) || (shop && guessCategory(shop, type, ctx.cats));
+    cat = learnt(type) || guessCategory(long, type, ctx.cats) || (title !== long && guessCategory(title, type, ctx.cats)) || (shop && guessCategory(shop, type, ctx.cats));
   return { type, title, shop, account: pay?.id || null, category: cat || (income ? '其他收入' : '其他'), sure: !!cat };
 }
 

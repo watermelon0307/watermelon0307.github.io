@@ -4,7 +4,7 @@ const RE = /(第\s*)?(\d[\d,]*(?:\.\d+)?)\s*(千|萬|億|million|billion)?\s*(%|
 /** 一句話裡帶單位的數字 → [{ n, unit, text }]。年份、日期、第幾次不算 */
 export function numbersIn(raw) {
   const s = String(raw || ''), out = []; for (const m of s.matchAll(RE)) { const [text, nth, num, big, u] = m, unit = u.toLowerCase(), v = parseFloat(num.replace(/,/g, '')) * (BIG[big] || 1); if (nth || (unit === '年' && !big && /^\d{3,4}$/.test(num)) || (unit === '日' && /月\s*$/.test(s.slice(0, m.index)))) continue; out.push(unit === '成' ? { n: v * 10, unit: '%', text: text.trim() } : { n: v, unit: UNIT[unit] || UNIT[unit.replace(/s$/, '')] || unit, text: text.trim() }); }
-  for (const m of s.matchAll(/([一二兩三四五六七八九])成(?!為|立|功|長|本|分|年|人)/g)) out.push({ n: ZH[m[1]] * 10, unit: '%', text: m[0] }); return out;
+  for (const m of s.matchAll(/([一二兩三四五六七八九])成(?!為|立|功|長|本|分|年|人|員|績|果|熟|品|交|名)/g)) out.push({ n: ZH[m[1]] * 10, unit: '%', text: m[0] }); return out;
 }
 /** 掛在同一個主張上的證據 → [{ type:'sides', for, against } | { type:'number', unit, items:[{ id, sourceId, text, n }] }] */
 export function clashesOf(list) {

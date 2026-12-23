@@ -24,6 +24,10 @@ export class Engine {
   async save() { const rows = [...this.touched], files = [...this.moved]; this.touched = new Set(); this.moved = new Set(); await this.state.save({ meta: this.meta, rows: rows.map((id) => this.rows.get(id)).filter(Boolean), files: files.map((id) => this.files.get(id)), drop: rows.filter((id) => !this.rows.has(id)) }); }
   tick(seen = 0) { this.meta.clock = Math.max(this.now(), this.meta.clock + 1, seen + 1); return this.meta.clock; }
   touch(row) { this.touched.add(row.id); return row; }
+  // 這一筆要不要進出。只留在這台的，在這台永久刪除之後也記得（row.only），不會又被別台放回來
+  here(id) { return this.local.get(id) || (this.rows.get(id)?.only ? { id, onlyHere: true } : null); }
+  wants(o) { return this.rules.wants(o, (id) => this.here(id)); }
+  stays(o) { return !!this.rules.stays?.(o, (id) => this.here(id)); }
 
   /** point：這次要留一份可以回去的還原點 */
   async run(opts) { try { return await this.once(opts); } catch (e) { if (e.code !== 'twin') throw e; return this.once(opts); } }
@@ -50,7 +54,8 @@ export class Engine {
     const list = this.local.list(), here = new Set(), changes = [], files = [], lostHere = [];
     for (const o of list) {
       here.add(o.id); const row = this.rows.get(o.id);
-      if (!this.rules.wants(o) || row?.held || row?.sig === sigOf(o)) continue;
+      if (this.stays(o)) { if (row && !row.only) Object.assign(this.touch(row), { only: true }, row.held ? null : { held: true, l: row.s }); continue; }      // 先停在這裡，之後說要一起同步就從這裡接
+      if (!this.wants(o) || row?.held || row?.sig === sigOf(o)) continue;
       if (!row && o.sample && (editsOf(o) <= 1 || o.deletedAt)) continue;            // 沒動過的範例不用帶著走
       const d = row?.s ? diff(row.s, o) : { new: true, set: contentful(o) };
       if (!d) { row.sig = sigOf(o); this.touch(row); continue; }
@@ -58,7 +63,7 @@ export class Engine {
     }
     const removed = await this.local.removed();
     for (const row of this.rows.values()) {
-      if (!row.s || here.has(row.id) || row.held || !this.rules.wants(row.s)) continue;
+      if (!row.s || here.has(row.id) || row.held || !this.wants(row.s)) continue;
       if (removed.has(row.id)) changes.push({ id: row.id, kind: row.s.kind, u: iso(this.now()), kill: true });
       else lostHere.push(row.s);                        // 沒有刪除紀錄卻不見了：這台的資料庫壞過，補回來，不能當成刪除
     }
@@ -111,7 +116,7 @@ export class Engine {
       for (const x of f.files || []) this.know(x);
     }
     for (const h of Object.values(meta.heads)) for (const id of h.late || []) { const f = this.files.get(id); if (f?.big && !f.have) { delete f.big; f.up = true; this.moved.add(id); } }       // 原本太大沒放，後來補上的附件
-    for (const row of this.rows.values()) if (row.held && !before.has(row.id) && this.rules.wants(row.s || row.l || row)) before.set(row.id, row.l || null);       // 又勾回來的，接著上次的地方
+    for (const row of this.rows.values()) if (row.held && !before.has(row.id) && this.wants(row.s || row.l || row)) before.set(row.id, row.l || null);       // 又勾回來的，接著上次的地方
     if (before.size) await this.apply(before); else await this.save();
     this.out.pulled += got.reduce((n, f) => n + f.changes.length, 0);
   }
@@ -165,8 +170,8 @@ export class Engine {
     if (big) await this.local.beforeBig?.(before.size);
     for (const [id, was] of before) {
       const row = this.rows.get(id); if (!row) continue; const next = row.s, cur = this.local.get(id);
-      if (!this.rules.wants(next || was || cur || row)) { if (!row.held) { row.held = true; row.l = was; } continue; }
-      delete row.held; delete row.l;
+      if (!this.wants(next || was || cur || row)) { if (!row.held) { row.held = true; row.l = was; } continue; }
+      delete row.held; delete row.l; delete row.only;
       if (!next) { if (cur && was && !row.lost && !diff(was, cur)) kills.push(id); if (row.lost || (cur && !was)) row.sig = null; continue; }
       if (!cur) { puts.push(next); row.sig = sigOf(next); continue; }
       const mineToo = was ? diff(was, cur) : diff(next, cur);
@@ -237,7 +242,7 @@ export class Engine {
 
   // ── 底稿：全部內容現在的樣子，也是可以回去的還原點 ──
   async seed() {
-    const list = this.local.list().filter((o) => this.rules.wants(o) && !(o.sample && (editsOf(o) <= 1 || o.deletedAt)));
+    const list = this.local.list().filter((o) => this.wants(o) && !(o.sample && (editsOf(o) <= 1 || o.deletedAt)));
     for (const o of list) { this.rows.set(o.id, this.touch({ id: o.id, kind: o.kind, b: o, c: [], s: o, sig: sigOf(o) })); for (const id of this.local.blobIdsIn(o)) await this.fileOf(id); }
     this.tick(); this.out.pushed += list.length; await this.local.flush(); await this.save();
   }

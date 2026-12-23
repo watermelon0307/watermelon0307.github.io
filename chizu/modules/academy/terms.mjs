@@ -19,11 +19,11 @@ export function weekNo(date, t = term()) {
 export const parityOf = (n) => (n == null ? null : n % 2 ? 'odd' : 'even');
 export const weekLabel = (date, t = term()) => { const n = weekNo(date, t); return n == null ? '' : `第 ${n} 週（${n % 2 ? '單' : '雙'}週）`; };
 
-/** 這堂課第一次上課是哪一天：從學期開始那週起，找對的星期與單雙週 */
+/** 這堂課第一次上課是哪一天：從學期開始那週起，找對的星期與單雙週。沒設定學期就從這一週的星期一起，週末排課表也馬上看得到整週 */
 export function firstDate(day, parity = 'every', t = term(), from = today()) {
   const base = startOfWeek(t ? t.start : from, 1); let d = addDays(base, day - 1);
   if (parity === 'even') d = addDays(d, 7);
-  while (d < (t ? t.start : from)) d = addDays(d, parity === 'every' ? 7 : 14);
+  while (t && d < t.start) d = addDays(d, parity === 'every' ? 7 : 14);
   return d;
 }
 /** 一堂課 → 重複日程的欄位 */

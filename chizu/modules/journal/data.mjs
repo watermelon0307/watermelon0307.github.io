@@ -5,6 +5,7 @@ import { today, weekday, isDate } from '../../core/time.mjs';
 import { layoutOf, layoutsOf, blankPage, LAYOUTS } from './layouts.mjs';
 import { elId } from './layouts/kit.mjs';
 import { STYLES, styleOf } from './styles.mjs';
+import { calMonth } from './model.mjs';
 import { addMood } from '../mood/data.mjs';
 import { isShut } from './shut.mjs';
 
@@ -71,7 +72,7 @@ export function wordsOf(page) {
   const out = [], put = (e, s) => { const t = String(s || '').trim(); if (t) out.push([Math.round(e.y / 12), e.x, t]); };
   for (const e of page?.elements || []) {
     if (e.t === 'text' && !PRINTED(e)) put(e, e.text); else if (e.t === 'photo') put(e, e.cap);
-    else if (e.t === 'cal') for (const [d, s] of Object.entries(e.notes || {})) put(e, s && `${+(e.m || page.date || '').slice(5, 7)}/${d} ${s}`);
+    else if (e.t === 'cal') for (const [d, s] of Object.entries(e.notes || {})) put(e, s && `${+calMonth(e, page).slice(5)}/${d} ${s}`);
     else if (e.t === 'table') Object.values(e.cells || {}).forEach((s) => put(e, s));
   }
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
@@ -128,7 +129,7 @@ export function appendText(page, text, role) {
 }
 
 // ---------- 換版型：字和照片跟著搬 ----------
-const RATE = ['stars', 'hearts', 'leaves', 'cups'], clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => (Array.isArray(v) ? v.length : v && Object.keys(v).length)));
+const RATE = ['stars', 'hearts', 'leaves', 'cups', 'rounds'], clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => (Array.isArray(v) ? v.length : v && Object.keys(v).length)));
 const pic = ({ blob, poster, iw, ih, cap, look, fit, was }) => ({ blob, poster, iw, ih, ...(was && { was }), ...(cap && { cap }), ...(look && { look }), ...(fit && { fit }) });
 function contentOf(page) {
   const k = page.keep || {}, texts = { ...k.texts }, photos = [], cals = [...(k.cals || [])], cells = [...(k.cells || [])], tracks = [...(k.tracks || [])], done = {};

@@ -24,6 +24,7 @@ test('從試算表複製的表格、照片的文字框：連堂合成一堂，�
 test('單雙週：第一次上課的日期、重複規則、第幾週', () => {
   const t = { start: '2026-09-07', end: '2027-01-08' };   // 星期一開學
   assert.equal(firstDate(3, 'every', t), '2026-09-09'); assert.equal(firstDate(3, 'even', t), '2026-09-16'); assert.equal(firstDate(3, 'odd', { start: '2026-09-10' }), '2026-09-23');
+  assert.deepEqual([firstDate(3, 'every', null, '2026-12-24'), firstDate(7, 'every', null, '2026-12-27'), firstDate(1, 'every', null, '2026-12-27')], ['2026-12-23', '2026-12-27', '2026-12-21'], '沒有學期：從這一週開始，週末排課表不會是空的');
   const r = classRule({ day: 3, from: '10:20', to: '12:10', parity: 'even' }, t); assert.equal(r.startAt.slice(0, 16), '2026-09-16T10:20'); assert.deepEqual(r.recurrence, { freq: 'weekly', interval: 2, byWeekday: [3], until: '2027-01-08' });
   assert.equal(weekNo('2026-09-13', t), 1); assert.equal(weekNo('2026-09-14', t), 2); assert.equal(weekNo('2026-09-01', t), null); assert.equal(weekNo('2027-02-01', t), null);
   assert.deepEqual(periodsOf('10:20', '12:10', PERIODS), [2, 3]); assert.equal(periodsOf('19:00', '21:00', PERIODS), null);

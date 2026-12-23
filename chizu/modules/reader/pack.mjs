@@ -1,7 +1,7 @@
 // 書 → 一章一章的 HTML（純函式，背景工作和 Node 都能跑）。
 //   makePack(位元組, { format:'epub'|'txt'|'md'|'html', name }) → { v, meta, toc:[{ title, depth, c, anchor }], chapters:[{ id, title, len, html }], images:{ 編號:{ path, mime, w, h } }, cover, how }
 //   textOf(html) 這一章的純文字：和畫面上的文字節點一個字一個字對得起來（不含注音），畫線的位置就用它算
-const VERSION = 2, LONG = 60000, PART = 20000;
+const VERSION = 3, LONG = 60000, PART = 20000;
 const BLOCK_END = /<\/(?:p|h[1-6]|div|li|blockquote|tr|figcaption|dd|dt|pre|section)>(?!\n)/g;
 const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 
@@ -39,6 +39,12 @@ export function splitByHeading(html, title) {
   return out;
 }
 
+/** 文章、筆記、Markdown：短的整篇連著讀，標題只當目錄；一節一頁會空掉一大片。長的才照標題分章 */
+function article(html, title) {
+  if (textOf(html).length > 12000) return { chapters: splitByHeading(html, title) }; let n = 0; const toc = [], body = html.replace(/<h([1-3])\b([^>]*)>([\s\S]*?)<\/h\1>/g, (all, d, attr, inner) => { const t = textOf(inner).trim(); if (!t) return all; const id = 'h' + ++n; toc.push({ title: t, depth: +d - 1, chapter: 'c1', anchor: id }); return `<h${d}${attr.replace(/\sid="[^"]*"/, '')} id="${id}">${inner}</h${d}>`; }), top = Math.min(...toc.map((t) => t.depth));
+  return { chapters: [{ id: 'c1', title: title || '全文', html: body }], toc: toc.length > 1 ? toc.map((t) => ({ ...t, depth: t.depth - top })) : undefined };
+}
+
 /** 分好章之後的共同收尾：切長章、算字數、把目錄對到章的順序 */
 export function finish({ meta = {}, toc, chapters, images = [], how = '' }) {
   const list = [], first = new Map();
@@ -64,18 +70,18 @@ async function fromTxt(bytes, name) {
 async function fromMd(bytes, name) {
   const [{ toText }, { mdToBlocks }, { blocksToHtml }] = await Promise.all([import('../../fmt/zip.mjs'), import('../../fmt/md.mjs'), import('../../fmt/html.mjs')]);
   const m = mdToBlocks(toText(bytes)), title = m.title || m.frontmatter?.title || bare(name);
-  return finish({ meta: { title, author: String(m.frontmatter?.author || '') }, chapters: splitByHeading(blocksToHtml({ title: '', blocks: m.blocks }), title) });
+  return finish({ meta: { title, author: String(m.frontmatter?.author || '') }, ...article((m.title && !m.frontmatter?.title ? `<h1>${escapeHtml(m.title)}</h1>` : '') + blocksToHtml({ title: '', blocks: m.blocks }), title) });
 }
 async function fromHtml(bytes, name) {
   const [{ toText }, { extractArticle }, { blocksToHtml, sanitize }] = await Promise.all([import('../../fmt/zip.mjs'), import('../../fmt/readable.mjs'), import('../../fmt/html.mjs')]);
   const raw = toText(bytes), a = extractArticle(raw, ''), title = a.title || bare(name), body = a.text?.length > 200 ? blocksToHtml({ title: '', blocks: a.blocks }) : sanitize(raw);
-  return finish({ meta: { title, author: a.byline || '', language: a.lang || '' }, chapters: splitByHeading(body, title) });
+  return finish({ meta: { title, author: a.byline || '', language: a.lang || '' }, ...article(body, title) });
 }
 /** 已經是區塊的內容（筆記、存下來的網頁） */
 export async function packBlocks({ title = '', author = '', blocks = [], html, text, asset }) {
   let body = html; if (!body && blocks.length) body = (await import('../../fmt/html.mjs')).blocksToHtml({ title: '', blocks }, asset ? { asset } : {}); if (!body) body = String(text || '').split(/\n+/).filter((l) => l.trim()).map((l) => `<p>${escapeHtml(l.trim())}</p>`).join('');
   else if (html) body = (await import('../../fmt/html.mjs')).sanitize(html);
-  return finish({ meta: { title, author }, chapters: splitByHeading(body, title) });
+  return finish({ meta: { title, author }, ...article(body, title) });
 }
 
 export async function makePack(bytes, { format, name = '' } = {}) {

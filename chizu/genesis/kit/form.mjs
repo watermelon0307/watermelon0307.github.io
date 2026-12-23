@@ -3,6 +3,7 @@ import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
 import { Icon, Btn, IconBtn, Input, Area, Select, Options, Slider, Toggle, Field, DateField, TimeField, DurationField, ColorDots, TagField, cx, toast, isPhone } from '../../core/ui.mjs';
 import { fmtClock } from '../../core/time.mjs';
 import { isReadonly, isEmpty } from '../../views/fields.mjs';
+import { problemsOf } from '../../views/rules.mjs';
 import { view, Nodes } from '../node.mjs';
 import { list } from '../spec.mjs';
 import { createForm } from '../runtime.mjs';
@@ -31,7 +32,7 @@ const plainRow = (source, item) => { const v = rowView(source, item), out = {}; 
 export async function submitForm({ rt, form, source, table, item, fields, on, fire, reset }) {
   const values = form.values.peek(), errors = {}; for (const f of fields || []) { const k = f.main ? 'title' : f.id; if ((f.main || f.required) && isEmpty(values[k]) && f.type !== 'check') errors[k] = f.main ? `先寫${f.name}` : '這一欄要填'; } if (Object.keys(errors).length) { form.errors.value = errors; return false; }
   if (on('submit')) { await fire('submit', { values }); return true; } if (!source) { fire('done', { values }); return true; }
-  let row; try { const clean = toValues(source, Object.fromEntries(Object.entries(values).filter(([k, v]) => fieldOf(source, k) && (item || !isEmpty(v))))); if (item) { const main = source.fields.find((f) => f.main); source.setMany(Object.entries(clean).map(([k, value]) => ({ id: item.id, field: k === 'title' ? main.id : k, value })), { label: `修改「${item.title || ''}」` }); row = item.id; } else row = source.create(clean).id; } catch (e) { const hit = /「([^」]+)」/.exec(e.message)?.[1], f = (fields || []).find((x) => x.name === hit); if (f) form.errors.value = { [f.main ? 'title' : f.id]: e.message }; else toast(e.message, { tone: 'warn' }); return false; }
+  let row; try { const clean = toValues(source, Object.fromEntries(Object.entries(values).filter(([k, v]) => fieldOf(source, k) && (item || !isEmpty(v))))), bad = problemsOf(source, clean, { id: item?.id, whole: !item }), seen = bad.filter((b) => (fields || []).some((f) => (f.main ? 'title' : f.id) === b.field)); if (seen.length) { form.errors.value = Object.fromEntries(seen.map((b) => [b.field, b.text])); return false; } if (bad.length) throw new Error(bad[0].text); if (item) { const main = source.fields.find((f) => f.main); source.setMany(Object.entries(clean).map(([k, value]) => ({ id: item.id, field: k === 'title' ? main.id : k, value })), { label: `修改「${item.title || ''}」` }); row = item.id; } else row = source.create(clean, { strict: true }).id; } catch (e) { const hit = /「([^」]+)」/.exec(e.message)?.[1], f = (fields || []).find((x) => x.name === hit); if (f) form.errors.value = { [f.main ? 'title' : f.id]: e.message }; else toast(e.message, { tone: 'warn' }); return false; }
   const now = rt.table(table), saved = now.item(row); if (reset && !item) form.reset(); await fire('done', { item: rowView(now, saved), values }); return true;
 }
 view('form', ({ p, n, rt, ctx, design, fire, on }) => {

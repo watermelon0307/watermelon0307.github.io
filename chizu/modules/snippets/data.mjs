@@ -38,7 +38,7 @@ export async function quick(q) {
   return hits.map((s) => ({ id: 'copy-' + s.id, icon: isSet(s) ? 'square-terminal' : 'copy', title: isSet(s) ? s.title : `複製「${s.title}」`, sub: lineOf(s), run: () => (isSet(s) ? import('../../core/router.mjs').then((m) => m.go('#/snippets/' + s.id)) : copy(s)) }));
 }
 
-export const createSnippet = (d) => store.create('snippet', { title: '沒有名稱的片段', ...d, title: String(d.title || '').trim() || guessTitle(d) || '沒有名稱的片段', lang: langOf(d.lang) }, { label: '新增片段' });
+export const createSnippet = (d) => store.create('snippet', { ...d, title: String(d.title || '').trim() || guessTitle(d) || '沒有名稱的片段', lang: langOf(d.lang) }, { label: '新增片段' });
 /** 複製過一次：記時間和這次填的值，下次先帶出來。密碼和金鑰不記 */
 export const markUsed = (id, vals = {}) => { const keep = Object.fromEntries(Object.entries(vals).filter(([k, v]) => v && !isSecret(k))); store.update(id, (s) => ({ used: (s.used || 0) + 1, usedAt: nowISO(), vals: { ...s.vals, ...keep } }), { undo: false, keepTime: true }); };
 export const newCmd = (cmd = '', say = '') => ({ id: shortId(6), cmd, say });

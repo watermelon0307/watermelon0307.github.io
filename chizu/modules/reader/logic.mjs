@@ -28,9 +28,13 @@ export const sumsOf = (pack) => pack.chapters.reduce((s, c) => (s.push(s.at(-1) 
 /** 0～1 → 哪一章的第幾個字；反過來是 shareOf */
 export function placeAt(pack, share) { const s = sumsOf(pack), at = Math.min(s.at(-1) - 1, Math.max(0, Math.round(share * s.at(-1)))); let c = 0; while (c < pack.chapters.length - 1 && s[c + 1] <= at) c++; return { c, o: at - s[c] }; }
 export const shareOf = (pack, c, o = 0) => { const s = sumsOf(pack); return Math.min(1, ((s[c] || 0) + o) / (s.at(-1) || 1)); };
-/** 目錄裡現在讀到的那一項 */
-export function tocAt(pack, c) { let on = -1; pack.toc.forEach((t, i) => { if (t.c <= c) on = i; }); return on; }
-export const whereOf = (pack, c) => pack.chapters[c]?.title || pack.toc[tocAt(pack, c)]?.title || '內文';
+const spots = new WeakMap();
+/** 目錄每一項在那一章的第幾個字（同一章裡有好幾節時才分得出讀到哪一節） */
+export function spotsOf(pack) { let s = spots.get(pack); if (!s) spots.set(pack, s = pack.toc.map((t) => { const h = t.anchor ? pack.chapters[t.c]?.html || '' : '', i = h.indexOf(`id="${t.anchor}"`); return i > 0 ? textOf(h.slice(0, h.lastIndexOf('<', i))).length : 0; })); return s; }
+/** 目錄裡現在讀到的那一項。o：這一章的第幾個字 */
+export function tocAt(pack, c, o = 0) { const s = spotsOf(pack); let on = -1; pack.toc.forEach((t, i) => { if (t.c < c || (t.c === c && s[i] <= o + 2)) on = i; }); return on; }
+/** 這個地方在哪一章；整篇只有一章時說是哪一節 */
+export const whereOf = (pack, c, o = 0) => (pack.chapters.length === 1 && pack.toc[tocAt(pack, c, o)]?.title) || pack.chapters[c]?.title || pack.toc[tocAt(pack, c, o)]?.title || '內文';
 
 export const sentencesIn = (text) => sentenceSpans(text).filter((s) => s.to > s.from);
 /** 選到的字在哪一句（加進詞庫時當例句） */

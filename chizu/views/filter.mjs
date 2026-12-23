@@ -83,11 +83,14 @@ function searchText(source, item) {
 export const matchQuery = (source, item, q) => { const s = searchText(source, item); return q.every((w) => s.includes(w)); };
 
 // ---------- 排序 ----------
+const lastOrder = new Map();                                                       // 上次排好的順序。幾千筆只改了一筆時，從那個順序開始排，不用從頭比
+const fromLast = (rows, at) => { const seat = new Array(at.size), late = []; for (const r of rows) { const i = at.get(r.it.id); if (i === undefined) late.push(r); else seat[i] = r; } return seat.filter(Boolean).concat(late); };
 export function sortItems(source, items, sort) {
   const keys = (sort || []).map((s) => ({ f: source.fields.find((x) => x.id === s.field), dir: s.dir === 'desc' ? -1 : 1 })).filter((k) => k.f); if (!keys.length) return items;
-  const rows = items.map((it, i) => ({ it, i, k: keys.map(({ f }) => sortKey(f, source.get(it, f.id), source)) }));
+  let rows = items.map((it, i) => ({ it, i, k: keys.map(({ f }) => sortKey(f, source.get(it, f.id), source)) })); const mark = items.length > 800 && source.id ? `${source.id}|${keys.map((k) => k.f.id + k.dir)}` : '', last = mark && lastOrder.get(mark); if (last) rows = fromLast(rows, last);
   // 空白不管正排倒排都在最後面
   rows.sort((a, b) => { for (let j = 0; j < keys.length; j++) { const x = a.k[j], y = b.k[j], c = compareKeys(x, y); if (c) return x === null || y === null ? c : c * keys[j].dir; } return a.i - b.i; });
+  if (mark) { lastOrder.delete(mark); lastOrder.set(mark, new Map(rows.map((r, i) => [r.it.id, i]))); if (lastOrder.size > 12) lastOrder.delete(lastOrder.keys().next().value); }
   return rows.map((r) => r.it);
 }
 

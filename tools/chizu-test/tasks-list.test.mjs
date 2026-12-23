@@ -38,8 +38,8 @@ await withBrowser(async ({ open }) => {
   });
 
   await test('詳細：改標題、期限、加檢查項目與子任務；全部勾完會算進度', async () => {
-    const [id] = await reset([{ title: '準備簡報', in: 0 }]); await row('準備簡報').locator('a').click(); await page.waitForSelector('.tk-side .tk-d-title'); const title = page.locator('.tk-side .tk-d-title textarea, textarea.tk-d-title').first(); await title.fill('準備週五的簡報'); await title.blur();
-    await page.locator('.tk-side .tk-p', { hasText: '期限' }).locator('.tk-p-b').click(); await page.waitForSelector('.cz-pop, .cz-sheet'); await page.locator('.cz-pop button, .cz-sheet button').filter({ hasText: /^明天/ }).first().click();
+    const [id] = await reset([{ title: '準備簡報', in: 0 }]); await row('準備簡報').locator('a').click(); await page.waitForSelector('.tk-side .tk-dt-title'); const title = page.locator('.tk-side .tk-dt-title textarea, textarea.tk-dt-title').first(); await title.fill('準備週五的簡報'); await title.blur();
+    await page.locator('.tk-side .tk-pr', { hasText: '期限' }).locator('.tk-pr-b').click(); await page.waitForSelector('.cz-pop, .cz-sheet'); await page.locator('.cz-pop button, .cz-sheet button').filter({ hasText: /^明天/ }).first().click();
     await page.locator('.tk-side .tk-add-on button', { hasText: '子任務' }).click(); const kid = page.locator('.tk-side input[aria-label^="加子任務"]'); await kid.fill('找圖'); await kid.press('Enter'); await kid.fill('寫大綱'); await kid.press('Enter'); await page.waitForFunction((i) => S.all('task').filter((t) => t.parentId === i).length === 2, id);
     const t = await page.evaluate((i) => { const x = S.peek(i); return [x.title, T.diffDays(T.today(), x.due), L.progressOf(x)]; }, id); assert.deepEqual([t[0], t[1], t[2].total], ['準備週五的簡報', 1, 2]);
   });
@@ -68,7 +68,7 @@ await withBrowser(async ({ open }) => {
     const ids = await reset([{ title: '第一', in: 0, order: 1 }, { title: '第二', in: 0, order: 2 }, { title: '第三', in: -2, order: 3 }]); await n('.tk-row', 3); await page.locator('.cz-ph h1').click();
     const cur = () => page.locator('.tk-row.is-cur').innerText(); await page.keyboard.press('j'); assert.match(await cur(), /第三/); await page.keyboard.press('t'); assert.equal(await page.evaluate((i) => { const t = S.peek(i); return t.due === T.today() || t.start === T.today(); }, ids[2]), true);
     await page.keyboard.press('j'); await page.keyboard.press('k'); await page.keyboard.press('x'); assert.equal((await tasks()).filter((t) => t.status === 'done').length, 1); await page.keyboard.press('n'); assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA');
-    await page.keyboard.press('Escape'); await page.keyboard.press('e'); await page.waitForFunction(() => document.activeElement?.closest?.('.tk-d-t, .tk-d-title'));
+    await page.keyboard.press('Escape'); await page.keyboard.press('e'); await page.waitForFunction(() => document.activeElement?.closest?.('.tk-dt-t, .tk-dt-title'));
   });
 
   await test('300 筆與很長的標題：畫得出來、左右不超出、一次只畫一部分', async () => {
@@ -82,7 +82,7 @@ await withBrowser(async ({ open }) => {
   });
 
   await test('從別的頁面打開待辦：openTask 不用先進過待辦頁', async () => {
-    const p2 = await open({ size: 'phone', path: '/chizu/#/today' }); await p2.waitForSelector('html[data-ready]', { timeout: 30000 }); await p2.waitForTimeout(500); const css = await p2.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), { openTask } = await import('/chizu/modules/tasks/detail.mjs'), t = store.create('task', { title: '別頁打開的' }); openTask(t.id); await new Promise((ok) => setTimeout(ok, 900)); return [getComputedStyle(document.querySelector('.tk-d-b')).display, document.querySelector('.tk-d-title')?.value || document.querySelector('.tk-d-title textarea')?.value]; }); assert.deepEqual(css, ['grid', '別頁打開的']); await p2.close();
+    const p2 = await open({ size: 'phone', path: '/chizu/#/today' }); await p2.waitForSelector('html[data-ready]', { timeout: 30000 }); await p2.waitForTimeout(500); const css = await p2.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), { openTask } = await import('/chizu/modules/tasks/detail.mjs'), t = store.create('task', { title: '別頁打開的' }); openTask(t.id); await new Promise((ok) => setTimeout(ok, 900)); return [getComputedStyle(document.querySelector('.tk-dt-b')).display, document.querySelector('.tk-dt-title')?.value || document.querySelector('.tk-dt-title textarea')?.value]; }); assert.deepEqual(css, ['grid', '別頁打開的']); await p2.close();
   });
 
   await test('從便利貼建立的待辦：兩邊的期限一起改', async () => {

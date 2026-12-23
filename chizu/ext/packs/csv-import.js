@@ -7,7 +7,7 @@
 }
 */
 const SETS = {
-  task: { name: '待辦', fields: { title: ['標題', /標題|名稱|待辦|事項|title|name|task|subject/i], due: ['期限', /期限|截止|日期|due|date|deadline/i], priority: ['重要程度', /重要|優先|priority/i], note: ['備註', /備註|說明|內容|note|desc|memo/i], tags: ['標籤', /標籤|分類|tag|label|category/i] } },
+  task: { name: '待辦', fields: { title: ['標題', /標題|名稱|待辦|事項|title|name|task|subject/i], due: ['期限', /期限|到期|截止|日期|due|date|deadline/i], priority: ['重要程度', /重要|優先|priority/i], note: ['備註', /備註|說明|內容|note|desc|memo/i], tags: ['標籤', /標籤|分類|tag|label|category/i] } },
   bookmark: { name: '書籤', fields: { title: ['標題', /標題|名稱|title|name/i], url: ['網址', /網址|連結|url|link|href/i], note: ['備註', /備註|說明|note|desc/i], tags: ['標籤', /標籤|分類|tag|folder|category/i] } },
   person: { name: '聯絡人', fields: { title: ['名字', /姓名|名字|名稱|^name$|full ?name/i], phone: ['電話', /電話|手機|phone|mobile|tel/i], email: ['Email', /email|e-mail|信箱|郵件/i], birthday: ['生日', /生日|birth/i], company: ['公司', /公司|單位|company|organi[sz]ation/i], note: ['備註', /備註|說明|note/i] } },
   expense: { name: '收支', fields: { title: ['名稱', /名稱|項目|品項|title|item|description/i], amount: ['金額', /金額|價格|花費|amount|price|total/i], date: ['日期', /日期|時間|date/i], shop: ['店家', /店|商家|shop|store|merchant/i], note: ['備註', /備註|note|memo/i] } }

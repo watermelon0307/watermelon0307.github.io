@@ -1,5 +1,5 @@
 // 正在做的這一個應用：從一句話到做好。離開頁面、重新整理都還在，一次只做一個。
-//   start({ said, mode, look, images, pick }) → 開始；job（signal）是現在的樣子，null 表示沒有
+//   start({ said, mode, look, images, pick, sketch }) → 開始（sketch 是從圖上讀出來的草稿，見 sketch.mjs）；job（signal）是現在的樣子，null 表示沒有
 //   approve 點頭、pause 做完這一步就停、stop 馬上停、run 接著做、redo(id, 要改的話) 重做一步、create 放進我的應用
 import { signal, batch } from '../../../core/lib.mjs';
 import { db } from '../../../core/db.mjs';
@@ -12,7 +12,7 @@ import { editByRules, pageChange, fieldChange } from './edit.mjs';
 import { pageKind, guessField } from './words.mjs';
 import { withoutSamples } from '../templates/index.mjs';
 import { STAGES, assemble, planNow, planStep, stepsFor, fillPages } from './stages.mjs';
-import { modelFor, askJSON } from './model.mjs';
+import { modelFor, canSee, askJSON } from './model.mjs';
 
 const KEY = 'genesis.job'; let ctl = null, timer = 0, going = null;
 export const job = signal(undefined), live = signal({ n: 0, at: 0 });                 // undefined：還沒讀過。live：模型正在寫幾個字，只給畫面看
@@ -30,8 +30,8 @@ export async function loadJob() {
 }
 export const discard = () => { stop(); job.value = null; saveNow(); };
 
-export async function start({ said = '', mode = 'smart', look = null, images = [], pick = null, provider = null, by }) {
-  stop(); const text = said.trim(), p = by === 'skeleton' || pick || (mode === 'quick' && !images.length) ? null : modelFor(provider, { images: images.length > 0 }), draft = composeDraft(text, { pick, look });
+export async function start({ said = '', mode = 'smart', look = null, images = [], pick = null, provider = null, by, sketch = null }) {
+  stop(); const text = said.trim(), p = by === 'skeleton' || sketch || pick || (mode === 'quick' && !images.length) ? null : modelFor(provider, { images: images.length > 0 }), draft = sketch || composeDraft(text, { pick, look });
   job.value = { id: shortId(8), said: text, mode, look: look || draft.look, images, by: p ? 'model' : 'skeleton', provider: p?.id || null, phase: 'plan', status: p ? 'run' : 'wait', draft, cut: { pages: [], fields: {} }, extra: [], name: '', icon: '', color: '', samples: false, plan: null, note: '', parts: { data: null, pages: {}, logic: null }, steps: p ? [planStep()] : [], log: [], use: { in: 0, out: 0, coins: 0, calls: 0 }, error: null, at: nowISO() };
   save(); if (p) run(); return job.peek();
 }
@@ -77,7 +77,7 @@ export const useModel = (id) => { patch({ provider: id }); };
 /** 剩下的頁用簡單的版面補上，不再花錢 */
 export async function fillRest() { stop(); await going; const j = job.peek(); if (!j?.plan) return; const parts = fillPages(j), rules = j.plan.rules?.length > 0; patch({ parts, error: null, plan: { ...j.plan, rules: [] }, noRules: rules, steps: j.steps.map((s) => (['todo', 'bad'].includes(s.state) && s.kind === 'page' ? { ...s, state: 'part', note: '簡單的版面', dropped: ['這一頁用簡單的版面補上，之後可以再改'] } : s.kind === 'data' && s.state !== 'ok' && s.state !== 'part' ? { ...s, state: 'part', note: '照計畫的欄位', dropped: ['資料照計畫的欄位，沒有範例'] } : s)) }); return run(); }
 /** 改用現成骨架／改請模型設計 */
-export const switchTo = (by) => { const j = job.peek(); return start({ said: j.said, mode: j.mode === 'quick' && by === 'model' ? 'smart' : j.mode, look: j.look, images: j.images, by: by === 'model' ? undefined : 'skeleton' }); };
+export const switchTo = (by) => { const j = job.peek(), read = j.draft.read; if (read && by === 'model' && !canSee(modelFor(null, { images: true }))) return start({ said: `${j.said}\n照這張草圖做（從圖上讀到的字和框）：\n${read.outline}`.trim(), mode: j.mode === 'quick' ? 'smart' : j.mode, look: j.look }); return start({ said: j.said, mode: j.mode === 'quick' && by === 'model' ? 'smart' : j.mode, look: j.look, images: j.images, by: by === 'model' ? undefined : 'skeleton' }); };
 
 // ---------- 點頭之前的修改 ----------
 const flip = (l, id) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
@@ -103,5 +103,5 @@ export const toggleChange = (id) => patch((j) => (j.by === 'skeleton' ? { draft:
 /** 放進我的應用 → 應用物件。怎麼做出來的一起記著，之後在應用資訊看得到 */
 export function create() {
   const j = job.peek(), spec = specOfJob(j, { samples: j.samples }), app = installApp({ ...spec, version: '1.0.0', author: '' }, { rows: true, by: j.by === 'model' ? 'ai' : 'template', from: j.by === 'model' ? null : j.draft.template });
-  store.update(app.id, { made: { said: j.said, mode: j.mode, by: j.by, template: j.by === 'model' ? null : j.draft.template, provider: j.by === 'model' ? j.provider : null, use: j.use, at: nowISO(), log: j.log.slice(-40).map(({ at, text, warn }) => ({ at, text, ...(warn ? { warn } : null) })) } }, { undo: false, keepTime: true }); const mode = j.mode; job.value = null; saveNow(); return { app: store.peek(app.id), mode };
+  store.update(app.id, { made: { said: j.said, mode: j.mode, by: j.by === 'skeleton' && j.draft.read ? 'sketch' : j.by, template: j.by === 'model' ? null : j.draft.template, provider: j.by === 'model' ? j.provider : null, use: j.use, at: nowISO(), log: j.log.slice(-40).map(({ at, text, warn }) => ({ at, text, ...(warn ? { warn } : null) })) } }, { undo: false, keepTime: true }); const mode = j.mode; job.value = null; saveNow(); return { app: store.peek(app.id), mode };
 }

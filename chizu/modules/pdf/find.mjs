@@ -9,13 +9,14 @@ const cache = new WeakMap();
 /** 第 n 頁 → { text, parts, at }。text 是接好的一整串，at 記著每個字屬於哪一段的第幾個 */
 export function pageText(doc, n) { let m = cache.get(doc); if (!m) cache.set(doc, m = new Map()); if (!m.has(n)) { const job = read(doc, n); m.set(n, job); job.catch(() => m.delete(n)); } return m.get(n); }
 async function read(doc, n) {
-  const page = await doc.getPage(n), c = await page.getTextContent(), parts = [], at = [], first = []; let text = '', brk = false;
+  const page = await doc.getPage(n), c = await page.getTextContent(), parts = [], at = [], first = []; let text = '', brk = false, was = 0;
   const put = (s, p, k) => { text += s; for (let z = 0; z < s.length; z++) at.push(p, k); };
   for (const it of c.items) {
     if (it.str) {
-      const p = parts.push(shapeOf(it, c.styles[it.fontName] || {})) - 1, b = it.str.trimStart()[0]; if (b && brk) { brk = false; const a = text.at(-1); if (a === '-' && /[a-z]/.test(b) && /[a-z]/.test(text.at(-2) || '')) { text = text.slice(0, -1); at.length -= 2; } else if (a && a !== ' ' && !cjk(a) && !cjk(b)) put(' ', -1, 0); }
+      const p = parts.push(shapeOf(it, c.styles[it.fontName] || {})) - 1, b = it.str.trimStart()[0]; if (b && brk) { brk = false; const a = text.at(-1); if (a && was && Math.abs(Math.log(parts[p].size / was)) > .14) put('\n', -1, 0); else if (a === '-' && /[a-z]/.test(b) && /[a-z]/.test(text.at(-2) || '')) { text = text.slice(0, -1); at.length -= 2; } else if (a && a !== ' ' && !cjk(a) && !cjk(b)) put(' ', -1, 0); }
       first[p] = text.length; for (let k = 0; k < it.str.length; k++) { const ch = it.str[k], v = ch.charCodeAt(0); if (/\s/.test(ch)) { if (text && text.at(-1) !== ' ') put(' ', p, k); } else put((v >= 0x2e80 && v < 0x2fe0) || (v >= 0xf900 && v < 0xfb07) ? ch.normalize('NFKC') : ch, p, k); }
     }
+    if (it.str?.trim()) was = parts.at(-1).size;                                    // 字級變了就是標題和內文的交界，念的時候要分開
     if (it.hasEOL) { brk = true; if (parts.length) parts.at(-1).eol = true; }
   }
   return { text, parts, at, first };

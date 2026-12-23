@@ -1,17 +1,21 @@
 // 從別的模組把材料拿來：相冊的照片、手帳的日記、日程與旅行、聽過的音樂。只讀，不複製。
+import { signal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { dateOf, fmtDate, timeOf, today } from '../../core/time.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { dayOf, keyOfWho, nameOfWho, people, photos, ratioOf, takenOf } from '../album/data.mjs';
-import { allPages, mainText, titleOfPage } from '../journal/data.mjs';
 import { allTrips } from '../travel/data.mjs';
 import { itemsOf } from '../collection/data.mjs';
 import { agoText, best, firsts, homeOf, journeys, months, nameTrips, onThisDay } from './weave.mjs';
 
+// 手帳的資料層會帶一整套版型進來，另外載：還沒到或載不到時，照片照樣看得到
+const diary = signal(null);
+export const diaryReady = import('../journal/data.mjs').then((m) => { diary.value = m; }, (e) => console.warn('手帳沒有載到', e));
+const plainOf = (J, p) => { const t = J.mainText(p); return (Array.isArray(t) ? t.join('\n') : typeof t === 'string' ? t : t?.text ?? '').trim(); };
 const NONE = [], once = (key, make) => { let was = null, got; return (...a) => { const k = key(...a); if (!was || k.length !== was.length || k.some((x, i) => x !== was[i])) { was = k; got = make(...a); } return got; }; };
 const slim = (o) => ({ id: o.id, o, date: dayOf(o), at: takenOf(o), lat: o.spot?.lat, lng: o.spot?.lng, place: o.spot?.name || '', who: (o.people || NONE).map(keyOfWho), fav: !!o.pinned, note: o.note || '', ratio: ratioOf(o) });
 export const pics = once(() => [photos()], () => photos().filter((o) => !o.archived).map(slim));
-export const written = once(() => [store.all('journal')], () => allPages().map((p) => ({ id: p.id, date: p.date, at: p.date + 'T21', title: titleOfPage(p), text: (mainText(p) || '').trim(), mood: p.mood })).filter((p) => p.text || p.title));
+export const written = once(() => [diary.value, store.all('journal')], () => (diary.value ? diary.value.allPages() : NONE).filter((p) => p.date).map((p) => ({ id: p.id, date: p.date, at: p.date + 'T21', title: diary.value.titleOfPage(p) || '', text: plainOf(diary.value, p), mood: p.mood })).filter((p) => p.text || p.title));
 const FUN = new Set(['life', 'fun']), plans = once(() => [store.all('event')], () => store.all('event').filter((e) => e.startAt && !e.recurrence && e.status !== 'cancelled' && !e.allDay && (FUN.has(e.category) || e.location)).map((e) => ({ id: e.id, date: dateOf(e.startAt), at: e.startAt, time: timeOf(e.startAt), title: titleOf(e), place: e.location || '' })));
 const heard = once(() => [store.all('record')], () => itemsOf('music').filter((x) => x.startedAt || x.doneAt).map((x) => ({ id: x.id, date: x.startedAt || x.doneAt, at: (x.startedAt || x.doneAt) + 'T22', title: x.title, by: x.creator || '', x })));
 const trips = once(() => [store.all('record')], () => allTrips().map((x) => x.t).filter((t) => t.start && t.start <= today()));

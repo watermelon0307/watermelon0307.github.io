@@ -4,6 +4,7 @@ import { go } from '../../../core/router.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { appTables, installApp, specOf } from '../../../genesis/install.mjs';
 import { queryRows, calcOf, groupRows, toValues, textOf, fieldOf } from '../../../genesis/scope.mjs';
+import { problemsOf } from '../../../views/rules.mjs';
 import { personaOf, scoped, inScope } from '../../../ai/personas.mjs';
 import { composeDraft, buildDraft } from '../generate/compose.mjs';
 import { pageSays } from '../generate/stages.mjs';
@@ -60,15 +61,18 @@ export function queryApp({ app: x, table, search, where, sort, desc, limit = 20,
   if (calc) { const v = calcOf(src, all, { calc, field: f?.id }); return { message: calc === 'count' ? `「${t.name}」有 ${v} 筆${search ? `提到「${search}」` : where ? '符合' : ''}。` : `「${t.name}」的${f?.name || ''}${{ sum: '加起來', avg: '平均', min: '最小', max: '最大' }[calc]}是 ${typeof v === 'number' ? Math.round(v * 100) / 100 : v ?? '沒有資料'}。`, data: { value: v } }; }
   const n = Math.max(1, Math.min(60, +limit || 20)), rows = all.slice(0, n).map((it) => rowOut(src, it)); return { message: all.length ? `找到 ${all.length} 筆${all.length > n ? `，先列 ${n} 筆` : ''}：${rows.slice(0, 5).map((r) => r[headOf(src)]).join('、')}` : '沒有符合的資料。', ids: all.slice(0, Math.min(n, 10)).map((i) => i.id), data: { table: t.name, total: all.length, rows } };
 }
-export function previewAdd({ app: x, table, records = [] }, ctx) { const app = appFor(x, ctx, 'create'), t = tableFor(app, table); return { text: `在「${app.title}」的${t.name}加 ${records.length} 筆`, items: records.slice(0, 12).map((r) => { const [a, ...rest] = Object.entries(r); return { title: String(a?.[1] ?? ''), sub: rest.map(([k, v]) => `${k}：${v}`).join('，'), icon: t.icon }; }) }; }
+const valuesOf = (src, r) => { const { 名稱: name, title, ...rest } = r, v = toValues(src, rest); if (v.title === undefined && (name ?? title) !== undefined) v.title = String(name ?? title); return v; };
+// 先看就知道會不會被擋：重複、必填沒填、超出範圍
+const stuckOn = (src, records) => { for (const r of records) try { const bad = problemsOf(src, valuesOf(src, r), { whole: true })[0]; if (bad) return `加不進去：${bad.text}`; } catch (e) { return `加不進去：${e.message}`; } return ''; };
+export function previewAdd({ app: x, table, records = [] }, ctx) { const app = appFor(x, ctx, 'create'), t = tableFor(app, table); return { text: [`在「${app.title}」的${t.name}加 ${records.length} 筆`, stuckOn(t.source, records)].filter(Boolean).join('\n'), items: records.slice(0, 12).map((r) => { const [a, ...rest] = Object.entries(r); return { title: String(a?.[1] ?? ''), sub: rest.map(([k, v]) => `${k}：${v}`).join('，'), icon: t.icon }; }) }; }
 export function addRecord({ app: x, table, records = [] }, ctx) {
   const app = appFor(x, ctx, 'create'), t = tableFor(app, table), src = t.source, rows = records.filter((r) => r && Object.keys(r).length); if (!rows.length) throw new Error('沒有給要新增的內容。');
-  const values = rows.map((r) => { const { 名稱: name, title, ...rest } = r, v = toValues(src, rest); if (v.title === undefined && (name ?? title) !== undefined) v.title = String(name ?? title); return v; }), made = store.tx(`在「${app.title}」新增 ${rows.length} 筆`, () => values.map((v) => src.create(v))), ids = made.map((m) => (typeof m === 'string' ? m : m?.id)).filter(Boolean), page = pageFor(app, t.id);
+  const values = rows.map((r) => valuesOf(src, r)), made = store.tx(`在「${app.title}」新增 ${rows.length} 筆`, () => values.map((v) => src.create(v, { strict: true }))), ids = made.map((m) => (typeof m === 'string' ? m : m?.id)).filter(Boolean), page = pageFor(app, t.id);
   return { message: `加進「${app.title}」了：${values.map((v) => v.title).filter(Boolean).slice(0, 5).join('、')}`, ids, open: linkTo(app, page, page && ids.length === 1 ? ids[0] : '') };
 }
 const mine = (app, ids) => { const cols = new Set(Object.values(app.tables || {})), list = [].concat(ids || []).map((id) => store.peek(id)); const bad = list.findIndex((r) => !r || r.deletedAt || !cols.has(r.collectionId)); if (bad >= 0 || !list.length) throw new Error(`「${app.title}」裡沒有這一筆。先查一次拿到正確的編號。`); return list; };
 const srcOf = (app, r) => appTables(app).find((t) => t.collectionId === r.collectionId).source;
-export function previewUpdate({ app: x, ids, set }, ctx) { const app = appFor(x, ctx, 'update'), rows = mine(app, ids); return { changes: rows.flatMap((r) => { const src = srcOf(app, r); return Object.entries(set || {}).map(([k, v]) => ({ title: titleOf(r), field: fieldOf(src, k)?.name || k, from: fieldOf(src, k) ? textOf(src, r, fieldOf(src, k).main ? 'title' : k) : '', to: String(v) })); }) }; }
+export function previewUpdate({ app: x, ids, set }, ctx) { const app = appFor(x, ctx, 'update'), rows = mine(app, ids); return rows.flatMap((r) => { const src = srcOf(app, r); return Object.entries(set || {}).map(([k, v]) => ({ title: titleOf(r), field: fieldOf(src, k)?.name || k, before: fieldOf(src, k) ? textOf(src, r, fieldOf(src, k).main ? 'title' : k) : '', after: String(v) })); }); }
 export function updateRecord({ app: x, ids, set }, ctx) { const app = appFor(x, ctx, 'update'), rows = mine(app, ids); store.tx(`修改 ${rows.length} 筆`, () => { for (const r of rows) { const src = srcOf(app, r), main = src.fields.find((f) => f.main); for (const [k, v] of Object.entries(toValues(src, set))) src.set(r.id, k === 'title' ? main.id : k, v); } }); return { message: `改好 ${rows.length} 筆：${rows.slice(0, 3).map(titleOf).join('、')}`, ids: rows.map((r) => r.id) }; }
 export function previewDelete({ app: x, ids }, ctx) { const app = appFor(x, ctx, 'delete'); return { text: '會移到垃圾桶，30 天內救得回來。', items: mine(app, ids).map((r) => r.id) }; }
 export function deleteRecord({ app: x, ids }, ctx) { const app = appFor(x, ctx, 'delete'), rows = mine(app, ids); store.remove(rows.map((r) => r.id), { label: `從「${app.title}」刪除 ${rows.length} 筆` }); return { message: `刪掉 ${rows.length} 筆，30 天內可以從垃圾桶救回來。` }; }

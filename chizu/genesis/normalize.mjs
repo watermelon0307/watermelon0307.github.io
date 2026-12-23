@@ -60,7 +60,7 @@ export function readField(raw, taken = []) {
 function readTables(v, note) {
   const taken = []; return asList(v).filter(plain).map((t) => {
     const want = String(t.id ?? t.name ?? ''), id = uniqueId(isId(want) ? want : isId(key(want)) ? key(want) : 'table' + (taken.length + 1), taken); taken.push(id); if (t.kind) return { id, name: String(t.name || id), kind: t.kind, ...(t.on ? { on: t.on } : null) };
-    let titleName = t.titleName || t.titleField, raw = asList(t.fields ?? t.columns); const main = raw.find((f) => plain(f) && (f.id === 'title' || f.main)); if (main) { titleName ||= main.name || main.label; raw = raw.filter((f) => f !== main); }
+    let titleName = t.titleName || t.titleField, raw = asList(t.fields ?? t.columns); const main = raw.find((f) => plain(f) && (f.id === 'title' || f.main)); if (main) { titleName ||= main.name || main.label; if (main.unique) t = { ...t, titleUnique: true }; raw = raw.filter((f) => f !== main); }
     const fields = []; for (const f of raw) fields.push(readField(f, fields.map((x) => x.id)));
     const out = { ...t, id, name: String(t.name || t.title || id), icon: t.icon || 'database', titleName: String(titleName || '名稱'), fields, rows: asList(t.rows ?? t.data ?? t.records ?? t.sample).filter(plain) }; for (const k of ['columns', 'data', 'records', 'sample', 'title', 'titleField']) delete out[k]; if (!fields.length && !out.rows.length) note(`「${out.name}」還沒有欄位。`); return out;
   });

@@ -68,7 +68,7 @@ button.ed-mk { cursor: pointer; }
 .ed.is-dim .ed-body.is-on > .ed-b { transition: opacity var(--t); } .ed.is-dim .ed-body.is-on:not(.is-picking) > .ed-b:not(.is-cur) { opacity: .34; }
 .ed-tail { cursor: text; }
 .ed.is-single { font: inherit; line-height: inherit; } .ed.is-single .ed-b { padding: 0; } .ed.is-line .ed-txt { white-space: pre-wrap; }
-.ed-in { flex: none; display: inline; }
+.ed-in { flex: none; display: inline; } .ed-b > .ed-in { flex: 1 1 0; }
 
 /* 把手 */
 .ed-hd { position: absolute; z-index: 3; left: 0; top: 0; display: flex; height: 26px; opacity: 0; pointer-events: none; transition: opacity var(--t-fast); } .ed-hd.is-on { opacity: 1; pointer-events: auto; }

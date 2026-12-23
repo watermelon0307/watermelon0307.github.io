@@ -13,8 +13,14 @@ export function homeOf(photos) {
 }
 /** 一段旅程：離家夠遠、日期連著（中間最多空兩天）、地點連得起來 */
 export function journeys(photos, { home = homeOf(photos), gap = 2, far = 40, min = 3 } = {}) {
-  const list = photos.filter((p) => p.date).sort(byTime), out = []; let run = null; const end = () => { if (run && (run.list.length >= min || (run.list.length >= 2 && run.last.date !== run.list[0].date))) out.push(run.list); run = null; };
-  for (const p of list) { const away = has(p) && (!home || km(home, p) > far); if (has(p) && !away) { end(); continue; } if (!away) { if (run && diffDays(run.last.date, p.date) <= 0) run.list.push(p); continue; } if (run && (diffDays(run.last.date, p.date) > gap || km(run.last, p) > 600)) end(); if (!run) run = { list: [], last: p }; run.list.push(p); run.last = p; } end();
+  const list = photos.filter((p) => p.date).sort(byTime), out = []; let run = null, wait = [];
+  const end = () => { if (run) { run.list.push(...wait.filter((p) => p.date === run.last.date)); if (run.list.length >= min || (run.list.length >= 2 && run.last.date !== run.list[0].date)) out.push(run.list); } run = null; };
+  for (const p of list) {
+    if (!has(p)) { wait.push(p); continue; } if (home && km(home, p) <= far) { end(); wait = []; continue; }   // 沒有地點的先留著，下一張還在同一段路上就一起算
+    if (run && (diffDays(run.last.date, p.date) > gap || km(run.last, p) > 600)) end(); if (!run) { run = { list: wait.filter((x) => x.date === p.date) }; wait = []; }
+    run.list.push(...wait, p); wait = []; run.last = p;
+  }
+  end();
   return out.map((l) => { const start = l[0].date, stop = l.at(-1).date, days = diffDays(start, stop) + 1, places = top(l.map((p) => p.place)); return { id: `${start}_${stop}`, start, end: stop, days, places, title: `${places.slice(0, 2).join('、') || '出門'}・${daysWord(days)}`, list: l }; }).reverse();
 }
 /** 旅行裡有同一段日期的，用你自己取的名字 */

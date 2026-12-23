@@ -3,9 +3,10 @@
 //   await artImage(p, { face, outfit, crop }) → 可以畫到 canvas 上的圖，沒有就 null
 import { html } from '../../core/lib.mjs';
 import { blobs } from '../../core/blobs.mjs';
-import { Img, cx } from '../../core/ui.mjs';
+import { Img, cx, loadCSS } from '../../core/ui.mjs';
 import { figureSvg, svgUrl, MOODS } from './figure.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);                                   // 劇情、素材、今日頁也會用到頭像，樣式要跟著來
 const moodId = (name) => MOODS.find(([id, n]) => id === name || n === name)?.[0];
 /** 差分分兩種：表情（face）和服裝（outfit）。替身自己就會做表情，所以沒有放圖也能換 */
 export function looksOf(p, type) {

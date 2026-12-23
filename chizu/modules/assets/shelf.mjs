@@ -1,5 +1,5 @@
 // 素材的架子：一格一格的小圖，左邊挑種類。作品裡的「素材」分頁和素材箱用同一份。
-import { html, useMemo, useRef, useState } from '../../core/lib.mjs';
+import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { loadCSS } from '../../core/ui/hooks.mjs';
 import { Btn, Chip, Empty, Icon, Search, copyText, cx, download, menu, sheet, toast, useFileDrop, Toggle } from '../../core/ui.mjs';
@@ -16,7 +16,7 @@ export const RIGHTS = [['lack', '授權還不清楚', (a) => lacking(a).length >
 export const matches = (a, f) => (!f.kind || (a.kind || 'other') === f.kind) && (!f.right || RIGHTS.find((r) => r[0] === f.right)[2](a)) && (!f.work || (a.works || []).includes(f.work)) && (!f.tag || (a.tags || []).includes(f.tag)) && (!f.q?.trim() || has([a.title, a.author, a.source, a.note, licenseOf(a.license)?.name, kindOf(a.kind).name, ...(a.tags || [])].filter(Boolean).join(' '), f.q));
 
 export function Grid({ list, on, href = (a) => '#/assets/' + a.id }) { return html`<ul class="az-grid">${list.map((a) => { const bad = lacking(a); return html`<li key=${a.id}><a href=${href(a)} class=${on === a.id ? 'is-on' : ''} aria-current=${on === a.id ? 'true' : undefined}><${AssetThumb} a=${a} /><b>${a.title}</b><small>${bad.length ? html`<em title=${bad.join('、')}><${Icon} n="circle-alert" />${bad[0]}</em>` : licenseOf(a.license)?.name}</small></a></li>`; })}</ul>`; }
-export const addMenu = (e, { workId, done } = {}) => menu(e.currentTarget, [{ label: '從裝置選檔案', icon: 'upload', hint: '可以一次很多個', run: async () => done?.(await addFiles({ workId })) }, { label: '從圖片抓色票', icon: 'pipette', run: async () => { const a = await paletteFrom({ workId }); if (a) done?.([a]); } }, { label: '只記資料', icon: 'link', hint: '檔案放在別的地方', run: async () => { const a = await editAsset(null, { works: workId ? [workId] : [] }); if (a) done?.([a]); } }], { title: '放素材' });
+export const addMenu = (e, { workId, done } = {}) => menu(e.currentTarget, [{ label: '從裝置選檔案', icon: 'upload', hint: '可以一次很多個', run: async () => { const made = await addFiles({ workId }); done?.(made); } }, { label: '從圖片抓色票', icon: 'pipette', run: async () => { const a = await paletteFrom({ workId }); if (a) done?.([a]); } }, { label: '只記資料', icon: 'link', hint: '檔案放在別的地方', run: async () => { const a = await editAsset(null, { works: workId ? [workId] : [] }); if (a) done?.([a]); } }], { title: '放素材' });
 /** 作品最後要列出來的名單 */
 export function openCredits(list, title) {
   const Body = () => { const [all, setAll] = useState(false), text = credits(list, KINDS, { all }); return html`<div class="az-cred"><label><span>不用標示的也列出來</span><${Toggle} on=${all} onChange=${setAll} label="全部都列" /></label>${text ? html`<pre>${text}</pre><footer><${Btn} icon="download" onClick=${() => download(text, `${title} 標示名單.txt`, 'text/plain')}>存成文字檔</${Btn}><${Btn} kind="primary" icon="copy" onClick=${async () => { await copyText(text); toast('複製好了'); }}>複製</${Btn}></footer>` : html`<p class="az-say">這些素材都不用標示作者。</p>`}</div>`; };

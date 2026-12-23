@@ -16,10 +16,11 @@ import { SelectBar, useSelection, openMark } from './select.mjs';
 import { SidePanel, toNote } from './panels.mjs';
 import { createAloud, AloudBar } from './aloud.mjs';
 import { trackReading } from './session.mjs';
+import { Missing } from './missing.mjs';
 
 export default function Read({ id, query }) {
   useBare(true); const [src, err, again] = useAsync(() => loadSource(id), [id]); useEffect(() => () => src?.close(), [src]);
-  if (err) return html`<div class="rd-wait"><${Empty} icon="book-open" title="打不開這本書" text=${err.message} action=${html`<${Btn} kind="soft" onClick=${() => go('#/reader')}>回書架</${Btn}><${Btn} kind="plain" onClick=${again}>再試一次</${Btn}>`} /></div>`;
+  if (err) return html`<div class="rd-wait">${err.code === 'nofile' ? html`<${Missing} id=${id} home="#/reader" onBack=${again} />` : html`<${Empty} icon="book-open" title="打不開這本書" text=${err.message} action=${html`<${Btn} kind="soft" onClick=${() => go('#/reader')}>回書架</${Btn}><${Btn} kind="plain" onClick=${again}>再試一次</${Btn}>`} />`}</div>`;
   if (!src || src.id !== id) return html`<div class="rd-wait"><${Spinner} label="打開中" /></div>`;
   return html`<${Reader} key=${id} id=${id} src=${src} query=${query || {}} />`;
 }
@@ -60,7 +61,7 @@ function Reader({ id, src, query }) {
   useEffect(() => { pager.current?.paint('marks', marks.filter((m) => m.at && m.type !== 'bookmark').map((m) => ({ ...m.at, id: m.id, note: !!m.note, cls: `t-${m.color || 'cheese'} is-${m.type}` }))); }, [marks]);
   useEffect(() => { pager.current?.paint('find', find.hits); }, [find]);
   useEffect(() => { if (!back) return; const t = setTimeout(() => setBack(null), 9000); return () => clearTimeout(t); }, [back]);
-  useAwake(awake()); usePlace({ title: `《${titleOf(book)}》${pos ? whereOf(pack, pos.c) : ''}`, ids: [id], text: () => asking || textAt(pack, pos?.c || 0).slice(Math.max(0, (pos?.o || 0) - 400), (pos?.o || 0) + 5000) });
+  useAwake(awake()); usePlace({ title: `《${titleOf(book)}》${pos ? whereOf(pack, pos.c, pos.o) : ''}`, ids: [id], text: () => asking || textAt(pack, pos?.c || 0).slice(Math.max(0, (pos?.o || 0) - 400), (pos?.o || 0) + 5000) });
 
   // ── 畫線 ──
   const [sel, clear] = useSelection((s) => {
@@ -79,7 +80,7 @@ function Reader({ id, src, query }) {
 
   // ── 書籤 ──
   const until = pos && pager.current ? pager.current.until() : 0, pins = pos ? marks.filter((m) => m.type === 'bookmark' && m.at.c === pos.c && m.at.from >= pos.o && m.at.from < Math.max(until, pos.o + 1)) : [];
-  const pin = () => { if (pins.length) { store.remove(pins.map((m) => m.id), { label: '拿掉書籤' }); return; } const h = pager.current.here(), t = textAt(pack, h.c); store.create('mark', { bookId: id, type: 'bookmark', color: 'strawberry', c: h.c, from: h.o, to: h.o, text: t.slice(h.o, h.o + 60).replace(/\s+/g, ' ').trim(), where: whereOf(pack, h.c) }, { label: '放書籤' }); toast('放好書籤', { undo: true, icon: 'bookmark' }); };
+  const pin = () => { if (pins.length) { store.remove(pins.map((m) => m.id), { label: '拿掉書籤' }); return; } const h = pager.current.here(), t = textAt(pack, h.c); store.create('mark', { bookId: id, type: 'bookmark', color: 'strawberry', c: h.c, from: h.o, to: h.o, text: t.slice(h.o, h.o + 60).replace(/\s+/g, ' ').trim(), where: whereOf(pack, h.c, h.o) }, { label: '放書籤' }); toast('放好書籤', { undo: true, icon: 'bookmark' }); };
 
   // ── 自動往下 ──
   useEffect(() => {
@@ -102,7 +103,7 @@ function Reader({ id, src, query }) {
   const panel = (extra) => html`<${SidePanel} tab=${side} setTab=${setSide} pack=${pack} pos=${pos} marks=${marks} book=${book} find=${find} setFind=${setFind} onGo=${jump} ...${extra} />`, left = pos ? minutesFor(book, pos.left) : 0;
   return html`<div class=${cx('rd', 'p-' + (look.paper || 'auto'), look.paper !== 'auto' && 'is-own', bar && 'has-bar', side && docked && 'has-side')}>
     <main class="rd-main" aria-label=${titleOf(book)}>
-      <div class="rd-h" aria-hidden=${bar}>${pos ? whereOf(pack, pos.c) : ''}</div>
+      <div class="rd-h" aria-hidden=${bar}>${pos ? whereOf(pack, pos.c, pos.o) : ''}</div>
       <div class="rd-stage" ref=${stage} tabindex="-1" />
       <div class="rd-f"><span>${pos && (pos.end ? '最後一頁' : `這一章還有${spanText(left)}`)}</span><span>${pos && html`${pos.paged && html`<i>${pos.page + 1} / ${pos.pages}</i>`}${Math.round(pos.pct * 100)}%`}</span></div>
       ${bar && html`<div class="rd-top"><${IconBtn} n="chevron-left" label="回上一頁" onClick=${pane.back} /><b>${titleOf(book)}</b><${IconBtn} n="search" label="搜尋" onClick=${() => setSide('find')} /><${IconBtn} n="bookmark" label=${pins.length ? '拿掉書籤' : '放書籤'} class=${pins.length ? 'is-pinned' : ''} on=${pins.length > 0} onClick=${pin} /><${IconBtn} n="ellipsis" label="更多" onClick=${menuOf} /></div>
@@ -120,7 +121,7 @@ const lookColor = () => settings.peek('reader.color', 'cheese');
 
 function Progress({ pack, pos, onGo }) {
   const [v, set] = useState(null), now = v ?? Math.round((pos ? shareOf(pack, pos.c, pos.o) : 0) * 1000), at = placeAt(pack, now / 1000);
-  return html`<div class="rd-seek"><input type="range" min="0" max="1000" value=${now} aria-label="讀到哪裡" aria-valuetext=${`${Math.round(now / 10)}%，${whereOf(pack, at.c)}`} style=${{ '--p': now / 10 + '%' }} onInput=${(e) => set(+e.target.value)} onChange=${(e) => { const p = placeAt(pack, +e.target.value / 1000); set(null); onGo(p.c, p.o); }} /><p>${whereOf(pack, at.c)}<span>${Math.round(now / 10)}%</span></p></div>`;
+  return html`<div class="rd-seek"><input type="range" min="0" max="1000" value=${now} aria-label="讀到哪裡" aria-valuetext=${`${Math.round(now / 10)}%，${whereOf(pack, at.c)}`} style=${{ '--p': now / 10 + '%' }} onInput=${(e) => set(+e.target.value)} onChange=${(e) => { const p = placeAt(pack, +e.target.value / 1000); set(null); onGo(p.c, p.o); }} /><p>${whereOf(pack, at.c, at.o)}<span>${Math.round(now / 10)}%</span></p></div>`;
 }
 function Finish({ id, count, close }) {
   const b = bookOf(id), [text, setText] = useState(b?.review || ''); if (!b) return null;

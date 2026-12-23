@@ -1,7 +1,10 @@
 // 範例收藏：每一種幾件，看得出架子長什麼樣子。封面都是用字排出來的，不放別人的圖。
 import { bookOf } from './data.mjs';
 
-export function collectionSamples({ day }) {
+const done = new WeakSet();
+/** 展覽館的範例也要用到這些；同一輪只放一次 */
+export function collectionSamples({ day, ids }) {
+  if (ids) { if (done.has(ids)) return; done.add(ids); }
   const put = (part, title, data) => bookOf(part).add({ title, ...data }, { sample: true, label: '範例收藏' }), T = (n) => day(n);
   put('book', '小王子', { creator: '安東尼・聖修伯里', year: 1943, state: 'done', total: 96, at: 96, doneAt: T(-40), score: 100, review: '每次讀都停在不同的地方。', notes: [{ id: 'n1', text: '真正重要的東西，用眼睛是看不見的。', page: '72', own: 'quote' }], place: '床頭' });
   put('book', '銀河鐵道之夜', { creator: '宮澤賢治', year: 1934, state: 'doing', total: 220, at: 134, startedAt: T(-9), log: [[T(-9), 20], [T(-6), 61], [T(-2), 98], [T(-1), 134]] }); put('book', '挪威的森林', { creator: '村上春樹', year: 1987, state: 'done', total: 380, at: 380, doneAt: T(-120), score: 70, lentTo: '阿哲', lentAt: T(-33) }); put('book', '牧羊少年奇幻之旅', { creator: '保羅・科爾賀', year: 1988, state: 'done', total: 208, at: 208, doneAt: T(-210), score: 80 }); put('book', '撒哈拉的故事', { creator: '三毛', year: 1976, state: 'done', total: 240, at: 240, doneAt: T(-300), score: 90 });

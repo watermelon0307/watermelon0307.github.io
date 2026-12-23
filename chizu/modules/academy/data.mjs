@@ -41,7 +41,7 @@ export function addClass(course, slot, { label } = {}) {
     return store.create('event', { title: course.title, courseId: course.id, calendarId: LAYER, category: 'study', color: course.color, location: room, template: 'lesson', props: { room, teacher: slot.teacher || course.teacher || '' }, timezone: calTz(), flexibility: 'fixed', reminders: slot.remind ? [{ offsetMinutes: slot.remind, channel: 'notification' }] : [], ...classRule(slot) });
   });
 }
-export function saveClass(id, slot) { const e = store.peek(id), room = slot.room ?? e.location ?? ''; return store.update(id, { ...classRule(slot), location: room, props: { ...e.props, room }, reminders: slot.remind ? [{ offsetMinutes: slot.remind, channel: 'notification' }] : [], overrides: {}, exceptionDates: [] }, { label: `修改「${e.title}」的上課時間` }); }
+export function saveClass(id, slot) { const e = store.peek(id), room = slot.room ?? e.location ?? ''; return store.update(id, { ...classRule(slot, term(), dateOf(e.startAt)), location: room, props: { ...e.props, room }, reminders: slot.remind ? [{ offsetMinutes: slot.remind, channel: 'notification' }] : [], overrides: {}, exceptionDates: [] }, { label: `修改「${e.title}」的上課時間` }); }
 /** 匯入課表：同名的科目共用一筆；已經有同一天同一時間的同一門課就跳過 */
 export function importSlots(slots) {
   return store.tx(`匯入 ${slots.length} 堂課`, () => {

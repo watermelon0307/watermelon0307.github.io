@@ -7,7 +7,7 @@ import { addBook, marksOf } from '../reader/data.mjs';
 const passes = new Map(), KEEP = 6;
 // 密碼只留在這次打開的期間，不寫進資料
 export const passOf = (id) => passes.get(id), keepPass = (id, p) => { if (p) passes.set(id, p); else passes.delete(id); };
-export const fileOf = async (b) => { const x = await blobs.blob(b.blobId); if (!x) throw new Error('這份 PDF 的檔案不在這台裝置上，可能還沒同步過來。'); return x; };
+export const fileOf = async (b) => { const x = await blobs.blob(b.blobId); if (!x) throw Object.assign(new Error('這份 PDF 的檔案不在這台裝置上，可能還沒同步過來。'), { code: 'nofile' }); return x; };
 const filled = (b) => b.form && Object.keys(b.form).length > 0;
 /** 目前的內容。填過的表單會寫進去 */
 export async function bytesOf(b) {

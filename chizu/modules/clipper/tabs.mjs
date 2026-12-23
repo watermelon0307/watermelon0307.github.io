@@ -4,7 +4,7 @@ import { store } from '../../core/store.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { nowISO, fmtAgo } from '../../core/time.mjs';
 import { Page, Btn, IconBtn, Icon, Input, Area, Field, Empty, Note, sheet, menu, toast, useMore, copyText, cx } from '../../core/ui.mjs';
-import { tabsets, addTabset, addClip, findClip } from './data.mjs';
+import { tabsets, addTabset, addClip, findClip, lookClip } from './data.mjs';
 import { urlsIn, hostOf, letterOf } from './url.mjs';
 
 const Letter = ({ url }) => { const l = letterOf(url); return html`<span class=${'cw-ico t-' + l.tone} aria-hidden="true">${l.letter}</span>`; };
@@ -25,7 +25,7 @@ export function TabsList({ q }) {
 }
 
 export function TabsPage({ id, back }) {
-  const t = store.get(id), [stuck, setStuck] = useState([]);
+  const t = lookClip(id), [stuck, setStuck] = useState([]);
   if (!t || t.deletedAt) return html`<${Page} title="分頁組" back=${back}><${Empty} icon="layers" title="這一組已經不在了" /></${Page}>`;
   const all = () => { const left = openAll(t.urls); store.update(id, { openedAt: nowISO() }, { undo: false, keepTime: true }); setStuck(left.map((x) => x.url)); if (!left.length) toast(`打開了 ${t.urls.length} 個分頁`, { icon: 'layers' }); };
   const put = (urls, label) => store.update(id, { urls }, { label }), later = () => { const fresh = t.urls.filter((u) => !findClip(u.url)); if (!fresh.length) { toast('都已經在剪藏裡了', { icon: 'check' }); return; } store.tx('放進稍後讀', () => fresh.forEach((u) => addClip({ url: u.url, title: u.title, via: 'link' }))); toast(`${fresh.length} 頁放進稍後讀`, { undo: true, icon: 'book-open' }); };

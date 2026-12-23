@@ -18,7 +18,7 @@ const withCommas = (v) => { const n = toNumber(v); return n === null ? String(v 
 /** 數字框：離開時才加千分位，打字的時候不會跳來跳去。value 是數字或 ''，onChange 給數字或 ''。 */
 export function Num({ value, onChange, label, placeholder = '0', ...rest }) {
   const [typing, setTyping] = useState(null), bad = typing !== null && typing.trim() !== '' && toNumber(typing) === null;
-  return html`<${Input} class=${bad ? 'cl-num is-bad' : 'cl-num'} inputmode="decimal" autocomplete="off" aria-label=${label} aria-invalid=${bad} placeholder=${placeholder} value=${typing ?? withCommas(value)}
+  return html`<${Input} class=${bad ? 'calc-num is-bad' : 'calc-num'} inputmode="decimal" autocomplete="off" aria-label=${label} aria-invalid=${bad} placeholder=${placeholder} value=${typing ?? withCommas(value)}
     onFocus=${(e) => { setTyping(value === null || value === undefined ? '' : String(value)); const el = e.target; setTimeout(() => el.select(), 0); }} onBlur=${() => setTyping(null)}
     onInput=${(t) => { setTyping(t); const n = toNumber(t); if (n !== null) onChange(n); else if (!t.trim()) onChange(''); }} ...${rest} />`;
 }
@@ -28,5 +28,5 @@ const loaded = new Map();
 export function Lazy({ id, load, ...props }) {
   const [, tick] = useState(0), View = loaded.get(id);
   useEffect(() => { let on = true; if (!loaded.has(id)) load().then((m) => { loaded.set(id, m.default); if (on) tick((n) => n + 1); }); return () => { on = false; }; }, [id]);
-  return View ? html`<${View} ...${props} />` : html`<div class="cl-wait"><${Spinner} /></div>`;
+  return View ? html`<${View} ...${props} />` : html`<div class="calc-wait"><${Spinner} /></div>`;
 }

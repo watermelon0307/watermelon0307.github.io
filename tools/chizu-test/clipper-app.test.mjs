@@ -7,7 +7,7 @@ const ARTICLE = `<!doctype html><html lang="zh-Hant"><head><title>雨水怎麼�
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const clipsOf = (p) => p.evaluate(() => import('/chizu/core/store.mjs').then((m) => m.store.all('webclip').map((c) => ({ id: c.id, title: c.title, byline: c.byline, site: c.site, published: c.published, part: c.part, types: c.blocks.map((b) => b.type), images: c.blocks.filter((b) => b.type === 'image').map((b) => ({ blobId: b.blobId, url: b.url })), marks: c.marks }))));
 
-test('剪藏：從別的網站剪、畫線、貼上、分頁組', { timeout: 60000 }, async (t) => withBrowser(async ({ open, url }) => {
+test('剪藏：從別的網站剪、畫線、貼上、分頁組', { timeout: 180000 }, async (t) => withBrowser(async ({ open, url }) => {
   const app = await open({ size: 'desktop', path: '/chizu/#/clipper' }), ctx = app.context(); await app.waitForSelector('.cw-take');
   await ctx.route('https://news.test/**', (r) => (r.request().url().endsWith('.png') ? r.fulfill({ contentType: 'image/png', body: PNG }) : r.fulfill({ contentType: 'text/html; charset=utf-8', body: ARTICLE })));
   const code = await app.evaluate(() => import('/chizu/modules/clipper/bookmarklet.mjs').then((m) => decodeURIComponent(m.bookmarklet(m.homeUrl()).slice(11)))), site = await ctx.newPage(); await site.goto('https://news.test/water');

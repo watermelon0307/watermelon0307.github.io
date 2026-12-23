@@ -124,7 +124,7 @@ export class Session {
   // ── 長出下一個 ──
   linkDrop({ from }) { const n = from.node && this.surface.node(from.node), like = n?.type === 'shape' && ['rect', 'round', 'pill', 'ellipse', 'hexagon', 'parallelogram', 'document', 'class'].includes(n.data.shape); return { add: n?.type === 'sticky' ? { type: 'sticky', w: n.w, h: n.h, data: { text: '' }, style: { ...n.style }, edit: true } : { type: 'shape', w: like ? n.w : 150, h: like ? n.h : 60, data: { shape: like && n.data.shape !== 'pill' ? n.data.shape : 'round', text: '' }, style: like ? { ...n.style } : { fill: 'surface', stroke: 'ink-3' }, edit: true } }; }
   key(e) {
-    const s = this.surface, at = s?.selection; if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || s.mode || e.target.closest('.cv-ui, .cn-ui')) return;
+    const s = this.surface, at = s?.selection; if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || s.mode || e.target.closest('.cv-ui, .cnv-ui')) return;
     const id = at.ids.length === 1 && !at.edges.length ? at.ids[0] : null, n = s.editing ? s.node(s.editing) : id && s.node(id);
     if (!n || !(n.data.mind || (this.growAll && n.type === 'shape' && n.data.shape !== 'lane'))) return;
     const typing = !!s.editing, tab = e.key === 'Tab' && !e.shiftKey, enter = e.key === 'Enter' && !e.shiftKey;

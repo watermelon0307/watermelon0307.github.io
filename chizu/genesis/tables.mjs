@@ -6,7 +6,9 @@ import { titleOf } from '../core/registry.mjs';
 import { shortId } from '../core/id.mjs';
 import { nowISO, today, addDays } from '../core/time.mjs';
 import { normalize, isEmpty, isReadonly, isDone, toText } from '../views/fields.mjs';
+const head = (d) => ({ id: 'title', name: d.titleName || '名稱', type: 'text', main: true, ...(d.titleUnique ? { unique: true } : null) });
 import { computeField } from '../views/compute.mjs';
+import { problemsOf } from '../views/rules.mjs';
 import { list } from './spec.mjs';
 import { toField } from './scope.mjs';
 
@@ -15,12 +17,12 @@ export class MemoryDB {
   /** rows：{ 資料表代號: [一筆…] }；沒給就用規格裡的 rows */
   constructor(spec, { rows = {}, kindSource, onChange } = {}) {
     this.t = new Map(); this.kindSource = kindSource; this.onChange = onChange;
-    for (const t of spec.tables) if (!t.kind) this.t.set(t.id, { def: t, fields: [{ id: 'title', name: t.titleName || '名稱', type: 'text', main: true }, ...t.fields], rows: signal([]), cache: null });
+    for (const t of spec.tables) if (!t.kind) this.t.set(t.id, { def: t, fields: [head(t), ...t.fields], rows: signal([]), cache: null });
     for (const [id, t] of this.t) t.rows.value = list(rows[id] || t.def.rows).map((r, i) => this.#row(t, r, i)); for (const [id, t] of this.t) this.#link(id, t);
   }
   has(id) { return this.t.has(id); }
   /** 規格改了：欄位換新的，資料留著 */
-  update(spec) { for (const d of spec.tables) { if (d.kind) continue; const t = this.t.get(d.id); if (!t) this.t.set(d.id, { def: d, fields: [{ id: 'title', name: d.titleName || '名稱', type: 'text', main: true }, ...d.fields], rows: signal(list(d.rows).map((r, i) => this.#row({ def: d, fields: [{ id: 'title', main: true }, ...d.fields] }, r, i))), cache: null }); else if (t.def !== d) { t.def = d; t.fields = [{ id: 'title', name: d.titleName || '名稱', type: 'text', main: true }, ...d.fields]; t.cache = null; } } }
+  update(spec) { for (const d of spec.tables) { if (d.kind) continue; const t = this.t.get(d.id); if (!t) this.t.set(d.id, { def: d, fields: [head(d), ...d.fields], rows: signal(list(d.rows).map((r, i) => this.#row({ def: d, fields: [{ id: 'title', main: true }, ...d.fields] }, r, i))), cache: null }); else if (t.def !== d) { t.def = d; t.fields = [head(d), ...d.fields]; t.cache = null; } } }
   #row(t, r, i) {
     const now = nowISO(), props = {}; for (const f of t.fields) { if (f.main) continue; const raw = r[f.id] ?? r[f.name]; if (raw === undefined || raw === null) { if (f.def !== undefined && f.def !== null) props[f.id] = f.def === 'today' ? today() : f.def; else if (f.type === 'status' && f.options?.[0]) props[f.id] = f.options[0].id; else if (f.type === 'autonumber') props[f.id] = i + 1; continue; } props[f.id] = f.type === 'relation' ? list(raw) : safe(() => toField({ name: '', idOf: () => null }, f, raw), null); }
     return { id: r.id || `mem_${t.def.id}_${shortId(5)}`, kind: 'record', title: String(r.title ?? r.name ?? r[t.fields[0]?.name] ?? ''), props, order: (i + 1) * 1024, createdAt: r.createdAt || now, updatedAt: now, links: [], tags: [] };
@@ -44,11 +46,12 @@ function build(db, id, t, rows) {
   s.idOf = (name, f) => { const n = String(name).trim().toLowerCase(), hit = (o) => o.id === name || titleOf(o).toLowerCase() === n; return (f?.type === 'person' ? store.all('person').find(hit) : s.related(f)?.items.find(hit))?.id || null; };
   const state = t.fields.find((f) => f.type === 'status' && f.options?.some((o) => o.done)); s.stateField = state || null; s.done = (item) => !!state && !!item && isDone(state, s.get(item, state.id));
   s.open = (item) => import('../views/form.mjs').then((m) => m.openRecord(s, item)); s.menu = (item) => [{ label: '刪除', icon: 'trash-2', danger: true, run: () => now().remove(item.id) }];
-  const unique = (fid, rid, v) => { const f = byId.get(fid); if (!f?.unique || isEmpty(v)) return; const text = toText(f, v, s).toLowerCase(), hit = cur().find((o) => o.id !== rid && toText(f, normalize(f, o.props?.[fid]), s).toLowerCase() === text); if (hit) throw new Error(`「${f.name}」不能重複，「${hit.title}」已經是 ${toText(f, v, s)} 了。`); };
-  const put = (o, patch) => { const props = { ...o.props }, next = { ...o, updatedAt: nowISO() }; for (const [fid, v] of Object.entries(patch)) { const f = byId.get(fid); if (!f || isReadonly(f)) continue; if (f.main) { next.title = String(v ?? ''); continue; } const x = f.type === 'relation' && f.relation?.many === false ? list(v).slice(-1) : normalize(f, v); unique(fid, o.id, x); if (isEmpty(x)) delete props[fid]; else props[fid] = x; } return { ...next, props }; };
-  const change = (map) => { const before = [], after = []; const next = cur().map((o) => { if (!map.has(o.id)) return o; const n = put(o, map.get(o.id)); before.push(o); after.push(n); return n; }); db.write(id, next); after.forEach((item, i) => db.onChange?.({ table: id, on: 'updated', item, before: before[i] })); };
+  // 同一批裡彼此重複也要抓到，所以邊寫邊放進 fresh
+  let fresh = []; const check = (o, values, whole) => { const bad = problemsOf({ fields: t.fields, items: [...cur().filter((x) => !fresh.some((y) => y.id === x.id)), ...fresh], get: s.get }, values, { id: o.id, whole })[0]; if (bad) throw new Error(bad.text); };
+  const put = (o, patch, whole) => { const props = { ...o.props }, next = { ...o, updatedAt: nowISO() }, given = {}; for (const [fid, v] of Object.entries(patch)) { const f = byId.get(fid); if (!f || isReadonly(f)) continue; if (f.main) { next.title = given.title = String(v ?? ''); continue; } const x = f.type === 'relation' && f.relation?.many === false ? list(v).slice(-1) : normalize(f, v); if (!isEmpty(x) || !isEmpty(props[fid])) given[fid] = x; if (isEmpty(x)) delete props[fid]; else props[fid] = x; } check(o, whole ? { title: next.title, ...props } : given, whole); const done = { ...next, props }; fresh.push(done); return done; };
+  const change = (map) => { fresh = []; const before = [], after = []; const next = cur().map((o) => { if (!map.has(o.id)) return o; const n = put(o, map.get(o.id)); before.push(o); after.push(n); return n; }); db.write(id, next); after.forEach((item, i) => db.onChange?.({ table: id, on: 'updated', item, before: before[i] })); };
   s.set = (ids, fid, value) => change(new Map(list(ids).map((x) => [x, { [fid]: value }]))); s.setMany = (l) => { const m = new Map(); for (const { id: rid, field, value } of l) m.set(rid, { ...m.get(rid), [field]: value }); change(m); };
-  s.create = (values) => s.createMany([values || {}])[0]; s.createMany = (l) => { const made = l.map((v, i) => { const auto = {}; for (const f of t.fields) if (f.type === 'autonumber') auto[f.id] = cur().reduce((n, r) => Math.max(n, +r.props?.[f.id] || 0), 0) + 1 + i; const o = db_row(db, t, i, auto); return put(o, v); }); db.write(id, [...cur(), ...made]); made.forEach((item) => db.onChange?.({ table: id, on: 'created', item })); return made; };
+  s.create = (values, o) => s.createMany([values || {}], o)[0]; s.createMany = (l, { strict } = {}) => { fresh = []; const made = l.map((v, i) => { const auto = {}; for (const f of t.fields) if (f.type === 'autonumber') auto[f.id] = cur().reduce((n, r) => Math.max(n, +r.props?.[f.id] || 0), 0) + 1 + i; const o = db_row(db, t, i, auto); return put(o, v, strict); }); db.write(id, [...cur(), ...made]); made.forEach((item) => db.onChange?.({ table: id, on: 'created', item })); return made; };
   s.remove = (ids) => { const gone = new Set(list(ids)), hit = cur().filter((o) => gone.has(o.id)); db.write(id, cur().filter((o) => !gone.has(o.id))); hit.forEach((item) => db.onChange?.({ table: id, on: 'deleted', item })); };
   s.duplicate = (ids) => s.createMany(cur().filter((o) => list(ids).includes(o.id)).map((o) => ({ title: o.title + '（副本）', ...o.props }))); s.move = (ids, { before, after, values } = {}) => { ids = list(ids); if (values) change(new Map(ids.map((x) => [x, values]))); const all = cur(), picked = all.filter((o) => ids.includes(o.id)), rest = all.filter((o) => !ids.includes(o.id)), at = before ? rest.findIndex((o) => o.id === before) : after ? rest.findIndex((o) => o.id === after) + 1 : rest.length; db.write(id, [...rest.slice(0, at), ...picked, ...rest.slice(at)]); };
   return s;

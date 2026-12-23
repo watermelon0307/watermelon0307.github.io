@@ -6,7 +6,7 @@
 .fr-in .cz-area:focus { outline: 0; box-shadow: none; } .fr-in .cz-area::placeholder, .fr-ta::placeholder { color: var(--ink-3); opacity: .7; }
 .fr-make:focus-within { border-color: var(--accent-line); }
 .fr-in footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.fr-live { border-left: 1px solid var(--line-2); display: grid; min-height: 300px; background: var(--canvas, var(--surface-2)); } .fr-live .cn-th { aspect-ratio: auto; height: 100%; border-radius: 0; } .fr-live.is-hint .cn-th > svg { opacity: .3; }
+.fr-live { border-left: 1px solid var(--line-2); display: grid; min-height: 300px; background: var(--canvas, var(--surface-2)); } .fr-live .cnv-th { aspect-ratio: auto; height: 100%; border-radius: 0; } .fr-live.is-hint .cnv-th > svg { opacity: .3; }
 .fr-keys { display: flex; gap: 6px; padding-top: 8px; }
 .fr-keys button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--r-full); border: 1px solid var(--line); color: var(--ink-2); font-size: .8125rem; white-space: nowrap; } .fr-keys b { font: 500 .9375rem var(--f-num); color: var(--ink); }
 @media (hover: hover) { .fr-keys button:hover { background: var(--fill); } }

@@ -28,5 +28,5 @@ export default function Home() {
         <footer>${aiReady() && text.trim().length > 8 && html`<${Btn} icon="sparkle" busy=${busy} onClick=${tidy}>請芝芝整理成流程</${Btn}>`}<${Btn} kind="primary" iconEnd="arrow-right" disabled=${!made} onClick=${open}>打開來編輯</${Btn}></footer></div>
       <div class=${made ? 'fr-live' : 'fr-live is-hint'} aria-live="off"><${Thumb} doc=${made?.doc || example} px=${520} ratio=${1.35} whole label=${made ? '現在的樣子' : '範例'} /></div></div>
     <div class="fr-eg"><span>照著改</span>${SAMPLES.map(([name, body]) => html`<${Chip} key=${name} onClick=${() => { if (text.trim() && !SAMPLES.some((s) => s[1] === text)) { const was = text; toast('換成範例了', { action: { label: '換回來', run: () => write(was) } }); } write(body); }}>${name}</${Chip}>`)}</div>
-    ${charts.length > 0 && html`<${Section} title="最近的圖"><div class="cn-list">${charts.slice(0, n).map((o) => html`<${Item} key=${o.id} o=${o} />`)}</div><i ref=${end} /></${Section}>`}</${Page}>`;
+    ${charts.length > 0 && html`<${Section} title="最近的圖"><div class="cnv-list">${charts.slice(0, n).map((o) => html`<${Item} key=${o.id} o=${o} />`)}</div><i ref=${end} /></${Section}>`}</${Page}>`;
 }

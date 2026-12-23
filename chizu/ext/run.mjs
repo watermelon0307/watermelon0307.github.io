@@ -53,7 +53,7 @@ setInterval(() => { for (const [id, s] of open) s.ready.then((x) => { if (x.down
 // ---------- 還沒安裝的 ----------
 /** 預覽或開發中的外掛：讀範例資料，不碰真的內容。回傳 { run, close } */
 export function draft({ manifest, code, config, say, log, net = false, onLog, own = {}, data }) {
-  let s = null, box = own; const start = Object.fromEntries((manifest.config || []).map((c) => [c.id, c.type === 'secret' ? false : config?.[c.id] ?? c.default ?? null]));
-  const run = async () => { if (s && !s.down) return s; const ext = { id: manifest.id, name: manifest.name, manifest, grants: () => ({}), config: () => start, own: { read: () => box, write: (d) => { box = d; } }, preview: { data: data || (await import('./sample.mjs')).sampleData(), say, log, net } }; s = openSession({ name: `「${manifest.name}」`, code, config: start, app: { version: API, preview: true }, api: makeApi(ext), onLog }); return s; };
+  let s = null, box = own, last = null; const tell = (e) => { if (e === last || e.kind === 'closed') return; last = e; onLog?.({ level: 'error', text: e.message, line: e.line }); }, start = Object.fromEntries((manifest.config || []).map((c) => [c.id, c.type === 'secret' ? false : config?.[c.id] ?? c.default ?? null]));
+  const run = async () => { if (s && !s.down) return s; const ext = { id: manifest.id, name: manifest.name, manifest, grants: () => ({}), config: () => start, own: { read: () => box, write: (d) => { box = d; } }, preview: { data: data || (await import('./sample.mjs')).sampleData(), say, log, net } }; s = openSession({ name: `「${manifest.name}」`, code, config: start, app: { version: API, preview: true }, api: makeApi(ext), onLog, onDown: tell }); for (const k of ['open', 'call']) { const real = s[k]; s[k] = (...a) => real(...a).catch((e) => { tell(e); throw e; }); } return s; };
   return { run, close: () => s?.close() };
 }

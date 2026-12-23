@@ -34,7 +34,7 @@
 .jn-more .jn-li{opacity:.75}
 .jn-mk{position:absolute;left:1px;top:calc((var(--l) * var(--k,1) - 15) * .5px + .5px);width:15px;height:15px}
 .jn-mk>svg{display:block;max-width:none}
-.jn-num{position:absolute;left:0;width:15px;text-align:right;font-weight:inherit;opacity:.6}
+.jn-num{position:absolute;left:-5px;width:20px;white-space:nowrap;text-align:right;font-weight:inherit;opacity:.6}
 .jn-chk,.jn-cell{position:absolute;margin:0;padding:0;border:0;background:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .jn-chk{left:-10px;top:0;width:34px;height:100%;cursor:pointer}
 .jn-cell{pointer-events:auto;cursor:pointer;border-radius:4px}

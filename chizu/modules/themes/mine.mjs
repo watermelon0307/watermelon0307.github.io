@@ -22,13 +22,13 @@ function Start({ onPick, busy, setBusy, now }) {
   useEffect(() => () => { stop.current?.abort(); }, []);
   const words = async (v = text) => { const s = v.trim(); if (!s || busy) return; stop.current = new AbortController(); setBusy('words'); try { const { theme, by } = await themeFromWords(s, { signal: stop.current.signal }); if (!theme) toast('這句話裡找不到顏色。換個說法，或直接選一個顏色。'); else { onPick(theme); if (by === 'rules' && smart) toast('模型的回覆讀不懂，先用詞找的顏色'); } } catch (e) { if (e.name !== 'AbortError') toast(e.message, { tone: 'bad' }); } setBusy(null); };
   const shoot = async () => { const [f] = await pickFiles({ accept: 'image/*' }); if (!f) return; setBusy('photo'); try { const list = await colorsOf(f); setPhoto(list); const c = leadOf(list); onPick(mend({ id: 'draft', name: nameOf(c) + '色', desc: '從照片取的顏色', k: themeFrom(c) })); } catch { toast('這張照片打不開，換一張試試', { tone: 'bad' }); } setBusy(null); };
-  return html`<section class="tm-start"><h3>從哪裡開始</h3>
-    <div class="tm-dots" role="group" aria-label="從一個顏色開始">${QUICK.map((c) => html`<button type="button" key=${c} style=${{ background: c }} aria-label=${nameOf(c)} title=${nameOf(c)} onClick=${() => onPick(mend({ id: 'draft', name: nameOf(c) + '色', desc: '', k: themeFrom(c) }))} />`)}<label class="tm-any" title="任何顏色"><${Icon} n="plus" /><input type="color" aria-label="任何顏色" onChange=${(e) => { const c = toHex(e.target.value); onPick(mend({ id: 'draft', name: nameOf(c) + '色', desc: '', k: themeFrom(c) })); }} /></label></div>
-    <div class="tm-from"><${Btn} icon="image" busy=${busy === 'photo'} onClick=${shoot}>從照片取色</${Btn}><${Btn} icon="copy" onClick=${now}>從現在這套改</${Btn}></div>
-    ${photo && html`<div class="tm-dots" role="group" aria-label="照片裡的顏色">${photo.map((c) => html`<button type="button" key=${c.hex} style=${{ background: c.hex }} aria-label=${nameOf(c.hex)} title=${nameOf(c.hex)} onClick=${() => onPick(mend({ id: 'draft', name: nameOf(c.hex) + '色', desc: '從照片取的顏色', k: themeFrom(c.hex) }))} />`)}<small>照片裡的顏色</small></div>`}
+  return html`<section class="thm-start"><h3>從哪裡開始</h3>
+    <div class="thm-dots" role="group" aria-label="從一個顏色開始">${QUICK.map((c) => html`<button type="button" key=${c} style=${{ background: c }} aria-label=${nameOf(c)} title=${nameOf(c)} onClick=${() => onPick(mend({ id: 'draft', name: nameOf(c) + '色', desc: '', k: themeFrom(c) }))} />`)}<label class="thm-any" title="任何顏色"><${Icon} n="plus" /><input type="color" aria-label="任何顏色" onChange=${(e) => { const c = toHex(e.target.value); onPick(mend({ id: 'draft', name: nameOf(c) + '色', desc: '', k: themeFrom(c) })); }} /></label></div>
+    <div class="thm-from"><${Btn} icon="image" busy=${busy === 'photo'} onClick=${shoot}>從照片取色</${Btn}><${Btn} icon="copy" onClick=${now}>從現在這套改</${Btn}></div>
+    ${photo && html`<div class="thm-dots" role="group" aria-label="照片裡的顏色">${photo.map((c) => html`<button type="button" key=${c.hex} style=${{ background: c.hex }} aria-label=${nameOf(c.hex)} title=${nameOf(c.hex)} onClick=${() => onPick(mend({ id: 'draft', name: nameOf(c.hex) + '色', desc: '從照片取的顏色', k: themeFrom(c.hex) }))} />`)}<small>照片裡的顏色</small></div>`}
     <${Input} icon="sparkles" value=${text} onInput=${set} onEnter=${() => words()} placeholder="說一種感覺，例如：雨天的咖啡店" aria-label="用一句話描述想要的感覺" maxlength="60" end=${busy === 'words' ? html`<${IconBtn} n="square" size="s" label="停止" onClick=${() => { stop.current?.abort(); setBusy(null); }} />` : html`<${IconBtn} n="arrow-right" size="s" label="請芝芝配色" disabled=${!text.trim()} onClick=${() => words()} />`} />
-    <div class="tm-ideas">${IDEAS.map((s) => html`<button type="button" key=${s} disabled=${!!busy} onClick=${() => { set(s); words(s); }}>${s}</button>`)}</div>
-    <small class="tm-by">${busy === 'words' ? html`<${Spinner} size=${14} /> 正在配色` : smart ? '由芝芝配色，之後每個顏色都還能改。' : '還沒有接上模型，會從句子裡的詞找顏色。'}</small></section>`;
+    <div class="thm-ideas">${IDEAS.map((s) => html`<button type="button" key=${s} disabled=${!!busy} onClick=${() => { set(s); words(s); }}>${s}</button>`)}</div>
+    <small class="thm-by">${busy === 'words' ? html`<${Spinner} size=${14} /> 正在配色` : smart ? '由芝芝配色，之後每個顏色都還能改。' : '還沒有接上模型，會從句子裡的詞找顏色。'}</small></section>`;
 }
 
 function Maker({ from, draft, close, bind }) {
@@ -39,12 +39,12 @@ function Maker({ from, draft, close, bind }) {
   bind.draft = t; bind.dirty = !!t && JSON.stringify(t) !== JSON.stringify(first.current);
   const save = () => { const s = saveTheme({ id: t.id, name: (t.name || '').trim() || '我的主題', desc: t.desc || '', k: t.k, vars: t.vars }); bind.saved = true; tryTheme(null); close(s.id); toast(`「${s.name}」已儲存並換上`, { icon: 'check-circle' }); };
   const color = (p, v) => { const c = toHex(v); if (c) setT({ ...t, k: { ...t.k, [p]: c } }); };
-  return html`<div class="tm-make">
+  return html`<div class="thm-make">
     ${(!t || !from) && html`<${Start} onPick=${put} busy=${busy} setBusy=${setBusy} now=${() => put({ name: themeOf(themeNow.peek()).name + '（我的）', desc: '', k: sixOf(themeNow.peek()) })} />`}
     ${t && html`<hr /><${Field} label="名稱"><${Input} value=${t.name} maxlength="12" onInput=${(name) => { touch(true); setT({ ...t, name }); }} aria-label="主題名稱" /></${Field}>
-      <${Field} label="六個顏色"><div class="tm-six">${PARTS.map(([p, name, use]) => html`<label key=${p}><span class="tm-sw" style=${{ background: t.k[p] }}><input type="color" value=${t.k[p]} aria-label=${name} onInput=${(e) => color(p, e.target.value)} /></span><span><b>${name}</b><small>${use}</small></span><code>${t.k[p]}</code></label>`)}</div></${Field}>
+      <${Field} label="六個顏色"><div class="thm-six">${PARTS.map(([p, name, use]) => html`<label key=${p}><span class="thm-sw" style=${{ background: t.k[p] }}><input type="color" value=${t.k[p]} aria-label=${name} onInput=${(e) => color(p, e.target.value)} /></span><span><b>${name}</b><small>${use}</small></span><code>${t.k[p]}</code></label>`)}</div></${Field}>
       <${Field} label="看看樣子"><${Seg} block label="預覽白天或夜晚" value=${mode} onChange=${setMode} options=${[{ v: 'light', label: '白天', icon: 'sun' }, { v: 'dark', label: '夜晚', icon: 'moon' }]} /></${Field}>
-      ${bad.length ? html`<${Note} tone="warn" action=${html`<${Btn} size="s" onClick=${() => setT(mend(t))}>幫我調整</${Btn}>`}>${bad.length > 3 ? `有 ${bad.length} 個地方不夠清楚` : bad.map((x) => `${x.mode === 'dark' ? '夜晚' : '白天'}的${x.name}`).join('、') + '不夠清楚'}</${Note}>` : html`<p class="tm-ok"><${Icon} n="check" />白天和夜晚的字都看得清楚</p>`}`}
+      ${bad.length ? html`<${Note} tone="warn" action=${html`<${Btn} size="s" onClick=${() => setT(mend(t))}>幫我調整</${Btn}>`}>${bad.length > 3 ? `有 ${bad.length} 個地方不夠清楚` : bad.map((x) => `${x.mode === 'dark' ? '夜晚' : '白天'}的${x.name}`).join('、') + '不夠清楚'}</${Note}>` : html`<p class="thm-ok"><${Icon} n="check" />白天和夜晚的字都看得清楚</p>`}`}
     <footer><${Btn} kind="plain" onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" disabled=${!t || !!busy} onClick=${save}>儲存並套用</${Btn}></footer></div>`;
 }
 // 沒儲存就關掉也不會白做：提示上可以接著編輯

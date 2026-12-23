@@ -64,9 +64,15 @@ export function sayCond(c) {
   if (!c) return '（還沒設條件）'; if (typeof c === 'string') return short(c.replace(/^\{\{\s*|\s*\}\}$/g, ''), 30); if (typeof c === 'boolean') return c ? '一定' : '永遠不會';
   const rules = Array.isArray(c) ? c : c.rules || []; return rules.map((r) => (r.rules ? `（${sayCond(r)}）` : `${short(String(r.left ?? '').replace(/\{\{\s*|\s*\}\}/g, ''))} ${OPS[r.op] || r.op}${['empty', 'filled'].includes(r.op) ? '' : ' ' + (short(r.right) || '空的')}`)).join(c.op === 'or' ? ' 或 ' : ' 而且 ') || '（還沒設條件）';
 }
+/** 式子換成看得懂的名字：{{vars.n}} → 幾本　{{books.rows}} → 書　item.state → 狀態。算式太複雜的照原樣 */
+function plainly(text, spec) {
+  const vars = spec?.vars || [], tables = spec?.tables || [], field = (id) => tables.flatMap((t) => t.fields || []).find((f) => f.id === id)?.name || (id === 'title' ? '名稱' : id);
+  const say = (root, key) => (root === 'vars' ? vars.find((v) => v.id === key)?.name || key : ['item', 'record', 'row', 'form'].includes(root) ? (key ? field(key) : '這一筆') : null), whole = (e) => { const m = e.trim().match(/^([\w-]+)(?:\.([\w-]+))?$/); if (!m) return null; const t = tables.find((x) => x.id === m[1]); return t ? (m[2] === 'count' ? `${t.name}的筆數` : t.name) : say(m[1], m[2]); };
+  return text.replace(/\{\{([^{}]+)\}\}/g, (m, e) => whole(e.split('|')[0]) ?? m).replace(/\b(vars|item|record|form)\.([\w-]+)/g, (m, root, key) => say(root, key) ?? m);
+}
 /** 一步變成一句話：describeStep(步驟, 規格) */
 export function describeStep(step, spec) {
   const name = (l, id, key = 'name') => `「${short((l || []).find((x) => x.id === id)?.[key] || id) || '還沒選'}」`, tables = spec?.tables || [];
   const names = { table: (id) => name(tables, id), field: (t, id) => tables.find((x) => x.id === t)?.fields?.find((f) => f.id === id)?.name || (id === 'title' ? tables.find((x) => x.id === t)?.titleName || '名稱' : id), page: (id) => name(spec?.pages, id, 'title'), dialog: (id) => name(spec?.dialogs, id, 'title'), action: (id) => name(spec?.actions, id) };
-  const d = all.get(step?.do); if (!d) return `不認得的步驟「${step?.do ?? ''}」`; return (step.do !== 'if' && step.if ? `如果 ${sayCond(step.if)}，` : '') + d.say(step, names);
+  const d = all.get(step?.do); if (!d) return `不認得的步驟「${step?.do ?? ''}」`; const s = step.var ? { ...step, var: spec?.vars?.find((v) => v.id === step.var)?.name || step.var } : step; return plainly((step.do !== 'if' && step.if ? `如果 ${sayCond(step.if)}，` : '') + d.say(s, names), spec);
 }

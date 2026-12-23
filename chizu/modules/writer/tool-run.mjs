@@ -4,10 +4,10 @@ import { download } from '../../core/ui.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
 import { chineseNumber } from '../../nl/number.mjs';
 import { newBlock } from '../../fmt/blocks.mjs';
-import { books, partsOf, chaptersOf, lastPart, partName, bookName, createBook, addPart, savePart, keep, urlOf, wroteOn, lastDays, wordsOf, statusOf, unitOf, peopleOf, placesOf } from './data.mjs';
+import { books, partsOf, chaptersOf, lastPart, partName, bookName, createBook, addPart, savePart, saveShots, keep, urlOf, wroteOn, lastDays, wordsOf, statusOf, unitOf, peopleOf, placesOf } from './data.mjs';
 import { textOf, fmtCount } from './count.mjs';
 import { flat } from './tree.mjs';
-import { isLine } from './script/format.mjs';
+import { isLine, newShot, sayTime } from './script/format.mjs';
 import { shortId } from '../../core/id.mjs';
 
 const bare = (x) => String(x || '').replace(/[《》「」『』\s]/g, '');
@@ -19,6 +19,9 @@ function findPart(book, key) {
   if (!key) return lastPart(book, partsOf(book.id)); const rows = chaptersOf(book.id), num = /第?\s*([0-9零〇一二兩三四五六七八九十百]+)\s*[章集幕回]?$/.exec(String(key).trim()), byNo = num && rows.find((r) => r.no === (/^\d+$/.test(num[1]) ? +num[1] : chineseNumber(num[1]))), p = best(rows.map((r) => r.part), key, (x) => partName(book, x)) || byNo?.part;
   if (!p) throw new Error(`「${bookName(book)}」裡找不到「${key}」。`); return p;
 }
+const isShort = (book) => book.form === 'script' && book.style === 'short', bodyText = (part) => textOf(part.blocks) || (part.shots || []).map((s) => s.say).filter(Boolean).join('\n');
+// 短影片寫在一格一格的鏡頭裡，不是段落
+const toShots = (text) => String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).map((say) => newShot({ say, sec: Math.max(1, Math.ceil(sayTime({ say }))) }));
 async function toParts(book, text) {
   const rows = String(text || '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/^[\s\u3000]+|\s+$/g, '')).filter(Boolean); if (!rows.length) return [];
   if (book.form === 'script' && book.style !== 'short') { const { fromFountain } = await import('./script/fountain.mjs'), r = fromFountain(rows.join('\n\n')).parts.flatMap((p) => p.blocks); if (r.length) return r; }
@@ -29,12 +32,12 @@ const drafts = new Map(), tail = (book, part) => part.blocks.slice(-1)[0] && !te
 async function draftFor(a, book, part) {
   if (a.text?.trim()) return a.text; const key = part.id + part.version + (a.hint || ''); if (drafts.has(key)) return drafts.get(key); if (!canShareWithAI(book) || !canShareWithAI(part)) throw new Error('這個作品設定成不給芝芝看。');
   const [{ complete, aiReady }, { wrapData }, { backdrop }] = await Promise.all([import('../../ai/agent.mjs'), import('../../ai/context.mjs'), import('./zhi.mjs')]); if (!aiReady()) return null;
-  const out = await complete({ use: 'write', system: '你是小說家與編劇的編輯助手。照作者原本的語氣、人稱與時態往下寫，不加沒有提過的重大設定，用台灣繁體中文。只輸出成品，一行一段。', prompt: `${wrapData('背景', backdrop(book, part) || '（沒有）')}\n\n${wrapData('前面的內文', textOf(part.blocks).slice(-2200) || '（還沒開始）')}\n\n接著往下寫兩到四段。${a.hint ? `方向：${a.hint}` : ''}` }); drafts.set(key, out?.trim() || ''); return drafts.get(key);
+  const out = await complete({ use: 'write', system: '你是小說家與編劇的編輯助手。照作者原本的語氣、人稱與時態往下寫，不加沒有提過的重大設定，用台灣繁體中文。只輸出成品，一行一段。', prompt: `${wrapData('背景', backdrop(book, part) || '（沒有）')}\n\n${wrapData('前面的內文', bodyText(part).slice(-2200) || '（還沒開始）')}\n\n接著往下寫兩到四段。${a.hint ? `方向：${a.hint}` : ''}` }); drafts.set(key, out?.trim() || ''); return drafts.get(key);
 }
 async function tidyOf(a) { const book = need(a.book), { tidyChanges } = await import('./tidy-view.mjs'), { defaultRules } = await import('./tidy.mjs'), parts = a.all || (!a.part && a.book) ? partsOf(book.id) : [findPart(book, a.part)]; return { book, changes: tidyChanges(parts, defaultRules()) }; }
 
 export const preview = {
-  async go(a) { const book = need(a.book), part = findPart(book, a.part), text = await draftFor(a, book, part); if (text === null) return '還沒有可以用的模型，只會打開上次寫到的地方。'; const last = textOf(part.blocks).trim().split('\n').pop()?.slice(-40) || '（開頭）'; return [{ title: partName(book, part), field: '最後面', before: last, after: `${last}\n${text}` }]; },
+  async go(a) { const book = need(a.book), part = findPart(book, a.part), text = await draftFor(a, book, part); if (text === null) return '還沒有可以用的模型，只會打開上次寫到的地方。'; const last = bodyText(part).trim().split('\n').pop()?.slice(-40) || '（開頭）'; return [{ title: partName(book, part), field: '最後面', before: last, after: `${last}\n${text}` }]; },
   async tidy(a) { const { book, changes } = await tidyOf(a), rows = changes.flatMap(({ part, blocks }) => blocks.filter((x) => { const o = part.blocks.find((y) => y.id === x.id); return o && o !== x; }).map((x) => ({ title: partName(book, part), before: part.blocks.find((y) => y.id === x.id).content, after: x.content }))); return rows.length ? { text: `${rows.length} 段會整理`, changes: rows.slice(0, 20) } : '沒有要整理的地方'; }
 };
 export const run = {
@@ -45,11 +48,12 @@ export const run = {
     const r = createBook({ title: title.trim(), form, style, line, vertical: !!vertical && form === 'novel', parts, people: people.filter((p) => p?.name).map((p) => ({ id: shortId(8), name: p.name, aliases: [], role: p.role || '', age: p.age ?? '', note: p.note || '' })) }); return { message: `開好「${title || '未命名的作品'}」${rows.length ? `，${rows.length} ${form === 'article' ? '個標題' : '章'}` : ''}`, ids: [r.id], open: urlOf(r.id, r.first) };
   },
   async add({ book: b, type = 'chapter', title = '', line = '', text, after }) {
-    const book = need(b); if (book.form === 'article' && type !== 'chapter') throw new Error('文章沒有卷和場景。'); const prev = after ? findPart(book, after) : type === 'scene' ? findPart(book) : null, blocks = await toParts(book, text), x = addPart(book, type, { after: prev?.id, title, line, status: blocks.length ? 'draft' : 'idea', ...(blocks.length && { blocks }) }); if (!x) throw new Error('場景要放在某一章底下，先加一章。');
+    const book = need(b); if (book.form === 'article' && type !== 'chapter') throw new Error('文章沒有卷和場景。'); const prev = after ? findPart(book, after) : type === 'scene' ? findPart(book) : null, shots = isShort(book) ? toShots(text) : [], blocks = isShort(book) ? [] : await toParts(book, text), x = addPart(book, type, { after: prev?.id, title, line, status: blocks.length || shots.length ? 'draft' : 'idea', ...(blocks.length && { blocks }), ...(shots.length && { shots }) }); if (!x) throw new Error('場景要放在某一章底下，先加一章。');
     return { message: `在「${bookName(book)}」加了「${partName(book, x)}」`, ids: [x.id], open: urlOf(book.id, type === 'volume' ? null : x.id), data: { id: x.id } };
   },
   async go(a) {
-    const book = need(a.book), part = findPart(book, a.part), text = await draftFor(a, book, part), open = urlOf(book.id, part.id); if (text === null) return { message: '還沒有可以用的模型，先打開上次寫到的地方。', open }; const add = await toParts(book, text); if (!add.length) throw new Error('沒有寫出內容，再試一次。');
+    const book = need(a.book), part = findPart(book, a.part), text = await draftFor(a, book, part), open = urlOf(book.id, part.id); if (text === null) return { message: '還沒有可以用的模型，先打開上次寫到的地方。', open }; if (isShort(book)) { const add = toShots(text); if (!add.length) throw new Error('沒有寫出內容，再試一次。'); await keep(part, '芝芝修改前'); saveShots(part.id, [...(store.peek(part.id).shots || []), ...add], '續寫'); return { message: `接了 ${add.length} 個鏡頭在「${partName(book, part)}」後面`, ids: [part.id], open }; }
+    const add = await toParts(book, text); if (!add.length) throw new Error('沒有寫出內容，再試一次。');
     await keep(part, '芝芝修改前'); const now = store.peek(part.id), fixed = book.form === 'script' && book.style !== 'short' ? add.map((x) => (isLine(x.type) ? x : { ...x, type: 's-action' })) : add; savePart(part.id, [...(tail(book, now) ? now.blocks.slice(0, -1) : now.blocks), ...fixed], { label: '續寫' }); return { message: `接了 ${add.length} 段在「${partName(book, part)}」後面`, ids: [part.id], open };
   },
   async check({ book: b }) {

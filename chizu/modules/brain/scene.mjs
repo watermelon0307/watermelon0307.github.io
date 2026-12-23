@@ -11,7 +11,7 @@ export function topicTies(t, edges) {
 }
 /** 只有主題的總覽。opened 是已經展開的主題 */
 export function overview(t, g, { opened = [], name, byKind = false }) {
-  const shown = t.topics.slice(0, MOST_TOPICS), ok = new Set(shown.map((x) => x.id)), byId = new Map(g.nodes.map((n) => [n.id, n])), nodes = shown.map((x) => ({ id: x.id, title: name(x), kind: 'topic', weight: 3 + x.ids.length, color: toneOf(t, x.id), group: x.id, count: x.ids.length })), edges = [], ties = topicTies(t, g.edges).filter((e) => ok.has(e.a) && ok.has(e.b)), many = new Map();
+  const shown = t.topics.slice(0, MOST_TOPICS), ok = new Set(shown.map((x) => x.id)), byId = new Map(g.nodes.map((n) => [n.id, n])), nodes = shown.map((x) => ({ id: x.id, title: name(x), kind: 'topic', weight: 3 + x.ids.length, color: toneOf(t, x.id), group: x.id, count: x.ids.length, solid: true })), edges = [], ties = topicTies(t, g.edges).filter((e) => ok.has(e.a) && ok.has(e.b)), many = new Map();
   for (const e of ties) { if ((many.get(e.a) || 0) > 2 && (many.get(e.b) || 0) > 2) continue; many.set(e.a, (many.get(e.a) || 0) + 1); many.set(e.b, (many.get(e.b) || 0) + 1); edges.push({ from: e.a, to: e.b, weight: Math.min(3, 0.6 + e.s / 3), rel: e.links ? `${e.links} 條連結` : '內容相近' }); }
   const had = new Set();
   for (const x of shown) if (opened.includes(x.id)) for (const id of x.ids.slice(0, MOST_INSIDE)) { const n = byId.get(id); if (!n) continue; had.add(id); nodes.push({ ...n, weight: 1, group: x.id, color: byKind ? undefined : toneOf(t, x.id) }); edges.push({ from: x.id, to: id, weight: 0.3 }); }

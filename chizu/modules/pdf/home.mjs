@@ -27,7 +27,7 @@ export default function Home() {
   const tools = html`<div class="pf-dos">${TOOLS.map(([t, i, f]) => html`<button type="button" key=${f} onClick=${() => run(f)}><${Icon} n=${i} /><span>${t}</span></button>`)}</div>`, open = html`<${Btn} kind="primary" icon="folder-open" onClick=${pickPdfs}>打開 PDF</${Btn}>`;
   if (!all.length) return html`<${Page} title="PDF"><div ref=${box} class="pf-home"><${Empty} icon="file-pdf" title="看 PDF、畫重點、改檔案" text="檔案只存在你的裝置上，也可以直接拖進來。" action=${open} /><${Section} title="不用打開就能做">${tools}</${Section}></div></${Page}>`;
   return html`<${Page} title="PDF" actions=${open}><div ref=${box} class="pf-home">
-    ${last && html`<a class="pf-now" href=${'#/pdf/' + last.id}><${Paper} b=${last} class="is-l" /><span><b>${titleOf(last)}</b><small>${pageOf(last)}・${fmtAgo(last.readAt)}</small><${Progress} value=${percent(last)} label=${`看到 ${percent(last)}%`} /><em>接著看<${Icon} n="arrow-right" /></em></span></a>`}
+    ${last && html`<a class="pf-now" href=${'#/pdf/' + last.id}><${Paper} b=${last} class="is-l" /><span><b>${titleOf(last)}</b><small>${pageOf(last)}・${fmtAgo(last.readAt)}</small><${Progress} value=${percent(last)} max=${100} label=${`看到 ${percent(last)}%`} /><em>接著看<${Icon} n="arrow-right" /></em></span></a>`}
     ${tools}
     ${all.length > (last ? 1 : 0) && html`<${Section} title=${last ? '其他 PDF' : '全部'} action=${all.length > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="找 PDF" />`}>${list.length ? html`<div class="pf-rows">${list.slice(0, n).map((b) => html`<${Row} key=${b.id} b=${b} />`)}</div>${more}` : html`<${Empty} small icon="search" title=${`沒有「${q}」`} />`}</${Section}>`}</div></${Page}>`;
 }

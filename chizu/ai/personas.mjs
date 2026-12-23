@@ -1,8 +1,8 @@
 // 芝芝的八位助手，加上使用者自己做的。每位有自己的個性、提示詞、可用的工具、知識範圍與技能。
 // 都存成 kind:'persona' 物件；內建的也能改：改過的欄位另存一筆 base:'<內建 id>' 蓋在上面，刪掉那一筆就是還原。
 //   { title, icon, color, role 職稱, desc 一句話介紹, nature 個性, voice:{ tone, length, lead }, prompt 提示詞（可以有 {{變數}}）, vars:[{ name, value }],
-//     greeting 開場白, tips:[可以這樣說], tools:{ mode:'all'|'pick'|'none', modules:[], names:[], perms:[] 沒寫就是六類都可以, mcp:[] 能用哪幾台 MCP 服務，沒寫就是都可以 },
-//     scope:{ mode:'all'|'pick', spaces, folders, tags, projects, ids } 只在這些地方找資料, refs:[] 每次都先讀的內容, provider 指定連線, base? }
+//     greeting 開場白, tips:[可以這樣說], tools:{ mode:'all'|'pick'|'none', modules:[], names:[], perms:[] 沒寫就是六類都可以, mcp:[] 能用哪幾台 MCP 服務，沒寫就是都可以, ask:[] 這幾類就算全站設成允許也每次先問 },
+//     scope:{ mode:'all'|'pick', spaces, folders, tags, projects, ids } 只在這些地方找資料, refs:[] 每次都先讀的內容, provider 指定連線, model 同一個連線裡的另一個模型, heat 創意程度, about:false 不帶使用者的自我介紹與記憶, base? }
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { modules, titleOf } from '../core/registry.mjs';

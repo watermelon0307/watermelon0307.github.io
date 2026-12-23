@@ -28,7 +28,7 @@ test('手機的流程室：上面圖下面字，新長出來的不會跑出畫�
 }));
 
 test('芝芝的工具：畫流程圖、放東西、整理先給預覽、每一步都能復原', async () => withBrowser(async ({ open }) => {
-  const page = await open({ size: 'desktop', path: '/chizu/#/canvas' }); await page.waitForSelector('.cn-start');
+  const page = await open({ size: 'desktop', path: '/chizu/#/canvas' }); await page.waitForSelector('.cnv-start');
   const r = await page.evaluate(async () => {
     const { runTool } = await import('/chizu/core/registry.mjs'), { store } = await import('/chizu/core/store.mjs'), { snapshot, versionsOf } = await import('/chizu/core/versions.mjs'), out = {}, doc = (id) => store.peek(id).doc, yes = { source: 'ai', confirm: async (i) => { if (i.tool.name === 'organize_canvas') out.preview ||= i.preview; return true; } };
     const f = await runTool('draw_flowchart', { title: '請假', steps: ['填單', { text: '主管同意嗎', next: [{ label: '同意', to: '登記' }, { label: '不同意', to: '填單' }] }, '登記'] }, yes); out.flow = { mode: store.peek(f.ids[0]).mode, texts: doc(f.ids[0]).nodes.map((n) => n.data.text + '/' + n.data.shape), labels: doc(f.ids[0]).edges.map((e) => e.label), open: f.open.startsWith('#/flowroom/') };
@@ -44,7 +44,7 @@ test('芝芝的工具：畫流程圖、放東西、整理先給預覽、每一�
 }));
 
 test('貼上與拖進來：Mermaid 變成圖、網址變成卡片、白板檔照樣長出來；危險的網址點不開', async () => withBrowser(async ({ open }) => {
-  const page = await open({ size: 'desktop', path: '/chizu/#/canvas' }); await page.waitForSelector('.cn-start'); await page.click('.cn-start:has(.is-blank)'); await page.waitForFunction(() => window.__canvas?.surface);
+  const page = await open({ size: 'desktop', path: '/chizu/#/canvas' }); await page.waitForSelector('.cnv-start'); await page.click('.cnv-start:has(.is-blank)'); await page.waitForFunction(() => window.__canvas?.surface);
   await page.evaluate(async () => { const { dropInto } = await import('/chizu/modules/canvas/import.mjs'), s = window.__canvas, t = (text) => ({ files: [], text }); await dropInto(s, t('graph TD\nA[開始] --> B[結束]'), { x: 0, y: 0 }); await dropInto(s, t('https://example.com/page'), { x: 500, y: 0 }); await dropInto(s, t('兩行\n文字'), { x: 0, y: 400 }); await dropInto(s, { files: [new File([JSON.stringify({ type: 'excalidraw', elements: [{ id: 'r', type: 'rectangle', x: 0, y: 0, width: 90, height: 40 }] })], 'a.excalidraw')], text: '' }, { x: 0, y: 700 }); await dropInto(s, { files: [new File([JSON.stringify({ app: 'chizu.canvas', title: 'x', doc: { nodes: [{ id: 'q', type: 'web', x: 0, y: 0, w: 320, h: 140, data: { url: 'javascript:window.hacked=1', title: '壞' } }], edges: [] } })], 'x.json')], text: '' }, { x: 800, y: 700 }); });
-  assert.deepEqual(await S(page, (s) => s.surface.getDoc().nodes.map((n) => n.type).sort()), ['shape', 'shape', 'shape', 'text', 'web', 'web']); assert.equal(await S(page, (s) => s.surface.getDoc().edges.length), 1); assert.equal(await page.locator('.cn-web a[href^="javascript"]').count(), 0); assert.equal(await page.locator('.cn-web a[href="https://example.com/page"]').count(), 1); assert.deepEqual(real(page), []);
+  assert.deepEqual(await S(page, (s) => s.surface.getDoc().nodes.map((n) => n.type).sort()), ['shape', 'shape', 'shape', 'text', 'web', 'web']); assert.equal(await S(page, (s) => s.surface.getDoc().edges.length), 1); assert.equal(await page.locator('.cnv-web a[href^="javascript"]').count(), 0); assert.equal(await page.locator('.cnv-web a[href="https://example.com/page"]').count(), 1); assert.deepEqual(real(page), []);
 }));

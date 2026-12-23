@@ -1,4 +1,4 @@
-// 匯出、匯入一套桌寵：外觀、個性、自訂動作，圖片角色連圖一起帶走。3D 模型不放進檔案，作者的授權通常不讓人轉傳。
+// 匯出、匯入一套桌寵：外觀、個性、自訂動作，圖片角色連圖一起帶走。Live2D、3D 模型不放進檔案，作者的授權通常不讓人轉傳。
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { blobs } from '../../core/blobs.mjs';

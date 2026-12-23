@@ -21,7 +21,7 @@ async function packFor(b) { if (b.format === 'pdf' || b.refId) { const { loadSou
 /** 在一本書裡找字 → [{ where, text, open }] */
 async function searchOne(b, query, max) {
   if (b.format === 'pdf') { const { findInPdf } = await import('../pdf/find.mjs'), r = await findInPdf(await blobOf(b), query, { max }); return { total: r.total, hits: r.hits.map((h) => ({ where: `第 ${h.page} 頁`, text: h.before + h.hit + h.after, open: `#/pdf/${b.id}?page=${h.page}` })) }; }
-  const pack = await packFor(b), r = searchPack(pack, query, { fold, max }); return { total: r.total, hits: r.hits.map((h) => ({ where: whereOf(pack, h.c), text: h.before + h.hit + h.after, open: `#/reader/${b.id}?c=${h.c}&o=${h.from}` })) };
+  const pack = await packFor(b), r = searchPack(pack, query, { fold, max }); return { total: r.total, hits: r.hits.map((h) => ({ where: whereOf(pack, h.c, h.from), text: h.before + h.hit + h.after, open: `#/reader/${b.id}?c=${h.c}&o=${h.from}` })) };
 }
 const colorOf = (c) => COLORS.find(([id, n]) => id === c || String(c || '').startsWith(n))?.[0] || settings.peek('reader.color', 'cheese');
 

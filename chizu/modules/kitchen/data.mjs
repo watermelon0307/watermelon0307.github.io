@@ -5,7 +5,7 @@ import { addDays, nowISO, today } from '../../core/time.mjs';
 import { defineBook, field, option } from '../home/life/book.mjs';
 import { sum } from '../home/life/kit.mjs';
 import { boughtSupply, supplies, supplyNamed } from '../pets/data.mjs';
-import { AISLES, PLACES, fillIn, foodInfo, keepsFor, parseFoods } from './foods.mjs';
+import { AISLES, PLACES, fillIn, foodInfo, isKnown, keepsFor, parseFoods, readOne } from './foods.mjs';
 import { STAPLES, needFor, sameFood, whatToCook } from './recipe-text.mjs';
 
 const places = PLACES.map((p, i) => option(p.v, p.label, ['sea', 'taro', 'caramel'][i])), aisles = AISLES.map(([id, name], i) => option(id, name, ['matcha', 'strawberry', 'cheese', 'caramel', 'sea', 'cocoa', 'taro', 'caramel', 'gray', 'gray'][i]));
@@ -85,6 +85,14 @@ export const wantsAsText = (list = wantList().open) => byAisle(list).map((g) => 
 export function oftenBought(n = 8) {
   const seen = new Map(), now = wants.all(); for (const b of buys.all()) for (const x of b.items || []) seen.set(x.name, (seen.get(x.name) || 0) + 1);
   return [...seen].filter(([name, k]) => k > 1 && !now.some((w) => w.title === name)).sort((a, b) => b[1] - a[1]).slice(0, n).map((x) => x[0]);
+}
+/** 清單上的東西 → 放進冰箱會是什麼樣子（數量、放哪一格、大概幾天）。fresh：平常會放冰箱的 */
+export const asFood = (w) => { const q = readOne('_ ' + (w.amount || '')); return { w, x: fillIn({ name: w.title, qty: q.qty, unit: q.unit, size: q.size }, today()), fresh: isKnown(w.title) && !['home', 'sauce'].includes(foodInfo(w.title).aisle) }; };
+/** 說的是清單上的哪幾樣；沒說就是打了勾的，都沒打勾就是全部 */
+export function wantsNamed(text) {
+  const { open, done } = wantList(); if (!text) return done.length ? done : open; const all = [...open, ...done], hit = new Set();
+  for (const x of parseFoods(text, today())) { const w = all.find((o) => o.title === x.name) || all.find((o) => o.title.includes(x.name) || sameFood(x.name, o.title)); if (w) hit.add(w); }
+  return [...hit];
 }
 /** 買好了：打勾的收進購買紀錄，選好要放冰箱的一起放進去 */
 export function checkout({ items, put = [], shop = '', total = null }) {

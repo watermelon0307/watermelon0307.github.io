@@ -18,8 +18,11 @@
 .ms-new i { display: grid; place-items: center; width: 52px; height: 52px; margin: 2px; border: 1px dashed var(--line); border-radius: 50%; color: var(--ink-3); }
 .ms-form { display: grid; } .ms-form > .cz-field.is-row { min-height: 48px; margin: 0; } .ms-form > .cz-field.is-row + .cz-field.is-row { border-top: 1px solid var(--line-2); } .ms-form > .cz-field + .cz-field { margin-top: 0; } .ms-form > .cz-field:not(.is-row) { padding: 10px 0; }
 .ms-hint { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-3); } .ms-add { margin-top: 14px; }
-.ms-two { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; } .ms-drop { border-radius: var(--r-l); } .ms-drop.is-filedrop { outline: 2px dashed var(--accent-line); outline-offset: 10px; } .ms-drop > .cz-note { margin-top: 12px; } .ms-drop > .cz-sec { margin-top: 28px; }
-.ms-lead { display: grid; place-items: center; width: 40px; height: 40px; flex: none; color: var(--ink-2); } .ms-tick { color: var(--accent-ink); --ic: 20px; }
+.ms-drop { border-radius: var(--r-l); } .ms-drop.is-filedrop { outline: 2px dashed var(--accent-line); outline-offset: 10px; } .ms-drop > .cz-note { margin-top: 12px; } .ms-drop > .cz-sec { margin-top: 28px; }
+.ms-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; } .ms-kinds > .cz-btn { padding: 0 8px; }
+.ms-face { display: block; border-radius: 50%; background: var(--surface-2); object-fit: cover; } .ms-form-face { display: grid; place-items: center; }
+.ms-pair { display: grid; grid-template-columns: 4em repeat(var(--n), minmax(0, 1fr)); align-items: center; gap: 8px 10px; } .ms-pair > b { font-weight: var(--w-m); font-size: .9375rem; } .ms-pair > small { font-size: var(--fs-s); color: var(--ink-3); } .ms-pair .cz-sel { width: 100%; min-width: 0; }
+.ms-lead { display: grid; place-items: center; width: 40px; height: 40px; flex: none; color: var(--ink-2); } .ms-tick { color: var(--ink); --ic: 20px; }
 .ms-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; } .ms-parts > button { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 108px; border: 1px dashed var(--line); border-radius: var(--r-m); font-size: var(--fs-s); color: var(--ink-3); } .ms-parts > .is-in { border: 1px solid transparent; background: var(--surface-2); color: var(--ink-2); }
 /* 排動作 */
 .ms-edit { display: grid; gap: 18px; } .ms-edit-v { position: relative; display: grid; justify-items: center; gap: 10px; padding: 14px 12px; border-radius: var(--r-l); background: var(--surface-2); } .ms-edit-v > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; } .ms-edit-v p { margin: 0; font-size: .9375rem; line-height: 1.5; }
@@ -30,7 +33,7 @@
 @container pane (max-width: 600px) {
   /* 手機：牠停在上面，往下挑的時候還看得到；按鈕跟著捲走 */
   .ms-room { grid-template-columns: minmax(0, 1fr); gap: 12px; } .ms-left { display: contents; } .ms-stage { position: sticky; z-index: 3; top: -2px; padding: 12px 12px 6px; box-shadow: 0 0 0 12px var(--bg); } .ms-left > .cz-btn { margin-bottom: 4px; }
-  @media (max-height: 720px) { .ms-cat > span, .ms-cat .czm, .ms-cat .mp-pic, .ms-cat canvas { width: 128px !important; height: 128px !important; } } .ms-pose { margin-top: 2px; } .ms-picks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; } .ms-tab { padding-top: 18px; }
+  @media (max-height: 720px) { .ms-cat > span, .ms-cat .czm, .ms-cat .mp-pic, .ms-cat :is(canvas, iframe) { width: 128px !important; height: 128px !important; } } .ms-pose { margin-top: 2px; } .ms-picks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; } .ms-tab { padding-top: 18px; }
 }
 @media (max-height: 560px) { .ms-left, .ms-stage { position: static !important; } }
 
@@ -39,8 +42,10 @@
 .mp { position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); opacity: 0; will-change: transform; transition: opacity .25s; } .mp.is-up { opacity: 1; }
 .mp-in { width: 100%; height: 100%; transform-origin: 50% 50%; --lx: calc(var(--gx, 0) * var(--dir, 1)); --ly: var(--gy, 0); transition: rotate .2s ease-out; }
 .mp::before { content: ""; position: absolute; left: 22%; right: 22%; bottom: 1%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(60, 40, 25, .2), transparent); } .mp.is-held::before, .mp.is-l::before, .mp.is-r::before { opacity: 0; }
-.mp-flat { display: block; } .mp-flat.is-flip { transform: scaleX(-1); } .mp-pic, .mp-solid, .mp-solid > canvas { display: block; } .mp-pic { object-fit: contain; object-position: 50% 95%; user-select: none; -webkit-user-drag: none; } .mp-wait { display: grid; place-items: center; font-size: var(--fs-x); color: var(--ink-3); }
-.mp-solid { position: relative; } .mp-solid > canvas { opacity: 0; transition: opacity .3s; } .mp-solid.is-ready > canvas { opacity: 1; } .mp-solid > small { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; font-size: var(--fs-s); line-height: 1.5; text-align: center; color: var(--ink-2); }
+.mp-flat { display: block; } .mp-flat.is-flip { transform: scaleX(-1); } .mp-pic, .mp-solid, .mp-solid > :is(canvas, iframe) { display: block; } .mp-pic { object-fit: contain; object-position: 50% 95%; user-select: none; -webkit-user-drag: none; } .mp-wait { display: grid; place-items: center; font-size: var(--fs-x); color: var(--ink-3); }
+.mp-solid { position: relative; } .mp-solid > :is(canvas, iframe) { opacity: 0; transition: opacity .3s; } .mp-solid.is-ready > :is(canvas, iframe) { opacity: 1; }
+/* 隔離頁固定用淺色：和外面的日夜不同時，瀏覽器會幫 iframe 墊一層底色，就不透明了 */
+.mp-solid > iframe, .mp-try { border: 0; background: none; color-scheme: light; pointer-events: none; } .mp-try { position: fixed; left: 0; top: 0; width: 220px; height: 220px; opacity: 0; z-index: -1; } .mp-solid > small { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; font-size: var(--fs-s); line-height: 1.5; text-align: center; color: var(--ink-2); }
 .mp.is-r .mp-in { rotate: -90deg; } .mp.is-l .mp-in { rotate: 90deg; } .sh.is-phone .mp:is(.is-r, .is-l) .mp-in > * { scale: .86; transform-origin: 50% 100%; }
 .mp-hit { position: absolute; inset: 14% 14% 3%; padding: 0; border: 0; border-radius: 44%; background: none; pointer-events: auto; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; } .mp.is-held .mp-hit { cursor: grabbing; } .mp-hit:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mp.is-r .mp-hit { inset: 16% 0 16% 36%; } .mp.is-l .mp-hit { inset: 16% 36% 16% 0; }

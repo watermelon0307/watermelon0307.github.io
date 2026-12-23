@@ -1,0 +1,23 @@
+// 閱讀器（真的在瀏覽器裡操作）：翻頁與記得讀到哪、畫線、自動收進筆記、搜尋、朗讀停得下來
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { withBrowser, overflow } from './browser.mjs';
+import { STORY, addFile, go, objs, pick, until, mine } from './reader-kit.mjs';
+
+const button = (page, name) => page.getByRole('button', { name, exact: true }).last();
+/** 假的聲音：每句 200 毫秒，記下念了什麼 */
+const voice = () => { window.said = []; window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } }; let now = null; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ lang: 'zh-TW', name: 'x', voiceURI: 'x', localService: true }], speak(u) { window.said.push(u.text.trim()); now = u; u.t = setTimeout(() => u.onend?.(), 200); }, cancel() { const u = now; now = null; if (u) { clearTimeout(u.t); setTimeout(() => u.onerror?.({}), 0); } }, addEventListener() {}, removeEventListener() {}, pause() {}, resume() {} } }); };
+
+test('手機：翻頁、離開再回來在同一個地方、目錄、搜尋', { timeout: 240000 }, () => withBrowser(async ({ open }) => {
+  const page = await open({ size: 'phone', path: '/chizu/#/reader' }), id = await addFile(page, Buffer.from(STORY), '小火.txt', { onShelf: true }), foot = () => page.locator('.rd-f').innerText(), book = async () => (await objs(page, 'book')).find((b) => b.id === id); page.setDefaultTimeout(15000);
+  await go(page, '#/reader/' + id); await page.waitForSelector('.rd-ch'); await page.waitForTimeout(400); const w = page.viewportSize().width; assert.equal(await overflow(page).then((x) => x.length ?? x), 0); const one = await foot(); await page.touchscreen.tap(w - 20, 420); await page.waitForTimeout(450); await page.touchscreen.tap(w - 20, 420); await page.waitForTimeout(450); const three = await foot(); assert.notEqual(one, three); await page.touchscreen.tap(18, 420); await page.waitForTimeout(1600); const place = (await book()).place; assert.ok(place.o > 0 || place.c > 0, '要記得讀到哪');
+  const here = await foot(); await go(page, '#/reader'); await page.waitForTimeout(300); await go(page, '#/reader/' + id); await page.waitForSelector('.rd-ch'); await page.waitForTimeout(500); assert.equal(await foot(), here);
+  await page.keyboard.press('Control+f'); await page.fill('.rd-find input', '小火'); await page.waitForSelector('.rd-hit'); await page.locator('.rd-hit').last().click(); await page.waitForTimeout(400); assert.ok(await page.locator('.is-find .rd-r').count(), '找到的字要標出來'); assert.match(await page.locator('.rd-h').textContent(), /小火/); assert.deepEqual(mine(page), []);
+}));
+
+test('電腦：畫線會自己收進筆記、兩邊同步、刪掉一起不見；朗讀按暫停就停', { timeout: 240000 }, () => withBrowser(async ({ open }) => {
+  const page = await open({ size: 'desktop', path: '/chizu/#/reader', init: voice }), id = await addFile(page, Buffer.from(STORY), '小火.txt', { onShelf: true }), note = async () => (await objs(page, 'note'))[0], mark = async () => (await objs(page, 'mark'))[0]; page.setDefaultTimeout(15000); await go(page, '#/reader/' + id); await page.waitForSelector('.rd-ch'); await page.waitForTimeout(500);
+  assert.ok(await pick(page, '.rd-ch', '慢慢來')); await page.locator('.mk-bar .mk-c').nth(1).click(); const m = await until(mark); assert.deepEqual([m.text, m.type], ['慢慢來', 'highlight']); assert.equal(await page.locator('.is-marks .rd-r').count() > 0, true); const n = await until(note); assert.equal(n.type, 'reading'); assert.ok(n.blocks.some((b) => b.content.includes('慢慢來') && b.content.includes('mark=' + m.id)));
+  const sync = await page.evaluate(async (id) => { const { store } = await import('/chizu/core/store.mjs'), wait = () => new Promise((r) => setTimeout(r, 250)), n = () => store.all('note')[0]; store.update(id, { note: '外婆說的' }); await wait(); const a = n().blocks.some((b) => b.content === '外婆說的'); store.update(n().id, { blocks: n().blocks.map((b) => (b.content === '外婆說的' ? { ...b, content: '小滿記得的' } : b)) }); await wait(); const b = store.peek(id).note; store.remove(id); await wait(); return [a, b, n().blocks.some((x) => x.content.includes('慢慢來'))]; }, m.id); assert.deepEqual(sync, [true, '小滿記得的', false]);
+  if (!(await page.locator('.rd-bot').count())) { const b = await page.locator('.rd-stage').boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); } await button(page, '朗讀').click(); await until(() => page.evaluate(() => window.said.length >= 3)); assert.ok(await page.locator('.is-say .rd-r').count(), '念到哪裡亮到哪裡'); await button(page, '暫停').click(); const at = await page.evaluate(() => window.said.length); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => window.said.length), at); await button(page, '停止朗讀').click(); assert.deepEqual(mine(page), []);
+}));

@@ -22,13 +22,15 @@ function cutLong(text) { const out = []; let s = ''; for (const x of text.match(
 
 // 標題有多少在講這件事：問水溫，《手沖咖啡參數》要排在只是提到它的那一則前面
 const about = (title, terms) => { const t = fold(title || '').toLowerCase(); if (!t) return 0; let n = 0; for (const k of terms.keys()) if (t.includes(k)) n += k.length; return Math.min(1, n / t.length) * 0.15; };
-/** 段落的分數：問題裡的詞出現了哪些（少見的詞比較重要）、整串有沒有連在一起、那一則本身有多相關 */
+/** 段落的分數：問題裡的詞出現了哪些（少見的詞比較重要）、整串有沒有連在一起、那一則本身有多相關。share 是問題有幾成寫在裡面 */
 export function rank(question, list) {
   const core = coreOf(question), terms = new Map([...termsIn(core)].map(([k]) => [k, 0])), whole = fold(core).toLowerCase().split(' ').filter((w) => w.length > 1); if (!terms.size) for (const w of whole) terms.set(w, 0);
   const docs = list.map((x) => ({ x, f: fold(`${x.title}\n${x.text}`).toLowerCase(), b: fold(x.text).toLowerCase() })); for (const k of terms.keys()) terms.set(k, Math.log(1 + (docs.length + 1) / (0.5 + docs.filter((d) => d.f.includes(k)).length)));
   const most = [...terms.values()].reduce((a, b) => a + b, 0) || 1, count = /多少|幾|什麼時候|何時|哪一?天/.test(question);
-  return docs.map(({ x, f, b }) => { let s = 0; for (const [k, w] of terms) s += b.includes(k) ? w : f.includes(k) ? w * 0.85 : 0; const joined = whole.some((w) => w.length > 2 && b.includes(w)) ? 0.25 : 0; return { ...x, score: (s / most) * 0.8 + joined + (count && /\d|[一二三四五六七八九十兩]+(?:度|分|秒|天|週|月|年|元|塊|次|個)/.test(x.text) ? 0.14 : 0) + about(x.title, terms) + Math.min(0.2, (x.base || 0) * 0.2) }; }).sort((a, b) => b.score - a.score);
+  return docs.map(({ x, f, b }) => { let s = 0; for (const [k, w] of terms) s += b.includes(k) ? w : f.includes(k) ? w * 0.85 : 0; const joined = whole.some((w) => w.length > 2 && b.includes(w)) ? 0.25 : 0; return { ...x, share: s / most, score: (s / most) * 0.8 + joined + (count && /\d|[一二三四五六七八九十兩]+(?:度|分|秒|天|週|月|年|元|塊|次|個)/.test(x.text) ? 0.14 : 0) + about(x.title, terms) + Math.min(0.2, (x.base || 0) * 0.2) }; }).sort((a, b) => b.score - a.score);
 }
+/** 問題裡的詞連一半都沒寫到：列得出最接近的，但不能說成找到了答案 */
+export const isFar = (list) => list.length > 0 && Math.max(...list.map((x) => x.share ?? 1)) < 0.5;
 export const NONE = /筆記(?:裡|中)?(?:面)?(?:並)?沒有(?:寫到|提到|相關|記)/;
 /** 模型的回答拆成一句一句，對照出處：編號不存在、或內容對不上那一段的標成沒有根據 */
 export function cite(text, list) {

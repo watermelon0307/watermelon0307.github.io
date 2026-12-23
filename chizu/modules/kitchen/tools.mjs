@@ -2,17 +2,18 @@
 import { go } from '../../core/router.mjs';
 import { addDays, startOfWeek, today } from '../../core/time.mjs';
 import { shortDate, daysTo, leftText } from '../home/life/kit.mjs';
-import { parseFoods, placeName } from './foods.mjs';
+import { foodInfo, parseFoods, placeName } from './foods.mjs';
 import { readRecipe, sameFood } from './recipe-text.mjs';
-import { byAisle, cookable, foods, mergeWants, needBetween, planMeal, putIn, putText, qtyLabel, recipes, shelf, soonFoods, takeOne, wantList, wantMore, wantText } from './data.mjs';
+import { asFood, byAisle, checkout, cookable, foods, mergeWants, needBetween, planMeal, putIn, putText, qtyLabel, recipes, shelf, soonFoods, takeOne, wantList, wantMore, wantText, wantsNamed } from './data.mjs';
 
 const names = (l, n = 6) => l.slice(0, n).join('、') + (l.length > n ? ` 等 ${l.length} 樣` : '');
 const findFood = (name) => shelf().find((f) => f.title === name) || shelf().find((f) => f.title.includes(name) || sameFood(name, f.title));
 
 export function addFood({ text, place, expire }) {
-  const list = parseFoods(text, today()).map((x) => ({ ...x, ...(place && { place, ...(x.guess && { expire: undefined }) }), ...(expire && { expire, guess: false }) }));
+  const all = parseFoods(text, today()), eat = all.filter((x) => foodInfo(x.name).aisle !== 'home'), out = eat.length ? all.filter((x) => !eat.includes(x)) : [];           // 一起買的日用品不跟著進冰箱
+  const list = (eat.length ? eat : all).map((x) => ({ ...x, ...(place && { place, ...(x.guess && { expire: undefined }) }), ...(expire && { expire, guess: false }) }));
   const rows = list.length ? putIn(list) : putText(text);
-  return { message: `${names(rows.map((r) => r.title))}放進冰箱了${rows.length === 1 && rows[0].expire ? `，${rows[0].guess ? '大概' : ''} ${shortDate(rows[0].expire)} 到期` : ''}。`, ids: rows.map((r) => r.id), open: '#/kitchen', undo: true };
+  return { message: `${names(rows.map((r) => r.title))}放進冰箱了${rows.length === 1 && rows[0].expire ? `，${rows[0].guess ? '大概' : ''} ${shortDate(rows[0].expire)} 到期` : ''}。${out.length ? `${names(out.map((x) => x.name))}是日用品，沒有放進去。` : ''}`, ids: rows.map((r) => r.id), open: '#/kitchen', undo: true };
 }
 export function useFood({ name, qty = 1 }) {
   const f = findFood(name); if (!f) throw new Error(`冰箱裡沒有「${name}」。`); const r = takeOne(f.id, qty);
@@ -37,6 +38,12 @@ export function shopping({ from_menu } = {}) {
   const { open } = wantList(); return { message: `${added ? `照菜單加了 ${added} 樣。` : ''}${open.length ? `要買 ${open.length} 樣：${byAisle(open).map((g) => `${g.name}有${names(g.items.map((w) => w.title + (w.amount ? ` ${w.amount}` : '')), 5)}`).join('；')}。` : '沒有要買的。'}`, data: open.map((w) => ({ name: w.title, amount: w.amount || '', aisle: w.aisle })), ids: open.map((w) => w.id), open: '#/kitchen/shop', undo: added > 0 };
 }
 export function addWant({ text }) { const rows = wantText(text); return { message: `${names(rows.map((r) => r.title))}加到購物清單了。`, ids: rows.map((r) => r.id), open: '#/kitchen/shop', undo: true }; }
+const boughtNow = ({ items: text }) => { const l = wantsNamed(text); if (!l.length) throw new Error(text ? `購物清單上沒有「${text}」。` : '購物清單是空的。'); return l; };
+export function shoppingDone(a) {
+  const l = boughtNow(a), put = l.map(asFood).filter((r) => r.fresh).map((r) => r.x); checkout({ items: l, put, shop: String(a.shop || '').trim(), total: a.total > 0 ? a.total : null });
+  return { message: `${names(l.map((w) => w.title))}買好了${put.length ? `，${put.length === l.length ? '' : names(put.map((x) => x.name))}放進冰箱了` : ''}。`, open: '#/kitchen/shop', undo: true };
+}
+export const seeDone = (a) => boughtNow(a).map((w) => ({ title: w.title, before: '要買', after: asFood(w).fresh ? '買好了，放進冰箱' : '買好了' }));
 export function addRecipe({ text, title }) {
   const r = readRecipe(text); if (!r.items.length && !r.steps.length) throw new Error('這段文字看不出材料和步驟。每行寫一樣材料、一個步驟就可以。');
   const x = recipes.add({ title: title || r.title || '新食譜', serves: r.serves || 2, minutes: r.minutes, items: r.items, steps: r.steps }); return { message: `收了「${x.title}」，${x.items.length} 樣材料、${x.steps.length} 個步驟。`, ids: [x.id], open: '#/kitchen/recipe/' + x.id, undo: true };

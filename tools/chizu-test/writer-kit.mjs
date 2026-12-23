@@ -8,7 +8,13 @@ export const samples = (page, id = 'writer') => page.evaluate(async (id) => {
   await f({ create: (k, d) => store.create(k, { ...d, sample: true }), day: (n) => addDays(today(), n), at: (n, t) => `${addDays(today(), n)}T${t}:00`, ids: {} });
   return Object.fromEntries(store.all('manuscript').map((b) => [b.title, b.id]));
 }, id);
-/** 假模型：不會真的連出去，回什麼由 reply(提示, 整個請求) 決定 */
+/** 假模型：不會真的連出去，回什麼由 reply(整段提示) 決定 */
 export async function fakeModel(page, reply) {
-  await page.route('https://mock.test/**', async (r) => { const q = r.request().postDataJSON() || {}, text = await reply((q.messages || []).map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n'), q); await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: text } }], usage: { prompt_tokens: 10, completion_tokens: 10 } }) }); });
+  await page.route('https://mock.test/**', async (r) => {
+    const q = r.request(), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H }); const say = await reply(JSON.stringify(q.postDataJSON()?.messages || ''));
+    return r.fulfill({ status: 200, headers: { ...H, 'content-type': 'text/event-stream' }, body: [{ choices: [{ index: 0, delta: { content: say }, finish_reason: null }] }, { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }].map((x) => `data: ${JSON.stringify(x)}\n\n`).join('') + 'data: [DONE]\n\n' });
+  });
+  await page.evaluate(async () => { const P = await import('/chizu/ai/providers.mjs'), { secrets } = await import('/chizu/core/secrets.mjs'), { settings } = await import('/chizu/core/settings.mjs'); await secrets.set('假金鑰', 'sk-test-1234567890abcdef', { hosts: ['mock.test'] }); P.saveProvider({ id: 'oa', type: 'openai', name: '假的服務', base: 'https://mock.test/v1', model: 'm1', secret: '假金鑰' }); settings.set('ai.default', 'oa'); });
 }
+export const menuItem = async (page, text) => { await page.click(`.cz-menu [role^=menuitem]:has-text("${text}")`); };
+export const tool = (page, name, args) => inPage(page, 'async ({ load, arg }) => { const { runTool } = await load("/chizu/core/registry.mjs"); try { const r = await runTool(arg.name, arg.args); return JSON.parse(JSON.stringify({ message: r.message, data: r.data, ids: r.ids, open: r.open })); } catch (e) { return { error: e.message }; } }', { name, args });

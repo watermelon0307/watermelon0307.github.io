@@ -24,7 +24,7 @@ export function fromStory(story) {
 }
 function Paste({ workId, done }) {
   const [t, set] = useState(''), list = useMemo(() => scriptShots(t, castFor({ workId })), [t]);
-  return html`<div class="sy-ask"><${Area} value=${t} rows=${9} max=${420} auto placeholder=${'場景一　退潮的海灘　清晨\n△ 石板路從水裡露出來。\n沈渡：第一天上班，千萬不要遲到。\n音效：遠遠的潮聲'} aria-label="劇本" onInput=${set} /><${Btn} kind="primary" size="l" block disabled=${!list.length} onClick=${() => done(list)}>${list.length ? `拆成 ${list.length} 格` : '貼上劇本'}</${Btn}></div>`;
+  return html`<div class="ju-ask"><${Area} value=${t} rows=${9} max=${420} auto placeholder=${'場景一　退潮的海灘　清晨\n△ 石板路從水裡露出來。\n沈渡：第一天上班，千萬不要遲到。\n音效：遠遠的潮聲'} aria-label="劇本" onInput=${set} /><${Btn} kind="primary" size="l" block disabled=${!list.length} onClick=${() => done(list)}>${list.length ? `拆成 ${list.length} 格` : '貼上劇本'}</${Btn}></div>`;
 }
 export const pasteScript = (workId = null) => sheet(({ close }) => html`<${Paste} workId=${workId} done=${(shots) => close(create('shots', { workId, shots }))} />`, { title: '劇本拆成分鏡', size: 'm' }).done;
 export const pasteInto = (b) => sheet(({ close }) => html`<${Paste} workId=${b.workId} done=${(shots) => { const now = store.peek(b.id).shots || [], keep = now.filter((s) => s.act || s.line || s.pic || s.ink || s.thumb); save(b.id, { shots: [...keep, ...shots] }, '貼上劇本'); toast(`加了 ${shots.length} 格`, { undo: true }); close(); }} />`, { title: '貼上劇本', size: 'm' });

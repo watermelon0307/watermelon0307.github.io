@@ -65,10 +65,10 @@ function Scan({ onGot }) {
       const look = async () => { if (!on) return; const w = v.current?.videoWidth; if (w) { c.width = w; c.height = v.current.videoHeight; c.getContext('2d', { willReadFrequently: true }).drawImage(v.current, 0, 0); const hit = (await read(c).catch(() => [])).find((x) => /CZ1\./.test(x)); if (hit && on) { done(); onGot(hit); return; } } timer = setTimeout(look, 220); }; look();
     })(); return done;
   }, []);
-  return html`${bad ? html`<${Note} icon="camera-off">${bad}</${Note}>` : html`<div class="cn-cam"><video ref=${v} playsinline muted /></div>`}<${Field} label="或貼上那一段文字"><${Area} value=${text} onInput=${set} rows=${3} placeholder="CZ1. 開頭" aria-label="連線資料" /></${Field}><${Btn} kind="primary" block disabled=${!/CZ1\./.test(text)} onClick=${() => onGot(text)}>用這一段</${Btn}>`;
+  return html`${bad ? html`<${Note} icon="camera-off">${bad}</${Note}>` : html`<div class="cnv-cam"><video ref=${v} playsinline muted /></div>`}<${Field} label="或貼上那一段文字"><${Area} value=${text} onInput=${set} rows=${3} placeholder="CZ1. 開頭" aria-label="連線資料" /></${Field}><${Btn} kind="primary" block disabled=${!/CZ1\./.test(text)} onClick=${() => onGot(text)}>用這一段</${Btn}>`;
 }
-const Code = ({ code, label }) => html`<div class="cn-qr"><${Qr} text=${code} label=${label} /><${Btn} kind="plain" icon="copy" onClick=${async () => toast((await copyText(code)) ? '複製好了，傳給另一台貼上' : '複製不了，改用掃的', {})}>複製成文字</${Btn}></div>`;
-const Wait = ({ children }) => html`<div class="cn-tg-w"><${Spinner} /><p>${children}</p></div>`;
+const Code = ({ code, label }) => html`<div class="cnv-qr"><${Qr} text=${code} label=${label} /><${Btn} kind="plain" icon="copy" onClick=${async () => toast((await copyText(code)) ? '複製好了，傳給另一台貼上' : '複製不了，改用掃的', {})}>複製成文字</${Btn}></div>`;
+const Wait = ({ children }) => html`<div class="cnv-tg-w"><${Spinner} /><p>${children}</p></div>`;
 function Together({ id, close }) {
   const [step, set] = useState('wait'), [code, setCode] = useState(''), [bad, setBad] = useState(null), pc = useRef(null), kept = useRef(false), live = useRef(true), host = !!id;
   const fail = (e) => { console.warn(e); if (!live.current) return; pc.current?.close(); pc.current = null; setBad(e); set('bad'); };
@@ -78,10 +78,10 @@ function Together({ id, close }) {
   const meet = (ch) => { const it = pc.current; pairUp(ch, () => it.close(), { host, id, onReady: (room) => { kept.current = true; close(); toast(`連上了，和「${pair.peek()?.name || '另一台'}」一起畫`, { icon: 'check' }); if (!host) go(routeOf(store.peek(room))); } }); };
   const answer = async (t) => { set('link'); try { meet(await pc.current.accept(t)); } catch (e) { if (e.code === 'format') { toast(e.message, { tone: 'bad' }); set('show'); } else fail(e); } };
   const enter = async (t) => { set('wait'); try { pc.current = await joinPeer(t); setCode(pc.current.code); set('reply'); meet(await pc.current.ready); } catch (e) { fail(e); } };
-  if (!canPeer()) return html`<div class="cn-tg"><${Empty} small icon="wifi-off" title="這個瀏覽器不能直接連" text="改用匯出專案檔傳過去。" /></div>`;
-  return html`<div class="cn-tg cz-form">${{
+  if (!canPeer()) return html`<div class="cnv-tg"><${Empty} small icon="wifi-off" title="這個瀏覽器不能直接連" text="改用匯出專案檔傳過去。" /></div>`;
+  return html`<div class="cnv-tg cz-form">${{
     wait: () => html`<${Wait}>準備中</${Wait}>`, link: () => html`<${Wait}>連線中，兩台都不要關</${Wait}>`,
-    show: () => html`<p><b>1　用另一台掃這個</b>另一台打開芝芝的「畫布」，按右上角的更多，選「加入另一台的畫布」。</p><${Code} code=${code} label="給另一台掃的 QR" /><p><b>2　再掃另一台出現的</b></p><${Btn} kind="primary" size="l" block icon="qr-code" onClick=${() => set('back')}>掃回覆</${Btn}><p class="cn-hint">一次一台，兩台要在同一個 Wi‑Fi。內容直接傳，不經過伺服器。</p>`,
+    show: () => html`<p><b>1　用另一台掃這個</b>另一台打開芝芝的「畫布」，按右上角的更多，選「加入另一台的畫布」。</p><${Code} code=${code} label="給另一台掃的 QR" /><p><b>2　再掃另一台出現的</b></p><${Btn} kind="primary" size="l" block icon="qr-code" onClick=${() => set('back')}>掃回覆</${Btn}><p class="cnv-hint">一次一台，兩台要在同一個 Wi‑Fi。內容直接傳，不經過伺服器。</p>`,
     back: () => html`<${Scan} onGot=${answer} />`, scan: () => html`<${Scan} onGot=${enter} />`,
     reply: () => html`<p><b>回到先開的那一台，掃這個</b>按那邊的「掃回覆」，掃到就會自己連上。</p><${Code} code=${code} label="回覆用的 QR" />`,
     bad: () => html`<${Note} tone="bad"><b>${bad?.message || '沒有連上'}</b>${(bad?.steps || []).map((t) => html`<br />${t}`)}</${Note}><${Btn} block onClick=${open}>再試一次</${Btn}>`

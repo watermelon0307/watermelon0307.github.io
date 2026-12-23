@@ -17,9 +17,9 @@ export function newEmbed({ title = '', start = '' } = {}) { const st = startOf(s
 
 export function CanvasPreview({ id, height = 240, onOpen }) {
   const ready = useStyle(), o = store.get(id), gone = !o || o.deletedAt || o.kind !== 'canvas';
-  if (gone) return html`<div class="cn-prev is-gone" style=${{ minHeight: '72px' }}><${Icon} n="search-x" /><span>${o?.deletedAt ? '這張畫布在垃圾桶裡' : '找不到這張畫布'}</span></div>`;
+  if (gone) return html`<div class="cnv-prev is-gone" style=${{ minHeight: '72px' }}><${Icon} n="search-x" /><span>${o?.deletedAt ? '這張畫布在垃圾桶裡' : '找不到這張畫布'}</span></div>`;
   const open = () => (onOpen ? onOpen(o) : go(routeOf(o)));
-  return html`<button type="button" class="cn-prev" onClick=${open} aria-label=${`打開畫布「${titleOf(o)}」`}>${ready && html`<${Thumb} doc=${o.doc} px=${560} ratio=${Math.max(1, Math.min(3, 640 / height))} whole />`}<span class="cn-prev-t"><${Icon} n="bezier-curve" size=${16} />${titleOf(o)}</span></button>`;
+  return html`<button type="button" class="cnv-prev" onClick=${open} aria-label=${`打開畫布「${titleOf(o)}」`}>${ready && html`<${Thumb} doc=${o.doc} px=${560} ratio=${Math.max(1, Math.min(3, 640 / height))} whole />`}<span class="cnv-prev-t"><${Icon} n="bezier-curve" size=${16} />${titleOf(o)}</span></button>`;
 }
 export function CanvasBoard({ id, readOnly, tools, children }) {
   const ready = useStyle(), o = store.get(id);

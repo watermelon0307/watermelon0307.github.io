@@ -15,10 +15,20 @@ import { clashesOf } from './clash.mjs';
 export const STANCE = { for: { name: '支持', icon: 'check', tone: 'ok' }, against: { name: '反對', icon: 'x', tone: 'bad' }, part: { name: '部分', icon: 'contrast', tone: 'warn' } };
 export const TRUST = [['who', '看得出是誰寫的，而且懂這一行嗎？'], ['proof', '有交代資料從哪裡來嗎？'], ['check', '有人審過或編輯過嗎？'], ['fresh', '對這個題目來說夠新嗎？'], ['aim', '是在說明事情，不是賣東西或說服人嗎？'], ['others', '別的來源也這樣說嗎？']];
 const str = (v, n = 400) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n), names = (v) => (typeof v === 'string' ? parseNames(v) : Array.isArray(v) ? v.map((a) => (typeof a === 'string' ? parseNames(a)[0] : a)) : []).filter((a) => a && (a.literal || a.family));
+// 壞掉的資料（同步到一半、舊格式）先補成能用的樣子，整頁才不會打不開。同一筆只補一次
+const mended = new WeakMap(), text = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v)), list = (v, ok) => (Array.isArray(v) ? (v.every(ok) ? v : v.filter(ok)) : []), thing = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null), word = (x) => typeof x === 'string', WORDS = ['date', 'container', 'publisher', 'place', 'volume', 'issue', 'pages', 'edition', 'number', 'isbn', 'arxiv', 'accessed', 'lang', 'key', 'doi', 'url', 'abstract', 'note', 'degree'];
+const MEND = {
+  source(o) { const who = (v) => list(v, (a) => a && (word(a.literal) || word(a.family))), out = { ...o, type: TYPES[o.type] ? o.type : 'web', title: text(o.title), authors: who(o.authors), editors: who(o.editors), refs: list(o.refs, word), cites: list(o.cites, word), rooms: list(o.rooms, word), tags: list(o.tags, word), trust: thing(o.trust) || {} }; for (const k of WORDS) out[k] = text(o[k]); return out; },
+  research(o) { const t = thing(o.table), cell = (x) => x && word(x.id) && word(x.name); return { ...o, title: text(o.title), why: text(o.why), conclusion: text(o.conclusion), claims: list(o.claims, (c) => c && word(c.id) && word(c.text)), log: list(o.log, (x) => x && word(x.id) && word(x.at) && word(x.text)), feeds: list(o.feeds, (f) => f && word(f.id) && word(f.url)), tags: list(o.tags, word), table: t && { items: list(t.items, cell), fields: list(t.fields, cell), cells: thing(t.cells) || {} } }; },
+  evidence: (o) => ({ ...o, title: text(o.title), quote: text(o.quote), note: text(o.note), at: text(o.at), stance: STANCE[o.stance] ? o.stance : 'for' })
+};
+export function mend(o) { if (!o || !MEND[o.kind]) return o; if (!mended.has(o)) mended.set(o, MEND[o.kind](o)); return mended.get(o); }
+/** 畫面讀一筆題目、來源、摘錄都走這裡；look 會跟著變，peek 不會 */
+export const look = (id) => mend(store.get(id)), peek = (id) => mend(store.peek(id));
 export const style = () => settings.get('research.style', 'apa'), zhEmph = () => settings.get('research.zhEmph', 'bold');
 
 // ---------- 題目 ----------
-export const rooms = () => store.all('research').slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+export const rooms = () => store.all('research').map(mend).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 const line = (o, what, text, ref) => ({ log: [...(o.log || []), { id: shortId(6), at: nowISO(), what, text: str(text), ...(ref ? { ref } : null) }].slice(-600) });
 export const jot = (roomId, what, text, ref) => (store.peek(roomId)?.kind === 'research' ? store.update(roomId, (o) => line(o, what, text, ref)) : null);
 export const FIELDS = ['功能', '價格', '定位', '適合誰', '優點', '缺點'];
@@ -33,8 +43,8 @@ export function moveClaim(roomId, id, by) { store.update(roomId, (o) => { const 
 export function dropClaim(roomId, id) { store.tx('刪除主張', () => { store.update(roomId, (o) => ({ claims: o.claims.filter((c) => c.id !== id) })); for (const e of evidenceOf(roomId)) if (e.claimId === id) store.update(e.id, { claimId: '' }); }); }
 
 // ---------- 來源 ----------
-export const sources = () => store.all('source').slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-export const sourcesOf = (roomId) => store.all('source').filter((s) => s.rooms?.includes(roomId)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+export const sources = () => store.all('source').map(mend).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+export const sourcesOf = (roomId) => store.all('source').map(mend).filter((s) => s.rooms?.includes(roomId)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
 export function shapeSource(d = {}) {
   const day = String(d.date || '').match(/^\d{1,4}(?:-\d{1,2}){0,2}/)?.[0] || '', url = d.url && cleanUrl(d.url) ? plainUrl(cleanUrl(d.url)) : ''; const o = { type: TYPES[d.type] ? d.type : 'web', title: str(d.title, 500) || (url && hostOf(url)) || '沒有題名的來源', authors: names(d.authors), editors: names(d.editors), date: day, url, doi: cleanDoi(d.doi), abstract: String(d.abstract || '').trim().slice(0, 6000), note: String(d.note || '').trim().slice(0, 6000), degree: d.degree === 'master' ? 'master' : d.type === 'thesis' ? 'phd' : '', refs: Array.isArray(d.refs) ? d.refs.map(String).slice(0, 500) : [], cites: d.cites || [], trust: d.trust || {}, from: d.from || null, rooms: d.rooms || [], tags: [...new Set((d.tags || []).map((t) => str(t, 60)).filter(Boolean))].slice(0, 20), ...(d.more ? { more: true } : null), ...(d.sample ? { sample: true } : null) };
   for (const k of ['container', 'publisher', 'place', 'volume', 'issue', 'pages', 'edition', 'number', 'isbn', 'arxiv', 'accessed', 'lang', 'key']) o[k] = str(d[k], 300); return o;
@@ -60,20 +70,21 @@ export function fromObject(o) {
 }
 export const CAN = ['webclip', 'book', 'note', 'bookmark', 'media', 'meeting', 'recording', 'transdoc'];
 /** 來源的全文（有連到剪藏、筆記、書才有）→ { text, part } 或 null。part 說明只有一部分 */
-export function textOfSource(s) { const o = s?.from && store.peek(s.from); if (o && !o.deletedAt) { if (Array.isArray(o.blocks) && o.blocks.length) return { text: blocksToText(o.blocks) }; if (o.kind === 'book') { const m = store.all('mark').filter((x) => x.bookId === o.id && x.text).map((x) => x.text); if (m.length) return { text: m.join('\n'), part: '畫線的地方' }; } const t = kindInfo(o.kind)?.text?.(o); if (t && t.length > 80) return { text: t }; } return s?.abstract ? { text: s.abstract, part: '摘要' } : null; }
+export function textOfSource(s) { const o = s?.from && store.peek(s.from); if (o && !o.deletedAt) { if (Array.isArray(o.blocks) && o.blocks.length) return { text: blocksToText(o.blocks.filter((b) => thing(b))) }; if (o.kind === 'book') { const m = store.all('mark').filter((x) => x.bookId === o.id && x.text).map((x) => x.text); if (m.length) return { text: m.join('\n'), part: '畫線的地方' }; } const t = kindInfo(o.kind)?.text?.(o); if (t && t.length > 80) return { text: t }; } return s?.abstract ? { text: s.abstract, part: '摘要' } : null; }
 /** 去看原文的哪裡 → { href, out } 或 null */
 export function placeOf(e, s) {
   const o = s?.from && store.peek(s.from); if (o && !o.deletedAt) { const q = encodeURIComponent((e?.quote || '').slice(0, 80)); if (o.kind === 'webclip') return { href: `#/clipper/${o.id}${e?.mark ? '?mark=' + e.mark : q ? '?q=' + q : ''}` }; if (o.kind === 'book') { const pg = String(e?.at || '').match(/\d+/)?.[0]; return { href: o.format === 'pdf' ? `#/pdf/${o.id}${pg ? '?page=' + pg : ''}` : `#/reader/${o.id}${e?.mark ? '?mark=' + e.mark : ''}` }; } return { href: routeOf(o) }; }
   const link = s?.url || (s?.doi ? 'https://doi.org/' + s.doi : '') || (s?.arxiv ? 'https://arxiv.org/abs/' + s.arxiv : ''); return link ? { href: e?.quote && s.url ? textLink(link, e.quote) : link, out: true } : null;
 }
-export const shortOf = (s) => { const a = s.authors?.length ? s.authors : s.editors || [], y = yearOf(s); if (!a.length) return [str(s.title, 14), y].filter(Boolean).join(' '); const n = familyOf(a[0]).slice(0, 16); return [a.length > 2 ? n + (isZh(s) ? '等' : ' et al.') : a.slice(0, 2).map((x) => familyOf(x).slice(0, 16)).join(isZh(s) ? '、' : ' & '), y].filter(Boolean).join(' '); };
+const clip = (s, n) => { const t = str(s); return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; };
+export const shortOf = (s) => { const a = s.authors?.length ? s.authors : s.editors || [], y = yearOf(s); if (!a.length) return [clip(s.title, 16), y].filter(Boolean).join(' '); const n = (x) => clip(familyOf(x), 24); return [a.length > 2 ? n(a[0]) + (isZh(s) ? '等' : ' et al.') : a.slice(0, 2).map(n).join(isZh(s) ? '、' : ' & '), y].filter(Boolean).join(' '); };
 export const byline = (s) => [(s.authors || []).slice(0, 3).map((a) => a.literal || [a.given, a.family].filter(Boolean).join(' ')).join('、') + (s.authors?.length > 3 ? '等' : ''), yearOf(s), s.container || s.publisher].filter(Boolean).join('・');
 /** 給人判斷用的事實，只說看得到的，不下結論 → [{ ok, text }] */
 export function hintsOf(s) { const out = [], y = +yearOf(s), now = +today().slice(0, 4), add = (ok, text) => out.push({ ok, text }), h = hostOf(s.url) || ''; if (s.doi) add(true, '有 DOI，出處查得到'); if (!s.authors?.length) add(false, '沒有寫作者'); if (!y) add(false, '沒有日期'); else if (now - y >= 10) add(false, `${now - y} 年前發表的`); else if (now - y <= 2) add(true, '近兩年發表的'); if (s.type === 'preprint') add(false, '預印本，還沒有經過審查'); if (['article', 'conf'].includes(s.type) && s.container) add(true, `登在《${s.container}》，可以查查它怎麼審稿`); if (/\.gov(\.|$)|\.go\./.test(h)) add(true, '網址是政府機關的'); if (/\.edu(\.|$)|\.ac\./.test(h)) add(true, '網址是學校或研究機構的'); return out; }
 
 // ---------- 摘錄、證據 ----------
-export const evidenceOf = (roomId) => store.all('evidence').filter((e) => e.roomId === roomId).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-export const quotesOf = (sourceId) => store.all('evidence').filter((e) => e.sourceId === sourceId).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+export const evidenceOf = (roomId) => store.all('evidence').map(mend).filter((e) => e.roomId === roomId).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+export const quotesOf = (sourceId) => store.all('evidence').map(mend).filter((e) => e.sourceId === sourceId).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
 const shapeE = (d) => ({ roomId: d.roomId || null, claimId: d.claimId || '', sourceId: d.sourceId || null, stance: STANCE[d.stance] ? d.stance : 'for', quote: String(d.quote || '').trim().slice(0, 4000), note: String(d.note || '').trim().slice(0, 4000), at: str(d.at, 60), mark: d.mark || null, title: str(d.quote || d.note, 60) || '摘錄', ...(d.sample ? { sample: true } : null) });
 export function addEvidence(d, { label = '加證據' } = {}) { const n = shapeE(d); return store.tx(label, () => { const e = store.create('evidence', n), s = store.peek(n.sourceId); if (s && n.roomId && !s.rooms?.includes(n.roomId)) store.update(s.id, { rooms: [...(s.rooms || []), n.roomId] }); if (n.roomId) jot(n.roomId, 'evidence', `${n.claimId ? STANCE[n.stance].name : '摘錄'}：${n.quote || n.note}`, e.id); return e; }); }
 export const setEvidence = (id, d) => store.update(id, (e) => shapeE({ ...e, ...d }), { label: '改證據' });

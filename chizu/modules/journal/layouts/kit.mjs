@@ -33,11 +33,15 @@ export function kit(styleId, pen) {
     M: (s, x, y, w, o = {}) => { const m = stampOf(s); return mk('stamp', x, y, w, (w * m.h) / m.w, { d: 1, s, color: st.deep, ...o }); },
     K: (look, x, y, w, h, o = {}) => mk('cal', x, y, w, h, { role: 'cal', look, notes: {}, ...o }), G: (look, x, y, w, h, o = {}) => mk('table', x, y, w, h, { role: 'table', look, cells: {}, ...o }),
     N: (kind, x, y, w, h, o = {}) => mk('track', x, y, w, h, { role: 'track', k: kind, ...o }), moon: (x, y, w, o = {}) => mk('moon', x, y, w, w, { d: 1, ...o }),
+    /** 漸層的圓；霧面的板子（自己帶白邊，後面的顏色會透過來） */
+    orb: (cx, cy, r, a, b, o = {}) => k.C(cx, cy, r, { k: 'orb', fill: a, fill2: b, ...o }), pane: (x, y, w, h, o = {}) => k.tag('glass', x, y, w, h, { fill: '#FFFFFF', ...o }),
     tag: (bg, x, y, w, h, o = {}) => mk('text', x, y, w, h, { d: 1, bg, fill: st.tint, auto: '', font: st.small, size: 12, lh: h, color: st.ink, align: 'center', ...o }),
     seven: (fn) => [1, 2, 3, 4, 5, 6, 7].flatMap(fn)
   };
   return k;
 }
-export const USES = [['day', '一天'], ['week', '一週'], ['month', '一個月'], ['collage', '拼貼'], ['list', '清單'], ['read', '閱讀'], ['trip', '出門'], ['note', '其他']];
+/** 做什麼用的。頁幅（管幾天）另外算，是 span */
+export const USES = [['day', '日記'], ['week', '週計畫'], ['month', '月計畫'], ['year', '年計畫'], ['review', '回顧'], ['collage', '拼貼'], ['list', '清單'], ['read', '讀書看劇'], ['study', '學習'], ['work', '工作'], ['trip', '出門'], ['food', '吃喝'], ['body', '身體與習慣'], ['money', '花錢'], ['keep', '紀念'], ['note', '其他']];
+export const SPANS = [['day', '一天'], ['week', '一週'], ['month', '一個月'], ['year', '一年'], ['free', '不分日期']];
 /** 四角的閃光、小星星 */
 export const spark = (x, y, r) => `M${x} ${f(y - r)}Q${f(x + r * 0.16)} ${f(y - r * 0.16)} ${f(x + r)} ${y}Q${f(x + r * 0.16)} ${f(y + r * 0.16)} ${x} ${f(y + r)}Q${f(x - r * 0.16)} ${f(y + r * 0.16)} ${f(x - r)} ${y}Q${f(x - r * 0.16)} ${f(y - r * 0.16)} ${x} ${f(y - r)}Z`;

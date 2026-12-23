@@ -30,10 +30,10 @@ export function ruleFits(r, { text = '', images = [], refs = [] } = {}) {
   return false;
 }
 export const rules = () => settings.get('ai.rules', []);
-export function routeFor({ use = 'chat', want, text, images = [], refs = [] } = {}) {
+export function routeFor({ use = 'chat', want, reason, text, images = [], refs = [] } = {}) {
   const list = providers(), one = (id) => { const p = list.find((x) => x.id === id); return usable(p) ? p : null; };
   let p = null, why = '';
-  if (want && (p = one(want))) why = '這位助手指定用它';
+  if (want && (p = one(want))) why = reason || '這位助手指定用它';
   if (!p) for (const r of rules()) if (r.on !== false && ruleFits(r, { text, images, refs }) && (p = one(r.to))) { why = `${WHENS.find((w) => w.v === r.when).say(r.value)}，照你的規則`; break; }
   const mine = settings.get('ai.route', {})[use];
   if (!p && mine && (p = one(mine))) why = `「${USES.find((u) => u.id === use)?.name || use}」指定用它`;

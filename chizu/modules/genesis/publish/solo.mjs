@@ -15,16 +15,17 @@ const load = (path) => { if (!got.has(path)) got.set(path, fetch(new URL(path, S
 const STATIC = /(^|[;\n}])(\s*(?:import|export)\s*(?:[\w*{}\s,$]+?\s*from\s*)?)(['"])(\.[^'"]+)\3/g, DYNAMIC = /\bimport\(\s*(['"])(\.[^'"]+)\1\s*\)/g, ADDRESS = /new URL\(\s*(['"`])(\.[^'"`$]*)\1\s*,\s*import\.meta\.url\s*\)/g;
 const PICTURES = /new URL\(\s*'[^']*\/icons\/[a-z]+\.svg'\s*,\s*import\.meta\.url\s*\)\.(?:href|pathname)/g;       // 圖示直接放在網頁裡，用不到檔案
 const at = (rel, from) => new URL(rel, 'x://r/' + from).pathname.slice(1), noted = (src, i) => src.slice(src.lastIndexOf('\n', i) + 1, i).includes('//');
+const remark = (src, i) => /^\s*(?:\/\/|\/?\*)/.test(src.slice(src.lastIndexOf('\n', i) + 1, i));                             // 整行註解裡的範例寫法不算
 const usesIn = (spec) => { const comps = new Set(), does = new Set(); walkApp(spec, (n) => { comps.add(n.type); }); walkSteps(spec, (steps) => eachStep(steps, (s) => { does.add(s.do); })); return { comps, does, chart: [...comps].some((t) => compOf(t)?.group === 'chart'), text: JSON.stringify(spec) }; };
 // 平常用到才下載的那些，照應用真的用到的帶；沒列的都很小，一律帶
 const OPTIONAL = {
   'chizu/charts/index.mjs': (u) => u.chart, 'chizu/graph/view.mjs': (u) => u.comps.has('relgraph'), 'chizu/graph/mind.mjs': (u) => u.comps.has('mindmap'), 'chizu/editor/index.mjs': (u) => u.comps.has('richtext'), 'chizu/genesis/kit/model.mjs': (u) => u.comps.has('model3d'), 'os/travel/geo.mjs': (u) => u.comps.has('map'), 'chizu/core/sandbox.mjs': (u) => u.comps.has('custom') || u.does.has('code'), 'vendor/qrcode-generator/qrcode.js': (u) => u.comps.has('qr'),
-  ...Object.fromEntries(['ai/agent', 'ai/context', 'connect/index', 'flow/index', 'calc/sheet', 'core/notify', 'core/live', 'core/cursor', 'core/x'].map((p) => [`chizu/${p}.mjs`, () => false]))
+  ...Object.fromEntries(['ai/agent', 'ai/context', 'genesis/brain', 'connect/index', 'flow/index', 'calc/sheet', 'core/notify', 'core/live', 'core/cursor', 'core/x'].map((p) => [`chizu/${p}.mjs`, () => false]))
 };
 async function viewFiles(u) { const src = await load('chizu/views/registry.mjs'); return [...src.matchAll(/\bV\('([a-z]+)',\s*'[^']*',\s*'[^']*',\s*'[^']*'(?:,\s*(?:null|'([a-z-]+)'))?/g)].filter(([, type]) => u.text.includes(`"${type}"`)).map(([, type, file]) => `chizu/views/${file || type}.mjs`); }
 async function gather(entry, spec) {
   const u = usesIn(spec), mods = new Map([['run.mjs', entry]]), files = new Set(), want = (p) => !OPTIONAL[p] || OPTIONAL[p](u); let todo = ['run.mjs', ...(await viewFiles(u))];
-  while (todo.length) { const next = []; await Promise.all(todo.map(async (p) => { const src = mods.get(p) ?? (await load(p)); mods.set(p, src); for (const m of src.matchAll(STATIC)) if (!noted(src, m.index + m[1].length)) next.push(at(m[4], p)); for (const m of src.matchAll(DYNAMIC)) { const x = at(m[2], p); if (want(x)) next.push(x); } for (const m of src.matchAll(ADDRESS)) { const x = at(m[2], p); if (/\.mjs$/.test(x)) next.push(x); else if (/\.(?:css|js)$/.test(x) && !/^yw-|fonts\/|live\.css$/.test(x) && want(x)) files.add(x); } })); todo = [...new Set(next)].filter((p) => !mods.has(p)); }
+  while (todo.length) { const next = []; await Promise.all(todo.map(async (p) => { const src = mods.get(p) ?? (await load(p)); mods.set(p, src); for (const m of src.matchAll(STATIC)) if (!noted(src, m.index + m[1].length)) next.push(at(m[4], p)); for (const m of src.matchAll(DYNAMIC)) { const x = at(m[2], p); if (want(x) && !remark(src, m.index)) next.push(x); } for (const m of src.matchAll(ADDRESS)) { const x = at(m[2], p); if (/\.mjs$/.test(x)) next.push(x); else if (/\.(?:css|js)$/.test(x) && !/^yw-|fonts\/|live\.css$/.test(x) && want(x)) files.add(x); } })); todo = [...new Set(next)].filter((p) => !mods.has(p)); }
   return { mods, files: [...files] };
 }
 

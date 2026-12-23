@@ -1,5 +1,5 @@
 // 版型總表。每個版型是一個函式，給它風格和字體就排好一頁；排好的元素會存進那一頁，以後改了版型也不會動到寫過的日記。
-import { kit, USES } from './layouts/kit.mjs';
+import { kit, USES, SPANS } from './layouts/kit.mjs';
 import { STYLES, styleOf, penFace } from './styles.mjs';
 import cream from './layouts/cream.mjs';
 import taro from './layouts/taro.mjs';
@@ -7,10 +7,12 @@ import matcha from './layouts/matcha.mjs';
 import berry from './layouts/berry.mjs';
 import sea from './layouts/sea.mjs';
 import caramel from './layouts/caramel.mjs';
+import swiss from './layouts/swiss.mjs';
+import glass from './layouts/glass.mjs';
 
-const SETS = { cream, taro, matcha, berry, sea, caramel };
-export { USES };
-export const LAYOUTS = STYLES.flatMap((s) => SETS[s.id].map((l) => ({ ...l, id: `${s.id}.${l.id}`, style: s.id, paper: l.paper || s.paper })));
+const SETS = { cream, taro, matcha, berry, sea, caramel, swiss, glass };
+export { USES, SPANS };
+export const LAYOUTS = STYLES.flatMap((s) => SETS[s.id].map((l) => ({ ...l, id: `${s.id}.${l.id}`, style: s.id, paper: l.paper || s.paper, span: l.span || (['day', 'week', 'month', 'year'].includes(l.use) ? l.use : 'free') })));
 const byId = new Map(LAYOUTS.map((l) => [l.id, l]));
 export const layoutOf = (id) => byId.get(id) || null;
 export const layoutsOf = (style, use) => LAYOUTS.filter((l) => l.style === style && (!use || l.use === use));

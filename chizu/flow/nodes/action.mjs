@@ -162,6 +162,8 @@ function toRecord(ctx) {
   else if (p.matchBy) { const f = fieldBy(fields, p.matchBy), byTitle = p.matchBy === 'title' || (!f && /^(標題|名稱)$/.test(p.matchBy)), want = byTitle ? title : f && props[f.id]; if (want !== undefined && want !== null && want !== '') old = all().find((r) => JSON.stringify(byTitle ? r.title : r.props?.[f.id] ?? null) === JSON.stringify(want)) || null; }
   return { c, fields, props, title, lost, old };
 }
+/** 欄位的規定（不能重複、一定要填、範圍）和在表格裡改是同一套；不合的整筆不寫，並說出是跟哪一筆重複 */
+async function obey(c, values, old) { const { collectionSource } = await import('../../views/source.mjs'), { problemsOf } = await import('../../views/rules.mjs'), src = collectionSource(c.id), bad = src && problemsOf(src, values, { id: old?.id, whole: !old })[0]; if (bad) throw fail(bad.text, 'rule'); }
 const fieldChoices = (p) => [{ v: '', label: '每次都新增' }, { v: 'title', label: '標題' }, ...(store.peek(p.collectionId)?.fields || []).map((f) => ({ v: f.id, label: f.name }))];
 defineNode({
   type: 'record.save', name: '寫進資料庫', desc: '新增一筆，或更新現有的那一筆', icon: 'database', group: 'action', keywords: '資料庫 表格 新增 更新 欄位 紀錄',
@@ -170,7 +172,7 @@ defineNode({
   perm: 'database.write', level: 'update', summary: (p) => { const k = Object.keys(p.values || {}); return [p.collectionId ? nameById(p.collectionId, '已刪掉的資料庫') : '還沒選資料庫', p.recordId || p.matchBy ? '更新' : '新增', k.length ? clip(k.join('、'), 16) : ''].filter(Boolean).join('・'); },
   preview: async (ctx) => { const { c, fields, props, title, old } = toRecord(ctx), row = recordRow({ id: '', kind: 'record', collectionId: c.id, title: title ?? old?.title ?? '未命名', props }, fields), lines = Object.entries(ctx.params.values || {}).map(([k]) => `${k}：${oneLine(toText(/^(title|標題|名稱)$/i.test(k) && !fieldBy(fields, k) ? row.title : row[fieldBy(fields, k)?.name] ?? '（沒有這個欄位）'), 80)}`); return `會${old ? `更新「${c.title}」裡的「${titleOf(old)}」` : `在「${c.title}」新增一筆`}：\n${bullets(lines)}`; },
   run: async (ctx) => {
-    const { c, fields, props, title, lost, old } = toRecord(ctx), p = ctx.params; if (!Object.keys(props).length && title === undefined) throw fail(lost.length ? `「${clip(c.title, 14)}」裡沒有這些欄位：${lost.join('、')}。` : '還沒填任何欄位。'); if (lost.length) ctx.log?.(`「${c.title}」沒有這些欄位，略過了：${lost.join('、')}`, 'warn');
+    const { c, fields, props, title, lost, old } = toRecord(ctx), p = ctx.params; if (!Object.keys(props).length && title === undefined) throw fail(lost.length ? `「${clip(c.title, 14)}」裡沒有這些欄位：${lost.join('、')}。` : '還沒填任何欄位。'); if (lost.length) ctx.log?.(`「${c.title}」沒有這些欄位，略過了：${lost.join('、')}`, 'warn'); await obey(c, { ...props, ...(title !== undefined ? { title } : null) }, old);
     const { value: r, undoId } = await write(`自動化：寫進「${titleOf(c)}」`, () => (old ? { object: store.update(old.id, { ...(title !== undefined ? { title } : {}), props: { ...old.props, ...props } }), reused: true } : upsert(ctx, 'record', { title: title ?? firstText(fields, props) ?? '未命名', collectionId: c.id, props, order: Date.now() }, { key: dedupeKey(ctx, [c.id, title, props], p.dedupe) }))); return { record: recordRow(r.object, fields), recordId: r.object.id, undoId, $undo: undoId };
   },
   undo: undoOf

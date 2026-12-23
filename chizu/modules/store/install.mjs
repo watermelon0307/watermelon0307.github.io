@@ -34,7 +34,7 @@ function InstallSheet({ look, from, close }) {
     ${change === 'older' && html`<${Note} tone="warn">這是比較舊的版本，裝了會退回 ${m.version}。</${Note}>`}${change === 'same' && html`<${Note}>這一版已經裝好了，按下去會重新安裝。</${Note}>`}
     <section><h3>${now && added.length ? `這一版多要 ${added.length} 項` : now ? '權限和原來一樣' : '裝了之後它可以'}</h3><${PermList} manifest=${m} config=${conf} only=${now && added.length ? added : undefined} />${m.permissions.length > 0 && html`<p class="xs-small">沒寫在這裡的都不行。裝好後可以一項一項關。</p>`}</section>
     ${must.length > 0 && html`<section class="xs-conf">${must.map((f) => html`<${ConfigField} key=${f.id} f=${f} value=${conf[f.id]} onChange=${(v) => { setBad(''); setConf({ ...conf, [f.id]: v }); }} />`)}</section>`}
-    ${outside && html`<${Note} tone="warn">這是別人做的（${fromText(from)}），芝芝沒有檢查過它好不好用。${needsCode(m) ? '程式會關在隔離的地方跑，碰不到你的密碼和沒有允許的東西。' : '它只有資料，沒有程式。'}</${Note}>`}`}
+    ${outside && html`<${Note} tone="warn">${from?.type === 'feed' ? `這是從訂閱的目錄 ${hostOf(from.url)} 來的` : from?.type === 'url' ? `這是從 ${hostOf(from.url)} 下載的` : '這不是芝芝做的'}，芝芝沒有檢查過它好不好用。${needsCode(m) ? '程式會關在隔離的地方跑，碰不到你的密碼和沒有允許的東西。' : '它只有資料，沒有程式。'}</${Note}>`}`}
     ${bad && html`<${Note} tone="bad">${bad}</${Note}>`}<footer class="cz-btns"><${Btn} onClick=${() => close(null)}>取消</${Btn}>${!look.why && html`<${Btn} kind="primary" busy=${busy} onClick=${run}>${change === 'same' ? '重新安裝' : up ? '更新' : '安裝'}</${Btn}>`}</footer></div>`;
 }
 /** 問過才裝。回傳安裝好的那一筆，或 null */

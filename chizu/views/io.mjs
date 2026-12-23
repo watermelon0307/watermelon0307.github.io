@@ -5,8 +5,9 @@ import { store } from '../core/store.mjs';
 import { decodeText, toDelimited } from '../calc/csv.mjs';
 import { detectTable, jsonToRows, readJson } from '../calc/data.mjs';
 import { today } from '../core/time.mjs';
-import { inferType, TYPES, TYPE_GROUPS, typeInfo, newField, convertColumn, isComputed, isReadonly, isEmpty, toExport, iconFor, uniqueName } from './fields.mjs';
+import { inferType, TYPES, TYPE_GROUPS, typeInfo, newField, convertColumn, isComputed, isReadonly, isEmpty, toExport, toText, iconFor, uniqueName } from './fields.mjs';
 import { applyView } from './filter.mjs';
+import { problemsOf, hasRange, sameKey, say } from './rules.mjs';
 import { shownFields } from './source.mjs';
 
 // ---------- 匯出 ----------
@@ -62,13 +63,23 @@ export function planImport(table, source) {
   if (!plan.some((p) => p.to === 'title')) { const t = plan.find((p) => p.to === 'new' && TITLE_RE.test(p.name)) || plan.find((p) => p.to === 'new' && ['text', 'longtext'].includes(p.def.type)) || plan.find((p) => p.to === 'new'); if (t) t.to = 'title'; }
   return { plan, body };
 }
-/** 照計畫把資料放進來源，整批一步可復原。match：同名的就更新，不另外新增。 */
-export function applyImport(source, body, plan, { match = false, label = '匯入資料' } = {}) {
-  let out = { added: 0, updated: 0, lost: 0 };
+/** 放進去之前先看哪幾列不行：重複、必填沒填、超出範圍 → [{ row 第幾列（0 起算）, title, text }]。只看現有欄位的規定，不會改到資料 */
+export function importProblems(source, body, plan, { match = false } = {}) {
+  const now = source.again?.() || source, cols = plan.filter((p) => p.to !== 'skip' && p.to !== 'new').map((p) => { const raw = body.map((r) => r[p.i] ?? ''); return p.to === 'title' ? ['title', raw.map((s) => s.trim())] : [p.to, convertColumn({ type: 'text' }, now.field(p.to), raw, now).values]; });
+  const rules = now.fields.filter((f) => f.unique || f.required || hasRange(f)); if (!rules.length) return []; const names = new Map(match ? now.items.map((o) => [String(o.title || '').trim().toLowerCase(), o.id]) : []), mine = new Map(), uniq = rules.filter((f) => f.unique), had = new Map(uniq.map((f) => [f.id, new Map(now.items.map((o) => [sameKey(f, now.get(o, f.id), now), o]))])), out = [], bare = { fields: rules.map((f) => ({ ...f, unique: false })), items: [], get: () => null };
+  body.forEach((_, i) => {
+    const v = Object.fromEntries(cols.map(([id, l]) => [id, l[i]])), old = v.title && names.get(v.title.toLowerCase()); let bad = problemsOf(bare, old ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k !== 'title' && !isEmpty(x))) : v, { whole: !old })[0]?.text;
+    if (!bad) for (const f of uniq) { const x = v[f.main ? 'title' : f.id]; if (isEmpty(x) || (old && f.main)) continue; const k = sameKey(f, x, now), hit = had.get(f.id).get(k), twin = mine.get(f.id + '|' + k); if (hit && hit.id !== old) bad = say.taken(f, x, hit, now); else if (twin !== undefined) bad = `「${f.name}」和第 ${twin + 1} 列一樣，都是 ${toText(f, x, now)}。`; if (bad) break; mine.set(f.id + '|' + k, i); }
+    if (bad) out.push({ row: i, title: v.title || '', text: bad });
+  }); return out;
+}
+/** 照計畫把資料放進來源，整批一步可復原。match：同名的就更新，不另外新增。skip：這幾列不要放。放不進去的（重複、必填沒填、超出範圍）會丟出白話的錯，整批都不會進去 */
+export function applyImport(source, body, plan, { match = false, label = '匯入資料', skip = [] } = {}) {
+  let out = { added: 0, updated: 0, lost: 0 }; if (skip.length) { const no = new Set(skip); body = body.filter((_, i) => !no.has(i)); }
   store.tx(label, () => {
     const cols = []; for (const p of plan) { if (p.to === 'skip') continue; const raw = body.map((r) => r[p.i] ?? ''); if (p.to === 'title') { cols.push(['title', raw.map((s) => s.trim())]); continue; } const cur = p.to === 'new' ? { ...p.def, name: p.name } : source.field(p.to), r = convertColumn({ type: 'text' }, cur, raw, source.again()); out.lost += r.lost; if (p.to === 'new') { const f = source.addField(r.field); cols.push([f.id, r.values]); } else { if ((r.field.options?.length || 0) > (cur.options?.length || 0)) source.updateField(cur.id, { options: r.field.options }); cols.push([cur.id, r.values]); } }
     const now = source.again(), names = new Map(match ? now.items.map((o) => [String(o.title || '').trim().toLowerCase(), o.id]) : []), rows = body.map((_, i) => Object.fromEntries(cols.map(([id, v]) => [id, v[i]]))), fresh = [], old = [];
-    for (const r of rows) { const id = r.title && names.get(r.title.toLowerCase()); if (id) for (const [f, v] of Object.entries(r)) { if (f !== 'title' && !isEmpty(v)) old.push({ id, field: f, value: v }); } else fresh.push(r); if (id) out.updated++; } if (old.length) now.setMany(old); if (fresh.length) out.added = now.createMany(fresh, { label }).length;
+    for (const r of rows) { const id = r.title && names.get(r.title.toLowerCase()); if (id) for (const [f, v] of Object.entries(r)) { if (f !== 'title' && !isEmpty(v)) old.push({ id, field: f, value: v }); } else fresh.push(r); if (id) out.updated++; } if (old.length) now.setMany(old); if (fresh.length) out.added = now.createMany(fresh, { label, strict: true }).length;
   });
   return out;
 }
@@ -94,6 +105,13 @@ function FileBox({ onFile, busy }) { const ref = useMemo(() => ({ current: null 
 /** 匯入到現有的資料庫 */
 export function importInto(source) { return sheet(({ close }) => html`<${IntoSheet} source=${source} close=${close} />`, { title: `匯入到「${source.name}」`, size: 'm', center: true }).done; }
 function IntoSheet({ source, close }) {
-  const [table, setTable] = useState(null), done = ({ plan, body, match }) => { try { const r = applyImport(source, body, plan, { match }); close(r); toast(`${[r.added && `新增 ${r.added} 筆`, r.updated && `更新 ${r.updated} 筆`].filter(Boolean).join('、') || '沒有新的資料'}${r.lost ? `，有 ${r.lost} 格看不懂留空` : ''}`, { undo: true }); } catch (e) { toast(e.message, { tone: 'warn' }); } };
+  const [table, setTable] = useState(null), [stuck, setStuck] = useState(null), done = ({ plan, body, match, skip }) => { const bad = skip ? [] : importProblems(source, body, plan, { match }); if (bad.length) return setStuck({ plan, body, match, bad }); try { const r = applyImport(source, body, plan, { match, skip }); close(r); toast(`${[r.added && `新增 ${r.added} 筆`, r.updated && `更新 ${r.updated} 筆`].filter(Boolean).join('、') || '沒有新的資料'}${r.lost ? `，有 ${r.lost} 格看不懂留空` : ''}`, { undo: true }); } catch (e) { toast(e.message, { tone: 'warn' }); } };
+  if (stuck) return html`<${Stuck} ...${stuck} onBack=${() => setStuck(null)} onGo=${() => done({ ...stuck, skip: stuck.bad.map((b) => b.row) })} />`;
   if (!table) return html`<${PickTable} onTable=${setTable} />`; if (table.own) return html`<${Empty} icon="database" title="這是一整個資料庫的備份" text="到資料庫首頁的「匯入」把它放回來。" action=${html`<${Btn} onClick=${() => setTable(null)}>換一個檔案</${Btn}>`} />`; return html`<${ImportTable} table=${table} source=${source} onDone=${done} />`;
+}
+/** 有幾列放不進去：說清楚是哪幾列、跟誰重複，再選要不要跳過 */
+function Stuck({ body, bad, onBack, onGo }) {
+  const ok = body.length - bad.length;
+  return html`<div class="vw-imp"><${Note} tone="warn">有 ${bad.length} 筆放不進去${ok ? `，其他 ${ok} 筆沒問題` : ''}。</${Note}><ul class="vw-dupes">${bad.slice(0, 60).map((b) => html`<li key=${b.row}><b>${b.title || `第 ${b.row + 1} 列`}</b><span>${b.text}</span></li>`)}</ul>${bad.length > 60 && html`<p class="cz-dim">還有 ${bad.length - 60} 筆。</p>`}
+    <footer class="vw-foot">${ok > 0 && html`<${Btn} kind="primary" block onClick=${onGo}>跳過這 ${bad.length} 筆，放進其他 ${ok} 筆</${Btn}>`}<${Btn} block onClick=${onBack}>回去改</${Btn}></footer></div>`;
 }

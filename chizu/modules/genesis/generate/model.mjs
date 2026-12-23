@@ -9,6 +9,8 @@ export function modelFor(want, { images } = {}) {
   try { const p = pickProvider(images ? 'vision' : 'code'); return online(p) ? p : null; } catch { return null; }
 }
 export const canSee = (p) => !!p && p.vision !== false;
+/** 沒有看得懂圖的就算了，不拿別的頂替（按鈕要寫明白會不會把圖送出去） */
+export const eyes = () => { const p = modelFor(null, { images: true }); return canSee(p) ? p : null; };
 
 /** 叫一次模型，回讀好的 JSON。讀不懂會再要一次；兩次都不行丟 AIError('format') */
 export async function askJSON({ system, prompt, images = [], maxTokens = 3000 }, { provider, signal, onUse, onText } = {}) {

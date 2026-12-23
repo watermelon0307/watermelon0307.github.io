@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { buildTopics, recentThemes } from '../../chizu/modules/brain/topics.mjs';
 import { dryness, nextZk, paraOf, pickRecall, planRecall, stageOf, zkCompare, zkParent } from '../../chizu/modules/brain/think.mjs';
 import { cardsFrom, mocBlocks, mocDraft, months } from '../../chizu/modules/brain/moc.mjs';
-import { chunk, cite, coreOf, rank } from '../../chizu/modules/brain/rag-logic.mjs';
+import { chunk, cite, coreOf, rank, isFar } from '../../chizu/modules/brain/rag-logic.mjs';
 
 const NOW = Date.parse('2026-12-23T10:00:00+08:00'), DAY = 864e5, ago = (d) => new Date(NOW - d * DAY).toISOString();
 const DOCS = [['番茄鐘的做法', '二十五分鐘工作、五分鐘休息，四輪之後休息久一點。', ['專注'], 60], ['一次只做一件事', '同時做很多事其實是在快速切換，番茄鐘的做法有用是因為它逼人先決定要做哪一件。', ['專注'], 58], ['深度工作讀書心得', '專注力像肌肉要安排時間練，把手機放到另一個房間。', ['專注'], 90], ['京都三天兩夜', '清水寺看黃昏，嵐山騎腳踏車，咖啡店要訂位。', ['旅行'], 200], ['大阪美食清單', '章魚燒、串炸、大阪燒，順便去京都一日遊。', ['旅行'], 190], ['手沖咖啡參數', '水溫九十二度，粉水比一比十五，悶蒸三十秒。', ['咖啡'], 80], ['咖啡豆筆記', '衣索比亞的水洗豆有花香，手沖水溫可以低一點。', ['咖啡'], 12], ['拿鐵拉花練習', '奶泡要細，濃縮要新鮮。', ['咖啡'], 5]].map(([title, text, tags, d], i) => ({ id: 'n' + i, title, text, tags, time: ago(d) }));
@@ -37,4 +37,8 @@ test('問答：抓得到問題的重點，段落排得對，回答的每一句�
   const src = [{ n: 1, title: '番茄鐘的做法', text: DOCS[0].text }, { n: 2, title: '一次只做一件事', text: DOCS[1].text }], c = cite('番茄鐘是二十五分鐘工作、五分鐘休息[1]。 它有用是因為逼人先決定要做哪一件。[2] 發明的人是義大利人。 他後來寫了一本書[9]。', src);
   assert.deepEqual(c.map((x) => [x.refs, x.ok]), [[[1], true], [[2], true], [[], false], [[], false]], '沒有出處、編號不存在的要標出來');
   const parts = chunk([{ text: '短句一', block: 'a' }, { text: '短句二', block: 'b' }, { text: '長'.repeat(500) + '。' + '文'.repeat(400) + '。', block: 'c' }]); assert.equal(parts[0].block, 'a'); assert.ok(parts[0].text.includes('短句二')); assert.ok(parts.length > 2);
+});
+test('問的事沒寫到：只提到一個詞的不當成答案', () => {
+  const far = rank('手沖咖啡的水溫是多少？', [{ id: 'k', title: '京都三天兩夜', text: '第二天嵐山騎腳踏車。咖啡店記得先訂位。' }]), near = rank('手沖咖啡的水溫是多少？', [{ id: 'k', title: '京都三天兩夜', text: '咖啡店記得先訂位。' }, { id: 'c', title: '手沖咖啡參數', text: '水溫 92 度，粉水比 1:15。' }]);
+  assert.equal(isFar(far), true); assert.equal(isFar(near), false); assert.equal(near[0].id, 'c'); assert.equal(isFar([]), false);
 });

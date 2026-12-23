@@ -14,6 +14,6 @@ export const CostRow = ({ o, go }) => html`<${Row} key=${o.id} icon="hand-coins"
 
 export default function Sums() {
   const pane = usePane(), [n, setN] = useState(12), saved = [...store.all('quotation'), ...store.all('costing')].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
-  return html`<${Shell} tab="sums" class="cl"><nav class="cl-sums">${KINDS.map(([id, name, icon, sub]) => html`<button type="button" key=${id} onClick=${() => pane.go('#/calc/' + id)}><${Icon} n=${icon} /><span><b>${name}</b><small>${sub}</small></span></button>`)}</nav>
-    ${saved.length > 0 && html`<${Section} title="存著的" class="cl-saved"><${List}>${saved.slice(0, n).map((o) => (o.kind === 'quotation' ? QuoteRow({ q: o, go: pane.go }) : CostRow({ o, go: pane.go })))}</${List}>${saved.length > n && html`<${Btn} kind="plain" onClick=${() => setN(n + 30)}>再看多一點</${Btn}>`}</${Section}>`}</${Shell}>`;
+  return html`<${Shell} tab="sums" class="calc"><nav class="calc-sums">${KINDS.map(([id, name, icon, sub]) => html`<button type="button" key=${id} onClick=${() => pane.go('#/calc/' + id)}><${Icon} n=${icon} /><span><b>${name}</b><small>${sub}</small></span></button>`)}</nav>
+    ${saved.length > 0 && html`<${Section} title="存著的" class="calc-saved"><${List}>${saved.slice(0, n).map((o) => (o.kind === 'quotation' ? QuoteRow({ q: o, go: pane.go }) : CostRow({ o, go: pane.go })))}</${List}>${saved.length > n && html`<${Btn} kind="plain" onClick=${() => setN(n + 30)}>再看多一點</${Btn}>`}</${Section}>`}</${Shell}>`;
 }

@@ -70,6 +70,7 @@ export function meets(f, c, deep = false) {
 }
 /** 差在哪裡，一句話 */
 export function differs(f, c) {
-  if (c.type === 'time') { const d = f.times.at(0)?.[0]; return d ? `${+d.slice(0, 4) === new Date().getFullYear() ? '' : +d.slice(0, 4) + ' 年 '}${+d.slice(5, 7)} 月的` : '時間不同'; }
+  // 要的也在同一個月，只說「12 月的」看不出差在哪，連日期一起說
+  if (c.type === 'time') { const d = f.times.at(0)?.[0]; if (!d) return '時間不同'; const day = [c.from, c.to].some((x) => x?.slice(0, 7) === d.slice(0, 7)) ? ` ${+d.slice(8, 10)} 日` : ''; return `${+d.slice(0, 4) === new Date().getFullYear() ? '' : +d.slice(0, 4) + ' 年 '}${+d.slice(5, 7)} 月${day}的`; }
   const l = /^[A-Za-z0-9]/.test(c.label) ? ' ' + c.label : c.label; return c.type === 'kind' ? `不是${l}` : c.type === 'has' ? `沒${l}` : c.type === 'color' ? `看不出${l}` : c.type === 'who' ? `沒提到${l}` : `不是「${c.label}」`;
 }

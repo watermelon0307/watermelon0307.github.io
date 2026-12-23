@@ -6,7 +6,7 @@ import { Page, Btn, IconBtn, Icon, Field, Seg, Toggle, Options, List, Row, Note,
 import { Chizu, ChizuFace, lookNow, festiveNow, skipHoliday, checkHoliday, HAT_NAMES, OUTFIT_NAMES, COAT_NAMES, STATE_NAMES } from '../../mascot/index.mjs';
 import { Body } from './body.mjs';
 import { Acts, usePlay } from './acts.mjs';
-import { Bodies } from './bodies.mjs';
+import { Bodies, FormFace } from './bodies.mjs';
 import { NATURES, SIZE_LIST, WHEN, TOUCH, isOn, whenNow, touchNow, natureNow, sizeNow, bodyNow, sets, saveSet, wear, wearing, put, setWhen, setTouch, allTouch, showPet, hidePet, remember, putBack } from './pet.mjs';
 
 const TABS = [{ v: '', label: '造型' }, { v: 'nature', label: '個性' }, { v: 'acts', label: '動作' }, { v: 'who', label: '角色' }], SHOW = Object.keys(STATE_NAMES), names = (o) => Object.entries(o);
@@ -25,7 +25,7 @@ const short = (n) => (v) => (!v.trim() ? '名字不能空白' : [...v.trim()].le
 async function keepSet() { const l = lookNow(false), t = await prompt({ title: '幫這一套取個名字', validate: short(12), value: [...(bodyNow()?.title || (l.outfit === 'none' ? HAT_NAMES[l.hat] + '芝芝' : `${HAT_NAMES[l.hat]}＋${OUTFIT_NAMES[l.outfit]}`))].slice(0, 12).join('') }); if (t?.trim()) { saveSet(t.trim()); toast('存好了', { icon: 'check', undo: true }); } }
 const manage = () => sheet(() => html`<${Manage} />`, { title: '我的搭配', size: 's' });
 function Manage() { const list = sets(); return list.length ? html`<${List}>${list.map((s) => html`<${Row} key=${s.id} title=${s.title} lead=${html`<${SetFace} s=${s} size=${40} />`} end=${html`<${IconBtn} n="pencil" size="s" label=${`改「${s.title}」的名字`} onClick=${async () => { const t = await prompt({ title: '改名字', value: s.title, validate: short(12) }); if (t?.trim()) store.update(s.id, { title: t.trim() }, { label: '改名字' }); }} /><${IconBtn} n="trash-2" size="s" label=${`刪除「${s.title}」`} onClick=${() => { store.remove(s.id, { label: `刪除搭配「${s.title}」` }); toast('已移到垃圾桶', { undo: true }); }} />`} />`)}</${List}>` : html`<p class="ms-hint">沒有存著的搭配了。</p>`; }
-const SetFace = ({ s, size = 52 }) => { const b = s.body && store.get(s.body); return b && !b.deletedAt ? (b.form === '3d' ? html`<${Icon} n="box" size=${size * 0.6} />` : html`<${Body} body=${b} size=${size} still />`) : html`<${ChizuFace} size=${size} hat=${s.look?.hat || 'plain'} coat=${s.look?.coat || 'cream'} animated=${false} />`; };
+const SetFace = ({ s, size = 52 }) => { const b = s.body && store.get(s.body); return b && !b.deletedAt ? (b.form !== 'pic' ? html`<span class="ms-form-face" style=${{ width: size + 'px', height: size + 'px' }}><${FormFace} o=${b} size=${size} /></span>` : html`<${Body} body=${b} size=${size} still />`) : html`<${ChizuFace} size=${size} hat=${s.look?.hat || 'plain'} coat=${s.look?.coat || 'cream'} animated=${false} />`; };
 function Wardrobe() {
   const l = lookNow(), fest = festiveNow(), own = bodyNow(), list = sets(), on = own ? null : l;
   return html`${own && html`<${Note} icon="shirt">現在是「${own.title}」。帽子和衣服只有芝芝能穿，選了就會換回芝芝。</${Note}>`}
@@ -50,7 +50,7 @@ function Nature() {
 async function bringIn() {
   const [f] = await pickFiles({ accept: '.json,application/json' }); if (!f) return; try { if (f.size > 60e6) throw new Error('這個檔案太大了。'); const { readPet, applyPet } = await import('./share.mjs'), p = readPet(await f.text()), old = remember(), about = ['一套搭配', p.body && `角色「${p.body.title}」`, p.acts.length && `${p.acts.length} 個動作`].filter(Boolean).join('、'); if (!(await confirm({ title: `換成「${p.name}」？`, text: `會加入${about}，現在這一套不會不見。`, ok: '換上' }))) return; await applyPet(p); const step = store.lastTx; toast('換好了', { icon: 'check', action: { label: '復原', run: () => { store.undoStep(step); putBack(old); } } }); } catch (e) { toast(e.message || '讀不懂這個檔案', { tone: 'bad', ms: 5000 }); }
 }
-async function sendOut() { const { packPet } = await import('./share.mjs'), solid = bodyNow()?.form === '3d', p = await packPet(bodyNow()?.title || '我的芝芝'); download(JSON.stringify(p), `${p.name}.chizu-pet.json`, 'application/json'); toast(solid ? '匯出好了，不含 3D 模型檔' : '匯出好了', { icon: 'check' }); }
+async function sendOut() { const { packPet } = await import('./share.mjs'), solid = (bodyNow()?.form || 'pic') !== 'pic', p = await packPet(bodyNow()?.title || '我的芝芝'); download(JSON.stringify(p), `${p.name}.chizu-pet.json`, 'application/json'); toast(solid ? '匯出好了，不含模型檔' : '匯出好了', { icon: 'check' }); }
 function reset() { const old = remember(); ['look', 'size', 'nature', 'when', 'touch', 'body', 'holiday', 'skip'].forEach((k) => put(k, undefined)); toast('回到原本的樣子了', { action: { label: '復原', run: () => putBack(old) } }); }
 
 export default function Room({ path, pane }) {
@@ -60,6 +60,6 @@ export default function Room({ path, pane }) {
     <div class="ms-left"><${Stage} size=${{ narrow: 168, mid: 230 }[pane.size] || 290} show=${show} setShow=${setShow} now=${now} />
       ${on ? html`<${Btn} block size="l" icon="house" onClick=${hidePet}>讓牠回房間</${Btn}>` : html`<${Btn} block size="l" kind="primary" onClick=${() => showPet()}>放到桌面上</${Btn}>`}</div>
     <div class="ms-right"><${Seg} block label="芝芝的房間" value=${tab} options=${TABS} onChange=${(v) => pane.go('#/mascot' + (v ? '/' + v : ''), { replace: true })} />
-      <div class="ms-tab" key=${tab}>${tab === 'nature' ? html`<${Nature} />` : tab === 'acts' ? html`<${Acts} now=${now} />` : tab === 'who' ? html`<${Bodies} />` : html`<${Wardrobe} />`}</div></div>
+      <div class="ms-tab" key=${tab}>${tab === 'nature' ? html`<${Nature} />` : tab === 'acts' ? html`<${Acts} now=${now} />` : tab === 'who' ? html`<${Bodies} now=${now} />` : html`<${Wardrobe} />`}</div></div>
   </div></${Page}>`;
 }

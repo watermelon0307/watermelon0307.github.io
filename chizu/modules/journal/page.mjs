@@ -11,7 +11,7 @@ import { stickerSVG } from './stickers.mjs';
 import { drawStamp } from './stamps.mjs';
 import { strokeSVG } from './brushes.mjs';
 import { labelArt, labelOf } from './labels.mjs';
-import { autoText, calModel, tableModel, trackModel, shapeSVG, markSVG, moonSVG, safe } from './model.mjs';
+import { autoText, calModel, tableModel, trackModel, shapeSVG, markSVG, moonSVG, shiftDate, safe } from './model.mjs';
 loadCSS(new URL('./paper.css', import.meta.url).href);
 
 export { W, H };
@@ -79,7 +79,7 @@ function PhotoEl({ el, page, paper, mode, writing }) {
   const [bx, by, bw, bh] = g.box, empty = !el.blob, cap = g.cap && { ...el, x: 0, y: 0, w: g.cap[2], h: g.cap[3], font: el.capFont || st.pen, size: Math.min(14, g.cap[3] * 0.5), lh: g.cap[3], color: el.capColor || '#5B4A40', align: 'center', fit: 1, hint: '' };
   return html`<svg class=${cx('jn-photo', g.shadow && mode !== 'mini' && 'has-lift', empty && 'is-empty')} width=${el.w} height=${el.h} viewBox=${`0 0 ${el.w} ${el.h}`} role=${el.blob ? 'img' : undefined} aria-label=${el.blob ? el.cap || '照片' : undefined}><defs><clipPath id=${id}><path d=${g.clip} /></clipPath>${m && html`<filter id=${id + 'f'} color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values=${[...m.slice(0, 3), 0, m[3], ...m.slice(4, 7), 0, m[7], ...m.slice(8, 11), 0, m[11], 0, 0, 0, 1, 0].join(' ')} /></filter>`}</defs>
     ${g.out && html`<path d=${g.out} fill=${g.paper || '#fff'} />`}${empty ? html`<path d=${g.clip} fill=${mix(st.tint, st.main, 0.16)} fill-opacity=".72" /><path d=${g.clip} fill="none" stroke=${st.main} stroke-opacity=".34" stroke-width="1" stroke-dasharray=${live ? '4 4' : undefined} /><g transform=${`translate(${f(bx + bw / 2)} ${f(by + bh / 2)}) scale(${f(Math.min(1, Math.min(bw, bh) / 76))})`} stroke=${mix(st.main, st.ink, 0.25)} stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".6"><path d="M-14-10H14V11H-14ZM-14 6L-5-2L2 4L6.500 0L14 7" /><circle cx="6" cy="-4" r="2.2" /></g>`
-    : html`<g clip-path=${`url(#${id})`}><path d=${g.clip} fill="#EDE7DD" />${url && html`<image href=${url} x=${p.x} y=${p.y} width=${p.w} height=${p.h} preserveAspectRatio="none" filter=${m ? `url(#${id}f)` : undefined} />`}</g>`}<g dangerouslySetInnerHTML=${{ __html: g.over }}></g></svg>
+    : html`<g clip-path=${`url(#${id})`}><path d=${g.clip} fill="#EDE7DD" />${url && html`<image href=${url} x=${p.x} y=${p.y} width=${p.w} height=${p.h} preserveAspectRatio="none" filter=${m ? `url(#${id}f)` : undefined} />`}</g>`}<g fill="none" dangerouslySetInnerHTML=${{ __html: g.over }}></g></svg>
     ${cap && html`<div class="jn-cap" data-cap="1" style=${{ left: g.cap[0] + 'px', top: g.cap[1] + 'px', width: g.cap[2] + 'px', height: g.cap[3] + 'px' }}><${Words} t=${cap} text=${el.cap || (mode === 'view' && el.blob ? '寫一句' : '')} empty=${!el.cap} paper=${{}} hidden=${writing} /></div>`}`;
 }
 
@@ -94,7 +94,7 @@ function GridEl({ el, page, paper, mode, writing }) {
   return html`<${Raw} s=${m.svg} />${m.texts.map((t) => html`<div key=${t.k} class="jn-at" style=${{ left: f(t.x) + 'px', top: f(t.y) + 'px', width: f(t.w) + 'px', height: f(t.h) + 'px' }}><${Words} t=${t} text=${t.s} paper=${paper} hidden=${writing && writing === (t.k[0] === 'n' ? t.k.slice(1) : t.k)} /></div>`)}
     ${mode === 'view' && m.cells.map((c) => html`<button type="button" key=${'b' + c.k} class=${cx('jn-cell', tiny)} data-k=${c.k} aria-label=${c.label} aria-pressed=${c.on} style=${{ left: f(c.x) + 'px', top: f(c.y) + 'px', width: f(c.w) + 'px', height: f(c.h) + 'px' }}></button>`)}`;
 }
-const Simple = { sticker: (el) => stickerSVG(el.s, el.w, el.color), tape: (el) => tapeSVG(el.s, el.w, el.h), shape: shapeSVG, moon: (el, page) => moonSVG(page.date, el.w, el.lit, el.dark), sky: (el, page) => (page.weather?.sky ? stickerSVG('sky.' + page.weather.sky, el.w) : ''), mood: (el, page) => (page.mood ? stickerSVG('mood.m' + page.mood, el.w, safe(el.color)) : '') };
+const Simple = { sticker: (el) => stickerSVG(el.s, el.w, el.color), tape: (el) => tapeSVG(el.s, el.w, el.h), shape: shapeSVG, moon: (el, page) => moonSVG(shiftDate(page.date, el.at), el.w, el.lit, el.dark), sky: (el, page) => (page.weather?.sky ? stickerSVG('sky.' + page.weather.sky, el.w) : ''), mood: (el, page) => (page.mood ? stickerSVG('mood.m' + page.mood, el.w, safe(el.color)) : '') };
 const FULL = { text: TextEl, photo: PhotoEl, stamp: StampEl, ink: InkEl, pad: PadEl, cal: GridEl, table: GridEl, track: GridEl };
 const NAMES = { text: '文字', photo: '照片', sticker: '貼紙', tape: '膠帶', stamp: '印章', ink: '筆畫', pad: '手寫', shape: '圖形', cal: '月曆', table: '表格', track: '點點看', moon: '月亮', sky: '天氣', mood: '心情' };
 export const typeName = (el) => (el.t === 'text' ? listText(el, {}).slice(0, 14) || el.hint || '文字' : NAMES[el.t] || '東西');

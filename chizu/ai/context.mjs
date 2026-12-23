@@ -30,8 +30,9 @@ export function objectText(o, max = 6000) {
 }
 export const wrapData = (label, text) => `<資料 來源="${String(label).replace(/["<>]/g, '')}">\n${String(text).replace(/<\/?資料/g, '＜資料')}\n</資料>`;
 
+// persona.about 是 false：這位助手不帶使用者的自我介紹、記憶和全站的說話方式（應用裡的專屬助手預設這樣）
 export function systemPrompt(persona, { spaceId } = {}) {
-  const on = [...modules.values()].filter((m) => !m.hidden).map((m) => m.name), about = [settings.peek('me.name') && `希望你叫他「${settings.peek('me.name')}」。`, settings.peek('ai.about', '')].filter(Boolean).join('\n'), mem = settings.peek('ai.memory', []), tone = settings.peek('ai.tone', ''), sk = skillsFor(persona), space = spaceId && store.peek(spaceId);
+  const on = [...modules.values()].filter((m) => !m.hidden).map((m) => m.name), own = persona.about !== false, about = own && [settings.peek('me.name') && `希望你叫他「${settings.peek('me.name')}」。`, settings.peek('ai.about', '')].filter(Boolean).join('\n'), mem = own ? settings.peek('ai.memory', []) : [], tone = own && settings.peek('ai.tone', ''), sk = skillsFor(persona), space = spaceId && store.peek(spaceId);
   const at = place.peek(), seen = placeText(at, { forAI: true }), where = modules.get(route.peek().id)?.name || route.peek().id, sel = (at?.ids || []).map((i) => store.peek(i)).filter(canShareWithAI);
   return [
     `你是${persona.id === 'chizu' ? '芝芝（CHIZU）' : `「${persona.title}」`}，住在「芝芝」這個 App 裡的助手，是一隻戴著起司帽的奶油小貓。你可以操作這個 App 裡的所有功能。`,

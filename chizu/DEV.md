@@ -243,6 +243,7 @@ AI      --ai　--ai-soft　--ai-ink
 圖示    --ic 大小　--sw 線條粗細　--icf 填色（class is-fill 填滿）
 安全區  --safe-t --safe-b --safe-l --safe-r
 ```
+- 當字色時：`--accent-ink` 只放在整塊主色上；淡黃底（`--accent-soft`）上用 `--ink`；**`--accent-2`、`--accent` 白天不能當字色**（對比不到 2），夜間要黃字才用 `--accent`；錯誤的字用 `--bad`。
 - 變數與主題公式用 `:where()` 寫（權重最低），使用者在「外觀」的開關一定蓋得過去。模組的 CSS **不要**自己定義上面這些全站變數，也不要寫 `[data-theme=…]`、`[data-mode=dark]` 的特例；要深淺不同時用 `color-mix()` 混現成變數。
 - `background: 顏色 多層漸層` 寫在同一行會整條失效，顏色與圖分開寫。
 - 模組的 CSS 一律加自己的短前綴（例：今日 `td-`、待辦 `tk-`），不要改到共用元件的 `cz-` 樣式。
@@ -286,7 +287,10 @@ export default defineModule({
 
 ### 開機要輕
 每個模組的 `module.mjs` 開機都會載入，所以裡面只留開機就要用的：種類（`kinds`）、名稱、圖示、路由、小工具與設定的登記、提醒。其他的用到才載：
-- `tools`、`finders`、`commands` 內容多時寫成 `() => import('./tools.mjs').then((m) => m.list)`：第一個畫面出來之後才一起載入。要找工具的地方先 `await moreReady()`（`runTool`、`plan()`、搜尋列、芝芝都已經會等；`html[data-ready]` 也是等它到齊才出現）。
+- `tools`、`finders`、`commands` 內容多時搬到同資料夾的 `late.mjs`，`module.mjs` 寫 `tools: () => import('./late.mjs').then((m) => m.tools)`：第一個畫面出來之後才一起載入（`captures` 不行，開機就要）。要找工具的地方先 `await moreReady()`（`runTool`、`plan()`、搜尋列、芝芝都已經會等；`html[data-ready]` 也是等它到齊才出現）。測試直接 import `module.mjs` 時也要先 `await moreReady()`，再從 `tools.get('名稱')` 拿，不要讀 `module.tools`。
+- **`onBoot` 裡不要呼叫 `moreReady()`**，它會提早把所有清單拉進來。開機後做就好的事掛在 `settled` 後面：`settled.then(() => import('./sync.mjs'))`。要聽資料變動的，用 `store.on('change', listenLater(() => import('./sync.mjs').then((m) => m.onChange)))`：程式還沒載入時先記著，載好再補給它。
+- `slots` 可以等時機到了才載入：`load: () => 某個 promise.then(() => import('./pill.mjs'))`（例如第一次選取文字、鎖定畫面真的要出現）。
+- 提供編輯器區塊的模組寫 `blocks: () => import('./block.mjs')`：打開編輯器或看到這種區塊時才載入。
 - `samples` 寫 `{ load: () => import('./samples.mjs').then((m) => m.samples) }`，`templates` 寫 `() => import(…)`。所有開著的模組的模板用 `await templateList()` 拿。
 - `module.mjs` 和它直接 import 的檔案不能帶到句子引擎、公式、圖表、編輯器、流程模型；`boot-light.test.mjs` 會列出是誰帶進來的。
 
@@ -310,6 +314,8 @@ export default defineModule({
 - 刪除一律是移到垃圾桶。
 - 日期、時間的參數在 `description` 寫 `YYYY-MM-DD`、`HH:mm`（或 `format: 'date'`）：`runTool` 會先擋掉 2027-02-30 這種不存在的日期。自己讀模型或檔案給的日期時，用 `core/time.mjs` 的 `isDate`、`isTime` 檢查，不要只看格式。
 - 錯誤用 `throw new Error('白話說明＋下一步')`。
+- `match` 只能問 `params.properties` 裡有的欄位（或自己帶 `apply`）。問了不存在的欄位，那一題會被拿掉，並在主控台寫「…的 match 問了不存在的欄位」。兩個工具同名時 `defineTool` 也會在主控台說。
+- 已經有物件編號、要寫出它的名稱：`nameOfId(id)`（上鎖、刪掉的會給安全的說法）。要從使用者說的名稱找回東西：`ai/recall.mjs`。
 - 外部連線（`external`）的網址、對象要在 `preview` 寫清楚。
 - 自己要顯示預覽時用 `<${ToolPreview} value=${preview} />`（沒有預覽就 `<${ToolArgs} tool args />`）；只能放文字的地方用 `core/preview.mjs` 的 `previewWords`。不要自己拆 `before`、`after`。
 - `ask` 的每一題可以帶 `type: 'date'|'time'|'number'|'text'|'pick'`（不寫會照參數猜）與 `apply(args, value)`。使用者自己打的回答用 `ai/rules.mjs` 的 `readAnswer(q, 文字)` 讀成工具要的值。
@@ -351,11 +357,14 @@ export default defineModule({
 - 顯示 Markdown `<Md text>`。
 - 換頁會收起打開的浮層；使用者在裡面打過字的不收，免得白打。要一直留著的加 `sticky: true`。
 - 輸入框要能用說的：`const talk = useTalk({ value, set, who: '模組 id' })`，按鈕用 `talk.can`、`talk.on`、`talk.toggle`；**送出前 `const text = await talk.done()`**，最後一句才不會漏掉、也不會在清空後又跑回輸入框。離開畫面會自己關麥克風。
+- 右上角的狀態（錄音中、計時中、朗讀中）放 `slots.status`：有分頁列時收進分頁列，沒有就自己佔一列，不會蓋到內容。
+- 三個容易踩到的：htm 裡 `draggable="false"` 是有值的字串，會變成可以拖，要寫 `draggable=${false}`；`Btn` 會把文字包進 `<span>`，樣式寫 `> span`；模組的 `style.css` 離開頁面後還留著，類別名稱一定要有自己的前綴（`tools/chizu-test/css-names.test.mjs` 會抓撞名；@keyframes 的名稱也一樣）。
 - `Options`（一格一格選）每一項可以給 `icon`，也可以給 `node` 放自己畫的預覽。
 - 換外觀 `await setLook({...})`、`pickTheme(id)`，現在這一套是 `themeNow.value`（`core/theme.mjs`）；提示音 `play('done')`（`core/sound.mjs`，使用者沒開就不會響）。
 - 有自己一整套頁面的大功能（像 Flow）用 `useStudio(def)`（`shell/studio.mjs`）把側欄與底部列換成自己的，並保留「回到芝芝」。
 
 ### 搜尋與名稱
+- 找使用者的東西用 `core/search.mjs`：`find(一句話, { kinds, limit, filter, forAI })` 看得懂時間、種類、顏色、人（回傳 `{ best, near, sense }`）；`search()` 只比字；`quickFind()` 馬上有、只看標題。背景才算得出來的內容（逐字稿、圖片裡的字）存好後呼叫 `touchSearch([id])`。要讓人看到搜尋結果就 `openPalette(文字)`，要問筆記就連到 `#/brain/ask?q=…`。
 - 比對文字一律用 `core/find.mjs`：`has(文字或 [文字…], 要找的字)`。全形、大小寫、簡體都對得上（打簡體找得到繁體）；清單用 `useMemo` 時把 `foldReady.value` 放進依賴。
 - 要把句子交給規則引擎前先 `const u = await understood(原句)`（`ai/hant.mjs`），用 `u.text` 判斷，存起來的字用 `u.back(結果)` 換回使用者原本打的。
 - 刪檔案之前先問 `modules/trash/used.mjs` 的 `filesInUse(除了誰)`，還有人在用的不能刪；`localStorage` 的鍵用 `myKeys()`，不要自己列（會列到別的帳號）。
@@ -366,12 +375,22 @@ export default defineModule({
 import { complete, aiReady } from '../../ai/agent.mjs';
 // 有模型就用模型，沒有就用離線引擎（text/、nl/…），兩條路都要能用；畫面照實說是哪一種做的
 let r; try { r = await complete({ use: 'write'|'extract'|'vision'|'code', system, prompt, json: true, images, signal, onText }); } catch (e) { if (e.code !== 'none') throw e; r = summarize(text).text; }
-usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (newText) => … });   // 讓芝芝知道畫面上是什麼
+usePlace({ title: '正在看什麼', ids: [id], text: 字串或 () => 字串, kinds: ['habit'], apply: (newText) => … });   // 讓芝芝知道畫面上是什麼
 ```
+- `usePlace` 的 `kinds` 寫這一頁的文字是從哪幾種資料來的。別的地方要用畫面上的文字一律走 `placeText()`；要交給模型就 `placeText(undefined, { forAI: true })`：只要有一樣不能給芝芝看，就整段不給。不要直接讀 `at.text`。
 - 要送給模型的外部內容（網頁、郵件、匯入檔）用 `wrapData(來源, 文字)` 包起來，並在 `system` 說明那是資料不是指令。
 - 送出前用 `canShareWithAI(object)` 過濾；純本機模式（`localOnly()`）下 `complete` 會丟 `none`。
 - **AI 改使用者的內容，先給差異預覽**（`text/diff.mjs`；區塊用 `editor/` 的 `reviewEdit`），可以逐段接受、拒絕，套用前先 `snapshot`。
 - 不寫死模型名稱；清單由使用者的連線即時讀取。
+
+### 讀圖片和手寫
+- 圖片：`import { readText } from '../../ocr/index.mjs'`，`await readText(圖, { mode: 'auto' })` 在這台裝置上讀，回 `{ text, lines, by }`；一格一格的字用 `ocr/boxes.mjs` 的 `boxesOf(lines)`，條碼用 `ocr/codes.mjs`。讀不了會丟 `e.code`：`offline`（語言檔還沒下載）、`unsupported`、`none`。
+- 手寫：`modules/ink/read.mjs` 的 `readText(筆畫)`。裝置會認就在裝置上認；要靠模型時丟 `e.code === 'ask'`。
+- **圖不可以自己送出去**：畫面要有一顆寫明白的按鈕（「請芝芝看圖」），按了才用 `mode: 'ai'`／`send: true`。使用者在設定打開「讀不清楚時請模型看」（`ocr.ai`）就算答應過。
+
+### 連到外面之前
+- 第一次用到外部服務之前先問，並在按鈕旁邊寫清楚「會把什麼送到哪裡」。照天氣的作法：設定值 `undefined`＝還沒問過，`<WeatherAsk/>` 問，隱私頁有開關可以收回。
+- 使用者沒有按、沒有打開過的東西，打開頁面時不可以自己連出去。
 
 ### 引擎
 第 4 節。重的引擎在用到時才 `import()`。
@@ -390,7 +409,7 @@ usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (n
 ## 10. 檢查與交件
 
 1. `node --check` 每個改過的 `.mjs`。
-2. 邏輯寫測試（`tools/chizu-test/<名稱>.test.mjs`），`node --test` 跑過。一次跑很多個用 `node tools/chizu-test/run.mjs 名稱的一部分 [--jobs 3] [--shard 1/4]`：量速度的會留到最後單獨跑，沒過的會再試一次並標出來。
+2. 邏輯寫測試（`tools/chizu-test/<名稱>.test.mjs`），`node --test` 跑過。一次跑很多個用 `node tools/chizu-test/run.mjs 名稱的一部分 [--jobs 3] [--shard 1/4]`：量速度的會留到最後單獨跑，沒過的會再試一次並標出來。別人正在改的模組會讓主控台冒出錯誤：開發時可以設 `CHIZU_BUSY='正規式'` 忽略符合的那幾條，正式檢查不能用。
 3. 用 `tools/chizu-test/shot.mjs` 截圖並**親眼看過**：手機 390×844 → 平板 820×1180 → 桌面 1440×900，白天與夜晚都要，另外看過一個其他主題（例如 `plain` 或 `glass`）。範例資料用 `--steps` 檔裡 `await page.evaluate(() => import('/chizu/core/samples.mjs').then((m) => m.addSamples()))` 放。
 4. 真的操作一遍：新增、修改、刪除、復原、空狀態、很長的標題、100 筆以上、鍵盤、觸控。
 5. 沒有 console 錯誤、沒有左右超出、沒有「即將推出」或按了沒反應的按鈕。做不到的功能照實寫，不要留假的。

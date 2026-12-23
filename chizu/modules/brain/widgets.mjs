@@ -17,7 +17,7 @@ export function Again({ size }) {
 }
 export function Lately({ size }) {
   const t = useTopics(), list = (t.themes || []).slice(0, size === 's' ? 3 : 5);
-  return html`<${Box} title="最近在想" to="#/brain">${list.length ? html`<ul class="br-wl is-words">${list.map((x) => html`<li key=${x.word}><a href="#/brain"><b>${x.word}</b><small>${x.now.length} 次</small></a></li>`)}</ul>` : html`<p class="td-quiet">${t.ready ? '還看不出重複的主題。' : '正在看…'}</p>`}</${Box}>`;
+  return html`<${Box} title="最近在想" to="#/brain">${list.length ? html`<ul class="br-wl is-words">${list.map((x) => html`<li key=${x.word}><a href="#/brain"><b>${x.word}</b><small>${x.now.length} 則</small></a></li>`)}</ul>` : html`<p class="td-quiet">${t.ready ? '還看不出重複的主題。' : '正在看…'}</p>`}</${Box}>`;
 }
 export function Saved({ size, cfg = {}, setCfg, edit }) {
   const all = savedSearches(), it = all.find((x) => x.id === cfg.id) || all[0], [list, setList] = useState(null), n = store.all('note').length + store.all('task').length;

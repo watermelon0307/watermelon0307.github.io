@@ -9,7 +9,7 @@ await withBrowser(async ({ open }) => {
   const go = async (h) => { await page.evaluate((x) => window.go(x), h); await page.waitForTimeout(250); }, all = (kind) => page.evaluate((k) => S.all(k), kind);
 
   await test('便簽：寫一句撕下來，往旁邊滑掉會不見，按復原就回來，一行變一件待辦', async () => {
-    await page.getByPlaceholder('寫一句').fill('買燈泡\n換門鎖'); await page.getByRole('button', { name: '撕下來' }).click(); const slip = page.locator('.mm-slip').filter({ hasText: '買燈泡' }); await slip.waitFor(); await page.waitForTimeout(400); const b = await slip.boundingBox();
+    await page.getByPlaceholder('寫一句').fill('買燈泡\n換門鎖'); await page.getByRole('button', { name: '撕下來' }).click(); const slip = page.locator('.memo-slip').filter({ hasText: '買燈泡' }); await slip.waitFor(); await page.waitForTimeout(400); const b = await slip.boundingBox();
     await page.mouse.move(b.x + 40, b.y + 15); await page.mouse.down(); await page.mouse.move(b.x + 120, b.y + 16, { steps: 4 }); await page.mouse.move(b.x + 260, b.y + 16, { steps: 4 }); await page.mouse.up(); await slip.waitFor({ state: 'detached' }); await page.getByRole('button', { name: '復原' }).click(); await slip.waitFor();
     const made = await page.evaluate(async () => { const m = await import('/chizu/modules/memo/slips.mjs'), s = S.all('memo')[0], t = m.toTasks(s); return { n: t.length, titles: t.map((x) => x.title), link: t[0].links[0].to === s.id, torn: !!S.peek(s.id).tornAt }; }); assert.deepEqual(made, { n: 2, titles: ['買燈泡', '換門鎖'], link: true, torn: true });
   });
@@ -44,7 +44,7 @@ await withBrowser(async ({ open }) => {
   });
   await test('今日頁的小工具：空的、有資料、每一種大小都畫得出來，心情可以直接按', async () => {
     const put = (size) => page.evaluate(async (size) => { const { settings } = await import('/chizu/core/settings.mjs'); settings.set('today.layouts', [{ id: 'day', name: '平日', icon: 'sun', items: [['countdown.big', 'l'], ['post.box', 'm'], ['memo.pad', 'm'], ['mood.tap', 'm'], ['bottle.one', 'm']].map(([id, big]) => ({ id, size: size || big })) }]); settings.set('today.layout', 'day'); }, size);
-    await put('s'); await go('#/today'); for (const x of ['.cd-w', '.mm-wd', '.mo-wd', '.bt-wd', '.po-wd']) await page.locator(x).waitFor(); assert.deepEqual(await overflow(page), []); await put(); await page.waitForTimeout(400); assert.deepEqual(await overflow(page), []);
+    await put('s'); await go('#/today'); for (const x of ['.cd-w', '.memo-wd', '.mo-wd', '.bt-wd', '.po-wd']) await page.locator(x).waitFor(); assert.deepEqual(await overflow(page), []); await put(); await page.waitForTimeout(400); assert.deepEqual(await overflow(page), []);
     const n = await page.evaluate(() => S.all('health').length); await page.locator('.mo-wd').getByRole('button', { name: '很好' }).click(); await page.waitForFunction((n) => S.all('health').some((o) => o.value === 5) && S.all('health').length >= n, n);
   });
   await test('思考室有模型時：追問用它問的話；模型壞掉換成內建的問題；設成不給芝芝看就一個字都不送', async () => {

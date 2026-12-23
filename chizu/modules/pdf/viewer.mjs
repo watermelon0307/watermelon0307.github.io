@@ -22,6 +22,7 @@ import { fileOf, passOf, keepPass, replaceFile } from './save.mjs';
 import { ToolBar, toolOf, prefs } from './bar.mjs';
 import { pickStamp } from './sign.mjs';
 import { Side } from './side.mjs';
+import { Missing } from '../reader/missing.mjs';
 
 const LIB = new URL('../../../vendor/pdfjs/pdf.min.mjs', import.meta.url).href, view = () => ({ night: false, two: false, zoom: 'auto', ...settings.get('pdf.view', {}) }), setView = (p) => settings.set('pdf.view', (v = {}) => ({ ...v, ...p }));
 async function load(id) { const b = store.peek(id), got = await openPdf(await fileOf(b), { password: passOf(id) }); try { const lib = await import(LIB), first = (await got.doc.getPage(1)).getViewport({ scale: 1 }); return { id, blobId: b.blobId, lib, first, ...got }; } catch (e) { got.close(); throw e; } }
@@ -29,6 +30,7 @@ async function load(id) { const b = store.peek(id), got = await openPdf(await fi
 export default function Viewer({ id, query }) {
   useBare(true); const book = bookOf(id), [got, err, again] = useAsync(() => load(id), [id, book?.blobId]); useEffect(() => () => got?.close(), [got]);
   if (err?.code === 'password' || err?.code === 'wrong') return html`<${Locked} title=${titleOf(book)} wrong=${err.code === 'wrong'} onTry=${(p) => { keepPass(id, p); again(); }} />`;
+  if (err?.code === 'nofile') return html`<div class="pf-wait"><${Missing} id=${id} home="#/pdf" onBack=${again} /></div>`;
   if (err) return html`<div class="pf-wait"><${Empty} icon="file-pdf" title="打不開這份 PDF" text=${err.message} action=${html`<${Btn} kind="soft" onClick=${() => go('#/pdf')}>回到 PDF</${Btn}><${Btn} kind="plain" onClick=${again}>再試一次</${Btn}>`} /></div>`;
   if (!got || got.id !== id || got.blobId !== book?.blobId) return html`<div class="pf-wait"><${Spinner} label="打開中" /></div>`; return html`<${Pdf} key=${got.blobId} id=${id} got=${got} query=${query || {}} />`;
 }

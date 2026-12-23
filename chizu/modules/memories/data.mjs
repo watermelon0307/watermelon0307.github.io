@@ -19,7 +19,7 @@ export const capsules = () => store.all('capsule').slice().sort((a, b) => (a.ope
 export const stateOf = (c, now = Date.now()) => (c.state === 'opened' ? 'opened' : Date.parse(c.openAt) <= now ? 'ready' : 'sealed');
 export const daysLeft = (c) => Math.max(0, diffDays(today(), dateOf(c.openAt)));
 export const passed = (c) => { const a = Date.parse(c.sealedAt), b = Date.parse(c.openAt); return b > a ? Math.min(1, Math.max(0, (Date.now() - a) / (b - a))) : 1; };
-async function pack(list) { const out = []; for (const x of list) { const b = typeof x === 'string' ? await blobs.get(x) : x; if (!b) continue; const s = (await shrinkTo(b, 1600, 0.82))?.blob || b; out.push({ mime: s.type || 'image/jpeg', data: toB64(await s.arrayBuffer()) }); } return out; }
+async function pack(list) { const out = []; for (const x of list) { const b = typeof x === 'string' ? await blobs.blob(x) : x; if (!b) continue; const s = (await shrinkTo(b, 1600, 0.82))?.blob || b; out.push({ mime: s.type || 'image/jpeg', data: toB64(await s.arrayBuffer()) }); } return out; }
 export async function makeCapsule({ title, text = '', photos = [], date, pass = '' }, more) {
   if (!text.trim() && !photos.length) throw new Error('放一點東西進去：寫幾句話，或放一張照片'); if (!isDate(date)) throw new Error('選一下哪天打開'); if (date <= today() && !more?.sample) throw new Error('打開的日子要在明天以後');
   const id = newId('capsule'), openAt = toISO(at(date, '09:00')), sealed = await seal({ v: 1, text: text.trim(), photos: await pack(photos), wroteAt: nowISO() }, { id, openAt, pass }), sealedId = await blobs.put(new Blob([JSON.stringify(sealed)], { type: 'application/json' }), { name: '時光膠囊' });
@@ -27,7 +27,7 @@ export async function makeCapsule({ title, text = '', photos = [], date, pass = 
 }
 /** 打開：還沒到時間、密語不對都會丟出白話的錯誤 */
 export async function openCapsule(c, pass = '') {
-  const file = await blobs.get(c.sealedId); if (!file) throw new Error('這個膠囊的內容不在這台裝置上，先同步再試。'); const x = await unseal(JSON.parse(await file.text()), { id: c.id, openAt: c.openAt, pass }, await trueNow()); if (c.state !== 'opened') store.update(c.id, { state: 'opened', openedAt: nowISO() }, { label: '打開時光膠囊', undo: false });
+  const file = await blobs.blob(c.sealedId); if (!file) throw new Error('這個膠囊的內容不在這台裝置上，先同步再試。'); const x = await unseal(JSON.parse(await file.text()), { id: c.id, openAt: c.openAt, pass }, await trueNow()); if (c.state !== 'opened') store.update(c.id, { state: 'opened', openedAt: nowISO() }, { label: '打開時光膠囊', undo: false });
   return { ...x, photos: x.photos.map((p) => new Blob([fromB64(p.data)], { type: p.mime })) };
 }
 /** 打開之後留下來：變成一段回憶，照片放進相冊 */

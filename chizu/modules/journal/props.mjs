@@ -10,14 +10,14 @@ import { INKS, stampOf } from './stamps.mjs';
 import { LABELS, labelOf } from './labels.mjs';
 import { stickerOf } from './stickers.mjs';
 import { normR, center } from './gear.mjs';
-import { inkDots, softDots } from './trays.mjs';
+import { inkDots, softDots, WHITE } from './trays.mjs';
 
 const Tile = ({ label, on, onClick, children, c }) => html`<button type="button" class=${cx('jn-cellb', on && 'is-on', c)} aria-label=${label} title=${label} aria-pressed=${on} onClick=${onClick}>${children}</button>`;
 const Grid = ({ min = 76, children }) => html`<div class="jn-grid" style=${{ '--min': min + 'px' }}>${children}</div>`;
 const num = (v, d = 0) => Number(v).toFixed(d).replace(/\.0$/, '');
 
 function TextProps({ el, page, put }) {
-  const [tab, setTab] = useState('font'), s = styleOf(page.style), faces = faceList(), setBg = (l) => put(l ? { bg: l.id, px: l.pad[0], py: l.pad[1], fill: el.fill || (['line', 'dash', 'double', 'bracket'].includes(l.id) ? '#FFFFFF' : s.tint), h0: undefined } : { bg: undefined, px: 0, py: 0 }, '換文字的底');
+  const [tab, setTab] = useState('font'), s = styleOf(page.style), faces = faceList(), setBg = (l) => put(l ? { bg: l.id, px: l.pad[0], py: l.pad[1], fill: el.fill || (WHITE.includes(l.id) ? '#FFFFFF' : s.tint), ...(l.id === 'rule' && { edge: s.ink }), h0: undefined } : { bg: undefined, px: 0, py: 0 }, '換文字的底');
   return html`<${Seg} block value=${tab} label="文字" options=${[{ v: 'font', label: '字' }, { v: 'flow', label: '排列' }, { v: 'bg', label: '底' }]} onChange=${setTab} />
     ${tab === 'font' && html`<div class="jn-faces-row">${faces.map((f) => html`<button type="button" key=${f.id} class=${cx('jn-face', el.font === f.id && 'is-on')} style=${{ fontFamily: f.stack, fontWeight: f.weight, fontStyle: f.italic ? 'italic' : undefined }} onClick=${() => put({ font: f.id }, '換字體')}>${f.name}</button>`)}<a class="jn-face is-add" href="#/fonts"><${Icon} n="plus" size=${16} />自己的字體</a></div>
       <${Slider} label="大小" value=${el.size} min=${7} max=${96} step=${1} format=${(v) => `大小 ${num(v)}`} onChange=${(v) => put({ size: v, lh: Math.round(v * (el.lh / el.size) * 10) / 10 }, '字的大小', 'size')} /><${ColorDots} label="顏色" colors=${inkDots(page)} value=${el.color} onChange=${(c) => put({ color: c }, '字的顏色')} />`}

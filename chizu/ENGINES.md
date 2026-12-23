@@ -49,6 +49,16 @@ availability(occurrences, { now, tz }) → 可以貼給別人的空檔   shortDa
 ```
 - 改重複日程的某一次用 `editSeries` 的結果寫回，不要直接改 `startAt`。安排類只回建議，按了套用才寫。
 - 日程一定要存 `timezone`。`protect`（吃飯、睡覺）、`workHours` 從設定傳進來，引擎不會自己套。
+- 找衝突、找空檔、每天多滿（`conflicts freeSlots freeGaps capacity`）寫在 `cal/gaps.mjs`，`schedule.mjs` 會再匯出一次。開機就要用的程式直接從 `gaps.mjs` 拿，才不會連自動排程一起載入。
+
+## stock 會用完的東西
+`import { stockLeft, runsOut, isLow, restock, openNew, stockText } from '../home/life/stock.mjs'`（寵物用品在用；純計算，Node 也能跑）
+```js
+// s：{ by:'pack', stock 還沒開幾包, opened 開封日, lasts 一包用幾天, lead 剩幾天提醒 } 或 { by:'count', stock, countedAt, perDay, lead }
+stockLeft(s, day) → { have 手邊幾個, open 開著的還能用幾天, days 全部還能用幾天（不知道是 null）, share 0–1 }
+runsOut(s) → 大約哪天用完 | null（還沒說開封日）   isLow(s, day)   stockText(s, day) → 給人看的一句
+restock(s, n, day)  買了 n 個   openNew(s, day)  開了新的一包   // 都回傳要寫回去的欄位
+```
 
 ## calc 公式、試算表、換算
 ```js

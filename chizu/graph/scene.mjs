@@ -49,6 +49,7 @@ function sizes(list, deg, o) {
   const n = list.length, crowd = Math.max(0, Math.min(1, (Math.log10(Math.max(n, 1)) - 1.3) / 1.9)), base = 10 - 4.4 * crowd, grow = 3.5 - 1.2 * crowd, most = 31 - 7 * crowd;
   const top = o.sizeBy === 'weight' ? Math.max(1e-9, ...list.map((v) => +v.weight || 0)) : 1;
   return Float32Array.from(list, (v, i) => {
+    if (v.picture) return base * 2.5;                 // 有照片的要看得出是誰
     if (o.sizeBy === 'same') return base * 1.25;
     const amount = o.sizeBy === 'weight' ? ((+v.weight || 0) / top) * 40 : deg[i], r = Math.min(most, base + grow * Math.sqrt(Math.max(0, amount)));
     return v.id === o.focus ? Math.max(r, base + grow * 2.2) : v.ghost ? r * 0.86 : r;
@@ -132,7 +133,7 @@ export function buildScene(nodes, edges, options = {}, old = null) {
   return {
     nodes: list, at, edges: lines, links, deg, r, slot, cat, cluster, time, order,
     titles: list.map((n) => String(n.title ?? '').trim() || (n.ghost ? '還沒建立' : '未命名')),
-    ghost: Uint8Array.from(list, (n) => (n.ghost ? 1 : 0)), lone: Uint8Array.from(deg, (d) => (d ? 0 : 1)),
+    ghost: Uint8Array.from(list, (n) => (n.ghost ? 1 : 0)), lone: Uint8Array.from(list, (n, i) => (deg[i] || n.solid ? 0 : 1)),
     times: known, parent: known.length ? parents(time, links, list) : null, far, focus: far ? o.focus : null
   };
 }

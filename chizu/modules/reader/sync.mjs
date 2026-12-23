@@ -56,7 +56,7 @@ export function follow(e) {
   const notes = [], marks = []; for (const c of e.changes) { const o = c.after || c.before; if (o?.kind === 'mark') marks.push(c); else if (o?.kind === 'note' && (o.type === 'reading' || readMarks(o.blocks).size)) notes.push(c); }
   for (const { id, before, after } of marks) {
     const m = after || before, b = store.peek(m.bookId), n = store.peek(b?.noteId), alive = after && !after.deletedAt && !after.noteOff && isExcerpt(after);
-    if (!usable(n)) { if (alive && !before && b && b.onShelf !== false && b.format !== 'pdf' && b.autoNote !== false && e.source !== 'undo' && e.source !== 'sync' && settings.peek('reader.autoNote', true)) begin(b.id); continue; }
+    if (!usable(n)) { if (alive && !before && !after.sample && b && b.onShelf !== false && b.format !== 'pdf' && b.autoNote !== false && e.source !== 'undo' && e.source !== 'sync' && settings.peek('reader.autoNote', true)) begin(b.id); continue; }
     save(n, alive ? putMark(n.blocks, after, !!before?.note && !after.note) : dropMark(n.blocks, id));
   }
   if (marks.length) return;

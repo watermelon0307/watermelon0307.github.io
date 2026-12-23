@@ -81,7 +81,7 @@
 
 /* ── 錄音 ── */
 /* 這一頁自己有錄音條，還能停：別頁用的那顆小提示就不用再疊一次 */
-body:has(.mt-rec) .rc-st { display: none; }
+body:has(.mt-rec) .rec-st { display: none; }
 .mt-rec { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 10px; min-height: 52px; margin-bottom: 16px; padding: 4px 6px 4px 16px; border: 1px solid color-mix(in srgb, var(--bad) 34%, transparent); border-radius: var(--r-m); background: var(--surface); background: color-mix(in srgb, var(--bad) 7%, var(--surface)); font-size: var(--fs-s); } .mt-rec b { flex: none; color: var(--bad); font-weight: var(--w-t); } .mt-rec .num { font-family: var(--f-num); font-variant-numeric: tabular-nums; } .mt-rec p { flex: 1; min-width: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mt-rec button { flex: none; min-width: 60px; min-height: 44px; padding: 0 14px; border-radius: var(--r-b); color: var(--bad); font-weight: var(--w-t); } @media (hover: hover) { .mt-rec button:hover { background: var(--fill); } }
 .mt-ask { display: grid; gap: 14px; } .mt-ask > p:first-child { color: var(--ink-2); } .mt-ask-l { border: 1px solid var(--line-2); border-radius: var(--r-m); } .mt-ask-l label { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: center; min-height: 52px; padding: 8px 14px 8px 8px; line-height: 1.55; cursor: pointer; } .mt-ask-l label + label { border-top: 1px solid var(--line-2); }
 

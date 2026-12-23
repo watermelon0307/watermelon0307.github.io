@@ -50,7 +50,7 @@ const KEY = (id) => 'reader.pack.' + id;
 export async function keepPack(id, { cover, ...pack }) { await db.kvSet(KEY(id), pack); const had = await db.kvGet('reader.packs') || []; if (!had.includes(id)) await db.kvSet('reader.packs', [...had, id]); }
 export async function packOf(book) {
   const had = await db.kvGet(KEY(book.id)).catch(() => null); if (packOk(had)) return had;
-  const blob = await blobs.blob(book.blobId); if (!blob) throw new Error('這本書的檔案不在這台裝置上。從備份還原，或把檔案再加一次。');
+  const blob = await blobs.blob(book.blobId); if (!blob) throw Object.assign(new Error(book.blobId ? '這本書的檔案不在這台裝置上。打開它，再選一次檔案就好。' : '這本書還沒有檔案。打開它，選一個檔案就能讀。'), { code: 'nofile' });
   const pack = await buildPack(blob, book.format, book.fileName || book.title); keepPack(book.id, pack).catch(() => {}); return pack;
 }
 /** 書刪乾淨了，拆好的章節也一起清掉（在垃圾桶裡的先留著） */
@@ -79,6 +79,14 @@ export async function addBooks(files, { onStep, ...opts } = {}) {
   const out = { ids: [], same: [], failed: [] }, all = [...files];
   for (const [i, f] of all.entries()) { onStep?.({ i, n: all.length, name: f.name }); try { const r = await addBook(f, opts); (r.old ? out.same : out.ids).push(r.id); } catch (e) { out.failed.push({ name: f.name, why: /[\u4e00-\u9fff]/.test(e?.message) ? e.message : '這個檔案讀不出來，可能壞了。' }); } }
   return out;
+}
+/** 檔案不在（只同步到資料、或本來就沒有檔案）：選一次檔案接回這一本，畫線和讀到的地方都留著 */
+export async function attachFile(id, file) {
+  const b = store.peek(id), format = formatOf(file); if (!format) throw new Error(whyNot(file.name)); if (!file.size) throw new Error('這個檔案是空的。');
+  if (b.blobId && (format === 'pdf') !== (b.format === 'pdf')) throw new Error(b.format === 'pdf' ? '這一本原本是 PDF，選同一份 PDF 才對得上畫線。' : '這一本原本不是 PDF，選同一本書的檔案才對得上畫線。');
+  const pdf = format === 'pdf' && await lookPdf(file), pack = pdf ? null : await buildPack(file, format, file.name), cover = !b.poster && await smallCover(pdf ? pdf.cover : pack.cover), blobId = await blobs.put(file, { name: file.name });
+  store.update(id, { blobId, format, fileName: file.name, size: file.size, ...(pdf ? { pages: pdf.pages || b.pages, locked: !!pdf.locked } : { chars: pack.chapters.reduce((n, c) => n + c.len, 0), lang: pack.meta.language || b.lang, writing: pack.meta.writing || 'horizontal', dir: pack.meta.direction || 'ltr' }), ...(!b.author && { author: (pdf ? pdf.author : pack.meta.author) || '' }), ...(cover && { poster: await blobs.put(cover, { name: '封面.jpg' }) }) }, { label: '把檔案接回來' });
+  if (pack) await keepPack(id, pack); return format;
 }
 /** 筆記、存下來的網頁要記得讀到哪、能畫線，就先替它開一筆（不放上書架） */
 export function bookFor(ref) {

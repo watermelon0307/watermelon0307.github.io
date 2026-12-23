@@ -1,6 +1,6 @@
 // 步驟清單：一件一件往下做。每一步是一句看得懂的話，點開才看到細節；裡面還有步驟的（如果、每一筆、抓錯）往右縮一層。
 import { html, useRef, useState } from '../../../core/lib.mjs';
-import { Icon, IconBtn, Search, Field, cx, menu, popover, useSort } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Search, Field, cx, menu, popover, useSort } from '../../../core/ui.mjs';
 import { steps as allSteps, stepOf, makeStep, describeStep, STEP_GROUPS, list, eachStep } from '../../../genesis/index.mjs';
 import { PropField, TextValue, Cond } from './fields.mjs';
 import { has } from '../../../core/find.mjs';
@@ -17,11 +17,25 @@ export function StepList({ ed, steps, onChange, at, depth = 0, hint, before = []
 }
 const clean = (s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined));
 function Step({ ed, s, i, n, at, depth, open, onOpen, onPut, onMove, onCopy, onDel }) {
-  const d = stepOf(s.do), [adv, setAdv] = useState(false), spec = ed.spec, say = d ? describeStep(s, spec) : `不認得的步驟「${s.do}」`, inner = { ...at, table: s.table || null }, kid = (key, name, hint) => html`<section class="gb-branch"><h6>${name}</h6><${StepList} ed=${ed} steps=${s[key]} at=${at} depth=${depth + 1} before=${at.locals} hint=${hint} onChange=${(v) => onPut({ [key]: v })} /></section>`;
+  const d = stepOf(s.do), [adv, setAdv] = useState(false), spec = ed.spec, say = d ? describeStep(s, spec) : `不認得的步驟「${s.do}」`, inner = { ...at, table: s.table || null }, got = s.do === 'each' ? [s.as || 'row'] : [], kid = (key, name, hint) => html`<section class="gb-branch"><h6>${name}</h6><${StepList} ed=${ed} steps=${s[key]} at=${at} depth=${depth + 1} before=${[...at.locals, ...got, ...(key === 'catch' ? ['error'] : [])]} hint=${hint} onChange=${(v) => onPut({ [key]: v })} /></section>`;
   const more = (e) => menu(e.currentTarget, [{ label: '往上移', icon: 'arrow-up', disabled: i === 0, run: () => onMove(-1) }, { label: '往下移', icon: 'arrow-down', disabled: i === n - 1, run: () => onMove(1) }, { label: '複製', icon: 'copy', run: onCopy }, { label: s.off ? '打開這一步' : '先不要做這一步', icon: s.off ? 'eye' : 'eye-off', run: () => onPut({ off: s.off ? undefined : true }) }, '-', { label: '刪除', icon: 'trash-2', danger: true, run: onDel }], { title: say });
   const fields = (d?.fields || []).filter((f) => !['steps', 'cases'].includes(f.type) && (!f.when || Object.entries(f.when).every(([k, v]) => v.includes(s[k] ?? d.fields.find((x) => x.id === k)?.default)))), basic = fields.filter((f) => !f.adv), extra = fields.filter((f) => f.adv);
   return html`<li data-id=${String(i)} class=${cx('gb-step', open && 'is-open', s.off && 'is-off', 'k-' + (d?.group || 'x'))}><header><span class="gb-step-i" title="拖曳換順序"><${Icon} n=${d?.icon || 'circle-alert'} /></span><button type="button" aria-expanded=${open} onClick=${onOpen}><span>${say}</span>${s.if !== undefined && s.do !== 'if' && html`<small>有條件</small>`}</button><${IconBtn} n="dots-three" size="s" label="這一步的更多" onClick=${more} /></header>
     ${open && d && html`<div class="gb-step-b">${d.desc && html`<p class="gb-dim">${d.desc}</p>`}${basic.map((f) => html`<${PropField} key=${f.id} ed=${ed} def=${f} value=${s[f.id]} at=${inner} onChange=${(v) => onPut({ [f.id]: v })} />`)}${(extra.length > 0 || s.do !== 'if') && html`<button type="button" class="gb-more" aria-expanded=${adv} onClick=${() => setAdv(!adv)}><${Icon} n=${adv ? 'chevron-up' : 'chevron-down'} />進階</button>`}${adv && html`${extra.map((f) => html`<${PropField} key=${f.id} ed=${ed} def=${f} value=${s[f.id]} at=${inner} onChange=${(v) => onPut({ [f.id]: v })} />`)}${s.do !== 'if' && html`<${Field} label="符合條件才做"><${Cond} ed=${ed} at=${at} value=${s.if} onChange=${(v) => onPut({ if: v })} /></${Field}>`}`}</div>`}
     ${d?.id === 'if' && html`${kid('then', '是的話')}${kid('else', '不是的話')}`}${['each', 'repeat'].includes(d?.id) && kid('steps', '每一次做')}${d?.id === 'try' && html`${kid('steps', '先試著做')}${kid('catch', '出錯時做')}`}${d?.id === 'confirm' && (open || s.else?.length) && kid('else', '按取消時做')}
     ${d?.id === 'switch' && html`${list(s.cases).map((c, k) => html`<section class="gb-branch" key=${k}><h6>是<${TextValue} ed=${ed} at=${at} value=${c.is} label="是什麼的時候" onChange=${(is) => onPut({ cases: s.cases.map((x, j) => (j === k ? { ...x, is } : x)) })} /><${IconBtn} n="x" size="s" label="拿掉這一種" onClick=${() => onPut({ cases: s.cases.filter((_, j) => j !== k) })} /></h6><${StepList} ed=${ed} steps=${c.do} at=${at} depth=${depth + 1} before=${at.locals} onChange=${(v) => onPut({ cases: s.cases.map((x, j) => (j === k ? { ...x, do: v } : x)) })} /></section>`)}<button type="button" class="gb-addstep" onClick=${() => onPut({ cases: [...list(s.cases), { is: '', do: [] }] })}><${Icon} n="plus" />加一種情況</button>${kid('else', '都不是的話')}`}</li>`;
+}
+
+// ---------- 單獨一步 ----------
+const dig = (steps, path) => path.reduce((o, k) => o?.[k], steps);
+/** 換掉 path 那個位置的東西，回傳新的步驟（不改原本的） */
+export function putAt(steps, path, v) { if (!path.length) return v; const [k, ...rest] = path, o = Array.isArray(steps) || typeof k === 'number' ? [...list(steps)] : { ...steps }; o[k] = putAt(o[k], rest, v); return o; }
+// 這一步之前留下了哪些名字可以用
+function namesAt(steps, path) { const out = []; path.forEach((k, i) => { const here = dig(steps, path.slice(0, i)); if (typeof k === 'number' && Array.isArray(here)) eachStep(here.slice(0, k), (s) => { if (s.as) out.push(s.as); }); else if (k === 'steps' && here?.do === 'each') out.push(here.as || 'row'); else if (k === 'catch') out.push('error'); }); return [...new Set(out)]; }
+/** 流程圖點一個節點看到的：那一步的設定，裡面有分支的也一起。改的是同一份步驟 */
+export function StepAt({ ed, steps, path: first, at, onChange, close }) {
+  const [all, setAll] = useState(list(steps)), [path, setPath] = useState(first), i = path.at(-1), up = path.slice(0, -1), l = list(dig(all, up)), s = l[i], put = (next, key) => { setAll(next); onChange(next, key); }, lay = (v, key) => put(putAt(all, up, v), key), end = (v) => { lay(v); close(); }; if (!s) return null;
+  const swap = (d) => { const n = [...l]; [n[i], n[i + d]] = [n[i + d], n[i]]; lay(n); setPath([...up, i + d]); };
+  return html`<div class="gb-one"><div class="gb-steps"><ol><${Step} key=${path.join()} ed=${ed} s=${s} i=${i} n=${l.length} at=${{ ...at, locals: namesAt(all, path) }} depth=${up.length} open=${true} onOpen=${() => {}} onPut=${(p) => lay(l.map((x, k) => (k === i ? clean({ ...x, ...p }) : x)), path.join('.'))} onMove=${swap} onCopy=${() => end([...l.slice(0, i + 1), structuredClone(s), ...l.slice(i + 1)])} onDel=${() => end(l.filter((_, k) => k !== i))} /></ol></div>
+    <footer><${AddStep} text="在這一步後面加一步" onAdd=${(x) => { lay([...l.slice(0, i + 1), x, ...l.slice(i + 1)]); setPath([...up, i + 1]); }} /><span class="sp" /><${Btn} onClick=${close}>好了</${Btn}></footer></div>`;
 }

@@ -3,7 +3,7 @@ import { html, useState, useEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { Icon, loadCSS } from '../../core/ui.mjs';
 import { detect } from './langs.mjs';
-const SKIP = 'input, textarea, [contenteditable], .cz-pop, .tr-book, .tr-segs, .tr-gloss, pre, code, .sh-nav';
+const SKIP = 'input, textarea, [contenteditable], .cz-pop, .rd-stage, .pf-stage, .lp-stage, .tr-book, .tr-segs, .tr-gloss, pre, code, .sh-nav';
 export default function Pill() {
   const on = settings.get('translate.pill', true), mine = settings.get('translate.to', 'zh-Hant'), [at, setAt] = useState(null);
   useEffect(() => {

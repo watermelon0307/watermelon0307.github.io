@@ -37,6 +37,7 @@ export function restock(t) {
 /** 「咪咪的飼料一包可以吃 30 天」「罐頭一天吃兩罐」 */
 export function supply(t) {
   const s = t.trim(), w = THING.exec(s)?.[0]; if (!w || /[嗎？?]/.test(s)) return null; const p = who(s), base = { name: w, ...(p && { pet: p.title }) };
+  const got = !named(about(s)) && family().length && !/\d+\s*(?:元|塊)|\$|送/.test(s) && new RegExp(`^(?:我)?(?:剛剛?|今天|昨天)?(?:幫?.{1,6}?)?買了\\s*${NUM}\\s*[包袋罐盒瓶片顆箱]`).exec(s); if (got) return { args: { ...base, stock: count(got[1]) || 1 }, score: 0.9 };
   const pack = new RegExp(`一?[包袋罐盒瓶](?:大約|大概|差不多)?(?:可以|能)?(?:吃|用|撐)(?:得了|到)?(?:大約|大概)?\\s*${NUM}\\s*(天|週|個?星期|個?禮拜|個?月)`).exec(s); if (pack) return { args: { ...base, lasts: count(pack[1]) * (/天/.test(pack[2]) ? 1 : /月/.test(pack[2]) ? 30 : 7) }, score: 0.94 };
   const day = new RegExp(`一天(?:大約|大概)?(?:吃|用|換)\\s*${NUM}\\s*[包袋罐盒瓶片顆個]`).exec(s); return day ? { args: { ...base, per_day: count(day[1]) }, score: 0.94 } : null;
 }
