@@ -18,6 +18,9 @@ export const vault = {
   get: (s, k) => tx(s, 'readonly', (o) => o.get(k)).catch(() => undefined),
   set: (s, k, v) => tx(s, 'readwrite', (o) => o.put(v, k)).catch(() => undefined),
   del: (s, k) => tx(s, 'readwrite', (o) => o.delete(k)).catch(() => undefined),
+  wipe: (s) => tx(s, 'readwrite', (o) => o.clear()).catch(() => undefined),
+  /** 開頭一樣的鍵 */
+  keys: (s, start) => tx(s, 'readonly', (o) => o.getAllKeys(IDBKeyRange.bound(start, start + '\uffff'))).then((r) => r || [], () => []),
   /** 只留最近放進來的 n 個 */
   async trim(s, n) { try { const db = await open(); await new Promise((ok) => { const t = db.transaction(s, 'readwrite'), o = t.objectStore(s), q = o.count(); q.onsuccess = () => { let over = q.result - n; if (over <= 0) return; const all = []; o.openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { all.push([c.key, c.value?.at || 0]); c.continue(); } else { all.sort((a, b) => a[1] - b[1]); for (const [k] of all.slice(0, over)) o.delete(k); } }; }; t.oncomplete = t.onerror = ok; }); } catch { /* 略過 */ } }
 };

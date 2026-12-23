@@ -49,8 +49,12 @@ ok('連上之後補送、補收，不重複');
 
 // ---------- 被移出群聊：留著的那份刪掉 ----------
 await leave(); await enter('週末看海'); await until(async () => /我帶相機/.test(await lines()), '群聊'); await until(async () => (await kept()).some((k) => k.includes('room:' + group)), '群聊留了一份');
+// 小程式在這兩個聊天室各留了一份內容、一份成員名單，還有一張看過的照片
+const UID = A.session.user.id, extra = () => p.evaluate(async () => { const db = await new Promise((ok, no) => { const r = indexedDB.open('warmth-social'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), all = (s) => new Promise((ok) => { const q = db.transaction(s).objectStore(s).getAllKeys(); q.onsuccess = () => ok(q.result); }); const out = [...(await all('kv')).filter((k) => /^(mini|room):/.test(k)), ...await all('blob')]; db.close(); return out; });
+await p.evaluate(async ([u, a, b]) => { const db = await new Promise((ok, no) => { const r = indexedDB.open('warmth-social'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); await new Promise((ok, no) => { const t = db.transaction(['kv', 'blob'], 'readwrite'), kv = t.objectStore('kv'); for (const id of [a, b]) { kv.put({ at: Date.now(), rev: 1, items: [] }, 'mini:' + u + ':' + id + ':wish'); kv.put({ id }, 'room:' + u + ':' + id); } kv.put({ id: 'ch', parent: b }, 'room:' + u + ':channel-of-b'); t.objectStore('blob').put({ at: Date.now() }, 'photo-1'); t.oncomplete = ok; t.onerror = () => no(t.error); }); db.close(); }, [UID, group, ab]);
 await leave(); await A.rpc('leave', { p_room: group });
 await until(async () => !(await kept()).some((k) => k.startsWith('last:') && k.includes('room:' + group)), '不在群裡，留著的那份刪掉', 30000);
+await until(async () => !(await extra()).some((k) => k.includes(group)), '小程式的內容和成員名單也刪掉', 15000); const rest = await extra(); assert.ok(rest.includes('mini:' + UID + ':' + ab + ':wish') && rest.includes('room:' + UID + ':channel-of-b'), '還在的聊天室不動：' + rest); assert.ok(!rest.includes('photo-1'), '照片也不留');
 assert.ok((await kept()).some((k) => k.includes('room:' + ab)), '其他的還在'); await A.rpc('clear', { p_room: ab }); await until(async () => !(await kept()).some((k) => k.startsWith('last:') && k.includes('room:' + ab)), '在別台清空過，這台的也刪掉', 30000);
 ok('退群、在別台清空過：這台留著的那份跟著刪');
 
