@@ -1,0 +1,10 @@
+/* 聊天頂列下面的一條：一起聽、放映、直播 */
+.sg-bars { flex: none; display: grid; gap: 6px; padding: 0 12px 8px; background: none; }
+.sg-bar { position: relative; display: flex; align-items: center; min-height: 50px; padding-right: 4px; border-radius: 17px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.sg-bar::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(100deg, #9FB8DC, #D9BFD9 38%, #BFDCD2 68%, #A6CBE2); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .75; pointer-events: none; }
+.sg-bar > .t { flex: 1; min-width: 0; min-height: 50px; display: flex; align-items: center; gap: 11px; padding: 4px 8px 4px 14px; text-align: left; }
+.sg-bar .g { flex: none; display: grid; --i: 21px; color: var(--sel); } .sg-bar .g.turn { animation: sg-turn 6s linear infinite; } @keyframes sg-turn { to { transform: rotate(360deg); } }
+.sg-bar .x { flex: 1; min-width: 0; } .sg-bar .x > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sg-bar small { font-size: 11.5px; line-height: 1.4; color: var(--ink2); } .sg-bar b { font-size: 14.5px; font-weight: 500; line-height: 1.4; }
+.sg-bar > .go { min-width: 60px; min-height: 44px; font-size: 14.5px; font-weight: 600; color: var(--sel); text-align: center; } .sg-bar > .c { margin: 0 10px 0 6px; --i: 17px; color: var(--ink3); }
+.sg-bar .so-ib { --i: 20px; }
+@media (prefers-reduced-motion: reduce) { .sg-bar .g.turn { animation: none; } } html.wk-lite .sg-bar .g.turn { animation: none; }

@@ -24,6 +24,7 @@ const MODULES = [
   () => import('./tools.mjs'),      // ＋面板
   () => import('./mini.mjs'),       // 小程式：抽屜、卡片
   () => import('./play.mjs'),       // 一起玩：選單與邀請卡
+  () => import('./stage.mjs'),      // 頂列一條：正在一起聽、放映、直播
   () => import('./flow.mjs'),       // 自動化：看得到有哪些規則
   () => import('./dates.mjs'),      // 說到的約定：加到共同日程
   () => import('./person.mjs'),     // 名片卡片、點頭像看名片

@@ -54,7 +54,7 @@ async function params(req: Request) {
     const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)));
     if (!data || Object.keys(data).sort().join() !== "kind,room,session") return;
     const { kind, room, session } = data;
-    if (!["direct", "air", "table", "room"].includes(kind) || typeof room !== "string" || !uuid.test(room) ||
+    if (!["direct", "air", "table", "room", "live"].includes(kind) || typeof room !== "string" || !uuid.test(room) ||
         (kind === "direct" ? session !== null : typeof session !== "string" || !uuid.test(session))) return;
     return { p_kind: kind, p_room: room, p_session: session };
   } catch { return; }

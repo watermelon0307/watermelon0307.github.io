@@ -1,0 +1,57 @@
+/* 一起聽：一張透明的光碟在轉，其他都安靜。類別以 mu- 開頭 */
+.mu { --iri: conic-gradient(from 210deg, #9FB8DC, #C9B8E0 14%, #E3C1D0 24%, #EAD8C0 33%, #BFDCD2 45%, #A6CBE2 58%, #B4B6E2 72%, #DDBBD6 84%, #9FB8DC); }
+.mu .so-body { padding-top: 0; }
+.mu-top { position: relative; height: 268px; display: grid; place-items: center; }
+.mu-disc { position: relative; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, transparent 0 25%, color-mix(in srgb, var(--solid) 62%, transparent) 25.5%); box-shadow: 0 18px 34px -24px rgba(20, 30, 55, .7), 0 2px 5px -3px rgba(20, 30, 55, .35); }
+.mu-disc > i { position: absolute; inset: 0; border-radius: 50%; }
+.mu-disc > .sheen { background: var(--iri); opacity: .5; -webkit-mask: radial-gradient(circle, transparent 29%, #000 29.5% 46%, rgba(0, 0, 0, .55) 47% 68.5%, #000 69% 70.5%, transparent 71%); mask: radial-gradient(circle, transparent 29%, #000 29.5% 31%, rgba(0, 0, 0, .5) 32% 68%, #000 69% 70.5%, transparent 71%); }
+.mu-disc > .lines { background: repeating-radial-gradient(circle, transparent 0 4px, color-mix(in srgb, var(--ink) 7%, transparent) 4px 4.6px); -webkit-mask: radial-gradient(circle, transparent 38%, #000 38.5% 67%, transparent 67.5%); mask: radial-gradient(circle, transparent 38%, #000 38.5% 67%, transparent 67.5%); }
+.mu-disc > .hole { inset: calc(50% - 9px); background: var(--wk-bg0, #EEF2F7); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 22%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
+.mu-disc > .spin { position: absolute; inset: 0; animation: mu-spin 14s linear infinite paused; }
+.mu-disc.turn > .spin { animation-play-state: running; }
+@keyframes mu-spin { to { transform: rotate(360deg); } }
+.mu-disc .lab { position: absolute; inset: calc(50% - 44px); border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--tone) 30%, var(--solid)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 40%, transparent); }
+:is(.mu-disc .lab, .mu-dot) svg { display: block; width: 100%; height: 100%; fill: none; stroke: color-mix(in srgb, var(--tone) 46%, var(--ink)); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.mu-disc .ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .mu-disc .ring text { font: 500 10.5px/1 var(--serif); letter-spacing: .22em; fill: var(--ink2); }
+.mu-disc.none { opacity: .75; }
+.mu-doodle { position: absolute; inset: 0; width: 390px; left: calc(50% - 195px); height: 100%; fill: none; stroke: var(--ink3); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.mu-tube { width: calc(100% - 40px); max-width: 460px; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #0C1018; } .mu-tube > iframe { display: block; color-scheme: light; width: 100%; height: 100%; border: 0; }
+.mu-top.tube { height: auto; padding: 4px 0 20px; }
+.mu-name { padding: 0 28px; text-align: center; }
+.mu-name h2 { font: 700 23px/1.35 var(--serif); letter-spacing: .03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.mu-name p { margin-top: 3px; font-size: 13.5px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-line { display: block; width: calc(100% - 56px); min-height: 44px; margin: 6px 28px 0; font: 400 15px/1.5 var(--serif); letter-spacing: .04em; text-align: center; color: var(--sel); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-line.bad { color: var(--bad); font-family: var(--sans); font-size: 13.5px; letter-spacing: 0; }
+.mu-time { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 0 28px; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.mu-time > input { flex: 0 0 100%; height: 44px; margin: 0 0 -10px; background: none; -webkit-appearance: none; appearance: none; touch-action: pan-y; outline-offset: -8px !important; }
+.mu-time > input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(var(--acc-fill), var(--acc-fill)) 0 / var(--at, 0%) 100% no-repeat, var(--line2); }
+.mu-time > input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%; background: #FBFCFE; box-shadow: 0 1px 4px rgba(20, 30, 55, .3), 0 0 0 1px rgba(20, 30, 55, .1); }
+.mu-time > input::-moz-range-track { height: 3px; border-radius: 2px; background: var(--line2); } .mu-time > input::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--acc-fill); } .mu-time > input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--cap); box-shadow: var(--puff); }
+.mu-time > input:disabled { opacity: 1; } .mu-time > input:disabled::-webkit-slider-thumb { opacity: 0; }
+.mu-keys { display: flex; align-items: center; justify-content: space-between; max-width: 420px; margin: 6px auto 0; padding: 0 20px; }
+.mu-keys .so-ib.big { --i: 26px; color: var(--ink); } .mu-keys .so-ib.big > .so-i { fill: currentColor; }
+.mu-keys > .play { flex: none; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none); --i: 27px; } .mu-keys > .play > .so-i { fill: currentColor; } .mu-keys > .play > .so-i.go { transform: translateX(1.5px); }
+.mu-who { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin: 10px 20px 0; font-size: 13.5px; color: var(--ink2); }
+.mu-who > button { min-height: 44px; padding: 0 8px; margin: 0 -4px; font-weight: 600; color: var(--sel); }
+.mu-list > .mu-row + .mu-row::before { content: ""; position: absolute; left: 66px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.mu-row { position: relative; display: flex; align-items: center; min-height: 62px; }
+.mu-row > .hit { flex: 1; min-width: 0; min-height: 62px; display: flex; align-items: center; gap: 14px; padding: 6px 4px 6px 16px; } .mu-row > .hit > .x { flex: 1; min-width: 0; }
+.mu-row b { display: block; font-size: 16px; font-weight: 500; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mu-row small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-row > .like { flex: none; min-width: 48px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink2); --i: 19px; } .mu-row > .like[aria-pressed="true"] { color: var(--sel); } .mu-row > .like[aria-pressed="true"] > .so-i { fill: currentColor; }
+.mu-row > .so-ib { margin-right: 4px; --i: 20px; } .mu-row.old b { color: var(--ink2); }
+.mu-dot { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--tone) 24%, var(--solid)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 38%, transparent); } .mu-dot svg { stroke-width: 3; }
+.mu-more { display: block; width: 100%; min-height: 48px; font-size: 14px; color: var(--sel); font-weight: 500; text-align: center; border-top: 1px solid var(--line); }
+/* 歌詞 */
+.mu-lyr { padding: 24px 28px 40vh; font: 500 19px/1.6 var(--serif); letter-spacing: .03em; } .mu-lyr > :is(p, button) { display: block; width: 100%; min-height: 44px; padding: 7px 0; color: var(--ink2); overflow-wrap: anywhere; transition: color var(--wk-t-base, .22s); } .mu-lyr.plain > p { min-height: 0; padding: 3px 0; font-size: 17px; color: var(--ink); }
+.mu-lyr > .on { color: var(--ink); font-weight: 700; } .mu-lyr > .on::before { content: ""; display: inline-block; width: 18px; height: 1px; margin-right: 10px; vertical-align: middle; background: var(--acc); }
+/* 點歌 */
+.mu-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 148px; border-radius: 20px; font-size: 15px; font-weight: 500; color: var(--ink2); box-shadow: inset 0 0 0 1.5px var(--line2); --i: 28px; }
+.mu-ok { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 16px; font-size: 15px; text-align: left; }
+.mu-add { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; text-align: left; } .mu-add > .x { flex: 1; min-width: 0; } .mu-add b { display: block; font-size: 16px; font-weight: 500; } .mu-add small { display: block; font-size: 12.5px; color: var(--ink2); } .mu-add + .mu-add { border-top: 1px solid var(--line); } .mu-add > .so-i { color: var(--sel); --i: 21px; }
+.mu-send { margin-top: 18px; } .mu-send > p { margin-bottom: 8px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+html.wos-wide .mu-top { height: 330px; } html.wos-wide .mu-top.tube { height: auto; } html.wos-wide .mu-disc { transform: scale(1.2); } html.wos-wide .mu-time { max-width: 520px; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .mu-disc > .spin { animation: none; } } html.wk-lite .mu-disc > .spin { animation: none; }
+.mu-bad { margin-top: 14px; font-size: 13.5px; color: var(--bad); }
+.mu-drop > small { font-weight: 400; font-size: 12.5px; }
+.mu-top.none { height: 300px; margin-top: 8vh; }
+.mu .so-h > button { min-width: 44px; text-align: right; }
