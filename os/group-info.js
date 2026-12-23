@@ -15,7 +15,7 @@
   function sec(t, n) { return '<h3 class="g-isec"><span>' + t + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</h3>'; }
 
   G.infoHtml = function () {
-    var c = g(), s = st(c), t = G.theme(c), ty = G.typeOf(c), lv = level();
+    var c = g(), s = st(c), t = G.tint(c), ty = G.typeOf(c), lv = level();
     var cover = s.cover && s.cover.image ? 'url("' + String(s.cover.image).replace(/"/g, '') + '") center/cover' : 'radial-gradient(120% 90% at 20% 0%, rgba(255,255,255,.35), transparent 60%), linear-gradient(150deg,' + t.a + ',' + t.b + ')';
     var anns = (s.announcements || []).length || (s.announcement ? 1 : 0);
     var h = G.bar('群聊資訊', '<button type="button" class="g-pill" data-g="i-back" aria-label="返回聊天室">' + ico(I.back) + '聊天</button>');
@@ -40,7 +40,7 @@
       row('mem', '群組記憶', (s.sharedMemory === false ? '已關閉 · ' : '') + (s.groupMemory || []).filter(function (x) { return !x.archived; }).length + ' 條') + row('pins', '置頂訊息', (s.pins || []).length + ' 則') + row('search', '搜尋聊天紀錄', '關鍵字與日期') + '</div>';
     h += sec('個人化設定');
     h += '<div class="g-icard">' + row('i-mynick', '我的群暱稱', esc(s.myNick || '還沒設定')) +
-      '<div class="g-irow static"><span class="t"><b>聊天主題</b><small>' + esc(t.n) + '</small></span><span class="g-ithemes">' + G.THEMES.map(function (x) { return '<button type="button" data-g="i-theme" data-v="' + x.id + '" aria-pressed="' + (t.id === x.id) + '" aria-label="' + x.n + '" style="background:linear-gradient(150deg,' + x.a + ',' + x.b + ')"></button>'; }).join('') + '</span></div>' +
+      '<div class="g-irow static gk-irow"><span class="t"><b>群聊外觀</b></span>' + G.lookPick(G.owns(c), s.theme || 'mist', 'i-theme') + '</div>' +
       swRow('i-dnd', '訊息免打擾', '不響提示音、不顯示未讀數字', s.dnd) + swRow('i-top', '置頂聊天', '在群聊列表的最上面', c.pinned) +
       swRow('i-typing', '泡泡逐字出現', '關掉就一次整句出現；系統開了減少動態時也是整句', s.typing !== 'whole') +
       row('i-tone', '專屬提示音', (TONES.filter(function (x) { return x[0] === (s.tone || ''); })[0] || TONES[0])[1]) + '</div>';
@@ -425,7 +425,7 @@
     });
   }
   function invite() {
-    var c = g(), t = G.theme(c);
+    var c = g(), t = G.tint(c);
     G.sheet(G.sheetHead('群號與邀請') + '<div class="g-sbody"><div class="g-invite" style="--ga:' + t.a + ';--gb:' + t.b + '">' + G.gIcon(c, 64) + '<b>' + esc(c.title || '群組') + '</b><span class="mono">No. ' + esc(G.groupNo(c)) + '</span><small>' + esc(G.typeOf(c).zh) + ' · ' + (c.members.length + 1) + ' 位成員</small></div>' +
       '<p class="g-note">邀請真人好友（二維碼、邀請連結）需要雲端多人功能，目前還沒有開放；群號是這個群的唯一編號。要加 AI 角色，請用「邀請成員」。</p><div class="g-row2"><button type="button" class="g-btn" data-sx="cp">複製群號</button><button type="button" class="g-btn p" data-sx="add">邀請角色</button></div></div>', '群號', function (k) {
       if (k === 'cp') G.copy(G.groupNo(c)); if (k === 'add') addMembers();
@@ -507,7 +507,8 @@
     else if (a === 'i-files') files();
     else if (a === 'i-acts') acts();
     else if (a === 'i-mynick' || a === 'i-me') myNick();
-    else if (a === 'i-theme') save({ theme: b.getAttribute('data-v') }, '');
+    else if (a === 'i-theme') save({ theme: b.getAttribute('data-v'), themeOwn: true }, '');
+    else if (a === 'i-theme-own') { if ((b.getAttribute('data-v') === '1') !== G.owns(c)) save({ themeOwn: b.getAttribute('data-v') === '1' }, ''); }
     else if (a === 'i-dnd') save({ dnd: !st(c).dnd }, st(c).dnd ? '已取消免打擾' : '已開啟免打擾');
     else if (a === 'i-top') save({}, c.pinned ? '已取消置頂' : '已置頂', { pinned: !c.pinned });
     else if (a === 'i-typing') save({ typing: st(c).typing === 'whole' ? 'char' : 'whole' }, st(c).typing === 'whole' ? 'TA 們的字會一個一個出來' : '改成一次整句出現');
