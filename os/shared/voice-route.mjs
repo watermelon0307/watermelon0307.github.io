@@ -37,7 +37,7 @@ export function peer(route,only) {
 export function localDescription(pc,only) {
   const {type,sdp}=pc.localDescription;
   const candidates=sdp.match(/^a=candidate:[^\r\n]+/gm);
-  if(!candidates)throw Object.assign(new Error('找不到可用的通話路徑，請確認網路或 TURN 中繼設定'),{code:'NO_PATH'});
+  if(!candidates)throw Object.assign(new Error('目前的網路無法接通，請換個網路再試'),{code:'NO_PATH'});
   // Also guard the signalling boundary for clients with incomplete ICE
   // policy support. Never signal a non-relay candidate or related address.
   if(only && candidates.some(s=>!/\styp relay(?:\s|$)/.test(s)||/\sraddr (?!0\.0\.0\.0 |:: )/.test(s))) throw error();

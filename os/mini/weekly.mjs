@@ -32,7 +32,9 @@ function home(app) {
     const current = (key, title) => {
       const w = weekOf(app, key), my = mine(app, w), ps = partsOf(app, w), direct = app.room.direct, can = !direct && my && ps.length > 1;
       return h('section.wy-now', { key }, h('header', h('h2', title), h('span', span(key))), app.room.people.slice(0, 12).map((p) => { const got = ps.some((x) => x.author === p.id); return h('div.wy-who', { key: p.id }, avatar(p, 30), h('b.so-clip', p.id === app.me ? '我' : name(app.room.nameOf(p.id))), h('span', { class: got && 'ok' }, got ? '已交稿' : '還沒交')); }),
-        locked(app) ? null : btn(my ? '改我的稿' : '寫稿', () => write(app, key), { kind: my ? '' : 'main', icon: 'pencil', key: 'w' }), can && btn('出刊', app.run(async () => { await app.store.save(w.id, { state: 'done' }); read(app, w.id); }), { kind: 'main', key: 'go' }));
+        locked(app) ? null : btn(my ? '改我的稿' : '寫稿', () => write(app, key), { kind: my ? '' : 'main', icon: 'pencil', key: 'w' }),
+        !locked(app) && my && ps.length < app.room.people.length && btn(direct ? '提醒對方' : '提醒大家', app.run(() => app.share(w, '等你交稿：' + span(key))), { kind: direct ? 'main' : '', icon: 'bell', key: 'bell' }),   // 對方從卡片進來就是寫稿那一頁
+        can && btn('出刊', app.run(async () => { await app.store.save(w.id, { state: 'done' }); read(app, w.id); }), { kind: 'main', key: 'go' }));
     };
     v.draw(() => {
       const now = monday(), last = plus(now, -7), was = weekOf(app, last), all = done(app), late = was?.state !== 'done', begun = late && partsOf(app, was).length > 0, open = [begun ? [last, '上週'] : null, weekOf(app, now)?.state !== 'done' ? [now, '這週'] : null].filter(Boolean);

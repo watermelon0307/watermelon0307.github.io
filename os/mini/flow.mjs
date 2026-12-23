@@ -1,8 +1,8 @@
 // 自動化：「當……就……」。規則由伺服器執行，這裡只負責寫規則、開關、看紀錄。句子與資料的樣子在 flow-core.mjs。
 // 只有管理者（兩個人的聊天是雙方）能改；其他人看得到有哪些規則、做過什麼。
-import { h, icon, btn, iconBtn, row, list, section, empty, field, area, input, chips, segmented, stepper, switchRow, toggle, time, css } from '../social/kit.mjs';
+import { h, icon, btn, iconBtn, row, list, section, empty, field, area, input, chips, segmented, stepper, switchRow, toggle, time, css, clone } from '../social/kit.mjs';
 import { locked, lockBar, oops } from './parts.mjs';
-import { WHEN, THEN, WEEK, STARTS, groupOnly, zone, whenText, thenText, plain, slots } from './flow-core.mjs';
+import { WHEN, THEN, WEEK, STARTS, groupOnly, zone, whenText, thenText, brief, plain, slots } from './flow-core.mjs';
 await css(import.meta.url, './flow.css');
 
 const MOST = 20;
@@ -18,16 +18,16 @@ export default {
         const starts = STARTS.filter((x) => !(x.group && app.room.direct));
         return [lockBar(app),
           rules.length ? section(null, { key: 'rules', tight: true }, h('div.so-list', rules.map(one))) : can ? h('div.mf-lead', { key: 'lead' }, h('h2', '挑一條開始')) : empty({ icon: 'workflow', title: '還沒有規則', text: '管理者可以新增。' }),
-          !rules.length && can && section(null, { key: 'starts', tight: true }, h('div.so-list', starts.map((x) => h('button.mf-rule', { key: x.when.t, onclick: () => edit(null, x) }, h('span.so-tile.t7', icon(WHEN[x.when.t][1])), h('span.x', h('b', plain(x.then.text)), h('small', '當' + whenText(x.when) + '，' + thenText(x.then))), icon('chevron-right', 'chev'))))),
+          !rules.length && can && section(null, { key: 'starts', tight: true }, h('div.so-list', starts.map((x) => h('button.mf-rule', { key: x.when.t, onclick: () => edit(null, x) }, h('span.so-tile.t7', icon(WHEN[x.when.t][1])), h('span.x', h('b', plain(x.then.text)), h('small', brief(x))), icon('chevron-right', 'chev'))))),
           !rules.length && can && h('div.mf-own', { key: 'own' }, btn('自己寫一條', () => edit(null), { icon: 'plus' })),
           runs.length ? section('執行紀錄', { key: 'runs', more: runs.length > 6 && { label: all ? '收起' : '全部', onclick: () => { all = !all; v.redraw(); } } }, h('div.so-list', (all ? runs : runs.slice(0, 6)).map((x) => h('div.mf-run', { key: x.id, class: !x.data.ok && 'bad' }, icon(x.data.ok ? THEN[x.data.then]?.[1] || 'check' : 'circle-alert', 17), h('span', h('b', { 'data-no-hans': '' }, x.title), x.data.why && h('small', x.data.why)), h('time', time.ago(x.made)))))) : null
         ];
       });
-      const one = (x) => { const on = x.state !== 'off', d = x.data; return h('div.mf-rule', { key: x.id, class: !on && 'off' }, h('button.o', { onclick: () => (lead() ? edit(x) : look(x)) }, h('span.so-tile', { class: on ? 't2' : 't7' }, icon(WHEN[d.when?.t]?.[1] || 'workflow')), h('span.x', h('b', { 'data-no-hans': '' }, d.then ? plain(d.then.text) : x.title), h('small', '當' + whenText(d.when) + '，' + thenText(d.then)))),
+      const one = (x) => { const on = x.state !== 'off', d = x.data; return h('div.mf-rule', { key: x.id, class: !on && 'off' }, h('button.o', { onclick: () => (lead() ? edit(x) : look(x)) }, h('span.so-tile', { class: on ? 't2' : 't7' }, icon(WHEN[d.when?.t]?.[1] || 'workflow')), h('span.x', h('b', { 'data-no-hans': '' }, d.then ? plain(d.then.text) : x.title), h('small', brief(d)))),
         lead() ? toggle(on, async (next) => { if (next && !d.when) { edit(x); throw new Error('先把規則寫完'); } await s.save(x.id, { state: next ? '' : 'off' }); }, (d.then?.text || x.title) + '：開關') : h('em', on ? '開啟' : '關閉')); };
       const look = (x) => app.stage.sheet({ title: '規則', body: () => [say(x.data), h('p.so-note', { style: { margin: '16px 0 0' } }, app.room.nameOf(x.author) + '建立・' + (x.state === 'off' ? '已關閉' : '開啟中'))] });
       function edit(x, from) {
-        const d = structuredClone(x?.data.when ? x.data : from ? { when: from.when, then: from.then } : { when: { t: 'word', w: '' }, then: { t: 'say', text: '' } }), direct = app.room.direct, old = JSON.stringify(d); d.when.at ||= '20:00'; let ta = null, days = d.when.days || [1, 2, 3, 4, 5, 6, 7], date = d.when.date || '', due = d.then.t === 'todo' ? d.then.days ?? null : 1, gap = d.then.t === 'event' ? d.then.days : 7, at = d.then.at || '19:00';
+        const d = clone(x?.data.when ? x.data : from ? { when: from.when, then: from.then } : { when: { t: 'word', w: '' }, then: { t: 'say', text: '' } }), direct = app.room.direct, old = JSON.stringify(d); d.when.at ||= '20:00'; let ta = null, days = d.when.days || [1, 2, 3, 4, 5, 6, 7], date = d.when.date || '', due = d.then.t === 'todo' ? d.then.days ?? null : 1, gap = d.then.t === 'event' ? d.then.days : 7, at = d.then.at || '19:00';
         const pack = () => { const w = d.when.t === 'word' ? { t: 'word', w: d.when.w || '' } : d.when.t === 'time' ? { t: 'time', at: d.when.at, tz: zone(), ...(date ? { date } : { days }) } : { t: d.when.t }, k = d.then.t, t = { t: k, text: d.then.text || '', ...(k === 'say' ? { loud: !!d.then.loud } : k === 'todo' ? (due == null ? {} : { days: due }) : k === 'event' ? { days: gap, at } : {}) }; return { when: w, then: t, tz: zone() }; };
         app.push((e) => {
           e.title(x ? '編輯規則' : '新增規則'); if (x) e.right(iconBtn('trash', '刪除', app.run(async () => { if (!await app.stage.confirm({ title: '刪除規則', text: '不會再執行，紀錄會留著。', ok: '刪除', danger: true })) return; e.ask = null; await s.drop(x.id); e.close(); })));

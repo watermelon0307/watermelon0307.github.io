@@ -115,7 +115,7 @@ export function room(app, id) {
     // ---------- 散場 ----------
     function after(x) {
       const all = marks(x, 'rate').filter((m) => m.v?.n), my = myMark(x, 'rate'), r = score(x), ns = notes();
-      return [lockBar(app), h('div.ci-hall', { key: 'hall' }, ticket(x, { big: true, torn: true, sub: SRC[src], end: r ? h('em', String(r.avg)) : null })),
+      return [lockBar(app), h('div.ci-hall', { key: 'hall' }, ticket(x, { big: true, torn: true, sub: SRC[src], end: r ? h('em', r.avg + ' 分') : null })),
         !lock() && (!my?.n || rating) ? rate(x, my) : null,
         all.length ? section('評分', { key: 'rates', more: my?.n && !lock() && !rating ? { label: '改分數', onclick: () => { rating = { n: my.n, t: my.t || '' }; v.redraw(); } } : null }, h('div.so-list', all.map((m) => h('div.ci-rate', { key: m.p }, avatar(app.room.person(m.p), 36), h('span.x', h('b', name(who(m.p))), m.v.t && h('p', name(m.v.t))), h('em', String(m.v.n)))))) : null,
         ns.length ? section('彈幕 ' + ns.length, { key: 'ns' }, h('div.so-list.ci-notes', { style: { padding: '6px 14px' } }, ns.slice(0, 200).map((n) => h('div.n', { key: n.id }, h('time', mmss(n.data.t)), avatar(app.room.person(n.author), 26), h('p', name(n.body)))))) : null];

@@ -45,9 +45,9 @@ export function openPitch(app, id) {
   });
 }
 
-/** 寫推薦信。w＝已經選好的作品；old＝在改的那一封 */
-export async function writePitch(app, w, old) {
-  const s = app.store, works = s.list('work'), S = shelf(works, app.room.people.map((p) => p.id)), others = app.room.others, f = { w: w ? { title: w.title, cat: w.data.cat || '', key: w.data.key } : null, body: old?.body || '', to: old ? old.data.to || [] : app.room.direct ? others.map((p) => p.id) : [] };
+/** 寫推薦信。w＝已經選好的作品；old＝在改的那一封；to＝先選好給誰 */
+export async function writePitch(app, w, old, to) {
+  const s = app.store, works = s.list('work'), S = shelf(works, app.room.people.map((p) => p.id)), others = app.room.others, f = { w: w ? { title: w.title, cat: w.data.cat || '', key: w.data.key } : null, body: old?.body || '', to: old ? old.data.to || [] : to ? [to] : app.room.direct ? others.map((p) => p.id) : [] };
   if (!others.length) { app.toast('這裡只有你'); return; }
   const choose = async () => { const r = await pickWork(app, { title: '安利哪一部', pool: S.solo.filter((x) => into(val(x, app.me)?.s)), poolName: '只有我看過' }); if (r) { f.w = r; return true; } return false; };
   if (!f.w && !await choose()) return;

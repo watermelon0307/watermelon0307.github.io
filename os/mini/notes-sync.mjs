@@ -157,7 +157,7 @@ export function openSync(app, book, shelfId) {
   let set, ready = false;
   app.page((v) => {
     const load = async () => { set = await setting.get(app.room.id); ready = true; v.redraw(); }, fail = oops(app, () => v.redraw()), run = (fn) => app.run(async () => { try { await fn(); } catch (e) { if (e.code === 'DAV_CORS') await howto(app); else throw e; } });
-    v.title('匯出與同步', { sub: app.room.title });
+    v.title(locked(app) ? '匯出' : '匯入與同步', { sub: app.room.title });
     const go = run(() => sync(app, book, set, load)), forget = async () => { if (await app.stage.confirm({ title: '移除這個伺服器？', text: '這台裝置會忘記網址、帳號和密碼。兩邊的筆記都不會刪掉。', ok: '移除', danger: true })) { await setting.del(app.room.id); load(); } };
     const more = async () => { const c = await app.stage.choose({ title: 'WebDAV', items: [{ id: 'edit', title: '修改連線', icon: 'server' }, { id: 'drop', title: '移除伺服器', icon: 'trash' }] }); if (c === 'edit') { if (await connect(app, set)) load(); } else if (c === 'drop') forget(); };
     v.draw(() => {

@@ -22,7 +22,7 @@ export default {
         if (!all.length) return [lockBar(app), h('div.ci-none', { key: 'art', 'aria-hidden': 'true' }, ticket({ id: 'sea', title: '第一場', made: Date.now(), data: { src: 'own' } }, { big: true, sub: '　' })), empty({ key: 'none', title: '還沒有放映', small: true, action: lockOf() ? null : { label: '排一場', icon: 'plus', onclick: plan } })];
         const sub = (x) => { const come = marks(x, 'come').length; return x.state === 'play' ? '放映中' : come ? come + ' 人會到' : app.room.nameOf(x.author) + '排的'; };
         return [lockBar(app), live.length ? section('接下來', { key: 'live' }, h('div.ci-list', live.map((x) => ticket(x, { onclick: () => room(app, x.id), sub: sub(x), end: x.state === 'play' ? h('em', { class: 'on' }, '入場') : null })))) : null,
-          old.length ? section('票根', { key: 'old' }, h('div.ci-list', old.slice(0, shown).map((x) => { const r = score(x); return ticket(x, { torn: true, onclick: () => room(app, x.id), sub: r ? r.n + ' 人打分' : x.state === 'done' ? '還沒打分' : '沒有開演', end: r ? h('em', String(r.avg)) : null }); })), old.length > shown ? btn('更早的票根', () => { shown += 40; v.redraw(); }, { block: true }) : null) : null];
+          old.length ? section('票根', { key: 'old' }, h('div.ci-list', old.slice(0, shown).map((x) => { const r = score(x); return ticket(x, { torn: true, onclick: () => room(app, x.id), sub: r ? r.n + ' 人打分' : x.state === 'done' ? '還沒打分' : '沒有開演', end: r ? h('em', r.avg + ' 分') : null }); })), old.length > shown ? btn('更早的票根', () => { shown += 40; v.redraw(); }, { block: true }) : null) : null];
       });
       const lockOf = () => locked(app);
       // 從觀影清單過來帶的是片名：直接排一場；從卡片過來帶的是那一場的編號

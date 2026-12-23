@@ -67,7 +67,7 @@ function home(app, book) {
         !k && !tag && shelves.length ? h('section.nt-shelves', { key: 'shelves', 'aria-label': '書架' }, shelves.map((x) => h('button', { key: x.id, onclick: () => openShelf(app, book, x.id) }, h('small', icon(typeOf(x).icon, 15), typeOf(x).name), name(x.title, { class: 'so-clip2' }), h('i', book.in(x.id).length + ' 頁'))), ro ? null : h('button.add', { key: 'add', onclick: () => addShelf(), 'aria-label': '新增書架' }, icon('plus'), h('span', '書架'))) : null,
         pins.length ? section('釘選', { key: 'pins' }, rows(pins)) : null,
         rest.length ? section(k ? rest.length + ' 筆' : pins.length || (shelves.length && !tag) ? '最近' : null, { key: 'rest' }, rows(rest.slice(0, most))) : !pins.length ? empty({ small: true, key: 'none', title: k ? '找不到「' + q.trim() + '」' : '還沒有筆記', action: k && !ro ? { label: '寫這一頁', kind: 'ghost', onclick: () => write(app, book, { title: q.trim() }) } : null }) : null,
-        rest.length > most ? h('div.nt-more', btn('更多', () => { most += PAGE; v.redraw(); }, { small: true })) : null];
+        rest.length > most ? h('div.nt-next', btn('更多', () => { most += PAGE; v.redraw(); }, { small: true })) : null];
     });
   });
 }
@@ -85,7 +85,7 @@ function openShelf(app, book, id) {
       const x = get(); if (!x) { setFab(v, null); return empty({ icon: 'folder', title: '這個書架已經刪掉了' }); }
       const type = x.data.type || '', T = typeOf(x), ro = locked(app), all = book.in(id), add = (o = {}) => write(app, book, { parent: id, shown: (n) => { open.add(n); v.redraw(); }, ...o });
       v.title(name(x.title), { big: true, sub: T.name + '・' + all.length + ' 頁' }); setFab(v, ro || !all.length ? null : fab('pencil', T.add, () => add()));
-      if (!all.length) return [lockBar(app), type === 'wiki' && x.body && intro(x), empty({ icon: T.icon, title: { '': '這裡還沒有筆記', wiki: '還沒有條目', faq: '大家常問什麼？', lore: '從一個角色開始' }[type], action: ro ? null : { label: T.add, icon: 'pencil', onclick: () => add() } }), type === 'wiki' && !x.body && !ro ? h('div.nt-more', btn('寫首頁介紹', editHome, { small: true })) : null];
+      if (!all.length) return [lockBar(app), type === 'wiki' && x.body && intro(x), empty({ icon: T.icon, title: { '': '這裡還沒有筆記', wiki: '還沒有條目', faq: '大家常問什麼？', lore: '從一個角色開始' }[type], action: ro ? null : { label: T.add, icon: 'pencil', onclick: () => add() } }), type === 'wiki' && !x.body && !ro ? h('div.nt-next', btn('寫首頁介紹', editHome, { small: true })) : null];
       const k = M.fold(q), hits = all.filter((p) => !k || M.fold(p.title).includes(k) || M.about(p).text.toLowerCase().includes(k)), find = all.length > 6 ? finder({ value: q, placeholder: '搜尋' + T.page, oninput: (t) => { q = t; v.redraw(); } }) : null;
       const none = !hits.length ? empty({ small: true, title: '找不到「' + q.trim() + '」' }) : null;
       if (type === 'wiki') { const lost = k ? [] : book.wanted(x);
@@ -97,7 +97,7 @@ function openShelf(app, book, id) {
       if (type === 'lore') { const cats = [...new Set(all.map((p) => p.data.cat).filter(Boolean))]; if (cat && !cats.includes(cat)) cat = null; const shown = hits.filter((p) => !cat || p.data.cat === cat);
         return [lockBar(app), find, cats.length > 1 ? h('div.nt-pad', chips([[null, '全部'], ...cats.map((c) => [c, c])], cat, (c) => { cat = c; v.redraw(); }, { line: true, label: '分類' })) : null, none || h('div.nt-lore', shown.map((p) => h('button', { key: p.id, onclick: () => openPage(app, book, p.id), oncontextmenu: (e) => { e.preventDefault(); pageMenu(app, book, p, e.currentTarget); } },
           h('span.face', { key: 'f' + (p.data.cover || ''), keep: true }, p.data.cover ? h('img', { alt: '', ref: (el) => blobURL(p.data.cover).then((u) => { el.src = u; }, () => {}) }) : h('i', [...(p.title || '？')][0])), h('b.so-clip', name(p.title || '沒有名稱')), h('small.so-clip', [p.data.cat, (p.data.facts || [])[0]?.v || M.about(p).text.slice(0, 24)].filter(Boolean).slice(0, 2).join('・')))))]; }
-      const sorted = hits.sort(latest); return [lockBar(app), find, none || h('div.so-list.nt-list', sorted.slice(0, most).map((p) => pageRow(app, book, p, { q: k }))), sorted.length > most ? h('div.nt-more', btn('更多', () => { most += PAGE; v.redraw(); }, { small: true })) : null];
+      const sorted = hits.sort(latest); return [lockBar(app), find, none || h('div.so-list.nt-list', sorted.slice(0, most).map((p) => pageRow(app, book, p, { q: k }))), sorted.length > most ? h('div.nt-next', btn('更多', () => { most += PAGE; v.redraw(); }, { small: true })) : null];
     });
     const intro = (x) => h('div.nt-intro.md', { key: 'intro' }, md(x.body, reading(app, book, { ...x, parent: id, shelf: true })));
   });

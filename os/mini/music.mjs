@@ -39,7 +39,7 @@ export default {
         const x = d.track, all = d.tracks, wait = d.queue, past = d.heard, tube = x?.data.src === 'yt', can = d.may(app.room) && !lock(), others = d.here.map((q) => app.room.person(q.p)), solo = !!d.own;
         v.foot(lock() ? null : !d.joined && all.length ? btn('加入一起聽', join, { kind: 'main', block: true, icon: 'headphones' }) : all.length ? btn('點歌', add, { block: true, icon: 'plus' }) : null);
         queueMicrotask(() => v.alive && run());
-        if (!all.length) return [lockBar(app), h('div.mu-top.none', { key: 'none' }, disc(null, false), doodle()), empty({ key: 'first', title: '放第一首歌', small: true, action: lock() ? null : { label: '點歌', icon: 'plus', onclick: add } })];
+        if (!all.length) return [lockBar(app), h('div.mu-top.none', { key: 'none' }, disc(null, false), doodle()), empty({ key: 'first', title: lock() ? '還沒有歌' : '放第一首歌', small: true, action: lock() ? null : { label: '點歌', icon: 'plus', onclick: add } })];
         const note = d.err || (d.held ? '點播放鍵開始出聲' : d.load != null ? (d.load ? '載入 ' + Math.round(d.load * 100) + '%' : '載入中…') : '');
         return [lockBar(app),
           tube && d.joined ? h('div.mu-top.tube', { key: 'top-tube' }, h('div.mu-tube', { key: 'tube', keep: true })) : h('div.mu-top', { key: 'top' }, disc(x || wait[0], d.playing && d.joined && !d.held && d.load == null)),

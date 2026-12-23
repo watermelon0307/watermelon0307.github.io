@@ -81,14 +81,14 @@ function home(app, v, o) {
   v.draw(() => {
     const x = pet(), all = pets(), now = s.now();
     if (!x) {
-      draft ||= { sp: 'cat', coat: 0, name: '' }; v.el.classList.add('new'); v.title('共同寵物'); v.right(app.more([], { share: null })); scene.label('還沒領養的寵物');
+      draft ||= { sp: 'cat', coat: 0, name: '' }; v.el.classList.add('new'); v.title('共同寵物'); v.right(app.more([], { share: null, home: true })); scene.label('還沒領養的寵物');
       v.foot(!locked(app) && btn('領養', app.run(async () => { const id = uuid(), name = draft.name.trim(); if (!name) { v.inner.querySelector('.mpt-form input')?.focus(); throw new Error('先幫牠取個名字。'); } const r = await act('pet_adopt', { p_room: app.room.id, p_id: id, p_name: name, p_sp: draft.sp, p_coat: draft.coat, p_zone: zone() }, s); draft = null; document.activeElement?.blur?.(); v.body.scrollTop = 0; scene.act('happy'); if (r) app.toast(name + '搬進來了', { action: { label: '發到聊天', run: () => app.share(s.get(id)).catch(fail) }, ms: 4500 }); }), { kind: 'main', block: true }));
       return [scene.el, h('div.mpt-panel', { key: 'panel' }, lockBar(app), adoptForm(app, draft, () => { v.redraw(); scene.draw(); }))];
     }
     v.el.classList.remove('new'); draft = null;
     const d = x.data, m = petMood(d, now), days = daysOf(d, now), page = s.list('day', { parent: x.id, sort: (a, b) => (a.slot < b.slot ? 1 : -1) })[0], got = finds(d).length, line = page && diary(page, { me, foods: FOOD_NAMES, seed: x.id }).at(-1);
     v.title(x.title, { sub: SPECIES[d.sp].name + '・第 ' + days + ' 天' }); scene.label(x.title + '，' + m.line);
-    v.right(app.more(() => [{ icon: 'pencil', label: '改名字', run: () => rename(x) }, all.length < 6 && { icon: 'plus', label: '再領養一隻', run: () => adoptMore() }, app.lead && { icon: 'trash', label: '送養', bad: true, run: () => leave(x) }], { share: () => x }));
+    v.right(app.more(() => [{ icon: 'pencil', label: '改名字', run: () => rename(x) }, all.length < 6 && { icon: 'plus', label: '再領養一隻', run: () => adoptMore() }, { icon: 'smartphone', label: '放到主畫面', run: () => app.open('widget') }, app.lead && { icon: 'trash', label: '送養', bad: true, run: () => leave(x) }], { share: () => x }));
     v.foot(!locked(app) && h('div.mpt-acts', Object.entries(DO).map(([k, [label, th]]) => h('button.mpt-act', { key: k, class: m.want === k && 'want', onclick: () => start(k) }, thingPix(th, 34, { max: 2 }), h('span', label)))));
     return [scene.el, h('div.mpt-panel', { key: 'panel' }, lockBar(app),
       all.length > 1 && h('div.mpt-who', { key: 'who', role: 'tablist', 'aria-label': '寵物' }, all.map((p) => h('button', { key: p.id, role: 'tab', 'aria-selected': p.id === x.id, 'aria-label': p.title, onclick: () => o.pick(p.id) }, pixel(bust(petSpec(p)), 40), h('span.so-clip', { 'data-no-hans': '' }, p.title)))),
@@ -113,10 +113,10 @@ function home(app, v, o) {
 }
 /** 選種類、毛色、名字 */
 function adoptForm(app, f, redraw) {
-  const sp = SPECIES[f.sp];
+  const sp = SPECIES[f.sp], kinds = Object.keys(SPECIES).map((k) => [k, bust({ sp: k, coat: k === f.sp ? f.coat : 0, stage: 0, wear: {} })]), fit = Math.max(...kinds.flatMap(([, p]) => [p.w, p.h]));
   return h('div.mpt-form', { key: 'form' },
     h('div.mpt-now', h('h2', sp.name), h('p', sp.line)),
-    h('div.mpt-kinds', { role: 'radiogroup', 'aria-label': '種類' }, Object.keys(SPECIES).map((k) => h('button', { key: k, role: 'radio', 'aria-checked': k === f.sp, 'aria-label': SPECIES[k].name, onclick: () => { f.sp = k; f.coat = 0; redraw(); } }, pixel(bust({ sp: k, coat: k === f.sp ? f.coat : 0, stage: 0, wear: {} }), 48)))),
+    h('div.mpt-kinds', { role: 'radiogroup', 'aria-label': '種類' }, kinds.map(([k, p]) => h('button', { key: k, role: 'radio', 'aria-checked': k === f.sp, 'aria-label': SPECIES[k].name, onclick: () => { f.sp = k; f.coat = 0; redraw(); } }, pixel(p, 48, { fit })))),
     h('div.so-fld', h('div.lb', '毛色'), h('div.mpt-coats', { role: 'radiogroup', 'aria-label': '毛色' }, sp.coats.map((c, i) => h('button', { key: f.sp + i, role: 'radio', 'aria-checked': i === f.coat, onclick: () => { f.coat = i; redraw(); } }, h('i', { style: { background: `linear-gradient(135deg, ${c.a} 0 52%, ${c.x || c.c} 52% 76%, ${c.b} 76%)` } }), c.name)))),
     field('名字', input({ value: f.name, placeholder: '幫牠取名', max: 12, label: '名字', oninput: (t) => { f.name = t; } })));
 }

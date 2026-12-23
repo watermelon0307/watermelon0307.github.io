@@ -15,6 +15,8 @@ export function whenText(w) {
   return { join: '有人加入', done: '有待辦完成', event: '有新的活動' }[w.t] || '';
 }
 export function thenText(t) { return t ? { say: '在聊天提醒', todo: '新增待辦', event: (t.days || 7) + ' 天後 ' + (t.at || '') + ' 提議活動', news: '發公告' }[t.t] : '還沒設定動作'; }
+/** 清單裡的一行：短一點，一行放得下 */
+export const brief = (d) => whenText(d.when) + '，' + (d.then?.t === 'event' ? '提議 ' + (d.then.days || 7) + ' 天後的活動' : thenText(d.then));
 /** 句子裡的 {誰} {什麼} 換成看得懂的字 */
 export const plain = (s) => String(s || '').replace(/ ?\{誰\} ?/g, '（名字）').replace(/ ?\{什麼\} ?/g, '（內容）');
 /** 這個時機有沒有人、有沒有事情的名字可以放進句子 */

@@ -15,7 +15,7 @@ export const cover = (x, o) => face({ title: x.title, cat: x.cat ?? x.data?.cat 
 export const mini = (x) => h('span.dn-mini', { 'aria-hidden': 'true' }, cover(x, { mini: true }));
 export const int = (t, hi = 9999) => Math.max(0, Math.min(hi, parseInt(String(t).normalize('NFKC'), 10) || 0));
 /** 這一類怎麼數：漫畫是話、小說是卷，其他是集 */
-export const unitOf = (cat) => ({ manga: '話', novel: '卷' }[cat] || '集');
+export const unitOf = (cat) => (cat === 'manga' ? '話' : cat === 'novel' ? '卷' : '集');
 /** 動作包一層：轉圈、不能連按、失敗照 fail 處理 */
 export const actor = (app, fail) => (fn) => app.run(async (e) => { try { await fn(e); } catch (x) { fail(x); } });
 

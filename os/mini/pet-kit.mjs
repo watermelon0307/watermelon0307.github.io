@@ -5,10 +5,10 @@ import { MiniStore } from './store.mjs';
 import { bake } from './pix.mjs';
 import { thing } from './things.mjs';
 
-/** 把一塊 Pix 放進固定大小的格子，用整數倍放大、置中。同一張圖重畫時沿用舊的 canvas */
-export function pixel(pix, size = 40, { key, dim, class: cls, max } = {}) {
-  const dpr = globalThis.devicePixelRatio || 1, k = pix ? Math.max(1, Math.min(max ? max * dpr : 99, Math.floor(size * dpr / Math.max(pix.w, pix.h)))) / dpr : 1;
-  return h('span.mpx', { key: key && 'px-' + key + '-' + size, class: [dim && 'dim', cls], style: { width: size + 'px', height: size + 'px' }, 'aria-hidden': 'true' }, pix && h('canvas', { width: pix.w, height: pix.h, style: { width: pix.w * k + 'px', height: pix.h * k + 'px' }, ref: (c) => { if (c.__pix === pix) return; c.__pix = pix; c.width = pix.w; c.height = pix.h; c.getContext('2d').drawImage(bake(pix), 0, 0); } }));
+/** 把一塊 Pix 放進固定大小的格子，用整數倍放大、置中；比格子還大的（只有一倍螢幕會遇到）縮進格子裡。同一張圖重畫時沿用舊的 canvas。排在一起的圖給一樣的 fit（最大那張的格數），倍數就會一樣 */
+export function pixel(pix, size = 40, { key, dim, class: cls, max, fit = 0 } = {}) {
+  const dpr = globalThis.devicePixelRatio || 1, r = pix ? size * dpr / Math.max(pix.w, pix.h, fit) : 1, k = (r < 1 ? r : Math.min(max ? max * dpr : 99, Math.floor(r))) / dpr;
+  return h('span.mpx', { key: key && 'px-' + key + '-' + size, class: [dim && 'dim', cls], style: { width: size + 'px', height: size + 'px' }, 'aria-hidden': 'true' }, pix && h('canvas', { width: pix.w, height: pix.h, style: { width: pix.w * k + 'px', height: pix.h * k + 'px', ...(r < 1 && { imageRendering: 'auto' }) }, ref: (c) => { if (c.__pix === pix) return; c.__pix = pix; c.width = pix.w; c.height = pix.h; c.getContext('2d').drawImage(bake(pix), 0, 0); } }));
 }
 export const thingPix = (k, size, o) => pixel(thing(k), size, { key: k, ...o });
 

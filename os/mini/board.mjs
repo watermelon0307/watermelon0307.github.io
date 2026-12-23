@@ -23,16 +23,22 @@ function mini(pins) {
 const stack = (pins) => h('span.bd-stack', { 'aria-hidden': 'true' }, M.freshFirst(pins.filter((p) => p.state !== 'shut')).slice(0, 3).map((p) => h('i', { key: p.id, class: p.data.c || 't1' }, M.type(p) === 'pic' && p.data.b ? pic(() => blobURL(p.data.b), { key: p.data.b }) : M.type(p) === 'color' ? h('u', { style: { background: M.hex(p.data.hex) } }) : h('span', { 'data-no-hans': '' }, p.body || p.title))));
 const art = { wall: () => h('span.bd-art', { 'aria-hidden': 'true' }, h('i.a'), h('i.b.t1'), h('i.c'), h('i.d'), h('i.e.t3')), notes: () => h('span.bd-art.notes', { 'aria-hidden': 'true' }, h('i.t1', h('u'), h('u')), h('i.t0', h('u')), h('i.t3', h('u')), h('i.t6', h('u'), h('u'))) };
 const kinds = (go) => h('div.bd-kinds', { key: 'kinds' }, Object.entries(LOOKS).map(([k, [n, sub]]) => h('button.bd-kind', { key: k, onclick: () => go(k) }, art[k](), h('b', n), h('small', sub))));
+const begin = (app, look, title, fail) => { const s = app.store, q = s.add('board', { title, pos: s.after(s.list('board')), data: { look } }); q.catch(fail); boardPage(app, q.id); };
+/** 抽屜的「便利貼」：直接到最近用的那一面，沒有就開一面 */
+function sticky(app) {
+  const s = app.store, used = (b) => pinsOf(s, b.id).reduce((n, p) => Math.max(n, p.changed), b.changed), one = s.list('board', { where: (b) => b.data.look === 'notes' }).sort((a, b) => used(b) - used(a))[0];
+  if (one) boardPage(app, one.id); else if (!locked(app)) begin(app, 'notes', '便利貼', oops(app));
+}
 function home(app) {
   const s = app.store;
   app.page((v) => {
     v.title('參考板', { sub: app.room.title }); v.right(app.more()); const fail = oops(app, () => v.redraw());
-    const make = async (look) => { const t = look === 'notes' && !s.list('board').some((b) => b.data.look === 'notes') ? '便利貼' : await app.stage.ask({ title: '新增' + LOOKS[look][0], placeholder: look === 'notes' ? '例如 家裡的事' : '例如 新房間、角色設定', max: 60, allowEmpty: false, ok: '建立' }); if (!t) return; const q = s.add('board', { title: t, pos: s.after(s.list('board')), data: { look } }); q.catch(fail); boardPage(app, q.id); };
+    const make = async (look) => { const t = look === 'notes' && !s.list('board').some((b) => b.data.look === 'notes') ? '便利貼' : await app.stage.ask({ title: '新增' + LOOKS[look][0], placeholder: look === 'notes' ? '例如 家裡的事' : '例如 新房間、角色設定', max: 60, allowEmpty: false, ok: '建立' }); if (!t) return; begin(app, look, t, fail); };
     const start = () => { const l = app.stage.sheet({ title: '新增', body: kinds((k) => { l.close(); make(k); }) }); };
     v.draw(() => {
       const lock = locked(app), all = s.list('board').map((b) => { const pins = pinsOf(s, b.id); return { b, pins, at: pins.reduce((n, p) => Math.max(n, p.changed), b.changed) }; }).sort((a, c) => c.at - a.at);
       v.foot(all.length && !lock ? btn('新增', start, { kind: 'main' }) : null);
-      if (!all.length) return [lockBar(app), lock ? empty({ icon: 'sticky-note', title: '還沒有參考板' }) : [h('h2.bd-hello', { key: 'hello' }, '想放哪一種？'), h('div', { key: 'k', style: { padding: '0 var(--pad)' } }, kinds(make))]];
+      if (!all.length) return [lockBar(app), lock ? empty({ icon: 'pin', title: '還沒有參考板' }) : [h('h2.bd-hello', { key: 'hello' }, '想放哪一種？'), h('div', { key: 'k', style: { padding: '0 var(--pad)' } }, kinds(make))]];
       return [lockBar(app), h('div.bd-homes', { key: 'homes' }, all.map(({ b, pins, at }) => h('button.bd-tile', { key: b.id, onclick: () => boardPage(app, b.id) }, b.data.look === 'notes' ? stack(pins) : mini(pins), h('span.ft', h('b.so-clip', { 'data-no-hans': '' }, b.title), h('small', pins.length ? pins.filter((p) => p.data.t !== 'arrow').length + ' 張・' + time.ago(at) : '還是空的')))))];
     });
   });
@@ -149,7 +155,7 @@ function boardPage(app, id, focus) {
     const grow = () => { quick.style.height = 'auto'; quick.style.height = Math.min(132, quick.scrollHeight) + 'px'; }, stick = () => { const t = quick.value.trim(); if (!t) { quick.focus(); return; } quick.value = ''; grow(); place([{ t: 'note', c: tone(), body: t }]); };
     const pinTop = (p) => s.save(p.id, { data: { top: p.data.top ? null : true } }).catch(fail), fold = (p) => { const shut = p.state !== 'shut'; s.save(p.id, { state: shut ? 'shut' : '' }).then(() => shut && undone('已收起', () => s.save(p.id, { state: '' })), fail); };
     const holdMenu = (p, a) => app.stage.menu(a, [{ icon: 'pin', label: p.data.top ? '取消置頂' : '置頂', run: () => pinTop(p) }, M.type(p) === 'note' && { icon: 'palette', label: '紙的顏色', run: () => paintTone([p.id]) }, { icon: 'check', label: p.state === 'shut' ? '拿回來' : '收起', run: () => fold(p) }, '-', { icon: 'trash', label: '刪除', bad: true, run: () => drop([p.id]) }]);
-    const sheetNote = (p, i) => { const t = M.type(p); return h('div.bd-note', { key: p.id, class: ['p-' + t, t === 'note' ? p.data.c || 't1' : null, p.id === flash && 'new', p.state === 'shut' && 'shut'], style: t === 'pic' ? { '--r': String(p.data.r || 1) } : null }, h('button.bd-open', { onclick: () => open(p.id), 'aria-label': name(p) }, face(p)), h('span.by', { key: 'by' }, p.data.top && icon('pin', 13), h('small.so-clip', { 'data-no-hans': '' }, (p.author === app.me ? '我' : app.room.nameOf(p.author)) + '・' + time.ago(p.made)), !lock() && h('button.bd-more', { 'aria-label': '更多', onclick: (e) => holdMenu(p, e.currentTarget) }, icon('more', 18)))); };
+    const sheetNote = (p, i) => { const t = M.type(p); return h('div.bd-note', { key: p.id, class: ['p-' + t, t === 'note' ? p.data.c || 't1' : null, p.id === flash && 'new', p.state === 'shut' && 'shut'], style: t === 'pic' ? { '--r': String(p.data.r || 1) } : null }, h('button.bd-open', { onclick: () => open(p.id), 'aria-label': name(p) }, face(p)), h('span.by', { key: 'by' }, p.data.top && icon('pin', 13), h('small.so-clip', { 'data-no-hans': '' }, (p.author === app.me ? '我' : app.room.nameOf(p.author)) + '・' + time.ago(p.made)), !lock() && h('button.bd-menu', { 'aria-label': '更多', onclick: (e) => holdMenu(p, e.currentTarget) }, icon('more', 18)))); };
     let shutOpen = false; const notesView = () => {
       const l = all().filter((p) => !['arrow', 'frame'].includes(p.data.t)), on = M.freshFirst(l.filter((p) => p.state !== 'shut')), off = M.freshFirst(l.filter((p) => p.state === 'shut')), n = v.body.clientWidth > 700 ? 3 : 2, cols = (x) => h('div.bd-cols', { style: { '--n': n } }, M.columns(x, n, (Math.min(720, v.body.clientWidth) - 52) / n).map((c, i) => h('div', { key: i }, c.map(sheetNote))));
       return [lockBar(app), !l.length && empty({ icon: 'sticky-note', title: '還沒有便利貼', action: lock() ? null : { label: '寫一張', run: () => newNote() } }), on.length > 0 && h('div', { key: 'on' }, cols(on)), !on.length && off.length > 0 && empty({ small: true, title: '都收起來了' }), off.length > 0 && h('div', { key: 'off' }, h('button.bd-shut', { 'aria-expanded': shutOpen, onclick: () => { shutOpen = !shutOpen; v.redraw(); } }, h('span', '收起的 ' + off.length + ' 張'), icon('chevron-down', 18)), shutOpen && cols(off))];
@@ -173,7 +179,7 @@ function boardPage(app, id, focus) {
 
 export default {
   async open(app, item) {
-    await css(import.meta.url, './board.css'); home(app); const x = item && app.store.get(item); if (!item) return;
+    await css(import.meta.url, './board.css'); home(app); if (item === 'notes') return sticky(app); const x = item && app.store.get(item); if (!item) return;
     if (x?.kind === 'board') boardPage(app, x.id); else if (x?.kind === 'pin') boardPage(app, x.parent, x.id); else app.toast('這個已經刪掉了。');
   },
   brief(app) { const n = app.store.list('pin').length; return n ? n + ' 張' : ''; }

@@ -56,7 +56,7 @@ export function packPage(t) {
 export async function addThings(t) {
   const { app, s } = t, had = () => new Set(s.list('pack', { parent: t.id }).map((x) => x.title)); let who = [], text = '';
   const put = (names) => { const have = had(), list = [...new Set(names.map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean))].filter((x) => !have.has(x)); if (!list.length) return; let pos = s.after(s.list('pack', { parent: t.id })); s.many(list.map((title) => ({ kind: 'pack', patch: { parent: t.id, title, duty: who[0] || null, pos: (pos += 1024) } }))).catch(t.fail); };
-  const add = () => { put(text.split(/[、,，;；\n]/)); text = ''; l.redraw.now(); l.body.querySelector('input')?.focus(); };
+  const add = () => { put(text.split(/[、,，;；\n]/)); text = ''; l.redraw.now(); const box = l.body.querySelector('input'); if (box) { box.value = ''; box.focus(); } };
   const l = app.stage.sheet({ title: '加物品', focus: true, body: () => {
     const have = had(), rest = IDEAS.filter((x) => !have.has(x));
     return [h('div.mi-quick', { key: 'q' }, h('input', { value: text, placeholder: '輸入物品', 'aria-label': '物品', maxlength: 200, enterkeyhint: 'done', autocomplete: 'off', oninput: (e) => { text = e.currentTarget.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } } }), iconBtn('plus', '加入', add)),

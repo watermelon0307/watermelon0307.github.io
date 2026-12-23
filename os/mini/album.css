@@ -37,7 +37,7 @@
 .al-day { display: grid; grid-template-columns: 58px minmax(0, 1fr); padding: 0 var(--pad); margin-top: 12px; } .al-day + .al-day { margin-top: 32px; }
 .al-day > header { padding-top: 2px; } .al-day > header > b { display: block; font: 700 30px/1 var(--serif); font-variant-numeric: tabular-nums lining-nums; letter-spacing: 0; } .al-day > header > b.w { font-size: 18px; line-height: 1.3; letter-spacing: .02em; }
 .al-day > header > small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.2; color: var(--ink2); } .al-day > header > .so-avs { margin-top: 10px; }
-.al-say { margin-top: 10px; font: 400 14.5px/1.65 var(--serif); color: var(--ink); overflow-wrap: anywhere; } .al-say + .al-say { margin-top: 2px; }
+.al-words { margin-top: 10px; font: 400 14.5px/1.65 var(--serif); color: var(--ink); overflow-wrap: anywhere; } .al-words + .al-words { margin-top: 2px; }
 .al-rest { min-height: 44px; margin-bottom: -10px; padding: 0 2px; font-size: 13.5px; font-weight: 500; color: var(--sel); }
 .al-end { height: 1px; }
 .al-month { margin-top: 8px; } .al-month + .al-month { margin-top: 30px; } .al-month > h2 { margin: 0 var(--pad) 12px; font: 700 20px/1.3 var(--serif); letter-spacing: .03em; }
@@ -99,7 +99,7 @@ html.wos-wide .al-view > .so-foot { padding-left: max(28px, calc((100% - 640px) 
 .al-strip > span { position: relative; flex: none; height: 116px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; color: var(--ink3); background: var(--solid2); } .al-strip.one > span { height: 200px; margin: 0 auto; } .al-strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .al-strip button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; --i: 13px; } .al-strip button::before { content: ""; position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(14, 20, 30, .56); } .al-strip button > .so-i { position: absolute; right: 10.5px; top: 10.5px; }
 .al-tip { display: flex; align-items: center; min-height: 32px; margin: -6px 0 10px; font-size: 13px; color: var(--ink2); } .al-tip > span { flex: 1; } .al-tip > button { min-height: 44px; margin: -6px 0; padding: 0 4px; font-weight: 600; color: var(--sel); } .al-tip.bad { color: var(--bad); }
-.al-room { margin: 4px var(--pad) 20px; } .al-room > p { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px; color: var(--ink2); } .al-room b { font-weight: 500; color: var(--ink); }
+.al-used { margin: 4px var(--pad) 20px; } .al-used > p { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px; color: var(--ink2); } .al-used b { font-weight: 500; color: var(--ink); }
 .al-cal { padding-bottom: 18px; } .al-cal > h3 { margin-bottom: 8px; font: 700 17px/1.4 var(--serif); } .al-cal > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .al-cal button { display: grid; justify-items: center; align-content: center; min-height: 52px; border-radius: 14px; background: var(--solid2); text-align: center; } .al-cal b { font-size: 14.5px; font-weight: 500; } .al-cal small { font-size: 12px; line-height: 1.3; color: var(--ink2); } .al-cal button:disabled { opacity: .36; background: none; }
 
 /* ── 選照片（其他小程式也用） ── */

@@ -19,7 +19,7 @@ export class Lanes {
     this.v = v; this.box = v.body; this.o = o; this.s = { lanes: [] }; this.limit = new Map();
     this.strip = h('div.ln-strip', { 'aria-hidden': 'true' });   // 拿起卡片才出現
     this.row = h('div.ln-row', { onpointerdown: (e) => this.#down(e), ontouchmove: (e) => { if (this.drag) e.preventDefault(); }, oncontextmenu: (e) => { const c = e.target.closest('.ln-card'); if (!c) return; e.preventDefault(); if (!this.drag && !this.p?.touch) this.#menu(c); }, onclick: (e) => this.#click(e) });
-    this.el = h('div.ln', this.row); v.el.append(this.strip);
+    this.el = h('div.ln-root', this.row); v.el.append(this.strip);
     this.onscroll = () => { this.raf ||= requestAnimationFrame(() => { this.raf = 0; this.#stuck(); }); }; this.box.addEventListener('scroll', this.onscroll, { passive: true });
   }
   stop() { this.box.removeEventListener('scroll', this.onscroll); cancelAnimationFrame(this.raf); this.#end(); this.drag && this.#clear(); this.strip.remove(); }

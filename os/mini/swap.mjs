@@ -18,8 +18,9 @@ const parcel = (tone, state, o = {}) => svg('svg.sw-box', { viewBox: '0 0 132 10
     state === 'open' ? svg('path', { d: 'M8 24 26 6l40 18zM124 24 106 6 66 24z', fill: '#FBF8F1', stroke: 'rgba(40,50,70,.16)', 'stroke-width': 1 })
       : svg('g', { fill: 'none', stroke: '#FBF8F1', 'stroke-width': 3, 'stroke-linecap': 'round' }, svg('path', { d: 'M66 12v84M8 56h116' }), svg('path', { d: 'M66 56c-20-18-32-9-24 0 5 6 16 4 24 0c20-18 32-9 24 0-5 6-16 4-24 0M66 56l-10 16M66 56l11 15', 'stroke-width': 2.4 }))]);
 
-const R = (app, r) => { const s = app.store, ids = r.data.who || [], picks = s.list('pick', { parent: r.id }), by = new Map(picks.map((p) => [p.author, p])), here = new Set(app.room.people.map((p) => p.id)), need = ids.filter((p) => here.has(p) || by.has(p)), i = ids.indexOf(app.me);
-  const open = need.length > 0 && need.every((p) => by.has(p)) && picks.every((p) => !p.sealed); return { ids, by, need, open, in: i >= 0, mine: by.get(app.me), from: i >= 0 ? by.get(ids[(i - 1 + ids.length) % ids.length]) : null, to: i >= 0 ? ids[(i + 1) % ids.length] : null, toOf: (p) => ids[(ids.indexOf(p) + 1) % ids.length], notes: (p) => s.list('note', { parent: p.id }) }; };
+// 誰的片單用 of(p)：給的人註銷了就沒有 author，只剩他排第幾個（data.i）
+const R = (app, r) => { const s = app.store, ids = r.data.who || [], picks = s.list('pick', { parent: r.id }), of = (p) => p.author || ids[p.data.i - 1], by = new Map(picks.map((p) => [of(p), p])), here = new Set(app.room.people.map((p) => p.id)), need = ids.filter((p) => here.has(p) || by.has(p)), i = ids.indexOf(app.me);
+  const open = !!r.data.open && picks.every((p) => !p.sealed); return { ids, by, of, need, open, in: i >= 0, mine: by.get(app.me), from: i >= 0 ? by.get(ids[(i - 1 + ids.length) % ids.length]) : null, to: i >= 0 ? ids[(i + 1) % ids.length] : null, toOf: (p) => ids[(ids.indexOf(p) + 1) % ids.length], notes: (p) => s.list('note', { parent: p.id }) }; };
 const label = (r) => r.title || '交換片單';
 const seenOf = (R0) => { let a = 0, b = 0; for (const p of R0.by.values()) { a += R0.notes(p).length; b += p.data.w?.length || 0; } return [a, b]; };
 
@@ -39,8 +40,8 @@ function home(app) {
       const lock = locked(app), all = s.list('round').sort((a, b) => b.made - a.made), now = all.filter((r) => r.state !== 'done'), old = all.filter((r) => r.state === 'done');
       v.foot(lock || !all.length ? null : btn('再換一次', () => make(app), { kind: 'main', block: true, icon: 'plus' }));
       if (!all.length) return [lockBar(app), h('div.sw-none', { key: 'none' }, h('div', { 'aria-hidden': 'true' }, parcel(0, 'ready'), parcel(1, 'ready')), h('h2', '互相出一份片單'), h('p', '都交了才會打開'), !lock && btn('開始', () => make(app), { kind: 'main' }))];
-      return [lockBar(app), now.length ? h('div.sw-now', { key: 'now' }, now.map((r) => { const q = R(app, r), [a, b] = seenOf(q); return h('button.sw-card', { key: r.id, onclick: () => openRound(app, r.id) }, h('span.t', h('b', { 'data-no-hans': '' }, label(r)), h('small', r.data.n + ' 部')), boxes(app, r, q, name),
-        h('span.st', q.open ? '看了 ' + a + '／' + b + ' 部' : q.in && !q.mine ? '還沒交你的' : '等 ' + (q.need.length - q.by.size) + ' 個人交')); })) : null,
+      return [lockBar(app), now.length ? h('div.sw-now', { key: 'now' }, now.map((r) => { const q = R(app, r), [a, b] = seenOf(q); return h('button.sw-trade', { key: r.id, onclick: () => openRound(app, r.id) }, h('span.t', h('b', { 'data-no-hans': '' }, label(r)), h('small', r.data.n + ' 部')), boxes(app, r, q, name),
+        h('span.st', q.open ? '看了 ' + a + '／' + b + ' 部' : q.in && !q.mine ? '還沒交你的' : q.need.length > q.by.size ? '等 ' + (q.need.length - q.by.size) + ' 個人交' : '其他人都離開了')); })) : null,
         old.length ? section('換過的', { key: 'old' }, h('div.sw-old', old.map((r) => { const q = R(app, r); return h('button', { key: r.id, onclick: () => openRound(app, r.id) }, h('span.fan', { 'aria-hidden': 'true' }, [...q.by.values()].flatMap((p) => (p.data.w || []).slice(0, 2)).slice(0, 4).map((w) => mini(asWork(w)))), h('span.x', h('b.so-clip', { 'data-no-hans': '' }, label(r)), h('small', time.date(time.fromKey(r.data.done) || r.changed))), icon('chevron-right', 16)); }))) : null];
     });
   });
@@ -65,16 +66,16 @@ export function openRound(app, id) {
       const r = X(); if (!r) { v.foot(null); return empty({ title: '這次交換不在了' }); } const lock = locked(app), q = R(app, r); v.title(label(r), { sub: r.data.n + ' 部' });
       if (!q.open) {
         v.foot(lock || !q.in ? null : q.mine ? btn('改我的片單', () => write(app, r, q.mine), { icon: 'pencil', block: true, key: 'e' }) : btn('包一份給' + name(q.to), () => write(app, r), { kind: 'main', block: true, key: 'w' }));
-        return [lockBar(app), h('div.sw-stage', { key: 'wait' }, boxes(app, r, q, name), h('h2', q.in && !q.mine ? '還沒交你的' : '等 ' + q.need.filter((p) => !q.by.has(p)).map(name).slice(0, 2).join('、') + (q.need.length - q.by.size > 2 ? '…' : '') + ' 交'), h('p', '都交了才會一起打開')),
+        return [lockBar(app), h('div.sw-stage', { key: 'wait' }, boxes(app, r, q, name), h('h2', q.in && !q.mine ? '還沒交你的' : q.need.length > q.by.size ? '等 ' + q.need.filter((p) => !q.by.has(p)).map(name).slice(0, 2).join('、') + (q.need.length - q.by.size > 2 ? '…' : '') + ' 交' : '其他人都離開了'), h('p', '都交了才會一起打開')),
           q.mine ? section('給' + name(q.to), { key: 'mine' }, h('div.sw-list', (q.mine.data.w || []).map((w, i) => ticket(app, q, q.mine, w, i, {})))) : null];
       }
       const done = r.state === 'done', got = q.from, tabs = [...(q.in ? [['in', '收到的'], ['out', '送出的']] : []), ...(q.ids.length > 2 || !q.in ? [['all', '全部']] : []), ...(done ? [['sum', '小結']] : [])]; if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
       const have = got ? q.notes(got).filter((n) => n.author === app.me) : [], total = got?.data.w?.length || 0; v.foot(done && tab === 'sum' ? btn('存成圖片', keep, { icon: 'image', block: true, key: 'k' }) : null);
-      const pack = (p, mine) => h('section.sw-pack', { key: p.id }, h('header', who(app, p.author, 32), h('b', { 'data-no-hans': '' }, name(p.author), h('i', ' 給 '), name(q.toOf(p.author)))), h('div.sw-list', p.data.w.map((w, i) => ticket(app, q, p, w, i, { mine, act, lock }))));
-      return [lockBar(app), tabs.length > 1 && h('div', { key: 'tabs', style: { margin: '0 20px 18px' } }, segmented(tabs, tab, (k) => { tab = k; v.redraw(); v.body.scrollTop = 0; }, { name: 'sw-tab', label: '看哪一份' })),
-        tab === 'in' && got && [h('div.sw-got', { key: 'got' }, h('b', String(have.length)), h('span', '／' + total + ' 部看完'), h('small', { 'data-no-hans': '' }, name(got.author) + '選的')), h('div.sw-list.pad', { key: 'l' }, got.data.w.map((w, i) => ticket(app, q, got, w, i, { mine: true, act, lock })))],
+      const pack = (p, mine) => h('section.sw-pack', { key: p.id }, h('header', who(app, q.of(p), 32), h('b', { 'data-no-hans': '' }, name(q.of(p)), h('i', ' 給 '), name(q.toOf(q.of(p))))), h('div.sw-list', p.data.w.map((w, i) => ticket(app, q, p, w, i, { mine, act, lock }))));
+      return [lockBar(app), tabs.length > 1 && h('div', { key: 'tabs', style: { margin: '0 var(--pad) 18px' } }, segmented(tabs, tab, (k) => { tab = k; v.redraw(); v.body.scrollTop = 0; }, { name: 'sw-tab', label: '看哪一份' })),
+        tab === 'in' && got && [h('div.sw-got', { key: 'got' }, h('b', String(have.length)), h('span', '／' + total + ' 部看完'), h('small', { 'data-no-hans': '' }, name(q.of(got)) + '選的')), h('div.sw-list.pad', { key: 'l' }, got.data.w.map((w, i) => ticket(app, q, got, w, i, { mine: true, act, lock })))],
         tab === 'out' && q.mine && h('div.sw-list.pad', { key: 'o' }, q.mine.data.w.map((w, i) => ticket(app, q, q.mine, w, i, { act, lock }))),
-        tab === 'all' && [...q.by.values()].map((p) => pack(p, q.toOf(p.author) === app.me)), tab === 'sum' && summary(app, r, q)];
+        tab === 'all' && [...q.by.values()].map((p) => pack(p, q.toOf(q.of(p)) === app.me)), tab === 'sum' && summary(app, r, q)];
     });
   });
 }
@@ -91,7 +92,7 @@ function rate(app, p, i, w, act, old) {
     foot: [old && btn('還沒看完', act(async () => { await s.drop(old.id); l.close(); }), { class: 'fit' }), btn('存好', act(async () => { const patch = { body: f.body.trim(), data: { r: f.r } }; if (old) await s.save(old.id, patch); else await s.add('note', { parent: p.id, slot: String(i), ...patch }); l.close(); s.sync().catch(() => {}); if (w.k && inDen(w.k)) toDen(asWork(w), { state: 'done' }).catch(() => {}); }), { kind: 'main' })] });
 }
 /** 小結：誰推的誰看了，得幾顆星 */
-const summary = (app, r, q) => { const nm = (id) => app.room.nameOf(id); return h('article.sw-sum', { key: 'sum' }, h('header', h('h2', { 'data-no-hans': '' }, label(r)), h('p', time.fullDate(time.fromKey(r.data.done) || r.changed))), [...q.by.values()].map((p) => { const ns = q.notes(p), rs = ns.filter((n) => n.data.r != null).map((n) => n.data.r); return h('section', { key: p.id }, h('h3', h('span', { 'data-no-hans': '' }, nm(p.author)), icon('arrow-right', 14), h('span', { 'data-no-hans': '' }, nm(q.toOf(p.author))), rs.length > 0 && h('em', (rs.reduce((a, b) => a + b, 0) / rs.length / 20).toFixed(1))),
+const summary = (app, r, q) => { const nm = (id) => app.room.nameOf(id); return h('article.sw-sum', { key: 'sum' }, h('header', h('h2', { 'data-no-hans': '' }, label(r)), h('p', time.fullDate(time.fromKey(r.data.done) || r.changed))), [...q.by.values()].map((p) => { const ns = q.notes(p), rs = ns.filter((n) => n.data.r != null).map((n) => n.data.r); return h('section', { key: p.id }, h('h3', h('span', { 'data-no-hans': '' }, nm(q.of(p))), icon('arrow-right', 14), h('span', { 'data-no-hans': '' }, nm(q.toOf(q.of(p)))), rs.length > 0 && h('em', (rs.reduce((a, b) => a + b, 0) / rs.length / 20).toFixed(1))),
   p.data.w.map((w, i) => { const n = ns.find((k) => k.slot === String(i)); return h('div', { key: i }, mini(asWork(w)), h('span', h('b', { 'data-no-hans': '' }, w.t), n?.body && h('small', { 'data-no-hans': '' }, n.body)), n?.data.r != null && h('i', String(n.data.r / 20))); })); })); };
 
 /** 包一份：選作品、寫理由。寫到一半會留在這台裝置 */

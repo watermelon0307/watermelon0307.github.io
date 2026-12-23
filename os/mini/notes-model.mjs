@@ -143,6 +143,8 @@ export function turn(units, i, to, o = {}) {
 /** 打字打出來的捷徑：「- 」「1. 」「[] 」「# 」「> 」「```」。成立就換段並回傳游標 */
 export function magic(units, i) {
   const u = units[i]; if (u.t !== 'p' && !(u.t === 'li' && u.task == null)) return null; let m;
+  const nl = u.t === 'p' ? u.text.lastIndexOf('\n') : -1;   // 換行之後才打的也算：這一行自己成一段
+  if (nl >= 0 && /^(?:[-*+]|\d{1,3}[.)]|#{1,4}|>|\[[ xX]?\])\s$/.test(u.text.slice(nl + 1))) { const tail = u.text.slice(nl + 1); touch(u, { text: u.text.slice(0, nl) }); units.splice(i + 1, 0, fresh('p', { text: tail })); return magic(units, i + 1); }
   if ((m = /^(?:-\s*)?\[([ xX]?)\]\s/.exec(u.text))) { touch(u, { text: u.text.slice(m[0].length) }); if (u.t === 'li') { u.task = m[1].trim() !== ''; return { i, at: 0 }; } const r = turn(units, i, 'li', { task: m[1].trim() !== '' }); return { ...r, at: 0 }; }
   if (u.t === 'li') return null;
   if ((m = /^([-*+]|\d{1,3}[.)])\s/.exec(u.text))) { touch(u, { text: u.text.slice(m[0].length) }); turn(units, i, 'li', { mark: /\d/.test(m[1]) ? m[1] : '-' }); return { i, at: 0 }; }

@@ -1,7 +1,7 @@
 // 學習計畫：目標、到哪天、每週幾分鐘、要做的事（一次的、每週都要的）。每個人自己勾，進度並排；可以放進共同日程。
 //   plan  title · state ''|'done' · data { end:'2027-03-01', week 每週幾分鐘, steps:[{ id, t, w 每週都要, go 單字卡或題庫的編號 }] } · 標記 tick { d:[勾過的], k 這週的星期一, w:[這週勾過的] }
 import { booked } from './pick-cover.mjs';
-import { h, icon, btn, avatar, field, input, select, stepper, section, empty, toggle, time } from '../social/kit.mjs';
+import { h, icon, btn, avatar, field, input, select, stepper, section, empty, toggle, time, clone } from '../social/kit.mjs';
 import { locked, lockBar, oops } from './parts.mjs';
 import { MiniStore, marks, myMark } from './store.mjs';
 import { desk } from './study-room.mjs';
@@ -52,10 +52,10 @@ export function openPlan(app, id) {
   });
 }
 async function editPlan(app, x) {
-  const s = app.store, f = { t: x?.title || '', end: x?.data.end || '', week: x?.data.week || 0, steps: structuredClone(x?.data.steps || []) }, first = JSON.stringify(f), ver = x?.ver; let err = '', out = null, done_ = false;
+  const s = app.store, f = { t: x?.title || '', end: x?.data.end || '', week: x?.data.week || 0, steps: clone(x?.data.steps || []) }, first = JSON.stringify(f), ver = x?.ver; let err = '', out = null, done_ = false;
   const things = [...s.list('deck').map((y) => [y.id, '單字卡：' + y.title]), ...s.list('quiz').map((y) => [y.id, '題庫：' + y.title])];
   await new Promise((ok) => app.push((v) => {
-    v.on(() => ok()); v.title(x ? '改計畫' : '新計畫'); v.guard = async () => done_ || JSON.stringify(f) === first || app.stage.confirm({ title: '還沒存好', text: '離開的話，剛剛改的不會留下來。', ok: '離開', danger: true });
+    v.on(() => ok()); v.title(x ? '改計畫' : '新計畫'); v.guard(async () => done_ || JSON.stringify(f) === first || app.stage.confirm({ title: '還沒存好', text: '離開的話，剛剛改的不會留下來。', ok: '離開', danger: true }));
     v.draw(() => {
       v.foot(btn(x ? '儲存' : '建立', app.run(async () => { const t = f.t.trim(); if (!t) { err = '還沒寫目標'; v.redraw(); v.body.scrollTop = 0; return; } const p = { title: t, data: { end: f.end || null, week: f.week || null, steps: f.steps } }; const y = x ? await s.save(x.id, p) : await s.add('plan', p); out = y.id; done_ = true; v.close(); }), { kind: 'main', block: true }));
       return [field('目標', input({ value: f.t, max: 80, placeholder: '考過 N3', oninput: (t) => { f.t = t; err = ''; } }), { key: 't', error: err }), field('到哪天', input({ type: 'date', value: f.end, max: undefined, onchange: (t) => { f.end = t; } }), { key: 'e' }), h('div.st-lines.pad', { key: 'w' }, h('div.st-line', h('span', '每週幾分鐘'), stepper(f.week, (n) => { f.week = n; v.redraw(); }, { min: 0, max: 5000, step: 30, label: '每週幾分鐘' }))),

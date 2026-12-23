@@ -49,12 +49,13 @@ class MiniApp {
     await rpc('mini_share', { p_room: this.host.at, p_app: this.key, p_item: item?.id || null, p_title: title || item?.title || this.meta.name, p_client: uuid() });
     this.host.chat?.sent?.(); this.toast('已經發到聊天裡');
   }
-  /** 右上角的「⋯」。o.share＝() => 這一頁的東西：「發到聊天」就發它，並且不放「收起這個小程式」（那是首頁的事）；o.share＝null 兩個都不放 */
+  /** 右上角的「⋯」。o.share＝() => 這一頁的東西：「發到聊天」就發它，並且不放「收起這個小程式」（那是首頁的事）；o.share＝null 兩個都不放（首頁加 o.home，「收起」照放）。一項都沒有就不放這顆鍵 */
   more(items = [], o = {}) {
-    const inner = 'share' in o;
-    return iconBtn('more', '更多', (e) => this.stage.menu(e.currentTarget, [...(typeof items === 'function' ? items() : items), o.share !== null && { icon: 'send', label: '發到聊天', run: () => this.share(o.share?.() || null).catch((x) => this.stage.fail(x)) },
+    const inner = 'share' in o && !o.home, all = () => [...(typeof items === 'function' ? items() : items), o.share !== null && { icon: 'send', label: '發到聊天', run: () => this.share(o.share?.() || null).catch((x) => this.stage.fail(x)) },
       this.store.broken().length > 0 && { icon: 'alert', label: '打不開的內容', sub: this.store.broken().length + ' 筆', run: () => this.broken() },
-      !inner && this.room.lead && { icon: 'x', label: '收起這個小程式', sub: '內容會留著，重新打開就看得到', run: async () => { if (await this.stage.confirm({ title: '收起「' + this.meta.name + '」？', text: '只是從抽屜拿掉，裡面的內容都還在。', ok: '收起' })) { try { await rpc('mini_apps', { p_room: this.room.id, p_action: 'remove', p_app: this.key }); this.leave(); } catch (x) { this.stage.fail(x); } } } }]));
+      !inner && this.room.lead && { icon: 'x', label: '收起這個小程式', sub: '內容會留著，重新打開就看得到', run: async () => { if (await this.stage.confirm({ title: '收起「' + this.meta.name + '」？', text: '只是從抽屜拿掉，裡面的內容都還在。', ok: '收起' })) { try { await rpc('mini_apps', { p_room: this.room.id, p_action: 'remove', p_app: this.key }); this.leave(); } catch (x) { this.stage.fail(x); } } } }].filter(Boolean);
+    if (typeof items !== 'function' && !all().length) return null;
+    return iconBtn('more', '更多', (e) => { const l = all(); if (l.length) this.stage.menu(e.currentTarget, l); else this.toast('這一頁沒有其他選項'); });
   }
   async setConfig(patch) { const r = await rpc('mini_apps', { p_room: this.room.id, p_action: 'config', p_app: this.key, p_data: patch }); this.config = r.apps.find((a) => a.app === this.key)?.config || {}; return this.config; }
   open(key, item) { return this.host.open(key, item); }
@@ -91,7 +92,10 @@ export class MiniHost {
         const on = data.apps.filter((a) => APPS[a.app]), used = new Set(on.map((a) => a.app));
         return [
           on.length ? section('正在用', list(on.map((a) => row({ key: a.app, icon: APPS[a.app].icon, tone: APPS[a.app].tone, title: APPS[a.app].name, sub: a.last ? '最近更新 ' + time.ago(a.last) : APPS[a.app].sub, value: a.n ? String(a.n) : '', onclick: () => this.open(a.app) })))) : null,
-          GROUPS.map(([g, label]) => { const rest = Object.entries(APPS).filter(fits).filter(([k, a]) => a.group === g && !used.has(k)); return rest.length ? section(label, h('div.mi-tiles', rest.map(([k, a]) => h('button.mi-tile', { key: k, onclick: () => this.open(k), 'aria-label': a.name + '，' + a.sub }, h('span.so-tile', { class: a.tone }, icon(a.icon)), h('b', a.name))))) : null; }),
+          GROUPS.map(([g, label]) => {
+            const all = Object.entries(APPS).filter(fits), also = (own) => ([k, a]) => (a.also || []).filter((t) => (own ? !t[4] && a.group === g : t[4] === g)).map((t) => [k, ...t]), near = also(true);
+            const rest = [...all.flatMap((x) => [x[1].group === g && !used.has(x[0]) && [x[0], x[1].name, x[1].icon, x[1].tone, null], ...near(x)]), ...all.flatMap(also(false))].filter(Boolean);
+            return rest.length ? section(label, h('div.mi-tiles', rest.map(([k, name, glyph, tone, item]) => h('button.mi-tile', { key: k + (item || ''), onclick: () => this.open(k, item), 'aria-label': item ? name : name + '，' + APPS[k].sub }, h('span.so-tile', { class: tone }, icon(glyph)), h('b', name))))) : null; }),
           h('p.so-note', { style: { margin: '24px 24px 0' } }, this.room.direct ? '這裡的內容只有你們兩個人看得到。' : '這裡的內容只有群組成員看得到。')
         ];
       });
@@ -109,7 +113,7 @@ export class MiniHost {
       await this.ready(); const store = new MiniStore(this.room.id, key), mem = cache('mini.' + this.at);
       // 設定跟內容一起拿；拿不到設定（離線）就用這台裝置上次的，不擋住內容
       const apps = rpc('mini_apps', { p_room: this.room.id }).then((r) => mem.set(r), () => mem.get());
-      const [m, , conf] = await Promise.all([meta.load(), store.open(), apps]); if (!gate.alive) { store.close(); return null; }
+      const [m, , conf] = await Promise.all([meta.load(), meta.local ? null : store.open(), apps]); if (!gate.alive) { store.close(); return null; }
       const app = new MiniApp(this, key, m.default, store, conf?.apps.find((a) => a.app === key)?.config); this.live = app;
       const n = this.stage.views.length; await m.default.open(app, item);
       if (this.stage.views.length > n) { const i = this.stage.views.indexOf(gate); if (i >= 0) { this.stage.views.splice(i, 1); gate.dead = true; setTimeout(() => gate.el.remove(), 320); } }

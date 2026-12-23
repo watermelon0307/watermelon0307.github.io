@@ -20,9 +20,9 @@ export function paceCard(app, o) {
 function planSheet(app, o) {
   const { x, unit, total } = o, s = app.store, old = x.data.pace || {}, f = { per: old.per || (unit === '集' ? 3 : unit === '%' ? 10 : Math.max(10, Math.round((total || 240) / 6 / 10) * 10)), day: old.day ?? 0, t: old.t ?? '21:00', at: o.low || 0 };
   const num = (label, value, set, max) => input({ value, max, mode: 'numeric', raw: true, label, oninput: (t) => set(int(t)) });
-  const l = app.stage.sheet({ title: '約個進度', body: () => [h('div.pc-line', { key: 'per' }, h('span', unit === '集' ? '每週看' : '每週讀'), num('每週多少', f.per, (n) => { f.per = n; }, 4), h('span', unit)),
+  const l = app.stage.sheet({ title: '約個進度', body: () => [h('div.pc-num', { key: 'per' }, h('span', unit === '集' ? '每週看' : '每週讀'), num('每週多少', f.per, (n) => { f.per = n; }, 4), h('span', unit)),
     h('div.so-fld', { key: 'day' }, h('div.lb', '對進度的日子'), h('div.pc-days', { role: 'radiogroup', 'aria-label': '星期' }, [1, 2, 3, 4, 5, 6, 0].map((d) => h('button', { key: d, role: 'radio', 'aria-checked': f.day === d, 'aria-label': '星期' + WEEK[d], onclick: () => { f.day = d; l.redraw(); } }, WEEK[d])))),
-    field('時間', input({ type: 'time', value: f.t, onchange: (t) => { f.t = t; } }), { key: 't' }), h('div.pc-line', { key: 'at' }, h('span', unit === '%' ? '從' : '從第'), num('從哪裡開始', unit === '%' ? f.at : f.at + 1, (n) => { f.at = Math.max(0, unit === '%' ? n : (n || 1) - 1); }, 5), h('span', unit + '開始'))],
+    field('時間', input({ type: 'time', value: f.t, onchange: (t) => { f.t = t; } }), { key: 't' }), h('div.pc-num', { key: 'at' }, h('span', unit === '%' ? '從' : '從第'), num('從哪裡開始', unit === '%' ? f.at : f.at + 1, (n) => { f.at = Math.max(0, unit === '%' ? n : (n || 1) - 1); }, 5), h('span', unit + '開始'))],
   foot: [x.data.pace && btn('取消約定', app.run(async () => { await s.save(x.id, { data: { pace: null } }, { force: true }); l.close(); }), { kind: 'bad', class: 'fit' }),
     btn('說好了', app.run(async () => { if (!(f.per > 0)) { app.toast('每週至少一' + (unit === '%' ? '%' : unit)); return; } await s.save(x.id, { data: { pace: { from: time.dayKey(s.now()), at: f.at, per: Math.min(unit === '集' ? 200 : 2000, f.per), day: f.day, t: f.t || null } } }, { force: true }); l.close(); app.toast('說好了', { action: { label: '發到聊天', run: () => app.share(s.get(x.id)).catch(o.fail) } }); }), { kind: 'main' })] });
 }

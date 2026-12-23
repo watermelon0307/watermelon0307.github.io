@@ -31,12 +31,13 @@ export default {
     app.page((v) => {
       v.title('共同日程', { sub: app.room.title });
       v.right(app.more(() => [
-        { icon: 'message-circle', label: '聊天約定提示', sub: prefs.peek('cal.hint') === false ? '已關閉' : '已開啟', run: () => { const on = prefs.peek('cal.hint') === false; prefs.set('cal.hint', on ? null : false, 0); app.toast(on ? '聊天裡會提示約定' : '不再提示'); } }
-      ], { share: null }));
+        { icon: 'message-circle', label: '聊天約定提示', sub: prefs.peek('cal.hint') === false ? '已關閉' : '已開啟', run: () => { const on = prefs.peek('cal.hint') === false; prefs.set('cal.hint', on ? null : false, 0); app.toast(on ? '聊天裡會提示約定' : '不再提示'); } },
+        { icon: 'smartphone', label: '放到主畫面', run: () => app.open('widget') }
+      ], { share: null, home: true }));
       const go = (o) => openEvent(app, o.x.id, o.key);
       const add = async (from) => { if (locked(app)) return; const x = await confirmSheet(app, fresh(app, from)); if (x && v.alive && x.due) { const d = new Date(x.data.allDay ? time.fromKey(x.data.start) : x.due); y = d.getFullYear(); m = d.getMonth(); sel = time.dayKey(d); toWeek(d); v.redraw(); } };
       const quick = h('input', { placeholder: '週六七點吃飯', 'aria-label': '加一個約定', maxlength: 120, enterkeyhint: 'done', autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say(); } } });
-      const say = () => { const t = quick.value.replace(/\s+/g, ' ').trim(); quick.value = ''; quick.blur(); const r = t && when(t); add(r || { day: sel, title: t.slice(0, 60) }); };
+      const say = () => { const t = quick.value.replace(/\s+/g, ' ').trim(); quick.value = ''; quick.blur(); const r = t && when(t); add(r ? { ...r, title: r.title || (r.place ? '' : r.rest) } : { day: sel, title: t.slice(0, 60) }); };
       if (!locked(app)) v.foot(h('div.mi-quick', quick, iconBtn('plus', '新的約定', say)));
 
       const range = (a, b) => s.list('event', { where: live }).flatMap((x) => times(x, a, b)).sort(byTime);
@@ -81,7 +82,7 @@ export default {
         return [
           lockBar(app),
           h('div.mcal-tabs', { key: 'tabs' }, segmented(VIEWS, mode, (k) => { mode = keep.set(k); if (k === 'week') toWeek(time.fromKey(sel)); v.redraw(); }, { label: '怎麼看', name: 'mcal' })),
-          w.all.length ? h('button.mcal-ask', { key: 'ask', onclick: () => (w.all.length === 1 ? openEvent(app, w.all[0].id) : openWaiting(app)) }, icon('hourglass'), h('span', w.me.length ? w.me.length + ' 個約定等你回覆' : w.all.length + ' 個約定等確認'), icon('chevron-right')) : null,
+          w.all.length && !locked(app) ? h('button.mcal-ask', { key: 'ask', onclick: () => (w.all.length === 1 ? openEvent(app, w.all[0].id) : openWaiting(app)) }, icon('hourglass'), h('span', w.me.length ? w.me.length + ' 個約定等你回覆' : w.all.length + ' 個約定等確認'), icon('chevron-right')) : null,
           mode === 'month' ? month() : mode === 'week' ? week() : all()
         ];
       });

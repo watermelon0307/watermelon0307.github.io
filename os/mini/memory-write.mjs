@@ -29,8 +29,9 @@ export async function write(app, { x = null, quote = null } = {}) {
       const pics = await shots.up(r.id), dated = f.t === 'past' || f.t === 'day';
       const data = { t: f.t, day: dated && f.day ? f.day : null, whose: f.t === 'like' && f.whose ? f.whose : null, pics: pics.length ? pics : null, who: !r.direct && f.who.length ? f.who : null, quote: f.quote, ...(quote?.from && { from: quote.from }) };
       try {
-        if (x) { await s.save(x.id, { title, body, data }); if (myInk() && marks(s.get(x.id), 'agree').some((m) => m.p === app.me && m.v === true)) s.mark(x.id, 'agree', myInk()).catch(() => {}); }   // 改內容＝我重新簽過，換成手寫的那個
-        else { const p = s.add('memory', { title, body, data }); const id = p.id; await p; if (mine !== true) s.mark(id, 'agree', mine).catch(() => {}); sent = true; box.set(null); v.close(id); return; }
+        const tell = (id, t) => r.people.length > 1 && app.share({ id }, t + title).catch(() => {});   // 發一張卡片到聊天，對方才知道有一頁在等他
+        if (x) { const again = marks(x, 'agree').some((m) => m.p !== app.me); await s.save(x.id, { title, body, data }); if (again) tell(x.id, '改過了，請再簽一次：'); if (myInk() && marks(s.get(x.id), 'agree').some((m) => m.p === app.me && m.v === true)) s.mark(x.id, 'agree', myInk()).catch(() => {}); }   // 改內容＝我重新簽過，換成手寫的那個
+        else { const p = s.add('memory', { title, body, data }); const id = p.id; await p; if (mine !== true) s.mark(id, 'agree', mine).catch(() => {}); tell(id, r.direct ? '等你簽名：' : '等大家簽名：'); sent = true; box.set(null); v.close(id); return; }
         sent = true; v.close(x.id);
       } catch (e) { oops(app, () => v.redraw())(e); }
     });

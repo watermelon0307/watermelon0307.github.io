@@ -248,7 +248,7 @@ export function when(text, now = Date.now(), { usual = USUAL } = {}) {
 
 // ---------- 剩下的字 ----------
 const LEAD = /^(?:\S{1,4}(?:說|说)(?=\s)|[\s.!！?？~～:：;；…\-—()（）]+|那麼|那么|那就|那我們|那我们|那|就|我們|我们|咱們|咱们|大家|你們|你们|要不要|要不|不如|可不可以|可以|能不能|記得|记得|一起|大概|大約|大约|差不多|約(?!會|会)|约(?!会|會)|去(?!年)|的|在|於|于|跟你|和你|是|好啊|好呀|好的|好|嗯|欸|诶|喂|左右|前後|前后|吧|見面|见面|ok\b|at\b|on\b|see you\b|let'?s\b|shall we\b|for\b|@\S+)+/i;
-const END = /(?:[\s.!！?？~～…\-—()（）]+|吧|嗎|吗|呢|喔|哦|噢|唷|喲|哟|啊|呀|啦|囉|咯|好不好|可不可以|可以|如何|怎麼樣|怎么样|有空|不見不散|不见不散|見面|见面|見|见|集合|碰面|的話|的话|左右|我們|我们|哈+|xd+|ok|meet)+$/i;
+const END = /(?:[\s.!！?？~～…\-—()（）]+|[好行](?:嗎|吗|嘛|麼|么)|吧|嗎|吗|呢|喔|哦|噢|唷|喲|哟|啊|呀|啦|囉|咯|好不好|可不可以|可以|如何|怎麼樣|怎么样|有空|不見不散|不见不散|見面|见面|見|见|集合|碰面|的話|的话|左右|我們|我们|哈+|xd+|ok|meet)+$/i;
 const VERB = /^(?:看|吃|喝|打|玩|逛|露|爬|唱|買|买|拿|接|找|做|跑|游|騎|骑|拍|剪|洗|修|旅|走|坐|搭|吹|泡|聽|听|野|烤|划|滑|釣|钓|潛|潜|跳|上|開|开|練|练|辦|办|領|领|搬|睡|休|出)/;
 const SPOT = /(?:家|店|館|馆|站|口|園|园|樓|楼|樓下|楼下|廳|厅|學校|学校|公司|機場|机场|夜市|咖啡廳|咖啡厅|百貨|百货)$/;
 /** 把時間挖掉之後，剩下的當標題；「老地方」「在車站見」「去台中」當地點 */
@@ -269,7 +269,7 @@ function leftover(raw, spans) {
   if (!title && to < raw.length) title = tidy(raw.slice(to + 1).split(cut)[0] || '');
   if (title && !place && SPOT.test(title) && !/(?:搬|回|到|大|專|专|作|玩|國|国|買|买|賣|卖|商|管)家$/.test(title) && [...title].length <= 10 && !VERB.test(title)) { place = title.replace(/^(?:來|来)/, ''); title = ''; }
   if (!title && gone) title = '去' + place;
-  return { title: [...title].length > 24 || [...title].length < 2 ? '' : title, place };
+  return { title: [...title].length > 24 || [...title].length < 2 ? '' : title, place, rest: [...tidy(line)].slice(0, 60).join('') };   // rest＝太長、抓不出標題時，至少把打過的字留著
 }
 
 // ---------- 像不像在約事情 ----------
@@ -283,6 +283,7 @@ export function plan(text, now = Date.now()) {
   const r = when(raw, now); if (!r) return null;
   const s = fold(raw), joint = TOGETHER.test(s);
   if (ASKING.test(s) || (OVER.test(s) && !SETTLED.test(s)) || /每天|天天/.test(s)) return null;
+  if (!r.day && /下一?[次回]/.test(s)) return null;   // 「下次七點集合」：不知道是哪一天，不要當成今天
   let n = (r.day ? (r.clock ? 2 : r.part ? 1 : 0) : r.clock ? (r.part ? 1.5 : 1) : .5) + (joint ? 1 : 0) - (ALONE.test(s) ? 1.5 : 0) + (r.end || r.until ? .5 : 0);
   if (r.rolled && !joint) n -= 1;
   if (r.allDay && joint) n += r.loose ? .5 : 1;   // 12/27 一起吃飯、週末去爬山

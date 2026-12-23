@@ -3,7 +3,7 @@
 //   score 成績   parent＝round，data { n, of, note }：每個人一局只算第一次
 //   paper 交換問卷 data.q 出題的人挑的五題 · pick 對方挑的五題（parent＝paper）· reply data.a 回答（parent＝paper）
 // 回答在兩邊都寫完之前由伺服器蓋住（reply 的 hide='both'），這裡只拿得到「寫好了」。成績是各自的裝置算的，只當好玩。
-import { h, btn, iconBtn, avatar, row, section, list, area, field, segmented, input, empty, waiting, name, nameOf, time, css } from '../social/kit.mjs';
+import { h, btn, iconBtn, avatar, row, section, list, area, field, segmented, input, empty, waiting, name, nameOf, time, css, clone } from '../social/kit.mjs';
 import { rpc } from '../social/net.mjs';
 import { go } from '../social/go.mjs';
 import { locked, lockBar, oops } from './parts.mjs';
@@ -24,21 +24,24 @@ const board = (app, r) => { const by = new Map(); for (const s of app.store.list
 const mineOf = (app, r) => board(app, r).find((s) => s.author === app.me);
 
 export default {
-  async open(app, item) { home(app); const x = item && app.store.get(item); if (x?.kind === 'round') openRound(app, item); if (x?.kind === 'paper') openPaper(app, item); },
+  async open(app, item) { home(app, ONLY[item] ? item : ''); const x = item && app.store.get(item); if (x?.kind === 'round') openRound(app, item); if (x?.kind === 'paper') openPaper(app, item); },
   brief(app) { const r = rounds(app).find((x) => !mineOf(app, x)); if (r) return gameName(r) + '等你玩'; const p = papers(app).map((x) => look(app, x)).find((x) => x.todo); return p ? '交換問卷等你寫' : null; }
 };
 
 // ---------- 首頁 ----------
-function home(app) {
+/** 從抽屜的「猜番」「交換問卷」進來，就只有那一種 */
+const ONLY = { guess: '猜番', asks: '交換問卷' };
+function home(app, only = '') {
   let more = 12;
   app.page((v) => {
-    v.title('小遊戲', { sub: app.room.title }); v.right(app.more([])); v.el.classList.add('am');
+    v.title(ONLY[only] || '小遊戲', { sub: app.room.title }); v.right(app.more([])); v.el.classList.add('am');
     v.draw(() => {
-      const all = rounds(app), now = all.find((r) => !mineOf(app, r)) || all[0], ps = papers(app).map((p) => look(app, p)), can = !locked(app), todo = ps.filter((p) => p.todo), old = [...all.filter((r) => r !== now).map((r) => ({ at: r.made, id: r.id, r })), ...ps.filter((p) => !p.todo).map((p) => ({ at: p.p.made, id: p.p.id, p }))].sort((a, b) => b.at - a.at);
-      return [lockBar(app), now && lead(app, now),
+      const all = only === 'asks' ? [] : rounds(app).filter((r) => !only || r.data.qs), now = all.find((r) => !mineOf(app, r)) || all[0], ps = only === 'guess' ? [] : papers(app).map((p) => look(app, p)), can = !locked(app), todo = ps.filter((p) => p.todo), old = [...all.filter((r) => r !== now).map((r) => ({ at: r.made, id: r.id, r })), ...ps.filter((p) => !p.todo).map((p) => ({ at: p.p.made, id: p.p.id, p }))].sort((a, b) => b.at - a.at);
+      if (only) v.foot(can && btn(only === 'guess' ? '出一局' : '出一份', () => (only === 'guess' ? fromShelf(app) : newPaper(app)), { kind: now && !mineOf(app, now) ? 'soft' : 'main', block: true, icon: 'plus' }));
+      return [lockBar(app), now && lead(app, now), only && !now && !ps.length && [h('div.am-fig', { key: 'f' }, art(only === 'guess' ? 'riddle' : 'hundred', 84)), h('p.am-say', { key: 's' }, only === 'guess' ? '從共同坑單出題，看線索猜作品。' : app.room.direct ? '各挑五題給對方，都寫完才打開。' : '挑五題，大家都答。')],
         todo.length > 0 && list(todo.map((p) => row({ key: p.p.id, icon: 'mail', title: '交換問卷', value: p.say, onclick: () => openPaper(app, p.p.id) }))),
-        can && section(all.length ? '開新的一局' : '挑一個', { key: 'new' }, h('div.am-games', PLAY.map((g) => h('button', { key: g, onclick: () => begin(app, g) }, art(g, 44), h('b', GAMES[g].name))))),
-        can && h('div.so-list', { key: 'two', style: { marginTop: '16px' } }, row({ icon: 'library', title: '猜番', sub: '從共同坑單出題', onclick: () => fromShelf(app) }), row({ icon: 'mail', title: '交換問卷', sub: app.room.direct ? '各挑五題給對方' : '挑五題，大家都答', onclick: () => newPaper(app) }), row({ icon: 'gamepad', title: '自己玩', sub: '成分鑑定、賓果、百題', onclick: () => go(app.stage, 'arcade') })),
+        can && !only && section(all.length ? '開新的一局' : '挑一個', { key: 'new' }, h('div.am-games', PLAY.map((g) => h('button', { key: g, onclick: () => begin(app, g) }, art(g, 44), h('b', GAMES[g].name))))),
+        can && !only && h('div.so-list', { key: 'two', style: { marginTop: '16px' } }, row({ icon: 'library', title: '猜番', sub: '從共同坑單出題', onclick: () => fromShelf(app) }), row({ icon: 'mail', title: '交換問卷', sub: app.room.direct ? '各挑五題給對方' : '挑五題，大家都答', onclick: () => newPaper(app) }), row({ icon: 'gamepad', title: '自己玩', sub: '成分鑑定、賓果、百題', onclick: () => go(app.stage, 'arcade') })),
         old.length > 0 && section('玩過的', { key: 'old' }, list(old.slice(0, more).map((x) => (x.r ? row({ key: x.id, title: gameName(x.r), sub: time.ago(x.at), value: podium(app, x.r), onclick: () => openRound(app, x.id) }) : row({ key: x.id, title: '交換問卷', sub: time.ago(x.at), value: x.p.say, onclick: () => openPaper(app, x.id) })))), old.length > more && btn('看更早的', () => { more += 24; v.redraw(); }, { kind: 'text', block: true }))]; });
   });
 }
@@ -65,7 +68,7 @@ const fromShelf = (app) => app.stage.toast('正在看共同坑單', { ms: 1200 }
 })();
 function run(app, r) {
   if (!r || mineOf(app, r)) return openRound(app, r.id);
-  return play(app.stage, r.data.g, { title: gameName(r), seed: r.data.seed, only: r.data.only, qs: r.data.qs ? structuredClone(r.data.qs) : undefined, onDone: async (x) => {
+  return play(app.stage, r.data.g, { title: gameName(r), seed: r.data.seed, only: r.data.only, qs: r.data.qs ? clone(r.data.qs) : undefined, onDone: async (x) => {
     try { if (!mineOf(app, r)) await app.store.add('score', { parent: r.id, data: { n: x.score, of: x.of || null, note: x.note || '', miss: (x.misses || []).slice(0, 20).map((m) => ({ q: String(m.q || '').slice(0, 60), a: String(m.a).slice(0, 40), f: String(m.from || '').slice(0, 40) })) } }); } catch (e) { oops(app)(e); } openRound(app, r.id); } });
 }
 

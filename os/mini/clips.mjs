@@ -48,7 +48,7 @@ function home(app) {
       return [lockBar(app), all.length > 6 ? finder({ value: q, placeholder: '搜尋收藏', oninput: (t) => { q = t; v.redraw(); } }) : null,
         kinds.length > 1 || tags.length ? h('div.nt-pad', chips([[null, '全部'], ...kinds, ...tags.slice(0, 16).map((t) => ['#' + t, '#' + t])], tag ? '#' + tag : kind, (c) => { if (c?.startsWith('#')) { tag = c.slice(1); kind = null; } else { kind = c; tag = null; } v.redraw(); }, { line: true, label: '分類' })) : null,
         hits.length ? h('div.cl-wall', { key: 'wall' }, columns(hits.slice(0, most), wide ? 3 : 2).map((c, i) => h('div', { key: 'c' + i }, c.map((x) => tile(app, x, open))))) : empty({ small: true, title: '沒有符合的收藏' }),
-        hits.length > most ? h('div.nt-more', btn('更多', () => { most += 40; v.redraw(); }, { small: true })) : null];
+        hits.length > most ? h('div.nt-next', btn('更多', () => { most += 40; v.redraw(); }, { small: true })) : null];
     });
   });
 }

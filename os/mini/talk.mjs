@@ -52,7 +52,7 @@ async function start(app, x) {
 export function openTopic(app, id, focus) {
   const s = app.store, name = namer(app), seen = cache('talk.' + app.room.id); let ep = 0, re = null, text = '', where = null, shown = 40, box = null;   // ep 0＝全部；where＝這一則標第幾集（null＝照我的進度）
   return app.page((v) => {
-    const T = () => s.get(id), fail = oops(app, () => v.redraw()), act = actor(app, fail); v.title(''); v.el.classList.add('tk');
+    const T = () => s.get(id), fail = oops(app, () => v.redraw()), act = actor(app, fail); v.title(''); v.el.classList.add('tk-view');
     const look = () => { const t = seen.get() || {}; t[id] = s.now(); seen.set(t); }; look(); v.on(look);
     const boss = (x) => x.author === app.me || app.lead;
     v.right(app.more(() => { const t = T(); if (!t || locked(app)) return []; const fav = myMark(t, 'star'); return [{ icon: 'star', label: fav ? '取消關注' : '關注', run: act(() => s.mark(id, 'star', fav ? null : true)) }, { icon: 'pencil', label: '寫短評', run: () => review(app, t, act) }, ep > 0 && { icon: 'bookmark', label: nth(t, ep) + '標題', run: () => named(t) }, boss(t) && { icon: 'trash', label: '刪除討論室', bad: true, run: remove }]; }, { share: T }));

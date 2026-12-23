@@ -30,7 +30,7 @@ html.wk-night .mnt-scene { --glowy: rgba(130, 150, 190, .12); }
 .mnt-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; border-radius: 16px; font-size: 12px; color: var(--ink); --i: 21px; } .mnt-tool[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); }
 .mnt-chips, .mnt-lights { padding: 6px var(--pad) 10px; }
 .mnt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 14px; }
-.mnt-good { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 96px; padding: 8px 2px 8px; border-radius: 18px; }
+.mnt-good { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 96px; padding: 6px 2px 8px; border-radius: 18px; }
 .mnt-good > span:not(.mpx) { max-width: 100%; font-size: 12.5px; line-height: 1.4; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mnt-good:active { background: var(--surface2); } .mnt-good[aria-pressed="true"] { background: var(--acc-soft); } .mnt-good[aria-pressed="true"] > span { color: var(--sel); font-weight: 600; }
 .mnt-good.no .mpx { opacity: .42; } .mnt-good.no > span:not(.mpx) { color: var(--ink2); }

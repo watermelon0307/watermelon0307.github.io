@@ -8,7 +8,7 @@ const stage = new Stage(document.getElementById('stage'), { exit: () => window.W
 let host = null;
 function open() {
   const q = new URLSearchParams(location.hash.slice(1)), room = q.get('room'), app = q.get('app'), item = q.get('item');
-  if (!UUID.test(room || '')) { stage.push((v) => { v.title('小程式'); v.draw(() => empty({ icon: 'messages', title: '從聊天室打開', text: '小程式屬於某一個聊天室。到聊天裡點「＋」，再點「小程式」。', action: { label: '回聊天', onclick: () => window.WOS.go('Main') } })); }); return; }
+  if (!UUID.test(room || '')) { stage.push((v) => { v.title('小程式'); v.draw(() => empty({ icon: 'messages', title: '從聊天室打開', text: '到聊天點「＋」裡的「小程式」。', action: { label: '回聊天', onclick: () => window.WOS.go('Main') } })); }); return; }
   host = new MiniHost({ stage, room });
   if (app) host.open(app, UUID.test(item || '') ? item : null); else host.drawer();
 }

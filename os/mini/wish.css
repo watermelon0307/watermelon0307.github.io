@@ -4,7 +4,7 @@
 .wi-tag { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; width: var(--w); height: 236px; margin-top: var(--s); padding: 16px 0 10px; text-align: left; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
 .wi-tag::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1px; height: var(--s); background: var(--ink3); opacity: .55; }
 .wi-tag.all { background: color-mix(in srgb, var(--acc) 24%, var(--solid)); }
-.wi-tag > b { writing-mode: vertical-rl; height: calc(var(--n) * 20.4px + 1px); max-height: 186px; font: 600 18px/31px var(--serif); letter-spacing: 2.4px; overflow-wrap: anywhere; overflow: hidden; }
+.wi-tag > b { writing-mode: vertical-rl; max-width: calc(100% - 24px); height: calc(var(--n) * 20.4px + 1px); max-height: 186px; font: 600 18px/31px var(--serif); letter-spacing: 2.4px; overflow-wrap: anywhere; overflow: hidden; }
 .wi-tag > small { display: flex; align-items: center; gap: 2px; max-width: calc(100% - 8px); margin-top: auto; font-size: 12px; line-height: 1.4; color: var(--ink2); white-space: nowrap; } .wi-tag > small > bdi { overflow: hidden; text-overflow: ellipsis; } .wi-tag > small > i { flex: none; font-style: normal; }
 .wi-first { padding-top: 6vh; text-align: center; } .wi-first .wi-row { gap: 22px; } .wi-first h2 { margin-top: 12px; font: 600 23px/1.5 var(--serif); letter-spacing: .06em; }
 .wi-none { padding: 18vh 24px; text-align: center; font: 500 17px/1.6 var(--serif); color: var(--ink2); } .wi-more { margin: 4px 20px 24px; }
@@ -23,7 +23,7 @@
 
 /* 一條 */
 .wi-one { position: relative; display: flex; justify-content: center; } .wi-one::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--ink3); opacity: .55; }
-.wi-tag.big { height: 380px; padding: 28px 0 24px; } .wi-tag.big > b { height: calc(var(--n) * 32px + 1px); max-height: 326px; font-size: 27px; line-height: 44px; letter-spacing: 5px; } .wi-tag.big i { font-style: normal; color: var(--ink3); }
+.wi-tag.big { height: 380px; padding: 28px 0 24px; } .wi-tag.big > b { height: calc(var(--n) * 32px + 1px); max-width: calc(100% - 40px); max-height: 326px; font-size: 27px; line-height: 44px; letter-spacing: 5px; } .wi-tag.big i { font-style: normal; color: var(--ink3); }
 .wi-one > .wi-stamp { left: calc(50% + 8px); bottom: 20px; width: 104px; height: 104px; } .wi-one > .wi-stamp > b { font-size: 29px; } .wi-one > .wi-stamp > small { font-size: 13px; } .wi-one > .wi-stamp > small.mk-num { font-size: 15px; }
 .wi-one.ok { padding-bottom: 4px; } .wi-one.ok .wi-tag.big { height: 320px; } .wi-one.ok .wi-tag.big > b { height: calc(var(--n) * 26px + 1px); max-height: 266px; font-size: 23px; letter-spacing: 3px; }
 .wi-info { padding: 26px 32px 28px; text-align: center; } .wi-info > p { font-size: 15.5px; line-height: 1.8; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; } .wi-info > .note { font: 500 18px/1.8 var(--serif); color: var(--ink); } .wi-info > .who { margin-top: 8px; font-size: 13.5px; }

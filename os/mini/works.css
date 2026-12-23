@@ -1,5 +1,5 @@
 /* 群組工坊（works.mjs），類別 gw-。外層沿用 os/social/kit.css 與 markdown.css。 */
-.gw-bar { display: flex; align-items: center; padding: 0 8px 12px 0; } .gw-bar .so-chips { flex: 1; min-width: 0; margin: 0 !important; } .gw-bar .so-tb { font-size: 14px; }
+.gw-bar { display: flex; align-items: center; padding: 0 8px 12px 0; } .gw-bar > :is(.so-chips, span) { flex: 1; min-width: 0; margin: 0 !important; } .gw-bar .so-tb { font-size: 14px; }
 .gw-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 var(--pad); } .gw-wall > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .gw-card { display: block; width: 100%; overflow: hidden; border-radius: 20px; text-align: left; background: var(--surface); box-shadow: var(--edge), var(--shadow); }
 .gw-card > .cover { position: relative; display: block; } .gw-card .so-pic { width: 100%; border-radius: 0; min-height: 110px; max-height: 250px; } .gw-card .so-pic > img { height: auto; max-height: 250px; } .gw-card .cover > i { position: absolute; right: 9px; top: 9px; padding: 1px 8px; border-radius: 10px; font: 500 11.5px/18px var(--sans); color: #fff; background: rgba(20, 26, 36, .5); }

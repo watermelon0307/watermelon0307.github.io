@@ -1,5 +1,5 @@
 // 專案的範本、新增、設定（名稱、期限、欄、標籤、字數目標）、里程碑、文件。畫面在 project.mjs。
-import { h, svg, icon, iconBtn, btn, row, list, section, field, input, area, time } from '../social/kit.mjs';
+import { h, svg, icon, iconBtn, btn, row, list, section, field, input, area, time, clone } from '../social/kit.mjs';
 import { rpc, uuid } from '../social/net.mjs';
 import { MiniStore } from './store.mjs';
 import * as M from './project-model.mjs';
@@ -32,7 +32,7 @@ export async function create(app, type) {
   ], foot: [btn('建立', app.run(async () => {
     const title = one(f.title); if (!title) { err = '還沒取名字。'; l.redraw.now(); return; }
     const s = app.store, id = uuid(), goal = parseInt(String(f.goal).replace(/\D/g, ''), 10) || null, n = Math.max(0, Math.min(60, parseInt(f.n, 10) || 0));
-    await s.add('project', { title, due: f.due, pos: s.before(s.list('project')), data: { ...structuredClone(T.data), ...(T.data.goal ? { goal } : {}), from: time.dayKey(s.now()) } }, id);
+    await s.add('project', { title, due: f.due, pos: s.before(s.list('project')), data: { ...clone(T.data), ...(T.data.goal ? { goal } : {}), from: time.dayKey(s.now()) } }, id);
     const first = [...(type === 'novel' ? Array.from({ length: n }, (_, i) => ({ kind: 'card', patch: { title: M.chapter(i), parent: id, state: 'a', pos: (i + 1) * 1024, data: goal && n ? { want: Math.round(goal / n / 100) * 100 } : {} } })) : []), ...(f.due ? [{ kind: 'stone', patch: { title: T.last, parent: id, due: f.due } }] : [])];
     if (first.length) await s.many(first); l.close(id);
   }), { kind: 'main' })] });
@@ -52,7 +52,7 @@ const packed = (head, items, old) => { const out = Object.fromEntries(old.map((x
 
 /** 專案設定。only：'lanes' 只改欄 */
 export function settings(app, id, { only, fail } = {}) {
-  const s = app.store, p = s.get(id); if (!p) return; const oldL = M.lanes(p), oldG = M.tags(p), L = structuredClone(oldL), G = structuredClone(oldG), f = { title: p.title, body: p.body, due: p.due, goal: p.data.goal ? String(p.data.goal) : '', unit: p.data.unit || '' };
+  const s = app.store, p = s.get(id); if (!p) return; const oldL = M.lanes(p), oldG = M.tags(p), L = clone(oldL), G = clone(oldG), f = { title: p.title, body: p.body, due: p.due, goal: p.data.goal ? String(p.data.goal) : '', unit: p.data.unit || '' };
   const l = app.stage.sheet({ title: only === 'lanes' ? '編輯欄位' : '專案設定', full: only !== 'lanes', body: () => [
     only !== 'lanes' && [field('名稱', input({ value: f.title, max: 60, oninput: (t) => { f.title = t; } })), field('簡介', area({ value: f.body, max: 500, rows: 1, placeholder: '一句話說明', oninput: (t) => { f.body = t; } })), field('預定完成', input({ type: 'date', value: dueInput(f.due), onchange: (t) => { f.due = dueOf(t); } })),
       field('計量單位', input({ value: f.unit, max: 4, placeholder: '例如：字、頁、張', oninput: (t) => { f.unit = t; l.redraw(); } })), one(f.unit) && field('目標' + one(f.unit) + '數', input({ value: f.goal, mode: 'numeric', max: 9, placeholder: '選填', oninput: (t) => { f.goal = t; } }))],
@@ -87,11 +87,13 @@ async function stone(app, projectId, x, fail) {
 }
 
 // ---------- 文件：連到同一個聊天室的筆記、參考板、表格，或一個網址 ----------
-export const DOCS = { notes: ['筆記', 'notebook', 't1', 'page'], board: ['參考板', 'sticky-note', 't5', 'board'], table: ['表格', 'table', 't6', 'sheet'], cowrite: ['共同創作', 'feather', 't5', 'work'], draw: ['共同畫板', 'brush', 't4', 'canvas'], url: ['網址', 'link', 't7'] };
+export const DOCS = { notes: ['筆記', 'notebook', 't1', 'page'], board: ['參考板', 'pin', 't5', 'board'], table: ['表格', 'table', 't6', 'sheet'], cowrite: ['共同創作', 'feather', 't5', 'work'], draw: ['共同畫板', 'brush', 't4', 'canvas'], url: ['網址', 'link', 't7'] };
 export const link = (u) => { try { const x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u); return x.protocol === 'https:' && x.hostname.includes('.') ? x.href : null; } catch { return null; } };
+/** 打開別人貼的網址：只認 https，其他（javascript:、data: 之類）不開 */
+export const visit = (app, u) => { const to = link(String(u)); if (to) window.open(to, '_blank', 'noopener,noreferrer'); else app.toast('這個網址不能打開。'); };
 export async function addDoc(app, p, fail) {
   const s = app.store, put = (title, data) => s.add('doc', { title, parent: p.id, pos: s.after(s.list('doc', { parent: p.id })), data });
-  const k = await app.stage.choose({ title: '新增文件', items: [{ id: 'new', icon: 'notebook', tone: 't1', title: '新筆記' }, { id: 'wall', icon: 'sticky-note', tone: 't5', title: '新參考板' }, { id: 'old', icon: 'folder', tone: 't6', title: '選現有的' }, { id: 'url', icon: 'link', tone: 't7', title: '貼網址' }] });
+  const k = await app.stage.choose({ title: '新增文件', items: [{ id: 'new', icon: 'notebook', tone: 't1', title: '新筆記' }, { id: 'wall', icon: 'pin', tone: 't5', title: '新參考板' }, { id: 'old', icon: 'folder', tone: 't6', title: '選現有的' }, { id: 'url', icon: 'link', tone: 't7', title: '貼網址' }] });
   try {
     if (k === 'new' || k === 'wall') {
       const title = await app.stage.ask({ title: k === 'new' ? '筆記名稱' : '參考板名稱', placeholder: p.title, max: 60, allowEmpty: false, ok: '建立' }); if (!title) return; const id = uuid(), to = k === 'new' ? 'notes' : 'board';

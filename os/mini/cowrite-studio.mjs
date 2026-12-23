@@ -30,7 +30,7 @@ export function openStudio(app, id) {
     v.right(app.more(() => { const s = S(), lead = mayLead(app, s); return [lead && { icon: 'settings', label: '創作室設定', run: () => editStudio(app, id) }, lead && dropItem(app, s, '小說、角色、漫畫會回到書架上。')]; }, { share: S }));
     const art = { get app() { return draw; }, item: (x) => draw?.store.get(x) || null };
     const add = async () => {
-      const k = await app.stage.choose({ title: '新作品', items: [...Object.entries(TYPES).map(([k, x]) => ({ id: k, icon: x[1], tone: x[2], title: x[0] })), { id: 'draw', icon: 'brush', tone: 't2', title: '單張畫' }, { id: 'board', icon: 'sticky-note', tone: 't1', title: '參考板' }] }); if (!k) return;
+      const k = await app.stage.choose({ title: '新作品', items: [...Object.entries(TYPES).map(([k, x]) => ({ id: k, icon: x[1], tone: x[2], title: x[0] })), { id: 'draw', icon: 'brush', tone: 't2', title: '單張畫' }, { id: 'board', icon: 'pin', tone: 't1', title: '參考板' }] }); if (!k) return;
       try {
         if (k === 'draw') { const d = await side(app, 'draw'), c = await start(d, { size: PAPERS[1] }); if (c) await d.store.save(c, { data: { studio: id } }); }
         else if (k === 'board') { const t = await app.stage.ask({ title: '參考板名稱', value: S().title, max: 60, allowEmpty: false, ok: '建立' }); if (!t) return; const b = await side(app, 'board'), p = b.store.add('board', { title: t, data: { look: 'wall', studio: id } }); await p; app.open('board', p.id); }
@@ -43,7 +43,7 @@ export function openStudio(app, id) {
       const head = h('header.cw-sign', { key: 'head' }, h('h2', { 'data-no-hans': '' }, s.title), warn.length > 0 && h('p.warn', { 'aria-label': '避雷標籤' }, warn.map((x) => tag(x, { key: x }))), s.body && h('p.rule', { class: pass && !open && 'cut', 'data-no-hans': '', onclick: () => { open = !open; v.redraw(); } }, s.body)); if (!pass) return [lockBar(app), head];
       const all = [...inside(app, id).map((w) => ({ at: moved(app, w), el: () => book(app, art, w, () => import('./cowrite.mjs').then((m) => m.openWork(app, w))) })),
         ...(draw ? draw.store.list('canvas', { where: (x) => x.data.studio === id }).map((x) => ({ at: x.changed, el: () => h('button.cw-book', { key: x.id, onclick: () => openDesk(draw, x.id) }, h('span.cw-cover.pic', paperView(x)), h('span.cap', h('b.so-clip', name(x.title || '沒有名字')), h('small', '畫・' + time.ago(x.changed)))) })) : []),
-        ...(board ? board.store.list('board', { where: (x) => x.data.studio === id }).map((x) => ({ at: x.changed, el: () => h('button.cw-book', { key: x.id, onclick: () => app.open('board', x.id) }, h('span.cw-cover.wall', icon('sticky-note')), h('span.cap', h('b.so-clip', name(x.title)), h('small', '參考板・' + time.ago(x.changed)))) })) : [])].sort((a, b) => b.at - a.at);
+        ...(board ? board.store.list('board', { where: (x) => x.data.studio === id }).map((x) => ({ at: x.changed, el: () => h('button.cw-book', { key: x.id, onclick: () => app.open('board', x.id) }, h('span.cw-cover.wall', icon('pin')), h('span.cap', h('b.so-clip', name(x.title)), h('small', '參考板・' + time.ago(x.changed)))) })) : [])].sort((a, b) => b.at - a.at);
       return [lockBar(app), head, all.length ? h('div.cw-shelf', { key: 'shelf' }, all.slice(0, 120).map((x) => x.el())) : h('p.cw-hush', { key: 'hush' }, '第一件作品，誰先開始都可以')];
     });
   });

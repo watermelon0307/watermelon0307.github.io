@@ -56,7 +56,7 @@ export function openEditor(app, book, o = {}) {
         const sig = [act ? '*' + u.t + (u.rows ? u.rows.length + 'x' + u.rows[0].length : '') + (u.pics?.length || '') + (u.task ?? '') + (u.src || '') : src, num[i], u.t === 'li' ? u.mark : '', units.length === 1].join('\u0001');
         let n = nodes.get(u.id);
         if (!n || n.sig !== sig) { const el = act ? editing(u) : showing(u, num[i]); n?.el.replaceWith(el); n = { sig, el }; nodes.set(u.id, n); }
-        const label = mates ? mates.map((x) => who(app, x)).join('、') : ''; if (label !== (n.mate || '')) { n.mate = label; n.el.querySelector(':scope > .nt-mate')?.remove(); if (label) n.el.append(h('span.nt-mate', name(label))); }
+        const label = mates ? mates.map((x) => who(app, x)).join('、') : ''; if (label !== (n.mate || '')) { n.mate = label; n.el.querySelector(':scope > .nt-peer')?.remove(); if (label) n.el.append(h('span.nt-peer', name(label))); }
         n.el.className = 'nt-u is-' + u.t + (u.t === 'h' ? ' l' + u.level : '') + (act ? ' on' : '') + (u.gap || !i ? '' : ' near') + (mates ? ' held' : ''); n.el.style.setProperty('--lv', lv[i]);
         const next = at ? at.nextSibling : box.firstChild; if (next !== n.el) box.insertBefore(n.el, next); at = n.el;
       });
@@ -108,7 +108,7 @@ export function openEditor(app, book, o = {}) {
       const one = u.t === 'fig', set = one ? [{ src: u.src, alt: u.text }] : u.pics;
       const put = (list) => { snap(); const i = units.indexOf(u); if (!list.length) return cut(u); units.splice(i, 1, list.length === 1 ? M.fresh('fig', { id: u.id, gap: u.gap, src: list[0].src, text: list[0].alt }) : M.fresh('figs', { id: u.id, gap: u.gap, pics: list })); changed(); sync(); };
       return [h('div.nt-pics', { class: one && 'one' }, set.map((x, k) => h('figure', { key: x.src + k }, h('img', { alt: x.alt, ref: (el) => { if (x.src.startsWith('pic:')) blobURL(x.src.slice(4)).then((w) => { el.src = w; }, () => {}); } }), iconBtn('x', '拿掉這張', () => put(set.filter((_, j) => j !== k)))))),
-        one && h('input.nt-cap', { value: u.text, placeholder: '加說明', maxlength: 120, 'aria-label': '圖片說明', onblur: left, oninput: (e) => { snap(true); M.touch(u, { text: e.currentTarget.value }); changed(); } }),
+        one && h('input.nt-pcap', { value: u.text, placeholder: '加說明', maxlength: 120, 'aria-label': '圖片說明', onblur: left, oninput: (e) => { snap(true); M.touch(u, { text: e.currentTarget.value }); changed(); } }),
         h('div.nt-acts', btn('加照片', app.run(async () => { const add = await addPhotos(app, null, 9 - set.length); if (add.length) put([...set, ...add]); }), { small: true, icon: 'image-plus', disabled: set.length >= 9 }))];
     }
 
@@ -248,7 +248,7 @@ export function openEditor(app, book, o = {}) {
 
     // ---------- 開頁 ----------
     v.draw(() => [head, box, h('button.nt-rest', { key: 'rest', 'aria-label': '接著寫', onclick: () => { const z = units.at(-1); if (z.t === 'p' || z.t === 'li') activate(units.length - 1); else { snap(); units.push(M.fresh('p')); activate(units.length - 1, 0); } } })]);
-    v.foot(bar); v.f.classList.add('nt-foot'); v.el.classList.add('nt-view');
+    v.foot(bar); v.f.classList.add('nt-tail'); v.el.classList.add('nt-view');
     v.on(s.on(() => { if (born && !s.items.has(id)) { if (!dead) { dead = true; gone(); } return; } take(); top(); if (live?.people().length || box.querySelector('.held')) sync(); }));
     v.on(() => { dead = true; clearTimeout(timer); live?.stop(); });
     v.guard(async () => { document.activeElement?.blur?.(); if (dirty() && !(!born && !title.trim() && !M.join(units).trim())) { clearTimeout(timer); await Promise.race([save(), new Promise((r) => setTimeout(r, 2500))]); if (dirty()) { draft(); app.toast(clashes() ? '還有一段沒選，下次打開再選。' : '還沒送出去，先留在這台裝置。'); } } return true; });

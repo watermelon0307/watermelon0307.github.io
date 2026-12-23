@@ -33,7 +33,7 @@ function home(app) {
       const deck = (d) => h('button.tc-deck', { key: d.id, class: [d.tone, 'tc-' + d.id], onclick: () => prepare(app, d.id), 'aria-label': d.name }, h('span.pile.tc-back', h('i', d.face)), h('b', d.name), h('small', (n => (n ? n + '／' : ''))(d.q.filter((q) => used.has(q.t)).length) + d.q.length + ' 題'));
       return [
         lockBar(app),
-        now ? lead(now) : can && start(),
+        now ? lead(now) : can ? start(used) : !past.length && h('p.so-wait', { key: 'none' }, '還沒有一起答過'),
         rest.length ? section('還有', { key: 'rest' }, list(rest.map((L) => row({ key: L.r.id, title: deckOf(L.r.data.deck).name + '・' + L.q.length + ' 題', value: L.fresh ? '可以打開' : L.step === 'write' ? '等你寫' : '等對方', onclick: () => openRound(app, L.r.id) })))) : null,
         can && section('挑一疊', { key: 'decks' }, h('div.tc-decks', DECKS.map(deck))),
         can && h('div.so-list', { key: 'own', style: { marginTop: '24px' } }, row({ icon: 'pencil', title: '自己的題目', value: ownDeck(app).length ? ownDeck(app).length + ' 題' : '', onclick: () => own(app) })),
@@ -46,9 +46,11 @@ function home(app) {
         btn(ready ? '打開' : write ? '作答' : '看看', () => openRound(app, L.r.id), { kind: ready || write ? 'main' : 'soft', class: 'fit' })));
     };
     // 沒有進行中的：直接放一題二選一，點了就帶著這個答案開一輪
-    const pick = draw([...deckOf('day').q, ...deckOf('like').q].filter((q) => q.k === 'ab'), 1, rounds(app).reverse().flatMap((r) => r.data.q.map((q) => q.t)), !app.room.direct)[0];
-    const start = () => h('div.tc-now.tc-first', { key: 'first' }, h('small', '各寫各的，再一起打開'), h('h2', pick.t),
-      h('div.tc-ab', pick.o.map((t, o) => h('button', { key: o, onclick: () => prepare(app, 'mix', pick, o) }, t))));
+    let pick = null;
+    const start = (used) => {
+      if (!pick || used.has(pick.t)) pick = draw([...deckOf('day').q, ...deckOf('like').q].filter((q) => q.k === 'ab'), 1, rounds(app).reverse().flatMap((r) => r.data.q.map((q) => q.t)), !app.room.direct)[0];   // 剛玩過的那題不要再端出來
+      const q = pick; return h('div.tc-now.tc-first', { key: 'first' }, h('small', '各寫各的，再一起打開'), h('h2', q.t), h('div.tc-ab', q.o.map((t, o) => h('button', { key: o, onclick: () => prepare(app, 'mix', q, o) }, t))));
+    };
     const old = (L) => { const marks = tape(app, L), n = marks.filter((m) => m.c === 'same').length;
       return h('button.tc-past-row', { key: L.r.id, class: toneOf(L.r), onclick: () => openRound(app, L.r.id) }, h('span', h('b', deckOf(L.r.data.deck).name), h('small', time.date(L.r.made) + (app.room.direct ? (n ? '・' + n + ' 題一樣' : '') : '・' + (L.seen.length + 1) + ' 人'))), strip(marks)); };
   });

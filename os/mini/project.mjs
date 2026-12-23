@@ -7,8 +7,9 @@ import { blobURL, putBlob, pickPhotos } from '../social/media.mjs';
 import { locked, lockBar, oops } from './parts.mjs';
 import { here } from './here.mjs';
 import { Lanes } from './lanes.mjs';
-import { gallery, create, settings, stones, addDoc, DOCS, dueInput, dueOf } from './project-setup.mjs';
+import { gallery, create, settings, stones, addDoc, visit, DOCS, dueInput, dueOf } from './project-setup.mjs';
 import { cardPage, move, advance } from './project-card.mjs';
+import { crew, addCrew } from './project-crew.mjs';
 import * as M from './project-model.mjs';
 
 const cardsOf = (s, id) => s.list('card', { parent: id }), stonesOf = (s, id) => s.list('stone', { parent: id });
@@ -18,7 +19,8 @@ function ribbon(p, all, now, { small = false, onclick } = {}) {
   const r = M.ribbon(p, all, now, small ? .12 : .2); if (!r) return null; const pct = (x) => (x * 100).toFixed(2) + '%', show = new Set([r.next, r.dots.at(-1).s, r.dots.filter((d) => d.done).at(-1)?.s].filter(Boolean));
   return h(onclick ? 'button.pj-line2' : 'span.pj-line2', { key: 'ribbon', class: small && 'small', onclick, 'aria-label': '里程碑' + (r.next ? '，下一個：' + r.next.title : '') },
     h('span.track', h('i', { style: { width: pct(r.now) } }), r.dots.map((d) => h('b', { key: d.s.id, class: [d.done && 'done', d.next && 'next', !d.done && d.s.due < now && 'late'], style: { left: pct(d.x) } }))),
-    !small && h('span.names', r.dots.filter((d) => show.has(d.s)).map((d) => { const u = M.until(d.s.due, now, d.done); return h('span', { key: d.s.id, class: [d.next && 'next', d.x > .8 ? 'end' : d.x < .2 && 'start'], style: d.x > .8 ? { right: pct(Math.max(0, 1 - d.x)) } : { left: pct(d.x) } }, h('b.so-clip', d.s.title), h('small', { class: u.late && 'late' }, d.done ? '達成' : u.text)); })));
+    !small && h('span.names', M.tips(r.dots.filter((d) => show.has(d.s)).map((d) => { const u = M.until(d.s.due, now, d.done); return { x: d.x, d, late: u.late, name: d.s.title, note: d.done ? '達成' : u.text }; })).map((t) =>
+      h('span', { key: t.d.s.id, class: [t.d.next && 'next', t.side], style: { left: pct(t.left), width: pct(t.w) } }, h('b.so-clip', t.name), h('small.so-clip', { class: t.late && 'late' }, t.note)))));
 }
 const figure = (p, w) => (p.data.unit && (w.goal || w.have) ? [h('b', M.count(w.have)), w.goal ? h('span', '/ ' + M.goalText(w.goal) + p.data.unit) : h('span', p.data.unit)] : [h('b', String(w.done)), h('span', '/ ' + w.all + ' 完成')]);
 
@@ -47,7 +49,7 @@ function tile(app, { p, cards, w, at }, onclick) {
 }
 
 // ---------- 一個專案 ----------
-const TABS = [['board', '看板'], ['time', '時間軸'], ['docs', '文件'], ['log', '進度']];
+const TABS = [['board', '看板'], ['time', '時間軸'], ['docs', '文件'], ['log', '進度'], ['crew', '成員']];
 function projectPage(app, id, { tab } = {}) {
   const s = app.store, mem = cache('mini.project.' + id), my = mem.get() || {};
   app.page((v) => {
@@ -104,7 +106,7 @@ function projectPage(app, id, { tab } = {}) {
     // ---- 文件 ----
     const docs = () => {
       const all = s.list('doc', { parent: id }); if (!all.length) return empty({ icon: 'file-text', title: '還沒有文件', text: '設定、大綱、參考圖都能放' });
-      return h('div.so-list', { key: 'docs' }, all.map((d) => { const k = DOCS[d.data.app] || DOCS.url; return h('div.so-row.pj-doc', { key: d.id }, h('button.open', { onclick: () => (d.data.u ? window.open(d.data.u, '_blank', 'noopener,noreferrer') : app.open(d.data.app, d.data.item)) }, h('span.so-tile', { class: k[2] }, icon(k[1])), h('span.so-row-x', h('b', h('span.so-clip', { 'data-no-hans': '' }, d.title || k[0])), h('small', k[0] + '・' + (d.author === app.me ? '我' : app.room.nameOf(d.author)) + '放的'))),
+      return h('div.so-list', { key: 'docs' }, all.map((d) => { const k = DOCS[d.data.app] || DOCS.url; return h('div.so-row.pj-doc', { key: d.id }, h('button.open', { onclick: () => (d.data.u ? visit(app, d.data.u) : app.open(d.data.app, d.data.item)) }, h('span.so-tile', { class: k[2] }, icon(k[1])), h('span.so-row-x', h('b', h('span.so-clip', { 'data-no-hans': '' }, d.title || k[0])), h('small', k[0] + '・' + (d.author === app.me ? '我' : app.room.nameOf(d.author)) + '放的'))),
         !lock() && iconBtn('more', '更多', (e) => app.stage.menu(e.currentTarget, [{ icon: 'pencil', label: '改名字', run: async () => { const t = await app.stage.ask({ title: '顯示名稱', value: d.title, max: 60, allowEmpty: false }); if (t) s.save(d.id, { title: t }).catch(fail); } }, { icon: 'trash', label: '從專案拿掉', bad: true, run: async () => { try { await s.drop(d.id); app.toast('拿掉了，原本的內容還在', { action: { label: '復原', run: () => s.restore(d.id).catch(fail) } }); } catch (e) { fail(e); } } }]))); }));
     };
 
@@ -137,8 +139,8 @@ function projectPage(app, id, { tab } = {}) {
       const cards = cardsOf(s, id), who = live.people(), L = M.lanes(p), goal = L.find((l) => l.id === into) || L[0]; v.el.classList.toggle('wide', at === 'board' || at === 'time');
       v.title(p.title, { sub: who.length ? (who.length > 1 ? who.length + ' 人' : app.room.nameOf(who[0].id)) + '也在看' : app.room.title });
       quick.placeholder = into ? '加進「' + goal.n + '」' : p.data.type === 'novel' ? '新增章節' : '新增卡片';
-      v.foot(lock() || at === 'time' ? null : at === 'board' ? h('div.mi-quick', { key: 'q' }, p.data.type === 'pic' && iconBtn('image-plus', '用照片新增', withPics, { class: 'lead' }), quick, iconBtn('plus', '新增', add)) : at === 'docs' ? btn('新增文件', () => addDoc(app, project(), fail), { kind: 'main', key: 'doc' }) : h('div.mi-quick', { key: 'n' }, iconBtn('image-plus', '附上照片', snapIn, { class: 'lead' }), note, iconBtn('send', '送出進度', () => say())));
-      return [lockBar(app), head(p, cards), at === 'board' ? board(p, cards) : at === 'time' ? timed(p, cards) : at === 'docs' ? docs() : logs(p)];
+      v.foot(lock() || at === 'time' ? null : at === 'board' ? h('div.mi-quick', { key: 'q' }, p.data.type === 'pic' && iconBtn('image-plus', '用照片新增', withPics, { class: 'lead' }), quick, iconBtn('plus', '新增', add)) : at === 'docs' ? btn('新增文件', () => addDoc(app, project(), fail), { kind: 'main', key: 'doc' }) : at === 'crew' ? (app.room.direct ? null : btn('加成員', () => addCrew(app, project(), cards), { kind: 'main', key: 'crew' })) : h('div.mi-quick', { key: 'n' }, iconBtn('image-plus', '附上照片', snapIn, { class: 'lead' }), note, iconBtn('send', '送出進度', () => say())));
+      return [lockBar(app), head(p, cards), at === 'board' ? board(p, cards) : at === 'time' ? timed(p, cards) : at === 'docs' ? docs() : at === 'crew' ? crew(app, p, cards, { cards: () => cardsOf(s, id), lock, open, fail }) : logs(p)];
     });
   });
 }

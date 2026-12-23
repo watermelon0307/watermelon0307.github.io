@@ -86,6 +86,6 @@ export function play(app, id, again) {
     v.title(label(get() || { data: {} }), { sub: app.room.title });
     v.right(app.more(() => { const x = get(); return x ? [x.state !== 'done' && lead(x) && { icon: 'eye', label: '結束這一局', run: reveal }, lead(x) && { icon: 'trash', label: '刪除', bad: true, run: async () => { if (!await app.stage.confirm({ title: '刪除這一局？', text: '所有人的提問與回答都會刪除。', ok: '刪除', danger: true })) return; v.close(); s.drop(id).catch((e) => app.stage.fail(e)); } }] : []; }, { share: get }));
     v.on(s.on(own)); own();
-    v.draw(() => { const x = get(); if (!x) { v.foot(); return empty({ icon: 'gamepad', title: '這一局已經刪除', action: { label: '返回', onclick: () => v.close(), kind: 'ghost' } }); } return h('div.hg', { 'data-no-hans': '' }, VIEW[x.data.t]?.(x)); });
+    v.draw(() => { const x = get(); if (!x) { v.foot(); return empty({ icon: 'gamepad', title: '這一局已經刪除', action: { label: '返回', onclick: () => v.close(), kind: 'ghost' } }); } return h('div.hg-page', { 'data-no-hans': '' }, VIEW[x.data.t]?.(x)); });
   });
 }

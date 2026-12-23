@@ -58,7 +58,7 @@ export function openEvent(app, id, key) {
         section(ask ? '誰可以' : '誰會到', { key: 'who' }, h('div.so-list',
           r.alt.map((m) => h('div.mcal-alt', { key: 'alt' + m.p }, avatar(app.room.person(m.p), 32), h('span.x', h('b', dateLine(Date.parse(m.v.t))), h('small', (x.data.allDay ? '' : timeLine({ at: Date.parse(m.v.t) }) + '・') + who(app, m.p) + '提議')), can && !locked(app) && m.p !== app.me && btn('改成這時', app.stage.run(() => (app.room.direct ? s.save(id, moved(x, Date.parse(m.v.t))).then(changed, oops(app, v.redraw)) : take(app, x, m.p))), { small: true, kind: 'soft' }))),
           group(words.yes, r.yes), group('候補', r.wait), group(words.maybe, r.maybe), group(words.no, r.no), group('未回覆', r.none)), x.data.cap ? h('p.so-note', '名額 ' + x.data.cap + ' 人，' + (r.wait.length || r.yes.length >= x.data.cap ? '額滿，之後的排候補' : '還有 ' + (x.data.cap - r.yes.length) + ' 位')) : null),
-        h('p.so-note', { key: 'by', style: { margin: '14px 24px 0' } }, who(app, x.author) + (x.author === app.me ? '提出' : ' 提出') + (x.data.msg ? '，來自聊天' : ''))
+        h('p.so-note', { key: 'by', style: { margin: '14px calc(var(--pad) + 4px) 0' } }, who(app, x.author) + (x.author === app.me ? '提出' : ' 提出') + (x.data.msg ? '，來自聊天' : ''))
       ];
     });
   });

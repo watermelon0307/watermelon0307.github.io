@@ -1,5 +1,5 @@
 // 共享資料庫的設定：範本、欄位（種類、選項、算式）、怎麼看（排序篩選分組）、匯入匯出。畫面在 table.mjs。
-import { h, icon, iconBtn, btn, row, list, section, field, input, area, chips, segmented, stepper, progress, toggle, copy } from '../social/kit.mjs';
+import { h, icon, iconBtn, btn, row, list, section, field, input, area, chips, segmented, stepper, progress, toggle, copy, clone } from '../social/kit.mjs';
 import { pick, save as download } from '../social/media.mjs';
 import { pickPeople } from './parts.mjs';
 import * as M from './table-model.mjs';
@@ -33,7 +33,7 @@ export const sampleOf = (t) => { const d = new Date(); return t.sample.map(([tit
 /** 改一欄：兩個人同時加選項也不會掉（撞到就拿新的再改一次） */
 export async function editCol(app, sheetId, id, fn) {
   for (let i = 0; ; i++) {
-    const sheet = app.store.get(sheetId); if (!sheet) return; const c = structuredClone(M.columns(sheet).find((x) => x.id === id) || { id }); fn(c);
+    const sheet = app.store.get(sheetId); if (!sheet) return; const c = clone(M.columns(sheet).find((x) => x.id === id) || { id }); fn(c);
     try { await app.store.save(sheetId, { data: { ['c_' + id]: M.pack(c) } }); return; } catch (e) { if (e.code !== 'CONFLICT' || i >= 3) throw e; }
   }
 }
@@ -42,13 +42,13 @@ const defaults = { pick: { opts: opts(['a', '還沒', 't7'], ['b', '進行中', 
 /** 欄位面板：新增（id 空著）或修改 */
 export function columnPanel(app, sheetId, id, { look, onlook, fail }) {
   const s = app.store, sheet = () => s.get(sheetId), ctx0 = M.context(sheet()), old = id && ctx0.map.get(id), first = id === M.TITLE, rows = s.list('row', { parent: sheetId });
-  const c = structuredClone(old || { id: M.sid(), n: '', t: 'text', o: Math.max(0, ...ctx0.cols.map((x) => x.o ?? 0)) + 1 }), used = old ? rows.filter((r) => !M.isEmpty(M.raw(r, old))).length : 0; let err = '', key = '';
-  const lost = () => (old && old.t !== c.t && old.t !== 'calc' ? rows.filter((r) => !M.isEmpty(M.raw(r, old)) && M.convert(M.text(r, old, ctx0), structuredClone(c)) == null).length : 0);
+  const c = clone(old || { id: M.sid(), n: '', t: 'text', o: Math.max(0, ...ctx0.cols.map((x) => x.o ?? 0)) + 1 }), used = old ? rows.filter((r) => !M.isEmpty(M.raw(r, old))).length : 0; let err = '', key = '';
+  const lost = () => (old && old.t !== c.t && old.t !== 'calc' ? rows.filter((r) => !M.isEmpty(M.raw(r, old)) && M.convert(M.text(r, old, ctx0), clone(c)) == null).length : 0);
   const l = app.stage.sheet({ title: old ? '編輯欄位' : '新增欄位', focus: !old && 'input', full: true, body: (l) => {
     const map = new Map(ctx0.map).set(c.id, c), nums = ctx0.cols.filter((x) => x.id !== c.id && M.numeric(x));
     return [
       field('名稱', input({ value: c.n, max: 20, placeholder: '輸入名稱', oninput: (t) => { c.n = t; if (err) { err = ''; l.redraw(); } } }), { error: err }),
-      !first && h('div.so-fld', h('div.lb', '種類'), h('div.tb-types', { role: 'radiogroup' }, Object.entries(M.TYPES).map(([t, [n, glyph]]) => h('button', { key: t, role: 'radio', 'aria-checked': c.t === t, onclick: () => { c.t = t; if (defaults[t] && !Object.keys(c.opts || {}).length && !old) c.opts = structuredClone(defaults[t].opts); if (['num', 'calc'].includes(t) && !old) c.s ??= 'sum'; l.redraw(); } }, icon(glyph), h('span', n)))), old && c.t !== old.t && used ? h('p.hint', used + ' 格會換成「' + M.TYPES[c.t][0] + '」' + (lost() ? '，其中 ' + lost() + ' 格換不過去，會變成空的。' : '，全部都換得過去。')) : null),
+      !first && h('div.so-fld', h('div.lb', '種類'), h('div.tb-types', { role: 'radiogroup' }, Object.entries(M.TYPES).map(([t, [n, glyph]]) => h('button', { key: t, role: 'radio', 'aria-checked': c.t === t, onclick: () => { c.t = t; if (defaults[t] && !Object.keys(c.opts || {}).length && !old) c.opts = clone(defaults[t].opts); if (['num', 'calc'].includes(t) && !old) c.s ??= 'sum'; l.redraw(); } }, icon(glyph), h('span', n)))), old && c.t !== old.t && used ? h('p.hint', used + ' 格會換成「' + M.TYPES[c.t][0] + '」' + (lost() ? '，其中 ' + lost() + ' 格換不過去，會變成空的。' : '，全部都換得過去。')) : null),
       ['pick', 'tags'].includes(c.t) && optionList(c, l),
       c.t === 'calc' && formulaBox(c, { nums, map, rows, ctx: { ...ctx0, map }, key: () => key, setKey: (k) => { key = k; }, l }),
       ['num', 'calc'].includes(c.t) && h('div.so-fld', h('div.lb', '單位'), chips(FORMATS.some(([v]) => v === (c.f || '')) ? FORMATS : [...FORMATS, [c.f, c.f]], c.f || '', (f) => { c.f = f; l.redraw(); }, { tail: h('span.tb-newopt', h('input', { placeholder: '自訂', 'aria-label': '自訂單位', maxlength: 5, value: FORMATS.some(([v]) => v === (c.f || '')) ? '' : c.f, onchange: (e) => { c.f = e.currentTarget.value.trim(); l.redraw(); } })) })),
@@ -98,7 +98,7 @@ export function sentence(w, ctx) {
   return c.n + ' ' + M.opLabel(c, w[1]) + (kind ? ' ' + (kind === 'opts' ? [].concat(v || []).map((x) => c.opts?.[x]?.n).filter(Boolean).join('、') : kind === 'who' ? [].concat(v || []).map((x) => ctx.people(x)).join('、') : kind === 'date' ? M.dateText(v) : kind === 'num' ? M.num(+v, c) : v) || '…' : '');
 }
 async function condition(app, ctx, was) {
-  let w = was ? structuredClone(was) : null; const usable = ctx.cols.filter((c) => M.OPS[c.t]);
+  let w = was ? clone(was) : null; const usable = ctx.cols.filter((c) => M.OPS[c.t]);
   if (!w) { const id = await app.stage.choose({ title: '選擇欄位', items: usable.map((c) => ({ id: c.id, icon: M.TYPES[c.t][1], title: c.n })) }); if (!id) return undefined; w = [id, M.OPS[ctx.map.get(id).t][0][0], null]; }
   const c = ctx.map.get(w[0]), l = app.stage.sheet({ title: c.n, body: (l) => { const kind = M.OPS[c.t].find((o) => o[0] === w[1])?.[2]; return [
     chips(M.OPS[c.t].map(([k, n]) => [k, n]), w[1], (k) => { const same = M.OPS[c.t].find((o) => o[0] === k)[2] === kind; w = [w[0], k, same ? w[2] : null]; l.redraw(); }, { label: '條件' }),
@@ -129,7 +129,7 @@ export function viewPanel(app, { ctx, look, set, reset, changed, saveAs, saveBac
 
 // ---------- 最上面放什麼 ----------
 export function leadPanel(app, sheet, fail) {
-  const C = M.context(sheet), kinds = M.leadKinds(C.cols), f = { title: sheet.title, lead: structuredClone(sheet.data.lead || null), hint: sheet.data.hint };
+  const C = M.context(sheet), kinds = M.leadKinds(C.cols), f = { title: sheet.title, lead: clone(sheet.data.lead || null), hint: sheet.data.hint };
   const LB = { sum: '合計', left: '未完成', pick: '分布', next: '下一個日期' }, fit = { sum: (c) => ['num', 'calc'].includes(c.t), left: (c) => c.t === 'check', pick: (c) => c.t === 'pick', next: (c) => c.t === 'date' };
   const l = app.stage.sheet({ title: '表格設定', body: (l) => { const L = f.lead, able = L ? C.cols.filter(fit[L.t]) : []; return [
     field('名稱', input({ value: f.title, max: 60, placeholder: '輸入名稱', oninput: (t) => { f.title = t; } })),
@@ -153,6 +153,7 @@ export function importPage(app, { sheetId = null, text = '', done }) {
     for (let i = 0; i < w; i++) { const n = (head ? table[0][i] : '') || '第 ' + (i + 1) + ' 欄', hit = cols.find((c) => c.n === n && c.t !== 'calc' && c.t !== 'pic' && c.t !== 'who' && !out.some((p) => p.to === c.id)); out.push({ i, n: n.slice(0, 20), to: hit ? hit.id : sheet() ? (i === 0 && !out.some((p) => p.to === M.TITLE) ? M.TITLE : 'new') : i === 0 ? M.TITLE : 'new', t: M.guess(rows.slice(0, 400).map((r) => r[i])) }); }
     return out.map((p, i) => (sheet() && p.to === M.TITLE && out.findIndex((q) => q.to === M.TITLE) !== i ? { ...p, to: 'new' } : p));
   };
+  const money = (rows, i) => { const t = rows.map((r) => r[i]).find((x) => /[^\d\s.,()\-−+%]/.test(x || '')) || ''; return /NT\$/.test(t) ? 'NT$' : /US\$/.test(t) ? 'US$' : /[¥￥]/.test(t) ? '¥' : /\$/.test(t) ? '$' : rows.some((r) => /%\s*$/.test(r[i] || '')) ? '%' : ''; };
   if (text) read();
   const v = app.stage.push((v) => {
     v.title('匯入表格', { sub: sheetId ? sheet()?.title : app.room.title });
@@ -161,7 +162,7 @@ export function importPage(app, { sheetId = null, text = '', done }) {
         section(null, list(row({ icon: 'file-text', tone: 't6', title: '選擇檔案', sub: 'CSV、TSV 或文字檔', onclick: app.run(async () => { const [f] = await pick({ accept: '.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain' }); if (!f) return; if (f.size > 4e6) throw new Error('檔案太大了，先拆成 4 MB 以下。'); buf = await f.arrayBuffer(); const [e, , t] = decode(buf); enc = e; raw = t; name = f.name.replace(/\.\w+$/, ''); read(); if (!table.length) throw new Error('這個檔案裡沒有東西。'); v.redraw(); }) }))),
         section('或直接貼上', area({ rows: 6, tall: 320, label: '貼上表格', placeholder: '從試算表複製後貼上', oninput: (t) => { if (/[\n\t,]/.test(t)) { raw = t; read(); if (table.length > 1 || table[0]?.length > 1) v.redraw(); } } }))
       ]; }
-      const rows = body(), cols = sheet() ? M.columns(sheet()) : [], use = plan.filter((p) => p.to), tmp = use.map((p) => (p.to === 'new' || !sheet() ? { id: 'x' + p.i, n: p.n, t: p.to === M.TITLE ? 'text' : p.t, f: p.t === 'num' ? money(rows, p.i) : '' } : structuredClone(cols.find((c) => c.id === p.to)))), show = rows.slice(0, 5); let bad = 0;
+      const rows = body(), cols = sheet() ? M.columns(sheet()) : [], use = plan.filter((p) => p.to), tmp = use.map((p) => (p.to === 'new' || !sheet() ? { id: 'x' + p.i, n: p.n, t: p.to === M.TITLE ? 'text' : p.t, f: p.t === 'num' ? money(rows, p.i) : '' } : clone(cols.find((c) => c.id === p.to)))), show = rows.slice(0, 5); let bad = 0;
       for (const r of rows.slice(0, 2000)) use.forEach((p, i) => { if (r[p.i] && M.convert(r[p.i], tmp[i]) == null) bad++; });
       v.foot(btn(busy ? '匯入中…' : '匯入 ' + rows.length + ' 列', app.run(go), { kind: 'main', disabled: !!busy || !rows.length || !use.some((p) => p.to === M.TITLE) }));
       return [
@@ -174,11 +175,10 @@ export function importPage(app, { sheetId = null, text = '', done }) {
     });
     v.guard(async () => !busy || app.stage.confirm({ title: '匯入還沒完成', text: '現在離開，剩下的不會繼續匯入。', ok: '離開' }));
   });
-  const money = (rows, i) => { const t = rows.map((r) => r[i]).find((x) => /[^\d\s.,()\-−+%]/.test(x || '')) || ''; return /NT\$/.test(t) ? 'NT$' : /US\$/.test(t) ? 'US$' : /[¥￥]/.test(t) ? '¥' : /\$/.test(t) ? '$' : rows.some((r) => /%\s*$/.test(r[i] || '')) ? '%' : ''; };
   async function go() {
     const rows = body(), have = sheetId ? s.list('row', { parent: sheetId }).length : 0; if (rows.length + s.list('row').length > 5000) throw new Error('這個聊天室最多放 5000 列，現在已經有 ' + s.list('row').length + ' 列。');
     const base = sheet() ? M.columns(sheet()) : [], made = {}, target = []; let o = Math.max(0, ...base.map((c) => c.o ?? 0));
-    for (const p of plan) { if (!p.to) continue; let c; if (p.to === M.TITLE) c = base[0] || { id: M.TITLE, n: p.n, t: 'text', o: 0 }; else if (p.to === 'new') c = { id: M.sid(), n: p.n, t: p.t, o: ++o, ...(p.t === 'num' ? { f: money(rows, p.i), s: 'sum' } : {}) }; else c = structuredClone(base.find((x) => x.id === p.to)); target.push([p.i, c]); if (p.to === 'new' || (!sheet() && p.to === M.TITLE) || c.opts) made[c.id] = c; }
+    for (const p of plan) { if (!p.to) continue; let c; if (p.to === M.TITLE) c = base[0] || { id: M.TITLE, n: p.n, t: 'text', o: 0 }; else if (p.to === 'new') c = { id: M.sid(), n: p.n, t: p.t, o: ++o, ...(p.t === 'num' ? { f: money(rows, p.i), s: 'sum' } : {}) }; else c = clone(base.find((x) => x.id === p.to)); target.push([p.i, c]); if (p.to === 'new' || (!sheet() && p.to === M.TITLE) || c.opts) made[c.id] = c; }
     const pos = sheetId ? s.after(s.list('row', { parent: sheetId })) : 1024, out = rows.map((r, k) => { const patch = { parent: null, pos: pos + k * 1024, title: '', data: {} }; for (const [i, c] of target) { const val = M.convert(r[i], c); if (val == null) continue; if (c.id === M.TITLE) patch.title = String(val).slice(0, 120); else patch.data[c.id] = val; } return patch; });
     busy = .001; v.redraw.now();
     try {

@@ -105,7 +105,7 @@ function home(app) {
         // 一天放很多張：大家最喜歡的（或第一張橫的）自己佔一列
         const star = few.length > 2 || (few.length > 1 && few.every((x) => ratio(x) > 1.15)) ? [...few].sort((a, b) => markCount(b, 'like') - markCount(a, 'like')).find((x) => ratio(x) > 1.15) : null, rest = star ? few.filter((x) => x !== star) : few, sum = wide() ? 3.6 : 2.15;
         out.push(h('section.al-day', { key: k }, h('header', g === 0 || g === -1 ? h('b.w', g ? '昨天' : '今天') : [h('b', String(d.getDate())), h('small', d.getMonth() + 1 + ' 月')], avatars([...new Set(mine.map((x) => x.author))].map((id) => app.room.person(id)), 22, 3)),
-          h('div', star && h('div.al-line', { key: 'star' }, t.cell(star, true)), drawLines(rest, sum, t.cell), mine.length > few.length && h('button.al-rest', { onclick: () => { opened.add(k); v.redraw(); } }, '再 ' + (mine.length - few.length) + ' 張'), said.map((x) => h('p.al-say', { key: 's' + x.id }, x.body)))));
+          h('div', star && h('div.al-line', { key: 'star' }, t.cell(star, true)), drawLines(rest, sum, t.cell), mine.length > few.length && h('button.al-rest', { onclick: () => { opened.add(k); v.redraw(); } }, '再 ' + (mine.length - few.length) + ' 張'), said.map((x) => h('p.al-words', { key: 's' + x.id }, x.body)))));
       }
       return out;
     };

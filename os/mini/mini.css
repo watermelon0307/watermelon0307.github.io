@@ -24,3 +24,13 @@
 .mi-who::after { content: ""; position: absolute; inset: -2px 0; }
 .mi-who[aria-pressed="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
 .mi-lock { display: flex; align-items: center; gap: 8px; margin: 0 var(--pad) 16px; padding: 11px 16px; border-radius: 14px; font-size: 13.5px; line-height: 1.5; color: var(--ink2); background: var(--surface2); --i: 16px; }
+
+/* 共同小組件：上面一塊像主畫面，放著小組件本人；下面選大小、放上去 */
+.mi-wg { overflow: hidden; border-radius: 26px; background: var(--surface); box-shadow: var(--edge), var(--float); }
+.mi-wg > .at { display: grid; place-items: center; padding: 16px; background: var(--acc-soft); }
+.mi-wg .wg { position: relative; width: 100%; max-width: 350px; height: 164px; border-radius: 28px; background: var(--solid); box-shadow: var(--edge), var(--float); --wi: var(--ink); --ws: var(--ink2); --wl: var(--line); }
+.mi-wg .wg.s { width: 164px; } .mi-wg .wlk canvas { max-width: none; }
+.mi-wg > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 9px 14px; }
+.mi-wg > footer > .so-seg { flex: none; width: 128px; }
+.mi-wg > footer > .so-seg > button { min-height: 36px; }
+.mi-wg > footer > .on { display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; font-size: 14px; color: var(--ink2); --i: 17px; }

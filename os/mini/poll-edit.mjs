@@ -5,6 +5,7 @@ import { MiniStore } from './store.mjs';
 import { whenInputs, split, join } from './calendar-parts.mjs';
 import { here } from './calendar-core.mjs';
 import { options } from './poll-core.mjs';
+import { shelf, SHOWS } from './library-core.mjs';
 
 const HOUR = 36e5, DAY = 864e5, LEFT = [[null, '不限時'], [HOUR, '1 小時'], [DAY, '1 天'], [3 * DAY, '3 天'], ['own', '自訂']];
 const saturday = () => { const d = new Date(); d.setHours(20, 0, 0, 0); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return +d; };
@@ -27,14 +28,15 @@ function patch(d) {
   return { title, body: d.body.trim(), data: { options: opts.map((o) => ({ t: o.t, ...(o.w && { w: o.w }), ...(o.off && { off: true }) })), many: d.way !== 'one' || null, rank: d.way === 'rank' || null, secret: d.secret || null, add: d.add || null, until: end ? new Date(end).toISOString() : null, club: d.club ? { at: new Date(at).toISOString(), len: d.len, place: d.place.trim() || null, tz: d.tz } : null } };
 }
 
-/** 從觀影清單挑幾部。回傳 [{ t, w }] 或 null */
-async function films(app) {
-  const s = new MiniStore(app.room.id, 'watch');
-  try { await s.open(); } catch (e) { app.stage.fail(e); return null; }
-  const all = s.list('film', { where: (x) => !['done', 'drop'].includes(x.state) }); s.close();
-  if (!all.length) { app.stage.toast('觀影清單還是空的'); return null; }
-  let on = []; const l = app.stage.sheet({ title: '從觀影清單挑', body: () => chips(all.slice(0, 80).map((x) => [x.id, x.title]), on, (v) => { on = v; l.redraw(); foot(); }, { multi: true, max: 20 }) });
-  const foot = () => l.foot(btn(on.length ? '加 ' + on.length + ' 部' : '先選片子', () => l.close(on.map((id) => { const x = all.find((q) => q.id === id); return { t: x.title.slice(0, 60), w: x.id }; })), { kind: 'main', disabled: !on.length })); foot();
+/** 從觀影清單、共同坑單裡有人想看的挑幾部；had＝已經在選項裡的片名（小寫）。回傳 [{ t, w }] 或 null */
+async function films(app, had) {
+  const s = new MiniStore(app.room.id, 'watch'), lib = new MiniStore(app.room.id, 'library');
+  try { await Promise.all([s.open(), lib.open()]); } catch (e) { app.stage.fail(e); return null; }
+  const all = s.list('film', { where: (x) => !['done', 'drop'].includes(x.state) && !had.has(x.title.toLowerCase()) }), has = new Set([...had, ...all.map((x) => x.title.toLowerCase())]), S = shelf(lib.list('work'), app.room.people.map((p) => p.id)); s.close(); lib.close();
+  for (const w of new Set([...S.want, ...S.wants])) if (SHOWS(w) && !has.has(w.title.toLowerCase())) all.push({ id: 'l:' + w.id, title: w.title });
+  if (!all.length) { app.stage.toast(had.size ? '清單裡的都加了' : '觀影清單還是空的'); return null; }
+  let on = []; const l = app.stage.sheet({ title: '從清單挑', body: () => chips(all.slice(0, 80).map((x) => [x.id, x.title]), on, (v) => { on = v; l.redraw(); foot(); }, { multi: true, max: 20 }) });
+  const foot = () => l.foot(btn(on.length ? '加 ' + on.length + ' 部' : '先選片子', () => l.close(on.map((id) => { const x = all.find((q) => q.id === id); return { t: x.title.slice(0, 60), ...(!id.startsWith('l:') && { w: id }) }; })), { kind: 'main', disabled: !on.length })); foot();
   return (await l.done) || null;
 }
 
@@ -49,7 +51,7 @@ export async function form(app, d) {
       h('div.so-fld', { key: 'opts' }, h('div.lb', h('span', d.club ? '片子' : '選項')), d.opts.map((o, i) => (o.off ? null : h('div.mpoll-in', { key: 'o' + i }, input({ value: o.t, max: 60, placeholder: d.club ? '片名' : '選項 ' + (i + 1), label: '選項 ' + (i + 1), disabled: voted && o.old, oninput: (t) => { o.t = t; delete o.w; }, enter: 'next', onenter: (t, e) => { if (i === d.opts.length - 1 && t && d.opts.length < 30) { d.opts.push({ t: '' }); v.redraw.now(); } e.currentTarget.closest('.mpoll-in').nextElementSibling?.querySelector('input')?.focus(); } }),
         (d.opts.filter((q) => !q.off).length > 2 || d.add) && !(voted && o.old) && iconBtn('x', '拿掉選項 ' + (i + 1), () => { d.opts.splice(i, 1); draw(); })))),
         h('div.mpoll-links', d.opts.length < 30 && h('button.mcal-more', { key: 'add', onclick: () => { d.opts.push({ t: '' }); v.redraw.now(); v.body.querySelector('.mpoll-in:nth-last-of-type(2) input, .mpoll-in:last-of-type input')?.focus(); } }, icon('plus'), d.club ? '加一部' : '加選項'),
-          d.club && h('button.mcal-more', { key: 'watch', onclick: async () => { const got = await films(app); if (!got || !v.alive) return; const has = new Set(d.opts.map((o) => o.t.toLowerCase())); d.opts = [...d.opts.filter((o) => o.t || o.old), ...got.filter((o) => !has.has(o.t.toLowerCase()))].slice(0, 30); draw(); } }, icon('film'), '從觀影清單挑'))),
+          d.club && h('button.mcal-more', { key: 'watch', onclick: async () => { const has = new Set(d.opts.map((o) => o.t.trim().toLowerCase()).filter(Boolean)), got = await films(app, has); if (!got || !v.alive) return; d.opts = [...d.opts.filter((o) => o.t || o.old), ...got.filter((o) => !has.has(o.t.toLowerCase()))].slice(0, 30); draw(); } }, icon('film'), '從清單挑'))),
       d.club && field('一起看的時間', whenInputs('一起看', d.at, (n) => { d.at = n; draw(); })),
       d.club && field('片長', select([[90, '1 小時 30 分'], [120, '2 小時'], [150, '2 小時 30 分'], [180, '3 小時'], [240, '4 小時']], d.len, (n) => { d.len = +n; }, { label: '片長' })),
       !voted && field('怎麼投', segmented([['one', '單選'], ['many', '多選'], ['rank', '排序']], d.way, (w) => { d.way = w; draw(); }, { label: '怎麼投', name: 'mpoll-way' })),

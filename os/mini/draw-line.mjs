@@ -5,6 +5,7 @@
 //   還沒送出去的筆畫放在這台裝置（vault 的 kv，鍵 draw:<我>:<這張紙>），斷線、關掉再打開都會補送；同一批重送不會畫兩次。
 import { rpc, uuid, uid, pid, watch, hidden } from '../social/net.mjs';
 import { vault } from '../social/media.mjs';
+import { asContent } from '../social/dom.mjs';
 
 const TOP = (() => { try { return window.top.location.origin === location.origin ? window.top : window; } catch { return window; } })();
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -24,7 +25,7 @@ class Cast {
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.topic !== topic) return; if (m.event === 'phx_reply') { const ok = m.payload?.status === 'ok'; if (ok !== this.ok) { this.ok = ok; this.fails = 0; this.on.state(ok); } } else if (m.event === 'broadcast') this.open(m.payload?.payload); else if (m.event === 'phx_close' || m.event === 'phx_error') ws.close(); };
     ws.onclose = () => { if (this.ws !== ws) return; clearInterval(this.beat); if (this.ok) { this.ok = false; this.on.state(false); } if (!this.dead) this.again = setTimeout(() => this.join(), Math.min(60000, 1500 * 2 ** this.fails++)); };
   }
-  async open(x) { try { const iv = un64(x.v), key = this.key, m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, un64(x.d)))); if (!this.dead) this.on.hear(m); } catch { /* 不是這把鑰匙的，略過 */ } }
+  async open(x) { try { const iv = un64(x.v), key = this.key, m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, un64(x.d)))); if (!this.dead) this.on.hear(asContent(m)); } catch { /* 不是這把鑰匙的，略過 */ } }
   async say(m) { if (!this.ok) return false; const iv = crypto.getRandomValues(new Uint8Array(12)), ws = this.ws, topic = this.topic, key = this.key, d = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(m)))); if (ws !== this.ws || ws.readyState !== 1) return false; ws.send(JSON.stringify({ topic, event: 'broadcast', payload: { type: 'broadcast', event: 'ink', payload: { v: b64(iv), d: b64(d) } }, ref: String(++this.ref) })); return true; }
   shut() { clearTimeout(this.again); clearInterval(this.beat); const w = this.ws; this.ws = null; if (w) { w.onclose = null; try { w.close(); } catch { /* 已經關了 */ } } if (this.ok) { this.ok = false; this.on.state(false); } }
   stop() { this.dead = true; this.shut(); }

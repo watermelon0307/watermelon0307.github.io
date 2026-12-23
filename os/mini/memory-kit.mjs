@@ -14,8 +14,8 @@ export const isDay = (key) => !Number.isNaN(time.fromKey(key));
 export const who = (app, id) => (id === app.me ? '我' : app.room.nameOf(id));
 /** 現在拿不到新的內容，畫面上是這台裝置記得的 */
 export const away = (app) => !!app.store.error && app.store.loaded === 'cache' || app.store.error?.code === 'NET';
-/** 直書用：兩三位數字轉正，其他照排 */
-export const tall = (text) => String(text || '').split(/(\d{1,4})/).map((t, i) => (i % 2 && t.length > 1 && t.length < 4 ? h('span.mk-tcy', t) : t));
+/** 直書用：三位以內的數字轉正，其他照排 */
+export const tall = (text) => String(text || '').split(/(\d{1,4})/).map((t, i) => (i % 2 && t.length < 4 ? h('span.mk-tcy', t) : t));
 
 // ---------- 照片 ----------
 /** 一張共享空間的照片；看得到才去拿 */

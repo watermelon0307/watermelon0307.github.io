@@ -6,10 +6,10 @@ import { rpc } from '../social/net.mjs';
 import { den } from '../den/store.mjs';
 import { spine } from '../den/covers.mjs';
 import { locked, lockBar } from './parts.mjs';
-import { shelf, drift, val } from './library-core.mjs';
+import { shelf, gems, drift, val, SHOWS } from './library-core.mjs';
 import { cover, denItems, namer, who } from './club-kit.mjs';
 import { venn, openPair } from './library-venn.mjs';
-import { openList, openWork } from './library-pages.mjs';
+import { openList, openWork, openReverse } from './library-pages.mjs';
 import { openShare } from './library-share.mjs';
 import { pitchCard, openPitch, openPitches, writePitch, forMe } from './library-pitch.mjs';
 import { planCard, openPlan, makePlan, openMemory, memoryBook } from './library-plan.mjs';
@@ -42,7 +42,7 @@ function home(app) {
       const works = s.list('work'), S = shelf(works, app.room.people.map((p) => p.id)), lock = locked(app), mine = works.some((w) => val(w, app.me)), you = direct ? app.room.info.peer?.id || app.room.others[0]?.id : null;
       const plans = s.list('plan', { where: (x) => x.state !== 'done' }).sort((a, b) => b.changed - a.changed), done = s.list('plan', { state: 'done' }).sort((a, b) => (b.data.done || '').localeCompare(a.data.done || '')), letters = s.list('pitch').filter((x) => forMe(app, x)), pitches = s.list('pitch').length;
       v.foot(lock ? null : !mine ? btn('挑作品分享', () => openShare(app), { kind: 'main', icon: 'plus', key: 'share' }) : [btn('安利', () => writePitch(app), { icon: 'send', key: 'pitch' }), btn('一起補', () => makePlan(app), { kind: 'main', icon: 'plus', key: 'plan' })]);
-      const both = S.both.length ? S.both : S.most, want = S.want.length ? S.want : S.wants;
+      const rev = mine ? gems(works, app.me, S.sharers.filter((p) => p !== app.me)) : 0, both = S.both.length ? S.both : S.most, want = S.want.length ? S.want : S.wants;
       return [lockBar(app),
         direct ? venn(app, { a: app.me, b: you, works, onpick: (k, l) => all({ left: '只有我', both: '都入坑', right: '只有' + app.room.nameOf(you) }[k], l, k === 'both' ? {} : { act: k === 'left' ? 'pitch' : '' }) }) : crowd(app, S, both, all),
         !mine && h('p.lb-rule', { key: 'rule' }, icon('lock', 15), '只放你挑的，隨時可收回'),
@@ -53,7 +53,7 @@ function home(app) {
         want.length ? section(S.want.length ? '都想看' : '最多人想看', { key: 'want', more: want.length > 3 ? { label: '全部 ' + want.length, onclick: () => all('都想看', want) } : null }, h('div.lb-faces', want.slice(0, 12).map((w) => h('button', { key: w.id, onclick: () => openWork(app, w.id) }, cover(w), h('b.so-clip', { 'data-no-hans': '' }, w.title))))) : null,
         S.cold.length ? cold(app, S, all) : null,
         done.length ? section('紀念冊', { key: 'done' }, h('div.lb-books', done.map((x) => memoryBook(app, x)))) : null,
-        works.length || pitches ? section('', { key: 'more' }, list(works.length ? row({ key: 'all', title: '全部作品', value: String(S.all.length), onclick: () => all('全部作品', S.all, { find: true }) }) : null, pitches ? row({ key: 'pitch', title: '安利', value: String(pitches), onclick: () => openPitches(app) }) : null, mine ? row({ key: 'mine', title: '我分享的', value: works.filter((w) => val(w, app.me)).length + ' 部', onclick: () => openShare(app) }) : null)) : null];
+        works.length || pitches ? section('', { key: 'more' }, list(works.length ? row({ key: 'all', title: '全部作品', value: String(S.all.length), onclick: () => all('全部作品', S.all, { find: true }) }) : null, rev ? row({ key: 'rev', title: '反向安利', sub: direct ? '對方還沒碰過的' : '別人還沒碰過的', value: rev + ' 部', onclick: () => openReverse(app) }) : null, pitches ? row({ key: 'pitch', title: '安利', value: String(pitches), onclick: () => openPitches(app) }) : null, !lock && S.sharers.length > 1 ? row({ key: 'club', title: '每週觀影會', sub: '投票選一部一起看', onclick: () => app.open('poll', { club: [...new Set([...S.want, ...S.wants])].filter(SHOWS).slice(0, 6).map((w) => w.title) }) }) : null, mine ? row({ key: 'mine', title: '我分享的', value: works.filter((w) => val(w, app.me)).length + ' 部', onclick: () => openShare(app) }) : null)) : null];
     });
   });
 }
@@ -66,6 +66,6 @@ function crowd(app, S, both, all) {
     h('div.folks', { key: 'f' }, S.sharers.map((p) => h('button', { key: p, disabled: p === app.me, 'aria-label': '和' + app.room.nameOf(p) + '比對', onclick: () => openPair(app, app.me, p) }, who(app, p, 38), h('small.so-clip', { 'data-no-hans': '' }, namer(app)(p)))))]
     : h('div.none', h('div.plank', { 'aria-hidden': 'true' }, [52, 78, 64].map((x, i) => h('i', { key: i, style: { height: x + 'px' } }))), h('h2', '先放幾部看過的')));
 }
-/** 冷門作品俱樂部：不到兩成的人看過 */
-const cold = (app, S, all) => h('section.lb-cold', { key: 'cold' }, h('button.h', { onclick: () => all('冷門作品俱樂部', S.cold, { act: 'pitch' }) }, h('h2', '冷門作品俱樂部'), h('span', '不到兩成的人看過'), icon('chevron-right', 16)),
+/** 冷門作品俱樂部：不到兩成的人看過；五個人以內就是只有一個人看過 */
+const cold = (app, S, all) => h('section.lb-cold', { key: 'cold' }, h('button.h', { onclick: () => all('冷門作品俱樂部', S.cold, { act: 'pitch' }) }, h('h2', '冷門作品俱樂部'), h('span', S.sharers.length > 5 ? '不到兩成的人看過' : '只有一個人看過'), icon('chevron-right', 16)),
   h('div.row', S.cold.slice(0, 6).map((w) => h('button', { key: w.id, onclick: () => openWork(app, w.id) }, h('b.so-clip2', { 'data-no-hans': '' }, w.title)))));

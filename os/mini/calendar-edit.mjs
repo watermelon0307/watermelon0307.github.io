@@ -93,7 +93,7 @@ export async function form(app, d) {
         !app.room.direct && h('div.so-list', switchRow({ title: '人數上限', on: d.cap != null, onchange: (on) => { d.cap = on ? Math.max(2, Math.min(8, app.room.people.length)) : null; draw(); } }), d.cap != null && h('div.so-row.bare', h('span.so-row-x', h('b', '名額')), stepper(d.cap, (n) => { d.cap = n; draw(); }, { min: 2, max: 999, label: '名額' }))),
         field('說明', area({ value: d.body, max: 2000, rows: 2, placeholder: '要帶什麼、注意什麼', oninput: (t) => { d.body = t; } })),
         more ? field('時區', select((ZONES.some((z) => z[0] === d.tz) ? ZONES : [[d.tz, zoneName(d.tz)], ...ZONES]).concat(ZONES.some((z) => z[0] === here()) || d.tz === here() ? [] : [[here(), zoneName(here())]]), d.tz, (z) => { d.tz = z; draw(); }, { label: '時區' }), { hint: !d.allDay && d.tz !== here() ? '你這裡是 ' + dateShort(join(d.a, d.tz)) + clock(join(d.a, d.tz)) : '' })
-          : h('button.mcal-more', { key: 'tz', onclick: () => { more = true; draw(); } }, icon('globe'), zoneName(d.tz) + '時間'),
+          : h('button.mcal-more', { key: 'tz', onclick: () => { more = true; draw(); } }, icon('globe'), zoneName(d.tz).replace(/時間$/, '') + '時間'),
         !d.id && h('div.so-list', !app.room.direct && !d.msg && switchRow({ title: '先問大家', sub: d.ask ? '你決定後才放進日程' : '', on: d.ask, onchange: (on) => { d.ask = on; draw(); } }), switchRow({ title: '發到聊天', on: d.share, onchange: (on) => { d.share = on; } })),
         h('div', { style: { height: '12px' } }));
     });

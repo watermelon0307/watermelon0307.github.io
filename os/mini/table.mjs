@@ -1,7 +1,7 @@
 // 共享資料庫：自己定欄位的表格。一張表格（sheet）底下一列一列（row）；欄位與檢視存在表格的 data，寫法見 table-model.mjs。
 //   table-model 計算 · table-grid 試算表 · table-cell 一格怎麼顯示與修改 · table-setup 範本、欄位、檢視、匯入匯出 · lanes 分欄
 // 每個人自己的排序篩選先只留在這台裝置（cache mini.table.<表格>），按「存成檢視」大家才有。
-import { h, icon, iconBtn, btn, chips, empty, finder, avatar, progress, css, time, pic } from '../social/kit.mjs';
+import { h, icon, iconBtn, btn, chips, empty, finder, avatar, progress, css, time, pic, clone } from '../social/kit.mjs';
 import { cache } from '../social/net.mjs';
 import { blobURL } from '../social/media.mjs';
 import { locked, lockBar, oops } from './parts.mjs';
@@ -51,7 +51,7 @@ function home(app) {
 }
 async function create(app, t) {
   const s = app.store, title = t.key === 'plain' ? '' : t.name, name = await app.stage.ask({ title: '表格名稱', value: title, placeholder: '輸入名稱', max: 60, allowEmpty: false, ok: '建立' }); if (!name) return;
-  const p = s.add('sheet', { title: name, pos: s.before(s.list('sheet')), data: { ...structuredClone(t.data), hint: t.hint, ...(t.key === 'cast' ? { open: 'cards' } : t.key === 'books' ? { open: 'lane' } : t.key === 'shift' ? { open: 'day' } : {}) } });
+  const p = s.add('sheet', { title: name, pos: s.before(s.list('sheet')), data: { ...clone(t.data), hint: t.hint, ...(t.key === 'cast' ? { open: 'cards' } : t.key === 'books' ? { open: 'lane' } : t.key === 'shift' ? { open: 'day' } : {}) } });
   sheetPage(app, p.id);
   try { const x = await p; app.toast('表格建好了', { action: { label: '發到聊天', run: () => app.share(x).catch((e) => app.stage.fail(e)) } }); } catch (e) { app.stage.fail(e); }
 }

@@ -3,7 +3,7 @@
 import { h, icon, iconBtn, btn, avatar, area, field, input, chips, section, empty, pic, progress, time } from '../social/kit.mjs';
 import { blobURL, putBlob, dropBlob, pickPhotos, pick, readData, save as download } from '../social/media.mjs';
 import { pickPeople, locked, lockBar, oops } from './parts.mjs';
-import { dueInput, dueOf, link } from './project-setup.mjs';
+import { dueInput, dueOf, link, visit } from './project-setup.mjs';
 import * as M from './project-model.mjs';
 
 const one = (t) => t.replace(/\s+/g, ' ').trim(), num = (t) => { const n = parseInt(String(t).replace(/[^\d]/g, ''), 10); return Number.isFinite(n) ? Math.min(n, 99999999) : null; };
@@ -41,7 +41,8 @@ export function cardPage(app, projectId, cardId) {
     const flush = (k) => { clearTimeout(timers[k]); const c = card(); if (text[k] == null || !c) return; const t = k === 'title' ? one(text[k]) : text[k].trim(); text[k] = null; if (t !== c[k] && (k !== 'title' || t)) save({ [k]: t }); };
     const typed = (k) => (t) => { text[k] = t; clearTimeout(timers[k]); timers[k] = setTimeout(() => flush(k), 1000); }; v.on(() => { flush('title'); flush('body'); });
 
-    const who = async () => { const c = card(); let on = c.duty; const l = app.stage.sheet({ title: '負責人', body: () => pickPeople(app.room, on ? [on] : [], (ids) => { on = ids[0] || null; l.close(); if (on !== c.duty) save({ duty: on }); }, { one: true }) }); };
+    const who = async () => { const c = card(), team = new Set(M.crew(s.get(projectId), []).map((x) => x.id)); let on = c.duty;   // 專案的成員排前面
+      const l = app.stage.sheet({ title: '負責人', body: () => pickPeople(app.room, on ? [on] : [], (ids) => { on = ids[0] || null; l.close(); if (on !== c.duty) save({ duty: on }); }, { one: true, people: [...app.room.people].sort((x, y) => team.has(y.id) - team.has(x.id)) }) }); };
     const dates = () => { const c = card(), f = { a: c.data.from || '', b: c.due }; const l = app.stage.sheet({ title: '期限', body: () => [field('開始（選填）', input({ type: 'date', value: f.a, onchange: (t) => { f.a = t; } })), field('完成', input({ type: 'date', value: dueInput(f.b), onchange: (t) => { f.b = dueOf(t); } }))],
       foot: [(c.due || c.data.from) && btn('清除', () => { l.close(); save({ due: null, data: { from: null } }); }, { class: 'fit' }), btn('儲存', () => { if (f.a && f.b && time.fromKey(f.a) > f.b) { app.toast('開始比完成還晚，換一天。'); return; } l.close(); save({ due: f.b, data: { from: f.a || null } }); }, { kind: 'main' })] }); };
     const label = () => { const p = project(), l = app.stage.sheet({ title: '標籤', body: () => chips(M.tags(p).map((t) => [t.id, t.n]), card()?.data.tags || [], (ids) => { save({ data: { tags: ids.length ? ids : null } }); l.redraw.now(); }, { multi: true }) }); };
@@ -58,7 +59,7 @@ export function cardPage(app, projectId, cardId) {
     const file = async () => { if (room() <= 0) return; try { const [x] = await pick({ accept: '.pdf,.txt,.md,application/pdf,text/plain,text/markdown' }); if (!x) return; if (x.size > SIZE) throw new Error('檔案太大（上限 500 KB），先放雲端再貼網址。'); let data = await readData(x); if (!/^data:(application\/pdf|text\/)/.test(data)) data = data.replace(/^data:[^,]*,/, 'data:text/plain;base64,'); await attach([{ b: await putBlob(app.room.id, data, x.name), m: 'file', n: x.name.slice(0, 60) }]); } catch (e) { fail(e); } };
     const url = async () => { if (room() <= 0) return; let good = ''; const u = await app.stage.ask({ title: '貼網址', placeholder: 'https://', max: 500, raw: true, mode: 'url', allowEmpty: false, ok: '加入', check: (t) => { good = link(t); return good ? '' : '這不是能打開的網址（要 https）。'; } }); if (u) attach([{ u: good, n: new URL(good).hostname.replace(/^www\./, '') }]).catch(fail); };
     const unfile = (a) => { save({ data: { ['a_' + a.id]: null } }); app.toast('拿掉了', { action: { label: '復原', run: () => { clearTimeout(gone); const { id, ...x } = a; save({ data: { ['a_' + id]: x } }); } } }); const gone = a.b && setTimeout(() => { if (!M.files(s.get(cardId)).some((x) => x.b === a.b)) dropBlob(a.b).catch(() => {}); }, 9000); };
-    const openFile = async (a) => { if (a.u) { window.open(a.u, '_blank', 'noopener,noreferrer'); return; } try { const r = await fetch(await blobURL(a.b)); await download(await r.blob(), a.n || '附件'); } catch (e) { fail(e); } };
+    const openFile = async (a) => { if (a.u) { visit(app, a.u); return; } try { const r = await fetch(await blobURL(a.b)); await download(await r.blob(), a.n || '附件'); } catch (e) { fail(e); } };
     const see = (id) => { const all = M.files(card()).filter((a) => a.m === 'img'); app.stage.viewer(all.map((a) => ({ src: () => blobURL(a.b) })), all.findIndex((a) => a.id === id), { actions: lock() ? [] : [{ icon: 'trash', label: '拿掉這張', run: (_, i, l) => { l.close(); unfile(all[i]); } }] }); };
 
     // ---- 留言 ----

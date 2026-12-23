@@ -1,6 +1,6 @@
 // 回憶冊的編輯：一頁的內容、封面、目錄（換順序、加頁、刪頁）。每次只送有改的那一頁。
 // 改了內容，伺服器會把之前的同意清掉（state 退回編輯中），所以完成之後要改，先問一次。
-import { h, icon, btn, input, area, field, segmented } from '../social/kit.mjs';
+import { h, icon, btn, input, area, field, segmented, clone } from '../social/kit.mjs';
 import { uuid } from '../social/net.mjs';
 import { pickPhotos } from './album-photos.mjs';
 import { face, leaves, COVERS, CLOTHS, TEXT_MAX } from './yearbook-page.mjs';
@@ -16,7 +16,7 @@ const put = (app, id, patch) => app.store.save(id, patch, { force: true });
 
 // ---------- 一頁 ----------
 export async function editPage(app, id, key) {
-  const row = () => app.store.get(id), p0 = row()?.data['p_' + key]; if (!p0) return; let p = JSON.parse(JSON.stringify(p0));
+  const row = () => app.store.get(id), p0 = row()?.data['p_' + key]; if (!p0) return; let p = clone(p0);
   const sheet = app.stage.sheet({ title: '編輯' + NAME[p.t], body: () => {
     const t = p.t, say = (k, label, o = {}) => field(label, (o.multi ? area : input)({ value: p[k] || '', max: o.max || 60, rows: 6, tall: 300, placeholder: o.place, oninput: (v) => { p[k] = v; } }));
     return [

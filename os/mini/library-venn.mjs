@@ -2,7 +2,7 @@
 import { h, svg, icon, btn, empty, section, avatar } from '../social/kit.mjs';
 import { pair, val } from './library-core.mjs';
 import { mini, cover, namer } from './club-kit.mjs';
-import { openList, openWork } from './library-pages.mjs';
+import { openList, openWork, openReverse } from './library-pages.mjs';
 import { stateName } from '../den/kinds.mjs';
 
 const L = [113, 128], R = [237, 128], r = 112;
@@ -46,7 +46,8 @@ export function openPair(app, a, b) {
         strip('都入坑', p.both, 'both', (w) => (val(w, a).s === val(w, b).s ? '都' + stateName(val(w, a).s, { cat: w.data.cat }).replace(/^已/, '') : '進度不同')),
         p.gap.length ? section('看法差最多', { key: 'gap' }, scale(app, p.gap.slice(0, 5), a, b), h('div.lb-key', h('span.me', nm(a)), h('span', nm(b)))) : null,
         strip('都想看', p.want, 'want'),
-        strip(sx(b) + '看過，' + sx(a) + '想看', p.fromYou, 'fy'), strip(sx(a) + '看過，' + sx(b) + '想看', p.fromMe, 'fm'));
+        strip(sx(b) + '看過，' + sx(a) + '想看', p.fromYou, 'fy'), strip(sx(a) + '看過，' + sx(b) + '想看', p.fromMe, 'fm'),
+        !shot && a === app.me && p.rev.length ? section('反向安利', { key: 'rev', note: null, more: { label: '全部 ' + p.rev.length, onclick: () => openReverse(app, b) } }, h('div.lb-faces', p.rev.slice(0, 12).map((w) => h('button', { key: w.id, onclick: () => openWork(app, w.id) }, cover(w), h('b.so-clip', { 'data-no-hans': '' }, w.title))))) : null);
     });
   });
 }

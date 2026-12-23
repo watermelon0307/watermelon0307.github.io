@@ -16,7 +16,7 @@ export default {
 /** 掛在牆上的一張。別的小程式（漫畫、OC）也用這個樣子 */
 export function paperView(x, o = {}) {
   const w = +x.data.w || 1, k = +x.data.h || 1;
-  return h('span.dr-pic', { key: o.key, class: o.class, style: { aspectRatio: w + '/' + k, background: /^#[0-9a-f]{6}$/.test(x.data.paper) ? x.data.paper : '#fff' } }, okImg(x.data.thumb) ? h('img', { src: x.data.thumb, alt: x.title || '畫' }) : FRAMES[x.data.frame] ? frameArt(x.data.frame, w, k) : null);
+  return h('span.dr-pic', { key: o.key, class: o.class, style: { aspectRatio: w + '/' + k, '--r': w / k, background: /^#[0-9a-f]{6}$/.test(x.data.paper) ? x.data.paper : '#fff' } }, okImg(x.data.thumb) ? h('img', { src: x.data.thumb, alt: x.title || '畫' }) : FRAMES[x.data.frame] ? frameArt(x.data.frame, w, k) : null);
 }
 export const frameArt = (id, w = 150, k = 213) => svg('svg.dr-frame', { viewBox: `0 0 ${w} ${k}`, 'aria-hidden': 'true', 'data-so': '' }, FRAMES[id].at.map(([x, y, a, b]) => svg('rect', { x: x * w, y: y * k, width: a * w, height: b * k, rx: 0, 'vector-effect': 'non-scaling-stroke' })));
 

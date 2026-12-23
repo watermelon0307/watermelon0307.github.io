@@ -8,6 +8,8 @@ import { dayKey, fromKey } from '../social/time.mjs';
 export const KEY = 'warmth.acct.link.plans';
 const DAY = 864e5, L = () => { if (globalThis.WarmthLink) return globalThis.WarmthLink; try { return globalThis.parent?.WarmthLink || null; } catch { return null; } };   // 主畫面在外殼裡，用外殼的那一份
 let busy = null, again = false, timer = 0;
+/** 上一次為什麼拿不到（link-api 的代碼，空的＝拿到了）：還沒有資料時，畫面才知道要說什麼 */
+export const why = { code: '' };
 export function read(uid) { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); return j?.v === 1 && (!uid || j.u === uid) ? j : null; } catch { return null; } }
 /** cal_mine 的活動 → calendar-core 看得懂的樣子 */
 export const event = (e) => ({ id: e.id, room: e.room, title: e.title, state: e.state || '', author: e.author, due: Date.parse(e.due), data: e.data || {}, marks: [] });
@@ -30,10 +32,10 @@ export function pull(force = false) {
   if (!force) { const old = read(u); if (old && Date.now() - old.t < 120000) return Promise.resolve(old); }
   if (busy) { again ||= force; return busy; }
   return (busy = l.rpc('cal_mine', {}).then((d) => {
-    if (l.session()?.id !== u) return null;
+    why.code = ''; if (l.session()?.id !== u) return null;
     const old = read(u), next = { v: 1, u, t: Date.now(), d, rows: rowsOf(d) };
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { try { localStorage.removeItem(KEY); } catch { /* 空間滿了：日程總表就少這一段 */ } }
     if (JSON.stringify(old?.rows) !== JSON.stringify(next.rows) || JSON.stringify({ ...old?.d, now: 0 }) !== JSON.stringify({ ...d, now: 0 })) globalThis.dispatchEvent(new CustomEvent('warmth:plans'));
     return next;
-  }, () => read(u)).finally(() => { busy = null; if (again) { again = false; clearTimeout(timer); timer = setTimeout(() => pull(true), 300); } }));
+  }, (e) => { why.code = e?.code || 'NET'; return read(u); }).finally(() => { busy = null; if (again) { again = false; clearTimeout(timer); timer = setTimeout(() => pull(true), 300); } }));
 }

@@ -6,7 +6,7 @@ import { Shots, shotRow } from './memory-kit.mjs';
 
 export const SKY = { sun: ['sun', '晴'], cloud: ['cloud', '陰'], rain: ['cloud-rain', '雨'], wind: ['wind', '風'], snow: ['snowflake', '雪'] };
 export const MOOD = { calm: '平靜', glad: '開心', hope: '期待', miss: '想念', tired: '累', low: '低落', cross: '煩' };
-const MODES = [['swap', '交換日記', '兩邊寫好才打開'], ['join', '共同日記', '一起寫在同一本']];
+const MODES = [['swap', '交換日記', '兩邊都分享才打開'], ['join', '共同日記', '一起寫在同一本']];
 
 /** 開一本新的；回傳編號 */
 export async function create(app) {
@@ -21,23 +21,25 @@ export async function create(app) {
   return (await v.done) || null;
 }
 
-/** 寫 day 這一天；x＝改這一頁。寫好了回傳編號 */
+/** 寫 day 這一天；x＝改這一頁。寫好了回傳編號。
+    交換日記寫好之後選：分享（兩邊都分享了就一起打開），或先不分享（state='keep'，只有自己看得到，之後再決定） */
 export async function compose(app, b, day, x) {
-  const s = app.store, swap = b.data.mode === 'swap', box = cache('diary.draft.' + b.id + '.' + (swap ? day : 'new')), f = { body: '', sky: '', mood: '', ...(x ? { body: x.body, sky: x.data.sky || '', mood: x.data.mood || '' } : box.get()) };
+  const s = app.store, swap = b.data.mode === 'swap', pick = swap && (!x || x.state === 'keep'), box = cache('diary.draft.' + b.id + '.' + (swap ? day : 'new')), f = { body: '', sky: '', mood: '', ...(x ? { body: x.body, sky: x.data.sky || '', mood: x.data.mood || '' } : box.get()) };
   const shots = new Shots(x?.data.pics, 1), d = time.fromKey(day); let sent = false;
   const v = app.push((v) => {
     v.el.classList.add('di-write'); v.title(x ? '修改' : b.title);
     const keep = () => { if (!x) box.set(f.body || f.sky || f.mood ? f : null); foot(); };
     v.on(() => { if (!x && !sent && f.body.trim()) app.toast('草稿已保留'); });
-    const done = app.run(async () => {
+    const done = (keep) => app.run(async () => {
       const body = f.body.trim(); if (!body && !shots.list.length) return;
       try {
         const pics = await shots.up(app.room.id), data = { sky: f.sky || null, mood: f.mood || null, pics: pics.length ? pics : null };
-        let id = x?.id; if (x) await s.save(id, { body, data }); else { const p = s.add('entry', { parent: b.id, slot: day + (swap ? '' : '~' + Math.random().toString(36).slice(2, 8)), body, data }); id = p.id; await p; box.set(null); if (swap) await s.sync().catch(() => {}); }   // 對方那一頁這時候才拿得到
+        let id = x?.id; if (x) await s.save(id, pick && !keep ? { body, data: { ...data, v0: x.ver + 1 }, state: '' } : { body, data }); else { const p = s.add('entry', { parent: b.id, slot: day + (swap ? '' : '~' + Math.random().toString(36).slice(2, 8)), body, data, ...(keep && { state: 'keep' }) }); id = p.id; await p; box.set(null); }
+        if (pick && !keep) await s.sync().catch(() => {});   // 對方那一頁這時候才拿得到
         sent = true; v.close(id);
       } catch (e) { if (e.code === 'LINK_ALREADY') { sent = true; box.set(null); v.close(); } oops(app, () => v.redraw())(e); }
     });
-    const foot = () => v.foot(btn(x ? '儲存' : swap ? '寫好了' : '寫進日記', done, { kind: 'main', disabled: !f.body.trim() && !shots.list.length }));
+    const go = done(false), stay = done(true), foot = () => { const no = !f.body.trim() && !shots.list.length; v.foot(pick && btn('先不分享', stay, { key: 'keep', disabled: no }), btn(pick ? '分享' : x ? '儲存' : '寫進日記', go, { key: 'go', kind: 'main', disabled: no })); };
     // 紙面跟著字長高；橫線的間隔跟行高一樣，字會坐在線上
     const grow = (el) => { el.style.height = 'auto'; el.style.height = Math.max(el.scrollHeight, 34 * 9) + 'px'; };
     v.draw(() => { foot(); return [

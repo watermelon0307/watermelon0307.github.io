@@ -1,6 +1,6 @@
 /* 共享筆記。類別以 nt- 開頭；內文的樣子在 os/social/markdown.css。 */
 .nt-pad { padding: 0 var(--pad) 14px; }
-.nt-more { display: flex; justify-content: center; margin: 20px var(--pad) 0; }
+.nt-next { display: flex; justify-content: center; margin: 20px var(--pad) 0; }
 .so-view:has(> .nt-fab) > .so-body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); }
 .nt-fab { position: absolute; z-index: 3; right: var(--pad); bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 17px; border-radius: 26px; font: 600 15.5px/1 var(--sans); color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none), var(--float); }
 html.wos-wide .nt-fab { right: max(28px, calc((100% - 664px) / 2)); }
@@ -61,7 +61,7 @@ html.wos-wide .nt-fab { right: max(28px, calc((100% - 664px) / 2)); }
 /* ── 編輯 ── */
 .nt-view .so-body { padding: 8px 0 40vh; }
 .so textarea.nt-title { display: block; width: calc(100% - var(--pad) * 2); margin: 0 var(--pad) 18px; padding: 0; border: 0; background: none; outline: none !important; resize: none; overflow: hidden; font: 700 27px/1.4 var(--serif); letter-spacing: .02em; color: var(--ink); }
-.nt-title::placeholder, .nt-in::placeholder, .nt-grid textarea::placeholder, .nt-cap::placeholder { color: var(--ink3); }
+.nt-title::placeholder, .nt-in::placeholder, .nt-grid textarea::placeholder, .nt-pcap::placeholder { color: var(--ink3); }
 .nt-u { position: relative; margin-top: 14px; padding: 2px var(--pad); --md-bleed: 0px; cursor: text; } .nt-u:first-child { margin-top: 0; } .nt-u.near { margin-top: 0; }
 .nt-u.is-h { margin-top: 26px; } .nt-u.is-h:first-child { margin-top: 0; } .nt-u.is-h + .nt-u:not(.is-h) { margin-top: 6px; }
 .so textarea.nt-in { display: block; width: 100%; min-height: 1.8em; margin: 0; padding: 0; border: 0; background: none; outline: none !important; resize: none; overflow: hidden; font: 400 16px/1.8 var(--sans); color: var(--ink); caret-color: var(--acc); overflow-wrap: anywhere; }
@@ -79,7 +79,7 @@ html.wos-wide .nt-fab { right: max(28px, calc((100% - 664px) / 2)); }
 .nt-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .nt-rest { display: block; width: 100%; min-height: 160px; cursor: text; } .nt-rest:focus-visible { outline: none !important; }
 /* 別人正在寫的那一段 */
-.nt-u.held { background: var(--acc-soft); } .nt-mate { position: absolute; right: 12px; top: -11px; max-width: 60%; padding: 0 8px; border-radius: 8px; font: 600 11.5px/20px var(--sans); color: var(--btn-ink); background: var(--btn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.nt-u.held { background: var(--acc-soft); } .nt-peer { position: absolute; right: 12px; top: -11px; max-width: 60%; padding: 0 8px; border-radius: 8px; font: 600 11.5px/20px var(--sans); color: var(--btn-ink); background: var(--btn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 /* 表格 */
 .nt-tblx { margin: 0 calc(var(--pad) * -1); padding: 1px var(--pad); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .nt-grid { display: grid; grid-template-columns: repeat(var(--n), minmax(112px, 1fr)); gap: 1px; background: var(--line2); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line2); }
@@ -87,12 +87,12 @@ html.wos-wide .nt-fab { right: max(28px, calc((100% - 664px) / 2)); }
 /* 圖片 */
 .nt-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .nt-pics.one { grid-template-columns: 1fr; } .nt-pics figure { position: relative; } .nt-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--surface2); } .nt-pics.one img { aspect-ratio: auto; min-height: 80px; max-height: 60vh; object-fit: contain; border-radius: 16px; }
 .nt-pics .so-ib { position: absolute; right: 0; top: 0; color: #fff; } .nt-pics .so-ib > .so-i { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: rgba(20, 28, 38, .62); }
-.nt-cap { display: block; width: 100%; height: 44px; padding: 0; border: 0; background: none; outline: none !important; font: 400 16px/1.5 var(--sans); text-align: center; color: var(--ink2); }
+.nt-pcap { display: block; width: 100%; height: 44px; padding: 0; border: 0; background: none; outline: none !important; font: 400 16px/1.5 var(--sans); text-align: center; color: var(--ink2); }
 /* 兩個人改到同一段 */
 .nt-clash { padding: 14px 16px 16px; border-radius: 18px; background: var(--solid); box-shadow: inset 0 0 0 1.5px var(--acc), var(--shadow); cursor: default; } .nt-clash > b { font-size: 15px; }
 .nt-side { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .nt-side > small { font-size: 12.5px; color: var(--ink2); } .nt-side > .md { font-size: 15.5px; } .nt-clash .nt-acts > * { flex: 1; padding: 0 6px; min-height: 44px; }
 /* 工具列：貼在鍵盤上面 */
-.nt-foot.so-foot { padding: 0; border-top: 1px solid var(--line); background: var(--solid); } .nt-foot.so-foot::before { display: none; }
+.nt-tail.so-foot { padding: 0; border-top: 1px solid var(--line); background: var(--solid); } .nt-tail.so-foot::before { display: none; }
 .nt-bar { min-width: 0; display: flex; align-items: center; height: 52px; margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
 .nt-bar-s { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); } .nt-bar-s::-webkit-scrollbar { display: none; }
 .nt-bar-e { flex: none; padding: 0 10px 0 6px; box-shadow: -1px 0 0 var(--line); }

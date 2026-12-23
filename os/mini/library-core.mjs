@@ -19,19 +19,26 @@ export function shelf(works, people) {
     both: n > 1 ? pick((r) => r.into.length === n) : [], most: n > 2 ? pick((r) => r.into.length > 1, 'into') : [],
     want: n > 1 ? pick((r) => r.want.length === n) : [], wants: n > 2 ? pick((r) => r.want.length > 1, 'want') : [],
     solo: n > 1 ? pick((r) => r.into.length === 1) : [],
-    cold: n > 5 ? pick((r) => r.into.length > 0 && r.into.length / n < .2) : []   // 冷門：不到兩成的人看過
+    cold: n > 2 ? pick((r) => r.into.length > 0 && (n > 5 ? r.into.length / n < .2 : r.into.length === 1)) : []   // 冷門：不到兩成的人看過；五個人以內就是只有一個人看過
   };
 }
 
-/** 兩個人的對照：各自才有的、都入坑的、都想看的、一個看完一個想看的、評分差最多的 */
+/** 反向安利挑得出手的狀態，沒打分數時照這個排；棄坑、退坑的不拿去推薦 */
+const LIKE = { again: 80, in: 70, done: 60, doing: 50, hold: 30, fade: 30 };
+/** 能一起看的（動畫、電影、影集、舞台劇）；沒寫分類的也算 */
+export const SHOWS = (w) => !w.data.cat || ['anime', 'film', 'live', 'stage'].includes(w.data.cat);
+/** 我拿得出手、這些人裡有人完全沒碰過的，有幾部 */
+export const gems = (works, a, others) => works.filter((w) => LIKE[val(w, a)?.s] && others.some((p) => !val(w, p))).length;
+/** 兩個人的對照：各自才有的、都入坑的、都想看的、一個看完一個想看的、b 沒碰過的（rev）、評分差最多的 */
 export function pair(works, a, b) {
-  const o = { left: [], both: [], right: [], want: [], fromMe: [], fromYou: [], gap: [], close: [], a: 0, b: 0 };
+  const o = { left: [], both: [], right: [], want: [], fromMe: [], fromYou: [], rev: [], gap: [], close: [], a: 0, b: 0 };
   for (const w of [...works].sort(byRecent)) {
     const x = val(w, a), y = val(w, b), i = into(x?.s), j = into(y?.s); if (x) o.a++; if (y) o.b++;
     if (i && j) { o.both.push(w); if (x.r != null && y.r != null) (Math.abs(x.r - y.r) >= 30 ? o.gap : o.close).push({ w, x: x.r, y: y.r, d: Math.abs(x.r - y.r) }); }
-    else if (i) { o.left.push(w); if (y?.s === 'want') o.fromMe.push(w); } else if (j) { o.right.push(w); if (x?.s === 'want') o.fromYou.push(w); }
+    else if (i) { o.left.push(w); if (y?.s === 'want') o.fromMe.push(w); else if (!y && LIKE[x.s]) o.rev.push(w); } else if (j) { o.right.push(w); if (x?.s === 'want') o.fromYou.push(w); }
     if (x?.s === 'want' && y?.s === 'want') o.want.push(w);
   }
+  const like = (w) => val(w, a).r ?? LIKE[val(w, a).s]; o.rev.sort((p, q) => like(q) - like(p));
   o.gap.sort((p, q) => q.d - p.d); o.close.sort((p, q) => q.x + q.y - p.x - p.y); return o;
 }
 

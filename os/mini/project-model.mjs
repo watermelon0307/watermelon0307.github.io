@@ -2,7 +2,7 @@
 //
 // 存法（一個鍵一個東西，兩個人同時加不會互蓋；同一個鍵才算衝突）
 //   project.data  type 'novel|pic|game|plain' · unit 計量單位（'字'；空的＝不計量）· goal 目標 · from 開始那天
-//                 l_<id> 欄 { n 名稱, t 色, o 順序, end 完成的那一欄 } · g_<id> 標籤 { n, t, o }
+//                 l_<id> 欄 { n 名稱, t 色, o 順序, end 完成的那一欄 } · g_<id> 標籤 { n, t, o } · m_<人的編號> 成員 { r 分工, o }
 //   project.due   預定完成
 //   card          state＝在哪一欄 · duty 負責人 · due 期限 · data.from 開始那天（YYYY-MM-DD）· have／want 目前與目標字數
 //                 k_<id> 檢查項 { t, d 做好了, o } · a_<id> 附件 { b 檔案, m 種類, n 名稱 } 或 { u 網址, n } · tags [id]
@@ -42,6 +42,12 @@ export function turn(p, cards, me) {
   const l = lanes(p), at = (c) => l.indexOf(laneOf(c, l));
   return cards.filter((c) => c.duty === me && !done(c, l)).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || at(b) - at(a) || a.pos - b.pos);
 }
+/** 成員：加進來的人，還有手上有卡片的人 → [{ id, role 分工, in 是不是加進來的, now 還沒完成幾張, end 完成幾張 }] */
+export function crew(p, cards) {
+  const l = lanes(p), m = new Map(under(p?.data, 'm_').map((x) => [x.id, { id: x.id, role: String(x.r || ''), o: x.o, in: true, now: 0, end: 0 }]));
+  for (const c of cards) if (c.duty) { const x = m.get(c.duty) || { id: c.duty, role: '', in: false, now: 0, end: 0 }; m.set(c.duty, x); x[done(c, l) ? 'end' : 'now']++; }
+  return [...m.values()];
+}
 export const byLane = (p, cards) => { const l = lanes(p), m = new Map(l.map((x) => [x.id, []])); for (const c of cards) m.get(laneOf(c, l).id).push(c); return l.map((x) => ({ ...x, items: m.get(x.id) })); };
 
 export const count = (n) => { const x = Math.round((+n || 0) * 10) / 10; return x.toLocaleString('en-US'); };
@@ -62,6 +68,15 @@ export function ribbon(p, stones, now, gap = 0.16) {
   for (let i = dots.length - 2; i >= 0; i--) dots[i].x = Math.min(dots[i].x, dots[i + 1].x - gap);
   if (dots[0].x < 0) { const k = 1 / (1 - dots[0].x); for (const d of dots) d.x = 1 - (1 - d.x) * k; }
   return { from, to, now: at(now), dots, next };
+}
+/** 點下面的名字放哪：盡量在自己那個點的正下方，會撞到就往旁邊讓，還是放不下才用「…」。
+ *  tips＝[{ x, name, note }]（照 x 由小到大）；回傳加上 left、w（都是 0–1）、side（貼在哪一邊）。寬度照最窄的手機估 */
+export function tips(list, wide = 320) {
+  const n = list.length, G = .025, most = (1 - G * (n - 1)) / n, em = (t) => [...String(t || '')].reduce((k, c) => k + (c.charCodeAt(0) < 0x2e80 ? .6 : 1), 0);
+  const w = list.map((d) => Math.min(most, Math.max(em(d.name) * 14.5, em(d.note) * 12.5) / wide + .02)), at = list.map((d, i) => Math.max(0, Math.min(1 - w[i], d.x - w[i] / 2)));
+  for (let i = 1; i < n; i++) at[i] = Math.max(at[i], at[i - 1] + w[i - 1] + G);
+  for (let i = n - 1, end = 1; i >= 0; i--) { at[i] = Math.max(0, Math.min(at[i], end - w[i])); end = at[i] - G; }
+  return list.map((d, i) => { const l = at[i] < .004, r = at[i] + w[i] > .996; return { ...d, left: at[i], w: w[i], side: l && (!r || d.x < .5) ? 'start' : r ? 'end' : '' }; });
 }
 
 // ---------- 時間軸 ----------

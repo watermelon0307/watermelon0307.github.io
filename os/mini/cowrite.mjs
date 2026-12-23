@@ -20,7 +20,7 @@ export const openWork = (app, w) => OPEN[w.data.t]?.(app, w.id);
 const works = (app) => app.store.list('work', { where: (w) => OPEN[w.data.t] && !app.store.get(w.data.studio) }).map((w) => [w, moved(app, w)]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
 export default {
   async open(app, item) {
-    await Promise.all([css(import.meta.url, './cowrite.css'), css(import.meta.url, './draw.css')]); home(app);
+    await Promise.all([css(import.meta.url, './cowrite.css'), css(import.meta.url, './draw.css')]); home(app); if (item === 'studio') { const all = app.store.list('studio'); if (all.length === 1) openStudio(app, all[0].id); else if (!all.length && !locked(app)) make(app, 'studio'); return; }
     const x = item && app.store.get(item), w = x?.kind === 'part' ? app.store.get(x.parent) : x; if (w?.kind === 'studio') openStudio(app, w.id); else if (w?.kind === 'work') openWork(app, w);
   },
   brief(app) { const w = works(app)[0]; return w ? w.title || TYPES[w.data.t][0] : null; }

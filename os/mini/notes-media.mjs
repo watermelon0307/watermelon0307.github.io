@@ -33,9 +33,9 @@ export function openMedia(app, book, opened) {
       if (link) media = { kind: 'link', url: link.url }; else if (f.file.size > ONE) media = { kind: 'local', name: f.file.name.slice(0, 160), mime: f.file.type.split(';')[0] };
       else { const bar = progress(0, 1, { label: '上傳進度' }), up = sendFile(app.room.id, f.file, (p) => { bar.firstChild.style.width = p * 100 + '%'; }), l = app.stage.sheet({ title: '上傳中', body: h('div.nt-busy', h('p', name(f.file.name)), bar), foot: () => [btn('取消', () => up.stop())], onClose: (x) => { if (!x) up.stop(); } }); try { const r = await up.done; media = { kind: 'file', f: r.id, name: f.file.name.slice(0, 160), mime: r.mime, size: r.size }; } catch (e) { if (e.code === 'CANCEL') return; throw e; } finally { l.close(true); } }
       if (f.file && media.kind === 'local') mine.set(media.name, f.file);
-      const p = s.add('page', { title: f.title.trim() || '影音筆記', body, parent: f.parent || null, pos: s.after(book.in(f.parent)), data: { media } }); await p; v.done = true; v.close(); opened(p.id); if (cut != null) app.toast('太長了，' + (cut >= 0 ? clock(cut) + ' 以後' : '後面') + '沒有放進來');
+      const p = s.add('page', { title: f.title.trim() || '影音筆記', body, parent: f.parent || null, pos: s.after(book.in(f.parent)), data: { media } }); await p; v.close(); opened(p.id); if (cut != null) app.toast('太長了，' + (cut >= 0 ? clock(cut) + ' 以後' : '後面') + '沒有放進來');
     });
-    v.guard = async () => v.done || !(f.cues.length || f.file) || app.stage.confirm({ title: '不做了？', text: '選好的影片和字幕不會留著。', ok: '離開', cancel: '繼續' }); v.on(() => stop?.abort());
+    v.guard(async () => !(f.cues.length || f.file) || app.stage.confirm({ title: '不做了？', text: '選好的影片和字幕不會留著。', ok: '離開', cancel: '繼續' })); v.on(() => stop?.abort());
     v.foot([btn('做成筆記', make, { kind: 'main' })]);
     v.draw(() => {
       const link = at(), shelf = app.store.get(f.parent), last = f.cues.at(-1), timed = f.cues.some((c) => c.s != null);

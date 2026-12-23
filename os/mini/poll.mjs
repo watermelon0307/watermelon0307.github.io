@@ -3,11 +3,21 @@
 import { h, icon, btn, row, list, section, empty, avatars, time } from '../social/kit.mjs';
 import { rpc } from '../social/net.mjs';
 import { locked, lockBar, oops } from './parts.mjs';
-import { closed, options, mine, people, counts, about, until } from './poll-core.mjs';
+import { closed, options, mine, people, counts, voters, about, until } from './poll-core.mjs';
 import { bars, settle, atEnd, canEdit } from './poll-parts.mjs';
 import { form, fresh, edit, again } from './poll-edit.mjs';
 import { clock, dateLine } from './calendar-core.mjs';
-import { changed } from './calendar-parts.mjs';
+import { changed, person } from './calendar-parts.mjs';
+
+/** 記名的投票：誰投了什麼、誰還沒投。排序的一個人一列，照他排的順序 */
+function roster(app, id) {
+  const get = () => app.store.get(id), group = (label, ids) => ids.length > 0 && h('div.mcal-roll', { key: label }, h('small', label + ' ' + ids.length), h('div', ids.slice(0, 200).map((p) => person(app, p))));
+  const l = app.stage.sheet({ title: '投票名單', onClose: () => off(), body: () => {
+    const x = get(); if (!x) return empty({ small: true, title: '這個投票已經刪除' });
+    const all = options(x), votes = (x.marks || []).filter((m) => m.k === 'vote'), word = (i) => all.find((o) => o.i === i)?.t, rest = closed(x) ? [] : app.room.people.map((p) => p.id).filter((p) => !votes.some((m) => m.p === p));
+    return h('div.mpoll-roster', x.data.rank ? votes.map((m) => h('div.mcal-roll', { key: m.p }, person(app, m.p), h('p', { 'data-no-hans': '' }, (m.v?.o || []).map(word).filter(Boolean).map((t, i) => i + 1 + ' ' + t).join('・')))) : all.map((o) => group(o.t, voters(x, o.i))), group('還沒投', rest));
+  } }), off = app.store.on(() => l.redraw());
+}
 
 function openPoll(app, id) {
   const s = app.store; let draft = null, stop = () => {};
@@ -32,12 +42,21 @@ function openPoll(app, id) {
         tie && h('p.mcal-state', { key: 'tie', style: { margin: '0 var(--pad) 14px' } }, icon('hourglass'), h('span', can ? (win.length ? '同票了，點一部決定' : '沒有人投，點一部決定') : '等發起的人決定')),
         h('div.mpoll-body', { key: 'body' }, bars(app, x, { faces: true, draft: rank ? order : null, pick: rank ? (i) => { draft = order.includes(i) ? order.filter((k) => k !== i) : [...order, i]; v.redraw(); } : tie && can ? (i) => (win.length && !win.includes(i) ? app.toast('從同票的裡面挑') : end(i)) : null }),
           !over && !locked(app) && (x.data.add || can) && options(x).length < 30 && h('button.mpoll-add', { onclick: more }, icon('plus'), club ? '加一部' : '加選項'),
-          h('p.mpoll-who', h('span', { style: { flex: 1 } }, n + ' 人投了' + (rest.length && !over && rest.length <= 60 ? '，' + rest.length + ' 人還沒' : '')), !over && rest.length > 0 && rest.length < 60 && avatars(rest, 24, 4))),
+          h(x.hush?.vote ? 'p.mpoll-who' : 'button.mpoll-who', { onclick: x.hush?.vote ? null : () => roster(app, id) }, h('span', { style: { flex: 1 } }, n + ' 人投了' + (rest.length && !over && rest.length <= 60 ? '，' + rest.length + ' 人還沒' : '')), !over && rest.length > 0 && rest.length < 60 && avatars(rest, 24, 4), !x.hush?.vote && icon('chevron-right', { style: { '--i': '16px' } }))),
         x.data.event && section('接下來', { key: 'next' }, list(row({ icon: 'calendar-check', title: '共同日程', value: time.day(Date.parse(club.at)) + ' ' + clock(Date.parse(club.at)), onclick: () => app.open('calendar', x.data.event) }), x.data.film && row({ icon: 'film', title: '觀影清單', onclick: () => app.open('watch', x.data.film) }))),
-        h('p.so-note', { key: 'by', style: { margin: '14px 24px 0' } }, (x.author === app.me ? '我發起' : app.room.nameOf(x.author) + ' 發起') + '，' + time.ago(x.made))
+        h('p.so-note', { key: 'by', style: { margin: '14px calc(var(--pad) + 4px) 0' } }, (x.author === app.me ? '我發起' : app.room.nameOf(x.author) + ' 發起') + '，' + time.ago(x.made))
       ];
     });
   });
+}
+
+/** 每週觀影會：還在投、選好了還沒看的那一場就直接打開；沒有就開新的，上次沒選上的留著。want＝大家都想看的 */
+function club(app, want) {
+  const last = app.store.list('poll', { where: (x) => x.data.club, sort: (a, b) => b.made - a.made })[0];
+  if (last && (!closed(last) || Date.parse(last.data.club.at) > Date.now())) { openPoll(app, last.id); return; } if (locked(app)) return;
+  const d = last ? again(last) : fresh(true), has = new Set(d.opts.map((o) => o.t.toLowerCase())), more = want.filter((t) => !has.has(t.toLowerCase())).map((t) => ({ t: t.slice(0, 60) }));
+  if (more.length) d.opts = [...d.opts.filter((o) => o.t), ...more].slice(0, 12); while (d.opts.length < 2) d.opts.push({ t: '' });
+  form(app, d).then((x) => x && openPoll(app, x.id));
 }
 
 export default {
@@ -45,7 +64,7 @@ export default {
   open(app, item) {
     const s = app.store; let shown = 40;
     app.page((v) => {
-      v.title('投票', { sub: app.room.title }); v.right(app.more([], { share: null }));
+      v.title('投票', { sub: app.room.title }); v.right(app.more([], { share: null, home: true }));
       const start = async () => { const x = await form(app, fresh()); if (x && v.alive) openPoll(app, x.id); };
       const one = (x) => { const n = counts(x), all = options(x), top = Math.max(1, ...all.map((o) => n[o.i])), over = closed(x), voted = mine(x, app.me).length, win = (x.data.win || []).map((i) => x.data.options[i]?.t); settle(app, x);
         return h('button.mpoll-row', { key: x.id, onclick: () => openPoll(app, x.id) }, h('span.mpoll-bars', { class: over && 'off', 'aria-hidden': 'true' }, [...all].sort((a, b) => n[b.i] - n[a.i]).slice(0, 3).map((o) => h('i', { style: { '--v': Math.round(n[o.i] / top * 100) + '%' } }))),
@@ -58,6 +77,7 @@ export default {
           off.length > shown ? h('div', { key: 'more', style: { padding: '16px 0', textAlign: 'center' } }, btn('再看 40 個', () => { shown += 40; v.redraw(); }, { small: true })) : null];
       });
     });
+    if (item === 'club' || item?.club) return club(app, item.club || []);
     const x = item && s.get(item); if (x) openPoll(app, x.id); else if (item) app.toast('這個投票已經刪除');
   }
 };

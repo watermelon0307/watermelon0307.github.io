@@ -98,7 +98,7 @@ export function bin(app) {
     v.draw(() => {
       if (!data) return error ? broken(error, load) : waiting();
       const now = Date.parse(data.now);
-      return [h('div.al-room', { key: 'room' }, h('p', h('span', '共享空間'), h('b.so-num', mb(data.bytes) + '／' + mb(data.most))), progress(data.bytes, data.most, { label: '共享空間' })),
+      return [h('div.al-used', { key: 'room' }, h('p', h('span', '共享空間'), h('b.so-num', mb(data.bytes) + '／' + mb(data.most))), progress(data.bytes, data.most, { label: '共享空間' })),
         data.items.length ? h('div.al-grid.wide', { key: 'grid', style: { '--n': 4 } }, data.items.map((x) => { const img = h('img'); eye.put(img, x.data.blob); return h('button.al-c', { key: x.id, keep: true, class: [on.has(x.id) && 'on'], 'aria-pressed': on.has(x.id), 'aria-label': (x.body || '照片') + '，還有 ' + left(x, now) + ' 天', data: { left: left(x, now) + ' 天' }, onclick: () => { if (on.has(x.id)) on.delete(x.id); else on.add(x.id); feet(); v.redraw(); } }, img, h('span.so-check', icon('check'))); })) : empty({ key: 'none', title: '沒有刪除的照片', small: true })];
     });
     load();
