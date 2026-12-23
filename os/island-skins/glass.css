@@ -7,7 +7,7 @@
   --g-hi: #fff; --g-lo: #FFFFFFF2; --g-wall: #FFFC; --g-drop: #243C6099; --g-gloss: #FFFFFFE6; --g-star: #7E9CC8; --g-on: #F5F8FB;
   --g-ring: linear-gradient(115deg, #fff, #A9C6F2 26%, #EBC9E6 50%, #BFE6DF 72%, #fff);
 }
-html.wk-night .isk[data-skin="glass"], .isk[data-skin="glass"][data-hw][data-state="compact"] {
+.isk[data-skin="glass"][data-night], .isk[data-skin="glass"][data-hw][data-state="compact"] {
   --isk-surface: radial-gradient(circle at 23% 30%, #fff 0 .5px, transparent 1.1px), radial-gradient(circle at 41% 70%, #E7D7B4 0 .7px, transparent 1.3px), radial-gradient(circle at 57% 26%, #C9DAF8 0 .7px, transparent 1.3px), radial-gradient(circle at 73% 80%, #fff 0 .5px, transparent 1.1px), radial-gradient(60% 90% at 14% -20%, #AEC8F54C, transparent 70%), linear-gradient(180deg, #24334F, #111A2C 60%, #1A2740);
   --isk-ink: #EEF3FB; --isk-ink-2: #D5DFF0; --isk-dim: #A9B8D0; --isk-line: #AEC8F53D; --isk-accent: #AEC8F5; --isk-timer: #C9DAF8; --isk-timer-soft: #C9DAF8; --isk-timer-track: #AEC8F533; --isk-green: #86D9B0; --isk-red: #FFB0A8; --isk-red-soft: #FFFFFF1A;
   --isk-btn: #FFFFFF21; --isk-bar: #AEC8F538; --isk-bar-fg: #C9DAF8; --isk-focus: #AEC8F5;

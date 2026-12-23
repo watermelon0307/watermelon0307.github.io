@@ -6,7 +6,7 @@
   --isk-shadow: inset 0 0 0 1px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), inset 0 -13px 0 -4px var(--t-w1), 0 0 0 2px var(--t-r1), 0 8px 16px -9px var(--t-drop);
   --t-w1: #78BAD46B; --t-r1: #FFFFFFBF; --t-r2: #FFFFFF61; --t-drop: #1C4864B2; --t-on: #fff; --t-tail: #EDF5F9;
 }
-html.wk-night .isk[data-skin="tide"], .isk[data-skin="tide"][data-hw][data-state="compact"] {
+.isk[data-skin="tide"][data-night], .isk[data-skin="tide"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #2E3B4E, #1D3246); --isk-ink: #EDF2F8; --isk-ink-2: #D6DFEA; --isk-dim: #B4C2D2; --isk-line: #9AD3F047; --isk-accent: #9AD3F0; --isk-timer: #ACDAF2; --isk-timer-soft: #9AD3F0; --isk-timer-track: #9AD3F038; --isk-green: #8ADCBF; --isk-red: #FFB1B8; --isk-red-soft: #FFA9BF29;
   --isk-btn: #A9C2DE2E; --isk-bar: #A9C2DE38; --isk-focus: #86C5E6; --t-w1: #549CC457; --t-r1: #86C5E64C; --t-r2: #86C5E624; --t-drop: #000; --t-on: #0B2130; --t-tail: #1D3246;
 }

@@ -56,17 +56,19 @@ for (const { id, tone } of list) {
   assert.ok(raw.startsWith('/*'), id + ' 開頭要有一段說明');
   const flat = css.replace(/url\("[^"]*"\)/g, 'url()');
   assert.equal(flat.split('{').length, flat.split('}').length, id + ' 的大括號要成對');
-  for (const m of flat.matchAll(/([^{}]+)\{/g)) {
+  for (const m of flat.matchAll(/([^{}]+)\{([^{}]*)/g)) {
     const sel = m[1].trim();
+    // 按鈕的 ::after 是加大的點擊範圍：在按鈕本體上剪形狀會把它一起剪小（要異形請畫在 ::before 或背景）
+    if (/\.isl-(pill|btn)/.test(sel) && !/::before\s*$/.test(sel)) assert.ok(!/clip-path|overflow|contain\s*:|(^|[;\s])(width|height|min-height|padding|margin|position|top|left)\s*:/.test(m[2]), `${id}：按鈕不能剪形狀或改大小、位置 → ${sel}`);
     if (sel.startsWith('@')) { assert.match(sel, /^@(supports|media)\b/, id + '：' + sel); continue; }
-    for (const one of sel.split(/,(?![^()]*\))/)) assert.match(one.trim(), new RegExp(`^(html\\.wk-night )?\\.isk\\[data-skin="${id}"\\]`), `${id}：選擇器只能管自己這一款 → ${one.trim()}`);
+    for (const one of sel.split(/,(?![^()]*\))/)) assert.match(one.trim(), new RegExp(`^\\.isk\\[data-skin="${id}"\\]`), `${id}：選擇器只能管自己這一款 → ${one.trim()}`);
   }
   assert.ok(!/--isk-(mic|cam)\s*:/.test(css), id + ' 不能改麥克風橘燈、相機綠燈的顏色');
   assert.ok(!/\.isl-pdot|\.isl-use\b|\.isl-dotc/.test(css), id + ' 不能動麥克風與相機的提示燈');
   assert.ok(!/@import|@keyframes|animation|backdrop-filter/.test(css), id + ' 不加一直跑的動畫與毛玻璃');
   for (const m of css.matchAll(/url\(\s*["']?([^"')]{0,30})/g)) assert.ok(/^(data:image\/svg|#)/.test(m[1]), id + ' 只能用內嵌的小 SVG');
   if (!draft && tone === 'duo') {
-    assert.ok(css.includes(`html.wk-night .isk[data-skin="${id}"]`), id + ' 要有夜裡的樣子');
+    assert.ok(css.includes(`.isk[data-skin="${id}"][data-night]`), id + ' 要有夜裡的樣子');
     assert.ok(css.includes(`.isk[data-skin="${id}"][data-hw][data-state="compact"]`), id + ' 要有真動態島用的深色精簡版');
   }
 }

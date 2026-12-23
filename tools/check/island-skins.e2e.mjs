@@ -8,7 +8,7 @@ import { clear, contrast, covered, hole, openShell, poor, settle, states, wear }
 const OUT = process.env.ISL_SHOTS || '';
 if (OUT) mkdirSync(OUT, { recursive: true });
 const done = (text) => console.log('✓ ' + text);
-const DONE = ['warmth', 'riso', 'soda', 'abyss'];
+const DONE = process.env.ISL_ONLY ? process.env.ISL_ONLY.split(',') : ['warmth', 'riso', 'soda', 'abyss'];   // 對比與點擊範圍要逐款量；其他款用 ISL_ONLY=id,id 指定
 let down = false; const hits = [];
 const serve = async (q, r, path) => {
   const m = /^os\/island-skins\/(\w+)\.css$/.exec(path);

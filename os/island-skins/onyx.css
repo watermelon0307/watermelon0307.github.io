@@ -8,18 +8,19 @@
   --o-gl: #FFFFFFA6; --o-drop: #281830A6; --o-on: #151216; --w: 4px;
   --o-wrap: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 30'><path d='M18 11C13 8 8 4 3.4 0 4.6 3 3.6 5 1 6.4 3 8 3 9.6.6 11 3 12.6 3 14 0 15.4 3 16.8 3 18.4.6 19.8 3 21 3 23 1 24.2 3.6 25.2 4.6 27 3.4 30 8 26 13 22 18 19z' fill='%23FFC2D6'/><path d='M18 13 5 5M18 14 3 11M18 16 3 19.500M18 17 5 25' stroke='%23F08FB2' stroke-width='1.2' stroke-linecap='round'/></svg>");
 }
-html.wk-night .isk[data-skin="onyx"]:not([data-hw][data-state="compact"]) {
+.isk[data-skin="onyx"][data-night]:not([data-hw][data-state="compact"]) {
   --isk-surface: linear-gradient(180deg, #FBF6F2, #E6DCD6); --isk-surface-big: var(--isk-surface); --isk-ink: #151216; --isk-ink-2: #2B252C; --isk-dim: #575059; --isk-line: #15121626; --isk-accent: #8F2F55; --isk-timer: #8F2F55; --isk-timer-soft: #8F2F55; --isk-timer-track: #8F2F5533; --isk-green: #1C6240; --isk-red: #A12A28; --isk-red-soft: #15121614;
   --isk-btn: #15121617; --isk-bar: #15121626; --isk-bar-fg: linear-gradient(90deg, #D3A0B1, #8F2F55); --o-gl: #fff; --o-drop: #000; --o-on: #fff;
   --o-wrap: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 30'><path d='M18 11C13 8 8 4 3.4 0 4.6 3 3.6 5 1 6.4 3 8 3 9.6.6 11 3 12.6 3 14 0 15.4 3 16.8 3 18.4.6 19.8 3 21 3 23 1 24.2 3.6 25.2 4.6 27 3.4 30 8 26 13 22 18 19z' fill='%23D3A0B1'/><path d='M18 13 5 5M18 14 3 11M18 16 3 19.500M18 17 5 25' stroke='%238F5C6E' stroke-width='1.2' stroke-linecap='round'/></svg>");
 }
-.isk[data-skin="onyx"][data-hw][data-state="compact"] { --o-gl: #FFFFFF73; }
+.isk[data-skin="onyx"][data-hw][data-state="compact"] { --o-gl: #FFFFFF73; --w: 2px; }
+.isk[data-skin="onyx"]:not([data-state="compact"]) { --o-size: 30px 50px; }
 /* 糖體左右各縮一點，讓出來的地方是扭緊的糖紙 */
 .isk[data-skin="onyx"] .isl { clip-path: inset(0 var(--w) round var(--isl-r)); }
 .isk[data-skin="onyx"] .isl::before { content: ""; position: absolute; left: 20px; right: 20px; top: 3px; height: 2.5px; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--o-gl) 12%, var(--o-gl) 34%, transparent 80%); }
 .isk[data-skin="onyx"] .bk::before { content: ""; position: absolute; inset: 4px 6px 0 14px; border-radius: var(--isl-r); box-shadow: 0 10px 18px -8px var(--o-drop); }
-.isk[data-skin="onyx"] .bk { background: var(--o-wrap) 0 50% / 18px 28px no-repeat; left: calc(var(--isl-x) - 4px); }
-.isk[data-skin="onyx"] .bk::after { content: ""; position: absolute; right: -8px; top: 0; bottom: 0; width: 18px; scale: -1 1; background: var(--o-wrap) 0 50% / 18px 28px no-repeat; }
+.isk[data-skin="onyx"] .bk { background: var(--o-wrap) 0 50% / var(--o-size, 18px 28px) no-repeat; left: calc(var(--isl-x) - 4px); }
+.isk[data-skin="onyx"] .bk::after { content: ""; position: absolute; right: -8px; top: 0; bottom: 0; width: 18px; scale: -1 1; background: var(--o-wrap) 0 50% / var(--o-size, 18px 28px) no-repeat; }
 .isk[data-skin="onyx"] .isl-pill.orange { color: var(--o-on) !important; }
 .isk[data-skin="onyx"] :is(.isl-acts .isl-btn, .isl-pill) { box-shadow: inset 0 1.5px 0 #ffffff59; }
 .isk[data-skin="onyx"]:not([data-hw]) .isl-c { padding: 0 12px 0 10px; }

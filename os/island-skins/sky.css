@@ -7,7 +7,7 @@
   --s-cloud: rgba(255, 255, 255, .92); --s-far: rgba(255, 255, 255, .55); --s-orb: radial-gradient(circle, #FFE27A 0 9px, #FFC93C 11px, rgba(255, 201, 60, 0) 11.6px); --s-drop: rgba(10, 80, 150, .5); --s-on: #fff;
   --s-puff: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 17'><path d='M8 15.5a5 5 0 0 1 .4-10A7.5 7.5 0 0 1 22 4.6a5.4 5.4 0 0 1 7.6 3.6 3.8 3.8 0 0 1 .4 7.3z' fill='%23fff' stroke='%236DB4F2' stroke-width='1.2'/></svg>");
 }
-html.wk-night .isk[data-skin="sky"], .isk[data-skin="sky"][data-hw][data-state="compact"] {
+.isk[data-skin="sky"][data-night], .isk[data-skin="sky"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #12385F, #15273B 80%); --isk-surface-big: linear-gradient(180deg, #143F6B, #182637 66%, #1B222B); --isk-ink: #EEF6FF; --isk-ink-2: #DCE8F4; --isk-dim: #B4C8DC; --isk-line: rgba(130, 195, 255, .32);
   --isk-accent: #8CCBFF; --isk-timer: #9AD2FF; --isk-timer-track: rgba(140, 203, 255, .24); --isk-green: #86DEA8; --isk-red: #FFABA4; --isk-red-soft: rgba(255, 130, 120, .17); --isk-timer-soft: #1767AE;
   --isk-btn: rgba(140, 203, 255, .17); --isk-bar: rgba(140, 203, 255, .22); --isk-bar-fg: #6CBDFF; --isk-focus: #8CCBFF;

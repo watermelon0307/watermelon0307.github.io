@@ -7,7 +7,7 @@
   --isk-shadow: inset 0 0 0 2px var(--l-rind), inset 0 0 0 4px var(--l-pith); --isk-shadow-big: inset 0 0 0 3px var(--l-rind), inset 0 0 0 6px var(--l-pith); --isk-shadow-b: var(--isk-shadow), 0 8px 16px -9px var(--l-drop);
   --l-slice: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'><circle r='15.5' fill='%2348A81A'/><circle r='13' fill='%23FBFFF2'/><g fill='%2397D94A'><path id='a' d='M0-1.6 4.3-10.700A2 2 0 0 0 3.5-11.3 11.5 11.5 0 0 0-3.5-11.3 2 2 0 0 0-4.3-10.700z'/><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/><use href='%23a' transform='rotate(180)'/><use href='%23a' transform='rotate(240)'/><use href='%23a' transform='rotate(300)'/></g></svg>");
 }
-html.wk-night .isk[data-skin="lime"], .isk[data-skin="lime"][data-hw][data-state="compact"] {
+.isk[data-skin="lime"][data-night], .isk[data-skin="lime"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #2B5A24, #1C4220 70%); --isk-surface-big: linear-gradient(180deg, #25491F, #1A331C); --isk-ink: #F4FDEA; --isk-ink-2: #E2F0D6; --isk-dim: #BFD6AE;
   --isk-accent: #C0F37F; --isk-timer: #C0F37F; --isk-timer-soft: #1B7A3C; --isk-timer-track: rgba(192, 243, 127, .22); --isk-green: #A0EDB4; --isk-red: #FFB3AC; --isk-red-soft: rgba(255, 140, 130, .16);
   --isk-btn: rgba(210, 245, 180, .15); --isk-bar: rgba(210, 245, 180, .2); --isk-bar-fg: #8EE268; --isk-focus: #A9EC6E;

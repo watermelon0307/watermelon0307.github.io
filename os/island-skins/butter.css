@@ -6,7 +6,7 @@
   --isk-shadow: inset 0 0 0 .5px var(--isk-line), inset 0 1.5px 0 #FFFBC4; --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 3px 0 #D3B500, 0 9px 14px -6px rgba(70, 60, 0, .5);
   --b-side: #D3B500; --b-drop: rgba(50, 60, 70, .5); --b-paper: linear-gradient(90deg, rgba(180, 160, 90, .2), transparent 30%), #FFFBEA; --b-crease: rgba(200, 180, 110, .4); --b-on: #FEE500; --b-w: 38px;
 }
-html.wk-night .isk[data-skin="butter"], .isk[data-skin="butter"][data-hw][data-state="compact"] {
+.isk[data-skin="butter"][data-night], .isk[data-skin="butter"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #364655, #2A3744 60%); --isk-ink: #F4F4F0; --isk-ink-2: #E4E6E4; --isk-dim: #BAC6D0; --isk-line: rgba(254, 229, 0, .34); --isk-accent: #FEE500; --isk-timer: #FEE500; --isk-timer-soft: #FEE500; --isk-timer-track: rgba(254, 229, 0, .22);
   --isk-green: #8BE0AC; --isk-red: #FFB2AA; --isk-red-soft: rgba(255, 130, 120, .17); --isk-btn: rgba(255, 255, 255, .13); --isk-bar: rgba(255, 255, 255, .17); --isk-bar-fg: #FEE500; --isk-focus: #FEE500;
   --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 1.5px 0 rgba(255, 255, 255, .14); --isk-shadow-b: var(--isk-shadow), 0 3px 0 #E2CB00;
@@ -18,3 +18,4 @@ html.wk-night .isk[data-skin="butter"], .isk[data-skin="butter"][data-hw][data-s
 /* 蠟紙：右邊剪成波浪，靠邊有兩道摺痕 */
 .isk[data-skin="butter"] .isl::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--b-w); background: linear-gradient(90deg, transparent calc(100% - 9px), var(--b-crease) 0 calc(100% - 8px), transparent 0), var(--b-paper); -webkit-mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 4px) 100% no-repeat, radial-gradient(circle at 0 50%, #000 4.4px, transparent 5px) 100% 0 / 5px 9px repeat-y; mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 4px) 100% no-repeat, radial-gradient(circle at 0 50%, #000 4.4px, transparent 5px) 100% 0 / 5px 9px repeat-y; }
 .isk[data-skin="butter"] .isl-pill.orange { color: var(--b-on) !important; }
+.isk[data-skin="butter"]:not([data-night]) .isl.big .isl-av { background: #FEE500; }

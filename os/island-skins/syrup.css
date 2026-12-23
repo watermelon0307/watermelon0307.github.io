@@ -1,4 +1,4 @@
-/* 靈動島造型「滴糖・莓」：淋了一層莓果糖漿的方糖。粗線框、上緣一道亮光，底緣糖漿一條一條往下滴，左邊有隻小怪獸扒著邊偷看 */
+/* 靈動島造型「滴糖・莓」：淋了一層莓果糖漿的方糖。粗線框、上緣一道亮光，底緣糖漿一條一條往下滴 */
 .isk[data-skin="syrup"] {
   --isk-surface: linear-gradient(180deg, #FFC4DA, #F6A6C5); --isk-ink: #4A1B2B; --isk-ink-2: #551F33; --isk-dim: #662A42; --isk-line: #6E2B3F;
   --isk-font: ui-rounded, "Yuanti TC", "Yuanti SC", "PingFang TC", "PingFang SC", sans-serif;
@@ -8,7 +8,7 @@
   --y-cut: #6E2B3F2E; --y-gl: #fffd; --y-on: #FFF4F7; --y-key: inset 0 0 0 1.7px var(--isk-line), inset 0 -4px 0 var(--y-cut); --y-drop: #6E2B3F66;
   --y-d: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='84' height='11'><path d='M0 1H9C13 1 12 8.5 16 8.5S19 1 23 1H31C34 1 33 5.5 36 5.5S39 1 42 1H50C55 1 53 9.5 58 9.5S61 1 65 1H84V-3H0z' fill='%23F6A6C5' stroke='%236E2B3F' stroke-width='2'/><path d='M15 3v2M57 3v3' stroke='%23fff' stroke-width='1.5'/></svg>");
 }
-html.wk-night .isk[data-skin="syrup"], .isk[data-skin="syrup"][data-hw][data-state="compact"] {
+.isk[data-skin="syrup"][data-night], .isk[data-skin="syrup"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #7D2A58, #642549); --isk-ink: #FFE9F1; --isk-ink-2: #FBDCE8; --isk-dim: #EDC3D6; --isk-line: #EDA6C4; --isk-accent: #FFC2DA; --isk-timer: #FFC2DA; --isk-timer-soft: #F2A6C5; --isk-timer-track: #38234C; --isk-green: #A6E3BF; --isk-red: #FFBDB6; --isk-red-soft: #38234C;
   --isk-btn: #4A2154; --isk-bar: #38234C; --isk-bar-fg: #F28DB5; --isk-focus: var(--isk-line); --y-cut: #0003; --y-gl: #FFD3E380; --y-on: #2B0F1E; --y-drop: #000;
   --y-d: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='84' height='11'><path d='M0 1H9C13 1 12 8.5 16 8.5S19 1 23 1H31C34 1 33 5.5 36 5.5S39 1 42 1H50C55 1 53 9.5 58 9.5S61 1 65 1H84V-3H0z' fill='%23642549' stroke='%23EDA6C4' stroke-width='2'/><path d='M15 3v2M57 3v3' stroke='%23FFD3E3' stroke-width='1.5'/></svg>");
@@ -18,8 +18,5 @@ html.wk-night .isk[data-skin="syrup"], .isk[data-skin="syrup"][data-hw][data-sta
 .isk[data-skin="syrup"] .bk { box-shadow: 0 12px 16px -10px var(--y-drop); }
 /* 滴下來的糖漿，接在框線上重複 */
 .isk[data-skin="syrup"] .ft::before { content: ""; position: absolute; left: 13px; right: 13px; bottom: -9px; height: 11px; background: var(--y-d) round; }
-/* 趴在邊上的小怪獸 */
-.isk[data-skin="syrup"] .ft::after { content: ""; position: absolute; left: 56px; top: -7px; width: 24px; height: 11px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 22'><path d='M5 24C4 12 12 6 24 6S44 12 43 24z' fill='%23FFD9E7' stroke='%236E2B3F' stroke-width='3'/><path d='M24 7C18 7 15 4 14 1 20 1 23 3 24 7 25 3 28 1 34 1 33 4 30 7 24 7z' fill='%23E0608C' stroke='%236E2B3F' stroke-width='2'/><g fill='%234A1B2B'><circle cx='17' cy='15' r='2.4'/><circle cx='31' cy='15' r='2.4'/></g><path d='M21.5 17.5q2.5 2.5 5 0' stroke='%234A1B2B' stroke-width='1.8' fill='none' stroke-linecap='round'/></svg>") center / contain no-repeat; }
 .isk[data-skin="syrup"] :is(.isl-pill, .isl-acts .isl-btn) { box-shadow: var(--y-key); } .isk[data-skin="syrup"] .isl-pill.orange { color: var(--y-on) !important; }
 .isk[data-skin="syrup"] :is(.isl-av, .isl-cv) { box-shadow: 0 0 0 2px var(--isk-line); }
-.isk[data-skin="syrup"][data-hw][data-state="compact"] .ft::after { left: 10px; }

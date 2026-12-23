@@ -8,7 +8,7 @@
   --k-cut: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
   --k-fr: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges' fill='%23DE7F9F' fill-rule='evenodd'><path d='M4 0h8v2h2v2h2v8h-2v2h-2v2H4v-2H2v-2H0V4h2V2h2zM4 2v2H2v8h2v2h8v-2h2V4h-2V2z'/><path opacity='.45' d='M5 3h6v2h2v6h-2v2H5v-2H3V5h2zM5 4v1H4v6h1v1h6v-1h1V5h-1V4z'/></svg>");
 }
-html.wk-night .isk[data-skin="pocket"], .isk[data-skin="pocket"][data-hw][data-state="compact"] {
+.isk[data-skin="pocket"][data-night], .isk[data-skin="pocket"][data-hw][data-state="compact"] {
   --k-tag: #57294A; --k-tl: #C9668C; --k-pp: #161D2C; --k-dot: #202A3E; --k-hi: #6B6280; --k-lo: #2A2435; --k-dk: #0E0B13; --k-drop: rgba(0, 0, 0, .6); --k-rule: #1F2739;
   --isk-ink: #EDF0FA; --isk-ink-2: #D8DDEC; --isk-dim: #B4BCD2; --isk-accent: #FFB6CF; --isk-timer: #FFB6CF; --isk-timer-soft: #A84970; --isk-timer-track: #7C3F63; --isk-green: #9ADFC0; --isk-red: #FFACA5; --isk-btn: #463D55; --isk-bar: #2D3650; --isk-bar-fg: #FF9DBF; --isk-focus: #FF9DBF;
 }

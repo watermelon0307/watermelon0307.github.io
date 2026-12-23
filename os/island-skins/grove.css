@@ -8,7 +8,7 @@
   --g-sun: #E4F5C459; --g-ring: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='136' height='22' fill='none' stroke='%23E2F2E2' stroke-width='.9'><ellipse cx='68' cy='22' rx='66' ry='20' stroke-opacity='.2'/><ellipse cx='68' cy='22' rx='44' ry='13' stroke-opacity='.3'/><ellipse cx='68' cy='22' rx='22' ry='6' stroke-opacity='.42'/></svg>"); --g-drop: #06120BE6;
   --g-leaf: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='30' fill='%230C1F14' fill-opacity='.42'><path d='M150 2C136 0 124 4 116 14 130 16 142 12 150 2zM150 6C140 8 131 16 129 28 141 26 149 18 150 6zM138 0C126-6 112-5 102 2 112 8 127 8 138 0zM104 3C92 1 82 6 76 14 88 16 98 12 104 3z'/></svg>");
 }
-html.wk-night .isk[data-skin="grove"], .isk[data-skin="grove"][data-hw][data-state="compact"] {
+.isk[data-skin="grove"][data-night], .isk[data-skin="grove"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(115deg, #2F4A45, #1B2D2A 46%, #13211F); --isk-ink: #EDF4F1; --isk-ink-2: #D5E0DC; --isk-dim: #B6C6C0; --isk-line: #D0ECE433; --isk-accent: #A9D6C5; --isk-timer: #BCE0D3; --isk-timer-soft: #A3CBBC; --isk-timer-track: #BCE0D32E; --isk-btn: #E2F6F01F; --isk-red-soft: #E2F6F01A; --isk-bar: #E2F6F026; --isk-bar-fg: #A3CBBC; --g-sun: #C4DCD642; --g-drop: #000;
 }
 .isk[data-skin="grove"] .isl.big, .isk[data-skin="grove"] .isl.big ~ .ft { --isk-r: 32px 10px 32px 10px; }

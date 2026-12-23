@@ -8,7 +8,7 @@
   --p-trail: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 10'><path d='M2 8.5C12 9 15 1.5 25 2s10 4 19 3' fill='none' stroke='%232B8FE8' stroke-width='1.8' stroke-linecap='round' stroke-dasharray='.1 4.2'/></svg>");
   --p-dart: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-13 -13 26 26'><g transform='rotate(74)' stroke='%231766AE' stroke-width='1.3' stroke-linejoin='round'><path d='M0-11-9.5 9-1.8 6z' fill='%23fff'/><path d='M0-11 9.5 9 1.8 6z' fill='%23BFE0FB'/><path d='M0-11-1.8 6 0 10 1.8 6z' fill='%232B8FE8'/></g></svg>");
 }
-html.wk-night .isk[data-skin="plane"], .isk[data-skin="plane"][data-hw][data-state="compact"] {
+.isk[data-skin="plane"][data-night], .isk[data-skin="plane"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(165deg, #2B4A66, #1C3044 55%, #18353A); --isk-ink: #F3F7FA; --isk-ink-2: #DFE8EF; --isk-dim: #B3C5D4; --isk-line: rgba(143, 193, 240, .32);
   --isk-accent: #8CCBFA; --isk-timer: #8CCBFA; --isk-timer-soft: #1F6DB4; --isk-timer-track: rgba(140, 203, 250, .22); --isk-green: #86DEA0; --isk-red: #FFADB2; --isk-red-soft: rgba(255, 130, 140, .17);
   --isk-btn: rgba(143, 193, 240, .17); --isk-bar: rgba(143, 193, 240, .2); --isk-bar-fg: #64B5EF; --isk-focus: #8CCBFA;

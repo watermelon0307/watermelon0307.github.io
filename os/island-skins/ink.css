@@ -6,7 +6,7 @@
   --isk-shadow: inset 0 0 0 1.6px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow);
   --i-on: #fff; --i-blue: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 78 13'><path d='M2 7.6C20 3.4 44 1.6 66 2.600c2 .1 2 1.5 0 1.700C44 5.5 22 7.5 6 11c-4 .8-6.5-2.7-4-3.400z' fill='%231D9BF0'/><circle cx='73.5' cy='3.6' r='2' fill='%231D9BF0'/></svg>");
 }
-html.wk-night .isk[data-skin="ink"], .isk[data-skin="ink"][data-hw][data-state="compact"] {
+.isk[data-skin="ink"][data-night], .isk[data-skin="ink"][data-hw][data-state="compact"] {
   --isk-surface: #000; --isk-ink: #F2F4F5; --isk-ink-2: #E1E5E7; --isk-dim: #A5AEB5; --isk-line: #E7E9EA; --isk-accent: #F2F4F5; --isk-timer: #F2F4F5; --isk-timer-soft: #F2F4F5; --isk-timer-track: #3E4449; --isk-green: #5FE0AE; --isk-red: #FF9198;
   --isk-bar: #3E4449; --isk-bar-fg: #F2F4F5; --isk-focus: #1D9BF0; --i-on: #0F1419;
 }

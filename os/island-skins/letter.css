@@ -4,11 +4,11 @@
   --isk-font: Georgia, "Iansui", "Kaiti TC", "STKaiti", "BiauKai", "KaiTi", "PingFang TC", "Noto Serif TC", serif;
   --isk-accent: #A0465A; --isk-timer: #43607F; --isk-timer-soft: #DCE6F1; --isk-timer-track: #4C688838; --isk-green: #2F6845; --isk-red: #9A3B2B; --isk-red-soft: #F4E0D6;
   --isk-btn: #EFE8D8; --isk-btn-r: 47% 53% 50% 50% / 52% 48% 52% 48%; --isk-pill-r: 3px 5px 3px 6px; --isk-bar: #60503A33; --isk-bar-fg: #4C6888; --isk-bar-r: 1px; --isk-r: 3px; --isk-b-r: 3px; --isk-av-r: 5px; --isk-ring-w: 2.4; --isk-eq-r: 1px; --isk-focus: #4C6888; --isk-hw: #22252C;
-  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: none;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: inset 0 0 0 3px var(--l-fib), inset 0 0 0 3.7px var(--isk-line);
   --l-fib: #fff; --l-drop: #4636208C; --l-frame: #fff; --l-tape: #96B2D0D1; --l-tape2: #FFFFFF80;
   --l-tear: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='48'><path d='M2 3 7 1.5 12 3 18 1 23 2.6 29 1.6 34 3.4 40 1.2 46 2.8 51 1.4 57 3 63 1.2 69 2.6 71 7 69.4 12 71 17 69.8 22 71.2 28 69.6 33 71 39 69.6 45 65 47 59 45.2 54 46.8 48 44.8 42 46.6 37 45.4 31 47 25 45 20 46.8 14 45 9 46.8 3 45.6 1 41 2.6 36 1 30 2.4 25 .8 20 2.4 14 1 9z'/></svg>");
 }
-html.wk-night .isk[data-skin="letter"], .isk[data-skin="letter"][data-hw][data-state="compact"] {
+.isk[data-skin="letter"][data-night], .isk[data-skin="letter"][data-hw][data-state="compact"] {
   --isk-surface: radial-gradient(90px 46px at 88% 104%, #5E7AAC6B, transparent 72%), radial-gradient(70px 40px at 4% 0, #D6B2763D, transparent 74%), #2D3037; --isk-ink: #F0EADE; --isk-ink-2: #DDD5C6; --isk-dim: #BBB1A1; --isk-line: #ECE6DA42;
   --isk-accent: #E3AAB6; --isk-timer: #B9CBE2; --isk-timer-soft: #3B4962; --isk-timer-track: #9FB6D43D; --isk-green: #9CCFAC; --isk-red: #F0AC9C; --isk-red-soft: #4A3431;
   --isk-btn: #413F3C; --isk-bar: #ECE6DA33; --isk-bar-fg: #9FB6D4; --isk-focus: #9FB6D4;

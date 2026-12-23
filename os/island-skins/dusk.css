@@ -6,7 +6,7 @@
   --isk-shadow: inset 0 0 0 .5px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: 0 8px 18px -10px rgba(100, 60, 160, .8);
   --d-halo: linear-gradient(100deg, #FF9F4A, #F9566F 24%, #E0489E 42%, #A45DF0 63%, #5B74F6 83%, #3D9CF4); --d-drop: rgba(110, 60, 160, .55);
 }
-html.wk-night .isk[data-skin="dusk"], .isk[data-skin="dusk"][data-hw][data-state="compact"] {
+.isk[data-skin="dusk"][data-night], .isk[data-skin="dusk"][data-hw][data-state="compact"] {
   --isk-surface: radial-gradient(60% 88% at 50% 120%, rgba(226, 78, 92, .75), rgba(134, 52, 160, .42) 50%, transparent 80%), #100C18; --isk-ink: #FAF5FF; --isk-ink-2: #EBE2F3; --isk-dim: #C9BCD8; --isk-line: rgba(220, 180, 255, .18);
   --isk-accent: #FF9EC4; --isk-timer: #D3BBFF; --isk-timer-track: rgba(211, 187, 255, .22); --isk-green: #8FE3AF; --isk-red: #FFB0B8; --isk-red-soft: rgba(255, 120, 140, .19);
   --isk-btn: rgba(226, 205, 255, .16); --isk-bar: rgba(226, 205, 255, .2); --isk-focus: #D3BBFF; --d-drop: rgba(20, 0, 30, .9);
@@ -16,6 +16,6 @@ html.wk-night .isk[data-skin="dusk"], .isk[data-skin="dusk"][data-hw][data-state
 .isk[data-skin="dusk"] :is(.bk, .isl-b)::before { content: ""; position: absolute; inset: -4px; padding: 2.2px; border-radius: calc(var(--isk-r, var(--isl-r, 18px)) + 4px); background: var(--d-halo); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .isk[data-skin="dusk"] .isl-b::before { inset: 0; padding: 2px; border-radius: inherit; }
 /* 頭像也套同一圈 */
-.isk[data-skin="dusk"] .isl.big .isl-av { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #D94F9A; } html.wk-night .isk[data-skin="dusk"] .isl.big .isl-av { box-shadow: 0 0 0 2px #100C18, 0 0 0 4px #E05CA8; }
+.isk[data-skin="dusk"] .isl.big .isl-av { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #D94F9A; } .isk[data-skin="dusk"][data-night] .isl.big .isl-av { box-shadow: 0 0 0 2px #100C18, 0 0 0 4px #E05CA8; }
 .isk[data-skin="dusk"] .isl-pill.orange { color: #fff !important; }
 .isk[data-skin="dusk"] .isl-big { font-weight: 250; letter-spacing: -.01em; }

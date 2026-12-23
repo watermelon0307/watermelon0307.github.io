@@ -125,12 +125,14 @@
   const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("warmth.lowpower") === "1"; } catch { return false; } };
   const missed = new Map();   // 載不到的：過一會兒、換畫面或連上網路再試
   let queued = 0, idle = 0, old = null;
-  /** 換上某一款（空字串＝經典黑）；樣式要先載好。舊的樣子留一份疊在上面淡出，不會閃 */
+  const night = () => html.classList.contains("wk-night");   // 日夜寫在 .isk[data-night] 上，不直接看 html：這樣舊的樣子才能照原來的明暗淡出
+  /** 換上某一款、換日夜（空字串＝經典黑）；樣式要先載好。舊的樣子留一份疊在上面淡出，不會閃 */
   function apply(id) {
-    const r = root();
+    const r = root(), dark = night();
     if (!r || (id && !ready(id))) return false;
-    if ((r.dataset.skin || "") === id) return true;
-    const fade = !r.hidden && !reduced() && !r.querySelector(".isl.gone");
+    const same = (r.dataset.skin || "") === id;
+    if (same && r.hasAttribute("data-night") === dark) return true;
+    const fade = (id || !same) && !r.hidden && !reduced() && !r.querySelector(".isl.gone");
     old?.remove(); old = null;
     if (fade) {
       const o = old = r.cloneNode(true);
@@ -143,6 +145,7 @@
       setTimeout(() => { o.remove(); if (old === o) old = null; }, 340);
     }
     if (id) r.dataset.skin = id; else delete r.dataset.skin;
+    r.toggleAttribute("data-night", dark);
     return true;
   }
   /** 重新看一次現在該是哪一款（os/island.js 每次重畫、換畫面時呼叫；沒變就什麼都不做） */
@@ -153,6 +156,7 @@
     const c = current();
     r.toggleAttribute("data-acc", c.acc);
     if (ready(c.id)) { apply(c.id); return; }
+    apply(r.dataset.skin || "");   // 還沒載到的時候先留在現在這一款，日夜照跟
     if (sheets(document).get(c.id) || Date.now() - (missed.get(c.id) || 0) < 20000) return;
     const go = () => {
       idle = 0;
@@ -181,6 +185,7 @@
     const box = doc.createElement("div");
     box.className = "isk isl-sample"; box.dataset.state = big ? "big" : "compact"; box.setAttribute("aria-hidden", "true"); box.inert = true;
     box.style.cssText = `--isl-w:${s.w}px;--isl-h:${h}px;--isl-r:${s.r || 18}px;--isl-x:${-s.w / 2}px;transform:scale(${scale});visibility:hidden`;
+    box.toggleAttribute("data-night", night());
     box.innerHTML = `<i class="isl-deco bk"></i><div class="isl${big ? " big" : ""}">${s.html}</div><i class="isl-deco ft"></i>`;
     el.replaceChildren(box);
     return (id ? load(id, doc) : Promise.resolve(true)).then((ok) => { if (ok) { if (id) box.dataset.skin = id; box.style.visibility = ""; } return ok; });
@@ -223,7 +228,7 @@
     }
     if (!baseSheet(doc)) load(current().id || "warmth", doc);
     el.classList.add("iskp");
-    el.innerHTML = `<div class="iskp-seg" role="radiogroup" aria-label="${t("title")}">${["auto", "classic", "fixed"].map((k) => `<label><input type="radio" name="isk-mode" value="${k}"${state() === k ? " checked" : ""}>${t(k)}</label>`).join("")}</div><p class="iskp-now" aria-live="polite"></p><div class="iskp-all"></div>`;
+    el.innerHTML = `<div class="iskp-seg" role="radiogroup" aria-label="${t("title")}">${["auto", "classic", "fixed"].map((k) => `<label><input type="radio" name="isk-mode" value="${k}"${state() === k ? " checked" : ""}><span>${t(k)}</span></label>`).join("")}</div><p class="iskp-now" aria-live="polite"></p><div class="iskp-all"></div>`;
     el.onchange = (e) => {
       const c = e.target;
       if (c.name === "isk-id") { pick(c.value); return; }
@@ -241,10 +246,7 @@
   window.addEventListener("storage", (e) => { if (e.key === null || /^(warmth\.(island\.skin|chat\.look\.style|dream\.ui|intro\.settings|lowpower|fx)|abyss\.settings)$/.test(e.key)) queue(); });   // 聊天頁、設定頁在 iframe 裡改的會走這裡
   window.addEventListener("online", () => { missed.clear(); queue(); });
   document.addEventListener("wos:home-ready", queue);
-  document.addEventListener("wos:night", () => {   // 日夜：樣式檔裡兩套都有，只補一段淡入
-    const r = root();
-    if (r && !r.hidden && r.dataset.skin && !reduced()) r.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
-  });
+  document.addEventListener("wos:night", sync);
   new MutationObserver(queue).observe(html, { attributes: true, attributeFilter: ["class", "style"] });   // 開關「手機跟著開場主題」、換主題
 
   window.WarmthIslandSkins = Object.freeze({ CLASSIC: "classic", AUTO: "auto", list: () => LIST.slice(), name: nameOf, get, set, resolve, current, load, ready, apply, sync, sample, picker });

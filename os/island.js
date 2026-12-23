@@ -208,19 +208,21 @@
   }
 
   // ---------- 每種內容 ----------
+  // 真的動態島兩邊各只剩 37 寬：超過一小時就寫「1h02」，秒數長按展開再看
+  const brief = (t) => (hw() ? t.replace(/^(\d+):(\d\d):\d\d$/, (m, h, n) => (h.length > 1 ? h + "h" : h + "h" + n)) : t);
   const WIDE = () => { const W = window.innerWidth || 390; return Math.min(372, (W >= 600 ? 390 : W) - 18); };
   function compactSpec(a) {
     if (a.kind === "call") {
       const c = who(a.characterId);
       if (a.status === "ringing") return { w: 200, sig: "ring" + c.avatar + c.name, label: `${c.name || "TA"} 來電，點一下展開`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead">${avatar(c, true)}</span><span class="isl-mid">${esc(c.name || "來電")}</span><span class="isl-trail isl-green">來電</span></div>` };
-      return { w: 200, sig: "act" + c.avatar, label: `和 ${c.name || "TA"} 通話中，點一下回到通話`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead isl-green">${I.phone}</span><span class="isl-mid"></span><span class="isl-trail isl-green" data-k="dur">${fmt(callSecs(a))}</span></div>` };
+      return { w: 200, sig: "act" + c.avatar, label: `和 ${c.name || "TA"} 通話中，點一下回到通話`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead isl-green">${I.phone}</span><span class="isl-mid"></span><span class="isl-trail isl-green" data-k="dur">${brief(fmt(callSecs(a)))}</span></div>` };
     }
     if (a.kind === "music") {
       const s = a.st.song || {};
       return { w: 200, sig: (s.songId || s.name) + ":" + !!a.st.playing, label: `${a.st.playing ? "正在播放" : "暫停中"}：${s.name || ""}，點一下打開播放器`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-pink">${I.note}</span>`}</span><span class="isl-mid"></span><span class="isl-trail">${eq(a.st.playing)}</span></div>` };
     }
     if (a.kind === "timer") {
-      return { w: 200, sig: "t" + !!a.paused, label: `計時器 ${fmtLeft(a)}，點一下打開時鐘`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span><span class="isl-mid"></span><span class="isl-trail isl-time" data-k="left">${fmtLeft(a)}</span></div>` };
+      return { w: 200, sig: "t" + !!a.paused, label: `計時器 ${fmtLeft(a)}，點一下打開時鐘`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span><span class="isl-mid"></span><span class="isl-trail isl-time" data-k="left">${brief(fmtLeft(a))}</span></div>` };
     }
     if (a.kind === "media") {
       const k = mediaKinds();
@@ -301,7 +303,7 @@
   }
   /** 選造型的小樣：同一套版面，內容是示意（計時器、來電），不讀任何人的資料 */
   function sampleSpec(kind) {
-    if (kind === "call") return bigSpec({ kind: "call", callKind: "wake", reason: "語音通話", status: "ringing" }, { name: "TA", avatar: "" }, 300);
+    if (kind === "call") { const p = bigSpec({ kind: "call", callKind: "wake", reason: "語音通話", status: "ringing" }, { name: "TA", avatar: "" }, 300); return { ...p, html: p.html.replace(/(class="isl-av"[^>]*>)[^<]*/, "$1♡") }; }
     return compactSpec({ kind: "timer", paused: true, left: 204000, total: 300000 });
   }
   const bubbleLabel = (a) => ({ music: "切換到正在播放", call: "切換到通話", timer: "切換到計時器" })[a.kind] || "切換";
@@ -403,9 +405,10 @@
     if (!el || !v || !v.act) return;
     const a = v.act;
     const set = (k, t) => { const n = el.querySelector(`[data-k="${k}"]`); if (n && n.textContent !== t) n.textContent = t; };
-    if (a.kind === "call") set("dur", fmt(callSecs(a)));
+    const short = v.type === "compact" ? brief : String;
+    if (a.kind === "call") set("dur", short(fmt(callSecs(a))));
     if (a.kind === "timer") {
-      set("left", fmtLeft(a));
+      set("left", short(fmtLeft(a)));
       const fg = el.querySelector('[data-k="ring"] .fg');
       if (fg) fg.setAttribute("stroke-dashoffset", (100 * (1 - Math.max(0, Math.min(1, timerLeft(a) / (a.total || 1))))).toFixed(1));
     }

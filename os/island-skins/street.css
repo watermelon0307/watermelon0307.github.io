@@ -7,7 +7,7 @@
   --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -2px 0 -.5px var(--s-wet); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 8px 16px -9px #000;
   --s-glow: #F2BE7C47; --s-wet: #F2BE7C8C; --s-drop: #05070CE6; --s-dark: .001;
 }
-html.wk-night .isk[data-skin="street"], .isk[data-skin="street"][data-hw][data-state="compact"] {
+.isk[data-skin="street"][data-night], .isk[data-skin="street"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #2E2A2B, #19181B 62%, #131215); --isk-ink: #F3EEEA; --isk-ink-2: #DDD8D5; --isk-dim: #BFB9B8; --isk-line: #FFFFFF21; --isk-accent: #E9C39C; --isk-timer: #EFC796; --isk-timer-soft: #D9B49C; --isk-btn: #AEACAF; --s-glow: #E8B07047; --s-wet: #E8B07080; --s-dark: .2;
 }
 /* 櫥窗的光，和路面上拉長的倒影 */

@@ -53,7 +53,7 @@ export async function openShell({width=390,height=844,store={},real=false,rev=''
 export const settle=page=>page.evaluate(async()=>{
   const box=()=>{const r=document.querySelector('#wos-island .isl').getBoundingClientRect();return [r.left,r.top,r.width,r.height].join();};
   let last='',same=0;
-  for (let n=0;n<300&&same<14;n++) { const b=box(); same=b===last&&!document.querySelector('.isk-old,#wos-island .isl-v.out')?same+1:0; last=b; await new Promise(requestAnimationFrame); }
+  for (let n=0;n<300&&same<14;n++) { const b=box(); same=b===last&&!document.querySelector('.isk-old,#wos-island .isl-v.out')&&!document.getElementById('wos-island').getAnimations({subtree:true}).some(a=>a instanceof CSSTransition)?same+1:0; last=b; await new Promise(requestAnimationFrame); }
 });
 export const states={
   timer:p=>p.evaluate(()=>WarmthIsland.timer.sync({paused:true,total:300000,left:204000})),
@@ -128,7 +128,7 @@ export async function contrast(page) {
     const out=[], push=(el,r,color,need,what)=>{ if (r.width>1&&r.height>1) out.push({x:r.left,y:r.top,w:r.width,h:r.height,color,need,what}); };
     for (const el of document.querySelectorAll('#wos-island .isl-v:not(.out) *, #wos-island .isl-b *')) {
       const cs=getComputedStyle(el);
-      if (cs.visibility==='hidden'||el.closest('.isl-av,.isl-use')) continue;
+      if (cs.visibility==='hidden'||el.closest('.isl-use')) continue;
       const text=[...el.childNodes].filter(n=>n.nodeType===3&&n.data.trim());
       if (text.length) {
         const g=document.createRange(); g.selectNodeContents(el);

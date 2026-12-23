@@ -8,7 +8,7 @@
   --r-hi: #fff; --r-lo: #2C5EA673; --r-drop: #2C5EA6D9; --r-stitch: #3E7CCBBF; --r-pill: inset 0 -3px 4px -1px #6491CD8C, 0 2px 4px -1px #2C5EA680; --r-on: #0E2B55;
  
 }
-html.wk-night .isk[data-skin="ribbon"], .isk[data-skin="ribbon"][data-hw][data-state="compact"] {
+.isk[data-skin="ribbon"][data-night], .isk[data-skin="ribbon"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #3C5389 0%, #2A3A66 50%, #22305A 76%, #324674 100%); --isk-surface-big: linear-gradient(180deg, #34456F, #263456); --isk-ink: #EEF3FF; --isk-ink-2: #D8E2F7; --isk-dim: #B9C6E4; --isk-line: #A6BEEE66; --isk-accent: #BDD6FF; --isk-timer: #BDD6FF; --isk-timer-track: #A6BEEE42; --isk-green: #97E3C1; --isk-red: #FFB9BD; --isk-red-soft: linear-gradient(180deg, #46588A, #2B3A66);
   --isk-btn: linear-gradient(180deg, #46588A, #2B3A66); --isk-bar: #16203F; --isk-focus: #9CC1FA; --r-hi: #C8D8FF66; --r-lo: #060C20BF; --r-drop: #000; --r-stitch: #BDD6FF80; --r-pill: inset 0 1px 0 #C8D8FF4C, 0 2px 4px -1px #0009;
 }

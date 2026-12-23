@@ -7,7 +7,7 @@
   --w-ember: rgba(238, 158, 100, .42); --w-mist: rgba(255, 255, 255, .5); --w-drop: rgba(46, 70, 98, .5);
 }
 /* 夜裡，和疊在真的動態島上的精簡版，用同一組深色 */
-html.wk-night .isk[data-skin="warmth"], .isk[data-skin="warmth"][data-hw][data-state="compact"] {
+.isk[data-skin="warmth"][data-night], .isk[data-skin="warmth"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #333D4D, #222A37); --isk-ink: #E8EDF4; --isk-ink-2: #D3DBE6; --isk-dim: #AFBBCA; --isk-line: rgba(190, 212, 238, .2);
   --isk-accent: #A9C6E4; --isk-timer: #F3B487; --isk-timer-soft: rgba(243, 180, 135, .18); --isk-timer-track: rgba(243, 180, 135, .22); --isk-green: #7FD79B; --isk-red: #FFA79F; --isk-red-soft: rgba(255, 130, 120, .18);
   --isk-btn: rgba(190, 212, 238, .15); --isk-bar: rgba(190, 212, 238, .22); --isk-bar-fg: #A9C6E4; --isk-focus: #A9C6E4;

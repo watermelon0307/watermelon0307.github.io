@@ -7,7 +7,7 @@
   --p-in: #fff; --p-stitch: #E08AAC; --p-drop: #BE547CB2; --p-on: #fff; --p-heart: #D5628B;
   --p-lace: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='66.2' height='66.2' fill='none' stroke-linecap='round' stroke-dasharray='.01 9.99'><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23E9A3BD' stroke-width='8'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23fff' stroke-width='6.6'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23E08AAC' stroke-width='1.7'/></svg>");
 }
-html.wk-night .isk[data-skin="lace"], .isk[data-skin="lace"][data-hw][data-state="compact"] {
+.isk[data-skin="lace"][data-night], .isk[data-skin="lace"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(180deg, #5A2E44, #3F2031); --isk-ink: #FCEFF4; --isk-ink-2: #F3DCE5; --isk-dim: #DDB7C6; --isk-line: #F29BBA80; --isk-accent: #F8BDD2; --isk-timer: #F8BDD2; --isk-timer-soft: #F29BBA; --isk-timer-track: #F29BBA3D; --isk-green: #A3DDBD; --isk-red: #FFB9B2; --isk-red-soft: #FFD2E01F;
   --isk-btn: #FFD2E02B; --isk-bar: #FFD2E02E; --isk-bar-fg: #F29BBA; --isk-focus: #F29BBA; --p-in: #F29BBA29; --p-stitch: #F8BDD299; --p-drop: #000; --p-on: #2A1420; --p-heart: #F29BBA;
   --p-lace: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='66.2' height='66.2' fill='none' stroke-linecap='round' stroke-dasharray='.01 9.99'><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23B9728F' stroke-width='8'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23331E29' stroke-width='6.4'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23F29BBA' stroke-width='1.7'/></svg>");

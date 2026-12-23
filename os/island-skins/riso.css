@@ -7,7 +7,7 @@
   --isk-ring-w: 4; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #2346D2; --isk-hw: #0C1340; --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: inset 0 0 0 1.5px var(--isk-line);
   --r-plate: #2346D2; --r-dot: #F4F6FC; --r-on: #fff;
 }
-html.wk-night .isk[data-skin="riso"], .isk[data-skin="riso"][data-hw][data-state="compact"] {
+.isk[data-skin="riso"][data-night], .isk[data-skin="riso"][data-hw][data-state="compact"] {
   --isk-surface: #141E5C; --isk-ink: #EEF1FD; --isk-ink-2: #DCE3FC; --isk-dim: #BAC6F4; --isk-line: #A9BAFA; --isk-accent: #B4C3FF; --isk-timer: #C3CFFF; --isk-timer-soft: #C3CFFF; --isk-timer-track: rgba(174, 190, 245, .26);
   --isk-green: #8BE0AE; --isk-red: #FFB3AB; --isk-red-soft: rgba(255, 150, 140, .2); --isk-btn: #2A3B9A; --isk-bar: rgba(174, 190, 245, .26); --isk-bar-fg: #C3CFFF; --isk-focus: #C3CFFF;
   --r-plate: #3D5DF0; --r-dot: #0C1340; --r-on: #0C1340;
