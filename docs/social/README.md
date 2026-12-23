@@ -48,7 +48,10 @@
 5. **受保護（未成年）的帳號**：搜尋不到、固定隱身、收不到陌生訊息、不能參加同好匹配；AI 產生的內容對所有人都是全年齡。
 6. **別人的內容**只能當文字畫，不能拼進 HTML、CSS 或網址；在這台裝置上的副本只放 `warmth.acct.social.*` 或 `warmth.local.*`，不進雲端存檔。
 7. **固定價的 AI 功能**先給價格、再同意、才扣款；沒做成就退回；同一次重送不會扣兩次。價目在 `supabase/functions/llm/quota.ts` 的 `ACTIONS`，畫面上的數字從伺服器拿，不寫死。
-8. **網站會比後端先更新**。新的畫面遇到 `MISSING` 要說清楚，舊功能要照樣能用。
+8. **轉發的訊息帶著 `relay`**：說這句話的人沒有同意，所以不交給 AI，也不用雲端翻譯。小程式的內容記著每一個改過的人（`hands`），少一個人同意就不能給 AI 讀。
+9. **兩個人的關係一次只改一件**：加好友、封鎖、解除都先拿 `warmth_link__pair_lock`，不會同時被加好友又被封鎖。
+10. **推播不洗版**：同一個人反覆送申請、傳陌生訊息，一天只敲對方一次（`warmth_link__first`）。受保護的帳號看不到對方留的電話號碼（`warmth_link__veil`），傳的人看不出差別。
+11. **網站會比後端先更新**。新的畫面遇到 `MISSING` 要說清楚，舊功能要照樣能用。
 
 ## 容量
 
@@ -68,10 +71,12 @@
 
 後端與網站分開部署，順序是**資料庫 → 函式 → 網站**。
 
-1. Actions →「後端部署（Supabase）」：`migrations` 先選 dry-run 看清單，再選 apply。這一批是 `20270403` 之後的檔案，每一支都可以重複執行。
-2. 重新部署 `voice-route`（要在 `20270413`、`20270429` 之後）與 `llm`（要在 `20270412`、`20270416` 之後）。
-3. 合併到 `main`，網站自動更新。
-4. Supabase 後台要自己打開的開關：Passkey（Authentication › Passkeys）、兩步驟驗證的復原碼、手機號登入。沒打開時，App 會顯示「尚未開通」，其他功能不受影響。
+一步一步的做法在 [後端部署指南](../deploy/README.md#真人社交系統2026-12-23-這一批)。要點：
+
+1. 資料庫是 `20270403` 到 `20270506`，每一支都可以重複執行；不要單獨重跑前面的檔案（後面的會重新定義同名函式，重跑就要從那一支跑到最後）。
+2. 函式要重新部署 `account`、`llm`、`push`、`inbox`、`studio`、`moss-live`、`voice-route`；`account` 之後在 SQL Editor 執行 `supabase/sql/account-closing.sql`（十天註銷的排程）。
+3. 合併到 `main`，網站自動更新。網站先更新也不會壞：新功能寫「還沒開通」，好友碼加好友、聊天、群組照舊。
+4. Supabase 後台要自己打開的開關：Passkey、手機號登入；兩步驟驗證預設就開著。沒打開時，App 會顯示「尚未開通」，其他功能不受影響。
 5. `pg_cron` 要啟用：定時傳送、提醒、限時內容到期、自動化規則、十天註銷都靠它。沒有的話，這些會等到有人打開 App 才處理。
 
 **回滾**：網站退回上一版即可，舊網頁可以配新的資料庫。資料表不要刪；要停用某個功能，撤掉對應函式給 `authenticated` 的權限就好。
@@ -84,5 +89,7 @@ node tools/check/social-docs.mjs                                        # 兩份
 PG_BIN="$(pg_config --bindir)" node tools/link-test/sql.mjs             # 資料庫規則（可以接檔名開頭只跑幾支）
 PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs           # 兩三個帳號真的走一遍（1/3、2/3、3/3 可以分開跑）
 ```
+
+資料庫測試除了每個功能一支，還有專門從「不懷好意的人」角度試的：`*-review.sql.test.mjs`、`*-abuse.sql.test.mjs`。改到權限、封鎖、AI 同意、容量時一定要跑。
 
 測試只用本機的 PostgreSQL 與假的登入服務（`tools/social-test/server.mjs`），不連正式環境。PostgreSQL 不能用 root 開。

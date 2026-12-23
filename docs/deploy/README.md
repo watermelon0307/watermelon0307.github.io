@@ -73,6 +73,31 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 捷徑收件匣與錄音室另在 SQL Editor 執行 `supabase/sql/inbox.sql` 及 `supabase/functions/studio/setup.sql`。
 
+### 真人社交系統（2026-12-23 這一批）
+
+順序是**資料庫 → 函式 → 網站**。合併到 `main` 網站就會更新，所以前三步要在合併之前做；按「Run workflow」時，**Use workflow from** 選這一批的分支。
+
+| 步驟 | 做什麼 | 怎麼知道成功 |
+| --- | --- | --- |
+| 1 | 後端部署：`functions` 填 `none`，`migrations` 選 **dry-run** | 清單是 `20270403` 到 `20270506`，沒有別的 |
+| 2 | 同上，`migrations` 改 **apply** | 最後一支是 `20270506_warmth_account_closing` |
+| 3 | 還沒裝過推播：Actions 的「餘溫推送通知」執行 `install`。接著後端部署：`functions` 填 `account,llm,push,inbox,studio,moss-live,voice-route`，`migrations` 選 skip | 每一支都有回應 |
+| 4 | SQL Editor 執行 [`supabase/sql/account-closing.sql`](../../supabase/sql/account-closing.sql) | 列出 `warmth-account-sweep` 這一列 |
+| 5 | 合併到 `main` | 兩個帳號互加、傳一則訊息 |
+
+後台開關（沒開的話 App 會寫「尚未開通」，其他功能照常）：
+
+- Authentication → **Passkeys**：打開。RP ID 填網域（例如 `watermelon0307.github.io`），Origins 填完整網址。
+- Authentication → **Multi-Factor**：TOTP 保持開啟。有人弄丟驗證器時，確認是本人後，在 Users 裡刪掉他的驗證因素。
+- Realtime → Settings：保留 **Allow public access**。共同畫板靠它即時畫，關掉只會變慢。
+- 手機號搜尋好友要先開手機號登入（見 [`docs/phone-login.md`](../phone-login.md)）；沒開時幾乎找不到人。
+
+付費 AI（整理聊天 200、AI 主持人每局 500、記憶整理 800、回憶錄 1500、空間主題 2500 虹幣）是**建議定價，尚未根據實際 API、儲存及平台抽成成本核算**，也還沒用真的模型跑過。先不開放：Edge Functions → Secrets 加 `WARMTH_ACTIONS` = `off`；要改價用 `WARMTH_ACTION_RC`（見 [`supabase/functions/llm/README.md`](../../supabase/functions/llm/README.md)）。
+
+容量：圖片與檔案存在資料庫，上限在 Table Editor 的 `warmth_link_limits`，改數字就生效。免費方案的資料庫只有 500 MB，所以預設 400 MB 就不再收新的檔案；升級方案之後記得調高。
+
+組成、規則與測試寫在 [`docs/social/README.md`](../social/README.md)。
+
 ## 5. 確認
 
 - 打開 `https://lsgxrixqabdtlabjqyuz.supabase.co/functions/v1/llm`，要看到 `"ready":true`、`"v":6`。
