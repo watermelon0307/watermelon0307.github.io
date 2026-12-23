@@ -388,7 +388,7 @@
   }
   function eventText(it) {
     var evt = it.event || {}, ref = it.ref || {};
-    var name = evt.origin === 'world' ? '世界事件' : ref.conv ? '群聊' : ref.book ? '讀書會' : ref.community ? '社團活動' : 'ANGEL.NET';
+    var name = evt.origin === 'world' ? '世界事件' : evt.origin === 'link' ? '好友約定' : ref.conv ? '群聊' : ref.book ? '讀書會' : ref.community ? '社團活動' : 'ANGEL.NET';
     var state = { upcoming: '尚未開始', running: '進行中', started: '已開始', finished: '已結束' }[evt.phase];
     var end = it.end && new Date(it.end);
     var until = end ? '至 ' + (new Date(it.at).toDateString() !== end.toDateString() ? '隔日 ' : '') + p2(end.getHours()) + ':' + p2(end.getMinutes()) : '';
@@ -397,6 +397,7 @@
   function eventLink(it) {
     if (!it || it.src !== 'event' || !it.ref) return null;
     var r = it.ref;
+    if (it.event && it.event.origin === 'link') return r.room && r.linkEvent ? { link: r.linkEvent, room: r.room } : null;
     if (it.event && it.event.origin === 'world' && r.event) return { world: r.event };
     if (r.community && r.book) return { community: r.community, book: r.book, chapter: r.chapter };
     if (r.community && r.event) return { community: r.community, event: r.event };
@@ -406,6 +407,7 @@
   function openEvent(W, it) {
     var target = eventLink(it);
     if (!target || !W || !W.live || !W.go || !W.draftOwner || (W.isCurrentProfile && !W.isCurrentProfile())) return;
+    if (target.link) { W.go('Mini.html#room=' + encodeURIComponent(target.room) + '&app=calendar&item=' + encodeURIComponent(target.link)); return; }   // 真人好友的共同日程
     try {
       var owner = W.draftOwner();
       if (typeof owner !== 'string') throw new Error('no owner');

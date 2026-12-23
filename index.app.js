@@ -41341,6 +41341,20 @@ function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now(
     if(strict)throw Error('calendar_unavailable');
     /* 讀不到讀書會：只少這一段 */
   }
+  // 真人好友的共同日程：只有本人說「會到」、已經確認的。只讀這台裝置上那一份（os/shared/plans.mjs 展開好的 rows），不連網路；換了帳號就不算。
+  try {
+    const p = JSON.parse(globalThis.localStorage?.getItem("warmth.acct.link.plans") || "null"), me = JSON.parse(globalThis.localStorage?.getItem("yowen_supabase_auth_v1") || "null");
+    if (p?.v === 1 && Array.isArray(p.rows) && p.u && p.u === (me?.currentSession || me)?.user?.id) for (const r of p.rows) {
+      const day = r.day ? ywLifeCalYmd(r.day) : null, at = day ? day.getTime() : Number(r.at), end = day ? new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() : r.end ? Number(r.end) : null;
+      if (!Number.isSafeInteger(at) || at < t0 || at >= t1) continue;
+      const phase = at > nowMs ? "upcoming" : end && end > nowMs ? "running" : "finished";
+      out.push({ id: `event:link:${r.id}`, src: "event", gen: "data", title: String(r.title || "").slice(0, 80), note: String(r.note || "").slice(0, 200), at, end, allDay: !!day,
+        who: "user", char: null, state: phase === "upcoming" ? "planned" : phase, event: { origin: "link", phase, answer: r.stale ? "stale" : "yes" }, ref: { room: String(r.room), linkEvent: String(r.event) } });
+    }
+  } catch {
+    if(strict)throw Error('calendar_unavailable');
+    /* 沒有登入聯機、或那一份壞了：只少這一段 */
+  }
   return out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
 // q：{ from, to, char, src（陣列或逗號字串）, open, limit, after, all（.ics 用：不分頁，最多 ywLifeCalMaxItems 筆）}
@@ -41801,7 +41815,16 @@ async function ywDaysRoute(e, c) {
   const r = ywDaysWrite(e, c.req.method, c.req.param("key"), b);
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
+// 好友的約定變了（別的視窗寫進 warmth.acct.link.plans）→ 行事曆重讀。打開行事曆時順便在背後問一次有沒有新的（兩分鐘內問過就不問）
+let ywLinkPlansCtx = null;
+globalThis.ywLinkPlansWatch = function (e) {
+  if (!globalThis.WarmthLink) return;
+  if (!ywLinkPlansCtx) for (const type of ["storage", "warmth:plans"]) globalThis.addEventListener(type, (v) => { if (type !== "storage" || v.key === "warmth.acct.link.plans") ywCalendarChanged(ywLinkPlansCtx); });
+  ywLinkPlansCtx = e;
+  import("./os/shared/plans.mjs").then((m) => m.pull()).catch(() => { /* 離線：用上次的 */ });
+};
 function ywLifeCalRoute(e, c) {
+  globalThis.ywLinkPlansWatch?.(e);
   const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
     weekPreview: q.summary === 'week', dayCounts: q.summary === 'counts' });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);

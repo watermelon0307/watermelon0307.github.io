@@ -1,0 +1,129 @@
+/* 共同日程（os/mini/calendar*.mjs）。類別以 mcal- 開頭；月曆是主角，其他退後。顏色只走 kit.css 的變數；一件事的顏色＝提出的人的顏色。 */
+.mcal-tabs { margin: 0 var(--pad) 18px; }
+
+/* 等確認的那一列 */
+.mcal-ask { display: flex; align-items: center; gap: 10px; width: calc(100% - var(--pad) * 2); min-height: 48px; margin: 0 var(--pad) 16px; padding: 0 14px 0 16px; border-radius: 16px; font-size: 14.5px; color: var(--sel); background: var(--acc-soft); --i: 18px; }
+.mcal-ask > span { flex: 1; min-width: 0; }
+.mcal-ask > .so-i:last-child { --i: 16px; opacity: .7; }
+
+/* 月份 */
+.mcal-top { display: flex; align-items: center; margin: 0 calc(var(--pad) - 10px) 6px var(--pad); min-height: 44px; }
+.mcal-top > h2 { flex: 1; min-width: 0; font: 700 30px/1.2 var(--serif); letter-spacing: .02em; }
+.mcal-top > h2 small { margin-left: 10px; font: 500 13px/1 var(--sans); letter-spacing: 0; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.mcal-top > .so-ib { color: var(--ink2); }
+.mcal-now { flex: none; min-width: 44px; height: 44px; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--sel); text-align: center; }
+.mcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 calc(var(--pad) - 8px); touch-action: pan-y; }
+.mcal-grid > i { height: 26px; font: 500 12px/26px var(--sans); font-style: normal; text-align: center; color: var(--ink2); }
+.mcal-day { position: relative; display: flex; flex-direction: column; align-items: center; height: 52px; padding-top: 3px; }
+.mcal-day > b { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font: 500 17px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.mcal-day.off > b { color: var(--ink3); opacity: .62; font-weight: 400; }
+.mcal-day.today > b { color: var(--sel); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--acc); }
+.mcal-day[aria-pressed="true"] > b { color: var(--btn-ink); background: var(--btn); font-weight: 700; box-shadow: none; }
+.mcal-dots { position: absolute; left: 0; right: 0; bottom: 5px; height: 6px; display: flex; justify-content: center; align-items: center; gap: 3px; }
+.mcal-dots > i { width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 74%, var(--ink)); }
+.mcal-dots > i.run { position: absolute; left: 0; right: 0; top: 8px; width: auto; height: 3px; border-radius: 0; opacity: .6; }
+.mcal-dots > i.run.a { left: 25%; border-radius: 2px 0 0 2px; } .mcal-dots > i.run.z { right: 25%; border-radius: 0 2px 2px 0; } .mcal-dots > i.run.a.z { border-radius: 2px; }
+.mcal-day.off > .mcal-dots { opacity: .45; }
+
+/* 一件事 */
+.mcal-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 8px 16px; text-align: left; }
+.mcal-row + .mcal-row::before { content: ""; position: absolute; left: 100px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.mcal-row > time { flex: none; width: 68px; font-size: 13px; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mcal-row > time small { display: block; font-size: 12px; color: var(--ink2); }
+.mcal-row > i { flex: none; align-self: stretch; width: 3px; margin: 4px 0; border-radius: 2px; background: color-mix(in srgb, var(--tone) 80%, var(--ink)); opacity: .7; }
+.mcal-row > span.x { flex: 1; min-width: 0; }
+.mcal-row > span.x b { display: block; font-size: 16px; font-weight: 500; line-height: 1.45; }
+.mcal-row > span.x small { display: flex; align-items: center; gap: 4px 10px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); --i: 12px; }
+.mcal-row.gone > span.x b { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.mcal-row.past { opacity: .62; }
+.mcal-none { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; font-size: 14.5px; color: var(--sel); --i: 17px; }
+
+/* 週：像手帳的一週，一天一列 */
+.mcal-week { margin: 0 var(--pad); }
+.mcal-wk { position: relative; display: flex; width: 100%; min-height: 60px; }
+.mcal-wk + .mcal-wk::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); }
+.mcal-wk > .d { flex: none; width: 64px; padding: 6px 0 6px 4px; text-align: left; color: var(--ink2); }
+.mcal-wk > .d b { display: block; font: 600 24px/1.15 var(--serif); color: var(--ink); font-variant-numeric: lining-nums; }
+.mcal-wk > .d small { font-size: 12px; line-height: 1.4; }
+.mcal-wk.today > .d :is(b, small) { color: var(--sel); font-weight: 700; }
+.mcal-wk.past > .d { opacity: .55; }
+.mcal-wk > .l { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 5px 0; }
+.mcal-wk > .l > .add { flex: 1; min-height: 44px; }
+.mcal-bit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; font-size: 15px; line-height: 1.4; text-align: left; }
+.mcal-bit > i { flex: none; width: 3px; height: 20px; border-radius: 2px; background: color-mix(in srgb, var(--tone) 80%, var(--ink)); opacity: .7; }
+.mcal-bit > .so-clip { flex: 1; }
+.mcal-bit > small { flex: none; font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+
+/* 日曆紙：聊天卡片、清單、活動頁共用的一小張日期 */
+.mcal-leaf { flex: none; display: flex; flex-direction: column; align-items: center; width: 52px; padding: 6px 0 7px; border-radius: 14px; text-align: center; color: var(--sel); background: var(--acc-soft); }
+.mcal-leaf > small { font: 500 11.5px/1.35 var(--sans); }
+.mcal-leaf > b { font: 700 25px/1.1 var(--serif); font-variant-numeric: lining-nums; color: var(--ink); }
+.mcal-leaf.big { width: 84px; padding: 11px 0 12px; border-radius: 20px; }
+.mcal-leaf.big > small { font-size: 13px; } .mcal-leaf.big > b { font-size: 44px; line-height: 1.2; }
+.mcal-leaf.off { color: var(--ink2); background: var(--surface2); }
+.mcal-row > .mcal-leaf { width: 46px; padding: 5px 0 6px; border-radius: 12px; }
+.mcal-row > .mcal-leaf > b { font-size: 20px; } .mcal-row > .mcal-leaf > small { font-size: 11px; }
+.mcal-row.leaf + .mcal-row.leaf::before { left: 74px; }
+
+/* 活動頁 */
+.mcal-hero { display: flex; gap: 18px; align-items: center; margin: 8px var(--pad) 0; }
+.mcal-hero > div { flex: 1; min-width: 0; }
+.mcal-hero h2 { font: 700 25px/1.35 var(--serif); letter-spacing: .01em; overflow-wrap: anywhere; }
+.mcal-hero p { margin-top: 4px; font-size: 15px; line-height: 1.55; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.mcal-hero.gone h2 { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.mcal-state { display: flex; align-items: center; gap: 8px; margin: 18px var(--pad) 0; padding: 11px 16px; border-radius: 14px; font-size: 14px; line-height: 1.5; color: var(--sel); background: var(--acc-soft); --i: 17px; }
+.mcal-state.quiet { color: var(--ink2); background: var(--surface2); }
+.mcal-state > span { flex: 1; min-width: 0; }
+.mcal-note { font-size: 15px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.mcal-roll { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; }
+.mcal-roll + :is(.mcal-roll, .mcal-alt)::before, .mcal-alt + :is(.mcal-roll, .mcal-alt)::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.mcal-roll, .mcal-alt { position: relative; }
+.mcal-roll > small { flex: none; width: 62px; padding-top: 5px; font-size: 13.5px; line-height: 1.4; color: var(--ink2); }
+.mcal-roll > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.mcal-who { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; font-size: 14px; line-height: 28px; }
+.mcal-alt { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 16px; }
+.mcal-alt > span.x { flex: 1; min-width: 0; } .mcal-alt b { display: block; font-size: 15px; font-weight: 500; } .mcal-alt small { display: block; font-size: 12.5px; color: var(--ink2); }
+
+/* 回覆的三顆 */
+.mcal-say { flex: 1; min-width: 0; display: flex; gap: 8px; }
+.mcal-say > button { position: relative; flex: 1; min-width: 0; min-height: 50px; padding: 0 6px; border-radius: 16px; font: 600 15px/1.2 var(--sans); text-align: center; white-space: nowrap; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.mcal-say > button[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.mcal-say > button.main { color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none); }
+
+/* 填時間 */
+.mcal-two { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 8px; }
+.mcal-two.one { grid-template-columns: 1fr; }
+.mcal-two > .so-in1 { padding: 0 12px; font-size: 16px; }
+.mcal-title { font: 600 19px/1.4 var(--serif) !important; }
+.mcal-from { display: flex; gap: 8px; margin: 0 0 18px; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; color: var(--ink2); background: var(--surface2); --i: 15px; }
+.mcal-from > .so-i { margin-top: 3px; } .mcal-from > span { min-width: 0; overflow-wrap: anywhere; }
+.mcal-more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 8px 0 -8px 4px; font-size: 14px; font-weight: 600; color: var(--sel); --i: 15px; }
+.mcal-form { padding: 4px var(--pad) 0; }
+.mcal-form > .so-list { margin: 20px 0; }
+
+/* 聊天裡的卡片 */
+.mcal-card { display: block; width: 264px; max-width: 100%; border-radius: 20px; overflow: hidden; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); text-align: left; }
+.mcal-card > .o { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 14px 12px; text-align: left; }
+.mcal-card > .o > span:last-child { flex: 1; min-width: 0; }
+.mcal-card .o b.t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 700 16.5px/1.4 var(--serif); overflow-wrap: anywhere; }
+.mcal-card .o small { display: block; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mcal-card.gone b.t { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.mcal-card > .s { display: flex; align-items: center; gap: 7px; margin: 0 14px; padding: 9px 0 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--ink2); --i: 15px; }
+.mcal-card > .s > span { flex: 1; min-width: 0; }
+.mcal-card > .s.ok { color: var(--ok); }
+.mcal-card > .b { display: flex; gap: 6px; padding: 0 12px 12px; }
+.mcal-card > .b > button { position: relative; flex: 1; min-width: 0; min-height: 40px; padding: 0 4px; border-radius: 13px; font: 600 14px/1.2 var(--sans); text-align: center; white-space: nowrap; color: var(--ink); background: var(--surface2); }
+.mcal-card > .b > button::after { content: ""; position: absolute; inset: -2px 0; }
+.mcal-card > .b > button.main { color: var(--btn-ink); background: var(--btn); }
+.mcal-card > .b > button[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+
+/* 訊息下面的「加到共同日程」 */
+.mcal-hint { position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 1px; padding: 3px 4px; font-size: 12.5px; line-height: 1.5; text-align: left; color: var(--wk-sel-ink, var(--ink)); --i: 14px; }
+.mcal-hint::after { content: ""; position: absolute; inset: -10px -4px; }
+.mcal-hint.set { color: var(--ink2); }
+
+html.wos-wide .mcal-day { height: 62px; } html.wos-wide .mcal-day > b { width: 40px; height: 40px; font-size: 19px; } html.wos-wide .mcal-dots { bottom: 7px; }
+.mcal-waits { display: grid; gap: 14px; margin: 4px var(--pad) 0; }
+.mcal-card.wide { width: auto; }
+/* 地點很長時整段看得到 */
+.mcal-full .so-clip { white-space: normal; overflow: visible; overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
 -- 共同日程與投票（os/mini/calendar、os/mini/poll）要的伺服器規則。
 -- 一定要成立的事：
---   1. 從聊天來的約定先是「還沒確認」（state=ask）。私聊要兩個人都說可以、群組由發起的人決定（或全員都可以），才會變成日程。
+--   1. 新的約定先是「還沒確認」（state=ask）。私聊要兩個人都說可以、群組由發起的人決定（或全員都可以），才會變成日程。
+--      私聊新增的、從聊天認出來的，就算客戶端送「已確定」也會被改成還沒確認。
 --   2. 改了時間，別人之前的回覆要重新確認；報名有上限時，照先後排候補，有人退出就遞補。
 --   3. 投票有人投過之後，選項只能往後加、不能改字；匿名的永遠不能改成記名。排序的分數由這裡算，客戶端送來的不算數。
 --   4. 投票只會結算一次。「每週觀影會」選出來的那一部，結算時順便放進共同日程與觀影清單。
@@ -163,6 +164,8 @@ begin
     raise exception 'LINK_ALREADY: 這句話已經加過了';
   end if;
 
+  -- 沒有人確認過的不能直接是日程：私聊新增的、從聊天認出來的，一律先問（觀影會是大家投出來的，結算時由伺服器放進來）
+  if tg_op = 'INSERT' and new.state = '' and (direct or d ? 'msg') and coalesce(current_setting('warmth.cal', true), '') <> 'on' then new.state := 'ask'; end if;
   -- sure＝真的約好過（只有這裡能寫）；私聊沒有兩個人都說可以，不能變成日程
   d := (d - 'sure' - 'moved') || case when o ? 'sure' then '{"sure":true}'::jsonb else '{}'::jsonb end;
   if tg_op = 'UPDATE' and not back then
@@ -472,9 +475,11 @@ begin
       insert into public.warmth_mini_items(id, room_id, app, kind, author, title, data, rev, ver, editor, pos) values (fm, rid, 'watch', 'film', who, o ->> 't', jsonb_build_object('poll', p_id), v, 1, who, -extract(epoch from now())) on conflict (id) do nothing;
     end if;
     ev := md5('cal:' || p_id)::uuid;
+    perform set_config('warmth.cal', 'on', true);
     insert into public.warmth_mini_items(id, room_id, app, kind, author, title, data, due, rev, ver, editor) values (ev, rid, 'calendar', 'event', who, left('一起看《' || (o ->> 't') || '》', 120),
       jsonb_strip_nulls(jsonb_build_object('tz', i.data -> 'club' -> 'tz', 'end', to_char((t + make_interval(mins => (i.data -> 'club' ->> 'len')::integer)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         'place', i.data -> 'club' -> 'place', 'remind', 30, 'poll', p_id, 'film', fm)), t, v, 1, who) on conflict (id) do nothing;
+    perform set_config('warmth.cal', '', true);
     insert into public.warmth_mini_apps(room_id, app, adder, pos) select rid, a, who, (select count(*) from public.warmth_mini_apps where room_id = rid) from unnest(array['calendar', 'watch']) a on conflict do nothing;
     perform set_config('warmth.cal', 'on', true);
     update public.warmth_mini_items set data = data || jsonb_strip_nulls(jsonb_build_object('event', ev, 'film', fm)) where id = p_id;

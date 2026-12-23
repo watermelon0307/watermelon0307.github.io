@@ -51,6 +51,7 @@ function eventKind(it) {
   if (!event) return null
   if (event.origin === 'book') return '讀書會'
   if (event.origin === 'group') return '群活動'
+  if (event.origin === 'link') return event.answer === 'yes' ? '好友約定' : null
   if (!event.checkedIn && event.answer !== 'yes') return null
   return { club: '社團', angel: 'ANGEL.NET', world: '世界活動' }[event.origin] || null
 }

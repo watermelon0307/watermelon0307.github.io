@@ -61,7 +61,7 @@
     const k = SRC[it.src];
     if (!k) return null;
     return { k, id: it.id, date: it.date, time: it.allDay ? '' : it.time, title: it.title, late: it.src === 'todo' && !it.done && it.date < today, done: it.done,
-      sub: [it.src === 'todo' ? '待辦' : it.src === 'plan' ? '和' + (it.charName || 'TA') + '約好的計畫' : it.src === 'date' ? '約會' : it.src === 'event' ? 'ANGEL.NET 活動' : it.src === 'reminder' ? (it.charName || 'TA') + '會提醒你' : it.note || '', it.label === 'AI 生成' ? 'AI 生成' : ''].filter(Boolean).join('・'), it };
+      sub: [it.src === 'todo' ? '待辦' : it.src === 'plan' ? '和' + (it.charName || 'TA') + '約好的計畫' : it.src === 'date' ? '約會' : it.src === 'event' ? (it.event && it.event.origin === 'link' ? it.note || '好友的約定' : 'ANGEL.NET 活動') : it.src === 'reminder' ? (it.charName || 'TA') + '會提醒你' : it.note || '', it.label === 'AI 生成' ? 'AI 生成' : ''].filter(Boolean).join('・'), it };
   }
   function daySub(x) {
     const a = [];

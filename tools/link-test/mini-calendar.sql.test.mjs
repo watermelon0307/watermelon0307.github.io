@@ -54,6 +54,9 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.deepEqual((await pushes()).map((x) => [x.user_id, x.title, x.body]), [[a.uid, '阿落', '約好了，已放進共同日程']])
   assert.deepEqual((await lines(ab)).slice(-1), ['「開會」約好了，已放進共同日程'])
   await fails(a.event(ab, { state: 'ask' }, { id: e.id, ver: e.ver }), 'LINK_BAD')
+  e = await a.event(ab, { title: '直接塞', due: iso(T), data: { tz } }); assert.equal(e.state, 'ask', '私聊直接送「已確定」也要先問'); assert.equal(e.data.sure, undefined)
+  e = await a.event(group, { title: '聊天認出來的', due: iso(T), data: { tz, msg: '102' } }); assert.equal(e.state, 'ask', '群組裡從聊天來的也要先問')
+  e = await a.event(group, { title: '公告', due: iso(T), data: { tz } }); assert.equal(e.state, undefined, '群組裡自己開的活動由發起人決定')
   ok('私聊：兩個人都說可以才放進日程；取消再恢復、自己改欄位都繞不過去')
 
   // ---------- 喬時間：改的人算可以，另一個人要重新說 ----------
@@ -81,7 +84,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await bad({ title: 'x', due: iso(T), state: 'done' }); await bad({ title: 'x', data: { allDay: true, start: '2027-02-30' } }, '時間'); await bad({ title: 'x', data: { allDay: true, start: '2027-03-05', end: '2027-03-01' } }, '時間')
   e = await a.event(ab, { title: '露營', due: iso(T), data: { allDay: true, start: '2027-03-05', end: '2027-03-07', tz: 'America/New_York', repeat: 'week', stop: '不是日期', cap: 5, who: [z.id], remind: 999999, place: '  湖邊\n營地  ', skip: ['2027-03-12', 'x', '2027-03-12'] } })
   assert.equal(new Date(e.due).toISOString(), '2027-03-05T05:00:00.000Z', '整天＝活動當地的那一天')
-  assert.deepEqual(e.data, { allDay: true, start: '2027-03-05', end: '2027-03-07', tz: 'America/New_York', repeat: 'week', skip: ['2027-03-12'], place: '湖邊 營地', sure: true }, '看不懂的欄位拿掉；私聊沒有名額')
+  assert.deepEqual(e.data, { allDay: true, start: '2027-03-05', end: '2027-03-07', tz: 'America/New_York', repeat: 'week', skip: ['2027-03-12'], place: '湖邊 營地' }, '看不懂的欄位拿掉；私聊沒有名額')
   await fails(a.join(e.id, 'perhaps'), 'LINK_BAD'); await fails(a.join(e.id, 'alt', { t: '明天' }), 'LINK_BAD')
   assert.deepEqual(said(await a.join(e.id, 'yes', { r: 30, not: ['2027-03-19', 'x'], junk: 1 }), a), { s: 'yes', r: 30, not: ['2027-03-19'] })
   await fails(z.event(ab, { title: 'x', due: iso(T) }), 'LINK_FORBIDDEN'); await fails(z.join(e.id, 'yes'), 'LINK_FORBIDDEN')
@@ -123,7 +126,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   // ---------- 提醒 ----------
   await db.query('delete from public.warmth_push_queue')
   const soon = Date.now() + 32 * MIN
-  let r = await a.event(ab, { title: '吃飯', due: iso(soon), data: { tz, remind: 30, end: iso(soon + HOUR) } }); await b.join(r.id, 'yes', { r: 10 })
+  let r = await a.event(ab, { title: '吃飯', due: iso(soon), data: { tz, remind: 30, end: iso(soon + HOUR) } }); await b.join(r.id, 'yes', { r: 10 }); await pushes()
   const bell = async (p, item = r.id) => (await run('select ring, at, told from public.warmth_mini_bells where item = $1 and pid = $2', item, p.id))[0]
   assert.equal(+(await bell(a)).ring, soon - 30 * MIN); assert.equal(+(await bell(b)).ring, soon - 10 * MIN, '每個人可以設自己的')
   const sweep = async () => (await run('select public.warmth_link__cal_sweep() v'))[0].v
@@ -136,7 +139,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await sweep(); await pushes(); await db.query('update public.warmth_mini_bells set ring = now() where item = $1 and pid = $2', [r.id, b.id]); await sweep(); assert.equal((await pushes(true)).length, 1)
   r = await a.event(ab, { state: 'canceled' }, { id: r.id, ver: r.ver }); assert.equal((await pushes()).filter((x) => x.id.startsWith('link:cal:')).length, 0, '取消就收回還沒送出的'); assert.equal((await bell(b)).ring, null)
   // 重複的活動：提醒過這一次，接著排下一次；這次不去就跳過
-  const wk = Date.now() + 2 * MIN; let k = await a.event(ab, { title: '練習', due: iso(wk), data: { tz, repeat: 'week', remind: 0 } }); await sweep()
+  const wk = Date.now() + 2 * MIN; let k = await a.event(ab, { title: '練習', due: iso(wk), data: { tz, repeat: 'week', remind: 0 } }); await b.join(k.id, 'yes'); await pushes(); await sweep()
   assert.equal(+(await bell(a, k.id)).at, wk + 7 * DAY)
   const day = (ms) => new Date(ms + 8 * HOUR).toISOString().slice(0, 10); await a.join(k.id, 'yes', { not: [day(wk + 7 * DAY)] }); assert.equal(+(await bell(a, k.id)).at, wk + 14 * DAY)
   await a.join(k.id, 'yes', { r: false }); assert.equal((await bell(a, k.id)).ring, null, '自己關掉提醒'); await a.join(k.id, 'no'); assert.equal((await bell(a, k.id)).ring, null)

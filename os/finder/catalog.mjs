@@ -437,7 +437,7 @@ export function openFinder(host){
   function agendaView(it){
     const src=it.src,ref=it.ref,event=it.event
     const action=src==='todo'&&it.editable&&ref?.todo&&it.id==='todo:'+ref.todo?'edit':
-      src==='event'&&(ref?.post||ref?.community&&(ref?.book||ref?.event)||event?.origin==='world'&&ref?.event)?'event':null
+      src==='event'&&(ref?.post||ref?.community&&(ref?.book||ref?.event)||event?.origin==='world'&&ref?.event||event?.origin==='link'&&ref?.linkEvent)?'event':null
     const title=caption(it)
     return {src,gen:it.gen,date:it.date,time:it.time,title:title.length>512?title.slice(0,511)+'…':title,
       done:!!it.done,continued:!!event?.continued,action}

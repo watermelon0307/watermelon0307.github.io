@@ -10,7 +10,7 @@
 const A = (name, icon, tone, group, sub, kinds, load, more) => ({ name, icon, tone, group, sub, kinds, load, ...more });
 export const GROUPS = [['life', '生活'], ['memory', '回憶'], ['play', '一起玩'], ['fandom', '同好'], ['room', '群組']];
 export const APPS = {
-  calendar: A('共同日程', 'calendar', 't0', 'life', '說好的事放這裡，每個人回覆能不能到', { event: '活動' }, () => import('./calendar.mjs')),
+  calendar: A('共同日程', 'calendar', 't0', 'life', '說好的事，誰會到', { event: '活動' }, () => import('./calendar.mjs')),
   todo: A('共同待辦', 'list-checks', 't2', 'life', '一起列、分給誰、什麼時候要好', { list: '清單', task: '待辦' }, () => import('./todo.mjs')),
   notes: A('共享筆記', 'notebook', 't1', 'life', '一起寫的筆記、百科與常見問題', { page: '筆記' }, () => import('./notes.mjs')),
   table: A('共享資料庫', 'table', 't6', 'life', '自己定欄位的表格', { sheet: '表格', row: '一列' }, () => import('./table.mjs')),
@@ -38,7 +38,7 @@ export const APPS = {
   farm: A('像素農場', 'sprout', 't2', 'play', '一塊田、一起種，不在的時候也會長', { farm: '農場' }, () => import('./farm.mjs')),
   nest: A('共享空間', 'sofa', 't1', 'play', '擺家具、掛照片，來過會留下腳印', { room: '房間' }, () => import('./nest.mjs')),
   tacit: A('默契問答', 'heart', 't3', 'play', '各自作答，都寫完才看得到對方的', { round: '一輪問答' }, () => import('./tacit.mjs')),
-  host: A('AI 主持人', 'drama', 't4', 'play', '海龜湯、桌遊、話題，請 AI 帶一局', { game: '一局' }, () => import('./host-game.mjs')),
+  host: A('AI 主持人', 'drama', 't4', 'play', '海龜湯・猜詞・話題', { game: '一局' }, () => import('./host-game.mjs')),
   music: A('一起聽', 'headphones', 't0', 'play', '同一首歌、同一個進度', { deck: '音樂台', track: '歌' }, () => import('./music.mjs')),
   cinema: A('一起看', 'clapperboard', 't7', 'play', '同步播放，彈幕留在時間點上', { show: '放映' }, () => import('./cinema.mjs')),
   draw: A('共同畫板', 'brush', 't5', 'play', '同一張紙，同時畫', { canvas: '畫' }, () => import('./draw.mjs')),
@@ -53,7 +53,8 @@ export const APPS = {
   talk: A('作品討論室', 'messages', 't0', 'fandom', '看到哪裡就看到哪裡的討論，不怕被雷', { topic: '討論', post: '發言' }, () => import('./talk.mjs')),
   ranking: A('年度榜單', 'trophy', 't1', 'fandom', '各自投，截止後一起揭曉', { year: '榜單' }, () => import('./ranking.mjs')),
 
-  poll: A('投票', 'vote', 't0', 'room', '記名或匿名，可以設截止時間', { poll: '投票' }, () => import('./poll.mjs')),
+  works: A('工坊', 'wand', 't4', 'room', '放作品與自己做的小工具', { work: '作品', say: '留言' }, () => import('./works.mjs'), { only: 'group' }),
+  poll: A('投票', 'vote', 't0', 'room', '記名、匿名、限時', { poll: '投票' }, () => import('./poll.mjs')),
   faq: A('問答區', 'circle-help', 't6', 'room', '提問、回答、選出最有用的那一個', { ask: '問題', reply: '回答' }, () => import('./faq.mjs'))
 };
 export const kindName = (app, kind) => APPS[app]?.kinds?.[kind] || APPS[app]?.name || '內容';

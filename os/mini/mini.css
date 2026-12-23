@@ -16,6 +16,7 @@
 .mi-quick { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 16px; border-radius: 18px; background: var(--solid); box-shadow: var(--edge), var(--float); }
 .mi-quick > input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; outline: none; font-size: 16px; }
 .mi-quick > input::placeholder { color: var(--ink3); }
+.so .mi-quick > input:focus-visible { outline: none !important; }   /* 外框已經亮了，裡面不要再一圈 */
 .mi-quick:focus-within { box-shadow: 0 0 0 2px var(--acc), var(--float); }
 .mi-quick > .so-ib { color: var(--sel); }
 .mi-people { display: flex; flex-wrap: wrap; gap: 8px; }

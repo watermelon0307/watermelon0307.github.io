@@ -55,7 +55,8 @@ export async function open(a, { width = 390, height = 844, scale = 1, seed, redu
   await sleep(900);
   for (const s of ['#ywn footer [data-n="close"]', '.wos-beta .wos-beta-skip']) { const l = p.locator(s); if (await l.isVisible().catch(() => false)) await l.click().catch(() => {}); }
   await p.addLocatorHandler(p.locator('#ywn footer [data-n="close"]'), (l) => l.click());
-  a.nav = async (page, params) => { await p.evaluate(([x, y]) => WarmthOS.nav(x, y || {}), [page, params]); await sleep(700); };
+  // 機器忙的時候視窗會晚一點才出現：等到那一頁的框真的在了再往下走（被合併到別頁的，最多等 8 秒）
+  a.nav = async (page, params) => { await p.evaluate(([x, y]) => WarmthOS.nav(x, y || {}), [page, params]); const file = page.split(/[?#]/)[0], end = Date.now() + 8000; while (!a.frame(file) && Date.now() < end) await sleep(100); await sleep(700); };
   a.frame = (part) => p.frames().filter((f) => f.url().includes(part)).at(-1);
   a.shot = async (name) => { const f = SHOTS + '/' + name + '.png'; await p.screenshot({ path: f }); return f; };
   a.api = (path, body, method) => p.evaluate(async ([path, body, method]) => { const r = await fetch(path, body || method ? { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined } : undefined); return r.json(); }, [path, body, method]);
