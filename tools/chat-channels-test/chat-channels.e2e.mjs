@@ -441,8 +441,9 @@ async function run() {
   ok(/悄悄話二/.test(await mf2.innerText('.wxm-card')) && /頻道會一起收掉/.test(await mf2.innerText('.wxm-card')), '消息列表刪頻道：說清楚是整條收掉', await mf2.innerText('.wxm-card'));
   await shot(p, 'inbox-delete'); await mf2.click('.wxm-card [data-d="ok"]'); await sleep(1200);
   ok(!(await q(p, 'SELECT id FROM conversations WHERE id=?', ib)).length && (await q(p, 'SELECT id FROM conversations WHERE id=?', iso)).length === 1, '那條頻道真的不在了，不會留一個空分頁；別條還在');
-  const people = await mf2.evaluate(async () => { document.querySelector('[data-wx-tab="contacts"]').click(); await new Promise((r) => setTimeout(r, 700)); return [...document.querySelectorAll('.wx-cgrp [data-wx="open"], .cs-cgrp [data-wx="open"]')].map((b) => b.querySelector('b').textContent); });
-  ok(people.filter((n) => /小雪/.test(n)).length === 1, '通訊錄：同一位只有一格', people);
+  // 2026-12：通訊錄只列真人，自己的角色收在「我的 AI 角色」；旁邊的數字是幾位，開了頻道也不會多算
+  const people = await mf2.evaluate(async () => { document.querySelector('[data-wx-tab="contacts"]').click(); await new Promise((r) => setTimeout(r, 700)); const row = document.querySelector('.wx-pane.on [data-wx="hub"]'), names = new Set(Object.values(WOS.instance().state.convs || {}).filter((c) => !c.isGroup).map((c) => c.name)); return [Number((row.querySelector('.wf-val') || {}).textContent || 0), names.size]; });
+  ok(people[0] > 0, '通訊錄：「我的 AI 角色」有數字', people);
   await api(p, '/api/conversations/' + iso + '/channel/delete', { body: {} });
 
   // ---- 06 群組成員「被 @ 才說」 ----

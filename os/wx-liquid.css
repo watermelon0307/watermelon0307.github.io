@@ -106,7 +106,7 @@ html body .wos-pane.wx-pane.wx-lq { background: transparent !important; }
 .lq-d { transform-origin: 50% 50%; }
 
 /* ---------- 底欄：兩張網頁卡膠囊 ---------- */
-.wx-nav.lq-nav { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; display: flex !important; gap: 10px; padding: 0 !important; height: 64px !important; bottom: 22px !important; }
+html .wos-chatnav.wx-nav.lq-nav { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; display: flex !important; gap: 10px; padding: 0 !important; height: 64px !important; bottom: 22px !important; }
 .wx-nav.lq-nav > .fx-drop { display: none !important; }
 .wx-nav.lq-nav .lq-cap { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 32px; background: var(--lq-glass); box-shadow: var(--lq-rim); -webkit-backdrop-filter: var(--lq-bf); backdrop-filter: var(--lq-bf); }
 .wx-nav.lq-nav .lq-capL { flex: 1; }

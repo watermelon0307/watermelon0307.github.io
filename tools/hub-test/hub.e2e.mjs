@@ -8,7 +8,7 @@
    - 篩選（手機是底部抽屜）：點三下變排除，套用後結果裡沒有那個標籤
    - AI 找角色：用設定的模型解析、說明怎麼理解；接著說「太冷淡了」會調整
    - 角色詳情：六個分頁、試聊（一天 5 句，失敗會退回）、收藏、比較
-   - 返回：先收詳情，再回消息分頁
+   - 返回：先收詳情，再回到進來的那個分頁
    - 認識 TA：回到聊天、打開和 TA 的對話
    - 單獨打開：手機、平板、桌機三種排法（桌機左邊篩選、右邊熱門），沒有左右溢出 */
 import { createServer } from 'node:http';
@@ -103,21 +103,22 @@ async function until(fn, label, ms) { const t0 = Date.now(); let v; while (Date.
 const visTabs = (mf) => mf.evaluate(() => [...document.querySelectorAll('[data-wx-tab],[data-wos-tab]')].filter((b) => { const r = b.getBoundingClientRect(), cs = getComputedStyle(b); let e = b; while (e) { const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none') return false; e = e.parentElement; } return r.width > 0 && r.height > 0 && cs.opacity !== '0'; }).map((b) => b.getAttribute('data-wx-tab') || b.getAttribute('data-wos-tab')));
 const cards = (hf) => hf.evaluate(() => [...document.querySelectorAll('#hbmain .hb-card[data-id]')].map((e) => { const c = YWHub.S.byId[e.getAttribute('data-id')]; return c ? { id: c.id, name: c.name, g: c.gender, tags: c.allTags, job: c.occupation } : null; }).filter(Boolean));
 
-/* ================= 聊天裡的「角色」分頁 ================= */
+/* ================= 聊天裡的角色中心（2026-12：不再是分頁，從「發現」的「AI 角色中心」、通訊錄的「我的 AI 角色」進去） ================= */
+const openHub = async (mf) => { await mf.locator('[data-wx-tab="discover"]:visible').first().click(); await mf.locator('.wx-pane.on [data-wx="hub"]').click(); };
 async function chatTab() {
-  console.log('\n聊天裡的「角色」分頁（390 寬）');
+  console.log('\n聊天裡的角色中心（390 寬）');
   const { ctx, p, errs } = await open(390, 844);
   const prov = await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'hub-test-dummy', model: 'hub-test-model', makeDefault: true } });
   ok(prov.status === 200, '（準備）接上測試用的假模型', prov.status);
   const mf = await page(p, 'Main.dc.html');
   await sleep(1500);
-  const tabs = await visTabs(mf);
-  ok(tabs.indexOf('hub') >= 0 && tabs.indexOf('hub') === tabs.indexOf('inbox') + 1, '底部導覽：「角色」在「消息」右邊', tabs);
+  const tabs = await until(async () => { const t = await visTabs(mf); return t.length ? t : null; }, '底部導覽出現', 20000) || [];
+  ok(tabs.join() === 'inbox,contacts,discover,me', '底部導覽：訊息、通訊錄、發現、我的', tabs);
   ok(!(await mf.$('.ylb-entry')), '舊的「角色庫」圓形入口拿掉了');
   ok(!(await mf.$('.wos-hubfr')), '還沒點之前不載入角色搜尋（省資源）');
   await shot(p, 'chat-nav');
 
-  await mf.locator('[data-wx-tab="hub"]:visible, [data-wos-tab="hub"]:visible').first().click();
+  await openHub(mf);
   const hf = await waitFrame(p, 'Library.html?in=chat');
   await until(() => hf.evaluate(() => window.YWHub && YWHub.S.list.length >= 30 && YWHub.S.st.off === 'ready'), '角色搜尋載入官方角色', 30000);
   await sleep(800);
@@ -127,7 +128,7 @@ async function chatTab() {
   ok(look.bg === 'rgb(11, 20, 36)', '深藍底（#0B1424），不是全站的淺色', look.bg);
   const geo = await mf.evaluate(() => {
     const fr = document.querySelector('.wos-hubfr'), pane = fr && fr.closest('.wos-pane');
-    const navs = [...document.querySelectorAll('nav')].filter((n) => n.querySelector('[data-wx-tab="hub"],[data-wos-tab="hub"]') && n.getBoundingClientRect().height > 0 && getComputedStyle(n).visibility !== 'hidden' && getComputedStyle(n).display !== 'none');
+    const navs = [...document.querySelectorAll('nav')].filter((n) => n.querySelector('[data-wx-tab="inbox"],[data-wos-tab="inbox"]') && n.getBoundingClientRect().height > 0 && getComputedStyle(n).visibility !== 'hidden' && getComputedStyle(n).display !== 'none');
     const nr = navs.length ? navs[navs.length - 1].getBoundingClientRect() : null;
     return { fb: fr ? fr.getBoundingClientRect().bottom : -1, nt: nr ? nr.top : -1, on: !!(pane && pane.classList.contains('on')), ready: !!(pane && pane.classList.contains('ready')) };
   });
@@ -250,14 +251,14 @@ async function chatTab() {
   await mf.evaluate(() => WOS.handleBack());
   await sleep(500);
   ok(!(await hf.evaluate(() => YWHub.pageOpen && YWHub.pageOpen())), '返回：先收起角色詳情');
-  ok((await visTabs(mf)).indexOf('hub') >= 0 && await mf.evaluate(() => !!document.querySelector('.wos-hubpane.on')), '返回一次之後還在「角色」分頁');
+  ok(await mf.evaluate(() => !!document.querySelector('.wos-hubpane.on')), '返回一次之後還在角色中心');
   await mf.evaluate(() => WOS.handleBack());
   await sleep(600);
-  ok(await mf.evaluate(() => !document.querySelector('.wos-hubpane.on')), '再返回：回到消息分頁');
+  ok(await mf.evaluate(() => !document.querySelector('.wos-hubpane.on')), '再返回：回到「發現」');
   ok(await hf.evaluate(() => document.documentElement.classList.contains('wos-covered')), '看不見的時候角色搜尋停下來（wos:cover）');
 
   // ---- 認識 TA → 回聊天、打開對話 ----
-  await mf.locator('[data-wx-tab="hub"]:visible, [data-wos-tab="hub"]:visible').first().click();
+  await openHub(mf);
   await sleep(600);
   ok(!(await hf.evaluate(() => document.documentElement.classList.contains('wos-covered'))), '再打開：又動起來');
   await hf.evaluate((id) => YWHub.openDetail(id), id);

@@ -261,12 +261,12 @@
       if (want && !has) {
         var L = document.createElement('div'), R = document.createElement('div');
         L.className = 'lq-cap lq-capL'; R.className = 'lq-cap lq-capR';
-        ['inbox', 'hub', 'contacts', 'discover'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) L.appendChild(b); });
+        ['inbox', 'contacts', 'discover'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) L.appendChild(b); });
         var mb = nav.querySelector('[data-wx-tab="me"]');
         if (mb) { R.appendChild(mb); var av = document.createElement('span'); av.className = 'lq-meav'; av.innerHTML = x.avatar(x.me.name, x.me.av, 'xs'); R.appendChild(av); }
         nav.appendChild(L); nav.appendChild(R); nav.classList.add('lq-nav');
       } else if (!want && has) {
-        ['inbox', 'hub', 'contacts', 'discover', 'me'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) nav.appendChild(b); });
+        ['inbox', 'contacts', 'discover', 'me'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) nav.appendChild(b); });
         Array.prototype.forEach.call(nav.querySelectorAll('.lq-cap'), function (c) { c.remove(); });
         nav.classList.remove('lq-nav');
       }
@@ -288,13 +288,13 @@
         '<button type="button" class="lq-ib" data-wx="tab" data-t="me" aria-label="我">' + svg(IC.user) + '</button></div>';
     }
     function capsule(list, label, act, extra) {
-      return '<button type="button" class="lq-pill lq-glass" ' + act + ' aria-label="' + esc(label) + '"><span class="stk">' + list.slice(0, 3).map(function (c) { return x.avatar(c.name, c.avatar, 'xs'); }).join('') + '</span><b>' + esc(label) + '</b>' + (extra || '') + '</button>';
+      return '<button type="button" class="lq-pill lq-glass" ' + act + ' aria-label="' + esc(label) + '"><span class="stk">' + list.slice(0, 3).map(function (c) { return x.face(c, 'xs'); }).join('') + '</span><b>' + esc(label) + '</b>' + (extra || '') + '</button>';
     }
     function rowL(c) {
       var p = x.preview(c), st = stars().indexOf(c.key) >= 0;
-      return '<button type="button" class="lq-row lq-glass lq-d" data-wx="open" data-k="' + esc(c.key) + '" data-lq-star="' + esc(c.key) + '">' + x.avatar(c.name, c.avatar) +
-        '<span class="tx"><b><span>' + esc(c.name) + (x.label?.(c) || '') + (st ? '<i class="lq-st" aria-label="星標">★</i>' : '') + '</span><small>' + esc(x.ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
-        (c.unread ? '<span class="wx-badge">' + c.unread + '</span>' : '') + '</button>';
+      return '<button type="button" class="lq-row lq-glass lq-d" data-wx="open" data-k="' + esc(c.key) + '" data-lq-star="' + esc(c.key) + '">' + x.face(c) +
+        '<span class="tx"><b><span>' + esc(c.name) + (x.label?.(c) || '') + (x.marks?.(c) || '') + (st ? '<i class="lq-st" aria-label="星標">★</i>' : '') + '</span><small>' + esc(x.ago(c.ts)) + '</small></b><small' + (p.ty ? ' class="ty"' : '') + '>' + esc(p.t) + '</small></span>' +
+        (c.unread ? '<span class="wx-badge">' + c.unread + '</span>' : x.hush?.(c) || '') + '</button>';
     }
     function music() {
       var m = x.musicState();

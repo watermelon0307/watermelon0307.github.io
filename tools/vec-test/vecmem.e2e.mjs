@@ -221,11 +221,14 @@ async function run(BR) {
     // 聊天外觀會取代原始 HTML 的導覽，等實際可見的分頁綁定完成。
     const currentTab = tab => mf.locator('[data-wx-tab="' + tab + '"][aria-current="page"]:visible').first();
     await currentTab('inbox').waitFor();
+    // 2026-12：角色中心不再是分頁，從「發現」的「AI 角色中心」進去，亮著的還是「發現」
+    await mf.locator('[data-wx-tab="discover"]:visible').first().click();
+    await currentTab('discover').waitFor();
     const [hf] = await Promise.all([
       p.waitForEvent('framenavigated', { predicate: f => f.url().includes('/os/Library.html?in=chat') }),
-      mf.getByRole('button', { name: '角色', exact: true }).click()
+      mf.locator('.wx-pane.on [data-wx="hub"]').click()
     ]);
-    await currentTab('hub').waitFor();
+    await currentTab('discover').waitFor();
     await hf.waitForFunction(() => window.YWHub?.S.st.off === 'ready' && window.YWHub.S.list.length);
     const audit = await hf.evaluate(() => {
       const index = YWHub.S.list, E = YWHubEngine, expected = new Map();

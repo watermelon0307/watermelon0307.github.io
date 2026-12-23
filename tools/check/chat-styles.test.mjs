@@ -20,7 +20,8 @@ for (const s of list) {
   assert.equal(s.n.length, 5, s.id + ' 的名字要有五種語言'); assert.equal(s.s.length, 5, s.id + ' 的副標要有五種語言');
   assert.ok([...s.n, ...s.s].every((x) => x && x.trim()), s.id + ' 的名字與副標不能空白');
   assert.ok(['float', 'bar', 'rail'].includes(s.nav.kind), s.id + ' 的分頁列樣式');
-  for (const k of ['inbox', 'hub', 'contacts', 'discover']) assert.ok(s.nav.tabs.some((t) => t[0] === k), s.id + ' 少了分頁 ' + k);
+  // 2026-12：每一套都是同樣四個分頁（名字與左右順序可以自己排）；角色中心從通訊錄、發現進去
+  assert.deepEqual(Array.from(s.nav.tabs, (t) => t[0]).sort(), ['contacts', 'discover', 'inbox', 'me'], s.id + ' 的分頁要剛好是訊息、通訊錄、發現、我的');
 }
 assert.deepEqual(readdirSync(ROOT + 'os/chat-styles').filter((x) => x !== 'img').sort(), Object.keys(kits).map((x) => x + '.css').sort(), 'os/chat-styles/ 的檔案要跟登記表一致');
 

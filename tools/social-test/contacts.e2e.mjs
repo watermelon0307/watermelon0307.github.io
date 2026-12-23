@@ -1,0 +1,94 @@
+// 聊天首頁的四個分頁與通訊錄：分頁、入口、字母分段與索引、搜尋與篩選、長按（置頂、免打擾、隱藏、備註、刪除），改完在同一個帳號的另一台裝置也一樣。
+// 跑法跟其他 e2e 一樣（先開 tools/social-test/server.mjs）。
+import assert from 'node:assert/strict';
+import { account, befriend, open, sleep, done } from './kit.mjs';
+
+const A = await account('Haru'), names = ['藍瀨', '曾曉光', 'Akira', '單車', '夏木', '凜', '詩織', '遙', '千早', 'Mio', '777', '白石', '周末'], F = {};
+for (const n of names) { F[n] = await account(n); F[n].room = await befriend(A, F[n]); }
+const say = (n, text) => F[n].rpc('send', { p_room: F[n].room, p_kind: 'text', p_body: text, p_meta: {}, p_client_id: crypto.randomUUID() });
+const askOf = await account('新朋友'); await askOf.rpc('request', { p_code: A.me.code, p_note: '嗨' });
+const gid = (await A.rpc('group_create', { p_name: '週末看片會', p_ids: [F.藍瀨.me.id, F.Mio.me.id] })).room;
+await F.藍瀨.rpc('mood', { p_mood: { key: 'study', text: '', emoji: '' } });
+await A.rpc('friend_set', { p_friend: F.藍瀨.me.id, p_patch: { starred: true } });
+await A.rpc('tag_save', { p_name: '同學', p_color: 1, p_members: [F.Akira.me.id, F.Mio.me.id] });
+await say('藍瀨', '早安'); await say('Akira', '今晚打副本');
+
+const seed = { 'warmth.lang': 'zh-Hant', 'warmth.cloud.asked': A.session.user.id };
+const start = async (a) => { await open(a, { seed }); await a.nav('Main.dc.html'); const f = a.frame('Main.dc.html'); await f.waitForSelector('[data-wx="open"][data-k^="friend:"]', { timeout: 30000 }); return f; };
+const B = { ...A, nick: 'Haru 的另一台' }, f = await start(A);
+const tab = async (fr, k) => { await fr.locator(`[data-wx-tab="${k}"]:visible`).first().click(); await fr.waitForSelector(`.wx-pane.on[data-pane="wx-${k}"]`); await sleep(350); };
+const pane = (fr) => fr.locator('.wx-pane.on'), key = (n) => 'friend:' + F[n].room, line = (fr, n) => fr.locator(`.wx-pane.on [data-wx="open"][data-k="${key(n)}"]`);
+const until = async (fn, why, ms = 9000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(150)) if (await fn()) return; assert.fail(why); };
+
+// 1 只有四個分頁；數字各算各的
+assert.deepEqual(await f.locator('[data-wx-tab]:visible').evaluateAll((l) => l.map((b) => b.dataset.wxTab)), ['inbox', 'contacts', 'discover', 'me']);
+const bd = (k) => f.locator(`[data-wx-tab="${k}"]:visible .bd`).innerText();
+await until(async () => await bd('inbox') === '2' && await bd('contacts') === '1', '訊息 2、通訊錄 1');
+
+// 2 通訊錄：入口、分段（多音的姓照姓氏念）、星標只出現在最上面、索引
+await tab(f, 'contacts'); await f.waitForSelector('[data-letter="Z"]');
+const part = (l) => pane(f).locator(`[data-letter="${l}"] [data-wx="bk-pal"] .cs-name`).allInnerTexts();
+assert.deepEqual(await part('★'), ['藍瀨']); assert.equal((await part('L')).includes('藍瀨'), false, '星標的不重複列');
+assert.deepEqual(await part('Z'), ['曾曉光', '周末']); assert.deepEqual(await part('S'), ['單車', '詩織']); assert.deepEqual(await part('#'), ['777']);
+assert.match(await pane(f).locator('[data-letter="★"]').innerText(), /學習中/);
+const bar = f.locator('.wf-index'), wide = await bar.boundingBox(); assert.ok(wide.width >= 44, '索引要按得到');
+await bar.locator('span', { hasText: 'Z' }).click(); await sleep(200);
+assert.equal(await bar.getAttribute('aria-valuetext'), 'Z'); assert.equal(await f.locator('.wf-bubble').innerText(), 'Z');
+await f.evaluate(() => { document.querySelector('.wx-pane.on').firstChild.scrollTop = 0; });
+
+// 3 搜尋與篩選
+const q = f.locator('#wx-cq'); await q.fill('週末'); await f.waitForSelector('[data-letter="g"]'); assert.match(await pane(f).locator('[data-letter="g"]').innerText(), /週末看片會/); assert.equal(await bar.count(), 0);
+await q.fill('同學'); await f.waitForSelector('[data-letter="t"]'); assert.equal((await part('f')).length, 2, '用標籤找得到人');
+await q.fill('沒有這個人'); await f.waitForSelector('.wf-empty'); await f.locator('[data-wx="c-clear"]').click(); await f.waitForSelector('[data-letter="A"]');
+await f.locator('[data-wx="bk-filter"]').click(); await f.locator('.wf-chip', { hasText: '共同群聊' }).click(); await f.waitForSelector('[data-letter="f"]'); await until(async () => (await part('f')).length === 2, '共同群聊兩位');
+await f.locator('[data-wx="bk-filter"]').click(); await f.waitForSelector('[data-letter="A"]');
+
+// 4 好友頁打得開；收起來還在通訊錄
+await pane(f).locator('[data-wx="bk-pal"]', { hasText: '白石' }).click(); await until(() => A.frame('Social.html'), '好友頁'); await A.frame('Social.html').waitForSelector('text=白石');
+await f.evaluate(() => window.WOS.closeNested()); await sleep(500); assert.equal(await f.locator('[data-wx-tab="contacts"]:visible').getAttribute('aria-selected') ?? 'true', 'true');
+
+// 5 AI 角色中心不佔分頁：進得去，返回回到通訊錄
+await pane(f).locator('[data-wx="hub"]').click(); await until(() => A.p.frames().some((x) => /Library/.test(x.url())), '角色中心');
+assert.equal(await f.locator('[data-wx-tab]:visible.on').first().getAttribute('data-wx-tab'), 'contacts', '亮的還是通訊錄'); await sleep(700);
+await A.p.evaluate(() => window.WarmthOS.back?.()); await until(async () => (await f.locator('#wx-cq:visible').count()) === 1, '返回要回到通訊錄');
+
+// 6 發現、我的：每一列都有去處
+await tab(f, 'discover'); const seen = await pane(f).innerText(); for (const s of ['朋友圈', '同好匹配', '我的坑單', '小遊戲', '掃一掃', 'AI 角色中心']) assert.ok(seen.includes(s), '發現少了 ' + s);
+await tab(f, 'me'); const mine = await pane(f).innerText(); for (const s of [A.me.handle, '名片與主頁', '我的收藏', '裝扮', '錢包', '隱私', '帳號安全', '設定']) assert.ok(mine.includes(s), '我的少了 ' + s);
+
+// 7 長按：置頂、免打擾、隱藏；在另一台也一樣
+await tab(f, 'inbox'); const g = await start(B);
+const menu = async (fr, n, text) => { await line(fr, n).click({ button: 'right' }); const it = fr.locator('[role=menuitem]', { hasText: text }).first(); await it.waitFor(); await it.click(); };
+const firstRow = (fr) => fr.locator('.wx-pane.on [data-wx="open"][data-k^="friend:"]').first().getAttribute('data-k');
+await menu(f, '周末', '置頂'); await until(async () => await firstRow(f) === key('周末'), '置頂要到最上面'); await until(async () => await firstRow(g) === key('周末'), '另一台也置頂', 20000);
+await menu(f, 'Akira', '免打擾'); await until(async () => (await line(f, 'Akira').locator('.wf-mute').count()) === 1, '免打擾的小鈴鐺'); await until(async () => await bd('inbox') === '1', '免打擾不算數字');
+await until(async () => (await line(g, 'Akira').locator('.wf-mute').count()) === 1, '另一台也免打擾', 20000);
+await menu(f, '藍瀨', '標為已讀'); await until(async () => (await f.locator('[data-wx-tab="inbox"]:visible .bd').count()) === 0, '已讀之後沒有數字');
+await until(async () => (await A.rpc('rooms')).rooms.find((r) => r.id === F.藍瀨.room).unread === 0, '伺服器也是已讀');
+await menu(f, '夏木', '隱藏'); await until(async () => (await line(f, '夏木').count()) === 0, '隱藏之後不在列表'); await until(async () => (await line(g, '夏木').count()) === 0, '另一台也隱藏', 20000);
+await say('夏木', '你在嗎'); await sleep(2500); assert.equal(await line(f, '夏木').count(), 0, '有新訊息也不跳出來');
+await f.locator('#wx-q').fill('夏木'); await until(async () => (await line(f, '夏木').count()) === 1, '搜名字找得到'); await f.locator('#wx-q').fill(''); await sleep(400);
+// 群聊的隱藏
+const gk = `.wx-pane.on [data-k="friend:${gid}"]`; await f.locator(gk).click({ button: 'right' }); await f.locator('[role=menuitem]', { hasText: '隱藏' }).click(); await until(async () => (await f.locator(gk).count()) === 0, '群聊也能隱藏'); await until(async () => (await g.locator(gk).count()) === 0, '群聊的隱藏在另一台也一樣', 20000);
+await until(async () => (await A.rpc('rooms')).rooms.find((r) => r.id === gid).muted === true, '隱藏的群聊不通知');
+await tab(f, 'contacts'); await f.locator('.wf-lost', { hasText: '2' }).click(); await until(() => A.frame('Social.html#hidden'), '隱藏的聊天'); const s = A.frame('Social.html#hidden'); await s.waitForSelector('text=週末看片會');
+await s.locator('.so-row', { hasText: '夏木' }).locator('button', { hasText: '恢復' }).click(); await s.waitForSelector('text=夏木', { state: 'detached' });
+await s.locator('.so-row', { hasText: '週末看片會' }).locator('button', { hasText: '恢復' }).click(); await s.waitForSelector('text=沒有隱藏的聊天');
+await until(async () => (await A.rpc('rooms')).rooms.find((r) => r.id === gid).muted === false, '恢復後通知也回來');
+await f.evaluate(() => window.WOS.closeNested()); await tab(f, 'inbox'); await until(async () => (await line(f, '夏木').count()) === 1 && (await f.locator(gk).count()) === 1, '恢復之後回到列表');
+
+// 8 遊戲搭子、星標：頁面打得開
+for (const [hash, text] of [['#buddies', '還沒有遊戲搭子'], ['#stars', '藍瀨']]) { await f.evaluate((h) => window.WOS.openNested('Social', h), hash); await until(() => A.frame('Social.html' + hash), hash); await A.frame('Social.html' + hash).waitForSelector('text=' + text); await f.evaluate(() => window.WOS.closeNested()); await sleep(500); }
+// 9 刪除好友要再確認一次
+await menu(f, '千早', '刪除好友'); await f.locator('button:visible', { hasText: /^刪除$/ }).last().click(); await until(async () => (await line(f, '千早').count()) === 0, '刪掉了'); await until(async () => !(await A.rpc('contacts')).friends.some((x) => x.id === F.千早.me.id), '伺服器也不是好友');
+// 對方封鎖我：通訊錄裡不再出現（聊天室留著、送不出去，伺服器不告訴原因）；那個聊天室還是可以隱藏、找回
+await F.凜.rpc('block', { p_user: A.me.id });
+await tab(f, 'contacts'); await until(async () => (await pane(f).locator('[data-wx="bk-pal"]', { hasText: '凜' }).count()) === 0, '通訊錄沒有了', 25000); await tab(f, 'inbox');
+await menu(f, '凜', '隱藏'); await until(async () => (await line(f, '凜').count()) === 0, '不是好友的聊天也能隱藏');
+await until(async () => (await A.rpc('prefs'))['rooms.hidden']?.v?.[F.凜.room], '記在帳號上');
+// 我封鎖對方：兩邊都清掉
+await A.rpc('block', { p_user: F.遙.me.id }); await until(async () => (await line(f, '遙').count()) === 0, '封鎖之後從列表消失', 25000);
+// 10 朋友的字沒有進 AI 那邊
+assert.equal(await f.evaluate(() => Object.entries({ ...localStorage }).filter(([k, v]) => !/^(warmth\.(link|acct)|yowen_supabase)/.test(k) && /今晚打副本/.test(v)).map(([k]) => k).join()), '', '好友的訊息只能待在好友功能自己的快取裡');
+assert.deepEqual([A.errors, B.errors], [[], []]);
+await done(); console.log('contacts: 四個分頁、通訊錄、長按與兩台同步 PASS');

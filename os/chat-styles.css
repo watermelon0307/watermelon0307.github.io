@@ -110,7 +110,6 @@ html body .cs-on > .wos-pane.wx-pane {
   /* 舊元件（搜尋結果、音樂卡）吃的變數接到新的色票上 */
   --wx-tx: var(--c-ink); --wx-sub: var(--c-ink-2); --wx-dim: var(--c-ink-3); --wx-line: var(--c-line); --wx-glass: var(--c-surface); --wx-glass2: var(--c-fill-2);
   --wx-sh: var(--c-edge), var(--c-shadow); --wx-pill: var(--c-btn); --wx-pill-ink: var(--c-btn-ink); --wx-sel: var(--c-fill); --wx-ac: var(--c-acc); --wx-font: var(--c-sans);
-  --wx-scrub: var(--c-nav-solid); --wx-scrub-ink: var(--c-ink-2);
 }
 html body .cs-on > .wos-pane.wx-pane:not([data-pane="wx-inbox"]) { background: var(--c-bg2) !important; }
 .cs-on > .wx-floor { background: var(--c-bg) !important; }
@@ -118,7 +117,7 @@ html body .cs-on > .wos-pane.wx-pane:not([data-pane="wx-inbox"]) { background: v
 .cs-on > .wx-fab { display: none; }
 .cs-on { --cs-pad: 20px; --cs-navh: 96px; }
 .cs-on .wx-scroll { padding: 0 0 calc(var(--cs-navh) + 20px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.cs-on .wx-glass, .cs-on .wx-search, .cs-on .wx-bubble { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.cs-on .wx-glass, .cs-on .wx-search { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cs-on .wx-pane :is(button, a, [tabindex]):focus-visible { outline: 2px solid var(--c-acc); outline-offset: 2px; }
 .cs-on .wx-pane svg.s { stroke-width: 1.6; }
 .cs-on .av { background: var(--c-fill-2); color: var(--c-ink-2); border-radius: var(--c-av-r); font-weight: 600; }
@@ -182,6 +181,11 @@ html body .cs-on > .wos-pane.wx-pane:not([data-pane="wx-inbox"]) { background: v
 .cs-fnrow + .cs-fnrow::before { left: 70px; }
 .cs-fi { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: var(--c-fill); color: var(--c-ink-2); }
 .cs-fi svg { width: 21px; height: 21px; }
+html .cs-on .cs-row.cs-fnrow.cs-one { min-height: 52px; padding-top: 6px; padding-bottom: 6px; }
+.cs-one .cs-fi { width: 34px; height: 34px; border-radius: 11px; }
+.cs-one .cs-fi svg { width: 19px; height: 19px; }
+.cs-fnrow.cs-one + .cs-one::before { left: 64px; }
+.cs-pcard { flex: none; }
 .cs-fnrow .cs-name { font-weight: 500; }
 .cs-fnrow .cs-prev { font-size: 12.5px; }
 .cs-chev { flex: none; color: var(--c-ink-3); display: grid; place-items: center; }
@@ -191,7 +195,7 @@ html body .cs-on > .wos-pane.wx-pane:not([data-pane="wx-inbox"]) { background: v
 .cs-stack .av:first-child { margin-left: 0; }
 .cs-sect { margin: 18px calc(var(--cs-pad) + 16px) 0; padding-bottom: 6px; box-shadow: inset 0 -1px 0 var(--c-line); font: 600 13px/1.3 var(--c-title); letter-spacing: .08em; color: var(--c-ink-3); }
 .cs-cgrp .cs-group { margin-top: 4px; background: none; box-shadow: none; border-radius: 0; }
-.cs-cgrp .cs-crow + .cs-crow::before { right: 0; }
+.cs-cgrp .cs-crow + .cs-crow::before { right: 16px; }
 .cs-crow { min-height: 64px; padding: 8px 16px; }
 .cs-crow .av.cs-av { width: 44px; height: 44px; }
 .cs-crow + .cs-crow::before { left: 74px; }
@@ -223,11 +227,6 @@ html body .cs-on > .wos-pane.wx-pane:not([data-pane="wx-inbox"]) { background: v
 .cs-story.un .av.cs-av-l { background: var(--c-ring); color: #fff; }
 .av.cs-av-xs { width: 26px; height: 26px; font-size: 11px; }
 .av.cs-av-s { width: 36px; height: 36px; font-size: 14px; }
-
-/* A–Z 索引：角色多的時候才出現 */
-.cs-on .wx-scrub, .cs-on .wx-bubble { display: none; }
-.cs-on .cs-many > .wx-scrub { display: flex; bottom: calc(var(--cs-navh) + 8px); background: var(--c-nav-solid); box-shadow: 0 0 0 1px var(--c-line), var(--c-shadow); }
-.cs-on .cs-many > .wx-bubble { display: grid; bottom: calc(var(--cs-navh) + 50px); background: var(--c-sheet); box-shadow: 0 0 0 1px var(--c-line), var(--c-float); }
 
 /* 搜尋結果（wx.js 原本的結構，換成新的色票） */
 .cs-on .wx-sres { margin: 14px var(--cs-pad) 0; }
@@ -608,7 +607,6 @@ html[data-chat-style="night"] .cs-fi { width: 32px; height: 32px; background: no
 html[data-chat-style="night"] .cs-sect { font: 700 12px/1.3 var(--c-sans); letter-spacing: .02em; color: var(--c-ink-3); margin: 16px 16px 0; }
 html[data-chat-style="night"] .cs-cgrp .cs-group { margin-top: 4px; background: none; }
 html[data-chat-style="night"] .cs-pn b { font: 700 20px/1.3 var(--c-sans); letter-spacing: 0; }
-html[data-chat-style="night"] .cs-on .cs-many > .wx-scrub { left: 78px; right: 10px; bottom: 12px; }
 html[data-chat-style="night"] .cs-nav [data-wx-tab], html[data-chat-style="night"] .cs-nav .cs-rb { flex: none; width: 48px; height: 48px; min-height: 48px; border-radius: 16px; background: var(--c-surface); color: var(--c-nav-ink); display: grid; place-items: center; transition: border-radius .2s, background .2s, color .2s; }
 html[data-chat-style="night"] .cs-nav .cs-rb { border-radius: 24px; }
 html[data-chat-style="night"] .cs-nav .cs-rb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

@@ -30,7 +30,7 @@ async function check({delay='',fail='',disabled=false,data=''}={}) {
             window.inboxSignals.push({
               base:!!doc.querySelector('.wos-chatnav [data-wos-tab]'),
               themed:!!doc.querySelector('.wx-on .wx-nav') && !!doc.querySelector('#wx-q'),
-              friends:!!doc.querySelector('.wf-add[data-wx="friends"]') && !!win.WarmthLink && !!win.WarmthFriends,
+              friends:!!doc.querySelector('.wf-tabs [data-wx="filter"]') && !!win.WarmthLink && !!win.WarmthFriends,
               styles:['wx-css','wxl-css'].every(id=>!!doc.getElementById(id)?.sheet),
               order:win.chatOrder||[],
               fixture:!!win.WOS.instance()?.__live?.keyOfConv?.check_inbox,

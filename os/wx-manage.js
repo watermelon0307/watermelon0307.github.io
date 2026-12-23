@@ -44,7 +44,7 @@
     '.wxm-acts{position:fixed;z-index:2147482000;display:flex;align-items:stretch;overflow:hidden;border-radius:0 16px 16px 0;pointer-events:auto}',
     '.wxm-acts button{flex:1 0 0;min-width:0;border:0;margin:0;padding:0 4px;color:#fff;font:600 13px/1.2 "Noto Sans TC",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}',
     '.wxm-acts button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
-    '.wxm-acts .pin{background:#6C7F9B}.wxm-acts .hide{background:#8A93A6}.wxm-acts .del{background:#E0564F}',
+    '.wxm-acts .pin{background:#6C7F9B}.wxm-acts .hide{background:#8A93A6}.wxm-acts .low{background:#A9B0BF}.wxm-acts .del{background:#E0564F}',
     // 長按的選單與刪除確認
     '.wxm-scrim{position:fixed;inset:0;z-index:2147483000;background:rgba(8,12,22,.38);opacity:0;transition:opacity .22s ease;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}',
     '.wxm-scrim.on{opacity:1}',
@@ -83,17 +83,19 @@
     pin: 'M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6', unpin: 'M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6M4 4l16 16',
     read: 'M4 12.5l5 5L20 6.5', hide: 'M3 12s3.5-6 9-6c2 0 3.7.8 5 1.8M21 12s-3.5 6-9 6c-2 0-3.7-.8-5-1.8M4 4l16 16',
     del: 'M5 7h14M10 11v6M14 11v6M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5h6V7',
+    mute: 'M10.3 20a2 2 0 0 0 3.4 0M17 16.5H4.5C6 14.5 6.5 12 6.5 9c0-.6.1-1.2.3-1.7M9 4.3A5.5 5.5 0 0 1 17.5 9c0 2.3.4 4.2 1.2 5.7M3 3l18 18',
     star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z'
   };
   var PINF = 'M9 3h6l-1 5.5 3.2 3V14H6.8v-2.5L10 8.5zM11.2 14h1.6v7h-1.6z';
   function ic(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
 
-  /** x：wx.js 給的 { inst, W, layer, panes, convs(all), paint(force), esc, avatar, LQ() } */
+  /** x：wx.js 給的 { inst, W, layer, panes, friends, convs(all), paint(force), esc, avatar, LQ() }；真人聊天（key 是 friend:…）的動作在 friends.js */
   function attach(x) {
     var inst = x.inst, W = x.W, esc = x.esc, inbox = x.panes.inbox;
     if (!document.getElementById('wxm-css')) { var st = document.createElement('style'); st.id = 'wxm-css'; st.textContent = CSS; document.head.appendChild(st); }
     function dark() { try { return (localStorage.getItem('warmth.wx.tone') || '') === 'dk'; } catch (e) { return false; } }
-    function find(k) { return x.convs(true).filter(function (c) { return c.key === k; })[0] || null; }
+    function find(k) { return /^friend:/.test(k || '') ? (x.friends && x.friends.find(k)) || null : x.convs(true).filter(function (c) { return c.key === k; })[0] || null; }
+    function sorry(e) { W.toast((e && e.message) || '沒有改成功，稍後再試'); }
     function repaint() { x.paint(true); }
     function vibe() { try { navigator.vibrate && navigator.vibrate(10); } catch (e) { /* 略過 */ } }
 
@@ -199,6 +201,7 @@
     }
     function conversationActions(c, back) {
       if (!c || modal) return [];
+      if (c.remote) return x.friends.actions(c);
       const LQ=x.LQ?.(), star=LQ?.on?.() && LQ.starOf ? LQ.starOf(c.key) : null;
       const act=(label,icon,run,opts)=>({label,icon,run,valid:()=>find(c.key)?.id===c.id,...opts});
       const items=[act(c.pinned?'取消置頂':'置頂','↑',()=>setPin(c,!c.pinned))];
@@ -217,6 +220,8 @@
         end(); closeSwipe(true);
         return conversationActions(find(row.dataset.k),row);
       });
+      // 通訊錄裡的好友：長按是同一份選單（對象是和他的聊天）
+      if (x.friends) registerMenu('[data-wx="bk-pal"][data-id]',row=>{ const c=x.friends.roomOf(row.dataset.id); return c ? x.friends.actions(c) : []; });
     }).catch(()=>W.toast('選單載入失敗，請重新整理'));
     function menu(c) {
       const back=Array.from(inbox.querySelectorAll('[data-k]')).find(el=>el.dataset.k===c.key) || inbox;
@@ -261,13 +266,15 @@
       var el = document.createElement('div');
       el.className = 'wxm-acts'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', '和 ' + c.name + ' 的聊天');
       el.innerHTML = '<button type="button" class="pin" data-s="' + (c.pinned ? 'unpin' : 'pin') + '">' + ic(c.pinned ? IC.unpin : IC.pin) + (c.pinned ? '取消置頂' : '置頂') + '</button>' +
+        (c.remote ? '<button type="button" class="hide" data-s="mute">' + ic(IC.mute) + (c.muted ? '開啟通知' : '免打擾') + '</button><button type="button" class="low" data-s="hide">' + ic(IC.hide) + '隱藏</button>' :
         '<button type="button" class="hide" data-s="hide">' + ic(IC.hide) + '不顯示</button>' +
-        '<button type="button" class="del" data-s="del">' + ic(IC.del) + '刪除</button>';
+        '<button type="button" class="del" data-s="del">' + ic(IC.del) + '刪除</button>');
       document.body.appendChild(el);
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-s]'); if (!b) return;
         var s = b.getAttribute('data-s');
         closeSwipe();
+        if (c.remote) { (s === 'hide' ? x.friends.hide(c) : x.friends.room(c, s === 'mute' ? { muted: !c.muted } : { pinned: s === 'pin' })).catch(sorry); return; }
         if (s === 'del') confirmDel(c, row);
         else if (s === 'hide') doHide(c);
         else setPin(c, s === 'pin');
@@ -344,7 +351,7 @@
     inbox.addEventListener('keydown', function (e) {
       var row = rowOf(e.target); if (!row) return;
       var c = find(row.getAttribute('data-k')); if (!c) return;
-      if (e.key === 'Delete') { e.preventDefault(); confirmDel(c, row); }
+      if (e.key === 'Delete' && !c.remote) { e.preventDefault(); confirmDel(c, row); }
     });
     // 捲動、換分頁、重畫：收起左滑
     inbox.addEventListener('scroll', function () { if (acts) closeSwipe(true); }, true);
@@ -356,9 +363,9 @@
       decT = 0;
       if (acts && !acts.row.isConnected) closeSwipe(true);
       var pins = {};
-      x.convs(true).forEach(function (c) { if (c.pinned) pins[c.key] = 1; });
+      (x.friends ? x.friends.merge(x.convs(true), true) : x.convs(true)).forEach(function (c) { if (c.pinned) pins[c.key] = 1; });
       Array.prototype.forEach.call(inbox.querySelectorAll('[data-wx="open"][data-k]'), function (r) {
-        if (r.matches(SW)) { r.classList.add('wxm-sw'); r.setAttribute('aria-description', '長按或往左滑可以置頂、不顯示或刪除'); }
+        if (r.matches(SW)) { r.classList.add('wxm-sw'); r.setAttribute('aria-description', '長按或往左滑有更多操作'); }
         var has = r.querySelector(':scope > .wxm-pinm'), want = !!pins[r.getAttribute('data-k')] && r.matches(SW);
         if (want && !has) {
           if (getComputedStyle(r).position === 'static') r.style.position = 'relative';
