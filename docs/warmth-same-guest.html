@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="群裡有同名角色時，從先前的問題或對應回覆接著問，確認引文、邀請人和送出結果。">
+<title>餘溫｜在真人群聊追問同一位角色</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#question">群組</a><a href="#menu">選單</a><a href="#check">核對</a><a href="#draft">草稿</a><a href="#answer">回覆</a><a href="#recover">取回</a>
+</div></nav>
+<main>
+<section id="question">
+<header><span>餘溫　WARMTH LINK</span><span>01 / 06</span></header>
+<h1>認出要接話的那位阿澄</h1>
+<p>小夏問「阿澄，你平常怎麼叫我？」。群裡有兩位阿澄。看問題上方的「小禾帶來」，就知道小夏問的是哪一位。</p>
+<figure><img src="warmth-same-guest/question.png" width="390" height="844" alt="上方兩個角色都叫阿澄。小夏的問題點名了小禾帶來的阿澄。"></figure>
+<p class="note">在已經全員同意 AI 參與的真人群組中，找一則有點名的文字提問。新加入前的問題不能用來追問。</p>
+<footer><span>群聊追問 · 手機操作圖</span><a href="#menu">打開訊息選單</a></footer>
+</section>
+<section id="menu">
+<header><span>餘溫　WARMTH LINK</span><span>02 / 06</span></header>
+<h2>長按問題或對應的回覆</h2>
+<p>長按那則問題，選「問同一位角色」。如果角色已經回覆，也可以從那則回覆打開選單。</p>
+<figure><img src="warmth-same-guest/menu.png" width="390" height="844" alt="訊息選單第二項為「問同一位角色」，下方另有「引用」。"></figure>
+<p class="note">從回覆開始時，系統會找回當時的真人提問。若無法核對原文或角色，可以另寫完整問題，再手動點名。</p>
+<footer><span>群聊追問 · 手機操作圖</span><a href="#check">確認邀請人</a></footer>
+</section>
+<section id="check">
+<header><span>餘溫　WARMTH LINK</span><span>03 / 06</span></header>
+<h2>先核對原文和邀請人</h2>
+<p>這裡顯示「阿澄・小禾帶來」和小夏的問題。點「帶入輸入列」，替換原本的引用和點名，留下你寫好的文字。</p>
+<figure><img src="warmth-same-guest/check.png" width="390" height="844" alt="確認視窗顯示角色、邀請人、引用原文、額度說明和「帶入輸入列」。"></figure>
+<p class="note">到這一步還沒傳訊息。送出後全群都能看到。如果邀請人不在，由官方模型代答會使用發問者的對話額度。</p>
+<footer><span>群聊追問 · 手機操作圖</span><a href="#draft">試寫一句</a></footer>
+</section>
+<section id="draft">
+<header><span>餘溫　WARMTH LINK</span><span>04 / 06</span></header>
+<h2>這次由你問「那我呢？」</h2>
+<p>核對輸入列上方的引用和角色，再寫下「那我呢？」。在同一分頁回到聊天列表，再進群組，可以接著寫。</p>
+<figure><img src="warmth-same-guest/draft.png" width="390" height="844" alt="輸入列保留小夏的問題、由小禾帶來的阿澄和待送出的「那我呢？」。"></figure>
+<p class="note">兩個 × 分別取消引用和點名。離開前要先輸入文字。草稿只在這個分頁暫存，送出前請再確認一次。</p>
+<footer><span>群聊追問 · 手機操作圖</span><a href="#answer">看群組中的回覆</a></footer>
+</section>
+<section id="answer">
+<header><span>餘溫　WARMTH LINK</span><span>05 / 06</span></header>
+<h2>看角色回答的是誰</h2>
+<p>按箭頭送出。這次提問者是小文。群裡只出現一個新回答，阿澄按小文在這個群組的稱呼，回了「阿文」。</p>
+<figure><img src="warmth-same-guest/answer.png" width="390" height="844" alt="小文的追問連著小夏的問題。下方只有一位阿澄回覆，標有「回覆這次點名・你」。"></figure>
+<p class="note">圖中使用測試帳號和本機模型。稱呼取決於群內設定。未開啟離線代答時，邀請人不在就可能需要等一等。</p>
+<footer><span>群聊追問 · 手機操作圖</span><a href="#recover">沒送到怎麼辦</a></footer>
+</section>
+<section id="recover">
+<header><span>餘溫　WARMTH LINK</span><span>06 / 06</span></header>
+<h2>原問題改過，怎麼取回文字？</h2>
+<p>送出時，對方正好把問題改成問地點。伺服器拒絕這則追問。點「取回文字」，取消失效的引用，再核對新問題。</p>
+<figure><img src="warmth-same-guest/recover.png" width="390" height="844" alt="對方已修改問題。追問顯示未送出，旁邊有「取回文字」。"></figure>
+<p class="note">取回前，先保留輸入列中的新草稿。若只看到網路中斷，請先核對群內是否已送達，避免重複發問。</p>
+<footer><span>群聊追問 · 手機操作圖</span><a href="../index.html">回餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
