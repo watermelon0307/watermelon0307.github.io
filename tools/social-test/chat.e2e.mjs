@@ -47,7 +47,7 @@ await g.locator('.lkc-thread', { hasText: '1 則回覆' }).waitFor(); await g.lo
 await g.evaluate(() => window.WarmthLinkExt.over.close(true));
 
 // 靜音傳送、定時傳送、送不出去說原因
-const hold = async () => { await f.locator('#lkmain .lk-send').click({ button: 'right' }); await f.waitForSelector('.so-menu'); };
+const hold = async () => { await f.locator('.so-menu').waitFor({ state: 'detached' }); await f.locator('#lkmain .lk-send').click({ button: 'right' }); await f.waitForSelector('.so-menu'); };
 await f.fill('#lk-in', '先不吵你'); await hold(); await f.getByRole('menuitem', { name: '靜音傳送' }).click(); assert.equal((await until(async () => (await last(B)).find((m) => m.body === '先不吵你'), '靜音訊息')).meta.silent, true);
 await f.fill('#lk-in', '生日快樂！'); await hold(); await f.getByRole('menuitem', { name: '定時傳送' }).click(); await f.getByRole('button', { name: /明天早上/ }).click(); await f.locator('.lkc-later', { hasText: '1 則定時訊息' }).waitFor(); assert.equal(await f.inputValue('#lk-in'), '');
 if (db) { sql(`update warmth_link_later set run_at = now() - interval '1 minute', due = now() - interval '1 minute' where pid = '${A.me.id}'; select warmth_link__chat_tick()`); await sees(g, '生日快樂！'); }

@@ -24,7 +24,7 @@ await ta('剪影猜角色', 900); await finish(A()); await A().locator('.am-boar
 const q = (await a.rpc('mini', { p_room: room, p_app: 'arcade', p_since: 0 })).items.find((x) => x.kind === 'round'); assert.ok(q.data.seed); await tc('開始', 900); await finish(C()); await A().locator('.am-board b:visible').nth(1).waitFor({ timeout: 15000 }); assert.equal(await A().locator('.am-board b:visible').count(), 2); console.log('✓ 同一局各玩各的，成績並排');
 
 // 3. 猜番：從共同坑單照規則出題
-for (const t of WORKS.slice(0, 5)) await a.rpc('mini_put', { p_room: room, p_app: 'library', p_kind: 'work', p_id: randomUUID(), p_item: { title: t, data: { cat: 'anime' } }, p_ver: null });
+await a.rpc('club_share', { p_room: room, p_put: WORKS.slice(0, 5).map((t) => ({ k: 't:' + t + '@anime', t, c: 'anime', s: 'done' })) });
 await A().locator('[aria-label="返回"]').last().click(); await sleep(500); await ta('猜番', 300); await A().locator('.ar-riddle').waitFor(); const g = (await a.rpc('mini', { p_room: room, p_app: 'arcade', p_since: 0 })).items.find((x) => x.data.qs); assert.equal(g.data.qs.length, 5); for (const x of g.data.qs) assert.ok([x.title, ...x.alt].some((t) => WORKS.includes(t)) && x.clues.length >= 4); console.log('✓ 猜番的題目來自共同坑單'); await A().locator('[aria-label="返回"]').last().click(); await sleep(400); const out = A().locator('.so-sheet button:visible', { hasText: '離開' }); if (await out.count()) await out.click(); await A().locator('.am-games:visible').waitFor();
 
 // 4. 交換問卷：各挑五題；一邊寫完時另一邊拿不到內容；都寫完才打開

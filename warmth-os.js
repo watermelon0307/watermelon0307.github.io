@@ -4761,6 +4761,32 @@
     } catch { /* 略過 */ }
   })();
 
+  // ---------- 真人好友的新訊息提醒（os/social/news.mjs）：人不在聊天室也看得到、聽得到。有真人聊天的帳號才載入，等畫面閒下來再載 ----------
+  (() => {
+    const KEY = "warmth.link.badge"; let mod = null, loading = false, asked = "";
+    const me = () => (window.YowenID?.mode === "supabase" && window.WarmthLink?.session()?.id) || "";
+    const due = () => { try { const b = JSON.parse(localStorage.getItem(KEY) || "null"); return !!(b && b.u === me() && (b.rooms || b.unread || b.requests)); } catch { return false; } };
+    const idle = (fn, ms) => setTimeout(() => (window.requestIdleCallback || setTimeout)(fn, { timeout: 4000 }), ms);
+    const run = () => {
+      const id = me(); if (!id) return;
+      if (due()) {
+        if (mod) mod.start();
+        else if (!loading) { loading = true; import("./os/social/news.mjs").then(m => { mod = m; if (due()) m.start(); }, () => { loading = false; }); }
+      } else if (asked !== id) { // 這台裝置還沒打開過聊天：問一次有沒有真人聊天
+        asked = id;
+        window.WarmthLink.rpc("news", { p_after: null }).then(r => {
+          if (id !== me() || !r || !(r.last || r.unread || r.requests)) return;
+          localStorage.setItem(KEY, JSON.stringify({ u: id, unread: r.unread || 0, requests: r.requests || 0, rooms: 1, at: Date.now() })); run();
+        }).catch(() => {}); // 沒用過好友功能，或伺服器還沒更新
+      }
+    };
+    const halt = () => { asked = ""; mod?.stop(); };
+    document.addEventListener("yowen:authenticated", () => { halt(); idle(run, 1500); });
+    document.addEventListener("yowen:logout", halt); document.addEventListener("yw:owner-leaving", halt);
+    window.addEventListener("storage", e => { if (String(e.key || "").includes(KEY) && !window.WarmthNews) idle(run, 300); }); // 第一次打開聊天首頁、加了第一位好友
+    if (document.readyState === "complete") idle(run, 2500); else window.addEventListener("load", () => idle(run, 2500), { once: true });
+  })();
+
   cover();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
   else setTimeout(boot, 0);
