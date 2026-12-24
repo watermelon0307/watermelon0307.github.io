@@ -10,7 +10,7 @@
    - 兩邊都變了，或這台第一次遇到這個帳號的存檔 → 讓使用者選，不自動決定
    不同步的：相簿、畫板、記帳等 App 自己另外開的 IndexedDB，以及語音快取（/tts/）。沒有端對端加密。
    AI、語音、圖片、舊版 MCP 等連線設定由本機存檔服務隔離。
-   只留在這台的金鑰：MCP Server 的 auth、session、網址金鑰、讀字的金鑰、網易雲雲端播放器的鑰匙與登入通行證不上傳（設定本身照樣同步），
+   只留在這台的金鑰：MCP Server 的 auth、session、網址金鑰、網易雲雲端播放器的鑰匙與登入通行證不上傳（設定本身照樣同步），
    取回別台的存檔時保留這台原本的；換一台裝置要重新填（見 SECRET）。
    要使用者自己開啟（warmth.cloud.on＝帳號 id）。只在最上層頁面執行。
    window.YWCloud：open()、status()、enable()、disable()、syncNow()；狀態改變時 window 會收到 yw-cloud-change。 */
@@ -38,7 +38,7 @@
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'connectionId', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
-    'warmth.ocr': { fields: ['key'] },                             // 讀字用的 Google Vision／Gemini 金鑰（os/ocr.js）
+    'warmth.ocr': { fields: ['key'] },                             // 文字辨識已拿掉：舊存檔裡可能還有它的 Google 金鑰，照樣不外流
     'warmth.ncm.cloud': { fields: ['token'] },                     // 網易雲雲端播放器的鑰匙 MUSIC_SECRET（warmth-os.js）
     'warmth.sing.server': { fields: ['token'] },                   // 自己架的唱歌服務的密碼（os/sing-client.js）；網址照常同步
   };

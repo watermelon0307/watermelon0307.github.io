@@ -96,9 +96,11 @@ jobs:
           node tools/check/group-memory.test.mjs
           # 記憶檔案：代稱、級別、字數、確認卡、旗標、紀錄與復原（tools/memfile-test/）
           node tools/memfile-test/memfile.test.mjs
+          # TA 拍的影片：沒按不送、只送一次、重開接著等、失敗怎麼說（tools/clip-test/，不連外）
+          node tools/clip-test/clip.test.mjs
           # 封一章：提要帶多少、草稿、封檔／解開／回溯／清空／忘記／分支時章節有沒有跟著走（tools/chat-tidy-test/chapters.test.mjs）
           node tools/chat-tidy-test/chapters.test.mjs
-          # 雲端音色：硅基流動、阿里雲百煉（說話方式、分句、接 WAV、錯誤分類、國內站與國際站）（tools/cloud-voice-test/）
+          # 雲端音色：用「AI 服務」金鑰的聲音（說話方式、錯誤分類、國內站與國際站），和拿掉的那幾家不再出現（tools/cloud-voice-test/）
           node tools/cloud-voice-test/cloud-voice.test.mjs
           node tools/check/group-turns.test.mjs
           node tools/check/group-voice.test.mjs
@@ -153,6 +155,7 @@ jobs:
           node tools/check/memory-correction.e2e.mjs
           node tools/memfile-test/memfile.e2e.mjs
           node tools/memfile-test/memfile-edge.e2e.mjs
+          node tools/clip-test/clip.e2e.mjs
           node tools/chat-tidy-test/chapters.e2e.mjs
           # 雲端音色：連接、挑聲音、調聲、額度用完怎麼說、建角色時自動配（攔下兩家的網址，不用真的金鑰）
           node tools/cloud-voice-test/voice.e2e.mjs

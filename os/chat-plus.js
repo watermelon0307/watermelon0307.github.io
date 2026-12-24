@@ -1,5 +1,5 @@
 /* 聊天室加強（WARMTH OS · 聊天）
-   - 照片：AI 傳的照片、你傳的照片畫成真的圖片，點開看大圖；從相簿或相機傳照片給 TA 看（AI 會看圖），或請 TA 把圖裡的字讀出來（OCR）
+   - 照片：AI 傳的照片、你傳的照片畫成真的圖片，點開看大圖；從相簿或相機傳照片給 TA 看（AI 會看圖）
    - 語音：TA 的語音訊息點一下用 TA 的聲音播（後端 TTS，沒有就用瀏覽器朗讀），可以轉文字，連續的語音會接著播
    - 按住說話：輸入框空著時送出鍵變成麥克風；按住說、鬆開送出語音，上滑取消、左滑轉成文字；點一下也可以（點著說，說完再按送出）
    - 紅包：照微信的打開方式——「開」字金幣翻轉、信封從弧線拆開、進到紅包詳情；封面可以換（我發的紅包、我發的轉帳、TA 發的各自設定）
@@ -281,17 +281,17 @@
       return Object.assign(vm, o);
     }
 
-    // ---------- 加號面板：照片換成真的；加上拍照（讀圖片文字在照片裡、紅包封面在紅包裡） ----------
+    // ---------- 加號面板：照片換成真的；加上拍照（紅包封面在紅包裡） ----------
     function tool(n, icon, bg, ic, run) { return { n: n, icon: icon, bg: bg, ic: ic, run: run, btn: true, link: false, href: '' }; }
     function tools(list, who) {
       var out = list.map(function (o) {
-        if (o.n === '照片') return Object.assign({}, o, { run: function () { inst.setState({ sheet: '' }); picSheet(who, 'look', ''); } });
+        if (o.n === '照片') return Object.assign({}, o, { run: function () { inst.setState({ sheet: '' }); picSheet(who); } });
         return o;
       });
       var at = out.findIndex(function (o) { return o.n === '照片'; }) + 1 || out.length;
       out.splice(at, 0,
-        tool('拍照', 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 'rgba(111,180,255,.16)', '#9FCAFF', function () { inst.setState({ sheet: '' }); picSheet(who, 'look', 'camera'); }));
-      // 讀圖片文字併進「照片」（傳照片那頁可以選「讀出圖片文字」）；紅包封面併進「紅包」（發紅包那頁的「封面設定」）——她 12/12
+        tool('拍照', 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 'rgba(111,180,255,.16)', '#9FCAFF', function () { inst.setState({ sheet: '' }); picSheet(who, 'camera'); }));
+      // 紅包封面併進「紅包」（發紅包那頁的「封面設定」）——她 12/12
       // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
       var c0 = chOf(who);
       if (W.live && window.top.WarmthChatHUD && convOf(who)) {
@@ -308,9 +308,9 @@
           if (!conv || W.isCurrentProfile?.()===false) return;
           inst.setState({sheet:''});
           window.top.WarmthToolbox.open({role:c0.id,id:conv.id,title:c0.name,
-            preview:function (file,mode) {
+            preview:function (file) {
               if (inst.state.who!==who || W.isCurrentProfile?.()===false || !document.body.isConnected) return;
-              picSheet(who,mode,null,file);
+              picSheet(who,'',file);
             }});
         }));
       }
@@ -515,7 +515,7 @@
     }
 
     // ============================================================
-    // 傳照片：讓 TA 看看（AI 看圖），或請 TA 把圖裡的字讀出來（OCR）
+    // 傳照片：讓 TA 看看（AI 看圖）
     // 縮圖、轉檔都交給最上層的 os/see.js（WarmthSee.prep：一律重新編碼、拿掉 EXIF 與 GPS、認得 HEIC）；載不到才用下面的 shrink
     // ============================================================
     function seeLib() {
@@ -540,7 +540,7 @@
         return shrink(file, purpose === 'doc' ? 2400 : 1600, purpose === 'doc' ? 0.9 : 0.85).then(function (b) { return { ok: true, blob: b }; }, function (e) { return { ok: false, text: e && e.message || '這張圖讀不出來' }; });
       });
     }
-    // TA 的模型看不看得懂圖（後端照角色用的模型、以及「這個服務看不到圖」的記號判斷）；問不到就當看得懂（不等讀字）
+    // TA 的模型看不看得懂圖（後端照角色用的模型、以及「這個服務看不到圖」的記號判斷）；問不到就當看得懂
     // 記 20 秒；在「AI 與語音」改了服務（那頁會寫 warmth.ai.rev）就馬上重問
     var seesC = {};
     window.addEventListener('storage', function (e) { if (e && e.key === 'warmth.ai.rev') seesC = {}; });
@@ -578,10 +578,10 @@
     inst.__xpKit = { overlay: overlay, closeOv: closeOv, esc: esc, svgI: svgI, cssURL: cssURL, flash: flash, nameOf: nameOf, chOf: chOf, convOf: convOf, mediaURL: mediaURL,
       refresh: refresh, seeLib: seeLib, prepPic: prepPic, sees: sees, upload: upload, stopVoice: function () { stopVoice(); }, REDUCE: REDUCE };
     window.ywDraftImage?.('draft', function (image) {
-      picSheet(inst.state.who, 'look', '', image);
-    }, flash, function (files) { picSheet(inst.state.who, 'look', '', files); });
-    function picSheet(who, mode, src, image) {
-      if (inst.__pics) inst.__pics.open(who, mode, src, image);
+      picSheet(inst.state.who, '', image);
+    }, flash, function (files) { picSheet(inst.state.who, '', files); });
+    function picSheet(who, src, image) {
+      if (inst.__pics) inst.__pics.open(who, src, image);
       else flash('傳照片的畫面還在載入，等一下再按一次');
     }
 

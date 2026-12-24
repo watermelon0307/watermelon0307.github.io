@@ -114,7 +114,16 @@ test('opt-in schedule review only reads upcoming anonymous windows with live con
   assert.equal(A.roleCommitments(D,'r0',T,T+3*H,T),null);
   assert.equal(A.roleCommitments({...D,canCompare:()=>true},'r0',T,T+41*day,T),null);
   assert.equal(before,db.get('SELECT total_changes() n').n);
-  env.now=T+H+M;assert.deepEqual(check().items,[]);env.now=T;
+  env.now=T+H+M;
+  assert.deepEqual(check().items,[]);
+  const at=(from,override={})=>A.roleCommitments({...D,canCompare:()=>true,...override},'r0',from,T+3*H,T-1,{overlap:true});
+  assert.deepEqual(at(T+2*H),good);
+  assert.deepEqual(at(T+H+90*M),{sources:['club'],items:[]});
+  assert.equal(at(T+2*H,{canCompare:()=>false}),null);
+  db.run('UPDATE an_events SET ver=ver+1 WHERE id=?',id);
+  assert.deepEqual(at(T+2*H),{sources:['club'],items:[]});
+  db.run('UPDATE an_events SET ver=ver-1 WHERE id=?',id);
+  env.now=T;
   db.run('UPDATE an_events SET ver=ver+1 WHERE id=?',id);
   assert.deepEqual(check().items,[]);
   db.run('UPDATE an_events SET ver=ver-1,spread=2 WHERE id=?',id);

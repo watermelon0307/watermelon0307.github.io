@@ -457,6 +457,16 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             <sc-if value="{{m.mfSeeOn}}" hint-placeholder-val="{{false}}"><button type="button" class="xmf-see" data-xmf="see" data-xid="{{m.xid}}">看記憶檔案</button></sc-if>
           </div>
         </sc-if>
+        <!-- TA 想拍一段影片的確認卡（os/chat-clip.js 填欄位，樣式用 chat-memfile.css）：沒按「開始拍」就沒有送出 -->
+        <sc-if value="{{m.xCl}}" hint-placeholder-val="{{false}}">
+          <div class="in xmf {{m.xlCls}} {{m.clCls}}" data-xmid="{{m.xid}}" role="group" aria-label="{{m.clAria}}" style="margin-top: {{m.mt}}; background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; box-shadow: {{t.theirsSh}}">
+            <div class="xmf-hd"><i aria-hidden="true" style="background: {{t.quoteBg}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h11v10h-11zM14.5 10.8l6-3v8.4l-6-3"></path></svg></i><b>{{m.clT}}</b></div>
+            <p class="xmf-tx" style="background: {{t.quoteBg}}">{{m.clTx}}</p>
+            <sc-if value="{{m.clErrOn}}" hint-placeholder-val="{{false}}"><p class="xmf-err" role="alert">{{m.clErr}}</p></sc-if>
+            <sc-if value="{{m.clActOn}}" hint-placeholder-val="{{true}}"><div class="xmf-act"><sc-for list="{{m.clBtns}}" as="b" hint-placeholder-count="2"><button type="button" class="{{b.cls}}" data-xcl="{{b.k}}" data-xid="{{m.xid}}" aria-disabled="{{m.clOff}}" style="background: {{b.bg}}; color: {{b.ink}}">{{b.t}}</button></sc-for></div></sc-if>
+            <sc-if value="{{m.clNoteOn}}" hint-placeholder-val="{{true}}"><p class="xmf-note" role="status">{{m.clNote}}</p></sc-if>
+          </div>
+        </sc-if>
         <sc-if value="{{m.xVisit}}" hint-placeholder-val="{{false}}">
           <div class="in xv-row {{m.xvCls}}" role="group" aria-label="{{m.xvAria}}" style="margin-top: {{m.mt}}; color: {{t.text}}">
             <sc-if value="{{m.xvHead}}" hint-placeholder-val="{{false}}"><div class="xv-hd"><span class="xv-avs" aria-hidden="true"><i class="xv-av xv-a" style="background: {{m.xvBgA}}">{{m.xvMkA}}</i><i class="xv-av xv-b" style="background: {{m.xvBgB}}">{{m.xvMkB}}</i></span><span class="xv-ht"><b>{{m.xvLabel}}</b><small style="color: {{t.muted}}">{{m.xvSub}}</small></span><sc-if value="{{m.xvStopOn}}" hint-placeholder-val="{{false}}"><button type="button" class="xv-stop" data-xv="stop" data-xid="{{m.xid}}" aria-label="{{m.xvStopAria}}">{{m.xvStopT}}</button></sc-if></div></sc-if>

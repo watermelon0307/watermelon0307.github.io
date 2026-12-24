@@ -1,7 +1,7 @@
 /* 餘溫聲音 API installer：掛進頁內的 Hono，給「設定 → 聲音與通話」用。
    目的：讓人用「名字」挑聲音，不用看、也不用貼任何聲音代碼。
 
-   GET  /api/voices?provider=elevenlabs|fish|siliconflow|bailian
+   GET  /api/voices?provider=elevenlabs|fish|siliconflow
         → { ok:true, voices:[{ id, name, desc, preview, mine }] }
         → { ok:false, reason:"nokey"|"denied"|"noperm"|"busy"|"network"|"unsupported" }
    POST /api/voices/resolve  { provider, voiceId }
@@ -9,14 +9,13 @@
         → { ok:false, reason:"notfound"|"nokey"|"denied"|"noperm"|"busy"|"network"|"unsupported" }
    POST /api/voices/check  { provider, key }
         → { ok:true, count } ／ { ok:false, reason }　存金鑰之前先試（不儲存）
-          硅基流動、阿里雲百煉：{ ok:true, region:"cn"|"intl" }（國內站和國際站的金鑰不通用，兩邊都試）
    GET  /api/voices/builtin
         → { ok:true, chars:{ <角色 id>:{ cloud:true|false, same:true|false } } }
           官方角色有沒有內建的雲端聲音、現在用的是不是那一個（比對在這裡做，內建的代碼不用送到畫面）
    POST /api/characters/:id/voice-reset
         → 更新後的角色；不是官方角色、或角色庫裡沒有它 → 404
    GET  /api/voices/caps
-        → { ok:true, keys:{ elevenlabs, fish, openai, siliconflow, bailian }, openaiInstruct }　哪幾家連上了、OpenAI 的聲音模型能不能吃「說話的樣子」
+        → { ok:true, keys:{ elevenlabs, fish, openai, siliconflow }, openaiInstruct }　哪幾家連上了、OpenAI 的聲音模型能不能吃「說話的樣子」
    GET  /api/voices/search?provider=elevenlabs|fish&q=&gender=f|m|n&age=teen|young|adult&lang=zh-TW|zh-CN|zh-HK|ja-JP|en-US|ko-KR&page=0
         → { ok:true, voices:[{ id, name, desc, preview, g, a }], more }　供應商的公開聲音庫（要先連上那一家；清單本身不花額度）
    POST /api/voices/design  { description, text, lang }
@@ -29,9 +28,9 @@
    新路由失敗時一樣只回 reason：nokey／denied／noperm／plan（方案不支援）／quota（額度用完）／busy／baddesc／badaudio／consent／expired／network
 
    另外給 index.app.js 的語音合成用（不是路由）：
-   YWVoiceAPI.speak(provider, opt)　硅基流動、阿里雲百煉唸一句，回 { res, ext, mime }
-   YWVoiceAPI.cloudKeys(saved, decrypt, providers)　這兩家用哪一把金鑰、哪一站
-   YWVoiceAPI.cloudStatus(status, code, text)　上游的錯誤 → 我們的狀態碼（402＝額度用完、451＝內容不肯唸）
+   YWVoiceAPI.speak(provider, opt)　用「AI 服務」那把金鑰的雲端聲音（SiliconFlow）唸一句，回 { res, ext, mime }
+   YWVoiceAPI.cloudKeys(saved, decrypt, providers)　用哪一把金鑰、哪一站
+   YWVoiceAPI.cloudStatus(status, code, text)　上游的錯誤 → 我們的狀態碼（402＝額度用完）
    YWVoiceAPI.acts(voice)　這個聲音聽不聽得懂「說話的樣子」
 
    上游出問題一律回 200＋ok:false＋reason（頁面拿得到原因，自己換成人話）。
@@ -87,15 +86,14 @@
   }
 
   // ============================================================
-  // 國內用得到的雲端聲音：硅基流動 SiliconFlow（CosyVoice2）、阿里雲百煉（千問 TTS）
+  // 用「AI 服務」那把金鑰的雲端聲音：SiliconFlow（CosyVoice2）
   // ============================================================
-  /* 兩家都允許瀏覽器跨網域呼叫，所以從這台裝置直接連過去，字和金鑰不經過餘溫的伺服器
-     （硅基流動如果連不到、之前已經確認要走 relay，就跟聊天模型走同一條路）。
-     金鑰：「聲音服務」裡自己填的優先；沒填就沿用「AI 服務」裡同一家的那一把。
-     國內站和國際站的金鑰不通用，所以要記住是哪一站。包月方案（coding plan、token plan）的金鑰不能唸語音，不沿用。 */
+  /* 畫面上不提是哪一家（使用者 2026-12-24 的決定）：「AI 服務」裡有它的金鑰，那 8 個聲音就會出現在「精選」。
+     允許瀏覽器跨網域呼叫，從這台裝置直接連過去，字和金鑰不經過餘溫的伺服器
+     （如果連不到、之前已經確認要走 relay，就跟聊天模型走同一條路）。
+     以前在「聲音服務」另外填過金鑰的人，照樣優先用那一把。國內站和國際站的金鑰不通用，所以要記住是哪一站。 */
   const CLOUD = {
-    siliconflow: { cn: "https://api.siliconflow.cn", intl: "https://api.siliconflow.com", from: /^https?:\/\/api\.siliconflow\.(?:cn|com)(?:[/:]|$)/i, abroad: /siliconflow\.com/i },
-    bailian: { cn: "https://dashscope.aliyuncs.com", intl: "https://dashscope-intl.aliyuncs.com", from: /^https?:\/\/(?:dashscope(?:-intl)?\.aliyuncs\.com|maas\.qianwenaiapi\.com|(?!token-plan|coding)[\w-]+\.(?:cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com)(?:[/:]|$)/i, abroad: /dashscope-intl|ap-southeast/i }
+    siliconflow: { cn: "https://api.siliconflow.cn", intl: "https://api.siliconflow.com", from: /^https?:\/\/api\.siliconflow\.(?:cn|com)(?:[/:]|$)/i, abroad: /siliconflow\.com/i }
   };
   function cloudKeys(saved, dec, providers) {
     const out = {};
@@ -109,18 +107,17 @@
     return out;
   }
   const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return ""; } };
-  /** 硅基流動跟聊天模型用同一個網域：查金鑰沿用同一套連線（連不到才走 relay）；唸語音只送一次，已確認要走 relay 才走 */
+  /** 跟聊天模型用同一個網域：查清單沿用同一套連線（連不到才走 relay）；唸語音只送一次，已確認要走 relay 才走 */
   const viaGet = () => (typeof globalThis.ywFx === "function" ? globalThis.ywFx : fetch);
   const viaPost = (url) => { const F = globalThis.ywFx; return typeof F === "function" && F.need && F.need[hostOf(url)] ? F : fetch; };
 
-  /** 上游的錯誤 → 我們的狀態碼。餘額不足各家回的碼不一樣（硅基流動 403、百煉 400、ElevenLabs 401），統一成 402；內容不肯唸是 451 */
+  /** 上游的錯誤 → 我們的狀態碼。餘額不足各家回的碼不一樣（SiliconFlow 403、ElevenLabs 401），統一成 402 */
   function cloudStatus(status, code, text) {
     const t = (String(code || "") + " " + String(text || "")).toLowerCase();
-    if (/^300(?:01|11)$/.test(String(code || ""))) return 402;   // 硅基流動：餘額不足、這個模型要用儲值的錢
-    if (/throttling|requests rate limit/.test(t)) return 429;
-    if (/arrearage|good standing|freetieronly|balance is insufficient|insufficient balance|insufficient_quota|quota_exceeded|余额不足|欠费/.test(t)) return 402;
+    if (/^300(?:01|11)$/.test(String(code || ""))) return 402;   // SiliconFlow：餘額不足、這個模型要用儲值的錢
+    if (/requests rate limit/.test(t)) return 429;
+    if (/balance is insufficient|insufficient balance|insufficient_quota|quota_exceeded|余额不足|欠费/.test(t)) return 402;
     if (/invalidapikey|invalid api-?key|incorrect api key|api key is invalid|invalid token/.test(t)) return 401;
-    if (/datainspection|data_inspection|inappropriate content/.test(t)) return 451;
     return Number(status) || 0;
   }
   const failed = (status) => Object.assign(new Error("語音服務錯誤 " + status), { status });
@@ -131,13 +128,12 @@
     return cloudStatus(res.status, b && typeof b === "object" ? b.code : "", b && typeof b === "object" ? b.message : raw.slice(0, 300));
   }
 
-  /** 百煉裡聽得懂「說話的樣子」的聲音；其他的只會照自己的方式唸 */
-  const ACTS = new Set(["Cherry", "Serena", "Ethan", "Chelsie", "Momo", "Vivian", "Moon", "Maia", "Kai", "Nofish", "Eldric Sage", "Bellona", "Vincent", "Neil", "Elias", "Arthur", "Nini", "Seren", "Stella"]);
-  const acts = (v) => !!v && (v.provider === "siliconflow" || (v.provider === "bailian" && ACTS.has(String(v.voiceId || ""))));
+  /** 聽得懂「說話的樣子」的雲端聲音 */
+  const acts = (v) => !!v && v.provider === "siliconflow";
 
   const num = (n, a, b, d) => { n = Number(n); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
   const isYue = (v) => /^(zh-HK|yue)/i.test(String((v && v.language) || ""));
-  /** 這兩家的模型幾乎只學過簡體，送繁體常常唸錯：只換字形，不換用語；日文、韓文不動 */
+  /** 這家的模型幾乎只學過簡體，送繁體常常唸錯：只換字形，不換用語；日文、韓文不動 */
   function hans(s, lang) {
     if (/^(ja|ko)/i.test(String(lang || ""))) return s;
     try { return (globalThis.YWHans && globalThis.YWHans.say && globalThis.YWHans.say(s)) || s; } catch (e) { return s; }
@@ -165,155 +161,10 @@
     return { res, ext: "mp3", mime: "audio/mpeg" };
   }
 
-  const bytesOf = (s) => new TextEncoder().encode(s).length;
-  const CUTS = [/[^。！？!?…；;\n]*[。！？!?…；;\n]+|[^。！？!?…；;\n]+$/g, /[^，,、：:\s]*[，,、：:\s]+|[^，,、：:\s]+$/g];
-  /** 百煉一次最多 600（用位元組算最保險）：在句子結束的地方分段，太長的句子退到逗號，再不行才照字切 */
-  function pieces(text, max, level) {
-    level = level || 0;
-    if (bytesOf(text) <= max) return text.trim() ? [text.trim()] : [];
-    const units = level < CUTS.length ? text.match(CUTS[level]) || [text] : Array.from(text), out = [];
-    let cur = "";
-    for (const u of units) {
-      if (bytesOf(cur + u) <= max) { cur += u; continue; }
-      if (cur.trim()) out.push(cur.trim());
-      cur = "";
-      if (bytesOf(u) <= max) cur = u; else { const sub = pieces(u, max, level + 1); cur = sub.pop() || ""; out.push(...sub); }
-    }
-    if (cur.trim()) out.push(cur.trim());
-    return out;
-  }
-  const speechLang = (text, lang) => /[\u3040-\u30ff]/.test(text) ? "Japanese" : /[\uac00-\ud7af]/.test(text) ? "Korean" : /[\u4e00-\u9fff]/.test(text) ? (/^ja/i.test(String(lang || "")) ? "Japanese" : "Chinese") : /^en/i.test(String(lang || "")) ? "English" : "Auto";
-
-  let howOff = 0;   // 這把金鑰不能用「聽得懂說明」的那個模型：十分鐘內不再每句都先試一次
-  async function qwenOne(o, text, how) {
-    if (how && Date.now() - howOff < 600000) how = "";
-    const v = o.voice, base = CLOUD.bailian[o.region === "intl" ? "intl" : "cn"];
-    const ask = (h) => fetch(base + "/api/v1/services/aigc/multimodal-generation/generation", {
-      method: "POST", signal: o.signal, headers: { authorization: "Bearer " + o.key, "content-type": "application/json" },
-      body: JSON.stringify({ model: h ? "qwen3-tts-instruct-flash" : "qwen3-tts-flash", input: Object.assign({ text, voice: v.voiceId, language_type: speechLang(text, v.language) }, h ? { instructions: h, optimize_instructions: true } : {}) })
-    });
-    let res = await ask(how);
-    if (!res.ok) {
-      let st = await refused(res);
-      // 聽得懂說明的那個模型這把金鑰不能用：退回一般的，照樣唸得出來（被拒絕的那一次不計費）
-      if (how && (st === 400 || st === 403 || st === 404)) { res = await ask(""); st = res.ok ? 0 : await refused(res); if (!st) howOff = Date.now(); }
-      if (st) throw failed(st);
-    }
-    const j = await res.json().catch(() => null), a = j && j.output && j.output.audio, url = String((a && a.url) || "");
-    if (!/^https?:\/\//.test(url)) throw failed(cloudStatus(502, j && j.code, j && j.message));
-    const file = await fetch(url.replace(/^http:/, "https:"), { signal: o.signal });   // 暫時的下載連結；給的常常是 http，網頁是 https 會被擋
-    if (!file.ok) throw failed(502);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!bytes.length) throw failed(502);
-    return bytes;
-  }
-  async function speakQwen(o) {
-    const v = o.voice || {}, parts = pieces(hans(noMark(o.text), v.language), 590), how = acts(v) ? manner(v) : "";
-    if (!parts.length) throw failed(400);
-    const got = await Promise.all(parts.map((t) => qwenOne(o, t, how)));
-    const rate = num(v.rate, 0.5, 2, 1), gain = num(v.volume, -10, 10, 0), kind = sniff(got[0]);
-    let bytes = got[0];
-    // 這家沒有語速、音量的參數：解開聲音自己調（速度變了，音高不變）
-    if (kind.ext === "wav" && got.every((b) => sniff(b).ext === "wav") && (got.length > 1 || Math.abs(rate - 1) >= 0.01 || gain)) {
-      const w = got.map(readWav);
-      if (w.every((x) => x && x.sr === w[0].sr)) bytes = writeWav(loud(stretch(joinPcm(w.map((x) => x.pcm), w[0].sr), rate, w[0].sr), gain), w[0].sr);
-      else if (got.length > 1) throw failed(502);   // 接不起來就照實失敗，不要只播第一段
-    } else if (got.length > 1) {
-      bytes = new Uint8Array(got.reduce((n, b) => n + b.length, 0));
-      got.reduce((at, b) => (bytes.set(b, at), at + b.length), 0);
-    }
-    return { res: new Response(bytes, { headers: { "content-type": kind.mime } }), ext: kind.ext, mime: kind.mime };
-  }
-
-  // ---------- 聲音本身：WAV 讀寫、變速不變調、音量 ----------
-  const tag4 = (b, i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
-  function sniff(b) {
-    if (b.length > 12 && tag4(b, 0) === "RIFF" && tag4(b, 8) === "WAVE") return { ext: "wav", mime: "audio/wav" };
-    return { ext: "mp3", mime: "audio/mpeg" };
-  }
-  /** 16 位元 PCM 的 WAV → 單聲道浮點；看不懂的格式回 null（就原封不動地播） */
-  function readWav(b) {
-    const d = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    let i = 12, ch = 0, sr = 0, bits = 0, fmt = 0;
-    while (i + 8 <= b.length) {
-      const id = tag4(b, i), n = d.getUint32(i + 4, true), at = i + 8;
-      if (id === "fmt " && at + 16 <= b.length) { fmt = d.getUint16(at, true); ch = d.getUint16(at + 2, true); sr = d.getUint32(at + 4, true); bits = d.getUint16(at + 14, true); }
-      if (id === "data") {
-        if (bits !== 16 || !ch || !sr || (fmt !== 1 && fmt !== 0xfffe)) return null;
-        const len = Math.floor(Math.min(n, b.length - at) / 2 / ch), pcm = new Float32Array(len);   // 邊做邊送的檔，長度會寫成很大的數字：以實際有的為準
-        for (let k = 0; k < len; k++) { let s = 0; for (let c = 0; c < ch; c++) s += d.getInt16(at + (k * ch + c) * 2, true); pcm[k] = s / ch / 32768; }
-        return { sr, pcm };
-      }
-      i = at + n + (n & 1);
-    }
-    return null;
-  }
-  function writeWav(pcm, sr) {
-    const out = new Uint8Array(44 + pcm.length * 2), d = new DataView(out.buffer), put = (i, s) => { for (let k = 0; k < 4; k++) out[i + k] = s.charCodeAt(k); };
-    put(0, "RIFF"); d.setUint32(4, 36 + pcm.length * 2, true); put(8, "WAVE"); put(12, "fmt ");
-    d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
-    put(36, "data"); d.setUint32(40, pcm.length * 2, true);
-    for (let k = 0; k < pcm.length; k++) d.setInt16(44 + k * 2, Math.max(-32768, Math.min(32767, Math.round(pcm[k] * 32768))), true);
-    return out;
-  }
-  /** 分段唸的接起來，中間留一點點空白 */
-  function joinPcm(list, sr) {
-    if (list.length === 1) return list[0];
-    const gap = Math.round(sr * 0.08), out = new Float32Array(list.reduce((n, x) => n + x.length, 0) + gap * (list.length - 1));
-    list.reduce((at, x) => (out.set(x, at), at + x.length + gap), 0);
-    return out;
-  }
-  /** 變速不變調（WSOLA）：30 毫秒一格、疊一半；每一格都在附近找跟上一格接得最順的位置，聽不出接縫 */
-  function stretch(x, rate, sr) {
-    if (!(rate > 0) || Math.abs(rate - 1) < 0.01 || x.length < sr * 0.06) return x;
-    const hop = Math.round(sr * 0.015), N = hop * 2, D = Math.round(sr * 0.008), n = Math.round(x.length / rate), pad = N + D;
-    const p = new Float32Array(x.length + pad * 2 + N), out = new Float32Array(n + N), win = new Float32Array(N);
-    p.set(x, pad);
-    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);   // 疊一半時，前後兩格加起來剛好是 1
-    const like = (a, b, step) => { let s = 0, e = 1e-6; for (let i = 0; i < hop; i += step) { s += p[a + i] * p[b + i]; e += p[b + i] * p[b + i]; } return s / Math.sqrt(e); };
-    let prev = pad;
-    for (let k = 0, o = 0; o < n; k++, o += hop) {
-      const want = pad + Math.min(x.length, Math.round(k * hop * rate));
-      let pos = want;
-      if (k) {
-        const next = prev + hop;   // 上一格原本接著的聲音
-        let best = like(next, want, 4), c = want;
-        for (let q = want - D; q <= want + D; q += 4) { const s = like(next, q, 4); if (s > best) { best = s; c = q; } }
-        best = like(next, c, 1); pos = c;
-        for (let q = c - 3; q <= c + 3; q++) { if (q < want - D || q > want + D) continue; const s = like(next, q, 1); if (s > best) { best = s; pos = q; } }
-      }
-      for (let i = k ? 0 : hop; i < N; i++) out[o + i] += p[pos + i] * win[i];
-      if (!k) for (let i = 0; i < hop; i++) out[i] = p[pos + i];   // 第一格前半沒有東西可以疊，照原樣
-      prev = pos;
-    }
-    return out.subarray(0, n);
-  }
-  /** 音量（dB）；放大後太滿的地方慢慢收，不會破音 */
-  function loud(x, gain) {
-    if (!gain) return x;
-    const g = Math.pow(10, gain / 20), out = new Float32Array(x.length);
-    for (let i = 0; i < x.length; i++) { const y = x[i] * g, a = Math.abs(y); out[i] = a <= 0.8 ? y : Math.sign(y) * (0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2)); }
-    return out;
-  }
-
   /** 唸一句。o＝{ key, region, text, voice, stream, signal }。失敗丟「語音服務錯誤 <狀態碼>」，不帶上游的原文 */
   function speak(provider, o) {
     if (provider === "siliconflow") return speakCosy(o);
-    if (provider === "bailian") return speakQwen(o);
     return Promise.reject(failed(404));
-  }
-
-  function uuid() { try { return crypto.randomUUID(); } catch (e) { return "00000000-0000-4000-8000-" + String(Date.now()).slice(-12).padStart(12, "0"); } }
-  /** 試一把金鑰（不花額度）：硅基流動讀模型清單；百煉查一個不存在的任務（金鑰對的話會照常回「沒有這個任務」） */
-  async function tryKey(provider, key) {
-    let other = "";
-    for (const region of ["cn", "intl"]) {
-      const base = CLOUD[provider][region], head = { authorization: "Bearer " + key, accept: "application/json" };
-      const r = provider === "siliconflow" ? await get(base + "/v1/models?type=audio", head, viaGet()) : await get(base + "/api/v1/tasks/" + uuid(), head);
-      if (r.ok || (provider === "bailian" && r.status === 404)) return { ok: true, region };
-      if (r.status !== 401) other = other || reasonOf(r, false);
-    }
-    return { ok: false, reason: other || "denied" };
   }
 
   const clip = (s, n) => { const t = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
@@ -359,15 +210,14 @@
       const arr = r.body && Array.isArray(r.body.items) ? r.body.items : [];
       return { ok: true, voices: arr.map(mapFish).filter(Boolean) };
     }
-    // 內建的聲音在 os/voice-lib.js；這裡只有使用者自己在硅基流動做的（百煉沒有這種清單）
-    if (provider === "siliconflow" || provider === "bailian") {
+    // 內建的聲音在 os/voice-lib.js；這裡只有使用者自己在 SiliconFlow 做的
+    if (provider === "siliconflow") {
       const c = k.cloud[provider];
       if (!c.key) return { ok: false, reason: "nokey" };
-      if (provider === "bailian") return { ok: true, voices: [] };
       const r = await get(CLOUD.siliconflow[c.region] + "/v1/audio/voice/list", { authorization: "Bearer " + c.key, accept: "application/json" }, viaGet());
       if (!r.ok) return { ok: false, reason: reasonOf(r, false) };
       const arr = r.body && (Array.isArray(r.body.result) ? r.body.result : Array.isArray(r.body.results) ? r.body.results : []) || [];
-      return { ok: true, voices: arr.filter((x) => x && /^speech:/.test(String(x.uri || "")) && (!x.model || /cosyvoice/i.test(x.model))).map((x) => ({ id: String(x.uri), name: clip(x.customName || "", 40) || "沒有名字的聲音", desc: "你在硅基流動做的聲音", preview: "", mine: true })) };
+      return { ok: true, voices: arr.filter((x) => x && /^speech:/.test(String(x.uri || "")) && (!x.model || /cosyvoice/i.test(x.model))).map((x) => ({ id: String(x.uri), name: clip(x.customName || "", 40) || "沒有名字的聲音", desc: "你做的聲音", preview: "", mine: true })) };
     }
     return { ok: false, reason: "unsupported" };
   }
@@ -558,7 +408,6 @@
       const provider = String(body && body.provider || ""), key = String(body && body.key || "").trim();
       if (!key || key.length > 400) return c.json({ ok: false, reason: "denied" });
       try {
-        if (CLOUD[provider]) return c.json(await tryKey(provider, key));
         const probe = Object.create(ctx);
         probe.llm = null;
         probe.db = { getSetting: () => ({}) };
@@ -574,7 +423,7 @@
       try { if (d.tts && d.tts.available) av = d.tts.available(); } catch (e) { /* 略過 */ }
       try { model = String((d.tts && d.tts.keys && d.tts.keys().openaiTtsModel) || (ctx.cfg && ctx.cfg.tts && ctx.cfg.tts.openaiTtsModel) || ""); } catch (e) { model = ""; }
       const k = keys(ctx);
-      return c.json({ ok: true, keys: { elevenlabs: !!(av.elevenlabs || k.elevenlabs), fish: !!(av.fish || k.fish), openai: !!av.openai, siliconflow: !!k.cloud.siliconflow.key, bailian: !!k.cloud.bailian.key }, openaiInstruct: /gpt-4o|mini-tts/i.test(model) });
+      return c.json({ ok: true, keys: { elevenlabs: !!(av.elevenlabs || k.elevenlabs), fish: !!(av.fish || k.fish), openai: !!av.openai, siliconflow: !!k.cloud.siliconflow.key }, openaiInstruct: /gpt-4o|mini-tts/i.test(model) });
     });
 
     app.get("/api/voices/search", async (c) => {
@@ -631,5 +480,5 @@
     });
   }
 
-  return { install, speak, acts, cloudKeys, cloudStatus, _test: { pieces, cosyInput, manner, speechLang, sniff, readWav, writeWav, joinPcm, stretch, loud, tryKey, list, describe, mapEleven, mapFish, reasonOf, reasonOf2, isCloud, padText, search, design, designSave } };
+  return { install, speak, acts, cloudKeys, cloudStatus, _test: { cosyInput, manner, list, describe, mapEleven, mapFish, reasonOf, reasonOf2, isCloud, padText, search, design, designSave } };
 });

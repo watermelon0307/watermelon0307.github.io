@@ -5,7 +5,6 @@
      上傳時直接放進某個分類、整理時多選搬到別的分類、整包只給某個角色用（後端 sticker_cats、stickers_ai.cat_id）
    - 角色會用：上傳的表情包＋內建表情包都放進角色的表情包庫（共用給所有角色），TA 聊天時看語意挑一張丟給你
    - 整理：改名字、寫「什麼時候用」、讓某張 TA 不用、刪除；沒名字的可以讓 AI 看圖幫忙取名
-   - 讀圖上的字（OCR，ocr.js）：讀字設定是「需要時」或「每張都讀」、而且有後端或金鑰的話，上傳完自動讀；讀到的字當名字，角色就知道每張在說什麼
    - 上傳前用最上層的 os/see.js（WarmthSee.prep）轉檔：保留透明、拿掉 EXIF、認得 HEIC（解不開時講真話）
    - 角色多常主動丟表情包：不丟／很少／剛好／常常（後端 stickers_freq）
    需要 adapters.js 的真資料（inst.__live）。 */
@@ -339,8 +338,7 @@
       recPush('m:' + st.id);
       var conv = convOf(who);
       if (!conv) return;
-      var ot = ocrOf(st.id), body = { type: 'sticker', sticker: st.name + (st.meaning ? '（' + st.meaning + '）' : ''), url: st.url, name: st.name, meaning: st.meaning || '' };
-      if (ot && (st.name + (st.meaning || '')).indexOf(ot.slice(0, 12)) < 0) body.ocr = ot;
+      var body = { type: 'sticker', sticker: st.name + (st.meaning ? '（' + st.meaning + '）' : ''), url: st.url, name: st.name, meaning: st.meaning || '' };
       var post = function () { W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/action', { body: body }).catch(function () {}); };
       // 動圖：先請後端把第一格轉好（看圖的模型拿第一格看），再送出去；轉不了也照送
       if (/^\/uploads\/[\w.-]+\.(gif|webp|png)$/i.test(st.url || '')) W.api('/api/stickers/warm', { body: { url: st.url } }).catch(function () {}).then(post);
@@ -551,10 +549,6 @@
       }).then(function () {
         inst.setState({ stkTab: catId ? 'cat:' + catId : 'mine', stkQ: '' });
         paintMgr();
-        if (added.length && ocrReady()) {   // 讀字設定是「需要時」或「每張都讀」、而且有後端或金鑰：直接讀圖上的字（預設只在按的時候讀，不會走到這裡；後端剛好不能用就照平常顯示「加入了幾張」）
-          close(ov.el, function () { ocrMany(added.slice(), function (res) { if (res && res.soft) addedSheet(progress('加入表情包', '')); }, true); });
-          return;
-        }
         addedSheet(ov);
       }, function () { busy = false; });
       function addedSheet(ov) {
@@ -562,64 +556,11 @@
         ov.finish(
           '加入了 ' + added.length + ' 張' + (catId && catOf(catId) ? '到「' + catOf(catId).name + '」' : '') + (fail.length ? '，' + fail.length + ' 張沒成功' : ''),
           (fail.length ? '<p class="sp-fail">' + fail.slice(0, 4).map(esc).join('<br>') + (fail.length > 4 ? '<br>…' : '') + '</p>' : '') +
-          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讀圖上的字當名字（「AI 服務 → 圖片文字辨識」架好後端最準），或讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
-          unnamed.length ? [['ocr', '讀圖上的字', function () { ocrMany(unnamed); }], ['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
+          '<p class="xp-note">已經存在這台裝置，角色聊天時也會挑來用。' + (unnamed.length ? '有 ' + unnamed.length + ' 張還沒有名字：可以讓 AI 看圖幫忙取名（會用到一點 AI 額度）。' : '') + '</p>',
+          unnamed.length ? [['命名', '讓 AI 幫忙命名', function () { autoName(unnamed); }], ['ok', '好']] : [['ok', '好']]
         );
         inst.setState({ stkTab: catId ? 'cat:' + catId : 'mine', stkQ: '' });
       }
-    }
-
-    // ---------- 讀圖上的字（OCR） ----------
-    var OCR_MAP = 'warmth.stk.ocr';
-    function ocrMap() { return lsGet(OCR_MAP, {}) || {}; }
-    function ocrOf(id) { var m = ocrMap(), v = m[id]; return typeof v === 'string' ? v : ''; }
-    function ocrReady() { return !!(window.WarmthOCR && window.WarmthOCR.ready('sticker')); }
-    function ocrLib() { return window.WarmthOCR ? Promise.resolve(window.WarmthOCR) : (W.loadScript ? W.loadScript('ocr.js') : Promise.resolve(false)).then(function () { return window.WarmthOCR || null; }); }
-    function clip(t, n) { return Array.from(String(t || '')).slice(0, n).join(''); }
-    // 讀一張：讀到字就拿來當名字（原本是「表情N」的話），用途空著就寫「圖上寫著…」
-    function ocrOne(st, O, auto) {
-      return O.read(st.url, { sticker: true, noLocal: !!auto }).then(function (r) {
-        var t = String(r && r.text || '').replace(/\s+/g, ' ').trim();
-        var m = ocrMap(); m[st.id] = t; lsSet(OCR_MAP, m);
-        if (!t) return { st: st, text: '' };
-        var generic = /^表情\d+$/.test(st.name), base = clip(t, 16);
-        var mn = st.meaning || clip('圖上寫著「' + clip(t, 30) + '」', 40);
-        var tryName = function (k) {
-          var nm = generic ? (k > 1 ? clip(base, 14) + k : base) : st.name;
-          if (nm === st.name && mn === (st.meaning || '')) return Promise.resolve({ st: st, text: t });
-          return W.api('/api/stickers/' + encodeURIComponent(st.id) + '/edit', { method: 'PUT', body: { name: nm, meaning: mn } }).then(function () {
-            var ren = nm !== st.name;
-            st.name = nm; st.meaning = mn; return { st: st, text: t, renamed: ren };
-          }, function (e) {
-            if (generic && k < 9 && /已經有一張/.test(e && e.message || '')) return tryName(k + 1);
-            return { st: st, text: t };
-          });
-        };
-        return tryName(1);
-      });
-    }
-    function ocrMany(list, then, auto) {
-      if (!list.length) { if (then) then({ read: 0, none: 0, err: '' }); return; }
-      ocrLib().then(function (O) {
-        if (!O) { flash('文字辨識沒有載入'); return; }
-        var local = !(O.engineReady ? O.engineReady() : O.ready());
-        var ov = progress(local ? '讀圖上的字（第一次要下載辨識資料）' : '讀圖上的字', '0 / ' + list.length), got = 0, none = 0, ren = 0, err = '', code = '';
-        var step = function (i) {
-          if (i >= list.length || err) return Promise.resolve();
-          return ocrOne(list[i], O, auto).then(function (x) { if (x.text) got++; else none++; if (x.renamed) ren++; }, function (e) { err = e && e.message ? e.message : '讀不出來'; code = (e && e.code) || ''; })
-            .then(function () { ov.set((i + 1) + ' / ' + list.length, (i + 1) / list.length); return step(i + 1); });
-        };
-        step(0).then(function () { return load(true); }).then(function () {
-          // 自動讀字時後端剛好不能用（還沒部署、連不到、沒登入）：不跳錯誤，照平常的流程走
-          if (auto && err && !got && !none && (/^(missing|down|auth|nokey|off)$/.test(code) || /還沒有設定文字辨識/.test(err))) { close(ov.el, function () { if (then) then({ soft: true, err: err }); }); return; }
-          var res = { read: got, none: none, err: err };
-          var noText = list.filter(function (st) { return /^表情\d+$/.test(st.name); });
-          var msg = err ? esc(err) : '讀到 ' + got + ' 張圖上的字' + (ren ? '，其中 ' + ren + ' 張沒名字的直接拿來當名字' : '') + (none ? '；' + none + ' 張沒有字' : '') + '。角色會知道每張在說什麼，照圖上的話挑來用。';
-          var btns = noText.length && !err ? [['命名', '沒字的讓 AI 看圖取名', function () { autoName(noText); }], ['ok', '好']] : [['ok', '好']];
-          ov.finish(err ? '沒辦法讀字' : '讀好了', '<p class="xp-note">' + msg + (err ? '' : '<br>不滿意可以在「整理」裡改。') + '</p>', btns);
-          if (then) then(res);
-        });
-      });
     }
 
     // ---------- AI 看圖取名 ----------
@@ -697,8 +638,6 @@
       var btns = [];
       if (rest.length && !/^(account|refused|storage)$/.test(code))
         btns.push(['resume', '繼續處理 ' + rest.length + ' 張', function () { autoName(remaining()); }]);
-      if (rest.length && /^(vision|setup|unverified)$/.test(code))
-        btns.push(['ocr', '讀圖上的字', function () { ocrMany(remaining()); }]);
       btns.push(['ok','好']);
       ov.finish(heading, '<p class="xp-note" role="status">' + detail + '</p>',btns);
     }
@@ -752,7 +691,7 @@
       mgr = overlay('xp-sheet sp-mgr', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<div class="sp-hd"><h3>我的表情包</h3><button type="button" class="sp-x" data-x="close" aria-label="關閉">完成</button></div>' +
         '<p class="sp-cnt" data-cnt></p>' +
-        '<div class="xp-row sp-acts"><button type="button" class="xp-go" data-x="up" data-up>＋ 上傳多張</button><button type="button" class="xp-b2" data-x="ocr">讀圖上的字</button><button type="button" class="xp-b2" data-x="ai">AI 命名</button></div>' +
+        '<div class="xp-row sp-acts"><button type="button" class="xp-go" data-x="up" data-up>＋ 上傳多張</button><button type="button" class="xp-b2" data-x="ai">AI 命名</button></div>' +
         '<div class="sp-cath"><span class="sp-lb">分類</span><button type="button" class="sp-link" data-x="cats">管理分類</button></div>' +
         '<div class="sp-cats" role="tablist" aria-label="表情包分類" data-cats></div>' +
         '<div class="sp-catbar" data-catbar></div>' +
@@ -781,7 +720,6 @@
           autoName(scope.filter(needsName));
           return;
         }
-        if (x === 'ocr') { var M = ocrMap(), L2 = lib.mine.filter(function (s) { return !(s.id in M); }); if (!L2.length) flash('每一張都讀過了（單張重讀：點那張）'); else ocrMany(L2); return; }
         if (x === 'freq') { setFreq(b.getAttribute('data-v')); return; }
         if (x === 'keep') { askKeep(); return; }
         var id = b.getAttribute('data-id'), st = lib.mine.find(function (s) { return s.id === id; });
@@ -871,7 +809,7 @@
         (lib.hasCats ? '<label class="xp-field"><span class="sp-lb">分類</span><span class="sp-selwrap"><select data-c aria-label="這張表情包的分類">' + catOptions(st.catId || '') + '</select></span></label>' +
           (st.catId && catOf(st.catId) ? '<div class="sp-mini"><button type="button" class="sp-link" data-x="cover">' + (catOf(st.catId).cover === st.id ? '已經是「' + esc(catOf(st.catId).name) + '」的封面' : '設成「' + esc(catOf(st.catId).name) + '」的封面') + '</button></div>' : '') : '') +
         '<label class="sp-sw"><span><b>角色也會用這張</b><small>關掉的話只有你自己傳</small></span><input type="checkbox" role="switch" data-on' + (on ? ' checked' : '') + '></label>' +
-        '<div class="xp-row"><button type="button" class="xp-b2" data-x="ocr">讀圖上的字</button><button type="button" class="xp-b2" data-x="ai">AI 看圖取名</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除</button></div>' +
+        '<div class="xp-row"><button type="button" class="xp-b2" data-x="ai">AI 看圖取名</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除</button></div>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="send">傳這張</button><button type="button" class="xp-go" data-x="save">儲存</button></div></div>', '整理表情包：' + st.name);
       var nIn = el.querySelector('[data-n]'), mIn = el.querySelector('[data-m]'), sw = el.querySelector('[data-on]'), armed = 0;
       el.addEventListener('click', function (e) {
@@ -892,20 +830,6 @@
             if (initialMeaning === mIn.value) mIn.value = r.meaning;
             st.name = r.name; st.meaning = r.meaning; load(true);
           }, function (er) { flash(er && er.message ? er.message : '沒有成功'); }).then(function () { b.disabled = false; b.textContent = 'AI 看圖取名'; });
-          return;
-        }
-        if (x === 'ocr') {
-          b.disabled = true; b.textContent = '讀字中…';
-          ocrLib().then(function (O) {
-            if (!O) throw new Error('文字辨識沒有載入');
-            var was = st.name;
-            st.name = /^表情\d+$/.test(nIn.value) ? nIn.value : st.name;
-            return ocrOne(st, O).then(function (r) {
-              if (!r.text) { st.name = was; flash('這張圖上沒有讀到字'); return; }
-              nIn.value = st.name; mIn.value = st.meaning || mIn.value;
-              flash('圖上寫著：' + clip(r.text, 24)); load(true);
-            });
-          }).catch(function (er) { flash(er && er.message ? er.message : '讀不出來'); }).then(function () { b.disabled = false; b.textContent = '讀圖上的字'; });
           return;
         }
         if (x === 'del') {
