@@ -23,11 +23,11 @@ await withBrowser(async ({ open }) => {
   await Promise.all([
     ...[['en', 'Tasks', 'Language'], ['ja', 'タスク', '言語'], ['ko', '할 일', '언어']].map(([l, tasks, word]) => T(`${l}：畫面換語言，標題照使用者寫的，手機不超出`, async () => {
       const p = await start(l, 'phone', '#/tasks'); const text = await p.evaluate(() => document.body.innerText); assert.ok(text.includes('今天的設定'), '使用者的標題不能被換掉'); assert.equal(await p.evaluate(() => document.documentElement.lang), l);
-      for (const h of ['#/settings/you', '#/flow/settings', '#/today']) { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForTimeout(700); assert.deepEqual(await overflow(p), [], h); if (h.includes('you')) assert.ok((await p.evaluate(() => document.body.innerText)).includes(word)); if (h === '#/today') assert.ok((await p.evaluate(() => document.body.innerText)).includes(tasks)); }
+      for (const h of ['#/settings/lang', '#/flow/settings', '#/today']) { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForTimeout(700); assert.deepEqual(await overflow(p), [], h); if (h.includes('lang')) assert.ok((await p.evaluate(() => document.body.innerText)).includes(word)); if (h === '#/today') assert.ok((await p.evaluate(() => document.body.innerText)).includes(tasks)); }
       assert.equal(await p.evaluate(async () => (await import('/chizu/core/store.mjs')).store.all('task')[0].title), '今天的設定');
     })),
     T('簡體：由餘溫的字表轉；設定裡換語言會重新打開', async () => {
-      const p = await start('zh-Hans', 'phone', '#/settings/you'); assert.ok((await p.evaluate(() => document.body.innerText)).includes('语言'));
+      const p = await start('zh-Hans', 'phone', '#/settings/lang'); assert.ok((await p.evaluate(() => document.body.innerText)).includes('语言'));
       await p.evaluate(async () => { const { setLang } = await import('/chizu/core/lang.mjs'); setTimeout(() => setLang('zh-Hant'), 50); }); await p.waitForTimeout(1800); assert.ok((await p.evaluate(() => document.body.innerText)).includes('語言')); assert.equal(await p.evaluate(() => localStorage.getItem('warmth.lang')), 'zh-Hant');
     })
   ]);

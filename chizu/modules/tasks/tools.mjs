@@ -42,7 +42,7 @@ const STEPS = [
 export function splitSteps(title) { for (const [re, list] of STEPS) if (re.test(title)) return list; return ['寫下做完時會是什麼樣子', '列出需要的東西和人', '先做最小的一步，五分鐘就好', '看看卡在哪裡，再決定下一步', '收尾，把結果放到找得到的地方']; }
 export async function stepsFor(t, { max = 7 } = {}) {
   const { complete } = await import('../../ai/agent.mjs');
-  try { const r = await complete({ use: 'write', json: true, system: '把一件事拆成具體、做得到、照順序的小步驟。每一步是一個動作，15 個字以內，用台灣用語。第一步要小到五分鐘內能做完。只回 JSON 陣列。', prompt: `要做的事：${t.title}${t.note ? '\n備註：' + t.note : ''}${t.due ? `\n期限：${t.due}（今天是 ${today()}）` : ''}\n拆成 3 到 ${max} 步。`, maxTokens: 500 }), l = (Array.isArray(r) ? r : r?.steps || []).map((x) => (typeof x === 'string' ? x : x.title || x.step)).filter(Boolean); if (l.length) return { list: l.slice(0, max + 2), by: 'ai' }; } catch (e) { if (e.code !== 'none') throw e; }
+  try { const r = await complete({ area: 'plan', use: 'write', json: true, system: '把一件事拆成具體、做得到、照順序的小步驟。每一步是一個動作，15 個字以內，用台灣用語。第一步要小到五分鐘內能做完。只回 JSON 陣列。', prompt: `要做的事：${t.title}${t.note ? '\n備註：' + t.note : ''}${t.due ? `\n期限：${t.due}（今天是 ${today()}）` : ''}\n拆成 3 到 ${max} 步。`, maxTokens: 500 }), l = (Array.isArray(r) ? r : r?.steps || []).map((x) => (typeof x === 'string' ? x : x.title || x.step)).filter(Boolean); if (l.length) return { list: l.slice(0, max + 2), by: 'ai' }; } catch (e) { if (e.code !== 'none') throw e; }
   return { list: splitSteps(t.title).slice(0, max), by: 'rule' };
 }
 

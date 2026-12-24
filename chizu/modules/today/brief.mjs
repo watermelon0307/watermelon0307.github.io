@@ -36,6 +36,6 @@ export const saved = () => { const s = settings.get('today.brief', null); return
 export async function rewrite() {
   const { complete } = await import('../../ai/agent.mjs'), date = today(), c = counts(date);
   const facts = [`日期：${date}，現在 ${hm()}`, `今天的待辦：${openTasks(date).slice(0, 12).map((t) => t.title + (t.dueTime ? `（${t.dueTime}）` : '')).join('、') || '沒有'}`, `今天的日程：${c.occ.map((o) => (o.allDay ? '整天' : timeOf(o.startAt)) + ' ' + o.event.title).join('、') || '沒有'}`, `還沒整理的靈感：${c.inbox} 則`, `今天已完成：${c.done} 件`].join('\n');
-  const text = (await complete({ system: '你是芝芝，說話自然、簡短、不誇張、不催促。只根據給你的資料寫，不要自己加事情。', prompt: `用兩到三句話告訴使用者今天的樣子，指出一件最值得先做的，並留一點自由時間給他。不要用條列、不要問候語、不要表情符號。\n\n${facts}`, maxTokens: 300, use: 'write' })).trim();
+  const text = (await complete({ area: 'plan', system: '你是芝芝，說話自然、簡短、不誇張、不催促。只根據給你的資料寫，不要自己加事情。', prompt: `用兩到三句話告訴使用者今天的樣子，指出一件最值得先做的，並留一點自由時間給他。不要用條列、不要問候語、不要表情符號。\n\n${facts}`, maxTokens: 300, use: 'write' })).trim();
   if (text) settings.set('today.brief', { date, text }); return text;
 }

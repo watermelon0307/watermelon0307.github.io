@@ -19,7 +19,7 @@ export default defineModule({
     { id: 'tasks.matrix', title: '四象限', icon: 'squares-four', keywords: '重要 緊急 艾森豪 矩陣', run: () => go('#/tasks?view=matrix') },
     { id: 'tasks.late', title: '過期的待辦改到今天', icon: 'calendar-check', keywords: '逾期 延後 改期', run: lateToToday }
   ],
-  settings: [{ id: 'tasks', title: '待辦', icon: 'check-circle', order: 21, load: () => import('./settings.mjs') }],
+  settings: [{ id: 'tasks', cat: 'ui', page: true, title: '待辦', note: '起始頁、過期與已完成', icon: 'check-circle', order: 21, load: () => import('./settings.mjs') }],
   badge: () => openTasks().length || null,
   // 打開了「過期的自動改到今天」時，每天第一次開啟搬一次；原本就說好幾點的不搬，那是真的錯過了
   onBoot: () => ready.then(() => { const T = today(); if (!settings.peek('tasks.roll', false) || settings.peek('tasks.rolled') === T) return; settings.set('tasks.rolled', T); const l = store.all('task', { archived: false }).filter((t) => isLate(t) && !t.dueTime && !t.repeat); if (l.length) store.tx('過期的改到今天', () => l.forEach((t) => store.update(t.id, { due: T }))); })

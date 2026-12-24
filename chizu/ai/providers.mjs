@@ -6,6 +6,7 @@ import { settings } from '../core/settings.mjs';
 import { secrets } from '../core/secrets.mjs';
 import { api, me, coins, shell } from '../core/account.mjs';
 import { shortId } from '../core/id.mjs';
+import { areaOf, readState } from '../core/privacy.mjs';
 import { addUse, overLimit } from './limits.mjs';
 
 export const PRESETS = [
@@ -31,7 +32,8 @@ export function pickProvider(use = 'chat', want) {
   const list = providers(), id = want || settings.get('ai.route', {})[use] || settings.get('ai.default', 'warmth');
   const p = list.find((x) => x.id === id); return usable(p) ? p : settings.get('ai.fallback', true) ? list.find(usable) || null : null;
 }
-export const aiReady = (use) => navigator.onLine !== false && !!pickProvider(use);
+// area：要送出去的是哪一類資料，那一類關閉時就當作沒有模型（改用這台裝置上的做法）
+export const aiReady = (use, area) => navigator.onLine !== false && !!pickProvider(use) && !(area && readState(areaOf(area)) === 'off');
 
 export class AIError extends Error { constructor(m, code, extra) { super(m); this.code = code; Object.assign(this, extra); } }
 async function fail(r, p) {

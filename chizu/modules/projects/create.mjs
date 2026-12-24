@@ -27,7 +27,7 @@ const Steps = ({ list, off, setOff, max = 99 }) => html`<ul class="pr-steps">${l
 /** 幫已經有的專案排步驟：先列出來，勾掉不要的再加 */
 export const openPlan = (id) => sheet(({ close }) => html`<${Plan} id=${id} close=${close} />`, { title: '幫我排步驟', sub: titleOf(store.peek(id)), size: 'm', center: true }).done;
 function Plan({ id, close }) {
-  const p = store.peek(id), [r, setR] = useState(null), [err, setErr] = useState(null), [off, setOff] = useState(() => new Set()), [due, setDue] = useState(p.due), [say, setSay] = useState(''), ai = aiReady('write'), [tp, setTp] = useState(p.template || guessTemplate(titleOf(p))?.id || 'any');
+  const p = store.peek(id), [r, setR] = useState(null), [err, setErr] = useState(null), [off, setOff] = useState(() => new Set()), [due, setDue] = useState(p.due), [say, setSay] = useState(''), ai = aiReady('write', 'plan'), [tp, setTp] = useState(p.template || guessTemplate(titleOf(p))?.id || 'any');
   const ask = async () => { setErr(null); setR(null); setOff(new Set()); try { setR(await planFor({ title: titleOf(p), desc: p.desc, start: p.start, due, template: ai ? null : tp, have: tasksOf(id).map(titleOf), context: say && '使用者補充：' + say })); } catch (e) { setErr(e.message); } };
   useEffect(() => { ask(); }, [due, ai ? 0 : tp]); const keep = r?.list.filter((x, i) => !off.has(i)) || [];
   const add = () => { store.tx(`幫「${titleOf(p)}」加 ${keep.length} 件事`, () => { if (due !== p.due) store.update(id, { due }); if (!p.start && due) store.update(id, { start: today() }); keep.forEach((t) => addTask(store.peek(id), t)); }); toast(`加了 ${keep.length} 件事`, { undo: true }); close(keep.length); };

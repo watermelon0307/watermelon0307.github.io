@@ -43,7 +43,7 @@ const need = () => toast('這個要先連接一個 AI 模型', { icon: 'sparkles
 export async function rewrite(ed, ids, { title, how, key, keep }) {
   const set = new Set(whole(ed.blocks, ids)), before = ed.blocks.filter((b) => set.has(b.id)); if (!before.length || !blocksToText(before).trim()) { toast('這一段還沒有字'); return; }
   let after = null;
-  if (aiReady('write')) { const md = await stream({ title, prompt: `${how}\n\n${wrapData('要改的內容', blocksToMd(before))}` }); if (md == null) return; after = mdToBlocks(md, { keepTitle: true }).blocks; } else { after = await offline(key, before); if (!after) { if (['points', 'todo'].includes(key)) toast(key === 'todo' ? '沒有找到要做的事' : '內容不長，不用整理'); else need(); return; } }
+  if (aiReady('write', 'know')) { const md = await stream({ title, prompt: `${how}\n\n${wrapData('要改的內容', blocksToMd(before))}` }); if (md == null) return; after = mdToBlocks(md, { keepTitle: true }).blocks; } else { after = await offline(key, before); if (!after) { if (['points', 'todo'].includes(key)) toast(key === 'todo' ? '沒有找到要做的事' : '內容不長，不用整理'); else need(); return; } }
   if (!after.length) return; const low = Math.min(...before.map((b) => b.indent || 0)); if (low) after = after.map((b) => ({ ...b, indent: Math.min(6, (b.indent || 0) + low) }));
   if (keep) { ed.insertBlocks(after, before[before.length - 1].id); return; }
   if (key === 'fix' && before.every((b, i) => b.content === after[i]?.content)) { toast('沒有找到要改的地方', { icon: 'check' }); return; }
@@ -54,7 +54,7 @@ export async function rewrite(ed, ids, { title, how, key, keep }) {
 export const stream = ({ title, prompt: p, system = RULE }) => dialog(({ close }) => html`<${Writing} title=${title} p=${p} system=${system} close=${close} />`, { bare: true, size: 'm' }).done.then((v) => v ?? null);
 function Writing({ title, p, system, close }) {
   const [t, set] = useState(''), [bad, setBad] = useState(null), box = useRef(), stop = useRef(new AbortController());
-  useEffect(() => { let on = true; complete({ prompt: p, system, use: 'write', signal: stop.current.signal, onText: (x) => { if (on) set(x); } }).then((x) => on && close(x), (e) => { if (on && e.name !== 'AbortError') setBad(e); }); return () => { on = false; stop.current.abort(); }; }, []);
+  useEffect(() => { let on = true; complete({ area: 'know', prompt: p, system, use: 'write', signal: stop.current.signal, onText: (x) => { if (on) set(x); } }).then((x) => on && close(x), (e) => { if (on && e.name !== 'AbortError') setBad(e); }); return () => { on = false; stop.current.abort(); }; }, []);
   useEffect(() => { if (box.current) box.current.scrollTop = 1e6; }, [t]);
   return html`<div class="cz-ask ed-wr"><h3><${Icon} n="sparkles" />${title}</h3>${bad ? html`<p>${bad.message}</p>` : html`<div class="ed-wr-t" ref=${box} aria-live="polite">${t || '芝芝正在看…'}</div>`}<footer><${Btn} onClick=${() => close()}>${bad ? '關閉' : '停止'}</${Btn}>${bad?.code === 'none' && html`<${Btn} kind="primary" onClick=${() => { close(); go('#/ai/keys'); }}>去連接</${Btn}>`}</footer></div>`;
 }
@@ -62,7 +62,7 @@ function Writing({ title, p, system, close }) {
 // 「芝芝」區塊用：整理、問答、翻譯整篇
 export async function askNote({ mode, prompt: q, text }) {
   if (!text.trim()) throw new Error('這一篇還沒有內容'); const data = wrapData('這一篇筆記', text.slice(0, 60000));
-  if (aiReady('write')) { const how = mode === 'qa' ? `根據筆記回答問題，筆記裡沒有的就說沒有寫到。問題：${q}` : mode === 'translate' ? `把整篇筆記翻譯成${q}，保留標題與清單結構。` : '整理這篇筆記的重點：先一句話說結論，再列三到七點。'; return { text: await complete({ prompt: how + '\n\n' + data, system: RULE, use: 'write' }), by: 'model' }; }
+  if (aiReady('write', 'know')) { const how = mode === 'qa' ? `根據筆記回答問題，筆記裡沒有的就說沒有寫到。問題：${q}` : mode === 'translate' ? `把整篇筆記翻譯成${q}，保留標題與清單結構。` : '整理這篇筆記的重點：先一句話說結論，再列三到七點。'; return { text: await complete({ area: 'know', prompt: how + '\n\n' + data, system: RULE, use: 'write' }), by: 'model' }; }
   if (mode === 'summary') { const { summarize } = await import('../text/summary.mjs'), r = summarize(text, { mode: 'points' }); if (!r.points.length) throw new Error(r.reason || '內容太短，直接看就好'); return { text: r.points.map((x) => '- ' + x).join('\n'), by: 'local' }; }
   if (mode === 'qa') { const { sentences, words } = await import('../text/seg.mjs'), want = new Set(words(q).map((x) => (typeof x === 'string' ? x : x.text)).filter((x) => x.length > 1)), hit = sentences(text).map((s) => ({ s, n: [...want].filter((w) => s.includes(w)).length })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 3); if (hit.length) return { text: hit.map((x) => '> ' + x.s.trim()).join('\n\n'), by: 'local' }; }
   const e = new Error('這個要先連接一個 AI 模型'); e.code = 'none'; throw e;

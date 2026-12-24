@@ -8,7 +8,7 @@ import { waiting } from './live.mjs';
 
 const at = (...names) => (r) => r.id === 'flow' && names.includes(r.path[0] || '');
 export const STUDIO = {
-  id: 'flow', name: '芝芝 Flow', sub: '自動化工作室', icon: 'workflow', home: '#/flow',
+  id: 'flow', name: '自動化工作室', sub: '芝芝 Flow', icon: 'workflow', home: '#/flow',
   items: [
     { id: 'home', label: '首頁', icon: 'house', href: '#/flow', on: at('') },
     { id: 'list', label: '我的工作流', short: '工作流', icon: 'workflow', href: '#/flow/list', on: at('list', 'edit', 'versions', 'share') },
@@ -24,6 +24,7 @@ export const STUDIO = {
     { id: 'budget', label: '用量與預算', icon: 'coins', href: '#/flow/budget', on: at('budget') },
     { id: 'perms', label: '權限', icon: 'shield-check', href: '#/flow/perms', on: at('perms') },
     { id: 'nodes', label: '自訂節點', icon: 'puzzle', href: '#/flow/nodes', on: at('nodes') },
+    { id: 'dev', label: '開發者中心', icon: 'terminal-window', href: '#/dev', on: () => false },
     { id: 'themes', label: '主題工坊', icon: 'palette', href: '#/themes', on: () => false },
     { id: 'settings', label: '設定', icon: 'settings', href: '#/flow/settings', on: at('settings', 'quick') }
   ],
@@ -36,7 +37,7 @@ const REST = STUDIO.items.filter((x) => x !== '-' && !STUDIO.bar.includes(x.id))
 // 並排的窄格：上面放五個分頁，其餘收進「更多」
 function Tabs({ path }) {
   const pane = usePane(), r = { id: 'flow', path }, open = (it) => pane.go(it.href), cur = REST.find((x) => x.on(r));
-  return html`<nav class="fs-tabs" aria-label="芝芝 Flow">${BAR.map((it) => html`<button type="button" key=${it.id} class=${cx(it.on(r) && 'is-on')} aria-current=${it.on(r) ? 'page' : undefined} onClick=${() => open(it)}>${it.short || it.label}${it.badge?.() ? html`<b>${it.badge()}</b>` : null}</button>`)}
+  return html`<nav class="fs-tabs" aria-label="自動化工作室">${BAR.map((it) => html`<button type="button" key=${it.id} class=${cx(it.on(r) && 'is-on')} aria-current=${it.on(r) ? 'page' : undefined} onClick=${() => open(it)}>${it.short || it.label}${it.badge?.() ? html`<b>${it.badge()}</b>` : null}</button>`)}
     <button type="button" class=${cx(cur && 'is-on')} onClick=${(e) => menu(e.currentTarget, REST.map((it) => ({ label: it.label, icon: it.icon, checked: it === cur || undefined, run: () => open(it) })))}>${cur ? cur.label : '更多'}<${Icon} n="caret-down" /></button></nav>`;
 }
 // rail：畫布這種需要寬度的頁面，桌面側欄先收成窄條；bare：頁面自己有工具列，不要分頁

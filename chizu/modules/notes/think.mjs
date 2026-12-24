@@ -13,11 +13,11 @@ import { textOf, nameOf, setBlocks, renameLinks, makeNote, tagsOf, looseTodos, t
 
 const list = (s) => s.split('\n').map((x) => x.replace(/^\s*(?:[-*•・]|\d+[.、)])\s*/, '').trim()).filter(Boolean), ZH = '使用台灣的繁體中文，除非原文是別種語言。只輸出結果，不要前言。';
 export async function summaryOf(text, { title = '', count = 5, signal } = {}) {
-  if (aiReady('write')) { try { const t = await complete({ prompt: `整理這篇筆記最重要的 ${count} 點，一行一點，每點一句完整的話，不要編造。\n\n${wrapData(title || '筆記', text.slice(0, 60000))}`, system: ZH, use: 'write', signal }); const points = list(t).slice(0, count + 2); if (points.length) return { points, by: 'model' }; } catch (e) { if (e.name === 'AbortError') throw e; } }
+  if (aiReady('write', 'know')) { try { const t = await complete({ area: 'know', prompt: `整理這篇筆記最重要的 ${count} 點，一行一點，每點一句完整的話，不要編造。\n\n${wrapData(title || '筆記', text.slice(0, 60000))}`, system: ZH, use: 'write', signal }); const points = list(t).slice(0, count + 2); if (points.length) return { points, by: 'model' }; } catch (e) { if (e.name === 'AbortError') throw e; } }
   const { summarize } = await import('../../text/summary.mjs'), r = summarize(text, { mode: 'points', max: count }); return { points: r.points, by: 'local', reason: r.reason };
 }
 async function titlesOf(text) {
-  if (aiReady('write')) { try { const t = await complete({ prompt: `替這篇筆記取三個標題，每個 20 個字以內，一行一個，不要引號。\n\n${wrapData('筆記', text.slice(0, 12000))}`, system: ZH, use: 'write' }), l = list(t).map((x) => x.replace(/^[「『"]|[」』"]$/g, '')).slice(0, 4); if (l.length) return l; } catch { /* 改用裝置上的 */ } }
+  if (aiReady('write', 'know')) { try { const t = await complete({ area: 'know', prompt: `替這篇筆記取三個標題，每個 20 個字以內，一行一個，不要引號。\n\n${wrapData('筆記', text.slice(0, 12000))}`, system: ZH, use: 'write' }), l = list(t).map((x) => x.replace(/^[「『"]|[」』"]$/g, '')).slice(0, 4); if (l.length) return l; } catch { /* 改用裝置上的 */ } }
   const [{ suggestTitle }, { keywords }] = await Promise.all([import('../../text/title.mjs'), import('../../text/keywords.mjs')]), a = suggestTitle(text), k = keywords(text, { top: 3 }).map((x) => (typeof x === 'string' ? x : x.text || x.word)).filter(Boolean); return [...new Set([a, k.length > 1 && k.slice(0, 2).join('與'), k[0] && `${k[0]}筆記`].filter(Boolean))];
 }
 
@@ -33,7 +33,7 @@ function Tags({ id, found, close }) {
   const [on, set] = useState(new Set(found.slice(0, 3))), flip = (t) => set((s) => { const n = new Set(s); if (n.has(t)) n.delete(t); else n.add(t); return n; });
   return html`<div class="nt-think"><div class="cz-chips">${found.map((t) => html`<${Chip} key=${t} icon=${on.has(t) ? 'check' : 'plus'} on=${on.has(t)} onClick=${() => flip(t)}>${t}</${Chip}>`)}</div><footer><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" disabled=${!on.size} onClick=${() => { const o = store.peek(id); store.update(id, { tags: [...new Set([...(o.tags || []), ...on])] }, { label: '加標籤' }); toast(`加上 ${[...on].map((t) => '#' + t).join(' ')}`, { undo: true }); close(); }}>加上${on.size ? ` ${on.size} 個` : ''}</${Btn}></footer></div>`;
 }
-const busy = async (text, fn) => { const slow = aiReady('write') && toast(text, { icon: 'cat', ms: 20000 }); try { return await fn(); } finally { slow && slow(); } };
+const busy = async (text, fn) => { const slow = aiReady('write', 'know') && toast(text, { icon: 'cat', ms: 20000 }); try { return await fn(); } finally { slow && slow(); } };
 
 const JOBS = {
   async points(o) { const r = await busy('芝芝正在看', () => summaryOf(textOf(o), { title: nameOf(o) })); if (!r.points.length) return toast(r.reason || '內容還不長，不用整理'); sheet(({ close }) => html`<${Points} ...${r} close=${close} put=${(l) => { const n = store.peek(o.id); setBlocks(o.id, [newBlock('callout', { tone: 'tip', content: '**重點**' }), ...l.map((content) => newBlock('bullet', { content })), newBlock('divider'), ...n.blocks], { label: '放上重點' }); toast('放在最前面了', { undo: true }); }} />`, { title: '重點', size: 's' }); },
@@ -48,7 +48,7 @@ const JOBS = {
 const LANGS = ['英文', '日文', '韓文', '簡體中文', '法文', '西班牙文'];
 /** 選單。editor：編輯器的控制中心（改內文用） */
 export function askMenu(o, { editor, at }) {
-  const has = textOf(o).trim(), ids = () => editor()?.blocks.map((b) => b.id) || [], all = (key) => async () => { const { askItems } = await import('../../editor/ai.mjs'), ed = editor(); if (!ed) return; const it = askItems(ed, ids()).find((x) => x.label === key); it?.run(); }, model = aiReady('write'), off = !has;
+  const has = textOf(o).trim(), ids = () => editor()?.blocks.map((b) => b.id) || [], all = (key) => async () => { const { askItems } = await import('../../editor/ai.mjs'), ed = editor(); if (!ed) return; const it = askItems(ed, ids()).find((x) => x.label === key); it?.run(); }, model = aiReady('write', 'know'), off = !has;
   return [
     { label: '整理重點', icon: 'list', disabled: off, run: () => JOBS.points(o) }, { label: '找出要做的事', icon: 'list-checks', disabled: off, run: () => JOBS.todos(o) }, !o.locked && !o.secret && looseTodos(o).length > 0 && { label: '勾選框放進待辦清單', icon: 'check-circle', run: () => toast(`${todosToTasks(o.id)} 件放進待辦了，兩邊會一起勾`, { undo: true }) }, { label: '想一個標題', icon: 'text-cursor-input', disabled: off, run: () => JOBS.title(o, at) }, { label: '建議標籤', icon: 'tag', disabled: off, run: () => JOBS.tags(o) }, '-',
     !o.locked && !o.secret && { label: '改錯字和標點', icon: 'spell-check', disabled: off, run: all('改錯字和標點') }, !o.locked && !o.secret && model && { label: '改得更順', icon: 'wand-sparkles', disabled: off, run: all('改得更順') }, !o.locked && !o.secret && model && { label: '接著往下寫', icon: 'pen-line', disabled: off, run: all('接著往下寫') }, model && { label: '翻譯', icon: 'languages', disabled: off, sub: LANGS.map((l) => ({ label: l, run: () => JOBS.translate(o, l) })) },

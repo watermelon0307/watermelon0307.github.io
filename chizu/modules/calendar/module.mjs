@@ -36,7 +36,7 @@ export default defineModule({
     const t = q.trim(); if (t.length < 2 || t.length > 12) return []; const [{ parseWhen }, { context }, c] = await Promise.all([import('../../nl/index.mjs'), import('./draft.mjs'), import('../../cal/index.mjs')]), w = parseWhen(t, context()); if (!w?.date || (w.text && w.text.length < t.replace(/\s/g, '').length - 2)) return [];
     const l = c.lunarText(w.date), f = c.festivals(w.date); return [{ id: 'date-' + w.date, icon: 'calendar-blank', title: c.longDay(w.date, { year: toDate(w.date).getFullYear() !== new Date().getFullYear() }), sub: ['農曆' + l, ...f].join('・'), run: () => go('#/calendar/' + w.date) }];
   } }],
-  settings: [{ id: 'calendar', title: '日程與提醒', icon: 'calendar-dots', order: 20, load: () => import('./settings.mjs') }],
+  settings: [{ id: 'calendar', cat: 'ui', page: true, title: '日程', note: '一週起始、時區、可排的時間', icon: 'calendar-dots', order: 20, load: () => import('./settings.mjs') }],
   load: view,
   onBoot() { addReminders('agenda', reminders); addReminders('snooze', snoozed); }
 });

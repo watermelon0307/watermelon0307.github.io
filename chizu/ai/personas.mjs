@@ -33,7 +33,7 @@ const sayOf = (list, v) => list.find((x) => x.v === v)?.say || '';
 export const AUTO_VARS = [
   { name: '今天', sub: '日期與星期', value: () => fmtDate(today()) },
   { name: '現在時間', sub: '幾點幾分', value: () => timeOf(nowISO()) },
-  { name: '我的名字', sub: '餘溫帳號的名字', value: () => me.peek().name || '你' },
+  { name: '我的名字', sub: '餘溫帳號的名字', value: () => settings.peek('ai.call') || me.peek().name || '你' },
   { name: '關於我', sub: '芝芝設定裡的自我介紹', value: () => settings.peek('ai.about', '') || '（使用者沒有寫自我介紹）' }
 ];
 const VAR = /\{\{\s*([^{}|\n]{1,40}?)\s*\}\}/g;

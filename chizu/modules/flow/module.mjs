@@ -22,7 +22,7 @@ export default defineModule({
     { id: 'flow.buttons', title: '快速執行', desc: '一鍵執行常用流程', icon: 'layout-grid', sizes: ['s', 'm', 'l'], load: () => import('./widgets.mjs').then((m) => m.buttons) }
   ],
   finders: [{ id: 'flow', title: '執行自動化', order: 6, run: async (q) => { const t = q.trim().toLowerCase(); if (t.length < 2) return []; return store.all('flow', { archived: false }).filter((f) => (f.title || '').toLowerCase().includes(t)).slice(0, 4).map((f) => ({ id: 'run-' + f.id, icon: 'play', title: `執行「${f.title}」`, sub: '立刻跑一次', run: async () => (await import('./quick.mjs')).runFromAnywhere(f.id) })); } }],
-  settings: [{ id: 'flow', title: '自動化', icon: 'workflow', order: 30, load: () => import('./settings.mjs') }],
+  settings: [{ id: 'flow', cat: 'ui', page: true, title: '自動化', note: '補跑、並行、通知、紀錄保留', icon: 'workflow', order: 30, load: () => import('./settings.mjs') }],
   slots: { overlay: { load: () => import('./float.mjs'), order: 6 } },
   samples: addFlowSamples,
   onBoot: boot,

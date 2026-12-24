@@ -81,7 +81,7 @@ function Begin({ main }) {
 export default function Home() {
   const pane = usePane(), list = flows(), [runs, error] = useRuns({ days: 3, limit: 400 }), main = pane.id === 'main';
   usePlace({ title: '自動化首頁', ids: list.slice(0, 5).map((f) => f.id) });
-  const more = (e) => menu(e.currentTarget, [{ label: '快捷執行面板', icon: 'layout-grid', run: () => pane.go('#/flow/quick') }, { label: '匯入流程檔', icon: 'import', run: () => pane.go('#/flow/list?import=1') }, { label: '用量與預算', icon: 'coins', run: () => pane.go('#/flow/budget') }, { label: '自動化設定', icon: 'settings', run: () => pane.go('#/flow/settings') }]);
+  const more = (e) => menu(e.currentTarget, [{ label: '快捷執行面板', icon: 'layout-grid', run: () => pane.go('#/flow/quick') }, { label: '匯入流程檔', icon: 'import', run: () => pane.go('#/flow/list?import=1') }, { label: '用量與預算', icon: 'coins', run: () => pane.go('#/flow/budget') }, { label: '開發者中心', icon: 'terminal-window', run: () => pane.go('#/dev') }, { label: '自動化設定', icon: 'settings', run: () => pane.go('#/flow/settings') }]);
   return html`<div class="cz-page fs-home"><div class="cz-pb cz-scroll"><div class="fs-in">
     <header class="fs-hero"><div class="fs-top">${main && phone.value && html`<${StudioBack} />`}<p>CHIZU / FLOW STUDIO</p><span class="sp" /><${IconBtn} n="ellipsis" label="更多" onClick=${more} />${headEnd.value && html`<${headEnd.value} />`}</div>
       <h1>讓日常自動運轉</h1><p>自動處理重複工作</p>${list.length > 0 && html`<${Begin} main=${main} />`}</header>

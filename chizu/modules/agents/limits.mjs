@@ -5,17 +5,19 @@ import { PERMS, PERM_DEFAULT, toolList, tools } from '../../core/registry.mjs';
 import { me, quota, coins, openWarmth } from '../../core/account.mjs';
 import { providers } from '../../ai/providers.mjs';
 import { UNITS, SPANS, usedIn, byDay } from '../../ai/limits.mjs';
+import { AreaTable } from '../settings/areas.mjs';
 import { Section, List, Row, Field, Input, Seg, Select, Btn, IconBtn, Note, menu, useAsync } from '../../core/ui.mjs';
 
 const DO = [{ v: 'allow', label: '直接做' }, { v: 'ask', label: '先問' }, { v: 'deny', label: '不行' }];
-const SAY = { read: '搜尋與讀取內容', create: '新增待辦、筆記、日程', update: '修改已有的內容', delete: '丟進垃圾桶', share: '產生分享內容', external: '連到外部服務與 MCP' };
+// 讀取和修改內容看上面的資料權限；這裡管的是動作
+const SAY = { create: '待辦、筆記、日程', update: '外觀、功能開關', delete: '丟進垃圾桶', share: '產生分享內容', external: '外部服務與 MCP' }, NAME = { create: '新增', update: '修改設定' };
 export function Perms() {
   const cls = settings.get('perm.class', {}), own = settings.get('perm.tool', {}), names = Object.keys(own);
   const setTool = (n, v) => { const o = { ...own }; if (v) o[n] = v; else delete o[n]; settings.set('perm.tool', Object.keys(o).length ? o : undefined); };
   const add = (e) => { const by = new Map(); for (const t of toolList()) if (!own[t.name] && t.perm !== 'read') by.set(t.name, t); return menu(e.currentTarget, [...by.values()].slice(0, 80).map((t) => ({ label: t.title, hint: PERMS[t.perm], run: () => setTool(t.name, 'ask') })), { title: '單獨設定哪一個' }); };
-  return html`<${Section} title="分類權限"><${List}>${Object.entries(PERMS).map(([k, n]) => html`<${Field} key=${k} row label=${n} hint=${SAY[k]}><${Seg} size="s" label=${n} value=${cls[k] || PERM_DEFAULT[k]} options=${DO} onChange=${(v) => { const o = { ...cls, [k]: v }; if (v === PERM_DEFAULT[k]) delete o[k]; settings.set('perm.class', Object.keys(o).length ? o : undefined); }} /></${Field}>`)}</${List}></${Section}><p class="cz-dim">付款、寄信、一次動 5 筆以上，永遠會先問。</p>
-  <${Section} title="單獨設定" action=${html`<${Btn} size="s" icon="plus" onClick=${add}>新增</${Btn}>`}>${names.length ? html`<${List}>${names.map((n) => html`<${Field} key=${n} row label=${tools.get(n)?.title || n}><span class="ag-two"><${Select} size="s" label=${tools.get(n)?.title || n} value=${own[n]} options=${DO} onChange=${(v) => setTool(n, v)} /><${IconBtn} n="x" size="s" label="改回分類的設定" onClick=${() => setTool(n)} /></span></${Field}>`)}</${List}>` : html`<p class="cz-dim">有例外時才需要，例如某個工具永遠先問。</p>`}</${Section}>
-  <${Section} title="紀錄"><${List}><${Row} icon="list" title="操作紀錄" sub="誰做了什麼，可以復原" href="#/dev/log" /><${Row} icon="eye" title="AI 看得到什麼" sub="哪些種類不給看" href="#/settings/privacy" /></${List}></${Section}>`;
+  return html`<${Section} title="資料權限"><${AreaTable} /></${Section}><${Section} title="動作"><${List}>${Object.entries(PERMS).filter(([k]) => SAY[k]).map(([k, x]) => [k, NAME[k] || x]).map(([k, n]) => html`<${Field} key=${k} row label=${n} hint=${SAY[k]}><${Seg} size="s" label=${n} value=${cls[k] || PERM_DEFAULT[k]} options=${DO} onChange=${(v) => { const o = { ...cls, [k]: v }; if (v === PERM_DEFAULT[k]) delete o[k]; settings.set('perm.class', Object.keys(o).length ? o : undefined); }} /></${Field}>`)}</${List}></${Section}><p class="cz-dim">付款、寄信、一次動 5 筆以上，一律先問</p>
+  <${Section} title="單獨設定" action=${html`<${Btn} size="s" icon="plus" onClick=${add}>新增</${Btn}>`}>${names.length ? html`<${List}>${names.map((n) => html`<${Field} key=${n} row label=${tools.get(n)?.title || n}><span class="ag-two"><${Select} size="s" label=${tools.get(n)?.title || n} value=${own[n]} options=${DO} onChange=${(v) => setTool(n, v)} /><${IconBtn} n="x" size="s" label="改回分類的設定" onClick=${() => setTool(n)} /></span></${Field}>`)}</${List}>` : html`<p class="cz-dim">有例外時再加，例如某個工具一律先問</p>`}</${Section}>
+  <${Section} title="紀錄"><${List}><${Row} icon="list" title="操作紀錄" sub="誰讀了、改了什麼，可以復原" href="#/dev/log" /></${List}></${Section}>`;
 }
 
 const num = (n) => Math.round(n).toLocaleString('en-US');

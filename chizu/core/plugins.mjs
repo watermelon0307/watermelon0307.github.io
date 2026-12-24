@@ -8,7 +8,7 @@
 import { signal, batch, html, useState, useEffect } from './lib.mjs';
 import { store } from './store.mjs';
 import { settings } from './settings.mjs';
-import { tools, commands, widgets, defineTool, defineCommand, defineWidget, regSig, canShareWithAI, kindInfo, kinds } from './registry.mjs';
+import { tools, commands, widgets, defineTool, defineCommand, defineWidget, regSig, canLeave, kindInfo, kinds } from './registry.mjs';
 import { runSandboxed } from './sandbox.mjs';
 import { today } from './time.mjs';
 
@@ -62,11 +62,11 @@ function apiFor(o, p, { ui, signal: stop } = {}) {
     save: async (v) => { const s = JSON.stringify(v ?? null); if (s.length > 64000) throw new Error('外掛最多存 64 KB'); settings.set('plugin.data', { ...settings.peek('plugin.data', {}), [o.id]: JSON.parse(s) }); }
   };
   if (ui) a.ask = async (q, x = {}) => (await import('./ui/overlay.mjs')).prompt({ title: text(q, 80), value: text(x.value, 2000), placeholder: text(x.placeholder, 80) });
-  if (has('read')) { a.list = async (kind, { limit = 200 } = {}) => store.everything().filter((x) => (!kind || x.kind === kind) && x.kind !== 'plugin' && canShareWithAI(x)).slice(0, Math.min(2000, limit)).map(bare); a.get = async (id) => { const x = store.peek(id); return x && !x.deletedAt && x.kind !== 'plugin' && canShareWithAI(x) ? bare(x) : null; }; }
+  if (has('read')) { a.list = async (kind, { limit = 200 } = {}) => store.everything().filter((x) => (!kind || x.kind === kind) && x.kind !== 'plugin' && canLeave(x)).slice(0, Math.min(2000, limit)).map(bare); a.get = async (id) => { const x = store.peek(id); return x && !x.deletedAt && x.kind !== 'plugin' && canLeave(x) ? bare(x) : null; }; }
   if (has('write')) {
     const clean = (d) => { const { id: _i, kind: _k, createdAt: _c, updatedAt: _u, deletedAt: _d, version: _v, secret: _s, kindName: _n, text: _t, ...x } = JSON.parse(JSON.stringify(d || {})); return x; };
     a.create = async (kind, d) => { live(); if (!CAN_WRITE(kind)) throw new Error(`外掛不能建立「${text(kind, 20)}」`); const x = clean(d); if (kind === 'note' && x.markdown != null) { const { mdToBlocks } = await import('../fmt/md.mjs'); x.blocks = mdToBlocks(String(x.markdown), { tex: true }).blocks; delete x.markdown; } return store.create(kind, x).id; };
-    a.update = async (id, d) => { live(); const x = store.peek(id); if (!x || x.deletedAt || !CAN_WRITE(x.kind) || !canShareWithAI(x)) throw new Error('找不到這一筆，或它不能改'); store.update(id, clean(d)); return true; };
+    a.update = async (id, d) => { live(); const x = store.peek(id); if (!x || x.deletedAt || !CAN_WRITE(x.kind) || !canLeave(x)) throw new Error('找不到這一筆，或它不能改'); store.update(id, clean(d)); return true; };
   }
   if (has('net')) a.fetch = async (url, { method = 'GET', headers = {}, body, as } = {}) => {
     live(); const u = new URL(url); if (u.protocol !== 'https:' || !p.hosts.includes(u.hostname)) throw new Error(`沒有答應連到 ${u.hostname}`); if (settings.peek('ai.localOnly', false)) throw new Error('純本機模式開著，不會連到外面。');
