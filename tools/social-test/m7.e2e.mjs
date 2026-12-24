@@ -15,7 +15,8 @@ await B.locator('.trip-book').click(); await until(B, '對方也打開了', () =
 
 // ---- 排行程 ----
 const put = async (f, d, text) => { const box = f.getByLabel(`第 ${d} 天，加一站`); await box.fill(text); await box.press('Enter'); };
-for (const x of ['9:30 清水寺', '12:30 湯豆腐', '16:00 八坂神社']) await put(A, 2, x); await until(B, '三站都自己出現', () => document.querySelectorAll('.trip-day[data-day="2"] [data-stop]').length === 3);
+for (const x of ['9:30 清水寺', '12:30 湯豆腐', '23:50 八坂神社']) await put(A, 2, x);   // 最後一站排得很晚：不管幾點跑這支測試，今天都還沒走完
+ await until(B, '三站都自己出現', () => document.querySelectorAll('.trip-day[data-day="2"] [data-stop]').length === 3);
 await put(A, 2, '10:50 二年坂'); await until(A, '有寫時間的插在對的位置', () => [...document.querySelectorAll('.trip-day[data-day="2"] [data-stop] .x b')].map((x) => x.textContent).join() === '清水寺,二年坂,湯豆腐,八坂神社');
 await Promise.all([put(A, 3, '嵐山竹林'), put(B, 3, '渡月橋').then(() => put(B, 1, '關西機場'))]); for (const f of [A, B]) await until(f, '兩邊同時加的都在', () => document.querySelectorAll('.trip-day[data-day="3"] [data-stop]').length === 2);
 check((await rows('stop')).length === 7, '伺服器上剛好七站，沒有重複');

@@ -68,8 +68,12 @@ export const doneSeal = ({ size = 84, fresh = false } = {}) => svg('svg.wish-sea
 
 // ---------- 短冊 ----------
 const STEPS = [[19, 1, 8], [16.5, 2, 9]];
-// 直排時一個字往下走多少：有的字型不是剛好一個字高，量一次才知道紙要多長
-let step = 0; export const pace = () => { if (step) return step; const el = h('span', { style: { position: 'absolute', visibility: 'hidden', writingMode: 'vertical-rl', fontFamily: 'var(--serif)', fontSize: '20px', letterSpacing: '.07em', whiteSpace: 'nowrap' } }, '願望牆願望'); document.body.append(el); step = el.offsetHeight / 100 || 1.12; el.remove(); return step; };
+// 直排時一個字往下走多少：有的字型不是剛好一個字高，量一次才知道紙要多長。--serif 只在 .so 裡面有，要放在裡面量才是真的那個字型；換了字型就再量
+let step = 0, serif = ''; export const pace = () => {
+  const box = document.querySelector('.so'); if (!box) return step || 1.12; const now = getComputedStyle(box).getPropertyValue('--serif'); if (step && now === serif) return step;
+  const el = h('span', { style: { position: 'absolute', visibility: 'hidden', writingMode: 'vertical-rl', fontFamily: 'var(--serif)', fontSize: '20px', letterSpacing: '.07em', whiteSpace: 'nowrap' } }, '願望牆願望'); box.append(el); const one = el.offsetHeight / 100; el.remove();
+  if (!(one > .9 && one < 1.6)) return 1.12; serif = now; return (step = one);   // 量不到（畫面還沒放上去）：先用大概的，下次再量
+};
 /** 這張紙多大：字決定長度，說好了的多留一塊蓋章，每張再差一點點 */
 export function size(x, yes) {
   const t = setType(x.title, STEPS), two = t.lines.length > 1;
