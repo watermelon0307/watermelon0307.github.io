@@ -89,8 +89,8 @@ jobs:
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest
-    # 記憶、語音、角色與全站頁面驗收依序執行，為完整測試保留時間。
-    timeout-minutes: 90
+    # 記憶、語音、角色與全站頁面驗收依序執行，為完整測試保留時間（2026-12-24 量到 83 到 89 分鐘，機器慢的那天不能被切斷）。
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

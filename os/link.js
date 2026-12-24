@@ -280,15 +280,18 @@
     const at=/[&/]msg=(\d+)/.exec(h), thread=/thread=([0-9a-f-]{36})/i.exec(h);
     return { room:room[1], want:at||thread ? {msg:at?Number(at[1]):0,thread:thread?.[1],call:/&call=1/.test(h)} : null };
   }
-  // 這一頁已經開著，又從訊息提醒、推播點進來：換到那個聊天室、跳到那一則
-  addEventListener('hashchange',async ()=>{
+  // 這一頁已經開著，又從訊息提醒、推播、好友頁點進來：換到那個聊天室、跳到那一則；沒說哪一則就跟剛打開一樣，在最新一則
+  async function arrive() {
     const to=route(); if (!to || S.gate?.state!=='ok') return;
     if (ext.over?.stage && !(await ext.over.leave())) return;   // 寫到一半的不直接關掉
     if (S.chat?.id!==to.room) { openRoom(to.room); S.chat.want=to.want; return; }
     closeViewer(); closeSheet(); if (S.chat.panel) setPanel('');
     while (S.nav.length>2) S.nav.pop(); if (!S.chat.dom?.list.isConnected) render();
-    if (to.want) emit('want',to.want);
-  });
+    if (to.want) emit('want',to.want); else ACT.tobottom();
+  }
+  addEventListener('hashchange',arrive);
+  // 同一個入口又點一次，用的是收起來留著的這一頁（外殼說的）：正在通話、寫到一半的留在原處
+  addEventListener('wos:again',()=>{ if (!calls.full && !ext.over?.stage?.views.some(v=>v.ask)) arrive(); });
   function stopAll() { if (S.listW) { S.listW.stop(); S.listW = null; } stopChat(); }
   function loadFriends() { return L.friends().then(function (f) { S.friends = f; if (top().v === 'home') paintHome(); return f; }, function () { /* 下一輪 */ }); }
   function onList(d) {
