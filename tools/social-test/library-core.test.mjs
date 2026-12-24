@@ -1,6 +1,6 @@
 // 共同坑單的純計算：書架、兩人比對、分享和坑單的差異。node tools/social-test/library-core.test.mjs
 import { strict as assert } from 'node:assert';
-import { shelf, pair, gems, into, val, drift, packItem, riders } from '../../os/mini/library-core.mjs';
+import { shelf, pair, gems, into, val, drift, packItem, riders, askAI } from '../../os/mini/library-core.mjs';
 const work = (id, who) => ({ id, title: id, made: 1, data: { key: 't:' + id, cat: 'anime' }, marks: Object.entries(who).map(([p, v]) => ({ p, k: 'mine', v })) }), names = (l) => l.map((w) => w.id).sort();
 const works = [work('都入坑', { a: { s: 'done', r: 90 }, b: { s: 'doing', r: 40 } }), work('都想看', { a: { s: 'want' }, b: { s: 'want' } }), work('只有我', { a: { s: 'done' } }), work('推給你', { a: { s: 'done' }, b: { s: 'want' } })];
 assert.equal(val(works[0], 'a').r, 90); assert.deepEqual(['done', 'drop', 'want', 'heard', ''].map(into), [true, true, false, false, false]);
@@ -10,4 +10,7 @@ const eight = [...'abcdefgh'], big = [work('冷門', { a: { s: 'done' } }), work
 const Q = pair([work('普通', { a: { s: 'done', r: 50 } }), work('最愛', { a: { s: 'done', r: 95 } }), work('他想看', { a: { s: 'done' }, b: { s: 'want' } }), work('他看過', { a: { s: 'done' }, b: { s: 'drop' } }), work('我想看', { a: { s: 'want' } }), work('我棄了', { a: { s: 'drop' } }), work('重刷', { a: { s: 'again' } })], 'a', 'b'); assert.deepEqual(Q.rev.map((w) => w.id), ['最愛', '重刷', '普通'], '反向安利：對方完全沒碰過的，喜歡的排前面'); assert.deepEqual([gems(works, 'a', ['b']), gems(works, 'a', ['b', 'c']), gems(works, 'a', [])], [1, 3, 0], '還拿得出手的有幾部');
 assert.equal(packItem({ key: 't:x', title: 'x', state: 'done', score: 80 }, false).r, undefined, '沒打開就不帶評分');
 const d = drift(works, 'b', [{ key: 't:都入坑', title: '都入坑', state: 'done', score: 40 }, { key: 't:都想看', title: '都想看', state: 'want' }]); assert.deepEqual([d.put.map((x) => x.k), d.off], [['t:都入坑'], ['t:推給你']], '改過的補送、刪掉的收回、沒分享過的不會自己送出去');
+const lots = Array.from({ length: 60 }, (_, i) => work('名字很長的作品第' + i + '部', {})), none = { both: [], most: [], want: [], wants: [], all: [work('冰菓', {})] }, asked = askAI('next', { ...none, both: lots, want: lots }, '林知遙');
+assert.ok(asked.startsWith('@林知遙 推薦下一部') && asked.length <= 300 && /都入坑：《[^]*》\n都想看：《[^]*》$/.test(asked), '帶去問 AI 的一段話 300 字以內，兩種都列得到，不會切在作品名中間'); assert.match(askAI('quiz', none, 'A'), /^@A 挑一部出一題猜番[^]*\n坑單上有：《冰菓》$/);
+assert.match(askAI('next', { ...none, most: none.all, want: none.all }, 'A'), /\n最多人入坑：《冰菓》\n都想看：《冰菓》$/, '沒有全員都入坑的作品時，不能說成「都入坑」');
 assert.deepEqual(riders({ marks: [{ p: 'a', k: 'pass', v: { n: 1 } }, { p: 'b', k: 'mine', v: {} }] }), ['a']); console.log('✓ 共同坑單的計算');

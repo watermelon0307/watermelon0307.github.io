@@ -21,9 +21,9 @@ try {
   await until(async () => { const r = (await a.rpc('rooms')).rooms.find((x) => x.id === room); return r.pinned && r.muted && (await mine(a, id)).special; }, '置頂、免打擾、特別關注');
   // 允許查看動態：預設關，打開才開
   assert.equal((await mine(a, id)).see_me, false); await A.row('允許查看動態').locator('[role=switch]').click(); await until(async () => (await mine(a, id)).see_me, '允許查看動態');
-  // 允許查看資料：關掉之後，對方看不到我的狀態與個人空間，也看不出是我關的；打開就回來
+  // 允許查看資料：關掉之後，對方只剩公開的（主頁本身沒關，上面的狀態收起來；哪幾塊看得到由 home.sql.test 逐塊核對），也看不出是我關的；打開就回來
   await a.rpc('mood', { p_mood: { key: 'rest', minutes: 60 } }); assert.equal((await mine(b, a.me.id)).mood?.key, 'rest'); await A.row('允許查看資料').locator('[role=switch]').click(); await until(async () => { const x = await mine(b, a.me.id); return !x.mood && x.data !== false; }, '對方看不到我的狀態');
-  assert.equal((await b.rpc('home', { p_user: a.me.id })).shut, true, '個人空間也收起來'); await A.row('允許查看資料').locator('[role=switch]').click(); await until(async () => (await mine(b, a.me.id)).mood?.key === 'rest', '打開就回來');
+  assert.equal((await b.rpc('home', { p_user: a.me.id })).who.mood ?? null, null, '個人空間上的狀態也收起來'); await A.row('允許查看資料').getByText('只看得到公開的內容').waitFor(); await A.row('允許查看資料').locator('[role=switch]').click(); await until(async () => (await mine(b, a.me.id)).mood?.key === 'rest', '打開就回來');
   // 共同暱稱：對方在聊天裡同意才生效
   await A.row('共同暱稱').click(); await A.sheet().locator('input').fill('雨天桌遊社'); await A.foot('送出提議').click(); await until(async () => (await b.rpc('bond', { p_friend: a.me.id })).nick.want === '雨天桌遊社', '提議');
   assert.equal((await a.rpc('bond', { p_friend: id })).nick.nick, '');

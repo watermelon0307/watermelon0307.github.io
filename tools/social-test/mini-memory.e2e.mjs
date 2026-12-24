@@ -2,9 +2,12 @@
 // 願望做到了蓋章 → 出現在足跡；離線先看上次的；解除好友之後只能看。
 //   LOCAL_WEB_URL=… LOCAL_SUPABASE_URL=… node tools/social-test/mini-memory.e2e.mjs
 import { strict as assert } from 'node:assert';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { account, befriend, open, sleep, done } from './kit.mjs';
 const ok = (t) => console.log('✓ ' + t);
+const sql = (q) => execFileSync('psql', ['-qAt', '-d', process.env.DEV_DB, '-c', q], { env: { PGHOST: '127.0.0.1', PGPORT: '55471', PGUSER: 'warmth', ...process.env } }).toString().trim();
+let db = !!process.env.DEV_DB; if (db) try { sql('select 1'); } catch { db = false; }
 const until = async (fn, what, ms = 12000) => { const end = Date.now() + ms; for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() > end) assert.fail('等不到：' + what); await sleep(200); } };
 const day = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 try {
@@ -53,11 +56,19 @@ try {
 
   // ---------- 時間膠囊 ----------
   f = await go(a, 'capsule'); await f.getByText('寫第一封').click(); await f.locator('.ca-write textarea').fill('到那天再說'); await f.getByText('裝進信封').click(); await f.getByLabel('信封上的字').last().fill('給明年'); await f.getByText('封起來').click();
+  await f.locator('.so-toast button', { hasText: '發到聊天' }).click();
   const cap = await until(async () => (await items(a, 'capsule'))[0], '封好了'); assert.equal(cap.sealed, 'until'); assert.equal(cap.body, '', '連寫的人也拿不到'); assert.equal(cap.title, '給明年');
   await until(async () => /還有\s*36[56]\s*天/.test(await text(f)), '倒數'); assert.ok(!(await f.locator('body').innerHTML()).includes('到那天再說'));
   g = await go(b, 'capsule'); await until(async () => /給明年/.test(await text(g)), 'B 看得到信封');
   await assert.rejects(b.rpc('mini_mark', { p_id: cap.id, p_kind: 'seen', p_value: true }), /還不能打開/);
-  ok('時間膠囊：封好之後誰都看不到內容，只看得到信封與天數');
+  // 發到聊天的那張卡片：點了是信封。到了日子聊天裡再多一張，點了直接是信（「到了日子」要改測試資料庫，沒有 DEV_DB 就略過）
+  await b.nav('Link.html#room=' + room); g = b.frame('Link.html'); const env = g.locator('.lk-minicard[data-app="capsule"]'); await env.filter({ hasText: '給明年' }).click(); await until(async () => /還有\s*36[56]\s*天/.test(await text(g)), 'B 從卡片看到信封'); await g.evaluate(() => WarmthLinkExt.over.close(true));
+  if (db) {
+    sql(`update public.warmth_mini_items set opens = now() - interval '1 minute' where id = '${cap.id}'`); sql('select public.warmth_link__capsule_ring()');
+    await env.filter({ hasText: '可以打開了：給明年' }).click(); await until(async () => /到那天再說/.test(await text(g)), '點卡片直接看到信'); await g.evaluate(() => WarmthLinkExt.over.close(true));
+    await until(async () => /可以打開了/.test(await text(f)), 'A 的畫面跟著變'); assert.equal((await b.rpc('messages', { p_room: room, p_limit: 50 })).messages.filter((m) => m.meta?.item === cap.id).length, 2);
+  }
+  ok('時間膠囊：封好之後誰都看不到內容，只看得到信封與天數；到了日子聊天裡有一張卡片，點了就是信' + (db ? '' : '（到日子那一段略過：沒有 DEV_DB）'));
 
   // ---------- 願望 → 足跡 ----------
   f = await go(a, 'wish'); await f.getByText('許第一個願望').click(); await f.getByLabel('想做的事').last().fill('看流星'); await f.getByText('掛上去').click();

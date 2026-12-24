@@ -26,6 +26,12 @@ const said = A.locator('.lk-bub', { hasText: '展覽票' }); await said.waitFor(
 await A.locator('.so-sheet button', { hasText: '加入待辦' }).click(); await A.locator('.so-toast button', { hasText: '查看' }).click(); await A.locator('.mt-from').waitFor(); assert.match(await A.locator('.mt-from').innerText(), /藍瀨說的/);
 await A.locator('.so-sheet button[aria-label="發到聊天"]').click(); await B.locator('.mtodo-card .k').click(); await until(async () => (await b.rpc('mini', { p_room: room, p_app: 'todo', p_since: 0 })).items.some((x) => x.state === 'done'), '打勾存下來'); ok('待辦：帶著出處、對方在聊天裡直接打勾');
 
+// ---------- 自動化：挑一條改成自己的話，對方說到關鍵字就照做 ----------
+await A.evaluate(() => { WarmthLinkExt.over.close(true); WarmthLinkExt.mini('flow'); }); await A.locator('.mf-rule', { hasText: '要約時間可以開投票' }).click(); const R = () => A.locator('.so-view:not(.out)').last(), words = () => R().locator('.so-sec textarea');
+await words().fill('先問'); await R().locator('.mf-slots .so-chip', { hasText: '名字' }).click(); assert.equal(await words().inputValue(), '先問（名字）', '寫的時候看得懂，不是代號'); await R().locator('.so-foot .main').click(); await R().locator('.mf-rule', { hasText: '聚餐' }).click();
+assert.equal((await b.rpc('mini', { p_room: room, p_app: 'flow', p_since: 0 })).items.find((x) => x.kind === 'rule').data.then.text, '先問{誰}'); assert.equal(await words().inputValue(), '先問（名字）'); await words().fill('先問問'); await R().locator('.so-bar .so-ib').first().click(); await A.locator('.so-sheet', { hasText: '放棄編輯' }).getByText('放棄', { exact: true }).click(); await R().locator('.mf-rule', { hasText: '先問（名字）' }).waitFor();
+await b.rpc('send', { p_room: room, p_kind: 'text', p_body: '週六聚餐嗎', p_meta: {}, p_client_id: id() }); await until(async () => /先問藍瀨/.test(await B.locator('#lkroot').innerText()), '照規則提醒，對方看得到'); await R().locator('.mf-run', { hasText: '先問藍瀨' }).waitFor(); ok('自動化：寫的時候看得懂，改到一半離開會先問，對方說到關鍵字就照做');
+
 // ---------- 自訂小程式：放範本、對方打開、兩邊同步 ----------
 await a.p.evaluate(() => WarmthOS.nav('Home.dc.html', {})); await a.nav('Mini.html#room=' + room + '&app=forge'); const M = a.frame('Mini.html');
 const boxes = (p, F) => p.p.frames().filter((x) => x.parentFrame()?.parentFrame() === F).at(-1);

@@ -80,9 +80,11 @@ try{
         await page.touchscreen.tap(21,68)
         await check([0],false)
       }else{
+        // The row under the finger depends on the menu's row height.
+        const under=await page.evaluate(y=>+document.elementFromPoint(212,y).textContent.match(/\d+/)[0],y)
         await page.touchscreen.tap(212,y)
-        await check([0,4],false)
-        expected.push(4)
+        await check([0,under],false)
+        expected.push(under)
       }
     }
     await session.detach()

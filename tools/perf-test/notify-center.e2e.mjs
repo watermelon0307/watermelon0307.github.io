@@ -229,6 +229,28 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     await page.evaluate(()=>WarmthOS.home());
     await page.waitForFunction(()=>WarmthOS.current==='Home');
 
+    // 6b. AI 群聊：點群裡的訊息打開那個群（不是停在聊天列表）；群聊頁還留在背景、停在別的群，也要換過去；正在看的群不記
+    await page.evaluate(async()=>{
+      const {db,now,bus}=YWVecMemApp,at=now().getTime();
+      for (const [id,title] of [['nc_g1','週末的群'],['nc_g2','讀書的群']]) db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at) VALUES(?,'group',?,?,'{}',?,?)",id,title,JSON.stringify(['nc_yan','nc_sun']),at,at);
+      await __yuwenLocal.flush();bus.publish({type:'refresh',scope:'conversations'});
+    });
+    for (const [n,g] of [[1,'nc_g1'],[2,'nc_g2'],[3,'nc_g1']]) {
+      await say(page,'nc_gm'+n,g,'nc_yan','群裡第 '+n+' 句');
+      await storedLen(page,1);
+      await page.evaluate(()=>WarmthNotify.open('n'));
+      await waitOpen(page,'n');
+      await page.locator('#wos-nc .wos-nc-card',{hasText:'群裡第 '+n+' 句'}).locator('[data-a="open"]').click();
+      await page.waitForFunction(g=>WarmthOS.current==='Group' && WarmthIsland.viewing()===g,g,{timeout:20000});
+      await storedLen(page,0);
+      if (n<3) { await page.evaluate(()=>WarmthOS.home()); await page.waitForFunction(()=>WarmthOS.current==='Home'); }
+    }
+    await say(page,'nc_gm4','nc_g1','nc_sun','正在看的群');
+    await page.waitForTimeout(600);
+    assert.equal((await stored(page)).list.length,0,'正在看的群不記新的');
+    await page.evaluate(()=>WarmthOS.home());
+    await page.waitForFunction(()=>WarmthOS.current==='Home');
+
     // 7. 靈動島：計時器時間到（時鐘不在畫面上）記一則；靈動島往下滑打開通知中心
     await page.evaluate(()=>WarmthIsland.timer.sync({run:true,total:60000,endAt:Date.now()+60000}));
     await page.waitForFunction(()=>{const m=document.querySelector('#wos-island .isl');return m && !m.classList.contains('gone') && m.getBoundingClientRect().width>100;});
