@@ -3,7 +3,8 @@
 import { Stage, h } from '../../social/kit.mjs';
 
 export default function (X) {
-  const box = h('div.ch-float'); X.root.insertBefore(box, document.getElementById('lkviewer'));
+  const box = h('div.ch-float', { style: { background: 'none', pointerEvents: 'none' } });   // 樣式檔還沒到的時候也不能蓋住聊天
+  X.root.insertBefore(box, document.getElementById('lkviewer'));
   const stage = new Stage(box, { embedded: true, exit: () => false }), make = { sheet: stage.sheet, menu: stage.menu, viewer: stage.viewer }; let from = null;
   const settle = () => {
     if (stage.layers.length) return; X.main.inert = !!X.over.stage; const el = from; from = null;

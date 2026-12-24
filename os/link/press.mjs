@@ -5,7 +5,7 @@
 import { h, icon } from '../social/kit.mjs';
 
 const LOOK = [
-  ['引用', 'reply'], ['複製', 'copy'], ['轉發', 'forward'], ['多選', 'list-checks'],
+  ['引用', 'reply'], ['複製', 'copy'], ['複製成純文字', 'copy'], ['看全文', 'book-open'], ['改這條公式', 'sigma'], ['轉發', 'forward'], ['多選', 'list-checks'],
   ['收藏', 'star'], ['書籤', 'bookmark'], ['取消書籤', 'bookmark'], ['提醒', 'bell'], ['翻譯', 'languages'], ['回覆串', 'messages'],
   ['編輯', 'edit'], ['置頂', 'pin'], ['取消置頂', 'pin-off'], ['設為公告', 'megaphone'], ['長截圖', 'scan-line'], ['更正稱呼與口吻', 'wand'], ['加到我的表情包', 'sticker'],
   ['撤回', 'undo'], ['刪除', 'trash'], ['檢舉', 'flag']

@@ -60,7 +60,9 @@ export const audit = (frame, under = null) => frame.evaluate((under) => {
     if (el.tagName === 'INPUT') { const s = css(el); c = { left: c.left, top: c.top, bottom: c.bottom, right: Math.min(c.right, r.right - (parseFloat(s.paddingRight) || 0) * (r.width / el.offsetWidth || 1)) }; }   // 右邊留白給「清除」那一顆，不算疊在一起；平板整頁放大的時候，留白也要跟著放大
     boxes.push([el, c]);   // 捲到一半、被捲動區切掉的部分看不到，不算和底下的按鈕疊在一起
   }
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const [a, p] = boxes[i], [b, q] = boxes[j]; if (a.contains(b) || b.contains(a) || !!a.closest('.so-toast') !== !!b.closest('.so-toast')) continue; const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 6 && y > 6) say('兩個按鈕疊在一起', a, label(b)); }   // 浮在上面幾秒就走的提示，不算疊到底下的清單
+  // 黏在上面、底色不透明的那一條：內容捲過去本來就會被它蓋住
+  const pinned = (el) => { for (let p = el; p && p !== D.body; p = p.parentElement) { const s = css(p); if (s.position === 'sticky' && s.top !== 'auto' && (rgba(s.backgroundColor)?.[3] ?? 0) > .95) return p; } return null; };
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const [a, p] = boxes[i], [b, q] = boxes[j]; if (pinned(a) !== pinned(b) || a.contains(b) || b.contains(a) || !!a.closest('.so-toast') !== !!b.closest('.so-toast')) continue; const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 6 && y > 6) say('兩個按鈕疊在一起', a, label(b)); }   // 浮在上面幾秒就走的提示，不算疊到底下的清單
   // ---- 超出畫面的圖與框 ----
   for (const el of D.querySelectorAll('img,canvas,video,.so-card,.so-list,.so-btn')) { if (!seen(el) || off(el)) continue; const r = el.getBoundingClientRect(); if (r.right <= W + 1 && r.left >= -1) continue; let ok = false; for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(css(p).overflowX) && p !== D.body) { ok = true; break; } if (!ok) say('超出畫面', el); }
   for (const im of D.querySelectorAll('img')) if (seen(im) && im.complete && !im.naturalWidth && im.getAttribute('src')) say('圖破掉了', im, (im.getAttribute('src') || '').slice(0, 40));
