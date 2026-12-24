@@ -21,8 +21,7 @@ export const ALWAYS_MINE = ['mates'];
 export const SEE = [['me', '僅自己可見'], ['friends', '好友'], ['public', '公開']];
 export const seeName = (s) => (s === 'picked' ? '部分好友' : SEE.find((x) => x[0] === s)?.[1] || '僅自己可見');
 
-let making = null;
-export async function nestList() { await den.ready(); return den.lists({ kind: 'nest' })[0] || (making ||= den.putList({ kind: 'nest', title: '次元小窩', rate: 'off', fields: [] }).finally(() => { making = null; })); }
+export const nestList = () => den.one('nest', { title: '次元小窩', rate: 'off', fields: [] });
 const shape = (list, items) => {
   const by = new Map(); for (const i of items) if (i.x?.t && (!by.has(i.x.t) || by.get(i.x.t).at < i.at)) by.set(i.x.t, i);
   const door = by.get('door')?.x || {};

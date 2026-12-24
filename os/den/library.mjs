@@ -18,7 +18,7 @@ export function openLibrary(stage, { user } = {}) {
     v.right(iconBtn('search', '搜尋作品', () => openSearch(stage)), iconBtn('plus', '新增', (e) => stage.menu(e.currentTarget, [
       { icon: 'plus', label: '新增坑單', run: () => openKinds(stage) }, { icon: 'ticket', label: '輸入分享碼', run: () => byCode(stage) }, { icon: 'clipboard-list', label: '辨識坑單', run: () => import('./io.mjs').then((m) => m.openImport(stage)) }])));
     v.draw(() => {
-      if (!ready) return err ? empty({ icon: 'circle-alert', title: '坑單打不開', text: err, action: { label: '再試一次', onclick: load } }) : waiting();
+      if (!ready || den.fresh) return err ? empty({ icon: 'circle-alert', title: '坑單打不開', text: err, action: { label: '再試一次', onclick: load } }) : waiting();
       const main = den.main(), rest = den.lists().filter((l) => l !== main && l.id !== main?.id), W = Math.min(v.root?.clientWidth || v.el.clientWidth, 720) - 64;
       const items = main ? den.items(main.id) : [], s = den.stats(main?.id || '-');
       return [

@@ -24,8 +24,7 @@ export { den };
 /** 周邊坑單裡，預設只有自己看得到的欄位 */
 export const PRIVATE = ['note', 'f.cost', 'f.place', 'x.cur', 'x.ship', 'x.back', 'x.from', 'x.shop', 'x.due', 'x.at', 'x.book', 'x.bell'];
 const NEW = { oshi: () => ({ title: '推角圖鑑', fields: kindOf('oshi').fields, rate: 'off' }), goods: () => ({ title: '周邊收藏', fields: kindOf('goods').fields, rate: 'off', priv: PRIVATE }), vault: () => ({ title: '虛擬收藏', fields: [], rate: 'off' }) };
-const making = {};
-export async function home(kind) { await den.ready(); return den.lists({ kind })[0] || (making[kind] ||= den.putList({ kind, ...NEW[kind]() }).finally(() => { delete making[kind]; })); }
+export const home = (kind) => den.one(kind, NEW[kind]());
 const all = (kind) => den.lists({ kind }).flatMap((l) => den.items(l.id, { sort: 'born' }));
 
 // ---------- 顏色 ----------

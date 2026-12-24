@@ -8,8 +8,7 @@ const size = (x) => new TextEncoder().encode(JSON.stringify(x)).length, KEEP = 2
 /** 一段長字切成伺服器一格放得下的幾段 */
 export function chop(s, max = 7300) { const out = []; let line = '', n = 2; for (const ch of String(s || '')) { const w = ch === '\n' || ch === '"' || ch === '\\' || ch === '\t' || ch === '\r' ? 2 : ch < ' ' ? 6 : ch < '\x80' ? 1 : ch < '\u0800' ? 2 : ch.length > 1 ? 4 : 3; if (n + w > max) { out.push(line); line = ''; n = 2; } line += ch; n += w; } if (line) out.push(line); return out; }
 const parts = (rows, max = 7300) => { const out = []; let a = []; for (const r of rows) { if (a.length && size([...a, r]) > max) { out.push(a); a = []; } a.push(r); } if (a.length) out.push(a); return out; };
-const making = {};
-const home = async (kind, o) => { await den.ready(); return den.lists({ kind })[0] || (making[kind] ||= den.putList({ kind, rate: 'off', fields: [], ...o }).finally(() => { delete making[kind]; })); };
+const home = (kind, o) => den.one(kind, { rate: 'off', fields: [], ...o });
 export const ocHome = () => home('oc', { title: 'OC 圖鑑', priv: ['x.pay', 'x.src'] });
 const pastHome = () => home('ocpast', { title: 'OC 以前的版本' });
 
