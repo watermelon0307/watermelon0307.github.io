@@ -93,7 +93,12 @@ try {
 
   /* ---- 卡片圓角：跟著色調算，拿掉就沒有 ---- */
   await s.evaluate(() => WOS.instance().pickTone('mist')); await sleep(400); await put({ rad: 50 }); let f = frames[APPS[0]] = await r.nav(APPS[0], 700); await settle(f);
-  let t = await trace(f); assert.equal(t.rad, '12.0px'); assert.equal(t.tags, 0, '只改圓角：不掃頁面');
+  
+  // 材質（data-dmat）晚一點才到，圓角要照最後的基準重算；不管先到後到，都是「這一頁原本的圓角」的一半
+  const half = () => f.evaluate(() => { const H = document.documentElement, v = H.style.getPropertyValue('--wk-r'); H.style.removeProperty('--wk-r'); const base = parseFloat(getComputedStyle(H).getPropertyValue('--wk-r')); H.style.setProperty('--wk-r', v); return (base / 2).toFixed(1) + 'px'; });
+  let t = await trace(f); assert.equal(t.rad, await half());
+  await f.evaluate(() => { const H = document.documentElement, k = H.getAttribute('data-dmat'); H.__k = k; H.removeAttribute('data-dmat'); }); await sleep(150); assert.equal((await trace(f)).rad, await half(), '材質拿掉：圓角跟著重算');
+  await f.evaluate(() => { const H = document.documentElement; if (H.__k) H.setAttribute('data-dmat', H.__k); }); await sleep(150); assert.equal((await trace(f)).rad, await half(), '材質到了：圓角跟著重算'); assert.equal(t.tags, 0, '只改圓角：不掃頁面');
 
   /* ---- 換回原本：一點都不剩 ---- */
   await put(null);
