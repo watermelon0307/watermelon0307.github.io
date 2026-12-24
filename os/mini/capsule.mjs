@@ -19,12 +19,13 @@ const envelope = (x, o = {}) => h((o.onclick ? 'button' : 'div') + '.ca-env', { 
   svg('svg.ca-fold', { viewBox: '0 0 320 200', preserveAspectRatio: 'none', 'aria-hidden': 'true', 'data-so': '' }, svg('path', { d: 'M0 200L128 96M320 200L192 96' }), svg('path.flap', { d: 'M0 0L160 118L320 0' })),
   h('span.ca-wax', { 'aria-hidden': 'true' }, icon('feather', 17)), h('span.ca-face', h('b', { 'data-no-hans': '' }, x.title || '給以後的我們'), x.opens > 0 && h('i.mk-num', dots(x.opens))));
 
-export default { open(app, item) { home(app); const x = app.store.get(item?.id || item); if (x && !shut(x) && x.kind === 'capsule') setTimeout(() => openIt(app, x.id), 60); } };
+export default { open(app, item) { const x = app.store.get(item?.id || item), one = x?.kind === 'capsule' ? x : null; home(app, one?.id); if (one && !shut(one)) setTimeout(() => openIt(app, one.id), 60); } };
 
 /** 還有幾天；兩年以上寫幾年 */
 const far = (g) => (g >= 730 ? [h('b.mk-num', String(Math.floor((g + 4) / 365.25))), ' 年'] : [h('b.mk-num', String(g)), ' 天']);
 
-function home(app) {
+/** want：從聊天的卡片點進來的那一封。還沒到日子就把它放在最上面，不會點了這封卻看到別封 */
+function home(app, want) {
   const s = app.store;
   app.page((v) => {
     const failed = oops(app, () => v.redraw());
@@ -34,11 +35,11 @@ function home(app) {
     v.draw(() => {
       v.title('時間膠囊', { sub: away(app) ? '離線' : app.room.title });
       const all = s.list('capsule'), wait = all.filter(shut).sort((a, b) => a.opens - b.opens), here = all.filter((x) => !shut(x) && !myMark(x, 'seen')).sort((a, b) => a.opens - b.opens), read = all.filter((x) => !shut(x) && myMark(x, 'seen')).sort((a, b) => b.opens - a.opens), off = locked(app);
-      const top = here[0] || wait[0], rest = [...here, ...wait].filter((x) => x !== top), write = (kind) => btn(all.length ? '寫一封信' : '寫第一封', () => compose(app), { kind, icon: 'feather', key: 'w' });
-      v.foot(here[0] ? [!off && write(), btn('打開', () => openIt(app, here[0].id), { kind: 'main', icon: 'mail-open', key: 'o' })] : !off && write('main'));
+      const top = wait.find((x) => x.id === want) || here[0] || wait[0], ready = !!top && !shut(top), rest = [...here, ...wait].filter((x) => x !== top), write = (kind) => btn(all.length ? '寫一封信' : '寫第一封', () => compose(app), { kind, icon: 'feather', key: 'w' });
+      v.foot(ready ? [!off && write(), btn('打開', () => openIt(app, top.id), { kind: 'main', icon: 'mail-open', key: 'o' })] : !off && write('main'));
       if (!all.length) return [lockBar(app), h('div.ca-first', { key: 'first' }, envelope({ title: '給以後的我們', data: {} }), h('h2', '寫給以後的信'))];
       const g = top && Math.max(0, time.dayGap(top.opens, s.now()));
-      return [lockBar(app), top && h('section.ca-hero', { key: 'hero' }, h('p.ca-left', here[0] ? h('b.t', '可以打開了') : g ? ['還有 ', far(g)] : h('b.t', '就是今天 ' + time.clock(top.opens))), envelope(top, { onclick: () => (here[0] ? openIt(app, top.id) : info(top)) }),
+      return [lockBar(app), top && h('section.ca-hero', { key: 'hero' }, h('p.ca-left', ready ? h('b.t', '可以打開了') : g ? ['還有 ', far(g)] : h('b.t', '就是今天 ' + time.clock(top.opens))), envelope(top, { onclick: () => (ready ? openIt(app, top.id) : info(top)) }),
           h('p.ca-from', name(who(app, top.author)), ' 封於 ', h('i.mk-num', dots(top.made)))),
         rest.length > 0 && h('section.ca-box', { key: 'box', 'aria-label': '其他的信' }, rest.map((x) => h('button', { key: x.id, class: 'w' + wax(x), onclick: () => (shut(x) ? info(x) : openIt(app, x.id)) }, h('span.ca-dot', { 'aria-hidden': 'true' }), h('span.t', { 'data-no-hans': '' }, x.title || '給以後的我們'), h('small', shut(x) ? far(Math.max(1, time.dayGap(x.opens, s.now()))) : '可以打開')))),
         read.length > 0 && h('section.ca-read', { key: 'read' }, h('h3', '打開過的'), read.map((x) => h('button', { key: x.id, onclick: () => letter(app, x.id) }, h('i.mk-num', dots(x.opens)), h('span.t', { 'data-no-hans': '' }, x.title || '給以後的我們'), h('small', name(who(app, x.author))))))];
