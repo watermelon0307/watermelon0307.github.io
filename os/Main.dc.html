@@ -2075,7 +2075,7 @@ class Component extends DCLogic {
     else if (ex === 'comic') { t.mineBd = '2.5px solid #0B0B14'; t.theirsBd = '2.5px solid #0B0B14'; t.mineSh = '4px 5px 0 #0B0B14'; t.theirsSh = '4px 5px 0 #0B0B14'; }
     else if (ex === 'pixel') { const pt = ht || (dark ? '#4A5478' : '#CFC8BE'); t.mineSh = '4px 0 0 -1px ' + hm + ', -4px 0 0 -1px ' + hm + ', 0 4px 0 -1px ' + hm + ', 0 -4px 0 -1px ' + hm; t.theirsSh = '4px 0 0 -1px ' + pt + ', -4px 0 0 -1px ' + pt + ', 0 4px 0 -1px ' + pt + ', 0 -4px 0 -1px ' + pt; }
     t.mineTail = this.colorTok(t.mine); t.theirsTail = this.colorTok(t.theirs);
-    const fs = this.BFS[L.fs] || this.BFS.m; t.fs = fs[0]; t.lh = fs[1];
+    const fs = (window.WCS && window.WCS.size && window.WCS.size(L.fs || 'm')) || this.BFS[L.fs] || this.BFS.m; t.fs = fs[0]; t.lh = fs[1];
     const wv = this.wallVals(who, cx);
     if (wv.on) { t.starOp = 0; if (dark && wv.tone === 'light') t.muted = '#46506C'; else if (!dark && wv.tone === 'dark') t.muted = '#D3DAEE'; }
     return t;
@@ -2697,7 +2697,7 @@ class Component extends DCLogic {
         bang: !!m.rejected, text: m.text || '', quote: m.quote || '', hasQuote: !!m.quote, xqCls: '', xqId: '', xqWho: '', xqAria: m.quote ? '引用：' + m.quote + '（點一下跳到原訊息）' : '', mine, theirs: m.from === 'npc' && !money, isSys: m.from === 'sys', isInv: inv,
         sysRot: m.decline ? 'rotate(135deg)' : 'none', sysD: m.pay ? 'none' : 'flex', sysIcD: m.icon === 'none' ? 'none' : 'block', sysIc: m.icon === 'care' ? 'M12 20.3s-7.4-4.6-7.4-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.4 2.6c0 5.5-7.4 10.1-7.4 10.1z' : m.icon === 'rp' ? 'M5 4h14v16H5zM5 9.5c4 2.6 10 2.6 14 0' : m.icon === 'tf' ? 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4' : m.icon === 'music' ? 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' : m.icon === 'block' ? 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12' : m.icon === 'ver' ? 'M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9zM18.5 16l.6 1.9 1.9.6-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6z' : m.icon === 'none' ? '' : 'M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z',
         isImg: !!m.img, imgBg: m.img ? 'linear-gradient(150deg, ' + ch.av[m.tone % 4] + ', #1B2140)' : '',
-        divider: !!div[i], dividerText: div[i] === 'full' ? (WCS && WCS.day && WCS.day(m.ts)) || this.full(m.ts) : time,
+        divider: !!div[i], dividerText: (WCS && WCS.sep && WCS.sep(m.ts)) || (div[i] === 'full' ? (WCS && WCS.day && WCS.day(m.ts)) || this.full(m.ts) : time),
         mt: first ? '12px' : '3px', radius, tailOn: SH[4] === 'tail' && first ? 'block' : 'none', meAv: LK.meShow ? 'block' : 'none', mineMax: LK.meShow ? '86%' : '78%', showTime: last && !inv, time, avatarOp: last ? 1 : 0,
         song: so ? so.t : '', artist: so ? so.a : '', cover: so ? 'linear-gradient(150deg, ' + so.c[0] + ', ' + so.c[1] + ')' : '', spin: ok ? 'spin' : '',
         ok, wait: inv && m.st !== 'ok', stText: ok ? ch.name + ' 已加入 · 正在同步' : '等待 ' + ch.name + ' 回覆', stC: ok ? 'var(--c-ok, #7FE3BD)' : 'var(--c-ink-2, #AEBCDC)',
@@ -2826,7 +2826,7 @@ class Component extends DCLogic {
         { n: '語音', icon: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z', bg: 'rgba(95,224,176,.16)', ic: '#7FE3BD', run: () => this.callOut(false) },
         { n: '視訊', icon: 'M3.5 7.5h11v9h-11zM14.5 10.5l6-3v9l-6-3z', bg: 'rgba(157,140,255,.18)', ic: '#C7BCFF', run: () => this.callOut(true) },
         { n: '鈴聲與手機', icon: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0', bg: 'rgba(255,201,168,.2)', ic: '#FFD9C7', run: () => { if (typeof this.ringPick === 'function') this.ringPick(); else { this.setState({ sheet: '' }); this.flash('從 WARMTH OS 打開聊天才能設定鈴聲'); } } },
-        { n: '表情包', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.9 2 5.1 2 7 0M9 9.5h.01M15 9.5h.01', bg: 'linear-gradient(135deg, rgba(255,214,120,.3), rgba(255,159,186,.26))', ic: '#FFE7B0', run: () => this.setState({ sheet: '', stkMgr: true }) },
+        { n: '表情包', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.9 2 5.1 2 7 0M9 9.5h.01M15 9.5h.01', bg: 'linear-gradient(135deg, rgba(255,214,120,.3), rgba(255,159,186,.26))', ic: '#FFE7B0', run: () => { if (window.WCS && window.WCS.stkInPlus && window.WCS.stkInPlus()) { this.setState({ sheet: '' }); if (!this.state.stkOn) this.stkToggle(); return; } this.setState({ sheet: '', stkMgr: true }); } },
         { n: '世界書', icon: 'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20', bg:'rgba(150,176,255,.25)', ic:'#CEE1FF', href:'WorldBook.html' },
         { n: '寫信', icon: 'M4 6h16v12H4zM4 7l8 6 8-6', bg: 'rgba(190,215,255,.14)', ic: '#DCE4FF', href: 'Letters.dc.html' }
       ].map((o) => Object.assign({}, o, { btn: !o.href, link: !!o.href, href: o.href || '', run: o.run || (() => {}) })),

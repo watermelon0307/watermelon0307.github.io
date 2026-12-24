@@ -1,0 +1,231 @@
+/* 朋友圈在 Instagram（dusk）、X（ink）排版時的樣子。資料與上下兩條在 os/moments-social.js，動態卡片是 Moments.dc.html 原本的。
+   尺寸照 2026-12-24 她給的截圖量（430 寬）：Instagram 頂列 52、限時動態 80＋漸層圈、照片滿版；X 頂列 56、分頁 52、頭像 48、照片圓角 16。 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som{--sm-bg:var(--c-bg);--sm-ink:var(--c-ink);--sm-g:var(--c-ink-2);--sm-l:var(--c-line-2);
+ --m-h:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20.5l-7.7-7.7a5 5 0 0 1 0-7.1 4.9 4.9 0 0 1 7 0l.7.7.7-.7a4.9 4.9 0 0 1 7 0 5 5 0 0 1 0 7.1z' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--m-hf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20.5l-7.7-7.7a5 5 0 0 1 0-7.1 4.9 4.9 0 0 1 7 0l.7.7.7-.7a4.9 4.9 0 0 1 7 0 5 5 0 0 1 0 7.1z' fill='%23000'/%3E%3C/svg%3E");--m-c:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.5a8.5 8 0 1 0 4.3 14.9l4.2 1.6-1.4-3.9A8.3 8.3 0 0 0 20.5 11.5 8.5 8 0 0 0 12 3.5z' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--m-r:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 8.5l3.5-3.5L11 8.5M7.5 5.5v9a3 3 0 0 0 3 3H13M20 15.5L16.5 19 13 15.5M16.5 18.5v-9a3 3 0 0 0-3-3H11' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--m-b:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3.5h12v17l-6-5-6 5z' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--m-bf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3.5h12v17l-6-5-6 5z' fill='%23000'/%3E%3C/svg%3E");--m-s:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 4h15a1.6 1.6 0 0 1 1.4 2.4l-7.3 13.1a1.7 1.7 0 0 1-3.1-.5L9.3 12 3.5 7a1.7 1.7 0 0 1 1-3zM9.5 11.9l5.8-3.2' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--m-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 8.5h18M3 15.5h12' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html.wk[data-chat-style="ink"] #mroot.som{--m-c:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 4h5a7 7 0 0 1 2.5 13.5L11.5 20.5v-2.8H9.5A6.8 6.8 0 0 1 9.5 4z' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--m-s:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 15V3.5M7.5 8L12 3.5 16.5 8M4 14v4.5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V14' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--m-m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h.01M12 12h.01M19 12h.01' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-chrome{position:static}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-chrome button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-chrome button:active{opacity:.6}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-chrome svg{display:block}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed{padding:0 0 110px;background:var(--sm-bg)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time :is(#mfeed > .hdr,#mfeed > .lab:not([style*="margin-top"]),#mgbar,#mfeed > .pc[aria-label="我的空間"],.tb,.dock){display:none!important}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time:not(.som-fr) #mfeed{padding-top:52px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .lab{margin:0;padding:12px 16px 8px;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .lab:has([style*="font-size: 11px"]){display:none!important}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .fold{margin:0;padding:12px 16px;border-radius:0;border:0;box-shadow:inset 0 -.5px 0 var(--sm-l);background:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-av{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background-size:cover!important;font-size:16px;font-weight:600;overflow:hidden}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-dot{position:absolute;right:9px;top:9px;width:8px;height:8px;border-radius:50%;background:#FF3040}
+/* 頂列 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-top{position:absolute;left:0;right:0;top:0;z-index:48;box-sizing:border-box;display:flex;align-items:center;height:52px;padding:0 8px;background:var(--sm-bg);color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-b{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:44px;height:44px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-b svg{width:25px;height:25px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-b.r{margin-left:auto}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-t{position:absolute;left:104px;right:104px;top:4px;height:44px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:20px!important;font-weight:700!important;letter-spacing:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-t svg{flex:none;width:17px;height:17px;margin-top:2px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-me{position:relative;z-index:1;width:44px;height:44px;display:grid;place-items:center}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-me .som-av{width:32px;height:32px;font-size:13px}
+html.wk[data-chat-style="ink"] #mroot.som.som-time:not(.som-fr) #mfeed{padding-top:108px}
+html.wk[data-chat-style="ink"] #mroot.som .som-top{height:56px;padding:4px 8px 0}
+html.wk[data-chat-style="ink"] #mroot.som .som-t{top:8px;font-size:17px!important;font-weight:600!important}
+/* 分頁列：跟聊天那一條同一套樣子 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-nav.cs-nav{position:absolute;z-index:47}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-nav .som-av.cs-navav{width:28px;height:28px;border-radius:50%;font-size:12px}
+/* 限時動態已經在上面那一排，不在動態裡再出現一次 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time:not(.som-fr) #mfeed article.card:has(> .stc){display:none}
+/* X：分組當分頁 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs{position:absolute;left:0;right:0;z-index:48;box-sizing:border-box;display:flex;height:52px;overflow-x:auto;background:var(--sm-bg);box-shadow:inset 0 -.5px 0 var(--sm-l);scrollbar-width:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs button{position:relative;flex:none;display:flex;align-items:center;gap:9px;padding:0 17px;font-size:16px;font-weight:600;color:var(--sm-g);white-space:nowrap}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs button[aria-pressed="true"]{color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs button[aria-pressed="true"]::after{content:"";position:absolute;left:6px;right:6px;bottom:0;height:2px;border-radius:2px;background:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs button[aria-pressed="true"] svg{width:20px;height:20px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs .som-dot{position:static;width:6px;height:6px;margin-left:-3px;background:var(--c-acc)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs .p{margin-left:auto}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs .p svg{width:18px;height:18px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs:not(.n){top:56px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-fab{position:absolute;z-index:46;right:9px;bottom:89px;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#4A98E9;color:#fff!important}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-fab svg{width:25px;height:25px}
+/* 限時動態 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .sts{gap:13px;padding:8px 11px 14px;margin:0;border:0;box-shadow:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .sts .stb{width:92px;gap:6px;font-size:12px;color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .sts .stb .rg{width:92px;height:92px;box-sizing:border-box;padding:6px;border-radius:50%!important}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .sts .stb .rg .av{border-radius:50%!important;font-size:24px;font-weight:600;box-shadow:0 0 0 3px var(--sm-bg)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .sts .stb:first-child .rg{background:none!important}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .sts .stb .rg[style*="conic"]{background:var(--c-ring)!important}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .sts .stb .av > i{right:-3px!important;bottom:-1px!important;width:24px!important;height:24px!important;border-radius:50%!important;background:var(--sm-ink)!important;color:var(--sm-bg)!important;font-size:20px!important;line-height:23px!important;font-weight:400;box-shadow:0 0 0 3px var(--sm-bg)!important}
+html.wk[data-chat-style="ink"] #mroot.som.som-time #mfeed > .sts{gap:10px;padding:12px 12px 10px;box-shadow:inset 0 -.5px 0 var(--sm-l)}
+html.wk[data-chat-style="ink"] #mroot.som.som-time #mfeed > .sts .stb{width:62px;font-size:12px;color:var(--sm-g)}
+html.wk[data-chat-style="ink"] #mroot.som.som-time #mfeed > .sts .stb .rg{width:56px;height:56px;padding:3px}
+html.wk[data-chat-style="ink"] #mroot.som.som-time #mfeed > .sts .stb .rg[style*="conic"]{background:#4A98E9!important}
+html.wk[data-chat-style="ink"] #mroot.som.som-time #mfeed > .sts .stb .rg .av{font-size:17px;box-shadow:0 0 0 2px var(--sm-bg)}
+html.wk[data-chat-style="ink"] #mroot.som.som-time #mfeed > .sts .stb .av > i{width:19px!important;height:19px!important;background:#4A98E9!important;color:#fff!important;font-size:16px!important;line-height:18px!important}
+/* 一則動態：共用 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card.gl.gl{position:relative;display:flex;flex-direction:column;margin:0;padding:0 0 16px;border-radius:0;background:var(--sm-bg);border:0;box-shadow:none;color:var(--sm-ink);-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .ch{display:flex;align-items:center;gap:10px;margin:0;padding:10px 6px 10px 11px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .ch > .av{flex:none;width:32px;height:32px;border-radius:50%!important;font-size:13px;font-weight:600;box-shadow:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .ch > div{display:flex;align-items:baseline;gap:6px;min-width:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .cn{flex:0 1 auto;font-size:14.5px;line-height:20px;font-weight:600;color:var(--sm-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .cm{flex:none;display:flex;gap:6px;margin:0;font-size:14px;line-height:20px;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .cm > span{color:inherit}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .cm .pin{padding:0;border:0;background:none;font-size:13px;font-weight:400;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .ch > .ib{flex:none;width:44px;height:36px;margin:-4px 0;border:0;background:none;box-shadow:none;color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .ch > .ib svg{display:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .ch > .ib::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--m-m) center/contain no-repeat;mask:var(--m-m) center/contain no-repeat}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .tx{margin:0;padding:0 14px;font-size:15px;line-height:20px;color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .more{align-self:flex-start;min-height:0;margin:0;padding:2px 14px;font-size:14px;font-weight:400;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card > :is(.moodc,.diary,.vpost,.mus,.chk,.achc,.rcpt,.poll,.qa,.stc,.rp,.stage){margin:4px 14px 4px;border-radius:14px;box-shadow:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card > :is(.mus,.chk,.achc,.rcpt,.poll,.qa,.stc,.rp){background:var(--c-fill);border:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts{display:flex;align-items:center;gap:4px;margin:0;padding:6px 4px 2px;border:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:40px;padding:0 8px;border:0;background:none;box-shadow:none;font-size:14px;font-weight:600;color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act svg{display:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act::before{content:"";flex:none;width:25px;height:25px;background:currentColor;-webkit-mask:var(--mi) center/contain no-repeat;mask:var(--mi) center/contain no-repeat}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act[aria-label="按讚"]{--mi:var(--m-h);order:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act[aria-label="按讚"][aria-pressed="true"]{--mi:var(--m-hf);color:#FF3040}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act[aria-label="評論"]{--mi:var(--m-c);order:1}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act[aria-label="轉發"]{--mi:var(--m-r);order:2}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act[aria-label="分享"]{--mi:var(--m-s);order:3}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts > span{order:4}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act[aria-label="收藏"]{--mi:var(--m-b);order:5;color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .acts .act[aria-label="收藏"][aria-pressed="true"]{--mi:var(--m-bf)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .soc{margin:0;padding:0 14px;border:0;background:none;box-shadow:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .soc .sep,html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .soc .lk svg{display:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .grid{margin:0;border-radius:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som article.card .grid button{border-radius:0}
+/* Instagram：照片滿版，多張左右滑；說明在照片下面，前面是名字 */
+html.wk[data-chat-style="dusk"] #mroot.som article.card .grid{display:block}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .grid[data-many]{display:flex;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .grid button{display:block;width:100%;height:auto!important;aspect-ratio:4/5}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .grid[data-many] button{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
+html.wk[data-chat-style="dusk"] #mroot.som article.card[data-pg]::after{content:attr(data-pg);position:absolute;right:12px;top:66px;padding:0 10px;border-radius:14px;font-size:12.5px;line-height:27px;background:rgba(12,16,20,.68);color:#fff;pointer-events:none}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .grid .stk{pointer-events:none}
+html.wk[data-chat-style="dusk"] #mroot.som article.card:has(> :is(.grid,.vpost)) > .tx{order:3;padding-top:3px}
+html.wk[data-chat-style="dusk"] #mroot.som article.card:has(> :is(.grid,.vpost)) > .more{order:3}
+html.wk[data-chat-style="dusk"] #mroot.som article.card:has(> :is(.grid,.vpost)) > .tx::before{content:attr(data-who);margin-right:6px;font-weight:600}
+html.wk[data-chat-style="dusk"] #mroot.som article.card > .vpost{margin:0;border-radius:0}
+html.wk[data-chat-style="dusk"] #mroot.som article.card > .acts{order:1}
+html.wk[data-chat-style="dusk"] #mroot.som article.card > .soc{order:4;display:flex;flex-direction:column;gap:2px;padding-top:2px}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .soc .lk{order:0;font-size:14px;line-height:20px;color:var(--sm-ink)}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .soc .lk span{color:inherit;font-size:inherit}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .soc .lk::after{content:" 都說讚";color:var(--sm-g)}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .cmt{order:2;display:block;padding:1px 0;font-size:14px;line-height:20px;text-align:left;color:var(--sm-ink)}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .cmt b{font-weight:600;color:inherit}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .soc[data-n] .cmt:nth-last-of-type(n+3){display:none}
+html.wk[data-chat-style="dusk"] #mroot.som article.card .soc[data-n]::after{content:"查看全部 " attr(data-n) " 則留言";order:1;padding:2px 0;font-size:14px;line-height:20px;color:var(--sm-g);cursor:pointer}
+/* 有照片的：頭像和名字疊在照片左上角 */
+html.wk[data-chat-style="dusk"] #mroot.som article.card.gl.gl:has(> :is(.grid,.vpost)) > .ch{position:absolute;left:0;right:0;top:0;z-index:2;padding-bottom:26px;color:#fff;background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,0));pointer-events:none}
+html.wk[data-chat-style="dusk"] #mroot.som article.card.gl.gl:has(> :is(.grid,.vpost)) > .ch > *{pointer-events:auto}
+html.wk[data-chat-style="dusk"] #mroot.som article.card.gl.gl:has(> :is(.grid,.vpost)) > .ch :is(.cn,.cm,.pin,.ib){color:#fff}
+/* X：頭像在左、內容靠右一欄，細線隔開；留言點進去看 */
+html.wk[data-chat-style="ink"] #mroot.som article.card.gl.gl{padding:11px 9px 4px 64px;box-shadow:inset 0 -.5px 0 var(--sm-l);cursor:pointer}
+html.wk[data-chat-style="ink"] #mroot.som article.card .ch{padding:0;gap:0;margin-bottom:1px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .ch > .av{position:absolute;left:9px;top:12px;width:47px;height:47px;font-size:18px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .cn{font-size:16.5px;line-height:22px;font-weight:700}
+html.wk[data-chat-style="ink"] #mroot.som article.card .cm{font-size:16px;line-height:22px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .cm > span:first-child::before{content:"·";margin-right:6px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .ch > div{flex:1}
+html.wk[data-chat-style="ink"] #mroot.som article.card .ch > .ib{width:40px;height:40px;margin:-9px -8px -9px 0;color:var(--sm-g)}
+html.wk[data-chat-style="ink"] #mroot.som article.card .ch > .ib::before{width:19px;height:19px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .tx{padding:0;font-size:16.5px;line-height:22px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .more{padding:0;font-size:16.5px;line-height:22px;color:var(--c-acc)}
+html.wk[data-chat-style="ink"] #mroot.som article.card > :is(.moodc,.diary,.vpost,.mus,.chk,.achc,.rcpt,.poll,.qa,.stc,.rp,.stage){margin:9px 0 2px;border-radius:16px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .grid{margin-top:9px;gap:2px;border-radius:16px;overflow:hidden}
+html.wk[data-chat-style="ink"] #mroot.som article.card .grid[data-many]{grid-template-columns:1fr 1fr!important}
+html.wk[data-chat-style="ink"] #mroot.som article.card .grid button{height:auto!important;aspect-ratio:1}
+html.wk[data-chat-style="ink"] #mroot.som article.card .grid:not([data-many]) button{aspect-ratio:4/3}
+html.wk[data-chat-style="ink"] #mroot.som article.card .grid[data-many] button:first-child:nth-last-child(odd){grid-column:1/-1;aspect-ratio:16/9}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts{gap:0;justify-content:space-between;margin:2px -4px 0 -11px;padding:0}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts > span{display:none}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act{justify-content:flex-start;gap:4px;height:42px;padding:0 11px;font-size:14px;font-weight:400;color:var(--sm-g)}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act::before{width:19px;height:19px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act[aria-label="評論"]{order:0}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act[aria-label="轉發"]{order:1}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act[aria-label="按讚"]{order:2}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act[aria-label="按讚"][aria-pressed="true"]{color:#F91880}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act[aria-label="收藏"]{order:3;color:var(--sm-g)}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act[aria-label="收藏"][aria-pressed="true"]{color:var(--c-acc)}
+html.wk[data-chat-style="ink"] #mroot.som article.card .acts .act[aria-label="分享"]{order:4;min-width:40px}
+html.wk[data-chat-style="ink"] #mroot.som article.card .soc{display:none}
+/* 別人的動態頁 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som.som-time #mfeed > .pc{margin:0 0 6px;border:0;border-radius:0;background:var(--sm-bg);box-shadow:none}
+/* 通知 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-notes{position:absolute;inset:0;z-index:46;background:var(--sm-bg);color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs.n{top:52px}
+html.wk[data-chat-style="ink"] #mroot.som .som-tabs.n{top:56px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs.n button{flex:1;justify-content:center;padding:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-tabs.n button[aria-pressed="true"]::after{left:calc(50% - 38px);right:calc(50% - 38px)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-nl{position:absolute;left:0;right:0;top:104px;bottom:0;overflow-y:auto;padding-bottom:110px;overscroll-behavior:contain}
+html.wk[data-chat-style="ink"] #mroot.som .som-nl{top:108px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-n{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 16px;text-align:left}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-n .t{flex:1;min-width:0;font-size:14.5px;line-height:19px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-n b{font-weight:600}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-n time{color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-th{flex:none;width:44px;height:44px;border-radius:8px;background-size:cover!important;background-position:center!important}
+html.wk[data-chat-style="dusk"] #mroot.som .som-n.new::before{content:"";position:absolute;left:5px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--c-acc)}
+html.wk[data-chat-style="ink"] #mroot.som .som-n{align-items:flex-start;gap:0;padding:14px 9px 12px 0;box-shadow:inset 0 -.5px 0 var(--sm-l)}
+html.wk[data-chat-style="ink"] #mroot.som .som-n.new{background:var(--sx-new,#EEF6FE)}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .k{flex:none;display:grid;justify-items:end;width:44px;margin-right:20px;padding-top:4px;color:#724DBD}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .k svg{width:25px;height:25px}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .k.l{color:#F91880}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .k.c{color:#4A98E9}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .som-av{width:33px;height:33px;font-size:13px}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .w{display:flex;gap:5px;margin-top:9px;font-size:16.5px;line-height:22px}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .w b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .w time{flex:none}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .w time::before{content:"·";margin-right:5px}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .x{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:16px;line-height:22px;color:var(--sm-g)}
+html.wk[data-chat-style="ink"] #mroot.som .som-n .som-th{align-self:center;width:64px;height:64px;margin-left:12px;border-radius:16px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-none{padding:56px 24px;text-align:center;font-size:15px;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .som-clr{display:block;min-height:44px;margin:14px auto;padding:0 20px;font-size:14px;color:var(--sm-g)}
+html.wk.wos-wide[data-chat-style="dusk"] #mroot.som article.card .grid button{aspect-ratio:1}
+/* 一則動態的整頁 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .sheet.tall[aria-label="動態"]{left:0;right:0;top:0;bottom:0;max-height:none;display:flex;flex-direction:column;padding:0!important;border-radius:0;border:0;background:var(--sm-bg)!important;box-shadow:none;color:var(--sm-ink);animation:som-pg .3s cubic-bezier(.2,.9,.25,1) both}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .sheet.tall[aria-label="動態"] > .grab{display:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-hd{position:sticky;top:0;z-index:4;flex:none;display:flex;align-items:center;height:52px;padding:0 4px;background:var(--sm-bg);color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-hd b{flex:1;text-align:center;font-size:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-hd b::before{content:"貼文";font-size:17px;font-weight:600}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-hd button{display:grid;place-items:center;width:44px;height:44px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .sheet.tall[aria-label="動態"] article.card.gl.gl{flex:none;content-visibility:visible;cursor:auto}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .sheet.tall[aria-label="動態"] article.card .soc{display:none}
+html.wk[data-chat-style="ink"] #mroot.som .sheet.tall[aria-label="動態"] article.card.gl.gl{padding-left:16px;padding-right:12px;box-shadow:none}
+html.wk[data-chat-style="ink"] #mroot.som .sheet.tall[aria-label="動態"] article.card .ch{min-height:47px;padding-left:58px;margin-bottom:8px}
+html.wk[data-chat-style="ink"] #mroot.som .sheet.tall[aria-label="動態"] article.card .ch > .av{left:16px;top:11px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-when{flex:none;display:flex;align-items:center;gap:10px;padding:0 16px 12px;font-size:14px;line-height:20px;color:var(--sm-g)}
+html.wk[data-chat-style="ink"] #mroot.som .wxm-when{font-size:15.5px;box-shadow:inset 0 -.5px 0 var(--sm-l)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-when button{position:relative;display:grid;color:inherit}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-when button::after{content:"";position:absolute;inset:-14px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-men{flex:none;padding:0 16px 6px;font-size:14px;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-pin{display:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc{flex:none;padding:4px 0 20px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc > div > svg{display:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .l{padding:8px 16px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .l > div{display:flex;flex-wrap:wrap;gap:8px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .l button{position:relative}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .l button::after{content:"";position:absolute;inset:-6px -4px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-av{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:13px;font-weight:600}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .i{display:flex;gap:12px;width:100%;padding:10px 16px;text-align:left;color:inherit}
+html.wk[data-chat-style="ink"] #mroot.som .wxm-soc .i{padding:12px 16px;box-shadow:inset 0 -.5px 0 var(--sm-l)}
+html.wk[data-chat-style="ink"] #mroot.som .wxm-soc .i .wxm-av{width:40px;height:40px;font-size:15px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .i > span:last-child{flex:1;min-width:0}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .h{display:flex;gap:6px;font-size:14px;line-height:19px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .h b{font-weight:600}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .h small{font-size:13px;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .t{display:block;font-size:14.5px;line-height:20px}
+html.wk[data-chat-style="ink"] #mroot.som .wxm-soc :is(.h,.t){font-size:16px;line-height:21px}
+html.wk[data-chat-style="ink"] #mroot.som .wxm-soc .h small{font-size:15px}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .t b{font-weight:400;color:var(--c-acc-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-soc .y{padding:8px 16px;font-size:14px;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-say{position:sticky;bottom:0;z-index:4;flex:none;display:flex;align-items:center;gap:6px;margin-top:auto;padding:8px 12px 24px;background:var(--sm-bg);box-shadow:0 -.5px 0 var(--sm-l)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-say button{flex:1;min-width:0;height:44px;padding:0 16px;border-radius:22px;background:var(--c-search);font-size:0;text-align:left;color:var(--sm-g)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-say button::before{content:"新增留言…";font-size:16px}
+html.wk[data-chat-style="ink"] #mroot.som .wxm-say button::before{content:"發佈你的回覆"}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-say .e{flex:none;width:44px;padding:0;display:grid;place-items:center;background:none;color:var(--sm-ink)}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-say .e::before{content:none}
+/* 更多功能 */
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-as{position:absolute;left:0;right:0;bottom:0;z-index:87;border-radius:18px 18px 0 0;background:var(--c-sheet);color:var(--sm-ink);padding:8px 0 26px;box-shadow:0 0 0 .5px var(--sm-l);animation:som-up .28s cubic-bezier(.2,.9,.25,1) both}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-as > div{max-height:68vh;overflow-y:auto}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-as button{display:block;width:100%;min-height:50px;padding:0 20px;font-size:16px;text-align:left;color:inherit;background:none}
+html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-as > button{margin-top:6px;text-align:center;font-weight:600;box-shadow:inset 0 .5px 0 var(--sm-l)}
+html.wk.wk-night[data-chat-style="ink"] #mroot.som{--sx-new:#081520}
+@keyframes som-pg{from{transform:translateX(100%)}}
+@keyframes som-up{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .sheet.tall[aria-label="動態"],html.wk:is([data-chat-style="dusk"],[data-chat-style="ink"]) #mroot.som .wxm-as{animation:none}}

@@ -80,7 +80,8 @@
 
   var OFF = { on: false, feed: false, bar: false, album: { on: false, rows: [] }, detail: { on: false, likes: [], cms: [] }, as: { on: false, rows: [] }, sts: [] };
   function vals(cmp, out) {
-    if (!green()) return OFF;
+    if (window.YWMomSo) window.YWMomSo.draw(cmp, out);   // Instagram、X（os/moments-social.js）；其他排版只記沒看的數字
+    if (!green()) return window.YWMomSo && window.YWMomSo.on() ? Object.assign({}, OFF, { detail: cmp.state.sheet === 'post' ? detail(cmp) : OFF.detail, as: cmp.state.wxAs ? sheet(cmp, cmp.state.wxAs, out) : OFF.as }) : OFF;
     var s = cmp.state, d = s.data, feed = s.mode === 'time' && s.filter === 'all';
     cmp.__wxPc = out.pc;
     var who = s.page === 'me' && s.ptab === 'posts' ? 'me' : s.filter !== 'all' && s.mode === 'time' && !s.page ? s.filter : '';

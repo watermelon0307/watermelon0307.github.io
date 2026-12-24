@@ -98,6 +98,9 @@
     vaporSub: ['薰衣草蒸汽波開場與動態桌面', '薰衣草蒸汽波开场与动态桌面', 'ラベンダー色のオープニング', '라벤더 베이퍼웨이브 오프닝', 'Lavender vaporwave opening'],
     status: ['＋ 狀態', '＋ 状态', '＋ ステータス', '＋ 상태', '+ Status'],
     statusPh: ['現在的狀態，例如：在讀書', '现在的状态，例如：在读书', 'いまのステータス（例：読書中）', '지금 상태 (예: 독서 중)', 'Your status, e.g. reading'],
+    igNote: ['你的便利貼', '你的便签', 'あなたのノート', '내 노트', 'Your note'],
+    noti: ['通知', '通知', '通知', '알림', 'Notifications'], mainF: ['主要', '主要', 'メイン', '기본', 'Primary'], reqs: ['陌生訊息', '陌生消息', 'リクエスト', '요청', 'Requests'],
+    tWeek: ['{n} 週', '{n} 周', '{n}週', '{n}주', '{n}w'],
     save: ['儲存', '保存', '保存', '저장', 'Save'],
     done: ['完成', '完成', '完了', '완료', 'Done'],
     recent: ['最近聊過', '最近聊过', '最近のトーク', '최근 대화', 'Recent'],
@@ -270,8 +273,9 @@
       nav: { kind: 'bar', labels: true, tabs: [['contacts', 'people', 'ncircleme'], ['hub', 'hub', 'nrole'], ['inbox', 'chats', 'nchat2'], ['me', 'settings', 'ngear']], alias: { discover: 'me' } },
       title: { inbox: 'chats', contacts: 'people', discover: 'discover', me: 'settings' }, head: 'title', chips: true, merge: true, top: [['quick:@edit'], ['tab-contacts:compose']] },
     { id: 'dusk', n: ['Instagram', 'Instagram', 'Instagram', '인스타그램', 'Instagram'], s: ['紫藍漸層氣泡、便利貼一排', '紫蓝渐变气泡、便签一排', '紫から青のグラデーション', '보라에서 파랑 그라데이션', 'Purple-to-blue bubbles, notes on top'], css: 'app', own: true, ph: 'phMsgE',
-      nav: { kind: 'bar', labels: false, tabs: [['discover', 'explore', 'nhome2'], ['hub', 'hub', 'nsearch'], ['inbox', 'dms', 'nsend'], ['contacts', 'people', 'npeople'], ['me', 'me', '@me']] },
-      title: { inbox: 'dms', contacts: 'people', discover: 'explore', me: 'me' }, head: 'user', stories: true, chips: true, time: 'rel', top: [[], ['themes:palette', 'quick:compose']] },
+      // 照她給的截圖（2026-12-24）：下面是浮起的玻璃膠囊——首頁（朋友圈）、探索、訊息、搜尋（角色）、自己；標題是名字和小箭頭
+      nav: { kind: 'bar', labels: false, tabs: [['@Moments', 'moments', 'ighome'], ['discover', 'explore', 'igreel'], ['inbox', 'dms', 'igsend'], ['hub', 'hub', 'igsearch'], ['me', 'me', '@me']], alias: { contacts: 'inbox' } },
+      title: { inbox: 'dms', contacts: 'people', discover: 'explore', me: 'me' }, head: 'user', stories: true, chips: true, menu: 'pill', pin: true, time: 'rel', top: [[], ['quick:dots', 'tab-contacts:igedit']] },
     { id: 'mint', n: ['WhatsApp', 'WhatsApp', 'WhatsApp', '왓츠앱', 'WhatsApp'], s: ['米色塗鴉底、淡綠氣泡、藍勾', '米色涂鸦底、淡绿气泡、蓝勾', 'ベージュの背景と薄緑の吹き出し', '베이지 배경과 연두 말풍선', 'Beige doodles, pale green, blue ticks'], css: 'app', own: true, ph: '-',
       nav: { kind: 'bar', labels: true, tabs: [['discover', 'feed', 'nstatus'], ['contacts', 'people', 'nbook'], ['hub', 'hub', 'npeople'], ['inbox', 'chats', 'nchats'], ['me', 'you', 'ncircleme']] },
       title: { inbox: 'chats', contacts: 'people', discover: 'feed', me: 'you' }, head: 'title', chips: true, time: 'ampm', top: [['themes:dots'], ['quick:plus']] },
@@ -281,9 +285,10 @@
     { id: 'night', n: ['Discord', 'Discord', 'Discord', '디스코드', 'Discord'], s: ['左邊一排圖示、不用氣泡，下面是個人膠囊', '左边一排图标、不用气泡，下面是个人胶囊', '左にアイコン列、吹き出しなし', '왼쪽 아이콘 줄, 말풍선 없는 메시지', 'Icon rail, no bubbles, profile bar below'], css: 'app', own: true, ph: 'phSend', dc: true,
       nav: { kind: 'rail', labels: false, tabs: [] },
       title: { inbox: 'dms', contacts: 'friends', discover: 'discover', me: 'you' }, head: 'title', nofilter: true, time: 'mon', top: [[], []] },
-    { id: 'ink', n: ['X（推特）', 'X（推特）', 'X（Twitter）', 'X(트위터)', 'X (Twitter)'], s: ['黑白、藍色氣泡、右下角藍色按鈕', '黑白、蓝色气泡、右下角蓝色按钮', '白と黒、青い吹き出し', '흑백, 파란 말풍선', 'Black and white, blue bubbles'], css: 'app', own: true, ph: 'phStart',
-      nav: { kind: 'bar', labels: false, tabs: [['discover', 'explore', 'nhome2'], ['hub', 'hub', 'nsearch'], ['contacts', 'people', 'npeople'], ['inbox', 'dms', 'nmail']], alias: { me: 'inbox' } },
-      title: { inbox: 'dms', contacts: 'people', discover: 'explore', me: 'me' }, head: 'avatar', chips: true, avme: true, time: 'rel', fab: true, top: [[], ['themes:gear']] }
+    { id: 'ink', n: ['X（推特）', 'X（推特）', 'X（Twitter）', 'X(트위터)', 'X (Twitter)'], s: ['黑白、藍色氣泡、右下角藍色按鈕', '黑白、蓝色气泡、右下角蓝色按钮', '白と黒、青い吹き出し', '흑백, 파란 말풍선', 'Black and white, blue bubbles'], css: 'app', own: true, ph: 'phMsg',
+      // 照她給的截圖（2026-12-24）：首頁（朋友圈）、搜尋（角色）、探索、通知、聊天；篩選在右上角「全部」；聊天室下面分頁列還在，時間寫在一組訊息上面
+      nav: { kind: 'bar', labels: false, tabs: [['@Moments', 'moments', 'xhome'], ['hub', 'hub', 'xsearch'], ['discover', 'explore', 'xorbit'], ['@Moments#notes', 'noti', 'xbell'], ['inbox', 'chats', 'xchat']], alias: { me: 'inbox', contacts: 'inbox' } },
+      title: { inbox: 'chats', contacts: 'people', discover: 'explore', me: 'me' }, head: 'avatar', chips: true, menu: 'right', avme: true, time: 'rel', fab: 'xadd', roomnav: true, sep: true, fs: 17, stkPlus: true, pin: true, top: [[], []] }
   ];
   var BY = {}; S.forEach(function (s) { BY[s.id] = s; });
   function nameOf(s) { return s.n[CODES.indexOf(lang())] || s.n[0]; }
@@ -419,11 +424,22 @@
     lsmile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 13.8a4.7 4.7 0 0 0 8 0M9 9.3v.5M15 9.3v.5', lbrush: 'M10.3 11.3V4.7a1.7 1.7 0 0 1 3.4 0v6.6l4.3 2.9c.8.5 1.3 1.5 1.3 2.5v4H4.7v-4c0-1 .5-2 1.3-2.5zM4.7 17h14.6',
     lrole: 'M12 2.8l8 2v7.4c0 4.3-3.2 7.3-8 9.2-4.8-1.9-8-4.9-8-9.2V4.8zM12 8l1.2 2.5 2.8.4-2 1.9.5 2.7-2.5-1.3L9.5 15.5l.5-2.7-2-1.9 2.8-.4z', ltaxi: 'M5.5 10.5l1.6-4.2c.3-.7.9-1.1 1.6-1.1h6.6c.7 0 1.3.4 1.6 1.1l1.6 4.2M9.5 5V2.8h5V5M3.5 12.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5.3h-17zM5.8 17.8V20M18.2 17.8V20M7.3 14h.01M16.7 14h.01M10.5 14h3',
     lnote: 'M8.8 17.8V6.2l10-2v11.6M8.8 9.5l10-2M8.8 17.8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM18.8 15.8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z', lplay: 'M6.5 4.8v14.4L19 12z', lplus: 'M12 5.5v13M5.5 12h13', lpin: 'M14.2 3.5l6.3 6.3-1.6.8-1.2-.2-3.3 3.3.1 2.7-1.5 1.5-3.2-3.2-4.7 4.7-.9.2.2-.9 4.7-4.7L5.9 10.8l1.5-1.5 2.7.1 3.3-3.3-.2-1.2z', lcaret: 'M6 9l6 7 6-7z', lx: 'M5 5l14 14M19 5L5 19',
+    igedit: 'M13 3.300H7.300a4 4 0 0 0-4 4v9.400a4 4 0 0 0 4 4h9.400a4 4 0 0 0 4-4V11M9 15l.6-3.300 8.500-8.500a1.700 1.700 0 0 1 2.400 0l.300.300a1.700 1.700 0 0 1 0 2.400l-8.500 8.500z', sliders: 'M3 8h4.500M12.500 8H21M10 10.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM3 16h8.500M16.500 16H21M14 18.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+    chatplus: 'M20.500 11.500A8 8 0 0 0 12.200 4C7.700 4 4 7.300 4 11.500c0 1.400.4 2.800 1.100 3.900.400 1.300 0 2.600-.9 3.500 1.700.6 3.500.3 5-.6.700.2 1.300.3 2 .4M17.700 14v6.500M14.500 17.200H21', pin: 'M9 3.500h6l-.7 6.200 3.700 3.200v2H6v-2l3.700-3.200zM12 15v6',
     compose: 'M20 12v6a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6.5A2.5 2.5 0 0 1 6 4h6M9 15l.8-3.4 8.5-8.4a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3l-8.5 8.5z', useradd: 'M10 11.4a3.7 3.7 0 1 0 0-7.4 3.7 3.7 0 0 0 0 7.4zM3 20c0-3.4 3-5.6 7-5.6 1.4 0 2.7.3 3.8.8M18 13.5v6.5M14.7 16.8h6.6',
     palette: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-.9-1.6-.9-2.7 0-.9.7-1.5 1.7-1.5h2a3.9 3.9 0 0 0 3.9-3.9c0-4-3.8-7.2-8.5-7.2zM7.7 12.3h.01M9.5 8.3h.01M14 7.8h.01'
   };
   // 分頁圖示：[會填滿的外形, 填滿後留白的細節]；選中時填不填由各款的樣式決定
   var NI = {
+    ighome: ['M4 10.300L10.600 4a2 2 0 0 1 2.800 0L20 10.300v8.300a2 2 0 0 1-2 2h-2.700v-4.300a3.300 3.300 0 0 0-6.600 0v4.300H6a2 2 0 0 1-2-2z', ''],
+    igreel: ['M8.200 2.800h7.600a4.200 4.200 0 0 1 4.200 4.200v10a4.200 4.200 0 0 1-4.200 4.200H8.200A4.200 4.200 0 0 1 4 17V7a4.200 4.200 0 0 1 4.200-4.200z', 'M9.700 8.500v7l5.600-3.500z'],
+    igsend: ['M4.500 4h15a1.600 1.600 0 0 1 1.400 2.400l-7.300 13.100a1.700 1.700 0 0 1-3.100-.5L9.300 12 3.500 7a1.700 1.700 0 0 1 1-3z', 'M9.500 11.900l5.800-3.200'],
+    igsearch: ['', '', 'M10.900 18.400a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15zM16.300 16.300l4.900 4.900'],
+    xhome: ['M3.600 10.400a2 2 0 0 1 .9-1.700l6.400-4.300a2 2 0 0 1 2.200 0l6.400 4.300a2 2 0 0 1 .9 1.700v8.300a1.900 1.900 0 0 1-1.900 1.900h-3.900v-4.200a2.600 2.600 0 0 0-5.200 0v4.200H5.500a1.900 1.900 0 0 1-1.900-1.900z', ''],
+    xsearch: ['', '', 'M11 18.600a7.800 7.800 0 1 0 0-15.600 7.800 7.800 0 0 0 0 15.600zM16.800 16.800l4 4'],
+    xorbit: ['', '', 'M16.900 8.300a6.700 6.700 0 0 1-8.600 9.700M7.100 15.700a6.700 6.700 0 0 1 8.600-9.700M3.500 20.500l17-17'],
+    xbell: ['M12 3a7 7 0 0 0-7 6.300l-.9 8.300h15.800L19 9.300A7 7 0 0 0 12 3zM8.900 17.800a3.200 3.200 0 0 0 6.200 0', ''],
+    xchat: ['M12.300 3.400c4.900 0 8.800 3.700 8.800 8.300s-3.900 8.500-8.800 8.500c-1.200 0-2.300-.2-3.300-.6-1.600 1.100-3.700 1.300-5.500.6.9-1 1.300-2.300 1-3.700a8 8 0 0 1-1-4.800c0-4.600 3.900-8.300 8.800-8.300z', ''],
     nrole: ['M10 11.2a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM2.8 20c0-3.6 3-5.8 7.2-5.8 1 0 1.9.1 2.8.400A4 4 0 0 0 14 20z', '', 'M17.3 19.3a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4zM19.3 18.6l2.2 2.2'],
     nhome: ['M4 10.6L11 4.4a1.5 1.5 0 0 1 2 0l7 6.2V18.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M9.3 15.2a4.2 4.2 0 0 0 5.4 0'],
     nhome2: ['M3.5 11.2L12 3.5l8.5 7.7V20.5h-6v-5.7h-5v5.7h-6z', ''],
@@ -475,7 +491,7 @@
     if (!ts) return '';
     var d = new Date(ts), n = new Date(), day0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(), way = (BY[get()] || {}).time;
     if (way === 'rel') {
-      var mn = Math.max(0, (n - d) / 6e4), rel = mn < 1 ? t('tNow') : mn < 60 ? t('tMin', Math.floor(mn)) : mn < 1440 ? t('tHour', Math.floor(mn / 60)) : mn < 10080 ? t('tDay', Math.floor(mn / 1440)) : '';
+      var mn = Math.max(0, (n - d) / 6e4), rel = mn < 1 ? t('tNow') : mn < 60 ? t('tMin', Math.floor(mn)) : mn < 1440 ? t('tHour', Math.floor(mn / 60)) : mn < 10080 ? t('tDay', Math.floor(mn / 1440)) : mn < 525600 ? t('tWeek', Math.floor(mn / 10080)) : '';
       return rel || (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '/' : '') + (d.getMonth() + 1) + '/' + d.getDate();
     }
     if (way === 'mon') {   // Discord：分鐘、小時、天，超過一個月寫幾個月前
@@ -516,38 +532,47 @@
     // 頂列：回主畫面、（頭像）、標題、右側動作
     function head(k) {
       var s = st(), right = '', left = '';
-      if (s.dc && k !== 'inbox') left = '<button type="button" class="cs-ib cs-bk" data-wx="tab" data-t="inbox" aria-label="' + esc(t('backTo')) + '">' + svg('M20.5 12h-17M10.5 5l-7 7 7 7') + '</button>';
+      if (k !== 'inbox' && (s.dc || (s.nav.alias || {})[k] === 'inbox')) left = '<button type="button" class="cs-ib cs-bk" data-wx="tab" data-t="inbox" aria-label="' + esc(t('backTo')) + '">' + svg('M20.5 12h-17M10.5 5l-7 7 7 7') + '</button>';
       if (s.dc && k === 'inbox') right = ib('tab', IC.search, t('find'), ' data-t="inbox" data-cs-find="1"') + '<button type="button" class="cs-ib cs-addf" data-wx="friends">' + svg(IC.userplus) + '<span>' + esc(t('addF')) + '</span></button>' + ib('quick', IC.plus, t('quick'), '', 'cs-add');
       else if (s.line && k === 'contacts') return lineTop();
       else if (s.top && k === 'inbox') { left = s.top[0].map(topBtn).join(''); right = s.top[1].map(topBtn).join(''); }
       else if (k === 'inbox') right = ib('themes', I.brush, t('uiPick')) + ib('quick', IC.plus, t('quick'), '', 'cs-add');
-      else if (k === 'contacts') right = ib('go', I.addc, t('newChar'), ' data-p="Create.html"');
+      else if (k === 'contacts') right = (s.roomnav ? ib('quick', IC.dots, t('quick')) : '') + ib('go', I.addc, t('newChar'), ' data-p="Create.html"');
       else if (k === 'discover') right = ib('quick', IC.plus, t('quick'), '', 'cs-add');
       else if (s.line) right = ib('go', IC.lgear, t('settings'), ' data-p="Settings"');
       else if (s.top) right = ib('themes', IC.palette, t('uiPick'));
       else right = ib('themes', I.brush, t('uiPick')) + ib('go', I.gear, t('settings'), ' data-p="Settings"');
       var n = 0; if (k === 'inbox') x.convs().forEach(function (c) { n += c.unread; }); if (k === 'inbox') n += x.friends?.count() || 0;
       var menu = s.menu && k === 'inbox' && x.friends ? (x.friends.controls(x.getFilter()).match(/^<div class="wf-tabs[^]*?<\/div>/) || [''])[0] : '';
-      var title = k === 'inbox' && s.head === 'user' ? x.me.name : t(s.title[k]);
+      var title = k === 'inbox' && s.head === 'user' ? x.me.name : t(s.title[k]), tm = menu && s.menu === true;
+      if (menu && s.menu === 'pill') menu = '';   // Instagram：篩選在搜尋和便利貼下面那一排（pills）
+      if (menu && s.menu === 'right') right += titleMenu(t('all'), menu);
       return '<div class="cs-top" data-k="' + k + '" data-head="' + s.head + '"><button type="button" class="cs-ib cs-home" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button>' +
         '<button type="button" class="cs-meb" data-wx="tab" data-t="me" aria-label="' + esc(t('me')) + '">' + av(x.me.name, x.me.av, 'cs-av-s') + '<span><b>' + esc(x.me.name) + '</b>' + (x.me.status || s.online ? '<small>' + esc(x.me.status || t('online')) + '</small>' : '') + '</span></button>' + (left ? '<span class="cs-lacts">' + left + '</span>' : '') +
-        '<h1 class="cs-title">' + (s.menu && k === 'inbox' && x.friends ? titleMenu(title, menu) : '<span>' + esc(title) + '</span>') + (n ? '<small>' + (s.count ? '(' + (n > 99 ? '99+' : n) + ')' : esc(t('nUnread', n))) + '</small>' : '') + '</h1>' + (menu ? '<div class="cs-tmenu">' + menu + '</div>' : '') + '<span class="cs-acts">' + right + '</span></div>';
+        '<h1 class="cs-title">' + (tm ? titleMenu(title, menu) : k === 'inbox' && s.menu === 'pill' ? '<button type="button" class="cs-tb" data-wx="tab" data-t="me"><span>' + esc(title) + '</span>' + svg(IC.down) + '</button>' : '<span>' + esc(title) + '</span>') + (n ? '<small>' + (s.count ? '(' + (n > 99 ? '99+' : n) + ')' : esc(t('nUnread', n))) + '</small>' : '') + '</h1>' + (menu ? '<div class="cs-tmenu">' + (tm ? menu : menu.replace(/<\/div>$/, '<button type="button" data-wx="readall">' + esc(t('readall')) + '</button></div>')) + '</div>' : '') + '<span class="cs-acts">' + right + '</span></div>';
+    }
+    // Instagram 的那一排：全部篩選（按了展開）、主要、陌生訊息（好友申請）、未讀
+    function pills(f, m, n) {
+      var menu = (m.match(/^<div class="wf-tabs[^]*?<\/div>/) || [''])[0], rq = /data-f="requests">[^<]*?(\d+)/.exec(m), on = !/^(all|unread)$/.test(f) && titleMenu('', menu).match(/<span>([^<]*)/);
+      return '<div class="cs-pills cs-mbox"><button type="button" class="cs-pill cs-ptm" data-cs-tm aria-haspopup="true" aria-expanded="false" aria-pressed="' + !!on + '" aria-label="' + esc(t('filt')) + '">' + (on ? '<span>' + on[1] + '</span>' : svg(IC.sliders)) + svg(IC.down) + '</button>' +
+        '<button type="button" class="cs-pill" data-wx="filter" data-f="all" aria-pressed="' + (f === 'all') + '">' + esc(t('mainF')) + '</button><button type="button" class="cs-pill" data-wx="friends" data-f="requests">' + esc(t('reqs')) + (rq ? '<em>' + rq[1] + '</em>' : '') + '</button>' +
+        '<button type="button" class="cs-pill" data-wx="filter" data-f="unread" aria-pressed="' + (f === 'unread') + '">' + esc(t('unread')) + (n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : '') + '</button><div class="cs-tmenu">' + menu + '</div></div>';
     }
     // 標題就是篩選（LINE）：按「聊天」展開全部、角色、好友、群聊、未讀和自訂分組；選了哪一種，標題就寫哪一種
     function titleMenu(title, m) {
       var on = /data-f="(?!all")[^"]*" aria-pressed="true">(?:<i[^>]*><\/i>)?([^<]*)</.exec(m);
-      return '<button type="button" class="cs-tb" data-cs-tm aria-haspopup="true" aria-expanded="false" aria-label="' + esc(t('filt')) + '"><span>' + (on ? on[1] : esc(title)) + '</span>' + svg(IC.lcaret) + '</button>';
+      return '<button type="button" class="cs-tb" data-cs-tm aria-haspopup="true" aria-expanded="false" aria-label="' + esc(t('filt')) + '"><span>' + (on ? on[1] : esc(title)) + '</span>' + svg(st().line ? IC.lcaret : IC.down) + '</button>';
     }
     x.layer.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-cs-tm]'), bell = e.target.closest && e.target.closest('[data-cs-bell]');
-      Array.prototype.forEach.call(x.layer.querySelectorAll('.cs-top.cs-open'), function (h) { if (!b || !h.contains(b)) menuTo(h, false); });
-      if (b) menuTo(b.closest('.cs-top'), !b.closest('.cs-top').classList.contains('cs-open'));
+      Array.prototype.forEach.call(x.layer.querySelectorAll('.cs-open'), function (h) { if (!b || !h.contains(b)) menuTo(h, false); });
+      if (b) { var mb = b.closest('.cs-mbox,.cs-top'); menuTo(mb, !mb.classList.contains('cs-open')); }
       if (bell) x.setTab('inbox');
       var fo = e.target.closest && e.target.closest('[data-cs-fold]');
       if (fo) { var id = fo.getAttribute('data-cs-fold'), s = folds(), i = s.indexOf(id); if (i < 0) s.push(id); else s.splice(i, 1); try { localStorage.setItem('warmth.line.fold', s.join(',')); } catch (er) { /* 略過 */ } x.repaint(); }
       if (e.target.closest && e.target.closest('[data-cs-wxoff]')) { try { localStorage.setItem('warmth.line.wx', new Date().toDateString()); } catch (er) { /* 略過 */ } x.repaint(); }
     });
-    x.layer.addEventListener('keydown', function (e) { var h = e.key === 'Escape' && x.layer.querySelector('.cs-top.cs-open'); if (h) { menuTo(h, false); h.querySelector('[data-cs-tm]').focus(); } });
+    x.layer.addEventListener('keydown', function (e) { var h = e.key === 'Escape' && x.layer.querySelector('.cs-open'); if (h) { menuTo(h, false); h.querySelector('[data-cs-tm]').focus(); } });
     function menuTo(h, on) { h.classList.toggle('cs-open', on); h.querySelector('[data-cs-tm]').setAttribute('aria-expanded', on); }
 
     // ---------- LINE ----------
@@ -623,13 +648,13 @@
       var p = x.preview(c), ls = p.ty ? '' : lastSt(c), tm = when(c.ts);
       if (st().dc && !p.ty && c.last && !c.isGroup) { var me = c.last.from === 'me'; p = { t: (me ? t('youSaid') : c.name) + ': ' + (me ? p.t.replace(/^我：/, '') : p.t) }; }
       return '<button type="button" class="cs-row' + (c.unread ? ' un' : '') + (p.ty ? ' ty' : '') + '" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') + (st().line && c.pinned ? '<i class="cs-pin" aria-hidden="true">' + svg(IC.lpin) + '</i>' : '') +
-        '<span class="cs-tx"><span class="cs-l1"><b class="cs-name">' + esc(c.name) + '</b>' + (x.label?.(c) || '') + '<time class="cs-time">' + esc(tm) + '</time></span>' +
+        '<span class="cs-tx"><span class="cs-l1"><b class="cs-name">' + esc(c.name) + '</b>' + (st().pin && c.pinned ? '<i class="cs-pinr" aria-hidden="true">' + svg(IC.pin) + '</i>' : '') + (x.label?.(c) || '') + '<time class="cs-time">' + esc(tm) + '</time></span>' +
         '<span class="cs-l2"><span class="cs-prev">' + (ls ? '<i class="cs-tick" data-st="' + ls + '" aria-hidden="true"></i>' : '') + esc(p.t) + '</span><time class="cs-time2">' + esc(tm) + '</time>' +
         (c.unread ? '<i class="cs-badge">' + (c.unread > 99 ? '99+' : c.unread) + '</i>' : '') + '</span></span></button>';
     }
     function chip(f, label, on, n) { return '<button type="button" class="cs-chip" data-wx="filter" data-f="' + f + '" aria-pressed="' + on + '">' + esc(label) + (n ? '<em>' + n + '</em>' : '') + '</button>'; }
     function stories(list) {
-      var h = '<div class="cs-stories ns"><button type="button" class="cs-story me" data-wx="tab" data-t="me">' + (x.me.status ? '<em>' + esc(x.me.status) + '</em>' : '<em class="add">' + esc(t('status')) + '</em>') + av(x.me.name, x.me.av, 'cs-av-l') + '<span>' + esc(t('yourNote')) + '</span></button>';
+      var h = '<div class="cs-stories ns"><button type="button" class="cs-story me" data-wx="tab" data-t="me">' + (x.me.status ? '<em>' + esc(x.me.status) + '</em>' : '<em class="add">' + esc(t('status')) + '</em>') + av(x.me.name, x.me.av, 'cs-av-l') + '<span>' + esc(t(st().menu === 'pill' ? 'igNote' : 'yourNote')) + '</span></button>';
       list.slice(0, 12).forEach(function (c) {
         h += '<button type="button" class="cs-story' + (c.unread ? ' un' : '') + '" data-wx="open" data-k="' + esc(c.key) + '">' + (c.sig ? '<em>' + esc(c.sig) + '</em>' : '') + av(c.name, c.avatar, 'cs-av-l') + '<span>' + esc(c.name) + '</span></button>';
       });
@@ -641,14 +666,14 @@
       if (s.dc && f !== 'unread') f = 'all';
       if (s.dc && list.length && f === 'all') h += '<div class="cs-dcq ns">' + list.filter(function (c) { return !c.isGroup && !c.room; }).slice(0, 10).map(function (c) { return '<button type="button" class="cs-dcc" data-wx="open" data-k="' + esc(c.key) + '" aria-label="' + esc(c.name) + '">' + av(c.name, c.avatar, 'cs-av') + '</button>'; }).join('') + '</div>';
       if (s.stories && list.length) h += stories(list.filter(c=>!c.remote && !c.isGroup));
-      if (x.friends) h += x.friends.controls(f).replace(/^<div class="wf-tabs[^]*?<\/div>/, s.nofilter || s.menu ? '' : '$&');
+      if (x.friends && s.menu === 'pill') { var ct = x.friends.controls(f); h += pills(f, ct, nU) + (/data-f="requests">[^<]*\d/.test(ct) ? '' : ct.replace(/^<div class="wf-tabs[^]*?<\/div>/, '')); }
+      else if (x.friends) h += x.friends.controls(f).replace(/^<div class="wf-tabs[^]*?<\/div>/, s.nofilter || s.menu ? '' : '$&');
       if (s.line && f === 'all' && list.length) h += wxHtml();
-      else if (s.chips && list.length) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
+      else if (s.chips && list.length && !(s.menu && x.friends)) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
       if (!list.length) return h + empty(t('noneT'), t('none')).replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
       var shown = x.friends ? x.friends.select(list,f) : f === 'unread' ? unread : list;
-      if (s.stories && s.top) h += '<h2 class="cs-dmh">' + esc(t('dms')) + '</h2>';
       h += '<div class="cs-list">' + (x.friends ? x.friends.rows(shown,row) : shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';
-      if (s.fab && s.top) h += '<button type="button" class="cs-fab" data-wx="tab" data-t="contacts" aria-label="' + esc(t('contacts')) + '">' + svg(IC.compose) + '</button>';
+      if (s.fab && s.top) h += '<button type="button" class="cs-fab" data-wx="tab" data-t="contacts" aria-label="' + esc(t('contacts')) + '">' + svg(s.fab === 'xadd' ? IC.chatplus : IC.compose) + '</button>';
       var m = x.musicState && x.musicState();
       if (m && m.st && m.st.song) h += '<div class="cs-music">' + x.musicHtml() + '</div>';
       return h;
@@ -742,11 +767,40 @@
       var s0 = st(), b = nav.querySelector('[data-wx-tab="inbox"]'), bd = b && b.querySelector('.bd');
       if (b && n && !bd && !s0.dc) { bd = document.createElement('i'); bd.className = 'bd'; b.appendChild(bd); }
       if (bd) { if (n) bd.textContent = n > 99 ? '99+' : String(n); else bd.remove(); }
+      // 朋友圈沒看的互動：鈴鐺（X）
+      var bl = nav.querySelector('[data-wx-tab="@Moments#notes"]');
+      if (bl) { var mu = 0; try { mu = Number(localStorage.getItem('warmth.mom.un')) || 0; } catch (e) { mu = 0; } var bb = bl.querySelector('.bd'); if (mu && !bb) { bb = document.createElement('i'); bb.className = 'bd'; bl.appendChild(bb); } if (bb) { if (mu) bb.textContent = mu > 99 ? '99+' : String(mu); else bb.remove(); } }
+      roomNav();
     }
-    nav.addEventListener('click', function (e) {
+    nav.addEventListener('click', tapTab);
+    // 「@頁名」＝直接打開那一頁，「#notes」＝打開後停在通知。Instagram、X 的朋友圈有同一條分頁列，切過去不滑動（像換分頁）
+    function tapTab(e) {
       var b = e.target.closest('[data-wx-tab]'), k = b && b.getAttribute('data-wx-tab'); if (!b) return;
-      if (k.charAt(0) === '@') { if (x.W.openNested) x.W.openNested(k.slice(1)); else x.W.go(k.slice(1)); } else x.setTab(k);
-    });
+      var inRoom = b.closest('.cs-roomnav');
+      if (k.charAt(0) === '@') {
+        var p = k.slice(1).split('#');
+        if (p[0] === 'Moments') try { sessionStorage.setItem('warmth.mom.open', (p[1] || 'feed') + '|' + Date.now()); } catch (er) { /* 略過 */ }
+        if (x.W.openNested) x.W.openNested(p[0], '', { flat: !st().line }); else x.W.go(p[0]);
+      } else { if (inRoom) toList(b); x.setTab(k); }
+    }
+    // X：聊天室的輸入列下面，那一條分頁列也在（單聊和群聊都有）；打字時收起來
+    var rnT = 0, rnQ = 0;
+    if (window.MutationObserver) new MutationObserver(function () {   // 群聊的聊天室是另外開的，輸入列一出現就補上
+      if (rnQ || !st().roomnav) return; rnQ = requestAnimationFrame(function () { rnQ = 0; roomNav(); });
+    }).observe(document.body, { childList: true, subtree: true });
+    function toList(b) { var bk = b.closest('.cr-room').querySelector('.cr-back'); if (bk) bk.click(); }   // 走聊天室自己的返回，群聊、角色聊天各有各的收尾
+    function roomNav() {
+      var on = !!st().roomnav, html = on ? nav.innerHTML : '';
+      Array.prototype.forEach.call(document.querySelectorAll('.cr-room .cr-foot'), function (f) {
+        if (!f.querySelector('.cr-inbar')) return;
+        var r = f.querySelector('.cs-roomnav');
+        if (!on) { if (r) r.remove(); return; }
+        if (!r) { r = document.createElement('nav'); r.className = 'cs-nav cs-roomnav'; r.setAttribute('aria-label', '聊天分頁'); r.setAttribute('data-kind', 'bar'); r.setAttribute('data-labels', '0'); r.addEventListener('click', tapTab); f.appendChild(r); }
+        if (r.__h !== html) { r.__h = html; r.innerHTML = html; r.style.setProperty('--n', st().nav.tabs.length); }
+      });
+    }
+    document.addEventListener('focusin', function (e) { if (st().roomnav && e.target.closest && e.target.closest('.cr-inbar') && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) { clearTimeout(rnT); document.documentElement.setAttribute('data-cs-typing', ''); } });
+    document.addEventListener('focusout', function (e) { if (document.documentElement.hasAttribute('data-cs-typing')) { clearTimeout(rnT); rnT = setTimeout(function () { document.documentElement.removeAttribute('data-cs-typing'); }, 260); } });   // 晚一點放回來，點「送出」時按鈕才不會跑掉
 
     // ---------- 選擇器：排版（每一張小預覽都是用那一種排版的 CSS 變數畫的）＋主題 ----------
     var seg = '';
@@ -799,6 +853,23 @@
     },
     // 只有一到六個表情符號的訊息（Discord 會放大）
     bigEmoji: function (t) { t = String(t || '').trim(); return !!t && t.length < 60 && /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*\s*){1,6}$/u.test(t); },
+    // X：每一段訊息上面都寫完整的日期和時段（2025年6月15日 上午9:15）；今天只寫時間
+    sep: function (ts) {
+      if (!(BY[get()] || {}).sep || !ts) return '';
+      var d = new Date(ts), n = new Date(), h = d.getHours(), L = lang(), zh = L.indexOf('zh') === 0, hm = (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0');
+      var part = zh ? (h < 6 ? '凌晨' : h < 12 ? '上午' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上') + hm : L === 'en' ? hm + (h < 12 ? ' AM' : ' PM') : t(h < 12 ? 'tAm' : 'tPm') + hm;
+      if (d.toDateString() === n.toDateString()) return part;
+      return new Intl.DateTimeFormat(L === 'zh-Hans' ? 'zh-CN' : L === 'zh-Hant' ? 'zh-TW' : L, { year: 'numeric', month: 'long', day: 'numeric' }).format(d) + ' ' + part;
+    },
+    // X 的輸入列只有＋和麥克風：貼圖面板從「更多→表情包」打開（管理在面板裡）
+    stkInPlus: function () { return !!(BY[get()] || {}).stkPlus; },
+    // 聊天字級：X 的泡泡是 17；使用者在外觀裡選的小、中、大照樣有用
+    size: function (k) { var f = (BY[get()] || {}).fs; return f ? [f + ({ s: -2, l: 2 }[k] || 0), Math.round(f * 1.27) + ({ s: -2, l: 3 }[k] || 0)] : null; },
+    // 朋友圈頁面要畫同一條分頁列（Instagram、X）：回傳那幾顆的內容，face＝自己頭像的那一段
+    navTabs: function (face) {
+      var s = BY[get()] || BY.warmth;
+      return s.nav.tabs.map(function (tb) { return '<button type="button" data-wx-tab="' + tb[0] + '" aria-label="' + t(tb[1]) + '"><span class="ic">' + (tb[2] === '@me' ? face : navIcon(tb[2])) + '</span><span class="lb">' + t(tb[1]) + '</span></button>'; }).join('');
+    },
     findTop: function () { return !!(BY[get()] || {}).dc; },
     // LINE：右上角的攝影機位置是「搜尋這段聊天」；訊息旁的時間寫 8:23 PM
     findVid: function () { return !!(BY[get()] || {}).line; },

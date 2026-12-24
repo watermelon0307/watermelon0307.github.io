@@ -4,11 +4,11 @@
 
 ## 範圍
 
-掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 2236 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 169 份 HTML、148 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 2237 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 169 份 HTML、148 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 675 | 229 |
+| warmth.* 鍵名或前綴 | 678 | 232 |
 | API 路徑或前綴 | 403 | 277 |
 | 建表語句中的表名 | 377 | 8 |
 | 常見介面函式名稱 | 11 | 11 |
@@ -213,7 +213,7 @@
 | [Gashapon](../os/Gashapon.html) | 5 | 1 | 81 | 24 | 5 | 1 | 0 | 0 | 0 |
 | [Gifts](../os/Gifts.html) | 5 | 3 | 20 | 6 | 3 | 1 | 0 | 1 | 0 |
 | [GitHub](../os/GitHub.html) | 4 | 5 | 12 | 15 | 3 | 2 | 0 | 1 | 0 |
-| [Group](../os/Group.html) | 4 | 21 | 317 | 62 | 18 | 6 | 3 | 2 | 0 |
+| [Group](../os/Group.html) | 4 | 21 | 324 | 62 | 18 | 6 | 3 | 2 | 0 |
 | [GroupCall](../os/GroupCall.html) | 2 | 5 | 35 | 3 | 3 | 2 | 0 | 1 | 0 |
 | [Guide](../os/Guide.html) | 1 | 3 | 12 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [HeartPanic](../os/HeartPanic.html) | 1 | 7 | 42 | 5 | 2 | 4 | 0 | 1 | 0 |
@@ -230,10 +230,10 @@
 | [LiarManor](../os/LiarManor.html) | 1 | 7 | 65 | 3 | 2 | 6 | 1 | 1 | 0 |
 | [Library](../os/Library.html) | 7 | 12 | 190 | 38 | 10 | 7 | 1 | 1 | 1 |
 | [LifeFile](../os/LifeFile.html) | 9 | 5 | 57 | 4 | 5 | 22 | 0 | 1 | 0 |
-| [Link](../os/Link.html) | 9 | 11 | 49 | 3 | 7 | 0 | 1 | 1 | 0 |
+| [Link](../os/Link.html) | 9 | 11 | 56 | 3 | 7 | 0 | 1 | 1 | 0 |
 | [LockScreen](../os/LockScreen.html) | 3 | 5 | 39 | 7 | 4 | 4 | 0 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| [Main](../os/Main.dc.html) | 30 | 21 | 332 | 21 | 32 | 57 | 4 | 7 | 0 |
+| [Main](../os/Main.dc.html) | 31 | 21 | 339 | 21 | 32 | 57 | 4 | 7 | 0 |
 | [Manor](../os/Manor.html) | 3 | 3 | 9 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Market](../os/Market.html) | 7 | 15 | 81 | 22 | 3 | 2 | 0 | 1 | 0 |
 | [Me](../os/Me.dc.html) | 4 | 9 | 49 | 5 | 3 | 4 | 3 | 7 | 0 |
@@ -242,7 +242,7 @@
 | [Messages](../os/Messages.dc.html) | 3 | 13 | 162 | 12 | 10 | 45 | 2 | 7 | 0 |
 | [Mini](../os/Mini.html) | 5 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Modules](../os/Modules.html) | 4 | 6 | 2 | 1 | 3 | 0 | 0 | 1 | 0 |
-| [Moments](../os/Moments.dc.html) | 10 | 17 | 429 | 27 | 42 | 115 | 2 | 7 | 0 |
+| [Moments](../os/Moments.dc.html) | 10 | 18 | 450 | 27 | 43 | 115 | 2 | 7 | 0 |
 | [Mood](../os/Mood.dc.html) | 8 | 9 | 55 | 6 | 3 | 3 | 1 | 7 | 0 |
 | [Music](../os/Music.dc.html) | 15 | 16 | 245 | 37 | 6 | 67 | 1 | 12 | 0 |
 | [MyApp](../os/MyApp.html) | 6 | 7 | 10 | 1 | 2 | 0 | 0 | 1 | 0 |

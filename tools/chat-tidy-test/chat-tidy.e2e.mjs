@@ -510,7 +510,7 @@ async function run() {
   // ---- 04b 顏文字 ----
   console.log('\n顏文字');
   await mf.evaluate(() => WOS.instance().setState({ draft: '' }));
-  if (!await mf.locator('.emobtn').first().isVisible()) { await mf.locator('.cr-inbar .stkbtn:not(.tpbtn):not(.emobtn)').first().click(); await mf.waitForSelector('.stkp', { timeout: 5000 }); }   // 通訊軟體那九款：表情收在貼圖面板裡
+  if (!await mf.locator('.emobtn').first().isVisible()) { { const sb = mf.locator('.cr-inbar .stkbtn:not(.tpbtn):not(.emobtn)').first(); if (await sb.isVisible()) await sb.click(); else { await mf.locator('.cr-plus').first().click(); await sleep(500); await mf.locator('button:visible', { hasText: '表情包' }).last().click(); } } await mf.waitForSelector('.stkp', { timeout: 5000 }); }   // 通訊軟體那九款：表情收在貼圖面板裡
   await mf.locator('[data-emo="toggle"]:visible').first().click(); await mf.waitForSelector('.emop', { timeout: 5000 });
   await mf.click('.emot [data-emo="tab"][data-k="kao"]'); await sleep(500);
   let kp = await mf.evaluate(() => ({ subs: [...document.querySelectorAll('.emok button')].map((b) => b.textContent), cells: [...document.querySelectorAll('.emog .emoc-kao')].map((b) => ({ t: b.textContent, h: Math.round(b.getBoundingClientRect().height), over: b.scrollWidth > b.clientWidth + 1 })), sw: document.querySelector('.emog').scrollWidth, cw: document.querySelector('.emog').clientWidth }));

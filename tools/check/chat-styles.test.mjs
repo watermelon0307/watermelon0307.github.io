@@ -32,7 +32,7 @@ for (const s of list) {
   }
   for (const k of ['inbox', 'hub', 'contacts', 'discover']) {
     const has = (x) => s.nav.tabs.some((t) => t[0] === x), at = (s.nav.alias || {})[k];
-    assert.ok(has(k) || (at && has(at) && (k === 'hub' ? s.hubRow : k === 'discover' ? s.merge : false)), s.id + ' 少了分頁 ' + k);
+    assert.ok(has(k) || (at && has(at) && (k === 'hub' ? s.hubRow : k === 'discover' ? s.merge : k === 'contacts' ? s.fab || (s.top || []).flat().some((x) => x.startsWith('tab-contacts')) : false)), s.id + ' 少了分頁 ' + k);
   }
 }
 assert.deepEqual(readdirSync(ROOT + 'os/chat-styles').filter((x) => x !== 'img').sort(), files.map((x) => x[0] + '.css').sort(), 'os/chat-styles/ 的檔案要跟登記表一致');

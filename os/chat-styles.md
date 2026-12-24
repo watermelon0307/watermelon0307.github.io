@@ -211,3 +211,12 @@
 - 沒照截圖的：輸入列最右邊放麥克風（截圖是放大鏡，搜尋已經在頂列）。
 - 測試：`node tools/check/chat-line.e2e.mjs`。
 - 搜尋欄的掃碼鈕打開 `Social.html#scan`（掃好友的二維碼、相簿裡的圖）。
+
+### 照真機截圖校過的地方（Instagram、X）
+
+- 尺寸照 430 寬的截圖量。列表：Instagram 列高 72、頭像 56、便利貼那排在分類膠囊上面；X 列高 80、頭像 56、右上「全部⌄」是篩選選單。
+- 底列第一顆是朋友圈（`@Moments`），X 的鈴鐺是朋友圈的通知（`@Moments#notes`）。切過去用 `openNested(…, {flat:true})`，不滑動；要停在哪一頁寫在 `sessionStorage warmth.mom.open`。沒看的數字在 `localStorage warmth.mom.un`。
+- X 的聊天室底下還有同一條底列（`roomnav`），打字時收起（`html[data-cs-typing]`）。泡泡字級預設 17（`fs`），使用者選的小、中、大在這個基準上加減。
+- 朋友圈的上下兩條、通知頁在 `os/moments-social.js`，樣子在 `os/skin/moments-social.css`；動態卡片、發布、整則貼文都是朋友圈原本的，只換樣式。原本頁首的功能（好友分組、相冊、沉浸、換封面、角色動態設定…）收在標題（Instagram）或自己頭像（X）的「更多功能」。
+- 標誌和字標不放，用文字代替。
+- 檢查：`node tools/check/chat-igx.e2e.mjs [dusk|ink]`

@@ -1118,7 +1118,7 @@
     }
     try { host.subCrumb(window, on, !!(n && n.open)); } catch (e) {}
   }
-  function openNested(pg, route) {
+  function openNested(pg, route, o) {
     if (!canNest(pg)) { go(pg + (route || '')); return; }
     var n = nestFrame(pg, route);
     if (n.open) return;
@@ -1126,6 +1126,7 @@
     n.open = true;
     var quiet = calmFx();
     try { quiet = quiet || localStorage.getItem('warmth.fx.trans') === 'off' || localStorage.getItem('warmth.lowpower') === '1'; } catch (e) {}
+    quiet = quiet || !!(o && o.flat);   // 像換分頁那樣直接出現，不滑動
     n.quiet = quiet;
     n.layer.style.transition = n.shade.style.transition = quiet ? 'none' : '';
     n.layer.style.visibility = ''; n.layer.removeAttribute('aria-hidden');
@@ -1205,6 +1206,8 @@
     if (nest && nest.open) return true;
     // 通訊軟體那幾款的列表頁跟原本的 App 一樣沒有返回鍵（標題就在左上角）；回主畫面用底下那條橫線
     if (document.documentElement.getAttribute('data-chat-kit') === 'app' && document.querySelector('.cs-on')) return true;
+    // 從聊天底列切到朋友圈（Instagram、X）：同一條底列就是回去的路，左上角是頭像或＋
+    if (NEST && PAGE === 'Moments' && window.YWMomSo && window.YWMomSo.on()) return true;
     var r = findRoot();
     if (!r) return true;
     // 錢包有固定返回鍵。明細暫時擋住它時，外殼不應再疊一顆「回到聊天」。
