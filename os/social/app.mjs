@@ -36,7 +36,7 @@ if (root && document.getElementById('social')) {
   const start = () => enter(stage, parse(location.hash).title, () => { ready = true; base = parse(location.hash).key; return open(stage, location.hash); }); start();
   // 已經開著又從別的地方點進來；還沒連上就重新確認一次。通訊錄留在底下，按返回回得去；其他單獨開的頁面換成新的那一頁，不疊舊的
   addEventListener('hashchange', async () => {
-    stage.reset(); if (!ready) { start(); return; } const key = parse(location.hash).key, main = ROUTES[''][1]; if (base === main && key === main) return;
+    stage.reset(); if (!ready) { start(); return; } const key = parse(location.hash).key, main = ROUTES[''][1]; if (base === main && key === main) { for (const f of stage.top?.shows || []) f(); return; }   // 回到通訊錄：順便看有沒有新的
     const old = stage.top; await open(stage, location.hash); if (base !== main) { base = key; if (old && stage.top !== old) stage.pop(old); }
   });
 }

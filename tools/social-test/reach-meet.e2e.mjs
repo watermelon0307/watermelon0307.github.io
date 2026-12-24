@@ -18,7 +18,7 @@ await clean(a, '坐在一起', { file: 'meet-room' }); await seat(a, 'Mio').clic
 await seat(a, '阿澤').click(); await until(async () => /^和阿澤成為好友$/.test((await line(a)).replace(/\s/g, '')), '成為好友'); await until(async () => /^和林予安成為好友$/.test((await line(b)).replace(/\s/g, '')), '對方那邊也馬上看到');
 assert.deepEqual(await foes(a), ['阿澤']); assert.equal((await a.rpc('contacts')).friends[0].source.by, 'meet'); assert.match(await F(a).locator('.re-left').innerText(), /^\d{4}\.\d\d\.\d\d$/, '只剩日期，不再倒數'); await sleep(500); await clean(a, '成為好友', { file: 'meet-match' });
 await on(b, '.so-foot .so-btn', '傳訊息').click(); await until(async () => /Link\.html/.test(await b.p.evaluate(() => [...document.querySelectorAll('iframe')].map((f) => f.src).join())), '直接進聊天室'); console.log('✓ 兩支手機輸入一樣的數字、互相點一下就是好友；只有一邊點不算；接著聊天');
-await on(a, '.so-foot .so-btn', '繼續加人').click(); await seat(a, 'Mio').waitFor(); await seat(a, '阿澤').click(); await F(a).waitForFunction(() => document.querySelectorAll('.so-view').length > 2); await to(a, '#blocked', '.so-empty');
+await on(a, '.so-foot .so-btn', '繼續加人').click(); await seat(a, 'Mio').waitFor(); await seat(a, '阿澤').click(); await until(async () => /成為好友的第/.test(await F(a).locator('.so-view').last().innerText()), '點已經加到的人，打開他的好友頁'); await to(a, '#blocked', '.so-empty');
 
 // ---------- 離開就離座 ----------
 const table = (await c.rpc('meet', { p_code: '4862' })).id, people = async () => (await c.rpc('meet_act', { p_id: table, p_action: 'get' })).people.map((p) => p.nickname);

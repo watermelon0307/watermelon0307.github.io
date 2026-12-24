@@ -30,7 +30,7 @@ await tap('.so-row', '回答問題'); const box = F(a).locator('.so-sheet input'
 await find(c, 'code', a.me.code); assert.deepEqual(await c.rpc('apply', { p_user: a.me.id, p_note: '', p_opts: {} }), { state: 'ask', question: '我們是哪一屆' }); assert.equal((await c.rpc('apply', { p_user: a.me.id, p_note: '', p_opts: { answer: '113' } })).state, 'wrong');
 await tap('.so-row', '要我同意'); await until(async () => !(await mine()).ask, '題目收掉');
 // 換一組好友碼
-await tap('.so-btn', '換一組'); await tap('.so-sf .so-btn', '換一組'); await until(async () => !(await find(d, 'code', a.me.code)).found, '舊的碼失效'); const code = (await F(a).locator('.re-code b').innerText()).replace(/\W/g, ''); assert.equal((await find(d, 'code', code)).person.id, a.me.id);
+await tap('.so-btn', '換一組'); await tap('.so-sf .so-btn', '換一組'); await until(async () => !(await find(d, 'code', a.me.code)).found, '舊的碼失效'); await until(async () => (await F(a).locator('.re-code b').innerText()).replace(/\W/g, '') !== a.me.code, '畫面換成新的碼'); const code = (await F(a).locator('.re-code b').innerText()).replace(/\W/g, ''); assert.equal((await find(d, 'code', code)).person.id, a.me.id);
 await flip('接受好友申請'); await see(a, '現在誰都不能加你好友。'); assert.equal((await find(d, 'code', code)).found, false); await flip('接受好友申請'); console.log('✓ 隱私：每個開關換陌生人來試都真的有用；出題、換碼、整個關掉');
 
 // ---------- 黑名單 ----------
