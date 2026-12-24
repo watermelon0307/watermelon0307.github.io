@@ -13,7 +13,7 @@
 [data-theme=cyber]   { --k-paper: #f2f5fa; --k-cream: #e4e9f3; --k-main: #ffe04d; --k-rind: #0b7388; --k-ink: #1b2136; --k-night: #070a12; }
 
 :where([data-theme]:not([data-theme=origin])) {
-  --k-paper: #fff9ed; --k-cream: #fbf1dc; --k-main: #ffd66b; --k-rind: #a56b1f; --k-ink: #443b32; --k-night: #0f0e0d;   /* 自訂主題沒給的，用原味的 */
+  --k-paper: #fcf7ea; --k-cream: #f5ecd9; --k-main: #ffd46a; --k-rind: #a56b1f; --k-ink: #554b3e; --k-night: #0f0e0d;   /* 自訂主題沒給的，用原味的 */
   --bg: var(--k-paper);
   --side: color-mix(in srgb, var(--k-cream) 72%, var(--k-paper));
   --canvas: color-mix(in srgb, var(--k-ink) 4%, var(--k-cream));

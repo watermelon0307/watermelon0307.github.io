@@ -7,35 +7,35 @@
   color-scheme: light;
 
   /* 底色 */
-  --bg: #fff9ed;                         /* 奶油白：頁面 */
+  --bg: #fcf7ea;                         /* 奶油白：頁面 */
   --bg-img: none;
-  --side: #fbf4e6;                       /* 側欄 */
-  --canvas: #f2eee6;                     /* 畫布灰：無限畫布、流程編輯器 */
+  --side: #f7efdf;                       /* 側欄 */
+  --canvas: #f3ecdd;                     /* 畫布灰：無限畫布、流程編輯器 */
   --surface: #ffffff;                    /* 卡片 */
-  --surface-2: #f8f3e9;                  /* 次層：選項格、分段底、縮圖底 */
+  --surface-2: #f8f1e2;                  /* 次層：選項格、分段底、縮圖底 */
   --raised: #ffffff;                     /* 浮起層：選單、面板 */
   --field: #ffffff;                      /* 輸入框 */
   --glass: rgba(255, 255, 255, .86);     /* 浮動列，配 backdrop-filter */
   --sheet: var(--raised);
-  --fill: rgba(68, 59, 50, .05);         /* 滑過 */
-  --fill-2: rgba(68, 59, 50, .09);       /* 選到的列、按下 */
+  --fill: rgba(85, 75, 62, .05);         /* 滑過 */
+  --fill-2: rgba(85, 75, 62, .09);       /* 選到的列、按下 */
 
   /* 文字：可可棕 */
-  --ink: #443b32;
-  --ink-2: #6a5f54;
-  --ink-3: #746859;
+  --ink: #554b3e;
+  --ink-2: #6b5f50;
+  --ink-3: #75685a;
 
   /* 線 */
-  --line: rgba(68, 59, 50, .19);
-  --line-2: rgba(68, 59, 50, .105);
+  --line: rgba(85, 75, 62, .19);
+  --line-2: rgba(85, 75, 62, .105);
 
   /* 主色：起司黃 */
-  --accent: #ffd66b;
-  --accent-ink: #443b32;
+  --accent: #ffd46a;
+  --accent-ink: #554b3e;
   --accent-2: #e9af63;                   /* 焦糖橘：連結底線、游標、拖放提示 */
-  --accent-soft: #fff1c9;                /* 選到的底 */
-  --accent-line: #e3b144;                /* 選到的外框 */
-  --focus: #b07a24;                      /* 鍵盤焦點 */
+  --accent-soft: #fff0c4;                /* 選到的底 */
+  --accent-line: #e2ae3f;                /* 選到的外框 */
+  --focus: #a66f16;                      /* 鍵盤焦點 */
 
   /* AI 做的事用紫色標出來，不跟主色混 */
   --ai: #b8a7d9;
@@ -43,7 +43,7 @@
   --ai-ink: #5b4a86;
 
   /* 色調（流程節點：cheese 觸發、sea 資料、taro AI、matcha 動作、strawberry 條件、cocoa 權限、red 錯誤、gray 程式） */
-  --cheese: #ffd66b;      --cheese-soft: #fff1c9;      --cheese-ink: #72510e;
+  --cheese: #ffd46a;      --cheese-soft: #fff0c4;      --cheese-ink: #72510e;
   --caramel: #e9af63;     --caramel-soft: #fcefdc;     --caramel-ink: #7f4a16;
   --taro: #b8a7d9;        --taro-soft: #f3eff9;        --taro-ink: #5b4a86;
   --matcha: #b4cb95;      --matcha-soft: #edf4e4;      --matcha-ink: #466130;
@@ -67,7 +67,7 @@
   --bad: #b0413a;   --bad-soft: #fcebe9;
   --info: #326581;  --info-soft: #e8f2f8;
 
-  /* 圓角：按鈕與輸入 10、節點與清單 12、卡片 16、面板 20 */
+  /* 圓角：小按鈕 8、按鈕與輸入 10、節點與清單 12、卡片 16、面板 20 */
   --r-s: 8px;
   --r-b: 10px;
   --r-m: 12px;
@@ -76,10 +76,10 @@
   --r-full: 999px;
 
   /* 陰影：平面為主，只有浮起來的東西才有影子 */
-  --sh-1: 0 1px 2px rgba(68, 59, 50, .045);
-  --sh-2: 0 1px 2px rgba(68, 59, 50, .04), 0 8px 24px -12px rgba(68, 59, 50, .18);
-  --sh-3: 0 2px 6px rgba(68, 59, 50, .05), 0 20px 48px -16px rgba(68, 59, 50, .28);
-  --shadow-ink: 68, 59, 50;
+  --sh-1: 0 1px 2px rgba(85, 75, 62, .045);
+  --sh-2: 0 1px 2px rgba(85, 75, 62, .04), 0 8px 24px -12px rgba(85, 75, 62, .18);
+  --sh-3: 0 2px 6px rgba(85, 75, 62, .05), 0 20px 48px -16px rgba(85, 75, 62, .28);
+  --shadow-ink: 85, 75, 62;
 
   --scrim: rgba(50, 43, 36, .34);
   --pop: #3b332b;
@@ -118,12 +118,12 @@
   --line: rgba(255, 250, 240, .19);
   --line-2: rgba(255, 250, 240, .1);
 
-  --accent: #ffd66b;
+  --accent: #ffd46a;
   --accent-ink: #3a322a;
   --accent-2: #e9af63;
   --accent-soft: #3a3323;
   --accent-line: #c9a64d;
-  --focus: #ffd66b;
+  --focus: #ffd46a;
 
   --ai: #b8a7d9;  --ai-soft: #2f2a3d;  --ai-ink: #d3c6ee;
 
@@ -164,15 +164,15 @@
   --blur: blur(20px) saturate(1.5);
   --blur-pane: none;                     /* 面板與選單；液態玻璃主題才開 */
 
-  /* 動畫：按鈕 120、一般 200、換頁與展開 240 */
-  --t-fast: 120ms;
+  /* 動畫：按鈕 150、一般 200、換頁與展開 250 */
+  --t-fast: 150ms;
   --t: 200ms;
-  --t-slow: 240ms;
+  --t-slow: 250ms;
   --ease: cubic-bezier(.25, .7, .25, 1);
   --spring: cubic-bezier(.3, 1.2, .5, 1);
 
-  /* 字級：大標、小標、內文、次要、輔助（跟著「字的大小」設定縮放） */
-  --fs-h: 1.75rem;
+  /* 字級：頁面標題 26（寬的畫面 28）、小標 17、內文 15、輔助 13、最小 12（跟著「字的大小」設定縮放） */
+  --fs-h: 1.625rem;
   --fs-t: 1.0625rem;
   --fs-b: .9375rem;
   --fs-s: .8125rem;
@@ -191,7 +191,7 @@
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
 }
-@media (min-width: 760px) { :root { --fs-h: 2rem; } }
+@media (min-width: 760px) { :root { --fs-h: 1.75rem; } }
 
 /* 底紋：很淡的方格、點點、橫線、漸層，也給主題工坊的縮圖用（.cz-paper） */
 :is(html[data-theme][data-mode], .cz-paper)[data-paper=grid] { --bg-img: linear-gradient(var(--line-2) 1px, transparent 1px), linear-gradient(90deg, var(--line-2) 1px, transparent 1px); --bg-size: 24px 24px; }

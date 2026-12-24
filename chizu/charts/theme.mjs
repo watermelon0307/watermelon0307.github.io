@@ -51,8 +51,8 @@ function measureTheme(root, forced) {
     // 樣式檔還沒到的時候 --cht-* 不存在，直接退回設計變數，不要讀成別的顏色
     bg: p.color('var(--bg, var(--cht-surface, #ffffff))', '#ffffff'), surface: p.color('var(--cht-surface, var(--surface, #ffffff))', '#ffffff'),
     soft: p.color('var(--cht-soft, var(--surface-2, #f8f3e9))', '#f8f3e9'),
-    ink: p.color('var(--cht-ink, var(--ink, #443b32))', '#443b32'), line: p.color('var(--cht-line-2, var(--line-2, #f0ece6))', '#f0ece6'),
-    accent: p.color('var(--accent, #ffd66b)', '#ffd66b'), accent2: p.color('var(--accent-2, #e9af63)', '#e9af63'),
+    ink: p.color('var(--cht-ink, var(--ink, #554b3e))', '#554b3e'), line: p.color('var(--cht-line-2, var(--line-2, #f0ece6))', '#f0ece6'),
+    accent: p.color('var(--accent, #ffd46a)', '#ffd46a'), accent2: p.color('var(--accent-2, #e9af63)', '#e9af63'),
     ui: p.font('var(--cht-font, var(--f-ui, system-ui))'), num: p.font('var(--cht-font-num, var(--f-num, system-ui))')
   };
   // 設計系統想自己指定色盤就設 --chart-1 到 --chart-8；沒設就用驗證過的那組

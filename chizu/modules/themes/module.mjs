@@ -20,5 +20,5 @@ export default defineModule({
     { id: 'themes.lucky', title: '隨機換一套主題', icon: 'dices', keywords: '外觀 手氣 換換看', run: () => { const l = allThemes().filter((t) => t.id !== settings.peek('theme.id', 'origin')); pickTheme(l[Math.floor(Math.random() * l.length)].id); } }
   ],
   widgets: [{ id: 'themes.switch', title: '換外觀', desc: '日夜與常用主題', icon: 'palette', sizes: ['s', 'm'], load: () => import('./widget.mjs').then((m) => m.Switch) }],
-  settings: [{ id: 'look', title: '外觀', icon: 'palette', order: 2, load: () => import('./settings.mjs') }]
+  settings: [{ id: 'look', cat: 'style', title: '外觀', icon: 'palette', order: 1, words: '主題 工坊 字體 背景 深色 夜晚 圓角 桌布', load: () => import('./settings.mjs') }]
 });

@@ -5,7 +5,7 @@ import { parse, over, palette, isDark, mix, toHex, BRAND } from './color.mjs';
 
 const SOFT = { cheese: '#fff1c9', caramel: '#fcefdc', taro: '#f3eff9', matcha: '#edf4e4', strawberry: '#fcebec', sea: '#e8f2f8', cocoa: '#f1ece6' };
 const INK = { cheese: '#72510e', caramel: '#7f4a16', taro: '#5b4a86', matcha: '#466130', strawberry: '#953c47', sea: '#2c5c78', cocoa: '#5d5046' };
-const PLAIN = { bg: '#fff9ed', surface: '#ffffff', 'surface-2': '#f8f3e9', raised: '#ffffff', ink: '#443b32', 'ink-2': '#6a5f54', 'ink-3': '#746859', line: 'rgba(68,59,50,.19)', 'line-2': 'rgba(68,59,50,.105)', accent: '#ffd66b', 'accent-ink': '#443b32', 'accent-2': '#e9af63', 'accent-soft': '#fff1c9', 'accent-line': '#e3b144' };
+const PLAIN = { bg: '#fcf7ea', surface: '#ffffff', 'surface-2': '#f8f1e2', raised: '#ffffff', ink: '#554b3e', 'ink-2': '#6b5f50', 'ink-3': '#75685a', line: 'rgba(68,59,50,.19)', 'line-2': 'rgba(68,59,50,.105)', accent: '#ffd66b', 'accent-ink': '#554b3e', 'accent-2': '#e9af63', 'accent-soft': '#fff1c9', 'accent-line': '#e3b144' };
 const SYSTEM = "'Inter','Noto Sans TC',-apple-system,BlinkMacSystemFont,'PingFang TC','Noto Sans CJK TC','Microsoft JhengHei',system-ui,sans-serif";
 const FONT = { ui: SYSTEM, title: SYSTEM, num: `'JetBrains Mono',${SYSTEM}`, hand: "'Iansui','Huninn','Kaiti TC',cursive" };
 

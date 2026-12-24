@@ -67,7 +67,7 @@ export function startTheme() {
     for (const [k, v] of Object.entries(vars)) if (/^--[\w-]+$/.test(k) && typeof v !== 'object') { d.style.setProperty(k, v); applied.add(k); }
     style.textContent = look('css.on') && !safe ? look('css') : '';
     const wall = look('wall'), me = ++last; if (!wall) d.style.removeProperty('--wall'); else { d.style.setProperty('--wall-dim', look('wall.dim')); blobs.url(wall).then((u) => { if (me === last && u) d.style.setProperty('--wall', `url("${u}")`); }); } d.toggleAttribute('data-wall', !!wall);
-    requestAnimationFrame(() => { const c = getComputedStyle(d).getPropertyValue('--bg').trim(), hex = /^#/.test(c) ? c : getComputedStyle(document.body).backgroundColor; document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = hex || (dark ? '#0f0e0d' : '#fff9ed'); }); });
+    requestAnimationFrame(() => { const c = getComputedStyle(d).getPropertyValue('--bg').trim(), hex = /^#/.test(c) ? c : getComputedStyle(document.body).backgroundColor; document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = hex || (dark ? '#0f0e0d' : '#fcf7ea'); }); });
   });
   // 會動的背景：選了才載入，畫在所有內容後面
   effect(() => { const kind = look('live'); if (kind === 'none') { live?.remove(); live = null; return; } import('./live.mjs').then(({ Live }) => { if (look('live') !== kind) return; if (!live) { live = document.createElement('div'); live.className = 'cz-live'; live.setAttribute('aria-hidden', 'true'); document.body.prepend(live); } render(html`<${Live} kind=${kind} />`, live); }); });

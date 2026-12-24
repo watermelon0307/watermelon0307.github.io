@@ -1,10 +1,10 @@
 /* 圖譜與心智圖的介面（圖本身在 paint.mjs、mind-draw.mjs 用畫布畫）。只用 DEV.md 第 5 節的設計變數，後面接的是沒有變數時的預設值。
    控制項和 css/ui.css 長一樣：細線、實底、線條圖示。起司黃只給選到的。 */
 .gx, .mm {
-  --g-bg: var(--bg, #fff9ed); --g-soft: var(--surface-2, #f8f3e9); --g-raised: var(--raised, #fff); --g-field: var(--field, #fff); --g-fill: var(--fill, rgba(68, 59, 50, .05)); --g-fill2: var(--fill-2, rgba(68, 59, 50, .09));
-  --g-ink: var(--ink, #443b32); --g-ink2: var(--ink-2, #6a5f54); --g-ink3: var(--ink-3, #746859); --g-line: var(--line, rgba(68, 59, 50, .19)); --g-line2: var(--line-2, rgba(68, 59, 50, .105));
-  --g-accent: var(--accent, #ffd66b); --g-accent-ink: var(--accent-ink, #443b32); --g-accent2: var(--accent-2, #e9af63); --g-on: var(--accent-soft, #fff1c9); --g-on-line: var(--accent-line, #e3b144); --g-focus: var(--focus, #b07a24); --g-bad: var(--bad, #b0413a);
-  --g-sh2: var(--sh-2, 0 1px 2px rgba(68, 59, 50, .04), 0 8px 24px -12px rgba(68, 59, 50, .18)); --g-sh3: var(--sh-3, 0 2px 6px rgba(68, 59, 50, .05), 0 20px 48px -16px rgba(68, 59, 50, .28)); --g-blur: var(--blur-pane, none);
+  --g-bg: var(--bg, #fcf7ea); --g-soft: var(--surface-2, #f8f1e2); --g-raised: var(--raised, #fff); --g-field: var(--field, #fff); --g-fill: var(--fill, rgba(85, 75, 62, .05)); --g-fill2: var(--fill-2, rgba(85, 75, 62, .09));
+  --g-ink: var(--ink, #554b3e); --g-ink2: var(--ink-2, #6b5f50); --g-ink3: var(--ink-3, #75685a); --g-line: var(--line, rgba(85, 75, 62, .19)); --g-line2: var(--line-2, rgba(85, 75, 62, .105));
+  --g-accent: var(--accent, #ffd46a); --g-accent-ink: var(--accent-ink, #554b3e); --g-accent2: var(--accent-2, #e9af63); --g-on: var(--accent-soft, #fff1c9); --g-on-line: var(--accent-line, #e3b144); --g-focus: var(--focus, #b07a24); --g-bad: var(--bad, #b0413a);
+  --g-sh2: var(--sh-2, 0 1px 2px rgba(85, 75, 62, .04), 0 8px 24px -12px rgba(85, 75, 62, .18)); --g-sh3: var(--sh-3, 0 2px 6px rgba(85, 75, 62, .05), 0 20px 48px -16px rgba(85, 75, 62, .28)); --g-blur: var(--blur-pane, none);
   --g-rs: var(--r-s, 8px); --g-rb: var(--r-b, 10px); --g-rm: var(--r-m, 12px); --g-rl: var(--r-l, 16px); --g-full: var(--r-full, 999px);
   --g-ui: var(--f-ui, 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'PingFang TC', system-ui, sans-serif); --g-num: var(--f-num, var(--g-ui)); --g-t: var(--w-t, 600); --g-m: var(--w-m, 500); --g-h: var(--fs-t, 1.0625rem); --g-b: var(--fs-b, .9375rem); --g-s: var(--fs-s, .8125rem); --g-x: var(--fs-x, .75rem);
   --g-fast: var(--t-fast, 120ms); --g-slow: var(--t, 200ms); --g-ease: var(--ease, cubic-bezier(.25, .7, .25, 1)); --gap: 12px; --bh: 38px;
