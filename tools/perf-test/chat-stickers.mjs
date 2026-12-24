@@ -193,7 +193,8 @@ export async function verifyStickerNames(page,chat,baseline){
   await result.waitFor();
   assert.equal((await rows()).length,99);
   mode='mixedStop';
-  await chat.locator('.sp-prog [data-b="1"]').click();
+  // 按名字找：上傳結果頁的按鈕數量會變，用順序會按到「好」
+  await chat.locator('.sp-prog [data-b]',{hasText:'命名'}).click();
   await chat.locator('.sp-prog.xp-out').waitFor({state:'detached'});
   assert.match(await notice(),/6 \/ 7/);
   assert.equal((await named()).length,98);
