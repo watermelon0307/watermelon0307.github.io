@@ -309,7 +309,7 @@
     } else h += '<div class="gc empty">讀不到照片設定。</div>';
     // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
     h += sec('聲音');
-    h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">TA 說話的聲音（ElevenLabs、Fish Audio、硅基流動、阿里雲百煉）在「聲音與通話」設定</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
+    h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">ElevenLabs、Fish Audio在「聲音與通話」設定</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
     // 圖片文字辨識（OCR）：每張都讀（她 12/12：刪掉「什麼時候讀」）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
     var OCM = [['auto', '自動', ''], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '不出這台裝置']];

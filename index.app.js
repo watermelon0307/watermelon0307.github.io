@@ -49523,7 +49523,7 @@ class UxA {
   }
   available(providers) {
     const A = this.keys(providers);
-    return { elevenlabs: !!A.elevenlabsKey, fish: !!A.fishKey, openai: !!A.openaiKey, siliconflow: !!A.cloud?.siliconflow?.key, bailian: !!A.cloud?.bailian?.key };
+    return { elevenlabs: !!A.elevenlabsKey, fish: !!A.fishKey, openai: !!A.openaiKey, siliconflow: !!A.cloud?.siliconflow?.key };
   }
   async synthesize(A, t, { stream = false, signal } = {}) {
     if (t.provider === "browser" || !A.trim()) return null;
@@ -49532,9 +49532,6 @@ class UxA {
     const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}${t.volume != null ? "|v" + t.volume : ""}${t.instruct ? "|i" + t.instruct : ""}|${YW_TTS_REV}`).digest("hex");
     let s = Xs.join(this.dir, `${n}.mp3`), ywExt = "mp3", ywMime = "audio/mpeg";
     if (Dn.existsSync(s)) return { file: s, mime: ywMime };
-    // 阿里雲百煉回的是 WAV，不能存成 mp3（有的瀏覽器會照副檔名和格式解，放不出來）
-    const ywWav = Xs.join(this.dir, `${n}.wav`);
-    if (t.provider === "bailian" && Dn.existsSync(ywWav)) return { file: ywWav, mime: "audio/wav" };
     const i = this.keys(), ywCl = i.cloud?.[t.provider];
     // 官方代理仍用原路徑，以 Accept 協商，舊版代理也能回傳完整 MP3。
     const directStream = stream && i.elevenlabsKey !== "warmth-official";
@@ -49553,7 +49550,7 @@ class UxA {
     } else if (t.provider === "fish" && i.fishKey && t.voiceId) a = await fetch("https://api.fish.audio/v1/tts", { method: "POST", signal, headers: { authorization: `Bearer ${i.fishKey}`, "content-type": "application/json", model: "s1" }, body: JSON.stringify({ text: A, reference_id: t.voiceId, format: "mp3", latency: t.ywFast ? "balanced" : "normal", prosody: { speed: t.rate || 1, ...typeof t.volume === "number" ? { volume: Math.max(-10, Math.min(10, t.volume)) } : {} } }) });
     else if (t.provider === "openai" && i.openaiKey) a = await fetch(`${i.openaiBaseUrl.replace(/\/$/, "")}/audio/speech`, { method: "POST", signal, headers: { authorization: `Bearer ${i.openaiKey}`, "content-type": "application/json" }, body: JSON.stringify({ model: i.openaiTtsModel, voice: t.voiceId || "alloy", input: A, speed: t.rate || 1, ...t.instruct && /gpt-4o|mini-tts/i.test(i.openaiTtsModel || "") ? { instructions: String(t.instruct).slice(0, 400) } : {}, response_format: "mp3" }) });
     else if (ywCl?.key && t.voiceId && globalThis.YWVoiceAPI?.speak) {
-      // 硅基流動、阿里雲百煉（yw-voice-api.js）：失敗時自己丟出「語音服務錯誤 <狀態碼>」
+      // SiliconFlow（yw-voice-api.js）：失敗時自己丟出「語音服務錯誤 <狀態碼>」
       ({ res: a, ext: ywExt, mime: ywMime } = await globalThis.YWVoiceAPI.speak(t.provider, { key: ywCl.key, region: ywCl.region, text: A, voice: t, stream, signal }));
       s = Xs.join(this.dir, `${n}.${ywExt}`);
     } else return null;
@@ -57886,15 +57883,16 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json({enabled:ywCanSendVoice(A.db)});
   }), i.get("/api/settings/voice", (c) => {
     const E = A.db.getSetting("voice_keys", {});
-    // 硅基流動、阿里雲百煉：沒有另外填金鑰時，沿用「AI 服務」裡同一家的那一把（shared）
+    // siliconflow：沿用「AI 服務」裡的那一把（shared）；old＝以前在聲音服務另外填過、現在畫面上沒有入口的金鑰，只能移除
     const cl = globalThis.YWVoiceAPI?.cloudKeys?.(E, (x) => A.box.decrypt(x), A.llm.configs()) || {};
-    return c.json({ elevenlabsKey: kf(A.box.decrypt(E.elevenlabsKey)), fishKey: kf(A.box.decrypt(E.fishKey)), siliconflowKey: kf(A.box.decrypt(E.siliconflowKey)), bailianKey: kf(A.box.decrypt(E.bailianKey)), shared: { siliconflow: !!cl.siliconflow?.shared, bailian: !!cl.bailian?.shared }, env: { elevenlabs: !!A.cfg.tts.elevenlabsKey, fish: !!A.cfg.tts.fishKey } });
+    return c.json({ elevenlabsKey: kf(A.box.decrypt(E.elevenlabsKey)), fishKey: kf(A.box.decrypt(E.fishKey)), siliconflowKey: kf(A.box.decrypt(E.siliconflowKey)), old: !!(E.siliconflowKey || E.bailianKey), shared: { siliconflow: !!cl.siliconflow?.shared }, env: { elevenlabs: !!A.cfg.tts.elevenlabsKey, fish: !!A.cfg.tts.fishKey } });
   }), i.put("/api/settings/voice", async (c) => {
     const E=await c.req.json();
     return saveDevice(c,()=>{
       const d=A.db.getSetting("voice_keys", {}), f=(m,p)=>m===void 0 || m.includes("…") || m==="••••" ? p : m.trim() ? A.box.encrypt(m.trim()) : "";
-      const g=(k)=>E[k]==="intl" || E[k]==="cn" ? E[k] : d[k] || "cn";
-      A.db.setSetting("voice_keys",{elevenlabsKey:f(E.elevenlabsKey,d.elevenlabsKey),fishKey:f(E.fishKey,d.fishKey),siliconflowKey:f(E.siliconflowKey,d.siliconflowKey),siliconflowRegion:g("siliconflowRegion"),bailianKey:f(E.bailianKey,d.bailianKey),bailianRegion:g("bailianRegion")});
+      // 以前另外填過的那兩把：原樣留著，只收「移除」
+      const ywOld=E.old==="" ? {siliconflowKey:"",bailianKey:""} : {};
+      A.db.setSetting("voice_keys",{...d,...ywOld,elevenlabsKey:f(E.elevenlabsKey,d.elevenlabsKey),fishKey:f(E.fishKey,d.fishKey)});
       return c.json({ok:true,tts:t.available()});
     });
   }), i.get("/api/mcp", (c) => c.json($w(A))), i.post("/api/mcp", async (c) => {
