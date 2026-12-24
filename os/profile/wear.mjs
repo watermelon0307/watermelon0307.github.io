@@ -94,7 +94,11 @@ async function put(el, frame) {
 let io = null;
 const eye = () => (io ||= new IntersectionObserver((list) => { for (const x of list) if (x.isIntersecting) { io.unobserve(x.target); put(x.target, x.target.__f); } }, { rootMargin: '160px' }));
 const slot = (who, d, frame) => { const el = document.createElement('i'); el.className = 'wr'; el.setAttribute('aria-hidden', 'true'); el.dataset.p = who.id || ''; el.__who = { id: who.id }; el.__d = d; el.__f = frame; eye().observe(el); return el; };
-function repaint(ids) { for (const el of document.querySelectorAll('i.wr[data-p]')) if (el.__f === undefined && (!ids || ids.has(el.dataset.p))) put(el); }
+// 看得到的（和快捲到的）馬上畫，其他等捲到再畫：框是一張一張畫的，兩百多位好友一起排隊，眼前這幾格要等好幾秒
+function repaint(ids) {
+  const all = [...document.querySelectorAll('i.wr[data-p]')].filter((el) => el.__f === undefined && (!ids || ids.has(el.dataset.p))), near = all.map((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > -160 && r.top < innerHeight + 160 && r.right > -160 && r.left < innerWidth + 160; });
+  all.forEach((el, i) => (near[i] ? put(el) : eye().observe(el)));
+}
 avatar.look = lookOf;
 avatar.wear = (who, size, spare) => {
   if (size < 26 || (who.id === undefined)) return null; listen();
@@ -113,7 +117,7 @@ export function wearFaces(root = document.body, css = '.wf-av[data-pid]', idOf =
       if (had && had.dataset.p === id) { if (had.__bg !== bg) { had.__bg = bg; el.__face = null; if (had.__k) put(had); } continue; }
       todo.push([el, id, had, bg, el.offsetWidth]);
     }
-    for (const [el, id, had, bg, d] of todo) { if (had) { strip(had); had.remove(); el.__face = null; } if (id && d >= 26) { dress(el, { id }, d); el.lastChild.__bg = bg; if (lookOf(id)) put(el.lastChild); } }
+    for (const [el, id, had, bg, d] of todo) { if (had) { strip(had); had.remove(); el.__face = null; } if (id && d >= 26) { dress(el, { id }, d); el.lastChild.__bg = bg; lookOf(id); } }
   };
   let t = 0; new MutationObserver(() => { t ||= requestAnimationFrame(() => { t = 0; go(); }); }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] }); go();   // style：照片晚一點才到的（朋友圈把照片畫在底圖上）
 }
