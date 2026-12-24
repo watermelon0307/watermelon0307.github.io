@@ -76,8 +76,18 @@
         for (var i = th.length - 1; i >= 0; i--) if (th[i].from !== 'sys') { last = th[i]; break; }
         var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
         var room = !!(c.settings && c.settings.branchOf), full = ch.name && room ? ch.name + ' · ' + c.title : ch.name;
+        // 備註、簽名、標為未讀（快捷中心 yw-quick-core.js）：只換列表上的字，頭像與頭像框照原名找
+        var Q = window.YWQuick, seen = (s.unread && s.unread[k]) || 0;
+        if (Q && ch.id) {
+          var rn = Q.nameOf(ch.id, ch.name), qc = Q.char(ch.id);
+          if (rn !== ch.name) full = room ? rn + ' · ' + c.title : rn;
+          if (qc.emoji && !room) full += ' ' + qc.emoji;
+          if (full !== ch.name) faceOf[full] = ch.name;
+          sig = Q.sigLine(ch.id, sig, { conv: c.id });
+          if (!seen && (Q.local().un || {})[c.id]) seen = 1;
+        }
         if (ch.name && room) faceOf[full] = ch.name;
-        return { isGroup: c.type === 'group', room: room, key: k, id: c.id, name: full ? full : (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
+        return { isGroup: c.type === 'group', room: room, key: k, id: c.id, name: full ? full : (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, chId: ch.id || '', last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: seen, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
       }).sort(function (a, b) { return b.ts - a.ts; });
       return window.WXM ? window.WXM.arrange(list, !!all) : list;
     }
@@ -197,6 +207,7 @@
       list.forEach(function (c) {
         var ch = L.charOf && L.charOf[c.key], d = (ch && ch.data) || {}, core = d.tags && d.tags.core ? d.tags.core.join(' ') : '';
         var why = [c.sig, d.occupation, d.tagline, core, d.district].find(function (x) { return x && lc(x).indexOf(lq) >= 0; });
+        if (!why && window.YWQuick && c.chId && window.YWQuick.match(c.chId, ch.name, qq)) why = window.YWQuick.haystack(c.chId, ch.name).split('\n').find(function (x) { return lc(x).indexOf(lq) >= 0; }) || c.sig || ch.name;   // 別名、標籤、代號、原名也找得到
         if (lc(c.name).indexOf(lq) >= 0 || why) res.people.push({ c: c, why: lc(c.name).indexOf(lq) >= 0 ? '' : why });
         c.threads.forEach(function (m) {
           if (m.from === 'sys') return;
@@ -481,7 +492,7 @@
       LETTERS.forEach(function (L) {
         if (!groups[L]) return;
         h += '<div class="wx-cgrp" data-letter="' + L + '"><h3>' + L + '</h3><div class="list wx-glass">' + groups[L].map(function (c) {
-          return '<button type="button" class="wx-row" data-wx="open" data-k="' + esc(c.key) + '">' + avatar(c.name, c.avatar) + '<span class="tx"><b><span>' + esc(c.name) + '</span></b><small>' + esc(c.sig || '在新霓市') + '</small></span></button>';
+          return '<button type="button" class="wx-row" data-wx="open" data-k="' + esc(c.key) + '">' + avatar(c.name, c.avatar) + '<span class="tx"><b><span>' + esc(c.name) + '</span></b><small data-sig>' + esc(c.sig || '在新霓市') + '</small></span></button>';
         }).join('') + '</div></div>';
       });
       if (!list.length) h += '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有角色。</div></div>';
@@ -519,7 +530,7 @@
           : '<button type="button" class="wx-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : '＋ 狀態') + '</button>') +
         '<div class="wx-seg"><button type="button" data-wx="go" data-p="Pay">錢包</button><button type="button" data-wx="go" data-p="Wallet" data-center="1">充值中心</button><button type="button" data-wx="go" data-p="Photos">相簿</button><button type="button" data-wx="go" data-p="Moments">朋友圈</button></div>' +
         '<div class="wx-more"><h3>更多</h3><div class="list">' +
-          li('新增角色', 'go', 'Create.html') + li('表情', 'stickers', '') + li('聊天室外觀', 'look', '') + li('個人資料', 'go', 'Me') + li('介面工作室', 'go', 'Studio') + li('頭像框工坊', 'go', 'Frames.html') + li('設定', 'go', 'Settings') +
+          li('快捷中心', 'yq-hub', '') + li('新增角色', 'go', 'Create.html') + li('表情', 'stickers', '') + li('聊天室外觀', 'look', '') + li('個人資料', 'go', 'Me') + li('介面工作室', 'go', 'Studio') + li('頭像框工坊', 'go', 'Frames.html') + li('設定', 'go', 'Settings') +
         '</div></div></div>';
       return h;
     }
@@ -529,7 +540,7 @@
     function sheetHtml() {
       var g = function (act, p, d, label) { return '<button type="button" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '>' + svg(d) + label + '</button>'; };
       return '<div class="card" role="dialog" aria-modal="true" aria-label="快捷面板"><div class="hd">' + avatar(me.name, me.av, 'md') + '<span><b>' + esc(me.name) + '</b>' + ((me.status || shortId()) ? '<small>' + esc(me.status || shortId()) + '</small>' : '') + '</span></div><div class="wx-grid">' +
-        g('go', 'Create.html', I.addc, '新增角色') + g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
+        g('yq-hub', '', I.bolt, '快捷中心') + g('go', 'Create.html', I.addc, '新增角色') + g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
         g('go', 'Pay', I.wallet, '錢包') + g('go', 'Wallet', I.wallet, '充值中心') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Settings', I.gear, '設定') + '</div></div>';
     }
 
@@ -854,6 +865,7 @@
       else if (a === 'look') inst.setState({ sheet: '', lkOn: true, lkScope: 'all' });
       else if (a === 'stickers') inst.setState({ sheet: '', stkMgr: true });
       else if (a === 'quick') openSheet(!sheet.classList.contains('on'));
+      else if (a === 'yq-hub') { try { window.top.YWQuickHub.open('hub'); } catch (e2) { W.toast('快捷中心還在載入'); } }
       else if (a === 'm-open') { var M = host && host.music; if (M) { if (M.configured) M.open(); else M.setup(); } else W.toast('從 WARMTH OS 打開才能使用播放器'); }
       else if (a === 'm-toggle' || a === 'm-next' || a === 'm-prev') { var M2 = host && host.music; if (M2) M2.control(a.slice(2)); }
       else if (a === 'readall') readAll();

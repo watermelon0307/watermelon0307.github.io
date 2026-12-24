@@ -564,7 +564,7 @@
       x.LETTERS.forEach(function (L) {
         if (!groups[L]) return;
         h += '<div class="cs-cgrp" data-letter="' + L + '"><h3 class="cs-sect">' + L + '</h3><div class="cs-group">' + groups[L].map(function (c) {
-          return '<button type="button" class="cs-row cs-crow" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') + '<span class="cs-tx"><b class="cs-name">' + esc(c.name) + '</b>' + (c.sig ? '<span class="cs-prev">' + esc(c.sig) + '</span>' : '') + '</span></button>';
+          return '<button type="button" class="cs-row cs-crow" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') + '<span class="cs-tx"><b class="cs-name">' + esc(c.name) + '</b>' + (c.sig ? '<span class="cs-prev" data-sig>' + esc(c.sig) + '</span>' : '') + '</span></button>';
         }).join('') + '</div></div>';
       });
       h += list.length ? '<p class="cs-count">' + esc(t('nChar', list.length)) + '</p>' : empty('', t('noChar'));

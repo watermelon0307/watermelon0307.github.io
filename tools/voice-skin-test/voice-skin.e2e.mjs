@@ -336,8 +336,9 @@ async function run() {
   B = await bars();
   ok(st.voiceSkin == null && B.every((b) => /vk-s-heart/.test(b.cls)), '套到所有聊天：這位自己的設定也拿掉，馬上看得到變化', [st.voiceSkin, B.map((b) => b.cls)]);
 
-  // ---- 快速美化（右上角魔杖）的入口 ----
-  await mf.click('button.cr-look'); await sleep(700);
+  // ---- 快速美化（右上角魔杖）的入口：點一下是主題長條，長按才是快速美化（docs/quick.md） ----
+  await mf.click('button.cr-look', { delay: 700 }); await sleep(700);
+  ok(await mf.locator('.yq-strip').count() === 0, '長按魔杖不會同時跳出主題長條');
   const lkRow = await mf.evaluate(() => { const b = document.querySelector('button.lk-vsk'); if (!b) return null; const r = b.getBoundingClientRect(); return { t: b.innerText, h: r.height, w: r.width }; });
   ok(!!lkRow && /心動頻率/.test(lkRow.t) && lkRow.h > 40, '快速美化的「氣泡」分頁有「語音條」一列，寫著現在用的樣式', lkRow);
   await mf.evaluate(() => document.querySelector('button.lk-vsk').scrollIntoView({ block: 'center' })); await sleep(200);

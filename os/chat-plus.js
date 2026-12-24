@@ -836,7 +836,7 @@
     const currentOwner = () => W.isCurrentProfile() && owner === W.draftOwner();
     root.appendChild(coinChip);
     // 只在進入聊天、頂欄或置頂提示改變尺寸時定位，不在捲動或逐字輸出時計算。
-    const bars = '.cr-top,.xm-pinbar,.xm-banner';
+    const bars = '.cr-top,.xm-pinbar,.xm-banner,.ywa';   // .ywa：「你不在的時候」卡片（os/chat-real.js），右上角有收起和關掉
     function placeCoin() {
       const parent = coinChip.offsetParent;
       if (!parent || coinChip.hidden) return;
@@ -855,6 +855,9 @@
     const addedBars = new MutationObserver(records=>{
       for (const rec of records) for (const node of rec.addedNodes)
         if (node.matches?.(bars)) barSizes.observe(node);
+    });
+    window.addEventListener('yw-away-card',e=>{
+      if (!coinChip.hidden && e.detail) barSizes.observe(e.detail);   // 收起、展開、關掉都會改變尺寸，跟著重新定位
     });
     function paintBalance() {
       const hide = !visible || !inRoom || coinVal == null;

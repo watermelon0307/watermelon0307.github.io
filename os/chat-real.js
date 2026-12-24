@@ -11,6 +11,7 @@
  *     每天取最後一筆、五個基礎情緒裡最高的一項（os/mood-store.js 的 sim.days）；沒有快照的日子不上色，不顯示心情時整個不上色。
  *   → 「你」的空心點和「我的今日心情」讀心情日曆的存檔（os/mood-store.js，warmth.mood.v1）。
  * 狀態每 5 分鐘最多問一次；後端在頁內，不花模型額度。快照每位角色每個月最多 1 分鐘讀一次，只在心情面板打開時讀。
+ * - 「你不在的時候」可以收起來（2026-12-24）：收起後只剩標題和筆數一條，再按展開。記在 localStorage「warmth.away.fold」，之後新的一段也先收著。
  * - 「你不在的時候」（L3，2026-12-17）：你離開 3 小時以上再打開私聊，訊息列表上方一張可以關掉的卡片，標「模擬生活紀錄」，
  *   列出這段時間 TA 的生活模擬已經寫下的紀錄（GET /api/characters/:id/away?records=1：只讀，不叫模型、不補算生活、不寫資料庫、不排主動訊息）；
  *   點其中一筆打開生命檔案的「經歷」。「誰可以主動找你」不讓 TA 主動（含一鍵暫停）、拉黑／暫停互動／限制主動、關了「分享生活」都不顯示（後端判斷）。
@@ -86,6 +87,8 @@
 
     // ---- 你不在的時候（L3）：只讀已經存在的模擬生活紀錄，不叫模型 ----
     var AWAY_KEY = 'warmth.away.seen', AWAY_CAP = 300, AWAY_TTL = 10 * 60 * 1000, AWAY_ROWS = 3;
+    var FOLD_KEY = 'warmth.away.fold', awayFold = false;
+    try { awayFold = localStorage.getItem(FOLD_KEY) === '1'; } catch (e) { /* 讀不到就照平常展開 */ }
     var awayRes = {}, awayCard = null, awaySched = false, awayMem = {};   // awayMem：這次打開聊天頁已經出現過的（存不進 localStorage 時也不會在同一次重複出現）
     function seenRead() {
       try { var o = JSON.parse(localStorage.getItem(AWAY_KEY) || 'null'); if (o && o.v === 1 && o.m && typeof o.m === 'object' && !Array.isArray(o.m)) return o; } catch (e) { /* 讀不到就當沒看過 */ }
@@ -121,9 +124,13 @@
       if (document.getElementById('ywa-css')) return;
       var st = document.createElement('style'); st.id = 'ywa-css';
       st.textContent = '.ywa{position:relative;z-index:2;flex:none;margin:8px 10px 0;padding:6px 6px 8px 14px;border-radius:20px;background:var(--cr-their,rgba(26,34,70,.86));color:var(--cr-their-ink,#EAF1FF);box-shadow:inset 0 0 0 1px var(--cr-line,rgba(190,215,255,.16)),0 14px 30px -22px rgba(0,0,0,.6);font-size:13.5px;line-height:19px;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}' +
-        '.ywa-hd{display:flex;align-items:center;gap:8px;min-height:44px}.ywa-hd b{font-size:15px;line-height:20px;font-weight:800;white-space:nowrap}' +
-        '.ywa-chip{flex:none;padding:2px 8px;border-radius:10px;font-size:11.5px;line-height:16px;font-weight:700;background:var(--c-acc-soft,rgba(143,184,255,.18));color:var(--c-acc-ink,#B9D2FF)}' +
-        '.ywa-x{margin-left:auto;flex:none;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.75}.ywa-x:active{background:var(--c-fill-2,rgba(255,255,255,.1))}' +
+        '.ywa-hd{position:relative;z-index:1;display:flex;align-items:center;gap:8px;min-height:44px}.ywa-hd b{font-size:15px;line-height:20px;font-weight:800;white-space:nowrap}' +
+        '.ywa-chip{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 8px;border-radius:10px;font-size:11.5px;line-height:16px;font-weight:700;background:var(--c-acc-soft,rgba(143,184,255,.18));color:var(--c-acc-ink,#B9D2FF)}' +
+        '.ywa-n{display:none;font-size:12px;line-height:17px;white-space:nowrap;color:var(--cr-ink-3,rgba(220,230,255,.62))}' +
+        '.ywa-f{margin-left:auto;flex:none;min-width:44px;height:44px;padding:0 8px;border:0;border-radius:22px;background:transparent;color:var(--c-acc-ink,#B9D2FF);display:flex;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.ywa-f:active{background:var(--c-fill-2,rgba(255,255,255,.1))}.ywa-f svg{transform:rotate(180deg)}' +
+        '.ywa.fold{padding:0 6px 0 14px}.ywa.fold .ywa-bd,.ywa.fold .ywa-chip{display:none}.ywa.fold .ywa-n{display:block}.ywa.fold .ywa-f svg{transform:none}' +
+        '@media(prefers-reduced-motion:no-preference){.ywa-f svg{transition:transform .16s ease}}' +
+        '.ywa-x{flex:none;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.75}.ywa-x:active{background:var(--c-fill-2,rgba(255,255,255,.1))}' +
         '.ywa-sub{margin:-6px 44px 4px 0;font-size:12px;line-height:17px;color:var(--cr-ink-3,rgba(220,230,255,.62))}' +
         '.ywa-li{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0;padding:6px 8px 6px 0;border:0;border-top:1px solid var(--cr-line,rgba(190,215,255,.12));background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}.ywa-li:active{opacity:.7}' +
         '.ywa-ic{flex:none;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:var(--c-fill-2,rgba(255,255,255,.1))}' +
@@ -157,9 +164,10 @@
       var r = card.r, nm = card.name || 'TA', rows = r.items.slice(0, AWAY_ROWS), more = Math.max(0, r.total - rows.length);
       var el = document.createElement('section');
       el.className = 'ywa'; el.id = 'yw-away'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '你不在的時候：' + nm + ' 的模擬生活紀錄');
-      el.innerHTML = '<div class="ywa-hd"><b>你不在的時候</b><span class="ywa-chip">模擬生活紀錄</span>' +
+      el.innerHTML = '<div class="ywa-hd"><b>你不在的時候</b><span class="ywa-chip">模擬生活紀錄</span><span class="ywa-n">模擬紀錄 ' + r.total + ' 筆</span>' +
+        '<button type="button" class="ywa-f" data-ywa="fold" aria-controls="ywa-bd"><span></span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button>' +
         '<button type="button" class="ywa-x" data-ywa="close" aria-label="關掉「你不在的時候」"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-        '<div class="ywa-sub">你離開了 ' + awayLong(r.awayMin) + '，' + escA(nm) + '的生活模擬這段時間記下 ' + r.total + ' 筆（不是 TA 傳給你的訊息）</div>' +
+        '<div class="ywa-bd" id="ywa-bd"><div class="ywa-sub">你離開了 ' + awayLong(r.awayMin) + '，' + escA(nm) + '的生活模擬這段時間記下 ' + r.total + ' 筆（不是 TA 傳給你的訊息）</div>' +
         rows.map(function (it) {
           var line = it.hidden ? '' : String(it.detail || '').replace(/\s+/g, ' ').trim();
           return '<button type="button" class="ywa-li" data-ywa="open" aria-label="' + escA(it.title + '，' + awayWhen(it.at) + '，' + awaySrc(it) + '，打開生命檔案的經歷') + '">' +
@@ -169,11 +177,24 @@
         }).join('') +
         '<button type="button" class="ywa-go" data-ywa="open">' + (more ? '還有 ' + more + ' 筆，在生命檔案看全部經歷 ›' : '在生命檔案看經歷 ›') + '</button>' +
         (card.mark === 'full' ? '<p class="ywa-note">這台裝置已經記了 ' + AWAY_CAP + ' 位角色「看過了」，沒辦法再記，下次打開可能會再出現一次。</p>'
-          : card.mark === 'fail' ? '<p class="ywa-note">這台裝置現在存不了「看過了」（可能是私密瀏覽或空間不足），下次打開可能會再出現一次。</p>' : '');
+          : card.mark === 'fail' ? '<p class="ywa-note">這台裝置現在存不了「看過了」（可能是私密瀏覽或空間不足），下次打開可能會再出現一次。</p>' : '') + '</div>';
+      function paintFold() {
+        var f = el.querySelector('.ywa-f');
+        el.classList.toggle('fold', awayFold);
+        f.setAttribute('aria-expanded', String(!awayFold));
+        f.setAttribute('aria-label', (awayFold ? '展開' : '收起') + '「你不在的時候」');
+        f.firstChild.textContent = awayFold ? '展開' : '收起';
+      }
+      paintFold();
       el.addEventListener('click', function (e) {
         var b = e.target && e.target.closest ? e.target.closest('[data-ywa]') : null;
         if (!b) return;
         if (b.getAttribute('data-ywa') === 'close') { card.closed = true; awayRemove(); awayCard = null; return; }
+        if (b.getAttribute('data-ywa') === 'fold') {
+          awayFold = !awayFold; paintFold();
+          try { if (awayFold) localStorage.setItem(FOLD_KEY, '1'); else localStorage.removeItem(FOLD_KEY); } catch (e) { /* 存不了：這次照樣收起，下次打開會展開 */ }
+          return;
+        }
         awayOpen(card.cid);
       });
       return el;
@@ -195,7 +216,10 @@
       var room = document.querySelector('.cr-room'), list = document.getElementById('msglist');
       if (!room || !list || list.parentNode !== room) return;
       if (!awayCard.el) { awayStyle(); awayCard.el = awayBuild(awayCard); }
-      if (awayCard.el.parentNode !== room || awayCard.el.nextSibling !== list) room.insertBefore(awayCard.el, list);
+      if (awayCard.el.parentNode !== room || awayCard.el.nextSibling !== list) {
+        room.insertBefore(awayCard.el, list);
+        window.dispatchEvent(new CustomEvent('yw-away-card', { detail: awayCard.el }));   // 虹幣小籤（os/chat-plus.js）讓到卡片下面，不蓋住收起和關掉
+      }
       awayGap();
     }
     function awayLater() { if (awaySched) return; awaySched = true; setTimeout(awaySync, 0); }
