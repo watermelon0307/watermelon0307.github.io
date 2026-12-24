@@ -13,7 +13,7 @@ export default {
   build(card, p) {
     const face = p.portrait(), pic = p.bg || face, rm = roman(card, p), len = widthOf(rm), at = p.v('at');
     // 沒有照片時羅馬字最寬 148，右邊的字從它旁邊開始排，不會疊在一起
-    const big = Math.round(Math.min(pic ? 104 : 164, (pic ? 452 : 440) / (len * 1.02))), left = pic ? 96 : Math.max(96, Math.round(big * .84) + 40), line = p.v('line'), two = widthOf(line) > (338 - left) / 14.5, size = fit(p.name, pic ? 218 : 336 - left, 66, 24);
+    const big = Math.round(Math.min(pic ? 94 : 164, (pic ? 452 : 440) / (len * 1.02))), left = pic ? 96 : Math.max(96, Math.round(big * .84) + 40), line = p.v('line'), two = widthOf(line) > (338 - left) / 14.5, size = fit(p.name, pic ? 218 : 336 - left, 66, 24);
     const id = at && p.raw('at', 'p.at', /^[@＠]/.test(at) ? at : '@' + at);
     const foot = typeof card.look?.opt?.foot === 'string' ? card.look.opt.foot : 'ANGEL.NET', facts = p.block('facts');
     return {
