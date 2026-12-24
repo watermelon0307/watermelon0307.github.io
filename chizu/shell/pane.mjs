@@ -19,10 +19,10 @@ const known = (r) => { if (modules.has(r.id)) return r; for (const m of modules.
 const sizeOf = (w) => (w < 600 ? 'narrow' : w < 960 ? 'mid' : 'wide');
 
 export function Pane({ hash, id = 'main', onHash }) {
-  regSig.value; const r = known(parseHash(hash || HOME)), m = modules.get(r.id), box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), shown = useRef(r.id);
+  regSig.value; const r = known(parseHash(hash || HOME)), m = modules.get(r.id), box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), [shown, setShown] = useState(r.id);   // 兩頁可能共用同一個元件，只換 View 不會重畫
   useLayoutEffect(() => { const el = box.current; if (!el) return; setW(el.clientWidth); const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const [tries, again] = useState(0);
-  useEffect(() => { let live = true; setErr(null); const hit = views.get(r.id); if (hit) { shown.current = r.id; setView(() => hit); return; } if (!m) return; const t = setTimeout(() => live && setView(null), 160); loadView(r.id).then((v) => { clearTimeout(t); if (live) { shown.current = r.id; setView(() => v); } }, (e) => { clearTimeout(t); console.error(e); if (live) setErr(e); }); return () => { live = false; clearTimeout(t); }; }, [r.id, !!m, tries]);
+  useEffect(() => { let live = true; setErr(null); const hit = views.get(r.id); if (hit) { setShown(r.id); setView(() => hit); return; } if (!m) return; const t = setTimeout(() => live && setView(null), 160); loadView(r.id).then((v) => { clearTimeout(t); if (live) { setShown(r.id); setView(() => v); } }, (e) => { clearTimeout(t); console.error(e); if (live) setErr(e); }); return () => { live = false; clearTimeout(t); }; }, [r.id, !!m, tries]);
   // 分割畫面自己記得走過哪裡，返回時不影響左邊
   const pane = useMemo(() => {
     if (id === 'main') return { id, go, back: goBack, width: w, size: sizeOf(w) };
@@ -31,7 +31,7 @@ export function Pane({ hash, id = 'main', onHash }) {
   // 返回時回到剛剛看的位置
   const key = id + r.hash;
   useLayoutEffect(() => { const y = direction.peek() === 'back' ? scrolls.get(key) : 0; if (!y || !View) return; let n = 0; const set = () => { const el = box.current?.querySelector('.cz-pb'); if (el) { el.scrollTop = y; if (Math.abs(el.scrollTop - y) > 2 && n++ < 12) requestAnimationFrame(set); } }; set(); }, [key, !!View]);
-  const ready = View && shown.current === r.id, off = m && !isOn(r.id);
+  const ready = View && shown === r.id, off = m && !isOn(r.id);
   let body;
   if (off) body = html`<div class="cz-page"><${Empty} icon=${m.icon} title=${`「${m.name}」目前收起來了`} text="資料都還在，打開就能接著用。" action=${html`<${Btn} kind="primary" onClick=${() => setOn(m.id, true)}>打開「${m.name}」</${Btn}>`} /></div>`;
   else if (err) body = html`<div class="cz-page"><${Empty} icon="cloud-slash" title="這一頁沒有載入成功" text=${navigator.onLine ? '可能是網路中斷了一下，再試一次看看。' : '現在離線，而這一頁還沒有下載過。連上網路後打開一次，之後離線也能用。'} action=${html`<${Btn} icon="arrow-clockwise" onClick=${() => again((n) => n + 1)}>再試一次</${Btn}>`} /></div>`;
