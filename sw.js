@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-24-v1712-voice-short";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-24-v1714-no-ocr";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -794,7 +794,7 @@ const SHELL_LIST = [
   "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-chapters.css", "os/chat-chapters.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
-  "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-pay-ask.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
+  "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-clip.js", "yw-pay-ask.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
   "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
@@ -828,8 +828,8 @@ const SHELL_LIST = [
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
   "os/Main.dc.html", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", ...["base","letter","velvet","trial","film","campus","y2k","metro"].map(id => "os/character-themes/" + id + ".css"), "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["glass","letter","lace","pixel","rain","mono","scene","curtain","snow","street","grove","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx","plane","dusk","night","mint","sprout","doodle","tears","dialup","skywin","dream","scrap","crystal","bluefly","jadedesk","liquid","green","sky","ink","butter","lime"].map(id => "os/chat-styles/" + id + ".css"), "os/chat-prose.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
-  "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
-  "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-memfile.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
+  "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js",
+  "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-memfile.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS, ...SOCIAL_FILES,
@@ -970,7 +970,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-24-v1712-voice-short";
+const STARTUP_VERSION = "2026-12-24-v1714-no-ocr";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1012,7 +1012,7 @@ const STARTUP_COPIES = [
   ["os/chat-vfx.js",12743,"49084048263ddd6b9934935eb7bc7c4d5f3d9473258d097022037aa30a31da77"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
   ["os/chat-visit.js",10588,"45ee16580d182ab94cfdbfb08df94cf1fbf04a0fb54b9ffc04aa659ff9818bd9"],
-  ["os/douyin-together.js",67150,"4e935cd832e5933ef0b725577cf7a8f693385d15d272c1d68f1c7510c2823bb6"],
+  ["os/douyin-together.js",66007,"9edf63bed31da294fb65b5ec99d814541e86d5349f29ef8cda2d6c80ceb138b2"],
   ["os/emoji-art.js",22499,"fb649d44e447f38262eb1a83f5bbe320363d8831bd597fb612156db5d76ffae3"],
   ["os/emoji.js",32106,"daa44511c7e5def44a62c55523c1aabbf6b49f821d0c2f30ea90bba9847b8257"],
   ["os/friends.js",31919,"132533945ad7e980d9392113a0247eeaff3904de2968cc4f6323a980478f5e0e"],
@@ -1023,12 +1023,12 @@ const STARTUP_COPIES = [
   ["os/meituan-agent.js",27817,"f74c6b50b763a25c59e23adaa7a8a270ad88d46313edf508d48db05bc0450eda"],
   ["os/pet.js",46823,"8f1c7906d86080394848b23fa505f0bfd6abd9c00b71ef41f9f386897aed5c4e"],
   ["os/pinch-view.js",11840,"addbd8dda3e2bef5fc0921c0d3b91975fcf2a5db9bc506d048e7491f205ed491"],
-  ["os/screen-chat.js",3040,"9a559bd62e95dba4025cf36ba284b621261be5db9218ee1322d5f7edadce303f"],
+  ["os/screen-chat.js",2996,"041455ac68fb97b9d7f065b553760f057898461734dd13f7617a437a61631d39"],
   ["os/shop-agent.js",38485,"98c5182841357a12532e5e4efe4913a32eb0566e0c221c83ec2296eff936114f"],
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
-  ["os/stk-plus.js",86809,"8a9305b5b3134b268f12ccc4609ea365edfb228d546afae0b8df0a038408de18"],
+  ["os/stk-plus.js",80494,"902387fecc4a2ac7cc7e906f3671e2ce4903749662cc63a6b65ec6fae650f00b"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
-  ["os/vn.js",233562,"e7a87d020fc30f5310ecf414c0f87b431381afd427fb22b1ecaec24e7634458f"],
+  ["os/vn.js",233590,"753808926a881bf1cef0b291faa94aac0ab7e645b9a13ebc31738f96704bb3d2"],
   ["os/write-style.css",6704,"de31b313f4910afcfb2801291c6edc3f6a70204b997449248ebfa0c9a6ebf918"],
   ["os/write-style.js",33503,"63520a640e53e8ee143da5c7609ff96c0edcbf6d2d12234f5d1a6082e654307f"],
   ["os/wx-liquid.css",16080,"25618e79e6a05dfaa904e1b5afcc7ef85876f53726ccfdc88a31ee680917ab7e"],
@@ -1094,13 +1094,13 @@ const REOPEN = [
   // 已儲存的鬧鐘由主程式檢查，即使這台裝置從沒開過時鐘也要能執行。
   "yw-ring.js", "yw-phone-tools.js", "os/remote-link.js", "os/phone-agent.js", "os/phone-agent-page.js", "os/dream-store.js",
   "os/mcp-agent.js", ...FLOW_COMMON,
-  "os/mcp-vault.js", "os/mcp.js", "os/ocr.js", "os/link-api.js", "os/link-guests.js",
+  "os/mcp-vault.js", "os/mcp.js", "os/link-api.js", "os/link-guests.js",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
   "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs",
   "os/chat-plus.js", "os/chat-plus.css", "os/chat-pics.js", "os/chat-pics.css", "os/voice-stream.js", "os/statusbar.js", "os/ime/ime.js",
-  "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-pay-ask.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
+  "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-clip.js", "yw-pay-ask.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
   "yowen-id.js", "yowen-auth-config.js", "yowen-supabase.js", "vendor/supabase-js.2.119.2.js",
   "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/bridge.js", "os/bridge.css",
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
@@ -1108,7 +1108,7 @@ const REOPEN = [
   "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
   "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-prose.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
-  "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
+  "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);
 // A failed upgrade may already have downloaded the large public bundle.

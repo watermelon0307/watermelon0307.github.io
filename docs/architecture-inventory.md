@@ -4,18 +4,18 @@
 
 ## 範圍
 
-掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 2026 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 169 份 HTML、148 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 2027 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 169 份 HTML、148 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 696 | 241 |
-| API 路徑或前綴 | 402 | 275 |
+| warmth.* 鍵名或前綴 | 695 | 241 |
+| API 路徑或前綴 | 404 | 277 |
 | 建表語句中的表名 | 399 | 8 |
 | 常見介面函式名稱 | 11 | 11 |
 
 ## 路由、資料結構與狀態
 
-找到 60 種前端路徑、518 種 HTTP 方法與路徑組合、400 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
+找到 60 種前端路徑、519 種 HTTP 方法與路徑組合、400 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
 
 | 重複候選 | 名稱 | 宣告或寫入位置 |
 |---|---|---|
@@ -27,34 +27,34 @@
 | 建表 | `PostgreSQL passes` | [supabase/migrations/20270201_warmth_studio_takes.sql#L7](../supabase/migrations/20270201_warmth_studio_takes.sql#L7)、[supabase/migrations/20270202_warmth_coast.sql#L122](../supabase/migrations/20270202_warmth_coast.sql#L122) |
 | 建表 | `PostgreSQL seats` | [supabase/migrations/20270126_warmth_isles.sql#L67](../supabase/migrations/20270126_warmth_isles.sql#L67)、[supabase/migrations/20270127_warmth_casebook.sql#L38](../supabase/migrations/20270127_warmth_casebook.sql#L38) |
 | 儲存寫入 | `sessionStorage setItem warmth.charset.open` | [os/Mood.dc.html#L356](../os/Mood.dc.html#L356)、[os/char-plus.js#L75](../os/char-plus.js#L75)、[os/chat-menu.js#L213](../os/chat-menu.js#L213)、[os/hub-ui.js#L784](../os/hub-ui.js#L784)、[os/lifefile.js#L747](../os/lifefile.js#L747)、[os/proactive.js#L506](../os/proactive.js#L506)、[os/recovery.js#L96](../os/recovery.js#L96)、[os/ta-phone.js#L1626](../os/ta-phone.js#L1626) |
-| 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapters.js#L1988](../os/adapters.js#L1988)、[os/island.js#L732](../os/island.js#L732)、[os/notify-center.js#L306](../os/notify-center.js#L306)、[yw-device-android.js#L110](../yw-device-android.js#L110)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L484](../yw-device-web.js#L484)、[yw-tutorial.js#L211](../yw-tutorial.js#L211) |
-| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L2004](../os/Home.dc.html#L2004)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/album.js#L1711](../os/album.js#L1711)、[os/gallery-archive.js#L465](../os/gallery-archive.js#L465)、[warmth-os.js#L1027](../warmth-os.js#L1027) |
-| 儲存寫入 | `sessionStorage setItem an:open` | [index.app.js#L64781](../index.app.js#L64781)、[os/Me.dc.html#L243](../os/Me.dc.html#L243)、[os/lifefile.js#L1150](../os/lifefile.js#L1150)、[os/ta-phone.js#L1216](../os/ta-phone.js#L1216)、[os/todo-core.js#L414](../os/todo-core.js#L414)、[os/universe.js#L84](../os/universe.js#L84) |
-| 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1052](../intro/index.html#L1052)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L282](../warmth-os.js#L282)、[warmth-os.js#L825](../warmth-os.js#L825)、[warmth-os.js#L972](../warmth-os.js#L972)、[warmth-os.js#L3434](../warmth-os.js#L3434) |
+| 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapters.js#L1991](../os/adapters.js#L1991)、[os/island.js#L732](../os/island.js#L732)、[os/notify-center.js#L306](../os/notify-center.js#L306)、[yw-device-android.js#L110](../yw-device-android.js#L110)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L484](../yw-device-web.js#L484)、[yw-tutorial.js#L211](../yw-tutorial.js#L211) |
+| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L2004](../os/Home.dc.html#L2004)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/album.js#L1711](../os/album.js#L1711)、[os/gallery-archive.js#L465](../os/gallery-archive.js#L465)、[warmth-os.js#L1030](../warmth-os.js#L1030) |
+| 儲存寫入 | `sessionStorage setItem an:open` | [index.app.js#L64802](../index.app.js#L64802)、[os/Me.dc.html#L243](../os/Me.dc.html#L243)、[os/lifefile.js#L1150](../os/lifefile.js#L1150)、[os/ta-phone.js#L1216](../os/ta-phone.js#L1216)、[os/todo-core.js#L414](../os/todo-core.js#L414)、[os/universe.js#L84](../os/universe.js#L84) |
+| 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1052](../intro/index.html#L1052)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L285](../warmth-os.js#L285)、[warmth-os.js#L828](../warmth-os.js#L828)、[warmth-os.js#L975](../warmth-os.js#L975)、[warmth-os.js#L3437](../warmth-os.js#L3437) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.char` | [os/char-plus.js#L118](../os/char-plus.js#L118)、[os/chat-real.js#L138](../os/chat-real.js#L138)、[os/create.js#L2068](../os/create.js#L2068)、[os/hub-views.js#L703](../os/hub-views.js#L703)、[os/memory-eyes.js#L385](../os/memory-eyes.js#L385)、[os/universe.js#L233](../os/universe.js#L233) |
 | 儲存寫入 | `sessionStorage setItem warmth.memory.char` | [os/char-plus.js#L91](../os/char-plus.js#L91)、[os/chat-menu.js#L1360](../os/chat-menu.js#L1360)、[os/create-edit.js#L1081](../os/create-edit.js#L1081)、[os/lifefile.js#L1427](../os/lifefile.js#L1427)、[os/memory.js#L436](../os/memory.js#L436) |
 | 儲存寫入 | `localStorage setItem warmth.kb` | [os/Diary.dc.html#L789](../os/Diary.dc.html#L789)、[os/Keyboard.dc.html#L779](../os/Keyboard.dc.html#L779)、[os/Messages.dc.html#L629](../os/Messages.dc.html#L629)、[os/Moments.dc.html#L1266](../os/Moments.dc.html#L1266) |
-| 儲存寫入 | `localStorage setItem warmth.notes` | [index.app.js#L53488](../index.app.js#L53488)、[index.app.js#L53519](../index.app.js#L53519)、[os/phone-agent.js#L469](../os/phone-agent.js#L469)、[yw-composer.js#L154](../yw-composer.js#L154) |
+| 儲存寫入 | `localStorage setItem warmth.notes` | [index.app.js#L53507](../index.app.js#L53507)、[index.app.js#L53538](../index.app.js#L53538)、[os/phone-agent.js#L469](../os/phone-agent.js#L469)、[yw-composer.js#L154](../yw-composer.js#L154) |
 | 儲存寫入 | `sessionStorage setItem warmth.moments.compose` | [os/album.js#L1652](../os/album.js#L1652)、[os/camera.js#L467](../os/camera.js#L467)、[os/dp-app.js#L316](../os/dp-app.js#L316)、[os/hop.js#L950](../os/hop.js#L950) |
 | 儲存寫入 | `sessionStorage setItem warmth.notes.open` | [os/angel/an-works.js#L167](../os/angel/an-works.js#L167)、[os/phone-agent.js#L366](../os/phone-agent.js#L366)、[os/workspace.js#L351](../os/workspace.js#L351)、[yw-cloud-save.js#L1512](../yw-cloud-save.js#L1512) |
-| 儲存寫入 | `sessionStorage setItem warmth.store.center` | [os/adapters.js#L2850](../os/adapters.js#L2850)、[os/chat-err.js#L97](../os/chat-err.js#L97)、[os/chat-plus.js#L890](../os/chat-plus.js#L890)、[os/wx.js#L922](../os/wx.js#L922) |
-| 儲存寫入 | `localStorage setItem warmth.chat.look` | [os/IconStudio.html#L254](../os/IconStudio.html#L254)、[os/IconStudio.html#L320](../os/IconStudio.html#L320)、[os/Main.dc.html#L1943](../os/Main.dc.html#L1943) |
-| 儲存寫入 | `localStorage setItem warmth.chat.wallimg.` | [os/Main.dc.html#L2096](../os/Main.dc.html#L2096)、[os/Main.dc.html#L2111](../os/Main.dc.html#L2111)、[os/create.js#L1462](../os/create.js#L1462) |
+| 儲存寫入 | `sessionStorage setItem warmth.store.center` | [os/adapters.js#L2853](../os/adapters.js#L2853)、[os/chat-err.js#L97](../os/chat-err.js#L97)、[os/chat-plus.js#L890](../os/chat-plus.js#L890)、[os/wx.js#L922](../os/wx.js#L922) |
+| 儲存寫入 | `localStorage setItem warmth.chat.look` | [os/IconStudio.html#L254](../os/IconStudio.html#L254)、[os/IconStudio.html#L320](../os/IconStudio.html#L320)、[os/Main.dc.html#L1953](../os/Main.dc.html#L1953) |
+| 儲存寫入 | `localStorage setItem warmth.chat.wallimg.` | [os/Main.dc.html#L2106](../os/Main.dc.html#L2106)、[os/Main.dc.html#L2121](../os/Main.dc.html#L2121)、[os/create.js#L1462](../os/create.js#L1462) |
 | 儲存寫入 | `localStorage setItem warmth.fontfav` | [os/Music.dc.html#L1417](../os/Music.dc.html#L1417)、[os/Studio.dc.html#L696](../os/Studio.dc.html#L696)、[os/StudioPro.dc.html#L739](../os/StudioPro.dc.html#L739) |
 | 儲存寫入 | `localStorage setItem warmth.home.widgets` | [os/Home.dc.html#L1845](../os/Home.dc.html#L1845)、[os/IconStudio.html#L326](../os/IconStudio.html#L326)、[os/album-studio.js#L723](../os/album-studio.js#L723) |
-| 儲存寫入 | `sessionStorage setItem warmth.create.session` | [os/create.js#L2032](../os/create.js#L2032)、[os/create.js#L2193](../os/create.js#L2193)、[warmth-os.js#L310](../warmth-os.js#L310) |
+| 儲存寫入 | `sessionStorage setItem warmth.create.session` | [os/create.js#L2032](../os/create.js#L2032)、[os/create.js#L2193](../os/create.js#L2193)、[warmth-os.js#L313](../warmth-os.js#L313) |
 | 儲存寫入 | `sessionStorage setItem warmth.dream.char` | [os/char-plus.js#L107](../os/char-plus.js#L107)、[os/lifefile.js#L642](../os/lifefile.js#L642)、[os/theater.js#L695](../os/theater.js#L695) |
 | 儲存寫入 | `sessionStorage setItem warmth.gallery.char` | [os/gallery.js#L671](../os/gallery.js#L671)、[os/memory-eyes.js#L384](../os/memory-eyes.js#L384)、[os/memory.js#L499](../os/memory.js#L499) |
-| 儲存寫入 | `sessionStorage setItem warmth.group.open` | [os/adapters.js#L3746](../os/adapters.js#L3746)、[os/social/groups.mjs#L49](../os/social/groups.mjs#L49)、[os/wx.js#L891](../os/wx.js#L891) |
+| 儲存寫入 | `sessionStorage setItem warmth.group.open` | [os/adapters.js#L3749](../os/adapters.js#L3749)、[os/social/groups.mjs#L49](../os/social/groups.mjs#L49)、[os/wx.js#L891](../os/wx.js#L891) |
 | 儲存寫入 | `sessionStorage setItem warmth.persona.char` | [os/char-plus.js#L101](../os/char-plus.js#L101)、[os/dream.js#L1671](../os/dream.js#L1671)、[os/persona.js#L98](../os/persona.js#L98) |
-| 儲存寫入 | `sessionStorage setItem yw.call.video` | [index.app.js#L63003](../index.app.js#L63003)、[os/adapters.js#L523](../os/adapters.js#L523)、[os/adapters.js#L3598](../os/adapters.js#L3598) |
-| 儲存寫入 | `localStorage setItem warmth.ai.rev` | [os/ai.js#L170](../os/ai.js#L170)、[yw-official.js#L593](../yw-official.js#L593) |
+| 儲存寫入 | `sessionStorage setItem yw.call.video` | [index.app.js#L63024](../index.app.js#L63024)、[os/adapters.js#L526](../os/adapters.js#L526)、[os/adapters.js#L3601](../os/adapters.js#L3601) |
+| 儲存寫入 | `localStorage setItem warmth.ai.rev` | [os/ai.js#L169](../os/ai.js#L169)、[yw-official.js#L593](../yw-official.js#L593) |
 | 儲存寫入 | `localStorage setItem warmth.boardgame.` | [os/bg-play.js#L35](../os/bg-play.js#L35)、[os/bg-table.js#L256](../os/bg-table.js#L256) |
-| 儲存寫入 | `localStorage setItem warmth.coinlog` | [os/Main.dc.html#L1639](../os/Main.dc.html#L1639)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
-| 儲存寫入 | `localStorage setItem warmth.coins` | [os/Main.dc.html#L1639](../os/Main.dc.html#L1639)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
+| 儲存寫入 | `localStorage setItem warmth.coinlog` | [os/Main.dc.html#L1649](../os/Main.dc.html#L1649)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
+| 儲存寫入 | `localStorage setItem warmth.coins` | [os/Main.dc.html#L1649](../os/Main.dc.html#L1649)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
 | 儲存寫入 | `localStorage setItem warmth.gallery` | [os/gallery-atelier.js#L1896](../os/gallery-atelier.js#L1896)、[os/gallery.js#L84](../os/gallery.js#L84) |
 | 儲存寫入 | `localStorage setItem warmth.gallery.halls` | [os/gallery-archive.js#L77](../os/gallery-archive.js#L77)、[os/gallery.js#L55](../os/gallery.js#L55) |
-| 儲存寫入 | `localStorage setItem warmth.icons` | [os/icons.js#L572](../os/icons.js#L572)、[warmth-os.js#L1033](../warmth-os.js#L1033) |
+| 儲存寫入 | `localStorage setItem warmth.icons` | [os/icons.js#L572](../os/icons.js#L572)、[warmth-os.js#L1036](../warmth-os.js#L1036) |
 | 儲存寫入 | `localStorage setItem warmth.studio.open` | [os/Me.dc.html#L354](../os/Me.dc.html#L354)、[os/settings-hub.js#L87](../os/settings-hub.js#L87) |
 | 儲存寫入 | `sessionStorage setItem an:compose` | [os/files.mjs#L489](../os/files.mjs#L489)、[os/hop.js#L967](../os/hop.js#L967) |
 | 儲存寫入 | `sessionStorage setItem warmth.air.open` | [os/link.js#L3243](../os/link.js#L3243)、[os/mini/music.mjs#L87](../os/mini/music.mjs#L87) |
@@ -72,8 +72,8 @@
 
 共用動作註冊及程式呼叫涉及 19 份檔案。原生事件也可能僅用於阻止系統選單或處理繪圖手勢。
 
-- `contextmenu` [index.app.js#L11049](../index.app.js#L11049)、[index.app.js#L11137](../index.app.js#L11137)、[index.app.js#L4702](../index.app.js#L4702)、[index.app.js#L4916](../index.app.js#L4916)、[index.app.js#L85491](../index.app.js#L85491)、[index.app.js#L85494](../index.app.js#L85494)、[index.app.js#L9137](../index.app.js#L9137)、[index.app.js#L9259](../index.app.js#L9259)、[index.app.js#L9354](../index.app.js#L9354)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2817](../os/adapters.js#L2817)、[os/chat-channels.js#L110](../os/chat-channels.js#L110)、[os/chat-menu.js#L246](../os/chat-menu.js#L246)、[os/chat-plus.js#L1315](../os/chat-plus.js#L1315)、[os/chat-taisho.js#L367](../os/chat-taisho.js#L367)、[os/context-menu.js#L213](../os/context-menu.js#L213)、[os/context-menu.js#L225](../os/context-menu.js#L225)、[os/debate.js#L602](../os/debate.js#L602)、[os/dp-canvas.js#L1005](../os/dp-canvas.js#L1005)、[os/hop.js#L1253](../os/hop.js#L1253)、[os/island.js#L505](../os/island.js#L505)、[os/l2d.js#L1726](../os/l2d.js#L1726)、[os/link/chat-later.mjs#L20](../os/link/chat-later.mjs#L20)、[os/link/chat-menu.mjs#L80](../os/link/chat-menu.mjs#L80)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/mini/board-wall.mjs#L21](../os/mini/board-wall.mjs#L21)、[os/mini/draw-desk.mjs#L127](../os/mini/draw-desk.mjs#L127)、[os/mini/lanes.mjs#L34](../os/mini/lanes.mjs#L34)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L1093](../os/phone-agent.js#L1093)、[os/profile/homeedit.mjs#L84](../os/profile/homeedit.mjs#L84)、[os/social/tags.mjs#L148](../os/social/tags.mjs#L148)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/w3d.js#L1535](../os/w3d.js#L1535)、[os/weather-bottle/wb.js#L464](../os/weather-bottle/wb.js#L464)
-- `oncontextmenu` [index.app.js#L61412](../index.app.js#L61412)、[os/den/bits.mjs#L19](../os/den/bits.mjs#L19)、[os/den/library.mjs#L47](../os/den/library.mjs#L47)、[os/den/oshi-altar.mjs#L48](../os/den/oshi-altar.mjs#L48)、[os/mini/album.mjs#L47](../os/mini/album.mjs#L47)、[os/mini/collage.mjs#L68](../os/mini/collage.mjs#L68)、[os/mini/lanes.mjs#L21](../os/mini/lanes.mjs#L21)、[os/mini/notes.mjs#L30](../os/mini/notes.mjs#L30)、[os/mini/notes.mjs#L92](../os/mini/notes.mjs#L92)、[os/mini/notes.mjs#L98](../os/mini/notes.mjs#L98)、[os/mini/table-grid.mjs#L13](../os/mini/table-grid.mjs#L13)、[os/mini/travel-trip.mjs#L24](../os/mini/travel-trip.mjs#L24)、[os/mini/yearbook-edit.mjs#L69](../os/mini/yearbook-edit.mjs#L69)、[os/moments/compose.mjs#L71](../os/moments/compose.mjs#L71)、[os/moments/post.mjs#L39](../os/moments/post.mjs#L39)、[os/profile/packs.mjs#L61](../os/profile/packs.mjs#L61)、[os/social/kit.mjs#L56](../os/social/kit.mjs#L56)
+- `contextmenu` [index.app.js#L11049](../index.app.js#L11049)、[index.app.js#L11137](../index.app.js#L11137)、[index.app.js#L4702](../index.app.js#L4702)、[index.app.js#L4916](../index.app.js#L4916)、[index.app.js#L85512](../index.app.js#L85512)、[index.app.js#L85515](../index.app.js#L85515)、[index.app.js#L9137](../index.app.js#L9137)、[index.app.js#L9259](../index.app.js#L9259)、[index.app.js#L9354](../index.app.js#L9354)、[os/Gashapon.html#L4107](../os/Gashapon.html#L4107)、[os/adapters.js#L2820](../os/adapters.js#L2820)、[os/chat-channels.js#L110](../os/chat-channels.js#L110)、[os/chat-menu.js#L246](../os/chat-menu.js#L246)、[os/chat-plus.js#L1315](../os/chat-plus.js#L1315)、[os/chat-taisho.js#L367](../os/chat-taisho.js#L367)、[os/context-menu.js#L213](../os/context-menu.js#L213)、[os/context-menu.js#L225](../os/context-menu.js#L225)、[os/debate.js#L602](../os/debate.js#L602)、[os/dp-canvas.js#L1005](../os/dp-canvas.js#L1005)、[os/hop.js#L1253](../os/hop.js#L1253)、[os/island.js#L505](../os/island.js#L505)、[os/l2d.js#L1726](../os/l2d.js#L1726)、[os/link/chat-later.mjs#L20](../os/link/chat-later.mjs#L20)、[os/link/chat-menu.mjs#L80](../os/link/chat-menu.mjs#L80)、[os/lumina/lumina.js#L11251](../os/lumina/lumina.js#L11251)、[os/lumina/lumina.js#L11449](../os/lumina/lumina.js#L11449)、[os/lumina/lumina.js#L1906](../os/lumina/lumina.js#L1906)、[os/lumina/lumina.js#L2757](../os/lumina/lumina.js#L2757)、[os/lumina/lumina.js#L3527](../os/lumina/lumina.js#L3527)、[os/lumina/lumina.js#L3704](../os/lumina/lumina.js#L3704)、[os/lumina/lumina.js#L6150](../os/lumina/lumina.js#L6150)、[os/lumina/lumina.js#L6553](../os/lumina/lumina.js#L6553)、[os/lumina/lumina.js#L7575](../os/lumina/lumina.js#L7575)、[os/lumina/lumina.js#L938](../os/lumina/lumina.js#L938)、[os/mini/board-wall.mjs#L21](../os/mini/board-wall.mjs#L21)、[os/mini/draw-desk.mjs#L127](../os/mini/draw-desk.mjs#L127)、[os/mini/lanes.mjs#L34](../os/mini/lanes.mjs#L34)、[os/neon/mini-toast.js#L175](../os/neon/mini-toast.js#L175)、[os/phone-agent.js#L1093](../os/phone-agent.js#L1093)、[os/profile/homeedit.mjs#L84](../os/profile/homeedit.mjs#L84)、[os/social/tags.mjs#L148](../os/social/tags.mjs#L148)、[os/tycoon-app.js#L100](../os/tycoon-app.js#L100)、[os/w3d.js#L1529](../os/w3d.js#L1529)、[os/w3d.js#L1535](../os/w3d.js#L1535)、[os/weather-bottle/wb.js#L464](../os/weather-bottle/wb.js#L464)
+- `oncontextmenu` [index.app.js#L61433](../index.app.js#L61433)、[os/den/bits.mjs#L19](../os/den/bits.mjs#L19)、[os/den/library.mjs#L47](../os/den/library.mjs#L47)、[os/den/oshi-altar.mjs#L48](../os/den/oshi-altar.mjs#L48)、[os/mini/album.mjs#L47](../os/mini/album.mjs#L47)、[os/mini/collage.mjs#L68](../os/mini/collage.mjs#L68)、[os/mini/lanes.mjs#L21](../os/mini/lanes.mjs#L21)、[os/mini/notes.mjs#L30](../os/mini/notes.mjs#L30)、[os/mini/notes.mjs#L92](../os/mini/notes.mjs#L92)、[os/mini/notes.mjs#L98](../os/mini/notes.mjs#L98)、[os/mini/table-grid.mjs#L13](../os/mini/table-grid.mjs#L13)、[os/mini/travel-trip.mjs#L24](../os/mini/travel-trip.mjs#L24)、[os/mini/yearbook-edit.mjs#L69](../os/mini/yearbook-edit.mjs#L69)、[os/moments/compose.mjs#L71](../os/moments/compose.mjs#L71)、[os/moments/post.mjs#L39](../os/moments/post.mjs#L39)、[os/profile/packs.mjs#L61](../os/profile/packs.mjs#L61)、[os/social/kit.mjs#L56](../os/social/kit.mjs#L56)
 - `registerMenu` [os/Forum.dc.html#L725](../os/Forum.dc.html#L725)、[os/Moments.dc.html#L1652](../os/Moments.dc.html#L1652)、[os/NeonEntry.html#L20951](../os/NeonEntry.html#L20951)、[os/album.js#L2264](../os/album.js#L2264)、[os/angel/an-feed.js#L240](../os/angel/an-feed.js#L240)、[os/chat-fav-lite.js#L28](../os/chat-fav-lite.js#L28)、[os/chat-menu.js#L168](../os/chat-menu.js#L168)、[os/chat-menu.js#L176](../os/chat-menu.js#L176)、[os/context-menu.js#L32](../os/context-menu.js#L32)、[os/emoji.js#L265](../os/emoji.js#L265)、[os/group.js#L1009](../os/group.js#L1009)、[os/home-library.js#L112](../os/home-library.js#L112)、[os/home-library.js#L72](../os/home-library.js#L72)、[os/hub-ui.js#L892](../os/hub-ui.js#L892)、[os/ledger.js#L261](../os/ledger.js#L261)、[os/link.js#L3386](../os/link.js#L3386)、[os/lumina/lumina.js#L9805](../os/lumina/lumina.js#L9805)、[os/lumina/lumina.js#L9806](../os/lumina/lumina.js#L9806)、[os/memory.js#L714](../os/memory.js#L714)、[os/vn.js#L2603](../os/vn.js#L2603)、[os/world-studio.js#L452](../os/world-studio.js#L452)、[os/wx-manage.js#L218](../os/wx-manage.js#L218)、[os/wx-manage.js#L224](../os/wx-manage.js#L224)
 - `openMenuFor` [os/context-menu.js#L43](../os/context-menu.js#L43)、[os/link.js#L3390](../os/link.js#L3390)、[os/lumina/lumina.js#L9813](../os/lumina/lumina.js#L9813)、[os/wx-manage.js#L228](../os/wx-manage.js#L228)
 
@@ -136,7 +136,7 @@
 | API | `/api/providers` | 39 | index.app.js、os/Forum.dc.html、os/Read.html |
 | API | `/api/upload` | 22 | index.app.js、os/album.js、os/angel/an-space.js |
 | API | `/api/tts` | 18 | index.app.js、os/Favorites.html、os/angel/an-fm.js |
-| API | `/api/messages/` | 17 | index.app.js、os/adapters.js、os/chat-channels.js |
+| API | `/api/messages/` | 16 | index.app.js、os/adapters.js、os/chat-channels.js |
 | API | `/api/core/files` | 14 | index.app.js、os/air/app.mjs、os/air/program-file.mjs |
 | 資料表 | `warmth_config` | 6 | supabase/migrations/20261202_warmth_billing.sql、supabase/migrations/20261204_warmth_identities.sql、supabase/migrations/20261206_warmth_cloud_save.sql |
 | 資料表 | `actions` | 3 | supabase/migrations/20270120_warmth_air.sql、supabase/migrations/20270122_warmth_play.sql、supabase/migrations/20270127_warmth_casebook.sql |
@@ -163,7 +163,7 @@
 
 | 頁面 | 引用 | 腳本 | 按鈕 | 輸入 | 選單與彈窗 | 列表 | 載入 | 語音 | 角色卡 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| [AI](../os/AI.html) | 30 | 5 | 47 | 12 | 7 | 0 | 1 | 1 | 0 |
+| [AI](../os/AI.html) | 31 | 4 | 46 | 13 | 7 | 0 | 1 | 1 | 0 |
 | [Abyss](../os/Abyss.html) | 5 | 4 | 56 | 9 | 2 | 2 | 3 | 0 | 0 |
 | [Academy](../os/Academy.html) | 4 | 6 | 85 | 12 | 1 | 3 | 0 | 1 | 0 |
 | [Account](../os/Account.dc.html) | 1 | 3 | 17 | 7 | 6 | 1 | 5 | 1 | 0 |
@@ -236,7 +236,7 @@
 | [Link](../os/Link.html) | 7 | 12 | 22 | 3 | 8 | 0 | 1 | 1 | 0 |
 | [LockScreen](../os/LockScreen.html) | 3 | 5 | 39 | 7 | 4 | 4 | 0 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| [Main](../os/Main.dc.html) | 29 | 21 | 300 | 21 | 33 | 56 | 4 | 7 | 0 |
+| [Main](../os/Main.dc.html) | 29 | 21 | 301 | 21 | 33 | 57 | 4 | 7 | 0 |
 | [Manor](../os/Manor.html) | 3 | 3 | 9 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Market](../os/Market.html) | 8 | 15 | 81 | 22 | 3 | 2 | 0 | 1 | 0 |
 | [Me](../os/Me.dc.html) | 4 | 9 | 49 | 5 | 4 | 4 | 3 | 7 | 0 |

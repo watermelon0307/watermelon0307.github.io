@@ -1,10 +1,10 @@
 // 坑單整理員：貼一段話、丟幾張截圖、給一個檔案 → 認出作品 → 一部一部由本人確認 → 才加進坑單。
 //   openRecognise(stage, { text, images, file, list, other })
-//     text 一開就讀；images＝[Blob…]；file＝File；list＝放進哪一份（不給就是動漫作品坑單）；other＝這段字是別人寫的（不當成我的狀態、不提供 AI：別人的訊息不交給 AI）
+//     text 一開就讀；images＝[Blob…]；file＝File；list＝放進哪一份（不給就是動漫作品坑單）；other＝這段字是別人寫的（不當成我的狀態、不提供 AI、也不能放圖：別人的訊息不交給 AI）
 // 一定要成立的事：
 // · 按「加入坑單」之前，坑單一筆都不會動，連空的坑單都不會先建。
 // · 收藏狀態只有本人按了才有。原文寫「看過」只是提示；「照原文套用」也是本人按的。沒選的進坑單還是「待確認」。
-// · 文字在這台裝置上認。截圖只拿去讀字，不存；AI 要按了才用，送出去的字先整段給人看。
+// · 文字在這台裝置上認。截圖要交給使用者自己的 AI 抄字：先看清楚哪幾張、交給誰、怎麼算，按了才送，不存；請 AI 再看一次也一樣，送出去的字先整段給人看。
 import { h, svg, icon, iconBtn, textBtn, btn, row, list as rowsBox, section, field, input, area, finder, chips, empty, waiting, switchRow, css } from '../social/kit.mjs';
 import { pick, shrink } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
@@ -14,19 +14,19 @@ import { loadWorks, find, norm, bare } from './works.mjs';
 import { readText, resolve, fromRow, MAX } from './parse.mjs';
 import { readFile, fromTable, columns, ownFields, FIELDS } from './formats.mjs';
 import { make, join, settle, live, follow, hintOf, become, rename, siblings, same, commit } from './candidates.mjs';
-import { eyes, look, aiInfo, aiText, askAI, AI_MAX } from './helpers.mjs';
+import { eyes, slices, look, shotCost, aiInfo, aiText, askAI, AI_MAX } from './helpers.mjs';
 import { face } from './covers.mjs';
 import { itemRow } from './bits.mjs';
 await Promise.all([css(import.meta.url, './den.css'), css(import.meta.url, './recognise.css')]);
 
-const PAGE = 60, IMAGES = 12, oops = (m) => Object.assign(new Error(m), { code: 'LOCAL' });
+const PAGE = 60, IMAGES = 12, PARTS = 24, oops = (m) => Object.assign(new Error(m), { code: 'LOCAL' });
 const mini = (c) => h('span.dn-mini', face({ title: c.title, cat: c.cat }, { mini: true }));
 /** 整理員的小記號：一張索引卡夾著一枝筆 */
 const mark = () => svg('svg', { viewBox: '0 0 44 40', 'data-so': '', class: 'rc-mark', 'aria-hidden': 'true' }, ['M7.500 9.500c8-1.200 16.500-1.500 24.500-.7.900 6.700 1 14.500.5 22.200-8.300.9-16.800.9-25.200.2-.6-7.200-.6-14.600.2-21.700z', 'M12 16.500c5-.5 9.500-.6 14-.3M12 21.600c3.600-.3 6.600-.4 9.700-.2M12 26.600c2.500-.2 4.400-.2 6.500-.1', 'M38.200 5.300c1.500.8 2 1.900 1.300 3.400L29.800 26.500l-4.300 2.800.4-5.100z'].map((d) => svg('path', { d })));
 
 export function openRecognise(stage, { text = '', images = null, file = null, list: id = '', other = false } = {}) {
   return stage.push((v) => {
-    let mode = 'start', draft = '', busy = null, to = id, made = null, done = null, shown = PAGE, q = '', only = '', where = '', old = [], ai = null, stop = null;
+    let mode = 'start', draft = '', busy = null, to = id, made = null, done = null, shown = PAGE, q = '', only = '', sight = null, old = [], ai = null, stop = null;
     const turns = [], cands = [], loose = [], open = new Set(), urls = [];
     v.on(() => { stop?.(); urls.forEach((u) => URL.revokeObjectURL(u)); });
     const target = () => (to === 'new' ? null : den.list(to) || den.main()), kind = () => (to === 'new' ? made?.kind : target()?.kind) || 'anime', K = () => kindOf(kind()), have = () => { const l = target(); return l ? den.items(l.id) : []; };
@@ -53,7 +53,7 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
 
     // ---------- 讀 ----------
     const tune = (c) => { const cs = K().cats; if (kind() !== 'anime' && cs.length && !cs.includes(c.cat)) c.cat = cs[0]; return c; };
-    const take = (its) => { join(cands, its.map((i) => tune(i.id ? i : make(i))), have()); mode = 'result'; where = ''; bar(); v.redraw(); };
+    const take = (its) => { join(cands, its.map((i) => tune(i.id ? i : make(i))), have()); mode = 'result'; bar(); v.redraw(); };
     /** 周邊、聲優這種坑單沒有對照表：一行一筆照抄 */
     const plain = (t) => t.split(/\n|[、，,；;]/).map(bare).filter((x) => /[\p{L}\p{N}]/u.test(x)).slice(0, 2000).map((x) => ({ title: [...x].slice(0, 120).join('') }));
     const readWords = (t, o = {}) => {
@@ -75,23 +75,30 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
       readRows(r.rows, name, r.from);
     };
     const files = stage.run(async () => { const [f] = await pick({ accept: '.json,.csv,.tsv,.txt,.md,.xml,.gz,application/json,text/*,application/xml,application/gzip' }); if (f) { await loadWorks().catch(() => {}); await readOne(f); } });
-    const shots = stage.run(async () => { const fs = await pick({ multi: true }); if (fs.length) await readShots(fs); });
+    /** 沒有眼睛就先說，不讓人白挑一輪。fresh＝重問一次：中途可能去設定換了 AI，寫給人看的「交給誰」一定要是現在這一個 */
+    const seeing = async (fresh) => { if (fresh || sight?.can !== 'ready') sight = await eyes(); if (sight.can === 'ready') return true; if (v.alive) { v.redraw(); blind(); } return false; };
+    const shots = stage.run(async () => { if (!(await seeing())) return; const fs = await pick({ multi: true }); if (fs.length) await readShots(fs); });
     const readShots = async (fs) => {
-      const all = fs.slice(0, IMAGES), turn = { id: turns.length, pics: [], n: 0 }; let off = false; if (fs.length > IMAGES) stage.toast('一次最多 ' + IMAGES + ' 張，先讀前 ' + IMAGES + ' 張。');
-      for (const f of all) { const s = await shrink(f, { side: 240, bytes: 40000 }).catch(() => null); if (s) turn.pics.push(s.data); }
-      stop = () => { off = true; }; const back = mode, bad = []; let n = 0, words = 0;
-      hush(); const step = (p) => { busy = { text: '讀第 ' + (n + 1) + ' 張，共 ' + all.length + ' 張', part: p, stop: () => { off = true; stop = busy = null; mode = turns.length ? 'result' : 'start'; bar(); v.redraw(); } }; if (v.alive) { bar(); v.redraw(); } };
+      if (other || !(await seeing(true))) return; const all = fs.slice(0, IMAGES), turn = { id: turns.length, pics: [], n: 0 }, bad = new Map(), seen = new Set(); let parts = []; if (fs.length > IMAGES) stage.toast('一次最多 ' + IMAGES + ' 張，先讀前 ' + IMAGES + ' 張。');
+      for (const [i, f] of all.entries()) try { const got = await slices(f); parts.push(...got.map((data) => ({ i, data }))); turn.pics.push((await shrink(f, { side: 480, bytes: 80000 })).data); } catch (e) { bad.set(i, e.message); }
+      if (!v.alive) return; if (!parts.length) return sorry(bad.values().next().value); parts = parts.slice(0, PARTS);
+      if (!(await allow(stage, sight, turn.pics, parts.length)) || !v.alive) return;
+      const back = mode, u = parts.length > all.length ? ' 段' : ' 張'; let off = false, n = 0, words = 0; stop = () => { off = true; };
+      hush(); const step = () => { busy = { text: parts.length > 1 ? '讀第 ' + (n + 1) + u + '，共 ' + parts.length + u : '正在讀截圖', part: n / parts.length, stop: () => { off = true; stop = busy = null; mode = turns.length ? 'result' : 'start'; bar(); v.redraw(); } }; if (v.alive) { bar(); v.redraw(); } };
       turns.push(turn);
-      for (const f of all) {
-        step(0); try { const t = await look(f, (m) => m?.progress && !off && m.status?.includes('recogn') && step(m.progress)); if (off || !v.alive) break; const r = t ? readText(t, { mode: 'ocr' }) : { items: [], loose: [] }; words += t.length; turn.n += r.items.length; for (const l of r.loose) if (!loose.includes(l)) loose.push(l); join(cands, r.items.map((i) => tune(make(i))), have()); }
-        catch (e) { if (off || !v.alive) break; bad.push(e.message); } n++;
+      for (const x of parts) {
+        step(); try { const t = await look(x.data, sight); if (off || !v.alive) break; const r = t ? readText(t, { mode: 'ocr' }) : { items: [], loose: [] }; words += t.length; for (const i of r.items) seen.add(norm(i.title)); turn.n = seen.size; for (const l of r.loose) if (!loose.includes(l)) loose.push(l); join(cands, r.items.map((i) => tune(make(i))), have()); }
+        catch (e) { if (off || !v.alive) break; if (e.code === 'BLIND') sight = { ...sight, can: 'blind' }; for (const y of e.stop ? parts.slice(n) : [x]) bad.set(y.i, e.message); if (e.stop) break; } n++;
       }
       if (!v.alive || off) { if (off && !turn.n) turns.splice(turns.indexOf(turn), 1); if (v.alive) { mode = turns.length ? 'result' : back; bar(); v.redraw(); } return; }
-      stop = busy = null; if (bad.length === all.length) { turns.splice(turns.indexOf(turn), 1); mode = turns.length ? 'result' : 'start'; bar(); v.redraw(); return sorry(bad[0]); }
-      turn.bad = bad.length; turn.none = !words; mode = 'result'; bar(); v.redraw();
+      stop = busy = null; if (!words && bad.size) { turns.splice(turns.indexOf(turn), 1); mode = turns.length ? 'result' : 'start'; bar(); v.redraw(); return sight.can === 'blind' ? blind() : sorry(bad.values().next().value); }
+      turn.bad = bad.size; turn.none = !words; mode = 'result'; bar(); v.redraw();
     };
+    const paste = () => { mode = 'start'; bar(); v.redraw.now(); v.el.querySelector('.rc-pad textarea')?.focus(); };
     /** 截圖讀不了：說原因，給另一條路 */
-    const sorry = async (why) => { if (await stage.confirm({ title: '截圖沒有讀出來', text: why + '也可以在手機相簿裡長按截圖的字，複製後貼上。', ok: '改貼文字', cancel: '關閉' })) { mode = 'start'; bar(); v.redraw.now(); v.el.querySelector('.rc-pad textarea')?.focus(); } };
+    const sorry = async (why) => { if (await stage.confirm({ title: '截圖沒有讀出來', text: why + '也可以在手機相簿裡長按截圖的字，複製後貼上。', ok: '改貼文字', cancel: '關閉' })) paste(); };
+    /** 還沒接 AI，或現在的模型看不到圖 */
+    const blind = () => { const l = stage.sheet({ title: '讀截圖', body: () => empty({ small: true, icon: 'image', title: sight.can === 'none' ? '還沒有接上 AI' : '現在的 AI 看不到圖', text: '接上看得懂圖的 AI 就能讀。也可以在相簿長按圖上的字，複製後貼上。', action: window.WOS?.go ? { label: '去設定', onclick: () => window.WOS.go('Settings.dc.html#ai') } : null }) }); l.foot(btn('改貼文字', () => { l.close(); paste(); })); };
 
     // ---------- 一部 ----------
     const set = (c, s) => { c.state = s; if (s) c.out = ''; bar(); v.redraw(); };
@@ -122,7 +129,7 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
 
     // ---------- 畫 ----------
     const bubble = (t) => {
-      if (t.pics) return h('div.rc-you.pics', { key: 't' + t.id }, h('div', t.pics.slice(0, 5).map((d) => h('img', { src: d, alt: '' })), t.pics.length > 5 ? h('i', '+' + (t.pics.length - 5)) : null), h('small', t.none ? '圖上沒有字' : t.bad ? t.bad + ' 張沒有讀出來' : '認出 ' + t.n + ' ' + K().unit));
+      if (t.pics) return h('div.rc-you.pics', { key: 't' + t.id }, h('div', t.pics.slice(0, 5).map((d) => h('img', { src: d, alt: '' })), t.pics.length > 5 ? h('i', '+' + (t.pics.length - 5)) : null), busy && !t.n && t === turns.at(-1) ? null : h('small', t.none ? '圖上沒有字' : t.bad ? t.bad + ' 張沒有讀出來' : '認出 ' + t.n + ' ' + K().unit));
       if (t.file) return h('div.rc-you.file', { key: 't' + t.id }, icon('file-text', 22), h('span', h('b', { 'data-no-hans': '' }, t.file), h('small', t.from + '・' + t.n + ' ' + K().unit)));
       const long = t.text.length > 220 || t.text.split('\n').length > 7, all = open.has('t' + t.id), cut = long && !all ? t.text.split('\n').slice(0, 6).join('\n').slice(0, 200) : t.text.slice(0, 6000), at = t.items.flatMap((i) => (i.at ? [[i.at, i], ...(i.also || []).map((a) => [a, i])] : [])).filter(([a]) => a[1] <= cut.length).sort((a, b) => a[0][0] - b[0][0]), out = []; let p = 0;
       for (const [[a, z], i] of at) { if (a < p) continue; out.push(cut.slice(p, a), h('u', { class: i.said?.off ? 'off' : '' }, cut.slice(a, z))); p = z; } out.push(cut.slice(p) + (cut.length < t.text.length ? '…' : ''));
@@ -143,7 +150,7 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
     const start = () => [
       turns.length ? null : smart() ? speak('看過什麼，直接寫給我。', '寫成一句話或一行一部都可以。') : speak('有哪些' + K().one + '，寫給我。', '一行一' + K().unit + '。'),
       h('div.rc-pad', { key: 'pad' }, area({ rows: 6, value: draft, tall: 420, max: MAX, label: '作品', placeholder: smart() ? '我看過陽炎Project、MILGRAM，想看孤獨搖滾！' : '一行一' + K().unit, oninput: (t) => { const was = !!draft.trim(); draft = t; if (was !== !!t.trim()) bar(); } })),
-      turns.length ? null : section('', { key: 'ways', note: where || null }, rowsBox(row({ icon: 'image', title: '截圖', sub: '一次最多 ' + IMAGES + ' 張', onclick: shots }), row({ icon: 'file-text', title: '檔案', sub: 'CSV・JSON・MyAnimeList', onclick: files }), old.length ? row({ icon: 'package', title: '次元小窩的收藏', sub: '複製，不刪原本的', value: old.length + ' 件', onclick: () => import('./io.mjs').then((m) => m.bring(stage, old, v)) }) : null))
+      turns.length ? null : section('', { key: 'ways' }, rowsBox(row({ icon: 'image', title: '截圖', sub: sight?.can === 'none' ? '要先接上 AI' : sight?.can === 'blind' ? '現在的 AI 看不到圖' : '一次最多 ' + IMAGES + ' 張', onclick: shots }), row({ icon: 'file-text', title: '檔案', sub: 'CSV・JSON・MyAnimeList', onclick: files }), old.length ? row({ icon: 'package', title: '次元小窩的收藏', sub: '複製，不刪原本的', value: old.length + ' 件', onclick: () => import('./io.mjs').then((m) => m.bring(stage, old, v)) }) : null))
     ];
     const result = () => {
       const all = shownList(), on = all.filter((c) => !c.out), u = K().unit, n = cands.filter((c) => !c.out || c.out === 'had').length, hints = on.filter((c) => !c.state && hintOf(c, kind())).length, left = on.filter((c) => !c.state).length, text = words(), big = cands.length > 24, had = all.filter((c) => c.out === 'had');
@@ -168,7 +175,7 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
       await den.ready().catch(() => {}); await loadWorks().catch(() => stage.toast('作品對照表沒有載到，先照你寫的整理。')); if (!v.alive) return;
       if (text.trim()) readWords(text); if (images?.length) await readShots(images); if (file) await readOne(file).catch((e) => stage.fail(e)); if (!v.alive) return; bar(); v.redraw();
       import('./io.mjs').then((m) => m.oldGoods()).then((x) => { old = x; if (v.alive && old.length) v.redraw(); }).catch(() => {});
-      if (!turns.length) eyes().then((e) => { where = e === 'cloud' ? '截圖會傳到讀字服務，餘溫不保存圖片。' : e === 'load' ? '第一次讀截圖要先下載讀字資料。' : ''; if (v.alive && mode === 'start') v.redraw(); }).catch(() => {});
+      if (!sight) eyes().then((e) => { sight ||= e; if (v.alive && mode === 'start') v.redraw(); }).catch(() => {});
     })();
   });
 }
@@ -231,6 +238,11 @@ function fields(stage, t, done) {
   });
 }
 
+/** 截圖交給自己的 AI 抄字：先看清楚是哪幾張、交給誰、怎麼算，按了才送 */
+function allow(stage, eye, pics, n) {
+  const who = eye.info.official ? '餘溫官方 AI ' : ['「', h('b', { 'data-no-hans': '' }, eye.info.name || 'AI'), '」'], l = stage.sheet({ title: '請 AI 讀截圖', body: () => h('div.rc-send', { key: 's' }, h('div.pics', pics.map((d, i) => h('img', { key: i, src: d, alt: '第 ' + (i + 1) + ' 張' }))), h('p', { key: 'to' }, pics.length + ' 張截圖' + (n > pics.length ? '分成 ' + n + ' 段' : '') + '，會傳給', who, '讀字。餘溫不保存圖片。'), h('p', { key: 'cost' }, shotCost(eye, n))) });
+  l.foot(btn('送出', () => l.close('ok'), { kind: 'main' })); return l.done.then((r) => r === 'ok');
+}
 /** 請自己的 AI 再看一次：先看清楚送出去的是哪一段、怎麼算，按了才送 */
 function askSheet(stage, text, done) {
   let info = null, M = null, sent = aiText(text), err = '';

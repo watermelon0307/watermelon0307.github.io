@@ -2,7 +2,7 @@
    所有「圖進來」的地方都走這一支：聊天傳照片、表情包、相機、舊版聊天的縮圖、之後通話的鏡頭畫面。
    - sniff(blob)：看檔頭判斷格式（不信 file.type：iPad 有時給空字串，HEIC 也可能被標成 image/jpeg）
    - prep(圖, { purpose })：一律重新編碼（JPEG 白底；表情包保留透明），順便拿掉 EXIF（包含 GPS）
-       purpose：chat（長邊 1600）、doc（2400，讀字用）、sticker（320）、frame（768）
+       purpose：chat（長邊 1600）、doc（2400，截圖、文件）、sticker（320）、frame（768）
        表情包（sticker）：GIF、動態 WebP、APNG 一律不重新編碼（保留動畫和透明），3MB 以內照原檔，超過就回真話請她先壓小；
        靜態 PNG／WebP 夠小（長邊 320 以內、1MB 以內、沒有 EXIF）照原檔，要縮的話輸出 WebP（不支援就 PNG），保留透明、不會變 JPEG；JPG 照舊是 JPEG
    - anim(blob)：看檔頭判斷是不是動圖（GIF、VP8X 動畫旗標的 WebP、有 acTL 的 APNG）
@@ -10,7 +10,7 @@
        回 { ok:true, blob, w, h, bytes, from, type, ext } 或 { ok:false, code, text }（text 是給她看的真話）
    - frame(video, { maxSide })：從 <video> 截一張（不鏡像），附 sig（32×32 灰階簽名）、luma（平均亮度）、sharp（清楚程度）
    - diff(sigA, sigB)：0–1 的畫面變化量
-   - native()：原生 App 的離線讀字／看圖（YWNative.ocr／see；caps() 說有才算有，網頁版一律沒有）
+   - native()：原生 App 的離線看圖（YWNative.see；caps() 說有才算有，網頁版一律沒有）
    載入：iframe 裡的 App 用 top.WarmthSee；還沒有就往最上層文件插一次這支（不加 <script> 標籤、不改 warmth-os.js）。
    HEIC：這台瀏覽器解不開時（Android、電腦的 Chrome），才延遲載入 heic-to（jsDelivr，版本釘死）。 */
 (function () {
@@ -257,13 +257,13 @@
     return s / (a.length * 255);
   }
 
-  // ---------- 原生 App 的離線讀字／看圖（wt-app 的 Apple Vision、wt-mllm 都交同一個介面） ----------
+  // ---------- 原生 App 的離線看圖（wt-app 的 Apple Vision、wt-mllm 都交同一個介面） ----------
   // caps() 每次都問（App 回到前景時能力可能變了）；回 Promise 的話用上一次的答案，最多 5 秒問一次
   var capsAsync = { v: null, at: 0 };
   function native() {
     var N = null;
     try { N = (window.top && window.top.YWNative) || window.YWNative || null; } catch (e) { N = window.YWNative || null; }
-    if (!N || typeof N.caps !== 'function') return { ocr: null, see: null };
+    if (!N || typeof N.caps !== 'function') return { see: null };
     var c = null;
     try {
       var r = N.caps();
@@ -274,7 +274,6 @@
     } catch (e) { c = null; }
     c = c || {};
     return {
-      ocr: c.ocr === true && typeof N.ocr === 'function' ? function (b, o) { return Promise.resolve(N.ocr(b, o || {})); } : null,
       see: c.see === true && typeof N.see === 'function' ? function (b, o) { return Promise.resolve(N.see(b, o || {})); } : null
     };
   }

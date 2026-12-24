@@ -118,7 +118,7 @@ const video = async (p, name) => ({ name, mimeType: 'video/webm', buffer: Buffer
   await new Promise((q) => { r.onstop = q; r.stop(); });
   const u = new Uint8Array(await new Blob(ch).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s);
 }, drawIn), 'base64') });
-const openPanel = (mf) => mf.evaluate(() => { const i = WOS.instance(); i.__pics.open(i.state.who, 'look', ''); }).then(() => mf.waitForSelector('.pk-sheet.xp-in', { timeout: 5000 }));
+const openPanel = (mf) => mf.evaluate(() => { const i = WOS.instance(); i.__pics.open(i.state.who, ''); }).then(() => mf.waitForSelector('.pk-sheet.xp-in', { timeout: 5000 }));
 const ready = (mf, n) => mf.waitForFunction((n) => document.querySelectorAll('.pk-box .pk-c img').length === n && !document.querySelector('.pk-sheet [data-x="send"]').disabled, n, { timeout: 45000 });
 const rows = async (p, cid) => (await api(p, '/api/conversations/' + cid + '/messages?limit=100')).body;
 // 等到連續 7 秒沒有新的請求（連發的訊息會先等一下才回）
@@ -367,7 +367,7 @@ async function run() {
     if (initial.ct < 4.5) bad.push([id, nt ? '夜' : '日', '切換時', initial]);
     if (!g.in || !g.size || g.ct < 4.5) bad.push([id, nt ? '夜' : '日', g]); if (process.env.CHAT_ALL) await shot(p, 'all-' + id + (nt ? '-night' : ''));
   }
-  ok(ids.length > 23 && !bad.length, '每一種日夜都不超出、按得到、換張和展開看得清楚', { n: ids.length, bad }); await mf.evaluate(() => WCS.set('warmth')); await night(p, false);
+  ok(ids.length >= 43 && !bad.length, '每一種日夜都不超出、按得到、換張和展開看得清楚', { n: ids.length, bad }); await mf.evaluate(() => WCS.set('warmth')); await night(p, false);
 
   console.log('\n不同排版、不同寬度');
   mf = await page(p, 'Main.dc.html'); await sleep(800);
