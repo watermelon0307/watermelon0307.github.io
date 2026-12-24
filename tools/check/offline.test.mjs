@@ -83,8 +83,8 @@ assert.equal((await get('missing.js')).status,503);
 status=404;
 assert.equal((await get('extra.js')).status,404);
 status=200;
-for(let i=0;i<161;i++) await get('icons/'+i+'.svg');
-assert.equal(count('pages'),160);
+for(let i=0;i<421;i++) await get('icons/'+i+'.svg');
+assert.equal(count('pages'),420);
 assert.equal(count('shell'),1);
 // Only explicitly listed meshes and lighting data should be cached as binaries.
 const floor='os/manor/houses/rose-cellar.bin';

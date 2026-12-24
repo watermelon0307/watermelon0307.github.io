@@ -76,6 +76,8 @@ const play='os/Play.html',sharedLive='os/shared/live.mjs';
 const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
   'os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
+import {lists as socialLists} from './social-files.mjs';
+const social=socialLists();
 const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs','os/group-look.css','os/group-look.js'];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/group-look.css','os/group-look.js','os/finder/group.mjs','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
@@ -422,7 +424,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,trips,cottage,street,company,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,'os/Social.html','os/Profile.html','os/Mini.html',academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,trips,cottage,street,company,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -476,7 +478,9 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===play)),playFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js']);
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),linkClient);
+    // 聊天室、通訊錄、主頁、小程式外殼：清單由 social-files.mjs 順著 import 走出來
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),[...new Set([...linkClient,'os/social/kit.css',...social.SOCIAL_ROOM])]);
+    for(const [entry,files] of [['os/Social.html',social.SOCIAL_HOME],['os/Profile.html',social.SOCIAL_CARD],['os/Mini.html',social.SOCIAL_MINI]])assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===entry)),files);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css','os/chat-docs.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===art)),artFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===skin)),skinFiles);

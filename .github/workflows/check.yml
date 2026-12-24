@@ -61,11 +61,13 @@ jobs:
         if: matrix.part == 'sql'
         run: |
           node tools/social-test/lint.mjs
+          node tools/check/social-files.mjs
           PG_BIN="$(pg_config --bindir)" node tools/link-test/run-sql.mjs
       - name: 兩三個帳號在真的瀏覽器裡實際操作
         if: matrix.part != 'sql'
         run: |
           npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk   # 直排的中文要有中文字型才排得出來
           PART=${{ matrix.part }}/4 PG_BIN="$(pg_config --bindir)" SHOTS="$RUNNER_TEMP/shots" node tools/social-test/run.mjs
       - name: 沒過時留下畫面
         if: failure() && matrix.part != 'sql'

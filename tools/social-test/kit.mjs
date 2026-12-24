@@ -84,7 +84,11 @@ export async function open(a, { width = 390, height = 844, scale = 1, seed, redu
   /** 同一個畫面在幾種色調下的樣子，拼成一張 <name>.png；看完回到霧 */
   a.tones = async (name, list = ['mist', 'night', 'sakura', 'mint']) => { const fs = []; for (const t of list) { await a.tone(t); fs.push(await a.shot(name + '~' + t)); } await a.tone('mist'); const out = await sheet(fs, SHOTS + '/' + name + '.png'); const { unlinkSync } = await import('node:fs'); fs.forEach((f) => unlinkSync(f)); return out; };
   /** 現在這個畫面的檢查（超出、切字、按不到、字太小、對比）；part＝哪一頁，例如 'Social.html' */
-  a.audit = async (part) => audit(part ? a.frame(part) : p);
+  a.audit = async (part) => {
+    const look = () => audit(part ? a.frame(part) : p); let bad = await look();
+    for (let i = 0; bad.length && i < 3; i++) { await a.still(); await sleep(500); bad = await look(); }   // 過場還沒走完、圖還在解開的時候量到的不算；真的有問題，停下來還是一樣
+    return bad;
+  };
   if (process.env.FAILSHOT) people.push(a);
   a.shot = async (name) => { const f = SHOTS + '/' + name + '.png'; await p.screenshot({ path: f }); return f; };
   a.api = (path, body, method) => p.evaluate(async ([path, body, method]) => { const r = await fetch(path, body || method ? { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined } : undefined); return r.json(); }, [path, body, method]);

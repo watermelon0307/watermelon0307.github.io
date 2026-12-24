@@ -240,7 +240,7 @@
 | [MemFile](../os/MemFile.html) | 5 | 5 | 48 | 7 | 3 | 7 | 0 | 1 | 0 |
 | [Memory](../os/Memory.html) | 14 | 12 | 130 | 35 | 15 | 10 | 1 | 1 | 0 |
 | [Messages](../os/Messages.dc.html) | 3 | 13 | 162 | 12 | 10 | 45 | 2 | 7 | 0 |
-| [Mini](../os/Mini.html) | 5 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
+| [Mini](../os/Mini.html) | 6 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Modules](../os/Modules.html) | 4 | 6 | 2 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [Moments](../os/Moments.dc.html) | 10 | 18 | 450 | 27 | 43 | 115 | 2 | 7 | 0 |
 | [Mood](../os/Mood.dc.html) | 8 | 9 | 55 | 6 | 3 | 3 | 1 | 7 | 0 |
@@ -262,7 +262,7 @@
 | [Photos](../os/Photos.dc.html) | 4 | 7 | 60 | 5 | 5 | 8 | 1 | 7 | 0 |
 | [Play](../os/Play.html) | 5 | 5 | 2 | 1 | 3 | 0 | 1 | 1 | 0 |
 | [Proactive](../os/Proactive.html) | 8 | 4 | 18 | 6 | 1 | 1 | 2 | 1 | 0 |
-| [Profile](../os/Profile.html) | 2 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
+| [Profile](../os/Profile.html) | 3 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Quill](../os/Quill.html) | 6 | 6 | 2 | 1 | 8 | 0 | 0 | 1 | 0 |
 | [Read](../os/Read.html) | 6 | 4 | 37 | 6 | 1 | 0 | 0 | 1 | 0 |
 | [RoundTable](../os/RoundTable.html) | 2 | 8 | 85 | 7 | 3 | 12 | 1 | 1 | 0 |
@@ -273,7 +273,7 @@
 | [Shortcuts](../os/Shortcuts.html) | 4 | 3 | 21 | 5 | 1 | 8 | 1 | 1 | 0 |
 | [Sing](../os/Sing.html) | 3 | 4 | 17 | 8 | 4 | 3 | 2 | 1 | 0 |
 | [SingLab](../os/SingLab.html) | 3 | 3 | 29 | 6 | 3 | 4 | 0 | 3 | 0 |
-| [Social](../os/Social.html) | 4 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
+| [Social](../os/Social.html) | 5 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Space](../os/Space.html) | 3 | 4 | 16 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Stage](../os/Stage.html) | 9 | 7 | 3 | 2 | 16 | 0 | 1 | 1 | 0 |
 | [Store](../os/Store.html) | 18 | 12 | 89 | 5 | 3 | 8 | 2 | 1 | 0 |

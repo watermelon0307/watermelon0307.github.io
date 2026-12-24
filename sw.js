@@ -16,7 +16,7 @@ const VERSION = "2026-12-24-v1720-real-igx";            // 改了下面的規則
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
-const MAX_PAGES = 160;
+const MAX_PAGES = 420;                     // 好友聊天室和 39 個小程式各有一批小檔案，太少會一直擠掉彼此
 const FRESH_MS = 10 * 60 * 1000;          // 和 GitHub Pages 的 max-age=600 一樣：10 分鐘內存過的檔案（不是頁面本身）直接用，不再問
 const SCOPE = self.registration.scope;
 const OFFLINE_URL = new URL("offline.html", SCOPE).href;
@@ -286,8 +286,16 @@ const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
+// 好友系統的檔案（tools/check/social-files.mjs --write 產生，不要手改）
+const SOCIAL_ROOM = ["os/context-menu.js","os/link-api.js","os/link/ai.mjs","os/link/cards.mjs","os/link/chat.mjs","os/link/chat/compose.mjs","os/link/chat/due.mjs","os/link/chat/float.mjs","os/link/chat/jump.mjs","os/link/chat/look.mjs","os/link/chat/menu.mjs","os/link/chat/pick.mjs","os/link/chat/translate.mjs","os/link/ext.mjs","os/link/gifts.mjs","os/link/group.mjs","os/link/info.mjs","os/link/mini.mjs","os/link/over.mjs","os/link/person.mjs","os/link/press.mjs","os/link/rich.css","os/link/rich.mjs","os/link/rich/cells.mjs","os/link/rich/code.mjs","os/link/rich/math.mjs","os/link/rich/md.mjs","os/link/rich/strip.mjs","os/link/rich/type.mjs","os/link/rich/view.mjs","os/link/rich/voice.mjs","os/link/shoot.mjs","os/link/skin.css","os/link/skin.mjs","os/link/tools.mjs","os/mini/apps.mjs","os/profile/cards.css","os/profile/cards/art.mjs","os/profile/cards/print.mjs","os/profile/cards/store.mjs","os/profile/cards/words.mjs","os/profile/look.css","os/profile/look/bubbles.mjs","os/profile/look/enters.mjs","os/profile/look/mine.mjs","os/profile/look/packs.mjs","os/profile/look/paint.mjs","os/profile/look/papers.mjs","os/profile/look/room.mjs","os/profile/looks.mjs","os/shared/uuid.mjs","os/social/actions.mjs","os/social/bookmarks.mjs","os/social/bundle.mjs","os/social/chat.css","os/social/chatkit.mjs","os/social/dom.mjs","os/social/go.mjs","os/social/group.css","os/social/group/bots.mjs","os/social/group/core.mjs","os/social/icons.mjs","os/social/kit.mjs","os/social/media.mjs","os/social/net.mjs","os/social/schedule.mjs","os/social/share.mjs","os/social/time.mjs","os/social/when.mjs"];
+const SOCIAL_HOME = ["os/Social.html","yw-idn.js","os/bridge.css","os/bridge.js","os/social/kit.css","os/social/social.css","os/link-api.js","os/social/app.mjs","os/social/kit.mjs","os/social/icons.mjs","os/social/dom.mjs","os/social/time.mjs","os/social/net.mjs","os/shared/uuid.mjs","os/social/go.mjs","os/social/contacts.mjs","os/social/share.mjs","os/social/media.mjs","os/social/person.mjs","os/social/people.mjs","os/social/people.css","os/social/friend.mjs","os/social/me.mjs","os/social/crop.mjs","os/social/me.css","os/social/add.mjs","os/social/requests.mjs","os/social/privacy.mjs","os/social/audience.mjs","os/social/reach.css"];
+const SOCIAL_CARD = ["os/Profile.html","yw-idn.js","os/bridge.css","os/bridge.js","os/social/kit.css","os/profile/profile.css","os/link-api.js","os/profile/app.mjs","os/social/kit.mjs","os/social/icons.mjs","os/social/dom.mjs","os/social/time.mjs","os/social/net.mjs","os/shared/uuid.mjs","os/social/go.mjs"];
+const SOCIAL_MINI = ["os/Mini.html","yw-idn.js","os/bridge.css","os/bridge.js","os/social/kit.css","os/mini/mini.css","os/link-api.js","os/mini/page.mjs","os/social/kit.mjs","os/social/icons.mjs","os/social/dom.mjs","os/social/time.mjs","os/social/net.mjs","os/shared/uuid.mjs","os/social/media.mjs","os/mini/host.mjs","os/mini/apps.mjs","os/mini/store.mjs","os/mini/merge.mjs"];
+// 好友系統的檔案到這裡
+const SOCIAL_FILES = [...new Set([...SOCIAL_ROOM, ...SOCIAL_HOME, ...SOCIAL_CARD, ...SOCIAL_MINI])].filter(p => /^os\/(?:(?:social|link|profile|mini|moments|den)\/|(?:Social|Profile|Mini)\.html$)/.test(p));   // 其他的（bridge.js…）別處已經列了
 const APP_REOPEN = [
-  [...LINK_BUNDLE, SHARED_REVIEW, "os/group-look.css","os/group-look.js"],
+  [...new Set([...LINK_BUNDLE, SHARED_REVIEW, "os/group-look.css","os/group-look.js", "os/social/kit.css", ...SOCIAL_ROOM])],
+  SOCIAL_HOME, SOCIAL_CARD, SOCIAL_MINI,
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
   [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css","os/chat-docs.js"],
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
@@ -505,7 +513,7 @@ const SHELL_LIST = [
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
   ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...TRAVEL_BUNDLE, ...VOYAGE_3D, ...COAST_3D, ...COAST_TEAM,
   ...WIDGET_BUNDLE, ...LOCK_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...GITHUB_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
-  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
+  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE, ...SOCIAL_FILES,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
@@ -530,6 +538,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (NOTE_REVIEW.includes(path) || CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
   if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || CITY_TABLE.includes(path) || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
+  if (SOCIAL_FILES.includes(path)) return false;
   if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
   if (ISLAND_SKINS.includes(path)) return false;

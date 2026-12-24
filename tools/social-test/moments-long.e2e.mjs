@@ -9,7 +9,8 @@ const N = 200, a = await account('藍瀨', face('aobuta-mai.jpg')), pals = await
 await start(a); const shots = await photos(a, [['紅', 800, 600], ['綠', 600, 800], ['藍', 800, 800], ['黃', 900, 600]]);
 /** 第 1 則最舊。每四則有一則帶一到三張照片 */
 await Promise.all(pals.map(async (b, k) => { for (let i = k + 1; i <= N; i += 4) { const n = i % 16 < 4 ? 1 + i % 3 : 0, pics = []; for (let j = 0; j < n; j++) { const [w, h] = [[800, 600], [600, 800], [800, 800], [900, 600]][(i + j) % 4]; pics.push({ id: await media(b, shots[(i + j) % 4].buffer), w, h }); } await post(b, { text: '第 ' + i + ' 則。' + '今天走了平常不走的那條路，巷口的貓還在同一個位置。'.repeat(1 + i % 5), ...(n && { photos: pics }) }); } }));
-await sql("update public.warmth_link_moments set at = now() - (200 - substring(text from '第 ([0-9]+) 則')::int) * interval '3 hours' - interval '1 minute'"); const total = (await sql("select sum(jsonb_array_length(body -> 'photos'))::int n from public.warmth_link_moments where body ? 'photos'"))[0].n;
+const OURS = "author = any(array[" + pals.map((b) => "'" + b.me.id + "'::uuid").join() + '])';   // 同一個資料庫裡還有別的測試在跑
+await sql("update public.warmth_link_moments set at = now() - (200 - substring(text from '第 ([0-9]+) 則')::int) * interval '3 hours' - interval '1 minute' where " + OURS); const total = (await sql("select sum(jsonb_array_length(body -> 'photos'))::int n from public.warmth_link_moments where body ? 'photos' and " + OURS))[0].n;
 
 // ---------- 第一頁：只下載看得到的 ----------
 const asked = []; a.p.on('request', (r) => { const m = /warmth_link_(\w+)$/.exec(r.url()); if (m) asked.push(m[1]); }); const times = (n) => asked.filter((x) => x === n).length, nums = () => F(a).evaluate((v) => [...document.querySelectorAll(v + '.mo-e .mo-tx')].map((n) => +/第 (\d+) 則/.exec(n.textContent)?.[1]), V);
