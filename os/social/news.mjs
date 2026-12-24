@@ -14,12 +14,12 @@ const settings = () => { try { return window.YWPreferences.notifications(); } ca
 const quiet = () => { try { return !!window.YWPreferences.quiet(); } catch { return false; } };
 const island = () => window.WarmthIsland, center = () => window.WarmthNotify;
 
-/** 現在看著哪裡：{ room, home, covered } 聊天室（covered＝上面蓋著小程式或訊息串）、{ inbox:true } 聊天列表、{} 其他 */
+/** 現在看著哪裡：{ room, home, covered, read } 聊天室（covered＝上面蓋著小程式或訊息串，read＝在這裡看過到哪一則）、{ inbox:true } 聊天列表、{} 其他 */
 export function looking() {
   if (document.hidden) return {};
   try {
     const w = document.querySelector('.wos-win.top iframe')?.contentWindow, X = w?.WarmthLinkExt, C = X?.S?.chat;
-    if (C && !w.WarmthLink.hidden()) return { room: C.id, home: C.info?.parent || C.id, covered: !!X.over?.stage };
+    if (C && !w.WarmthLink.hidden()) return { room: C.id, home: C.info?.parent || C.id, covered: !!X.over?.stage, read: C.readUp || 0 };
     if (!C && w?.WOS?.instance?.()?.state?.view !== 'chat' && w?.document.querySelector('[data-cs-tab="inbox"]')) return { inbox: true };
     if (w?.document.querySelector('.rq-req')) return { asks: true };   // 正在看「新的朋友」
   } catch { /* 那一頁正在換 */ }
@@ -37,13 +37,13 @@ function badge(r) {
 const face = async (id) => { try { return (await vault.get('face', id))?.u || ''; } catch { return ''; } };
 const open = (x) => window.WarmthOS?.nav(new URL('os/Link.html#room=' + x.room + '&msg=' + x.id + (x.thread ? '&thread=' + x.thread : '') + (x.call ? '&call=1' : ''), document.baseURI).href, {});
 
-let off = null, timer = 0, last = null, busy = false, again = false, owner = '', call = null, rang = 0, since = 0;   // since：開始盯著的時間（伺服器的鐘），更早的不補跳
+let off = null, timer = 0, last = null, busy = false, again = false, owner = '', call = null, rang = 0, since = 0, up = '';   // up：現在跳著的橫幅；since：開始盯著的時間（伺服器的鐘），更早的不補跳
 const met = new Set(), MEET = { invite: '用你的邀請加了你', meet: '你們已經是好友了' };   // 跳過的申請與新好友；自己按下同意的由那一頁先記進來
 /** 電話不響了：接了、掛了、點開了或過了 30 秒 */
 const hang = () => { const c = call; if (!c) return; call = null; clearTimeout(c.t); c.stop?.(); island()?.friendOff?.(c.key); };
 
 async function show(x, now) {
-  const P = settings(), at = looking(), here = at.room === x.room || (x.thread && at.home === x.room); if (!P.notify || (here && !at.covered)) return;
+  const P = settings(), at = looking(), here = at.room === x.room || (x.thread && at.home === x.room); if (!P.notify || (here && (!at.covered || (!x.thread && !x.call && x.id <= at.read)))) return;   // 剛看過就點開小程式的那一則不再跳
   const full = P.preview === 'full', key = 'room:' + (x.thread || x.room), age = Math.max(0, now - Date.parse(x.at)); if (age > NEW) return;
   const what = x.call === 'videocall' ? '視訊通話' : '語音通話', say = x.call ? what : full ? gist(x.text) : '傳了一則訊息', text = x.group ? x.who + '：' + say : say;
   center()?.friend?.({ key, room: x.room, id: x.id, thread: x.thread || '', call: !!x.call, name: x.title, text: x.call || full ? text : '傳了一則訊息', at: Date.parse(x.at), full: full || !!x.call });
@@ -56,7 +56,7 @@ async function show(x, now) {
     return;
   }
   if (!quiet() && Date.now() - rang > 1500) { rang = Date.now(); ring(x.group ? '' : x.from, 'msg'); }
-  if (!at.inbox) island()?.friend?.({ key, name: x.title, text, avatar: pic, tap: () => open(x) });
+  if (!at.inbox) { up = key; island()?.friend?.({ key, name: x.title, text, avatar: pic, tap: () => open(x) }); }
 }
 
 /** 有人想加我、剛成為好友。只跳一下、響一聲，不留在這台裝置；「好友申請」的通知關著就只剩數字 */
@@ -73,7 +73,7 @@ async function look() {
     const r = await rpc('news', { p_after: last == null ? null : 0 }); if (me !== owner || !r) return;
     badge(r);
     if (last != null) {
-      if (r.items.length < 8) center()?.friendsRead?.(r.items.map((x) => 'room:' + (x.thread || x.room)));   // 看過的從通知中心拿掉；一次最多回八個聊天室，滿了就先不動
+      if (r.items.length < 8) { const left = r.items.map((x) => 'room:' + (x.thread || x.room)); center()?.friendsRead?.(left); if (up && !left.includes(up)) { island()?.friendOff?.(up); up = ''; } }   // 看過的從通知中心拿掉，橫幅還在就收起來；一次最多回八個聊天室，滿了就先不動
       if (call && !r.items.some((x) => x.id === call.id && x.call)) hang();
       const now = Date.parse(r.now) || Date.now(), at = looking(); for (const x of r.items.filter((y) => y.id > last).slice(0, 3).reverse()) await show(x, now);
       const fresh = (list) => (list || []).filter((x) => Date.parse(x.at) > since);

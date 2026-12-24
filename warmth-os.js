@@ -1357,6 +1357,8 @@
       if (at.pathname === u.pathname) { u.hash = at.hash; w.url = u.href; }
     } catch { /* 讀不到就照原本的 */ }
   }
+  // 同一個入口又點一次、用的是留著的那一頁：裡面可能已經走到別人那裡了，請它回到這個入口的第一頁（從多工切換器回來的不用）
+  const again = (w) => { try { if (!w.unloaded) w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:again")); } catch { /* 略過 */ } };
   function discardFrame(w) {
     clearTimeout(w.loadT);
     clearTimeout(w.warmT);
@@ -3007,7 +3009,7 @@
     const from = topW();
     let w = unpark(page, url);
     const reused = !!w;
-    if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
+    if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); again(w); }
     else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
     w.el.classList.add("wos-entering");
@@ -3060,7 +3062,7 @@
     begin();
     const old = topW(), cached = unpark(page,url);
     const w = cached || makeWin(page,url);
-    if (cached) { setCover(w,false); w.el.classList.remove("hid"); }
+    if (cached) { setCover(w,false); w.el.classList.remove("hid"); again(w); }
     w.el.classList.add("pre");
     const controller = new AbortController();
     pendingTab = { target: w, controller };
@@ -3129,7 +3131,7 @@
           const dest = new URL(target.frame.contentWindow.location.href);
           dest.hash = into;
           target.frame.contentWindow.location.replace(dest.href);
-        }
+        } else again(target);
       } catch { /* 略過 */ }
       popTo(idx);
       return true;
@@ -3141,7 +3143,7 @@
           const dest = new URL(loc.href);
           dest.hash = into;
           loc.replace(dest.href);   // 修改分頁，不要在外殼的返回歷程中多加一步
-        }
+        } else again(wins[idx]);
       } catch { /* 略過 */ }
       return true;
     }

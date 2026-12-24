@@ -34,8 +34,8 @@ export default function (X) {
   X.salt((m, C) => { const t = m.kind === 'text' ? hint(m, C) : null; if (!t) return ''; wake(C); return t.x ? 'cx' + t.x.state + t.x.due : 'cr'; });
   X.look((node, m, C) => {
     const t = m.kind === 'text' ? hint(m, C) : null, col = t && node.querySelector('.lk-col'), bub = col?.querySelector(':scope > .lk-bub'); if (!bub) return;
-    const line = t.x ? h('button.mcal-hint.set', { onclick: () => X.mini('calendar', t.x.id) }, icon(t.x.state === 'ask' ? 'hourglass' : 'calendar-check'), h('span', (t.x.state === 'ask' ? '等確認' : '已在共同日程') + ' · ' + say({ at: t.x.due, allDay: t.x.data.allDay })))
-      : h('button.mcal-hint', { onclick: () => add(C, m, t.r) }, icon('calendar-plus'), h('span', '加到共同日程 · ' + say(t.r)));
+    const line = t.x ? h('button.mcal-hint.set', { onclick: () => X.mini('calendar', t.x.id) }, icon(t.x.state === 'ask' ? 'hourglass' : 'calendar-check'), h('span', (t.x.state === 'ask' ? '等確認' : '已在共同日程') + ' · ', h('span', say({ at: t.x.due, allDay: t.x.data.allDay }))))
+      : h('button.mcal-hint', { onclick: () => add(C, m, t.r) }, icon('calendar-plus'), h('span', '加到共同日程 · ', h('span', say(t.r))));
     bub.after(line);
   });
   // 畫面上有約定時才讀這個聊天室的共同日程：看看這句話是不是已經有人加過

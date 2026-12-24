@@ -592,15 +592,25 @@
     // 手機的返回一次退一層：面板 → 子頁 → 分類 → 第一頁。別的地方直接開到某一類的，返回就是回到原本那裡
     var linked = '';
     grid.addEventListener('click', function (e) { var b = e.target.closest('.sh-cat'); if (b) { linked = ''; setMode('cat', b.getAttribute('data-cat')); } });
-    var prevBack = W.handleBack;
-    W.handleBack = function () {
-      if (prevBack && prevBack.call(W)) return true;
-      var I = null; try { I = W.instance(); } catch (e) { /* 還沒準備好 */ }
+    var prevBack = W.handleBack, prevDrag = W.nestDrag;
+    function stepBack(go) {
+      var I = null, box = document.querySelector('dialog[open]'), over = document.querySelector('.st-over,.hs-dim'); try { I = W.instance(); } catch (e) { /* 還沒準備好 */ }
       var st = I && I.state || {};
-      if (st.sheet) { I.setState({ sheet: '' }); return true; }
-      if (st.page) { if (linked === st.page) return false; I.setState({ page: null }); return true; }
+      if (over) { if (go) over.click(); return true; }   // 語言、誰來留便利貼
+      if (box) { if (go && box.dispatchEvent(new Event('cancel', { cancelable: true }))) box.close(); return true; }   // 性能與流暢度、草稿與復原…
+      if (st.sheet) { if (go) I.setState({ sheet: '' }); return true; }
+      if (st.page) { if (linked === st.page) return false; if (go) I.setState({ page: null }); return true; }
       if (mode !== 'cat' || linked) return false;
-      setMode('hub'); return true;
+      if (go) setMode('hub'); return true;
+    }
+    W.handleBack = function () { return !!(prevBack && prevBack.call(W)) || stepBack(true); };
+    // 從左緣往右拖也一樣：畫面裡還有上一層時，只跟著手指動一點、放開退那一層；都沒有才拉整個視窗
+    W.nestDrag = function () {
+      var d = prevDrag ? prevDrag.apply(W, arguments) : null; if (d || !stepBack(false)) return d;
+      return {
+        move: function (p) { sc.style.transform = 'translate3d(' + Math.min(26, p * 80).toFixed(1) + 'px,0,0)'; },
+        end: function (p, v) { sc.style.transform = ''; if (p > 0.33 || v > 0.0009) W.handleBack(); }
+      };
     };
     hub.addEventListener('click', function (e) { if (e.target.closest('.sh-x')) setMode('hub'); });
     hub.querySelector('input').addEventListener('input', function (e) { q = e.target.value; if (q.trim()) { mode = 'q'; apply(); } else setMode('hub'); });

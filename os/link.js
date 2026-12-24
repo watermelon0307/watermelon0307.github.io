@@ -306,7 +306,7 @@
 
   // ---------- 畫面切換 ----------
   /** 網址跟著現在開的聊天室走：外殼把收起來的視窗留著重用，是照網址認裡面是誰的聊天 */
-  function address(id) { const h=id?'#room='+id:''; try { if (location.hash!==h) history.replaceState(null,'',h||location.pathname+location.search); } catch { /* 改不了就照原本的 */ } }
+  function address(id) { const h=id?'#room='+id:''; try { if (location.hash!==h && !(id && location.hash.startsWith(h+'&'))) history.replaceState(null,'',h||location.pathname+location.search); } catch { /* 改不了就照原本的 */ } }
   function go(v) { S.nav.push(v); render(true); }
   function back() {
     if (S.nav.length <= 1 || (directRoute && S.nav.length === 2)) return false;
@@ -506,10 +506,10 @@
   }
   /** 離開這個聊天室。從聊天列表直接點進來的，這一頁馬上就收掉了：要說的話（已封鎖、被移出、沒打開）由外殼在下一頁說 */
   function leaveToHome(say) {
-    const on = !!S.chat; stopChat(); address(); closeViewer(); closeSheet(); S.nav = [{ v: 'home' }];   // 先收乾淨：外殼的返回會先問這一頁還有沒有疊著的東西，有的話只退一步
+    const on = !!S.chat; stopChat(); closeViewer(); closeSheet(); S.nav = [{ v: 'home' }];   // 先收乾淨：外殼的返回會先問這一頁還有沒有疊著的東西，有的話只退一步
     if (directRoute && W?.back && ['wos-parked', 'wos-covered'].some(x=>document.documentElement.classList.contains(x))) return;   // 人已經在看別的頁（還在打開時就離開了）：外殼的返回收的是最上面那一頁，不能動它；回到這裡時再重新打開
     if (directRoute && W?.back) { if (on) W.back(); if (say) setTimeout(() => { TOPW?.WarmthOS.toast?.(say); }, 480); return; }   // on：自己按了退出、伺服器也剛好說你不在了，只退一次
-    render(); if (S.listW) S.listW.now(); if (say) toast(say);
+    address(); render(); if (S.listW) S.listW.now(); if (say) toast(say);   // 上面兩種留著網址：回到這裡、再點進來時照它重新打開
   }
   function blocksSheet() {
     var box = el('div.lk-list', null, el('p.lk-loading', { role: 'status', text: '讀取中…' }));

@@ -2050,6 +2050,7 @@
       if (!I18) { W.toast(T('lang.unloaded', '語言切換尚未載入')); return; }
       var ov = document.createElement('div');
       ov.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:var(--wk-scrim)');
+      ov.className = 'st-over';   // 按返回先收這一張（os/settings-hub.js）
       var card = document.createElement('div');
       card.setAttribute('style', 'width:100%;max-width:420px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));background:var(--wk-surface-solid);color:var(--wk-ink);border-radius:24px;overflow:hidden;box-shadow:var(--wk-edge),var(--wk-float-shadow)');
       var prefs = window.WarmthLanguages;
@@ -2223,7 +2224,7 @@
       if (id === 'feedback') { W.go('Feedback.html', b); return; }
       if (id === 'tone') { try { var Tn = window.top.YWTone; if (Tn && Tn.sheet) { Tn.sheet(); return; } } catch (er2) { /* 略過 */ } W.toast('內容安全暫時打不開'); return; }
       if (id === 'length') { try { var Ln = window.top.YWLen; if (Ln) { Ln.sheet(); return; } } catch (er) { /* 略過 */ } W.toast('回覆長度暫時打不開'); return; }
-      if (id === 'notice') { try { var N = window.top.YWNotice; if (N) { N.open(); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('公告暫時打不開'); return; }
+      if (id === 'notice') { try { var N = window.top.YWNotice, wait = 0; if (N) { wait = setTimeout(function () { W.toast('正在讀取公告…'); }, 600); Promise.resolve(N.open()).then(function () { clearTimeout(wait); }); return; } } catch (er) { /* 略過 */ } if (W.toast) W.toast('公告暫時打不開'); return; }
       if (id === 'phone') { W.go('PhoneAgent.html', b); return; }
       if (id === 'meituan') {
         e.preventDefault(); e.stopPropagation();
@@ -2831,7 +2832,7 @@
       layer.classList.toggle('wos-paneon', k !== 'inbox');
     }
     // 微信風格（wx.js）蓋上來之後，返回鍵由它那邊接手（它的分頁不是這裡的）
-    W.hubBack(function () { return layer.classList.contains('wx-on') ? '' : cur; }, function () { return panes.hub; }, function () { setTab('contacts'); });
+    W.hubBack(function () { return layer.classList.contains('wx-on') || inst.state.view === 'chat' ? '' : cur; }, function () { return panes.hub; }, function () { setTab('contacts'); });
     nav.addEventListener('click', function (e) {
       var b = e.target.closest('[data-wos-tab]');
       if (!b) return;
@@ -3745,7 +3746,44 @@
         try { sessionStorage.setItem('warmth.group.open', id); } catch (e) { return false; }
         W.go('Group.html'); return true;
       }
-      if (!(inst.state.view === 'chat' && inst.state.who === k)) inst.openChat(k); return true; };
+      if (!(inst.state.view === 'chat' && inst.state.who === k)) inst.openChat(k);
+      try { if (sessionStorage.getItem('wos.openConv') === id) direct = true; } catch (e) { /* 略過 */ }   // 別的畫面叫我打開的（外殼要打開才會留這一筆）
+      return true; };
+    // 按返回、從左緣往右拖，一次退一層（跟真人好友的聊天室一樣）：疊在聊天室上面的先收，再回聊天列表；
+    // 從別的畫面直接打開的那段聊天（direct）沒有經過列表，照舊回那個畫面
+    var direct = false, openRoom = inst.openChat, prevBack = W.handleBack, prevDrag = W.nestDrag;
+    inst.openChat = function () { direct = false; return openRoom.apply(inst, arguments); };
+    document.addEventListener('wos:hidden', function () { direct = false; });   // 離開過、再從「聊天」進來就是平常的聊天室
+    function cover() {   // 看得到的那一張：訊息選單、＋ 面板、紅包、唱歌、通信設定…
+      return [].filter.call(document.querySelectorAll('[aria-modal="true"]'), function (e) {
+        return !e.closest('.out,.xp-out,.wos-nest') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+      }).pop();
+    }
+    function stepBack(go) {
+      var s = inst.state, el = s.view === 'chat' ? cover() : null, up = el || s.sheet || s.prof || s.side || s.emoOn || s.stkOn;
+      if (s.view !== 'chat' || (s.call && !s.mini) || (direct && !up)) return '';
+      if (go && el) {
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        if (cover() === el) (el.querySelector('[aria-label^="關閉"],[data-a="no"]') || el).click();
+      } else if (go) inst.setState(s.sheet ? { sheet: '' } : s.prof ? { prof: false } : s.side ? { side: false } : up ? { emoOn: false, stkOn: false } : { view: 'inbox', side: false, sheet: '' });
+      return up ? 'over' : 'list';
+    }
+    W.handleBack = function () {
+      if (!document.querySelector('.wos-nest.on') && stepBack(true)) return true;
+      return prevBack ? prevBack.apply(W, arguments) : false;
+    };
+    W.nestDrag = function () {
+      var d = prevDrag ? prevDrag.apply(W, arguments) : null, to = d ? '' : stepBack(false), room = to && document.querySelector('.cr-room');
+      if (!room) return d;
+      var css = room.style, was = [css.transform, css.transition], wd = room.offsetWidth || 1;
+      return {
+        move: function (p) { if (to === 'list') { css.transition = 'none'; css.transform = 'translate3d(' + (Math.max(0, Math.min(1, p)) * wd).toFixed(1) + 'px,0,0)'; } },
+        end: function (p, v) {
+          css.transition = was[1];
+          if (p > 0.33 || v > 0.0009) W.handleBack(); else css.transform = was[0];
+        }
+      };
+    };
     // 微信風格（wx.js）用：真的對話、角色與對應表
     inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, reload: function () { return load(); } };
     // 親情線的角色（data.familyLock，例如大肥魚）：聊天室頂端好感度的等級名稱用親情版；原本那組的「心動／摯愛」是戀愛向
@@ -3832,12 +3870,12 @@
     function openPending() {
       var id = null;
       try { id = sessionStorage.getItem('wos.openConv'); sessionStorage.removeItem('wos.openConv'); } catch (e) { id = null; }
-      if (id) inst.__openConv(id);
+      if (id && inst.__openConv(id)) direct = true;
       // 主畫面的「好感度等級」小組件：網址帶 #aff=<聊天 id>，打開那段聊天，再打開「心情與好感」
       var m = /[#&]aff=([\w-]+)/.exec(location.hash || '');
       if (m) {
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 留著也只會再開一次 */ }
-        if (inst.__openConv(m[1])) inst.setState({ side: true, hint: false, calSel: null, prof: false });
+        if (inst.__openConv(m[1])) { direct = true; inst.setState({ side: true, hint: false, calSel: null, prof: false }); }
       }
     }
 

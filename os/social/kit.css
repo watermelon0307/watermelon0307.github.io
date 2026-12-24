@@ -233,6 +233,7 @@ html.wos-wide .so-sheet { left: max(0px, calc((100% - 560px) / 2)); right: max(0
 .so-viewer .strip > div { flex: 0 0 100%; height: 100%; display: grid; place-items: center; scroll-snap-align: center; scroll-snap-stop: always; padding: calc(env(safe-area-inset-top, 0px) + 60px) 0 calc(env(safe-area-inset-bottom, 0px) + 72px); }
 .so-viewer .strip img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .so-viewer .top, .so-viewer .bot { position: absolute; left: 0; right: 0; display: flex; align-items: center; padding: 0 8px; } .so-viewer .top { top: calc(env(safe-area-inset-top, 0px) + 8px); } .so-viewer .bot { bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); justify-content: center; gap: 8px; padding: 0 24px; text-align: center; font-size: 14px; line-height: 1.6; }
+.so-viewer .bot > p { min-width: 0; max-height: 4.8em; overflow-y: auto; overflow-wrap: anywhere; } .so-viewer .bot > .so-ib { flex: none; }
 .so-viewer .top > span { flex: 1; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; } .so-viewer .so-ib { color: inherit; }
 
 /* ── 圖片 ── */

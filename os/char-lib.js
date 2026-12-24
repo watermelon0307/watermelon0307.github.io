@@ -66,7 +66,7 @@
           return r.text().then(function (txt) {
             var d = null; try { d = txt ? JSON.parse(txt) : null; } catch (e) { d = txt; }
             if (r.ok) return d;
-            var code = d && d.code, msg = String((d && (d.message || d.error)) || ''), m = /LIB_([A-Z]+):\s*(.*)$/.exec(msg);
+            var code = d && d.code, msg = String((d && (d.message || d.error)) || ''), m = /(?:LIB|LINK)_([A-Z]+):\s*(.*)$/.exec(msg);
             // 登入過期：讀取改用訪客身分再試一次
             if ((r.status === 401 || code === 'PGRST301' || code === 'PGRST302') && tk && mode === 'try') return req(path, Object.assign({}, opt, { auth: 'anon' }));
             if (m) throw fail(LIBERR[m[1]] || 'bad', m[2]);
