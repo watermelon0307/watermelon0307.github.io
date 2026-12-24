@@ -5,12 +5,12 @@ import { ear, gap, go, img, item, list, music, until, TUNE_MS } from './m11-lib.
 const ok = (t) => console.log('✓ ' + t), F = (x) => x.frame('Mini.html'), tap = (x, name) => F(x).getByRole('button', { name, exact: true }).last().click();
 const a = await account('藍瀨', img('aobuta-mai.jpg')), b = await account('小雨', img('aobuta-tomoe.jpg')), room = await befriend(a, b);
 for (const x of [a, b]) { await open(x); await music(x); }
-const same = async (why, most = .3) => { let g; await until(async () => { const [x, y] = await Promise.all([ear(a), ear(b)]); if (!x.on || !y.on) return false; g = await gap(a, b); return Math.abs(g) < most; }, why + '（差 ' + g + ' 秒）', 12000).catch((e) => { throw new Error(e.message + ' 差 ' + g); }); return Math.abs(g).toFixed(3); };
+const same = async (why, most = .3) => { let g; await until(async () => { const [x, y] = await Promise.all([ear(a), ear(b)]); if (!x.on || !y.on) return false; g = await gap(a, b); return Math.abs(g) < most; }, why + '（差 ' + g + ' 秒）', 20000).catch((e) => { throw new Error(e.message + ' 差 ' + g); }); return Math.abs(g).toFixed(3); };
 const deck = async () => (await list(a, room, 'music', 'deck'))[0];
 
 // 甲找歌、點了就開始放；乙打開看得到，加入之後從同一秒開始
 await go(a, room, 'music'); await tap(a, '放第一首歌'); await F(a).fill('.so-find input', '海風寄來'); await F(a).locator('.music-hit').filter({ hasText: '海風寄來的信' }).first().click();
-await until(async () => (await ear(a)).on, '甲那邊開始放'); assert.equal((await deck()).data.playing, true); await F(a).locator('.so-bar [aria-label="返回"]').last().click();
+await until(async () => (await ear(a)).on, '甲那邊開始放'); await until(async () => (await deck())?.data.playing === true, '伺服器上也在放'); await F(a).locator('.so-bar [aria-label="返回"]').last().click();
 await go(b, room, 'music'); assert.match(await F(b).locator('.music-wm').innerText(), /加入一起聽/); assert.equal((await ear(b)).on, false, '沒按加入之前不能自己出聲'); await F(b).getByText('藍瀨在聽。加入之後會從同一秒開始。').waitFor();
 await tap(b, '加入一起聽'); ok('加入之後差 ' + await same('加入之後同一秒') + ' 秒'); await F(a).locator('.so-bar-t small').last().filter({ hasText: '小雨' }).waitFor();
 

@@ -69,7 +69,8 @@ export class Reader {
   #lay(p) {
     this.p = p; const { dir, from, to } = this.turn, deg = -180 * p, back = p > .5, lift = Math.sin(p * Math.PI); this.leaf.style.transform = `perspective(${Math.round(this.pw * 5.6)}px) rotateY(${deg.toFixed(2)}deg)`; this.F.style.visibility = back ? 'hidden' : 'visible'; this.B.style.visibility = back ? 'visible' : 'hidden'; this.leaf.lastChild.style.opacity = (lift * .34).toFixed(3); this.#cast(back ? lift * .5 : 0, back ? 0 : lift * .5); this.#look(from + (to - from) * (dir > 0 ? p : 1 - p));
   }
-  #stop() { cancelAnimationFrame(this.raf); this.turn = null; this.leaf.hidden = true; }
+  /** 翻到一半版面變了（轉方向、底下的按鈕收起來）：自己在翻的就算翻到了，手指拉著的回到原來那頁 */
+  #stop() { cancelAnimationFrame(this.raf); const t = this.turn, ok = t && !this.d; this.turn = null; this.leaf.hidden = true; this.cam.classList.remove('from-front', 'to-back'); if (ok) { this.i = t.dir > 0 ? t.b : t.a; this.side = t.side; setTimeout(() => this.o.onturn?.(this.i, this.side), 0); } }
   #end(done) { const t = this.turn; this.turn = null; if (done) { this.i = t.dir > 0 ? t.b : t.a; this.side = t.side; } this.cam.classList.remove('from-front', 'to-back'); this.#show(); if (done) this.o.onturn?.(this.i, this.side); }
   #run(from, to, ms, step, done, f = ease) { cancelAnimationFrame(this.raf); if (calm.matches || ms < 20) { step(to); done(); return; } const t0 = performance.now(), tick = (t) => { const k = clamp((t - t0) / ms, 0, 1); step(from + (to - from) * f(k)); if (k < 1) this.raf = requestAnimationFrame(tick); else done(); }; this.raf = requestAnimationFrame(tick); }
   /** 翻到第 i 個跨頁；side 0 左頁 1 右頁（只有一次看一頁時有差） */

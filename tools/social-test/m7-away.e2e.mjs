@@ -34,7 +34,7 @@ await more(A, '刪掉這本'); await sleep(400); await a.shot('m7-drop'); await 
 
 // ---- 被移出群組 ----
 await a.rpc('kick', { p_room: group, p_user: b.me.id }); await sleep(900); const more2 = B.getByLabel(/^第 \d 天，加一站$/).first(); await more2.fill('人已經不在群裡了'); await more2.press('Enter'); await sleep(1500); await b.shot('m7-kicked'); await until(B, '被移出的人看得到是怎麼回事', () => document.body.textContent.includes('你已經不在這個聊天裡了'), null, 40000); check(!(await rows('stop')).some((x) => x.title === '人已經不在群裡了'), '移出之後加不進去'); check((await rows('stop')).length === 5, '群裡的行程都還在'); await a.p.waitForTimeout(200);
-await until(A, '少了一個人，畫面照常', () => document.querySelectorAll('[data-stop]').length === 5); const L = await visit(a, 'Link.html#room=' + group, '.lk-minicard'); await sleep(600); check(/花瓶岩/.test(await L.locator('body').textContent()), '發到聊天的那一站，在聊天裡'); await a.shot('m7-card');
+A = await go(a, trip.id); await until(A, '少了一個人，畫面照常', () => document.querySelectorAll('[data-stop]').length === 5); const L = await visit(a, 'Link.html#room=' + group, '.lk-minicard'); await sleep(600); check(/花瓶岩/.test(await L.locator('body').textContent()), '發到聊天的那一站，在聊天裡'); await a.shot('m7-card');
 // 聊天室開著、走進沒訊號的地方：從卡片一樣打得開
 await a.ctx.route(API + '/**', (r) => r.abort()); await L.locator('.lk-minicard').last().click(); await until(L, '從聊天裡的卡片打開，沒網路也看得到', () => document.querySelectorAll('[data-stop]').length === 5 && document.body.textContent.includes('現在連不上，先看上次存的'), null, 40000); await sleep(500); await a.shot('m7-card-open'); await a.ctx.unroute(API + '/**');
 for (const x of [a, b]) check(!x.errors.length, x.nick + '那邊沒有程式錯誤', x.errors.join('；')); void room; await done(); process.exit(0);

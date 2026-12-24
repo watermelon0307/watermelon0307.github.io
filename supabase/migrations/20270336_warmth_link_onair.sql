@@ -135,7 +135,8 @@ begin
   select * into i from public.warmth_mini_items where id = p_id and not gone for update;
   if i.id is null then raise exception 'LINK_GONE: 這個已經不在了'; end if;
   o := i.data; st := i.state; t := public.warmth_link__tick(); pos := public.warmth_link__play_pos(o); here := public.warmth_link__play_here(i.id);
-  lead := public.warmth_link__lead(rid, me) or (show and i.author = me);
+  -- 兩個人的聊天沒有管理者（兩邊都算）：放映只認開場的那個人，不然「只有放映的人能控制」擋不住對方
+  lead := (show and i.author = me) or (not (show and direct) and public.warmth_link__lead(rid, me));
   may := lead or coalesce(o ->> 'who', 'any') <> 'lead';
   wait_ := public.warmth_link__num(d, 'lead', 0, 15000, 0);
   if show and st = 'done' and p_act not in ('undo', 'len') then raise exception 'LINK_TOO_LATE: 這一場已經散場了'; end if;
@@ -193,7 +194,7 @@ begin
         if not me = any (here) then raise exception 'LINK_FORBIDDEN: 加入一起聽之後才能投票跳過'; end if;
         insert into public.warmth_mini_marks(item, pid, kind) values (c.id, me, 'skip') on conflict do nothing;
         select count(*) into votes from public.warmth_mini_marks where item = c.id and kind = 'skip' and pid = any (here);
-        if (lead and may) or c.author = me or votes * 2 >= cardinality(here) then o := public.warmth_link__turn(i, me, 'next', false, 900, v) || '{"act":"skip"}';
+        if lead or (c.author = me and may) or votes * 2 >= cardinality(here) then o := public.warmth_link__turn(i, me, 'next', false, 900, v) || '{"act":"skip"}';
         else update public.warmth_mini_items set rev = v where id = c.id; end if;
       end if;
     when p_act = 'move' and not show then

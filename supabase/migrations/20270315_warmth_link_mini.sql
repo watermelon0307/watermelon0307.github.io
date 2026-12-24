@@ -335,7 +335,8 @@ begin
       and not exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = i.author)
      order by i.rev fetch first 400 rows with ties) x;   -- 同一次動作會讓好幾個東西有同一個 rev：剛好卡在邊界也要整批給完
   return jsonb_build_object('room', rid, 'items', out, 'more', n >= 400, 'rev', case when n >= 400 then last_ else top_ end, 'now', now(), 'lead', public.warmth_link__lead(rid, me))
-    || case when p_app is null then '{}'::jsonb else jsonb_build_object('config', coalesce((select a.config from public.warmth_mini_apps a where a.room_id = rid and a.app = p_app), '{}'::jsonb)) end;   -- 別人改了設定，開著的人也馬上知道
+    || case when p_app is null then '{}'::jsonb else jsonb_build_object('config', coalesce((select a.config from public.warmth_mini_apps a where a.room_id = rid and a.app = p_app), '{}'::jsonb),
+      'crew', (select coalesce(jsonb_agg(m.user_id order by m.user_id), '[]'::jsonb) from public.warmth_link_members m where m.room_id = rid)) end;   -- 別人改了設定、有人進來或離開，開著的人也馬上知道
 end $$;
 
 create or replace function public.warmth_link_mini_get(p_ids uuid[]) returns jsonb

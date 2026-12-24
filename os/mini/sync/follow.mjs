@@ -36,6 +36,8 @@ export class Follower {
     // 剛開始播的頭一秒聲音還沒穩，先不追
     this.#pace(this.chasing && !(this.settle && performance.now() - this.settle < 900 && far < .6) ? 1 - Math.max(-MOST, Math.min(MOST, gap / 7)) : 1);
   }
+  /** 自己剛調過差幾秒：馬上跳到新的位置，不要慢慢追，才聽得出來調對了沒 */
+  jump() { const s = this.read(); if (s?.playing && this.player.ready && now() >= s.at) { this.jumped = performance.now(); this.#pace(1); this.player.seek(Math.max(0, this.want() + this.lag)); } this.tick(); }
   #pace(x) { if (this.player.rate && this.speed !== x) { this.speed = x; this.player.rate(x); } }
   stop() { this.live = false; clearTimeout(this.t); }
 }

@@ -48,6 +48,8 @@ export class MiniStore {
   }
   close() { this.w?.stop(); clearTimeout(this.saveT); clearTimeout(this.ripeT); this.#keep(); this.subs.clear(); }
   #keep() { if (this.loaded === true) vault.set('kv', this.cacheKey, { at: Date.now(), rev: this.rev, lead: this.lead, items: [...this.items.values()] }); }
+  /** 有人進來或離開：請開著的小程式重新拿一次名單（onCrew 由 host.mjs 接） */
+  #crew(ids) { if (!ids) return; const now = ids.join(), was = this.crew; this.crew = now; if (was !== undefined && was !== now) this.onCrew?.(); }
   sync() {
     if (this.busy) { this.again = true; return this.busy; }
     return (this.busy = (async () => {
@@ -57,7 +59,7 @@ export class MiniStore {
           do {
             r = await rpc('mini', { p_room: this.room, p_app: this.app, p_since: this.rev });
             for (const x of r.items) this.#take(x);
-            this.rev = r.rev; this.lead = !!r.lead; this.base = r.room; if (r.config) this.config = r.config; this.skew = Date.parse(r.now) - Date.now();
+            this.rev = r.rev; this.lead = !!r.lead; this.base = r.room; if (r.config) this.config = r.config; this.#crew(r.crew); this.skew = Date.parse(r.now) - Date.now();
           } while (r.more);
         } while (this.again);
         const due = this.#ripe(); if (due.length) await this.refresh(due);
@@ -108,7 +110,7 @@ export class MiniStore {
     const tail = p.catch(() => {}); this.line.set(id, tail); tail.then(() => { if (this.line.get(id) === tail) this.line.delete(id); });
     return p;
   }
-  async #send(name, args) { for (let i = 0; ; i++) { try { return await rpc(name, args); } catch (e) { if (e.code !== 'NET' || i >= 2) throw e; await wait(700 * (i + 1)); } } }   // 同一個編號重送，不會變成兩筆
+  async #send(name, args) { for (let i = 0; ; i++) { try { return await rpc(name, args); } catch (e) { if (['LINK_FORBIDDEN', 'LINK_GONE'].includes(e.code)) this.sync().catch(() => {}); if (e.code !== 'NET' || i >= 2) throw e; await wait(700 * (i + 1)); } } }   // 同一個編號重送，不會變成兩筆
   /** 新增。回傳的 promise 上有 .id，不用等就能拿來開頁 */
   add(kind, patch = {}, id = uuid()) {
     const op = { t: 'new', kind, patch }, p = this.#queue(id, op, async () => { const r = await this.#send('mini_put', { p_room: this.room, p_app: this.app, p_kind: kind, p_id: id, p_item: wire(patch), p_ver: null }); this.#take(r.item); return this.items.get(id); });

@@ -53,7 +53,7 @@ export class Play {
     this.#beat();
   }
   /** 被移出聊天室、不是好友了、登出了：馬上停，不等下一次回報 */
-  #lose(e) { if (!this.joined) return; this.joined = false; clearTimeout(this.timer); this.lost?.(e); this.tell(); }
+  #lose(e) { if (!this.joined) return; this.joined = false; clearTimeout(this.timer); this.lost?.(e); this.tell(); this.store.sync().catch(() => {}); }   // 再問一次，畫面才知道自己已經不在了
   async leave(quiet = false) { const was = this.joined; this.joined = false; clearTimeout(this.timer); this.tell(); if (was) await this.act('here', { on: false }).catch((e) => { if (!quiet) throw e; }); }
   close() { clearTimeout(this.timer); this.off?.(); this.subs.clear(); if (this.wake) { document.removeEventListener('visibilitychange', this.wake); window.removeEventListener('online', this.wake); this.wake = null; } }
 }

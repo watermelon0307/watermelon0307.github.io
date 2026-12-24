@@ -26,7 +26,7 @@ export const track = (id, ms) => { const s = SONGS.find((x) => x.id === id); ret
 let n = 0; export const uid = () => `11000000-0000-4000-8000-${(Date.now() % 1e9).toString(16).padStart(8, '0')}${(++n).toString(16).padStart(4, '0')}`;
 export const put = async (who, room, app, kind, item, id = uid()) => { await who.rpc('mini_put', { p_room: room, p_app: app, p_kind: kind, p_id: id, p_item: item, p_ver: null }); return id; };
 /** 開小程式：等到畫面好了 */
-export async function go(a, room, app, item) { await a.nav('Mini.html#room=' + room + '&app=' + app + (item ? '&item=' + item : '')); const f = a.frame('Mini.html'); await f.waitForSelector('.' + app + '-view', { timeout: 15000 }); await sleep(700); return f; }
+export async function go(a, room, app, item) { await a.nav('Mini.html#room=' + room + '&app=' + app + (item ? '&item=' + item : '')); const f = a.frame('Mini.html'); await f.waitForSelector(item ? '.so-view:not([inert]) .so-in > *' : '.' + app + '-view', { timeout: 15000 }); await sleep(700); return f; }
 export const until = async (fn, why, ms = 9000) => { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('等不到：' + why); await sleep(120); } };
 /** 假的影片網址 https://films.example.com/*：給一支真的能放、能跳秒數的檔案。a.films.down＝這個網址壞了 */
 export async function films(a, file = new URL('./m11-film.webm', import.meta.url)) {
