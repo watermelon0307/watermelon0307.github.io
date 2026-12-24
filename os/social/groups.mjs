@@ -15,12 +15,12 @@ function face(g, faces) {
   return who.length < 2 ? avatar({ id: g.id, nickname: g.name }, 44, { group: true }) : h('span.fg-mix', { 'aria-hidden': 'true', class: who.length === 3 && 'odd' }, who.map((p) => avatar(p, 18)));
 }
 /** 選好友 → 取名 → 建立。回傳聊天室編號 */
-export async function newGroup(stage, first = []) {
+export async function newGroup(stage, first = [], t = '') {
   const ids = await pickFriends(stage, { title: '選擇成員', value: first, max: 49, ok: '下一步' }); if (!ids?.length) return null;
-  const all = (await contacts().catch(() => null))?.friends || [], who = ids.map((i) => all.find((f) => f.id === i)).filter(Boolean), auto = who.slice(0, 3).map((f) => f.nickname).join('、'); let t = '';
-  const s = stage.sheet({ title: '群聊名稱', focus: true, body: [h('div.so-avs', { style: { '--d': '40px', marginBottom: '18px' } }, who.slice(0, 7).map((p) => avatar(p, 40))), field('名稱', input({ max: 30, raw: true, placeholder: auto || '週末桌遊', oninput: (x) => { t = x; }, onenter: () => s.f?.querySelector('button').click() }))],
-    foot: btn('建立群聊', stage.run(async () => { s.close((await rpc('group_create', { p_name: t.trim() || auto.slice(0, 30), p_ids: ids })).room); }), { kind: 'main' }) });
-  const r = await s.done; return typeof r === 'string' ? r : null;
+  const all = (await contacts().catch(() => null))?.friends || [], who = ids.map((i) => all.find((f) => f.id === i)).filter(Boolean), auto = who.slice(0, 3).map((f) => f.nickname).join('、'); let redo = false;
+  const s = stage.sheet({ title: '群聊名稱', focus: true, body: [h('div.so-avs', { style: { '--d': '40px', marginBottom: '18px' } }, who.slice(0, 7).map((p) => avatar(p, 40))), field('名稱', input({ value: t, max: 30, raw: true, placeholder: auto || '週末桌遊', oninput: (x) => { t = x; }, onenter: () => s.f?.querySelector('button').click() }))],
+    foot: btn('建立群聊', stage.run(async () => { try { s.close((await rpc('group_create', { p_name: t.trim() || auto.slice(0, 30), p_ids: ids })).room); } catch (e) { if (e.code === 'LINK_NO_INVITE') { redo = true; s.close(); } throw e; } }), { kind: 'main' }) });
+  const r = await s.done; return typeof r === 'string' ? r : redo ? newGroup(stage, ids, t) : null;   // 有人不開放：說了是誰，回到剛才選好的那幾位，拿掉他就好
 }
 /** 這台裝置上和角色開的群 */
 async function aiGroups() { try { const r = await window.WOS?.api?.('/api/conversations'); return (Array.isArray(r) ? r : []).filter((c) => c.type === 'group'); } catch { return []; } }

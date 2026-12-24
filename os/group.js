@@ -1434,6 +1434,18 @@
     if (t.matches && t.matches('[data-in="c-tagnew"]') && e.key === 'Enter' && cd) { e.preventDefault(); var v = t.value.trim().replace(/^#/, ''); if (v && cd.tags.indexOf(v) < 0 && cd.tags.length < 8) { readDraft(); cd.tags.push(v); rerenderKeep(); } return; }
     if (e.key === 'Escape' && !$('#gsheet').hidden) closeSheet();
   });
+  // 按返回、從左緣往右拖：先收開著的面板、從群聊資訊（或建立群的上一步）退一層，都沒有才離開這一頁
+  function stepBack(go) {
+    var el = [$('#gsheet'), $('#gment'), $('#gtools')].find(function (e) { return e && !e.hidden; }) || $('[data-g="i-back"],[data-g="c-prev"]');
+    if (go && el) { if (el.id === 'gsheet') closeSheet(); else if (el.id) el.hidden = true; else el.click(); }
+    return !!el;
+  }
+  var prevBack = W.handleBack, prevDrag = W.nestDrag;
+  W.handleBack = function () { return stepBack(true) || !!(prevBack && prevBack.apply(W, arguments)); };
+  W.nestDrag = function () {
+    var d = prevDrag ? prevDrag.apply(W, arguments) : null;
+    return d || !stepBack(false) ? d : { move: function () {}, end: function (p, v) { if (p > 0.33 || v > 0.0009) W.handleBack(); } };
+  };
 
   // ---------- 提示音 ----------
   function tone(kind) {

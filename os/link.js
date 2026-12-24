@@ -798,6 +798,8 @@
     if (u) { var im = document.createElement('img'); im.alt = ''; im.src = u; b.appendChild(im); b.appendChild(el('i')); }
     main.classList.toggle('hasbg', !!u);
   }
+  // 伺服器還沒有裝扮時，背景只存在這台裝置：在好友頁換了，收在後面的這個聊天室也跟著換
+  addEventListener('storage', function (e) { if (S.chat && !S.chat.look && e.key === 'warmth.link.bg.' + uid()) paintBg(); });
   function sepNode(t, withDay) { var d = dayLabel(t); return el(LK ? 'div.lk-sep.cr-div' : 'div.lk-sep', null, el('span', { text: (withDay && d !== '今天' ? d + ' ' : '') + hm(t) })); }
   // Derive the two directions from server receipts in this rendered room.
   // No text preview, local history copy or lookup by nickname. A late or

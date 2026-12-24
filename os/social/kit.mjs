@@ -74,8 +74,9 @@ export const progress = (v, max = 1, o = {}) => h('span.so-prog', { class: o.ton
 // ---------- 欄位 ----------
 /** 欄位外框：標題、右上角字數、說明、錯誤 */
 export function field(label, control, o = {}) {
-  const id = control.id || (control.id = 'so-f' + (++field.n)), hint = o.error || o.hint;
-  if (hint) control.setAttribute?.('aria-describedby', id + '-h');
+  // 記進元件自己的紀錄：重畫時沿用舊的輸入框，編號才會跟標題一起換，點標題、讀屏都還對得到
+  const put = (k, v) => { control.setAttribute?.(k, v); if (control.__p) control.__p.at[k] = v; };
+  const id = control.id || 'so-f' + (++field.n), hint = o.error || o.hint; if (!control.id) put('id', id); if (hint) put('aria-describedby', id + '-h');
   return h('div.so-fld', { key: o.key }, label && h('label', { for: id }, h('span', label), o.count != null && h('i', { data: { count: '' } }, o.count)), control, hint && h('p', { class: o.error ? 'err' : 'hint', id: id + '-h', role: o.error ? 'alert' : undefined }, hint));
 }
 field.n = 0;
@@ -245,9 +246,10 @@ export class Stage {
   }
   reset(n = 1) { while (this.layers.length) this.layers[this.layers.length - 1].close(); while (this.views.length > n) { const v = this.views.pop(); this.#kill(v); v.el.remove(); } const v = this.top; if (v) { v.el.style.visibility = ''; v.el.inert = false; } }
   /** 收起來又從同一個入口點進來（外殼的 wos:again）：回到網址說的那一頁（第 n 層），才不會點了甲、出來的是上次走到的乙。
-      打了字還沒存的留著。回傳 false＝那一頁已經返回掉了，要重新打開 */
+      要收掉的那幾頁有打了字還沒存的就先留著；搜尋的字不算，不然點了這個人，出來的是上次找的那一頁。回傳 false＝那一頁已經返回掉了，要重新打開 */
   again(n = 0) {
-    if (this.views.some((v) => v.ask) || [...this.root.querySelectorAll('textarea,input[type=text],input[type=search],input[type=tel]')].some((i) => i.value)) return true;
+    const stay = this.views.slice(0, n + 1), over = this.views.slice(n + 1);
+    if (over.some((v) => v.ask) || [...this.root.querySelectorAll('textarea,input[type=text],input[type=tel]')].some((i) => i.value && !stay.some((v) => v.el.contains(i)))) return true;
     if (this.views.length <= n) return false;
     if (this.views.length > n + 1) { this.reset(n + 1); const v = this.top; v.shows.forEach((f) => f()); v.redraw?.(); this.changed?.(v); }
     return true;

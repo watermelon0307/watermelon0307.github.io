@@ -198,7 +198,7 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-who-card.big { padding: 16px; margin-bottom: 12px; background: var(--surface); box-shadow: var(--edge), var(--shadow); }
 button.lk-who-card { width: 100%; text-align: left; }
 .lk-who-card > svg { flex: none; width: 16px; height: 16px; color: var(--ink3); }
-.lk-who-card b { font-size: 16.5px; }
+.lk-who-card b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 16.5px; }   /* 名字沒有空格又很長時換行，最多兩行，不要跑出卡片 */
 .lk-prof { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
 .lk-pv { display: inline-grid; }
 .lk-sheet .lk-list { background: var(--surface2); box-shadow: none; }

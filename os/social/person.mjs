@@ -6,7 +6,7 @@
 //
 // 一定要成立的事：還沒有互相同意之前，這一頁沒有任何聊天入口；「打招呼」只在對方開放陌生訊息時出現，而且進的是對方的陌生訊息收件箱。
 import { h, icon, btn, iconBtn, avatar, avatars, row, list, field, area, input, chips, switchRow, empty, waiting, broken, nameOf, name, tag, copy, css } from './kit.mjs';
-import { rpc, pid, minor, cache, maybe } from './net.mjs';
+import { rpc, pid, minor, cache, maybe, watch } from './net.mjs';
 import { mediaURL } from './media.mjs';
 import { go } from './go.mjs';
 await css(import.meta.url, './person.css');
@@ -165,8 +165,16 @@ export async function openPerson(stage, o = {}) {
       const t = await stage.ask({ title: '打招呼', placeholder: '說一句話', max: 60, multi: true, allowEmpty: false, ok: '傳送', hint: '對方回覆前最多傳三句' }); if (!t) return;
       const r = await rpc('apply', { p_user: p.id, p_note: t, p_opts: { talk: true } }); stage.toast(r.state === 'not_found' ? '對方暫不接受訊息' : '已傳送，等對方回覆');
     });
+    // 送出申請後常常就停在這一頁等：對方通過了就換成好友頁，過期了換回「加好友」。上面還疊著別頁時先不動，回來再看
+    const sent = async () => (await rpc('requests')).outgoing?.find((x) => x.to.id === p.id && x.kind === 'add');
+    const follow = async () => {
+      const wait = () => v.alive && p?.state === 'pending_out' && !p.old && stage.top === v && !stage.layers.length; if (!wait()) return;
+      const q = await sent(); if (!wait() || !q || q.to.state === 'pending_out') return;
+      p = { ...p, state: q.to.state }; if (p.state === 'friend') stage.toast('對方通過了申請'); else if (p.state === 'none') stage.toast('申請已過期'); if (!(await settle()) && v.alive) v.redraw();
+    };
     const undo = stage.run(async () => {
-      const q = (await rpc('requests')).outgoing.find((x) => x.to.id === p.id && x.status === 'pending' && x.kind === 'add'); if (q) await rpc('request_cancel', { p_id: q.id });
+      const q = await sent(); if (q && q.status !== 'pending') return follow();
+      if (q && (await rpc('request_cancel', { p_id: q.id })).canceled === 0) return follow();   // 按下去的同時對方剛好通過了
       p = { ...p, state: 'none' }; v.redraw(); stage.toast('申請已撤回');
     });
     const unblock = stage.run(async () => { await rpc('unblock', { p_user: p.id }); p = { ...p, state: 'none' }; v.redraw(); });
@@ -203,5 +211,6 @@ export async function openPerson(stage, o = {}) {
         from && !me && row({ key: 'from', title: '來源', value: name(sourceText(from)), chevron: false }))];
     });
     if (p) { extra(p); if (p.state === 'pending_in') settle(); } else load();
+    const eye = watch(['list'], follow); v.on(eye.stop); v.onShow(eye.now);
   });
 }
