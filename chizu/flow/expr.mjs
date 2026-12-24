@@ -92,7 +92,7 @@ function step(v, key) {
 }
 function unknownText(scope, name) {
   const names = Object.keys(scope).filter((k) => !k.startsWith('$')), near = closest(name, names);
-  return `找不到「${name}」這個變數${near ? `，是不是「${near}」？` : '。它可能已經改名或被刪掉了，請重新選一次。'}`;
+  return `找不到「${name}」這個變數${near ? `，是不是「${near}」？` : '。可能已更名或刪除，請重新選擇'}`;
 }
 function closest(name, list) { let best = null, min = 3; for (const x of list) { const d = distance(name.toLowerCase(), x.toLowerCase()); if (d < min) { min = d; best = x; } } return best; }
 function distance(a, b) { let row = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; } return row[b.length]; }
@@ -107,7 +107,7 @@ function formula(src) {
 const NAMED = { true: true, false: false, null: null };
 /** 算一段算式（不含大括號，可以接 | 處理）。算不出來丟 ExprError，會指出是哪個變數。 */
 export function evaluate(expr, scope = {}) {
-  const { body, pipes } = parsePipes(String(expr)); if (!body) throw new ExprError('大括號裡面是空的，請選一個變數。', { expr });
+  const { body, pipes } = parsePipes(String(expr)); if (!body) throw new ExprError('變數不可空白', { expr });
   let v = own(NAMED, body) ? NAMED[body] : PATH.test(body) ? softPath(body, scope, pipes) : compute(body, scope);
   for (const p of pipes) v = applyPipe(p, v, scope, expr);
   return v === undefined ? null : v;
@@ -123,7 +123,6 @@ function compute(src, scope) {
 }
 
 // ---------- 變成文字 ----------
-const two = (n) => String(n).padStart(2, '0');
 const clock = (iso) => (typeof iso === 'string' ? /T(\d{2}:\d{2})/.exec(iso)?.[1] : null);
 /** 清單裡的一項變成一行字：日程帶時間、待辦帶期限，其他用標題。 */
 export function itemText(o) {
@@ -188,14 +187,14 @@ const COERCE = {
   text: (v) => (v === null || v === undefined ? '' : typeof v === 'string' ? v : toText(v).replace(/\n/g, '、')), longtext: (v) => (v === null || v === undefined ? '' : toText(v)),
   list: (v, f) => { if (typeof v === 'string' && /^\s*\[/.test(v)) { try { return JSON.parse(v); } catch { return badType(f, '一份清單', v); } } return toList(v); },
   tags: (v) => (Array.isArray(v) ? v.map(toText) : toText(v).split(/[,，、\n#]+/)).map((s) => s.trim().replace(/^#/, '')).filter(Boolean),
-  json: (v, f) => { if (typeof v !== 'string' || !v.trim()) return v; try { return JSON.parse(v); } catch { return badType(f, ' JSON', v); } }
+  json: (v, f, raw) => { if (typeof v !== 'string' || !v.trim()) return v; try { return JSON.parse(v); } catch { return refsIn(raw).length ? v : badType(f, ' JSON', v); } }   // 用變數帶進來的普通文字就照原樣給
 };
 /** 把一個節點的全部參數換成真的值，並照欄位型別轉好。出錯會指出是哪個欄位、哪個變數。 */
 export function resolveParams(params = {}, fields = [], scope = {}) {
   const out = {}, byId = new Map(fields.map((f) => [f.id, f]));
   for (const [k, raw] of Object.entries(params)) {
     const f = byId.get(k); if (f && RAW.has(f.type)) { out[k] = raw; continue; }
-    try { const v = deep(raw, scope); out[k] = f && COERCE[f.type] && v !== undefined ? COERCE[f.type](v, f) : v; } catch (e) { if (e instanceof ExprError) { e.field ||= k; if (f && !e.message.startsWith('「' + (f.label || k))) e.message = `「${f.label || k}」裡面${e.message}`; } throw e; }
+    try { const v = deep(raw, scope); out[k] = f && COERCE[f.type] && v !== undefined ? COERCE[f.type](v, f, raw) : v; } catch (e) { if (e instanceof ExprError) { e.field ||= k; if (f && !e.message.startsWith('「' + (f.label || k))) e.message = `「${f.label || k}」裡面${e.message}`; } throw e; }
   }
   for (const f of fields) if (out[f.id] === undefined && f.default !== undefined) out[f.id] = structuredClone(f.default);
   return out;
@@ -225,7 +224,7 @@ const contains = (a, b) => { const s = toText(b).trim().toLowerCase(); if (!s) r
 const TEST = {
   eq: same, ne: (a, b) => !same(a, b), gt: (a, b) => measure(a) > measure(b), gte: (a, b) => measure(a) >= measure(b), lt: (a, b) => measure(a) < measure(b), lte: (a, b) => measure(a) <= measure(b),
   has: contains, lacks: (a, b) => !contains(a, b), empty: (a) => blank(a) || (typeof a === 'string' && !a.trim()), filled: (a) => !(blank(a) || (typeof a === 'string' && !a.trim())),
-  before: (a, b) => instant(a) < instant(b), after: (a, b) => instant(a) > instant(b), matches: (a, b) => { let re; try { const m = /^\/([\s\S]+)\/([a-z]*)$/.exec(b); re = m ? new RegExp(m[1], m[2].replace(/[^imsu]/g, '')) : new RegExp(b, 'i'); } catch { throw new ExprError(`「${b}」不是看得懂的規則寫法（正規表示式）。`, { expr: b }); } return re.test(toText(a).slice(0, 20000)); }
+  before: (a, b) => instant(a) < instant(b), after: (a, b) => instant(a) > instant(b), matches: (a, b) => { let re; try { const m = /^\/([\s\S]+)\/([a-z]*)$/.exec(b); re = m ? new RegExp(m[1], m[2].replace(/[^imsu]/g, '')) : new RegExp(b, 'i'); } catch { throw new ExprError(`「${b}」不是有效的正規表示式`, { expr: b }); } return re.test(toText(a).slice(0, 20000)); }
 };
 /** 一條規則成不成立：{ left, op, right }。left、right 可以放 {{變數}}。 */
 export function testRule(rule, scope = {}) {

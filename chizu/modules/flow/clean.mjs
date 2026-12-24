@@ -38,4 +38,4 @@ export function cleanFlow(flow, { hide = [] } = {}) {
   return { json: out, removed, found: [...found.values()] };
 }
 const whereOf = (flow, json, path) => (path[0] === 'nodes' ? flow.nodes.find((n) => n.id === json.nodes[path[1]]?.id)?.name || '步驟' : path[0] === 'trigger' ? '觸發' : path[0] === 'description' ? '說明' : path[0] === 'name' ? '名稱' : path[0] === 'notes' ? '便利貼' : path[0] === 'variables' ? '變數' : '流程');
-export const WHY = { key: '金鑰', conn: '連線', own: '只有你這裡有的資料' };
+export const WHY = { key: '金鑰', conn: '連線', own: '個人資料' };

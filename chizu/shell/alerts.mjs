@@ -2,12 +2,12 @@
 import { html } from '../core/lib.mjs';
 import { alerts, dismiss } from '../core/remind.mjs';
 import { go } from '../core/router.mjs';
-import { fmtClock } from '../core/time.mjs';
+import { timeOf } from '../core/time.mjs';
 import { Icon, IconBtn, Btn } from '../core/ui/base.mjs';
 import { toast } from '../core/ui/overlay.mjs';
 import { cx } from '../core/ui/hooks.mjs';
 
-const clock = (t) => { try { const d = new Date(t), same = d.toDateString() === new Date().toDateString(); return (same ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + fmtClock(d); } catch { return ''; } };
+const clock = (t) => { try { const d = new Date(t), same = d.toDateString() === new Date().toDateString(); return (same ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + timeOf(d); } catch { return ''; } };
 export function Alerts() {
   const l = alerts.value; if (!l.length) return null;
   const act = async (a, x) => { try { await x.run?.(); } catch (e) { toast(e.message, { tone: 'bad' }); return; } dismiss(a.key); };

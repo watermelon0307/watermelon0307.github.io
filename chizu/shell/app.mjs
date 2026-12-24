@@ -2,6 +2,7 @@
 import { html, useEffect, useRef, useState } from '../core/lib.mjs';
 import { route, split, openSplit, closeSplit, go, tabs, bare } from '../core/router.mjs';
 import { settings } from '../core/settings.mjs';
+import { tr } from '../core/lang.mjs';
 import { modules, commandList } from '../core/registry.mjs';
 import { Overlays, hasLayer } from '../core/ui/overlay.mjs';
 import { DragLayer } from '../core/ui/sort.mjs';
@@ -28,7 +29,7 @@ headEnd.value = AskBtn;
 export function App() {
   const w = wide.value, m = mid.value, r = route.value, sp = m && !solo ? split.value : null, ai = aiHere.value && w, ratio = settings.get('split.r', 0.5), aw = settings.get('ai.w', 372), box = useRef(), [drag, setDrag] = useState(null), bar = w && !solo && (tabs.value.length > 1 || !!sp), asking = askOn.value && !solo, quiet = bare.value > 0;
   useEffect(() => { noteBefore(r.hash); }, [r.hash]);
-  useEffect(() => { document.title = (modules.get(r.id)?.name ? modules.get(r.id).name + '・' : '') + '芝芝'; }, [r.id]);
+  useEffect(() => { document.title = [modules.get(r.id)?.name, '芝芝'].filter(Boolean).map(tr).join('・'); }, [r.id]);
   useEffect(() => {
     const h = (e) => {
       if (e.isComposing || e.defaultPrevented) return; const field = inField(e.target), z = matchKey(e, 'mod+z'), y = matchKey(e, 'mod+shift+z') || matchKey(e, 'mod+y');

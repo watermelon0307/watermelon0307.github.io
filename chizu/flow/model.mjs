@@ -3,9 +3,9 @@
 import { nodeType, triggerType, portsOf, hasPort, realPort, defaultsOf, groupOf } from './registry.mjs';
 
 export const MODES = [
-  { id: 'auto', name: '完全自動', icon: 'zap', desc: '在你允許過的範圍內直接執行' },
-  { id: 'approval', name: '確認後執行', icon: 'shield-check', desc: '先給你看會做什麼，按了才動手' },
-  { id: 'draft', name: '只產生草稿', icon: 'file-pen', desc: '不改正式資料，只把結果留給你看' },
+  { id: 'auto', name: '完全自動', icon: 'zap', desc: '在授權範圍內直接執行' },
+  { id: 'approval', name: '確認後執行', icon: 'shield-check', desc: '確認後才執行' },
+  { id: 'draft', name: '僅產生草稿', icon: 'file-pen', desc: '僅產生結果，不變更資料' },
   { id: 'manual', name: '手動觸發', icon: 'pointer', desc: '需要的時候才按' }
 ];
 // 規格第 09 節的十四種狀態。end＝已經結束
@@ -15,14 +15,14 @@ export const STATES = [
   { id: 'queued', name: '排隊中', en: 'Queued', tone: 'gray', icon: 'list-ordered', desc: '前面還有別的在跑' },
   { id: 'running', name: '執行中', en: 'Running', tone: 'sea', icon: 'loader', desc: '正在執行' },
   { id: 'waiting', name: '等待中', en: 'Waiting', tone: 'cheese', icon: 'hourglass', desc: '等時間或外部事件' },
-  { id: 'approval', name: '等你確認', en: 'Approval', tone: 'cocoa', icon: 'shield-check', desc: '看過之後才會繼續' },
+  { id: 'approval', name: '待確認', en: 'Approval', tone: 'cocoa', icon: 'shield-check', desc: '看過之後才會繼續' },
   { id: 'paused', name: '已暫停', en: 'Paused', tone: 'gray', icon: 'pause', desc: '你按了暫停' },
   { id: 'retrying', name: '重試中', en: 'Retrying', tone: 'caramel', icon: 'rotate-cw', desc: '正在重做失敗的步驟' },
   { id: 'completed', name: '成功', en: 'Completed', tone: 'ok', icon: 'circle-check', desc: '全部完成', end: true },
   { id: 'partial', name: '部分完成', en: 'Partial', tone: 'warn', icon: 'circle-dot', desc: '有些步驟略過或失敗', end: true },
   { id: 'failed', name: '失敗', en: 'Failed', tone: 'bad', icon: 'circle-alert', desc: '停在某個步驟', end: true },
   { id: 'cancelled', name: '已取消', en: 'Cancelled', tone: 'gray', icon: 'circle-slash', desc: '你取消了', end: true },
-  { id: 'timed_out', name: '超過時間', en: 'Timed Out', tone: 'bad', icon: 'timer-off', desc: '超過時間上限', end: true },
+  { id: 'timed_out', name: '執行逾時', en: 'Timed Out', tone: 'bad', icon: 'timer-off', desc: '超過時間上限', end: true },
   { id: 'rolled_back', name: '已撤銷', en: 'Rolled Back', tone: 'gray', icon: 'undo-2', desc: '可以撤銷的都還原了', end: true }
 ];
 export const stateInfo = (id) => STATES.find((s) => s.id === id) || STATES[0];
@@ -40,9 +40,11 @@ const bodyOf = (flow, id) => flow.nodes.filter((n) => (n.parent || null) === (id
 
 // ---------- 建立與補齊 ----------
 export function blankFlow(data = {}) {
-  return normalize({ title: '未命名的自動化', desc: '', icon: 'workflow', version: '1.0.0', enabled: false, executionMode: 'approval', trigger: { type: 'manual' }, nodes: [], variables: [], permissions: [], granted: [], ...data });
+  return normalize({ title: '未命名的自動化', desc: '', icon: 'workflow', ver: '1.0.0', enabled: false, executionMode: 'approval', trigger: { type: 'manual' }, nodes: [], variables: [], permissions: [], granted: [], ...data });
 }
 export function normalize(f) {
+  // 儲存庫自己有一個數字的 version（同步比新舊用），流程的「1.0.0」存在 ver，匯出檔才叫 version
+  const { version, ...rest } = f, ver = rest.ver || (typeof version === 'string' && /^\d+\.\d+/.test(version) ? version : '1.0.0'); f = rest;
   const seen = new Set([TRIGGER]), nodes = (f.nodes || []).filter((n) => n && n.type).map((n) => {
     let id = ID.test(n.id || '') ? n.id : idBase(n.type); while (seen.has(id)) id = next(id); seen.add(id);
     return { name: nodeType(n.type)?.name || n.type, params: {}, dependsOn: [], x: null, y: null, parent: null, off: false, note: '', timeoutSeconds: null, ...n, id, onError: { mode: 'stop', retries: 0, waitSeconds: 5, fallback: null, ...n.onError } };
@@ -51,7 +53,7 @@ export function normalize(f) {
   for (const n of nodes) { n.dependsOn = [...new Set((n.dependsOn || []).map((d) => { const { id, port } = parseDep(d); return depStr(id, port); }))].filter((d) => { const id = parseDep(d).id; return has.has(id) && id !== n.id; }); if (n.parent && !has.has(n.parent)) n.parent = null; }
   const limits = { ...LIMITS, ...f.limits }; for (const k of Object.keys(limits)) if (HARD[k] !== undefined) limits[k] = Math.max(0, Math.min(HARD[k], Number(limits[k]) || 0)); limits.maxParallelNodes = Math.max(1, limits.maxParallelNodes); limits.timeoutSeconds = Math.max(5, limits.timeoutSeconds);
   return {
-    ...f, title: f.title ?? f.name ?? '未命名的自動化', desc: f.desc || '', version: f.version || '1.0.0', enabled: !!f.enabled, executionMode: MODES.some((m) => m.id === f.executionMode) ? f.executionMode : 'approval',
+    ...f, title: f.title ?? f.name ?? '未命名的自動化', desc: f.desc || '', ver, enabled: !!f.enabled, executionMode: MODES.some((m) => m.id === f.executionMode) ? f.executionMode : 'approval',
     trigger: { type: 'manual', x: null, y: null, ...f.trigger, guard: { from: null, until: null, exceptDates: [], minGapMinutes: 0, perDay: 0, dedupe: true, ...f.trigger?.guard } },
     nodes, variables: f.variables || [], limits, permissions: f.permissions || [], granted: f.granted || [], errorPolicy: f.errorPolicy || 'stop_and_notify', errorFlowId: f.errorFlowId || null, logging: { enabled: true, redactSecrets: true, ...f.logging, }, notes: f.notes || [], view: f.view || null
   };
@@ -112,15 +114,15 @@ export function duplicateNodes(flow, ids, { dx = 32, dy = 32 } = {}) {
 // 能不能這樣接。回 '' 代表可以，否則是原因
 export function whyNot(flow, from, port, to) {
   const b = nodeOf(flow, to), a = from === TRIGGER ? null : nodeOf(flow, from);
-  if (!b) return to === TRIGGER ? '觸發器是起點，前面不能再接東西' : '找不到要接的節點';
+  if (!b) return to === TRIGGER ? '觸發器前不可再接步驟' : '找不到要接的節點';
   if (from !== TRIGGER && !a) return '找不到這個節點';
   if (from === to) return '不能接到自己';
   if (from === TRIGGER) return b.parent ? '迴圈裡的步驟由迴圈開始' : '';
-  if (port === 'body') return b.parent === a.id ? '' : '只能接到這個迴圈裡面的步驟';
-  if ((a.parent || null) !== (b.parent || null)) return '迴圈裡和外面的步驟不能直接相接，請接到迴圈本身';
+  if (port === 'body') return b.parent === a.id ? '' : '只能連接迴圈內的步驟';
+  if ((a.parent || null) !== (b.parent || null)) return '請連接至迴圈本身';
   if (!hasPort(a, port)) return `「${a.name}」沒有這個輸出口`;
   if (b.dependsOn.some((d) => sameDep(flow, d, depStr(from, port)))) return '已經接好了';
-  if (upstream(flow, from).includes(to)) return '這樣會繞成一圈；要重複執行請用「迴圈」';
+  if (upstream(flow, from).includes(to)) return '不可循環連接，請使用「迴圈」';
   return '';
 }
 export function connect(flow, from, port, to) { const why = whyNot(flow, from, port, to); if (why) throw new Error(why); return patchNode(flow, to, (n) => ({ dependsOn: from === TRIGGER || port === 'body' ? [] : [...n.dependsOn, depStr(from, port)] })); }
@@ -134,7 +136,7 @@ export function rewriteRefs(value, map) {
   return value;
 }
 export function renameNode(flow, from, to) {
-  if (from === to) return flow; if (!ID.test(to)) throw new Error('代號要用英文小寫開頭，只能有英文、數字和底線'); if (to === TRIGGER || nodeOf(flow, to)) throw new Error(`「${to}」已經有人用了`);
+  if (from === to) return flow; if (!ID.test(to)) throw new Error('代號須以小寫英文開頭，限英數與底線'); if (to === TRIGGER || nodeOf(flow, to)) throw new Error(`「${to}」已經有人用了`);
   const map = new Map([[from, to]]);
   return withNodes(flow, flow.nodes.map((n) => { const r = rewriteRefs(n, map); return { ...r, id: n.id === from ? to : n.id, parent: n.parent === from ? to : n.parent, dependsOn: n.dependsOn.map((d) => { const p = parseDep(d); return p.id === from ? depStr(to, p.port) : d; }) }; }));
 }
@@ -152,7 +154,7 @@ export function layout(flow, { x = 0, y = 0 } = {}) {
     const rank = new Map();                                                         // 同一層依前一步的上下順序與輸出口排，線才不會交叉
     cols.forEach((col, i) => { const key = (id) => { const ds = nodeOf(flow, id).dependsOn.map(parseDep).filter((d) => rank.has(d.id)); return ds.length ? ds.reduce((s, d) => s + rank.get(d.id) + Math.max(0, portsOf(nodeOf(flow, d.id)).findIndex((p) => p.id === d.port)) * 0.01, 0) / ds.length : 0; }; if (i) col.sort((a, b) => key(a) - key(b)); col.forEach((id, k) => rank.set(id, k - (col.length - 1) / 2)); });
     const hs = cols.map((c) => c.reduce((s, id) => s + size(id).h + GAP_Y, -GAP_Y)), H = Math.max(NODE_H, ...hs), rel = new Map(); let cx = 0;
-    cols.forEach((col, i) => { let cy = (H - hs[i]) / 2; const w = Math.max(...col.map((id) => size(id).w)); for (const id of col) { rel.set(id, { x: cx, y: cy }); cy += size(id).h + GAP_Y; } cx += w + GAP_X; });
+    cols.forEach((col, i) => { let cy = (H - hs[i]) / 2; const w = Math.max(...col.map((id) => size(id).w)); for (const id of col) { rel.set(id, { x: cx, y: cy }); cy += size(id).h + GAP_Y; } cx += w + GAP_X + (col.some((id) => portsOf(nodeOf(flow, id)).length > 1) ? 36 : 0); });          // 有好幾個出口的，留位置寫每條路的名稱
     pos.set(parent, rel); return { w: Math.max(NODE_W, cx - GAP_X) + LOOP_PAD.x * 2, h: H + LOOP_PAD.top + LOOP_PAD.bottom, ih: H };
   };
   const all = place(null), abs = new Map();
@@ -176,19 +178,19 @@ export function validate(flow) {
   if (!t) add('error', TRIGGER, `沒有「${flow.trigger.type}」這種觸發器`);
   else for (const f of t.fields || []) if (f.required && (!f.when || f.when(flow.trigger)) && isEmpty(flow.trigger[f.id])) add('error', TRIGGER, `還沒設定「${f.label}」`, { field: f.id });
   if (!flow.nodes.some((n) => !n.off)) add('error', null, '還沒有任何步驟');
-  for (const p of [null, ...flow.nodes.filter(isContainer).map((n) => n.id)]) for (const id of order(flow, p).loops) add('error', id, '前後繞成一圈了，要重複執行請用「迴圈」');
+  for (const p of [null, ...flow.nodes.filter(isContainer).map((n) => n.id)]) for (const id of order(flow, p).loops) add('error', id, '不可循環連接，請使用「迴圈」');
   for (const n of flow.nodes) {
     const d = nodeType(n.type); if (n.off) continue;
-    if (!d) { add('error', n.id, `這個步驟（${n.type}）需要的功能沒有安裝或被關掉了`, { fix: { label: '停用這一步', apply: (f) => setNode(f, n.id, { off: true }) } }); continue; }
+    if (!d) { add('error', n.id, `步驟（${n.type}）所需功能未安裝或已停用`, { fix: { label: '停用步驟', apply: (f) => setNode(f, n.id, { off: true }) } }); continue; }
     for (const f of d.fields) if (f.required && (!f.when || f.when(n.params)) && isEmpty(n.params[f.id])) add('error', n.id, `還沒設定「${f.label}」`, { field: f.id });
     const up = new Set(upstream(flow, n.id));
-    for (const r of refs(n.params)) { const id = r.split('.')[0]; if (GLOBALS.includes(id)) continue; const src = nodeOf(flow, id); if (!src) add('error', n.id, `用到了不存在的「${r}」`, { ref: r }); else if (!up.has(id)) add('error', n.id, `用到「${src.name}」的結果，但它不在這一步前面`, { ref: r, fix: whyNot(flow, id, portsOf(src)[0].id, n.id) ? undefined : { label: `接在「${src.name}」後面`, apply: (f) => connect(f, id, portsOf(src)[0].id, n.id) } }); }
-    for (const dep of n.dependsOn) { const { id, port } = parseDep(dep), src = nodeOf(flow, id); if (src && !hasPort(src, port)) add('error', n.id, `接到「${src.name}」已經不存在的輸出口`, { fix: { label: '改接主要輸出', apply: (f) => patchNode(f, n.id, (x) => ({ dependsOn: x.dependsOn.map((y) => (y === dep ? depStr(id, portsOf(src)[0].id) : y)) })) } }); }
+    for (const r of refs(n.params)) { const id = r.split('.')[0]; if (GLOBALS.includes(id)) continue; const src = nodeOf(flow, id); if (!src) add('error', n.id, `用到了不存在的「${r}」`, { ref: r }); else if (!up.has(id)) add('error', n.id, `「${src.name}」須在此步驟之前`, { ref: r, fix: whyNot(flow, id, portsOf(src)[0].id, n.id) ? undefined : { label: `接在「${src.name}」後面`, apply: (f) => connect(f, id, portsOf(src)[0].id, n.id) } }); }
+    for (const dep of n.dependsOn) { const { id, port } = parseDep(dep), src = nodeOf(flow, id); if (src && !hasPort(src, port)) add('error', n.id, `連接至「${src.name}」已移除的出口`, { fix: { label: '改接主要輸出', apply: (f) => patchNode(f, n.id, (x) => ({ dependsOn: x.dependsOn.map((y) => (y === dep ? depStr(id, portsOf(src)[0].id) : y)) })) } }); }
     if (d.container && !bodyOf(flow, n.id).some((k) => !k.off)) add('warn', n.id, '迴圈裡面還沒有步驟');
-    if (n.onError.mode === 'branch' && !flow.nodes.some((k) => k.dependsOn.includes(depStr(n.id, 'error')))) add('warn', n.id, '出錯時要走另一條路，但還沒接上');
+    if (n.onError.mode === 'branch' && !flow.nodes.some((k) => k.dependsOn.includes(depStr(n.id, 'error')))) add('warn', n.id, '「出錯」出口尚未連接');
   }
   const need = neededPermissions(flow).filter((p) => !flow.granted.includes(p));
-  if (need.length) add('warn', null, `有 ${need.length} 項權限要你允許後才能執行`, { perms: need });
+  if (need.length) add('warn', null, `需授權 ${need.length} 項權限`, { perms: need });
   return out;
 }
 // 這個節點能用的變數：觸發器、前面的步驟、迴圈、流程變數、全局
@@ -207,7 +209,7 @@ const strip = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k, v]) 
 export function toJSON(flow) {
   const f = normalize(flow);
   return {
-    id: f.id, name: f.title, ...(f.desc && { description: f.desc }), version: f.version, enabled: false, executionMode: f.executionMode, timezone: f.timezone, trigger: strip({ ...f.trigger, guard: Object.fromEntries(Object.entries(f.trigger.guard).filter(([k, v]) => (k === 'dedupe' ? v === false : Array.isArray(v) ? v.length : v))) }, Object.keys(f.trigger.guard).some((k) => (k === 'dedupe' ? f.trigger.guard[k] === false : Array.isArray(f.trigger.guard[k]) ? f.trigger.guard[k].length : f.trigger.guard[k])) ? [] : ['guard']),
+    id: f.id, name: f.title, ...(f.desc && { description: f.desc }), version: f.ver, enabled: false, executionMode: f.executionMode, timezone: f.timezone, trigger: strip({ ...f.trigger, guard: Object.fromEntries(Object.entries(f.trigger.guard).filter(([k, v]) => (k === 'dedupe' ? v === false : Array.isArray(v) ? v.length : v))) }, Object.keys(f.trigger.guard).some((k) => (k === 'dedupe' ? f.trigger.guard[k] === false : Array.isArray(f.trigger.guard[k]) ? f.trigger.guard[k].length : f.trigger.guard[k])) ? [] : ['guard']),
     nodes: f.nodes.map((n) => { const o = strip({ ...n }, ['off', 'onError', 'name']); if (!Object.keys(n.params).length) delete o.params; if (n.off) o.off = true; if (n.name && n.name !== nodeType(n.type)?.name) o.name = n.name; if (n.onError.mode !== 'stop' || n.onError.retries || n.onError.fallback) o.onError = strip(n.onError, []); return o; }),
     ...(f.variables.length && { variables: f.variables }), limits: f.limits, permissions: neededPermissions(f), errorPolicy: f.errorPolicy, logging: f.logging, ...(f.notes.length && { notes: f.notes }), icon: f.icon
   };
@@ -218,13 +220,13 @@ export function fromJSON(json) {
   const { id, name, description, ...rest } = j, flow = normalize({ ...rest, title: name || j.title, desc: description || j.desc || '', enabled: false, granted: [], errorFlowId: null, lastRun: null });
   for (const n of flow.nodes) if (!nodeType(n.type)) warnings.push(`「${n.name}」（${n.type}）這台沒有對應的功能`);
   if (!triggerType(flow.trigger.type)) warnings.push(`觸發方式「${flow.trigger.type}」這台沒有`);
-  if (flow.nodes.some((n) => n.type === 'code.js')) warnings.push('裡面有自訂程式，啟用前請先看過內容');
+  if (flow.nodes.some((n) => n.type === 'code.js')) warnings.push('含自訂程式，啟用前請先檢查');
   flow.permissions = neededPermissions(flow); return { flow, warnings };
 }
 export function diffFlows(a, b) {
   const out = [], A = new Map(a.nodes.map((n) => [n.id, n])), B = new Map(b.nodes.map((n) => [n.id, n])), same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   if (a.title !== b.title) out.push({ what: 'title', text: `名稱：${a.title} → ${b.title}` });
-  const bare = ({ x, y, guard, ...t }) => t; if (!same(bare(a.trigger), bare(b.trigger)) || !same(a.trigger.guard, b.trigger.guard)) out.push({ what: 'trigger', node: TRIGGER, text: '改了觸發方式' });
+  const bare = ({ x, y, guard, ...t }) => t; if (!same(bare(a.trigger), bare(b.trigger)) || !same(a.trigger.guard, b.trigger.guard)) out.push({ what: 'trigger', node: TRIGGER, text: '更新觸發條件' });
   if (a.executionMode !== b.executionMode) out.push({ what: 'mode', text: `執行方式：${MODES.find((m) => m.id === a.executionMode)?.name} → ${MODES.find((m) => m.id === b.executionMode)?.name}` });
   for (const [id, n] of B) if (!A.has(id)) out.push({ what: 'add', node: id, text: `新增「${n.name}」` });
   for (const [id, n] of A) if (!B.has(id)) out.push({ what: 'remove', node: id, text: `拿掉「${n.name}」` });

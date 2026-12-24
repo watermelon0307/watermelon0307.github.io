@@ -2,6 +2,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--bg); font-size: calc(16px * var(--scale)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background-color: var(--bg); background-image: var(--bg-img); background-size: var(--bg-size, auto); color: var(--ink); font: 400 var(--fs-b)/1.6 var(--f-ui); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overflow-wrap: break-word; line-break: strict; -webkit-tap-highlight-color: transparent; overflow: hidden; overscroll-behavior: none; }
+html[lang=ko] body { word-break: keep-all; overflow-wrap: anywhere; }   /* 韓文以空格斷行，單字不從中間切 */
 html[data-live] { background-color: var(--bg); background-image: var(--bg-img); background-size: var(--bg-size, auto); } html[data-live] body { background: none; }
 html[data-wall] body { background: linear-gradient(color-mix(in srgb, var(--bg) calc(var(--wall-dim, .5) * 100%), transparent) 0 0), var(--wall) center / cover no-repeat fixed var(--bg); }
 #app { height: 100dvh; }

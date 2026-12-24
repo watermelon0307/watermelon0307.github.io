@@ -1,4 +1,5 @@
 // 程式碼、終端機、JSON、數學式、算一算、看不懂的原文。都是「一個輸入框疊在上色的字上面」。
+import { HtmlFrame } from '../../core/ui/frame.mjs';
 import { html, useRef, useState, useMemo, useLayoutEffect, useEffect } from '../../core/lib.mjs';
 import { cx, copyText, isMac } from '../../core/ui/hooks.mjs';
 import { Icon, IconBtn, Btn } from '../../core/ui/base.mjs';
@@ -45,7 +46,7 @@ function Code({ b, ed, up }) {
   const l = langOf(b.lang), web = l === 'html' && b.content.trim(), [run, setRun] = useState(false);
   const pick = (e) => menu(e, [{ label: '太長的行自動換行', icon: 'wrap-text', checked: !b.nowrap, run: () => up({ nowrap: b.nowrap ? undefined : true }) }, '-', ...LANGS.map(([v, label]) => ({ label, checked: l === v, run: () => up({ lang: v === 'text' ? '' : v }) }))], { title: '語言' });
   return html`<div class="ed-code"><header>${ed ? html`<button type="button" onClick=${pick}>${langName(b.lang)}<${Icon} n="chevron-down" /></button>` : html`<span>${langName(b.lang)}</span>`}${b.title && html`<b>${b.title}</b>`}<s />${web && html`<${IconBtn} n=${run ? 'code' : 'play'} label=${run ? '回到程式碼' : '看結果'} size="s" on=${run} onClick=${() => setRun(!run)} />`}<${Copy} text=${b.content} /></header>
-    ${run && web ? html`<iframe class="ed-code-f" title="執行結果" sandbox="allow-scripts" srcdoc=${b.content} />` : ed ? html`<${CodeArea} b=${b} ed=${ed} up=${up} lang=${l} label="程式碼" wrap=${!b.nowrap} placeholder="貼上或輸入程式碼" />` : html`<${Still} b=${b} lang=${l} wrap=${!b.nowrap} />`}</div>`;
+    ${run && web ? html`<${HtmlFrame} class="ed-code-f" code=${b.content} />` : ed ? html`<${CodeArea} b=${b} ed=${ed} up=${up} lang=${l} label="程式碼" wrap=${!b.nowrap} placeholder="貼上或輸入程式碼" />` : html`<${Still} b=${b} lang=${l} wrap=${!b.nowrap} />`}</div>`;
 }
 const Terminal = ({ b, ed, up }) => html`<div class="ed-code is-term"><header><span>終端機</span><s /><${Copy} text=${b.content.split('\n').map((x) => x.replace(/^\s*[$>%]\s?/, '')).join('\n')} /></header>${ed ? html`<${CodeArea} b=${b} ed=${ed} up=${up} lang="bash" label="終端機指令" pair=${false} placeholder="$ 指令" />` : html`<${Still} b=${b} lang="bash" />`}</div>`;
 

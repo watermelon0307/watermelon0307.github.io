@@ -1,5 +1,6 @@
 // 系統通知與背景推播。
 // 畫面開著：直接跳系統通知。畫面關著：網頁不會自己醒來，要靠餘溫的推播服務（登入並由使用者打開才用），或把日程加進系統行事曆。
+import { lang, tr } from './lang.mjs';
 import { signal } from './lib.mjs';
 import { settings } from './settings.mjs';
 import { config, token, me } from './account.mjs';
@@ -8,12 +9,12 @@ import { shortId } from './id.mjs';
 const has = typeof Notification !== 'undefined', sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
 export const permission = signal(has ? Notification.permission : 'unsupported');   // default | granted | denied | unsupported
 const ios = typeof navigator !== 'undefined' && /iPhone|iPad/.test(navigator.userAgent), standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-export const whyNot = () => (!has ? (ios && !standalone() ? 'iPhone 要先把芝芝加到主畫面，從主畫面打開，才能收到通知。' : '這個瀏覽器不支援通知。') : permission.value === 'denied' ? '通知被關掉了，要到瀏覽器的網站設定重新打開。' : '');
+export const whyNot = () => (!has ? (ios && !standalone() ? '請先將芝芝加入主畫面再開啟' : '瀏覽器不支援通知') : permission.value === 'denied' ? '請至瀏覽器啟用通知' : '');
 // 要在使用者按下按鈕時呼叫
 export async function askPermission() { if (!has) return 'unsupported'; const p = await Notification.requestPermission(); permission.value = p; return p; }
 const reg = async () => (sw ? navigator.serviceWorker.getRegistration() : null);
 export async function show({ title, body = '', tag, url = '#/today', actions = [], silent = false, keep = false }) {
-  if (permission.peek() !== 'granted') return false; const opt = { body, tag, silent, requireInteraction: keep, icon: new URL('../icons/icon-192.png', import.meta.url).href, lang: 'zh-Hant', data: { url }, actions: actions.slice(0, 2).map((a) => ({ action: a.id, title: a.label })) };
+  if (permission.peek() !== 'granted') return false; title = tr(title); body = tr(body); const opt = { body, tag, silent, requireInteraction: keep, icon: new URL('../icons/icon-192.png', import.meta.url).href, lang, data: { url }, actions: actions.slice(0, 2).map((a) => ({ action: a.id, title: tr(a.label) })) };
   try { const r = await reg(); if (r?.active) { await r.showNotification(title, opt); return true; } delete opt.actions; const n = new Notification(title, opt); n.onclick = () => { window.focus(); location.hash = url; n.close(); }; return true; } catch { return false; }
 }
 export async function clear(tag) { const r = await reg(); (await r?.getNotifications?.({ tag }) || []).forEach((n) => n.close()); }

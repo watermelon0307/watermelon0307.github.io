@@ -7,6 +7,7 @@ import { secrets } from './secrets.mjs';
 import { check } from './schema.mjs';
 import { nowISO } from './time.mjs';
 import { shortId } from './id.mjs';
+import { keep } from './lang.mjs';
 
 export const modules = new Map(), kinds = new Map(), tools = new Map(), commands = new Map(), widgets = new Map();
 export const regSig = signal(0);
@@ -43,7 +44,7 @@ export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
 export function canShareWithAI(o) { if (!o || o.secret) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
 // 沒有標題的：種類有 bare（內容）就用第一句話當名字
 const first = (s) => String(s || '').replace(/\s+/g, ' ').trim().split(/[。！？!?]/)[0].slice(0, 28);
-export const titleOf = (o) => (o?.title || '').trim() || first(kindInfo(o?.kind).bare?.(o)) || `未命名的${kindInfo(o?.kind).name}`;
+export const titleOf = (o) => keep((o?.title || '').trim()) || first(kindInfo(o?.kind).bare?.(o)) || `未命名的${kindInfo(o?.kind).name}`;
 
 // ---------- 工具 ----------
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };

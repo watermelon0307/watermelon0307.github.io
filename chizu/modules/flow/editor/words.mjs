@@ -78,7 +78,7 @@ const SPECIAL = {
   'logic.if': (flow, n) => (n.params.conditions?.rules?.length ? describeConditions(n.params.conditions, flow) : ''),
   'logic.foreach': LOOP,
   'logic.loop': (flow, n) => (n.params.conditions?.rules?.length ? `直到${describeConditions(n.params.conditions, flow)}` : ''),
-  'logic.merge': (flow, n) => (n.params.mode === 'any' ? '有一條到了就繼續' : '每一條都到齊才繼續')
+  'logic.merge': (flow, n) => (n.params.mode === 'any' ? '任一完成即繼續' : '全部完成才繼續')
 };
 const isAI = (d) => d.group === 'ai' && d.fields.some((f) => f.id === 'maxCost' || f.id === 'format');
 const aiText = (flow, d, n) => { const by = (id) => resolveFields(d, n.params).find((f) => f.id === id), v = (id) => n.params[id] ?? by(id)?.default, cost = v('maxCost'); return [by('format') && valueText(flow, by('format'), v('format')), by('length') && valueText(flow, by('length'), v('length')), cost > 0 && `最多 ${cost} 虹幣`].filter(Boolean).join('・'); };
@@ -90,8 +90,8 @@ function autoText(flow, d, n) {
 /** 節點卡第二行。node 是節點，或 'trigger' */
 export function summaryOf(flow, node) {
   if (node === 'trigger') { try { return describeTrigger(flow.trigger); } catch { return '還沒設定完'; } }
-  const d = nodeType(node.type); if (!d) return '這台沒有這個功能';
-  try { return d.summary?.(node.params, { flow, node }) || SPECIAL[node.type]?.(flow, node) || (isAI(d) && aiText(flow, d, node)) || autoText(flow, d, node) || d.desc || groupOf(node.type).name; } catch { return d.desc || ''; }
+  const d = nodeType(node.type); if (!d) return '此裝置不支援';
+  try { return d.summary?.(node.params, flow) || SPECIAL[node.type]?.(flow, node) || (isAI(d) && aiText(flow, d, node)) || autoText(flow, d, node) || d.desc || groupOf(node.type).name; } catch { return d.desc || ''; }
 }
 /** 節點的基本資料：名稱、圖示、色調、摘要。觸發器與節點同一種格式 */
 export function nodeInfo(flow, node) {

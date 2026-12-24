@@ -45,7 +45,8 @@ export function defineCoreKinds() {
     { kind: 'session', name: '專注紀錄', icon: 'timer', linkable: false, when: (o) => o.startAt, route: () => '#/time', defaults: { type: 'focus', startAt: null, endAt: null, minutes: 0, taskId: null, projectId: null, category: null, note: '' } },
     // 收件箱：type text|link|image|voice|file|mail|chat|qr、state new|kept、suggest 建議分到哪（規則或 AI 算的）、doneTo 變成了哪個物件
     { kind: 'inbox', name: '收件箱', icon: 'tray', color: 'caramel', linkable: false, bare: (o) => plain(o.content) || o.url, route: (o) => '#/inbox/' + o.id, text: (o) => [o.title, o.content, o.url, o.ocr].filter(Boolean).join('\n'), sub: (o) => plain(o.content).slice(0, 60), defaults: { content: '', type: 'text', from: null, url: null, files: [], state: 'new', suggest: null, doneTo: null, remindAt: null } },
-    { kind: 'space', name: '空間', icon: 'squares-four', linkable: false, route: (o) => '#/spaces/' + o.id },
+    // 房間：art 哪一種樣子、desc、pages[網址] 常去的地方、open 進門先看什麼、look 外觀、sound 聲音、quiet 收著提醒、focus 進門開始專注幾分鐘、when 幾點提醒進去、last 上次離開時的樣子
+    { kind: 'space', name: '房間', icon: 'door-open', linkable: false, route: (o) => '#/spaces/' + o.id },
     // 資料庫：fields 見 views/（欄位型別與視圖），record 的值放 props[欄位id]。collection.system 有值的是某個功能的內建資料庫
     { kind: 'collection', name: '資料庫', icon: 'database', color: 'sea', route: (o) => o.home || '#/database/' + o.id, defaults: { fields: [], views: [], template: null, system: null, appId: null, home: null } },
     { kind: 'record', name: '資料', icon: 'cards', linkable: true, route: (o) => (o.home ? `${o.home}/${o.id}` : `#/database/${o.collectionId}/${o.id}`), text: (o) => [o.title, ...Object.values(o.props || {}).flat().filter((v) => typeof v === 'string' && v.length < 4000)].join('\n'), defaults: { collectionId: null, order: 0 } },
@@ -55,6 +56,8 @@ export function defineCoreKinds() {
     // 影音：blobId 或 url、mediaType audio|video|image、transcript[{t,end,text,who}]、chapters[{t,title}]、marks[{t,text}]、subtitles[{lang,items}]
     { kind: 'media', name: '影音', icon: 'film-strip', color: 'sea', route: (o) => '#/media/' + o.id, text: (o) => [o.title, o.note, ...(o.transcript || []).map((l) => l.text)].filter(Boolean).join('\n'), defaults: { blobId: null, url: null, mediaType: 'video', duration: 0, transcript: [], chapters: [], marks: [], subtitles: [], note: '' } },
     // 記憶卡：deck 卡組、due 下次複習日、fsrs 排程狀態
+    // 檔案：內容在 blobs，這裡記名稱與放在哪；圖片、錄音這類夾在別的內容裡的不用另外建
+    { kind: 'file', name: '檔案', icon: 'file', color: 'sea', route: (o) => '#/files/' + o.id, text: (o) => [o.title, o.note].filter(Boolean).join('\n'), defaults: { blobId: null, mime: '', size: 0, folder: null, note: '' } },
     { kind: 'deck', name: '卡組', icon: 'cards-three', color: 'taro', route: (o) => '#/cards/' + o.id, defaults: { desc: '', perDay: 20 } },
     { kind: 'card', name: '記憶卡', icon: 'cards', color: 'taro', linkable: false, route: (o) => `#/cards/${o.deckId}/${o.id}`, text: (o) => [o.front, o.back].join('\n'), defaults: { deckId: null, front: '', back: '', hint: '', due: null, srs: null, noteId: null } },
     { kind: 'journal', name: '手帳', icon: 'notebook', color: 'strawberry', route: (o) => '#/journal/' + (o.date || o.id), when: (o) => o.date, text: (o) => [o.title, ...(o.elements || []).map((e) => e.text || '')].filter(Boolean).join('\n'), defaults: { date: null, layout: 'plain', paper: 'plain', elements: [], mood: null } },

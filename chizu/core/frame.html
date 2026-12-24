@@ -1,0 +1,10 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri 'none'; form-action 'none'">
+<title>預覽</title>
+<script>
+// 顯示使用者自己寫的網頁。和主程式隔開：沒有來源，讀不到任何資料；直接打開這一頁不會有東西。
+if (self.origin === 'null' && parent !== self) {
+  addEventListener('message', (e) => { if (e.source !== parent || typeof e.data?.html !== 'string') return; document.open(); document.write(e.data.html); document.close(); }, { once: true });
+  parent.postMessage('cz-frame', '*');
+}
+</script></html>

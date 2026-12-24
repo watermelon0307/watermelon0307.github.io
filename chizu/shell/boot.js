@@ -10,6 +10,9 @@
   if (s['theme.motion'] === 'off') d.dataset.motion = 'off';
   if (s['theme.glass'] === false) d.dataset.glass = 'off'; if (s['theme.round']) d.dataset.round = s['theme.round']; if (s['theme.dense']) d.dataset.dense = 'on';
   if (s['theme.scale']) d.style.setProperty('--scale', s['theme.scale']);
+  // 簡體：用餘溫共用的轉換，畫面上的字跟著換（語言和餘溫同一個設定）
+  var l = ''; try { l = localStorage.getItem('warmth.lang') || ''; } catch (e) { /* 讀不到就看瀏覽器 */ }
+  if (/^zh(-?(hans|cn|sg)|$)/i.test(l || (navigator.languages || [navigator.language])[0] || '')) { d.lang = 'zh-Hans'; var hs = document.createElement('script'); hs.src = '../yw-hans.js'; hs.async = false; document.head.appendChild(hs); }
   var v = s['theme.vars'] || {}; for (var k in v) if (/^--[\w-]+$/.test(k)) d.style.setProperty(k, v[k]);
   var solo = d.dataset.solo || q.get('solo'); if (solo && /^[\w-]+$/.test(solo)) { d.dataset.solo = solo; if (!location.hash) location.hash = '#/' + solo; }
   try { if (window.top !== window) d.dataset.framed = ''; } catch (e) { d.dataset.framed = ''; }

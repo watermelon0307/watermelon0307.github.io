@@ -2,6 +2,7 @@
 //   applyView(source, view, { query }) → { items, total, groups:[{ id, name, color, items, put }] }　put(item)＝把這筆放進這一組要寫入的值
 import { today, addDays, startOfWeek, startOfMonth, endOfMonth, weekday, diffDays, toDate, ymd, toISO, fmtDate } from '../core/time.mjs';
 import { kindOf, isEmpty, dayOf, textOf, sortKey, compareKeys, optionOf, isMany, numText, digitsOf } from './fields.mjs';
+import { DAY } from '../core/lang.mjs';
 
 const O = (op, name, args = 1, input) => ({ op, name, args, input });
 const DATE = [O('eq', '是', 1, 'date'), O('before', '早於', 1, 'date'), O('after', '晚於', 1, 'date'), O('between', '介於', 2, 'date'), O('today', '今天', 0), O('thisWeek', '這週', 0), O('thisMonth', '這個月', 0), O('past', '過去幾天', 1, 'days'), O('next', '接下來幾天', 1, 'days'), O('overdue', '已經過了', 0)];
@@ -55,7 +56,7 @@ export function sortItems(source, items, sort, ctx = ctxOf(source)) {
 }
 
 // ── 分組 ──
-export const UNITS = [['rel', '遠近'], ['day', '日'], ['week', '週'], ['month', '月'], ['year', '年']];
+export const UNITS = [['rel', '遠近'], ['day', DAY], ['week', '週'], ['month', '月'], ['year', '年']];
 const REL = [['past', '已經過了'], ['today', '今天'], ['tomorrow', '明天'], ['week', '這週'], ['nextweek', '下週'], ['later', '之後']];
 const relOf = (d, t, ws) => { const w = startOfWeek(t, ws); return d < t ? 'past' : d === t ? 'today' : d === addDays(t, 1) ? 'tomorrow' : d <= addDays(w, 6) ? 'week' : d <= addDays(w, 13) ? 'nextweek' : 'later'; };
 const relDay = (id, t, ws) => { const w = startOfWeek(t, ws); return { past: addDays(t, -1), today: t, tomorrow: addDays(t, 1), week: addDays(w, 6) > t ? addDays(w, 6) : t, nextweek: addDays(w, 7), later: addDays(w, 14) }[id]; };

@@ -8,6 +8,6 @@ const get = () => (wait ||= import('./node-card.mjs').then((m) => { Draw = m.Min
 export function Mini({ flow, height, class: c, ...p }) {
   const [M, set] = useState(() => Draw), [bad, setBad] = useState(false), style = height ? { height: height + 'px' } : undefined;
   useEffect(() => { if (M) return; let on = true; get().then((v) => on && set(() => v), (e) => { console.warn('流程圖沒有載入', e); if (on) setBad(true); }); return () => { on = false; }; }, []);
-  if (!flow || bad) return html`<div class=${cx('fs-mini is-none', c)} style=${style}>${bad ? '流程圖暫時畫不出來' : ''}</div>`;
+  if (!flow || bad) return html`<div class=${cx('fs-mini is-none', c)} style=${style}>${bad ? '預覽無法顯示' : ''}</div>`;
   return html`<div class=${cx('fs-mini', !height && 'is-read', c)} style=${style}>${M && html`<${M} flow=${flow} height=${height} ...${p} />`}</div>`;
 }

@@ -9,7 +9,7 @@ import { Icon, IconBtn, Kbd, Avatar, Dot } from '../core/ui/base.mjs';
 import { menu, toast } from '../core/ui/overlay.mjs';
 import { useSort, moveIn } from '../core/ui/sort.mjs';
 import { cx, showKey, usePress } from '../core/ui/hooks.mjs';
-import { navFull, wide, aiHere, showAI, online, update } from './state.mjs';
+import { navFull, wide, aiHere, showAI, online, syncNote, update } from './state.mjs';
 import { openPalette } from './palette.mjs';
 import { openCapture } from './capture.mjs';
 import { Slot } from './slot.mjs';
@@ -51,7 +51,7 @@ export function accountMenu(e) {
   return menu(e, [u.signedIn ? { label: coins.peek() == null ? '虹幣與方案' : `虹幣 ${coins.peek()}`, icon: 'coins', run: () => openWarmth('Store.html') } : { label: '用餘溫帳號登入', icon: 'sign-in', run: () => openWarmth(), hint: '官方 AI 需要登入' }, { label: '備份與同步', icon: 'cloud-arrow-up', run: () => go('#/sync') }, { label: '切換外觀', icon: 'palette', hint: lookName(), run: openLook }, { label: '設定', icon: 'settings', run: () => go('#/settings') }, '-', { label: '復原', icon: 'arrow-u-up-left', keys: 'mod+z', disabled: !store.canUndo(), run: () => { const l = store.undo(); if (l) toast('已復原：' + l); } }, { label: '重做', icon: 'arrow-u-up-right', keys: 'mod+shift+z', disabled: !store.canRedo(), run: () => { const l = store.redo(); if (l) toast('已重做：' + l); } }], { title: u.signedIn ? u.name : '這台裝置上的芝芝' });
 }
 // 存檔與連線狀態，只在需要注意時變色
-export function SaveLine() { const s = saveState.value; return html`<small class=${cx('sh-save', s === 'error' && 'is-bad')}>${s === 'error' ? '有東西沒存進去' : s === 'saving' ? '儲存中' : online.value ? '已存在這台裝置' : '離線中，照常可用'}</small>`; }
+export function SaveLine() { const s = saveState.value, y = syncNote.value; return html`<small class=${cx('sh-save', (s === 'error' || (y?.bad && s !== 'saving')) && 'is-bad')}>${s === 'error' ? '有東西沒存進去' : s === 'saving' ? '儲存中' : online.value ? y?.text || '已存在這台裝置' : '離線中，照常可用'}</small>`; }
 
 // 手機底欄：四個常用＋中間的加號
 const BAR = ['today', 'notes', 'calendar', 'apps'];

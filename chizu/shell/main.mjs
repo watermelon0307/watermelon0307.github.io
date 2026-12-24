@@ -10,6 +10,7 @@ import { toast } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
 import { loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
+import { loadLang } from '../core/lang.mjs';
 import { booting, update } from './state.mjs';
 import { openPalette } from './palette.mjs';
 import { openCapture } from './capture.mjs';
@@ -26,6 +27,7 @@ defineCommand({ id: 'dark', title: '切換日夜', icon: 'moon-stars', keywords:
 defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u', tip: true, keywords: 'UI 介面 主題 佈景 顏色 毛玻璃 圓角 字體', anywhere: true, run: openLook });
 for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題：' + t.name, icon: 'swatch-book', keywords: `外觀 介面 ${t.desc}`, run: () => pickTheme(t.id) });
 
+await loadLang();
 const root = document.getElementById('app');
 render(html`<${App} />`, root); document.documentElement.classList.add('is-up');
 await ready; loaded.value = true;

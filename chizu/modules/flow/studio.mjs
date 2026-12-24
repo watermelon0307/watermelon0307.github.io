@@ -21,7 +21,7 @@ export const STUDIO = {
     { id: 'models', label: '模型', icon: 'brain', href: '#/flow/models', on: at('models') },
     '-',
     { id: 'keys', label: '憑證', icon: 'key-round', href: '#/flow/keys', on: at('keys') },
-    { id: 'budget', label: '費用與預算', icon: 'coins', href: '#/flow/budget', on: at('budget') },
+    { id: 'budget', label: '用量與預算', icon: 'coins', href: '#/flow/budget', on: at('budget') },
     { id: 'perms', label: '權限', icon: 'shield-check', href: '#/flow/perms', on: at('perms') },
     { id: 'nodes', label: '自訂節點', icon: 'puzzle', href: '#/flow/nodes', on: at('nodes') },
     { id: 'themes', label: '主題工坊', icon: 'palette', href: '#/themes', on: () => false },

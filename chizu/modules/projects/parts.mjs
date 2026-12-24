@@ -5,7 +5,7 @@ import { titleOf, iconOf } from '../../core/registry.mjs';
 import { openSplit } from '../../core/router.mjs';
 import { today, addDays, diffDays, fmtRelDay, dateOf, nowISO } from '../../core/time.mjs';
 import { isLate } from '../../core/agenda.mjs';
-import { Icon, IconBtn, Btn, Check, cx, menu, toast, usePress, pickIcon, pickColor, pickDate, loadCSS } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Check, cx, menu, toast, usePress, pickIcon, pickColor, pickDate, loadCSS, saveTemplate } from '../../core/ui.mjs';
 import { finish } from '../tasks/parts.mjs';
 import { STATUS, statusOf, progressOf, stagesOf, nextOf, leftText, tasksOf, colsOf, addTask, createProject } from './data.mjs';
 import { dropProject } from './tools.mjs';
@@ -38,7 +38,7 @@ export function projectMenu(p, { go, here, at = null } = {}) {
   const n = tasksOf(p.id).length, gone = async (all) => { if (here) go('#/projects', { replace: true }); await dropProject(p.id, all); toast(`「${titleOf(p)}」移到垃圾桶${n && !all ? '，待辦還留著' : ''}`, { undo: true, icon: 'trash' }); };
   return [!here && { label: '在旁邊打開', icon: 'columns-2', run: () => openSplit('#/projects/' + p.id) }, { label: '狀態', icon: 'circle-dashed', sub: statusItems(p) }, { label: p.pinned ? '不釘選' : '釘在最前面', icon: 'pin', run: () => store.update(p.id, { pinned: !p.pinned }, { label: p.pinned ? '取消釘選' : '釘選專案', keepTime: true }) }, !here && { label: p.due ? '改期限' : '設期限', icon: 'calendar', run: async () => { const d = await pickDate(at, p.due, { clear: true }); if (d !== undefined) store.update(p.id, { due: d }, { label: '改期限' }); } },
     { label: '換圖示', icon: 'smile', run: async () => { const i = await pickIcon(at, p.icon); if (i !== undefined) store.update(p.id, { icon: i }, { label: '換圖示' }); } }, { label: '換顏色', icon: 'palette', run: async () => { const c = await pickColor(at, p.color); if (c !== undefined) store.update(p.id, { color: c }, { label: '換顏色' }); } },
-    { label: '再做一次', icon: 'copy', hint: '同樣的步驟，日期從今天算', run: () => { const x = again(p); toast(`多了「${titleOf(x)}」`, { undo: true, action: { label: '打開', run: () => go('#/projects/' + x.id) } }); } }, '-',
+    { label: '存成模板', icon: 'stamp', run: () => saveTemplate(p) }, { label: '再做一次', icon: 'copy', hint: '同樣的步驟，日期從今天算', run: () => { const x = again(p); toast(`多了「${titleOf(x)}」`, { undo: true, action: { label: '打開', run: () => go('#/projects/' + x.id) } }); } }, '-',
     n ? { label: '刪除', icon: 'trash', danger: true, sub: [{ label: '只刪專案，待辦留著', icon: 'kanban', run: () => gone(false) }, { label: `連同 ${n} 件待辦一起刪`, icon: 'trash', danger: true, run: () => gone(true) }] } : { label: '刪除', icon: 'trash', danger: true, run: () => gone(false) }].filter(Boolean);
 }
 

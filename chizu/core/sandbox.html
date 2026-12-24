@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src 'none'">
+<title>隔離環境</title>
+<script>
+// 只在被關起來（沒有來源）的框裡才動：直接打開這一頁、或別的網站把它放進去，都不會執行任何東西。
+if (self.origin === 'null' && parent !== self) {
+  addEventListener('message', (e) => {
+    if (e.source !== parent) return;
+    const p = e.ports[0];
+    p.onmessage = ({ data: m }) => {
+      const w = new Worker(URL.createObjectURL(new Blob([m.code], { type: 'text/javascript' })));
+      w.onmessage = (x) => p.postMessage(x.data);
+      w.onerror = (x) => { x.preventDefault(); p.postMessage({ t: 'error', error: { message: x.message, line: x.lineno ? x.lineno - 1 : null, column: x.colno || null, kind: 'syntax' } }); };
+      w.postMessage(m); p.onmessage = (x) => w.postMessage(x.data);
+    };
+  }, { once: true });
+  parent.postMessage('cz-sandbox', '*');
+}
+</script></html>

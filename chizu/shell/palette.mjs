@@ -2,6 +2,7 @@
 import { html, useState, useEffect, useRef, useMemo } from '../core/lib.mjs';
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
+import { tr } from '../core/lang.mjs';
 import { moduleList, commandList, isOn, kinds, kindInfo, titleOf, iconOf, routeOf, finders, runTool, regSig } from '../core/registry.mjs';
 import { search, searchSig, openSearch } from '../core/search.mjs';
 import { go, link, openSplit } from '../core/router.mjs';
@@ -51,7 +52,7 @@ function Palette({ close, start, kind0 }) {
     }
     if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));
     const pick = (l, f, n) => l.map((x) => [f(x), x]).filter((x) => x[0] > 0.3).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
-    const m1 = kind ? [] : pick(onlyCmd ? [] : mods, (m) => match(term, m.name, m.en, m.id, ...(m.alias || [])), 5), c1 = kind ? [] : pick(cmds, (c) => Math.max(match(term, c.title), match(term, c.keywords) * 0.8), onlyCmd ? 40 : 5);
+    const m1 = kind ? [] : pick(onlyCmd ? [] : mods, (m) => match(term, m.name, tr(m.name), m.en, m.id, ...(m.alias || [])), 5), c1 = kind ? [] : pick(cmds, (c) => Math.max(match(term, c.title, tr(c.title)), match(term, c.keywords) * 0.8), onlyCmd ? 40 : 5);
     act('功能', m1.map(modItem)); extra.forEach(({ f, r }) => act(f.title, r.map((x, i) => ({ key: f.id + i, ...x })))); act('指令', c1.map(cmdItem));
     act('內容', hits.map((h) => objItem(h.object, h.hits?.find((x) => x.field !== 'title')?.snippet)));
     if (!onlyCmd && !kind) act('', [{ key: 'ask', icon: 'cat', tone: 'cheese', title: '問芝芝', sub: `「${q.trim()}」`, keys: 'mod+enter', run: () => ask(q.trim()) }]);
