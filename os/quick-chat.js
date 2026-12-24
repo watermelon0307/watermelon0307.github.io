@@ -51,7 +51,8 @@
     function convId(who) { var c = convOf(who); return c ? c.id : ''; }
     function sig(who) { return Q.sigOf(idOf(who), origSig(who), { conv: convId(who) }); }
     // LINE、微信那九款照原本的 App 排：工具列與簽名那兩排預設收起來，簽名接在名字下面；快捷中心「聊天工具列」可以打開
-    function plain() { return H.getAttribute('data-chat-kit') === 'app' && Q.cfg().bar.app !== true; }
+    // 角色有自己固定的主題時照主題的樣子，不收
+    function plain() { return H.getAttribute('data-chat-kit') === 'app' && !H.dataset.ct && Q.cfg().bar.app !== true; }
     function inChat() { return S().view === 'chat' && !!idOf(S().who); }
     function api(p, o) { return W.api(p, o); }
     function redraw() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
