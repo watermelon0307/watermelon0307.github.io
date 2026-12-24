@@ -1,0 +1,191 @@
+/* 群組：設定頁、頻道、公告、成員、邀請函，和聊天室裡的頻道列、機器人的話（os/social/group/、join.mjs、os/link/group.mjs）。
+   公告和邀請函是紙：小圓角、淡淡一層 --tone、文武線（一粗一細）、朱印；其餘是細線排版，不再一張一張包卡片。 */
+:is(.gr-slip, .gr-sheet, .gr-letter, .gr-reply, .gr-fresh, .gr-post, .gr-mails i) { --paper: color-mix(in srgb, var(--tone) 9%, var(--solid)); --rule: color-mix(in srgb, var(--tone) 46%, var(--ink2)); }
+html.wk-night :is(.gr-slip, .gr-sheet, .gr-letter, .gr-reply, .gr-fresh, .gr-post, .gr-mails i) { --paper: #37332D; --rule: #B09C74; --ink: #F1EADD; --ink2: #C2B9AA; --ink3: #A39A8B; color: var(--ink); } /* lint-ok 內容美術：夜裡的紙是暖的，不然混出來是一片灰 */
+.gr-pad { margin: 12px calc(var(--pad) + 4px) 0; }
+.gr-none { padding: 2px 4px 6px; font-size: 14px; color: var(--ink2); } .gr-none.top { margin: 8px var(--pad) 0; }
+.gr-sec { margin: 28px var(--pad) 0; } .so-in > .gr-sec:first-child { margin-top: 4px; }
+.gr-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.gr-h h2 { font: 700 20px/1.4 var(--serif); letter-spacing: .03em; }
+.gr-h button { flex: none; min-height: 44px; margin: -10px -8px -10px 0; padding: 0 8px; font-size: 14px; font-weight: 500; color: var(--sel); }
+.gr-more { display: block; min-height: 48px; margin: 12px auto 0; padding: 0 20px; font-size: 14px; font-weight: 500; color: var(--sel); }
+.gr-link { display: block; min-height: 44px; padding: 0 4px; font-size: 14px; color: var(--sel); }
+.gr-err { margin: 14px calc(var(--pad) + 4px) 0; font-size: 13px; color: var(--bad); }
+.gr-form { margin: 24px var(--pad) 0; } .gr-form:first-child { margin-top: 4px; }
+.gr-v .so-h button { min-width: 44px; text-align: end; }
+.gr-v .so-seg > button { min-height: 44px; color: color-mix(in srgb, var(--ink) 55%, var(--ink2)); } .gr-v .so-seg > button[aria-selected="true"] { color: var(--ink); }
+
+/* 身分組：名字旁邊的小門牌（框線，不是色塊）、一個色點。底色比較深的色調，字要多加一點墨才讀得清楚 */
+html:is([data-wos-tone="sakura"], [data-wos-tone="mint"], [data-wos-tone="aero"], [data-wos-tone="lagoon"]) { --mix: 30%; }
+.gr-role { flex: none; display: inline-block; max-width: 9em; padding: 0 5px; border-radius: 5px; font: 500 11px/16px var(--sans); color: color-mix(in srgb, var(--tone) var(--mix, 40%), var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 62%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--tone, var(--ink3)) 88%, var(--ink)); }
+.so-row > .gr-dot { margin: 0 12px; }
+.gr-low.so-row.person { --lead: 36px; min-height: 54px; }
+
+/* 群的臉：照片，或名字頭兩個字直著寫的門牌 */
+.gr-crest { flex: none; display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: calc(var(--d) * .2); overflow: hidden; font: 700 calc(var(--d) * .5) / 1 var(--serif); color: color-mix(in srgb, var(--tone, #7F9CC4) 44%, var(--ink)); background: color-mix(in srgb, var(--tone, #7F9CC4) 20%, var(--solid)); }
+.gr-crest.han { align-content: center; gap: calc(var(--d) * .03); font-size: calc(var(--d) * .33); box-shadow: inset 0 0 0 calc(var(--d) * .07) color-mix(in srgb, var(--tone) 20%, var(--solid)), inset 0 0 0 calc(var(--d) * .07 + 1px) color-mix(in srgb, var(--tone) 50%, transparent); }
+.gr-crest > i { font-style: normal; } .gr-crest > img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 狀態章：兩個字一行，歪一點 */
+.gr-seal { --seal: color-mix(in srgb, #B4442F 84%, var(--ink)); /* lint-ok 內容美術 */ display: inline-grid; grid-template-columns: repeat(2, 1em); gap: .1em .12em; padding: 7px 8px; border: 2.5px solid var(--seal); border-radius: 8px; font: 700 22px/1.1 var(--serif); text-align: center; color: var(--seal); transform: rotate(-8deg); } .gr-seal > i { font-style: normal; }
+.gr-seal.t7 { --seal: var(--ink2); }
+
+/* ── 群的首頁 ── */
+.gr-mast { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 20px; margin: 2px var(--pad) 0; padding-bottom: 22px; }
+.gr-mast h2 { font: 700 28px/1.32 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.gr-mast p { margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: var(--ink2); }
+.gr-mast > .in { grid-column: 1 / -1; margin-top: 18px; font-size: 15.5px; line-height: 1.8; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.gr-mast > .in.add { justify-self: start; min-height: 44px; margin: 8px 0 -10px; font-size: 15px; color: var(--ink2); }
+.gr-mast::after, .gr-rule { content: ""; display: block; height: 5px; border-top: 2px solid var(--rule, var(--ink2)); border-bottom: 1px solid var(--rule, var(--ink2)); opacity: .62; }
+.gr-mast::after { position: absolute; left: 0; right: 0; bottom: 0; }
+.gr-crew { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px var(--pad) 0; }
+.gr-crew > .l { min-width: 0; padding: 2px 8px 2px 0; border-radius: 22px; }
+.gr-crew .so-avs > .so-av { box-shadow: 0 0 0 2.5px var(--wk-bg0, var(--solid)); }
+.gr-crew > .so-ib { margin-right: -2px; color: var(--sel); box-shadow: inset 0 0 0 1px var(--line2); }
+.gr-blank { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 2 * var(--pad)); min-height: 72px; margin: 20px var(--pad) 0; border-radius: 5px; border: 1px dashed var(--line2); font-size: 14.5px; color: var(--ink2); }
+
+/* 公告紙條：圖釘釘著，後面疊著別張的時候露一個邊 */
+.gr-slip { position: relative; display: block; width: calc(100% - 2 * var(--pad)); margin: 22px var(--pad) 0; padding: 20px 18px 13px; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow), 0 0 0 .5px color-mix(in srgb, var(--tone) 40%, transparent); isolation: isolate; }
+.gr-slip.more::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--tone) 18%, var(--solid)); transform: rotate(-1.3deg) translateY(4px); }
+.gr-slip.more { background: none; } .gr-slip.more::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--paper); }
+.gr-slip.more::after { z-index: -2; }
+.gr-slip > b { display: block; font: 700 18px/1.5 var(--serif); letter-spacing: .01em; overflow-wrap: anywhere; }
+.gr-slip > p { margin-top: 5px; font-size: 14.5px; line-height: 1.7; color: var(--ink2); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.gr-slip > .ft { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 9px; border-top: 1px solid color-mix(in srgb, var(--rule) 26%, transparent); font-size: 12.5px; line-height: 1.5; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.gr-slip .ft > :last-child:not(:first-child) { flex: none; } .gr-slip .ft > .new { font-weight: 600; color: var(--sel); }
+.gr-pinned { position: absolute; z-index: 1; left: 50%; top: -6px; width: 13px; height: 13px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #E39A86, #B4513D 62%, #8E3A2B); box-shadow: 0 3px 4px -1px rgba(40, 24, 16, .42); /* lint-ok 內容美術：圖釘 */ }
+
+/* 頻道目錄：像書的目次，名字和時間中間一串點 */
+.gr-toc .l { margin-top: 10px; }
+.gr-toc .ln { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; text-align: left; }
+.gr-toc .nm { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 16px; --i: 14px; } .gr-toc .nm > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gr-toc .nm > .so-i { color: var(--ink3); }
+.gr-toc .ln > i { flex: 1; min-width: 16px; height: 1px; background: repeating-linear-gradient(90deg, var(--ink3) 0 1.5px, transparent 1.5px 7px); opacity: .55; }
+.gr-toc .v { flex: none; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.gr-toc .on .nm { font-weight: 600; } .gr-toc .on .v { color: var(--sel); font-weight: 600; }
+.gr-photo { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; } .gr-photo > button:first-child { position: relative; } .gr-photo > button > i { position: absolute; right: -6px; bottom: -6px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); background: var(--solid2); box-shadow: 0 0 0 3px var(--solid); } .gr-photo > .x { min-height: 44px; padding: 0 8px; font-size: 14px; color: var(--sel); }
+
+/* ── 公告 ── */
+.gr-board > .gr-slip:first-child { margin-top: 12px; }
+.gr-notes { margin: 24px var(--pad) 0; }
+.gr-notes h3 { margin: 26px 0 4px; font: 600 15px/1.4 var(--serif); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.gr-notes > button { position: relative; display: flex; align-items: flex-start; gap: 18px; width: 100%; padding: 15px 0; text-align: left; } .gr-notes > button + button::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); }
+.gr-notes time { flex: none; width: 42px; font-size: 12px; line-height: 1.4; color: var(--ink2); text-align: center; } .gr-notes time > b { display: block; font: 700 25px/1.08 var(--serif); color: var(--ink); }
+.gr-notes .x { flex: 1; min-width: 0; padding-top: 1px; } .gr-notes .x > b { font: 600 16.5px/1.5 var(--serif); } .gr-notes .x > small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.5; color: var(--ink2); }
+.gr-notes .dot { flex: none; width: 8px; height: 8px; margin-top: 10px; border-radius: 50%; background: var(--acc-fill); }
+.gr-sheet { position: relative; margin: 14px var(--pad) 0; padding: 30px 22px 26px; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow), 0 0 0 .5px color-mix(in srgb, var(--tone) 40%, transparent); }
+.gr-sheet h2 { font: 700 24px/1.45 var(--serif); letter-spacing: .01em; overflow-wrap: anywhere; } .gr-sheet .by { margin: 8px 0 16px; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.gr-sheet .tx { margin-top: 20px; font-size: 16.5px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.gr-sheet .cnt { margin-top: 26px; font-size: 13px; color: var(--ink2); text-align: right; }
+/* 傳閱欄：一人一格，看過的把照片蓋上去 */
+.gr-round { margin: 26px var(--pad) 0; } .gr-round header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; } .gr-round h3 { font: 700 17px/1.4 var(--serif); letter-spacing: .06em; } .gr-round header p { font-size: 13px; color: var(--ink2); }
+.gr-round ul { --cell: color-mix(in srgb, var(--ink3) 52%, transparent); display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); padding: 1px 0 0 1px; }
+.gr-round li { min-width: 0; margin: -1px 0 0 -1px; border: 1px solid var(--cell); background: color-mix(in srgb, var(--solid) 62%, transparent); }
+.gr-round li > b { display: block; padding: 5px 5px 4px; border-bottom: 1px solid var(--line2); font-size: 12px; font-weight: 500; line-height: 1.4; text-align: center; color: var(--ink2); } .gr-round li > span { display: grid; place-items: center; height: 58px; }
+/* 寫公告：同一張紙，內文有橫線 */
+.gr-write > input { display: block; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; font: 700 24px/1.4 var(--serif); letter-spacing: .01em; outline: none; } .gr-write > input::placeholder, .gr-write .so-area::placeholder { color: var(--ink3); }
+.gr-write > .err { margin: 0 0 8px; font-size: 13px; color: var(--bad); }
+.so .gr-write .so-area { min-height: 288px; margin-top: 14px; padding: 0; border-radius: 0; font-size: 16.5px; line-height: 32px; background: repeating-linear-gradient(transparent 0 31px, color-mix(in srgb, var(--rule) 24%, transparent) 31px 32px); box-shadow: none; outline: none; }
+.gr-write > .n { min-height: 18px; margin-top: 6px; font-size: 12px; color: var(--ink2); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── 成員、身分組 ── */
+.gr-find { display: flex; align-items: center; gap: 8px; margin: 14px calc(var(--pad) - 6px) 0 var(--pad); } .gr-find > .so-find { flex: 1; min-width: 0; margin: 0; } .gr-only { display: flex; margin: 10px var(--pad) -8px; }
+.gr-folk { margin: 22px var(--pad) 0; padding-left: 14px; border-left: 2px solid color-mix(in srgb, var(--tone, var(--ink3)) 60%, transparent); }
+.gr-folk > h3 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; font: 600 14px/1.5 var(--sans); color: color-mix(in srgb, var(--tone, var(--ink2)) var(--mix, 40%), var(--ink)); } .gr-folk.t7.rest > h3 { color: var(--ink2); } .gr-folk > h3 > i { font-style: normal; font-weight: 400; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.gr-folk .p { position: relative; display: flex; align-items: center; gap: 13px; width: 100%; min-height: 60px; text-align: left; } .gr-folk .p + .p::before { content: ""; position: absolute; left: 57px; right: 0; top: 0; height: 1px; background: var(--line); }
+.gr-folk .x { flex: 1; min-width: 0; } .gr-folk .x > b { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 500; } .gr-folk .x > b > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gr-folk .x em { flex: none; font-style: normal; font-size: 12.5px; font-weight: 400; color: var(--ink2); } .gr-folk .x small { display: flex; align-items: center; gap: 4px; margin-top: 1px; font-size: 12.5px; color: var(--warn); color: color-mix(in srgb, var(--warn) 60%, var(--ink)); }
+.gr-who { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; } .gr-who > div { min-width: 0; } .gr-who p { font-size: 13px; line-height: 1.6; color: var(--ink2); } .gr-who .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gr-hush { margin: 16px 0 12px; } .gr-hush h4 { margin-bottom: 10px; font-size: 14px; font-weight: 500; color: var(--ink2); } .gr-hush > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; } .gr-hush .so-btn.soft { grid-column: span 2; } .gr-hush .so-btn { padding: 0 4px; }
+.gr-ladder { position: relative; margin: 20px var(--pad) 0; } .gr-ladder::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: 30px; width: 2px; background: var(--line2); }
+.gr-ladder .st { position: relative; display: flex; align-items: center; gap: 16px; min-height: 60px; padding-left: 8px; background: none; } .gr-ladder .st > :not(.go, .gr-grip) { pointer-events: none; } .gr-ladder .st > * { position: relative; } .gr-ladder .st > .go { position: absolute; inset: 0 44px 0 0; } .gr-ladder .tap > .go { right: 0; }
+.gr-ladder .gr-dot { box-shadow: 0 0 0 4px var(--wk-bg0, var(--solid)); } .gr-ladder .all .gr-dot { background: var(--wk-bg0, var(--solid)); box-shadow: inset 0 0 0 2px var(--ink3), 0 0 0 4px var(--wk-bg0, var(--solid)); }
+.gr-ladder .nm { flex: 1; min-width: 0; font: 600 17px/1.4 var(--serif); color: color-mix(in srgb, var(--tone, var(--ink)) var(--mix, 40%), var(--ink)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gr-ladder small { flex: none; font-size: 12.5px; color: var(--ink2); }
+.gr-ladder .gr-grip { margin-left: -12px; }
+.gr-grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink3); touch-action: none; cursor: grab; }
+.gr-sort > * { transition: transform var(--wk-t-fast, .16s) var(--ease); } .gr-sort > .held { z-index: 2; transition: none; border-radius: 12px; background: var(--solid); box-shadow: var(--float); }
+/* 編輯身分組：聊天室裡會看到的樣子 */
+.gr-show { display: flex; align-items: flex-start; gap: 10px; margin: 4px var(--pad) 0; padding: 22px 18px; border-radius: 18px; background: var(--well); box-shadow: var(--inset); } .gr-show > div { min-width: 0; } .gr-show .w { display: flex; align-items: center; gap: 6px; padding: 0 4px 4px; font-size: 13px; } .gr-show .w > b { font-weight: 500; color: color-mix(in srgb, var(--tone) var(--mix, 40%), var(--ink)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gr-show .b { padding: 9px 14px; border-radius: 5px 18px 18px 18px; background: var(--solid); font-size: 15px; box-shadow: var(--shadow); }
+.gr-show.bot { display: block; padding: 18px 16px; } .gr-put { margin-top: 12px; }
+.gr-tones { display: grid; grid-template-columns: repeat(8, 1fr); margin: 0 -4px; } .gr-tones > button { display: grid; place-items: center; min-height: 44px; } .gr-tones i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: transparent; background: color-mix(in srgb, var(--tone) 90%, var(--ink)); } .gr-tones [aria-checked="true"] i { color: var(--solid); box-shadow: 0 0 0 3px var(--wk-bg0, var(--solid)), 0 0 0 4.5px color-mix(in srgb, var(--tone) 90%, var(--ink)); }
+
+/* ── 頻道 ── */
+.gr-index { margin: 4px var(--pad) 0; } .gr-index .c { position: relative; display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; width: 100%; min-height: 60px; text-align: left; --i: 18px; } .gr-index .c > .so-i { color: var(--ink2); }
+.gr-index .x { flex: 1; min-width: 0; } .gr-index .x > b { display: block; font-size: 16.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gr-index .x > small { display: block; font-size: 13px; line-height: 1.5; color: var(--ink2); } .gr-index .x > small > i { font-style: normal; color: var(--sel); } .gr-index .x > small > i:not(:last-child)::after { content: "，"; }
+.gr-index .v { flex: none; font-size: 12.5px; color: var(--ink2); }
+.gr-index .r { position: relative; display: flex; align-items: center; } .gr-index .r::before { content: ""; position: absolute; left: 32px; right: 0; top: 0; height: 1px; background: var(--line); } .gr-index .r > .gr-grip { margin-right: -10px; }
+.gr-index h3 { padding: 22px 0 6px; font: 600 15px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink2); } .gr-index h3 + .r::before { display: none; }
+
+/* 頻道列：聊天室頂列底下那一條，和頻道編輯頁的預覽 */
+.gr-strip { position: relative; display: flex; align-items: center; } .gr-strip > .t { flex: 1; min-width: 0; display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 0 4px 0 12px; } .gr-strip > .t::-webkit-scrollbar { display: none; }
+.gr-strip .c { flex: none; position: relative; display: inline-flex; align-items: center; gap: 5px; height: 34px; max-width: 11em; margin: 5px 0; padding: 0 13px; border-radius: 17px; font-size: 14px; font-weight: 500; color: var(--ink2); white-space: nowrap; --i: 14px; } .gr-strip .c::after { content: ""; position: absolute; inset: -5px 0; } .gr-strip .c > bdi { overflow: hidden; text-overflow: ellipsis; } .gr-strip .c > .so-i { opacity: .8; }
+.gr-strip .c.on { color: var(--ink); font-weight: 600; background: var(--cap); box-shadow: var(--puff); } .gr-strip .c.new { color: var(--ink); } .gr-strip .c > i { font: 600 12px/1 var(--sans); font-variant-numeric: tabular-nums; font-style: normal; color: var(--sel); }
+.gr-strip > .all { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: 8px; color: var(--ink2); --i: 20px; }
+.gr-strip.show { margin: 4px var(--pad) 0; padding: 10px 0; border-radius: 18px; background: var(--well); box-shadow: var(--inset); overflow: hidden; pointer-events: none; } .gr-strip.show .c:not(.on), .gr-show .gr-bot > small { color: color-mix(in srgb, var(--ink) 40%, var(--ink2)); }
+
+/* ── 加入方式、邀請函 ── */
+.gr-ask { margin: 16px 0 0; } .gr-ask > .so-btn { margin-top: 10px; }
+.gr-mails > button { position: relative; display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; text-align: left; --i: 16px; } .gr-mails > button + button::before { content: ""; position: absolute; left: 54px; right: 0; top: 0; height: 1px; background: var(--line); } .gr-mails .x { flex: 1; min-width: 0; } .gr-mails .x > b { display: block; font-size: 16px; font-weight: 500; } .gr-mails .x > small { display: block; font-size: 13px; line-height: 1.5; color: var(--ink2); } .gr-mails > button > .so-i { color: var(--ink3); }
+.gr-mails i { flex: none; position: relative; width: 38px; height: 50px; border-radius: 3px; background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 40%, transparent), inset 0 0 0 3px var(--paper), inset 0 0 0 4px color-mix(in srgb, var(--rule) 70%, transparent), var(--puff); } .gr-mails i::before { content: ""; position: absolute; right: 9px; top: 10px; width: 2px; height: 19px; background: var(--ink3); box-shadow: -8px 4px 0 1px var(--ink2); }
+.gr-mails .off { opacity: .62; }
+.gr-desk { margin: 6px var(--pad) 0; } .gr-mid { margin: 14px 0 0; text-align: center; } .gr-side { color: var(--sel); width: 50px; height: 50px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line2); }
+.gr-letter { position: relative; border-radius: 6px; background: var(--paper); box-shadow: var(--shadow), 0 0 0 .5px color-mix(in srgb, var(--tone) 44%, transparent); }
+.gr-letter > .in { position: relative; height: 380px; } .gr-letter > .in::before { content: ""; position: absolute; inset: 10px; border: 2px solid var(--rule); outline: 1px solid var(--rule); outline-offset: -6px; opacity: .6; pointer-events: none; }
+.gr-letter i { flex: none; display: grid; place-items: center; min-width: 1em; height: 1.16em; font-style: normal; line-height: 1; } .gr-letter i.mark { writing-mode: vertical-rl; } .gr-letter i.turn { height: auto; writing-mode: vertical-rl; letter-spacing: .01em; }
+.gr-letter .by { position: absolute; z-index: 1; top: 34px; right: 30px; display: flex; flex-direction: column; align-items: center; gap: 9px; font-size: 15px; color: var(--ink2); } .gr-letter .by > * { display: flex; flex-direction: column; align-items: center; } .gr-letter .by > b { font: 700 16.5px/1 var(--serif); color: var(--ink); }
+.gr-letter h2 { position: absolute; inset: 30px 40px; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: .34em; font: 700 var(--fs)/1 var(--serif); } .gr-letter h2 > span { display: flex; flex-direction: column; align-items: center; } .gr-letter h2 > span:nth-child(2) { margin-top: 1em; } .gr-letter h2 > span:nth-child(3) { margin-top: 2em; }
+.gr-letter .in > .gr-chop { position: absolute; left: 28px; bottom: 28px; } .gr-letter .in > .n { position: absolute; right: 28px; bottom: 26px; font-size: 13px; line-height: 1.4; color: var(--ink2); } .gr-letter .in > .n b { font: 700 20px/1.2 var(--serif); color: var(--ink); }
+.gr-letter > .flat { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 30px 104px; } .gr-letter .flat h2 { position: static; display: block; line-height: 1.24; overflow-wrap: anywhere; } .gr-letter .flat .by { position: static; display: block; margin-bottom: 10px; } .gr-letter .flat .by > b { display: inline; margin-right: .4em; }
+/* 群的章 */
+.gr-chop { --d: 52px; flex: none; display: grid; place-content: center; width: var(--d); height: var(--d); border-radius: 5px; font: 700 calc(var(--d) * .62)/1 var(--serif); color: #FFF8EA; background: color-mix(in srgb, #B4442F 92%, var(--ink)); /* lint-ok 內容美術：朱印 */ box-shadow: inset 0 0 0 2.5px color-mix(in srgb, #B4442F 92%, var(--ink)), inset 0 0 0 3.5px rgba(255, 248, 234, .72); /* lint-ok 內容美術 */ transform: rotate(-1.5deg); }
+.gr-chop.four { grid-template-columns: repeat(2, 1em); gap: 1px 2px; font-size: calc(var(--d) * .37); } .gr-chop.two { width: calc(var(--d) * .62); font-size: calc(var(--d) * .4); } .gr-letter .gr-chop > i { height: 1.02em; } .gr-chop.pic { overflow: hidden; background: none; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--rule); transform: none; } .gr-chop.pic > img { width: 100%; height: 100%; object-fit: cover; }
+.gr-letter > .intro { margin: 8px 28px 0; padding-bottom: 24px; font-size: 14.5px; line-height: 1.75; color: var(--ink2); white-space: pre-line; overflow-wrap: anywhere; }
+.gr-letter > .stamp { position: absolute; left: 30px; top: 34px; }
+.gr-letter > .stamp.now .gr-seal { animation: gr-stamp .34s var(--ease) both; } @keyframes gr-stamp { from { opacity: 0; transform: rotate(-2deg) scale(1.5); } 60% { opacity: 1; } }
+.gr-letter > .under { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 22px; border-top: 1.5px dashed color-mix(in srgb, var(--rule) 60%, transparent); }
+.gr-letter .under .t { min-width: 0; } .gr-letter .under .t p { font-size: 13.5px; color: var(--ink2); } .gr-letter .under .t b { display: block; margin: 2px 0 4px; font: 600 19px/1.4 var(--serif); letter-spacing: .1em; font-variant-numeric: lining-nums; } .gr-letter .under .t small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.gr-letter .so-qr { flex: none; width: 112px; padding: 9px; border-radius: 6px; }
+.gr-back { flex: 1; min-width: 0; animation: so-fade .24s var(--ease) both; } .gr-back h3 { font: 700 17px/1.4 var(--serif); letter-spacing: .3em; } .gr-back > p { margin-top: 6px; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; } .so .gr-back .so-area { min-height: 72px; margin-top: 8px; padding: 0; border-radius: 0; font: 400 17px/36px var(--serif); background: repeating-linear-gradient(transparent 0 35px, color-mix(in srgb, var(--rule) 40%, transparent) 35px 36px); box-shadow: none; outline: none; } .gr-back .err { margin-top: 8px; font-size: 13px; color: var(--bad); }
+.gr-fate { margin: 18px 8px 0; font-size: 14px; line-height: 1.7; text-align: center; color: var(--ink2); } .gr-fate > b { display: block; font: 700 19px/1.5 var(--serif); color: var(--ink); }
+.gr-letter.blank > .in { display: flex; justify-content: space-evenly; padding: 44px 56px; } .gr-letter.blank i.r { width: 1px; min-width: 0; height: auto; background: color-mix(in srgb, var(--rule) 30%, transparent); } .gr-letter.blank .gr-seal { position: absolute; left: 50%; top: 50%; margin: -24px 0 0 -34px; }
+.gr-code { position: relative; align-self: center; } .so .gr-code > input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; font-size: 17px; color: transparent; caret-color: transparent; background: none; outline: none; } .so .gr-code > input:focus-visible { outline: none; } .gr-code > input::selection { background: none; }
+.gr-code > span { display: grid; grid-template-columns: repeat(5, 40px); gap: 22px 6px; } .gr-letter .gr-code i { height: 54px; border-bottom: 2px solid color-mix(in srgb, var(--rule) 50%, transparent); font: 700 29px/1 var(--serif); font-variant-numeric: lining-nums; } .gr-code > input:focus + span > .now { border-color: var(--sel); }
+.gr-fate.bad { color: var(--bad); }
+/* 等審核的人：一張一張的回函 */
+.gr-slips { display: grid; gap: 14px; margin: 6px var(--pad) 0; } .gr-reply { padding: 14px 8px 8px 18px; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow), 0 0 0 .5px color-mix(in srgb, var(--tone) 40%, transparent); }
+.gr-reply header { display: flex; align-items: center; } .gr-reply .p { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; text-align: left; } .gr-reply .p > span:last-child { min-width: 0; } .gr-reply .p b { display: block; font-size: 16px; } .gr-reply .p small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.gr-reply .a { margin: 12px 10px 4px 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--rule) 26%, transparent); } .gr-reply .a small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ink2); } .gr-reply .a p { font: 500 16.5px/1.75 var(--serif); overflow-wrap: anywhere; white-space: pre-line; } .gr-reply footer { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 6px 4px 0; }
+
+/* ── 規則、機器人、記錄 ── */
+.gr-now { margin: 6px calc(var(--pad) + 2px) 24px; } .gr-now h2 { font: 700 25px/1.45 var(--serif); letter-spacing: .02em; } .gr-now p { margin-top: 4px; font-size: 14px; color: var(--ink2); }
+.gr-words form { display: flex; align-items: center; gap: 10px; } .gr-words form > .so-in1 { flex: 1; min-width: 0; } .gr-words form > .so-btn { flex: none; min-height: 48px; } .gr-words .err { margin: 8px 4px 0; font-size: 13px; color: var(--bad); } .gr-words .gr-none { padding-top: 12px; }
+.gr-words ul { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .gr-words li { display: inline-flex; align-items: center; max-width: 100%; padding-left: 13px; border-radius: 9px; background: var(--surface2); font-size: 14.5px; } .gr-words li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gr-words li > button { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; color: var(--ink2); } .gr-words li > button::after { content: ""; position: absolute; inset: -4px; }
+.gr-able { margin: 0 calc(var(--pad) + 2px); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 22px; font-size: 15px; line-height: 1.7; } .gr-able dt { color: var(--ink2); }
+/* 機器人說的話：左邊一條線，上面寫著機器人 */
+.gr-bot { padding: 2px 0 3px 13px; border-left: 2px solid color-mix(in srgb, var(--acc) 70%, var(--ink3)); text-align: left; } .gr-bot > small { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.5; color: var(--ink2); --i: 14px; } .gr-bot > p { margin-top: 2px; font-size: 15px; line-height: 1.65; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; } .gr-bot.eg { border-left-style: dashed; border-color: var(--line2); } .gr-bot.eg > p { color: var(--ink2); } .gr-bot.off > p { color: var(--ink2); }
+.gr-tapbot { display: block; width: 100%; min-height: 44px; padding: 4px; }
+.gr-table .r, .gr-pairs .r { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 0; } .gr-table .r + .r::before, .gr-pairs .r + .r::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); } .gr-table .c, .gr-pairs .c { flex: 1; min-width: 0; text-align: left; } .gr-table .off .c, .gr-pairs .off .c { opacity: .5; }
+.gr-table .c { display: flex; align-items: flex-start; gap: 16px; } .gr-table .h { flex: none; width: 74px; font: 700 27px/1.16 var(--serif); font-variant-numeric: tabular-nums lining-nums; } .gr-table .x { flex: 1; min-width: 0; } .gr-table .w { display: flex; gap: 7px; font-size: 12px; line-height: 1.6; } .gr-table .w > i { font-style: normal; color: var(--ink3); opacity: .6; } .gr-table .w > i.on { font-weight: 600; color: var(--sel); opacity: 1; } .gr-table .s { margin-top: 3px; font-size: 15px; line-height: 1.55; } .gr-table small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink2); }
+.gr-pairs .k { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; } .gr-pairs q { quotes: "「" "」"; font: 700 17px/1.5 var(--serif); margin-left: -.18em; overflow-wrap: anywhere; } .gr-pairs .k small { font-size: 12px; color: var(--ink2); } .gr-pairs .a { margin-top: 4px; padding-left: 13px; border-left: 2px solid color-mix(in srgb, var(--acc) 70%, var(--ink3)); font-size: 15px; line-height: 1.65; color: var(--ink2); white-space: pre-line; }
+.gr-when { margin-bottom: 24px; text-align: center; } .so .gr-when > input { position: relative; width: 100%; height: 84px; padding: 0; border: 0; border-radius: 20px; background: var(--well); box-shadow: var(--inset); font: 700 44px/84px var(--serif); font-variant-numeric: tabular-nums lining-nums; text-align: center; outline: none; -webkit-appearance: none; appearance: none; } .so .gr-when > input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .gr-when > input::-webkit-datetime-edit { padding: 0; } .gr-when > input::-webkit-date-and-time-value { text-align: center; }
+.gr-when > div { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 12px; } .gr-when > div > button { display: grid; place-items: center; min-height: 44px; border-radius: 14px; font: 600 16px/1 var(--serif); color: var(--ink3); text-align: center; } .gr-when > div > button[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); }
+.gr-log { margin: 2px var(--pad) 0; } .gr-log h3 { margin: 26px 0 6px; font: 700 18px/1.4 var(--serif); } .gr-log section:first-child h3 { margin-top: 0; } .gr-log li { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 11px 0; } .gr-log li + li::before { content: ""; position: absolute; left: 58px; right: 0; top: 0; height: 1px; background: var(--line); } .gr-log time { font-size: 13px; line-height: 1.75; color: var(--ink2); } .gr-log p { font-size: 15px; line-height: 1.6; color: var(--ink2); overflow-wrap: anywhere; } .gr-log p b { font-weight: 600; color: var(--ink); } .gr-log p > span { color: var(--ink); }
+
+/* ── 聊天室裡 ── */
+:where(#lkroot) { --sel: var(--wk-sel-ink, var(--ink)); --cap: var(--wk-cap, #3D4859); --puff: var(--wk-puff, 0 3px 8px -3px rgba(0, 0, 0, .42)); }   /* 聊天室自己的變數沒有這三個 */
+.lk-tt[data-a] { position: relative; cursor: pointer; } .lk-tt[data-a]::after { content: ""; position: absolute; inset: -5px 0; }
+.gr-fresh { display: flex; align-items: stretch; margin: 2px 12px 8px; border-radius: 4px; background: var(--paper); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--tone) 46%, transparent), var(--puff, none); } .gr-fresh > .g { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 0 6px 14px; text-align: left; font-size: 14.5px; --i: 18px; } .gr-fresh > .g > .so-i { color: color-mix(in srgb, var(--tone) 60%, var(--ink)); } .gr-fresh > .g > b { font-family: var(--serif); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gr-fresh > .x { flex: none; display: grid; place-items: center; width: 44px; color: var(--ink2); --i: 17px; }
+.lk-sys.gr-said { margin: 12px 40px 12px 48px; font-size: 15px; color: var(--ink); text-align: left; } .lk-sys.gr-post { margin: 16px 28px; } .lk-sys.gr-post > button { position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 8px 16px; border-radius: 4px; background: var(--paper); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--tone) 46%, transparent); font-size: 13.5px; line-height: 1.6; color: var(--ink); text-align: left; --i: 16px; } .lk-sys.gr-post .so-i { color: color-mix(in srgb, var(--tone) 60%, var(--ink)); }
+.lk-who > b.gr-name { color: color-mix(in srgb, var(--tone) var(--mix, 40%), var(--ink)); font-weight: 600; } .lk-who > .gr-role { align-self: center; }
+.lk-comp.gr-hold { position: relative; } .lk-comp.gr-hold > :not(.gr-why) { visibility: hidden; } .lk-comp > .gr-why { position: absolute; left: 20px; right: 20px; top: 8px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14.5px; line-height: 1.5; color: var(--ink2); --i: 17px; }
+.lk-send[data-wait] > svg { visibility: hidden; } .lk-send[data-wait]::before { content: attr(data-wait); grid-area: 1 / 1; font: 600 14px/1 var(--sans); font-variant-numeric: tabular-nums; } .lk-send[data-wait] > svg { grid-area: 1 / 1; }
+.gr-all { --pad: 20px; --line: var(--wk-line); } .gr-all h3 { padding: 18px 0 4px; font: 600 15px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink2); } .gr-all .so-row > :is(.gr-num, small) { flex: none; font-size: 13px; color: var(--ink2); } .gr-all .so-row > .gr-num { font-weight: 600; color: var(--sel); }
+
+/* ── 平板：首頁兩欄、邀請函和回函並排 ── */
+html.wos-wide .gr-mast { gap: 0 28px; padding-bottom: 26px; } html.wos-wide .gr-mast h2 { font-size: 36px; } html.wos-wide .gr-mast > .in { font-size: 16.5px; } html.wos-wide .gr-crew { margin-top: 16px; }
+html.wos-wide .gr-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; align-items: start; margin: 0 var(--pad); } html.wos-wide .gr-two > div { --pad: 0px; } html.wos-wide .gr-two > div > :first-child { margin-top: 24px; } html.wos-wide .gr-two .gr-slip > p { -webkit-line-clamp: 4; }
+html.wos-wide .so-view:has(.gr-home) > :is(.so-bar, .so-body) { padding-left: max(8px, calc((100% - 860px) / 2)); padding-right: max(8px, calc((100% - 860px) / 2)); }
+html.wos-wide .gr-folk > .l { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; } html.wos-wide .gr-folk .p:nth-child(2)::before { display: none; }
+html.wos-wide .gr-letter { max-width: 460px; margin-left: auto; margin-right: auto; } html.wos-wide .gr-letter > .in { height: 440px; } html.wos-wide .gr-letter h2 { font-size: calc(var(--fs) * 1.16); }
+html.wos-wide .gr-sheet { padding: 44px 48px 40px; } html.wos-wide .gr-round ul { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+@media (prefers-reduced-motion: reduce) { .gr-letter > .stamp.now .gr-seal, .gr-back { animation: none; } .gr-sort > * { transition: none; } }
+html.wk-lite :is(.gr-letter > .stamp.now .gr-seal, .gr-back) { animation: none; }

@@ -41,6 +41,9 @@ export function avatar(p, size = 44, o = {}) {
   return h('span.so-av', { class: [tone(who.id || label), (o.group || who.group) && 'sq', o.class], style: { '--d': size + 'px' }, 'aria-hidden': 'true', 'data-no-hans': '' },
     okImg(who.avatar) ? h('img', { src: who.avatar, key: who.avatar.length + who.avatar.slice(-24) }) : o.group || who.group ? icon('users', Math.round(size * .46)) : face(label), !o.plain && who.id && avatar.wear?.(who, size), o.dot && h('i.st', { class: o.dot === 'busy' ? 'busy' : o.dot === 'away' ? 'away' : '' }));
 }
+// 頭像框（profile/looks.mjs）跟著每一頁載入。載好之前先放一個看不見的位子，載好它自己會去找回來
+avatar.wear = (who, size) => (who.group ? null : h('i.lo-w', { key: 'w', hidden: true, 'data-w': who.id, 'data-s': size }));
+queueMicrotask(() => import('../profile/looks.mjs').catch(() => { avatar.wear = null; }));
 export const avatars = (people, size = 28, max = 5) => h('span.so-avs', { style: { '--d': size + 'px' } }, people.slice(0, max).map((p) => avatar(p, size)), people.length > max && h('span.so-av.t7', { style: { '--d': size + 'px' } }, '+' + (people.length - max)));
 
 // ---------- 按鈕 ----------
@@ -76,8 +79,8 @@ export const progress = (v, max = 1, o = {}) => h('span.so-prog', { class: o.ton
 // ---------- 欄位 ----------
 /** 欄位外框：標題、右上角字數、說明、錯誤 */
 export function field(label, control, o = {}) {
-  const id = control.id || (control.id = 'so-f' + (++field.n)), hint = o.error || o.hint;
-  if (hint) control.setAttribute?.('aria-describedby', id + '-h');
+  const at = control.__p?.at || {}, id = control.id || (control.id = at.id = 'so-f' + (++field.n)), hint = o.error || o.hint;   // 記進 at：重畫的時候，標籤和輸入框的編號才會一起換
+  if (hint) control.setAttribute?.('aria-describedby', at['aria-describedby'] = id + '-h');
   return h('div.so-fld', { key: o.key }, label && h('label', { for: id }, h('span', label), o.count != null && h('i', { data: { count: '' } }, o.count)), control, hint && h('p', { class: o.error ? 'err' : 'hint', id: id + '-h', role: o.error ? 'alert' : undefined }, hint));
 }
 field.n = 0;

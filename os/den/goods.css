@@ -1,0 +1,432 @@
+/* 推角圖鑑、周邊與記帳、虛擬收藏。東西本身（吧唧、包、書背、票）都是畫布畫的，這裡只管排版。 */
+.dg-page, .dg-edit { --hair: var(--line); }
+.dg-page canvas, .dg-edit canvas, .so-sheet .dg-art, .so-sheet .dg-proof canvas { max-width: none; }
+.dg-thing { opacity: 0; transition: opacity .22s var(--ease); }
+.dg-thing.ok { opacity: 1; }
+.dg-thing.ghost.ok { opacity: .34; }
+.dg-art { display: block; opacity: 0; transition: opacity .2s var(--ease); }
+.dg-art.ok { opacity: 1; }
+html.wk .so-view.dg-page > .so-body { padding-left: 0; padding-right: 0; }
+.dg-label { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 8px var(--pad) 0; font-size: 13px; color: var(--ink2); }
+.dg-hint { margin: 2px var(--pad) 10px; font-size: 13px; color: var(--ink2); }
+
+/* ---------- 陳列牆 ---------- */
+.dg-wall { display: flex; align-items: flex-start; gap: 18px; padding: 10px var(--pad) 28px; }
+.dg-wall > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.dg-hang { display: block; width: 100%; text-align: left; }
+.dg-hang > b { display: block; margin-top: 13px; font: 600 15.5px/1.4 var(--serif); letter-spacing: .03em; color: var(--ink); }
+.dg-hang > small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.5; color: var(--ink2); }
+.dg-cv { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); border-radius: 3px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.dg-cv > :is(.so-pic, canvas) { position: relative; z-index: 1; display: block; width: 100% !important; height: 100% !important; border-radius: 3px; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 26, 40, .16), 0 10px 22px -8px rgba(20, 26, 40, .3); }   /* lint-ok 內容美術 */
+.dg-cv.many::before, .dg-cv.many::after { content: ""; position: absolute; top: 4px; bottom: 4px; right: -5px; width: 30px; border-radius: 0 3px 3px 0; background: #E4DFD3; box-shadow: 0 1px 2px rgba(20, 26, 40, .22); }   /* lint-ok 內容美術 */
+.dg-cv.many::after { top: 8px; bottom: 8px; right: -9px; background: #CFC9BB; z-index: 0; }   /* lint-ok 內容美術 */
+.dg-cv.many::before { z-index: 1; }
+
+/* ---------- 四種收藏 ---------- */
+.dg-sorts { padding: 4px var(--pad) 20px; }
+.dg-sort { display: grid; grid-template-columns: 168px 1fr; align-items: center; gap: 22px; width: 100%; padding: 14px 0; text-align: left; }
+.dg-sort + .dg-sort { border-top: 1px solid var(--line); }
+.dg-sort:nth-child(even) { grid-template-columns: 1fr 168px; }
+.dg-sort:nth-child(even) > canvas { order: 2; }
+.dg-sort > canvas { border-radius: 3px; background: var(--surface2); box-shadow: 0 1px 2px rgba(20, 26, 40, .14), 0 8px 18px -8px rgba(20, 26, 40, .26); }   /* lint-ok 內容美術 */
+.dg-sort b { display: block; font: 600 20px/1.35 var(--serif); letter-spacing: .06em; color: var(--ink); }
+.dg-sort small { display: block; margin-top: 5px; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.so-sheet .dg-sorts { padding: 0 0 8px; }
+
+/* ---------- 看一頁 ---------- */
+.dg-show { position: relative; display: block; width: 100%; min-height: 200px; }
+.dg-show > canvas { display: block; width: 100%; height: auto; }
+.dg-cap { padding: 20px var(--pad) 0; }
+.dg-cap h2 { margin: 0; font: 600 25px/1.35 var(--serif); letter-spacing: .05em; color: var(--ink); overflow-wrap: anywhere; }
+.dg-cap > p { margin: 5px 0 0; font-size: 13px; color: var(--ink2); }
+.dg-cap > .dg-tip { display: flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 8px; font-size: 15px; color: var(--ink); }
+.dg-tip svg { flex: none; color: var(--ink3); }
+.dg-turns { float: right; display: flex; align-items: center; margin: -5px -10px 0 12px; font: 500 14px/1 var(--latin); letter-spacing: .06em; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.dg-turns span { min-width: 34px; text-align: center; font-family: var(--sans); font-size: 13px; }
+.dg-inside { margin: 26px var(--pad) 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.dg-inside h3 { margin: 0 0 8px; font: 600 14px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink2); }
+.dg-inside ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 24px; }
+.dg-inside li { break-inside: avoid; font-size: 14.5px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.dg-inside li:not(:has(button)) { padding: 8px 0; }
+.dg-inside li button { display: flex; align-items: center; width: 100%; min-height: 44px; text-align: left; font: inherit; }
+.dg-inside.lines ul { columns: 1; }
+.dg-inside.lines li, .dg-inside.lines li button { display: flex; align-items: baseline; gap: 14px; }
+.dg-inside.lines li:has(button) { display: block; }
+.dg-inside.lines li button { align-items: center; }
+.dg-inside.lines li > span, .dg-inside.lines li button > span { flex: 1; min-width: 0; font-family: var(--serif); font-size: 15px; letter-spacing: .03em; }
+.dg-inside small { flex: none; max-width: 58%; font-size: 12.5px; color: var(--ink2); text-align: right; }
+.dg-album { position: relative; width: 100%; aspect-ratio: 1000 / 1330; perspective: 2200px; overflow: hidden; touch-action: pan-y; outline: none; }
+.dg-leaf { position: absolute; inset: 0; transform-origin: 0 50%; backface-visibility: hidden; background: var(--surface2); }
+.dg-leaf > canvas { display: block; width: 100% !important; height: 100% !important; }
+.dg-leaf > i { position: absolute; inset: 0; background: #141A28; opacity: 0; pointer-events: none; }   /* lint-ok 翻頁的影子 */
+.dg-lost { padding: 40% 20px 0; text-align: center; font-size: 14px; color: var(--ink2); }
+
+/* ---------- 編輯器 ---------- */
+html.wk .so-view.dg-edit > .so-body.dg-work { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.dg-edit .so-bar-t { left: 58px; right: 148px; align-items: flex-start; }
+.dg-area { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden auto; scrollbar-width: none; outline: none; }
+.dg-area.stand { place-items: end center; padding-bottom: var(--lift); }
+.dg-area:has(> .roll) { place-items: start center; padding-bottom: 0; }
+.dg-room { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.dg-board { position: relative; flex: none; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dg-board.roll { touch-action: pan-y; }
+.dg-board.sheet { overflow: visible; box-shadow: 0 1px 3px rgba(20, 26, 40, .22), 0 12px 28px -12px rgba(20, 26, 40, .4); }   /* lint-ok 紙放在桌上的影子 */
+.dg-bg, .dg-fg, .dg-items, .dg-over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dg-fg, .dg-over { pointer-events: none; }
+.dg-it { position: absolute; left: 0; top: 0; width: 0; height: 0; outline: none; touch-action: none; }
+.dg-it > canvas { position: absolute; touch-action: none; }
+.dg-it.held { z-index: 5; }
+.dg-it.new > canvas { animation: dg-land .3s var(--ease) both; }
+@keyframes dg-land { from { opacity: 0; transform: scale(1.14); } }
+.dg-sel { position: absolute; left: 0; top: 0; border-radius: 6px; box-shadow: 0 0 0 1.5px #FFFFFF, 0 0 0 3px rgba(20, 26, 40, .5); }   /* lint-ok 壓在照片上的框 */
+.dg-turn { position: absolute; right: -15px; bottom: -15px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #FFFFFF; color: #27313D; box-shadow: 0 1px 4px rgba(20, 26, 40, .45); pointer-events: auto; touch-action: none; cursor: grab; }   /* lint-ok 壓在照片上的把手 */
+.dg-turn::before { content: ""; position: absolute; inset: -8px; }
+.dg-sel.fix .dg-turn { display: none; }
+.dg-gx, .dg-gy { position: absolute; left: 0; top: 0; background: var(--bad); }
+.dg-gx { width: 1px; height: 100%; }
+.dg-gy { width: 100%; height: 1px; }
+.dg-dock { flex: none; position: relative; z-index: 2; background: var(--solid); border-top: 1px solid var(--line); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
+.dg-pane { height: 184px; padding: 10px 0 8px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dg-pane.sel { height: 239px; }   /* 跟「內容＋分頁」一樣高：按下去的時候板子不能動 */
+.dg-pane::-webkit-scrollbar, .dg-tray::-webkit-scrollbar, .dg-looks::-webkit-scrollbar, .dg-dots::-webkit-scrollbar, .dg-tools::-webkit-scrollbar { display: none; }
+.dg-dh { display: flex; align-items: center; gap: 12px; min-height: 40px; margin-top: -6px; padding: 0 8px 0 var(--pad); }
+.dg-dh b { flex: 1; min-width: 0; font: 600 15px/1.4 var(--serif); letter-spacing: .03em; color: var(--ink); }
+.dg-tabs { display: flex; border-top: 1px solid var(--line); }
+.dg-tabs button { position: relative; flex: 1; min-width: 0; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; color: var(--ink2); }
+.dg-tabs svg { width: 20px; height: 20px; }
+.dg-tabs [aria-selected="true"] { color: var(--sel); font-weight: 600; }
+.dg-tabs [aria-selected="true"]::before { content: ""; position: absolute; top: -1px; left: 26%; right: 26%; height: 2px; background: var(--sel); }
+.dg-tray, .dg-looks, .dg-dots, .dg-tools { display: flex; overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.dg-tray { gap: 8px; padding: 6px var(--pad) 10px; }
+.dg-one { position: relative; flex: none; width: 72px; height: 76px; touch-action: pan-x; }
+.dg-one > span:first-child { display: grid; place-items: center; width: 100%; height: 100%; }
+.dg-one > b { position: absolute; right: 0; top: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--btn); color: var(--btn-ink); font: 500 11px/18px var(--sans); text-align: center; }
+.dg-one.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px dashed var(--line2); border-radius: 10px; font-size: 12px; color: var(--ink2); }
+.dg-one.add > span { display: block; width: auto; height: auto; }
+.dg-filter { padding: 0 var(--pad) 4px; }
+.dg-find { padding: 0 var(--pad) 6px; }
+.dg-looks, .dg-who { position: relative; }
+.dg-looks { gap: 14px; padding: 4px var(--pad) 8px; }
+.dg-look { flex: none; min-width: 48px; font-size: 12px; line-height: 1.4; color: var(--ink2); text-align: center; }
+.dg-look > canvas { margin: 0 auto 7px; border-radius: 5px; }
+.dg-look[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.dg-look[aria-checked="true"] > canvas { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--sel); }
+.dg-dots { padding: 0 calc(var(--pad) - 9px); }
+.dg-dot { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; }
+.dg-dot i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1px rgba(20, 26, 40, .14); }   /* lint-ok 色票的邊 */
+.dg-dot.any:not(.on) i { box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink2); }
+.dg-dot:is([aria-checked="true"], .on) i { box-shadow: 0 0 0 2px var(--solid), 0 0 0 3.5px var(--sel); }
+.dg-dot input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.dg-seg { padding: 4px var(--pad) 8px; }
+.dg-seg .so-seg { padding: 2px; }
+.dg-seg .so-seg > button { min-height: 44px; }
+.dg-rowbtns { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px var(--pad) 10px; }
+.dg-rowbtns.tall { padding-top: 26px; }
+.dg-rowbtns.tall > * { flex: 1; }
+.dg-slide { display: grid; grid-template-columns: 34px 1fr 46px; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--pad); font-size: 13px; color: var(--ink2); }
+.dg-slide output { text-align: right; font-variant-numeric: tabular-nums; }
+.dg-slide > :nth-child(2):last-child { grid-column: 2 / 4; }
+.dg-tools { align-items: center; padding: 0 calc(var(--pad) - 12px); margin-bottom: 2px; }
+.dg-tool { flex: none; min-width: 58px; height: 56px; padding: 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 11.5px; color: var(--ink); }
+.dg-tool:disabled { color: var(--ink3); opacity: .5; }
+.dg-tool.bad { color: var(--bad); }
+.dg-tool.on { color: var(--sel); }
+.dg-pad { flex: none; display: flex; margin: 0 4px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.dg-pad button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink2); }
+.dg-proof { display: grid; place-items: center; min-height: 190px; margin: 0 -20px 14px; padding: 14px 0; background: #D9D5CC; }   /* lint-ok 內容美術 */
+.dg-proof.stamp { background: #2A2C33; }   /* lint-ok 內容美術 */
+.dg-proof canvas { display: block; outline: none; }
+.dg-proof.stamp canvas { cursor: crosshair; }
+.dg-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; margin: 4px 0 10px; }
+.dg-fields > .wide { grid-column: 1 / 3; }
+.so-sheet :is(.dg-looks, .dg-dots, .dg-tray, .dg-tools) { margin-left: -20px; margin-right: -20px; }
+.so-sheet :is(.dg-label, .dg-rowbtns, .dg-seg, .dg-slide) { padding-left: 0; padding-right: 0; }
+
+/* ---------- 圖鑑：顏色是每一位自己的 ---------- */
+.dg-hue, .so-view.dg-plate { --tc: var(--hd); }
+html.wk-night :is(.dg-hue, .so-view.dg-plate) { --tc: var(--hp); }
+html.wk .so .so-view.dg-plate, .so .so-view.dg-plate { background: color-mix(in srgb, var(--h) 8%, var(--solid)); }
+.dg-face { position: relative; display: block; flex: none; width: 100%; aspect-ratio: 3 / 4; border-radius: 1px; overflow: hidden; background: color-mix(in srgb, var(--h) 34%, var(--solid)); }
+.dg-face.none { display: grid; place-items: center; container-type: inline-size; }
+.dg-face.none > b { font: 500 46cqw/1 var(--serif); color: color-mix(in srgb, var(--ho) 72%, transparent); }
+.dg-face.s { width: 45px; }
+.dg-names { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 7px; margin: 0; color: var(--ink); font-weight: 400; }
+.dg-names > b { display: flex; flex-direction: row-reverse; font: 600 var(--fs, 40px)/1.13 var(--serif); }
+.dg-names > b > span { display: flex; flex-direction: column; align-items: center; width: 1.1em; }
+.dg-names i { display: block; height: 1.13em; font-style: normal; text-align: center; white-space: pre; } .dg-names i.t { transform: rotate(90deg); } .dg-names i.l { height: auto; writing-mode: vertical-rl; }
+.dg-names > small { writing-mode: vertical-rl; margin-top: 4px; font: 400 14.5px/1.3 var(--latin); letter-spacing: .08em; }
+.dg-page :is(.n, .dg-no b, time, .d b, .dg-facts span b, .y b, .dg-near i, .dg-cheers small) { font-variant-numeric: lining-nums; }
+
+/* 目次 */
+.dg-index { padding: 0 var(--pad) 12px; }
+.dg-front { position: relative; display: grid; grid-template-columns: 206px 1fr; column-gap: 18px; width: calc(100% + var(--pad)); margin-left: calc(var(--pad) * -1); min-height: 275px; text-align: left; }
+.dg-front > .dg-face { width: 206px; border-radius: 0 1px 1px 0; }
+.dg-front > .dg-names { justify-self: end; margin-right: var(--pad); }
+.dg-front > .dg-names > small { color: var(--ink2); }
+.dg-front .n, .dg-line .n { font: 400 24px/1 var(--latin); font-style: normal; color: var(--tc); }
+.dg-foot { position: absolute; left: 224px; right: var(--pad); bottom: 0; display: grid; gap: 3px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.dg-foot .n { font-size: 44px; margin-bottom: 6px; }
+.dg-front em, .dg-line em { font-style: normal; color: var(--tc); font-weight: 600; }
+.dg-front .d b, .dg-line > .x .d b { display: inline; font: 500 15.5px/1 var(--latin); letter-spacing: .02em; }
+.dg-lines { margin-top: 30px; }
+.dg-lines h3, .dg-sorting h3 { margin: 26px 0 4px; font: 600 14px/1.5 var(--serif); letter-spacing: .1em; color: var(--ink2); }
+.dg-line { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 80px; text-align: left; }
+.dg-line > .n { flex: none; width: 26px; text-align: right; font-size: 23px; }
+.dg-line > .x { flex: 1; min-width: 0; }
+.dg-line .t { display: flex; align-items: baseline; gap: 10px; } .dg-line .t b { flex: 0 1 auto; min-width: 0; }
+.dg-line > .x b { display: block; font: 600 17px/1.4 var(--serif); letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-line > .x small { display: block; font: 400 13.5px/1.35 var(--latin); letter-spacing: .03em; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-line .lead { flex: 1; min-width: 10px; height: 0; border-bottom: 1px dotted var(--ink3); opacity: .7; }
+.dg-line .d { flex: none; font-size: 12.5px; color: var(--ink2); white-space: nowrap; }
+.dg-sorting { padding: 0 var(--pad); }
+.dg-sorting .dg-line { min-height: 76px; background: transparent; }
+.dg-line.held { z-index: 3; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), 0 10px 26px -10px rgba(20, 26, 40, .4); }   /* lint-ok 拿起來的那一列 */
+.dg-line.slide { transition: transform .2s var(--ease); }
+.dg-grip { flex: none; display: grid; place-items: center; width: 44px; height: 60px; margin-right: -10px; color: var(--ink3); touch-action: none; cursor: grab; }
+
+/* 圖版 */
+.dg-leafs { padding-bottom: 8px; }
+.dg-turned { animation: dg-turned .32s var(--ease) both; }
+@keyframes dg-turned { from { opacity: 0; transform: translate3d(14px, 0, 0); } }
+.dg-field { position: relative; display: grid; grid-template-columns: 236px 1fr; padding: 58px var(--pad) 0; background: linear-gradient(to top, transparent 52px, var(--hf) 52px); }
+.dg-field > .dg-no { position: absolute; left: var(--pad); top: 19px; margin: 0; display: flex; align-items: baseline; gap: 9px; font: 500 13px/1 var(--serif); letter-spacing: .1em; color: var(--ho); }
+.dg-no b { font: 400 32px/.7 var(--latin); letter-spacing: 0; }
+.dg-face.tip { box-shadow: 0 1px 1px rgba(20, 26, 40, .3), 0 14px 26px -10px rgba(20, 26, 40, .5); }   /* lint-ok 貼上去的照片的影子 */
+.dg-field > .dg-names { justify-self: end; margin-top: -34px; color: var(--ho); }
+.dg-field > .dg-names > small { font-weight: 500; font-size: 15.5px; color: var(--ho); }
+.dg-side { padding: 24px var(--pad) 0; }
+.dg-facts { margin: 0; }
+.dg-facts > div { display: grid; grid-template-columns: 46px 1fr auto; align-items: baseline; gap: 10px; padding: 5px 0; }
+.dg-facts dt { font-size: 13px; color: var(--ink2); }
+.dg-facts dd { margin: 0; font: 500 16px/1.5 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; }
+.dg-facts span { font-size: 12.5px; color: var(--ink2); white-space: nowrap; }
+.dg-facts span b { margin: 0 4px; font: 500 21px/1 var(--latin); color: var(--tc); }
+.dg-why { margin: 28px 0 0; padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--tc) 30%, transparent); font: 500 21px/1.75 var(--serif); letter-spacing: .04em; color: var(--ink); text-wrap: pretty; }
+.dg-cheers { display: flex; margin: 30px 0 0; }
+.dg-cheers > span { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; }
+.dg-cheers i { display: block; height: 34px; margin-bottom: 8px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(20, 26, 40, .08); }   /* lint-ok 色條的邊 */
+.dg-cheers b { display: block; font-weight: 500; color: var(--ink); }
+.dg-cheers small { display: block; font: 400 12.5px/1.4 var(--latin); letter-spacing: .06em; color: var(--ink2); }
+.dg-quotes { margin: 34px var(--pad) 0; display: grid; gap: 22px; }
+.dg-quotes figure { margin: 0; }
+.dg-quotes figure:nth-child(even) { padding-left: 34px; }
+.dg-quotes blockquote { margin: 0; padding-left: 1em; text-indent: -1em; font: 500 17px/1.9 var(--serif); letter-spacing: .04em; color: var(--ink); }
+.dg-quotes figcaption { margin-top: 5px; padding-left: 17px; font-size: 12.5px; color: var(--tc); }
+.dg-contact { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 34px 0 0; }
+.dg-contact > .so-pic { grid-column: span 2; aspect-ratio: 1; border-radius: 0; }
+.dg-contact > .b { grid-column: span 4; grid-row: span 2; aspect-ratio: auto; }
+.dg-contact > .h { grid-column: span 3; }
+.dg-contact > .w { grid-column: span 6; aspect-ratio: 3 / 2; }
+.dg-contact > .l { grid-column: span 6; aspect-ratio: 5 / 2; }
+.dg-sec > .so-h h2 { font: 600 17px/1.5 var(--serif); letter-spacing: .08em; color: var(--ink); }
+.so .dg-sec { margin-top: 38px; } .dg-sec > .so-h { margin-left: 0; margin-right: 0; } .dg-sec > .so-h button { margin-right: -4px; }
+.so-view.dg-plate:not(.dg-form, .dg-down) .so-bar-t { opacity: 0; }
+.dg-plate .dg-sec > .so-h button { color: var(--tc); }
+.dg-time { position: relative; margin: 0; padding: 0; list-style: none; }
+.dg-time::before { content: ""; position: absolute; left: 62px; top: 14px; bottom: 10px; width: 1px; background: color-mix(in srgb, var(--tc) 42%, transparent); }
+.dg-time > li { display: grid; grid-template-columns: 38px 24px 1fr; column-gap: 12px; align-items: start; padding: 4px 0; }
+.dg-time > .y { padding: 12px 0 4px; }
+.dg-time > .y > b { grid-column: 1 / 4; justify-self: start; position: relative; z-index: 1; padding-right: 10px; font: 400 27px/1 var(--latin); color: var(--ink); background: color-mix(in srgb, var(--h) 8%, var(--solid)); }
+.dg-time time { display: flex; justify-content: flex-end; gap: 7px; padding-top: 11px; font: 500 15px/1.4 var(--latin); color: var(--ink2); }
+.dg-time time i { font-style: normal; } .dg-time time i + i { position: relative; } .dg-time time i + i::before { content: ""; position: absolute; left: -5px; top: 9px; width: 2px; height: 2px; border-radius: 1px; background: currentColor; }
+.dg-time .dot { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 9px; background: color-mix(in srgb, var(--h) 8%, var(--solid)); color: var(--tc); }
+.dg-time li > div > :is(button, div:first-child) { display: block; width: 100%; min-height: 44px; padding: 9px 0 7px; text-align: left; }
+.dg-time li > div b { display: block; font: 600 16px/1.5 var(--serif); letter-spacing: .03em; color: var(--ink); overflow-wrap: anywhere; }
+.dg-time small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.dg-time p { margin: 6px 0 0; font-size: 14px; line-height: 1.75; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.dg-mine { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 12px; color: var(--ink2); }
+.dg-thumbs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 8px; }
+.dg-thumbs .so-pic { width: 84px; height: 84px; border-radius: 1px; }
+.dg-blank { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink2); text-align: left; }
+.dg-blank svg { color: var(--tc); }
+.dg-role { margin: 32px var(--pad) 0; padding-top: 22px; border-top: 1px solid color-mix(in srgb, var(--tc) 30%, transparent); }
+.dg-role dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin: 0 0 6px; }
+.dg-role dl > .wide { grid-column: 1 / 3; }
+.dg-role dt { font-size: 12.5px; color: var(--ink2); }
+.dg-role dd { margin: 1px 0 0; font: 500 16px/1.6 var(--serif); letter-spacing: .03em; color: var(--ink); }
+.dg-role section { display: grid; grid-template-columns: 46px 1fr; gap: 10px; margin-top: 20px; }
+.dg-role h4 { margin: 0; padding-top: 3px; font: 600 14px/1.6 var(--serif); letter-spacing: .06em; color: var(--tc); }
+.dg-role p { margin: 0; font-size: 15px; line-height: 1.9; color: var(--ink); white-space: pre-line; }
+.dg-role ul { margin: 0; padding: 0; list-style: none; }
+.dg-role li > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; text-align: left; }
+.dg-role li span:first-child { flex: none; max-width: 48%; font-size: 14px; color: var(--ink2); }
+.dg-role li i { flex: 1; min-width: 16px; height: 1px; background: color-mix(in srgb, var(--tc) 42%, transparent); }
+.dg-role li .dg-face { width: 39px; }
+.dg-role li b { font: 600 15.5px/1.4 var(--serif); }
+.dg-near { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 44px var(--pad) 0; padding-top: 4px; border-top: 1px solid color-mix(in srgb, var(--tc) 30%, transparent); }
+.dg-near button { min-width: 0; min-height: 60px; padding: 10px 0; text-align: left; } .dg-near .next { text-align: right; }
+.dg-near small { display: block; font-size: 12px; color: var(--ink2); } .dg-near small i { font: 500 15px/1 var(--latin); }
+.dg-near b { display: block; font: 600 16px/1.5 var(--serif); letter-spacing: .04em; }
+
+/* 層板 */
+.dg-plank { position: relative; margin: 0 calc(var(--pad) * -1); }
+.dg-row { display: flex; align-items: flex-end; gap: 20px; overflow: auto hidden; scrollbar-width: none; padding: 12px var(--pad) 14px; }
+.dg-row::-webkit-scrollbar { display: none; }
+.dg-row > button { flex: none; min-width: 44px; min-height: 44px; display: grid; place-items: end center; }
+.dg-plank::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: color-mix(in srgb, var(--ink) 9%, var(--solid)); border-top: 1px solid color-mix(in srgb, var(--ink) 16%, var(--solid)); }
+.dg-plank > .dg-row { position: relative; z-index: 1; padding-bottom: 11px; }
+
+/* 還沒有人 */
+.dg-first { display: block; width: 100%; text-align: left; }
+.dg-face.hole { display: grid; place-content: center; justify-items: center; gap: 10px; background: color-mix(in srgb, var(--h) 30%, var(--solid)); box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--ho) 60%, transparent); outline-offset: -8px; font-size: 13px; color: var(--ho); }
+.dg-first .say { display: block; padding: 26px var(--pad) 0; } .dg-first .say b { display: block; font: 600 22px/1.4 var(--serif); letter-spacing: .05em; } .dg-first .say span { display: block; margin-top: 6px; font-size: 14px; color: var(--ink2); }
+
+/* 表單 */
+.dg-live { position: relative; }
+.dg-form .dg-field { grid-template-columns: 168px 1fr; padding-top: 52px; } .dg-form .dg-field > .dg-names { margin-top: -26px; }
+.dg-form .dg-field { background: linear-gradient(to top, transparent 34px, var(--h) 34px); }
+.dg-face-btn { position: absolute; left: var(--pad); bottom: 0; width: 168px; height: 224px; display: grid; place-items: end center; padding: 0 0 12px; }
+.dg-face-btn > span { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(20, 26, 40, .72); color: #FFFFFF; font-size: 13px; }   /* lint-ok 壓在照片上的字 */
+.dg-in { padding: 24px var(--pad) 0; }
+.dg-seg.plain { padding: 0 0 22px; }
+.dg-birth { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; }
+.dg-cheer, .dg-bond { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 4px; margin-bottom: 8px; }
+.dg-bond { grid-template-columns: minmax(64px, auto) 1fr 44px; gap: 10px; } .dg-bond > b { font: 600 15px/1.4 var(--serif); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-say { margin-bottom: 14px; } .dg-say > div { display: grid; grid-template-columns: 1fr 44px; gap: 4px; margin-top: 6px; }
+.dg-pics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .dg-pics > div { position: relative; } .dg-pics .so-pic { width: 100%; border-radius: 6px; }
+.dg-pic-add { display: grid; place-items: center; aspect-ratio: 1; min-height: 44px; border-radius: 6px; border: 1px dashed var(--line2); color: var(--ink2); }
+.dg-on { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--btn); color: var(--btn-ink); pointer-events: none; }
+.dg-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 12px; padding: 4px 0 10px; } .dg-picks > button { position: relative; min-width: 0; text-align: left; } .dg-picks b { display: block; margin-top: 8px; font: 600 14.5px/1.4 var(--serif); } .dg-picks [aria-checked="true"] > .dg-face { outline: 2px solid var(--sel); outline-offset: 2px; }
+
+/* 印成圖片的那一張：紙是固定的顏色 */
+.dg-press { position: absolute; left: -2000px; top: 0; width: 540px; height: 720px; overflow: hidden; }
+.dg-print { position: relative; width: 540px; height: 720px; display: flex; flex-direction: column; background: color-mix(in srgb, var(--h) 8%, #FBFAF7); color: #1C2430; font-family: var(--sans); }   /* lint-ok 印刷用的固定紙色 */
+.dg-print header { position: relative; height: 498px; padding: 74px 40px 0; display: flex; justify-content: space-between; }
+.dg-print header::before { content: ""; position: absolute; inset: 0 0 62px; background: var(--hf); }
+.dg-print .no { position: absolute; left: 40px; top: 27px; margin: 0; display: flex; align-items: baseline; gap: 12px; font: 500 16px/1 var(--serif); letter-spacing: .1em; color: var(--ho); } .dg-print .no b { font: 400 40px/.7 var(--latin); }
+.dg-print .dg-face { position: relative; width: 318px; }
+.dg-print .dg-names { position: relative; margin-top: -38px; gap: 12px; color: var(--ho); } .dg-print .dg-names small { font-size: 20px; font-weight: 500; } .dg-print .no b { font-variant-numeric: lining-nums; }
+.dg-print .b { flex: 1; display: grid; grid-template-columns: 1fr 1.15fr; gap: 28px; padding: 26px 40px 0; } .dg-print dl { margin: 0; display: grid; gap: 8px; align-content: start; } .dg-print dl > div { display: grid; grid-template-columns: 40px 1fr; gap: 8px; } .dg-print dt { font-size: 13px; line-height: 1.8; color: #5A6472; } .dg-print dd { margin: 0; font: 500 15px/1.55 var(--serif); }   /* lint-ok 印刷用的固定墨色 */
+.dg-print .why { margin: -3px 0 0; font: 500 20px/1.75 var(--serif); letter-spacing: .03em; }
+.dg-print footer { display: flex; height: 16px; } .dg-print footer i { flex: 1; }
+
+/* ---------- 周邊：一層一層的架子 ---------- */
+.dg-shelf { position: relative; padding-bottom: 20px; }
+.dg-shelf > .dg-row { gap: 18px; min-height: 91px; padding: 12px var(--pad) 7px; position: relative; z-index: 1; margin-bottom: -7px; }
+.dg-shelf.lots { display: grid; grid-auto-flow: column; grid-template-rows: auto 44px; justify-content: start; column-gap: 30px; padding: 12px var(--pad) 26px; }
+.dg-shelf.lots::before { content: ""; position: absolute; left: 0; right: 0; bottom: 30px; height: 40px; background: var(--plank); box-shadow: 0 12px 16px -12px rgba(20, 26, 40, .34); }   /* lint-ok 層板底下的影子 */
+.dg-lot { grid-row: 1; display: flex; align-items: flex-end; gap: 18px; min-height: 72px; position: relative; z-index: 1; } .dg-lot > button { flex: none; min-width: 44px; min-height: 44px; display: grid; place-items: end center; }
+.dg-name { grid-row: 2; position: relative; display: flex; align-items: center; gap: 9px; margin: 0; padding-top: 5px; white-space: nowrap; } .dg-name b { max-width: 132px; }
+.dg-shelf > .dg-row.still { overflow: visible; }
+.dg-page, .dg-block { --plank: linear-gradient(color-mix(in srgb, var(--ink) 6%, var(--solid)) 9px, color-mix(in srgb, var(--ink) 17%, var(--solid)) 9px 10px, color-mix(in srgb, var(--ink) 9%, var(--solid)) 10px); }
+.dg-thing { pointer-events: none; }
+.dg-stand { position: relative; } .dg-stand > canvas, .dg-shelf .dg-hole { position: relative; top: 7px; }
+.dg-stand > i { position: absolute; right: -9px; bottom: -3px; min-width: 22px; padding: 0 5px; border-radius: 3px; background: var(--solid); box-shadow: 0 1px 3px rgba(20, 26, 40, .28); font: 600 11.5px/19px var(--sans); color: var(--ink); text-align: center; }   /* lint-ok 貼在東西上的小標籤 */
+.dg-stand > i.w { right: auto; left: -8px; display: grid; place-items: center; min-height: 19px; color: var(--ink2); } .dg-stand.wait > canvas.ok { opacity: .62; }
+.dg-edge { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; height: 50px; padding: 9px var(--pad) 6px; text-align: left; color: var(--ink2); }
+.dg-edge::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40px; background: var(--plank); box-shadow: 0 12px 16px -12px rgba(20, 26, 40, .34); }   /* lint-ok 層板底下的影子 */
+.dg-edge > *, .dg-name > * { position: relative; top: -2px; } .dg-name span { font-size: 12.5px; color: var(--ink2); } .dg-edge b, .dg-name b { min-width: 0; font: 600 14.5px/1.4 var(--serif); letter-spacing: .05em; color: var(--ink); } .dg-edge span { flex: 1; font-size: 12.5px; white-space: nowrap; } .dg-edge .so-i { color: var(--ink3); }
+.dg-edge.bare { height: 22px; } .dg-edge.bare::before { height: 18px; } .dg-shelf.on { padding-bottom: 12px; }
+.dg-rest { min-height: 60px; padding: 0 8px; font-size: 13px; color: var(--ink2); white-space: nowrap; }
+.dg-hole { display: block; flex: none; border: 1.5px dashed color-mix(in srgb, var(--ink3) 78%, transparent); border-radius: 7px; } .dg-hole.round { border-radius: 50%; }
+.dg-words { display: flex; gap: 22px; overflow: auto hidden; scrollbar-width: none; margin: 0 0 6px; padding: 0 var(--pad); } .dg-words::-webkit-scrollbar { display: none; }
+.dg-words button::after { content: ""; position: absolute; inset: 0 -9px; }
+.dg-words button { position: relative; flex: none; height: 44px; font-size: 15px; color: var(--ink2); white-space: nowrap; } .dg-words small { margin-left: 4px; font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.dg-words [aria-selected="true"] { color: var(--ink); font-weight: 600; } .dg-words [aria-selected="true"]::before { content: ""; position: absolute; left: 0; right: 0; bottom: 5px; height: 2px; background: var(--sel); }
+.dg-near-due { display: flex; align-items: center; gap: 10px; width: calc(100% - var(--pad) * 2); min-height: 48px; margin: 0 var(--pad) 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink); text-align: left; } .dg-near-due span { flex: 1; min-width: 0; } .dg-near-due .so-i { flex: none; color: var(--sel); } .dg-near-due .so-i:last-child { color: var(--ink3); }
+.dg-offer { display: flex; align-items: center; gap: 6px; margin: 0 var(--pad) 12px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } .dg-offer > span { flex: 1; min-width: 0; } .dg-offer b { display: block; font: 600 15px/1.45 var(--serif); letter-spacing: .03em; } .dg-offer small { display: block; font-size: 12.5px; color: var(--ink2); }
+.dg-start { padding-bottom: 20px; } .dg-start .dg-row { justify-content: center; gap: 30px; min-height: 120px; } .dg-start .dg-row > * { flex: none; align-self: flex-end; } .dg-start h2 { margin: 10px var(--pad) 0; font: 600 22px/1.4 var(--serif); letter-spacing: .05em; } .dg-start p { margin: 6px var(--pad) 22px; font-size: 14.5px; color: var(--ink2); } .dg-start > .so-btn { width: calc(100% - var(--pad) * 2); margin: 0 var(--pad); } .dg-start .dg-two { margin: 14px var(--pad) 0; }
+.dg-tail { padding: 20px 0; text-align: center; font-size: 13px; color: var(--ink2); }
+
+/* 底下那一條：四頁，中間是相機 */
+.so .dg-goods > .so-foot { padding: 0 6px calc(env(safe-area-inset-bottom, 0px) + 22px); background: var(--solid); border-top: 1px solid var(--line); } .dg-goods > .so-foot::before { display: none; }
+.dg-nav { display: flex; align-items: center; height: 60px; }
+.dg-nav > button { flex: 1; min-width: 0; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; color: var(--ink2); }
+.dg-nav > [aria-current="page"] { color: var(--sel); font-weight: 600; } .dg-nav > button:disabled { opacity: .42; } .dg-nav > .bad { color: var(--bad); }
+.dg-nav > .add i { display: grid; place-items: center; width: 58px; height: 44px; border-radius: 15px; background: var(--btn); color: var(--btn-ink); box-shadow: var(--puff); }
+
+/* 清單 */
+.dg-tool-row { display: flex; align-items: center; padding: 0 calc(var(--pad) - 10px) 0 0; } .dg-tool-row > .so-find { flex: 1; min-width: 0; margin: 0 2px 0 var(--pad); }
+.dg-tally { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; min-height: 34px; padding: 0 var(--pad); font-size: 13px; color: var(--ink2); } .dg-tally b { font-weight: 600; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; } .dg-tally .so-tb { height: 44px; margin: -14px 0; font-size: 13px; }
+.dg-tr { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; column-gap: 14px; width: calc(100% - var(--pad) * 2); min-height: 65px; margin: 0 var(--pad); padding: 7px 0; border-top: 1px solid var(--line); text-align: left; }
+.dg-tr > .t { position: relative; display: grid; place-items: center; height: 48px; } .dg-tr > .x { min-width: 0; } .dg-tr > .c { display: none; }
+.dg-tr b { display: block; font: 600 15.5px/1.45 var(--serif); letter-spacing: .03em; color: var(--ink); } .dg-tr small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--ink2); }
+.dg-tr > .m { text-align: right; } .dg-tr > .m b { font: 500 14.5px/1.45 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums; } .dg-tr.off > .m small { color: var(--sel); font-weight: 600; } .dg-tr.off > .t > canvas.ok { opacity: .5; }
+.dg-tr.head { display: none; } .dg-tr.pick { grid-template-columns: 78px 1fr auto; } .dg-tr.pick > .t { padding-left: 32px; }
+.dg-ck { position: absolute; left: 0; top: 13px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink3); color: var(--btn-ink); } .dg-ck.on { background: var(--btn); box-shadow: none; }
+.dg-wants h2 { margin: 22px var(--pad) 8px; font: 600 17px/1.5 var(--serif); letter-spacing: .08em; }
+
+/* 進度：一套幾款，缺的留虛線 */
+.dg-suite { padding: 20px var(--pad) 22px; } .dg-suite + .dg-suite { border-top: 1px solid var(--line); } .dg-sets > .dg-suite:first-child { padding-top: 4px; }
+.dg-suite header { display: grid; grid-template-columns: 1fr auto 44px; align-items: center; margin-right: -12px; } .dg-suite h2 { font: 600 18px/1.4 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; } .dg-suite header small { display: block; font-size: 12.5px; color: var(--ink2); }
+.dg-suite header p { display: flex; align-items: baseline; gap: 5px; margin: 0 2px 0 12px; } .dg-suite header p b { font: 400 38px/1 var(--latin); font-variant-numeric: lining-nums; } .dg-suite header p i { font: 400 18px/1 var(--latin); font-variant-numeric: lining-nums; font-style: normal; color: var(--ink2); } .dg-suite .done b { color: var(--sel); }
+.dg-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; margin-top: 14px; } .dg-cells > * { position: relative; display: block; min-width: 0; text-align: center; } .dg-cells button > span { display: grid; place-items: center; } .dg-cells small { display: block; margin-top: 7px; font-size: 12px; line-height: 1.4; color: var(--ink); } .dg-cells .none small, .dg-cells .want small { color: var(--ink2); }
+.dg-cells em { display: block; font-style: normal; font-size: 11px; line-height: 1.4; color: var(--sel); }
+.dg-sets > .dg-blank { width: calc(100% - var(--pad) * 2); margin: 0 var(--pad); }
+.dg-none-set { padding: 4px var(--pad) 20px; } .dg-none-set .dg-cells { justify-items: center; margin-bottom: 26px; } .dg-none-set h2 { font: 600 22px/1.4 var(--serif); letter-spacing: .05em; } .dg-none-set p { margin: 6px 0 22px; font-size: 14.5px; color: var(--ink2); } .dg-none-set .so-btn { width: 100%; }
+.dg-slots { margin-top: 12px; } .dg-slots > div { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; min-height: 60px; border-top: 1px solid var(--line); } .dg-slots > div > button:first-child { display: grid; place-items: center; width: 52px; height: 56px; } .dg-slots .so-in1 { height: 44px; padding: 0 2px; border-radius: 0; background: transparent; box-shadow: none; } .dg-slots .in { min-width: 48px; font-size: 12.5px; color: var(--ink2); text-align: center; }
+
+/* 一件 */
+.dg-podium { position: relative; display: grid; place-items: end center; height: 346px; padding-bottom: 46px; background: linear-gradient(to top, color-mix(in srgb, var(--h) 40%, var(--solid)) 76px, color-mix(in srgb, var(--h) 24%, var(--solid)) 76px); }
+.dg-podium.small { height: 236px; padding-bottom: 30px; background: linear-gradient(to top, color-mix(in srgb, var(--h) 40%, var(--solid)) 52px, color-mix(in srgb, var(--h) 24%, var(--solid)) 52px); }
+.dg-podium > * { display: block; }
+.dg-item .dg-tag { padding: 24px var(--pad) 0; } .dg-tag h2 { margin: 0 0 14px; font: 600 25px/1.4 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; text-wrap: pretty; }
+.dg-facts dd button { position: relative; display: inline-flex; align-items: center; gap: 3px; font: inherit; color: var(--tc); text-align: left; } .dg-facts dd button::before { content: ""; position: absolute; inset: -10px -14px; } .dg-item .dg-facts > div { grid-template-columns: 46px 1fr; }
+.dg-slip { margin: 20px 0 0; padding: 6px 0; border-top: 1px dashed color-mix(in srgb, var(--tc) 55%, transparent); border-bottom: 1px dashed color-mix(in srgb, var(--tc) 55%, transparent); } .dg-slip > div { display: flex; align-items: baseline; justify-content: space-between; min-height: 40px; padding-top: 9px; font-size: 14.5px; color: var(--ink2); } .dg-slip small { margin-left: 10px; font-size: 12.5px; } .dg-slip b { font: 500 16px/1.4 var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; } .dg-slip .due { color: var(--ink); } .dg-slip .due b { font-weight: 700; }
+.dg-tag > .dg-note { margin: 22px 0 0; font: 500 16.5px/1.95 var(--serif); letter-spacing: .03em; white-space: pre-line; overflow-wrap: anywhere; }
+.dg-wait { display: flex; align-items: center; gap: 8px; margin: -6px 0 12px; font-size: 13px; color: var(--ink2); } .dg-wait span { flex: 1; } .dg-contact.few { grid-template-columns: repeat(4, 1fr); padding: 0 var(--pad); } .dg-contact.few > .so-pic { grid-column: auto; }
+
+/* 加一件 */
+.dg-in .so-fld.flat > :is(.dg-looks, .dg-who) { margin: 0 calc(var(--pad) * -1); } .dg-in .so-fld.inline { display: flex; align-items: center; justify-content: space-between; } .dg-in .so-fld.inline > .lb { margin: 0 4px; }
+.dg-price { display: grid; grid-template-columns: 1fr 128px; gap: 8px; } .dg-price.one, .dg-price > :only-child { grid-template-columns: 1fr; grid-column: 1 / -1; }
+.dg-who { display: flex; gap: 12px; overflow: auto hidden; scrollbar-width: none; padding: 4px var(--pad) 8px; } .dg-who::-webkit-scrollbar { display: none; } .dg-who > button { flex: none; width: 54px; font-size: 12px; line-height: 1.4; color: var(--ink2); text-align: center; } .dg-who .dg-face { width: 54px; margin-bottom: 6px; } .dg-who i { display: grid; place-items: center; height: 72px; margin-bottom: 6px; border: 1px dashed var(--line2); border-radius: 1px; } .dg-who span { display: block; } .dg-who [aria-checked="true"] { color: var(--ink); font-weight: 600; } .dg-who [aria-checked="true"] > :is(.dg-face, i) { outline: 2px solid var(--sel); outline-offset: 2px; }
+.so-sheet .dg-who { margin: 0 -20px; padding-left: 20px; padding-right: 20px; } .so-sheet .dg-looks { padding-left: 20px; padding-right: 20px; }
+.dg-quick { display: grid; grid-template-columns: 116px 1fr; gap: 16px; margin-bottom: 14px; } .dg-quick .shot { width: 116px; height: 116px; display: grid; place-content: center; justify-items: center; gap: 8px; border-radius: 12px; overflow: hidden; background: var(--btn); color: var(--btn-ink); font-size: 13px; font-weight: 600; box-shadow: var(--puff); } .dg-quick .shot img { width: 116px; height: 116px; object-fit: cover; } .dg-quick > div { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.dg-many { margin-bottom: 10px; } .dg-many > div { display: grid; grid-template-columns: 52px 1fr 44px; align-items: center; gap: 10px; margin-bottom: 8px; } .dg-many img { width: 52px; height: 52px; object-fit: cover; border-radius: 4px; }
+.dg-two { display: flex; flex-wrap: wrap; gap: 10px; } .dg-full { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 12px; border-top: 1px solid var(--line); font-size: 14.5px; color: var(--ink); text-align: left; } .dg-full span { flex: 1; } .dg-full .so-i { color: var(--ink2); }
+.dg-crate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 10px; padding: 6px var(--pad) 10px; } .dg-crate > button { position: relative; min-width: 0; text-align: left; } .dg-crate .p { display: grid; place-items: center; height: 104px; margin-bottom: 8px; } .dg-crate.tall .p { height: auto; } .dg-crate.tall .p > * { width: 100%; } .dg-crate img { display: block; width: 100%; height: 100%; object-fit: cover; } .dg-crate b { display: block; font: 600 14px/1.45 var(--serif); } .dg-crate small { display: block; font-size: 12px; color: var(--ink2); } .dg-crate > button:not(:disabled)[aria-checked="false"] .p { opacity: .45; } .dg-crate > button:disabled { opacity: .5; }
+.dg-attic h2 { display: flex; align-items: baseline; gap: 8px; margin: 18px var(--pad) 4px; font: 600 17px/1.5 var(--serif); letter-spacing: .08em; } .dg-attic h2 small { font: 400 13px/1 var(--sans); color: var(--ink2); }
+.dg-moving { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 14px; font-size: 14px; } .dg-moving > i { grid-row: 2; grid-column: 1 / 3; position: relative; height: 4px; border-radius: 2px; overflow: hidden; background: var(--well); } .dg-moving > i::before { content: ""; position: absolute; inset: 0; background: var(--sel); transform: scaleX(var(--w)); transform-origin: 0 50%; }
+
+/* 記帳：圖只有一個顏色，選到的那個月深 */
+.dg-desk { display: grid; gap: 14px; } .dg-phase { margin: 2px 0; } .dg-page .so-step > button { height: 44px; }
+:is(.dg-page, .so-sheet) input[list]::-webkit-calendar-picker-indicator { display: none !important; }
+.dg-months { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; } .dg-months::-webkit-scrollbar { display: none; }
+.dg-months > div { position: relative; display: flex; align-items: stretch; justify-content: flex-end; width: max(100%, calc(var(--n) * 50px + var(--pad) * 2)); height: 124px; padding: 0 var(--pad); } .dg-months > div::before { content: ""; position: absolute; left: 0; right: 0; bottom: 28px; height: 1px; background: var(--line2); }
+.dg-months button { position: relative; flex: 1 0 50px; max-width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; } .dg-months button > i { display: block; width: 22px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--ink) 21%, var(--solid)); }
+.dg-months button > span { display: grid; align-content: center; justify-items: center; height: 28px; font-size: 12px; line-height: 1.2; color: var(--ink2); white-space: nowrap; } .dg-months button b { font-weight: 500; font-size: 11px; color: var(--ink2); } .dg-months button > span:has(b) { padding-top: 6px; height: 28px; line-height: 1.1; }
+.dg-months [aria-pressed="true"] > i { background: var(--sel); } .dg-months [aria-pressed="true"] > span { color: var(--ink); font-weight: 700; }
+.dg-months .limit { position: absolute; z-index: 1; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--ink2); pointer-events: none; } .dg-months .limit i { position: sticky; left: var(--pad); display: inline-block; transform: translateY(-19px); font-style: normal; font-size: 11px; line-height: 1.3; color: var(--ink2); }
+.dg-sum { padding: 18px var(--pad) 0; } .dg-sum h2 { font: 600 14px/1.5 var(--serif); letter-spacing: .06em; color: var(--ink2); } .dg-sum .total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; margin: 0; } .dg-sum .total b { font: 600 40px/1.25 var(--sans); letter-spacing: -.01em; } .dg-sum .total button { min-height: 44px; font: 500 17px/1.3 var(--sans); color: var(--ink2); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 5px; }
+.dg-sum .other { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 0; font-size: 13px; color: var(--ink2); } .dg-sum .other button { min-height: 44px; font-size: 14px; color: var(--sel); font-weight: 600; } .dg-sum .about { margin: 0; font-size: 13px; color: var(--ink2); }
+.dg-budget { display: grid; gap: 8px; width: 100%; min-height: 44px; margin-top: 8px; padding: 6px 0 8px; font-size: 13px; color: var(--ink2); text-align: left; } .dg-budget > span:last-child { display: flex; align-items: center; gap: 6px; } .dg-budget .bar { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--sel) 17%, var(--solid)); } .dg-budget .bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--sel); } .dg-budget .bar.over i { background: var(--bad); } .dg-budget .over:last-child { color: var(--bad); font-weight: 600; } .dg-budget.none { display: flex; align-items: center; gap: 6px; }
+.dg-book section { margin-top: 30px; padding: 0 var(--pad); } .dg-book header { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; } .dg-book h3 { font: 600 17px/1.5 var(--serif); letter-spacing: .08em; overflow-wrap: anywhere; } .dg-book header > span { font-size: 13.5px; color: var(--ink2); font-variant-numeric: tabular-nums; } .dg-book header .so-tb { margin-right: -10px; }
+.dg-due > div { display: flex; align-items: center; gap: 12px; min-height: 64px; border-top: 1px solid var(--line); } .dg-due .x { flex: 1; min-width: 0; min-height: 56px; text-align: left; } .dg-due b { display: block; font: 600 15.5px/1.45 var(--serif); letter-spacing: .03em; } .dg-due small { display: block; font-size: 12.5px; color: var(--ink2); } .dg-due small.near { color: var(--bad); font-weight: 600; } .dg-due .m { font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.dg-cuts .so-seg { width: 198px; } .dg-cuts .so-seg > button { min-height: 44px; padding: 0 6px; } .dg-cuts ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.dg-cuts li button { display: grid; grid-template-columns: 1fr auto; gap: 7px 14px; width: 100%; min-height: 52px; padding: 9px 0; text-align: left; } .dg-cuts li span { min-width: 0; font: 600 15px/1.4 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; } .dg-cuts li b { font: 500 14.5px/1.45 var(--sans); font-variant-numeric: tabular-nums; } .dg-cuts li i { grid-column: 1 / 3; height: 8px; width: calc(var(--w) * 100%); min-width: 3px; border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--sel) 62%, var(--solid)); } .dg-cuts:has([aria-pressed="true"]) li [aria-pressed="false"] i { background: color-mix(in srgb, var(--ink) 21%, var(--solid)); } .dg-cuts li [aria-pressed="true"] i { background: var(--sel); }
+.dg-lines2 ol { margin: 0; padding: 0; list-style: none; } .dg-lines2 li button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; column-gap: 14px; width: 100%; min-height: 60px; text-align: left; } .dg-lines2 li:not(.same) button { border-top: 1px solid var(--line); } .dg-lines2 time { text-align: center; } .dg-lines2 time b { display: block; font: 400 25px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink); } .dg-lines2 time i { display: block; margin-top: 2px; font-style: normal; font-size: 11px; color: var(--ink2); } .dg-lines2 button > span { min-width: 0; } .dg-lines2 span b { display: block; font: 600 15px/1.45 var(--serif); letter-spacing: .03em; } .dg-lines2 small { display: block; font-size: 12.5px; color: var(--ink2); } .dg-lines2 em { font-style: normal; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.dg-none { padding: 22px 0 10px; font-size: 14px; color: var(--ink2); border-top: 1px solid var(--line); }
+.dg-rate { display: grid; grid-template-columns: 84px 16px 1fr auto; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+
+/* 主頁上的三塊 */
+.dg-block { display: flex; overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; } .dg-block::-webkit-scrollbar { display: none; } .dg-block canvas { max-width: none; }
+.dg-block.oshi { gap: 22px; padding: 2px 0 6px; } .dg-block.oshi > button { flex: none; display: flex; align-items: flex-start; gap: 9px; text-align: left; } .dg-block.oshi .dg-face { width: 99px; } .dg-block.oshi .x { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; height: 132px; } .dg-block.oshi em { font: 600 12px/1.3 var(--sans); font-style: normal; color: var(--tc); }
+.dg-block.dg-shelf { display: block; padding-bottom: 6px; } .dg-block.dg-shelf > .dg-row { padding-left: 14px; padding-right: 14px; } .dg-block .dg-edge { padding-left: 14px; padding-right: 14px; } .dg-block .dg-edge b { flex: 1; font: 500 13px/1.4 var(--sans); letter-spacing: .02em; } .dg-block .due { display: flex; align-items: center; gap: 6px; height: 44px; margin: -5px 0; font-size: 13px; font-weight: 600; color: var(--sel); }
+.dg-block.vault { align-items: flex-end; gap: 16px; padding: 4px 12px 24px 2px; } .dg-block.vault > button { flex: none; width: var(--w); }
+
+html.wos-wide .so-view.dg-page > .so-body { padding-left: max(0px, calc((100% - 760px) / 2)); padding-right: max(0px, calc((100% - 760px) / 2)); }
+html.wos-wide .dg-front { grid-template-columns: 276px 1fr; min-height: 368px; } html.wos-wide .dg-front > .dg-face { width: 276px; } html.wos-wide .dg-foot { left: 296px; }
+html.wos-wide .dg-lines section > div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; }
+html.wos-wide .dg-field { grid-template-columns: 300px 1fr; padding-top: 66px; } html.wos-wide .dg-side { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; } html.wos-wide .dg-side > .dg-why { margin-top: 0; padding-top: 0; border-top: 0; } html.wos-wide .dg-side > .dg-cheers { grid-column: 1 / 3; }
+html.wos-wide .dg-quotes { grid-template-columns: 1fr 1fr; column-gap: 40px; } html.wos-wide .dg-quotes figure:nth-child(even) { padding-left: 0; }
+html.wos-wide .dg-contact { margin-left: var(--pad); margin-right: var(--pad); }
+html.wos-wide .dg-wall { max-width: 900px; margin: 0 auto; gap: 30px; }
+html.wos-wide .dg-sorts { max-width: 640px; margin: 0 auto; }
+html.wos-wide .dg-sort { grid-template-columns: 220px 1fr; gap: 34px; }
+html.wos-wide .dg-sort:nth-child(even) { grid-template-columns: 1fr 220px; }
+html.wos-wide .so-view.dg-edit > .so-body.dg-work { flex-direction: row; }
+html.wos-wide .so-view.dg-edit > .so-bar { padding-left: 12px; padding-right: 12px; }
+html.wos-wide .dg-dock { width: 336px; display: flex; flex-direction: column; border-top: 0; border-left: 1px solid var(--line); }
+html.wos-wide .dg-dock .dg-tabs { order: -1; border-top: 0; border-bottom: 1px solid var(--line); }
+html.wos-wide .dg-dock .dg-tabs [aria-selected="true"]::before { top: auto; bottom: -1px; }
+html.wos-wide .dg-dock .dg-pane { flex: 1; height: auto; max-height: none; padding-top: 18px; }
+html.wos-wide .dg-dock :is(.dg-tray, .dg-looks, .dg-dots, .dg-tools) { flex-wrap: wrap; overflow: visible; }
+html.wos-wide .dg-dock .dg-rowbtns.tall { padding-top: 6px; }
+html.wos-wide .dg-show { max-width: 660px; margin: 8px auto 0; border-radius: 4px; overflow: hidden; }
+html.wos-wide :is(.dg-cap, .dg-inside) { max-width: 660px; margin-left: auto; margin-right: auto; padding-left: 0; padding-right: 0; }
+html.wos-wide .dg-shelf { margin: 0 var(--pad); } html.wos-wide .dg-shelf > .dg-row { padding-left: 16px; padding-right: 16px; gap: 22px; } html.wos-wide .dg-edge { padding-left: 16px; padding-right: 16px; } html.wos-wide .dg-block.dg-shelf { margin: 0; }
+html.wos-wide .dg-tr { grid-template-columns: 46px 1.7fr 1fr .7fr .9fr 1fr; } html.wos-wide .dg-tr > .c { display: block; min-width: 0; font-size: 13.5px; color: var(--ink2); font-variant-numeric: tabular-nums; } html.wos-wide .dg-tr.pick { grid-template-columns: 78px 1.7fr 1fr .7fr .9fr 1fr; } html.wos-wide .dg-tr.head { display: grid; min-height: 32px; padding: 0; border-top: 0; font-size: 12px; color: var(--ink2); } html.wos-wide .dg-tr.head > span:last-child { text-align: right; } html.wos-wide .dg-wants .dg-tr { grid-template-columns: 46px 1fr auto; }
+html.wos-wide .dg-cells { grid-template-columns: repeat(8, 1fr); } html.wos-wide .dg-crate { grid-template-columns: repeat(6, 1fr); }
+html.wos-wide .dg-podium { height: 420px; } html.wos-wide .dg-podium.small { height: 260px; } html.wos-wide .dg-item:not(.dg-form) .dg-tag { padding-left: 80px; padding-right: 80px; }
+html.wos-wide .dg-nav { max-width: 620px; margin: 0 auto; } html.wos-wide .dg-start > .so-btn, html.wos-wide .dg-none-set .so-btn { width: auto; min-width: 260px; }
+@media (prefers-reduced-motion: reduce) { .dg-it.new > canvas { animation: none; } .dg-thing, .dg-art, .dg-line.slide { transition: none; } .dg-turned { animation: none; } }

@@ -1,0 +1,17 @@
+// 默契問答，群組：四個人。大家一起答看誰跟誰最像；猜一個人看誰最懂他；有人沒寫也能先看到寫完的；直接公布以後就不能再補。
+import { account, befriend, sleep, done } from './kit.mjs';
+import { top, tap, check, until, sees, start, go, back, more, put, items, mark, refused, never, guard, fine, clean, PAD } from './m10-lib.mjs';
+const all = await Promise.all(['一禾', '阿哲', '小滿', 'Haru'].map((n) => account(n))), [a, b, c, d] = all; for (const x of [b, c, d]) await befriend(a, x); const made = await a.rpc('group_create', { p_name: '週五讀書會', p_ids: [b.me.id, c.me.id, d.me.id] }), room = typeof made === 'string' ? made : made.room || made.id; await start(a); await start(b); guard('m10-tacit2', a, b);
+const answer = (x, r, list) => put(x, room, 'tacit', 'answer', { parent: r, data: { a: list } }), round = async (t) => (await items(a, room, 'tacit', 'round')).filter((r) => r.title === t).at(-1), pickAll = async (x, f) => { for (let i = 0; i < 9; i++) { await sleep(480); const last = await top(x).getByRole('button', { name: /交出去|至少寫一題/ }).count(); await top(x).locator('.tacit-opt').nth(f(i)).click(); if (last) { await sleep(80); await tap(x, '寫好了，交出去'); return; } } };
+
+// ---- 大家一起答 ----
+await go(a, room, 'tacit'); await tap(a, /^二選一/); await tap(a, '5 題', { role: 'tab' }); await tap(a, '開始'); await pickAll(a, () => 0); await sees(a, '還差', '還沒寫的人列得出來'); const r1 = await round('二選一'); await go(b, room, 'tacit'); await tap(b, /二選一.*換你/); await pickAll(b, (i) => (i === 0 ? 1 : 0)); await sees(b, '最像的是', '寫完的人先看得到彼此'); await sees(b, '5 題裡有 4 題'); await answer(c, r1.id, [1, 1, 1, 1, 0]); await sees(a, '還差Haru', '小滿寫完自己加進來'); await answer(d, r1.id, [0, 0, 0, 0, 0]); await until('都寫完了', async () => !(await top(a).innerText()).includes('還差')); await sees(a, '和', '最像的一對'); check((await top(a).innerText()).includes('5 題裡有 5 題'), '我和 Haru 全部一樣'); await clean(a, '大家一起答', { sizes: PAD, shot: 'm10-crowd' });
+
+// ---- 猜一個人：阿哲當主角 ----
+await go(a, room, 'tacit'); await tap(a, /^二選一/); await tap(a, '猜一個人', { role: 'tab' }); check(await top(a).getByRole('button', { name: '開始' }).isDisabled(), '沒選主角不能開始'); await tap(a, /阿哲/); await tap(a, '5 題', { role: 'tab' }); await tap(a, '開始'); await sees(a, '猜阿哲會怎麼答'); await pickAll(a, () => 0); await sees(a, '等阿哲自己的答案'); const r2 = await round('二選一'); check(r2.data.who === b.me.id && r2.id !== r1.id, '主角記下來了'); await answer(c, r2.id, [0, 0, 1, 1, 1]); await never(b, ['"a":[0,0,1,1,1]'], '主角還沒寫，看不到大家怎麼猜');
+await go(b, room, 'tacit', r2.id); await sees(b, '2 個人寫好了'); await tap(b, '寫我的答案'); await pickAll(b, (i) => (i < 4 ? 0 : 1)); await sees(b, '最懂我的是一禾', '看得出誰最懂'); await sees(a, '最懂阿哲的是我'); await more(a, '不等了，直接公布'); await until('公布了', async () => (await round('二選一')).state === 'done'); await refused(answer(d, r2.id, [0, 0, 0, 0, 0]), '公布以後不能再補答案'); await clean(a, '猜一個人', { sizes: PAD, shot: 'm10-star' });
+
+// ---- 寫一個人（主角不用寫）、翻過的裡面有誰認識誰、有人離開 ----
+await mark(b, r2.id, 'like'); await sees(a, '阿哲喜歡這一回'); await go(a, room, 'tacit'); await tap(a, /^你眼中的我/); await tap(a, /小滿/); await tap(a, '5 題', { role: 'tab' }); await tap(a, '開始'); await sees(a, '小滿', '問題裡是主角的名字'); await back(a); await tap(a, '翻過的'); await sees(a, '誰認識誰'); await clean(a, '誰認識誰', { shot: 'm10-atlas' });
+await a.rpc('kick', { p_room: room, p_user: b.me.id }); await refused(b.rpc('mini', { p_room: room, p_app: 'tacit', p_since: 0 }), '離開的人看不到了'); await go(a, room, 'tacit', r2.id); await sees(a, '已離開的成員', '主角離開了，這一回還看得到');
+fine(a, b); await done(); process.exit(0);

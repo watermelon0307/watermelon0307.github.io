@@ -11,7 +11,8 @@ export const rpc = (name, args, signal) => (L() ? L().rpc(name, args || {}, sign
 /** 登入帳號的編號：只拿來分開這台裝置上的快取。跟伺服器給的人比對要用 pid() */
 export const uid = () => L()?.session()?.id || '';
 /** 我的名片 { id, code, nickname, avatar, handle, uid, sign, mood }；還沒連上是 null */
-export const me = () => L()?.me() || null;
+export const me = () => L()?.me() || (kept && kept.u === uid() ? kept.v : null);
+let kept = null;   // 連不上、先看這台裝置上次存的東西時：上次認到的名片（見 enter 的 away）
 /** 我在好友系統裡的編號：訊息的 sender、內容的 author、標記的 p 都是這個 */
 export const pid = () => me()?.id || '';
 export const minor = () => !!L()?.protectedMode?.();
@@ -21,12 +22,18 @@ export const hidden = () => (L()?.hidden ? L().hidden() : document.hidden);
 /** 沒有這個 RPC（伺服器還沒更新）就回 fallback，其他錯誤照丟 */
 export const maybe = (p, fallback) => p.catch((e) => { if (e?.code === 'MISSING') return fallback; throw e; });
 
-/** 開始用之前：確認登入與伺服器。可以用就叫 start(我的名片)，不能用就畫一頁說明 */
-export async function enter(stage, title, start) {
+/** 開始用之前：確認登入與伺服器。可以用就叫 start(我的名片)，不能用就畫一頁說明。
+    away：連不上的時候先問它，這台裝置有上次存的東西可以看就回 true，一樣開始，接上了再補認一次 */
+export async function enter(stage, title, start, { away } = {}) {
   const wait = stage.push((v) => { v.title(title); v.draw(() => waiting()); }, null, { instant: true });
   const go = async () => {
-    const gate = L() ? await L().ready(true) : { state: 'notDeployed', msg: '這個版本沒有接上雲端。' };
+    let gate = L() ? await L().ready(true) : { state: 'notDeployed', msg: '這個版本沒有接上雲端。' };
     if (!wait.alive) return;
+    if (away && gate.state === 'ok') cache('me').set(gate.me);
+    if (away && gate.state === 'offline' && cache('me').get() && await away()) {
+      kept = { u: uid(), v: cache('me').get() }; gate = { state: 'ok', me: kept.v };
+      const again = async () => { if ((await L().ready(true)).state === 'offline') setTimeout(again, 10000); }; setTimeout(again, 10000);
+    }
     if (gate.state === 'ok') {
       await start(gate.me);   // 畫面是用到才載入的，要等它真的疊上去
       if (stage.views.length > 1 && stage.views[0] === wait) { stage.views.shift(); wait.dead = true; wait.redraw.stop(); wait.el.remove(); }
@@ -45,6 +52,7 @@ export async function enter(stage, title, start) {
 export function watch(topics, refresh, { live = 90000, poll = 15000, first = false } = {}) {
   const want = new Set([].concat(topics)); let stopped = false, on = false, busy = false, again = false, dirty = false, t = 0, fails = 0;
   const plan = (ms) => { clearTimeout(t); if (!stopped) t = setTimeout(run, ms); };
+  const soon = (ms) => { if (busy) again = true; else plan(ms); };   // 正在讀的時候又有變：讀完再讀一次。只設時間不行，剛好讀完的那一刻會被下一次保底清掉
   async function run() {
     if (stopped) return;
     if (hidden()) { dirty = true; return; }
@@ -56,14 +64,14 @@ export function watch(topics, refresh, { live = 90000, poll = 15000, first = fal
   const off = L()?.listen?.((topic, net, stage) => {
     if (topic === 'fallback') { on = false; return; }
     if (stage === 'ready' || (!net && topic !== 'sync')) on = true;
-    if (topic === 'sync' || want.has(topic) || want.has('*')) plan(topic === 'sync' ? 250 : 60);
+    if (topic === 'sync' || want.has(topic) || want.has('*')) soon(topic === 'sync' ? 250 : 60);
   }) || (() => {});
   const wake = () => { if (!hidden() && (dirty || document.visibilityState === 'visible')) plan(dirty ? 0 : 400); };
   const evs = ['visibilitychange', 'wos:uncovered', 'wos:shown'];
   evs.forEach((e) => document.addEventListener(e, wake));
   function stop() { stopped = true; clearTimeout(t); off(); evs.forEach((e) => document.removeEventListener(e, wake)); }
   if (first) run(); else plan(live / 3);
-  return { stop, now: () => plan(0) };
+  return { stop, now: () => soon(0) };
 }
 
 // ---------- 這台裝置上的小快取 ----------

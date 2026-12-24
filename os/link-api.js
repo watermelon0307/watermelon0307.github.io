@@ -24,6 +24,8 @@
   function cfg() { var c = (TOP && TOP.YOWEN_AUTH_CONFIG) || window.YOWEN_AUTH_CONFIG || {}; return { url: String(c.supabaseUrl || '').replace(/\/+$/, ''), key: String(c.supabasePublishableKey || c.supabaseAnonKey || '') }; }
   function yid() { return (TOP && TOP.YowenID) || null; }
   function token() { var Y = yid(); if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
+  // 登入憑證一小時就過期。在山裡、飛機上換不到新的，那是沒網路，不是登出了
+  function lost() { var Y = yid(); return Promise.resolve().then(function () { return Y && Y.provider && Y.provider(); }).then(function (p) { return p && p.accessToken && p.accessToken(); }).then(function () { return false; }, function (e) { return !!e && e.kind === 'network'; }); }
   function session() { var Y = yid(); try { var s = Y && Y.session ? Y.session() : null; return s && s.id ? s : null; } catch (e) { return null; } }
   function err(code, msg) { var e = new Error(msg); e.code = code; return e; }
 
@@ -59,7 +61,8 @@
     const revision = generation, current = () => generation === revision && account() === owner;
     var c = cfg();
     if (!c.url) return Promise.reject(err('MISSING', '這個版本沒有接上雲端，聯機功能用不了'));
-    return token().then(function (tok) {
+    return token().then(async function (tok) {
+      if (!tok && current() && await lost()) throw err('NET', '連不上伺服器，請檢查網路後再試');
       if (!tok || !current()) throw err('AUTH', '要先登入 WARMTH 雲端帳號');
       if (signal?.aborted) throw err('NET', '已中止連線');
       var h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }; if (c.key) h.apikey = c.key;
@@ -164,7 +167,8 @@
     readyAt = Date.now();
     var c = cfg(), Y = yid();
     if (!c.url) { ME = null; return (readyP = Promise.resolve({ state: 'notDeployed', msg: '這個版本沒有接上雲端，聯機功能用不了。' })); }
-    readyP = token().then(function (tok) {
+    readyP = token().then(async function (tok) {
+      if (!tok && owner && await lost() && current()) return { state: 'offline', msg: '現在連不上伺服器。檢查一下網路，再試一次。' };
       if (!current()) return signedOut();
       if (!tok || !owner) {
         ME = null;

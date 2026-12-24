@@ -1,0 +1,310 @@
+/* 好友動態（os/moments）：一本照日期排的冊子。大數字是日期，內容之間只有細線和留白，沒有一張一張的卡片。
+   顏色只用 kit.css 的變數；回應的小圖畫在 react.mjs。平板把日期掛在左邊的空白裡。 */
+
+/* ── 日期：數字橫的，月份和星期直排在旁邊 ── */
+.mo-mark { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+.mo-mark > b { font: 400 38px/.8 var(--latin); font-variant-numeric: lining-nums; font-feature-settings: "lnum"; letter-spacing: -.02em; }
+.mo-mark > i { width: 1em; font: 500 11px/1.16 var(--serif); font-style: normal; word-break: break-all; color: var(--ink2); }   /* 一行只放得下一個字，自然就是直排；直書模式在沒有直排資料的字型上會疊在一起 */
+.mo-mark.big { gap: 7px; }
+.mo-mark.big > b { margin-right: 3px; font-size: 68px; }
+.mo-mark.big > i { font-size: 14px; line-height: 1.2; }
+
+/* ── 一頁的骨架 ── */
+.mo-feed > .so-body { overflow-anchor: none; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); }   /* 最後一則捲得到「寫」的上面 */
+.mo-flow { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 0 var(--pad); }
+.mo-flow > * { grid-column: 1 / -1; min-width: 0; }
+.mo-flow > .mo-now { grid-column: 1; align-self: end; padding: 10px 0 16px; }
+.mo-flow > .mo-tabs { grid-column: 2; align-self: end; justify-self: end; display: flex; gap: 4px; margin: 0 -10px 4px 0; }
+.mo-tabs > button { position: relative; min-height: 44px; padding: 0 10px; font-size: 14px; color: var(--ink2); }
+.mo-tabs > button[aria-selected="true"] { font-weight: 600; color: var(--ink); }
+.mo-tabs > button[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 9px; height: 1px; background: var(--ink); }
+.mo-day { padding: 26px 0 0; }
+.mo-tail { min-height: 1px; margin: 0 var(--pad); }
+.mo-tail > p { padding: 28px 0 8px; font-size: 13px; color: var(--ink2); }
+.mo-stale { display: flex; align-items: center; gap: 8px; margin: 0 var(--pad); font-size: 13.5px; color: var(--ink2); --i: 16px; }
+.mo-stale > button { min-height: 44px; margin-left: auto; font-weight: 600; color: var(--sel); }
+
+/* ── 一則 ── */
+.mo-e { position: relative; padding: 24px 0 12px; outline: none; content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.mo-e + .mo-e::before, .mo-tabs + .mo-e::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); }
+.mo-day + .mo-e { padding-top: 14px; }
+.mo-by { display: flex; align-items: center; gap: 11px; min-height: 40px; }
+.mo-by > .p { position: relative; flex: none; border-radius: 50%; } .mo-by > .p::before { content: ""; position: absolute; inset: -4px; }
+.mo-by > .x { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.mo-by .n { position: relative; max-width: 100%; font-size: 15.5px; font-weight: 600; line-height: 1.4; text-align: left; } .mo-by .n > .so-clip { display: block; }
+.mo-by .n::before { content: ""; position: absolute; inset: -12px -14px -11px -3px; }   /* 名字只有一行高，按得到的地方大一點 */
+.mo-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 11px; font-size: 12.5px; line-height: 1.55; color: var(--ink2); --i: 13px; }
+.mo-meta > span { display: inline-flex; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; } .mo-meta > span > .so-i { margin-top: 3px; }
+.mo-by > .mo-meta { flex: 1; min-width: 0; }
+.mo-act > .mo-meta { flex: 1; min-width: 0; }
+.mo-act > .mo-dots { margin-right: -11px; color: var(--ink3); }
+.mo-e.own .mo-act > .say { margin-right: 0; }
+.mo-gifts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 44px; min-height: 44px; margin-top: -6px; text-align: left; }
+.mo-e.own > :is(.mo-tx, .mo-ph, .mo-voice, .mo-card, .mo-slip, .mo-mood, .mo-poll):first-child { margin-top: 0; }
+.mo-by > .mo-dots { margin: 0 -11px 0 auto; color: var(--ink3); }
+.mo-state { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--ink2); --i: 15px; }
+.mo-tx { margin-top: 11px; font-size: 16.5px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap-style: pretty; -webkit-user-select: text; user-select: text; }
+.mo-tx.short { margin-top: 14px; font: 500 22px/1.62 var(--serif); letter-spacing: .02em; }
+.mo-tx.vote { margin-top: 13px; font: 500 20px/1.65 var(--serif); letter-spacing: .02em; }
+.mo-tx > p + p { margin-top: .72em; }
+.mo-tx.fold { max-height: 12.8em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 calc(100% - 3.6em), transparent); mask-image: linear-gradient(#000 calc(100% - 3.6em), transparent); }   /* lint-ok 遮罩，不是顏色 */
+.mo-tx .mo-w { display: inline; font: inherit; color: var(--sel); overflow-wrap: anywhere; text-decoration: none; } .mo-w[href="#"] { -webkit-touch-callout: none; }
+.mo-more { min-width: 64px; min-height: 44px; margin: 0 0 -10px; padding: 0; text-align: left; font-size: 14.5px; font-weight: 600; color: var(--sel); }
+/* 問大家、匿名箱：像訪談的一問一答 */
+.mo-tx.ask { position: relative; margin-top: 16px; padding-left: 36px; font: 500 20px/1.65 var(--serif); letter-spacing: .02em; }
+.mo-tx.ask::before { content: "問"; position: absolute; left: 0; top: .16em; width: 25px; height: 25px; border-radius: 5px; font: 700 14px/25px var(--serif); letter-spacing: 0; text-align: center; color: var(--btn-ink); background: var(--btn); }
+.mo-slip { margin-top: 14px; padding: 14px 18px 16px; border-radius: 4px 14px 14px 14px; background: var(--surface); box-shadow: var(--edge); }
+.mo-slip > small { font-size: 12px; color: var(--ink2); }
+.mo-slip > p { margin-top: 4px; font: 500 17px/1.7 var(--serif); letter-spacing: .02em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mo-mood { display: flex; align-items: flex-start; gap: 12px; margin-top: 14px; font: 500 22px/1.5 var(--serif); letter-spacing: .03em; --i: 26px; }
+.mo-mood > .so-i { margin-top: 3.5px; color: var(--acc); stroke-width: 1.4; }
+.mo-mood > .e { font-size: 24px; }
+
+/* 照片：照原本的長寬排成幾列，一整塊共用外框的圓角 */
+.mo-ph { display: grid; gap: 4px; margin-top: 14px; border-radius: 14px; overflow: hidden; }
+.mo-ph > .r { display: flex; gap: 4px; min-width: 0; }
+.mo-ph > .r > .so-pic { min-width: 0; height: 100%; border-radius: 0; }
+.mo-ph.one { display: block; width: min(100%, calc(440px * var(--s))); aspect-ratio: var(--s); }
+.mo-ph.one > .so-pic { width: 100%; height: 100%; border-radius: 0; }
+.mo-ph.film { position: relative; background: #0C0F14; }   /* lint-ok 內容美術：影片的底 */
+.mo-ph.film > video { width: 100%; height: 100%; object-fit: contain; }
+.mo-ph.film > .play { position: absolute; inset: 0; display: grid; place-items: center; }
+.mo-ph.film > .play > i { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; color: #fff; background: rgba(12, 16, 22, .5); --i: 24px; }   /* lint-ok 內容美術：疊在影片上的播放鈕 */
+.mo-ph.film > .play > i > .so-i { margin-left: 3px; }
+.mo-ph.film > .t { position: absolute; right: 12px; bottom: 10px; padding: 1px 7px; border-radius: 6px; font-size: 12px; color: #fff; background: rgba(12, 16, 22, .5); pointer-events: none; }   /* lint-ok 內容美術 */
+.mo-voice, .mo-card { margin-top: 14px; }
+.mo-voice, .mo-card, .mo-got { --surface2: var(--surface); }   /* 這兩樣放在頁面上，底色要比頁面亮，字才清楚 */
+
+/* 投票：一行一個選項，底下一條線，投過以後那條線就是長條 */
+.mo-poll { margin-top: 12px; }
+.mo-poll > .o { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 0; text-align: left; font-size: 15.5px; line-height: 1.5; }
+.mo-poll > .o > .c { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--btn-ink); box-shadow: inset 0 0 0 1.5px var(--ink3); --i: 12px; }
+.mo-poll > .o > .c.sq { border-radius: 6px; }
+.mo-poll > .o.on > .c { background: var(--btn); box-shadow: none; }
+.mo-poll > .o > .x { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mo-poll > .o.on > .x { font-weight: 600; }
+.mo-poll > .o > b { flex: none; font: 400 21px/1 var(--latin); font-variant-numeric: lining-nums; font-feature-settings: "lnum"; }
+.mo-poll > .o > .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line2); }
+.mo-poll > .o.done > .bar::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--acc-fill) 55%, transparent); transform: scaleX(var(--v)); transform-origin: 0 50%; transition: transform .4s var(--ease); }
+.mo-poll > .o.on.done > .bar::after { background: var(--acc-fill); }
+.mo-poll > .ft { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 13px; color: var(--ink2); }
+.mo-poll > .ft > .so-btn { margin-left: auto; }
+
+/* 留下的東西、留言 */
+.mo-act { display: flex; align-items: center; min-height: 44px; margin-top: 4px; }
+.mo-act > .g { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 12px; text-align: left; }
+.mo-gift { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.mo-o { flex: none; display: block; }
+.mo-act > .say { margin-right: -11px; }
+.mo-act > .give.on { color: var(--acc); }
+.mo-said { position: relative; display: block; width: 100%; min-height: 44px; margin-top: 2px; padding: 13px 0 6px; text-align: left; }
+.mo-said::before { content: ""; position: absolute; left: 0; top: 4px; width: 28px; height: 1px; background: var(--ink3); opacity: .6; }
+.mo-said > span { display: block; padding: 4px 0; font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.mo-said b { margin-right: 8px; }
+.mo-said .to { margin: 0 8px 0 -4px; color: var(--ink2); } .mo-said .to bdi { color: var(--ink); font-weight: 600; }
+.mo-said .w { display: inline; }
+.mo-said > .all { padding: 8px 0; color: var(--ink2); font-size: 13.5px; }
+.mo-tray { display: flex; gap: 0; min-width: 0; max-width: none; padding: 8px; border-radius: 26px; }
+.mo-tray > button { flex: none; flex-direction: column; justify-content: center; gap: 5px; width: 52px; min-height: 66px; padding: 6px 0 4px; border-radius: 18px; }
+.mo-tray > button > small { font-size: 11.5px; line-height: 1.3; color: var(--ink2); text-align: center; }
+.mo-tray > button[aria-checked="true"] { background: var(--acc-soft); } .mo-tray > button[aria-checked="true"] > small { color: var(--sel); font-weight: 600; }
+
+/* ── 寫、有新的、往下拉 ── */
+.mo-pen { position: absolute; z-index: 3; right: var(--pad); bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); width: 60px; height: 60px; border-radius: 50%; font: 700 22px/60px var(--serif); text-align: center; color: var(--btn-ink); background: var(--btn); box-shadow: var(--float); transition: transform .24s var(--ease), opacity .2s linear, visibility 0s; }
+.mo-pen.away:not(:focus-visible) { visibility: hidden; opacity: 0; transform: translate3d(0, 28px, 0); transition: transform .24s var(--ease), opacity .2s linear, visibility 0s .24s; }
+.mo-new { position: absolute; z-index: 3; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px 0 10px; border-radius: 22px; font-size: 14px; font-weight: 600; color: var(--sel); background: var(--solid); box-shadow: var(--edge), var(--float); transform: translateX(-50%); animation: mo-drop .32s var(--ease) both; }
+.mo-new.bare { padding-left: 18px; }
+@keyframes mo-drop { from { opacity: 0; transform: translate3d(-50%, -14px, 0); } }
+.mo-pull { position: absolute; z-index: 0; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 68px); margin-left: -15px; opacity: 0; pointer-events: none; }
+.mo-pull path, .mo-pull circle { transition: opacity .12s linear; }
+.mo-pull.go > svg { animation: mo-turn 1.1s linear 20; }
+@keyframes mo-turn { to { transform: rotate(360deg); } }
+
+/* ── 一個人的那一頁：日期掛在左邊，像相簿的頁碼 ── */
+.mo-who { display: flex; align-items: center; gap: 16px; padding: 12px var(--pad) 8px; }
+.mo-who h2 { font: 700 26px/1.3 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.mo-who p { margin-top: 2px; font-size: 13px; color: var(--ink2); }
+.mo-flow.own { grid-template-columns: 62px minmax(0, 1fr); }
+.mo-flow.own > .mo-day { grid-column: 1; grid-row: span var(--rows, 1); align-self: start; position: sticky; top: 0; padding-top: 24px; }
+.mo-flow.own > .mo-e { grid-column: 2; padding-top: 24px; }
+.mo-flow.own > .mo-day + .mo-e::before { content: ""; position: absolute; left: -62px; right: 0; top: 0; height: 1px; background: var(--line); }
+.mo-flow.own > .mo-day:first-child + .mo-e::before { display: none; }
+.mo-flow.own .mo-mark > b { font-size: 32px; }
+
+@media (prefers-reduced-motion: reduce) { .mo-new, .mo-pull.go > svg { animation: none; } .mo-poll > .o > .bar::after { transition: none; } }
+
+/* ── 平板 ── */
+html.wos-wide .mo-flow, html.wos-wide .mo-flow.own { grid-template-columns: clamp(122px, 22cqw, 168px) minmax(0, 1fr); }
+html.wos-wide .mo-feed > .so-body { container-type: inline-size; }
+html.wos-wide .mo-flow > .mo-day, html.wos-wide .mo-flow > .mo-now { grid-column: 1; grid-row: span var(--rows, 1); align-self: start; position: sticky; top: 0; padding-top: 22px; }
+html.wos-wide .mo-flow > .mo-now { padding-top: 8px; }
+html.wos-wide .mo-flow > :is(.mo-e, .mo-tabs) { grid-column: 2; } html.wos-wide .mo-flow > .mo-tabs { align-self: start; }
+html.wos-wide .mo-none { margin-left: clamp(122px, 22cqw, 168px); } html.wos-wide .mo-none.first { padding-top: 56px; }   /* 空的時候也對齊右邊那一欄 */
+html.wos-wide .mo-flow .mo-mark:not(.big) > b { font-size: 46px; }
+html.wos-wide .mo-pen { right: max(36px, calc((100% - 664px) / 2)); }
+html.wos-wide :is(.mo-solo, .mo-write) > .so-foot { padding-left: max(36px, calc((100% - 664px) / 2)); padding-right: max(36px, calc((100% - 664px) / 2)); }
+/* 互動、誰看得到：標題和那句話掛在左邊 */
+html.wos-wide .mo-notes section { display: grid; grid-template-columns: 122px minmax(0, 1fr); }
+html.wos-wide .mo-notes .mo-cut { grid-column: 1; grid-row: 1 / span 99; align-self: start; position: sticky; top: 0; margin: 0 0 0 var(--pad); padding-top: 22px; font-size: 18px; }
+html.wos-wide .mo-note { grid-column: 2; padding-left: 0; } html.wos-wide .mo-note + .mo-note::before { left: 58px; }
+html.wos-wide .mo-rules { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: start; }
+html.wos-wide .mo-rules .sum { position: sticky; top: 0; margin: 6px 0 0 var(--pad); } html.wos-wide .mo-rules .sum > p { font-size: 24px; }
+
+/* ── 還沒有東西的時候 ── */
+.mo-none { padding: 40px var(--pad) 0; }
+.mo-none > p { max-width: 280px; font-size: 15px; line-height: 1.75; color: var(--ink2); text-wrap-style: pretty; }
+.mo-none > .so-btn { margin-top: 20px; }
+.mo-none.first { padding-top: 72px; }
+.mo-none.first h2 { margin-top: 26px; font: 700 24px/1.4 var(--serif); letter-spacing: .03em; }
+.mo-none.first p { margin-top: 6px; }
+.mo-none .still { display: flex; align-items: flex-end; gap: 10px; padding: 0 6px; border-bottom: 1px solid var(--line2); }
+
+/* ── 看一則 ── */
+.mo-main { padding: 0 var(--pad); }
+.mo-e.solo { padding: 8px 0 0; content-visibility: visible; }
+.mo-e.solo .mo-tx { font-size: 17.5px; line-height: 1.85; }
+.mo-e.solo .mo-ph.one { width: min(100%, calc(560px * var(--s))); }
+.mo-talk { margin: 4px var(--pad) 0; }
+.mo-all { display: grid; gap: 10px; padding: 14px 0 18px; border-top: 1px solid var(--line); }
+.mo-all .mo-gift { align-items: flex-start; gap: 12px; font-size: 14.5px; line-height: 26px; color: var(--ink); }
+.mo-all .mo-gift > span { min-width: 0; line-height: 1.6; padding-top: 1px; }
+.mo-talk > ol { border-top: 1px solid var(--line); padding-top: 8px; }
+.mo-c { display: flex; gap: 12px; padding: 12px 0; border-radius: 12px; transition: background-color .4s var(--ease), box-shadow .4s var(--ease); }
+.mo-c.lit { background: var(--acc-soft); box-shadow: 0 0 0 8px var(--acc-soft); }
+.mo-c > .f { position: relative; flex: none; align-self: flex-start; border-radius: 50%; } .mo-c > .f::before { content: ""; position: absolute; inset: -5px; }
+.mo-c > .x { flex: 1; min-width: 0; }
+.mo-c .t { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.mo-c .t .n { font-size: 14px; font-weight: 600; color: var(--ink); }
+.mo-c .t time { font-size: 12px; }
+.mo-c .w { display: block; width: 100%; margin-top: 2px; font-size: 15.5px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; -webkit-user-select: text; user-select: text; }
+.mo-c .w .mo-w { color: var(--sel); }
+.mo-c > .mo-dots { margin: -10px -13px -8px -6px; color: var(--ink3); --i: 18px; }
+.mo-hush { padding: 18px 0; font-size: 14.5px; color: var(--ink2); }
+.mo-hush.off { padding: 8px 0; text-align: center; }
+.mo-say > .to { display: flex; align-items: center; justify-content: space-between; margin: -10px -8px 0 18px; font-size: 13px; color: var(--ink2); } .mo-say > .to .so-ib { --i: 17px; }
+.mo-say > div { display: flex; align-items: flex-end; gap: 4px; }
+.mo-say .so-area { flex: 1; min-width: 0; min-height: 48px; padding: 11px 18px; border-radius: 24px; }
+.mo-say .go { height: 48px; margin-right: -8px; color: var(--sel); }
+
+/* ── 互動 ── */
+.mo-cut { margin: 18px var(--pad) 4px; font: 700 15px/1.4 var(--serif); letter-spacing: .06em; }
+.mo-notes section:first-child > .mo-cut { margin-top: 4px; }
+.mo-note { position: relative; display: flex; align-items: flex-start; gap: 14px; width: 100%; padding: 14px var(--pad); text-align: left; }
+.mo-note + .mo-note::before { content: ""; position: absolute; left: calc(var(--pad) + 58px); right: var(--pad); top: 0; height: 1px; background: var(--line); }
+.mo-note > .f { position: relative; flex: none; }
+.mo-note > .f > .mo-o { position: absolute; right: -8px; bottom: -6px; width: 26px; height: 26px; padding: 3.5px; border-radius: 50%; background: var(--solid); }
+.mo-note > .x { flex: 1; min-width: 0; }
+.mo-note .t { display: block; font-size: 14.5px; line-height: 1.55; color: var(--ink2); overflow-wrap: anywhere; } .mo-note .t .n { margin-right: 7px; font-size: 15.5px; font-weight: 600; color: var(--ink); }
+.mo-note .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 2px; font-size: 15.5px; line-height: 1.65; color: var(--ink); overflow-wrap: anywhere; }
+.mo-note time { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink2); }
+.mo-note > .m { flex: none; width: 56px; height: 56px; border-radius: 8px; }
+.mo-note > .m.w { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; padding: 0 0 0 10px; height: auto; max-height: 54px; width: 66px; border-left: 1px solid var(--line2); border-radius: 0; font: 400 12px/18px var(--serif); color: var(--ink2); overflow: hidden; overflow-wrap: anywhere; }
+
+/* ── 誰看得到 ── */
+.mo-rules .sum { margin: 10px var(--pad) 30px; }
+.mo-rules .sum > p { margin-top: 14px; font: 500 21px/1.6 var(--serif); letter-spacing: .02em; text-wrap-style: pretty; }
+.mo-rules .sum .so-av { box-shadow: 0 0 0 2.5px var(--solid); }
+
+/* ── 寫：跟動態流同一張紙，翻到空白的這一頁 ── */
+.mo-write > .so-body { overflow-anchor: none; padding-bottom: 28px; }
+.mo-write .mo-flow { min-height: 100%; align-content: start; }
+.mo-ink { display: grid; margin-top: 6px; font-size: 17.5px; line-height: 1.85; }
+.mo-ink::after { content: attr(data-t); visibility: hidden; }   /* 看不見的同一段字撐出高度，輸入框自己不用捲 */
+.mo-ink::after, .mo-ink > textarea { grid-area: 1 / 1; min-width: 0; min-height: 5.55em; margin: 0; padding: 0; border: 0; font: inherit; letter-spacing: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mo-ink > textarea { display: block; width: 100%; resize: none; overflow: hidden; outline: none; background: none; color: var(--ink); caret-color: var(--acc); -webkit-appearance: none; appearance: none; }
+.mo-write .mo-ink > textarea:focus-visible, .mo-write .mo-poll.mk > .o > input:focus-visible { outline: none; }   /* 整頁就是寫字的地方，游標已經看得出來在哪 */
+.mo-ink > textarea::placeholder { color: var(--ink3); }
+.mo-ink.short { font: 500 22px/1.62 var(--serif); letter-spacing: .02em; }
+.mo-ink.short::after, .mo-ink.short > textarea { min-height: 4.86em; }
+.mo-ink.ask { position: relative; margin-top: 10px; padding-left: 36px; font: 500 20px/1.65 var(--serif); letter-spacing: .02em; }
+.mo-ink.ask::before { content: "問"; position: absolute; left: 0; top: .16em; width: 25px; height: 25px; border-radius: 5px; font: 700 14px/25px var(--serif); letter-spacing: 0; text-align: center; color: var(--btn-ink); background: var(--btn); }
+.mo-ink.ask::after, .mo-ink.ask > textarea { min-height: 3.3em; }
+.mo-ink.with::after, .mo-ink.with > textarea { min-height: 3.7em; }
+.mo-ink.poll { font: 500 20px/1.65 var(--serif); letter-spacing: .02em; } .mo-ink.poll::after, .mo-ink.poll > textarea { min-height: 44px; padding: 5px 0; }
+.mo-flow > .mo-slip { margin-top: 4px; }
+.mo-left { margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+/* 照片：一格一格絕對定位（shots.mjs 算的），拖的時候其他的才能滑過去 */
+.mo-shots { position: relative; margin-top: 14px; container-type: inline-size; }
+.mo-shots > div:first-child { position: relative; }
+.mo-shots [data-k] { position: absolute; border-radius: 8px; overflow: hidden; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.mo-shots [data-k] > .so-pic { width: 100%; height: 100%; border-radius: inherit; }
+.mo-shots .hole { opacity: .22; }
+.mo-shots > .ghost { position: absolute; z-index: 4; border-radius: 8px; overflow: hidden; pointer-events: none; box-shadow: var(--float); }
+.mo-shots > .ghost > img { width: 100%; height: 100%; object-fit: cover; }
+:is(.mo-shots, .mo-got) .up { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 3px; border-radius: 2px; overflow: hidden; pointer-events: none; background: rgba(255, 255, 255, .45); }   /* lint-ok 內容美術：疊在照片上的進度 */
+:is(.mo-shots, .mo-got) .up > i { display: block; height: 100%; border-radius: 2px; background: #fff; transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s var(--ease); }   /* lint-ok 內容美術 */
+.mo-shots .bad { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; background: rgba(12, 16, 22, .5); --i: 24px; }   /* lint-ok 內容美術：疊在照片上 */
+/* 影片、語音、卡片：東西在左邊，叉叉在外面，不蓋住內容 */
+.mo-got { position: relative; display: flex; align-items: flex-start; gap: 4px; margin-top: 14px; }
+.mo-got > :first-child { flex: 1; min-width: 0; margin-top: 0; }
+.mo-got.film > :first-child { flex: 0 1 auto; width: min(100%, calc(300px * var(--s, 1.6))); }
+.mo-got > .off { flex: none; margin-right: -11px; color: var(--ink2); }
+.mo-got.voice { align-items: center; } .mo-got.voice > :first-child { flex: 0 1 280px; }
+.mo-got.card { align-items: center; }
+.mo-got > .lay { display: contents; }
+.mo-got.film .up { right: 58px; }
+.mo-got.voice .up { left: 14px; right: auto; bottom: -7px; width: 240px; background: var(--line2); } .mo-got.voice .up > i { background: var(--acc-fill); }
+.mo-got .bad { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; font-size: 13.5px; font-weight: 600; color: var(--bad); --i: 16px; }
+.mo-got.film .bad { left: 10px; bottom: 10px; border-radius: 14px; background: var(--solid); }
+.mo-got.voice .bad { left: auto; right: 34px; bottom: auto; }
+/* 投票：和發出去一樣，一行一個，直接寫在線上 */
+.mo-poll.mk { margin-top: 4px; }
+.mo-poll.mk > .o { min-height: 52px; padding: 0; }
+.mo-poll.mk > .o > input { flex: 1; min-width: 0; height: 52px; padding: 0; border: 0; border-radius: 0; outline: none; background: none; font: 400 16px/1.4 var(--sans); color: var(--ink); -webkit-appearance: none; appearance: none; }
+.mo-poll.mk > .o > input::placeholder { color: var(--ink3); }
+.mo-poll.mk > .o:focus-within > .bar { background: var(--acc); }
+.mo-poll.mk > .o > .so-ib { margin-right: -11px; color: var(--ink3); --i: 18px; }
+.mo-poll.mk > .mo-more { margin: 0; }
+.mo-poll.mk > .so-list { margin: 16px 0 0; } .mo-poll.mk > .so-list > .so-row { padding-left: 0; padding-right: 0; } .mo-poll.mk > .so-list > .so-row::before { left: 0; }
+/* 這一則的設定：一行小字，按了就能改 */
+.mo-bits { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 12px; }
+.mo-bits > button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 100%; font-size: 14px; text-align: left; color: var(--ink2); --i: 16px; }
+.mo-bits > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-shut { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; margin-top: 18px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink2); }
+.mo-shut > button { min-height: 44px; font-weight: 600; color: var(--sel); }
+/* 底下：一排工具，和「給誰看、發布」 */
+.mo-write > .so-foot { display: block; padding-top: 6px; }
+.mo-tools { display: flex; margin: 0 -8px 8px; }
+.mo-tools > button { flex: 1; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 52px; font-size: 11.5px; line-height: 1.3; color: var(--ink2); --i: 22px; }
+.mo-tools > button:disabled { opacity: .38; }
+.mo-send { display: flex; align-items: center; gap: 14px; }
+.mo-send > .so-btn { flex: none; min-width: 112px; }
+.mo-aud { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: 50px; text-align: left; --i: 21px; } .mo-aud > .so-i { flex: none; color: var(--ink2); }
+.mo-aud > span { min-width: 0; } .mo-aud b { display: flex; align-items: center; gap: 3px; font-size: 15px; font-weight: 600; line-height: 1.4; --i: 15px; } .mo-aud b > .so-i { flex: none; color: var(--ink3); }
+.mo-aud small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 面板裡：看著那一張寫說明；挑心情 */
+.mo-look { margin: 0 auto 18px; width: min(100%, calc(260px * var(--s, 1))); aspect-ratio: var(--s, 1); } .mo-look > .so-pic { width: 100%; height: 100%; }
+.mo-feels { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; margin-top: 10px; }
+.mo-feels > button { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 52px; font: 500 16px/1.4 var(--serif); letter-spacing: .02em; text-align: left; --i: 21px; box-shadow: inset 0 -1px 0 var(--line); }
+.mo-feels > button > .so-i { flex: none; color: var(--ink2); } .mo-feels > button > i { width: 21px; font-style: normal; text-align: center; } .mo-feels > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-feels > button[aria-pressed="true"] { color: var(--sel); font-weight: 700; } .mo-feels > button[aria-pressed="true"] > .so-i { color: var(--acc); }
+html.wos-wide .mo-write > .so-body { container-type: inline-size; }
+html.wos-wide .mo-write .mo-flow > :not(.mo-now) { grid-column: 2; } html.wos-wide .mo-write .mo-flow > .mo-now { grid-row: 1 / span 20; }
+html.wos-wide .mo-write .mo-tabs { justify-self: start; margin: 0 0 10px -10px; }
+
+/* 平板：看一則的時候，寬的那一面把留言放到旁邊 */
+html.wos-wide .mo-solo > .so-body { container-type: inline-size; }
+@container (min-width: 700px) {
+  .mo-solo > .so-body > .so-in { display: grid; grid-template-columns: minmax(0, 1fr) 270px; align-items: start; }
+  .mo-solo .mo-talk { margin-top: 0; } .mo-solo .mo-talk > :first-child { border-top: 0; padding-top: 10px; }
+}
+
+/* ── 個人主頁上的那一條（block.mjs）：日期底下一張照片或一小段字，往右是更早的。--g 是主頁的邊距 ── */
+.mo-strip { display: flex; margin: 0 calc(-1 * var(--g, 20px)); padding: 0 var(--g, 20px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 var(--g, 20px); }
+.mo-cutout { position: relative; flex: none; display: flex; flex-direction: column; align-items: flex-start; width: 150px; padding: 0 16px 2px 0; text-align: left; color: var(--ink); scroll-snap-align: start; }
+.mo-cutout + .mo-cutout { width: 166px; padding-left: 16px; box-shadow: inset 1px 0 0 var(--line2); }
+.mo-cutout.pic { width: calc(132px * var(--s) + 16px); } .mo-cutout + .mo-cutout.pic { width: calc(132px * var(--s) + 32px); }
+.mo-cutout > .mo-mark { flex: none; height: 34px; margin-bottom: 12px; align-items: flex-end; } .mo-cutout > .mo-mark > b { font-size: 34px; }
+.mo-cutout > .ph { position: relative; flex: none; display: block; width: 100%; height: 132px; border-radius: 6px; overflow: hidden; } .mo-cutout > .ph > .so-pic { width: 100%; height: 100%; border-radius: inherit; }
+.mo-cutout > .ph > .play { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: rgba(12, 16, 22, .5); --i: 17px; }   /* lint-ok 內容美術：疊在影片上 */
+.mo-cutout > .ph > .n { position: absolute; right: 8px; bottom: 7px; padding: 0 6px; border-radius: 5px; font-size: 11px; font-style: normal; line-height: 18px; color: #fff; background: rgba(12, 16, 22, .62); }   /* lint-ok 內容美術 */
+.mo-cutout > .wv { display: flex; align-items: center; gap: 2.5px; width: 100%; max-width: 118px; height: 44px; margin-bottom: 8px; } .mo-cutout > .wv > i { flex: 1; border-radius: 2px; background: var(--acc-fill); }
+.mo-cutout > .w { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; width: 100%; font: 500 16px/1.62 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.mo-cutout.pic > .w { display: block; margin-top: 7px; font: 400 13px/1.5 var(--sans); letter-spacing: 0; color: var(--ink2); text-overflow: ellipsis; white-space: nowrap; }
+.mo-cutout > .so-i { margin: 2px 0 8px; color: var(--ink2); --i: 24px; }
+/* 只有一兩則：不捲，排滿一行。只有一則照片的話，字放在照片旁邊 */
+.mo-strip:is(.n1, .n2) { overflow: visible; } .mo-strip.n2 > .mo-cutout { flex: 1 1 0; min-width: 0; width: auto; }
+.mo-strip.n1 > .mo-cutout { width: 100%; padding: 0; } .mo-strip.n1 > .mo-cutout > .w { -webkit-line-clamp: 4; font-size: 19px; line-height: 1.65; }
+.mo-strip.n1 > .mo-cutout.pic { display: grid; grid-template-columns: calc(150px * var(--s)) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 18px; }
+.mo-strip.n1 > .pic > .ph { grid-row: 1 / 3; height: 150px; } .mo-strip.n1 > .pic > :is(.mo-mark, .w) { grid-column: 2; } .mo-strip.n1 > .pic > .mo-mark { grid-row: 1; }
+.mo-strip.n1 > .mo-cutout.pic > .w { display: -webkit-box; align-self: start; margin: 0; font: 500 15.5px/1.65 var(--serif); color: var(--ink); white-space: normal; }

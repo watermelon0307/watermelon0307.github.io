@@ -2387,7 +2387,7 @@
   // 給 os/link/*.mjs 用的把手：登記用的函式、畫面小工具、聊天室的動作。S.chat 是現在的聊天室（C）。
   const X=window.WarmthLinkExt={
     W,L,S,root,main,ext,
-    act:(name,fn)=>{ACT[name]=fn;}, call:(name,b)=>ACT[name]?.(b),
+    act:(name,fn)=>{const was=ACT[name];ACT[name]=fn;return was;}, call:(name,b)=>ACT[name]?.(b),
     card:(type,fn)=>{ext.cards[type]=fn;}, view:(name,fn)=>{ext.views[name]=fn;}, menu:fn=>{ext.menus.push(fn);}, info:fn=>{ext.infos.push(fn);},
     head:fn=>{ext.heads.push(fn);}, before:fn=>{ext.sends.push(fn);}, salt:fn=>{ext.salts.push(fn);}, look:fn=>{ext.looks.push(fn);}, format:fn=>{ext.formats.push(fn);},
     on:(name,fn)=>{(ext.subs[name] ||= []).push(fn);}, emit, each,

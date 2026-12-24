@@ -1,0 +1,12 @@
+/* 朋友圈頂列中間的「角色｜好友」（page.mjs）。角色那一頁用它自己的顏色（--ink、--sub、--acc），好友那一頁用 kit.css 的：
+   兩邊同一個位置、同一個大小，切過去的時候它不會動。 */
+.MM .hdr > .stat { position: relative; }
+.mo-sw { position: absolute; z-index: 3; left: 50%; top: 50%; display: flex; width: 136px; height: 44px; margin: -22px 0 0 -68px; }
+.mo-sw > button { position: relative; flex: 1; height: 44px; margin: 0; padding: 0; border: 0; background: none; font: 500 17px/44px var(--wk-serif, "Songti TC", "Noto Serif TC", serif); letter-spacing: .08em; text-indent: .08em; text-align: center; color: var(--ink2, var(--sub)); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mo-sw > button[aria-selected="true"] { font-weight: 700; color: var(--ink); }
+.mo-sw > button[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 16px; height: 2px; margin-left: -8px; border-radius: 1px; background: var(--acc); }
+.mo-sw > button > i { position: absolute; right: 8px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+/* 好友那一層的畫布：跟角色那一頁疊在一起，大小由 bridge.css 接管 */
+.mo-layer { position: absolute; z-index: 200; left: 0; top: 0; width: 390px; height: 844px; overflow: hidden; visibility: hidden; opacity: 0; transition: opacity .2s linear, visibility 0s .2s; }
+.mo-layer.on { visibility: visible; opacity: 1; transition: opacity .2s linear; }
+@media (prefers-reduced-motion: reduce) { .mo-layer, .mo-layer.on { transition: none; } }

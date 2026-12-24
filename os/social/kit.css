@@ -107,7 +107,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-tile { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: var(--ink2); background: var(--surface2); --i: 20px; }
 .so-tile.t0, .so-tile.t1, .so-tile.t2, .so-tile.t3, .so-tile.t4, .so-tile.t5, .so-tile.t6, .so-tile.t7 { color: color-mix(in srgb, var(--tone) 62%, var(--ink)); background: color-mix(in srgb, var(--tone) 22%, var(--solid)); }
 .t0 { --tone: #7F9CC4; } .t1 { --tone: #C9A96B; } .t2 { --tone: #82AE95; } .t3 { --tone: #C78FA0; } .t4 { --tone: #9C93C9; } .t5 { --tone: #C98F73; } .t6 { --tone: #6FA8AE; } .t7 { --tone: #97A0AB; }
-.so-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; font: 600 11.5px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--solid); background: var(--acc-fill); }
+.so-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; font: 600 11.5px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--solid); background: var(--acc-fill); background: color-mix(in srgb, var(--acc-fill) 88%, var(--ink)); }
 .so-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 8px; border-radius: 8px; font: 500 11.5px/1.6 var(--sans); color: var(--sel); background: var(--acc-soft); --i: 12px; }
 .so-tag:is(.t0, .t1, .t2, .t3, .t4, .t5, .t6, .t7) { color: color-mix(in srgb, var(--tone) 48%, var(--ink)); background: color-mix(in srgb, var(--tone) 20%, var(--solid)); }
 .so-tag.quiet { color: var(--ink2); background: var(--surface2); }
@@ -124,7 +124,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 /* ── 按鈕 ── */
 .so-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 50px; padding: 0 22px; border-radius: 16px; font: 600 15.5px/1.2 var(--sans); text-align: center; white-space: nowrap; color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); --i: 19px; }
 .so-btn.main { color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none); }
-.so-btn.bad { color: var(--bad); background: var(--bad-soft); box-shadow: none; }
+.so-btn.bad { color: var(--bad); color: color-mix(in srgb, var(--bad) 86%, var(--ink)); background: var(--bad-soft); box-shadow: none; }
 .so-btn.soft { color: var(--sel); background: var(--acc-soft); box-shadow: none; }
 .so-btn.text { color: var(--sel); background: none; box-shadow: none; padding: 0 12px; }
 .so-btn.sm { min-height: 36px; padding: 0 14px; border-radius: 12px; font-size: 13.5px; position: relative; --i: 16px; }
@@ -167,7 +167,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-seg > button[aria-selected="true"] { color: var(--ink); background: var(--cap); box-shadow: var(--puff); }
 .so-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .so-chips.line { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad); } .so-chips.line::-webkit-scrollbar { display: none; }
-.so-chip { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 0 14px; border-radius: 18px; font: 500 14px/1.2 var(--sans); color: var(--ink2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); --i: 15px; transition: color var(--wk-t-fast, .16s), background-color var(--wk-t-fast, .16s); }
+.so-chip { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 0 14px; border-radius: 18px; font: 500 14px/1.2 var(--sans); color: var(--ink2); color: color-mix(in srgb, var(--ink) 28%, var(--ink2)); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); --i: 15px; transition: color var(--wk-t-fast, .16s), background-color var(--wk-t-fast, .16s); }
 .so-chip::after { content: ""; position: absolute; inset: -4px 0; }
 .so-chip[aria-pressed="true"], .so-chip[aria-checked="true"], .so-chip.on { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 34%, transparent); }
 .so-step { flex: none; display: inline-flex; align-items: center; border-radius: 14px; background: var(--well); box-shadow: var(--inset); } .so-step > button { width: 44px; height: 40px; display: grid; place-items: center; color: var(--ink2); --i: 17px; } .so-step > output { min-width: 32px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }

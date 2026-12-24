@@ -1,0 +1,10 @@
+/* 聊天室頂列下面：現在誰在聽、誰在看、誰在播；聊天裡的電影票。卡帶、票、電視的顏色是內容美術 */
+#lkroot .oa { display: flex; align-items: center; gap: 11px; width: auto; min-height: 50px; margin: 0 12px 8px; padding: 5px 14px 5px 11px; border-radius: 12px; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.oa > .pic { flex: none; width: 44px; height: 32px; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.oa.music .a { fill: #E9DFCB; stroke: #5B5347; } .oa.music .b { fill: #C65B3E; } .oa.music .c { fill: #F7F1E4; stroke: #5B5347; } .oa.music .d { stroke: #5B5347; }   /* lint-ok 內容美術：卡帶 */
+.oa.cinema .a { fill: #F4DDD7; stroke: #9C5A56; } .oa.cinema .d { stroke: #9C5A56; stroke-dasharray: 1 3; } .oa.cinema .e { stroke: #B02F2D; }   /* lint-ok 內容美術：電影票 */
+.oa.live .a { fill: #D2452D; stroke: none; } .oa.live .b { fill: #1E3A44; stroke: #211F1F; } .oa.live .c { fill: #EFE7D8; } .oa.live .d { stroke: #8B949D; } .oa.live .e { stroke: #7E2416; }   /* lint-ok 內容美術：電視 */
+.oa > .x { flex: 1; min-width: 0; } .oa > .x > small { display: block; overflow: hidden; font-size: 12.5px; line-height: 1.4; color: var(--ink2); text-overflow: ellipsis; white-space: nowrap; } .oa > .x > b { display: block; font: 700 15px/1.45 var(--serif); }
+.oa > .x > small:only-child { font-size: 14.5px; color: var(--ink); } .oa > .go { flex: none; font-style: normal; font-size: 14px; font-weight: 600; color: var(--acc); }
+#lkroot .oa-ticket { display: block; width: 276px; max-width: 100%; text-align: left; } .oa-ticket .cinema-tk .t { font-size: 19px; }
+@media (min-width: 700px) { #lkroot .oa { margin-left: auto; margin-right: auto; width: min(calc(100% - 24px), 560px); } }

@@ -118,7 +118,7 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('todo',     'task',    'any', 'any',  'any',  'no', '{"done":{"size":60},"like":{}}', false, false, 3000, 2000, 4000),
   ('notes',    'page',    'any', 'any',  'lead', 'no', '{"like":{},"star":{},"at":{"size":160}}', false, true, 600, 60000, 20000),
   ('notes',    'spot',    'any', 'any',  'lead', 'no', '{}', false, false, 600, 200, 600),
-  ('notes',    'edition', 'any', 'lead', 'lead', 'no', '{}', false, false, 2000, 200, 800),
+  ('notes',    'edition', 'any', 'lead', 'lead', 'no', '{}', false, false, 2000, 200, 6000),
   ('table',    'sheet',   'any', 'any',  'lead', 'no', '{"star":{}}', false, true, 60, 2000, 20000),
   ('table',    'row',     'any', 'any',  'any',  'no', '{}', false, false, 5000, 2000, 12000),
   ('board',    'board',   'any', 'any',  'lead', 'no', '{"star":{}}', false, false, 60, 500, 4000),
@@ -127,8 +127,8 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('project',  'card',    'any', 'any',  'any',  'no', '{"like":{}}', false, false, 4000, 8000, 12000),
   ('project',  'log',     'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 4000, 4000, 4000),
   ('files',    'folder',  'any', 'any',  'lead', 'no', '{}', false, false, 200, 200, 1000),
-  ('files',    'file',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{}}', false, false, 2000, 2000, 6000),
-  ('files',    'version', 'any', 'lead', 'lead', 'no', '{}', false, false, 2000, 500, 6000),
+  ('files',    'file',    'any', 'any',  'lead', 'no', '{"star":{}}', false, false, 2000, 2000, 1000),
+  ('files',    'version', 'any', 'lead', 'lead', 'no', '{}', false, false, 4000, 500, 6000),
   ('poll',     'poll',    'any', 'lead', 'lead', 'no', '{"vote":{"size":300,"secret":"opt","close":true},"late":{"size":300,"secret":"late","close":true},"like":{}}', false, false, 600, 1000, 8000),
   ('poll',     'option',  'any', 'author', 'lead', 'no', '{}', false, false, 3000, 200, 400),
   ('faq',      'ask',     'any', 'lead', 'lead', 'no', '{"up":{},"star":{}}', false, false, 1000, 8000, 6000),
@@ -163,7 +163,7 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('watch',    'review',  'any', 'author', 'author', 'both', '{"like":{}}', false, false, 8000, 1000, 200),
   ('watch',    'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 6000, 2000, 1000),
   ('books',    'book',    'any', 'any',  'lead', 'no', '{"page":{"size":1800},"score":{"size":600},"want":{}}', false, false, 2000, 2000, 8000),
-  ('books',    'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 6000, 4000, 1000),
+  ('books',    'note',    'any', 'author', 'lead', 'close', '{"like":{}}', false, false, 6000, 4000, 1000),   -- 照讀到第幾頁，內容用 talk_open 拿
   ('clips',    'clip',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{},"seen":{}}', false, false, 3000, 8000, 6000),
   ('clips',    'box',     'any', 'any',  'lead', 'no', '{}', false, false, 60, 500, 1000),
   ('collage',  'collage', 'any', 'any',  'lead', 'no', '{"like":{},"here":{"size":120}}', false, false, 200, 1000, 40000),
@@ -179,20 +179,30 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('nest',     'room',    'any', 'any',  'lead', 'no', '{"like":{}}', false, true, 12, 1000, 60000),
   ('nest',     'visit',   'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 2000, 500, 600),
   -- 玩
-  ('tacit',    'round',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 1000, 500, 20000),
-  ('tacit',    'answer',  'any', 'author', 'author', 'both', '{}', false, false, 6000, 2000, 6000),
+  ('tacit',    'round',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 4000, 500, 20000),
+  ('tacit',    'answer',  'any', 'author', 'author', 'both', '{"judge":{"who":"other","size":400}}', false, false, 16000, 2000, 12000),   -- judge：猜的字不一樣，本人說算不算對
+  ('tacit',    'book',    'any', 'any', 'lead', 'no', '{"like":{}}', false, true, 60, 500, 24000),   -- 自己出題的本子，一題一個鍵
   ('host',     'game',    'any', 'lead', 'lead', 'no', '{"here":{"size":200},"like":{}}', false, false, 300, 8000, 20000),
-  ('host',     'turn',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 20000, 2000, 4000),
+  ('host',     'turn',    'any', 'author', 'lead', 'no', '{"like":{},"say":{"who":"other","size":600},"have":{"who":"other"}}', false, false, 20000, 2000, 4000),   -- say 主持人蓋的章；have 我也有、我沒有。有謎底的局在 20270337
   ('music',    'deck',    'lead', 'lead', 'lead', 'no', '{"here":{"size":100}}', false, false, 12, 500, 8000),   -- 播放由 warmth_link_play 改（20270336）
   ('music',    'track',   'any', 'lead', 'lead', 'no', '{"like":{},"skip":{}}', false, false, 2500, 12000, 4000),
   ('music',    'line',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 10000, 120, 200),
   ('music',    'tape',    'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 200, 1000, 24000),
   ('cinema',   'show',    'any', 'lead', 'lead', 'no', '{"here":{"size":100},"like":{},"seat":{"size":40},"ask":{}}', false, false, 300, 1000, 8000),
   ('cinema',   'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 20000, 200, 200),
-  ('draw',     'canvas',  'any', 'any',  'lead', 'no', '{"like":{}}', false, false, 300, 500, 4000),
-  ('draw',     'ink',     'any', 'author', 'lead', 'no', '{}', false, false, 30000, 20, 24000),
-  ('cowrite',  'work',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{}}', false, true, 200, 8000, 20000),
-  ('cowrite',  'part',    'any', 'author', 'lead', 'no', '{"like":{},"pick":{}}', false, false, 10000, 12000, 12000),
+  ('draw',     'canvas',  'any', 'any',  'lead', 'no', '{"like":{}}', false, false, 600, 500, 4000),
+  ('draw',     'ink',     'any', 'author', 'any', 'no', '{}', false, false, 30000, 20, 24000),   -- 一包筆畫；收進快照之後誰都可以清掉
+  ('draw',     'snap',    'any', 'any',  'lead', 'no', '{}', false, false, 600, 20, 24000),   -- 攤平的底稿：圖和筆畫紀錄都是檔案
+  ('draw',     'fold',    'any', 'author', 'any', 'close', '{}', false, false, 6000, 20, 24000),   -- 接力：畫完之前只有自己看得到，攤開之後收進快照
+  ('draw',     'word',    'any', 'author', 'lead', 'close', '{}', false, false, 600, 20, 400),   -- 你畫我猜的謎底
+  ('draw',     'guess',   'any', 'author', 'lead', 'no', '{"warm":{"who":"other"}}', false, false, 20000, 60, 300),
+  ('cowrite',  'work',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{},"out":{"size":60},"pen":{"size":80},"pass":{"size":60}}', false, true, 200, 8000, 20000),   -- pen 誰正在寫、pass 這一輪先跳過我、out 同意公開
+  ('cowrite',  'part',    'any', 'author', 'lead', 'no', '{"like":{},"pick":{}}', false, true, 10000, 12000, 12000),
+  ('cowrite',  'leaf',    'any', 'author', 'lead', 'close', '{}', false, false, 10000, 12000, 400),   -- 蓋著寫的正文：寫完才打開
+  ('cowrite',  'entry',   'any', 'any',  'lead', 'no', '{"like":{}}', false, true, 3000, 8000, 6000),
+  ('cowrite',  'fork',    'any', 'any',  'lead', 'no', '{}', false, false, 2000, 400, 1000),
+  ('cowrite',  'amend',   'any', 'any',  'lead', 'no', '{"agree":{}}', true, false, 6000, 4000, 8000),   -- 角色卡的修改：內容一動，之前的同意就全部重來
+  ('cowrite',  'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 10000, 1000, 1000),
   ('live',     'live',    'any', 'lead', 'lead', 'no', '{"like":{},"hand":{}}', false, false, 300, 1000, 6000),   -- 誰在場、誰是主播在 20270336
   ('live',     'say',     'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 20000, 200, 200),
   -- 同好
@@ -203,7 +213,7 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('talk',     'topic',   'any', 'lead', 'lead', 'no', '{"star":{},"pass":{"size":100}}', false, false, 1000, 4000, 4000),
   ('talk',     'post',    'any', 'author', 'lead', 'close', '{"like":{"secret":"yes"}}', false, false, 20000, 4000, 3000),   -- 照看到第幾話打開：內容與回應走 20270332
   ('arcade',   'round',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 2000, 500, 24000),
-  ('arcade',   'score',   'any', 'author', 'author', 'no', '{"like":{}}', false, false, 10000, 500, 6000),
+  ('arcade',   'score',   'any', 'author', 'author', 'both', '{"like":{}}', false, false, 10000, 500, 6000),   -- 自己交了才看得到別人的；內容由伺服器填：20270322
   ('ranking',  'year',    'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 60, 1000, 8000),
   ('ranking',  'award',   'any', 'lead', 'lead', 'no', '{}', false, false, 1200, 300, 1000),
   ('ranking',  'nominee', 'any', 'author', 'lead', 'no', '{}', false, false, 12000, 600, 2000),

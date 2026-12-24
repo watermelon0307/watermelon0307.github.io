@@ -1,0 +1,115 @@
+/* 共同寵物的樣子：一本觀察手冊。上面是水彩畫的牠，中間用尺量狀態，下面一塊木架放牠的東西。
+   木頭和紙是內容美術，兌一點底色進去，深色的色調裡也不刺眼；其他顏色走變數。 */
+.pet-home, .pet-growth, .pet-things, .pet-pick { --pet-card: var(--solid); --pet-rule: var(--line); }
+.pet-shot { display: inline-block; flex: none; } .pet-shot > canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .28s; } .pet-shot.on > canvas { opacity: 1; }
+
+/* ── 牠 ── */
+.pet-home > .so-body, .pet-pick > .so-body { padding-top: 0; }
+html.wos-wide :is(.pet-home, .pet-pick) > .so-body { padding-left: 0; padding-right: 0; }
+.pet-home > .so-body > .so-in, .pet-pick > .so-body > .so-in { position: relative; }
+.pet-scene { position: relative; height: 340px; }
+.pet-view { position: absolute; inset: 0; }
+.pet-view > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pet-body { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.pet-hand { position: absolute; left: 0; top: 0; margin: -44px 0 0 -14px; pointer-events: none; } .pet-hand > * { box-shadow: 0 0 0 2px var(--solid), var(--float); }
+.pet-flat { padding: 40px 32px 0; font-size: 14px; line-height: 1.7; text-align: center; color: var(--ink2); }
+
+/* 書邊的索引標籤 */
+.pet-tabs { position: absolute; right: 0; top: 10px; display: grid; }
+.pet-tabs > button { display: flex; justify-content: flex-end; width: 46px; min-height: 58px; padding: 2px 0; }
+.pet-tabs > button > span { display: grid; place-items: center; width: 30px; min-height: 54px; padding: 8px 8px 8px 9px; border-radius: 7px 0 0 7px; font: 500 13px/1.22 var(--serif); word-break: break-all; text-align: center; color: var(--ink2); background: var(--solid2); box-shadow: var(--edge); }
+.pet-tabs > .on > span { width: 38px; padding-right: 13px; font-weight: 700; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--float); }
+.pet-tabs > .add > span { min-height: 40px; color: var(--ink3); }
+
+/* 名字和標本牌 */
+.pet-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 14px; padding: 6px var(--pad) 0; }
+.pet-head > h2 { font: 700 30px/1.3 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; } .pet-head > h2.none { font-size: 22px; line-height: 1.75; }
+.pet-head > span { font: 500 15px/1.4 var(--serif); font-variant-numeric: tabular-nums; color: var(--ink2); }
+.pet-head > p { grid-column: 1 / -1; font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.pet-say { min-height: 28px; margin: 10px var(--pad) 0; font: 500 17px/1.65 var(--serif); }
+.pet-slips { margin-top: 12px; }
+.pet-slip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 var(--pad); padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.6; } .pet-slip:last-child { border-bottom: 1px solid var(--line); } .pet-slip.bare { margin-top: 12px; }
+.pet-slip > span { flex: 1 1 130px; } .pet-slip b { margin: 0 4px; font: 700 18px/1.4 var(--serif); }
+
+/* 四把尺：指針停在哪裡，牠就是什麼樣子 */
+.pet-scales { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; margin: 16px var(--pad) 0; }
+.pet-scale { display: flex; align-items: center; gap: 8px; height: 40px; }
+.pet-scale > span { flex: none; font-size: 13px; line-height: 1.3; color: var(--ink2); } .pet-scale > span:last-child { min-width: 26px; } .pet-scale > span:first-child { min-width: 13px; text-align: right; }
+.pet-scale > i { position: relative; flex: 1; height: 20px; background: linear-gradient(var(--ink3), var(--ink3)) 0 100% / 100% 1px no-repeat, linear-gradient(var(--ink3), var(--ink3)) 0 100% / 1px 10px no-repeat, linear-gradient(var(--ink3), var(--ink3)) 50% 100% / 1px 10px no-repeat, linear-gradient(var(--ink3), var(--ink3)) 100% 100% / 1px 10px no-repeat, repeating-linear-gradient(90deg, var(--ink3) 0 1px, transparent 1px 10%) 0 100% / 100% 5px no-repeat; }
+.pet-scale b { position: absolute; inset: 0; transition: transform .4s cubic-bezier(.3, .8, .3, 1); } .pet-scale b::before { content: ""; position: absolute; left: -1.5px; bottom: 0; width: 4px; height: 18px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--wk-bg0, var(--solid)); }
+.pet-scale.low > span:first-child { font-weight: 700; color: var(--sel); } .pet-scale.low b::before { background: var(--acc-fill); }
+
+/* 今天：一條二十四小時的線 */
+.pet-today { margin-top: 26px; } .pet-today > h3 { margin: 0 var(--pad); font: 700 17px/1.4 var(--serif); letter-spacing: .04em; }
+.pet-day { position: relative; margin: 6px calc(var(--pad) + 8px) 0 var(--pad); padding-left: 56px; }
+.pet-day > small { position: absolute; left: 0; width: 46px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; line-height: 22px; color: var(--ink2); } .pet-day > .me { top: 2px; } .pet-day > .you { top: 34px; }
+.pet-day > .line { position: relative; height: 58px; } .pet-day > .line::before { content: ""; position: absolute; left: 0; right: 0; top: 29px; height: 1px; background: var(--ink3); }
+.pet-day u { position: absolute; top: 25px; height: 9px; background: repeating-linear-gradient(115deg, var(--ink3) 0 1px, transparent 1px 4px); opacity: .55; }
+.pet-day em { position: absolute; top: 2px; bottom: 2px; width: 1.5px; margin-left: -.75px; background: var(--acc-fill); }
+.pet-day .line > i { position: absolute; width: 22px; height: 22px; margin-left: -11px; display: grid; place-items: center; border-radius: 50%; --i: 14px; box-shadow: 0 0 0 1.5px var(--wk-bg0, var(--solid)); } .pet-day .line > .me { top: 2px; color: var(--btn-ink); background: var(--btn); } .pet-day .line > .you { top: 34px; color: var(--ink); background: var(--solid2); }
+.pet-day > .hours { position: relative; height: 16px; } .pet-day > .hours > span { position: absolute; transform: translateX(-50%); font: 400 11px/16px var(--sans); font-variant-numeric: tabular-nums; color: var(--ink2); }
+/* 畫線的紙：字剛好坐在線上 */
+.pet-lines { margin: 8px var(--pad) 0; background: repeating-linear-gradient(transparent 0 31px, var(--line) 31px 32px); } .pet-lines > p { font: 400 15.5px/32px var(--serif); } .pet-lines > .none { color: var(--ink2); }
+
+/* 三張小卡 */
+.pet-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 26px var(--pad) 0; }
+.pet-cards > button { display: flex; flex-direction: column; gap: 7px; min-height: 104px; text-align: center; font-size: 14px; line-height: 1.4; }
+.pet-cards > button > span:first-child { position: relative; display: grid; place-items: center; height: 78px; border-radius: 5px; overflow: hidden; background: var(--pet-card); box-shadow: var(--edge), var(--float); }
+.pet-cards .leaf { align-content: start; padding: 10px 12px 0 26px; } .pet-cards .leaf::before { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 1px; background: #D98A84; opacity: .7; } /* lint-ok 內容美術 */
+.pet-cards .leaf > b { justify-self: start; font: 700 19px/1.2 var(--serif); font-variant-numeric: tabular-nums; } .pet-cards .leaf > i { width: 100%; height: 1px; margin-top: 10px; background: var(--line2); } .pet-cards .leaf > i:last-child { justify-self: start; width: 58%; }
+.pet-cards .graph { background: linear-gradient(var(--line) 1px, transparent 1px) 0 -1px / 100% 13px, linear-gradient(90deg, var(--line) 1px, transparent 1px) -1px 0 / 13px 100%, var(--pet-card); }
+
+/* ── 架子 ── */
+.pet-home > .so-foot, html.wos-wide .pet-home > .so-foot { padding: 0; } .pet-shelf { position: relative; }
+.pet-rack { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 4px 8px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+html.wos-wide .pet-rack { padding-left: max(8px, calc((100% - 520px) / 2)); padding-right: max(8px, calc((100% - 520px) / 2)); }
+.pet-rack::before { content: ""; position: absolute; left: 0; right: 0; top: 54px; bottom: 0; background: linear-gradient(rgba(255, 246, 226, .55) 0 1.5px, rgba(94, 62, 34, .1) 1.5px 9px, transparent 9px 10px, rgba(60, 38, 20, .16) 10px 11px, transparent 11px), repeating-linear-gradient(91deg, rgba(120, 78, 40, .07) 0 2px, transparent 2px 19px, rgba(120, 78, 40, .05) 19px 20px, transparent 20px 47px), color-mix(in srgb, #DDBF95 80%, var(--solid)); } /* lint-ok 內容美術 */
+.pet-rack > button { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 88px; }
+.pet-rack .pet-shot { position: relative; transition: transform .3s, opacity .24s; } .pet-rack .pet-shot::before { content: ""; position: absolute; left: 16%; right: 16%; bottom: 3px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(50, 30, 14, .42), transparent); } .pet-rack .pet-shot > canvas { position: relative; } /* lint-ok 內容美術 */
+.pet-rack > button > span:last-child { margin-top: 9px; font: 500 13px/1.5 var(--sans); color: color-mix(in srgb, #3A2614 88%, var(--ink)); } /* lint-ok 內容美術 */
+.pet-rack > .want .pet-shot { transform: translateY(-5px); } .pet-rack > .want > span:last-child { font-weight: 700; } .pet-rack > .want > span:last-child::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 4px 2px 0; border-radius: 50%; background: #B5472F; } /* lint-ok 內容美術 */
+.pet-rack > .out .pet-shot { transform: translateY(-16px); opacity: 0; }
+.pet-tray { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 2; display: flex; gap: 2px; padding: 10px 10px 8px; border-radius: 18px; transform: translateX(-50%); background: var(--solid); box-shadow: var(--edge), var(--float); }
+.pet-tray > button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 96px; min-height: 96px; font-size: 13px; line-height: 1.5; border-radius: 12px; }
+
+/* ── 圖鑑 ── */
+.pet-plate { padding: 6px var(--pad) 0; } .pet-plate > header { margin-bottom: 18px; } .pet-plate > header > h2 { font: 700 27px/1.35 var(--serif); letter-spacing: .04em; } .pet-plate > header > p { margin-top: 4px; font-size: 14.5px; line-height: 1.7; color: var(--ink2); }
+.pet-plate > .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; } html.wos-wide .pet-plate > .figs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 8px; }
+.pet-plate > .figs > button { display: flex; flex-direction: column; align-items: center; min-height: 170px; } .pet-plate .pet-shot { width: 100% !important; max-width: 158px; height: auto !important; aspect-ratio: 158 / 118; }
+.pet-plate b { margin-top: 2px; font: 700 18px/1.45 var(--serif); letter-spacing: .06em; } .pet-plate small { font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.pet-pick .pet-head { padding-top: 2px; }
+.pet-age { display: flex; align-items: center; gap: 14px; margin: 14px var(--pad) 0; } .pet-age > .so-seg { flex: 1; } .pet-age > .so-seg > button { min-height: 44px; font-weight: 400; color: var(--ink); } .pet-age > .so-seg > button[aria-selected="true"] { font-weight: 600; } .pet-age > span { flex: none; min-width: 92px; font-size: 13.5px; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink2); }
+.pet-coats { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px 4px; margin: 14px calc(var(--pad) - 6px) 0; }
+.pet-coats > button { display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 98px; padding: 4px 0 7px; border-radius: 12px; font-size: 13px; line-height: 1.5; color: var(--ink2); } .pet-coats > button[aria-checked="true"] { font-weight: 600; color: var(--ink); background: var(--acc-soft); }
+
+/* ── 日記：左邊日期，右邊畫線的紙 ── */
+.pet-pages { position: relative; padding: 4px var(--pad) 0; }
+.pet-pages > .month { display: flex; align-items: flex-end; gap: 6px; min-height: 84px; margin: 22px 0 14px; } .pet-pages > .month:first-child { margin-top: 0; } .pet-pages > .month > .pet-shot { margin-left: -14px; } .pet-pages > .month > h3 { font: 700 26px/1.3 var(--serif); letter-spacing: .04em; } .pet-pages > .month > small { margin-bottom: 5px; font: 500 14px/1.4 var(--serif); font-variant-numeric: tabular-nums; color: var(--ink2); }
+.pet-pages > article { display: grid; grid-template-columns: 62px minmax(0, 1fr); } .pet-pages > article + article { margin-top: 16px; }
+.pet-pages > article > header > b { display: block; font: 700 25px/32px var(--serif); font-variant-numeric: tabular-nums; } .pet-pages > article > header > small, .pet-pages > article > header > i { display: block; font: 400 12px/1.5 var(--sans); color: var(--ink2); }
+.pet-pages > article > .lines { padding-left: 14px; border-left: 1px solid color-mix(in srgb, #D98A84 70%, transparent); background: repeating-linear-gradient(transparent 0 31px, var(--line) 31px 32px) 0 0; } /* lint-ok 內容美術 */
+.pet-pages > article > .lines > p { font: 400 15.5px/32px var(--serif); } .pet-pages > article > .lines > .none { color: var(--ink2); }
+.pet-pages > .so-btn { margin-top: 26px; }
+
+/* ── 成長：方格紙上的一條線 ── */
+.pet-big { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; padding: 4px var(--pad) 0; } .pet-big > small { grid-column: 1 / -1; font-size: 13px; line-height: 1.5; color: var(--ink2); } .pet-big > b { font: 700 36px/1.3 var(--serif); font-variant-numeric: tabular-nums; } .pet-big > span { font-size: 14px; color: var(--ink2); }
+.pet-growth .chart { margin: 10px var(--pad) 0; border-radius: 6px; background: var(--pet-card); box-shadow: var(--edge); touch-action: pan-y; cursor: crosshair; } .pet-growth .chart > svg { display: block; width: 100%; height: auto; }
+.pet-growth .chart text { font: 400 11.5px var(--sans); font-variant-numeric: tabular-nums; fill: var(--ink2); }
+.pet-growth .grid { fill: none; stroke: var(--line); stroke-width: 1; } .pet-growth .base { fill: none; stroke: var(--line2); stroke-width: 1; } .pet-growth .band { fill: var(--ink); opacity: .07; } .pet-growth .cross { fill: none; stroke: var(--ink3); stroke-width: 1; }
+.pet-growth .line { fill: none; stroke: var(--acc); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; } .pet-growth .dot { fill: var(--acc); stroke: var(--pet-card); stroke-width: 2.5; }
+.pet-key { display: flex; align-items: center; gap: 8px; margin: 10px var(--pad) 0; font-size: 12.5px; line-height: 1.5; color: var(--ink2); } .pet-key > i { flex: none; width: 18px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.pet-facts { margin: 0 var(--pad); } .pet-facts > div { display: flex; align-items: baseline; gap: 10px; min-height: 38px; font-size: 15px; line-height: 38px; } .pet-facts > div::before { content: ""; order: 1; flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--line2) 0 3px, transparent 3px 7px); } .pet-facts dt { color: var(--ink2); } .pet-facts dd { order: 2; margin: 0; font-variant-numeric: tabular-nums; }
+.pet-habits { margin: 0 var(--pad); } .pet-habits > li { padding: 11px 0; } .pet-habits > li + li { border-top: 1px solid var(--line); } .pet-habits p { font: 500 16px/1.6 var(--serif); } .pet-habits small { font-size: 12.5px; color: var(--ink2); }
+.pet-none { margin: 0 var(--pad); font-size: 14px; line-height: 1.7; color: var(--ink2); } .pet-things .pet-none { margin-top: 26px; text-align: center; }
+
+/* ── 佈置 ── */
+.pet-goods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin: 0 var(--pad); } .pet-goods.room { grid-template-columns: repeat(2, minmax(0, 1fr)); } html.wos-wide .pet-goods { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pet-goods > button { display: grid; grid-template-columns: 1fr auto 1fr; justify-items: center; align-content: end; min-height: 124px; padding: 10px 6px 9px; border-radius: 10px; background: var(--pet-card); box-shadow: var(--edge); } .pet-goods > button > .pet-shot { grid-column: 1 / -1; max-width: 100%; }
+.pet-goods > button > span:nth-child(2) { grid-column: 1 / -1; margin-top: 5px; font-size: 14px; line-height: 1.5; } .pet-goods > button > small { grid-column: 1 / -1; min-height: 18px; font-size: 12px; line-height: 18px; color: var(--ink2); }
+.pet-goods > button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--acc); } .pet-goods > button[aria-checked="true"] > small { font-weight: 600; color: var(--sel); }
+.pet-goods > button:disabled { opacity: 1; background: transparent; } .pet-goods > button:disabled > .pet-shot { filter: grayscale(1); opacity: .34; } .pet-goods > button:disabled > span:nth-child(2) { color: var(--ink2); }
+.pet-lead { flex: none; width: 52px; height: 42px; display: grid; place-items: center; }
+.farm-when { display: grid; gap: 16px; margin-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) { .pet-shot > canvas, .pet-scale b, .pet-rack .pet-shot { transition: none; } }
+html.wk-lite :is(.pet-shot > canvas, .pet-scale b, .pet-rack .pet-shot) { transition: none; }

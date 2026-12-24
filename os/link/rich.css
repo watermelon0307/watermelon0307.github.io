@@ -1,0 +1,257 @@
+/* 聊天排版（os/link/rich.mjs 與 os/link/rich/）。類別都以 ri- 開頭。
+   氣泡裡的東西一律用 currentColor 調濃淡：自己、對方、角色的氣泡，自訂氣泡色，六種色調，同一份樣式都看得清楚。 */
+.ri {
+  --ri-line: color-mix(in srgb, currentColor 15%, transparent); --ri-well: color-mix(in srgb, currentColor 6.5%, transparent); --ri-dim: color-mix(in srgb, currentColor 84%, transparent);
+  --ri-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "JetBrains Mono", Consolas, monospace; --ri-x: 14px; --ri-y: 9px;
+  display: block; min-width: 0; white-space: normal;
+}
+.ri :is(p, ul, ol, li, blockquote, figure, figcaption, pre, table, tbody, thead, tr, th, td, hr) { margin: 0; padding: 0; border: 0; font: inherit; color: inherit; text-align: inherit; }
+.ri :is(ul, ol) { list-style: none; }
+.ri p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ri :is(strong, th p) { font-weight: 650; }
+.ri em { font-style: italic; font-synthesis: style; }
+.ri del { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }
+.ri > * + :nth-child(n) { margin-top: 8px; }
+.ri > p + :is(ul, ol):nth-child(n) { margin-top: 5px; }
+.ri > :nth-child(n) + :is(.ri-pre, .ri-tb), .ri > :is(.ri-pre, .ri-tb) + :nth-child(n) { margin-top: 11px; }
+
+/* ── 標題、引用、分隔線 ── */
+.ri .ri-h { font-family: var(--wk-serif, "Songti TC", "Noto Serif TC", Georgia, serif); font-weight: 700; letter-spacing: .02em; text-wrap: balance; }
+.ri .ri-h.h1 { font-size: 1.27em; line-height: 1.42; }
+.ri .ri-h.h2 { font-size: 1.14em; line-height: 1.45; }
+.ri .ri-h.h3 { font-size: 1.03em; line-height: 1.5; }
+.ri > * + .ri-h { margin-top: 15px; }
+.ri > .ri-h + * { margin-top: 4px; }
+.ri .ri-q { padding-inline-start: 11px; border-inline-start: 2.5px solid color-mix(in srgb, currentColor 34%, transparent); color: var(--ri-dim); }
+.ri .ri-q > * + :nth-child(n) { margin-top: 6px; }
+.ri .ri-hr { height: 1px; margin: 12px 0; background: var(--ri-line); }
+
+/* ── 清單 ── */
+.ri .ri-l > li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+.ri .ri-l > li + li { margin-top: 3px; }
+.ri .ri-l .ri-l { margin-top: 3px; }
+.ri .mk { min-width: 11px; font-variant-numeric: tabular-nums; }
+.ri ul > li:not(.ck) > .mk { position: relative; font-size: 0; }
+.ri ul > li:not(.ck) > .mk::before { content: ""; position: absolute; left: 3px; top: 9.5px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .62; }
+.ri ul ul > li:not(.ck) > .mk::before { background: none; box-shadow: inset 0 0 0 1.2px currentColor; }
+.ri ol > li > .mk { min-width: calc(var(--n, 2) * .56em); color: var(--ri-dim); }
+.ri ol.ri-l > li { column-gap: 6px; }
+.ri li.ck > .mk { position: relative; width: 17px; height: 17px; margin-top: .2em; border-radius: 5px; display: grid; place-items: center; box-shadow: inset 0 0 0 1.4px color-mix(in srgb, currentColor 48%, transparent); }
+#lkroot .ri li.ck > .mk > svg, .ri li.ck > .mk > svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.ri li.done > div > p { color: var(--ri-dim); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 46%, transparent); }
+
+/* ── 行內：程式碼、連結、提到、隱藏的字 ── */
+.ri .ri-c { padding: .1em .34em; border-radius: .34em; font: .88em/1.4 var(--ri-mono); background: color-mix(in srgb, currentColor 9%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; overflow-wrap: anywhere; }
+.ri .ri-a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 48%, transparent); overflow-wrap: anywhere; }
+.ri .ri-u { color: color-mix(in srgb, currentColor 84%, transparent); }
+.ri .ri-host { display: inline-block; margin-inline-start: 5px; font: 400 11.5px/1.3 var(--ri-mono); letter-spacing: -.01em; color: var(--ri-dim); text-decoration: none; }
+.ri .ri-at { font-weight: 650; }
+.ri .ri-at.me { padding: 0 .22em; margin: 0 -.06em; border-radius: .34em; background: color-mix(in srgb, currentColor 11%, transparent); }
+/* 隱藏的字：像簽字筆塗掉的一段。塗的時候兩頭會毛，所以圓角不一樣大 */
+.ri .ri-sp { position: relative; padding: .06em .1em; border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px; background: color-mix(in srgb, currentColor 88%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color .22s; }
+.ri .ri-sp::after { content: ""; position: absolute; inset: -11px -6px; }
+.ri .ri-sp.on::after { content: none; }
+.ri .ri-sp > span { opacity: 0; transition: opacity .22s; }
+.ri .ri-sp:not(.on) { cursor: pointer; -webkit-user-select: none; user-select: none; }
+.ri .ri-sp:not(.on) > span { pointer-events: none; }
+.ri .ri-sp.on { background: color-mix(in srgb, currentColor 9%, transparent); }
+.ri .ri-sp.on > span { opacity: 1; }
+.ri.still .ri-sp { display: inline; }
+
+/* ── 程式碼：一路到氣泡的邊 ── */
+.ri .ri-pre { position: relative; margin-inline: calc(var(--ri-x) * -1); background: var(--ri-well); }
+.ri .ri-pre figcaption { min-height: 40px; padding: 0 52px 0 var(--ri-x); display: flex; align-items: center; font: 600 12px/1.4 var(--ri-mono); color: var(--ri-dim); }
+.ri .ri-pre pre { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 0 var(--ri-x) 13px; font: 13px/1.62 var(--ri-mono); tab-size: 2; white-space: pre; -webkit-overflow-scrolling: touch; }
+.ri .ri-pre pre::-webkit-scrollbar { display: none; }
+.ri .ri-pre pre > code { display: block; width: max-content; min-width: 100%; padding: 0; border-radius: 0; font: inherit; background: none; white-space: inherit; }
+.ri .ri-pre.bare pre { padding-top: 12px; padding-inline-end: 48px; }
+.ri .ri-cp { position: absolute; z-index: 1; right: 0; top: -2px; width: 46px; height: 44px; display: grid; place-items: center; color: var(--ri-dim); --i: 16px; }
+.ri .ri-tk { font-weight: 700; } .ri .ri-tf { font-weight: 550; } .ri :is(.ri-tc, .ri-ts, .ri-tn) { color: color-mix(in srgb, currentColor 80%, transparent); } .ri .ri-tc { font-style: italic; }
+
+/* ── 表格：氣泡就是它的框，所以貼著邊 ── */
+.ri .ri-tb { margin-inline: calc(var(--ri-x) * -1); }
+.ri .ri-tb > .x { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ri .ri-tb > .x::-webkit-scrollbar { display: none; }
+.ri .ri-tb table { min-width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.ri .ri-tb :is(th, td) { padding: 7px 10px; vertical-align: top; text-align: start; border-top: 1px solid var(--ri-line); }
+.ri .ri-tb thead th { border-top: 0; padding-block: 9px 8px; font-size: 13px; vertical-align: bottom; background: var(--ri-well); }
+.ri .ri-tb thead + tbody > tr:first-child > td { border-top-color: color-mix(in srgb, currentColor 34%, transparent); }
+.ri .ri-tb :is(th, td):first-child { padding-inline-start: var(--ri-x); } .ri .ri-tb :is(th, td):last-child { padding-inline-end: var(--ri-x); }
+.ri .ri-tb :is(th, td).r { text-align: end; } .ri .ri-tb :is(th, td).c { text-align: center; }
+.ri .ri-tb p { width: max-content; min-width: 1.5em; max-width: 184px; } .ri .ri-tb :is(.r, .c) > p { margin-inline-start: auto; } .ri .ri-tb .c > p { margin-inline-end: auto; }
+.ri .ri-tb > .go { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 12px 0 var(--ri-x); font-size: 12.5px; color: var(--ri-dim); border-top: 1px solid var(--ri-line); --i: 16px; font-variant-numeric: tabular-nums; }
+.ri > :is(.ri-tb, .ri-pre):first-child { margin-top: calc(var(--ri-y) * -1); } .ri > :is(.ri-tb, .ri-pre):last-child { margin-bottom: calc(var(--ri-y) * -1); }
+.lk-bub:has(> .ri > :is(.ri-tb, .ri-pre)), .lk-bub:has(> .ri-fold) { overflow: hidden; }
+/* 右邊還有：邊上淡出去（只是遮罩，黑色是「看得到」的意思） */
+.ri .ri-e.on { --m: linear-gradient(to left, transparent var(--from, 0px), #000 calc(var(--from, 0px) + 30px)); -webkit-mask-image: var(--m); mask-image: var(--m); } .ri .ri-pre.bare .ri-e { --from: 40px; }
+
+/* ── 公式 ── */
+.ri math, .ri-form math, .ri-key math { font-family: "STIX Two Math", "Latin Modern Math", "XITS Math", "Cambria Math", STIXGeneral, FreeSerif, math, serif; font-size: 1.12em; font-style: normal; line-height: 1.2; }
+.ri .ri-mi1 { white-space: nowrap; }
+.ri :is(.ri-math, .ri-mi1.d) { display: block; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: calc(var(--ri-x) * -1); padding: 5px var(--ri-x) 6px; text-align: center; }
+.ri :is(.ri-math, .ri-mi1.d)::-webkit-scrollbar { display: none; }
+.ri :is(.ri-math, .ri-mi1.d) > math { font-size: 1.24em; display: block math; width: max-content; min-width: 100%; }
+.ri :is(.ri-pre pre, .ri-math):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+math .ri-mb { font-weight: 700; } math .ri-mi { font-style: italic; } math .ri-ms { font-family: var(--wk-sans, sans-serif); } math .ri-mt { font-family: ui-monospace, Menlo, monospace; }
+math mtd { padding: .28em .42em; text-align: center; } math mtd.ri-ml { text-align: left; } math mtd.ri-mr { text-align: right; } math mtd.ri-mr + mtd.ri-ml { padding-inline-start: 0; } math mtd.ri-mr { padding-inline-end: 0; } math mtr > mtd.ri-ml + mtd.ri-mr { padding-inline-start: 1.6em; }
+math mtable.ri-mx { font-size: .74em; } math mtable.ri-mx mtd { padding: .1em .3em; } math .ri-mbx { padding: .3em .5em; border: 1px solid currentColor; }
+
+/* ── 太長的訊息先收起來 ── */
+.ri-fold:not(.open) > .ri { max-height: var(--ri-max, 396px); overflow: hidden; -webkit-mask-image: linear-gradient(#000 calc(100% - 64px), transparent); mask-image: linear-gradient(#000 calc(100% - 64px), transparent); }
+.ri-more { display: flex; margin: 4px -14px -9px; }
+.ri-more > button { flex: 1; min-height: 46px; font: 600 13.5px/1.2 var(--wk-sans, sans-serif); text-align: center; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.ri-more > button + button { border-inline-start: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+/* 表格、程式碼、大公式、收起來的長文：讓氣泡用滿整列，少捲一點 */
+#lkroot .lk-msg.ri-wide > .lk-col { max-width: calc(100% - 44px); }
+@media (prefers-reduced-motion: reduce) { .ri .ri-sp, .ri .ri-sp > span { transition: none; } }
+
+/* ── 全文：一張白紙，色調的花紋不跟字擠在一起 ── */
+.ri-readv > .so-body { background: var(--solid); box-shadow: inset 0 1px var(--line); }
+.ri-read { padding: 20px 24px 40px; font-size: var(--ri-size, 17px); line-height: 1.8; }
+.ri-read > header { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.ri-read > header b { display: block; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.ri-read .ri { --ri-x: 24px; --ri-y: 0px; }
+.ri-read .ri > * + * { margin-top: 1.05em; } .ri-read .ri-lines > p + p { margin-top: .36em; } .ri-read .ri > * + .ri-h { margin-top: 1.5em; } .ri-read .ri > .ri-h + * { margin-top: .4em; }
+.ri-read .ri .ri-h.h1 { font-size: 1.42em; } .ri-read .ri .ri-h.h2 { font-size: 1.22em; } .ri-read .ri .ri-h.h3 { font-size: 1.06em; }
+.ri-read .ri .ri-l > li + li { margin-top: .3em; } .ri-read .ri ul > li:not(.ck) > .mk::before { top: .8em; }
+.ri-read .ri .ri-pre pre { font-size: .82em; } .ri-read .ri .ri-tb table { font-size: .88em; } .ri-read .ri .ri-tb p { max-width: 230px; }
+.ri-read > .ri > :is(.ri-tb, .ri-pre):first-child { margin-top: 0; }
+html.wos-wide .ri-read { padding-inline: 28px; }
+
+/* ── 整張表格：標題列黏上面、第一欄黏左邊 ── */
+.ri-full > .so-body { padding-bottom: 0; overflow: hidden; display: flex; flex-direction: column; } .ri-full > .so-body > .so-in { flex: 1; min-height: 0; } html.wos-wide .so-view.ri-full > .so-body { padding-inline: 0; }
+.ri-sheet { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--solid); box-shadow: inset 0 1px var(--line); } .ri-sheet::-webkit-scrollbar { display: none; }
+.ri-sheet table { min-width: min(100%, 880px); border-collapse: separate; border-spacing: 0; font-size: 15px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.ri-sheet.ri :is(th, td) { padding: 11px 14px; vertical-align: top; border-bottom: 1px solid var(--line); background: var(--solid); } .ri-sheet.ri :is(th, td):not(.r, .c) { text-align: start; } .ri-sheet.ri .r { text-align: end; } .ri-sheet.ri .c { text-align: center; }
+.ri-sheet.ri p { width: max-content; min-width: 1.5em; max-width: 260px; } .ri-sheet :is(.r, .c) > p { margin-inline-start: auto; } .ri-sheet .c > p { margin-inline-end: auto; }
+.ri-sheet.ri tbody th { position: sticky; left: 0; z-index: 1; font-weight: 600; } .ri-sheet.ri tbody th > p { font-weight: inherit; max-width: 148px; }
+.ri-sheet.ri tbody th::after, .ri-sheet.ri thead th:first-child::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.ri-sheet.ri thead th { position: sticky; top: 0; z-index: 2; padding: 0; background: var(--solid2); border-bottom-color: var(--line2); } .ri-sheet.ri thead th:first-child { left: 0; z-index: 3; }
+.ri-sheet thead button { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 46px; padding: 0 14px; font: 600 13.5px/1.4 var(--sans); --i: 14px; } .ri-sheet thead .r > button { justify-content: flex-end; } .ri-sheet thead .c > button { justify-content: center; } .ri-sheet thead button > span { max-width: 200px; } .ri-sheet thead [aria-sort] > button { color: var(--sel); }
+.ri-sheet.ri :is(td, th):last-child { padding-inline-end: 20px; } .ri-sheet.ri tr > :first-child { padding-inline-start: 20px; } .ri-sheet.ri thead tr > :is(:first-child, :last-child) { padding: 0; } .ri-sheet thead th:first-child > button { padding-inline-start: 20px; } .ri-sheet thead th:last-child > button { padding-inline-end: 20px; }
+
+/* ── 做表格：一張攤開的試算表 ── */
+.ri-grid { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--solid); box-shadow: inset 0 1px var(--line2), inset 0 -1px var(--line2); } .ri-grid::-webkit-scrollbar { display: none; }
+.ri-grid table { min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 16px; line-height: 1.45; }
+.ri-grid td { height: 1px; padding: 0; vertical-align: top; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ri-grid .ce { position: relative; height: 100%; min-height: 45px; padding: 11px 12px; }
+.ri-grid .ce::before { content: attr(data-v) "\200b"; display: block; visibility: hidden; width: max-content; min-width: 58px; max-width: 208px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ri-grid textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: 11px 12px; border: 0; border-radius: 0; outline: none !important; background: none; resize: none; overflow: hidden; font: inherit; overflow-wrap: anywhere; } .ri-grid textarea::placeholder { color: var(--ink3); font-weight: 400; }
+.ri-grid .ce:focus-within { box-shadow: inset 0 0 0 2px var(--acc); }
+.ri-grid .r textarea { text-align: right; } .ri-grid td.c textarea { text-align: center; }
+.ri-grid .top > td { background: var(--acc-soft); font-weight: 600; } .ri-grid .top > td.hr { background: var(--solid2); }
+.ri-grid .hc, .ri-grid .hr { background: var(--solid2); } .ri-grid .hr { position: sticky; left: 0; z-index: 2; width: 40px; min-width: 40px; }
+.ri-grid :is(.hc, .hr) > button { position: relative; display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 100%; min-height: 30px; font: 500 12.5px/1 var(--sans); color: var(--ink2); font-variant-numeric: tabular-nums; --i: 13px; }
+.ri-grid .hr > button { min-height: 45px; } .ri-grid .hc > button::after { content: ""; position: absolute; inset: -14px 0 0; } .ri-grid .hr > button::after { content: ""; position: absolute; inset: 0 -5px 0 0; }
+.ri-grid .hc > button > .so-i { opacity: .55; } .ri-grid :is(.hc, .hr).on > button { color: var(--ink); font-weight: 700; } .ri-grid :is(.hc, .hr).on { background: color-mix(in srgb, var(--acc) 20%, var(--solid2)); }
+.ri-grid .plus { min-width: 52px; border-right: 0; background: var(--solid2); } .ri-grid .plus > button { display: grid; place-items: center; width: 100%; height: 100%; min-height: 44px; color: var(--ink2); --i: 18px; }
+.ri-grid .more > td { border: 0; background: var(--solid2); } .ri-grid .more button { position: sticky; left: 40px; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 14px 0 12px; font: 500 14px/1 var(--sans); color: var(--ink2); --i: 16px; }
+.ri-gnote { margin: 0 24px; font-size: 12.5px; line-height: 1.6; color: var(--ink2); } .ri-gnote:not(:empty) { padding-top: 12px; } .so-in > .ri-gnote + .so-list { margin-top: 20px; }
+
+/* ── 打公式：方格紙、原始碼、符號鍵盤 ── */
+.ri-fx > .so-body { padding: 0; display: flex; flex-direction: column; } .ri-fx > .so-body > .so-in { flex: 1 0 auto; min-height: min(560px, 100%); display: flex; flex-direction: column; }
+.ri-paper { flex: 1 1 150px; min-height: 132px; display: grid; background-color: var(--solid); background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 22px 22px; background-position: 50% -1px; box-shadow: inset 0 1px var(--line2), inset 0 -1px var(--line2); overflow: hidden; }
+.ri-form { display: flex; align-items: center; overflow: auto; padding: 20px 24px; scrollbar-width: none; font-size: 27px; } .ri-form > * { margin: auto; flex: none; } .ri-form.stale > math { opacity: .35; } .ri-form > p { flex: 0 1 auto; padding: 4px 10px; font: 400 14px/1.6 var(--sans); color: var(--ink2); background: var(--solid); }
+.ri-form .ri-hole, .ri-key .ri-hole { opacity: .42; }
+.ri-why { min-height: 26px; padding: 5px 24px 0; font-size: 12.5px; line-height: 1.6; color: var(--bad); }
+textarea.ri-src { display: block; width: auto; margin: 0 20px; min-height: 66px; padding: 10px 14px; border: 0; border-radius: 14px; outline: none; resize: none; background: var(--well); box-shadow: var(--inset); font: 400 16px/1.45 ui-monospace, "SF Mono", SFMono-Regular, Menlo, "JetBrains Mono", Consolas, monospace; } .ri-src::placeholder { color: var(--ink3); }
+.ri-tabs { display: flex; margin-top: 10px; padding: 0 12px; } .ri-tabs > button { position: relative; flex: 1; height: 46px; font: 500 14.5px/1 var(--sans); text-align: center; color: var(--ink2); } .ri-tabs > [aria-selected="true"] { font-weight: 700; color: var(--ink); } .ri-tabs > [aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 18px; height: 2.5px; margin-left: -9px; border-radius: 2px; background: var(--acc-fill); }
+.ri-keys { flex: none; height: 246px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(54px, auto); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--solid); box-shadow: inset 0 1px var(--line2); } .ri-keys::-webkit-scrollbar { display: none; }
+.ri-key { display: grid; place-items: center; min-width: 0; overflow: hidden; box-shadow: inset -1px -1px var(--line); font-size: 18px; } .ri-key mtd { padding: .2ex .22em; }
+.ri-keys:is(.pad, .flat) > .ri-key > span { line-height: 38px; white-space: nowrap; }   /* 同一排的字站在同一條線上：小數點才會在下面 */
+.ri-keys.full { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 92px; } .ri-keys.full > .ri-key { align-content: center; gap: 7px; padding: 0 6px; font-size: 14.5px; } .ri-key:has(mtable) { font-size: 13px; } .ri-keys.full > .ri-key:has(mtable) { font-size: 13px; gap: 4px; } .ri-keys.full small { font-size: 11.5px; line-height: 1.3; color: var(--ink2); }
+.ri-move { flex: none; display: flex; border-top: 1px solid var(--line2); background: var(--solid2); } .ri-move > button { flex: 1; height: 46px; display: grid; place-items: center; font: 500 13.5px/1 var(--sans); color: var(--ink); --i: 19px; } .ri-move > button + button { border-left: 1px solid var(--line); }
+html.wos-wide .ri-keys:not(.full, .pad) { grid-template-columns: repeat(9, minmax(0, 1fr)); } html.wos-wide .ri-keys.full { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.wos-wide .so-view.ri-fx > .so-body, html.wos-wide .so-view.ri-gridv > .so-body { padding-inline: 0; } html.wos-wide .so-view:is(.ri-fx, .ri-gridv) { --side: max(28px, calc((100% - 664px) / 2)); } html.wos-wide .ri-fx textarea.ri-src, html.wos-wide .ri-gridv :is(.so-list, .ri-gnote) { margin-inline: var(--side); } html.wos-wide .ri-fx .ri-why { padding-inline: var(--side); }
+
+/* 我的面板：打字打到一半打開的時候，標題會被瀏覽器畫一個框（它只是讓讀屏知道換地方了，不能按） */
+.lk-sheet.ri-sh h2:focus-visible { outline: none; }
+
+/* ── 格式列 ── */
+.ri-strip { flex: none; display: flex; align-items: center; height: 44px; padding: 0 6px; background: var(--solid); box-shadow: inset 0 1px 0 var(--line); animation: ri-rise .2s var(--ease, ease) both; }
+.ri-strip > button { position: relative; flex: 1 1 0; min-width: 0; height: 44px; display: grid; place-items: center; color: var(--ink2); --i: 19px; border-radius: 12px; } .ri-strip > button::after { content: ""; position: absolute; inset: 0 -3px; }
+.ri-strip > button[aria-pressed="true"] { color: var(--ink); background: var(--acc-soft); } .ri-strip > .see { flex: 1.5 1 0; font: 600 13.5px/1 var(--sans, sans-serif); color: var(--sel, var(--ink)); }
+@keyframes ri-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+.ri-strip + .lk-comp { box-shadow: none; }
+.ri-see > .lk-msg { margin: 2px 0 0; }
+@media (prefers-reduced-motion: reduce) { .ri-strip { animation: none; } }
+
+/* ── 語音訊息：播放鈕、波形、長度 ── */
+.lk-bub.ri-vo { position: relative; width: var(--w, 200px); max-width: 100%; padding: 4px 13px 4px 5px; white-space: normal; } .lk-bub.ri-vo.cap { width: max-content; min-width: min(var(--w, 200px), 100%); } .lk-bub.ri-vo.file { width: 246px; }
+.ri-v { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ri-vb { position: relative; flex: none; width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 11%, transparent); --i: 17px; } .ri-vb::before { content: ""; position: absolute; inset: -4px; } .ri-vb > .so-i { fill: currentColor; } .ri-v.load .ri-vb > .so-i { opacity: .4; }
+.ri-vw { position: relative; flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; } button.ri-vw::before { content: ""; position: absolute; inset: -4px -46px -4px -4px; }
+.ri-wv { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 1.5px; height: 26px; }
+.ri-wv > i { flex: 0 1 3px; min-width: 1px; height: calc(3px + var(--v, 0) * 23px); border-radius: 2px; background: currentColor; opacity: calc(.4 + .6 * clamp(0, var(--p, 0) * var(--n) - var(--k), 1)); }
+.ri-vt { flex: none; min-width: 29px; font: 500 13px/1 var(--wk-sans, sans-serif); font-variant-numeric: tabular-nums; text-align: end; }
+.ri-vn { flex: 1; min-width: 0; padding-top: 1px; } .ri-vn > b { display: block; font-size: 14.5px; line-height: 1.4; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ri-vn > i { display: block; height: 2px; margin-top: 6px; border-radius: 1px; background: linear-gradient(currentColor, currentColor) 0 / calc(var(--p, 0) * 100%) 100% no-repeat color-mix(in srgb, currentColor 22%, transparent); }
+.ri-vc { padding: 3px 0 6px 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ri-new { position: absolute; top: 50%; right: -16px; width: 8px; height: 8px; margin-top: -4px; border-radius: 4px; background: var(--bad); } .lk-msg.me .ri-new { display: none; }
+.lk-vtext.ri-busy { color: var(--ink3); }
+/* 播放器 */
+.ri-p { display: flex; flex-direction: column; }
+.ri-pw { position: relative; height: 104px; display: flex; align-items: center; } .ri-pw .ri-wv { gap: 2px; height: 88px; } .ri-pw .ri-wv > i { flex-basis: 4px; height: calc(4px + var(--v, 0) * 84px); }
+.ri-pw > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .ri-pw:has(> input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 4px; border-radius: 12px; }
+.ri-pt { display: flex; justify-content: space-between; font: 500 13px/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink2); }
+.ri-pc { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; margin: 14px 0 6px; } .ri-pb { width: 68px; height: 68px; border-radius: 34px; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none); --i: 28px; } .ri-pb > .so-i { fill: currentColor; } .ri-ps { width: 60px; height: 48px; border-radius: 24px; display: grid; place-items: center; font: 600 16px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); --i: 21px; }
+.ri-px:not(:empty) { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .ri-px > p { font-size: 16px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.ri-pk { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; margin-inline-start: -12px; font: 500 14px/1 var(--sans); color: var(--sel, var(--ink2)); --i: 17px; } .ri-pk:disabled { color: var(--ink2); }
+
+/* ── 錄音 ── */
+.ri-mic { display: flex; flex-direction: column; align-items: center; text-align: center; min-height: 338px; }
+#lkroot .ri-rec-t { font: 500 48px/1.1 var(--latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .01em; } #lkroot .ri-rec-s { margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.ri-rec-w { width: 100%; height: 96px; margin-top: 6px; display: flex; align-items: center; color: var(--ink); } .ri-rec-w .ri-wv { height: 84px; gap: 2px; } .ri-rec-w .ri-wv > i { flex-basis: 4px; height: calc(3px + var(--v, 0) * 80px); opacity: calc(.24 + .76 * (var(--k) + 1) / var(--n)); }
+#lkroot .ri-rec-l { width: 100%; min-height: 82px; max-height: 82px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; font-size: 17px; line-height: 27px; text-align: start; } .ri-rec-l > i { font-style: normal; color: var(--ink2); }
+.ri-stop { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 14px 0 6px; font: 500 14px/1.4 var(--sans); } .ri-stop > i { width: 72px; height: 72px; border-radius: 36px; display: grid; place-items: center; background: var(--btn); box-shadow: var(--wk-btn-shadow, none); } .ri-stop > i::after { content: ""; width: 23px; height: 23px; border-radius: 6px; background: var(--btn-ink); } .ri-stop:disabled { opacity: .45; }
+.ri-rec-o { width: 100%; display: flex; align-items: center; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); text-align: start; } .ri-rec-o > div { flex: 1; min-width: 0; } .ri-rec-o b { display: block; font-size: 15px; font-weight: 500; line-height: 1.5; } .ri-rec-o small { display: block; font-size: 12.5px; line-height: 1.55; color: var(--ink2); }
+.ri-rec-p { width: 100%; padding: 8px 18px 8px 9px; border-radius: 26px; background: var(--surface2); } .ri-rec-p .ri-vb { width: 44px; height: 44px; border-radius: 22px; color: var(--btn-ink); background: var(--btn); } .ri-rec-p .ri-v { gap: 14px; } .ri-rec-p .ri-vw { height: 48px; } .ri-rec-p .ri-wv { height: 40px; } .ri-rec-p .ri-wv > i { height: calc(3px + var(--v, 0) * 36px); }
+.ri-rec-c { width: 100%; margin-top: 20px; text-align: start; } .ri-rec-c > label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; font: 600 14px/1.5 var(--sans); } .ri-rec-c small { font-weight: 400; font-size: 12.5px; color: var(--ink2); }
+.ri-rec-c > textarea { display: block; width: 100%; min-height: 88px; padding: 11px 14px; border: 0; border-radius: 16px; outline-offset: 0; resize: none; background: var(--well); box-shadow: var(--inset); font: 400 16px/1.6 var(--sans); } .ri-rec-c > textarea::placeholder { color: var(--ink3); }
+.ri-mic > .lk-acts { width: 100%; margin-top: auto; padding-top: 20px; } .ri-mic > .ri-pk { margin: 14px 0 0; }
+.ri-rec-x { margin: auto; max-width: 300px; } .ri-rec-x b { font: 700 19px/1.5 var(--serif); } .ri-rec-x p { margin: 8px 0 22px; font-size: 14px; line-height: 1.75; color: var(--ink2); } .ri-rec-x > .wk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; --i: 18px; }
+
+/* ── 長截圖：一張 360 寬的紙。訊息的樣子沿用聊天室的，不能捲的東西整個攤開 ── */
+.ri-shot { position: relative; width: 360px; padding: 28px 15px 0; font: 400 15px/1.6 var(--sans); color: var(--ink); background: var(--wk-bg0, var(--solid2)); }
+.ri-shot.on { padding-top: 20px; }
+.ri-shot > header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin: 0 3px 4px; padding-bottom: 17px; border-bottom: 1px solid var(--line2); }
+.ri-shot > header > div { flex: 1; min-width: 0; } .ri-shot > header h2 { font: 700 22px/1.4 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; } .ri-shot > header p { display: flex; flex-wrap: wrap; column-gap: 12px; margin-top: 3px; font-size: 13px; line-height: 1.55; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.ri-shot > header > b { flex: none; font: 500 40px/1 var(--latin); letter-spacing: -.01em; white-space: nowrap; } .ri-shot > header > b.two { font-size: 29px; line-height: 1.2; }
+.ri-shot > footer { display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 3px 4px; } .ri-shot > footer:has(> span) { justify-content: space-between; min-height: 64px; padding: 18px 3px 20px; font-size: 12px; line-height: 1; color: var(--ink2); } .ri-shot > footer > .n:only-child { margin: 0 auto; }
+.ri-shot > footer > .w { font: 600 13px/1 var(--latin); letter-spacing: .36em; }
+:is(.ri-shot, .ri-pick) .lk-msg { margin-top: 14px; border-radius: 0; } :is(.ri-shot, .ri-pick) .lk-msg.on { margin-top: 4px; } :is(.ri-shot, .ri-pick) .lk-col { max-width: 268px; } :is(.ri-shot, .ri-pick) .lk-msg.me > .lk-col { max-width: 286px; } #lkroot :is(.ri-shot, .ri-pick) .lk-msg.ri-wide > .lk-col { max-width: 286px; } #lkroot :is(.ri-shot, .ri-pick) .lk-msg.me.ri-wide > .lk-col { max-width: 306px; }
+:is(.ri-shot, .ri-pick) .lk-msg.on:not(.me) .lk-bub { border-top-left-radius: 18px; } :is(.ri-shot, .ri-pick) .lk-msg.me.on .lk-bub { border-top-right-radius: 18px; }
+:is(.ri-shot, .ri-pick) .lk-sys { margin: 14px 28px 0; color: var(--ink2); }
+.ri-gapt { padding: 20px 0 2px; font-size: 12px; line-height: 1.5; text-align: center; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.ri-gap { flex: none; width: 36px; } .ri-mask { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; font: 600 17px/1 var(--latin); color: color-mix(in srgb, var(--tone) 62%, var(--ink)); background: color-mix(in srgb, var(--tone) 26%, var(--solid)); }
+.ri-sq { max-width: 100%; margin: 1px 0 2px; padding-inline-start: 9px; border-inline-start: 2.5px solid color-mix(in srgb, var(--ink) 26%, transparent); font-size: 12.5px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .ri-sq > b { margin-inline-end: 7px; font-weight: 600; color: var(--ink); }
+.ri-sr { display: flex; flex-wrap: wrap; gap: 5px; } .ri-sr > span { display: inline-flex; align-items: center; gap: 4px; height: 25px; padding: 0 8px; border-radius: 13px; font-size: 14px; line-height: 1; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); } .ri-sr i { font: 500 12px/1 var(--sans); font-style: normal; color: var(--ink2); }
+.ri-str { margin-top: 7px; padding-top: 7px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.lk-bub.ri-file { display: flex; align-items: center; gap: 11px; min-width: 176px; white-space: normal; --i: 22px; } .ri-file > .so-i { flex: none; opacity: .75; } .ri-file > span { min-width: 0; } .ri-file b { display: block; font-weight: 600; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; } .ri-file small { display: block; font-size: 12px; line-height: 1.5; opacity: .82; }
+.lk-bub.ri-tts { display: flex; gap: 8px; white-space: normal; --i: 16px; } .ri-tts > .so-i { flex: none; margin-top: 4px; } .ri-tts > p { white-space: pre-wrap; }
+:is(.ri-shot, .ri-pick) .lk-img[data-wait] { width: 208px; aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--ink3); --i: 24px; }
+.ri.still .ri-pre pre { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; } .ri.still .ri-pre pre > code { width: auto; } .ri.still .ri-pre.bare pre { padding-inline-end: var(--ri-x); } .ri.still :is(.ri-math, .ri-mi1.d) { overflow: visible; }
+.ri.still .ri-tb table { font-size: calc(14px * var(--tk, 1)); } .ri.still .ri-tb p { width: auto; min-width: 0; max-width: none; } .ri.still .ri-tb :is(th, td) { padding: .5em .68em; } .ri.still .ri-tb :is(th, td):first-child { padding-inline-start: var(--ri-x); } .ri.still .ri-tb :is(th, td):last-child { padding-inline-end: var(--ri-x); } .ri.still .ri-tb thead th { font-size: .93em; }
+
+/* 挑範圍：像裁照片，框起來的留下、外面的暗掉。每一則上下留一樣多，換頭尾的時候版面不會動 */
+.ri-pickv > .so-body { padding: 6px 0 24px; } .ri-pick { width: 100%; max-width: 390px; margin: 0 auto; padding: 0 7px; }
+.ri-r { --f: var(--acc-fill); position: relative; display: flow-root; min-height: 44px; padding: 7px 16px 7px 9px; cursor: pointer; } .ri-r > .ri-cutoff { pointer-events: none; opacity: .32; transition: opacity .2s; } .ri-r > .ri-gapt { padding: 9px 0 13px; opacity: .88; } .ri-pick .ri-r :is(.lk-msg, .lk-msg.on, .lk-sys) { margin-top: 0; } .ri-pick .lk-sys { padding: 5px 0; }
+.ri-r.on { background: color-mix(in srgb, var(--f) 9%, transparent); box-shadow: inset 1px 0 color-mix(in srgb, var(--f) 55%, transparent), inset -1px 0 color-mix(in srgb, var(--f) 55%, transparent); } .ri-r.on > .ri-cutoff { opacity: 1; } .ri-r.on > .ri-gapt { opacity: 1; }
+.ri-r.a::before, .ri-r.z::after { content: ""; position: absolute; left: -2px; right: -2px; height: 24px; pointer-events: none; }
+.ri-r.a::before { top: -2px; background: linear-gradient(var(--f) 0 0) 0 0 / 24px 3.5px, linear-gradient(var(--f) 0 0) 0 0 / 3.5px 24px, linear-gradient(var(--f) 0 0) 100% 0 / 24px 3.5px, linear-gradient(var(--f) 0 0) 100% 0 / 3.5px 24px, linear-gradient(color-mix(in srgb, var(--f) 55%, transparent) 0 0) 0 2px / 100% 1px; background-repeat: no-repeat; }
+.ri-r.z::after { bottom: -2px; background: linear-gradient(var(--f) 0 0) 0 100% / 24px 3.5px, linear-gradient(var(--f) 0 0) 0 100% / 3.5px 24px, linear-gradient(var(--f) 0 0) 100% 100% / 24px 3.5px, linear-gradient(var(--f) 0 0) 100% 100% / 3.5px 24px, linear-gradient(color-mix(in srgb, var(--f) 55%, transparent) 0 0) 0 calc(100% - 2px) / 100% 1px; background-repeat: no-repeat; }
+.ri-older { display: block; margin: 0 auto 4px; min-height: 44px; padding: 0 18px; font: 500 14px/1 var(--sans); color: var(--sel); }
+.ri-r:focus-visible { outline-offset: -3px !important; }
+
+/* 看成品：紙放在桌上，要分張的地方畫一條虛線 */
+.ri-shotv { overflow: hidden; } .ri-shotv > .so-body { padding: 15px 0 40px; background: color-mix(in srgb, var(--scrim) 34%, transparent); } .ri-shotv > .so-foot::before { content: none; }
+.ri-desk { padding: 0 15px; } .ri-lift { position: relative; width: 360px; margin: 0 auto; box-shadow: var(--float); }
+.ri-snip { position: absolute; left: -15px; right: -15px; height: 0; border-top: 1.5px dashed var(--acc); } .ri-snip > span { position: absolute; right: 0; top: 0; padding: 4px 9px 5px; border-radius: 0 0 0 9px; font: 600 12px/1.3 var(--sans); color: var(--btn-ink); background: var(--btn); }
+.ri-bench { position: absolute; left: 0; top: 0; width: 360px; z-index: -1; opacity: 0; pointer-events: none; }
+.ri-sf > p { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--ink2); } .ri-sf > div:last-child { display: flex; gap: 12px; margin-top: 14px; } .ri-sf > div:last-child > button { flex: 1; }
+
+/* 很長的圖：聊天室裡只露出上面一截，打開之後寬度佔滿、往下捲 */
+#lkroot .lk-img.ri-tall { position: relative; } #lkroot .lk-img.ri-tall > img { object-position: 50% 0; } .ri-tall > span { position: absolute; right: 7px; bottom: 7px; padding: 3px 8px 4px; border-radius: 8px; font: 600 11.5px/1.3 var(--sans); color: var(--ink); background: var(--solid); }
+.ri-longv > .so-body { padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 24px); overflow: auto; } .ri-long { display: block; width: 100%; } .ri-long > img { width: 100%; max-width: 720px; margin: 0 auto; } .ri-long.big { width: 220%; } .ri-long.big > img { max-width: none; }
+
+/* 文字朗讀（link.js 的 voice）：跟錄的語音同一種播放鈕，兩種放在一起才不會一大一小 */
+#lkroot .lk-bub.voice { min-width: 136px; min-height: 46px; padding: 0 14px 0 5px; } #lkroot .lk-bub.voice > svg { box-sizing: border-box; flex: none; width: 38px; height: 38px; padding: 8px; border-radius: 19px; background: color-mix(in srgb, currentColor 11%, transparent); }

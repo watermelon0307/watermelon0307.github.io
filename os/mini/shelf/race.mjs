@@ -1,0 +1,31 @@
+// 進度比一比：橫的是日期，直的是看到第幾集，愈往下愈深（跟剖面圖同一個方向）。一個人一條階梯線，計畫是虛線。
+// 我的線用強調色，別人的都是灰的，靠線尾的頭像認人；點圖上任何一天看當天的數字，也能換成一張表。
+import { h, svg, avatar, textBtn, time } from '../../social/kit.mjs';
+import { live } from './base.mjs';
+
+const DAY = 864e5, no = (k) => Math.round(Date.parse(k) / DAY), key = (n) => new Date(n * DAY).toISOString().slice(0, 10), nice = (n) => [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => n / s <= 4) || Math.ceil(n / 4);
+const md = (k) => +k.slice(5, 7) + '/' + +k.slice(8), until = (log, d) => { let v = null; for (const p of log) { if (p.d > d) break; v = p.n; } return v; };
+
+/** people：[{ p 人, me, name, log:[{d,n}] }]；plan：[{ d, n }] 計畫每次看完該到哪；today：日期鍵；total：總數（可以沒有） */
+export function race({ people, plan = [], today, total, mode, onmode }) {
+  const runs = people.filter((q) => q.log.length).map((q) => ({ ...q, last: q.log[q.log.length - 1].n })), firsts = [...runs.map((q) => q.log[0].d), ...(plan.length ? [plan[0].d] : [])]; if (!runs.length) return null;
+  let a = no(firsts.sort()[0]), z = no(today); if (plan.length) z = Math.max(z, Math.min(no(plan[plan.length - 1].d), z + 35)); if (z - a < 7) a = z - 7;
+  const most = Math.max(...runs.map((q) => Math.max(...q.log.map((x) => x.n))), ...plan.filter((s) => no(s.d) <= z).map((s) => s.n)), least = Math.min(...runs.map((q) => q.log[0].n)), lo0 = least > most * .5 && most - least > 4 ? least - (most - least) * .15 : 0, step = nice((total && total < most * 1.7 ? total : most * 1.08) - lo0), lo = Math.floor(lo0 / step) * step, hi = Math.max(lo + step, total && total < most * 1.7 ? total : Math.ceil(most / step) * step);
+  const X = (d) => (no(d) - a) / (z - a) * 100, Y = (n) => (n - lo) / (hi - lo) * 100, f = (n) => n.toFixed(2), ticks = []; for (let n = lo; n <= hi + .01; n += step) ticks.push(n);
+  const path = (log, end) => { let d = '', y = null; for (const q of log) { const x = Math.max(0, X(q.d)); if (y == null) d += `M${f(x)} ${f(Y(q.n))}`; else if (q.n !== y) d += `H${f(x)}V${f(Y(q.n))}`; y = q.n; } return d + `H${f(X(end))}`; };
+  // 線尾的頭像：同樣深的往下排開，才不會疊在一起
+  const ends = runs.map((q) => ({ ...q, y: Y(q.last) })).sort((m, n) => m.y - n.y), H = 220, gap = 30 / H * 100; for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < gap) ends[i].y = ends[i - 1].y + gap; const over = ends.length ? ends[ends.length - 1].y - 104 : 0; if (over > 0) for (let i = ends.length - 1, top = 104; i >= 0; i--) { ends[i].y = Math.min(ends[i].y, top); top = ends[i].y - gap; }
+  const say = (d) => [time.date(time.fromKey(d)), ...runs.map((q) => { const n = until(q.log, d); return n == null ? null : [q.name, String(n)]; }), plan.length && until(plan.map((s) => ({ d: s.d, n: s.n })), d) != null ? ['計畫', String(until(plan, d))] : null].filter(Boolean);
+  const read = (el, d) => { const box = el.closest('.library-race'), line = box.querySelector('.cross'), out = box.querySelector('.read'); el.__d = d; live.style(line, { left: X(d) + '%' }); live.attr(line, 'hidden', null); const [when, ...rest] = say(d); out.replaceChildren(h('b', when), ...rest.map(([n, v]) => h('span', { 'data-no-hans': '' }, n + ' ', h('b', v)))); el.setAttribute('aria-valuenow', no(d)); el.setAttribute('aria-valuetext', out.textContent); };
+  const spot = (e) => { const r = e.currentTarget.getBoundingClientRect(), k = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); return key(Math.min(no(today), Math.round(a + k * (z - a)))); };
+  const now = say(today), days = [...new Set(runs.flatMap((q) => q.log.map((x) => x.d)))].sort().reverse();
+  return h('figure.library-race', { key: 'race', class: mode !== 'table' && ends.some((q) => q.y > 90) && 'low' }, h('figcaption', h('span.read', h('b', now[0]), now.slice(1).map(([n, v]) => h('span', { 'data-no-hans': '' }, n + ' ', h('b', v)))), textBtn(mode === 'table' ? '看圖' : '看數字', () => onmode(mode === 'table' ? '' : 'table'))),
+    mode === 'table' ? h('div.tb', h('table', h('thead', h('tr', h('th', { scope: 'col' }, '日期'), runs.map((q) => h('th', { scope: 'col', 'data-no-hans': '' }, q.name)))), h('tbody', days.slice(0, 60).map((d) => h('tr', h('th', { scope: 'row' }, md(d)), runs.map((q) => { const hit = q.log.find((x) => x.d === d); return h('td', { class: !hit && 'off' }, String(until(q.log, d) ?? '')); }))))))
+      : h('div.plot', { style: { height: H + 'px' } }, ticks.map((n) => h('span.ty', { key: 'y' + n, style: { top: Y(n) + '%' } }, String(n))),
+        h('div.area', { role: 'slider', tabindex: '0', 'aria-label': '哪一天的進度', 'aria-valuemin': a, 'aria-valuemax': no(today), 'aria-valuenow': no(today), 'aria-valuetext': now.flat().join(' '), 'data-no-press': '', onpointerdown: (e) => { e.currentTarget.__on = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 合成事件 */ } read(e.currentTarget, spot(e)); }, onpointermove: (e) => { if (e.currentTarget.__on || e.pointerType === 'mouse') read(e.currentTarget, spot(e)); }, onpointerup: (e) => { e.currentTarget.__on = false; }, onpointercancel: (e) => { e.currentTarget.__on = false; },
+          onkeydown: (e) => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k) return; e.preventDefault(); read(e.currentTarget, key(Math.max(a, Math.min(no(today), no(e.currentTarget.__d || today) + k)))); } },
+        svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true', 'data-so': '' }, ticks.map((n) => svg('path', { class: n === lo ? 'g0' : 'g', d: `M0 ${f(Y(n))}H100` })), z > no(today) && svg('path', { class: 'now', d: `M${f(X(today))} 0V100` }), plan.length > 0 && svg('path', { class: 'plan', d: path(plan.filter((s) => no(s.d) <= z), key(z)) }), runs.filter((q) => !q.me).map((q) => svg('path', { class: 'o', d: path(q.log, today) })), runs.filter((q) => q.me).map((q) => svg('path', { class: 'm', d: path(q.log, today) }))),
+        h('i.cross', { hidden: true }), ends.map((q) => h('span.end', { key: q.p.id, class: q.me && 'me', style: { left: X(today) + '%', top: q.y + '%' } }, avatar(q.p, 28)))),
+        h('span.tx.a', md(key(a))), h('span.tx.b', { style: { left: `calc(34px + (100% - 74px) * ${X(today) / 100})` } }, '今天'), z - no(today) > (z - a) * .16 && h('span.tx.c', md(key(z)))),
+    mode !== 'table' && plan.length > 0 && h('p.key', h('i'), '計畫'));
+}
