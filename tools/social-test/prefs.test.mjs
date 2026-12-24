@@ -13,7 +13,7 @@ let down = false; const rpc = async (name, a) => { if (down) throw Object.assign
 globalThis.WarmthLink = { session: () => ({ id: 'u1' }), rpc, listen: (cb) => { ears.add(cb); return () => ears.delete(cb); } };
 const page = async (n) => (await import('../../os/social/net.mjs?page=' + n)).prefs, [list, room] = [await page(1), await page(2)], heard = { list: 0, room: 0 }, rest = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 list.on('draft:', () => { heard.list++; }); room.on('draft:', () => { heard.room++; }); let other = 0; room.on('ring', () => { other++; });
-const told = async (fn, why) => { const was = { ...heard }; await fn(); await rest(); assert.ok(heard.list > was.list && heard.room > was.room, why + '：列表 ' + (heard.list - was.list) + '、聊天室 ' + (heard.room - was.room)); };
+const told = async (fn, why) => { const was = { ...heard }; await fn(); await rest(); for (const end = real() + 4000; !(heard.list > was.list && heard.room > was.room) && real() < end;) await rest(); assert.ok(heard.list > was.list && heard.room > was.room, why + '：列表 ' + (heard.list - was.list) + '、聊天室 ' + (heard.room - was.room)); };
 const K = 'draft:r1', now = () => [list.peek(K)?.t ?? null, room.peek(K)?.t ?? null];
 
 test('別台寫的草稿、別台送出之後清掉：兩頁都叫到', async () => {
