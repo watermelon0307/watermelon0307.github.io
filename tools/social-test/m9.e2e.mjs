@@ -14,7 +14,7 @@ await Promise.all([tap(view(A), '帶牠回家'), tap(view(B), '帶牠回家')]);
 const name = async (f, t) => { if (!await f.locator('.so-sheet, .so-dialog').count()) await more(f, /取名字|換名字/); const box = f.locator('input:visible').last(); await box.waitFor(); await box.fill(t); await f.getByRole('button', { name: '就這個' }).click(); };
 
 // ---- 名字：兩個人說的一樣才定 ----
-await name(A, '年糕'); await has(B, '乙看得到甲想的名字', '年糕'); check(!(await pets())[0].title, '一個人說的不算'); await audits(a, '名字還沒定'); await name(B, '年糕'); await until(A, '說的一樣，名字定了', () => document.querySelector('.pet-head h2')?.textContent === '年糕'); check((await pets())[0].title === '年糕', '伺服器上也是年糕');
+await name(A, '年糕'); await has(B, '乙看得到甲想的名字', '年糕'); check(!(await pets())[0].title, '一個人說的不算'); await audits(a, '名字還沒定'); await name(B, '年糕'); await until(A, '說的一樣，名字定了', () => document.querySelector('.pet-head h2')?.textContent === '年糕'); await poll('伺服器上也是年糕', async () => (await pets())[0].title === '年糕');
 
 // ---- 照顧：另一邊自己看得到 ----
 await view(A).locator('.pet-rack button').first().click(); await poll('甲餵的有記下來', async () => (await cares(a)).length === 1); await has(B, '乙那邊寫著誰餵的', '小滿'); await sleep(3500); await audits(a, '養了一隻'); await audits(b, '寬畫面，養了一隻'); await a.shot('m9-home'); await b.shot('m9-home-wide');
