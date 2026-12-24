@@ -84,7 +84,7 @@ await A.nav('Home.dc.html'); await A.nav('Link.html#room=' + room); const h = aw
 
 // 離開聊天室：這一頁真的收掉，原因由下一頁說；之後再點同一個聊天室打得開（外殼會把關掉的那一頁留幾分鐘，不能停在舊畫面）
 const told = (p, t) => until(() => p.p.evaluate((t) => window.WarmthOS.current !== 'Link' && [...document.querySelectorAll('iframe')].some((x) => { try { return x.contentDocument.querySelector('.wos-toast.on')?.innerText === t; } catch { return false; } }), t), '下一頁說「' + t + '」');
-const again = async (p, r) => { await p.nav('Link.html#room=' + r); const w = await until(() => p.frame('Link.html'), '聊天頁'); await w.waitForFunction((r) => window.WarmthLinkExt?.S.chat?.id === r && window.WarmthLinkExt.S.chat.opened, r, { timeout: 20000 }); return w; };
+const again = async (p, r) => { await p.nav('Link.html#room=' + r); const w = await until(() => p.frame('Link.html'), '聊天頁'); await w.waitForFunction((r) => window.WarmthLinkExt?.S.chat?.id === r && window.WarmthLinkExt.S.chat.opened && window.WarmthLinkExt.ext.ready, r, { timeout: 20000 }); return w; };
 await g.evaluate(() => window.WarmthLinkExt.call('info')); await g.locator('[data-a="block-peer"]').click(); await g.locator('.lk-sheet button', { hasText: /^封鎖$/ }).last().click(); await told(B, '已封鎖');
 await B.rpc('unblock', { p_user: A.me.id }); await befriend(A, B); await h.evaluate(() => window.WOS.handleBack()); await type(await again(B, room), '又見面了'); await sees(h, '又見面了');
 // 還在打開時就離開、去看別的頁：之後才失敗，不能把正在看的那一頁關掉；再點進來照樣打得開

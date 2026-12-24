@@ -287,7 +287,8 @@ begin
   select least(public.warmth_link__match_left(me), 5 - count(*)) into room_ from public.warmth_link_match_deals d where d.mine = me and d.act = 'new' and d.made > now() - interval '14 days' and public.warmth_link__match_ok(me, d.who);
   if room_ > 0 then
     select count(*) into total_ from public.warmth_link_match_seats where on_;
-    with m as (select w.k, w.s, public.warmth_link__match_w(total_, (select count(*) from (select 1 from public.warmth_link_match_works q where q.k = w.k limit 2000) z)) w from public.warmth_link_match_works w where w.p = me),
+    -- m 要先算好放著（materialized）：不然我的每一部作品配到幾個人，就重數幾次有多少人喜歡它，參加的人一多就抽不完
+    with m as materialized (select w.k, w.s, public.warmth_link__match_w(total_, (select count(*) from (select 1 from public.warmth_link_match_works q where q.k = w.k limit 2000) z)) w from public.warmth_link_match_works w where w.p = me),
     hit as (select o.p, sum(m.w * m.w * m.s * o.s) v from m cross join lateral (select x.p, x.s from public.warmth_link_match_works x where x.k = m.k and x.p <> me limit 500) o group by o.p order by 2 desc limit 300),
     pal as (select t.p from public.warmth_link_match_seats t where t.on_ and t.kinds && s.kinds and t.p <> me order by t.seen_at desc limit 200),
     pool as (select p, max(v) v from (select hit.p, hit.v from hit union all select pal.p, 0 from pal) z group by p),

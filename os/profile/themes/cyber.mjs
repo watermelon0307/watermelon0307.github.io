@@ -25,7 +25,7 @@ export default {
         h('div.cy-face', { key: 'fc', class: card.look?.frame && 'fr' }, face || empty(), target()),
         h('dl.cy-cells', { key: 'ce' }, [['日期', d ? d.t.slice(1).join('.') : '—'], ['登機門', no.slice(4, 6)], ...cells.map(([t, k]) => [t, p.v(k), k]), ...(cells.length < 2 ? [['航程', '單程'], ['行李', '不限']].slice(cells.length) : [])].map(([t, v, k]) => h('div', { key: t, data: { k } }, h('dt', t), h('dd', { 'data-no-hans': k === 'mbti' ? '' : null, class: widthOf(v) > 3.2 && 'sm' }, v)))),
         h('div.cy-name', { key: 'nm' }, h('small', '旅客'), h('b.nm', { 'data-no-hans': '', class: two && 'two', data: { k: 'name' }, style: { fontSize: size + 'px' } }, p.name)),
-        h('div.cy-stub', { key: 'st' }, p.text('line', 'p.ln'), tags, h('div.code', barcode(card.id, 312, 40), h('p', h('span', { 'data-no-hans': '' }, no), id && p.raw('at', 'span', id)))),
+        h('div.cy-stub', { key: 'st', class: widthOf(p.v('line')) > 22 && 'long' }, p.text('line', 'p.ln'), tags, h('div.code', barcode(card.id, 312, 40), h('p', h('span', { 'data-no-hans': '' }, no), id && p.raw('at', 'span', id)))),
         p.pop('tags')
       ],
       inside: [secs(p, (b, i) => [h('i', { 'data-no-hans': '', 'aria-hidden': 'true' }, '>'), h('span', b.title), h('small', { 'data-no-hans': '', 'aria-hidden': 'true' }, String(i + 1).padStart(3, '0'))]), h('p.cy-end', { key: 'end', 'data-no-hans': '', 'aria-hidden': 'true' }, '_')]

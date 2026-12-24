@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID as uuid } from 'node:crypto';
 
 const a = await account('小安'), b = await account('藍瀨'); await befriend(a, b);
-await open(a, { seed: { 'warmth.lang': 'zh-Hant' } }); a.p.setDefaultTimeout(20000);
+await open(a, { seed: { 'warmth.lang': 'zh-Hant' } });
 let n = 0; const ok = (t) => console.log('ok ' + ++n + ' ' + t);
 await a.nav('Moments.dc.html'); await sleep(1500); const f = a.frame('Moments.dc.html');
 const ready = () => f.waitForFunction(() => window.WOS?.instance?.()?.__moments?.D.S.state === 'ok', null, { timeout: 45000 }); await ready();

@@ -286,7 +286,8 @@ $$;
 create or replace function public.warmth_link__hm_guests(p_home uuid, p_me uuid, p_before bigint, p_n integer) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(public.warmth_link__hm_guest(z, p_me) order by (z).id desc), '[]'::jsonb) from (select g.* from public.warmth_link_home_notes g where g.home = p_home and (p_before is null or g.id < p_before)
-    and (g.held_at is null or g.who = p_me) and not public.warmth_link__is_blocked(p_me, g.who) and not public.warmth_link__is_blocked(p_home, g.who) order by g.id desc limit p_n) z   -- 主人封鎖的人：主人自己看不到、刪不掉，不能留給別人看
+    and (g.held_at is null or g.who = p_me) and not public.warmth_link__is_blocked(p_me, g.who) and not public.warmth_link__is_blocked(p_home, g.who)   -- 主人封鎖的人：主人自己看不到、刪不掉，不能留給別人看
+    and (p_me in (p_home, g.who) or not public.warmth_link__is_quiet(g.who) or public.warmth_link__is_friend(p_me, g.who)) order by g.id desc limit p_n) z   -- 不公開、註銷中的人寫過的：只剩主人和他的好友看得到
 $$;
 
 -- 一個模組給這個人看的內容。沒有東西就回 null（客戶端那一塊不出現）
@@ -339,7 +340,8 @@ begin
   if v_t in ('chars', 'games') then return case when ids is not null then jsonb_build_object('l', ids) end; end if;
   if v_t = 'board' then
     return jsonb_build_object('l', public.warmth_link__hm_guests(p_owner, p_me, null, 4), 'n', (select count(*) from public.warmth_link_home_notes g where g.home = p_owner and (g.held_at is null or g.who = p_me)   -- 跟上面那幾則同一套條件：數字對不起來，就看得出有人被封鎖或被收起來
-        and not exists (select from public.warmth_link_blocks b where (b.user_id in (p_me, p_owner) and b.blocked_id = g.who) or (b.user_id = g.who and b.blocked_id in (p_me, p_owner)))),
+        and not exists (select from public.warmth_link_blocks b where (b.user_id in (p_me, p_owner) and b.blocked_id = g.who) or (b.user_id = g.who and b.blocked_id in (p_me, p_owner)))
+        and (p_me in (p_owner, g.who) or not public.warmth_link__is_quiet(g.who) or public.warmth_link__is_friend(p_me, g.who))),
       'can', case when p_as is not null then p_as <> 'other' or v_d ->> 'who' = 'met' else me_ or public.warmth_link__is_friend(p_me, p_owner) or (v_d ->> 'who' = 'met' and not public.warmth_link__minor(p_owner)) end);
   end if;
   if v_t = 'pix' then res := public.warmth_link__worn_by(p_owner) -> 'pix'; return case when res is not null then jsonb_build_object('pix', res) end; end if;

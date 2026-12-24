@@ -476,3 +476,7 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 .lk-minicard > span:last-child { min-width: 0; flex: 1; }
 .lk-minicard small { display: block; font-size: 12px; line-height: 1.4; color: var(--ink2); }
 .lk-minicard b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* 頂列右邊只有一顆「⋯」，360 寬的手機放得下頭像（group-look.css 在這個寬度收起來，是給按鈕多的那一頁用的）；春芽的名字跟著頭像排，再窄也留著 */
+@media (min-width: 341px) and (max-width: 360px) { #lkroot .gkr .cr-top .cr-who-av { display: block; } }
+@media (max-width: 340px) { html[data-chat-style="sprout"] #lkroot .gkr .cr-top .cr-who-av { display: block; } }

@@ -16,13 +16,13 @@ export default {
   base: () => [frame()],
   build(card, p) {
     const face = p.portrait(), d = dateOf(card), all = [...p.name], head = all[0], rest = all.slice(1).join(''), w = widthOf(p.name), id = at(p), tags = p.tags('tags', { max: 5, pop: true });
-    const long = w > 5, size = long ? Math.max(17, Math.min(26, Math.round(300 / w))) : Math.min(40, Math.round(112 / Math.max(1, widthOf(rest))));
+    const long = w > 5, size = long ? Math.max(17, Math.min(26, Math.round(300 / w))) : Math.min(40, Math.floor(110 / Math.max(1, widthOf(rest) + .08 * [...rest].length)));   // .08 是字距，要算進去才不會多出一行
     return {
       cover: [
         p.bg && h('div.go-bg', { key: 'bg', style: { '--dim': p.dim } }, p.shot(p.bg, { key: 'b' + p.bg })), frame(),
         h('div.go-plate', { key: 'pl', class: card.look?.frame && 'fr' }, face && h('div.ph', face), windowLine(!face)),
         h('div.go-title', { key: 'ti', class: long && 'long', data: { k: 'name' }, 'data-no-hans': '', 'aria-label': p.name }, h('b.cap', { 'aria-hidden': 'true' }, head), h('span.nm', { 'aria-hidden': 'true', style: { fontSize: size + 'px' } }, rest)),
-        h('div.go-side', { key: 'sd' }, p.has('roman') && h('p.ro', { 'data-no-hans': '', data: { k: 'roman' }, style: { fontSize: fit(p.v('roman'), 118, 19, 10) + 'px' } }, p.v('roman')), id && p.raw('at', 'p.at', id)),
+        h('div.go-side', { key: 'sd' }, p.has('roman') && h('p.ro', { 'data-no-hans': '', data: { k: 'roman' }, style: { fontSize: fit(p.v('roman'), 118, 19, 12) + 'px' } }, p.v('roman')), id && p.raw('at', 'p.at', id)),
         h('div.go-low', { key: 'lo' }, rule(), p.text('line', 'p.ln'), tags, h('p.yr', { 'data-no-hans': '' }, d ? roman(d.y) + ' · ' + roman(d.m) + ' · ' + roman(d.d) : 'MMXXVI')),
         p.pop('tags')
       ],

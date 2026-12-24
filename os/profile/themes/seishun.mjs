@@ -13,7 +13,7 @@ export default {
   accent: '#4F8FB8', papers: ['#FDFDFB', '#1F242B'], fixed: true,
   base: () => [h('div.se-top', { key: 'top' }, sky()), h('i.se-fold', { key: 'fold' })],
   build(card, p) {
-    const face = p.portrait(), d = dateOf(card), w = widthOf(p.name), two = w > 7, size = two ? fit(p.name, 400, 34, 20) : fit(p.name, 252, 62, 30), id = at(p), tags = p.tags('tags', { max: 5, pop: true }), framed = card.look?.frame;
+    const face = p.portrait(), d = dateOf(card), w = widthOf(p.name), two = w > 7, size = two ? fit(p.name, 400, 34, 20) : Math.max(30, Math.min(62, Math.floor(266 / (w + .06 * [...p.name].length)))), id = at(p), tags = p.tags('tags', { max: 5, pop: true }), framed = card.look?.frame;
     return {
       cover: [
         h('div.se-top', { key: 'top', style: { '--dim': p.dim } }, p.bg ? p.shot(p.bg, { key: 'b' + p.bg }) : sky()), h('i.se-fold', { key: 'fold' }),

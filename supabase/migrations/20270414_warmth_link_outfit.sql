@@ -505,7 +505,7 @@ language sql immutable security definer set search_path = '' as $$ select p.owne
 -- 作者關掉分享、也不是好友了：以前收下的還能用，但不再告訴他作者現在叫什麼（空的）
 create or replace function public.warmth_link__pack_json(p_me uuid, p public.warmth_link_sticker_packs, p_max integer default 120) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', p.id, 'name', p.name, 'mine', p.owner = p_me, 'share', p.share and not p.hush, 'hush', case when p.owner = p_me then p.hush else false end, 'owner', jsonb_build_object('id', p.owner, 'name', case when p.share or p.owner = p_me or public.warmth_link__is_friend(p_me, p.owner) then public.warmth_link__name(p.owner) else '' end),
+  select jsonb_build_object('id', p.id, 'name', p.name, 'mine', p.owner = p_me, 'share', p.share and not p.hush, 'hush', case when p.owner = p_me then p.hush else false end, 'owner', jsonb_build_object('id', p.owner, 'name', case when p.owner = p_me or public.warmth_link__is_friend(p_me, p.owner) or (p.share and not public.warmth_link__is_quiet(p.owner)) then public.warmth_link__name(p.owner) else '' end),
     'got', exists (select from public.warmth_link_sticker_kept k where k.user_id = p_me and k.pack = p.id), 'fans', case when p.owner = p_me then (select count(*) from public.warmth_link_sticker_kept k where k.pack = p.id) end,
     'count', (select count(*) from public.warmth_link_stickers s where s.pack = p.id and public.warmth_link__pack_has(p_me, p, s.at)),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'm', s.media, 'name', s.name, 'w', s.w, 'h', s.h, 'anim', s.anim) order by s.n, s.at), '[]'::jsonb) from (select * from public.warmth_link_stickers x where x.pack = p.id and public.warmth_link__pack_has(p_me, p, x.at) order by x.n, x.at limit p_max) s))
@@ -608,7 +608,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare p public.warmth_link_sticker_packs;
 begin
   select * into p from public.warmth_link_sticker_packs where id = p_id;
-  if p.id is null or (p.owner <> p_me and (p.hush or public.warmth_link__is_blocked(p_me, p.owner) or not (p.share or exists (select from public.warmth_link_sticker_kept k where k.user_id = p_me and k.pack = p.id)))) then
+  if p.id is null or (p.owner <> p_me and (p.hush or public.warmth_link__is_blocked(p_me, p.owner) or not (p.share and (not public.warmth_link__is_quiet(p.owner) or public.warmth_link__is_friend(p_me, p.owner)) or exists (select from public.warmth_link_sticker_kept k where k.user_id = p_me and k.pack = p.id)))) then   -- 不公開、註銷中的人：只剩好友和收過的人打得開
     raise exception 'LINK_NOT_FOUND: 這包表情已經不分享了'; end if;
   return p;
 end $$;

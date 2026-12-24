@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { mine, MINE } from '../../os/social/left.mjs';
 const OS = new URL('../../os/', import.meta.url).pathname;
-const GONE = ['badge', 'bonds', 'cards', 'cardseen', 'contacts', 'groups', 'heard', 'home.', 'homecover', 'hundred', 'invites', 'kept', 'looks', 'me', 'mini.', 'moments', 'outfit', 'requests', 'roomlook', 'stickers', 'tr.', 'trail.'];
+const GONE = ['badge', 'bonds', 'cards', 'cardseen', 'contacts', 'groupinfo', 'groups', 'heard', 'home.', 'homecover', 'hundred', 'invites', 'kept', 'looks', 'me', 'mini.', 'moments', 'outfit', 'requests', 'roomlook', 'stickers', 'tr.', 'trail.'];
 const files = (d) => readdirSync(d).flatMap((n) => { const f = d + n; return statSync(f).isDirectory() ? files(f + '/') : /\.m?js$/.test(n) ? [f] : []; });
 const found = new Map();
 for (const f of files(OS)) {

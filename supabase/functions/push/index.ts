@@ -255,17 +255,18 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
   }
 
   /* --- 登入（跟 ocr 一樣，向 Supabase Auth 確認） --- */
-  async function userOf(req: Request): Promise<string | null> {
+  // fresh：不用五分鐘內查過的結果，現在就問一次
+  async function userOf(req: Request, fresh = false): Promise<string | null> {
     const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
     if (!m) return null;
     const token = m[1].trim();
     const hit = tokens.get(token);
-    if (hit && hit.exp > now()) return hit.uid;
+    if (!fresh && hit && hit.exp > now()) return hit.uid;
     const apikey = publishable() || req.headers.get("apikey") || "";
     if (!base() || !apikey) return null;
     let r: Response;
     try { r = await fx(base() + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey } }); } catch { return null; }
-    if (!r.ok) return null;
+    if (!r.ok) { if (r.status < 500) tokens.delete(token); return null; }
     const u = await r.json().catch(() => null);
     if (!u || !u.id || needsSecond(u, token)) return null;
     if (tokens.size > 500) tokens.clear();
@@ -379,7 +380,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     if (!["/subscribe", "/unsubscribe", "/schedule", "/test"].includes(r)) return fail(req, 404, "route", "沒有這個路徑");
     if (!(r === "/schedule" ? req.method === "PUT" || req.method === "POST" : req.method === "POST")) return fail(req, 405, "method", "方法不對");
     if (!dbReady()) return fail(req, 503, "no_db", "推播後端還沒設定好");
-    const uid = await userOf(req);
+    const uid = await userOf(req, r === "/subscribe");   // 開了通知就會一直收到：剛在別台被登出的，五分鐘內也不能再開
     if (!uid) return fail(req, 401, "auth", "請先登入餘溫");
     if (r !== "/unsubscribe" && !userOk(uid)) return fail(req, 403, "not_allowed", "這個推播後端只開放給指定的帳號");
     if (limited(uid)) return fail(req, 429, "rate", "太頻繁了，等一下再試");

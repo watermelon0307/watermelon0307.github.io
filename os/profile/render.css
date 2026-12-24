@@ -13,6 +13,7 @@ html.wk-night .pc:not(.day) { --pt: var(--ptn, #B9C6DA); }
 .pc button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; text-align: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pc :is(p, b, small, dd, dt, h3, h4, .pc-tag) { overflow-wrap: anywhere; }
 .pc-cover { position: relative; width: 100%; min-height: 480px; aspect-ratio: 3 / 4; overflow: hidden; }
+.pc-say + .pc-tags { margin-top: 10px; }
 .pc-blank { aspect-ratio: 3 / 4; display: grid; place-items: center; font: 600 28px/1.4 var(--wk-serif, serif); }
 .pc.is-edit :is([data-k]) { cursor: pointer; } .pc.is-edit [data-k] * { pointer-events: none; }
 .pc.is-edit .pc-pic, .pc.is-edit img { pointer-events: none; }

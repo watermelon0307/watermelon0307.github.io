@@ -6,8 +6,8 @@ html.wk-night .pc-araku:not(.day) { --paper: #212024; --pi: #E6E1D8; --pi2: #A7A
 .pc-araku .ak-photo > * { width: 100%; height: 100%; } .pc-araku .ak-photo.fr { background: color-mix(in srgb, var(--pa) 15%, var(--paper)); display: grid; place-items: center; } .pc-araku .ak-photo.fr .pc-face { width: 236px; height: 236px; margin-top: -30px; }
 .pc-araku .ak-photo::after { content: ""; position: absolute; inset: 0; background: var(--paper); opacity: var(--dim, 0); }
 .pc-araku .ak-roman { position: absolute; left: 0; top: 0; width: 92px; height: 480px; display: flex; justify-content: center; align-items: flex-start; padding-top: 14px; }
-.pc-araku .ak-roman > b { writing-mode: vertical-rl; font-family: var(--didone); font-weight: 900; line-height: .84; letter-spacing: -.005em; white-space: nowrap; color: var(--pt); }
-.pc-araku .ak-roman.solo { width: 100%; justify-content: flex-start; padding: 18px 0 0 18px; } .pc-araku .ak-roman.solo > b { color: color-mix(in srgb, var(--pt) 92%, var(--paper)); }
+.pc-araku .ak-roman > b { writing-mode: vertical-rl; font-family: var(--didone); font-weight: 900; line-height: .84; letter-spacing: -.005em; white-space: nowrap; color: var(--pt); transform: translateX(.035em); }
+.pc-araku .ak-roman.solo { width: 100%; justify-content: flex-start; padding: 18px 0 0 18px; } .pc-araku .ak-roman.solo > b { transform: none; color: color-mix(in srgb, var(--pt) 92%, var(--paper)); }
 /* 名字：裁開的紙條，壓在照片下緣 */
 .pc-araku .ak-name { position: absolute; z-index: 2; left: 92px; right: 0; bottom: calc(100% - 340px); } .pc-araku .ak-name .pp { display: table; max-width: 268px; margin-left: -14px; padding: 9px 20px 9px 18px; background: var(--paper); }
 .pc-araku .nm { display: block; font-family: var(--serif); font-weight: 900; line-height: 1.14; letter-spacing: .02em; overflow-wrap: anywhere; }

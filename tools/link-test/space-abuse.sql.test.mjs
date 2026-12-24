@@ -485,6 +485,20 @@ await withRoomDatabase(null, async ({ db, session }) => {
     assert.equal((await quick('有幾千則藏起來的通知', 3000, () => a.call('moment_badge'))).notes, 2); await run('begin'); await run("set local track_functions = 'all'"); await run('select count(*) from public.warmth_link__moment_notes($1, 0, 9223372036854775807, 100)', a.id)
     const asked = Number(await one("select coalesce(sum(calls), 0) from pg_stat_xact_user_functions where funcname = 'warmth_link__moment_sees'")); await run('rollback'); assert.ok(asked < 50, `問了 ${asked} 次看不看得到`)
   })
+  // 做這件事的時候，伺服器裡的某個函式被叫了幾次（跟機器快慢無關）
+  await run('grant set on parameter track_functions to authenticated')
+  const calls = async (p, name, fn) => { await p.c.query('begin'); await p.c.query("set local track_functions = 'all'"); const r = await fn(), n = Number((await p.c.query('select coalesce(sum(calls), 0) n from pg_stat_xact_user_functions where funcname = $1', [name])).rows[0].n); await p.c.query('commit'); return { n, r } }
+  await gate('同好匹配：參加的人多、喜歡的又都一樣，抽一次不會把「這部有幾個人喜歡」數幾萬遍', async () => {
+    const { a } = await pair(), n = 300; await folk('同好', n); await limit('day', 1000); await limit('database', 100000); await a.rpc('match_set', { p_seat: { kinds: ['anime'], lines: { anime: '一起補番' } }, p_on: true })
+    await bulk("insert into public.warmth_link_match_seats(p, on_, kinds, n) select md5('同好' || g)::uuid, true, array['anime'], 100 from generate_series(1, $1::integer) g", n)
+    await bulk("insert into public.warmth_link_match_works(p, k, s) select x.p, 't:作品' || k, 1 from (select md5('同好' || g)::uuid p from generate_series(1, $2::integer) g union all select $1::uuid) x, generate_series(1, 100) k on conflict do nothing", a.id, n); await run('analyze public.warmth_link_match_works')
+    const { n: asked, r } = await calls(a, 'warmth_link__match_w', () => quick('抽一次', 6000, () => a.rpc('match_draw'))); assert.equal(r.deck.length, 5); assert.ok(asked < 2000, `算了 ${asked} 次`)
+  })
+  await gate('回憶冊：五十人的群、寫滿的一本，請大家看的時候整本只讀一兩次，不是每個人各讀一次', async () => {
+    const { a, b } = await pair(), g = (await a.call('group_create', '群', [b.id])).room; await crowd(g, 45); const book = await a.put(g, 'yearbook', 'book', { title: '回憶冊', data: { p: junk(150000), who: b.id } })
+    const { n, r } = await calls(a, 'warmth_link__book_refs', () => a.put(g, 'yearbook', 'book', { state: 'ask' }, { id: book.id, ver: book.ver })); assert.equal(r.state, 'ask'); assert.ok(n > 0 && n < 6, `整本讀了 ${n} 次`)
+    assert.deepEqual(new Set((await a.rpc('book_who', { p_id: book.id })).who), new Set([a.id, b.id]), '做書的人、書裡寫到的人')
+  })
   await gate('聊天列表和好友：看過的頭像不再傳（這兩個一直在問），畫面拿到的一樣完整；換頭像馬上看得到；舊的伺服器照樣能用', async () => {
     const { a, b } = await pair(), g = (await a.call('group_create', '群', [b.id])).room; await pals(a, '臉', 200, 20); await b.rpc('profile_set', { p_nick: '朋友', p_avatar: pic(9000) }); await a.rpc('room_update', { p_room: g, p_patch: { avatar: pic(9000) } }).catch(() => {})
     let bytes = 0; const page = (old) => {   // 網站自己的 os/link-api.js，問的是真的函式
