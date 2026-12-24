@@ -10,6 +10,7 @@ export const phone = computed(() => !mid.value);
 export const online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
 if (typeof addEventListener === 'function') { addEventListener('online', () => { online.value = true; }); addEventListener('offline', () => { online.value = false; }); }
 export const update = signal(null);                                                // 新版本已下載好：呼叫它就換過去
+export const syncNote = signal(null);                                              // 同步的狀態一句話：{ text, bad }，由同步與備份更新
 export const booting = signal(true);
 
 // 芝芝面板：桌面停在右邊（會記住開關），其他尺寸是浮層
