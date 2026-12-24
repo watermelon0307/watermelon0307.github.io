@@ -20,6 +20,7 @@
 | `warmth_link_unfriend` | `p_friend uuid` | 0104 的兩支加上同一把鎖：對方正在封鎖或刪除好友的時候點開聊天，不會又把已經離開的人放回私聊 |
 | `warmth_link_direct` | `p_friend uuid` |  |
 | `warmth_link_lookup` | `p_by text, p_key text` | 找人。p_by：auto（虹信號、UID、好友碼、手機號碼自己判斷）、code、qr（掃到的好友碼）、invite、member（名片編號，或「名片編號:聊天室」）、card（訊息編號）找不到時 why：closed 對方沒開放這個方式；邀請另外分 gone 停用或打錯、expired 過期、used 用完 |
+| `warmth_link_find` | `p_code text` | 舊版 App 用好友碼找人走這一支（20270104 就有）：關掉申請、不公開、註銷中的人，跟上面一樣說找不到；已經認識的照舊。關係用 __state 算：從同好匹配送出申請、封鎖過的，不能拿好友碼一個一個比對出是誰。之後由 20270405 改寫 |
 | `warmth_link_search` | `p_query text` | 暱稱搜尋也留下「從哪裡看到」的紀錄，之後才能打開名片 |
 | `warmth_link_phones` | `p_phones text[]` | 手機聯絡人：只比對、不保存。只回自己打開「可用手機號碼找到我」的人 |
 | `warmth_link_mutuals` | `p_user uuid` | 共同好友有誰（名片上「共同好友 3 位」點開） |
@@ -50,7 +51,7 @@
 | `warmth_link_friends` | `p_known jsonb default '{}'::jsonb` | 舊版的好友清單多回新欄位；label 改成第一個標籤，舊畫面的分組照常能用。p_known 跟 contacts 一樣：手上有的頭像不再傳 |
 | `warmth_link_preferences` | `p_friend uuid, p_options jsonb` |  |
 
-內部函式 29 個。
+內部函式 30 個。
 
 ## [20270404_warmth_link_base.sql](../../supabase/migrations/20270404_warmth_link_base.sql)
 
@@ -114,6 +115,7 @@
 
 | 函式 | 參數 | 說明 |
 |---|---|---|
+| `warmth_link_status` | `p_room uuid default null, p_action text default null` | 聊天室上面的「在線」：換掉 0109 的同名函式，最後那段改問上面這一支（同一套規則，不讓看資料的好友這裡也看不到） |
 | `warmth_link_peek` | `p_user uuid` | 名片上的小狀態：還不是好友的人也可以問，答案照對方的設定 |
 | `warmth_link_privacy_more` | `p_options jsonb default null` |  |
 | `warmth_link_bond` | `p_friend uuid` |  |
@@ -318,7 +320,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_theme_drop` | `p_id uuid` |  |
 | `warmth_link_theme_mark` | `p_id uuid, p_do text, p_on boolean default true` | p_do：like（p_on）、use（套用過，一個人只算一次） |
 
-內部函式 36 個。
+內部函式 38 個。
 
 ## [20270415_warmth_link_ties.sql](../../supabase/migrations/20270415_warmth_link_ties.sql)
 
@@ -561,7 +563,7 @@ ANGEL CLUB：共同坑單、作品討論室、年度榜單、交換片單、問�
 | `warmth_link_blocks` | 無 |  |
 | `warmth_link_unblock` | `p_user uuid` |  |
 
-內部函式 19 個。
+內部函式 20 個。
 
 ## [20270503_warmth_link_studio.sql](../../supabase/migrations/20270503_warmth_link_studio.sql)
 
@@ -613,7 +615,7 @@ ANGEL CLUB：共同坑單、作品討論室、年度榜單、交換片單、問�
 | `warmth_link_export` | `p_part text default null` | 不帶 p_part：開始一次匯出，回傳有哪些部分；之後六小時內一份一份拿 |
 | `warmth_link_export_read` | `p_what text, p jsonb` | 匯出時讀聊天與檔案：看得到什麼完全照原本的函式，差別只有好友功能停用時也讀得到自己的 |
 
-內部函式 37 個。
+內部函式 38 個。
 
 ## [20270506_warmth_account_closing.sql](../../supabase/migrations/20270506_warmth_account_closing.sql)
 
@@ -632,4 +634,4 @@ ANGEL CLUB：共同坑單、作品討論室、年度榜單、交換片單、問�
 | `warmth_second_ok` | 無 |  |
 | `warmth_account_export` | 無 |  |
 
-內部函式 6 個。
+內部函式 7 個。
