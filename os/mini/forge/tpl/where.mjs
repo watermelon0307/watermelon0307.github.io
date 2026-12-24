@@ -26,10 +26,12 @@ function draw() {
   $('#who').replaceChildren(...[...mini.people].sort((a, b) => (at(b.id)?.data.s || 0) - (at(a.id)?.data.s || 0)).map(p => { const x = at(p.id), s = x ? x.data.s : 0; return el('li', { className: s === 4 ? 'ok' : '' }, el('b', { textContent: p.id === mini.me.id ? '我' : p.name }), el('span', { textContent: STEP[s] }), x && el('small', { textContent: (x.data.m ? x.data.m + '，' : '') + ago(x.data.t || x.at) })); }));
 }
 const left = () => { if (!meet.data.h) return '還沒說幾點'; const [h, m] = meet.data.h.split(':').map(Number), d = new Date(mini.now()), k = h * 60 + m - d.getHours() * 60 - d.getMinutes(); return k > 0 ? '還有 ' + (k >= 60 ? Math.floor(k / 60) + ' 小時' + (k % 60 ? ' ' + k % 60 + ' 分' : '') : k + ' 分鐘') : k > -180 ? (k === 0 ? '就是現在' : '過了 ' + -k + ' 分鐘') : '今天 ' + meet.data.h; };
-const go = (s, m) => { const x = at(mini.me.id); return save({ k: 'at', s, m, t: mini.now() }, x ? x.id : undefined); };
-mini.on(items => { rows = items.filter(x => x.data.k === 'at'); meet = items.filter(x => x.data.k === 'meet').pop() || null; draw(); });
+// 剛按完就說一句：前一筆可能還沒存好，所以一筆一筆來，站在哪裡照最後按的算
+let line = Promise.resolve(), busy = 0, here = null, made; const spot = () => { const x = at(mini.me.id); return here !== null ? here : x ? x.data.s : 0; };
+const go = (s, m) => { const t = mini.now(); here = s; busy++; return line = line.then(async () => { const x = at(mini.me.id), r = await save({ k: 'at', s, m, t }, x ? x.id : made); if (!x && r) made = r.id; }).catch(() => {}).then(() => { busy--; }); };
+mini.on(items => { rows = items.filter(x => x.data.k === 'at'); if (!busy) here = null; if (at(mini.me.id) || !busy) made = undefined; meet = items.filter(x => x.data.k === 'meet').pop() || null; draw(); });
 const later = () => setTimeout(() => { if (!document.hidden) draw(); later(); }, 30000); later();
-$('#say').onclick = () => { const x = at(mini.me.id), m = $('#m').value.trim(); if (!m) return; $('#m').value = ''; go(x ? x.data.s : 0, m); }; $('#m').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#say').click(); };
+$('#say').onclick = () => { const m = $('#m').value.trim(); if (!m) return; $('#m').value = ''; go(spot(), m); }; $('#m').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('#say').click(); };
 $('#meet').onclick = () => { $('#t').value = meet ? meet.data.t : ''; $('#h').value = meet ? meet.data.h : ''; $('#form').hidden = false; $('#meet').hidden = true; $('#t').focus(); }; const shut = () => { $('#form').hidden = true; $('#meet').hidden = false; }; $('#off').onclick = shut;
 $('#form').onsubmit = e => { e.preventDefault(); const t = $('#t').value.trim(), h = $('#h').value; if (!t && !h) return mini.toast('寫一下約在哪裡'); shut(); save({ k: 'meet', t, h }, meet ? meet.id : undefined); };
 $('#again').onclick = async e => { const b = e.currentTarget; if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = '再按一次，大家都回到還在家'; setTimeout(() => b.textContent = '下次再約，大家回到家', 4000); return; } sure = 0; b.textContent = '下次再約，大家回到家'; for (const x of rows) await drop(x.id); };`)

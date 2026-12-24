@@ -306,7 +306,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '相簿|拍攝|視訊通話|語音通話|一起玩|檔案|名片|AI 助手|共同日程|一起聽|共同畫板|虛擬禮物|小程式|錄音|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|文字朗讀|紅包|轉帳', '核對現行私聊功能');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '相簿|拍攝|視訊通話|語音通話|一起玩|檔案|名片|AI 助手|共同日程|一起聽|共同畫板|虛擬禮物|小程式|一起看|一起學習|錄音|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|文字朗讀|紅包|轉帳|表格|公式|排版|長截圖', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');

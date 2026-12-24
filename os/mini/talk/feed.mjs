@@ -81,5 +81,5 @@ export class Feed {
     try { const r = await rpc('talk_like', { p_id: x.id, p_value: next }); for (const p of r.posts) this.#take(p); } catch (e) { this.got.set(x.id, { ...this.got.get(x.id), marks: old }); throw e; } finally { this.#tell(); }
   }
   /** 標進度。伺服器存好才去要後面的內容 */
-  async move(t, u) { await this.s.mark(t.id, 'pass', { u }); for (const [id, g] of this.got) if (g.none) this.got.delete(id); this.memo = null; await this.pull(); }
+  async move(t, u) { await this.s.mark(t.id, 'pass', { u }); while (this.busy) await this.busy; for (const [id, g] of this.got) if (g.none) this.got.delete(id); this.memo = null; await this.pull(); }
 }

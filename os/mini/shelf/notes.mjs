@@ -58,7 +58,7 @@ class Notes {
     })());
   }
   /** 我標的頁數存好了：之前拿不到的再問一次 */
-  async moved() { for (const [id, g] of this.got) if (g.none) this.got.delete(id); this.memo.clear(); await this.busy; await this.pull(); }
+  async moved() { while (this.busy) await this.busy; for (const [id, g] of this.got) if (g.none) this.got.delete(id); this.memo.clear(); await this.pull(); }   // 先等在路上的那一次回來：它是存好之前問的，會把「拿不到」又記回去
 
   /** 「我也畫了這句」。封著的東西規則表不給標記，所以走另外一支 */
   async like(n) {

@@ -119,7 +119,7 @@ async function run(a,b) {
   await b.main.frameLocator('iframe[title="Social"]').locator('.so-view').first().waitFor();
   await b.p.evaluate(()=>window.WarmthOS.back());
   const {incoming:[asked]}=await b.rpc('requests');
-  await b.rpc('respond',{p_id:asked.id,p_accept:true});
+  const {room:dm}=await b.rpc('respond',{p_id:asked.id,p_accept:true}); a.dm=dm;
   await row(a).waitFor({state:'attached',timeout:5000});
   assert.ok(a.pulses>0 && b.pulses>0,'Both clients must receive PostgreSQL changes over WebSocket');
   console.log('PASS request, acceptance and Realtime',a.pulses,b.pulses);
@@ -240,9 +240,10 @@ async function run(a,b) {
   await sound.evaluate(x=>x.play());
   await b.chat.locator('[data-a=sheet-close]').click();
   console.log('PASS MediaRecorder, private upload, lazy download and playback');
-  await plus(a);
-  await a.chat.locator('[data-type=music]').click();
-  await cmd(a,'邀請 · 語音訊息');
+  // ＋面板現在走新的「一起聽」；以前聊天裡的那種邀請還是要打得開、玩得完
+  const heard=(await a.rpc('messages',{p_room:a.dm})).messages.filter(m=>m.kind==='asset'&&/audio/.test(m.meta?.mime||'')).at(-1);
+  await a.rpc('create_activity',{p_room:a.dm,p_type:'music',p_client_id:randomUUID(),p_track:heard.id});
+  await a.chat.locator('[data-a=activity]').filter({hasText:'一起聽歌'}).last().click();
   await b.chat.locator('[data-a=activity]').filter({hasText:'一起聽歌'}).click();
   await cmd(b,'接受邀請並加入');
   await cmd(a,'準備'); await cmd(b,'準備'); await cmd(a,'開始活動');
