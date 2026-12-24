@@ -22,10 +22,11 @@ try {
   let seen = await b.rpc('card', { p_id: mine.id }); assert.ok(!seen.gone && !JSON.stringify(seen).includes('INFJ'), '僅自己的欄位不能給好友'); assert.ok((await x.rpc('card', { p_id: mine.id })).gone, '陌生人看不到好友限定');
 
   // 別台改過：不會默默蓋掉
-  f = await page('cardedit=' + mine.id); await top(f).locator('[role=radio], .so-seg button').filter({ hasText: '外觀' }).first().click(); await top(f).getByRole('radio', { name: '霧頁' }).click(); const other = await a.rpc('card_save', { p_id: mine.id, p_card: { title: '另一台改的' }, p_rev: mine.rev });
+  f = await page('cardedit=' + mine.id); await top(f).locator('[role=radio], .so-seg button').filter({ hasText: '外觀' }).first().click(); await top(f).getByRole('radio', { name: '地雷系' }).click(); await sleep(400); const nos = await top(f).locator('.ji-no span').allInnerTexts(); assert.ok(nos.length > 1 && new Set(nos).size === 1, '上面的預覽和版型小圖是同一張卡，編號要一樣：' + nos); await top(f).getByRole('radio', { name: '霧頁' }).click(); const other = await a.rpc('card_save', { p_id: mine.id, p_card: { title: '另一台改的' }, p_rev: mine.rev });
   await top(f).locator('.so-bar').getByText('儲存').click(); await box(f).getByText('使用其他裝置的版本').click(); await sleep(400); assert.equal((await a.rpc('card', { p_id: mine.id })).title, '另一台改的'); mine = await a.rpc('card', { p_id: mine.id }); assert.ok(other.rev);
 
   // 另一個身分：拿連結的人看得到卡，看不到是誰
+  f = await page('newcard'); await until(async () => (await top(f).locator('.cd-kinds').innerText()).includes('Haru'), '平常的預覽放自己的名字'); await top(f).getByRole('switch', { name: '另一個身分' }).click(); await until(async () => !(await top(f).locator('.cd-kinds').innerText()).includes('Haru'), '打開之後預覽就不放自己的名字');
   const mask = await a.rpc('card_save', { p_id: uid(), p_card: { purpose: 'oc', alias: true, see: 'link', data: [{ k: 'name', v: '無名' }] } }), { code } = await a.rpc('card_code', { p_id: mask.id });
   const got = await x.rpc('card', { p_code: code }); assert.equal(got.data[0].v, '無名'); assert.ok(!JSON.stringify(got).includes(a.me.id) && !JSON.stringify(got).includes('Haru'), '另一個身分不能漏出本人'); assert.ok(!JSON.stringify(await b.rpc('card_list', { p_user: a.me.id })).includes('無名'));
 

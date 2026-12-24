@@ -17,6 +17,11 @@ await B.locator('.lk-msg.bsh:not(.me)').first().waitFor({ timeout: 15000 }); awa
 // 另一台換了強調色：開著的裝扮間跟著變。沒有還沒存的改動，不能又冒出「穿上」，按返回也不能被問「還沒穿上」
 await a.rpc('wear', { p_patch: { acc: '#C97F8E' } }); await A.waitForFunction(() => /C97F8E/i.test(document.querySelector('.of-top .of-cd')?.style.getPropertyValue('--c') || ''), null, { timeout: 15000 }); await sleep(600);
 assert.equal(await A.locator('.so-foot .so-btn', { hasText: '穿上' }).count(), 0, '收到通知後不能以為還有沒存的改動'); console.log('✓ 另一台換了，這裡跟著變，不會叫我再存一次');
+// 剛存的那套就是身上穿的，要標出來，點名字也能換；主題工坊公開的一個都沒有時，先看到好友發的
+await b.rpc('theme_save', { p_id: crypto.randomUUID(), p_name: '藍瀨的冬天', p_note: '', p_see: 'friends', p_data: { bub: now.bub } });
+await A.locator('.of-tabs button', { hasText: '整套' }).click(); await A.locator('.of-new').click(); await A.getByPlaceholder('例如：上班、夜裡').fill('冬天'); await A.getByRole('button', { name: '存起來', exact: true }).last().click(); await A.locator('.of-set.on .nm', { hasText: '冬天' }).waitFor();
+await A.locator('.of-set .nm', { hasText: '冬天' }).click(); await A.getByText('換成「冬天」').first().waitFor(); assert.equal(await A.locator('.of-set.on').count(), 1);
+await A.locator('.so-row', { hasText: '主題工坊' }).click(); await A.locator('.so-view.ws .of-tm1').first().waitFor({ timeout: 15000 }); await A.locator('.so-view.ws').getByText('好友', { exact: true }).first().click(); await A.locator('.so-view.ws .of-tm1', { hasText: '藍瀨的冬天' }).waitFor(); await back(A); await A.locator('.so-view.ws').waitFor({ state: 'detached', timeout: 8000 }); console.log('✓ 剛存的那套有標示、點名字能換、工坊先看到好友發的');
 await back(A); await A.locator('[data-a="back"]').first().click(); console.log('✓ A 換了頭像框和氣泡，B 開著的聊天室馬上跟著變');
 
 await info(A, 'bg-set'); await A.locator('.of-g .of-c', { hasText: '落櫻' }).or(A.locator('.of-g .of-c').nth(7)).first().click(); await A.locator('.so-foot .so-btn', { hasText: '用這張' }).click(); await A.locator('.so-foot .so-btn', { hasText: '邀請' }).click();

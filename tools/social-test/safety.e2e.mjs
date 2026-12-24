@@ -35,6 +35,7 @@ try {
   assert.equal(data.data.account.account.email, a.cred.email); assert.ok(data.chats[0].messages.some((m) => m.text === '好啊幾點'));
   for (const bad of [b.cred.email, '我的秘密備註', '說錯的那句', b.session.user.id]) assert.ok(!text.includes(bad), '匯出裡不能有：' + bad);
   assert.ok(names.some((n) => n.startsWith('圖片/名片/') && n.endsWith('.webm')) && names.some((n) => n.startsWith('圖片/裝扮與貼圖/')), '語音自介和表情也是檔案：' + names.join(' ')); assert.ok(strFromU8(zip['網頁/個人主頁.html']).includes('推門') && !Object.values(zip).some((x, i) => /^網頁/.test(names[i]) && strFromU8(x).includes('<h2>其他</h2>')), '每一段都有名字');
+  assert.match(strFromU8(zip['網頁/名片.html']), /<b>名字<\/b><div><p>Haru</, '名片寫的字打開網頁就讀得到，不是只有圖片');
   for (const [, href] of strFromU8(zip['打開我.html']).matchAll(/href="([^"]+)"/g)) assert.ok(zip[decodeURIComponent(href)], '目錄連得到：' + href); console.log('✓ 匯出：壓縮檔打得開、圖片在、沒有對方的信箱、備註與撤回的話');
 
   // ---------- 註銷 ----------

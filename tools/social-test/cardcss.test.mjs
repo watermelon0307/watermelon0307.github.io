@@ -1,6 +1,6 @@
 // 名片的自訂樣式：別人寫的 CSS 進不來。解析器只認得白名單，解析後的資料再寫回文字，也不能長出網址、版面覆蓋或跳出名片。
 import assert from 'node:assert/strict';
-import { parseCSS, toText, pairs, SEL, MAX_RULES } from '../../os/profile/safecss.mjs';
+import { parseCSS, toText, pairs, SEL, MAX_RULES, hues, legible, apart } from '../../os/profile/safecss.mjs';
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ✓', name); };
 const DANGER = /url\s*\(|expression|javascript:|@|position|display|z-index|var\(|image-set|behavior|content|[{}<>\\]|!important/i;
 const clean = (css) => { const r = parseCSS(css), out = r.rules.flatMap((x) => pairs(x)).filter(([k]) => k !== 'font-family').map(([k, v]) => k + ':' + v).join(';'); assert.ok(!DANGER.test(out), css + ' → ' + out); return r; };
@@ -16,4 +16,5 @@ t('每一行沒套用的都說得出第幾行和原因', () => { const r = parse
 t('存進資料庫的東西被竄改，也畫不出奇怪的值', () => { for (const r of [{ s: 'name', fg: 'url(https://a.b)' }, { s: 'name', fg: 'red;position:fixed' }, { s: 'name', fs: '99999px' }, { s: 'name', fs: Infinity }, { s: 'name', bo: { w: 1, s: 'solid;x', c: '#000000' } }, { s: 'name', bo: { w: 1, s: 'solid', c: 'url(x)' } }, { s: 'name', gr: { a: 0, c: ['url(x)', '#000000'] } }, { s: 'name', sh: { x: 0, y: 0, b: 1, c: 'x' } }, { s: 'name', ff: 'x;y' }, { s: 'name', ff: '__proto__' }, { s: 'name', ta: 'x' }]) { const p = pairs(r); for (const [, v] of p) assert.ok(!/url|fixed|x;|NaN|Infinity|undefined|null|99999/.test(v), JSON.stringify(r) + v); } });
 t('很長、很多也不會卡住', () => { const s = Date.now(), r = parseCSS('.name { color: #112233; }\n'.repeat(5000)), b = parseCSS('.name { color: ' + '('.repeat(50000)), c = parseCSS('/*'.repeat(30000)); assert.ok(r.rules.length <= MAX_RULES); assert.ok(b && c); assert.ok(Date.now() - s < 2000, '花了 ' + (Date.now() - s) + ' 毫秒'); });
 t('空的、不是文字的都不會壞', () => { for (const v of ['', ' ', null, undefined, 5]) assert.deepEqual(parseCSS(v).rules, []); assert.equal(toText(null), ''); assert.equal(toText([{ s: 'zzz', fg: '#000000' }, null]), ''); });
+t('主題色怎麼挑，放在白底、深底都讀得到；本來就夠清楚的不改', () => { const num = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)); for (const c of ['#FFFFFF', '#000000', '#F4E3A1', '#808080', '#2E8B57', '#7A2B45', '#101820']) { const u = hues(c); assert.ok(apart(num(u['--hue-d']), [255, 255, 255]) >= 4.4, c + ' 白底'); assert.ok(apart(num(u['--hue-l']), [14, 20, 34]) >= 4.8, c + ' 深底'); assert.equal(u['--hue'], c); } assert.equal(hues('#7A2B45')['--hue-d'], '#7a2b45'); for (const v of ['red;position:fixed', 'url(x)', '', null]) assert.equal(hues(v), null); for (const u of [[255, 255, 255], [0, 0, 0], [128, 128, 128]]) assert.ok(apart(legible([128, 128, 128], u, 4.5), u) >= 3.9, String(u)); });
 console.log('cardcss：' + n + ' 組通過');
