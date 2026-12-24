@@ -57,9 +57,12 @@ for(const away of [false,true]){
   assert.equal(prompt.includes('別猜行蹤'),away);
   assert.doesNotMatch(prompt,/17:20|21:00|18:10|照你的喜好/);
   assert.equal(out.address.clock,fast.clock);
-  assert.ok(out.pr.includes('先叫對方「阿文」'));
+  assert.ok(out.pr.includes('用一句簡短的口語告訴阿文'));
+  assert.ok(out.pr.includes('對方改到'+fast.clock));
+  assert.doesNotMatch(out.pr,/先叫對方|別人的稱呼/);
   const blank=turn({...base,away,history:fast.history,clock:fast.clock,focus:'同學',nickname:''});
   assert.doesNotMatch(blank.sys+blank.pr,/阿文|先叫對方/);
+  assert.ok(blank.pr.includes('口語告訴對方'));
   const result=s=>clean(s,'阿澄',new Set(['阿澄','小文','阿文']),false,rows.map(x=>({text:x.text,ours:false})),{...out.address,otherNames:['文姐','文仔']});
   for(const s of ['阿文，19:30。','你改到晚上七點半啦。','１９：３０','你說十九點三十分。'])assert.equal(result(s),s);
   for(const s of ['妳改到21:00。','18:10或19:30。','改到19:31了。','不是19:30。','19:30，可能七點。','19:30，或下午 3 點。','19:30:55','19:30 am','改到19:30之前','不是 19:30','19:30 記錯了','19:30 或2030','沒在19:30',

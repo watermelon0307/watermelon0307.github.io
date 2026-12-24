@@ -103,6 +103,8 @@ await withLocalEdge(async lab=>{
       assert.match(system,/阿文/);
       assert.equal(user.split('我改成 19:30 集合。').length,2);
       assert.match(user,/用你的語氣回答對方剛改的時間/u);
+      assert.match(user,/對方先說「/u);
+      assert.doesNotMatch(all,/文姐|夏社長|邀請人與你/);
       assert.doesNotMatch(all,/輪值|17:20|18:10|21:00/);
     }
     if(bursts){
