@@ -157,7 +157,7 @@ export default {
       { id: 'aquarium', glb: 'aquarium', name: '水族箱', kind: 'floor', fp: [1.7, 1.7], home: { x: 2.75, z: 0.05, ry: 0 }, tip: '點一下餵魚。長按可以切換水族箱燈光。', focus: 7.5 },
       { id: 'easel', glb: 'easel', name: '畫架', kind: 'floor', fp: [1.0, 0.9], home: { x: -2.0, z: 1.5, ry: 0.5 }, app: { href: 'Paint.html', label: '流光畫室' }, tip: '畫布展開。打開畫室。', focus: 6.5 },
       { id: 'mailbox', glb: 'mailbox', name: '郵筒', kind: 'floor', fp: [0.5, 0.5], home: { x: -3.42, z: 0.0, ry: PI / 2 }, app: { href: 'Letters.dc.html', label: '信件與通知' }, tip: '旗子升起、信封彈出來。', focus: 6 },
-      { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { href: 'BoardClub.html', label: '桌遊俱樂部' }, tip: '箱蓋掀開，海洋玩具彈出來、落地晃一晃。打開桌遊俱樂部。', focus: 6 },
+      { id: 'toybox', glb: 'toybox', name: '玩具箱', kind: 'floor', fp: [0.95, 0.62], home: { x: -0.9, z: 2.2, ry: 0.2 }, app: { href: 'Games.html#party', label: '一起玩' }, tip: '箱蓋掀開，海洋玩具彈出來、落地晃一晃。打開桌遊俱樂部。', focus: 6 },
       { id: 'petbed', glb: 'petbed', name: '寵物窩', kind: 'floor', fp: [1.2, 1.2], home: { x: 0.5, z: 1.85, ry: -0.3 }, app: { href: 'Pet.html', label: '寵物小屋' }, tip: '貝殼蓋打開，寵物探出頭。', focus: 6 },
       { id: 'cstool', glb: 'stool', name: '水晶球底座', kind: 'floor', fp: [0.7, 0.7], scale: 1.4, home: { x: 0.9, z: 0.35, ry: 0 }, tip: '放水晶球的圓凳。', top: { r: 0.3, y: 0.66 } }
     ];
@@ -165,7 +165,7 @@ export default {
       { id: 'phone', glb: 'phone', name: '手機', on: 'desk', at: [0.5, 0.0, -0.12], ry: 0.3, scale: 2.6, app: { href: 'Main.dc.html', label: '聊天與通訊錄' }, tip: '螢幕亮起，鏡頭推近。打開聊天。', focus: 4.4 },
       { id: 'diary', glb: 'diary', name: '日記本', on: 'coffee', at: [-0.2, 0, 0.05], ry: 0.5, scale: 2.4, app: { href: 'Diary.dc.html', label: '電子手帳' }, tip: '封面翻開，書頁翻動。打開手帳。', focus: 4.2 },
       { id: 'radio', glb: 'radio', name: '收音機', on: 'coffee', at: [0.2, 0, -0.1], ry: -0.4, scale: 1.4, app: { href: 'Music.dc.html', label: '一起聽' }, tip: '旋鈕轉動、喇叭震動。一起聽音樂。', focus: 4.2 },
-      { id: 'console', glb: 'console', name: '遊戲機', on: 'tv', at: [0.72, 0, 0.0], ry: 0.5, scale: 2.4, app: { href: 'GameCreator.html', label: '小遊戲中心' }, tip: '卡帶插入、開機動畫。', focus: 4.6 },
+      { id: 'console', glb: 'console', name: '遊戲機', on: 'tv', at: [0.72, 0, 0.0], ry: 0.5, scale: 2.4, app: { href: 'Games.html#hall', label: '遊戲大廳' }, tip: '卡帶插入、開機動畫。', focus: 4.6 },
       { id: 'camera', glb: 'camera', name: '相機', on: 'tv', at: [-0.72, 0, 0.02], ry: 0.2, scale: 2.8, app: { href: 'Camera.html', label: 'CCD 與拍貼' }, tip: '鏡頭伸出來。打開相機。', focus: 4.4 },
       { id: 'wallet', glb: 'wallet', name: '錢包', on: 'vanity', at: [0.3, 0, -0.1], ry: 0.4, scale: 2.2, app: { href: 'Pay.html', label: '餘溫錢包' }, tip: '錢包展開，露出硬幣。打開記帳。', focus: 4.2 },
       { id: 'crystal', glb: 'crystal', name: '水晶球', on: 'cstool', at: [0, 0, 0], ry: 0, scale: 1.5, app: { label: '占卜', soon: '水晶球發光、星塵聚合。占卜系統準備中，之後從這裡進入。' }, tip: '發光、星塵聚合。占卜準備中。', focus: 4.4 }

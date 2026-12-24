@@ -1489,6 +1489,13 @@
   });
   var hsh = (location.hash || '').slice(1);
   if (hsh === 'shelf' || hsh === 'runs' || hsh === 'explore' || hsh === 'me') go(hsh); else go('hall');
+  // 從「遊戲」接著玩（#run=<存檔 id>）：用過就拿掉，重新整理時不會又開同一團
+  var run = /^run=(.+)$/.exec(hsh);
+  if (run) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    var kept = SAVES.filter(function (x) { return x.id === decodeURIComponent(run[1]) && !x.ended; })[0];
+    if (kept) openGame(kept);
+  }
   // 一小時內有預約：提醒
   var soon = CAL.filter(function (e) { return e.at > Date.now() - 600000 && e.at < Date.now() + 3600000; })[0];
   if (soon) setTimeout(function () { var m = modById(soon.modId); toast('提醒：' + fmtTime(soon.at) + ' 預約了《' + (m ? m.title : '跑團') + '》', 4000); }, 900);

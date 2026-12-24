@@ -29,7 +29,7 @@
   function page(label, html, act, more) { var c; function re() { c.set(html()); if (c.wire) c.wire(); } c = Q.sheet(Object.assign({ label: label, html: html(), act: function (k, b, e) { act(k, b, re, c, e); } }, more || {})); c.re = re; return c; }
 
   // ================= 執行 =================
-  var GO = { newnote: 1, fav: 'Favorites.html', closet: 'Closet.dc.html', album: 'Album.html', lang: 'Academy.html', game: 'BoardClub.html', short: 'Shortcuts.html', backup: 'Settings.dc.html#data', usage: 'Store.html#usage', limit: 'Store.html#usage' };
+  var GO = { newnote: 1, fav: 'Favorites.html', closet: 'Closet.dc.html', album: 'Album.html', lang: 'Academy.html', game: 'Games.html', short: 'Shortcuts.html', backup: 'Settings.dc.html#data', usage: 'Store.html#usage', limit: 'Store.html#usage' };
   function run(k, a) {
     var T = Q.TOOLS[k];
     if (PANEL[k]) { PANEL[k](a); return true; }

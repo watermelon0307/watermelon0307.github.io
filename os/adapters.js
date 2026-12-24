@@ -360,7 +360,7 @@
     document.head.appendChild(css);
   });
 
-  var HOME_MERGED = { tycoon: 'boardclub', werewolf: 'boardclub', store: 'wallet', gallery: 'memory', debate: 'roundtable' };
+  var HOME_MERGED = { tycoon: 'games', werewolf: 'games', store: 'wallet', gallery: 'memory', debate: 'roundtable' };
   W.adapt('Home', function (inst) {
     if (!inst || !inst.A) return;
     Object.keys(HOME_MERGED).forEach(function (k) { delete inst.A[k]; });

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <script src="../yw-idn.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#F4F7FA">
+  <title>遊戲 · WARMTH OS</title>
+  <!-- 遊戲（os/Games.html）：遊戲工坊、桌遊俱樂部、迷霧劇場併成一個大廳。每款遊戲還是自己的頁面，這裡負責找遊戲、接著玩、跑團、解謎、多人與創作 -->
+  <link rel="stylesheet" href="bridge.css">
+  <script src="bridge.js" data-page="Games" data-fit="flex"></script>
+  <link rel="stylesheet" href="games/games.css">
+</head>
+<body>
+  <div id="games" data-wos-root>
+    <header class="gm-top">
+      <button class="wk-round" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
+      <h1>遊戲</h1><i></i>
+    </header>
+    <div class="gm-tabs"><div class="wk-seg" role="tablist" data-wk-capsule aria-label="遊戲">
+      <button role="tab" id="gt-hall" data-tab="hall" aria-controls="gm-main" aria-selected="true">大廳</button>
+      <button role="tab" id="gt-quest" data-tab="quest" aria-controls="gm-main" aria-selected="false" tabindex="-1">跑團</button>
+      <button role="tab" id="gt-riddle" data-tab="riddle" aria-controls="gm-main" aria-selected="false" tabindex="-1">解謎</button>
+      <button role="tab" id="gt-party" data-tab="party" aria-controls="gm-main" aria-selected="false" tabindex="-1">多人</button>
+      <button role="tab" id="gt-make" data-tab="make" aria-controls="gm-main" aria-selected="false" tabindex="-1">創作</button>
+    </div></div>
+    <main id="gm-main" role="tabpanel" aria-labelledby="gt-hall"></main>
+  </div>
+  <script type="module" src="games/app.mjs"></script>
+</body>
+</html>

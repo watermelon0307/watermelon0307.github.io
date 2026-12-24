@@ -1,0 +1,59 @@
+/* 遊戲（os/Games.html）。顏色、圓角、陰影用 os/skin/kit.css 的 --wk-*；封面是各款遊戲自己的畫面 */
+#games{position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;color:var(--wk-ink,#27313d);background:var(--wk-bg,#f4f7fa);
+  font:400 14px/1.6 var(--wk-sans,-apple-system,"PingFang TC","Noto Sans TC",sans-serif);--g:20px;--top:var(--wos-top,env(safe-area-inset-top,0px));-webkit-text-size-adjust:100%}
+:where(#games) *{box-sizing:border-box;min-width:0}
+:where(#games) button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:where(#games) :is(h1,h2,ul){margin:0;padding:0;list-style:none}
+:where(#games) :is(em,i){font-style:normal}
+#games svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#games button:focus-visible{outline:2px solid var(--wk-acc);outline-offset:3px}
+.gm-top{position:absolute;z-index:4;inset:0 0 auto;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:calc(var(--top) + 58px);padding:calc(var(--top) + 10px) 16px 0}
+.gm-top h1{font:600 17px/1.2 var(--wk-serif,serif);letter-spacing:.2em;text-indent:.2em;text-align:center}
+#games .wk-round{width:42px;height:42px;border-radius:21px}
+.gm-tabs{position:absolute;z-index:4;top:calc(var(--top) + 64px);left:0;right:0;display:flex;justify-content:center;padding:0 var(--g)}
+.gm-tabs .wk-seg{width:min(100%,380px)}
+#games .gm-tabs .wk-seg>button{text-align:center;min-height:40px;padding:0 6px}
+#gm-main{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--top) + 126px) var(--g) calc(48px + env(safe-area-inset-bottom,0px));
+  -webkit-mask-image:linear-gradient(transparent calc(var(--top) + 92px),#000 calc(var(--top) + 122px));mask-image:linear-gradient(transparent calc(var(--top) + 92px),#000 calc(var(--top) + 122px))}
+#gm-main>*{max-width:1040px;margin-inline:auto}
+#games img{display:block;width:100%;height:auto;object-fit:cover;background:var(--wk-well)}
+/* 接著玩 */
+#games .gm-last{position:relative;display:block;width:100%;overflow:hidden;border-radius:var(--wk-r,24px);box-shadow:var(--wk-shadow)}
+.gm-last img{aspect-ratio:16/10}
+.gm-last span{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:1fr auto;align-items:end;gap:0 12px;padding:72px 18px 18px;color:#fff;background:linear-gradient(transparent,#10161f59 40%,#10161fd1)}
+.gm-last em{grid-column:1/-1;font-size:13px}
+.gm-last b{font:700 25px/1.3 var(--wk-serif,serif);letter-spacing:.03em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gm-last i{display:grid;place-items:center;min-height:42px;padding:0 18px;border-radius:21px;font:600 14px/1 var(--wk-sans);color:#1f2c3a;background:#fffffff0;white-space:nowrap}
+.gm-now .gm-rows{margin-top:8px}
+#games .gm-row{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:8px 0;border-bottom:1px solid var(--wk-line)}
+#games .gm-rows li:last-child .gm-row{border:0}
+#games .gm-row img{width:64px;aspect-ratio:4/3;border-radius:12px;flex:none}
+.gm-row span{flex:1}
+.gm-row b{display:block;font:600 15.5px/1.4 var(--wk-sans);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-row em{display:block;font-size:12.5px;line-height:1.45;color:var(--wk-ink-2)}
+/* 目錄 */
+.gm-chips{display:flex;gap:8px;overflow-x:auto;margin:0 calc(var(--g)*-1) 16px!important;padding:2px var(--g) 4px;scrollbar-width:none;max-width:none!important}
+#gm-now:not(:empty)+.gm-chips{margin-top:20px!important}
+.gm-chips::-webkit-scrollbar{display:none}
+#games .gm-chips button{flex:none;min-height:42px;padding:0 16px;border-radius:999px;background:var(--wk-surface);box-shadow:var(--wk-edge);font-weight:500;color:var(--wk-ink-2)}
+#games .gm-chips .on{background:var(--wk-acc-soft);color:var(--wk-ink);font-weight:600}
+.gm-grid{display:grid;gap:22px 14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.gm-tile{display:block;width:100%;align-self:start}
+.gm-tile img{aspect-ratio:4/3;border-radius:18px;box-shadow:var(--wk-shadow)}
+.gm-tile b{display:block;margin:10px 2px 0;font:700 16.5px/1.35 var(--wk-serif,serif)}
+.gm-tile em{display:block;margin:1px 2px 0;font-size:12.5px;line-height:1.5;color:var(--wk-ink-2)}
+.gm-tile small{display:block;margin:1px 2px 0;font-size:12px;color:var(--wk-ink-3)}
+.gm-h{font:700 19px/1.3 var(--wk-serif,serif);margin:30px auto 14px!important}
+#gm-main>.gm-h:first-child{margin-top:4px!important}
+/* 大圖入口 */
+.gm-doors{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.gm-now+.gm-doors{margin-top:22px}
+#games .gm-door{display:flex;align-items:center;gap:16px;width:100%;padding:10px;border-radius:var(--wk-r,24px);background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
+#games .gm-door img{width:132px;aspect-ratio:4/3;border-radius:16px;flex:none}
+.gm-door span{flex:1}
+.gm-door b{display:block;font:700 18px/1.35 var(--wk-serif,serif)}
+.gm-door em{display:block;margin-top:3px;font-size:13px;line-height:1.55;color:var(--wk-ink-2)}
+.gm-door>i{margin-right:8px;color:var(--wk-acc);font-weight:600;font-size:13px;white-space:nowrap}
+.wk-night #games img{filter:brightness(.9)}
+@media (max-width:350px){#games{--g:14px}.gm-grid{grid-template-columns:repeat(2,1fr);gap:18px 10px}#games .gm-door img{width:104px}#games .gm-tabs .wk-seg>button{font-size:12.5px}}
+@media (min-width:760px){.gm-now{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:center}.gm-now:has(.gm-last:only-child){grid-template-columns:minmax(0,560px)}.gm-now .gm-rows{margin:0!important}.gm-chips{max-width:1040px!important;margin-inline:auto!important;padding-inline:0}}

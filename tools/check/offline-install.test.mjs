@@ -52,6 +52,7 @@ const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','
   'rill.mjs','rill-control.mjs','rill-views.mjs','rill-player.mjs','rill-score.mjs','shoal.mjs'].map(n=>'os/festival/'+n),
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
   'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
+const games='os/Games.html',gameFiles=[games,...['app.mjs','catalog.mjs','saves.mjs','games.css'].map(n=>'os/games/'+n)];
 const trips='os/Travel.html';
 const tripFiles=[trips,'os/travel-steps.js',...['app','cx','store','engine','ai','geo','styles','globe','map','card','trips','worlds','steps','from-wander','land-110','land-50','places'].map(n=>'os/travel/'+n+'.mjs'),'os/travel/travel.css'];
 const sharedLive='os/shared/live.mjs';
@@ -383,7 +384,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,quill,festival,trips,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[games,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,quill,festival,trips,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -423,6 +424,8 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       Array.from(APP_REOPEN.find(b=>b[0]===path)).sort(),[...sdkAssets].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===quill)),quillFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===festival)),festivalFiles);
+    const lounge=APP_REOPEN.find(b=>b[0]===games);
+    for(const path of [...gameFiles,'os/shared/markup.mjs'])assert(lounge.includes(path)&&listed.has(scope+path),path);
     const diary=APP_REOPEN.find(b=>b[0]===trips);
     for(const path of [...tripFiles,'os/album-store.js','os/shared/markup.mjs'])assert(diary.includes(path)&&listed.has(scope+path),path);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===widgets)),widgetFiles);
@@ -435,7 +438,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...gameFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       if(path!==pickerHelper)assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }

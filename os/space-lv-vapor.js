@@ -167,7 +167,7 @@ const L = build({
     extra: [
       F('cellar', 'orbs', { name: '懸浮雕塑', tip: '三顆鉻球繞著台座飄。點一下，轉快一點。',
         act: async (c, f, env) => { env.ex.boost && env.ex.boost(); env.audio && env.audio.sfx('whoosh'); return false; } }),
-      F('cellar', 'arcade', { name: '街機', app: { href: 'GameCreator.html', label: '小遊戲中心' }, tip: '螢幕閃 READY!，進入小遊戲中心。', focus: 4.8,
+      F('cellar', 'arcade', { name: '街機', app: { href: 'Games.html#hall', label: '遊戲大廳' }, tip: '螢幕閃 READY!，進入遊戲大廳。', focus: 4.8,
         act: async (c, f, env) => { env.ex.ready && env.ex.ready(); env.audio && env.audio.sfx('switch'); flare(env, 0, 2.6, 200, 1400); await c.focusOn(f, { dist: 4.8 }); await sleep(800); } })
     ],
     async setup(env, ex) {
