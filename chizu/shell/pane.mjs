@@ -1,6 +1,7 @@
 // 一格畫面：載入模組、轉場、記住捲動位置。主畫面、右邊分割、浮動視窗都用它。
 import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../core/lib.mjs';
 import { modules, isOn, setOn, regSig } from '../core/registry.mjs';
+import { hubAt } from '../core/entries.mjs';
 import { PaneCtx, parseHash, direction, go, goBack, closeSplit, HOME } from '../core/router.mjs';
 import { Guard, Empty, Btn, Skeleton } from '../core/ui.mjs';
 import { loadCSS, cx } from '../core/ui/hooks.mjs';
@@ -25,8 +26,9 @@ export function Pane({ hash, id = 'main', onHash }) {
   useEffect(() => { let live = true; setErr(null); const hit = views.get(r.id); if (hit) { setShown(r.id); setView(() => hit); return; } if (!m) return; const t = setTimeout(() => live && setView(null), 160); loadView(r.id).then((v) => { clearTimeout(t); if (live) { setShown(r.id); setView(() => v); } }, (e) => { clearTimeout(t); console.error(e); if (live) setErr(e); }); return () => { live = false; clearTimeout(t); }; }, [r.id, !!m, tries]);
   // 分割畫面自己記得走過哪裡，返回時不影響左邊
   const pane = useMemo(() => {
-    if (id === 'main') return { id, go, back: goBack, width: w, size: sizeOf(w) };
-    return { id, width: w, size: sizeOf(w), go: (h, o = {}) => { if (o.tab) return go(h, o); back.current.push(hash); onHash?.(h); }, back: () => { const h = back.current.pop(); if (h) onHash?.(h); else closeSplit(); } };
+    const hub = hubAt(r);                                                          // 合併的功能在標題旁邊切換
+    if (id === 'main') return { id, go, back: goBack, width: w, size: sizeOf(w), hub };
+    return { id, hub, width: w, size: sizeOf(w), go: (h, o = {}) => { if (o.tab) return go(h, o); back.current.push(hash); onHash?.(h); }, back: () => { const h = back.current.pop(); if (h) onHash?.(h); else closeSplit(); } };
   }, [id, hash, sizeOf(w), Math.round(w / 40)]);
   // 返回時回到剛剛看的位置
   const key = id + r.hash;

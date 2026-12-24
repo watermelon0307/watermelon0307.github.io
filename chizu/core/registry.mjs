@@ -8,6 +8,7 @@ import { check } from './schema.mjs';
 import { nowISO } from './time.mjs';
 import { shortId } from './id.mjs';
 import { keep } from './lang.mjs';
+import { areaOfKind, areaOfTool, readState, writeState, readOf, ok as granted } from './privacy.mjs';
 
 export const modules = new Map(), kinds = new Map(), tools = new Map(), commands = new Map(), widgets = new Map();
 export const regSig = signal(0);
@@ -40,8 +41,12 @@ export function defineKind(k) { kinds.set(k.kind, { icon: 'cube', route: () => n
 export const kindInfo = (kind) => kinds.get(kind) || { kind, name: kind, icon: 'cube', route: () => null, text: (o) => o?.title || '' };
 export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
 export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
-// 這個物件的內容能不能給 AI 看（設了密碼的、私密種類、使用者關掉的種類都不行）
-export function canShareWithAI(o) { if (!o || o.secret) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
+// 這個物件的內容能不能給 AI 看，規則在 privacy.mjs。grants：這段對話同意過的類別
+export const areaOfObject = (o) => areaOfKind(o?.kind, kinds.get(o?.kind));
+export const readStateOf = (o) => readOf(o, kinds.get(o?.kind));
+export const canShareWithAI = (o, grants) => granted(readStateOf(o), areaOfObject(o), grants);
+// 使用者自己裝的外掛、自己設的 Webhook，授權在安裝時給過了，這裡只擋關閉的類別和上鎖的內容。自己附進對話的也是
+export const canLeave = (o) => !['never', 'off'].includes(readStateOf(o));
 // 沒有標題的：種類有 bare（內容）就用第一句話當名字
 const first = (s) => String(s || '').replace(/\s+/g, ' ').trim().split(/[。！？!?]/)[0].slice(0, 28);
 export const titleOf = (o) => keep((o?.title || '').trim()) || first(kindInfo(o?.kind).bare?.(o)) || `未命名的${kindInfo(o?.kind).name}`;
@@ -50,15 +55,23 @@ export const titleOf = (o) => keep((o?.title || '').trim()) || first(kindInfo(o?
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };
 export const PERM_DEFAULT = { read: 'allow', create: 'allow', update: 'ask', delete: 'ask', share: 'ask', external: 'ask' };
 // { name, title, desc, perm, params(JSON Schema), run(args, ctx)→{ message, data?, ids?, open? }, preview?(args)→文字或變更清單, bulk?(args)→筆數,
-//   always?:true（付款、寄信這類：就算設成允許也每次都問）, match?(text, ctx)→null|{ args, score } }
+//   area?（碰到哪一類資料，privacy.mjs 的 id；沒寫就看是哪個模組的）, always?:true（付款、寄信這類：就算設成允許也每次都問）, match?(text, ctx)→null|{ args, score } }
 export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
 export const toolList = () => { regSig.value; return [...tools.values()].filter((t) => !t.module || isOn(t.module)); };
 export function permFor(tool, ctx = {}) {
   const t = typeof tool === 'string' ? tools.get(tool) : tool; if (!t) return 'deny';
   if (!ctx.source || ctx.source === 'user') return 'allow';                        // 使用者自己按的按鈕
-  const own = settings.peek('perm.tool', {})[t.name]; if (own) return own === 'allow' && t.always ? 'ask' : own;
-  const base = { ...PERM_DEFAULT, ...settings.peek('perm.class', {}), ...(ctx.spaceId ? settings.peek('perm.space', {})[ctx.spaceId] : null) }[t.perm];
-  return base === 'allow' && t.always ? 'ask' : base;
+  const a = ctx.source === 'ai' ? areaOfTool(t, modules.get(t.module)) : null; if (a && (t.perm === 'read' ? readState(a) : writeState(a)) === 'off') return 'deny';
+  const own = settings.peek('perm.tool', {})[t.name], always = t.always || (a?.secret && t.perm !== 'read'), here = ctx.spaceId ? settings.peek('perm.space', {})[ctx.spaceId]?.[t.perm] : null;
+  let base = own || here || { ...PERM_DEFAULT, ...settings.peek('perm.class', {}) }[t.perm];
+  if (a && !own && !here && (t.perm === 'update' || a.each)) base = writeState(a);   // 改資料看那一類的設定；個人記憶連新增也看
+  return base === 'allow' && always ? 'ask' : base;
+}
+// AI 讀資料之前：這幾類裡還沒同意的先問一次。ctx.local（在這台裝置上照規則做）不用問
+export async function allowRead(areas, ctx = {}) {
+  if (ctx.source !== 'ai' || ctx.local) return areas.every((a) => readState(a) !== 'off');
+  const need = areas.filter((a) => readState(a) === 'ask' && !ctx.grants?.has(a.id)); if (need.length && !(await ctx.consent?.(need))) return false;
+  return areas.every((a) => readState(a) !== 'off');
 }
 export const toolLog = signal([]);
 const MAXLOG = 400;
@@ -76,7 +89,9 @@ export async function runTool(name, args = {}, ctx = {}) {
   const base = { id: shortId(8), tool: name, title: t.title, perm: t.perm, source: ctx.source || 'user', who: ctx.who || null, at: nowISO(), args };
   let perm = permFor(t, ctx);
   if (perm === 'allow' && ctx.source && ctx.source !== 'user' && t.perm !== 'read' && (t.bulk?.(args) || 1) > 5) perm = 'ask';   // 一次動很多筆，一律先問
-  if (perm === 'deny') { writeLog({ ...base, ok: false, error: '沒有權限' }); throw new Denied(`「${t.title}」目前不允許自動執行，可以到權限設定打開`); }
+  const area = ctx.source === 'ai' ? areaOfTool(t, modules.get(t.module)) : null;
+  if (perm === 'deny') { writeLog({ ...base, ok: false, error: '沒有權限' }); throw new Denied(area && (t.perm === 'read' ? readState(area) : writeState(area)) === 'off' ? `「${area.name}」沒有開放給 AI ${t.perm === 'read' ? '讀取' : '修改'}，可以到「設定 → 隱私與安全」調整` : `「${t.title}」目前不允許自動執行，可以到權限設定打開`); }
+  if (area && t.perm === 'read' && !(await allowRead([area], ctx))) { writeLog({ ...base, ok: false, error: '沒有同意讀取' }); throw new Denied(`你沒有同意讀取「${area.name}」`); }
   if (perm === 'ask') {
     if (!ctx.confirm) throw new Denied(`「${t.title}」需要你確認才能執行`);
     let preview = null; try { preview = await t.preview?.(args, ctx); } catch { /* 預覽做不出來就只列參數 */ }

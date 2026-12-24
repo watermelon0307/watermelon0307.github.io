@@ -4,6 +4,7 @@ import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { tr } from '../core/lang.mjs';
 import { moduleList, commandList, isOn, kinds, kindInfo, titleOf, iconOf, routeOf, finders, runTool, regSig } from '../core/registry.mjs';
+import { entries } from '../core/entries.mjs';
 import { search, searchSig, openSearch } from '../core/search.mjs';
 import { go, link, openSplit } from '../core/router.mjs';
 import { fmtAgo } from '../core/time.mjs';
@@ -40,9 +41,9 @@ function Palette({ close, start, kind0 }) {
 
   const groups = useMemo(() => {
     const out = [], act = (title, items) => { if (items.length) out.push({ title, items }); };
-    const mods = moduleList(), cmds = commandList();
+    const mods = [...entries(), ...moduleList().filter((m) => !isOn(m.id)).map((m) => ({ ...m, href: link(m.id), desc: '目前收起來了' }))], cmds = commandList();
     const cmdItem = (c) => ({ key: 'c' + c.id, icon: c.icon || 'terminal-window', title: c.title, keys: keysOf(c)[0], sub: c.sub, run: () => { remember('c' + c.id); c.run(); } });
-    const modItem = (m) => ({ key: 'm' + m.id, icon: m.icon, title: m.name, sub: isOn(m.id) ? m.desc : '目前收起來了', hash: link(m.id), run: () => { remember('m' + m.id); go(link(m.id)); } });
+    const modItem = (m) => ({ key: 'm' + m.id, icon: m.icon, title: m.name, sub: m.desc, hash: m.href, run: () => { remember('m' + m.id); go(m.href); } });
     const objItem = (o, snippet) => ({ key: o.id, icon: iconOf(o), title: titleOf(o), sub: snippet || kindInfo(o.kind).sub?.(o) || `${kindInfo(o.kind).name}・${fmtAgo(o.updatedAt)}`, hash: routeOf(o), run: () => go(routeOf(o) || '#/apps') });
     if (!term) {
       if (onlyCmd) { act('指令', cmds.map(cmdItem)); return out; }
@@ -52,7 +53,7 @@ function Palette({ close, start, kind0 }) {
     }
     if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));
     const pick = (l, f, n) => l.map((x) => [f(x), x]).filter((x) => x[0] > 0.3).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
-    const m1 = kind ? [] : pick(onlyCmd ? [] : mods, (m) => match(term, m.name, tr(m.name), m.en, m.id, ...(m.alias || [])), 5), c1 = kind ? [] : pick(cmds, (c) => Math.max(match(term, c.title, tr(c.title)), match(term, c.keywords) * 0.8), onlyCmd ? 40 : 5);
+    const m1 = kind ? [] : pick(onlyCmd ? [] : mods, (m) => Math.max(match(term, m.name, tr(m.name), m.short, m.en, m.id), match(term, m.words, m.desc) * 0.6), 5), c1 = kind ? [] : pick(cmds, (c) => Math.max(match(term, c.title, tr(c.title)), match(term, c.keywords) * 0.8), onlyCmd ? 40 : 5);
     act('功能', m1.map(modItem)); extra.forEach(({ f, r }) => act(f.title, r.map((x, i) => ({ key: f.id + i, ...x })))); act('指令', c1.map(cmdItem));
     act('內容', hits.map((h) => objItem(h.object, h.hits?.find((x) => x.field !== 'title')?.snippet)));
     if (!onlyCmd && !kind) act('', [{ key: 'ask', icon: 'cat', tone: 'cheese', title: '問芝芝', sub: `「${q.trim()}」`, keys: 'mod+enter', run: () => ask(q.trim()) }]);
@@ -62,7 +63,7 @@ function Palette({ close, start, kind0 }) {
   const fire = (it, e) => { if (!it) return; close(); if (e?.altKey && it.hash) return openSplit(it.hash); setTimeout(() => it.run(), 0); };
   const key = (e) => { if (e.isComposing) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = (cur + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % Math.max(1, flat.length); setAt(n); list.current?.querySelectorAll('[role=option]')[n]?.scrollIntoView({ block: 'nearest' }); } else if (e.key === 'Enter') { e.preventDefault(); if ((isMac ? e.metaKey : e.ctrlKey) && q.trim()) { close(); ask(q.trim()); } else fire(flat[cur], e); } else if (e.key === 'Tab' && !q) { e.preventDefault(); e.stopPropagation(); setKind(KINDS[(KINDS.findIndex((k) => k[0] === kind) + 1) % KINDS.length][0]); } };
   let n = -1;
-  return html`<div class="sh-find-p" onKeyDown=${key}><div class="sh-find-in"><${Icon} n="magnifying-glass" /><input ref=${inp} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="找東西、開功能，或直接說要做什麼" aria-label="搜尋" role="combobox" aria-expanded="true" aria-controls="sh-find-l" aria-activedescendant=${flat[cur] ? 'sf-' + cur : undefined} autocomplete="off" autocapitalize="off" spellcheck=${false} enterkeyhint="go" />${busy && html`<${Spinner} size=${16} />`}${q && html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { setQ(''); inp.current.focus(); }} />`}</div>
+  return html`<div class="sh-find-p" onKeyDown=${key}><div class="sh-find-in"><${Icon} n="magnifying-glass" /><input ref=${inp} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="搜尋任何內容，或直接說要做什麼" aria-label="搜尋" role="combobox" aria-expanded="true" aria-controls="sh-find-l" aria-activedescendant=${flat[cur] ? 'sf-' + cur : undefined} autocomplete="off" autocapitalize="off" spellcheck=${false} enterkeyhint="go" />${busy && html`<${Spinner} size=${16} />`}${q && html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { setQ(''); inp.current.focus(); }} />`}</div>
     <div class="sh-find-k" role="tablist">${KINDS.filter(([k]) => !k || kinds.has(k)).map(([k, l]) => html`<button type="button" role="tab" key=${k} aria-selected=${k === kind} class=${cx(k === kind && 'is-on')} onClick=${() => { setKind(k); inp.current.focus(); }}>${l}</button>`)}</div>
     <div class="sh-find-l cz-scroll" id="sh-find-l" role="listbox" ref=${list}>${groups.map((g) => html`<section key=${g.title}>${g.title && html`<h4>${g.title}</h4>`}${g.items.map((it) => { n++; const i = n; return html`<button type="button" role="option" id=${'sf-' + i} key=${it.key} aria-selected=${i === cur} class=${cx(i === cur && 'is-on')} onMouseMove=${() => cur !== i && setAt(i)} onClick=${(e) => fire(it, e)}><span class=${cx('sf-ic', it.tone && 't-' + it.tone)}><${Icon} n=${it.icon} /></span><span class="sf-tx"><b><${Mark} text=${it.title} q=${term} /></b>${it.sub && html`<small><${Mark} text=${it.sub} q=${term} /></small>`}</span>${it.keys && !isPhone.value && html`<${Kbd}>${showKey(it.keys)}</${Kbd}>`}</button>`; })}</section>`)}${term && !busy && !hits.length && !onlyCmd && html`<p class="sh-find-0">${searchSig.value.ready ? '內容裡沒有找到。可以換個說法，或直接問芝芝。' : `正在整理搜尋索引（${searchSig.value.done}/${searchSig.value.total}）`}</p>`}</div>
     ${!isPhone.value && html`<footer class="sh-find-f"><span><${Kbd}>↑↓</${Kbd}>選擇</span><span><${Kbd}>${isMac ? '↵' : 'Enter'}</${Kbd}>打開</span><span><${Kbd}>${isMac ? '⌥↵' : 'Alt+Enter'}</${Kbd}>並排打開</span><span><${Kbd}>></${Kbd}>只找指令</span></footer>`}</div>`;

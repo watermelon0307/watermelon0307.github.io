@@ -7,16 +7,22 @@ import { menu, sheet } from './overlay.mjs';
 import { useDrop } from './sort.mjs';
 import { usePane } from '../router.mjs';
 import { settings } from '../settings.mjs';
+import { entry } from '../entries.mjs';
 
 // 每一頁標題列最右邊都有的東西（外殼放「問芝芝」）
 export const headEnd = signal(null);
 export const leave = signal(null);                                                  // 在餘溫裡打開時：收起芝芝，回到芝芝 AI
 export const LeaveBtn = ({ label = '回餘溫' }) => html`<${IconBtn} n="caret-left" label=${label} class="cz-ph-back" onClick=${() => leave.value?.()} />`;
-// title 大標；note 標題旁的小字；sub 一行說明；actions 右上按鈕；tabs 標題下的分頁列；back 顯示返回（函式或 true）；more 三點選單項目；end=false 不放「問芝芝」（右邊還有一格細節時，放在細節那邊）
-export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, style, children, headless, end = true, scrollRef, onScroll }) {
+// 合併起來的功能在標題同一行切換，順序不變，正在看的那個放大。整個模組自己排標題的（對話、Flow）直接用這個
+export function HubTabs({ at, children }) {
+  const pane = usePane(), l = at ? at.hub.parts.map(([p, label]) => { const e = entry(p); return e && { ...e, label }; }).filter(Boolean) : [];
+  return l.length < 2 ? children : html`<nav class="cz-hub" aria-label=${at.hub.name}>${l.map((e) => (e.id === at.part ? html`<span key="on" aria-current="page">${children}</span>` : html`<a key=${e.id} href=${e.href} title=${e.desc} onClick=${(ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); pane.go(e.href); }}>${e.label}</a>`))}</nav>`;
+}
+// title 大標；note 標題旁的小字；sub 一行說明；actions 右上按鈕；tabs 標題下的分頁列；back 顯示返回（函式或 true）；more 三點選單項目；end=false 不放「問芝芝」（右邊還有一格細節時，放在細節那邊）；hub=false 不把標題換成合併功能的切換
+export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, style, children, headless, end = true, hub = true, scrollRef, onScroll }) {
   const pane = usePane(), r = useRef(), sr = scrollRef || r, [stuck, set] = useState(false);
   return html`<div class=${cx('cz-page', wide && 'is-wide', flush && 'is-flush', foot && 'has-foot', c)} style=${style}>
-    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}${!back && leave.value && pane.id === 'main' && isPhone.value && html`<${LeaveBtn} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${end && headEnd.value && html`<${headEnd.value} />`}</div></header>`}
+    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}${!back && leave.value && pane.id === 'main' && isPhone.value && html`<${LeaveBtn} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<${HubTabs} at=${hub && !back && title && pane.hub}><h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1></${HubTabs}>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${end && headEnd.value && html`<${headEnd.value} />`}</div></header>`}
     ${tabs && html`<div class="cz-ph-tabs">${tabs}</div>`}
     <div class="cz-pb" ref=${sr} onScroll=${(e) => { const s = e.currentTarget.scrollTop > 6; if (s !== stuck) set(s); onScroll?.(e); }}>${children}</div>
     ${foot && html`<footer class="cz-pf">${foot}</footer>`}

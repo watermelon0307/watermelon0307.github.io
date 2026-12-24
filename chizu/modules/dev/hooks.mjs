@@ -3,7 +3,7 @@ import { signal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { secrets } from '../../core/secrets.mjs';
-import { canShareWithAI, kindInfo, kinds, titleOf } from '../../core/registry.mjs';
+import { canLeave, kindInfo, kinds, titleOf } from '../../core/registry.mjs';
 import { shortId } from '../../core/id.mjs';
 import { nowISO } from '../../core/time.mjs';
 
@@ -37,6 +37,6 @@ const wait = new Map(), RANK = { update: 0, done: 1, create: 2, delete: 3 };
 export function bootHooks() {
   store.on((e) => {
     if (e.type !== 'change' || e.source === 'undo') return; const l = settings.peek('dev.hooks', []).filter((h) => h.on !== false); if (!l.length) return;
-    for (const c of e.changes || []) { const ev = eventOf(c); if (!ev || !canShareWithAI(c.after) || kindInfo(c.after.kind).private || c.after.sample) continue; const w = wait.get(c.id) || {}; clearTimeout(w.t); if (w.ev === 'create' && ev === 'delete') { wait.delete(c.id); continue; } const best = w.ev && RANK[w.ev] > RANK[ev] ? w.ev : ev; wait.set(c.id, { ev: best, t: setTimeout(() => { wait.delete(c.id); const o = store.peek(c.id) || c.after; for (const h of l) if ((!h.kinds?.length || h.kinds.includes(o.kind)) && (!h.events?.length || h.events.includes(best))) send(h, best, o); }, 2000) }); }
+    for (const c of e.changes || []) { const ev = eventOf(c); if (!ev || !canLeave(c.after) || kindInfo(c.after.kind).private || c.after.sample) continue; const w = wait.get(c.id) || {}; clearTimeout(w.t); if (w.ev === 'create' && ev === 'delete') { wait.delete(c.id); continue; } const best = w.ev && RANK[w.ev] > RANK[ev] ? w.ev : ev; wait.set(c.id, { ev: best, t: setTimeout(() => { wait.delete(c.id); const o = store.peek(c.id) || c.after; for (const h of l) if ((!h.kinds?.length || h.kinds.includes(o.kind)) && (!h.events?.length || h.events.includes(best))) send(h, best, o); }, 2000) }); }
   });
 }

@@ -2,7 +2,7 @@
 // 索引在閒置時分批建立，之後跟著資料變動更新；不會送到外部。
 import { signal } from './lib.mjs';
 import { store, ready } from './store.mjs';
-import { kindInfo, kinds, titleOf, canShareWithAI } from './registry.mjs';
+import { kindInfo, kinds, titleOf, canLeave } from './registry.mjs';
 
 let index = null, building = null;
 const dirty = new Set();
@@ -23,10 +23,10 @@ export async function openSearch() {
 store.on((e) => { const ids = e.ids || (e.changes || []).map((c) => c.id); if (index) ids.forEach((i) => dirty.add(i)); if (e.type === 'import') { index = building = null; } });
 function sync() { for (const id of dirty) { const o = store.peek(id); index.remove(id); if (!skip(o)) index.add(id, docOf(o)); } dirty.clear(); }
 
-// → [{ id, object, score, hits:[{ field, from, to, snippet }] }]。forAI：只回可以給 AI 看的
+// → [{ id, object, score, hits:[{ field, from, to, snippet }] }]。forAI：關閉的類別和上鎖的不回（還沒同意的由呼叫的人去問）
 export async function search(q, { kinds: only, limit = 30, forAI = false, filter } = {}) {
   q = String(q || '').trim(); if (!q) return []; await openSearch(); if (dirty.size) sync();
-  const out = []; for (const r of index.search(q, { kinds: only, limit: limit * 3 })) { const o = store.peek(r.id); if (!o || skip(o) || (forAI && !canShareWithAI(o)) || (filter && !filter(o))) continue; out.push({ ...r, object: o }); if (out.length >= limit) break; }
+  const out = []; for (const r of index.search(q, { kinds: only, limit: limit * 3 })) { const o = store.peek(r.id); if (!o || skip(o) || (forAI && !canLeave(o)) || (filter && !filter(o))) continue; out.push({ ...r, object: o }); if (out.length >= limit) break; }
   return out;
 }
 export async function similar(id, k = 6) { await openSearch(); if (dirty.size) sync(); return index.similar(id, k + 4).map((r) => ({ ...r, object: store.peek(r.id) })).filter((r) => r.object && !skip(r.object)).slice(0, k); }

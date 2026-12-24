@@ -1,4 +1,4 @@
-// 全部功能：所有模組的入口，也在這裡決定要留哪些、收起哪些。
+// 應用中心：所有模組的入口，也在這裡決定要留哪些、收起哪些。
 import { defineModule, modules, isOn, setOn, moduleList } from '../../core/registry.mjs';
 import { effect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -10,9 +10,9 @@ export const isSimple = () => moduleList().every((m) => m.required || SIMPLE.inc
 export function simple(on) { if (on) { settings.set('modules.back', settings.peek('modules.off', [])); settings.set('modules.off', [...modules.values()].filter((m) => !m.required && !SIMPLE.includes(m.id)).map((m) => m.id)); } else { settings.set('modules.off', settings.peek('modules.back', [])); settings.set('modules.back', undefined); } }
 
 defineModule({
-  id: 'apps', name: '全部功能', en: 'All apps', icon: 'squares-four', group: 'system', order: 1, required: true, noNav: true, base: import.meta.url, desc: '所有功能的入口，用不到的可以收起來',
+  id: 'apps', name: '應用中心', short: '應用', en: 'Apps', icon: 'squares-four', group: 'system', order: 1, required: true, base: import.meta.url, desc: '所有功能的入口，用不到的可以收起來',
   commands: [
-    { id: 'apps', title: '全部功能', icon: 'squares-four', keywords: '應用中心 模組 清單', run: () => go('#/apps') },
+    { id: 'apps', title: '應用中心', icon: 'squares-four', keywords: '全部功能 模組 清單', run: () => go('#/apps') },
     { id: 'simple', title: '精簡模式：只留每天會用的', icon: 'minus-circle', keywords: '收起 關閉 模組 簡單', run: () => { simple(!isSimple()); go('#/apps'); } }
   ],
   tools: [

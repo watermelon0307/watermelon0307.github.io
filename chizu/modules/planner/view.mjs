@@ -14,8 +14,9 @@ import { LEVELS, periodOf, levelOf, shift, partsOf, aboveOf, isNow, gone, isPeri
 import { Goal, Mini, AddGoal, tint } from './parts.mjs';
 import { openNew, openWrap } from './edit.mjs';
 import One from './goal.mjs';
+import Goals from './goals.mjs';
 
-export default function Planner({ path, query }) { return path[0] === 'goal' && path[1] ? html`<${One} key=${path[1]} id=${path[1]} />` : html`<${Plan} at=${path.find(isPeriod)} query=${query} />`; }
+export default function Planner({ path, query }) { return path[0] === 'goals' ? html`<${Goals} />` : path[0] === 'goal' && path[1] ? html`<${One} key=${path[1]} id=${path[1]} />` : html`<${Plan} at=${path.find(isPeriod)} query=${query} />`; }
 
 function Plan({ at, query }) {
   const pane = usePane(), narrow = pane.size === 'narrow', level = at ? levelOf(at) : settings.get('planner.level', 'quarter'), period = at || periodOf(level), here = isNow(period), root = useRef(), go = (p) => { settings.set('planner.level', levelOf(p)); pane.go(p === periodOf(levelOf(p)) ? '#/planner' : '#/planner/' + p); };

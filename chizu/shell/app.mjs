@@ -12,7 +12,8 @@ import { matchKey, inField, cx } from '../core/ui/hooks.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { store } from '../core/store.mjs';
 import { toast } from '../core/ui/overlay.mjs';
-import { wide, mid, aiHere, showAI, askOn } from './state.mjs';
+import { wide, mid, aiHere, showAI, askOn, navOver } from './state.mjs';
+import { noteHub } from '../core/entries.mjs';
 import { Sidebar, BottomBar, TopBar, NavFoot } from './nav.mjs';
 import { studio, StudioNav, StudioBar, noteBefore } from './studio.mjs';
 import { Pane } from './pane.mjs';
@@ -28,7 +29,7 @@ export const AskBtn = () => (solo || aiHere.value || askOn.value || route.value.
 headEnd.value = AskBtn;
 export function App() {
   const w = wide.value, m = mid.value, r = route.value, sp = m && !solo ? split.value : null, ai = aiHere.value && w, ratio = settings.get('split.r', 0.5), aw = settings.get('ai.w', 372), box = useRef(), [drag, setDrag] = useState(null), bar = w && !solo && (tabs.value.length > 1 || !!sp), asking = askOn.value && !solo, quiet = bare.value > 0;
-  useEffect(() => { noteBefore(r.hash); }, [r.hash]);
+  useEffect(() => { noteBefore(r.hash); noteHub(r); navOver.value = false; }, [r.hash]);
   useEffect(() => { document.title = [modules.get(r.id)?.name, '芝芝'].filter(Boolean).map(tr).join('・'); }, [r.id]);
   useEffect(() => {
     const h = (e) => {
@@ -39,7 +40,7 @@ export function App() {
     document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h);
   }, []);
   const size = (kind) => ({ onPointerDown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDrag(kind); }, onPointerMove: (e) => { if (drag !== kind) return; const b = box.current.getBoundingClientRect(); if (kind === 'split') settings.set('split.r', Math.max(0.25, Math.min(0.75, (e.clientX - b.left) / b.width))); else settings.set('ai.w', Math.max(300, Math.min(560, innerWidth - e.clientX))); }, onPointerUp: () => setDrag(null), onPointerCancel: () => setDrag(null), onDblClick: () => settings.set(kind === 'split' ? 'split.r' : 'ai.w', undefined), role: 'separator', 'aria-orientation': 'vertical', tabindex: 0, onKeyDown: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; if (kind === 'split') settings.set('split.r', Math.max(0.25, Math.min(0.75, ratio + d * 0.03))); else settings.set('ai.w', Math.max(300, Math.min(560, aw - d * 16))); } });
-  return html`<div class=${cx('sh', w ? 'is-wide' : m ? 'is-mid' : 'is-phone', solo && 'is-solo', drag && 'is-sizing', asking && 'has-ask', quiet && 'is-bare')}>${m && !solo && (studio.value ? html`<${StudioNav} foot=${(full) => html`<${NavFoot} full=${full} />`} />` : html`<${Sidebar} />`)}<main class="sh-main">${bar ? html`<${TopBar} />` : html`<${Slot} at="status" class="sh-slot-status is-float" />`}<div class=${cx('sh-panes', sp && 'is-split')} ref=${box} style=${sp ? { '--sr': ratio } : undefined}><${Pane} id="main" hash=${r.hash} />${sp && html`<div class="sh-sz" aria-label="調整左右寬度" ...${size('split')} /><div class="sh-second"><${Pane} id="split" hash=${sp} onHash=${openSplit} /><div class="sh-second-a"><${IconBtn} n="arrows-out-simple" size="s" label="放到主畫面" onClick=${() => { const h = split.peek(); closeSplit(); go(h); }} /><${IconBtn} n="x" size="s" label="關閉並排" onClick=${closeSplit} /></div></div>`}</div><${Slot} at="dock" />${m && asking && html`<${AskLine} float />`}</main>
+  return html`<div class=${cx('sh', w ? 'is-wide' : m ? 'is-mid' : 'is-phone', solo && 'is-solo', drag && 'is-sizing', asking && 'has-ask', quiet && 'is-bare')}>${m && !solo && (studio.value ? html`<${StudioNav} foot=${(full) => html`<${NavFoot} full=${full} />`} />`  : html`<${Sidebar} />${!w && navOver.value && html`<div class="sh-over" onPointerDown=${(e) => { if (e.target === e.currentTarget) navOver.value = false; }}><${Sidebar} over /></div>`}`)}<main class="sh-main">${bar ? html`<${TopBar} />` : html`<${Slot} at="status" class="sh-slot-status is-float" />`}<div class=${cx('sh-panes', sp && 'is-split')} ref=${box} style=${sp ? { '--sr': ratio } : undefined}><${Pane} id="main" hash=${r.hash} />${sp && html`<div class="sh-sz" aria-label="調整左右寬度" ...${size('split')} /><div class="sh-second"><${Pane} id="split" hash=${sp} onHash=${openSplit} /><div class="sh-second-a"><${IconBtn} n="arrows-out-simple" size="s" label="放到主畫面" onClick=${() => { const h = split.peek(); closeSplit(); go(h); }} /><${IconBtn} n="x" size="s" label="關閉並排" onClick=${closeSplit} /></div></div>`}</div><${Slot} at="dock" />${m && asking && html`<${AskLine} float />`}</main>
     ${ai && html`<div class="sh-sz is-ai" aria-label="調整芝芝面板寬度" ...${size('ai')} /><aside class="sh-ai" style=${{ width: aw + 'px' }}><${AIPanel} dock onClose=${() => showAI(false)} /></aside>`}
     ${!m && !solo && (studio.value ? html`<${StudioBar} />` : html`<${BottomBar} asking=${asking} />`)}${!ai && !asking && settings.get('ai.fab', false) && r.id !== 'chat' && html`<button type="button" class="sh-fab cz-glass" aria-label="叫芝芝" title="芝芝" onClick=${() => showAI(true)}><${Face} size=${38} /></button>`}
     <${Slot} at="overlay" /><${Overlays} /><${DragLayer} /><${Alerts} /></div>`;

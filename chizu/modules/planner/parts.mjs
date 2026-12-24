@@ -37,10 +37,10 @@ export function goalMenu(g, { go, here } = {}) {
 export function dropGoal(g) { const kids = kidsOf(g.id); store.tx(`刪掉「${titleOf(g)}」`, () => { kids.forEach((k) => store.update(k.id, { parentId: g.parentId || null, ...(!g.parentId && { color: colorOf(g) }) })); store.remove([g.id]); }); toast(`「${titleOf(g)}」移到垃圾桶${kids.length ? '，拆出來的還在' : ''}`, { undo: true, icon: 'trash' }); }
 
 /** 這一段的目標：大的那一種 */
-export function Goal({ g }) {
+export function Goal({ g, when }) {
   const pane = usePane(), r = progressOf(g), at = (a) => menu(a, goalMenu(g, { go: pane.go }), { title: titleOf(g) }), press = usePress(at, (e) => { if (!e.target.closest('button')) pane.go('#/planner/goal/' + g.id); }), done = g.status === 'done', off = g.status === 'paused';
   return html`<article class=${cx('pl-g', done && 'is-done', off && 'is-off')} data-id=${g.id} tabindex="0" aria-label=${titleOf(g)} style=${tint(g)} ...${press} onKeyDown=${(e) => { if (e.target === e.currentTarget && e.key === 'Enter') pane.go('#/planner/goal/' + g.id); }}>
-    <${Check} on=${done} label=${`達成「${titleOf(g)}」`} onChange=${(v) => reach(g, v)} /><div><h3>${titleOf(g)}</h3>${!done && !off && html`${r.by !== 'none' && html`<${Bar} g=${g} v=${r.v} />`}${g.keyResults?.length > 0 ? html`<div class="pl-krs">${g.keyResults.map((k) => html`<${Kr} key=${k.id} g=${g} k=${k} title=${g.keyResults.length > 1 ? k.title : ''} />`)}</div>` : r.by === 'parts' && html`<small>${r.done}/${r.total} 做完了</small>`}`}${off && html`<small>先放著</small>`}</div>${!done && !off && r.by !== 'none' && html`<b class="pl-pct">${pct(r.v)}</b>`}<${IconBtn} n="dots-three" size="s" label="更多" onClick=${(e) => at(e.currentTarget)} /></article>`;
+    <${Check} on=${done} label=${`達成「${titleOf(g)}」`} onChange=${(v) => reach(g, v)} /><div><h3>${titleOf(g)}${when && html`<em>${when}</em>`}</h3>${!done && !off && html`${r.by !== 'none' && html`<${Bar} g=${g} v=${r.v} />`}${g.keyResults?.length > 0 ? html`<div class="pl-krs">${g.keyResults.map((k) => html`<${Kr} key=${k.id} g=${g} k=${k} title=${g.keyResults.length > 1 ? k.title : ''} />`)}</div>` : r.by === 'parts' && html`<small>${r.done}/${r.total} 做完了</small>`}`}${off && html`<small>先放著</small>`}</div>${!done && !off && r.by !== 'none' && html`<b class="pl-pct">${pct(r.v)}</b>`}<${IconBtn} n="dots-three" size="s" label="更多" onClick=${(e) => at(e.currentTarget)} /></article>`;
 }
 /** 欄裡的小目標 */
 export function Mini({ g }) {

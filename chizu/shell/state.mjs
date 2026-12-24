@@ -19,4 +19,7 @@ export function showAI(on = !aiOpen.peek()) { aiOpen.value = on; if (wide.peek()
 export const aiHere = computed(() => aiOpen.value && !(route.value.id === 'chat'));   // 已經在芝芝的全頁對話時，不再開一份
 // 一句話輸入列：開著芝芝面板時面板裡就有輸入框，不重複放
 export const askOn = computed(() => !!modules.get(route.value.id)?.ask && !bare.value && !(wide.value && aiHere.value) && (regSig.value, true));
+// 側邊欄：電腦可以收成只有圖示；平板平常是圖示，按一下拉出完整的，選完就收回去
 export const navFull = computed(() => wide.value && settings.get('nav.full', true) && !(split.value && aiHere.value));
+export const navOver = signal(false);
+export const flipNav = () => { if (wide.peek()) settings.set('nav.full', !navFull.peek()); else navOver.value = !navOver.peek(); };

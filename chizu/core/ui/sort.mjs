@@ -1,6 +1,7 @@
 // 拖曳：滑鼠按住就拖，觸控按住 0.22 秒再拖（這樣才不會跟捲動打架）。
 // 1) 排序：useSort(容器ref, { onSort({ id, from, to, index }), handle? })
 //    容器裡每個清單加 data-list="清單id"，每個項目加 data-id="項目id"。可以跨清單拖；清單外面那一整塊（含標題）加 data-zone，放在標題上也算進去。
+//    裡外兩層都能排的（側欄的分類與功能）：外層給 handle＋hold，內層用 lists 指定只認哪一種清單、用 skip 避開外層的把手。
 //    給了 data:(id)=>({ type:'object', ids:[…], title }) 的話，同一個項目也能拖出去，放到 2) 的放置區（例如側邊清單的資料夾）。
 // 2) 跨區拖放：useDrag(ref, () => ({ type:'object', ids:[…], title }))、useDrop(ref, { accept, onOver, onDrop(data, { x, y, clientX, clientY }) })
 //    例如把便利貼、待辦拖到日曆的某個時間。
@@ -17,23 +18,24 @@ let lastDrag = 0;
 export const justDragged = () => Date.now() - lastDrag < 120;                       // 拖完的那一下 click 不算點擊
 
 // 自己畫拖曳畫面的地方（日曆的格子、時間軸）用這個，手感才會跟其他地方一樣：begin(e, s) 回傳 false 就不拖；move、end(e, s, 取消了嗎)
-export function press(el, { delay = 220, handle, skip, begin, move, end }) {
+// handle：只有抓著這裡才能拖，觸控一碰就拖；整條標題都是把手的加 hold，要先按住，才不會一捲動就拖走
+export function press(el, { delay = 220, handle, hold, skip, begin, move, end }) {
   const down = (e) => {
     if (e.button || e.isPrimary === false || (handle && !e.target.closest(handle)) || e.target.closest(skip || 'input,textarea,select,[contenteditable=true],[data-nodrag]')) return;
-    const s = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, el: e.target, mouse: e.pointerType === 'mouse' };
+    const s = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, el: e.target, mouse: e.pointerType === 'mouse' }, quick = s.mouse || (handle && !hold);
     const go = (ev) => { if (s.on) return; if (!begin(ev, s)) { off(); return; } claimHold(off); s.on = true; try { el.setPointerCapture(s.id); } catch { /* 指標已放開 */ } document.body.classList.add('is-dragging'); };
     // 觸控按住之後先「拿起來」，手指真的動了才開始拖；一直沒動就讓給長按選單
-    const t = s.mouse || handle ? 0 : setTimeout(() => { s.held = true; navigator.vibrate?.(8); }, delay);
-    const mv = (ev) => { if (ev.pointerId !== s.id) return; const d = Math.hypot(ev.clientX - s.x, ev.clientY - s.y); if (!s.on) { if (s.mouse || handle) { if (d > 4) go(ev); } else if (s.held) { if (d > 6) go(ev); } else if (d > 9) { off(); return; } } if (s.on) { ev.preventDefault(); move(ev, s); } };
+    const t = quick ? 0 : setTimeout(() => { s.held = true; navigator.vibrate?.(8); }, delay);
+    const mv = (ev) => { if (ev.pointerId !== s.id) return; const d = Math.hypot(ev.clientX - s.x, ev.clientY - s.y); if (!s.on) { if (quick) { if (d > 4) go(ev); } else if (s.held) { if (d > 6) go(ev); } else if (d > 9) { off(); return; } } if (s.on) { ev.preventDefault(); move(ev, s); } };
     const tm = (ev) => { if (s.on || s.held) ev.preventDefault(); };
     const up = (ev) => { if (ev.pointerId !== s.id) return; const was = s.on; off(); if (was) { lastDrag = Date.now(); end(ev, s, ev.type === 'pointercancel'); } };
     const esc = (ev) => { if (ev.key === 'Escape' && s.on) { ev.stopPropagation(); off(); end(ev, s, true); } };
     const off = () => { clearTimeout(t); free(); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('touchmove', tm); removeEventListener('keydown', esc, true); document.body.classList.remove('is-dragging'); };
     const free = holdOn(off); addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('touchmove', tm, { passive: false }); addEventListener('keydown', esc, true);
   };
-  const click = (e) => { if (justDragged()) { e.preventDefault(); e.stopPropagation(); } };
-  el.addEventListener('pointerdown', down); el.addEventListener('click', click, true);
-  return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('click', click, true); };
+  const click = (e) => { if (justDragged()) { e.preventDefault(); e.stopPropagation(); } }, native = (e) => { if (!e.target.closest?.('[draggable=true]')) e.preventDefault(); };   // 連結和圖片：不讓瀏覽器搶走拖曳
+  el.addEventListener('pointerdown', down); el.addEventListener('click', click, true); el.addEventListener('dragstart', native);
+  return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('click', click, true); el.removeEventListener('dragstart', native); };
 }
 export function autoScroll(x, y) { let el = document.elementFromPoint(x, y); while (el && el !== document.body) { const s = getComputedStyle(el), r = el.getBoundingClientRect(); if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 2) { if (y < r.top + 56) el.scrollTop -= 9; else if (y > r.bottom - 56) el.scrollTop += 9; } if (/(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 2) { if (x < r.left + 48) el.scrollLeft -= 9; else if (x > r.right - 48) el.scrollLeft += 9; } el = el.parentElement; } }
 
@@ -42,7 +44,7 @@ export function useSort(ref, opts) {
   useEffect(() => {
     const root = ref.current; if (!root) return;
     let g = null, raf = 0;
-    const lists = () => (root.dataset.list !== undefined ? [root] : [...root.querySelectorAll('[data-list]')]);
+    const lists = () => (root.dataset.list !== undefined ? [root] : [...root.querySelectorAll(opts.lists || '[data-list]')]);
     const items = (l) => [...l.querySelectorAll('[data-id]')].filter((x) => x.closest('[data-list]') === l && x !== g?.item);
     const clear = () => { for (const l of lists()) { l.classList.remove('is-over'); items(l).forEach((i) => { i.style.transform = ''; }); } };
     // 離指標最近的清單。左右算得比較重：在看板某一欄的空白處放開，要進那一欄，不是隔壁比較長的那欄
@@ -55,7 +57,7 @@ export function useSort(ref, opts) {
       for (const l of L) { l.classList.toggle('is-over', l === hit); const list = items(l); list.forEach((it, i) => { const same = l === g.home; let s = 0; if (same && i >= g.start) s -= 1; if (l === hit && i >= at) s += 1; const size = l.dataset.axis === 'x' ? g.w : g.h; it.style.transform = wrap || l.dataset.axis === 'grid' ? (l === hit && i === at ? 'translateX(6px)' : '') : s ? (l.dataset.axis === 'x' ? `translateX(${s * size}px)` : `translateY(${s * size}px)`) : ''; }); }
     };
     const off = press(root, {
-      delay: 220, handle: opts.handle, skip: opts.skip,
+      delay: 220, handle: opts.handle, hold: opts.hold, skip: opts.skip,
       begin(e, s) {
         const it = s.el.closest?.('[data-id]'); if (!it || !root.contains(it) || o.current.disabled) return false;
         const list = it.closest('[data-list]'); if (!list) return false;
