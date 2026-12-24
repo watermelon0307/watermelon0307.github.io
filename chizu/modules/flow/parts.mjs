@@ -66,8 +66,9 @@ const RISK = { read: 0, create: 1, update: 2, share: 3, external: 3, delete: 4 }
 const PermAsk = ({ flow, list, close, ok }) => html`<div class="fs-perm"><p>${`「${flow.title}」會用到下面這些。只在這條流程裡有效，之後可以在「權限」收回。`}</p>
   <ul>${list.slice().sort((a, b) => RISK[b.level] - RISK[a.level]).map((p) => html`<li key=${p.id}><${Icon} n=${p.icon} /><span><b>${p.name}</b><small>${p.desc}${p.steps.length ? `（${p.steps.join('、')}）` : ''}</small></span><em class=${cx('fs-lv', RISK[p.level] > 2 && 'is-out')}>${p.levelName}</em></li>`)}</ul>
   <footer><${Btn} onClick=${() => close(false)}>先不要</${Btn}><${Btn} kind="primary" onClick=${() => close(true)}>${ok}</${Btn}></footer></div>`;
-export async function askPerms(flow, ok = '允許') {
-  const list = missingPerms(flow); if (!list.length) return true;
+// only：只問某一步要用的（試一步的時候）
+export async function askPerms(flow, ok = '允許', only = null) {
+  const list = missingPerms(only ? { ...flow, nodes: flow.nodes.filter((n) => n.id === only) } : flow); if (!list.length) return true;
   const yes = await dialog(({ close }) => html`<${PermAsk} flow=${flow} list=${list} close=${close} ok=${ok} />`, { title: '需要你的允許', icon: 'shield-check' }).done;
   if (!yes) return false;
   store.update(flow.id, { granted: [...new Set([...(flow.granted || []), ...list.map((p) => p.id)])], permissions: neededPermissions(flow) }, { label: `允許「${flow.title}」的權限` });

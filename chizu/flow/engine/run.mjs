@@ -14,6 +14,7 @@ import { resolveParams } from '../expr.mjs';
 import { saveRun, slimRun } from '../runs.mjs';
 import { addSpent, limitsLeft } from '../cost.mjs';
 import { keepUndo, undoWrite } from '../nodes/util.mjs';
+import { permInfo } from '../nodes/perms.mjs';
 import { plan, lastNodes, SETTLED } from './graph.mjs';
 import { listen, tell } from './bus.mjs';
 
@@ -129,7 +130,7 @@ export class Runner {
     const params = resolveParams(n.params, def.fields, scope), miss = (def.fields || []).find((x) => x.required && (!x.when || x.when(params)) && (params[x.id] === null || params[x.id] === undefined || (typeof params[x.id] === 'string' && !params[x.id].trim()) || (Array.isArray(params[x.id]) && !params[x.id].length && x.type !== 'list')));
     if (miss) throw err(n.params?.[miss.id] ? `「${miss.label}」用到的內容是空的，前面的步驟沒有給。` : `還沒填「${miss.label}」。`, 'input', { field: miss.id });
     this.step(key, { input: slimInput(params) });
-    const lack = permOf({ ...n, params }).filter((p) => !isGranted(f.granted, p)); if (lack.length && mode !== 'draft' && !this.free) throw err(`這一步需要你先允許：${lack.join('、')}`, 'permission', { perms: lack });
+    const lack = permOf({ ...n, params }).filter((p) => !isGranted(f.granted, p)); if (lack.length && mode !== 'draft' && !this.free) throw err(`這一步需要你先允許：${lack.map((p) => permInfo(p).name).join('、')}`, 'permission', { perms: lack });
     const changes = def.level !== 'read', ctx = this.context(n, def, key, params, scope);
     if (changes && (mode === 'draft' || (mode === 'test' && !this.real))) { const text = await Promise.resolve(def.preview?.(ctx)).catch((e) => `還看不出會做什麼：${e.message}`); return this.settle(n, key, scope, { ...Object.fromEntries(outputsOf(n).map((o) => [o.id, structuredClone(o.sample ?? null)])), $draft: true, $preview: text || `會執行「${n.name}」` }); }
     if (changes && live && f.executionMode === 'approval' && (!this.agreed || def.always)) await this.consent(n, def, key, ctx, scope);

@@ -49,7 +49,7 @@
 
 /* ── 手機底部分頁 ── */
 /* 工作室（Flow、造物…）的側欄與底欄：240 / 64，選單換成它自己的 */
-.sh-nav.is-studio.is-full { width: 240px; } .sh-st { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--r-b); background: var(--accent-soft); color: var(--ink); --ic: 19px; } .is-studio .sh-logo > span:last-child:not(.sh-st) { flex-direction: column; align-items: flex-start; gap: 3px; } .is-studio .sh-logo b { font-size: 1rem; } .is-studio .sh-logo small { letter-spacing: 0; }
+.sh-nav.is-studio.is-full { width: 240px; } .sh-st { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--r-b); background: var(--accent-soft); color: var(--ink); --ic: 19px; } .sh-nav .sh-logo > .sh-st { display: grid; place-items: center; } .is-studio .sh-logo > span:last-child:not(.sh-st) { flex-direction: column; align-items: flex-start; gap: 3px; } .is-studio .sh-logo b { font-size: 1rem; } .is-studio .sh-logo small { letter-spacing: 0; }
 .sh-leave { margin: 0 12px 10px; color: var(--ink-3); font-size: var(--fs-s); --ic: 16px; height: 32px; } .sh-act { flex: 1; } .is-studio .sh-list hr { margin: 8px 10px; }
 .is-rail .sh-leave { margin: 0 6px 8px; } .is-rail .sh-act { flex: none; }
 .is-wide .sh-nav.is-studio.is-rail { width: 64px; } .is-wide .is-studio.is-rail .sh-list { padding: 0 10px 14px; } .is-wide .is-studio.is-rail .sh-it { height: 44px; --ic: 20px; } .is-wide .is-studio.is-rail .sh-it > span { display: none; } .is-wide .is-studio.is-rail .sh-leave { margin: 0 10px 8px; }

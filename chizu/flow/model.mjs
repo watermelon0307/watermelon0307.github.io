@@ -154,7 +154,7 @@ export function layout(flow, { x = 0, y = 0 } = {}) {
     const rank = new Map();                                                         // 同一層依前一步的上下順序與輸出口排，線才不會交叉
     cols.forEach((col, i) => { const key = (id) => { const ds = nodeOf(flow, id).dependsOn.map(parseDep).filter((d) => rank.has(d.id)); return ds.length ? ds.reduce((s, d) => s + rank.get(d.id) + Math.max(0, portsOf(nodeOf(flow, d.id)).findIndex((p) => p.id === d.port)) * 0.01, 0) / ds.length : 0; }; if (i) col.sort((a, b) => key(a) - key(b)); col.forEach((id, k) => rank.set(id, k - (col.length - 1) / 2)); });
     const hs = cols.map((c) => c.reduce((s, id) => s + size(id).h + GAP_Y, -GAP_Y)), H = Math.max(NODE_H, ...hs), rel = new Map(); let cx = 0;
-    cols.forEach((col, i) => { let cy = (H - hs[i]) / 2; const w = Math.max(...col.map((id) => size(id).w)); for (const id of col) { rel.set(id, { x: cx, y: cy }); cy += size(id).h + GAP_Y; } cx += w + GAP_X; });
+    cols.forEach((col, i) => { let cy = (H - hs[i]) / 2; const w = Math.max(...col.map((id) => size(id).w)); for (const id of col) { rel.set(id, { x: cx, y: cy }); cy += size(id).h + GAP_Y; } cx += w + GAP_X + (col.some((id) => portsOf(nodeOf(flow, id)).length > 1) ? 36 : 0); });          // 有好幾個出口的，留位置寫每條路的名稱
     pos.set(parent, rel); return { w: Math.max(NODE_W, cx - GAP_X) + LOOP_PAD.x * 2, h: H + LOOP_PAD.top + LOOP_PAD.bottom, ih: H };
   };
   const all = place(null), abs = new Map();

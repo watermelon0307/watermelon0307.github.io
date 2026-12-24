@@ -22,7 +22,7 @@ export function useRun(id) {
 }
 // 已經打開來看了，那張提醒卡就收掉
 export const useSeen = (hash) => useEffect(() => { if (hash) for (const a of alerts.value) if (a.open === hash) dismiss(a.key); }, [hash, alerts.value]);
-const asText = (v) => { if (v === null || v === undefined || v === '') return ''; if (typeof v === 'string') return v; if (Array.isArray(v)) return v.map((x) => '- ' + (typeof x === 'object' && x ? x.title || x.name || x.text || JSON.stringify(x) : String(x))).join('\n'); if (typeof v === 'boolean') return ''; if (typeof v === 'object') return v.text || v.message || JSON.stringify(v, null, 2); return String(v); };
+const asText = (v) => { if (v === null || v === undefined || v === '') return ''; if (typeof v === 'string') return /^\d{4}-\d\d-\d\dT\d\d:\d\d[\d:.]*(?:Z|[+-]\d\d:\d\d)?$/.test(v) ? dayAt(v) : v; if (Array.isArray(v)) return v.map((x) => '- ' + (typeof x === 'object' && x ? x.title || x.name || x.text || JSON.stringify(x) : String(x))).join('\n'); if (typeof v === 'boolean') return ''; if (typeof v === 'object') return v.text || v.message || JSON.stringify(v, null, 2); return String(v); };
 const linkOf = (o) => { const c = o && typeof o === 'object' ? [o.open, o.note?.url, o.event?.url, o.task?.url, o.url] : []; return c.find((u) => typeof u === 'string' && u.startsWith('#/')); };
 /** 一步的輸出 → 給人看的樣子 */
 export function Output({ s, def }) {
@@ -33,7 +33,7 @@ export function Output({ s, def }) {
 }
 
 // 停下來等你：流程整份先看過、某一步要確認、或要你填資料
-function AskBox({ run, k, s }) {
+export function AskBox({ run, k, s }) {
   const a = s.ask || {}, [val, set] = useState(null), [vals, setVals] = useState(() => Object.fromEntries((a.fields || []).map((f) => [f.id, f.default]))), [note, setNote] = useState(''), [busy, setBusy] = useState(false), name = run.flow?.nodes?.find((n) => n.id === k.split('.').pop())?.name;
   const go = async (ok, extra = {}) => { setBusy(true); try { await approve(run.id, k, { ok, ...extra }); } catch (e) { toast(e.message, { tone: 'bad' }); } setBusy(false); }, text = asText(a.show);
   if (a.kind === 'input') return html`<section class="fs-gate"><h2><${Icon} n="pencil" />${a.title || '幫我填一下'}</h2><div class="cz-form">${(a.fields || []).map((f) => html`<${FlowField} key=${f.id} f=${{ ...f, vars: false }} value=${vals[f.id]} onChange=${(v) => setVals({ ...vals, [f.id]: v })} />`)}</div><footer><${Btn} kind="plain" onClick=${() => go(false)}>不填，停在這裡</${Btn}><${Btn} kind="primary" busy=${busy} onClick=${() => go(true, { value: vals })}>送出，繼續</${Btn}></footer></section>`;

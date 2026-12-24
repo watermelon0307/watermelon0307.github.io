@@ -54,7 +54,7 @@ function finish(r, x) {
   r.unlock?.(); mine.delete(r.id); pump();
 }
 // 停下來等你的時候提醒一次；人已經在看那一頁就不用
-function asked(run) { const here = typeof location !== 'undefined' && location.hash.includes(run.id); if (!here || document.hidden) announce({ key: 'flow-ask-' + run.id, title: `「${run.name}」等你確認`, body: '看過之後才會繼續', icon: 'shield-check', open: '#/flow/run/' + run.id }); }
+function asked(run) { const here = typeof location !== 'undefined' && (location.hash.includes(run.id) || (run.flowId && location.hash.startsWith('#/flow/edit/' + run.flowId))); if (!here || document.hidden) announce({ key: 'flow-ask-' + run.id, title: `「${run.name}」等你確認`, body: '看過之後才會繼續', icon: 'shield-check', open: '#/flow/run/' + run.id }); }
 
 /** 子流程：等它做完就回傳最後的結果 */
 async function sub(flowId, data, { wait = true, depth, signal: sig } = {}) {
