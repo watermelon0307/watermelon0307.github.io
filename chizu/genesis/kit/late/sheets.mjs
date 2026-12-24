@@ -36,7 +36,8 @@ function Importer(v) {
 
 // ---------- 文字比對 ----------
 function TextDiff(v) {
-  const { p, design } = v, [a, setA] = useState(null), [b, setB] = useState(null), x = a ?? words(p.a), y = b ?? words(p.b), [out, setOut] = useState(null), edit = p.edit !== false;                    // out 是 null＝還沒比過（比對的程式用到才下載），這時候不能先說「一模一樣」 useEffect(() => { setA(null); setB(null); }, [p.a, p.b]);
+  // out 是 null＝還沒比過（比對的程式用到才下載），這時候不能先說「一模一樣」
+  const { p, design } = v, [a, setA] = useState(null), [b, setB] = useState(null), x = a ?? words(p.a), y = b ?? words(p.b), [out, setOut] = useState(null), edit = p.edit !== false; useEffect(() => { setA(null); setB(null); }, [p.a, p.b]);
   useEffect(() => { let here = true; const t = setTimeout(() => loadDiff().then((m) => here && setOut(m.diffWords(x, y)), () => {}), 120); return () => { here = false; clearTimeout(t); }; }, [x, y]);
   const count = (op) => [...(out || []).filter((q) => q.op === op).map((q) => q.text).join('').replace(/\s/g, '')].length, plus = count('add'), minus = count('del');
   return html`<div class="gk-dif">${edit && html`<div class="gk-dif-e"><label><span>原本的</span><${Area} value=${x} rows=${3} max=${260} placeholder="貼上原本的" aria-label="原本的" onInput=${(t) => !design && setA(t)} /></label><label><span>改過的</span><${Area} value=${y} rows=${3} max=${260} placeholder="貼上改過的" aria-label="改過的" onInput=${(t) => !design && setB(t)} /></label></div>`}

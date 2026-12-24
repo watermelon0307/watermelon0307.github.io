@@ -42,3 +42,17 @@ test('範例的收據：小島服飾和青田電器不是同一張', () => withF
   const names = await page.evaluate(async () => { const m = await K.load('modules/receipts/samples.mjs'), T = await K.load('core/time.mjs'); await m.default({ create: (k, o) => K.store.create(k, o), day: (n) => T.addDays(T.today(), n) }); await K.D.load(); await K.until(() => ['小島服飾', '青田電器'].every((n) => K.D.allRows().some((r) => r.name.startsWith(n)))); const { scanLike } = await K.load('modules/files/scan.mjs'), rows = K.D.allRows(); return { rows: rows.map((r) => r.name), strict: (await scanLike(rows, { limit: 11 })).map((g) => g.map((r) => r.name)), loose: (await scanLike(rows, { limit: 22 })).map((g) => g.map((r) => r.name)) }; });
   assert.ok(names.rows.some((n) => n.startsWith('青田電器')) && names.rows.some((n) => n.startsWith('小島服飾')), JSON.stringify(names.rows)); assert.deepEqual(names.strict, []); assert.deepEqual(names.loose, []);
 }));
+
+// 大圖比對的結果會存起來。但「這一次圖解不開」不是「比過了不一樣」：存了的話，之後再掃幾次都不會重比
+test('大圖一時解不開：這次先不算同一張，但不記成「不是同一張」，下次掃描會重新比', () => withFiles(async (page) => {
+  const got = await page.evaluate(async () => {
+    const { F } = window.K, font = (s, w = 400) => `${w} ${s}px "Noto Sans CJK TC","Noto Sans TC",sans-serif`, c = Object.assign(document.createElement('canvas'), { width: 960, height: 1320 }), g = c.getContext('2d'); g.fillStyle = '#fdfdfb'; g.fillRect(0, 0, 960, 1320); g.fillStyle = '#222'; g.textAlign = 'center'; g.font = font(64, 600); g.fillText('房租收據', 480, 160); g.font = font(48); g.textAlign = 'left'; ['承租人　林小永', '月份　2026／01', '日期　2026/01/05', '地址　永和區中正路 100 號', '單號　RN-20260105'].forEach((t, k) => g.fillText(t, 80, 320 + k * 104)); g.font = font(60, 600); g.fillText('金額　9,500', 80, 940);
+    const small = Object.assign(document.createElement('canvas'), { width: 576, height: 792 }), sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(c, 0, 0, 576, 792); const file = async (cv, name) => F(await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.88)), name, 'image/jpeg');
+    await K.D.addFiles([await file(c, '房租一月.jpg'), await file(small, '房租一月 縮小.jpg')]); const rows = K.D.allRows().filter((r) => r.name.startsWith('房租一月')), { scanLike } = await K.load('modules/files/scan.mjs'), names = (l) => l.map((x) => x.map((r) => r.name).sort());
+    // 只讓「用大圖比」那一步解不開（看長相、細看用的小圖照常），就像手機記憶體不夠時一次解兩張大圖
+    const real = window.createImageBitmap; let failed = 0; window.createImageBitmap = function (...a) { if (window.noPaper && /samePaper/.test(new Error().stack)) { failed++; return Promise.reject(new DOMException('解不開', 'InvalidStateError')); } return real.apply(this, a); };
+    window.noPaper = true; const bad = names(await scanLike(rows, { limit: 11 })); window.noPaper = false; const good = names(await scanLike(rows, { limit: 11 })), again = names(await scanLike(rows, { limit: 11 })); window.createImageBitmap = real; return { rows: rows.length, failed, bad, good, again };
+  });
+  assert.equal(got.rows, 2); assert.ok(got.failed > 0, '這個測試要真的讓大圖解不開'); assert.deepEqual(got.bad, [], '解不開的那一次不能硬說是同一張');
+  assert.deepEqual(got.good, [['房租一月 縮小.jpg', '房租一月.jpg']], '解得開之後要重新比，認得出是同一張'); assert.deepEqual(got.again, got.good); assert.deepEqual(page.errors, []);
+}));

@@ -8,7 +8,7 @@ import { Gone, Lazy } from '../home/life/kit.mjs';
 import { KINDS, clock, create, get, list, secondsOf, urlOf } from './data.mjs';
 import { ShotThumb, StoryMap, stats } from './thumb.mjs';
 import { Line } from './progress.mjs';
-import { finalText, isFinal } from './state.mjs';
+import { finalText, isFinal } from './final.mjs';
 import { stageName } from './stage.mjs';
 
 const work = (o) => (o.workId ? store.get(o.workId)?.title : '') || '';

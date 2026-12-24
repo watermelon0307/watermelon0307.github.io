@@ -57,4 +57,12 @@ await withBrowser(async ({ open }) => {
     hold = 4000; sent.length = 0; await page.evaluate(() => { wipe(); C.newChat(); go('#/today'); }); const box = page.getByLabel('告訴芝芝你想記下什麼').first(), say = async (t) => { await box.fill(t); await box.press('Enter'); };
     await say('陪我聊聊主角為什麼怕冷'); await page.waitForFunction(() => C.session().busy.peek()); hold = 0; await say('陪我想三個書名'); await page.waitForFunction(() => { const m = C.session().messages.peek(); return m.at(-2)?.text === '陪我想三個書名' && m.at(-1).state === 'done'; }); assert.deepEqual(page.errors.filter((e) => !/ERR_ABORTED|ERR_FAILED/.test(e)), []);
   });
+  // 對話面板自己的輸入框以前忙的時候直接不理：按了 Enter 沒反應、沒提示。要和底部那一列一樣
+  await test('對話面板的輸入框也一樣：芝芝還在回答時按 Enter，停下前一句，這一句送得出去、輸入框清空', async () => {
+    hold = 4000; sent.length = 0; await page.evaluate(() => { wipe(); C.newChat(); go('#/chat'); }); const box = page.getByLabel('訊息').first(); await box.waitFor();
+    await box.fill('陪我聊聊主角為什麼怕冷'); await box.press('Enter'); await page.waitForFunction(() => C.session().busy.peek()); hold = 0;
+    await box.fill('陪我想三個書名'); await box.press('Enter'); await page.waitForFunction(() => { const m = C.session().messages.peek(); return m.at(-2)?.text === '陪我想三個書名' && m.at(-1).state === 'done'; }, null, { timeout: 10000 });
+    assert.equal(await box.inputValue(), '', '送出去了，輸入框不留著那句'); assert.deepEqual(await page.evaluate(() => C.session().messages.peek().filter((m) => m.role === 'user').map((m) => m.text)), ['陪我聊聊主角為什麼怕冷', '陪我想三個書名']);
+    assert.deepEqual(page.errors.filter((e) => !/ERR_ABORTED|ERR_FAILED/.test(e)), []);
+  });
 });

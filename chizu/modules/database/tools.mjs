@@ -38,13 +38,26 @@ function matchAsk(text) {
   return asks || words ? { args: { database: m.c.id, query: rest.replace(/^(?:請|幫我|列出|看看|查|找)+/, '').trim() }, score: asks ? 0.92 : 0.8 } : null;
 }
 const isTable = (t) => { const l = t.trim().split(/\n/); return l.length > 1 && (l.filter((x) => x.includes('\t')).length > l.length * 0.7 || l.filter((x) => /^\s*\|.*\|\s*$/.test(x)).length > l.length * 0.7); };
+const DBN = '(?:資料庫|資料表|表格|管理器|管理系統|追蹤表|紀錄表|記錄表)';
+// 「問卷回覆資料庫」「簡報素材的資料庫」：夾在中間、可以是名稱一部分的詞。只列得出來的才算，動詞（分析、調查、附、認識…）列不完
+const NAMEY = '(?:的|回覆|回應|回饋|填答|報名|結果|答案|素材|模板|範本|樣板|資料|題目|題庫|名單|清單|檔案|圖片|講稿|進度|管理|紀錄|記錄|追蹤){0,3}';
+const FORM_FIRST = new RegExp(`^(?:做|建立|建|新增|開|弄|設計|規劃|產生)(?:一個|個|一份|一張)?(?:新的)?(?:表單|問卷|簡報|投影片)(?!${NAMEY}${DBN}(?:[，,。！!：:；;\\s吧]|來|用來|$))`);
+const MADE = new RegExp(`^(?:做|建立|建|新增|開(?![啟發始會])|弄|設計|規劃|產生)(?:一個|個|一份|一張)?[^，,。]{0,18}${DBN}`);
+// 「做一份筆記附上表格」「做一份報告要有表格」：表格是附在別的東西裡面的
+const WITH = new RegExp(`^(?:做|建立|建|新增|開|弄|設計|規劃|產生|寫)(?:一個|個|一份|一張|一篇)?[^，,。]{1,12}?(?:附上?|加上?|配上?|插入|要有|裡面?(?:放|加|要有|有)|含|包含)(?:一個|個|一張|一份|幾個|幾張)?${DBN}[。！!吧\\s]*$`);
+// 「做一份關於資料庫的簡報」「做一份資料庫課的筆記」：資料庫後面接「的…簡報」，要做的是後面那一樣
+const ABOUT = /^(?:課|的)[^，,。]{0,10}(?:簡報|投影片|問卷|表單|報告|筆記|文章|心得|教學|教材|講義|作業|海報|影片|圖表|圖|說明|介紹|課程|課|考卷|測驗|題目|卡片)$/;
+// 「做一份簡報列出三種資料庫」「建一份問卷問大家我的資料庫好不好用」：開頭是要做東西，後面的「列出」「我的」不是要看有哪些資料庫
+const MAKE = /^(?:請|幫我|幫忙|麻煩|芝芝|我|想要|想|要)*(?:做|建立|建|新增|弄|設計|規劃|產生|寫)/;
 function matchNew(text) {
   const s = text.trim(); if (/(自動化|工作流|網頁|網站|小工具|一筆|加到|加進)/.test(s) || /(欄位|欄)$/.test(s) || /[?？嗎]$|有哪些|有幾|多少|哪一/.test(s)) return null;
   // 要有「建」的意思，而且講在前面：「打開遊戲開發資料庫」裡的「開」和「開發」都不是
   const body = s.replace(/^(?:請|幫我|幫忙|麻煩|芝芝|我們|我|想要|想|要|可以|需要|再|另外)*/, '');
-  // 「做一份表單問大家遊戲開發資料庫好不好用」要做的是表單，資料庫只是話裡提到的東西
-  if (/^(?:做|建立|建|新增|開|弄|設計|規劃|產生)(?:一個|個|一份|一張)?(?:新的)?(?:表單|問卷|簡報|投影片)(?!的?(?:資料庫|資料表|管理器|紀錄表|記錄表|追蹤表))/.test(body)) return null;
-  const made = /^(?:做|建立|建|新增|開(?![啟發始會])|弄|設計|規劃|產生)(?:一個|個|一份|一張)?[^，,。]{0,18}(?:資料庫|資料表|表格|管理器|管理系統|追蹤表|紀錄表|記錄表)/.test(body), wants = /(?:管理|記錄|紀錄|追蹤|整理)[^，,。]{1,14}[，,].{0,6}(?:記錄|紀錄|記下|記|包含|要有|欄位)[^，。]{2,}[、及和]/.test(s);
+  // 「做一份表單問大家遊戲開發資料庫好不好用」要做的是表單，資料庫只是話裡提到的東西。
+  // 例外是「問卷回覆資料庫」「表單管理系統」這種名稱：中間只有像名稱的詞（NAMEY），講完資料庫那個詞這一段就結束。
+  // 「做一份簡報分析資料庫」「做一份問卷調查資料庫」「做一份簡報附表格」中間是動作，要做的還是簡報和問卷
+  if (FORM_FIRST.test(body) || WITH.test(body)) return null;
+  const hit = MADE.exec(body), made = !!hit && !ABOUT.test(body.slice(hit[0].length).replace(/[。！!吧\s]+$/, '')), wants = /(?:管理|記錄|紀錄|追蹤|整理)[^，,。]{1,14}[，,].{0,6}(?:記錄|紀錄|記下|記|包含|要有|欄位)[^，。]{2,}[、及和]/.test(s);
   return made || wants ? { args: { description: s }, score: made ? 0.93 : 0.8 } : null;
 }
 
@@ -55,7 +68,7 @@ export const databaseTools = [
     params: obj({ description: S('想管理什麼', { long: true }), name: S('名稱'), icon: S('圖示'), title: S('標題欄叫什麼', { description: '例如 書名、角色姓名' }), fields: { type: 'array', title: '欄位', items: FIELD }, records: { type: 'array', title: '先放進去的資料', items: VALUES } }),
     brief: (a) => a.name || a.description || '', preview: async (a) => (await work()).previewCreate(a), run: async (a, ctx) => (await work()).createDatabase(a, ctx), match: matchNew },
   { name: 'list_databases', title: '列出資料庫', core: true, perm: 'read', icon: 'database', keywords: '有哪些 資料表 欄位', desc: '列出使用者的資料庫，附欄位名稱、型別、選項和筆數。要查或改資料庫之前先看這個。', params: obj({ database: S('只看這一個') }),
-    run: async (a, ctx) => (await work()).listDatabases(a, ctx), match: (t) => (/(哪些|所有|全部|列出|我的).{0,4}(資料庫|資料表)(有哪些)?[?？]?$|^(資料庫|資料表)有哪些/.test(t.trim()) ? { args: {}, score: 0.94 } : null) },
+    run: async (a, ctx) => (await work()).listDatabases(a, ctx), match: (t) => (!MAKE.test(t.trim()) && /(哪些|所有|全部|列出|我的).{0,4}(資料庫|資料表)(有哪些)?[?？]?$|^(資料庫|資料表)有哪些/.test(t.trim()) ? { args: {}, score: 0.94 } : null) },
   { name: 'query_database', title: '查資料庫', core: true, perm: 'read', icon: 'magnifying-glass', keywords: '找 篩選 統計 加總 平均 有幾筆 還沒', desc: '在一個資料庫裡找資料：可以給關鍵字、條件、排序，也能算加總、平均。', params: obj({ database: DB, query: S('關鍵字或一句話', { description: '例如「還沒讀的」「作者是村上春樹」' }), filter: RULES, sort: S('照哪個欄位排'), desc: { type: 'boolean', title: '大的在前' }, fields: { type: 'array', title: '要看哪些欄位', items: { type: 'string' } }, stat: S('算什麼', { enum: ['sum', 'avg', 'min', 'max', 'count'] }), statField: S('算哪個欄位'), limit: { type: 'integer', title: '最多幾筆', default: 50, minimum: 1, maximum: 500 } }, ['database']),
     brief: (a) => `${nameOfDb(a.database)}${a.query ? '：' + a.query : ''}`, run: async (a, ctx) => (await work()).queryDatabase(a, ctx), match: matchAsk },
   { name: 'add_records', title: '新增資料', core: true, perm: 'create', icon: 'plus', keywords: '加一筆 記一筆 放進資料庫', desc: '在資料庫裡新增一筆或多筆。單選沒有的選項會自動加上。', params: obj({ database: DB, records: { type: 'array', title: '資料', items: VALUES }, text: S('一句話', { description: '離線時用：名稱，欄位 值，欄位 值' }) }, ['database']),

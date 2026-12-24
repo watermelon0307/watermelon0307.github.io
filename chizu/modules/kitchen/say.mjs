@@ -2,6 +2,7 @@
 import { today } from '../../core/time.mjs';
 import { dateIn, foodInfo, foodText, isKnown, numberOf, parseFoods, readFoods } from './foods.mjs';
 import { parseWhen } from '../../nl/index.mjs';
+import { N } from '../../nl/number.mjs';
 import { recipes, shelf, wants, wantsNamed } from './data.mjs';
 import { supplyNamed } from '../pets/data.mjs';
 import { readRecipe, sameFood } from './recipe-text.mjs';
@@ -56,10 +57,25 @@ export function bought(t) {
   const m = /^(?:我)?(?:今天|剛剛?|剛才|已經)*(?:[在去]\S{1,8}?)?買(?:好|到|完)?了?(?!菜單)(.{1,40})$/.exec(s), n = /^(.{1,40}?)(?:都|已經)*買(?:好|到|完|齊)?(?:了)?$/.exec(s), what = (/了/.test(t) && ((m && m[1]) || (n && n[1]))) || ''; if (!what) return null;
   return wantsNamed(what).some((w) => !w.done) ? { args: { items: what }, score: 0.93 } : null;
 }
+// 不是菜名：量詞、指著眼前的那一道（VAGUE，回頭問菜名）；食譜的分類與附件、在說物件種類的（「新增一種物件叫食譜」），不接
+// 數量不只「一」：「加兩道食譜」「新增十道食譜」也是還沒說菜名，不是一道叫「兩道」的菜
+const HOW_MANY = `(?:${N}|幾)`, UNIT = '[道個份則篇種項本]';
+const BARE = new RegExp(`^(?:請|幫我|麻煩|我想?要?)*(?:收藏|收|存|記|加|新增)(?:下|一下)?(?:${HOW_MANY}?[道個份則篇])?(?:新的?)?食譜$`), VAGUE = new RegExp(`^(?:${HOW_MANY}?${UNIT}|新的?|[這那](?:[道個份則篇些種]菜?)?|我的|一些|菜)$`);
+const NOT_DISH = /^(?:[一1幾][道個份則篇種項本]|[這那][道個份則篇些種]|我的|所有|全部|一些|分類|類別|標籤|資料夾|網站|網頁|照片|圖片|影片|連結|清單|到.{0,6}(?:菜單|清單|裡)$|過的?$)|物件|種類|欄位|叫做?$|的$/;
+// 菜名前面的數量（「一道滷肉飯」「兩份牛排」「個蛋糕」）和「叫、叫做、名稱是」不是菜名的一部分，拿掉。
+// 「三個蛋的蛋糕」的三個是在說蛋，留著；「叫化雞」「叫花雞」「道口燒雞」是菜名，也留著
+const COUNT = new RegExp(`^(?:[一1]?個|${N}[道份則篇])`), CALLED = /^(?:叫做|叫(?![化花])|取名叫?|(?:名字|名稱|菜名)(?:叫做?|是|為)?)\s*[:：，,]?\s*/;
+const WHOSE = /(?:老闆|老師|主管|同事|同學|客戶|廠商|對方|別人|大家|人家|公司|政府|學校|醫生|律師|[你我他她它](?:們|自己)?|自己|上次|之前|以前|原本|這樣|那樣|一般|正確|標準|最好|更好|比較好)的?$/;
+const dish = (raw) => raw.replace(/^[《「『]|[》」』]$/g, '').trim().replace(COUNT, '').replace(CALLED, '').replace(/^[《「『]|[》」』]$/g, '').trim();
 export function recipe(t) {
   // 「收藏一道食譜：番茄炒蛋」「把滷肉飯的食譜存起來」：先收菜名，材料步驟之後再補
-  const s = t.trim().replace(/[。！!]+$/, ''), m = /^(?:請|幫我|麻煩|我想?|把)*(?:收藏|收|存|記|加|新增)(?:下|起來|一下)?(?:一)?(?:[道個份則篇])?(?:新的?)?食譜\s*[:：，,\s]*(.{2,24})$/.exec(s) || /^(?:請|幫我|麻煩|我想?|把)*(?:收藏|收|存|記|加|新增)(?:下|一下)?(.{2,16}?)的?(?:食譜|作法|做法)$/.exec(s) || /^(?:把)?(.{2,16}?)的?(?:食譜|作法|做法)(?:收藏?|存|記)(?:下|起)來?$/.exec(s);
-  const name = m && m[1].replace(/^[《「『]|[》」』]$/g, '').trim(); if (name && !/[嗎？?]|https?:|什麼|哪|冰箱|清單/.test(s)) return { args: { title: name }, score: 0.94 };
+  const s = t.trim().replace(/[。！!]+$/, ''), m = /^(?:請|幫我|麻煩|我想?|把)*(?:收藏|收|存|記|加|新增)(?:下|起來|一下)?(?:一)?(?:[道個份則篇])?(?:新的?)?食譜\s*[:：，,\s]*(.{2,24})$/.exec(s) || /^(?:請|幫我|麻煩|我想?|把)*(?:收藏|收(?!藏)|存|記(?![錄得住帳])|加(?![入上到])|新增)(?:下|一下)?(.{2,16}?)的?(?:食譜|作法|做法)$/.exec(s) || /^(?:把)?(.{2,16}?)的?(?:食譜|作法|做法)(?:收藏?|存|記)(?:下|起)來?$/.exec(s);
+  // 「收藏 1 道食譜」：數字和量詞中間的空白不算
+  const raw = m ? m[1].replace(/^[《「『]|[》」』]$/g, '').trim().replace(/^(\d{1,2})\s+(?=[道個份則篇種項本])/, '$1') : '', name = raw && dish(raw), plain = !/[嗎？?]|https?:|什麼|哪|冰箱|清單/.test(s);
+  // 「加一道食譜」「把這道菜的食譜存起來」：要收，但沒說菜名。以前會把「一道」當菜名直接收進去
+  if (plain && (BARE.test(s.replace(/\s+/g, '')) || (raw && (VAGUE.test(raw) || VAGUE.test(name) || !name)))) return { args: {}, score: 0.86, ask: [{ field: 'title', text: '這道菜叫什麼？' }] };
+  // 拿掉數量之後只剩一個字（「一個人的做法」）、「老闆的做法」「他們的作法」說的是人怎麼做事：看不出是菜名，不接
+  if (name.length > 1 && plain && !NOT_DISH.test(name) && !(/[作做]法/.test(s) && WHOSE.test(name))) return { args: { title: name }, score: 0.94 };
   if (t.length < 24 || !/材料|食材|作法|做法|步驟/.test(t)) return null; const r = readRecipe(t); return r.items.length > 1 && r.steps.length ? { args: { text: t }, score: r.found ? 0.93 : 0.7 } : null;
 }
 export function meal(t, ctx) {

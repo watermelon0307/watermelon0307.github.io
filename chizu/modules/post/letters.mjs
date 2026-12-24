@@ -17,18 +17,28 @@ const pack = async (id) => { const r = await blobs.get(id); return r && { id, na
 const packAll = async (ids) => (await Promise.all(ids.map(pack))).filter(Boolean);
 const unpack = (p) => blobs.put(new Blob([fromB64(p.data)], { type: p.mime }), { name: p.name });
 
-/** 封起來寄出：內容、照片、膠囊裡的筆記全部加密，信裡不留明文。原本的照片檔先記在 rest，過了可以反悔的幾秒再清掉 */
+/** 封起來寄出：內容、照片、膠囊裡的筆記全部加密，信裡不留明文。原本的照片檔先記在 rest，過了可以反悔的時間再清掉。
+ * 回傳的 back() 是拿回來改；settle() 是「不會再反悔了」，叫過之後 tidy() 才會清這一封的原始照片 */
 export async function send(id, { date, pass = '', hideNote = false } = {}) {
   const l = store.peek(id); if (!l) throw new Error('找不到這封信'); if (!date || date <= today()) throw new Error('送達的日子要在明天以後');
   if (!l.body.trim() && !l.photos?.length && !l.capsule) throw new Error('信還是空的，先寫幾個字');
   const openAt = toISO(at(date)), assets = await packAll([...blobIdsIn(l.capsule?.blocks || [])]), payload = { body: l.body, photos: await packAll(l.photos || []), note: l.capsule ? { ...l.capsule, assets } : null, writtenAt: nowISO() };
   const sealed = await seal(payload, { id, openAt, pass: l.to === 'friend' ? pass : '' }), note = hideNote && l.capsule?.from && store.peek(l.capsule.from);
-  store.update(id, { state: 'sent', sealed, openAt, sentAt: nowISO(), body: '', photos: [], capsule: null, title: '', rest: l.photos || [] }, { undo: false, label: '寄信' });
+  // 記的是「哪一次寄出」：拿回來改、很快又寄一次時，第一次留下的計時器到了只能放掉第一次的，不能把第二次的照片也放掉
+  const mark = {}, free = () => { if (held.get(id) === mark) held.delete(id); };
+  held.set(id, mark); store.update(id, { state: 'sent', sealed, openAt, sentAt: nowISO(), body: '', photos: [], capsule: null, title: '', rest: l.photos || [] }, { undo: false, label: '寄信' });
   if (note) store.remove(note.id, { undo: false });
-  return { letter: store.peek(id), back: () => { store.update(id, { ...l, rest: [] }, { undo: false }); if (note) store.restore(note.id, { undo: false }); } };
+  return { letter: store.peek(id), settle: free, back: () => { store.update(id, { ...l, rest: [] }, { undo: false }); free(); if (note) store.restore(note.id, { undo: false }); } };
 }
-/** 已經寄出的信，把留在裝置上的原始照片清掉 */
-export async function tidy() { for (const l of store.all('letter')) if (l.state === 'sent' && l.rest?.length) { const ids = l.rest; store.update(l.id, { rest: [] }, { undo: false, keepTime: true }); await blobs.remove(ids); } }
+// 剛寄出、還可以「拿回來改」的信：原始照片先留著，拿回來的信才不會是破圖。只記在這一次開著的畫面裡，重開之後反悔的按鈕也不在了
+const held = new Map();
+/** 已經寄出的信，把留在裝置上的原始照片清掉。相冊、筆記、別封信也在用的同一個檔案不刪：信裡那一份已經加密收好，其他地方的還是它們的 */
+export async function tidy() {
+  const due = store.all('letter').filter((l) => l.state === 'sent' && l.rest?.length && !held.has(l.id)); if (!due.length) return;
+  const { filesInUse } = await import('../trash/used.mjs'), { used } = await filesInUse(new Set(due.map((l) => l.id)));
+  // 查的時候使用者可能剛好按了「拿回來改」，所以每一封都重新看一次現在的樣子
+  for (const { id } of due) { const l = store.peek(id); if (!l || l.state !== 'sent' || !l.rest?.length || held.has(id)) continue; const ids = l.rest.filter((b) => !used.has(b)); store.update(id, { rest: [] }, { undo: false, keepTime: true }); if (ids.length) await blobs.remove(ids); }
+}
 
 /** 試開：時間還沒到、密語不對會丟錯誤；成功回傳內容，還不動信本身 */
 export const peekInside = async (l, pass = '') => { if (!l.sealed) throw new Error('這封信的內容沒有一起過來，請從原本的裝置再同步一次'); return unseal(l.sealed, { id: l.sealId || l.id, openAt: l.openAt, pass }, await trueNow()); };

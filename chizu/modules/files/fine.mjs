@@ -66,9 +66,9 @@ export function fineLike(a, b, { loose = false } = {}) {
 }
 /** 要不要再用大圖確認：白紙黑字的，只差一兩個數字（3 和 8）縮小以後看不出來 */
 export const needsPaper = (s) => !!s?.doc && !!s.plain;
-/** 兩張白紙黑字用大圖一塊一塊比。太小張、字都糊了的分不出來，當成不同 */
+/** 兩張白紙黑字用大圖一塊一塊比。太小張、字都糊了的分不出來，當成不同。圖解不開（記憶體不夠、檔案拿不到）回 null：這一次沒辦法比，不是比過了不一樣 */
 export async function samePaper(one, two) {
-  const [a, b] = await Promise.all([one, two].map((x) => createImageBitmap(x).catch(() => null))); if (!a || !b) return false;
+  const [a, b] = await Promise.all([one, two].map((x) => createImageBitmap(x).catch(() => null))); if (!a || !b) { a?.close?.(); b?.close?.(); return null; }
   const W = Math.min(a.width, b.width, 1000), H = Math.round((W * (a.height / a.width + b.height / b.width)) / 2), B = Math.round(W / 40), half = B >> 1; if (W < 450) return false;
   const strokes = (img) => {
     const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, W, H); img.close?.();

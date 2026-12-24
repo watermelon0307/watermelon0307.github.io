@@ -16,6 +16,8 @@ const open = (name) => new Promise((ok) => {
 const ask = (d, name, fn) => new Promise((ok, no) => { if (!d.objectStoreNames.contains(name)) { ok([]); return; } const rq = fn(d.transaction(name, 'readonly').objectStore(name)); rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); });
 const KEEP = (o) => o?.id && o.kind && !o.sample && !store.peek(o.id);
 const QUIET = new Set(['folder', 'calendar', 'persona', 'skill', 'team', 'prompt', 'chat', 'flownode', 'flowtpl']);   // 不數給人看，但會一起搬
+// 已經搬進記憶體、還沒寫進資料庫的件數（空間不夠時會這樣）。這時訪客那一份看起來像「都搬過了」，再搬一次要做的是把它存好
+let owed = 0;
 
 /** 訪客那一份有什麼還沒搬 → null 或 { total, kinds:[{ kind, name, n }], newest } */
 export async function leftBehind() {
@@ -33,10 +35,12 @@ export async function bringOver({ report = () => {} } = {}) {
     const list = (await ask(d, 'objects', (s) => s.getAll())).filter(KEEP), have = new Set(await db.keys('blobs')), files = (await ask(d, 'blobs', (s) => s.getAllKeys())).filter((k) => !have.has(k));
     for (const [i, id] of files.entries()) { const row = await ask(d, 'blobs', (s) => s.get(id)); if (row) await db.write('blobs', [row]); report(i + 1, files.length); }
     for (const o of list) for (const { key, ...v } of await ask(d, 'versions', (s) => s.index('obj').getAll(o.id))) await db.addVersion(v);
-    store.importRaw(list); await flush();
+    store.importRaw(list); owed += list.filter((o) => !o.deletedAt && !QUIET.has(o.kind)).length;
+    // 寫不進去就不能說搬好了：丟出去，畫面會說「沒有搬完」。東西留在記憶體裡，資料層隔幾秒會自己再試
+    if (!(await flush())) throw new Error('搬過來的內容還沒寫進資料庫');
     let look = {}; try { look = JSON.parse(g.get('chizu.settings') || '{}') || {}; } catch { /* 設定壞掉就用現在的 */ }
     for (const [k, v] of Object.entries(look)) if (!/^(?:ai\.providers|owner\.|samples\.|persist|sync\.|connect\.)/.test(k) && settings.peek(k) === undefined) settings.set(k, v);
-    return list.filter((o) => !o.deletedAt && !QUIET.has(o.kind)).length;
+    const n = owed; owed = 0; return n;
   } finally { d.close(); }
 }
 export const wordsOf = (l) => l.kinds.slice(0, 4).map((k) => `${k.name} ${k.n}`).join('、') + (l.kinds.length > 4 ? '…' : '');
@@ -44,9 +48,13 @@ export const wordsOf = (l) => l.kinds.slice(0, 4).map((k) => `${k.name} ${k.n}`)
 export async function askOwner({ force } = {}) {
   const l = await leftBehind().catch((e) => { console.warn('看不到登入前的內容', e); return null; });
   const { confirm, toast } = await import('./ui/overlay.mjs');
-  if (!l) { if (force) toast(me.peek().signedIn ? '登入前沒有寫東西，不用搬' : '登入之後才需要搬'); return false; }
-  if (!force && (settings.peek('owner.asked') || '') >= l.newest) return false;
-  const yes = await confirm({ icon: 'package-open', title: '登入前寫的，要搬過來嗎？', text: `這台裝置上有還沒登入時寫的內容：${wordsOf(l)}。會複製一份到「${me.peek().name || '這個帳號'}」，原本的還留著，登出時看得到。密碼箱和 API 金鑰不會搬。`, ok: '搬過來', cancel: '先不要' });
-  settings.set('owner.asked', l.newest); if (!yes) return false;
+  // 上次搬到只差存好（owed）的，使用者已經說過要搬：不再問一次，直接接著存
+  const rest = !l && force && owed > 0;
+  if (!l && !rest) { if (force) toast(me.peek().signedIn ? '登入前沒有寫東西，不用搬' : '登入之後才需要搬'); return false; }
+  if (!rest) {
+    if (!force && (settings.peek('owner.asked') || '') >= l.newest) return false;
+    const yes = await confirm({ icon: 'package-open', title: '登入前寫的，要搬過來嗎？', text: `這台裝置上有還沒登入時寫的內容：${wordsOf(l)}。會複製一份到「${me.peek().name || '這個帳號'}」，原本的還留著，登出時看得到。密碼箱和 API 金鑰不會搬。`, ok: '搬過來', cancel: '先不要' });
+    settings.set('owner.asked', l.newest); if (!yes) return false;
+  }
   try { const n = await bringOver(); toast(`搬好了，一共 ${n} 件`, { icon: 'check' }); return true; } catch (e) { console.error(e); toast('沒有搬完，可能是空間不夠。已經搬的都在，清出空間後再搬一次就會接著做', { tone: 'bad', action: { label: '再搬一次', run: () => askOwner({ force: true }) }, ms: 9000 }); settings.set('owner.asked', undefined); return false; }
 }

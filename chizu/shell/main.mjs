@@ -56,6 +56,9 @@ store.on((e) => { if (e.type === 'change' && !settings.peek('persist') && naviga
 // 從外面進來：分享、用芝芝開啟檔案、主畫面捷徑
 const q = new URLSearchParams(location.search);
 if (q.has('capture')) openCapture(); if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare()); if (q.has('capture') || q.has('share')) history.replaceState(history.state, '', location.pathname + location.hash);
+// 上次分享進來卻沒收成的（空間不夠、分頁被系統收掉）還留在暫存裡：畫面好了以後再收一次。從來沒有人分享過就沒有這個暫存，什麼都不用載。
+// 單獨安裝的小 App（起司日曆…）沒有收件箱那一頁，留給完整的芝芝收
+if (!q.has('share') && !document.documentElement.dataset.solo) whole.then(() => globalThis.caches?.has('chizu-share')).then((has) => has && import('./intake.mjs').then((m) => m.takeShare())).catch(() => {});
 if ('launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
 // 檔案拖到沒有人接的地方也收進來；不攔的話，瀏覽器會離開芝芝去開那個檔案。
 // 芝芝畫面上的圖片被拖動時，瀏覽器也會說它帶著檔案，那不是要放進來的

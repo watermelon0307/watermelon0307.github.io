@@ -120,11 +120,25 @@ const REMIND = [{ v: 0, label: '開始時' }, { v: 5, label: '5 分鐘前' }, { 
 async function toEvent(p) {
   const title = clip(oneLine(toText(p.title), 200), 200); if (!title) throw fail('還沒填日程的標題。'); const s = await readWhen(p.start, '開始時間'); if (!s) throw fail('還沒填開始時間。'); const allDay = !s.time; let endAt, startAt = atISO(s.date, s.time || '00:00');
   // 「90 分鐘」「25 分鐘後」「一小時後」都是「多久」，從開始時間算起。以前帶「後」的會從現在算，開始時間不是現在時，結束就跑到開始前面
-  const len = LENGTH.exec(String(p.end ?? '')), n = len && (/\d/.test(len[1]) ? +len[1] : len[1] === '半' ? 0.5 : (await import('../../nl/number.mjs')).chineseNumber(len[1])); if (len && n > 0 && !hasDate(p.end)) endAt = addMinutes(startAt, Math.round(n * (/小時|鐘頭|h/i.test(len[2] || '') ? 60 : 1)));
+  const long = await lengthOf(p.end); if (long) endAt = addMinutes(startAt, long);
   else { const e = await readWhen(p.end, '結束時間'); if (e) endAt = allDay ? atISO(addDays(e.date < s.date ? s.date : e.date, 1), '00:00') : atISO(/^\d{1,2}:\d{2}$/.test(String(p.end).trim()) ? s.date : e.date, e.time || '23:59'); else endAt = allDay ? atISO(addDays(s.date, 1), '00:00') : s.end ? atISO(s.date, s.end) : addMinutes(startAt, s.minutes || 60); }
+  // 結束只寫了時刻（「下午五點半」「17:00」）：讀出來是今天的那個時刻，開始在別天時要換到開始的那一天。
+  // 有說是哪一天的（「今晚八點」「明早九點」「週五下午三點」）不搬：那是使用者指定的日子，比開始早就照實說
+  if (!allDay && Date.parse(endAt) <= Date.parse(startAt) && TIME_ONLY.test(String(p.end ?? ''))) { const same = atISO(s.date, endAt.slice(11, 16)); if (Date.parse(same) > Date.parse(startAt)) endAt = same; }
   if (!allDay && Date.parse(endAt) <= Date.parse(startAt)) { if (/^\d{1,2}:\d{2}$/.test(String(p.end ?? '').trim())) endAt = addMinutes(endAt, 1440); else throw fail(`結束時間（${endAt.slice(0, 16).replace('T', ' ')}）比開始時間早，請改一下。`); }
   return { title, startAt, endAt, allDay, timezone: settings.peek('cal.tz') || localTz(), category: CATEGORIES.some((c) => c.id === p.category) ? p.category : CATEGORIES.find((c) => c.name === p.category)?.id || 'other', location: toText(p.location).trim() || null, description: toText(p.description).trim(), reminders: asList(p.reminders).map(num).filter((n) => n !== null).map((offsetMinutes) => ({ offsetMinutes, channel: 'notification' })) };
 }
+/** 結束欄寫的是「多久」→ 幾分鐘；寫的是時刻、日期，或看不出來 → null */
+async function lengthOf(v) {
+  const s = String(v ?? '').trim(); if (!s || hasDate(s)) return null; const len = LENGTH.exec(s);
+  if (len) { const n = /\d/.test(len[1]) ? +len[1] : len[1] === '半' ? 0.5 : (await import('../../nl/number.mjs')).chineseNumber(len[1]); return n > 0 ? Math.round(n * (/小時|鐘頭|h/i.test(len[2] || '') ? 60 : 1)) : null; }
+  // 「一個半小時後」「1 小時 30 分後」：上面那條只認一個數字。拿掉「後」整句還是一段長度的，一樣從開始時間算
+  const rest = s.replace(/\s*(?:之後|以後|後)$/, ''), [{ parseWhen }, { nlContext }] = await Promise.all([import('../../nl/index.mjs'), import('../../ai/rules.mjs')]), r = rest ? parseWhen(rest, nlContext()) : null;
+  return r && r.durationMin > 0 && !r.date && !r.time && !r.end && r.span?.[0] === 0 && r.span[1] === rest.length ? Math.round(r.durationMin) : null;
+}
+// 整句只有時刻，沒有說哪一天。用「只認得這幾種寫法」來判斷，不用「沒有出現日子的字」：今晚、明早、今夜這類說法列不完，漏一個就會把使用者指定的日子默默換掉。
+// 「當天、同一天」說的就是開始那一天，也算
+const TIME_ONLY = /^\s*(?:(?:當天|當日|同一?天)(?:的)?)?\s*(?:早上|上午|中午|下午|傍晚|晚上|晚間|凌晨|半夜|清晨|午夜|[ap]\.?m\.?)?\s*(?:\d{1,2}\s*[:：]\s*\d{2}|(?:\d{1,2}|[零一二兩两三四五六七八九十]{1,3})\s*[點点時时](?:鐘|钟|整|半|[一三]刻|\s*(?:\d{1,2}|[零一二三四五六七八九十]{1,3})\s*分?)?|\d{1,2}(?=\s*[ap]))\s*(?:[ap]\.?m\.?)?\s*$/i;
 const hasDate = (v) => /\d{4}-\d{2}/.test(String(v ?? '')), LENGTH = /^\s*(\d+(?:\.\d+)?|(?:半|[一二兩三四五六七八九十]{1,3})(?=\s*(?:分|個|小時|鐘頭)))\s*(分鐘|分|個?小時|個?鐘頭|h|m)?\s*(?:之?後)?\s*$/i;
 const eventWhen = (e) => `${dayTitle(e.startAt.slice(0, 10))}${e.allDay ? '・整天' : ` ${fmtRange(e.startAt, e.endAt)}`}`;
 const clash = (e, own) => (e.allDay ? [] : occurrencesOn(e.startAt.slice(0, 10)).filter((o) => !o.allDay && o.event.id !== own && o.event.busy !== 'free' && Date.parse(o.startAt) < Date.parse(e.endAt) && Date.parse(o.endAt) > Date.parse(e.startAt)));

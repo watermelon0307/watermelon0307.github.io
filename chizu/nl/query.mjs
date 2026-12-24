@@ -1,11 +1,11 @@
 // parseQuery：「明天有什麼行程」「這週哪天有空」「下個月有幾個會議」→ 要查什麼、哪段時間。不是在問行程就回 null。
 // parseWhen：只要時間的地方用（日期欄位打字、快速改期）。
-import { fold, R } from './fold.mjs';
+import { fold, R, G } from './fold.mjs';
 import { tighten } from './space.mjs';
 import { makeEnv, addDays } from './env.mjs';
 import { analyse } from './schedule.mjs';
 import { resolve } from './resolve.mjs';
-import { mergeWhen, cover, USED } from './when.mjs';
+import { mergeWhen, cover, USED, asksSomeone } from './when.mjs';
 import { dayKind } from './clock.mjs';
 import { findPeople } from './who.mjs';
 import { cleanTitle, piece, guessKind } from './title.mjs';
@@ -131,6 +131,8 @@ function readType(input) {
   m = COUNT.exec(s) ?? COUNT_EN.exec(s);
   // 「今年還剩幾天」數的是日子，不是行程
   if (m && !m[1] && /[几少]天/.test(m[0])) return null;
+  // 「爸爸今天血壓多少」「還剩多少」：數的東西說在前面、又不是行程（會議有幾個才是），或根本沒說數什麼、也沒說哪天，都不是在問行程
+  if (m && !m[1]) { const before = s.slice(0, m.index).replace(COUNT_LEAD, ''); if (before ? !(KNOWN_COUNT.test(before) || EVENT_WORD.test(before)) : !input.groups.length) m = null; }
   if (m && (input.groups.length || !m[1] || KNOWN_COUNT.test(m[1])) && !HAS_CLAUSE.test(m[1])) { const filters = subject(text, s, ...at(m, 1)); if (m[2]) filters.status = 'todo'; if (m[3]) filters.status = 'done'; return { type: 'count', filters }; }
   m = NEXT.map((re) => re.exec(s)).find(Boolean);
   if (m && !input.groups.some((g) => g.date) && bare.length <= 24) return { type: 'next', filters: m[1] ? subject(text, s, ...at(m, 1)) : {} };
@@ -148,7 +150,7 @@ function readType(input) {
 const MINE = R`^[\s\ue001的]*(?:我們?)?[\s\ue001]*(?:[那這]一?[天日週個月]*)?(?:是不是|是否|要不要|很|會|還)*(?:有|要|得|需要|忙)|(?:行程|會議|活動|約|課|班|安排|待辦)(?:嗎|\?)`;
 // 沒說時間時，要真的在問自己的事：「有什麼好看的電影」不算
 const ABOUT_ME = R`^(?:有|還有|有沒有|還?剩下?|要|得|該)?(?:哪些|什麼|啥|哪幾[個件項場堂])(?:的|重要|緊急|其他|別的)*(?:行程|日程|安排|活動|事情?|計[畫劃]|約|會議?|待辦|任務|提醒|要[做忙]|沒[做完]|還沒|課|$|[\s?嗎呢])|幹嘛|做什麼|忙什麼|calendar|schedule|agenda|do i have|to do`;
-const FINISHED = R`^完成[了過]`;
+const FINISHED = R`^完成[了過]`, COUNT_LEAD = G`[\s\ue001的]|我們?|一共|總共|全部|總計|到底|現在|目前|還|都|是`;
 const OVERDUE = R`(?:過期|逾期|遲交|超過期限|拖延|overdue)(?:了)?(?:的)?\s?(?:待辦(?:事項)?|代辦|任務|事項|事情?|作業|tasks?)`;
 // 「有哪些會議」問的在後面，「明天的會議有哪些」在前面
 function aboutWhat(s, m) {
@@ -163,6 +165,8 @@ export function parseQuery(text, ctx) {
   // 「請問明天幾點開會」的「請問」是客氣話，不是要找的東西
   const env = makeEnv(ctx), src = String(text ?? '').trim().replace(/[\s。.!！~～]+$/, '').replace(/^(?:請問|想請問|想問|問)(?:你|您|一下)*[，,\s]*(?=.{2})/, '');
   if (!src || src.length > 80) return null;
+  // 「問阿哲星期六有沒有空」是要去問阿哲（一件待辦），「問一下明天有什麼行程」才是在問日曆
+  if (asksSomeone(fold(String(text ?? '').trim()))) return null;
   // 「找上週三的會議」：找的是行事曆上已經有的。沒說時間的不算（「找有趣的活動」是要去做的事）
   const found = src.replace(FIND_ON, ''); if (found !== src && analyse(tighten(found).text, env).groups.length) return parseQuery(found, ctx);
   const tight = tighten(src), input = analyse(tight.text, env), asked = readType(input);

@@ -61,3 +61,8 @@ test('其他算的：分帳結清、預算和評分表的寫法、加權比較�
   const s = sideBySide([{ id: 1, from: 540, len: 60 }, { id: 2, from: 570, len: 60 }, { id: 3, from: 600, len: 30 }, { id: 4, from: 720, len: 30 }]), at = (id) => s.find((x) => x.id === id); assert.deepEqual([at(1).col, at(2).col, at(3).col, at(1).cols, at(4).col, at(4).cols], [0, 1, 0, 2, 0, 1]);
   assert.deepEqual(readTree('店長\n  外場\n    小華\n  內場\n另一家'), [{ name: '店長', kids: [{ name: '外場', kids: [{ name: '小華', kids: [] }] }, { name: '內場', kids: [] }] }, { name: '另一家', kids: [] }]); assert.deepEqual(['小明', '歐陽小美麗', 'amy', ''].map(initial), ['明', '歐', 'A', '？']);
 });
+test('小鋼琴的樣式不寫死色碼：琴鍵用白、黑混現成的變數，按下去跟著主題的主色', async () => {
+  const { readFileSync } = await import('node:fs'), css = readFileSync(new URL('play.css', dir), 'utf8'), piano = css.split('\n').filter((l) => l.includes('.gk-pno')).join('\n'), rule = (sel) => piano.slice(piano.indexOf(sel + ' {')).split('}')[0];
+  assert.ok(piano.includes('.gk-pno > button.is-on {') && piano.includes('.gk-pno > .is-dark.is-on {'), '找不到小鋼琴按下去的樣式'); assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b/gi) || [], [], 'play.css 裡有寫死的色碼'); assert.deepEqual(piano.match(/\brgba?\([^)]*\)|\bhsla?\([^)]*\)/g).filter((c) => !/^rgb\(0 0 0 \/ /.test(c)), [], '陰影以外不能直接寫顏色');
+  assert.match(rule('.gk-pno > button.is-on'), /var\(--accent\)[\s\S]*color: var\(--accent-ink\)/); assert.match(rule('.gk-pno > .is-dark.is-on'), /var\(--accent-2\)/);
+});

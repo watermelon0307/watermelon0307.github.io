@@ -2,7 +2,7 @@
 import { chineseNumber } from '../../nl/index.mjs';
 import { addDays, addMonths, dateOf, endOfMonth, nowISO, startOfMonth, startOfWeek, today } from '../../core/time.mjs';
 import { foldText, has } from '../../core/find.mjs';
-import { bills, cats, entries, latest, nameOf, say } from './data.mjs';
+import { accounts, bills, cats, entries, latest, nameOf, say } from './data.mjs';
 import { toPay } from './plan.mjs';
 import { balances } from './sums.mjs';
 import { subs } from '../subs/data.mjs';
@@ -73,6 +73,9 @@ function unpriced(t) {
   const { title, category, date, shop } = it;
   return { args: { items: [{ title, date, type: 'out', ...(category && { category }), ...(shop && { shop }) }] }, score: 0.7, ask: [{ field: 'items.0.amount', type: 'number', text: `「${title}」花了多少？` }] };
 }
+const LEFT = /(?:還有|只有|還剩|只剩|剩下?)$|^(?:還|只)?有$|餘額|存款|(?:戶頭|帳戶|帳上|錢包|皮夾|身上|口袋|手上|手頭|卡[裡內片]?|銀行|郵局|撲滿)(?:裡面?|上面?|那邊)?(?:現在|目前)?(?:還|只|就)?有$/;
+// 體重計、血壓藥是買得到的東西，不算
+const BODY = /(?:體重|體脂|血壓|血糖|體溫)(?![計機藥器錶帶])|心率|心跳|脈搏|步數|身高|腰圍/;
 export function log(text, ctx) {
   if (notYet(trim(text)) || /下一?次.{0,8}扣|續訂|試用/.test(text)) return null; // 錢還沒出去：帳單、訂閱、待辦會接
   const t = trim(text),
@@ -80,6 +83,11 @@ export function log(text, ctx) {
     score = /^(?:請|幫我|麻煩)*(?:記帳|記一筆)/.test(t) && r.items.length ? 0.96 : r.score;
   if (!r.items.length) return unpriced(t);
   if (score < 0.45 || /訂閱|預算|改成|改為|刪掉|刪除|記錯|[漲降](?:價|到|成)/.test(t) || EVERY.test(t)) return null;
+  // 「現金剩 3000」「戶頭還有兩萬」「錢包剩 500」「薪水還剩一萬」「餘額 5000」說的是還有多少，不是花掉或進來的錢：
+  // 看品名的結尾（前面是哪個帳戶、對不對得上都一樣）；單一個「有」要前面是放錢的地方才算
+  if (r.items.some((i) => LEFT.test(String(i.title || '').trim()))) return null;
+  // 「體重要減到 50」「步數目標 8000」是身體的數字，不是錢；有寫元、塊、$ 的才當成花費（「量血壓 200 元」）
+  if (BODY.test(t) && !r.items.some((i) => i.mark)) return null;
   const keep = ['title', 'amount', 'currency', 'type', 'category', 'date', 'shop', 'account', 'toAccount', 'person', 'dir'];
   return {
     args: {
@@ -215,7 +223,52 @@ export function owes(text) {
 }
 export function balance(text) {
   const s = trim(text);
-  return /(?:還有|還剩|剩下?)多少(?:錢|元)|餘額(?:還?有|剩|是)?(?:多少)?$|(?:戶頭|帳戶|存款).{0,6}多少/.test(s) && !/預算|花|存到|存了/.test(s) ? { args: {}, score: 0.92 } : null;
+  // 「更新帳戶餘額」「把現金餘額改成 3000」是要改，在下面的 setBalance
+  return /(?:還有|還剩|剩下?)多少(?:錢|元)|餘額(?:還?有|剩|是)?(?:多少)?$|(?:戶頭|帳戶|存款).{0,6}多少/.test(s) && !/預算|花|存到|存了|更新|修改|調整|設定|校正|對帳|[改設調]成|[改設]為/.test(s) ? { args: {}, score: 0.92 } : null;
+}
+/** 說的帳戶：名稱一樣的先，再來是說的字在名稱裡（「國泰」→「國泰 CUBE」）。對不上就不是在講帳戶 */
+function accountSaid(said) {
+  const q = foldText(String(said || '').trim());
+  return q ? accounts().find((a) => foldText(a.title) === q) || accounts().find((a) => foldText(a.title).includes(q)) || null : null;
+}
+const SUM = '(\\d[\\d,]*(?:\\.\\d+)?\\s*[萬千]?|[零一二兩三四五六七八九十百千萬]{2,})\\s*(?:元|塊錢?)?',
+  SET = '改成|改為|設成|設為|更新成|更新為|調成|調整成|調整為|現在是|現在有|是|有|剩下?|為|[:：]',
+  BALANCE = [
+    // 「把現金餘額改成 3000」「玉山帳戶的餘額是 52000」「現金餘額 3000」
+    new RegExp(`^(?:把|將)?(.{1,12}?)(?:帳戶|戶頭)?(?:裡面?)?(?:的)?(?:餘額|存款)\\s*(?:${SET})?\\s*${SUM}$`),
+    // 「更新現金餘額 3000」
+    new RegExp(`^(?:更新|修改|調整|設定|校正)(.{1,12}?)(?:帳戶|戶頭)?(?:的)?餘額\\s*(?:${SET}|成|到)?\\s*${SUM}$`),
+    // 「現金剩 3000」「悠遊卡還有 250」
+    new RegExp(`^(.{1,12}?)(?:帳戶|戶頭)?(?:裡面?)?(?:現在)?(?:還|只)?(?:剩下?|有)\\s*${SUM}$`)
+  ];
+/** 更新某個帳戶的餘額。帳戶要對得上已經有的；沒說是哪個、沒說多少就問，不猜 */
+export function setBalance(text) {
+  const s = trim(text).replace(/^(?:請|麻煩|幫我)+/, '');
+  if (/[?？]|[嗎呢]$|多少|預算|如果|假如/.test(s)) return null;
+  const m = BALANCE.map((re) => re.exec(s)).find(Boolean),
+    hit = m && accountSaid(m[1]);
+  if (hit) return { args: { account: hit.title, amount: amountIn(m[2]) }, score: 0.9 };
+  // 帳戶還沒有，但話說得很明白（「把郵局餘額設成 12000」）：照說的名稱，預覽會寫「還沒填 → 12,000」，確認後才多這個帳戶
+  const name = m && m[1].trim();
+  if (name && /餘額\s*(?:改成|改為|設成|設為|更新成|更新為|調成|調整成|調整為)|^(?:更新|修改|調整|設定|校正)/.test(s) && /^[\u4e00-\u9fffA-Za-z0-9 ]{2,8}$/.test(name) && !/[把將的我你他這那]|花|買|預算|目標/.test(name)) return { args: { account: name, amount: amountIn(m[2]) }, score: 0.86 };
+  const bare = !m && /^(?:更新|修改|調整|設定|校正)(?:一下)?(.{0,12}?)(?:帳戶|戶頭)?(?:的)?餘額$|^對帳$/.exec(s);
+  if (!bare) return null;
+  const one = bare[1] && accountSaid(bare[1]);
+  if (bare[1] && !one) return null;
+  const pick = { field: 'account', text: '哪一個帳戶？', options: accounts().map((a) => ({ label: a.title, value: a.title })) };
+  return { args: one ? { account: one.title } : {}, score: 0.9, ask: [...(one ? [] : [pick]), { field: 'amount', type: 'number', text: `${one ? one.title : '這個帳戶'}現在有多少？` }] };
+}
+/** 「跟小安結清了」「小安把錢還我了」：沒說金額就是全部。要和這個人真的有還沒結清的錢才接（有金額的「小安還我 300」是記一筆，log 會接） */
+export function settle(text) {
+  const s = trim(text).replace(/^(?:請|麻煩|幫我)?(?:記一下|記下|記)?[，,：:\s]*/, '');
+  if (/[?？]|[嗎呢]$|還沒|沒有?還|明天|後天|下週|下個月|提醒|記得|打算|應該|如果|\d/.test(s)) return null;
+  const m =
+      /^(?:我)?(?:已經)?(?:跟|和|與)(.{1,10}?)(?:之間)?(?:的(?:帳|錢|分帳))?(?:已經|都)?(?:結清|算清|清掉|兩清)了?$/.exec(s) ||
+      /^(.{1,10}?)(?:已經|剛剛?)?(?:把(?:錢|欠我的錢?|欠的錢?))?(?:都)?還(?:給)?我(?:錢)?了$/.exec(s) ||
+      /^(?:我)?(?:已經|剛剛?)?(?:把(?:錢|欠的錢?))?還(?:給)?(.{1,10}?)(?:錢)?了$/.exec(s),
+    q = m && foldText(m[1].trim()),
+    who = q && balances(entries()).find((b) => b.open.length && foldText(b.name) === q);
+  return who ? { args: { person: who.name }, score: 0.9 } : null;
 }
 const CYCLE = [
   [/每週|每周|週繳/, 'week'],
@@ -233,7 +286,16 @@ const nameLeft = (s) =>
     .replace(/[，,\s]+/g, ' ')
     .replace(/^(?:\s|都?要|固定|我|繳|付)+(?=\S{2})|(?:\s|都?要|固定|繳|付|是)+$/g, '')
     .trim();
-const NOT_SUB = /[?？]|嗎$|什麼|哪些|多少|怎麼|取消|退訂|清單|改成|[漲降]|電子報|行事曆|日曆|頻道|rss|podcast|https?:/i;
+const NOT_SUB = /[?？]|嗎$|什麼|哪些|多少|怎麼|取消|退訂|清單|改成|[漲降]|刪掉|刪除|移除|拿掉|電子報|行事曆|日曆|頻道|rss|podcast|https?:/i;
+// 只有「訂閱」兩個字不算要新增：要嘛「訂閱…」「新增訂閱…」開頭，要嘛「新增…的訂閱」，要嘛說了錢、週期或哪天扣（「看訂閱」「改訂閱」「我的訂閱」都不是）
+// 單一個「加」「記」也算（「加 Hulu 訂閱」「記一筆 Hulu 訂閱」）；「加州健身」「記得…」的加、記是別的字
+const ADD_FIRST = /^(?:請|麻煩|幫我|幫忙|我)*(?:新增|加入|加上|加一個|加一筆|加(?![州拿油班值倍速熱盟薪])|記下|記錄|紀錄|記一個|記一筆|記(?![得住憶者帳事])|建立)(?:一個|一筆)?\s*(?=\S)/,
+  ADD_SUB = new RegExp(`^(?:請|麻煩|幫我|幫忙|我)*(?:剛剛?|昨天|今天)?(?:(?:新增|加入|加|記下|記一個|記|買|辦|開|建立)(?:一個|一筆|了)?)?訂(?:閱|了)了?\\s*\\S|${ADD_FIRST.source}.*?(?:的)?訂閱$`),
+  NOT_NAME = /^(?:看|改|查|找|列出?|有|我的?|管理|整理|打開|開啟|所有的?|全部的?|這個|那個|新的?|一個|一筆)+$|[了嗎呢吧]$/,
+  // 「訂閱好貴」「訂閱太多」「訂閱都停掉」「訂閱要整理一下」：後面是在形容或在說要對訂閱做什麼，不是服務的名字
+  NOT_SERVICE = /^(?:花|扣|用)?(?:得)?(?:都|也|全部?|通通|真的?|實在|有夠|有點|好|太|很|超|蠻|滿|越來越|愈來愈)*(?:貴|多|少|便宜|煩|麻煩|划算|浪費|誇張|可怕|亂|雜|高|低|兇)(?:的|喔|啊|耶|啦)*$|(?:停掉?|停止|停用|退掉|關掉|到期|過期|結束|檢查|盤點|整理|清理|清一?下|看一?下)(?:一下)?$/,
+  LATIN = /^[a-z0-9][a-z0-9+&'’.\- ]*$/i,
+  WORDY = /[的了嗎呢吧都也太很要該想會沒不還就才被把讓]/;
 /** 「訂閱 Netflix 390 每月 5 號扣款」「Disney+ 試用到 1/10」「Notion 每年 3/1 續訂」 */
 export function subscribe(text, ctx) {
   const s = trim(text);
@@ -241,7 +303,16 @@ export function subscribe(text, ctx) {
   const x = readSub(s, nowOf(ctx)),
     timed = /扣款|續訂|續約|試用|每次扣/.test(s) || !!x.cycle;
   if (!x.title || x.title.length > 30) return null;
-  const said = /訂閱/.test(s) || (/訂了/.test(s) && !!x.cycle) || (timed && !!serviceOf(x.title)) || (/下一?次.{0,8}扣|續訂|試用/.test(s) && !isBill(x.title) && (!!x.amount || !!x.trial_until));
+  // 「新增 Hulu 的訂閱」：名稱不帶前面的「新增」
+  if (/訂閱$/.test(s) && ADD_FIRST.test(s)) x.title = x.title.replace(ADD_FIRST, '').trim();
+  // 「我訂閱 Hulu 了」：句尾的「了」不是名字的一部分。只在剩下的是認得的服務或英文名字時才拿掉（「訂閱被盜刷了」不是）
+  const done = /^(?:我們?)?(?:剛剛?|昨天|今天|已經)*訂閱了?\s*\S.*了$/.test(s) && x.title.replace(/\s*了$/, '').trim();
+  if (done && (LATIN.test(done) || serviceOf(done))) x.title = done;
+  if (!x.title || NOT_NAME.test(x.title) || NOT_SERVICE.test(x.title)) return null;
+  // 只說「訂閱＋幾個字」、沒有動詞也沒有錢和週期：那幾個字要像名字（認得的服務、英文名字，或一小段沒有虛字的話）
+  const bare = /訂閱/.test(s) && !ADD_FIRST.test(s) && !/(?:新增|加入|加|記下|記一個|記|買|辦|開|建立)(?:一個|一筆|了)?訂(?:閱|了)|訂閱了|訂了/.test(s) && !x.amount && !x.cycle && !x.next && !x.trial_until;
+  if (bare && !(LATIN.test(x.title) || serviceOf(x.title) || (x.title.length <= 10 && !WORDY.test(x.title)))) return null;
+  const said = (/訂閱/.test(s) && (ADD_SUB.test(s) || !!x.amount || !!x.cycle || !!x.next || !!x.trial_until)) || (/訂了/.test(s) && !!x.cycle) || (timed && !!serviceOf(x.title)) || (/下一?次.{0,8}扣|續訂|試用/.test(s) && !isBill(x.title) && (!!x.amount || !!x.trial_until));
   if (!said) return null;
   return x.amount ? { args: x, score: 0.94 } : { args: x, score: /試用|扣款|續訂/.test(s) ? 0.9 : 0.7, ask: [{ field: 'amount', type: 'number', text: `「${x.title}」${x.trial_until ? '試用完' : ''}一次扣多少錢？` }] };
 }
@@ -289,6 +360,19 @@ function moved(s, ctx) {
     patch = hit && Object.fromEntries(['next', 'cycle', 'amount', 'trial_until'].filter((k) => x[k] && x[k] !== hit[k === 'trial_until' ? 'trial' : k]).map((k) => [k, x[k]]));
   return patch && Object.keys(patch).length ? { args: { title: hit.title, ...patch }, score: 0.96 } : null;
 }
+/** 「刪掉 Netflix 訂閱」「把 Spotify 的訂閱刪掉」：訂閱簿裡要有這一筆（停掉的也算）。只說「刪掉訂閱」就問是哪一個 */
+export function dropSub(text) {
+  const s = trim(text).replace(/^(?:請|麻煩|幫我)+/, ''),
+    DEL = '刪掉|刪除|移除|拿掉',
+    m = new RegExp(`^(?:把|將)?(.{0,24}?)(?:的)?(?:這[個筆])?訂閱(?:紀錄)?(?:${DEL})$`).exec(s) || new RegExp(`^(?:${DEL})\\s*(.{0,24}?)\\s*(?:的)?(?:這[個筆])?訂閱(?:紀錄)?$`).exec(s);
+  if (!m) return null;
+  const q = foldText(m[1].trim()),
+    all = subs(),
+    hit = q && (all.find((x) => foldText(x.title) === q) || all.find((x) => foldText(x.title).includes(q) || q.includes(foldText(x.title))));
+  if (hit) return { args: { title: hit.title }, score: 0.9 };
+  return !q && all.length ? { args: {}, score: 0.86, ask: [{ field: 'title', text: '要刪掉哪一個訂閱？', options: all.slice(0, 8).map((x) => ({ label: x.title, value: x.title })) }] } : null;
+}
 export function listSubs(text) {
+  if (/^(?:請|麻煩|幫我)?(?:看看?|查看?|查|列出?|打開)(?:一下)?(?:我的?|所有的?|全部的?)?訂閱(?:清單|列表|簿)?$|^我的訂閱$/.test(trim(text))) return { args: {}, score: 0.9 };
   return /(?:有|訂了|訂閱了)(?:哪些|什麼).{0,4}(?:訂閱|會員)?$|訂閱(?:清單|有哪些|花多少|一個月多少|總共多少)|(?:哪些|什麼)訂閱/.test(trim(text)) && /訂/.test(text) ? { args: {}, score: 0.92 } : oneSub(text);
 }

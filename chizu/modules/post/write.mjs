@@ -46,15 +46,18 @@ function Sheet({ l, set, ids, onDone, pane }) {
 }
 
 const WHEN = [['一個月後', 1], ['半年後', 6], ['一年後', 12], ['三年後', 36]];
+// 寄出後「拿回來改」留在畫面上多久（毫秒）
+const REGRET = 8000;
 function Seal({ l, set, ids, onBack, pane }) {
   const T = today(), [date, setDate] = useState(l.openAt && l.openAt.slice(0, 10) > T ? l.openAt.slice(0, 10) : addMonths(T, 12)), [pass, setPass] = useState(''), [hideNote, setHide] = useState(false), [busy, setBusy] = useState(false), [mark, setMark] = useState(false), friend = l.to === 'friend';
   const go = async () => {
     setBusy(true);
     try {
-      const { letter, back } = await send(ids.current, { date, pass, hideNote }); setMark(true); await new Promise((r) => setTimeout(r, reduced.value ? 200 : 1100));
-      if (friend) await (await import('./gift.mjs')).handOver(letter);
-      setTimeout(tidy, 9000); pane.go('#/post');
-      toast(friend ? '信檔做好了，傳給對方吧' : `寄出了，${full(date).split('，')[0]}送到`, { tone: 'ok', action: { label: '拿回來改', run: () => { back(); pane.go('#/post/write/' + letter.id); } } });
+      const { letter, back, settle } = await send(ids.current, { date, pass, hideNote }); setMark(true); await new Promise((r) => setTimeout(r, reduced.value ? 200 : 1100));
+      // 「拿回來改」還在畫面上的時候，原本的照片不能清；按鈕收掉之後才清
+      try { if (friend) await (await import('./gift.mjs')).handOver(letter); } catch (e) { settle(); throw e; }
+      setTimeout(() => { settle(); tidy(); }, REGRET + 600); pane.go('#/post');
+      toast(friend ? '信檔做好了，傳給對方吧' : `寄出了，${full(date).split('，')[0]}送到`, { tone: 'ok', ms: REGRET, action: { label: '拿回來改', run: () => { back(); pane.go('#/post/write/' + letter.id); } } });
     } catch (e) { setBusy(false); setMark(false); toast(e.message, { tone: 'bad' }); }
   };
   return html`<${Page} title="裝信封" back=${onBack} class="po po-s"><div class="po-sealing">

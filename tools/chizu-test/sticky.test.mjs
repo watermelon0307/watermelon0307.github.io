@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withBrowser, overflow } from './browser.mjs';
 
-const ready = (page) => page.waitForFunction(() => window.__wall?.surface && !document.querySelector('.sw-host .is-gliding'), null, { timeout: 9000 });
+// 換頁進來的 240 毫秒，整頁（.sh-view 的 sh-in）還在從右邊滑進來 10px。牆一掛上去的那一刻動畫才剛開始（.sw-host 在 x=242，停下來是 232）；
+// 這時量牆的位置再點，點完牆還會往左滑，「貼在點的地方」就對不上。平常只差 0 到 3px，機器忙到動畫比點擊慢的時候會超過 6px
+// （2026-12-24 把進場動畫放慢重現：差 9.8px）。所以包著牆的進場動畫都跑完才算準備好
+const ready = (page) => page.waitForFunction(() => { const host = document.querySelector('.sw-host'); return !!window.__wall?.surface && !document.querySelector('.sw-host .is-gliding') && !document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity && a.effect.target?.contains?.(host)); }, null, { timeout: 9000 });
 const spot = (page, id, dx = 0.5, dy = 0.5) => page.evaluate(([id, dx, dy]) => { const s = window.__wall.surface, n = s.node(id), r = s.el.getBoundingClientRect(), p = s.toScreen(n.x + n.w * dx, n.y + n.h * dy); return { x: r.left + p.x, y: r.top + p.y }; }, [id, dx, dy]);
 const get = (page, id) => page.evaluate((id) => import('/chizu/core/store.mjs').then(({ store }) => store.peek(id)), id);
 const drag = async (page, a, b) => { await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x + 12, a.y + 8, { steps: 3 }); await page.mouse.move(b.x, b.y, { steps: 12 }); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(150); };
@@ -13,8 +16,11 @@ test('桌面：雙擊就寫、拖進區域、排到日期、整理、換風格�
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/#/sticky' }); await ready(page);
     // 雙擊牆面就開始寫，點旁邊就存好
-    const host = await page.locator('.sw-host').boundingBox(); await page.mouse.dblclick(host.x + 260, host.y + 220); await page.waitForSelector('.sw-ed'); await page.keyboard.type('買起司'); await page.mouse.click(host.x + 700, host.y + 600); await page.waitForFunction(() => window.__wall.notes.length === 1);
-    const a = await page.evaluate(() => window.__wall.notes[0]); assert.equal(a.content, '買起司'); assert.match(await page.locator('.sw-text').first().innerText(), /買起司/); const p0 = await spot(page, a.id); assert.ok(Math.abs(p0.x - host.x - 260) < 6 && Math.abs(p0.y - host.y - 220) < 6, '貼在點的地方');
+    const host = await page.locator('.sw-host').boundingBox(); await page.mouse.dblclick(host.x + 260, host.y + 220); await page.waitForSelector('.sw-ed'); await page.keyboard.type('買起司');
+    // 存好的那一刻紙上就要有字，不能等下一幀：機器忙的時候下一幀很慢，會看到一張空白的紙（這一項以前偶爾讀到空字串就是這樣）
+    await page.evaluate(() => import('/chizu/core/store.mjs').then(({ store }) => { const stop = store.on(() => { if (!window.__wall.notes.length) return; stop(); window.__atSave = document.querySelector('.sw-text')?.innerText ?? null; }); }));
+    await page.mouse.click(host.x + 700, host.y + 600); await page.waitForFunction(() => window.__wall.notes.length === 1); assert.match(await page.evaluate(() => window.__atSave), /買起司/, '打完字的當下紙上就有字');
+    const a = await page.evaluate(() => window.__wall.notes[0]); assert.equal(a.content, '買起司'); assert.match(await page.locator('.sw-text').first().innerText(), /買起司/); const p0 = await spot(page, a.id), hostNow = await page.locator('.sw-host').boundingBox(); assert.ok(Math.abs(p0.x - host.x - 260) < 6 && Math.abs(p0.y - host.y - 220) < 6, `貼在點的地方：點在 (${host.x + 260}, ${host.y + 220})，貼到 (${p0.x}, ${p0.y})；牆一開始量到在 (${host.x}, ${host.y})，現在在 (${hostNow.x}, ${hostNow.y})`);
     // 清單：編輯列加勾選，紙上點一下就勾
     await page.mouse.dblclick(p0.x, p0.y); await page.waitForSelector('.sw-ed'); await page.keyboard.press('Enter'); await page.click('[aria-label="可以勾的清單"]'); await page.keyboard.type('切達'); await page.keyboard.press('Enter'); await page.keyboard.type('布里'); await page.keyboard.press('Escape'); await page.waitForTimeout(120); assert.equal((await get(page, a.id)).content, '買起司\n[ ] 切達\n[ ] 布里'); await page.locator('.sw-box').first().click(); assert.match((await get(page, a.id)).content, /\[x\] 切達/);
     // 區域：拖進去就歸類，還會照規則排日期

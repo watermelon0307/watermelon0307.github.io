@@ -1,6 +1,6 @@
 // 一句話裡有幾件事：先切成「時間、文字、附加條件、停頓」的序列，再由左到右組成一件一件的事。
 import { rx, Y, G, R, at, matchFrom } from './fold.mjs';
-import { cover, mergeWhen } from './when.mjs';
+import { cover, mergeWhen, HIDE } from './when.mjs';
 import { startsAction, EVENT_WORD, TASK_WORD } from './lexicon.mjs';
 import { findPeople, findPlace, isPlaceOnly, hideConj } from './who.mjs';
 import { piece, cleanTitle, isFiller } from './title.mjs';
@@ -53,7 +53,7 @@ function toParts({ key, body, groups, mods, lines, numbers }) {
 }
 
 // ---- 文字是哪一種 ----
-const REMEMBER = '(?:(?:請|並|且|也|還|要|得)*(?:記得|別忘(?:了|記)?|不要忘(?:了|記)?|不能忘(?:了|記)?)(?:要|得|也)?)', CARRY = '(?:帶|攜帶|準備|自備|備妥|備好|攜|穿)(?:上|著|好|去|齊)?';
+const REMEMBER = '(?:(?:請|並|且|也|還|要|得|千萬|一定|務必)*(?:記得|別忘(?:了|記)?|不要忘(?:了|記)?|不能忘(?:了|記)?)(?:要|得|也)?)', CARRY = '(?:帶|攜帶|準備|自備|備妥|備好|攜|穿)(?:上|著|好|去|齊)?';
 // 「記得帶…」「要準備…」「別忘了訂位」：前面已經有事情時，後面是準備事項
 const BRING_AT = (flags) => rx(flags)`(?:${REMEMBER}(?!那|當|以前|小時)\s?(?:先|事先|順便|自己)*(?:${CARRY})?|(?:還|也|另外)?(?:需要|要|得|必須|請|記)(?:先|事先|順便|自己|自行)*(?:帶|攜帶|準備|自備|備妥)(?:上|著|好|去|齊)?(?!考|面試))\s?[:]?\s*`, BRING_ALL = BRING_AT('g'), BRING = BRING_AT('y');
 const WEAR = G`(?:記得|要|需要|請|得)(?:穿|空腹|戴口罩|提早到|早點到|早到|準時到|注意|小心)[^,，。]*$`, HAS_VERB = R`(?:帶|準備|備|攜|穿)`, NOTE_START = R`^\s*(?:請(?:大家|各位|小朋友|同學|家長|務必|準時|提早|提前|勿|穿|著|注意|配合|留意|在|先|見諒|多|參閱|自行|至)|(?:要|會|來)?(?:討論|檢討|商討|商量|談|聊|議題|主題|內容|目的|目標|關於|有關|說明|因為|由於|為了|順便|備註|附註|順帶|主要|重點|報告一下|需要|(?:需|須|要|請)?(?:空腹|禁食|斷食)|建議|預計|大約|費用|預算|共|記得|穿|注意|如果|但|不過|所以|才|不然|否則|的|是|在|from|about|to discuss|with))`;
@@ -244,6 +244,8 @@ class Splitter {
   afterGap(p, parts, k) {
     const cur = this.cur, s = this.plain.slice(p.from, p.to), lead = s.length - s.trimStart().length, bring = at(BRING, s, lead);
     if (cur.form && !this.gap.bullet) { cur.notes.push([p.from, p.to]); return; }
+    // 「…，記得問阿哲星期六有沒有空」「…，記得跟老闆說會晚到」：去問人、跟人說是另一個動作，自己成一件；小步驟只放要帶、要準備的
+    if (bring && bring.index === lead && this.tellsAt(p.from + lead, p.to, bring[0])) { this.tell(cur, p.from + lead + bring[0].length, p.to); return; }
     if (bring && bring.index === lead) { this.addBring(cur, p.from + lead, p.to, bring[0].length); return; }
     const carried = cur.w && !this.gap.line ? this.carryAt(p.from + lead, p.to) : 0;
     if (carried) { this.addBring(cur, p.from + lead, p.to, carried); return; }
@@ -266,6 +268,12 @@ class Splitter {
     if (!NOTE_START.test(text) && (startsAction(core) || (this.gap.word && OBJECT_FIRST.test(core)) || (EVENT_WORD.test(core) && core.length <= 10) || !cur.w)) { this.open(); this.addText(this.cur, p); return; }
     cur.notes.push([p.from, p.to]);
   }
+  // 「記得」後面沒有帶、準備這類動詞，接的是一段要講給別人聽的話（內容已經被 tellings 藏起來）
+  tellsAt(from, to, lead) { return !HAS_VERB.test(lead) && this.plain.slice(from + lead.length, to).includes(HIDE); }
+  // 那一段話自己成一件，但「目前這件」還是原本那件事：後面再補的地點、提醒、備註、要帶的東西都是它的，不是「跟老闆說」的。
+  // 所以只把這一段文字放進新的一件，其餘照「剛補了一個準備事項」往下走（週五看牙，記得問醫生能不能吃冰，帶健保卡）
+  // inline：和原本那件事寫在同一段裡（中間沒有停頓），就算那一段是另起一行的，日期也照樣跟著它
+  tell(host, from, to, inline) { const item = this.open({ told: true }); item.parts.push({ from, to }); item.last = 'text'; if (inline) item.line = false; this.cur = host; host.last = 'bring'; }
   // 「開會，帶筆電」「開會，準備好合約」是要帶的東西；「帶媽媽看醫生」「帶狗散步」是另一件事
   carryAt(from, to) {
     const m = at(CARRY_HEAD, this.plain.slice(0, to), from), what = m && this.plain.slice(from + m[0].length, to).trim();
@@ -280,6 +288,8 @@ class Splitter {
       if (m.index === p.from && !this.hasCore(item)) continue;
       if (!this.hasCore(item) && !this.core(p.from, m.index)) continue;
       if (m.index > p.from) item.parts.push({ from: p.from, to: m.index });
+      // 「開會別忘了跟小安說改地點」：中間沒有停頓也一樣，跟人說的那一段自己成一件
+      if (this.tellsAt(m.index, p.to, m[0])) { this.tell(item, m.index + m[0].length, p.to, true); return; }
       this.addBring(item, m.index, p.to, m[0].length);
       return;
     }

@@ -137,6 +137,22 @@ test('改期只動說到的那些待辦', async () => {
   const today = (await make('每天晚上十點把今天沒做完的待辦移到明天')).flow, week = (await make('每週日晚上八點把這週還沒完成的待辦移到下週')).flow; assert.equal(step(today, 'tasks.get_pending').params.scope, 'today'); assert.equal(step(week, 'tasks.get_pending').params.scope, 'week'); assert.equal(step(today, 'task.update').params.due, '{{current_date + 1}}');
 });
 test('沒排進去的部分會說，不會假裝做到了', async () => { const r = await make('新增日記後分析心情並加標籤'); assert.match(r.notes.join(''), /「心情」這部分我沒有排進去/); assert.ok(!(await make('每天早上八點提醒我喝水')).notes.length); });
+// 只有通知的流程不會另外多一步「先給你看過」：以前頁面預設確認後執行剛好蓋住，改成看步驟決定之後這句話就等於沒說
+test('句子裡說「要先問過我」「等我確認後再做」「先給我看」：只有通知也是確認後執行，算使用者自己說的；說「不用先給我看」就不問', async () => {
+  for (const t of ['每天早上八點提醒我喝水，先給我看', '每天晚上九點提醒我明天的行程，要先問過我', '每週五下午五點把這週做完的待辦整理起來通知我，等我確認後再做']) {
+    for (const mode of [undefined, 'auto']) { const r = await make(t, { mode }); assert.equal(r.flow.executionMode, 'approval', t); assert.equal(r.modeSaid, true, t); assert.ok(!step(r.flow, 'user.approval'), t); assert.equal(r.suggest, 'approval', `${t}：自己說要先問的，畫面不要再勸他改成完全自動`); }
+  }
+  // 有通知以外的產出：流程裡多一步「先給你看過」就夠了，整條不必再問一次
+  const note = await make('每天早上八點整理行程存成筆記，先給我看'); assert.ok(step(note.flow, 'user.approval')); assert.equal(note.modeSaid, false); assert.equal(note.flow.executionMode, 'auto');
+  // 沒說的照舊：看步驟（或頁面選的）
+  const plain = await make('每天早上八點提醒我喝水'); assert.equal(plain.modeSaid, false); assert.equal(plain.flow.executionMode, 'auto'); assert.equal((await make('每天早上八點提醒我喝水', { mode: 'draft' })).flow.executionMode, 'draft');
+  // 否定的說法是不要問：不會多一步確認，也不會變成確認後執行
+  for (const t of ['每天早上八點提醒我喝水，不用先給我看', '每天早上八點整理行程存成筆記，不用先給我看', '每天早上八點整理行程存成筆記，不必先問過我', '每天早上八點提醒我喝水，不用等我確認', '每天早上八點提醒我喝水，不需要經過我同意', '每天早上八點提醒我喝水，別先問我']) {
+    const r = await make(t, { mode: 'approval' }); assert.equal(r.flow.executionMode, 'auto', t); assert.equal(r.modeSaid, true, t); assert.ok(!step(r.flow, 'user.approval'), t);
+  }
+  // 「不用給我看結果」說的是不要通知結果，不是執行方式
+  const quiet = await make('每天早上八點整理行程存成筆記，不用給我看結果'); assert.equal(quiet.modeSaid, false); assert.ok(!step(quiet.flow, 'user.approval'));
+});
 test('看不懂就說看不懂', async () => { for (const t of ['每天晚上', '你好', 'asdf']) assert.equal((await make(t)).known, false, t); await assert.rejects(make('  '), /先寫下/); });
 test('指定的執行方式會照做；句子自己有說的以句子為準', async () => {
   assert.equal((await make('每天早上八點提醒我喝水', { mode: 'draft' })).flow.executionMode, 'draft'); assert.equal((await make('每天早上八點整理行程存成筆記，不用問我', { mode: 'approval' })).flow.executionMode, 'auto');

@@ -21,6 +21,8 @@ const usesIn = (spec) => { const comps = new Set(), does = new Set(); walkApp(sp
 // 平常用到才下載的那些，照應用真的用到的帶；沒列的都很小，一律帶。第三批元件（kit/late/）一個檔好幾種，問 lateTypes：這個應用有用到其中一種才帶
 const OPTIONAL = {
   'chizu/charts/index.mjs': (u) => u.chart, 'chizu/graph/view.mjs': (u) => u.comps.has('relgraph'), 'chizu/graph/mind.mjs': (u) => u.comps.has('mindmap'), 'chizu/editor/index.mjs': (u) => u.comps.has('richtext'), 'chizu/genesis/kit/model.mjs': (u) => u.comps.has('model3d'), 'chizu/genesis/digest.mjs': (u) => u.does.has('digest'), 'os/travel/geo.mjs': (u) => u.comps.has('map'), 'chizu/core/sandbox.mjs': (u) => u.comps.has('custom') || u.does.has('code'), 'vendor/qrcode-generator/qrcode.js': (u) => u.comps.has('qr'),
+  // 比對文字的程式連著斷詞和詞庫，加起來快一百 KB。它和匯入表格放在同一個檔（kit/late/sheets.mjs），只用匯入表格的應用不必帶
+  'chizu/text/diff.mjs': (u) => u.comps.has('textdiff'),
   ...Object.fromEntries(['ai/agent', 'ai/context', 'genesis/brain', 'connect/index', 'flow/index', 'calc/sheet', 'core/notify', 'core/live', 'core/cursor', 'core/x'].map((p) => [`chizu/${p}.mjs`, () => false]))
 };
 async function viewFiles(u) { const src = await load('chizu/views/registry.mjs'); return [...src.matchAll(/\bV\('([a-z]+)',\s*'[^']*',\s*'[^']*',\s*'[^']*'(?:,\s*(?:null|'([a-z-]+)'))?/g)].filter(([, type]) => u.text.includes(`"${type}"`) || [...u.comps].some((t) => compOf(t)?.view === type)).map(([, type, file]) => `chizu/views/${file || type}.mjs`); }

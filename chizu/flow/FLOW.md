@@ -37,7 +37,7 @@ Node = { id:'summary', type:'ai.generate', name:'整理晨間簡報', params:{ �
 - **連線就是 `dependsOn`**：`'calendar'` 是主要輸出，`'if1:true'` 是指定的輸出口。沒有 `dependsOn` 的節點直接接在觸發器後面。畫面上觸發器是 id 為 `trigger` 的節點。
 - 迴圈（`logic.foreach`、`logic.loop`）是容器：裡面的節點 `parent` 是迴圈的 id。
 - 每種節點都多一個隱藏的 `error` 輸出口，`onError.mode:'branch'` 時走那裡（接 `error.catch`）。
-- **沒有人挑過執行方式的流程看步驟決定**（`flow/mode.mjs`）：只是讀、算、通知自己、在芝芝裡新增內容 → `auto`；會花虹幣、改到或刪掉既有的東西、分享或送到外面 → `approval`。`normalize()` 會照現在的步驟重新決定，所以執行、編輯、存檔都一致。從空白開始的新流程寫 `blankFlow({ …, ...startMode() })`；使用者在畫面上挑了就存 `modeSet: true`。模板和生成器自己寫好的執行方式不受影響。
+- **沒有人挑過執行方式的流程看步驟決定**（`flow/mode.mjs`）：只是讀、算、通知自己、在芝芝裡新增內容 → `auto`；會花虹幣、改到或刪掉既有的東西、分享或送到外面 → `approval`。`normalize()` 會照現在的步驟重新決定，所以執行、編輯、存檔都一致。從空白開始的新流程寫 `blankFlow({ …, ...startMode() })`；使用者在畫面上挑了就存 `modeSet: true`。模板和生成器自己寫好的執行方式不受影響。生成時句子裡自己說了執行方式（「不用問我」「只要草稿」「不用先給我看」；或「要先問過我」「先給我看」而流程只有通知、沒有另外多一步「先給你看過」）：`generateFlow` 回 `modeSaid: true`，照句子說的，畫面不再照步驟改。
 
 ### 變數與運算式（`flow/expr.mjs`）
 `{{calendar.events}}` 節點輸出、`{{summary}}`＝那個節點的第一個輸出、`{{trigger.note.title}}`、`{{vars.名稱}}`、迴圈裡的 `{{item.title}}` `{{index}}`、`{{current_date}}` `{{current_time}}` `{{user_timezone}}` `{{workspace_id}}` `{{execution_id}}`、`{{user.preferred_language}}` `{{user.notification_channel}}` `{{user.quiet_hours}}` `{{user.max_execution_cost}}`、`{{secret:名稱}}`（只在送出請求的那一刻換成真的值）。
@@ -116,7 +116,7 @@ type：text longtext number toggle select multi date time datetime cron duration
 - 節點可以多給 `check:(params, { flow })→[{ level='error', text, field, open:{ label, path }, fix }]`，`validate` 會一起列出來。用到連線的節點呼叫 `nodes/conn.mjs` 的 `connIssues(連線, ['update'])`：連線不在了、沒有允許要做的事，存檔和啟用時就說清楚。
 - 欄位可以帶 `connect:'files'`（能做這件事的服務）或 `service`，再加 `need:['update']`。欄位旁邊會出現「連接新的」，連好回來自動選上；連線頁收 `?back=<回到哪一頁>` 與 `?need=<這一步要的權限>`，會把要的那幾項先打開並寫明，由使用者按下連接才算數。已經有的連線不會被放寬。
 - 沒有允許過的權限，一次執行只問一次：把後面步驟也缺的一起列出來，答應只算這一次。「權限」頁（`perm.class`、`perm.space`）設成「不允許」的那幾類，流程也不能做，以前允許過的也一樣（代號 `ruled`）；用模型和發通知不算在內，它們有自己的開關。
-- `mode:'draft'` 時，會改資料的節點不真的動手：呼叫 `preview`，把「會做什麼」記進輸出。`mode:'approval'` 的流程在第一個會改資料或對外的步驟之前先給使用者看一次全部預覽。
+- `mode:'draft'` 時，會改資料的節點不真的動手：呼叫 `preview`，把「會做什麼」記進輸出。`mode:'approval'` 的流程在第一個會改資料、對外或**會花虹幣**（`cost` 的最多 > 0）的步驟之前先給使用者看一次全部預覽，花虹幣的那幾步會寫出最多花多少；按了才動手、才花。當時還不知道內容、又收不回來的步驟，輪到時再給看一次。出錯時換的備援（`onError.fallback`）是另一種步驟：花不花虹幣、會不會改東西照備援自己的型別算，清單上會寫「這一步出錯時會改用…，最多花多少」；清單沒問到、真的換上去時才要花或要改的，換之前再問。
 - 芝芝的每個工具自動就是一個節點：`tool.<工具名>`（欄位由 params 產生）；MCP 工具是 `mcp.call`。
 
 ### 分組與顏色（規格第 08 節）

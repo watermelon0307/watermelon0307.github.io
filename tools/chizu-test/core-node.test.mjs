@@ -24,7 +24,10 @@ test('等條件：沒寫期限照這一頁的預設逾時；回 Promise 的條�
   const took = async (fn) => { const t = Date.now(); try { await fn(); return ['成立', Date.now() - t]; } catch (e) { return [e.name, Date.now() - t]; } };
   const [a, ms] = await took(() => page.waitForFunction(() => document.querySelectorAll('.nope').length >= 2)); assert.equal(a, 'TimeoutError'); assert.ok(ms >= 1000 && ms < 8000, `沒寫期限的等了 ${ms} 毫秒`);
   assert.equal((await took(() => page.waitForFunction(async () => false)))[0], 'TimeoutError', '一直回「不是」的 Promise 不能算成立');
-  assert.equal((await took(() => page.waitForFunction(() => false, null, { timeout: NaN })))[0], 'TimeoutError', '期限寫壞了也不會變成一直等');
+  // 寫壞的期限當成沒寫：照這一頁的預設（1.2 秒），不是退到 30 秒
+  const [b, ms2] = await took(() => page.waitForFunction(() => false, null, { timeout: NaN })); assert.equal(b, 'TimeoutError', '期限寫壞了也不會變成一直等'); assert.ok(ms2 >= 1000 && ms2 < 8000, `期限寫壞的等了 ${ms2} 毫秒`);
+  const [c, ms3] = await took(() => page.waitForFunction(() => false, null, { timeout: -5 })); assert.equal(c, 'TimeoutError'); assert.ok(ms3 >= 1000 && ms3 < 8000, `期限是負數的等了 ${ms3} 毫秒`);
+  const [d, ms4] = await took(() => page.waitForFunction(() => false, null, { timeout: 2600 })); assert.equal(d, 'TimeoutError'); assert.ok(ms4 >= 2500, `自己寫 2.6 秒的只等了 ${ms4} 毫秒：寫了期限就照寫的，不是照頁面預設`);
   assert.equal((await took(() => page.waitForFunction(async () => { await new Promise((r) => setTimeout(r, 60)); return (window.asked = (window.asked || 0) + 1) >= 3; }, null, { timeout: 6000 })))[0], '成立'); assert.ok((await page.evaluate(() => window.asked)) >= 3);
   assert.equal((await took(() => page.waitForFunction(() => document.body)))[0], '成立');
 }));

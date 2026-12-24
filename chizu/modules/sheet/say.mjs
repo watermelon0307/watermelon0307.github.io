@@ -136,8 +136,10 @@ export async function draw(t) {
 // ---------- 開一本、改幾格、寫算式 ----------
 const KINDS = [['ledger', /記帳|帳本|收支/], ['compare', /比價/], ['trip', /旅費|分帳|分攤/], ['quote', /報價/], ['cost', /成本/], ['grades', /成績|分數/], ['shifts', /^班$|班表|排班/], ['progress', /進度/]], VERB = '(?:開|新增|建立?|做|弄|來)';
 const NEW = [new RegExp(`^${VERB}(?:一|1)?[個本張份]*(?:新的)?(?:空白的?)?(?:試算表|表格)(?:(?:叫做?|名字是|名稱是)?[「『:：\\s]*([^」』]*)[」』]?)?$`), new RegExp(`^${VERB}(?:一|1)?[個本張份](?:新的)?(.{1,20}?)的?(?:試算表|表格)$`), new RegExp(`^${VERB}(?:一|1)?[個本張份](?:新的)?((?:記帳|比價|成績|排班|班|進度|成本|分帳|旅費分攤)表|報價單|成績單)$`)];
+// 「做一份簡報附表格」「做一份問卷裡面放表格」要做的是簡報、問卷，表格是裡面的東西；「問卷統計表格」「簡報進度的表格」才是表格的名字
+const INSIDE = /^(?:簡報|投影片|問卷|表單|筆記|文章|報告|海報|文件)(?!(?:的|回覆|回應|回饋|填答|報名|結果|答案|統計|分數|成績|素材|資料|題目|名單|清單|進度|管理|紀錄|記錄|追蹤){0,3}$)/;
 export function create(t) {
-  const s = plain(t), data = fromWords(s); if (data) return data; const m = NEW.map((r) => r.exec(s)).find(Boolean); if (!m || /^(?:把|用|從|依)/.test(m[1] || '')) return null; const title = (m[1] || '').trim(), start = title && KINDS.find(([, re]) => re.test(title))?.[0]; return { args: { title, ...(start && { start }) }, score: 0.94 };
+  const s = plain(t), data = fromWords(s); if (data) return data; const m = NEW.map((r) => r.exec(s)).find(Boolean); if (!m || /^(?:把|用|從|依)/.test(m[1] || '') || INSIDE.test((m[1] || '').trim())) return null; const title = (m[1] || '').trim(), start = title && KINDS.find(([, re]) => re.test(title))?.[0]; return { args: { title, ...(start && { start }) }, score: 0.94 };
 }
 const REF = '([A-Za-z]{1,2}\\d{1,5})', WRITE = [new RegExp(`^(?:把|將)?\\s*(?:(${TABLE})(?:裡面|裡|中|上)?(?:的)?\\s*)?${REF}\\s*(?:這一?格)?(?:改成|改為|換成|填上?|寫上?|輸入|設成|=)\\s*(.{1,200})$`), new RegExp(`^(?:在|到)?\\s*(?:(${TABLE})(?:裡面|裡|中|上)?(?:的)?\\s*)?${REF}\\s*(?:這一?格)?(?:裡)?(?:填上?|寫上?|輸入|打上?|放)\\s*(.{1,200})$`)], SUMS = [['SUM', '加總|加起來|合計|總和'], ['AVERAGE', '平均|算平均'], ['MAX', '最大值|最高'], ['MIN', '最小值|最低'], ['COUNT', '個數|數幾個']], SUM_ANY = SUMS.map(([, w]) => w).join('|');
 const TOTAL = [new RegExp(`^在?\\s*${REF}\\s*(?:這一?格)?(?:裡)?(?:算出?|寫|放)?\\s*(${SUM_ANY})\\s*${REF}\\s*(?:到|至|[:：~～-])\\s*${REF}$`), new RegExp(`^(?:把|將)?\\s*${REF}\\s*(?:到|至|[:：~～-])\\s*${REF}\\s*(?:的)?(${SUM_ANY})\\s*(?:放|寫|填|算)(?:在|到)\\s*${REF}$`)];

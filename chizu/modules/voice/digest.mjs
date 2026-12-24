@@ -1,5 +1,6 @@
 // 會議、課堂錄完或聽寫完：重點、決定、待辦、約好的時間。有模型用模型，沒有就用離線規則，回傳的 by 照實說是哪一種。
 //   digest({ text } 或 { lines:[{t,end,text,who}] }, { title, signal, onProgress }) → { summary, points, decisions, tasks, events, by }
+//   日程的 checklist 是同一句裡說的準備事項；待辦帶 step: true 的就是其中一項，已經跟著那件日程了
 //   有 lines 的話每一項都帶 t（第幾秒），可以跳回去聽
 import { extractEvents, extractTasks, summarize } from '../../text/index.mjs';
 import { flow, forModel, snapTime } from '../media/logic.mjs';
@@ -36,14 +37,29 @@ function settled(s) {
   if (!DECIDED.test(s.text) || s.text.length < 5) return ''; const bits = s.text.split(/[，,]/), hit = bits.filter((b) => DECIDED.test(b) && !OPEN.test(b)); if (!hit.length) return '';
   const said = OPEN.test(s.text) || bits.length > 2 ? hit.find((b) => b.length > 5) || '' : s.text; return short(said).replace(/^(?:我們)?(?:最後)?(?:就)?決定(?:了|要)?(?=.{3})/, '');
 }
+// 準備事項的那一小句：「記得帶…」「要帶…」「別忘了準備…」
+const BRING = /^(?:然後|還有|也|另外|並且|而且|順便)?(?:你|妳|大家|我們)?(?:要|請)?(?:記得|別忘了?|不要忘了?|千萬)?(?:要|得|先|再|順便)*(?:帶|攜帶|準備)/;
+// 「帶上課的講義」「帶上次的會議紀錄」的「上」是後面那個詞的；「帶上雨傘」的才是跟著「帶」的
+const UP = /^(?:課|次|週|周|禮拜|星期|個|學期|半|午|班|回|述|面|屆|季|堂|集|冊|卷|篇|章|期|批|版|一)/;
+/** 讀短句的規則給的準備事項 → 只留說「帶、準備」那一小句裡的，字照原話補回來（規則把「帶上」當成一個動詞，「帶上課的講義」會只剩「課的講義」） */
+function bring(line, items) {
+  const out = [];
+  for (const bit of line.split(/[，,]/).map((b) => b.trim())) { const m = BRING.exec(bit), body = m ? bit.slice(m[0].length) : ''; for (const c of m ? items : []) { const i = c.title ? body.indexOf(c.title) : -1; if (i < 0) continue; const title = (body[i - 1] === '上' && UP.test(c.title) ? '上' : '') + c.title; if (!out.some((o) => o.title === title)) out.push({ ...c, title }); } }
+  return out;
+}
 export async function byRules(src, ctx) {
   const { text, at } = src, list = sentences(text), bare = list.map((s) => s.text + (/[.？！?!]$/.test(s.text) ? '' : '。')).join('\n'), n = text.length, { parseSchedule } = await import('../../nl/index.mjs'), parse = (t) => parseSchedule(t, ctx).items[0], whoAt = speakerAt(text), read = splitAsk(text);
   const topics = list.filter((s) => TOPIC.test(s.text) || PAST.test(s.text)), skip = (pos) => topics.some((s) => pos >= s.at - 1 && pos < s.at + s.text.split(/[，,]/)[0].length);
-  const events = (await extractEvents(read, ctx)).filter((e) => !skip(e.span[0])).map((e) => ({ ...e, title: short(e.title.replace(/^[^：:]{1,12}[：:]\s*/, '')).replace(/^我們/, ''), t: at(e.span[0]) })), clash = (a) => events.some((e) => a[0] < e.span[1] && e.span[0] < a[1]);
+  // 同一句裡的「記得帶設計稿」是那件日程的準備事項（短短一句走 parseSchedule 時就是這樣讀的）：用那一句再讀一次，掛在日程底下。
+  // 只收「記得帶…、要帶…、準備…」那一小句（bring）；同一句裡的「我來訂會議室」「然後記得繳電費」是另一件事，留在待辦，兩邊只出現一次
+  const lineAt = (pos) => list.findLast((s) => s.at <= pos), prep = (e) => { const s = lineAt(e.span[0]), d = s && parseSchedule(s.text, ctx).items.find((x) => x.kind === 'event' && x.date === e.date && (x.start || null) === (e.start || null)); return s ? bring(s.text, e.checklist?.length ? e.checklist : d?.checklist || []) : []; };
+  const events = (await extractEvents(read, ctx)).filter((e) => !skip(e.span[0])).map((e) => ({ ...e, title: short(e.title.replace(/^[^：:]{1,12}[：:]\s*/, '')).replace(/^我們/, ''), checklist: prep(e), t: at(e.span[0]) })), clash = (a) => events.some((e) => a[0] < e.span[1] && e.span[0] < a[1]);
+  // 已經掛在日程底下的那一件還是列在待辦裡（會議紀要、錄音的筆記只看待辦），但標上 step：要把日程和待辦一起加進去的畫面就不再多加一件沒有日期的
+  const stepOf = (x, line) => BRING.test(line.trim()) && events.some((e) => lineAt(e.span[0]) === lineAt(x.span[0]) && e.checklist.some((c) => c.title && x.title.includes(c.title)));
   const decisions = list.map((s) => ({ text: settled(s), t: at(s.at) })).filter((x) => x.text), tasks = [], put = (x) => { if (x && x.title.length > 1 && !tasks.some((y) => y.title.includes(x.title) || x.title.includes(y.title)) && !decisions.some((d) => d.text === x.title)) tasks.push(x); };
   for (const m of read.matchAll(OWNER)) put({ title: '負責' + m[2], due: null, who: m[1], t: at(m.index) });
   for (const s of list) { const p = promised(s, parse, whoAt(s.at)); put(p && { ...p, t: at(s.at) }); }
-  for (const x of extractTasks(read, ctx)) if (!clash(x.span) && !skip(x.span[0]) && !/[，、?？]$/.test(x.title) && !/^(?:最後)?(?:決定|敲定)/.test(x.title)) { const line = read.slice(...x.span), title = inOrder(x.title, line) ? x.title : parse(line)?.title || x.title; put({ title: short(title), due: x.due || null, who: x.assignee || '', t: at(x.span[0]) }); }
+  for (const x of extractTasks(read, ctx)) if (!clash(x.span) && !skip(x.span[0]) && !/[，、?？]$/.test(x.title) && !/^(?:最後)?(?:決定|敲定)/.test(x.title)) { const line = read.slice(...x.span), title = inOrder(x.title, line) ? x.title : parse(line)?.title || x.title; put({ title: short(title), due: x.due || null, who: x.assignee || '', t: at(x.span[0]), ...(stepOf(x, line) && { step: true }) }); }
   const long = summarize(bare, { mode: n > 400 ? 'detail' : 'short' }), top = n > 120 ? summarize(bare, { mode: 'points', max: n > 4000 ? 10 : n > 1200 ? 7 : 5 }).points : [], place = (p) => list.find((s) => s.text.includes(p.slice(0, 12)));
   const summary = long.needed ? long.text : '', told = (p) => { const s = place(p); return summary.includes(p) || decisions.some((d) => d.text === short(p)) || (s && events.some((e) => e.span[0] >= s.at && e.span[0] < s.at + s.text.length)); };       // 摘要、決定、日程已經說過的，重點就不再說一次
   return { summary, points: top.filter((p) => !/[？?]$/.test(p) && !told(p)).map((p) => ({ text: short(p), t: at(place(p)?.at ?? 0) })), decisions: decisions.slice(0, 12), tasks: tasks.sort((a, b) => (a.t ?? 0) - (b.t ?? 0)).slice(0, 20), events: events.slice(0, 12), by: 'rules' };

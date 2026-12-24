@@ -24,7 +24,9 @@ const PART_OF = dict({
   morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'evening', tonight: 'evening', noon: 'noon', lunchtime: 'noon', midnight: 'late', am: 'morning', pm: 'afternoon'
 });
 // 單一個「早」「晚」很容易是別的詞（早退、晚餐），前面是日子、或後面緊接幾點才算
-const PART = Y`凌晨|大清早|清早|清晨|一大早|大早|一早(?!就)|晨間|早晨|早上|上午|中午|正午|午間|午休(?:時間)?|下午(?!茶)|午後|傍晚|黃昏|晚上|晚間|夜晚|夜間|深夜|大半夜|半夜|午夜(?=\s|$|[,。、\d一二三四五六七八九十前後到要去])|夜裡|入夜|(下班|下課|放學|晚餐|晚飯|午餐|午飯|早餐|吃飽飯?|吃[完過]?飯|飯)(?:以|之)?後(?!天)|(下班|放學)(?=順路|順便|[去買接])|睡覺?前|上班前|早(?![睡起退到點餐會操教療安日就])|晚(?![睡點餐會宴安霞報婚回到飯])`;
+// 早班、晚班是班別，字留在名稱裡；「明晚班親會」「明早班會」「今晚班機延誤」的班是後面那個詞的，前面照樣是時段
+const SHIFT = '班(?!會(?!議)|親|級|機|車|上(?!班)|導|聚|長|代|遊|費|服|際)';
+const PART = Y`凌晨|大清早|清早|清晨|一大早|大早|一早(?!就)|晨間|早晨|早上|上午|中午|正午|午間|午休(?:時間)?|下午(?!茶)|午後|傍晚|黃昏|晚上|晚間|夜晚|夜間|深夜|大半夜|半夜|午夜(?=\s|$|[,。、\d一二三四五六七八九十前後到要去])|夜裡|入夜|(下班|下課|放學|晚餐|晚飯|午餐|午飯|早餐|吃飽飯?|吃[完過]?飯|飯)(?:以|之)?後(?!天)|(下班|放學)(?=順路|順便|[去買接])|睡覺?前|上班前|早(?![睡起退到點餐會操教療安日就]|${SHIFT})|晚(?![睡點餐會宴安霞報婚回到飯]|${SHIFT})`;
 const CLAUSE_START = R`(?:^|[\s,。;、我們\ue001]|今天|明天|後天)$`, PART_EN = /(?:in the |at )?(morning|afternoon|evening|tonight|night|noon|midnight|lunchtime)\b/y;
 // movie night、date night 的 night 是內容；前面是日子、時刻或停頓才是時段
 const EN_PART_OK = /(?:^|[^a-z\s])\s*$|\b(?:[a-z]*day|tomorrow|tmr|tonight|this|every|each|on|late|early|or|and|am|pm|mon|tue|wed|thu|fri|sat|sun)\s+$/;

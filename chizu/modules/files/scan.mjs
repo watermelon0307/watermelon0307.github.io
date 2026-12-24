@@ -27,10 +27,11 @@ async function signAll(rows, done, { signal, step = () => {} } = {}) {
   return out;
 }
 const near = (signs, loose) => (a, b) => fineLike(signs.get(a.id), signs.get(b.id), { loose }) && !otherNumbers(textOf(a.id), textOf(b.id));
-/** 兩張用大圖比。比過的記著（檔案的內容不會變），下次不用再把兩張大圖解開；me 是 a 的原檔，已經拿在手上就給 */
+/** 兩張用大圖比。比過的記著（檔案的內容不會變），下次不用再把兩張大圖解開；me 是 a 的原檔，已經拿在手上就給。
+ * 這一次圖解不開（samePaper 回 null）先當成不同，但不記：下次掃描要重新比，不能因為一時解不開就永遠認定不是同一張 */
 async function paired(a, b, me) {
   const had = await paperOf(a.id, b.id); if (had !== undefined) return had;
-  const same = await samePaper(me || await blobs.blob(a.id), await blobs.blob(b.id)); keepPaper(a.id, b.id, same); await breath(); return same;
+  const same = await samePaper(me || await blobs.blob(a.id), await blobs.blob(b.id)); if (same !== null) keepPaper(a.id, b.id, same); await breath(); return !!same;
 }
 /** 白紙黑字的再用大圖確認一次。每一組拿第一張和其他的比，對不上的那些自己再湊一次 */
 async function sure(groups, signs, signal) {

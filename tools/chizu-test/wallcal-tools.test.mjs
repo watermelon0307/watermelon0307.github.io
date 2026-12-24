@@ -15,6 +15,22 @@ test('日曆牆的工具', { timeout: 110000 }, async (t) => {
       const r = await page.evaluate(() => call('show_calendar', { view: 'week', date: '2027-03-10' })); assert.match(r.message, /「週」/); assert.equal(r.open, '#/calendar/2027-03-10?v=week');
       const hit = await page.evaluate(async () => (await R.tools.get('show_calendar').match('切到月檢視'))); assert.deepEqual(hit.args, { view: 'month' }); assert.ok(hit.score >= 0.9);
     });
+    await t.test('換檢視：說「換到」就真的換過去；自動化在背景跑的不搶畫面，話也不說換到', async () => {
+      // 上一項是聊天那條路（source: ai）叫的：畫面要真的在那一天的週檢視，不是只回一個連結
+      assert.equal(await page.evaluate(() => location.hash), '#/calendar/2027-03-10?v=week');
+      const flow = await page.evaluate(async () => { const x = await R.runTool('show_calendar', { view: 'month', date: '2027-05-01' }, { source: 'flow', confirm: async () => true }); return { message: x.message, open: x.open, hash: location.hash }; });
+      assert.equal(flow.hash, '#/calendar/2027-03-10?v=week', '自動化叫的不換頁'); assert.equal(flow.open, '#/calendar/2027-05-01?v=month'); assert.doesNotMatch(flow.message, /換到|打開日曆/); assert.match(flow.message, /「月」/);
+      const voice = await page.evaluate(async () => { await R.runTool('show_calendar', { view: 'list' }, { source: 'voice' }); return location.hash; }); assert.match(voice, /^#\/calendar\/\d{4}-\d\d-\d\d\?v=list$/);
+    });
+    await t.test('一行說明：看得出誰、哪幾天、排什麼、幾天；圖層寫名字不寫代號', async () => {
+      const b = await page.evaluate(() => { const s = R.tools.get('set_shift'), l = R.tools.get('set_calendar_layer'); return [s.brief({ from: '2027-01-01', shift: '早班' }), s.brief({ from: '2026-12-28', to: '2027-01-03', shift: '晚班' }), s.brief({ from: '2027-01-01', to: '2027-12-31', shift: '早班' }), s.brief({ from: '2027-02-01', to: '2027-02-12', pattern: ['早', '早', '晚', '休'], person: '小安' }), s.brief({ from: '2027-02-01', shift: '清除' }), s.bulk({ from: '2027-01-01', to: '2027-12-31' }), l.brief({ layer: 'habits', on: false }), l.brief({ layer: 'lunar', on: true }), l.brief({ layer: '工作', on: false })]; });
+      assert.deepEqual(b, ['我 1/1 排早班', '我 12/28 到 1/3 排晚班（7 天）', '我 1/1 到 12/31 排早班（365 天）', '小安 2/1 到 2/12 照「早早晚休」輪（12 天）', '我 2/1 的班清掉', 365, '日曆不顯示習慣', '日曆顯示農曆', '日曆不顯示「工作」']);
+    });
+    await t.test('問句不是要開關圖層；說了時段的不是排整天的班；點名原本那一班的是改班', async () => {
+      const r = await page.evaluate(async () => { const m = await import('/chizu/modules/wallcal/tools.mjs'), layer = (s) => m.matchLayer(s)?.args ?? null, shift = async (s) => (await m.matchShift(s))?.args ?? null, out = {}; for (const s of ['日曆顯示習慣嗎', '日曆上有顯示農曆嗎', '日曆有沒有顯示節日', '可以把農曆顯示在日曆上嗎', '日曆顯示習慣']) out[s] = layer(s); for (const s of ['下午排休', '今天早上排休', '明天晚上排早班', '下週的早班改成晚班', '明天早班改成晚班可以嗎', '明天早班和晚班對調', '2027/2/3 排休', '把 2027/2/3 的早班改成晚班', '2027/2/3 早班改休假', '2027/2/3 的早班換成大夜班']) out[s] = await shift(s); return out; });
+      assert.deepEqual(r, { 日曆顯示習慣嗎: null, 日曆上有顯示農曆嗎: null, 日曆有沒有顯示節日: null, 可以把農曆顯示在日曆上嗎: null, 日曆顯示習慣: { layer: 'habits', on: true },
+        下午排休: null, 今天早上排休: null, 明天晚上排早班: null, 下週的早班改成晚班: null, 明天早班改成晚班可以嗎: null, 明天早班和晚班對調: null, '2027/2/3 排休': { from: '2027-02-03', shift: '休假' }, '把 2027/2/3 的早班改成晚班': { from: '2027-02-03', shift: '晚班' }, '2027/2/3 早班改休假': { from: '2027-02-03', shift: '休假' }, '2027/2/3 的早班換成大夜班': { from: '2027-02-03', shift: '大夜班' } });
+    });
     await t.test('圖層：先看到前後，設定真的變，復原回得去；本來就這樣的不用再確認', async () => {
       const a = await page.evaluate(() => call('set_calendar_layer', { layer: 'habits', on: true })); assert.deepEqual(a.card, [{ title: '習慣', before: '不顯示', after: '顯示' }]); assert.match(a.message, /會顯示習慣/); assert.equal(await page.evaluate(() => G.peek('cal.showHabits')), true);
       await page.evaluate((id) => S.undoStep(id), a.undo); assert.equal(await page.evaluate(() => G.peek('cal.showHabits')), undefined, '復原：回到沒動過的樣子');

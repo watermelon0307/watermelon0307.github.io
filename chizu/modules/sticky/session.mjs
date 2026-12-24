@@ -75,7 +75,11 @@ export class WallSession {
     };
   }
   renderNote(n, el, ctx) {
-    const o = this.note(n.id); if (!o) return; const look = lookFor(o, this.wall), night = this.night.peek(), plan = paintPaper(el, o, look, { w: n.w, h: n.h, night });
+    let o = this.note(n.id); if (!o) return;
+    // 打完字的那一刻，引擎先重畫這一張、才通知我們存（onEdit）：這時資料還是打字前的，直接拿剛打的字來畫，
+    // 不然新的一張會空白一下、改舊的會閃回舊字，要等存好之後的下一幀才對
+    if (!ctx.editing && this.typing?.id === n.id && !this.typing.zone) o = { ...o, ...fromEdit(o, this.typing.text) };
+    const look = lookFor(o, this.wall), night = this.night.peek(), plan = paintPaper(el, o, look, { w: n.w, h: n.h, night });
     if (!el.swOn) { el.swOn = true; el.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) { e.stopPropagation(); this.act(n.id, b.dataset.act, b.dataset); } }); }
     el.classList.toggle('is-typing', ctx.editing); if (ctx.editing) this.editor(o, el, look, ctx, plan); else if (el.swEd) { el.swEd.remove(); el.swEd = null; }
   }

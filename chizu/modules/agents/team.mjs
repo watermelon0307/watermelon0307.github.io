@@ -6,7 +6,7 @@ import { PERMS, titleOf, kindInfo } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { Icon, Btn, Chip, Area, Seg, Stepper, Select, Toggle, Field, EditText, Empty, Section, sheet, menu, pickIcon, pickObject, toast, download, useSort, moveIn, cx } from '../../core/ui.mjs';
-import { ROLES, roleOf, whoOf, permsOf, makeRole, DEFAULT_LIMITS } from '../../ai/team.mjs';
+import { ROLES, roleOf, whoOf, permsOf, makeRole, exampleOf, DEFAULT_LIMITS } from '../../ai/team.mjs';
 import { personaList } from '../../ai/personas.mjs';
 import { aiReady, providers } from '../../ai/providers.mjs';
 import { Frame, NeedModel, fail } from './kit.mjs';
@@ -65,7 +65,10 @@ export default function TeamPage({ route, base = '#/agents' }) {
     try {
       const [{ blankFlow, addNode, startMode, followSteps }] = await Promise.all([import('../../flow/index.mjs'), import('../../flow/nodes/index.mjs')]);
       const r = addNode(blankFlow({ title: t.title, icon: t.icon || 'users-three', ...startMode() }), 'ai.team', { name: `交給「${t.title}」`, params: { goal: exampleOf(t), teamId: id, maxCost: t.limits?.coins ?? 500 } });
-      const o = store.create('flow', followSteps(r.flow), { label: `用「${t.title}」做自動化` });   // 多了一步，執行方式照步驟再看一次 pane.go('#/flow/edit/' + o.id); toast('做成自動化了，設定什麼時候開始就能用', { undo: true });
+      // 多了一步，執行方式照步驟再看一次
+      const o = store.create('flow', followSteps(r.flow), { label: `用「${t.title}」做自動化` });
+      pane.go('#/flow/edit/' + o.id);
+      toast('做成自動化了，設定什麼時候開始就能用', { undo: true });
     } catch (e) { fail(e); }
   };
   const more = () => [{ label: '換圖示', icon: 'smile', run: async () => { const v = await pickIcon(document.querySelector('.ag-sk-t'), t.icon); if (v) store.update(id, { icon: v }); } }, { label: '複製一隊', icon: 'copy', run: () => { const o = store.create('team', { ...copy(), title: `${t.title} 2` }, { label: '複製小隊' }); pane.go('#/agents/team/' + o.id); toast('已複製', { undo: true }); } }, { label: '做成自動化', icon: 'workflow', hint: '讓它定時或在某件事發生時開始', run: flow }, { label: '匯出', icon: 'download', hint: '不含跑過的內容', run: () => { download(JSON.stringify({ chizu: 'team', version: 1, ...copy(), roles: t.roles.map(({ provider: _, ...r }) => r) }, null, 2), `${t.title}.chizu-team.json`, 'application/json'); toast('已匯出'); } }, (t.runs || []).length > 0 && { label: '清掉做過的紀錄', icon: 'eraser', run: () => { store.update(id, { runs: [], lastRun: null }, { label: '清掉小隊紀錄' }); toast('清掉了', { undo: true }); } }, '-', { label: '刪除', icon: 'trash', danger: true, run: () => { stopTeam(id); store.remove(id, { label: `刪除「${t.title}」` }); pane.go('#/agents'); toast(`「${t.title}」已移到垃圾桶`, { undo: true }); } }];

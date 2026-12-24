@@ -287,7 +287,9 @@ export class FlowRun {
   async askDoubt(box) {
     if (this.sure !== undefined) { this.doubt.delete(box.key); return this.sure; }
     this.log(`上次在「${box.node.name}」中斷了，不確定有沒有送出去，等你確認`, 'warn', box.key);
-    const answer = await this.park(box, { status: 'unknown', error: { code: 'unknown', message: '上次執行到這裡中斷了，不確定對方有沒有收到。' } }, () => orStop(new Promise((ok) => this.doors.set(box.key, ok)), box.signal)).finally(() => this.doors.delete(box.key));
+    // 門先開好再把狀態亮出來：一看到「不確定」就回答的，答案才不會落空
+    const door = orStop(new Promise((ok) => this.doors.set(box.key, ok)), box.signal); door.catch(() => {});
+    const answer = await this.park(box, { status: 'unknown', error: { code: 'unknown', message: '上次執行到這裡中斷了，不確定對方有沒有收到。' } }, () => door).finally(() => this.doors.delete(box.key));
     this.doubt.delete(box.key); this.log(answer.sent ? '你確認已經送出，接著往下做' : '你確認沒有送出，重新做一次', 'info', box.key); return answer.sent;
   }
 
@@ -303,7 +305,9 @@ export class FlowRun {
     try {
       const memo = this.memoOf(box, slot), old = memo.get(), mine = ask.value ?? ask.show; if (old?.answer) return old.answer.same ? { ...old.answer, value: mine } : old.answer;
       const until = old?.until || ask.until || (Number(ask.timeoutMinutes) > 0 ? new Date(Date.now() + ask.timeoutMinutes * 60000).toISOString() : null), shown = secrets.redact(plain({ ...ask, until: undefined })); await memo.set({ until });
-      const answer = await this.park(box, { status: 'approval', ask: shown, until: until || undefined }, () => this.door(box, until)), same = JSON.stringify(answer.value) === JSON.stringify(shown.value ?? shown.show);
+      // 門先開好再把「等你確認」亮出來：park 亮了狀態之後還要等存檔，那一小段時間裡按下去的答案以前會落空，整條就一直等
+      const door = this.door(box, until); door.catch(() => {});
+      const answer = await this.park(box, { status: 'approval', ask: shown, until: until || undefined }, () => door), same = JSON.stringify(answer.value) === JSON.stringify(shown.value ?? shown.show);
       await memo.set({ until, answer: { ...answer, ...(same ? { value: undefined, same } : {}) } }); if (answer.note) this.log(`你留了一句話：${answer.note}`, 'info', box.key);
       return same ? { ...answer, value: mine } : answer;
     } finally { release(); }

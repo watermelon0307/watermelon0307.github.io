@@ -73,3 +73,14 @@ test('回覆：總覽看得到人數，點一份看內容、改答案；匯出�
   await go(`#/forms/${id}/answers`); await page.waitForSelector('.fz-stat'); assert.match(await page.locator('.fz-count').innerText(), /3\s*份/); await page.getByRole('button', { name: '小安', exact: true }).click(); await page.waitForSelector('.fz-one'); assert.match(await page.locator('.fz-one').innerText(), /要不要一起去\s*會/); await page.getByRole('radio', { name: '表格' }).or(page.getByRole('tab', { name: '表格' })).or(page.getByRole('button', { name: '表格' })).first().click(); await page.getByText('阿哲').first().waitFor();
   const csv = await page.evaluate(async (i) => { const [{ store }, m, x] = await Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/model.mjs'), import('/chizu/modules/forms/export.mjs')]); const f = store.peek(i); await m.take(i, { a: { [f.questions[0].id]: '=1+1' }, at: new Date().toISOString() }, { via: 'hand' }); const book = await x.xlsxOf(store.peek(i)); return { csv: x.csvOf(store.peek(i)), size: book.length, sig: String.fromCharCode(...book.slice(0, 2)) }; }, id); assert.match(csv.csv, /填寫時間/); assert.ok(!/(^|,)=1\+1/m.test(csv.csv)); assert.equal(csv.sig, 'PK'); assert.deepEqual(page.errors, []);
 });
+test('收到回覆時自動做事：新開的流程照設定裡的預設，沒挑過就看之後放的步驟', async () => {
+  const made = (mine) => page.evaluate(async ([i, d]) => {
+    const [{ store }, { settings }, F, M] = await Promise.all([import('/chizu/core/store.mjs'), import('/chizu/core/settings.mjs'), import('/chizu/modules/forms/flow.mjs'), import('/chizu/flow/index.mjs')]);
+    settings.set('flow.defaults', d ? { executionMode: d, limits: {} } : undefined); const had = new Set(store.all('flow').map((x) => x.id));
+    F.openFlow(store.peek(i)); const flow = store.all('flow').find((x) => !had.has(x.id)), ask = M.normalize({ ...flow, nodes: [{ id: 'a', type: 'task.update', name: '改待辦', params: { status: 'done' } }] }).executionMode;
+    store.remove(flow.id); settings.set('flow.defaults', undefined); return { mode: flow.executionMode, set: flow.modeSet, on: flow.trigger?.on, ask, at: location.hash.startsWith('#/flow/edit/' + flow.id) };
+  }, [id, mine]);
+  assert.deepEqual(await made(''), { mode: 'auto', set: false, on: 'create', ask: 'approval', at: true }, '沒挑過預設：只通知自己的直接做，放了會改東西的步驟才先問');
+  assert.deepEqual(await made('approval'), { mode: 'approval', set: 'default', on: 'create', ask: 'approval', at: true }, '挑過預設就照他挑的'); assert.deepEqual(await made('draft'), { mode: 'draft', set: 'default', on: 'create', ask: 'draft', at: true });
+  await go('#/forms/' + id); await page.waitForSelector('.fz-item');
+});

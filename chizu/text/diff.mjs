@@ -4,11 +4,10 @@
 //   diffLines(a, b)   → 同上，每段是整行（含換行）；最後一行有沒有換行不算差異
 //   diffBlocks(A, B)  → [{ op:'same'|'add'|'del'|'edit'|'move', id, a, b, moved, fields, words }]，照新版順序，刪掉的插在原本的位置
 //   summarizeDiff(d)  → 「改了 2 段、新增 1 段」
-//   merge3(base, a, b)  三方合併，寫在 merge.mjs
+//   三方合併 merge3 在 merge.mjs，要用的人直接從那裡拿。這個檔不能回頭引用 merge.mjs：
+//   兩個檔互相引用的話，造物的應用就做不成單一 HTML 檔（要先有被引用那個檔的網址，才寫得出引用它的那個檔）
 import { tokens } from './seg.mjs';
 import { isStop } from './lexicon.mjs';
-
-export { merge3 } from './merge.mjs';
 
 // ---------- 核心：最長共同序列（Myers 1986 的 O(ND) 演算法） ----------
 // 一次最多往前找 CAP 步，超過就先收下目前最遠的那條路再接著找；差異很大的長文也不會卡住畫面。

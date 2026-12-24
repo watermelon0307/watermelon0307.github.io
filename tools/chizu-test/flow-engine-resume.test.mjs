@@ -85,3 +85,20 @@ test('好幾個分頁：只有一頁值班；別頁關掉由這頁接手；跨�
   const left = await two.evaluate(async () => { const id = save([{ id: 'a', type: 't.echo', params: { value: 1 } }, { id: 'b', type: 't.echo', params: { value: 2, ms: 2500 }, dependsOn: ['a'] }]), h = F.runFlow(id); await until(() => h.run.peek().nodes.b.status === 'running'); await wait(100); return h.id; });
   await two.close(); const taken = await page.evaluate(async (id) => { document.dispatchEvent(new Event('visibilitychange')); const r = await until(async () => { const v = await F.getRun(id); return v.endedAt && v; }, 90000); return [r.status, r.nodes.a.status, r.nodes.b.status]; }, left); assert.deepEqual(taken, ['completed', 'done', 'done']);
 }));
+
+// 開始之前要先存紀錄、找觸發的內容，每一次花的時間不一樣；以前後按的會搶在前面（剛打開、第一次執行時最容易），等的人就等不到自己那一份開始
+test('同一條流程連按三次：照按的順序一份一份跑，剛打開就按也一樣', () => withEngine(async ({ page, again }) => {
+  const once = () => page.evaluate(async () => {
+    const id = save([{ id: 'a', type: 't.echo', params: { value: 1, ms: 5 } }]), hs = [1, 2, 3].map(() => F.runFlow(id)), began = [];
+    hs.forEach((h, i) => { const off = h.run.subscribe((v) => { if (v.status === 'running') { began.push(i + 1); queueMicrotask(() => off()); } }); });
+    const done = []; await Promise.all(hs.map((h, i) => h.done.then((x) => done.push([i + 1, x.status])))); return { began: [...new Set(began)].join(''), done: done.map(([n, s]) => n + s).join(' ') };
+  });
+  const cold = [await once()]; await again(); cold.push(await once()); const warm = await once();
+  for (const x of [...cold, warm]) assert.deepEqual(x, { began: '123', done: '1completed 2completed 3completed' });
+  // 排在中間的那一份被停掉：後面的照樣輪得到，也不會搶在還在跑的前面
+  const r = await page.evaluate(async () => {
+    const id = save([{ id: 'a', type: 't.echo', params: { value: 1, ms: 150 } }]), [one, two, three] = [1, 2, 3].map(() => F.runFlow(id)); await until(() => one.run.peek().status === 'running'); two.cancel();
+    const mid = [(await two.done).status, one.run.peek().status, three.run.peek().status]; return [mid, (await one.done).status, (await three.done).status];
+  });
+  assert.deepEqual(r, [['cancelled', 'running', 'queued'], 'completed', 'completed']);
+}));

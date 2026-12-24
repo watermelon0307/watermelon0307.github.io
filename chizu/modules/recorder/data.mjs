@@ -26,13 +26,14 @@ export const extFor = (mime) => EXT[String(mime).split(';')[0]] || 'webm';
 
 /** 錄完收尾 → 影音物件；一點聲音都沒有回 null。先存好檔案和物件，最後才清掉那些小塊 */
 export async function settle(id, head, { loose, wave } = {}) {
-  const same = store.all('media').find((o) => o.recId === id); if (same) { await forget(id); return same; }                    // 上次已經存好，只差清掉小塊
+  // 上次已經做出那一筆，只差清掉小塊。記憶體裡有不算存好：flush() 回 true（真的寫進資料庫）才清，不然留著，下次打開再接
+  const same = store.all('media').find((o) => o.recId === id); if (same) { if (await flush()) await forget(id); return same; }
   const raw = await assemble(id, head.mime, loose); if (raw.size < 400) { await forget(id); return null; }
   const { blob, seconds } = await complete(raw), secs = Math.round((seconds || head.secs || 0) * 10) / 10, { marks = [] } = head, lines = settings.peek('voice.tidy', true) ? punctuate(head.lines || []) : head.lines || [];       // 辨識給的字沒有標點，存起來之前補上
   const said = lines.map((l) => l.text).join(''), title = head.title || (said.length > 30 && (await import('../voice/outline.mjs')).titleOf(said)) || nameFor(head.at);
   const blobId = await blobs.put(blob, { name: fileName(title, blob.type) }), look = wave?.length > 20 ? { peaks: await blobs.put(new Blob([wave]), { name: '波形' }), wave: (await import('../media/engine/audio.mjs')).bars(wave) } : {};
   const o = store.create('media', { title, mediaType: 'audio', from: 'recorder', recId: id, recordedAt: new Date(head.at).toISOString(), others: !!head.others, blobId, duration: secs, size: blob.size, mime: blob.type, fileName: fileName(title, blob.type), marks: marks.filter((m) => m.t <= secs + 1), ...(lines.length && { transcript: lines, transcriptFrom: { by: 'live', at: nowISO() } }), ...look }, { label: '錄音' });
-  await flush(); await forget(id); if (!look.peaks) import('../media/data.mjs').then((m) => m.wavesOf(o.id)).catch(() => {}); return o;
+  if (await flush()) await forget(id); if (!look.peaks) import('../media/data.mjs').then((m) => m.wavesOf(o.id)).catch(() => {}); return o;
 }
 
 /** 打開芝芝時：把上次沒存完的錄音救回來 → [影音物件] */

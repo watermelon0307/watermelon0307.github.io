@@ -17,8 +17,9 @@ export function Dots({ onDone, bad, busy }) {
   const put = (c) => { live.current = c; set(c); };
   const pos = (e) => { const r = box.current.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 300, ((e.clientY - r.top) / r.height) * 300]; };
   const over = (e) => { const [x, y] = pos(e); setTip([x, y]); for (let n = 1; n <= 9; n++) { const [cx, cy] = px(n); if (Math.hypot(cx - x, cy - y) < 36) { const next = addDot(live.current, n); if (next !== live.current) { put(next); navigator.vibrate?.(8); } return; } } };
-  // 畫完留半秒給人看連了哪幾點再清掉；這半秒裡又開始畫的話，計時要取消，不然新畫到一半的會被清掉
-  const end = () => { setTip(null); const c = live.current; if (c.length >= 2) onDone(c); clearTimeout(wipe.current); wipe.current = setTimeout(() => put(''), c.length >= 2 ? 500 : 0); };
+  // 畫完留半秒給人看連了哪幾點再清掉；這半秒裡又開始畫的話，計時要取消，不然新畫到一半的會被清掉。
+  // 記著「現在這一筆」的 live 放開當下就清空，留在畫面上的只是 code：不然鍵盤在這半秒內接著打，新的點會接在上一筆後面；連按兩下 Enter 也會把同一筆送兩次、多算一次錯
+  const end = () => { setTip(null); const c = live.current; live.current = ''; if (c.length >= 2) onDone(c); clearTimeout(wipe.current); wipe.current = setTimeout(() => { if (!live.current) set(''); }, c.length >= 2 ? 500 : 0); };
   const key = (e) => { if (/^[1-9]$/.test(e.key)) { e.preventDefault(); clearTimeout(wipe.current); put(addDot(live.current, +e.key)); } else if (e.key === 'Backspace') put(''); else if (e.key === 'Enter' && live.current) { e.preventDefault(); end(); } };
   useLayoutEffect(() => { Dots.key = key; return () => { Dots.key = null; }; });              // 鎖著時按鍵先被 lock.mjs 攔下來，再從這裡交過來；設定圖形時走 onKeyDown。畫面一出現就要接得到，所以不等下一格畫面
   useEffect(() => () => clearTimeout(wipe.current), []);

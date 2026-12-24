@@ -7,6 +7,7 @@ import { titleOf, kindInfo } from '../../../core/registry.mjs';
 import { today, isDate, isTime, addDays, weekday, startOfWeek, WEEK, toDate, dateOf, hasTime, mins } from '../../../core/time.mjs';
 import { nlContext } from '../../../ai/rules.mjs';
 import { extractEvents } from '../../../text/index.mjs';
+import { onlyMood } from '../../../text/events.mjs';
 import { blankForm, fromDraft, readText, put, fromEvent } from './draft.mjs';
 import { localTime, PRIO } from './words.mjs';
 
@@ -55,9 +56,10 @@ const ctxOf = (now) => ({ ...nlContext(), tz: calTz(), every: true, ...(now ? { 
 const withSource = (f, d, text) => (d.unnamed ? { ...f, unnamed: true, said: text.slice(...d.span).replace(/\s+/g, ' ').trim().slice(0, 120) } : f);
 export async function readPassage(text, base = {}, { name = '貼上的文字', now } = {}) {
   text = String(text || '').trim(); if (!text) return { name, forms: [], text }; const grid = fromGrid(cells(text), base); if (grid.length) return { name, forms: grid, text };
-  // 「今天的心情很好」「今天下雨」有日子，但說的是心情和天氣，不是約好的事（塗鴉、日記的照片常有）：沒寫幾點的不算日程
-  const { aimOf } = await import('../../../ai/aim.mjs'), found = (await extractEvents(text, ctxOf(now))).filter((d) => d.start || aimOf(d.span ? text.slice(...d.span) : d.title)?.kind !== 'feel'); let forms = found.map((d) => withSource(fromDraft(d, keep(base)), d, text));
-  if (!forms.length && text.length < 160) forms = readText(text, base).forms.filter((f) => f.date);
+  // 「今天的心情很好」「今天下雨」有日子，但說的是心情和天氣，不是約好的事（塗鴉、日記的照片常有）：text/events.mjs 自己會濾掉
+  const c = ctxOf(now); let forms = (await extractEvents(text, c)).map((d) => withSource(fromDraft(d, keep(base)), d, text));
+  // 短短一句、上面沒讀到的，再當成一句交代讀一次；整段只是在說心情和天氣的不走這條路，不然又會被讀成整天的日程
+  if (!forms.length && text.length < 160 && !onlyMood(text, c.now)) forms = readText(text, base).forms.filter((f) => f.date);
   // 公告裡只寫日期的（繳交、截止、放假）當成整天，不替它猜時刻
   return { name, text, forms: forms.map((f) => (f.start || f.allDay || !f.date ? f : put(f, { allDay: true }))) };
 }

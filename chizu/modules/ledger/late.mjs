@@ -218,6 +218,7 @@ export const tools = [
     desc: '使用者說和某人的分帳還清了，記下這筆還款。沒說金額就是全部。',
     params: P({ person: S('和誰'), amount: N('這次還多少', { minimum: 0 }), date: D('哪一天') }, ['person']),
     brief: (a) => a.person,
+    match: say('settle'),
     run: run('settleUp')
   },
   {
@@ -239,8 +240,9 @@ export const tools = [
     keywords: '餘額 對帳',
     desc: '使用者說某個帳戶現在有多少錢，就更新成那個數字。',
     params: P({ account: S('帳戶名稱'), amount: N('現在有多少') }, ['account', 'amount']),
-    brief: (a) => `${a.account} ${a.amount}`,
+    brief: (a) => [a.account, a.amount].filter((v) => v != null && v !== '').join(' ') || '更新餘額',
     preview: look('balance'),
+    match: say('setBalance'),
     run: run('updateBalance')
   }
 ];

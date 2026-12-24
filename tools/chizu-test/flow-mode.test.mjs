@@ -71,6 +71,44 @@ test('真的跑：跟著步驟走的流程，只新增內容不會停下來問�
   assert.deepEqual(r.make, ['auto', [], 'completed']); assert.deepEqual(r.change, ['approval', ['one'], 'completed']); assert.deepEqual(r.send, ['approval', ['one'], 'completed']); assert.deepEqual(r.old, ['approval', ['one'], 'completed']); assert.deepEqual(r.mine, ['auto', [], 'completed']);
 }));
 
+test('真的跑：會花虹幣的步驟，花之前就先給人看（寫得出最多花多少）；按了才花；自己挑完全自動的不問', { timeout: 120000 }, () => withEngine(async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const out = {}, asks = (h) => Object.entries(h.run.peek().nodes).filter(([, n]) => n.status === 'approval').map(([k]) => k);
+    const steps = [{ id: 'read', type: 't.echo', params: { value: 1 } }, { id: 'pay', type: 't.cost', name: '整理', params: { coins: 30 }, dependsOn: ['read'] }, { id: 'keep', type: 't.note', params: { title: '花完才寫' }, dependsOn: ['pay'] }];
+    // 讀 → 花虹幣 → 新增筆記：停在花虹幣那一步之前，一次列出後面要做的事
+    let h = F.runFlow(flow(steps, { modeSet: false, executionMode: 'auto' })); await Promise.race([h.done, until(() => asks(h).length)]); let ask = h.run.peek().nodes.pay?.ask;
+    out.stop = [h.run.peek().flow.executionMode, asks(h), T.calls.includes('pay'), h.run.peek().cost, ask?.kind, (ask?.items || []).map((x) => [x.id, x.coins || 0]), /最多花 30 虹幣/.test(ask?.show || '')];
+    if (asks(h).length) F.approve(h.id, 'pay', { ok: true }); let x = await h.done; out.yes = [x.status, x.cost, T.calls.filter((k) => k === 'pay').length, x.nodes.keep.status];
+    // 不同意：一毛都不花
+    T.calls.length = 0; h = F.runFlow(flow(steps.slice(0, 2), { modeSet: false, executionMode: 'auto' })); await Promise.race([h.done, until(() => asks(h).length)]); if (asks(h).length) F.approve(h.id, 'pay', { ok: false }); x = await h.done; out.no = [x.status, x.cost, T.calls.includes('pay')];
+    // 使用者自己挑了完全自動：照他的，不問
+    T.calls.length = 0; h = F.runFlow(flow(steps.slice(0, 2), { modeSet: true, executionMode: 'auto' })); await Promise.race([h.done, until(() => asks(h).length)]); out.mine = [asks(h), (await h.done).status, T.calls.includes('pay')];
+    // 不花虹幣（用自己的模型）的同一種步驟：不問
+    T.calls.length = 0; h = F.runFlow(flow([steps[0], { ...steps[1], params: { coins: 0 } }], { modeSet: false, executionMode: 'approval' })); await Promise.race([h.done, until(() => asks(h).length)]); out.free = [h.run.peek().flow.executionMode, asks(h), (await h.done).status];
+    // 自己不花、出錯時換的備援會花：流程設定說「會花虹幣，所以先給你看過」，真的換備援時也要先問（以前拿原本那一步的型別去算，一次都沒問就花了）
+    const spare = [{ id: 'a', type: 't.fail', name: '先試這個', params: { times: 99 }, onError: { mode: 'stop', retries: 0, fallback: { type: 't.cost', params: { coins: 25 } } } }];
+    // T.calls 裡的 'a'：原本那一步試了算一次，備援真的跑了再算一次
+    T.calls.length = 0; h = F.runFlow(flow(spare, { modeSet: false, executionMode: 'auto' })); await Promise.race([h.done, until(() => asks(h).length)]); ask = h.run.peek().nodes.a?.ask;
+    out.spare = [h.run.peek().flow.executionMode, asks(h), T.calls.filter((k) => k === 'a').length, h.run.peek().cost, ask?.kind, (ask?.items || []).map((i) => [i.id, i.coins || 0, i.spare || '']), /改用備援的「花虹幣」/.test(ask?.show || ''), /最多花 25 虹幣/.test(ask?.show || '')];
+    if (asks(h).length) F.approve(h.id, 'a', { ok: true }); x = await h.done; out.spareYes = [x.status, x.cost, T.calls.filter((k) => k === 'a').length, x.nodes.a.spare];
+    T.calls.length = 0; h = F.runFlow(flow(spare, { modeSet: false, executionMode: 'auto' })); await Promise.race([h.done, until(() => asks(h).length)]); if (asks(h).length) F.approve(h.id, 'a', { ok: false }); x = await h.done; out.spareNo = [x.status, x.cost, T.calls.filter((k) => k === 'a').length];
+    // 前面有別的步驟先問：清單上把「出錯時會改用…最多花多少」一起寫出來，同意一次就好，換備援時不再問
+    const both = [{ id: 'pay', type: 't.cost', name: '整理', params: { coins: 30 } }, { ...spare[0], dependsOn: ['pay'] }], seen = [];
+    T.calls.length = 0; h = F.runFlow(flow(both, { modeSet: false, executionMode: 'auto' })); const off = h.run.subscribe((v) => { for (const [k, n] of Object.entries(v.nodes)) if (n.status === 'approval' && !seen.some((q) => q[0] === k)) { seen.push([k, n.ask?.kind, (n.ask?.items || []).map((i) => [i.id, i.coins || 0, i.spareCoins || 0]), /這一步出錯時會改用「花虹幣」，最多花 25 虹幣/.test(n.ask?.show || '')]); F.approve(h.id, k, { ok: true }); } });
+    x = await h.done; off(); out.both = [x.status, x.cost, seen];
+    // 備援是收不回來的（送出去）：清單上先提到會改用它；真的要換上去時，內容再給看一次才送
+    const mail = [both[0], { ...spare[0], id: 'b', dependsOn: ['pay'], onError: { mode: 'stop', retries: 0, fallback: { type: 't.send', params: { value: '備援的信' } } } }], asked = [], before = sent();
+    T.calls.length = 0; h = F.runFlow(flow(mail, { modeSet: false, executionMode: 'auto' })); const off2 = h.run.subscribe((v) => { for (const [k, n] of Object.entries(v.nodes)) if (n.status === 'approval' && !asked.some((q) => q[0] === k && q[1] === n.ask?.kind)) { asked.push([k, n.ask?.kind, /這一步出錯時會改用「送出去」|會送出：備援的信/.test(n.ask?.show || ''), sent() - before]); F.approve(h.id, k, { ok: true }); } });
+    x = await h.done; off2(); out.mail = [x.status, asked, sent() - before];
+    return out;
+  });
+  assert.deepEqual(r.stop, ['approval', ['pay'], false, 0, 'batch', [['pay', 30], ['keep', 0]], true], '花之前要先停下來問'); assert.deepEqual(r.yes, ['completed', 30, 1, 'done']);
+  assert.deepEqual(r.no, ['cancelled', 0, false]); assert.deepEqual(r.mine, [[], 'completed', true]); assert.deepEqual(r.free, ['auto', [], 'completed']);
+  assert.deepEqual(r.spare, ['approval', ['a'], 1, 0, 'batch', [['a', 25, 't.cost']], true, true], '備援要花虹幣：花之前先問，寫明是備援、最多花多少'); assert.deepEqual(r.spareYes, ['completed', 25, 2, '花虹幣']); assert.deepEqual(r.spareNo, ['cancelled', 0, 1]);
+  assert.deepEqual(r.both, ['completed', 55, [['pay', 'batch', [['pay', 30, 0], ['a', 0, 25]], true]]], '清單上先寫出備援最多花多少，只問一次');
+  assert.deepEqual(r.mail, ['completed', [['pay', 'batch', true, 0], ['b', 'preview', true, 0]], 1], '會送出去的備援：換上去之前內容再給看一次，按了才送');
+}));
+
 test('畫面：空白流程是「看步驟決定」，流程設定寫得出為什麼；自己挑了就照挑的；設定頁挑了預設，新的空白流程照預設', { timeout: 150000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/flow/new' }); await page.waitForSelector('html[data-ready]', { state: 'attached', timeout: 60000 });
   const stored = () => page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), f = store.all('flow').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]; return f && [f.executionMode, f.modeSet]; }), box = page.getByRole('radiogroup', { name: '怎麼執行' }), on = () => box.locator('[aria-checked=true]').innerText();
@@ -85,6 +123,43 @@ test('畫面：空白流程是「看步驟決定」，流程設定寫得出為�
   await page.evaluate(() => { location.hash = '#/flow/settings'; }); const pick = page.getByRole('radiogroup', { name: '新流程預設的執行方式' }); await pick.waitFor(); assert.match(await pick.locator('[aria-checked=true]').innerText(), /^看步驟決定/);
   await pick.getByRole('radio', { name: /^只產生草稿/ }).click(); await page.waitForFunction(async () => (await import('/chizu/core/settings.mjs')).settings.peek('flow.defaults', {}).executionMode === 'draft');
   await page.evaluate(() => { location.hash = '#/flow/new'; }); await page.getByRole('button', { name: '從空白開始' }).click(); await page.waitForFunction(async () => (await import('/chizu/core/store.mjs')).store.all('flow').length === 2); assert.deepEqual(await stored(), ['draft', 'default']);
+  assert.deepEqual(page.errors, []);
+}));
+// 以前這兩處沒有寫 startMode()：只有通知一步，卻是「確認後執行」，每次有變動都要先按確認才會提醒
+test('剪藏、研究的「有變動時提醒」：只有通知自己一步，做出來是完全自動，真的跑不會停下來等確認；設定挑了預設就照預設', { timeout: 120000 }, () => withEngine(async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const [C, R] = await Promise.all([import('/chizu/modules/clipper/follow.mjs'), import('/chizu/modules/research/follow.mjs')]), out = {}, row = (f) => [f.executionMode, f.modeSet, F.stepsToAsk(F.normalize(f)).length];
+    const made = [await C.followFlow({ title: '部落格', url: 'https://blog.test/post' }), await C.followFlow({ title: '部落格', url: 'https://blog.test/feed.xml' }), await R.rssFlow({ title: '水的筆記', url: 'https://blog.test/feed.xml' }), await R.noteFlow(store.create('note', { title: '共用的規則' }))];
+    out.made = made.map(row); out.types = made.map((f) => f.nodes.map((n) => n.type).join());
+    // 真的跑一次（先把它要的權限給它）：不會出現「等你確認」
+    const f = made[0]; store.update(f.id, { granted: F.neededPermissions(F.normalize(f)).map((p) => p.id || p) }); const h = F.runFlow(f.id, { data: { summary: '多了一段' } }), asked = []; const off = h.run.subscribe((v) => { for (const [k, n] of Object.entries(v.nodes)) if (n.status === 'approval' && !asked.includes(k)) { asked.push(k); F.approve(h.id, k, { ok: true }); } });
+    const x = await h.done; off(); out.run = [x.status, asked, x.flow.executionMode];
+    settings.set('flow.defaults', { executionMode: 'approval', limits: {} }); out.mine = row(await C.followFlow({ title: '另一個', url: 'https://blog.test/b' })); settings.set('flow.defaults', undefined); return out;
+  });
+  assert.deepEqual(r.types, Array(4).fill('notification.send')); assert.deepEqual(r.made, Array(4).fill(['auto', false, 0])); assert.deepEqual(r.run, ['completed', [], 'auto']); assert.deepEqual(r.mine, ['approval', 'default', 0]);
+}));
+
+// 生成頁以前預設「確認後執行」，設定頁沒挑過時卻顯示「看步驟決定」：同一個設定兩種說法
+test('生成頁：沒挑過預設就是「看步驟決定」，存起來跟著步驟走；用一句話說「先給我看」、自己挑了就照挑的；設定挑了預設就照預設', { timeout: 150000 }, () => withBrowser(async ({ open }) => {
+  const page = await open({ size: 'desktop', path: '/chizu/#/flow/new' }); await page.waitForSelector('.fm-ask', { timeout: 60000 });
+  const stored = () => page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), f = store.all('flow').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]; return f && [f.executionMode, f.modeSet]; }), count = () => page.evaluate(async () => (await import('/chizu/core/store.mjs')).store.all('flow').length);
+  const pick = page.getByRole('radiogroup', { name: '執行方式' }), make = async (text) => { await page.getByLabel('想讓什麼自動完成').first().fill(text); await page.getByRole('button', { name: '生成工作流' }).click(); await page.waitForSelector('.fm-mode', { timeout: 60000 }); }, now = () => page.locator('.fm-mode').innerText();
+  const draft = async () => { const n = await count(); await page.getByRole('button', { name: '存成草稿' }).click(); await page.waitForFunction(async (k) => (await import('/chizu/core/store.mjs')).store.all('flow').length === k + 1, n); return stored(); }, back = async () => { await page.evaluate(() => { location.hash = '#/flow/new'; }); await page.waitForSelector('.fm-ask', { timeout: 30000 }); };
+  assert.match(await pick.locator('[aria-checked=true]').innerText(), /^看步驟決定/); assert.equal(await pick.getByRole('radio').count(), 5);
+  // 只是提醒：看步驟決定 → 完全自動，說得出為什麼；存起來是「沒有人挑過」
+  await make('每天早上八點提醒我喝水'); assert.match(await now(), /看步驟決定[\s\S]*現在是「完全自動」。每一步都只是/); assert.deepEqual(await draft(), ['auto', false]);
+  // 用一句話說「先給我看再存」：這是使用者挑的，不會被步驟改回去
+  await back(); await make('每天早上八點提醒我喝水'); const say = page.getByLabel('用一句話改這條流程'); await say.fill('先給我看再存'); await say.press('Enter'); await page.waitForFunction(() => /^確認後執行/.test(document.querySelector('.fm-mode')?.innerText || ''), null, { timeout: 15000 }); assert.deepEqual(await draft(), ['approval', true]);
+  // 在結果頁自己挑；再挑回看步驟
+  await back(); await make('每天早上八點提醒我喝水'); const choose = async (name) => { await page.locator('.fm-mode').getByRole('button', { name: '執行方式' }).click(); await page.locator('.cz-menu button', { hasText: name }).click(); };
+  await choose('只產生草稿'); await page.waitForFunction(() => /^只產生草稿/.test(document.querySelector('.fm-mode')?.innerText || '')); await choose('看步驟決定'); await page.waitForFunction(() => /現在是「完全自動」/.test(document.querySelector('.fm-mode')?.innerText || '')); await choose('確認後執行'); await page.waitForFunction(() => /^確認後執行/.test(document.querySelector('.fm-mode')?.innerText || '')); assert.deepEqual(await draft(), ['approval', true]);
+  // 句子裡自己說了「不用問我」：照句子，不是照步驟
+  await back(); await pick.getByRole('radio', { name: /^看步驟決定/ }).click(); await make('每天早上八點整理行程存成筆記，不用問我'); assert.match(await now(), /^完全自動/); assert.equal((await draft())[1], undefined);
+  // 句子裡說「要先問過我」、流程只有通知（不會另外多一步確認）：整條是確認後執行，不會被「看步驟決定」改回完全自動、還寫著「不用每次問你」
+  await back(); await pick.getByRole('radio', { name: /^看步驟決定/ }).click(); await make('每天晚上九點提醒我明天的行程，要先問過我'); assert.match(await now(), /^確認後執行/); assert.doesNotMatch(await now(), /不用每次|現在是「完全自動」|改成完全自動/);
+  { const kept = await draft(); assert.equal(kept[0], 'approval'); assert.notEqual(kept[1], false, '不是「沒有人挑過」：存起來之後不會被步驟改回完全自動'); }
+  // 設定頁挑了預設：生成頁一開始就是那一個
+  await page.evaluate(async () => (await import('/chizu/core/settings.mjs')).settings.set('flow.defaults', { executionMode: 'draft', limits: {} })); await back(); await page.waitForFunction(() => /^只產生草稿/.test(document.querySelector('[role=radiogroup][aria-label=執行方式] [aria-checked=true]')?.innerText || ''));
   assert.deepEqual(page.errors, []);
 }));
 test.after(() => setTimeout(() => process.exit(process.exitCode || 0), 50));

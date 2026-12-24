@@ -1,7 +1,8 @@
 // 版本比較與三方合併。用「拼得回來」「兩邊的修改都還在」這類不依賴實作的性質，加上隨機案例檢查。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diffWords, diffLines, diffBlocks, summarizeDiff, merge3 } from '../../chizu/text/diff.mjs';
+import { diffWords, diffLines, diffBlocks, summarizeDiff } from '../../chizu/text/diff.mjs';
+import { merge3 } from '../../chizu/text/merge.mjs';
 import { cpu } from './cpu.mjs';
 
 let seed = 41;
@@ -138,4 +139,12 @@ test('夠快：一萬五千字改四百處在一秒內', () => {
   const a = Array.from({ length: 1500 }, line), b = edit(a, 400), t = cpu();
   diffWords(a.join('\n'), b.join('\n'));
   assert.ok(cpu() - t < 1000);
+});
+
+test('diff.mjs 不回頭引用 merge.mjs：互相引用的話，造物的應用就做不成單一 HTML 檔', async () => {
+  const { readFileSync } = await import('node:fs'), FROM = /^\s*(?:import|export)\s[^'"\n]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm, seen = new Set();
+  const walk = (url) => { if (seen.has(url.href)) return; seen.add(url.href); for (const m of readFileSync(url, 'utf8').matchAll(FROM)) walk(new URL(m[1] || m[2], url)); };
+  walk(new URL('../../chizu/text/diff.mjs', import.meta.url)); const names = [...seen].map((u) => u.split('/chizu/')[1]);
+  assert.ok(names.includes('text/seg.mjs'), '應該走得到 diff.mjs 引用的檔'); assert.ok(!names.includes('text/merge.mjs'), 'diff.mjs（或它引用的檔）又引用了 merge.mjs');
+  assert.equal((await import('../../chizu/text/index.mjs')).merge3, merge3, '總入口還是拿得到 merge3'); assert.equal((await import('../../chizu/text/diff.mjs')).merge3, undefined);
 });

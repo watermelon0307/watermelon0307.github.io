@@ -45,6 +45,8 @@ test('匯入：flomo、Notion、行事曆檔，先預覽再存；放棄就什麼
 test('自己的轉接：把頁面給的程式原封不動跑起來，用頁面給的密語就接得上；密語不對會說', async () => {
   await page.evaluate(async () => { const c = await (await import('/chizu/connect/index.mjs')).addConnection('webdav', { config: { kind: 'jianguoyun', user: 'ming@example.com' }, secrets: { password: 'x' }, test: false }); location.hash = '#/flow/connect/' + c.id; });
   await button('修改', { exact: true }).click(); const sheet = page.getByRole('dialog'); await sheet.getByRole('button', { name: '測試並儲存' }).click(); await sheet.getByRole('button', { name: '設定自己的轉接' }).click(); await page.waitForFunction(() => /connect\/relay$/.test(location.hash)); await sheet.waitFor({ state: 'detached' });   // 面板要收起來，不能蓋在新的一頁上
+  // 面板一開始收就不算對話框了（上一行），但它還會在畫面上留 240 毫秒把動畫跑完：等它真的拿掉，下面「測試並儲存」才不會對到面板裡同名的那一顆
+  await page.locator('.cz-sheet').waitFor({ state: 'detached' });
   const code = await page.locator('.cn-copy code', { hasText: 'export default' }).innerText(), key = await page.locator('.cn-copy', { has: page.locator('small', { hasText: '密語' }) }).locator('code').innerText(); assert.ok(key.length >= 20); let env = { KEY: 'other' };
   const worker = (await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(code))).default, server = createServer(async (req, res) => { const out = await worker.fetch(new Request('http://relay' + req.url, { method: req.method, headers: req.headers }), env); res.writeHead(out.status, Object.fromEntries(out.headers)); res.end(Buffer.from(await out.arrayBuffer())); }); await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   try {

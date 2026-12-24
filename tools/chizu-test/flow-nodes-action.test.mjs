@@ -61,9 +61,26 @@ test('通知：條列看得懂、念不出來或桌寵沒開就改用卡片、�
 test('日程的結束寫「多久」：從開始時間算起，不是從現在；寫時刻就是那個時刻', () => withLab(async (page) => {
   const r = await page.evaluate(async () => {
     const len = async (end, start = '2027-01-05 15:00') => { const e = (await T.run('event.create', { title: '複習', start, end }, { id: 'n' + Math.random().toString(36).slice(2, 7) })).event; return [e.startAt.slice(11, 16), e.endAt.slice(0, 16).replace('T', ' ')]; };
-    return { after: await len('25 分鐘後'), plain: await len('90 分鐘'), hour: await len('一小時後'), half: await len('半小時'), two: await len('兩個小時之後'), bare: await len('45'), clock: await len('16:30'), none: await len('') };
+    return { after: await len('25 分鐘後'), plain: await len('90 分鐘'), hour: await len('一小時後'), half: await len('半小時'), two: await len('兩個小時之後'), bare: await len('45'), clock: await len('16:30'), none: await len(''), mixed: await len('一個半小時後'), parts: await len('1 小時 30 分後'), noAfter: await len('一個小時三十分鐘'), big: await len('兩個半小時之後'), at: await len('下午五點半'), zero: await T.fail('event.create', { title: '複習', start: '2027-01-05 15:00', end: '0 分鐘' }) };
   });
+  // 好幾個數字拼起來的長度（一個半小時後、1 小時 30 分後）以前會從「現在」算，開始時間在明天以後就變成「結束比開始早」
+  assert.deepEqual([r.mixed, r.parts, r.noAfter, r.big, r.at], [['15:00', '2027-01-05 16:30'], ['15:00', '2027-01-05 16:30'], ['15:00', '2027-01-05 16:30'], ['15:00', '2027-01-05 17:30'], ['15:00', '2027-01-05 17:30']]); assert.match(r.zero?.message || '', /結束時間.+比開始時間早/, '0 分鐘不是一段長度，照舊說結束不能比開始早');
+  for (const k of ['mixed', 'parts', 'noAfter', 'big', 'at', 'zero']) delete r[k];
   assert.deepEqual(r, { after: ['15:00', '2027-01-05 15:25'], plain: ['15:00', '2027-01-05 16:30'], hour: ['15:00', '2027-01-05 16:00'], half: ['15:00', '2027-01-05 15:30'], two: ['15:00', '2027-01-05 17:00'], bare: ['15:00', '2027-01-05 15:45'], clock: ['15:00', '2027-01-05 16:30'], none: ['15:00', '2027-01-05 16:00'] });
+}));
+
+// 「只寫了時刻就搬到開始那一天」以前用「句子裡沒有日子的字」判斷，清單裡沒有今晚、明早：開始在別天、結束寫「今晚八點」會被默默排到開始那天的晚上八點
+test('日程的結束：只寫時刻就是開始那一天的那個時刻；有說是哪一天（今晚、明早、今天、週幾）就照說的，比開始早要講', () => withLab(async (page) => {
+  const r = await page.evaluate(async () => {
+    const start = '2027-01-05 15:00', made = async (end) => { const e = (await T.run('event.create', { title: '複習', start, end }, { id: 'n' + Math.random().toString(36).slice(2, 7) })).event; return e.endAt.slice(0, 16).replace('T', ' '); }, bad = async (end, from = start) => (await T.fail('event.create', { title: '複習', start: from, end }))?.message || '';
+    const out = { moved: {}, said: {} };
+    for (const end of ['下午五點半', '17:00', '晚上八點', '當天晚上八點', '5pm']) out.moved[end] = await made(end);
+    for (const end of ['今晚八點', '今天下午五點', '明早九點', '今夜十點', '昨晚八點', '上午十點']) out.said[end] = await bad(end);
+    out.tomorrow = await bad('今晚八點', '明天 15:00'); return out;
+  });
+  assert.deepEqual(r.moved, { 下午五點半: '2027-01-05 17:30', '17:00': '2027-01-05 17:00', 晚上八點: '2027-01-05 20:00', 當天晚上八點: '2027-01-05 20:00', '5pm': '2027-01-05 17:00' });
+  for (const [end, message] of Object.entries(r.said)) assert.match(message, /結束時間.+比開始時間早/, end);
+  assert.match(r.tomorrow, /結束時間.+比開始時間早/, '開始在明天、結束寫今晚：照實說，不是改成明天晚上');
 }));
 
 test('填錯的時候：說得出哪裡不對', () => withLab(async (page) => {

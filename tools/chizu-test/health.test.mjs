@@ -30,6 +30,21 @@ test('量測輸入錯會用白話擋下來', () => { assert.throws(() => read('w
 test('聽得懂平常會說的話', () => {
   const w = (t) => say.water(t, ctx)?.args; assert.equal(w('喝了兩杯水').cups, 2); assert.equal(w('剛喝完 500cc').ml, 500); assert.equal(w('早上八點喝了一杯水').time, '08:00'); assert.equal(w('昨天喝了 1.5 公升水').ml, 1500);
   for (const t of ['提醒我喝水', '買水果', '今天喝了多少水？', '喝了一杯咖啡']) assert.equal(say.water(t, ctx), null, t);
+  // 這一條會直接記下去：沒喝、想喝、該喝、別人叫我喝、在講喝水這件事、說不出喝了多少，都不是剛喝了一杯
+  for (const t of ['今天都沒喝水', '忘記喝水', '不想喝水', '想喝水', '要多喝水', '多喝水', '該喝水了', '喝水很重要', '醫生說要多喝水', '看完醫生了，醫生說多喝水', '喝了很多水', '還沒喝水', '阿姨喝了兩杯水', '小美喝了兩杯水', '喝水', '喝一杯水', '等一下再喝一杯水']) assert.equal(say.water(t, ctx), null, t);
+  // 「我想、我要」開頭是想喝、要去喝（規則會先把開頭的「我想」拿掉，所以要拿原句看）；「我要記錄…」的要是要芝芝記
+  for (const t of ['我想喝水了', '我要喝水了', '我想喝 500cc 的水', '我要喝 300cc', '我好想喝水了', '我該喝水了', '芝芝，我想喝水了']) assert.equal(say.water(t, ctx), null, t);
+  assert.equal(w('我要記錄喝水 300cc').ml, 300); assert.equal(w('我想記一下剛剛喝了兩杯水').cups, 2); assert.equal(w('幫我記錄喝水 300cc').ml, 300);
+  assert.equal(w('喝水了').cups, 1); assert.equal(w('我今天喝了八杯水').cups, 8); assert.equal(w('喝水 300cc').ml, 300); assert.equal(w('昨天總共喝了 2000 cc').date, '2026-12-22');
   const s = (t) => say.sleep(t, ctx)?.args, a = s('昨晚11點睡7點起床'); assert.deepEqual([a.start, a.end], ['23:00', '07:00']); const b = s('昨晚十二點半睡，早上八點醒，醒來兩次，睡得不好'); assert.deepEqual([b.start, b.end, b.wakes, b.quality], ['00:30', '08:00', 2, 'bad']);
-  assert.equal(say.cycle('今天月經來了', ctx).args.what, 'start'); const m = say.measure('血壓 120/80', ctx).args; assert.deepEqual([m.type, m.value, m.value2], ['bp', 120, 80]); assert.equal(say.measure('體重 55.5', ctx).args.value, 55.5); assert.ok(say.summary('最近睡得怎樣', ctx)); assert.equal(say.summary('最近天氣怎樣', ctx), null);
+  assert.equal(say.cycle('今天月經來了', ctx).args.what, 'start'); const m = say.measure('血壓 120/80', ctx).args; assert.deepEqual([m.type, m.value, m.value2], ['bp', 120, 80]); assert.equal(say.measure('體重 55.5', ctx).args.value, 55.5);
+  // 量測也是直接記：數值前面多了稱謂、名字或別的話，就不是自己剛量到的
+  for (const t of ['阿姨血壓 150/95', '舅舅體重 80 公斤', '孫子體溫 38.5', '叔叔血壓 160/100', '老爸血壓 140/90', '老闆體重 80 公斤', '王太太血壓 150/95', '目標體重 50 公斤', '幫阿姨記血壓 150/95', '我們今天走了一萬步', '血壓多少算高', '明天量血壓 120/80']) assert.equal(say.measure(t, ctx), null, t);
+  for (const [t, type, value] of [['我今天體重 52 公斤', 'weight', 52], ['今天早上量血壓 118/76 心率 70', 'bp', 118], ['剛量了體溫 36.8', 'temp', 36.8], ['運動完體重 60.2', 'weight', 60.2], ['有點發燒 38.2', 'temp', 38.2], ['今天走了 8000 步', 'steps', 8000], ['幫我記血壓 120/80', 'bp', 120]]) { const a = say.measure(t, ctx)?.args; assert.deepEqual([a?.type, a?.value], [type, value], t); }
+  // 關鍵字到數值中間、數值後面多了別的話也一樣不是剛量到的（目標、想減到、藥、沒有、秤壞了）；「降到…了」「偏高」「今天早上量的」「大概」照常
+  for (const t of ['體重目標 50 公斤', '體重要減到 50', '體重想降到 48', '體重降到 50', '血壓藥 120/80', '血壓沒有 120/80', '量體重 55 的秤壞了', '步數目標 8000', '體溫 38.5 的時候要吃藥', '心跳不到 60']) assert.equal(say.measure(t, ctx), null, t);
+  for (const [t, type, value] of [['體重降到 58 了', 'weight', 58], ['血壓 150/95 偏高', 'bp', 150], ['體重 52 公斤，今天早上量的', 'weight', 52], ['體重大概 60', 'weight', 60], ['血壓是 120/80', 'bp', 120], ['發燒到 38.5 度', 'temp', 38.5], ['心跳每分鐘 72 下', 'pulse', 72], ['我今天走了快一萬步', 'steps', 10000], ['血壓 118/76，心率 70 下', 'bp', 118]]) { const a = say.measure(t, ctx)?.args; assert.deepEqual([a?.type, a?.value], [type, value], t); }
+  // 看診結果：要說是結果，或說看完了、醫生說了什麼；問句、提醒、只有「醫生說」都不是
+  assert.deepEqual(say.visitDone('記下看診結果', ctx).args, {}); assert.deepEqual(say.visitDone('回診結果：血壓正常，三個月後回診', ctx).args, { said: '血壓正常，三個月後回診', next_date: '2027-03-23' }); assert.equal(say.visitDone('看完醫生了，醫生說多喝水', ctx).args.said, '多喝水');
+  for (const t of ['醫生說要多喝水', '看診結果怎麼樣', '看完醫生了嗎', '提醒我記下看診結果', '看完醫生要去拿藥', '明天回診', '看完醫生了', '看診結果出來了', '回診結果還沒出來', '看診結果下週才知道', '回診結果還要等一週']) assert.equal(say.visitDone(t, ctx), null, t); assert.ok(say.summary('最近睡得怎樣', ctx)); assert.equal(say.summary('最近天氣怎樣', ctx), null);
 });

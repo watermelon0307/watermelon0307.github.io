@@ -1,7 +1,6 @@
 // 兩台裝置直接傳：WebRTC 的資料通道。連線資料用 QR 或一段文字交換，內容不經過任何伺服器（傳輸中一定加密）。
 // 兩台都要開著、在同一個 Wi‑Fi；有些網路（公司、旅館、訪客網路）會擋，連不起來時就改用雲端或檔案。
 //   怎麼同步：其中一台保管一份「存放處」，另一台透過通道讀寫它，兩邊跑的是同一套引擎。所以中途斷掉再連，會接著做；下次只傳有變的。
-import { store } from '../core/store.mjs';
 import { blobs } from '../core/blobs.mjs';
 import { shortId } from '../core/id.mjs';
 import { nowISO } from '../core/time.mjs';
@@ -85,7 +84,7 @@ export async function meetPeer(ch, { host, parts = ALL, secret = false, report =
     // 保管的先整理好自己的 → 對方拿走並放上自己的 → 保管的收下 → 對方再拿一次合好的
     if (keep) { await run(0); await w.call('turn', { at: 1 }); report({ text: `等「${you.name}」`, at: 0.3 }); await turn(); await run(0.5); await w.call('turn', { at: 3 }); report({ text: `等「${you.name}」`, at: 0.8 }); await turn(); await files.tidy(); }
     else { report({ text: `等「${you.name}」`, at: 0.1 }); await turn(); await run(0.25); await w.call('turn', { at: 2 }); report({ text: `等「${you.name}」`, at: 0.55 }); await turn(); await run(0.75); await w.call('turn', { at: 4 }); }
-    await book.set('kv', 'peers', [{ id, keep, name: you.name, at: nowISO() }, ...known.filter((k) => k.id !== id)].slice(0, 12)); await store.flush(); report({ text: '完成', at: 1 }); return { ...all, name: you.name };
+    await book.set('kv', 'peers', [{ id, keep, name: you.name, at: nowISO() }, ...known.filter((k) => k.id !== id)].slice(0, 12)); await appLocal.flush(); report({ text: '完成', at: 1 }); return { ...all, name: you.name };
   } finally { lock?.release?.().catch?.(() => {}); }
 }
 export const peersBefore = async () => (await book.get('kv', 'peers')) || [];

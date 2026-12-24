@@ -10,9 +10,18 @@ const THING = '(?:文件|文檔|文章|稿子?|稿件|檔案|筆記|章節|版�
 const TWO = new RegExp(`^(?:${VERB}|看(?:一下)?)(?:這|那)?(?:兩|二|2)\\s*(?:份|個|篇|本|版)(?:不同的?)?${THING}?(?:檔)?${DIFF}?$`, 'i'), VERSUS = [new RegExp(`^${VERB}${NAME}(?:和|跟|與)${NAME}${DIFF}?$`), new RegExp(`^(?:把)?${NAME}(?:和|跟|與)${NAME}(?:拿來)?(?:比較|比對|對照|比)(?:一下|看看)$`), new RegExp(`^${NAME}(?:和|跟|與)${NAME}${DIFF}$`)];
 const DOCISH = /(?:v|第|版本)\s*\d|\d\s*版|[初二三定完]稿|[新舊]版|修改?[前後]|\.(?:docx?|pdf|txt|md)$|(?:文件|合約|契約|筆記|企劃書?|報告|稿子?|講義|論文|履歷)$/i;
 const known = async (name) => (await heavy()).findBook(name), any = async () => (await heavy()).findBook('');
+// 加一章：標題要隔開才算（叫、冒號、逗號、空白或引號）。「加一章的時間」「再加一卷衛生紙」後面黏著的字不是標題
+const ADD = new RegExp(`^(?:(?:在|替)\\s*${Q}(.+?)${Z}\\s*(?:裡面?)?)?(?:新增|再加|加上?|開)(?:新的)?(一?個?)(章節|章|場景|卷|集)(?:([，,\\s]*(?:(?:叫做?|標題是?|名字[叫是])[\\s:：]*|[:：]\\s*|[，,]\\s*|\\s+))?([《「『]?)([^》」』\\n]{1,40}?)${Z})?$`);
+// 只用逗號、空白隔開或直接接在後面的，要長得像標題：「的時間」「好嗎」「要多久」「，明天再寫」「，然後提醒我」都不是
+const NOT_TITLE = /^(?:的|了|吧|嗎|呢|然後|順便|並且|明天|今天|後天|等一下|晚點)|^好[嗎吧了]?$|[嗎呢]$|提醒|記得|再[寫說想]|多久|多少|什麼|怎麼|哪[裡個一]|幾[個天章次]/;
 const M = {
   async create(t) { const m = new RegExp(`^(?:新增|建立|開始寫|開|要寫|寫)(?:一|新)?(?:本|部|個|篇|份)?(?:新的?)?((?:長篇|短篇)?小說|(?:電影|影視|舞台|漫畫|短影片)?(?:劇本|腳本)|舞台劇|廣播劇|論文)(?:專案|作品)?[，,\\s]*(?:叫做?|名字[叫是]|書名[叫是]?|標題是?)?[\\s:：]*${Q}([^》」』\\n]{0,40}?)${Z}$`).exec(clean(t)); if (!m) return null; const f = FORM.find(([re]) => re.test(m[1])); return { args: { form: f[1], ...(f[2] && { style: f[2] }), ...(m[2] && { title: m[2] }) }, score: m[2] ? 0.88 : 0.8 }; },
-  async add(t) { const m = new RegExp(`^(?:(?:在|替)\\s*${Q}(.+?)${Z}\\s*(?:裡面?)?)?(?:新增|再加|加上?|開)(?:新的)?一?個?(章節|章|場景|卷|集)[，,\\s]*(?:叫做?|標題是?|名字[叫是])?[\\s:：]*${Q}([^》」』\\n]{0,40}?)${Z}$`).exec(clean(t)); if (!m || !(await known(m[1]))) return null; return { args: { ...(m[1] && { book: m[1] }), type: { 場景: 'scene', 卷: 'volume' }[m[2]] || 'chapter', ...(m[3] && { title: m[3] }) }, score: 0.86 }; },
+  // 標題直接接在後面的（「在星期三的燈加一章暗房」）只有這樣才算：先說了「在／替＋作品」、真的有那個作品、說的是「一章、一個場景」這種數得出來的。「加章魚」「開集會」不是
+  async add(t) {
+    const m = ADD.exec(clean(t)); if (!m) return null; const [, book, n, type, sep, quote, title] = m, loose = title && !quote && !/叫|標題|名字|[:：]/.test(sep || '');
+    if (loose && (NOT_TITLE.test(title) || (sep === undefined && !(book && (/一/.test(n) || /章節|場景/.test(type)))))) return null; if (!(await known(book))) return null;
+    return { args: { ...(book && { book }), type: { 場景: 'scene', 卷: 'volume' }[type] || 'chapter', ...(title && { title }) }, score: 0.86 };
+  },
   async go(t) { const m = new RegExp(`^(?:接著寫|續寫|繼續寫|往下寫)\\s*${Q}(.{0,30}?)${Z}$`).exec(clean(t)); return m && (await known(m[1])) ? { args: m[1] ? { book: m[1] } : {}, score: 0.86 } : null; },
   async check(t) { const m = new RegExp(`^(?:檢查|校對)(?:一下)?\\s*${Q}(.{0,30}?)${Z}\\s*(?:的)?(?:稿子|稿件|小說|劇本|一致性|前後(?:有沒有)?(?:矛盾|一致)|名字(?:有沒有)?寫錯)$`).exec(clean(t)); return m && (await known(m[1])) ? { args: m[1] ? { book: m[1] } : {}, score: 0.86 } : null; },
   async out(t) { const m = /^把?\s*[《「『]?(.+?)[》」』]?\s*(?:匯出|存|轉|輸出)(?:成|為|到)?\s*(word|docx|pdf|epub|電子書|純文字|txt|markdown|fountain)(?:檔)?$/i.exec(clean(t)); return m && (await known(m[1])) ? { args: { book: m[1], format: FILE.find(([re]) => re.test(m[2]))[1] }, score: 0.89 } : null; },

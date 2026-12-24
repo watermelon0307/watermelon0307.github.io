@@ -2,6 +2,7 @@
 // 所以先切成子句，把「哪一天、幾點、什麼事、在哪裡」挑出來拼成一句乾淨的話，再交給它解析。
 //   extractEvents(text, ctx) → Promise<Draft[]>（每筆多一個 span：原文裡講這件事的位置；nl/ 不在就是空陣列）
 //   ctx.every：使用者就是要把這份東西排進日曆（海報、公告、行事曆）。一行一件的都要列出來，只寫日期的、截止日也算
+//   onlyMood(text, now) → 這一小段是不是從頭到尾只在說心情、身體、天氣（有日子也不是日程；extractEvents 自己已經不列這種句子）
 import { fold } from './hans.mjs';
 import { sentenceSpans } from './seg.mjs';
 import { parseLines, plain } from './lines.mjs';
@@ -32,6 +33,22 @@ const PLACE_CLAUSE = /^\s*(?:(?:(?:集合|活动|会议|聚会)?地点|场地|�
 const BARE_PLACE = /^\s*(?!.*[去到回带再先后和跟找问请得不没会要])\S{0,10}(?:教堂|餐厅|咖啡[厅馆店]|会议室|教室|礼堂|饭店|酒店|会馆|中心|图书馆|体育馆|公园|门口|出口|车站|捷运站|机场|诊所|医院|学校|办公室|老地方|我家|[\u4e00-\u9fff]店|门市|体育场|剧场|剧院|球场|广场|百货|健身房|工作室|教会|校区|园区|道馆|书局|影城|车站|月台|航厦|线上|zoom|google meet|teams)\s*$/;
 const ENTRY = /^(?:准时|再|才|就)*(?:入场|进场|开场|开始|开演|开席|开桌|上菜|集合|报到|到场|见|碰面)?$/; // 「下週四尾牙，六點半入場」是同一件事
 const WEAK_TITLE = /^(?:那就?|好|约|要|会|再|先|就|准时|第.{1,2}次|下次|这次|本次)*(?:过来|到|到达|抵达|见|见面|碰面|集合|出发|开始|举行|举办|进行|来|去|会议|开会|聚会|活动|到府|上课|考试|call|meeting)?$|^(?:开放|线上)?(?:报名|缴费|缴件|收件|投稿|征件|售票|预售)(?:开始|截止|日期|时间|期限)*$|^(?:截止|放榜|开课|开展|结业|公布结果|录取公告|退费)(?:日期?|时间|期限)?$/;
+// 「今天的心情很好」「明天會下雨」「12/28 很冷」「我今天壓力很大」：有日子，但整段只是在說心情、身體、天氣，不是約好的事。
+// 日期拿掉以後從頭到尾都是這種話才算；後面還有事的（下雨帶傘、颱風假、冷氣保養、感冒看醫生）照樣是日程
+const SOFT = '(?:我|的|是|会|要|应该|可能|大概|好像|真的|真|一直|总是|老是|都|就|还是|还|也|又|觉得|感觉|过得|心里|有点|有些|蛮|满|好|很|超级?|太|非常|特别|越来越|快要?|不太|不|没那么|得|变|转)*';
+const STATE = '累|疲倦|疲惫|困|想(?:回家|睡觉?|休息|放假|放空|耍废|躺平|哭|静一静)|烦躁?|难过|伤心|低落|沮丧|焦虑|紧张|害怕|担心|生气|孤单|寂寞|无聊|空虚|开心|高兴|快乐|兴奋|幸福|感动|幸运|倒霉|充实|忙|闲|饿|渴|舒服|失眠|没睡好|睡不[好着]|没力气|没精神|提不起劲|头痛|头晕|肚子痛|牙痛|感冒|发烧|崩溃|撑不住|受不了|什么(?:事情?)?都不想[做干动]?';
+const SKY = '冷|热|闷热?|凉|暖和?|下(?:大|小)?雨|下雪|放晴|出太阳|打雷|刮风|起雾|台风|阴天|晴天|雨天|降温|回暖|(?:气温|温度|体感)\\S{0,6}度';
+const ABOUT = `(?:心情|压力|精神|状态|身体|肚子|喉咙|头|胃|天气|气温|天空)${SOFT}(?:大|差|糟|好|棒|错|低落|普通|复杂|冷|热|闷|凉|晴|阴|蓝|灰|美|漂亮|痛|晕|舒服)`;
+// 表上沒有的形容詞（很棒、非常順利、不太妙、有點怪）：前面要有「很、非常、不太、越來越、有點」，後面最多三個字，而且不是名詞收尾。
+// 「明天有點名」是有＋點名、「12/30 有點事」「有些人要來」是真的有事，「12/28 很讚市集」「1/5 非常時期」是名稱：這些都不算，「有些」整個不收
+const NAME_END = '[事名人课会集展赛期节日班考试约场店馆站路街市堂营团社队祭季档]', MOOD_END = '(?:的|了|喔|啊|哦|耶|啦|呀|死了|爆了|到不行)*[\\s。.!！~～]*$';
+const MOODY = new RegExp(`^${SOFT}(?:${ABOUT}|${STATE}|${SKY}|(?:很|非常|不太|越来越|有点(?![事名人课会约考]))(?!\\S{0,2}${NAME_END}${MOOD_END})\\S{1,3}?)${MOOD_END}`);
+const moody = (f, w) => !w.clock && !EVENT_WORD.test(f) && MOODY.test(restOf(f, w).map(([a, b]) => f.slice(a, b)).join('').trim());
+/** 這一小段字是不是從頭到尾只在說心情、身體、天氣（塗鴉、日記上的「今天下雨」）。有日子也不是日程，呼叫的人不要再用別的方法把它讀成日程 */
+export function onlyMood(text, now) {
+  const parts = String(text ?? '').split(/[，,；;。！!？?\n]/).map((x) => fold(x).trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
+  return parts.length > 0 && parts.every((f) => moody(f, whenOf(f, now)));
+}
 
 export async function extractEvents(text, ctx = {}) {
   const parse = ctx.parseSchedule || await loadParser();
@@ -294,6 +311,7 @@ function fromSentence({ src, now, today, topic, every, due, chat }, s, carry) {
     const last = due && !w.date && !w.clock && dueIn(src, from, f, now); if (last && last.date >= today) { out.push({ ...last, span: [from, to], topic }); continue; }
     if (!(w.date || day) || (w.date || day) < today || UNSURE.test(f) || (CANCELLED.test(f) && !(every && /停课|停班/.test(f)))) continue;
     if (!w.clock && !(w.date && (every || EVENT_WORD.test(f)))) continue;
+    if (moody(f, w)) continue;
     if (w.clock && (w.date || day) === today && w.clock.time < timeOf(now)) continue; // 今天已經過了的時間是在記錄，不是在約
     const plain = restOf(f, w), room = roomIn(f, plain); let rest = neaten(f, room?.rest || plain, w), j = i + 1;
     if (String(rest) !== String(plain)) w.moved = true; // 有拿掉東西，就不能照抄原文那一段

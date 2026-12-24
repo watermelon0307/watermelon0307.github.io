@@ -57,6 +57,17 @@ await withBrowser(async ({ open }) => {
     }); assert.equal(again, false, '第二筆完整算進去，12369 解得開'); await page.waitForSelector('.lk', { state: 'detached' });
   });
 
+  // 鍵盤打錯按 Enter 後，畫面上那一筆還會留半秒給人看。這半秒裡接著打的是新的一筆：不能接在舊的後面，也不能因為多按一下 Enter 就把同一筆再送一次
+  await test('圖形密碼用鍵盤：連按兩下 Enter 只算錯一次；打錯後半秒內重打，算新的一筆', async () => {
+    const out = await page.evaluate(async () => {
+      const m = await import('/chizu/modules/settings/lock.mjs'); await m.setLock({ kind: 'draw', code: '1478' }); m.lockNow(true); const rest = (ms) => new Promise((ok) => setTimeout(ok, ms)), until = async (f) => { for (let i = 0; i < 250 && !f(); i++) await rest(20); };
+      await until(() => document.querySelector('.lk-dots')); await rest(200); const key = (k) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      for (const k of ['1', '2', '5', 'Enter', 'Enter']) key(k); await until(() => document.querySelector('.lk-in p.is-bad')); await rest(900); const fails = m.lockCfg.peek().fails, cleared = document.querySelectorAll('.lk-dots .is-on').length;
+      for (const k of ['3', '6', '9', 'Enter']) key(k); await rest(200); const kept = document.querySelectorAll('.lk-dots .is-on').length; for (const k of ['1', '4', '7', '8', 'Enter']) key(k);
+      for (let i = 0; i < 150 && m.locked.peek(); i++) await rest(40); return { fails, cleared, kept, locked: m.locked.peek() };
+    }); assert.equal(out.fails, 1, '同一筆只送一次'); assert.equal(out.cleared, 0, '半秒後畫面上的點清掉了'); assert.equal(out.kept, 3, '剛送出的那一筆還看得到'); assert.equal(out.locked, false, '接著打的 1478 是新的一筆，解得開'); await page.waitForSelector('.lk', { state: 'detached' });
+  });
+
   await test('雜湊不見了就自己解開，不會把人關在外面；離開太久會自動鎖', async () => {
     await lock(page, 'pin', '2580'); await page.evaluate(() => import('/chizu/core/db.mjs').then((m) => m.db.kvDel('lock'))); await page.reload(); await page.waitForFunction(() => !('locked' in document.documentElement.dataset), null, { timeout: 30000 });
     await page.evaluate(async () => { const m = await import('/chizu/modules/settings/lock.mjs'); await m.setLock({ kind: 'pin', code: '2580' }); m.setCfg({ after: 1 }); }); const app = page.url(), away = async (sec) => { await page.goto(new URL('/chizu/DEV.md', app).href); await page.evaluate((n) => localStorage.setItem('chizu.seen', String(Date.now() - n * 1000)), sec); await page.goto(app); await page.waitForSelector('.sh', { timeout: 30000, state: 'attached' }); };

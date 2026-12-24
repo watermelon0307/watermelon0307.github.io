@@ -26,16 +26,21 @@ async function modelNote(flow) {
 /**
  * text → { flow, questions:[{ id, text, options:[{ label, value, best }], input, hint }], notes:[給使用者看的話], by:'ai'|'rules', known }
  * answers：{ [問題 id]: 答案 }，把問題的答案帶進來再生成一次。mode：指定執行方式。onStep(flow)：生成途中的流程，節點逐步變多。
- * known 為 false 代表看不懂要做什麼（flow 可能沒有步驟），畫面要請使用者換個說法。suggest 是照內容建議的執行方式，給畫面提醒用。
+ * known 為 false 代表看不懂要做什麼（flow 可能沒有步驟），畫面要請使用者換個說法。suggest 是照內容建議的執行方式，給畫面提醒用；modeSaid 是句子裡有沒有自己說執行方式。
  */
 export async function generateFlow(text, { answers = {}, onStep, signal, mode, ai = true, pace = 160, complete, ctx } = {}) {
   const said = String(text || '').trim(); if (!said) throw new Error('先寫下想自動完成的事。');
   const now = ctx || await context(), rules = await byRules(said, now, answers); let out = { ...rules, by: 'rules' }; if (ai && !complete) await loadBrain();
   if (ai && (complete || modelReady())) { const r = await draftByModel({ text: said, answers, rules, ctx: now, onStep, signal, complete }); out = r.flow ? { ...rules, ...r, by: 'ai' } : { ...out, notes: [...out.notes, ...(r.note ? [r.note] : [])] }; }
   if (signal?.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
-  const suggest = out.flow.executionMode; if (mode && !rules.plan.ctl.mode) out.flow = { ...out.flow, executionMode: mode };
+  // 「要先問過我」「等我確認後再做」「先給我看」：有通知以外的產出時，流程裡會多一步「先給你看過」；只有通知的不會多那一步，
+  // 所以整條改成確認後執行，不然這句話等於沒說（畫面還會寫「不用每次問你」）
+  const ctl = rules.plan.ctl, asks = !ctl.mode && !!ctl.approve && !out.flow.nodes.some((n) => n.type === 'user.approval' && !n.off);
+  // suggest 是給畫面提醒「可以不用每次確認」用的：使用者自己說要先問，就不要再勸他改成完全自動
+  const suggest = asks ? 'approval' : out.flow.executionMode; if (asks) out.flow = { ...out.flow, executionMode: 'approval' }; else if (mode && !ctl.mode) out.flow = { ...out.flow, executionMode: mode };
   if (onStep && out.by === 'rules' && out.flow.nodes.length) await play(out.flow, onStep, pace, signal);
-  const { flow, known, by } = out, hint = await modelNote(flow), notes = hint ? [...out.notes, hint] : out.notes; return { flow, questions: rules.questions.slice(0, 2), notes, by, known: by === 'ai' ? flow.nodes.length > 0 : known, suggest };
+  // modeSaid：執行方式是使用者在句子裡自己說的（「不用問我」「只要草稿」，或上面那種「先給我看」），畫面不能再照步驟改掉
+  const { flow, known, by } = out, hint = await modelNote(flow), notes = hint ? [...out.notes, hint] : out.notes; return { flow, questions: rules.questions.slice(0, 2), notes, by, known: by === 'ai' ? flow.nodes.length > 0 : known, suggest, modeSaid: !!ctl.mode || asks };
 }
 /**
  * 回答問題之後的流程。規則排的重新排一次（很快）；模型排的只換掉這個答案影響到的設定，步驟不動，不必再等一次模型。

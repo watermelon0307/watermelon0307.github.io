@@ -76,18 +76,26 @@ export function passBudget(run, node, params) {
 
 // ---------- 整批預覽 ----------
 const BIG = new Set(['delete', 'share', 'external']);
+/** 這一步最多花多少虹幣；算不出來當作不花 */
+const most = (node, params) => { try { return costRange(node, params)[1]; } catch { return 0; } };
+const coinsLine = (node, n) => `${node.parent ? '每一輪' : ''}最多花 ${Math.round(n).toLocaleString('en-US')} 虹幣（約 ¥${toYuan(n)}）。`;
 /**
  * 會改東西的步驟，現在能不能真的做。回傳 true＝只給預覽（草稿、試跑），false＝可以做；要問的在這裡問完。
- * 「先問我」的流程：第一個會改東西的步驟之前，把後面會做的事一次列出來；當時還不知道內容、又收不回來的，輪到時再給你看一次。
+ * 「先問我」的流程：第一個會改東西或會花虹幣的步驟之前，把後面會做的事一次列出來（會花的寫出最多花多少）；當時還不知道內容、又收不回來的，輪到時再給你看一次。
  */
 export async function passBatch(run, box, def, params) {
-  if (!def.level || def.level === 'read') return false; const changing = changesThings(def, params);
+  // 花不花虹幣要用這一次真的要跑的那一種步驟算：備援（run.mjs 的 useSpare）是另一種步驟，box.node 還是原本那一步
+  const spare = !!def.type && def.type !== box.node.type, doing = spare ? { ...box.node, type: def.type } : box.node;
+  const changing = changesThings(def, params), paying = most(doing, params) > 0;
+  if (!paying && (!def.level || def.level === 'read')) return false;
   if (!run.real && (run.mode !== 'live' || run.flow.executionMode === 'draft')) return changing;
-  if (run.flow.executionMode !== 'approval' || !changing) return false;
-  if (!run.batch) { const ask = (run.asking ||= askBatch(run, box).finally(() => { run.asking = null; })); if (run.askingBox && run.askingBox !== box) await run.park(box, { status: 'waiting', why: 'batch' }, () => ask); else { run.askingBox = box; await ask; } }
+  // 確認後執行：會改東西的、會花虹幣的，都要先給人看過（flow/mode.mjs 就是因為這兩種才選這個方式）
+  if (run.flow.executionMode !== 'approval' || !(changing || paying)) return false;
+  if (!run.batch) { const ask = (run.asking ||= askBatch(run, box, spare ? { def, params } : null).finally(() => { run.asking = null; })); if (run.askingBox && run.askingBox !== box) await run.park(box, { status: 'waiting', why: 'batch' }, () => ask); else { run.askingBox = box; await ask; } }
   if (!run.batch.answer) { run.stop('cancelled', stopError('你看過之後選擇不做，後面的步驟都沒有執行。')); throw stopError(); }
-  const item = run.batch.items.find((x) => x.id === box.node.id); if (item && (item.known || !BIG.has(def.level) || box.layer.frame?.index > 0)) return false;
-  const show = await previewText(run, box, box.node, def, params), r = await run.ask(box, { title: `要「${box.node.name}」了，內容可以嗎`, show, kind: 'preview', allowEdit: false, value: null }, 'preview');
+  // 清單上寫的是原本那一步的內容。換成備援、又是收不回來的（刪除、分享、送出去）：除非剛剛問的就是這個備援，不然內容再給看一次
+  const item = run.batch.items.find((x) => x.id === box.node.id); if (item && (spare ? item.spare === def.type || !BIG.has(def.level) : item.known || !BIG.has(def.level) || box.layer.frame?.index > 0)) return false;
+  const show = await previewText(run, box, doing, def, params), r = await run.ask(box, { title: `要「${box.node.name}」了，內容可以嗎`, show, kind: 'preview', allowEdit: false, value: null }, 'preview');
   if (!r.ok) throw new FlowError(`你看過內容之後，選擇不要「${box.node.name}」。`, 'denied'); return false;
 }
 async function previewText(run, box, node, def, params) {
@@ -95,19 +103,31 @@ async function previewText(run, box, node, def, params) {
   return def.summary ? String(def.summary(params, { flow: run.flow }) || def.desc || def.name) : def.desc || def.name;
 }
 const isSettled = (run, id) => ['done', 'skipped', 'failed'].includes(run.stateOf(id)?.status);
-async function foresee(run, box, node) {
-  const def = nodeType(node.type), first = node.id === box.node.id, roots = refsIn(node.params).map((r) => String(r).split(/[.[]/)[0]).filter((r) => run.flow.nodes.some((n) => n.id === r)), before = (node.dependsOn || []).map((d) => String(d).split(':')[0]);
+/** 出錯時換的備援 → { def, node（換成備援的型別與設定）, coins, changing }；沒有備援、認不得是 null */
+function spareOf(node) {
+  const fb = node.onError?.fallback, def = fb?.type ? nodeType(fb.type) : null; if (!def) return null;
+  const as = { ...node, type: fb.type, params: fb.params || {} }; return { def, node: as, coins: most(as, as.params), changing: changesThings(def, as.params) };
+}
+// now：這一格現在要跑的是備援（{ def, params }），清單上照備援的樣子寫
+async function foresee(run, box, node, now) {
+  const first = node.id === box.node.id, on = first && now ? now : null, def = on ? on.def : nodeType(node.type), as = on ? { ...node, type: def.type, params: on.params } : node;
+  const roots = refsIn(node.params).map((r) => String(r).split(/[.[]/)[0]).filter((r) => run.flow.nodes.some((n) => n.id === r)), before = (node.dependsOn || []).map((d) => String(d).split(':')[0]);
   const known = first || (!node.parent && [...roots, ...before].every((id) => isSettled(run, id))); let text = '';
-  if (known) { const layer = first ? box.layer : { up: null, parent: null, prefix: '', frame: null }, look = { ...box, node, def, layer }; try { text = await previewText(run, look, node, def, run.fill(look, node, def).params); } catch { /* 還換不出內容，用設定來說明 */ } }
-  if (!text) { const sum = String(def.summary?.(node.params, { flow: run.flow }) || ''); text = sum ? `${def.name}：${sum}` : def.desc || def.name; }
-  return { id: node.id, name: node.name, icon: def.icon, level: def.level, text: text.slice(0, 1500), known, again: !known && BIG.has(def.level) };
+  if (known) { const layer = first ? box.layer : { up: null, parent: null, prefix: '', frame: null }, look = { ...box, node: as, def, layer }; try { text = await previewText(run, look, as, def, on ? on.params : run.fill(look, node, def).params); } catch { /* 還換不出內容，用設定來說明 */ } }
+  if (!text) { const sum = String(def.summary?.(as.params, { flow: run.flow }) || ''); text = sum ? `${def.name}：${sum}` : def.desc || def.name; }
+  const coins = most(as, on ? on.params : first ? box.params : node.params); text = text.slice(0, 1500); if (on) text = `原本的做法沒有成功，這次改用備援的「${def.name}」。\n\n${text}`; if (coins > 0) text += `\n\n${coinsLine(node, coins)}`;
+  // 還沒出錯的：備援會花虹幣或會改東西，也先寫出來，同意的時候才知道最多會怎樣
+  const fb = on ? null : spareOf(node), more = fb && (fb.coins > 0 || fb.changing) ? fb : null; if (more) text += `\n\n這一步出錯時會改用「${more.def.name}」${more.coins > 0 ? `，${coinsLine(node, more.coins)}` : '。'}`;
+  return { id: node.id, name: node.name, icon: def.icon, level: def.level, text, known, again: !known && BIG.has(def.level), ...(coins > 0 ? { coins } : {}), ...(more?.coins > 0 ? { spareCoins: more.coins } : {}), ...(on ? { spare: def.type } : {}) };
 }
 // 照順序列出全部步驟，迴圈裡面的接在迴圈後面
 const inOrder = (flow, parent = null) => order(flow, parent).flatMap((id) => { const n = flow.nodes.find((x) => x.id === id); return [n, ...(nodeType(n.type)?.container ? inOrder(flow, id) : [])]; });
-async function askBatch(run, box) {
-  const nodes = inOrder(run.flow).filter((n) => { const def = n && nodeType(n.type); return def && !n.off && !def.container && changesThings(def, n.params) && (n.id === box.node.id || !isSettled(run, n.id)); });
-  const items = await Promise.all(nodes.map((n) => foresee(run, box, n)));
+async function askBatch(run, box, now) {
+  // 自己不改東西、不花虹幣，但出錯時換的備援會的，也列進來
+  const risky = (n, def) => changesThings(def, n.params) || most(n, n.params) > 0 || (() => { const fb = spareOf(n); return !!fb && (fb.changing || fb.coins > 0); })();
+  const nodes = inOrder(run.flow).filter((n) => { const def = n && nodeType(n.type); return def && !n.off && !def.container && (n.id === box.node.id || (risky(n, def) && !isSettled(run, n.id))); });
+  const items = await Promise.all(nodes.map((n) => foresee(run, box, n, now)));
   const show = items.map((x, i) => `**${i + 1}. ${x.name}**${x.again ? '（內容要等前面做完才知道，輪到時會再給你看一次）' : ''}\n\n${x.text}`).join('\n\n');
   const r = await run.ask(box, { title: items.length > 1 ? `接下來會做 ${items.length} 件事，可以嗎` : `要「${box.node.name}」了，可以嗎`, show, kind: 'batch', items: items.map(({ text, ...x }) => x), allowEdit: false, value: null }, 'batch');
-  run.batch = { answer: r.ok, items: items.map(({ id, known }) => ({ id, known })) }; if (r.ok) await run.keepOpen();
+  run.batch = { answer: r.ok, items: items.map(({ id, known, spare }) => ({ id, known, ...(spare ? { spare } : {}) })) }; if (r.ok) await run.keepOpen();
 }

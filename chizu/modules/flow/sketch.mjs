@@ -4,7 +4,7 @@ import { html, signal, useMemo, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go, route } from '../../core/router.mjs';
 import { Btn, Icon, Select, Skeleton, useAsync, toast, loadCSS, cx } from '../../core/ui.mjs';
-import { MODES, validate, normalize, nodeType, triggerType, TRIGGER, setNode, estimate } from '../../flow/index.mjs';
+import { MODES, validate, normalize, nodeType, triggerType, TRIGGER, setNode, estimate, modeWhy } from '../../flow/index.mjs';
 import { explainSteps } from '../../flow/generate.mjs';
 import { missingPerms, triggerText, coinText, yuan, turn, launch, upcoming, dayAt } from './parts.mjs';
 
@@ -37,10 +37,13 @@ export function costText(flow) {
 }
 export const Cost = ({ flow }) => { const c = useMemo(() => costText(flow), [flow]); return html`<div class="fm-cost"><b>${c.main}</b>${c.sub && html`<small>${c.sub}</small>`}</div>`; };
 
-/** 執行方式：選單加一行說明。suggest 比現在寬鬆時，提醒可以不用每次確認 */
-export function Mode({ value, onChange, suggest }) {
-  const m = MODES.find((x) => x.id === value) || MODES[1], easy = suggest === 'auto' && value === 'approval';
-  return html`<div class="fm-mode"><${Select} value=${m.id} label="執行方式" options=${MODES.map((x) => ({ v: x.id, label: x.name, sub: x.desc, icon: x.icon }))} onChange=${onChange} /><p>${easy ? html`這條只會在芝芝裡新增筆記和通知，可以不用每次確認。<button type="button" class="cz-link" onClick=${() => onChange('auto')}>改成完全自動</button>` : m.desc + '。'}</p></div>`;
+/**
+ * 執行方式：選單加一行說明。suggest 比現在寬鬆時，提醒可以不用每次確認。
+ * steps：給了流程就多一個「看步驟決定」（選到時 onChange 收到空字串）；流程的 modeSet 是 false 就是正在跟著步驟走，說明寫出現在是哪一種、為什麼
+ */
+export function Mode({ value, onChange, suggest, steps }) {
+  const m = MODES.find((x) => x.id === value) || MODES[1], follows = steps?.modeSet === false, easy = !follows && suggest === 'auto' && value === 'approval', list = MODES.map((x) => ({ v: x.id, label: x.name, sub: x.desc, icon: x.icon }));
+  return html`<div class="fm-mode"><${Select} value=${follows ? '' : m.id} label="執行方式" options=${steps ? [{ v: '', label: '看步驟決定', sub: '照這條流程會做什麼來決定要不要先問你', icon: 'route' }, ...list] : list} onChange=${onChange} /><p>${follows ? `現在是「${m.name}」。${modeWhy(steps)}` : easy ? html`這條只會在芝芝裡新增筆記和通知，可以不用每次確認。<button type="button" class="cz-link" onClick=${() => onChange('auto')}>改成完全自動</button>` : m.desc + '。'}</p></div>`;
 }
 
 // ---------- 還差什麼 ----------

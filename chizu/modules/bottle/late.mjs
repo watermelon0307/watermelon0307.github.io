@@ -15,12 +15,28 @@ function ideaOf(name, ctx) {
 }
 const KINDS = { photo: '照片', sound: '錄音', source: '來源' };
 
+// 丟進去會直接多一張紙條，所以整句要從頭到尾都是「丟進靈感瓶」這件事：
+// 「丟進靈感瓶：…」「把…丟進靈感瓶」「…，丟進靈感瓶」。問句、不要、在講以前丟過的那張，都不是
+// 「這個」「剛剛那個點子」「剛剛說的」指的是畫面上或剛才的話，規則看不到：回頭問要丟什麼，不把這幾個字存成紙條
+const PUT = '(?:丟|放|存|記|收)(?:進|到|在)靈感瓶(?:裡面?)?', HEAD = '^(?:請|麻煩)?(?:幫我)?', THIS = /^(?:(?:剛剛?|剛才|上面|前面|昨天|早上)的?)?(?:這個?|那個?|它|這句話?|東西|(?:這個?|那個?|這則|這張)?(?:點子|靈感|想法|紙條))$|^(?:我)?(?:剛剛?|剛才|上面|前面|昨天|早上)?(?:我)?(?:說|講|想到|提到)的(?:那個?|這個?|東西|話|事|點子|靈感|想法)?$/, NOT_IDEA = /^(?:不要|不用|別|沒有?|有沒有|是不是)|[?？嗎呢]$/;
+const DROP_THEN = new RegExp(`${HEAD}(?:把)?(?:這個?|這句|這則)?(?:點子|靈感|想法)?${PUT}[：:，,\\s]+(.+)$`, 's'), DROP_IT = new RegExp(`${HEAD}把(.+?)${PUT}$`, 's'), DROP_AFTER = new RegExp(`^([^，,：:]+?)[，,：:\\s]+(?:幫我)?${PUT}$`);
+function dropSaid(text) {
+  const t = String(text).trim().replace(/[。！!\s]+$/, ''), then = DROP_THEN.exec(t), m = then || DROP_IT.exec(t) || DROP_AFTER.exec(t); if (!m) return null; const c = m[1].trim();
+  // 「丟進靈感瓶：」後面寫什麼都是點子；「把…丟進靈感瓶」前面那一段如果是「不要…」或問句，就是在說別的事
+  if (!then && NOT_IDEA.test(c)) return null;
+  if (THIS.test(c)) return { args: {}, score: 0.88, ask: [{ field: 'content', text: '要丟什麼點子進去？', type: 'text' }] };
+  const url = URL_IN.exec(c)?.[0], rest = url ? c.replace(url, '').replace(/[，,。\s]*(?:來源|出處)?(?:是|：|:)?\s*$/, '').trim() : c; return { args: { content: rest || c, ...(url && rest && { source: url }) }, score: 0.92 };
+}
+// 搖一張：整句就是「（從靈感瓶）抽／搖／撈／倒 一個 點子」或「來一個點子」。「下週來討論新點子」「倒垃圾的點子不錯」「怎麼搖出點子」都只是有那幾個字
+const DRAWS = [/^(?:請|麻煩)?(?:幫我|給我|我要|我想)?(?:再)?(?:從靈感瓶(?:裡面?)?)?(?:抽|搖|撈|倒|拿|挑)(?:出來?)?\s*(?:一|兩|二|[12])?(?:個|張|些|點)?(?:舊的?|以前的)?(?:點子|靈感|紙條)(?:出來|來看看|看看|來|吧)*$/, /^(?:再)?來(?:一|兩|二|[12])?(?:個|張|點|些)(?:舊的?)?(?:點子|靈感)(?:吧)?$/, /^(?:搖|抽)(?:一下|一搖)?靈感瓶(?:吧)?$/, /^(?:從)?靈感瓶(?:裡面?)?(?:搖|抽|撈|倒|拿)(?:一下|(?:出來?)?(?:一|兩|二|[12])?(?:個|張)(?:點子|靈感|紙條)?(?:出來)?)?(?:吧)?$/];
+const drawSaid = (text) => { const t = String(text).trim().replace(/[。！!\s]+$/, ''); return DRAWS.some((r) => r.test(t)) ? { args: { count: /兩|二|2/.test(t) ? 2 : 1 }, score: 0.88 } : null; };
+
 export const tools = [
   { name: 'draw_idea', title: '搖一個舊點子', icon: 'milk', perm: 'read', keywords: '靈感瓶 抽一個點子 隨機靈感', desc: '從靈感瓶隨機拿一張以前丟進去的點子，越久沒看到的越容易抽到。count 給 2 就是抽兩張放在一起想。',
-    params: { type: 'object', properties: { count: { type: 'integer', minimum: 1, maximum: 3 } } }, match: (t) => (/(抽|搖|撈|倒|來).{0,3}(一|兩|二|個|張|些)?.{0,3}(點子|靈感)|靈感瓶.{0,4}(搖|抽)/.test(t) && !/(丟|放|記|加|存)/.test(t) ? { args: { count: /兩|二|2/.test(t) ? 2 : 1 }, score: 0.88 } : null), run: async (a) => (await import('./draw.mjs')).fromTool(a) },
+    params: { type: 'object', properties: { count: { type: 'integer', minimum: 1, maximum: 3 } } }, match: drawSaid, run: async (a) => (await import('./draw.mjs')).fromTool(a) },
   { name: 'drop_idea', title: '丟進靈感瓶', icon: 'lightbulb', perm: 'create', keywords: '靈感 點子 丟進瓶子', desc: '把一句點子丟進靈感瓶，以後會隨機再遇到。使用者說「丟進靈感瓶」或只是一個還沒用處的點子時用。source 可以記從哪裡想到的：網址，或芝芝裡某個東西的名稱。',
-    params: { type: 'object', required: ['content'], properties: { content: S('點子'), source: S('來源', '網址，或芝芝裡某個東西的名稱') } }, brief: (a) => `丟進靈感瓶：${a.content.slice(0, 30)}`,
-    match: (t) => { const m = /^(?:請|幫我)*(?:把)?(.*?)(?:丟|放|存|記)(?:進|到|在)靈感瓶(?:裡)?[：:，,\s]*(.*)$/s.exec(t.trim()), c = m && (m[2] || m[1]).trim(), url = c && URL_IN.exec(c)?.[0], rest = url ? c.replace(url, '').replace(/[，,。\s]*(?:來源|出處)?(?:是|：|:)?\s*$/, '').trim() : c; return c ? { args: { content: rest || c, ...(url && rest && { source: url }) }, score: 0.92 } : null; },
+    params: { type: 'object', required: ['content'], properties: { content: S('點子'), source: S('來源', '網址，或芝芝裡某個東西的名稱') } }, brief: (a) => (a.content ? `丟進靈感瓶：${String(a.content).slice(0, 30)}` : '丟進靈感瓶'),
+    match: dropSaid,
     run: async ({ content, source }, ctx) => { const { dropIdea } = await import('./extras.mjs'), o = dropIdea({ content, sources: source ? [await sourceOf(source, ctx)] : [] }); play('add'); return { message: source ? '丟進瓶子裡了，來源也記好了' : '丟進瓶子裡了', ids: [o.id], open: source ? '#/bottle/' + o.id : '#/bottle' }; } },
   { name: 'add_to_idea', title: '幫點子附上照片、錄音或來源', icon: 'paperclip', perm: 'create', keywords: '靈感瓶 紙條 附照片 附錄音 來源', desc: '在靈感瓶的一張紙條上附東西。kind：photo 照片、sound 錄音、source 來源。來源直接記下來（source 填網址或芝芝裡某個東西的名稱）；照片和錄音會打開那張紙條，由使用者自己挑或按下錄音。idea 不填就是剛才那一張。',
     params: { type: 'object', properties: { idea: S('哪一張', '紙條裡的幾個字，不填就是剛才那一張'), kind: { type: 'string', enum: Object.keys(KINDS), title: '附什麼' }, source: S('來源', '網址，或芝芝裡某個東西的名稱') } }, brief: (a) => `幫點子附上${KINDS[a.kind || (a.source ? 'source' : 'photo')]}`,

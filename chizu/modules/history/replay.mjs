@@ -22,7 +22,9 @@ export function collect(from, to, ix, { ok = () => true, now = Date.now() } = {}
     if (!mine(o.event) || (!o.allDay && +toDate(o.startAt) > now)) continue;           // 今天還沒開始的不算
     for (const day of daysOfOccurrence(o)) put(day, { what: 'event', o: o.event, title: titleOf(o.event), at: o.allDay || dayOf(o.startAt) !== day ? null : o.startAt, end: o.endAt, allDay: !!o.allDay });
   }
-  for (const t of store.all('task')) if (mine(t)) for (const at of new Set([...(t.doneLog || []).map((l) => l.at), t.status === 'done' && t.doneAt])) if (at) put(dayOf(at), { what: 'done', o: t, title: titleOf(t), at });
+  // 重複的待辦每做完一次記一筆 doneLog。時間只到秒，同一秒補做兩次就是兩次，不能用時間去掉重複；
+  // 只有「最後一次做完」會同時寫在 doneLog 和 doneAt，那一次才只算一筆
+  for (const t of store.all('task')) { if (!mine(t)) continue; const ats = (t.doneLog || []).map((l) => l.at).filter(Boolean); if (t.status === 'done' && t.doneAt && !ats.includes(t.doneAt)) ats.push(t.doneAt); for (const at of ats) put(dayOf(at), { what: 'done', o: t, title: titleOf(t), at }); }
   for (const s of store.all('session')) {
     if (!s.startAt || s.type === 'break' || !mine(s)) continue; const focus = (s.type || 'focus') === 'focus', shut = [s.taskId, s.projectId].map((id) => id && store.peek(id)).some((x) => x && !mine(x));
     put(dayOf(s.startAt), { what: 'time', o: s, title: shut ? '專注' : labelOf(s), at: s.startAt, end: s.endAt, minutes: s.minutes || 0, focus });   // 記在鎖著的待辦上：只說專注了多久

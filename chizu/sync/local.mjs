@@ -53,8 +53,10 @@ export function watchStore() {
   });
 }
 const mineToo = (fn) => { mine++; try { return fn(); } finally { mine--; } };
+// 這台真的存好才算收下。store.flush() 寫不進去時回 false（不丟錯），在這裡變成說得清楚的錯誤：引擎就不會往下記成「已經收進去」，下次會再比一次
+export async function stored(again = '同步') { if ((await store.flush()) === false) throw Object.assign(new Error('這台裝置的空間不夠，收進來的還沒存好'), { name: 'RepoError', code: 'full', steps: ['先不要關掉芝芝：清出一些空間（清垃圾桶、刪掉用不到的附件）後，它會自己再存一次', `存好之後再${again}一次`] }); }
 export const appLocal = {
-  list: () => store.everything().concat(store.everything({ trash: true })), get: (id) => store.peek(id), put: (l) => mineToo(() => store.importRaw(l, { overwrite: true })), flush: () => store.flush(), blobIdsIn: blobsIn,
+  list: () => store.everything().concat(store.everything({ trash: true })), get: (id) => store.peek(id), put: (l) => mineToo(() => store.importRaw(l, { overwrite: true })), flush: () => stored(), blobIdsIn: blobsIn,
   async destroy(ids) { ids.forEach((i) => quiet.add(i)); await store.destroy(ids); }, removed: async () => new Set((await book.range('gone')).map(([k]) => k)),
   beforeBig: async (n) => { const { createSnapshot } = await import('../flow/nodes/backup.mjs'); await createSnapshot(`同步進來 ${n} 項之前`, { by: 'sync' }); },
   blob: { get: (id) => blobs.get(id), put: (blob, f) => blobs.put(blob, { id: f.id, name: f.name }), async has(id) { const now = Date.now(); if (now - keysAt > 2000) { keysAt = now; keys = new Set(await db.keys('blobs')); } return keys.has(id) || !!(await blobs.get(id)); } }

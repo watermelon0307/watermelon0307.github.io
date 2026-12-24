@@ -81,6 +81,7 @@ export const tools = [
     params: P({ title: S('服務名稱') }, ['title']),
     brief: (a) => a.title,
     preview: async (a) => (await import('./tools.mjs')).beforeRemove(a),
+    match: say('dropSub'),
     run: run('remove')
   }
 ];

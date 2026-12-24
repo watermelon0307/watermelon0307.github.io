@@ -7,6 +7,10 @@ let page, id, finish; const closed = new Promise((ok) => { finish = ok; });
 before(async () => { await new Promise((ready, no) => withBrowser(async (b) => { page = await b.open({ size: 'desktop', path: '/chizu/#/dashboards' }); await page.evaluate(async () => { const { tools } = await import('/chizu/core/registry.mjs'); for (let i = 0; i < 100 && !tools.has('create_dashboard'); i++) await new Promise((r) => setTimeout(r, 100)); }); ready(); await closed; }).catch(no)); });
 after(() => finish());
 const board = (i) => page.evaluate((i) => import('/chizu/core/store.mjs').then((m) => m.store.get(i)), i || id), go = (h) => page.evaluate((x) => import('/chizu/core/router.mjs').then((m) => m.go(x)), h), block = (t) => page.locator('.da-block').filter({ hasText: t });
+// 「想知道什麼」裡的按鈕要在開著的那一張面板裡找。面板按 Esc 之後還會留在畫面上 240 毫秒做收起的動畫（點不到、也不再是對話框）；
+// 機器快的時候，第 2 項按 Esc 到第 4 項再按「加一塊」不到 240 毫秒，整頁找就會找到兩顆「從資料庫或表單的回覆」：一顆在正要消失的那一張裡。
+// 2026-12-24 在頁面裡記下每一層什麼時候開、什麼時候拿掉才看出來：Esc 在 2446 毫秒、再按「加一塊」在 2659、舊的那一張 2717 才拿掉
+const adding = () => page.getByRole('dialog', { name: '想知道什麼' });
 
 test('一句話組好；做完一件待辦，數字馬上跟著變；換成今年一起換', async () => {
   const r = await page.evaluate(async () => { const { tools, runTool } = await import('/chizu/core/registry.mjs'), T = await import('/chizu/core/time.mjs'), { store } = await import('/chizu/core/store.mjs'); store.create('task', { title: '交報告', status: 'done', doneAt: T.nowISO() }); store.create('task', { title: '去年的事', status: 'done', doneAt: T.atISO(T.addDays(T.today(), -400), '10:00') }); const hit = await tools.get('create_dashboard').match('幫我做一個這週的儀表板'); return { args: hit.args, ...(await runTool('create_dashboard', hit.args, { source: 'user' })) }; }); id = r.ids[0]; assert.equal(r.args.template, 'week'); await go('#/dashboards/' + id); await block('每天做完幾件事').locator('.da-say b').waitFor();
@@ -14,7 +18,7 @@ test('一句話組好；做完一件待辦，數字馬上跟著變；換成今�
 });
 test('不拖也能換位置，可以復原；加一塊是勾問題', async () => {
   const first = (await board()).blocks[0].metric; await block('每天做完幾件事').getByRole('button', { name: /更多動作/ }).click(); await page.getByText('往後', { exact: true }).click(); assert.equal((await board()).blocks[1].metric, first); await page.evaluate(() => import('/chizu/core/store.mjs').then((m) => m.store.undo())); assert.equal((await board()).blocks[0].metric, first);
-  const n = (await board()).blocks.length; await page.getByRole('button', { name: '加一塊' }).click(); await page.getByRole('button', { name: /寫了幾篇筆記/ }).click(); await page.getByRole('button', { name: /寫了幾篇筆記/, pressed: true }).waitFor(); assert.equal((await board()).blocks.length, n + 1); await page.keyboard.press('Escape');
+  const n = (await board()).blocks.length; await page.getByRole('button', { name: '加一塊' }).click(); await adding().getByRole('button', { name: /寫了幾篇筆記/ }).click(); await adding().getByRole('button', { name: /寫了幾篇筆記/, pressed: true }).waitFor(); assert.equal((await board()).blocks.length, n + 1); await page.keyboard.press('Escape');
 });
 test('健康：沒打開權限時工具會拒絕、畫面看不到數字，打開才有', async () => {
   const ask = () => page.evaluate(async () => { const { runTool } = await import('/chizu/core/registry.mjs'); try { return (await runTool('create_dashboard', { template: 'health' }, { source: 'user' })).ids[0]; } catch (e) { return '錯：' + e.message; } }); assert.match(await ask(), /^錯：健康的數字要先/);
@@ -22,7 +26,7 @@ test('健康：沒打開權限時工具會拒絕、畫面看不到數字，打�
 });
 test('從資料庫組一張圖：依狀態分、換成合計，數字對得上', async () => {
   await page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'); const c = store.create('collection', { title: '二手書', fields: [{ id: 'st', name: '狀態', type: 'select', options: [{ id: 'a', name: '賣掉了' }, { id: 'b', name: '還在' }] }, { id: 'pr', name: '價錢', type: 'number' }] }); for (const [t, st, pr] of [['A', 'a', 100], ['B', 'a', 250], ['C', 'b', 80]]) store.create('record', { title: t, collectionId: c.id, props: { st, pr } }); });
-  await page.getByRole('button', { name: '加一塊' }).click(); await page.getByRole('button', { name: /從資料庫或表單的回覆/ }).click(); const pre = page.locator('.da-pre'); await pre.locator('.da-say b').waitFor(); assert.match(await pre.innerText(), /「二手書」每個狀態有幾筆？[\s\S]*3 筆/); await page.locator('.da-make').getByText('合計', { exact: true }).click(); await page.waitForFunction(() => document.querySelector('.da-pre .da-say b')?.textContent.trim() === '430'); await page.getByRole('button', { name: '放上去' }).click(); assert.equal((await board()).blocks.at(-1).cfg.agg, 'sum');
+  await page.getByRole('button', { name: '加一塊' }).click(); await adding().getByRole('button', { name: /從資料庫或表單的回覆/ }).click(); const pre = page.locator('.da-pre'); await pre.locator('.da-say b').waitFor(); assert.match(await pre.innerText(), /「二手書」每個狀態有幾筆？[\s\S]*3 筆/); await page.locator('.da-make').getByText('合計', { exact: true }).click(); await page.waitForFunction(() => document.querySelector('.da-pre .da-say b')?.textContent.trim() === '430'); await page.getByRole('button', { name: '放上去' }).click(); assert.equal((await board()).blocks.at(-1).cfg.agg, 'sum');
 });
 test('存成圖片（健康的先問過）；全螢幕一頁放得下，按 Esc 回來', async () => {
   await page.getByRole('button', { name: '更多', exact: true }).first().click(); await page.getByText('存成圖片', { exact: true }).click(); const dl = page.waitForEvent('download', { timeout: 30000 }); await page.getByRole('dialog').getByRole('button', { name: '不要放' }).click(); const f = await dl; assert.match(f.suggestedFilename(), /\.png$/); const buf = await readFile(await f.path()); assert.equal(buf.subarray(1, 4).toString(), 'PNG'); assert.ok(buf.length > 20000); if (process.env.SHOT_OUT) await f.saveAs(process.env.SHOT_OUT);

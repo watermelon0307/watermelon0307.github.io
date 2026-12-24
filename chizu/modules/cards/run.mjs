@@ -1,9 +1,9 @@
 // 複習：一次一張。點一下翻面，四個答案；鍵盤 1～4 與空白鍵；翻面後往左滑是忘了、往右滑是記得。
-import { html, useState, useEffect, useRef, useMemo } from '../../core/lib.mjs';
+import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go, goBack, canBack, useBare, link } from '../../core/router.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Btn, IconBtn, Icon, Kbd, Input, isTouch, reduced, useHotkey, loadCSS, menu, toast, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Kbd, Input, isTouch, reduced, useLatest, matchKey, inField, loadCSS, menu, toast, cx } from '../../core/ui.mjs';
 import { play } from '../../core/sound.mjs';
 import { stopSpeak } from '../../core/speech.mjs';
 import { Chizu } from '../../mascot/index.mjs';
@@ -16,6 +16,12 @@ loadCSS(new URL('./style.css', import.meta.url).href);
 
 export const GRADES = [{ v: 1, label: '忘了', tone: 'strawberry' }, { v: 2, label: '有點難', tone: 'caramel' }, { v: 3, label: '記得', tone: 'matcha' }, { v: 4, label: '很熟', tone: 'sea' }];
 const ASK = { type: '打出答案', listen: '聽聽看，是什麼意思', spell: '拼拼看', choice: '選出答案' };
+// 複習幾乎都用鍵盤：卡片一放上畫面就要聽得到。useHotkey 是畫完才掛上去，機器忙的時候會晚一兩百毫秒，這段時間按的空白鍵就不見了。
+// 規則和 useHotkey 一樣：輸入框裡只有帶 mod 的才算、別人處理過的不再處理。keys：{ 'space': fn, 'mod+z': fn, … }
+function useKeys(keys) {
+  const f = useLatest(keys);
+  useLayoutEffect(() => { const h = (e) => { if (e.isComposing || e.defaultPrevented) return; const k = Object.keys(f.current).find((c) => matchKey(e, c)); if (!k || (!k.includes('mod') && inField(e.target))) return; e.preventDefault(); f.current[k](e); }; document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h); }, []);
+}
 
 export default function Run({ query = {}, inPane }) {
   useBare(!inPane); const [, draw] = useState(0), run = useRef(null); if (!run.current) run.current = new Session(optOf(query)); const s = run.current;
@@ -30,7 +36,8 @@ export default function Run({ query = {}, inPane }) {
   const edit = async () => { const c = store.peek(s.id); if (!c) return; const { openEditor } = await import('./edit.mjs'); await openEditor(c).done; draw((n) => n + 1); };
   const later = () => { buryCards([s.id], today()); s.skip(); fresh(); toast('這張明天再看', { undo: true }); }, pause = () => { pauseCards([s.id], true); s.skip(); fresh(); toast('這張先暫停，之後可以在牌組裡恢復', { undo: true }); };
   const more = (e) => menu(e.currentTarget, [{ label: '編輯這張', icon: 'pencil', keys: 'e', run: edit }, { label: '念出來', icon: 'volume-2', keys: 'r', run: () => say(open ? sideText(card, 'a') : card.front, { lang: langOfCard(card), id: 'run' }) }, '-', { label: '明天再看', icon: 'moon', run: later }, { label: '暫停這張', icon: 'circle-pause', run: pause }, card.noteId && store.peek(card.noteId) && { label: '看這張的出處', icon: 'file-text', run: () => go('#/notes/' + card.noteId) }].filter(Boolean));
-  useHotkey('space', () => { if (!card) return; open ? grade(said?.grade || 3) : flip(); }); useHotkey('enter', () => { if (!card) return; open ? grade(said?.grade || 3) : flip(); }); for (const g of GRADES) useHotkey(String(g.v), () => grade(g.v)); useHotkey('z', undo); useHotkey('mod+z', undo); useHotkey('e', () => card && edit()); useHotkey('r', () => card && say(open ? sideText(card, 'a') : card.front, { lang: langOfCard(card), id: 'run' })); useHotkey('escape', close);
+  const turn = () => { if (!card) return; open ? grade(said?.grade || 3) : flip(); };
+  useKeys({ space: turn, enter: turn, ...Object.fromEntries(GRADES.map((g) => [g.v, () => grade(g.v)])), z: undo, 'mod+z': undo, e: () => card && edit(), r: () => card && say(open ? sideText(card, 'a') : card.front, { lang: langOfCard(card), id: 'run' }), escape: close });
   const list = useMemo(() => (card && open ? gradesOf(card) : []), [s.step, open]);
   return html`<div class=${cx('kr', inPane && 'in-pane')} role=${inPane ? 'region' : 'dialog'} aria-label="複習">
     <header><${IconBtn} n="x" label="離開複習" onClick=${close} /><div class="kr-bar" role="progressbar" aria-valuemin="0" aria-valuemax=${s.total} aria-valuenow=${s.done} aria-label="今天的進度"><i style=${{ width: (s.total ? (s.done / s.total) * 100 : 100) + '%' }} /></div>${card && html`<span class="kr-left">還有 <b>${s.left}</b></span>`}<${IconBtn} n="undo-2" label="退一張" disabled=${!s.past.length} onClick=${undo} />${card && html`<${IconBtn} n="ellipsis" label="更多" onClick=${more} />`}</header>

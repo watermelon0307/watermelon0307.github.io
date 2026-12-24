@@ -69,3 +69,17 @@ test('出錯就全部還原；修好後從頭重做還原掉的', () => withEngi
   });
   assert.deepEqual(r.first, ['rolled_back', 'f', [], true]); assert.deepEqual(r.second, ['completed', ['會被還原']]);
 }));
+
+// 以前「等你確認」亮出來之後還要等一次存檔才收得到答案：那一小段時間裡按下去會落空，整條就一直等（忙的時候測試也因此偶爾卡住）
+test('一看到「等你確認」就回答：答案不會落空，馬上接著做', () => withEngine(async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const out = [];
+    for (const ok of [true, false, true]) {
+      const h = F.runFlow(flow([{ id: 'one', type: 't.note', params: { title: '馬上回答' } }], { executionMode: 'approval' })); let got = null;
+      const off = h.run.subscribe((v) => { if (got === null && v.nodes.one?.status === 'approval') got = F.approve(h.id, 'one', { ok }); });
+      const x = await Promise.race([h.done, wait(5000).then(() => ({ status: '還在等' }))]); off(); if (x.status === '還在等') h.cancel(); out.push([got, x.status]);
+    }
+    return out;
+  });
+  assert.deepEqual(r, [[true, 'completed'], [true, 'cancelled'], [true, 'completed']]);
+}));

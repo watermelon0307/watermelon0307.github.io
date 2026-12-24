@@ -16,6 +16,7 @@
 - 不連外部服務，除非是使用者自己設定並授權的功能。不埋追蹤。金鑰、密碼、Token 只放 Secret Manager，不寫進物件、流程檔、匯出檔、日誌。
 - 只用已放進 `vendor/` 的第三方程式；要加新的，先說明授權（MIT／Apache／BSD／OFL）與大小。
 - 註解用繁體中文，只寫「為什麼」；介面文字用繁體中文（台灣用語），句子短、講人話，不用驚嘆號堆氣氛，不用表情符號當圖示（圖示用 `icons/sprite.svg`；使用者自己的內容可以有表情符號）。
+- **註解寫在自己的一行（程式的上一行）**。這裡一行很長，在一行中間插 `//`，同一行後面的程式就全部變成註解：語法沒錯、頁面也打得開，只是那一段不會跑了。`no-swallowed-code.test.mjs` 會抓（也抓 `/*` 沒關、`return` 之後還寫著不會跑的程式）。
 - 不寫假資料、假數字、假連線狀態。沒有資料就顯示空狀態並給下一步；做不到的事照實寫清楚原因。
 - 測試放 `tools/chizu-test/`，檔名 `*.test.mjs`，用 `node --test tools/chizu-test/<檔名>` 跑；單檔 60 秒內要跑完。
 - 截圖：`node tools/chizu-test/shot.mjs --path '/chizu/#/today' --sizes phone,desktop --both --out <暫存資料夾> --name <名字>`（同時會檢查錯誤與左右超出；全機最多同時 5 個瀏覽器，會自動排隊）。截圖存在暫存資料夾，不要放進 repo。
@@ -185,7 +186,8 @@ fromCSV/toCSV/fromXLSX(Uint8Array)/toXLSX(sheets)
 // classify.mjs classify(text, candidates:[{ id, name, samples:[] }]) → [{ id, score, why }]
 // search.mjs   class SearchIndex { add(id, { title, text, tags, kind, time }) remove(id) search(q, { kinds, limit }) → [{ id, score, hits:[{ field, from, to, snippet }] }] similar(id, k) toJSON() static from(json) }
 // dedupe.mjs   simhash(text) duplicates(items, { threshold }) → [{ ids:[], score }]
-// diff.mjs     diffWords(a, b) diffLines(a, b) → [{ op:'same'|'add'|'del', text }]   diffBlocks(blocksA, blocksB)   merge3(base, a, b) → { result, conflicts:[] }
+// diff.mjs     diffWords(a, b) diffLines(a, b) → [{ op:'same'|'add'|'del', text }]   diffBlocks(blocksA, blocksB)
+// merge.mjs    merge3(base, a, b) → { result, conflicts:[] }（diff.mjs 不再轉出 merge3：兩個檔互相引用，造物就做不成單一 HTML 檔）
 // srs.mjs      review(card, grade 1–4, now) → card   retention(card, now)   dueCards(cards, now, limit)   forecast(cards, now, days)
 // cards.mjs    clozeFrom(text) quizFrom(text, { count, types }) → [{ type:'cloze'|'choice'|'truefalse'|'short', q, options?, answer, span }]
 ```
@@ -348,7 +350,7 @@ export default defineModule({
 - 名稱要乾淨：把句子裡的動詞、日期、數量、「放進冰箱」這種話拿掉再當名稱。
 - 數字中文、阿拉伯都要認：`nl/number.mjs` 的 `N`、`num`、`QTY`。日期用 `parseWhen`，不要自己拆年月日。
 
-每一組句子寫在 `tools/chizu-test/say/<名稱>.mjs`（一行一句：句子、該選到的工具、參數裡至少要有什麼），`node --test tools/chizu-test/say.test.mjs` 會全部問一遍，連參數格式一起檢查。想先看結果：`node tools/chizu-test/say-kit.mjs '句子一' '句子二'`。
+每一組句子寫在 `tools/chizu-test/say/<名稱>.mjs`（一行一句：句子、該選到的工具、參數裡至少要有什麼），`node --test tools/chizu-test/say.test.mjs` 會全部問一遍，連參數格式一起檢查。想先看結果：`node tools/chizu-test/say-kit.mjs '句子一' '句子二'`（會開瀏覽器，要排隊）。不開瀏覽器先試：`node tools/chizu-test/say-kit.mjs --node '句子'`（約 2 秒；專注計時、試算表這些工具的規則和外殼的指令在 Node 不準，問完會列出來，以 `say.test.mjs` 為準）。
 
 ### 規矩
 - **不要碰**：`core/ shell/ ai/ css/` 與別人的模組資料夾。真的有錯或缺一個小東西，改最小的一處，並在回報裡寫清楚改了什麼、為什麼；不要改既有函式的行為。

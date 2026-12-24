@@ -18,9 +18,11 @@ const PREFIXES = [
 // 後面被拿掉的是時間，或前面說過「幫我」，「安排／新增」才是在叫人做事；「新增功能測試」是內容
 const COMMANDS = [R`^(?:安排|新增|加入|增加|加上|加|建立|記錄|記下|記|登記|排入|排|設定|設|寫下|(?:訂|預定|約定)(?=${ONE}(?:${NOUN}|[\s:"「『\ue001]|[^,。]{0,6}(?:會議?(?![室員])|課|面試|面談|討論|見面|吃飯)$)))(?!班|油|強|薪|計|帳|得|者|憶|隊|練|程|骨|毒|位|房|餐|票|書|做)${ONE}(?:${NOUN}(?=[\s:「『"\ue001]|.))?(?:到|在|進)?(?:行事曆|日曆|日程表?)?(?:裡|中|上)?`];
 const COMMAND_NOUN = R`^(?:安排|新增|加入|增加|建立|記錄|登記|設定|設)${ONE}${NOUN}(?=[\s:「『"\ue001]|[^\s])[\s:]*`, HAS_REQUEST = R`(?:幫|替|給)我(?!${FAMILY})|麻煩|請`;
-const REMEMBER = R`^(?:要|得|請)?(?:記得|別忘(?:了|記)?|不要忘(?:了|記)?|不能忘(?:了|記)?)(?:要|得)?(?!那|當|以前|小時|第一|曾|我們|你|他|她)`;
+const REMEMBER = R`^(?:千萬|一定|務必)?(?:要|得|請)?(?:記得|別忘(?:了|記)?|不要忘(?:了|記)?|不能忘(?:了|記)?)(?:要|得)?(?!那|當|以前|小時|第一|曾|我們|你|他|她)`;
+// 句尾多出來的「了」（開會了、交報告了）
+const DONE_END = R`[^為除忘到算罷極壞破斷沒完好錯漏爛掉死丟滿舊髒停走光空通瘋醒醉老濕乾冷熱痛懂累餓渴病傷裂鬆鈍糊焦酸臭黃黑瘦胖高低多少贏輸亂卡當過]了$`;
 const SUFFIXES = [
-  /[\s,。、;:!?~…·•*+(/|-]+$/, R`(?:謝謝你?們?|感謝你?|感恩|拜託了?|麻煩了?|辛苦了|多謝|thanks?|thank you|thx|please)$`, R`[喔哦唷囉啦吧嘍耶]$|(?:好)?[嗎呢]$`, R`[^為除忘到算罷極壞破斷沒完好錯漏爛掉死丟滿舊髒停走光空通瘋醒醉老濕乾冷熱痛懂累餓渴病傷裂鬆鈍糊焦酸臭黃黑瘦胖高低多少贏輸亂卡當過]了$`, R`(?:好不好|可以嗎|行嗎)$`
+  /[\s,。、;:!?~…·•*+(/|-]+$/, R`(?:謝謝你?們?|感謝你?|感恩|拜託了?|麻煩了?|辛苦了|多謝|thanks?|thank you|thx|please)$`, R`[喔哦唷囉啦吧嘍耶]$|(?:好)?[嗎呢]$`, DONE_END, R`(?:好不好|可以嗎|行嗎)$`
 ];
 const LEFTOVER_END = R`(?:(?:已|將|預計|暫)*(?:訂|定|排|辦|改|安排|舉行|舉辦)於|(?:的)?(?:時間|日期)?(?:就)?(?:是|在|於|為|定在|訂在|排在|改在|約在|設在|選在|安排在|開始於)|從|最晚|最遲|會|要|就|每)$`, KEEP_END = R`(?:現在|存在|不在|還在|機會|開會|聚會|約會|茶會|晚會|[週月例年晨早]會|書會|樂會|唱會|宴會|[^\s]會|需要|重要|成就|認為|行為)$`;
 const PUT_ON = R`^(?:把|將)(.+?)(?:安排|排|放|加|記|訂|約|設|寫|塞|卡|改)(?:在|到|進|入|去|上)?(?:行事曆|日曆|日程)?(?:裡|中|上)?$`;
@@ -46,10 +48,15 @@ function stripHead(t, asked) {
   }
   return t;
 }
-function stripTail(t) {
+function stripTail(t, kept) {
   for (let n = 0, hit = true; hit && n < 8; n++) {
     hit = false;
-    for (const re of SUFFIXES) { const m = re.exec(t.key), len = m && (/^[^喔哦唷囉啦吧嘍耶\s]了$/.test(m[0]) ? 1 : m[0].length); if (m && len < t.key.length) { t = slice(t, 0, t.key.length - len); hit = true; } }
+    for (const re of SUFFIXES) {
+      const m = re.exec(t.key), len = m && (/^[^喔哦唷囉啦吧嘍耶\s]了$/.test(m[0]) ? 1 : m[0].length);
+      // 「跟老闆說我不去了」：要講給別人聽的話，句尾的「了」是話的一部分，一個字都不能少
+      if (m && re === DONE_END && kept?.(t.pos[t.pos.length - 1])) continue;
+      if (m && len < t.key.length) { t = slice(t, 0, t.key.length - len); hit = true; }
+    }
   }
   return t;
 }
@@ -104,14 +111,15 @@ function dropArrange(t) {
   const m = ARRANGE.exec(t.key);
   return m && startsAction(t.key, m[0].length) ? joinParts([slice(t, 0, m[0].lastIndexOf('约')), slice(t, m[0].length)]) : t;
 }
-export function cleanTitle(parts, { timed = false, repeated = false, asked: told = false } = {}) {
+// kept(位置)：這個字是不是在一段要講給別人聽的話裡（句尾的字不能當成語氣詞拿掉）
+export function cleanTitle(parts, { timed = false, repeated = false, asked: told = false, kept } = {}) {
   const asked = { on: told || parts.some((p) => HAS_REQUEST.test(p.key)) || (timed && parts.length > 1 && R_COMMAND_ONLY.test(parts[0].key)) || (timed && R_COMMAND_ONLY.test(parts[0]?.key ?? '')) };
   const said = parts.length > 1 ? parts.filter((p) => !GREETING.test(p.key.trim())) : parts;
   let t = joinParts(swapVerb((said.length ? said : parts).map(trimJoint).filter((p, _, all) => p.key.trim() && !(all.length > 1 && HELD_ONLY.test(p.key)))));
-  t = unquote(stripTail(stripHead(t, asked)));
+  t = unquote(stripTail(stripHead(t, asked), kept));
   const put = PUT_ON.exec(t.key);
-  if (put) t = stripTail(stripHead(slice(t, 1, 1 + put[1].length), asked));
-  t = unquote(stripTail(stripHead(t, asked)));
+  if (put) t = stripTail(stripHead(slice(t, 1, 1 + put[1].length), asked), kept);
+  t = unquote(stripTail(stripHead(t, asked), kept));
   if (repeated) t = dropOnce(t);
   if (timed) t = dropArrange(t);
   // 「約在中山站見」拿掉地點只剩「約見」

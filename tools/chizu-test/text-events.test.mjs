@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractEvents } from '../../chizu/text/index.mjs';
+import { onlyMood } from '../../chizu/text/events.mjs';
 
 const PREFS = { defaultDuration: 60, morning: '09:00', noon: '12:00', afternoon: '14:00', evening: '19:00' };
 const read = (text, more = { every: true }) => extractEvents(text, { now: '2026-12-23T10:00:00+08:00', tz: 'Asia/Taipei', prefs: PREFS, ...more });
@@ -51,4 +52,23 @@ test('航班、車次的編號不是教室；沒有名稱的留著原文的位�
 });
 test('一般的文章不會因為有日期就變成一堆日程：只寫日期、沒有要做什麼的，沒說要全部列出來就不列', async () => {
   assert.deepEqual((await read('這本書 1/4 出版，1/11 再刷，賣得很好。', {})).map(say), []); assert.deepEqual((await read('昨天 12/22 的會議討論了預算', {})).map(say), []);
+});
+test('講心情、身體和天氣的不是日程：有日子也不列；後面還有事的、名稱裡剛好有那個字的照樣列', async () => {
+  const now = '2026-12-23T10:00:00+08:00';
+  const not = ['今天的心情很好', '今天下雨', '今天好累', '今天頭痛', '今天很開心', '明天會下雨', '明天好冷', '12/28 很冷', '明天颱風', '今天下雪了', '今天心情不錯，畫了一隻貓', '我今天壓力很大', '今天天氣真好', '週五會變冷', '今天好想睡', '明天應該會出太陽', '今天有點感冒', '今天下大雨，心情很差', '明天降溫', '今天超熱', '今天好開心喔', '今天沒睡好', '今天的天空好藍', '今天過得很充實', '明天氣溫只有十度', '明天會很忙', '今天肚子不舒服'];
+  for (const text of not) assert.deepEqual((await read(text)).map(say), [], text);
+  const yes = [['明天下雨帶傘', '下雨帶傘'], ['週五颱風假', '颱風假'], ['12/29 冷氣保養', '冷氣保養'], ['明天感冒看醫生', '感冒看醫生'], ['1/8 熱音社成發', '熱音社成發'], ['明天好市多採買', '好市多採買'], ['12/28 超商取貨', '超商取貨'], ['1/3 滿月酒', '滿月酒'], ['1/10 雨備日', '雨備日'], ['明天心情日記截止', '心情日記截止'], ['12/28 大掃除', '大掃除'], ['今天停水', '停水'], ['1/5 小寒', '小寒']];
+  for (const [text, title] of yes) assert.deepEqual((await read(text)).map((d) => d.title), [title], text);
+  // 「有點名」是有＋點名、「有點事」「有些人要來」是真的有事；「很讚市集」「非常時期」是名稱：前面有「很、有點」不等於在說心情
+  for (const [text, title] of [['明天有點名', '有點名'], ['12/30 有點事', '有點事'], ['明天有點事情', '有點事情'], ['12/30 有些人要來', '有些人要來'], ['1/5 非常時期', '非常時期'], ['12/29 很重要的會', '很重要的會']]) assert.deepEqual((await read(text)).map((d) => d.title), [title], text);
+  assert.deepEqual((await read('海報\n12/28 很讚市集\n1/3 好天氣野餐')).map((d) => d.date), ['2026-12-28', '2027-01-03'], '很讚市集那一行也要列');
+  // 表上沒有的形容詞照樣不列
+  for (const text of ['今天很棒', '今天很順利', '明天不太妙', '今天非常精彩', '今天有點悶', '今天有點怪', '今天有點無奈', '今天很不錯']) assert.deepEqual((await read(text)).map(say), [], text);
+  // 有時刻的是約好的事，不管前面說了什麼天氣
+  assert.deepEqual((await read('今天下雨 下午三點游泳')).map((d) => d.start), ['15:00']);
+  // 一小段字是不是只在說這些：給「讀不到日程時再試一次」的地方問，免得又被讀成整天的日程
+  for (const text of ['今天下雨', '我今天壓力很大', '今天下大雨，心情很差', '明天會下雨。']) assert.equal(onlyMood(text, now), true, text);
+  for (const text of ['今天下雨，記得帶傘', '明天颱風假', '明天', '買牛奶', '今天好累，明天下午三點開會', '']) assert.equal(onlyMood(text, now), false, text);
+  // 貼上「明天有點名」讀不到時還會再試一次，不能在這裡被當成心情擋掉
+  for (const text of ['明天有點名', '12/30 有點事', '12/30 有些人要來', '12/28 很讚市集', '1/5 非常時期']) assert.equal(onlyMood(text, now), false, text);
 });

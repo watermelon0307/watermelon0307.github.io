@@ -8,10 +8,10 @@ import { splitWho } from './tidy.mjs';
 
 const ICON = { event: 'calendar', task: 'square-check-big', reminder: 'bell' }, NAME = { event: '日程', task: '待辦', reminder: '提醒' };
 const when = (d) => { const day = d.date || (d.due || '').slice(0, 10), t = d.start || d.dueTime; return [day && (/[天]$/.test(fmtRelDay(day)) ? fmtRelDay(day) : fmtDate(day)), t && (d.end && d.kind === 'event' ? `${t}–${d.end}` : t)].filter(Boolean).join(' '); };
-/** 一句話 → 直接讀日程；說了一段 → 只挑還沒做的事，講過去的不算 */
+/** 一句話 → 直接讀日程；說了一段 → 只挑還沒做的事，講過去的不算。已經是某件日程準備事項的（step）跟著那件日程走，不另外列成一件 */
 async function readPlans(text) {
   const [{ nlContext }, { parseSchedule, questionsFor }, { byRules, isPast }] = await Promise.all([import('../../ai/rules.mjs'), import('../../nl/index.mjs'), import('./digest.mjs')]), ctx = nlContext(), bare = text.split('\n').map((l) => splitWho(l).text).join('\n'), one = () => (isPast(bare) ? [] : parseSchedule(bare, ctx).items); let items = [];
-  if (text.length > 60 || /[。？！].*\S/.test(text)) { const g = await byRules({ text, at: () => undefined }, ctx); items = [...g.events, ...g.tasks.map((t) => ({ kind: 'task', title: t.title, due: t.due, date: t.due, note: t.who ? `${t.who} 說要做` : '' }))]; if (!items.length && text.length <= 160) items = one(); } else items = one();
+  if (text.length > 60 || /[。？！].*\S/.test(text)) { const g = await byRules({ text, at: () => undefined }, ctx); items = [...g.events, ...g.tasks.filter((t) => !t.step).map((t) => ({ kind: 'task', title: t.title, due: t.due, date: t.due, note: t.who ? `${t.who} 說要做` : '' }))]; if (!items.length && text.length <= 160) items = one(); } else items = one();
   return items.map((d, i) => ({ key: i, d, on: true, drop: [], q: questionsFor(d, ctx)[0] || null, ctx }));
 }
 /** 「…，記得問阿哲有沒有空」會被讀成前一件事底下的小步驟：一樣列出來，才看得到、也拿得掉 */

@@ -24,20 +24,24 @@ const dirty = new Set(), gone = new Set();
 let timer = 0, chan = null, flushing = null;
 const me = shortId(8);
 function schedule() { if (saveState.peek() !== 'saving') saveState.value = 'saving'; if (!timer) timer = setTimeout(flush, 160); }
+// 回來時代表「呼叫當下還沒寫的，都試著寫過了」：寫成（或本來就沒東西要寫）回 true，寫不進去回 false。
+// 不丟錯：pagehide 那種沒有人等的呼叫會變成沒人接的錯誤。要確定存好才往下做的地方，看回傳值
 export async function flush() {
   clearTimeout(timer); timer = 0;
-  if (flushing) { await flushing; if (!dirty.size && !gone.size) return; }
-  if (!dirty.size && !gone.size) { saveState.value = 'saved'; return; }
+  // 有人正在寫就等到沒有人在寫。只等一次不夠：一起等的人裡先醒的會拿走剩下的開始寫下一批，後醒的看到「沒東西要寫」就回去了，其實那一批還在路上
+  while (flushing) await flushing;
+  if (!dirty.size && !gone.size) { saveState.value = 'saved'; return true; }
   const ids = [...dirty], dels = [...gone]; dirty.clear(); gone.clear();
   flushing = db.write('objects', ids.map((i) => map.get(i)).filter(Boolean), dels).then(() => {
     saveState.value = dirty.size || gone.size ? 'saving' : 'saved';
-    chan?.postMessage({ from: me, ids, dels });
+    chan?.postMessage({ from: me, ids, dels }); return true;
   }, (e) => {
-    ids.forEach((i) => dirty.add(i)); dels.forEach((i) => gone.add(i));             // 沒寫進去的留著，之後再試
+    // 沒寫進去的留著，之後再試。這段時間裡又改過、又刪掉的以新的為準
+    ids.forEach((i) => { if (!gone.has(i)) dirty.add(i); }); dels.forEach((i) => { if (!dirty.has(i)) gone.add(i); });
     saveState.value = 'error'; emit({ type: 'save-error', error: e });
-    timer = setTimeout(flush, 8000);
+    clearTimeout(timer); timer = setTimeout(flush, 8000); return false;
   }).finally(() => { flushing = null; });
-  await flushing;
+  return flushing;
 }
 
 // ---------- 讀 ----------

@@ -11,7 +11,7 @@ import { openForm } from '../home/life/form.mjs';
 import { savePhoto } from '../home/life/photo.mjs';
 import { ShotThumb, StoryMap, stats } from '../story/thumb.mjs';
 import { Line, Making } from '../story/progress.mjs';
-import { finalText, isFinal } from '../story/state.mjs';
+import { finalText, isFinal } from '../story/final.mjs';
 import { stageName } from '../story/stage.mjs';
 import { AssetThumb } from '../assets/thumb.mjs';
 import { LORE_TYPES, WORK_TYPES, assetsOf, castOf, chaptersOf, loreOf, loreType, mine, tasksOf, touched, typeOf, uid, workOf, workUrl } from './data.mjs';

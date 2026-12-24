@@ -1,6 +1,7 @@
 // 自然語言引擎的出入口（離線規則，中文為主，也認英文與簡體）。介面說明見 DEV.md 第 4 節。
 //
 // parseSchedule(text, ctx)  一段話 → { items: Draft[], questions: [{ item, field, text, options }], rest }
+//   「明天三點開會，記得跟老闆說會晚到」是兩件：開會，加一件待辦「跟老闆說會晚到」（帶 told: true，代表它是從前一件拆出來的交代）
 // parseEdit(text, ctx)      「改到後天三點」→ { op, scope, target, changes, confidence }；不是修改回 null
 // parseQuery(text, ctx)     「這週哪天有空」→ { type, range, filters, durationMin? }；不是在問行程回 null
 // parseWhen(text, ctx)      只讀時間 → { date?, time?, end?, range?, recurrence?, fuzzy?, span }；沒有時間回 null

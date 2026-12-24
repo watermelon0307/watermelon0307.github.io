@@ -5,7 +5,7 @@ import { P, L, N, S } from '../home/life/tool.mjs';
 import { design, designOf, people, workOf, workUrl, works } from '../creator/data.mjs';
 import { KINDS, castFor, castMap, create, list, newShot, setStage, uid, urlOf } from './data.mjs';
 import { STAGES, percent, progress, sayStages, stageName } from './stage.mjs';
-import { finalText, keepVersion, setFinal } from './state.mjs';
+import { finalText, keepVersion, setFinal } from './final.mjs';
 import { finish as askFinish, howFar as askFar, keep as askKeep, pickOne, stage as askStage } from './say.mjs';
 import { check, link, makeNode, nameOf, outsOf, readLines, stats } from './model.mjs';
 import { noteArg, noteTitle, whichNote } from '../notes/which.mjs';

@@ -2,10 +2,12 @@
 import { calTz, occurrences } from '../../../core/agenda.mjs';
 import { today, addDays, addMinutes, diffDays, diffMinutes, dateOf } from '../../../core/time.mjs';
 import { zonedToISO } from '../../../cal/tz.mjs';
-import { has } from '../../../core/find.mjs';
+import { has, same } from '../../../core/find.mjs';
 import { store } from '../../../core/store.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { parseSchedule, parseEdit, parseQuery, parseWhen, parseBirthday, chineseNumber } from '../../../nl/index.mjs';
+import { tellings } from '../../../nl/when.mjs';
+import { fold } from '../../../nl/fold.mjs';
 import { readText, asksOf, problems } from './draft.mjs';
 import { timeChoices } from '../plan/choices.mjs';
 import { sayDay, localDay, localTime } from './words.mjs';
@@ -16,8 +18,11 @@ import { arranging, arrangeWork, callAway, copyMany, loadOf, planBack, shiftMany
 const ctxOf = (c) => ({ ...c, tz: calTz(), last: null });
 // 「下午茶 120 元」是一筆花費，不是下午的行程
 const MONEY = /\d\s*(?:元|塊錢?|圓|円|台幣|日圓|美金|港幣|人民幣)|[$＄¥￥]\s*\d/, CLOCK = /[點:：]\s*(?:\d|半|整|鐘|到|開|去|見|和|跟|$)|\d\s*點|[一二兩三四五六七八九十]點/;
-// 問日曆的句子，至少會提到時間、行程或約好的事
-const CAL = /[今明昨後前]天|今晚|週|周|星期|禮拜|月|[號日]|早上|上午|中午|下午|晚上|幾點|什麼時候|何時|下一[個場堂次]|行程|日程|日曆|安排|活動|會議|開會|[上下有]課|[約見聚]|考試|面試|看診|回診|班|飛機|航班|高鐵|火車/;
+// 問日曆的句子，至少會提到時間、行程或約好的事。日期的寫法很多（12/28、明早、三天後、明年），這裡列不完的由 dated() 用 parseWhen 補
+const CAL = /[今明昨後前]天|今晚|[今明昨][早晚]|[今明去後前]年|天[後前]|\d{1,2}\s*[/月]\s*\d|週|周|星期|禮拜|月|[號日]|早上|上午|中午|下午|晚上|幾點|什麼時候|何時|下一[個場堂次件項]|接下來|等一下|待會|稍後|晚一?點|這[幾兩]天|年[底初]|(?:什麼|哪些|幾件)事|行程|日程|日曆|安排|計[畫劃]|活動|會議|開會|幾[個場]會|[上下有]課|[約見聚]|考試|面試|看診|回診|班|飛機|航班|高鐵|火車|幹嘛|忙什麼|要忙|\b(?:today|tomorrow|tonight|week|weekend|calendar|schedule|agenda|meetings?)\b/i;
+const dated = (text, c) => { const w = parseWhen(text, ctxOf(c)); return !!(w?.date || w?.range); };
+// 「記得問阿哲星期六有沒有空」「跟阿哲說我星期六有空」：有空是要講給別人聽的話，不是在找自己的空檔
+const toldTo = (text) => tellings(fold(text)).length > 0;
 const TASKY = /(?:待辦|代辦|任務|todo|to-do|買|繳|記得(?!帶)|別忘了|提醒我(?!開會|上課)|截止)/i, LOOK = /(?:有什麼|有哪些|幾點|什麼時候|有沒有|排了|多少|幾個|在哪|[嗎?？]\s*$)/;
 
 // ---------- 新增 ----------
@@ -67,8 +72,9 @@ function later(text) { const m = /^(?:把|將)?(?<q>.{1,20}?)(?:往|向)?(?<way>
 const GONE = /(?:刪|移除|拿掉|丟掉)/;
 
 // 「把讀書會的地點改成圖書館」「讀書會的提醒改成提前一小時」「把讀書會連到筆記讀書心得」
+// how.loose：說的名字只是某個日程標題的一部分（「把小安連到阿哲」碰巧有一個「和小安吃晚餐」）時給的分數，比同名的低，讓「兩邊都是別的東西」的工具先接
 const FIELD = { 地點: 'location', 名稱: 'title', 標題: 'title', 備註: 'description', 連結: 'url' }, bare = (v) => v.trim().replace(/^[「『"]|[」』"。]$/g, '');
-const said = (re, make, how) => (text, c) => { const g = re.exec(text.trim())?.groups; if (!g) return null; const q = g.q.replace(/^(?:把|將|我)/, '').trim(), args = q && findNear(q).length ? make(g, c) : null; return args && target(q, null, () => args, 0.9, how); };
+const said = (re, make, how) => (text, c) => { const g = re.exec(text.trim())?.groups; if (!g) return null; const q = g.q.replace(/^(?:把|將|我)/, '').trim(), hit = q ? findNear(q) : [], args = hit.length ? make(g, c) : null; return args && target(q, null, () => args, how?.loose && !hit.some((o) => same(titleOf(o.event), q)) ? how.loose : 0.9, how); };
 const bells = (v, c) => { const l = parseSchedule(`今天九點開會，${v}${/提醒/.test(v) ? '' : '提醒我'}`, ctxOf(c)).items[0]?.reminders; return l?.length ? { reminders: l.map((r) => ({ offsetMinutes: r.offsetMinutes })) } : null; };
 
 // 「畢業專題截止前三個工作天寄給老師」：照別的日期算的。節日前幾天會直接變成那一天的待辦，這裡只接日程和專案（日期會變的）
@@ -89,11 +95,13 @@ export const match = {
   get_event: said(/^(?:看看?|看一下|打開)?(?<q>.{1,20}?)(?:的(?:內容|詳細|細節)|(?:是|要)?(?:在哪裡?|幾點|什麼時候|帶什麼|準備什麼|跟誰))[?？嗎]*$/, () => ({}), { near: true }),
   update_event: (text, c) => said(/^(?<q>.{1,20}?)的(?<f>地點|名稱|標題|備註|連結)(?:改成|改為|換成|設成|寫)(?<v>.+)$/, (g) => ({ changes: { [FIELD[g.f]]: bare(g.v) } }))(text, c) || named(text, c) || followSkip(text, c) || followUpdate(text, c),
   set_reminders: (text, c) => said(/^(?<q>.{1,20}?)的?(?:不用|不要|取消|關掉)提醒了?$/, () => ({ reminders: [] }))(text, c) || said(/^(?<q>.{1,20}?)的?提醒(?:時間)?(?:改成|改為|設成|設為|換成|改)(?<v>.+)$/, (g) => bells(g.v, c))(text, c) || said(/^(?<q>.{2,20}?)(?:的時候)?[，,\s]*(?:要|請|幫我)*(?<v>(?:提前|提早|事先|開始前|前)\s*[\d一兩二三四五六七八九十半].*提醒.*)$/, (g) => bells(g.v, c))(text, c),
-  link_event_object: said(/^(?<q>.{1,20}?)(?:連到|連結到|關聯到|關聯)(?:筆記|待辦|專案)?(?<v>.+)$/, (g) => ({ objectQuery: bare(g.v) })),
+  link_event_object: said(/^(?<q>.{1,20}?)(?:連到|連結到|關聯到|關聯)(?:筆記|待辦|專案)?(?<v>.+)$/, (g) => ({ objectQuery: bare(g.v) }), { loose: 0.8 }),
   create_event: create,
   create_batch_events: (text, c) => { if (!/\n/.test(text)) return null; const f = readText(text, {}).forms.filter((x) => !problems(x).length); return f.length > 2 ? { args: { text }, score: 0.7 } : null; },
-  search_events: (text, c) => { if (/(?:花了?多少|多少錢|支出|收入|消費|花費|帳單|記帳)/.test(text)) return null; const q = parseQuery(text, ctxOf(c)); if (!q || !['list', 'count', 'next'].includes(q.type)) return null; if ((q.filters?.text || q.filters?.query) && !CAL.test(text)) return null; const r = q.range || {}; return { args: { ...(q.filters?.text || q.filters?.query ? { query: q.filters.text || q.filters.query } : null), ...(q.filters?.category ? { category: q.filters.category } : null), from: r.from || today(), to: r.to || (q.type === 'next' ? addDays(today(), 30) : r.from || addDays(today(), 7)), ...(q.type === 'next' ? { limit: 1, upcoming: true } : null) }, score: /待辦|筆記|任務/.test(text) ? 0.4 : 0.82 }; },
-  find_free_slots: (text, c) => { const q = parseQuery(text, ctxOf(c)); if (q?.type !== 'free' && !/(?:有空|空檔|空閒|沒事)/.test(text)) return null; const r = q?.range || {}; return { args: { from: r.from || today(), to: r.to || r.from || addDays(today(), 6), ...(q?.durationMin ? { durationMinutes: q.durationMin } : null), ...(q?.filters?.timeFrom ? { after: q.filters.timeFrom } : null), ...(q?.filters?.timeTo ? { before: q.filters.timeTo } : null), ...(/週末不|不要週末|平日/.test(text) ? { avoidWeekend: true } : null) }, score: q?.type === 'free' ? 0.9 : 0.66 }; },
+  // 沒說要找什麼字的（12/28 有什麼、明早有什麼、等等要幹嘛）：提到行程的字，或讀得出是哪一天就接；什麼都沒說的「有哪些」不接。
+  // 有說要找什麼字的（今天有什麼新聞）還要有行程的字，不然只是剛好有「什麼」的別種問題
+  search_events: (text, c) => { if (/(?:花了?多少|多少錢|支出|收入|消費|花費|帳單|記帳)/.test(text)) return null; const q = parseQuery(text, ctxOf(c)); if (!q || !['list', 'count', 'next'].includes(q.type)) return null; if (!CAL.test(text) && (q.filters?.text || q.filters?.query || (q.type !== 'next' && !dated(text, c)))) return null; const r = q.range || {}; return { args: { ...(q.filters?.text || q.filters?.query ? { query: q.filters.text || q.filters.query } : null), ...(q.filters?.category ? { category: q.filters.category } : null), from: r.from || today(), to: r.to || (q.type === 'next' ? addDays(today(), 30) : r.from || addDays(today(), 7)), ...(q.type === 'next' ? { limit: 1, upcoming: true } : null) }, score: /待辦|筆記|任務/.test(text) ? 0.4 : 0.82 }; },
+  find_free_slots: (text, c) => { const q = parseQuery(text, ctxOf(c)); if (q?.type !== 'free' && (!/(?:有空|空檔|空閒|沒事)/.test(text) || toldTo(text))) return null; const r = q?.range || {}; return { args: { from: r.from || today(), to: r.to || r.from || addDays(today(), 6), ...(q?.durationMin ? { durationMinutes: q.durationMin } : null), ...(q?.filters?.timeFrom ? { after: q.filters.timeFrom } : null), ...(q?.filters?.timeTo ? { before: q.filters.timeTo } : null), ...(/週末不|不要週末|平日/.test(text) ? { avoidWeekend: true } : null) }, score: q?.type === 'free' ? 0.9 : 0.66 }; },
   detect_conflicts: (text) => ((/(?:撞|衝突|重疊|強碰)/.test(text) || (/(?:來不及|趕不上|太趕)/.test(text) && /(?:行程|日程|安排|日曆)/.test(text) && !/怎麼辦/.test(text))) && /(?:有沒有|會不會|檢查|看看|哪些|嗎)/.test(text) && !/安排|加/.test(text) ? { args: { from: today(), to: addDays(today(), 13) }, score: 0.85 } : null),
   suggest_schedule: arrangeWork, plan_backward: planBack, shift_events: shiftMany, travel_mode: travelTo,
   copy_events: (text, c) => copyMany(text, c, (q, date, build, score) => target(q, date, build, score)),

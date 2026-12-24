@@ -5,7 +5,7 @@ import { kindInfo, titleOf } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
 import { shortId } from '../../core/id.mjs';
 import { nowISO } from '../../core/time.mjs';
-import { book } from '../local.mjs';
+import { book, stored } from '../local.mjs';
 import { sha256, steadyId, blobsIn } from '../bytes.mjs';
 import { diff, contentOf } from '../delta.mjs';
 
@@ -49,7 +49,9 @@ export async function commit(batch, p, { spaceId = settings.peek('space', null),
   const before = p.update.map((o) => { const now = store.peek(o.id); return { id: o.id, was: Object.fromEntries(Object.keys(fields(o)).map((k) => [k, now[k] ?? null])) }; });
   store.tx(`匯入 ${batch.name}`, () => { for (const o of p.fresh) store.create(o.kind, { ...o, ...(spaceId && !o.spaceId ? { spaceId } : {}) }); for (const o of p.lift) store.update(o.id, { ...fields(o), deletedAt: null }); for (const o of p.update) store.update(o.id, fields(o)); }, { source: 'import' });
   const undo = store.lastTx, seen = (await book.get('kv', 'imported')) || {}; for (const o of all) { const now = store.peek(o.id); seen[o.id] = digest(Object.fromEntries(Object.keys(fields(o)).map((k) => [k, now[k]]))); }
-  const entry = { id: 'im_' + shortId(8), from: batch.from, name: batch.name, at: nowISO(), created: [...p.fresh, ...p.lift].map((o) => o.id), updated: before, blobs: put, n: p.total }; await store.flush();
+  const entry = { id: 'im_' + shortId(8), from: batch.from, name: batch.name, at: nowISO(), created: [...p.fresh, ...p.lift].map((o) => o.id), updated: before, blobs: put, n: p.total };
+  // 沒存好就不記「匯入過」：記了卻沒有東西，下次再匯入同一份會被當成使用者自己刪掉的
+  await stored('匯入');
   await book.write([{ table: 'kv', put: [['imported', seen], ['imports', [entry, ...((await book.get('kv', 'imports')) || [])].slice(0, 20)]] }]); return { id: entry.id, n: p.total, created: p.fresh.length + p.lift.length, updated: p.update.length, files: put.length, undo };
 }
 export const imports = async () => (await book.get('kv', 'imports')) || [];

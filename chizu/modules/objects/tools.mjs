@@ -9,6 +9,7 @@ import { factsOf } from './relate.mjs';
 import { PAIRS, SAME, inverseOf } from './names.mjs';
 import { applyMerge, mergePlan, LABELS } from './merge.mjs';
 import { findThing } from './pool.mjs';
+import { has } from '../../core/find.mjs';
 
 const must = (q, ctx) => { const o = findThing(q, null, ctx); if (!o) throw new Error(`找不到「${q}」，先新增或換個名稱`); return o; };
 const typeBy = (name) => { const s = String(name || '').trim(), list = typeList(); return list.find((t) => t.key === s || t.name === s) || list.find((t) => s && (t.name.includes(s) || s.includes(t.name))) || null; };
@@ -44,19 +45,27 @@ export function createType(a) {
 const bare = (s) => String(s || '').trim().replace(/^[《「『"]|[》」』"]$/g, '').trim(), ADD = '^(?:請|麻煩)?(?:幫我|我要|我想要?|我想)?(?:新增|建立|建|創建|加|開)(?:一?[個種份項])?(?:新的)?';
 const AS_THING = new RegExp(`${ADD}\\s*([「『《]?.{1,14}?[」』》]?)\\s*(?:的)?物件\\s*(?:(?:叫做?|名字叫|名叫|名稱是|取名叫?|[:：,，])\\s*(.+))?$`), OWN_THING = new RegExp(`${ADD}\\s*(?:自訂|自定義?|自己的)(?:的)?物件\\s*[:：,，]?\\s*(.+?)(?:\\s*(?:叫做?|名字叫|名叫|取名叫?)\\s*(.+))?$`);
 // 「3D 物件」是模型，「這個物件」「一個物件」沒有說種類
-const NOT_TYPE = /^(?:3\s*[dD]|三維|立體|模型|這個?|那個?|新|空白?|另一?個?|其他|自訂|自定義?|所有|全部|多個|JSON|json|JS|js)$|[把將的是]|.[和跟]/;
+// 「一種」「一個」是量詞，不是種類的名字（「新增一種物件叫客戶」「新增一個物件」）
+const NOT_TYPE = /^(?:3\s*[dD]|三維|立體|模型|這個?|那個?|[一二兩三四五六七八九十幾多\d]*[個種份項類]|新|空白?|另一?個?|其他|自訂|自定義?|所有|全部|多個|JSON|json|JS|js)$|[把將的是]|.[和跟]/;
 /** 「建立一個遊戲角色物件叫澪」：說了種類。還沒有這個種類就先開一個 */
 function matchThing(t) {
   const m = OWN_THING.exec(t) || AS_THING.exec(t); if (!m) return null; const name = bare(m[1]), title = bare(m[2]); if (!name || NOT_TYPE.test(name)) return null;
   const had = typeNamed(name), args = { type: had?.name || name, ...(title && { title }), ...(!had && { new_type: true }) }; return { args, score: title ? 0.92 : 0.9, ask: title ? null : [{ field: 'title', text: had ? `這個${had.name}叫什麼？` : `還沒有「${name}」這個種類，會先開一個。第一個叫什麼？`, type: 'text' }] };
 }
-const AS_TYPE = [new RegExp(`${ADD}\\s*(?:叫做?\\s*)?([「『《]?.{1,14}?[」』》]?)\\s*(?:這個|這種|的)(?:物件)?種類$`), new RegExp(`${ADD}\\s*(?:自訂|物件|自訂物件|物件的)?種類\\s*(?:叫做?|名叫|[:：,，])?\\s*(.{1,14}?)$`)];
+// 第三條：「新增一種物件叫客戶」說的是多一個種類，不是一筆叫客戶的東西
+const AS_TYPE = [new RegExp(`${ADD}\\s*(?:叫做?\\s*)?([「『《]?.{1,14}?[」』》]?)\\s*(?:這個|這種|的)(?:物件)?種類$`), new RegExp(`${ADD}\\s*(?:自訂|物件|自訂物件|物件的)?種類\\s*(?:叫做?|名叫|[:：,，])?\\s*(.{1,14}?)$`), /^(?:請|麻煩)?(?:幫我|我要|我想要?|我想)?(?:新增|建立|建|創建|加|開)一?[種類](?:新的?)?(?:物件|東西)\s*(?:叫做?|名字叫|名叫|名稱是|取名叫?|[:：,，])\s*([「『《]?.{1,14}?[」』》]?)$/];
 /** 「新增一個叫香水的種類」：只要種類，不用新增東西 */
 export function matchType(text) { const t = text.trim(), m = AS_TYPE.map((re) => re.exec(t)).find(Boolean), name = bare(m?.[1]); return name && !NOT_TYPE.test(name) ? { args: { name }, score: 0.88 } : null; }
 export function matchCreate(text) {
   const thing = matchThing(text.trim()); if (thing) return thing;
   const names = typeList().filter((t) => ['place', 'book', 'work', 'item'].includes(t.key) || t.custom).map((t) => t.name).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), m = new RegExp(`^(?:請|幫我)?(?:新增|建立|記下|記錄|加入|加)(?:一?[個本件位部間])?(?:新的)?\\s*(${names})\\s*(?:叫做?|是)?\\s*[:：,，]?\\s*(.+)$`).exec(text.trim()); if (!m) return null;
   const title = m[2].replace(/^[《「『]|[》」』]$/g, '').trim(); return title ? { args: { type: m[1], title }, score: 0.85 } : { args: { type: m[1] }, score: 0.7, ask: [{ field: 'title', text: `這個${m[1]}叫什麼？` }] };
+}
+/** 「把小安和林小安合併」「小安跟林小安是同一個人」：兩個都要照名稱找得到、又是同一種，才給預覽；留下先說的那一個 */
+export function matchMerge(text) {
+  const t = text.trim().replace(/[。！!\s]+$/, ''), m = /^(?:請|麻煩)?(?:幫我)?(?:把|將)(.{1,20}?)(?:和|跟|與)(.{1,20}?)(?:這兩[個筆張])?(?:合併|併在一起|合在一起|合成一[個筆])(?:起來)?$/.exec(t) || /^(?:請|麻煩)?(?:幫我)?合併(.{1,20}?)(?:和|跟|與)(.{1,20}?)$/.exec(t) || /^(.{1,20}?)(?:和|跟|與)(.{1,20}?)(?:其實)?(?:是|就是)同一(?:個人?|間店?|個地方|本書?|樣東西)$/.exec(t); if (!m) return null;
+  const named = (q) => { const o = findThing(bare(q)); return o && has(titleOf(o), bare(q)) ? o : null; }, a = named(m[1]), b = named(m[2]);
+  return a && b && a.id !== b.id && typeKey(a) === typeKey(b) ? { args: { keep: a.id, drop: b.id }, score: 0.88 } : null;
 }
 const RELS = [...new Set([...PAIRS.flat(), ...SAME.filter((r) => r !== '相關')])].sort((a, b) => b.length - a.length).join('|');
 export function matchLink(text) {

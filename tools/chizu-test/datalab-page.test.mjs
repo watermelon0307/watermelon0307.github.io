@@ -12,7 +12,9 @@ test('讀進來就看得懂；一次整理好，按復原就回來', async () =>
   await page.getByRole('button', { name: '復原', exact: true }).first().tap(); await idle(); assert.deepEqual(await now(), [182, 0]); await page.getByText(/一次整理好/).tap(); await idle();
 });
 test('關掉一步就不算那一步，再打開又算；原本的檔案沒有變', async () => {
-  const dup = page.locator('.dl-steps li', { hasText: '完全一樣' }).getByRole('switch'); await dup.tap(); await idle(); assert.equal((await now())[0], 182); await dup.tap(); await idle(); assert.equal((await now())[0], 180);
+  const dup = page.locator('.dl-steps li', { hasText: '完全一樣' }).getByRole('switch'), icon = () => page.locator('.dl-steps li', { hasText: '完全一樣' }).evaluate((li) => { const i = li.querySelector('.dl-step > .ic'), s = getComputedStyle(i), ink = document.createElement('i'); ink.style.color = 'var(--ink-3)'; li.append(ink); const want = getComputedStyle(ink).color; ink.remove(); return { dim: s.opacity, soft: s.color === want }; });
+  // 步驟前面的圖示是淡的那一階；關掉的那一步連圖示一起變淡（樣式要對得上圖示真正的 class）
+  assert.deepEqual(await icon(), { dim: '1', soft: true }); await dup.tap(); await idle(); assert.equal((await now())[0], 182); assert.deepEqual(await icon(), { dim: '0.5', soft: true }, '關掉的步驟，圖示也要變淡'); await dup.tap(); await idle(); assert.equal((await now())[0], 180);
   assert.equal(await page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), { blobs } = await import('/chizu/core/blobs.mjs'); return (await (await blobs.blob(store.peek(window.__lab.id).file.blob)).text()).trim().split(/\r?\n/).length; }), 183);
 });
 test('問一句話，答案和自己加的一樣；聽不懂會說', async () => {

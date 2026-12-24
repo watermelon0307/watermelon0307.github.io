@@ -4,7 +4,9 @@ import { blank, turn } from './pixels.mjs';
 import { tidyLine, isHan } from './tidy.mjs';
 
 const mean = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0),
+  middle = (l) => [...l].sort((a, b) => a - b)[l.length >> 1] || 0,
   SURE = 88, // 一段字的把握低於這個，就換個切法再認一次
+  REAL = 80, // 夾在英數裡的中文字，把握到這個數就當它是真的
   ROOMY = 0.3;
 export class Stopped extends Error {
   constructor() {
@@ -22,6 +24,8 @@ export class Reader {
     this.apis = new Map();
     this.look = { height: 46, margin: 0.16 };
     this.mode = '7';
+    this.cuts = new WeakMap();
+    this.tried = new WeakMap();
   }
   async api(langs) {
     const key = langs.join('+');
@@ -76,6 +80,8 @@ export class Reader {
   /** gray：灰階圖。langs：第一個是主要的語言。onStep(0–1, 說明)、stopped() 讓外面能停 */
   async read(gray, { langs = ['chi_tra', 'eng'], onStep = () => {}, stopped = () => false, breathe } = {}) {
     const lay = layout(gray);
+    this.cuts = new WeakMap();
+    this.tried = new WeakMap();
     onStep(0.05, '找字在哪裡');
     const api = (this.main = await this.api([langs[0]]));
     this.latin = langs[0] !== 'eng' && langs.includes('eng') ? await this.api(['eng']) : null;
@@ -95,16 +101,46 @@ export class Reader {
     const out = work.columns
       ? await this.columns(api, work, onStep, stopped, breathe)
       : await this.rows(api, work, onStep, stopped, breathe);
-    // 中文頁面裡單獨一兩個字母，多半是紙的邊：沒把握的丟掉；落在所有字外面的（紙角長得就像 r、L），再有把握也不是字
-    const cjk = out.filter((l) => [...l.text].some(isHan)).length > out.length / 2,
+    // 中文頁面裡單獨一兩個字母，多半是紙的邊：沒把握的丟掉。
+    // 有把握的，在內文外面還要「不像這一頁的一行」才丟：大小和內文差很多、框比那一兩個字母寬很多，
+    // 或在斜對角（左右、上下都超出內文）而且貼著圖邊（離邊不到一個字高）：紙角、裁切線、相框的角都長在圖的邊上。
+    // 斜對角但離圖邊還有一段的（右下角的 OK、姓名縮寫、考卷右下的答案 A）是字，要留著。
+    // 這兩種靠把握分不出來：量到貼邊的裁切線 L 有 93，打字的 OK 換個位置是 88 到 95。
+    // 內文的範圍只看三個字以上的行：四個角都有裁切線時，另外幾個角會被認成「1」「本」「司」，把它們算進去，範圍就變成整張圖，沒有一個角在外面
+    // 是不是中文頁面也一樣：有三個字以上的行就只看它們，角落那幾個「字」多到超過一半時才不會把整頁當成不是中文
+    const count = (l) => [...l.text.replace(/\s/g, '')].length,
+      wordy = out.filter((l) => count(l) > 2),
+      pool = wordy.length ? wordy : out,
+      cjk = pool.filter((l) => [...l.text].some(isHan)).length > pool.length / 2,
       lone = (l) => cjk && /^[A-Za-z]{1,2}$/.test(l.text),
-      body = out.filter((l) => l.text && worth(l) && !lone(l)).map((l) => l.box),
-      x0 = Math.min(...body.map((b) => b.x)),
-      x1 = Math.max(...body.map((b) => b.x + b.w)),
-      y0 = Math.min(...body.map((b) => b.y)),
-      y1 = Math.max(...body.map((b) => b.y + b.h)),
-      outside = ({ box: b }) => body.length > 0 && (b.x + b.w / 2 < x0 || b.x + b.w / 2 > x1 || b.y + b.h / 2 < y0 || b.y + b.h / 2 > y1),
-      stray = (l) => lone(l) && (l.conf < 90 || outside(l));
+      real = out.filter((l) => l.text && worth(l) && !lone(l)),
+      long = real.filter((l) => count(l) > 2),
+      body = long.length ? long : real,
+      boxes = body.map((l) => l.box),
+      x0 = Math.min(...boxes.map((b) => b.x)),
+      x1 = Math.max(...boxes.map((b) => b.x + b.w)),
+      y0 = Math.min(...boxes.map((b) => b.y)),
+      y1 = Math.max(...boxes.map((b) => b.y + b.h)),
+      size = middle(body.map((l) => l.em || l.box.h));
+    const offX = ({ box: b }) => b.x + b.w / 2 < x0 || b.x + b.w / 2 > x1,
+      offY = ({ box: b }) => b.y + b.h / 2 < y0 || b.y + b.h / 2 > y1;
+    // 離原圖的左右邊、上下邊各不到一個字高嗎
+    const edge = (l) => {
+      const s = toSource(l.box, work, gray),
+        em = size / work.lay.k;
+      return [Math.min(s.x, gray.w - s.x - s.w) < em, Math.min(s.y, gray.h - s.y - s.h) < em];
+    };
+    const odd = (l) => {
+      if (!body.length || !(offX(l) || offY(l))) return false;
+      const { box: b, em, text } = l,
+        tall = em || b.h;
+      if (tall > size * 1.8 || tall < size * 0.5 || b.w > b.h * text.length * 2) return true;
+      return offX(l) && offY(l) && edge(l).some(Boolean);
+    };
+    // 同樣的角被認成數字或一個中文字時：一兩個字、在斜對角、左右和上下兩邊都貼著圖邊、把握又不到 90，才當成角
+    const mark = (l) =>
+      cjk && long.length > 0 && count(l) <= 2 && l.conf < 90 && offX(l) && offY(l) && edge(l).every(Boolean);
+    const stray = (l) => (lone(l) ? l.conf < 90 || odd(l) : mark(l));
     const lines = out
       .filter((l) => l.text && worth(l) && !stray(l))
       .map((l) => ({
@@ -124,15 +160,26 @@ export class Reader {
       height: gray.h,
     };
   }
+  // 一列照平常的切法切好的橫條。試方向時切過、認過的那幾列，正式讀的時候直接拿來用，不再切一次、認一次
+  cut(row, lay) {
+    if (!this.cuts.has(row)) this.cuts.set(row, stripOf(row, lay, this.look));
+    return this.cuts.get(row);
+  }
+  first(img) {
+    if (!this.tried.has(img)) this.tried.set(img, this.strip(this.main, img));
+    return this.tried.get(img);
+  }
   /** 認一行：先用主要的語言，裡面的英文和數字再單獨用英文認一次（兩種一起開，短短的中文會被認成英文字母） */
   line(img) {
-    const { main, latin } = this,
-      r = this.strip(main, img);
+    const { latin } = this,
+      r = this.first(img);
     if (!latin) return r;
     const all = r.marks.flatMap((m) => (m.symbols.length ? m.symbols.map((s) => ({ ...s, conf: m.conf })) : [m]));
-    const han = all.filter((s) => isHan(s.text) || /[\uac00-\ud7af]/.test(s.text)).length;
-    // 幾乎都是英數、只夾一兩個中文字（教室「A101」被認成「人 A101」「全 205」）：用英文再認一次
-    if (!han || (han <= 2 && han / all.length <= 0.34)) {
+    const isWord = (s) => isHan(s.text) || /[\uac00-\ud7af]/.test(s.text),
+      han = all.filter(isWord).length;
+    // 幾乎都是英數、只夾一兩個中文字（教室「A101」被認成「人 A101」「全 205」）：用英文再認一次。
+    // 多認出來的那個字自己的把握都很低（量到的最高 49），真的字（12 月、100 元、A101 室）多半 80 以上：中文字夠有把握就不用多認這一次
+    if (!han || (han <= 2 && han / all.length <= 0.34 && all.some((s) => isWord(s) && s.conf < REAL))) {
       const e = this.strip(latin, img),
         bare = (t) => t.replace(/\s/g, ''),
         rest = bare(all.filter((s) => !isHan(s.text)).map((s) => s.text).join(''));
@@ -189,7 +236,7 @@ export class Reader {
       .slice(0, 3);
     return mean(
       few.flatMap((r) =>
-        (stripOf(r, lay, this.look)?.pieces || []).slice(0, 2).map((p) => this.strip(api, p.img).conf),
+        (this.cut(r, lay)?.pieces || []).slice(0, 2).map((p) => this.first(p.img).conf),
       ),
     );
   }
@@ -219,7 +266,7 @@ export class Reader {
     for (const [i, row] of rows.entries()) {
       await breathe?.();
       if (stopped()) throw new Stopped();
-      let s = stripOf(row, lay, this.look);
+      let s = this.cut(row, lay);
       if (!s) continue;
       let cells = this.cells(s, () => stripOf(row, lay, { ...this.look, margin: ROOMY }));
       onStep(0.1 + (0.9 * (i + 1)) / rows.length, '讀字');
@@ -245,6 +292,10 @@ export class Reader {
     return single(out);
   }
   /** again()：同一列留寬一點白邊再切一次。沒把握的那幾段用它再認一次，留比較有把握的（同一個字，邊留多少、放多大，認出來會不一樣） */
+  // 要多花的：把握不到 SURE 的每一段多認一次（遇到英數還會再多一次換語言）。乾淨的圖幾乎不會碰到；
+  // 糊的、字小的表格每一格都可能不到 SURE，整張會多認兩三成（實測一張糊掉的表格：26 次變 29 次）。
+  // 門檻不往下調：只有八十幾分的「心博」「3 搓」就是靠這一次才變回「心情」「3 捲」。
+  // 能省的已經省了：trust() 切過、認過的同一條不重做（cut／first），中文字夠有把握的英數混排不再換語言重認。
   cells(s, again) {
     let wide;
     return s.pieces

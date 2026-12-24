@@ -90,5 +90,24 @@ test('用說的安排日程', { timeout: 230000 }, (t) => withBrowser(async ({ o
     assert.deepEqual(poster.map((x) => x.slice(0, 2)), [['期末專題發表', '工程館 E203'], ['聖誕晚會', '活動中心']], '公告的標題不是一件事'); assert.match(poster[0][2], /要排哪一天/, '日期和星期對不上時要說');
     assert.equal(f.title, '準備面試'); assert.equal(f.priority, 'critical'); assert.deepEqual(f.checklist.map((c) => c.title), ['印履歷', '燙襯衫']); assert.match(f.description, /帶作品集/);
   });
+  await it('貼上、拍到的字只是在說心情和天氣：有「今天」「明天」也不是日程；後面還有事的照樣讀得到', async () => {
+    const r = await run(async () => { const { readPassage } = await import('/chizu/modules/calendar/create/read-file.mjs'), out = {}; for (const s of ['今天的心情很好', '今天下雨', '我今天壓力很大', '明天下雨', '明天會下雨', '今天下大雨，心情很差', '明天下雨帶傘', '明天颱風假', '明天下午三點開會']) out[s] = (await readPassage(s)).forms.map((f) => `${f.title}${f.start ? ' ' + f.start : f.allDay ? ' 整天' : ''}`); return out; });
+    assert.deepEqual(r, { 今天的心情很好: [], 今天下雨: [], 我今天壓力很大: [], 明天下雨: [], 明天會下雨: [], '今天下大雨，心情很差': [], 明天下雨帶傘: ['下雨帶傘 整天'], 明天颱風假: ['颱風假 整天'], 明天下午三點開會: ['開會 15:00'] });
+  });
+  await it('貼上「明天有點名」「有點事」讀得到：前面有「有點、很」不等於在說心情', async () => {
+    const r = await run(async () => { const { readPassage } = await import('/chizu/modules/calendar/create/read-file.mjs'), out = {}; for (const s of ['明天有點名', '明天有點事', '今天很棒']) out[s] = (await readPassage(s)).forms.map((f) => f.title); return out; });
+    assert.deepEqual(r, { 明天有點名: ['有點名'], 明天有點事: ['有點事'], 今天很棒: [] });
+  });
+  await it('後面接「記得問誰…」「記得跟誰說…」：前面是待辦就多一件待辦；前面是日程就掛在那個日程的小步驟，地點和提醒留在日程上。不會變成找空檔，也不會多一個沒有時間的日程', async () => {
+    const steps = () => run(() => kit.store.all('event').map((e) => (e.checklist || []).map((c) => c.title)));
+    for (const [text, told] of [['海報這週五以前要送印，記得問阿哲星期六有沒有空', '問阿哲星期六有沒有空'], ['海報這週五以前要送印，記得問阿哲要不要來', '問阿哲要不要來'], ['海報這週五以前要送印，記得跟阿哲說檔案在雲端', '跟阿哲說檔案在雲端'], ['海報這週五以前要送印，別忘了問阿哲星期六有沒有空', '問阿哲星期六有沒有空']]) {
+      const r = await talk(text); assert.equal(r.said[0].tools.at(-1), 'create_tasks', text); assert.deepEqual(r.tasks.map((x) => x.title).sort(), ['海報要送印', told].sort(), text); assert.equal(r.events.length, 0, text); assert.ok(r.tasks.every((x) => x.due), `${text}：兩件都跟著週五的期限`);
+    }
+    let r = await talk('明天下午三點開會，記得跟老闆說會晚到，在三樓會議室'); assert.deepEqual(r.events.map((e) => [e.title, e.date, e.start, e.location]), [['開會', await day(1), '15:00', '三樓會議室']]); assert.deepEqual(await steps(), [['跟老闆說會晚到']]);
+    r = await talk('明天下午三點開會，記得跟老闆說我不去了，提前十分鐘提醒我'); assert.deepEqual(r.events.map((e) => [e.title, e.start, e.reminders]), [['開會', '15:00', [10]]]); assert.deepEqual(await steps(), [['跟老闆說我不去了']], '要講的話一個字都不少');
+    r = await talk('明天下午三點開會別忘了問小安要不要來'); assert.deepEqual(r.events.map((e) => [e.title, e.start]), [['開會', '15:00']]); assert.deepEqual(await steps(), [['問小安要不要來']]);
+    // 單獨一句「問阿哲…」是一件待辦，不是在找自己的空檔
+    r = await talk('問阿哲星期六有沒有空'); assert.equal(r.said[0].tools.at(-1), 'create_task'); assert.deepEqual(r.tasks.map((x) => x.title), ['問阿哲星期六有沒有空']); assert.equal(r.events.length, 0);
+  });
   assert.deepEqual(page.errors.filter((e) => !/404|兩個模組在用/.test(e)), []);
 }));

@@ -33,8 +33,8 @@ async function slot() {
 
 // 測試的人不會半夜用芝芝：台灣時間 0～8 點跑的時候，把畫面裡的時鐘往回撥十小時（變成前一天 14～22 點）。
 // 不然凌晨說「明天」會多問一句是哪一天，Node 這邊（UTC）和畫面的日期也會差一天。要用真的時間就傳 realClock: true
-const hourIn = (d, tz) => +new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(d);
-function shiftClock(off) {
+export const hourIn = (d, tz) => +new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(d);
+export function shiftClock(off) {
   const D = Date, now = D.now.bind(D); if (D.__shifted) return;
   globalThis.Date = new Proxy(D, { construct: (T, a, N) => (a.length ? Reflect.construct(T, a, N === globalThis.Date ? T : N) : new T(now() + off)), apply: () => new D(now() + off).toString(), get: (T, k) => (k === 'now' ? () => now() + off : k === '__shifted' ? true : Reflect.get(T, k)) });
 }
@@ -47,7 +47,8 @@ function mendWait(page) {
   F.waitForFunction = async function (fn, arg, o = {}) {
     // 沒寫 timeout 時用這一頁的預設（setDefaultTimeout）。新版 Playwright 的 _timeoutSettings.timeout() 回的是 { timeout } 不是數字：
     // 直接拿來加會變成算不出來的期限，條件一直不成立時就永遠等下去，整個檔案卡到被外面停掉
-    const ms = (v) => (typeof v === 'number' && v >= 0 ? v : undefined), own = this._page?._timeoutSettings?.timeout?.(o || {});
+    // 問頁面預設時不把呼叫的人寫的 timeout 帶進去：寫壞的（NaN 也算數字）Playwright 會原樣還回來，結果跳過頁面預設、退到 30 秒
+    const ms = (v) => (typeof v === 'number' && v >= 0 ? v : undefined), own = this._page?._timeoutSettings?.timeout?.({});
     const limit = ms(o?.timeout) ?? ms(own) ?? ms(own?.timeout) ?? 30000, end = limit ? Date.now() + limit : Infinity;
     for (;;) {
       const h = await was.call(this, fn, arg, { ...o, timeout: limit ? Math.max(1, end - Date.now()) : 0 });

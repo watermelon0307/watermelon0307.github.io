@@ -90,8 +90,8 @@ function dropFrames(list, unit) {
 
 // 一筆有多大：「一」很扁，但字和旁邊一樣大
 const bulk = (b) => Math.max(b.h, Math.min(b.w, b.h * 7) * 0.9);
-/** 把筆畫連成一行一行。wide：字距放多寬還算同一段（以字高計） */
-export function rowsOf(list, { wide = 0.62 } = {}) {
+/** 把筆畫連成一行一行。wide：字距放多寬還算同一段（以字高計）。within：[上, 下]，上下併列只在這個範圍裡做 */
+export function rowsOf(list, { wide = 0.62, within } = {}) {
   const n = list.length,
     up = list.map((_, i) => i),
     root = (i) => {
@@ -131,15 +131,17 @@ export function rowsOf(list, { wide = 0.62 } = {}) {
       o.parts.push(b);
     } else g.set(r, { x: b.x, y: b.y, w: b.w, h: b.h, parts: [b] });
   }
-  return settle(stack([...g.values()]));
+  return settle(stack([...g.values()], within));
 }
 // 上下結構的字排在一起（體育、電費、星星），中間剛好有一條橫的空隙，上半和下半會各連成一行，認出來是兩行亂碼。
 // 左右對得齊、上下貼在一起、裡面有比這一行還扁的筆畫（半個字才會這樣）的，併回同一行
-function stack(rows) {
-  const out = [...rows].sort((a, b) => a.y - b.y);
+// within：細修某一列時，切進來的上一行、下一行只剩半截，看起來正像半個字。兩半都要落在那一列原本的範圍裡才併
+function stack(rows, within) {
+  const out = [...rows].sort((a, b) => a.y - b.y),
+    inside = (r) => !within || over(r.y, low(r), within[0], within[1]) >= r.h * 0.6;
   for (let i = 0; i < out.length; i++)
     for (let j = i + 1; j < out.length; j++)
-      if (halves(out[i], out[j])) {
+      if (inside(out[i]) && inside(out[j]) && halves(out[i], out[j])) {
         const b = out.splice(j, 1)[0];
         Object.assign(out[i], join(out[i], b));
         out[i].parts.push(...b.parts);
@@ -458,7 +460,7 @@ function refine(row, lay, sign = 0) {
       all.filter((b) => inky(b, 1e6, 1e6, dust, tall)),
       tall,
     ),
-    segs = rowsOf(parts).filter((r) => wordy(r, tall) && r.y < mid && low(r) > mid),
+    segs = rowsOf(parts, { within: [row.y - oy, low(row) - oy] }).filter((r) => wordy(r, tall) && r.y < mid && low(r) > mid),
     { up, down } = c.img,
     mixed = !sign && up > 0 && down > 0 && Math.min(up, down) > Math.max(up, down) * 0.3;
   if (!segs.length && inked(c.img, m, m + row.w, m, m + row.h) < tall * tall * 0.25) return null;

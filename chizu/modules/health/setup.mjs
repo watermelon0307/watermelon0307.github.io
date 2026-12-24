@@ -1,6 +1,6 @@
 // 要記哪些、什麼時候提醒。提醒全部預設關。
 import { html } from '../../core/lib.mjs';
-import { WEEK } from '../../core/time.mjs';
+import { WEEK, today } from '../../core/time.mjs';
 import { usePane } from '../../core/router.mjs';
 import { askPermission, permission, whyNot } from '../../core/notify.mjs';
 import { Btn, Card, Chip, Field, Note, Options, Section, Seg, Select, Stepper, TimeField, Toggle } from '../../core/ui.mjs';

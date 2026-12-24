@@ -31,6 +31,17 @@ test('剪貼簿整套走一遍', { timeout: 200000 }, async (t) => withFiles(asy
     await page.waitForFunction(() => document.querySelector('.ib-comp textarea').value === '前#FFD66B後'); await page.waitForTimeout(400); await page.keyboard.press('Control+Shift+V'); await page.waitForSelector('.cb-pop'); await page.click('.cb-pop >> text=片語'); await page.click('.cb-pop >> text=問候'); await page.waitForSelector('.cb-ex'); await page.waitForFunction(() => document.activeElement?.closest('.cz-sheet')); await page.fill('.cz-sheet input', '王老師'); await page.keyboard.press('Enter');
     await page.waitForFunction(() => { const el = document.querySelector('.ib-comp textarea'); return el.value.includes('王老師 您好，謝謝') && document.activeElement === el; }); await page.keyboard.type('！'); assert.equal(await page.inputValue('.ib-comp textarea'), '前#FFD66B王老師 您好！，謝謝後');
   });
+  // 「晚一點再把游標放進面板」的計時，碰到填得很快（上次填過的會先帶出來，按 Enter 就送出）或機器很忙，會在面板正要收起來時才發生，把游標從剛貼好的地方搶走
+  await t.test('片語一出現就送出：游標留在剛貼好的地方，不會被正在收的面板搶回去', async () => {
+    await page.click('.ib-comp textarea'); await page.keyboard.press('Control+Shift+V'); await page.waitForSelector('.cb-pop'); await page.click('.cb-pop >> text=片語'); await page.click('.cb-pop >> text=問候');
+    // 面板一拿到游標就送出，然後記下之後游標去過哪裡：貼好以後不可以再回到那張正在收的面板
+    const got = await page.evaluate(async () => {
+      const ta = document.querySelector('.ib-comp textarea'), back = []; let pasted = false; const on = (e) => { if (e.target === ta) pasted = true; else if (pasted && e.target.closest?.('.cz-sheet')) back.push(e.target.tagName); };
+      document.addEventListener('focusin', on, true); while (!document.activeElement?.closest('.cz-sheet')) await new Promise((r) => requestAnimationFrame(r));
+      document.querySelector('.cz-sheet form.cz-form').requestSubmit(); await new Promise((r) => setTimeout(r, 320)); document.removeEventListener('focusin', on, true); return { pasted, back, here: document.activeElement === ta };
+    });
+    assert.deepEqual(got, { pasted: true, back: [], here: true }); await page.keyboard.type('好'); assert.match(await page.inputValue('.ib-comp textarea'), /王老師 您好好，謝謝/);
+  });
   await t.test('貼進筆記的編輯器', async () => {
     await page.evaluate(async () => { const { createNote } = await K.load('modules/notes/data.mjs'), n = await createNote({ title: '貼貼看', markdown: '開頭' }); window.NID = n.id; await K.go('#/notes/' + n.id); }); await page.waitForFunction(() => [...document.querySelectorAll('[contenteditable=true]')].some((x) => x.textContent === '開頭')); await page.click('[contenteditable=true] >> text=開頭'); await page.keyboard.press('End'); await page.keyboard.press('Control+Shift+V'); await page.waitForSelector('.cb-pop'); await page.keyboard.type('永和'); await page.keyboard.press('Enter');
     await page.waitForFunction(() => JSON.stringify(K.store.peek(NID).blocks).includes('永和的'), null, { timeout: 6000 }); const b = await page.evaluate(() => K.store.peek(NID).blocks.map((x) => x.content).join('|')); assert.match(b, /開頭永和的\*\*豆漿店\*\*/);

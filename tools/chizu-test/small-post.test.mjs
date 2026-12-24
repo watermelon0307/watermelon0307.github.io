@@ -34,5 +34,31 @@ await withBrowser(async ({ open }) => {
       const inside = await S.unseal(l.sealed, { id: l.id, openAt: l.openAt, pass: '' }, Date.parse(l.openAt) + 1); await L.open(c.id, '', inside); const back = L.toNote(store.peek(c.id)), img = back.blocks.find((b) => b.type === 'image').blobId; return { gone, hidden, title: back.title, text: back.blocks[0].content, fresh: img !== pic, there: !!(await blobs.get(img)) };
     }); assert.deepEqual(r, { gone: true, hidden: true, title: '十年後再看', text: '想去看極光', fresh: true, there: true });
   });
+  await test('信裡用了相冊的照片：寄出後相冊那張還在，只有這封信自己的原始檔會清掉；還能反悔時一張都不清', async () => {
+    const r = await run(async ({ L, T, store, blobs, photo }) => {
+      const shared = await photo(), own = await photo(), m = store.create('media', { mediaType: 'image', title: '海邊', blobId: shared }), l = store.create('letter', { body: '這張照片給以後的我', photos: [shared, own] }), has = async (id) => !!(await blobs.get(id));
+      const { settle } = await L.send(l.id, { date: T.addDays(T.today(), 30) }); await L.tidy(); const held = [await has(shared), await has(own)]; settle(); await L.tidy();
+      return { held, album: await has(shared), points: store.peek(m.id).blobId === shared, own: await has(own), rest: store.peek(l.id).rest };
+    }); assert.deepEqual(r, { held: [true, true], album: true, points: true, own: false, rest: [] });
+  });
+  await test('寄出 → 拿回來改 → 很快再寄一次：第一次留下的計時器到了，不會把第二次的照片清掉', async () => {
+    const r = await run(async ({ L, T, store, blobs, photo }) => {
+      const own = await photo(), l = store.create('letter', { state: 'draft', to: 'self', body: '改一下日期再寄', photos: [own] }), has = async () => !!(await blobs.get(own));
+      const first = await L.send(l.id, { date: T.addDays(T.today(), 30) }); first.back(); const second = await L.send(l.id, { date: T.addDays(T.today(), 31) });
+      // 畫面上第一次寄出排的計時器（write.mjs）這時候才到：第二次的「拿回來改」還在，照片要留著
+      first.settle(); await L.tidy(); const kept = await has(), rest = store.peek(l.id).rest.length; second.back(); const again = { state: store.peek(l.id).state, photos: store.peek(l.id).photos.length, file: await has() };
+      // 第三次寄出、真的不反悔了：這時才清
+      const third = await L.send(l.id, { date: T.addDays(T.today(), 32) }); second.settle(); await L.tidy(); const still = await has(); third.settle(); await L.tidy();
+      return { kept, rest, again, still, gone: !(await has()) };
+    }); assert.deepEqual(r, { kept: true, rest: 1, again: { state: 'draft', photos: 1, file: true }, still: true, gone: true });
+  });
+  await test('寄出後回到信箱，按「拿回來改」：信變回草稿，照片都還打得開', async () => {
+    const made = await run(async ({ store, photo }) => { const shared = await photo(), own = await photo(); store.create('media', { mediaType: 'image', title: '山上', blobId: shared }); return { id: store.create('letter', { state: 'draft', to: 'self', body: '寄錯了要拿回來', paper: 'line', face: 'hand', stamp: 'moon', photos: [shared, own] }).id, photos: [shared, own] }; });
+    await go('#/post/write/' + made.id); await page.getByRole('button', { name: '裝進信封' }).click(); await page.getByRole('button', { name: '蓋郵戳，寄出' }).click(); const back = page.getByRole('button', { name: '拿回來改' }); await back.waitFor(); await page.getByRole('heading', { name: '在路上' }).waitFor();
+    // 信箱一打開就會清一次寄出的信；這裡再清一次並等它做完，確定不是剛好還沒清到
+    assert.equal(await run(async ({ L, store }, id) => { await L.tidy(); return store.peek(id).state; }, made.id), 'sent'); await back.click(); await page.locator('.po-pics img').nth(1).waitFor();
+    const r = await run(async ({ store, blobs }, m) => { const l = store.peek(m.id); return { state: l.state, photos: l.photos, files: await Promise.all(m.photos.map(async (id) => !!(await blobs.get(id)))) }; }, made); assert.deepEqual(r, { state: 'draft', photos: made.photos, files: [true, true] });
+    await page.waitForFunction(() => [...document.querySelectorAll('.po-pics img')].length === 2 && [...document.querySelectorAll('.po-pics img')].every((i) => i.naturalWidth === 40));
+  });
   await test('過程中沒有程式錯誤', () => assert.deepEqual(page.errors, []));
 });

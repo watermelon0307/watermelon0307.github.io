@@ -3,7 +3,7 @@ import { html, useState, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { nowISO } from '../../core/time.mjs';
-import { Btn, Field, Input, Area, Chip, sheet, prompt, toast, loadCSS } from '../../core/ui.mjs';
+import { Btn, Field, Input, Area, Chip, sheet, prompt, toast, loadCSS, isPhone } from '../../core/ui.mjs';
 import { VARS, asks, uses, fillIn } from './phrases.mjs';
 import { clips } from './data.mjs';
 
@@ -34,7 +34,9 @@ export async function openPhrase(p) { await css(); return sheet(({ close }) => h
 function Fill({ p, need, close }) {
   const [v, setV] = useState(() => { const old = settings.peek('clip.values', {}); return Object.fromEntries(need.map((k) => [k, old[k] || ''])); }), ready = need.every((k) => v[k].trim());
   const done = (e) => { e.preventDefault(); if (!ready) return; settings.set('clip.values', { ...settings.peek('clip.values', {}), ...v }); close(v); };
-  return html`<form class="cz-form" onSubmit=${done}>${need.map((k, i) => html`<${Field} key=${k} label=${k}><${Input} value=${v[k]} onInput=${(t) => setV({ ...v, [k]: t })} auto=${i === 0} aria-label=${k} /></${Field}>`)}<p class="cb-ex">${example(p.text, Object.fromEntries(Object.entries(v).filter(([, t]) => t.trim())))}</p><${Btn} kind="primary" size="l" block type="submit" disabled=${!ready}>填好了</${Btn}></form>`;
+  // 第一格用 data-auto：面板一出現就由面板自己把游標放進來。Input 的 auto 是晚 60 毫秒才放，機器忙的時候會拖到填完、面板正在收的那一刻才發生，
+  // 把游標從剛貼好的地方搶回這張快消失的面板，接著打的字就不見了。手機上面板不會自己放游標，才留著 auto
+  return html`<form class="cz-form" onSubmit=${done}>${need.map((k, i) => html`<${Field} key=${k} label=${k}><${Input} value=${v[k]} onInput=${(t) => setV({ ...v, [k]: t })} data-auto=${i === 0 ? '' : undefined} auto=${i === 0 && isPhone.value} aria-label=${k} /></${Field}>`)}<p class="cb-ex">${example(p.text, Object.fromEntries(Object.entries(v).filter(([, t]) => t.trim())))}</p><${Btn} kind="primary" size="l" block type="submit" disabled=${!ready}>填好了</${Btn}></form>`;
 }
 /** 要用一個片語：有沒填的欄位先問 → { text, cursor }，按取消回 null */
 export async function fillPhrase(p) {

@@ -86,8 +86,12 @@ function takeRoad(text) {
 }
 // 「【資訊系通知】」自己一行：是整張公告的標題，不是一件沒有日期的事
 const isHeading = (text, d) => !d.date && !d.due && !d.start && !!d.title && text.split('\n').some((l) => l.trim() === `【${d.title}】`);
+// 「明天三點開會，記得跟老闆說會晚到」：引擎把「跟老闆說會晚到」拆成另一件待辦（told）。這裡只會新增日程，
+// 所以照舊掛回它前面那一件當小步驟，不然會多出一個沒有時間、叫「跟老闆說會晚到」的日程。回每一件掛在第幾件上（自己就是自己）
+const hostsOf = (items) => { let last = -1; return items.map((d, i) => (d.told && d.kind === 'task' && !d.dueTime && last >= 0 ? last : (last = i))); };
 export function readText(said, base = {}) {
-  const { text, at, minutes } = takeRoad(String(said || '')), ctx = { ...nlContext(), tz: calTz() }, r = parseSchedule(text, ctx), all = r.items.map((d, i) => fromDraft(d, base, r.questions.filter((q) => q.item === i))), forms = r.items.some((d) => d.date) ? all.filter((_, i) => !isHeading(text, r.items[i])) : all;
+  const { text, at, minutes } = takeRoad(String(said || '')), ctx = { ...nlContext(), tz: calTz() }, r = parseSchedule(text, ctx), host = hostsOf(r.items), all = r.items.map((d, i) => (host[i] === i ? fromDraft({ ...d, checklist: [...d.checklist, ...r.items.filter((x, k) => k !== i && host[k] === i).map((x) => ({ title: x.title, completed: false }))] }, base, r.questions.filter((q) => q.item === i)) : null));
+  const forms = (r.items.some((d) => d.date) ? all.filter((_, i) => !isHeading(text, r.items[i])) : all).filter(Boolean);
   // 一次說好幾件時，路上的時間算在它前面最近的那一個地點
   if (minutes && forms.length) { const near = (f) => { const i = f.location ? text.indexOf(f.location) : -1; return i < at ? i : -1; }, to = [...forms].sort((a, b) => near(b) - near(a))[0]; to.travelMinutes = minutes; }
   return { forms, rest: r.rest };

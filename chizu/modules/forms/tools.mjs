@@ -39,6 +39,26 @@ export async function results({ form, question, by }, ctx) {
   const one = (q, l) => { const s = statOf(q, l); return { 題目: q.title, 結果: sayOf(s), ...(s.kind === 'choice' || s.kind === 'scale' || s.kind === 'date' ? { 明細: Object.fromEntries(s.items.map((o) => [o.name, o.count])) } : {}), ...(s.kind === 'text' ? { 回答: s.items.slice(0, 30).map((x) => x.text.slice(0, 200)) } : {}), ...(s.others?.length ? { 其他: s.others.map((x) => x.text) } : {}) }; };
   return { message: `《${formTitle(f)}》收到 ${rows.length} 份。${list.slice(0, 3).map((q) => `${q.title}：${sayOf(statOf(q, rows))}`).join('；')}`, ids: [f.id], open, data: { 份數: rows.length, 各題: g ? splitBy(g, rows).map((x) => ({ [g.title]: x.name, 份數: x.rows.length, 各題: list.filter((q) => q !== g).map((q) => one(q, x.rows)) })) : list.map((q) => one(q, rows)) } };
 }
+// 話裡說的是哪一份表單 → 編號；只說「表單」「這份問卷」是最近的一份（回空字串，工具自己找）；對不上現有的任何一份就是 null，不接
+function formSaid(name) {
+  const list = allForms(), k = clean(name).replace(/的$/, '').replace(/的?(?:表單|問卷調查|問卷|調查表?|表)$/, ''); if (!k || /^(?:這一?[份個張]|那一?[份個張]|我的|剛剛的|最近的)$/.test(k)) return /表單|問卷/.test(name) && list.length ? '' : null; if ([...k].length < 2) return null;
+  const hit = list.find((x) => x.title && clean(x.title) === k) || list.find((x) => x.title && (clean(x.title).includes(k) || ([...clean(x.title)].length > 1 && k.includes(clean(x.title))))); return hit ? hit.id : null;
+}
+const ADD = /^(?:請|麻煩)?(?:幫我)?(?:在|幫|替|給)?[《「]?(.{1,24}?)[》」]?(?:裡面?|上面?|中)?(?:再|多)?(?:加上?|新增|補上?|多問)一題([：:，,\s]*)(.*)$/;
+/** 「聚餐調查加一題：會不會喝酒」。表單要對得上現有的；問怎麼加的（怎麼、嗎）是在問，不是要加 */
+export function matchAddQuestion(t) {
+  const text = t.trim().replace(/[。！!]+$/, ''), m = ADD.exec(text); if (!m || text.length > 60) return null; const colon = /[：:]/.test(m[2]), title = m[3].replace(/^[「『《]|[」』》]$/g, '').trim();
+  // 冒號後面是題目，題目本來就常是問句（「你吃素嗎」）；沒有冒號的整句是問句、或接著的是虛字（「表單加一題就夠了」），就不是要加
+  if (!colon && (/怎麼|如何|為什麼|可不可以|能不能|[嗎呢?？]$/.test(text) || /^(?:就|也|會|要|的|好|吧|了|才|都|還)/.test(title))) return null;
+  const form = formSaid(m[1]); if (form === null) return null;
+  return { args: { ...(form && { form }), ...(title && { title }) }, score: 0.9, ...(!title && { ask: [{ field: 'title', text: '要加什麼題目？' }] }) };
+}
+const LINK = /^(?:請|麻煩)?(?:幫我|給我|我要|我想要?)?(?:拿|做出?|產生|複製|傳)?[《「]?(.{1,24}?)[》」]?的?(?:填寫)?(?:連結|網址)$/, SEND = /^(?:請|麻煩)?(?:幫我|我要|我想要?)?(?:把)?(?:分享|傳出去|發出去|發)[《「]?(.{2,24}?)[》」]?(?:分享出去|傳出去|發出去)?$/;
+/** 「給我活動報名表的連結」「分享聚餐問卷」。只說「分享 X」時 X 要說出是表單或問卷，不然筆記、相簿的分享也會被接走 */
+export function matchShare(t) {
+  const text = t.trim().replace(/[。！!]+$/, ''), a = LINK.exec(text), b = a ? null : SEND.exec(text); if (!(a || b) || text.length > 40) return null; if (b && !/表單|問卷|報名表|調查表/.test(b[1])) return null;
+  const form = formSaid((a || b)[1]); return form === null ? null : { args: form ? { form } : {}, score: 0.9 };
+}
 export async function addQuestion({ form, title, type, options, required, after }) {
   const f = findForm(form), said = askOf(title), d = build({ questions: [{ ...said, ...(type && TYPE.has(type) ? { type } : options?.length ? { type: 'single' } : {}), ...(options?.length && { options }), ...(required !== undefined && { required }) }] }), q = d.questions[0], i = after ? f.questions.findIndex((x) => x.id === after || clean(x.title) === clean(after)) + 1 : f.questions.length;
   store.update(f.id, { questions: [...f.questions.slice(0, i || f.questions.length), q, ...f.questions.slice(i || f.questions.length)] }, { label: `加一題「${q.title}」` }); return { message: `在《${formTitle(f)}》加了一題「${q.title}」（${TYPE.get(q.type).name}）`, ids: [f.id], open: '#/forms/' + f.id, undo: true };

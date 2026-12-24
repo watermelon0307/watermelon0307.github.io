@@ -58,6 +58,18 @@ await withBrowser(async ({ open }) => {
     await page.getByRole('dialog').locator('input').first().fill('特休'); await page.getByRole('button', { name: '先看會送出什麼' }).click(); await page.locator('.ag-send').waitFor(); assert.equal(sent.length, 0, '還沒按送出就不能送'); await page.getByRole('button', { name: '送出', exact: true }).click(); await page.getByText('找到兩筆').waitFor(); assert.deepEqual(sent[0].arguments, { limit: 3, keyword: '特休' });
     await page.keyboard.press('Escape'); await go('#/agents/mcp', '.ag-halt'); await page.getByRole('button', { name: '緊急停止' }).click(); await page.getByText('全部停止了').waitFor(); const e = await page.evaluate(() => { const s = WMCP.servers().find((x) => x.name === 'mcp.mock.test'); return WMCP.run(s.id, 'search_docs', { keyword: 'x' }, { confirmed: true }).then(() => 'ok', (x) => x.message); }); assert.notEqual(e, 'ok'); assert.equal(sent.length, 1); await page.getByRole('button', { name: '恢復' }).click();
   });
+  // 這一行曾經被同一行中間的註解吃掉後半：流程默默建好，畫面不動、沒有提示，再按一次又多一條
+  await test('小隊「做成自動化」：多一條流程、換到編輯頁、有提示可以復原；執行方式看步驟決定', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const id = await page.evaluate(async () => { const [{ store }, T] = await Promise.all([import('/chizu/core/store.mjs'), import('/chizu/ai/team.mjs')]); return store.create('team', { title: '寫稿小隊', mode: 'order', perms: T.DEFAULT_PERMS, limits: T.DEFAULT_LIMITS, roles: ['planner', 'writer'].map((x) => T.makeRole(x)) }).id; });
+    const flows = () => page.evaluate(async () => (await import('/chizu/core/store.mjs')).store.all('flow').map((f) => ({ id: f.id, title: f.title, mode: f.executionMode, set: f.modeSet, steps: f.nodes.map((n) => [n.type, n.params.teamId]) })));
+    await go('#/agents/team/' + id, '.ag-team-p'); const before = (await flows()).length;
+    await page.getByRole('button', { name: '更多', exact: true }).first().click(); await page.getByRole('menuitem', { name: /做成自動化/ }).click();
+    await page.waitForFunction(() => location.hash.startsWith('#/flow/edit/'), null, { timeout: 8000 }); const list = await flows(), made = list.find((f) => f.title === '寫稿小隊');
+    assert.equal(list.length, before + 1); assert.ok(made, '流程的名字照小隊'); assert.equal(await page.evaluate(() => location.hash), '#/flow/edit/' + made.id); assert.deepEqual(made.steps, [['ai.team', id]]);
+    assert.deepEqual([made.mode, made.set], ['approval', false], '小隊會動到你的東西，所以先給你看；沒有人挑過，之後換步驟會跟著變');
+    const tip = page.locator('.cz-toast', { hasText: '做成自動化了' }); await tip.waitFor({ timeout: 5000 }); await tip.getByRole('button', { name: '復原' }).click(); await page.waitForFunction(async (n) => (await import('/chizu/core/store.mjs')).store.all('flow').length === n, before);
+  });
   await test('AI 中心每一頁都打得開，手機寬度也不會左右捲', async () => {
     await page.setViewportSize({ width: 390, height: 844 }); for (const [h, sel] of [['', '.ag-men'], ['/persona/teacher', '.ag-hi'], ['/models', '.ag-spec'], ['/skills', '.ag-sk'], ['/perms', '.ag-mx'], ['/log', '.ag-day, .cz-empty'], ['/nodes', '.ag-ex'], ['/keys', '.ag-key']]) { await go('#/agents' + h, sel); await page.waitForTimeout(150); const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 391, `${h || '入口'} 寬 ${w}`); }
   });

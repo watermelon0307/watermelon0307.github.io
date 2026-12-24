@@ -4,6 +4,7 @@ import { usePane } from '../../core/router.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { Btn, ColorField, EditText, Empty, Icon, IconBtn, Page, Select, Slider, Spinner, cx, download, menu, pickFiles, removeObject, sheet, toast, useHotkey, useSize } from '../../core/ui.mjs';
+import { usePlace } from '../../ai/context.mjs';
 import { attempt } from '../home/life/kit.mjs';
 import { openForm } from '../home/life/form.mjs';
 import { savePhoto } from '../home/life/photo.mjs';
@@ -13,12 +14,16 @@ import { looksOf } from '../creator/portrait.mjs';
 import { safeName } from '../creator/paper.mjs';
 import { castFor, dropOld, newLayer, save, setStage, uid } from './data.mjs';
 import { StageButton } from './progress.mjs';
+import { stageName } from './stage.mjs';
 import { StatePill, stateItems } from './state.mjs';
 import { EASES, celAt, dropKey, gifTimes, keyAt, moveKey, onion, poseAt, putKey, snap } from './anim-model.mjs';
 import { drawAnim, hit, loadArt } from './anim-draw.mjs';
 import { record } from './camera.mjs';
 
 const ICON = { pic: 'image', who: 'user-round', shape: 'shapes', text: 'type', cels: 'pencil' }, round = (n, k = 1) => Math.round(n * k) / k;
+const TYPE = { pic: '圖片', who: '角色', shape: '形狀', text: '文字', cels: '手繪' };
+/** 給芝芝看的摘要：畫布、長度、做到哪，和每一層是什麼 */
+const sayAnim = (m) => `${m.w}×${m.h}，每秒 ${m.fps} 格，長 ${m.length} 秒，做到${stageName(m.stage)}\n` + ((m.layers || []).length ? '圖層（上面的在前）：\n' + m.layers.slice(0, 40).map((l, i) => `${i + 1}. ${l.name}（${[l.type === 'who' ? people.peek(l.who)?.title || TYPE.who : TYPE[l.type] || '圖層', l.type === 'text' && l.text ? `「${String(l.text).slice(0, 60)}」` : '', l.type === 'cels' ? `${(l.cels || []).length} 張` : `${(l.keys || []).length} 個關鍵影格`, l.hide ? '隱藏' : ''].filter(Boolean).join('，')}）`).join('\n') : '還沒有圖層');
 const setLayers = (id, make, label, merge) => { const m = store.peek(id); return m && save(id, { layers: make(m.layers || []) }, label, merge); };
 
 let Pad = null;
@@ -39,6 +44,8 @@ const PRESETS = [['in', '淡入', (l, t, len) => [[t, { o: 0, y: 40 }], [t + 0.5
 
 export function Anim({ anim: m }) {
   const pane = usePane(), w = workOf(m.workId), t = useRef(0), [sec, setSec] = useState(0), on = useRef(false), [playing, setPlaying] = useState(false), [sel, setSel] = useState(m.layers?.[0]?.id || null), [ghost, setGhost] = useState(true), [job, setJob] = useState(null), frame = useRef(), size = useSize(frame), { cv, art, paint } = useStage(m, t, on, sel, ghost), layer = (m.layers || []).find((l) => l.id === sel) || null, narrow = pane.size === 'narrow';
+  // 讓芝芝知道眼前開著的是這支動畫：「存一版」「標成定稿」「標成上色」說的就是它
+  usePlace({ title: `動畫「${m.title}」`, ids: [m.id], text: () => sayAnim(store.peek(m.id) || m) });
   const go = (x) => { t.current = Math.min(m.length, Math.max(0, snap(x, m.fps))); setSec(t.current); }, edit = (make, label, merge) => setLayers(m.id, (list) => list.map((l) => (l.id === sel ? make(l) : l)), label, merge), key = (change, merge) => edit((l) => putKey(l, t.current, change), '關鍵影格', merge && merge + sel + t.current);
   useEffect(() => { on.current = playing; if (!playing) return; let raf, was = performance.now(); const tick = (now) => { t.current += (now - was) / 1000; was = now; if (t.current >= m.length) t.current %= Math.max(0.1, m.length); paint(t.current); setSec(t.current); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); return () => { cancelAnimationFrame(raf); on.current = false; }; }, [playing, m]);
   const stop = () => { setPlaying(false); go(t.current); }, toggle = () => (playing ? stop() : setPlaying(true)); useHotkey('space', (e) => { e.preventDefault(); toggle(); }); useHotkey('arrowleft', () => go(t.current - 1 / m.fps)); useHotkey('arrowright', () => go(t.current + 1 / m.fps));

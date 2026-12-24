@@ -76,7 +76,8 @@ function guard(e) {
 }
 let started = false;
 export function startLock() {
-  if (started) return; started = true;
+  // 沒有畫面的地方（測試在 Node 載入模組、看一句話會選到哪個工具）沒有東西要鎖；不擋的話整個設定模組在那裡載不進來，它的工具也跟著不見
+  if (started || typeof window === 'undefined') return; started = true;
   // 頻道跟著資料庫走：同時開著兩個帳號時，一邊打開不能連另一邊也打開。要等 store 開好，第一次打開時這個名字才剛寫進去
   if (typeof BroadcastChannel === 'function') ready.then(() => db.kvGet('channel')).catch(() => '').then((key) => { chan = new BroadcastChannel('chizu-lock:' + (key || '')); chan.onmessage = (e) => { if (e.data === 'lock') lockNow(); else if (e.data === 'open' && locked.peek()) open(false); else if (e.data === 'cfg') lockCfg.value = read(); else if (e.data === 'wipe') location.reload(); }; });
   for (const t of ['keydown', 'keypress', 'keyup', 'paste', 'beforeinput']) window.addEventListener(t, guard, true);

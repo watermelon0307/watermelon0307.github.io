@@ -34,6 +34,8 @@ await withBrowser(async ({ open }) => {
   await test('離開很久再回來：看到「你上次做到這裡」，人不在的時間不算進花的時間', async () => {
     const [id] = await reset([{ title: '複習日文', in: 0 }]); await nav('#/tasks/go/' + id); await page.waitForSelector('.tk-now'); const first = await head(); await btn('做完了，下一步').click(); await page.waitForTimeout(80); await nav('#/tasks'); await page.waitForSelector('.tk-goline.is-lit'); assert.match(await page.locator('.tk-goline').innerText(), /你上次做到/);
     await page.evaluate(() => { const g = settings.peek('tasks.go'), ago = (m) => new Date(Date.now() - m * 60000).toISOString(); settings.set('tasks.go', { ...g, since: ago(185), at: ago(180), started: ago(185) }); }); await nav('#/tasks/go/' + id); await page.waitForSelector('.tk-was'); assert.match(await page.locator('.tk-was').innerText(), new RegExp(first.slice(0, 6))); await btn('接著做').click(); await page.waitForSelector('.tk-now');
+    // 按「接著做」畫面先換，前一段的時間是下一格（useEffect）才結算、另起一段的。等新的一段開始了再讀，不然有一半的機會讀到還沒結算的 0
+    await page.waitForFunction(() => Date.now() - Date.parse(settings.peek('tasks.go')?.since || 0) < 60000);
     const spent = await page.evaluate((i) => S.peek(i).spentMinutes || 0, id); assert.ok(spent >= 5 && spent <= 16, String(spent));
   });
 

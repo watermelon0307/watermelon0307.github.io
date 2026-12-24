@@ -63,3 +63,42 @@ test('用說的：打開著分鏡時不用再說名字；什麼都沒開就不�
   await go('#/story/b/' + ids.shots, 900); assert.deepEqual(await hear(said), [`set_drawing_stage ${ids.shots} color`, `save_creation_version ${ids.shots}`, `save_creation_version ${ids.shots} 送審前`, `set_creation_state ${ids.shots} final`]);
   await go('#/today', 900); for (const got of await hear(said)) assert.doesNotMatch(got, /set_drawing_stage|save_creation_version|set_creation_state/, got);
 });
+// 下面三項守的是「眼前打開的那一份」這條退路：階段只看句尾、整句只能是這件事，靠猜的不到直接做的分數
+const plans = (list) => page.evaluate(async (list) => { const { plan } = await import('/chizu/ai/rules.mjs'), out = []; for (const s of list) { const p = (await plan(s))[0]; out.push(p ? { s, tool: p.tool.name, score: p.score, ...p.args } : { s, tool: '' }); } return out; }, list), setFinal = (id, on) => page.evaluate(([id, on]) => import('/chizu/core/store.mjs').then((m) => { m.store.update(id, { final: on ? new Date().toISOString() : null }, { undo: false }); }), [id, on]);
+const MINE = /^(?:set_drawing_stage|save_creation_version|set_creation_state)$/;
+test('用說的：開著分鏡時，改台詞、改動作的句子不是標階段，也不會不問就標完成', async () => {
+  await setFinal(ids.shots, false); await run('set_drawing_stage', { title: ids.shots, stage: 'draft' }); await go('#/story/b/' + ids.shots, 900);
+  // 句子裡的「做好、畫完、上色、合成」是要寫進格子裡的字，不是階段；「做一個新版」「記一版」不是存一版
+  const not = ['第 2 格的台詞改成我做好了', '第 3 格的動作改成畫完信後抬頭', '第 3 格的場景換成上色工作室', '把第 1 格的備註改成等合成', '第 3 格的台詞改成完成', '把開場動畫第 2 格的台詞改成我做好了', '第 3 格還沒畫完', '不要把第 3 格標成完成', '第 3 格標成上色了嗎', '做一個新版', '記一版', '存一版 明天再改', '作業畫完了', '儲存一版 明天再改', '怎麼儲存一版', '不要儲存一版', '第 1 格到第 3 格的台詞改成完成'];
+  for (const r of await plans(not)) assert.doesNotMatch(r.tool, MINE, `${r.s} → ${r.tool}`);
+  // 真的從芝芝的輸入框那條路走一次：以前這句會直接把第 2 格標成完成
+  await page.evaluate(() => import('/chizu/shell/ask.mjs').then((m) => m.hear('第 2 格的台詞改成我做好了'))); await page.waitForTimeout(400); assert.deepEqual((await get(ids.shots)).shots.map((x) => x.state || ''), (await get(ids.shots)).shots.map(() => ''), '改台詞的句子不能動到階段'); await page.keyboard.press('Escape'); await go('#/story/b/' + ids.shots, 700);
+  // 沒說名字、靠眼前這一份猜的：接得到，但分數不到 0.9（標成完成是說了就做的那種，要先給看）；說了名字的才直接做
+  const [a, b, c, d, e] = await plans(['第 3 格畫完了', '第三格和第五格標成完成', '前兩格標成合成', '標成完成', '開場動畫第 3 格標成完成']);
+  assert.deepEqual([a.tool, a.title, a.stage, a.shots], ['set_drawing_stage', ids.shots, 'done', [3]]); assert.deepEqual([b.stage, b.shots], ['done', [3, 5]]); assert.deepEqual([c.stage, c.shots], ['comp', [1, 2]]); assert.deepEqual([d.tool, d.stage, d.shots], ['set_drawing_stage', 'done', undefined]);
+  for (const r of [a, b, c, d]) assert.ok(r.score < 0.9, `${r.s} 是猜的，分數 ${r.score} 不能到直接做`); assert.equal(e.title, ids.shots); assert.ok(e.score >= 0.9, '說了名字的照舊');
+  // 「第 1 格到第 3 格」兩個數字各帶一個「格」也是一段範圍：以前讀成第 1、3 格，中間那一格漏掉
+  const [f, g] = await plans(['第 1 格到第 3 格標成後製', '開場動畫第 1 格到第 3 格標成完成']); assert.deepEqual([f.tool, f.title, f.stage, f.shots], ['set_drawing_stage', ids.shots, 'comp', [1, 2, 3]]); assert.deepEqual([g.tool, g.title, g.stage, g.shots], ['set_drawing_stage', ids.shots, 'done', [1, 2, 3]]);
+  // 「儲存、保存、另存一版」的第一個字落在「存」前面，也是存一版
+  for (const r of await plans(['儲存一版', '保存一版', '另存一版', '儲存版本'])) assert.deepEqual([r.tool, r.title], ['save_creation_version', ids.shots], r.s);
+});
+test('用說的：「標成草稿」在還沒定稿的分鏡是退回草稿階段，定稿的那一份是取消定稿', async () => {
+  await setFinal(ids.shots, false); await go('#/story/b/' + ids.shots, 900); const said = ['標成草稿', '把這份標成草稿', '開場動畫標成草稿', '改成草稿', '換成草圖', '設為草稿', '開場動畫改成草圖'];
+  for (const r of await plans(said)) assert.deepEqual([r.tool, r.title, r.stage], ['set_drawing_stage', ids.shots, 'draft'], r.s);
+  await setFinal(ids.shots, true); for (const r of await plans([...said, '改回草稿', '取消定稿'])) assert.deepEqual([r.tool, r.title, r.state], ['set_creation_state', ids.shots, 'draft'], r.s);
+  // 否定句、問句、在改別的東西的句子不是取消定稿
+  for (const r of await plans(['不要改成草稿', '改成草稿嗎', '台詞改成草稿', '開場動畫不要改成草稿', '開場動畫還沒定稿', '開場動畫什麼時候定稿'])) assert.doesNotMatch(r.tool, MINE, `${r.s} → ${r.tool}`);
+  // 定稿的那一份，指定第幾格還是標階段
+  const [one] = await plans(['第 2 格標成草稿']); assert.deepEqual([one.tool, one.stage, one.shots], ['set_drawing_stage', 'draft', [2]]); await setFinal(ids.shots, false);
+});
+test('用說的：動畫頁、劇情頁、企劃書的一章開著時，存一版、標成定稿就是眼前這一份', async () => {
+  const said = ['存一版', '存一版叫送審前', '標成定稿', '儲存一版', '保存一版', '另存一版', '儲存一版叫送審前'], want = (id) => [`save_creation_version ${id}`, `save_creation_version ${id} 送審前`, `set_creation_state ${id} final`, `save_creation_version ${id}`, `save_creation_version ${id}`, `save_creation_version ${id}`, `save_creation_version ${id} 送審前`], short = async (list) => (await plans(list)).map((r) => [r.tool, r.title || '', r.stage || r.state || r.label || ''].join(' ').trim());
+  await setFinal(ids.motion, false); await go('#/story/m/' + ids.motion, 1200); const at = await page.evaluate(() => import('/chizu/ai/context.mjs').then((m) => ({ ids: m.place.peek()?.ids, title: m.place.peek()?.title, text: m.placeText() })));
+  assert.deepEqual(at.ids, [ids.motion], '動畫頁要告訴芝芝自己開著誰'); assert.match(at.title, /^動畫「/); assert.match(at.text, /每秒 \d+ 格[\s\S]*(?:圖層|還沒有圖層)/);
+  assert.deepEqual(await short(said), want(ids.motion)); assert.deepEqual(await short(['標成中間格', '這支動畫畫完了']), [`set_drawing_stage ${ids.motion} tween`, `set_drawing_stage ${ids.motion} done`]);
+  // 動畫整支算一個鏡頭，沒有第幾格
+  for (const r of await plans(['第 3 格標成上色', '第 3 格畫完了'])) assert.doesNotMatch(r.tool, MINE, `${r.s} → ${r.tool}`);
+  await go('#/story/s/' + ids.story, 1200); assert.deepEqual(await short(said), want(ids.story)); for (const r of await plans(['標成上色', '第 3 格標成上色', '換成草圖', '不要儲存一版'])) assert.doesNotMatch(r.tool, MINE, `${r.s} → ${r.tool}`);
+  const chapter = await page.evaluate((w) => import('/chizu/modules/creator/data.mjs').then((m) => m.designOf(w)[0].id), ids.work); await go(`#/creator/w/${ids.work}/design/${chapter}`, 1200); assert.deepEqual(await short(said), want(chapter));
+  await go('#/today', 900); for (const r of await plans([...said, '標成中間格', '標成草稿'])) assert.ok(!MINE.test(r.tool) || !r.title, `${r.s} → ${r.tool} ${r.title}`);
+});

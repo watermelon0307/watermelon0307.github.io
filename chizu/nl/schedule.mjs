@@ -58,7 +58,7 @@ function readContent(item, input) {
   }
   const people = item.who ? listRanges(plain, ...item.who, { spaces: true }).map(([from, to]) => ({ from, to })) : [...parts, ...item.aside].flatMap((p) => findPeople(plain, p.from, p.to, text));
   for (const p of people) { const name = tight.raw(p.from, p.to).trim(); if (name && !out.participants.some((x) => x.name === name)) { out.participants.push({ name }); pushSpan(out.spans, text, 'participants', p.from, p.to); } }
-  const titleOf = (list) => cleanTitle(list.map((p) => afterTime(piece(text, key, p.from, p.to), plain)), { timed: !!item.w, repeated: !!item.w?.repeat, asked: input.asked }), short = titleOf(parts);
+  const titleOf = (list) => cleanTitle(list.map((p) => afterTime(piece(text, key, p.from, p.to), plain)), { timed: !!item.w, repeated: !!item.w?.repeat, asked: input.asked, kept: (i) => plain[i] === HIDE }), short = titleOf(parts);
   // 「會議室 B 借用」：只剩「借用」看不出是借什麼，地點留在標題裡
   const cleaned = restsOn(item, text, key) || (place && USE_ONLY.test(short.key) ? titleOf(item.parts) : short);
   // 「幫我記一下，明天三點，謝謝」：沒說要做什麼，標題留空才會問
@@ -221,6 +221,8 @@ function build(item, input, env, prev, shared) {
   const notes = [...item.notes, ...pick('note').map((m) => [m.from, m.to]), ...(draft.skipHolidays ? [] : pick('skipHolidays').map((m) => [m.from, m.to]))].map(([a, b]) => tight.raw(a, b)).map((x) => x.replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '')).filter(Boolean);
   draft.note = [...(topic ? [tight.restore(topic)] : []), ...notes].join('\n');
   const asks = questionsFor(draft, r.asks, item, env, trailing);
+  // 從前一件拆出來的「記得跟誰說…」「記得問誰…」：只會新增日程的地方（日曆）可以靠這個記號把它掛回前一件當小步驟
+  if (item.told) draft.told = true;
   draft.confidence = confidenceOf(draft, content, item, asks);
   draft.spans = spansOf(item, w, content, list, input);
   return { draft, asks, state: { date: draft.date, startMin: r.startMin, explicit: r.explicit || !!(carry?.explicit && !item.w?.date), w } };

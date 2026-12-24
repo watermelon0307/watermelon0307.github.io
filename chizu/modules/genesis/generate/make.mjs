@@ -1,7 +1,7 @@
 // 做一個應用：先看會做哪些頁、存哪些資料 → 點頭 → 一步一步做（看得到做到哪、可以停）→ 試用 → 放進我的應用。
 import { html, useEffect, useMemo, useState } from '../../../core/lib.mjs';
 import { usePane, go as goTo } from '../../../core/router.mjs';
-import { Page, Btn, IconBtn, Icon, Input, Area, Note, Empty, Check, Toggle, Spinner, Skeleton, Section, IconField, sheet, menu, toast, cx } from '../../../core/ui.mjs';
+import { Page, Btn, Chip, IconBtn, Icon, Input, Area, Note, Empty, Check, Toggle, Spinner, Skeleton, Section, IconField, sheet, menu, toast, cx } from '../../../core/ui.mjs';
 import { usePlace } from '../../../ai/context.mjs';
 import { needsOf } from '../../../genesis/install.mjs';
 import { bgOf } from '../../../genesis/theme.mjs';
