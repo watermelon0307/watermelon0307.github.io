@@ -133,6 +133,7 @@ async function sendText(mf, t) {
   ok(false, '送不出去：' + t);
 }
 async function openChatOf(mf, name) {
+  await mf.waitForFunction(() => window.WOS && WOS.instance && WOS.instance() && WOS.instance().__live, null, { timeout: 30000 });   // 重新整理之後，聊天頁還沒接好就先等
   const k = await mf.evaluate((n) => { const i = WOS.instance(), L = i.__live; const k = Object.keys(L.charOf || {}).find((x) => L.charOf[x] && L.charOf[x].name === n); if (k) i.openChat(k); return k || null; }, name);
   await sleep(1500);
   return k;
