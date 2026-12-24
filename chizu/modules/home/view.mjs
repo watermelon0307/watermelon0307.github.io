@@ -10,11 +10,11 @@ import { choreList, chores, doChore, everyText, gear, info, inkFor, toneFor, lat
 import { shares, turnOf } from './facts.mjs';
 import { openAway, openChore, openCommon, openReminders } from './forms.mjs';
 
-const PAGES = { bills: () => import('./bills.mjs').then((m) => m.Bills), gear: () => import('./gear.mjs').then((m) => m.GearPage), info: () => import('./info.mjs').then((m) => m.InfoPage), guest: () => import('./info.mjs').then((m) => m.Guest) };
-export const homeTabs = (value) => html`<${Tabs} base="home" value=${value} label="家" list=${[['', '家務'], ['bills', '帳單', pending().length], ['gear', '設備', partsDue(0).length], ['info', '家裡的事']]} />`;
-export default function Home({ path = [] }) {
+const PAGES = { us: () => import('./us.mjs').then((m) => m.Us), bills: () => import('./bills.mjs').then((m) => m.Bills), gear: () => import('./gear.mjs').then((m) => m.GearPage), info: () => import('./info.mjs').then((m) => m.InfoPage), guest: () => import('./info.mjs').then((m) => m.Guest) };
+export const homeTabs = (value) => html`<${Tabs} base="home" value=${value} label="家" list=${[['', '家務'], ['us', '我們家'], ['bills', '帳單', pending().length], ['gear', '設備', partsDue(0).length], ['info', '家裡的事']]} />`;
+export default function Home({ path = [], query }) {
   const [a, b] = path;
-  if (PAGES[a]) return html`<${Lazy} key=${a} load=${PAGES[a]} id=${b} tabs=${homeTabs(a)} />`;
+  if (PAGES[a]) return html`<${Lazy} key=${a} load=${PAGES[a]} id=${b} query=${query} tabs=${homeTabs(a)} />`;
   if (a) { if (chores.get(a)) return html`<${Chores} open=${a} />`; return gear.get(a) ? html`<${Lazy} load=${PAGES.gear} id=${a} />` : info.get(a) ? html`<${Lazy} load=${PAGES.info} id=${a} tabs=${homeTabs('info')} />` : html`<${Gone} what="這一筆" home="#/home" />`; }
   return html`<${Chores} />`;
 }

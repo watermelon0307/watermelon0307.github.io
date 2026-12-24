@@ -1,6 +1,7 @@
 // 時間類的觸發器：哪些時刻該執行。純函式，不碰計時器。
 //   once｜repeat（每天、每週、每月，可以隔幾次）｜schedule（cron）
 //   task.due｜event.start｜event.end：跟著待辦與日程走，另外用 dataTimes 算
+//   chosenTimes：日程自己選了「開始時、結束時跑這條流程」的（event.flows）
 import { store } from '../../core/store.mjs';
 import { nowISO, localTz, addDays, dateOf } from '../../core/time.mjs';
 import { occurrences, isTaskOpen, calTz } from '../../core/agenda.mjs';
@@ -46,6 +47,15 @@ export function timesOf(flow, { from = nowISO(), until = null, count = 5 } = {})
   return out;
 }
 
+// 一次日程幾點開始、幾點結束；整天的用早上八點和晚上九點
+function edgesOf(o, tz) { const e = o.event || o, all = !!(o.allDay ?? e.allDay); return { start: all ? zonedToISO(o.date || dateOf(o.startAt), MORNING, tz) : o.startAt, end: all ? zonedToISO(dateOf(o.endAt || o.startAt), EVENING, tz) : o.endAt || o.startAt }; }
+/** (from, to] 之間，日程自己選的流程該開始的 → [{ flowId, trigger, at, key, id, occurrence }] */
+export function chosenTimes(from, to) {
+  if (!store.where('event', (e) => e.flows?.length).length) return []; const a = ms(from), b = ms(to), tz = calTz(), day = (n) => isoToZoned(new Date(n).toISOString(), tz).date, out = [];
+  for (const o of occurrences(addDays(day(a), -1), addDays(day(b), 1))) if (o.event.flows?.length && o.event.status !== 'cancelled') { const edge = edgesOf(o, tz); for (const x of o.event.flows) { const at = edge[x.when]; if (at && ms(at) > a && ms(at) <= b) out.push({ flowId: x.id, trigger: { type: 'event.' + x.when }, at: new Date(ms(at)).toISOString(), key: `${o.key}@${at}`, id: o.event.id, occurrence: o }); } }
+  return out;
+}
+
 const fits = (t, e) => (!t.category || (e.category || 'other') === t.category) && (!t.query || has(e.title, t.query));
 /** 待辦到期、日程開始與結束：(from, to] 之間該觸發的 → [{ at, key, id, occurrence }] */
 export function dataTimes(flow, from, to) {
@@ -54,7 +64,7 @@ export function dataTimes(flow, from, to) {
   if (t.type === 'task.due') { const before = num(t.beforeMinutes, 1440); for (const x of store.all('task')) if (x.due && isTaskOpen(x) && (!t.projectId || x.projectId === t.projectId)) { const due = zonedToISO(x.due, x.dueTime || MORNING, tz); add(due, before, { key: `${x.id}@${x.due}${x.dueTime || ''}`, id: x.id }); } }
   else {
     const before = t.type === 'event.start' ? num(t.beforeMinutes, 10) : 0, day = (n) => isoToZoned(new Date(n).toISOString(), tz).date;
-    for (const o of occurrences(addDays(day(a), -1), addDays(day(b + before * 60000), 1))) { const e = o.event || o; if (e.status === 'cancelled' || !fits(t, e)) continue; const all = !!(o.allDay ?? e.allDay), start = all ? zonedToISO(o.date || dateOf(o.startAt), MORNING, tz) : o.startAt, end = all ? zonedToISO(dateOf(o.endAt || o.startAt), EVENING, tz) : o.endAt || o.startAt; add(t.type === 'event.start' ? start : end, before, { key: `${o.key || e.id}@${t.type === 'event.start' ? start : end}`, id: e.id, occurrence: o }); }
+    for (const o of occurrences(addDays(day(a), -1), addDays(day(b + before * 60000), 1))) { const e = o.event || o; if (e.status === 'cancelled' || !fits(t, e)) continue; const { start, end } = edgesOf(o, tz); add(t.type === 'event.start' ? start : end, before, { key: `${o.key || e.id}@${t.type === 'event.start' ? start : end}`, id: e.id, occurrence: o }); }
   }
   return out.sort((x, y) => x.at.localeCompare(y.at)).filter((x) => dayAllowed(flow, x.at));
 }

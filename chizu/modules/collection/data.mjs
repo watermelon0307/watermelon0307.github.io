@@ -3,6 +3,7 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
+import { foldText } from '../../core/find.mjs';
 import { defineBook, field, option } from '../home/life/book.mjs';
 import { SHAPES, SHELVES, STATES, TONE } from './kinds.mjs';
 
@@ -14,12 +15,12 @@ export const shelves = ({ hidden = false } = {}) => { const off = settings.get('
 export const shelfOf = (id) => SHELVES.find((s) => s.id === id) || customs().filter((c) => c.part === id).map(fromCustom)[0] || null;
 
 const fieldsOf = (s) => [
-  field('state', '狀態', 'select', { options: STATES.map((k) => option(k, s.words[k], TONE[k])) }), field('score', '評分（滿分 100）', 'number'), field('creator', s.by, 'text'), field('year', '年份', 'number'), ...(s.unit ? [field('at', `到第幾${s.unit}`, 'number'), field('total', `總共幾${s.unit}`, 'number')] : NONE),
+  ...(s.flat ? NONE : [field('state', '狀態', 'select', { options: STATES.map((k) => option(k, s.words[k], TONE[k])) }), field('score', '評分（滿分 100）', 'number')]), field('creator', s.by, 'text'), field('year', '年份', 'number'), ...(s.unit ? [field('at', `到第幾${s.unit}`, 'number'), field('total', `總共幾${s.unit}`, 'number')] : NONE),
   ...(s.id === 'anime' ? [field('firstAir', '首播日', 'date'), field('airTime', '幾點更新', 'text'), field('remind', '更新時提醒', 'check')] : NONE), ...(s.id === 'game' ? [field('platform', '平台', 'text')] : NONE), ...(s.id === 'book' ? [field('isbn', 'ISBN', 'text')] : NONE), field('startedAt', '開始', 'date'), field('doneAt', s.words.done, 'date'), field('review', '心得', 'longtext'), field('photo', '封面', 'image'), field('place', '放在哪裡', 'text'), field('lentTo', '借給誰', 'text'), field('lentAt', '借出日期', 'date'), field('url', '網址', 'url')
 ];
 export function bookOf(part) {
   if (made.has(part)) return made.get(part); const s = shelfOf(part); if (!s) return null;
-  const b = defineBook({ system: 'collection', part, title: s.name, icon: s.icon, color: s.color, home: '#/collection/' + part, fields: fieldsOf(s), views: [{ id: 'all', type: 'table', name: '全部' }, { id: 'board', type: 'board', name: '看板', groupBy: 'state' }] }); made.set(part, b); return b;
+  const b = defineBook({ system: 'collection', part, title: s.name, icon: s.icon, color: s.color, home: '#/collection/' + part, fields: fieldsOf(s), views: [{ id: 'all', type: 'table', name: '全部' }, ...(s.flat ? NONE : [{ id: 'board', type: 'board', name: '看板', groupBy: 'state' }])] }); made.set(part, b); return b;
 }
 const mark = (rows, part) => { for (const r of rows) r.part = part; return rows; };
 export const itemsOf = (part) => mark(bookOf(part)?.all() || NONE, part);
@@ -29,10 +30,17 @@ export const doing = () => everything().filter((x) => x.state === 'doing').sort(
 const plain = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s《》「」『』:：,，.。!！?？~～\-—・·]/g, '');
 export const sameTitle = (a, b) => plain(a) === plain(b);
 export const findSame = (title, part) => (part ? itemsOf(part) : everything()).find((x) => sameTitle(x.title, title)) || null;
+const squash = (t) => foldText(String(t || '')).replace(/\s/g, '');
+const works = () => shelves({ hidden: true }).filter((s) => !s.flat).flatMap((s) => itemsOf(s.id));
+/** 說的是哪一件：一模一樣的只給那一件；不然找名稱包含的，剛好有一件正在看就是它。回傳 0 件、1 件或好幾件 */
+export function like(title, among = works()) {
+  const exact = among.find((x) => sameTitle(x.title, title)); if (exact) return [exact]; const q = squash(title); if (!q) return NONE;
+  const hit = among.filter((x) => { const n = squash(x.title); return n.includes(q) || (q.length > 2 && n.length > 1 && q.includes(n)); }), live = hit.filter((x) => x.state === 'doing'); return live.length === 1 ? live : hit;
+}
 
 const num = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(+v) ? null : +v);
 export function add(part, { title, state = 'want', ...more }, opts = {}) {
-  const T = today(), name = String(title || '').trim(); if (!name) throw new Error('先寫名稱'); const s = shelfOf(part); if (!s) throw new Error('沒有這個架子');
+  const T = today(), name = String(title || '').trim(); if (!name) throw new Error('先寫名稱'); const s = shelfOf(part); if (!s) throw new Error('沒有這個架子'); if (s.flat) { state = 'done'; more.doneAt = null; }
   const x = bookOf(part).add({ title: name, state, ...(state === 'doing' && { startedAt: more.startedAt || T }), ...(state === 'done' && !('doneAt' in more) && { doneAt: T }), ...more, ...(s.unit && state === 'done' && more.total && !more.at && { at: more.total }) }, { label: `收藏「${name}」`, ...opts }); x.part = part; return x;
 }
 export const save = (x, patch, label, opts) => bookOf(x.part).save(x.id, patch, { label: label || `修改「${x.title}」`, ...opts });

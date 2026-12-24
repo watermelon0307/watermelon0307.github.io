@@ -1,27 +1,29 @@
 // 日曆上疊哪些東西：行事曆、節日、農曆、待辦、習慣、生日。月、週、清單、列印都從 itemsIn() 拿同一份，看到的才會一樣。
 //
 // itemsIn(from, to) → [{ key, type, title, from, to, s, e, wide, cls, own, done, tentative, locked, occ, … }]
-//   type：event 日程｜block 排進日曆的待辦｜due 待辦的期限｜birthday 生日｜mark 紀念日（倒數裡的日子）｜habit 習慣｜stack 疊在一起的一組（items）
+//   type：event 日程｜block 排進日曆的待辦｜due 待辦的期限｜birthday 生日｜mark 紀念日（倒數裡的日子）｜work 作品交稿、影片發布｜habit 習慣｜stack 疊在一起的一組（items）
 //   cls 放在元素的 class（分類顏色 c-*，或 cv-own＋own 自己的顏色）
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { titleOf, isOn } from '../../core/registry.mjs';
 import { occurrences, taskBlocks, calTz } from '../../core/agenda.mjs';
-import { today, addDays, mins, daysOf, diffMinutes } from '../../core/time.mjs';
+import { today, addDays, mins, daysOf, dateOf, diffMinutes } from '../../core/time.mjs';
 import { Icon, IconBtn, Btn, Toggle, Check, Field, Seg, sheet, popover, menu, prompt, confirm, pickColor, toast, isPhone, cx, loadCSS } from '../../core/ui.mjs';
 import { isoToZoned } from '../../cal/tz.mjs';
 import { isTentative } from '../../cal/busy.mjs';
 import { toLunar, fromLunar, festivals, solarTerm } from '../../cal/lunar.mjs';
 import { dueOn, doneOn } from '../habits/logic.mjs';
-import { nextDate } from '../countdown/days.mjs';
+import { nextDate, look, isBirthday } from '../countdown/days.mjs';
 import { orderItems } from './views/lay.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
 // ---------- 開關 ----------
 export const lunarOn = () => settings.get('cal.lunar', true);
 export const festOn = () => settings.get('cal.festivals', settings.get('cal.lunar', true));
-const flags = () => ({ tasks: settings.get('cal.showTasks', true), birthdays: settings.get('cal.showBirthdays', true), habits: settings.get('cal.showHabits', false), byCal: settings.get('cal.paint', 'category') === 'calendar' });
+/** 作品的交稿日、影片企劃的發布日要不要標出來；關掉創作工坊就沒有 */
+export const worksOn = () => isOn('creator') && settings.get('cal.showWorks', true);
+const flags = () => ({ tasks: settings.get('cal.showTasks', true), birthdays: settings.get('cal.showBirthdays', true), habits: settings.get('cal.showHabits', false), works: worksOn(), byCal: settings.get('cal.paint', 'category') === 'calendar' });
 
 // ---------- 日期旁邊的小字 ----------
 // 政府放假的節日用紅字，和牆上的月曆一樣
@@ -97,16 +99,23 @@ function birthdayItems(people, from, to) {
   }
   return out;
 }
-const markItem = (c, d, years) => ({ key: `c${c.id}@${d}`, type: 'mark', mark: c, title: titleOf(c), note: years > 0 ? `${years} 週年` : '', icon: 'hourglass', cls: c.color ? 'cv-own' : 'c-fun', own: c.color || null, rank: 1, locked: true, ...wholeDay(d) });
+const markItem = (c, d, years) => ({ key: `c${c.id}@${d}`, type: 'mark', mark: c, title: titleOf(c), note: years > 0 ? `${years} ${isBirthday(c) ? '歲' : '週年'}` : '', icon: isBirthday(c) ? 'cake' : 'hourglass', cls: c.color ? 'cv-own' : 'c-fun', own: c.color || null, rank: 1, locked: true, ...wholeDay(d) });
 // 倒數裡的考試、週年。節日本來就會標；從日程、待辦、人物帶過去的，原本那一筆已經在日曆上，都不重複放
 function markItems(list, from, to) {
   const out = [], copied = (c) => (c.links || []).some((l) => ['event', 'task', 'person'].includes(store.peek(l.to)?.kind));
   for (const c of list) {
     if (c.mode === 'since' || c.festival || !c.date || copied(c)) continue; const yearly = c.mode === 'yearly';
-    for (let d = nextDate(c, from), last = ''; d >= from && d <= to && d > last; d = yearly ? nextDate(c, addDays(d, 1)) : '') { last = d; out.push(markItem(c, d, yearly && !c.lunar ? +d.slice(0, 4) - +c.date.slice(0, 4) : 0)); }
+    for (let d = nextDate(c, from), last = ''; d >= from && d <= to && d > last; d = yearly ? nextDate(c, addDays(d, 1)) : '') { last = d; out.push(markItem(c, d, (yearly && !c.lunar && look(c, d).years) || 0)); }
   }
   return out;
 }
+const after = (name, word) => (/[\u3400-\u9fff]$/.test(name) ? name + word : `${name} ${word}`);
+/** 作品哪天交稿、影片哪天發布。長長的製作過程在甘特圖，這裡只標那一天 */
+function workItem(o) {
+  const film = o.kind === 'vidplan', day = dateOf(o.due);
+  return { key: `w${o.id}@${day}`, type: 'work', work: o, title: after(titleOf(o), film ? '發布' : '交稿'), note: film ? '影片' : '作品', icon: o.icon || (film ? 'clapperboard' : 'palette'), cls: o.color ? 'cv-own' : 'c-create', own: o.color || null, rank: 1, done: film ? o.step === 'done' : o.status === 'done', locked: true, ...wholeDay(day) };
+}
+const workItems = (list, from, to) => list.filter((o) => o.due && (o.work || o.kind === 'vidplan') && o.status !== 'cancelled' && dateOf(o.due) >= from && dateOf(o.due) <= to).map(workItem);
 export const habitsOn = dueOn, habitDone = doneOn;
 function habitItem(d) {
   const all = habitsOn(d), n = all.filter((h) => habitDone(h, d)).length; if (!all.length) return null;
@@ -130,12 +139,12 @@ export function itemsIn(from, to = from) {
   const tz = calTz(), on = flags(), key = [from, to, tz, today(), JSON.stringify(on)].join('|'), hit = cache.get(key);
   const deps = [
     occurrences(from, to), on.tasks ? taskBlocks(from, to) : NONE, on.tasks ? store.all('task', LIVE) : NONE, on.birthdays ? store.all('person', LIVE) : NONE, on.birthdays ? store.all('countdown', LIVE) : NONE,
-    on.habits ? store.all('habit', LIVE) : NONE, store.all('calendar')
+    on.habits ? store.all('habit', LIVE) : NONE, store.all('calendar'), on.works ? store.all('project', LIVE) : NONE, on.works ? store.all('vidplan', LIVE) : NONE
   ];
   if (hit && deps.every((d, i) => d === hit.deps[i])) return hit.list;
-  const [events, blocks, tasks, people, marks] = deps, all = [
+  const [events, blocks, tasks, people, marks, , , projects, films] = deps, all = [
     ...events.map((o) => eventItem(o, tz, on.byCal)), ...blocks.map((o) => blockItem(o, tz)), ...dueItems(tasks, from, to, tz),
-    ...birthdayItems(people, from, to), ...markItems(marks, from, to), ...(on.habits ? habitItems(from, to) : [])
+    ...birthdayItems(people, from, to), ...markItems(marks, from, to), ...workItems([...projects, ...films], from, to), ...(on.habits ? habitItems(from, to) : [])
   ];
   const list = stackUp(all).filter((i) => i.to >= from && i.from <= to).sort(orderItems);
   if (cache.size > 80) cache.clear(); cache.set(key, { deps, list }); return list;
@@ -181,6 +190,7 @@ function CalRow({ c }) {
 // on：還沒動過開關時要不要顯示
 const EXTRAS = [
   { k: 'cal.showTasks', on: () => true, icon: 'list-checks', label: '待辦' }, { k: 'cal.showBirthdays', on: () => true, icon: 'cake', label: '生日與紀念日' }, { k: 'cal.showHabits', on: () => false, icon: 'sprout', label: '習慣' },
+  { k: 'cal.showWorks', on: () => true, icon: 'palette', label: '作品交稿與影片發布', need: 'creator' },
   { k: 'cal.festivals', on: lunarOn, icon: 'party-popper', label: '節日與節氣' }, { k: 'cal.lunar', on: () => true, icon: 'moon', label: '農曆' }, { k: 'cal.showProtect', on: () => true, icon: 'coffee', label: '留給自己的時間' }
 ];
 const Extra = ({ k, on, icon, label }) => html`<label class="cv-lay-s"><${Icon} n=${icon} /><span>${label}</span><${Toggle} on=${settings.get(k, on())} label=${label} onChange=${(v) => settings.set(k, v)} /></label>`;
@@ -190,7 +200,7 @@ function Layers() {
   const sync = () => import('./open.mjs').then((m) => m.openExtra('sync'));
   return html`<div class="cv-lay"><section><h4>行事曆</h4>${rows(mine)}<button type="button" class="cv-lay-add" onClick=${addCalendar}><${Icon} n="plus" />新增行事曆</button></section>
     <section><h4>訂閱</h4>${rows(feeds)}<button type="button" class="cv-lay-add" onClick=${sync}><${Icon} n="rss" />${feeds.length ? '管理訂閱與同步' : '訂閱別的日曆'}</button></section>
-    <section><h4>一起顯示</h4>${EXTRAS.map((x) => html`<${Extra} key=${x.k} ...${x} />`)}</section>
+    <section><h4>一起顯示</h4>${EXTRAS.filter((x) => !x.need || isOn(x.need)).map((x) => html`<${Extra} key=${x.k} ...${x} />`)}</section>
     <${Field} label="顏色跟著"><${Seg} block label="顏色跟著" value=${settings.get('cal.paint', 'category')} onChange=${(v) => settings.set('cal.paint', v)} options=${PAINTS} /></${Field}></div>`;
 }
 export function openLayers(anchor) { return isPhone.peek() || !anchor ? sheet(() => html`<${Layers} />`, { title: '圖層', size: 's' }) : popover(anchor, () => html`<${Layers} />`, { width: 320, cls: 'cv-lay-pop' }); }

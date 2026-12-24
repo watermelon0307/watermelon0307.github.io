@@ -42,7 +42,9 @@ const EVENTS = [
   [G`${EVERY}(${EVENT_WORD})(?:快?要?開始)?(?:之?前)\s*的?\s*${LENGTH}(?:前)?(?:的?時候)?`, (h) => ({ type: 'event.start', beforeMinutes: minutes(h.m[2], h.m[3]), ...eventFilter(h.m[1]) })],
   [G`${EVERY}(${EVENT_WORD})(?:快?要?開始)?(?:之?前)\s*(?=先|自動|提醒|通知|叫|告訴|跟|幫|把|整理|準備|列|，|,)`, (h) => ({ type: 'event.start', beforeMinutes: 10, ...eventFilter(h.m[1]), $ask: { kind: 'before', of: 'event' } })],
   [G`${EVERY}(${EVENT_WORD})(?:一?開始)\s*${AFTER}`, (h) => ({ type: 'event.start', beforeMinutes: 0, ...eventFilter(h.m[1]) })],
-  [G`${EVERY}(?:(${EVENT_WORD})(?:結束|開完|上完)了?|(開完會|下課|散會|上完課))\s*${AFTER}`, (h) => ({ type: 'event.end', ...eventFilter(h.m[1] || (R`課`.test(h.m[2] || '') ? '課' : '會議')) })],
+  // 說「標記、打勾」或「日程完成」是自己按的；「會議完成後」說的是時間到了、開完了，算結束
+  [G`${EVERY}(?:(${EVENT_WORD})(?:被)?(?:標記(?:成|為)?|勾選?|打勾)完成了?|標記(${EVENT_WORD})(?:為|成)?完成了?|(日程|行程)完成了?|(?:標記)?完成了?(?:一[個件])?(日程|行程))\s*${AFTER}`, (h) => ({ type: 'event.done', ...eventFilter(h.m[1] || h.m[2]) })],
+  [G`${EVERY}(?:(${EVENT_WORD})(?:結束|開完|上完|完成)了?|(開完會|下課|散會|上完課))\s*${AFTER}`, (h) => ({ type: 'event.end', ...eventFilter(h.m[1] || (R`課`.test(h.m[2] || '') ? '課' : '會議')) })],
   [G`${EVERY}(?:有)?(?:匯入|匯進|上傳|加入|放進來?|新增|拖進來?|存入|存了?|下載|收到|拍了?|錄完?|錄了?)(?:了|好)?(?:一[個支部段張份則首])?(?:新的?)?\s*(${FILE_WORD})(?:檔案?)?(?:進來|到芝芝)?\s*${AFTER}`, (h) => ({ type: 'file.added', types: fileTypes(h.m[1]) })],
   [G`${EVERY}(?:有)?(?:新的?)?(${FILE_WORD})(?:檔案?)?(?:匯入|上傳|加入|放進來|進來)\s*${AFTER}`, (h) => ({ type: 'file.added', types: fileTypes(h.m[1]) })],
   [G`${EVERY}有新的?(${FILE_WORD})(?:檔案?)?\s*${AFTER}`, (h) => ({ type: 'file.added', types: fileTypes(h.m[1]) })],

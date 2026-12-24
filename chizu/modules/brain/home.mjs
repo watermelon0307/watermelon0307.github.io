@@ -5,16 +5,17 @@ import { store } from '../../core/store.mjs';
 import { routeOf, titleOf } from '../../core/registry.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Btn, Empty, Icon, IconBtn, Progress, cx, menu, useAsync, useMore } from '../../core/ui.mjs';
+import { Btn, Empty, Icon, IconBtn, Progress, cx, menu, useMore } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { excerptOf } from '../notes/data.mjs';
 import { mapOf, para, pool, stampOf, startNew, topicName, useTopics } from './data.mjs';
 import { PARA } from './think.mjs';
 import { likeEdges, overview, toneOf, within } from './scene.mjs';
+import { MapBox } from './map-box.mjs';
 import { GapsInfo, GhostInfo, HubsInfo, Lately, NoteInfo, TopicInfo } from './info.mjs';
 
 const LAYS = [{ v: 'force', label: '自由' }, { v: 'tree', label: '樹狀' }, { v: 'radial', label: '放射' }, { v: 'concentric', label: '同心圓' }, { v: 'circle', label: '圓形' }];
-const BY = [{ v: 'topic', label: '主題' }, { v: 'para', label: 'PARA' }, { v: 'tag', label: '標籤' }], LOOK = { list: false, whole: false, orphans: true, ghosts: true, kind: false, rel: false, lay: 'force' };
+const BY = [{ v: 'topic', label: '主題' }, { v: 'para', label: 'PARA' }, { v: 'tag', label: '標籤' }], LOOK = { list: false, whole: false, orphans: true, ghosts: true, kind: false, rel: false, lay: 'force', space: false };
 
 export function Home({ route, topic, onIds }) {
   const pane = usePane(), t = useTopics(), list = pool(), key = stampOf(list), g = useMemo(() => mapOf(list), [key]), look = { ...LOOK, ...settings.get('brain.look', {}) }, setLook = (p) => settings.set('brain.look', (v = {}) => ({ ...v, ...p })), by = settings.get('brain.by', 'topic');
@@ -22,8 +23,9 @@ export function Home({ route, topic, onIds }) {
   const setPick = (p) => { setPickOnly(p); setSel(null); setPanel(''); setOpened([]); setPlay(false); };
   useEffect(() => { if (topic) setPick({ type: 'topic', id: topic }); }, [topic]);
   useEffect(() => { if (route.query.play === '1') { setPickOnly(null); setPlay(true); } }, [route.query.play]);
+  useEffect(() => { if (route.query.near && store.peek(route.query.near)) setPickOnly({ type: 'near', id: route.query.near }); }, [route.query.near]);
   const groups = useMemo(() => groupsOf(by, t, list), [by, t, key]), ids = useMemo(() => idsOf(pick, t, list), [pick, t, key]), few = t.ready && t.topics.length < 2;
-  const scene = useMemo(() => sceneOf({ t, g, pick, ids, opened, look: { ...look, whole: look.whole || few || play }, play }), [t, g, pick, ids, opened, look.whole, look.orphans, look.ghosts, look.kind, few, play]);
+  const scene = useMemo(() => sceneOf({ t, g, pick, ids, opened, look: { ...look, whole: look.whole || few || play || look.space }, play }), [t, g, pick, ids, opened, look.whole, look.space, look.orphans, look.ghosts, look.kind, few, play]);
   useEffect(() => { onIds?.(sel && store.peek(sel) ? [sel] : ids.slice(0, 20)); }, [sel, pick]);
   if (!list.length) return html`<div class="br-none"><${Empty} art=${html`<${Chizu} state="idle" size=${120} />`} title="還沒有東西可以想" text="寫幾則筆記，這裡會自己分出主題。" action=${html`<${Btn} kind="primary" icon="plus" onClick=${() => startNew()}>寫第一則</${Btn}>`} /></div>`;
   const chosen = sel && (t.topics.find((x) => x.id === sel) || store.peek(sel) || scene.nodes.find((n) => n.id === sel)), side = html`<${Side} by=${by} groups=${groups} pick=${pick} onPick=${setPick} count=${list.length} chips=${pane.size !== 'wide'} />`;
@@ -33,10 +35,10 @@ export function Home({ route, topic, onIds }) {
     ${side}
     <div class="br-mid">${(!narrow || finding) && html`<${AskBar} pick=${pick} t=${t} handle=${handle} auto=${finding} onDone=${() => setFinding(false)} />`}
       <section class="br-stage" aria-label=${look.list ? '清單' : '圖'}>
-        <header><${Crumb} pick=${pick} t=${t} n=${pick ? ids.length : list.length} onBack=${() => setPick(null)} opened=${look.whole ? [] : opened} />
+        <header><${Crumb} pick=${pick} t=${t} n=${pick ? ids.length : list.length} onBack=${() => setPick(null)} opened=${look.whole || look.space ? [] : opened} />
           ${narrow && html`<${IconBtn} n="magnifying-glass" label="找一則或問問題" on=${finding} onClick=${() => { setFinding(!finding); if (finding) handle.current?.clear?.(); }} />`}<${IconBtn} n=${look.list ? 'network' : 'list'} label=${look.list ? '看圖' : '看清單'} onClick=${() => setLook({ list: !look.list })} />
-          ${!look.list && html`<${IconBtn} n="sliders" label="圖上要畫什麼" on=${look.whole || look.kind || look.rel || look.lay !== 'force' || !look.orphans || !look.ghosts} onClick=${(e) => lookMenu(e, { look, setLook, panel, setPanel, onPlay: () => { setPickOnly(null); setPlay(true); } })} />`}</header>
-        ${look.list ? html`<${Rows} ids=${pick ? ids : list.map((o) => o.id)} t=${t} sel=${sel} onPick=${(id) => (pane.size === 'narrow' ? pane.go(routeOf(store.peek(id))) : setSel(id))} />` : html`<${Picture} t=${t} scene=${scene} pick=${pick} opened=${opened} setOpened=${setOpened} play=${play} onStop=${() => setPlay(false)} look=${look} few=${few} handle=${handle} onSel=${(n) => { setPanel(''); setSel(n?.id || null); }} onIn=${(n) => (n.kind === 'topic' ? setPick({ type: 'topic', id: n.id }) : n.ghost ? setSel(n.id) : pane.go(routeOf(store.peek(n.id)) || '#/notes'))} />`}
+          ${!look.list && html`<${IconBtn} n="sliders" label="圖上要畫什麼" on=${look.kind || !look.orphans || !look.ghosts || (!look.space && (look.whole || look.rel || look.lay !== 'force'))} onClick=${(e) => lookMenu(e, { look, setLook, panel, setPanel, onPlay: () => { setPickOnly(null); setPlay(true); } })} />`}</header>
+        ${look.list ? html`<${Rows} ids=${pick ? ids : list.map((o) => o.id)} t=${t} sel=${sel} onPick=${(id) => (pane.size === 'narrow' ? pane.go(routeOf(store.peek(id))) : setSel(id))} />` : html`<${Picture} t=${t} scene=${scene} pick=${pick} opened=${opened} setOpened=${setOpened} play=${play} onStop=${() => setPlay(false)} look=${look} setLook=${setLook} few=${few} handle=${handle} onSel=${(n) => { setPanel(''); setSel(n?.id || null); }} onIn=${(n) => (n.kind === 'topic' ? setPick({ type: 'topic', id: n.id }) : n.ghost ? setSel(n.id) : pane.go(routeOf(store.peek(n.id)) || '#/notes'))} />`}
         ${t.busy && !t.ready && html`<div class="br-wait" role="status"><p>正在讀你寫過的 ${list.length} 則</p><${Progress} /></div>`}
       </section></div>
     <aside class="br-info">${info}</aside></div>`;
@@ -56,8 +58,9 @@ function sceneOf({ t, g, pick, ids, opened, look, play }) {
   const from = new Date(Date.now() - 365 * 864e5).toISOString(); return { nodes: s.nodes.map((n) => ({ ...n, time: n.time < from ? from : n.time })), edges };
 }
 function lookMenu(e, { look, setLook, panel, setPanel, onPlay }) {
-  menu(e.currentTarget, [{ label: '每一則都畫出來', icon: 'network', checked: look.whole, run: () => setLook({ whole: !look.whole }) }, { label: '依種類上色', icon: 'palette', checked: look.kind, run: () => setLook({ kind: !look.kind }) }, { label: '寫出關係名稱', icon: 'link', checked: look.rel, run: () => setLook({ rel: !look.rel }) }, { label: '排法', icon: 'waypoints', sub: LAYS.map((l) => ({ label: l.label, checked: look.lay === l.v, run: () => setLook({ lay: l.v }) })) }, { label: '沒連到任何東西的', icon: 'circle-dashed', checked: look.orphans, run: () => setLook({ orphans: !look.orphans, whole: true }) }, { label: '還沒寫的', icon: 'circle-dashed', checked: look.ghosts, run: () => setLook({ ghosts: !look.ghosts, whole: true }) }, '-',
-    { label: '最中心的幾則', icon: 'star', checked: panel === 'hubs', run: () => setPanel(panel === 'hubs' ? '' : 'hubs') }, { label: '中間缺了什麼', icon: 'unplug', checked: panel === 'gaps', run: () => setPanel(panel === 'gaps' ? '' : 'gaps') }, { label: '回放這一年', icon: 'play', run: onPlay }]);
+  const flat = !look.space;                                                     // 立體的本來就每一則都在、位置自己排，這幾項用不到
+  menu(e.currentTarget, [flat && { label: '每一則都畫出來', icon: 'network', checked: look.whole, run: () => setLook({ whole: !look.whole }) }, { label: '依種類上色', icon: 'palette', checked: look.kind, run: () => setLook({ kind: !look.kind }) }, flat && { label: '寫出關係名稱', icon: 'link', checked: look.rel, run: () => setLook({ rel: !look.rel }) }, flat && { label: '排法', icon: 'waypoints', sub: LAYS.map((l) => ({ label: l.label, checked: look.lay === l.v, run: () => setLook({ lay: l.v }) })) }, { label: '沒連到任何東西的', icon: 'circle-dashed', checked: look.orphans, run: () => setLook({ orphans: !look.orphans, whole: true }) }, { label: '還沒寫的', icon: 'circle-dashed', checked: look.ghosts, run: () => setLook({ ghosts: !look.ghosts, whole: true }) }, '-',
+    { label: '最中心的幾則', icon: 'star', checked: panel === 'hubs', run: () => setPanel(panel === 'hubs' ? '' : 'hubs') }, { label: '中間缺了什麼', icon: 'unplug', checked: panel === 'gaps', run: () => setPanel(panel === 'gaps' ? '' : 'gaps') }, { label: '回放這一年', icon: 'play', run: onPlay }].filter(Boolean));
 }
 
 function Side({ by, groups, pick, onPick, count, chips }) {
@@ -79,10 +82,10 @@ function Crumb({ pick, t, n, onBack, opened }) {
   const topic = pick.type === 'topic' && t.topics.find((x) => x.id === pick.id), name = topic ? topicName(topic) : pick.type === 'para' ? PARA.find((p) => p.id === pick.id)?.name : pick.type === 'near' ? `「${titleOf(store.peek(pick.id) || {})}」附近` : pick.type === 'none' ? '還沒歸類' : pick.id;
   return html`<h2><button type="button" onClick=${onBack}><${Icon} n="caret-left" size=${18} />全部</button><span>${name}</span>${pick.type !== 'near' && html`<small>${n} 則</small>`}</h2>`;
 }
-function Picture({ t, scene, pick, opened, setOpened, play, onStop, look, few, handle, onSel, onIn }) {
-  const [m, err, again] = useAsync(() => import('../../graph/view.mjs'), []), pane = usePane(), box = useRef(null), zoom = useRef({ base: 0, hand: false, timer: 0 }), top = !pick && !look.whole && !few && !play;
+function Picture({ t, scene, pick, opened, setOpened, play, onStop, look, setLook, few, handle, onSel, onIn }) {
+  const pane = usePane(), box = useRef(null), zoom = useRef({ base: 0, hand: false, timer: 0 }), top = !pick && !look.whole && !few && !play && !look.space;
   useEffect(() => { zoom.current.hand = false; }, [pick, look.whole, play]);
-  useEffect(() => { if (!play) return; const id = setTimeout(() => handle.current?.play?.(), 900); return () => clearTimeout(id); }, [play, m]);
+  useEffect(() => { if (!play) return; const id = setTimeout(() => handle.current?.play?.(), 900); return () => clearTimeout(id); }, [play]);
   // 放大到夠近，就把中間那個主題打開；縮回去就收起來。只算人自己縮放的，圖自動對齊畫面時不算
   const onZoom = useCallback((z) => {
     const s = zoom.current; clearTimeout(s.timer); if (!s.hand) s.base = z; if (!top || !s.hand || !s.base) return;
@@ -91,10 +94,10 @@ function Picture({ t, scene, pick, opened, setOpened, play, onStop, look, few, h
       else if (z < s.base * 1.2 && opened.length) setOpened([]);
     }, 160);
   }, [top, opened, scene]);
-  if (err) return html`<${Empty} icon="wifi-off" title="圖沒有載入成功" text="檢查一下網路再試一次。" action=${html`<${Btn} onClick=${again}>再試一次</${Btn}>`} />`; if (!m || (!t.ready && top)) return html`<div class="br-pic" ref=${box} />`;
+  if (!t.ready && top) return html`<div class="br-pic" ref=${box} />`;
   const tools = pane.size === 'narrow' ? ['time', 'depth'] : ['zoom', 'time', 'depth'];
   const hand = () => { zoom.current.hand = true; };
-  return html`<div class="br-pic" ref=${box} onWheelCapture=${hand} onPointerDownCapture=${hand}><${m.GraphView} key=${pick?.type === 'near' ? 'near' : play ? 'play' : 'map'} nodes=${scene.nodes} edges=${scene.edges} handle=${handle} label="知識地圖" onZoom=${onZoom} onOptions=${(p) => { if (play && p.timeline === false) onStop(); }} onSelect=${onSel} onOpen=${onIn}
+  return html`<div class="br-pic" ref=${box} onWheelCapture=${hand} onPointerDownCapture=${hand}><${MapBox} key=${pick?.type === 'near' ? 'near' : play ? 'play' : 'map'} space=${look.space} onSpace=${(space) => setLook({ space })} locked=${play} nodes=${scene.nodes} edges=${scene.edges} handle=${handle} label="知識地圖" onZoom=${onZoom} onOptions=${(p) => { if (play && p.timeline === false) onStop(); }} onSelect=${onSel} onOpen=${onIn}
     options=${{ colorBy: 'auto', sizeBy: top ? 'weight' : 'links', layout: play ? 'force' : look.lay, labelScale: top ? 3 : 1.2, spacing: top ? 1.3 : 1, cluster: top ? 0 : 0.35, hulls: !top && !pick && !look.kind, showRel: look.rel, arrows: !top, tools, timeline: play, groupNames: Object.fromEntries([...t.topics.map((x) => [x.id, topicName(x)]), ['none', '還沒歸類'], ['ghost', '還沒寫的']]), kindNames: { topic: '主題' }, ...(pick?.type === 'near' && { focus: pick.id, depth: 1 }) }} /></div>`;
 }
 function Rows({ ids, sel, onPick, t }) {

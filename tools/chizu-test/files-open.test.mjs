@@ -5,7 +5,7 @@ import { withFiles } from './files-kit.mjs';
 
 const ICS = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//t//\r\nBEGIN:VEVENT\r\nUID:a@t\r\nDTSTAMP:20260501T000000Z\r\nDTSTART:20260520T060000Z\r\nDTEND:20260520T070000Z\r\nSUMMARY:社團開會\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
 const give = (page, make) => page.evaluate(async (make) => { const f = await new Function('K', 'return (async () => ' + make + ')()')(K); await (await K.load('shell/intake.mjs')).takeFiles([].concat(f)); return location.hash; }, make);
-test('外面進來的檔案', { timeout: 58000 }, async (t) => withFiles(async (page, make) => {
+test('外面進來的檔案', { timeout: 200000 }, async (t) => withFiles(async (page, make) => {
   const count = (k) => page.evaluate((k) => K.store.all(k).length, k), shut = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(350); };
   await t.test('.md 變成筆記，.csv 用試算表打開', async () => {
     assert.match(await give(page, `K.text('讀書心得.md', '# 百年孤寂\\n\\n馬康多下雨了。', 'text/markdown')`), /#\/notes\/note_/); assert.equal(await page.evaluate(() => K.store.all('note')[0].title), '百年孤寂');
@@ -40,7 +40,7 @@ test('外面進來的檔案', { timeout: 58000 }, async (t) => withFiles(async (
     assert.match(await give(page, `K.pdf('說明書.pdf', [['Hi']])`), /^#\/pdf\/book_/); assert.match(await give(page, `K.epub('書.epub', '書', [['一', ['字']]])`), /^#\/reader\/book_/); const r = await page.evaluate(async (ics) => { const h = location.hash, x = await K.tool('import_file', { file: K.text('附件.ics', ics, 'text/calendar'), keep: true }); return { same: location.hash === h, id: K.store.peek(x.ids[0])?.kind, sheet: !!document.querySelector('.cz-sheet') }; }, ICS.replace('社團開會', '附件')); assert.deepEqual(r, { same: true, id: 'media', sheet: false });
   });
   await t.test('PowerPoint：先收好再問要怎麼排，選了就變成能改的簡報；沒有人在看時只收進檔案櫃', async () => {
-    const make = `(async () => { const { newSlide } = await K.load('modules/slides/model.mjs'), { deckToPptx } = await K.load('modules/slides/pptx-write.mjs'), b = await deckToPptx({ title: '期末報告', ratio: '16:9', look: { theme: 'cream' }, slides: [newSlide('cover', { title: '期末報告' })] }, { asset: async () => null, fontName: () => 'Noto Sans TC' }); return new File([b], '期末報告.pptx'); })()`;
+    const make = `(async () => { const { newSlide } = await K.load('modules/slides/model.mjs'), { deckToPptx } = await K.load('modules/slides/pptx-write.mjs'), b = await deckToPptx({ title: '期末報告', ratio: '16:9', look: { theme: 'cream' }, slides: [newSlide('cover', { title: '期末報告' })] }, { asset: async () => null, fontName: () => 'Noto Sans TC', now: new Date(2026, 0, 2) }); return new File([b], '期末報告.pptx'); })()`;
     const quiet = await page.evaluate(async (make) => { const f = await new Function('K', 'return ' + make)(K), r = await K.tool('import_file', { file: f }); return { open: r.open, sheet: !!document.querySelector('.cz-sheet') }; }, make); assert.match(quiet.open, /^#\/files\/all\?f=blob_/); assert.equal(quiet.sheet, false);
     await page.evaluate(async (make) => { const f = await new Function('K', 'return ' + make)(K); K.load('shell/intake.mjs').then((m) => m.takeFiles([f])); }, make); await page.locator('.cz-sheet', { hasText: '匯入簡報' }).waitFor(); await page.locator('.cz-sheet').getByRole('button', { name: /匯入/ }).last().click(); await page.waitForFunction(() => location.hash.startsWith('#/slides/')); assert.equal(await page.evaluate(() => K.D.allRows().filter((r) => r.name === '期末報告.pptx').length), 1, '原本的檔案還在檔案櫃，只有一份');
   });

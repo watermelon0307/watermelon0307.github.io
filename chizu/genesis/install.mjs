@@ -12,6 +12,7 @@ import { compOf } from './catalog.mjs';
 import { needName } from './runtime.mjs';
 import { toValues } from './scope.mjs';
 import { dupesOf } from '../views/rules.mjs';
+import { modeFor } from './flow-mode.mjs';
 
 const HOME = (id) => '#/genesis/app/' + id, FLOW_TABLE = 'table:';
 const alive = (id) => { const o = id && store.peek(id); return o && !o.deletedAt ? o : null; };
@@ -35,7 +36,13 @@ function putRows(tables, spec) {
   const later = []; for (const t of spec.tables) { if (t.kind || !tables[t.id] || !t.rows?.length) continue; const src = collectionSource(tables[t.id]), rel = t.fields.filter((f) => f.type === 'relation'); const values = t.rows.map((r) => { const v = {}; for (const f of src.fields) { const raw = f.main ? r.title ?? r.name ?? r[f.name] : r[f.id] ?? r[f.name]; if (raw === undefined || rel.some((x) => x.id === f.id)) continue; try { Object.assign(v, toValues(src, { [f.main ? 'title' : f.id]: raw })); } catch { /* 範例資料裡看不懂的一格留空，不擋住整個應用 */ } } return v; }); const made = src.createMany(values); if (rel.length) later.push([t, rel, made]); }
   for (const [t, rel, made] of later) made.forEach((o, i) => { for (const f of rel) { const raw = t.rows[i][f.id] ?? t.rows[i][f.name]; if (raw === undefined) continue; const src = collectionSource(tables[t.id]), ids = list(raw).map((x) => src.idOf(typeof x === 'object' ? x.title || x.id : x, src.field(f.id))).filter(Boolean); if (ids.length) src.set(o.id, f.id, ids); } });
 }
-const flowFor = (a, app, tables) => { const { id: _, ...f } = normalizeFlow(mapText(a.flow, (s) => (s.startsWith(FLOW_TABLE) && tables[s.slice(6)] ? tables[s.slice(6)] : s))); return { ...f, title: a.name, desc: a.desc || f.desc || '', enabled: false, appId: app }; };
+function flowFor(a, app, tables) {
+  const { id: _, ...f } = normalizeFlow(mapText(a.flow, (s) => (s.startsWith(FLOW_TABLE) && tables[s.slice(6)] ? tables[s.slice(6)] : s))), executionMode = modeFor(f, Object.values(tables), a.flow.executionMode && f.executionMode);
+  // 檔案裡寫「已經允許過」不算數：會用到什麼，打開開關的時候才問這台的人
+  return { ...f, title: a.name, desc: a.desc || f.desc || '', enabled: false, granted: [], appId: app, executionMode, modeSet: executionMode === 'auto' || undefined };
+}
+// 步驟換了，人自己挑過的「先問我」留著；挑的是完全自動，新的步驟也要夠單純才算數
+const keepMode = (old, next) => (old.modeSet && old.executionMode !== 'auto' ? { ...next, executionMode: old.executionMode, modeSet: true } : next);
 
 /** 安裝：建立應用與它的資料庫。格式有錯會丟 Error（.problems 是清單），不會裝一半 */
 export function installApp(json, { rows = true, by = 'user', from = null } = {}) {
@@ -67,12 +74,13 @@ export function syncTables(app, spec, { dropTables = [] } = {}) {
   }
   for (const t of dropTables) { const c = alive(tables[t]); if (c) store.remove([c.id, ...store.all('record').filter((r) => r.collectionId === c.id).map((r) => r.id)]); delete tables[t]; } return tables;
 }
-function syncFlows(app, spec, tables) { const flows = { ...app.flows }; for (const a of spec.automations) { if (!a.flow) continue; const old = app.spec?.automations?.find((x) => x.id === a.id); if (!alive(flows[a.id])) flows[a.id] = store.create('flow', flowFor(a, app.id, tables)).id; else if (old && !same(old.flow, a.flow)) store.update(flows[a.id], flowFor(a, app.id, tables)); } return flows; }
+function syncFlows(app, spec, tables) { const flows = { ...app.flows }; for (const a of spec.automations) { if (!a.flow) continue; const old = app.spec?.automations?.find((x) => x.id === a.id); if (!alive(flows[a.id])) flows[a.id] = store.create('flow', flowFor(a, app.id, tables)).id; else if (old && !same(old.flow, a.flow)) store.update(flows[a.id], keepMode(store.peek(flows[a.id]), flowFor(a, app.id, tables))); } return flows; }
 
 /** 換成新的規格：先留一份版本，再一次改完，可以一步復原 */
-export async function saveSpec(id, json, { label = '修改應用', note = '', dropTables = [] } = {}) {
+export async function saveSpec(id, json, { label = '修改應用', note = '', dropTables = [], before, after } = {}) {
   const { spec } = good(json); if (!alive(id)) throw new Error('這個應用已經不在了，可能被刪到垃圾桶。'); await snapshot(id, note || label, { label: note, force: true });
-  return store.tx(label, () => { const app = store.peek(id), tables = syncTables(app, spec, { dropTables }), flows = syncFlows(app, spec, tables); return store.update(id, { title: spec.name, desc: spec.desc, icon: spec.icon, color: spec.color, spec, tables, flows }); });
+  // before、after：跟著這次修改一起換資料（幾分制的換算），同一次復原就全部回去
+  return store.tx(label, () => { before?.(); const app = store.peek(id), tables = syncTables(app, spec, { dropTables }), flows = syncFlows(app, spec, tables), out = store.update(id, { title: spec.name, desc: spec.desc, icon: spec.icon, color: spec.color, spec, tables, flows }); after?.(); return out; });
 }
 export function dropApp(id, { data = true } = {}) { const app = appOf(id); if (!app) return; const cols = data ? Object.values(app.tables || {}).filter(alive) : [], recs = store.all('record').filter((r) => cols.includes(r.collectionId)).map((r) => r.id); store.remove([app.id, ...cols, ...recs, ...Object.values(app.flows || {}).filter(alive)], { label: `刪除「${app.title}」` }); }
 

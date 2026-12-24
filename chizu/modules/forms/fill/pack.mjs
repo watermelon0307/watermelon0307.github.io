@@ -3,6 +3,8 @@
 const enc = new TextEncoder(), dec = new TextDecoder('utf-8', { fatal: true });
 export const ANSWER = 'CZ1', FORM = 'CF1', SEALED = 'CE1';
 export const MAX_OUT = 40 * 1048576;
+/** 收下的人回一聲的地方。編號寫在加密的內容裡，解得開的人才知道 */
+export const okTopic = (ref) => 'chizu-ok-' + ref;
 
 export function toUrl(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 export const fromUrl = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));

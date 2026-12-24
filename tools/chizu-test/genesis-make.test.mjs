@@ -21,7 +21,7 @@ after(() => setTimeout(() => process.exit(process.exitCode || 0), 50));
 const make = (said, rows) => installApp(buildDraft({ ...composeDraft(said), samples: !!rows }).spec, { rows: true }), main = (app) => appTables(app).find((t) => !t.kind), me = { source: 'user' };
 const cover = (app, title, more) => main(app).source.create({ title, ...more });
 
-test('骨架：48 個，十五種都有，每一個都裝得起來、試跑全過', async () => {
+test('骨架：十五種都有，每一個都裝得起來、試跑全過', async () => {
   assert.ok(TEMPLATES.length >= 24); assert.deepEqual(GROUPS.filter(([id]) => !TEMPLATES.some((t) => t.group === id)).map(([, n]) => n), []);
   const bad = []; for (const t of TEMPLATES) { const spec = normalizeApp(t.make()).spec, wrong = checkSpec(spec).filter((x) => x.level === 'error'); if (wrong.length) bad.push(`${t.name}：${wrong[0].text}`); const r = await runTests(spec); for (const x of r.results || r) if (!x.ok) bad.push(`${t.name}：${x.title}`); } assert.deepEqual(bad, []);
 });

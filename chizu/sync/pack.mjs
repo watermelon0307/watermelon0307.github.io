@@ -2,6 +2,7 @@
 import { store } from '../core/store.mjs';
 import { db } from '../core/db.mjs';
 import { today, hm } from '../core/time.mjs';
+import { calTz } from '../core/agenda.mjs';
 import { ALL, isPrivate } from './parts.mjs';
 import { sealFile } from './restore.mjs';
 import { RepoError } from './repo.mjs';
@@ -17,11 +18,11 @@ export async function packAll({ parts = ALL, secret = false, password = '', repo
   if (secret) { const safe = await import('../modules/vault/io.mjs').then((m) => m.vaultCopy?.()).catch(() => null); if (safe) files['密碼箱/密碼箱.txt'] = safe; }
   const zip = await zipOf(files); report({ text: password ? '加密' : '打包', at: 0.9 }); return { blob: password ? await sealFile(await bytesOf(zip), password) : zip, name: `芝芝備份 ${stamp()}.${password ? 'chizu' : 'zip'}`, count: plan.counts.filter((c) => c.v !== 'files').reduce((n, c) => n + c.n, 0), files: plan.files.filter((f) => f.read).length, hidden: plan.hidden };
 }
-/** 筆記變成 Markdown 資料夾，Obsidian 直接打得開 */
+/** 筆記和日程變成 Markdown 資料夾，Obsidian 直接打得開；指定了 notes 就只有那幾則 */
 export async function packMarkdown({ notes } = {}) {
-  const { objectsToVault } = await import('../fmt/obsidian.mjs'), list = (notes || store.all('note')).filter((o) => !isPrivate(o)); if (!list.length) throw new RepoError('還沒有筆記可以帶走', 'empty');
+  const { objectsToVault } = await import('../fmt/obsidian.mjs'), list = (notes || store.all('note')).filter((o) => !isPrivate(o)), events = notes ? [] : store.all('event').filter((o) => !isPrivate(o) && !store.peek(o.calendarId)?.readonly); if (!list.length && !events.length) throw new RepoError('還沒有筆記或日程可以帶走', 'empty');
   const need = new Set(list.flatMap((o) => [...blobsIn(o)])), rows = (await db.getMany('blobs', [...need])).filter((b) => b?.blob), attachments = []; for (const b of rows) attachments.push({ id: b.id, name: b.name, bytes: await bytesOf(b.blob) });
-  return { blob: await zipOf(objectsToVault({ notes: list, folders: store.all('folder'), attachments })), name: `芝芝筆記 ${stamp()}.zip`, count: list.length, files: attachments.length };
+  return { blob: await zipOf(objectsToVault({ notes: list, folders: store.all('folder'), attachments, events }, { tz: calTz() })), name: `芝芝筆記 ${stamp()}.zip`, count: list.length + events.length, files: attachments.length };
 }
 export async function packICS() { const { toICS } = await import('../cal/ics.mjs'), list = [...store.all('event'), ...store.all('task').filter((t) => t.due && t.status !== 'cancelled')]; if (!list.length) throw new RepoError('還沒有日程可以帶走', 'empty'); return { blob: new Blob([toICS(list, { name: '芝芝' })], { type: 'text/calendar;charset=utf-8' }), name: `芝芝行事曆 ${stamp()}.ics`, count: list.length }; }
 const SHEETS = {

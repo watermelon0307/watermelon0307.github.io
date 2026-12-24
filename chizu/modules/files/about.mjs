@@ -4,7 +4,7 @@ import { signal } from '../../core/lib.mjs';
 import { db } from '../../core/db.mjs';
 import { blobs } from '../../core/blobs.mjs';
 
-const KEY = 'files.about', TEXT = 'files.text:', THUMB = 'files.thumb:';
+const KEY = 'files.about', TEXT = 'files.text:', THUMB = 'files.thumb:', FINE = 'files.fine:';
 let map = {}, loading = null, timer = 0; const texts = new Map(); let textsLoading = null;
 export const aboutTick = signal(0), indexing = signal(null);                   // indexing：{ done, total }，正在讀文件內容
 export const aboutOf = (id) => map[id] || {};
@@ -17,8 +17,10 @@ export const textOf = (id) => texts.get(id) || '';
 export const loadTexts = () => (textsLoading ||= (async () => { const keys = (await db.keys('kv')).filter((k) => typeof k === 'string' && k.startsWith(TEXT)), vals = await db.getMany('kv', keys); keys.forEach((k, i) => { if (typeof vals[i] === 'string') texts.set(k.slice(TEXT.length), vals[i]); }); aboutTick.value++; })().catch(() => {}));
 export function keepText(id, text) { texts.set(id, text); db.kvSet(TEXT + id, text).catch(() => {}); setAbout(id, { read: 1 }); }
 export const thumbOf = (id) => db.kvGet(THUMB + id), keepThumb = (id, blob) => db.kvSet(THUMB + id, blob).catch(() => {});
+/** 細看用的資料（fine.mjs）。比較大份，一張一筆分開放，要比的時候才讀 → [資料或 undefined] */
+export const finesOf = (ids) => db.getMany('kv', ids.map((i) => FINE + i)).catch(() => []), keepFine = (id, v) => db.kvSet(FINE + id, v).catch(() => {});
 /** 檔案不在了，算過的東西一起清掉 */
-export async function forget(ids) { const gone = ids.filter((i) => map[i]); if (gone.length) { map = { ...map }; gone.forEach((i) => delete map[i]); save(); } ids.forEach((i) => texts.delete(i)); await db.kvWrite([], ids.flatMap((i) => [TEXT + i, THUMB + i])).catch(() => {}); }
+export async function forget(ids) { const gone = ids.filter((i) => map[i]); if (gone.length) { map = { ...map }; gone.forEach((i) => delete map[i]); save(); } ids.forEach((i) => texts.delete(i)); await db.kvWrite([], ids.flatMap((i) => [TEXT + i, THUMB + i, FINE + i])).catch(() => {}); }
 
 let queue = [], running = false;
 const READABLE = new Set(['pdf', 'doc', 'sheet', 'slide', 'text', 'book', 'code']);
@@ -31,3 +33,5 @@ export function readAll(rows) {
     while (queue.length) { const r = queue.shift(); indexing.value = { done: done++, total: done + queue.length }; try { const b = await blobs.blob(r.id), t = b ? await textOfFile(b, r.name) : ''; keepText(r.id, t); } catch { setAbout(r.id, { read: 0 }); } await new Promise((ok) => setTimeout(ok, 30)); }
   })().finally(() => { running = false; indexing.value = null; });
 }
+/** 圖片描述（請芝芝看圖寫的、自己寫的）攤成一串字。o 是 media 物件，或檔案櫃的一列 */
+export const sceneText = (o) => (o?.scene ? [o.scene.text, ...(o.scene.words || [])].filter(Boolean).join(' ') : '');

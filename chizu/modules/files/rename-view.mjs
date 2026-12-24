@@ -4,7 +4,7 @@ import { settings } from '../../core/settings.mjs';
 import { Btn, IconBtn, Icon, Input, Select, Seg, Stepper, Toggle, Chip, sheet, menu, toast, loadCSS } from '../../core/ui.mjs';
 import { RULES, newRule, wrongWith, plan, changedPart, DATE_FORMS, dateText } from './rename.mjs';
 import { aboutOf } from './about.mjs';
-import { rename } from './data.mjs';
+import { rename, SORT } from './data.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
 const START = [
@@ -25,7 +25,7 @@ function Fields({ r, put }) {
   const wrong = wrongWith(r); return html`${text('find', '找', '例如：^IMG_(\\d+)', { spellcheck: false, 'aria-invalid': !!wrong })}${text('to', '換成', '例如：照片 $1', { spellcheck: false })}${wrong && html`<p class="fx-bad fx-rn-w">${wrong}</p>`}<${G} label="大小寫"><${Seg} size="s" label="大小寫" value=${r.i ? 1 : 0} options=${[{ v: 0, label: '要一樣' }, { v: 1, label: '不管' }]} onChange=${(v) => put({ i: !!v })} /></${G}>`;
 }
 const ORDER = [{ v: 'given', label: '現在的順序' }, { v: 'name', label: '照名稱' }, { v: 'taken', label: '照拍攝時間' }, { v: 'at', label: '照加入時間' }];
-const sorted = (rows, by) => (by === 'given' ? rows : [...rows].sort((a, b) => (by === 'name' ? a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }) : by === 'at' ? (a.at < b.at ? -1 : 1) : (a.taken || a.at) < (b.taken || b.at) ? -1 : 1)));
+const sorted = (rows, by) => (by === 'given' ? rows : [...rows].sort(SORT[by === 'at' ? 'old' : by]));
 
 function Rename({ rows: given, others, apply, close }) {
   const last = settings.peek('files.lastRename'), [rules, setRules] = useState([]), [order, setOrder] = useState('given'), [dedupe, setDedupe] = useState(true), [max, setMax] = useState(60), [busy, setBusy] = useState(false);

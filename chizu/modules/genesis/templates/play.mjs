@@ -1,6 +1,6 @@
 // 收藏與玩：閱讀、票根、唱片、小遊戲、吃什麼、猜謎、桌寵
 import animeApp from '../../../genesis/samples/anime.mjs';
-import { template, el, box, from, items, bind, show, css, on, click, go, to, open, tell, set, make, put, run, ding, iff, F, pick, link, T, V, P, record, adder, plus, first, day, close, aria } from './kit.mjs';
+import { template, el, box, from, items, bind, show, css, on, click, go, to, open, tell, set, make, put, run, ding, iff, F, pick, link, T, V, P, record, adder, plus, first, day, close, aria, undated, filler } from './kit.mjs';
 
 const anime = { id: 'anime', name: animeApp.name, group: 'collect', icon: animeApp.icon, color: animeApp.color, main: 'works', desc: animeApp.desc, words: '動漫 動畫 漫畫 追番 收藏 影集 卡通 番劇 新番 追劇 收藏館 動漫收藏', make: () => structuredClone(animeApp) };
 
@@ -11,13 +11,13 @@ const reading = template({ id: 'reading', name: '讀書角', group: 'collect', i
   pages: [
     P('home', '在讀', 'book-open', [
       box('repeat', { gap: 32, empty: '現在沒有在讀的書。到書櫃挑一本，按「開始讀」。' }, [box('row', { gap: 16, wrap: false, align: 'start' }, [el('image', { src: '{{item.cover}}', alt: '{{item.title}}', ratio: '2/3' }, show('item.cover.count > 0'), css({ w: 104 })), box('stack', { gap: 8 }, [el('heading', { level: 2, text: '{{item.title}}', sub: '{{item.author}}' }), el('progress', { label: '第 {{item.page + 0}} 頁', value: '{{item.page + 0}}', max: '{{item.pages}}', unit: ' 頁', tone: 'matcha' }, show('item.pages > 0')), box('row', { gap: 8 }, [el('button', { text: '讀到哪了', icon: 'bookmark', size: 's' }, click({ do: 'ask', title: '讀到第幾頁？', value: '{{item.page}}', as: 'page' }, run('mark', { id: '{{item.id}}', page: '{{page}}', pages: '{{item.pages}}', name: '{{item.title}}' }))), el('button', { text: '讀完了', icon: 'check', size: 's' }, click(run('mark', { id: '{{item.id}}', page: '{{item.pages}}', pages: '{{item.pages}}', name: '{{item.title}}' })))])], css({ grow: true }))])], from('books', { filter: { state: '在讀' }, sort: [{ field: 'updatedAt', dir: 'desc' }] }), css({ mt: 24 })),
-      box('row', { gap: 16, wrap: false }, [el('ring', { value: '{{books.by.state.讀完}}', max: '{{vars.goal}}', size: 72, tone: 'matcha' }, aria('今年的進度')), el('stepper', { label: '今年想讀幾本', min: 1, max: 365, unit: ' 本' }, bind('vars.goal'), css({ grow: true }))])
+      box('row', { gap: 16, wrap: false }, [el('ring', { max: '{{vars.goal}}', size: 72, tone: 'matcha' }, from('books', { filter: { state: '讀完', finish: 'thisYear' }, calc: 'count' }), aria('今年的進度')), el('stepper', { label: '今年想讀幾本', min: 1, max: 365, unit: ' 本' }, bind('vars.goal'), css({ grow: true }))]), undated('books', 'finish', { state: 'state', done: ['讀完'], unit: '本讀完的書' })
     ], { width: 'narrow' }),
     P('shelf', '書櫃', 'library', [el('cards', { title: '{{item.title}}', sub: '{{item.author}}', image: '{{item.cover}}', badge: '{{item.state}}', rating: '{{item.score}}', look: 'poster', min: 124, empty: '書櫃還是空的' }, from('books', { sort: [{ field: 'updatedAt', dir: 'desc' }] }), click(go('book'))), plus('放一本書', 'add')]),
     P('lines', '佳句', 'quote', [box('repeat', { gap: 24, empty: '讀到喜歡的句子，就抄在這裡' }, [el('quote', { text: '{{item.title}}', by: '{{item.book.title}}{{if(item.page > 0, "，第 " & item.page & " 頁", "")}}' })], from('lines', { sort: [{ field: 'createdAt', dir: 'desc' }] }), click(go('line'))), plus('抄一句', 'addline')], { width: 'narrow' }),
     record('book', 'books', '本書', [el('segment', {}, bind('record.state'), aria('狀態')), el('rating', { look: 'heart' }, bind('record.score'), aria('喜歡嗎')), el('textarea', { placeholder: '讀完想說的話', rows: 5 }, bind('record.note'), aria('讀後感')), el('detail', { table: 'books', record: '{{params.id}}', fields: ['title', 'author', 'cover', 'page', 'pages', 'finish', 'tags'], edit: true }), box('section', { title: '抄過的句子' }, [el('list', { title: '{{item.title}}', empty: '還沒有' }, from('lines', { filter: { book: '{{params.id}}' } }), click(go('line')))])]), record('line', 'lines', '句', [el('quote', { text: '{{record.title}}', by: '{{record.book.title}}' }), el('detail', { table: 'lines', record: '{{params.id}}', edit: true })])
   ],
-  dialogs: [adder('add', '放一本書', 'books', ['title', 'author', 'cover', 'pages', 'state'], '放上書櫃'), adder('addline', '抄一句', 'lines', ['title', 'book', 'page'], '收起來')],
+  dialogs: [filler('books', 'finish', '讀完那天', { state: 'state', done: ['讀完'] }), adder('add', '放一本書', 'books', ['title', 'author', 'cover', 'pages', 'state'], '放上書櫃'), adder('addline', '抄一句', 'lines', ['title', 'book', 'page'], '收起來')],
   actions: [{ id: 'mark', name: '記進度', args: ['id', 'page', 'pages', 'name'], steps: [{ do: 'calc', value: '{{iferror(args.page + 0, -1)}}', as: 'n' }, iff('n < 0', [tell('頁數要寫數字'), { do: 'stop' }]), put('books', { page: '{{n}}' }, '{{args.id}}'), iff('args.pages > 0 and n >= args.pages', [put('books', { state: '讀完', finish: '{{today}}' }, '{{args.id}}'), ding, tell('讀完「{{args.name}}」了')], [tell('讀到第 {{n}} 頁')])] }]
 }));
 
@@ -29,10 +29,10 @@ const tickets = template({ id: 'tickets', name: '票根簿', group: 'collect', i
       el('heading', { level: 1, text: '{{app.name}}', sub: '收了 {{shows.count}} 張' }, css({ mt: 16 })),
       box('repeat', { gap: 12, empty: '看完一場，就貼一張' }, [box('row', { gap: 16, wrap: false }, [box('stack', { gap: 0, align: 'center' }, [el('text', { text: '{{item.day | date:"M月"}}', size: 'x' }), el('heading', { level: 2, text: '{{item.day | date:"DD"}}' }), el('text', { text: '{{item.day | date:"YYYY"}}', size: 'x' })], css({ w: 56, text: 'center' })), box('stack', { gap: 4 }, [el('text', { text: '{{item.title}}', bold: true, size: 'l' }), el('text', { text: '{{item.place}}{{if(item.seat != "", "　" & item.seat, "")}}{{if(item.mate != "", "　和" & item.mate, "")}}', size: 's' }), el('rating', { readonly: true }, bind('item.score'), aria('幾分'), show('item.score > 0'))], css({ grow: true })), el('image', { src: '{{item.photo}}', alt: '{{item.title}}', ratio: '3/4' }, show('item.photo.count > 0'), css({ w: 64 }))], css({ pad: 16, bg: 'card', border: true, radius: 's' }))], from('shows', { sort: [{ field: 'day', dir: 'desc' }] }), click(go('one'))), plus('貼票根', 'add')
     ], { header: 'none', width: 'narrow' }),
-    P('year', '今年', 'chart-column', [el('stats', { items: [{ label: '看了', value: '{{shows.count}}', unit: '場' }, { label: '花了', value: '{{shows.sum.price + 0}}', unit: '元' }, { label: '平均', value: '{{round(shows.avg.score, 1)}}', unit: '分' }] }), el('bar', { title: '每個月看幾場', unit: '場' }, from('shows', { filter: { day: 'thisYear' }, group: 'day', bucket: 'month', calc: 'count' })), box('section', { title: '最喜歡的' }, [el('ranking', { title: '{{item.title}}', field: 'score', unit: ' 分', top: 5 }, from('shows', { filter: { score: { gte: 1 } } }), click(go('one')))])], { width: 'narrow' }),
+    P('year', '今年', 'chart-column', [box('grid', { min: 100, gap: 12 }, [el('stat', { label: '看了', unit: '場' }, from('shows', { filter: { day: 'thisYear' }, calc: 'count' })), el('stat', { label: '花了', unit: '元' }, from('shows', { filter: { day: 'thisYear' }, calc: 'sum', field: 'price' })), el('stat', { label: '平均', unit: '分' }, from('shows', { filter: { day: 'thisYear' }, calc: 'avg', field: 'score' }))]), undated('shows', 'day', { unit: '張' }), el('bar', { title: '每個月看幾場', unit: '場' }, from('shows', { filter: { day: 'thisYear' }, group: 'day', bucket: 'month', calc: 'count' })), box('section', { title: '最喜歡的' }, [el('ranking', { title: '{{item.title}}', field: 'score', unit: ' 分', top: 5 }, from('shows', { filter: { score: { gte: 1 }, day: 'thisYear' } }), click(go('one')))])], { width: 'narrow' }),
     record('one', 'shows', '張票根', [el('image', { src: '{{record.photo}}', alt: '{{record.title}}', zoom: true }), el('detail', { table: 'shows', record: '{{params.id}}', edit: true })])
   ],
-  dialogs: [adder('add', '貼一張票根', 'shows', ['title', 'kind', 'day', 'place', 'seat', 'price', 'photo', 'score'], '貼上去')]
+  dialogs: [filler('shows', 'day', '哪一天'), adder('add', '貼一張票根', 'shows', ['title', 'kind', 'day', 'place', 'seat', 'price', 'photo', 'score'], '貼上去')]
 }));
 
 const vinyl = template({ id: 'vinyl', name: '唱片架', group: 'collect', icon: 'disc-3', color: 'cocoa', main: 'albums', desc: '今天想聽哪一張', words: '音樂 唱片 專輯 黑膠 CD 歌 歌單 樂團 聽歌 播放 收藏 歌手', helper: ['唱片行老闆', '今天什麼心情？', '你像唱片行老闆，依心情從架上推薦一張，說一句理由。'] }, () => ({
@@ -50,7 +50,7 @@ const vinyl = template({ id: 'vinyl', name: '唱片架', group: 'collect', icon:
 
 // ---------- 玩 ----------
 const GAMES = [['catch', '接起司', 'cheese', 'cheese'], ['snake', '貪吃貓', 'cat', 'matcha'], ['pairs', '翻牌配對', 'square-stack', 'taro'], ['bricks', '打磚塊', 'brick-wall', 'sea']];
-const arcade = template({ id: 'arcade', name: '起司遊樂場', group: 'fun', icon: 'joystick', color: 'cheese', main: 'scores', desc: '等車的時候玩一局', words: '遊戲 小遊戲 益智 拼圖 解謎 翻牌 貪吃蛇 打磚塊 休閒 消遣 互動', helper: null }, () => ({
+const arcade = template({ id: 'arcade', name: '起司遊樂場', group: 'fun', icon: 'joystick', color: 'cheese', main: 'scores', desc: '等車的時候玩一局', words: '遊戲 小遊戲 益智 拼圖 解謎 翻牌 貪吃蛇 打磚塊 休閒 消遣 互動 益智小遊戲 休閒互動', play: true, helper: null }, () => ({
   theme: { id: 'auto', round: 'soft', font: 'round' },
   tables: [T('scores', '分數', 'trophy', '玩家', [pick('game', '遊戲', GAMES.map(([, n, , c]) => `${n}|${c}`), { def: '接起司' }), F('score', '分數', 'number'), F('day', '哪天', 'date', { def: 'today' })])],
   vars: [V('me', '玩家', 'text', '我', true)],
@@ -73,7 +73,7 @@ const food = template({ id: 'food', name: '今天吃什麼', group: 'fun', icon:
   dialogs: [adder('add', '加一家店', 'places', ['title', 'kind', 'cost', 'near', 'where', 'note'], '放進名單')]
 }));
 
-const riddle = template({ id: 'riddle', name: '猜一猜', group: 'fun', icon: 'puzzle', color: 'taro', main: 'riddles', desc: '一天一題，動動腦', words: '猜謎 謎語 謎題 腦筋急轉彎 解謎 益智 燈謎 動腦', helper: null }, () => ({
+const riddle = template({ id: 'riddle', name: '猜一猜', group: 'fun', icon: 'puzzle', color: 'taro', main: 'riddles', desc: '一天一題，動動腦', words: '猜謎 謎語 謎題 腦筋急轉彎 解謎 益智 燈謎 動腦', play: true, helper: null }, () => ({
   theme: { id: 'auto', accent: '#c9b6ea', font: 'round', round: 'soft' }, nav: { type: 'bottom' },
   tables: [T('riddles', '謎題', 'puzzle', '謎題', [F('answer', '答案', 'text', { required: true }), F('hint', '提示'), F('ok', '猜到了', 'check'), F('seen', '看過幾次', 'number', { def: 0 })], [['什麼東西越洗越髒？', '水', '每天都在用'], ['什麼門永遠關不上？', '球門', '操場上有'], ['什麼路最窄？', '冤家路窄', '一句成語'], ['有頭沒有尾，有腳不會走，是什麼？', '床', '晚上會想到它'], ['一年四季都開的花是什麼？', '塑膠花', '不用澆水'], ['什麼杯不能裝水？', '世界盃', '四年一次'], ['身穿黃衣裳，一身都是洞，聞起來很香，是什麼？', '起司', '芝芝最喜歡']].map(([title, answer, hint]) => ({ title, answer, hint })), true)],
   vars: [V('guess', '猜的'), V('tip', '看提示', 'bool', false), V('show', '看答案', 'bool', false)],
@@ -85,7 +85,7 @@ const riddle = template({ id: 'riddle', name: '猜一猜', group: 'fun', icon: '
   actions: [{ id: 'check', name: '看猜得對不對', args: ['id', 'answer'], steps: [iff('trim(vars.guess) == ""', [tell('先猜一個')], [iff('contains(vars.guess, args.answer) or (len(vars.guess) > 1 and contains(args.answer, vars.guess))', [put('riddles', { ok: true }, '{{args.id}}'), ding, tell('猜對了，就是「{{args.answer}}」'), run('fresh')], [tell('差一點，再想想')])])] }, { id: 'next', name: '下一題', args: ['id', 'seen'], steps: [put('riddles', { seen: '{{args.seen}}' }, '{{args.id}}'), run('fresh')] }, { id: 'fresh', name: '清掉這一題的狀態', args: [], steps: [set('guess', ''), set('tip', false), set('show', false)] }]
 }));
 
-const pet = template({ id: 'pet', name: '芝芝的小房間', group: 'pet', icon: 'paw-print', color: 'cheese', main: 'log', desc: '餵她吃起司，陪她玩一下', words: '桌寵 寵物 虛擬 養成 電子雞 吉祥物 房間 療癒 陪伴 餵食 貓 狗 小動物', helper: ['芝芝', '你來啦！', '你是住在小房間裡的芝芝，說話簡短、可愛，喜歡起司。'] }, () => ({
+const pet = template({ id: 'pet', name: '芝芝的小房間', group: 'pet', icon: 'paw-print', color: 'cheese', main: 'log', desc: '餵她吃起司，陪她玩一下', words: '桌寵 寵物 虛擬 養成 電子雞 吉祥物 房間 療癒 陪伴 餵食 貓 狗 小動物', play: true, have: '心情 飽足 餵食 餵牠 陪牠玩 陪玩 乾淨', not: '看醫生 疫苗 飼料 體重 獸醫 醫院 用藥 領養 健康 驅蟲', helper: ['芝芝', '你來啦！', '你是住在小房間裡的芝芝，說話簡短、可愛，喜歡起司。'] }, () => ({
   theme: { id: 'auto', round: 'soft', font: 'round' },
   tables: [T('log', '日記', 'notebook-pen', '發生了什麼', [F('at', '什麼時候', 'date', { time: true })]), T('things', '擺設', 'sofa', '東西', [F('icon', '圖示'), F('cost', '要幾枚起司幣', 'number'), F('own', '買了', 'check'), F('out', '擺出來', 'check')], [['小沙發', 'sofa', 12], ['檯燈', 'lamp-desk', 8], ['盆栽', 'sprout', 6], ['書架', 'library', 15], ['毛線球', 'volleyball', 5], ['小魚缸', 'fish', 18], ['唱機', 'disc-3', 20], ['雨傘架', 'umbrella', 9]].map(([title, icon, cost]) => ({ title, icon, cost })), true)],
   vars: [V('food', '飽足', 'number', 70, true), V('fun', '心情', 'number', 70, true), V('clean', '乾淨', 'number', 80, true), V('coin', '起司幣', 'number', 5, true), V('last', '上次來', 'text', '', true), V('say', '她說的話', 'text', '你來啦！')],

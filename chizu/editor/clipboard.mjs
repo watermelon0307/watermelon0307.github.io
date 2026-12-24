@@ -61,7 +61,7 @@ export function writeSlice(to, slice, cut = false) {
   const own = JSON.stringify({ v: 1, cut, inline: slice.inline, blocks });
   to.setData(OWN, own);
   to.setData('text/html', `<div ${SLICE}="${encodeURIComponent(own)}">${blocksToHtml({ blocks })}</div>`);
-  to.setData('text/plain', slice.inline ? readableOf(M.runsOf(blocks[0])) : blocksToMd({ blocks }, { frontmatter: false, title: false }).replace(/\n$/, ''));
+  to.setData('text/plain', slice.inline ? readableOf(M.runsOf(blocks[0])) : blocksToMd({ blocks }, { flavor: 'plain', title: false }).replace(/\n$/, ''));
 }
 
 // ── 貼上 ──

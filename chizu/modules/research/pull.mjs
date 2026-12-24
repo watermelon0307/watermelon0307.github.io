@@ -1,14 +1,13 @@
 // 找重點：沒有模型時挑出原文最重要的幾句；有模型時再加上摘要，和它主張了什麼。每一條都是真的在原文裡的句子。
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { aiReady } from '../../ai/providers.mjs';
-import { canShareWithAI } from '../../core/registry.mjs';
 import { store } from '../../core/store.mjs';
 import { Btn, Icon, Empty, Note, Spinner, sheet } from '../../core/ui.mjs';
-import { textOfSource, addEvidence, addClaim, peek, quotesOf } from './data.mjs';
+import { textOfSource, addEvidence, addClaim, peek, quotesOf, openToAI } from './data.mjs';
 
 export const openPull = (source, roomId) => sheet(({ close }) => html`<${Pull} s=${source} roomId=${roomId} close=${close} />`, { title: '找重點', sub: source.title, side: true }).done;
 function Pull({ s, roomId }) {
-  const text = textOfSource(s)?.text || '', room = roomId && peek(roomId), [list, setList] = useState(null), [got, setGot] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState({}), ac = useRef(), ai = aiReady() && canShareWithAI(s);
+  const text = textOfSource(s)?.text || '', room = roomId && peek(roomId), [list, setList] = useState(null), [got, setGot] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState({}), ac = useRef(), ai = aiReady() && openToAI(s);
   useEffect(() => { ac.current = new AbortController(); import('../../text/summary.mjs').then((m) => setList(m.summarize(text, { mode: 'points', max: 6 }).sourceSpans.map(([a, b]) => text.slice(a, b).trim()).filter(Boolean))).catch(() => setList([])); return () => ac.current.abort(); }, []);
   const read = async () => { setBusy(true); setErr(''); try { const { readOver } = await import('./ai.mjs'); setGot(await readOver({ title: s.title, text, question: room?.title || '', signal: ac.current.signal })); } catch (e) { if (e.name !== 'AbortError') setErr(e.message); } setBusy(false); };
   // 有主張的，連主張一起加進題目，並把這一句掛成支持；同一句主張不會寫兩次

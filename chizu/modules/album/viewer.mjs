@@ -7,6 +7,7 @@ import { atISO } from '../../core/time.mjs';
 import { Btn, Chip, DateField, EditText, Icon, IconBtn, TagField, TimeField, allTags, cx, menu, sheet, toast, useHotkey } from '../../core/ui.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { aboutOf, loadAbout, loadTexts, textOf } from '../files/about.mjs';
+import { Scene } from '../files/see-view.mjs';
 import { Gone, attempt } from '../home/life/kit.mjs';
 import { addWho, albumsWith, clockOf, dayOf, dimOf, dropPhotos, keyOfWho, listOf, nameOfWho, photoOf, setFav, setSpot, whenLine } from './data.mjs';
 import { cameraLine } from './exif.mjs';
@@ -31,6 +32,7 @@ export function Info({ id, onMark, onGo }) {
       <div><dt><${Icon} n="user" /></dt><dd class="cz-chips">${(o.people || []).map((p) => html`<${Chip} key=${keyOfWho(p)} onClick=${() => go(link('album', ['who', keyOfWho(p)]))} onRemove=${() => save(o.id, { people: o.people.filter((x) => keyOfWho(x) !== keyOfWho(p)) }, '拿掉人物')}>${nameOfWho(p)}</${Chip}>`)}<${Chip} icon="plus" onClick=${async () => { if (onMark) onMark(); else { const p = await pickWho(); if (p) addWho([o.id], p); } }}>${o.people?.length ? '加人' : '標人物'}</${Chip}></dd></div>
       <div><dt><${Icon} n="hash" /></dt><dd><${TagField} value=${o.tags || []} suggest=${allTags()} onChange=${(tags) => save(o.id, { tags })} /></dd></div>
       <div><dt><${Icon} n="album" /></dt><dd class="cz-chips">${books.map((a) => html`<${Chip} key=${a.id} onClick=${() => go('#/album/a/' + a.id)}>${a.title}</${Chip}>`)}<${Chip} icon="plus" onClick=${() => albumSheet([o.id])}>放進相簿</${Chip}></dd></div></dl>
+    ${o.blobId && html`<div class="al-words"><h3>圖片描述</h3><${Scene} key=${o.id} id=${o.blobId} /></div>`}
     ${words ? html`<div class="al-words"><h3>照片裡的字</h3><p>${words.slice(0, 600)}</p></div>` : o.blobId && !aboutOf(o.blobId).read && html`<${Btn} kind="plain" size="s" icon="scan-text" busy=${busy} onClick=${read}>讀出照片裡的字</${Btn}>`}
     <p class="al-tech">${[`${w} × ${h}`, mb(o.size), cam, o.from && `來自${o.from}`].filter(Boolean).join('・')}</p></div>`;
 }

@@ -13,6 +13,11 @@ import { BlockEditor, BlockView, RichText, defineBlock, reviewEdit, reviewText }
    // apiRef.current：focus(id?, 'start'|'end') blur() insert(blocks, afterId, { focus }) getSelection()→{ ids, text } replace(ids, blocks) remove(ids) scrollTo(id)
    //   undo() redo() find(文字?) ask('rewrite'|'proof'|'summary'|'next'|'tasks'…) outline() stats() viewItems()→放進頁面「更多」的選單項目（尋找、打字機模式、專注模式）
    //   insert 的 afterId：不給＝游標那一塊後面，null＝最前面。網址帶 ?b=區塊id 時，頁面自己呼叫 scrollTo(id)
+   //   ask('free', '要求')：請芝芝照這句話改選起來的那幾塊（先 selectBlocks([id])），回 Promise，使用者接受才是 true
+   // 下面四個讓頁面在段落旁邊加自己的東西（筆記的批註就是這樣接的，見 notes/page/remarks.mjs）；分欄裡面的編輯器會跟著用外面這一份：
+   //   marks：Map(區塊id → 數字)，那一塊右邊出現小記號　onMark(區塊id, 元素, api)：點了記號
+   //   onNote({ id, quote, at, api })：給了就有「批註」（選字的工具列、手機的格式列、區塊選單）；要回傳打開的那一層 popover(at, …)
+   //   blockItems(ids, api)→選單項目：接在區塊選單的「鎖定」後面
 <BlockView blocks compact max />            // 唯讀顯示（卡片、預覽、分享）
 <RichText value onChange={(value, info)=>…} placeholder singleLine readOnly onEnter onEscape onLeave />   // 只有一段行內文字
 <Inline content />                          // 唯讀顯示一段行內 Markdown；整張卡片可以點時加 plain，裡面的連結就不搶

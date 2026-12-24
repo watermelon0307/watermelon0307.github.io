@@ -45,7 +45,7 @@ const keyFor = (id) => (['day', 'three', 'week'].includes(id) ? 'time' + id : id
 export function CalendarBody({ kind = 'month', date, onDate, onOpen, onLook, embed, side, bare, canAdd = true, home = 0 }) {
   const box = useRef(), pane = usePane(), { w, h } = useSize(box), size = w ? sizeOf(w) : pane.size;
   const [own, setOwn] = useState(isDate(date) ? date : today()), day = isDate(date) && onDate ? date : own;
-  const v = viewOf(kind), [View, error] = useView(v.id), beside = !!side && !!v.side && roomFor(v, size, w || pane.width, h || innerHeight);
+  const v = viewOf(kind), [View, error] = useView(v.id), beside = !!side && !!v.side && roomFor(v, size, w || pane.width, h || pane.height || innerHeight);
   useToday();
   const go = (d) => { setOwn(d); onDate?.(d); };
   const ctx = {
@@ -100,7 +100,7 @@ const openLoose = () => sheet(() => html`<div class="cv-bk-s"><${Backlog} max=${
 export default function CalendarPage({ path, query, pane }) {
   const date = isDate(path[0]) ? path[0] : today(), saved = settings.get('cal.view', 'month'), kind = [query.v, saved, 'month'].find(isView), v = viewOf(kind);
   const [find, setFind] = useState(null), [seen, setSeen] = useState(null), [home, setHome] = useState(0);   // 正在找的字｜清單捲到哪天｜按了幾次「今天」
-  const narrow = pane.size === 'narrow', tight = pane.width < 720, roomy = pane.width >= 920, side = settings.get('cal.side', true), beside = !!v.side && roomFor(v, pane.size, pane.width, innerHeight - 70);
+  const narrow = pane.size === 'narrow', tight = pane.width < 720, roomy = pane.width >= 920, side = settings.get('cal.side', true), beside = !!v.side && roomFor(v, pane.size, pane.width, (pane.height || innerHeight) - 70);
   const url = (d, k = kind) => link('calendar', [d], query.v || k !== saved ? { v: k } : {});
   const go = (d) => { if (d !== date || path.length !== 1) pane.go(url(d), { replace: true }); };
   const open = (k, d = date) => { settings.set('cal.view', k); if (k !== kind || d !== date) pane.go(link('calendar', [d], { v: k })); };

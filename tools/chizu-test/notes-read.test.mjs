@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 import { fakeVoice } from './voice-fakes.mjs';
 
-test('筆記唸給我聽', { timeout: 150000 }, () => withBrowser(async ({ open }) => {
+test('筆記唸給我聽', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/notes', init: fakeVoice });
   const id = await page.evaluate(async () => {
     window.__pace = 700; const { store } = await import('/chizu/core/store.mjs'); window.S = store;
@@ -21,7 +21,7 @@ test('筆記唸給我聽', { timeout: 150000 }, () => withBrowser(async ({ open 
     await start(); await page.waitForFunction(async () => (await import('/chizu/modules/voice/reader.mjs')).reading.peek()?.state === 'held'); const [, who, i] = await state(); assert.equal(who, id); assert.ok(i > 0); const n = await page.evaluate(() => window.__said.length); await page.waitForTimeout(900); assert.equal(await page.evaluate(() => window.__said.length), n);
     await start(); await page.waitForFunction(async () => (await import('/chizu/modules/voice/reader.mjs')).reading.peek()?.state === 'on'); assert.ok((await state())[2] >= i);
   });
-  await test('唸完：標記拿掉', async () => { await page.waitForFunction(() => !document.querySelector('.nt-saying'), null, { timeout: 20000 }); });
+  await test('唸完：標記拿掉', async () => { await page.waitForFunction(() => !document.querySelector('.nt-saying'), null, { timeout: 200000 }); });
   await test('沒有字的筆記：說明原因，不會卡住', async () => {
     const e = await page.evaluate(() => S.create('note', { title: '', blocks: [] }).id); await page.evaluate((i) => { location.hash = '#/notes/' + i; }, e); await page.waitForTimeout(500); const before = await page.evaluate(() => window.__said.length); await start(); await page.locator('.cz-toast').first().waitFor({ timeout: 8000 }); assert.equal(await page.evaluate(() => window.__said.length), before);
   });

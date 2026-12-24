@@ -7,12 +7,11 @@ import { Btn, Empty, Icon, Note, Toggle, Seg, Area, Field, Spinner, toast, downl
 import { fmtDate } from '../../../core/time.mjs';
 import { summarize, sentences } from '../../../text/index.mjs';
 import { blobs } from '../../../core/blobs.mjs';
-import { blocksToMd } from '../../../fmt/md.mjs';
 import { blocksToText } from '../../../fmt/blocks.mjs';
 import { inlineText } from '../../../fmt/inline.mjs';
 import { wordsOf, dayOf, nameOf } from '../data.mjs';
 import { checkShare } from './check.mjs';
-import { ready, htmlFile, drawer, fileName, filesOf } from './pack.mjs';
+import { ready, htmlFile, drawer, fileName, filesOf, wordsFor } from './pack.mjs';
 
 const canSend = (file) => { try { return !!navigator.canShare?.({ files: [file] }); } catch { return false; } };
 /** 傳給別人：手機會跳出系統的分享（LINE、AirDrop…）；電腦沒有的話就存下來 */
@@ -27,7 +26,7 @@ export function Share({ ids, start, close }) {
   const all = () => Promise.all(open.map((n) => ready(n.id, { mask }))), run = (id, fn) => async () => { setBusy(id); try { await fn(); } catch (e) { console.error(e); toast(e.message || '沒有做成功，再試一次', { tone: 'bad' }); } setBusy(''); };
   const WAYS = [
     one && { id: 'image', name: '圖片', icon: 'image', run: () => setWay('image') },
-    { id: 'text', name: '複製文字', icon: 'copy', run: run('text', async () => { const t = (await all()).map((n) => blocksToMd(n)).join('\n\n---\n\n'); if (await copyText(t)) { toast('複製好了，貼到哪裡都可以'); close(); } else toast('這個瀏覽器不讓網頁複製', { tone: 'warn' }); }) },
+    { id: 'text', name: '複製文字', icon: 'copy', run: run('text', async () => { const t = (await all()).map(wordsFor).join('\n\n---\n\n'); if (await copyText(t)) { toast('複製好了，貼到哪裡都可以'); close(); } else toast('這個瀏覽器不讓網頁複製', { tone: 'warn' }); }) },
     { id: 'pdf', name: 'PDF', icon: 'file-type', run: run('pdf', async () => { const { printHTML } = await import('../../../fmt/print.mjs'); await printHTML((await print.current) || (await pages(open, mask)), one ? nameOf(one) : `${open.length} 則筆記`, { paper: 'A4' }); }) },
     { id: 'html', name: '網頁檔', icon: 'globe', run: run('html', async () => { const l = await all(), made = []; for (const n of l) made.push(new File([await htmlFile(n)], fileName(n.title) + '.html', { type: 'text/html' })); if (made.length > 1) { const { zip } = await import('../../../fmt/zip.mjs'), out = {}; for (const [i, f] of made.entries()) out[`${String(i + 1).padStart(2, '0')} ${f.name}`] = new Uint8Array(await f.arrayBuffer()); download(zip(out), '筆記網頁.zip', 'application/zip'); } else await send(made, nameOf(one)); }) },
     one && { id: 'qr', name: 'QR Code', icon: 'qr-code', run: () => setWay('qr') }, { id: 'site', name: '做成網站', icon: 'panels-top-left', run: () => { close(); go('#/notes/share/site' + (one?.folderId ? '?folder=' + one.folderId : '')); } }
@@ -35,7 +34,7 @@ export function Share({ ids, start, close }) {
   if (way && one) { const Part = way === 'qr' ? QrCode : Picture; return html`<div class="ntsh"><button type="button" class="ntsh-back" onClick=${() => setWay(null)}><${Icon} n="arrow-left" />換一種</button><${Part} key=${mask} id=${one.id} mask=${mask} /></div>`; }
   return html`<div class="ntsh"><${Warn} ...${{ seen, mask, setMask }} />
     <div class="ntsh-ways">${WAYS.map((w) => html`<button type="button" key=${w.id} disabled=${!!busy} onClick=${w.run}>${busy === w.id ? html`<${Spinner} />` : html`<${Icon} n=${w.icon} />`}<span>${w.name}</span></button>`)}</div>
-    <p class="ntsh-say">做好的檔案只在你手上，不會放到網路。</p></div>`;
+    <p class="ntsh-say">芝芝沒有自己的雲端，所以沒有能隨時收回的網址。做好的檔案只在你手上；想要網址，用「做成網站」放到自己的 GitHub。</p></div>`;
 }
 /** 上鎖、私人、看起來像密碼或證件號碼的，先說清楚 */
 export function Warn({ seen, mask, setMask }) {

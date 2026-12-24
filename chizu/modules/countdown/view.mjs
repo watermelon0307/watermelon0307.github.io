@@ -8,7 +8,7 @@ import { nextFestival } from '../../cal/lunar.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { Page, Btn, IconBtn, Icon, Img, Empty, Section, Clamp, Relations, menu, objectMenu, usePress, useNow, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { look, sayOf, isOver, milestones, spanText, lunarLine } from './days.mjs';
+import { look, sayOf, isOver, milestones, spanText, lunarLine, turnText } from './days.mjs';
 import { openEdit } from './edit.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
@@ -25,7 +25,7 @@ function Tile({ c, l, big }) {
   const press = usePress((at) => menu(at, cardMenu(c), { title: titleOf(c) }));
   return html`<a href=${'#/countdown/' + c.id} class=${cx('cd-t', big && 'is-big', c.cover && 'has-pic', isOver(c, l) && 'is-over')} style=${tint(c)} ...${press}>
     ${c.cover && html`<${Img} id=${c.cover} class="cd-pic" />`}
-    <span class="cd-tx"><b>${titleOf(c)}</b><small>${[dateText(l.target), l.years && `滿 ${l.years} 年`, big && lunarOf(c, l)].filter(Boolean).join('・')}</small></span>
+    <span class="cd-tx"><b>${titleOf(c)}</b><small>${[dateText(l.target), l.years && turnText(c, l.years), big && lunarOf(c, l)].filter(Boolean).join('・')}</small></span>
     <${Days} c=${c} l=${l} />
   </a>`;
 }
@@ -61,7 +61,7 @@ function One({ id }) {
   if (!c || c.deletedAt) return html`<${Page} title="倒數" back><${Empty} icon="hourglass" title="這個倒數不在了" text="可能已經移到垃圾桶。" action=${html`<a class="cz-btn is-soft" href="#/countdown"><span>看其他的</span></a>`} /></${Page}>`;
   const round = milestones(c, T), over = isOver(c, l), up = (x, label) => { store.update(id, x, { label }); toast(label, { undo: true }); };
   return html`<${Page} title="" back class="cd cd-one" actions=${html`<${IconBtn} n="image-down" label="做成圖片" onClick=${() => share(c)} /><${IconBtn} n="pencil-simple" label="修改" onClick=${() => openEdit(id)} />`} more=${() => cardMenu(c)}>
-    <div class="cd-o"><article class=${cx('cd-t is-hero', c.cover && 'has-pic')} style=${tint(c)}>${c.cover && html`<${Img} id=${c.cover} class="cd-pic" />`}<span class="cd-tx"><b role="heading" aria-level="1">${titleOf(c)}</b>${l.years ? html`<small>滿 ${l.years} 年</small>` : null}</span><${Days} c=${c} l=${l} /></article>
+    <div class="cd-o"><article class=${cx('cd-t is-hero', c.cover && 'has-pic')} style=${tint(c)}>${c.cover && html`<${Img} id=${c.cover} class="cd-pic" />`}<span class="cd-tx"><b role="heading" aria-level="1">${titleOf(c)}</b>${l.years ? html`<small>${turnText(c, l.years)}</small>` : null}</span><${Days} c=${c} l=${l} /></article>
     <div class="cd-side">
       ${over && html`<div class="cd-over"><p>這一天已經過了。</p><div class="cz-line"><${Btn} size="s" onClick=${() => up({ mode: 'yearly' }, '改成每年這一天')}>每年都記得</${Btn}><${Btn} size="s" onClick=${() => up({ mode: 'since' }, '改成從那天算起')}>從那天算起</${Btn}><${Btn} size="s" onClick=${() => up({ archived: true }, '收起來了')}>收起來</${Btn}></div></div>`}
       <dl class="cd-fs"><${Fact} icon="calendar-days" name=${c.mode === 'yearly' ? '下一次' : '日期'}>${dateText(l.target)}${lunarLine(l.target) && html`<small>${lunarLine(l.target)}</small>`}</${Fact}>

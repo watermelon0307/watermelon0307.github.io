@@ -69,7 +69,7 @@ function Inner({ o, query }) {
     <${Options} value=${kind} onChange=${(k) => {
       setKind(k);
       setBad('');
-    }} label="做成什麼" cols=${3} options=${kinds.map((k) => ({ v: k, label: JOBS[k].label, icon: JOBS[k].icon }))} />
+    }} label="做成什麼" cols=${kinds.length % 3 ? 4 : 3} options=${kinds.map((k) => ({ v: k, label: JOBS[k].label, icon: JOBS[k].icon }))} />
     <div class="mda-opt">${kind === 'cut' && o.mediaType !== 'audio' && html`<${Line} t="從這一格開始"><${Toggle} on=${!!opt.exact} onChange=${(exact) => o2({ exact })} label="從這一格開始" /></${Line}>`}${kind === 'gif' && html`<${Line} t="寬度"><${Pick} v=${opt.width || 480} list=${[320, 480, 640]} on=${(width) => o2({ width })} /></${Line}><${Line} t="一秒幾格"><${Pick} v=${opt.fps || 10} list=${[6, 10, 15]} on=${(fps) => o2({ fps })} /></${Line}>`}${kind === 'sound' && html`<${Line} t="存成 WAV"><${Toggle} on=${!!opt.wav} onChange=${(wav) => o2({ wav })} label="存成 WAV" /></${Line}>`}${kind === 'small' && html`<${Line} t="寬度最多"><${Pick} v=${opt.width || 1280} list=${[640, 854, 1280, 1920]} on=${(width) => o2({ width })} /></${Line}>`}${kind === 'frames' && html`<${Line} t="每隔幾秒"><${Pick} v=${opt.every || 1} list=${[0.2, 0.5, 1, 5, 10]} on=${(every) => o2({ every })} /></${Line}>`}${
       kind === 'sheet' &&
       html`<${Line} t="排成"><${Seg} size="s" value=${`${opt.cols || 4}x${opt.rows || 3}`} onChange=${(v) => {

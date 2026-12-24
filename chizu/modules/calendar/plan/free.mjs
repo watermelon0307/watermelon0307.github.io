@@ -11,6 +11,7 @@ import { freeSlots, freeGaps, availability } from '../../../cal/index.mjs';
 import { zonedToISO } from '../../../cal/tz.mjs';
 import { occOf, openCreate, moveEvent } from '../open.mjs';
 import { busyList } from './check.mjs';
+import { sayRange } from './range.mjs';
 import { sayDay, sayStart, localDay, localTime, md, weekName, daysBetween } from '../create/words.mjs';
 
 const SPAN = [[0, '這一天'], [2, '3 天內'], [6, '7 天內'], [13, '兩週內'], [29, '一個月內']], PART = { any: ['都可以', {}], am: ['早上', { notAfter: '12:00' }], pm: ['下午', { notBefore: '12:00', notAfter: '18:00' }], night: ['晚上', { notBefore: '18:00' }] };
@@ -30,12 +31,13 @@ export function Radar({ from, to, min = 30, list, onPick, now = nowISO(), limits
 }
 
 function Free({ o, date, close }) {
-  const own = o && !o.allDay ? diffMinutes(o.startAt, o.endAt) : null, [min, setMin] = useState(own || settings.peek('nl.prefs', {}).defaultDuration || 60), [span, setSpan] = useState(6), [part, setPart] = useState('any'), [week, setWeek] = useState(true);
-  const from = date && date > today() ? date : today(), to = addDays(from, span), limits = { ...PART[part][1], ...(week ? null : { avoidWeekdays: [6, 7] }) };
-  const { list, slots } = useMemo(() => { const list = busyList(from, to, o?.key), now = nowISO(); return { list, slots: freeSlots(list, scheduleOpts({ now, from, to, durationMin: min, limit: 6, constraints: limits, ...(o && !o.allDay ? { prefer: [localTime(o.startAt)] } : null) })).filter((s) => s.startAt !== o?.startAt).slice(0, 5) }; }, [min, span, part, week]);
+  const own = o && !o.allDay ? diffMinutes(o.startAt, o.endAt) : null, [min, setMin] = useState(own || settings.peek('nl.prefs', {}).defaultDuration || 60), [span, setSpan] = useState(6), [part, setPart] = useState('any'), [week, setWeek] = useState(true), room = o ? sayRange(o.event.constraints) : '', [inside, setInside] = useState(!!room);
+  const from = date && date > today() ? date : today(), to = addDays(from, span), limits = { ...(inside && o.event.constraints), ...PART[part][1], ...(week ? null : { avoidWeekdays: [6, 7] }) };
+  const { list, slots } = useMemo(() => { const list = busyList(from, to, o?.key), now = nowISO(); return { list, slots: freeSlots(list, scheduleOpts({ now, from, to, durationMin: min, limit: 6, constraints: limits, ...(o && !o.allDay ? { prefer: [localTime(o.startAt)] } : null) })).filter((s) => s.startAt !== o?.startAt).slice(0, 5) }; }, [min, span, part, week, inside]);
   const use = async (s) => { if (o) { const r = await moveEvent(o, { startAt: s.startAt, endAt: s.endAt }, { label: `重新安排「${titleOf(o.event)}」` }); if (r) close(r); return; } close(); openCreate({ date: localDay(s.startAt), start: localTime(s.startAt), end: localTime(s.endAt) }); };
   const fromRadar = ({ date: d, start }) => { const startAt = zonedToISO(d, start, calTz()); use({ startAt, endAt: addMinutes(startAt, min) }); };
   return html`<div class="cm-panel"><div class="cm-three"><${Field} label="要多久"><${Select} label="要多久" value=${min} options=${[...new Set([...LONG, min])].sort((x, y) => x - y).map((v) => ({ v, label: fmtDuration(v) }))} onChange=${setMin} /></${Field}><${Field} label="哪幾天"><${Select} label="哪幾天" value=${span} options=${SPAN.map(([v, label]) => ({ v, label: v === 0 ? sayDay(from).split(' ')[0] : label }))} onChange=${setSpan} /></${Field}><${Field} label="什麼時段"><${Select} label="什麼時段" value=${part} options=${Object.entries(PART).map(([v, [label]]) => ({ v, label }))} onChange=${setPart} /></${Field}></div>
+    ${room && html`<${Field} row label="只在可以挪動的範圍裡找" hint=${room}><${Toggle} on=${inside} label="只在可以挪動的範圍裡找" onChange=${setInside} /></${Field}>`}
     ${span > 1 && html`<${Field} row label="週末也可以"><${Toggle} on=${week} label="週末也可以" onChange=${setWeek} /></${Field}>`}
     <section class="cm-sec"><h4>${o ? '可以改到' : '最適合的時間'}</h4>${slots.length ? html`<div class="cm-pick">${slots.map((s) => html`<button type="button" key=${s.startAt} onClick=${() => use(s)}><b>${sayDay(localDay(s.startAt))}<i>${localTime(s.startAt)} – ${localTime(s.endAt)}</i></b><small>${why(s)}</small></button>`)}</div>` : html`<p class="cm-none">這段期間沒有 ${fmtDuration(min)} 的空檔。縮短一點，或多看幾天。</p>`}</section>
     <section class="cm-sec"><h4>每天的空檔<small>白色是空的，點一下就能排</small></h4><${Radar} from=${from} to=${span > 13 ? addDays(from, 13) : to} min=${Math.min(min, 60)} list=${list} limits=${limits} onPick=${fromRadar} /></section></div>`;

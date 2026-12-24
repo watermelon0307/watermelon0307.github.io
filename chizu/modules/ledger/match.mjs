@@ -180,15 +180,23 @@ export function erase(text) {
 /** 「房租每個月 9500」「每個月 5 號繳房租 9500」：固定要付的，不是今天花掉的 */
 export function recurring(text) {
   const s = trim(text),
-    amount = amountIn(s.replace(/\d{1,2}\s*[號日]/, ' ')),
+    day = SAID_DAY.exec(s),
+    amount = amountIn(s.replace(SAID_DAY, ' ')),
     price = /^(.+?)[漲降]價?(?:到|成)\s*[\d,.]+\s*(?:元|塊)?$/.exec(s),
     old = price && bills().find((b) => b.title.includes(price[1].trim()));
   if (old) return { args: { title: old.title, amount }, score: 0.95 };
   if (!amount || !EVERY.test(s) || /訂閱|預算|提醒|花|存/.test(s)) return null;
-  const on = /(\d{1,2})\s*[號日]/.exec(s)?.[1],
-    title = nameLeft(s.replace(/\d{1,2}\s*[號日]/, ' '));
+  const title = nameLeft(s.replace(SAID_DAY, ' ')),
+    next = day && (day[1] ? nextYearDay(+day[1], +day[2]) : nextDay(+day[2]));
   if (!title || title.length > 16 || serviceOf(title)) return null;
-  return { args: { title, amount, cycle: /每兩個月/.test(s) ? 'month2' : cycleIn(s) || 'month', ...(on && { next: nextDay(+on) }) }, score: 0.94 };
+  return { args: { title, amount, cycle: /每兩個月/.test(s) ? 'month2' : cycleIn(s) || 'month', ...(next && { next }) }, score: 0.94 };
+}
+// 「每年 3 月 1 日」的 3 是月份，不是金額
+const SAID_DAY = /(?:(\d{1,2})\s*[月/]\s*)?(\d{1,2})\s*[號日]/;
+function nextYearDay(m, d, t = today()) {
+  const md = `-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+    y = +t.slice(0, 4);
+  return `${y}${md}` >= t ? `${y}${md}` : `${y + 1}${md}`;
 }
 /** 這個月或下個月的幾號，沒有那一天就是月底 */
 function nextDay(n, t = today()) {

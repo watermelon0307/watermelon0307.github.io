@@ -10,7 +10,8 @@ import { diffBlocks, summarizeDiff, blockText } from '../../text/diff.mjs';
 import { createNote, noteFrom, putNote, noteFields, findNote, readNote, nameOf, folderPath, homeOf, ensureFolder, insideOf, cleanTags, typeOf, isSealed, plain, INBOX } from './data.mjs';
 import { backlinksOf, outlinksOf } from './links.mjs';
 import * as ops from './ops.mjs';
-import { askNote, noteArg, notesIn, saysHere } from './which.mjs';
+import { NO_NOTE, askNote, noteArg, notesIn, openNote, saysHere, whichNote } from './which.mjs';
+import { say as heard } from './say.mjs';
 
 const short = (t, n = 24) => { const s = [...String(t || '')]; return s.length > n ? s.slice(0, n).join('') + '…' : s.join(''); };
 const say = (n) => `「${short(nameOf(n))}」`, open = (n) => '#/notes/' + n.id;
@@ -159,15 +160,17 @@ const EXPORTS = [new RegExp(`^(?:把|將)?(.{0,40}?)(?:匯出|輸出|另存|存|
 /** 「把今天的筆記匯出成 PDF」「匯出這則筆記」：要說得出是筆記才接，簡報、試算表的匯出不是這一支 */
 async function exportIn(t, ctx) {
   const s = t.trim().replace(PLEASE, '').replace(/[。！!]$/, ''), m = EXPORTS.map((r) => r.exec(s)).find(Boolean); if (!m) return null;
+  if (!m[1].trim() && !openNote() && otherOpen()) return null;                          // 「匯出成 PDF」：眼前是簡報、試算表，就不是在說筆記
   const raw = m[1].trim(), format = FORMAT[m[2]?.toLowerCase()] || (/印/.test(s) ? 'pdf' : ''), often = await notesIn(raw), more = { ...(format && { format }) }, askFormat = !format && { field: 'format', text: '要存成哪一種？', options: [['pdf', 'PDF'], ['docx', 'Word'], ['md', 'Markdown'], ['html', '網頁']].map(([value, label]) => ({ value, label })) }, done = (got, first) => ({ args: { ...got, ...more }, score: 0.93, ask: [first, askFormat].filter(Boolean) });
-  if (often) return often.ids.length ? done({ ids: often.ids }) : ((q) => q && done({}, { ...q, text: `${often.when}還沒有寫筆記，要匯出哪一則？` }))(askNote('id', {}, '匯出'));
+  if (often) return often.ids.length ? done({ ids: often.ids }) : ((q) => (q ? done({}, { ...q, text: `${often.when}還沒有寫筆記，要匯出哪一則？` }) : done({ id: NO_NOTE })))(askNote('id', {}, '匯出'));
   if (!/筆記/.test(raw) && !saysHere(raw)) { const n = known(raw.replace(/^[「『]|[」』]$/g, '')); return n ? done({ id: n.id }) : null; }
-  const got = await noteArg(raw, 'id', ctx, '匯出'); return !got || (got.ask && !/筆記|[這那]一?[則篇]/.test(raw)) ? null : done(got.args, got.ask?.[0]);
+  const got = await noteArg(raw, 'id', ctx, '匯出'); return !got || (got.ask && raw && !/筆記|[這那]一?[則篇]/.test(raw)) ? null : done(got.args, got.ask?.[0]);
 }
 const BACK = /^(?:把|將)?(.{0,40}?)(?:恢復|還原|回復|回到|退回|改回|變回)(?:到|成|為)?\s*(?:(上上|上|前)(?:一)?個?版本?|之前的(?:版本|樣子|內容)|(?:修改|改)(?:之)?前(?:的(?:版本|樣子))?)(?:的(?:樣子|內容))?$/;
+const BACK2 = /^(?:恢復|還原|回復)(.{1,40}?)(?:到|成)?\s*(?:(上上|上|前)(?:一)?個?版本?|之前的(?:版本|樣子|內容)|(?:修改|改)(?:之)?前(?:的(?:版本|樣子))?)$/;          // 「恢復這則筆記改之前的樣子」
 /** 「恢復上一版」：打開的是筆記就先給看差別，沒打開就問是哪一則。說了名稱的由時光機那一支接，它什麼東西都找得到 */
 async function backIn(t, ctx) {
-  const m = BACK.exec(t.trim().replace(PLEASE, '').replace(/[。！!]$/, '')); if (!m || !(saysHere(m[1]) || /筆記/.test(m[1])) || (!m[1].trim() && otherOpen())) return null;
+  const s = t.trim().replace(PLEASE, '').replace(/[。！!]$/, ''), m = BACK.exec(s) || BACK2.exec(s); if (!m || !(saysHere(m[1]) || /筆記/.test(m[1])) || (!m[1].trim() && otherOpen())) return null;
   const got = await noteArg(m[1], 'id', ctx, '改回去'); return got && { ...got, args: { ...got.args, ...(m[2] === '上上' && { version: 2 }) }, score: 0.94 };
 }
 /** 眼前打開的是別種東西（文件、畫布…），「上一版」說的就不是筆記 */
@@ -176,9 +179,9 @@ export const match = {
   create_note: (t) => { const m = /^(?:請|麻煩)?(?:你)?(?:幫我)?(?:記下來|記下|記一下|寫下來?|(?:新增|新建|建立|記|寫|開|做|加)(?:一?[則篇個]|下)?新?的?筆記|新筆記|筆記)[：:，,\s]+([\s\S]+)$/.exec(t); return m ? { args: { text: m[1].trim() }, score: 0.86 } : null; },
   search_notes: (t) => { const m = /^(?:請|幫我)?(?:找|搜尋|搜|查)(?:一下|看看)?(?:我的|有沒有)?(?:筆記(?:裡|中)?(?:的|有)?[：:\s]*(.+)|(?:關於|提到|寫到|有)?(.+?)的筆記)$/.exec(t); return m ? { args: { query: (m[1] || m[2]).trim() }, score: 0.84 } : null; },
   get_note: (t) => one(new RegExp(`^(?:打開|開啟|看|讀)(?:一下)?${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記$`).exec(t), 0.8),
-  append_block: (t) => { const m = new RegExp(`^(?:在|幫我在)${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?(?:筆記)?(?:的)?(?:最)?(?:後面|後|裡面|裡)(?:再)?(?:加上|加|補上|補|寫上|寫)[：:，,\\s]*([\\s\\S]+)$`).exec(t), n = m && known(m[1]); return n ? { args: { id: n.id, markdown: m[2].trim() }, score: 0.88 } : null; },
-  archive_note: (t) => one(new RegExp(`^(?:把)?(?:封存)?${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記(?:封存(?:起來)?)$`).exec(t) || new RegExp(`^封存${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記$`).exec(t), 0.86),
+  append_block: async (t, ctx) => { const m = new RegExp(`^(?:在|幫我在)${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?(?:筆記)?(?:的)?(?:最)?(?:後面|後|裡面|裡)(?:再)?(?:加上|加|補上|補|寫上|寫)(?:一段|一句|一行)?[：:，,\\s]*([\\s\\S]+)$`).exec(t.trim()), w = m && (await whichNote(m[1], ctx)), text = m?.[2].trim(); if (w?.id) return { args: { id: w.id, markdown: text }, score: 0.96 }; const q = w?.here && /[則篇]|筆記/.test(t.slice(0, t.indexOf(m[2]))) && (askNote('id', w, '加在') || NO_NOTE); return !q ? null : q === NO_NOTE ? { args: { id: NO_NOTE, markdown: text }, score: 0.96 } : { args: { markdown: text }, score: 0.96, ask: [q] }; },
   delete_note: (t) => one(new RegExp(`^(?:把)?(?:刪掉|刪除)${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記$`).exec(t) || new RegExp(`^把${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記(?:刪掉|刪除)$`).exec(t), 0.86),
   export_note: exportIn,
-  restore_version: backIn
+  restore_version: backIn,
+  ...Object.fromEntries(['update_note', 'archive_note', 'split_note', 'merge_notes'].map((k) => [k, heard[k]]))
 };

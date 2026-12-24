@@ -19,20 +19,34 @@ export const openMedia = () =>
 export const typeSaid = (text) =>
   /影片|視頻|\bmp4\b|\bmov\b/i.test(text) ? 'video' : /錄音|音檔|聲音檔|播客|podcast|歌/i.test(text) ? 'audio' : '';
 
+const all = () => store.all('media', { archived: false }).filter(isMedia);
+/** 句子裡寫了哪一個的名稱；好幾個都對得上就挑名稱最長的 */
+export const namedMedia = (text) => {
+  const t = foldText(text);
+  return all().filter((o) => titleOf(o).length > 1 && t.includes(foldText(titleOf(o)))).sort((a, b) => titleOf(b).length - titleOf(a).length)[0] || null;
+};
+
 /** → 編號。說了名稱但沒有這一個，就把名稱原樣交回去，讓工具照實說找不到，不要偷偷換成別的 */
 export function mediaIn(text, { type = typeSaid(text), last = [] } = {}) {
-  const list = store.all('media', { archived: false }).filter(isMedia),
-    t = foldText(text),
-    named = list.filter((o) => titleOf(o).length > 1 && t.includes(foldText(titleOf(o)))).sort((a, b) => titleOf(b).length - titleOf(a).length)[0];
+  const list = all(),
+    named = namedMedia(text);
   if (named) return named.id;
   const quoted = QUOTED.exec(text)?.[1];
   if (quoted) return quoted;
   const near = [openMedia(), ...last.map((id) => store.peek(id))].find((o) => isMedia(o) && isType(o, type));
   return (near || list.filter((o) => isType(o, type)).sort((a, b) => String(since(b)).localeCompare(String(since(a))))[0])?.id || '';
 }
+/** 只說「影片」「錄音」：最近的那一種。一個都沒有就照實說，不拿另一種來頂替 */
+export function latestOf(word) {
+  const type = typeSaid(word),
+    id = mediaIn('', { type });
+  if (!id) throw new Error({ video: '影音庫還沒有影片。先加一支進來。', audio: '還沒有錄音或音檔。先錄一段，或加一個進來。' }[type] || '影音庫還沒有東西。先加一支影片或錄音。');
+  return store.peek(id);
+}
 /** match 用：{ media } 或空的 */
 export const mediaArg = (text, ctx, more) => {
-  const media = mediaIn(text, { last: ctx?.last || [], ...more });
+  const type = more?.type ?? typeSaid(text),
+    media = mediaIn(text, { last: ctx?.last || [], type }) || { video: '影片', audio: '錄音' }[type];
   return media ? { media } : {};
 };
 /** 編號或標題 → 給人看的名稱 */

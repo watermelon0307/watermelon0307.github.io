@@ -1,12 +1,13 @@
-// Obsidian 筆記庫（一個資料夾的 Markdown）⇄ 筆記、資料夾、附件。
+// Obsidian 筆記庫（一個資料夾的 Markdown）⇄ 筆記、資料夾、附件、日程（一件一檔，寫法在 vault-events.mjs）。
 //
-//   vaultToObjects(files, { newId, times }) → { notes, folders, attachments, warnings:[{ path, message }] }
+//   vaultToObjects(files, { newId, times, tz, plain }) → { notes, folders, attachments, events, warnings:[{ path, message }] }
 //     files   { '資料夾/筆記.md': Uint8Array 或字串 }（unzip 的結果可以直接給；結尾是 / 的是空資料夾）
 //     times   { 路徑: 毫秒 }　檔案修改時間（listZip 的 mtime、File.lastModified）
 //     notes       { id, kind:'note', title, blocks, tags, aliases, folderId, links, customProperties, excerpt, date?, type?, createdAt?, updatedAt?, vault }
 //     folders     { id, kind:'folder', title, parentId, order }
 //     attachments { id:'blob_…', name, path, mime, size, bytes }　區塊裡的 blobId 就是這個 id
-//   objectsToVault({ notes, folders, attachments }, { attachmentFolder, onWarn }) → files
+//     events      日程的欄位，加上 vault:{ path, own 檔案裡有寫編號, extra 看不懂的屬性 }；plain 裡的路徑一律當筆記讀
+//   objectsToVault({ notes, folders, attachments, events }, { attachmentFolder, onWarn, tz, ids }) → files；ids 是 Map，會填上每個檔案是哪一筆
 //     沒改過的筆記一字不差寫回去；改過的只重寫有變的那幾段（靠 note.vault 裡記的原文）
 //   linkResolver({ notes, folders, attachments }) → (名稱, 從哪則筆記) → 物件或 null　點 [[連結]] 要去哪
 import { mdToBlocks, blocksToMd } from './md.mjs';
@@ -16,6 +17,7 @@ import { changedFields } from './md-typed.mjs';
 import { toText, toBytes, safePath } from './zip.mjs';
 import { mimeOf, mediaKind, sniffImage } from './media.mjs';
 import { randomUlid } from './chars.mjs';
+import { eventFiles, isEventHead, readEvent } from './vault-events.mjs';
 import { LinkIndex, dirOf, baseOf, stemOf, joinDir, isNotePath, decodeLink, fileTitle, uniquePath, diaryDate } from './vault-paths.mjs';
 
 const SKIP = /(?:^|\/)(?:\.[^/]*|__MACOSX|node_modules|Thumbs\.db|desktop\.ini|Icon\r?)(?:\/|$)/i;      // 設定、垃圾桶、系統檔。外掛設定裡可能有金鑰，一律不讀
@@ -27,25 +29,34 @@ const two = (n) => String(n).padStart(2, '0');
 
 // ── 讀進來 ──
 
-export function vaultToObjects(files, { newId = (kind) => `${kind}_${randomUlid()}`, times = {} } = {}) {
+export function vaultToObjects(files, { newId = (kind) => `${kind}_${randomUlid()}`, times = {}, tz, plain } = {}) {
   const warnings = [], { list, root, config } = collect(files, times, warnings), daily = json(config['daily-notes.json']);
-  const folders = makeFolders(list, newId), folderAt = new Map(folders.map((f) => [f.vault.path, f.id]));
+  const { events, rest } = takeEvents(list, { newId, tz, plain }), folders = makeFolders(rest, newId), folderAt = new Map(folders.map((f) => [f.vault.path, f.id]));
   const attachments = [], drafts = [];
-  for (const f of list) {
+  for (const f of rest) {
     if (f.dir) continue;
     if (!isNotePath(f.path)) { const bytes = toBytes(f.data); attachments.push({ id: newId('blob'), name: baseOf(f.path), path: f.path, mime: sniffImage(bytes) || mimeOf(f.path), size: bytes.length, bytes }); continue; }
     const mark = typeof f.data !== 'string' && f.data[0] === 0xEF && f.data[1] === 0xBB && f.data[2] === 0xBF ? '\uFEFF' : '', text = mark + toText(f.data), title = stemOf(f.path);
     if (typeof f.data !== 'string' && !validUtf8(f.data)) warnings.push({ path: f.path, message: '不是 UTF-8 編碼，已轉成 UTF-8' });
     drafts.push({ id: newId('note'), path: f.path, title, text, time: f.time, folderId: folderAt.get(dirOf(f.path)) ?? null, head: headOf(text) });
   }
-  const index = new LinkIndex([...drafts.map((d) => ({ path: d.path, id: d.id, kind: 'note', aliases: d.head.aliases })), ...attachments.map((a) => ({ path: a.path, id: a.id, kind: 'file' }))]);
+  const index = new LinkIndex([...drafts.map((d) => ({ path: d.path, id: d.id, kind: 'note', aliases: d.head.aliases })), ...events.map((e) => ({ path: e.vault.path, id: e.id, kind: 'note' })), ...attachments.map((a) => ({ path: a.path, id: a.id, kind: 'file' }))]);
   const notes = drafts.map((d) => makeNote(d, index, daily, warnings));
   linkBlocks(notes);
   // 重新寫一次和原檔一樣的就不必留原文；不一樣的（多空一行、用 Tab 縮排…）留著，匯出時照抄
   const ex = new Exporter({ notes, folders, attachments });
   for (const [i, n] of notes.entries()) if (ex.fresh(n) !== drafts[i].text) n.vault.text = drafts[i].text;
   if (root) for (const w of warnings) w.path = w.path || root;
-  return { notes, folders, attachments, warnings };
+  return { notes, folders, attachments, events, warnings };
+}
+// 日程的檔案先挑出來。同一個編號出現兩次是複製出來的，第二份當成新的；只放日程的資料夾不用變成筆記的資料夾
+function takeEvents(list, { newId, tz, plain }) {
+  const events = [], paths = new Set(), ids = new Set();
+  for (const f of list) {
+    if (f.dir || !isNotePath(f.path) || plain?.has(f.path)) continue; const text = toText(f.data), { data, rest: body } = headOf(text), ev = isEventHead(data) && readEvent({ title: stemOf(f.path), data, body }, { tz }); if (!ev) continue;
+    const own = !!ev.id && !ids.has(ev.id), id = own ? ev.id : newId('event'); ids.add(id); paths.add(f.path); events.push({ ...ev, id, vault: { ...ev.vault, path: f.path, own } });
+  }
+  const left = list.filter((f) => !paths.has(f.path)), homes = new Set([...paths].map(dirOf)); return { events, rest: left.filter((f) => !f.dir || !homes.has(f.path) || left.some((x) => x !== f && x.path.startsWith(f.path + '/'))) };
 }
 // 壓縮整個筆記庫資料夾時，外面會多一層；用 .obsidian 在哪裡判斷真正的最上層
 function collect(files, times, warnings) {
@@ -80,9 +91,9 @@ const aliasList = (v) => [...new Set((typeof v === 'string' ? v.split(/\s*[,，]
 // 只看開頭的屬性：連結要用到別名，所以在讀內文之前先知道
 function headOf(text) {
   const m = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(text);
-  if (!m?.[1]) return { data: {}, aliases: [] };
-  try { const data = parseYaml(m[1]); if (isMap(data)) return { data, aliases: Object.keys(data).filter((k) => ALIAS_KEY.test(k)).flatMap((k) => aliasList(data[k])) }; } catch { /* 內文那邊會警告 */ }
-  return { data: {}, aliases: [] };
+  if (!m?.[1]) return { data: {}, aliases: [], rest: text };
+  try { const data = parseYaml(m[1]); if (isMap(data)) return { data, rest: text.slice(m[0].length), aliases: Object.keys(data).filter((k) => ALIAS_KEY.test(k)).flatMap((k) => aliasList(data[k])) }; } catch { /* 內文那邊會警告 */ }
+  return { data: {}, aliases: [], rest: text };
 }
 
 function makeNote(d, index, daily, warnings) {
@@ -169,9 +180,10 @@ const isTitle = (b, title) => b?.type === 'heading' && b.level === 1 && !b.ancho
 
 export function objectsToVault(objects, opts = {}) {
   const ex = new Exporter(objects, opts), files = {}, used = new Set();
-  const put = (path, data) => { files[path] = data; for (let d = dirOf(path); d; d = dirOf(d)) used.add(d); };
-  for (const n of ex.notes) put(ex.paths.get(n.id), ex.note(n));
-  for (const a of ex.attachments) if (a.bytes) put(ex.paths.get(a.id), a.bytes); else ex.warn(ex.paths.get(a.id), '這個附件沒有內容，沒有寫出來');
+  const put = (path, data, id) => { files[path] = data; opts.ids?.set(path, id); for (let d = dirOf(path); d; d = dirOf(d)) used.add(d); };
+  for (const n of ex.notes) put(ex.paths.get(n.id), ex.note(n), n.id);
+  for (const f of eventFiles(objects.events || [], { tz: opts.tz, taken: ex.taken, nameOf: (id) => ex.linkName(id) })) put(f.path, f.text, f.id);
+  for (const a of ex.attachments) if (a.bytes) put(ex.paths.get(a.id), a.bytes, a.id); else ex.warn(ex.paths.get(a.id), '這個附件沒有內容，沒有寫出來');
   for (const p of ex.folderPaths.values()) if (!used.has(p)) files[p + '/'] = new Uint8Array(0);
   return files;
 }
@@ -184,7 +196,7 @@ class Exporter {
   constructor({ notes = [], folders = [], attachments = [] }, { attachmentFolder = '附件', onWarn } = {}) {
     this.notes = notes; this.attachments = attachments; this.warn = (path, message) => onWarn?.({ path, message });
     this.byId = new Map([...notes, ...attachments].map((o) => [o.id, o])); this.paths = new Map(); this.folderPaths = folderPaths(folders);
-    const taken = new Set();
+    const taken = this.taken = new Set();
     // 附件跟著所在的資料夾改名
     const homes = new Map(folders.filter((f) => f.vault?.path).map((f) => [f.vault.path, this.folderPaths.get(f.id)])), follow = (path) => { for (let d = dirOf(path); d; d = dirOf(d)) if (homes.has(d)) return joinDir(homes.get(d), path.slice(d.length + 1)); return path; };
     for (const a of attachments) this.paths.set(a.id, uniquePath(a.path ? follow(safePath(a.path)) : joinDir(attachmentFolder, fileTitle(a.name, '附件')), taken));

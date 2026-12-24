@@ -2,15 +2,17 @@
 import { html, useState, useEffect, useRef, useMemo } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { go } from '../../../core/router.mjs';
+import { timeOf, localTz } from '../../../core/time.mjs';
+import { zonedToISO } from '../../../cal/index.mjs';
 import { similar } from '../../../core/search.mjs';
 import { suggestTitle, suggestTags, summarize, classify, extractFacts, keywords } from '../../../text/index.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
 import { mdToBlocks } from '../../../fmt/md.mjs';
-import { Btn, IconBtn, Icon, Row, List, Seg, Chip, Check, DateField, Input, Area, Options, Toggle, Field, Empty, Spinner, Skeleton, EditText, toast, copyText, useAsync, useTalk } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Row, List, Seg, Chip, Check, DateField, Input, Area, Options, Toggle, Field, Empty, Spinner, Skeleton, EditText, menu, toast, copyText, useAsync, useTalk } from '../../../core/ui.mjs';
 import { Chizu, ChizuFace } from '../../../mascot/index.mjs';
 import { nameOf, plain, iconOfNote, noteFields, createNote, folders, folderPath, homeOf, wordsOf } from '../data.mjs';
 import { linksIn, backlinksOf } from '../links.mjs';
-import { joined, outlineOf, checkNote } from './logic.mjs';
+import { joined, outlineOf, outlineRows, headed, blockOfQuote, checkNote } from './logic.mjs';
 import { whyNot, ready, askModel, askLong, plainError } from './engine.mjs';
 import { EDITS } from './jobs.mjs';
 import { findTasks, askTasks, addTasks, findEvents, askEvents, addEvents, findCards, askCards, addCards } from './extract.mjs';
@@ -21,7 +23,7 @@ import { Answer } from './answer.mjs';
 
 const MAIN = [['summary', '摘要', 'list-collapse'], ['tidy', '整理', 'wand-sparkles'], ['rewrite', '改寫', 'pen-line'], ['next', '續寫', 'text-cursor-input'], ['tasks', '待辦', 'list-checks'], ['events', '日程', 'calendar-plus']];
 const REST = [['寫', [['translate', '翻譯', 'languages'], ['proof', '校對', 'spell-check'], ['drafts', '平行草稿', 'columns-2']]],
-  ['整理', [['title', '取標題', 'heading'], ['tags', '分類與標籤', 'tags'], ['mind', '變成心智圖', 'network'], ['cards', '做成記憶卡', 'layers'], ['quiz', '考考自己', 'circle-help'], ['plan', '變成待辦', 'circle-check']]],
+  ['整理', [['title', '取標題', 'heading'], ['outline', '排大綱', 'list-tree'], ['tags', '分類與標籤', 'tags'], ['mind', '變成心智圖', 'network'], ['cards', '做成記憶卡', 'layers'], ['quiz', '考考自己', 'circle-help'], ['plan', '變成待辦', 'circle-check']]],
   ['看看', [['related', '相關的筆記', 'link'], ['terms', '名詞解釋', 'book-open'], ['check', '筆記體檢', 'stethoscope'], ['compare', '比較版本', 'git-compare'], ['trail', '怎麼寫成的', 'footprints']]]];
 const NAME = Object.fromEntries([...MAIN, ...REST.flatMap(([, l]) => l)].map(([k, n]) => [k, n]));
 const POP = { drafts: (id, api) => import('./drafts.mjs').then((m) => m.openDrafts(id, null, api)), quiz: (id, api) => import('./study.mjs').then((m) => m.openQuiz(id, api)), plan: (id) => import('./plan.mjs').then((m) => m.openPlan(id)), compare: (id) => import('./compare.mjs').then((m) => m.openCompare(id)), trail: (id) => import('./trail.mjs').then((m) => m.openTrail(id)) };
@@ -59,13 +61,15 @@ const PICK = {
   events: { find: findEvents, ask: askEvents, add: addEvents, unit: '個日程', none: '沒看到有日期的活動', ok: (n) => `加了 ${n} 個日程，改日期時筆記會跟著改`, to: '#/calendar', icon: 'calendar-plus' },
   cards: { find: findCards, ask: askCards, add: addCards, unit: '張記憶卡', none: '還找不到適合做成卡片的內容', ok: (n) => `做好 ${n} 張記憶卡`, to: '#/cards', icon: 'layers' }
 };
+// 「12/30 下午三點開會」排好的是哪天做、幾點做，不是期限；改日期時時間留著
+const clockOf = (x) => x.start || x.dueTime || (!x.due && x.more?.plannedAt ? timeOf(x.more.plannedAt) : null), movePlan = (m, d) => ({ ...m, start: d, plannedAt: d && m.plannedAt ? zonedToISO(d, timeOf(m.plannedAt), localTz()) : null });
 function Pick({ id, note, api, kind, back }) {
   const P = PICK[kind], [list, set] = useState(null), [off, setOff] = useState(() => new Set()), [job, run, stop] = useJob(), why = whyNot(note, 'extract');
   auto(async () => { const l = (await P.find(note, note.blocks || []).catch((e) => { console.error(e); return []; })).map((x, i) => ({ ...x, key: i })); set(l); if (!why) { const more = await run((o) => P.ask(note, note.blocks, l, o)); if (more?.length) set((old) => [...old, ...more.map((x, i) => ({ ...x, key: 'a' + i }))]); } });
   const put = (k, p) => set(list.map((x) => (x.key === k ? { ...x, ...p } : x))), flip = (k) => setOff((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; }), picks = (list || []).filter((x) => !off.has(x.key));
   const save = async () => { try { await P.add(id, picks); toast(P.ok(picks.length), { undo: true, action: { label: '看看', run: () => go(P.to) } }); back(); } catch (e) { toast(plainError(e), { tone: 'bad' }); } };
   if (!list) return html`<${Skeleton} lines=${5} />`;
-  return html`${list.length > 0 && html`<div class="ntai-picks">${list.map((x) => html`<div key=${x.key} class=${off.has(x.key) ? 'is-off' : ''}><${Check} on=${!off.has(x.key)} onChange=${() => flip(x.key)} label=${`要加入：${x.title || x.front}`} /><div>${kind === 'cards' ? html`<${EditText} value=${x.front} onSave=${(front) => put(x.key, { front })} multiline /><small><${EditText} value=${x.back} onSave=${(b) => put(x.key, { back: b })} multiline /></small>` : html`<${EditText} value=${x.title} onSave=${(title) => put(x.key, { title })} multiline /><span class="ntai-when"><${DateField} size="s" value=${kind === 'tasks' ? x.due : x.date} clear=${kind === 'tasks'} placeholder="沒有期限" onChange=${(d) => put(x.key, kind === 'tasks' ? { due: d } : { date: d })} />${(x.start || x.dueTime) && html`<em>${x.start || x.dueTime}</em>`}${x.assignee && html`<em>${x.assignee}</em>`}</span>`}</div>${x.blockId && api && html`<${IconBtn} n="locate" size="s" label="看原文" onClick=${() => jump(id, x.blockId, api)} />`}</div>`)}</div>`}
+  return html`${list.length > 0 && html`<div class="ntai-picks">${list.map((x) => html`<div key=${x.key} class=${off.has(x.key) ? 'is-off' : ''}><${Check} on=${!off.has(x.key)} onChange=${() => flip(x.key)} label=${`要加入：${x.title || x.front}`} /><div>${kind === 'cards' ? html`<${EditText} value=${x.front} onSave=${(front) => put(x.key, { front })} multiline /><small><${EditText} value=${x.back} onSave=${(b) => put(x.key, { back: b })} multiline /></small>` : html`<${EditText} value=${x.title} onSave=${(title) => put(x.key, { title })} multiline /><span class="ntai-when"><${DateField} size="s" value=${kind === 'tasks' ? x.due || x.more?.start : x.date} clear=${kind === 'tasks'} placeholder="沒有期限" onChange=${(d) => put(x.key, kind !== 'tasks' ? { date: d } : x.due || !x.more?.start ? { due: d } : { more: movePlan(x.more, d) })} />${clockOf(x) && html`<em>${clockOf(x)}</em>`}${x.assignee && html`<em>${x.assignee}</em>`}</span>`}</div>${x.blockId && api && html`<${IconBtn} n="locate" size="s" label="看原文" onClick=${() => jump(id, x.blockId, api)} />`}</div>`)}</div>`}
     ${job.state === 'busy' && html`<${Busy} s=${{}} stop=${stop} text="芝芝再找找看…" />`}${!list.length && job.state !== 'busy' && html`<${Empty} small icon=${P.icon} title=${P.none} text=${why ? '' : '換個說法寫清楚一點，再找一次。'} />`}<${Bad} s=${job} />
     ${why && html`<${Need} why=${why}>沒有明講的找不出來，</${Need}>`}${list.length > 0 && html`<footer class="ntai-ft"><${Btn} kind="primary" block disabled=${!picks.length} onClick=${save}>加入 ${picks.length} ${P.unit}</${Btn}></footer>`}`;
 }
@@ -75,6 +79,19 @@ function Title({ id, note }) {
   auto(() => { if (!why && text) run(async (o) => (await askModel(note, '替這則筆記想五個標題：最短說重點、長度不超過 18 個字、五個角度不一樣。一行一個，不要編號。', o)).split('\n').map((s) => s.replace(/^[\s\d.、\-*]+/, '').trim()).filter(Boolean).slice(0, 5)); });
   const use = (title) => { store.update(id, { title }, { label: '換標題' }); toast('換好了', { undo: true }); }, list = [...(job.value || []), ...first];
   return html`${job.state === 'busy' && html`<${Busy} s=${{}} stop=${stop} text="在想標題…" />`}<${Bad} s=${job} />${list.length ? html`<${List}>${list.map((t) => html`<${Row} key=${t} title=${t} on=${t === note.title} end=${t === note.title && html`<${Icon} n="check" />`} onClick=${() => use(t)} />`)}</${List}>` : job.state !== 'busy' && html`<${Empty} small icon="heading" title="內容還太少" text="寫幾句再來取標題。" />`}${why && html`<${Need} why=${why}>想要更多不同角度的，</${Need}>`}`;
+}
+// 大綱：可以改字、縮排、拿掉，再放進筆記或替每一段加上小標題
+function Outline({ id, note, back }) {
+  const text = joined(note.blocks).text, keyed = (l) => l.map((r, i) => ({ ...r, key: Date.now() + i })), [rows, set] = useState(null), [job, run, stop] = useJob(), why = whyNot(note);
+  const ask = async () => { const r = await run(async (o) => { const l = await askModel(note, '替這則筆記排一份大綱：照原文順序，最多三層，每個標題 4 到 16 個字，全部不超過 20 個。每個標題附上它管的那一段開頭十幾個字，照抄原文。輸出 JSON：[{"level":1,"text":"標題","quote":"原文開頭"}]。', { ...o, json: true, use: 'extract' }); return (Array.isArray(l) ? l : l.outline || []).filter((x) => x?.text).map((x) => { const b = blockOfQuote(note.blocks, x.quote || ''); return { text: String(x.text).slice(0, 40), level: Math.max(0, Math.min(2, (+x.level || 1) - 1)), blockId: b?.id, made: !!b && b.type !== 'heading' && !(note.blocks || []).some((h) => h.type === 'heading' && plain(h.content || '') === x.text) }; }); }); if (r?.length) set(keyed(r)); };
+  auto(async () => { const tasks = await findTasks(note, note.blocks || []).catch(() => []); set(keyed(outlineRows(note.blocks || [], tasks))); if (!why && text.length > 80) ask(); });
+  if (!rows) return html`<${Skeleton} lines=${5} />`; if (!rows.length) return html`<${Empty} small icon="list-tree" title="內容還太少" text="寫個幾段，再來排大綱。" />`;
+  const put = (k, p) => set(rows.map((r) => (r.key === k ? { ...r, ...p } : r))), level = (r) => [{ label: '往右縮一層', icon: 'indent-increase', disabled: r.level > 1, run: () => put(r.key, { level: r.level + 1 }) }, { label: '往左退一層', icon: 'indent-decrease', disabled: !r.level, run: () => put(r.key, { level: r.level - 1 }) }, { label: '拿掉', icon: 'x', run: () => set(rows.filter((x) => x.key !== r.key)) }];
+  const top = () => { store.update(id, noteFields({ blocks: [newBlock('heading', { level: 2, content: '大綱' }), ...rows.map((r) => newBlock('bullet', { content: r.text, indent: r.level })), ...(store.peek(id).blocks || [])] }), { label: '放進大綱' }); toast('放在筆記最前面了', { undo: true }); back(); };
+  const split = async () => { const before = store.peek(id).blocks || []; if (await review(id, { label: '加上小標題', before, after: headed(before, rows) }).catch((e) => toast(plainError(e), { tone: 'bad' }))) back(); }, can = headed(note.blocks || [], rows).length > (note.blocks || []).length;
+  return html`<div class="ntai-ol">${rows.map((r) => html`<div key=${r.key} class=${r.level ? '' : 'is-top'} style=${{ '--lv': r.level }}><i /><${EditText} value=${r.text} onSave=${(t) => put(r.key, { text: t })} /><${IconBtn} n="ellipsis" size="s" label=${`調整「${r.text}」`} onClick=${(e) => menu(e.currentTarget, level(r))} /></div>`)}</div>
+    ${job.state === 'busy' ? html`<${Busy} s=${{}} stop=${stop} text="芝芝在想怎麼分段…" />` : html`<${Here} ai=${job.state === 'done'} />`}<${Bad} s=${job} again=${ask} />${why && html`<${Need} why=${why}>想要重新想過的標題，</${Need}>`}
+    <footer class="ntai-ft"><${Btn} kind="plain" icon="copy" onClick=${() => copyText(rows.map((r) => '  '.repeat(r.level) + '- ' + r.text).join('\n'))}>複製</${Btn}><${Btn} kind=${can ? 'soft' : 'primary'} onClick=${top}>放在最前面</${Btn}>${can && html`<${Btn} kind="primary" onClick=${split}>加上小標題</${Btn}>`}</footer>`;
 }
 function Tags({ id, note, back }) {
   const text = joined(note.blocks).text, all = store.all('note'), known = [...new Set(all.flatMap((n) => n.tags || []))], [mine, setMine] = useState(() => new Set(note.tags || [])), [to, setTo] = useState(homeOf(note)), [job, run] = useJob(), why = whyNot(note, 'extract');
@@ -111,14 +128,14 @@ function CheckUp({ id, note, api, open }) {
   const [near] = useAsync(() => similar(id, 3).then((l) => l.filter((r) => r.object?.kind === 'note')), [id]), [job, run, stop] = useJob(), why = whyNot(note), back = backlinksOf(id), out = linksIn(note), lost = out.filter((l) => l.to && !store.all('note').some((n) => (n.title || '').trim().toLowerCase() === l.to));
   const list = checkNote(note, note.blocks || [], { broken: lost.map((l) => ({ text: l.name, blockId: l.at })), alone: !back.length && !out.length && !(note.links || []).length && !(note.tags || []).length, now: new Date().toISOString() });
   const dupes = (near || []).filter((r) => { const a = joined(note.blocks).text, b = joined(r.object.blocks).text; if (a.length < 40 || b.length < 40) return false; const A = new Set(a.match(/[\s\S]{1,4}/g)), B = b.match(/[\s\S]{1,4}/g); return a === b || B.filter((x) => A.has(x)).length / Math.max(A.size, B.length) > .7; }).map((r) => ({ id: 'dup:' + r.id, tone: 'warn', title: `和「${nameOf(r.object)}」幾乎一樣`, to: r.object.id }));
-  const all = [...list, ...dupes], ask = () => run(async (o) => { const r = await askModel(note, '幫忙檢查這則筆記：前後矛盾、沒有根據的說法、缺了關鍵資訊的地方。最多六點，只列真的有問題的。輸出 JSON：[{"say":"問題是什麼，一句話","quote":"原文裡的那一句"}]。沒有問題就輸出 []。', { ...o, json: true, use: 'extract' }), { blockOfQuote } = await import('./logic.mjs'); return (Array.isArray(r) ? r : []).filter((x) => x.say).map((x, i) => ({ id: 'ai' + i, tone: 'info', title: x.say, blockId: blockOfQuote(note.blocks, x.quote)?.id })); });
+  const all = [...list, ...dupes], ask = () => run(async (o) => { const r = await askModel(note, '幫忙檢查這則筆記：前後矛盾、沒有根據的說法、缺了關鍵資訊的地方。最多六點，只列真的有問題的。輸出 JSON：[{"say":"問題是什麼，一句話","quote":"原文裡的那一句"}]。沒有問題就輸出 []。', { ...o, json: true, use: 'extract' }); return (Array.isArray(r) ? r : []).filter((x) => x.say).map((x, i) => ({ id: 'ai' + i, tone: 'info', title: x.say, blockId: blockOfQuote(note.blocks, x.quote)?.id })); });
   const fix = (x) => (x.id === 'title' ? () => open('title') : x.id === 'alone' ? () => open('related') : x.id === 'long' || x.id === 'nohead' ? () => open('tidy') : x.target ? async () => { await createNote({ title: x.target, stub: true, links: [{ to: id, rel: '來自' }] }, { label: '開一則空的筆記' }); toast(`開好「${x.target}」了`, { undo: true }); } : null), say = { title: '取一個', alone: '找相關的', long: '整理', nohead: '整理' };
   const row = (x) => html`<div key=${x.id} class=${'ntai-issue is-' + x.tone}><i /><div><b>${x.title}</b>${x.sub && html`<small>${x.sub}</small>`}</div>${fix(x) && html`<${Btn} size="s" onClick=${fix(x)}>${x.target ? '建立' : say[x.id]}</${Btn}>`}${(x.blockId || x.to) && html`<${IconBtn} n="arrow-up-right" size="s" label="去看" onClick=${() => (x.to ? go('#/notes/' + x.to) : jump(id, x.blockId, api))} />`}</div>`;
   return html`${all.length ? html`<div class="ntai-issues">${all.map(row)}</div>` : html`<${Empty} small art=${html`<${Chizu} state="happy" size=${96} label="" />`} title="看起來都好" text="有標題、連結都在，也沒有重複的段落。" />`}
     ${job.state === 'done' && html`<div class="ntai-issues is-ai">${job.value.length ? job.value.map(row) : html`<p class="ntai-by">芝芝也沒看到矛盾或缺漏</p>`}</div>`}${job.state === 'busy' ? html`<${Busy} s=${{}} stop=${stop} text="在讀內容…" />` : job.state !== 'done' && (why ? html`<${Need} why=${why}>要檢查有沒有矛盾、缺了什麼，</${Need}>` : html`<${Btn} class="t-ai" block onClick=${ask}>請芝芝看內容有沒有矛盾</${Btn}>`)}<${Bad} s=${job} />`;
 }
 
-const VIEWS = { summary: Summary, tidy: EditJob, rewrite: EditJob, next: EditJob, translate: EditJob, proof: EditJob, tasks: Pick, events: Pick, cards: Pick, title: Title, tags: Tags, related: Related, mind: Mind, terms: Terms, check: CheckUp };
+const VIEWS = { summary: Summary, tidy: EditJob, rewrite: EditJob, next: EditJob, translate: EditJob, proof: EditJob, tasks: Pick, events: Pick, cards: Pick, title: Title, outline: Outline, tags: Tags, related: Related, mind: Mind, terms: Terms, check: CheckUp };
 function Home({ id, note, api, open }) {
   const [busy, setBusy] = useState(null), own = recipes(), many = own.some((r) => r.steps.length > 1);
   const run = async (r) => { setBusy({ id: r.id }); try { await runRecipe(id, r, { api, onStep: (n, all) => setBusy({ id: r.id, n, all }) }); } catch (e) { toast(plainError(e), { tone: 'bad' }); } finally { setBusy(null); } };

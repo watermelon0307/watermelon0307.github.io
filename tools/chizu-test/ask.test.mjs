@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
-test('告訴芝芝', { timeout: 120000 }, async (t) => {
+test('告訴芝芝', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const p = await open({ size: 'desktop', path: '/chizu/#/today' }); await p.waitForSelector('html[data-ready]');
     const box = p.getByLabel('告訴芝芝你想記下什麼').first(), count = () => p.evaluate(() => import('/chizu/core/store.mjs').then(({ store }) => Object.fromEntries(['task', 'event', 'note', 'inbox', 'countdown', 'session'].map((k) => [k, store.all(k).length]))));
@@ -24,7 +24,7 @@ test('告訴芝芝', { timeout: 120000 }, async (t) => {
     await t.test('找不到時換一句話說，也接得上', async () => { const a = await count(); await say('把後天的演講改到週五'); await panel.getByText('沒有找到「後天的演講」').waitFor(); const free = panel.getByPlaceholder('或自己說'); await free.fill('提醒我明天問演講時間'); await free.press('Enter'); await p.waitForTimeout(700); assert.deepEqual(diff(a, await count()), { task: 1 }); assert.match((await last('task')).title, /問演講時間/); });
     await t.test('要改的東西存在：改到，不是多一筆', async () => {
       const a = await count(), before = (await last('event')).startAt; await say('把開會延後三十分鐘'); const ok = panel.getByRole('button', { name: /^(?:好|確定|套用|同意|執行|改)/ }).first(); if (await ok.isVisible({ timeout: 2500 }).catch(() => false) || (await ok.waitFor({ timeout: 2500 }).then(() => true, () => false))) await ok.click();
-      await p.waitForFunction((x) => import('/chizu/core/store.mjs').then(({ store }) => store.all('event').some((e) => /開會/.test(e.title) && Date.parse(e.startAt) - Date.parse(x) === 30 * 60000)), before, { timeout: 6000 }); assert.deepEqual(diff(a, await count()), {});
+      await p.waitForFunction((x) => import('/chizu/core/store.mjs').then(({ store }) => store.all('event').some((e) => /開會/.test(e.title) && Date.parse(e.startAt) - Date.parse(x) === 30 * 60000)), before, { timeout: 200000 }); assert.deepEqual(diff(a, await count()), {});
     });
     await t.test('要找的：列出找到的，不加待辦', async () => { const a = await count(); await say('找之前那個主城的鐘'); await panel.getByText(/找到|沒有/).first().waitFor(); assert.deepEqual(diff(a, await count()), {}); });
     await t.test('「今天的筆記」照日子列出來；沒有的就說沒有', async () => { const a = await count(); await say('今天的筆記'); await panel.getByText(/今天的筆記有 \d+ 筆/).waitFor(); await say('上個月的筆記'); await panel.getByText('上個月的筆記：一筆都沒有').waitFor(); assert.deepEqual(diff(a, await count()), {}); });

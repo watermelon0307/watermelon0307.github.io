@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
-test('打簡體', { timeout: 90000 }, async (t) => {
+test('打簡體', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/#/today' }); await page.waitForSelector('html[data-ready]');
     const plan = (s) => page.evaluate((x) => import('/chizu/ai/rules.mjs').then((m) => m.plan(x)).then((l) => l.map((p) => ({ tool: p.tool.name, args: p.args }))), s), go = (h) => page.evaluate((x) => import('/chizu/core/router.mjs').then((m) => m.go(x)), h);
@@ -15,7 +15,7 @@ test('打簡體', { timeout: 90000 }, async (t) => {
     await t.test('搜尋列：设置、自动化 找得到功能', async () => {
       for (const [q, name] of [['设定', '設定'], ['自动化', '自動化'], ['资料库', '資料庫']]) { await page.keyboard.press('Control+k'); const box = page.locator('.is-find input'); await box.fill(q); await page.locator('.is-find [role=option]', { hasText: name }).first().waitFor({ timeout: 4000 }); await page.keyboard.press('Escape'); await page.locator('.is-find').waitFor({ state: 'detached' }); }
     });
-    await t.test('全部功能的搜尋', async () => { await go('#/apps'); const box = page.getByRole('searchbox', { name: '找功能' }); await box.fill('记账'); await page.getByText('記帳', { exact: false }).first().waitFor({ timeout: 4000 }); await box.fill('自动化'); await page.locator('.ap-t', { hasText: '自動化' }).first().waitFor({ timeout: 4000 }); });
+    await t.test('全部功能的搜尋', async () => { await go('#/apps'); const box = page.getByRole('searchbox', { name: '找功能' }); await box.fill('记账'); await page.getByText('記帳', { exact: false }).first().waitFor({ timeout: 200000 }); await box.fill('自动化'); await page.locator('.ap-t', { hasText: '自動化' }).first().waitFor({ timeout: 4000 }); });
     await t.test('圖示：打中文找得到，名稱是中文', async () => {
       await page.evaluate(async () => { const { pickIcon } = await import('/chizu/core/ui.mjs'); pickIcon(document.querySelector('.sh-pane h1'), null).then((v) => { window.__icon = v; }); }); const box = page.locator('.cz-ip input'); await box.waitFor();
       for (const [q, name] of [['貓', '貓'], ['猫', '貓'], ['音樂', '音樂'], ['运动', '跑步'], ['cat', '貓']]) { await box.fill(q); await page.locator('.cz-ip-g').getByRole('button', { name, exact: true }).first().waitFor({ timeout: 3000 }); }

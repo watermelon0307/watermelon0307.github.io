@@ -17,62 +17,13 @@ import {
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { go } from '../../core/router.mjs';
-import { fmtRelDay, fmtRange, dateOf } from '../../core/time.mjs';
 import { readText, canAsk, mainLang, LANGS } from '../../ocr/index.mjs';
 import { readCodes } from '../../ocr/codes.mjs';
 import { fileOf, toNote, toInbox } from './send.mjs';
-import { unwrap } from './unwrap.mjs';
+import { findTodos } from './todos.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
-// 公告最後的「有問題請寄信到…」是聯絡方式，不是要做的事
-const CONTACT = /^\s*(?:[如若]果?)?(?:您|你|大家)?有(?:任何|其他)?(?:問題|疑問|疑慮|问题|疑问)/;
-
-// 通知的截圖每一則上面都有 App 的名字，留著會被當成日程的標題
-const APPS =
-  /^\s*(?:行事曆|日曆|訊息|提醒事項|郵件|信箱|備忘錄|時鐘|LINE|Messenger|Instagram|Gmail|WhatsApp|Telegram|Discord|Calendar|Messages|Reminders|Mail)\s*$/i;
-const hasWords = (s) => /[\p{L}\p{N}]/u.test(s),
-  onlyAddress = (s) => /^[\w.@:/+-]+\.[a-z]{2,}\S*$/i.test(s.trim());
-/** 文字裡的待辦與日程 → [{ kind, data, when }]，可以直接 store.create(kind, data)。lines：readText 給的每一行，有位置才知道哪裡是折行 */
-export async function findTodos(raw, lines) {
-  if (!raw?.trim()) return [];
-  const text = unwrap(raw, lines)
-      .split('\n')
-      .filter((l) => !CONTACT.test(l) && !APPS.test(l))
-      .join('\n')
-      .replace(/[請请][於于](?=\s*[\d今明後下本週周星禮])/g, '請在'),
-    heading = text.split('\n').find(hasWords)?.trim().slice(0, 40) || '';
-  const [{ extractTasks, extractEvents }, { nlContext }, { fromDraft }] = await Promise.all([
-      import('../../text/index.mjs'),
-      import('../../ai/rules.mjs'),
-      import('../../core/agenda.mjs'),
-    ]),
-    ctx = nlContext(),
-    key = (s) => String(s).replace(/\s|[，。、：:]/g, '');
-  const events = (await extractEvents(text, ctx))
-      .map((d) => fromDraft(hasWords(d.title || '') ? d : { ...d, title: heading }))
-      .filter((x) => x.data.title),
-    tasks = extractTasks(text, ctx)
-      .filter((t) => t.confidence >= 0.6 && t.title.length > 1 && !onlyAddress(t.title))
-      .map((t) => ({
-        kind: 'task',
-        data: { title: t.title, due: t.due || null, dueTime: t.dueTime || null, priority: t.priority || 'normal' },
-      })),
-    out = [];
-  for (const x of [...events, ...tasks])
-    if (
-      !out.some((y) => key(y.data.title).includes(key(x.data.title)) || key(x.data.title).includes(key(y.data.title)))
-    )
-      out.push({ ...x, when: whenOf(x) });
-  return out.slice(0, 12);
-}
-const whenOf = ({ kind, data: d }) =>
-  kind === 'event'
-    ? `${fmtRelDay(dateOf(d.startAt))} ${d.allDay ? '整天' : fmtRange(d.startAt, d.endAt)}`
-    : d.due
-      ? `${fmtRelDay(d.due)}${d.dueTime ? ` ${d.dueTime} ` : ''}以前`
-      : d.start
-        ? fmtRelDay(d.start)
-        : '';
+export { findTodos };
 export const isLink = (t) => /^https?:\/\/\S+$/i.test(t);
 
 export function Found({ x, o }) {

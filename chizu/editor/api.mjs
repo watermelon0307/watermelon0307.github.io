@@ -38,7 +38,7 @@ export function makeApi(s) {
     undo: () => s.undo(),
     redo: () => s.redo(),
     find: (q) => s.opts.find?.(q),
-    ask: (what) => s.opts.ask?.(what),
+    ask: (what, extra) => s.opts.ask?.(what, extra),
     getSelection: () => ({ ids: s.targets(), text: s.text() }),
     insertText(text) { if (!s.sel) this.focus(); const r = M.insertText(s.doc, s.sel, parseInline(text)); s.apply(r.blocks, { sel: r.sel, label: '插入' }); }
   };

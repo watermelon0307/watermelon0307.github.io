@@ -152,7 +152,7 @@ export function findPlace(s, from, to, { bare = true } = {}) {
   return bareAt(s, from, to) ?? (ONLINE.test(s.slice(from, to)) ? { at: null, name: '線上', cut: [] } : null);
 }
 const TOOL_ONLY = R`^${TOOL}$`, ADDRESS_ONLY = R`^${ADDRESS.source}$`, LAST_ONLY = R`^(?:公司|學校|家|家裡|教室|辦公室|宿舍)$`;
-const LOOSE_PLACE = R`^[\u4e00-\u9fff][\u4e00-\u9fffa-z\d]{0,10}(?:館|樓|棟|廳|店|中心|園區|大學|高中|國中|國小|醫院|公園|車站|站|路口|門市|教室|會議室|包廂)(?:[a-z]?\d{0,4}(?:樓|室|號|教室|f)?)?$`;
+const LOOSE_PLACE = R`^(?:[\u4e00-\u9fff][\u4e00-\u9fffa-z\d]{0,10}(?:館|樓|棟|廳|店|中心|園區|大學|高中|國中|國小|醫院|公園|車站|站|路口|門市|教室|會議室|包廂)(?:[a-z]?\d{0,4}(?:樓|室|號|教室|f)?)?|[系所院校]辦(?:公室)?|[\u4e00-\u9fff]{0,4}(?:教務處|學務處|總務處|輔導室|辦公室|研究室|實驗室))$`;
 // 「跟小美喝咖啡」最後兩個字像咖啡店，其實是要做的事
 const IN_WORDS = R`[喝吃買看跟陪約把給還送寄拿]|一起`; // 「要把書還給圖書館」整段不是地名
 /** 這一段從頭到尾就是一個地點。 */

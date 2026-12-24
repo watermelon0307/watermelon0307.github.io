@@ -3,10 +3,13 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { titleOf, modules, isOn } from '../../core/registry.mjs';
-import { Btn, Icon, Row, List, TagField, ColorDots, menu, sheet, popover, pickObject, prompt, toast, download, pickFiles, confirm, loadCSS } from '../../core/ui.mjs';
-import { boxes, newBox, putIn, takeFrom, addTags, setStar, setMark, rename, removeFiles, objOf, addFiles, withJob, fileOf, rowOf, allFileTags, load } from './data.mjs';
+import { Btn, Field, Icon, Row, List, TagField, ColorDots, menu, sheet, popover, pickObject, prompt, toast, download, pickFiles, confirm, loadCSS } from '../../core/ui.mjs';
+import { boxes, newBox, putIn, takeFrom, addTags, setLabel, setStar, setMark, rename, removeFiles, objOf, addFiles, withJob, fileOf, rowOf, allFileTags, load } from './data.mjs';
 import { sizeText, splitName, MARKS, markName } from './types.mjs';
 import { openersOf } from './hand.mjs';
+import { LABELS } from './labels.mjs';
+import { LabelField } from './labels-view.mjs';
+import { isPicture, seeImages } from './see-view.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
 const oops = (e) => { if (e?.name !== 'AbortError') toast(/[\u4e00-\u9fff]/.test(e?.message) ? e.message : '沒有成功，再試一次', { tone: 'bad' }); };
@@ -35,9 +38,11 @@ export async function chooseBox(at, ids, { from } = {}) {
   const list = boxes().filter((b) => !b.rule); if (!list.length) return make(); const inAll = (b) => ids.every((i) => rowOf(i)?.boxes.includes(b.id));
   return menu(at, [...list.map((b) => ({ label: b.title, icon: b.icon || 'folder', checked: inAll(b), run: () => { if (inAll(b)) { takeFrom(ids, b.id); toast(`從「${b.title}」拿出來了`, { undo: true }); } else { putIn(ids, b.id); toast(`放進「${b.title}」了`, { undo: true }); } } })), '-', { label: '新資料夾…', icon: 'folder-plus', run: make }, from && { label: '從這個資料夾拿出來', icon: 'folder-minus', run: () => { takeFrom(ids, from); toast('拿出來了，檔案還在', { undo: true }); } }].filter(Boolean), { title: ids.length > 1 ? `${ids.length} 個檔案放進` : '放進' });
 }
+// 選了好幾個檔案時，只顯示大家都一樣的；沒動到的那一項不會被改掉
 function Tags({ ids, close }) {
-  const shared = rowOf(ids[0])?.tags.filter((t) => ids.every((i) => rowOf(i)?.tags.includes(t))) || [], [v, setV] = useState(shared);
-  return html`<div class="cz-form"><${TagField} value=${v} onChange=${setV} suggest=${allFileTags().map(([t]) => t)} placeholder="例如：參考圖、已交稿、2026" /><${Btn} kind="primary" block onClick=${() => { addTags(ids, v, shared.filter((t) => !v.includes(t))); close(); toast(ids.length > 1 ? `${ids.length} 個檔案的標籤改好了` : '標籤改好了', { undo: true }); }}>好了</${Btn}></div>`;
+  const rows = ids.map(rowOf).filter(Boolean), same = (f) => (rows.every((r) => r[f] === rows[0][f]) ? rows[0]?.[f] || '' : ''), shared = rows[0]?.tags.filter((t) => rows.every((r) => r.tags.includes(t))) || [], [v, setV] = useState(shared), [pick, setPick] = useState({});
+  const save = () => { store.tx(ids.length > 1 ? `改 ${ids.length} 個檔案的標籤` : '改標籤', () => { for (const f in pick) setLabel(ids, f, pick[f]); if (v.length || shared.length) addTags(ids, v, shared.filter((t) => !v.includes(t))); }); close(); toast(ids.length > 1 ? `${ids.length} 個檔案的標籤改好了` : '標籤改好了', { undo: true }); };
+  return html`<div class="cz-form">${Object.keys(LABELS).map((f) => html`<${LabelField} key=${f} f=${f} value=${pick[f] ?? same(f)} onPick=${(x) => setPick({ ...pick, [f]: x })} />`)}<${Field} label="自己的標籤"><${TagField} value=${v} onChange=${setV} suggest=${allFileTags().map(([t]) => t)} placeholder="例如：封面、2026、小安畫的" /></${Field}><${Btn} kind="primary" block onClick=${save}>好了</${Btn}></div>`;
 }
 export const openTags = (ids) => sheet(({ close }) => html`<${Tags} ids=${ids} close=${close} />`, { title: ids.length > 1 ? `${ids.length} 個檔案的標籤` : '標籤', size: 's', center: true });
 
@@ -86,7 +91,7 @@ export function nextFor(r) {
 /** 右鍵、長按、更多 */
 export function fileMenu(r, { place, arg, select, open } = {}) {
   const share = typeof navigator !== 'undefined' && navigator.canShare;
-  return [open && { label: '整頁打開', icon: 'maximize-2', run: open }, ...nextFor(r).slice(0, 3), '-', { label: r.star ? '拿掉星號' : '加星號', icon: r.star ? 'star-off' : 'star', run: () => setStar([r.id], !r.star) }, { label: '放進資料夾…', icon: 'folder-input', run: () => chooseBox(anchor, [r.id], { from: place === 'box' && !store.peek(arg)?.rule ? arg : null }) }, { label: '標籤…', icon: 'tag', run: () => openTags([r.id]) }, { label: '標顏色', icon: 'palette', run: () => pickMark([r.id]) }, modules.has('projects') && { label: '放進專案…', icon: 'kanban', run: () => toProject([r.id]) }, { label: '改名', icon: 'pencil-simple', run: () => renameOne(r) }, r.type === 'image' && { label: '找相似的圖', icon: 'images', run: () => go('#/files/same?like=' + r.id) }, '-', { label: '存到這台裝置', icon: 'download', run: () => saveOut([r]) }, share && { label: '分享', icon: 'share', run: () => shareOut([r]) }, select && { label: '選取多個', icon: 'check-square', run: select }, '-', { label: '刪除', icon: 'trash', danger: true, run: () => removeAndTell([r.id]) }].filter(Boolean);
+  return [open && { label: '整頁打開', icon: 'maximize-2', run: open }, ...nextFor(r).slice(0, 3), '-', { label: r.star ? '拿掉星號' : '加星號', icon: r.star ? 'star-off' : 'star', run: () => setStar([r.id], !r.star) }, { label: '放進資料夾…', icon: 'folder-input', run: () => chooseBox(anchor, [r.id], { from: place === 'box' && !store.peek(arg)?.rule ? arg : null }) }, { label: '標籤…', icon: 'tag', run: () => openTags([r.id]) }, { label: '標顏色', icon: 'palette', run: () => pickMark([r.id]) }, modules.has('projects') && { label: '放進專案…', icon: 'kanban', run: () => toProject([r.id]) }, { label: '改名', icon: 'pencil-simple', run: () => renameOne(r) }, isPicture(r) && { label: r.scene ? '重新看圖' : '請芝芝看圖', icon: 'scan-eye', run: () => seeImages([r.id]).catch(oops) }, r.type === 'image' && { label: '找相似的圖', icon: 'images', run: () => go('#/files/same?like=' + r.id) }, '-', { label: '存到這台裝置', icon: 'download', run: () => saveOut([r]) }, share && { label: '分享', icon: 'share', run: () => shareOut([r]) }, select && { label: '選取多個', icon: 'check-square', run: select }, '-', { label: '刪除', icon: 'trash', danger: true, run: () => removeAndTell([r.id]) }].filter(Boolean);
 }
 // 選單裡再開選單時，用最後一次按的位置
 const anchor = { x: 0, y: 0 }; if (typeof addEventListener === 'function') addEventListener('pointerdown', (e) => { anchor.x = e.clientX; anchor.y = e.clientY; }, { capture: true, passive: true });

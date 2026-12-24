@@ -12,12 +12,14 @@ import { askMove, askType } from '../acts.mjs';
 import { planOf } from '../todo.mjs';
 import { useSettled } from '../list/scope.mjs';
 import { versionsOf } from '../../../core/versions.mjs';
+import { Remarks } from './remarks.mjs';
 
 // ---------- 大綱 ----------
-function Outline({ note, api, onGo }) {
+function Outline({ note, api, save, onGo }) {
   const list = outlineOf(note.review?.blocks || note.blocks || []).filter((h) => h.text), top = Math.min(6, ...list.map((h) => h.level));
-  if (!list.length) return html`<${Empty} small icon="list-tree" title="還沒有標題" text="用標題分段，這裡就會列出來，點了直接跳過去。" />`;
-  return html`<nav class="nt-outline" aria-label="大綱">${list.map((h) => html`<button type="button" key=${h.id} style=${{ '--d': h.level - top }} onClick=${() => { onGo(); api.current?.scrollTo(h.id); }}>${plain(h.text)}</button>`)}</nav>`;
+  const said = html`<${Remarks} note=${note} save=${save} api=${api} onGo=${onGo} />`, any = note.comments?.some((c) => c?.text);
+  if (!list.length) return any ? said : html`<${Empty} small icon="list-tree" title="還沒有標題" text="用標題分段，這裡就會列出來，點了直接跳過去。" />`;
+  return html`<nav class="nt-outline" aria-label="大綱">${list.map((h) => html`<button type="button" key=${h.id} style=${{ '--d': h.level - top }} onClick=${() => { onGo(); api.current?.scrollTo(h.id); }}>${plain(h.text)}</button>`)}</nav>${said}`;
 }
 
 // ---------- 連結 ----------
@@ -80,7 +82,7 @@ function Panel({ note: given, save, api, ai, onClose, onGo, live }) {
   const kept = live ? store.get(given.id) : null, note = kept && !kept.sealed ? kept : given, saved = store.has(note.id), Ai = ai.default, tabs = [{ v: 'outline', label: '大綱' }, saved && !note.sealed && { v: 'links', label: '連結' }, { v: 'info', label: '資料' }, Ai && saved && !note.sealed && { v: 'ai', label: '芝芝' }].filter(Boolean);
   const want = settings.get('notes.aside.tab', 'outline'), tab = tabs.some((t) => t.v === want) ? want : 'outline';
   return html`<div class="nt-as-h"><${Seg} size="s" block value=${tab} onChange=${(v) => settings.set('notes.aside.tab', v)} options=${tabs} /><${IconBtn} n="x" size="s" label="關閉" onClick=${onClose} /></div>
-    <div class=${cx('nt-as-b', tab === 'ai' && 'is-ai')}><${Guard} key=${tab}>${tab === 'outline' ? html`<${Outline} note=${note} api=${api} onGo=${onGo} />` : tab === 'links' ? html`<${Links} note=${note} />` : tab === 'ai' ? html`<${Ai} id=${note.id} api=${api.current} close=${onClose} />` : html`<${Info} note=${note} save=${save} />`}</${Guard}></div>`;
+    <div class=${cx('nt-as-b', tab === 'ai' && 'is-ai')}><${Guard} key=${tab}>${tab === 'outline' ? html`<${Outline} note=${note} api=${api} save=${save} onGo=${onGo} />` : tab === 'links' ? html`<${Links} note=${note} />` : tab === 'ai' ? html`<${Ai} id=${note.id} api=${api.current} close=${onClose} />` : html`<${Info} note=${note} save=${save} />`}</${Guard}></div>`;
 }
 export function Aside({ note, save, api, dock, ai, onClose }) {
   const pane = usePane(), phone = pane.size === 'narrow';
@@ -92,5 +94,6 @@ export function Aside({ note, save, api, dock, ai, onClose }) {
     return () => s.close();
   }, [phone]);
   if (phone) return null;
-  return html`<aside class=${cx('nt-aside', dock ? 'is-dock' : 'is-lay')} aria-label="筆記資料"><${Panel} note=${note} save=${save} api=${api} ai=${ai} onClose=${onClose} onGo=${() => {}} /></aside>`;
+  // 放不下的時候蓋在上面：點旁邊或按 Esc 就收起來
+  return html`${!dock && html`<div class="nt-scrim" onClick=${onClose} />`}<aside key="aside" class=${cx('nt-aside', dock ? 'is-dock' : 'is-lay')} aria-label="筆記資料" onKeyDown=${(e) => { if (!dock && e.key === 'Escape' && !e.defaultPrevented) onClose(); }}><${Panel} note=${note} save=${save} api=${api} ai=${ai} onClose=${onClose} onGo=${() => {}} /></aside>`;
 }

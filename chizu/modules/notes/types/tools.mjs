@@ -4,7 +4,7 @@ import { titleOf } from '../../../core/registry.mjs';
 const noteTitle = (ref) => { const o = store.peek(ref); return o ? titleOf(o) : ref; };
 
 export default [{
-  name: 'convert_note', title: '換成別種筆記', desc: '把一則筆記換成另一種：block_document 普通、markdown、list 清單、mindmap 心智圖、sheet 資料表、lesson 課堂、meeting 會議、canvas 畫布、code 程式碼、sticky 便利貼、reading 閱讀、journal 手帳、creative 創作。原本的樣子會留著，換得回去', perm: 'update',
+  name: 'convert_note', title: '換成別種筆記', desc: '把一則筆記換成另一種：block_document 普通、markdown、list 清單、mindmap 心智圖、sheet 資料表、lesson 課堂、meeting 會議、canvas 畫布、code 程式碼、sticky 便利貼、reading 閱讀、journal 手帳、creative 創作。原本的樣子會留著，換得回去', perm: 'update', dry: (a) => a.note === '這則筆記',
   params: { type: 'object', properties: { note: { type: 'string', description: '筆記的名稱或編號' }, type: { type: 'string', description: '種類的編號或名稱' } }, required: ['note', 'type'] }, brief: (a) => `把「${noteTitle(a.note)}」換成${a.type}`,
   async preview({ note: ref, type }) { const { findNote, typeOf, nameOf } = await import('../data.mjs'), n = findNote(ref); return { text: '原本的樣子會留著，換得回去。', changes: [{ title: nameOf(n), field: '種類', before: typeOf(n.type).name, after: type }] }; },
   // 「把錄音變成心智圖」說的是錄音，不是一則叫「錄音」的筆記

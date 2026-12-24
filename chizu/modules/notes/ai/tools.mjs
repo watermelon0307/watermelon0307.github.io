@@ -1,28 +1,39 @@
 // 給芝芝與自動化用的助手工具。開機就載入，所以重的東西都在 run 裡才載。
+import { store } from '../../../core/store.mjs';
+import { titleOf } from '../../../core/registry.mjs';
 const REF = { type: 'string', description: '筆記的名稱或編號' }, need = (props, required = ['note']) => ({ type: 'object', properties: props, required });
+const NO_NOTE = '這則筆記', hear = (tool) => async (t, ctx) => (await import('../say.mjs')).say[tool](t, ctx), called = (ref) => { const o = store.peek(ref); return o ? titleOf(o) : ref; };
 const data = () => import('../data.mjs'), said = (r) => r.sources.map((s) => ({ note: s.noteId, title: s.title, block: s.blockId, text: s.text.slice(0, 300) }));
 if (typeof window !== 'undefined') (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => import('./sync.mjs').then((m) => m.startSync()));   // 日程改期時，沒打開的筆記也要跟著改
+
+/** 看內容建議標籤與資料夾；已經有資料夾的不建議搬家 */
+async function fitOf(ref) {
+  const { readNote, folders, homeOf, folderPath } = await data(), { note, blocks, title } = await readNote(ref), { joined } = await import('./logic.mjs'), { suggestTags, classify } = await import('../../../text/index.mjs');
+  const text = joined(blocks).text, all = store.all('note'), tags = suggestTags(text, { existing: [...new Set(all.flatMap((n) => n.tags || []))] }).slice(0, 5).map((t) => t.tag), [best] = homeOf(note) ? [] : classify(text, folders().map((f) => ({ id: f.id, name: f.title, samples: all.filter((n) => n.folderId === f.id && n.id !== note.id).slice(0, 12).map((n) => `${n.title} ${n.excerpt || ''}`) })));
+  return { note, title, tags, to: best || null, path: best ? folderPath(best.id) : '', empty: !tags.length && !best, none: `「${title}」內容還太少，看不出主題。` };
+}
 
 export default [{
   name: 'summarize_note', title: '摘要筆記', desc: '把一則筆記整理成一句、一段或重點', perm: 'read',
   params: need({ note: REF, length: { type: 'string', enum: ['one', 'short', 'points'], description: 'one 一句、short 一段、points 重點' } }),
-  match: (s) => { const m = /^(?:幫我)?(?:摘要|總結|整理重點)(?:一下)?[「『 ]*(.{2,40}?)[」』]?(?:這則)?(?:筆記)?$/.exec(s); return m && !/^(這|今天|本週)/.test(m[1]) ? { args: { note: m[1] }, score: .7 } : null; },
+  match: hear('summarize_note'),
   async run({ note: ref, length = 'short' }) {
     const { readNote } = await data(), { note, blocks, title } = await readNote(ref), { joined } = await import('./logic.mjs'), { ready, askLong } = await import('./engine.mjs');
     const text = ready(note) ? await askLong(note, { one: '用一句話說這則筆記在講什麼。', short: '用三到五句摘要。', points: '列出三到六點重點，用「- 」開頭。' }[length], { blocks }) : await import('../../../text/index.mjs').then(({ summarize }) => { const r = summarize(joined(blocks).text, { mode: { one: 'short', short: 'detail', points: 'points' }[length] }); return length === 'points' ? r.points.map((p) => '- ' + p).join('\n') : r.text; });
     return { message: text ? `「${title}」：${text}` : `「${title}」內容還太少，沒有可以摘要的。`, data: { id: note.id, title, summary: text }, open: '#/notes/' + note.id };
   }
 }, {
-  name: 'classify_note', title: '幫筆記分類', desc: '看內容建議標籤與資料夾；apply 為 true 才真的套用', perm: 'update', params: need({ note: REF, apply: { type: 'boolean' } }), dry: (a) => !a.apply,
-  brief: (a) => (a.apply ? `幫「${a.note}」加上建議的標籤與資料夾` : `看看「${a.note}」適合哪些標籤`),
+  name: 'classify_note', title: '幫筆記分類', desc: '看內容建議標籤與資料夾；apply 為 true 才真的套用', perm: 'update', params: need({ note: REF, apply: { type: 'boolean' } }), dry: (a) => !a.apply || a.note === NO_NOTE, match: hear('classify_note'),
+  brief: (a) => (a.apply ? `幫「${called(a.note)}」加上建議的標籤與資料夾` : `看看「${called(a.note)}」適合哪些標籤`),
+  preview: async ({ note }) => { const f = await fitOf(note); return f.empty ? f.none : [f.tags.length && { title: f.title, field: '標籤', before: (f.note.tags || []).join('、') || '沒有', after: [...new Set([...(f.note.tags || []), ...f.tags.slice(0, 3)])].join('、') }, f.to && { title: f.title, field: '資料夾', before: '靈感收件箱', after: f.path }].filter(Boolean); },
   async run({ note: ref, apply }) {
-    const { readNote, folders, homeOf, folderPath } = await data(), { store } = await import('../../../core/store.mjs'), { note, blocks, title } = await readNote(ref), { joined } = await import('./logic.mjs'), { suggestTags, classify } = await import('../../../text/index.mjs');
-    const text = joined(blocks).text, all = store.all('note'), tags = suggestTags(text, { existing: [...new Set(all.flatMap((n) => n.tags || []))] }).slice(0, 5).map((t) => t.tag), [to] = classify(text, folders().map((f) => ({ id: f.id, name: f.title, samples: all.filter((n) => n.folderId === f.id && n.id !== note.id).slice(0, 12).map((n) => `${n.title} ${n.excerpt || ''}`) })));
-    if (apply && (tags.length || to)) store.update(note.id, { tags: [...new Set([...(note.tags || []), ...tags.slice(0, 3)])], ...(to && !homeOf(note) && { folderId: to.id }) }, { label: '幫筆記分類' });
-    return { message: tags.length ? `「${title}」${apply ? '加上了' : '適合的標籤：'}${tags.slice(0, apply ? 3 : 5).join('、')}${to ? `；放在「${folderPath(to.id)}」` : ''}` : `「${title}」內容還太少，看不出主題。`, data: { id: note.id, tags, folder: to ? { id: to.id, path: folderPath(to.id) } : null }, open: '#/notes/' + note.id, undo: !!apply };
+    const f = await fitOf(ref), { note, title, tags, to } = f, { store } = await import('../../../core/store.mjs'), open = '#/notes/' + note.id; if (f.empty) return { message: f.none, data: { id: note.id, tags: [], folder: null }, open };
+    if (apply) store.update(note.id, { tags: [...new Set([...(note.tags || []), ...tags.slice(0, 3)])], ...(to && { folderId: to.id }) }, { label: '幫筆記分類' });
+    const parts = [tags.length && `${apply ? '加上了標籤' : '適合的標籤：'}${tags.slice(0, apply ? 3 : 5).join('、')}`, to && `${apply ? '放進' : '可以放進'}「${f.path}」`].filter(Boolean);
+    return { message: `「${title}」${parts.join('；')}`, data: { id: note.id, tags, folder: to ? { id: to.id, path: f.path } : null }, open, undo: !!apply };
   }
 }, ...[['extract_tasks', '從筆記找待辦', '找出筆記裡要做的事；add 為 true 就加進待辦，筆記裡那一行會連過去', 'findTasks', 'askTasks', 'addTasks', '件待辦', '#/tasks'], ['extract_events', '從筆記找日程', '找出筆記裡有日期的活動；add 為 true 就加進月曆，改日期時兩邊同步', 'findEvents', 'askEvents', 'addEvents', '個日程', '#/calendar']].map(([name, title, desc, find, ask, add, unit, open]) => ({
-  name, title, desc, perm: 'create', params: need({ note: REF, add: { type: 'boolean' } }), brief: (a) => `${a.add ? '找出並加入' : '看看'}「${a.note}」裡的${unit.slice(1)}`,
+  name, title, desc, perm: 'create', params: need({ note: REF, add: { type: 'boolean' } }), match: hear(name), brief: (a) => `${a.add ? '找出並加入' : '看看'}「${called(a.note)}」裡的${unit.slice(1)}`,
   async run({ note: ref, add: yes }) {
     const { readNote } = await data(), X = await import('./extract.mjs'), { ready } = await import('./engine.mjs'), { note, blocks, title: t } = await readNote(ref); let list = await X[find](note, blocks);
     if (ready(note, 'extract')) list = [...list, ...await X[ask](note, blocks, list).catch(() => [])];
@@ -46,7 +57,7 @@ export default [{
   }
 }, {
   name: 'schedule_note', title: '把筆記排進日程', desc: '給筆記設期限、開始、優先順序、負責人，會變成一件連著的待辦', perm: 'update', params: need({ note: REF, due: { type: 'string', description: 'YYYY-MM-DD 或「下週五」' }, start: { type: 'string' }, priority: { type: 'string', enum: ['low', 'normal', 'high', 'urgent'] }, assignee: { type: 'string' } }),
-  brief: (a) => `把「${a.note}」排進日程${a.due ? `，${a.due} 到期` : ''}`,
+  dry: (a) => a.note === NO_NOTE, match: hear('schedule_note'), brief: (a) => `把「${called(a.note)}」排進日程${a.due ? `，${a.due} 到期` : ''}`,
   async preview({ note: ref, due, start }) { const { findNote, nameOf } = await data(), { planOf, planText } = await import('../todo.mjs'), n = findNote(ref), t = planOf(n, true); return [{ title: nameOf(n), before: t ? planText(t) : '還沒排', after: [start && `${start} 開始`, due && `${due} 到期`].filter(Boolean).join('，') || '變成待辦' }]; },
   async run({ note: ref, due, start, priority, assignee }) {
     const { findNote, nameOf } = await data(), [{ parseWhen }, { nlContext }, { savePlan, planText }] = await Promise.all([import('../../../nl/index.mjs'), import('../../../ai/rules.mjs'), import('./plan.mjs')]), n = findNote(ref);

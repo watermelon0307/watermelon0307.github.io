@@ -5,7 +5,7 @@ import { shortId } from '../../core/id.mjs';
 import { nowISO, today } from '../../core/time.mjs';
 import { prompt, toast, confirm } from '../../core/ui.mjs';
 import { cleanUrl, hostOf } from '../clipper/url.mjs';
-import { addSource, jot } from './data.mjs';
+import { addRoom, addSource, jot } from './data.mjs';
 
 const patch = (roomId, id, fn, opt) => store.update(roomId, (o) => ({ feeds: (o.feeds || []).map((f) => (f.id === id ? { ...f, ...fn(f) } : f)) }), opt), slim = (x, seen) => ({ id: String(x.id || x.link), title: String(x.title || '沒有標題').slice(0, 300), link: x.link || '', at: x.at || '', author: String(x.author || '').slice(0, 100), summary: String(x.summary || '').slice(0, 600), ...(seen ? { seen: true } : null) });
 const read = async (url) => { const { readFeed } = await import('../../connect/index.mjs'); return readFeed(url, { limit: 30 }); };
@@ -16,8 +16,13 @@ export async function addFeed(roomId, given) {
 }
 // 剛加進來時只有最近五則算新的，不要一次跳出三十則
 function keepFeed(roomId, url, feed) { const f = { id: shortId(6), url, title: String(feed.title || hostOf(url)).slice(0, 120), at: nowISO(), items: feed.items.map((x, i) => slim(x, i >= 5)) }; store.tx('追蹤', () => { store.update(roomId, (o) => ({ feeds: [...(o.feeds || []), f] })); jot(roomId, 'feed', `開始追蹤「${f.title}」`); }); return f; }
-/** 給工具用：不跳視窗，讀不到就丟出白話的錯誤 */
-export const startFeed = async (roomId, url) => store.peek(roomId).feeds?.find((f) => f.url === url) || keepFeed(roomId, url, await read(url));
+/** 給工具用：不跳視窗，讀不到就丟出白話的錯誤。還沒有題目就順便開一個放它 → { feed, room, made } */
+export async function startFeed(roomId, url) {
+  const had = roomId && store.peek(roomId).feeds?.find((f) => f.url === url); if (had) return { feed: had, room: store.peek(roomId), made: false };
+  // 給的是一般網頁、裡面寫了自己的訂閱在哪裡：同一個網站的就直接用那一個
+  let at = url, feed; try { feed = await read(url); } catch (e) { at = e.found?.find((x) => hostOf(x) === hostOf(url)); if (!at) throw e; feed = await read(at); }
+  return store.tx('追蹤', () => { const id = roomId || addRoom({ title: `${String(feed.title || hostOf(url)).slice(0, 60)} 有什麼新的？` }).id; return { feed: keepFeed(id, at, feed), room: store.peek(id), made: !roomId }; });
+}
 /** 看一次全部的訂閱 → { fresh, failed:[{ title, why }] } */
 export async function checkFeeds(roomId) { let fresh = 0; const failed = []; for (const f of store.peek(roomId).feeds || []) { try { const r = await read(f.url), have = new Set((f.items || []).map((x) => x.id)), add = r.items.map((x) => slim(x)).filter((x) => !have.has(x.id)); fresh += add.length; patch(roomId, f.id, (o) => ({ at: nowISO(), items: [...add, ...(o.items || [])].slice(0, 80) }), { undo: false }); } catch (e) { failed.push({ title: f.title, why: e.message }); } } return { fresh, failed }; }
 export const seeFeed = (roomId, id) => patch(roomId, id, (f) => ({ items: f.items.map((x) => ({ ...x, seen: true })) }), { label: '都看過了' });

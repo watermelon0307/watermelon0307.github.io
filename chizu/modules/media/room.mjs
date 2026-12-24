@@ -36,7 +36,7 @@ function Inside({ o, query, pane }) {
     { deck, made } = m,
     box = useRef(),
     notes = useRef(null),
-    lying = pane.width > 620 && innerHeight < 480, // 手機橫著看：上下排的話影片只剩一條，改成左右排
+    lying = pane.width > 620 && (pane.height || innerHeight) < 480, // 手機橫著看、分割成矮矮的一格：上下排的話影片只剩一條，改成左右排
     one = !lying && (pane.size === 'narrow' || pane.width < 860);
   const [tab, setTab] = useState(
       query.tab || (query.t !== undefined && !o.transcript?.length && o.marks?.length ? 'notes' : settings.peek('media.tab', 'text'))

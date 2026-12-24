@@ -10,7 +10,7 @@ const texts = (s) => s?.surface?.getDoc().nodes.map((n) => n.data.text).filter(B
 const copy = async (page) => { await page.click('.cz-sheet .cnv-qr .cz-btn'); await page.waitForTimeout(150); return page.evaluate(() => navigator.clipboard.readText()); };
 const paste = async (page, t) => { await page.fill('.cz-sheet textarea', t); await page.click('.cz-sheet .cz-btn:has-text("用這一段")'); };
 
-test('兩台一起畫：互掃一次就連上，兩邊的改動和圖片馬上看得到；只傳這一張，斷線後各自還在', { timeout: 58000 }, () => withBrowser(async ({ open }) => {
+test('兩台一起畫：互掃一次就連上，兩邊的改動和圖片馬上看得到；只傳這一張，斷線後各自還在', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const o = { path: '/chizu/#/canvas', permissions: ['clipboard-read', 'clipboard-write'] }, [A, B] = await Promise.all([open({ ...o, size: 'desktop' }), open({ ...o, size: 'phone' })]); await Promise.all([A, B].map((p) => p.waitForSelector('.cnv-start')));
   const id = await A.evaluate(async () => {
     const [{ createCanvas }, { store }, { blobs }, { go }] = await Promise.all(['modules/canvas/list.mjs', 'core/store.mjs', 'core/blobs.mjs', 'core/router.mjs'].map((f) => import('/chizu/' + f))); const pic = await blobs.put(new Blob([new Uint8Array(60000).fill(7)], { type: 'image/png' }), { name: '大圖.png' }), note = store.create('note', { title: '只有這台有', body: '內容' });

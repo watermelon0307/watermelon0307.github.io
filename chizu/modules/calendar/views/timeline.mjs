@@ -17,7 +17,7 @@ loadCSS(new URL('../style.css', import.meta.url).href);
 // px 是一小時多寬；手機用 slim，一個畫面才看得到大半天。every 是幾小時標一次
 const SPANS = [{ v: 1, label: '一天', px: 72, slim: 46, every: 1 }, { v: 3, label: '三天', px: 34, slim: 24, every: 3 }, { v: 7, label: '一週', px: 17, slim: 12, every: 6 }];
 const BY = [{ v: 'category', label: '依分類' }, { v: 'calendar', label: '依行事曆' }], DAY = 1440, ROW = 34;
-const catOf = (i) => i.occ?.event.category || i.task?.category || (i.person || i.mark ? 'fun' : i.type === 'habit' ? 'life' : 'other');
+const catOf = (i) => i.occ?.event.category || i.task?.category || (i.person || i.mark ? 'fun' : i.work ? 'create' : i.type === 'habit' ? 'life' : 'other');
 const byCategory = () => CATS.map((c) => ({ id: c.v, name: c.label, cls: 'c-' + c.v, has: (i) => catOf(i) === c.v }));
 const byCalendar = () => [
   ...calendars().map((c) => ({ id: c.id, name: titleOf(c), own: c.color, has: (i) => i.occ && !i.task && (i.occ.event.calendarId || 'main') === c.id })),

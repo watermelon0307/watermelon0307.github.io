@@ -12,10 +12,10 @@ const part = (from, to) => doc.slice(doc.indexOf(from), doc.indexOf(to));
 const names = (s = '') => flat(s).replace(/'[^']*'/g, '').split(',').map((x) => x.replace(/[:|].*$/s, '').trim()).filter((x) => /^[a-zA-Z]\w*$/.test(x));
 const entries = (text) => [...text.matchAll(/`([a-z]+(?:\.[a-z_]+)?)`(?:\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\})?(?:（[^）]*）)*(?:→([^·|　\n（]*))?/g)].map(([, type, fields, outputs]) => ({ type, fields: names(flat(fields)), outputs: names(outputs) }));
 
-test('表上的 24 種觸發器與全部節點都在，欄位與輸出的名字一樣', () => withLab(async (page) => {
+test('表上的 25 種觸發器與全部節點都在，欄位與輸出的名字一樣', () => withLab(async (page) => {
   const have = await page.evaluate(() => { const outs = (d) => (typeof d.outputs === 'function' ? d.outputs({}) : d.outputs).map((o) => o.id); return { triggers: Object.fromEntries(T.triggerList().map((d) => [d.type, d.fields.map((f) => f.id)])), nodes: Object.fromEntries(T.nodeList({ withTools: false }).map((d) => [d.type, { fields: d.fields.map((f) => f.id), outputs: outs(d) }])) }; });
-  const triggers = entries(part('### 觸發器（24）', '### 節點（型別')), nodes = entries(part('### 節點（型別', '`conditions` 的格式')).filter((n) => !['tool.', 'service.', 'custom.'].some((p) => n.type.startsWith(p))); const bad = [];
-  assert.equal(triggers.length, 24); assert.ok(nodes.length > 60, `只讀到 ${nodes.length} 個節點`);
+  const triggers = entries(part('### 觸發器（25）', '### 節點（型別')), nodes = entries(part('### 節點（型別', '`conditions` 的格式')).filter((n) => !['tool.', 'service.', 'custom.'].some((p) => n.type.startsWith(p))); const bad = [];
+  assert.equal(triggers.length, 25); assert.ok(nodes.length > 60, `只讀到 ${nodes.length} 個節點`);
   for (const t of triggers) { if (!have.triggers[t.type]) { bad.push('少了觸發器 ' + t.type); continue; } for (const f of t.fields) if (!have.triggers[t.type].includes(f)) bad.push(`${t.type} 少了欄位 ${f}`); }
   for (const n of nodes) { const h = have.nodes[n.type]; if (!h) { bad.push('少了節點 ' + n.type); continue; } for (const f of n.fields) if (!h.fields.includes(f)) bad.push(`${n.type} 少了欄位 ${f}`); for (const o of n.outputs) if (!h.outputs.includes(o)) bad.push(`${n.type} 少了輸出 ${o}`); }
   assert.deepEqual(bad.filter((b) => !/data\.set 少了輸出/.test(b)), []);

@@ -88,6 +88,9 @@ const names = (v, ctx) => v.map((id) => ctx?.nameOf?.(id) ?? (/^[a-z]+_[0-9A-Z]{
 const plainText = (v) => (v === null || v === undefined ? '' : Array.isArray(v) ? v.map(plainText).filter(Boolean).join('、') : typeof v === 'object' ? v.name || v.title || JSON.stringify(v) : typeof v === 'boolean' ? (v ? '是' : '否') : String(v));
 
 /** 值 → 畫面上的字。搜尋、分組、「包含」條件看的也是這個。 */
+/** 沒有寫名稱的那一筆，用第一個有內容的欄位當稱呼；圖片、打勾這種看了也認不出是哪一筆的跳過 */
+export function standIn(source, item) { for (const f of source.fields) { if (f.main || WORDLESS.has(f.type)) continue; const s = String(toText(f, source.get(item, f.id), source) || '').split('\n')[0].trim(); if (s) return s.slice(0, 60); } return ''; }
+const WORDLESS = new Set(['check', 'image', 'file', 'color', 'rating', 'vote', 'progress', 'json', 'autonumber', 'created', 'updated']);
 export function toText(field, v, ctx) {
   if (isErr(v)) return ''; if (v === null || v === undefined || v === '') return '';
   switch (field.type) {

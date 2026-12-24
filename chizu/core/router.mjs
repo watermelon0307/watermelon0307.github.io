@@ -39,8 +39,8 @@ export const shown = computed(() => folded(panes.value.at, room.value, recent.va
 export const hashOf = (key) => (key === panes.value.main ? route.value.hash : panes.value.side[key] || HOME);
 export const here = computed(() => (paneNow.value === panes.value.main ? route.value : parseHash(hashOf(paneNow.value))));
 export const split = computed(() => { const { main, side } = panes.value, k = leaves(shown.value).find((x) => x !== main); return k ? side[k] : null; });   // 旁邊（第一個不是主畫面的）那一格的網址；沒有分割是 null
-/** 某一頁現在是不是在畫面上，不管在哪一格：onScreen('#/focus') */
-export const onScreen = (start) => leaves(shown.value).some((k) => hashOf(k).startsWith(start));
+/** 某一頁現在是不是在畫面上，不管在哪一格：onScreen('#/focus')；要看得更細就給函式：onScreen((r) => r.id === 'time' && !r.path.length) */
+export const onScreen = (page) => leaves(shown.value).some((k) => (typeof page === 'function' ? page(parseHash(hashOf(k))) : hashOf(k).startsWith(page)));
 
 const alive = (key) => leaves(panes.peek().at).includes(key);
 const keyOf = (pane) => { const p = panes.peek(); return pane === 'main' ? p.main : pane === 'split' ? sideKeys(p)[0] : pane && alive(pane) ? pane : recent.peek()[0]; };

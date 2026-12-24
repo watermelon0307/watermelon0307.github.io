@@ -61,6 +61,7 @@ const ROLE_NOUN = /(?:老师|导师|教授|主管|老板|客户|助教|柜台|�
 const BY_THEN = /^(?:过年|出国|搬家|开学|考试|面试|出发|出门|回家|下班|上班|睡觉?|开会|放假|连假|旅行|结婚|婚礼|毕业|退房|退租|周末|生日|圣诞节?|跨年|登机|上线|交件)(?:之|以)?前\s*(?:一定|务必)?(?=[^，,的]{2,})/;
 const LATELY = /^(?:(?:这几天|这阵子|这两天|最近|到时候?|下次|下回|当天|平日|早上|上午|中午|下午|傍晚|晚上|今晚|半夜|睡前|年前|年后|午休|(?:下班|上班|放学|下课|回家|出门|开会|饭|会|课)(?:的?时候|时|前|后|之前|之后)?)\s*)+(?=记得|别忘|要|得|千万|一定|必须|请|先?把)/;
 const WISH = /^(?:还|也|就)?(?:想|打算|计划|预计|准备|预定)(?:要)?\s*/;
+const HOPE = /^\s*(?:(?:我们?|最近|这阵子|接下来|之后|今年|明年)\s*)*(?:还|也|就)?(?:想|打算|计划|预计|准备)(?:要|去|来)?\s*(?=\S{2})/;
 const BILL = /([\u4e00-\u9fff]{0,4}(?:费|帐单|账单|税|房租|罚单|贷款))单?/;
 const REASON = /快.{0,6}了|过期|到期|坏|用完|没了|不够|生日|没电|满了|脏|掉了|忘了|周年|纪念日|截止/;
 const VERB1 = new Set('点比算汇挂列抄画刷铺摆挪搜译编删加调缴交买订寄写回付还拿领洗修办填读看做改印传打约找带送取换装拆清扫拖晒煮切补签退借搬接催追查问谈讲练背算排发贴报存提转关开去到跟向给帮约借请丢倒收拔卖投选挑试测量录拍剪织缝种浇喂遛载申穿戴抢');
@@ -367,15 +368,24 @@ function readClause(c, i, state, env) {
   const bill = !got && !state.task && due && state.before && /^\s*(?:到期|截止|要交|要缴)?\s*$/.test(p.folded) && BILL.exec(fold(state.before)); // 「水費單在桌上，1/5 到期」
   if (bill) { state.task = env.add('繳' + state.before.slice(bill.index, bill.index + bill[1].length), span, { ...info, confidence: 0.65 }); return; }
   if (got && state.title && got.confidence <= 0.6) return; // 「週末採買」是清單的標題，不是其中一件事
+  const hope = !got && !state.task && !state.blocked && state.subject !== 'others' && HOPE.exec(p.folded), rest = hope ? p.folded.slice(hope[0].length) : '';
+  if (hope && isAction(rest) && !isEvent(rest) && !/[了过]/.test(rest)) { p.cut(0, hope[0].length); state.hope = { title: nameOf(p), span }; state.before = ''; return; }
   if (!got) { state.before = plain(p.text).trim(); state.subject ||= subjectOf(f); state.reason ||= REASON.test(f) || !!due; return; }
   if (!info.due && state.task && got.follow) Object.assign(info, state.task.due && state.dueFirst ? { due: state.task.due, dueText: state.task.dueText, dueTime: state.task.dueTime } : {});
   let title = got.title || nameOf(p);
   if (width(title) <= 3 && !/[a-z]/i.test(title) && state.before && width(state.before) <= 16) title = `${state.before}，${title}`; // 只剩「填好」就看不懂，補上前一個分句
   if (/[吗呢]$/.test(fold(title)) || /的(?:地方|事|事情|是|点|东西|人|问题|部分|时候)[：:]?$/.test(fold(whole).split(/[：:]/)[0])) return;
-  const task = env.add(title, span, { ...info, confidence: got.confidence });
+  if (state.hope && lead && /还|另外|也|此外/.test(lead[0])) for (const h of severalOf(state.hope.title)) env.add(h, state.hope.span, { confidence: 0.6 }); // 「最近想學畫畫，還要整理房間」：接著說「還要」，前面那件就不只是想想
+  state.hope = null;
+  const tasks = severalOf(title).map((t) => env.add(t, span, { ...info, confidence: got.confidence })).filter(Boolean), task = tasks.at(-1);
   if (task) Object.assign(state, { task, dueFirst: !!info.due, before: '' });
 }
 
+// 「整理角色資料、設計新介面」：每一段自己就是一件事才拆；「帶健保卡、雨傘」「檢查、更新文件」是一件
+function severalOf(title) {
+  const parts = title.split('、').map((s) => s.trim());
+  return parts.length > 1 && parts.length <= 8 && !/[（(「『【]/.test(title) && parts.every((s) => width(s) >= 2 && !VERB2.has(fold(s)) && isAction(fold(s))) ? parts : [title];
+}
 // 只有日期和「到期、截止、要交」的分句，是前一件事的期限。
 function isDueOnly(f, now, task) {
   const p = { hit: findDates(f, now)[0] };
@@ -411,7 +421,7 @@ function strength(p, { due, who, sure, lead, soon, way, told, state, env, info }
   const needs = NEEDS.exec(first);
   if (needs && !OTHERS.test(needs[1]) && !/[他她你我们人的]$/.test(needs[1]) && !MUST.test(first)) { const t = p.text.trim(), at = first.indexOf(needs[2], needs[1].length); const verb = t.slice(at, at + needs[2].length), noun = t.slice(0, needs[1].length); return { confidence: 0.7, title: /^(?:签名|签字|盖章|送|加油|充电|打蜡|浇水)/.test(needs[2]) ? noun + verb : verb + noun }; }
   const thing = env.brief && THING_ACT.exec(first);
-  if (thing && !OTHERS.test(thing[1]) && !/[他她你我们人]|[要得能会]$|^(?:线上|电话|网路|网络|现场|免费|团体|自动|手动|一键|如何|快速|定期|年度|两步骤|资料)$/.test(thing[1]) && !isAction(first)) return { confidence: 0.5 };
+  if (thing && !OTHERS.test(thing[1]) && !/^(?:想|打算|计划|把|将)/.test(thing[1]) && !/[他她你我们人]|[要得能会]$|^(?:线上|电话|网路|网络|现场|免费|团体|自动|手动|一键|如何|快速|定期|年度|两步骤|资料)$/.test(thing[1]) && !isAction(first)) return { confidence: 0.5 };
   const debt = DEBT.exec(first);
   if (debt) { const t = p.text.trim(), at = first.indexOf(debt[1], debt[0].indexOf('欠') + 1); return { confidence: 0.65, title: '還' + t.slice(at, debt[0].length) }; }
   if (A_BIT.test(first) && live && isAction(first) && !isEvent(first)) return { confidence: 0.6 };

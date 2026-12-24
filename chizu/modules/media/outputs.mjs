@@ -60,12 +60,16 @@ export const JOBS = {
         return { blob: r.blob, name: named(o, range(from, to), r.ext), text: `${spanText(r.seconds)}，${r.w} × ${r.h}` };
       }
       const r = await quickCut(f, c);
+      if (!r && o.mediaType === 'audio') {
+        const s = await samples(c); // 剪不動的聲音格式：解開再存成 WAV
+        return { blob: s.A.wav([s.data], s.rate), name: named(o, range(from, to), 'wav'), text: `${spanText(to - from)}，WAV` };
+      }
       if (!r) throw oops('這種格式不能直接剪。打開「從這一格開始」，用重新錄製的方式做。', 'unsupported');
       const early = from - r.start;
       return {
         blob: r.blob,
         name: named(o, range(r.start, to), extOf(r.blob.type)),
-        text: `${spanText(r.seconds)}，畫質不變${early > 0.3 ? `。開頭往前多了 ${early.toFixed(1)} 秒，對齊到完整的畫面` : ''}`
+        text: `${spanText(r.seconds)}，${o.mediaType === 'audio' ? '音質' : '畫質'}不變${early > 0.3 && o.mediaType !== 'audio' ? `。開頭往前多了 ${early.toFixed(1)} 秒，對齊到完整的畫面` : ''}`
       };
     }
   },
@@ -189,6 +193,7 @@ export const JOBS = {
       const s = await samples(c, 16000, 0.6),
         v = s.A.voiced(s.data, s.rate);
       if (!v) throw oops('整段都沒有聲音，沒有東西可以留下。', 'empty');
+      if (s.data.length / s.rate - (v[1] - v[0]) < 0.3) throw oops('頭尾都有聲音，沒有可以去掉的地方。', 'empty');
       const r = await quickCut(c.f, { from: c.from + v[0], to: c.from + v[1], video: false });
       if (!r) throw oops('這種格式不能直接剪。', 'unsupported');
       return {

@@ -16,7 +16,7 @@ import { relDay } from './parts.mjs';
 
 const BACK = 730, AHEAD = 400, catName = (v) => CATS.find((c) => c.v === v)?.label;
 const words = (i) => {
-  const o = i.occ?.event || i.task || i.person || i.mark; if (!o) return i.title; const cal = i.occ && store.peek(o.calendarId);
+  const o = i.occ?.event || i.task || i.person || i.mark || i.work; if (!o) return i.title; const cal = i.occ && store.peek(o.calendarId);
   return [i.title, o.title, o.location, o.description, o.desc, o.url, (o.participants || []).map((p) => p.name).join(' '), (o.tags || []).join(' '), (o.checklist || []).map((c) => c.title || c.text).join(' '), catName(o.category), cal && titleOf(cal), i.items?.map((x) => x.title).join(' ')].filter(Boolean).join('\n');
 };
 /** 一直重複的只留下一次（沒有下一次就留最後一次） */

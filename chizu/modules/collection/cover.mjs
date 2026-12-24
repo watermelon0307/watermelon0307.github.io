@@ -1,6 +1,7 @@
 // 封面。有圖就用圖；沒有圖時用書名和兩個顏色排一張，同一件每次都長一樣。
 import { html } from '../../core/lib.mjs';
 import { cx, loadCSS } from '../../core/ui.mjs';
+import { store } from '../../core/store.mjs';
 import { lum } from '../../core/color.mjs';
 import { Thumb } from '../album/thumb.mjs';
 import { photoOf } from '../home/life/photo.mjs';
@@ -18,8 +19,10 @@ function Drawn({ x, ratio }) {
   const h = seedOf(x.title), [a, b, c] = colorsFor(x), n = len(x.title), tall = ratio < 0.9, look = n > 11 ? ['bands', 'frame', 'split'][h % 3] : LOOKS[(h >> 5) % LOOKS.length], size = n <= 3 ? 25 : n <= 5 ? 18 : n <= 8 ? 14.5 : n <= 14 ? 11.5 : 9.4, first = [...x.title][0];
   return html`<span class=${cx('cl-dr is-' + look, !tall && 'is-sq')} style=${{ '--a': a, '--b': b, '--c': c, '--z': size + 'cqw' }}>${look === 'big' && html`<i>${first}</i>`}${look === 'disc' && html`<i />`}<b>${x.title}</b>${x.creator && html`<small>${x.creator}</small>`}<u aria-hidden="true">${first}</u></span>`;
 }
+/** 歌單沒有自己的圖時，借第一首有封面的歌 */
+const songFace = (x) => { for (const s of x.songs || []) { const o = s.mediaId && store.peek(s.mediaId); if (o?.cover && !o.deletedAt) return o.cover; } return null; };
 /** shelf 決定比例和外殼：遊戲盒上面有平台色條，其他就是一張圖 */
 export function Cover({ x, shelf, class: c }) {
-  const id = photoOf(x), art = id ? html`<${Thumb} id=${id} o=${x} />` : html`<${Drawn} x=${x} ratio=${shelf.ratio} />`;
+  const id = photoOf(x) || songFace(x), art = id ? html`<${Thumb} id=${id} o=${x} />` : html`<${Drawn} x=${x} ratio=${shelf.ratio} />`;
   return html`<span class=${cx('cl-cv is-' + shelf.shape, c)} style=${{ '--r': shelf.ratio, '--tone': toneFor(x)[0] }}>${shelf.shape === 'case' ? html`<em style=${{ background: platformColor(x.platform) }}>${x.platform || '遊戲'}</em><span>${art}</span>` : art}</span>`;
 }

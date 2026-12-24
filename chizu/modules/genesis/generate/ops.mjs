@@ -1,5 +1,7 @@
 // 改應用的共通寫法。規則和模型都只能產生這幾種改動，改完一律再檢查一次。
 import { mend } from './mend.mjs';
+import { option, scale, moveField } from './ops-data.mjs';
+import { withStamp } from '../../../genesis/stamp.mjs';
 import { patchIn, patchScreen, updateNode, removeNodes, insertNodes, findNode, walkApp, uniqueId, isId, nodeId, list, screenOf, freshIds } from '../../../genesis/spec.mjs';
 
 const need = (v, text) => { if (!v) throw new Error(text); return v; };
@@ -34,6 +36,16 @@ const DO = {
   },
   patchPage: (s, { id, value }) => { need(screenOf(s, id), '沒有這一頁'); const { children, id: _, ...rest } = value, next = patchScreen(s, id, children ? { ...rest, children } : rest); return rest.title && list(s.nav?.items).length ? { ...next, nav: { ...s.nav, items: s.nav.items.map((x) => ((x.page || x) === id && typeof x === 'object' ? { ...x, label: rest.title } : x)) } } : next; },
   dropPage(s, { id }) { need(s.pages.length > 1, '只剩一頁，不能拿掉'); const next = drop(s, 'pages', id); const cut = eachNode({ ...next, nav: { ...next.nav, items: list(next.nav?.items).filter((x) => (x.page || x) !== id) } }, (n) => list(n.on?.click).some((x) => x.do === 'go' && x.page === id), (n) => ({ ...n, on: { ...n.on, click: n.on.click.filter((x) => !(x.do === 'go' && x.page === id)) } })); return mend(cut).spec; },
+  // 選單照頁的順序排；移到第一個的，打開應用就先看到它
+  movePage(s, { id, to }) {
+    const top = s.pages.filter((p) => !p.of), page = need(top.find((p) => p.id === id), '沒有這一頁'), rest = top.filter((p) => p !== page), i = Math.max(0, Math.min(rest.length, Number(to) || 0)), pages = [...rest.slice(0, i), page, ...rest.slice(i)], order = new Map(pages.map((p, n) => [p.id, n])), at = (x) => order.get(x?.page || x) ?? 99;
+    return { ...s, pages: [...pages, ...s.pages.filter((p) => p.of)], ...(s.start ? { start: pages[0].id } : null), nav: list(s.nav?.items).length ? { ...s.nav, items: [...s.nav.items].sort((a, b) => at(a) - at(b)) } : s.nav };
+  },
+  // 整個換成另一種樣子（卡片牆換清單），位置和代號不變
+  swap: (s, { id, node }) => { need(findNode(s, id), '找不到這個元件'); return updateNode(s, id, () => ({ ...named(node), id })); },
+  patchTable: (s, { id, value }) => { tableOf(s, id); return patchIn(s, 'tables', id, Object.fromEntries(['name', 'icon', 'titleName', 'titleUnique'].filter((k) => value?.[k] !== undefined).map((k) => [k, value[k]]))); },
+  stamp: (s, { table }) => patchIn(s, 'tables', table, withStamp(tableOf(s, table))),
+  moveField, option: (s, o) => { tableOf(s, o.table); return option(s, o); }, scale: (s, o) => { need(o.max >= 2 && o.max <= 1000, '滿分要在 2 到 1000 之間'); return scale(s, o); },
   node: (s, { id, patch }) => { need(findNode(s, id), '找不到這個元件'); return updateNode(s, id, (n) => ({ ...n, ...patch, id: n.id, props: merge(n.props || {}, patch.props), ...(patch.style ? { style: merge(n.style || {}, patch.style) } : null), ...(patch.on ? { on: merge(n.on || {}, patch.on) } : null), ...(patch.data ? { data: merge(n.data || {}, patch.data) } : null) })); },
   insert: (s, { into, index, nodes }) => { need(screenOf(s, into) || findNode(s, into), '找不到要放的地方'); return insertNodes(s, list(nodes).map((n) => freshIds({ props: {}, ...n })), { into, index }); },
   dropNode: (s, { id }) => { need(findNode(s, id), '找不到這個元件'); return removeNodes(s, [id]); },

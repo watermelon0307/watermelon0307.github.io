@@ -3,14 +3,15 @@ import { fold, R } from './fold.mjs';
 import { tighten } from './space.mjs';
 import { makeEnv, clockText, toMin, timeLabel, diffDays, dateLabel } from './env.mjs';
 import { pullMods } from './mods.mjs';
-import { hideContent, scanTokens, groupTokens, expandAlts, cover } from './when.mjs';
+import { hideContent, scanTokens, groupTokens, expandAlts, cover, fitRule } from './when.mjs';
+import { makeRule } from './repeat.mjs';
 import { readLines, inlineNumbers, splitItems, splitActions, listRanges, isShopping } from './split.mjs';
 import { findPeople, findPlace, wholePlace } from './who.mjs';
-import { piece, cleanTitle, isFiller, politeLength, guessKind, guessCategory } from './title.mjs';
+import { piece, cleanTitle, isFiller, politeLength, guessKind, guessCategory, ASK_SOMEONE } from './title.mjs';
 import { resolve, minutesOf } from './resolve.mjs';
 import { missing } from './ask.mjs';
 import { toMinutes, suggestTimes, dayKind } from './clock.mjs';
-import { startsAction, actionLength, EVENT_WORD, TASK_WORD } from './lexicon.mjs';
+import { startsAction, actionLength, EVENT_WORD, TASK_WORD, BIRTHDAY } from './lexicon.mjs';
 import { N, num } from './number.mjs';
 import { isChatter, hasNoteHeader, isArticle, firstClause } from './prose.mjs';
 
@@ -124,9 +125,10 @@ function remindAt(w, draft, env) {
   const at = resolve(w, env, { kind: 'reminder', title: '', prev: draft.date ? { date: draft.date, startMin: null } : null }), days = at.date && draft.date ? diffDays(at.date, draft.date) : 0;
   return { days: Math.max(0, w.date || w.span ? days : 0), clock: w.clock ?? null, part: w.part ?? null };
 }
-function readReminders(item, draft, startMin, env, shared) {
-  const own = item.mods.filter((m) => m.kind === 'remind').flatMap((m) => m.value), at = item.mods.filter((m) => m.kind === 'remindAt').map((m) => remindAt(m.w, draft, env));
-  const list = [...own, ...at, ...(own.length || at.length ? [] : shared)].map((r) => reminderOffset(r, draft, startMin, env));
+const sayingOf = ({ tight }, [from, to]) => tight.raw(from, to).replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '');
+function readReminders(item, draft, startMin, env, shared, input) {
+  const own = item.mods.filter((m) => m.kind === 'remind').flatMap((m) => (m.say ? m.value.map((r) => ({ ...r, text: sayingOf(input, m.say) })) : m.value)), at = item.mods.filter((m) => m.kind === 'remindAt').map((m) => remindAt(m.w, draft, env));
+  const list = [...own, ...at, ...(own.length || at.length ? [] : shared)].map((r) => ({ ...reminderOffset(r, draft, startMin, env), ...(r.text && { text: r.text }) }));
   if (!list.length && draft.kind === 'reminder') list.push({ offsetMinutes: 0, channel: CHANNEL });
   return list.filter((r, k) => list.findIndex((x) => x.offsetMinutes === r.offsetMinutes) === k);
 }
@@ -163,7 +165,7 @@ function isTrailingAsk(item, content) {
 function confidenceOf(draft, content, item, asks) {
   const { key } = content.title, timed = draft.start || draft.dueTime, asked = item.mods.some((m) => m.kind !== 'url' && !m.soft) || item.context.kind;
   let c = 0.3 + (timed ? 0.3 : draft.fuzzy.length ? 0.2 : 0) + (draft.date ? 0.2 : 0) + (draft.recurrence ? 0.1 : 0) + (asked ? 0.1 : 0) + (draft.allDay ? 0.1 : 0);
-  if (TASK_WORD.test(key) || startsAction(key)) c += 0.3; else if (EVENT_WORD.test(key)) c += 0.15;
+  if (TASK_WORD.test(key) || startsAction(key) || ASK_SOMEONE.test(key)) c += 0.3; else if (EVENT_WORD.test(key)) c += 0.15;
   if (!key) c -= 0.15;
   return Math.round(Math.min(0.98, Math.max(0.2, c - asks.filter((q) => q.field !== 'start' && q.field !== 'date').length * 0.05 - (draft.start && asks.length ? 0.1 : 0))) * 100) / 100;
 }
@@ -182,8 +184,11 @@ function whenOf(item, prev, env) {
 // 「重要會議」「十分重要的報告」：形容詞留在標題裡，只記下優先級；「整理重要文件」說的是文件，不算
 const PRIORITY_ORDER = ['critical', 'high', 'low'], URGENT_TITLE = R`^(?:緊急(?!聯絡|出口|醫療|避難|照明|應變)|急件)`, IMPORTANT_TITLE = R`^(?:參加|開|準備)?(?:真的|非常|超級?|很|十分|特別|最)?重要(?!性|度)`;
 
+// 「媽媽生日是 9 月 15 日」：只說了誰、哪一天，就是每年的那一天（農曆的照農曆）
+const everyYear = (w, { title }) => (w?.date?.date && !w.repeat && !w.clock && !w.part && !w.deadline && !w.streak && BIRTHDAY.test(title.key) ? { ...w, repeat: fitRule({ rule: makeRule('yearly', 1) }, w.date) } : w);
+
 function build(item, input, env, prev, shared) {
-  const { tight } = input, content = readContent(item, input), base = whenOf(item, prev, env);
+  const { tight } = input, content = readContent(item, input), base = everyYear(whenOf(item, prev, env), content);
   if (content.times > 1) base.repeat = { ...base.repeat, need: 'weekday', times: content.times };
   // 「每天跑步，假日休息」：週末也不要
   const off = base?.repeat?.rule?.freq === 'daily' && item.mods.some((m) => m.kind === 'skipHolidays' && m.value === 'weekend') ? [{ t: 'weekdays', days: [6, 7] }] : [];
@@ -207,7 +212,7 @@ function build(item, input, env, prev, shared) {
   const { list, guests, name } = readChecklist(item, content, input); if (name) draft.title = name;
   draft.checklist = list.map((x) => ({ title: x.title, completed: false }));
   for (const g of guests) draft.participants.push({ name: tight.raw(g.from, g.to) });
-  draft.reminders = item.mods.some((m) => m.kind === 'noRemind') ? [] : readReminders(item, draft, draft.dueTime ? toMin(draft.dueTime) : r.startMin, env, shared);
+  draft.reminders = item.mods.some((m) => m.kind === 'noRemind') ? [] : readReminders(item, draft, draft.dueTime ? toMin(draft.dueTime) : r.startMin, env, shared, input);
   if (trailing && !draft.reminders.length) draft.reminders = [{ offsetMinutes: 0, channel: CHANNEL }];
   const notes = [...item.notes, ...pick('note').map((m) => [m.from, m.to]), ...(draft.skipHolidays ? [] : pick('skipHolidays').map((m) => [m.from, m.to]))].map(([a, b]) => tight.raw(a, b)).map((x) => x.replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '')).filter(Boolean);
   draft.note = [...(topic ? [tight.restore(topic)] : []), ...notes].join('\n');

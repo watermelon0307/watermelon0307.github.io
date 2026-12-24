@@ -10,7 +10,8 @@ import { has } from '../../core/find.mjs';
 import { extOf } from '../../fmt/media.mjs';
 import { typeOf, typeInfo, extFor, splitName, PLACES } from './types.mjs';
 import { matches, needsText } from './rules.mjs';
-import { aboutOf, loadAbout, textOf, loadTexts, forget, setAbout } from './about.mjs';
+import { aboutOf, loadAbout, textOf, loadTexts, forget, setAbout, sceneText } from './about.mjs';
+import { LABELS } from './labels.mjs';
 
 export const tick = signal(0), loaded = signal(false);
 const files = new Map(), byId = new Map(), made = new Map(); let rows = [], extras = [], reading = null, timer = 0;
@@ -28,10 +29,11 @@ const soon = () => { clearTimeout(timer); timer = setTimeout(build, 40); };
 
 // ── 誰在用 ──
 const cache = new WeakMap();
-// 物件裡用到哪些檔案、是哪一個欄位在用。物件不會被改（改了就是新的一個），算過就能一直用
+// 物件裡用到哪些檔案、是哪一個欄位在用。物件不會被改（改了就是新的一個），算過就能一直用。
+// 芝芝在對話裡列出來、動過的檔案只是提到（said）：找過一次檔案，不該讓它們從此都變成「有人在用」。附在訊息裡的圖才算
 function refsOf(o) {
   let out = cache.get(o); if (out) return out; out = new Map(); const add = (id, key) => { (out.get(id) || out.set(id, new Set()).get(id)).add(key); };
-  const walk = (v, key) => { if (typeof v === 'string') { if (v.includes('blob_')) for (const [id] of v.matchAll(/blob_[0-9A-Z]{26}/g)) add(id, key); } else if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) for (const k in v) walk(v[k], Array.isArray(v) ? key : k); };
+  const walk = (v, key, said) => { if (typeof v === 'string') { if (v.includes('blob_')) for (const [id] of v.matchAll(/blob_[0-9A-Z]{26}/g)) add(id, said ? 'said' : key); } else if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) for (const k in v) walk(v[k], Array.isArray(v) ? key : k, said || (o.kind === 'chat' && v.t === 'step')); };
   walk(o, ''); cache.set(o, out); return out;
 }
 // 影片封面、聲音波形、模型預覽、封起來的膠囊、信件排版、掃描前的原圖是程式自己存的，剪貼簿的圖過幾天會自己清掉：都不列出來，只算空間
@@ -41,21 +43,21 @@ const isMade = (o, keys) => [...keys].every((k) => k === 'poster' || MADE[o.kind
 const fullName = (o, f) => { const ext = extFor(f.name, f.mime), t = (o?.title || '').trim() || f.name; return !ext || (extOf(t) && typeOf(t) === typeOf(f.name, f.mime)) ? t : `${t}.${ext}`; };
 function build() {
   clearTimeout(timer); const users = new Map(), mine = new Map(), auto = new Set(), binned = new Set(), old = new Map(); blobIdsIn(settings.dump(), auto);   // 頭像這種只有設定在用的，和自動做的一樣不列出來
-  for (const o of store.everything()) for (const [id, keys] of refsOf(o)) { if (o.kind === 'media' && o.blobId === id) { if (!mine.has(id)) mine.set(id, o); else users.set(id, users.get(id) || []); } else if (isMade(o, keys)) auto.add(id); else (users.get(id) || users.set(id, []).get(id)).push({ id: o.id, kind: o.kind }); }
+  for (const o of store.everything()) for (const [id, keys] of refsOf(o)) { if (o.kind === 'media' && o.blobId === id) { if (!mine.has(id)) mine.set(id, o); else users.set(id, users.get(id) || []); } else if (isMade(o, keys)) auto.add(id); else (users.get(id) || users.set(id, []).get(id)).push({ id: o.id, kind: o.kind, said: keys.size === 1 && keys.has('said') }); }
   for (const o of store.everything({ trash: true })) for (const [id] of refsOf(o)) { if (o.kind === 'media' && o.blobId === id) binned.add(id); else old.set(id, (old.get(id) || 0) + 1); }
   rows = []; extras = []; byId.clear();
   for (const f of files.values()) {
-    const obj = mine.get(f.id) || null, owners = users.get(f.id) || [], name = fullName(obj, f), type = typeOf(name, f.mime), [base, ext] = splitName(name), a = aboutOf(f.id);
-    const r = { ...f, name, title: name, base, ext: ext.toLowerCase(), type, obj, owners, old: old.get(f.id) || 0, tags: obj?.tags || [], star: !!obj?.pinned, mark: obj?.mark || '', boxes: obj?.folders || [], note: obj?.note || '', w: a.w || obj?.w || 0, h: a.h || obj?.h || 0, secs: obj?.duration || a.secs || 0, taken: a.taken || '' }; byId.set(f.id, r);
+    const obj = mine.get(f.id) || null, owners = (users.get(f.id) || []).filter((o) => !(obj && o.said)), name = fullName(obj, f), type = typeOf(name, f.mime), [base, ext] = splitName(name), a = aboutOf(f.id);
+    const r = { ...f, name, title: name, base, ext: ext.toLowerCase(), type, obj, owners, old: old.get(f.id) || 0, tags: obj?.tags || [], star: !!obj?.pinned, mark: obj?.mark || '', use: obj?.fileUse || '', state: obj?.fileState || '', scene: obj?.scene || null, boxes: obj?.folders || [], note: obj?.note || '', w: a.w || obj?.w || 0, h: a.h || obj?.h || 0, secs: obj?.duration || a.secs || 0, taken: a.taken || '' }; byId.set(f.id, r);
     // 沒有登記、也沒有內容在用的不列出來：自動做的小圖、剪貼簿的圖、垃圾桶裡的、復原掉的。只算空間
     if (obj || owners.some((o) => o.kind !== 'clip')) rows.push(r); else extras.push(Object.assign(r, { bin: binned.has(f.id), auto: auto.has(f.id) || owners.length > 0 }));
   }
-  rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1)); tick.value++;
+  rows.sort(SORT.new); tick.value++;
 }
 export const allRows = () => { tick.value; return rows; };
 export const madeFiles = () => { tick.value; return extras; };
 export const rowOf = (id) => byId.get(id) || (String(id).startsWith('media_') ? byId.get(store.peek(id)?.blobId) : null) || null;
-const withText = (r) => ({ ...r, text: textOf(r.id) });
+export const withText = (r) => ({ ...r, text: [textOf(r.id), sceneText(r)].filter(Boolean).join('\n') });
 
 // ── 資料夾 ──
 export const boxes = () => store.all('filebox').slice().sort((a, b) => (a.order || 0) - (b.order || 0) || (a.createdAt < b.createdAt ? -1 : 1));
@@ -64,15 +66,19 @@ export function newBox(title, more = {}) { return store.create('filebox', { titl
 export const allFileTags = () => { const n = new Map(); for (const r of allRows()) for (const t of r.tags) n.set(t, (n.get(t) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant')); };
 
 // ── 列出來 ──
-const SORT = { new: (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0), old: (a, b) => (a.at < b.at ? -1 : 1), name: (a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }), size: (a, b) => b.size - a.size };
+// 一次放進來的檔案時間都一樣，再照檔名排（IMG_2 在 IMG_10 前面），編號才不會倒過來
+const words = new Intl.Collator('zh-Hant', { numeric: true }).compare, time = (a, b) => (a < b ? -1 : a > b ? 1 : 0), tie = (a, b) => words(a.name, b.name) || time(a.id, b.id);
+export const SORT = { new: (a, b) => time(b.at, a.at) || tie(a, b), old: (a, b) => time(a.at, b.at) || tie(a, b), name: (a, b) => words(a.name, b.name) || time(a.at, b.at) || time(a.id, b.id), size: (a, b) => b.size - a.size || tie(a, b), taken: (a, b) => time(a.taken || a.at, b.taken || b.at) || tie(a, b) };
+/** 最近一次放進來的那一批：一個接一個，前後差不到兩分鐘 */
+export const latestOf = (l) => { const out = []; for (const r of [...l].sort(SORT.new)) { if (out.length && Date.parse(out.at(-1).at) - Date.parse(r.at) > 12e4) break; out.push(r); } return out.sort(SORT.old); };
 export function placeRows(place, arg) {
   const all = allRows(); if (PLACES[place]) return all.filter((r) => PLACES[place].includes(r.type)); if (place === 'recent') { const from = addDays(today(), -14); return all.filter((r) => r.at && dateOf(r.at) >= from).slice(0, 200); }
-  if (place === 'star') return all.filter((r) => r.star); if (place === 'free') return [...(free.value || [])].map(rowOf).filter(Boolean); if (place === 'tag') return all.filter((r) => r.tags.includes(arg)); if (place === 'mark') return all.filter((r) => r.mark === arg); if (place === 'box') { const b = store.get(arg); return b ? inBox(b, all) : []; } return all;
+  if (place === 'star') return all.filter((r) => r.star); if (place === 'free') return [...(free.value || [])].map(rowOf).filter(Boolean); if (place === 'tag') return all.filter((r) => r.tags.includes(arg)); if (place === 'mark') return all.filter((r) => r.mark === arg); if (LABELS[place]) return all.filter((r) => r[place] === arg); if (place === 'box') { const b = store.get(arg); return b ? inBox(b, all) : []; } return all;
 }
-/** 名字、標籤、備註、用在哪裡，再來是文件裡的字 */
-export function filterRows(list, { q = '', type = '', sort = 'new' } = {}) { const k = q.trim(); let l = type ? list.filter((r) => r.type === type) : list; if (k) l = l.filter((r) => has([r.name, r.note, ...r.tags, ...r.owners.map((o) => store.peek(o.id)?.title || '')], k) || has(textOf(r.id), k)); return sort === 'new' && list === rows ? l : [...l].sort(SORT[sort] || SORT.new); }
+/** 名字、標籤、用途、狀態、備註、圖片描述、用在哪裡，再來是文件裡的字 */
+export function filterRows(list, { q = '', type = '', sort = 'new' } = {}) { const k = q.trim(); let l = type ? list.filter((r) => r.type === type) : list; if (k) l = l.filter((r) => has([r.name, r.note, r.use, r.state, sceneText(r), ...r.tags, ...r.owners.map((o) => store.peek(o.id)?.title || '')], k) || has(textOf(r.id), k)); return sort === 'new' && list === rows ? l : [...l].sort(SORT[sort] || SORT.new); }
 /** 命中的是內容時，給前後一小段 */
-export function snippet(id, q) { const t = textOf(id), k = q.trim(), i = k ? t.toLowerCase().indexOf(k.toLowerCase()) : -1; return i < 0 ? '' : (i > 18 ? '…' : '') + t.slice(Math.max(0, i - 18), i + 60).replace(/\s+/g, ' '); }
+export function snippet(id, q) { const k = q.trim(), at = (s) => (k ? s.toLowerCase().indexOf(k.toLowerCase()) : -1), t = [textOf(id), sceneText(rowOf(id))].find((s) => at(s) >= 0) || '', i = at(t); return i < 0 ? '' : (i > 18 ? '…' : '') + t.slice(Math.max(0, i - 18), i + 60).replace(/\s+/g, ' '); }
 
 // ── 改 ──
 const AV = ['audio', 'video'], titleFor = (type, name) => (AV.includes(type) ? splitName(name)[0] : name);
@@ -83,6 +89,8 @@ export const change = (ids, make, label) => store.tx(label, () => [].concat(ids)
 export const setStar = (ids, on) => change(ids, () => ({ pinned: on }), on ? '加星號' : '拿掉星號');
 export const setMark = (ids, mark) => change(ids, () => ({ mark: mark || null }), mark ? '標上顏色' : '拿掉顏色');
 export const addTags = (ids, tags, off = []) => change(ids, (o) => ({ tags: [...new Set([...(o.tags || []), ...tags])].filter((t) => !off.includes(t)) }), '改標籤');
+/** 用途或狀態，各選一個；空的就是拿掉 */
+export const setLabel = (ids, f, v) => change(ids, () => ({ [LABELS[f].field]: v || null }), v ? `${LABELS[f].name}：${v}` : `拿掉${LABELS[f].name}`);
 export const putIn = (ids, boxId) => change(ids, (o) => ({ folders: [...new Set([...(o.folders || []), boxId])] }), `放進「${store.peek(boxId)?.title || '資料夾'}」`);
 export const takeFrom = (ids, boxId) => change(ids, (o) => ({ folders: (o.folders || []).filter((b) => b !== boxId) }), '從資料夾拿出來');
 
@@ -107,8 +115,8 @@ export function removeFiles(ids) {
 // ── 換掉一個檔案，所有用到它的地方一起改 ──
 const isPlain = (v) => v && typeof v === 'object' && !ArrayBuffer.isView(v) && !(v instanceof Blob);
 export function swapDeep(v, fn) { if (Array.isArray(v)) { let out = v; v.forEach((x, i) => { const n = isPlain(x) || typeof x === 'string' ? swapDeep(x, fn) : x; if (n !== x) { if (out === v) out = v.slice(); out[i] = n; } }); return out; } if (!isPlain(v)) return typeof v === 'string' ? fn(v) : v; let out = v; for (const k of Object.keys(v)) { const x = v[k], n = isPlain(x) || typeof x === 'string' ? swapDeep(x, fn) : x; if (n !== x) { if (out === v) out = { ...v }; out[k] = n; } } return fn(out); }
-const topChanges = (a, b) => Object.fromEntries(Object.keys(b).filter((k) => a[k] !== b[k]).map((k) => [k, b[k]]));
-const swapper = (pairs) => { const re = /(?:blob|media)_[0-9A-Z]{26}/g; return (v) => (typeof v === 'string' && /(?:blob|media)_/.test(v) ? v.replace(re, (id) => pairs.get(id) || id) : v); };
+export const topChanges = (a, b) => Object.fromEntries(Object.keys(b).filter((k) => a[k] !== b[k]).map((k) => [k, b[k]]));
+export const swapper = (pairs) => { const re = /(?:blob|media)_[0-9A-Z]{26}/g; return (v) => (typeof v === 'string' && /(?:blob|media)_/.test(v) ? v.replace(re, (id) => pairs.get(id) || id) : v); };
 /**
  * pairs：Map（舊 id → 新 id）。內容、設定、舊版本裡的引用全部改過去；整件事是一步可以復原的操作。
  * before、after 在同一步裡先做、後做（可以補 pairs 和 skip）；skip 是不要動的物件 → { count: 改了幾個地方, step, undo }
@@ -119,13 +127,6 @@ export async function repoint(pairs, label, { before = () => {}, after = () => {
   const kept = Object.entries(settings.dump()).filter(([, v]) => uses(v)); for (const [k, v] of kept) settings.set(k, swapDeep(v, fn));
   const olds = []; await db.scan('versions', (v) => { if (!skip.has(v.obj) && uses(v.data)) olds.push(v); }); if (olds.length) await db.write('versions', olds.map((v) => ({ ...v, data: swapDeep(v.data, fn) })));
   return { count, step, undo: () => { store.undoStep(step); for (const [k, v] of kept) settings.set(k, v); if (olds.length) db.write('versions', olds).catch(() => {}); } };
-}
-const union = (...l) => [...new Set(l.flat().filter(Boolean))];
-/** 把 drops 併進 keep：引用改過去，標籤、資料夾、備註合起來，多的那幾份進垃圾桶（所以每一份都要先有自己的 media 物件） */
-export async function mergeInto(keep, drops) {
-  const k = rowOf(keep), list = drops.map(rowOf).filter((r) => r && r.id !== keep); if (!k || !list.length) return null; const pairs = new Map(list.map((r) => [r.id, keep])), skip = new Set(); let bin = [];
-  const before = () => { const to = objOf(keep), o = store.peek(to), own = list.map((r) => r.obj).filter(Boolean); bin = list.map((r) => objOf(r.id)); [to, ...bin].forEach((i) => skip.add(i)); own.forEach((x) => pairs.set(x.id, to)); store.update(to, { tags: union(o.tags, ...own.map((x) => x.tags)), folders: union(o.folders, ...own.map((x) => x.folders)), note: union(o.note, ...own.map((x) => x.note)).join('\n'), pinned: !!o.pinned || own.some((x) => x.pinned), mark: o.mark || own.find((x) => x.mark)?.mark || null }); };
-  const r = await repoint(pairs, list.length > 1 ? `合併 ${list.length + 1} 個一樣的檔案` : `合併「${k.name}」`, { skip, before, after: () => store.remove(bin) }); return { ...r, bin, size: list.reduce((n, x) => n + x.size, 0) };
 }
 /** 用新的內容換掉一個檔案（壓縮、轉檔）：標籤與引用跟著走，舊的進垃圾桶，還換得回來 */
 export async function replaceFile(id, blob, name) {
@@ -168,8 +169,8 @@ export const forTidy = (r) => ({ id: r.id, name: r.name, type: r.type, taken: r.
 
 // ── 沒人在用的 ──
 export const free = signal(null);                                            // Set（檔案 id）；要翻所有舊版本，所以打開那一頁才算
-// 使用者整理過的（標籤、資料夾、星號、備註）不算沒人在用；影音庫裡的影片本身就是內容
-const kept = (r) => r.owners.length || r.star || r.mark || r.tags.length || r.boxes.length || r.note || (r.obj && AV.includes(r.type));
+// 使用者整理過的（標籤、用途、狀態、資料夾、星號、備註、圖片描述）不算沒人在用；影音庫裡的影片本身就是內容
+const kept = (r) => r.owners.length || r.star || r.mark || r.use || r.state || r.scene || r.tags.length || r.boxes.length || r.note || (r.obj && AV.includes(r.type));
 /** 沒有任何內容、舊版本、設定在用，也沒整理過的檔案。鎖起來的筆記看不到裡面，要先告訴使用者 → { rows, locked } */
 export async function leftovers(now = Date.now()) {
   await load(); const { filesInUse } = await import('../trash/used.mjs'), own = rows.filter((r) => r.obj && !kept(r)), { used } = await filesInUse(new Set(own.map((r) => r.obj.id)));

@@ -234,8 +234,7 @@ export function keywords(text, { top = 10, corpus } = {}) {
   return list.map((c) => ({ word: bestSurface(c), score: Math.round(c.score / max * 1000) / 1000 }));
 }
 
-export { suggestTags } from './tags.mjs';
-export { suggestTitle } from './title.mjs';
+
 
 // 給標籤、分類、相似度用：折疊後的詞 → { freq, score }，不做去重。
 export function termWeights(text) {

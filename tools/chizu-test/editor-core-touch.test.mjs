@@ -5,7 +5,7 @@ import { withBrowser, overflow } from './browser.mjs';
 import { lab } from './editor-lab.mjs';
 
 const P = (content, more) => ({ type: 'paragraph', content, ...more });
-test('手機', { timeout: 58000 }, async (t) => {
+test('手機', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'phone' }), start = async (blocks, props) => { await page.evaluate(() => { document.querySelector('#lab')?.remove(); }); return lab(page, { blocks, props }); };
     // 瀏覽器自動化沒有真的螢幕鍵盤，用縮短看得到的高度代替

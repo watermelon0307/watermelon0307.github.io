@@ -9,7 +9,7 @@ import { go } from '../../core/router.mjs';
 import { sheet, prompt, toast, menu, confirm, Btn, IconBtn, Seg, Note, Empty, Skeleton, Icon, useAsync, cx } from '../../core/ui.mjs';
 import { Look, Compare } from './look.mjs';
 import { compare, sayDiff } from './words.mjs';
-import { bringBack, saveCopy, versionsByTime } from './past.mjs';
+import { bringBack, saveCopy, takeBlock, versionsByTime } from './past.mjs';
 import { flushKeep, keepable } from './keep.mjs';
 
 const changed = signal(0), dayText = (iso) => fmtRelDay(ymd(new Date(iso))), WHY = { 每天: '那天改之前', 自動: '自動留的' };
@@ -20,9 +20,10 @@ export function Past({ id, data, at, exact = true, onDone, extra }) {
   const back = async () => { set(true); try { await bringBack(id, data); toast(`「${titleOf(data)}」回到${at ? dayText(at) + ' ' + timeOf(at) : '之前'}的樣子了`, { undo: true }); changed.value++; onDone?.(); } catch (e) { toast(e.message, { tone: 'bad' }); } set(false); };
   const copy = () => { const o = saveCopy(data, at); toast('另存成新的一份了', { undo: true, action: routeOf(o) ? { label: '打開', run: () => go(routeOf(o)) } : undefined }); onDone?.(); };
   const same = now && compare(data, now).same;
+  const take = now?.blocks && !now.sealed && !now.review ? async (row) => { if (await takeBlock(id, data, row)) { changed.value++; toast('放回來了，只換了這一段', { undo: true }); } else toast('這一段沒辦法單獨放回來，可以還原整則。', { tone: 'warn' }); } : null;
   return html`<div class="hs-past"><div class="hs-way">${extra}<${Seg} size="s" label="怎麼看" value=${way} options=${[{ v: 'diff', label: '和現在比' }, { v: 'full', label: '當時的樣子' }]} onChange=${setWay} /></div>
     ${!exact && html`<${Note}>那天沒有留下，這是最接近的一份（${at ? `${dayText(at)} ${timeOf(at)}` : '時間不明'}）。</${Note}>`}
-    <div class="hs-body">${way === 'diff' ? (now ? html`<${Compare} a=${data} b=${now} />` : html`<${Look} o=${data} />`) : html`<h3>${titleOf(data)}</h3><${Look} o=${data} />`}</div>
+    <div class="hs-body">${way === 'diff' ? (now ? html`<${Compare} a=${data} b=${now} take=${take} />` : html`<${Look} o=${data} />`) : html`<h3>${titleOf(data)}</h3><${Look} o=${data} />`}</div>
     <footer><${Btn} kind="primary" size="l" block busy=${busy} disabled=${same || !now} onClick=${back}>${same ? '現在就是這個樣子' : '還原成這個樣子'}</${Btn}><${Btn} kind="plain" block icon="copy-plus" onClick=${copy}>另存成新的一份</${Btn}></footer></div>`;
 }
 function Versions({ id }) {

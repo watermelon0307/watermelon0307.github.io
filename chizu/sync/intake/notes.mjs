@@ -1,4 +1,5 @@
 // 一整個資料夾的 Markdown：Notion 匯出、Obsidian、Logseq、一般 Markdown。都用 fmt/obsidian.mjs 的轉換，轉不過來的保留原文。
+import { calTz } from '../../core/agenda.mjs';
 import { Batch, IntakeError } from './batch.mjs';
 import { addTable } from './table.mjs';
 import { newBlock, LIST_TYPES } from '../../fmt/blocks.mjs';
@@ -7,9 +8,10 @@ const decoder = new TextDecoder(), textOf = (d) => (typeof d === 'string' ? d : 
 /** files 裡的 Blob（資料夾選進來的附件）只拿開頭給轉換器看格式，內容留著原檔 */
 async function vault(batch, files, times, { top, keyOf = (p) => p, keepVault = false } = {}) {
   const { vaultToObjects, linkResolver } = await import('../../fmt/obsidian.mjs'), slim = {}; for (const [k, v] of Object.entries(files)) slim[k] = v instanceof Blob ? new Uint8Array(await v.slice(0, HEAD).arrayBuffer()) : v;
-  const got = vaultToObjects(slim, { times }), find = linkResolver(got); got.notes.forEach((n) => liftMedia(n, find)); const ids = new Map(), topId = top ? batch.folder(top) : null; for (const f of got.folders) ids.set(f.id, batch.id('folder', keyOf(f.vault.path))); for (const n of got.notes) ids.set(n.id, batch.id('note', keyOf(n.vault.path)));
+  const got = vaultToObjects(slim, { times, tz: calTz() }), find = linkResolver(got); got.notes.forEach((n) => liftMedia(n, find)); const ids = new Map(), topId = top ? batch.folder(top) : null; for (const f of got.folders) ids.set(f.id, batch.id('folder', keyOf(f.vault.path))); for (const n of got.notes) ids.set(n.id, batch.id('note', keyOf(n.vault.path)));
   for (const a of got.attachments) { const raw = files[a.path] ?? Object.entries(files).find(([k]) => k.endsWith('/' + a.path))?.[1]; ids.set(a.id, await batch.file(raw ?? a.bytes, a.name, a.mime)); }
-  batch.adopt([...got.folders.map(({ vault: _, ...f }) => ({ ...f, parentId: f.parentId || topId })), ...got.notes.map(({ vault: v, ...n }) => ({ ...n, folderId: n.folderId || topId, ...(keepVault || v.text ? { vault: { ...v, path: top ? `${top}/${v.path}` : v.path } } : {}) }))], ids); batch.warnings.push(...got.warnings.map((w) => `${w.path.split('/').pop()}：${w.message}`)); const loose = got.attachments.filter((a) => !got.notes.some((n) => JSON.stringify(n).includes(a.id))).length; if (loose) batch.warnings.push(`${loose} 個檔案沒有被任何筆記用到，沒有帶過來`); return got;
+  batch.adopt([...got.folders.map(({ vault: _, ...f }) => ({ ...f, parentId: f.parentId || topId })), ...got.notes.map(({ vault: v, ...n }) => ({ ...n, folderId: n.folderId || topId, ...(keepVault || v.text ? { vault: { ...v, path: top ? `${top}/${v.path}` : v.path } } : {}) }))], ids); for (const { vault: { own, extra, path }, ...e } of got.events) batch.objects.push({ ...e, id: own ? e.id : batch.id('event', keyOf(path)), source: batch.from, ...(extra ? { vault: { extra } } : {}) });   // 有寫編號的就是原本那一件，不會多一份
+  batch.warnings.push(...got.warnings.map((w) => `${w.path.split('/').pop()}：${w.message}`)); const loose = got.attachments.filter((a) => !got.notes.some((n) => JSON.stringify(n).includes(a.id))).length; if (loose) batch.warnings.push(`${loose} 個檔案沒有被任何筆記用到，沒有帶過來`); return got;
 }
 // 夾在一行字中間的圖片、錄音：芝芝裡要自己一塊才看得到，所以拿出來接在那一行後面
 const INLINE = /!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)|!\[\[([^\]|#]+)[^\]]*\]\]/g, mediaType = (m) => (/^(image|audio|video)\//.exec(m || '')?.[1] || 'file'), decoded = (s) => { try { return decodeURIComponent(s); } catch { return s; } };

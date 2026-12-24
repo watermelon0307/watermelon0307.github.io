@@ -68,7 +68,7 @@ const OBJECT_FIRST = R`^[\u4e00-\u9fff]{1,8}?(?:也|還)?(?:要|得|需要|該)(
 const CARRY_ONLY = R`^(?:要|記得)?(?:帶|攜帶|自備)(?!小孩|孩子|狗|貓|媽|爸|他|她|我|你|團|隊|位|看|去|領|大家|朋友)[^\s]{1,10}$`, WEAR_ONLY = R`^(?:空腹|制服|便服|體育服|運動服|正式服裝|正裝|西裝|禮服|線上簽到)$`, PERSON_ONLY = R`^[\u4e00-\u9fff]{1,3}(?:老師|醫師|醫生|教練|教授|主任|經理|先生|小姐|女士|同學)$`;
 
 class Splitter {
-  constructor({ text, key, plain, body }) { Object.assign(this, { text, key, plain, body, items: [], cur: null, gap: null, loose: [], context: {} }); }
+  constructor({ text, key, plain, body, mods = [] }) { Object.assign(this, { text, key, plain, body, stages: mods.filter((m) => m.kind === 'remind').length, items: [], cur: null, gap: null, loose: [], context: {} }); }
 
   // 去掉客套話、地點、一起的人之後還剩什麼
   core(from, to) {
@@ -228,6 +228,8 @@ class Splitter {
   afterRemind(cur, p) {
     const last = cur.mods.length - 1, bring = at(BRING, this.plain.slice(0, p.to), p.from);
     if (cur.mods[last].kind === 'remindMe') cur.mods[last] = { ...cur.mods[last], kind: 'used' };
+    // 「提前一天提醒我準備資料，提前一小時提醒我檢查文件」：分了好幾段的，這句話是那一次提醒要說的
+    if (cur.mods[last].kind === 'remind' && this.stages > 1) { cur.mods[last] = { ...cur.mods[last], say: [p.from, p.to] }; return; }
     if (bring) this.addBring(cur, p.from, p.to, bring[0].length); else cur.bring.push({ from: p.from, to: p.to });
     cur.last = 'bring';
   }

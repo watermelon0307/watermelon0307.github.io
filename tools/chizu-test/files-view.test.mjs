@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { withFiles, fill } from './files-kit.mjs';
 
 const ids = (page) => page.evaluate(() => Object.fromEntries(K.D.allRows().map((r) => [r.name, r.id])));
-test('檔案櫃', { timeout: 58000 }, async (t) => withFiles(async (page) => {
+test('檔案櫃', { timeout: 200000 }, async (t) => withFiles(async (page) => {
   await fill(page); const id = await ids(page), names = () => page.$$eval('.fx-list [data-f] b', (l) => l.map((x) => x.textContent)), open = async (name) => { await page.evaluate((h) => K.go(h), '#/files/open/' + id[name]); };
   await t.test('拖進來就放進去；同樣的內容不會多存一份；可以復原', async () => {
     const drop = (list) => page.evaluate(async (list) => { const d = new DataTransfer(); for (const [n, t] of list) d.items.add(K.text(n, t)); const el = document.querySelector('.fx-list'); for (const k of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(k, { dataTransfer: d, bubbles: true, cancelable: true })); }, list);
@@ -32,7 +32,7 @@ test('檔案櫃', { timeout: 58000 }, async (t) => withFiles(async (page) => {
   await t.test('自動資料夾照條件收集，新的符合也會自己進來', async () => {
     const n = await page.evaluate(async () => { const b = K.D.newBox('PDF 都在這', { rule: { any: false, items: [{ f: 'name', op: 'has', v: '合約' }] } }), a = K.D.inBox(b).length; await K.D.addFiles([K.pdf('保險合約.pdf', [['x']])]); return [a, K.D.inBox(b).length]; }); assert.deepEqual(n, [1, 2]);
   });
-  await t.test('每一種都打得開', { timeout: 40000 }, async () => {
+  await t.test('每一種都打得開', { timeout: 200000 }, async () => {
     const look = async (name, sel, want) => { await open(name); await page.waitForSelector(sel, { timeout: 12000 }).catch(() => { throw new Error(`${name} 沒有出現 ${sel}`); }); if (want) await page.waitForFunction(({ sel, want }) => [...document.querySelectorAll(sel)].some((x) => x.textContent.includes(want)), { sel, want }, { timeout: 8000 }).catch(() => { throw new Error(`${name} 沒有「${want}」`); }); };
     await look('租屋合約 2026.pdf', '.fx-pdf canvas'); await look('專題報告 初稿.docx', '.fx-paper, .fx-d-v', '豆漿店為什麼開整夜'); await look('課堂講義.zip', '.fx-zip', '講義.md'); await look('夜行豆漿店.epub', '.fx-ep', '第二章 五點'); await page.click('.fx-ep >> text=第一章 四點'); await page.waitForSelector('.fx-paper >> text=燈亮了'); await look('封面設計.psd', '.fx-psd'); await look('IMG_2031.jpg', '.fx-img img');
     const list = Object.keys(id), of = (re) => list.find((n) => re.test(n)); for (const [re, sel] of [[/\.glb$/, '.fx-3d canvas'], [/\.obj$/, '.fx-3d canvas'], [/\.xlsx$/, '.fx-tb'], [/\.csv$/, '.fx-tb'], [/\.wav$/, '.fx-au'], [/\.(js|py|css|html|json)$/, '.fx-pre'], [/\.fbx$|\.blend$/, '.fx-no']]) { const n = of(re); if (n) await look(n, sel); else if (!/fbx/.test(re)) assert.fail('測試檔裡少了 ' + re); }

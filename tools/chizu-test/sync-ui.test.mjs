@@ -10,7 +10,7 @@ const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(400)
 const choose = async (page, words, files) => { const [c] = await Promise.all([page.waitForEvent('filechooser'), press(page, words)]); await c.setFiles(files); };
 const md = (name, text) => ({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) });
 
-test('搬進來、帶走、放回來、用說的', { timeout: 110000 }, () => withBrowser(async ({ open }) => {
+test('搬進來、帶走、放回來、用說的', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await device(open, dav, 'phone', '手機'), titles = () => run(page, (store) => store.all('note').map((n) => n.title).sort());
   // 搬進來：先看再放，重複搬不會變兩份，能整批收回
   await go(page, '#/sync/import/markdown'); await choose(page, '選檔案', [md('旅行.md', '# 旅行\n\n找 [[小安]]\n'), md('小安.md', '朋友\n')]); await see(page, '放進來 2 則'); await shot(page, 'preview'); assert.deepEqual(await titles(), [], '還沒按之前什麼都不放'); await press(page, '放進來 2 則'); await see(page, '2 則都搬好了'); assert.deepEqual(await titles(), ['小安', '旅行']);

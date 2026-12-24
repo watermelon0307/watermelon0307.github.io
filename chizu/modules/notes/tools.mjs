@@ -5,8 +5,10 @@ const TYPE = s('筆記類型', { enum: ['block_document', 'markdown', 'ink', 'st
 const WHICH = { id: s('筆記編號或標題') }, MANY = { ...WHICH, ids: list('好幾則筆記的編號') };
 const BODY = { title: s('標題，不給就用第一行'), markdown: s('內容，用 Markdown 寫'), type: TYPE, folder: s('放在哪個資料夾，例如「工作 / 會議」；不給就進靈感收件箱'), tags: list('標籤，不用寫 #'), color: s('筆記顏色，像 #FFD66B') };
 const heavy = () => import('./tool-run.mjs');
+// 一則筆記都沒有（which.mjs 的 NO_NOTE）：不用先問「要套用嗎」，直接說還沒有筆記
+const noNote = (a) => [a.id, ...[].concat(a.ids || [])].includes('這則筆記');
 const T = (name, title, perm, icon, desc, params, more) => ({
-  name, title, perm, icon, desc, params, ...more,
+  name, title, perm, icon, desc, params, dry: noNote, ...more,
   run: async (a, ctx) => (await heavy()).run[name](a, ctx || {}),
   match: async (t, ctx) => (await heavy()).match[name]?.(t, ctx) || null,
   ...(['update', 'delete', 'share'].includes(perm) && { preview: async (a) => (await heavy()).preview[name]?.(a) ?? null })

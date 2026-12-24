@@ -47,15 +47,16 @@ function Detail({ run, at, onClose }) {
 
 export function Console({ s, play, lift = 0 }) {
   const pane = usePane(), run = s.run.value, open = s.dock.value, rows = useRows(run), [tab, setTab] = useState('steps'), [at, setAt] = useState(null), [h, setH] = useState(() => settings.peek('flow.edit.dockH', 200)), grab = useRef(null), live = run && !ended(run), asks = run ? asksOf(run) : [], tall = Math.max(h, asks.length ? (pane.size === 'narrow' ? 340 : 280) : 0);
+  const cap = () => Math.round((pane.height || innerHeight) * 0.62);
   useEffect(() => { setAt(null); }, [run?.id]); useOnScreen([open && live && run.id]);
   // 提示浮在控制台與畫布工具列上面，不會蓋到「同意」這些按鈕
-  useEffect(() => { const el = document.querySelector('.sh') || document.documentElement; el.style.setProperty('--dock-h', `${lift + (open ? Math.min(tall, Math.round(innerHeight * 0.62)) : 40)}px`); return () => el.style.removeProperty('--dock-h'); }, [open, tall, lift]);
-  const pick = (r) => { setAt(r.key); if (r.id !== TRIGGER && s.node(r.id)) s.show(r.id, { open: false }); }, cap = () => Math.round(innerHeight * 0.62);
+  useEffect(() => { const el = document.querySelector('.sh') || document.documentElement; el.style.setProperty('--dock-h', `${lift + (open ? Math.min(tall, cap()) : 40)}px`); return () => el.style.removeProperty('--dock-h'); }, [open, tall, lift, pane.height]);
+  const pick = (r) => { setAt(r.key); if (r.id !== TRIGGER && s.node(r.id)) s.show(r.id, { open: false }); };
   const size = (v) => { const x = Math.max(120, Math.min(cap(), v)); setH(x); return x; };
   const list = (e) => menu(e, s.runs.value.length ? s.runs.value.slice(0, 20).map((r) => ({ label: dayAt(r.startedAt), hint: `${stateInfo(r.status).name}${r.ms ? `・${fmtMs(r.ms)}` : ''}${r.mode === 'draft' ? '・試跑' : ''}`, icon: stateInfo(r.status).icon, checked: r.id === run?.id, run: () => { s.watch(r.id); s.dock.value = true; } })) : [{ label: '還沒有執行過', icon: 'history', run: () => {} }], { title: '看哪一次' });
   const ask = asks.length > 0 && html`<div class=${cx('fe-ask', asks.length === 1 && 'is-one')}>${asks.map((a) => html`<${Approve} key=${a.key} run=${run} item=${a} compact />`)}</div>`;
   const stop = () => { cancelRun(run.id); toast('已停止'); };
-  return html`<section class=${cx('fe-dock', open && 'is-open')} style=${open ? { height: `min(${tall}px, 62vh)` } : undefined} aria-label="執行控制台">
+  return html`<section class=${cx('fe-dock', open && 'is-open')} style=${open ? { height: `min(${tall}px, calc(var(--pane-h, 100vh) * .62))` } : undefined} aria-label="執行控制台">
     ${open && html`<div class="fe-dock-s" role="separator" aria-orientation="horizontal" aria-label="調整控制台高度" tabindex="0" onKeyDown=${(e) => { const d = { ArrowUp: 24, ArrowDown: -24 }[e.key]; if (d) { e.preventDefault(); settings.set('flow.edit.dockH', size(h + d)); } }} onPointerDown=${(e) => { grab.current = { y: e.clientY, h }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${(e) => { if (grab.current) size(grab.current.h + grab.current.y - e.clientY); }} onPointerUp=${() => { grab.current = null; settings.set('flow.edit.dockH', h); }} onDblClick=${() => settings.set('flow.edit.dockH', size(200))} />`}
     <header class="fe-dock-h"><button type="button" class="fe-dock-t" aria-expanded=${open} onClick=${() => { s.dock.value = !open; if (!open && !run && s.runs.value[0]) s.watch(s.runs.value[0].id); }}><${Icon} n=${open ? 'chevron-down' : 'chevron-up'} /><b>執行紀錄</b></button>
       ${run ? html`<${Tag} s=${run.status} />${pane.size !== 'narrow' && html`<span class="fe-dock-i">${[run.mode === 'draft' ? '試跑' : START[run.source] || '', run.ms ? fmtMs(run.ms) : '', run.cost ? coinText(run.cost) : ''].filter(Boolean).join('・')}</span>`}` : html`<span class="fe-dock-i">${s.runs.value.length ? `上次 ${dayAt(s.runs.value[0].startedAt)}` : '還沒有執行過'}</span>`}<i class="fe-gap" />

@@ -18,7 +18,8 @@ export function useJob() {
   };
   return [s, run, () => { ctl.current?.abort(); set({ state: 'idle' }); }];
 }
-export const Need = ({ why, children }) => why && html`<p class="ntai-need"><${Icon} n="info" /><span>${why.text}${children && html` ${children}`}${why.to && html` <a href=${why.to} onClick=${(e) => { e.preventDefault(); go(why.to); }}>${why.go}</a>`}</span></p>`;
+// 「想要重新寫過的摘要，」這種半句放前面，接起來才是一句完整的話
+export const Need = ({ why, children }) => why && html`<p class="ntai-need"><${Icon} n="info" /><span>${((say) => (say.endsWith('，') ? say + why.text : why.text + say))([].concat(children ?? []).join(''))}${why.to && html` <a href=${why.to} onClick=${(e) => { e.preventDefault(); go(why.to); }}>${why.go}</a>`}</span></p>`;
 export const Busy = ({ s, stop, text = '芝芝在看…' }) => html`<div class="ntai-busy"><p><${Spinner} />${s.step ? `${text.replace(/…$/, '')} ${Math.min(...s.step)} / ${s.step[1]}` : text}<span class="sp" /><${Btn} kind="plain" size="s" onClick=${stop}>停</${Btn}></p>${s.text && html`<div class="ntai-stream">${s.text.slice(-1200)}</div>`}</div>`;
 export const Bad = ({ s, again }) => s.state === 'bad' && html`<div class="ntai-bad" role="alert"><${Icon} n="triangle-alert" /><span>${s.error}</span>${again && html`<${Btn} size="s" onClick=${again}>再試一次</${Btn}>`}</div>`;
 /** 選起來的那幾塊；沒選就是整則 */

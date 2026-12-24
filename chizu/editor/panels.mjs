@@ -50,6 +50,11 @@ export function turnItems(s, ids) {
   const on = (x) => ids.every((id) => { const b = s.block(id); return b.type === x.type && Object.entries(x.fields || {}).every(([k, v]) => b[k] === v); });
   return [...others.slice(0, 40), ...extra].filter((x) => !(x.type === 'heading' && x.fields?.level > 4)).map((x) => ({ label: x.name, icon: x.icon, checked: on(x), run: () => { if (!on(x)) turn(s, x.type, x.fields || {}); } }));
 }
+// 在選到的字（或整塊）旁邊寫批註。小視窗由頁面開（onNote）；quote 是選到的字，沒選就是空的
+export function remark(s) {
+  const open = s.hook('onNote'), id = s.targets()[0];
+  return open && id ? aside(s, open({ id, quote: s.picked.peek() ? '' : s.text().trim().slice(0, 200), at: anchored(anchorOf(s)), api: s.api })) : undefined;
+}
 export function openBlockMenu(s, anchor) {
   const ids = s.targets();
   if (!ids.length) return undefined;
@@ -57,12 +62,14 @@ export function openBlockMenu(s, anchor) {
   const canTurn = !locked && (text || (one && blockType(one.type)?.turnInto?.length)), at = anchor || s.rows.get(ids[0]), open = text && ids.some((id) => !s.block(id).taskId && !M.isBlank(s.block(id)));
   const back = s.picked.peek() ? null : s.sel;                                 // 正在打字時打開的：沒選就關掉的話，游標回到原來的字
   if (back) s.pick(ids, { quiet: true, focus: !s.opts.touch });
+  const extra = s.hook('blockItems')?.(ids, s.api) || [];
   return aside(s, menu(at, [
     ...own, own.length && '-',
     canTurn && { label: '轉換成', icon: 'repeat-2', sub: turnItems(s, ids) },
     !locked && { label: '顏色', icon: 'palette', run: () => colorPanel(s, at, { block: true }) },
     !locked && open && { label: '轉成待辦', icon: 'circle-check-big', run: () => toTasks(s, ids) },
     !locked && text && { label: '請芝芝', icon: 'sparkles', sub: askItems(s) },
+    one && s.hook('onNote') && { label: '批註', icon: 'message-square-plus', run: () => remark(s) },
     '-',
     s.opts.touch && { label: '複製內容', icon: 'copy', run: () => copyPicked(s, ids) },
     { label: '複製一份', icon: 'copy-plus', keys: keys('mod+d'), run: () => duplicate(s) },
@@ -70,6 +77,7 @@ export function openBlockMenu(s, anchor) {
     !locked && { label: '往下搬', icon: 'arrow-down', keys: keys('mod+shift+↓'), run: () => move(s, 1) },
     one && s.opts.noteId && { label: '複製連結', icon: 'link', run: () => copyLink(s, one) },
     { label: locked ? '解除鎖定' : '鎖定', icon: locked ? 'lock-open' : 'lock', run: () => setAll(s, ids, { locked: locked ? undefined : true }, locked ? '解除鎖定' : '鎖定') },
+    ...extra,
     '-',
     !locked && { label: '刪除', icon: 'trash-2', danger: true, run: () => removePicked(s) }
   ], { title: one ? blockName(one) : `選了 ${ids.length} 塊`, width: 232 })).then((chosen) => { if (!chosen && back && s.valid(back)) s.select(back, { reveal: false }); });

@@ -12,7 +12,7 @@ const grams = (s) => { const t = String(s).toLowerCase().replace(/[\s，。、�
 /** 和這句話最接近的內建模板 */
 export function nearest(text, n = 1) {
   const q = grams(text); if (!q.size) return [];
-  return TEMPLATES.map((t) => { let hit = 0; for (const g of grams(t.title)) if (q.has(g)) hit += 3; for (const g of grams(t.desc)) if (q.has(g)) hit += 1; return { t, hit }; }).filter((x) => x.hit > 1).sort((a, b) => b.hit - a.hit).slice(0, n).map((x) => x.t);
+  return TEMPLATES.map((t) => { let hit = 0; for (const g of grams(t.title)) if (q.has(g)) hit += 3; hit += Math.max(0, ...t.also.map((a) => [...grams(a)].filter((g) => q.has(g)).length * 2)); for (const g of grams(t.desc)) if (q.has(g)) hit += 1; return { t, hit }; }).filter((x) => x.hit > 1).sort((a, b) => b.hit - a.hit).slice(0, n).map((x) => x.t);
 }
 export async function generateTemplate(topic, { signal } = {}) {
   const want = String(topic || '').trim(); if (!want) throw new Error('說一下想要什麼樣的模板。');

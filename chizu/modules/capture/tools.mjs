@@ -92,7 +92,7 @@ export async function suggest(item, text) {
       pic.id,
       (async () => {
         const r = await readText(pic.id, { mode: 'local' }),
-          { findTodos } = await import('./read.mjs');
+          { findTodos } = await import('./todos.mjs');
         return r.confidence > 70 ? findTodos(r.text, r.lines) : [];
       })().catch(() => []),
     );
@@ -100,6 +100,7 @@ export async function suggest(item, text) {
   if (!l.length) return null;
   const dated = l.some((x) => x.when);
   return {
+    drafts: l.map(({ kind, data }) => ({ kind, data, ask: [] })), // 收件箱直接照這幾件拆開，名稱、日期都在
     args: { file: pic.id, as: 'todo' },
     score: dated ? 0.86 : 0.68,
     why: `圖裡寫著「${l[0].data.title}」`,

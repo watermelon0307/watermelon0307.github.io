@@ -153,6 +153,8 @@ const keyOf = (v, k) => (k ? step(v, k) : typeof v === 'object' ? itemText(v) : 
 const PIPES = {
   list: (v, [mark = '- ']) => toList(v).map((x) => mark + itemText(x)).join('\n'),
   count: (v) => (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : toList(v).length),
+  // where:"狀態","看完","讀完"＝這一欄是其中一個；where:"日期",""＝這一欄空著
+  where: (v, [k, ...want]) => toList(v).filter((x) => { const got = keyOf(x, k); return want.some((w) => (blank(w) ? blank(got) : [].concat(got).some((g) => toText(g) === toText(w)))); }),
   first: (v) => toList(v)[0] ?? null, last: (v) => toList(v).at(-1) ?? null,
   join: (v, [sep = '、']) => toList(v).map(itemText).join(String(sep)),
   date: (v, [f]) => (blank(v) ? '' : dateText(v, f || undefined)), time: (v) => (blank(v) ? '' : clock(v) || (/^\d{2}:\d{2}/.test(v) ? String(v).slice(0, 5) : dateText(v, 'HH:mm'))),
@@ -164,7 +166,7 @@ const PIPES = {
 export const PIPE_NAMES = Object.keys(PIPES);
 function applyPipe({ name, args }, v, scope, expr) {
   if (!own(PIPES, name)) { const near = closest(name, PIPE_NAMES); throw new ExprError(`「| ${name}」不是認得的處理方式${near ? `，是不是「${near}」？` : `。可以用：${PIPE_NAMES.join('、')}。`}`, { expr }); }
-  const r = PIPES[name](v, args.map((a) => (typeof a === 'string' && own(scope, a) ? scope[a] : a)));
+  const r = PIPES[name](v, args.map((a, i) => (typeof a === 'string' && own(scope, a) && !(name === 'where' && !i) ? scope[a] : a)));
   if (r === null && name === 'date' && !blank(v)) throw new ExprError(`「${expr.trim()}」：「${toText(v).slice(0, 20)}」不是日期，不能用 | date。`, { expr, ref: expr.split('|')[0].trim() });
   return r;
 }

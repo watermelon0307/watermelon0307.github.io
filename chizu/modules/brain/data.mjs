@@ -47,8 +47,10 @@ async function run(act, ...args) {
     if (!worker) { worker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module', name: 'chizu-brain' }); worker.onmessage = ({ data }) => { const p = waiting.get(data.n); waiting.delete(data.n); if (data.err) p?.no(new Error(data.err)); else p?.ok(data.ok); }; worker.onerror = () => { worker = false; waiting.forEach((p) => p.no(new Error('worker'))); waiting.clear(); }; }
     return await new Promise((ok, no) => { waiting.set(++n, { ok, no }); worker.postMessage({ n, act, args }); });
   } catch (e) { if (e.message !== 'worker') throw e; }
-  return (await import('./topics.mjs'))[act](...args);
+  return (await import(act === 'layout3' ? './space-layout.mjs' : './topics.mjs'))[act](...args);
 }
+/** 立體地圖的位置：一千個節點要算半秒，放在同一個 worker 裡 */
+export const solidLayout = (graph, before) => run('layout3', graph, before);
 export const forTopics = (o) => { const d = docOf(o); return { id: o.id, title: titleOf(o), tags: d.tags, text: d.text.slice(0, 20000), time: o.updatedAt }; };
 /** 最近寫的各種東西（待辦、收件箱也看），拿來找「最近在想什麼」 */
 const lately = () => ['note', 'idea', 'thought', 'memo', 'journal', 'inbox', 'task', 'sticky', 'webclip'].filter((k) => kinds.has(k)).flatMap((k) => store.all(k)).filter((o) => !o.secret && !(o.kind === 'note' && isSealed(o)));

@@ -62,3 +62,11 @@ test('貼上現成的題目會變成表單：題號、選項、必填都認得�
   const one = build(quickDesign('週末聚餐，想吃火鍋、燒肉還是義式')); assert.ok(one.questions.some((q) => q.options?.some((o) => o.name === '燒肉'))); for (const t of TEMPLATES) assert.ok(build(t).questions.length >= 2, t.name);
   const c = cleanDesign({ title: 'x', questions: [{ type: '不存在', title: '問' }, { type: 'single', title: '選', options: ['甲', '乙'] }] }); assert.ok(c.questions.length >= 1);
 });
+test('一句話裡括號內的選項是同一題的，不會被拆成好幾題；換一種標點、換一種寫法都一樣', () => {
+  const ask = (t) => build(quickDesign(t)).questions.map((q) => [q.title, q.options?.map((o) => o.name).join('/') || q.type]);
+  assert.deepEqual(ask('讀書會報名：姓名、幾點方便（早上、下午、晚上）、想讀的書'), [['姓名', 'short'], ['幾點方便', '早上/下午/晚上'], ['想讀的書', 'short']]);
+  assert.deepEqual(ask('做一個報名表：姓名、T 恤尺寸（S、M、L）、素食（是／否）、想說的話'), [['姓名', 'short'], ['T 恤尺寸', 'S/M/L'], ['素食', '是/否'], ['想說的話', 'long']]);
+  assert.deepEqual(ask('報名表：姓名、尺寸(S M L XL)、葷素【葷還是素】、交通（開車，火車；走路）').slice(1), [['尺寸', 'S/M/L/XL'], ['葷素', '葷/素'], ['交通', '開車/火車/走路']]);
+  assert.deepEqual(ask('聚餐調查：姓名（必填）、哪天有空').map((x) => x[0]), ['姓名', '哪天有空'], '括號裡不是選項的，也不會多出一題');
+  const d = build(quickDesign('幫我做一份問卷調查，問大家哪天有空')); assert.equal(d.title, '大家哪天有空'); assert.deepEqual(d.questions.map((q) => [q.title, q.type]), [['你的名字', 'short'], ['哪天有空', 'date']]);
+});

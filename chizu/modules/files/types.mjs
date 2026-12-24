@@ -37,6 +37,8 @@ export const viewFor = (name, mime) => VIEW[extFor(name, mime)] || typeInfo(type
 /** 左邊那幾個大類 */
 // 顏色標記。記的是主題色的名字，換主題、換夜晚都跟著變
 export const MARKS = [['strawberry', '粉紅'], ['caramel', '橘'], ['cheese', '黃'], ['matcha', '綠'], ['sea', '藍'], ['taro', '紫'], ['gray', '灰']], markName = (k) => MARKS.find(([x]) => x === k)?.[1] || '';
+/** 手機、電腦自己取的截圖檔名 */
+export const isShot = (r) => r.type === 'image' && /screen[ _-]?shot|scrnshot|截圖|螢幕(?:擷取|截圖|快照)|屏幕|擷取畫面|snipaste|cleanshot/i.test(r.name);
 export const PLACES = { images: ['image', 'design'], av: ['video', 'audio'], docs: ['pdf', 'doc', 'sheet', 'slide', 'text', 'book'] };
 export const splitName = (name) => { const s = String(name || ''), e = extOf(s); return e && s.length > e.length + 1 && s.slice(-e.length).toLowerCase() === e ? [s.slice(0, -(e.length + 1)), s.slice(-e.length)] : [s, '']; };
 

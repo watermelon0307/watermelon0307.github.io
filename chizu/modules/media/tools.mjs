@@ -2,7 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { place } from '../../ai/context.mjs';
 import { foldText } from '../../core/find.mjs';
-import { mediaArg, mediaName } from './which.mjs';
+import { mediaArg, mediaName, latestOf } from './which.mjs';
 
 const all = () => store.all('media', { archived: false }).filter((o) => ['audio', 'video'].includes(o.mediaType) || o.site);
 /** 說的是哪一支：編號、標題、畫面上正在看的，都沒有就用最近加入的 */
@@ -18,12 +18,21 @@ export function pickMedia(name, { fallback = true } = {}) {
         .filter((o) => foldText(o.title).includes(low) || low.includes(foldText(o.title)))
         .sort((a, b) => Math.abs(a.title.length - s.length) - Math.abs(b.title.length - s.length))[0];
     if (hit) return hit;
+    if (/^(?:這支|這個)?(?:影片|錄音|音檔)$/.test(s)) return latestOf(s);
     if (!/^(?:這|目前|現在|剛剛|影片|錄音|這支|這段)/.test(s)) throw new Error(`影音庫裡找不到「${s}」。說完整一點的名稱，或先把它加進來。`);
   }
   const o = now() || (fallback && l.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]);
   if (!o) throw new Error('影音庫還沒有東西。先加一支影片或錄音。');
   return o;
 }
+/** 沒有檔案可以做：不用先問「要做嗎」，直接說原因 */
+export const noMedia = (a) => {
+  try {
+    return !pickMedia(a.media);
+  } catch {
+    return true;
+  }
+};
 const WHICH = { type: 'string', description: '哪一支影音：標題或編號。不填就是畫面上正在看的，或最近加入的那一支' },
   clock = (s) => {
     s = Math.floor(s);
@@ -105,6 +114,7 @@ export const TOOLS = [
   },
   {
     name: 'transcribe_media',
+    dry: noMedia,
     title: '影音轉文字',
     desc: '把影片或錄音的聲音變成附時間的逐字稿。會把聲音送到使用者自己設定的語音模型。很長的會在背後繼續做。',
     icon: 'audio-lines',
@@ -119,7 +129,7 @@ export const TOOLS = [
         { plan } = await import('./jobs.mjs');
       return `「${o.title}」：${(await plan(o)).text}${o.transcript?.length ? '。現在的逐字稿會換掉' : ''}`;
     },
-    match: ask(new RegExp(`${NOUN}[^文字]{0,14}(?:${TO_TEXT})|(?:${TO_TEXT}).{0,4}${NOUN}|幫${NOUN}.{0,6}逐字稿`), 0.93),
+    match: ask(new RegExp(`${NOUN}[^文字]{0,14}(?:${TO_TEXT})|(?:${TO_TEXT}).{0,4}${NOUN}|幫${NOUN}.{0,6}逐字稿|^(?:請|麻煩|我|想要?|需要|要|給我|幫我|產生|做)+.{0,8}${NOUN}的?(?:逐字稿|文字稿|文字檔)$`), 0.93),
     async run(a) {
       const o = pickMedia(a.media),
         J = await import('./jobs.mjs'),
@@ -147,6 +157,7 @@ export const TOOLS = [
   },
   {
     name: 'summarize_media',
+    dry: noMedia,
     title: '整理影音重點',
     desc: '讀影片或錄音的逐字稿，寫出摘要和附時間的重點。要先有逐字稿。',
     icon: 'sparkles',
@@ -174,6 +185,7 @@ export const TOOLS = [
   },
   {
     name: 'make_chapters',
+    dry: noMedia,
     title: '影音分章',
     desc: '照逐字稿的內容把影片或錄音分成章節，附時間。',
     icon: 'list-video',
@@ -184,7 +196,7 @@ export const TOOLS = [
       const o = pickMedia(a.media);
       return `會替「${o.title}」分章節${o.chapters?.length ? `，換掉現在的 ${o.chapters.length} 章` : ''}。`;
     },
-    match: ask(new RegExp(`${NOUN}.{0,10}(?:分章|切章節|章節)|(?:分章|切章節|做章節).{0,10}${NOUN}`), 0.86),
+    match: ask(new RegExp(`${NOUN}.{0,10}(?:分章|切章節|章節|分段)|(?:分章|切章節|做章節|分段).{0,10}${NOUN}`), 0.86),
     async run(a, ctx) {
       const o = pickMedia(a.media),
         T = await import('./think.mjs'),
@@ -250,6 +262,7 @@ export const TOOLS = [
   },
   {
     name: 'grab_frame',
+    dry: noMedia,
     title: '截下影片的一格',
     desc: '把影片某個時間的畫面截下來，放進那支影片的筆記。只有自己的影片檔能截，網站上的不行。',
     icon: 'camera',
@@ -266,7 +279,8 @@ export const TOOLS = [
     brief: (a) => `截下 ${a.at} 的畫面`,
     match(text, ctx) {
       const m = /(\d+(?::\d{1,2}){1,2}|\d+\s*分(?:\s*\d+\s*秒)?|\d+\s*秒)/.exec(text);
-      if (!m || !/截圖|截下|擷取|抓.{0,4}畫面|存.{0,4}畫面/.test(text)) return null;
+      if (!m && /影片.{0,6}(?:截圖|(?:截|擷取|抓)(?:下|出)?一?張?(?:圖|畫面))|(?:截|擷取|抓)(?:下|出)?一?張?.{0,4}影片.{0,4}(?:圖|畫面)$/.test(text) && !/每|張圖片|怎麼/.test(text)) return { args: mediaArg(text, ctx, { type: 'video' }), score: 0.84, ask: [{ field: 'at', type: 'text', text: '要截幾分幾秒的畫面？例如「1:20」' }] };
+      if (!m || !/截圖|截下|擷取|抓.{0,4}畫面|存.{0,4}畫面|畫面.{0,4}(?:存|截|抓|留)/.test(text)) return null;
       const z = /(\d+)\s*分(?:\s*(\d+)\s*秒)?/.exec(m[1]);
       return {
         args: { at: z ? `${z[1]}:${String(z[2] || 0).padStart(2, '0')}` : m[1].replace(/\s*秒/, ''), ...mediaArg(text, ctx, { type: 'video' }) },

@@ -47,7 +47,7 @@
 `kind` 是物件種類；筆記、日程自己的 `type` 欄位照規格保留。
 
 ### 日程 `event`
-`description calendarId startAt endAt timezone allDay category(study|work|life|create|fun|other) priority(low|normal|high|critical) status(scheduled|started|done|cancelled) flexibility(fixed|flexible|tentative) busy(busy|free|tentative) recurrence exceptionDates location url participants:[{name,email?,role?,reply?}] reminders:[{offsetMinutes,channel}] followUp:{enabled,intervalMinutes,maxAttempts} checklist:[{title,completed}] attachments`
+`description calendarId startAt endAt timezone allDay category(study|work|life|create|fun|other) priority(low|normal|high|critical) status(scheduled|started|done|cancelled) flexibility(fixed|flexible|tentative) busy(busy|free|tentative) recurrence exceptionDates location url participants:[{name,email?,role?,reply?}] reminders:[{offsetMinutes,channel}] followUp:{enabled,intervalMinutes,maxAttempts} checklist:[{title,completed}] attachments constraints:{from,to,notBefore,notAfter,avoidWeekdays:[1–7]}（可以挪動的範圍） travelMinutes（從前一件過去要幾分，0 不算，沒寫照設定 cal.road） flows:[{when:start|end|done,id}]（這件自己要跑的自動化） planned:{startAt,endAt}（延後之前原本排的時間）`
 
 重複規則：
 ```js
@@ -61,7 +61,10 @@
 `status(todo|doing|waiting|done|cancelled) priority(low|normal|high|critical) matrix:{urgent,important}（沒設就從期限與重要度推） start（打算哪天做） plannedAt（排進日曆的時間點） due dueTime estimate（分鐘） spentMinutes parentId projectId columnId order checklist:[{title,completed}] reminders repeat(同重複規則) doneLog:[{due,at}] doneAt assignee blockedBy:[id] energy(low|mid|high) firstStep`
 
 ### 筆記 `note`
-`type(block_document＝普通|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties excerpt`
+`type(block_document＝普通|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties excerpt comments:[{ id, b（哪一塊）, quote, text, at, done }]`
+
+- `comments` 是批註（寫作室叫留言，同一種寫法）：寫在段落旁邊的話，**不會**跟著複製、匯出、分享、網站出去；回到舊版本時也不會被蓋掉。合併、拆開、再做一份時跟著自己那一段走（`notes/ops.mjs`）。
+- 給別人看的文字用 `blocksToMd(note, { flavor: 'plain' })`（沒有程式記號、沒有內部編號）；要能完整讀回來的檔案才用預設的 `'chizu'`，給 Obsidian 的用 `'obsidian'`。
 
 > 欄位名稱以 `core/kinds.mjs` 為準（那裡有每一種資料的完整欄位與預設值）；引擎讀到舊名稱也認得。
 
@@ -328,14 +331,16 @@ export default defineModule({
 - 自己要顯示預覽時用 `<${ToolPreview} value=${preview} />`（沒有預覽就 `<${ToolArgs} tool args />`）；只能放文字的地方用 `core/preview.mjs` 的 `previewWords`。不要自己拆 `before`、`after`。
 - `ask` 的每一題可以帶 `type: 'date'|'time'|'number'|'text'|'pick'`（不寫會照參數猜）與 `apply(args, value)`；`field` 可以指到裡面去，例如 `'items.0.amount'`。使用者自己打的回答用 `ai/rules.mjs` 的 `readAnswer(q, 文字)` 讀成工具要的值。
 - 參數裡有不該留在操作紀錄的內容（封起來的信、密語）：工具上寫 `hush: ['欄位名']`。
+- 使用者自己說「做完了」的小事（打勾、買到了、澆過水了）：工具加 `tick: true`（或 `(args) => boolean`），說得清楚就直接做、附「復原」，不先問。其他修改和刪除一律先給看。`run` 的 `ctx.said` 是 `true` 時，代表這一次是使用者說的那句話直接叫的。
+- `rich: ['repeat']`：這幾個參數可以是自己的程式讀出來的物件，不照給模型看的格式檢查。`offline: true`：只給離線規則用，不會列給模型。
 - 要接手別的模組已經有的同名工具，寫 `over: '那個模組的 id'`，不然主控台會說撞名。
 - 同一句話好幾個工具都搶時，分數高的贏；同分照 `modules/index.mjs` 的順序，收件箱永遠讓給別人。`ai/aim.mjs` 的 `aimOf` 先判斷這句話是要改、要找、要問、要記下來，還是已經做過的事；`create_task`、`create_event` 這種什麼都收的，只在它沒有意見時才會出場。
 
 ### 一句話怎麼走到工具（沒有模型時）
-1. `ai/aim.mjs` 的 `aimOf(句子)` 先看用意：`change` 改、`drop` 刪、`do` 要芝芝對手上的東西動手（「把這兩份 PDF 合併」「做一份畢業專題的簡報」「這兩天先不要提醒我」）、`find` 找、`ask` 問、`write` 要寫字（要有模型）、`note` 只是記下來、`keep` 要芝芝記住、`auto` 定時自動做、`did` 已經做過的事。看不出來是 `null`。
+1. `ai/aim.mjs` 的 `aimOf(句子)` 先看用意：`change` 改、`drop` 刪、`do` 要芝芝對手上的東西動手（「把這兩份 PDF 合併」「做一份畢業專題的簡報」「這兩天先不要提醒我」）、`find` 找、`ask` 問、`write` 要寫字（要有模型）、`note` 只是記下來、`keep` 要芝芝記住、`auto` 定時自動做、`did` 已經做過的事、`feel` 在說心情、身體或天氣（不會變成待辦，問要不要記下來）。看不出來是 `null`。
 2. 有用意時，`create_task`、`create_event` 這種什麼都收的工具不出場，其他工具低於 0.6 分的猜測也不算。所以**別的工具不接，畫面就會照實說做不到，不會多出一件怪待辦**。
 3. 每個工具的 `match(text, ctx)` 打分數，最高的贏；同分照模組順序，收件箱讓給別人。`text` 已經換成繁體，`args` 會自動換回使用者打的字。`ctx.last` 是剛剛做出來的東西的編號（新的在前），「改成十點」「地點改在圖書館」說的就是它。
-4. 都沒有人接時，`ai/feature.mjs` 看這句話是不是某個功能的名字（工具的 `title`、指令的 `title` 與 `keywords`）：「合併 PDF」「打開聚光燈」會直接打開。還是不像，就列出最像的三個讓人點。**所以指令和工具的標題要取成人會說的話。**
+4. 都沒有人接時，`ai/feature.mjs` 看這句話是不是某個功能的名字（工具的 `title`、指令的 `title` 與 `keywords`）：「合併 PDF」「打開聚光燈」會直接打開；整句就只是一個功能的名字（「記帳」「AI 中心」）也是打開它，別名寫在 `modules/index.mjs` 的 `ALSO`。還是不像，就列出最像的三個讓人點。問題要有模型才答得出來時，照實說並給「接上 AI 模型」，不會變成待辦。**所以指令和工具的標題要取成人會說的話。**
 
 分數怎麼給：0.92 以上會直接執行（接了模型也不再問它），只給一看就確定的句子；0.75～0.9 很像；0.6～0.75 可能是；更低不要回。句型寫緊一點，寧可不接：
 - 句子**開頭和結尾都要對**，不要只看有沒有出現某個字（「專注」「喝水」「應用」都誤傷過別人）。先想三句「有這個字、但不是要做這件事」的話，寫進測試。
@@ -348,7 +353,7 @@ export default defineModule({
 ### 規矩
 - **不要碰**：`core/ shell/ ai/ css/` 與別人的模組資料夾。真的有錯或缺一個小東西，改最小的一處，並在回報裡寫清楚改了什麼、為什麼；不要改既有函式的行為。
 - **不要用 git**（不 add、不 commit、不 checkout、不 stash），不要動 repo 裡 `chizu/`、`tools/chizu-*` 以外的檔案。
-- 換頁一律用 `usePane().go('#/…')`，元件外用 `core/router.mjs` 的 `go`，退一頁用 `goBack`；連結直接寫 `<a href="#/…">` 就好。**不要自己寫 `location.hash = …`、`history.pushState`**：芝芝也會在《餘溫》的視窗裡打開，那裡的瀏覽紀錄歸外殼管，直接改會讓返回鍵跑到錯的地方。
+- 換頁一律用 `usePane().go('#/…')`，元件外用 `core/router.mjs` 的 `go`，退一頁用 `goBack`；連結直接寫 `<a href="#/…">` 就好。**不要自己寫 `location.hash = …`、`history.pushState`**：芝芝也會在《餘溫》的視窗裡打開，那裡的瀏覽紀錄歸外殼管，直接改會讓返回鍵跑到錯的地方。要開在旁邊用 `openSplit(網址, 'right'｜'bottom'…)`（手機會直接打開）；想知道某一頁是不是正在畫面上、不管在哪一格，用 `onScreen('#/focus')`，不要只看 `route`、`split`。怎麼排的計算在 `core/tiles.mjs`。
 - 浮層用 `sheet`／`dialog`／`menu`，返回鍵才會先關浮層；自己畫的全畫面層，用 `slots.overlay` 或頁面內的狀態，並用 `<Page back>` 給出口。
 - 頁面最底下固定的東西要留 `var(--safe-b)`（手機的橫條、餘溫的 Home 條）。
 - 起司日曆、起司健康會單獨變成 App（`chizu/app/*.html`，`html[data-solo]`，沒有側欄與底部列），這兩個模組的首頁要能獨立成立。改了 `chizu/index.html` 之後跑 `node tools/chizu-build/solo.mjs`。
@@ -371,7 +376,7 @@ export default defineModule({
 
 全部從 `core/ui.mjs`（元件）與 `core/lib.mjs`（`html`、hooks、signals）拿，**先看有沒有現成的再自己寫**：
 
-- 版面 `<Page title note sub actions more tabs back foot wide flush>`、`<Duo list detail open>`（左清單右內容；窄的時候清單最少 268px，標題四個字以內）、`<Tools items>`（放不下自動收進更多）、`useMore`（捲到底載入）。右上角「問芝芝」由 `Page` 自動放。左右並排時，右邊那格的右上角有「放大、關閉」兩顆按鈕：`Page` 會自己讓開，自己畫的頂列要加 `padding-right: var(--pane-end, 0px)`。
+- 版面 `<Page title note sub actions more tabs back foot wide flush>`、`<Duo list detail open solo>`（左清單右內容；窄的時候清單最少 268px，標題四個字以內；`solo`＝寬的時候也先把清單收起來，右邊的內容與狀態都留著）、`<Tools items>`（放不下自動收進更多）、`useMore`（捲到底載入）。右上角「問芝芝」由 `Page` 自動放。分割畫面（左右、上下、最多三格）時，每一格右上角都有把手和關閉：`Page` 會自己讓開，自己畫的頂列右邊要寫成 `calc(原本的留白 + var(--pane-end, 0px))`。一格可能只有 300px 高：要跟畫面一樣高的東西寫 `var(--pane-h, 100dvh)`（沒分割時就是整個視窗），程式裡用 `usePane().height || innerHeight`，不要直接用 `100vh`、`innerHeight`。
 - 基本 `Icon Btn IconBtn Chip Dot Kbd Avatar Img Card Row List Section Empty Progress Ring Skeleton Spinner Note Tile Cat Brand Clamp Guard`。
 - 表單 `Toggle Check Options Radio Seg Slider Stepper Input Search Area Select Field EditText`。
 - 浮層 `sheet(({ close }) => html`…`, { title, sub, icon, size, side, actions })`（手機自動變成從底部升起）、`dialog confirm prompt alertBox（標題, 說明 或一個物件） menu(anchor, items) popover toast(text, { undo: true, icon }) lightbox`。
@@ -407,6 +412,13 @@ usePlace({ title: '正在看什麼', ids: [id], text: 字串或 () => 字串, ki
 - 送出前用 `canShareWithAI(object)` 過濾；純本機模式（`localOnly()`）下 `complete` 會丟 `none`。
 - **AI 改使用者的內容，先給差異預覽**（`text/diff.mjs`；區塊用 `editor/` 的 `reviewEdit`），可以逐段接受、拒絕，套用前先 `snapshot`。
 - 不寫死模型名稱；清單由使用者的連線即時讀取。
+
+### 把一樣東西做成另一樣
+筆記變簡報、分鏡、時光膠囊；參考板、日程變筆記；都照同一套規矩，新的也一樣：
+- 原本的留著，兩邊用 `store.link(新的, 原本的, '來自')` 連起來；附件用同一個檔案編號，不另外存一份。
+- 有自己的一個小檔負責轉換（`story/note-in.mjs`、`board/to-note.mjs`、`calendar/to-note.mjs`、`notes/files.mjs` 的 `pdfBlocks`），畫面和工具都呼叫它。
+- 同一份來源已經做過，就打開做過的那一份，不要再多一份。
+- 入口放在「更多」的「拿去做成」子選單。唯一會動到原本的是把筆記封進時光膠囊：原本的進垃圾桶，看得到、可以復原。
 
 ### 讀圖片和手寫
 - 圖片：`import { readText } from '../../ocr/index.mjs'`，`await readText(圖, { mode: 'auto' })` 在這台裝置上讀，回 `{ text, lines, by }`；一格一格的字用 `ocr/boxes.mjs` 的 `boxesOf(lines)`，條碼用 `ocr/codes.mjs`。讀不了會丟 `e.code`：`offline`（語言檔還沒下載）、`unsupported`、`none`。

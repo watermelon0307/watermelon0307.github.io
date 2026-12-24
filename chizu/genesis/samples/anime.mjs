@@ -1,4 +1,7 @@
 // 內建範例「動漫收藏館」：一份完整的應用規格，也是寫規格時可以照著看的例子。
+import { addDays, today } from '../../core/time.mjs';
+import { stampAll } from '../stamp.mjs';
+
 const spec = {
   format: 'chizu-app/1', name: '動漫收藏館', desc: '收藏每一部喜歡的故事', icon: 'clapperboard', color: 'caramel', version: '1.0.0', author: '芝芝',
   theme: { id: 'auto' }, nav: { type: 'bottom', items: [{ page: 'home', label: '收藏', icon: 'library' }, { page: 'watching', label: '接著看', icon: 'circle-play' }, { page: 'stats', label: '統計', icon: 'chart-pie' }] },
@@ -15,7 +18,7 @@ const spec = {
       { id: 'note', name: '心得', type: 'longtext' }
     ],
     rows: [
-      { title: '原創動畫 A', type: '動畫', status: '已看完', score: 5, seen: 12, total: 12, tags: ['冒險', '友情'] },
+      { title: '原創動畫 A', type: '動畫', status: '已看完', score: 5, seen: 12, total: 12, tags: ['冒險', '友情'], finished: addDays(today(), -9) },
       { title: '幻想物語 B', type: '電影', status: '觀看中', tags: ['奇幻'] },
       { title: '星空故事 C', type: '動畫', status: '想看', total: 24, tags: ['治癒'] }
     ]
@@ -90,4 +93,4 @@ const spec = {
   } }],
   assistant: { name: '館員', greeting: '想找哪一部？也可以叫我幫你加作品。', prompt: '你是這個動漫收藏館的館員，幫使用者找作品、推薦下一部要看的，語氣輕鬆簡短。只能從收藏裡推薦。', can: { read: true, create: true, update: true, delete: true, external: false }, suggest: ['下一部看哪個好？', '我最喜歡哪一類？'] }
 };
-export default spec;
+export default stampAll(spec);

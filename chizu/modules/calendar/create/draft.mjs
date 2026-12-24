@@ -2,7 +2,7 @@
 //
 // form = { title, date, endDate, start:'HH:mm'|null, end, allDay, timezone, category, priority, flexibility, busy, locked, recurrence, exceptionDates, skipHolidays,
 //          reminders, followUp, quiet, location, url, participants, checklist, description, color, icon, calendarId, visibility, tags, attachments,
-//          links:[{ to, rel }], dependsOn:[id], workspace:[], template, props, conflict, constraints, fuzzy, choices }
+//          links:[{ to, rel }], dependsOn:[id], workspace:[], flows:[{ when, id }], template, props, conflict, constraints, travelMinutes, fuzzy, choices }
 // blankForm(init)　readText(一句話, 預設值) → { forms, rest }　fromEvent(某一次) → form　toEvent(form) → 日程欄位
 // put(form, 要改的) 會把互相牽動的欄位一起算好（改開始，結束跟著走）　asksOf(form) 還缺什麼、可以點的選項　problems(form) 不能存的原因
 // createForms(forms) → 建立並提示，可復原　saveEdit(某一次, form) → 改好的日程
@@ -14,7 +14,8 @@ import { calTz, editEvent, occurrences } from '../../../core/agenda.mjs';
 import { today, addDays, diffDays, weekday, startOfWeek, mins, minsToTime, hm } from '../../../core/time.mjs';
 import { toast } from '../../../core/ui/overlay.mjs';
 import { nlContext } from '../../../ai/rules.mjs';
-import { parseSchedule } from '../../../nl/index.mjs';
+import { parseSchedule, chineseNumber } from '../../../nl/index.mjs';
+import { QTY } from '../../../nl/number.mjs';
 import { isDayOff } from '../../../nl/holiday.mjs';
 import { zonedToISO } from '../../../cal/tz.mjs';
 import { expandAll, alignStart } from '../../../cal/recur.mjs';
@@ -40,17 +41,19 @@ export function lengthOf(f) {
 }
 function withLength(f, n) { const e = plusTime(f.start, n); return { ...f, end: e.time, endDate: f.date ? addDays(f.date, e.days) : null, length: n }; }
 
+// 「家庭」這種本來就要給別人看的行事曆，會記著自己平常的設定；其他的都從「只有我」開始
+const usualFor = (calendarId) => store.peek(calendarId || settings.peek('cal.main', 'main'))?.visibility || 'private';
 export function blankForm(init = {}) {
   const allDay = !!init.allDay, date = init.date || today(), start = allDay ? null : init.start || nextHour(date);
   const f = {
     title: '', date, endDate: init.endDate || date, start, end: null, allDay, timezone: null, category: 'other', priority: 'normal', flexibility: 'fixed', busy: allDay ? 'free' : 'busy', locked: false,
     recurrence: null, exceptionDates: [], skipHolidays: false, reminders: defaultReminders(allDay), followUp: { ...FOLLOW, enabled: settings.peek('cal.follow', false) }, quiet: null, location: '', url: '',
-    participants: [], checklist: [], description: '', color: null, icon: null, calendarId: init.calendarId || settings.peek('cal.main', 'main'), visibility: 'private', tags: [], attachments: [],
-    links: [], dependsOn: [], workspace: [], template: null, props: {}, conflict: 'ask', constraints: null, travelMinutes: null, fuzzy: [], choices: [], ...pickKnown(init)
+    participants: [], checklist: [], description: '', color: null, icon: null, calendarId: init.calendarId || settings.peek('cal.main', 'main'), visibility: usualFor(init.calendarId), tags: [], attachments: [],
+    links: [], dependsOn: [], workspace: [], flows: [], template: null, props: {}, conflict: 'ask', constraints: null, travelMinutes: null, fuzzy: [], choices: [], ...pickKnown(init)
   };
   return allDay ? f : init.end ? { ...f, end: init.end, endDate: init.endDate || (mins(init.end) <= mins(start) ? addDays(date, 1) : date) } : withLength(f, init.length || defaultLength());
 }
-const KNOWN = ['title', 'timezone', 'category', 'priority', 'flexibility', 'busy', 'recurrence', 'exceptionDates', 'skipHolidays', 'reminders', 'followUp', 'location', 'url', 'participants', 'checklist', 'description', 'color', 'icon', 'links', 'dependsOn', 'workspace', 'template', 'props', 'tags', 'attachments', 'visibility', 'conflict', 'constraints', 'travelMinutes'];
+const KNOWN = ['title', 'timezone', 'category', 'priority', 'flexibility', 'busy', 'recurrence', 'exceptionDates', 'skipHolidays', 'reminders', 'followUp', 'location', 'url', 'participants', 'checklist', 'description', 'color', 'icon', 'links', 'dependsOn', 'workspace', 'flows', 'template', 'props', 'tags', 'attachments', 'visibility', 'conflict', 'constraints', 'travelMinutes'];
 const pickKnown = (o) => Object.fromEntries(KNOWN.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
 
 // ---------- 改欄位 ----------
@@ -75,9 +78,19 @@ export function put(f, patch) {
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 // ---------- 一句話 → form ----------
-export function readText(text, base = {}) {
-  const ctx = { ...nlContext(), tz: calTz() }, r = parseSchedule(String(text || ''), ctx);
-  return { forms: r.items.map((d, i) => fromDraft(d, base, r.questions.filter((q) => q.item === i))), rest: r.rest };
+// 「，路上 40 分」「 車程要一個半小時」：接在後面補充的才算，「車程三小時的旅行」是在說那件事本身
+const ROAD = new RegExp(`(^|[，,、。；;（(\\s])\\s*(?:路上|車程|路程|通勤|交通)(?:時間)?(?:大概|大約|差不多|約|是|要|需要|得|會|留|抓|花|算|：|:|\\s)*(${QTY})\\s*個?\\s*(半)?\\s*(小時|鐘頭|分鐘?)(半)?[)）]?(?=[，,、。；;\\s]|$)`);
+function takeRoad(text) {
+  const m = ROAD.exec(text); if (!m) return { text }; const n = chineseNumber(m[2]) + (m[3] || m[5] ? 0.5 : 0), rest = `${text.slice(0, m.index)}${m[1]}${text.slice(m.index + m[0].length)}`.replace(/[，,、；;\s]+$/, '');
+  return rest.trim() && n > 0 ? { text: rest, at: m.index, minutes: Math.round(m[4][0] === '分' ? n : n * 60) } : { text };
+}
+// 「【資訊系通知】」自己一行：是整張公告的標題，不是一件沒有日期的事
+const isHeading = (text, d) => !d.date && !d.due && !d.start && !!d.title && text.split('\n').some((l) => l.trim() === `【${d.title}】`);
+export function readText(said, base = {}) {
+  const { text, at, minutes } = takeRoad(String(said || '')), ctx = { ...nlContext(), tz: calTz() }, r = parseSchedule(text, ctx), all = r.items.map((d, i) => fromDraft(d, base, r.questions.filter((q) => q.item === i))), forms = r.items.some((d) => d.date) ? all.filter((_, i) => !isHeading(text, r.items[i])) : all;
+  // 一次說好幾件時，路上的時間算在它前面最近的那一個地點
+  if (minutes && forms.length) { const near = (f) => { const i = f.location ? text.indexOf(f.location) : -1; return i < at ? i : -1; }, to = [...forms].sort((a, b) => near(b) - near(a))[0]; to.travelMinutes = minutes; }
+  return { forms, rest: r.rest };
 }
 // 說了「不用提醒」要留空，沒提到提醒才用預設
 const saidRemind = (d) => (d.spans || []).some((s) => s.field === 'reminders');
@@ -89,7 +102,7 @@ export function fromDraft(d, base = {}, questions = []) {
     title: d.title, date: date || today(), start: start || '09:00', end: said ? d.end : base.start ? base.end : null, endDate, allDay, length: d.durationMin || undefined, calendarId: base.calendarId, links: base.links, timezone: d.timezone && d.timezone !== calTz() ? d.timezone : null,
     category: d.category, priority: d.priority, flexibility: d.flexibility, recurrence: d.recurrence, exceptionDates: d.exceptionDates, skipHolidays: d.skipHolidays, location: d.location || '', url: d.url || '', participants: d.participants, checklist: d.checklist, description: d.note || '', conflict: d.conflict, constraints: d.constraints
   });
-  const reminders = saidRemind(d) || d.reminders?.length ? d.reminders.map((x) => remindAt(x.offsetMinutes)) : defaultReminders(allDay);
+  const reminders = saidRemind(d) || d.reminders?.length ? d.reminders.map((x) => ({ ...remindAt(x.offsetMinutes), ...(x.text && { text: x.text }) })) : defaultReminders(allDay);
   const out = { ...f, reminders, length: d.durationMin || null, fuzzy: start || allDay ? [] : d.fuzzy || [], choices: questions.filter((q) => (q.field === 'date' && d.date) || (q.field === 'start' && d.start)).map(({ field, text, options }) => ({ field, text, options })), sure: d.confidence ?? 1 };
   if (!date) Object.assign(out, { date: null, endDate: null }); if (!start && !allDay) Object.assign(out, { start: null, end: null, endDate: date }); return out;
 }
@@ -124,7 +137,7 @@ export function toEvent(f) {
     title: f.title.trim(), description: f.description || '', calendarId: f.calendarId || 'main', startAt: allDay ? f.date : zonedToISO(f.date, f.start, tz), endAt: allDay ? endDate : zonedToISO(endDate, f.end || plusTime(f.start, defaultLength()).time, tz),
     timezone: tz, allDay, category: f.category, color: f.color || null, icon: f.icon || null, priority: f.priority, flexibility: f.flexibility, busy: f.busy, locked: !!f.locked, recurrence: f.recurrence || null, exceptionDates: [...(f.exceptionDates || [])],
     skipHolidays: !!f.skipHolidays, location: f.location?.trim() || null, url: cleanUrl(f.url) || null, participants: people, reminders: f.reminders, followUp: f.followUp, quiet: f.quiet || null, checklist: f.checklist.filter((c) => c.title?.trim()),
-    links, linkedNotes: byKind(links, 'note'), linkedTasks: byKind(links, 'task'), linkedProjects: byKind(links, 'project'), attachments: f.attachments, visibility: f.visibility, tags: f.tags || [], dependsOn: f.dependsOn || [], workspace: f.workspace || [], template: f.template || null, props: f.props || {},
+    links, linkedNotes: byKind(links, 'note'), linkedTasks: byKind(links, 'task'), linkedProjects: byKind(links, 'project'), attachments: f.attachments, visibility: f.visibility, tags: f.tags || [], dependsOn: f.dependsOn || [], workspace: f.workspace || [], flows: f.flows || [], template: f.template || null, props: f.props || {},
     constraints: f.flexibility === 'fixed' ? null : moveRange(f.constraints), travelMinutes: f.travelMinutes ?? null
   };
   if (f.overrides) ev.overrides = f.overrides; if (!ev.recurrence) return ev;

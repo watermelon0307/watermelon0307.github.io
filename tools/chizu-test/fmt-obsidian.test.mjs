@@ -162,3 +162,28 @@ test('兩千則筆記幾秒內讀完、寫完', () => {
   assert.equal(r.notes.length, 2000); sameVault(files, back);
   assert.ok(t1 - t < 6000 && t2 - t1 < 3000, `讀 ${Math.round(t1 - t)} ms、寫 ${Math.round(t2 - t1)} ms`);
 });
+
+// ── 日程：一件一檔 ──
+const DAY_ID = (n) => 'event_01MAJWRBF8F21QV329PHVNF' + n;
+const EVENTS = [
+  { id: DAY_ID('0A1'), kind: 'event', title: '專案週會', startAt: '2026-12-24T15:00:00+08:00', endAt: '2026-12-24T16:00:00+08:00', timezone: 'Asia/Taipei', location: '台中', category: 'work', status: 'scheduled', description: '帶電腦', checklist: [{ title: '投影片', completed: true }, { title: '會議室鑰匙', completed: false }], participants: [{ name: '小美', personId: 'person_1' }], tags: ['專案'] },
+  { id: DAY_ID('0A2'), kind: 'event', title: '日文課', startAt: '2026-12-28T19:00:00+08:00', endAt: '2026-12-28T20:30:00+08:00', timezone: 'Asia/Taipei', category: 'study', status: 'scheduled', recurrence: { freq: 'weekly', interval: 1, byWeekday: [1] }, exceptionDates: ['2027-01-04'], overrides: { '2026-12-28': { status: 'done' } } },
+  { id: DAY_ID('0A3'), kind: 'event', title: '台東旅行', startAt: '2027-02-01', endAt: '2027-02-03', allDay: true, category: 'fun', status: 'cancelled' }
+];
+test('日程寫成 Markdown：一件一檔，時間、地點、重複、狀態、編號都在最上面，每次寫出來都一樣', () => {
+  const files = objectsToVault({ notes: [], events: EVENTS }), names = Object.keys(files); assert.deepEqual(names, ['日程/2026-12-24 專案週會.md', '日程/2026-12-28 日文課.md', '日程/2027-02-01 台東旅行.md']);
+  const a = files[names[0]], b = files[names[1]], c = files[names[2]]; for (const s of ['類型: 日程', '開始: 2026-12-24T15:00:00', '結束: 2026-12-24T16:00:00', '地點: 台中', '狀態: 還沒開始', '小美', `編號: ${DAY_ID('0A1')}`, '帶電腦', '- [x] 投影片', '- [ ] 會議室鑰匙']) assert.ok(a.includes(s), `要有「${s}」：\n${a}`);
+  assert.match(b, /重複: 每週一/); assert.match(b, /重複規則: .*FREQ=WEEKLY;BYDAY=MO/); assert.match(b, /2027-01-04/); assert.match(b, /完成的日期/); assert.match(c, /開始: 2027-02-01\n結束: 2027-02-03/); assert.match(c, /狀態: 取消/); assert.deepEqual(objectsToVault({ events: [...EVENTS].reverse() }), files, '順序不同也一字不差');
+});
+test('日程再讀回來：同一個編號、同樣的內容，不會變成筆記，也不會多一個空資料夾', () => {
+  const files = { ...objectsToVault({ notes: [], events: EVENTS }), '日程/': new Uint8Array(0), '讀書.md': '看 [[2026-12-24 專案週會]]\n' }, got = vaultToObjects(files, { tz: 'Asia/Taipei' }); assert.deepEqual(got.notes.map((n) => n.title), ['讀書']); assert.equal(got.folders.length, 0); assert.deepEqual(got.notes[0].links.map((l) => l.to), [EVENTS[0].id], '筆記連到日程');
+  for (const e of EVENTS) { const r = got.events.find((x) => x.id === e.id); assert.ok(r?.vault.own); for (const k of ['title', 'startAt', 'endAt', 'location', 'category', 'status', 'description']) assert.equal(r[k] || '', e[k] || '', `${e.title} 的 ${k}`); assert.equal(!!r.allDay, !!e.allDay); }
+  const week = got.events.find((x) => x.title === '日文課'); assert.deepEqual([week.recurrence.freq, week.recurrence.byWeekday, week.exceptionDates], ['weekly', [1], ['2027-01-04']]); assert.deepEqual(got.events.find((x) => x.title === '專案週會').checklist, EVENTS[0].checklist);
+});
+test('在 Obsidian 自己寫的日程：看得懂的時間收進來，看不懂的當筆記，多寫的屬性留著，複製的那份是新的一件', () => {
+  const own = objectsToVault({ events: [EVENTS[0]] })['日程/2026-12-24 專案週會.md'], got = vaultToObjects({
+    '看牙.md': '---\n類型: 日程\n開始: 2027/1/5 9:30\n地點: 診所\n心情: 緊張\n---\n記得帶健保卡\n', '壞的.md': '---\n類型: 日程\n開始: 下禮拜吧\n---\n字\n', '一般.md': '---\n類型: 食譜\n開始: 2027-01-05\n---\n字\n', '日程/2026-12-24 專案週會.md': own, '日程/2026-12-24 專案週會 1.md': own
+  }, { tz: 'Asia/Taipei' });
+  assert.deepEqual(got.notes.map((n) => n.title).sort(), ['一般', '壞的']); const t = got.events.find((e) => e.title === '看牙'); assert.deepEqual([t.startAt, t.endAt, t.location, t.description, t.vault.extra], ['2027-01-05T09:30:00+08:00', '2027-01-05T10:30:00+08:00', '診所', '記得帶健保卡', { 心情: '緊張' }]);
+  const two = got.events.filter((e) => e.title.startsWith('專案週會')); assert.equal(two.length, 2); assert.equal(new Set(two.map((e) => e.id)).size, 2); assert.equal(two.filter((e) => e.vault.own).length, 1); assert.match(objectsToVault({ events: [{ ...t, vault: { extra: t.vault.extra } }] })['日程/2027-01-05 看牙.md'], /心情: 緊張/);
+});

@@ -11,7 +11,7 @@ import { toggleMark, markNow, clearFormat } from './format.mjs';
 import { turn, indent, move, duplicate } from './keys.mjs';
 import { removePicked, typeText } from './input.mjs';
 import { openPopup, watchTyping } from './popups.mjs';
-import { colorPanel, linkPanel, mathPanel, turnItems, openBlockMenu, aside } from './panels.mjs';
+import { colorPanel, linkPanel, mathPanel, turnItems, openBlockMenu, aside, remark } from './panels.mjs';
 import { toTasks } from './tasks.mjs';
 import { askItems } from './ask.mjs';
 import { pasteFiles } from './clipboard.mjs';
@@ -59,6 +59,7 @@ export function FloatBar({ s }) {
     ${BASIC.map((x) => mark(s, ...x))}
     <${B} n="palette" label="顏色" on=${!!(markNow(s, 'color') || markNow(s, 'bg'))} run=${(e) => colorPanel(s, e.currentTarget)} />
     <${B} n="link" label="連結" keys="mod+k" on=${!!markNow(s, 'link')} run=${(e) => linkPanel(s, e.currentTarget)} /><i />
+    ${!single && s.hook('onNote') && html`<${B} n="message-square-plus" label="批註" run=${() => remark(s)} />`}
     ${!single && html`<${B} n="sparkles" label="請芝芝" run=${(e) => more(s, e, askItems(s))} />`}
     <${B} n="ellipsis" label="更多" run=${(e) => more(s, e, single ? extras(s) : [...extras(s), '-', tasks])} /></${Pop}>`;
 }
@@ -146,7 +147,7 @@ function formatKeys(s, some, back) {
     <${B} n="link" label="連結" run=${() => linkPanel(s)} />
     ${!single && html`<i />${[1, 2, 3].map((level) => html`<${B} key=${level} n=${'heading-' + level} label=${blockName({ type: 'heading', level })} on=${isNow(s, 'heading', level)} run=${() => turn(s, 'heading', { level })} />`)}
       <${B} n="text-quote" label="引用" on=${isNow(s, 'quote')} run=${() => turn(s, 'quote')} />`}
-    ${!single && some && html`<i /><${B} n="sparkles" label="請芝芝" run=${(e) => more(s, e, askItems(s))} />`}`;
+    ${!single && some && html`<i />${s.hook('onNote') && html`<${B} n="message-square-plus" label="批註" run=${() => remark(s)} />`}<${B} n="sparkles" label="請芝芝" run=${(e) => more(s, e, askItems(s))} />`}`;
 }
 // 選了整塊
 const blockKeys = (s) => html`<span class="ed-key-t">選了 ${s.targets().length} 塊</span><${B} n="ellipsis" label="這一塊的選單" run=${() => openBlockMenu(s)} />

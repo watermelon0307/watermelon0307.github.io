@@ -1,6 +1,7 @@
 // 整個外殼的版面。寬度決定樣子：手機一欄＋底欄；平板窄側欄；桌面側欄、分頁、分割（split.mjs）、芝芝面板。
 import { html, useEffect, useState } from '../core/lib.mjs';
-import { route, here, split, tabs, bare, usePane, walkedIn } from '../core/router.mjs';
+import { route, here, split, shown, tabs, bare, usePane, walkedIn } from '../core/router.mjs';
+import { leaves } from '../core/tiles.mjs';
 import { settings } from '../core/settings.mjs';
 import { modules, commandList } from '../core/registry.mjs';
 import { Overlays, hasLayer } from '../core/ui/overlay.mjs';
@@ -24,7 +25,9 @@ import { keysOf } from './palette.mjs';
 
 export const solo = document.documentElement.dataset.solo || '';                   // 單獨加到主畫面的小 App（日曆、健康）只留自己的畫面
 // 問芝芝：每一頁標題列的右上角；芝芝已經開著、或那一頁本來就有輸入列時不重複放
-export const AskBtn = () => (solo || aiHere.value || askOn.value || route.value.id === 'chat' ? null : html`<button type="button" class="cz-ib sh-cat" aria-label="問芝芝" title="問芝芝" onClick=${() => showAI(true)}><${Face} size=${26} /></button>`);
+// 分割時一個畫面放一顆就好：電腦的上緣本來就有，平板放在第一格
+const askHere = () => { const p = usePane(); return !p.split || (!wide.value && leaves(shown.value)[0] === p.k); };
+export const AskBtn = () => (solo || !askHere() || aiHere.value || askOn.value || route.value.id === 'chat' ? null : html`<button type="button" class="cz-ib sh-cat" aria-label="問芝芝" title="問芝芝" onClick=${() => showAI(true)}><${Face} size=${26} /></button>`);
 headEnd.value = AskBtn;
 // 標題列最左邊：分割時，走過別頁的那一格放「上一頁」。從餘溫的桌面打開時放「回餘溫」，有側欄的寬畫面放在側欄（nav.mjs）
 headStart.value = () => { const p = usePane(), back = (label, run) => html`<${IconBtn} n="caret-left" label=${label} class="cz-ph-back" onClick=${run} />`; return p.split && walkedIn(p.k) ? back('上一頁', p.back) : inShell() && (!mid.value || solo) ? back('回餘溫', leave) : null; };

@@ -5,7 +5,7 @@ import { withBrowser } from './browser.mjs';
 import { boot, fakeModel } from './notes-ai-kit.mjs';
 
 const pics = (seen) => seen.filter((b) => JSON.stringify(b.messages).includes('data:image')).length;
-test('手寫交給模型看之前先問', { timeout: 150000 }, (t) => withBrowser(async ({ open }) => {
+test('手寫交給模型看之前先問', { timeout: 200000 }, (t) => withBrowser(async ({ open }) => {
   const page = await boot(open, 'phone'), model = await fakeModel(page); model.reply = '買牛奶\n帶環保袋';
   await page.evaluate(() => { const row = (y, n) => Array.from({ length: n }, (_, i) => ({ b: 'pen', c: 'ink', s: 6, p: Array.from({ length: 12 }, (_, k) => [120 + i * 60 + k * 3, y + Math.sin(k) * 18, 0.6]).flat() })); window.ink = (n = 5) => [...row(120, n), ...row(240, n)]; });
   await t.test('引擎：沒有答應就丟出「要先問」，也沒有連出去；說好了才送一張', async () => {

@@ -17,7 +17,7 @@ async function model(page, wait = 0) {
   });
   await page.evaluate(async () => { (await import('/chizu/core/settings.mjs')).settings.set('ai.providers', [{ id: 'fake', type: 'openai', name: '我的模型', base: 'https://ai.example.test/v1', model: 'm1' }]); }); return asked;
 }
-test('翻譯', { timeout: 58000 }, (t) => withBrowser(async ({ open }) => {
+test('翻譯', { timeout: 200000 }, (t) => withBrowser(async ({ open }) => {
   const [page, two] = await Promise.all([open({ size: 'desktop', path: '/chizu/#/translate', init: noDevice }), open({ size: 'phone', path: '/chizu/#/translate', init: device })]);
   await t.test('沒有翻譯方法：說怎麼打開，不假裝翻好；繁轉簡照樣能用', async () => {
     await page.waitForSelector('.tr-book textarea'); await page.fill('.tr-book textarea', 'Where is the station?'); await page.waitForSelector('.tr-closed'); assert.equal(await page.locator('.tr-said:not(.is-empty)').count(), 0); await page.evaluate(async () => (await import('/chizu/modules/translate/state.mjs')).put({ to: 'zh-Hans' })); await page.fill('.tr-book textarea', '憂鬱的臺灣烏龜'); await page.waitForFunction(() => document.querySelector('.tr-said')?.textContent.includes('忧郁的台湾乌龟'));

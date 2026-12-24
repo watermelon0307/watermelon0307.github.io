@@ -62,13 +62,26 @@ await withBrowser(async ({ open }) => {
   await test('投票不會先帶入「只有我」的名稱和地點', async () => {
     await page.evaluate(() => { clear(); make('private'); O.openExtra('vote', { event: A.occurrences(T.addDays(T.today(), 1))[0] }); }); await page.getByText('名稱和地點沒有帶過來').waitFor(); assert.deepEqual(await page.locator('.cm-panel input[type=text], .cm-panel input:not([type])').evaluateAll((l) => l.slice(0, 2).map((x) => x.value)), ['', '']);
   });
-  await test('匯出畫面：預設給別人看，開了「給我自己用」才寫完整內容', async () => {
-    await page.evaluate(() => { clear(); make('private'); make('private', { title: '看診', startAt: T.atISO(T.addDays(T.today(), 2), '09:00'), endAt: T.atISO(T.addDays(T.today(), 2), '10:00') }); make('shared', { title: '讀書會' }); O.openExtra('export'); }); await page.getByText('其中 2 個設成「只有我」，會寫成「忙碌」').waitFor();
+  await test('匯出畫面：先選給誰用；給別人看的會遮，我自己用的寫完整內容', async () => {
+    await page.evaluate(() => { clear(); make('private'); make('private', { title: '看診', startAt: T.atISO(T.addDays(T.today(), 2), '09:00'), endAt: T.atISO(T.addDays(T.today(), 2), '10:00') }); make('shared', { title: '讀書會' }); O.openExtra('export'); }); await page.getByRole('button', { name: '先選給誰用' }).waitFor(); assert.equal(await page.getByRole('button', { name: '先選給誰用' }).isDisabled(), true);
+    await page.getByRole('tab', { name: '給別人看' }).click(); await page.getByText('其中 2 個設成「只有我」，會寫成「忙碌」').waitFor();
     const save = async () => { const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^下載 3 個日程/ }).click()]); return readFile(await d.path(), 'utf8'); }; const a = await save(); assert.doesNotMatch(a, /心理諮商|看診|VALARM/); assert.match(a, /讀書會/); assert.equal(await page.getByText('帶著鬧鐘').count(), 0);
-    await page.getByRole('switch', { name: '給我自己用，寫完整內容' }).click(); await page.getByText('帶著鬧鐘').waitFor(); assert.equal(await page.getByText('會寫成「忙碌」').count(), 0); const b = await save(); assert.match(b, /心理諮商/); assert.match(b, /VALARM/);
+    await page.getByRole('tab', { name: '我自己用' }).click(); await page.getByText('帶著鬧鐘').waitFor(); assert.equal(await page.getByText('會寫成「忙碌」').count(), 0); const b = await save(); assert.match(b, /心理諮商/); assert.match(b, /VALARM/);
+  });
+  await test('列印和存成圖片：平常照寫名稱；選「要給別人看」，每一種版面都只畫「忙碌」，連「只有一次」也遮', async () => {
+    const r = await page.evaluate(async () => {
+      clear(); make('private'); make('people', { title: '看診' }); make('shared', { title: '讀書會' }); const day = T.addDays(T.today(), 1), z = make('shared', { title: '瑜伽', startAt: T.atISO(day, '08:00'), endAt: T.atISO(day, '09:00'), recurrence: { freq: 'daily', interval: 1, count: 3 } }); S.update(z.id, { overrides: { [T.addDays(day, 1)]: { visibility: 'private', title: '瑜伽私人課' } } });
+      const { paint } = await import('/chizu/modules/calendar/views/paint.mjs'), out = {}; for (const others of [true, false]) for (const [type, more] of [['month'], ['week'], ['list'], ['season'], ['year'], ['year', { grid: true }]]) { painted.length = 0; paint(type, day, { count: 2, ...more, others }); out[`${others ? '給別人' : '自己用'} ${type}${more ? ' 小月曆' : ''}`] = painted.join('|'); } return out;
+    });
+    for (const [k, words] of Object.entries(r)) if (k.startsWith('給別人')) assert.doesNotMatch(words, /心理諮商|看診|私人課/, k); for (const k of ['month', 'week', 'list']) assert.match(r['給別人 ' + k], /忙碌/, k);
+    assert.match(r['自己用 list'], /心理諮商/); assert.match(r['自己用 list'], /私人課/); assert.doesNotMatch(r['自己用 list'], /忙碌/);
+    await page.evaluate(async () => { painted.length = 0; (await import('/chizu/modules/calendar/views/print.mjs')).openPrint({ date: T.addDays(T.today(), 1), kind: 'list' }); }); await page.waitForFunction(() => painted.some((t) => /心理諮商/.test(t)));
+    await page.evaluate(() => { painted.length = 0; }); await page.getByRole('switch', { name: '要給別人看' }).click(); await page.waitForFunction(() => painted.some((t) => /忙碌/.test(t))); assert.equal(await page.evaluate(() => painted.some((t) => /心理諮商|看診|私人課/.test(t))), false);
+    await page.evaluate(() => { clear(); make('private'); make('private', { title: '看診', startAt: T.atISO(T.addDays(T.today(), 2), '09:00'), endAt: T.atISO(T.addDays(T.today(), 2), '10:00') }); make('shared', { title: '讀書會' }); });
   });
   await test('芝芝匯出也是同一份規則，說得出怎麼拿完整的', async () => {
     const run = async (args) => { const [d, r] = await Promise.all([page.waitForEvent('download'), page.evaluate((a) => R.runTool('export_calendar', a, { source: 'ai', confirm: async () => true }), args)]); return { r, text: await readFile(await d.path(), 'utf8') }; };
+    const plan = await page.evaluate(async () => (await (await import('/chizu/ai/rules.mjs')).plan('匯出我的日程'))[0]).then((p) => ({ tool: p.tool.name, args: p.args, ask: p.ask?.[0]?.field })); assert.deepEqual(plan, { tool: 'export_calendar', args: {}, ask: 'full' });
     const a = await run({}); assert.doesNotMatch(a.text, /心理諮商|看診/); assert.match(a.r.message, /其中 2 個設成「只有我」.*給我自己用/); const b = await run({ full: true }); assert.match(b.text, /心理諮商/); assert.match(b.text, /CLASS:PRIVATE/);
   });
 });

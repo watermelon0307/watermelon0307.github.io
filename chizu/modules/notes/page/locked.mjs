@@ -1,8 +1,10 @@
 // 上了鎖的筆記：輸入密碼才看得到。
 import { html, useEffect, useState } from '../../../core/lib.mjs';
 import { usePane } from '../../../core/router.mjs';
-import { Page, Btn, Input, Icon, cx } from '../../../core/ui.mjs';
+import { Page, Btn, Input, Icon, cx, loadCSS } from '../../../core/ui.mjs';
 import { nameOf } from '../data.mjs';
+
+loadCSS(new URL('../style.css', import.meta.url).href);
 
 let lock = null;
 /** 上鎖的筆記打開後的內容；還鎖著或沒有鎖是 null */
@@ -11,6 +13,8 @@ export function useOpen(note) {
   useEffect(() => { if (note.sealed && !lock) import('../lock.mjs').then((m) => { lock = m; set(true); }); }, [!!note.sealed]);
   return ready && note.sealed ? lock.openBody(note.id) : null;
 }
+/** 不是畫面的地方要讀：同一份，沒打開就是 null */
+export const openNow = (note) => (note?.sealed && lock ? lock.openBody(note.id) : null);
 export function Locked({ note }) {
   const pane = usePane(), [pw, set] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), vault = Array.isArray(note.sealed);
   const run = async (e) => {

@@ -49,7 +49,7 @@ const NOTE = { kind: 'note', label: '這則筆記', text: '{{trigger.title}}\n\n
 const TASK = { kind: 'task', label: '這件待辦', text: '{{trigger.title}}', brief: '{{trigger.task.projectTitle | default:""}}', title: '{{trigger.title}}', id: '{{trigger.taskId}}' };
 const EVENT = { kind: 'event', label: '這個行程', brief: '{{trigger.startAt | date:"HH:mm"}} 開始　{{trigger.location | default:""}}', text: '{{trigger.title}}\n時間：{{trigger.startAt | date:"M月D日 HH:mm"}}\n地點：{{trigger.location | default:"沒有寫"}}', title: '{{trigger.title}}', id: '{{trigger.eventId}}' };
 const SUBJECTS = {
-  'note.created': NOTE, 'note.updated': NOTE, 'task.created': TASK, 'task.done': TASK, 'task.due': { ...TASK, brief: '期限 {{trigger.task.due | date:"M月D日"}}' }, 'event.start': EVENT, 'event.end': EVENT,
+  'note.created': NOTE, 'note.updated': NOTE, 'task.created': TASK, 'task.done': TASK, 'task.due': { ...TASK, brief: '期限 {{trigger.task.due | date:"M月D日"}}' }, 'event.start': EVENT, 'event.end': EVENT, 'event.done': EVENT,
   'file.added': { kind: 'file', label: '這個檔案', text: '', title: '{{trigger.name}}', file: '{{trigger.fileId}}' },
   mail: { kind: 'mail', label: '這封信', text: '主旨：{{trigger.subject}}\n寄件人：{{trigger.from}}\n\n{{trigger.text}}', title: '{{trigger.subject}}' },
   rss: { kind: 'rss', label: '這篇文章', text: '{{trigger.title}}\n{{trigger.link}}\n\n{{trigger.text}}', title: '{{trigger.title}}', link: '{{trigger.link}}' },

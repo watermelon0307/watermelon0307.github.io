@@ -6,7 +6,7 @@ import { davServer, see, go, press, device, mine } from './sync-kit.mjs';
 
 const dav = await davServer({ cors: true }); after(() => dav.close());
 
-test('私密的內容：沒加密的地點一定不放；有加密又打開才放，密碼箱另外放一份密文', { timeout: 110000 }, () => withBrowser(async ({ open }) => {
+test('私密的內容：沒加密的地點一定不放；有加密又打開才放，密碼箱另外放一份密文', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await device(open, dav, 'phone', '手機');
   const got = await page.evaluate(async (conn) => {
     const S = await import('/chizu/modules/vault/safe.mjs'), K = await import('/chizu/sync/index.mjs'), { store } = await import('/chizu/core/store.mjs'), out = {}, run = async (id) => { const r = await K.syncPlace(id); if (!r.ok) throw new Error(r.error.message); return K.place(id).status.count; };

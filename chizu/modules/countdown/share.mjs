@@ -6,7 +6,7 @@ import { today } from '../../core/time.mjs';
 import { mix, inkOn } from '../../core/color.mjs';
 import { sheet, Seg, Btn, Spinner, Note, download, loadCSS } from '../../core/ui.mjs';
 import { decode, canvasOf, toBlob, canShareFile, shareFile } from './photo.mjs';
-import { look, sayOf } from './days.mjs';
+import { look, sayOf, turnText } from './days.mjs';
 import { dateText } from './view.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
@@ -27,7 +27,7 @@ async function draw(c, shape) {
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
   if (file) { const bmp = await decode(file); cover(ctx, bmp, 0, 0, w, h); const g = ctx.createLinearGradient(0, h * 0.35, 0, h); g.addColorStop(0, 'rgba(20,16,12,0)'); g.addColorStop(1, 'rgba(20,16,12,.74)'); ctx.fillStyle = g; ctx.fillRect(0, h * 0.35, w, h * 0.65); }
   ctx.fillStyle = ink; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  let y = h - pad - (shape === 'wall' ? h * 0.13 : 0); font(w * 0.034, 400); ctx.globalAlpha = 0.86; ctx.fillText(dateText(l.target) + (l.years ? `・滿 ${l.years} 年` : ''), pad, y); ctx.globalAlpha = 1; y -= w * 0.075;
+  let y = h - pad - (shape === 'wall' ? h * 0.13 : 0); font(w * 0.034, 400); ctx.globalAlpha = 0.86; ctx.fillText(dateText(l.target) + (l.years ? `・${turnText(c, l.years)}` : ''), pad, y); ctx.globalAlpha = 1; y -= w * 0.075;
   const n = l.dir === 'today' ? '今天' : l.days.toLocaleString('en-US'); let size = w * 0.34; font(size, 600); while (ctx.measureText(n).width > w - pad * 2 - (l.dir === 'today' ? 0 : w * 0.1)) font(size *= 0.92, 600);
   ctx.fillText(n, pad - size * 0.04, y); if (l.dir !== 'today') { const nw = ctx.measureText(n).width; font(w * 0.05, 500); ctx.fillText('天', pad + nw + w * 0.012, y); }
   y -= size * 0.86; if (l.dir !== 'today') { font(w * 0.044, 500); ctx.fillText(sayOf(c, l), pad, y); y -= w * 0.09; }

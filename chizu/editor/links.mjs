@@ -10,12 +10,14 @@ import { okHref } from './inline.mjs';
 
 // 名稱 → 物件、區塊 → 在哪一篇：用到時才整理，資料一變就作廢
 let titles = null, places = null;
-const watchers = new Set();
+const watchers = new Set(), drawn = new Set();            // drawn：畫面上引用過的區塊，那一塊的字改了要跟著重畫
+const partOf = (o, id) => { let hit = null; walk(o?.blocks || [], (b) => { if (b.id === id) hit = b; }); return hit; };
+const quoted = (c) => drawn.size > 0 && c.after?.kind === 'note' && c.before && c.before.blocks !== c.after.blocks && [...drawn].some((id) => { const a = partOf(c.after, id), b = partOf(c.before, id); return a !== b && (a?.content !== b?.content); });
 store.on((e) => {
   places = null;
   const named = e.type !== 'change' || e.changes.some((c) => c.before?.title !== c.after?.title || c.before?.icon !== c.after?.icon || c.before?.deletedAt !== c.after?.deletedAt);
-  if (!named) return;
-  titles = null;
+  if (!named && !e.changes.some(quoted)) return;
+  if (named) titles = null;
   for (const f of [...watchers]) f();
 });
 export const onNames = (fn) => { watchers.add(fn); return () => watchers.delete(fn); };       // 有東西改名、新增、刪除時通知
@@ -63,6 +65,7 @@ export function drawAtom(el, atom, doc) {
   }
   if (atom.t === 'footnote') { el.title = atom.inline ? atom.text : '註腳 ' + atom.target; return el.replaceChildren(atom.inline ? '註' : atom.target); }
   if (atom.t === 'comment') { el.title = '註解：' + (atom.raw || '').replace(/^(%%|<!--)|(%%|-->)$/g, '').trim(); return el.replaceChildren(iconEl('message-square-text')); }
+  if (atom.t === 'blockref') drawn.add(atom.target);
   const info = atomInfo(atom, doc);
   el.classList.toggle('is-none', !!info.missing);
   el.classList.toggle('is-date', !!info.date);

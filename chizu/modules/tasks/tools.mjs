@@ -152,6 +152,8 @@ export const match = {
     // 提醒我、記得：整句交給解析器（它認得「提醒我晚上八點…」）；「待辦：」是我們的說法，拿掉再解析
     const p = parseLine(said ? m[2] : s, { ctx }), d = p.data; if (!p.title || p.title.length < 2) return null; if (p.split && !m) return null;
     if (d.plannedAt && !m) return null;                                                   // 有明確時刻的活動是日程，交給 create_event
+    // 「專案會議提前一天提醒我」：不知道是哪一天，提醒就沒有東西可以提前
+    const ahead = d.reminders?.some((r) => r.offsetMinutes > 0) && !d.due && !d.start && !d.plannedAt; if (ahead) return { args: clean(p, ctx), score: 0.8, ask: [{ field: 'due', type: 'date', text: `「${short(p.title, 16)}」是哪一天？`, options: [['明天', 1], ['後天', 2], ['下週的今天', 7]].map(([label, n]) => ({ label, value: addDays((ctx?.now ? dateOf(ctx.now) : today()), n) })) }] };
     const strong = m ? 0.93 : d.due ? 0.76 : p.marks.length ? 0.7 : 0; if (!strong) { const c = nlSure(s, ctx); if (!c) return null; return { args: clean(p, ctx), score: c }; }
     return { args: clean(p, ctx), score: strong };
   },

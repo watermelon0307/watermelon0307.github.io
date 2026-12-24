@@ -8,7 +8,7 @@ import { evidenceOf, jot, shortOf, peek } from './data.mjs';
 import { openEvidence } from './evidence.mjs';
 import { Mark } from './parts.mjs';
 
-const ICON = { room: 'flag', source: 'book-marked', claim: 'message-square-quote', evidence: 'quote', note: 'notebook-text', report: 'file-text', feed: 'rss' }, SAY = { claim: '主張：' };
+const ICON = { room: 'flag', source: 'book-marked', claim: 'message-square-quote', evidence: 'quote', note: 'notebook-text', report: 'file-text', feed: 'rss', event: 'history' }, SAY = { claim: '主張：' };
 async function newNote(room, go) { const { createNote } = await import('../notes/data.mjs'); const n = await createNote({ title: `${room.title.slice(0, 40)}：筆記`, type: 'block_document', tags: room.tags || [], links: [{ to: room.id, rel: '研究題目' }] }, { label: '寫研究筆記' }); jot(room.id, 'note', '寫了一則筆記', n.id); go('#/notes/' + n.id); }
 export function Notebook({ room, query }) {
   const pane = usePane(), [t, set] = useState(''), loose = query.loose !== undefined, notes = store.linked(room.id, 'note'), save = () => { if (!t.trim()) return; store.update(room.id, (o) => ({ log: [...(o.log || []), { id: Math.random().toString(36).slice(2, 8), at: new Date().toISOString(), what: 'hand', text: t.trim().slice(0, 4000) }] }), { label: '寫研究日誌' }); set(''); };

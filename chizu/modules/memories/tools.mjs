@@ -1,4 +1,5 @@
 import { fmtDate, isDate, today } from '../../core/time.mjs';
+import { store } from '../../core/store.mjs';
 import { link } from '../../core/router.mjs';
 import { search } from '../album/find.mjs';
 import { photos } from '../album/data.mjs';
@@ -10,10 +11,12 @@ import { makeCapsule, saveMemory } from './data.mjs';
 export async function addMemory({ title, date, note = '', place, people = [], life = false }) {
   if (date && !isDate(date)) throw new Error('日期要像 2024-10-03 這樣'); const spot = place ? await spotFrom(place) : null, m = saveMemory(null, { title, date: date || (life ? today() : null), note, place: spot ? { name: spot.name, lat: spot.lat, lng: spot.lng } : place ? { name: place } : null, people: people.map(whoFrom).filter(Boolean), life, category: 'star' }); return { message: `記下來了：「${m.title}」${m.date ? '，' + fmtDate(m.date) : ''}${life ? '，也放上人生地圖' : ''}。`, ids: [m.id], open: '#/memories/m/' + m.id };
 }
-export async function capsule({ title, text, open_date: date }) { const c = await makeCapsule({ title, text, date }); return { message: `封好了，${fmtDate(date)} 才打得開。`, ids: [c.id], open: '#/memories/capsule/' + c.id }; }
+export async function capsule({ title, text = '', note, open_date: date }) {
+  let id = null; if (note) { const { whichNote } = await import('../notes/which.mjs'), o = store.peek(note); id = o?.kind === 'note' && !o.deletedAt ? o.id : (await whichNote(note)).id; if (!id) throw new Error(store.all('note').length ? `找不到「${note}」這則筆記。` : '還沒有筆記可以封。'); }
+  const c = await makeCapsule({ title: title || (id && store.peek(id).title) || '', text, date, note: id }); return { message: `封好了，${fmtDate(date)} 才打得開。${id ? '原本那則還留在筆記裡，不想先看到的話可以封存起來。' : ''}`, ids: [c.id], open: '#/memories/capsule/' + c.id }; }
 /** 和年度報告那一頁用同一份數字；沒有的就不寫，不補零 */
 export async function yearly({ year } = {}) {
-  await diaryReady; const [{ rawYear }, { yearReport }] = await Promise.all([import('./report.mjs'), import('./year.mjs')]), now = +today().slice(0, 4), y = year ? Math.round(year) : now; if (y > now) throw new Error(`${y} 年還沒到。`);
+  await diaryReady; const [{ rawYear }, { yearReport }] = await Promise.all([import('./year-raw.mjs'), import('./year.mjs')]), now = +today().slice(0, 4), y = year ? Math.round(year) : now; if (y > now) throw new Error(`${y} 年還沒到。`);
   const r = yearReport(rawYear(), y), part = (name, l) => l.length && `${name}：${l.map((x) => `${x.n} ${x.unit}（${x.text}）`).join('、')}`, lines = [part('學習', r.study), part('創作', r.make), part('生活', r.life)].filter(Boolean), open = `#/memories/report/${y}`;
   return { message: r.empty ? `${y} 年還沒有東西可以算。寫筆記、放照片、看完一本書，都會算進來。` : `${y} 年\n${lines.join('\n')}\n有動靜的有 ${r.active} 天，${r.busiest.month} 月最熱鬧。`, data: { year: y, study: r.study, make: r.make, life: r.life, activeDays: r.active }, open };
 }

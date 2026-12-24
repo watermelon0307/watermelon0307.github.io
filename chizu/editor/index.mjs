@@ -48,7 +48,7 @@ function wire(s) {
     openAtom: (el, e) => openAtom(s, el, e), openLink: (el, e) => linkMenu(s, el, e), openTag: (tag, e) => openTag(s, tag, e), openHref: (href, e) => openHref(s, href, e),
     search: (q) => import('../shell/palette.mjs').then((m) => m.openPalette(q)),
     link: () => linkPanel(s), math: (el, atom) => mathPanel(s, el, atom), blockMenu: (el) => openBlockMenu(s, el), tone: (el, b) => toneMenu(s, el, b),
-    find: (q) => openFind(s, q), pastePlain: () => pastePlain(s), ask: (id) => runAsk(s, id), askItems: () => slashAsk(s), enterView: (id) => enterView(s, id),
+    find: (q) => openFind(s, q), pastePlain: () => pastePlain(s), ask: (id, extra) => runAsk(s, id, extra), askItems: () => slashAsk(s), enterView: (id) => enterView(s, id),
     bottomInset: () => (barShown(s) ? BAR : 0)
   });
 }
@@ -89,6 +89,7 @@ function Editor({ blocks, single = false, readOnly = false, checkable = true, to
   }, []);
   useLayoutEffect(() => { if (s && blocks !== seen.current) s.load(blocks); seen.current = blocks; }, [blocks, s]);
   useLayoutEffect(() => { if (s) { s.refreshViews(); s.arrange(); ownKeys(s); } }, [readOnly, opts.placeholder, s]);
+  useLayoutEffect(() => { if (s && !single) s.showMarks(); }, [rest.marks, s]);
   useEffect(() => () => { if (ref.current) ref.current.history = new History(); }, [opts.noteId]);          // 換到別篇，前一篇的步驟不能接著復原
   return html`<div class=${cx('ed', single && 'is-single', opts.singleLine && 'is-line', dim && 'is-dim', readOnly && 'is-read', cls)} ref=${wrap}>
     ${s && !single && toolbar === 'top' && !readOnly && !isTouch.value && html`<${TopBar} s=${s} />`}

@@ -1,9 +1,9 @@
 // 收納盒聽得懂的話：問在哪、說放在哪、借出、還了、保固。
 import { nowISO, today } from '../../core/time.mjs';
 import { findPlace, lent, oneThing, places } from './data.mjs';
-import { isRoom, pathOf, readPut, readWarranty, sayWarranty } from './words.mjs';
+import { catOf, isRoom, pathOf, readPut, readWarranty, sayWarranty } from './words.mjs';
 
-const tidy = (s) => String(s || '').replace(/^[：:，,\s]+|[。．！!？?\s]+$/g, '').replace(/^(?:我的|我們的|那個|這個|請問|幫我找|找一下)/, '').trim();
+const tidy = (s) => String(s || '').replace(/^[：:，,\s《「『]+|[。．！!？?\s》」』]+$/g, '').replace(/^(?:我的|我們的|那個|這個|請問|幫我找|找一下)/, '').trim();
 /** 像不像家裡的一個地方：記過的、房間、或名字裡有櫃子抽屜這種字 */
 const isSpot = (s) => !!s && s.length < 16 && (isRoom(pathOf(s)[0]) || /[櫃箱盒架屜袋桌床包罐籃]|抽屜|層$/.test(s) || (places.all().length > 0 && !!findPlace(s)));
 
@@ -18,11 +18,17 @@ export function lend(t) {
 }
 export function back(t) { const m = /^(?:.{0,6}?(?:把|將))?(.{1,20}?)(?:還(?:我|給我|回來|給他|了)+|拿回來)(?:了)?$/.exec(t.trim()), x = m && lent().find((y) => m[1].includes(y.title) || (m[1].length > 1 && y.title.includes(tidy(m[1])))); return x ? { args: { name: x.title }, score: 0.92 } : null; }
 export const lentList = (t) => (/(?:借(?:出去|給別人|來)?的?(?:東西)?有(?:哪些|什麼)|(?:什麼|哪些)東西(?:借出去|借給)|誰(?:跟我)?借(?:了|走))/.test(t) ? { args: {}, score: 0.88 } : null);
+/** 「洗衣機明年三月到期」：電器和 3C 說到期，指的就是保固；合約、月租、會員、放進冰箱的東西不是 */
+function deviceDue(t) {
+  if (/保固|過保|合約|方案|月租|訂閱|帳單|分期|貸款|會員|[費款券卡]/.test(t) || !/(?:到期|過期)了?[。．！!\s]*$/.test(t)) return null;
+  const x = sayWarranty(t.replace(/(?=到期|過期)/, '保固'), nowISO()); return x && x.name.length < 12 && !/[放進在買換修拿送裡]|冰箱(?!$)/.test(x.name) && ['3c', 'appliance'].includes(catOf(x.name.split('的').pop())) ? x : null;
+}
 export function addWarranty(t) {
   const w = /\n/.test(t.trim()) && readWarranty(t, today()); if (w) return w.title ? { args: { name: w.title, until: w.until, ...(w.bought && { bought: w.bought }), ...(w.price && { price: w.price }) }, score: 0.86, why: '看起來是保固卡或購買證明' } : null;
-  const x = sayWarranty(t, nowISO()); if (!x) return null; const { ask, ...args } = x; return { args, score: 0.93, ...(ask && { ask: [{ field: 'until', type: 'date', text: `「${x.name}」保固到哪一天？` }] }) };
+  const x = sayWarranty(t, nowISO()) || deviceDue(t); if (!x) return null; const { ask, ...args } = x; return { args, score: 0.93, ...(ask && { ask: [{ field: 'until', type: 'date', text: `「${x.name}」保固到哪一天？` }] }) };
 }
 export function warranty(t) {
-  const s = t.trim(), asks = /[嗎呢？?]|什麼時候|何時|多久|幾天|幾年|哪天|剩|過了沒|還在|快(?:要)?(?:到|過)|保固$/.test(s), m = /^(.{0,16}?)(?:的)?保固/.exec(s), own = asks && m && tidy(m[1]) && oneThing(tidy(m[1]));
+  const s = t.trim(), asks = /[嗎呢？?]|什麼時候|何時|多久|幾天|幾年|哪天|剩|過了沒|還在|快(?:要)?(?:到|過)|保固$/.test(s), m = /^(.{0,16}?)(?:的)?保固/.exec(s), name = asks && m && tidy(m[1]), own = name && oneThing(name);
+  if (!own && name && /什麼時候|何時|多久|[幾哪]|剩|還有|過了沒|還在/.test(s) && !/[哪什][些麼]|東西|清單/.test(name)) return { args: { name }, score: 0.88 };   // 沒記過的也由這裡回答，不要跑去搜尋日程
   return own ? { args: { name: own.title }, score: 0.92 } : /(?:哪些|什麼)(?:東西)?.{0,3}(?:還在)?保固|保固(?:快到期|清單)/.test(s) ? { args: {}, score: 0.86 } : null;
 }

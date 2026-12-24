@@ -99,6 +99,12 @@ export function useSettled(value, ms) {
 }
 /** 資料變了才重算，而且隔一小段時間才算一次：在右邊打字時，左邊不用每個字都重排一千則 */
 // 兩個分頁並排時一邊只有六百多：清單加筆記兩邊都會擠，改成一層一層
+// 右欄（大綱、連結、芝芝）開著沒有：每一格畫面各自記，新開的照上次的
+const asides = signal({}), paneKey = (pane) => pane.k ?? pane.id ?? 'main';
+export const asideIn = (pane) => asides.value[paneKey(pane)] ?? settings.peek('notes.aside', false);
+export const setAside = (pane, on) => { asides.value = { ...asides.peek(), [paneKey(pane)]: on }; settings.set('notes.aside', on); };
+/** 筆記頁這麼寬，右欄才放得到旁邊，不用蓋在內文上 */
+export const ASIDE_ROOM = 840;
 export const oneColumn = (pane) => pane.size === 'narrow' || pane.width < 640;
 
 let edits = 0; store.on(() => { edits++; });

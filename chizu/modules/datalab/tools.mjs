@@ -8,6 +8,7 @@ import { Caller } from './client.mjs';
 import { fileOf } from './own.mjs';
 import { sayStep, checkSteps } from './engine/steps.mjs';
 import { show, TYPES } from './engine/frame.mjs';
+import { doubt } from './engine/say.mjs';
 import { gist, num } from './parts.mjs';
 
 const say = (t) => { throw new Error(t); }, KINDS = ['dataset', 'sheet', 'collection'];
@@ -26,7 +27,7 @@ export async function analyze({ data, question, steps, limit = 50 }, ctx) {
   const o = pick(data, ctx); return using(o, async (c) => {
     const base = await c.run('run', { steps: on(o) }), open = routeOf(o), ids = [o.id], max = Math.min(200, Math.max(1, limit));
     if (steps?.length) { const r = await c.run('ask', { steps: on(o), spec: { steps, look: { type: 'table' } } }); return { message: `算好了，共 ${num(r.table.n)} 列${r.warn.length ? `。${r.warn[0]}` : ''}`, data: { 做法: r.spec.steps.map((s) => sayStep(s)), 結果: rowsOf(r.table, max) }, ids, open }; }
-    if (question) { const r = await c.run('ask', { steps: on(o), q: question }); if (!r) say(`聽不懂這個問法。可以給 steps，欄位有：${base.cols.map((x) => x.name).join('、')}`); return { message: r.text + (r.spec.left ? `（「${r.spec.left}」沒有聽懂）` : ''), data: { 做法: r.spec.steps.map((s) => sayStep(s)), 結果: rowsOf(r.table, max) }, ids, open }; }
+    if (question) { const r = await c.run('ask', { steps: on(o), q: question }); if (!r) say(`聽不懂這個問法。可以給 steps，欄位有：${base.cols.map((x) => x.name).join('、')}`); return { message: r.text + (doubt(r.spec) && `（${doubt(r.spec)}，先照其他的算）`), data: { 做法: r.spec.steps.map((s) => sayStep(s)), 結果: rowsOf(r.table, max) }, ids, open }; }
     const p = base.profile; return { message: `「${titleOf(o)}」有 ${num(p.n)} 列、${p.cols.length} 欄${p.tips.length ? `，有 ${p.tips.length} 個地方可以整理` : ''}`, data: { 欄位: p.cols.map((x) => ({ 欄名: x.name, 種類: TYPES[x.type], 內容: gist(x), 空白: x.miss })), 重複的列: p.dup, 可以整理: p.tips.map((t) => t.text), 可以問: base.ideas }, ids, open };
   });
 }

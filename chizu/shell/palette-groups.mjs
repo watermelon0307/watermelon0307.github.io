@@ -1,7 +1,7 @@
 // 搜尋列要列出哪些東西、怎麼分組。畫面在 palette.mjs。
 import { settings } from '../core/settings.mjs';
 import { store } from '../core/store.mjs';
-import { commandList, iconOf, isOn, kindInfo, kinds, moduleList, routeOf, runTool, titleOf } from '../core/registry.mjs';
+import { commandList, iconOf, isOn, kindInfo, kinds, moduleList, routeOf, runTool, titleOf, toolIcon } from '../core/registry.mjs';
 import { foldText } from '../core/find.mjs';
 import { go, link } from '../core/router.mjs';
 import { fmtAgo } from '../core/time.mjs';
@@ -51,7 +51,7 @@ export function commandGroups(term, { only = false, heard = () => 0 } = {}) {
   return [{ title: '功能', items: mods.map((x) => modItem(x[1])) }, { title: '指令', items: cmds.map((x) => cmdItem(x[1])) }].filter((g) => g.items.length);
 }
 
-export const planGroup = (plans, q) => ({ title: '照這句話做', items: plans.map((p, i) => ({ key: 'p' + i, icon: p.tool.icon || 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, about: p.tool.brief?.(p.args) || p.text, run: () => doPlan(p, q) })) });
+export const planGroup = (plans, q) => ({ title: '照這句話做', items: plans.map((p, i) => ({ key: 'p' + i, icon: toolIcon(p.tool), tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, about: p.tool.brief?.(p.args) || p.text, run: () => doPlan(p, q) })) });
 async function doPlan(p, q) { if (p.ask?.length) return ask(q); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } }
 
 const FAMILY = [['筆記', ['note', 'journal', 'sticky', 'folder', 'memo', 'meeting', 'webclip', 'transdoc', 'thought', 'idea']], ['待辦與日程', ['task', 'event', 'project', 'goal', 'habit', 'countdown']], ['檔案與影音', ['media', 'asset', 'file', 'photoalbum', 'font', 'book', 'paper', 'textbook']]];

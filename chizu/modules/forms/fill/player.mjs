@@ -1,6 +1,7 @@
 // 給人填的那一面。App 裡的預覽、資訊站、連結、傳出去的檔案都是這一個元件。
 //
 // <Player form ctx start onAnswer(answers) onSend(answers, { ms, ended }) → Promise after={({ answers, restart }) => …} />
+//   handOver：送出之後還要交到對方手上（連結、檔案）。完成的話（thanks）交給 after，等真的送到再放；held 是上次填好、還沒交出去的那一份
 //   form：{ title, desc, mode:'one'|'page', look, questions, rules, thanks:{ title, text }, numbered }
 //   ctx：{ kiosk, seed, dark, Img, keep, calculate, peek（只看不能送）, only（只看這一題）}
 import { html, useState, useRef, useMemo, useEffect, useLayoutEffect } from '../../../core/lib.mjs';
@@ -23,8 +24,8 @@ const jump = (el, calmly) => el?.scrollIntoView({ block: 'center', behavior: cal
 /** 題目旁邊的小字：必填比較多就標「選填」，選填比較多就標「必填」，畫面才不會每一題都有記號 */
 export function marksOf(form) { const ask = (form.questions || []).filter(isAsked), need = ask.filter((q) => q.required).length, most = need * 2 >= ask.length; return (q) => (!isAsked(q) || need === 0 || need === ask.length ? '' : q.required ? (most ? '' : '必填') : most ? '選填' : ''); }
 
-export function Player({ form, ctx = {}, start, onAnswer, onSend, after, cover }) {
-  const one = form.mode === 'one', [answers, setAnswers] = useState(start || {}), [phase, setPhase] = useState(one ? 'intro' : 'fill'), [at, setAt] = useState(null), [errs, setErrs] = useState({}), [fail, setFail] = useState(''), [sent, setSent] = useState(null), box = useRef(), began = useRef(0), tapped = useRef(0), way = useRef('next');
+export function Player({ form, ctx = {}, start, onAnswer, onSend, after, cover, handOver, held }) {
+  const one = form.mode === 'one', [answers, setAnswers] = useState(held?.answers || start || {}), [phase, setPhase] = useState(held ? 'done' : one ? 'intro' : 'fill'), [at, setAt] = useState(null), [errs, setErrs] = useState({}), [fail, setFail] = useState(''), [sent, setSent] = useState(held || null), box = useRef(), began = useRef(0), tapped = useRef(0), way = useRef('next');
   const now = useMemo(() => new Date(), []), opts = { calculate: ctx.calculate, now }, r = useMemo(() => route(form, answers, opts), [form, answers, ctx.calculate]), mark = useMemo(() => marksOf(form), [form.questions]);
   const steps = useMemo(() => { if (!one) return r.pages; let page = null; return r.pages.flatMap((p) => { page = p.page || page; return p.items.map((q, i) => ({ page: i === 0 || !page ? page : { title: page.title }, items: [q] })); }); }, [r, one]);
   // 答案會改變後面有哪些題，所以記「現在在哪一題」，不記第幾步
@@ -40,12 +41,15 @@ export function Player({ form, ctx = {}, start, onAnswer, onSend, after, cover }
   }
   const next = () => { if (phase === 'sending') return; if (!check(step.items)) return; if (last) send(); else toStep(i + 1, 'next'); }, back = () => (i ? toStep(i - 1, 'back') : one && setPhase('intro'));
   const forward = useRef(() => {}); forward.current = (id) => { if (step.items[0]?.id === id && phase === 'fill' && !last) next(); };
+  const edit = () => { setSent(null); setAt(null); setPhase('fill'); };
   const restart = () => { setAnswers({}); setErrs({}); setSent(null); setAt(null); began.current = 0; setPhase(one ? 'intro' : 'fill'); onAnswer?.({}); };
   // 換頁：捲回最上面，把焦點放到第一個可以填的地方（手機不要自動跳鍵盤）
   const key = phase + '|' + (step.items[0]?.id || ''), seen = useRef(key);
   useLayoutEffect(() => { if (seen.current === key) return; seen.current = key; const el = box.current; let up = el; while (up && up.scrollHeight <= up.clientHeight + 1) up = up.parentElement; (up || document.scrollingElement)?.scrollTo?.(0, 0); if (phase === 'fill') { const f = matchMedia('(pointer: fine)').matches && el.querySelector('.ff-q input:not([type=file]), .ff-q textarea, .ff-q select'); (f || el.querySelector('.ff-step'))?.focus?.({ preventScroll: true }); } }, [key]);
   const keys = (e) => { if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || phase !== 'fill' || !one) return; const t = e.target; if (t.tagName === 'TEXTAREA' ? !(e.metaKey || e.ctrlKey) : t.tagName === 'BUTTON' || t.tagName === 'A') return; e.preventDefault(); next(); };
   const many = steps.length > 1, end = r.list.filter((q) => q.type === 'calc' && q.show === 'end' && r.values[q.id]?.value != null), said = r.ended?.say?.trim();
+  const thanks = html`<span class="ff-ok"><${Ic} n="check" size=${30} /></span><h1>${said || form.thanks?.title || '收到了，謝謝你'}</h1>${!said && form.thanks?.text && html`<p><${Words} text=${form.thanks.text} /></p>`}`;
+  const totals = end.map((q) => html`<div class="ff-end" key=${q.id}><span>${q.title}</span><strong>${numberText(q, r.values[q.id].value)}</strong></div>`);
 
   return html`<div class="ff-box" ref=${box} onKeyDown=${keys} onPointerDownCapture=${() => { tapped.current = Date.now(); }}><${Sheet} look=${form.look} dark=${ctx.dark} ctx=${ctx} mode=${form.mode} phase=${phase} onCover=${cover}>
     ${phase === 'intro' && html`<div class="ff-paper ff-intro"><${Head} form=${form} /><div class="ff-go"><button type="button" class="ff-btn" onClick=${() => { began.current = Date.now(); setPhase('fill'); }}>開始</button><span>${asks.length} 題，大約 ${minutesOf(form)} 分鐘</span></div></div>`}
@@ -58,7 +62,5 @@ export function Player({ form, ctx = {}, start, onAnswer, onSend, after, cover }
         ${!steps.length && html`<p class="ff-d">這份表單還沒有題目。</p>`}</div>
       ${fail && html`<p class="ff-err is-send" role="alert"><${Ic} n="alert" size=${16} />${fail}</p>`}
       ${steps.length > 0 && html`<footer class="ff-foot"><button type="button" class="ff-btn" aria-busy=${phase === 'sending'} onClick=${next}>${phase === 'sending' ? '送出中…' : last ? form.sendText || '送出' : '下一' + (one ? '題' : '頁')}</button>${!last && one && !step.items.some((q) => q.required) && step.items.some(isAsked) && isBlank(answers[step.items[0].id]) && html`<span class="ff-skip">可以跳過</span>`}</footer>`}</div>`}
-    ${phase === 'done' && html`<div class="ff-paper ff-done" role="status"><span class="ff-ok"><${Ic} n="check" size=${30} /></span><h1>${said || form.thanks?.title || '收到了，謝謝你'}</h1>${!said && form.thanks?.text && html`<p><${Words} text=${form.thanks.text} /></p>`}
-      ${end.map((q) => html`<div class="ff-end" key=${q.id}><span>${q.title}</span><strong>${numberText(q, r.values[q.id].value)}</strong></div>`)}
-      ${after?.({ answers: sent?.answers || {}, more: sent?.more, restart })}</div>`}</${Sheet}></div>`;
+    ${phase === 'done' && html`<div class="ff-paper ff-done" role="status">${!handOver && thanks}${!handOver && totals}${after?.({ answers: sent?.answers || {}, more: sent?.more, restart, edit, thanks, totals, said })}</div>`}</${Sheet}></div>`;
 }

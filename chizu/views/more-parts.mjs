@@ -4,13 +4,13 @@ import { cx, Icon, IconBtn, Btn, Check, Empty, Field, Select, menu, toast, popov
 import { today, fmtRelDay, fmtShort, diffDays } from '../core/time.mjs';
 import { viewInfo } from './registry.mjs';
 import { toneProps, Meta } from './cell.mjs';
-import { iconFor } from './fields.mjs';
+import { iconFor, standIn } from './fields.mjs';
 import { isDue, dateFields, spanOf, moveWrites, spanWrites, placeWrites, clearWrites, stretchSpan } from './more-dates.mjs';
 
 if (typeof document !== 'undefined') await loadCSS(new URL('./more.css', import.meta.url).href);      // 等樣式到了才算載入好，不會先閃一下沒排版的樣子
 
 export const NONE = [];
-export const nameOf = (source, item) => source.get(item, 'title') || '未命名';
+export const nameOf = (source, item) => source.get(item, 'title') || standIn(source, item) || '未命名';
 /** 視圖自己的設定，放進「顯示」面板。noFields：這種視圖用不到欄位清單 */
 export const setPanel = (type, panel, more) => Object.assign(viewInfo(type), { panel, ...more });
 export const Pick = ({ label, value, options, none, onChange }) => html`<${Field} label=${label} row><${Select} size="s" label=${label} value=${value ?? ''} options=${[...(none ? [{ v: '', label: none }] : []), ...options]} onChange=${(v) => onChange(v || null)} /></${Field}>`;

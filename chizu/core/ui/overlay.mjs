@@ -104,7 +104,9 @@ export function Overlays() {
   <div class="cz-toasts" role="status" aria-live="polite">${toasts.value.map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${[t.act, t.act2].map((a) => a && html`<button type="button" key=${a.label} onClick=${() => { a.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${a.label}</button>`)}</div>`)}</div>`;
 }
 // 全螢幕看圖：可左右換張、雙指縮放
-export function lightbox(items, start = 0) { return sheet(({ close }) => html`<${Light} items=${items} start=${start} close=${close} />`, { bare: true, size: 'full', cls: 'is-light', title: '看圖' }); }
+// 一張可以是檔案編號、網址，或 { blobId｜id｜url｜src, caption｜title｜alt }
+const asPic = (x) => (typeof x === 'string' ? { url: x } : { blobId: x.blobId || (x.url || x.src ? null : x.id), url: x.url || x.src, caption: x.caption ?? x.title ?? x.alt ?? '' });
+export function lightbox(list, start = 0) { const items = list.map(asPic); return sheet(({ close }) => html`<${Light} items=${items} start=${start} close=${close} />`, { bare: true, size: 'full', cls: 'is-light', title: '看圖' }); }
 function Light({ items, start, close }) {
   const [i, set] = useState(start), z = useRef({ s: 1, x: 0, y: 0, p: new Map() }), im = useRef(), it = items[i];
   const draw = () => { if (im.current) im.current.style.transform = `translate(${z.current.x}px,${z.current.y}px) scale(${z.current.s})`; };
@@ -113,5 +115,5 @@ function Light({ items, start, close }) {
   const up = (e) => { const o = z.current; o.p.delete(e.pointerId); if (!o.p.size && o.s <= 1.02) { if (o.x < -70 && i < items.length - 1) set(i + 1); else if (o.x > 70 && i > 0) set(i - 1); o.s = 1; o.x = o.y = 0; draw(); } };
   return html`<div class="cz-light" onWheel=${(e) => { const o = z.current; o.s = Math.max(1, Math.min(8, o.s * Math.exp(-e.deltaY / 300))); if (o.s === 1) o.x = o.y = 0; draw(); }} onPointerDown=${(e) => { if (e.target.closest('button')) return; e.currentTarget.setPointerCapture(e.pointerId); z.current.p.set(e.pointerId, { x: e.clientX, y: e.clientY }); }} onPointerMove=${mv} onPointerUp=${up} onPointerCancel=${up} onDblClick=${() => { const o = z.current; o.s = o.s > 1 ? 1 : 2.5; o.x = o.y = 0; draw(); }}><${LightImg} it=${it} r=${im} /><footer><span>${it.caption || ''}</span>${items.length > 1 && html`<small>${i + 1} / ${items.length}</small>`}<${IconBtn} n="x" label="關閉" kind="glass" onClick=${() => close()} /></footer></div>`;
 }
-function LightImg({ it, r }) { const u = useBlobUrl(it.blobId || it.url || it); return u ? html`<img ref=${r} src=${u} alt=${it.caption || ''} draggable=${false} />` : null; }
+function LightImg({ it, r }) { const u = useBlobUrl(it.blobId || it.url); return u ? html`<img ref=${r} src=${u} alt=${it.caption || ''} draggable=${false} />` : null; }
 export { goBack, inField };

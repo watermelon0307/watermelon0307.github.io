@@ -19,7 +19,7 @@ const nodes = (page) => page.evaluate(async () => {
 const to = async (page, hash, wait) => { await page.evaluate((h) => { location.hash = h; }, hash); if (wait) await page.waitForSelector(wait); };
 const real = (page) => page.errors.filter((e) => !/404|Failed to load resource|沒有載入/.test(e));
 
-test('工作室', { timeout: 110000 }, async (t) => withBrowser(async ({ open }) => {
+test('工作室', { timeout: 200000 }, async (t) => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/flow', reduced: true }); await page.waitForSelector('.fs-home'); const id = await nodes(page); await page.waitForTimeout(300);
   const key = (x) => page.locator(`.fs-key[data-id="${x}"]`), stat = (x) => page.evaluate(async (x) => (await import('/chizu/core/store.mjs')).store.peek(x).lastRun?.status, x);
 

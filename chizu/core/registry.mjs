@@ -53,7 +53,7 @@ export const moduleList = () => { regSig.value; return [...modules.values()].fil
 export function defineKind(k) { kinds.set(k.kind, { icon: 'cube', route: () => null, text: (o) => o.title, ...k }); if (k.defaults) store.setDefaults(k.kind, k.defaults); return k; }
 export const kindInfo = (kind) => kinds.get(kind) || { kind, name: kind, icon: 'cube', route: () => null, text: (o) => o?.title || '' };
 export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
-export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
+export const iconOf = (o) => o?.icon || kindInfo(o?.kind).iconFor?.(o) || kindInfo(o?.kind).icon;
 // 這個物件的內容能不能給 AI 看（設了密碼的、私密種類、使用者關掉的種類都不行）
 export function canShareWithAI(o) { if (!o || o.secret || store.veiled(o)) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
 // 沒有標題的，用內容的第一行當名字；設了密碼的不透露內容
@@ -72,6 +72,8 @@ export const PERM_DEFAULT = { read: 'allow', create: 'allow', update: 'ask', del
 //   rich?:['repeat']（這幾個參數也收得下一整組資料，見 schema.mjs）, offline?:true（只給離線規則用，不列給模型）, match?(text, ctx)→null|{ args, score } }
 export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); const had = tools.get(t.name); if (had && had.over === t.module) return; if (had && had.module !== t.module && t.over !== had.module) console.error(`工具 ${t.name} 有兩個模組在用：${had.module}、${t.module}`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
 export const toolList = () => { regSig.value; return [...tools.values()].filter((t) => !t.module || isOn(t.module)); };
+/** 工具的圖示：自己沒寫就用它那個模組的 */
+export const toolIcon = (t) => t?.icon || modules.get(t?.module)?.icon || 'magic-wand';
 export const isTick = (t, args) => !t.always && (typeof t.tick === 'function' ? !!t.tick(args) : !!t.tick) && (t.bulk?.(args) || 1) <= 5;
 export function permFor(tool, ctx = {}) {
   const t = typeof tool === 'string' ? tools.get(tool) : tool; if (!t) return 'deny';
@@ -103,7 +105,7 @@ export async function runTool(name, args = {}, ctx = {}) {
   if (perm === 'deny') { writeLog({ ...base, ok: false, error: '沒有權限' }); throw new Denied(`「${t.title}」目前不允許自動執行，可以到權限設定打開`); }
   if (perm === 'ask') {
     if (!ctx.confirm) throw new Denied(`「${t.title}」需要你確認才能執行`);
-    let preview = null; try { preview = await t.preview?.(args, ctx); } catch { /* 預覽做不出來就只列參數 */ }
+    let preview = null; try { preview = await t.preview?.(args, ctx); } catch (e) { console.warn(`「${t.title}」的預覽做不出來，改成列出參數`, e); }
     const ans = await ctx.confirm({ tool: t, args, preview });
     if (!ans) { writeLog({ ...base, ok: false, error: '你選擇不執行' }); throw new Denied('你選擇不執行'); }
     if (typeof ans === 'object') args = ans;

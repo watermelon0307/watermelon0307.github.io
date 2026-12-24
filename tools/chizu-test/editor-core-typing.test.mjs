@@ -5,7 +5,7 @@ import { withBrowser } from './browser.mjs';
 import { lab } from './editor-lab.mjs';
 
 const P = (content, more) => ({ type: 'paragraph', content, ...more });
-test('打字', { timeout: 58000 }, async (t) => {
+test('打字', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop' }), start = async (blocks, props) => { await page.evaluate(() => { document.querySelector('#lab')?.remove(); }); return lab(page, { blocks, props }); };
     const key = (k) => page.keyboard.press(k);

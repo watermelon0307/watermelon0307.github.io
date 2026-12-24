@@ -4,7 +4,7 @@ import { cx, Icon, IconBtn, Check, Img, menu, usePress, useMore, useSort, justDr
 import { shownFields } from './source.mjs';
 import { regroupValue } from './filter.mjs';
 import { toneProps, Meta, picsOf } from './cell.mjs';
-import { optionOf, isEmpty } from './fields.mjs';
+import { optionOf, isEmpty, standIn } from './fields.mjs';
 import { GroupHead, foldGroup } from './parts.mjs';
 
 const WIDTH = { s: 150, m: 210, l: 300 }, GAP = 14, ratios = new Map();             // 圖片真正的比例，看過就記著
@@ -34,5 +34,5 @@ function Tile({ id, item, source, view, fields, tone, selection, select, open, w
   const press = usePress(wall ? more : null, (e) => { if (justDragged() || e.defaultPrevented) return; if (picking || e.metaKey || e.ctrlKey) select([item.id], 'toggle'); else if (e.shiftKey) select([item.id], 'range'); else open(item); });
   return html`<article class=${cx('vw-tile', on && 'is-on', !pic && 'is-text', plain && 'is-plain')} data-id=${id} tabindex="0" ...${press} onContextMenu=${more} onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(item); }}>
     ${!plain && (pic || !wall || words) && html`<div class=${cx('vw-tile-c', !pic && t.class, view.opts?.fit === 'contain' && 'is-fit')} style=${{ ...(ratio ? { aspectRatio: String(ratio) } : null), ...(pic ? null : t.style) }}>${pic ? html`<${Img} id=${key} alt="" onLoad=${learn ? (e) => learn(key, e.target.naturalWidth / Math.max(1, e.target.naturalHeight)) : undefined} />` : words ? html`<p>${words}</p>` : html`<${Icon} n=${item.icon || source.icon || 'file-text'} />`}</div>`}
-    ${picking && html`<span class="vw-tile-k"><${Check} size="s" on=${on} label="選取" onChange=${() => select([item.id], 'toggle')} /></span>`}<div class="vw-tile-b"><b class=${cx(!title && 'is-none')}>${title || '未命名'}</b><div class="vw-card-m"><${Meta} source=${source} item=${item} fields=${fields} /></div></div></article>`;
+    ${picking && html`<span class="vw-tile-k"><${Check} size="s" on=${on} label="選取" onChange=${() => select([item.id], 'toggle')} /></span>`}<div class="vw-tile-b"><b class=${cx(!title && 'is-none')}>${title || standIn(source, item) || '未命名'}</b><div class="vw-card-m"><${Meta} source=${source} item=${item} fields=${fields} /></div></div></article>`;
 }

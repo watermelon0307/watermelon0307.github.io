@@ -7,13 +7,13 @@ import { needsOf } from '../../../genesis/install.mjs';
 import { bgOf } from '../../../genesis/theme.mjs';
 import { templateOf } from '../templates/index.mjs';
 import { AppIcon, Phone, LookPick, MODES, useSeconds } from '../home/parts.mjs';
-import { job, live, loadJob, start, discard, run, pause, stop, approve, redo, undoRedo, fillRest, switchTo, useModel, specOfJob, togglePage, toggleField, toggleChange, addField, addPage, tell, patch, create } from './job.mjs';
+import { job, live, loadJob, start, discard, run, pause, stop, approve, redo, undoRedo, fillRest, switchTo, useModel, specOfJob, togglePage, toggleField, toggleChange, addField, addPage, tell, takeNear, patch, create } from './job.mjs';
 import { KINDS, costOf, stepsFor, planNow, pageSays, assemble } from './stages.mjs';
 import { choices, eyes, modelFor, estimate, spentText } from './model.mjs';
 import { buildDraft } from './compose.mjs';
 
 const secs = (ms) => (ms < 1000 ? '不到 1 秒' : ms < 60000 ? `${Math.round(ms / 1000)} 秒` : `${Math.floor(ms / 60000)} 分 ${Math.round((ms % 60000) / 1000)} 秒`);
-const peek = (spec, page) => sheet(() => html`<div class="ge-peek"><${Phone} spec=${spec} page=${page} /><p>可以按按看。裡面是範例，做好之後是空的。</p></div>`, { title: '看看樣子', size: 'm' });
+const peek = (spec, page) => sheet(() => html`<div class="ge-peek"><${Phone} spec=${spec} page=${page} /><p>可以按按看。裡面是範例，做好之後是空的。</p></div>`, { title: '看看樣子', size: spec.device && spec.device !== 'phone' ? 'l' : 'm' });
 
 // ---------- 計畫 ----------
 /** 兩條路（現成骨架、模型）的計畫排成同一個樣子 */
@@ -24,7 +24,7 @@ function planOf(j) {
 function AddLine({ placeholder, onAdd }) { const [v, set] = useState(''), [on, open] = useState(false), done = () => { const t = v.trim(); if (t && onAdd(t) !== false) set(''); else if (t) toast('這個已經有了，或看不出是什麼。換個說法試試。'); else open(false); }; return on ? html`<${Input} class="ge-add-in" auto value=${v} onInput=${set} onEnter=${done} onBlur=${done} placeholder=${placeholder} aria-label=${placeholder} />` : html`<button type="button" class="ge-add" onClick=${() => open(true)}><${Icon} n="plus" />${placeholder}</button>`; }
 function Tell({ j }) {
   const [v, set] = useState(''), [said, say] = useState(null), [busy, setBusy] = useState(false), go = async () => { const t = v.trim(); if (!t || busy) return; setBusy(true); const r = await tell(t); setBusy(false); say(r); if (r.done) set(''); };
-  return html`<section class="ge-tell"><h2>想改哪裡，直接說</h2><${Input} value=${v} onInput=${set} onEnter=${go} placeholder="例如：加一頁月曆、不要標籤、換成抹茶" aria-label="想改哪裡" enterkeyhint="send" end=${html`<${IconBtn} n="arrow-up" size="s" label="送出" disabled=${!v.trim() || busy} onClick=${go} />`} />${said?.left?.length > 0 && html`<p class="ge-hmm">「${said.left.join('」「')}」還看不懂。${j.by === 'model' || !modelFor() ? '換個說法試試。' : '改請模型設計就聽得懂。'}</p>`}${said?.have?.length > 0 && html`<p class="ge-hmm">${said.have.join('、')}。</p>`}</section>`;
+  return html`<section class="ge-tell"><h2>想改哪裡，直接說</h2><${Input} value=${v} onInput=${set} onEnter=${go} placeholder="例如：加一頁月曆、不要標籤、換成抹茶" aria-label="想改哪裡" enterkeyhint="send" end=${html`<${IconBtn} n="arrow-up" size="s" label="送出" disabled=${!v.trim() || busy} onClick=${go} />`} />${said?.left?.length > 0 && html`<p class="ge-hmm">「${said.left.join('」「')}」還看不懂。${said.near?.length ? '最接近的是這些，按一下就加進來。' : j.by === 'model' || !modelFor() ? '換個說法試試。' : '改請模型設計就聽得懂。'}</p>`}${said?.near?.map((n) => html`<div class="ge-ideas is-near" key=${n.said}>${n.changes.map((c) => html`<${Chip} key=${c.title} icon=${c.icon} onClick=${() => takeNear(n.said, c.title) && say({ ...said, left: said.left.filter((x) => x !== n.said), near: said.near.filter((x) => x !== n) })}>${c.title}</${Chip}>`)}</div>`)}${said?.have?.length > 0 && html`<p class="ge-hmm">${said.have.join('、')}。</p>`}</section>`;
 }
 function Plan({ j, pane, wide }) {
   const p = planOf(j), model = j.by === 'model', read = !model && j.draft?.read, provider = modelFor(j.provider, { images: j.images.length > 0 }), cost = model ? estimate(costOf(stepsFor(planNow(j.plan)), j.plan), provider, j.use) : null, t = j.draft?.template && templateOf(j.draft.template), alts = (j.draft?.alts || []).map(templateOf).filter(Boolean), [busy, setBusy] = useState(false);
@@ -49,8 +49,8 @@ function finish(pane) { const { app, mode } = create(); pane.go(mode === 'pro' ?
 
 // ---------- 外框：左邊內容、寬的時候右邊一支手機 ----------
 function Frame({ j, pane, title, note, children, foot, page, actions, more }) {
-  const wide = pane.size === 'wide', spec = useMemo(() => { try { return specOfJob(j); } catch (e) { console.error(e); return null; } }, [j.plan, j.parts, j.draft, j.cut, j.look, j.extra, j.fixed, j.name, j.icon, j.color]);
-  return html`<${Page} class="ge-make" title=${title} note=${note} back=${() => pane.go('#/genesis')} foot=${foot} actions=${actions} more=${more || [{ label: '重新開始', icon: 'trash-2', run: () => { discard(); pane.go('#/genesis'); } }]}><div class=${cx('ge-cols', wide && 'is-two')}><div class="ge-main">${children}</div>${wide && html`<aside class="ge-see">${spec ? html`<${Phone} spec=${spec} page=${page} /><p>可以按按看。裡面是範例。</p>` : html`<div class="ge-phone is-wait" />`}</aside>`}</div></${Page}>`;
+  const wide = pane.size === 'wide', spec = useMemo(() => { try { return specOfJob(j); } catch (e) { console.error(e); return null; } }, [j.plan, j.parts, j.draft, j.cut, j.look, j.extra, j.fixed, j.name, j.icon, j.color, j.device]);
+  return html`<${Page} class="ge-make" title=${title} note=${note} back=${() => pane.go('#/genesis')} foot=${foot} actions=${actions} more=${more || [{ label: '重新開始', icon: 'trash-2', run: () => { discard(); pane.go('#/genesis'); } }]}><div class=${cx('ge-cols', wide && 'is-two', spec?.device && spec.device !== 'phone' && 'is-big')}><div class="ge-main">${children}</div>${wide && html`<aside class="ge-see">${spec ? html`<${Phone} spec=${spec} page=${page} /><p>可以按按看。裡面是範例。</p>` : html`<div class="ge-phone is-wait" />`}</aside>`}</div></${Page}>`;
 }
 
 // ---------- 正在做 ----------

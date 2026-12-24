@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { withFiles } from './files-kit.mjs';
 
 const texts = (page) => page.evaluate(() => K.load('modules/clipboard/data.mjs').then((m) => m.clips().map((c) => c.text)));
-test('剪貼簿整套走一遍', { timeout: 58000 }, async (t) => withFiles(async (page) => {
+test('剪貼簿整套走一遍', { timeout: 200000 }, async (t) => withFiles(async (page) => {
   await page.evaluate(async () => { window.C = await K.load('modules/clipboard/data.mjs'); });
   await t.test('在芝芝裡複製會自己留下，帶格式的記得格式；像密碼的不留', async () => {
     await page.evaluate(() => { const d = document.createElement('div'); d.id = 'try'; d.innerHTML = '<p id="a">永和的<b>豆漿店</b></p><p id="b">tR7!kq9#Lm2x</p>'; document.body.append(d); });

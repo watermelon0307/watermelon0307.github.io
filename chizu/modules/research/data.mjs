@@ -2,7 +2,7 @@
 // 摘錄（evidence）是一句原文，掛到主張上就成了證據。做了什麼會自動記進日誌，和那一步放在同一次復原裡。
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { kindInfo, routeOf } from '../../core/registry.mjs';
+import { canShareWithAI, kindInfo, routeOf } from '../../core/registry.mjs';
 import { nowISO, today, dateOf } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
 import { blocksToText } from '../../fmt/blocks.mjs';
@@ -11,6 +11,7 @@ import { parseNames, familyOf } from './cite/names.mjs';
 import { yearOf, isZh, TYPES } from './cite/cite.mjs';
 import { cleanDoi } from './cite/bib.mjs';
 import { clashesOf } from './clash.mjs';
+import { datedIn, isPoint, sortEvents, whenText } from './events.mjs';
 
 export const STANCE = { for: { name: '支持', icon: 'check', tone: 'ok' }, against: { name: '反對', icon: 'x', tone: 'bad' }, part: { name: '部分', icon: 'contrast', tone: 'warn' } };
 export const TRUST = [['who', '看得出是誰寫的，而且懂這一行嗎？'], ['proof', '有交代資料從哪裡來嗎？'], ['check', '有人審過或編輯過嗎？'], ['fresh', '對這個題目來說夠新嗎？'], ['aim', '是在說明事情，不是賣東西或說服人嗎？'], ['others', '別的來源也這樣說嗎？']];
@@ -19,7 +20,7 @@ const str = (v, n = 400) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0,
 const mended = new WeakMap(), text = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v)), list = (v, ok) => (Array.isArray(v) ? (v.every(ok) ? v : v.filter(ok)) : []), thing = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null), word = (x) => typeof x === 'string', WORDS = ['date', 'container', 'publisher', 'place', 'volume', 'issue', 'pages', 'edition', 'number', 'isbn', 'arxiv', 'accessed', 'lang', 'key', 'doi', 'url', 'abstract', 'note', 'degree'];
 const MEND = {
   source(o) { const who = (v) => list(v, (a) => a && (word(a.literal) || word(a.family))), out = { ...o, type: TYPES[o.type] ? o.type : 'web', title: text(o.title), authors: who(o.authors), editors: who(o.editors), refs: list(o.refs, word), cites: list(o.cites, word), rooms: list(o.rooms, word), tags: list(o.tags, word), trust: thing(o.trust) || {} }; for (const k of WORDS) out[k] = text(o[k]); return out; },
-  research(o) { const t = thing(o.table), cell = (x) => x && word(x.id) && word(x.name); return { ...o, title: text(o.title), why: text(o.why), conclusion: text(o.conclusion), claims: list(o.claims, (c) => c && word(c.id) && word(c.text)), log: list(o.log, (x) => x && word(x.id) && word(x.at) && word(x.text)), feeds: list(o.feeds, (f) => f && word(f.id) && word(f.url)), tags: list(o.tags, word), table: t && { items: list(t.items, cell), fields: list(t.fields, cell), cells: thing(t.cells) || {} } }; },
+  research(o) { const t = thing(o.table), cell = (x) => x && word(x.id) && word(x.name); return { ...o, title: text(o.title), why: text(o.why), conclusion: text(o.conclusion), claims: list(o.claims, (c) => c && word(c.id) && word(c.text)), log: list(o.log, (x) => x && word(x.id) && word(x.at) && word(x.text)), feeds: list(o.feeds, (f) => f && word(f.id) && word(f.url)), events: list(o.events, (e) => e && word(e.id) && word(e.text) && isPoint(e.from)), tags: list(o.tags, word), table: t && { items: list(t.items, cell), fields: list(t.fields, cell), cells: thing(t.cells) || {} } }; },
   evidence: (o) => ({ ...o, title: text(o.title), quote: text(o.quote), note: text(o.note), at: text(o.at), stance: STANCE[o.stance] ? o.stance : 'for' })
 };
 export function mend(o) { if (!o || !MEND[o.kind]) return o; if (!mended.has(o)) mended.set(o, MEND[o.kind](o)); return mended.get(o); }
@@ -41,6 +42,19 @@ export const setClaim = (roomId, id, text) => store.update(roomId, (o) => ({ cla
 export function moveClaim(roomId, id, by) { store.update(roomId, (o) => { const l = o.claims.slice(), i = l.findIndex((c) => c.id === id), j = i + by; if (i < 0 || j < 0 || j >= l.length) return {}; [l[i], l[j]] = [l[j], l[i]]; return { claims: l }; }, { label: '移動主張' }); }
 /** 拿掉主張，底下的摘錄還在，只是不再掛著 */
 export function dropClaim(roomId, id) { store.tx('刪除主張', () => { store.update(roomId, (o) => ({ claims: o.claims.filter((c) => c.id !== id) })); for (const e of evidenceOf(roomId)) if (e.claimId === id) store.update(e.id, { claimId: '' }); }); }
+
+// ---------- 時間軸上的事件 ----------
+const shapeEvent = (d) => ({ from: d.from, to: isPoint(d.to) ? d.to : '', about: !!d.about, say: str(d.say, 40), text: str(d.text, 300), sourceId: d.sourceId || '', quote: String(d.quote || '').trim().slice(0, 1200), at: str(d.at, 60) }), sameEvent = (e) => [e.from, e.to || '', e.text, e.sourceId || ''].join('|');
+export const eventsOf = (room) => sortEvents(room.events || []);
+/** 加幾件事 → 新加的那幾件。時間、內容、出處都一樣的不會多一件 */
+export function addEvents(roomId, items) {
+  const have = new Set((peek(roomId).events || []).map(sameEvent)), fresh = items.map(shapeEvent).filter((e) => e.text && isPoint(e.from) && !have.has(sameEvent(e)) && have.add(sameEvent(e))).map((e) => ({ id: shortId(6), ...e }));
+  if (fresh.length) store.update(roomId, (o) => ({ events: [...(o.events || []), ...fresh], ...line(o, 'event', fresh.length > 1 ? `時間軸加了 ${fresh.length} 件事` : `${whenText(fresh[0])}：${fresh[0].text}`) }), { label: '加進時間軸' }); return fresh;
+}
+export const setEvent = (roomId, id, d) => store.update(roomId, (o) => ({ events: o.events.map((e) => (e.id === id ? { id, ...shapeEvent({ ...e, ...d }) } : e)) }), { label: '改時間軸' });
+export const dropEvent = (roomId, id) => store.update(roomId, (o) => ({ events: o.events.filter((e) => e.id !== id) }), { label: '從時間軸拿掉' });
+/** 從存下來的原文裡找帶年代的句子，加過的不再列 → [{ s, from, to, about, say, text, quote }] */
+export function datedOf(room) { const had = new Set((room.events || []).map((e) => `${e.sourceId}|${e.from}|${e.quote}`)); return sourcesOf(room.id).flatMap((s) => { const t = textOfSource(s); return t ? datedIn(t.text).filter((x) => !had.has(`${s.id}|${x.from}|${x.quote}`)).map((x) => ({ ...x, s, part: t.part })) : []; }); }
 
 // ---------- 來源 ----------
 export const sources = () => store.all('source').map(mend).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
@@ -70,6 +84,8 @@ export function fromObject(o) {
 }
 export const CAN = ['webclip', 'book', 'note', 'bookmark', 'media', 'meeting', 'recording', 'transdoc'];
 /** 來源的全文（有連到剪藏、筆記、書才有）→ { text, part } 或 null。part 說明只有一部分 */
+/** 這份來源能不能給模型看：來源自己不給，或它的內文來自不給看的筆記、檔案，都不行 */
+export const openToAI = (s) => { const o = s?.from && store.peek(s.from); return canShareWithAI(s) && (!o || !!o.deletedAt || canShareWithAI(o)); };
 export function textOfSource(s) { const o = s?.from && store.peek(s.from); if (o && !o.deletedAt) { if (Array.isArray(o.blocks) && o.blocks.length) return { text: blocksToText(o.blocks.filter((b) => thing(b))) }; if (o.kind === 'book') { const m = store.all('mark').filter((x) => x.bookId === o.id && x.text).map((x) => x.text); if (m.length) return { text: m.join('\n'), part: '畫線的地方' }; } const t = kindInfo(o.kind)?.text?.(o); if (t && t.length > 80) return { text: t }; } return s?.abstract ? { text: s.abstract, part: '摘要' } : null; }
 /** 去看原文的哪裡 → { href, out } 或 null */
 export function placeOf(e, s) {

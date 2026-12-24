@@ -135,6 +135,7 @@ export function findNote(ref) {
   const want = String(id || '').replace(/^\[\[|\]\]$/g, '').trim().toLowerCase();
   if (!want) throw new Error('沒有說是哪一則筆記。');
   const list = store.all('note').slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), name = (n) => nameOf(n).toLowerCase();
+  if (!list.length) throw new Error('還沒有筆記。先寫一則，再說一次。');
   const found = list.find((n) => name(n) === want) || list.find((n) => name(n).includes(want));
   if (!found) throw new Error(`找不到「${String(id).slice(0, 40)}」這則筆記，換個名稱或先搜尋看看。`);
   return found;

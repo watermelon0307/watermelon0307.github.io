@@ -39,7 +39,7 @@ Node = { id:'summary', type:'ai.generate', name:'整理晨間簡報', params:{ �
 
 ### 變數與運算式（`flow/expr.mjs`）
 `{{calendar.events}}` 節點輸出、`{{summary}}`＝那個節點的第一個輸出、`{{trigger.note.title}}`、`{{vars.名稱}}`、迴圈裡的 `{{item.title}}` `{{index}}`、`{{current_date}}` `{{current_time}}` `{{user_timezone}}` `{{workspace_id}}` `{{execution_id}}`、`{{user.preferred_language}}` `{{user.notification_channel}}` `{{user.quiet_hours}}` `{{user.max_execution_cost}}`、`{{secret:名稱}}`（只在送出請求的那一刻換成真的值）。
-可以接處理：`{{calendar.events | list}}` `| count` `| first` `| join:"、"` `| date:"M月D日"` `| json` `| limit:5` `| default:"沒有"`；也可以寫算式 `{{ length(tasks.pending) > 3 }}`（`calc/formula.mjs` 的 expr 模式）。
+可以接處理：`{{calendar.events | list}}` `| count` `| first` `| join:"、"` `| date:"M月D日"` `| json` `| limit:5` `| default:"沒有"` `| where:"欄位","值"`（給幾個值就是其中一個，空字串＝沒填）；也可以寫算式 `{{ length(tasks.pending) > 3 }}`（`calc/formula.mjs` 的 expr 模式）。
 整個欄位只有一個 `{{…}}` 時保留原本型別，否則變成文字（清單會排成一行一項的文字）。
 
 ### 執行紀錄（IndexedDB 的 `runs`，不放進物件庫；`flow/runs.mjs`）
@@ -118,8 +118,8 @@ type：text longtext number toggle select multi date time datetime cron duration
 ### 分組與顏色（規格第 08 節）
 `trigger` 黃 cheese｜`data` 藍 sea｜`ai` 紫 taro｜`action` 綠 matcha｜`logic` 粉 strawberry｜`approval` 棕 cocoa｜`error` 紅 red｜`code` 灰 gray
 
-### 觸發器（24）
-`once`{at}　`repeat`{every:'day'|'week'|'month', days:[1–7], monthDay, time, interval}　`schedule`{cron}　`manual`　`voice`{phrase}　`hotkey`{keys}　`note.created`{folderId, tags, noteType}　`note.updated`{noteId, folderId, quietMinutes}　`task.created`{projectId}　`task.done`{projectId}　`task.due`{beforeMinutes, projectId}　`event.start`{beforeMinutes, category, query}　`event.end`{category, query}　`file.added`{types}　`record.changed`{collectionId, on, field}　`mail`{connection, query}　`webhook`{topic}（網頁收不到外部請求，用 ntfy 主題轉接）　`rss`{url, connection}　`github`{connection, repo, events}　`location`{lat, lng, radius, on:'arrive'|'leave'}　`nfc`{serial}（只有 Android Chrome）　`device`{what:'online'|'offline'|'charging'|'battery'|'visible', below}　`app.open`{moduleId}　`flow.done`{flowId, status}
+### 觸發器（25）
+`once`{at}　`repeat`{every:'day'|'week'|'month', days:[1–7], monthDay, time, interval}　`schedule`{cron}　`manual`　`voice`{phrase}　`hotkey`{keys}　`note.created`{folderId, tags, noteType}　`note.updated`{noteId, folderId, quietMinutes}　`task.created`{projectId}　`task.done`{projectId}　`task.due`{beforeMinutes, projectId}　`event.start`{beforeMinutes, category, query}　`event.end`{category, query}　`event.done`{category, query}　`file.added`{types}　`record.changed`{collectionId, on, field}　`mail`{connection, query}　`webhook`{topic}（網頁收不到外部請求，用 ntfy 主題轉接）　`rss`{url, connection}　`github`{connection, repo, events}　`location`{lat, lng, radius, on:'arrive'|'leave'}　`nfc`{serial}（只有 Android Chrome）　`device`{what:'online'|'offline'|'charging'|'battery'|'visible', below}　`app.open`{moduleId}　`flow.done`{flowId, status}
 
 ### 節點（型別 → 欄位 → 輸出）
 | 組 | 型別 |

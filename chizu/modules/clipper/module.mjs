@@ -12,6 +12,7 @@ export default defineModule({
   tools: () => import('./tools.mjs').then((m) => m.tools),
   commands: [
     { id: 'clipper.take', title: '剪一個網頁', icon: 'scissors', keywords: '剪藏 存網頁 稍後讀 網址', run: () => go('#/clipper?add=1') },
+    { id: 'clipper.open', title: '開網頁', icon: 'globe', keywords: '瀏覽器 上網 網址 網站 browser', run: () => go('#/clipper/open') },
     { id: 'clipper.ways', title: '在瀏覽器裡一按就剪下來', icon: 'puzzle', keywords: '書籤小程式 擴充功能 bookmarklet extension', run: () => go('#/clipper/ways') },
     { id: 'clipper.tabs', title: '打開存好的分頁組', icon: 'layers', keywords: '工作階段 分頁 群組 session', run: () => go('#/clipper/tabs') }
   ],

@@ -35,7 +35,7 @@ const N = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?',
   ZH = '[一二兩两三四五六七八九十百千萬万零〇]{2,}';
 // 數字後面接這些字是在講數量、時間、型號，不是價錢
 const UNIT =
-  /^(\s*)(?:(個|杯(?!子)|份|瓶|盒|包(?!包)|顆|片|條|支|枝|本(?!子)|張|件|雙|台|臺|組|袋|罐(?!罐)|串|碗|盤|隻|人|位|日|號|樓|點(?!心)|次|期|種|頁|字|集)|小時|分鐘|秒|天|月|年|週|周|星期|公里|公斤|公克|公升|公分|公尺|kg|km|ml|cc|cm|gb|mb|吋|坪|折|%|％|歲)/i;
+  /^(\s*)(?:(個|杯(?!子)|份|瓶|盒|包(?!包)|顆|片|條|支|枝|本(?!子)|張|件|雙|台|臺|組|袋|罐(?!罐)|串|碗|盤|隻|人|位|日|號|樓|點(?!心)|次|期|種|頁|字|集)|小時|分鐘|秒|天|月|年|週|周|星期|公里|公斤|公克|公升|公分|公尺|kg|km|ml|cc|cm|gb|mb|吋|坪|折|%|％|歲|分(?!期)|顆?星(?!期|巴克)|度|級|題|章|話|回|課|場|步|倍)/i;
 const counts = (n, rest) => {
   const m = UNIT.exec(rest);
   return !!m && !(m[1] && m[2] && n >= 100);
@@ -69,7 +69,7 @@ export function prices(src) {
       end = m.index + all.trimEnd().length,
       plain = work(n.replace(/,/g, ''));
     if (plain === null || plain <= 0) continue;
-    if (!pre && !post && (counts(plain, s.slice(end)) || /^\d{8,}$/.test(n) || /[a-z]$/i.test(s.slice(0, m.index + all.length - all.trimStart().length)))) continue;
+    if (!pre && !post && (counts(plain, s.slice(end)) || /^\s*\/\s*\d/.test(s.slice(end)) || /^\d{8,}$/.test(n) || /[a-z]$/i.test(s.slice(0, m.index + all.length - all.trimStart().length)))) continue;
     if (/(?:[+\-*×÷/]|[\d\s]x)$/i.test(s.slice(0, m.index).trimEnd()) && !sign) continue;
     out.push({
       from: m.index + (all.length - all.trimStart().length),

@@ -45,6 +45,21 @@ function chartText(b) {
   return [`| ${keys.map(esc).join(' | ')} |`, `|${keys.map(() => ' --- |').join('')}`, ...rows.map((r) => `| ${keys.map((k) => esc(r[k] ?? '')).join(' | ')} |`)].join('\n');
 }
 
+// 貼給別人看的字：檔案不在對方手上，說明那裡有什麼就好，不留打不開的連結
+export function spokenText(b) {
+  const about = (what, name) => `（${what}${plain(name) ? '：' + esc(name) : ''}）`, own = b.blobId || !b.url;
+  switch (b.type) {
+    case 'gallery': return (b.items || []).map((x) => (x.url && !x.blobId ? `![${esc(x.caption)}]${linkTarget(x.url)}` : about('圖片', x.caption))).join('\n');
+    case 'image': return about('圖片', b.caption || b.alt);
+    case 'audio': return own ? about('錄音', b.title) : typedFallback(b);
+    case 'video': return own ? about('影片', b.title) : typedFallback(b);
+    case 'file': return own ? about('附件', b.name) : typedFallback(b);
+    case 'model3d': return own ? about('3D 模型', b.title || b.name) : typedFallback(b);
+    case 'ref': case 'synced': return b.target ? `「${plain(b.target)}」` : '';
+    default: return typedFallback(b);
+  }
+}
+
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 // 只留跟預設值不同的欄位，註解才不會又長又難讀
 export function changedFields(b, skip = []) {

@@ -34,12 +34,12 @@ export async function runAsk(s, id, extra) {
   if (!ids.length || (!job.add && s.refuseLocked(ids))) return;
   const before = id === 'next' ? s.doc.slice(0, M.indexOf(s.doc, ids[ids.length - 1]) + 1).slice(-30) : s.doc.filter((b) => ids.includes(b.id)), text = part ? writeInline(part.runs) : mdOf(before);
   if (!text.trim()) return void toast('這裡還沒有字可以' + job.doing);
-  const want = id === 'free' ? await prompt({ title: '想請芝芝怎麼改？', placeholder: '例如：改成給客戶看的語氣', ok: '開始', multiline: true }) : typeof job.ask === 'function' ? job.ask(extra) : job.ask;
+  const want = id === 'free' ? extra || await prompt({ title: '想請芝芝怎麼改？', placeholder: '例如：改成給客戶看的語氣', ok: '開始', multiline: true }) : typeof job.ask === 'function' ? job.ask(extra) : job.ask;
   if (!want?.trim()) return;
   const got = await working(s, job, ids, (signal) => make(s, job, want, text, before, part, signal));
   if (!got) return;
   if (s.opts.noteId && store.peek(s.opts.noteId)) await snapshot(s.opts.noteId, '芝芝修改前').catch(() => {});
-  await review(s, job, got, { before, ids, part });
+  return !!await review(s, job, got, { before, ids, part });
 }
 // 只選了一句話裡的幾個字：只改那幾個字
 function partial(s, job) {
@@ -81,15 +81,16 @@ async function review(s, job, got, { before, ids, part }) {
     if (!b || writeInline(sliceRuns(M.runsOf(b), part.from, part.to)) !== was) return void toast('這段文字剛剛改過了，請再試一次');
     const runs = parseInline(text.trim());
     s.setRuns(part.id, spliceRuns(M.runsOf(b), part.from, part.to, runs), { sel: { anchor: { id: part.id, off: part.from }, focus: { id: part.id, off: part.from + lenOf(runs) } }, label: '芝芝' + job.name, merge: null });
-    return;
+    return true;
   }
   const base = Math.min(...before.map((b) => b.indent || 0)), after = (got.blocks || mdToBlocks(got.md, { keepTitle: true }).blocks).map((b) => (base ? { ...b, indent: Math.min(M.MAX_INDENT, (b.indent || 0) + base) } : b));
   if (!after.length || /^沒有。?$/.test(got.md || '')) return void toast(job === JOBS.tasks ? '沒有找到要做的事' : '這次沒有結果，換個說法再試');
   const ok = await reviewEdit({ title, before: job.add ? [] : before, after });
   if (!ok) return;
-  if (job.add) { if (s.rows.has(ids[ids.length - 1])) insertBlocks(s, ok, { after: ids[ids.length - 1], over: false, label: '芝芝' + job.name }); return; }
+  if (job.add) { if (s.rows.has(ids[ids.length - 1])) insertBlocks(s, ok, { after: ids[ids.length - 1], over: false, label: '芝芝' + job.name }); return true; }
   if (before.some((b) => s.block(b.id) !== b)) return void toast('這幾塊剛剛改過了，請再試一次');
   replaceBlocks(s, ids, keepIds(before, ok), { label: '芝芝' + job.name });
+  return true;
 }
 // 一對一改寫時沿用原本的編號與欄位，連過來的連結、已勾選的狀態才不會不見
 const keepIds = (before, after) => (before.length !== after.length ? after : after.map((b, i) => (b.type === before[i].type ? { ...before[i], ...b, id: before[i].id, taskId: before[i].taskId, checked: before[i].checked } : { ...b, id: before[i].id })));

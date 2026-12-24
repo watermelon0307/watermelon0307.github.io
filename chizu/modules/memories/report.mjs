@@ -1,28 +1,22 @@
 // 年度報告：學習、創作、生活，各一個大數字和一句話；再一排十二個月的照片、一年裡有動靜的每一天。
 import { html, useMemo, useState } from '../../core/lib.mjs';
-import { store } from '../../core/store.mjs';
-import { kindInfo, titleOf } from '../../core/registry.mjs';
 import { link, usePane } from '../../core/router.mjs';
-import { dateOf, today } from '../../core/time.mjs';
+import { today } from '../../core/time.mjs';
 import { Btn, Empty, IconBtn, Page, download, loadCSS, toast } from '../../core/ui.mjs';
 import { Heatmap } from '../../charts/index.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { Thumb } from '../album/thumb.mjs';
 import { shownOf } from '../album/data.mjs';
-import { everything } from '../collection/data.mjs';
 import { canShareFile, shareFile, toBlob } from '../countdown/photo.mjs';
 import { imageOf } from '../keepsake/face.mjs';
 import { pen } from '../keepsake/paint.mjs';
 import { attempt } from '../home/life/kit.mjs';
-import { company, lifeTrips, pics, written } from './gather.mjs';
+import { company } from './gather.mjs';
 import { yearReport } from './year.mjs';
+import { rawYear } from './year-raw.mjs';
+export { rawYear };
 
 loadCSS(new URL('../album/style.css', import.meta.url).href);
-const MAKES = ['canvas', 'chapter', 'story', 'slides', 'site', 'sketch', 'article', 'exhibition'], letters = (s) => (String(s || '').match(/[\u3400-\u9fff]|[A-Za-z0-9]+/g) || []).length, wordsIn = (bs) => (Array.isArray(bs) ? bs : []).reduce((n, b) => n + letters(typeof b?.content === 'string' ? b.content : '') + wordsIn(b?.children), 0);
-export function rawYear() {
-  const day = (o) => dateOf(o.createdAt), list = (k) => store.all(k);
-  return { notes: list('note').filter((n) => !n.journal).map((n) => ({ date: day(n), words: wordsIn(n.blocks) })), journal: written().map((p) => ({ date: p.date, words: letters(p.text) })), photos: pics(), sessions: list('session').filter((s) => s.startAt && (s.type || 'focus') === 'focus').map((s) => ({ date: dateOf(s.startAt), minutes: s.minutes || 0 })), tasks: list('task').filter((t) => t.doneAt).map((t) => ({ date: dateOf(t.doneAt) })), items: everything(), trips: lifeTrips(), cards: list('card').map((c) => ({ date: day(c) })), makes: MAKES.flatMap((k) => list(k).map((o) => ({ date: day(o), name: kindInfo(k).name, title: titleOf(o) }))) };
-}
 const Part = ({ name, list, tone }) => list.length > 0 && html`<section class=${'mem-part t-' + tone}><h2>${name}</h2><p class="mem-num"><b>${list[0].n}</b><span>${list[0].unit}</span></p><p class="mem-say">${list[0].text}</p>${list.length > 1 && html`<ul>${list.slice(1).map((x) => html`<li key=${x.unit}><b>${x.n}</b> ${x.unit}<small>${x.text}</small></li>`)}</ul>`}</section>`;
 export default function Report({ year, tabs }) {
   const pane = usePane(), raw = rawYear(), now = +today().slice(0, 4), years = useMemo(() => { const s = new Set([now]); for (const p of raw.photos) s.add(+p.date.slice(0, 4)); for (const p of raw.journal) s.add(+p.date.slice(0, 4)); for (const x of raw.items) if (x.doneAt) s.add(+x.doneAt.slice(0, 4)); return [...s].filter((y) => y > 1970 && y <= now).sort((a, b) => b - a); }, [raw.photos, raw.journal, raw.items]), y = +year || now, r = yearReport(raw, y), i = years.indexOf(y), who = company(), [busy, set] = useState(false), to = (k) => pane.go('#/memories/report/' + k, { replace: true });

@@ -1,4 +1,5 @@
 // 芝芝用說的操作名片夾：找人、加人、改資料、記下聯絡過。
+import { parseBirthday } from '../../nl/index.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -61,8 +62,11 @@ export async function add(a) {
 
 // ---------- 改資料 ----------
 const dayIn = (s) => { const m = /(?:(\d{4})\s*[年/.-]\s*)?(\d{1,2})\s*[月/.-]\s*(\d{1,2})/.exec(s); return m && +m[2] <= 12 && +m[3] <= 31 ? `${m[1] || '-'}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null; };
-export function matchUpdate(text) {
-  const t = clean(text), hit = personIn(t); if (!hit || /[?？]$|嗎$|什麼|幾號|哪天/.test(t)) return null; const n = re(hit.name), name = ref(hit.p), when = new RegExp(`^${n}(?:的)?生日(?:是|在|改成|:|：)?\\s*(農曆)?\\s*(.+)$`).exec(t), day = when && dayIn(when[2]); if (day) return { args: { name, birthday: day, ...(when[1] && { lunar: true }) }, score: 0.94 };
+export function matchUpdate(text, ctx) {
+  const t = clean(text), hit = personIn(t); if (!hit || /[?？]$|嗎$|什麼|幾號|哪天/.test(t)) return null;
+  // 「小安農曆八月初三生日」「3/5 是小安生日」；「小安媽媽生日」說的不是小安
+  const born = ctx?.now && parseBirthday(text, ctx); if (born?.who.replace(/的$/, '') === hit.name) return { args: { name: ref(hit.p), birthday: `${born.year || '-'}-${born.md}`, ...(born.lunar && { lunar: true }) }, score: 0.96 };
+  const n = re(hit.name), name = ref(hit.p), when = new RegExp(`^${n}(?:的)?生日(?:是|在|改成|:|：)?\\s*(農曆)?\\s*(.+)$`).exec(t), day = when && dayIn(when[2]); if (day) return { args: { name, birthday: day, ...(when[1] && { lunar: true }) }, score: 0.94 };
   const next = new RegExp(`^下次(?:跟|和|見到|遇到|碰到|找)?${n}(?:時|的時候)?(?:要|可以|記得)*(?:聊|問|說|講|提|拿|還)(.+)$`).exec(t); if (next) return { args: { name, next: t.replace(new RegExp(`^下次(?:跟|和|見到|遇到|碰到|找)?${n}(?:時|的時候)?(?:要|可以|記得)*聊?`), '').trim() }, score: 0.94 };
   const has = /(?:電話|手機|號碼|信箱|e-?mail)/i.test(t) && new RegExp(`^(?:把|將)?${n}`).test(t), tel = has && phones(t)[0], mail = has && emails(t)[0]; if (tel || mail) return { args: { name, ...(tel && { phone: tel.number }), ...(mail && { email: mail.value }) }, score: 0.93 };
   const like = new RegExp(`^${n}(?:很|最|超)?(?:喜歡|愛吃|愛喝|不吃|不喝|對(?=.+過敏))(.{1,30})$`).exec(t); return like ? { args: { name, likes: t.slice(hit.at + hit.name.length).replace(/^(?:很|最|超)?(?:喜歡|(?=愛))/, '').trim() }, score: 0.9 } : null;

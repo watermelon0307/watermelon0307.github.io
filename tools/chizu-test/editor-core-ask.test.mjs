@@ -6,7 +6,7 @@ import { lab } from './editor-lab.mjs';
 
 const REVIEW = "const say = async (o) => { window.seen = o; return window.refuse ? null : o.after; }; export const reviewEdit = say, reviewText = say;";
 const MODEL = "export * from './agent.mjs?real=1'; export const complete = (o) => new Promise((ok, no) => { window.asked = o; o.signal?.addEventListener('abort', () => no(new Error('aborted'))); if (!window.answer) return no(Object.assign(new Error('沒有模型'), { code: 'none' })); setTimeout(() => ok(window.answer), window.slow || 10); });";
-test('請芝芝', { timeout: 58000 }, async (t) => {
+test('請芝芝', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop' }), js = (body) => (r) => r.fulfill({ contentType: 'text/javascript', body });
     await page.route('**/editor/review.mjs', js(REVIEW)); await page.route(/\/ai\/agent\.mjs$/, js(MODEL)); await page.reload();

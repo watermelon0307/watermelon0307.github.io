@@ -4,7 +4,7 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { LOOK, fade } from '../../core/theme.mjs';
-import { tabs, activeTab, split, go, openSplit, closeSplit, HOME } from '../../core/router.mjs';
+import { tabs, activeTab, split, go, savePanes, loadPanes, HOME } from '../../core/router.mjs';
 import { nowISO } from '../../core/time.mjs';
 import { SPACES, USUAL } from './presets.mjs';
 import { under, putUnder } from './context.mjs';
@@ -15,7 +15,7 @@ export const nowId = () => settings.get('space', null);
 const alive = (o) => o && !o.deletedAt, preset = (id) => SPACES.find((p) => p.id === id);
 const merge = (p, o) => ({ ...p, ...o, title: o?.title || p.title, icon: o?.icon || p.icon, color: o?.color || p.color });
 
-/** 全部的空間：六個預設加自己新增的。還沒進去過的預設也在，進去才會真的建立 */
+/** 全部的空間：七個預設加自己新增的。還沒進去過的預設也在，進去才會真的建立 */
 export function spaces({ all = false } = {}) {
   const mine = store.all('space'), by = new Map(mine.map((o) => [o.id, o]));
   return [...SPACES.map((p) => merge(p, by.get(p.id))).filter((s) => all || !s.off), ...mine.filter((o) => !preset(o.id)).sort((a, b) => (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt))];
@@ -44,13 +44,14 @@ export const bring = (ids, spaceId) => store.tx('放進空間', () => [].concat(
 let place = HOME;                                                                   // 走到「空間」這一頁之前在哪裡；存樣子時記的是那裡，不是這一頁
 export const seen = (hash) => { if (hash && !hash.startsWith('#/spaces')) place = hash; };
 export function snapshot() {
-  const fix = (h) => (h?.startsWith('#/spaces') ? place : h), look = Object.fromEntries(LOOKS.map((k) => [k, under(k)]).filter(([, v]) => v !== undefined)), get = (keys, read) => Object.fromEntries(keys.map((k) => [k, read(k)]).filter(([, v]) => v !== undefined));
-  return { at: nowISO(), tabs: tabs.peek().map((t) => ({ ...t, hash: fix(t.hash) })), tab: activeTab.peek(), split: split.peek() ? fix(split.peek()) : null, splitR: settings.peek('split.r'), look, nav: get(PLAIN.nav, settings.peek), today: get(PLAIN.today, under), persona: settings.peek('ai.persona', 'chizu'), chat: settings.peek('ai.chat', null) };
+  const fix = (h) => (h?.startsWith('#/spaces') ? place : h), look = Object.fromEntries(LOOKS.map((k) => [k, under(k)]).filter(([, v]) => v !== undefined)), get = (keys, read) => Object.fromEntries(keys.map((k) => [k, read(k)]).filter(([, v]) => v !== undefined)), rows = savePanes();
+  if (rows) for (const k of Object.keys(rows.side)) rows.side[k] = fix(rows.side[k]);
+  return { at: nowISO(), tabs: tabs.peek().map((t) => ({ ...t, hash: fix(t.hash) })), tab: activeTab.peek(), split: split.peek() ? fix(split.peek()) : null, splitR: settings.peek('split.r'), panes: rows, look, nav: get(PLAIN.nav, settings.peek), today: get(PLAIN.today, under), persona: settings.peek('ai.persona', 'chizu'), chat: settings.peek('ai.chat', null) };
 }
 /** 第一次進去的樣子：預設空間有自己的配色、側欄和第一頁；自己新增的從現在的樣子開始 */
 function first(s) {
-  const now = snapshot(); if (!s?.first) return { ...now, tabs: [{ id: 't1', hash: HOME }], tab: 't1', split: null, chat: null };
-  return { tabs: [{ id: 't1', hash: s.first }], tab: 't1', split: null, look: { ...now.look, 'theme.id': s.theme, 'theme.night': null }, nav: { ...now.nav, 'nav.pins': s.pins }, today: { 'today.layout': s.today, 'today.auto': false }, persona: s.persona, chat: null };
+  const now = snapshot(); if (!s?.first) return { ...now, tabs: [{ id: 't1', hash: HOME }], tab: 't1', split: null, panes: null, chat: null };
+  return { tabs: [{ id: 't1', hash: s.first }], tab: 't1', split: null, panes: null, look: { ...now.look, 'theme.id': s.theme, 'theme.night': null }, nav: { ...now.nav, 'nav.pins': s.pins }, today: { 'today.layout': s.today, 'today.auto': false }, persona: s.persona, chat: null };
 }
 const lasts = () => settings.peek('space.last', {}), slot = (id) => id || 'usual';
 const keepLast = (id) => settings.set('space.last', { ...lasts(), [slot(id)]: snapshot() });
@@ -61,9 +62,9 @@ function apply(snap, to) {
   batch(() => {
     settings.set('ai.persona', snap.persona || 'chizu'); settings.set('ai.chat', chatOf(snap)?.id || null);
     for (const k of LOOKS) putUnder(k, snap.look?.[k]); for (const k of PLAIN.nav) settings.set(k, snap.nav?.[k]); for (const k of PLAIN.today) putUnder(k, snap.today?.[k]);
-    tabs.value = list; activeTab.value = cur.id; settings.set('tabs', list); settings.set('tab', cur.id); if (snap.splitR !== undefined) settings.set('split.r', snap.splitR); if (snap.split) openSplit(snap.split); else closeSplit();
+    tabs.value = list; activeTab.value = cur.id; settings.set('tabs', list); settings.set('tab', cur.id); if (snap.splitR !== undefined) settings.set('split.r', snap.splitR); loadPanes(snap.panes || snap.split, snap.splitR);   // 以前存的只有旁邊那一格的網址
   });
-  go(to || cur.hash, { replace: true });
+  go(to || cur.hash, { replace: true, pane: 'main' });
 }
 const chatOf = (snap) => { const c = snap.chat && store.peek(snap.chat); return alive(c) ? c : null; };
 /** 芝芝面板裡的那一段對話也換過去 */

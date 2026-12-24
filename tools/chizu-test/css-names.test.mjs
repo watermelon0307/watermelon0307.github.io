@@ -32,6 +32,13 @@ test('不同模組的樣式名稱不會撞在一起', () => {
   }
   assert.deepEqual([...bad].map(([k, l]) => `${k}：${[...l].slice(0, 5).join('　')}${l.size > 5 ? `（共 ${l.size} 條）` : ''}`), [], '替其中一個模組換一個前綴');
 });
+test('只寫狀態字的樣式（.is-big b 這種）不會漏到別的模組去：前面要有自己的 class', () => {
+  const bad = []; for (const f of files.filter((x) => x.endsWith('.css'))) {
+    const u = unit(f); if (!u.startsWith('modules/')) continue;
+    for (const s of selectors(readFileSync(f, 'utf8'))) { const all = [...s.replace(/:not\([^)]*\)/g, '').matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]); if (!all.length || !all.every((c) => /^(?:is|has)-/.test(c)) || /[#[]/.test(s)) continue; const who = [...uses].filter(([v, words]) => v !== u && all.every((c) => words.has(c)) && !KNOWN.some(([a, b, p]) => a === u && b === v && s.includes(p))).map(([v]) => v); if (who.length) bad.push(`${u}：${s} → ${who.slice(0, 6).join('、')}`); }
+  }
+  assert.deepEqual(bad, []);
+});
 test('動畫名稱不重複（@keyframes 是全站共用的）', () => {
   const who = new Map(); for (const f of files.filter((x) => x.endsWith('.css'))) for (const m of readFileSync(f, 'utf8').matchAll(/@keyframes\s+([\w-]+)/g)) (who.get(m[1]) || who.set(m[1], new Set()).get(m[1])).add(unit(f));
   assert.deepEqual([...who].filter(([, l]) => l.size > 1).map(([k, l]) => `${k}：${[...l].join('、')}`), []);

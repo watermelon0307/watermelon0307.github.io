@@ -1,7 +1,7 @@
 // 浮動控制器本體：正在跑的、等你確認的、剛做完的、常用的按鈕。可以拖、可以收成一小顆，支援的瀏覽器還能變成置頂的小窗。
 import { html, render, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { go, route, split } from '../../core/router.mjs';
+import { go, route, onScreen } from '../../core/router.mjs';
 import { Icon, IconBtn, Ring, menu, toast, loadCSS, cx } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { aiHere, wide } from '../../shell/state.mjs';
@@ -71,7 +71,7 @@ function useMove(box) {
 
 export default function FloatBody() {
   // 在編輯器裡先收成一小顆，才不會蓋住右邊的設定；按一下照樣能展開
-  const w = useWatch(), editing = (route.value.id === 'flow' && route.value.path[0] === 'edit') || !!split.value?.startsWith('#/flow/edit/'), [big, setBig] = useState(false), small = settings.get('flow.float.small', false) || (editing && !big), box = useRef(), m = useMove(box), setSmall = (v) => { setBig(!v); if (!editing || !v) settings.set('flow.float.small', v); }, [, paint] = useState(0);
+  const w = useWatch(), editing = onScreen('#/flow/edit'), [big, setBig] = useState(false), small = settings.get('flow.float.small', false) || (editing && !big), box = useRef(), m = useMove(box), setSmall = (v) => { setBig(!v); if (!editing || !v) settings.set('flow.float.small', v); }, [, paint] = useState(0);
   useEffect(() => { paint((n) => n + 1); }, [small]);                               // 大小變了，重新算一次會不會超出畫面
   const here = route.value.id === 'flow' && ['', 'run', 'runs', 'quick', 'doctor'].includes(route.value.path[0] || '');
   useOnScreen(pinned.value || here || small ? [] : [...w.going, ...w.done].map((r) => r.id));

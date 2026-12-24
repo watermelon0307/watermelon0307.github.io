@@ -1,7 +1,7 @@
 /* 專注：開始前是一張乾淨的小表單，開始後只剩一個大倒數和自習室 */
 .fop .cz-page { --pw: 1080px; }
 .fop-g { display: grid; justify-content: center; grid-template-columns: minmax(0, 460px); gap: 32px; } .fop-f { display: grid; gap: 16px; } .fop-f .cz-field { margin: 0; }
-@container pane (min-width: 960px) { .fop-g { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 56px; align-items: center; min-height: min(68vh, 640px); } }
+@container pane (min-width: 960px) { .fop-g { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 56px; align-items: center; min-height: min(calc(var(--pane-h, 100vh) * .68), 640px); } }
 .fop-time { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 108px; } .fop-time .cz-ib { --ic: 22px; width: 48px; height: 48px; color: var(--ink-3); }
 .fop-n { font-size: clamp(4.5rem, 21cqw, 6.25rem); font-weight: 300; line-height: 1.05; letter-spacing: -.045em; font-variant-numeric: tabular-nums; color: var(--ink); border-radius: var(--r-l); padding: 0 6px; min-width: 2.6em; text-align: center; } @media (hover: hover) { button.fop-n:hover { background: var(--fill); } }
 .fop-say { margin: -8px 0 4px; min-height: 32px; display: grid; place-items: center; text-align: center; font-size: var(--fs-s); color: var(--ink-2); line-height: 1.6; } .fop-say button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: var(--r-full); --ic: 12px; } @media (hover: hover) { .fop-say button:hover { background: var(--fill); } }

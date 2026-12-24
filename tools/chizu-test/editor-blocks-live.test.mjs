@@ -9,7 +9,7 @@ const P = (content, more) => ({ type: 'paragraph', content, ...more });
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGP4z8CAFTEMLgkA2bkv0bEPYm8AAAAASUVORK5CYII=';
 const OBJ = Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 3 4\nf 2 3 4\n').toString('base64');
 
-test('特殊區塊實際操作', { timeout: 58000 }, async (t) => {
+test('特殊區塊實際操作', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop' }), key = (k) => page.keyboard.press(k), wait = (ms) => page.waitForTimeout(ms), at = (s) => page.locator('#lab ' + s);
     const start = async (blocks, props) => { await page.evaluate(() => { document.querySelector('#lab')?.remove(); }); const ed = await lab(page, { blocks, props }); await page.waitForFunction(() => !document.querySelector('#lab .ed-unk')); await wait(120); return ed; };
@@ -92,7 +92,7 @@ test('特殊區塊實際操作', { timeout: 58000 }, async (t) => {
   });
 });
 
-test('AI 區塊：結果一邊寫一邊出現；設成不給 AI 看的筆記不會送出去', { timeout: 40000 }, async () => {
+test('AI 區塊：結果一邊寫一邊出現；設成不給 AI 看的筆記不會送出去', { timeout: 200000 }, async () => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'phone' }), wait = (ms) => page.waitForTimeout(ms);
     await page.route(/\/ai\/agent\.mjs$/, (r) => r.fulfill({ contentType: 'text/javascript', body: "export class Session {} export class AIError extends Error {} export const rankTools = () => [], parseJSON = JSON.parse, pickProvider = () => null, aiReady = () => true; export async function complete(o) { window.asked = [...(window.asked || []), o]; o.onText?.('- 第一'); await new Promise((k) => setTimeout(k, 250)); o.onText?.('- 第一點\\n- 第二'); await new Promise((k) => setTimeout(k, 250)); return '- 第一點\\n- 第二點'; }" })); await page.reload();

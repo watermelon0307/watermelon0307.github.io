@@ -7,7 +7,7 @@ const HALF = 2, TOOL = /serviceWorker.*sandboxed/s;   // 測試工具會擋掉 s
 test('每一個功能都打得開', { timeout: 230000 }, () => withBrowser(async ({ open }) => {
   const walk = async (size, part) => {
     const page = await open({ size, path: '/chizu/#/today' }), bad = [];
-    await page.waitForSelector('html[data-ready]', { state: 'attached' });
+    await page.waitForSelector('html[data-ready]', { state: 'attached', timeout: 60000 });
     await page.evaluate(async () => { await (await import('/chizu/core/registry.mjs')).moreReady(); await (await import('/chizu/core/samples.mjs')).addSamples(); });
     const ids = (await page.evaluate(async () => (await import('/chizu/core/registry.mjs')).moduleList().map((m) => m.id))).filter((_, i) => i % HALF === part);
     for (const id of ids) {

@@ -1,5 +1,7 @@
 // 有模型時的分工：規劃 → 資料 → 畫面（一頁一次）→ 邏輯 → 檢查。每一步都把結果放回整份規格驗一次，
 // 有錯請模型修一次，還是不行就收掉跑不動的地方，把能用的留下並寫清楚少了什麼。
+import { forDevice } from './device.mjs';
+import { stampAll } from '../../../genesis/stamp.mjs';
 import { normalizeApp } from '../../../genesis/normalize.mjs';
 import { runTests } from '../../../genesis/check.mjs';
 import { list, uniqueId } from '../../../genesis/spec.mjs';
@@ -30,7 +32,7 @@ export function assemble(job) {
   const tables = (parts.data?.tables || plan.tables).map((t) => (logic.on?.[t.id] ? { ...t, on: logic.on[t.id] } : t));
   const pages = plan.pages.map((p) => { const x = parts.pages?.[p.id]; if (!x) return stub(p); for (const d of x.dialogs) if (!dialogs.some((y) => y.id === d.id)) dialogs.push(d); for (const v of x.vars) if (!vars.some((y) => y.id === v.id)) vars.push(v); return { ...x.page, id: p.id, title: p.title, icon: p.icon, of: p.of || undefined, nav: p.of ? false : undefined }; });
   const main = pages.filter((p) => !p.of).length, raw = { name: job.name || plan.name || '我的小應用', desc: plan.desc || '', icon: job.icon || plan.icon || 'shapes', color: job.color || plan.color || 'cheese', theme: { id: job.look || plan.look || 'auto' }, nav: { type: main < 2 ? 'none' : main > 5 ? 'side' : 'bottom' }, tables, vars, pages: pages.length ? pages : undefined, dialogs, automations: logic.automations || [], assistant: logic.assistant || null };
-  const spec = normalizeApp(raw).spec; return job.extra?.length ? applyOps(spec, job.extra.filter((c) => !c.off).flatMap((c) => c.ops)).spec : spec;
+  const spec = forDevice(stampAll(normalizeApp(raw).spec), job.device); return job.extra?.length ? applyOps(spec, job.extra.filter((c) => !c.off).flatMap((c) => c.ops)).spec : spec;
 }
 
 // ---------- 規劃 ----------

@@ -19,7 +19,7 @@ import { LOGS, STATES } from './kinds.mjs';
 import { ScoreInput, scoreText, styleOf } from './score.mjs';
 import { Cells, Plus } from './shelf.mjs';
 
-const extra = () => import('./extra.mjs').then((m) => m.default);
+const extra = () => import('./extra.mjs').then((m) => m.default), songs = () => import('./songs.mjs').then((m) => m.default);
 /** 照最近的速度，哪天會看完；紀錄太少就不猜 */
 export function pace(x, T = today()) { const log = (x.log || []).filter(([d]) => diffDays(d, T) <= 21); if (!x.total || log.length < 2) return null; const days = Math.max(1, diffDays(log[0][0], T)), per = (log.at(-1)[1] - log[0][1]) / days; return per > 0 && x.at < x.total ? { per, left: Math.ceil((x.total - x.at) / per) } : null; }
 
@@ -50,7 +50,7 @@ export default function Item({ id }) {
   const x = itemOf(id), pane = usePane(), s = x && shelfOf(x.part), url = useBlobUrl(x && photoOf(x)); usePlace({ title: x?.title || '收藏', ids: x ? [x.id] : [], text: x ? `正在看收藏「${x.title}」：${s.name}，${s.words[x.state]}，${progressText(x, s)}` : '' });
   // 封面的顏色算一次就記著，書背和背景都用它
   useEffect(() => { if (!url || !x || x.pal) return; let on = true; const im = new Image(); im.onload = async () => { const p = (await colorsOf(im, 3).catch(() => [])).map((c) => c.hex); if (on && p.length) save(x, { pal: p }, '封面顏色', { undo: false }); }; im.src = url; return () => { on = false; }; }, [url]);
-  if (!x) return html`<${Gone} what="這一件" home="#/collection" />`;
+  if (!x) return html`<${Gone} what="這一件" home="#/collection" />`; if (x.part === 'playlist') return html`<${Lazy} load=${songs} id=${x.id} />`;
   const style = styleOf(s), T = today(), edit = () => editSheet(x, (d) => save(x, { ...d, ...('photo' in d && { pal: null }) }), drop), drop = () => { remove(x); toast('移到垃圾桶', { undo: true }); pane.go('#/collection/' + x.part, { replace: true }); }, photo = (p) => save(x, { photo: p, pal: null }, '換封面');
   const lendNow = async () => { const who = (await prompt({ title: '借給誰？', placeholder: '名字', ok: '記下來' }))?.trim(); if (who) { lend(x, who); toast(`借給${who}`, { undo: true }); } }, state = (e) => menu(e.currentTarget, STATES.map((k) => ({ label: s.words[k], checked: x.state === k, run: () => { if (k !== x.state) { setState(x, k); toast(s.words[k], { undo: true }); } } })));
   const more = () => [{ label: '改資料', icon: 'pencil', run: edit }, { label: x.photo?.length ? '看封面' : '換封面', icon: 'image', run: () => (x.photo?.length ? lightbox([{ blobId: photoOf(x) }]) : document.querySelector('.cl-hero-c')?.click()) }, ...(x.state === 'done' ? [{ label: `再${({ book: '讀', comic: '看', music: '聽', game: '玩', trpg: '跑' })[x.part] || '看'}一次`, icon: 'rotate-ccw', run: () => { setState(x, 'doing'); toast('重新開始，上次的日期記在「看過幾次」', { undo: true }); } }] : []), { label: x.lentTo ? `${x.lentTo}還我了` : '借給別人', icon: 'hand-helping', run: () => (x.lentTo ? (giveBack(x), toast('還回來了', { undo: true })) : lendNow()) }, { label: '放進展覽', icon: 'frame', run: () => pane.go(link('gallery', ['new'], { item: x.id })) }, { label: '分享文字', icon: 'share', run: () => shareText([`${s.name}《${x.title}》${x.creator ? ' ' + x.creator : ''}`, scoreText(x.score, style), x.review].filter(Boolean).join('\n'), x.title) }, '-', { label: '刪除', icon: 'trash-2', danger: true, run: drop }];

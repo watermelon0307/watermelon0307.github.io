@@ -67,7 +67,10 @@ ops 只能用：
 {"op":"theme","value":{"id":"taro","accent":"#B8B0DF","mode":"dark","round":"soft","font":"serif"}}
 {"op":"app","value":{"name":"…","desc":"…","icon":"…","color":"taro"}}
 {"op":"field","table":"works","field":{"id":"author","name":"作者","type":"text"}}（id 已經有就是修改）　{"op":"dropField","table":"works","id":"author"}
-{"op":"table","value":{"id":"…","name":"…","titleName":"…","fields":[…]}}
+{"op":"option","table":"works","field":"status","add":["棄追"]}　{"op":"option","table":"works","field":"status","remove":"擱置"}　{"op":"option","table":"works","field":"status","rename":{"from":"想看","to":"待看"}}（畫面和算式裡寫到的名字會一起換）
+{"op":"scale","table":"works","field":"score","max":10}（評分改成幾分制，打過的分數會自動換算）　{"op":"moveField","table":"works","field":"score","to":0}
+{"op":"table","value":{"id":"…","name":"…","titleName":"…","fields":[…]}}　{"op":"patchTable","id":"works","value":{"name":"…","titleName":"…"}}
+{"op":"movePage","id":"stats","to":0}（0 是第一頁）　{"op":"automation","value":{"id":"tell","name":"…","flow":{"trigger":{"type":"record.changed","collectionId":"table:works","on":"create"},"nodes":[{"id":"say","type":"notification.send","name":"提醒我","params":{"title":"…","body":"{{trigger.title}}"},"dependsOn":[]}]}}}
 {"op":"page","value":{"id":"year","title":"年度回顧","icon":"calendar-range","children":[節點]}}　{"op":"patchPage","id":"home","value":{"title":"…"}}　{"op":"dropPage","id":"…"}
 {"op":"insert","into":"頁、對話框或版面元件的 id","index":0,"nodes":[節點]}　{"op":"node","id":"元件的 id","patch":{"props":{…},"style":{…},"data":{…},"on":{…}}}　{"op":"dropNode","id":"…"}
 {"op":"dialog","value":{"id":"…","title":"…","children":[節點]}}　{"op":"var","value":{"id":"…","type":"text","value":""}}　{"op":"assistant","value":{"name":"…","prompt":"…"}}

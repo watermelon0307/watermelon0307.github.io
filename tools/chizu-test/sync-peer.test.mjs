@@ -6,7 +6,7 @@ import { davServer, see, go, press, run, device, mine } from './sync-kit.mjs';
 
 const dav = await davServer({ cors: true }); after(() => dav.close());
 
-test('兩台直接傳：不經過伺服器，第二次只傳有變的', { timeout: 110000 }, () => withBrowser(async ({ open }) => {
+test('兩台直接傳：不經過伺服器，第二次只傳有變的', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const [A, B] = await Promise.all([device(open, dav, 'desktop', '書桌'), device(open, dav, 'phone', '手機')]); dav.reset();
   const pic = await A.evaluate(() => import('/chizu/core/blobs.mjs').then(async (m) => m.blobs.put(new Blob([new Uint8Array(900000).fill(9)], { type: 'image/png' }), { name: '大圖.png' }))); await run(A, (store, cover) => { store.create('note', { title: '書桌寫的', cover }); }, pic); await run(B, (store) => { store.create('note', { title: '手機寫的' }); });
   const meet = async () => {

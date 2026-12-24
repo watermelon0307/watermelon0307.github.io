@@ -77,9 +77,10 @@ await withBrowser(async ({ open }) => {
     const r = await run(async () => {
       const long = '這一段內容夠長，兩則都一樣，用來看會不會被當成重複的筆記，真的一模一樣。', a = add('讀書心得', long), b = add('讀書心得 副本', long), g = await O.findDupes(), out = { dupe: g.some((x) => [a.id, b.id].every((id) => JSON.stringify(x).includes(id))) };
       const bad = S.create('note', { title: '壞掉', blocks: [{ id: 'ok1', type: 'paragraph', content: '還讀得到' }, null, { type: 'paragraph' }, '亂掉的'] }); out.broken = O.isBroken(S.peek(bad.id)); await O.repair(bad.id); out.fixed = !O.isBroken(S.peek(bad.id)) && text(bad.id).includes('還讀得到');
+      const odd = S.create('note', { title: '別的格式', blocks: [{ id: 'o1', type: 'paragraph', content: { text: '撈得出來' } }, { id: 'o2', type: 'paragraph', content: [{ insert: '一半' }, { insert: '一半' }] }, { id: 'o3', type: 'paragraph', content: { a: {} } }] }); out.odd = O.isBroken(S.peek(odd.id)); await O.repair(odd.id); out.words = S.peek(odd.id).blocks.map((b) => b.content);
       const f = D.makeFolder('工作'), c = D.makeFolder('會議', f.id), n = add('在裡面', 'x', { folderId: c.id }); out.path = D.folderPath(c.id); S.remove([f.id, c.id]); out.home = D.homeOf(S.peek(n.id)); return out;
     });
-    assert.deepEqual(r, { dupe: true, broken: true, fixed: true, path: '工作 / 會議', home: null });
+    assert.deepEqual(r, { dupe: true, broken: true, fixed: true, odd: true, words: ['撈得出來', '一半一半', ''], path: '工作 / 會議', home: null });
   });
 
   await test('整段沒有跑出錯誤', () => { assert.deepEqual(page.errors, []); });

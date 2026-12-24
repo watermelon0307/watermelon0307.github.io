@@ -4,10 +4,12 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { go } from '../../core/router.mjs';
 import { today, dateOf, timeOf, fmtRelDay, toDate, WEEK } from '../../core/time.mjs';
-import { Btn, Icon, Tile, dialog, confirm, prompt, toast, menu, cx, download, copyText } from '../../core/ui.mjs';
+import { Btn, Icon, Tile, dialog, confirm, prompt, toast, menu, cx, download, copyText, loadCSS } from '../../core/ui.mjs';
 import { stateInfo, MODES, validate, neededPermissions, permOf, triggerType, describeTrigger, nextRuns, runFlow, setEnabled, listRuns, runsSig, toJSON, bumpVersion, normalize, onScreen } from '../../flow/index.mjs';
 import { permInfo } from '../../flow/nodes/perms.mjs';
 import { start } from './live.mjs';
+
+loadCSS(new URL('./style.css', import.meta.url).href);
 
 // ---------- 流程的樣子 ----------
 // 分類（第一個標籤）決定圖示底色，同一類永遠同一色；沒分類的用中性底

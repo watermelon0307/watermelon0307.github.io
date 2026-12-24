@@ -17,9 +17,13 @@ export function nextDate(c, from) {
   if (c.lunar) { const y = toLunar(from)?.year ?? yearOf(from); for (let i = y - 1; i <= y + 2; i++) { const d = lunarIn(i, c.lunar); if (d && d >= from) return d; } return c.date; }
   const d = solarIn(yearOf(from), c.date); return d >= from ? d : solarIn(yearOf(from) + 1, c.date);
 }
+// 生日沒說哪一年出生的，記下的是以後的日子，算不出幾歲
+export const isBirthday = (c) => /(?:生日|誕辰|birthday)$/i.test(String(c.title || '').trim());
+const bornUnknown = (c) => isBirthday(c) && !!c.createdAt && !!c.date && c.date >= dateOf(c.createdAt);
+export const turnText = (c, years) => (isBirthday(c) ? `${years} 歲` : `滿 ${years} 年`);
 // 到 target 那天滿幾年；不知道是哪一年開始的就沒有
 function yearsAt(c, target) {
-  if (c.festival) return null;
+  if (c.festival || bornUnknown(c)) return null;
   if (c.lunar) return c.lunar.year ? (toLunar(target)?.year ?? yearOf(target)) - c.lunar.year || null : null;
   const n = yearOf(target) - yearOf(c.date); return n > 0 ? n : null;
 }
@@ -57,7 +61,7 @@ export function remindersFor(list, { from, to }) {
     const day = addDays(first, i), when = +at(day, c.time || '09:00'), push = (key, title, body) => out.push({ key: `cd-${c.id}-${key}`, at: when, title, body, icon: 'hourglass', open: '#/countdown/' + c.id }); if (when < from || when > to) continue;
     if (c.mode === 'since') { const m = c.remind?.length && milestones(c, day, 1)[0]; if (m?.left === 0) push('m' + m.date, `${c.title}：${m.name}`, '今天剛好滿'); continue; }
     const l = look(c, day); if (l.dir === 'past' || !(c.remind || []).includes(l.days)) continue;
-    push(`${l.target}-${l.days}`, l.days ? `${c.title}：還有 ${l.days} 天` : `今天是${c.title}`, l.years ? `滿 ${l.years} 年` : lunarLine(l.target));
+    push(`${l.target}-${l.days}`, l.days ? `${c.title}：還有 ${l.days} 天` : `今天是${c.title}`, l.years ? turnText(c, l.years) : lunarLine(l.target));
   }
   return out;
 }

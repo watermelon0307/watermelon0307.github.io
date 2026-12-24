@@ -2,14 +2,14 @@
 import { html, useEffect, useMemo } from '../../core/lib.mjs';
 import { Icon, IconBtn, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
-import { route, split } from '../../core/router.mjs';
+import { onScreen } from '../../core/router.mjs';
 import { closeVoice, nowId, voice } from './deck.mjs';
 import { nextOf, skip } from './albums.mjs';
 import { clock } from './logic.mjs';
 import { Cover } from './player.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
-const onPage = (id) => (route.value.id === 'media' && route.value.path[0] === id) || String(split.value || '').includes('/media/' + id);
+const onPage = (id) => onScreen('#/media/' + id);
 export default function Mini() {
   const id = nowId.value,
     more = useMemo(() => !!id && !!store.peek(id) && !!nextOf(store.peek(id)), [id]); // 播放時每一格都會重畫，不能每次都翻整個影音庫

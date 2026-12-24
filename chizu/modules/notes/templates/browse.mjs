@@ -39,7 +39,7 @@ function Card({ t, onOpen }) {
   useEffect(() => { if (t.own || look) return; let on = true; loadGroup(t.group).then((d) => on && set(lookOf(t, d[t.id])), () => {}); return () => { on = false; }; }, [t.id]);
   return html`<button type="button" class="nttp-card" onClick=${() => onOpen(t.id)}><${Mini} blocks=${look?.blocks} type=${look?.type} /><b>${t.title}</b><small>${t.desc || (t.own ? '我的模板' : '')}</small></button>`;
 }
-const has = (t, q) => found([t.title, t.desc, t.group && groupName(t.group)], q);
+const has = (t, q) => found([t.title, t.desc, t.group && groupName(t.group), ...(t.also || [])], q);
 
 export function Browse({ onUse, openId, onOpen, onEdit, onNew }) {
   const [inner, setInner] = useState(null), id = onOpen ? openId : inner, open = onOpen || setInner;

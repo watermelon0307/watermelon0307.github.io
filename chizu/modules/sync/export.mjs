@@ -7,7 +7,7 @@ import { Page, Btn, Field, Options, Note, Progress, download, toast, isPhone } f
 import { packAll, packMarkdown, packICS, packCSV, ALL, sizeText } from '../../sync/index.mjs';
 import { PassFields, passReady, Switch, Oops } from './bits.mjs';
 
-const KINDS = [{ v: 'all', label: '全部', icon: 'archive', sub: '一個檔，之後可以放回來' }, { v: 'markdown', label: '筆記', icon: 'file-text', sub: 'Markdown，Obsidian 打得開' }, { v: 'ics', label: '日程', icon: 'calendar-days', sub: '.ics，行事曆都能匯入' }, { v: 'csv', label: '表格', icon: 'table', sub: 'CSV，待辦、記帳、資料庫' }];
+const KINDS = [{ v: 'all', label: '全部', icon: 'archive', sub: '一個檔，之後可以放回來' }, { v: 'markdown', label: '筆記', icon: 'file-text', sub: 'Markdown，連日程一起，Obsidian 打得開' }, { v: 'ics', label: '日程', icon: 'calendar-days', sub: '.ics，行事曆都能匯入' }, { v: 'csv', label: '表格', icon: 'table', sub: 'CSV，待辦、記帳、資料庫' }];
 const MAKE = { markdown: packMarkdown, ics: packICS, csv: packCSV };
 export default function Export() {
   const pane = usePane(), [kind, setKind] = useState('all'), [seal, setSeal] = useState(false), [secret, setSecret] = useState(false), [files, setFiles] = useState(true), [pass, setPass] = useState(''), [again, setAgain] = useState(''), [tried, setTried] = useState(false), [run, setRun] = useState(null), [bad, setBad] = useState(null), [done, setDone] = useState(null), all = kind === 'all', pick = (v) => { setKind(v); setDone(null); setBad(null); };

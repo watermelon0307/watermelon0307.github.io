@@ -3,10 +3,10 @@ import { html, useMemo, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { me } from '../../../core/account.mjs';
-import { Page, Section, List, Row, Btn, Icon, Input, Field, Toggle, Note, Empty, Spinner, download, sheet, toast } from '../../../core/ui.mjs';
+import { Page, Section, List, Row, Btn, Icon, Input, Field, Toggle, Note, Empty, Spinner, download, sheet, toast, useAsync } from '../../../core/ui.mjs';
 import { specOf, appTables, needsOf } from '../../../genesis/install.mjs';
 import { AppIcon } from '../home/icon.mjs';
-import { sizeText } from '../apps/data.mjs';
+import { sizeText, syncedTo } from '../apps/data.mjs';
 import { build, personalIn, publicOf } from './pack.mjs';
 
 const WAYS = {
@@ -28,10 +28,12 @@ function Give({ id, as }) {
     ${w.web && html`<p class="ge-hmm">資料會存在打開它的那台裝置，你看不到，換一台也不會跟著走。</p>`}
     <${Btn} kind="primary" class="is-wide" disabled=${busy} onClick=${run}>${busy ? html`<${Spinner} size=${16} />${w.web ? '正在打包，大約幾秒' : '正在存'}` : '存成檔案'}</${Btn}></div>`;
 }
+/** 有接同步的話，不能說只存在這台 */
+function Where({ app }) { const [to] = useAsync(() => syncedTo(app.id), [app.id, app.onlyHere]); return html`<p>現在只有你看得到，存在這台裝置${to?.length ? `，也同步到${to.map((x) => `「${x}」`).join('、')}` : ''}。</p>`; }
 export default function Publish({ id }) {
   const pane = usePane(), app = store.get(id), spec = app && !app.deletedAt ? specOf(app) : null; if (!spec) return html`<${Page} title="分享" back><${Empty} icon="app-window" title="找不到這個應用" action=${html`<${Btn} onClick=${() => pane.go('#/genesis/apps')}>回到我的應用</${Btn}>`} /></${Page}>`;
   const needs = needsOf(spec), way = (k) => html`<${Row} key=${k} icon=${WAYS[k].icon} title=${WAYS[k].title} sub=${WAYS[k].sub} onClick=${() => sheet(() => html`<${Give} id=${id} as=${k} />`, { title: WAYS[k].title, size: 's' })} />`;
-  return html`<${Page} class="ge-info ge-pub" title="分享" back=${() => pane.go('#/genesis/apps/' + id)}><header class="ge-of is-big"><${AppIcon} icon=${app.icon} color=${app.color} size=${64} /><div><b>${app.title}</b><p>現在只有你看得到，存在這台裝置。</p></div></header>
+  return html`<${Page} class="ge-info ge-pub" title="分享" back=${() => pane.go('#/genesis/apps/' + id)}><header class="ge-of is-big"><${AppIcon} icon=${app.icon} color=${app.color} size=${64} /><div><b>${app.title}</b><${Where} app=${app} /></div></header>
     <${Section} title="給也用芝芝的人"><${List}>${way('file')}${way('public')}</${List}></${Section}><${Section} title="不用裝芝芝也能用"><${List}>${way('html')}${way('pwa')}</${List}></${Section}><${Section} title="給會寫程式的人"><${List}>${way('spec')}</${List}></${Section}>
     ${needs.length > 0 && html`<${Section} title="對方會看到的權限"><ul class="ge-list">${needs.map((n) => html`<li key=${n.id}><${Icon} n="shield" /><span><b>${n.name}</b><small>${n.why}</small></span></li>`)}</ul></${Section}>`}
     <p class="ge-hmm">芝芝沒有自己的商店，也不會有下載次數或收益。想讓更多人用，就把檔案放到你自己的網站、雲端硬碟或群組。</p></${Page}>`;

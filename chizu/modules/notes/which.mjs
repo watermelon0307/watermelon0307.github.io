@@ -42,9 +42,12 @@ export function askNote(field, { name, near = [] } = {}, verb = '用') {
   const list = [...near, ...newest().filter((o) => !near.includes(o))].slice(0, 5); if (!list.length) return null;
   return { field, text: !name ? `要${verb}哪一則筆記？` : near.length ? `「${name}」是哪一則？` : `找不到「${name}」這則筆記，要${verb}哪一則？`, options: list.map((o) => ({ value: o.id, label: titleOf(o) })) };
 }
-/** 給 match 用：句子裡那一段 → { args, ask }。找得到就填進 field，找不到就問；完全沒得問回 null */
+/** 一則筆記都沒有時填這個：讓工具說「還沒有筆記」，不要把這句話記成待辦 */
+export const NO_NOTE = '這則筆記';
+/** 給 match 用：句子裡那一段 → { args, ask }。找得到就填進 field，找不到就問；不像在說筆記、又沒得問，回 null */
 export async function noteArg(raw, field, ctx, verb) {
-  const w = await whichNote(raw, ctx), q = !w.id && askNote(field, w, verb); return w.id ? { args: { [field]: w.id } } : q ? { args: {}, ask: [q] } : null;
+  const w = await whichNote(raw, ctx), q = !w.id && askNote(field, w, verb); if (w.id) return { args: { [field]: w.id } }; if (q) return { args: {}, ask: [q] };
+  return !String(raw).trim() || /[這那]一?[則篇]|筆記/.test(raw) ? { args: { [field]: NO_NOTE } } : null;
 }
 // ---------- 「今天的筆記」「這週寫的筆記」 ----------
 const SPAN = /^(?:我)?(今天|今日|昨天|前天|這週|本週|這星期|上週|上星期|這個月|本月|上個月|上月)(?:所有|全部)?(?:寫|記|做|改|新增)?(?:過|下)?的?(?:所有|全部|每一則)?的?(?:筆記|文章)$/;

@@ -1,5 +1,5 @@
 // 物件之間的關係：直接連起來的、資料裡寫到的（參加的人、店名、負責人）、筆記裡提到的，全部收成幾組。
-// 純計算：src = { get(id), all(kind), text(o), kindOf(o), into(id) }，測試和畫面共用同一套。
+// 純計算：src = { get(id), all(kind), text(o), kindOf(o), into(id), trips?()→每趟旅行到過哪些地方（見 data.mjs） }，測試和畫面共用同一套。
 import { inverseOf, isPlainRel } from './names.mjs';
 
 const clean = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ''), val = (x) => (typeof x === 'string' ? x : x?.value || '');
@@ -27,13 +27,18 @@ const FIELD = {
   },
   book: { record: (x, me) => me.names.some((n) => clean(x.props?.book) === clean(n)) && {}, quote: (x, me) => me.names.some((n) => clean(x.book || x.source).includes(clean(n))) && {}, webclip: (x, me) => atPlace(x.source, me) && {} }
 };
+/** 這趟旅行哪幾天到過這個地方。排進哪一天的地方用那一天；只寫在城市清單裡的，算出發那天 */
+function daysAt(trip, me) {
+  const here = (p) => !!p && (atPlace(p, me) || near(p, me)), stops = trip.stops.filter((s) => here(s.title) || here(s.spot)), plans = trip.plans.filter((e) => atPlace(e.location, me) || atPlace(e.title, me));
+  if (!stops.length && !plans.length && !trip.spots.some(here)) return null; const days = [...stops.map((s) => s.date), ...plans.map((e) => day(e.startAt))].filter(Boolean); return days.length ? [...new Set(days)].sort() : trip.start ? [trip.start] : [];
+}
 const WRITTEN = ['note', 'journal', 'idea', 'letter', 'webclip', 'quote', 'sticky', 'reflection', 'inbox'];      // 內文提到就算
 export const GROUPS = {
-  person: { name: '人', icon: 'users', of: { person: '認識的人', place: '常一起來的人', book: '相關的人', project: '一起做的人', course: '老師和同學' } }, event: { name: '行程', icon: 'calendar-blank', of: { person: '一起的行程', place: '在這裡的行程' } }, gift: { name: '禮物', icon: 'gift' }, note: { name: '筆記', icon: 'note-pencil', of: { person: '提到他的筆記', place: '提到這裡的筆記', book: '心得和摘錄' } },
+  person: { name: '人', icon: 'users', of: { person: '認識的人', place: '常一起來的人', book: '相關的人', project: '一起做的人', course: '老師和同學' } }, event: { name: '行程', icon: 'calendar-blank', of: { person: '一起的行程', place: '在這裡的行程' } }, trip: { name: '旅行', icon: 'luggage', of: { place: '來這裡的旅行' } }, gift: { name: '禮物', icon: 'gift' }, note: { name: '筆記', icon: 'note-pencil', of: { person: '提到他的筆記', place: '提到這裡的筆記', book: '心得和摘錄' } },
   task: { name: '待辦', icon: 'check-square' }, photo: { name: '照片', icon: 'images', of: { person: '照片', place: '在這裡的照片' } }, media: { name: '影音', icon: 'film-strip' }, expense: { name: '花費', icon: 'coins', of: { person: '一起花的錢', place: '在這裡花的錢' } }, mail: { name: '信件', icon: 'envelope-simple' },
   place: { name: '地點', icon: 'map-pin', of: { person: '有關的地方' } }, project: { name: '專案', icon: 'kanban' }, course: { name: '課程', icon: 'graduation-cap' }, book: { name: '書', icon: 'book' }, work: { name: '作品', icon: 'palette' }, item: { name: '物品', icon: 'package' }, idea: { name: '靈感', icon: 'lightbulb' }, other: { name: '其他', icon: 'link-simple' }
 };
-const ORDER = { person: ['event', 'gift', 'note', 'photo', 'person', 'task', 'expense', 'mail'], place: ['event', 'photo', 'expense', 'person', 'note'], book: ['person', 'note', 'course', 'event'], work: ['person', 'photo', 'media', 'project', 'note'], project: ['task', 'note', 'photo', 'media', 'person', 'event'], course: ['event', 'task', 'person', 'book', 'note'], item: ['place', 'person', 'photo', 'expense', 'note'], idea: ['photo', 'media', 'work', 'note'], event: ['person', 'place', 'photo', 'note', 'expense'] };
+const ORDER = { person: ['event', 'gift', 'note', 'photo', 'person', 'task', 'expense', 'mail'], place: ['trip', 'event', 'photo', 'expense', 'person', 'note'], book: ['person', 'note', 'course', 'event'], work: ['person', 'photo', 'media', 'project', 'note'], project: ['task', 'note', 'photo', 'media', 'person', 'event'], course: ['event', 'task', 'person', 'book', 'note'], item: ['place', 'person', 'photo', 'expense', 'note'], idea: ['photo', 'media', 'work', 'note'], event: ['person', 'place', 'photo', 'note', 'expense'] };
 const KIND_GROUP = { event: 'event', gathering: 'event', holiday: 'event', task: 'task', habit: 'task', note: 'note', journal: 'note', webclip: 'note', quote: 'note', sticky: 'note', reflection: 'note', letter: 'note', inbox: 'note', expense: 'expense', receipt: 'expense', mail: 'mail', person: 'person', place: 'place', project: 'project', goal: 'project', course: 'course', textbook: 'book', idea: 'idea', canvas: 'work', dance: 'work', board: 'work' };
 const groupOf = (x, src) => (x.kind === 'media' ? (x.mediaType === 'image' ? 'photo' : 'media') : x.kind === 'record' ? { book: 'book', work: 'work', item: 'item', place: 'place', idea: 'idea' }[src.kindOf(x)] || 'other' : KIND_GROUP[x.kind] || 'other');
 export const whenOf = (x) => x.startAt || x.date || x.due || x.msgs?.[x.msgs.length - 1]?.at || x.at || x.takenAt || (x.kind === 'task' ? x.doneAt : null) || null;
@@ -41,10 +46,11 @@ export const whenOf = (x) => x.startAt || x.date || x.due || x.msgs?.[x.msgs.len
 /** 一個物件的所有關係 → [{ key, name, icon, items:[{ id, o, rel, when, note, sum, how }] }]。how：link 連起來的／field 資料裡的／text 內文提到 */
 export function relationsOf(o, src) {
   if (!o) return []; const type = src.kindOf(o), me = { ...o, names: namesOf(o), emails: new Set((o.emails || []).map((e) => clean(val(e))).filter(Boolean)) }, found = new Map();
-  const add = (x, more) => { if (!x || x.id === o.id || x.deletedAt || x.kind === 'collection') return; const old = found.get(x.id); if (old) { if (isPlainRel(old.rel) && !isPlainRel(more.rel)) old.rel = more.rel; if (more.group) old.group = more.group; if (more.how === 'link') old.how = 'link'; return; } found.set(x.id, { id: x.id, o: x, when: whenOf(x), sum: x.kind === 'expense' ? +x.amount || 0 : 0, rel: '', how: 'link', ...more }); };
+  const add = (x, more) => { if (!x || x.id === o.id || x.deletedAt || x.kind === 'collection') return; const old = found.get(x.id); if (old) { if (isPlainRel(old.rel) && !isPlainRel(more.rel)) old.rel = more.rel; if (more.group) old.group = more.group; if (more.how === 'link') old.how = 'link'; if (more.days) Object.assign(old, { days: more.days, when: more.when }); return; } found.set(x.id, { id: x.id, o: x, when: whenOf(x), sum: x.kind === 'expense' ? +x.amount || 0 : 0, rel: '', how: 'link', ...more }); };
   for (const l of o.links || []) add(src.get(l.to), { rel: l.rel || '相關', how: 'link' });
   for (const { from, link } of src.into(o.id)) add(from, { rel: inverseOf(link.rel, link.back), how: 'link' });
   for (const [kind, read] of Object.entries(FIELD[type] || {})) for (const x of src.all(kind)) { const hit = read(x, me); if (hit) add(x, { how: 'field', ...hit }); }
+  if (type === 'place') for (const t of src.trips?.() || []) { const days = daysAt(t, me); if (!days) continue; add(t.o, { group: 'trip', how: 'field', when: days[0] || null, days }); if (found.get(t.mirror)?.how === 'field') found.delete(t.mirror); }       // 日曆上「整趟」那一條和旅行是同一件事
   // 專案、課程這種用欄位掛上去的
   if (['project', 'course'].includes(o.kind)) for (const kind of ['task', 'event', 'expense', 'note', 'media']) for (const x of src.all(kind)) if (x.projectId === o.id || x.courseId === o.id) add(x, { how: 'field' });
   if (me.names.length) for (const kind of WRITTEN) for (const x of src.all(kind)) if (!found.has(x.id) && mentions(src.text(x), me.names)) add(x, { rel: '提到', how: 'text' });
@@ -59,7 +65,7 @@ function companions(items, src) { const n = new Map(); for (const it of items) f
 
 /** 上面那一行重點：去過幾次、上次是哪天、下次是哪天、花了多少 */
 export function factsOf(groups, now) {
-  const g = (k) => groups.find((x) => x.key === k)?.items || [], today = day(now), seen = g('event').filter((i) => i.when), past = seen.filter((i) => day(i.when) <= today), next = seen.filter((i) => day(i.when) > today), days = new Set(past.map((i) => day(i.when))), money = g('expense').reduce((s, i) => s + (i.o.type === 'in' ? 0 : i.sum), 0);
+  const g = (k) => groups.find((x) => x.key === k)?.items || [], today = day(now), seen = [...g('event').filter((i) => i.when), ...g('trip').flatMap((i) => i.days.map((when) => ({ when })))].sort((a, b) => String(b.when).localeCompare(String(a.when))), past = seen.filter((i) => day(i.when) <= today), next = seen.filter((i) => day(i.when) > today), days = new Set(past.map((i) => day(i.when))), money = g('expense').reduce((s, i) => s + (i.o.type === 'in' ? 0 : i.sum), 0);
   return { times: days.size, last: past[0]?.when || null, next: next[next.length - 1]?.when || null, spent: Math.round(money), photos: g('photo').length, notes: g('note').length };
 }
 /** 時間線：有日期的全部排在一起，新的在上面 → [{ month, items }] */

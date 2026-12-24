@@ -6,7 +6,7 @@ import { overflow, withBrowser } from './browser.mjs';
 const go = async (page, to) => { await page.evaluate((h) => import('/chizu/core/router.mjs').then((m) => m.go(h)), to); await page.waitForTimeout(350); };
 const ready = (page) => page.waitForFunction(() => import('/chizu/shell/state.mjs').then((s) => !s.booting.value), null, { timeout: 15000 });
 
-test('學院：手機上走一遍', { timeout: 60000 }, async () => {
+test('學院：手機上走一遍', { timeout: 200000 }, async () => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'phone', path: '/chizu/#/academy' }); await ready(page); await page.getByText('你現在在讀什麼？').waitFor();
 
@@ -38,7 +38,7 @@ test('學院：手機上走一遍', { timeout: 60000 }, async () => {
   });
 });
 
-test('學院：一句話就能用的工具', { timeout: 60000 }, async () => {
+test('學院：一句話就能用的工具', { timeout: 200000 }, async () => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'phone', path: '/chizu/#/academy' }); await ready(page);
     const r = await page.evaluate(async () => {

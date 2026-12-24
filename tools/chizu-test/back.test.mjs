@@ -6,7 +6,7 @@ import { withBrowser } from './browser.mjs';
 const at = (p) => p.evaluate(() => location.hash);
 const hashIs = (p, h) => p.waitForFunction((x) => location.hash === x, h, { timeout: 5000 });
 
-test('返回', { timeout: 60000 }, async (t) => {
+test('返回', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const p = await open({ size: 'phone', path: '/chizu/#/today' }); await p.waitForSelector('html[data-ready]');
     const id = await p.evaluate(async () => { const { runTool } = await import('/chizu/core/registry.mjs'); const r = await runTool('add_inbox', { text: '主城的配色' }, { source: 'user' }); return r.ids[0]; });

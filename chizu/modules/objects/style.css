@@ -49,7 +49,7 @@
 .ob-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px; } .ob-photos a { aspect-ratio: 1; overflow: hidden; border-radius: var(--r-s); background: var(--fill); } .ob-photos img { width: 100%; height: 100%; object-fit: cover; }
 .ob-tl { max-width: 560px; } .ob-tl section { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; } .ob-tl h4 { padding-top: 5px; font-size: var(--fs-b); font-weight: var(--w-t); line-height: 1.4; } .ob-tl h4 small { display: block; font: 400 var(--fs-x)/1.4 var(--f-num); color: var(--ink-3); }
 .ob-tl ol { padding: 0 0 18px 16px; border-left: 1px solid var(--line); } .ob-tl li { display: grid; grid-template-columns: 22px 18px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 34px; color: var(--ink-3); --ic: 16px; } .ob-tl li time { font-family: var(--f-num); font-size: var(--fs-s); text-align: right; } .ob-tl li a, .ob-tl li span { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ob-graph { height: min(56vh, 460px); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-l); }
+.ob-graph { height: min(calc(var(--pane-h, 100vh) * .56), 460px); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-l); }
 
 /* 表單 */
 .ob-new-2 { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } .ob-drop { display: grid; place-items: center; align-content: center; gap: 4px; width: 96px; height: 76px; overflow: hidden; border: 1px dashed var(--line-2); border-radius: var(--r-m); font-size: var(--fs-x); color: var(--ink-3); } .ob-drop.has-pic { border: 0; } .ob-drop img { width: 100%; height: 100%; object-fit: cover; }

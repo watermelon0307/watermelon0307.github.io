@@ -1,9 +1,10 @@
-// 六個預設空間和九個預設情境。只是起點，進去以後怎麼改都會記住。
+// 七個預設空間和九個預設情境。只是起點，進去以後怎麼改都會記住。
 export const SPACES = [
   { id: 'space_study', title: '學習', icon: 'graduation-cap', color: '#A9CBE0', desc: '課表、教材、考試、複習', theme: 'sea', today: 'study', persona: 'teacher', first: '#/academy', pins: ['today', 'academy', 'calendar', 'notes', 'cards', 'focus', 'tasks'] },
   { id: 'space_create', title: '創作', icon: 'palette', color: '#F2B5BC', desc: '立繪、素材、劇本、參考板', theme: 'berry', today: 'day', persona: 'designer', first: '#/gallery', pins: ['today', 'gallery', 'assets', 'board', 'canvas', 'writer', 'projects'] },
   { id: 'space_dev', title: '開發', icon: 'code-xml', color: '#9ED3BD', desc: '程式碼、需求、GitHub', theme: 'mint', today: 'work', persona: 'engineer', first: '#/projects', pins: ['today', 'projects', 'dev', 'tasks', 'snippets', 'notes', 'canvas'] },
   { id: 'space_life', title: '生活', icon: 'sprout', color: '#B5CC95', desc: '日記、生活紀錄、待辦', theme: 'matcha', today: 'morning', persona: 'chizu', first: '#/today', pins: ['today', 'journal', 'tasks', 'calendar', 'habits', 'ledger', 'kitchen'] },
+  { id: 'space_family', title: '家庭', icon: 'users', color: '#EBC08B', desc: '家裡的日程、家事、採買', theme: 'caramel', today: 'morning', persona: 'chizu', first: '#/home/us', pins: ['today', 'home', 'calendar', 'kitchen', 'things', 'contacts', 'album'] },
   { id: 'space_office', title: '辦公', icon: 'briefcase', color: '#CFCBC4', desc: '文件、會議、專案', theme: 'plain', today: 'work', persona: 'secretary', first: '#/today', pins: ['today', 'inbox', 'tasks', 'calendar', 'meeting', 'projects', 'notes', 'contacts'] },
   { id: 'space_private', title: '私人', icon: 'lock-keyhole', color: '#B8B0DF', desc: '私密筆記、個人收藏', theme: 'taro', today: 'night', persona: 'chizu', first: '#/notes', pins: ['today', 'notes', 'journal', 'collection', 'keepsake', 'mood'] }
 ];

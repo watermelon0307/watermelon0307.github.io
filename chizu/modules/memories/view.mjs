@@ -16,7 +16,7 @@ const book = () => import('./book.mjs').then((m) => m.default), life = () => imp
 export const tabsOf = (value) => { const n = capsules().filter((c) => stateOf(c) === 'ready').length; return html`<${Tabs} base="memories" value=${value} label="回憶館" list=${[['', '回憶'], ['map', '人生地圖'], ['capsule', '時光膠囊', n], ['report', '一年']]} />`; };
 export default function Memories({ path = [], query = {} }) {
   const [a = '', b = ''] = path; if (b && ['day', 'trip', 'with', 'month', 'm'].includes(a)) return html`<${Lazy} key=${a + b} load=${book} type=${a} id=${b} />`;
-  if (a === 'map') return html`<${Lazy} load=${life} tabs=${tabsOf} />`; if (a === 'capsule') return html`<${Lazy} key=${b} load=${capsule} id=${b} tabs=${tabsOf} />`; if (a === 'report') return html`<${Lazy} load=${report} year=${b} tabs=${tabsOf} />`; return html`<${Home} add=${a === 'new'} photo=${query.photo} />`;
+  if (a === 'map') return html`<${Lazy} load=${life} tabs=${tabsOf} />`; if (a === 'capsule') return html`<${Lazy} key=${b} load=${capsule} id=${b} note=${query.note} tabs=${tabsOf} />`; if (a === 'report') return html`<${Lazy} load=${report} year=${b} tabs=${tabsOf} />`; return html`<${Home} add=${a === 'new'} photo=${query.photo} />`;
 }
 export async function write(more) { return (await import('./edit.mjs')).editMemory(null, more); }
 

@@ -11,21 +11,23 @@ import { nameOf, writeNote, draftOf, tidyUp, markOpened, wordsOf, isSealed, fold
 import { homeOfBlock } from '../links.mjs';
 import * as ops from '../ops.mjs';
 import { useExt } from '../ext.mjs';
+import { asideIn, setAside, ASIDE_ROOM } from '../list/scope.mjs';
 import { pageMenu } from './menu.mjs';
 import { Cover, Title, MetaLine } from './head.mjs';
 import { Aside } from './aside.mjs';
+import { useRemarks, RemarkBox } from './remarks.mjs';
 import { Locked, useOpen } from './locked.mjs';
 import { ReadBar } from './read.mjs';
 import { Source } from './source.mjs';
 import { ReviewBar, saveReview } from './review.mjs';
 
 const EMPTY_BLOCKS = [];
-/** head：換掉標題列左邊的內容；tabs：標題列下面多一條（每日筆記的日期列）；hideTitle：內文上面不放標題 */
-export function NotePage({ id, query = {}, columns, head, tabs, hideTitle }) {
+/** head：換掉標題列左邊的內容；tabs：標題列下面多一條（每日筆記的日期列）；hideTitle：內文上面不放標題；alone：左邊的清單收起來了；auto：不是自己點開的，是清單旁邊順便放的 */
+export function NotePage({ id, query = {}, columns, head, tabs, hideTitle, alone, auto }) {
   const pane = usePane(), kept = store.get(id), note = kept || draftOf(id);
   if (!note) return html`<${Page} title="筆記" back=${pane.back}><${Empty} icon="file-question-mark" title="找不到這則筆記" text="可能已經永久刪除，或還沒同步到這台裝置。" action=${html`<${Btn} onClick=${() => pane.go('#/notes')}>回到筆記</${Btn}>`} /></${Page}>`;
   if (note.deletedAt) return html`<${Page} title=${nameOf(note)} back=${pane.back}><${Empty} icon="trash-2" title="這則筆記在垃圾桶裡" action=${html`<${Btn} icon="undo-2" onClick=${() => { store.restore(id); toast('放回來了', { undo: true }); }}>放回來</${Btn}>`} /></${Page}>`;
-  return html`<${Opened} key=${id} note=${note} ...${{ query, columns, head, tabs, hideTitle }} />`;
+  return html`<${Opened} key=${id} note=${note} ...${{ query, columns, head, tabs, hideTitle, alone, auto }} />`;
 }
 
 // 上鎖、深度封存、別的地方存成純 Markdown 的，先變成可以寫的樣子
@@ -43,13 +45,13 @@ function Broken({ note, columns }) {
   return html`<${Page} title=${nameOf(note)} back=${!columns && pane.back}><${Empty} icon="triangle-alert" title="這則筆記的內容有些地方壞掉了" text="可能是同步到一半，或被別的程式改過。修復會留下讀得懂的部分，現在的樣子也會存成一個版本。" action=${html`<${Btn} kind="primary" onClick=${async () => { await ops.repair(note.id); toast('修好了'); }}>修復這則筆記</${Btn}>`} /></${Page}>`;
 }
 
-function Sheet({ note, query, columns, head, tabs, hideTitle }) {
+function Sheet({ note, query, columns, head, tabs, hideTitle, alone, auto }) {
   const id = note.id, pane = usePane(), box = useRef(), scroll = useRef(), api = useRef(null), dim = useSize(box), narrow = pane.size === 'narrow', now = useRef(note); now.current = note;
-  const [mode, setMode] = useState(query.read ? 'read' : 'edit'), [aside, setAside] = useState(() => !narrow && settings.peek('notes.aside', false)), zen = mode === 'zen', read = mode === 'read', float = !!query.float;
+  const [mode, setMode] = useState(query.read ? 'read' : 'edit'), [sheetOn, setSheet] = useState(false), aside = narrow ? sheetOn : asideIn(pane), zen = mode === 'zen', read = mode === 'read', float = !!query.float;
   const types = useExt('types'), share = useExt('share'), ai = useExt('ai'), Body = useBody(types.bodies?.[note.type]), Strip = useBody(types.strips?.[note.type], true), blocks = note.review?.blocks || note.blocks || EMPTY_BLOCKS;
-  const width = dim?.width || dim?.w || pane.width || 0, dock = aside && width >= 880;
+  const width = dim?.width || dim?.w || pane.width || 0, dock = aside && width >= ASIDE_ROOM, beside = aside && (dock || !auto);
   // 手機在打字的時候把底下那一排收起來，畫面多一行，也不會跟編輯列疊在一起
-  const only = settings.get('notes.only', false), [typing, setTyping] = useState(false), typed = (e) => setTyping(e.type === 'focusin' && e.target.matches('textarea,input,[contenteditable]'));
+  const only = alone ?? settings.get('notes.only', false), [typing, setTyping] = useState(false), typed = (e) => setTyping(e.type === 'focusin' && e.target.matches('textarea,input,[contenteditable]'));
   useBare(zen || read || float || (narrow && typing));
 
   // ---------- 存 ----------
@@ -80,24 +82,27 @@ function Sheet({ note, query, columns, head, tabs, hideTitle }) {
   usePlace(isSealed(note) || note.draft ? null : { title: nameOf(note), ids: [id], text: wordsOf(note).slice(0, 6000), apply: (md) => import('../../../fmt/md.mjs').then((m) => api.current?.insert(m.mdToBlocks(md).blocks, null, { focus: true })) });
   useHotkey('mod+shift+e', () => setMode(read ? 'edit' : 'read'), { allowInput: true });
   useHotkey('escape', () => { if (zen || read) setMode('edit'); });
-  const toggleAside = () => { const v = !aside; setAside(v); if (!narrow) settings.set('notes.aside', v); };
+  const toggleAside = () => (narrow ? setSheet(!aside) : setAside(pane, !beside));
+  // 清單是為了右欄才收起來的，要清單就先把右欄關掉
+  const toggleList = () => { const mine = settings.peek('notes.only', false); if (only && !mine) return setAside(pane, false); settings.set('notes.only', !mine); };
   const openMenu = (e) => menu(e.currentTarget, pageMenu({ note, api: api.current, mode, setMode, pane, at: e.currentTarget, share: share.openShare, ai, types, openAside: () => setAside(true) }));
 
   const crumb = html`<button type="button" class="nt-crumb" onClick=${(e) => import('../acts.mjs').then((m) => m.askMove(e.currentTarget, [id]))} disabled=${note.draft} aria-label="位置：${folderPath(homeOf(note))}"><${Icon} n=${homeOf(note) ? 'folder' : 'inbox'} /><span>${folderPath(homeOf(note))}</span></button>`;
+  const remarks = useRemarks(note, save);
   // 手機翻每日筆記時多半只是看，不要每翻一天就跳出鍵盤那一列
-  const editor = { blocks, readOnly: read, checkable: true, noteId: id, apiRef: api, onLink, label: nameOf(note), autoFocus: !!note.draft && !(note.daily && isTouch.peek()), onChange: (list, info) => save({ blocks: list }, info), onLeave: (way) => way === 'up' && focusTitle() };
+  const editor = { ...remarks, blocks, readOnly: read, checkable: true, noteId: id, apiRef: api, onLink, label: nameOf(note), autoFocus: !!note.draft && !(note.daily && isTouch.peek()), onChange: (list, info) => save({ blocks: list }, info), onLeave: (way) => way === 'up' && focusTitle() };
   return html`<div class=${cx('nt-page-w', dock && 'has-aside', zen && 'is-zen', read && 'is-read', float && 'is-float', note.wide && 'is-wide')} ref=${box} style=${note.color ? { '--nc': note.color } : undefined}>
-    <${Page} class=${cx('nt-page', note.color && 'has-c')} tabs=${!zen && !float && tabs} flush scrollRef=${scroll} headless=${float} back=${!columns && !float && pane.back} title=${head || html`${!zen && columns && html`<${IconBtn} n=${only ? 'panel-left-open' : 'panel-left-close'} label=${only ? '打開清單' : '只看這一則'} class="nt-only" onClick=${() => settings.set('notes.only', !only)} />`}${crumb}`}
-      actions=${zen ? html`<${Btn} size="s" onClick=${() => setMode('edit')}>離開全畫面</${Btn}>` : html`${share.openShare && !note.draft && html`<${IconBtn} n="share-2" label="分享" onClick=${() => share.openShare([id])} />`}<${IconBtn} n="panel-right" label="大綱、連結與資料" on=${aside} onClick=${toggleAside} /><${IconBtn} n="ellipsis" label="更多" onClick=${openMenu} />`}>
+    <${Page} class=${cx('nt-page', note.color && 'has-c')} tabs=${!zen && !float && tabs} flush scrollRef=${scroll} headless=${float} back=${!columns && !float && pane.back} title=${head || html`${!zen && columns && html`<${IconBtn} n=${only ? 'panel-left-open' : 'panel-left-close'} label=${only ? '打開清單' : '只看這一則'} class="nt-only" onClick=${toggleList} />`}${crumb}`}
+      actions=${zen ? html`<${Btn} size="s" onClick=${() => setMode('edit')}>離開全畫面</${Btn}>` : html`${share.openShare && !note.draft && html`<${IconBtn} n="share-2" label="分享" onClick=${() => share.openShare([id])} />`}<${IconBtn} n="panel-right" label="大綱、連結與資料" on=${beside} onClick=${toggleAside} /><${IconBtn} n="ellipsis" label="更多" onClick=${openMenu} />`}>
       <div class="nt-paper"><${Cover} note=${note} save=${save} locked=${read} />
         <article class="nt-in" onFocusIn=${typed} onFocusOut=${typed}>${!hideTitle && html`<${Title} note=${note} save=${save} readOnly=${read} toBody=${() => api.current?.focus(undefined, 'start')} />`}
           <${MetaLine} note=${note} save=${save} badge=${share.badge?.(note)} />
           ${note.review && html`<${ReviewBar} note=${note} />`}
           ${Strip && html`<${Strip} note=${note} save=${save} api=${api.current} />`}
-          ${mode === 'source' ? html`<${Source} note=${note} save=${save} onDone=${() => setMode('edit')} />` : Body ? html`<${Body} note=${note} readOnly=${read} save=${save} apiRef=${api} narrow=${narrow} />` : html`<${BlockEditor} key=${id + (note.review ? ':r' : '')} ...${editor} />`}
+          ${mode === 'source' ? html`<${Source} note=${note} save=${save} onDone=${() => setMode('edit')} />` : Body ? html`<${RemarkBox} value=${remarks}><${Body} note=${note} readOnly=${read} save=${save} apiRef=${api} narrow=${narrow} /></${RemarkBox}>` : html`<${BlockEditor} key=${id + (note.review ? ':r' : '')} ...${editor} />`}
         </article></div></${Page}>
     ${read && html`<${ReadBar} note=${note} box=${box} onExit=${() => setMode('edit')} />`}
-    ${aside && html`<${Aside} note=${note} save=${save} api=${api} dock=${dock} ai=${ai} onClose=${toggleAside} />`}</div>`;
+    ${beside && html`<${Aside} note=${note} save=${save} api=${api} dock=${dock} ai=${ai} onClose=${toggleAside} />`}</div>`;
 }
 // 類型自己的畫面；quiet：只是多一條小工具，沒載入到就不說
 function useBody(load, quiet) {

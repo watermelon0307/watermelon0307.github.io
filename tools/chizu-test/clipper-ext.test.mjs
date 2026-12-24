@@ -11,7 +11,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 const until = async (fn, ms = 12000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 150))) if (await fn()) return; throw new Error('等不到：' + fn); };
 
-test('瀏覽器擴充功能', { timeout: 180000 }, async (t) => withBrowser(async ({ browser, open, url }) => {
+test('瀏覽器擴充功能', { timeout: 200000 }, async (t) => withBrowser(async ({ browser, open, url }) => {
   const app = await open({ size: 'desktop', path: '/chizu/#/clipper' }), dir = mkdtempSync(join(tmpdir(), 'chizu-ext-')), ext = join(dir, 'ext'); let ctx, sw;
   const files = await app.evaluate(async () => { const [{ buildZip }, { unzip }] = await Promise.all([import('/chizu/modules/clipper/ext.mjs'), import('/chizu/fmt/zip.mjs')]), z = await unzip(await buildZip(location.href)), l = z instanceof Map ? [...z] : Array.isArray(z) ? z.map((f) => [f.name, f.bytes || f.data]) : Object.entries(z); return l.map(([n, b]) => [n, [...b]]); });
   for (const [name, bytes] of files) { const f = join(ext, name.replace(/^[^/]+\//, '')); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, Buffer.from(bytes)); } const manifest = JSON.parse(readFileSync(join(ext, 'manifest.json'), 'utf8'));

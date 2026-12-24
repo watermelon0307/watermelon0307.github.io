@@ -1,7 +1,7 @@
 // 關鍵詞、標籤、標題。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keywords, suggestTags, suggestTitle } from '../../chizu/text/keywords.mjs';
+import { keywords, suggestTags, suggestTitle } from '../../chizu/text/index.mjs';
 import { SearchIndex } from '../../chizu/text/search.mjs';
 import { CORPUS, VAULT_TAGS } from './text-corpus.test.mjs';
 

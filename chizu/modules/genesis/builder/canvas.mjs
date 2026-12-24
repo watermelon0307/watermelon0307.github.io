@@ -1,31 +1,35 @@
 // 中間的畫布：真的在跑的畫面，點哪裡選哪裡，拖到哪裡就放到哪裡。選取框畫在畫面上面一層，不會影響排版。
-import { html, useEffect, useLayoutEffect, useRef, useState } from '../../../core/lib.mjs';
+import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../../core/lib.mjs';
 import { Icon, IconBtn, Seg, cx, menu, useSize, useLatest, dragPress, dragScroll } from '../../../core/ui.mjs';
 import { AppRunner, compOf, findNode } from '../../../genesis/index.mjs';
-import { labelOf } from './state.mjs';
+import { labelOf, fakeOrOwn } from './state.mjs';
 
 export const DEVICES = { phone: [390, 720, '手機', 'smartphone'], tablet: [820, 1000, '平板', 'tablet'], desktop: [1200, 760, '桌面', 'monitor'] };
 export const SIZE_OF = { phone: 'narrow', tablet: 'mid', desktop: 'wide' };
 export const DevicePick = ({ ed, small }) => html`<${Seg} size="s" value=${ed.device.value} label="用什麼尺寸看" options=${Object.entries(DEVICES).map(([v, [, , label, icon]]) => ({ v, icon, ...(small ? { title: label } : { label }) }))} onChange=${(v) => { ed.device.value = v; }} />`;
 const rel = (r, b) => ({ x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }), FRACS = [['1/4', 1 / 4], ['1/3', 1 / 3], ['1/2', 1 / 2], ['2/3', 2 / 3], ['3/4', 3 / 4], ['full', 1]];
 
-export function Canvas({ ed, phone, bottom = 0 }) {
-  const app = ed.app, spec = ed.spec, screen = ed.screen.value, dev = phone ? 'phone' : ed.device.value, view = useRef(), fit = useRef(), frame = useRef(), dim = useSize(view), [h, setH] = useState(0), [W0, H] = DEVICES[dev], W = phone ? dim?.w || 390 : W0, s = phone ? 1 : Math.min(1, Math.max(0.3, ((dim?.w || W + 48) - 48) / W)), dialog = spec.dialogs.some((d) => d.id === screen), min = phone ? Math.max(320, (dim?.h || 600) - bottom) : H;
+const HINT = { phone: '從下面的「加元件」放一個進來', wide: '從左邊拖一個元件進來', mid: '按上面的「元件」，挑一個放進來' };
+export function Canvas({ ed, phone, wide, bottom = 0 }) {
+  const app = ed.app, spec = ed.spec, screen = ed.screen.value, dev = phone ? 'phone' : ed.device.value, view = useRef(), fit = useRef(), frame = useRef(), dim = useSize(view), [h, setH] = useState(0), [W0, H] = DEVICES[dev], W = phone ? dim?.w || 390 : W0, s = phone ? 1 : Math.min(1, Math.max(0.3, ((dim?.w || W + 48) - 48) / W)), dialog = spec.dialogs.some((d) => d.id === screen), min = phone ? Math.max(320, (dim?.h || 600) - bottom) : H, tall = phone ? min : Math.max(420, Math.min(H, ((dim?.h || H) - 48) / s));
   useLayoutEffect(() => { const el = frame.current, ro = new ResizeObserver(() => setH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { ed.dropAt = (x, y, ids = []) => dropAt(ed, view.current, frame.current, x, y, ids); return () => { ed.dropAt = null; }; }, [ed]);
-  useEffect(() => dragPress(frame.current, { delay: 320, skip: '.gn-ni,.gn-tabs button',
+  useEffect(() => dragPress(frame.current, { delay: 320, skip: '.gn-ni,.gn-tabs button,.is-live *',
     begin: (_, t) => { const g = t.el.closest('[data-gid]'); if (!g) return false; const id = g.dataset.gid, l = ed.sel.peek(), ids = l.includes(id) ? l : l.find((x) => g.closest(`[data-gid="${x}"]`)) ? [l.find((x) => g.closest(`[data-gid="${x}"]`))] : [id]; ed.fromCanvas = ids[0]; ed.select(ids); startDrag(ed, { ids, label: ids.length > 1 ? `${ids.length} 個元件` : labelOf(findNode(ed.peek(), ids[0])?.node) }, t.x, t.y); return true; },
     move: (e) => moveDrag(ed, e.clientX, e.clientY), end: (_, _s, stop) => endDrag(ed, stop) }), [ed]);
   // 選到看不見的東西（從圖層、錯誤清單點過來）就捲過去
   const sel = ed.sel.value; useEffect(() => { if (!sel[0] || ed.fromCanvas === sel[0]) return; const el = frame.current.querySelector(`[data-gid="${sel[0]}"]`), v = view.current; if (!el) return; const a = el.getBoundingClientRect(), b = v.getBoundingClientRect(); if (a.top < b.top + 40 || a.bottom > b.bottom - 40 - bottom) v.scrollBy({ top: a.top - b.top - Math.max(48, (b.height - bottom - a.height) / 2), behavior: 'smooth' }); }, [sel[0], screen]);
+  // 試一下：同一個框換成真的在跑的，資料是試用的；從現在編輯的這一頁開始
+  const trying = ed.trying.value, live = useRef(null), rows = useMemo(() => (trying ? fakeOrOwn(ed.peek()) : null), [trying]);
+  useEffect(() => { if (!trying || !live.current) return; ed.trial.value = live.current; ed.showTrial(ed.screen.peek()); }, [trying]);
   const click = (e) => {
     const t = e.target; if (t.closest('.gn-ni, .gn-tabs button')) return; if (!t.closest('[data-tab]')) { e.preventDefault(); e.stopPropagation(); } const id = t.closest('[data-gid]')?.dataset.gid, now = ed.sel.peek(); ed.fromCanvas = id;
     if (!id) return ed.select([]); if (e.shiftKey || e.metaKey || e.ctrlKey) return ed.select(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]); ed.select([id]);
   }, twice = (e) => { const id = e.target.closest('[data-gid]')?.dataset.gid; if (id) ed.focus.value = { id, at: Date.now() }; };
-  return html`<div class=${cx('gb-view', phone && 'is-phone')} ref=${view} style=${{ '--gb-bottom': bottom + 'px' }} onClick=${(e) => { if (e.target === e.currentTarget) ed.select([]); }}><div class="gb-fit" ref=${fit} style=${{ width: W * s + 'px', height: (h || min) * s + 'px' }}>
-    <div class=${cx('gb-dev', 'd-' + dev, dialog && 'is-dialog', phone && 'is-full')} ref=${frame} style=${{ width: W + 'px', '--dev-h': min + 'px', transform: s === 1 ? undefined : `scale(${s})` }} onClickCapture=${click} onDblClick=${twice} onPointerOver=${(e) => { if (e.pointerType === 'mouse') ed.hover.value = e.target.closest('[data-gid]')?.dataset.gid || null; }} onPointerLeave=${() => { ed.hover.value = null; }}>
-      <${AppRunner} app=${app} design screen=${screen} size=${SIZE_OF[dev]} mode=${ed.night.value} apiRef=${ed.rt} onNavigate=${(id) => id && ed.open(id)} />
-    </div><${Overlay} ed=${ed} frame=${frame} fit=${fit} phone=${phone} spec=${spec} /></div></div>`;
+  return html`<div class=${cx('gb-view', phone && 'is-phone')} ref=${view} style=${{ '--gb-bottom': bottom + 'px' }} onClick=${(e) => { if (e.target === e.currentTarget) ed.select([]); }}><div class="gb-fit" ref=${fit} style=${{ width: W * s + 'px', height: (trying ? tall : h || min) * s + 'px' }}>
+    <div class=${cx('gb-dev', 'd-' + dev, trying ? 'is-live' : dialog && 'is-dialog', phone && 'is-full')} ref=${frame} style=${{ width: W + 'px', height: trying ? tall + 'px' : undefined, '--dev-h': (trying ? tall : min) + 'px', transform: s === 1 ? undefined : `scale(${s})` }} onClickCapture=${trying ? undefined : click} onDblClick=${trying ? undefined : twice} onPointerOver=${(e) => { if (e.pointerType === 'mouse' && !trying) ed.hover.value = e.target.closest('[data-gid]')?.dataset.gid || null; }} onPointerLeave=${() => { ed.hover.value = null; }}>
+      ${trying ? html`<${AppRunner} key="try" app=${app} memory rows=${rows} size=${SIZE_OF[dev]} mode=${ed.night.value} apiRef=${live} />` : html`<${AppRunner} key="edit" app=${app} design screen=${screen} size=${SIZE_OF[dev]} mode=${ed.night.value} apiRef=${ed.rt} hint=${HINT[phone ? 'phone' : wide ? 'wide' : 'mid']} onNavigate=${(id) => id && ed.open(id)} />`}
+    </div>${!trying && html`<${Overlay} ed=${ed} frame=${frame} fit=${fit} phone=${phone} spec=${spec} />`}</div></div>`;
 }
 
 // ---------- 選取框 ----------

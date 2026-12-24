@@ -4,7 +4,7 @@ import { settings } from '../../core/settings.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { listenTopic } from '../../connect/index.mjs';
 import { signal } from '../../core/lib.mjs';
-import { ANSWER, findCodes, unpack, newKeys, unlock, joinParts } from './fill/pack.mjs';
+import { ANSWER, findCodes, unpack, newKeys, unlock, joinParts, okTopic } from './fill/pack.mjs';
 import { finalAnswers } from './fill/logic.mjs';
 import { cleanAnswers, cleanParcel } from './clean.mjs';
 import { take, formTitle, isClosed } from './model.mjs';
@@ -13,9 +13,9 @@ const calc = async (form) => (form.questions.some((q) => q.type === 'calc') ? (a
 /** 收下一包（已經解開的）。→ 'added' | 'again' | 'lost' | 'broken' */
 async function keep(raw, via, out) {
   const p = cleanParcel(raw); if (!p) return 'broken'; const form = store.peek(p.f); if (!form || form.deletedAt || form.kind !== 'form') return 'lost';
-  const rec = await take(form.id, { ...p, a: finalAnswers(form, cleanAnswers(form, p.a), { calculate: await calc(form), now: new Date(p.at) }) }, { via, undo: via !== 'ntfy' }); if (!rec) return 'again'; out.ids.push(rec.id); out.forms.add(form.id); return 'added';
+  const rec = await take(form.id, { ...p, a: finalAnswers(form, cleanAnswers(form, p.a), { calculate: await calc(form), now: new Date(p.at) }) }, { via, undo: via !== 'ntfy' }); if (p.r) out.refs.push(p.r); if (!rec) return 'again'; out.ids.push(rec.id); out.forms.add(form.id); return 'added';
 }
-const empty = () => ({ added: 0, again: 0, lost: 0, broken: 0, ids: [], forms: new Set() });
+const empty = () => ({ added: 0, again: 0, lost: 0, broken: 0, ids: [], refs: [], forms: new Set() });
 /** 一段文字裡的每個代碼都收進來，好幾個人的訊息貼在一起也可以 */
 export async function receiveText(text, via = 'code', out = empty()) {
   const codes = findCodes(text); if (!codes.length && /CZ1[pz]/.test(text)) out.broken++;
@@ -49,13 +49,15 @@ export async function openBox(form, url = 'https://ntfy.sh') {
   const keys = await newKeys(), clean = String(new URL(url)).replace(/\/+$/, ''); await secrets.set(secretName(form.id), keys.key, { hosts: [hostOf(clean)], note: `《${formTitle(form)}》解開自動送回的回覆用` });
   store.update(form.id, { back: { way: 'ntfy', url: clean, topic: topic(), pub: keys.pub } }, { label: '改成自動送回' }); settings.set('forms.box.' + form.id, null); listen(store.peek(form.id));
 }
+/** 收下了就回一聲，填的人那一頁才會從「等你收下」變成完成。只送出 ok 兩個字；沒送到也沒關係，對方再開一次會再問 */
+const tellOk = (url, refs) => { for (const r of refs) fetch(`${url.replace(/\/+$/, '')}/${okTopic(r)}`, { method: 'POST', body: 'ok' }).catch(() => {}); };
 export const closeBox = (id) => { live.get(id)?.stop(); live.delete(id); const { [id]: _, ...rest } = boxes.peek(); boxes.value = rest; };
 export async function listen(form) {
   const { back } = form; if (live.get(form.id)?.topic === back.topic) return; closeBox(form.id); const me = { topic: back.topic, stop: () => {} }; live.set(form.id, me);
   let key; try { key = await secrets.use(secretName(form.id), hostOf(back.url)); } catch { live.delete(form.id); say(form.id, 'no-key'); return; }
   const done = new Set(); let parts = [], line = Promise.resolve();
   const got = async (m) => {
-    parts.push(m.message); const sets = joinParts(parts); for (const s of sets.filter((x) => x.whole)) { if (!done.has(s.id)) { done.add(s.id); try { const out = await receiveText(await unlock(key, s.box), 'ntfy'); if (out.added) dispatchEvent(new CustomEvent('chizu:form-answer', { detail: { form: form.id, ids: out.ids } })); } catch { /* 不是給這份表單的，或被改過：丟掉 */ } } parts = parts.filter((p) => !p.startsWith(`CE1.${s.id}.`)); }
+    parts.push(m.message); const sets = joinParts(parts); for (const s of sets.filter((x) => x.whole)) { if (!done.has(s.id)) { done.add(s.id); try { const out = await receiveText(await unlock(key, s.box), 'ntfy'); tellOk(back.url, out.refs); if (out.added) dispatchEvent(new CustomEvent('chizu:form-answer', { detail: { form: form.id, ids: out.ids } })); } catch { /* 不是給這份表單的，或被改過：丟掉 */ } } parts = parts.filter((p) => !p.startsWith(`CE1.${s.id}.`)); }
     if (!sets.some((x) => !x.whole)) settings.set('forms.box.' + form.id, m.id);     // 還缺幾段的時候不往前記，下次打開才補得回來
   };
   try { me.stop = listenTopic({ url: back.url, topic: back.topic, since: settings.peek('forms.box.' + form.id) || '12h' }, (m) => { line = line.then(() => got(m)); }, (s) => say(form.id, s)); } catch { live.delete(form.id); say(form.id, 'bad'); }

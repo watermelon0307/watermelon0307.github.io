@@ -1,4 +1,4 @@
-// 甘特圖：橫跨好幾天的事放在一起看。專案、跨日的日程、有開始和期限的待辦；拖長條改日期，拉頭尾改長短。
+// 甘特圖：橫跨好幾天的事放在一起看。專案、影片企劃、跨日的日程、有開始和期限的待辦；拖長條改日期，拉頭尾改長短。
 import { html, useRef, useState, useEffect, useMemo } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
@@ -9,6 +9,7 @@ import { Seg, Empty, Btn, Icon, openObject, toast, loadCSS, justDragged, cx } fr
 import { useAxis, axisX, AxisHead, AxisGrid } from '../../../views/more-time.mjs';
 import { ZOOMS } from '../../../views/more-scale.mjs';
 import { useGrab } from '../drag.mjs';
+import { worksOn } from '../layers.mjs';
 import { openEvent } from '../open.mjs';
 import { md, moveAllDay } from './parts.mjs';
 
@@ -26,6 +27,12 @@ function projectRow(p, now) {
     cls: 'c-create', own: p.color || null, part, late: !!p.due && p.due < now && part != null && part < 1, run: () => openObject(p)
   };
 }
+const STEPS = ['idea', 'outline', 'script', 'shoot', 'cut', 'post'];
+/** 影片企劃：從開始想到發布那天，做到哪一步就填到哪裡 */
+function filmRow(v, now) {
+  const due = dayOf(v.due), start = dayOf(v.createdAt), done = v.step === 'done';
+  return { id: v.id, kind: 'film', title: titleOf(v), from: start < due ? start : due, to: due, cls: 'c-create', own: v.color || null, done, part: done ? 1 : Math.max(0, STEPS.indexOf(v.step)) / STEPS.length, late: !done && due < now, run: () => openObject(v) };
+}
 const eventRow = (i) => ({ id: i.key, kind: 'event', title: i.title, from: i.from, to: i.to, cls: i.cls, own: i.own, done: i.done, locked: i.locked, item: i, run: (el) => openEvent(i.occ, el) });
 /** 一件待辦從哪天到哪天；只有一頭的，另一頭看排程或當成同一天 */
 function spanOfTask(t) { const a = t.start || dayOf(t.plannedAt) || t.due, z = t.due || t.start || dayOf(t.plannedAt); return a && z ? (a <= z ? [a, z] : [z, a]) : null; }
@@ -40,10 +47,10 @@ function taskRow(t, now) {
 const listed = (t, now) => t.status !== 'cancelled' && !t.parentId && !t.repeat && (isTaskOpen(t) || (t.doneAt && dayOf(t.doneAt) >= addDays(now, -14)));
 const inOrder = (l) => l.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.to < b.to ? -1 : 1));
 function groupsOf(ctx) {
-  const now = today(), tasks = settings.get('cal.showTasks', true) ? store.all('task', { archived: false }) : [], projects = store.all('project', { archived: false }).filter((p) => p.due || p.start);
+  const now = today(), tasks = settings.get('cal.showTasks', true) ? store.all('task', { archived: false }) : [], projects = store.all('project', { archived: false }).filter((p) => p.due || p.start), films = worksOn() ? store.all('vidplan', { archived: false }).filter((v) => v.due) : [];
   const events = ctx.items(addDays(now, -200), addDays(now, 400)).filter((i) => i.type === 'event' && i.wide && i.from !== i.to);
   return [
-    { id: 'project', name: '專案', list: inOrder(projects.map((p) => projectRow(p, now))) }, { id: 'event', name: '跨日的日程', list: inOrder(events.map(eventRow)) },
+    { id: 'project', name: '專案', list: inOrder(projects.map((p) => projectRow(p, now))) }, { id: 'film', name: '影片企劃', list: inOrder(films.map((v) => filmRow(v, now))) }, { id: 'event', name: '跨日的日程', list: inOrder(events.map(eventRow)) },
     { id: 'task', name: '待辦', list: inOrder(tasks.filter((t) => listed(t, now)).map((t) => taskRow(t, now)).filter(Boolean)) }
   ].filter((g) => g.list.length);
 }
@@ -57,12 +64,13 @@ function place(groups, fold) {
 // ---------- 改日期 ----------
 /** 本來沒有截止日的專案，只動開始就不替它加上截止日；沒有期限的待辦也一樣 */
 function patchOf(r, from, to) {
+  if (r.kind === 'film') return { due: to };                                          // 影片只有發布日，開頭是開始想的那天
   if (r.kind === 'project') return { start: from, due: r.open && to === r.to ? null : to };
   if (r.task.due) return { due: to, ...(from !== to || r.task.start ? { start: from } : {}) };
   return { start: from, ...(from !== to ? { due: to } : {}) };
 }
 async function save(r, from, to) {
-  if (r.kind === 'event') return moveAllDay(r.item, from, to);
+  if (r.kind === 'event') return moveAllDay(r.item, from, to); if (r.kind === 'film' && to === r.to) return true;
   store.update(r.id, patchOf(r, from, to), { label: `改「${r.title}」的日期` });
   toast(`「${r.title}」${from === to ? md(from) : `${md(from)} 到 ${md(to)}`}`, { undo: true, icon: 'calendar-check' }); return true;
 }

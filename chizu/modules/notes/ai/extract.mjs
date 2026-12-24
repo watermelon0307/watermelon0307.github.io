@@ -16,11 +16,11 @@ const uniq = (list) => { const seen = new Set(); return list.filter((x) => { con
 // ---------- 找 ----------
 /** 已經變成待辦的那幾行不再列出來 */
 export async function findTasks(note, blocks) {
-  const { extractTasks } = await import('../../../text/index.mjs'), open = blocks.filter((b) => !b.taskId && !b.eventId), { text, map } = joined(open);
+  const [{ extractTasks }, { parseLine }] = await Promise.all([import('../../../text/index.mjs'), import('../../tasks/quick.mjs')]), open = blocks.filter((b) => !b.taskId && !b.eventId), { text, map } = joined(open);
   const boxes = flat(open).filter((b) => b.type === 'checkbox' && !b.checked && b.content?.trim()), inBox = new Set(boxes.map((b) => b.id));
   const said = extractTasks(text, { now: nowISO() }).map((t) => { const b = blockAt(map, t.span?.[0] ?? 0); return { title: t.title, due: t.due || null, dueTime: t.dueTime || null, assignee: t.assignee || null, blockId: b?.id || null }; });
-  // 勾選框一定是待辦；那一行裡讀得出日期就帶著
-  const list = [...boxes.map((b) => { const hit = said.find((s) => s.blockId === b.id); return { title: hit?.title || plain(b.content), due: b.due || hit?.due || null, dueTime: hit?.dueTime || null, assignee: hit?.assignee || null, blockId: b.id }; }), ...said.filter((s) => !inBox.has(s.blockId))];
+  // 勾選框一定是待辦，讀法和在待辦裡打那一行一樣：日期、幾點、重複、多久都帶著
+  const list = [...boxes.map((b) => { const hit = said.find((s) => s.blockId === b.id), { title, data: { tags, priority, ...d } } = parseLine(plain(b.content)); return { title: title || plain(b.content), due: b.due || d.due || null, dueTime: d.dueTime || null, assignee: d.assignee || hit?.assignee || null, blockId: b.id, more: { ...d, ...(tags?.length && { tags }), ...(priority !== 'normal' && { priority }) } }; }), ...said.filter((s) => !inBox.has(s.blockId))];
   return uniq(list).slice(0, 60);
 }
 export async function askTasks(note, blocks, have = [], opts) {
@@ -60,7 +60,7 @@ export function addTasks(noteId, picks) {
     const note = store.peek(noteId); let blocks = note.blocks || []; const made = [];
     for (const p of picks) {
       const id = p.blockId, box = newBlock('checkbox', { content: p.title }), own = flat(blocks).find((b) => b.id === id), keep = whole(own, p.title), blockId = keep ? id : box.id;
-      const t = store.create('task', { title: p.title, due: p.due, dueTime: p.dueTime || null, assignee: p.assignee || null, links: [{ to: noteId, rel: '來自' }], source: { kind: 'note', id: noteId, blockId } }, { label: '從筆記加入待辦' });
+      const t = store.create('task', { ...p.more, title: p.title, due: p.due, dueTime: p.dueTime || null, assignee: p.assignee || null, links: [{ to: noteId, rel: '來自' }], source: { kind: 'note', id: noteId, blockId } }, { label: '從筆記加入待辦' });
       made.push(t); blocks = place(blocks, id, (b) => (keep ? [{ ...newBlock('checkbox', { indent: b.indent || 0 }), ...b, type: 'checkbox', checked: false, taskId: t.id, due: p.due || undefined }] : [...(b ? [b] : []), { ...box, taskId: t.id, ...(p.due && { due: p.due }) }]));
     }
     store.update(noteId, noteFields({ blocks })); return made;

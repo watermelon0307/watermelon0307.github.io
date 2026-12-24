@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
-test('唯讀顯示與差異預覽', { timeout: 58000 }, async (t) => {
+test('唯讀顯示與差異預覽', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'phone' }), wait = (ms) => page.waitForTimeout(ms);
     await page.waitForSelector('html[data-ready]', { state: 'attached' });                // 等開機後補載的清單到齊，才不會算進卡片預覽

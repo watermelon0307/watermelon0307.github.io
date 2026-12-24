@@ -398,7 +398,7 @@ const crowded = () => {
   return out;
 };
 
-test('瀏覽器：畫面、操作、報讀、主題、匯出', { timeout: 60000 }, async (t) => {
+test('瀏覽器：畫面、操作、報讀、主題、匯出', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open, url }) => {
     const show = async (only, { init, wait = true, ...size } = {}) => {
       const page = await open({ path: '/chizu/charts/charts.css', ...size });

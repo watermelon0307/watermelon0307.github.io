@@ -1,7 +1,7 @@
 // 芝芝、自動化與指令列叫得到的動作。畫面也用同一份邏輯。
 import { store } from '../../core/store.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
-import { guess, designFrom, makeForm, build, cleanDesign } from './make.mjs';
+import { askOf, designFrom, makeForm, build, cleanDesign } from './make.mjs';
 import { TYPE, rowsOf, formTitle, withoutQuestion } from './model.mjs';
 import { isInput, isPick, textOf } from './fill/logic.mjs';
 import { statOf, sayOf, splitBy } from './stats.mjs';
@@ -13,7 +13,19 @@ export function findForm(key) {
   const list = allForms(); if (!key) { if (!list.length) throw new Error('還沒有表單。可以說「做一份聚餐調查」。'); return list[0]; } const byId = store.peek(key); if (byId?.kind === 'form' && !byId.deletedAt) return byId;
   const k = clean(key).replace(/(的)?(表單|問卷)$/, ''), hit = list.find((f) => clean(f.title) === k) || list.find((f) => clean(f.title).includes(k) || (f.title && k.includes(clean(f.title)))); if (!hit) throw new Error(`找不到「${key}」這份表單。現在有：${list.slice(0, 8).map(formTitle).join('、') || '還沒有任何表單'}`); return hit;
 }
-export const matchCreate = (t) => { const s = t.trim(), m = /^(?:請|麻煩)?(?:你)?(?:幫我|替我|我想要?|我要)?\s*(?:做|建立?|設計|新增|弄|出|開|產生)(?:一)?(?:份|個|張)?.{0,24}(?:問卷|表單|報名表|調查表|意見調查|訂購單|小考)/.exec(s); return m && s.length > 5 ? { args: { text: s }, score: 0.9 } : null; };
+// 「做一份…問卷」「聚餐調查，問…」「報名表：姓名、電話」都是要做表單。
+// 只說「調查」常常是要去查資料（市場調查），所以要看得出來是在問人，才接。
+const LEAD = '^(?:請|麻煩)?(?:你)?(?:幫我|替我|我想要?|我要|想要?)?\\s*', PAPER = '問卷調查|問卷|滿意度調查|意見調查表?|調查表|報名表|報名單|登記表|意見表|回饋表|訂購單|表單';
+const MAKE = new RegExp(`${LEAD}(?:做|建立?|設計|新增|弄|出|開|產生|準備|辦)(?:一)?(?:份|個|張|場)?.{0,24}(?:${PAPER}|小考|投票)`), PIECE = new RegExp(`${LEAD}(?:做|設計|弄|出|發|辦)(?:一)?(?:份|個|張).{0,14}調查(?:$|[，,：:])`);
+const NAMED = new RegExp(`${LEAD}([^，,：:。]{0,14}?)(${PAPER}|調查|報名|投票|小考)\\s*[，,：:]\\s*(.{2,})$`), INTO = /(?:做|弄|變)成(?:一)?(?:份|個|張)?(?:問卷|表單|調查表?)[。！!]?$/, FOLKS = new RegExp(`${LEAD}調查(?:一下)?(?:大家|同事|同學|朋友|客人|客戶|組員|社員|家人|學生|家長|員工|會員).{2,30}$`);
+const ASKS = /^(?:要)?問(?![到過完好了])|想[吃喝去要看玩買知]|哪|幾|什麼|嗎|要不要|有沒有|會不會|可不可以|能不能|喜歡|滿意|意見|建議|姓名|名字|電話|手機|信箱|e-?mail|人數|尺寸|口味|葷|素|品項|數量|地址|預算|年齡|性別|部門|年級|班級|學號/i, LOOKUP = /(?:市場|背景|田野|民意|文獻|資料|事故|意外|犯罪)調查|調查(?:報告|結果|局|員)/;
+export function matchCreate(t) {
+  const text = t.trim(), hit = (score) => ({ args: { text }, score }); if (LOOKUP.test(text) || /^(?:把|將)?這(?:份|篇|些|個)/.test(text)) return null;
+  if (MAKE.test(text) || PIECE.test(text)) return [...text].length > 5 ? hit(0.91) : { args: {}, score: 0.8, ask: [{ field: 'text', text: '想問大家什麼？', options: ['聚餐調查', '活動報名', '意見回饋'].map((v) => ({ value: v, label: v })) }] };
+  const [, topic, kind, rest] = NAMED.exec(text) || [];
+  if (rest) { const weak = /^(?:調查|報名|投票|小考)$/.test(kind); if (kind === '投票' ? /還是|或/.test(rest) || (topic && ASKS.test(rest)) : ASKS.test(rest) && (!weak || [...topic].length > 1)) return hit(/^(?:要)?問/.test(rest) ? 0.94 : 0.91); }
+  return INTO.test(text) && [...text].length > 8 ? hit(0.91) : FOLKS.test(text) ? hit(0.86) : null;
+}
 export async function create({ text = '', title, questions, look }) {
   if (!text && !questions?.length && !title) throw new Error('說一下想問什麼，例如「聚餐調查，問想吃什麼、哪天有空」。');
   const d = questions?.length ? cleanDesign({ title, questions, thanks: {} }) : await designFrom([title, text].filter(Boolean).join('，')), f = makeForm({ ...d, title: title || d.title, look: look || d.look });
@@ -28,8 +40,8 @@ export async function results({ form, question, by }, ctx) {
   return { message: `《${formTitle(f)}》收到 ${rows.length} 份。${list.slice(0, 3).map((q) => `${q.title}：${sayOf(statOf(q, rows))}`).join('；')}`, ids: [f.id], open, data: { 份數: rows.length, 各題: g ? splitBy(g, rows).map((x) => ({ [g.title]: x.name, 份數: x.rows.length, 各題: list.filter((q) => q !== g).map((q) => one(q, x.rows)) })) : list.map((q) => one(q, rows)) } };
 }
 export async function addQuestion({ form, title, type, options, required, after }) {
-  const f = findForm(form), d = build({ questions: [{ ...(type && TYPE.has(type) ? { type } : options?.length ? { type: 'single' } : guess(title)), title, ...(options?.length && { options }), ...(required !== undefined && { required }) }] }), q = d.questions[0], i = after ? f.questions.findIndex((x) => x.id === after || clean(x.title) === clean(after)) + 1 : f.questions.length;
-  store.update(f.id, { questions: [...f.questions.slice(0, i || f.questions.length), q, ...f.questions.slice(i || f.questions.length)] }, { label: `加一題「${title}」` }); return { message: `在《${formTitle(f)}》加了一題「${title}」（${TYPE.get(q.type).name}）`, ids: [f.id], open: '#/forms/' + f.id, undo: true };
+  const f = findForm(form), said = askOf(title), d = build({ questions: [{ ...said, ...(type && TYPE.has(type) ? { type } : options?.length ? { type: 'single' } : {}), ...(options?.length && { options }), ...(required !== undefined && { required }) }] }), q = d.questions[0], i = after ? f.questions.findIndex((x) => x.id === after || clean(x.title) === clean(after)) + 1 : f.questions.length;
+  store.update(f.id, { questions: [...f.questions.slice(0, i || f.questions.length), q, ...f.questions.slice(i || f.questions.length)] }, { label: `加一題「${q.title}」` }); return { message: `在《${formTitle(f)}》加了一題「${q.title}」（${TYPE.get(q.type).name}）`, ids: [f.id], open: '#/forms/' + f.id, undo: true };
 }
 export function questionFor(f, key) { const q = f.questions.find((x) => x.id === key || clean(x.title) === clean(key)) || f.questions.find((x) => clean(x.title).includes(clean(key))); if (!q) throw new Error(`《${formTitle(f)}》裡沒有「${key}」這一題。`); return q; }
 export async function removeQuestion({ form, question }) { const f = findForm(form), q = questionFor(f, question); store.update(f.id, withoutQuestion(f, q.id), { label: `刪掉「${q.title}」` }); return { message: `刪掉「${q.title}」了，已經收到的回覆還留著`, ids: [f.id], open: '#/forms/' + f.id, undo: true }; }

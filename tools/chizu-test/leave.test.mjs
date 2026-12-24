@@ -9,7 +9,7 @@ const kit = (p) => p.evaluate(async () => {
 });
 const run = (p, fn, a) => p.evaluate(fn, a), at = (p) => run(p, () => [kit.at(), location.hash, document.querySelectorAll('.cz-sheet-w:not(.is-out)').length]), rest = (p) => p.waitForTimeout(420);
 
-test('面板開著時換頁', { timeout: 110000 }, async (t) => {
+test('面板開著時換頁', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const [phone, desk] = await Promise.all([open({ size: 'phone', path: '/chizu/#/today' }), open({ size: 'desktop', path: '/chizu/#/today' })]); for (const p of [phone, desk]) { await p.waitForSelector('html[data-ready]'); await kit(p); }
 

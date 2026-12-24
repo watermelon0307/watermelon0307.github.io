@@ -1,8 +1,8 @@
-// 找照片：一句話裡的日期、顏色、最愛先抓出來，剩下的每個詞都要在說明、標籤、人、地方、相簿名稱或照片裡的字找得到。
+// 找照片：一句話裡的日期、顏色、最愛先抓出來，剩下的每個詞都要在說明、標籤、人、地方、相簿名稱、圖片描述或照片裡的字找得到。
 import { nameOf } from '../../core/color.mjs';
 import { foldText, has } from '../../core/find.mjs';
 import { addDays, addMonths, startOfWeek, today } from '../../core/time.mjs';
-import { textOf } from '../files/about.mjs';
+import { sceneText, textOf } from '../files/about.mjs';
 import { albums, clockOf, dayOf, nameOfWho, photos } from './data.mjs';
 
 const COLORS = [['粉紅|粉', /粉紅/], ['紅', /^(?!.*粉).*紅/], ['橘|橙', /橘/], ['黃綠', /黃綠/], ['黃|金', /黃(?!綠)/], ['綠', /綠/], ['藍', /藍|青$/], ['青', /青/], ['紫', /紫/], ['棕|咖啡', /棕|橄欖/], ['黑', /黑|深灰/], ['白', /白|淺灰/], ['灰', /灰/]].map(([w, test]) => [new RegExp(`(?:${w})色(?:系)?(?:的)?`), test]);
@@ -23,7 +23,7 @@ export function readQuery(text, now = today()) {
   const words = s.replace(/(?:照片|相片|圖片|拍的|拍過的|照的)/g, ' ').replace(/(?:^|\s)(?:在|跟|和|與|的|有|我|那張|哪張|幫我|找|搜尋|看|一下)+(?=\S)/g, ' ').replace(/(?:的|時候|那天|那次|裡面|裡)(?=\s|$)/g, ' ').split(/[\s,，、。？?！!的]+/).filter((w) => w && !/^(在|跟|和|與|有|我|找|看|張|那|哪|是)$/.test(w));
   return { tests, words, said };
 }
-export function textFor(o, inside = albumWords()) { return [o.title, o.note, o.spot?.name, ...(o.tags || []), ...(o.people || []).map(nameOfWho), ...(inside.get(o.id) || []), o.blobId ? textOf(o.blobId) : '']; }
+export function textFor(o, inside = albumWords()) { return [o.title, o.note, o.spot?.name, ...(o.tags || []), ...(o.people || []).map(nameOfWho), ...(inside.get(o.id) || []), sceneText(o), o.blobId ? textOf(o.blobId) : '']; }
 function albumWords() { const m = new Map(); for (const a of albums()) for (const id of a.items) (m.get(id) || m.set(id, []).get(id)).push(a.title); return m; }
 export function search(text, list = photos(), now) {
   const { tests, words } = readQuery(text, now); if (!tests.length && !words.length) return list; const inside = albumWords();

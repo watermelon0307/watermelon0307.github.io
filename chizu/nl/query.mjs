@@ -65,10 +65,12 @@ const TASKS = R`^(?:的)?(?:待辦(?:事項|清單)?|代辦(?:事項)?|任務|to
 
 /** 問的東西：待辦、跟誰、關鍵字。 */
 const WHOSE = R`^(?:[\s\ue001]|我們?的?|下一?次|下一?[堂個場](?!月|禮拜|星期|週)|這次|最近的?一?[次個場堂]|最近的|[那這]一?[場個次堂件]|的)+`;
+const LOOK_AT = R`^\s*(?:(?:給|讓|幫)我)?(?:看一?下|看看?|查一?下|查|列出)(?=我|[\s\ue001]|$)`;                         // 「看我上週三做了什麼」：看我不是要找的名稱
 function subject(text, key, from, to) {
+  const look = LOOK_AT.exec(key.slice(from, to)); if (look) from += look[0].length;
   // 「我的下一堂課」「那場面試」問的是課、面試
   const whose = WHOSE.exec(key.slice(from, to));
-  if (whose && whose[0].length < to - from) from += whose[0].length;
+  if (whose && (whose[0].length < to - from || /^[\s\ue001]*(?:我們?|的|[\s\ue001])+$/.test(whose[0]))) from += whose[0].length;   // 只剩「我」：什麼都沒指定
   const s = key.slice(from, to), out = {};
   if (UNDONE.test(s)) out.status = 'todo'; else if (IS_DONE.test(s)) out.status = 'done';
   const people = findPeople(key, from, to, text);
@@ -156,7 +158,8 @@ function aboutWhat(s, m) {
 const tail = (s) => s.replace(R`(?:嗎|呢|啊|呀|沒做|還沒做|要做|[\s?。!~])+$`, '').length, ASKING = R`什麼|哪些|啥|嗎|呢|\?`, HAS_CLAUSE = R`[要想得]|會(?!議|$|[\s?嗎])|可以`, KNOWN_COUNT = R`會議?|行程|待辦|任務|課|約|活動|日程|事|提醒|meeting|event|task`, NOT_YES_NO = R`好嗎|可以嗎|行嗎|幫我|提醒我|安排(?!嗎|\?)`;
 
 export function parseQuery(text, ctx) {
-  const env = makeEnv(ctx), src = String(text ?? '').trim().replace(/[\s。.!！~～]+$/, '');
+  // 「請問明天幾點開會」的「請問」是客氣話，不是要找的東西
+  const env = makeEnv(ctx), src = String(text ?? '').trim().replace(/[\s。.!！~～]+$/, '').replace(/^(?:請問|想請問|想問|問)(?:你|您|一下)*[，,\s]*(?=.{2})/, '');
   if (!src || src.length > 80) return null;
   const tight = tighten(src), input = analyse(tight.text, env), asked = readType(input);
   if (!asked) return null;

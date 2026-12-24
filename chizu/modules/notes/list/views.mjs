@@ -7,6 +7,7 @@ import { Icon, Options, Guard, Empty, Toggle, popover, menu, cx, usePress, useDr
 import { childFolders, homeOf, nameOf, iconOfNote, INBOX, typeOf, createNote, dayOf } from '../data.mjs';
 import { dateOf } from '../../../core/time.mjs';
 import { graphOf } from '../links.mjs';
+import { MapBox } from '../../brain/map-box.mjs';
 import { noteMenu } from '../acts.mjs';
 import * as ops from '../ops.mjs';
 
@@ -48,10 +49,9 @@ function Cloud({ notes }) {
 
 // ---------- 知識圖譜 ----------
 function Graph({ notes, onOpen }) {
-  const [m, err, again] = useAsync(() => import('../../../graph/view.mjs'), []), tags = settings.get('notes.graph.tags', false), data = useMemo(() => graphOf(notes, { tags }), [notes, tags]), pane = usePane();
-  if (err) return html`<${Empty} icon="wifi-off" title="圖譜沒有載入成功" text="檢查一下網路再試一次。" action=${html`<button class="cz-btn" onClick=${again}>再試一次</button>`} />`;
+  const tags = settings.get('notes.graph.tags', false), data = useMemo(() => graphOf(notes, { tags }), [notes, tags]), pane = usePane();
   const open = async (x) => { if (x.kind === 'tag') return pane.go('#/notes/tag/' + encodeURIComponent(x.title.slice(1))); if (x.kind === 'want') return pane.go('#/notes/' + (await createNote({ title: x.title })).id); const o = store.peek(x.id); if (o?.kind === 'note') onOpen(o); else if (o) (await import('../../../core/ui/object.mjs')).openObject(o); };
-  return html`<div class="nt-graph">${m && html`<${m.GraphView} nodes=${data.nodes} edges=${data.edges} options=${{ colorBy: 'auto', layout: 'force' }} onOpen=${open} label="筆記的關聯圖" />`}<label class="nt-graph-t">標籤也畫出來<${Toggle} on=${tags} onChange=${(v) => settings.set('notes.graph.tags', v)} label="標籤也畫出來" /></label></div>`;
+  return html`<div class="nt-graph"><${MapBox} space=${settings.get('notes.graph.space', false)} onSpace=${(v) => settings.set('notes.graph.space', v)} nodes=${data.nodes} edges=${data.edges} options=${{ colorBy: 'auto', layout: 'force' }} onOpen=${open} label="筆記的關聯圖" /><label class="nt-graph-t">標籤也畫出來<${Toggle} on=${tags} onChange=${(v) => settings.set('notes.graph.tags', v)} label="標籤也畫出來" /></label></div>`;
 }
 
 // ---------- 共用的視圖引擎 ----------

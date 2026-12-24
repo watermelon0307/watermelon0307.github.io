@@ -17,7 +17,7 @@
 /* 一份資料 */
 .dl-title { font-size: var(--fs-h); font-weight: var(--w-t); } @container pane (max-width: 600px) { .dl-title { font-size: var(--fs-t); } }
 .dl-two { display: grid; min-height: 100%; } .dl-main { min-width: 0; }
-@container pane (min-width: 960px) { .dl-two { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; } .dl-side { position: sticky; top: 0; padding-left: 24px; border-left: 1px solid var(--line-2); min-height: 60vh; } }
+@container pane (min-width: 960px) { .dl-two { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; } .dl-side { position: sticky; top: 0; padding-left: 24px; border-left: 1px solid var(--line-2); min-height: calc(var(--pane-h, 100vh) * .6); } }
 
 /* 四個數字：中間用細線分開 */
 .dl-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 24px; } .dl-nums > div { display: grid; gap: 0; padding: 4px 16px; min-width: 0; } .dl-nums > div + div { border-left: 1px solid var(--line-2); } .dl-nums > :first-child { padding-left: 0; }

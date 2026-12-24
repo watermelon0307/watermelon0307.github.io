@@ -10,6 +10,8 @@ import { Gone, money, shortDate } from '../home/life/kit.mjs';
 import { keep } from '../home/life/photo.mjs';
 import { sizeText } from '../files/types.mjs';
 import { Viewer, tempRow } from '../files/viewers.mjs';
+import { Scene, isPicture } from '../files/see-view.mjs';
+import { typeOf } from '../files/types.mjs';
 import { workOf, workUrl } from '../creator/data.mjs';
 import { assets, extOf, fileOf, kindOf } from './data.mjs';
 import { creditLine, lacking, rightsOf } from './licenses.mjs';
@@ -43,5 +45,6 @@ export function Detail({ a }) {
     <section class="az-r"><header><h3>${l ? l.name : '還沒寫授權'}</h3>${bad.length > 0 && html`<${Btn} size="s" onClick=${() => askRights([a])}>補上</${Btn}>`}</header><p>${l ? l.say : '不知道能不能用的素材，公開作品前要先弄清楚。'}</p>
       ${l && html`<ul>${[YES(r.commercial, '可以商用', '不能商用', '商用要確認'), YES(l.edit, '可以修改', '不能修改', '修改要確認'), r.credit === true ? ['is-need', 'quote', '要標示作者'] : r.credit === false ? ['is-ok', 'check', '不用標示'] : ['', 'circle-help', '標示要確認']].map(([c, icon, text]) => html`<li key=${text} class=${c}><${Icon} n=${icon} />${text}</li>`)}</ul>`}${bad.length > 0 && l && html`<p class="az-bad">${bad.join('、')}</p>`}</section>
     <dl>${row('種類', kindOf(a.kind).name + (extOf(a) ? `・${extOf(a).toUpperCase()}` : ''))}${row('作者', a.author)}${row('來源', a.source && (/^https?:\/\//.test(a.source) ? html`<a href=${a.source} target="_blank" rel="noopener noreferrer">${a.source.replace(/^https?:\/\/(www\.)?/, '')}</a>` : a.source))}${row('授權說明', l?.url && html`<a href=${l.url} target="_blank" rel="noopener noreferrer">看 ${l.name} 的條款</a>`)}${row('用在', used.length > 0 && used.map((w) => html`<a key=${w.id} href=${workUrl(w.id, 'assets')}>${w.title}</a>`))}${row('提示詞', prompt && html`<a href=${'#/prompts/' + prompt.id}>${prompt.title}</a>`)}${row('檔案', f && `${f.name}　${sizeText(f.size)}`)}${row('買的', [a.price && money(a.price), a.bought && shortDate(a.bought)].filter(Boolean).join('・'))}</dl>
+    ${f?.blobId && isPicture({ type: typeOf(f.name, f.mime), ext: extOf(a) }) && html`<section class="az-see"><h3>圖片描述</h3><${Scene} key=${f.blobId} id=${f.blobId} /></section>`}
     ${a.tags?.length > 0 && html`<p class="az-tags">${a.tags.map((t) => html`<${Chip} key=${t} size="s">${t}</${Chip}>`)}</p>`}${a.note && html`<p class="az-note">${a.note}</p>`}</div>`;
 }

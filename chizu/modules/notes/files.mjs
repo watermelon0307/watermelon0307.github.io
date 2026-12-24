@@ -120,7 +120,18 @@ async function readFile(f) {
     const { id: _i, kind: _k, folderId: _f, deletedAt: _d, createdAt, ...note } = data.note;
     return { ...note, createdAt };
   }
+  if (ext === 'pdf' || f.type === 'application/pdf') { const file = await keep(f), { blocks, hint } = await pdfBlocks(f, f.name); return { title: stem(f), blocks: [{ type: 'file', blobId: file.id, name: f.name, size: f.size, mime: 'application/pdf' }, ...blocks], hints: hint ? [hint] : [] }; }
   return { title: stem(f), files: [await keep(f)] };
+}
+const PAGES = 120;
+/** PDF 裡的字 → 筆記的區塊。掃描檔、有密碼、太長都照樣收得進來，用 hint 說清楚少了什麼 */
+export async function pdfBlocks(blob, name = 'PDF') {
+  const [{ openPdf }, { paragraphs, asMarkdown }, { mdToBlocks }] = await Promise.all([import('../files/pdf.mjs'), import('../pdf/convert.mjs'), import('../../fmt/md.mjs')]); let x;
+  try { x = await openPdf(blob); } catch (e) { return { blocks: [], hint: e.code === 'password' ? `「${name}」有密碼，先收成附件。` : `「${name}」裡的字讀不出來，先收成附件。` }; }
+  try {
+    const list = await paragraphs(x.doc, { to: Math.min(x.pages, PAGES) }); if (!list.length) return { blocks: [], hint: `「${name}」是掃描檔，裡面是圖不是字，先收成附件。用 PDF 工作室打開後按「辨識文字」就讀得到。` };
+    return { blocks: mdToBlocks(asMarkdown(list), { keepTitle: true }).blocks, hint: x.pages > PAGES ? `「${name}」有 ${x.pages} 頁，先帶進前 ${PAGES} 頁的字，完整的在附件裡。` : '' };
+  } catch { return { blocks: [], hint: `「${name}」裡的字讀不出來，先收成附件。` }; } finally { x.close(); }
 }
 /** 一個檔案一則筆記。讀不了的不會擋住其他的：回傳 { notes, failed:[白話原因], hints:[讀進來了，但有東西留不住] } */
 export async function importFiles(files, { folderId = null, tags = [] } = {}) {

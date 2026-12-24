@@ -106,7 +106,7 @@ export function fromDraft(d, extra = {}) {
   if (d.kind === 'event' && d.date) {
     const allDay = !!d.allDay || !d.start, end = d.end || null, last = d.endDate || d.date, startAt = allDay ? d.date : zonedToISO(d.date, d.start, tz);
     const endAt = allDay ? last : end ? zonedToISO(last, end, tz) : addMinutes(startAt, d.durationMin || settings.peek('nl.prefs', {}).defaultDuration || 60);
-    return { kind: 'event', data: { ...base, description: d.note || '', startAt, endAt, allDay, busy: allDay ? 'free' : 'busy', timezone: tz, flexibility: d.flexibility || 'fixed', recurrence: d.recurrence || null, exceptionDates: d.exceptionDates || [], location: d.location || null, url: d.url || null, participants: d.participants || [], ...extra } };
+    return { kind: 'event', data: { ...base, description: d.note || '', startAt, endAt, allDay, busy: allDay ? 'free' : 'busy', timezone: tz, flexibility: d.flexibility || 'fixed', recurrence: d.recurrence || null, exceptionDates: d.exceptionDates || [], ...(d.skipHolidays && { skipHolidays: true }), location: d.location || null, url: d.url || null, participants: d.participants || [], ...extra } };
   }
   const remind = d.kind === 'reminder', due = d.due || (remind ? d.date : null), dueTime = d.due ? d.dueTime || null : remind ? d.start || null : null;
   return { kind: 'task', data: { ...base, note: d.note || '', due, dueTime, start: due ? null : d.date || null, plannedAt: !due && d.date && d.start ? zonedToISO(d.date, d.start, tz) : null, estimate: d.durationMin || null, repeat: d.recurrence || null, ...(d.assignee && { assignee: d.assignee }), ...extra } };

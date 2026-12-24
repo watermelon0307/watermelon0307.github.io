@@ -29,7 +29,7 @@ const orders = template({ id: 'orders', name: '訂單本', group: 'work', icon: 
   dialogs: [adder('add', '新訂單', 'orders', ['title', 'who', 'phone', 'items', 'total', 'ship', 'addr', 'due'], '接下來')]
 }));
 
-const crm = template({ id: 'crm', name: '客戶簿', group: 'work', icon: 'contact', color: 'sea', main: 'people', desc: '今天該聯絡誰，上次聊到哪', words: '客戶 CRM 業務 聯絡 名單 人脈 成交 拜訪 跟進 關係 銷售 潛在客戶', helper: ['業務助理', '要查哪位客戶？', '你記得每位客戶聊過什麼。幫忙擬訊息時語氣自然，不要太推銷。', '這週該聯絡誰？'] }, () => ({
+const crm = template({ id: 'crm', name: '客戶簿', group: 'work', icon: 'contact', color: 'sea', main: 'people', desc: '今天該聯絡誰，上次聊到哪', words: '客戶 CRM 業務 聯絡 名單 人脈 成交 拜訪 跟進 關係 銷售 潛在客戶', not: '聯絡簿 邀請 賓客 喜帖', helper: ['業務助理', '要查哪位客戶？', '你記得每位客戶聊過什麼。幫忙擬訊息時語氣自然，不要太推銷。', '這週該聯絡誰？'] }, () => ({
   theme: { id: 'auto', accent: '#86bde0' },
   tables: [T('people', '客戶', 'contact', '姓名', [F('company', '公司'), F('phone', '電話', 'phone'), F('mail', '信箱', 'email'), pick('stage', '走到哪', ['剛認識|gray', '談過了|cheese', '報價中|caramel', '成交|matcha|done', '先放著|cocoa'], { def: '剛認識' }), F('value', '可能的金額', 'currency'), F('next', '下次聯絡', 'date'), F('tags', '標籤', 'tags'), F('note', '要記得的', 'longtext')], [{ title: '周雅婷', company: '木木咖啡', stage: '報價中', value: 36000, next: day(0), note: '喜歡簡單的配色' }, { title: '王以寧', company: '小島書店', stage: '談過了', value: 18000, next: day(2) }, { title: '陳安', company: '自由接案', stage: '成交', value: 12000 }]), T('logs', '聯絡紀錄', 'message-square', '聊了什麼', [link('who', '客戶', 'people'), pick('way', '怎麼聯絡', ['電話|sea', '訊息|matcha', '見面|cheese', '信件|taro'], { def: '訊息' }), F('day', '哪天', 'date', { def: 'today' })], [{ title: '寄了第一版報價，等回覆', who: '周雅婷', way: '信件', day: day(-3) }])],
   vars: [V('q', '找客戶'), V('stage', '走到哪')],
@@ -58,7 +58,7 @@ const quote = template({ id: 'quote', name: '報價單', group: 'work', icon: 'r
 }));
 
 const LANES = ['想法|gray', '要做|caramel', '進行中|cheese', '完成|matcha|done'];
-const project = template({ id: 'project', name: '小隊看板', group: 'team', icon: 'square-kanban', color: 'sea', main: 'tasks', desc: '誰在做什麼、卡在哪裡', words: '專案 管理 團隊 協作 看板 任務 分配 進度 甘特 里程碑 小組 報告 工作 分工', helper: ['專案經理', '現在卡在哪？', '你是專案經理。先看期限和卡住的事，一次只提三點。', '這週要完成哪些？'] }, () => ({
+const project = template({ id: 'project', name: '小隊看板', group: 'team', icon: 'square-kanban', color: 'sea', main: 'tasks', desc: '誰在做什麼、卡在哪裡', words: '專案 專案管理 管理 團隊 協作 看板 任務 任務分配 分配 進度 甘特 里程碑 小組 報告 工作 分工', helper: ['專案經理', '現在卡在哪？', '你是專案經理。先看期限和卡住的事，一次只提三點。', '這週要完成哪些？'] }, () => ({
   theme: { id: 'auto', accent: '#8ec3dc' },
   tables: [T('tasks', '任務', 'list-todo', '要做什麼', [pick('lane', '進度', LANES, { def: '要做' }), link('who', '誰做', 'members'), F('due', '期限', 'date'), pick('level', '急不急', ['不急|gray', '一般|sea', '很急|strawberry'], { def: '一般' }), F('stuck', '卡住了', 'check'), F('note', '細節', 'longtext')], [{ title: '訂場地', lane: '進行中', who: '小滿', due: day(2), level: '很急' }, { title: '海報初稿', lane: '要做', who: '阿寧', due: day(5) }, { title: '邀請講者', lane: '進行中', who: '陳安', due: day(-1), stuck: true, note: '還在等回信' }, { title: '點心清單', lane: '想法' }, { title: '報名表單', lane: '完成', who: '小滿' }]), T('members', '成員', 'users', '名字', [F('role', '負責'), F('photo', '照片', 'image'), F('mail', '聯絡方式')], [{ title: '小滿', role: '總籌' }, { title: '阿寧', role: '設計' }, { title: '陳安', role: '講者聯絡' }]), T('stones', '里程碑', 'flag', '里程碑', [F('day', '哪一天', 'date'), F('done', '到了', 'check')], [{ title: '開放報名', day: day(7) }, { title: '活動當天', day: day(30) }])],
   vars: [V('who', '看誰的', 'text', '')],
@@ -109,7 +109,7 @@ const survey = template({ id: 'survey', name: '小問卷', group: 'data', icon: 
   actions: [{ id: 'send', name: '送出問卷', args: [], steps: [make('answers', { title: '{{if(vars.name == "", "匿名", vars.name)}}', score: '{{vars.score}}', from: '{{vars.from}}', like: '{{vars.like}}', say: '{{vars.say}}', day: '{{today}}' }), set('score', null), set('from', ''), set('like', []), set('say', ''), set('name', ''), set('step', 4), ding] }]
 }));
 
-const apitest = template({ id: 'apitest', name: 'API 測試台', group: 'dev', icon: 'webhook', color: 'gray', main: 'calls', desc: '網址貼上去，按送出，看回什麼', words: 'API 測試 開發 工具 接口 請求 HTTP JSON webhook 測試面板 後端 程式 除錯', helper: ['後端同事', '哪支 API 有問題？', '你幫忙看 API 回應，指出錯在哪裡和怎麼改。不要要求使用者貼上金鑰。'] }, () => ({
+const apitest = template({ id: 'apitest', name: 'API 測試台', group: 'dev', icon: 'webhook', color: 'gray', main: 'calls', desc: '網址貼上去，按送出，看回什麼', words: 'API 測試 API測試 開發 接口 請求 HTTP JSON webhook 測試面板 後端 除錯', helper: ['後端同事', '哪支 API 有問題？', '你幫忙看 API 回應，指出錯在哪裡和怎麼改。不要要求使用者貼上金鑰。'] }, () => ({
   theme: { id: 'auto', accent: '#8fd0b0', font: 'mono', round: 'sharp', dense: true },
   tables: [T('calls', '請求', 'webhook', '名稱', [pick('method', '方法', ['GET|matcha', 'POST|cheese', 'PUT|sea', 'PATCH|taro', 'DELETE|strawberry'], { def: 'GET' }), F('url', '網址', 'text', { required: true }), F('body', '送出的內容', 'longtext')], [{ title: '看看有沒有活著', method: 'GET', url: 'https://httpbin.org/get' }, { title: '送一段 JSON', method: 'POST', url: 'https://httpbin.org/post', body: '{ "hello": "chizu" }' }], true), T('logs', '紀錄', 'logs', '網址', [F('method', '方法'), F('ok', '成功', 'check'), F('ms', '花了多久', 'number', { unit: 'ms' }), F('at', '時間', 'date', { time: true }), F('back', '回來的內容', 'longtext')])],
   vars: [V('method', '方法', 'text', 'GET'), V('url', '網址', 'text', 'https://httpbin.org/get'), V('body', '送出的內容'), V('out', '回來的內容'), V('state', '狀態'), V('t', '開始的時間')],

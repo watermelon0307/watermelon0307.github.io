@@ -11,8 +11,9 @@ import { Score, styleOf } from './score.mjs';
 export const href = (x) => link('collection', [x.part, x.id]);
 export const tap1 = (x, s) => (e) => { e.preventDefault(); e.stopPropagation(); const y = step(x); toast(y.state === 'done' ? `「${x.title}」${s.words.done}了` : `到第 ${y.at} ${s.unit}`, { undo: true, icon: y.state === 'done' ? 'party-popper' : undefined }); };
 export const Plus = ({ x, s, big }) => html`<button type="button" class=${cx('cl-plus', big && 'is-big')} aria-label=${`「${x.title}」加一${s.unit}`} onClick=${tap1(x, s)}><${Icon} n="plus" /><span>1</span></button>`;
+const countOf = (x) => (x.songs?.length ? `${x.songs.length} 首` : '還沒有歌');
 const Lent = ({ x }) => (x.lentTo ? html`<span class="cl-lent"><${Icon} n="hand-helping" />${x.lentTo}</span>` : null);
-const Under = ({ x, s, children }) => html`<span class="cl-u"><b>${x.title}</b><small>${children || html`${x.state === 'want' ? s.words.want : html`<${Score} n=${x.score} style=${styleOf(s)} />`}`}</small></span>`;
+const Under = ({ x, s, children }) => html`<span class="cl-u"><b>${x.title}</b><small>${children || (s.flat ? countOf(x) : x.state === 'want' ? s.words.want : html`<${Score} n=${x.score} style=${styleOf(s)} />`)}</small></span>`;
 
 /** 書架：讀過的插在架上只看得到書背，在讀的封面朝外，夾著書籤 */
 function Spines({ list, s }) {
@@ -20,7 +21,7 @@ function Spines({ list, s }) {
     return html`<a key=${x.id} class=${cx('cl-sp', x.state === 'want' && 'is-want', x.lentTo && 'is-out')} href=${href(x)} title=${x.title} aria-label=${[x.title, x.creator, s.words[x.state], x.lentTo && `借給${x.lentTo}`].filter(Boolean).join('，')} style=${{ '--a': a, '--b': b, width: `${thick}px`, '--t': (x.lentTo ? 74 : tall) / 100, '--z': n > 9 ? '.72rem' : n > 6 ? '.8rem' : '.9rem' }}>${x.lentTo ? html`<span><b>借給${x.lentTo}</b></span>` : html`<span><b>${x.title}</b></span>${x.creator && tall > 84 && html`<small>${[...x.creator.split(/[・·\s]/).at(-1)].slice(0, 4).join('')}</small>`}`}</a>`; })}</div>`;
 }
 const Posters = ({ list, s }) => html`<div class="cl-posters">${list.map((x) => html`<a key=${x.id} href=${href(x)}><${Cover} x=${x} shelf=${s} /><${Under} x=${x} s=${s} /><${Lent} x=${x} /></a>`)}</div>`;
-const Sleeves = ({ list, s }) => html`<div class="cl-sleeves">${list.map((x) => html`<a key=${x.id} href=${href(x)} class=${cx(x.state === 'doing' && 'is-play')} style=${{ '--tone': toneFor(x)[0] }}><span class="cl-disc" /><${Cover} x=${x} shelf=${s} /><${Under} x=${x} s=${s}>${x.creator || s.words[x.state]}</${Under}></a>`)}</div>`;
+const Sleeves = ({ list, s }) => html`<div class="cl-sleeves">${list.map((x) => html`<a key=${x.id} href=${href(x)} class=${cx(x.state === 'doing' && 'is-play')} style=${{ '--tone': toneFor(x)[0] }}><span class="cl-disc" /><${Cover} x=${x} shelf=${s} /><${Under} x=${x} s=${s}>${s.flat ? countOf(x) : x.creator || s.words[x.state]}</${Under}></a>`)}</div>`;
 const Cases = ({ list, s }) => html`<div class="cl-cases">${list.map((x) => html`<a key=${x.id} href=${href(x)}><${Cover} x=${x} shelf=${s} /><${Under} x=${x} s=${s}>${[progressText(x, s), x.state === 'done' ? '' : s.words[x.state]].filter(Boolean).join('・') || html`<${Score} n=${x.score} style=${styleOf(s)} />`}</${Under}><${Lent} x=${x} /></a>`)}</div>`;
 /** 追番：一格就是一集，看過的塗滿，播出還沒看的留框 */
 export function Cells({ x, unit, max = 26 }) { const air = airOf(x), total = x.total || Math.max(x.at || 0, air?.latest || 0) + 3; if (total > max) return html`<span class="cl-line" role="img" aria-label=${`${x.at || 0} / ${x.total || '?'} ${unit}`}><i style=${{ width: `${Math.min(100, ((x.at || 0) / total) * 100)}%` }} /></span>`; return html`<span class="cl-cells" role="img" aria-label=${`${x.at || 0} / ${x.total || '?'} ${unit}`}>${Array.from({ length: total }, (_, i) => html`<i key=${i} class=${i < (x.at || 0) ? 'is-on' : air?.latest && i < air.latest ? 'is-out' : ''} />`)}</span>`; }
@@ -38,4 +39,4 @@ const Links = ({ list, s }) => html`<div class="cl-links">${list.map((x) => html
 const HOW = { spine: Spines, poster: Posters, sleeve: Sleeves, case: Cases, key: Keys, volume: Volumes, folder: Folders, link: Links };
 /** look：real 照它本來的樣子、covers 一律封面、list 一行一件 */
 export function Shelf({ list, s, look = 'real' }) { const View = look === 'covers' ? Posters : look === 'list' ? Rows : HOW[s.shape] || Posters; return html`<${View} list=${list} s=${s} />`; }
-const Rows = ({ list, s }) => html`<div class="cl-rows">${list.map((x) => html`<a key=${x.id} href=${href(x)}><${Cover} x=${x} shelf=${s} /><span><b>${x.title}</b><small>${[x.creator, x.year].filter(Boolean).join('・')}</small></span><span class="cl-rs"><${Score} n=${x.score} style=${styleOf(s)} /><small>${progressText(x, s) || s.words[x.state]}</small></span></a>`)}</div>`;
+const Rows = ({ list, s }) => html`<div class="cl-rows">${list.map((x) => html`<a key=${x.id} href=${href(x)}><${Cover} x=${x} shelf=${s} /><span><b>${x.title}</b><small>${[x.creator, x.year].filter(Boolean).join('・')}</small></span><span class="cl-rs"><${Score} n=${x.score} style=${styleOf(s)} /><small>${s.flat ? countOf(x) : progressText(x, s) || s.words[x.state]}</small></span></a>`)}</div>`;

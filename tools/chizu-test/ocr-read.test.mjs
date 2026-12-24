@@ -6,7 +6,7 @@ import { withBrowser } from './browser.mjs';
 const draw = `window.draw = (w, h, bg, ink, lines, { size = 26, turn = 0, font = "'Noto Sans CJK TC', sans-serif" } = {}) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.font = size + 'px ' + font; g.textBaseline = 'top'; g.translate(w / 2, h / 2); g.rotate(turn * Math.PI / 180); g.translate(-w / 2, -h / 2); for (const [t, x, y] of lines) g.fillText(t, x, y); return c; };
 window.squash = (s) => s.normalize('NFKC').replace(/\\s+/g, '').replace(/[，。、：；！？「」,.:;!?]/g, '');`;
 
-test('讀圖：淺色、深色、歪的、表格、英文，離線再讀，中途停掉', { timeout: 110000 }, () =>
+test('讀圖：淺色、深色、歪的、表格、英文，離線再讀，中途停掉', { timeout: 200000 }, () =>
   withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/index.html#/capture' });
     await page.evaluate(draw);

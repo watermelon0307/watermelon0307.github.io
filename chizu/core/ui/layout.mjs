@@ -21,12 +21,13 @@ export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, 
     ${foot && html`<footer class="cz-pf">${foot}</footer>`}
   </div>`;
 }
-// 左清單＋右內容。窄的時候只顯示一邊：open=true 顯示右邊（右邊自己要放返回鈕）
-export function Duo({ list, detail, open, id = 'duo', min = 240, width = 320, max = 520, class: c }) {
+// 左清單＋右內容。窄的時候只顯示一邊：open=true 顯示右邊（右邊自己要放返回鈕）。solo：寬的時候也只留右邊（收起清單），右邊不會重新載入
+export function Duo({ list, detail, open, solo, id = 'duo', min = 240, width = 320, max = 520, class: c }) {
   const pane = usePane(), narrow = pane.size === 'narrow', [w, setW] = useState(settings.peek('duo.' + id, width)), g = useRef(null);
   if (narrow) return html`<div class=${cx('cz-duo is-one', c)}>${open ? html`<div class="cz-duo-d" key="d">${detail}</div>` : html`<div class="cz-duo-l" key="l">${list}</div>`}</div>`;
   const move = (e) => { if (g.current == null) return; setW(Math.max(min, Math.min(max, g.current.w + e.clientX - g.current.x))); };
-  return html`<div class=${cx('cz-duo', c)} style=${{ '--dw': w + 'px' }}><div class="cz-duo-l">${list}</div><div class="cz-duo-s" role="separator" aria-orientation="vertical" aria-label="調整寬度" tabindex="0" onKeyDown=${(e) => { const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (d) { const v = Math.max(min, Math.min(max, w + d)); setW(v); settings.set('duo.' + id, v); } }} onPointerDown=${(e) => { g.current = { x: e.clientX, w }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${move} onPointerUp=${() => { if (g.current) settings.set('duo.' + id, w); g.current = null; }} onDblClick=${() => { setW(width); settings.set('duo.' + id, width); }} /><div class="cz-duo-d">${detail}</div></div>`;
+  if (solo) return html`<div class=${cx('cz-duo is-one', c)}><div class="cz-duo-d" key="d">${detail}</div></div>`;
+  return html`<div class=${cx('cz-duo', c)} style=${{ '--dw': w + 'px' }}><div class="cz-duo-l" key="l">${list}</div><div class="cz-duo-s" key="s" role="separator" aria-orientation="vertical" aria-label="調整寬度" tabindex="0" onKeyDown=${(e) => { const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (d) { const v = Math.max(min, Math.min(max, w + d)); setW(v); settings.set('duo.' + id, v); } }} onPointerDown=${(e) => { g.current = { x: e.clientX, w }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${move} onPointerUp=${() => { if (g.current) settings.set('duo.' + id, w); g.current = null; }} onDblClick=${() => { setW(width); settings.set('duo.' + id, width); }} /><div class="cz-duo-d" key="d">${detail}</div></div>`;
 }
 // 工具列：放不下時多的自動收進「更多」選單。items：{ icon, label, run, on, key } 或 '|'
 export function Tools({ items, class: c, label = '工具列' }) {

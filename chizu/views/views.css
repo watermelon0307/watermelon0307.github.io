@@ -34,7 +34,7 @@
 .vw-cell.is-ed .cz-err { padding: 4px 10px; } .vw-cell.is-long { padding: 0; } .vw-cell.is-long .cz-area { min-height: 40px; padding: 6px 10px; border-color: transparent; background: none; line-height: 1.75; box-shadow: none; } .vw-cell.is-long .cz-area:focus { background: var(--field); border-color: var(--line); }
 
 /* 表格 */
-.vw-tb { position: relative; flex: 1; min-height: 0; display: flex; } .vw-tb-s { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; scroll-padding: 48px 0 48px 260px; padding-bottom: calc(var(--dock-h, 0px) + var(--safe-b)); } .is-auto > .vw-tb > .vw-tb-s { max-height: 70vh; padding-bottom: 0; }
+.vw-tb { position: relative; flex: 1; min-height: 0; display: flex; } .vw-tb-s { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; scroll-padding: 48px 0 48px 260px; padding-bottom: calc(var(--dock-h, 0px) + var(--safe-b)); } .is-auto > .vw-tb > .vw-tb-s { max-height: calc(var(--pane-h, 100vh) * .7); padding-bottom: 0; }
 /* 寬的畫面：表格是一張卡片，內容多就在卡片裡捲 */
 .vw-tb:not(.is-narrow) { flex: 0 1 auto; margin: 12px var(--vx) calc(16px + var(--dock-h, 0px) + var(--safe-b)); border: 1px solid var(--line-2); border-radius: var(--r-m); background: var(--solid); overflow: hidden; } .vw-tb:not(.is-narrow) .vw-tb-s { padding-bottom: 0; }
 .vw-tb-in { position: relative; min-width: 100%; } .vw-tb-b { position: relative; } .vw-tr { position: absolute; left: 0; display: flex; min-width: 100%; background: var(--solid); box-shadow: inset 0 -1px 0 var(--line-2); } .vw-tr.is-h, .vw-tr.is-f { position: sticky; z-index: 6; width: 100%; background: var(--solid); } .vw-tr.is-h { top: 0; } .vw-tr.is-f { bottom: 0; box-shadow: inset 0 1px 0 var(--line-2); }

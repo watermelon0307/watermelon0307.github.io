@@ -9,13 +9,14 @@ import { join } from 'node:path';
 const dir = import.meta.dirname, arg = process.argv.slice(2), opt = (n) => { const i = arg.indexOf('--' + n); return i < 0 ? null : arg.splice(i, 2)[1]; };
 const jobs = +opt('jobs') || Math.max(1, Math.min(4, availableParallelism() - 1)), [no, of] = (opt('shard') || '1/1').split('/').map(Number), list = arg.includes('--list'), words = arg.filter((a) => !a.startsWith('--'));
 const ALONE = /perf|speed/;
+const LIMIT = +process.env.CHIZU_LIMIT || 240000;      // 一個檔案最多跑多久；機器上同時有很多人在跑時設長一點，排隊等瀏覽器也算在裡面
 // 大的檔案通常跑得久：照大小輪流分，每一份的時間才差不多
 const all = readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && (!words.length || words.some((w) => f.includes(w)))).map((f) => ({ f, size: statSync(join(dir, f)).size })).sort((a, b) => b.size - a.size || (a.f < b.f ? -1 : 1)).filter((x, i) => i % of === no - 1).map((x) => x.f);
 if (list) { console.log(all.join('\n')); process.exit(0); }
 
 const run = (f) => new Promise((done) => {
   const t = Date.now(), p = spawn(process.execPath, ['--test', '--test-reporter=tap', join(dir, f)], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
-  const stop = setTimeout(() => { p.kill('SIGKILL'); out += '\n(超過 4 分鐘，停掉了)'; }, 240000);
+  const stop = setTimeout(() => { p.kill('SIGKILL'); out += `\n(超過 ${LIMIT / 60000} 分鐘，停掉了)`; }, LIMIT);
   p.on('close', (code) => { clearTimeout(stop); done({ f, ok: code === 0, out, s: Math.round((Date.now() - t) / 1000), n: +(out.match(/^# pass (\d+)/m)?.[1] || 0) }); });
 });
 const why = (out) => { const l = out.split('\n'), keep = []; for (let i = 0; i < l.length; i++) if (/^\s*not ok/.test(l[i])) { keep.push(l[i].trim()); const e = l.slice(i, i + 40).findIndex((x) => /error:/.test(x)); if (e > 0) keep.push(...l.slice(i + e, i + e + 9).map((x) => '    ' + x.trim())); } return (keep.length ? keep.slice(0, 60) : l.slice(-25)).join('\n'); };

@@ -17,5 +17,6 @@ export default defineModule({
     W('done', '今天完成的', '回頭看看做了哪些', 'checks', ['s', 'm']),
     W('pins', '捷徑', '釘選的內容和常用功能', 'push-pin', ['s', 'm', 'l'])
   ],
+  tools: () => import('./late.mjs').then((m) => m.prepared.then(() => m.tools)),
   commands: [{ id: 'today.brief', title: '唸今天的簡報', icon: 'speaker-high', keywords: '朗讀 早報 晨報', run: () => import('./brief.mjs').then((m) => m.readAloud()) }]
 });

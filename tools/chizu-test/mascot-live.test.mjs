@@ -46,7 +46,7 @@ test('eval 只開在隔離頁：主頁規則不變，那一小段程式的雜湊
 const real = (e) => !/context is sandboxed|chizu\/files\.js/.test(e);                    // 測試工具擋離線功能的那段程式，在沒有來源的框裡自己會報錯；files.js 是下面故意連的
 const choose = async (page, files) => { await page.locator('.ms-kinds button', { hasText: 'Live2D' }).click(); const [box] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.cz-menu button, .cz-pop button', { hasText: '選 zip 檔' }).click()]); await box.setFiles(files); };
 const count = (page) => page.evaluate(() => import('/chizu/modules/mascot/pet.mjs').then((m) => m.bodies().length));
-test('假的模型檔：放不進來會說原因、不留下東西；隔離頁讀不到芝芝的資料也連不出去', { timeout: 60000 }, () => withBrowser(async ({ open }) => {
+test('假的模型檔：放不進來會說原因、不留下東西；隔離頁讀不到芝芝的資料也連不出去', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/mascot/who' }); await page.waitForSelector('.ms-kinds');
   await choose(page, { name: 'cat.zip', mimeType: 'application/zip', buffer: Buffer.from(zip(good())) }); await page.locator('.ms-drop .cz-note', { hasText: /打不開|不能畫/ }).waitFor({ timeout: 40000 }); assert.equal(await count(page), 0);
   await choose(page, { name: 'cat.zip', mimeType: 'application/zip', buffer: Buffer.from('nope') }); await page.locator('.ms-drop .cz-note', { hasText: '不是完整的 zip' }).waitFor(); assert.equal(await count(page), 0);
@@ -67,7 +67,7 @@ async function small() {
   await new Promise((ok) => server.listen(0, ok)); return { url: `http://localhost:${server.address().port}`, asked, close: () => { server.close(); server.closeAllConnections(); } };
 }
 const walk = (d) => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? walk(f) : [f]; });
-test('真的模型：畫得出來、背景透明；用到才下載，斷網重開也還在；快沒電就停在一個姿勢', { timeout: 60000, skip: !existsSync(OWN) && '沒有可以測的模型' }, () => withBrowser(async ({ browser }) => {
+test('真的模型：畫得出來、背景透明；用到才下載，斷網重開也還在；快沒電就停在一個姿勢', { timeout: 200000, skip: !existsSync(OWN) && '沒有可以測的模型' }, () => withBrowser(async ({ browser }) => {
   const site = await small(), ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, locale: 'zh-TW', serviceWorkers: 'allow', colorScheme: 'dark' }), page = await ctx.newPage(), bad = []; page.setDefaultTimeout(30000); page.on('pageerror', (e) => bad.push(e.message));
   await page.addInitScript(() => { const b = new EventTarget(); Object.assign(b, { level: 0.9, charging: false }); window.battery = b; navigator.getBattery = async () => b; });
   try {

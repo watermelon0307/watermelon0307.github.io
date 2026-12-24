@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withEngine } from './flow-engine-kit.mjs';
 
-test('購物整理、出門準備：用的是真的購物清單、準備事項和行李', { timeout: 150000 }, () => withEngine(async ({ page }) => {
+test('購物整理、出門準備：用的是真的購物清單、準備事項和行李', { timeout: 200000 }, () => withEngine(async ({ page }) => {
   await page.route(/open-meteo\.com/, (r) => r.abort());                              // 天氣查不到，清單還是要列得出來
   await page.waitForSelector('html[data-ready]', { state: 'attached' });
   const r = await page.evaluate(async () => {

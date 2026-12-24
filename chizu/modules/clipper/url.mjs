@@ -64,3 +64,7 @@ export function textLink(url, quote) {
   const enc = (s) => encodeURIComponent(s).replace(/-/g, '%2D'), chars = [...q], cjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(q); if (chars.length <= 60) return `${base}#:~:text=${enc(q)}`;
   if (cjk) return `${base}#:~:text=${enc(chars.slice(0, 16).join(''))},${enc(chars.slice(-16).join(''))}`; const w = q.split(' '); return `${base}#:~:text=${enc(w.slice(0, 5).join(' '))},${enc(w.slice(-5).join(' '))}`;
 }
+/** 看網址像不像 RSS、Atom 訂閱（/feed、/rss.xml、feeds.…）。只看字面，不連線 */
+export function looksFeed(raw) { const url = cleanUrl(raw); if (!url) return false; const u = new URL(url), at = u.pathname + u.search; return !/sitemap/i.test(at) && (/^feeds?\./i.test(u.hostname) || /(?:^|[/?&=_.-])(?:feeds?|rss2?|atom|rdf)(?:$|[/?&=_.-])/i.test(at) || /\.(?:xml|rss|atom|rdf)(?:$|\?)/i.test(at)); }
+/** 芝芝自己的頁面（…/chizu/#/notes/…）→ '#/notes/…'，別人的網址回空字串。存在別的裝置上的也認得 */
+export function ownHash(raw) { const m = /^(https?:\/\/[^#]*?\/)(?:index\.html)?(#\/.*)$/.exec(String(raw || '')); return m && (/\/chizu\/$/.test(m[1]) || (typeof location !== 'undefined' && m[1] === location.href.replace(/(?:index\.html)?(?:[?#].*)?$/, ''))) ? m[2] : ''; }

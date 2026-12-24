@@ -8,7 +8,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { Page, Btn, Icon, Row, List, Check, Chip, Empty, Progress, Skeleton, sheet, toast, useAsync, useMore } from '../../core/ui.mjs';
 import { addDays, today, dateOf, fmtDate } from '../../core/time.mjs';
 import { Treemap } from '../../charts/index.mjs';
-import { load, loaded, allRows, madeFiles, leftovers, removeFiles, tick } from './data.mjs';
+import { load, loaded, allRows, madeFiles, leftovers, removeFiles, tick, SORT } from './data.mjs';
 import { typeInfo, sizeText, TYPES } from './types.mjs';
 import { aboutOf } from './about.mjs';
 import { sameGroups } from './hash.mjs';
@@ -35,7 +35,7 @@ const pick = (title, p) => sheet(({ close }) => html`<${Pick} ...${p} close=${cl
 const fileRow = (r) => ({ lead: html`<${Thumb} r=${r} />`, title: r.name, sub: r.at ? `${fmtDate(r.at.slice(0, 10), { week: false })} 加入` : '', meta: sizeText(r.size) });
 
 function clean({ rows, locked }) {
-  const mine = rows.some((r) => r.obj); pick('沒人在用的檔案', { list: [...rows].sort((a, b) => !!a.obj - !!b.obj || b.size - a.size), start: rows.filter((r) => !r.obj), text: `沒有任何內容、舊版本或設定用到這些檔案，也沒有放進資料夾、加標籤或備註。${mine ? '你自己放進來的先不勾，要清哪些再點。' : ''}${rows.some((r) => !r.obj) ? '先勾好的是刪掉的內容留下來的，清掉就救不回來。' : ''}${locked ? `有 ${locked} 則鎖起來的筆記看不到裡面，如果附件只用在那裡，也會列在這裡，請先看清楚。` : ''}`, row: fileRow, ok: (l) => `刪掉 ${l.length} 個，${sizeText(sum(l))}`, onOk: async (l) => {
+  const mine = rows.some((r) => r.obj); pick('沒人在用的檔案', { list: [...rows].sort((a, b) => !!a.obj - !!b.obj || SORT.size(a, b)), start: rows.filter((r) => !r.obj), text: `沒有任何內容、舊版本或設定用到這些檔案，也沒有放進資料夾、加標籤或備註。${mine ? '你自己放進來的先不勾，要清哪些再點。' : ''}${rows.some((r) => !r.obj) ? '先勾好的是刪掉的內容留下來的，清掉就救不回來。' : ''}${locked ? `有 ${locked} 則鎖起來的筆記看不到裡面，如果附件只用在那裡，也會列在這裡，請先看清楚。` : ''}`, row: fileRow, ok: (l) => `刪掉 ${l.length} 個，${sizeText(sum(l))}`, onOk: async (l) => {
     // 目錄裡看不到的（程式自己做的封面、縮圖）沒有垃圾桶可放，直接清掉
     const known = new Set(allRows().map((r) => r.id)), auto = l.filter((r) => !known.has(r.id)); if (auto.length) await blobs.remove(auto.map((r) => r.id)); const { removed } = removeFiles(l.filter((r) => known.has(r.id)).map((r) => r.id)); toast(removed.length ? `${removed.length} 個檔案移到垃圾桶` : '清掉了', { icon: 'trash', undo: removed.length ? true : undefined });
   } });
@@ -48,11 +48,11 @@ function park(list) {
 export default function Space() {
   const pane = usePane(), [type, setType] = useState(''), [est] = useAsync(() => db.estimate(), [tick.value]), [left] = useAsync(async () => { await load(); return leftovers(); }, [tick.value]); useEffect(() => { load(); }, []);
   const rows = allRows(), extra = madeFiles(), made = extra.filter((f) => f.auto), bin = extra.filter((f) => f.bin || f.old), onlyFiles = bin.every((f) => f.bin), total = sum(rows) + sum(extra), data = useMemo(() => tinted(TYPES.map((t) => ({ id: t.id, name: t.name, value: sum(rows.filter((r) => r.type === t.id)), tone: t.tone })).filter((d) => d.value)), [rows]);
-  const list = useMemo(() => [...(type ? rows.filter((r) => r.type === type) : rows)].sort((a, b) => b.size - a.size), [rows, type]), [n, mark] = useMore(list.length, 20); if (!loaded.value) return html`<div class="cz-page"><${Skeleton} lines=${8} /></div>`;
+  const list = useMemo(() => [...(type ? rows.filter((r) => r.type === type) : rows)].sort(SORT.size), [rows, type]), [n, mark] = useMore(list.length, 20); if (!loaded.value) return html`<div class="cz-page"><${Skeleton} lines=${8} /></div>`;
   const same = sameGroups(rows.map((r) => ({ ...r, hash: aboutOf(r.id).hash }))), big = rows.filter(fat), old = sleeping(), go = (h) => pane.go(h);
   const saves = [
     { icon: 'copy', title: '重複的檔案', sub: same.length ? `${same.length} 組內容完全一樣` : '比對內容，找出一樣的', size: same.reduce((s, g) => s + sum(g.slice(1)), 0), label: same.length ? '去合併' : '找找看', run: () => go('#/files/same') },
-    big.length && { icon: 'image-down', title: '很大的圖片', sub: `${big.length} 張超過 1.5 MB，壓縮後看起來差不多`, size: sum(big), label: '壓縮', run: () => openShrink([...big].sort((a, b) => b.size - a.size)) },
+    big.length && { icon: 'image-down', title: '很大的圖片', sub: `${big.length} 張超過 1.5 MB，壓縮後看起來差不多`, size: sum(big), label: '壓縮', run: () => openShrink([...big].sort(SORT.size)) },
     left?.rows.length > 0 && { icon: 'file-x', title: '沒人在用的', sub: `${left.rows.length} 個檔案沒有內容用到`, size: sum(left.rows), label: '看看', run: () => clean(left) },
     old.length > 0 && { icon: 'archive', title: '很久沒動的專案', sub: `${old.length} 個專案三個月沒有動過`, size: old.reduce((s, x) => s + sum(x.files), 0), label: '封存', run: () => park(old) },
     bin.length > 0 && { icon: 'trash', title: '垃圾桶裡的檔案', sub: `${bin.length} 個，還沒真的刪掉`, size: sum(bin), label: onlyFiles ? '清掉' : '看垃圾桶', run: () => { if (!onlyFiles) { go('#/trash'); return; } const ids = store.everything({ trash: true }).filter((o) => o.kind === 'media' && bin.some((b) => b.id === o.blobId)).map((o) => o.id); freeNow(ids, sum(bin)); } }

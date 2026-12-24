@@ -8,7 +8,7 @@ import { Said } from './quick.mjs';
 
 export const whenOf = (f) => (!f.date ? '還沒選日期' : `${sayDay(f.date)} ${f.allDay ? (f.endDate > f.date ? `到 ${sayDay(f.endDate)}` : '整天') : f.start ? `${f.start} – ${f.end}` : '還沒選時間'}${f.recurrence ? `・${sayRule(f)}` : ''}`);
 // 這一筆要注意什麼（只說最重要的一件）
-export function warnOf(f) { const p = problems(f)[0]; if (p) return { bad: true, text: asksOf(f)[0]?.text || p.text }; const twin = twinOf(f); if (twin) return { twin: true, text: '日曆上已經有一樣的' }; const c = clashOf(f); return c.hits.length ? { text: `和「${c.hits[0].title}」撞到` } : null; }
+export function warnOf(f) { const p = problems(f)[0]; if (p) return { bad: true, text: asksOf(f)[0]?.text || p.text }; const twin = twinOf(f); if (twin) return { twin: true, text: '日曆上已經有一樣的' }; const ask = asksOf(f)[0]; if (ask) return { text: ask.text }; const c = clashOf(f); return c.hits.length ? { text: `和「${c.hits[0].title}」撞到` } : null; }
 
 export function Many({ forms, off, onToggle, onEdit, onAll }) {
   const on = forms.filter((_, i) => !off.has(i)).length;

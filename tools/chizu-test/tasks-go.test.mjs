@@ -37,6 +37,12 @@ await withBrowser(async ({ open }) => {
     const spent = await page.evaluate((i) => S.peek(i).spentMinutes || 0, id); assert.ok(spent >= 5 && spent <= 16, String(spent));
   });
 
+  await test('離開後從首頁回來，「接著做」按一次就到，不會再問一次；從「我卡住了」進來直接問是哪一種', async () => {
+    const [id] = await reset([{ title: '寫讀書心得', in: 0 }]); await nav('#/tasks/go/' + id); await page.waitForSelector('.tk-now'); await btn('做完了，下一步').click(); await nav('#/tasks'); await page.evaluate(() => { const g = settings.peek('tasks.go'), ago = (m) => new Date(Date.now() - m * 60000).toISOString(); settings.set('tasks.go', { ...g, since: ago(185), at: ago(180), started: ago(185) }); });
+    await nav('#/tasks/go'); await page.waitForSelector('.tk-was'); await btn('接著做').click(); await page.waitForSelector('.tk-now'); assert.equal(await page.locator('.tk-was').count(), 0);
+    await nav('#/tasks'); await nav(`#/tasks/go/${id}?stuck=1`); await is('是哪一種卡住'); await btn('現在不想做').click(); await is('不想做的時候');
+  });
+
   await test('五分鐘：倒數可以暫停，時間到會問要不要繼續', async () => {
     const [id] = await reset([{ title: '整理桌面', in: 0 }]); await nav('#/tasks/go'); await page.waitForSelector('.tk-cand'); await page.locator('.tk-go .cz-opts button', { hasText: '先做五分鐘' }).click(); await btn('幫我開始第一步').click(); await page.waitForSelector('.tk-timer b'); assert.match(await page.locator('.tk-timer b').innerText(), /^0?[45]:\d\d$/);
     assert.equal(await page.evaluate(async () => { const R = await import('/chizu/core/remind.mjs'); await R.checkReminders(); await new Promise((ok) => setTimeout(ok, 200)); return R.upcoming.value.filter((x) => String(x.key).startsWith('tasks:five')).length; }), 1);   // 切到別的 App 也叫得到

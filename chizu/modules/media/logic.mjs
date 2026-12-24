@@ -67,13 +67,30 @@ export function paragraphs(lines, { size = 180, gap = 2.5 } = {}) {
   }
   return out;
 }
+// 中文一個字算 1，英文字母算 0.35：一句大約多長
+const width = (s) => [...s].reduce((n, c) => n + (/[\u2e80-\uffff]/.test(c) ? 1 : 0.35), 0);
 const latin = (s) => /[A-Za-z0-9,.!?;:'")]$/.test(s);
+// 字幕檔多半沒有標點。整份都沒有句號時，看停頓、語氣詞、下一行的開頭和長度猜一句到哪裡，不然摘要和重點會把整份當成一句
+const ENDED = /[。！？.!?；;…」』]$/,
+  GOING = /(?:[的和跟與及或在把被是會要對從到為以讓給向比因就也都]|因為|如果|所以|但是|可是|而且|然後|雖然|的話|\b(?:the|a|an|of|to|and|or|in|on|with|for|is|are|that|because|if))$/i,
+  CLOSES = /(?:了|嗎|呢|吧|啊|喔|哦|啦|囉|耶|而已|對不對|是不是)$/,
+  OPENS =
+    /^(?:好|所以|但是|不過|可是|然後|接著|接下來|再來|另外|而且|那(?!個|些|裡|種|樣)|首先|其次|第[一二三四五六七八九十]|最後|總之|總結|例如|比如|比方|因為|如果|其實|同時|也就是說|換句話說|now\b|so\b|but\b|then\b|next\b|first\b|second\b|finally\b|because\b|however\b|also\b)/i;
+const noStops = (lines) => lines.length > 3 && lines.filter((x) => ENDED.test(x.text.trim())).length < lines.length * 0.12;
+const stopsAt = (last, next, size) =>
+  size >= 60 || (!GOING.test(last.text.trim()) && (size >= 36 || (size >= 6 && next.t - last.end >= 1) || (size >= 10 && CLOSES.test(last.text.trim())) || (size >= 12 && OPENS.test(next.text.trim()))));
 /** 接成一整段字，並記得每個字是第幾秒 → { text, at(字的位置) → 秒 } */
 export function flow(lines) {
-  let text = '';
-  const marks = [];
-  for (const x of lines) {
+  let text = '',
+    from = 0;
+  const marks = [],
+    guess = noStops(lines);
+  for (const [i, x] of lines.entries()) {
     const s = x.text.replace(/\s*\n\s*/g, ' ');
+    if (guess && i && !ENDED.test(text) && stopsAt(lines[i - 1], x, width(text.slice(from)))) {
+      text = text.replace(/[，、,\s]+$/, '') + (latin(text) ? '.' : '。');
+      from = text.length + 1;
+    }
     if (text) text += /[。！？.!?；;]$/.test(text) ? '\n' : latin(text) ? ' ' : /[，、：]$/.test(text) ? '' : '，';
     marks.push([text.length, x.t]);
     text += s;

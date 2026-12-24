@@ -6,7 +6,7 @@ import { inlineTokens, tokensText, parseSize } from './inline.mjs';
 import { tokensToInline, sameInline, linkTarget } from './inline-write.mjs';
 import { escapeHtml, trimSp, trimEndSp } from './chars.mjs';
 import { toYaml, patchYaml } from './yaml.mjs';
-import { typedText, changedFields, commentJson } from './md-typed.mjs';
+import { typedText, spokenText, changedFields, commentJson } from './md-typed.mjs';
 import { mdToBlocks, guardLine, TONE, TONE_NAME, PAGE_WIDTH, widthFields, BR } from './md-read.mjs';
 import { mediaKind, fileName } from './media.mjs';
 
@@ -27,9 +27,10 @@ const longestRun = (s, ch) => Math.max(0, ...(String(s).match(ch === '`' ? /`+/g
 
 export class MdWriter {
   // opts.bullet、opts.delim、opts.indent：清單用哪個符號、編號後面是 . 還是 )、縮排用什麼（接在別人寫的檔案中間時照原檔的習慣）　opts.after：前一項的編號 { ordered, n, delim }
+  // opts.flavor 'plain'：貼給別人看的字。不寫註解和代號，只有芝芝看得懂的連結換成看得懂的字；opts.textOf(區塊 id)：引用的那一段寫了什麼
   // opts.asset(blobId, block)：附件在哪個路徑　opts.nameOf(物件 id)：筆記叫什麼　opts.blockHome(區塊 id)：那個區塊在哪則筆記
   constructor(opts = {}) {
-    this.obs = opts.flavor === 'obsidian'; this.bullet = opts.bullet || '-'; this.delim = opts.delim || '.'; this.indent = opts.indent || '';
+    this.obs = opts.flavor === 'obsidian'; this.bare = opts.flavor === 'plain'; this.textOf = opts.textOf || (() => null); this.bullet = opts.bullet || '-'; this.delim = opts.delim || '.'; this.indent = opts.indent || '';
     this.asset = opts.asset || (() => null);
     this.nameOf = opts.nameOf || (() => null);
     this.blockHome = opts.blockHome || (() => null);
@@ -39,6 +40,7 @@ export class MdWriter {
 
   // 被 ((區塊)) 或同步區塊用到的，要在檔案裡留代號，讀回來才連得上
   collectAnchors(blocks) {
+    if (this.bare) return;
     const scan = (s) => { for (const m of String(s ?? '').matchAll(/\(\((b_[A-Za-z0-9_-]{1,64})\)\)/g)) this.anchors.add(m[1]); };
     walk(blocks, (b) => { if (RICH_TYPES.has(b.type)) scan(b.content); else if (b.type === 'table') b.rows?.forEach((r) => r.forEach(scan)); else if (b.type === 'synced' && b.blockId) this.anchors.add(b.blockId); });
   }
@@ -66,12 +68,13 @@ export class MdWriter {
 
   // ── 附加資訊 ──
   attrs(b, at, extra) {
+    if (this.bare) return null;
     const out = { ...changedFields(b, [...(OWN[b.type] || []), 'anchor']), ...extra };
     if (this.obs && RICH_TYPES.has(b.type)) { delete out.color; delete out.bg; }     // 已經寫成看得見的 <span>
     if (at.force || b.indent !== Math.min(MAX_INDENT, at.level)) out.indent = b.indent;
     return Object.keys(out).length ? out : null;
   }
-  anchor(b) { return b.anchor || (this.anchors.has(b.id) ? b.id.replace(/^b_/, 'b-') : ''); }
+  anchor(b) { return this.bare ? '' : b.anchor || (this.anchors.has(b.id) ? b.id.replace(/^b_/, 'b-') : ''); }
   // 非文字的區塊：註解放在前一行，代號放在後面獨立一行
   around(b, at, lines, extra) {
     const a = this.attrs(b, at, extra), id = this.anchor(b);
@@ -90,7 +93,7 @@ export class MdWriter {
     return keepCaret(text);
   }
   convert(s, oneLine) {
-    const tokens = inlineTokens(s), out = this.obs ? this.forObsidian(tokens) : tokens;
+    const tokens = inlineTokens(s), out = this.obs ? this.forObsidian(tokens) : this.bare ? this.forPeople(tokens) : tokens;
     // 跨行的 ``` 行內程式碼寫在行首會變成圍欄，先接成一行
     if ((oneLine || /(?:^|\n)[ \t]*```/.test(s)) && s.includes('`') && s.includes('\n')) return tokensToInline(out.map((k) => oneLineLeaf(k, true)), this.inlineOpts);
     if (out === tokens && !(this.obs && /\]\{/.test(s)) && !/<[A-Za-z!][^>]*\n|%%[^%]*\n|\$[^$]*\n/.test(s) && this.reads(s, tokens)) return s;
@@ -100,6 +103,17 @@ export class MdWriter {
   reads(s, tokens) {
     return sameInline(tokens, inlineTokens(s, { dialect: 'md' })) && sameInline(tokens, inlineTokens(s, { dialect: 'md', strict: true }))
       && (!this.obs || sameInline(tokens, inlineTokens(s, { dialect: 'md', strict: true, cjk: false })));
+  }
+  forPeople(tokens) {
+    return tokens.flatMap((k) => {
+      if (k.t === 'wiki' || k.t === 'embed') return [{ t: 'text', text: k.alias || k.target || '' }];
+      if (k.t === 'blockref') return [{ t: 'text', text: this.textOf(k.target) || '' }];
+      if (k.t === 'comment') return [];
+      if (k.t === 'image' && /^chizu:/.test(k.src || '')) return [{ t: 'text', text: `（圖片${k.title ? '：' + k.title : ''}）` }];
+      if (!k.children) return [k];
+      const inner = this.forPeople(k.children);
+      return ['color', 'bg', 'underline', 'html'].includes(k.t) || (k.t === 'link' && /^(?:#|chizu:)/.test(k.href || '')) ? inner : [{ ...k, children: inner }];
+    });
   }
   forObsidian(tokens) {
     let changed = false;
@@ -152,11 +166,11 @@ export class MdWriter {
       case 'heading': return [('#'.repeat(b.level) + ' ' + this.heading(b) + this.tail(b, at)).trimEnd()];
       case 'quote': return this.around(b, at, quoted([...this.quoteLines(b, at), ...this.under(b, kids, at)]));
       case 'callout': return this.around(b, at, quoted([...this.calloutLines(b, at), ...this.under(b, kids, at)]));
-      case 'toggle': return this.around(b, at, quoted([`[!${b.callout || 'toggle'}]${b.open === false ? '-' : '+'} ${this.inline(this.obs ? withBlockColor(b.content, b) : b.content, true)}`.trimEnd(), ...this.under(b, kids, at)]));
+      case 'toggle': if (this.bare) return quoted([`**${this.inline(b.content, true)}**`, ...this.under(b, kids, at)]); return this.around(b, at, quoted([`[!${b.callout || 'toggle'}]${b.open === false ? '-' : '+'} ${this.inline(this.obs ? withBlockColor(b.content, b) : b.content, true)}`.trimEnd(), ...this.under(b, kids, at)]));
       case 'divider': return this.around(b, at, ['---']);
       case 'code': return this.around(b, at, fence(b.content, codeInfo(b)));
-      case 'terminal': return this.around(b, at, fence(b.content, 'bash chizu:terminal'));
-      case 'json': return this.around(b, at, fence(b.content, 'json chizu:json'));
+      case 'terminal': return this.around(b, at, fence(b.content, this.bare ? 'bash' : 'bash chizu:terminal'));
+      case 'json': return this.around(b, at, fence(b.content, this.bare ? 'json' : 'json chizu:json'));
       case 'calc': case 'mindmap': return this.around(b, at, fence(b.content, b.type));
       case 'diagram': return this.around(b, at, fence(b.content, /^\s*(?:graph|flowchart)\b/.test(b.content) ? 'mermaid' : 'diagram'));
       case 'math': return this.around(b, at, mathLines(b.content));
@@ -188,6 +202,7 @@ export class MdWriter {
   quoteLines(b, at) { return isBlankText(b.content) ? [''] : this.textLines(b.content, b, at, { blankAs: '', quote: true, tail: false }); }
   // 第一行整行粗體就是標題（Obsidian 的寫法是 > [!tip] 標題）
   calloutLines(b, at) {
+    if (this.bare) return this.quoteLines(b, at);
     const name = b.callout && TONE[String(b.callout).split('|')[0].trim().toLowerCase()] === b.tone ? b.callout : TONE_NAME[b.tone] || 'note';
     const [head, ...rest] = String(b.content ?? '').split('\n'), k = inlineTokens(head), title = k.length === 1 && k[0].t === 'bold' && !(this.obs && (b.color || b.bg)) ? k[0].children : null;
     const body = title ? rest.join('\n') : b.content, first = `[!${name}]` + (title ? ' ' + this.inline(tokensToInline(title), true) : '');
@@ -207,7 +222,7 @@ export class MdWriter {
   }
 
   // ── 圖片與附件 ──
-  path(b) { return b.blobId ? this.asset(b.blobId, b) || 'chizu:blob/' + b.blobId : b.url || ''; }
+  path(b) { return b.blobId ? this.asset(b.blobId, b) || (this.bare ? '' : 'chizu:blob/' + b.blobId) : b.url || ''; }
   image(b, at) {
     const src = this.path(b);
     if (!src) return this.typed(b, at);
@@ -247,6 +262,7 @@ export class MdWriter {
   }
 
   typed(b, at) {
+    if (this.bare) return spokenText(b.to && !b.target ? { ...b, target: this.nameOf(b.to) } : b).split('\n');
     const id = this.anchor(b), moved = at.force || b.indent !== Math.min(MAX_INDENT, at.level);
     const lines = typedText(b, { ...(id && !b.anchor ? { id: b.id } : {}), ...(moved ? { indent: b.indent } : {}) }).split('\n');
     return [...lines, ...(b.anchor ? ['', '^' + b.anchor] : [])];
@@ -254,6 +270,7 @@ export class MdWriter {
   columns(b, at) {
     const cols = b.cols || [];
     if (!cols.length) return this.typed(b, at);
+    if (this.bare) return cols.flatMap((c, i) => [...(i ? [''] : []), ...this.children([c.blocks || [], 0, (c.blocks || []).length], 0)]);
     const extra = cols.map(({ w, blocks, ...rest }) => rest), head = { w: cols.map((c) => c.w), ...(extra.some((x) => Object.keys(x).length) ? { cols: extra } : {}) };
     const body = cols.flatMap((c, i) => [...(i ? ['', '<!-- chizu:col -->'] : []), '', ...this.children([c.blocks || [], 0, (c.blocks || []).length], 0)]);
     return this.around(b, at, [`<!-- chizu:columns ${commentJson(head)} -->`, ...body, '', '<!-- chizu:end -->']);
@@ -340,6 +357,7 @@ export function frontmatterText(note, fm = noteFrontmatter(note)) {
 export function blocksToMd(note, opts = {}) {
   const n = Array.isArray(note) ? { blocks: note } : note || {}, blocks = n.blocks || [], w = new MdWriter(opts);
   w.collectAnchors(blocks);
+  if (w.bare) opts = { ...opts, frontmatter: false };
   let fm = opts.frontmatter === false ? {} : noteFrontmatter(n);
   const title = String(n.title ?? '').replace(/\s*\n\s*/g, ' ').trim(), inFm = typeof fm.title === 'string' || typeof fm.title === 'number';
   if (title && inFm && String(fm.title) !== title) fm = { ...fm, title };

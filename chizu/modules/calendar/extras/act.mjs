@@ -28,9 +28,9 @@ export function nap(o, minutes) {
   const at = addMinutes(nowISO(), minutes), old = naps(), day = addDays(today(), -2);
   settings.set('cal.snooze', { ...Object.fromEntries(Object.entries(old).filter(([, v]) => v.slice(0, 10) >= day)), [o.key]: at }); return { at, undo: store.addUndo('延後提醒', () => settings.set('cal.snooze', old)) };
 }
-// 彈性、暫定的真的往後挪；固定的（上課、看診）時間不是自己能改的，只把提醒延後
+// 彈性、暫定的真的往後挪（planned 記下原本排幾點，回顧要用）；固定的（上課、看診）時間不是自己能改的，只把提醒延後
 export function snooze(o, minutes, { quiet, ...opts } = {}) {
   const ev = o.event, movable = !o.allDay && !ev.locked && (ev.flexibility === 'flexible' || ev.flexibility === 'tentative');
-  if (movable) { const from = Date.parse(o.startAt) < Date.now() ? nowISO() : o.startAt, startAt = addMinutes(from, minutes), endAt = addMinutes(startAt, Math.round((Date.parse(o.endAt) - Date.parse(o.startAt)) / 60000)), r = editEvent(o, { startAt, endAt, status: 'scheduled' }, { scope: 'one', label: `延後「${titleOf(ev)}」`, ...opts }); clearNap(o); if (!quiet) say(`「${titleOf(ev)}」改到 ${saySpan(startAt, endAt)}`, true, { icon: 'clock' }); return { moved: true, startAt, endAt, event: r }; }
+  if (movable) { const from = Date.parse(o.startAt) < Date.now() ? nowISO() : o.startAt, startAt = addMinutes(from, minutes), endAt = addMinutes(startAt, Math.round((Date.parse(o.endAt) - Date.parse(o.startAt)) / 60000)), r = editEvent(o, { startAt, endAt, status: 'scheduled', planned: ev.planned || { startAt: o.startAt, endAt: o.endAt } }, { scope: 'one', label: `延後「${titleOf(ev)}」`, ...opts }); clearNap(o); if (!quiet) say(`「${titleOf(ev)}」改到 ${saySpan(startAt, endAt)}`, true, { icon: 'clock' }); return { moved: true, startAt, endAt, event: r }; }
   const n = nap(o, minutes); if (!quiet) say(`${localTime(n.at)} 再提醒你，日程時間沒有改`, n.undo, { icon: 'bell' }); return { moved: false, at: n.at, undo: n.undo };
 }

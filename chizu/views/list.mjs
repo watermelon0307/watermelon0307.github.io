@@ -1,7 +1,7 @@
 // 清單：一行一筆。欄位對齊成直排，掃得快；窄的時候資訊放第二行。200 筆以內可以拖曳排序，再多只畫看得到的。
 import { html, useRef, useMemo } from '../core/lib.mjs';
 import { cx, Icon, IconBtn, Check, menu, useSort, usePress, justDragged } from '../core/ui.mjs';
-import { isEmpty, isErr, typeInfo } from './fields.mjs';
+import { isEmpty, isErr, typeInfo, standIn } from './fields.mjs';
 import { regroupValue } from './filter.mjs';
 import { shownFields } from './source.mjs';
 import { Value, Meta } from './cell.mjs';
@@ -31,5 +31,5 @@ function ListRow({ k, item, source, fields, tick, on, picking, select, open, nar
   const done = tick?.on(item), title = source.get(item, 'title'), more = (e) => menu(e, [{ label: on ? '取消選取' : '選取', icon: 'square-check', run: () => select([item.id], 'toggle') }, ...source.menu(item)]);
   const press = usePress(more, (e) => { if (justDragged() || e.defaultPrevented) return; if (picking || e.metaKey || e.ctrlKey) select([item.id], 'toggle'); else if (e.shiftKey) select([item.id], 'range'); else open(item); });
   const lead = picking ? html`<${Check} size="s" on=${on} label="選取" onChange=${() => select([item.id], 'toggle')} />` : tick ? html`<${Check} on=${done} disabled=${ro} label=${done ? '取消完成' : '完成'} onChange=${(v) => tick.set(item, v)} />` : item.icon ? html`<span class="vw-li-i"><${Icon} n=${item.icon} /></span>` : null, some = narrow && fields.some((f) => { const v = source.get(item, f.id); return !isEmpty(v) && !isErr(v); });
-  return html`<div class=${cx('vw-li', on && 'is-on', done && 'is-done', !lead && 'is-bare')} role="listitem" data-id=${k} style=${style || { minHeight: h + 'px' }} ...${press}>${lead}<button type="button" class="vw-li-t"><b class=${cx(!title && 'is-none')}>${title || '未命名'}</b>${some && html`<span class="vw-li-m"><${Meta} source=${source} item=${item} fields=${fields.slice(0, 4)} /></span>`}</button>${!narrow && fields.map((f) => html`<span key=${f.id} class=${cx('vw-li-c', typeInfo(f.type).family === 'number' && f.type !== 'progress' && f.type !== 'rating' && 'is-num')} style=${{ width: (COL[f.type] || 130) + 'px' }}><${Value} field=${f} value=${source.get(item, f.id)} source=${source} item=${item} bare /></span>`)}</div>`;
+  return html`<div class=${cx('vw-li', on && 'is-on', done && 'is-done', !lead && 'is-bare')} role="listitem" data-id=${k} style=${style || { minHeight: h + 'px' }} ...${press}>${lead}<button type="button" class="vw-li-t"><b class=${cx(!title && 'is-none')}>${title || standIn(source, item) || '未命名'}</b>${some && html`<span class="vw-li-m"><${Meta} source=${source} item=${item} fields=${fields.slice(0, 4)} /></span>`}</button>${!narrow && fields.map((f) => html`<span key=${f.id} class=${cx('vw-li-c', typeInfo(f.type).family === 'number' && f.type !== 'progress' && f.type !== 'rating' && 'is-num')} style=${{ width: (COL[f.type] || 130) + 'px' }}><${Value} field=${f} value=${source.get(item, f.id)} source=${source} item=${item} bare /></span>`)}</div>`;
 }

@@ -19,6 +19,7 @@ S('data', 'set', '設定變數', 'variable', [F('var', '哪個變數', 'var', { 
 S('data', 'add', '變數加減', 'diff', [F('var', '哪個變數', 'var', { required: true }), F('by', '加多少', 'text', { default: '1', hint: '減就寫負的' })], (s) => `${s.var || '變數'} 加 ${s.by ?? 1}`);
 S('data', 'toggle', '切換開關', 'toggle-right', [F('var', '哪個變數', 'var', { required: true })], (s) => `切換 ${s.var || '變數'}`);
 S('data', 'calc', '算一個值', 'calculator', [F('value', '算式', 'text', { placeholder: '{{vars.n * 2}}', required: true }), { ...AS, required: true }], (s) => `算 ${short(s.value)}，存成 ${s.as || '…'}`);
+S('data', 'digest', '挑重點', 'list-collapse', [F('text', '哪一段文字', 'longtext'), F('note', '或哪一則筆記', 'text', { placeholder: '{{item.id}}', hint: '放筆記的編號，會讀整則內容' }), { ...AS, required: true }], (s) => `挑出重點、待辦和問題，存成 ${s.as || '…'}`);
 S('data', 'clear', '清空表單', 'eraser', [], () => '清空表單');
 
 S('screen', 'go', '換頁', 'arrow-right', [F('page', '哪一頁', 'page', { required: true }), F('params', '帶過去的值', 'params')], (s, n) => `到${n.page(s.page)}`);

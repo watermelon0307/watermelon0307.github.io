@@ -1,6 +1,6 @@
 // 流程用到的權限：代號 → 白話名稱、會碰到什麼、屬於哪一級。權限頁、執行前的確認、分享頁都用這一份。
 // 對外連線的權限會帶對象（network.request:api.github.com），換了對象就要重新允許。
-import { tools, PERMS } from '../../core/registry.mjs';
+import { tools, toolIcon, PERMS } from '../../core/registry.mjs';
 import { nodeList } from '../registry.mjs';
 
 const P = (name, level, desc, icon) => ({ name, level, desc, icon });
@@ -57,7 +57,7 @@ export const hostText = (h) => (h === '*' ? '網址由變數決定的網站' : h
 /** 權限代號 → { id, name, level, levelName, desc, icon, target } */
 export function permInfo(perm) {
   const [base, target] = splitPerm(perm); let d = LIST[base];
-  if (base.startsWith('tool.')) { const t = tools.get(base.slice(5)); d = t ? P(t.title, t.perm, t.desc || '', t.icon || 'wrench') : P(base.slice(5), 'update', '這個工具目前沒有安裝或被關掉了', 'wrench'); }
+  if (base.startsWith('tool.')) { const t = tools.get(base.slice(5)); d = t ? P(t.title, t.perm, t.desc || '', toolIcon(t)) : P(base.slice(5), 'update', '這個工具目前沒有安裝或被關掉了', 'wrench'); }
   if (!d) { const n = nodeList({ withTools: false }).find((x) => typeof x.perm !== 'function' && [].concat(x.perm || []).includes(perm)); d = n ? P(n.name, n.level, n.desc, n.icon) : P(base, 'external', '', 'shield'); }
   const name = !target ? d.name : targetNames[base] ? targetNames[base](target) : base === 'network.request' ? `連到 ${hostText(target)}` : base === 'rss.read' ? `讀取 ${hostText(target)} 的文章` : `${d.name}：${target}`;
   return { id: perm, ...d, name, target, levelName: PERMS[d.level] || '讀取' };

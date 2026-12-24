@@ -7,6 +7,7 @@
 // applyAnswer(draft, field, value, ctx)  把一題的答案填進草稿；questionsFor(draft, ctx) 是還沒回答的題目
 // applyEdit(item, edit, ctx)             把修改套到草稿、日程或待辦上，回同樣形狀的新物件
 // skipsHolidays(text)       「國定假日不用」→ true
+// parseBirthday(text, ctx)  「外婆農曆八月初三生日」→ { title, who, date, year, md, lunar, remind }；不是單純在說生日回 null
 // chineseNumber(s)          '兩百五' → 250
 //
 // ctx = { now: ISO 字串（必填）, tz, prefs: { defaultDuration, morning, noon, afternoon, evening }, last? }
@@ -16,3 +17,4 @@ export { parseEdit } from './edit.mjs';
 export { parseQuery, parseWhen } from './query.mjs';
 export { applyAnswer, applyEdit, questionsFor } from './apply.mjs';
 export { skipsHolidays } from './mods.mjs';
+export { parseBirthday } from './birthday.mjs';

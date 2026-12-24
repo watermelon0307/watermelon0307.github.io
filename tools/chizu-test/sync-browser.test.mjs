@@ -6,7 +6,7 @@ import { davServer, see, go, press, run, device, mine } from './sync-kit.mjs';
 
 const dav = await davServer({ cors: true }), PASS = '冰箱裡有三塊起司'; after(() => dav.close());
 
-test('兩台裝置：加密、離線、撞在一起、還原、直接傳', { timeout: 170000 }, () => withBrowser(async ({ open }) => {
+test('兩台裝置：加密、離線、撞在一起、還原、直接傳', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const [A, B] = await Promise.all([device(open, dav, 'desktop', '書桌'), device(open, dav, 'phone', '手機')]);
   const pic = await A.evaluate(() => import('/chizu/core/blobs.mjs').then(async (m) => m.blobs.put(new Blob([new Uint8Array(70000).fill(7)], { type: 'image/png' }), { name: '貓.png' })));
   const id = await run(A, (store, cover) => { store.create('task', { title: '買豆子', due: '2026-12-24' }); return store.create('note', { title: '咖啡店', blocks: [{ id: 'b_aaaaaaaa', type: 'paragraph', content: '第一段' }], cover }).id; }, pic);

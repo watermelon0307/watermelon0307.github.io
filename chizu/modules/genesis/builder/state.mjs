@@ -3,17 +3,19 @@ import { signal, batch, untracked } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { snapshot } from '../../../core/versions.mjs';
 import { toast } from '../../../core/ui.mjs';
-import { specOf, saveSpec, screens, screenOf, findNode, updateNode, removeNodes, insertNodes, moveNodes, duplicateNode, nudgeNode, freshIds, makeNode, compOf, list, nodeId, defaultsOf } from '../../../genesis/index.mjs';
+import { specOf, saveSpec, screens, screenOf, findNode, updateNode, removeNodes, insertNodes, moveNodes, duplicateNode, nudgeNode, freshIds, makeNode, compOf, list, nodeId, defaultsOf, fakeRows } from '../../../genesis/index.mjs';
 
 const KEEP = 120, HEAD = ['title', 'icon', 'color', 'desc'];
 const editors = new Map();
 /** 同一個應用共用一份，換模式、換頁回來還記得選了什麼、可以繼續復原 */
+/** 試用的資料：有寫範例就用範例，沒有的表才補假的 */
+export function fakeOrOwn(spec, n = 6) { const fake = fakeRows(spec, n); return Object.fromEntries(spec.tables.filter((t) => !t.kind).map((t) => [t.id, t.rows?.length ? t.rows : fake[t.id] || []])); }
 export const editorOf = (id) => { if (!editors.has(id)) editors.set(id, new Editor(id)); return editors.get(id); };
 
 export class Editor {
   constructor(id) {
-    this.id = id; const spec = this.peek(); this.screen = signal(spec?.start || spec?.pages[0]?.id || null); this.sel = signal([]); this.hover = signal(null); this.device = signal('phone'); this.night = signal(null);
-    this.past = signal([]); this.next = signal([]); this.drag = signal(null); this.panel = signal(null); this.console = signal(null); this.focus = signal(null); this.rt = { current: null }; this.clip = null; this.kept = false;
+    this.id = id; const spec = this.peek(); this.screen = signal(spec?.start || spec?.pages[0]?.id || null); this.sel = signal([]); this.hover = signal(null); this.device = signal(['tablet', 'desktop'].includes(spec?.device) ? spec.device : 'phone'); this.night = signal(null);
+    this.past = signal([]); this.next = signal([]); this.drag = signal(null); this.panel = signal(null); this.console = signal(null); this.focus = signal(null); this.rt = { current: null }; this.trying = signal(false); this.trial = signal(null); this.lookAt = null; this.clip = null; this.kept = false;
   }
   get app() { return store.get(this.id); }
   get spec() { return specOf(this.app); }
@@ -39,6 +41,10 @@ export class Editor {
   open(id) { if (!screenOf(this.peek(), id)) return; batch(() => { if (this.screen.peek() !== id) this.sel.value = []; this.screen.value = id; }); }
   select(ids, { screen } = {}) { batch(() => { if (screen && screen !== this.screen.peek()) this.screen.value = screen; this.sel.value = list(ids); }); }
   /** 跳到某個節點（從錯誤清單、測試結果點過來） */
+  /** 試一下：畫布換成真的在跑的（用試用的資料）。回來編輯時停在剛剛看的那一頁 */
+  tryOut(on) { if (on === this.trying.peek()) return; const rt = this.trial.peek(), at = !on && (rt?.dialogs.peek().at(-1)?.id || rt?.page.peek().id); batch(() => { this.trying.value = on; this.panel.value = null; if (at && at !== this.screen.peek()) this.open(at); }); }
+  /** 試的時候翻到某一頁；講某一筆的頁拿第一筆來看，對話框就打開它 */
+  showTrial(id) { const rt = this.trial.peek(), s = rt && screenOf(this.peek(), id); if (!s) return; if (s.kind !== 'page') return rt.open(id, {}, {}); const first = s.o.of && rt.table(s.o.of)?.items[0]?.id; rt.show(id, first ? { id: first } : {}, { replace: true }); }
   reveal(id) { const hit = findNode(this.peek(), id); if (hit) this.select([id], { screen: hit.screen.id }); return !!hit; }
   one() { const id = this.sel.peek(); return id.length === 1 ? findNode(this.peek(), id[0]) : null; }
   // ---------- 節點 ----------

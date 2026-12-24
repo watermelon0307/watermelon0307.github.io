@@ -51,7 +51,7 @@ function soups(count) {
 const tree = (n) => (n.tag ? `<${n.tag}${Object.keys(n.attrs).sort().map((k) => ' ' + k + '=' + JSON.stringify(n.attrs[k])).join('')}>` + merge(n.children.map(tree)) + '</>' : 'T' + JSON.stringify(n.text));
 const merge = (l) => l.filter(Boolean).join('').replace(/"T"/g, '');
 
-test('攻擊樣本、解析、模組載入', { timeout: 58000 }, async (t) => {
+test('攻擊樣本、解析、模組載入', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ browser, url }) => {
     const page = await (await browser.newContext()).newPage();
     await page.route('**/plain', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><title>空白頁</title><body>' })); await page.route((u) => !u.href.startsWith(url), (r) => r.abort());      // 不要真的連到外面

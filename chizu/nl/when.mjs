@@ -1,9 +1,9 @@
 // 「什麼時候」：把掃到的詞塊組成一段一段的時間（W）。一段 W 可以有日期、重複、時段、時刻、長度，以及「從／到／前／後／開始／結束」這些關係。
-import { Y, R, at, behind } from './fold.mjs';
+import { Y, R, G, at, behind } from './fold.mjs';
 import { readDate, nextWeekday, weekdayNo, WK } from './dates.mjs';
 import { readTime, dayKind } from './clock.mjs';
 import { readRepeat, readTimes, makeRule, festivalRule } from './repeat.mjs';
-import { num } from './number.mjs';
+import { N, num } from './number.mjs';
 import { addDays, weekday, ymd } from './env.mjs';
 import { GUARD, startsAction, EVENT_WORD } from './lexicon.mjs';
 
@@ -58,8 +58,16 @@ function isLengthName(w, s) {
   const rest = s.slice(w.to, w.to + 10);
   return !startsAction(rest) && EVENT_WORD.exec(rest)?.index !== 0 && !DOING.test(rest);
 }
+// 「完成每日筆記」「整理每週報告」：前面是在做、後面是東西，說的是哪一種筆記，不是每天都要做一次
+const PERIOD_WORD = R`^每個?(?:日|${WK}|月|季|年|天)$`, MAKING = R`(?:完成|寫完?|做完?|看完?|讀完?|交出?|繳交?|付|填寫?|更新|整理|彙整|製作|準備|檢查|確認|回顧|檢討|規劃|擬定?|列出?|列?印|建立|產生|設計|編輯|修改|補[上寫交]?|寄出?|發送?|統計|計算|核對|分析|下載|上傳|備份|收集|查看|打開|翻譯|設定|記錄|紀錄|追蹤|總結|練習|複習|背|畫|訂)$`;
+const A_THING = R`^的?(?:筆記|報[告表]|總結|計[畫劃]|目標|作業|功課|任務|待辦|清單|進度|行程|菜單|帳[單目]|[週日月年]報|[紀記]錄|回顧|檢討|統計|練習|運動|複習|課表|預算|簡報|一[句題字詞畫]|[晨晚]間)`, NOT_A_THING = R`^(?:$|[\s,。;、!?)]|[\d一二兩三四五六七八九十幾]|早|晚|[上中下]午|凌晨|都|要|會(?!議)|各|固定|定期|還|也|再|和|跟)`;
+function isKindName(w, s) {
+  const tok = w.toks[0]?.[0]; if (!w.repeat || w.toks.length !== 1 || !PERIOD_WORD.test(s.slice(tok.from, tok.to)) || !MAKING.test(s.slice(0, tok.from))) return false;
+  const rest = s.slice(tok.to); if (s[tok.to - 1] === '天' && !rest.startsWith('的')) return false;      // 「完成每天的筆記」才是；「寫日記每天」不是
+  return A_THING.test(rest) || (!NOT_A_THING.test(rest.replace(/^的/, '')) && !startsAction(rest.replace(/^的/, '')));
+}
 function inContent(w, s) {
-  if (isDaysOnly(w, s) || isLengthName(w, s)) return true;
+  if (isDaysOnly(w, s) || isLengthName(w, s) || isKindName(w, s)) return true;
   if (w.clock || w.repeat || w.moment || w.except || w.length || w.deadline || !(w.date || w.span)) return false;
   const before = s.slice(Math.max(0, w.from - 4), w.from), about = ABOUT.test(before) || HANDLE.test(before), unit = w.span?.unit;
   if (unit === 'year' || unit === 'month') return (about || !FREE_LEFT.test(before)) && !!at(NOUN_NEXT, s, w.to);
@@ -78,7 +86,7 @@ export function scanTokens(s, env) {
     if (s.startsWith('tonight', i)) out.push({ t: 'date', from: i, to: i, say: 'rel', date: env.today });
     out.push(tok); last = tok; i = tok.to;
   }
-  return dropStrays(joinDayRanges(out, s), s);
+  return dropStrays(addTrailing(joinDayRanges(out, s), s));
 }
 const TO_GAP = R`^\s*(?:到|至|~|-|直到)\s*$`;
 
@@ -108,6 +116,20 @@ function headOfRange(tok, s) {
     if (n >= 1 && n < tok.day && !/[\d月/第]/.test(s[i - 1] ?? '')) return { ...tok, from: i, day: n, date: tok.date.slice(0, 8) + String(n).padStart(2, '0'), endDate: tok.date };
   }
   return tok;
+}
+// 「隔週週四瑜伽 三個月」「每週二讀書會 十次」：前面說了重複，句尾單獨的一段就是到什麼時候為止。
+// 比一輪還短的不是（每月出差兩天、每天刷牙兩次）
+const TRAILING = G`(^|[\s,、\u4e00-\u9fff])(${N}|\d{3}|半)\s?(?:個?(天|週|星期|禮拜|月|年)|([次堂回場節]))(?=\s*(?:$|[,。;]))`, DAYS_IN = { 天: 1, 月: 30, 年: 365 }, CYCLE = { daily: 1, weekly: 7, monthly: 30, yearly: 365, 'lunar-yearly': 365 };
+function addTrailing(toks, s) {
+  const rep = toks.find((x) => x.t === 'repeat' && x.rule) ?? toks.find((x) => x.t === 'weekdays'); if (!rep || toks.some((x) => x.t === 'period' || x.t === 'count')) return toks;
+  const rule = rep.rule ?? { freq: 'weekly', interval: 1, byWeekday: rep.days }, cycle = CYCLE[rule.freq] * (rule.interval || 1), more = [];
+  TRAILING.lastIndex = 0;
+  for (let m; (m = TRAILING.exec(s)); ) {
+    const from = m.index + m[1].length, to = m.index + m[0].length, n = num(m[2]), apart = !/[\u4e00-\u9fff]/.test(m[1]); if (from < rep.to || !n || toks.some((x) => x.t !== 'days' && x.from < to && x.to > from)) continue;
+    if (m[3] && n * (DAYS_IN[m[3]] ?? 7) > cycle * 1.5) more.push({ t: 'period', from, to, n, unit: m[3] === '天' ? 'day' : m[3] === '月' ? 'month' : m[3] === '年' ? 'year' : 'week' });
+    else if (m[4] && apart && (rule.byWeekday || rule.byMonthDay) && n > 2) more.push({ t: 'count', from, to, n });
+  }
+  const add = more.at(-1); return add ? [...toks.filter((x) => x.to <= add.from || x.from >= add.to), add].sort((a, b) => a.from - b.from) : toks;
 }
 // 沒有重複時，「做一次」「上兩堂」是內容，不是次數
 function dropStrays(toks) {
@@ -198,7 +220,7 @@ function confirmDate(w, tok) {
   return false;
 }
 // 「結婚紀念日 5/20，每年提醒我」「兩週一次，下次是 12/30」：規則沒說的部分由那一天補上
-function fitRule(repeat, day) {
+export function fitRule(repeat, day) {
   const { rule } = repeat, date = day?.date, fill = (more) => ({ ...repeat, need: null, rule: { ...rule, ...more } });
   if (!date || !rule || repeat.times || rule.byWeekday || rule.byMonthDay) return repeat;
   if (rule.freq === 'weekly') return fill({ byWeekday: [weekday(date)] });

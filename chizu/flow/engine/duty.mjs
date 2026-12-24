@@ -12,8 +12,8 @@ import { cleanRuns } from '../runs.mjs';
 import { saveAllVersions, watchVersions } from '../versions.mjs';
 import { runFlow } from '../runner.mjs';
 import { hear, openHub, stand, tell } from './tabs.mjs';
-import { TIMED, FOLLOW, timesOf, dataTimes, dayAllowed } from './schedule.mjs';
-import { listenTo, dataOf, newFiles, lastFile, flowEnded } from './listen.mjs';
+import { TIMED, FOLLOW, timesOf, dataTimes, chosenTimes, dayAllowed } from './schedule.mjs';
+import { listenTo, listenChosen, dataOf, newFiles, lastFile, flowEnded } from './listen.mjs';
 import { mirrorAll, onEnd, onFar, rescue, runs, waitingOf } from './launch.mjs';
 import { cleanKept } from './keep.mjs';
 import { emergencyOn, masterOn } from './gate.mjs';
@@ -70,6 +70,7 @@ export const sweep = () => (sweeping ||= (async () => { try { await look(); } ca
 async function look() {
   if (!onDuty) return; const now = nowISO(), since = new Date(Math.max(Date.parse(cursor || now), Date.now() - LOOK_BACK)).toISOString();
   for (const flow of active()) try { if (TIMED.has(flow.trigger.type)) await byClock(flow, since, now); else if (FOLLOW.has(flow.trigger.type)) await byData(flow, since, now); } catch (e) { console.warn(`「${flow.title}」的時間設定有問題，這次先跳過：${e.message}`); }   // 一條寫壞了，不能連累別條
+  for (const hit of chosenTimes(since, now)) { const flow = store.peek(hit.flowId); if (flow?.enabled && !flow.deletedAt) await onTime(flow, hit, hit.trigger); }   // 日程上自己選的流程
   if (Date.now() - saved > 55000 || Date.parse(now) - Date.parse(cursor || now) > 60000) { saved = Date.now(); await db.kvSet('flow.clock', now); } cursor = now;
   await runLater(); await lookFiles(); await flushHeld();
 }
@@ -78,11 +79,11 @@ async function byClock(flow, since, now) {
   if (flow.lastRun?.due && Date.parse(flow.lastRun.due) >= Date.parse(at)) return;    // 另一台裝置已經做過這一次
   if (Date.now() - Date.parse(at) <= GRACE) return void (await fire(flow.id, { source: 'schedule', data: { at }, key: `time:${at}`, at })); await tooLate(flow, at, list.length);
 }
-async function byData(flow, since, now) {
-  for (const hit of dataTimes(flow, since, now).slice(-20)) {
-    const data = () => dataOf(flow.trigger, hit.id, hit); if (Date.now() - Date.parse(hit.at) <= GRACE) { await fire(flow.id, { data: { ...(await data()), at: hit.at }, key: hit.key, at: hit.at }); continue; }
-    if (!hit.occurrence || Date.parse(hit.occurrence.endAt || hit.occurrence.startAt) > Date.now()) await tooLate(flow, hit.at, 1, { key: hit.key, data: await data() });   // 已經結束的日程就不用再提了
-  }
+async function byData(flow, since, now) { for (const hit of dataTimes(flow, since, now).slice(-20)) await onTime(flow, hit, flow.trigger); }
+/** 跟著待辦、日程走的那一刻到了：剛到的就開始，太久以前的留下來問 */
+async function onTime(flow, hit, trigger) {
+  const data = () => dataOf(trigger, hit.id, hit); if (Date.now() - Date.parse(hit.at) <= GRACE) return void (await fire(flow.id, { data: { ...(await data()), at: hit.at }, key: hit.key, at: hit.at }));
+  if (!hit.occurrence || Date.parse(hit.occurrence.endAt || hit.occurrence.startAt) > Date.now()) await tooLate(flow, hit.at, 1, { key: hit.key, data: await data() });   // 已經結束的日程就不用再提了
 }
 /** 芝芝關著時錯過的：照設定略過、自動補一次，或列出來問。不管錯過幾次，一條流程最多補一次 */
 async function tooLate(flow, at, count, more = {}) {
@@ -96,7 +97,7 @@ hear('late', () => { readMissed(); return undefined; });
 function plan() {
   clearTimeout(timer); if (!onDuty) return; let next = Date.now() + TICK;
   for (const flow of active()) if (TIMED.has(flow.trigger.type)) { try { const at = timesOf(flow, { count: 1 })[0]; if (at) next = Math.min(next, Date.parse(at)); } catch { /* 排程寫錯了，驗證會說 */ } }
-  for (const x of later?.values() || []) next = Math.min(next, Date.parse(x.at)); timer = setTimeout(sweep, Math.max(30, next - Date.now() + 15));
+  for (const x of [...chosenTimes(nowISO(), new Date(next).toISOString()), ...(later?.values() || [])]) next = Math.min(next, Date.parse(x.at)); timer = setTimeout(sweep, Math.max(30, next - Date.now() + 15));
 }
 async function lookFiles() {
   const flows = active().filter((f) => f.trigger.type === 'file.added'); if (!flows.length) { fileMark = null; return; } if (Date.now() - filesAt < FILES_EVERY) return; filesAt = Date.now();
@@ -134,7 +135,7 @@ async function takeOver(lost) {
   onDuty = true; lost.addEventListener('abort', () => { onDuty = false; later = null; clearTimeout(timer); }, { once: true });
   const passOn = (r, run) => flowEnded(r, run?.chain || (r.flowId ? [r.flowId] : [])); onEnd.add(passOn); onFar.add(passOn); lost.addEventListener('abort', () => { onEnd.delete(passOn); onFar.delete(passOn); }, { once: true });
   cursor = (await db.kvGet('flow.clock')) || nowISO(); fileMark = await db.kvGet('flow.files'); await laterMap(); await rescue(); if (lost.aborted) return;
-  keepListening((type) => !HERE.has(type), lost); watchVersions(lost); await sweep();
+  keepListening((type) => !HERE.has(type), lost); const chosen = listenChosen((id, o) => fire(id, o)); lost.addEventListener('abort', chosen, { once: true }); watchVersions(lost); await sweep();
   const help = () => { if (!lost.aborted) rescue().catch((e) => console.error('接手沒跑完的執行時出錯', e)); }, noBye = hear('bye', () => { setTimeout(help, 1500); return undefined; }); setTimeout(help, 3000);   // 剛關掉的分頁要一點時間才會放開
   const wake = () => { if (!document.hidden) { sweep(); help(); } }; document.addEventListener('visibilitychange', wake); const often = setInterval(help, 60000), tidy = () => cleanRuns().then(cleanKept).then(saveAllVersions).catch((e) => console.warn('整理舊紀錄時出錯', e)), rarely = setInterval(tidy, 6 * 3600000), first = setTimeout(tidy, 8000);
   const off = effect(() => { store.all('flow'); queueMicrotask(plan); }); lost.addEventListener('abort', () => { document.removeEventListener('visibilitychange', wake); clearInterval(often); clearInterval(rarely); clearTimeout(first); off(); noBye(); }, { once: true });

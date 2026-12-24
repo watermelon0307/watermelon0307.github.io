@@ -13,14 +13,20 @@ import { Page, Btn, IconBtn, Input, Area, Search, Empty, Field, Toggle, List, Ro
 import { spanText } from '../countdown/days.mjs';
 import { ASK, draw, grow, ideas, pool, SOURCES, toSlip, TONES } from './draw.mjs';
 import { Jar } from './jar.mjs';
+import { NONE, attach, dropIdea, extrasOf, extraWords } from './extras.mjs';
+import { Clip, openExtras, Photos, Sound, Source, Thumb, Waiting } from './attach.mjs';
 
 const ago = (at) => { const d = dateOf(at); return d >= today() ? '今天丟進來的' : `${spanText(d, today()).split(' ').slice(0, 4).join(' ')}前`; };
 const kindWord = { note: '筆記', memo: '便簽', sticky: '便利貼', inbox: '收件箱' };
 
-function Slip({ s, small, out }) { return html`<article class=${cx('bt-slip t-' + s.color, small && 'is-s', out && 'is-out')}><p>${s.text}</p><small>${ago(s.at)}${s.kind !== 'idea' ? `・${kindWord[s.kind]}` : ''}</small></article>`; }
+function Slip({ s, small, out }) {
+  const x = extrasOf(store.get(s.id));
+  return html`<article class=${cx('bt-slip t-' + s.color, small && 'is-s', out && 'is-out')}>${x.photos.length > 0 && html`<${Photos} list=${x.photos} />`}<p>${s.text}</p>${(x.sounds.length > 0 || x.sources.length > 0) && html`<div class="bt-x">${x.sounds.map((m) => html`<${Sound} key=${m.id} s=${m} />`)}${x.sources.map((r) => html`<${Source} key=${r.id || r.url} s=${r} />`)}</div>`}<small>${ago(s.at)}${s.kind !== 'idea' ? `・${kindWord[s.kind]}` : ''}</small></article>`;
+}
 function DropIn({ onDrop }) {
-  const [text, setText] = useState(''), add = () => { const content = text.trim(); if (!content) return; const o = store.create('idea', { content, color: TONES[ideas().length % TONES.length] }, { label: '丟進靈感瓶' }); setText(''); play('add'); onDrop(o.id); };
-  return html`<${Input} class="bt-drop" value=${text} onInput=${setText} onEnter=${add} maxlength="1000" placeholder="丟一個點子進去" aria-label="丟一個點子進去" end=${html`<${IconBtn} n="corner-down-left" label="丟進去" disabled=${!text.trim()} onClick=${add} />`} />`;
+  const [text, setText] = useState(''), [parts, setParts] = useState(NONE), empty = !text.trim() && !Object.values(parts).some((l) => l.length), put = (p) => setParts((old) => Object.fromEntries(Object.entries(old).map(([k, l]) => [k, [...l, ...(p[k] || [])]])));
+  const add = () => { if (empty) return; const o = dropIdea({ content: text, color: TONES[ideas().length % TONES.length], ...parts }); setText(''); setParts(NONE); play('add'); onDrop(o.id); };
+  return html`<div class="bt-in"><${Input} class="bt-drop" value=${text} onInput=${setText} onEnter=${add} maxlength="1000" placeholder="丟一個點子進去" aria-label="丟一個點子進去" end=${html`<${Clip} put=${put} /><${IconBtn} n="corner-down-left" label="丟進去" disabled=${empty} onClick=${add} />`} /><${Waiting} parts=${parts} onChange=${setParts} /></div>`;
 }
 // 真的拿起來搖：要先開啟，iPhone 會另外問一次
 function useShake(on, fn) {
@@ -29,17 +35,17 @@ function useShake(on, fn) {
 }
 async function askMotion() { try { const r = (await DeviceMotionEvent.requestPermission?.()) || 'granted'; if (r !== 'granted') throw 0; settings.set('bottle.motion', true); toast('拿起來搖搖看'); } catch { toast('沒有拿到動作感應的許可，先用按的', { tone: 'warn' }); } }
 
-function Home({ first, mate, autoShake }) {
+function Home({ first, mate, autoShake, add }) {
   const pane = usePane(), all = pool(), slips = all.map(toSlip), [out, setOut] = useState(() => [first, mate].map((id) => id && toSlip(store.peek(id))).filter(Boolean)), [shake, setShake] = useState(false), [fresh, setFresh] = useState(null), busy = useRef(false), motion = settings.get('bottle.motion', false);
   const pull = (keep = []) => { if (busy.current || !all.length) return; busy.current = true; setShake(true); setOut(keep); play('tap'); setTimeout(() => { const s = draw([...keep, ...out].map((x) => x.id)); setShake(false); if (s) setOut([...keep, s]); busy.current = false; }, reduced.value ? 60 : 760); };
-  useShake(motion && !out[1], () => pull()); useEffect(() => { if (autoShake) setTimeout(() => pull(), 300); }, []);
+  useShake(motion && !out[1], () => pull()); useEffect(() => { if (autoShake) setTimeout(() => pull(), 300); if (add && first && store.peek(first)?.kind === 'idea') openExtras(first, add); }, []);
   usePlace({ title: '靈感瓶', ids: out.map((s) => s.id), text: () => out.map((s) => s.text).join('\n') });
   const more = [{ label: '瓶子裡有什麼', icon: 'list', run: () => openInside(pane) }, { label: '還可以撈到哪些', icon: 'waypoints', run: openSources }, typeof DeviceMotionEvent !== 'undefined' && 'ontouchstart' in window && (motion ? { label: '不用手搖', icon: 'smartphone', run: () => settings.set('bottle.motion', false) } : { label: '拿起手機搖', icon: 'smartphone', run: askMotion })].filter(Boolean);
   if (out.length === 2) return html`<${Pair} pair=${out} pane=${pane} onBack=${() => setOut([out[0]])} onSwap=${() => pull([out[0]])} onDone=${() => setOut([])} />`;
   const s = out[0], src = s && store.peek(s.id), jar = html`<${Jar} slips=${slips.filter((x) => x.id !== s?.id)} shake=${shake} fresh=${fresh} />`;
-  return html`<${Page} title="靈感瓶" class=${cx('bt', s && 'has-out')} more=${more}>
+  return html`<${Page} title="靈感瓶" class=${cx('bt', s && 'has-out', src && extrasOf(src).photos.length > 0 && 'has-pic')} more=${more}>
     <div class="bt-w">${!s && html`<${DropIn} onDrop=${setFresh} />`}
-      ${s && html`<div class="bt-got"><${Slip} s=${s} out /><div class="bt-acts">${s.noteId && store.peek(s.noteId) ? html`<${Btn} icon="notebook-text" onClick=${() => pane.go('#/notes/' + s.noteId)}>看長出來的筆記</${Btn}>` : html`<${Btn} icon="sprout" onClick=${() => { const n = grow([s]); toast('長成一則筆記了', { undo: true }); pane.go('#/notes/' + n.id); }}>延伸成筆記</${Btn}>`}${all.length > 1 && html`<${Btn} icon="copy-plus" onClick=${() => pull([s])}>再配一張</${Btn}>`}<${IconBtn} n="ellipsis" label="這張紙條" onClick=${(e) => src && menu(e.currentTarget, objectMenu(src, { hide: ['rename', 'dup'] }))} /></div></div>`}
+      ${s && html`<div class="bt-got"><${Slip} s=${s} out /><div class="bt-acts">${s.noteId && store.peek(s.noteId) ? html`<${Btn} icon="notebook-text" onClick=${() => pane.go('#/notes/' + s.noteId)}>看長出來的筆記</${Btn}>` : html`<${Btn} icon="sprout" onClick=${() => { const n = grow([s]); toast('長成一則筆記了', { undo: true }); pane.go('#/notes/' + n.id); }}>延伸成筆記</${Btn}>`}${all.length > 1 && html`<${Btn} icon="copy-plus" onClick=${() => pull([s])}>再配一張</${Btn}>`}${s.kind === 'idea' && html`<${Clip} put=${(p) => { attach(s.id, p); toast('附上去了', { undo: true }); }} />`}<${IconBtn} n="ellipsis" label="這張紙條" onClick=${(e) => src && menu(e.currentTarget, objectMenu(src, { hide: ['rename', 'dup'], extra: extraWords(extrasOf(src)).length ? [{ label: '整理附的東西', icon: 'paperclip', run: () => openExtras(s.id) }] : [] }))} /></div></div>`}
       <button type="button" class="bt-tap" aria-label="搖一搖" disabled=${!all.length} onClick=${() => pull()}>${jar}</button>
       ${all.length ? html`<div class="bt-go"><${Btn} kind="primary" size="l" busy=${shake} onClick=${() => pull()}>${s ? '放回去，再搖一次' : '搖一搖'}</${Btn}><small>瓶子裡有 ${all.length.toLocaleString('en-US')} 張</small></div>` : html`<p class="bt-none">瓶子是空的。丟幾個點子進來，過一陣子再搖。</p>`}</div></${Page}>`;
 }
@@ -54,7 +60,7 @@ function Pair({ pair, pane, onBack, onSwap, onDone }) {
 }
 function openInside(pane) {
   sheet(({ close }) => { const [q, setQ] = useState(''), list = ideas().filter((o) => has(o.content, q)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [n, more] = useMore(list.length, 40);
-    return html`<div class="bt-list">${ideas().length > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="找一張紙條" />`}${list.length ? html`<${List}>${list.slice(0, n).map((o) => html`<${Row} key=${o.id} title=${o.content.split('\n')[0]} sub=${fmtDate(dateOf(o.createdAt))} onClick=${() => { close(); pane.go('#/bottle/' + o.id); }} end=${html`<${IconBtn} n="ellipsis" size="s" label="這張紙條" onClick=${(e) => menu(e.currentTarget, objectMenu(o, { hide: ['rename', 'dup'] }))} />`} />`)}${more}</${List}>` : html`<${Empty} small icon="milk" title=${q ? '沒有這張紙條' : '瓶子是空的'} />`}</div>`; }, { title: '瓶子裡有什麼', icon: 'milk' });
+    return html`<div class="bt-list">${ideas().length > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="找一張紙條" />`}${list.length ? html`<${List}>${list.slice(0, n).map((o) => { const x = extrasOf(o); return html`<${Row} key=${o.id} lead=${x.photos[0] && html`<${Thumb} m=${x.photos[0]} />`} title=${o.content.split('\n')[0]} sub=${[fmtDate(dateOf(o.createdAt)), ...extraWords(x)].join('・')} onClick=${() => { close(); pane.go('#/bottle/' + o.id); }} end=${html`<${IconBtn} n="ellipsis" size="s" label="這張紙條" onClick=${(e) => menu(e.currentTarget, objectMenu(o, { hide: ['rename', 'dup'], extra: [{ label: '照片、錄音、來源', icon: 'paperclip', run: () => openExtras(o.id) }] }))} />`} />`; })}${more}</${List}>` : html`<${Empty} small icon="milk" title=${q ? '沒有這張紙條' : '瓶子是空的'} />`}</div>`; }, { title: '瓶子裡有什麼', icon: 'milk' });
 }
 function openSources() { sheet(() => { const from = settings.get('bottle.from', []); return html`<div class="cz-form"><p class="cz-dim">打開後，放了一個月以上的舊東西也會被搖出來。</p>${SOURCES.map(([k, name]) => html`<${Field} key=${k} row label=${name}><${Toggle} label=${name} on=${from.includes(k)} onChange=${(on) => settings.set('bottle.from', on ? [...from, k] : from.filter((x) => x !== k))} /></${Field}>`)}</div>`; }, { title: '還可以撈到哪些', icon: 'waypoints', size: 's' }); }
-export default function Bottle({ path, query }) { const mate = query?.with; return html`<${Home} key=${path[0] + (mate || '')} first=${path[0]} mate=${mate} autoShake=${!!query?.shake} />`; }
+export default function Bottle({ path, query }) { const mate = query?.with; return html`<${Home} key=${path[0] + (mate || '')} first=${path[0]} mate=${mate} add=${query?.add} autoShake=${!!query?.shake} />`; }

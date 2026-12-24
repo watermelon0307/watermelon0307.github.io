@@ -25,4 +25,4 @@
 .lf-due { font-size: var(--fs-s); line-height: 1.4; color: var(--ink-3); font-variant-numeric: tabular-nums; } .lf-due.is-soon { color: var(--caramel-ink); font-weight: var(--w-m); } .lf-due.is-late { color: var(--bad); font-weight: var(--w-m); }
 .lf-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; font-size: .9375rem; line-height: 1.55; } .lf-kv dt { color: var(--ink-3); font-size: var(--fs-s); line-height: 1.8; } .lf-kv dd { min-width: 0; overflow-wrap: anywhere; }
 @container pane (max-width: 599px) { .lf-photo { max-height: 220px; } }
-.lf-wait { display: grid; place-items: center; min-height: 40vh; color: var(--ink-3); }
+.lf-wait { display: grid; place-items: center; min-height: calc(var(--pane-h, 100vh) * .4); color: var(--ink-3); }

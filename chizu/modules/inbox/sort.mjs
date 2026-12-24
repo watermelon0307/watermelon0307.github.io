@@ -1,15 +1,14 @@
 // 收件箱的整理：看這一則像什麼、變成待辦／日程／筆記、加標籤、找重複、整批整理、腦袋清空。
 // 畫面、芝芝的工具、自動化都用這一份，結果才會一樣。
 import { store } from '../../core/store.mjs';
-import { settings } from '../../core/settings.mjs';
-import { toolList, runTool, titleOf, canShareWithAI, kindInfo } from '../../core/registry.mjs';
-import { nowISO, today, toDate, fmtRelDay, hasTime, dateOf, timeOf, fmtRange, isDate, isTime } from '../../core/time.mjs';
+import { toolList, canShareWithAI } from '../../core/registry.mjs';
+import { nowISO, today, toDate, dateOf, isDate, isTime } from '../../core/time.mjs';
 import { fromDraft } from '../../core/agenda.mjs';
-import { blockId } from '../../core/id.mjs';
 import { allTags } from '../../core/ui/pickers.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import { complete } from '../../ai/agent.mjs';
 import { wrapData } from '../../ai/context.mjs';
+import { convert, undoAll, tally } from './make.mjs';
 
 // ---------- 讀 ----------
 const all = () => store.where('inbox', (o) => o.state === 'new', { archived: false });
@@ -63,21 +62,38 @@ export function asWork(text, r, tasks, day = today(), acts = () => true) {
   if (list.length || musing) { const plain = text.replace(/[\s，。、,.!！]/g, ''); if (list.length === 1 && !timed(list[0]) && plain.length > 14 && list[0].title.length < plain.length * 0.45) return []; return list; }
   return tasks.filter((t) => t.confidence >= 0.5 && !(t.due && t.due < day)).map((t) => ({ kind: 'task', title: t.title, due: t.due || null, dueTime: t.dueTime || null, date: null, start: null }));
 }
+const dayOfDraft = ({ kind, data: d }) => (kind === 'event' ? d.startAt && dateOf(d.startAt) : d.due || d.start) || null;
+const rowsIn = (text) => text.split('\n').filter((l) => l.trim()).length;
+/** 公告、通知、講義：一行一行看，有幾件事就是幾件。過去的是紀錄，不用再做 */
+async function readNotice(text) { const { findTodos } = await import('../capture/todos.mjs'), l = await findTodos(text); return { drafts: l.filter((d) => !dayOfDraft(d) || dayOfDraft(d) >= today()).map(({ kind, data }) => ({ kind, data, ask: [] })), late: l.length > 0 && l.every((d) => dayOfDraft(d) && dayOfDraft(d) < today()) }; }
+/** 有幾件事 → 建議變成什麼 */
+const asPlan = (drafts, where) => (drafts.length > 1 ? { to: 'split', why: `${where}有 ${drafts.length} 件事` } : { to: drafts[0].kind, why: drafts[0].kind === 'event' ? '有時間、像一個約' : dayOfDraft(drafts[0]) ? '像要做的事，有日期' : '像要做的事' });
+
 async function think(item) {
-  const text = textOf(item), ctx = nlContext(), [{ parseSchedule }, T, L, { fold }] = await Promise.all([import('../../nl/index.mjs'), import('../../text/index.mjs'), import('../../nl/lexicon.mjs'), import('../../nl/fold.mjs')]);
+  const text = textOf(item), said = [item.title, item.content].filter(Boolean).join('\n').trim(), picture = item.type === 'image' && !item.content?.trim(), T = await import('../../text/index.mjs');
   const tags = text.length > 5 ? T.suggestTags(text, { existing: allTags().map((t) => t[0]), top: 4 }).filter((t) => t.score > 0.35).map((t) => t.tag).filter((t) => !item.tags.includes(t)) : [];
   const out = { to: 'note', why: '', title: await titleFor(item, T), tags, folderId: null, drafts: [] };
   // 別的功能說「這種我會收」：收據、名片、網址、食譜……
   for (const t of toolList().filter((x) => x.inbox?.match)) { let m = null; try { m = await t.inbox.match(item, text); } catch { /* 猜不出來就算了 */ } if (m && m.score > (out.extra?.score || 0.6)) out.extra = { ...m, tool: t }; }
-  if (text && text.length < 600 && !item.url && !(item.files.length && !item.content)) {
+  // 讀圖的功能已經看出裡面有哪幾件事：直接拆好，不用再繞一次
+  if (out.extra?.drafts) { out.drafts = out.extra.drafts; delete out.extra; } else if (picture && item.ocr) { const r = await readNotice(item.ocr); out.drafts = r.drafts; if (r.late) out.why = '上面的日期都過了'; }
+  if (picture) { if (out.drafts.length) Object.assign(out, asPlan(out.drafts, '圖裡')); }
+  else if (said && !item.url && !(item.files.length && !item.content)) await fromWords(said, T, out);
+  if (out.extra) { out.to = 'tool:' + out.extra.tool.name; out.why = out.extra.why || ''; }
+  if (out.to === 'note') { out.why ||= item.url ? '是一個網址' : item.type === 'image' ? (item.ocr ? '沒有看到要做的事' : '是圖片') : item.type === 'voice' ? '是錄音' : text.length > 40 ? '像一段想法' : '像一個想法'; out.folderId = await folderFor(text, T); }
+  return out;
+}
+/** 打字、說話、貼上的內容 */
+async function fromWords(text, T, out) {
+  const ctx = nlContext();
+  if (text.length < 600) {
+    const [{ parseSchedule }, L, { fold }] = await Promise.all([import('../../nl/index.mjs'), import('../../nl/lexicon.mjs'), import('../../nl/fold.mjs')]);
     const r = parseSchedule(text, ctx), sure = asWork(text, r, T.extractTasks(text, ctx), today(), (t) => { const k = fold(t); return L.startsAction(k) || L.EVENT_WORD.test(k); }), ask = (d) => r.questions.filter((q) => { const x = r.items[q.item ?? 0]; return x && x.title === d.title && x.date === d.date; });
     out.drafts = sure.map((d) => ({ ...fromDraft(d), ask: ask(d) }));
-    if (sure.length > 1 && sure.length >= text.split('\n').filter((l) => l.trim()).length * 0.6) { out.to = 'split'; out.why = `裡面有 ${sure.length} 件事`; }
-    else if (sure.length === 1) { const d = out.drafts[0]; out.to = d.kind; out.why = d.kind === 'event' ? '有時間、像一個約' : d.data.due || d.data.start ? '像要做的事，有日期' : '像要做的事'; }
+    if (sure.length === 1 || (sure.length > 1 && sure.length >= rowsIn(text) * 0.6)) Object.assign(out, asPlan(out.drafts, '裡面'));
   }
-  if (out.extra) { out.to = 'tool:' + out.extra.tool.name; out.why = out.extra.why || ''; }
-  if (out.to === 'note') { out.why = item.url ? '是一個網址' : item.type === 'image' ? '是圖片' : item.type === 'voice' ? '是錄音' : text.length > 40 ? '像一段想法' : '像一個想法'; out.folderId = await folderFor(text, T); }
-  return out;
+  // 貼上整份公告：標題、問候、聯絡方式比要做的事還多，再用讀公告的方法看一次
+  if (out.to === 'note' && rowsIn(text) >= 3) { const l = (await readNotice(text)).drafts.filter(dayOfDraft); if (l.length > 1) Object.assign(out, { drafts: l }, asPlan(l, '裡面')); }
 }
 async function titleFor(item, T) { if (item.title) return item.title; const c = item.content || item.ocr; if (!c) return item.url ? hostOf(item.url) : (item.files[0]?.name || '').replace(/\.\w+$/, ''); const line = c.split('\n')[0].trim(); return line.length <= 30 ? line : T.suggestTitle(c) || line.slice(0, 30); }
 // 像哪個資料夾裡的筆記，就建議放哪裡
@@ -86,49 +102,10 @@ async function folderFor(text, T) {
   const c = [...by].map(([id, samples]) => ({ id, name: store.peek(id)?.title || '', samples })).filter((x) => x.name); if (!c.length) return null; const [best] = T.classify(text, c); return best?.score > 0.4 ? best.id : null;
 }
 
-// ---------- 變成別的東西 ----------
-const MD = () => import('../../fmt/md.mjs');
-// 收件的內容變成筆記：文字照 Markdown 讀，圖片、錄音、檔案各自成為區塊，網址留在最前面
-export async function noteData(item, { title, tags, folderId } = {}) {
-  const body = [item.content, item.ocr && item.ocr !== item.content ? item.ocr : ''].filter(Boolean).join('\n\n'), name = title ?? headOf(item);
-  const { mdToBlocks } = await MD(), rest = body.startsWith(name) && !item.title ? body.slice(name.length).replace(/^\s*\n/, '') : body, blocks = [];
-  if (item.url && !rest.includes(item.url)) blocks.push({ id: blockId(), type: 'paragraph', content: `[${(item.title || hostOf(item.url)).replace(/[[\]]/g, '')}](${item.url})` });
-  if (rest.trim()) blocks.push(...mdToBlocks(rest).blocks);
-  for (const f of item.files || []) blocks.push(fileBlock(f));
-  return { title: name, tags: [...new Set([...(item.tags || []), ...(tags || [])])], folderId: folderId || null, blocks: blocks.length ? blocks : [{ id: blockId(), type: 'paragraph', content: '' }], excerpt: (rest || item.url || '').replace(/\s+/g, ' ').slice(0, 120), type: 'block_document' };
-}
-export const fileBlock = (f) => { const base = { id: blockId(), blobId: f.id }; return f.mime?.startsWith('image/') ? { ...base, type: 'image', caption: '' } : f.mime?.startsWith('audio/') ? { ...base, type: 'audio', title: f.name || '' } : f.mime?.startsWith('video/') ? { ...base, type: 'video', title: f.name || '' } : { ...base, type: 'file', name: f.name || '檔案', size: f.size || 0, mime: f.mime || '' }; };
-const attach = (item) => (item.files || []).map((f) => ({ blobId: f.id, name: f.name, mime: f.mime, size: f.size }));
-
-// plan：{ to, title, tags, drafts, folderId, noteId, color, until }；回傳 { ids, message, undo }。整件事是一步，復原會連收件箱一起還原
-export async function convert(item, plan) {
-  const { to } = plan, tags = [...new Set([...(item.tags || []), ...(plan.tags || [])])], name = plan.title?.trim() || headOf(item);
-  if (to.startsWith('tool:')) { const t = to.slice(5), r = await runTool(t, plan.args || plan.extra?.args || {}, { source: 'user' }), ids = r.ids || []; store.tx('整理收件箱', () => finish(item, ids)); const step = store.lastTx; return { ids, message: r.message, undo: store.addUndo('整理收件箱', () => { store.undoStep(step); if (r.undoId) store.undoStep(r.undoId); }) }; }
-  const note = to === 'note' ? await noteData(item, { ...plan, title: name, tags }) : null, add = to === 'append' ? (await noteData(item, { title: '' })).blocks : null, ids = [];
-  let message = '';
-  store.tx('整理收件箱', () => {
-    const make = (kind, data) => { const o = store.create(kind, data); ids.push(o.id); return o; };
-    if (to === 'task' || to === 'event' || to === 'split') { const some = (plan.drafts || []).filter((d) => !d.off && d.kind && (to === 'split' || d.kind === to)), list = to === 'split' ? some : some.length ? some.slice(0, 1) : [{ kind: to === 'event' ? 'event' : 'task', data: { title: name, ...(to === 'event' && { allDay: true, busy: 'free', startAt: today(), endAt: today() }) } }]; list.forEach((d) => { const o = make(d.kind, { ...d.data, title: d.data.title || name, tags, ...(list.length === 1 && item.files?.length && { attachments: attach(item) }), ...(list.length === 1 && item.url && (d.kind === 'event' ? { url: d.data.url || item.url } : { note: [d.data.note, item.url].filter(Boolean).join('\n') })) }); message = list.length > 1 ? `拆成 ${list.length} 件了` : `已變成${kindInfo(o.kind).name}「${titleOf(o)}」`; }); }
-    else if (to === 'note') { make('note', note); message = `已存成筆記「${name}」`; }
-    else if (to === 'sticky') { make('sticky', { title: '', content: textOf(item) || item.url || '', color: plan.color || '#FFD66B', tags }); message = '已貼成便利貼'; }
-    else if (to === 'append') { const n = store.peek(plan.noteId); if (!n) throw new Error('找不到要併入的筆記'); store.update(n.id, { blocks: [...(n.blocks || []), ...add], tags: [...new Set([...(n.tags || []), ...tags])] }); ids.push(n.id); message = `已接在「${titleOf(n)}」後面`; }
-    else if (to === 'later') { store.update(item.id, { remindAt: plan.until }); message = `${fmtRelDay(dateOf(plan.until))}再拿出來`; }
-    if (to !== 'later') finish(item, ids);
-  });
-  return { ids, message, undo: store.lastTx };
-}
-const finish = (item, ids) => store.has(item.id) && store.update(item.id, { state: 'done', doneTo: ids, doneAt: nowISO(), remindAt: null });
 export const putBack = (id) => store.update(id, { state: 'new', doneTo: null, doneAt: null, remindAt: null }, { label: '放回收件箱' });
 export const drop = (ids) => { store.remove(ids, { label: '丟掉收件箱的內容' }); return store.lastTx; };
-
-// 一行話說明會變成什麼
-export function briefOf(plan) {
-  if (plan.to === 'split') return `拆成 ${plan.drafts.length} 件`;
-  if (plan.to === 'task' || plan.to === 'event') { const d = plan.drafts?.[0]?.data; if (!d) return '待辦'; const w = plan.to === 'event' ? (d.allDay ? fmtRelDay(d.startAt) : `${fmtRelDay(dateOf(d.startAt))} ${fmtRange(d.startAt, d.endAt)}`) : d.due ? fmtRelDay(d.due) + (d.dueTime ? ` ${d.dueTime} 前` : '到期') : d.start ? fmtRelDay(d.start) : d.plannedAt && hasTime(d.plannedAt) ? timeOf(d.plannedAt) : ''; return [plan.to === 'event' ? '日程' : '待辦', w].filter(Boolean).join('・'); }
-  if (plan.to?.startsWith('tool:')) return plan.extra?.tool.inbox.label || '';
-  if (plan.to === 'note') return ['筆記', plan.folderId && store.peek(plan.folderId)?.title].filter(Boolean).join('・');
-  return { sticky: '便利貼', append: '併入筆記', later: '晚點再看', drop: '丟掉', keep: '先放著' }[plan.to] || '';
-}
+// 變成別的東西的都在 make.mjs
+export { convert, briefOf, noteData, fileBlock } from './make.mjs';
 
 // ---------- 重複 ----------
 let dupFor = null, dupMap = new Map();
@@ -165,22 +142,11 @@ function clean(x, old) {
 }
 // 套用整批：一步復原全部
 export async function applyAll(rows) {
-  const steps = [], count = {}; for (const { item, plan } of rows) { if (plan.to === 'keep') continue; if (plan.to === 'drop') { steps.push(drop([item.id])); count.drop = (count.drop || 0) + 1; continue; } const r = await convert(item, plan); steps.push(r.undo); for (const id of r.ids) { const k = store.peek(id)?.kind; if (k) count[k] = (count[k] || 0) + 1; } }
-  const say = [['task', '件待辦'], ['event', '個日程'], ['note', '篇筆記'], ['drop', '則丟掉']].filter(([k]) => count[k]).map(([k, u]) => `${count[k]} ${u}`).join('、');
-  return { count, message: say ? `整理好了：${say}` : '沒有需要整理的', undo: steps.length ? store.addUndo('整理收件箱', () => steps.reverse().forEach((s) => store.undoStep(s))) : null };
-}
-
-// ---------- 腦袋清空 ----------
-// 一大段零碎的想法拆成一件一件：先看換行；只有一段時才用句號、「還有」「然後」「另外」拆
-export function splitDump(text) {
-  const lines = String(text).split(/\n+/).map((l) => l.replace(/^\s*(?:[-*•・‧]|\d+[.)、]|[（(]\d+[)）]|\[[ x]?\])\s*/i, '').trim()).filter(Boolean); if (lines.length > 1) return lines.slice(0, 200);
-  return (lines[0] || '').split(/[。！？!?；;]+|，?(?:然後|還有|另外|對了|再來)，?/).map((s) => s.trim().replace(/^[，、,]+|[，、,]+$/g, '')).filter((s) => s.length > 1).slice(0, 200);
-}
-export async function dumpRows(text) { const items = splitDump(text).map((t, i) => ({ id: 'dump' + i + ':' + t, version: 1, files: [], tags: [], url: null, title: '', content: t, createdAt: nowISO(), ...makeItem({ text: t, from: 'dump' }) })); return Promise.all(items.map(async (item) => { const s = await suggest(item); return { item, plan: { ...s, to: s.to === 'note' ? 'keep' : s.to } }; })); }
-// 清出來的東西一次收好：認得出來的直接變成待辦、日程，其他放進收件箱
-export async function saveDump(rows, whole) {
-  const notes = await Promise.all(rows.map((r) => (r.plan.to === 'note' ? noteData(r.item, r.plan) : null))), n = {}, add = (k) => { n[k] = (n[k] || 0) + 1; };
-  store.tx('腦袋清空', () => rows.forEach((r, i) => { const { to, drafts = [] } = r.plan; if (to === 'drop') return; if (to === 'note') { store.create('note', notes[i]); add('note'); } else if (drafts.length && to !== 'keep') drafts.forEach((d) => { store.create(d.kind, { ...d.data, title: d.data.title || r.item.content }); add(d.kind); }); else if (to === 'task') { store.create('task', { title: r.item.content }); add('task'); } else { store.create('inbox', makeItem({ text: r.item.content || r.item.url, from: 'dump' })); add('inbox'); } }));
-  settings.set('inbox.dump', undefined); const say = [['task', '件待辦'], ['event', '個日程'], ['note', '篇筆記'], ['inbox', '則放進收件箱']].filter(([k]) => n[k]).map(([k, u]) => `${n[k]} ${u}`).join('、');
-  return { message: say ? `收好了：${say}` : '沒有東西要收', undo: say ? store.lastTx : null };
+  const steps = [], n = tally();
+  for (const { item, plan } of rows) {
+    if (plan.to === 'keep') continue;
+    if (plan.to === 'drop') { steps.push(drop([item.id])); n.add('drop'); continue; }
+    const r = await convert(item, plan); steps.push(r.undo); n.note(plan, r.ids);
+  }
+  return { count: n.count(), message: n.size() ? `整理好了：${n.words()}` : '沒有需要整理的', undo: undoAll('整理收件箱', steps) };
 }

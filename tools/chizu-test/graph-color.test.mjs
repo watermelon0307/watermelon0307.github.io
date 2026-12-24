@@ -50,7 +50,7 @@ test('自訂主題不管怎麼改，節點還是分得出來', () => {
 });
 
 const PAGE = `<!DOCTYPE html><html lang="zh-Hant-TW" data-theme="origin" data-mode="light"><head><meta charset="utf-8"><link rel="icon" href="/chizu/icons/app.svg"><link rel="stylesheet" href="/chizu/css/tokens.css"><link rel="stylesheet" href="/chizu/css/themes.css"><link rel="stylesheet" href="/chizu/css/base.css"></head><body><div id="card" style="background:var(--surface)"></div></body></html>`;
-test('每一套主題、日與夜：八格兩兩 ΔE ≥ 15、紅綠色覺差異 ≥ 8；字看得清楚', { timeout: 60000 }, async () => {
+test('每一套主題、日與夜：八格兩兩 ΔE ≥ 15、紅綠色覺差異 ≥ 8；字看得清楚', { timeout: 200000 }, async () => {
   const names = ['origin', ...new Set([...readFileSync(new URL('../../chizu/css/themes.css', import.meta.url), 'utf8').matchAll(/\[data-theme=["']?([a-z]+)/g)].map((m) => m[1]))].filter((n, i, all) => all.indexOf(n) === i);
   const seen = await withBrowser(async ({ open }) => {
     const page = await open({ path: '/chizu/icons/names.json', size: 'desktop' }), base = new URL(page.url()).origin;

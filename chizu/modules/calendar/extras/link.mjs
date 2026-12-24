@@ -4,7 +4,7 @@ import { forOthers } from '../../../cal/share.mjs';
 
 const b64 = (s) => { const b = new TextEncoder().encode(s); let t = ''; for (const x of b) t += String.fromCharCode(x); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const un64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
-export const linkTo = (key, data) => `${location.origin}${location.pathname}#/calendar?${key}=${b64(JSON.stringify(data))}`;
+export const linkTo = (key, data, page = '#/calendar') => `${location.origin}${location.pathname}${page}?${key}=${b64(JSON.stringify(data))}`;
 export function unpack(s) { if (!s || s.length > 12000) throw new Error('這個連結太長或不完整。'); try { const d = JSON.parse(un64(s)); if (d && typeof d === 'object') return d; } catch { /* 下面一起說 */ } throw new Error('這個連結不完整，請對方重新傳一次。'); }
 export const str = (v, n = 200) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n) : '');
 // 時間點或日期，不是就回 null

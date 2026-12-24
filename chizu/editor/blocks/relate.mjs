@@ -24,7 +24,8 @@ const PickBtn = ({ text, icon, onPick, not, kinds: only, title }) => html`<${Btn
 
 // 給人看的內文：用搜尋的那份文字，拿掉開頭重複的標題
 function bodyOf(o, max) {
-  let t = ''; if (!o.secret) try { t = String(kindInfo(o.kind).text(o) || '').trim(); } catch { /* 這種內容沒有文字 */ }
+  // 有區塊的（筆記、手冊）直接讀內文：搜尋用的那份文字後面還接著摘要，會把同一段唸兩次
+  let t = ''; if (!o.secret && !o.sealed) try { t = String((o.blocks?.length ? blocksToText(max > 1000 ? o.blocks : o.blocks.slice(0, 30)) : kindInfo(o.kind).text(o)) || '').trim(); } catch { /* 這種內容沒有文字 */ }
   const title = titleOf(o); return (t.startsWith(title) ? t.slice(title.length) : t).trim().slice(0, max);
 }
 export function RefCard({ o, onOpen }) {

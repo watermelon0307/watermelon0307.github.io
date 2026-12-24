@@ -2,6 +2,7 @@
 // 書和物品有專門的模組時就用它的：hub 是那個模組的資料庫（新增也放進去，模組關掉才用自己的），also 是別的模組裡也算這一種的（電子書、創作工坊的作品）。
 import { store } from '../../core/store.mjs';
 import { kinds, kindInfo, modules, isOn, routeOf, titleOf } from '../../core/registry.mjs';
+import { shortId } from '../../core/id.mjs';
 
 const F = (id, name, type, more) => ({ id, name, type, ...more }), O = (list) => list.map(([id, name, color, done]) => ({ id, name, color, ...(done && { done: true }) }));
 export const TYPES = [
@@ -74,11 +75,16 @@ export function createObject({ type, title, props = {}, cover = null, tags = [],
 const refFields = (r) => (store.peek(r.collectionId)?.fields || []).filter((f) => f.type === 'person' || f.type === 'relation'), idsIn = (v) => [].concat(v ?? []).filter((x) => typeof x === 'string' && x.includes('_'));
 export const refsOf = (o) => (o.kind === 'record' ? refFields(o).flatMap((f) => idsIn(o.props?.[f.id]).map((to) => ({ to, rel: f.name }))) : []);
 export const refsInto = (id) => store.all('record').flatMap((r) => refsOf(r).filter((x) => x.to === id).map((x) => ({ from: r, link: { to: id, rel: x.rel, back: '' } })));
-export const picOf = (o) => o?.avatar || o?.cover || (o?.kind === 'record' && (o.props?.photo?.[0]?.blobId || o.props?.photo?.[0]?.url)) || (o?.kind === 'book' && o.poster) || (o?.kind === 'media' && (o.mediaType === 'image' ? o.blobId || o.url : o.cover)) || o?.photos?.[0]?.blobId || (typeof o?.photos?.[0] === 'string' ? o.photos[0] : null) || null;
-/** 起點：給自訂種類參考的幾種樣子 */
+// 有的東西（回憶）存的是照片那一筆的編號，不是圖片檔的編號，要再轉一手
+const fileOf = (v) => { const m = typeof v === 'string' && !v.startsWith('blob') ? store.peek(v) : null; return m?.kind === 'media' ? (m.mediaType === 'image' ? m.blobId || m.url : m.cover) || null : v; };
+export const picOf = (o) => fileOf(rawPic(o)), rawPic = (o) => o?.avatar || o?.cover || (o?.kind === 'record' && (o.props?.photo?.[0]?.blobId || o.props?.photo?.[0]?.url)) || (o?.kind === 'book' && o.poster) || (o?.kind === 'media' && (o.mediaType === 'image' ? o.blobId || o.url : o.cover)) || o?.photos?.[0]?.blobId || (typeof o?.photos?.[0] === 'string' ? o.photos[0] : null) || null;
+/** 起點：給自訂種類參考的幾種樣子。near：名字像這樣的種類，也可以借它的欄位 */
 export const STARTERS = [
-  { title: '遊戲角色', icon: 'sword', color: 'taro', fields: [F('f_role', '定位', 'text'), F('f_state', '進度', 'status', { options: O([['idea', '構想', 'gray'], ['doing', '製作中', 'cheese'], ['done', '完成', 'matcha', true]]) }), F('f_skill', '技能設計', 'longtext'), F('f_story', '劇情', 'longtext'), F('f_art', '立繪', 'image'), F('f_model', '3D 模型', 'file'), F('f_mocap', '動捕影片', 'file'), F('f_tasks', '開發任務', 'relation', { relation: { kind: 'task', many: true } })] },
-  { title: '餐廳', icon: 'fork-knife', color: 'strawberry', fields: [F('f_place', '在哪裡', 'location'), F('f_must', '必點', 'text'), F('f_star', '喜歡程度', 'rating', { max: 5 }), F('f_with', '跟誰去', 'person', { many: true }), F('f_note', '備註', 'longtext')] },
-  { title: '植物', icon: 'plant', color: 'matcha', fields: [F('f_from', '哪天帶回家', 'date'), F('f_water', '幾天澆一次水', 'number'), F('f_spot', '放在哪', 'text'), F('f_note', '照顧筆記', 'longtext')] },
-  { title: '展覽', icon: 'ticket', color: 'caramel', fields: [F('f_date', '哪天去', 'date'), F('f_place', '展場', 'location'), F('f_with', '跟誰去', 'person', { many: true }), F('f_star', '喜歡程度', 'rating', { max: 5 }), F('f_note', '心得', 'longtext')] }
+  { title: '遊戲角色', near: /角色|人設|英雄|怪物/, icon: 'sword', color: 'taro', fields: [F('f_role', '定位', 'text'), F('f_state', '進度', 'status', { options: O([['idea', '構想', 'gray'], ['doing', '製作中', 'cheese'], ['done', '完成', 'matcha', true]]) }), F('f_skill', '技能設計', 'longtext'), F('f_story', '劇情', 'longtext'), F('f_art', '立繪', 'image'), F('f_model', '3D 模型', 'file'), F('f_mocap', '動捕影片', 'file'), F('f_tasks', '開發任務', 'relation', { relation: { kind: 'task', many: true } })] },
+  { title: '餐廳', near: /餐廳|餐館|小吃|咖啡[廳店館]|美食|店家|甜點店|酒吧/, icon: 'fork-knife', color: 'strawberry', fields: [F('f_place', '在哪裡', 'location'), F('f_must', '必點', 'text'), F('f_star', '喜歡程度', 'rating', { max: 5 }), F('f_with', '跟誰去', 'person', { many: true }), F('f_note', '備註', 'longtext')] },
+  { title: '植物', near: /植物|盆栽|多肉|花草|觀葉/, icon: 'plant', color: 'matcha', fields: [F('f_from', '哪天帶回家', 'date'), F('f_water', '幾天澆一次水', 'number'), F('f_spot', '放在哪', 'text'), F('f_note', '照顧筆記', 'longtext')] },
+  { title: '展覽', near: /展覽|特展|個展|畫展|看展|美術館/, icon: 'ticket', color: 'caramel', fields: [F('f_date', '哪天去', 'date'), F('f_place', '展場', 'location'), F('f_with', '跟誰去', 'person', { many: true }), F('f_star', '喜歡程度', 'rating', { max: 5 }), F('f_note', '心得', 'longtext')] }
 ];
+/** 這個名字有沒有現成的樣子可以借 */
+export const starterFor = (name) => STARTERS.find((s) => s.title === name) || STARTERS.find((s) => s.near.test(name)) || null;
+export const fieldsFrom = (starter) => starter.fields.map((f) => ({ ...f, id: 'f_' + shortId(7) }));

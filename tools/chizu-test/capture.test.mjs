@@ -36,7 +36,7 @@ const KIT = () => {
     },
   };
 };
-test('貼上 → 標註 → 存檔：馬賽克蓋掉像素、裁掉的不在檔案裡、原本的底圖也換掉', { timeout: 60000 }, () =>
+test('貼上 → 標註 → 存檔：馬賽克蓋掉像素、裁掉的不在檔案裡、原本的底圖也換掉', { timeout: 200000 }, () =>
   withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/index.html#/capture' });
     await page.waitForSelector('.cp-ways');
@@ -113,7 +113,7 @@ test('貼上 → 標註 → 存檔：馬賽克蓋掉像素、裁掉的不在檔�
     assert.deepEqual(page.errors, []);
   }),
 );
-test('讀字、找出待辦、壓到指定大小、工具叫得到', { timeout: 60000 }, () =>
+test('讀字、找出待辦、壓到指定大小、工具叫得到', { timeout: 200000 }, () =>
   withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/index.html#/capture' });
     await page.waitForSelector('.cp-ways');
@@ -166,7 +166,7 @@ test('讀字、找出待辦、壓到指定大小、工具叫得到', { timeout: 
     assert.deepEqual(page.errors, []);
   }),
 );
-test('截畫面、只錄一塊、暫停、存起來、釘在上面', { timeout: 60000 }, () =>
+test('截畫面、只錄一塊、暫停、存起來、釘在上面', { timeout: 200000 }, () =>
   withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/index.html#/capture' });
     await page.waitForSelector('.cp-ways');

@@ -7,6 +7,7 @@ import { canShareWithAI } from '../../core/registry.mjs';
 import { shortId } from '../../core/id.mjs';
 import { sayStep } from './engine/steps.mjs';
 import { show, TYPES } from './engine/frame.mjs';
+import { doubt } from './engine/say.mjs';
 import { MiniTable } from './form.mjs';
 
 export const KINDS = [['bar', '長條圖', 'chart-column'], ['hbar', '橫條圖', 'chart-bar'], ['line', '折線圖', 'chart-line'], ['donut', '圓環圖', 'chart-pie'], ['table', '表格', 'table']];
@@ -38,11 +39,12 @@ async function mayUseModel(o) {
   if (!canShareWithAI(o)) return false; const { aiReady } = await import('../../ai/agent.mjs'); if (!aiReady('extract')) return false; const was = settings.peek('datalab.model', null); if (was !== null) return was;
   const ok = await confirm({ title: '請模型幫忙聽懂這一句？', text: '會送出你的問題、欄名和三列樣本。整份資料留在這台裝置，答案也在這裡算。', ok: '可以', cancel: '不用' }); settings.set('datalab.model', !!ok); return !!ok;
 }
+const noteOf = (spec) => `${doubt(spec)}，先照其他的字算`;
 /** 一句話 → { spec, by, note }；完全聽不懂回 null */
 export async function understand(q, lab) {
-  const rule = await lab.call('ask', { steps: lab.steps, q }); if (rule && !rule.spec.left) return { spec: rule.spec, by: 'rule' };
+  const rule = await lab.call('ask', { steps: lab.steps, q }); if (rule && !rule.spec.left) return { spec: rule.spec, by: 'rule', ...(rule.spec.lack && { note: noteOf(rule.spec) }) };
   if (await mayUseModel(lab.o)) try { const spec = await askModel(q, lab); await lab.call('ask', { steps: lab.steps, spec }); return { spec, by: 'model' }; } catch (e) { if (e.code !== 'none') console.warn(e); }
-  return rule ? { spec: rule.spec, by: 'rule', note: `「${rule.spec.left}」沒有聽懂，先照其他的字算` } : null;
+  return rule ? { spec: rule.spec, by: 'rule', note: noteOf(rule.spec) } : null;
 }
 
 export function Answers({ lab }) {

@@ -1,6 +1,7 @@
 // 助手的純邏輯：不碰畫面、不叫模型。現在幾點、有哪些筆記都由外面給，Node 也能跑。
 import { plain, eachBlock, wordsIn } from '../data.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
+import { sentences } from '../../../text/seg.mjs';
 
 export const TEXTY = new Set(['paragraph', 'heading', 'bullet', 'numbered', 'checkbox', 'toggle', 'quote', 'callout']);
 /** 攤平：分欄裡的也算，順序和畫面一樣 */
@@ -35,6 +36,30 @@ export function outlineOf(title, blocks, max = 120) {
     else if (b.type === 'paragraph' && s.length <= 28) out.push('  '.repeat(depth + 1) + s);
   }
   return out.join('\n');
+}
+
+// 一句話濃縮成標題：「主城的動線：從港口…」取冒號前面，其他取開頭那一小句，太短就多帶一句
+function gist(s, max = 22) {
+  const t = s.replace(/[。！？!?…]+$/, '').trim(), head = t.match(/^([^：:，,。]{2,14})[：:]\s*\S/)?.[1]; if (head) return head;
+  const parts = t.split(/[，,；;]/); let out = parts[0]; if (out.length < 6 && parts[1] && (out + parts[1]).length < max) out += '，' + parts[1]; return out.length > max ? out.slice(0, max - 1) + '…' : out;
+}
+const ITEM = new Set(['bullet', 'numbered', 'checkbox', 'toggle']);
+/** 排成大綱：[{ text, level 0～2, blockId, made? }]。有小標題照小標題的層次；沒有的，每一段濃縮成一行。只有一小段、裡面好幾件事的，一件一行 */
+export function outlineRows(blocks, tasks = []) {
+  const list = flat(blocks).filter((b) => plain(b.content || '').trim()), heads = list.filter((b) => b.type === 'heading'), base = Math.min(...heads.map((b) => b.level || 1), 6), out = [];
+  if (!heads.length && list.length <= 2 && tasks.length > 1) return tasks.map((t) => ({ text: t.title, level: 0, blockId: t.blockId }));
+  let depth = 0; const add = (text, level, b, made) => out.push({ text, level: Math.min(2, level), blockId: b.id, ...(made && { made }) });
+  for (const b of list) {
+    const s = plain(b.content).trim(), line = s.split('\n')[0];
+    if (b.type === 'heading') { depth = (b.level || 1) - base; add(line, depth++, b); } else if (ITEM.has(b.type)) { if ((b.indent || 0) < 2) add(gist(line, 28), depth + (b.indent || 0), b); }
+    else if (TEXTY.has(b.type)) { const [first, ...rest] = sentences(s); if (!first) continue; add(gist(first), depth, b, !heads.length && s.length > 40); if (!heads.length) for (const x of rest.slice(0, 2)) if (x.trim().length > 6) add(gist(x), depth + 1, b); }
+  }
+  return out.slice(0, 60);
+}
+/** 把大綱裡新取的標題放到它管的那一段前面 */
+export function headed(blocks, rows) {
+  const at = new Map(rows.filter((r) => r.made && r.blockId && r.text.trim()).map((r) => [r.blockId, r])); let prev = null;
+  return blocks.flatMap((b) => { const r = at.get(b.id), had = prev?.type === 'heading'; prev = b; return r && !had && b.type !== 'heading' ? [newBlock('heading', { level: 2 + Math.min(1, r.level), content: r.text.trim() }), b] : [b]; });
 }
 
 // ---------- 整理 ----------

@@ -1,6 +1,6 @@
 // 一年畫成一頁。grid 是十二個小月曆（看忙不忙）；rows 是掛在牆上的年曆：橫的一列一個月，直的一欄一個月，整天和跨日的事寫得出名稱。
 import { today, monthGrid, startOfMonth, endOfMonth, weekday, daysOf } from '../../../core/time.mjs';
-import { itemsIn, dayNote } from '../layers.mjs';
+import { dayNote } from '../layers.mjs';
 import { WEEK_ZH, monthOf } from '../mini.mjs';
 import { weekLayout, busyByDay, busyLevel, reachOf } from './lay.mjs';
 import { byDay } from './parts.mjs';
@@ -10,10 +10,10 @@ const COLS = 37, big = (i) => i.wide && i.type !== 'habit', isRed = (d) => dayNo
 const monthsOf = (y) => Array.from({ length: 12 }, (_, k) => `${y}-${String(k + 1).padStart(2, '0')}`), daysIn = (m) => daysOf(startOfMonth(m + '-01'), endOfMonth(m + '-01'));
 /** 那天有時刻的事，一種顏色一點 */
 const colors = (list) => [...new Set(list.filter((i) => !big(i) && i.type !== 'habit').map((i) => toneOf(i)[1]))].slice(0, 4);
-function yearOf(date) { const y = date.slice(0, 4), days = daysOf(`${y}-01-01`, `${y}-12-31`), list = itemsIn(days[0], days.at(-1)); return { y, days, list }; }
+function yearOf(date, itemsIn) { const y = date.slice(0, 4), days = daysOf(`${y}-01-01`, `${y}-12-31`), list = itemsIn(days[0], days.at(-1)); return { y, days, list }; }
 
-export function yearGrid({ g, w, h }, date, first) {
-  const { y, days, list } = yearOf(date), busy = busyByDay(list, days), cols = w > h ? 4 : 3, cw = (w - M * 2) / cols, ch = (h - M * 2 - 120) / (12 / cols); title(g, `${+y}年`, BRAND, w);
+export function yearGrid({ g, w, h, items }, date, first) {
+  const { y, days, list } = yearOf(date, items), busy = busyByDay(list, days), cols = w > h ? 4 : 3, cw = (w - M * 2) / cols, ch = (h - M * 2 - 120) / (12 / cols); title(g, `${+y}年`, BRAND, w);
   monthsOf(y).forEach((m, k) => {
     const x = M + (k % cols) * cw, t = M + 130 + Math.floor(k / cols) * ch, s = Math.min((cw - 40) / 7, (ch - 110) / 6);
     write(g, `${k + 1}月`, x + 6, t + 24, 0, { size: 34, weight: 700 }); weekRow(g, first, (c) => [x + s * (c + 0.5), t + 72], { size: 22, plain: true });
@@ -25,7 +25,7 @@ export function yearGrid({ g, w, h }, date, first) {
 }
 
 /** 掛在牆上的年曆 */
-export function yearRows(page, date, first) { const year = yearOf(date), map = byDay(year.list, year.days); title(page.g, `${+year.y}年`, BRAND, page.w); (page.w > page.h ? across : down)(page, year, map, first); }
+export function yearRows(page, date, first) { const year = yearOf(date, page.items), map = byDay(year.list, year.days); title(page.g, `${+year.y}年`, BRAND, page.w); (page.w > page.h ? across : down)(page, year, map, first); }
 
 // 橫的：一列一個月，星期對齊
 function across({ g, w, h }, { y, list }, map, first) {

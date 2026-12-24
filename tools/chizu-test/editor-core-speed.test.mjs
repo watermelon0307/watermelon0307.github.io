@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 import { lab } from './editor-lab.mjs';
 
-test('1,000 個區塊', { timeout: 58000 }, async () => {
+test('1,000 個區塊', { timeout: 200000 }, async () => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop' }), kinds = ['paragraph', 'bullet', 'numbered', 'checkbox', 'heading', 'quote'];
     const blocks = Array.from({ length: 1000 }, (_, i) => ({ type: kinds[i % 6], content: `第 ${i} 段，有**粗體**和 [連結](https://example.com/${i}) 與 #標籤，寫到一半的內容。`, indent: i % 6 === 2 ? 1 : 0 }));

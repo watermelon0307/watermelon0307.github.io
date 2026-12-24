@@ -3,7 +3,7 @@ import { html, useState, useRef, useMemo, useEffect } from '../core/lib.mjs';
 import { cx, Icon, IconBtn, Check, Img, Seg, Area, menu, prompt, toast, useSort, usePress, useMore, justDragged } from '../core/ui.mjs';
 import { groupsOf, regroupValue } from './filter.mjs';
 import { shownFields } from './source.mjs';
-import { TONES, TONE_NAMES, isReadonly } from './fields.mjs';
+import { TONES, TONE_NAMES, isReadonly, standIn } from './fields.mjs';
 import { Meta } from './cell.mjs';
 import { addOption, canOptions } from './edit.mjs';
 import { GroupName, GroupHead, toggleIn, viewState } from './parts.mjs';
@@ -41,5 +41,5 @@ function QuickAdd({ onAdd, onDone }) {
 export function Card({ id, item, source, view, fields, tick, on, picking, select, open, ro }) {
   const done = tick?.on(item), pic = view.cover ? coverOf(source, view, item) : null, title = source.get(item, 'title');
   const press = usePress(null, (e) => { if (justDragged() || e.defaultPrevented) return; if (picking || e.metaKey || e.ctrlKey) select([item.id], 'toggle'); else if (e.shiftKey) select([item.id], 'range'); else open(item); });
-  return html`<article class=${cx('vw-card', on && 'is-on', done && 'is-done')} data-id=${id} tabindex="0" ...${press} onContextMenu=${(e) => menu(e, [{ label: on ? '取消選取' : '選取', icon: 'square-check', run: () => select([item.id], 'toggle') }, ...source.menu(item)])} onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(item); }}>${pic && html`<div class="vw-card-c"><${Img} id=${pic.blobId || pic.url} /></div>`}<div class="vw-card-t">${picking ? html`<${Check} size="s" on=${on} label="選取" onChange=${() => select([item.id], 'toggle')} />` : tick && html`<${Check} size="s" on=${done} disabled=${ro} label=${done ? '取消完成' : '完成'} onChange=${(v) => tick.set(item, v)} />`}<b class=${cx(!title && 'is-none')}>${title || '未命名'}</b></div><div class="vw-card-m"><${Meta} source=${source} item=${item} fields=${fields} /></div></article>`;
+  return html`<article class=${cx('vw-card', on && 'is-on', done && 'is-done')} data-id=${id} tabindex="0" ...${press} onContextMenu=${(e) => menu(e, [{ label: on ? '取消選取' : '選取', icon: 'square-check', run: () => select([item.id], 'toggle') }, ...source.menu(item)])} onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(item); }}>${pic && html`<div class="vw-card-c"><${Img} id=${pic.blobId || pic.url} /></div>`}<div class="vw-card-t">${picking ? html`<${Check} size="s" on=${on} label="選取" onChange=${() => select([item.id], 'toggle')} />` : tick && html`<${Check} size="s" on=${done} disabled=${ro} label=${done ? '取消完成' : '完成'} onChange=${(v) => tick.set(item, v)} />`}<b class=${cx(!title && 'is-none')}>${title || standIn(source, item) || '未命名'}</b></div><div class="vw-card-m"><${Meta} source=${source} item=${item} fields=${fields} /></div></article>`;
 }

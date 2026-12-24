@@ -23,6 +23,10 @@ const TABLE = `
 每天晚上九點，如果明天會下雨就提醒我帶傘 | day 21:00 | weather.forecast logic.if notification.send?
 每天晚上九點如果明天會下雨就提醒我帶傘，不然提醒我帶太陽眼鏡 | day 21:00 | weather.forecast logic.if notification.send? notification.send?
 待辦到期前一天提醒我 | task.due 1440 | notification.send
+日程標記完成後，建立一則筆記 | event.done | note.create
+每當行程完成就記一則筆記 | event.done | note.create
+會議完成後提醒我寫紀錄 | event.end 會 | notification.send
+會議紀錄完成後寄給老闆 | manual | notes.search mail.send | when,mail
 每週五下午五點把這週完成的任務整理成週報寄給主管 | week 5 17:00 | tasks.done ai.generate mail.send | mail
 每週五下午五點整理週報，寄到 boss@example.com | week 5 17:00 | tasks.done tasks.get_pending ai.generate mail.send
 每天早上八點提醒我喝水 | day 08:00 | notification.send

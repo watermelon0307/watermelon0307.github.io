@@ -44,16 +44,20 @@ export function aboutGroup(key, list) {
     feed: show ? key.slice(5) : ''
   };
 }
+// 從歌單開始放的：上一首、下一首照歌單的順序。改放別的地方的歌，這個順序就不算了
+let line = [];
 /** 上一首、下一首。節目往下接時跳過聽完的 */
 export function nextOf(o, step = 1) {
-  const l = groupOf(keyOf(o)),
+  const l = line.includes(o.id) ? line.map((id) => store.peek(id)).filter((x) => x && !x.deletedAt) : groupOf(keyOf(o)),
     at = l.findIndex((x) => x.id === o.id);
   for (let i = at + step; at >= 0 && l[i]; i += step) if (!o.show || step < 0 || seen(l[i]) < 1) return l[i];
   return null;
 }
-export async function playIt(o, { fresh = false } = {}) {
+/** among：這一首在哪一串裡（一串編號，照順序），歌單用；專輯、節目不用給 */
+export async function playIt(o, { fresh = false, among = [] } = {}) {
   const src = o.blobId ? await blobs.url(o.blobId) : o.url;
   if (!src) return false;
+  line = among;
   const d = await openVoice(o, src, { fresh });
   tellSystem(d, await cardOf(o));
   d.play();
@@ -76,7 +80,7 @@ export async function skip(step = 1) {
     n = o && nextOf(o, step);
   if (!n) return false;
   const here = route.peek().id === 'media' && route.peek().path[0] === o.id;
-  if (!(await playIt(n, { fresh: !n.show }))) return false;
+  if (!(await playIt(n, { fresh: !n.show, among: line }))) return false;
   if (here) go('#/media/' + n.id, { replace: true });
   return true;
 }

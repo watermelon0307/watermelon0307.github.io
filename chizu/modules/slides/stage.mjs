@@ -1,6 +1,7 @@
 // 中間那一張：點哪裡就在原地改哪裡。自由擺的東西交給 free.mjs 選取和拖拉。
 import { html, useRef, useState, useLayoutEffect, useEffect, useMemo } from '../../core/lib.mjs';
 import { cx, menu, toast, prompt, sheet, Btn, Seg, useFileDrop } from '../../core/ui.mjs';
+import { usePane } from '../../core/router.mjs';
 import { BlockEditor, RichText } from '../../editor/index.mjs';
 import { itemsToBlocks, blocksToItems, getPath, setPath, norm, slim } from './model.mjs';
 import { sceneOf } from './scene.mjs';
@@ -11,9 +12,9 @@ import { addPictures, pickPictures, replacePicture } from './pics.mjs';
 import { editTable } from './grid.mjs';
 
 export function Stage({ ed }) {
-  const box = useRef(), paper = useRef(), [size, setSize] = useState([0, 0]), scene = sceneOf(ed.deck, ed.i), pad = ed.phone ? 0 : 28, swipe = useRef(null), free = useRef(null);
+  const pane = usePane(), box = useRef(), paper = useRef(), [size, setSize] = useState([0, 0]), scene = sceneOf(ed.deck, ed.i), pad = ed.phone ? 0 : 28, swipe = useRef(null), free = useRef(null);
   useLayoutEffect(() => { const el = box.current, on = () => setSize([el.clientWidth, el.clientHeight]); on(); const ro = new ResizeObserver(on); ro.observe(el); return () => ro.disconnect(); }, []);
-  const k = Math.max(0.02, Math.min((size[0] - pad * 2) / scene.W, ed.phone ? 1e6 : (size[1] - pad * 2) / scene.H, ed.phone ? (innerHeight * 0.4) / scene.H : 1e6));
+  const k = Math.max(0.02, Math.min((size[0] - pad * 2) / scene.W, ed.phone ? 1e6 : (size[1] - pad * 2) / scene.H, ed.phone ? ((pane.height || innerHeight) * 0.4) / scene.H : 1e6));
   useFileDrop(box, ({ files }) => { if (files.length) addPictures(ed, files); });
   // 截圖直接貼上：變成一張圖
   useEffect(() => { const h = (e) => { if (e.defaultPrevented || e.target.closest?.('input,textarea,[contenteditable=true]') || !ed.root.current?.isConnected) return; const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); addPictures(ed, files); } }; addEventListener('paste', h); return () => removeEventListener('paste', h); });

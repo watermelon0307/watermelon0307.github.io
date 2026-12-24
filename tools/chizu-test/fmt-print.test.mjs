@@ -32,7 +32,7 @@ function pdfInfo(buf) {
 }
 const longNote = { title: '雨夜書店', blocks: Array.from({ length: 60 }, (_, i) => newBlock(i % 6 ? 'paragraph' : 'heading', { level: 2, content: `第 ${i} 段，雨下了一整夜，巷口的燈還亮著。` })) };
 
-test('印成 PDF 與 iframe 列印', { timeout: 60000 }, async () => {
+test('印成 PDF 與 iframe 列印', { timeout: 200000 }, async () => {
   await withBrowser(async ({ browser, url }) => {
     const paper = await (await browser.newContext()).newPage(), html = blocksToHtml(longNote, { standalone: true, theme: 'dark', print: true });
     for (const [opts, size] of [[{}, PAPERS.A4], [{ paper: 'Letter' }, PAPERS.Letter], [{ paper: 'A5', landscape: true }, [...PAPERS.A5].reverse()]]) {

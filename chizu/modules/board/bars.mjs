@@ -21,8 +21,7 @@ export function TopBar({ s, board, pane, small, onMore }) {
   s.rev.value;
   const main = small && pane.id === 'main', undo = s.surface.canUndo && !s.trial.value;
   return html`<header class="rb-top rb-ui">
-    ${headStart.value && html`<${headStart.value} />`}
-    ${main && !headStart.value && html`<${IconBtn} n="chevron-left" label="返回" onClick=${() => pane.back()} />`}
+    ${main ? html`<${IconBtn} n="chevron-left" label="返回" onClick=${() => pane.back()} />` : headStart.value && html`<${headStart.value} />`}
     <button type="button" class="rb-name" aria-label=${board ? `「${titleOf(board)}」，換一塊板子` : '所有板子'} onClick=${() => pane.go('#/board/all')}><b>${board ? titleOf(board) : '新的板子'}</b><${Icon} n="chevron-down" /></button>
     <i />
     ${!small && html`<${Zoom} s=${s} />`}

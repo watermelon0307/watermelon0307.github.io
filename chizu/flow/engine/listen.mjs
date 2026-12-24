@@ -2,11 +2,12 @@
 //   listenTo({ trigger, flow, emit, signal }) → 停止用的函式；事情發生時呼叫 emit(資料, { key, chain, later })
 //   key   同一件事的代號，用來避免重複執行。chain 是誰造成的（見 origin.mjs）
 //   later 還要再等一下才算數（筆記還在寫）：{ slot, minutes, id }，由 emit 那一邊負責等
+//   listenChosen(start) 日程上自己選的「標記完成時跑這條」（event.flows）；開始、結束時的由 schedule.mjs 的 chosenTimes 算
 import { store } from '../../core/store.mjs';
 import { db } from '../../core/db.mjs';
-import { nowISO, addDays, today } from '../../core/time.mjs';
+import { nowISO, addDays, today, dateOf } from '../../core/time.mjs';
 import { has } from '../../core/find.mjs';
-import { occurrences, isTaskOpen } from '../../core/agenda.mjs';
+import { occurrences, occurrenceByKey, isTaskOpen } from '../../core/agenda.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { triggerType } from '../registry.mjs';
 import { eventRow, taskRow, noteRow, noteMarkdown, recordRow, fileRow, kindOfFile } from '../nodes/shape.mjs';
@@ -16,7 +17,7 @@ import { sleep, sleepUntil } from './clock.mjs';
 import { TIMED, FOLLOW, timesOf, dataTimes } from './schedule.mjs';
 
 // ---------- 物件的變動 ----------
-const WATCHED = new Set(['note', 'task', 'record']), shadow = new Map(), subs = new Set(); let off = null, line = Promise.resolve();
+const WATCHED = new Set(['note', 'task', 'record', 'event']), shadow = new Map(), subs = new Set(); let off = null, line = Promise.resolve();
 const SETTLE = 400;                                                                // 等一下再判斷：工具做完才知道這個改動是不是流程自己造成的
 function hub(sub) {
   subs.add(sub); if (!off) { for (const kind of WATCHED) for (const o of store.all(kind)) shadow.set(o.id, o); off = store.on(hearChange); }
@@ -33,7 +34,7 @@ const remember = (id) => { const o = store.peek(id); if (o && WATCHED.has(o.kind
 function judge({ trigger, emit }, change, event) {
   if ((change.after || change.before).kind !== trigger.type.split('.')[0]) return;    // note.created 只看筆記、task.done 只看待辦
   const hit = MATCH[trigger.type]?.(trigger, change); if (!hit) return; const chain = originOf(change.after || change.before, event);
-  Promise.resolve(hit.later ? null : dataOf(trigger, change.id, hit)).then((data) => emit(data, { key: hit.key, chain, later: hit.later && { ...hit.later, id: change.id } })).catch((e) => console.error('準備觸發資料時出錯', e));
+  Promise.resolve(hit.later ? null : dataOf(trigger, change.id, hit)).then((data) => emit(data, { key: hit.key, chain, occurrence: hit.occurrence, later: hit.later && { ...hit.later, id: change.id } })).catch((e) => console.error('準備觸發資料時出錯', e));
 }
 const inFolder = (o, folderId) => { if (!folderId) return true; for (let id = o.folderId, i = 0; id && i < 20; i++) { if (id === folderId) return true; id = store.peek(id)?.parentId; } return false; };
 const wrote = (a, b) => ['title', 'blocks', 'markdown', 'content'].some((k) => a?.[k] !== b?.[k] && JSON.stringify(a?.[k] ?? null) !== JSON.stringify(b?.[k] ?? null));
@@ -51,11 +52,19 @@ const MATCH = {
   'note.updated': (t, { id, before, after }) => { if (!before || !after || after.deletedAt || !wrote(before, after) || (t.noteId ? id !== t.noteId : !inFolder(after, t.folderId))) return null; const m = Number(t.quietMinutes ?? 5) || 0, key = `edit:${id}:${after.version}`; return { key, later: { slot: `edit:${id}`, minutes: Math.max(0.05, m) } }; },
   'task.created': (t, c) => (born(c) && (!t.projectId || c.after.projectId === t.projectId) ? { key: `new:${c.id}` } : null),
   'task.done': (t, { id, before, after }) => { if (!before || !after || after.deletedAt || (t.projectId && after.projectId !== t.projectId)) return null; const now = after.status === 'done' && before.status !== 'done', again = (after.doneLog?.length || 0) > (before.doneLog?.length || 0); return now || again ? { key: `done:${id}:${after.doneAt || after.doneLog?.at(-1)?.at || after.version}` } : null; },
+  'event.done': (t, { id, before, after }) => { const o = justDone(id, before, after); return o && fitsEvent(t, o.event) ? { key: `done:${o.key}:${o.event.doneAt || after.version}`, occurrence: o } : null; },
   'record.changed': (t, { id, before, after }) => {
     const o = after || before; if (o.collectionId !== t.collectionId) return null; const gone = !after || (after.deletedAt && !before?.deletedAt), what = gone ? 'delete' : !before || (before.deletedAt && !after.deletedAt) ? 'create' : 'update', on = t.on || 'any'; if (on !== 'any' && on !== what) return null;
     const keys = what === 'update' ? changedFields(before, after) : []; if (what === 'update' && (!keys.length || (t.field && !keys.includes(t.field)))) return null; return { key: `${what}:${id}:${o.version}`, what, before, after, keys: t.field ? [t.field] : keys };
   }
 };
+// 剛標記完成的是哪一次：重複的日程記在那一天自己的紀錄裡，不重複的記在日程本身
+function justDone(id, before, after) {
+  if (!before || !after || after.deletedAt) return null; const was = before.overrides || {}, days = Object.entries(after.overrides || {}).filter(([d, x]) => x?.status === 'done' && was[d]?.status !== 'done').map(([d]) => d);
+  const day = days.at(-1) || (after.status === 'done' && before.status !== 'done' ? dateOf(after.startAt) : null); return day && occurrenceByKey(`${id}@${day}`);
+}
+/** 日程上選了「標記完成時」要跑的流程：start(流程編號, { data, key, chain }) → 停止用的函式 */
+export const listenChosen = (start) => hub({ trigger: { type: 'event.done' }, emit: (data, { key, chain, occurrence }) => { for (const x of occurrence?.event.flows || []) if (x.when === 'done') start(x.id, { data, key, chain }); } });
 const cell = (o, k) => (k === 'title' ? o?.title : o?.props?.[k]) ?? null;
 const changedFields = (a, b) => ['title', ...new Set([...Object.keys(a?.props || {}), ...Object.keys(b?.props || {})])].filter((k) => JSON.stringify(cell(a, k)) !== JSON.stringify(cell(b, k)));
 
@@ -113,6 +122,7 @@ export async function recentData(trigger = {}) {
   const type = trigger.type || '', byTime = (k) => (a, b) => String(b[k] || '').localeCompare(String(a[k] || '')), pick = async (o, name, more) => (o ? { data: await dataOf(trigger, o.id, more), name } : null);
   if (type.startsWith('note.')) { const o = trigger.noteId ? store.peek(trigger.noteId) : store.all('note').filter((n) => hasText(n) && wantsNote(trigger, n)).sort(byTime('updatedAt'))[0]; return pick(o, `筆記「${titleOf(o || {})}」`); }
   if (type.startsWith('task.')) { const done = type === 'task.done', o = store.all('task').filter((t) => (done ? t.status === 'done' : isTaskOpen(t)) && (!trigger.projectId || t.projectId === trigger.projectId)).sort(byTime(done ? 'doneAt' : 'createdAt'))[0]; return pick(o, `待辦「${titleOf(o || {})}」`); }
+  if (type === 'event.done') { const o = occurrences(addDays(today(), -90), today(), { all: true }).filter((x) => x.event.status === 'done' && fitsEvent(trigger, x.event)).sort((a, b) => String(b.event.doneAt || '').localeCompare(String(a.event.doneAt || '')))[0]; return o ? { data: await dataOf(trigger, o.event.id, { occurrence: o }), name: `日程「${titleOf(o.event)}」` } : null; }
   if (type.startsWith('event.')) { const now = nowISO(), o = occurrences(today(), addDays(today(), 14)).filter((x) => (x.endAt || x.startAt) > now && fitsEvent(trigger, x.event || x))[0]; return o ? { data: await dataOf(trigger, (o.event || o).id, { occurrence: o }), name: `日程「${titleOf(o.event || o)}」` } : null; }
   if (type === 'record.changed') { const o = store.all('record').filter((r) => r.collectionId === trigger.collectionId).sort(byTime('updatedAt'))[0]; return pick(o, `資料「${titleOf(o || {})}」`, { what: 'update' }); }
   if (type === 'file.added') { const { files } = await newFiles(trigger, 'blob_'); return files.length ? { data: files.at(-1), name: `檔案「${files.at(-1).name}」` } : null; }

@@ -4,19 +4,19 @@ import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { Page, Btn, IconBtn, Icon, Seg, Area, Empty, EditText, menu, toast } from '../../core/ui.mjs';
-import { sourcesOf, statOf, nextOf, look } from './data.mjs';
-import { roomMenu, exportMenu } from './home.mjs';
+import { statOf, nextOf, look } from './data.mjs';
+import { roomMenu, roomExport } from './home.mjs';
 import { Shelf } from './shelf.mjs';
 import { Notebook } from './notebook.mjs';
 import { Evidence } from './evidence.mjs';
-import { Result } from './result.mjs';
+import { Result, lackOf, mindToNote } from './result.mjs';
 import { openAdd } from './add.mjs';
 import { addFeed, checkFeeds, dropFeed, keepItem, seeFeed, rssFlow } from './follow.mjs';
 
 const TABS = [['', '問題'], ['sources', '來源'], ['notes', '筆記'], ['evidence', '證據'], ['result', '結論']];
 export function Room({ id, tab, query }) {
   const pane = usePane(), r = look(id); if (!r || r.kind !== 'research' || r.deletedAt) return html`<${Page} title="找不到" back=${() => pane.go('#/research')}><${Empty} icon="flask" title="這個題目不在了" text="可能刪掉了，到垃圾桶看看。" action=${html`<${Btn} onClick=${() => pane.go('#/research')}>看全部的題目</${Btn}>`} /></${Page}>`;
-  const to = (t) => pane.go(`#/research/${id}${t ? '/' + t : ''}`, { replace: true }), more = () => [...exportMenu(sourcesOf(id), r.title.slice(0, 40)), '-', ...roomMenu(r, () => pane.go('#/research', { replace: true }))];
+  const to = (t) => pane.go(`#/research/${id}${t ? '/' + t : ''}`, { replace: true }), mind = async () => { try { pane.go('#/notes/' + (await mindToNote(r)).id); } catch (e) { toast(e.message, { tone: 'bad' }); } }, more = () => [!lackOf(r) && { label: '變成心智圖', icon: 'network', run: mind }, ...roomExport(r), '-', ...roomMenu(r, () => pane.go('#/research', { replace: true }))];
   return html`<${Page} class=${'rs-page is-' + (tab || 'ask')} title=${tab ? html`<h1 class="rs-t1">${r.title}</h1>` : ' '} back=${() => pane.go('#/research')} actions=${tab === 'sources' && html`<${IconBtn} n="plus" label="加來源" onClick=${() => openAdd({ roomId: id })} />`} more=${more} tabs=${html`<${Seg} block label="研究的步驟" value=${tab} onChange=${to} options=${TABS.map(([v, label]) => ({ v, label }))} />`}>
     ${tab === 'sources' ? html`<${Shelf} room=${r} query=${query} />` : tab === 'notes' ? html`<${Notebook} room=${r} query=${query} />` : tab === 'evidence' ? html`<${Evidence} room=${r} query=${query} />` : tab === 'result' ? html`<${Result} room=${r} />` : html`<${Ask} room=${r} />`}</${Page}>`;
 }

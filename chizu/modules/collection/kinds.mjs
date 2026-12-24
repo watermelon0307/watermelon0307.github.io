@@ -1,4 +1,5 @@
 // 收藏館有哪些架子。每一種長什麼樣子、主要的人叫什麼、進度用什麼數、狀態怎麼說，都在這張表；加一種只要加一列。
+// flat：沒有想看、看完這回事（歌單），不分狀態、不評分，也不算進一年看完幾件；add：新增那顆按鈕怎麼寫
 // shape：spine 書架上的書、poster 海報、key 追番卡、volume 一集一集的漫畫、sleeve 唱片、case 遊戲盒、folder 跑團資料夾、link 網頁
 const see = { want: '想看', doing: '在看', done: '看過', pause: '先放著', drop: '不看了' };
 export const SHELVES = [
@@ -7,6 +8,7 @@ export const SHELVES = [
   { id: 'comic', name: '漫畫', icon: 'book-image', color: 'caramel', shape: 'volume', ratio: 0.7, by: '作者', unit: '話', words: { ...see, doing: '在追', done: '看完' }, logs: ['chars', 'notes'], style: 'stars' },
   { id: 'book', name: '書', icon: 'book-open', color: 'cocoa', shape: 'spine', ratio: 0.68, by: '作者', unit: '頁', words: { want: '想讀', doing: '在讀', done: '讀完', pause: '先放著', drop: '不讀了' }, logs: ['notes'], style: 'stars' },
   { id: 'music', name: '音樂', icon: 'disc-3', color: 'taro', shape: 'sleeve', ratio: 1, by: '演出', words: { want: '想聽', doing: '最近在聽', done: '收藏', pause: '先放著', drop: '不聽了' }, logs: ['tracks'], style: 'heart' },
+  { id: 'playlist', name: '歌單', icon: 'list-music', color: 'sea', shape: 'sleeve', ratio: 1, by: '誰排的', words: { want: '想聽', doing: '最近在聽', done: '收著', pause: '先放著', drop: '不聽了' }, logs: [], style: 'none', flat: true, add: '新歌單' },
   { id: 'game', name: '遊戲', icon: 'gamepad-2', color: 'matcha', shape: 'case', ratio: 0.78, by: '開發', unit: '小時', words: { want: '想玩', doing: '在玩', done: '玩完', pause: '先停著', drop: '不玩了' }, logs: ['goals', 'plays'], style: 'ten' },
   { id: 'trpg', name: 'TRPG', icon: 'dices', color: 'red', shape: 'folder', ratio: 0.71, by: '規則', unit: '場', words: { want: '想跑', doing: '跑團中', done: '結團', pause: '先停著', drop: '散團' }, logs: ['chars', 'plays'], style: 'words' },
   { id: 'web', name: '網頁', icon: 'bookmark', color: 'gray', shape: 'link', ratio: 1, by: '網站', words: { want: '還沒看', doing: '看到一半', done: '看過', pause: '先放著', drop: '不看了' }, logs: ['notes'], style: 'none' }

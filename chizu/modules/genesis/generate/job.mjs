@@ -8,7 +8,7 @@ import { shortId } from '../../../core/id.mjs';
 import { nowISO } from '../../../core/time.mjs';
 import { installApp } from '../../../genesis/install.mjs';
 import { composeDraft, buildDraft } from './compose.mjs';
-import { editByRules, pageChange, fieldChange } from './edit.mjs';
+import { editByRules, nearFor, pageChange, fieldChange } from './edit.mjs';
 import { pageKind, guessField } from './words.mjs';
 import { withoutSamples } from '../templates/index.mjs';
 import { STAGES, assemble, planNow, planStep, stepsFor, fillPages } from './stages.mjs';
@@ -30,9 +30,9 @@ export async function loadJob() {
 }
 export const discard = () => { stop(); job.value = null; saveNow(); };
 
-export async function start({ said = '', mode = 'smart', look = null, images = [], pick = null, provider = null, by, sketch = null }) {
-  stop(); const text = said.trim(), p = by === 'skeleton' || sketch || pick || (mode === 'quick' && !images.length) ? null : modelFor(provider, { images: images.length > 0 }), draft = sketch || composeDraft(text, { pick, look });
-  job.value = { id: shortId(8), said: text, mode, look: look || draft.look, images, by: p ? 'model' : 'skeleton', provider: p?.id || null, phase: 'plan', status: p ? 'run' : 'wait', draft, cut: { pages: [], fields: {} }, extra: [], name: '', icon: '', color: '', samples: false, plan: null, note: '', parts: { data: null, pages: {}, logic: null }, steps: p ? [planStep()] : [], log: [], use: { in: 0, out: 0, coins: 0, calls: 0 }, error: null, at: nowISO() };
+export async function start({ said = '', mode = 'smart', look = null, images = [], pick = null, provider = null, by, sketch = null, device = null }) {
+  stop(); const text = said.trim(), p = by === 'skeleton' || sketch || pick || (mode === 'quick' && !images.length) ? null : modelFor(provider, { images: images.length > 0 }), draft = sketch || composeDraft(text, { pick, look, device });
+  job.value = { id: shortId(8), said: text, mode, look: look || draft.look, device: draft.device || device, images, by: p ? 'model' : 'skeleton', provider: p?.id || null, phase: 'plan', status: p ? 'run' : 'wait', draft, cut: { pages: [], fields: {} }, extra: [], name: '', icon: '', color: '', samples: false, plan: null, note: '', parts: { data: null, pages: {}, logic: null }, steps: p ? [planStep()] : [], log: [], use: { in: 0, out: 0, coins: 0, calls: 0 }, error: null, at: nowISO() };
   save(); if (p) run(); return job.peek();
 }
 
@@ -41,7 +41,7 @@ const made = new WeakMap();
 /** 現在的樣子。samples：連範例資料（預覽用） */
 export function specOfJob(j, { samples = true } = {}) {
   let c = made.get(j); if (!c) made.set(j, c = {}); if (c[samples]) return c[samples];
-  if (j.by === 'skeleton') return (c[samples] = buildDraft({ ...j.draft, look: j.look, name: j.name, icon: j.icon, color: j.color, samples, cut: j.cut }).spec);
+  if (j.by === 'skeleton') return (c[samples] = buildDraft({ ...j.draft, look: j.look, device: j.device, name: j.name, icon: j.icon, color: j.color, samples, cut: j.cut }).spec);
   const full = j.fixed && !j.extra?.length ? { ...j.fixed, name: j.name || j.fixed.name, icon: j.icon || j.fixed.icon, color: j.color || j.fixed.color, theme: j.look ? { ...j.fixed.theme, id: j.look } : j.fixed.theme } : assemble(j); return (c[samples] = samples ? full : withoutSamples(full));
 }
 
@@ -77,7 +77,7 @@ export const useModel = (id) => { patch({ provider: id }); };
 /** 剩下的頁用簡單的版面補上，不再花錢 */
 export async function fillRest() { stop(); await going; const j = job.peek(); if (!j?.plan) return; const parts = fillPages(j), rules = j.plan.rules?.length > 0; patch({ parts, error: null, plan: { ...j.plan, rules: [] }, noRules: rules, steps: j.steps.map((s) => (['todo', 'bad'].includes(s.state) && s.kind === 'page' ? { ...s, state: 'part', note: '簡單的版面', dropped: ['這一頁用簡單的版面補上，之後可以再改'] } : s.kind === 'data' && s.state !== 'ok' && s.state !== 'part' ? { ...s, state: 'part', note: '照計畫的欄位', dropped: ['資料照計畫的欄位，沒有範例'] } : s)) }); return run(); }
 /** 改用現成骨架／改請模型設計 */
-export const switchTo = (by) => { const j = job.peek(), read = j.draft.read; if (read && by === 'model' && !canSee(modelFor(null, { images: true }))) return start({ said: `${j.said}\n照這張草圖做（從圖上讀到的字和框）：\n${read.outline}`.trim(), mode: j.mode === 'quick' ? 'smart' : j.mode, look: j.look }); return start({ said: j.said, mode: j.mode === 'quick' && by === 'model' ? 'smart' : j.mode, look: j.look, images: j.images, by: by === 'model' ? undefined : 'skeleton' }); };
+export const switchTo = (by) => { const j = job.peek(), read = j.draft.read; if (read && by === 'model' && !canSee(modelFor(null, { images: true }))) return start({ said: `${j.said}\n照這張草圖做（從圖上讀到的字和框）：\n${read.outline}`.trim(), mode: j.mode === 'quick' ? 'smart' : j.mode, look: j.look, device: j.device }); return start({ said: j.said, mode: j.mode === 'quick' && by === 'model' ? 'smart' : j.mode, look: j.look, device: j.device, images: j.images, by: by === 'model' ? undefined : 'skeleton' }); };
 
 // ---------- 點頭之前的修改 ----------
 const flip = (l, id) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
@@ -95,9 +95,15 @@ export function addPage(title) {
 /** 用說的改：骨架與做好的應用照規則改；還在計畫時請模型重想 → { done, left }（left 是看不懂的話） */
 export async function tell(text) {
   const j = job.peek(); if (j.by === 'model' && j.phase === 'plan') { patch({ note: text, steps: [{ ...j.steps[0], state: 'todo' }] }); await run(); return { done: 1, left: [] }; }
-  const r = editByRules(specOfJob(j), text), rest = []; for (const c of r.changes) { const [o] = c.ops, only = c.ops.length === 1; if (only && o.op === 'theme' && Object.keys(o.value).join() === 'id') patch({ look: o.value.id }); else if (only && o.op === 'app' && Object.keys(o.value).join() === 'name') patch({ name: o.value.name }); else rest.push(c); }
-  if (rest.length) { if (j.by === 'skeleton') pushChanges(rest); else patch((x) => ({ extra: [...(x.extra || []), ...rest.map((c, i) => ({ ...c, id: 'x' + ((x.extra?.length || 0) + i) }))] })); } return { done: r.changes.length, left: r.left, have: r.have };
+  const r = editByRules(specOfJob(j), text); accept(r.changes); return { done: r.changes.length, left: r.left, have: r.have, near: r.near };
 }
+/** 聽懂的改動放進來。只換風格、只改名字的就是上面那兩格，不另外列一條 */
+function accept(changes) {
+  const j = job.peek(), rest = []; for (const c of changes) { const [o] = c.ops, only = c.ops.length === 1; if (only && o.op === 'theme' && Object.keys(o.value).join() === 'id') patch({ look: o.value.id }); else if (only && o.op === 'app' && Object.keys(o.value).join() === 'name') patch({ name: o.value.name }); else rest.push(c); }
+  if (rest.length) { if (j.by === 'skeleton') pushChanges(rest); else patch((x) => ({ extra: [...(x.extra || []), ...rest.map((c, i) => ({ ...c, id: 'x' + ((x.extra?.length || 0) + i) }))] })); }
+}
+/** 按了「最接近的是…」其中一個。照現在的樣子重算一次，代號才不會撞到剛加的東西 */
+export const takeNear = (said, title) => { const c = nearFor(specOfJob(job.peek()), said).find((x) => x.title === title); if (c) accept([c]); return !!c; };
 export const toggleChange = (id) => patch((j) => (j.by === 'skeleton' ? { draft: { ...j.draft, changes: j.draft.changes.map((c) => (c.id === id ? { ...c, off: !c.off } : c)) } } : { extra: j.extra.map((c) => (c.id === id ? { ...c, off: !c.off } : c)) }));
 
 /** 放進我的應用 → 應用物件。怎麼做出來的一起記著，之後在應用資訊看得到 */

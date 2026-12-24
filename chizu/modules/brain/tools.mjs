@@ -14,7 +14,7 @@ const own = (ctx) => ctx?.source === 'user', may = (o, ctx) => !!o && !o.deleted
 async function noteOf(v, ctx) {
   const o = store.peek(v); if (may(o, ctx)) return o; const w = f(v), all = store.all('note').filter((n) => may(n, ctx)); if (!w) throw new Error('要指定是哪一則筆記');
   const hit = all.find((n) => f(titleOf(n)) === w) || all.filter((n) => f(titleOf(n)).includes(w)).sort((a, b) => titleOf(a).length - titleOf(b).length)[0] || (await search(String(v), { kinds: ['note'], limit: 1, forAI: !own(ctx) }))[0]?.object;
-  if (!hit) throw new Error(`找不到「${v}」這則筆記`); return hit;
+  if (!hit) throw new Error(all.length ? `找不到「${v}」這則筆記` : '還沒有筆記。先寫一則，再說一次。'); return hit;
 }
 async function topicBy(name, ctx) {
   const t = await loadTopics(), w = f(name), hit = t.topics.find((x) => f(topicName(x)) === w) || t.topics.find((x) => f(topicName(x)).includes(w) || w.includes(f(topicName(x)))); if (hit) return { ...hit, ids: hit.ids.filter((id) => may(store.peek(id), ctx)) };
@@ -49,10 +49,10 @@ async function mocOf(t) {
 const SPLIT = /^(?:把|將|幫|請)?(.{0,40}?)(?:拆|切|分)(?:開來?)?(?:成|為|出)?\s*(?:好?幾|一些|很多|一)?張?(?:一張一張|小|知識|小知識|只講一件事)?的?\s*(?:知識)?(?:小)?卡片?[。]?$/;
 async function splitOf(t, ctx) { const m = SPLIT.exec(t.trim().replace(/^(?:請|麻煩|幫我)+/, '')), got = m && (await noteArg(m[1], 'note', ctx, '拆')); return got && { ...got, score: 0.93 }; }
 // 冒號後面整段照抄，一個字都不動；「做、新增」後面寫成「正面 = 背面」的，留給記憶卡
-const BOX = /^(?:在|放進|放到|加到|記到|寫進)?(?:我的)?卡片盒(?:裡)?(?:寫|記|加|放)?(?:一張)?(?:卡片?)?[：:，,\s]+([\s\S]{2,})$/, ONE_CARD = /^(寫|記|新增|加|建立|做|開)(?:下)?一?[張個]?(?:新的?)?(?:知識|想法|點子|靈感)?卡片?(?:[，,]?\s*(?:內容|上面|裡面)(?:是|寫)?)?\s*[：:，,\n]\s*([\s\S]{2,})$/;
+const BOX = /^(?:在|放進|放到|加到|記到|寫進)?(?:我的)?卡片盒(?:裡)?(?:寫|記|加|放)?(?:一張)?(?:卡片?)?[：:，,\s]+([\s\S]{2,})$/, ONE_CARD = /^(寫|記|新增|加|建立|做|開)(?:下)?一?[張個]?(?:新的?)?(?:知識|想法|點子|靈感)?卡片?(?:[，,]?\s*(?:內容|上面|裡面|記下|寫下|寫著)(?:是|寫)?)?\s*[：:，,\n]\s*([\s\S]{2,})$/;
 function zettelOf(t) {
   const s = t.trim().replace(/^(?:請|麻煩|幫我)+/, ''), box = BOX.exec(s); if (box) return { args: { text: box[1] }, score: 0.93 };
-  const m = ONE_CARD.exec(s); return m && !/[=＝｜|→]/.test(m[2]) ? { args: { text: m[2] }, score: /寫|記/.test(m[1]) ? 0.93 : 0.87 } : null;
+  const m = ONE_CARD.exec(s); return m && !/[=＝｜|→]/.test(m[2]) ? { args: { text: m[2] }, score: /寫|記/.test(m[1]) || /(?:知識|想法|點子|靈感)卡/.test(s) ? 0.93 : 0.87 } : null;
 }
 
 export const list = [
@@ -79,10 +79,10 @@ export const list = [
     preview: async ({ topic }, ctx) => { const { draftFor } = await import('./cards.mjs'), x = await topicBy(topic, ctx), d = draftFor(x); return `「${d.title}」\n${d.sections.map((s) => `${s.name ? s.name + '\n' : ''}${rows(s.items.map((i) => i.title))}`).join('\n')}${d.wants.length ? `\n還沒寫的：${d.wants.join('、')}` : ''}`; },
     async run({ topic }, ctx) { const { draftFor, saveMoc } = await import('./cards.mjs'), x = await topicBy(topic, ctx), n = await saveMoc(x, draftFor(x), { open: false }); return { message: `整理好了：${q(n)}，收了 ${x.ids.length} 則`, ids: [n.id], open: routeOf(n) }; } }),
   T('find_duplicates_notes', '找重複的筆記', 'read', 'copy', '找出內容很像的筆記，一組一組列出來。不會自己合併。', P({}), {
-    keywords: '重複 一樣 很像 合併', match: (t) => (/(?:找|有沒有|哪些|檢查).{0,6}(?:重複|很像|一樣)的?.{0,3}筆記|筆記.{0,4}(?:有沒有)?重複/.test(t) ? { args: {}, score: 0.92 } : null),
+    keywords: '重複 一樣 很像 合併', match: (t) => (/(?:找|有沒有|哪些|檢查|^有|清掉|清理|刪掉|刪除|整理|處理|合併).{0,6}(?:重複|很像|一樣)的?.{0,3}筆記|筆記.{0,4}(?:有沒有)?重複|^(?:有)?(?:哪些|哪幾[則篇])筆記(?:是)?(?:很像|一樣|重複|差不多)的?[?？。]?$/.test(t) ? { args: {}, score: 0.92 } : null),
     async run(_, ctx) { const { findDupes } = await import('../notes/ops.mjs'), l = (await findDupes()).filter((g) => g.ids.every((id) => may(store.peek(id), ctx))).slice(0, 12); return { message: l.length ? `有 ${l.length} 組很像：\n${rows(l.map((g) => g.ids.map((id) => titleOf(store.peek(id))).join(' ＝ ')))}` : '沒有重複的筆記。', ids: l.flatMap((g) => g.ids), data: l, open: l.length ? '#/brain/tidy/same' : undefined }; } }),
   T('knowledge_overview', '我知道些什麼', 'read', 'brain', '知識庫的概況：分成哪些主題、各有幾則、最近反覆寫到什麼。', P({}), {
-    keywords: '主題 最近在想 總覽 概況', match: (t) => (/^我(?:最近)?(?:都)?(?:在想|在關心|在意)(?:些)?什麼[?？。]?$|^我(?:到底)?知道(?:些)?什麼[?？。]?$|(?:知識庫|第二大腦)(?:的)?(?:概況|總覽|狀況)/.test(t.trim()) ? { args: {}, score: 0.94 } : null),
+    keywords: '主題 最近在想 總覽 概況', match: (t) => (/^我(?:最近)?(?:都)?(?:在想|在關心|在意)(?:些)?什麼[?？。]?$|^我(?:到底)?知道(?:些)?什麼[?？。]?$|(?:知識庫|第二大腦)(?:的)?(?:概況|總覽|狀況)|^我(?:的筆記|最近)?(?:主要|大概|大多|都|平常)*(?:在)?寫(?:了)?(?:些)?(?:什麼|哪些)(?:主題|東西)?[?？。]?$/.test(t.trim()) ? { args: {}, score: 0.94 } : null),
     async run(_, ctx) { const t = await loadTopics(), top = t.topics.map((x) => ({ name: topicName(x), ids: x.ids.filter((id) => may(store.peek(id), ctx)), words: x.words })).filter((x) => x.ids.length); return { message: top.length ? `你寫的東西大概分成 ${top.length} 個主題：${top.slice(0, 8).map((x) => `${x.name}（${x.ids.length}）`).join('、')}。${t.themes.length ? `最近常寫到${t.themes.map((x) => `「${x.word}」`).join('')}。` : ''}` : '寫的還不多，看不出主題。', data: { 主題: top.map((x) => ({ 名稱: x.name, 則數: x.ids.length, 常見的詞: x.words })), 最近在想: t.themes.map((x) => ({ 詞: x.word, 次數: x.now.length })) }, open: '#/brain' }; } }),
   T('knowledge_gaps', '找知識的缺口', 'read', 'unplug', '找出內容相近卻沒有連起來的主題，以及很多則提到、但還沒寫的筆記。', P({}), {
     keywords: '缺口 還沒寫 漏掉', match: (t) => (/(?:知識|筆記|主題).{0,5}(?:缺口|缺了什麼|還缺什麼|漏了什麼)/.test(t) ? { args: {}, score: 0.92 } : null),
@@ -98,9 +98,9 @@ export const list = [
     keywords: '拆 知識卡片 長文', match: splitOf, preview: async ({ note: n }, ctx) => { const o = await noteOf(n, ctx), l = (await import('./cards.mjs')).piecesFor(o); return l.length > 1 ? rows(l.map((c) => c.title)) : '這則只講了一件事，不用拆。'; },
     async run({ note: n }, ctx) { const o = await noteOf(n, ctx), { makeCards, piecesFor } = await import('./cards.mjs'), l = piecesFor(o); if (l.length < 2) throw new Error('這則只講了一件事，不用拆'); const ids = makeCards(o, l); return { message: `${q(o)}拆成 ${ids.length} 張卡片`, ids, open: '#/brain/box/' + ids[0] }; } }),
   T('recall_notes', '今天要重溫的筆記', 'read', 'sprout', '列出好久沒看、但很重要的筆記，今天可以再看一眼。', P({}), {
-    keywords: '重溫 忘記 複習 舊筆記', match: (t) => (/(?:有什麼|哪些|有沒有).{0,8}(?:重溫|再看一次|再看一眼|好久沒看)|好久沒看的筆記/.test(t) ? { args: {}, score: 0.9 } : null),
+    keywords: '重溫 忘記 複習 舊筆記', match: (t) => (/(?:有什麼|哪些|有沒有).{0,8}(?:重溫|再看一次|再看一眼|好久沒看)|好久沒看的筆記|^(?:今天)?(?:要|可以|該)?重溫(?:什麼|哪些|哪幾則)(?:筆記)?[?？。]?$/.test(t) ? { args: {}, score: 0.9 } : null),
     async run(_, ctx) { const l = (await import('./recall.mjs')).todayRecall().filter((x) => may(x.o, ctx)); return { message: l.length ? `今天可以再看：\n${rows(l.map((x) => `${titleOf(x.o)}（${x.days} 天沒動）`))}` : '今天沒有要重溫的。', ids: l.map((x) => x.o.id), data: l.map((x) => ({ id: x.o.id, 標題: titleOf(x.o), 內容: excerptOf(x.o.blocks || []) })), open: '#/brain/recall' }; } }),
   T('knowledge_snapshot', '留一份知識庫快照', 'create', 'camera', '把現在的內容和主題留一份，之後可以比較或回到那時候。', P({ label: S('叫什麼名字') }), {
-    keywords: '快照 備份 還原點', match: (t) => (/(?:留|存|拍|做).{0,5}(?:知識庫|筆記).{0,4}快照/.test(t) ? { args: {}, score: 0.92 } : null),
+    keywords: '快照 備份 還原點', match: (t) => (/(?:留|存|拍|做).{0,5}(?:知識庫|筆記).{0,4}快照|^(?:幫我)?備份(?:一下)?(?:我的)?(?:知識庫|第二大腦)$/.test(t) ? { args: {}, score: 0.92 } : null),
     async run({ label }) { const s = await (await import('./snaps.mjs')).take(label || ''); return { message: `留好了：${s.shape.notes} 則、${s.shape.links} 條連結`, open: '#/brain/time' }; } })
 ];

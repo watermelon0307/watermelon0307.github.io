@@ -6,6 +6,9 @@
 
 - 執行環境與元件：`chizu/genesis/`（只從 `genesis/index.mjs` import）
 - 視覺編輯器：`chizu/modules/genesis/builder/`
+- 應用自己的流程：`chizu/genesis/flow-mode.mjs` 決定打開後是直接做還是先問（只會看、算、通知自己、記自己的資料才直接做）；現成的幾條在 `builder/recipes.mjs`，畫面在 `builder/flows.mjs`
+- 事件紀錄：`runtime.mjs` 的 `log`（event、step、data、error），設計頁「試一下」和預覽頁都用 `builder/console.mjs` 看
+- 跟芝芝說到某個應用：`chizu/modules/genesis/apps/` 的 `say.mjs`（在說哪個應用、要做什麼）、`ask.mjs`（問句變成條件）、`act.mjs`（真的去做）
 - 首頁、產生器、我的應用、發布：`chizu/modules/genesis/` 其他資料夾
 
 ## 1. 介面
@@ -59,6 +62,7 @@ html`<${AppScreen} id=${appId} path=${path} query=${query} />`       // 整頁�
 ```js
 { format:'chizu-app/1', name, desc, icon, color, version:'1.0.0', author:'',
   splash:{ on:true, text:'歡迎回來' },                                  // 選填：打開時先出現圖示和一句話
+  device:'phone'|'tablet'|'desktop',                                    // 選填：先照哪一種螢幕排。只影響預覽和編輯器一開始的大小，三種都能開
   theme, nav, tables:[], vars:[], pages:[], dialogs:[], actions:[], automations:[], assistant:null, on:{ open:[步驟] } }
 ```
 代號（資料表、欄位、頁、變數、動作）用英文小寫 `[a-z][a-z0-9_]*`；畫面上看到的字放 `name`、`title`、`label`。代號不能用：`vars item index form record page params args app user now today event error result true false null`。節點的 `id` 可以省略，會自動補。
@@ -66,7 +70,7 @@ html`<${AppScreen} id=${appId} path=${path} query=${query} />`       // 整頁�
 ### theme、nav
 ```js
 theme: { id:'auto'|'origin'|'berry'|'matcha'|'taro'|'sea'|'sugar'|'caramel'|'mint'|'star'|'glass'|'plain'|'cyber',   // auto＝跟使用者的芝芝一樣
-         mode:'auto'|'light'|'dark', accent:null|'#8FA876', round:'normal'|'sharp'|'soft', font:null, dense:false }
+         mode:'auto'|'light'|'dark', accent:null|'#8FA876', round:'normal'|'sharp'|'soft', font:null, dense:false, size:'s'|'l'|'xl' }                          // size 選填：字小一點、大一點、特別大
 nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏', icon:'library' }] }     // 省略 items 就列出 nav 不是 false 的頁。bottom 在寬畫面會自動變成側欄
 ```
 
@@ -78,13 +82,17 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
            { id:'world', name:'世界觀', type:'relation', relation:{ table:'worlds', many:false } },
            { id:'hours', name:'總時數', type:'formula', formula:'{集數} * 24 / 60' } ],     // 公式用「欄位名稱」
   rows:[ { title:'星空故事', status:'想看' } ],                                // 一開始就放進去的資料，可省略
-  on:{ created:[步驟], updated:[步驟], deleted:[步驟] } }                      // 應用開著時，資料一變就做；用得到 {{item.…}}
+  on:{ created:[步驟], updated:[步驟], deleted:[步驟] } }                      // 應用開著時，資料一變就做；用得到 {{item.…}}，updated 還有 {{event.was.…}}（改之前的樣子）
 { id:'todo', kind:'task' }                                                     // 直接用芝芝本來就有的資料：task event note project habit person media expense …
 ```
 欄位型別與設定見 `views/VIEWS.md`（text longtext number currency percent rating progress check select multi status date daterange time duration tags person relation rollup formula file image url email phone color location autonumber created updated …）。選項可以寫字串，也可以寫 `{ id, name, color, done }`（`done:true` 表示這算完成）。
 
 欄位的規則：`required:true` 一定要填、`unique:true` 不能重複（文字、數字、網址、信箱、電話、日期、地點；空白不算，大小寫與前後空白視為一樣）、`min`／`max` 數字的範圍。標題欄不能重複寫在表上：`titleUnique:true`。表格、表單、匯入、助手、流程都走 `views/rules.mjs` 同一套，擋下來時說得出跟哪一筆重複。改規格時如果現在的資料就有重複，`saveSpec` 會丟錯並說是哪幾筆，不會存一半。
 一萬筆（Node 量的，毫秒，第一次／之後）：篩選狀態 6～17／1，兩個條件 20／1，排序價格 24～30／4～7，排序日期 40／10～14，排序中文名稱 86／8，篩選＋排序取前 50 筆 4／4，全文搜尋 95／1，改一筆不能重複的欄位 6～13／4～7。
+
+`file` 欄位可以寫 `accept:'audio/*'`、`'video/*'`、`'.glb,.stl,.obj'`，選檔案時只收那一種，畫面用 `audio`、`video`、`model3d` 元件放出來。
+
+表裡有「狀態（或打勾）＋完成日」時，`stamp.mjs` 的 `stampAll(spec)` 會加上「剛變成完成、日期又空著，就填今天」的步驟；自己填的不蓋，只改別的欄位也不補。骨架和產生器都會經過它，工具寫入時用同一份規則的 `finishPatch`。
 
 關聯寫 `relation:{ table }` 或 `{ kind:'note' }`。
 
@@ -139,7 +147,7 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
 | `{{event.value}}` `{{event.item}}` | 這次事件帶的值 |
 | `{{app.name}}` `{{app.size}}` `{{page.title}}` `{{today}}` `{{now}}` `{{user.name}}` | `app.size` 是 `narrow`、`mid`、`wide` |
 | `{{made.id}}` | 前面步驟用 `as:'made'` 存下來的結果 |
-處理：`count first last join limit sort unique sum date time text number default json upper lower trim reverse list`。日期 `{{item.day | date:"M月D日"}}`。算式的函式見 `calc/formula.mjs`（`if`、`round`、`days`…）。
+處理：`count first last join limit sort unique sum where date time text number default json upper lower trim reverse list`。日期 `{{item.day | date:"M月D日"}}`；`{{movies.rows | where:"status","看完","棄追" | where:"day","" | count}}` 是「看完或棄追、又沒填日期的有幾筆」（空字串＝那一欄空著）。算式的函式見 `calc/formula.mjs`（`if`、`round`、`days`…）。
 
 ### 步驟（事件與動作的內容）
 一個一個照順序做；`if` 可以加在任何一步上（不成立就跳過），`as` 把結果存成名字給後面用。每一種步驟的欄位用 `guide({ part:'steps' })` 看。

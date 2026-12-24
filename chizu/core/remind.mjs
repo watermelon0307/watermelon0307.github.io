@@ -8,7 +8,7 @@ import { hm, mins } from './time.mjs';
 import { show, clear, permission, schedulePush } from './notify.mjs';
 
 const sources = new Map();
-// 來源：async ({ from, to }) → [{ key, at:毫秒, title, body, icon, tone, open:'#/…', urgent?, actions:[{ id, label, run() }], done?()、later?()＝完成、延後 10 分（桌寵的泡泡用） }]
+// 來源：async ({ from, to }) → [{ key, at:毫秒, title, body, icon, tone, open:'#/…', urgent?, event?（哪一次日程，同一次只留最新的一張）, actions:[{ id, label, run() }], done?()、later?()＝完成、延後 10 分（桌寵的泡泡用） }]
 // key 要固定（同一個提醒永遠同一個），已經提醒過的不會再響
 export function addReminders(id, fn) { sources.set(id, fn); return () => sources.delete(id); }
 export const alerts = signal([]);                                                 // 目前畫面上的提醒卡
@@ -33,14 +33,19 @@ let fired = new Map(), leader = false, timer = 0, busy = false, held = [];
 export const hush = { fn: null };                                                  // 專注時先收著：回傳 true 就跟安靜時段一樣，等結束再一次告訴你
 export const inQuiet = (d = new Date()) => { const q = settings.peek('remind.quiet', { on: true, from: '23:00', to: '07:30' }); if (!q.on) return false; const n = mins(hm(d)), a = mins(q.from), b = mins(q.to); return a <= b ? n >= a && n < b : n >= a || n < b; };
 async function collect(from, to) { const out = []; await Promise.all([...sources].map(async ([id, fn]) => { try { for (const r of (await fn({ from, to })) || []) out.push({ ...r, source: id, t: +r.at || Date.parse(r.at) }); } catch (e) { console.warn('提醒來源出錯', id, e); } })); return out.filter((r) => r.t >= from && r.t <= to).sort((a, b) => a.t - b.t); }
-function put(list) { if (!list.length) return; const keys = new Set(list.map((r) => r.key)); alerts.value = [...alerts.peek().filter((a) => !keys.has(a.key)), ...list].slice(-6); }
+// 同一件日程（event 一樣）只留最新的一張：輪到問「做完了嗎」，前面的「開始了嗎」就收掉，不會兩張一起擺著
+const newest = (list) => list.filter((r, i) => !r.event || !list.slice(i + 1).some((x) => x.event === r.event));
+function put(list) {
+  if (!list.length) return; const keys = new Set(list.map((r) => r.key)), about = new Set(list.map((r) => r.event).filter(Boolean)), old = alerts.peek().filter((a) => !keys.has(a.key)), stay = old.filter((a) => !about.has(a.event));
+  for (const a of old) if (!stay.includes(a)) clear(tagOf(a.key)); alerts.value = [...stay, ...list].slice(-6);
+}
 async function check() {
   if (!leader || busy) return; busy = true;
   try {
     const now = Date.now(), last = Math.max(settings.peek('remind.last', now), now - 3 * 86400000), due = (await collect(last - 60000, now)).filter((r) => !fired.has(r.key));
     due.forEach((r) => fired.set(r.key, now)); settings.set('remind.last', now); if (due.length) saveFired();
-    const quiet = inQuiet() || !!hush.fn?.(), late = due.filter((r) => now - r.t > 15 * 60000), fresh = due.filter((r) => now - r.t <= 15 * 60000), loud = fresh.filter((r) => r.urgent || !quiet); held.push(...fresh.filter((r) => !loud.includes(r)));
-    if (!quiet && held.length) { late.push(...held); held = []; }
+    const quiet = inQuiet() || !!hush.fn?.(), one = newest(due), fresh = one.filter((r) => now - r.t <= 15 * 60000), loud = fresh.filter((r) => r.urgent || !quiet); held.push(...fresh.filter((r) => !loud.includes(r)));
+    let late = one.filter((r) => now - r.t > 15 * 60000); if (!quiet && held.length) { late = newest([...late, ...held].sort((a, b) => a.t - b.t)).filter((r) => !r.event || !loud.some((x) => x.event === r.event)); held = []; }
     for (const r of loud) if (toSystem(r)) { r.sent = true; show({ title: r.title, body: r.body, tag: tagOf(r.key), url: r.open, actions: r.actions, keep: r.urgent }).then((ok) => { if (!ok) { r.sent = false; alerts.value = [...alerts.peek()]; } }); }
     put(loud); if (loud.some(wayOf) && settings.peek('remind.sound', true) && !document.hidden) chime();
     if (late.length) put(late.length === 1 ? late : [{ key: 'late' + now, title: `你不在的時候有 ${late.length} 個提醒`, list: late, icon: 'clock-counter-clockwise', t: now, open: '#/today' }]);

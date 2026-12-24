@@ -14,6 +14,11 @@ const bare = (x) => String(x || '').replace(/[《》「」『』\s]/g, '');
 const best = (all, key, name) => { const k = bare(key); return all.find((o) => o.id === key) || all.find((o) => bare(name(o)) === k) || (k.length > 1 && all.find((o) => bare(name(o)).includes(k))) || null; };
 export const findBook = (key) => (key ? best(books(), key, bookName) : books()[0] || null);
 export const findDoc = (key) => best([...store.all('chapter').filter((p) => p.type !== 'volume' && p.title), ...store.all('note'), ...books()].filter((o) => !o.sealed), key, (o) => (o.kind === 'manuscript' ? bookName(o) : titleOf(o)));
+/** 名字 → 章節、筆記、作品，或檔案櫃裡的文件（可以不說副檔名）。名字一模一樣的先，其次才是包含 */
+export async function findAny(key) {
+  if (!key) return null; const doc = findDoc(key), name = (o) => (o.kind === 'manuscript' ? bookName(o) : titleOf(o)), k = bare(key); if (doc && (doc.id === key || bare(name(doc)) === k)) return doc;
+  const files = await (await import('./source.mjs')).shelf(), short = (f) => f.title.replace(/\.[^.]+$/, ''); return files.find((f) => f.id === key || bare(f.title) === k || bare(short(f)) === k) || doc || best(files, key, short);
+}
 const need = (key) => { const b = findBook(key); if (!b) throw new Error(key ? `找不到「${key}」這個作品。` : '還沒有寫作作品，先新增一個。'); return b; };
 function findPart(book, key) {
   if (!key) return lastPart(book, partsOf(book.id)); const rows = chaptersOf(book.id), num = /第?\s*([0-9零〇一二兩三四五六七八九十百]+)\s*[章集幕回]?$/.exec(String(key).trim()), byNo = num && rows.find((r) => r.no === (/^\d+$/.test(num[1]) ? +num[1] : chineseNumber(num[1]))), p = best(rows.map((r) => r.part), key, (x) => partName(book, x)) || byNo?.part;
@@ -65,8 +70,12 @@ export const run = {
     const book = need(b), p = part ? findPart(book, part) : null; if (format === 'pdf') { const { openExport } = await import('./out/sheet.mjs'); openExport(book.id, p?.id, 'pdf'); return { message: '打開匯出了，按「打開列印視窗」存成 PDF。', ids: [book.id] }; }
     const { makeFile, formatsFor } = await import('./out/make.mjs'); if (!formatsFor(book).some((f) => f.id === format)) throw new Error('這種作品不能存成那個格式。'); const f = await makeFile(book, format, { partId: p?.id }); download(f.data, f.name, f.mime); return { message: `存成「${f.name}」了`, ids: [book.id] };
   },
-  async compare({ a, b }) {
-    const x = findDoc(a), y = b ? findDoc(b) : null; if (!x) throw new Error(`找不到「${a}」。`); if (b && !y) throw new Error(`找不到「${b}」。`); const { readSource } = await import('./source.mjs'), { pairsOf, countKinds, sayKinds } = await import('./compare-rows.mjs'), one = await readSource(x.id); let A = one, B = y ? await readSource(y.id) : null;
+  async compare({ a, b }, ctx) {
+    if (!a && !b) return { message: '選兩份文件，就會標出哪裡不一樣', open: '#/writer/compare' };
+    const [x, y] = await Promise.all([findAny(a), findAny(b)]), lost = [a && !x && a, b && !y && b].filter(Boolean).map((n) => `「${n}」`).join('和');
+    // 人說的：打開比較頁，找得到的先放好，剩下的自己選。流程和芝芝叫的就照實說找不到
+    if (lost && (ctx?.source === 'user' || ctx?.said)) return { message: `找不到${lost}，在這一頁選要比的那一份`, open: `#/writer/compare?${new URLSearchParams({ ...(x && { a: x.id }), ...(y && { b: y.id }) })}` };
+    if (lost) throw new Error(`找不到${lost}。`); const { readSource } = await import('./source.mjs'), { pairsOf, countKinds, sayKinds } = await import('./compare-rows.mjs'), one = await readSource(x.id); let A = one, B = y ? await readSource(y.id) : null;
     if (!B) { if (!one.versions?.length) throw new Error(`「${one.title}」還沒有舊版本可以比。`); B = one; A = await readSource(`${x.id}@${one.versions[0].key}`); } const pairs = pairsOf(A.blocks, B.blocks), text = (r) => textOf([r]).slice(0, 160);
     return { message: pairs.total ? `${pairs.total} 處不一樣：${sayKinds(countKinds(pairs))}` : '兩份一模一樣。', data: { total: pairs.total, changes: pairs.rows.filter((r) => r.type).slice(0, 40).map((r) => ({ type: r.type, before: r.rows.filter((k) => k.a).map((k) => text(k.a)).join('\n'), after: r.rows.filter((k) => k.b).map((k) => text(k.b)).join('\n') })) }, ids: [x.id, y?.id].filter(Boolean), open: `#/writer/compare?a=${encodeURIComponent(A.ref)}&b=${encodeURIComponent(B.ref)}` };
   },

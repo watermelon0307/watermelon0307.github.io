@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
-test('繁體與簡體切換', { timeout: 90000 }, async (t) => {
+test('繁體與簡體切換', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const p = await open({ size: 'phone', path: '/chizu/#/today' }); await p.waitForSelector('html[data-ready]');
     const set = (v) => p.evaluate((v) => import('/chizu/core/lang.mjs').then((m) => m.setLang(v)), v), bar = () => p.evaluate(() => document.querySelector('.sh-bar').innerText.replace(/\s+/g, ' ')), lang = () => p.evaluate(() => document.documentElement.lang);

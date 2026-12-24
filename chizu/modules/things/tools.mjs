@@ -34,6 +34,7 @@ export function addWarranty({ name, until, bought, months, price, shop }) {
   return { message: `「${x.title}」保固到 ${shortDate(end)}，${end < today() ? '已經過了' : '到期前 30 天和 7 天會提醒你'}。`, ids: [x.id], open: '#/things/' + x.id, undo: true };
 }
 export function warranty({ name } = {}) {
+  if (name && !oneThing(name)) return { message: `收納盒裡沒有記「${name}」的保固。說「${name}保固到 2028/3/5」就會記下來，到期前也會提醒。`, open: '#/things/warranty' };
   if (name) { const t = need(name); return { message: t.until ? `「${t.title}」的保固${leftText(daysTo(t.until), { done: '已經過了', left: '還有' })}（${shortDate(t.until)}）。` : `「${t.title}」沒有記保固。`, data: [plain(t)], ids: [t.id], open: '#/things/' + t.id }; }
   const l = covered().filter((t) => t.until >= today()); return { message: l.length ? `還在保固的有 ${l.length} 樣。最快到期：${l.slice(0, 4).map((t) => `${t.title}（${leftText(daysTo(t.until))}）`).join('、')}。` : '沒有還在保固的東西。', data: l.map(plain), ids: l.map((t) => t.id), open: '#/things/warranty' };
 }

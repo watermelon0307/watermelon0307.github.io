@@ -35,11 +35,11 @@ export async function trim(o, from, to, { copy = false } = {}) {
   const f = await fieldsFor(o.title, p.blob, to - from); store.update(o.id, { ...f, ...rest, original: keptAs(o) }, { label: '剪頭尾' }); wavesOf(o.id).catch(() => {}); return store.peek(o.id);
 }
 const basics = (o) => ({ mediaType: 'audio', from: 'recorder', others: !!o.others, recordedAt: when(o), tags: o.tags || [], ...(o.transcriptFrom && { transcriptFrom: o.transcriptFrom }) });
-/** 切成兩段，原本那段放進垃圾桶（按復原就回來） */
-export async function split(o, at) {
+/** 切成兩段，原本那段放進垃圾桶（按復原就回來）；copy：原本那段留著 */
+export async function split(o, at, { copy = false } = {}) {
   if (at < 0.5 || at > o.duration - 0.5) throw oops('切的地方太靠近頭尾了，往中間移一點。', 'input'); const made = [];
   for (const [i, [a, b]] of [[0, at], [at, o.duration + 1]].entries()) { const p = await part(o, a, b), title = `${o.title}（${i + 1}）`; made.push({ ...basics(o), title, ...(await fieldsFor(title, p.blob, Math.min(b, o.duration) - a)), ...keepPart(o, i ? p.start : 0, i ? o.duration + 1 : at) }); }
-  const out = store.tx('切成兩段', () => { const l = made.map((m) => store.create('media', m)); store.remove([o.id]); return l; }); out.forEach((x) => wavesOf(x.id).catch(() => {})); return out;
+  const out = store.tx('切成兩段', () => { const l = made.map((m) => store.create('media', m)); if (!copy) store.remove([o.id]); return l; }); out.forEach((x) => wavesOf(x.id).catch(() => {})); return out;
 }
 export async function join(list, { title, onProgress, signal } = {}) {
   const files = await Promise.all(list.map((o) => fileOf(o))), m = mergeParts(list), blob = await process(files, { total: m.duration, onProgress, signal });

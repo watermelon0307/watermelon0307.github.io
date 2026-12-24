@@ -33,6 +33,7 @@ export function openItem(item, el) {
   else if (item.type === 'due') menu(el, dueMenu(item.task), { title: item.title });
   else if (item.type === 'stack') openStack(item, el);
   else if (item.type === 'birthday' || item.type === 'mark') openObject(item.person || item.mark);
+  else if (item.type === 'work') item.work.kind === 'project' ? go('#/creator/w/' + item.work.id) : openObject(item.work);
   else go('#/habits');
 }
 /** 疊在一起的那一格：先列出裡面幾件，點了再看詳細 */

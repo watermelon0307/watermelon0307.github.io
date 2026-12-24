@@ -20,7 +20,7 @@ export function record(t) {
   if (/驅蟲|除蚤|滴劑/.test(s)) return hit({ kind: 'deworm', title: /體內|吃/.test(s) ? '體內驅蟲' : '體外驅蟲' }, 0.92);
   if (/看(?:了|過|完)?(?:醫生|獸醫|診)|回診/.test(s)) return hit({ kind: 'visit', title: '看診', note: s }, 0.88);
   if (/洗(?:了|過|完)?澡|剪(?:了|過|完)?(?:指甲|毛)|美容/.test(s)) return hit({ kind: 'groom', title: /指甲/.test(s) ? '剪指甲' : /剪/.test(s) ? '剪毛' : '洗澡' }, 0.88);
-  return /吐|拉肚子|軟便|沒精神|不吃|咳|抓癢|跛|喝很多水|(?:胖|瘦|重|輕)了/.test(s) && !cost ? { args: { ...base, kind: 'note', title: '觀察', note: s }, score: named ? 0.9 : 0.84 } : null;
+  return /吐|拉肚子|軟便|沒精神|不吃|咳|抓癢|跛|喝很多水|喝(?:了|掉)?.{0,8}(?:水|ml|cc|毫升)|(?:胖|瘦|重|輕)了/i.test(s) && !cost ? { args: { ...base, kind: 'note', title: '觀察', note: s }, score: named ? 0.9 : 0.84 } : null;
 }
 /** 「幫咪咪記體重 4.2 公斤」但還沒有咪咪的護照：說清楚缺什麼，不要當成待辦。家人、我自己不算 */
 function stranger(s) { const m = /^(?:請|麻煩)?(?:幫|替)(?!我|忙|爸|媽|爺|奶|阿|外|老|兒|女|小孩|孩子|寶|弟|妹|哥|姊|姐|他|她)(.{1,6}?)(?:記錄?|紀錄|量|秤)(?:一下)?體重\D{0,4}?(\d+(?:\.\d+)?)\s*(?:公斤|kg)?$/i.exec(s); return m ? { args: { pet: m[1], kind: 'weight', weight: +m[2] }, score: 0.8 } : null; }

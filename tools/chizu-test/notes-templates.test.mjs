@@ -28,3 +28,9 @@ test('把筆記存成模板：今天的日期變成變數，勾選與待辦連�
   const t = templateFrom(src, { today: '2026-12-24' }), s = JSON.stringify(t); assert.match(s, /\{\{date/); assert.ok(!/task_1|"checked":true/.test(s)); assert.match(s, /先做首頁/); assert.ok(!/先做首頁/.test(JSON.stringify(templateFrom(src, { clear: true, today: '2026-12-24' }))));
 });
 test('用一句話找最接近的、用名稱叫得到', async () => { const t = nearest('我要準備面試')[0]; assert.match(t.title + t.desc, /面試/); assert.equal((await templateOf('康乃爾筆記'))?.id, TEMPLATES.find((x) => x.title.includes('康乃爾')).id); assert.equal(await templateOf('根本沒有這份模板啦'), null); });
+
+test('規格寫的名字和常見的別名都叫得到對的那一份', async () => {
+  await (await import('../../chizu/core/find.mjs')).warmFind(); const { templateOf } = await import('../../chizu/modules/notes/templates/index.mjs'), { nearest } = await import('../../chizu/modules/notes/templates/make.mjs');
+  const want = { 每日筆記: 'daily', 生活日記: 'diary', 課堂筆記: 'lesson', 讀書心得: 'book', 會議紀錄: 'meeting', 靈感收集: 'idea', 遊戲策劃: 'gdd', 'OC 人設': 'oc', 動畫分鏡: 'storyboard', 開發日誌: 'devlog', 專案需求: 'prd', 康乃爾筆記法: 'cornell', 卡片盒筆記法: 'zettel', PARA: 'para', GTD: 'gtd', '5W1H': 'w5h1', OKR: 'okr', SWOT: 'swot', 學習錯題: 'mistake', 閱讀摘錄: 'quotes', 原創角色設定: 'oc', 劇本創作: 'script', 遊戲開發文件: 'gdd', 学习错题: 'mistake', 日記: 'diary' };
+  for (const [name, id] of Object.entries(want)) assert.equal((await templateOf(name))?.id, id, name); assert.equal(nearest('幫我做一份遊戲策劃案')[0]?.id, 'gdd');
+});

@@ -5,7 +5,7 @@ const first = (s) => String(s || '').split('\n').map((x) => x.trim()).find(Boole
 export default defineModule({
   id: 'bottle', name: '靈感瓶', en: 'Idea bottle', icon: 'milk', tint: 'taro', group: 'small', order: 20, base: import.meta.url, desc: '隨機撈起一個舊點子', keywords: '靈感 隨機 點子 抽籤',
   // draws 被抽到幾次、drawnAt 上次抽到的時間：越久沒見到的越容易被搖出來
-  kinds: [{ kind: 'idea', name: '點子', icon: 'lightbulb', color: 'taro', route: (o) => '#/bottle/' + o.id, text: (o) => [first(o.content), o.content].filter(Boolean).join('\n'), defaults: { content: '', color: 'taro', draws: 0, drawnAt: null } }],
+  kinds: [{ kind: 'idea', name: '點子', icon: 'lightbulb', color: 'taro', route: (o) => '#/bottle/' + o.id, text: (o) => [first(o.content), o.content, o.url].filter(Boolean).join('\n'), defaults: { content: '', color: 'taro', url: '', draws: 0, drawnAt: null } }],
   tools: () => import('./late.mjs').then((m) => m.tools),
   commands: [{ id: 'bottle.shake', title: '搖一搖靈感瓶', icon: 'milk', keywords: '抽點子 隨機', run: () => go('#/bottle?shake=1') }],
   widgets: [{ id: 'bottle.one', title: '靈感瓶', desc: '今天遇到的舊點子', icon: 'milk', sizes: ['s', 'm'], load: () => import('./widget.mjs').then((m) => m.One) }],

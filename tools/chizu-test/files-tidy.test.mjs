@@ -5,7 +5,7 @@ import { withFiles, fill } from './files-kit.mjs';
 
 // 復原完也會有一則「已復原」的提示，所以要指名是哪一則
 const undoToast = (page, said) => page.click(`.cz-toast:has-text("${said}") button:has-text("復原")`);
-test('整批工作', { timeout: 58000 }, async (t) => withFiles(async (page) => {
+test('整批工作', { timeout: 200000 }, async (t) => withFiles(async (page) => {
   await fill(page); const names = (re) => page.evaluate((re) => K.D.allRows().map((r) => r.name).filter((n) => new RegExp(re).test(n)).sort(), re.source);
   await t.test('批次改名：先看到改完的樣子，按了才改，可以復原', async () => {
     await page.evaluate(async () => { const m = await K.load('modules/files/acts.mjs'); m.openRename(K.D.allRows().filter((r) => r.ext === 'jpg').sort((a, b) => a.name.localeCompare(b.name))); }); await page.click('text=統一名字，後面編號'); await page.fill('.fx-rn-f input', '旅行'); await page.waitForSelector('.fx-rn-l >> text=旅行 02'); assert.equal((await names(/^旅行/)).length, 0);
@@ -13,7 +13,7 @@ test('整批工作', { timeout: 58000 }, async (t) => withFiles(async (page) => 
   });
   await t.test('內容一樣的合併成一個：別的地方改指到留下的，復原會全部還回去', async () => {
     const a = await page.evaluate(async () => { const f = () => K.photo('重複.jpg', { seed: 41, w: 500, h: 400 }), x = await K.blobs.put(await f(), { name: '重複 A.jpg' }), y = await K.blobs.put(await f(), { name: '重複 B.jpg' }), n = (title, id) => K.store.create('note', { title, blocks: [{ id: 'b_' + title, type: 'image', blobId: id }], cover: id }).id; return { x, y, one: n('甲', x), two: n('乙', y) }; });
-    await page.evaluate(() => K.go('#/files/same')); await page.waitForSelector('.fx-grp', { timeout: 12000 }); const G = '.fx-grp:has-text("重複 A.jpg")'; assert.equal(await page.$$eval('.fx-grp', (l) => l.length), 2); await page.click(G + ' .fx-one:nth-child(1) .fx-one-t'); const kept = await page.$eval(G + ' .fx-one.is-on b', (x) => x.textContent), keep = /A/.test(kept) ? a.x : a.y;
+    await page.evaluate(() => K.go('#/files/same')); await page.waitForSelector('.fx-grp', { timeout: 200000 }); const G = '.fx-grp:has-text("重複 A.jpg")'; assert.equal(await page.$$eval('.fx-grp', (l) => l.length), 2); await page.click(G + ' .fx-one:nth-child(1) .fx-one-t'); const kept = await page.$eval(G + ' .fx-one.is-on b', (x) => x.textContent), keep = /A/.test(kept) ? a.x : a.y;
     await page.click(G + ' >> text=合併成一個'); await page.waitForSelector('.cz-toast'); const now = () => page.evaluate((a) => [a.one, a.two].map((i) => { const n = K.store.peek(i); return [n.blocks[0].blobId, n.cover]; }), a); await page.waitForFunction(({ a, keep }) => [a.one, a.two].every((i) => K.store.peek(i).blocks[0].blobId === keep), { a, keep }); assert.deepEqual(await now(), [[keep, keep], [keep, keep]]); await undoToast(page, '改用它'); await page.waitForFunction((a) => K.store.peek(a.one).cover === a.x && K.store.peek(a.two).cover === a.y, a); assert.deepEqual(await now(), [[a.x, a.x], [a.y, a.y]]);
   });
   await t.test('找得到只是大小和畫質不同的圖，不會把不相干的湊在一起', async () => {

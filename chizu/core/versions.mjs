@@ -17,7 +17,7 @@ export const versionsOf = async (id) => (await db.versionsOf(id)).reverse();
 export async function restoreVersion(id, key) {
   const v = (await db.versionsOf(id)).find((x) => x.key === key); if (!v) return null;
   await snapshot(id, '還原前', { force: true });
-  const { id: _i, kind: _k, version: _v, createdAt: _c, ...data } = v.data;
+  const { id: _i, kind: _k, version: _v, createdAt: _c, comments: _m, ...data } = v.data;      // 批註和留言是後來寫下的話，回到舊的內容也留著
   return store.update(id, data, { label: '回到之前的版本' });
 }
 export const dropVersion = (key) => db.delVersions([key]);

@@ -5,8 +5,9 @@ const unquote = (t) => String(t || '').trim().replace(/^[「『"“]|[」』"”
 const brief = async (p) => { const { holes, catOf } = await L(); return { id: p.id, 名稱: p.title, 說明: p.desc || undefined, 分類: catOf(p.cat).name, 空格: holes(p.body, p.neg || '', p.params || '').map((h) => h.name), 收藏: p.fav || undefined }; };
 
 // 「存一個提示詞：…」：標點後面整段照抄。可以順便說名稱和分類：「新增一個叫「海邊」的圖像提示詞：…」
-const KINDS = { 畫圖: '圖像', 繪圖: '圖像', 圖片: '圖像' }, NEW_PROMPT = /^(?:請|麻煩)?(?:幫我)?(?:把這[段個句份])?(?:(?:存|記|收|寫|新增|加|建立|保存|收藏)(?:成|起來|下來?|住|進|到)?(?:一?[個份段則組]|一)?(?:新的?)?)?(?:(?:叫做?|名稱是|標題是)?[「『"“]([^「」『』"“”]{1,30})[」』"”]的?)?(圖像|畫圖|繪圖|圖片|影片|寫作|程式|學習|整理)?的?提示詞庫?(?:(?:叫做?|名稱是|標題是)\s*[「『"“]?([^「」『』"“”：:，,\n]{1,30})[」』"”]?)?\s*[：:，,\n]\s*([\s\S]{4,})$/;
-function promptIn(text) { const m = NEW_PROMPT.exec(text.trim()); if (!m) return null; const [, a, kind, b, body] = m, title = (a || b || '').trim(); return { args: { body: body.trim(), ...(title && { title }), ...(kind && { category: KINDS[kind] || kind }) }, score: 0.93 }; }
+const KINDS = { 畫圖: '圖像', 繪圖: '圖像', 圖片: '圖像' }, NEW_PROMPT = /^(?:請|麻煩)?(?:幫我)?(?:把這[段個句份])?(?:(?:存|記|收|寫|新增|加|建立|保存|收藏)(?:成|起來|下來?|住|進|到)?(?:[一這]?[個份段則組]|一)?(?:新的?)?)?(?:(?:叫做?|名稱是|標題是)?[「『"“]([^「」『』"“”]{1,30})[」』"”]的?)?(圖像|畫圖|繪圖|圖片|影片|寫作|程式|學習|整理)?的?提示詞庫?(?:(?:叫做?|名稱是|標題是)\s*[「『"“]?([^「」『』"“”：:，,\n]{1,30})[」』"”]?)?\s*[：:，,\n]\s*([\s\S]{4,})$/;
+const NO_COLON = /^((?:請|麻煩|幫我)*(?:新增|存|收藏|記|加|建立|保存)(?:一?[個份段則組])?(?:新的?)?提示詞)[ \u3000]+/;                                  // 「新增提示詞 請用條列回答」
+function promptIn(text) { const m = NEW_PROMPT.exec(text.trim()) || NEW_PROMPT.exec(text.trim().replace(NO_COLON, '$1：')); if (!m) return null; const [, a, kind, b, body] = m, title = (a || b || '').trim(); return { args: { body: body.trim(), ...(title && { title }), ...(kind && { category: KINDS[kind] || kind }) }, score: 0.93 }; }
 
 export const tools = [
   { name: 'search_prompts', title: '找提示詞', perm: 'read', icon: 'quotes', keywords: 'prompt 範本 咒語', desc: '在使用者的提示詞庫裡找。不填關鍵字就列出最近用的。找到之後用 use_prompt 填好空格來用。', params: { type: 'object', properties: { query: S('關鍵字'), category: S('分類', { description: '寫作、整理、學習、程式、圖像、影片、模型設定、其他，或使用者自己的分類' }), limit: { type: 'integer', title: '幾份', minimum: 1, maximum: 50, default: 10 } } },

@@ -3,7 +3,7 @@ import { html, useState, useRef } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { blobs } from '../../../core/blobs.mjs';
-import { iconOf, titleOf } from '../../../core/registry.mjs';
+import { iconOf, titleOf, isOn } from '../../../core/registry.mjs';
 import { calTz } from '../../../core/agenda.mjs';
 import { fmtDuration, diffDays } from '../../../core/time.mjs';
 import { lunarText, festivals, solarTerm } from '../../../cal/lunar.mjs';
@@ -14,6 +14,8 @@ import { sayDay, sayRemind, FLEX, BUSY, PRIO, SHARE, md } from './words.mjs';
 import { ClashLine } from '../plan/clash.mjs';
 import { pickRoad, roadWord } from '../plan/road.mjs';
 import { RangeFields, sayRange } from '../plan/range.mjs';
+import { People } from './people.mjs';
+import { Flows } from './flows.mjs';
 import { zoneName, ZONES } from './zones.mjs';
 
 // ---------- 小零件 ----------
@@ -26,11 +28,6 @@ export function Checklist({ value, onChange, placeholder = '加一樣' }) {
   const [v, set] = useState(''), r = useRef(), add = (t) => { const l = t.split(/\n+/).map((x) => x.replace(/^[-*・\d.、]+\s*/, '').trim()).filter(Boolean); if (l.length) onChange([...value, ...l.map((title) => ({ title, completed: false }))]); set(''); };
   return html`<div class="cm-list">${value.map((c, i) => html`<div key=${i} class=${cx(c.completed && 'is-done')}><${Check} size="s" on=${c.completed} label=${c.title} onChange=${(on) => onChange(value.map((x, k) => (k === i ? { ...x, completed: on } : x)))} /><input value=${c.title} aria-label="準備事項" onInput=${(e) => onChange(value.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))} onKeyDown=${(e) => { if (e.key === 'Backspace' && !c.title) { e.preventDefault(); onChange(value.filter((_, k) => k !== i)); r.current?.focus(); } }} /><${IconBtn} n="x" size="s" label=${`移除 ${c.title}`} onClick=${() => onChange(value.filter((_, k) => k !== i))} /></div>`)}
     <div class="is-add"><${Icon} n="plus" /><input ref=${r} value=${v} placeholder=${placeholder} aria-label="加一樣準備事項" enterkeyhint="done" onInput=${(e) => set(e.target.value)} onPaste=${(e) => { const t = e.clipboardData?.getData('text') || ''; if (/\n/.test(t.trim())) { e.preventDefault(); add(t); } }} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(v); } }} onBlur=${() => v.trim() && add(v)} /></div></div>`;
-}
-function People({ value, onChange }) {
-  const [v, set] = useState(''), hits = v.trim() ? store.all('person').filter((p) => (p.title + (p.nick || '')).includes(v.trim()) && !value.some((x) => x.personId === p.id)).slice(0, 5) : [];
-  const add = (t) => { const l = String(t).split(/[、,，\s]+/).map((x) => x.trim()).filter(Boolean).map((x) => (/@/.test(x) ? { name: x.split('@')[0], email: x } : { name: x })).filter((x) => !value.some((p) => p.name === x.name)); if (l.length) onChange([...value, ...l]); set(''); };
-  return html`<div class="cm-people">${value.length > 0 && html`<div class="cz-chips">${value.map((p, i) => html`<${Chip} key=${p.name + i} icon="user" onRemove=${() => onChange(value.filter((_, k) => k !== i))}>${p.name}</${Chip}>`)}</div>`}<${Input} icon="user-round-check" value=${v} placeholder="名字或電子郵件" onInput=${set} onEnter=${() => add(v)} onBlur=${() => setTimeout(() => v.trim() && add(v), 180)} />${hits.length > 0 && html`<div class="cz-chips">${hits.map((p) => html`<button type="button" key=${p.id} class="cz-chip is-ghost" onMouseDown=${(e) => { e.preventDefault(); onChange([...value, { name: p.title, personId: p.id, email: p.emails?.[0]?.value || p.emails?.[0] || undefined }]); set(''); }}>${p.title}</button>`)}</div>`}</div>`;
 }
 function Files({ value, onChange }) {
   const add = async () => { const list = await pickFiles({ multiple: true }); const out = []; for (const f of list) out.push({ blobId: await blobs.put(f, { name: f.name }), name: f.name, mime: f.type, size: f.size }); if (out.length) onChange([...value, ...out]); };
@@ -78,6 +75,7 @@ export function FullForm({ form: f, set, errors = [], exclude, edit }) {
       <${Fold} icon="link" title="關聯與附件" value=${linkIds.length + f.attachments.length ? `${linkIds.length + f.attachments.length} 項` : ''}><${LinkList} ids=${linkIds} onAdd=${(o) => link(o)} onDrop=${unlink} kinds=${['note', 'task', 'project', 'goal', 'collection', 'record', 'media', 'deck']} /><${Files} value=${f.attachments} onChange=${(attachments) => set({ attachments })} /></${Fold}>
       <${Fold} icon="git-branch" title="要先做完的" value=${f.dependsOn.length ? `${f.dependsOn.length} 件` : ''}><p class="cm-tip">前面那件完成時，會提醒你可以開始這一件。</p><${LinkList} ids=${f.dependsOn} onAdd=${(o) => set({ dependsOn: [...f.dependsOn, o.id] })} onDrop=${(id) => set({ dependsOn: f.dependsOn.filter((x) => x !== id) })} kinds=${['event']} label="選前面那件" /></${Fold}>
       <${Fold} icon="app-window" title="開始時打開" value=${f.workspace.length ? `${f.workspace.length} 個` : ''}><p class="cm-tip">按「開始執行」時，一起打開這些。</p><${Workspace} form=${f} set=${set} /></${Fold}>
+      ${isOn('flow') && html`<${Fold} icon="workflow" title="自動化" value=${f.flows.length ? `${f.flows.length} 條` : ''}><${Flows} value=${f.flows} allDay=${f.allDay} onChange=${(flows) => set({ flows })} /></${Fold}>`}
       <${Fold} icon="palette" title="顏色與圖示" value=${f.color ? html`<i class="cz-dot" style=${{ background: f.color }} />` : '照分類'}><div class="cm-look"><${IconField} value=${f.icon} fallback=${CATS.find((c) => c.v === f.category)?.icon} color=${f.color} onChange=${(icon) => set({ icon })} /><${ColorDots} value=${f.color} onChange=${(color) => set({ color: color === f.color ? null : color })} /></div></${Fold}>
       <${Fold} icon="calendar-range" title="行事曆與隱私" value=${[calName(f.calendarId), f.visibility !== 'private' && SHARE[f.visibility]].filter(Boolean).join('・')}><${Where} form=${f} set=${set} /></${Fold}>
       <${Fold} icon="globe" title="時區" value=${f.timezone ? zoneName(f.timezone) : '跟著行事曆'}><${Select} label="時區" value=${f.timezone || ''} options=${[{ v: '', label: `跟著行事曆（${zoneName(calTz())}）` }, ...ZONES.map(([v, label]) => ({ v, label }))]} onChange=${(v) => set({ timezone: v || null })} /></${Fold}>

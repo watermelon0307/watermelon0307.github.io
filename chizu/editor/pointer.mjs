@@ -21,7 +21,7 @@ function onDown(s, e) {
   s.pressed = t;
   if (e.button !== 0 || !row || t.closest('.ed-body') !== s.root) return;
   s.goalX = null;
-  if (t.closest('.ed-mk,.ed-fd,.ed-due')) { e.preventDefault(); return; }                         // 按勾選框時游標不要跑掉
+  if (t.closest('.ed-mk,.ed-fd,.ed-due,.ed-nt')) { e.preventDefault(); return; }                         // 按勾選框時游標不要跑掉
   if (row._isl) return pickByMouse(s, e, t, row);
   if (e.shiftKey && s.picked.peek()) { e.preventDefault(); return s.pick(between(s, s.origin || s.picked.peek()[0], row._b.id)); }
   if (e.detail === 3 && row._txt) { e.preventDefault(); s.select({ anchor: M.startOf(row._b), focus: M.endOf(row._b) }, { reveal: false }); }
@@ -52,6 +52,7 @@ function onMark(s, act, row) {
   else if (what === 'fold') s.toggleFold(id);
   else if (what === 'task') { const o = store.peek(row._b.taskId); if (o) s.opts.openObject?.(o); }
   else if (what === 'tone' && !s.readOnly) s.opts.tone?.(act, row._b);
+  else if (what === 'note') s.hook('onMark')?.(id, act, s.api);
 }
 // 點在最後一塊下面：最後是空白行就回到那裡，不然開一行新的
 export function below(s, e) {

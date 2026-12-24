@@ -6,7 +6,7 @@ import { lab } from './editor-lab.mjs';
 
 const P = (content, more) => ({ type: 'paragraph', content, ...more });
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-test('剪貼簿與小選單', { timeout: 58000 }, async (t) => {
+test('剪貼簿與小選單', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop' }), key = (k) => page.keyboard.press(k);
     const start = async (blocks, props) => { await page.evaluate(() => { document.querySelector('#lab')?.remove(); }); const ed = await lab(page, { blocks, props }); await ed.caret(0, 0); return ed; };

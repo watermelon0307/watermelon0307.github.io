@@ -75,7 +75,7 @@ const ASK_ME = '(?:(?:提醒|通知|告訴|叫醒|叫|喊|提示|通報)(?:我�
 const AFTER_WORD = '(?:\\s|都|各|再|先|要|就|請|記得|會|也|的時候)*', BEFORE_WORD = '(?:(?:開始|會議|出發|上課|活動|開會|行程|考試|表演|結束)前|提前|提早|事先|預先|事前|前)';
 const EARLY = G`(都|全部|每[件個])?(?:請|記得|並|再|也|然後|要|各)*(?:幫我|麻煩)?(${BEFORE_WORD})?\s*(${AMTS})\s*((?:之|以)?前)?${AFTER_WORD}${ASK_ME}`;
 const EARLY_ALONE = G`(?:^|[,。;\n\s])\s*(都|全部)?(提前|提早)\s*(${AMTS})(?=[\s]*(?:[,。;\n]|$))`, LABEL = G`提醒(?:時間)?\s?(?:設(?:定|在|為)?|:|是|在)?\s?(?:提前|提早|前)?\s?(${AMTS})(?:(?:之|以)?前)?${EDGE_R}`;
-const DAY_WORD = `(當天|當日|那天|那一天|前一[天日]|前一?[晚夜]|前天晚上?|前(${QTY})天|前一?個?(?:週|禮拜|星期))`, DAY_AT = G`(都)?(?:請|記得|並|再|也|然後|要|在|於)*${DAY_WORD}`;
+const DAY_WORD = `(當天|當日|那天|那一天|前一[天日]|前一?[晚夜]|前天晚上?|前(${QTY})天|前一?個?(?:週|禮拜|星期))`, DAY_AT = G`(都)?(?:請|記得|並|再|也|然後|要|在|於)*提?${DAY_WORD}`;
 const ON_TIME = G`(?:到時候?|時間到了?|時間一到|準時|當下|開始時|到點)${AFTER_WORD}${ASK_ME}`, NEVER = G`(?:不用|不要|不必|別|無需|免|不需要)(?:再)?(?:設)?(?:提醒|通知)(?:我)?(?:了)?`;
 const EN_UNIT = '(minute|min|hour|hr|day|week)s?', EN_AMT = `(?:\\d{1,3}|an?|one|two|three|half an?)\\s*-?\\s*(?:minute|min|hour|hr|day|week)s?`;
 const EN_EARLY = new RegExp(`(?:and |please )?(?:remind|alert|notify) me\\s+(?:at )?(${EN_AMT}(?:(?:\\s*,\\s*|\\s+and\\s+)${EN_AMT})*)\\s+(?:before|earlier|ahead|in advance|prior|early)(?:\\s+(?:it|the (?:event|meeting)))?(?:\\s+starts)?|with an?\\s+(${EN_AMT})\\s+reminder|(${EN_AMT})\\s+(?:before )?reminder`, 'g'), EN_EACH = new RegExp(`(\\d{1,3}|an?|one|two|three|half an?)\\s*-?\\s*${EN_UNIT}`, 'g'), EN_MIN = { minute: 1, min: 1, hour: 60, hr: 60, day: 1440, week: 10080 };

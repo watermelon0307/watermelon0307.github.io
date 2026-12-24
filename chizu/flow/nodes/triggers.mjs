@@ -1,4 +1,4 @@
-// 二十四種觸發器：欄位、輸出、白話說明。時間類與資料變動類由引擎（flow/triggers.mjs）負責；
+// 二十五種觸發器：欄位、輸出、白話說明。時間類與資料變動類由引擎（flow/triggers.mjs）負責；
 // 要自己聽或定時去看的（rss、github、mail、webhook、location、nfc、device、app.open、voice、hotkey）在 watch.mjs，用到才載入。
 import { signal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
@@ -117,6 +117,7 @@ const EVENT_IN = [{ id: 'category', label: '分類', type: 'select', default: ''
 const whichEvent = (t) => `${t.query ? `標題有「${show(t.query)}」的` : ''}${t.category ? catName(t.category) + '類' : ''}日程`;
 trig({ type: 'event.start', name: '日程開始', desc: '日程開始時，或開始前', icon: 'calendar-days', keywords: '日曆 行程 會議 開始 提醒', fields: [{ id: 'beforeMinutes', label: '提早多久', type: 'duration', default: 10, hint: '填 0 就是開始的那一刻。' }, ...EVENT_IN], outputs: EVENT_OUT, describe: (t) => { const n = Number(t.beforeMinutes ?? 10) || 0; return `${whichEvent(t)}開始${n ? minutesBefore(n) : '時'}`; } });
 trig({ type: 'event.end', name: '日程結束', desc: '日程結束的時候', icon: 'calendar-check', keywords: '日曆 行程 會議 結束 課後', fields: EVENT_IN, outputs: EVENT_OUT, describe: (t) => `${whichEvent(t)}結束時` });
+trig({ type: 'event.done', name: '日程標記完成', desc: '在日程上按「已經完成」時', icon: 'calendar-check-2', keywords: '日曆 行程 會議 完成 做完 打勾', fields: EVENT_IN, outputs: EVENT_OUT, describe: (t) => `${whichEvent(t)}標記完成時` });
 export const FILE_TYPES = [{ v: 'image', label: '圖片' }, { v: 'audio', label: '聲音' }, { v: 'video', label: '影片' }, { v: 'pdf', label: 'PDF' }, { v: 'doc', label: '文件' }, { v: 'other', label: '其他' }];
 trig({
   type: 'file.added', name: '新增檔案', desc: '存進新的檔案時', icon: 'file-plus', keywords: '檔案 上傳 圖片 附件 匯入',

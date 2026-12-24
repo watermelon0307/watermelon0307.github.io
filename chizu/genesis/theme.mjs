@@ -3,12 +3,15 @@ import { inkOn, mix, isHex } from '../core/color.mjs';
 
 export const THEMES = [['auto', '跟芝芝一樣'], ['origin', '原味起司'], ['berry', '草莓優格'], ['matcha', '抹茶牛奶'], ['taro', '芋泥'], ['sea', '海鹽'], ['sugar', '黑糖'], ['caramel', '焦糖'], ['mint', '薄荷'], ['star', '星空'], ['glass', '毛玻璃'], ['plain', '瑞士極簡'], ['cyber', '賽博']];
 const ROUND = { sharp: [2, 3, 4, 6, 8], soft: [12, 14, 18, 22, 26] }, FONTS = { round: 'var(--f-round)', serif: 'var(--f-serif)', hand: 'var(--f-hand)', mono: 'var(--f-mono)' };
+// 字的大小：只放大縮小文字，版面照舊
+const SIZE = { s: 0.92, l: 1.12, xl: 1.25 }, TYPE = { h: 1.75, t: 1.0625, b: 0.9375, s: 0.8125, x: 0.75 };
 export const FONT_NAMES = [['', '一般'], ['round', '圓體'], ['serif', '明體'], ['hand', '手寫'], ['mono', '等寬']];
 /** 主題 → 根元素的屬性。dark 是外面現在是不是夜晚；force 是預覽指定的日夜 */
 export function themeAttrs(theme = {}, { outer = 'origin', dark = false, force = null } = {}) {
   const mode = force || (theme.mode && theme.mode !== 'auto' ? theme.mode : dark ? 'dark' : 'light'), id = theme.id && theme.id !== 'auto' ? theme.id : outer, style = {}, scoped = theme.id && theme.id !== 'auto' ? true : mode !== (dark ? 'dark' : 'light');
   if (isHex(theme.accent)) { const a = theme.accent; Object.assign(style, { '--accent': a, '--accent-ink': inkOn(a), '--accent-2': mix(a, mode === 'dark' ? '#ffffff' : '#2f2822', 0.25), '--accent-soft': `color-mix(in srgb, ${a} ${mode === 'dark' ? 24 : 26}%, var(--surface))`, '--accent-line': mix(a, mode === 'dark' ? '#ffffff' : '#2f2822', 0.18), '--focus': mix(a, mode === 'dark' ? '#ffffff' : '#2f2822', 0.3) }); }
   const r = ROUND[theme.round]; if (r) ['s', 'b', 'm', 'l', 'xl'].forEach((k, i) => { style[`--r-${k}`] = r[i] + 'px'; }); if (FONTS[theme.font]) Object.assign(style, { '--f-ui': FONTS[theme.font], '--f-title': FONTS[theme.font] });
+  const k = SIZE[theme.size]; if (k) for (const [n, v] of Object.entries(TYPE)) style['--fs-' + n] = `${+(v * k).toFixed(4)}rem`;
   return { attrs: scoped ? { 'data-theme': id, 'data-mode': mode } : {}, style, mode };
 }
 const NAMED = { ink: ['var(--ink)', 'var(--ink)'], muted: ['var(--fill-2)', 'var(--ink-2)'], hint: ['var(--fill)', 'var(--ink-3)'], card: ['var(--surface)', 'var(--surface)'], soft: ['var(--fill)', 'var(--ink-2)'], accent: ['var(--accent)', 'var(--accent-2)'] };

@@ -3,10 +3,12 @@ import { html, useState, useRef } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { shortId } from '../../../core/id.mjs';
+import { providers, usable } from '../../../ai/providers.mjs';
+import { go } from '../../../core/router.mjs';
 import { sheet, Field, Input, Area, Btn, IconBtn, IconField, Icon, menu, toast, confirm, useSort, moveIn, loadCSS } from '../../../core/ui.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
 import { EDITS } from './jobs.mjs';
-import { ready, askLong } from './engine.mjs';
+import { ready, askLong, MODELS } from './engine.mjs';
 import { findTasks } from './extract.mjs';
 import { joined } from './logic.mjs';
 import { review, scopeOf } from './parts.mjs';
@@ -28,9 +30,11 @@ const drop = (id) => settings.set('notes.ai.recipes', (l = STARTER) => l.filter(
 export async function runRecipe(id, r, { api, signal, onStep } = {}) {
   const note = store.peek(id), { ids, blocks: before } = scopeOf(id, r.steps.length === 1 ? api : null), skipped = [], extra = {}; let blocks = before;
   const { suggestTitle, suggestTags, summarize } = await import('../../../text/index.mjs');
+  // 這條指令指定了模型就用它；那個模型不在了或現在不能用，先照平常的設定做，並說一聲
+  const own = r.provider && providers().find((p) => p.id === r.provider), provider = own && usable(own) ? own : undefined; if (r.provider && !provider && r.steps.some((s) => STEPS[s.do]?.need)) toast(own ? `「${own.name}」現在不能用，先用平常的模型。` : '指定的模型已經拿掉了，先用平常的模型。', { tone: 'warn', ms: 5000 });
   for (const [i, s] of r.steps.entries()) {
     onStep?.(i + 1, r.steps.length); const step = STEPS[s.do]; if (!step) continue; if (step.need && !ready(note)) { skipped.push(step.name); continue; }
-    const opts = { signal }, text = joined(blocks).text;
+    const opts = { signal, provider }, text = joined(blocks).text;
     if (s.do === 'prompt') blocks = await EDITS.own.run(note, blocks, { prompt: s.text, add: false }, opts);
     else if (s.do === 'rewrite') blocks = await EDITS.rewrite.run(note, blocks, { tone: s.opt || 'natural', size: 'same' }, opts);
     else if (s.do === 'translate') blocks = await EDITS.translate.run(note, blocks, { to: s.opt || '英文' }, opts);
@@ -53,10 +57,12 @@ function StepRow({ s, i, set, del, up, down }) {
 function Edit({ r, close }) {
   const [v, set] = useState(() => ({ ...r, steps: r.steps.map((s) => ({ ...s, key: shortId(6) })) })), list = useRef(), put = (steps) => set((o) => ({ ...o, steps })), mv = (k, i) => put(moveIn(v.steps.map((s) => ({ ...s, id: s.key })), k, i).map(({ id, ...s }) => s));
   useSort(list, { handle: '[data-grip]', onSort: ({ id, index }) => mv(id, index) });
+  const models = providers().filter((p) => p.type === 'warmth' || p.model), mine = models.find((p) => p.id === v.provider), needs = v.steps.some((s) => STEPS[s.do]?.need || ['tidy', 'proof', 'summary'].includes(s.do));
+  const choose = (e) => menu(e.currentTarget, [{ label: '跟平常一樣', icon: 'sparkles', checked: !mine, run: () => set((o) => ({ ...o, provider: null })) }, ...models.map((p) => ({ label: p.name, hint: p.type === 'warmth' ? '' : p.model, icon: 'cpu', checked: p.id === v.provider, run: () => set((o) => ({ ...o, provider: p.id })) })), '-', { label: '管理模型', icon: 'settings-2', run: () => { close(); go(MODELS); } }], { title: '用哪個模型' });
   const ok = v.name.trim() && v.steps.length && v.steps.every((s) => s.do !== 'prompt' || s.text?.trim());
   const add = (e) => menu(e.currentTarget, Object.entries(STEPS).map(([k, d]) => ({ label: d.name, icon: d.icon, run: () => put([...v.steps, { do: k, key: shortId(6) }]) })), { title: '加一步' });
   return html`<div class="ntai-plan"><div class="ntai-name"><${IconField} value=${v.icon} onChange=${(icon) => set({ ...v, icon })} size=${46} /><${Input} value=${v.name} onInput=${(name) => set({ ...v, name })} placeholder="名稱，例如：開完會" aria-label="名稱" /></div>
-    <${Field} label="照這個順序做"><div class="ntai-steps" ref=${list} data-list="steps">${v.steps.map((s, i) => html`<${StepRow} key=${s.key} s=${s} i=${i} set=${(p) => put(v.steps.map((x) => (x.key === s.key ? { ...x, ...p } : x)))} del=${() => put(v.steps.filter((x) => x.key !== s.key))} up=${() => i && mv(s.key, i - 1)} down=${() => mv(s.key, i + 1)} />`)}</div><${Btn} icon="plus" size="s" onClick=${add}>加一步</${Btn}></${Field}>
+    <${Field} label="照這個順序做"><div class="ntai-steps" ref=${list} data-list="steps">${v.steps.map((s, i) => html`<${StepRow} key=${s.key} s=${s} i=${i} set=${(p) => put(v.steps.map((x) => (x.key === s.key ? { ...x, ...p } : x)))} del=${() => put(v.steps.filter((x) => x.key !== s.key))} up=${() => i && mv(s.key, i - 1)} down=${() => mv(s.key, i + 1)} />`)}</div><${Btn} icon="plus" size="s" onClick=${add}>加一步</${Btn}></${Field}>${needs && html`<${Field} row label="用哪個模型"><${Btn} size="s" iconEnd="chevron-down" onClick=${choose}>${mine?.name || '跟平常一樣'}</${Btn}></${Field}>`}
     <footer class="ntai-ft">${r.id && html`<${Btn} kind="plain" onClick=${async () => { if (await confirm({ title: `刪除「${r.name}」？`, ok: '刪除', danger: true })) { drop(r.id); close(); } }}>刪除</${Btn}>`}<${Btn} kind="primary" disabled=${!ok} onClick=${() => { save({ ...v, id: r.id || 'r_' + shortId(8), name: v.name.trim(), steps: v.steps.map(({ key, ...s }) => s) }); close(); }}>存起來</${Btn}></footer></div>`;
 }
 export const editRecipe = (r) => sheet(({ close }) => html`<${Edit} r=${r || { name: '', icon: 'wand-sparkles', steps: [{ do: 'prompt', text: '' }] }} close=${close} />`, { title: r ? '改指令' : '新的指令', size: 's' }).done;

@@ -2,7 +2,7 @@
 import { template, el, box, from, bind, show, css, mid, on, click, go, to, open, tell, set, make, put, run, ding, iff, F, pick, link, T, V, P, record, adder, plus, first, day, close, aria } from './kit.mjs';
 
 const SPENT = { kind: '支出', day: 'thisMonth' };
-const ledger = template({ id: 'ledger', name: '日日帳', group: 'life', icon: 'wallet', color: 'matcha', main: 'spend', desc: '花了什麼，三秒記下來', words: '記帳 帳本 帳務 花費 開銷 支出 收入 預算 理財 花錢 家計 財務 消費 存錢 省錢', helper: ['小帳房', '今天花了什麼？', '你幫忙記帳和看花費。金額要問清楚，不要批評花太多。', '這個月花了多少？', '哪一類花最多？'] }, () => ({
+const ledger = template({ id: 'ledger', name: '日日帳', group: 'life', icon: 'wallet', color: 'matcha', main: 'spend', desc: '花了什麼，三秒記下來', words: '記帳 帳本 帳務 花費 開銷 支出 收入 預算 理財 花錢 花多少錢 花了多少 多少錢 家計 財務 消費 存錢 省錢', helper: ['小帳房', '今天花了什麼？', '你幫忙記帳和看花費。金額要問清楚，不要批評花太多。', '這個月花了多少？', '哪一類花最多？'] }, () => ({
   theme: { id: 'auto', accent: '#a9c98a', round: 'soft' },
   tables: [T('spend', '帳目', 'receipt-text', '買了什麼', [
     pick('kind', '收支', ['支出|strawberry', '收入|matcha'], { def: '支出' }), F('amount', '金額', 'currency', { required: true }), pick('cat', '分類', ['吃喝|caramel', '交通|sea', '購物|strawberry', '居家|matcha', '娛樂|taro', '學習|cheese', '醫療|cocoa', '其他|gray'], { def: '吃喝' }),
@@ -31,7 +31,7 @@ const ledger = template({ id: 'ledger', name: '日日帳', group: 'life', icon: 
 }));
 
 const SHELF = ['蔬果|matcha', '肉魚蛋|strawberry', '冷藏冷凍|sea', '乾貨調味|caramel', '零食飲料|cheese', '日用品|taro'];
-const groceries = template({ id: 'groceries', name: '買菜清單', group: 'life', icon: 'shopping-basket', color: 'matcha', main: 'items', desc: '照貨架排好，走一圈就買齊', words: '購物 買菜 採買 超市 清單 菜單 雜貨 補貨 全聯 市場 生鮮', helper: ['買菜夥伴', '要買什麼？', '你幫忙整理買菜清單。東西要放到對的貨架區。', '晚餐想煮咖哩，要買什麼？'] }, () => ({
+const groceries = template({ id: 'groceries', name: '買菜清單', group: 'life', icon: 'shopping-basket', color: 'matcha', main: 'items', desc: '照貨架排好，走一圈就買齊', words: '購物 購物清單 買菜 採買 超市 清單 菜單 雜貨 補貨 全聯 市場 生鮮', helper: ['買菜夥伴', '要買什麼？', '你幫忙整理買菜清單。東西要放到對的貨架區。', '晚餐想煮咖哩，要買什麼？'] }, () => ({
   theme: { id: 'auto', accent: '#c3cf74' },
   tables: [T('items', '要買的', 'shopping-basket', '東西', [pick('shelf', '貨架', SHELF, { def: '蔬果' }), F('qty', '數量'), F('price', '大約多少錢', 'currency'), F('done', '買到了', 'check'), F('often', '常買', 'check')],
     [{ title: '番茄', shelf: '蔬果', qty: '4 顆', price: 60 }, { title: '雞蛋', shelf: '肉魚蛋', qty: '一盒', price: 95, often: true }, { title: '鮮奶', shelf: '冷藏冷凍', qty: '2 瓶', price: 180, often: true }, { title: '義大利麵', shelf: '乾貨調味', price: 65 }, { title: '洗碗精', shelf: '日用品', price: 79, done: true, often: true }])],
@@ -163,14 +163,14 @@ const trip = template({ id: 'trip', name: '旅行手冊', group: 'life', icon: '
   dialogs: [adder('add', '加一個行程', 'plans', ['title', 'kind', 'day', 'at', 'where', 'cost'], '加入'), { id: 'cover', title: '這趟旅行', size: 's', children: [el('input', { label: '去哪裡', placeholder: '京都五天四夜' }, bind('vars.place')), el('date', { label: '哪天出發' }, bind('vars.start')), el('button', { text: '好了', kind: 'primary', block: true }, click(close))] }]
 }));
 
-const workout = template({ id: 'workout', name: '動一動', group: 'life', icon: 'dumbbell', color: 'sea', main: 'sets', desc: '記下每一組，看自己變強', words: '健身 運動 重訓 體重 減肥 跑步 訓練 肌肉 瘦身 瑜伽 健康', helper: ['教練', '今天練哪裡？', '你記錄訓練。提醒人量力而為，不舒服就停。', '這週練了幾次腿？'] }, () => ({
+const workout = template({ id: 'workout', name: '動一動', group: 'life', icon: 'dumbbell', color: 'sea', main: 'sets', desc: '記下每一組，看自己變強', words: '健身 運動 重訓 體重 減肥 跑步 訓練 肌肉 瘦身 瑜伽 健康', not: '貓 狗 寵物 毛孩 寶寶 嬰兒 小孩 兔 倉鼠', helper: ['教練', '今天練哪裡？', '你記錄訓練。提醒人量力而為，不舒服就停。', '這週練了幾次腿？'] }, () => ({
   theme: { id: 'auto', accent: '#7fc4c0', round: 'sharp' },
   tables: [T('sets', '訓練', 'dumbbell', '動作', [pick('part', '部位', ['胸|strawberry', '背|sea', '腿|caramel', '肩|taro', '手|cheese', '核心|matcha', '有氧|gray'], { def: '腿' }), F('kg', '重量', 'number', { unit: 'kg', min: 0 }), F('reps', '一組幾下', 'number', { def: 10, min: 0 }), F('sets', '幾組', 'number', { def: 3, min: 0 }), F('day', '日期', 'date', { def: 'today' }), F('volume', '總量', 'formula', { formula: '{重量} * {一組幾下} * {幾組}' }), F('note', '感覺')], [{ title: '深蹲', part: '腿', kg: 40, reps: 10, sets: 3, day: day(0) }, { title: '硬舉', part: '背', kg: 50, reps: 8, sets: 3, day: day(-2) }, { title: '臥推', part: '胸', kg: 30, reps: 10, sets: 4, day: day(-5) }, { title: '深蹲', part: '腿', kg: 35, reps: 10, sets: 3, day: day(-9) }]),
     T('body', '體重', 'scale', '標記', [F('day', '日期', 'date', { def: 'today' }), F('kg', '體重', 'number', { unit: 'kg' })], [{ title: '早上', day: day(-14), kg: 61.2 }, { title: '早上', day: day(-7), kg: 60.8 }, { title: '早上', day: day(0), kg: 60.5 }])],
   vars: [V('kg', '今天體重', 'number', null)],
   pages: [
     P('home', '今天', 'dumbbell', [
-      el('stats', { items: [{ label: '這週幾組', value: '{{sets.count + 0}}' }, { label: '最重', value: '{{sets.max.kg + 0}}', unit: 'kg' }, { label: '現在體重', value: '{{body.last.kg}}', unit: 'kg' }] }, css({ mt: 16 })),
+      box('grid', { min: 100, gap: 12 }, [el('stat', { label: '這週幾組', unit: '組' }, from('sets', { filter: { day: 'thisWeek' }, calc: 'sum', field: 'sets' })), el('stat', { label: '最重', unit: 'kg' }, from('sets', { calc: 'max', field: 'kg' })), box('repeat', { empty: false }, [el('stat', { label: '現在體重', value: '{{item.kg}}', unit: 'kg' })], from('body', { sort: [{ field: 'day', dir: 'desc' }], limit: 1 }))], css({ mt: 16 })),
       box('split', { ratio: '1:1', gap: 24 }, [box('section', { title: '今天練了' }, [el('list', { title: '{{item.title}}', sub: '{{item.kg}} kg × {{item.reps}} 下 × {{item.sets}} 組', badge: '{{item.part}}', swipe: true, empty: '今天還沒動，先暖身吧' }, from('sets', { filter: { day: 'today' }, sort: [{ field: 'createdAt', dir: 'asc' }] }), click(go('one')))]), box('section', { title: '組間休息' }, [el('timer', { minutes: 1.5, label: '90 秒' })])]),
       plus('記一個動作', 'add')
     ], { header: 'none' }),
@@ -181,7 +181,7 @@ const workout = template({ id: 'workout', name: '動一動', group: 'life', icon
   dialogs: [adder('add', '記一個動作', 'sets', ['title', 'part', 'kg', 'reps', 'sets'], '記下來')]
 }));
 
-const wishes = template({ id: 'wishes', name: '想要的東西', group: 'life', icon: 'gift', color: 'strawberry', main: 'wishes', desc: '先放三天，還想要再存錢買', words: '願望 清單 想買 存錢 禮物 許願 購物清單 儲蓄 目標 夢想', helper: ['許願池', '最近想要什麼？', '你幫忙管理想買的東西，提醒還差多少錢。'] }, () => ({
+const wishes = template({ id: 'wishes', name: '想要的東西', group: 'life', icon: 'gift', color: 'strawberry', main: 'wishes', desc: '先放三天，還想要再存錢買', words: '願望 想買 清單 存錢 禮物 許願 儲蓄 目標 夢想', helper: ['許願池', '最近想要什麼？', '你幫忙管理想買的東西，提醒還差多少錢。'] }, () => ({
   theme: { id: 'auto', accent: '#f3b6bd', round: 'soft' },
   tables: [T('wishes', '願望', 'gift', '想要什麼', [F('photo', '照片', 'image'), F('price', '多少錢', 'currency'), F('saved', '存了多少', 'currency', { def: 0 }), F('want', '多想要', 'rating', { max: 5 }), pick('state', '狀態', ['想一想|gray', '存錢中|cheese', '到手了|matcha|done'], { def: '想一想' }), F('link', '連結', 'url'), F('why', '為什麼想要', 'longtext')], [{ title: '降噪耳機', price: 6900, saved: 2300, want: 5, state: '存錢中', why: '通勤的時候想安靜一點' }, { title: '陶瓷咖啡杯', price: 680, saved: 0, want: 3 }])],
   pages: [

@@ -11,7 +11,7 @@ const LABEL = {
   startAt: '開始', endAt: '結束', allDay: '整天', location: '地點', url: '網址', participants: '參加的人', timezone: '時區', flexibility: '能不能移動', projectId: '專案', folderId: '資料夾', spaceId: '空間', calendarId: '行事曆', collectionId: '資料庫', deckId: '卡組', wallId: '牆面', parentId: '上一層', columnId: '欄位',
   links: '關聯', relatedNotes: '相關筆記', relatedTasks: '相關待辦', amount: '金額', date: '日期', front: '正面', back: '背面', hint: '提示', logs: '打卡紀錄', target: '目標', unit: '單位', why: '為什麼', nodes: '步驟', edges: '連線', trigger: '什麼時候跑', enabled: '啟用', variables: '變數', elements: '畫面上的東西', fields: '欄位', views: '視圖', phone: '電話', email: '信箱', birthday: '生日', address: '地址', shop: '店家', columns: '欄', nick: '暱稱', role: '角色', company: '公司'
 };
-const NOISE = new Set(['id', 'kind', 'version', 'rev', 'createdAt', 'updatedAt', 'syncStatus', 'source', 'order', 'excerpt', 'sample', 'lastRun', 'nextRun', 'visibility', 'words', 'openedAt', 'viewedAt', 'series', 'uid', 'hash']);
+const NOISE = new Set(['id', 'kind', 'version', 'rev', 'createdAt', 'updatedAt', 'syncStatus', 'source', 'order', 'excerpt', 'sample', 'lastRun', 'nextRun', 'visibility', 'words', 'openedAt', 'viewedAt', 'series', 'uid', 'hash', 'comments']);
 const TEXTS = new Set(['desc', 'description', 'content', 'text', 'body', 'markdown', 'note', 'title', 'front', 'back', 'why']), ISO = /^\d{4}-\d\d-\d\d(T\d\d:\d\d.*)?$/, isBlocks = (v) => Array.isArray(v) && v.length > 0 && v.every((b) => b && typeof b === 'object' && b.type && b.id);
 export const labelOf = (k) => LABEL[k] || '';
 const day = (v) => (v.length === 10 ? fmtDate(v) : `${fmtDate(ymd(new Date(v)))} ${timeOf(v)}`);

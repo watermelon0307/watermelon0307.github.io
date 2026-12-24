@@ -5,7 +5,8 @@ import { usePane } from '../../core/router.mjs';
 import { fmtClock } from '../../core/time.mjs';
 import { aiReady } from '../../ai/providers.mjs';
 import { Page, Btn, IconBtn, Icon, Check, Empty, Spinner, Img, Seg, sheet, menu, toast, useTalk, copyText, isMac, isPhone, cx } from '../../core/ui.mjs';
-import { waiting, propose, applyAll, briefOf, headOf, textOf, hostOf, splitDump, dumpRows, saveDump } from './sort.mjs';
+import { waiting, propose, applyAll, briefOf, headOf, textOf, hostOf } from './sort.mjs';
+import { splitDump, dumpRows, saveDump } from './dump.mjs';
 import { Plan, start, ready, whenOf } from './plan.mjs';
 
 const ICON = { task: 'check-circle', event: 'calendar-plus', note: 'note', sticky: 'sticker', split: 'arrows-out', drop: 'trash', keep: 'tray', later: 'clock', append: 'file-plus' };

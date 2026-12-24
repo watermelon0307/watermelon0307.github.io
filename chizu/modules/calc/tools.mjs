@@ -6,6 +6,7 @@ import { readZoneText, readClock } from './zone-text.mjs';
 import { findCity, cityOf, shiftZone, offsetText } from './cities.mjs';
 import { today, localTz, nowISO, hm } from '../../core/time.mjs';
 import { quoteTotals, money } from './money.mjs';
+import { parseWhen } from '../../nl/index.mjs';
 
 const ASK = /^(?:請|幫我|麻煩)?(?:算一?下|算算|計算|算)?[\s:：]*/, TAIL = /\s*(?:等於|是)?(?:多少|幾)?\s*(?:元|塊)?\s*[=＝?？嗎呢]*\s*$/;
 const bare = (t) => t.trim().replace(ASK, '').replace(TAIL, '').trim();
@@ -21,8 +22,8 @@ const place = (word) => findCity(word) || (/^[A-Z][A-Za-z_]+\/[A-Za-z_/]+$/.test
 function zoneAnswer({ from, to, time, date }) {
   const a = from ? place(from) : { tz: localTz() }, b = place(to); if (!b) throw new Error(`不認得「${to}」是哪個城市，換附近的大城市試試，例如東京、倫敦、紐約。`);
   const clock = time ? readClock(time) || (/^\d\d:\d\d$/.test(time) ? time : null) : hm(new Date()), day = date || today(); if (!clock) throw new Error('看不懂時間，寫成「15:00」或「下午三點」。');
-  const r = shiftZone(day, clock, a.tz, b.tz), there = `${r.days ? (r.days > 0 ? '隔天 ' : '前一天 ') : ''}${r.time}`, name = cityOf(b.tz).name, here = cityOf(a.tz).name;
-  return { message: time ? `${here} ${clock} 的時候，${name}是${there}（比${here}${offsetText(r.diff)}）。` : `${name}現在是${there}，比${here}${offsetText(r.diff)}。`, data: { from: a.tz, to: b.tz, time: r.time, date: r.date } };
+  const r = shiftZone(day, clock, a.tz, b.tz), there = `${r.days ? (r.days > 0 ? '隔天 ' : '前一天 ') : ''}${r.time}`, on = date && date !== today() ? `${+date.slice(5, 7)}/${+date.slice(8, 10)} ` : '', name = cityOf(b.tz).name, here = cityOf(a.tz).name;
+  return { message: time ? `${on}${here} ${clock} 的時候，${name}是${there}（比${here}${offsetText(r.diff)}）。` : `${name}現在是${there}，比${here}${offsetText(r.diff)}。`, data: { from: a.tz, to: b.tz, time: r.time, date: r.date } };
 }
 
 // 「美金換台幣」「日圓匯率多少」：沒說數字就當 1
@@ -44,8 +45,8 @@ export const calcTools = [
     name: 'convert_unit', title: '換算', icon: 'arrow-left-right', perm: 'read', desc: '換算長度、重量、溫度、面積、容量、速度、資料量、時間、幣別，也能問某個城市現在幾點、兩地時差。幣別用使用者自己存的匯率，不是即時行情。',
     params: { type: 'object', properties: { text: { type: 'string', description: '例如 3 公斤 換 磅、100 美金 換 台幣' }, city: { type: 'string', description: '問時間時：想知道哪個城市' }, from: { type: 'string', description: '問時間時：從哪個城市的時間換，省略就是這台裝置的時區' }, time: { type: 'string', description: '問時間時：HH:mm，省略就是現在' }, date: { type: 'string', description: 'YYYY-MM-DD' } } },
     brief: (a) => (a.city ? `看${a.city}的時間` : `換算 ${a.text}`),
-    match(text) {
-      const zone = readZoneText(text.trim()); if (zone) return { args: { city: zone.to, from: zone.from || undefined, time: zone.time || undefined }, score: .93 };
+    match(text, ctx) {
+      const zone = readZoneText(text.trim()); if (zone) return { args: { city: zone.to, from: zone.from || undefined, time: zone.time || undefined, date: (zone.time && parseWhen(text, { now: nowISO(), ...ctx })?.date) || undefined }, score: .93 };   // 說了哪一天就用那一天：夏令時間會差一小時
       const t = text.trim(), money = MONEY.exec(t); if (money) return { args: { text: `1 ${money[1]} 換 ${money[2] || '台幣'}` }, score: .86 };
       const m = /^(?:請|幫我|算一下|算)*(?:換算|匯率)?\s*([\d.,一二兩三四五六七八九十百千萬半]+\s*[^\d\s]{1,8})\s*(?:換成|換|轉成|轉|等於|是|to|in|=)\s*(?:多少|幾)?\s*([^\d\s?？]{1,8})\s*[?？]?$/i.exec(t);
       return m ? { args: { text: `${m[1]} 換 ${m[2].replace(/[嗎呢]$/, '')}` }, score: .86 } : null;

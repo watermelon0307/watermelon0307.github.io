@@ -155,8 +155,12 @@ quote|接案報價|receipt-text|範圍、價格、付款、不包含什麼|clien
 selfintro|自我介紹|id-card|三十秒、一分鐘、書面各一版|name:名字
 networking|認識新朋友|contact-round|在哪認識、聊了什麼、怎麼聯絡|name:名字 date place`]
 };
+// 別的叫法：打這些字、對芝芝這樣說，也找得到同一份
+const ALSO = {
+  zettel: '卡片盒筆記法 Zettelkasten 卡片筆記', cornell: '康乃爾筆記法 康奈爾筆記 Cornell', mistake: '學習錯題 錯題本 錯題筆記 錯題集', quotes: '閱讀摘錄 書摘 佳句摘錄', article: '閱讀筆記', book: '讀後心得 閱讀心得 讀書筆記', gdd: '遊戲策劃 遊戲企劃 遊戲開發文件 遊戲策劃案 GDD', oc: '原創角色設定 角色設定 角色卡 人物設定', script: '劇本創作 劇本格式 寫劇本', storyboard: '分鏡 分鏡表 分鏡腳本', prd: '需求文件 PRD 產品需求', devlog: '開發紀錄 工作日誌', meeting: '會議記錄 開會紀錄', idea: '靈感筆記 靈感', para: 'PARA', gtd: 'GTD', okr: '目標與關鍵結果', daily: '日記模板 每日日記 日誌', diary: '日記', lesson: '上課筆記', postmortem: '事故檢討 覆盤', retro: '覆盤', adr: 'ADR', travel: '旅遊計畫 行程規劃', budget: '預算'
+};
 export const GROUPS = Object.entries(SRC).map(([id, [name, icon]]) => ({ id, name, icon }));
-export const TEMPLATES = Object.entries(SRC).flatMap(([group, [, , rows]]) => rows.trim().split('\n').map((r) => { const [id, title, icon, desc, vars = ''] = r.split('|'); return { id, title, icon, desc, vars, group }; }));
+export const TEMPLATES = Object.entries(SRC).flatMap(([group, [, , rows]]) => rows.trim().split('\n').map((r) => { const [id, title, icon, desc, vars = ''] = r.split('|'); return { id, title, icon, desc, vars, group, also: ALSO[id]?.split(' ') || [] }; }));
 // 給 defineModule 的 templates：別的頁面（模板市場、快速新增）也選得到同一份
-export const noteTemplates = TEMPLATES.map((t) => ({ id: 'note.' + t.id, title: t.title, desc: t.desc, icon: t.icon, kind: 'note', group: SRC[t.group][0],
+export const noteTemplates = TEMPLATES.map((t) => ({ id: 'note.' + t.id, title: t.title, desc: t.desc, icon: t.icon, kind: 'note', group: SRC[t.group][0], also: t.also,
   get vars() { return parseVars(t.vars); }, load: () => import('./index.mjs').then((m) => m.templateOf(t.id)), make: (values) => import('./index.mjs').then((m) => m.makeFrom(t.id, values)) }));

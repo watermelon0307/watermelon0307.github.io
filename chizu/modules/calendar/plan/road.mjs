@@ -22,7 +22,10 @@ export const roadWord = (v) => { const n = v ?? roadDefault(); return n ? `路�
 export const pickRoad = (anchor, value, onChange) => menu(anchor, roadItems(value, onChange), { title: '去那裡路上要多久' });
 const roadItems = (value, onChange) => [{ label: roadDefault() ? `照設定（${long(roadDefault())}）` : '照設定（不算）', checked: value == null, run: () => onChange(null) }, { label: '這一件不用算', checked: value === 0, run: () => onChange(0) }, '-', ...MINUTES.map((n) => ({ label: long(n), checked: value === n, run: () => onChange(n) }))];
 
-export const tightRoads = (list) => travelBuffer(list, { tz: calTz(), tentative: 'free', defaultMinutes: roadDefault(), travel: (from, to, a, b) => (b.event ?? b).travelMinutes ?? null }).filter((r) => !r.enough)
+// 課表上連著的兩堂課，學校排課時就留好了換教室的時間；自己寫了分鐘數才算
+const sameTimetable = (a, b) => !!(a.courseId && b.courseId);
+const minutesOf = (a, b) => b.travelMinutes ?? (sameTimetable(a, b) ? 0 : null);
+export const tightRoads = (list) => travelBuffer(list, { tz: calTz(), tentative: 'free', defaultMinutes: roadDefault(), travel: (from, to, a, b) => minutesOf(a.event ?? a, b.event ?? b) }).filter((r) => !r.enough)
   .map(({ a, b, from, to, needMinutes: need, gapMinutes: gap, shortBy: short }) => ({ a, b, fromPlace: from, toPlace: to, need, gap, short, text: `路上要 ${long(need)}，${gap ? `只有 ${long(gap)}` : '中間沒有空檔'}` }));
 
 export function roadOf(ev, list) {

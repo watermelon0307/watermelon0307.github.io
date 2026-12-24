@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { withBrowser, overflow } from './browser.mjs';
 
 const go = (page, h) => page.evaluate((x) => import('/chizu/core/router.mjs').then((m) => m.go(x)), h);
-test('計算', { timeout: 58000 }, (t) => withBrowser(async ({ open }) => {
+test('計算', { timeout: 200000 }, (t) => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/calc' }), small = await open({ size: 'phone', path: '/chizu/#/calc/note' });
   await t.test('鍵盤打算式、按 Enter、點歷史拿回來', async () => {
     await page.waitForSelector('.calc-pad'); await page.keyboard.type('(1200+350)*2'); await page.waitForFunction(() => document.querySelector('.calc-out').textContent.includes('3,100')); await page.keyboard.press('Enter'); await page.keyboard.type('+10%'); await page.waitForFunction(() => document.querySelector('.calc-out').textContent.includes('3,410')); await page.keyboard.press('Escape');

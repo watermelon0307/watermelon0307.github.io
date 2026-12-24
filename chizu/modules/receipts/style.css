@@ -34,8 +34,8 @@
 .rc-one:not(.has-pic) { max-width: 560px; }
 .rc-big { display: grid; place-items: center; width: 100%; max-height: 240px; overflow: hidden; border-radius: var(--r-l); background: var(--surface-2); cursor: zoom-in; }
 .rc-big img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; }
-.is-wide > .rc-big { position: sticky; top: 0; max-height: 72vh; }
-.is-wide > .rc-big img { max-height: 72vh; }
+.is-wide > .rc-big { position: sticky; top: 0; max-height: calc(var(--pane-h, 100vh) * .72); }
+.is-wide > .rc-big img { max-height: calc(var(--pane-h, 100vh) * .72); }
 .rc-form { display: grid; gap: 18px; min-width: 0; }
 .rc-form > .cz-sec { margin-top: 10px; }
 .rc-busy { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }

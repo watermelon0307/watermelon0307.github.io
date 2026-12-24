@@ -92,7 +92,8 @@ export function eventMenu(o) {
 export const calendarMenu = ({ date = today() } = {}) => [
   { label: '安排', icon: 'calendar-search', sub: [
     { label: '找空檔', icon: 'radar', run: () => openPlan('free', { date }) }, { label: '把事情拆進行程', icon: 'split', run: () => openPlan('split', { date }) }, { label: '從截止日往回排', icon: 'calendar-arrow-up', run: () => openPlan('backward', { date }) },
-    { label: '臨時有事，重新安排', icon: 'calendar-sync', run: () => openPlan('rearrange', { date }) }, { label: '一次改很多筆', icon: 'list-checks', run: () => openPlan('batch', { date }) }, { label: '看每天多滿', icon: 'gauge', run: () => openPlan('capacity', { date }) }] },
+    { label: '臨時有事，重新安排', icon: 'calendar-sync', run: () => openPlan('rearrange', { date }) }, { label: '一次改很多筆', icon: 'list-checks', run: () => openPlan('batch', { date }) }, { label: '看每天多滿', icon: 'gauge', run: () => openPlan('capacity', { date }) },
+    { label: '用公式算日期', icon: 'function-square', hint: '例如中秋節前 7 天', run: () => openExtra('formula', { date }) }, { label: '算算哪天做得完', icon: 'hourglass', hint: '照專案剩下的事和速度', run: () => openExtra('deadline', { date }) }] },
   { label: '複製與模板', icon: 'copy', sub: [
     { label: '複製一天或一週', icon: 'copy', run: () => openExtra('copy', { date }) }, { label: '套用模板', icon: 'layout-template', run: () => openExtra('workshop', { date }) }, { label: '幫這週拍快照', icon: 'camera', run: () => openExtra('snapshot', { date }) }] },
   { label: '分享與掃描', icon: 'share-2', sub: [

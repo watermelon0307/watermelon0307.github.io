@@ -25,6 +25,7 @@ function namedThing(w, loose) {
   const s = foldText(w); return all.filter((o) => foldText(titleOf(o)).includes(s));
 }
 function matchOpen(text) {
+  const bare = moduleNamed(text.trim().replace(/[。.！!]$/, '')); if (bare) return { args: { page: bare.id }, score: 0.93 };      // 只說了功能的名稱：「行事曆」「AI 中心」
   const m = /^(?:請|幫我|麻煩|芝芝)*(打開|開啟|切到|切換到|帶我去|顯示|看看|看一下|看|開|去|到)\s*[「『《]?(.+?)[」』》]?(?:頁面|畫面|功能|這一?頁)?[。.！!]?$/.exec(text.trim()); if (!m) return null;
   const w = m[2].trim(), sure = m[1].length > 1 && !m[1].startsWith('看'), page = !m[1].startsWith('看') && moduleNamed(w, { strict: !sure }); if (page) return { args: { page: page.id }, score: 0.97 }; if (/^[去到]$/.test(m[1])) return null;
   const list = namedThing(w, sure).slice(0, 6), one = list.length === 1 || (list[0] && same(titleOf(list[0]), w) && !(list[1] && same(titleOf(list[1]), w))); if (!list.length) return null;

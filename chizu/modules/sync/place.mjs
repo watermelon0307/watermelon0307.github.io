@@ -25,7 +25,7 @@ function What({ p }) {
     ${spaces.length > 0 && html`<${Field} row label="空間"><${Select} label="空間" value=${!p.spaces ? 'all' : p.spaces.length === 1 ? p.spaces[0] : 'all'} onChange=${(v) => set({ spaces: v === 'all' ? null : [v] })} options=${[{ v: 'all', label: '全部空間' }, ...spaces.map((s) => ({ v: s.id, label: titleOf(s) }))]} /></${Field}>`}
     ${p.how === 'sync' && html`<${Field} row label="附件"><${Select} label="附件" value=${!parts.includes('files') ? 0 : p.maxFile ?? 50 * MB} onChange=${(v) => set({ maxFile: v, parts: v ? ALL.filter((x) => x === 'files' || parts.includes(x)) : parts.filter((x) => x !== 'files') })} options=${SIZES} /></${Field}><${Switch} label="私密的內容" hint=${secretHint} on=${!!p.secret && !!p.sealed} disabled=${!p.sealed} onChange=${(v) => set({ secret: v })} />`}
     ${p.how === 'files' && html`<${Switch} label="附件" on=${parts.includes('files')} onChange=${() => flip('files')} /><${Switch} label="這邊刪掉的，那邊也刪" hint=${p.prune ? '' : '現在會留著，要自己清'} on=${!!p.prune} onChange=${(v) => set({ prune: v })} />`}
-    ${p.how === 'vault' && html`<${Switch} label="Obsidian 那邊改的也收進來" hint=${p.twoWay ? '兩邊改到同一則時，會讓你選' : '只從芝芝寫過去，那邊改過的不會蓋掉'} on=${!!p.twoWay} onChange=${(v) => set({ twoWay: v })} />`}
+    ${p.how === 'vault' && html`<${Switch} label="Obsidian 那邊改的也收進來" hint=${p.twoWay ? '兩邊改到同一則時，會讓你選' : '只從芝芝寫過去，那邊改過的不會蓋掉'} on=${!!p.twoWay} onChange=${(v) => set({ twoWay: v })} /><${Switch} label="日程也寫過去" hint="一件一個檔，放在「日程」資料夾" on=${p.events !== false} onChange=${(v) => set({ events: v })} />`}
     <${Switch} label="自動放" hint=${p.auto ? '芝芝開著的時候才會跑' : '要自己按「現在備份」'} on=${p.auto} onChange=${(v) => set({ auto: v })} /></div></${Section}>`;
 }
 const more = (l, n = 6) => l.slice(0, n).join('、') + (l.length > n ? ` 等 ${l.length} 個` : '');

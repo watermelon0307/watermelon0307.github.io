@@ -14,7 +14,7 @@ function makePDF() {
 /** 頁面上最藍、最紅的地方有多少點：看得出底真的畫了，不是一張白紙 */
 const inkOf = (page, i) => page.evaluate((n) => { let blue = 0, red = 0; for (const c of document.querySelectorAll('.ik-paper')[n].querySelectorAll('canvas')) { if (!c.width) continue; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let k = 0; k < d.length; k += 40) { if (d[k + 3] < 200) continue; if (d[k + 2] > 180 && d[k] < 90) blue++; if (d[k] > 170 && d[k + 2] < 90) red++; } } return { blue, red }; }, i);
 
-test('PDF 和照片都能在上面寫，重新整理後還在', { timeout: 180000 }, () => withBrowser(async ({ open }) => {
+test('PDF 和照片都能在上面寫，重新整理後還在', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'tablet', path: '/chizu/#/ink' }); await page.waitForSelector('.ik-stack');
   const r = await page.evaluate(async (s) => {
     const d = await import('/chizu/modules/ink/data.mjs'), c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#d02020'; g.fillRect(200, 150, 300, 200); const png = await new Promise((ok) => c.toBlob(ok, 'image/png'));

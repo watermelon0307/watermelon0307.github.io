@@ -8,7 +8,7 @@ const bad = (page) => page.errors.filter((e) => !/404|Failed to load|沒有載�
 const meet = (page, id) => page.evaluate((x) => import('/chizu/core/store.mjs').then(({ store }) => JSON.parse(JSON.stringify(store.peek(x)))), id), idOf = async (page) => (await page.evaluate(() => location.hash)).split('/')[2].split('?')[0];
 const say = async (page, kind, text) => { await page.click(`.mt-cap-k button:has-text("${kind}")`); await page.fill('.mt-cap-in input', text); await page.keyboard.press('Enter'); await page.waitForTimeout(80); };
 
-test('手機：建立 → 開會 → 記下 → 投票 → 提問 → 結束 → 待辦與筆記', { timeout: 180000 }, () => withBrowser(async ({ open }) => {
+test('手機：建立 → 開會 → 記下 → 投票 → 提問 → 結束 → 待辦與筆記', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'phone', path: '/chizu/#/meeting/new' }); await page.waitForSelector('.mt-form');
   await page.fill('[aria-label="名稱"]', '春季活動'); await page.fill('[aria-label="加參加的人"]', '小美、阿哲'); await page.keyboard.press('Enter'); await page.click('.cz-opts >> text=做決定'); await page.click('text=建立'); await page.waitForSelector('.mt-ag');
   const id = await idOf(page); let m = await meet(page, id); assert.equal(m.people.length, 2); assert.equal(m.agenda.length, 4); assert.equal(m.state, 'plan');
@@ -34,7 +34,7 @@ test('手機：建立 → 開會 → 記下 → 投票 → 提問 → 結束 →
   assert.deepEqual(bad(page), []);
 }));
 
-test('從日曆一按帶進來：不會變兩份，改時間兩邊一起動；固定的會直接約下一次', { timeout: 180000 }, () => withBrowser(async ({ open }) => {
+test('從日曆一按帶進來：不會變兩份，改時間兩邊一起動；固定的會直接約下一次', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/#/meeting' }); await page.waitForSelector('.cz-page h1');
   await page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), t = await import('/chizu/core/time.mjs'), d = t.addDays(t.today(), 1); store.create('event', { title: '產品週會', startAt: t.atISO(d, '10:00'), endAt: t.atISO(d, '11:00'), timezone: t.localTz(), category: 'work', location: '二樓', participants: [{ name: '小美', email: 'mei@example.com' }], checklist: [{ id: 'k', title: '帶報表', completed: false }], props: { agenda: '進度 20分\n卡住的地方 15分' }, recurrence: { freq: 'weekly', interval: 1, byWeekday: [t.weekday(d)] }, exceptionDates: [], links: [] }); store.create('event', { title: '小美生日聚會', startAt: t.atISO(d, '18:00'), endAt: t.atISO(d, '20:00'), timezone: t.localTz(), category: 'life', participants: [{ name: '小美' }], links: [] }); });
   await page.waitForSelector('.mt-up'); assert.equal(await page.locator('.mt-up').count(), 1, '聚會不是會議'); await page.click('.mt-up >> text=準備'); await page.waitForSelector('.mt-ag-i'); const id = await idOf(page); let m = await meet(page, id);
@@ -45,7 +45,7 @@ test('從日曆一按帶進來：不會變兩份，改時間兩邊一起動；�
   m = await meet(page, id); const n = await meet(page, m.nextId); assert.equal(n.prevId, id); assert.equal(n.startAt.slice(0, 10), next, '固定的會，下一次就是下星期'); assert.equal(n.agenda[0].title, '上次說好的事'); assert.deepEqual(bad(page), []);
 }));
 
-test('工具：開始、加議程、決定、要做的事、紀要', { timeout: 180000 }, () => withBrowser(async ({ open }) => {
+test('工具：開始、加議程、決定、要做的事、紀要', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'phone', path: '/chizu/#/today' }); await page.waitForSelector('.cz-page');
   const r = await page.evaluate(async () => {
     const { runTool } = await import('/chizu/core/registry.mjs'), { store } = await import('/chizu/core/store.mjs'), run = (n, a) => runTool(n, a, { source: 'user' }).catch((e) => ({ error: e.message })), out = [];

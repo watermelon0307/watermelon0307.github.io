@@ -36,7 +36,7 @@ function How({ connId, again }) {
     ${fresh && html`<${Switch} label="加密" hint=${seal ? '' : '放在別人看得到的地方時，建議打開'} on=${seal} onChange=${setSeal} />`}
     ${fresh && seal && html`<${Note} tone="warn" icon="key-round"><b>忘記就真的打不開</b><p>內容和檔名都會加密，連芝芝也沒辦法幫你找回來。下一步會給你一組復原碼。</p></${Note}><${PassFields} ...${{ pass, setPass, again: again2, setAgain, tried }} />`}
     ${how === 'files' && html`<p class="sy-quiet">放在「芝芝備份」資料夾，只從這台寫過去，不加密。上鎖的筆記和健康紀錄不會放進去。</p>`}
-    ${how === 'vault' && html`<${Switch} label="Obsidian 那邊改的也收進來" hint=${twoWay ? '兩邊改到同一則時，會讓你選' : '現在只從芝芝寫過去，那邊改過的不會蓋掉'} on=${twoWay} onChange=${setTwoWay} /><p class="sy-quiet">放在筆記庫裡的「芝芝」資料夾，其他檔案不會動。上鎖的筆記不會寫過去。</p>`}
+    ${how === 'vault' && html`<${Switch} label="Obsidian 那邊改的也收進來" hint=${twoWay ? '兩邊改到同一則時，會讓你選' : '現在只從芝芝寫過去，那邊改過的不會蓋掉'} on=${twoWay} onChange=${setTwoWay} /><p class="sy-quiet">筆記和日程放在筆記庫裡的「芝芝」資料夾，其他檔案不會動。上鎖的不會寫過去。</p>`}
     ${bad && html`<${Oops} e=${bad} />`}
     <${Btn} kind="primary" size="l" block busy=${busy} disabled=${taken} onClick=${start}>${taken ? '這種放法已經有了' : there.exists && how === 'sync' ? '加進來' : '開始備份'}</${Btn}>
     ${need.length > 0 && !taken && html`<p class="sy-quiet sy-center"><span>會打開這個連線的「${need.map((l) => ({ update: '修改', delete: '刪除' })[l]).join('」「')}」權限，</span><span>只用來更新自己放的檔案。</span></p>`}</div>`;

@@ -61,7 +61,10 @@ function DropIn({ scope, children, ...p }) {
 
 export function Center({ path, query, openId, daily }) {
   const pane = usePane(), { size } = pane, narrow = S.oneColumn(pane), wide = size === 'wide', templates = useExt('templates'), share = useExt('share'), types = useExt('types'), ai = useExt('ai');
-  const fixed = S.scopeOf(path), saved = S.lastScope(), view = settings.get('notes.view', 'list'), inList = view === 'list', sideOn = wide && settings.get('notes.side', true), only = settings.get('notes.only', false);
+  const fixed = S.scopeOf(path), saved = S.lastScope(), view = settings.get('notes.view', 'list'), inList = view === 'list';
+  // 打開右欄時，旁邊的欄位先收起來讓出位置：先收分類，還不夠再收清單。關掉右欄就回來
+  const wantSide = wide && settings.get('notes.side', true), asideOn = !narrow && inList && !!(openId || daily) && S.asideIn(pane), left = pane.width - settings.get('duo.notes', 304) - 9, enough = S.ASIDE_ROOM + 22;
+  const sideOn = wantSide && (!asideOn || left - 212 >= enough), squeezed = asideOn && left < enough && pane.width >= enough, only = settings.get('notes.only', false) || squeezed, showSide = () => { settings.set('notes.side', true); if (asideOn) S.setAside(pane, false); };
   const scope0 = fixed && S.scopeAlive(fixed) ? fixed : saved;
   // 從別的地方直接打開一則：它不在現在的範圍裡，就把清單換成全部，左右才對得起來
   const here = useMemo(() => !openId || !store.has(openId) || untracked(() => S.notesIn(scope0).some((n) => n.id === openId)), [openId, scope0]), scope = here || narrow ? scope0 : store.peek(openId)?.archived ? 'archive' : 'all', info = S.infoOf(scope);
@@ -92,7 +95,7 @@ export function Center({ path, query, openId, daily }) {
   ].filter(Boolean);
 
   // 有一則打不開時，清單和其他筆記照樣能用
-  const page = (id) => html`<${Guard} key=${id} name="這則筆記"><${NotePage} id=${id} query=${query} columns=${!narrow && inList} /></${Guard}>`;
+  const page = (id) => html`<${Guard} key=${id} name="這則筆記"><${NotePage} id=${id} query=${query} columns=${!narrow && inList} alone=${only} auto=${!openId} /></${Guard}>`;
   if (narrow && (openId || daily)) return daily ? html`<${Daily} date=${daily} query=${query} />` : page(openId);
   if (!inList && openId) return page(openId);
   const side = html`<${Side} scope=${scope} page=${!wide} onHide=${() => settings.set('notes.side', false)} />`, folders = path[0] === 'folders';
@@ -101,7 +104,7 @@ export function Center({ path, query, openId, daily }) {
   const mainNew = !sideOn && !narrow && !inList, props = { onOpen: open, picked, onPick: pick, menuExtra, sort, place: !scope.startsWith('folder:') };
   const empty = html`<${Nothing} scope=${scope} q=${q.trim()} filtered=${S.countFilter(filter) > 0 && notes.length > 0} />`, waiting = q.trim() && !hits;
   const listPane = html`<${DropIn} class=${cx('nt-mid', 'is-' + view)} scope=${scope}><${Page} title=${info.name} note=${notes.length ? String(notes.length) : ''} flush wide=${!inList} back=${!wide && (() => pane.go('#/notes/folders'))} more=${more}
-    actions=${html`${wide && !sideOn && html`<${IconBtn} n="panel-left-open" label="打開分類" onClick=${() => settings.set('notes.side', true)} />`}<${IconBtn} n=${viewInfoOf(view).icon} label=${`看法：${viewInfoOf(view).label}`} onClick=${switchView} />${mainNew ? html`<${Btn} kind="primary" icon="plus" onClick=${() => pane.go(newHref(scope))}>新筆記</${Btn}>` : !sideOn && html`<${IconBtn} n="square-pen" label="新筆記" onClick=${() => pane.go(newHref(scope))} />`}`}>
+    actions=${html`${wide && !sideOn && html`<${IconBtn} n="panel-left-open" label="打開分類" onClick=${showSide} />`}<${IconBtn} n=${viewInfoOf(view).icon} label=${`看法：${viewInfoOf(view).label}`} onClick=${switchView} />${mainNew ? html`<${Btn} kind="primary" icon="plus" onClick=${() => pane.go(newHref(scope))}>新筆記</${Btn}>` : !sideOn && html`<${IconBtn} n="square-pen" label="新筆記" onClick=${() => pane.go(newHref(scope))} />`}`}>
     <div class="nt-fill"><div class="nt-find"><${Search} value=${q} onInput=${(v) => { ui.q.value = v; }} placeholder=${scope === 'all' ? '搜尋筆記' : `在「${info.name}」裡找`} /><${IconBtn} n="list-filter" label="排序與篩選" on=${S.countFilter(filter) > 0} onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<${FilterForm} close=${close} />`, { width: 330 })} /></div>
       ${S.countFilter(filter) > 0 && html`<${FilterChips} f=${filter} />`}
       ${waiting ? html`<div class="nt-list" />` : inList ? html`<${NoteList} items=${items} openId=${openId} empty=${empty} ...${props} />` : view === 'cards' ? html`<${NoteCards} items=${items} empty=${empty} ...${props} />` : !notes.length ? empty : html`<${OtherView} type=${view} notes=${found ? found.map((x) => x.note) : shown} openId=${openId} seed=${S.seedOf(scope)} picked=${picked} onPicked=${(s) => { ui.picked.value = s.size ? s : null; }} onOpen=${open} />`}
@@ -111,7 +114,7 @@ export function Center({ path, query, openId, daily }) {
 
   // 還沒點哪一則時，右邊放上次看的；沒有就放清單第一則
   const recent = settings.peek('notes.last', null), auto = order.includes(recent) ? recent : order[0];
-  const detail = daily ? html`<${Daily} date=${daily} query=${query} />` : openId || auto ? page(openId || auto) : html`<div class="nt-blank"><${Icon} n="notebook-pen" /><p>${notes.length ? '選一則來看' : '寫下的筆記會出現在這裡'}</p></div>`;
-  if (only && (openId || daily)) return html`<div class="nt-cols">${detail}</div>`;
-  return html`<div class="nt-cols">${sideOn && side}<${Duo} id="notes" width=${304} min=${268} max=${440} open=${!!openId} list=${folders && !wide ? side : listPane} detail=${detail} /></div>`;
+  const detail = daily ? html`<${Daily} date=${daily} query=${query} alone=${only} />` : openId || auto ? page(openId || auto) : html`<div class="nt-blank"><${Icon} n="notebook-pen" /><p>${notes.length ? '選一則來看' : '寫下的筆記會出現在這裡'}</p></div>`;
+  const solo = only && !!(openId || daily);
+  return html`<div class="nt-cols">${sideOn && !solo && side}<${Duo} id="notes" solo=${solo} width=${304} min=${268} max=${440} open=${!!openId} list=${folders && !wide ? side : listPane} detail=${detail} /></div>`;
 }

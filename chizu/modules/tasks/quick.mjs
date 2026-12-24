@@ -51,8 +51,8 @@ function dataOf(d, text, T) {
   if (!x.due && !x.start) x.due = withinDue(text, T);
   return { ...x, category: x.category === 'other' ? null : x.category };
 }
-// 「記得買牛奶」「提醒我打給媽媽」：已經在待辦裡了，前面那幾個字不用留
-const LEAD = /^(?:(?:請|麻煩)?提醒我|要?記得|別忘了?|不要忘(?:記|了))(?:要)?(?=.{2})/;
+// 「記得買牛奶」「請幫我買牛奶」：已經在待辦裡了，前面那幾個字不用留。「幫我媽買藥」是在說幫誰，要留著
+const LEAD = /^(?:(?:請|麻煩)?提醒我|要?記得|別忘了?|不要忘(?:記|了)|(?:請|麻煩|拜託)?你?(?:幫|替)我(?!媽|爸|哥|弟|姐|姊|妹|兒|女|老|家|朋友|同事|同學|主管|們|阿|的))(?:要)?(?=.{2})/;
 export function parseLine(input, { ctx = nlContext(), skip = [] } = {}) {
   const text = String(input || '').replace(/[\r\n]+/g, ' '), no = skip.map(([from, to]) => ({ from, to })), T = dateOf(ctx.now), { rest, marks, data } = takeTokens(text, no);
   let masked = rest; for (const s of no) masked = pad(masked, s.from, s.to, HOLD); for (const re of KEEP) masked = masked.replace(re, (m) => HOLD.repeat(m.length));

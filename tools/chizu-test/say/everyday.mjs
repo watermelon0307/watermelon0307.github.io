@@ -14,6 +14,8 @@ export default [
   ['先記著：週末想去看海', 'add_inbox', { text: '週末想去看海' }], ['先記著：買牛奶、繳電話費、預約牙醫', 'add_inbox', { text: '買牛奶、繳電話費、預約牙醫' }],
   // 要有模型才做得到的，不能變成待辦或日程
   ['幫我潤色這段文字：我今天去了學校然後我就很累', '?write'], ['把這段零碎的文字整理成完整的報告', '?write'], ['幫我寫一份新品發表會的企劃文件', '?write'], ['叫老師出 5 題日文助詞的題目', '?ask'],
+  // 匯出日程：先問給誰用；說了就不問，說了哪幾天就只有那幾天
+  ['匯出日曆', 'export_calendar', {}], ['匯出行事曆給同事看', 'export_calendar', { full: false }], ['匯出日程放進我的手機', 'export_calendar', { full: true }], ['匯出這個月的日程', 'export_calendar', { from: /-01$/ }], ['匯出行事曆備份', 'export_data', { format: 'ics' }], ['匯出 12/25 到 12/31 的日程給同事', 'export_calendar', { full: false, to: /-12-31$/ }],
   // 有一樣的字，但就是平常要做的事
   ['整理照片', 'create_task'], ['做簡報', 'create_task'], ['做一份畢業專題的簡報', 'create_slides', { title: '畢業專題' }], ['找去年在台南的照片', 'find_photos'], ['整理專案需求', 'create_task'], ['整理創作素材', 'create_task'], ['複習日文單字', 'create_task'], ['換床單', 'create_task'], ['找房東談續約', 'create_task'], ['我想要一個記帳 App', 'create_app'], ['喝了一杯水', 'log_water', { cups: 1 }]
 ];

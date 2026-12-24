@@ -8,6 +8,7 @@ const RULES = {
   list_backups: (t) => (/^(?:列出|看看|查看|顯示|有哪些|有什麼|我有哪些)(?:我的|所有|全部)?(?:的)?備份$|^.{0,5}備份.{0,3}(?:有哪些|列表|清單|紀錄|記錄)$|^(?:上次|最近).{0,4}(?:什麼時候)?.{0,2}備份.{0,6}$/.test(t) ? {} : null),
   restore_backup: (t) => { const m = /^(?:請|幫我)?(?:從備份|用備份)(?:裡)?(?:還原|救回|找回|放回)(?:來)?(.*)$/.exec(t) || /^(?:請|幫我)?(?:還原|回復)(?:最近的?|上次的?|昨天的?)?備份$/.exec(t); const find = m?.[1]?.replace(/^[「『"]|[」』"]$|[。!！]$/g, '').trim(); return m ? (find ? { find } : {}) : null; },
   import_data: (t) => { if (!/匯入|搬進|搬過來|搬家|導入/.test(t) || t.length > 40) return null; const from = FROM.find(([, re]) => re.test(t))?.[0]; return from ? { from } : /^(?:我要|我想|幫我|請)?(?:匯入|搬家|導入)(?:資料|東西|別的 ?app(?:的)?(?:資料)?)?$/i.test(t) ? {} : null; },
-  export_data: (t) => { if (!/匯出|導出|帶走/.test(t) || t.length > 30 || /流程|外觀|主題|畫布|這則|這篇|圖片|pdf/i.test(t)) return null; const f = TO.find(([, re]) => re.test(t))?.[0]; return f ? { format: f } : /(?:全部|所有|整個|資料|備份)/.test(t) ? { format: 'all' } : null; }
+  // 只說日程、行事曆的交給日程自己的匯出：那邊會問給誰用，給別人看的會遮掉「只有我」的；這裡的是整份備份，什麼都寫
+  export_data: (t) => { if (!/匯出|導出|帶走/.test(t) || t.length > 30 || /流程|外觀|主題|畫布|這則|這篇|圖片|pdf/i.test(t)) return null; const f = TO.find(([, re]) => re.test(t))?.[0]; if (f === 'ics' && !/備份|資料|帶走/.test(t)) return null; return f ? { format: f } : /(?:全部|所有|整個|資料|備份)/.test(t) ? { format: 'all' } : null; }
 };
 export const matchTool = (name) => (text) => { const args = RULES[name](String(text || '').trim()); return args ? { args, score: 0.92 } : null; };

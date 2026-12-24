@@ -8,7 +8,7 @@ import { setStyle, tidy } from './canvas.mjs';
 import { labelOf, screenName, trim } from './state.mjs';
 
 const D = (id, label, type, more) => ({ id, label, type, ...more }), O = (...l) => l.map(([v, label, icon]) => ({ v, label, icon })), empty = (v) => v === undefined || v === '' || (typeof v === 'object' && v && !Object.keys(v).length);
-export function Fold({ title, open: first = false, count, children, icon }) { const [open, set] = useState(first); return html`<section class=${cx('gb-sec', open && 'is-open')}><button type="button" class="gb-sec-h" aria-expanded=${open} onClick=${() => set(!open)}>${icon && html`<${Icon} n=${icon} />`}<span>${title}</span>${count ? html`<small>${count}</small>` : null}<${Icon} n=${open ? 'chevron-up' : 'chevron-down'} /></button>${open && html`<div class="gb-sec-b">${children}</div>`}</section>`; }
+export function Fold({ title, open: first = false, count, children, icon, class: c }) { const [open, set] = useState(first); return html`<section class=${cx('gb-sec', open && 'is-open', c)}><button type="button" class="gb-sec-h" aria-expanded=${open} onClick=${() => set(!open)}>${icon && html`<${Icon} n=${icon} />`}<span>${title}</span>${count ? html`<small>${count}</small>` : null}<${Icon} n=${open ? 'chevron-up' : 'chevron-down'} /></button>${open && html`<div class="gb-sec-b">${children}</div>`}</section>`; }
 
 export function Inspector({ ed, tab, onTab }) {
   const spec = ed.spec, sel = ed.sel.value, hit = sel.length === 1 ? findNode(spec, sel[0]) : null; ed.layer ||= signal(''); const want = ed.focus.value; useEffect(() => { if (want) onTab('content'); }, [want?.at]);

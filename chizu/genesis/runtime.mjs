@@ -10,6 +10,7 @@ import { list, findNode } from './spec.mjs';
 import { compOf } from './catalog.mjs';
 import { stepOf } from './steps.mjs';
 import { MemoryDB } from './tables.mjs';
+import { toText } from '../views/fields.mjs';
 import { rowView, rowInfo, tableView, queryRows, toValues, toPlain, fieldOf } from './scope.mjs';
 
 const MAX_STEPS = 5000, MAX_DEPTH = 24, MAX_LOOP = 1000, LOG = 300;
@@ -28,7 +29,7 @@ export function createForm(initial = {}) {
 
 export class Runtime {
   constructor({ spec, app = null, memory = false, rows, ui, onNavigate } = {}) {
-    this.app = app; this.memory = memory || !app; this.sig = signal(spec); this.ui = ui || quietUI(); this.onNavigate = onNavigate || null; this.log = signal([]); this.scopes = new WeakMap(); this.said = new Set(); this.busy = signal(0); this.stops = []; this.reacting = 0; this.n = 0; this.size = signal('narrow'); this.offline = signal(false);
+    this.app = app; this.memory = memory || !app; this.sig = signal(spec); this.ui = ui || quietUI(); this.onNavigate = onNavigate || null; this.log = signal([]); this.scopes = new WeakMap(); this.said = new Set(); this.busy = signal(0); this.stops = []; this.reacting = 0; this.n = 0; this.runs = 0; this.told = null; this.size = signal('narrow'); this.offline = signal(false);
     this.cells = new Map(); this.#vars(spec); const first = spec.start && spec.pages.some((p) => p.id === spec.start) ? spec.start : spec.pages[0]?.id;
     this.first = first; this.page = signal({ id: first, params: {}, key: 0, dir: 0 }); this.stack = []; this.dialogs = signal([]); this.forms = new Map();
     this.db = this.memory ? new MemoryDB(spec, { rows, kindSource: this.kinds, onChange: (c) => this.#react(c) }) : null; this.live = null;
@@ -71,7 +72,7 @@ export class Runtime {
   // ---------- 值放在哪（bind） ----------
   read(path, ctx) { if (!path) return undefined; const [root, k] = split2(path); if (root === 'vars') return this.vars.get(k); if (root === 'form') return ctx.form?.values.value[k]; const r = root === 'record' ? this.recordRow(ctx) : ctx.source ? { source: ctx.source, item: ctx.item } : null; return r ? (rowView(r.source, r.item)?.[k] ?? null) : ctx.item?.[k]; }
   write(path, v, ctx) {
-    const [root, k] = split2(path); if (root === 'vars') return this.vars.set(k, v); if (root === 'form') return ctx.form?.set(k, v);
+    const [root, k] = split2(path); if (root === 'vars') { this.vars.set(k, v); return this.#turned(k, ctx.node); } if (root === 'form') return ctx.form?.set(k, v);
     const r = root === 'record' ? this.recordRow(ctx) : ctx.source ? { source: ctx.source, item: ctx.item } : null; if (!r) throw new AppError('這裡沒有可以改的資料。'); const f = fieldOf(r.source, k); r.source.set(r.item.id, f?.id || k, toValues(r.source, { [k]: v })[f?.main ? 'title' : f?.id]);
   }
   // ---------- 換頁與對話框 ----------
@@ -84,25 +85,27 @@ export class Runtime {
   // ---------- 執行 ----------
   note(entry) { this.log.value = [...this.log.peek().slice(-LOG + 1), { id: ++this.n, at: Date.now(), kind: 'info', ...entry }]; }
   /** 節點發生事件。payload 會變成 {{event.…}}；ctx 是畫面給的（在哪一筆、哪個表單） */
-  fire(node, event, payload = {}, ctx = {}) { const n = typeof node === 'string' ? findNode(this.sig.peek(), node)?.node : node; return this.#top(n?.on?.[event], { ...ctx, node: n?.id, event: payload, ...(payload.item && !ctx.item ? this.#itemCtx(payload.item) : null) }, `${n?.name || compOf(n?.type)?.name || '元件'}：${event}`); }
+  fire(node, event, payload = {}, ctx = {}) { const n = typeof node === 'string' ? findNode(this.sig.peek(), node)?.node : node; return this.#top(n?.on?.[event], { ...ctx, node: n?.id, fired: event, event: payload, ...(payload.item && !ctx.item ? this.#itemCtx(payload.item) : null) }, `${n?.name || compOf(n?.type)?.name || '元件'}：${event}`); }
   /** 執行一段步驟（頁打開、資料變動、自動） */
   play(steps, ctx = {}, title = '事件') { return this.#top(steps, ctx, title); }
-  async run(action, args = {}, ctx = {}) { const a = this.sig.peek().actions.find((x) => x.id === action); if (!a) throw new AppError(`沒有「${action}」這個動作。`); const c = this.#ctx({ ...ctx, args }); await this.#top(a.steps, c, a.name, true); return c.result ?? null; }
+  async run(action, args = {}, ctx = {}) { const a = this.sig.peek().actions.find((x) => x.id === action); if (!a) throw new AppError(`沒有「${action}」這個動作。`); const c = this.#ctx({ ...ctx, args, action: a.id }); await this.#top(a.steps, c, a.name, true); return c.result ?? null; }
   #itemCtx(item) { const r = rowInfo(item); if (r) return r; if (item.kind === 'record') { const t = this.sig.peek().tables.find((x) => this.table(x.id)?.item?.(item.id)); if (t) return { item, source: this.table(t.id) }; } return { item }; }
-  #ctx(ctx) { return { ...ctx, locals: { ...ctx.locals }, run: ctx.run || { n: 0, depth: 0, on: true } }; }
+  #ctx(ctx) { return { ...ctx, locals: { ...ctx.locals }, run: ctx.run || { n: 0, depth: 0, on: true, id: ++this.runs } }; }
   async #top(steps, ctx, title, raise = false) {
-    if (!steps?.length) return; const c = ctx.run ? ctx : this.#ctx(ctx); if (c !== ctx && ctx.args) c.args = ctx.args; this.note({ kind: 'event', text: title, node: ctx.node || null }); this.busy.value++;
-    try { await this.exec(steps, c); return true; } catch (e) { if (e === STOP) return false; const text = plainError(e); this.note({ kind: 'error', text, node: ctx.node || null, step: e.step || null }); if (raise) throw e; this.ui.toast(text, { tone: 'bad' }); return false; } finally { this.busy.value--; }
+    if (!steps?.length) return; const c = ctx.run ? ctx : this.#ctx(ctx); if (c !== ctx && ctx.args) c.args = ctx.args; this.note({ kind: 'event', text: title, node: ctx.node || null, fired: ctx.fired || null, action: ctx.action || null, heard: ctx.heard || null, run: c.run.id }); this.busy.value++;
+    try { await this.exec(steps, c); return true; } catch (e) { if (e === STOP) return false; const text = plainError(e); this.note({ kind: 'error', text, node: ctx.node || null, step: e.step || null, run: c.run.id }); if (raise) throw e; this.ui.toast(text, { tone: 'bad' }); return false; } finally { this.busy.value--; }
   }
   local(ctx, name, value) { ctx.locals[name] = value; put(this.scope(ctx), name, value); }
   child(ctx, more) { const { locals, ...rest } = more; return { ...ctx, ...rest, locals: { ...ctx.locals, ...locals }, run: ctx.run }; }
   async exec(steps, ctx) {
     for (const step of steps) {
       if (!ctx.run.on || this.dead) throw STOP; if (++ctx.run.n > MAX_STEPS) throw new AppError(`做了超過 ${MAX_STEPS} 步，可能繞圈了，先停下來。`, { step }); if (ctx.run.n % 200 === 0) await new Promise((r) => setTimeout(r)); if (step.off) continue; const d = stepOf(step.do); if (!d) throw new AppError(`沒有「${step.do}」這種步驟。`, { step });
-      try { if (step.do !== 'if' && step.if !== undefined && !this.test(step.if, ctx)) continue; const t = Date.now(), value = await DO[step.do](this, step, ctx, (v) => this.resolve(v, ctx)); if (step.as && value !== undefined && step.do !== 'each') { this.local(ctx, step.as, value); } if (value !== undefined) { ctx.result = value; put(this.scope(ctx), 'result', value); } this.note({ kind: 'step', step, node: ctx.node || null, ms: Date.now() - t, value: value === undefined ? undefined : toPlain(value) }); }
+      try { if (step.do !== 'if' && step.if !== undefined && !this.test(step.if, ctx)) continue; const t = Date.now(), hit = step.do === 'if' ? this.test(step.if, ctx) : undefined, value = await DO[step.do](this, step, ctx, (v) => this.resolve(v, ctx)); if (step.as && value !== undefined && step.do !== 'each') { this.local(ctx, step.as, value); } if (value !== undefined) { ctx.result = value; put(this.scope(ctx), 'result', value); } this.note({ kind: 'step', step, shown: this.#filled(step, ctx), hit, node: ctx.node || null, action: ctx.action || null, heard: ctx.heard || null, run: ctx.run.id, ms: Date.now() - t, value: value === undefined ? undefined : toPlain(value) }); }
       catch (e) { if (e === STOP) throw e; if (e instanceof AppError && e.step) throw e; throw Object.assign(new AppError(plainError(e), { step, cause: e })); }
     }
   }
+  /** 紀錄裡寫真的用到的字（已加入「星空故事」），不是算式 */
+  #filled(step, ctx) { const keys = ['text', 'title', 'url', 'message'].filter((k) => has(step[k])); if (!keys.length) return undefined; try { return { ...step, ...Object.fromEntries(keys.map((k) => [k, String(this.resolve(step[k], ctx) ?? '')])) }; } catch { return undefined; } }
   /** 要連外面的東西前先確定允許過。測試時不問，也不會真的連出去 */
   async need(id) {
     if (this.memory) return; const app = store.peek(this.app.id) || this.app; if (app.granted?.includes(id)) return; if (id !== 'ai' ? false : ['user', 'template'].includes(app.by)) return;
@@ -117,8 +120,24 @@ export class Runtime {
     if (/sync|undo|redo|import|restore/.test(source || '')) return; const by = new Map(Object.entries(this.app.tables || {}).map(([t, c]) => [c, t]));
     for (const { before, after } of changes) { const o = after || before, table = o?.kind === 'record' && by.get(o.collectionId); if (!table) continue; const was = before && !before.deletedAt, is = after && !after.deletedAt; if (was || is) this.#react({ table, on: !was ? 'created' : !is ? 'deleted' : 'updated', item: is ? after : before, before }); }
   }
+  /** 記下改了什麼資料。同一刻動很多筆的合成一行，才不會把前面的紀錄擠掉 */
+  #tell(t, on, item, before) {
+    if (!this.told) { this.told = new Map(); queueMicrotask(() => { const all = [...this.told.values()]; this.told = null; for (const x of all) this.note({ kind: 'data', text: changeText(this, x) }); }); }
+    const k = t.id + on, x = this.told.get(k); if (x) x.n++; else this.told.set(k, { t, on, item, before, n: 1 });
+  }
+  /** 在畫面上直接撥的變數（篩選、開關、搜尋字）。連著打字只留最後的樣子，不要一個字一行 */
+  #turned(id, node = null) {
+    const { def, cell } = this.cells.get(id), text = `「${def.name || id}」改成${sayValue(cell.peek())}`, l = this.log.peek(), last = l.at(-1);
+    if (last?.bind === id) this.log.value = [...l.slice(0, -1), { ...last, text, at: Date.now() }]; else this.note({ kind: 'data', text, node, bind: id });
+  }
   // 資料變了就做的事。做的事又改到資料時會再進來，所以要有層數上限
-  #react({ table, on, item }) { if (this.dead) return; const t = this.sig.peek().tables.find((x) => x.id === table), steps = t?.on?.[on]; if (!steps?.length) return; if (this.reacting >= 4) return this.problem(new AppError(`「${t.name}」資料改了又改，先停下來。`)); this.reacting++; queueMicrotask(async () => { try { const source = this.table(table); await this.#top(steps, { item, source, event: { item: rowView(source, item) } }, `「${t.name}」${{ created: '新增了一筆', updated: '改了一筆', deleted: '刪了一筆' }[on]}`); } finally { this.reacting--; } }); }
+  #react({ table, on, item, before }) { if (this.dead) return; const t = this.sig.peek().tables.find((x) => x.id === table), steps = t?.on?.[on]; if (t) this.#tell(t, on, item, before); if (!steps?.length) return; if (this.reacting >= 4) return this.problem(new AppError(`「${t.name}」資料改了又改，先停下來。`)); this.reacting++; queueMicrotask(async () => { try { const source = this.table(table); await this.#top(steps, { item, source, heard: { table, on }, event: { item: rowView(source, item), was: before ? rowView(source, before) : null } }, `「${t.name}」${{ created: '新增了一筆', updated: '改了一筆', deleted: '刪了一筆' }[on]}`); } finally { this.reacting--; } }); }
+}
+const sayValue = (v) => (v === true ? '開' : v === false ? '關' : Array.isArray(v) ? `「${v.map((x) => x?.title ?? x).join('、').slice(0, 24)}」` : v && typeof v === 'object' ? `「${v.title || '一筆資料'}」` : `「${String(v ?? '').slice(0, 24) || '空的'}」`);
+/** 「作品」新增了一筆：星空故事；「作品」的「星空故事」狀態 想看 → 已看完 */
+function changeText(rt, { t, on, item, before, n }) {
+  const name = String(item.title || '').slice(0, 24) || '沒有名稱', src = on === 'updated' && n === 1 && before ? rt.table(t.id) : null; if (n > 1) return `「${t.name}」${{ created: '新增了', updated: '改了', deleted: '刪了' }[on]} ${n} 筆`; if (!src) return `「${t.name}」${{ created: '新增了一筆', updated: '改了一筆', deleted: '刪了一筆' }[on]}：${name}`;
+  const say = (o, f) => String(toText(f, src.get(o, f.id), src) || '空的').slice(0, 24), diff = src.fields.filter((f) => (f.main ? item.title !== before.title : JSON.stringify(item.props?.[f.id]) !== JSON.stringify(before.props?.[f.id]))).slice(0, 3).map((f) => `${f.name} ${say(before, f)} → ${say(item, f)}`); return `「${t.name}」的「${name}」${diff.join('、') || '改了'}`;
 }
 /** 真的資料庫從哪來。index.mjs 載入時接上 views/ 的來源；Node 測試只用記憶體時不需要 */
 Runtime.sources = null;
@@ -130,10 +149,12 @@ const plainError = (e) => (e instanceof ExprError || e instanceof AppError ? e.m
 const target = (rt, s, ctx, r) => { const id = r(s.id), info = rowInfo(id), t = s.table ? rt.mustTable(s.table) : ctx.source; if (!t) throw new AppError('不知道要改哪張表。'); const want = info ? info.item.id : id || (ctx.source?.id === t.id ? ctx.item?.id : rt.recordRow(ctx)?.source.id === t.id ? rt.recordRow(ctx).item.id : null); if (!want) throw new AppError('不知道是哪一筆，請填「哪一筆」。'); if (!t.item(want)) throw new AppError(`在「${t.name}」找不到這一筆，可能已經刪掉了。`); return { t, id: want }; };
 async function loop(rt, s, ctx, items, each) { const max = Math.min(+s.max || 200, MAX_LOOP); let i = 0; for (const x of items) { if (i >= max) { rt.note({ text: `到了上限 ${max} 次，先停。`, node: ctx.node }); break; } await rt.exec(s.steps || [], each(x, i++)); } return undefined; }
 const parse = (v, type) => { if (type === 'text') return typeof v === 'string' ? v : JSON.stringify(v); if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return v; } };
+// 預覽和試跑時，筆記、待辦這些芝芝真正的資料只看不寫
+const hands = (rt, s, ctx) => { const t = rt.memory && s.table && rt.spec.tables.find((x) => x.id === s.table); if (!t?.kind) return false; rt.note({ text: '（預覽）不會真的寫進去', node: ctx.node }); return true; };
 const DO = {
-  create(rt, s, ctx, r) { const t = rt.mustTable(s.table), made = t.create(toValues(t, s.values, r), { strict: true }); return rowView(rt.table(s.table), made); },
-  update(rt, s, ctx, r) { const { t, id } = target(rt, s, ctx, r), v = toValues(t, s.values, r); const main = t.fields.find((f) => f.main); t.setMany(Object.entries(v).map(([k, value]) => ({ id, field: k === 'title' ? main.id : k, value }))); const now = s.table ? rt.table(s.table) : t.again?.() || t; return rowView(now, now.item(id)); },
-  async delete(rt, s, ctx, r) { const { t, id } = target(rt, s, ctx, r); if (s.confirm && !(await rt.ui.confirm({ title: r(s.confirm), ok: '刪除', danger: true }))) throw STOP; const title = t.item(id).title; t.remove([id]); return { id, title }; },
+  create(rt, s, ctx, r) { if (hands(rt, s, ctx)) return { title: String(r(s.values)?.title || '') }; const t = rt.mustTable(s.table), made = t.create(toValues(t, s.values, r), { strict: true }); return rowView(rt.table(s.table), made); },
+  update(rt, s, ctx, r) { if (hands(rt, s, ctx)) return; const { t, id } = target(rt, s, ctx, r), v = toValues(t, s.values, r); const main = t.fields.find((f) => f.main); t.setMany(Object.entries(v).map(([k, value]) => ({ id, field: k === 'title' ? main.id : k, value }))); const now = s.table ? rt.table(s.table) : t.again?.() || t; return rowView(now, now.item(id)); },
+  async delete(rt, s, ctx, r) { if (hands(rt, s, ctx)) return; const { t, id } = target(rt, s, ctx, r); if (s.confirm && !(await rt.ui.confirm({ title: r(s.confirm), ok: '刪除', danger: true }))) throw STOP; const title = t.item(id).title; t.remove([id]); return { id, title }; },
   query(rt, s, ctx, r) { const t = rt.mustTable(s.table); return queryRows(t, s, r).items.map((it) => rowView(t, it)); },
   set(rt, s, ctx, r) { rt.vars.set(s.var, r(s.value) ?? ''); }, add(rt, s, ctx, r) { rt.vars.set(s.var, +(Number(rt.vars.get(s.var) || 0) + Number(r(s.by ?? 1))).toFixed(10)); }, toggle(rt, s) { rt.vars.set(s.var, !truthy(rt.vars.get(s.var))); },
   calc: (rt, s, ctx, r) => r(s.value), clear(rt, s, ctx) { ctx.form?.reset(); },
@@ -146,10 +167,12 @@ const DO = {
   check(rt, s, ctx) { const bad = list(s.rules).filter((rule) => !testConditions([rule], rt.scope(ctx))); if (!bad.length) return; for (const b of bad) { const k = /\{\{\s*form\.([\w\u4e00-\u9fff]+)\s*\}\}/.exec(b.left)?.[1]; if (k && ctx.form) ctx.form.errors.value = { ...ctx.form.errors.peek(), [k]: b.message || '這一欄還沒填好' }; } rt.ui.toast(bad[0].message || '有地方還沒填好', { tone: 'warn' }); throw STOP; },
   async confirm(rt, s, ctx, r) { if (await rt.ui.confirm({ title: r(s.title), text: r(s.text), ok: s.ok, danger: s.danger })) return; if (s.else?.length) await rt.exec(s.else, ctx); throw STOP; },
   async ask(rt, s, ctx, r) { const v = await rt.ui.ask({ title: r(s.title), value: r(s.value) ?? '', placeholder: s.placeholder }); if (v === null || v === undefined) throw STOP; return v; },
-  async run(rt, s, ctx, r) { const a = rt.spec.actions.find((x) => x.id === s.action); if (!a) throw new AppError(`沒有「${s.action}」這個動作。`); if (ctx.run.depth >= MAX_DEPTH) throw new AppError('動作一直叫自己，先停下來。'); ctx.run.depth++; try { const c = rt.child(ctx, { args: r(s.args) || {} }); await rt.exec(a.steps || [], c); return c.result; } finally { ctx.run.depth--; } },
+  async run(rt, s, ctx, r) { const a = rt.spec.actions.find((x) => x.id === s.action); if (!a) throw new AppError(`沒有「${s.action}」這個動作。`); if (ctx.run.depth >= MAX_DEPTH) throw new AppError('動作一直叫自己，先停下來。'); ctx.run.depth++; try { const c = rt.child(ctx, { args: r(s.args) || {}, action: a.id }); await rt.exec(a.steps || [], c); return c.result; } finally { ctx.run.depth--; } },
   async try(rt, s, ctx) { try { await rt.exec(s.steps || [], ctx); } catch (e) { if (e === STOP) throw e; rt.note({ text: `接住了：${plainError(e)}`, node: ctx.node }); rt.local(ctx, 'error', { message: plainError(e) }); await rt.exec(s.catch || [], ctx); } },
   async wait(rt, s, ctx, r) { await rt.ui.wait(Math.min(60, Math.max(0, +r(s.seconds ?? 1) || 0))); }, stop() { throw STOP; }, fail(rt, s, ctx, r) { throw new AppError(String(r(s.message) || '停下來了')); }, log(rt, s, ctx, r) { rt.note({ text: String(typeof r(s.text) === 'object' ? JSON.stringify(toPlain(r(s.text))) : r(s.text)), node: ctx.node }); },
   async http(rt, s, ctx, r) { const url = String(r(s.url) || ''); let host; try { host = new URL(url).host; } catch { throw new AppError(`「${url || '空的'}」不是完整的網址，要用 https:// 開頭。`); } if (rt.memory) { rt.note({ text: `（測試）不會真的連到 ${host}`, node: ctx.node }); return s.mock === undefined ? {} : parse(s.mock, s.as_type); } if (rt.offline.peek()) throw new AppError('現在沒有網路，連上之後再試一次。'); await rt.need('net:' + host); return rt.ui.http({ url, method: s.method || 'GET', headers: toPlain(r(s.headers)) || {}, query: toPlain(r(s.query)) || undefined, body: s.body === undefined || s.body === '' ? undefined : toPlain(parse(r(s.body), 'json')), as: s.as_type || 'json', connection: s.connection || null }); },
+  // 在這台裝置上做，不連網也不問模型
+  async digest(rt, s, ctx, r) { const { digest, noteText } = await import('./digest.mjs'), id = r(s.note); if (!id) return digest(r(s.text)); if (rt.memory) return digest(String(rt.scope(ctx).item?.excerpt || '（測試用的筆記）')); const { text, local } = noteText(id); return { ...digest(text), local }; },
   async ai(rt, s, ctx, r) { const prompt = String(r(s.prompt) || ''); if (rt.memory) { rt.note({ text: '（測試）不會真的問 AI', node: ctx.node }); return s.mock === undefined ? (s.json ? parse(s.json, 'json') : '（測試用的回答）') : parse(s.mock, s.json ? 'json' : 'text'); } if (rt.offline.peek()) throw new AppError('現在沒有網路，AI 用不了。'); await rt.need('ai'); return rt.ui.ai({ prompt, json: s.json ? parse(s.json, 'json') : null, own: rt.app?.helper }); },
   async flow(rt, s, ctx, r) { if (rt.memory) return void rt.note({ text: '（測試）不會真的執行流程', node: ctx.node }); await rt.need('flow'); return rt.ui.flow(rt.app.flows?.[s.flow] || s.flow, toPlain(r(s.data)) || {}); },
   async file(rt, s, ctx, r) { const op = s.op || 'pick'; if (op === 'save') return void rt.ui.save(String(r(s.name) || '檔案.txt'), textual(r(s.content))); if (op === 'export') return void (await rt.ui.exportTable(rt.mustTable(s.table), s.format || 'csv')); if (op === 'import') return void (await rt.ui.importTable(rt.mustTable(s.table))); const files = await rt.ui.pick({ accept: s.accept || '', text: op === 'text' }); if (!files?.length) throw STOP; return op === 'text' ? files[0] : files; },

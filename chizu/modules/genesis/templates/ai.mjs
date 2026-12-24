@@ -1,5 +1,5 @@
 // AI 工具：翻譯、寫作、研究。沒有接模型時照樣能用：翻譯開網站、寫作與研究先記下來
-import { template, el, box, from, bind, show, css, on, click, go, to, open, tell, set, make, put, run, ding, iff, F, pick, link, T, V, P, record, adder, plus, day, aria } from './kit.mjs';
+import { template, el, box, from, bind, show, css, on, click, go, to, close, open, tell, set, make, put, run, ding, iff, F, pick, link, T, V, P, record, adder, plus, day, aria } from './kit.mjs';
 
 const TONGUES = ['英文', '日文', '韓文', '繁體中文', '法文', '西班牙文'], CODE = 'switch(vars.to, "英文", "en", "日文", "ja", "韓文", "ko", "法文", "fr", "西班牙文", "es", "zh-TW")';
 const translate = template({ id: 'translate', name: '翻譯桌', group: 'ai', icon: 'languages', color: 'sea', main: 'phrases', desc: '翻完的句子，順手收起來', words: '翻譯 語言 英文 日文 中翻英 外文 句子 潤稿 出國 口譯 translate', helper: ['翻譯員', '要翻成哪一種？', '你是翻譯。先給自然的譯文，再用一句話解釋最難的地方。'] }, () => ({
@@ -15,7 +15,7 @@ const translate = template({ id: 'translate', name: '翻譯桌', group: 'ai', ic
 }));
 
 const ASKS = [['順一順', '把這段文字順過，意思不變，保留作者的口氣，只回改好的文字'], ['短一點', '把這段文字濃縮成三句話以內'], ['列大綱', '把這段文字整理成條列的大綱'], ['想三個標題', '替這段文字想三個標題，一行一個']];
-const writer = template({ id: 'writer', name: '寫作桌', group: 'ai', icon: 'pen-line', color: 'cheese', main: 'drafts', desc: '先寫再說，卡住了再叫芝芝', words: '寫作 文案 摘要 作文 文章 潤飾 改寫 標題 草稿 小說 大綱 貼文 總結', helper: ['編輯', '寫到哪裡卡住了？', '你是編輯，先說好的地方，再說一個可以更好的地方。'] }, () => ({
+const writer = template({ id: 'writer', name: '寫作桌', group: 'ai', icon: 'pen-line', color: 'cheese', main: 'drafts', desc: '先寫再說，卡住了再叫芝芝', words: '寫作 文案 作文 文章 潤飾 改寫 標題 草稿 小說 大綱 貼文', helper: ['編輯', '寫到哪裡卡住了？', '你是編輯，先說好的地方，再說一個可以更好的地方。'] }, () => ({
   theme: { id: 'auto', font: 'serif' },
   tables: [T('drafts', '草稿', 'file-text', '標題', [F('body', '內文', 'longtext'), pick('kind', '寫的是', ['文章|cheese', '貼文|strawberry', '故事|taro', '報告|sea', '信|matcha'], { def: '文章' }), F('goal', '想寫幾個字', 'number', { def: 500 }), F('idea', '芝芝的建議', 'longtext'), F('done', '寫完了', 'check')], [{ title: '關於冬天的早晨', body: '鬧鐘還沒響，窗外已經有人在掃落葉。', kind: '文章', goal: 300 }])],
   pages: [
@@ -37,4 +37,23 @@ const research = template({ id: 'research', name: '研究桌', group: 'ai', icon
   dialogs: [{ id: 'add', title: '加一個來源', children: [el('form', { table: 'sources', fields: ['title', 'url', 'who', 'point', 'quote', 'trust'], submit: '加入' }, on('submit', make('sources', { title: '{{event.values.title}}', url: '{{event.values.url}}', who: '{{event.values.who}}', point: '{{event.values.point}}', quote: '{{event.values.quote}}', trust: '{{event.values.trust}}', topic: '{{params.topic}}' }), { do: 'close' }, tell('收進來了')))] }]
 }));
 
-export default [translate, writer, research];
+const FOUND = { title: '{{got.title}}', points: '{{got.points | list}}', todos: '{{got.todos | list}}', asks: '{{got.asks | list}}', how: '{{how}}' };
+const digest = template({ id: 'digest', name: '摘要桌', group: 'ai', icon: 'list-collapse', color: 'matcha', main: 'digests', desc: '長文貼進來，留下重點、待辦和問題', words: '摘要 總結 重點整理 整理重點 摘要工具 文章摘要 會議摘要 懶人包 重點 大意 精華 summary', helper: ['速讀員', '要幫你找哪一篇的重點？', '你只根據存下來的原文和重點回答，沒寫到的就說沒有。', '最近整理過的有哪些待辦？'] }, () => ({
+  theme: { id: 'auto', accent: '#a9c79b' },
+  tables: [T('digests', '摘要', 'list-collapse', '標題', [F('source', '原文', 'longtext'), F('points', '重點', 'longtext'), F('todos', '待辦', 'longtext'), F('asks', '問題', 'longtext'), F('from', '從哪來'), F('how', '怎麼整理的'), F('local', '只在這台裝置整理', 'check'), F('day', '哪天', 'date', { def: 'today' })], [{ title: '社區讀書會討論', source: '下個月的書選了《小王子》。小滿負責印講義，阿寧去借場地。大家覺得時間改到週六早上比較好。要不要開放小朋友一起來？', points: '- 下個月讀《小王子》\n- 時間改到週六早上比較好', todos: '- 小滿印講義\n- 阿寧借場地', asks: '- 要不要開放小朋友一起來？', how: '在這台裝置上整理的' }]), { id: 'notes', kind: 'note' }, { id: 'todo', kind: 'task' }],
+  vars: [V('src', '要整理的文字'), V('from', '從哪來'), V('local', '只在這台裝置整理', 'bool', false, true), V('q', '找筆記'), V('find', '找以前的')],
+  pages: [
+    P('home', '整理', 'list-collapse', [el('textarea', { placeholder: '貼上文章、會議紀錄、很長的訊息…', rows: 9 }, bind('vars.src'), aria('要整理的文字'), css({ mt: 12 })), box('row', { gap: 8 }, [el('button', { text: '整理', icon: 'list-collapse', kind: 'primary' }, click(run('sum', { text: '{{vars.src}}', from: '{{vars.from}}', local: '{{vars.local}}' }))), el('button', { text: '選一則筆記', icon: 'notebook-text', kind: 'plain' }, click(open('pick')))]), el('toggle', { label: '只在這台裝置整理' }, bind('vars.local')), el('text', { text: '{{if(vars.local, "文字不會送出去，從原文挑出重點。", "有接模型就送給它整理；沒接就從原文挑出重點。")}}', size: 's' }), box('section', { title: '剛整理的' }, [el('list', { title: '{{item.title}}', sub: '{{item.how}}', meta: '{{item.day | date:"M月D日"}}', empty: '整理過的會留在這裡' }, from('digests', { sort: [{ field: 'createdAt', dir: 'desc' }], limit: 5 }), click(go('one')))])], { header: 'none', width: 'narrow' }),
+    P('all', '整理過的', 'archive', [el('search', { placeholder: '找標題、重點或原文' }, bind('vars.find')), el('list', { title: '{{item.title}}', sub: '{{item.from}}', meta: '{{item.day | date:"M月D日"}}', empty: '沒有找到' }, from('digests', { search: '{{vars.find}}', sort: [{ field: 'createdAt', dir: 'desc' }] }), click(go('one')))], { width: 'narrow' }),
+    record('one', 'digests', '份摘要', [el('heading', { level: 1, text: '{{record.title}}', sub: '{{record.how}}{{if(record.from != "", "・來自「" & record.from & "」", "")}}' }), box('section', { title: '重點' }, [el('markdown', { text: '{{record.points}}' })]), box('section', { title: '待辦' }, [el('markdown', { text: '{{record.todos}}' }), el('button', { text: '加進芝芝的待辦', icon: 'list-plus', size: 's' }, css({ align: 'start' }), click(run('send', { text: '{{record.todos}}' })))], show('record.todos != ""')), box('section', { title: '問題' }, [el('markdown', { text: '{{record.asks}}' })], show('record.asks != ""')), box('row', { gap: 8 }, [el('button', { text: '複製', icon: 'copy', size: 's' }, click({ do: 'copy', text: '{{record.title}}\n{{record.points}}' }, tell('複製好了'))), el('button', { text: '再整理一次', icon: 'refresh-cw', size: 's' }, click(run('sum', { text: '{{record.source}}', id: '{{params.id}}', local: '{{record.local}}' })))]), box('fold', { title: '原文' }, [el('text', { text: '{{record.source}}' })]), box('fold', { title: '自己改' }, [el('detail', { table: 'digests', record: '{{params.id}}', fields: ['title', 'points', 'todos', 'asks', 'local'], edit: true })])])
+  ],
+  dialogs: [{ id: 'pick', title: '選一則筆記', children: [el('search', { placeholder: '找筆記' }, bind('vars.q')), el('list', { title: '{{item.title}}', sub: '{{item.excerpt}}', empty: '沒有找到筆記' }, from('notes', { search: '{{vars.q}}', sort: [{ field: 'updatedAt', dir: 'desc' }], limit: 30 }), click({ do: 'digest', note: '{{item.id}}', as: 'got' }, set('src', '{{got.text}}'), set('from', '{{item.title}}'), iff('got.local', [set('local', true)]), close))] }],
+  actions: [
+    { id: 'sum', name: '整理重點', args: ['text', 'from', 'id', 'local'], steps: [{ do: 'check', rules: [{ left: '{{args.text}}', op: 'filled', message: '先貼上文字，或選一則筆記' }] },
+      { do: 'try', steps: [{ do: 'fail', if: '{{args.local}}', message: '只在這台裝置整理' }, { do: 'ai', prompt: '把下面這段文字整理好，只根據原文，不要補充。title 是 20 字以內的標題；points 是 3 到 5 個重點；todos 是文中提到要做的事，有人名和日期就寫進去，沒有就給空的；asks 是還沒有答案的問題，沒有就給空的。\n{{args.text}}', json: { title: '', points: [''], todos: [''], asks: [''] }, as: 'got', mock: { title: '示範的標題', points: ['示範的重點'], todos: [], asks: [] } }, { do: 'calc', value: '模型整理的', as: 'how' }], catch: [{ do: 'digest', text: '{{args.text}}', as: 'got' }, { do: 'calc', value: '在這台裝置上整理的', as: 'how' }] },
+      iff('args.id != ""', [put('digests', FOUND, '{{args.id}}'), tell('重新整理好了')], [make('digests', { ...FOUND, source: '{{args.text}}', from: '{{args.from}}', local: '{{args.local}}' }, 'made'), set('src', ''), set('from', ''), go('one', '{{made.id}}')])] },
+    { id: 'send', name: '加進芝芝的待辦', args: ['text'], steps: [{ do: 'each', list: '{{split(args.text, char(10))}}', as: 'line', steps: [make('todo', { title: '{{mid(line, 3, 200)}}' })] }, tell('加進待辦了')] }
+  ]
+}));
+
+export default [translate, writer, digest, research];

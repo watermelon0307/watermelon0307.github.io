@@ -1,7 +1,7 @@
 // 日程的詳細小卡：什麼時候、在哪、要帶什麼，加上現在最可能要按的那幾顆按鈕。桌面在點的地方彈出，手機從底部升起。
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { titleOf, iconOf } from '../../core/registry.mjs';
+import { isOn, titleOf, iconOf } from '../../core/registry.mjs';
 import { calTz, occurrenceByKey, editEvent, setTaskDone, isTaskOpen } from '../../core/agenda.mjs';
 import { today, diffDays, addDays, addMinutes, diffMinutes, startOfWeek, fmtDuration } from '../../core/time.mjs';
 import { Icon, IconBtn, Btn, Chip, Cat, Check, Note, Clamp, MonthCal, Relations, addLink, openObject, popover, dialog, menu, toast, lightbox, download, useNow, useAsync, isPhone, cx } from '../../core/ui.mjs';
@@ -15,6 +15,7 @@ import { zoneName } from './create/zones.mjs';
 import { sayDay, sayRepeat, sayRemind, sayStart, saySpan, localDay, localTime, STATUS } from './create/words.mjs';
 import { roadWord } from './plan/road.mjs';
 import { sayRange } from './plan/range.mjs';
+import { sayFlows } from './create/flows.mjs';
 
 export function openDetail(o, anchor) {
   if (!o || typeof o === 'string') { toast('這個日程已經不在了。', { tone: 'warn' }); return Promise.resolve(); }
@@ -56,6 +57,7 @@ function Card({ k, close }) {
       ${facts.length > 0 && html`<${Fact} icon=${templateOf(ev.template)?.icon || 'list'}><dl class="cm-dl">${facts.map((f) => html`<div key=${f.id}><dt>${f.label}</dt><dd>${f.value}</dd></div>`)}</dl></${Fact}>`}
       ${ev.flexibility !== 'fixed' && sayRange(ev.constraints) && s !== 'done' && html`<${Fact} icon="move">可以挪到 ${sayRange(ev.constraints)}</${Fact}>`}
       ${ev.reminders?.length > 0 && s !== 'done' && html`<${Fact} icon="bell">${ev.reminders.map((r) => sayRemind(r.offsetMinutes) + (r.text ? `「${r.text}」` : '')).join('、')}</${Fact}>`}
+      ${ev.flows?.length > 0 && s !== 'done' && html`<${Fact} icon="workflow">${sayFlows(ev.flows)}</${Fact}>`}
       ${ev.description && html`<${Fact} icon="notepad-text"><${Clamp} lines=${5}>${ev.description}</${Clamp}></${Fact}>`}
       ${ev.dependsOn?.length > 0 && html`<${Waiting} ev=${ev} />`}
       ${ev.attachments?.length > 0 && html`<${Fact} icon="paperclip"><div class="cz-chips">${ev.attachments.map((a) => html`<${Chip} key=${a.blobId} onClick=${() => openFile(a, ev.attachments)}>${a.name || '附件'}</${Chip}>`)}</div></${Fact}>`}
@@ -87,6 +89,7 @@ function moreMenu(o, { close, locked, moved }) {
     !locked && { label: '移到別天', icon: 'calendar-arrow-down', run: async () => moved(await moveDay(o)) }, { label: '複製', icon: 'copy', run: x('copy') },
     { label: '加進手機行事曆', icon: 'smartphone', hint: '芝芝關著也會響', run: x('export', { full: true }) }, { label: '分享', icon: 'share-2', sub: [{ label: '分享卡', icon: 'image', run: x('card') }, { label: 'QR 圖', icon: 'qr-code', run: x('qr') }, { label: '複製文字', icon: 'clipboard', run: async () => (await import('./extras/who.mjs')).copyShare(o) }, { label: '投票選時間', icon: 'vote', run: x('vote') }] },
     !locked && { label: '準備與安排', icon: 'package', sub: [{ label: '準備包', icon: 'package', hint: '把用得到的收在一起', run: x('pack') }, { label: '疊在一起', icon: 'layers', hint: '順路或同時做的事收成一疊', run: x('stack') }, ev.flexibility === 'tentative' && { label: '確定下來', icon: 'calendar-check', run: () => { editEvent(o, { flexibility: 'fixed', busy: 'busy' }, { scope: 'all', label: '確定日程' }); toast('已確定，會擋住這段時間', { undo: true }); } }, { label: '轉成待辦', icon: 'list-checks', run: () => { const t = store.create('task', { title: titleOf(ev), plannedAt: o.allDay ? null : o.startAt, due: localDay(o.startAt), estimate: o.allDay ? null : diffMinutes(o.startAt, o.endAt), links: [{ to: ev.id, rel: '來源' }] }, { label: '轉成待辦' }); toast(`已加到待辦「${titleOf(t)}」`, { undo: true }); } }].filter(Boolean) },
+    isOn('notes') && { label: '做成筆記', icon: 'file-pen-line', hint: '時間、地點和準備事項帶過去', run: async () => { const { note, had } = await (await import('./to-note.mjs')).noteFromEvent(o); close(); if (!had) toast('做成筆記了', { undo: true }); openObject(note); } },
     next && { label: `接著：${titleOf(next.event)}`, icon: 'git-branch', run: out(() => openDetail(next)) }, !locked && { label: '歷史', icon: 'history', hint: '看改過什麼、回到以前', run: x('history') }, '-',
     !locked && { label: isSeries(ev) ? '刪除…' : '刪除', icon: 'trash-2', danger: true, run: async () => { if (await removeEvent(o)) close(); } }
   ].filter(Boolean);

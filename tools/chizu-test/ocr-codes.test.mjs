@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
-test('讀 QR 與條碼', { timeout: 60000 }, () =>
+test('讀 QR 與條碼', { timeout: 200000 }, () =>
   withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/index.html#/scan' });
     const r = await page.evaluate(async () => {

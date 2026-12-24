@@ -18,7 +18,7 @@ export function nextRuns(flow, { count = 5, from = nowISO(), until } = {}) {
   return timesOf(flow, { from, count, until: until ? toISO(new Date(Date.parse(from) + until * 86400000)) : null });
 }
 
-const WEEK = ['', '一', '二', '三', '四', '五', '六', '日'], NAMES = { manual: '你按的時候', voice: '說出口令時', hotkey: '按快捷鍵時', 'note.created': '新增筆記時', 'note.updated': '筆記更新時', 'task.created': '新增待辦時', 'task.done': '完成待辦時', 'task.due': '待辦快到期時', 'event.start': '日程開始前', 'event.end': '日程結束時', 'file.added': '新增檔案時', 'record.changed': '資料庫變動時', mail: '收到新信時', webhook: '收到外部資料時', rss: '有新文章時', github: 'GitHub 有動態時', location: '到達或離開某個地方時', nfc: '靠近 NFC 標籤時', device: '裝置狀態改變時', 'app.open': '打開芝芝時', 'flow.done': '另一條流程跑完時' };
+const WEEK = ['', '一', '二', '三', '四', '五', '六', '日'], NAMES = { manual: '你按的時候', voice: '說出口令時', hotkey: '按快捷鍵時', 'note.created': '新增筆記時', 'note.updated': '筆記更新時', 'task.created': '新增待辦時', 'task.done': '完成待辦時', 'task.due': '待辦快到期時', 'event.start': '日程開始前', 'event.end': '日程結束時', 'event.done': '日程標記完成時', 'file.added': '新增檔案時', 'record.changed': '資料庫變動時', mail: '收到新信時', webhook: '收到外部資料時', rss: '有新文章時', github: 'GitHub 有動態時', location: '到達或離開某個地方時', nfc: '靠近 NFC 標籤時', device: '裝置狀態改變時', 'app.open': '打開芝芝時', 'flow.done': '另一條流程跑完時' };
 function plainText(t) {
   if (t.type === 'once') return t.at ? `${fmtRelDay(dateOf(t.at))} ${timeOf(t.at)}，一次` : '還沒選時間';
   if (t.type === 'schedule') { try { return t.cron ? describeCron(t.cron) : '還沒設定排程'; } catch { return '排程寫法有錯'; } }

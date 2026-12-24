@@ -3,7 +3,8 @@ import { toast, prompt, confirm, pickFiles } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { settings } from '../../core/settings.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { isOn, titleOf } from '../../core/registry.mjs';
+import { go } from '../../core/router.mjs';
 import { BACKS } from './session.mjs';
 import { plain } from './adjust.mjs';
 import { GROUPS } from './data.mjs';
@@ -13,6 +14,8 @@ import { savePNG, savePDF, saveProject, saveOriginal } from './out.mjs';
 
 const openFile = async (s) => { await takeFiles(s, [...(await pickFiles({ accept: '.chizuref,.zip' }))]); };
 
+/** 先把還沒存的改動存好，再整理成筆記 */
+async function toNote(s, pane, ids = null) { try { s.flush(); const n = await (await import('./to-note.mjs')).noteFromBoard(s.obj.id, ids); toast('做成筆記了', { icon: 'check', undo: true }); if (pane) pane.go('#/notes/' + n.id); else go('#/notes/' + n.id); } catch (e) { toast(e.message, { tone: 'warn' }); } }
 // ── 板子本身 ──
 export async function renameBoard(o) {
   const title = await prompt({ title: '板子的名稱', value: titleOf(o), ok: '改名' });
@@ -41,6 +44,7 @@ export function boardMenu(s, pane) {
     o && { label: '改名', icon: 'pencil', run: () => renameBoard(o) },
     o && { label: '分組', icon: 'folder', sub: groupMenu(o) },
     o && { label: '排整理時間', icon: 'calendar-plus', run: () => import('./plan.mjs').then((m) => m.openPlan(o)) },
+    o && isOn('notes') && s.count.peek() > 0 && { label: '做成筆記', icon: 'file-pen-line', run: () => toNote(s, pane) },
     '-',
     s.count.peek() > 0 && { label: '看全部', icon: 'maximize', keys: 'F', run: () => s.surface.fit(undefined, { maxZoom: 2 }) },
     s.count.peek() > 0 && { label: '量比例', icon: 'ruler', keys: 'R', run: () => { s.surface.clear(); s.panel.value = 'measure'; } },
@@ -97,6 +101,7 @@ export function pictureMenu(s) {
     one?.data.from && { label: '打開來源網頁', icon: 'external-link', run: () => window.open(one.data.from, '_blank', 'noopener') },
     one && !one.data.media && { label: '複製圖片', icon: 'copy', run: () => copyPicture(one) },
     one && { label: one.data.media?.type === 'video' ? '存原影片' : '存原圖', icon: 'download', run: () => saveOriginal(one) },
+    isOn('notes') && { label: ids.length > 1 ? '這幾張做成筆記' : '做成筆記', icon: 'file-pen-line', run: () => toNote(s, null, ids) },
     canFloat() && { label: ids.length > 1 ? '這幾張放進小窗' : '放進小窗', icon: 'picture-in-picture-2', run: () => floatPictures(s, ids) },
     '-'
   ];

@@ -17,10 +17,10 @@ export function linksIn(note) {
     if ((b.type === 'ref' || b.type === 'synced') && b.to) add({ id: b.to, block: b.blockId || null, text: '' });
     for (const s of wordsIn(b)) {
       if (!/\[\[|\(\(b_|\]\(#\//.test(s)) continue;
-      const text = plain(s);
-      for (const m of s.matchAll(WIKI)) if (m[1].trim()) add({ to: norm(m[1]), name: m[1].trim(), text });
-      for (const m of s.matchAll(REF)) add({ block: m[1], text });
-      for (const m of s.matchAll(HREF)) add({ id: m[1], text });
+      const text = plain(s), raw = REF.test(s) ? s : ''; REF.lastIndex = 0;
+      for (const m of s.matchAll(WIKI)) if (m[1].trim()) add({ to: norm(m[1]), name: m[1].trim(), text, raw });
+      for (const m of s.matchAll(REF)) add({ block: m[1], text, raw });
+      for (const m of s.matchAll(HREF)) add({ id: m[1], text, raw });
     }
   });
   cache.set(note, out);
@@ -29,6 +29,8 @@ export function linksIn(note) {
 const owns = new WeakMap();
 const blockIds = (note) => { if (!owns.has(note)) { const s = new Set(); eachBlock(note.blocks, (b) => s.add(b.id)); owns.set(note, s); } return owns.get(note); };
 
+/** 摘句裡夾著區塊引用的地方，換成被引用的那幾個字，不然句子中間會空一段 */
+const withQuotes = (s) => plain(s.replace(REF, (_, id) => { let t = ''; const n = homeOfBlock(id); if (n && !n.sealed) eachBlock(n.blocks, (b) => { if (b.id === id) t = plain(b.content || ''); }); return t ? `「${t.slice(0, 60)}」` : ''; }));
 /** 連到這則的筆記：[{ note, hits:[{ at, text }] }]。用 [[名稱]]、區塊引用、一般連結都算 */
 export function backlinksOf(id) {
   const me = store.get(id);
@@ -37,7 +39,7 @@ export function backlinksOf(id) {
   for (const n of store.all('note')) {
     if (n.id === id) continue;
     const hits = linksIn(n).filter((l) => (name && l.to === name) || l.id === id || (l.block && mine.has(l.block)));
-    if (hits.length) out.push({ note: n, hits });
+    if (hits.length) out.push({ note: n, hits: hits.map((h) => (h.raw ? { ...h, text: withQuotes(h.raw) } : h)) });
   }
   return out.sort((a, b) => (a.note.updatedAt < b.note.updatedAt ? 1 : -1));
 }

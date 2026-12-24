@@ -38,7 +38,7 @@ export default function About() {
     if (!r) { set(false); return setSay(online.peek() ? '這裡沒有裝離線功能，重新整理就是最新的。' : '現在沒有網路，連上再檢查。'); }
     try { await r.update(); await new Promise((ok) => { const w = r.installing; if (!w) return ok(); const t = setTimeout(ok, 20000); w.addEventListener('statechange', () => { if (w.state !== 'installing') { clearTimeout(t); ok(); } }); }); setSay(update.peek() ? '' : '已經是最新的了。'); } catch { setSay('現在連不上，晚一點再檢查。'); } set(false);
   };
-  return html`<div class="st-app" data-set="version"><${Face} size=${76} /><h2>芝芝 CHIZU</h2><p>把零碎的生活，整理成一塊完整的起司。</p><p>${v ? `版本 ${v}` : ' '}${say ? `・${say}` : ''}</p>${fresh ? html`<${Btn} kind="primary" icon="refresh-cw" onClick=${() => fresh()}>更新到新版本</${Btn}>` : html`<${Btn} size="s" busy=${busy} onClick=${look}>檢查更新</${Btn}>`}</div>
+  return html`<div class="st-app" data-set="version"><${Face} size=${76} /><h2>芝芝 CHIZU</h2><p>把零碎的生活，整理成一塊完整的起司。</p><p class="cz-dim">起司 CHEESE 工作室・《餘溫》旗下的獨立工具</p><p>${v ? `版本 ${v}` : ' '}${say ? `・${say}` : ''}</p>${fresh ? html`<${Btn} kind="primary" icon="refresh-cw" onClick=${() => fresh()}>更新到新版本</${Btn}>` : html`<${Btn} size="s" busy=${busy} onClick=${look}>檢查更新</${Btn}>`}</div>
     <${Group}><${Jump} id="licenses" icon="scale" title="開放原始碼授權" onClick=${licenses} /><${Jump} id="diag" icon="stethoscope" title="複製診斷資訊" sub="回報問題時用，沒有你寫的內容" onClick=${openDiag} /></${Group}>
     <p class="st-say">你的內容存在這台裝置的瀏覽器裡。芝芝不放追蹤，也不會自己把內容傳出去；只有你接上的服務，才會收到你要它處理的東西。</p>`;
 }

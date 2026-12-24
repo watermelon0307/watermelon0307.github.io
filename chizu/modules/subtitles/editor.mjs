@@ -60,7 +60,7 @@ function Desk({ o, track, pane }) {
     focus = useRef(),
     view = useRef(),
     [tall, setTall] = useState(0),
-    low = pane.width > 620 && innerHeight < 480, // 手機橫著拿：左邊影片和時間軸，右邊每一句
+    low = pane.width > 620 && (pane.height || innerHeight) < 480, // 手機橫著拿、分割成矮矮的一格：左邊影片和時間軸，右邊每一句
     one = low || pane.size === 'narrow' || pane.width < 900,
     issues = useMemo(() => checkAll(items), [items]),
     i = items.findIndex((x) => x.id === sel),

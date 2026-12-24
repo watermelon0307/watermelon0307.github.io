@@ -1,12 +1,12 @@
 // 劇本變分鏡：一場一場、一句一句拆開，秒數先照字數估。也可以把分支劇情拆成分鏡。
 import { html, useMemo, useState } from '../../core/lib.mjs';
-import { Area, Btn, sheet, toast, loadCSS } from '../../core/ui.mjs';
+import { Area, Btn, pickObject, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { castFor, create, newShot, save } from './data.mjs';
 import { store } from '../../core/store.mjs';
 import { readLines } from './model.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
-const secs = (t, min = 1.5) => Math.max(min, Math.round(([...String(t)].length / 4.5) * 2) / 2);
+export const secs = (t, min = 1.5) => Math.max(min, Math.round(([...String(t)].length / 4.5) * 2) / 2);
 /** 純函式。認得：「場景一　海灘　清晨」「【海灘】」「△ 動作」「（動作）」「名字：台詞」「音效：潮聲」；其他當動作 */
 export function scriptShots(text, cast = []) {
   const out = []; let scene = '', fresh = false; const push = (d) => { out.push(newShot({ scene, size: fresh ? '遠景' : d.line ? '近景' : '中景', ...d })); fresh = false; };
@@ -25,7 +25,8 @@ export function fromStory(story) {
 }
 function Paste({ workId, done }) {
   const [t, set] = useState(''), list = useMemo(() => scriptShots(t, castFor({ workId })), [t]);
-  return html`<div class="ju-ask"><${Area} value=${t} rows=${9} max=${420} auto placeholder=${'場景一　退潮的海灘　清晨\n△ 石板路從水裡露出來。\n沈渡：第一天上班，千萬不要遲到。\n音效：遠遠的潮聲'} aria-label="劇本" onInput=${set} /><${Btn} kind="primary" size="l" block disabled=${!list.length} onClick=${() => done(list)}>${list.length ? `拆成 ${list.length} 格` : '貼上劇本'}</${Btn}></div>`;
+  const take = async (e) => { const o = await pickObject(e.currentTarget, { kinds: ['note'], title: '從哪一則筆記' }); if (!o) return; const { blockShots } = await import('./note-in.mjs'), shots = store.peek(o.id)?.sealed ? [] : blockShots(store.peek(o.id)?.blocks, castFor({ workId })); if (shots.length) done(shots, o); else toast('這則筆記還沒有可以拆成分鏡的內容', { tone: 'warn' }); };
+  return html`<div class="ju-ask"><${Area} value=${t} rows=${9} max=${420} auto placeholder=${'場景一　退潮的海灘　清晨\n△ 石板路從水裡露出來。\n沈渡：第一天上班，千萬不要遲到。\n音效：遠遠的潮聲'} aria-label="劇本" onInput=${set} />${!t.trim() && html`<${Btn} icon="notebook-pen" block onClick=${take}>從筆記拿</${Btn}>`}<${Btn} kind="primary" size="l" block disabled=${!list.length} onClick=${() => done(list)}>${list.length ? `拆成 ${list.length} 格` : '貼上劇本'}</${Btn}></div>`;
 }
-export const pasteScript = (workId = null) => sheet(({ close }) => html`<${Paste} workId=${workId} done=${(shots) => close(create('shots', { workId, shots }))} />`, { title: '劇本拆成分鏡', size: 'm' }).done;
+export const pasteScript = (workId = null) => sheet(({ close }) => html`<${Paste} workId=${workId} done=${(shots, note) => close(create('shots', { workId, shots, ...(note && { title: `${note.title || '筆記'} 分鏡`, fromNote: note.id }) }))} />`, { title: '劇本拆成分鏡', size: 'm' }).done;
 export const pasteInto = (b) => sheet(({ close }) => html`<${Paste} workId=${b.workId} done=${(shots) => { const now = store.peek(b.id).shots || [], keep = now.filter((s) => s.act || s.line || s.pic || s.ink || s.thumb); save(b.id, { shots: [...keep, ...shots] }, '貼上劇本'); toast(`加了 ${shots.length} 格`, { undo: true }); close(); }} />`, { title: '貼上劇本', size: 'm' });

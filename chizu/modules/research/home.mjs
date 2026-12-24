@@ -6,7 +6,8 @@ import { has, foldReady } from '../../core/find.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { Page, Btn, IconBtn, Seg, Search, Field, Input, Area, Options, Empty, menu, sheet, toast, confirm, download, useMore, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { rooms, sources, quotesOf, addRoom, dropRoom, statOf } from './data.mjs';
+import { rooms, sources, sourcesOf, quotesOf, eventsOf, addRoom, dropRoom, statOf, shortOf, peek } from './data.mjs';
+import { whenText } from './events.mjs';
 import { Balance, SourceRow } from './parts.mjs';
 import { openAdd, importFiles } from './add.mjs';
 import { toBib } from './cite/bib.mjs';
@@ -33,6 +34,13 @@ function Library() {
   if (!all.length) return html`<${Empty} icon="book-marked" title="文獻庫是空的" text="貼上 DOI、ISBN 或網址就能加一份，也可以匯入 BibTeX、RIS 檔。" action=${html`<${Btn} onClick=${() => openAdd()}>加一個來源</${Btn}>`} />`;
   return html`<div class="rs-find"><${Search} value=${q} onInput=${setQ} placeholder="找題名、作者、期刊、年份" /></div>${list.slice(0, n).map((s) => html`<${SourceRow} key=${s.id} s=${s} n=${quotesOf(s.id).length} />`)}${mark}${!list.length && html`<${Empty} small icon="magnifying-glass" title="找不到" />`}`;
 }
+// 試算表會把 = 開頭的字當成公式算，前面加一撇
+const cell = (v) => { const s = String(v ?? ''), safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
+/** 時間軸表格：給人看的時間之外，另外留一欄排得了順序的 */
+export const eventsCsv = (events, nameOf) => '\ufeff' + [['時間', '開始', '結束', '發生了什麼', '出自', '在哪裡', '原文'], ...events.map((e) => [whenText(e), e.from.replace(/^-/, '前'), (e.to || '').replace(/^-/, '前'), e.text, e.sourceId ? nameOf(e.sourceId) : '', e.at, e.quote])].map((r) => r.map(cell).join(',')).join('\r\n');
+const nameOf = (id) => { const s = peek(id); return s && !s.deletedAt ? shortOf(s) : ''; };
+/** 一個題目的匯出：書目，有記事件的再加時間軸 */
+export const roomExport = (r) => { const name = r.title.slice(0, 40), ev = eventsOf(r), src = sourcesOf(r.id); return [...(src.length ? exportMenu(src, name) : []), ...(ev.length ? [{ label: '匯出時間軸（CSV）', icon: 'download', run: () => download(eventsCsv(ev, nameOf), name + '・時間軸.csv', 'text/csv;charset=utf-8') }] : [])]; };
 export const exportMenu = (list, name = '參考書目') => [{ label: '匯出 BibTeX', icon: 'download', run: () => download(toBib(list), name + '.bib', 'application/x-bibtex;charset=utf-8') }, { label: '匯出 RIS', icon: 'download', run: () => download(toRis(list), name + '.ris', 'application/x-research-info-systems;charset=utf-8') }];
 export function Home({ tab, query }) {
   const pane = usePane(), lib = tab === 'library', all = sources();

@@ -9,6 +9,7 @@ import { go } from '../../../core/router.mjs';
 import { BlockEditor } from '../../../editor/index.mjs';
 import { blockType, blocksSig } from '../../../editor/registry.mjs';
 import { nameOf } from '../data.mjs';
+import { useRemarkBox } from '../page/remarks.mjs';
 import '../../../editor/blocks/index.mjs';
 loadCSS(new URL('./style.css', import.meta.url).href);
 
@@ -33,7 +34,7 @@ export function withZone(b, zone) { if ((b.zone || null) === zone) return b; let
 /** 標題下面的文字：就是平常的編輯器，多認得時間連結 */
 export function Text({ note, seek, ...p }) {
   const link = (x) => { if (seek && onTime(seek)(x)) return true; if (x.type === 'tag') { go('#/notes/tag/' + encodeURIComponent(x.tag)); return true; } return false; };
-  return html`<${BlockEditor} noteId=${note.id} label=${nameOf(note)} checkable onLink=${link} ...${p} />`;
+  return html`<${BlockEditor} noteId=${note.id} label=${nameOf(note)} checkable onLink=${link} ...${useRemarkBox()} ...${p} />`;
 }
 /** 直接用編輯器裡那種區塊的樣子（播放器…），不另外做一份 */
 export function Piece({ block, onChange, readOnly }) {

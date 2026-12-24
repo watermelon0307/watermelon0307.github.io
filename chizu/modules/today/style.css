@@ -1,6 +1,6 @@
 /* 今日 */
 .td-in { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; padding-top: calc(14px + var(--safe-t)); } .td-in > * { min-width: 0; }
-.td-h { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-right: -8px; } .td-d { flex: 1; min-width: 0; font-size: .875rem; line-height: 1.5; color: var(--ink-2); } .td-h h1 { flex-basis: 100%; font-size: var(--fs-h); line-height: 1.35; text-wrap: balance; }
+.td-h { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-right: -8px; } .td-d { flex: 1; min-width: 0; font-size: .875rem; line-height: 1.5; color: var(--ink-2); } .td-h h1 { flex-basis: 100%; font-size: var(--fs-h); line-height: 1.35; text-wrap: balance; } .sh-second .td-h > :nth-last-child(2) { margin-right: calc(var(--pane-end) - 2px); }
 .td-say { max-width: 46em; margin-top: -8px; line-height: 1.75; color: var(--ink-2); text-wrap: pretty; } .td-say.is-busy { opacity: .5; }
 .td .sh-ask { height: 52px; }
 /* 四個數字：一張卡，中間用細線分開 */
@@ -39,3 +39,5 @@
 .td-ed { display: flex; align-items: center; gap: 8px; } .td-w.is-gone { min-height: 96px; padding: 48px 16px 14px; border: 1px dashed var(--line); border-radius: var(--r-l); }
 .td-gal { display: grid; gap: 18px; } .td-gal h4 { font-size: var(--fs-s); font-weight: 400; color: var(--ink-3); margin-bottom: 2px; } .td-gal .cz-list { margin: 0 -10px; }
 @container pane (max-width: 599px) { .td-in { gap: 14px; padding-top: calc(6px + var(--safe-t)); } .td-board { gap: 12px; } .td-say { margin-top: -6px; } }
+/* 芝芝剛放上來的小工具：邊框亮一下，知道在哪裡 */
+.td-w.is-new .td-c { animation: td-new 1.8s ease-out; } @keyframes td-new { 0%, 45% { border-color: var(--cheese); box-shadow: 0 0 0 2px var(--cheese); } }

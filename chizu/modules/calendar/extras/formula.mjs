@@ -6,6 +6,7 @@ import { titleOf } from '../../../core/registry.mjs';
 import { nextOf } from '../../../core/agenda.mjs';
 import { today, addDays, addMonths, weekday, dateOf } from '../../../core/time.mjs';
 import { nextFestival } from '../../../cal/index.mjs';
+import { has } from '../../../core/find.mjs';
 import { sheet, Btn, Field, Input, Select, Seg, Stepper, DateField, Toggle, TimeField, Icon, pickObject, toast, loadCSS } from '../../../core/ui.mjs';
 import { blankForm, isHoliday, createForms } from '../create/draft.mjs';
 import { shifted } from '../plan/batch.mjs';
@@ -29,11 +30,25 @@ export function refreshFormulas() {
   const list = store.where('event', (e) => e.props?.formula && e.status !== 'done' && localDay(e.startAt) >= today()), rows = list.map((e) => ({ e, to: compute(e.props.formula, today()) })).filter((x) => x.to && x.to >= today() && x.to !== localDay(x.e.startAt)); if (!rows.length) return 0;
   store.tx('依公式更新日期', () => rows.forEach(({ e, to }) => { const n = Math.round((Date.parse(to) - Date.parse(localDay(e.startAt))) / 864e5), t = shifted({ allDay: e.allDay, startAt: e.startAt, endAt: e.endAt }, { days: n }); store.update(e.id, t); })); toast(rows.length === 1 ? `「${titleOf(rows[0].e)}」跟著改到 ${sayDay(rows[0].to)}` : `有 ${rows.length} 個日程跟著改了日期`, { undo: true, icon: 'function-square' }); return rows.length;
 }
+/** 用說的：名稱 → 基準。沒說是哪一種就先看節日，再看專案和日程；找不到回 null */
+export function findBase(name, type) {
+  const q = String(name || '').trim(); if (type === 'date' || /^\d{4}-\d{2}-\d{2}$/.test(q)) return /^\d{4}-\d{2}-\d{2}$/.test(q) ? { type: 'date', date: q } : null;
+  if ((!type || type === 'festival') && nextFestival(q)) return { type: 'festival', name: q }; if (type === 'festival' || q.length < 2) return null;
+  const fits = (kind, ok) => { const l = store.all(kind).filter((o) => ok(o) && has(titleOf(o), q)); return l.find((o) => titleOf(o) === q) || l[0]; };
+  const o = (type !== 'event' && fits('project', (p) => p.due && p.status !== 'done')) || (type !== 'project' && fits('event', (e) => e.status !== 'cancelled' && nextOf(e, today()))); return o ? { type: o.kind, id: o.id, name: titleOf(o) } : null;
+}
+/** 照公式算出是哪一天 → { f, date, say }；算不出來或已經過了就丟出原因 */
+export function planFormula({ base, baseType, n = 0, unit = 'day', weekend = 'keep' }) {
+  const b = findBase(base, baseType); if (!b) throw new Error(`找不到「${base}」。可以照節日、有期限的專案、還沒過的日程，或寫一個日期。`);
+  const f = { base: b, n: Math.round(+n) || 0, unit: UNIT[unit] ? unit : 'day', weekend }, d = compute(f); if (!d) throw new Error(`算不出「${base}」是哪一天。`); if (d < today()) throw new Error(`${sayFormula(f)}是 ${sayDay(d)}，已經過了。`); return { f, date: d, say: sayFormula(f) };
+}
+export async function addByFormula(args, opts) { const p = planFormula(args), [id] = await createForms([formOf(p.f, p.date, args.title, args.time)], { quiet: true, ...opts }); return { ...p, id }; }
+const formOf = (f, date, title, time) => ({ ...blankForm({ title: title.trim(), date, start: time || undefined, allDay: !time }), props: { formula: f }, conflict: 'keep' });
 export const formula = (args = {}) => sheet(({ close }) => html`<${Formula} event=${args.event} close=${close} />`, { title: '用公式算日期', sub: '基準的日期改了，這個日程會跟著改', size: 'm' }).done;
 function Formula({ event: o, close }) {
   const [f, set] = useState({ base: o ? { type: 'event', id: o.event.id, name: titleOf(o.event) } : { type: 'festival', name: '中秋節' }, n: -7, unit: 'day', weekend: 'keep' }), [title, setTitle] = useState(''), [timed, setTimed] = useState(false), [time, setTime] = useState('09:00'), up = (p) => set({ ...f, ...p }), d = compute(f), base = baseDate(f.base), before = f.n <= 0;
   const type = (t) => up({ base: t === 'festival' ? { type: t, name: '中秋節' } : t === 'date' ? { type: t, date: today() } : { type: t } }), choose = async (e) => { const x = await pickObject(e.currentTarget, { kinds: [f.base.type], title: f.base.type === 'project' ? '哪個專案' : '哪個日程' }); if (x) up({ base: { type: f.base.type, id: x.id, name: titleOf(x) } }); };
-  const save = async () => { const ids = await createForms([{ ...blankForm({ title: title.trim(), date: d, start: timed ? time : undefined, allDay: !timed }), props: { formula: f }, conflict: 'keep' }], { label: `新增「${title.trim()}」` }); if (ids.length) close(ids); };
+  const save = async () => { const ids = await createForms([formOf(f, d, title, timed && time)], { label: `新增「${title.trim()}」` }); if (ids.length) close(ids); };
   return html`<div class="cm-panel"><${Field} label="要記什麼"><${Input} auto value=${title} placeholder="例如：訂月餅" onInput=${setTitle} /></${Field}><${Field} label="照什麼算"><${Seg} block label="照什麼算" value=${f.base.type} onChange=${type} options=${[{ v: 'festival', label: '節日' }, { v: 'event', label: '日程' }, { v: 'project', label: '專案期限' }, { v: 'date', label: '某一天' }]} /><div class="cm-gap">${f.base.type === 'festival' ? html`<${Select} label="哪個節日" value=${f.base.name} options=${FEST.map((n) => ({ v: n, label: n }))} onChange=${(name) => up({ base: { type: 'festival', name } })} />` : f.base.type === 'date' ? html`<${DateField} value=${f.base.date} clear=${false} onChange=${(date) => up({ base: { type: 'date', date } })} />` : html`<${Btn} block onClick=${choose}>${f.base.name || (f.base.type === 'project' ? '選一個專案' : '選一個日程')}</${Btn}>`}</div></${Field}>
     <${Field} label="前後多久"><div class="cm-line"><${Seg} label="之前還是之後" value=${before ? 'b' : 'a'} onChange=${(v) => up({ n: Math.abs(f.n) * (v === 'b' ? -1 : 1) })} options=${[{ v: 'b', label: '之前' }, { v: 'a', label: '之後' }]} /><${Stepper} label="多久" value=${Math.abs(f.n)} min=${0} max=${365} onChange=${(n) => up({ n: before ? -n : n })} /><${Select} label="單位" value=${f.unit} options=${Object.entries(UNIT).map(([v, l]) => ({ v, label: l.replace('個', '') }))} onChange=${(unit) => up({ unit })} /></div></${Field}>
     ${f.unit !== 'workday' && html`<${Field} label="遇到假日"><${Seg} block label="遇到假日" value=${f.weekend} onChange=${(weekend) => up({ weekend })} options=${[{ v: 'keep', label: '照算' }, { v: 'before', label: '提前到上班日' }, { v: 'after', label: '延到上班日' }]} /></${Field}>`}<${Field} row label="有固定的時刻">${timed && html`<${TimeField} value=${time} clear=${false} onChange=${setTime} />`}<${Toggle} on=${timed} label="有固定的時刻" onChange=${setTimed} /></${Field}>

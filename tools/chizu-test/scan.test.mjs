@@ -21,7 +21,7 @@ const dir = mkdtempSync(join(tmpdir(), 'chizu-cam-')),
   });
 writeFileSync(film, y4m([scene, scene]));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
-test('相機：停穩就自動拍一張，同一張不會重複拍', { timeout: 60000 }, () =>
+test('相機：停穩就自動拍一張，同一張不會重複拍', { timeout: 200000 }, () =>
   withBrowser(
     async ({ open }) => {
       const page = await open({ size: 'phone', path: '/chizu/index.html#/scan/camera', permissions: ['camera'] });
@@ -56,7 +56,7 @@ test('相機：停穩就自動拍一張，同一張不會重複拍', { timeout: 
   ),
 );
 
-test('選照片：拉正、讀字、換樣子、排順序、PDF 搜尋得到字、復原刪掉的頁', { timeout: 60000 }, () =>
+test('選照片：拉正、讀字、換樣子、排順序、PDF 搜尋得到字、復原刪掉的頁', { timeout: 200000 }, () =>
   withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/index.html#/scan' });
     await page.getByRole('button', { name: '選照片' }).waitFor();

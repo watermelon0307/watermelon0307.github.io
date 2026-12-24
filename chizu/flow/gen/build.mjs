@@ -165,7 +165,7 @@ const OFTEN = (t) => (t.type !== 'repeat' ? '' : t.every === 'month' ? '每月' 
 // 「晨間整理」比「每日行程、天氣、待辦整理」好念
 const moment = (t) => (OFTEN(t) !== '每日' || !t.time || t.time < '04:30' || (t.time >= '10:30' && t.time < '19:00') ? OFTEN(t) : t.time < '10:30' ? '晨間' : '晚間');
 const FILE = { video: '影片', audio: '錄音', image: '圖片', pdf: '文件', doc: '文件' };
-const ABOUT = { 'note.created': '新筆記', 'note.updated': '筆記修改', mail: '信件', rss: '新文章', github: 'GitHub ', 'task.created': '新待辦', 'task.done': '完成待辦', 'task.due': '待辦到期', 'event.start': '行程', 'event.end': '結束後', 'record.changed': '資料變動', webhook: '外部通知' };
+const ABOUT = { 'note.created': '新筆記', 'note.updated': '筆記修改', mail: '信件', rss: '新文章', github: 'GitHub ', 'task.created': '新待辦', 'task.done': '完成待辦', 'task.due': '待辦到期', 'event.start': '行程', 'event.end': '結束後', 'event.done': '完成日程', 'record.changed': '資料變動', webhook: '外部通知' };
 const spaced = (s) => s.replace(/([\u4e00-\u9fff])([A-Za-z0-9])/g, '$1 $2').replace(/([A-Za-z0-9])([\u4e00-\u9fff])/g, '$1 $2').replace(/\s+/g, ' ').trim();
 function nameFor(b, trigger, rest) {
   const often = OFTEN(trigger), say = b.outs?.find((o) => o.say)?.say || b.root.nodes.find((n) => n.name?.startsWith('提醒我'))?.name.slice(3), what = b.title || b.did?.join('與') || '';

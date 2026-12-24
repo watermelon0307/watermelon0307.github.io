@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import http from 'node:http';
 import { withBrowser, overflow } from './browser.mjs';
 
 let page, browser, id, finish; const closed = new Promise((ok) => { finish = ok; });
@@ -22,11 +23,42 @@ test('用一句話做出表單，點題目原地改，條件寫得出來，可�
   const r = { id: 'r1', if: [{ q: f.questions[1].id, op: 'is', v: [f.questions[1].options[1].id] }], do: 'hide', to: [f.questions[2].id] }; await page.evaluate(([i, rules]) => import('/chizu/core/store.mjs').then((m) => m.store.update(i, { rules }, { label: '加條件' })), [id, [r]]); await page.waitForTimeout(150); assert.match(await page.locator('.fz-rule').innerText(), /如果「要不要一起去」選了「不會」[\s\S]*就不問「想做什麼」/); assert.match(await page.locator('.fz-cond').innerText(), /不會/);
   await page.locator('.fz-item.is-on').getByLabel('這一題的更多動作').click(); await page.getByRole('menuitem', { name: '刪掉這一題' }).click(); assert.equal((await form()).questions.length, 3); await page.getByRole('button', { name: '復原' }).click(); await page.waitForTimeout(100); assert.equal((await form()).questions.length, 4); assert.deepEqual(await overflow(page), []);
 });
+test('手機編輯：「外觀」在上面那一列，捲到最底也不會蓋住題目和選項', async () => {
+  await go('#/forms/' + id); await page.waitForSelector('.fz-item'); const btn = page.getByRole('button', { name: '外觀', exact: true }); await btn.waitFor();
+  const hit = await page.evaluate(() => { const s = document.querySelector('.fz-stage'); s.scrollTop = s.scrollHeight; const a = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === '外觀').getBoundingClientRect(), b = s.getBoundingClientRect(); return { over: a.bottom > b.top && a.top < b.bottom, tall: a.height }; });
+  assert.equal(hit.over, false, '不能疊在題目上'); assert.ok(hit.tall >= 40); await btn.click(); await page.getByRole('dialog').getByText('版型').waitFor(); await page.keyboard.press('Escape'); await page.getByRole('dialog').waitFor({ state: 'detached' });
+});
 test('連結：對方在自己的手機填完，貼回來就變成一筆；重複貼不會變兩筆，改過的代碼會被擋下', async () => {
   const url = await page.evaluate((i) => Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/send.mjs')]).then(([s, m]) => m.linkOf(s.store.peek(i))).then((r) => r.url), id); const p = await guest(url);
   await p.getByText('不會', { exact: true }).click(); await p.waitForTimeout(80); assert.equal(await p.getByText('想做什麼').count(), 0, '條件在對方那邊也要作用'); const text = await fill(p, '小安', '會'); assert.deepEqual(p.errors, []); assert.deepEqual(await overflow(p), []); await p.context().close();
   await go(`#/forms/${id}/answers`); await page.getByRole('button', { name: '收下回覆' }).click(); const box = page.getByRole('dialog').getByRole('textbox'); await box.fill('傳給你：\n' + text); await page.getByRole('dialog').getByRole('button', { name: /收下/ }).last().click(); await page.waitForTimeout(500); let l = await rows(); assert.equal(l.length, 1); assert.equal(l[0].title, '小安');
   const again = await page.evaluate((t) => import('/chizu/modules/forms/receive.mjs').then(async (m) => [m.summary(await m.receiveText(t)), m.summary(await m.receiveText(t.replace(/(CZ1.{40})(.)/, (x, a, b) => a + (b === 'A' ? 'B' : 'A'))))]), text); assert.equal((await rows()).length, 1); assert.equal(again[1].ok, false); assert.ok(again[1].text.length > 6);
+});
+const linkFor = (i) => page.evaluate((x) => Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/send.mjs')]).then(([s, m]) => m.linkOf(s.store.peek(x))).then((r) => r.url), i);
+const signup = (back) => page.evaluate(async (b) => { const { runTool } = await import('/chizu/core/registry.mjs'), { store } = await import('/chizu/core/store.mjs'), r = await runTool('create_form', { title: '親子露營', questions: [{ type: 'short', title: '你的名字', required: true }] }, { source: 'user' }), i = r.ids[0]; store.update(i, { from: '小安', thanks: { title: '報名完成', text: '活動前三天會把集合資訊傳給你。' } }); if (b) await (await import('/chizu/modules/forms/receive.mjs')).openBox(store.peek(i), b); return i; }, back);
+const answer = async (p, name) => { await p.locator('.ff-q input[type=text]').first().fill(name); await p.getByRole('button', { name: '送出' }).click(); }, says = (p) => p.locator('.ff-done').innerText();
+test('還沒交到對方手上：不說「報名完成」，說清楚在哪一步；關掉再開還在，不會以為已經報名', async () => {
+  const p = await guest(await linkFor(await signup())); await answer(p, '小安'); await p.getByText('還差一步').waitFor();
+  assert.doesNotMatch(await says(p), /報名完成|集合資訊/); assert.match(await says(p), /還在這台裝置裡，把它傳給小安才算數/); assert.equal(await p.locator('.ff-steps [aria-current=step]').innerText(), '傳出去'); assert.deepEqual(await overflow(p), []);
+  await p.reload(); await p.getByText('還差一步').waitFor(); await p.getByRole('button', { name: '改答案' }).click(); assert.equal(await p.locator('.ff-q input[type=text]').first().inputValue(), '小安', '改答案要留著剛剛填的');
+  await p.getByRole('button', { name: '送出' }).click(); await p.getByRole('button', { name: '複製回覆' }).click(); await p.getByRole('button', { name: '傳好了' }).click(); await p.getByText('交給小安了').waitFor(); assert.doesNotMatch(await says(p), /報名完成/); assert.equal(await p.locator('.ff-steps [aria-current=step]').innerText(), '小安收下');
+  await p.reload(); await p.waitForSelector('.ff-q'); assert.deepEqual(p.errors, []); await p.context().close();
+});
+// 假的 ntfy：記得每個主題的訊息，能用 SSE 補拿和一直聽
+const relay = async () => {
+  const log = [], ears = new Set(), srv = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'), [, topic, how] = u.pathname.split('/'), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (q.method === 'POST') { let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => { const m = { id: 'm' + (log.length + 1), time: Math.floor(Date.now() / 1000), event: 'message', topic, message: b }; log.push(m); for (const e of ears) if (e.topic === topic) e.r.write(`data: ${JSON.stringify(m)}\n\n`); r.writeHead(200, cors); r.end(JSON.stringify(m)); }); return; }
+    if (how !== 'sse') { r.writeHead(200, cors); r.end(); return; } r.writeHead(200, { ...cors, 'content-type': 'text/event-stream' }); r.write(`data: ${JSON.stringify({ id: 'o', time: 1, event: 'open', topic })}\n\n`); const since = u.searchParams.get('since'), past = log.filter((m) => m.topic === topic), at = past.findIndex((m) => m.id === since); if (since) for (const m of past.slice(at + 1)) r.write(`data: ${JSON.stringify(m)}\n\n`); const e = { topic, r }; ears.add(e); q.on('close', () => ears.delete(e)); });
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok)); return { url: 'http://127.0.0.1:' + srv.address().port, log, close: () => { srv.closeAllConnections(); srv.close(); } };
+};
+test('自動送回：沒網路說還沒送出去；送到寄放處說在等；對方的芝芝真的收下，才變成「報名完成」', async () => {
+  const box = await relay(); try {
+    const i = await signup(box.url), p = await guest(await linkFor(i)), mine = (fn) => page.evaluate(([x, f]) => import('/chizu/modules/forms/receive.mjs').then(async (m) => { const { store } = await import('/chizu/core/store.mjs'); return f === 'stop' ? m.closeBox(x) : m.listen(store.peek(x)); }), [i, fn]);
+    await mine('stop'); await p.context().setOffline(true); await answer(p, '阿哲'); await p.getByText('還沒送出去').waitFor(); assert.match(await says(p), /網路不通/); assert.doesNotMatch(await says(p), /報名完成/); assert.ok(await p.getByRole('button', { name: '複製回覆' }).isVisible(), '送不出去也有別的方法交給對方');
+    await p.context().setOffline(false); await p.getByText('送出去了，等小安收下').waitFor(); assert.doesNotMatch(await says(p), /報名完成/, '寄放在中間，不等於收到'); assert.ok(!box.log.some((m) => m.message.includes('阿哲')), '經過的地方看不到內容');
+    await p.reload(); await p.getByText('送出去了，等小安收下').waitFor(); await mine('go'); await p.getByText('報名完成').waitFor(); assert.match(await says(p), /活動前三天會把集合資訊傳給你/); assert.equal(await p.locator('.ff-steps').count(), 0); assert.deepEqual(p.errors, []);
+    assert.deepEqual(await page.evaluate((x) => Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/model.mjs')]).then(([s, m]) => m.rowsOf(s.store.peek(x)).map((r) => r.title)), i), ['阿哲'], '送兩次也只有一筆'); await p.context().close(); await page.evaluate((x) => import('/chizu/core/store.mjs').then((m) => m.store.update(x, { back: { way: 'code' } })), i); await mine('stop');
+  } finally { box.close(); }
 });
 test('單一 HTML 檔：存到電腦離線打開也能填、能傳回來', async () => {
   const html = await page.evaluate((i) => Promise.all([import('/chizu/core/store.mjs'), import('/chizu/modules/forms/send.mjs')]).then(([s, m]) => m.htmlOf(s.store.peek(i))), id); assert.ok(!/https?:\/\/(?!www\.w3\.org)[a-z]/i.test(html.replace(/\/\/.*$/gm, '').match(/src=["'][^"']+|href=["']http[^"']+/g)?.join() || ''), '不能連到外面'); const file = join(mkdtempSync(join(tmpdir(), 'chizu-form-')), '班遊.html'); writeFileSync(file, html);

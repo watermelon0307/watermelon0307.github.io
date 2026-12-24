@@ -58,6 +58,8 @@ export class Surface {
   }
   get readOnly() { return !!this.opts.readOnly; }
   get api() { return this.opts.api; }
+  // 頁面給的功能（marks、onMark、onNote、blockItems）。分欄裡的編輯器自己沒有，就問外面那一個；同步區塊裡是別則筆記，不能算在這一則頭上
+  hook(name) { const out = this.opts[name] ?? null, up = out === null && this.root.parentElement?.closest('.ed-body')?._surface; return up && up.opts.noteId === this.opts.noteId ? up.hook(name) : out; }
   block(id) { return this.rows.get(id)?._b || null; }
   runs(id) { return M.runsOf(this.block(id)); }
 
@@ -191,8 +193,21 @@ export class Surface {
       row.append(row._isl);
     }
     this.dress(row, b);
+    this.dressNote(row);
     return row;
   }
+  // 右邊的批註記號：marks 是 Map（哪一塊 → 幾則）
+  dressNote(row) {
+    const n = (!this.opts.single && this.hook('marks')?.get(row._b.id)) || 0;
+    if ((row._nt || 0) === n) return;
+    row._nt = n;
+    row.querySelector(':scope > .ed-nt')?.remove();
+    if (!n) return;
+    const el = make('button', 'ed-nt', { type: 'button', contenteditable: 'false', tabindex: '-1', 'data-act': 'note', 'aria-label': n > 1 ? `看 ${n} 則批註` : '看批註' });
+    el.append(iconEl('message-square-text'), n > 1 ? String(n) : '');
+    row.append(el);
+  }
+  showMarks() { for (const row of this.rows.values()) this.dressNote(row); for (const el of this.root.querySelectorAll('.ed-body')) el._surface?.showMarks(); }
   // 文字左邊那一小塊：勾選框、三角形、提示框圖示。符號與編號用 CSS 畫，不放進 DOM，複製時才不會跟著走
   makeMark(b, def) {
     const act = (name, role) => make('button', 'ed-mk', { type: 'button', contenteditable: 'false', tabindex: '-1', 'data-act': name, role });

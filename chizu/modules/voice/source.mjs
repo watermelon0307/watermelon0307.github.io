@@ -8,7 +8,7 @@ export const isLink = (text) => LINK.test(text);
 export const FILES = '.txt,.md,.markdown,.docx,.pdf,.epub,.html,.htm';
 
 async function fromNote(noteId) {
-  const { store } = await import('../../core/store.mjs'), n = store.peek(noteId); if (!n || n.deletedAt) throw new Error('找不到這則筆記。');
+  const { store } = await import('../../core/store.mjs'), n = store.peek(noteId); if (!n || n.deletedAt) throw new Error(store.all('note').length ? '找不到這則筆記。' : '還沒有筆記。先寫一則，再說一次。');
   return { title: n.title, titled: !!n.title, noteId, text: [n.title, blocksToText(n.blocks || [])].filter(Boolean).join('\n') };
 }
 

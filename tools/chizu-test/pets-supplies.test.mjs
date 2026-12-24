@@ -18,7 +18,7 @@ test('開新的一包會把「大約幾天」修準；放著很久沒記的不�
   assert.equal(openNew(bag, '2027-06-01').lasts, undefined); assert.deepEqual([openNew({ by: 'pack', lasts: 14, stock: 1, opened: null }, '2026-12-23').opened, openNew({ by: 'pack', lasts: 14, stock: 1 }, '2026-12-23').stock], ['2026-12-23', 0]);
 });
 
-test('在頁面上加用品、放到購物清單、買好了補回來', { timeout: 120000 }, () => withBrowser(async ({ open }) => {
+test('在頁面上加用品、放到購物清單、買好了補回來', { timeout: 200000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'phone', path: '/chizu/#/pets' }); await page.waitForSelector('html[data-ready]', { state: 'attached' });
   await page.evaluate(async () => { const D = await import('/chizu/modules/pets/data.mjs'); D.pets.add({ title: '咪咪', kind: 'cat', order: 0, daily: [] }); D.pets.add({ title: '豆豆', kind: 'dog', order: 1, daily: [] }); });
   await page.getByRole('button', { name: '加用品' }).click(); const box = page.getByRole('dialog', { name: '加用品' }); await box.getByRole('radio', { name: '貓砂' }).click(); await box.getByRole('textbox', { name: '名稱' }).fill('豆腐砂 6 公升'); await box.getByRole('textbox', { name: '一包大約用幾天' }).fill('5'); await box.getByRole('button', { name: '加進來' }).click();

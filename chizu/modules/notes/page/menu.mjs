@@ -2,7 +2,7 @@
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { openSplit, go } from '../../../core/router.mjs';
-import { canShareWithAI } from '../../../core/registry.mjs';
+import { canShareWithAI, isOn } from '../../../core/registry.mjs';
 import { toast, copyText, confirm, pickObject, isTouch } from '../../../core/ui.mjs';
 import { isSealed, eachBlock } from '../data.mjs';
 import * as ops from '../ops.mjs';
@@ -22,6 +22,14 @@ async function inkToText(note, api) {
   await readImages(note, api);
 }
 
+const pdfIn = (note) => { let hit = false; eachBlock(note.blocks, (b) => { hit ||= isPdf(b); }); return hit; };
+const isPdf = (b) => b.type === 'file' && b.blobId && (b.mime === 'application/pdf' || /\.pdf$/i.test(b.name || ''));
+/** 附件裡的 PDF：把字放在它下面，檔案本身留著 */
+async function pdfToText(note, api) {
+  const list = []; eachBlock(note.blocks, (b) => { if (isPdf(b)) list.push(b); }); const [{ pdfBlocks }, { blobs }] = await Promise.all([import('../files.mjs'), import('../../../core/blobs.mjs')]); let n = 0; const said = [];
+  for (const b of list) { const file = await blobs.blob(b.blobId); if (!file) { said.push(`「${b.name}」不在這台裝置上。`); continue; } const r = await pdfBlocks(file, b.name); if (r.hint) said.push(r.hint); if (r.blocks.length) { api.insert(r.blocks, b.id, { focus: false, label: '取出 PDF 的字' }); n++; } }
+  toast(said[0] || (n ? '字放在附件下面了' : '沒有找到可以取出的字'), { tone: said.length ? 'warn' : undefined, undo: n > 0, ms: said.length ? 6000 : undefined });
+}
 export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types, openAside }) {
   const id = note.id, href = '#/notes/' + id, sealed = isSealed(note), save = (patch, label) => store.update(id, patch, { label, keepTime: true }), picked = api?.getSelection?.()?.ids || [];
   const leave = () => pane.go('#/notes', { replace: true });
@@ -51,6 +59,12 @@ export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types,
     { label: '在新分頁打開', icon: 'app-window', run: () => go(href, { tab: true }) },
     canFloat() && { label: '浮在最上層', icon: 'picture-in-picture-2', run: () => floatNote(id) }
   ].filter(Boolean);
+  // 寫好的內容拿去做別的東西。關掉的功能不出現
+  const turn = sealed ? [] : [
+    isOn('slides') && { label: '簡報', icon: 'presentation', run: () => pane.go('#/slides/new?note=' + id) },
+    isOn('story') && { label: '分鏡', icon: 'clapperboard', run: () => import('../../story/note-in.mjs').then((m) => m.openFromNote(id, pane), () => toast('分鏡沒有載入成功，檢查一下網路再試一次。', { tone: 'warn' })) },
+    isOn('memories') && { label: '時光膠囊', icon: 'package', run: () => pane.go('#/memories/capsule/new?note=' + id) }
+  ].filter(Boolean);
   const quick = !sealed && canShareWithAI(note) ? (ai.quick || []).slice(0, 4).map((q) => ({ label: q.label, icon: q.icon, run: () => q.run({ id, api }) })) : [];
   return [
     ...quick, quick.length && '-',
@@ -58,7 +72,8 @@ export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types,
     { label: '全畫面寫作', icon: 'maximize', run: () => setMode('zen') },
     !sealed && { label: note.review ? '結束審閱' : '審閱模式', icon: 'message-square-diff', hint: note.review ? '' : '改動先當成建議，再決定要不要', run: () => (note.review ? openAside() : startReview(note)) },
     !sealed && has(note, ['ink', 'image']) && { label: '把手寫與圖片轉成文字', icon: 'scan-text', run: () => inkToText(note, api) },
-    { label: '怎麼看', icon: 'eye', sub: look }, { label: '整理', icon: 'folder-cog', sub: tidy }, { label: '打開在哪', icon: 'external-link', sub: where }, '-',
+    !sealed && api?.insert && pdfIn(note) && { label: '取出 PDF 裡的字', icon: 'file-text', run: () => pdfToText(note, api) },
+    { label: '怎麼看', icon: 'eye', sub: look }, { label: '整理', icon: 'folder-cog', sub: tidy }, turn.length > 0 && { label: '拿去做成', icon: 'wand-sparkles', sub: turn }, { label: '打開在哪', icon: 'external-link', sub: where }, '-',
     share && { label: '分享', icon: 'share-2', run: () => share([id]) },
     !sealed && { label: '匯出', icon: 'download', run: () => askExport(at, [id]) },
     !sealed && { label: '複製成 Markdown', icon: 'copy', run: async () => { const { markdownOf } = await import('../files.mjs'); if (await copyText(await markdownOf(id))) toast('已複製'); } },

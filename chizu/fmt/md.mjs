@@ -7,7 +7,7 @@
 //     opts.tex：把 \( … \)、\[ … \] 也當數學（AI 的回答常這樣寫；一般的 Markdown 檔不要開，那是括號的跳脫寫法）
 //   blocksToMd(note, opts) → string
 //     note：{ title, blocks, frontmatter? }、筆記物件，或區塊陣列
-//     opts.flavor：'chizu'（預設，完整保留）｜'obsidian'（顏色、底線寫成 HTML，別的軟體也看得到）
+//     opts.flavor：'chizu'（預設，完整保留）｜'obsidian'（顏色、底線寫成 HTML，別的軟體也看得到）｜'plain'（貼給別人看：沒有註解、代號、屬性區）
 //     opts.asset(blobId, 區塊) → 附件的路徑；opts.nameOf(id) → 筆記名稱；opts.frontmatter／title：false 就不寫
 export { mdToBlocks, splitFrontmatter, splitRow, PAGE_WIDTH } from './md-read.mjs';
 export { blocksToMd, noteFrontmatter, frontmatterText } from './md-write.mjs';

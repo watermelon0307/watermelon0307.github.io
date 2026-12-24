@@ -75,7 +75,8 @@ function Cell({ k, area, edge, many, main }) {
   const el = useRef(), on = many && paneNow.value === k; useEffect(() => (many ? grab(el.current, k) : undefined), [many, k]);
   const pad = !many ? null : { ...(!edge.top && { '--safe-t': '0px' }), ...(!edge.bottom && { '--safe-b': '0px', '--dock-h': '0px' }) };   // 沒有碰到畫面邊緣的那幾邊，不用讓安全區和底部列
   // sh-second：旁邊有別格時的樣子，右上角留位置給把手和關閉（模組的樣式認得這個名字）
-  return html`<div ref=${el} class=${cx('sh-cell', many && 'sh-second', on && 'is-now', snap.value?.key === k && 'is-moving')} data-k=${k} style=${{ gridArea: area, ...pad }} onPointerDownCapture=${() => focusPane(k)} onFocusCapture=${() => focusPane(k)} onBlurCapture=${(e) => markSpot(k, e)}>
+  // data-pane：這一層包在每一頁外面，名字不能和模組自己往上找（closest）的屬性一樣，不然點什麼都會被當成點到格子
+  return html`<div ref=${el} class=${cx('sh-cell', many && 'sh-second', on && 'is-now', snap.value?.key === k && 'sh-moving')} data-pane=${k} style=${{ gridArea: area, ...pad }} onPointerDownCapture=${() => focusPane(k)} onFocusCapture=${() => focusPane(k)} onBlurCapture=${(e) => markSpot(k, e)}>
     <${Pane} k=${k} id=${main ? 'main' : k} hash=${hashOf(k)} split=${many} />
     ${many && html`<div class="sh-second-a"><button type="button" class="cz-ib sz-s sh-grip" aria-label="這一格的位置" aria-haspopup="menu" title="拖到邊緣換位置，按一下看更多" onClick=${(e) => { focusPane(k); menu(e.currentTarget, splitMenu(k), { title: '分割畫面' }); }}><${Icon} n="grip-horizontal" /></button><${IconBtn} n="x" size="s" label="關閉這一格" onClick=${() => closePane(k)} /></div>`}</div>`;
 }
@@ -101,7 +102,7 @@ export function Panes({ solo }) {
 const WAYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 /** 換到另一格：游標回到那一格上次停的地方 */
 export function jumpTo(k) {
-  const cell = document.querySelector(`.sh-cell[data-k="${k}"]`), s = spots.get(k); if (!cell) return; focusPane(k); const old = s?.el.isConnected && cell.contains(s.el), el = old ? s.el : cell.querySelector('.sh-pane'); if (!old) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true });
+  const cell = document.querySelector(`.sh-cell[data-pane="${k}"]`), s = spots.get(k); if (!cell) return; focusPane(k); const old = s?.el.isConnected && cell.contains(s.el), el = old ? s.el : cell.querySelector('.sh-pane'); if (!old) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true });
   if (old && s.range) try { const sel = getSelection(); sel.removeAllRanges(); sel.addRange(s.range); } catch { /* 內容已經換了 */ }
 }
 export const paneToward = (way) => (typeof shown.peek() === 'string' ? null : toward(shown.peek(), paneNow.peek(), way, boxOf()));

@@ -24,7 +24,7 @@ export async function templateOf(ref) {
   const id = clean(ref), own = store.peek(id);
   if (own?.kind === KIND && !own.deletedAt) return asTemplate(own);
   const low = foldText(id), mine = myTemplates().find((t) => foldText(t.title) === low); if (mine) return asTemplate(mine);
-  const t = TEMPLATES.find((x) => x.id === id) || TEMPLATES.find((x) => foldText(x.title) === low) || (low && TEMPLATES.find((x) => foldText(x.title).includes(low)));
+  const t = TEMPLATES.find((x) => x.id === id) || TEMPLATES.find((x) => foldText(x.title) === low) || TEMPLATES.find((x) => x.also.some((a) => foldText(a) === low)) || (low && TEMPLATES.find((x) => foldText(x.title).includes(low)));
   return t ? { ...t, body: (await loadGroup(t.group))[t.id] } : null;
 }
 export const varsOf = (t) => varsFor(t.body ?? [t.name, ...(t.tags || []), JSON.stringify(t.blocks || [])].join('\n'), t.vars);

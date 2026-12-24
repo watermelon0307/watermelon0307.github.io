@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Engine } from '../../chizu/modules/datalab/engine/engine.mjs';
 import { mainBlock } from '../../chizu/modules/datalab/engine/frame.mjs';
 import { checkSteps } from '../../chizu/modules/datalab/engine/steps.mjs';
+import { doubt } from '../../chizu/modules/datalab/engine/say.mjs';
 
 const bytes = (rows) => new TextEncoder().encode(rows.join('\n'));
 const lab = async (rows, part) => { const e = new Engine(); await e.load({ name: 'a.csv', bytes: bytes(rows) }); if (part) await e.load({ id: 'p1', name: 'b.csv', bytes: bytes(part) }); return e; };
@@ -41,6 +42,14 @@ test('一句話問：分組、條件、前幾名、兩欄相乘都算對；聽�
   const top = await ask('每個品名的價格乘以售出總和'); assert.deepEqual(top.table.rows, [['拿鐵', 9120], ['紅茶', 7200], ['可頌', 3600]]); assert.match(top.text, /拿鐵最高，9,120/);
   assert.equal((await ask('二月的售出總和')).table.rows[0][0], 168); assert.equal((await ask('超過 100 元的有幾筆')).table.rows[0][0], 2); assert.deepEqual((await ask('價格最低的 2 筆')).table.rows.map((r) => r[1]), [60, 75]);
   assert.equal(await ask('今天天氣如何'), null); assert.match((await ask('小明的售出總和')).spec.left, /小明/);
+});
+test('沒有日期欄也聽得懂「哪個月」「誰」「哪家」；真的沒有那種欄位就說沒有，不把字丟回來', async () => {
+  const rows = ['月份,金額', '一月,90', '二月,120', '三月,150', '三月,20'], e = await lab(rows), ask = (q, x = e) => x.ask({ steps: [], q }), clean = async (q, x) => { const r = await ask(q, x); assert.equal(doubt(r.spec), '', `${q}：${doubt(r.spec)}`); return r; };
+  for (const q of ['哪個月最多', '哪個月花最多', '哪一個月的金額最高', '每個月花多少', '月份最多']) assert.deepEqual((await clean(q)).table.rows[0], ['三月', 170], q);
+  const byNumber = await lab(['月份,金額', '1,90', '2,120', '3,150']); assert.deepEqual((await clean('哪個月最多', byNumber)).table.rows[0], [3, 150]);
+  const shop = await lab(['店家,業務,銷售額', '東店,小明,100', '西店,小美,300', '東店,小明,150']); assert.deepEqual((await clean('哪家店賣最多', shop)).table.rows[0], ['西店', 300]); assert.deepEqual((await clean('誰的銷售額最高', shop)).table.rows[0], ['小美', 300]);
+  const none = await ask('每個月賣多少', shop); assert.equal(none.spec.left, ''); assert.equal(doubt(none.spec), '這份資料沒有日期的欄位'); assert.equal(none.table.rows[0][0], 550);
+  assert.match(doubt((await ask('小明的爸爸哪個月最多')).spec), /小明/);
 });
 test('外面給的步驟先檢查：沒有的欄、沒有的動作都擋下來', () => {
   const r = checkSteps([{ op: 'group', by: [{ col: '分類' }], values: [{ fn: 'sum', col: '金額' }] }, { op: 'group', by: [{ col: '不存在' }], values: [{ fn: 'count' }] }, { op: 'rm -rf' }], [{ name: '分類', type: 'text' }, { name: '金額', type: 'number' }]);

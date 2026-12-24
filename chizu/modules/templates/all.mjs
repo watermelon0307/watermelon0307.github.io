@@ -22,7 +22,7 @@ export function mineItem(o) {
 const kindType = { note: 'page', manuscript: 'book', event: 'event', slides: 'slides', journal: 'journal', task: 'page' };
 /** 各功能登記的 → 用它自己的 make；有的回欄位，有的直接建立好 */
 const fromModule = (t) => ({
-  key: `${t.module}:${t.id}`, type: kindType[t.kind] || 'page', title: t.title, desc: t.desc, icon: t.icon, tags: [t.group].filter(Boolean), from: 'chizu', where: t.group || modules.get(t.module)?.name, get vars() { return asVars(t.vars); }, raw: t,
+  key: `${t.module}:${t.id}`, type: kindType[t.kind] || 'page', title: t.title, desc: t.desc, icon: t.icon, tags: [t.group].filter(Boolean), also: t.also || [], from: 'chizu', where: t.group || modules.get(t.module)?.name, get vars() { return asVars(t.vars); }, raw: t,
   get: async () => (t.load ? { type: 'page', body: { source: await t.load() } } : t.kind === 'manuscript' ? { type: 'book', body: { title: t.title, desc: t.desc } } : t.kind === 'journal' ? { type: 'journal', body: await (await import('../journal/data.mjs')).LAYOUTS.filter((l) => 'journal-' + l.id.replace('.', '-') === t.id).map(async (l) => (await import('../journal/layouts.mjs')).blankPage(l.id))[0] } : { type: kindType[t.kind] || 'page', body: await t.make({}) }),
   use: async (v = {}, title, more) => { const r = await t.make(v); if (r?.id && store.peek(r.id)) return done(store.peek(r.id)); if (t.kind === 'note') { const { createNote } = await import('../notes/data.mjs'); return done(await createNote({ ...r, title: title || r.title || t.title, ...more })); } const { kind, ...f } = r; return done(store.create(t.kind, title ? { ...f, title } : f, { label: `新增「${t.title}」` })); }
 });

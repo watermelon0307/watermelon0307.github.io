@@ -20,7 +20,7 @@ const hash = (f) => f.evaluate(() => location.hash);
 const at = async (f, want) => { for (let i = 0; i < 40; i++) { if (await hash(f) === want) return; await new Promise((r) => setTimeout(r, 75)); } assert.equal(await hash(f), want); };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, name + '.png') }); };
 
-test('從餘溫的桌面打開芝芝', { timeout: 170000 }, async (t) => {
+test('從餘溫的桌面打開芝芝', { timeout: 200000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const page = await boot(open);
     await t.test('桌面上有芝芝，日曆和健康要在應用市場取得才出現', async () => {

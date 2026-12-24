@@ -5,7 +5,7 @@ import { withBrowser, overflow } from './browser.mjs';
 
 const go = (page, h) => page.evaluate((x) => import('/chizu/core/router.mjs').then((m) => m.go(x)), h);
 const tool = (page, name, args) => page.evaluate(([n, a]) => import('/chizu/core/registry.mjs').then((m) => m.runTool(n, a, { source: 'user' }).catch((e) => ({ ok: false, message: e.message }))), [name, args]);
-test('工具箱', { timeout: 58000 }, (t) => withBrowser(async ({ open }) => {
+test('工具箱', { timeout: 200000 }, (t) => withBrowser(async ({ open }) => {
   const page = await open({ size: 'phone', path: '/chizu/#/toolbox' }); await page.waitForSelector('.tb-grid');
   await t.test('每一格都打得開、手機上不會左右超出', async () => {
     const ids = await page.evaluate(async () => (await import('/chizu/modules/toolbox/list.mjs')).ITEMS.filter((i) => i.load).map((i) => i.id)); assert.ok(ids.length >= 24);

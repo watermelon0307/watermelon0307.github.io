@@ -146,6 +146,8 @@ export class Session {
       if (use) await this.#call(ai, { id: 'c' + shortId(8), name: use[0], args: use[1] }, persona); else if (typeof v === 'string' && v.trim() && v !== '不用') return this.#rules(ai, { ...u, text: v.trim() });   // 換一句話說
       return;
     }
+    // 要解釋、要點子、要比較的：這裡答不了，照實說；真的存過有關的東西才列出來
+    if (kind === 'ask') { this.#say(ai, hits.length ? '這題要接上模型才能好好回答。你存過的內容裡，可能有關的是：' : '這題要接上模型才能回答。'); if (hits.length) show(hits.slice(0, 3)); this.#push(ai, { t: 'help', id: shortId(6), need: 'model' }); return; }
     if (hits.length) { this.#say(ai, edits ? '是不是這個？沒有模型時，這一種我還不會直接改，點進去就能改：' : `找到 ${hits.length} 筆可能有關的內容：`); show(hits); return; }
     this.#say(ai, kind === 'find' ? `沒有找到「${what}」。換個說法，或少打幾個字再試試。` : '我現在用的是離線規則，聽得懂的事比較有限。'); if (kind !== 'find' && !(await this.#like(ai, u.text))) this.#push(ai, { t: 'help', id: shortId(6) });
   }

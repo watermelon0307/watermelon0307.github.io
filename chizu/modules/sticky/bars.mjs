@@ -18,7 +18,7 @@ const Bar = ({ label, children, class: c }) => html`<div class=${cx('sw-bar cv-u
 // ── 上面 ──
 export function TopBar({ s, wall, pane, small }) {
   const search = s.panel.value === 'search', back = small && pane.id === 'main';
-  return html`<header class="sw-top cv-ui" data-cv-keep>${search ? html`<${Find} s=${s} />` : html`${headStart.value && html`<${headStart.value} />`}${back && html`<${IconBtn} n="chevron-left" label="返回" onClick=${() => pane.back()} />`}<button type="button" class="sw-name" onClick=${() => import('./walls.mjs').then((m) => m.pickWall(wall))} aria-label=${`「${titleOf(wall)}」，換一面牆`}><b>${titleOf(wall)}</b><${Icon} n="chevron-down" size=${18} /></button><span class="sp" /><${IconBtn} n="search" label="找便利貼" onClick=${() => { s.panel.value = 'search'; }} /><${IconBtn} n="ellipsis" label="更多" onClick=${(e) => menu(e.currentTarget, wallMenu(s, pane))} />${headEnd.value && html`<${headEnd.value} />`}`}</header>`;
+  return html`<header class="sw-top cv-ui" data-cv-keep>${search ? html`<${Find} s=${s} />` : html`${back ? html`<${IconBtn} n="chevron-left" label="返回" onClick=${() => pane.back()} />` : headStart.value && html`<${headStart.value} />`}<button type="button" class="sw-name" onClick=${() => import('./walls.mjs').then((m) => m.pickWall(wall))} aria-label=${`「${titleOf(wall)}」，換一面牆`}><b>${titleOf(wall)}</b><${Icon} n="chevron-down" size=${18} /></button><span class="sp" /><${IconBtn} n="search" label="找便利貼" onClick=${() => { s.panel.value = 'search'; }} /><${IconBtn} n="ellipsis" label="更多" onClick=${(e) => menu(e.currentTarget, wallMenu(s, pane))} />${headEnd.value && html`<${headEnd.value} />`}`}</header>`;
 }
 /** 找：打字的同時不相符的變淡；Enter 一張一張走過去 */
 function Find({ s }) {

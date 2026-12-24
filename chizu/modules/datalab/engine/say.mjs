@@ -14,4 +14,6 @@ export function say({ look, table, p, used, all, spec }) {
   if (rows.length === 1) return `${tail(name(max))}是 ${show(max[last], vc)}${of}。`; const share = whole && sum > 0 && min[last] >= 0 ? `，占 ${pct(max[last] / sum)}` : '';
   if (spec.steps.some((s) => s.op === 'limit') && rows.length > 1) return `${look.low ? '最少' : '最高'}的 ${rows.length} 個：${rows.slice(0, 3).map((r) => `${name(r)} ${show(r[last], vc)}`).join('、')}${rows.length > 3 ? '…' : ''}${of}。`; return look.low ? `${tail(name(min))}最少，${show(min[last], vc)}；最多的是${gap(name(max))}，${show(max[last], vc)}${of}。` : `${tail(name(max))}最高，${show(max[last], vc)}${share}；最低的是${gap(name(min))}，${show(min[last], vc)}${of}。`;
 }
+/** 沒辦法完全照著算的地方，說給人聽；都照著算了回空字串 */
+export const doubt = (spec) => [spec.lack && `這份資料沒有${spec.lack}的欄位`, spec.left && `「${spec.left}」沒有聽懂`].filter(Boolean).join('，');
 export { PARTS };

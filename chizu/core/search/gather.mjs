@@ -5,7 +5,7 @@ import { fmtClock } from '../time.mjs';
 import { fold } from '../../text/hans.mjs';
 import { words } from '../../text/seg.mjs';
 import { eachBlock, wordsIn, plain } from '../../modules/notes/data.mjs';
-import { aboutOf, loadAbout, loadTexts, textOf } from '../../modules/files/about.mjs';
+import { aboutOf, loadAbout, loadTexts, sceneText, textOf } from '../../modules/files/about.mjs';
 
 const MOST_INSIDE = 20000;                                                     // 一份附件最多收多少字進索引，太長的書不要拖慢全部
 // 檔案的代號不能跟著內文存進索引：清理檔案時會以為還有人在用
@@ -21,15 +21,16 @@ export const fileNamesOf = (o) => (o.kind === 'record' ? boxed(o) : [...(Array.i
 export const insideOf = (o) => filesOf(o).map((id) => ({ id, text: textOf(id) })).filter((x) => x.text);
 
 const kindText = (o) => { try { return kindInfo(o.kind).text?.(o) || ''; } catch { return ''; } };   // 壞掉的物件不影響其他
+const saidOf = (o) => (o.kind === 'note' && Array.isArray(o.comments) ? o.comments.filter((c) => typeof c?.text === 'string') : []);      // 寫在段落旁邊的批註
 function bodyOf(o) {
   if (o.kind !== 'note') return kindText(o);
-  const out = []; eachBlock(o.blocks || [], (b) => out.push(...wordsIn(b).map(plain))); if (!out.length && o.markdown) out.push(plain(o.markdown));
+  const out = []; eachBlock(o.blocks || [], (b) => out.push(...wordsIn(b).map(plain))); if (!out.length && o.markdown) out.push(plain(o.markdown)); for (const c of saidOf(o)) out.push(c.text);
   return out.join('\n');
 }
 /** 放進索引的樣子 */
 export function docOf(o) {
   const hidden = kindInfo(o.kind).private, inside = hidden ? '' : insideOf(o).map((x) => x.text.slice(0, MOST_INSIDE)).join('\n');
-  return { title: tidy(o.title), text: tidy([bodyOf(o), o.ocr, o.mediaType && o.fileName !== o.title ? o.fileName : '', inside].filter(Boolean).join('\n')), tags: o.tags || [], kind: o.kind, time: o.updatedAt };
+  return { title: tidy(o.title), text: tidy([bodyOf(o), o.ocr, sceneText(o), o.fileUse, o.fileState, o.mediaType && o.fileName !== o.title ? o.fileName : '', inside].filter(Boolean).join('\n')), tags: o.tags || [], kind: o.kind, time: o.updatedAt };
 }
 /** 和上次放進索引時一不一樣（貼在內文裡的附件讀完時會另外通知，這裡不用整份翻） */
 export const markOf = (o) => `${o.updatedAt || ''}.${o.rev || o.version || 0}.${o.blobId && aboutOf(o.blobId).read ? 1 : 0}`;
@@ -38,9 +39,10 @@ export const markOf = (o) => `${o.updatedAt || ''}.${o.rev || o.version || 0}.${
 export function piecesOf(o) {
   if (!o || o.secret || kindInfo(o.kind).private) return [];
   const out = [], put = (text, more) => { const t = tidy(text).trim(); if (t) out.push({ text: t, ...more }); };
-  if (o.blocks?.length) eachBlock(o.blocks, (b) => put(wordsIn(b).map(plain).filter(Boolean).join(' '), { block: b.id, type: b.type }));
+  if (o.blocks?.length) eachBlock(o.blocks, (b) => put(wordsIn(b).map(plain).filter(Boolean).join(' '), { block: b.id, type: b.type })); for (const c of saidOf(o)) put(c.text, { block: c.b, is: 'said' });
   for (const l of o.transcript || []) put(l?.text, { t: l.t, end: l.end, who: l.who });
   for (const is of ['chapters', 'marks', 'screen']) for (const x of o[is] || []) if (x && x.t !== undefined) put(x.title || x.text, { t: x.t, is });
+  if (o.scene) put([o.scene.text, (o.scene.words || []).join('、')].filter(Boolean).join('\n'), { is: 'scene' });
   if (o.ocr) put(o.ocr, { is: 'ocr' });
   if (!out.some((p) => p.block)) put(kindText(o).split('\n').filter((l) => l.trim() !== String(o.title || '').trim()).slice(0, o.transcript?.length ? 2 : 400).join('\n'), { is: 'body' });
   for (const x of insideOf(o)) put(x.text, { is: 'file', blob: x.id });
@@ -48,7 +50,7 @@ export function piecesOf(o) {
 }
 const picture = (o) => o.mediaType === 'image' || o.icon === 'image';
 export const hashOf = (o, p) => { const r = routeOf(o); if (!r || !p) return r; const add = (k, v) => r + (r.includes('?') ? '&' : '?') + k + '=' + v; return p.block && o.kind === 'note' ? add('b', p.block) : p.t !== undefined ? add('t', Math.max(0, Math.floor(p.t))) : r; };
-export const placeOf = (o, p) => (p.t !== undefined ? fmtClock(p.t) : p.is === 'ocr' || (p.is === 'file' && picture(o)) ? '圖片裡的字' : p.is === 'file' ? '附件裡' : '');
+export const placeOf = (o, p) => (p.t !== undefined ? fmtClock(p.t) : p.is === 'scene' ? '圖片描述' : p.is === 'ocr' || (p.is === 'file' && picture(o)) ? '圖片裡的字' : p.is === 'file' ? '附件裡' : p.is === 'said' ? '批註' : '');
 
 // 一長串中文照詞切開；切不出兩個字以上的詞，才兩個字兩個字看
 const parts = (h) => { const l = words(h).filter((x) => x.length > 1); return l.length ? l : Array.from({ length: h.length - 1 }, (_, i) => h.slice(i, i + 2)); };

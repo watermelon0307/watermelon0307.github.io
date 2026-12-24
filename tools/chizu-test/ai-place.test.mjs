@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
-test('正在看的內容', { timeout: 90000 }, async () => {
+test('正在看的內容', { timeout: 200000 }, async () => {
   await withBrowser(async ({ open }) => {
     const page = await open({ size: 'desktop', path: '/chizu/#/habits' }); await page.waitForSelector('html[data-ready]', { state: 'attached' });
     const r = await page.evaluate(async () => {

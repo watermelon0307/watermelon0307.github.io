@@ -29,7 +29,7 @@ export function ObjectPage({ id }) {
 }
 const Name = ({ o }) => html`<${EditText} tag="h1" class="ob-name" value=${o.title} placeholder=${titleOf(o)} onSave=${(title) => title && store.update(o.id, { title }, { label: '改名' })} />`;
 const KindTag = ({ o, t }) => html`<span class="ob-kind"><${Icon} n=${t?.icon || iconOf(o)} />${typeName(o)}</span>`;
-const Picture = ({ o, setPic, class: c, children }) => { const p = picOf(o); return p ? html`<button type="button" class=${cx('ob-hp', c)} aria-label="看大圖" onClick=${() => lightbox([{ id: p, title: titleOf(o) }])}><${Img} id=${p} alt=${titleOf(o)} /></button>` : html`<button type="button" class=${cx('ob-hp is-none', c)} onClick=${setPic} aria-label="放圖片">${children || html`<${Icon} n="image" size=${24} />`}</button>`; };
+const Picture = ({ o, setPic, class: c, children }) => { const p = picOf(o); return p ? html`<button type="button" class=${cx('ob-hp', c)} aria-label="看大圖" onClick=${() => lightbox([{ blobId: p, caption: titleOf(o) }])}><${Img} id=${p} alt=${titleOf(o)} /></button>` : html`<button type="button" class=${cx('ob-hp is-none', c)} onClick=${setPic} aria-label="放圖片">${children || html`<${Icon} n="image" size=${24} />`}</button>`; };
 // 一排重點數字：有的才列
 const Facts = ({ list }) => { const l = list.filter((x) => x && x[0]); return l.length ? html`<dl class="ob-facts">${l.map(([n, name]) => html`<div key=${name}><dt>${name}</dt><dd>${n}</dd></div>`)}</dl>` : null; };
 const shortDay = (v) => (v ? dayText(dateOf(v)) : '');

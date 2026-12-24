@@ -2,7 +2,9 @@
 // 全部是純函式：不連網、不碰畫面、不讀系統時間；要用到「今天」的都從參數 now 進來。
 export { words, tokens, sentences, sentenceSpans, stats, language, useBuiltinSegmenter } from './seg.mjs';
 export { fold } from './hans.mjs';
-export { keywords, suggestTags, suggestTitle } from './keywords.mjs';
+export { keywords } from './keywords.mjs';
+export { suggestTags } from './tags.mjs';
+export { suggestTitle } from './title.mjs';
 export { summarize } from './summary.mjs';
 export { extractTasks, extractEvents, extractFacts } from './extract.mjs';
 export { classify } from './classify.mjs';
