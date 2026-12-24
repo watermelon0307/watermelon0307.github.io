@@ -6,7 +6,7 @@
 .lp-facts { display: flex; margin: 16px 0 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } .lp-facts div { flex: 1; padding: 12px 0; } .lp-facts div + div { padding-left: 16px; border-left: 1px solid var(--line); }
 .lp-facts dt { font-size: 12px; color: var(--ink2); } .lp-facts dd { margin: 2px 0 0; font: 600 17px/1.4 var(--wk-serif, "Noto Serif TC", serif); font-variant-numeric: tabular-nums; }
 
-#lkroot .lp-card { width: 244px; max-width: 100%; border-radius: 18px; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); text-align: left; overflow: hidden; }
+#lkroot .lp-card { width: var(--lkc-w, 248px); max-width: 100%; border-radius: 18px; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); text-align: left; overflow: hidden; }
 #lkroot .lp-card .hd { display: flex; width: 100%; text-align: left; align-items: center; gap: 12px; padding: 14px 14px 10px; } #lkroot .lp-card .so-tile { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; flex: none; }
 #lkroot .lp-card .x { min-width: 0; flex: 1; } #lkroot .lp-card small { display: block; font-size: 12px; line-height: 1.45; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #lkroot .lp-card b { display: block; font: 700 18px/1.4 var(--wk-serif, "Noto Serif TC", serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

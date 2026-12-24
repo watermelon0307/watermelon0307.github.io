@@ -101,11 +101,11 @@
     return (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '/' : '') + (d.getMonth() + 1) + '/' + d.getDate();
   }
   function hash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
-  /** 頭像：有合格的圖就放圖，沒有就放名字的第一個字。local＝自己裝置上的圖（角色頭像），不用過 data: 檢查 */
+  /** 頭像：有合格的圖就放圖，沒有就放名字第一個看得見的字（跳過零寬、換方向的字元）。local＝自己裝置上的圖（角色頭像），不用過 data: 檢查 */
   function av(name, img, d, local) {
     var n = el('span.lk-av', { style: '--d:' + (d || 44) + 'px', 'aria-hidden': 'true' }), s = local ? (/^(data:image\/|blob:|\/|https?:)/.test(String(img || '')) ? String(img) : '') : L.okImg(img);
     if (s) { var im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.src = s; n.appendChild(im); }
-    else { n.textContent = chars(String(name || '').trim())[0] || '·'; n.className += ' t' + (hash(name) % 5); }
+    else { n.textContent = chars(String(name || '')).find(function (c) { return /[^\p{Cc}\p{Cf}\p{M}\p{Z}]/u.test(c); }) || '·'; n.className += ' t' + (hash(name) % 5); }
     return n;
   }
   function groupAv(r, d) { if (L.okImg(r.avatar)) return av(r.name, r.avatar, d); var n = el('span.lk-av.grp', { style: '--d:' + (d || 44) + 'px', 'aria-hidden': 'true' }); n.appendChild(svg('people')); return n; }

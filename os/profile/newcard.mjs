@@ -19,11 +19,11 @@ export function openNewCard(stage, o = {}) {
   if (o.purpose && PURPOSES[o.purpose]) return openAsk(stage, { purpose: o.purpose });
   const view = stage.push((v) => {
     v.title('選擇用途'); const m = me() || {};
-    const face = (p) => ({ id: 'new-' + p, purpose: p, look: seedLook(p), owner: { nickname: m.nickname, avatar: m.avatar }, data: [{ k: 'name', v: m.nickname || '名字' }, SAMPLE[p][0] && { k: 'line', v: SAMPLE[p][0] }].filter(Boolean) });
+    const face = (p) => ({ id: 'new-' + p, purpose: p, look: seedLook(p), alias, owner: alias ? null : { nickname: m.nickname, avatar: m.avatar }, data: [{ k: 'name', v: (!alias && m.nickname) || '名字' }, SAMPLE[p][0] && { k: 'line', v: SAMPLE[p][0] }].filter(Boolean) });
     v.draw(() => [
       h('div.cd-kinds', { key: 'kinds' }, Object.entries(PURPOSES).map(([k, p]) => h('button', { key: k, onclick: () => pick(k) }, th(face(k)), h('b', p.t)))),
       section(null, { key: 'more' }, list(
-        switchRow({ key: 'alias', title: '另一個身分', sub: '不顯示你的帳號', on: alias, onchange: (x) => { alias = x; } }),
+        switchRow({ key: 'alias', title: '另一個身分', sub: '不顯示你的帳號', on: alias, onchange: (x) => { alias = x; v.redraw(); } }),
         old.length > 0 && row({ key: 'old', title: '從次元小窩帶入', value: old.length + ' 張', onclick: async () => { const id = await stage.choose({ title: '從次元小窩帶入', items: old.map((x, i) => ({ id: String(i), title: x.title, sub: x.data.length + ' 個欄位' })) }); if (id != null) { const x = old[+id]; pick(x.purpose, await x.load()); } } })))
     ]);
     oldCards().then((l) => { if (v.alive && l.length) { old = l; v.redraw(); } }, () => {});

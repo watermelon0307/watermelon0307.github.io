@@ -74,7 +74,7 @@ export function prepare(app, id, first, chosen) {
     };
     v.foot(btn('開始作答', app.run(start), { kind: 'main' }));
     v.draw(() => [
-      segmented([[5, '5 題'], [7, '7 題'], [10, '10 題']], n, (x) => { n = x; deal(); v.redraw(); }, { name: 'tacit-n', label: '題數' }),
+      pool(app, id).length > 5 && segmented([[5, '5 題'], [7, '7 題'], [10, '10 題']], n, (x) => { n = x; deal(); v.redraw(); }, { name: 'tacit-n', label: '題數' }),   // 自己的題目不到六題：選幾題都一樣，就不放
       h('div.so-list', { key: 'q' }, list_.map((q, i) => h('div.tc-q', { key: q.t }, h('i', String(i + 1)), h('span', q.t, h('small', KIND[q.k])), iconBtn('refresh', '換一題', () => swap(i))))),
       h('div.so-list', { key: 'tell' }, switchRow({ title: '發到聊天', on: tell, onchange: (x) => { tell = x; } }))
     ]);

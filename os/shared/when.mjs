@@ -34,7 +34,7 @@ const midnight = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return 
 const shift = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const real = (y, m, d) => { const x = new Date(y, m - 1, d); return m >= 1 && m <= 12 && x.getMonth() === m - 1 && x.getDate() === d ? x : null; };
 /** 沒說哪一年：剛過去不到三個月的當成在講過去，其他就是明年 */
-function soon(now, m, d) { const a = midnight(now), x = real(a.getFullYear(), m, d); if (!x) return { past: true }; if (x >= a) return { at: x }; return a - x < 90 * DAY ? { past: true } : { at: real(a.getFullYear() + 1, m, d) }; }
+function soon(now, m, d) { const a = midnight(now), x = real(a.getFullYear(), m, d); if (!x) return { past: true }; if (x >= a) return { at: x }; return a - x < 90 * DAY ? { past: true } : { at: real(a.getFullYear() + 1, m, d), next: true }; }
 
 // ---------- 節日 ----------
 const FEAST = [['白色情人節', 3, 14], ['情人節', 2, 14], ['元旦', 1, 1], ['愚人節', 4, 1], ['勞動節', 5, 1], ['萬聖節', 10, 31], ['雙十一', 11, 11], ['雙十二', 12, 12], ['平安夜', 12, 24], ['聖誕節', 12, 25], ['聖誕', 12, 25], ['跨年夜', 12, 31], ['跨年', 12, 31]];
@@ -67,14 +67,17 @@ const DAYS = [
   [/今天|今日|今晚|今早|今夜|今晨|今兒|等下|待會兒?|等會兒?|\btoday\b|\btonight\b/, (m, now) => ({ at: midnight(now), today: true })],
   [new RegExp('(下下|下|這|本|上)[ ]*個?[ ]*月[ ]*的?[ ]*(' + N + ')[ ]*[號日]' + TAIL), (m, now) => { const a = new Date(now), k = { 下下: 2, 下: 1, 這: 0, 本: 0, 上: -1 }[m[1]], b = new Date(a.getFullYear(), a.getMonth() + k, 1), x = real(b.getFullYear(), b.getMonth() + 1, num(m[2])); return k < 0 || (x && x < midnight(now)) ? { past: true } : x && { at: x }; }],
   [new RegExp('(' + N + ')[ ]*月[ ]*(' + N + ')(?![個份次])[ ]*[日號]?' + TAIL), (m, now) => soon(now, num(m[1]), num(m[2]))],
-  [new RegExp('(^|[^\\d/.:])(1[0-2]|0?[1-9])/(3[01]|[12]\\d|0?[1-9])(?![\\d/%:])[ ]*[日號]?' + TAIL), (m, now) => soon(now, +m[2], +m[3]), 1],
-  [new RegExp('(^|[^\\d/.:-])(1[0-2]|0?[1-9])\\.(3[01]|[12]\\d|0[1-9])(?=[ ]*(?:[號日(]|週|星期|禮拜|早|上午|中午|下午|傍晚|晚|凌晨|' + N + '[ ]*點|\\d{1,2}:\\d{2}))[ ]*[日號]?' + TAIL), (m, now) => soon(now, +m[2], +m[3]), 1],
+  [new RegExp('(^|[^\\d/.:]|(?:^|\\D):)(1[0-2]|0?[1-9])/(3[01]|[12]\\d|0?[1-9])(?![\\d/%:])[ ]*[日號]?' + TAIL), (m, now) => soon(now, +m[2], +m[3]), 1],
+  [new RegExp('(^|[^\\d/.:-]|(?:^|\\D):)(1[0-2]|0?[1-9])\\.(3[01]|[12]\\d|0[1-9])(?=[ ]*(?:[號日(]|週|星期|禮拜|早|上午|中午|下午|傍晚|晚|凌晨|' + N + '[ ]*點|\\d{1,2}:\\d{2}))[ ]*[日號]?' + TAIL), (m, now) => soon(now, +m[2], +m[3]), 1],
   [/(下下|下|這|本|上上|上)?[ ]*個?[ ]*(?:週|星期|禮拜)[ ]*末/, (m, now) => { const a = midnight(now), w = a.getDay(); if (/上/.test(m[1] || '')) return { past: true }; if (/下/.test(m[1] || '')) return { at: inWeek(now, 6, m[1].length), loose: true }; return { at: w === 0 ? a : shift(a, 6 - w), loose: true }; }],
+  // 「週六日」「這個六日」：兩天一起；「十六日」「一月六日」是日期，不算
+  [/(^|[^\d零〇一二兩三四五六七八九十月年第])(下下|下|這|本|上上|上)?[ ]*個?[ ]*(?:週|星期|禮拜)?[ ]*六[ ]*[、和跟]?[ ]*(?:週|星期|禮拜)?[ ]*日(?!出(?![門發海去遊國來])|[落期子本光前後])/, (m, now) => ({ ...weekday(now, m[2] || '', 6), pair: true }), 1],
+  [/(再來週|來週|下週|今週|這週|本週|先週|上週)?[ ]*の?[ ]*([日月火水木金土])曜日?/, (m, now) => weekday(now, { 再: '下下', 來: '下', 下: '下', 今: '這', 這: '這', 本: '這', 先: '上', 上: '上' }[m[1]?.[0]] || '', '日月火水木金土'.indexOf(m[2]))],
   [/(下下|下|這|本|上上|上)?[ ]*(?:一)?個?[ ]*(?:週|星期|禮拜)[ ]*([一二三四五六日天]|[1-7](?![\d:點號.]))(?![次回遍趟個種]|天(?!氣)|[點]鐘?前)/, (m, now) => weekday(now, m[1] || '', WEEK[m[2]])],
   [/\b(next |this )?(sun|mon|tue|wed|thu|fri|sat)(?:day|sday|nesday|rsday|urday|s|r|rs)?\b/, (m, now) => weekday(now, m[1] || '', EN.indexOf(m[2]))],
   [new RegExp('\\b(' + MON.join('|') + ')[a-z]*\\.? (\\d{1,2})(?:st|nd|rd|th)?\\b'), (m, now) => soon(now, MON.indexOf(m[1]) + 1, +m[2])],
   [new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)? (' + MON.join('|') + ')[a-z]*\\b'), (m, now) => soon(now, MON.indexOf(m[2]) + 1, +m[1])],
-  [new RegExp('(^|[^\\d零〇一二兩三四五六七八九十第/.:])(' + N + ')[ ]*(號(?![線樓店館車碼機球桌門房位廳隊生院坑角攤櫃艙倉窗閘梯櫥]|出入?口|月[台臺]|公路|教室|會議室|航廈|登機|展[區館]|包廂|宿舍|寢室|選手|角色|病)|日(?![遊子報記常用本期前後內之出落光])(?!元))' + TAIL), (m, now) => { const n = num(m[2]), a = midnight(now); if (m[2] === '一' && m[3] === '日') return null; let x = real(a.getFullYear(), a.getMonth() + 1, n); if (x && x >= a) return { at: x }; const b = new Date(a.getFullYear(), a.getMonth() + 1, 1); x = real(b.getFullYear(), b.getMonth() + 1, n); return x && { at: x, rolled: true }; }, 1],
+  [new RegExp('(^|[^\\d零〇一二兩三四五六七八九十第/.:]|(?:^|\\D):)(' + N + ')[ ]*(號(?![線樓店館車碼機球桌門房位廳隊生院坑角攤櫃艙倉窗閘梯櫥]|出入?口|月[台臺]|公路|教室|會議室|航廈|登機|展[區館]|包廂|宿舍|寢室|選手|角色|病)|日(?![遊子報記常用本期前後內之出落光])(?!元))' + TAIL), (m, now) => { const n = num(m[2]), a = midnight(now); if (m[2] === '一' && m[3] === '日') return null; let x = real(a.getFullYear(), a.getMonth() + 1, n); if (x && x >= a) return { at: x }; const b = new Date(a.getFullYear(), a.getMonth() + 1, 1); x = real(b.getFullYear(), b.getMonth() + 1, n); return x && { at: x, rolled: true }; }, 1],
   [new RegExp('(' + N + ')[ ]*個?[ ]*(天|日|週|星期|禮拜|月)[ ]*(?:以|之)?後'), (m, now) => { const n = num(m[1]), a = midnight(now); if (!(n > 0)) return null; if (m[2] === '月') { const b = new Date(a.getFullYear(), a.getMonth() + n, 1), last = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate(); return { at: new Date(b.getFullYear(), b.getMonth(), Math.min(a.getDate(), last)) }; } return { at: shift(a, m[2] === '天' || m[2] === '日' ? n : n * 7) }; }],
   ...FEAST.map(([w, m, d]) => [new RegExp(w), (x, now) => soon(now, m, d)]),
   ...MOON.map(([w, k, plus]) => [new RegExp(w), (x, now) => { const at = lunar(now, k, plus); return at && { at }; }])
@@ -93,11 +96,11 @@ function daysIn(s, now) {
   }
   out.sort((a, b) => a.from - b.from);
   out.forEach((x, i) => { if (out[i - 1]?.past && x.from - out[i - 1].to < 2) x.past = true; });   // 去年聖誕節
-  return out;
+  return out.filter((x, i) => { const y = out[i - 1]; if (x.word !== '那天' || !y || x.from - y.to > 1) return true; if (y.next || y.rolled) y.past = true; if (y.past) return true; y.to = x.to; return false; });   // 星期六那天：還沒到的那一天；8/20 那天、20 號那天（都過了）：在講過去
 }
 
 // ---------- 一天裡的哪一段、幾點 ----------
-const PARTS = [['dawn', /凌晨|清早?晨(?=[零〇一二兩三四][點:])/g], ['late', /大?半夜|深夜|午夜|midnight/g], ['morning', /清晨|早上|早晨|上午|一大?早|大清早|[明今]早|[明今]晨|早(?=[ ]*(?:\d|[六七八九十])[ ]*(?:\d[ ]*)?(?:點|:))|\bmorning\b/g], ['noon', /中午|正午|\bnoon\b/g], ['afternoon', /下午(?!茶)|午後|\bafternoon\b/g], ['evening', /傍晚|黃昏|\bevening\b/g], ['night', /晚上|晚間|今晚|明晚|後晚|今夜|夜晚|夜裡|入夜|晚(?=[ ]*(?:\d|[六七八九十])[ ]*(?:\d[ ]*)?(?:點|:))|晚(?![點一餐飯會宴班安起到])|\btonight\b|\bnight\b/g]];
+const PARTS = [['dawn', /凌晨|清早?晨(?=[零〇一二兩三四][點:])/g], ['late', /大?半夜|深夜|午夜|midnight/g], ['morning', /清晨|早上|早晨|上午|午前|の朝|一大?早|大清早|[明今]早|[明今]晨|早(?=[ ]*(?:\d|[六七八九十])[ ]*(?:\d[ ]*)?(?:點|:))|\bmorning\b/g], ['noon', /中午|正午|\bnoon\b/g], ['afternoon', /下午(?!茶)|午後|\bafternoon\b/g], ['evening', /傍晚|黃昏|\bevening\b/g], ['night', /晚上|晚間|の夜|今晚|明晚|後晚|今夜|夜晚|夜裡|入夜|晚(?=[ ]*(?:\d|[六七八九十])[ ]*(?:\d[ ]*)?(?:點|:))|晚(?![點一餐飯會宴班安起到])|\btonight\b|\bnight\b/g]];
 function partsIn(s) {
   const out = [];
   for (const [k, re] of PARTS) for (const m of s.matchAll(re)) {
@@ -176,13 +179,13 @@ export function when(text, now = Date.now(), { usual = USUAL } = {}) {
 
   // 「27～29 號」：前面那個沒寫「號」
   const days = daysIn(s, base);
-  days.forEach((d, i) => { if (d.past || !/[號日]/.test(d.word)) return; const m = new RegExp('(^|[^\\d:/.零〇一二兩三四五六七八九十])(' + N + ')' + LINK + '$').exec(s.slice(0, d.from)); if (!m || days.some((x) => x.to > m.index + m[1].length && x !== d && x.from < d.from)) return; const t = new Date(d.at), x = real(t.getFullYear(), t.getMonth() + 1, num(m[2])); if (x && x < d.at) days.splice(i, 0, { at: x, from: m.index + m[1].length, to: m.index + m[1].length + m[2].length, word: m[2] + '號' }); });
+  days.forEach((d, i) => { if (d.past || !/[號日]/.test(d.word)) return; const m = new RegExp('(^|[^\\d:/.零〇一二兩三四五六七八九十]|(?:^|\\D):)(' + N + ')' + LINK + '$').exec(s.slice(0, d.from)); if (!m || days.some((x) => x.to > m.index + m[1].length && x !== d && x.from < d.from)) return; const t = new Date(d.at), x = real(t.getFullYear(), t.getMonth() + 1, num(m[2])); if (x && x < d.at) days.splice(i, 0, { at: x, from: m.index + m[1].length, to: m.index + m[1].length + m[2].length, word: m[2] + '號' }); });
   const parts = partsIn(s), clocks = clocksIn(blank(s, days));   // 日子先遮起來：「週五五點」的五不會被看成五十五
   let c = clocks[0] || null, c2 = null;
   // 三點到五點：第二個時間接在第一個後面，中間只有「到」和時段、日子
   if (clocks[1]) { const hole = [...parts, ...days].filter((x) => x.from >= c.to && x.to <= clocks[1].from); if (LINKED.test(blank(s, hole, ' ').slice(c.to, clocks[1].from))) c2 = clocks[1]; }
   // 「3 到 5 點」：前一個沒寫「點」
-  if (c && !c2) { const m = new RegExp('(^|[^\\d:零〇一二兩三四五六七八九十月/.\\-])(' + N + ')' + LINK + '$').exec(blank(s, days).slice(0, c.from)); const h = m && num(m[2]); if (h > 0 && h <= 24) { c2 = c; c = { h, m: 0, from: m.index + m[1].length, to: m.index + m[1].length + m[2].length }; } }
+  if (c && !c2) { const m = new RegExp('(^|[^\\d:零〇一二兩三四五六七八九十月/.\\-]|(?:^|\\D):)(' + N + ')' + LINK + '$').exec(blank(s, days).slice(0, c.from)); const h = m && num(m[2]); if (h > 0 && h <= 24) { c2 = c; c = { h, m: 0, from: m.index + m[1].length, to: m.index + m[1].length + m[2].length }; } }
 
   if (c2?.ap && !c.ap && c.h <= 12) { const z = hourOf(c2, null, s).h, h = [c.h % 12 + 12, c.h % 12].find((x) => x < z); if (h != null) c = { ...c, h: h || 0, ap: null, sure: true }; }   // 3-5pm、9-11am
 
@@ -229,7 +232,7 @@ export function when(text, now = Date.now(), { usual = USUAL } = {}) {
     const n = days[days.indexOf(d) + 1], tail = new RegExp('^' + LINK + '(' + N + ')[ ]*(?:號|日)?(?![\\d:點])').exec(s.slice(d.to)); let x = null, to = 0;
     if (n && !n.past && LINKED.test(s.slice(d.to, n.from))) { x = +n.at; to = n.to; while (x <= at) x = +shift(x, 7); }
     else if (tail && /[號日/.]|\d$/.test(d.word)) { const q = new Date(at), y = real(q.getFullYear(), q.getMonth() + 1, num(tail[1])); if (y > at) { x = +y; to = d.to + tail[0].length; } }
-    if (x && x - at <= 60 * DAY) { until = x; used.push([d.to, to]); }
+    if (x && x - at <= 60 * DAY) { until = x; used.push([d.to, to]); } else if (d?.pair) until = +shift(at, 1);
   }
   if (!end && !until && !allDay) for (const m of s.matchAll(LAST)) { const n = amount(m[1]) + (m[2] ? .5 : 0), len = n * (/^(?:分|min)/.test(m[3]) ? MIN : HOUR); if (len >= 5 * MIN && len <= 24 * HOUR) { end = at + len; used.push([m.index, m.index + m[0].length]); break; } }
 
@@ -247,13 +250,20 @@ export function when(text, now = Date.now(), { usual = USUAL } = {}) {
 }
 
 // ---------- 剩下的字 ----------
-const LEAD = /^(?:\S{1,4}(?:說|说)(?=\s)|[\s.!！?？~～:：;；…\-—()（）]+|那麼|那么|那就|那我們|那我们|那|就|我們|我们|咱們|咱们|大家|你們|你们|要不要|要不|不如|可不可以|可以|能不能|記得|记得|一起|大概|大約|大约|差不多|約(?!會|会)|约(?!会|會)|去(?!年)|的|在|於|于|跟你|和你|是|好啊|好呀|好的|好|嗯|欸|诶|喂|左右|前後|前后|吧|見面|见面|ok\b|at\b|on\b|see you\b|let'?s\b|shall we\b|for\b|@\S+)+/i;
+const LEAD = /^(?:\S{1,4}(?:說|说)(?=\s)|(?:集合|活動|活动)?(?:時間|时间|日期)(?=\s*(?:[:：]|$))|[のにでは](?!$)|[\s.!！?？~～:：;；…\-—()（）]+|那麼|那么|那就|那我們|那我们|那|就|我們|我们|咱們|咱们|大家|你們|你们|要不要|要不|不如|可不可以|可以|能不能|記得|记得|一起|大概|大約|大约|差不多|約(?!會|会)|约(?!会|會)|去(?!年)|的|在|於|于|跟你|和你|是|好啊|好呀|好的|好|嗯|欸|诶|喂|左右|前後|前后|吧|見面|见面|ok\b|at\b|on\b|see you\b|let'?s\b|shall we\b|for\b|@\S+)+/i;
 const END = /(?:[\s.!！?？~～…\-—()（）]+|[好行](?:嗎|吗|嘛|麼|么)|吧|嗎|吗|呢|喔|哦|噢|唷|喲|哟|啊|呀|啦|囉|咯|好不好|可不可以|可以|如何|怎麼樣|怎么样|有空|不見不散|不见不散|見面|见面|見|见|集合|碰面|的話|的话|左右|我們|我们|哈+|xd+|ok|meet)+$/i;
 const VERB = /^(?:看|吃|喝|打|玩|逛|露|爬|唱|買|买|拿|接|找|做|跑|游|騎|骑|拍|剪|洗|修|旅|走|坐|搭|吹|泡|聽|听|野|烤|划|滑|釣|钓|潛|潜|跳|上|開|开|練|练|辦|办|領|领|搬|睡|休|出)/;
+// 去拔牙、去繳費：要做的事，不是地點
+const DOING = /^(?:拔|掛號|挂号|繳|缴|換|换|補|补|報名|报名|抽血|寄|取|送|參加|参加|參觀|参观|試|试|慶祝|庆祝|慶生|庆生|考|染|燙|烫|剃|簽|签|面試|面试|面交|健身|運動|运动|約會|约会|聚|慢跑|散步|郊遊|郊游|產檢|产检|健檢|健检|回診|回诊|幫|帮|探病|探望|拜拜|拜訪|拜访|還書|还书|借書|借书|載|载|遛|溜|聯誼|联谊|照相|衝浪|冲浪|浮潛|浮潜|捐|投票|應徵|应征|演唱會|演唱会|音樂會|音乐会|派對|派对|掃墓|扫墓|驗|验|按摩|復健|复健)/;
 const SPOT = /(?:家|店|館|馆|站|口|園|园|樓|楼|樓下|楼下|廳|厅|學校|学校|公司|機場|机场|夜市|咖啡廳|咖啡厅|百貨|百货)$/;
 /** 把時間挖掉之後，剩下的當標題；「老地方」「在車站見」「去台中」當地點 */
 function leftover(raw, spans) {
-  const cut = /[。！？!?\n；;]/, lo = spans[0][0], hi = Math.max(...spans.map((x) => x[1])); let from = lo, to = hi, line = '', i, place = '', gone = false;
+  const cut = /[。！？!?\n；;]/, lo = spans[0][0], hi = Math.max(...spans.map((x) => x[1])); let from = lo, to = hi, line = '', i, gone = false;
+  // 一條一條寫的：「活動：讀書會」「地點：大安站」。拿走的字留成空白，位置才不會跑掉
+  const tag = (re) => { const m = re.exec(raw), end = m && m.index + m[0].length; if (!m || spans.some(([a, b]) => a < end && b > m.index)) return ''; raw = raw.slice(0, m.index) + ' '.repeat(m[0].length) + raw.slice(end); return m[1].trim(); };
+  let place = tag(/(?:^|\n)[^\S\n]*(?:集合|見面|见面|活動|活动)?(?:地點|地点|地址|場地|场地)\s*[:：][^\S\n]*(?!哪|再|待|未|還|还)([^\n]{2,40})/)   // 自己一行：整行都是地點
+    || tag(/(?:集合|見面|见面|活動|活动)?(?:地點|地点|地址|場地|场地)\s*(?:[:：]|是在|[是在])\s*(?!哪|那裡|再|待|未|還|还|你|都)([^\s,，、。；;]{2,30})/);
+  const named = tag(/(?:活動|活动|主題|主题|事項|事项|內容|内容|標題|标题|名稱|名称)\s*[:：]\s*([^\n,，。；;]{2,24})/);
   while (from > 0 && !cut.test(raw[from - 1])) from--; while (to < raw.length && !cut.test(raw[to])) to++;
   i = from; for (const [a, b] of spans) { if (a > i) line += raw.slice(i, a); if (b > i) { line += ' '; i = b; } } line += raw.slice(i, to);
   const tidy = (t) => { let x = t.replace(/\s+/g, ' ').trim(), y; do { y = x; x = x.replace(LEAD, '').replace(END, ''); } while (x !== y); return x; };
@@ -261,11 +271,12 @@ function leftover(raw, spans) {
     let m;
     if (!place && /老地方/.test(x)) { place = '老地方'; x = x.replace('老地方', ' '); }
     else if (!place && (m = /(?:在|到)([^\s:：在到去]{2,14}?)(?:見|见|集合|碰面|等|會合|会合|$)/.exec(x)) && !/[是的了嗎吗]/.test(m[1]) && !VERB.test(m[1])) { const q = /^(.{0,10}?[館馆站店廳厅園园樓楼校司口院場场家室咖啡]|.{2,}?)([看吃喝打玩唱讀读開开練练拍買买逛排考辦办].+)$/.exec(m[1]); place = q ? q[1] : m[1]; x = x.replace(m[0], ' ' + (q ? q[2] : '')); }
-    else if (!place && (m = /去([^\s:：在到去]{2,10}?)(?:$|吧|嗎|吗|玩|逛|好不好)/.exec(x)) && !VERB.test(m[1]) && !/[是的了]/.test(m[1])) { place = m[1]; gone = true; x = x.replace(m[0], ' '); }
+    else if (!place && (m = /去([^\s:：在到去]{2,10}?)(?:$|吧|嗎|吗|玩|逛|好不好)/.exec(x)) && !VERB.test(m[1]) && !DOING.test(m[1]) && !/[是的了]/.test(m[1])) { place = m[1]; gone = true; x = x.replace(m[0], ' '); }
     else if (!place && (m = /^\s*(?:我們|我们|就|那|約|约)*([^\s:：再不]{2,8})(?:見|见|集合|碰面)[\s～~!！]*$/.exec(x)) && !VERB.test(m[1])) { place = m[1]; x = ' '; }
     return tidy(x);
   });
-  let title = parts.find((x) => [...x].length >= 2 && [...x].length <= 24) || '';
+  let title = named || parts.find((x) => [...x].length >= 2 && [...x].length <= 24) || '';
+  if (!title && /(?:時間|时间|日期)\s*[:：]\s*$/.test(raw.slice(from, lo))) title = tidy(raw.slice(0, from).split(cut).filter((x) => x.trim()).pop() || '');   // 「開會通知⏎時間：週六…」
   if (!title && to < raw.length) title = tidy(raw.slice(to + 1).split(cut)[0] || '');
   if (title && !place && SPOT.test(title) && !/(?:搬|回|到|大|專|专|作|玩|國|国|買|买|賣|卖|商|管)家$/.test(title) && [...title].length <= 10 && !VERB.test(title)) { place = title.replace(/^(?:來|来)/, ''); title = ''; }
   if (!title && gone) title = '去' + place;

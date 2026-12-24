@@ -138,15 +138,15 @@ begin
   return new;
 end $$;
 
--- 有沒有寫下新的字。清空、拿掉、照抄原本就有的都不算；整包的資料（jsonb）裡，代號、編號、時間、表情也不算；花體、圈圈、方塊、點字的字母算字
+-- 有沒有寫下新的字。清空、拿掉、照抄原本就有的都不算；整包的資料（jsonb）裡，代號、編號、顏色、時間、表情也不算；花體、圈圈、方塊、點字的字母算字
 create or replace function public.warmth_link__wrote(n jsonb, o jsonb) returns boolean
 language sql immutable set search_path = '' as $$
   select case when n is null or n = 'null'::jsonb or n is not distinct from o then false
     when jsonb_typeof(n) = 'string' then btrim(n #>> '{}', E' \n\r\t') <> ''
     else exists (
       select from (
-        select v #>> '{}' s from jsonb_path_query(n, 'strict $.**') v where jsonb_typeof(v) = 'string' and v #>> '{}' !~ '^([a-z0-9_.:#-]{1,24}|[0-9a-fA-F-]{36}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9:]+)?)$'
-        union all select v #>> '{}' from jsonb_path_query(n, 'strict $.** ? (@.type() == "object").keyvalue() ? (@.key like_regex "^(v|a|q|tx|text|title|name|note|line|say)$").value') v where jsonb_typeof(v) = 'string'
+        select v #>> '{}' s from jsonb_path_query(n, 'strict $.**') v where jsonb_typeof(v) = 'string' and v #>> '{}' !~ '^([a-z0-9_.:#-]{1,24}|#[0-9a-fA-F]{3,8}|[0-9a-fA-F-]{36}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9:]+)?)$'
+        union all select v #>> '{}' from jsonb_path_query(n, 'strict $.** ? (@.type() == "object").keyvalue() ? (@.key like_regex "^(v|a|q|tx|text|title|name|note|line|say)$").value') v where jsonb_typeof(v) = 'string' and v #>> '{}' !~ '^#[0-9a-fA-F]{3,8}$'
       ) x where s ~ '[0-9A-Za-z\u00C0-\u1FFF\u2070-\u209C\u2100-\u218B\u2460-\u24FF\u2800-\u28FF\u2C00-\uD7FF\uF900-\uFDFF\uFE70-\uFEFC\uFF10-\uFFDC\U00010000-\U0001EFFF\U0001F100-\U0001F1E5\U00020000-\U0003FFFF]'
         and s not in (select v #>> '{}' from jsonb_path_query(coalesce(o, 'null'), 'strict $.**') v where jsonb_typeof(v) = 'string')) end
 $$;
@@ -161,7 +161,7 @@ $$;
 -- 暫停發言的另一半：把舊的內容改掉、換名字、換圖、改簽名和群介紹，一樣是說話。只看現在動手的人。清空、收回、刪除、勾選、投票、退出都不擋
 create or replace function public.warmth_link__hush_text() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare t timestamptz; n jsonb; o jsonb := '{}'; k text;
+declare t timestamptz; n jsonb; o jsonb := '{}'; k text; w constant text[] := array['me', 'private', 'link', 'picked', 'tags', 'except', 'friends', 'all', 'public'];   -- 看得到的人由少到多
 begin
   if auth.uid() is null or not exists (select from public.warmth_link_holds where lifted_at is null and level = 'mute' and (until is null or until > now())) then return new; end if;
   t := public.warmth_link__held(public.warmth_link_my_pid(), 'mute');
@@ -173,16 +173,22 @@ begin
   if pg_trigger_depth() = 1 and o -> 'gone' = 'true'::jsonb and n -> 'gone' = 'false'::jsonb and coalesce(n ->> 'author', n ->> 'owner') = public.warmth_link_my_pid()::text and coalesce(o ->> 'changed', o ->> 'gone_at')::timestamptz < (select min(at) from public.warmth_link_holds where user_id = public.warmth_link_my_pid() and lifted_at is null and level = 'mute' and (until is null or until > now())) then
     raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
   if tg_op = 'INSERT' and (pg_trigger_depth() > 1 or n ->> 'kind' in ('owner', 'admin', 'host', 'maker', 'member')) then return new; end if;   -- 系統自己補的：下一次的待辦、群裡內建的身分組
-  -- 本來只有自己看得到的，打開給別人看也是說話：不然先存好、被暫停之後再打開，照樣講得出來
-  if o ->> 'see' in ('me', 'private') and n ->> 'see' is distinct from o ->> 'see' or o -> 'shared' = 'false' and n -> 'shared' = 'true' or o -> 'share' = 'false' and n -> 'share' = 'true' then o := null; end if;
+  -- 本來只有自己（或只有幾個人）看得到的，打開給更多人看也是說話：不然先存好、被暫停之後再打開，照樣講得出來。收起來、縮小範圍不擋
+  if array_position(w, n ->> 'see') > array_position(w, o ->> 'see') or o ->> 'see' in ('picked', 'tags') and n ->> 'see' in ('picked', 'tags') and not o -> 'see_ids' @> (n -> 'see_ids') or o ->> 'see' = 'except' and n ->> 'see' = 'except' and not n -> 'see_ids' @> (o -> 'see_ids')
+    or o -> 'shared' = 'false' and n -> 'shared' = 'true' or o -> 'share' = 'false' and n -> 'share' = 'true' or o -> 'live' = 'false' and n -> 'live' = 'true' then o := null; end if;
   if tg_table_name = 'cuts' then select jsonb_object_agg(x, o) into o from unnest(tg_argv) x;   -- 共同剪接：把目前的版本搬進提案、搬進同步草稿，不是寫新的字
-  elsif tg_table_name = 'warmth_link_homes' then   -- 主頁每一塊各自選誰看得到：只給自己看的那幾塊先不算，打開的時候才算
-    if jsonb_typeof(n #> '{pub,mods}') = 'array' then n := jsonb_set(n, '{pub,mods}', jsonb_path_query_array(n, '$.pub.mods[*] ? (@.see != "me")')); end if;
-    if jsonb_typeof(o #> '{pub,mods}') = 'array' then o := jsonb_set(o, '{pub,mods}', jsonb_path_query_array(o, '$.pub.mods[*] ? (@.see != "me")')); end if;
+  elsif tg_table_name = 'warmth_link_homes' then   -- 主頁每一塊各自選誰看得到：給所有人看的跟原本給所有人看的比，其他的跟原本別人看得到的比；只給自己看的不算
+    foreach k in array array['$.pub.mods[*] ? (@.see == "all")', '$.pub.mods[*] ? (@.see != "me")'] loop
+      n := jsonb_set(n, array[k], jsonb_path_query_array(n, k::jsonpath)); o := jsonb_set(coalesce(o, '{}'), array[k], jsonb_path_query_array(coalesce(o, '{}'), k::jsonpath));
+      if public.warmth_link__wrote(n -> k, o -> k) or public.warmth_link__new_file(n -> k, o -> k) then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
+    end loop;
+    n := n #- '{pub,mods}';
   end if;
   foreach k in array tg_argv loop
     continue when k = 'see';
-    if public.warmth_link__wrote(n -> k, o -> k) or public.warmth_link__new_file(n -> k, o -> k) then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
+    -- 派對裡出的題、畫的畫（連同畫的題目）：畫裡的字沒辦法比對，畫了就算。輪到他就照「沒有出題」「沒有畫」處理，別人照常玩
+    if tg_table_name like 'warmth\_link\_party\_%' and (k in ('choices', 'draw', 'body') and jsonb_typeof(n -> k) in ('array', 'object') and n -> k is distinct from o -> k or n ->> 'kind' in ('draw', 'frame', 'panel'))
+      or public.warmth_link__wrote(n -> k, o -> k) or public.warmth_link__new_file(n -> k, o -> k) then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
   end loop;
   return new;
 end $$;
@@ -200,16 +206,17 @@ begin
     execute format('create trigger warmth_link_hush before insert on %s for each row %s execute function public.warmth_link__hush(%L)', r.t, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, r.who);
   end loop;
   for r in select * from (values
-    ('public.warmth_link_messages', 'u', array['body'], ''), ('public.warmth_link_requests', 'u', array['note', 'answer'], ''), ('public.warmth_link_moments', 'u', array['body', 'data', 'media', 'gone'], ''), ('public.warmth_link_asks', 'u', array['answer'], ''),
+    ('public.warmth_link_messages', 'u', array['body'], ''), ('public.warmth_link_requests', 'u', array['note', 'answer'], ''), ('public.warmth_link_moments', 'u', array['body', 'data', 'media', 'see', 'gone'], ''), ('public.warmth_link_asks', 'u', array['answer'], ''),
     ('public.warmth_group_topics', 'u', array['title', 'body', 'tag', 'photos'], ''), ('public.warmth_group_replies', 'u', array['body', 'photos'], ''), ('public.warmth_group_news', 'u', array['title', 'body'], ''),
     ('public.warmth_mini_items', 'u', array['title', 'body', 'data', 'vault', 'gone'], 'not new.gone'), ('public.warmth_mini_marks', '', array['value'], ''), ('public.warmth_mini_programs', '', array['html', 'note'], ''), ('public.warmth_mini_apps', '', array['config'], ''),
     ('public.warmth_link_profiles', 'u', array['nickname', 'handle', 'sign', 'avatar', 'mood', 'ask'], ''), ('public.warmth_link_rooms', '', array['name', 'topic', 'tags', 'avatar'], ''), ('public.warmth_link_members', 'u', array['nick'], ''),
-    ('public.warmth_groups', '', array['about', 'hello', 'rules', 'questions', 'bot'], ''), ('public.warmth_group_roles', '', array['name'], ''), ('public.warmth_group_plans', '', array['title'], ''), ('public.warmth_group_joins', '', array['note', 'answers'], ''),
-    ('public.warmth_link_boxes', '', array['title'], ''), ('public.warmth_link_joints', '', array['body'], ''), ('public.warmth_link_joint_people', '', array['body', 'media'], ''), ('public.warmth_link_match_seats', '', array['lines'], ''),
+    ('public.warmth_groups', '', array['about', 'hello', 'rules', 'questions', 'bot'], ''), ('public.warmth_group_roles', '', array['name'], ''), ('public.warmth_group_plans', '', array['title'], ''), ('public.warmth_group_joins', '', array['note', 'answers'], ''), ('public.warmth_group_mutes', '', array['why'], ''),
+    ('public.warmth_link_boxes', '', array['title', 'live'], ''), ('public.warmth_link_joints', '', array['body'], ''), ('public.warmth_link_joint_people', '', array['body', 'media'], ''), ('public.warmth_link_match_seats', '', array['lines'], ''),
     ('public.warmth_link_cards', '', array['title', 'data', 'look'], ''), ('public.warmth_link_card_sheets', '', array['title', 'items'], ''), ('public.warmth_link_card_fills', '', array['answers'], ''), ('public.warmth_link_card_swaps', '', array['note'], ''), ('public.warmth_link_card_now', '', array['items'], ''),
     ('public.warmth_link_days', '', array['title', 'body'], 'new.shared'), ('public.warmth_link_pairs', '', array['want'], ''), ('public.warmth_link_gifts', '', array['note', 'thanks'], ''), ('public.warmth_link_guests', '', array['name', 'avatar'], ''),
     ('public.warmth_link_themes', '', array['name', 'note'], ''), ('public.warmth_link_sticker_packs', '', array['name'], ''), ('public.warmth_link_stickers', '', array['name'], ''), ('public.warmth_link_homes', '', array['pub', 'see'], ''), ('public.warmth_link_works', '', array['title', 'body', 'link', 'tags', 'media'], ''), ('public.warmth_link_home_notes', 'u', array['back'], ''),
-    ('public.warmth_link_party_rooms', '', array['cfg'], ''), ('public.warmth_link_party_chat', 'i', array['txt'], 'new.seat is not null'), ('public.warmth_link_party_drafts', '', array['txt'], ''), ('public.warmth_link_party_pages', 'i', array['txt'], 'not new.auto'),
+    ('public.warmth_link_party_rooms', '', array['cfg'], ''), ('public.warmth_link_party_chat', 'i', array['txt'], 'new.seat is not null'), ('public.warmth_link_party_drafts', '', array['txt', 'draw'], ''), ('public.warmth_link_party_pages', 'i', array['txt', 'draw'], 'not new.auto'),
+    ('public.warmth_link_party_turns', 'u', array['choices'], ''), ('public.warmth_link_party_ops', 'i', array['body'], ''),
     ('public.warmth_link_party_seats', '', array['ai'], 'new.ai is not null'), ('public.warmth_link_party_fx', 'i', array['v'], $w$new.kind = 'comment'$w$),
     ('warmth_air_private.shows', '', array['title'], ''), ('warmth_air_private.entries', 'i', array['words', 'artist', 'track'], ''),
     ('warmth_table_private.games', '', array['title'], ''), ('warmth_table_private.pawns', '', array['name', 'career'], ''), ('warmth_table_private.saves', '', array['caption'], ''), ('warmth_studio_private.projects', 'i', array['title', 'body'], ''), ('warmth_studio_private.cuts', 'u', array['proposal', 'live'], '')

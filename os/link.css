@@ -305,6 +305,7 @@ button.lk-who-card { width: 100%; text-align: left; }
 .lk-in:where(:not(.cr-input))::placeholder { color: var(--ink3); }
 /* 預設主題的輸入框是一顆膠囊：寫到好幾行時四個角會切到字，改成圓角。只有一行的時候（高 44）看起來跟膠囊一樣 */
 html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) #lkroot .cr-input { border-radius: 22px; }
+html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) #lkroot .cr-inbar { padding-block: 6px; }   /* 寫到好幾行時，輸入框的框線才不會壓到外面那條的邊 */
 .lk-send:where(:not(.cr-send)) { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); transition: opacity .16s var(--ease); }
 #lkroot .lk-send:where(:not(.cr-send)) svg { stroke-width: 2.1; }
 #lkroot .lk-send:where(:not(.cr-send))[aria-disabled="true"] { opacity: .38; }

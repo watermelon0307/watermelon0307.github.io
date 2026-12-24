@@ -505,11 +505,12 @@ create table if not exists public.warmth_link_sticker_kept (
 );
 create index if not exists warmth_link_sticker_kept_pack on public.warmth_link_sticker_kept (pack);
 
--- 這個編號的表情包、主題，之前有沒有因為檢舉收起來（還在等人看，或最後一次判的是移除）。刪掉再用同一個編號存一次，還是收著：不然以前傳出去的卡片又打得開
+-- 這個編號的表情包、主題，之前有沒有因為檢舉收起來（還在等人看，或最後一次判的是移除）。刪掉再用同一個編號存一次，還是收著：不然以前傳出去的卡片又打得開。
+-- 判過之後又檢舉一次的那筆會變回 open：看同一次判的其他筆，都沒有就當成移除
 create or replace function public.warmth_link__was_hushed(p_kind text, p_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select (select count(distinct reporter) from public.warmth_link_reports where kind = p_kind and ref = p_id::text and done_at is null) > 2
-    or coalesce((select state = 'removed' from public.warmth_link_reports where kind = p_kind and ref = p_id::text and done_at is not null order by done_at desc, id desc limit 1), false)
+    or coalesce((select state <> 'kept' from public.warmth_link_reports where kind = p_kind and ref = p_id::text and done_at is not null order by done_at desc, state = 'open', id desc limit 1), false)
 $$;
 -- 作者打開分享的這一包，我能不能看到、能不能知道是誰做的：卡片會被轉傳到作者不認識的人那裡，所以帳號不公開的只給好友，受保護的只給見過他的人（好友、同一個聊天室…）
 create or replace function public.warmth_link__pack_near(p_me uuid, p_owner uuid) returns boolean
@@ -672,8 +673,8 @@ begin
   if p.hush then raise exception 'LINK_FORBIDDEN: 這包被檢舉了，審核之前不能分享'; end if;
   if not p.share then raise exception 'LINK_FORBIDDEN: 先打開「允許收藏」再分享'; end if;
   o := public.warmth_link__pack_json(p_me, p, 4); if (o ->> 'count')::integer = 0 then raise exception 'LINK_BAD: 這包還沒有表情'; end if;
-  -- 卡片整個聊天室都看得到：別人轉傳不公開、受保護的人做的，不寫名字
-  return jsonb_build_object('id', p.id, 'name', p.name, 'n', o -> 'count', 'by', case when p.owner = p_me or not (public.warmth_link__is_quiet(p.owner) or public.warmth_link__minor(p.owner)) then public.warmth_link__name(p.owner) else '' end, 'peek', (select jsonb_agg(e -> 'm') from jsonb_array_elements(o -> 'items') e), 'body', '[表情包] ' || p.name);
+  -- 卡片整個聊天室都看得到：作者自己傳才寫名字，別人轉傳一律不寫，打開來看得到的人才知道是誰做的。只有受保護、不公開的人不寫的話，轉傳的人就猜得出來
+  return jsonb_build_object('id', p.id, 'name', p.name, 'n', o -> 'count', 'by', case when p.owner = p_me then public.warmth_link__name(p_me) else '' end, 'peek', (select jsonb_agg(e -> 'm') from jsonb_array_elements(o -> 'items') e), 'body', '[表情包] ' || p.name);
 end $$;
 create or replace function public.warmth_link__reported_stickers(p_me uuid, p_ref text) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -788,6 +789,7 @@ begin
   if t.id is not null and t.owner <> me then raise exception 'LINK_NOT_FOUND: 這個主題已經不在了'; end if;
   if t.id is null and (select count(*) from public.warmth_link_themes where owner = me) >= 40 then raise exception 'LINK_LIMIT: 最多發布 40 個主題，先刪掉幾個'; end if;
   if t.id is null then t.hush := public.warmth_link__was_hushed('theme', p_id); end if;
+  if se = 'all' and t.see is distinct from 'all' then perform public.warmth_link__not_muted(me); end if;   -- 從只給好友改成公開，也是說給更多人聽
   v := case when p_data is null then t.data else public.warmth_link__wear_clean(me, p_data) - 'pix' end;
   if v #>> '{bg,k}' = 'img' then raise exception 'LINK_BAD: 照片背景不能一起發布，換成圖庫或顏色'; end if;
   if v ? 'frame' and v -> 'frame' ? 'fest' then raise exception 'LINK_BAD: 節日限定的頭像框不能發布'; end if;

@@ -51,7 +51,7 @@
 | `warmth_link_friends` | `p_known jsonb default '{}'::jsonb` | 舊版的好友清單多回新欄位；label 改成第一個標籤，舊畫面的分組照常能用。p_known 跟 contacts 一樣：手上有的頭像不再傳 |
 | `warmth_link_preferences` | `p_friend uuid, p_options jsonb` |  |
 
-內部函式 30 個。
+內部函式 31 個。
 
 ## [20270404_warmth_link_base.sql](../../supabase/migrations/20270404_warmth_link_base.sql)
 
@@ -192,7 +192,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_den_same` | `p_user uuid` | 我和這個人的作品：都有的、對方有我沒有的。只看對方讓我看得到的坑單；同一部作品的不同改編算同一部，但各自寫出來只比作品；周邊、店家、地點、人物這些坑單不算進來。之後由 20270501 改寫 |
 | `warmth_link_den_report` | `p_id uuid, p_reason text, p_note text default '', p_code text default null` |  |
 
-內部函式 17 個。
+內部函式 19 個。
 
 ## [20270411_warmth_link_cards.sql](../../supabase/migrations/20270411_warmth_link_cards.sql)
 

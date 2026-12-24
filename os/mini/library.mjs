@@ -53,7 +53,7 @@ function home(app) {
         want.length ? section(S.want.length ? '都想看' : '最多人想看', { key: 'want', more: want.length > 3 ? { label: '全部 ' + want.length, onclick: () => all('都想看', want) } : null }, h('div.lb-faces', want.slice(0, 12).map((w) => h('button', { key: w.id, onclick: () => openWork(app, w.id) }, cover(w), h('b.so-clip', { 'data-no-hans': '' }, w.title))))) : null,
         S.cold.length ? cold(app, S, all) : null,
         done.length ? section('紀念冊', { key: 'done' }, h('div.lb-books', done.map((x) => memoryBook(app, x)))) : null,
-        works.length || pitches ? section('', { key: 'more' }, list(works.length ? row({ key: 'all', title: '全部作品', value: String(S.all.length), onclick: () => all('全部作品', S.all, { find: true }) }) : null, rev ? row({ key: 'rev', title: '反向安利', sub: direct ? '對方還沒碰過的' : '別人還沒碰過的', value: rev + ' 部', onclick: () => openReverse(app) }) : null, pitches ? row({ key: 'pitch', title: '安利', value: String(pitches), onclick: () => openPitches(app) }) : null, !lock && S.sharers.length > 1 ? row({ key: 'club', title: '每週觀影會', sub: '投票選一部一起看', onclick: () => app.open('poll', { club: [...new Set([...S.want, ...S.wants])].filter(SHOWS).slice(0, 6).map((w) => w.title) }) }) : null, !lock && app.host.chat?.say && works.length ? row({ key: 'ai', title: '和 AI 聊坑單', sub: '推薦・聊作品・出題', value: aiHere(app), onclick: app.run(() => talkAI(app, S)) }) : null, mine ? row({ key: 'mine', title: '我分享的', value: works.filter((w) => val(w, app.me)).length + ' 部', onclick: () => openShare(app) }) : null)) : null];
+        works.length || pitches ? section('', { key: 'more' }, list(works.length ? row({ key: 'all', title: '全部作品', value: String(S.all.length), onclick: () => all('全部作品', S.all, { find: true }) }) : null, !direct && S.sharers.some((p) => p !== app.me) ? row({ key: 'pair', title: '坑單比對', sub: '挑一個人比', onclick: app.run(() => pickPair(app, S)) }) : null, rev ? row({ key: 'rev', title: '反向安利', sub: direct ? '對方還沒碰過的' : '別人還沒碰過的', value: rev + ' 部', onclick: () => openReverse(app) }) : null, pitches ? row({ key: 'pitch', title: '安利', value: String(pitches), onclick: () => openPitches(app) }) : null, !lock && S.sharers.length > 1 ? row({ key: 'club', title: '每週觀影會', sub: '投票選一部一起看', onclick: () => app.open('poll', { club: [...new Set([...S.want, ...S.wants])].filter(SHOWS).slice(0, 6).map((w) => w.title) }) }) : null, !lock && app.host.chat?.say && works.length ? row({ key: 'ai', title: '和 AI 聊坑單', sub: '推薦・聊作品・出題', value: aiHere(app), onclick: app.run(() => talkAI(app, S)) }) : null, mine ? row({ key: 'mine', title: '我分享的', value: works.filter((w) => val(w, app.me)).length + ' 部', onclick: () => openShare(app) }) : null)) : null];
     });
   });
 }
@@ -65,6 +65,11 @@ async function talkAI(app, S) {
   const i = l.length > 1 ? await app.stage.choose({ title: '問哪一位', items: l.map((g, n) => ({ id: String(n), title: g.name, sub: g.mine ? '你帶來的' : '由 ' + app.room.nameOf(g.owner) + ' 帶來' })) }) : '0', who = l[i]; if (!who) return;
   const kind = await app.stage.choose({ title: '和 AI 聊坑單', text: chat.paused?.() ? '全員同意後，AI 才會回' : null, items: [{ id: 'next', icon: 'sparkles', title: '推薦下一部' }, { id: 'talk', icon: 'message-circle', title: '聊聊作品' }, { id: 'quiz', icon: 'lightbulb', title: '出題猜番' }] });
   if (kind) chat.say(askAI(kind, S, who.name));
+}
+
+/** 群組的比對：先挑一個人（只有一個人分享就直接打開）。書架下面的頭像也可以點 */
+async function pickPair(app, S) {
+  const l = S.sharers.filter((p) => p !== app.me), to = l.length > 1 ? await app.stage.choose({ title: '和誰比', items: l.map((p) => ({ id: p, lead: who(app, p, 38), title: app.room.nameOf(p) })) }) : l[0]; if (to) openPair(app, app.me, to);
 }
 
 /** 群組的首頁：大家都入坑的站在書架上，底下是分享的人 */

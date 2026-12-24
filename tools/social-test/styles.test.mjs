@@ -46,3 +46,10 @@ test('用到的名字，不能被自己沒載入的樣式直接改到', () => {
   for (const [f, m] of Object.entries(mods)) { let mine; for (const [tag, c] of m.use) for (const [sheet, t] of plain[c] || []) { if (!meet(t, tag)) continue; mine ||= new Set([...down(f, new Set()), ...up(f, new Set())]); if (!mine.has(sheet)) bad.add(f + ' 的 .' + c + ' 會被 ' + sheet + ' 改到'); } }
   assert.deepEqual([...bad].sort(), []);
 });
+
+// --bg 是一整片漸層：寫進陰影、框線、字色，瀏覽器會把那一條整個丟掉（選了哪個顏色看不出來，就是這樣壞的）。要單一顏色用 --solid
+test('漸層不能拿來當陰影、框線或字的顏色', () => {
+  const all = [...DIRS.flatMap((d) => [...ls(d, '.css'), ...(d === 'profile' ? ls('profile/themes', '.css') : [])]), 'link.css'], bad = [];
+  for (const f of all) { const s = read(f).replace(/\/\*[\s\S]*?\*\//g, ''); for (const m of s.matchAll(/[;{\s]((?:box|text)-shadow|outline|outline-color|border[a-z-]*|color|fill|stroke|background-color|caret-color)\s*:([^;}]*var\(--bg\s*[,)][^;}]*)/g)) bad.push(f + ' 第 ' + s.slice(0, m.index).split('\n').length + ' 行 ' + m[1] + ':' + m[2].slice(0, 60)); }
+  assert.deepEqual(bad, []);
+});
