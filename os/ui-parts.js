@@ -191,7 +191,7 @@
   /** 卡片圓角：把這個色調自己的 --wk-r／--wk-r-sm 乘上倍數；換色調時重算。沒選過就什麼都不寫 */
   var RV = ['--wk-r', '--wk-r-sm'], radKey = '';
   function radius() {
-    var r = cur.rad, key = r ? r + '|' + H.className + '|' + (H.getAttribute('data-wos-tone') || '') : ''; if (key === radKey) return; radKey = key;
+    var r = cur.rad, key = r ? r + '|' + H.className + '|' + (H.getAttribute('data-wos-tone') || '') + '|' + (H.getAttribute('data-dmat') || '') : ''; if (key === radKey) return; radKey = key;
     RV.forEach(function (v) { H.style.removeProperty(v); }); if (!r) return;
     var cs = getComputedStyle(H), a = RV.map(function (v) { return parseFloat(cs.getPropertyValue(v)); });
     RV.forEach(function (v, i) { if (a[i] >= 0) H.style.setProperty(v, (a[i] * r / 100).toFixed(1) + 'px'); });
@@ -201,7 +201,7 @@
   function sync() {
     if (off) return;
     cur = get(); live = !empty(kinds(cur)); dress(H, cur); radius();
-    if (cur.rad && !ro && window.MutationObserver) { ro = new MutationObserver(radius); ro.observe(H, { attributes: true, attributeFilter: ['class', 'data-wos-tone'] }); }
+    if (cur.rad && !ro && window.MutationObserver) { ro = new MutationObserver(radius); ro.observe(H, { attributes: true, attributeFilter: ['class', 'data-wos-tone', 'data-dmat'] }); }
     else if (!cur.rad && ro) { ro.disconnect(); ro = null; }
     if (live) {
       css(); flag(H, 'data-ywp-page', PAGE_NAME || null);

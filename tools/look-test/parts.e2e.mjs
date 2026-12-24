@@ -93,7 +93,7 @@ try {
 
   /* ---- 卡片圓角：跟著色調算，拿掉就沒有 ---- */
   await s.evaluate(() => WOS.instance().pickTone('mist')); await sleep(400); await put({ rad: 50 }); let f = frames[APPS[0]] = await r.nav(APPS[0], 700); await settle(f);
-  let t = await trace(f); assert.equal(t.rad, '12.0px'); assert.equal(t.tags, 0, '只改圓角：不掃頁面');
+  let t = await trace(f); assert.equal(t.rad, '13.0px', '預設開場主題的圓角 26px 的一半（樣式較晚載入也要重算）'); assert.equal(t.tags, 0, '只改圓角：不掃頁面');
 
   /* ---- 換回原本：一點都不剩 ---- */
   await put(null);
