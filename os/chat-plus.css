@@ -303,7 +303,7 @@
 .xp-card.xp-bond.xp-b-accepted .xp-cft, .xp-card.xp-bond.xp-b-declined .xp-cft { color: #E9D7AE !important; background: rgba(205, 181, 138, .1) !important; box-shadow: inset 0 0 0 1px rgba(205, 181, 138, .4); font-weight: 500; }
 
 /* 好感、資料卡打開時，聊天的提示和置頂列先退開 */
-.xp-chat-detail :is(.xm-banner,.xm-pinbar,.yw-newmsg) {visibility:hidden;pointer-events:none}
+.xp-chat-detail :is(.xm-banner,.xm-pinbar,.yw-newmsg,.xp-stopgen) {visibility:hidden;pointer-events:none}
 
 /* 動態紅包封面：都很慢（4 秒以上一個週期）、不閃爍；減少動態效果時靜止 */
 .xp-rp-hi.xp-an::after, .xp-cv.xp-an .xp-cv-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
