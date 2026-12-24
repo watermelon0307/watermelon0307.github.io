@@ -58,7 +58,7 @@ export default `
 釘在側欄|Pin to sidebar|サイドバーに固定|사이드바에 고정
 有新版本，按這裡更新|Update available. Tap to update|新しいバージョンがあります。タップで更新|새 버전이 있습니다. 눌러서 업데이트
 我|Me|自分|나
-餘溫帳號|Warmth account|餘溫アカウント|餘溫 계정
+餘溫帳號|WARMTH account|WARMTH アカウント|WARMTH 계정
 尚未登入|Not signed in|未ログイン|로그인 안 됨
 設定|Settings|設定|설정
 主選單|Main menu|メインメニュー|주 메뉴
@@ -71,7 +71,7 @@ export default `
 記下新的東西（{0}）|New entry ({0})|新規メモ（{0}）|새 기록 ({0})
 虹幣與方案|Coins & plans|虹コインとプラン|무지개 코인과 요금제
 虹幣 {0}|{0} coins|虹コイン {0}|무지개 코인 {0}
-用餘溫帳號登入|Sign in with Warmth|餘溫アカウントでログイン|餘溫 계정으로 로그인
+用餘溫帳號登入|Sign in with WARMTH|WARMTH アカウントでログイン|WARMTH 계정으로 로그인
 官方 AI 需要登入|Official AI requires sign-in|公式 AI はログインが必要|공식 AI는 로그인이 필요합니다
 備份與同步|Backup & sync|バックアップと同期|백업 및 동기화
 復原|Undo|元に戻す|실행 취소
@@ -79,7 +79,7 @@ export default `
 這台裝置上的芝芝|Chizu on this device|この端末のチーズー|이 기기의 치즈
 有東西沒存進去|Unsaved changes|未保存の変更あり|저장되지 않은 변경
 儲存中|Saving|保存中|저장 중
-已存在這台裝置|Saved on this device|この端末に保存済み|이 기기에 저장됨
+已存在這台裝置|Saved locally|この端末に保存済み|이 기기에 저장됨
 離線中，照常可用|Offline, still works|オフラインでも利用可|오프라인에서도 사용 가능
 全部|All|すべて|전체
 新分頁|New tab|新しいタブ|새 탭
@@ -104,7 +104,7 @@ export default `
 只找指令|Commands only|コマンドのみ|명령만
 資料都還在，打開就能接著用。|Your data is intact. Turn it on to continue.|データは残っています。オンにすると続けられます。|데이터는 그대로입니다. 켜면 이어서 쓸 수 있습니다.
 「{0}」目前收起來了|“{0}” is hidden|「{0}」は非表示中です|‘{0}’ 숨겨짐
-打開「{0}」|Turn on “{0}”|「{0}」を開く|‘{0}’ 열기
+打開「{0}」|Open “{0}”|「{0}」を開く|‘{0}’ 열기
 這一頁沒有載入成功|Page failed to load|ページを読み込めません|페이지를 불러오지 못했습니다
 可能是網路中斷了一下，再試一次看看。|Connection may have dropped. Try again.|通信が切れた可能性があります。もう一度お試しください。|연결이 끊겼을 수 있습니다. 다시 시도하세요.
 現在離線，而這一頁還沒有下載過。連上網路後打開一次，之後離線也能用。|You're offline and this page isn't downloaded yet. Open it once online to use it offline.|オフラインです。一度オンラインで開くと、次からオフラインでも使えます。|오프라인입니다. 온라인에서 한 번 열면 이후 오프라인에서도 사용할 수 있습니다.
@@ -267,7 +267,7 @@ export default `
 結束|Ends|終了|종료
 套用|Apply|適用|적용
 天|days|日|일
-週|weeks|週|주
+週|Week|週|주
 個月|months|か月|개월
 星期|Weekday|曜日|요일
 哪一天|On|日付|날짜
@@ -329,13 +329,13 @@ JSON，例如 {"名稱":"內容"}|JSON, e.g. {"name":"value"}|JSON 例 {"name":"
 ・整天| · All day|・終日| · 종일
 行事曆|Calendar|カレンダー|캘린더
 資料夾|Folder|フォルダ|폴더
-專案|Project|プロジェクト|프로젝트
+專案|Projects|プロジェクト|프로젝트
 待處理|To review|未処理|처리 대기
 目標|Goal|目標|목표
 習慣|Habit|習慣|습관
 專注紀錄|Focus log|集中記録|집중 기록
 房間|Space|部屋|공간
-資料庫|Database|データベース|데이터베이스
+資料庫|Databases|データベース|데이터베이스
 資料|Data|データ|데이터
 便利貼|Sticky note|付箋|스티커 메모
 人物|Person|人物|인물
@@ -389,7 +389,7 @@ JSON，例如 {"名稱":"內容"}|JSON, e.g. {"name":"value"}|JSON 例 {"name":"
 晚安|Good evening|こんばんは|좋은 저녁이에요
 你不在的時候有 {0} 個提醒|{0} reminders while you were away|不在中に {0} 件のリマインダー|부재중 알림 {0}개
 官方服務沒有設定|Official service isn't configured|公式サービスが未設定です|공식 서비스가 설정되지 않았습니다
-要先登入餘溫帳號|Sign in to Warmth first|先に餘溫アカウントでログインしてください|먼저 餘溫 계정으로 로그인하세요
+要先登入餘溫帳號|Sign in to WARMTH first|先にWARMTH アカウントでログインしてください|먼저 WARMTH 계정으로 로그인하세요
 目前讀不到額度|Can't read balance|残高を取得できません|잔액을 읽을 수 없음
 原味|Original|オリジナル|오리지널
 起司黃配奶油白|Cheese yellow and cream white|チーズイエローとクリーム白|치즈 옐로와 크림 화이트

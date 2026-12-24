@@ -9,17 +9,18 @@ import { store } from '../store.mjs';
 import { settings } from '../settings.mjs';
 import { kinds, kindInfo, iconOf, titleOf } from '../registry.mjs';
 import { today, addDays, addMonths, monthGrid, fmtDate, fmtRelDay, startOfWeek, WEEK, toDate, mins, minsToTime, fmtDuration, weekday } from '../time.mjs';
+import { active, tr } from '../lang.mjs';
 
 let lunar = null; const loadLunar = async () => (lunar ||= await import('../../cal/lunar.mjs').catch(() => ({})));
 
 // ---------- 日期 ----------
 export function MonthCal({ value, onPick, marks, min, max, range }) {
-  const first = settings.get('week.first', 1), [m, set] = useState((value || today()).slice(0, 8) + '01'), [lu, setLu] = useState(lunar), t = today(), showLunar = settings.get('cal.lunar', true);
+  const first = settings.get('week.first', 1), [m, set] = useState((value || today()).slice(0, 8) + '01'), [lu, setLu] = useState(lunar), t = today(), showLunar = settings.get('cal.lunar', !active);
   useEffect(() => { if (showLunar && !lu) loadLunar().then((x) => setLu(x)); }, [showLunar]);
   const days = useMemo(() => monthGrid(m, first), [m, first]), sub = (d) => { if (!showLunar || !lu?.toLunar) return ''; const f = lu.festivals?.(d)?.[0]; if (f) return f.slice(0, 3); const s = lu.solarTerm?.(d); if (s) return s; const l = lu.toLunar(d); return l ? (l.day === 1 ? l.monthName : l.dayName) : ''; };
   const key = (e, d) => { const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!n) return; e.preventDefault(); const x = addDays(d, n); if (x.slice(0, 7) !== m.slice(0, 7)) set(x.slice(0, 8) + '01'); requestAnimationFrame(() => e.target.closest('.cz-mc')?.querySelector(`[data-d="${x}"]`)?.focus()); };
   const dt = toDate(m);
-  return html`<div class="cz-mc"><header><button type="button" class="cz-mc-t" onClick=${(e) => menu(e.currentTarget, Array.from({ length: 12 }, (_, i) => ({ label: `${i + 1} 月`, checked: i === dt.getMonth(), run: () => set(`${dt.getFullYear()}-${String(i + 1).padStart(2, '0')}-01`) })), { width: 120 })}><b>${dt.getFullYear()}</b> 年 <b>${dt.getMonth() + 1}</b> 月</button><span class="sp" /><${IconBtn} n="caret-left" label="上個月" size="s" onClick=${() => set(addMonths(m, -1))} /><${IconBtn} n="circle" label="回到今天" size="s" onClick=${() => set(t.slice(0, 8) + '01')} /><${IconBtn} n="caret-right" label="下個月" size="s" onClick=${() => set(addMonths(m, 1))} /></header>
+  return html`<div class="cz-mc"><header><button type="button" class="cz-mc-t" onClick=${(e) => menu(e.currentTarget, Array.from({ length: 12 }, (_, i) => ({ label: `${i + 1} 月`, checked: i === dt.getMonth(), run: () => set(`${dt.getFullYear()}-${String(i + 1).padStart(2, '0')}-01`) })), { width: 120 })}>${active ? html`<b>${tr(`${dt.getFullYear()}年${dt.getMonth() + 1}月`)}</b>` : html`<b>${dt.getFullYear()}</b> 年 <b>${dt.getMonth() + 1}</b> 月`}</button><span class="sp" /><${IconBtn} n="caret-left" label="上個月" size="s" onClick=${() => set(addMonths(m, -1))} /><${IconBtn} n="circle" label="回到今天" size="s" onClick=${() => set(t.slice(0, 8) + '01')} /><${IconBtn} n="caret-right" label="下個月" size="s" onClick=${() => set(addMonths(m, 1))} /></header>
   <div class="cz-mc-w">${Array.from({ length: 7 }, (_, i) => html`<span key=${i}>${WEEK[(i + first) % 7]}</span>`)}</div>
   <div class="cz-mc-g" role="grid">${days.map((d) => { const s = sub(d), off = d.slice(0, 7) !== m.slice(0, 7), dis = (min && d < min) || (max && d > max), inR = range && d >= range[0] && d <= range[1]; return html`<button type="button" key=${d} data-d=${d} disabled=${dis} class=${cx(off && 'is-off', d === t && 'is-today', d === value && 'is-on', inR && 'is-in', weekday(d) > 5 && 'is-we')} aria-label=${fmtDate(d)} aria-pressed=${d === value} onKeyDown=${(e) => key(e, d)} onClick=${() => onPick(d)}><b>${+d.slice(8)}</b>${showLunar && html`<small>${s}</small>`}${marks?.(d) ? html`<i style=${{ background: marks(d) === true ? undefined : marks(d) }} />` : null}</button>`; })}</div></div>`;
 }

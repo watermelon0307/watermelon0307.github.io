@@ -1238,7 +1238,6 @@ JSON 或一般文字都可以。|JSON or plain text.|JSON または通常のテ�
 名單|People|一覧|명단
 幾個人|Count|人数|인원
 {n} 天內|within {n} day[s]|{n} 日以内|{n}일 이내
-還有 {n} 天|in {n} day[s]|あと {n} 日|{n}일 남음
 就是今天|today|今日|오늘
 {n} 天內沒有人生日。|No birthdays within {n} day[s].|{n} 日以内の誕生日なし。|{n}일 이내 생일 없음.
 即將扣款|Upcoming charges|請求予定|결제 예정

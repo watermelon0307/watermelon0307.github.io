@@ -154,7 +154,7 @@ PDF 工作室|PDF studio|PDF スタジオ|PDF 스튜디오
 學習、創作、生活各有一間房，一鍵回到當時的樣子|Rooms for study, creating and life|学習・創作・生活の部屋|학습, 창작, 생활별 공간
 便利貼牆|Sticky wall|付箋ボード|스티커 월
 自由貼、分組、連線、直接排期|Stick, group, connect, schedule|貼る・まとめる・つなぐ・予定化|붙이기, 묶기, 연결, 일정화
-擴充商店|Extension store|拡張ストア|확장 스토어
+擴充商店|Store|ストア|스토어
 外掛、小工具與主題|Plugins, widgets, themes|プラグイン・ウィジェット・テーマ|플러그인, 위젯, 테마
 劇情與分鏡|Story & storyboard|物語と絵コンテ|스토리와 콘티
 劇情節點、多結局、分鏡、動畫時間軸|Plot nodes, endings, storyboards, timeline|分岐・複数エンド・絵コンテ|분기, 멀티 엔딩, 콘티, 타임라인

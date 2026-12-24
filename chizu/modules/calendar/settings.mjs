@@ -6,6 +6,7 @@ import { localTz, WEEK, fmtDuration } from '../../core/time.mjs';
 import { tzLabel } from '../../cal/tz.mjs';
 import { Field, Select, Toggle, List, Btn, IconBtn, TimeField, Input, ReminderField, Section, popover, toast } from '../../core/ui.mjs';
 import { pickZone } from './editor.mjs';
+import { active } from '../../core/lang.mjs';
 
 const S = (k, d) => settings.get(k, d), set = (k) => (v) => settings.set(k, v), HOURS = Array.from({ length: 25 }, (_, i) => ({ v: `${String(i).padStart(2, '0')}:00`, label: `${i}:00` }));
 export default function CalendarSettings() {
@@ -13,7 +14,7 @@ export default function CalendarSettings() {
   const edit = (a, p) => popover(a, ({ close }) => html`<${Keep} p=${p} close=${close} />`, { width: 300 }).done.then((v) => { if (v === null) save(keep.filter((x) => x.id !== p.id)); else if (v) save(keep.some((x) => x.id === v.id) ? keep.map((x) => (x.id === v.id ? v : x)) : [...keep, v]); });
   return html`<${Section} title="行事曆"><${List}>
     <${Field} row label="一週從哪天開始"><${Select} size="s" value=${S('week.first', 1)} label="一週從哪天開始" options=${[{ v: 1, label: '星期一' }, { v: 7, label: '星期日' }, { v: 6, label: '星期六' }]} onChange=${set('week.first')} /></${Field}>
-    <${Field} row label="日期旁邊顯示農曆和節氣"><${Toggle} on=${S('cal.lunar', true)} label="顯示農曆和節氣" onChange=${set('cal.lunar')} /></${Field}>
+    <${Field} row label="日期旁邊顯示農曆和節氣"><${Toggle} on=${S('cal.lunar', !active)} label="顯示農曆和節氣" onChange=${set('cal.lunar')} /></${Field}>
     <${Field} row label="拖動時對齊" hint="搬日程、拉長短時，一次動多少。"><${Select} size="s" value=${S('cal.step', 15)} label="拖動時對齊" options=${[5, 10, 15, 30].map((v) => ({ v, label: `${v} 分鐘` }))} onChange=${set('cal.step')} /></${Field}>
     <${Field} row label="沒說多久時，預設"><${Select} size="s" value=${prefs.defaultDuration || 60} label="預設長度" options=${[15, 30, 45, 60, 90, 120].map((v) => ({ v, label: fmtDuration(v) }))} onChange=${(v) => settings.set('nl.prefs', { ...prefs, defaultDuration: v })} /></${Field}>
     <${Field} row label="時區" hint=${S('cal.tz') ? '不管人在哪裡，都用這個時區顯示。' : '跟著裝置走，出國時會自己變。'}><button type="button" class="cz-sel sz-s" onClick=${async (e) => { const z = await pickZone(e.currentTarget, calTz()); if (z) settings.set('cal.tz', z === localTz() ? undefined : z); }}><span>${S('cal.tz') ? tzLabel(calTz()) : '跟著裝置'}</span></button></${Field}>

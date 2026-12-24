@@ -9,8 +9,9 @@ import { shift, shiftDay } from './filter.mjs';
 import { colorOf, isDone, doneField } from './card.mjs';
 import { editValue } from './cell.mjs';
 import { seedDay } from './calendar.mjs';
+import { DAY } from '../core/lang.mjs';
 
-const PPD = { day: 64, week: 30, month: 11, quarter: 4.4, year: 1.7 }, ZOOMS = [['day', '日'], ['week', '週'], ['month', '月'], ['quarter', '季'], ['year', '年']];
+const PPD = { day: 64, week: 30, month: 11, quarter: 4.4, year: 1.7 }, ZOOMS = [['day', DAY], ['week', '週'], ['month', '月'], ['quarter', '季'], ['year', '年']];
 // 誰要等誰：待辦的「卡在」，或連到同一個資料庫、名字看得出先後的那一欄
 export const afterField = (source) => source.fields.find((x) => x.type === 'relation' && (x.id === 'blockedBy' || (x.relation?.many && source.collection && x.relation.collectionId === source.collection.id && /等|先|前置|依賴|依存|卡|after|block|depend/i.test(x.name))));
 const span = (f, v) => { const a = dayOf(v), b = f.type === 'daterange' && v?.end ? dayOf(v.end) : a; return a ? [a, b < a ? a : b] : null; };

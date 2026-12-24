@@ -8,6 +8,8 @@ const read = () => { try { return norm(localStorage.getItem(KEY)); } catch { ret
 export const lang = (globalThis.localStorage && read()) || (globalThis.document && (navigator.languages || [navigator.language]).map(norm).find(Boolean)) || 'zh-Hant';
 export const locale = { 'zh-Hant': 'zh-TW', 'zh-Hans': 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', en: 'en-US' }[lang];
 export const active = lang === 'ja' || lang === 'ko' || lang === 'en';
+/** 「日」單獨一個字會被當成星期日；表示「一天」的選項用這個 */
+export const DAY = active ? '單日' : '日';
 export function setLang(v) { try { localStorage.setItem(KEY, v); } catch { return false; } location.reload(); return true; }
 // 在餘溫的設定或別的分頁換了語言：這裡跟著換。內容都已存好，重新整理最乾淨
 if (globalThis.document) { document.documentElement.lang = lang === 'zh-Hant' ? 'zh-Hant-TW' : lang; addEventListener('storage', (e) => { if (e.key === KEY && norm(e.newValue) && norm(e.newValue) !== lang) location.reload(); }); }
@@ -31,7 +33,7 @@ export function addWords(table) {
 export async function loadLang() { if (active) { const m = await import('../lang/index.mjs'); for (const t of m.default) addWords(t); } }
 
 const D = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ja: [...'日月火水木金土'], ko: [...'일월화수목금토'] }[lang], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], dow = (c) => D['日一二三四五六'.indexOf(c)];
-const day = (y, m, d) => (lang === 'en' ? `${M[m - 1]}${d ? ' ' + d : ''}${y ? ', ' + y : ''}` : lang === 'ja' ? `${y ? y + '年' : ''}${m}月${d ? d + '日' : ''}` : `${y ? y + '년 ' : ''}${m}월${d ? ` ${d}일` : ''}`);
+const day = (y, m, d) => (lang === 'en' ? `${M[m - 1]}${d ? ' ' + d : ''}${y ? (d ? ', ' : ' ') + y : ''}` : lang === 'ja' ? `${y ? y + '年' : ''}${m}月${d ? d + '日' : ''}` : `${y ? y + '년 ' : ''}${m}월${d ? ` ${d}일` : ''}`);
 const wd = (c) => (lang === 'ja' ? dow(c) + '曜' : lang === 'ko' ? dow(c) + '요일' : dow(c));
 const DATES = [
   [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月(?: ?(\d{1,2}) ?[日號])?$/, (_, y, m, d) => day(y, +m, d)],
@@ -39,9 +41,10 @@ const DATES = [
   [/^(?:星期|週)([日一二三四五六])$/, (_, c) => wd(c)],
   [/^(下|上|這)週([日一二三四五六])$/, (_, a, c) => ({ en: { 下: 'Next ', 上: 'Last ', 這: 'This ' }, ja: { 下: '来週の', 上: '先週の', 這: '今週の' }, ko: { 下: '다음 주 ', 上: '지난주 ', 這: '이번 주 ' } })[lang][a] + wd(c)],
   [/^每週([日一二三四五六])((?:、[日一二三四五六])*)$/, (_, a, b) => { const l = [a, ...b.replace(/、/g, '')]; return { en: 'Every ' + l.map(dow).join(', '), ja: `毎週${l.map(dow).join('・')}曜`, ko: `매주 ${l.map(dow).join('·')}요일` }[lang]; }],
+  [/^(看|加到)((?:\d{4} ?年 ?)?\d{1,2} ?月(?: ?\d{1,2} ?日)?)$/, (_, a, b) => { const d = one(b); return a === '看' ? { en: `View ${d}`, ja: `${d}を見る`, ko: `${d} 보기` }[lang] : { en: `Add to ${d}`, ja: `${d}に追加`, ko: `${d}에 추가` }[lang]; }],
   [/^(今天|明天|後天|昨天|前天|每天|平日|(?:下|上|這)?週[日一二三四五六]|(?:\d{4}年)?\d{1,2}月\d{1,2}日|每週[日一二三四五六](?:、[日一二三四五六])*) (.+)$/, (_, a, b) => (HAN.test(b) && !KANA.test(b) && b === one(b) ? null : `${one(a)} ${one(b)}`)]
 ];
-const PUNCT = { en: { '・': ' · ', '、': ', ', '，': ', ', '。': '. ', '：': ': ', '；': '; ', '\n': '\n' }, ja: { '，': '、', '；': '。' }, ko: { '・': ' · ', '、': ', ', '，': ', ', '。': '. ', '：': ': ', '；': '; ' } }[lang] || {};
+const PUNCT = { en: { '・': ' · ', '、': ', ', '，': ', ', '。': '. ', '：': ': ', '；': '; ' }, ja: { '，': '、', '；': '。' }, ko: { '・': ' · ', '、': ', ', '，': ', ', '。': '. ', '：': ': ', '；': '; ' } }[lang] || {};
 const END = { en: { '。': '.', '：': ':', '？': '?', '！': '!' }, ja: {}, ko: { '。': '.', '：': ':', '？': '?', '！': '!' } }[lang] || {};
 const fill = (r, m) => { const v = Object.fromEntries(r.names.map((n, i) => [n, m[i + 1]])); let last = null; return r.to.replace(/\{(\w)\}|\[(\w+)\]/g, (_, n, s) => (n ? (/[n-q]/.test(n) ? (last = v[n]) : one(v[n] ?? '')) : +(last ?? v.n ?? 2) === 1 ? '' : s)); };
 function find(t) {
@@ -51,11 +54,13 @@ function find(t) {
   for (const r of rules) if ((r.firm || t.length < 25) && t.includes(r.key)) { const x = r.re.exec(t); if (x) return fill(r, x); }
   return null;
 }
+// 對照表裡連著句號的句子
+const cut = (x, end) => (end === '。' ? exact.get(x.trim() + end)?.replace(/[.。]$/, '') ?? null : null);
 // 用標點接起來的：「・」兩邊各自查，查不到的那段多半是使用者的標題，照原樣；句子要每一段都查得到才換，免得半句中文半句英文
 function parts(t) {
-  for (const [sep, loose] of [[/([・\n])/, true], [/([。；])/, false], [/([：，])/, false], [/(、)/, false]]) {
+  for (const [sep, loose] of [[/([・\n　])/, true], [/([。；])/, false], [/([：，])/, false], [/(、)/, false]]) {
     const l = t.split(sep); if (l.length < 3) continue; let hit = 0, miss = 0;
-    const out = l.map((x, i) => { if (i % 2) return PUNCT[x] ?? x; if (!HAN.test(x)) return x; const r = whole(x.trim()); if (r === null) { miss++; return x; } hit++; return r; });
+    const out = l.map((x, i) => { if (i % 2) return PUNCT[x] ?? x; if (!HAN.test(x)) return x; const r = whole(x.trim()) ?? cut(x, l[i + 1]); if (r === null) { miss++; return x; } hit++; return r; });
     if (hit && (loose || !miss)) return out.join('').replace(/([.,;]) $/, '$1');
   }
   return null;

@@ -78,7 +78,6 @@ export default `
 四象限|Matrix|4象限|사분면
 過期的待辦改到今天|Move overdue tasks to today|期限切れタスクを今日に変更|기한 지난 할 일을 오늘로
 這個週末|This weekend|今週末|이번 주말
-週六|Saturday|土曜日|토요일
 改到{0}|Move to {0}|{0}に変更|{0}(으)로 변경
 拿掉日期|Remove date|日付を外す|날짜 제거
 選日期…|Choose date…|日付を選択…|날짜 선택…
@@ -404,9 +403,6 @@ https:// 或 webcal:// 開頭的網址|URL starting with https:// or webcal://|h
 這段時間的提醒等到結束才出現，重要的除外。|Reminders wait until this ends, except important ones.|終了まで通知を保留、重要なものは除く。|이 시간이 끝나면 알림, 중요한 것은 제외.
 也跳系統通知|Also show system notifications|システム通知も表示|시스템 알림도 표시
 芝芝開著或在背景時才收得到；完全關掉就不會響。|Works only while Chizu is open or in the background.|起動中かバックグラウンドのみ有効。|치즈가 열려 있거나 백그라운드일 때만 작동.
-星期一|Monday|月曜日|월요일
-星期日|Sunday|日曜日|일요일
-星期六|Saturday|土曜日|토요일
 不管人在哪裡，都用這個時區顯示。|Always uses this time zone.|どこでもこのタイムゾーンで表示。|어디서나 이 시간대로 표시.
 跟著裝置走，出國時會自己變。|Follows the device when you travel.|端末に合わせ、旅行先で自動変更。|기기 설정을 따라 자동 변경.
 跟著裝置|Follow device|端末に合わせる|기기 설정 따르기
