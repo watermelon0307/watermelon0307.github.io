@@ -57,7 +57,7 @@ export const STEPS = {
   show: { title: '給對方看的', ok: () => '', body: (f, redraw) => [
     section('自己決定公開', { key: 's' }, list(SHOW.map(([k, t]) => switchRow({ key: k, title: t, on: f.show.includes(k), onchange: (on) => { f.show = on ? [...f.show, k] : f.show.filter((x) => x !== k); redraw(); } })))),
     section('填了才公開', { key: 'o' }, h('div.mt-lines', OWN.map(([k, t, hint, max]) => h('label', { key: k }, h('span', t), input({ value: f.lines[k] || '', max, placeholder: hint, label: t, oninput: (x) => { f.lines = { ...f.lines, [k]: x }; } }))))),
-    section('對方一定看得到', { key: 'a' }, h('p.mt-plain', '搭子類型、你寫的一句話、你們都有的作品、相似度。')),
+    section('對方一定看得到', { key: 'a' }, h('p.mt-plain', '搭子類型、一句話、共同作品、相似度。')),
     section('對方不會看到', { key: 'n' }, h('p.mt-plain', '精確位置、手機、Email、虹信號、UID，以及你獨有的作品。'))
   ] }
 };

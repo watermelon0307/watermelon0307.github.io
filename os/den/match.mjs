@@ -50,7 +50,7 @@ export function openMatch(stage) {
     // ---------- 還沒加入 ----------
     const intro = () => [
       h('div.mt-intro', { key: 'i' }, overlap(), h('h2', '找看過同一批作品的人'), h('p', '雙方都加入才看得到彼此，隨時可以離開。')),
-      h('dl.mt-facts', { key: 'f' }, h('div', h('dt', '拿去比的'), h('dd', '你選的坑單、公開名片的興趣、交友偏好')), h('div', h('dt', '對方看得到'), h('dd', '你們都有的作品、相似度，以及你打開的欄位')), h('div', h('dt', '不會提供'), h('dd', '精確位置、手機、Email、虹信號、UID'))),
+      h('dl.mt-facts', { key: 'f' }, h('div', h('dt', '拿去比的'), h('dd', '你選的坑單、名片興趣、交友偏好')), h('div', h('dt', '對方看得到'), h('dd', '共同作品、相似度、你公開的欄位')), h('div', h('dt', '不會提供'), h('dd', '精確位置、手機、Email、虹信號、UID'))),
       S.was && list(row({ key: 'edit', title: '匹配設定', value: S.seat.kinds.length + ' 種搭子', onclick: settings }))
     ];
     // ---------- 今天還沒翻、翻完了 ----------
