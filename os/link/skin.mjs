@@ -24,11 +24,17 @@ export default async function (X) {
     now.group = C.info?.kind === 'group'; const base = { ...saved(C.id), ...rooms.looks(C.id, now.group ? null : C.info?.peer?.id) }, ask = now.trial && rooms.room(C.id).ask;
     return ask ? { ...base, ...rooms.pick(ask.look), ...(ask.look.bubble ? { them: ask.look.bubble } : {}) } : base;
   }
+  /** 沒挑氣泡的跟著聊天主題（xp-bub）；挑了就把主題那一層拿下來，換回去時再穿上 */
+  function plain(node, bub, own, mine) {
+    const LK = window.YWRoomLook; if (!LK || own !== bub.classList.contains('xp-bub')) return; bub.classList.toggle('xp-bub', !own); const w = bub.style.getPropertyValue('--w');
+    if (own) { bub.removeAttribute('style'); if (w) bub.style.setProperty('--w', w); } else if (node.classList.contains('cr-row')) LK.dress(node, { mine, first: node.classList.contains('g-first'), last: node.classList.contains('g-last') });
+  }
   /** 一則訊息：文字和語音的氣泡，加上別人頭像上的框。同一則重做、換外觀都走這裡 */
   function wear(node, m, C) {
     if (m.kind === 'system') return; told.set(node, m); if (!up() || m.kind === 'bot') return;
     const { look, group } = state(C), mine = m.pending || X.isMine(m), bub = node.querySelector(':scope > .lk-col > .lk-bub:not(.dim, .lk-invite)');
-    if (bub) dress(bub, mine ? look.bubble : group ? my.taste().others && calmed(of(m.sender)?.bubble) : look.them, { mine, seal: [...String(mine ? S.me.nickname : X.memName(m.sender))].at(-1) });
+    const cfg = mine ? look.bubble : group ? my.taste().others && calmed(of(m.sender)?.bubble) : look.them; if (bub) plain(node, bub, !!cfg, mine);
+    if (bub) dress(bub, cfg, { mine, seal: [...String(mine ? S.me.nickname : X.memName(m.sender))].at(-1) });
     if (!mine) frameOn(node.querySelector('.lk-av'), m.sender, 36);
   }
   X.look(wear);

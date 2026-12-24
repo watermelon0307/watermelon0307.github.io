@@ -22,6 +22,7 @@ async function main(){
   const {room}=await host.rpc('group_create',{p_name:'週末攝影社',p_ids:[reader.me.id,peer.me.id]})
   const arm={p_room:room}
   const send=(u,p_body,p_kind='text',p_meta={})=>u.rpc('send',{...arm,p_kind,p_body,p_meta,p_client_id:client()})
+  await host.rpc('group_set',{...arm,p_patch:{flood:false}}).catch(()=>{})   // 一口氣塞很多則：先關掉防洗版（還沒更新的伺服器沒有這個設定）
   for(const u of [reader,peer])await u.rpc('guest_set',{...arm,p_name:'青禾',p_key:'light'})
   const {epoch}=await host.rpc('ai',arm)
   for(const u of [host,reader,peer])await u.rpc('ai',{...arm,p_consent:true,p_expected:epoch})

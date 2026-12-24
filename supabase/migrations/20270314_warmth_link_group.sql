@@ -351,11 +351,12 @@ begin
   select * into g from public.warmth_link_group_rules where room_id = root;
   if not 'mute' = any (mine) then
     if g.slow > 0 then
-      select max(created_at) into t from public.warmth_link_messages where sender_id = p_me and room_id = p_room and kind <> 'system' and (kind = 'bot') = bot and created_at > clock_timestamp() - make_interval(secs => g.slow);
+      select max(created_at) into t from public.warmth_link_messages where sender_id = p_me and room_id = p_room and kind <> 'system' and (kind = 'bot') = bot and created_at > clock_timestamp() - make_interval(secs => g.slow)
+        and xmin <> pg_current_xact_id()::xid;   -- 同一次送出的兩個問題（direct_pair）算一次
       if t is not null then raise exception 'LINK_RATE: 慢速模式，再等 % 秒', greatest(1, ceil(extract(epoch from t + make_interval(secs => g.slow) - clock_timestamp())))::integer; end if;
     end if;
     if g.flood and not bot then
-      if (select count(*) from public.warmth_link_messages where sender_id = p_me and room_id = p_room and kind <> 'system' and created_at > clock_timestamp() - interval '10 seconds') >= 10 then
+      if (select count(*) from public.warmth_link_messages where sender_id = p_me and room_id = p_room and kind <> 'system' and created_at > clock_timestamp() - interval '10 seconds') >= 20 then
         raise exception 'LINK_RATE: 說得太快了，停幾秒再傳'; end if;
       if p_kind = 'text' and (select count(*) from public.warmth_link_messages where sender_id = p_me and room_id = p_room and kind = 'text' and recalled_at is null
           and created_at > clock_timestamp() - interval '2 minutes' and body = btrim(p_body, E' \n\r\t')) >= 3 then raise exception 'LINK_RATE: 同一句話剛剛說過好幾次了，換一句吧'; end if;

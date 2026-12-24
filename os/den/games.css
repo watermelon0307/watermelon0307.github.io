@@ -2,7 +2,7 @@
    每個遊戲是一樣做出來的東西，紙、墨、塑膠的顏色是內容美術，每種色調都一樣；夜裡紙暗一點。
    放在畫面上的字、線、按鈕照樣走 --ink、--line、--acc。 */
 [class*="gm-"] { --k: #26231E; --cream: #FBF7EC; --dim: rgba(38, 35, 30, .64); --cut: 0 0 0 .5px rgba(38, 35, 30, .16), 0 2px 3px rgba(20, 26, 36, .1), 0 16px 28px -18px rgba(20, 26, 36, .5); }   /* lint-ok 內容美術 */
-html.wk-night [class*="gm-"]:not(.gm-out *) { --cream: #DDD9CF; }   /* lint-ok 內容美術：夜裡的紙；存成圖片的不變 */
+:where(html.wk-night) [class*="gm-"]:not(:where(.gm-out *)) { --cream: #DDD9CF; --dim: rgba(38, 35, 30, .74); }   /* lint-ok 內容美術：夜裡的紙；存成圖片的不變 */
 .so-in[aria-busy="true"] > :is(.gm-card, .gm-twine, .gm-form) { opacity: .6; transition: opacity .2s .3s; }
 
 /* 一整張紙的那幾頁：放在畫面中間，稍微偏上 */
@@ -60,6 +60,7 @@ html.wos-wide .gm-tape { height: 176px; } html.wos-wide .gm-tape > .lab { font-s
 .gm-card dd > button { flex: 1; display: flex; align-items: center; justify-content: space-between; min-height: 45px; font: 600 15px/1.4 var(--sans); color: #1F5B86; } .gm-card dd > button > small { font-weight: 400; font-size: 12.5px; color: var(--dim); }   /* lint-ok 內容美術 */
 .gm-card dd.new > span { animation: gm-ink .32s var(--ease) both; } @keyframes gm-ink { from { opacity: 0; transform: translate3d(-6px, 0, 0); } }
 .gm-wrong { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 12px 0 0; font: 400 14.5px/1.6 var(--serif); color: #A8473C; } .gm-wrong > s { text-decoration-thickness: 1.5px; }   /* lint-ok 內容美術：紅筆劃掉 */
+html.wk-night .gm-wrong { color: #8F352B; }   /* lint-ok 內容美術：夜裡的紙比較暗 */
 .gm-give { margin: 6px var(--pad) 0; text-align: center; } .gm-give .so-tb { color: var(--ink2); font-weight: 500; }
 .gm-card.done > .title { position: relative; min-height: 236px; padding: 26px 0 22px; } .gm-card.done h3 { max-width: 100%; font: 900 var(--f, 34px)/1.25 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; text-wrap: balance; } .gm-card.done .title > p { margin-top: 12px; font: 400 15px/1.6 var(--serif); color: var(--dim); } .gm-card.done .title > .said { max-width: 208px; margin-top: 16px; line-height: 1.75; color: var(--k); }
 .gm-mark { position: absolute; right: 2px; bottom: 14px; display: grid; place-items: center; align-content: center; width: 104px; height: 104px; border: 3px solid currentColor; border-radius: 50%; font: 700 19px/1.3 var(--serif); letter-spacing: .1em; color: #B5382E; transform: rotate(-12deg); mix-blend-mode: multiply; } .gm-mark::before { content: ""; position: absolute; inset: 3px; border: 1px solid currentColor; border-radius: 50%; } .gm-mark > b { font: 700 30px/1 var(--latin); letter-spacing: 0; } .gm-mark.miss { width: auto; height: auto; padding: 8px 14px; border-radius: 4px; color: #7D776B; } .gm-mark.miss::before { border-radius: 2px; }   /* lint-ok 內容美術：章 */

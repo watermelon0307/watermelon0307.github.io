@@ -34,8 +34,10 @@ export default function (X) {
 
   // ---------- 頂列 ----------
   X.act('gr-open', () => open()); X.act('gr-news', (b) => open('news', b.dataset.id)); X.act('gr-asks', () => open('asks'));
-  X.act('notice', () => open('news')); X.act('g-notice', () => open('news'));
+  const old = () => X.S.me?.uid === undefined;   // 伺服器還沒更新：群公告照原本的樣子看、改
+  for (const k of ['notice', 'g-notice']) { const was = X.act(k, (b) => old() ? was(b) : open('news')); }
   X.head((C, i) => {
+    if (old()) return null;
     const top = C.dom.head; top.querySelector('[data-a="notice"]')?.remove(); if (i.kind !== 'group') return null;   // 舊的「群公告」一條，換成沒看過的那一張
     const t = top.querySelector('.lk-tt'); if (t) { Object.assign(t.dataset, { a: 'gr-open' }); t.tabIndex = 0; t.setAttribute('role', 'button'); t.setAttribute('aria-label', X.chatTitle() + '，群組頁'); const s = t.querySelector('small'); if (i.parent && s) s.textContent = i.group.name; }
     const f = i.fresh && seen.get()?.[root(i)] !== i.fresh.id ? i.fresh : null;

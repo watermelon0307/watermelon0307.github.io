@@ -18,7 +18,7 @@ c = await saved((x) => x.crop.x < before.x - .02 && x.crop.y < before.y - .01, '
 ok('照片：放上去、放大、在卡片上拖、復原');
 
 // ---------- 內容 ----------
-await tab('內容'); const names = () => F().locator('.pc-li.f b').allInnerTexts(); assert.deepEqual(await names(), ['正在追', '想補', '喜歡', '雷', '常看時段']);
+await tab('內容'); await wait(F(), '.pc-li.f'); const names = () => F().locator('.pc-li.f b').allInnerTexts(); assert.deepEqual(await names(), ['正在追', '想補', '喜歡', '雷', '常看時段']);
 const order = (x) => x.fields.map((y) => y.l).join(), pull = async (n, hold = 0) => { const g = await F().locator('.pc-grip').first().boundingBox(), row = await F().locator('.pc-li.f').first().boundingBox(), x = g.x + g.width / 2, y = g.y + g.height / 2; await a.p.mouse.move(x, y); await a.p.mouse.down(); for (let i = 1; i <= 8; i++) { await a.p.mouse.move(x, y + row.height * n * i / 8); await sleep(16); } await sleep(hold); await a.p.mouse.up(); };
 await pull(1.1); await saved((x) => order(x) === '想補,正在追,喜歡,雷,常看時段', '拖動換順序'); assert.deepEqual(await names(), ['想補', '正在追', '喜歡', '雷', '常看時段']);
 await pull(2.2, 1500); await saved((x) => order(x) === '正在追,喜歡,雷,常看時段,想補', '按在清單底下會自己捲到最後'); await top().locator('[aria-label="復原"]').click(); await saved((x) => order(x) === '想補,正在追,喜歡,雷,常看時段', '復原順序');

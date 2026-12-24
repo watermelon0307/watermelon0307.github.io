@@ -34,6 +34,7 @@
 :where(.gkr) :where(.cr-mine > .cr-col) { align-items: flex-end; }
 :where(.gkr) :where(.cr-av) { position: relative; width: 30px; height: 30px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; color: var(--c-ink-2); background: var(--c-fill-3); }
 :where(.gkr) :where(.cr-av > span:first-child) { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+:where(.gkr) :where(button.cr-av)::after { content: ""; position: absolute; inset: -7px; }   /* 按的範圍至少 44 */
 :where(.gkr) :where(.cr-their:not(.g-last) > .cr-av) { opacity: 0; }
 .gkr .cr-av:focus-visible { opacity: 1 !important; }
 :where(.gkr) :where(.cr-meta) { font-size: 10.5px; line-height: 14px; letter-spacing: .04em; color: var(--cr-ink-3); padding: 0 4px; }

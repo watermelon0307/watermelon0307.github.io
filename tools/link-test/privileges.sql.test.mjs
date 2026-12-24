@@ -14,7 +14,7 @@ await withRoomDatabase(null, async ({ db, connect }) => {
   assert.deepEqual(list((x) => x.anon || x.pub), [], '沒登入的人叫得到')
   assert.deepEqual(list((x) => x.name.startsWith('warmth_link__') && x.auth), [], '內部函式被開放了')
   assert.deepEqual(list((x) => !/search_path=/.test(x.conf)), [], '沒有鎖住 search_path')
-  assert.deepEqual(list((x) => x.auth && !x.definer), [], '開放的函式要用 security definer，權限自己檢查')
+  assert.deepEqual(list((x) => x.auth && !x.definer && x.name !== 'warmth_link_direct_pair'), [], '開放的函式要用 security definer，權限自己檢查（direct_pair 是用本人的權限呼叫兩次 direct，不用開）')
   ok(`${fns.length} 個函式：沒登入叫不到、內部的叫不到、search_path 都鎖住`)
   const tabs = await rows(`select c.relname name, c.relrowsecurity rls, coalesce(bool_or(has_table_privilege(r, c.oid, p)), false) open
     from pg_class c cross join unnest(array['anon','authenticated']) r cross join unnest(array['select','insert','update','delete','truncate']) p

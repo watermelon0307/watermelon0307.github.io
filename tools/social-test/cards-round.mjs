@@ -27,7 +27,7 @@ export async function screens(width, height) {
 
   await enter(a, room); await wait(g(), '.pc-msg .pc-art'); await sleep(1200); await see('chat', L); await g().evaluate(() => WarmthLinkExt.call('card-pick')); await wait(g(), '.pc-pick .pc-art'); await sleep(900); await see('pick', L);
   await g().locator('.pc-pick .pc-strip > button').nth(1).click(); await sleep(600); await see('preview', L); await g().evaluate(() => WarmthLinkExt.closeSheet()); await sleep(400);
-  await enter(a, group); await wait(g(), '.lk-avb'); await sleep(900); await g().locator('.lk-avb[data-id="' + c.me.id + '"]').first().click(); await wait(g(), '.pc-room'); await sleep(900); await see('member', L);
+  await enter(a, group); await wait(g(), ':is(.lk-avb, button.cr-av)'); await sleep(900); await g().locator(':is(.lk-avb, button.cr-av)[data-id="' + c.me.id + '"]').first().click(); await wait(g(), '.pc-room'); await sleep(900); await see('member', L);
   await a.ctx.close(); await open(z, { width, height }); await z.nav(P + '#cards'); await wait(z.frame(P), '.pc-start'); await sleep(900); await see('empty-cards', P, z); await z.nav(P + '#kept'); await sleep(900); await see('empty-kept', P, z);
   assert.deepEqual([bad, a.errors, z.errors], [[], [], []]); console.log('✓ 名片的每個畫面（寬 ' + width + '）：霧與夜都沒有問題'); await done();
 }

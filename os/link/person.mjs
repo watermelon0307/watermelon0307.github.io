@@ -51,8 +51,8 @@ export default function (X) {
   };
   X.act('pc-peer', (b) => over((s) => go(s, 'person', { id: b.dataset.id })));
   X.look((node, m, C) => {
-    if (m.kind === 'system' || m.kind === 'bot' || m.pending || X.isMine(m)) return; const face = node.querySelector('.lk-avb, :scope > .lk-av'); if (!face) return;
-    if (C.info?.kind === 'direct') { if (face.matches('.lk-avb') || !C.info.peer) return; const b = h('button.lk-avb', { 'data-a': 'pc-peer', 'data-id': m.sender, 'aria-label': X.memName(m.sender) + '的名片' }); face.replaceWith(b); b.append(face); return; }
+    if (m.kind === 'system' || m.kind === 'bot' || m.pending || X.isMine(m)) return; const face = node.querySelector('.lk-avb, :scope > .cr-av, :scope > .lk-av'); if (!face) return;   // .cr-av：跟著聊天主題的畫法，頭像外面多一層
+    if (C.info?.kind === 'direct') { if (face.matches('button') || !C.info.peer) return; const themed = face.matches('.cr-av'), b = h(themed ? 'button.sf.cr-av' : 'button.lk-avb', { 'data-a': 'pc-peer', 'data-id': m.sender, 'aria-label': X.memName(m.sender) + '的名片' }); face.replaceWith(b); b.append(...(themed ? face.childNodes : [face])); return; }
     // 群裡按住頭像＝提到他
     let timer = 0, fired = false; const end = () => clearTimeout(timer), who = () => C.mem[m.sender];
     face.addEventListener('pointerdown', () => { fired = false; end(); timer = setTimeout(() => { if (!who() || who().me) return; fired = true; try { navigator.vibrate?.(8); } catch { /* 沒有震動 */ } mention(C, who()); }, 480); });

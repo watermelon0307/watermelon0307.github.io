@@ -18,7 +18,7 @@ for (const [id, word] of [[direct, '今天要一起玩遊戲嗎？'], [room, '�
 ok('私聊、群聊都能傳、即時收得到'); f = a.frame('Link.html');
 await f.locator('.lk-bub', { hasText: '收到 週三' }).first().click({ button: 'right' }).catch(() => {}); await sleep(500); await a.shot('old-menu'); await a.p.keyboard.press('Escape'); await sleep(300);
 await a.nav('Link.html#room=' + direct); await sleep(800); await f.locator('button[data-p=plus]').click(); await sleep(500); await a.shot('old-plus');
-await f.locator('[data-a="info"]').first().click(); await sleep(700); await a.shot('old-info'); assert.ok(await f.locator('text=查找聊天記錄').count()); ok('＋面板、聊天資訊打得開');
+await f.locator('[data-a="info"]').first().click(); await sleep(700); await a.shot('old-info'); assert.ok(await f.locator('[aria-label="查找聊天記錄"]').count()); ok('＋面板、聊天資訊打得開');
 assert.deepEqual([a.errors, b.errors], [[], []]);
 
 // ---------- 每一個新的畫面 ----------
