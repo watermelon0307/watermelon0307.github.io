@@ -37,7 +37,7 @@ export function convertField(source, f, type) {
   store.tx(`把「${f.name}」換成${typeInfo(type).name}`, () => {
     const make = (name) => { const o = newOption(name, next.options); next.options = [...(next.options || []), o]; return o; }, writes = [];
     if (editable(next)) for (const o of source.items) { const v = source.get(o, f.id); if (isEmpty(v) && v !== 0) continue; const x = isLink(next) ? undefined : isLink(f) && next.type !== 'text' && next.type !== 'longtext' ? undefined : parseValue(next, isNumber(f) && isNumber(next) ? String(v) : isDate(f) && isDate(next) ? String(v?.start || v).slice(0, 10) : textOf(f, v, source.label), { create: hasOptions(next) && (next.options?.length || 0) < 80 ? make : undefined }); writes.push([o.id, x === undefined ? null : x]); }
-    saveField(source, next); if (writes.length) { const src = source.collection ? collectionSource(source.collection.id) : source; for (const [id, v] of writes) src.set(id, f.id, v); }
+    saveField(source, next); if (writes.length) { const src = fresh_(source); for (const [id, v] of writes) src.set(id, f.id, v); }
   }); return next;
 }
 
@@ -56,7 +56,7 @@ export function FieldEditor({ source: s0, id, field, onChange, close, fresh }) {
     <${Settings} f=${f} put=${put} source=${live} />
     ${!title && !t.auto && html`<div class="vw-fe-sw"><label><span>一定要填</span><${Toggle} on=${f.required} label="一定要填" onChange=${(required) => put({ required })} /></label><label><span>沒填就先收起來</span><${Toggle} on=${f.hideEmpty} label="沒填就先收起來" onChange=${(hideEmpty) => put({ hideEmpty })} /></label></div>`}
     <${Input} value=${f.desc || ''} onInput=${(desc) => put({ desc }, '改欄位說明')} placeholder="說明（填的時候會看到）" aria-label="欄位說明" />
-    ${!title && live?.saveFields && html`<footer><${Btn} size="s" kind="plain" icon="copy" onClick=${() => { const n = { ...structuredClone(f), id: newField('text').id, name: f.name + '（副本）' }, l = live.fields.slice(); l.splice(l.findIndex((x) => x.id === f.id) + 1, 0, n); store.tx('複製欄位', () => { save(live, l, '複製欄位'); if (editable(f)) collectionSource(live.collection.id)?.set(live.items.map((o) => o.id), n.id, (o) => live.get(o, f.id) ?? null); }); close?.(); toast(`多了「${n.name}」`, { undo: true }); }}>複製</${Btn}><span class="sp" /><${Btn} size="s" kind="plain" class="t-bad" icon="trash-2" onClick=${async () => { if (await dropField(live, f)) close?.(); }}>刪掉</${Btn}></footer>`}</div>`;
+    ${!title && live?.saveFields && html`<footer><${Btn} size="s" kind="plain" icon="copy" onClick=${() => { const n = { ...structuredClone(f), id: newField('text').id, name: f.name + '（副本）' }, l = live.fields.slice(); l.splice(l.findIndex((x) => x.id === f.id) + 1, 0, n); store.tx('複製欄位', () => { save(live, l, '複製欄位'); if (editable(f)) fresh_(live)?.set(live.items.map((o) => o.id), n.id, (o) => live.get(o, f.id) ?? null); }); close?.(); toast(`多了「${n.name}」`, { undo: true }); }}>複製</${Btn}><span class="sp" /><${Btn} size="s" kind="plain" class="t-bad" icon="trash-2" onClick=${async () => { if (await dropField(live, f)) close?.(); }}>刪掉</${Btn}></footer>`}</div>`;
 }
 const useSelect = (on) => { const r = useRef(); useMemo(() => { if (on) setTimeout(() => { if (!isPhone.peek()) r.current?.select(); }, 140); }, []); return r; };
 // 改名的時候，公式裡寫的舊名稱一起換

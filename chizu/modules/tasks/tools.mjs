@@ -1,7 +1,7 @@
 // 待辦的工具。這裡只有定義（開機就載入），用到語言引擎的部分在 run、match 裡才載入。
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { today, addDays, fmtDuration } from '../../core/time.mjs';
+import { today, addDays, fmtDuration, nowISO } from '../../core/time.mjs';
 import { tasksOn, setTaskDone, isTaskOpen, byUrgency, childrenOf } from '../../core/agenda.mjs';
 import { PRIORITIES, TASK_STATUS, catName } from '../../core/kinds.mjs';
 
@@ -22,7 +22,7 @@ async function patchOf(t, a) {
   for (const k of SAME) if (a[k] !== undefined) out[k] = a[k];
   if (a.due !== undefined) out.due = a.due ? d.readDate(a.due) : null; if (a.dueTime !== undefined) out.dueTime = a.dueTime ? d.readTime(a.dueTime) : null; if (a.start !== undefined) out.start = a.start ? d.readDate(a.start) : null; if (a.shiftDays && t.due) out.due = addDays(t.due, a.shiftDays);
   if (out.dueTime && !t.due && out.due === undefined) out.due = full.due; if (a.repeat !== undefined) out.repeat = d.readRule(a.repeat); if (a.reminders) out.reminders = full.reminders || []; if (a.checklist) out.checklist = full.checklist || []; if (a.assignee !== undefined) out.assignee = full.assignee || null; if (a.project !== undefined) { out.projectId = d.findProject(a.project); out.columnId = out.projectId ? store.peek(out.projectId).columns?.[0]?.id : null; }
-  if (a.status) { out.doneAt = a.status === 'done' ? new Date().toISOString() : null; } return out;
+  if (a.status) { out.doneAt = a.status === 'done' ? nowISO() : null; } return out;
 }
 const NAMES = { title: '標題', due: '期限', dueTime: '時刻', start: '打算哪天做', estimate: '預估', priority: '重要度', category: '分類', note: '備註', projectId: '專案', repeat: '重複', status: '狀態', assignee: '負責人', tags: '標籤', checklist: '小步驟', reminders: '提醒', energy: '精力', firstStep: '第一步' };
 const show = (k, v) => (v == null || v === '' ? '沒有' : k === 'priority' ? PRIORITIES.find((p) => p.id === v)?.name : k === 'category' ? catName(v) : k === 'status' ? TASK_STATUS.find((s) => s.id === v)?.name : k === 'estimate' ? fmtDuration(v) : k === 'projectId' ? titleOf(store.peek(v)) : Array.isArray(v) ? (v.length ? v.map((x) => x.title || x.offsetMinutes || x).join('、') : '沒有') : typeof v === 'object' ? '有設定' : String(v));

@@ -25,7 +25,7 @@ type：table list board gallery masonry calendar timeline gantt matrix canvas mi
   // dashboard 的卡片：opts.cards:[{ id, type:'stat'|'chart'|'list', title, field, fn, group, unit, chart, w:'s|m|l', n }]，沒給就照欄位自動排
 defaultView(source, type, more)→View（照欄位猜好分組、日期、封面、要顯示哪些）
 <DataView source view onView={(patch)=>…} toolbar={true|false|'compact'} selection onSelection height query onOpen actions empty bare />       // 一個視圖
-<ViewHost source views activeId onViews={(views, 說明)=>…} onActive={(id)=>…} types={[可以新增的種類]} title actions height onOpen empty />   // 分頁列＋工具列＋內容
+<ViewHost source views activeId onViews={(views, 說明)=>…} onActive={(id)=>…} types={[可以新增的種類]} title actions height onOpen empty />   // 分頁列＋工具列＋內容；extra={[{ id, name, icon, end, render(size) }]} 是不算視圖的分頁（專案的總覽、資料）。source.marks=[{ id, date, name, done }] 會在時間軸和甘特圖上畫成旗子
 defineView({ type, name, icon, desc, needs:['date'…], load:()=>import('./table.mjs') })      // registry.mjs；其他檔案加新視圖只要登錄
   // 視圖元件收到 { source, view, onView, data, q, sel, setSel, pick(id,{range,only}), open, add(組|null, 值, { quiet })→item, itemMenu(item, 位置, 額外), size, height }
 applyView(source, view, { query, today })→{ items, total, groups:[{ id, name, color, items, put(item) }] }   // 純函式（filter.mjs，Node 測得到）

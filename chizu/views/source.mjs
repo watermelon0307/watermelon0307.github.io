@@ -76,7 +76,7 @@ export function collectionSource(cid, { archived = false } = {}) {
 }
 
 /** 浮出來的面板裡用：打開之後資料庫改了，也拿得到新的 */
-export const live = (s) => (s?.collection ? collectionSource(s.collection.id) || s : s);
+export const live = (s) => (s?.fresh ? s.fresh() : s?.collection ? collectionSource(s.collection.id) || s : s);
 
 // ── 共用物件 ──
 const oneKind = (k) => !Array.isArray(k) && k !== '*';

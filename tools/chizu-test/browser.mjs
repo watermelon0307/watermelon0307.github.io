@@ -37,7 +37,7 @@ export async function withBrowser(fn, { args = [] } = {}) {
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ args, env: { ...process.env, LANG: 'C.UTF-8' } });   // 沒有設語系時，下載的中文檔名會變成 download
   try {
-    const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [] } = {}) => {
+    const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [], clock } = {}) => {
       const ctx = await browser.newContext({ ...(SIZES[size] || size), deviceScaleFactor: dsf, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference', locale: 'zh-TW', timezoneId: 'Asia/Taipei', permissions, serviceWorkers: 'block' });
       const page = await ctx.newPage();
       page.setDefaultTimeout(15000);
@@ -46,6 +46,8 @@ export async function withBrowser(fn, { args = [] } = {}) {
       // 本站的檔案載不到，瀏覽器的訊息沒有寫是哪一個，由下面的 response 記
       page.on('console', (m) => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && m.location().url?.startsWith(site.url))) page.errors.push('console ' + m.text().slice(0, 400)); });
       page.on('response', (r) => { const u = r.url().slice(site.url.length); if (r.status() >= 400 && r.url().startsWith(site.url) && !LATER.test(u)) page.errors.push(r.status() + ' ' + u); });
+      // clock：'09:00' 表示頁面以為現在是今天早上九點，之後照常走（結果會隨時刻變的測試用）
+      if (clock) await page.clock.install({ time: new Date(`${new Date().toLocaleDateString('sv', { timeZone: 'Asia/Taipei' })}T${clock}:00+08:00`) });
       if (init) await page.addInitScript(init);
       await page.goto(site.url + path, { waitUntil: 'load' });
       return page;
