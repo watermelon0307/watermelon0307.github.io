@@ -65,7 +65,7 @@ export async function install(inst, W, openOld) {
     for (const [id, p] of D.S.people) {
       if (id === pid()) continue; const sig = nameOf(p) + '|' + (p.avatar || '').length + (p.avatar || '').slice(-12); if (named.get(id) === sig) continue; named.set(id, sig);
       const [c, ink] = HUES[hash(id) % 8], n = nameOf(p);
-      inst.WHO['u_' + id] = { who: n, mark: p.avatar ? '' : [...n.trim()][0] || '友', color: p.avatar ? 'url("' + p.avatar + '") center / cover no-repeat' : c, ink, job: '好友', tag: '', real: id };
+      inst.WHO['u_' + id] = { who: n, mark: p.avatar ? '' : [...n].find((c) => /[^\p{Cc}\p{Cf}\p{M}\p{Z}]/u.test(c)) || '友', color: p.avatar ? 'url("' + p.avatar + '") center / cover no-repeat' : c, ink, job: '好友', tag: '', real: id };
     }
   }
   // ---------- 伺服器的一則 → 這一頁的一則 ----------
