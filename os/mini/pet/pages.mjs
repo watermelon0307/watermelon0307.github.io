@@ -1,5 +1,5 @@
 // 共同寵物裡面的每一頁：圖鑑（挑一隻）、挑毛色、取名字、日記、成長、佈置、用清單照顧，和存成圖片。
-import { h, icon, btn, iconBtn, row, list, section, segmented, empty, time, avatar } from '../../social/kit.mjs';
+import { h, svg, icon, btn, iconBtn, row, list, section, segmented, empty, time, avatar } from '../../social/kit.mjs';
 import { View } from './view.mjs';
 import { figure, toy, nook, room, object } from './shelf.mjs';
 import { TOYS } from './motion.mjs';
@@ -17,6 +17,7 @@ export const plate = (pick, { gone, more } = {}) => h('div.pet-plate', { key: 'p
 /** 挑一隻：先挑動物（kind 有給就跳過），再挑毛色，看著牠會動的樣子決定 */
 export function adopt(app, d, kind, done) {
   if (!kind) return app.page((v) => { v.el.classList.add('pet-book'); v.title('圖鑑'); v.draw(() => plate((k) => adopt(app, d, k, (id) => { v.close(); done(id); }), { more: d.pets.length > 0 })); });
+  const before = new Set(d.pets.map((x) => x.id));   // 打開這一頁的時候家裡有誰
   return app.page((v) => {
     let coat = C.COATS[kind][0][0], old = 'now', view = null, sending = false; v.el.classList.add('pet-pick'); v.title(C.KINDS[kind].name);
     const box = h('div.pet-scene', { key: 'scene', keep: true }), fit = () => { const H = v.body.clientHeight; if (H) box.style.height = Math.round(Math.max(230, Math.min(H * .5, 440))) + 'px'; }, ro = new ResizeObserver(fit); ro.observe(v.body);
@@ -24,7 +25,9 @@ export function adopt(app, d, kind, done) {
     v.on(() => { ro.disconnect(); view?.end(); }); v.onHide(() => view?.visible(false)); v.onShow(() => view?.visible(true));
     const show = () => view?.show({ kind, coat, seed: 7, g: old === 'now' ? 0 : 1, room: 'window', bed: C.NOOKS[kind][0][0], toy: '', hour: () => { const t = new Date(d.now); return t.getHours() + t.getMinutes() / 60; } }).catch(() => {}); show();
     const take = async () => {
-      if (sending) return; sending = true; v.redraw();
+      if (sending) return; const first = d.pets.find((x) => !before.has(x.id) && x.author !== app.me);
+      if (first) { v.close(); done(first.id); app.toast(`${app.room.nameOf(first.author)}剛剛先帶了一隻回來`); return; }   // 還在挑的時候，別人已經帶回來了
+      sending = true; v.redraw();
       try { const { pet, by } = await d.adopt(kind, coat); v.close(); done(pet.id); if (by && by !== app.me) app.toast(`${app.room.nameOf(by)}剛剛先帶了一隻回來`); else if (!pet.title) setTimeout(() => naming(app, d, pet), 900); } catch (e) { sending = false; v.redraw(); app.stage.fail(e); }
     };
     v.draw(() => {
@@ -67,16 +70,17 @@ const send = (app, d, pet, log, today) => { const first = C.page(pet, log, today
 /** 小小一條線：卡片上用 */
 export function curve(pet, day, w = 84, h0 = 46) {
   const n = Math.max(2, Math.min(20, Math.ceil(day / 7) + 1)), all = Array.from({ length: n }, (_, i) => C.weigh(pet, Math.max(1, Math.round(1 + (day - 1) * i / (n - 1))))), top = C.sizeOf(pet.data.k, pet.data.c)[1], P = all.map((x, i) => [4 + (w - 12) * Math.max(.12, Math.min(1, day / C.KINDS[pet.data.k].span)) ** .5 * i / (n - 1), h0 - 5 - (h0 - 14) * x / top]);
-  return svgBox(w, h0, `<path d="M${P.map((p) => p.map((q) => q.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${P.at(-1)[0].toFixed(1)}" cy="${P.at(-1)[1].toFixed(1)}" r="4" fill="var(--acc)" stroke="var(--pet-card)" stroke-width="2"/>`);
+  return svgBox(w, h0, svg('path', { d: 'M' + P.map((p) => p.map((q) => q.toFixed(1)).join(' ')).join('L'), fill: 'none', stroke: 'var(--acc)', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), svg('circle', { cx: P.at(-1)[0].toFixed(1), cy: P.at(-1)[1].toFixed(1), r: 4, fill: 'var(--acc)', stroke: 'var(--pet-card)', 'stroke-width': 2 }));
 }
-const svgBox = (w, h0, inner) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 ${w} ${h0}" width="${w}" height="${h0}" aria-hidden="true">${inner}</svg>`; return t.content.firstChild; };
+const svgBox = (w, h0, ...inner) => svg('svg', { viewBox: `0 0 ${w} ${h0}`, width: w, height: h0, 'aria-hidden': 'true' }, ...inner), line = (cls, d) => svg('path', { class: cls, d });
 /** 量身高體重的那張方格紙：一條線是牠，淺色的帶子是同樣大的通常多重。手指放上去看那一週 */
 function chart(pet, day, at, onpick) {
   const k = pet.data.k, W = 350, H = 226, L = 6, R = 46, T = 14, B = 26, weeks = Math.max(8, Math.ceil((day - 1) / 7 * 1.25 / 4) * 4), X = (w) => L + (W - L - R) * w / weeks, last = (day - 1) / 7, top0 = C.usual(pet, weeks * 7 + 1)[1] * 1.04, step = nice(top0 / 4), top = Math.ceil(top0 / step) * step, Y = (x) => H - B - (H - T - B) * x / top;
   const band = Array.from({ length: 41 }, (_, i) => weeks * i / 40), up = band.map((w) => `${X(w).toFixed(1)} ${Y(C.usual(pet, w * 7 + 1)[1]).toFixed(1)}`), down = band.map((w) => `${X(w).toFixed(1)} ${Y(C.usual(pet, w * 7 + 1)[0]).toFixed(1)}`).reverse(), pts = []; for (let w = 0; w <= Math.floor(last); w++) pts.push([w, C.weigh(pet, w * 7 + 1)]); if (last % 1 || !pts.length) pts.push([last, C.weigh(pet, day)]);
-  const on = pts[at ?? pts.length - 1] || pts.at(-1), unit = C.measure(k, step).split(' ')[1], label = (v) => C.measure(k, v).split(' ')[0], every = weeks > 60 ? 12 : weeks > 24 ? 8 : weeks > 12 ? 4 : 2; let g = '';
-  for (let v = step; v <= top + 1e-6; v += step) g += `<path d="M${L} ${Y(v).toFixed(1)}H${W - R}" class="grid"/><text x="${W - R + 8}" y="${(Y(v) + 4).toFixed(1)}">${C.measure(k, v).endsWith(unit) ? label(v) : C.measure(k, v)}</text>`; for (let w = 0; w <= weeks; w += every) g += `<path d="M${X(w).toFixed(1)} ${T}V${H - B}" class="grid"/><text x="${X(w).toFixed(1)}" y="${H - 8}" text-anchor="${w ? 'middle' : 'start'}">${w ? w + ' 週' : '剛來'}</text>`;
-  const el = h('div.chart', { key: 'chart' }, svgBox(W, H, `<path d="M${up.join('L')}L${down.join('L')}Z" class="band"/>${g}<path d="M${L} ${H - B}H${W - R}" class="base"/><path d="M${pts.map(([w, x]) => `${X(w).toFixed(1)} ${Y(x).toFixed(1)}`).join('L')}" class="line"/><path d="M${X(on[0]).toFixed(1)} ${T}V${H - B}" class="cross"/><circle cx="${X(on[0]).toFixed(1)}" cy="${Y(on[1]).toFixed(1)}" r="5" class="dot"/>`));
+  const on = pts[at ?? pts.length - 1] || pts.at(-1), unit = C.measure(k, step).split(' ')[1], label = (v) => C.measure(k, v).split(' ')[0], every = weeks > 60 ? 12 : weeks > 24 ? 8 : weeks > 12 ? 4 : 2, g = [];
+  for (let v = step; v <= top + 1e-6; v += step) g.push(line('grid', `M${L} ${Y(v).toFixed(1)}H${W - R}`), svg('text', { x: W - R + 8, y: (Y(v) + 4).toFixed(1) }, C.measure(k, v).endsWith(unit) ? label(v) : C.measure(k, v)));
+  for (let w = 0; w <= weeks; w += every) g.push(line('grid', `M${X(w).toFixed(1)} ${T}V${H - B}`), svg('text', { x: X(w).toFixed(1), y: H - 8, 'text-anchor': w ? 'middle' : 'start' }, w ? w + ' 週' : '剛來'));
+  const el = h('div.chart', { key: 'chart' }, svgBox(W, H, line('band', `M${up.join('L')}L${down.join('L')}Z`), ...g, line('base', `M${L} ${H - B}H${W - R}`), line('line', 'M' + pts.map(([w, x]) => `${X(w).toFixed(1)} ${Y(x).toFixed(1)}`).join('L')), line('cross', `M${X(on[0]).toFixed(1)} ${T}V${H - B}`), svg('circle', { class: 'dot', cx: X(on[0]).toFixed(1), cy: Y(on[1]).toFixed(1), r: 5 })));
   const find = (e) => { const r = el.firstChild.getBoundingClientRect(), w = ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * weeks; let best = 0; pts.forEach((p, i) => { if (Math.abs(p[0] - w) < Math.abs(pts[best][0] - w)) best = i; }); onpick(best); };
   Object.assign(el, { onpointerdown: (e) => { el.setPointerCapture?.(e.pointerId); find(e); }, onpointermove: (e) => { if (e.buttons || e.pointerType === 'mouse') find(e); } }); return { el, on, pts };
 }

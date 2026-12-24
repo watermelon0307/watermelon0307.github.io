@@ -127,7 +127,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-btn.bad { color: var(--bad); color: color-mix(in srgb, var(--bad) 86%, var(--ink)); background: var(--bad-soft); box-shadow: none; }
 .so-btn.soft { color: var(--sel); background: var(--acc-soft); box-shadow: none; }
 .so-btn.text { color: var(--sel); background: none; box-shadow: none; padding: 0 12px; }
-.so-btn.sm { min-height: 36px; padding: 0 14px; border-radius: 12px; font-size: 13.5px; position: relative; --i: 16px; }
+.so-btn.sm { min-width: 44px; min-height: 36px; padding: 0 14px; border-radius: 12px; font-size: 13.5px; position: relative; --i: 16px; }
 .so-btn.sm::after { content: ""; position: absolute; inset: -4px 0; }
 .so-btn.block { display: flex; width: 100%; }
 .so-btns { display: flex; gap: 12px; } .so-btns > * { flex: 1; } .so-btns > .fit { flex: none; }

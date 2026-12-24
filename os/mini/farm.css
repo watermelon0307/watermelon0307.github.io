@@ -45,7 +45,7 @@ html.wos-wide .farm-home > .so-foot { padding-left: max(28px, calc((100% - 460px
 .farm-seed > .face > b { position: absolute; right: 8px; top: 8px; width: 1em; word-break: break-all; font: 700 16px/1.14 var(--serif); }   /* 一個字一行：不靠字型的直排資料 */
 .farm-seed > .face > .farm-px { margin-top: 10px; margin-left: 2px; }
 .farm-seed > .time { flex: none; display: flex; justify-content: space-between; padding: 5px 8px 7px; font: 500 11.5px/1.2 var(--sans); color: #5F5143; } /* lint-ok 內容美術 */
-.farm-seed > .time > i { font-style: normal; font-size: 11px; color: #75624F; } /* lint-ok 內容美術 */
+.farm-seed > .time > i { font-style: normal; font-size: 11px; color: #665340; } /* lint-ok 內容美術 */
 .farm-later { margin: 28px 0 4px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
 .farm-wait { display: flex; gap: 14px; padding: 12px 0; }
 .farm-wait + .farm-wait { border-top: 1px solid var(--line); }
@@ -85,7 +85,7 @@ html.wos-wide .farm-home > .so-foot { padding-left: max(28px, calc((100% - 460px
 .farm-card small { display: block; min-height: 20px; font-size: 12px; line-height: 20px; color: #4F6B52; } /* lint-ok 內容美術 */
 .farm-card .need { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 12.5px; line-height: 1.5; }
 .farm-card .need > span { display: inline-flex; align-items: center; gap: 3px; }
-.farm-card .need > .no { color: #6B6254; } .farm-card .need > .no > .farm-px { opacity: .45; } /* lint-ok 內容美術 */
+.farm-card .need > .no { color: #5A5145; } .farm-card .need > .no > .farm-px { opacity: .45; } /* lint-ok 內容美術 */
 .farm-card .need i { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
 .farm-recipe > .pic { display: grid; place-items: center; padding: 4px 0 10px; }
 .farm-recipe > ul > li { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15.5px; }

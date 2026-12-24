@@ -112,7 +112,7 @@ export class Scene {
   }
   /** 去做這幾件事。kind：plant water feed harvest clear */
   perform(id, jobs) {
-    const a = this.folk.get(id); if (!a) return; a.home = false;
+    const a = this.folk.get(id); if (!a || !jobs.length) return; a.home = false;
     if (this.calm) { const p = plotAt(jobs.at(-1).i); a.x = p.x - 3; a.y = p.y + 20; a.dir = 'r'; return; }
     for (const j of jobs) { if (!this.hold.has(j.i)) this.hold.set(j.i, this.shown.get(j.i) || { stage: 0 }); a.jobs.push({ ...j, t: 0 }); } a.fast = a.jobs.length > 2; this.beat.poke();
   }

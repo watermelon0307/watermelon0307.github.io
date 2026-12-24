@@ -13,11 +13,13 @@ export default function (X) {
     ['共同日程', 'calendar', 'mini-calendar'], ['一起聽', 'headphones', 'mini-music'], ['共同畫板', 'brush', 'mini-draw'], ['虛擬禮物', 'gift', 'gift-new']
   ];
   const ICON = { 'record': 'mic', 'guest-new': 'user-plus', 'group-plans': 'calendar-check', 'group-fm': 'radio', 'group-isles': 'map', 'group-coast': 'map-pin', 'play-hub': 'swords', 'studio-hub': 'feather', 'case-hub': 'search', 'voice-new': 'volume', 'packet-new': 'wallet', 'transfer-new': 'coins' }, TYPE = { grid: 'grid', draw: 'pencil', study: 'timer', music: 'music', video: 'film' };
+  // 以前的一起畫畫、一起聽歌、一起看片、一起學習，現在各有一個完整的小程式：只放新的。發出去過的邀請卡片照樣打得開
+  const TOGETHER = [['一起看', 'clapperboard', 'mini-cinema'], ['一起學習', 'graduation', 'mini-study']], OLD = new Set(['draw', 'music', 'video', 'study']);
   X.act('shoot', () => shoot(X));
   X.ext.panel = (C, box, builtin) => {
     const shown = FIRST.filter((t) => !t[3] || t[3](C.info)), used = new Set(FIRST.map((t) => t[2]));
-    const all = [...shown.map(([label, ic, act]) => ({ label, icon: ic, act })), { label: '小程式', icon: 'grid', act: 'mini' },
-      ...builtin.filter((t) => !used.has(t[2])).map((t) => ({ label: t[1], icon: ICON[t[2]] || TYPE[t[3] || t[0]] || 'circle', act: t[2] || 'create-activity', type: t[3] || t[0] })),
+    const all = [...shown.map(([label, ic, act]) => ({ label, icon: ic, act })), { label: '小程式', icon: 'grid', act: 'mini' }, ...TOGETHER.map(([label, ic, act]) => ({ label, icon: ic, act })),
+      ...builtin.filter((t) => !used.has(t[2]) && (t[2] || !OLD.has(t[3] || t[0]))).map((t) => ({ label: t[1], icon: ICON[t[2]] || TYPE[t[3] || t[0]] || 'circle', act: t[2] || 'create-activity', type: t[3] || t[0] })),
       ...more.filter((t) => !t.show || t.show(C.info, C)).map((t) => ({ label: t.label, icon: t.icon, act: 'tool', type: t.id }))];
     const pages = []; for (let i = 0; i < all.length; i += 12) pages.push(all.slice(i, i + 12));
     const dots = h('div.lk-dots', { 'aria-hidden': 'true' }, pages.map((_, i) => h('i', { class: i === 0 && 'on' })));

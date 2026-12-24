@@ -18,7 +18,7 @@ export default function (X) {
   X.act('mini', () => X.mini());
   // 一起玩：先給這個聊天室玩得起來的小程式，再給原本就有的遊戲（雙人棋、群組電台…在＋面板的下一頁）
   X.act('play-menu', () => { const C = X.S.chat; if (!C?.info) return; X.mini(null, null, null, 'play'); });
-  for (const k of ['calendar', 'music', 'draw', 'todo', 'poll']) X.act('mini-' + k, () => X.mini(k));
+  for (const k of ['calendar', 'music', 'draw', 'study', 'todo', 'poll']) X.act('mini-' + k, () => X.mini(k));
   X.act('mini-open', (b) => X.mini(b.dataset.app, b.dataset.item || null));
   X.card('mini', (m) => {
     const { app, kind, item } = m.meta, a = APPS[app];

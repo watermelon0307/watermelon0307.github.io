@@ -16,8 +16,9 @@ await chat(a); await sleep(900); assert.equal(await L(a).locator('.oa').count(),
 const bar = L(a).locator('.oa.music'); await bar.waitFor({ timeout: 6000 }); assert.match(await bar.innerText(), /小雨在聽[\s\S]*海風寄來的信[\s\S]*一起聽/); assert.deepEqual(await a.audit('Link.html'), []); await a.shot('m11-chat-bar'); await bar.click(); await L(a).locator('.music-view .music-wm').waitFor(); assert.match(await L(a).locator('.music-wm').innerText(), /加入一起聽/); await back(a); ok('聊天室看得到小雨在聽，點了就過去');
 await b.rpc('play', { p_id: deck.id, p_act: 'here', p_data: { on: false } }); await bar.waitFor({ state: 'detached', timeout: 8000 }); ok('沒有人在聽，那一條就收掉'); void song;
 
-// ＋面板裡以前的兩個入口都走新的，不再有兩套
-for (const [type, view, name] of [['music', '.music-view', '一起聽歌'], ['video', '.cinema-view', '一起看片']]) { await L(a).locator('[data-p="plus"]').click(); const k = L(a).locator('.lk-tool[data-type="' + type + '"]'); await k.evaluate((e) => e.scrollIntoView()); await sleep(300); await k.click(); await L(a).locator(view).waitFor(); await back(a); ok(name + '打開的是新的'); }
+// ＋面板裡只有新的那一套，以前的四個入口不再出現
+assert.equal(await L(a).evaluate(async () => { document.querySelector('[data-p="plus"]').click(); await new Promise((q) => setTimeout(q, 300)); const n = document.querySelectorAll('.lk-tool').length && document.querySelectorAll('.lk-tool:is([data-type=draw],[data-type=music],[data-type=video],[data-type=study])').length; document.querySelector('[data-p="plus"]').click(); return n; }), 0);
+for (const [type, view, name] of [['music', '.music-view', '一起聽'], ['cinema', '.cinema-view', '一起看'], ['study', '.lk-over .so-view', '一起學習']]) { await L(a).locator('[data-p="plus"]').click(); const k = L(a).locator('.lk-tool[data-a="mini-' + type + '"]'); await k.evaluate((e) => e.scrollIntoView()); await sleep(300); await k.click(); await L(a).locator(view).waitFor(); await back(a); ok(name + '打開的是新的'); }
 
 // 甲排一場、把票發到聊天；乙看到票，點了就到那一場劃位子
 const due = new Date(Date.now() + 26 * 36e5).toISOString(), show = await put(a, room, 'cinema', 'show', { title: '海街的雨季', due, data: { src: { t: 'yt', id: 'M7lc1UVf-VE' }, len: 7680000, tz: 'Asia/Taipei' } }); await a.rpc('play', { p_id: show, p_act: 'seat', p_data: { s: 'B3' } });
