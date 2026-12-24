@@ -110,7 +110,7 @@ async function prompt(p){
     return checks.length>0 && checks.every(Boolean);
   },dates);
 }
-// A pre-Workspace home can legitimately be missing new apps. Present them
+// An older home can legitimately be missing new apps. Present them
 // without rewriting the restored cloud snapshot while the user is reading.
 const layoutKey='warmth.home.layout';
 const layout=p=>p.evaluate(key=>localStorage.getItem(key),layoutKey);
@@ -126,11 +126,11 @@ async function originalLayout(p,legacy){
     const {L,F,lib,fseq}=WOS.instance().state;
     return {v:1,L,F,lib,fseq};
   });
-  assert.equal(view.L.pages.flat().filter(id=>id==='workspace').length,1);
-  assert.equal(view.L.pages.flat().filter(id=>id==='nocturne').length,1);
+  assert.equal(view.L.pages.flat().filter(id=>id==='chizu').length,1);
+  assert.equal(view.L.pages.flat().filter(id=>id==='games').length,1);
   if(!legacy)return null;
   view.L.dock.reverse();
-  view.L.pages=view.L.pages.map(row=>row.filter(id=>!['workspace','notes','diary','weather'].includes(id)));
+  view.L.pages=view.L.pages.map(row=>row.filter(id=>!['chizu','notes','diary','weather'].includes(id)));
   view.L.pages[1].unshift('f1');
   view.F.f1={n:'紀錄',apps:['diary','notes']};
   view.fseq=1;
@@ -145,11 +145,11 @@ async function checkLayout(p,raw){
     const {L,F,lib,fseq}=WOS.instance().state;
     return {v:1,L,F,lib,fseq};
   });
-  assert.equal(view.L.pages.flat().filter(id=>id==='workspace').length,1);
-  assert.equal(view.L.pages.flat().filter(id=>id==='nocturne').length,1);
+  assert.equal(view.L.pages.flat().filter(id=>id==='chizu').length,1);
+  assert.equal(view.L.pages.flat().filter(id=>id==='games').length,1);
   assert.equal(await layout(p),raw,'rendering the desktop must not create an edit');
   if(raw){
-    view.L.pages=view.L.pages.map(row=>row.filter(id=>id!=='workspace'));
+    view.L.pages=view.L.pages.map(row=>row.filter(id=>id!=='chizu'));
     assert.deepEqual(view,JSON.parse(raw));
   }
 }
@@ -229,16 +229,16 @@ async function scenario(divergent){
     await checkLayout(b.page,original);
     if(!divergent){
       const frame=await home(b.page);
-      await frame.evaluate(()=>WOS.instance().removeApp('workspace'));
+      await frame.evaluate(()=>WOS.instance().removeApp('chizu'));
       const saved=JSON.parse(await layout(b.page));
-      assert.deepEqual(saved.lib,['weather','workspace']);
+      assert.deepEqual(saved.lib,['weather','chizu']);
       assert.deepEqual(saved.F,JSON.parse(original).F);
-      assert.ok(!saved.L.pages.flat().includes('workspace'));
+      assert.ok(!saved.L.pages.flat().includes('chizu'));
       console.log('✓ 舊排版只讀補上工作空間，保留 Dock、資料夾與收起的 App，實際操作才存檔');
       // A second user choice must survive subsequent reconciliation too.
-      await frame.evaluate(()=>WOS.instance().removeApp('nocturne'));
+      await frame.evaluate(()=>WOS.instance().removeApp('games'));
       const hidden=await layout(b.page);
-      assert.deepEqual(JSON.parse(hidden).lib,['weather','workspace','nocturne']);
+      assert.deepEqual(JSON.parse(hidden).lib,['weather','chizu','games']);
       const reconcile=()=>frame.evaluate(()=>{
         const {L,F,lib,fseq}=WOS.instance().loadLay();
         return {v:1,L,F,lib,fseq};
@@ -246,12 +246,12 @@ async function scenario(divergent){
       const absent=await reconcile();
       assert.deepEqual(absent,JSON.parse(hidden),'an intentionally hidden score stays in the library');
       const beforeMusic=JSON.parse(hidden);
-      beforeMusic.lib=beforeMusic.lib.filter(id=>id!=='nocturne');
+      beforeMusic.lib=beforeMusic.lib.filter(id=>id!=='games');
       const legacy=JSON.stringify(beforeMusic);
       await b.page.evaluate(([k,v])=>localStorage.setItem(k,v),[layoutKey,legacy]);
       const migrated=await reconcile();
-      assert.equal(migrated.L.pages.flat().filter(id=>id==='nocturne').length,1);
-      migrated.L.pages=migrated.L.pages.map(row=>row.filter(id=>id!=='nocturne'));
+      assert.equal(migrated.L.pages.flat().filter(id=>id==='games').length,1);
+      migrated.L.pages=migrated.L.pages.map(row=>row.filter(id=>id!=='games'));
       assert.deepEqual(migrated,beforeMusic);
       assert.equal(await layout(b.page),legacy,'showing a new score app is not an edit');
       console.log('✓ 琴譜在全新、舊版和收起後的桌面都只出現一次，還原不會改寫存檔');
