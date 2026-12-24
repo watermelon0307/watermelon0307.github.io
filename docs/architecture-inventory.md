@@ -30,7 +30,7 @@
 | 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapters.js#L1991](../os/adapters.js#L1991)、[os/island.js#L732](../os/island.js#L732)、[os/notify-center.js#L306](../os/notify-center.js#L306)、[yw-device-android.js#L110](../yw-device-android.js#L110)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L484](../yw-device-web.js#L484)、[yw-tutorial.js#L211](../yw-tutorial.js#L211) |
 | 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L2004](../os/Home.dc.html#L2004)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/album.js#L1711](../os/album.js#L1711)、[os/gallery-archive.js#L465](../os/gallery-archive.js#L465)、[warmth-os.js#L1030](../warmth-os.js#L1030) |
 | 儲存寫入 | `sessionStorage setItem an:open` | [index.app.js#L64802](../index.app.js#L64802)、[os/Me.dc.html#L243](../os/Me.dc.html#L243)、[os/lifefile.js#L1150](../os/lifefile.js#L1150)、[os/ta-phone.js#L1216](../os/ta-phone.js#L1216)、[os/todo-core.js#L414](../os/todo-core.js#L414)、[os/universe.js#L84](../os/universe.js#L84) |
-| 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1052](../intro/index.html#L1052)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L285](../warmth-os.js#L285)、[warmth-os.js#L828](../warmth-os.js#L828)、[warmth-os.js#L975](../warmth-os.js#L975)、[warmth-os.js#L3437](../warmth-os.js#L3437) |
+| 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1052](../intro/index.html#L1052)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L285](../warmth-os.js#L285)、[warmth-os.js#L828](../warmth-os.js#L828)、[warmth-os.js#L975](../warmth-os.js#L975)、[warmth-os.js#L3438](../warmth-os.js#L3438) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.char` | [os/char-plus.js#L118](../os/char-plus.js#L118)、[os/chat-real.js#L138](../os/chat-real.js#L138)、[os/create.js#L2068](../os/create.js#L2068)、[os/hub-views.js#L703](../os/hub-views.js#L703)、[os/memory-eyes.js#L385](../os/memory-eyes.js#L385)、[os/universe.js#L233](../os/universe.js#L233) |
 | 儲存寫入 | `sessionStorage setItem warmth.memory.char` | [os/char-plus.js#L91](../os/char-plus.js#L91)、[os/chat-menu.js#L1360](../os/chat-menu.js#L1360)、[os/create-edit.js#L1081](../os/create-edit.js#L1081)、[os/lifefile.js#L1427](../os/lifefile.js#L1427)、[os/memory.js#L436](../os/memory.js#L436) |
 | 儲存寫入 | `localStorage setItem warmth.kb` | [os/Diary.dc.html#L789](../os/Diary.dc.html#L789)、[os/Keyboard.dc.html#L779](../os/Keyboard.dc.html#L779)、[os/Messages.dc.html#L629](../os/Messages.dc.html#L629)、[os/Moments.dc.html#L1266](../os/Moments.dc.html#L1266) |
@@ -174,7 +174,7 @@
 | [Angel](../os/Angel.html) | 12 | 13 | 269 | 38 | 11 | 10 | 6 | 4 | 0 |
 | [Anima](../os/Anima.html) | 3 | 9 | 153 | 67 | 3 | 0 | 0 | 1 | 0 |
 | [AppLab](../os/AppLab.html) | 8 | 8 | 58 | 14 | 3 | 2 | 1 | 1 | 0 |
-| [Arrival](../os/Arrival.dc.html) | 4 | 6 | 179 | 10 | 7 | 82 | 1 | 7 | 0 |
+| [Arrival](../os/Arrival.dc.html) | 4 | 6 | 179 | 10 | 8 | 82 | 1 | 7 | 0 |
 | [Atlas](../os/Atlas.html) | 4 | 3 | 22 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [Avatar](../os/Avatar.html) | 4 | 6 | 51 | 21 | 8 | 3 | 1 | 1 | 0 |
 | [Beta](../os/Beta.html) | 2 | 4 | 13 | 2 | 1 | 3 | 0 | 1 | 0 |
@@ -187,9 +187,9 @@
 | [Casebook](../os/Casebook.html) | 5 | 5 | 2 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [CatPanic](../os/CatPanic.html) | 2 | 9 | 78 | 10 | 3 | 5 | 0 | 1 | 0 |
 | [ChessClub](../os/ChessClub.html) | 2 | 10 | 69 | 3 | 1 | 2 | 1 | 1 | 0 |
-| [Clock](../os/Clock.dc.html) | 9 | 10 | 70 | 6 | 7 | 15 | 1 | 7 | 0 |
-| [Closet](../os/Closet.dc.html) | 8 | 7 | 208 | 23 | 8 | 97 | 3 | 7 | 0 |
-| [Components](../os/Components.dc.html) | 1 | 7 | 241 | 35 | 7 | 204 | 1 | 7 | 0 |
+| [Clock](../os/Clock.dc.html) | 9 | 10 | 70 | 6 | 8 | 15 | 1 | 7 | 0 |
+| [Closet](../os/Closet.dc.html) | 8 | 7 | 208 | 23 | 9 | 97 | 3 | 7 | 0 |
+| [Components](../os/Components.dc.html) | 1 | 7 | 241 | 35 | 8 | 204 | 1 | 7 | 0 |
 | [Connect](../os/Connect.html) | 18 | 10 | 158 | 58 | 3 | 9 | 1 | 1 | 0 |
 | [Couple](../os/Couple.html) | 4 | 5 | 86 | 20 | 3 | 9 | 2 | 1 | 0 |
 | [Create](../os/Create.html) | 17 | 16 | 196 | 51 | 18 | 4 | 20 | 1 | 0 |
@@ -198,7 +198,7 @@
 | [Debate](../os/Debate.html) | 2 | 9 | 151 | 22 | 3 | 26 | 0 | 1 | 0 |
 | [Developer](../os/Developer.html) | 6 | 8 | 6 | 8 | 3 | 0 | 0 | 1 | 0 |
 | [Device](../os/Device.html) | 8 | 3 | 38 | 8 | 3 | 9 | 1 | 1 | 0 |
-| [Diary](../os/Diary.dc.html) | 7 | 8 | 197 | 21 | 26 | 66 | 2 | 7 | 0 |
+| [Diary](../os/Diary.dc.html) | 7 | 8 | 197 | 21 | 27 | 66 | 2 | 7 | 0 |
 | [DrawParty](../os/DrawParty.html) | 4 | 24 | 193 | 30 | 14 | 9 | 0 | 1 | 0 |
 | [Dream](../os/Dream.html) | 6 | 5 | 120 | 11 | 5 | 0 | 2 | 1 | 0 |
 | [Eats](../os/Eats.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -209,7 +209,7 @@
 | [Festival](../os/Festival.html) | 5 | 6 | 2 | 2 | 5 | 0 | 0 | 1 | 0 |
 | [Files](../os/Files.html) | 13 | 4 | 9 | 10 | 6 | 0 | 0 | 1 | 0 |
 | [Flow](../os/Flow.html) | 8 | 7 | 8 | 4 | 4 | 0 | 1 | 1 | 0 |
-| [Forum](../os/Forum.dc.html) | 6 | 10 | 99 | 10 | 10 | 22 | 1 | 7 | 0 |
+| [Forum](../os/Forum.dc.html) | 6 | 10 | 99 | 10 | 11 | 22 | 1 | 7 | 0 |
 | [Frames](../os/Frames.html) | 2 | 8 | 91 | 23 | 4 | 0 | 0 | 1 | 0 |
 | [Gallery](../os/Gallery.html) | 3 | 13 | 176 | 22 | 9 | 11 | 0 | 1 | 0 |
 | [GameCreator](../os/GameCreator.html) | 4 | 3 | 197 | 110 | 3 | 1 | 0 | 1 | 0 |
@@ -221,39 +221,39 @@
 | [Guide](../os/Guide.html) | 1 | 3 | 12 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [HeartPanic](../os/HeartPanic.html) | 1 | 7 | 42 | 5 | 2 | 4 | 0 | 1 | 0 |
 | [Help](../os/Help.html) | 2 | 4 | 25 | 3 | 4 | 6 | 0 | 1 | 0 |
-| [Home](../os/Home.dc.html) | 30 | 19 | 186 | 22 | 22 | 74 | 2 | 7 | 0 |
+| [Home](../os/Home.dc.html) | 30 | 19 | 186 | 22 | 23 | 74 | 2 | 7 | 0 |
 | [Hop](../os/Hop.html) | 3 | 7 | 74 | 10 | 4 | 9 | 0 | 2 | 0 |
 | [IconStudio](../os/IconStudio.html) | 4 | 3 | 36 | 6 | 3 | 0 | 0 | 1 | 0 |
 | [Identity](../os/Identity.html) | 6 | 3 | 47 | 13 | 3 | 2 | 7 | 1 | 0 |
 | [Isles](../os/Isles.html) | 4 | 5 | 2 | 1 | 8 | 0 | 0 | 1 | 0 |
-| [Keyboard](../os/Keyboard.dc.html) | 1 | 7 | 171 | 23 | 14 | 50 | 2 | 7 | 0 |
+| [Keyboard](../os/Keyboard.dc.html) | 1 | 7 | 171 | 23 | 15 | 50 | 2 | 7 | 0 |
 | [Knowledge](../os/Knowledge.html) | 5 | 4 | 2 | 1 | 6 | 0 | 0 | 1 | 0 |
 | [Ledger](../os/Ledger.html) | 5 | 11 | 135 | 22 | 3 | 1 | 0 | 1 | 0 |
-| [Letters](../os/Letters.dc.html) | 9 | 6 | 70 | 7 | 5 | 8 | 1 | 7 | 0 |
+| [Letters](../os/Letters.dc.html) | 9 | 6 | 70 | 7 | 6 | 8 | 1 | 7 | 0 |
 | [LiarManor](../os/LiarManor.html) | 1 | 7 | 65 | 3 | 2 | 6 | 1 | 1 | 0 |
 | [Library](../os/Library.html) | 8 | 12 | 190 | 38 | 10 | 7 | 1 | 1 | 1 |
 | [LifeFile](../os/LifeFile.html) | 9 | 5 | 57 | 4 | 5 | 22 | 0 | 1 | 0 |
 | [Link](../os/Link.html) | 7 | 12 | 22 | 3 | 8 | 0 | 1 | 1 | 0 |
 | [LockScreen](../os/LockScreen.html) | 3 | 5 | 39 | 7 | 4 | 4 | 0 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| [Main](../os/Main.dc.html) | 29 | 21 | 301 | 21 | 33 | 57 | 4 | 7 | 0 |
+| [Main](../os/Main.dc.html) | 29 | 21 | 301 | 21 | 34 | 57 | 4 | 7 | 0 |
 | [Manor](../os/Manor.html) | 3 | 3 | 9 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Market](../os/Market.html) | 8 | 15 | 81 | 22 | 3 | 2 | 0 | 1 | 0 |
-| [Me](../os/Me.dc.html) | 4 | 9 | 49 | 5 | 4 | 4 | 3 | 7 | 0 |
+| [Me](../os/Me.dc.html) | 4 | 9 | 49 | 5 | 5 | 4 | 3 | 7 | 0 |
 | [MemFile](../os/MemFile.html) | 4 | 5 | 48 | 7 | 3 | 7 | 0 | 1 | 0 |
 | [Memory](../os/Memory.html) | 13 | 12 | 130 | 35 | 15 | 10 | 1 | 1 | 0 |
-| [Messages](../os/Messages.dc.html) | 3 | 13 | 162 | 12 | 11 | 45 | 2 | 7 | 0 |
+| [Messages](../os/Messages.dc.html) | 3 | 13 | 162 | 12 | 12 | 45 | 2 | 7 | 0 |
 | [Mini](../os/Mini.html) | 7 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Modules](../os/Modules.html) | 4 | 6 | 2 | 1 | 3 | 0 | 0 | 1 | 0 |
-| [Moments](../os/Moments.dc.html) | 10 | 17 | 380 | 27 | 41 | 109 | 2 | 7 | 0 |
-| [Mood](../os/Mood.dc.html) | 8 | 9 | 55 | 6 | 4 | 3 | 1 | 7 | 0 |
-| [Music](../os/Music.dc.html) | 15 | 16 | 245 | 37 | 7 | 67 | 1 | 12 | 0 |
+| [Moments](../os/Moments.dc.html) | 10 | 17 | 380 | 27 | 42 | 109 | 2 | 7 | 0 |
+| [Mood](../os/Mood.dc.html) | 8 | 9 | 55 | 6 | 5 | 3 | 1 | 7 | 0 |
+| [Music](../os/Music.dc.html) | 15 | 16 | 245 | 37 | 8 | 67 | 1 | 12 | 0 |
 | [MyApp](../os/MyApp.html) | 6 | 7 | 10 | 1 | 2 | 0 | 0 | 1 | 0 |
 | [Mystery](../os/Mystery.html) | 2 | 16 | 181 | 36 | 8 | 21 | 0 | 1 | 0 |
-| [NeonCity](../os/NeonCity.dc.html) | 8 | 17 | 213 | 13 | 10 | 128 | 1 | 7 | 0 |
+| [NeonCity](../os/NeonCity.dc.html) | 8 | 17 | 213 | 13 | 11 | 128 | 1 | 7 | 0 |
 | [NeonEntry](../os/NeonEntry.html) | 1 | 39 | 162 | 21 | 22 | 9 | 0 | 0 | 0 |
 | [Nocturne](../os/Nocturne.html) | 3 | 5 | 28 | 4 | 3 | 0 | 0 | 2 | 0 |
-| [Notes](../os/Notes.dc.html) | 8 | 8 | 238 | 29 | 11 | 76 | 1 | 7 | 0 |
+| [Notes](../os/Notes.dc.html) | 8 | 8 | 238 | 29 | 12 | 76 | 1 | 7 | 0 |
 | [OST](../os/OST.html) | 3 | 3 | 16 | 4 | 3 | 0 | 1 | 1 | 0 |
 | [Paint](../os/Paint.html) | 8 | 6 | 214 | 161 | 35 | 2 | 0 | 1 | 0 |
 | [Pay](../os/Pay.html) | 5 | 4 | 102 | 29 | 12 | 1 | 0 | 1 | 0 |
@@ -262,7 +262,7 @@
 | [Pet](../os/Pet.html) | 9 | 8 | 73 | 13 | 3 | 4 | 0 | 1 | 0 |
 | [PetMaker](../os/PetMaker.html) | 1 | 8 | 41 | 9 | 4 | 0 | 0 | 1 | 0 |
 | [PhoneAgent](../os/PhoneAgent.html) | 7 | 4 | 28 | 14 | 3 | 7 | 2 | 1 | 0 |
-| [Photos](../os/Photos.dc.html) | 4 | 7 | 60 | 5 | 6 | 8 | 1 | 7 | 0 |
+| [Photos](../os/Photos.dc.html) | 4 | 7 | 60 | 5 | 7 | 8 | 1 | 7 | 0 |
 | [Play](../os/Play.html) | 4 | 5 | 2 | 1 | 3 | 0 | 1 | 1 | 0 |
 | [Proactive](../os/Proactive.html) | 9 | 4 | 18 | 6 | 1 | 1 | 2 | 1 | 0 |
 | [Profile](../os/Profile.html) | 3 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
@@ -271,7 +271,7 @@
 | [RoundTable](../os/RoundTable.html) | 2 | 8 | 85 | 7 | 3 | 12 | 1 | 1 | 0 |
 | [Schedule](../os/Schedule.html) | 4 | 3 | 23 | 3 | 4 | 1 | 0 | 1 | 0 |
 | [Scripts](../os/Scripts.html) | 2 | 7 | 70 | 34 | 3 | 2 | 0 | 1 | 0 |
-| [Settings](../os/Settings.dc.html) | 15 | 15 | 151 | 18 | 22 | 23 | 5 | 7 | 0 |
+| [Settings](../os/Settings.dc.html) | 15 | 15 | 151 | 18 | 23 | 23 | 5 | 7 | 0 |
 | [Shadow](../os/Shadow.html) | 2 | 5 | 31 | 7 | 8 | 2 | 1 | 1 | 0 |
 | [Shortcuts](../os/Shortcuts.html) | 3 | 3 | 21 | 5 | 1 | 8 | 1 | 1 | 0 |
 | [Sing](../os/Sing.html) | 3 | 4 | 17 | 8 | 4 | 3 | 2 | 1 | 0 |
@@ -280,8 +280,8 @@
 | [Space](../os/Space.html) | 3 | 4 | 16 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Stage](../os/Stage.html) | 9 | 7 | 3 | 2 | 16 | 0 | 1 | 1 | 0 |
 | [Store](../os/Store.html) | 17 | 12 | 89 | 5 | 3 | 8 | 2 | 1 | 0 |
-| [Studio](../os/Studio.dc.html) | 12 | 9 | 162 | 19 | 5 | 74 | 1 | 7 | 0 |
-| [StudioPro](../os/StudioPro.dc.html) | 0 | 9 | 231 | 34 | 5 | 100 | 1 | 7 | 0 |
+| [Studio](../os/Studio.dc.html) | 12 | 9 | 162 | 19 | 6 | 74 | 1 | 7 | 0 |
+| [StudioPro](../os/StudioPro.dc.html) | 0 | 9 | 231 | 34 | 6 | 100 | 1 | 7 | 0 |
 | [TaPhone](../os/TaPhone.html) | 4 | 3 | 75 | 5 | 1 | 20 | 2 | 1 | 0 |
 | [Table](../os/Table.html) | 4 | 7 | 2 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [Theater](../os/Theater.html) | 4 | 5 | 33 | 6 | 3 | 0 | 2 | 1 | 0 |
@@ -293,7 +293,7 @@
 | [Universe](../os/Universe.html) | 5 | 5 | 6 | 2 | 6 | 0 | 1 | 1 | 0 |
 | [Voice](../os/Voice.html) | 10 | 7 | 91 | 24 | 6 | 1 | 3 | 1 | 0 |
 | [Voyage](../os/Voyage.html) | 6 | 4 | 3 | 2 | 10 | 0 | 0 | 1 | 0 |
-| [Wallet](../os/Wallet.dc.html) | 10 | 6 | 59 | 7 | 6 | 18 | 2 | 7 | 0 |
+| [Wallet](../os/Wallet.dc.html) | 10 | 6 | 59 | 7 | 7 | 18 | 2 | 7 | 0 |
 | [Wander](../os/Wander.html) | 3 | 7 | 63 | 3 | 1 | 0 | 0 | 1 | 0 |
 | [Watch](../os/Watch.html) | 7 | 3 | 45 | 7 | 3 | 0 | 0 | 1 | 0 |
 | [Weather](../os/Weather.html) | 3 | 8 | 42 | 2 | 5 | 2 | 3 | 1 | 0 |

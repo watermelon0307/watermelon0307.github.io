@@ -240,7 +240,7 @@ jobs:
           node tools/look-test/studio-back.e2e.mjs
           node tools/look-test/theme-kit.e2e.mjs
           node tools/look-test/parts.e2e.mjs
-          for test in shared-ui preferences character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
+          for test in shared-ui preferences sms-keyboard character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node tools/check/character-theme-stack.e2e.mjs
           node --check os/app-switcher.js
           node --check os/notify-center.js
