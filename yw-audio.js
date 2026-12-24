@@ -355,7 +355,7 @@
   /* 聲波與通話的對話流程由 yw-call-monitor.js 管理。 */
 
   window.__ywAudio={
-    get ducked(){return duckCount>0},get volume(){return audio.volume},get asrState(){return lastAsr},
+    get ducked(){return duckCount>0},get volume(){return audio.volume},get level(){return settings.volume},setVolume(v){settings.volume=Math.max(0,Math.min(1,Number(v)||0));persist();if(!duckCount)audio.volume=settings.volume;},get asrState(){return lastAsr},
     get open(){return S.open},get playing(){return S.playing},get current(){return currentTrack()},get ownerId(){return ownerId},
     get tracks(){return S.tracks.map(track=>({...track}))},
     // TA 唱的歌存進私人歌單（yw-sing.js 呼叫）

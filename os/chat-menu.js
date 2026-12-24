@@ -1244,7 +1244,8 @@
           }),
           memory: () => openMemory(s.who),
           worldbook: () => window.ywWorldBooks([ch?.id], () => inst.state.who === s.who),
-          model: () => W.go('AI.html')
+          model: () => W.go('AI.html'),
+          ...inst.__quickSlash   // 快捷中心多出來的指令（quick-chat.js）；還沒載入時會說「功能尚未就緒」
         }, flash);
         if (result) {
           if (result === true) inst.setState({ draft: '' });
@@ -1276,6 +1277,7 @@
 
     // ---------- 搜尋：關鍵字（全部聊天）＋日期 ----------
     function keys() { var L = live(); return L && L.convOf ? Object.keys(L.convOf) : []; }
+    inst.__findInChat = function () { openSearch('', inst.state.who); };   // Discord 那一款頂列的放大鏡
     function openSearch(q0, scope) {
       const who = typeof scope === "string" ? scope : "";
       var today = new Date(), iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
@@ -1361,6 +1363,7 @@
       W.go('Memory.html');
     }
     inst.__openMemory = openMemory;
+    inst.__xmRun = run; inst.__xmSearch = openSearch;   // 快捷中心（quick-chat.js）：重新生成、分支、摘句本、搜尋走同一套
     // 給 chat-ops.js（多選、選取引用、訊息詳情、記憶標記、截圖）共用同一套抽屜與工具
     inst.__xmApi = { openSheet: openSheet, closeSheet: closeSheet, confirmSheet: confirmSheet, copyText: copyText, flash: flash, esc: esc, IC: IC, act: act, ico: ico,
       chOf: chOf, convOf: convOf, thread: thread, msgById: msgById, textOf: textOf, keys: keys, nlOf: nlOf, sheet: function () { return sheet; }, suppress: function (ms) { suppressUntil = Date.now() + (ms || 500); } };

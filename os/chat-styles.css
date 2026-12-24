@@ -344,6 +344,7 @@ html :is(.gls, .blur, .cbtn, .cpt, .emop, .stkp, .cr-lb, .hint) { -webkit-backdr
 /* 共用的小零件（新舊主題都用） */
 .cr-hd, .cr-hdd, .cr-im, .cr-tick { display: none; }
 .cr-qk, .stkem { display: none; }   /* 拍照、照片、換表情符號：只有通訊軟體那幾款放在輸入列（chat-styles/app.css） */
+html:not([data-chat-style="night"]) .cr-inbar > .cr-gift.cr-gift.cr-gift.cr-gift.cr-gift.cr-gift { display: none !important; }   /* 禮物（送紅包）：只有 Discord 那一款放在輸入列 */
 .cr-meta { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cr-row:not(.g-last) > .cr-col > .cr-meta { display: none; }
 .cr-rd:not(:empty)::after { content: " ·"; }

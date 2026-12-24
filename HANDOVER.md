@@ -1281,6 +1281,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
   - 不顯示（`show:false`，`why` 是原因）：`npc`、`never`（還沒在私聊傳過訊息）、`short`（離開不到 3 小時）、`off`（「誰可以主動找你」不讓 TA 主動，含總開關「全部都不要」與一鍵暫停：`ywInitOf`，`offWhy`）、`rel`（拉黑、TA 拉黑你、暫停互動、刪除好友、限制主動：`ywRelOf().proactive`）、`share`（角色設定關了「分享生活」，`autoOff.share`）、`empty`。
   - 同一段期間只出現一次：一段期間＝角色＋你最後一次傳訊息的時間（`since`）。卡片出現就記在 `localStorage warmth.away.seen`＝`{v:1, m:{角色id: since}}`（經過 `yw-idn.js`，每個身分各自一份；每位角色只留最新一段）；這次打開聊天頁也記在記憶體裡。離開聊天室或換人，卡片就收起來不再出現；你又傳了訊息、又離開 3 小時以上才是新的一段。最多記 300 位角色：滿了不刪別人的紀錄，卡片上照實說「沒辦法再記，下次打開可能會再出現一次」；存不了（私密瀏覽、空間不足）也照實說。讀寫都包 try/catch。
   - 「目前是示範回覆」那條提示（`os/chat-menu.js` 的 `.xm-banner`，疊在聊天室上面）出現時，卡片往下讓開，✕ 按得到。
+  - 可以收起來（2026-12-24）：卡片右上「收起／展開」，收起後只剩標題和筆數一條；記在 `localStorage warmth.away.fold`（`1`＝收著，沒有＝展開），之後新的一段也先收著。虹幣小籤（`os/chat-plus.js` 的 `placeCoin`）停在卡片下面：卡片插進來時發 `yw-away-card`，小籤跟著它的尺寸重新定位，不蓋住「收起」和「×」。
 - **檔案**：`index.app.js`（`CyA`／`nZ`、`ywNowSched`／`ywNowSchedSafe`／`ywNowSim`、`ywSchedView` 的 `sim`、`ywAwayRecords` 與 `/away` 路由的 `records=1`）、`os/state-engine.js`、`os/memory-eyes.js`、`os/gallery-parallel.js`、`os/chat-real.js`、`os/adapters.js`。**規格清單以外**：`os/Home.dc.html`（`lifeRow` 一行組字＋`.str .wsub` 兩行，H1 的近況字是在這裡組的）。`os/gallery.js` 的單張大圖說明照舊寫「· 正在…」，沒改。
 - **測試**：
   - `node tools/check/schedule-gate.test.mjs`（加進 CI）：後半段切出真的 `ywSchedView`／`ywNowSched`／`ywNowSim`／`CyA` 在 vm 裡跑：`/inner` 的 `schedule`＝`/schedule` 的 `now` 那一段；內心生活沒開也一樣；關係還沒到三個地方都沒有；沒有行程是 `null`、peek 不排；「此刻」10 分鐘前算的有、超過 2 小時沒有、讀不懂被補成新的沒有、NPC 沒有。
@@ -1406,7 +1407,16 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - `yw-living-soul.js` 按角色時區存七日活動分鐘與心情樣本。`yw-angel.js` 的 `roleAgenda` 只讀仍有效的表態和已完成出席。`ywTpCalendar` 在原來的手機及成長權限之後顯示，不能流到使用者的行事曆。`os/dream.js` 重新核對世界線，提取小記到主線需主動勾選。
 - 回歸入口與限制見 [網頁更新紀錄](docs/warmth-v1.5.31-release.md)。
 
+## 7ba. WARMTH QUICK 快捷中心（2026-12-23）
+
+- 說明、檔案、規則、還沒做的都在 [docs/quick.md](docs/quick.md)。外殼 `yw-quick.js`，聊天頁 `os/quick-chat.js`、`os/quick-list.js`，共用 `yw-quick-core.js`。
+- 聊天右上角的魔杖改成**點一下開主題長條**，長按才是原本的「快速美化」。列表左滑預設是置頂／免打擾／封存，刪除移到長按選單（手勢可以在快捷中心改）。
+- 備註、簽名、標籤都**和人設分開存**；要在別的地方顯示角色名字，用 `YWQuick.nameOf(id, 原名)`、`YWQuick.sigLine(id, 原簽名)`。
+- 測試：`node tools/quick-test/quick.test.mjs`、`quick.e2e.mjs`。
+
 ## 8. localStorage 一覽
+
+`warmth.quick.chars`、`warmth.quick.cfg`、`warmth.local.quick`（快捷中心：每位角色的備註與簽名、設定、只留在這台的最近操作與浮球位置；見 7ba）
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.vdesk.v1.<帳號>`（平板、電腦的虛擬桌面 2–4 個：名稱和各自的布局；照常雲端同步；`.bak` 是讀不懂時另存的；見 7av）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）、`warmth.an.fm.voice`／`warmth.an.fm.night`（ANGEL FM 電台：朗讀方式、深夜故事的背景音；每個身分各自一份；見 7bg、7bk）
 

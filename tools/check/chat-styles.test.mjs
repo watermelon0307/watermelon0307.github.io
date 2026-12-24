@@ -24,6 +24,12 @@ for (const s of list) {
   assert.ok([...s.n, ...s.s].every((x) => x && x.trim()), s.id + ' 的名字與副標不能空白');
   assert.ok(['float', 'bar', 'rail'].includes(s.nav.kind), s.id + ' 的分頁列樣式');
   /* 原本的 App 沒有那個分頁時（微信沒有「角色」、Telegram 沒有「發現」），要在別頁留一個入口：alias 說明掛在哪一頁，hubRow／merge 把入口放進那一頁 */
+  /* Discord 沒有分頁列：四個入口都在左邊那一條（railSync 畫的），加一顆「我」 */
+  if (s.nav.kind === 'rail') {
+    const src = read('os/chat-styles.js'); assert.equal(s.nav.tabs.length, 0);
+    for (const k of ['inbox', 'hub', 'contacts', 'discover', 'me']) assert.ok(src.includes('data-wx-tab="' + k + '"') || src.includes("rb('" + k + "'"), s.id + ' 左邊那一條少了入口 ' + k);
+    continue;
+  }
   for (const k of ['inbox', 'hub', 'contacts', 'discover']) {
     const has = (x) => s.nav.tabs.some((t) => t[0] === x), at = (s.nav.alias || {})[k];
     assert.ok(has(k) || (at && has(at) && (k === 'hub' ? s.hubRow : k === 'discover' ? s.merge : false)), s.id + ' 少了分頁 ' + k);

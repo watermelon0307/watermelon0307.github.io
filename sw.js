@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-24-v1715-real-chat";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-24-v1718-real-chat";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -88,7 +88,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",135962,"a6a3e2c046141af00fbccde1117aaa1af1d44ba4b1a82fef53e59a283c9bc6d9"],
+  ["os/bridge.js",136371,"195520d2ffe57c69cadf8963ccdafdec8edfd8170fa370c758a72f44204fc3f4"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -335,6 +335,7 @@ const CHAT_REOPEN = [
   ["os/chat-files.js", "os/chat-files.css", "os/chat-docs.js"],
   ["os/chat-forms.js", "os/chat-forms.css"],
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
+  ["os/quick-chat.js", "os/quick-chat.css", "os/quick-list.js", "yw-quick-core.js", "yw-quick.css"],
   ["os/chat-call.js", "os/chat-call.css"],
   ["os/chat-gift.js", "os/chat-gift.css"],
   ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css", VOICE_OUTPUT],
@@ -461,6 +462,7 @@ const SHELL_LIST = [
   "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-chapters.css", "os/chat-chapters.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
+  "yw-quick-core.js", "yw-quick.css", "yw-quick.js", "os/quick-chat.js", "os/quick-chat.css", "os/quick-list.js",
   "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-clip.js", "yw-pay-ask.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
   "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
@@ -637,7 +639,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-24-v1715-real-chat";
+const STARTUP_VERSION = "2026-12-24-v1718-real-chat";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -652,7 +654,7 @@ const STARTUP_COPIES = [
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
   ["os/sing-client.js",11604,"e84a8e5dbc6ad60dfe37138853013a2cbb337835a8a89a2671ac4c5a0c74f938"],
   ["yw-audio.css",14354,"f705bd46eeba6b24d2fd4b7c2010fe867012c46cf1552fde94caea59c0312ced"],
-  ["yw-audio.js",46042,"da0b9ad483cf4fcbf7d324ce745ecc6a040d98296ea40f4d814e8cb070423f3e"],
+  ["yw-audio.js",46199,"baf016779d2a87457086bf7fcbfdb474bafe0fc26f3f554c1ae0e7f2ccf79fed"],
   ["yw-call-avatar.js",17166,"8f0f7d30a6789d851fe36c15e50039736ecb635c001d84fed5481dc2b10f5307"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
@@ -682,7 +684,7 @@ const STARTUP_COPIES = [
   ["os/douyin-together.js",66007,"9edf63bed31da294fb65b5ec99d814541e86d5349f29ef8cda2d6c80ceb138b2"],
   ["os/emoji-art.js",22499,"fb649d44e447f38262eb1a83f5bbe320363d8831bd597fb612156db5d76ffae3"],
   ["os/emoji.js",32106,"daa44511c7e5def44a62c55523c1aabbf6b49f821d0c2f30ea90bba9847b8257"],
-  ["os/friends.js",6653,"09903d26b5ae8cc23626d4545e62933e8991c01254531180d1fbc77d65081ee1"],
+  ["os/friends.js",7345,"09f5e70892def422e28612ad5a52331a926acedf0899c94fcb90ed29e353d76f"],
   ["os/ja-reading.js",3986,"c91e0d0f036eee1abdb99f2b971a568c04b47298a1cb43a446a4d268b9ea7bc6"],
   ["os/ledger-agent.js",32047,"dcd2089a79a78ff4854fbb4bc5f393a6f82255c543a8eab0ed62e979dcba404e"],
   ["os/lumina/lumina-icon-256.webp",5460,"f23783f5fa8c5e4da560f205279333c6a21c95a085f1c9ceda223cdb3cf9a005"],
@@ -700,10 +702,10 @@ const STARTUP_COPIES = [
   ["os/write-style.js",33503,"26dc3130125ffdbf10a0da9f32604292d82f4dd9a1b8860d4c6808bcf70f38f9"],
   ["os/wx-liquid.css",16063,"410fef60cc4c1e17e2cd3e4c2905583cb4d119839ffcc62e4adc77fb14343e04"],
   ["os/wx-liquid.js",39430,"c859edb7649e2c2bbc4858155acbdff9699c1a54471609c3d6914b807093f1f2"],
-  ["os/wx-manage.js",25090,"f927380bb1ceaebf8d279cca4268dd41a795f506e76469da4f2c9c1646be2def"],
+  ["os/wx-manage.js",29362,"277333c083177b58cb33282c74cdb09deb05b56e8b4492d8406cce87b30c6fba"],
   ["os/wx-themes.js",64544,"8bd5d2caa466680dbd72c462911bce293aabfdd3956224da10828498edcd7f39"],
   ["os/wx.css",41861,"bf9f1f7f4c42a47bd689ed85fbdb8cbcc1053045d97f57d581c460a16fa2a567"],
-  ["os/wx.js",83670,"94a7837d82877e20c47c63f2b0c7e5fca97dae1ea602b85d80e2bbf63fb665d7"],
+  ["os/wx.js",85094,"8ec27f55757b833d7642ddb45fa603486c7b177389eb5e30035e51ce82f2a46f"],
   ["neon-galgame.css",7762,"da2c81878d676dfcdfafbdb99fd6339a4d2968a9b478d1ae606d4b7f123f2523"],
   ["neon-galgame.js",12527,"9e6d9c03843018e2346300cca5079cc85fadd04cd63e0cfad63e03c85521aa7f"],
   ["neon-iso25d.css",2888,"b547a98c89b1c8668c7947e5c83a1c84289fc8b6c95e295ff2ef8891fda82e91"],
@@ -762,6 +764,7 @@ const REOPEN = [
   "yw-ring.js", "yw-phone-tools.js", "os/remote-link.js", "os/phone-agent.js", "os/phone-agent-page.js", "os/dream-store.js",
   "os/mcp-agent.js", ...FLOW_COMMON,
   "os/mcp-vault.js", "os/mcp.js", "os/link-api.js", "os/link-guests.js",
+  "yw-quick-core.js", "yw-quick.css", "yw-quick.js",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",

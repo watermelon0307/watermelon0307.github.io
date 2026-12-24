@@ -128,8 +128,22 @@
   const subs = new Set();
   let es = null, esTimer = 0, esRetry = 0;
 
-  // 圖片文字辨識已拿掉（照片直接給模型看）：它留在這台的設定和 Google 金鑰沒有地方可以管理了，一起清掉
-  try { for (const k of ["warmth.ocr", "warmth.ocr.auto", "warmth.ocr.srv", "warmth.stk.ocr"]) localStorage.removeItem(k); } catch { /* 略過 */ }
+  // 圖片文字辨識已拿掉（照片直接給模型看）：清掉它留在這台的 Google 金鑰和服務網址。
+  // 只清 yw-cloud-save.js 本來就不上傳的部分。其他設定跟著雲端存檔走，整筆刪掉會讓沒改過的裝置
+  // 看起來跟雲端不一樣，跳出「兩邊都改過，要用哪一份」。
+  try {
+    const raw = localStorage.getItem("warmth.ocr");
+    if (raw) {
+      let c = null;
+      try { c = JSON.parse(raw); } catch { /* 壞掉的設定不會上傳，直接刪 */ }
+      if (!c || typeof c !== "object" || Array.isArray(c)) localStorage.removeItem("warmth.ocr");
+      else if (c.key != null || c.server) {
+        delete c.key;
+        if (Object.hasOwn(c, "server")) c.server = "";
+        localStorage.setItem("warmth.ocr", JSON.stringify(c));
+      }
+    }
+  } catch { /* 略過 */ }
 
   const readMode = () => "os";
   const writeMode = () => { try { localStorage.removeItem(MODE_KEY); } catch { /* 略過 */ } };

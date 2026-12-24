@@ -3468,7 +3468,7 @@
         }
       }
       // 指令面板尚未載入時，保留草稿，避免把查詢傳給角色。
-      if (!cmd && typeof override !== 'string' && (/^\/(?:search|model|memory|note|worldbook|translate|scene|game)(?:\s|$)/i.test(String(s0.draft || '').trim()) || window.ywIsAlias?.(s0.draft || ''))) {
+      if (!cmd && typeof override !== 'string' && (/^\/(?:search|model|memory|note|worldbook|translate|scene|game|theme|name|sign|avatar|status|voice|save|branch|export|tools|balance|mute|help)(?:\s|$)/i.test(String(s0.draft || '').trim()) || window.ywIsAlias?.(s0.draft || ''))) {
         W.toast('指令尚未就緒，請稍後再試');
         return { localCommand: true };
       }
@@ -4038,7 +4038,11 @@
     var l14 = document.createElement('link'); l14.rel = 'stylesheet'; l14.href = 'chat-taisho.css'; document.head.appendChild(l14);
     loadScript('chat-taisho.js');
     // 正式模式拿掉原型的假資料與死按鈕：快捷鈕、名字下面的「在線」、心情面板（chat-real.js）
-    loadScript('chat-real.js');
+    var lq0 = document.createElement('link'); lq0.rel = 'stylesheet'; lq0.href = '../yw-quick.css'; document.head.appendChild(lq0);
+    var lq1 = document.createElement('link'); lq1.rel = 'stylesheet'; lq1.href = 'quick-chat.css'; document.head.appendChild(lq1);
+    // 快捷中心（quick-chat.js：備註、簽名、主題長條、工具列；quick-list.js：列表手勢）。名字和簽名的顯示要疊在 chat-real.js 外面，所以排它後面；docs/quick.md
+    var quickCore = loadScript('../yw-quick-core.js');
+    loadScript('chat-real.js').then(function () { return quickCore; }).then(function () { return loadScript('quick-chat.js'); }).then(function () { return loadScript('quick-list.js'); });
     // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
     var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
     loadScript('chat-call.js');

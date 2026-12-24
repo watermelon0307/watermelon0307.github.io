@@ -536,14 +536,17 @@
   var DW_MAX = 820, S_MAX = 1.5;
   // 主畫面是一頁一頁 390 寬的格子（圖示、小工具用 390 座標擺），不能拉寬：平板、電腦改成一次顯示兩頁（像 iPad）
   var PAGED = { Home: 1 }[PAGE] === 1;
+  // 聊天換成通訊軟體那幾款（LINE、微信、Discord…）時，聊天和朋友圈照手機本來的寬度排，字和頭像不跟著放大：這樣才跟真的一樣大
+  var REAL = { Main: 1, Moments: 1 }[PAGE] === 1;
+  function phoneW(W) { return REAL && W > DESIGN_W && HTML.getAttribute('data-chat-kit') === 'app' ? W : DESIGN_W; }
   function sizing(W, H) {
     if (W < 600) {
-      var s0 = W / DESIGN_W, h0 = H / s0, x0 = 0, kb = kbOpen(W, H);
+      var pw = phoneW(W), s0 = W / pw, h0 = H / s0, x0 = 0, kb = kbOpen(W, H);
       // 手機鍵盤跳出來時（寬度不變、高度突然少一大截）：照寬度縮放、畫面變矮就好，不要整頁縮小、右邊空一塊
-      if (h0 < MIN_H && !kb) { s0 = H / MIN_H; h0 = MIN_H; x0 = (W - DESIGN_W * s0) / 2; }
+      if (h0 < MIN_H && !kb) { s0 = H / MIN_H; h0 = MIN_H; x0 = (W - pw * s0) / 2; }
       // 主畫面的 Dock 和頁點擺在 844 高的位置：瀏覽器網址列／導覽列把畫面變矮時，整頁照高度縮小，Dock 才不會被切掉
-      if ((PAGED || TALL) && h0 < DESIGN_H && !kb) { s0 = H / DESIGN_H; h0 = DESIGN_H; x0 = (W - DESIGN_W * s0) / 2; }
-      return { s: s0, h: h0, x: x0, dw: DESIGN_W };
+      if ((PAGED || TALL) && h0 < DESIGN_H && !kb) { s0 = H / DESIGN_H; h0 = DESIGN_H; x0 = (W - pw * s0) / 2; }
+      return { s: s0, h: h0, x: x0, dw: pw };
     }
     var sMin = Math.min(1, H / MIN_H);
     var s = Math.max(sMin, Math.min(H / DESIGN_H, S_MAX));
@@ -586,7 +589,7 @@
     setVar(st, '--wos-x', g.x.toFixed(2) + 'px');
     setVar(st, '--wos-vh', g.h.toFixed(2));
     setVar(st, '--wos-dw', g.dw.toFixed(2) + 'px');
-    document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1);
+    document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1 && W >= 600);
   }
   // 平板兩旁露出來的底：跟畫面同一個顏色。開場主題的材質、換配色是後來才到的，到了要再量一次，不然兩邊會停在舊的顏色
   var sideWas = '';
@@ -651,6 +654,7 @@
   }
   fit();
   window.addEventListener('resize', fit);
+  if (REAL) window.addEventListener('wcs:change', fit);
   var mo = new MutationObserver(function () { if (findRoot()) mo.disconnect(); });
   function watch() { if (!findRoot()) mo.observe(document.body, { childList: true, subtree: true }); }
   if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);

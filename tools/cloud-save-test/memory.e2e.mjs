@@ -219,6 +219,13 @@ async function scenario(divergent){
     }
     assert.equal(server.commits,2);
     assert.equal(server.checked,1);
+    // 重新打開會清掉讀字的舊金鑰，但不能因此算成這台的改動
+    const settingsHash=server.meta.manifest.ls.h;
+    await a.page.reload({waitUntil:'domcontentloaded'});
+    await a.attach();
+    assert.deepEqual(await a.page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.ocr'))),{lang:'zh'});
+    assert.equal(await sync(a.page),'idle');
+    assert.equal(server.meta.manifest.ls.h,settingsHash);
     await checkLayout(b.page,original);
     if(!divergent){
       const frame=await home(b.page);
