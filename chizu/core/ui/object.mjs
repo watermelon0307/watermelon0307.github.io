@@ -20,6 +20,7 @@ export function objectMenu(o, { extra = [], hide = [] } = {}) {
     x('rename', { label: '改名', icon: 'pencil-simple', run: async () => { const t = await prompt({ title: '改名', value: o.title }); if (t != null) store.update(o.id, { title: t.trim() }, { label: '改名' }); } }),
     x('pin', { label: o.pinned ? '取消釘選' : '釘選', icon: 'push-pin', run: () => store.update(o.id, { pinned: !o.pinned }, { label: '釘選' }) }),
     x('tags', { label: '標籤', icon: 'tag', run: () => sheet(({ close }) => html`<${TagEdit} id=${o.id} />`, { title: '標籤', center: true, size: 's' }) }),
+    store.count('space') > 0 && o.kind !== 'space' && x('space', { label: o.spaceId && store.has(o.spaceId) ? '換一間房' : '放進房間', icon: 'door-open', run: () => import('../../modules/spaces/data.mjs').then((m) => m.pickRoom([o.id])) }),
     x('link', { label: '連到其他內容', icon: 'link', run: () => addLink(o.id) }),
     x('copy', { label: '複製連結文字', icon: 'copy', run: async () => { if (await copyText(`[[${titleOf(o)}]]`)) toast('已複製，可以貼進筆記裡'); } }),
     x('dup', { label: '再製一份', icon: 'copy-simple', run: () => { const { id, createdAt, updatedAt, version, ...rest } = structuredClone(o); const n = store.create(o.kind, { ...rest, title: titleOf(o) + '（副本）', pinned: false }, { label: '再製' }); toast('已再製一份', { undo: true }); return n; } }), '-',

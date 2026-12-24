@@ -120,7 +120,7 @@ export const store = {
   create(kind, data = {}, opts = {}) {
     return tx(opts.label || '新增', () => {
       const id = data.id || newId(kind), t = nowISO();
-      const base = { id, kind, title: '', icon: null, color: null, cover: null, tags: [], spaceId: null, folderId: null, links: [], props: {}, pinned: false, archived: false, locked: false, visibility: 'private', createdAt: t, updatedAt: t, deletedAt: null, version: 1, syncStatus: 'local', source: 'chizu' };
+      const base = { id, kind, title: '', icon: null, color: null, cover: null, tags: [], spaceId: store.placeOf?.(kind, data) || null, folderId: null, links: [], props: {}, pinned: false, archived: false, locked: false, visibility: 'private', createdAt: t, updatedAt: t, deletedAt: null, version: 1, syncStatus: 'local', source: 'chizu' };
       const def = defaults.get(kind), o = { ...base, ...(typeof def === 'function' ? def(data) : def), ...data, id, kind };
       record(id); put(id, o); return o;
     }, opts);
