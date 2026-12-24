@@ -21,10 +21,12 @@ function defaults(tag, ns) {
   if (!blank) { blank = document.createElement('iframe'); blank.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden'; blank.setAttribute('aria-hidden', 'true'); document.body.append(blank); }
   const d = blank.contentDocument, el = d.createElementNS(ns, tag); d.body.append(el); const cs = d.defaultView.getComputedStyle(el), o = {}; for (const p of cs) o[p] = cs.getPropertyValue(p); el.remove(); plain.set(k, o); return o;
 }
-const styleOf = (cs, base) => { const out = []; for (const p of cs) { if (DROP.test(p)) continue; const v = cs.getPropertyValue(p); if (v !== base[p]) out.push([p, v]); } return out; };
+/** 會從外層傳進來的樣式：就算跟預設一樣，外層不一樣就要寫出來（直排裡正著放的字、粗體裡的細字），不然會變成外層的樣子 */
+const PASS = /^(color|font|line-|letter-|word-|white-space|text-|overflow-wrap|hyphen|hanging|quotes|list-style|direction|writing-mode|-webkit-|visibility|tab-size|border-(collapse|spacing)|caption-side|empty-cells|fill|stroke|paint-order|clip-rule|dominant|shape-rendering|marker|image-rendering|ruby|orphans|widows)/;
+const styleOf = (cs, base, up) => { const out = []; for (const p of cs) { if (DROP.test(p)) continue; const v = cs.getPropertyValue(p); if (v !== base[p] || (up && PASS.test(p) && up.getPropertyValue(p) !== v)) out.push([p, v]); } return out; };
 const write = async (pairs) => { let s = ''; for (const [p, v] of pairs) s += p + ':' + (v.includes('url(') ? await urls(v) : v) + ';'; return s; };
 
-async function copy(el, ctx) {
+async function copy(el, ctx, up) {
   if (el.nodeType === 3) return document.createTextNode(el.data);
   if (el.nodeType !== 1 || SKIP.has(el.tagName) || el.dataset?.snap === 'off') return null;
   const cs = getComputedStyle(el); if (cs.display === 'none') return null;
@@ -40,15 +42,15 @@ async function copy(el, ctx) {
   for (const a of ['id', 'class', 'onclick', 'aria-describedby', 'name', 'contenteditable']) to.removeAttribute(a);
   for (const a of [...to.attributes]) if (a.name.startsWith('on')) to.removeAttribute(a.name);
   if (el.id && el.namespaceURI !== XHTML) to.setAttribute('id', el.id);   // SVG 的漸層要靠 id
-  const pairs = styleOf(cs, defaults(tag === 'canvas' || tag === 'video' ? 'img' : tag, el.namespaceURI));
+  const pairs = styleOf(cs, defaults(tag === 'canvas' || tag === 'video' ? 'img' : tag, el.namespaceURI), up);
   if (tag === 'canvas' || tag === 'video') pairs.push(['width', cs.width], ['height', cs.height]);
   if (tag === 'input' || tag === 'select') pairs.push(['line-height', cs.height], ['white-space', 'nowrap']);
   to.setAttribute('style', await write(pairs));
   for (const side of ['::before', '::after']) {
     const ps = getComputedStyle(el, side); if (!ps.content || ps.content === 'none' || ps.content === 'normal' || ps.display === 'none' || el.namespaceURI !== XHTML) continue;
-    const name = 'p' + ctx.rules.length; to.classList.add(name); ctx.rules.push('.' + name + side + '{' + (await write(styleOf(ps, defaults('span', XHTML)))).replace(/^/, 'content:' + ps.content + ';') + '}');
+    const name = 'p' + ctx.rules.length; to.classList.add(name); ctx.rules.push('.' + name + side + '{' + (await write(styleOf(ps, defaults('span', XHTML), cs))).replace(/^/, 'content:' + ps.content + ';') + '}');
   }
-  if (kids) for (const k of el.childNodes) { const c = await copy(k, ctx); if (c) to.append(c); }
+  if (kids) for (const k of el.childNodes) { const c = await copy(k, ctx, cs); if (c) to.append(c); }
   if (el.scrollTop || el.scrollLeft) { if (!(ctx.full && el === ctx.root)) { const inner = document.createElement('div'); inner.append(...to.childNodes); inner.style.cssText = 'transform:translate(' + -el.scrollLeft + 'px,' + -el.scrollTop + 'px)'; to.append(inner); } }
   return to;
 }

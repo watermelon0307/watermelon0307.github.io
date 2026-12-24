@@ -36,6 +36,7 @@ const S = {
   thread: () => import('./thread.mjs').then((m) => m.openThread),               // { room, id }：一則訊息底下的回覆串
   bundle: () => import('./bundle.mjs').then((m) => m.openBundle),               // { id }：合併轉發的聊天記錄
   schedule: () => import('./schedule.mjs').then((m) => m.openSchedule),         // { room }：定時訊息與提醒
+  ticket: () => import('../mini/cinema/ticket.mjs').then((m) => m.openTicket),  // { id, room }：聊天裡的電影票，打開一起看的那一場
   // ---- 帳號與安全（os/social）----
   ai: () => import('./aiaccess.mjs').then((m) => m.openAccess),
   notify: () => import('./notify.mjs').then((m) => m.openNotify),

@@ -1,0 +1,44 @@
+// 共享收藏夾（一）：貼上就認得出來、標題自己抓、剪過的先說；另一個人自己看到、看過、加星號；一句話做成圖片。
+import { account, befriend, open, sleep, done } from './kit.mjs';
+import { draw, file, choose, until, check, audits } from './m6-lib.mjs';
+process.env.LC_ALL = 'C.UTF-8';
+const a = await account('Haru'), b = await account('藍瀨'), room = await befriend(a, b), LINK = 'https://eastcoast.example.com.tw/2026/12/hualien-530';
+await open(a); await open(b, { width: 820, height: 1180 });
+process.on('uncaughtException', async (e) => { console.log('✗', e.message); await a.shot('m6-fail-a').catch(() => {}); await b.shot('m6-fail-b').catch(() => {}); process.exit(1); });
+// 外面的網頁和讀標題的服務都是假的：不連到 127.0.0.1 以外的地方
+let asked = 0; for (const x of [a, b]) { await x.ctx.route(/^https:\/\//, (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>ok</title>' })); await x.ctx.route('**/functions/v1/readers/fetcher', async (r) => { asked++; const { url } = r.request().postDataJSON().params.arguments; if (!url.includes('eastcoast')) return r.fulfill({ status: 404, body: '' }); await r.fulfill({ json: { jsonrpc: '2.0', id: 1, result: { structuredContent: { title: '十二月的花蓮，早上五點半', content: '# 十二月的花蓮\n\n七星潭的石頭在這個季節是溫的。作者每年冬天回去一次，記下同一片海的六種顏色。' } } } }); }); }
+const at = (x) => x.frame('Mini.html'), go = async (x, item, app = 'clips') => { const old = at(x); await x.nav('Mini.html#room=' + room + '&app=' + app + (item ? '&item=' + item : '')); if (old) { await old.evaluate(() => { setTimeout(() => location.reload(), 0); }); await sleep(700); } await at(x).waitForSelector('.so-view:not(.out) .so-in > *', { state: 'attached', timeout: 20000 }); await sleep(400); return at(x); };
+const items = async (x) => (await x.rpc('mini', { p_room: room, p_app: 'clips' })).items, clip = async (x, title) => (await items(x)).find((y) => y.title === title || y.body === title), toast = (f, t) => until(f, '提示「' + t + '」', (t) => [...document.querySelectorAll('.so-toast')].some((e) => e.textContent.includes(t)), t), box = (f) => f.locator('.so-sheet').last(), save = async (f) => { await box(f).getByRole('button', { name: '剪下來' }).click(); await toast(f, '剪下來了'); };
+const paste = (f, text) => f.locator('.clips-quick input').evaluate((e, text) => { e.focus(); const d = new DataTransfer(); d.setData('text/plain', text); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text), page = async (x, press) => { const wait = x.ctx.waitForEvent('page'); await press(); const p = await wait; await p.waitForLoadState().catch(() => {}); const u = p.url(); await p.close(); return u; };
+
+// ---- 第一則：連結，標題自己抓 ----
+let A = await go(a), B = await go(b); await A.waitForSelector('.clips-blank'); await a.shot('m6-clips-empty'); await audits(a, '空的收藏夾');
+await paste(A, LINK + '?utm_source=line&fbclid=x'); await until(A, '標題自己填好', () => document.querySelector('.so-sheet input[aria-label="標題"]')?.value === '十二月的花蓮，早上五點半'); check(await box(A).getByRole('radio', { name: '連結' }).getAttribute('aria-checked') === 'true', '貼上網址就知道是連結'); check((await box(A).locator('textarea').first().inputValue()).startsWith('七星潭的石頭'), '摘要也先放一段');
+await box(A).locator('input[aria-label="為什麼留著"]').fill('早餐店我查過了，還在開'); await box(A).getByRole('button', { name: '新的' }).click(); await box(A).locator('input').fill('#花蓮'); await box(A).getByRole('button', { name: '加上去' }).click(); await box(A).getByRole('button', { name: /放進哪一疊/ }).click(); await A.getByRole('menuitem', { name: '新的一疊' }).click(); await box(A).locator('input').fill('花蓮行程'); await box(A).getByRole('button', { name: '儲存' }).click(); await until(A, '放進新的一疊', () => document.querySelector('.so-sheet .so-row-v')?.textContent === '花蓮行程'); await audits(a, '剪一則'); await save(A);
+const first = await clip(b, '十二月的花蓮，早上五點半'); check(first.data.url === LINK && first.data.why.startsWith('早餐店') && first.data.tags.join() === '花蓮' && (await items(b)).find((x) => x.id === first.data.box)?.title === '花蓮行程', '網址去掉了追蹤的尾巴，原因、標籤、哪一疊都存了');
+
+// ---- 對方：頭版、沒看過、打開就算看過、星號只有自己的 ----
+await until(B, '對方的頭版自己出現', () => document.querySelector('.clips-front .clip.lead')?.getAttribute('aria-label').startsWith('還沒看過，連結，十二月的花蓮')); await sleep(400); await b.shot('m6-clips-wide'); await audits(b, '收藏夾，820 寬');
+await B.locator('.clip.lead').click(); await B.waitForSelector('.clips-one .cut'); await audits(b, '攤開一則連結，820 寬'); check(await page(b, () => B.getByRole('button', { name: '打開', exact: true }).click()) === LINK, '打開的是那一頁'); await B.getByRole('button', { name: '加星號' }).click(); await B.waitForSelector('.clips-star.on');
+A = await go(a, first.id); await until(A, '看得到對方看過了、加了星號', () => document.querySelector('.clips-one .round')?.getAttribute('aria-label').endsWith('看過的人：藍瀨') && document.querySelectorAll('.round .wish-chop').length === 2 && /加星號藍瀨/.test(document.querySelector('.clips-one .meta')?.textContent)); check(await A.locator('.clips-star.on').count() === 0, '對方的星號不會變成我的'); await audits(a, '攤開一則連結');
+
+// ---- 剪過的先說 ----
+await go(b); B = at(b); await B.locator('.clips-quick input').fill('https://www.eastcoast.example.com.tw/2026/12/hualien-530/'); await b.p.keyboard.press('Enter'); await until(B, '說 Haru 剪過了', () => /Haru .*剪過一樣的/.test(document.querySelector('.clips-same')?.textContent || '')); await B.getByRole('button', { name: '看那一則' }).click(); await B.waitForSelector('.clips-one .cut');
+
+// ---- 句子、讀不到標題的連結、照片 ----
+B = await go(b); await paste(B, '人要是靠得太近，連沉默都會有聲音。\n—— 一本忘記書名的小說'); await until(B, '認出是句子', () => document.querySelector('.so-sheet [role="radio"][aria-checked="true"]')?.textContent === '句子'); check(await box(B).locator('input[aria-label="出處"]').inputValue() === '一本忘記書名的小說', '出處分開放'); await save(B);
+A = await go(a); await until(A, '頭版換成還沒看過的那一句', () => document.querySelector('.clip.lead')?.getAttribute('aria-label').includes('人要是靠得太近')); await until(A, '報頭寫著一則沒看過', () => document.querySelector('.clips-plate .no')?.textContent.includes('一則沒看過'));
+await A.locator('.clips-quick input').fill('https://nowhere.example.org/a'); await a.p.keyboard.press('Enter'); await until(A, '讀不到就請人自己寫', () => document.querySelector('.so-sheet')?.textContent.includes('自己寫一個')); await box(A).locator('input[aria-label="標題"]').fill('讀不到標題的那一頁'); await save(A); check(!!await clip(b, '讀不到標題的那一頁'), '自己寫的標題存好了');
+const img = await draw(a, 3, 1500, 1000); await A.getByRole('button', { name: '別的加法' }).click(); await choose(a, () => A.getByRole('menuitem', { name: '照片或截圖' }).click(), [file(img, 'IMG_1.jpg')]); await until(A, '照片讀好了', () => document.querySelector('.clips-photo img')); await box(A).locator('input[aria-label="圖說"]').fill('這種燈我們客廳可以放'); await audits(a, '剪一張照片'); await save(A);
+await until(B, '對方看得到照片', () => document.querySelector('.clip.photo[aria-label*="這種燈"] img.ok'), null, 15000);
+
+// ---- 做成圖片 ----
+const said = await clip(a, '人要是靠得太近，連沉默都會有聲音。'); A = await go(a, said.id); await A.waitForSelector('.clips-one .say'); await audits(a, '攤開一句話'); await A.getByRole('button', { name: '做成圖片' }).click(); await A.waitForSelector('.pr.draft'); await sleep(500); check((await A.locator('.pr.draft .col > span').allTextContents()).join('').includes('人要是靠得太近'), '一個字一格寫在稿紙上'); await a.shot('m6-clips-print'); await audits(a, '做成圖片');
+for (const k of ['報紙', '色紙', '夜裡', '書頁']) { await A.locator('.clips-print .so-chip', { hasText: k }).click(); await sleep(150); check((await A.locator('.pr').textContent()).replace(/\s/g, '').includes('人要是靠得太近'), k + '上有那句話'); } await A.locator('.so-seg button', { hasText: '方的' }).click();
+const [png] = await Promise.all([a.p.waitForEvent('download'), A.getByRole('button', { name: '存下來' }).click()]), bytes = await (await import('node:fs/promises')).readFile(await png.path()); check(/^人要是.*\.png$/.test(png.suggestedFilename()) && bytes.readUInt32BE(16) === 1080 && bytes.readUInt32BE(20) === 1080, '存下來的是 1080 見方的圖');
+await A.getByRole('button', { name: '發到聊天' }).click(); await toast(A, '發到聊天了'); check((await b.rpc('messages', { p_room: room, p_before: null, p_limit: 5 })).messages.some((m) => m.kind === 'image'), '圖片發到了聊天');
+
+// ---- 斷線：寫好的不會不見 ----
+A = await go(a); await paste(A, '搬家前要記得的事\n瓦斯要提前三天約\n鑰匙還房東之前，先去信箱看最後一次'); await until(A, '認出是文字', () => document.querySelector('.so-sheet [role="radio"][aria-checked="true"]')?.textContent === '文字'); await a.ctx.setOffline(true); await box(A).getByRole('button', { name: '剪下來' }).click(); await sleep(1500); check(await box(A).locator('input[aria-label="標題"]').inputValue() === '搬家前要記得的事', '斷線的時候表還開著，字都在');
+await a.ctx.setOffline(false); await sleep(500); await save(A); await until(B, '連上之後對方看得到', () => document.querySelector('[aria-label*="搬家前要記得的事"]'), null, 15000); check((await items(b)).filter((x) => x.title === '搬家前要記得的事').length === 1, '重送沒有變成兩則');
+check(asked >= 2, '標題是問閱讀服務拿的'); check(!a.errors.length && !b.errors.length, '兩邊都沒有錯誤' + a.errors.concat(b.errors).join('；')); await done();

@@ -1,0 +1,158 @@
+/* 裝扮與主題工坊（os/profile/outfit.mjs、workshop.mjs、looks.mjs）。氣泡、背景、進場的樣子在 os/link/skin.css。 */
+
+/* ── 頭像框 ── 疊在 .so-av 上面，超出去的部分不佔位置 */
+.lo-w { position: absolute; left: 50%; top: 50%; width: calc(100% * var(--k, 1)); height: calc(100% * var(--k, 1)); transform: translate(-50%, -50%); pointer-events: none; font-style: normal; }
+.lo-w > span, .lo-w > .cut { position: absolute; inset: 0; }
+.lo-w > span > img { width: 100%; height: 100%; max-width: none; object-fit: contain; }
+/* 開口不是圓的（愛心、方形）：照輪廓重畫一次頭像，原本那個圓的收起來 */
+.lo-w > .cut { overflow: hidden; background: color-mix(in srgb, var(--tone, #7F9CC4) 26%, var(--solid, var(--wk-surface-solid, #fff))); display: grid; place-items: center; }
+.lo-w > .cut > img { position: absolute; max-width: none; object-fit: cover; } .lo-w > .cut > b { font: inherit; color: var(--ink); }
+:has(> .lo-w > .cut) { background: none !important; color: transparent !important; } :has(> .lo-w > .cut) > img { visibility: hidden; }
+.lo-w.ring { inset: -1px; left: -1px; top: -1px; width: auto; height: auto; transform: none; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--c1), 0 0 0 2.5px var(--c2); }
+
+/* ── 試衣間 ── 上面一段真的聊天，中間一塊層板放著身上的東西，下面挑 */
+.lo-view > .so-bar { position: absolute; z-index: 3; left: 0; right: 0; top: 0; }
+.lo-view > .so-bar::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -22px; background: linear-gradient(color-mix(in srgb, var(--wk-bg0, #EDF1F6) 94%, transparent) 58%, transparent); pointer-events: none; }
+.lo-sc { position: relative; flex: 0 0 35.5%; min-height: 252px; overflow: hidden; background: var(--wk-bg0, var(--solid)); }
+.lo-sc-in { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 60px) 0 22px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.lo-sc-r { display: flex; flex-direction: column; gap: 10px; padding: 0 14px; }
+.lo-msg { display: flex; align-items: flex-start; gap: 9px; } .lo-msg.me { flex-direction: row-reverse; } .lo-msg > .lo-bub { max-width: 72%; }
+.lo-bub { display: block; }
+.lo-sc-f { flex: 1; display: grid; place-items: center; }
+.lo-sc[data-mode="face"] .lo-sc-in { justify-content: space-between; gap: 0; padding-bottom: 12px; }
+.lo-sc-e { position: absolute; z-index: 2; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 66px); display: grid; justify-items: center; pointer-events: none; }
+.lo-sc-d { display: grid; justify-items: center; margin-bottom: 4px; } .lo-sc:has(.lo-sc-e > .sk-e) .lo-sc-d { visibility: hidden; }
+.lo-sc[data-mode="enter"] .lo-sc-in { justify-content: flex-start; padding-top: 6px; } .lo-sc-n { height: 84px; display: grid; place-items: center; font-size: 13.5px; color: var(--ink2); }
+.lo-sc-p { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; } .lo-sc-p > i { width: 104px; height: 13px; margin-top: -13px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 17%, transparent); } .lo-sc-p > canvas { position: relative; z-index: 1; }
+/* 挑主色的時候放一條輸入列：送出鈕就是主色 */
+.lo-sc-t { position: absolute; left: 14px; right: 14px; bottom: 36px; display: flex; align-items: center; height: 44px; padding: 0 5px 0 16px; border-radius: 22px; font-size: 15px; color: var(--ink2); background: var(--solid); box-shadow: var(--edge), var(--shadow); } .lo-sc-t[hidden] { display: none; } .lo-sc-t > span { flex: 1; } .lo-sc-t > i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); --i: 18px; }
+.lo-sc.typing .lo-sc-in { bottom: 88px; } .lo-sc.typing .lo-sc-r > .lo-msg:nth-last-child(n + 4), .lo-sc.typing .lo-sc-r > .lo-msg:last-child { display: none; }
+:is(.lo-view, .lo-view + .so-dim + .so-sheet) + .so-toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 62px); } .lo-view + .so-catch + .so-menu + .so-toast { opacity: 0; }
+.lo-px { image-rendering: pixelated; flex: none; max-width: none; }
+/* iPad 直的：一樣一欄，預覽高一點、一排多放幾個 */
+html.wos-wide .lo-view { --pad: 28px; } html.wos-wide .lo-view > .lo-sc { flex-basis: 40%; } html.wos-wide .lo-view > .so-body { padding-left: 0; padding-right: 0; } html.wos-wide .lo-tabs { padding: 16px 22px 0; }
+html.wos-wide .lo-sc-r { padding: 0 24px; } html.wos-wide .lo-view .lo-grid { --n: 6; gap: 14px 10px; } html.wos-wide .lo-view .bubs { --n: 4; } html.wos-wide .lo-view .ents { --n: 3; gap: 10px; } html.wos-wide .lo-pack .g { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+/* 橫的：左邊整片預覽，右邊挑 */
+@media (orientation: landscape) {
+  html.wos-wide .lo-view:not(.lo-one) { --pad: 20px; display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) 408px; column-gap: 20px; padding: 0 28px 28px; }
+  html.wos-wide .lo-view:not(.lo-one) > .so-bar { position: relative; grid-column: 1 / -1; padding-left: 0; padding-right: 0; } html.wos-wide .lo-view:not(.lo-one) > .so-bar::before { content: none; }
+  html.wos-wide .lo-view:not(.lo-one) > .lo-sc { grid-area: 2 / 1 / -1 / 2; min-height: 0; border-radius: 26px; box-shadow: var(--edge); } html.wos-wide .lo-view .lo-tabs { grid-area: 2 / 2; margin-top: 0; padding: 14px 12px 0; box-shadow: var(--edge); }
+  html.wos-wide .lo-view:not(.lo-one) > .so-body { grid-area: 3 / 2; } html.wos-wide .lo-view:not(.lo-one) > .so-foot { grid-area: 4 / 2; padding: 0 0 20px; border-radius: 0 0 26px 26px; } html.wos-wide .lo-view:not(.lo-one, :has(> .so-foot)) > .so-body { grid-row: 3 / 5; border-radius: 0 0 26px 26px; }
+  html.wos-wide .lo-view .lo-grid { --n: 4; gap: 12px 8px; } html.wos-wide .lo-view .bubs { --n: 3; gap: 4px; } html.wos-wide .lo-view .ents { --n: 2; gap: 8px; } html.wos-wide .lo-pack .g { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  html.wos-wide .lo-view:not(.lo-one) .lo-sc-in { inset: 24px 0; } html.wos-wide .lo-view:not(.lo-one) .lo-sc-r { padding: 0 14px; } html.wos-wide .lo-sc-t { bottom: 22px; } html.wos-wide .lo-sc.typing .lo-sc-r > .lo-msg { display: flex; } html.wos-wide .lo-view:not(.lo-one) .lo-sc-e { top: 30px; } html.wos-wide .lo-sc-p { bottom: 34px; } html.wos-wide .lo-sc-p > i { width: 208px; height: 24px; margin-top: -24px; } html.wos-wide .lo-tools { bottom: 20px; right: 16px; }
+}
+.lo-tools { position: absolute; z-index: 3; right: 14px; bottom: 38px; display: flex; flex-direction: column; gap: 8px; }
+.lo-tools > button { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--ink); background: color-mix(in srgb, var(--solid) 90%, transparent); box-shadow: var(--edge), var(--shadow); --i: 20px; }
+
+/* 層板：東西站在一條線上，選著的那一段比較粗 */
+.lo-tabs { flex: none; position: relative; z-index: 1; display: flex; margin-top: -24px; padding: 14px 12px 0; border-radius: 26px 26px 0 0; background: var(--solid); box-shadow: 0 -16px 32px -24px rgba(0, 0, 0, .4); }   /* lint-ok 影子 */
+:is(.lo-tabs, .lo-shelf) > button { flex: 1 1 0; min-width: 0; min-height: 80px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--ink2); }
+:is(.lo-tabs, .lo-shelf) .m { position: relative; width: 100%; height: 50px; display: grid; place-items: end center; padding-bottom: 5px; --i: 26px; }
+:is(.lo-tabs, .lo-shelf) .m::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line2); } .lo-tabs > button:first-child .m::after { left: 6px; } .lo-tabs > button:last-child .m::after { right: 6px; }
+.lo-tabs [aria-selected="true"] .m::after { height: 3px; bottom: -1px; border-radius: 2px; background: var(--ink); left: 8px !important; right: 8px !important; }
+:is(.lo-tabs, .lo-shelf) b { max-width: 100%; margin-top: 7px; font: 500 12px/1.4 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lo-tabs [aria-selected="true"] b { font-weight: 600; color: var(--ink); }
+:is(.lo-tabs, .lo-shelf) .lo-bub { transform: scale(.74); transform-origin: 50% 100%; margin: 0; }
+:is(.lo-tabs, .lo-shelf) .p { width: 32px; height: 43px; border-radius: 6px; overflow: hidden; background: var(--wk-bg0, var(--solid2)); box-shadow: 0 0 0 1px var(--line2); } .p > img { width: 100%; height: 100%; object-fit: cover; }
+.lo-tabs .no { width: 30px; height: 0; margin-bottom: 14px; border-top: 1.5px dashed var(--ink3); }
+
+.lo-view > .so-body { background: var(--solid); padding-top: 0; padding-bottom: 18px; }
+.lo-view > .so-foot { background: var(--solid); padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 30px); display: block; box-shadow: 0 -1px 0 var(--line); } .lo-view > .so-foot::before { content: none; }
+.lo-view .so-seg > button { min-height: 44px; }
+.lo-body { padding: 14px var(--pad) 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.lo-grid { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 12px 8px; }
+.lo-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; padding: 6px 2px 8px; border-radius: 16px; }
+.lo-cell > .a { position: relative; display: grid; place-items: center; width: 100%; min-height: 64px; } .lo-cell > b { max-width: 100%; font: 500 12px/1.4 var(--sans); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-cell[aria-checked="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.6px var(--acc-fill); } .lo-cell[aria-checked="true"] > b { color: var(--ink); font-weight: 600; }
+.lo-cell[aria-busy="true"] > .a > * { opacity: .4; }
+.lo-cell.add > .a { color: var(--ink2); } .lo-cell.add > .a::before { content: ""; position: absolute; width: 54px; height: 54px; border-radius: 50%; border: 1.5px dashed var(--ink3); }
+/* 頭像框 */
+.lo-grid.rail { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(var(--pad) * -1); padding: 0 calc(var(--pad) - 6px); } .lo-grid.rail::-webkit-scrollbar { display: none; } .rail > .lo-cell { flex: none; width: 82px; } .rail .a, .frs .a { height: 78px; }
+.lo-cell .a > img { width: 78px; height: 78px; max-width: none; opacity: 0; transition: opacity .2s; } .lo-cell .a > img.ok { opacity: 1; } .lo-cell .a > img.pale { border-radius: 24px; background: color-mix(in srgb, var(--ink) 15%, var(--solid)); }
+.lo-body > .so-chips.line { margin-top: -4px; }
+/* 氣泡：名字就寫在那一種氣泡裡 */
+.lo-grid.bubs { --n: 3; gap: 4px; } .bubs > .lo-cell { padding: 8px 2px; min-height: 78px; justify-content: center; }
+/* 背景 */
+.lo-grid.bgs { gap: 14px 10px; } .bgs > .lo-cell { padding: 0 0 6px; border-radius: 15px; } .bgs .a { aspect-ratio: 82 / 108; border-radius: 14px; overflow: hidden; background: var(--wk-bg0, var(--solid2)); box-shadow: inset 0 0 0 1px var(--line2); } .bgs .a > img { width: 100%; height: 100%; object-fit: cover; opacity: 1; } .bgs .lo-blank { display: none; } .bgs .add > .a::before { content: none; }
+.bgs > .lo-cell[aria-checked="true"] { background: none; box-shadow: none; } .bgs > .lo-cell[aria-checked="true"] > .a { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc-fill); }
+/* 進場 */
+.lo-grid.ents { --n: 2; gap: 8px; } .ents > .lo-cell { padding: 8px 4px 9px; background: color-mix(in srgb, var(--wk-bg0, var(--solid2)) 62%, transparent); } .ents .a { min-height: 58px; overflow: hidden; } .ents .s { display: block; width: 262px; height: 84px; margin: -13px -50px; transform: scale(.62); } .ents .lo-blank { width: 40px; border-top: 1.5px dashed var(--ink3); }
+.ents > .lo-cell[aria-checked="true"] { background: var(--acc-soft); }
+/* 像素小人 */
+.lo-parts, .lo-dials { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; } .lo-parts { margin: -6px calc(var(--pad) * -1) -4px; padding: 0 calc(var(--pad) - 10px); } .lo-parts::-webkit-scrollbar { display: none; }
+.lo-parts > button, .lo-dials > :is(button, b) { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; text-align: center; font: 500 14px/44px var(--sans); color: var(--ink2); white-space: nowrap; }
+.lo-parts [aria-selected="true"], .lo-dials [aria-selected="true"], .lo-dials > b { color: var(--ink); font-weight: 600; } :is(.lo-parts, .lo-dials) [aria-selected="true"] { box-shadow: inset 0 -2.5px 0 -.5px var(--ink); }
+.lo-grid:is(.px-face, .px-hair, .px-hat, .px-top, .px-low, .px-shoe) .a { height: 72px; overflow: hidden; } .lo-grid:is(.px-body, .px-prop) { --n: 4; } .px-body .a { height: 124px; } .px-prop .a { height: 100px; } .px-shoe .a { height: 56px !important; min-height: 0; }
+.lo-off { justify-self: center; min-height: 44px; padding: 0 16px; font-size: 14px; color: var(--ink2); }
+.lo-pal { display: grid; grid-auto-flow: column; grid-template-rows: auto; justify-content: start; overflow-x: auto; scrollbar-width: none; padding: 8px 14px 4px; } .lo-pal::-webkit-scrollbar { display: none; }
+.lo-pal > button { width: 44px; height: 44px; display: grid; place-items: center; } .lo-pal i { width: 30px; height: 30px; border-radius: 9px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); } .lo-pal [aria-checked="true"] i { box-shadow: 0 0 0 2.5px var(--solid), 0 0 0 4.5px var(--acc-fill); }
+
+/* 底下固定的一塊：正在挑的那樣可以調什麼，再來是「換上」 */
+.lo-dock > .so-btns { padding: 12px var(--pad) 0; }
+.lo-dial { padding-top: 6px; } .lo-dials { padding: 0 10px; margin-top: -4px; }
+.lo-sws { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 4px 12px 2px; } .lo-sws::-webkit-scrollbar { display: none; }
+.lo-sw { position: relative; flex: none; width: 50px; height: 50px; display: grid; place-items: center; } .lo-sw > span { width: 38px; height: 38px; border-radius: 12px 4px 12px 12px; display: grid; place-items: center; font: 600 15px/1 var(--serif); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 13%, transparent); }
+.lo-sw > span.auto { font: 600 11.5px/1 var(--sans); color: var(--btn-ink); background: var(--btn); } .lo-sw[aria-checked="true"] > span { box-shadow: 0 0 0 2.5px var(--solid), 0 0 0 4.5px var(--acc-fill); }
+.lo-sw.own > span { color: var(--ink2); border: 1.5px dashed var(--ink3); box-shadow: none; } .lo-sw.own > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; font-size: 16px; } .lo-sw.own:focus-within > span { outline: 2px solid var(--acc); outline-offset: 2px; }
+.lo-shape { display: flex; align-items: center; gap: 18px; padding: 3px var(--pad) 3px 12px; } .lo-shape .c { display: flex; flex: none; } .lo-shape .c > button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; color: var(--ink2); } .lo-shape svg { width: 30px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; } .lo-shape [aria-checked="true"] { color: var(--ink); background: var(--acc-soft); box-shadow: inset 0 0 0 1.6px var(--acc-fill); } .lo-shape .so-range { flex: 1; min-width: 0; }
+.lo-slides { padding: 10px var(--pad) 0; } .lo-slide { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--ink2); } .lo-slide > span { flex: none; width: 3em; }
+.lo-say { display: flex; align-items: center; gap: 10px; padding: 14px var(--pad) 0; } .lo-say > span { flex: none; max-width: 34%; font: 700 17px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lo-say > input { flex: 1; min-width: 0; width: auto; font-family: var(--serif); } .lo-say > button { flex: none; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--sel); background: var(--acc-soft); --i: 20px; }
+
+/* ── 表情包 ── 一包是一張貼紙單 */
+.lo-stk { display: block; max-width: 128px; max-height: 128px; width: auto; height: auto; } .lo-stk.none { width: 104px; height: 104px; border-radius: 20px; border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent); }
+.lo-tabs .stk { width: 40px; height: 40px; object-fit: contain; }
+.lo-pack { border-radius: 20px; padding: 2px 8px 10px; background: color-mix(in srgb, var(--wk-bg0, var(--solid2)) 70%, transparent); }
+.lo-pack > header { display: flex; align-items: center; gap: 10px; min-height: 48px; padding-left: 8px; } .lo-pack h3 { min-width: 0; font: 700 16px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lo-pack small { flex: 1; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.lo-pack .g { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.lo-pack .g > button { position: relative; aspect-ratio: 1; min-width: 0; display: grid; place-items: center; padding: 5px; border-radius: 14px; } .lo-pack .g img { width: 100%; height: 100%; object-fit: contain; }
+.lo-pack [aria-pressed="true"] { background: var(--solid); box-shadow: inset 0 0 0 1.6px var(--acc-fill); }
+.lo-pack .add { color: var(--ink2); } .lo-pack .add::before { content: ""; position: absolute; inset: 7px; border-radius: 12px; border: 1.5px dashed var(--ink3); }
+.lo-stk-t { display: flex; align-items: center; padding: 10px 8px 0 var(--pad); } .lo-stk-t > input { flex: 1; min-width: 0; width: auto; margin-right: 4px; }
+.lo-body > .so-empty { padding-top: 18px; } .lo-snip { display: block; width: 216px; height: auto; margin: 0 auto 14px; overflow: visible; fill: none; } .lo-snip .p { fill: color-mix(in srgb, var(--acc-fill) 30%, var(--solid)); } .lo-snip .t { fill: color-mix(in srgb, var(--acc-fill) 58%, var(--solid)); }
+.lo-snip .c { fill: #C2714F; stroke: #C2714F; stroke-width: 5; fill-rule: evenodd; } .lo-snip .o { stroke: #fff; stroke-width: 2.4; stroke-dasharray: 5 5; stroke-linecap: round; } .lo-snip .w { fill: #fff; stroke: #fff; stroke-width: 15; stroke-linejoin: round; filter: drop-shadow(0 3px 5px rgba(20, 30, 45, .28)); }   /* lint-ok 內容美術：照片裡的杯子和剪下來的貼紙 */
+/* 做一張：左半白天、右半晚上，白邊夠不夠一眼看得出來 */
+.lo-cut { position: relative; height: 330px; margin: 0 var(--pad); display: grid; place-items: center; border-radius: 26px; overflow: hidden; cursor: crosshair; background: linear-gradient(100deg, #E9EEF4 0 50%, #1F2733 50.1% 100%); }   /* lint-ok 內容美術：白天和晚上的聊天底色 */
+.lo-cut > div { display: grid; place-items: center; } .lo-cut canvas { max-width: 288px; max-height: 288px; width: auto; height: auto; } .lo-cut > p { padding: 8px 14px; border-radius: 12px; font-size: 14px; background: var(--solid); }
+.lo-make-o { margin: 18px var(--pad) 0; display: grid; gap: 20px; } .lo-make-r { position: relative; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 16px; font-size: 14px; color: var(--ink2); } .lo-make-r > span { flex: none; } .lo-make-r > .so-ib { margin: 0 -8px 0 0; }
+html.wos-wide .lo-cut { height: 420px; } @media (orientation: landscape) { html.wos-wide .lo-make > .so-body > .so-in { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } html.wos-wide .lo-cut { margin-right: 0; } html.wos-wide .lo-make-o { margin-top: 0; } }
+
+/* ── 聊天外觀：跟對方用同一張 ── */
+.lo-tip { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; line-height: 1.55; color: var(--ink2); --i: 18px; } .lo-tip > span { flex: 1; } .lo-tip > button { flex: none; min-height: 44px; padding: 0 4px; font-weight: 600; color: var(--sel); }
+.lo-pair { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 12px; border-radius: 18px; text-align: left; background: color-mix(in srgb, var(--wk-bg0, var(--solid2)) 70%, transparent); } .lo-pair.ask { min-height: 56px; font-size: 15px; } .lo-pair.ask > span { flex: 1; min-width: 0; } .lo-pair b { font-weight: 600; } .lo-pair .chev { --i: 16px; color: var(--ink3); }
+.lo-pair-i { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); background: var(--solid); --i: 19px; }
+.lo-pair > .lo-still { flex: none; width: 84px; height: 104px; border-radius: 14px; } .lo-pair > div:last-child { flex: 1; min-width: 0; display: grid; gap: 12px; } .lo-pair p { font-size: 15px; line-height: 1.5; } .lo-pair .so-btns { gap: 8px; }
+/* 小小一張：主題卡片、對方提議的那一張。裡面照真的大小畫，再整個縮小 */
+.lo-still { position: relative; overflow: hidden; background: var(--wk-bg0, var(--solid2)); box-shadow: inset 0 0 0 1px var(--line); }
+.lo-still > .lo-sc-r { position: absolute; left: 0; bottom: 0; width: calc(100% / var(--z, .5)); padding: 0 12px 14px; transform: scale(var(--z, .5)); transform-origin: 0 100%; }
+/* 封面：不管現在是不是晚上，都用白天的底色 */
+.lo-still.day { --solid: #fff; --ink: #22303f; --ink2: #5a6878; --btn: #afc6df; --btn-ink: #1d3146; --wk-bg0: #e9eef5; } .lo-cover { position: fixed; left: -3000px; top: 0; width: 360px; height: 480px; } .lo-cover > .lo-still { width: 100%; height: 100%; }   /* lint-ok 內容美術 */
+
+/* ── 主題工坊 ── 每個主題是一小段真的對話，穿著那一套 */
+.lo-ask { display: flex; align-items: center; gap: 12px; height: 56px; margin: 0 var(--pad); padding: 0 6px 0 19px; border-radius: 28px; color: var(--ink2); background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.lo-ask > input { flex: 1; min-width: 0; width: auto; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; font: 500 17px/1.4 var(--serif); color: var(--ink); outline: none; } .lo-ask:focus-within { outline: 2px solid var(--acc); outline-offset: 2px; }
+.lo-ask > button { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); }
+.lo-shot { position: relative; display: block; border-radius: 20px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, transparent); } .lo-shot > .lo-still { position: absolute; inset: 0; }
+.lo-seeds { display: flex; gap: 12px; margin: 20px 0 24px; padding: 2px var(--pad); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .lo-seeds::-webkit-scrollbar { display: none; }
+.lo-seed { flex: none; width: 132px; text-align: left; } .lo-seed > .lo-shot { aspect-ratio: 3 / 4; } .lo-seed > b { display: block; margin-top: 10px; font: 600 14.5px/1.45 var(--serif); }
+.lo-shop > .so-chips.line { margin: 0; } .lo-ths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; padding: 18px var(--pad) 8px; }
+.lo-th { display: block; min-width: 0; text-align: left; } .lo-th > .lo-shot { aspect-ratio: 4 / 5; } .lo-th > b { display: block; margin-top: 11px; font: 700 16px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-th > small { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--ink2); } .lo-th > small > :is(bdi, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lo-th > small > i { margin-left: auto; display: flex; align-items: center; gap: 4px; font-style: normal; font-variant-numeric: tabular-nums; }
+.lo-th.big { grid-column: 1 / -1; } .lo-th.big > .lo-shot { aspect-ratio: 16 / 11; border-radius: 24px; } .lo-th.big > b { font-size: 20px; }
+.lo-th.now > .lo-shot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px dashed color-mix(in srgb, var(--ink) 34%, transparent); }
+html.wos-wide .lo-ths { grid-template-columns: repeat(4, minmax(0, 1fr)); } html.wos-wide .lo-th.big { grid-column: span 2; grid-row: span 2; display: flex; flex-direction: column; } html.wos-wide .lo-th.big > .lo-shot { flex: 1; aspect-ratio: auto; min-height: 340px; }
+
+/* 看一個主題：上面穿在自己身上，下面是名字和拆開來的每一樣 */
+.lo-one > .lo-sc { flex: 1 1 0; min-height: 230px; } .lo-one > .so-body { flex: 0 1 auto; padding-bottom: 14px; } .lo-one > .so-foot { display: flex; padding: 12px var(--pad) calc(env(safe-area-inset-bottom, 0px) + 30px); } .lo-one > .so-foot > .main { flex: 1.7; }
+.lo-top { flex: none; position: relative; z-index: 1; margin-top: -24px; padding: 22px var(--pad) 10px; border-radius: 26px 26px 0 0; background: var(--solid); box-shadow: 0 -16px 32px -24px rgba(0, 0, 0, .4); }   /* lint-ok 影子 */
+.lo-top .n { display: flex; align-items: flex-start; gap: 10px; } .lo-top h1 { flex: 1; min-width: 0; padding-top: 4px; font: 700 26px/1.36 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.lo-like { flex: none; min-width: 44px; height: 44px; margin-right: -8px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink2); --i: 22px; } .lo-like[aria-pressed="true"] { color: var(--bad); }
+.lo-top .by { display: flex; align-items: center; gap: 9px; max-width: 100%; min-height: 44px; font-size: 14.5px; color: var(--ink2); } .lo-top .by > span:not(.so-av) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-shelf { display: flex; margin: 8px 0 0; } .lo-shelf > button { flex: 0 0 20%; } .lo-shelf::after { content: ""; flex: 1; height: 1px; margin-top: 49px; background: var(--line2); }
+.lo-shelf .m { transition: opacity .2s; } .lo-shelf [aria-pressed="false"] .m > * { opacity: .22; } .lo-shelf [aria-pressed="false"] b { color: var(--ink3); text-decoration: line-through; } .lo-shelf > button:disabled { opacity: 1; }
+.lo-acc { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); --i: 19px; }
+.lo-facts { display: flex; flex-wrap: wrap; gap: 0 18px; padding: 0 var(--pad); font-size: 13.5px; line-height: 1.5; color: var(--ink2); } .lo-facts > * { display: flex; align-items: center; min-height: 44px; } .lo-facts > button { font-weight: 500; color: var(--sel); }
+
+/* 做一個主題 */
+.lo-name { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; max-width: 100%; font: inherit; color: inherit; } .lo-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lo-name > .so-i { flex: none; color: var(--ink2); }
+.lo-words { display: grid; gap: 10px; } .lo-words > .w { display: flex; align-items: center; gap: 11px; height: 52px; padding: 0 4px 0 16px; border-radius: 17px; color: var(--ink2); background: color-mix(in srgb, var(--wk-bg0, var(--solid2)) 70%, transparent); } .lo-words > .w:focus-within { outline: 2px solid var(--acc); }
+.lo-words input { flex: 1; min-width: 0; width: auto; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; font: 500 16px/1.4 var(--serif); color: var(--ink); outline: none; } .lo-words > .w > button { flex: none; height: 44px; padding: 0 14px; border-radius: 13px; font: 600 14.5px/44px var(--sans); color: var(--sel); }
+.lo-words > .ai { justify-self: start; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14.5px; font-weight: 600; color: var(--sel); } .lo-words > .ai > small { font-weight: 500; color: var(--ink2); } .lo-words > .ai:disabled { opacity: .5; }

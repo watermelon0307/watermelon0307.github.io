@@ -74,15 +74,25 @@ export function lanes(list, days, most) {
 // ---------- 農曆 ----------
 const NUM = '一二三四五六七八九十', MON = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
 const cn = (n) => (n <= 10 ? '初' + NUM[n - 1] : n < 20 ? '十' + NUM[n - 11] : n === 20 ? '二十' : n < 30 ? '廿' + NUM[n - 21] : '三十');
-let moon; const seen = new Map();
+let moon; const seen = new Map(), dark = new Map();
+/** 第 n 個新月是臺北的哪一天（2000 年 1 月 6 日是第 0 個；Meeus《Astronomical Algorithms》第 49 章，誤差約一分鐘）。
+    瀏覽器自己的農曆，新月落在半夜前後就會差一天，2027 和 2030 年的春節都是錯的，所以初一自己算，只問瀏覽器那是幾月 */
+function newMoon(n) {
+  if (dark.has(n)) return dark.get(n);
+  const s = (x) => Math.sin(x * Math.PI / 180), T = n / 1236.85, E = 1 - .002516 * T, M = 2.5534 + 29.1053567 * n, m = 201.5643 + 385.81693528 * n + .0107582 * T * T, F = 160.7108 + 390.67050284 * n - .0016118 * T * T;
+  const t = 2451550.09766 + 29.530588861 * n + .00015437 * T * T - .4072 * s(m) + .17241 * E * s(M) + .01608 * s(2 * m) + .01039 * s(2 * F) + .00739 * E * s(m - M) - .00514 * E * s(m + M) + .00208 * E * E * s(2 * M) - .00111 * s(m - 2 * F) - .00057 * s(m + 2 * F)
+    + .00056 * E * s(2 * m + M) - .00042 * s(3 * m) + .00042 * E * s(M + 2 * F) + .00038 * E * s(M - 2 * F) - .00024 * E * s(2 * m - M) - .00017 * s(124.7746 - 1.56375588 * n) - .00007 * s(m + 2 * M)
+    + .000325 * s(299.77 + .107408 * n) + .000165 * s(251.88 + .016321 * n) + .000164 * s(251.83 + 26.651886 * n) + .000126 * s(349.42 + 36.412478 * n) + .00011 * s(84.66 + 18.206239 * n);
+  const k = ukey((t - 2440587.5) * DAY - 7e4 + 8 * 36e5); if (dark.size > 400) dark.clear(); dark.set(n, k); return k;
+}
 /** 農曆：{ year, month, leap, day, text:'初一', full:'十一月十五' }；瀏覽器沒有農曆就 null */
 export function lunar(k) {
   if (seen.has(k)) return seen.get(k);
   let out = null;
   try {
     moon ||= new Intl.DateTimeFormat('en-u-ca-chinese', { timeZone: 'Asia/Taipei', year: 'numeric', month: 'numeric', day: 'numeric' });
-    const o = {}; for (const p of moon.formatToParts(Date.parse(k) + 4 * 36e5)) o[p.type] = p.value;
-    const month = parseInt(o.month, 10), day = +o.day, leap = /bis/.test(o.month), name = (leap ? '閏' : '') + MON[month - 1] + '月';
+    const n = Math.round(gap('2000-01-06', k) / 29.530588861), first = [n + 1, n, n - 1].map(newMoon).find((f) => f <= k), o = {}; for (const p of moon.formatToParts(Date.parse(first) + 14 * DAY + 4 * 36e5)) o[p.type] = p.value;
+    const month = parseInt(o.month, 10), day = gap(first, k) + 1, leap = /bis/.test(o.month), name = (leap ? '閏' : '') + MON[month - 1] + '月';
     if (month && day) out = { year: +o.relatedYear, month, leap, day, text: day === 1 ? name : cn(day), name, full: name + cn(day) };
   } catch { /* 這個瀏覽器沒有農曆 */ }
   if (seen.size > 2000) seen.clear(); seen.set(k, out); return out;

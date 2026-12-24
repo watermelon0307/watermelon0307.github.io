@@ -14,7 +14,8 @@
 //   app.config / app.setConfig(patch)  這個聊天室對這個小程式的設定（管理者才能改）
 //   app.on(off) 關掉小程式時要停的東西
 import { h, icon, btn, iconBtn, row, list, section, empty, waiting, broken, avatars, time } from '../social/kit.mjs';
-import { rpc, pid, uuid, cache } from '../social/net.mjs';
+import { rpc, pid, uid, uuid, cache } from '../social/net.mjs';
+import { vault } from '../social/media.mjs';
 import { APPS, GROUPS, kindName } from './apps.mjs';
 import { MiniStore } from './store.mjs';
 
@@ -26,7 +27,13 @@ export class MiniRoom {
     this.title = this.direct ? this.nameOf(info.peer?.id || this.others[0]?.id) : info.name || '群聊';
     this.lead = this.direct || !!info.me?.owner; return this;
   }
-  async load() { return this.set(await rpc('room', { p_room: this.id })); }
+  /** 連不上就用這台裝置上次看到的聊天室，上次存的內容才打得開（內容本身由 MiniStore 留著） */
+  async load() {
+    const key = MiniRoom.key(this.id);
+    try { const info = await rpc('room', { p_room: this.id }); vault.set('kv', key, { at: Date.now(), info }); return this.set(info); }
+    catch (e) { const old = e?.code === 'NET' ? await vault.get('kv', key) : null; if (!old) throw e; return this.set(old.info); }
+  }
+  static key(id) { return 'mini:' + uid() + ':' + id + ':room'; }
   /** 一定拿得到東西：人已經離開就給「已離開的成員」 */
   person(pid) { const m = this.map?.get(pid); return m ? { ...m, name: this.nameOf(pid) } : { id: pid || 'gone', nickname: '已離開的成員', gone: true }; }
   /** 我叫他什麼。自己＝「我」要自己寫，這裡回自己的名字 */

@@ -5,6 +5,7 @@ import { createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { createHmac, randomUUID, randomBytes, scryptSync } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { newSecret, totp } from './totp.mjs';
 // 套件：CI 用 npm i --no-save pg ws 裝在專案根目錄；本機可以用 SOCIAL_DEPS 指到別的資料夾
 const need = async (n) => { try { return await import(n); } catch { return createRequire(process.env.SOCIAL_DEPS || import.meta.url)(n); } };
 const pgm = await need('pg'), wsm = await need('ws'), pg = pgm.default || pgm, WebSocketServer = wsm.WebSocketServer || wsm.default.WebSocketServer;
@@ -41,7 +42,9 @@ const sign = (claims) => { const h = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b
 const verify = (tok) => { try { const [a, b, c] = String(tok).split('.'); if (createHmac('sha256', SECRET).update(a + '.' + b).digest('base64url') !== c) return null; const j = JSON.parse(Buffer.from(b, 'base64url')); return j.exp > Date.now() / 1000 ? j : null; } catch { return null; } };
 const hashPw = (p) => { const s = randomBytes(8).toString('hex'); return s + ':' + scryptSync(p, s, 32).toString('hex'); };
 const okPw = (p, h) => { const [s, v] = String(h || '').split(':'); return !!v && scryptSync(p, s, 32).toString('hex') === v; };
-const userJson = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, phone: u.phone || '', email_confirmed_at: u.email_confirmed_at, confirmed_at: u.email_confirmed_at, last_sign_in_at: u.last_sign_in_at, app_metadata: u.raw_app_meta_data, user_metadata: u.raw_user_meta_data, identities: [], created_at: u.created_at, updated_at: u.updated_at });
+const userJson = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, phone: u.phone || '', email_confirmed_at: u.email_confirmed_at, confirmed_at: u.email_confirmed_at, last_sign_in_at: u.last_sign_in_at, app_metadata: u.raw_app_meta_data, user_metadata: u.raw_user_meta_data, identities: [], created_at: u.created_at, updated_at: u.updated_at, ...(u.factors?.length ? { factors: u.factors } : {}) });
+// 驗證器：真的服務沒有開兩步驟驗證時根本不會有 factors 這一欄
+async function withFactors(u) { if (u) u.factors = (await pool.query('select id, friendly_name, factor_type, status, created_at, updated_at from auth.mfa_factors where user_id=$1 order by created_at', [u.id])).rows; return u; }
 async function newSession(u, ua) {
   const { rows: [s] } = await pool.query('insert into auth.sessions(user_id,user_agent,aal) values($1,$2,$3) returning id', [u.id, ua || '', 'aal1']);
   return tokens(u, s.id);
@@ -49,8 +52,39 @@ async function newSession(u, ua) {
 async function tokens(u, sid) {
   const now = Math.floor(Date.now() / 1000), rt = randomBytes(12).toString('hex');
   await pool.query('insert into auth.refresh_tokens(token,session_id,user_id) values($1,$2,$3)', [rt, sid, u.id]);
-  const access_token = sign({ sub: u.id, role: 'authenticated', aud: 'authenticated', email: u.email, session_id: sid, aal: 'aal1', iat: now, exp: now + 86400 });
+  const { rows: [s] } = await pool.query('select aal from auth.sessions where id=$1', [sid]); await withFactors(u);
+  const access_token = sign({ sub: u.id, role: 'authenticated', aud: 'authenticated', email: u.email, session_id: sid, aal: s?.aal || 'aal1', ...(s?.aal === 'aal2' ? { amr: [{ method: 'totp', timestamp: now }, { method: 'password', timestamp: now }] } : {}), iat: now, exp: now + 86400 });
   return { access_token, token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, refresh_token: rt, user: userJson(u) };
+}
+
+// 兩步驟驗證（TOTP），規則照 Supabase Auth：開了之後要 aal2 才能再加、再移除；驗證成功時，其他只有密碼的登入一起作廢；
+// 移除驗證器時，用它驗證過的登入降回 aal1（下次換憑證生效）。
+async function mfa([id, act], method, body, auth, send) {
+  const no = (code, error_code, msg) => send(code, { code, error_code, msg }), one = async (q, ...v) => (await pool.query(q, v)).rows[0];
+  const user = await withFactors(await one('select * from auth.users where id=$1', auth.sub)), on = user.factors.some((f) => f.status === 'verified'), { aal } = await one('select aal from auth.sessions where id=$1', auth.session_id);
+  if (!id && method === 'POST') {
+    if (body.factor_type !== 'totp') return no(400, 'validation_failed', 'factor_type needs to be totp');
+    if (on && aal !== 'aal2') return no(403, 'insufficient_aal', 'AAL2 required to enroll a new factor');
+    if (user.factors.length >= 10) return no(422, 'too_many_enrolled_mfa_factors', 'Maximum number of verified factors reached, unenroll to continue');
+    if (user.factors.some((f) => f.friendly_name && f.friendly_name === body.friendly_name)) return no(422, 'mfa_factor_name_conflict', `A factor with the friendly name "${body.friendly_name}" for this user already exists`);
+    const secret = newSecret(), f = await one("insert into auth.mfa_factors(user_id,friendly_name,factor_type,status,secret) values($1,$2,'totp','unverified',$3) returning id", user.id, body.friendly_name || '', secret), from = body.issuer || 'localhost';
+    return send(200, { id: f.id, type: 'totp', friendly_name: body.friendly_name || '', totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg"/>', secret, uri: `otpauth://totp/${encodeURIComponent(from)}:${encodeURIComponent(user.email)}?algorithm=SHA1&digits=6&issuer=${encodeURIComponent(from)}&period=30&secret=${secret}` } });
+  }
+  const f = await one('select * from auth.mfa_factors where id::text=$1 and user_id=$2', id, user.id); if (!f) return no(404, 'mfa_factor_not_found', 'Factor not found');
+  if (!act && method === 'DELETE') {
+    if (f.status === 'verified' && aal !== 'aal2') return no(422, 'insufficient_aal', 'AAL2 required to unenroll verified factor');
+    await pool.query('delete from auth.mfa_factors where id=$1', [f.id]); await pool.query("update auth.sessions set aal='aal1', factor_id=null where factor_id=$1", [f.id]); return send(200, { id: f.id });
+  }
+  if (act === 'challenge') { const c = await one('insert into auth.mfa_challenges(factor_id) values($1) returning *', f.id); return send(200, { id: c.id, type: 'totp', expires_at: Math.floor(+c.created_at / 1000) + 300 }); }
+  if (act === 'verify') {
+    const c = await one("select * from auth.mfa_challenges where id::text=$1 and factor_id=$2 and created_at > now() - interval '5 minutes' and verified_at is null", String(body.challenge_id), f.id); if (!c) return no(422, 'mfa_challenge_expired', 'MFA challenge has expired, verify against another challenge or create a new challenge.');
+    if (![-1, 0, 1].some((s) => totp(f.secret, s) === String(body.code))) return no(422, 'mfa_verification_failed', 'Invalid TOTP code entered');
+    await pool.query('update auth.mfa_challenges set verified_at=now() where id=$1', [c.id]); await pool.query("update auth.mfa_factors set status='verified', updated_at=now() where id=$1", [f.id]);
+    await pool.query("update auth.sessions set aal='aal2', factor_id=$2, updated_at=now() where id=$1", [auth.session_id, f.id]);
+    await pool.query("delete from auth.sessions where user_id=$1 and coalesce(aal,'aal1')<>'aal2'", [user.id]); await pool.query("delete from auth.mfa_factors where user_id=$1 and status='unverified'", [user.id]);
+    return send(200, await tokens(user, auth.session_id));
+  }
+  return no(405, 'validation_failed', 'not supported');
 }
 
 // ---------- PostgREST-ish rpc ----------
@@ -143,13 +177,15 @@ const api = http.createServer(async (req, res) => {
       if (!live) return send(403, { code: 403, error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' });
       if (op === 'user') {
         if (req.method === 'PUT' && body?.data) await pool.query('update auth.users set raw_user_meta_data=raw_user_meta_data||$2 where id=$1', [auth.sub, JSON.stringify(body.data)]);
-        return send(200, userJson((await pool.query('select * from auth.users where id=$1', [auth.sub])).rows[0]));
+        return send(200, userJson(await withFactors((await pool.query('select * from auth.users where id=$1', [auth.sub])).rows[0])));
       }
       if (op.startsWith('logout')) {
         const sc = url.searchParams.get('scope') || 'global';
         await pool.query(sc === 'local' ? 'delete from auth.sessions where id=$1' : sc === 'others' ? 'delete from auth.sessions where user_id=(select user_id from auth.sessions where id=$1) and id<>$1' : 'delete from auth.sessions where user_id=(select user_id from auth.sessions where id=$1)', [auth.session_id]);
         return send(204);
       }
+      if (op === 'reauthenticate') return send(200, {});
+      if (/^factors(\/|$)/.test(op)) return mfa(op.split('/').slice(1), req.method, body || {}, auth, send);
       return send(404, { msg: 'not implemented locally: ' + op });
     }
     if (path.startsWith('/rest/v1/rpc/')) {

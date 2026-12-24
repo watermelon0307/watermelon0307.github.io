@@ -1,0 +1,6 @@
+/* 一張照片（album/shot.mjs）：共同相冊、願望牆、收藏夾都用。先是平均色，圖到了淡進來。 */
+.album-shot { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: inherit; color: var(--ink3); }
+.album-shot > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .28s var(--ease); }
+.album-shot > img.ok { opacity: 1; }
+.album-shot > .so-i { position: absolute; left: 50%; top: 50%; margin: -10px; }
+@media (prefers-reduced-motion: reduce) { .album-shot > img { transition-duration: .01s; } }

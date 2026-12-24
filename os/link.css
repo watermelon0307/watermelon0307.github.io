@@ -350,7 +350,7 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 #lkroot .lk-panel {max-height:38%;overflow:auto}
 #lkroot .lk-quote {border-inline-start:3px solid var(--acc);padding:5px 9px;font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
 #lkroot .lk-invite {display:grid;gap:6px;text-align:left;min-width:192px;max-width:246px;border-radius:18px;padding:14px 16px}
-.lk-invite small {letter-spacing:.1em;font:600 10px var(--sans);opacity:.8}
+.lk-invite small {letter-spacing:.1em;font:600 11px var(--sans);opacity:.8}
 .lk-invite b {font:600 18px var(--serif)}
 .lk-invite span {font-size:12px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);padding-top:7px}
 .lk-media {display:grid;gap:15px}

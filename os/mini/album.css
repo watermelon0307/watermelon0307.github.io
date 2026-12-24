@@ -1,0 +1,133 @@
+/* 共同相冊（os/mini/album.mjs）。一本照片書：留白多，照片直角、不裁切，日子的數字大、其他的字小。 */
+.album-view { --print: 2px; --mx: 20px; } html.wos-wide .album-view { --mx: 32px; }
+.album-hero > .m b, .album-small > .m b, .album-day > b, .album-top > .no, .album-foot .do > b, .album-space > b { font-variant-numeric: lining-nums !important; }   /* 字型預設的 1 長得像 I */
+html.wos-wide .so-view.album-view > .so-body { padding-left: 0; padding-right: 0; }
+html.wos-wide .so-view.album-view > .so-bar { padding-left: calc(var(--mx) - 12px); padding-right: calc(var(--mx) - 12px); }
+html.wos-wide .so-view.album-view > .so-foot { padding-left: var(--mx); padding-right: var(--mx); }
+.album-two .so-seg > button { min-height: 44px; }
+
+/* ── 書架 ── */
+.album-hero { position: relative; display: block; width: 100%; padding: 8px 0 0 68px; text-align: left; }
+.album-hero > .t { position: absolute; left: 20px; top: 8px; bottom: 44px; width: 34px; writing-mode: vertical-rl; font: 700 24px/34px var(--serif); letter-spacing: .14em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-hero > .im, .album-small > .im { position: relative; display: block; border-radius: var(--print); background: var(--surface2); box-shadow: var(--shadow); }
+.album-hero > .im { border-radius: var(--print) 0 0 var(--print); }
+.album-hero > .m, .album-small > .m { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--ink2); }
+.album-hero > .m { height: 44px; padding: 12px 20px 0 0; font-size: 13px; line-height: 1.5; }
+.album-hero > .m b, .album-small > .m b { margin-right: 3px; font: 400 21px/1 var(--latin); color: var(--ink); }
+.album-shelf { display: flex; gap: 22px; padding: 30px 20px 0; }
+.album-shelf > .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 30px; }
+.album-small { display: block; width: 100%; text-align: left; }
+.album-small > .t { display: block; margin-top: 11px; font: 700 16px/1.4 var(--serif); letter-spacing: .04em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-small > .m { margin-top: 2px; font-size: 12px; line-height: 1.5; }
+.album-small > .m time { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-small > .m b { font-size: 17px; }
+.album-small > .m > span { flex: none; }
+.album-small.new > .im { background: none; box-shadow: none; display: grid; place-items: center; color: var(--ink3); --i: 24px; }
+.album-small.new > .t { color: var(--ink2); font-weight: 500; }
+html.wos-wide .album-hero { padding: 12px var(--mx) 0 calc(var(--mx) + 58px); }
+html.wos-wide .album-hero > .t { left: var(--mx); width: 42px; font-size: 30px; line-height: 42px; }
+html.wos-wide .album-hero > .im { border-radius: var(--print); }
+html.wos-wide .album-hero > .m { padding-right: 0; font-size: 14px; }
+html.wos-wide .album-shelf { gap: 28px; padding: 36px var(--mx) 0; }
+
+/* 還沒放照片的地方：四個相片角 */
+.album-corners { position: absolute; inset: 0; place-self: stretch; }
+.album-corners > i { position: absolute; width: 18px; height: 18px; background: var(--line2); clip-path: polygon(0 0, 100% 0, 0 100%); }
+.album-corners > i:nth-child(2) { right: 0; transform: rotate(90deg); }
+.album-corners > i:nth-child(3) { right: 0; bottom: 0; transform: rotate(180deg); }
+.album-corners > i:nth-child(4) { bottom: 0; transform: rotate(270deg); }
+.album-none { padding: 56px 32px 0; text-align: center; }
+.album-leaf { position: relative; width: 232px; height: 168px; margin: 0 auto 32px; display: grid; place-items: center; }
+.album-leaf > .album-corners > i { width: 26px; height: 26px; }
+.album-leaf > span:last-child { writing-mode: vertical-rl; font: 400 14px/1 var(--serif); letter-spacing: .4em; white-space: nowrap; color: var(--ink3); }
+.album-none h2 { font: 700 20px/1.4 var(--serif); letter-spacing: .03em; }
+.album-none > p { margin: 8px auto 0; max-width: 260px; font-size: 14px; line-height: 1.7; color: var(--ink2); }
+
+/* ── 翻開一本 ── */
+.album-book .so-big { padding: 18px 20px 6px; }
+.album-book .so-big h1 { font-size: 32px; line-height: 1.3; letter-spacing: .05em; overflow-wrap: anywhere; }
+.album-fore { padding: 0 var(--mx) 34px; }
+.album-fore .say { max-width: 30em; font: 400 15px/1.8 var(--serif); color: var(--ink2); overflow-wrap: anywhere; white-space: pre-line; }
+.album-fore .when { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+.album-pages { position: relative; }
+.album-day { position: absolute; left: var(--mx); height: 62px; display: flex; align-items: flex-start; gap: 4px; color: var(--ink2); }
+.album-day > b { margin: -3px 7px 0 -3px; font: 300 72px/62px var(--latin); letter-spacing: -.03em; color: var(--ink); }
+.album-day > span { writing-mode: vertical-rl; margin-top: 4px; font: 400 12px/16px var(--serif); letter-spacing: .14em; white-space: nowrap; }
+.album-fig { position: absolute; }
+.album-fig > .ph { position: relative; display: block; border-radius: var(--print); }
+.album-fig > .by { position: absolute; right: 0; top: 0; width: 15px; display: flex; align-items: center; gap: 6px; writing-mode: vertical-rl; font: 400 11px/15px var(--sans); letter-spacing: .1em; color: var(--ink2); --i: 9px; }
+.album-fig > .by > bdi { min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-fig > .by > .so-i { color: color-mix(in srgb, #C24B3F 72%, var(--ink)); /* lint-ok 紅心 */ }
+.album-fig > figcaption { padding: 4px 18px 0 0; font: 400 12.5px/20px var(--serif); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-fig .ph > .so-check { position: absolute; right: 8px; top: 8px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1.6px rgba(255, 255, 255, .95), 0 1px 4px rgba(20, 28, 40, .3); /* lint-ok 疊在照片上 */ }
+.album-fig .ph > .so-check.on { background: var(--btn); box-shadow: 0 0 0 2px var(--solid); }
+.album-fig.pick .album-shot { transition: transform .2s var(--ease); }
+.album-fig.on .album-shot { transform: scale(.92); }
+.album-fig.wait .album-shot > img.ok { opacity: .45; }
+.album-fig.bad .ph { outline: 1.5px dashed var(--bad); outline-offset: -1.5px; }
+.album-end { display: grid; grid-template-columns: auto 1fr; gap: 3px 22px; margin: 40px var(--mx) 0; padding: 18px 0 0; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.75; color: var(--ink2); }
+.album-end dt { font-family: var(--serif); letter-spacing: .1em; max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-end dd { font-variant-numeric: tabular-nums; }
+html.wos-wide .album-book .so-big { padding: 24px var(--mx) 6px; }
+html.wos-wide .album-book .so-big h1 { font-size: 42px; }
+html.wos-wide .album-fore .say { font-size: 16.5px; }
+
+/* 底下：放照片的進度、選取時的動作 */
+.album-bar { min-width: 0; }
+.album-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; margin: -4px 0 6px; font-size: 13px; color: var(--ink2); --i: 15px; }
+.album-line > .so-prog { flex: 1; height: 4px; }
+.album-line.bad { color: var(--bad); }
+.album-tools > p { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -6px -12px 2px 0; font-size: 14px; color: var(--ink2); }
+.album-tools > .r { display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 18px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.album-tools > .r > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; font-size: 12px; line-height: 1.3; color: var(--ink); --i: 21px; }
+.album-tools > .r > button.bad { color: var(--bad); }
+.album-tiny { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 3px; overflow: hidden; color: var(--ink3); background: var(--surface2); }
+.album-into { margin-top: 24px; } .album-into .so-row { --lead: 44px; }
+.album-space { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; font-size: 14px; color: var(--ink2); }
+.album-space > b { font: 300 44px/1 var(--latin); color: var(--ink); }
+
+/* 選封面、從聊天加入 */
+.album-covers, .album-from .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
+.album-from { padding: 0 20px; } .album-from + .album-from { margin-top: 26px; }
+.album-from h2 { margin-bottom: 10px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.album-pick { position: relative; display: block; aspect-ratio: 1; border-radius: 3px; overflow: hidden; background: var(--surface2); }
+.album-pick .im { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink3); } .album-pick .im > img { width: 100%; height: 100%; object-fit: cover; }
+.album-pick > .so-check { position: absolute; right: 6px; top: 6px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1.6px rgba(255, 255, 255, .95), 0 1px 4px rgba(20, 28, 40, .3); /* lint-ok 疊在照片上 */ }
+.album-pick > .so-check.on { background: var(--btn); box-shadow: 0 0 0 2px var(--solid); }
+.album-pick.on { outline: 2.5px solid var(--acc); outline-offset: -2.5px; }
+.album-pick > em { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0; font: 500 11px/1.5 var(--sans); text-align: center; color: #fff; background: rgba(14, 18, 26, .62); /* lint-ok 疊在照片上 */ }
+
+/* ── 看大圖：不管外面是什麼色調，都是暗的 ── */
+.so-view.album-dark { --ink: #EDF1F6; --ink2: #B4BDCA; --ink3: #8892A1; --line: rgba(230, 236, 245, .14); --surface2: rgba(230, 236, 245, .1); --solid: #1B1F27; --acc: #A9C2E4; background: color-mix(in srgb, #0C0E12 calc(var(--dim, 1) * 100%), transparent); /* lint-ok 看照片的暗房 */ color: var(--ink); }
+.album-dark > :is(.so-bar, .so-body) { display: none; }
+.album-look { position: absolute; inset: 0; overflow: hidden; touch-action: none; outline: none !important; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.album-look.move { transition: transform .26s var(--ease); }
+.album-track { position: absolute; inset: 0; }
+.album-track.move { transition: transform .3s var(--ease); }
+.album-slide { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; }
+.album-slide > .zoom { position: relative; grid-area: 1 / 1; }
+.album-slide > .zoom.move { transition: transform .26s var(--ease); }
+.album-slide > .zoom > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.album-slide > .album-off { grid-area: 1 / 1; z-index: 1; padding: 8px 16px; font-size: 14px; color: var(--ink2); }
+.album-slide.ghost { z-index: 2; pointer-events: none; }
+.album-top, .album-foot { position: absolute; left: 0; right: 0; z-index: 3; transition: opacity .2s var(--ease); }
+.album-top { top: 0; display: flex; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 26px; background: linear-gradient(rgba(8, 10, 14, .62), transparent); /* lint-ok 照片上的字要看得清楚 */ }
+.album-top > .no { flex: 1; padding-left: 44px; text-align: center; font: 400 18px/1 var(--latin); letter-spacing: .06em; }
+.album-foot { bottom: 0; padding: 44px 20px calc(env(safe-area-inset-bottom, 0px) + 30px); background: linear-gradient(transparent, rgba(8, 10, 14, .74) 46%); /* lint-ok 照片上的字要看得清楚 */ }
+.album-foot .cap { margin-bottom: 4px; font: 400 17px/1.6 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; }
+.album-foot .who { font-size: 13px; line-height: 1.6; color: var(--ink2); } .album-foot .who > bdi { margin-right: 3px; } .album-foot .who time { margin-left: 10px; }
+.album-foot .act { display: flex; align-items: center; gap: 2px; margin: 8px -11px 0; } .album-foot .act .sp { flex: 1; }
+.album-foot .act .so-ib { color: var(--ink); }
+.album-foot .do { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; height: 44px; padding: 0 11px; --i: 22px; } .album-foot .do > b { font: 400 18px/1 var(--latin); }
+.album-foot .do.on > .so-i { color: #F08A7E; /* lint-ok 紅心 */ }
+.album-dark.bare > :is(.album-top, .album-foot) { opacity: 0; pointer-events: none; }
+.album-dark.play > .album-foot { opacity: 1; } .album-dark.play > .album-foot > .act { visibility: hidden; }
+.album-side { position: absolute; z-index: 4; right: 0; top: 0; bottom: 0; width: 320px; display: flex; flex-direction: column; padding: 18px 20px calc(env(safe-area-inset-bottom, 0px) + 28px); background: var(--solid); }
+.album-side h2 { flex: none; margin-bottom: 14px; font: 700 18px/1.4 var(--serif); letter-spacing: .03em; } .album-side .b { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; } .album-side .mi-quick { flex: none; margin-top: 12px; background: var(--surface2); box-shadow: none; } .album-side .mi-quick:focus-within { box-shadow: 0 0 0 2px var(--acc); } .so .album-say > input:focus-visible { outline: none; }
+.album-dark.talk > :is(.album-look, .album-top, .album-foot) { right: 320px; }
+.album-liked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 16px; font-size: 13px; color: var(--ink2); --i: 14px; } .album-liked > .so-i { color: color-mix(in srgb, #C24B3F 72%, var(--ink)); /* lint-ok 紅心 */ }
+.album-notes { display: grid; gap: 2px; margin: 0 -8px; }
+.album-notes > .n { display: flex; align-items: flex-start; gap: 12px; padding: 7px 8px; border-radius: 12px; text-align: left; } .album-notes .x { flex: 1; min-width: 0; }
+.album-notes .x > b { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--ink2); } .album-notes time { font-weight: 400; font-size: 12px; }
+.album-notes .x > .p { display: block; font-size: 15.5px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (prefers-reduced-motion: reduce) { .album-track.move, .album-look.move, .album-slide > .zoom.move { transition-duration: .01s; } }

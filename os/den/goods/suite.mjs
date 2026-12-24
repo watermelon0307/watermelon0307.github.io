@@ -1,0 +1,45 @@
+// 一套：一共幾款、每款叫什麼、哪幾款有了。貼一份名單就能一次排好；有了的直接變成周邊。
+import { h, btn, input, field, toggle, stepper, css } from '../../social/kit.mjs';
+import * as time from '../../social/time.mjs';
+import { prefs, uuid } from '../../social/net.mjs';
+import { pickPhotos, putMedia } from '../../social/media.mjs';
+import { typeName, sizeOf, thing } from './things.mjs';
+import { parse } from './money.mjs';
+import { hint, kinds, priceRow, slotsOf, STATES, editItem } from './item.mjs';
+
+/** 一套目前的樣子：每一格放著哪一件。has＝真的在手上的款數 */
+export function stateOf(b, s) { const at = new Map(); for (const g of b.goodsList) { if (g.suite !== s.id || g.slot == null) continue; const old = at.get(g.slot), rank = (x) => (x ? { own: 4, way: 3, pre: 2, sell: 1, want: 0 }[x.state] : -1); if (rank(g) > rank(old)) at.set(g.slot, g); } return { at, has: [...at.values()].filter((g) => g.state === 'own' || g.state === 'sell').length }; }
+/** 還沒有的那一格：同樣形狀的虛線 */
+export const hole = (type, box, key) => { const s = sizeOf(type, null), k = Math.min(box / s.w, box / s.h); return h('span.dg-hole', { key: key || 'hole', class: type === 'badge' && 'round', style: { width: Math.round(s.w * k) + 'px', height: Math.round(s.h * k) + 'px' } }); };
+/** 一格一格。onpick(第幾格, 那一件 或 null) */
+export const cells = (b, s, onpick, { box = 66, max = 60 } = {}) => { const { at } = stateOf(b, s), names = slotsOf(s); return h('div.dg-cells', { key: 'cells' }, names.slice(0, max).map((n, i) => { const g = at.get(i), have = g && !['want'].includes(g.state); return h('button', { key: i, class: g ? g.state : 'none', 'aria-label': n + '，' + (g ? STATES[g.state][0] : '還沒有'), onclick: () => onpick(i, g || null) }, h('span', { style: { height: box + 'px' } }, have ? thing({ ...g, hue: b.hueOf(g) }, { key: g.id, box, u: 1, ghost: g.state === 'pre' || g.state === 'way' }) : hole(s.type, box * .9)), h('small.so-clip', { 'data-no-hans': '' }, n), g && g.state !== 'own' && h('em', STATES[g.state][0])); })); };
+/** 點了一格：有的打開來看，沒有的問要記成有了還是求購 */
+export async function tapCell(stage, b, s, i, g, show) {
+  if (g) { show(g); return; } const n = slotsOf(s)[i], k = await stage.choose({ title: n, items: [{ id: 'own', icon: 'check', title: '有了' }, { id: 'pre', icon: 'hourglass', title: '預購中' }, { id: 'want', icon: 'search', title: '還在找', sub: '放進求購' }] }); if (!k) return; const last = prefs.peek('goods:last') || {}, o = b.oshiList.find((x) => x.name === n);
+  await editItem(stage, b, { start: { name: (s.slots?.[i] ? n + ' ' : s.name + ' ' + n + ' ') + typeName(s.type), type: s.type, work: s.work || '', series: s.name, suite: s.id, slot: i, state: k, oshi: o?.id || null, chara: o || !s.slots?.[i] ? '' : n, cur: last.cur || b.desk.base || 'TWD', ...(k === 'want' ? { bought: null } : {}) } });
+}
+const split = (t) => t.split(/[\n、,，;；\t]+/).map((x) => x.replace(/^\s*(\d+[.)、．]|[-*•])\s*/, '').trim()).filter(Boolean).slice(0, 60).map((x) => [...x].slice(0, 24).join(''));
+
+/** 加一套或改一套。回傳存好的那一套的編號 */
+export async function editSuite(stage, b, o = {}) {
+  await css(import.meta.url, '../goods.css'); const old = o.row || null, last = prefs.peek('goods:last') || {}, DRAFT = 'draft:suite', saved = old ? null : await prefs.get(DRAFT), at = old ? stateOf(b, old).at : new Map();
+  let x = { id: old?.id || uuid(), name: old?.name || '', type: old?.type || last.type || 'badge', work: old?.work || last.work || '', n: old?.n || 6, slots: old ? slotsOf(old).map((n, i) => old.slots?.[i] || '') : [], have: [], pics: {}, priceText: '', cur: last.cur || b.desk.base || 'TWD', bought: time.dayKey(), shop: last.shop || '', ...(saved?.name ? { ...saved, id: uuid() } : {}) };
+  const v = stage.push((v) => {
+    let bad = {}, done = false, timer = 0, dirty = false; v.el.classList.add('dg-page', 'dg-form'); v.title(old ? '改這一套' : '加一套');
+    const keep = () => { dirty = true; if (old) return; clearTimeout(timer); timer = setTimeout(() => { if (!done) prefs.set(DRAFT, x.name || x.slots.some(Boolean) ? x : null, 1500); }, 500); }, put = (p, draw = true) => { Object.assign(x, p); bad = {}; keep(); if (draw) v.redraw(); };
+    v.on(() => clearTimeout(timer)); v.guard(async () => done || !old || !dirty || stage.confirm({ title: '不存就離開？', text: '剛剛改的不會留下。', ok: '離開', cancel: '留下來', danger: true }));
+    const paste = async () => { const t = await stage.ask({ title: '貼上名單', label: '一行一款', value: x.slots.filter(Boolean).join('\n'), multi: true, max: 1600, placeholder: '白鷺千早\n三角初華\n八幡海鈴', ok: '排好' }); if (t == null) return; const list = split(t); if (list.length) put({ slots: list, n: list.length }); };
+    const shoot = stage.run(async () => { const pics = await pickPhotos({ multi: true, max: x.n, side: 1400 }); if (!pics.length) return; const free = Array.from({ length: x.n }, (_, i) => i).filter((i) => !at.has(i) && !x.pics[i]); let k = 0; for (const p of pics) { if (free[k] == null) break; const i = free[k++], m = await putMedia(p.data, { name: p.name, w: p.w, h: p.h }); x.pics = { ...x.pics, [i]: m }; if (!x.have.includes(i)) x.have = [...x.have, i]; if (v.alive) v.redraw(); } keep(); });
+    const one = (i) => stage.run(async () => { const [p] = await pickPhotos({ max: 1, side: 1400 }); if (!p) return; const m = await putMedia(p.data, { name: p.name, w: p.w, h: p.h }); put({ pics: { ...x.pics, [i]: m }, have: x.have.includes(i) ? x.have : [...x.have, i] }); });
+    const save = stage.run(async () => {
+      const price = parse(x.priceText, x.cur); bad = {}; if (!x.name.trim()) bad.name = '先寫這一套的名字。'; if (Number.isNaN(price)) bad.price = '只能填數字，例如 180。'; if (Object.keys(bad).length) { v.redraw.now(); v.el.querySelector('.so-fld .err')?.scrollIntoView({ block: 'center' }); return; }
+      const slots = Array.from({ length: x.n }, (_, i) => (x.slots[i] || '').trim()), name = x.name.trim(), items = x.have.filter((i) => i < x.n && !at.has(i)).sort((p, q) => p - q).map((i) => { const n = slots[i], who = n && b.oshiList.find((y) => y.name === n); return { id: uuid(), name: ((n || name + ' 第 ' + (i + 1) + ' 款') + ' ' + typeName(x.type)).slice(0, 60), type: x.type, work: x.work.trim(), series: name, suite: x.id, slot: i, state: 'own', price, cur: x.cur, bought: x.bought || null, shop: x.shop.trim(), photos: x.pics[i] ? [x.pics[i]] : [], oshi: who?.id || null, chara: who ? '' : n }; });
+      await b.putGoods(items, { id: x.id, name, type: x.type, work: x.work.trim(), n: x.n, slots: slots.some(Boolean) ? slots : [] }); done = true; clearTimeout(timer); prefs.set(DRAFT, null); prefs.set('goods:last', { ...last, type: x.type, work: x.work, cur: x.cur, shop: x.shop }); if (items.length) stage.toast('放進 ' + items.length + ' 件'); v.ask = null; v.close(x.id);
+    });
+    v.foot(btn(old ? '存好' : '排進進度', save, { kind: 'main', block: true }));
+    v.draw(() => { const fresh = x.have.filter((i) => i < x.n && !at.has(i)).length; return h('div.dg-in', { key: 'in' }, field('這一套叫什麼', input({ value: x.name, max: 40, placeholder: '夏夜航線 場販吧唧', oninput: (t) => put({ name: t }, false) }), { key: 'name', error: bad.name }), h('div.so-fld.flat', { key: 'type' }, h('span.lb', h('span', '種類')), kinds(x.type, (k) => put({ type: k }))), h('div.so-fld', { key: 'work' }, h('span.lb', h('span', '作品')), hint(b, 'work', { value: x.work, max: 60, label: '作品', oninput: (t) => put({ work: t }, false) })), h('div.so-fld.inline', { key: 'n' }, h('span.lb', h('span', '一套幾款')), stepper(x.n, (n) => put({ n }), { min: 1, max: 60, label: '一套幾款' })),
+      h('div.so-fld', { key: 'slots' }, h('span.lb', h('span', '每一款'), h('i', '有 ' + (at.size + fresh) + ' 款')), h('div.dg-two', { key: 'tools' }, btn('貼上名單', paste, { small: true, icon: 'clipboard', key: 'paste' }), btn('一次放照片', shoot, { small: true, icon: 'images', key: 'shoot' })), h('div.dg-slots', { key: 'list' }, Array.from({ length: x.n }, (_, i) => { const g = at.get(i), on = !!g || x.have.includes(i), who = b.oshiList.find((y) => y.name === (x.slots[i] || '').trim()); return h('div', { key: i }, h('button', { 'aria-label': '第 ' + (i + 1) + ' 款的照片', disabled: !!g, onclick: one(i) }, g || x.pics[i] || on ? thing(g ? { ...g, hue: b.hueOf(g) } : { id: 'slot' + i, type: x.type, name: x.slots[i] || String(i + 1), photos: x.pics[i] ? [x.pics[i]] : [], hue: who?.hue }, { key: 'o', box: 42, u: 1 }) : hole(x.type, 38)), input({ value: x.slots[i] || '', max: 24, placeholder: '第 ' + (i + 1) + ' 款', label: '第 ' + (i + 1) + ' 款的名字', oninput: (t) => { const s = [...x.slots]; s[i] = t; for (let j = 0; j < s.length; j++) s[j] ||= ''; put({ slots: s }, false); } }), g ? h('span.in', '有了') : toggle(on, () => { put({ have: x.have.includes(i) ? x.have.filter((y) => y !== i) : [...x.have, i] }); }, '第 ' + (i + 1) + ' 款有了')); }))),
+      fresh > 0 && [priceRow(x, put, { name: '一款多少', bad: bad.price }), field('購入日', input({ type: 'date', value: x.bought || '', oninput: (t) => put({ bought: t || null }, false) }), { key: 'bought' }), h('div.so-fld', { key: 'shop' }, h('span.lb', h('span', '店家')), hint(b, 'shop', { value: x.shop, max: 60, label: '店家', oninput: (t) => put({ shop: t }, false) }))]); });
+  });
+  const r = await v.done; return typeof r === 'string' ? r : null;
+}

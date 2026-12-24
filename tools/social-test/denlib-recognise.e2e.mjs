@@ -1,0 +1,38 @@
+// 辨識成坑單：貼文字、檔案、照片、AI、舊的次元小窩，都先變成一張可以改的表；按「加入」之前什麼都不存，加完整批可以復原。
+import { strict as assert } from 'node:assert';
+import { gzipSync } from 'node:zlib';
+import { account, open, sleep, done } from './kit.mjs';
+import { hands, PAINT } from './denlib-seed.mjs';
+const a = await account('Haru'), U = () => crypto.randomUUID(); await a.rpc('works_put', { p_items: [{ id: U(), title: '葬送的芙莉蓮', kind: 'anime', state: 'doing', progress: 12, total: 28 }, { id: U(), title: '進擊的巨人', kind: 'anime', state: 'done', rating: 10 }] });
+await open(a); const { f, see, by, visit, tap, toast, undo, shut, back, roll, every, quiet } = hands(a); const works = async () => (await a.rpc('works')).works.filter((w) => !w.gone), count = async () => (await works()).length, until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await sleep(150); } throw new Error('等不到：' + what); };
+// AI 那條路用假的：價格、結果都照約定的格式（真的模型要等後台接好）
+await a.ctx.route('**/os/social/actions.mjs*', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const price = async (k) => (k === 'recognise' ? 6 : null); export async function runAction(stage, key, o) { window.__ai = { key, about: o.about, images: o.payload.images?.length || 0, text: o.payload.text || '' }; return { text: '', data: { works: [{ title: '藥師少女的獨語', alt: '薬屋のひとりごと', kind: 'novel', status: 'doing', progress: 7, total: 12, rating: 4.5, note: '' }, { title: '黑暗榮耀', kind: 'series', status: 'done', rating: 9 }, { title: '' }] } }; }` }));
+
+// 貼文字：邊打邊認；離開再回來字還在，坑單沒有變
+const TEXT = '芙莉蓮 15/28\n進擊的巨人 ✅ 10/10\n【想看】天官賜福、鏈鋸人\n2024 看完：沙丘、奧本海默 ⭐⭐⭐⭐\n孤獨搖滾 5/5 神作\nTHE FIRST SLAM DUNK 看了三次\n今天天氣真好欸';
+await visit('recognise', '.dl-slip'); await every('recognise'); await see('.dl-slip textarea').fill(TEXT); await see('.so-foot button', { hasText: '看認出的 9 部' }).waitFor(); assert.ok(await see('.dl-live .dl-cv').count() >= 7); await sleep(900);
+await visit('library', '.dl-desk'); assert.equal(await count(), 2); await visit('recognise', '.dl-slip'); await until('草稿', async () => (await see('.dl-slip textarea').inputValue()).startsWith('芙莉蓮')); await tap('button', '看認出的 9 部', 600);
+// 對照表：一樣的不加、比較新的更新、像在說話的不先勾；分類一次問完；改一部的名字
+await see('.dl-rc', { hasText: '12 → 15 集' }).waitFor(); await see('.dl-rc.off', { hasText: '一樣的' }).waitFor(); assert.equal(await see('.dl-rc.off', { hasText: '今天天氣真好欸' }).count(), 1); await tap('button', /沒寫分類，當作/, 500); await tap('button', '電影', 500); await every('review');
+await see('.dl-rc .m', { hasText: 'THE FIRST SLAM DUNK' }).click(); await sleep(400); await by('textbox', '名字').fill('灌籃高手 THE FIRST'); await every('review-edit'); await tap('button', '好了'); await see('.dl-rc', { hasText: '灌籃高手 THE FIRST' }).waitFor(); await roll(0); assert.equal(await count(), 2, '還沒按加入，什麼都不能存');
+await tap('button', '加入 6 部，更新 1 部', 900); await toast('加入 7 部了'); await until('進坑單', async () => (await count()) === 8); let now = await works(); const pick = (t) => now.find((w) => w.title === t); assert.equal(pick('葬送的芙莉蓮').progress, 15); assert.deepEqual([pick('灌籃高手 THE FIRST').kind, pick('灌籃高手 THE FIRST').again, pick('沙丘').finished, pick('孤獨搖滾').rating], ['film', 2, '2024', 10]);
+await undo(1200); await until('整批拿掉', async () => (await count()) === 2); now = await works(); assert.equal(pick('葬送的芙莉蓮').progress, 12, '更新過的也要改回去'); await see('.dl-desk').waitFor(); await quiet();
+
+// 檔案：壓縮過的 MyAnimeList 匯出；從「最近的匯入」也能整批拿掉
+const xml = '<?xml version="1.0"?><myanimelist><myinfo><user_export_type>1</user_export_type></myinfo>' + [['Mushishi', 26, 26, 'Completed', 9], ['Monster', 12, 74, 'Watching', 0], ['Baccano!', 0, 16, 'Plan to Watch', 0]].map(([t, n, all, s, r]) => `<anime><series_title><![CDATA[${t}]]></series_title><series_type>TV</series_type><series_episodes>${all}</series_episodes><my_watched_episodes>${n}</my_watched_episodes><my_score>${r}</my_score><my_status>${s}</my_status></anime>`).join('') + '</myanimelist>';
+await visit('recognise', '.dl-slip'); { const [ch] = await Promise.all([a.p.waitForEvent('filechooser'), see('.so-row', { hasText: 'MyAnimeList' }).click()]); await ch.setFiles([{ name: 'animelist.xml.gz', mimeType: 'application/gzip', buffer: gzipSync(Buffer.from(xml)) }]); } await see('.dl-rh', { hasText: '來自 MyAnimeList' }).waitFor(); await tap('button', '加入 3 部', 900); await until('匯入三部', async () => (await count()) === 5); await quiet();
+await tap('button', '更多', 260); await tap('menuitem', '最近的匯入', 700); await see('.so-sheet .so-row', { hasText: 'MyAnimeList，3 部' }).waitFor(); await every('batches'); await see('.so-sheet .so-row').first().locator('button').click(); await sleep(400); await tap('button', '復原', 900); await until('拿掉', async () => (await count()) === 2);
+
+// 照片：讀字的程式換成假的（真的模型很大）；讀不到字要說清楚
+await quiet(); await visit('recognise', '.dl-slip'); await f().evaluate(() => { window.__say = '1. 藥師少女的獨語 7/12\n2. 黑暗榮耀 看完 ★★★★\n3. 迷宮飯'; window.WarmthOCR = { read: () => new Promise((ok) => setTimeout(() => ok({ text: window.__say }), 700)) }; });
+const shots = []; for (const k of [1, 2]) shots.push(await f().evaluate(([src, k]) => new Function('return ' + src)()(k), [PAINT, k])); const photos = async () => { const [ch] = await Promise.all([a.p.waitForEvent('filechooser'), by('button', /照片或截圖|換照片/).click()]); await ch.setFiles(shots.map((x, i) => ({ name: i + '.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(x.split(',')[1], 'base64') }))); };
+await photos(); await see('.dl-scan', { hasText: '讀第 1 張，共 2 張' }).waitFor(); await see('.dl-rh', { hasText: '來自 2 張照片' }).waitFor({ timeout: 15000 }); assert.equal(await see('.dl-rc').count(), 3);
+// 用 AI 再讀一次：照片會先傳上去，讀完就刪；沒有名字的那筆不要
+await tap('button', '更多', 260); await tap('menuitem', '用 AI 再讀一次', 900); await see('.dl-rc', { hasText: '4.5' }).first().waitFor({ timeout: 15000 }); assert.equal(await see('.dl-rc').count(), 2); assert.deepEqual(await f().evaluate(() => [window.__ai.key, window.__ai.images]), ['recognise', 2]);
+await tap('button', '更多', 260); await tap('menuitem', '不要這一份', 500); await see('.dl-slip').waitFor(); await f().evaluate(() => { window.__say = ''; }); await photos(); await see('.dl-scan .x', { hasText: '照片上沒有讀到字' }).waitFor({ timeout: 15000 }); await every('scan'); await tap('button', '貼文字');
+
+// 舊的次元小窩：問一次、對照、加入；舊資料一筆都沒動
+await a.p.evaluate(() => new Promise((ok, no) => { const q = indexedDB.open('anima', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'), s = t.objectStore('kv'); s.put({ oshi: [{ name: '欣梅爾', work: '葬送的芙莉蓮' }, { name: '阿爾敏', work: '進擊的巨人' }, { name: '貓貓', work: '藥師少女的獨語' }] }, 'profile'); s.put([{ name: '壓克力立牌', work: '排球少年' }, { name: '徽章', work: '排球少年' }], 'items'); t.oncomplete = () => { q.result.close(); ok(); }; t.onerror = no; }; q.onerror = no; }));
+await visit('library', '.dl-old'); assert.match(await see('.dl-old').innerText(), /舊的次元小窩裡有 2 部作品/); await every('old'); await tap('button', '搬過來', 700); await see('.dl-rh', { hasText: '來自 舊的次元小窩' }).waitFor(); await tap('button', '加入 2 部', 500); if (await see('.so-sheet', { hasText: '沒寫分類' }).count()) { await tap('button', '小說', 900); } await until('搬好', async () => (await count()) === 4); await visit('recognise', '.dl-slip'); await visit('library', '.dl-desk'); await sleep(600); assert.equal(await see('.dl-old').count(), 0, '搬過就不再問');
+assert.equal(await a.p.evaluate(() => new Promise((ok) => { const q = indexedDB.open('anima'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('items'); g.onsuccess = () => { ok(g.result.length); q.result.close(); }; }; })), 2);
+assert.deepEqual(a.errors, []); void shut; void back; console.log('✓ 辨識：文字、檔案、照片、AI、舊資料；按加入之前不存，整批可以復原'); await done();

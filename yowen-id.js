@@ -643,7 +643,9 @@
     try {
       let value = JSON.parse(localStorage.getItem(configured.storageKey || "yowen_supabase_auth_v1") || "null");
       value = value?.currentSession ?? value;
-      const user = value?.refresh_token ? value.user : null;
+      let user = value?.refresh_token ? value.user : null;
+      // 開了兩步驟驗證、6 位數還沒輸入的登入不算（登入元件載入之後會問）
+      if (user?.factors?.some?.(f => f?.status === "verified") && !/"aal":\s*"aal2"/.test(atob(String(value.access_token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))) user = null;
       const login = String(user?.email ?? "").trim().toLowerCase();
       if (!user?.id || !login) return null;
       return { id: String(user.id), login, nick: String(user.user_metadata?.nick ?? user.user_metadata?.name ?? "").trim() || login.split("@")[0] };

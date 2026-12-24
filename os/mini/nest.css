@@ -1,0 +1,104 @@
+/* 共享空間：室內雜誌的一頁。圖直接印在紙上，不放進卡片；下面是圖說和留言簿。家具的顏色在 os/mini/nest/*.mjs */
+.nest-svg { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.nest-svg [data-o] { cursor: pointer; }
+.nest-fig { position: relative; }
+.nest-plate { touch-action: pan-y; }
+.nest-plate.zoomed { touch-action: none; }
+.nest-tools { position: absolute; left: 10px; right: 10px; top: 0; display: flex; justify-content: space-between; pointer-events: none; }
+.nest-tools > .so-ib { pointer-events: auto; }
+/* 從家具拉到圖說的細線：外面一圈淡的，壓在什麼顏色上都看得到 */
+.nest-lead { position: absolute; bottom: -1px; width: 1px; margin-left: -.5px; background: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--solid) 62%, transparent); pointer-events: none; }
+.nest-lead::before { content: ""; position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--solid) 80%, transparent); }
+
+.nest-cap { min-height: 128px; margin: 0 var(--pad); padding-top: 14px; border-top: 1px solid var(--ink); }
+.nest-cap.flat { min-height: 0; border-top: 0; padding-top: 0; }
+.nest-cap h2 { font: 700 27px/1.32 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; }
+.nest-cap-h { display: flex; align-items: flex-start; } .nest-cap-h > h2 { flex: 1; min-width: 0; } .nest-cap-h > .so-ib { margin: -5px -12px -5px 0; }
+.nest-when { font-size: 13.5px; line-height: 1.6; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.nest-lede { margin-top: 10px !important; font: 400 17px/1.7 var(--serif); overflow-wrap: anywhere; }
+.nest-news { margin-top: 8px !important; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.nest-slip { display: flex; align-items: baseline; gap: 12px; margin-top: 8px !important; padding: 9px 12px; border-left: 2px solid var(--line2); font-size: 15px; line-height: 1.6; }
+.nest-slip > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .nest-slip > small { flex: none; font-size: 12px; color: var(--ink2); }
+.nest-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+.nest-book { margin: 30px var(--pad) 0; }
+.nest-book > header { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid var(--line2); }
+.nest-book h3 { font: 700 18px/1.4 var(--serif); letter-spacing: .04em; } .nest-book > header > span { font-size: 13px; color: var(--ink2); }
+.nest-none { padding: 16px 0; font-size: 14.5px; line-height: 1.7; color: var(--ink2); }
+.nest-note { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.nest-note > .so-av { margin-top: 2px; } .nest-note > div { flex: 1; min-width: 0; }
+.nest-note p { font: 400 16px/1.7 var(--serif); overflow-wrap: anywhere; }
+.nest-note small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; font-size: 12.5px; line-height: 1.7; color: var(--ink2); }
+.nest-note small button { position: relative; color: var(--sel); } .nest-note small button::after { content: ""; position: absolute; inset: -12px -6px; }
+.nest-note > .so-ib { margin: -7px -12px -7px 0; color: var(--ink3); --i: 18px; }
+.nest-like { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 44px; margin: -7px -10px -7px 0; color: var(--ink2); --i: 18px; }
+.nest-like > i { font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; } .nest-like[aria-pressed="true"] { color: var(--bad); }
+.nest-more { display: flex; justify-content: center; padding-top: 6px; }
+.nest-card { position: relative; padding: 2px 0 0; } .nest-card > small { position: absolute; right: 12px; bottom: 8px; font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+
+/* ── 所有房間：目次，圖左右輪流 ── */
+.nest-index { margin: 0 var(--pad); }
+.nest-entry { display: grid; grid-template-columns: 57% minmax(0, 1fr); align-items: center; gap: 16px; width: 100%; padding: 14px 0; border-top: 1px solid var(--line2); text-align: left; }
+.nest-entry.alt { grid-template-columns: minmax(0, 1fr) 57%; } .nest-entry.alt > .nest-entry-p { order: 2; }
+.nest-entry-p { display: block; aspect-ratio: 1.08; } .nest-entry-p > img { width: 100%; height: 100%; object-fit: contain; }
+.nest-entry-x { display: block; min-width: 0; } .nest-entry-x > i { display: block; font: 500 15px/1 var(--latin); color: var(--ink2); }
+.nest-entry-x > b { display: block; margin: 6px 0 4px; font: 700 20px/1.36 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.nest-entry-x > small { display: block; font-size: 12.5px; line-height: 1.6; color: var(--ink2); } .nest-entry-x > small.q { margin-top: 6px; font: 400 14px/1.6 var(--serif); color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ── 挑房型、以前的樣子、拍下來 ── */
+.nest-show { padding: 0 2px; } .nest-show > img { width: 100%; }
+.nest-new-x { display: grid; gap: 16px; } .nest-new-x > :is(.so-seg, .so-fld, .so-chips, .so-list, .nest-gap) { width: auto; margin-left: var(--pad); margin-right: var(--pad); }
+.nest-gap { font-size: 14px; line-height: 1.7; color: var(--ink2); }
+.nest-strip { display: flex; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; padding: 0 calc(var(--pad) - 6px); scrollbar-width: none; } .nest-strip::-webkit-scrollbar { display: none; }
+.nest-strip > button { flex: none; width: 84px; padding: 6px; border-radius: 14px; text-align: center; } .nest-strip span { display: block; aspect-ratio: 1.08; } .nest-strip img { width: 100%; height: 100%; object-fit: contain; }
+.nest-strip b { display: block; margin-top: 4px; font: 500 13px/1.4 var(--sans); color: var(--ink2); } .nest-strip > [aria-checked="true"] { background: var(--acc-soft); } .nest-strip > [aria-checked="true"] > b { color: var(--sel); font-weight: 600; }
+.nest-print { display: grid; place-items: center; margin: 4px var(--pad) 18px; aspect-ratio: 4 / 5; } .nest-print.sq { aspect-ratio: 1; }
+.nest-print > img { width: 100%; height: 100%; object-fit: contain; box-shadow: var(--float); }
+
+/* ── 家具表 ── */
+.nest-inv + .nest-inv { margin-top: 18px; } .nest-inv > h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line2); font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.nest-inv-r { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 6px 0; text-align: left; } .nest-inv-r + .nest-inv-r { border-top: 1px solid var(--line); }
+.nest-inv-i { flex: none; width: 48px; height: 48px; display: grid; place-items: center; } .nest-inv-i > img { width: 100%; height: 100%; object-fit: contain; }
+.nest-inv-r > span:not(.nest-inv-i) { flex: 1; min-width: 0; } .nest-inv-r b { display: block; font: 600 16px/1.45 var(--serif); } .nest-inv-r small { display: block; font-size: 12.5px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-inv-r > i { flex: none; max-width: 38%; font: 400 12.5px/1.5 var(--sans); color: var(--ink2); text-align: right; }
+
+/* ── 佈置：上面是房間，下面是家具目錄 ── */
+.nest-edit > .so-body { overflow: hidden; padding-bottom: 0; } .nest-edit > .so-body > .so-in { height: 100%; }
+.nest-desk { display: flex; flex-direction: column; height: 100%; }
+.nest-desk > .nest-fig { flex: none; height: min(50%, 92vw); } .nest-desk .nest-plate { height: 100%; touch-action: none; } .nest-desk .nest-svg { height: 100%; }
+.nest-out { position: absolute; right: 10px; bottom: 6px; color: var(--ink); background: var(--solid); box-shadow: var(--edge); }
+.nest-tray { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line2); background: var(--solid); }
+.nest-cats { flex: none; display: flex; align-items: center; } .nest-cats > .so-chips.line { flex: 1; min-width: 0; margin: 0; padding: 10px 4px 8px var(--pad); } .nest-cats > .so-ib { margin-right: 8px; }
+.nest-shelf { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px calc(var(--pad) - 6px) calc(env(safe-area-inset-bottom, 0px) + 28px); } .nest-shelf::-webkit-scrollbar { display: none; }
+.nest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px 0; }
+.nest-cell { display: block; padding: 6px 4px 8px; text-align: center; border-radius: 12px; } .nest-cell > span { display: grid; place-items: center; height: 72px; } .nest-cell img { object-fit: contain; }
+.nest-cell > b { display: block; margin-top: 4px; font: 400 12.5px/1.45 var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nest-roomtab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 4px 6px 0; } .nest-v .so-seg > button { min-height: 44px; color: color-mix(in srgb, var(--ink) 55%, var(--ink2)); } .nest-v .so-seg > button[aria-selected="true"] { color: var(--ink); } .nest-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 10px; }
+.nest-tiles > button { text-align: center; } .nest-tiles img { width: 100%; aspect-ratio: 1.4; object-fit: cover; border-radius: 6px; } .nest-tiles b { display: block; margin-top: 5px; font: 400 12.5px/1.4 var(--sans); color: var(--ink2); }
+.nest-tiles > [aria-checked="true"] > img { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc); } .nest-tiles > [aria-checked="true"] > b { color: var(--sel); font-weight: 600; } .nest-size { display: grid; gap: 14px; }
+
+.nest-ins { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 10px var(--pad) calc(env(safe-area-inset-bottom, 0px) + 28px); } .nest-ins::-webkit-scrollbar { display: none; }
+.nest-ins > header { display: flex; align-items: flex-start; } .nest-ins > header > div { flex: 1; min-width: 0; } .nest-ins > header > .so-ib { margin-right: -12px; }
+.nest-ins h2 { font: 700 21px/1.4 var(--serif); letter-spacing: .03em; } .nest-ins header small { display: block; min-height: 20px; font-size: 13px; line-height: 1.55; color: var(--ink2); } .nest-ins header small.bad { color: var(--bad); }
+.nest-tb { display: flex; gap: 2px; margin: 8px calc(var(--pad) * -1) 6px; padding: 0 calc(var(--pad) - 10px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .nest-tb::-webkit-scrollbar { display: none; }
+.nest-tb > button { flex: none; min-width: 60px; min-height: 58px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 12px; font-size: 12.5px; line-height: 1.3; color: var(--ink); --i: 21px; } .nest-tb > .bad { color: var(--bad); }
+.nest-ink { display: flex; align-items: center; min-height: 46px; } .nest-ink > b { flex: none; width: 58px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.nest-ink > div { flex: 1; min-width: 0; display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-right: calc(var(--pad) * -1); padding-right: var(--pad); } .nest-ink > div::-webkit-scrollbar { display: none; }
+.nest-ink button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; } .nest-ink button::before { content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(20, 20, 30, .14); /* lint-ok 內容美術 */ }
+.nest-ink button[aria-checked="true"]::before { box-shadow: inset 0 0 0 1px rgba(20, 20, 30, .14), 0 0 0 2.5px var(--solid), 0 0 0 4.5px var(--acc); /* lint-ok 內容美術 */ }
+.nest-kin { margin-top: 16px; } .nest-kin > h3 { padding-bottom: 8px; border-bottom: 1px solid var(--line2); font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.nest-kin > div { display: flex; margin: 6px calc(var(--pad) * -1) 0; padding: 0 calc(var(--pad) - 4px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .nest-kin > div::-webkit-scrollbar { display: none; } .nest-kin .nest-cell { flex: none; width: 88px; } .nest-cell[aria-pressed="true"] { background: var(--acc-soft); } .nest-cell[aria-pressed="true"] > b { color: var(--sel); font-weight: 600; }
+.nest-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .nest-pics > button { position: relative; aspect-ratio: 1; background: var(--well); overflow: hidden; } .nest-pics img { width: 100%; height: 100%; object-fit: cover; }
+.nest-pics i { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font: 600 13px/1 var(--sans); color: var(--btn-ink); background: var(--btn); box-shadow: 0 0 0 2px var(--solid); --i: 16px; } .nest-pics > [aria-pressed="true"] > img { opacity: .72; }
+
+@media (hover: hover) { .nest-cell:hover, .nest-tb > button:hover { background: var(--surface2); } }
+/* ── 平板：圖放大；橫著拿的時候圖在左、字在右 ── */
+html.wos-wide .so-view.nest-v > :is(.so-bar, .so-body) { padding-left: max(8px, calc((100% - 1120px) / 2)); padding-right: max(8px, calc((100% - 1120px) / 2)); }
+html.wos-wide .nest-entry-x > b { font-size: 25px; } html.wos-wide .nest-index { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; } html.wos-wide .nest-entry.alt { grid-template-columns: 57% minmax(0, 1fr); } html.wos-wide .nest-entry.alt > .nest-entry-p { order: 0; }
+html.wos-wide .nest-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } html.wos-wide .nest-cell > span { height: 92px; } html.wos-wide .nest-strip > button { width: 108px; }
+html.wos-wide .nest-text { max-width: 680px; margin: 0 auto; } html.wos-wide .nest-new-x { max-width: 640px; margin: 0 auto; } html.wos-wide .nest-new > .nest-show { max-width: 720px; margin: 0 auto; } html.wos-wide .nest-print { max-width: 620px; margin: 4px auto 18px; }
+html.wos-wide .nest-edit > .so-body { padding-left: 0; padding-right: 0; } html.wos-wide .nest-desk > .nest-fig { height: 56%; }
+@media (min-width: 960px) and (min-aspect-ratio: 1 / 1) {
+  html.wos-wide .nest-room { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 12px; } html.wos-wide .nest-room > .nest-fig { position: sticky; top: 0; align-self: start; } html.wos-wide .nest-room .nest-lead { bottom: auto; width: 7px; height: 0; background: none; box-shadow: none; }
+  html.wos-wide .nest-desk { flex-direction: row; } html.wos-wide .nest-desk > .nest-fig { flex: 1; height: 100%; } html.wos-wide .nest-tray { flex: none; width: 380px; border-top: 0; border-left: 1px solid var(--line2); }
+}

@@ -1,0 +1,210 @@
+/* 共同畫板：畫桌、筆袋、牆上的畫。類別以 draw- 開頭。紙、木頭、印泥這些是內容美術，每種色調都一樣。 */
+
+/* ---------- 畫桌 ---------- */
+.draw-desk { --kit: 74px; }
+.draw-desk > .so-body { overflow: hidden; padding: 0; }
+.draw-desk > .so-body > .so-in { height: 100%; display: flex; flex-direction: column; }
+html.wos-wide .draw-desk.so-view > :is(.so-bar, .so-body, .so-foot) { padding-left: 0; padding-right: 0; }
+html.wos-wide .draw-desk.so-view > .so-bar { padding-left: 12px; padding-right: 12px; }
+.draw-top { flex: none; padding: 0 var(--pad) 8px; }
+.draw-stage { position: relative; flex: 1; min-height: 0; }
+.draw-table { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.draw-sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; background-size: calc(512px * var(--u, 1)); box-shadow: 0 1px 2px rgba(24, 30, 48, .22), 0 14px 34px -10px rgba(24, 30, 48, .34); will-change: transform; } /* lint-ok 內容美術 */
+.draw-layers, .draw-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.draw-ref { position: absolute; pointer-events: none; } .draw-ref > img { display: block; width: 100%; height: 100%; }
+.draw-sheet.placing .draw-layers { opacity: .35; }
+.draw-tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.draw-tag { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .4s; }
+.draw-tag.on { opacity: 1; transition-duration: .1s; }
+.draw-tag > i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--solid); }
+.draw-tag > bdi { position: absolute; left: 10px; top: -30px; max-width: 130px; padding: 2px 9px; border-radius: 4px 10px 10px 10px; border-end-start-radius: 2px; font-size: 12px; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--solid); background: var(--ink); }
+.draw-ring { position: absolute; left: 0; top: 0; z-index: 2; border-radius: 50%; pointer-events: none; border: 1px solid rgba(20, 24, 34, .7); box-shadow: 0 0 0 1px rgba(255, 255, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .5); } /* lint-ok 內容美術 */
+.draw-load { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--acc-fill); transform: scaleX(0); transform-origin: 0 0; transition: transform .2s; }
+.draw-fabs { position: absolute; bottom: 14px; z-index: 3; display: flex; gap: 2px; padding: 2px; border-radius: 26px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.draw-fabs:empty { display: none; }
+.draw-fabs.l { left: 14px; } .draw-fabs.r { right: 14px; }
+.draw-fab { position: relative; width: 46px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--ink); --i: 21px; }
+.draw-fab:disabled { color: var(--ink3); opacity: .7; }
+.draw-fab > b { position: absolute; right: 6px; top: 5px; min-width: 15px; font: 600 11px/15px var(--latin); text-align: center; color: var(--sel); }
+.draw-note { position: absolute; left: 50%; bottom: 66px; z-index: 3; transform: translateX(-50%); width: max-content; max-width: calc(100% - 48px); padding: 6px 14px; border-radius: 14px; font-size: 13px; line-height: 1.5; text-align: center; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--float); }
+.draw-loupe { position: absolute; left: -44px; top: -112px; z-index: 4; width: 88px; height: 88px; border-radius: 50%; overflow: hidden; border: 5px solid var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--float); pointer-events: none; }
+.draw-loupe > i { display: block; height: 50%; }
+.draw-over2 { position: absolute; inset: 0; z-index: 3; pointer-events: none; } .draw-over2 > * { pointer-events: auto; }
+.draw-place { position: absolute; inset: 0; touch-action: none; cursor: move; }
+.draw-placebar { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; max-width: 420px; margin: 0 auto; padding: 2px; border-radius: 26px; font-size: 14px; color: var(--ink2); background: var(--solid); box-shadow: var(--edge), var(--float); } .draw-placebar > span { flex: 1; text-align: center; }
+.draw-placebar > .on { color: var(--sel); }
+
+/* ---------- 筆袋：筆插在後面，前面一片布 ---------- */
+.draw-desk > .so-foot { display: block; padding: 0; }
+.draw-desk > .so-foot::before { display: none; }
+.draw-kit { position: relative; transition: opacity .2s; }
+.draw-tools { position: relative; display: flex; justify-content: safe center; gap: 1px; height: var(--kit); padding: 0 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 60px; } .draw-tools::-webkit-scrollbar { display: none; }
+.draw-tool { position: relative; flex: none; width: 46px; height: var(--kit); overflow: hidden; }
+.draw-tool > svg { position: absolute; left: 2px; top: 20px; width: 42px; height: 134px; transition: transform .22s var(--ease); }
+.draw-tool.on > svg { transform: translate3d(0, -16px, 0); }
+.draw-pad { position: relative; z-index: 1; padding: 6px 0 calc(env(safe-area-inset-bottom, 0px) + 22px); background: var(--solid); box-shadow: 0 -1px 0 var(--line), 0 -10px 22px -12px var(--wk-shade, rgba(24, 30, 48, .28)); } /* lint-ok 內容美術 */
+.draw-pad::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 0; border-top: 1px dashed var(--line2); }
+.draw-colors { display: flex; align-items: center; gap: 6px; padding: 4px 0 0 14px; }
+.draw-now { position: relative; flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px var(--line2), 0 0 0 3px var(--solid), 0 0 0 4px var(--line2); }
+.draw-wells { flex: 1; min-width: 0; display: flex; overflow-x: auto; padding: 0 10px 0 8px; scrollbar-width: none; } .draw-wells::-webkit-scrollbar { display: none; }
+.draw-well { flex: none; width: 44px; height: 46px; display: grid; place-items: center; }
+.draw-well > i { position: relative; width: 28px; height: 28px; border-radius: 50%; background: var(--w); box-shadow: inset 0 0 0 1px var(--line2); transition: transform .16s var(--ease); }
+.draw-well:is([aria-checked="true"], [aria-pressed="true"]) > i { transform: scale(1.16); }
+.draw-well:is([aria-checked="true"], [aria-pressed="true"]) > i::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: rgba(28, 32, 44, .82); } .draw-well.deep:is([aria-checked="true"], [aria-pressed="true"]) > i::after { background: rgba(255, 255, 255, .92); } /* lint-ok 內容美術 */
+.draw-slides { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 0 18px; }
+.draw-slide { display: flex; align-items: center; gap: 9px; min-width: 0; transition: opacity .16s; } .draw-slide.off { opacity: .35; pointer-events: none; }
+.draw-slide > input { flex: 1; min-width: 0; }
+.draw-slide > i { flex: none; border-radius: 50%; background: var(--ink2); }
+.draw-slide.w > i { width: 5px; height: 5px; } .draw-slide.w > i:last-child { width: 15px; height: 15px; }
+.draw-slide.o > i { width: 13px; height: 13px; opacity: .22; } .draw-slide.o > i:last-child { opacity: 1; }
+.draw-desk.idle .draw-kit { opacity: .45; }
+@media (min-width: 760px) { .draw-desk { --kit: 96px; } .draw-tool { width: 60px; } .draw-tool > svg { left: 4px; width: 52px; height: 166px; } .draw-pad { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; column-gap: 12px; padding: 12px max(20px, calc((100% - 900px) / 2)) calc(env(safe-area-inset-bottom, 0px) + 24px); } .draw-colors { padding: 0; } }
+
+/* ---------- 顏色 ---------- */
+.draw-mix { display: grid; gap: 10px; padding: 0 0 18px; }
+.draw-sv { position: relative; height: 168px; border-radius: 14px; touch-action: none; cursor: crosshair; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), var(--h); } /* lint-ok 內容美術 */
+.draw-sv > i { position: absolute; width: 28px; height: 28px; margin: -14px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(20, 24, 34, .35), 0 2px 6px rgba(20, 24, 34, .3); } /* lint-ok 內容美術 */
+.draw-hue .so-range::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); } /* lint-ok 內容美術 */
+.draw-hue .so-range::-moz-range-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); } /* lint-ok 內容美術 */
+.draw-hue .so-range::-moz-range-progress { background: none; } .draw-hue .so-range::-webkit-slider-thumb { margin-top: -6px; }
+.draw-code { display: flex; align-items: center; gap: 10px; } .draw-code > input { flex: 1; min-width: 0; font-family: var(--latin); letter-spacing: .06em; } .draw-code > .so-btn { flex: none; }
+.draw-code > .pair { flex: none; display: flex; width: 64px; height: 44px; border-radius: 12px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line2); } .draw-code > .pair > i { flex: 1; }
+.draw-strip { padding: 2px 0 6px; border-top: 1px solid var(--line); }
+.draw-strip > .nm { display: flex; align-items: center; gap: 6px; min-height: 44px; width: 100%; font-size: 14px; color: var(--ink2); text-align: left; } .draw-strip > .nm > b { font-weight: 500; } .draw-strip.on > .nm { color: var(--sel); }
+.draw-box { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 -3px 8px; }
+.draw-pan { position: relative; height: 46px; padding: 3px; } .draw-pan > i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(rgba(255, 255, 255, .16), transparent 34%, rgba(20, 24, 36, .1)), var(--w); box-shadow: inset 0 0 0 1px rgba(20, 24, 36, .14), inset 0 -2px 0 rgba(20, 24, 36, .1); } /* lint-ok 內容美術 */
+.draw-pan[aria-pressed="true"] > i { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc-fill); }
+
+/* ---------- 圖層 ---------- */
+.draw-stack { display: grid; gap: 2px; margin-bottom: 14px; }
+.draw-lay { display: grid; grid-template-columns: 1fr auto; align-items: center; border-radius: 16px; } .draw-lay.on { background: var(--surface2); }
+.draw-lay > .pick { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 7px 8px; text-align: left; }
+.draw-lay .pv { flex: none; width: 54px; height: 54px; display: grid; place-items: center; } .draw-lay .pv > canvas { display: block; border-radius: 2px; box-shadow: 0 0 0 1px var(--line2); } .draw-lay.dim .pv { opacity: .4; }
+.draw-lay .x > b { display: block; font-size: 16px; font-weight: 500; } .draw-lay.on .x > b { font-weight: 600; } .draw-lay .x > small { display: block; font-size: 12.5px; color: var(--ink2); min-height: 19px; }
+.draw-lay > .so-ib { margin-right: 6px; } .draw-lay > .so-ib.dim { color: var(--ink3); }
+.draw-lay > .more { grid-column: 1 / -1; padding: 0 12px 6px; } .draw-lay .acts { display: flex; align-items: center; } .draw-lay .acts > .gap { flex: 1; }
+.draw-refrow { margin-top: 20px; } .draw-refrow > .hd { display: grid; grid-template-columns: 1fr auto; align-items: center; } .draw-refrow > .hd > b { font-size: 16px; font-weight: 600; } .draw-refrow > .hd > small { grid-row: 2; font-size: 12.5px; color: var(--ink2); } .draw-refrow > .hd > .so-ib { grid-row: 1 / 3; grid-column: 2; }
+.draw-papers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 12px; }
+.draw-swatch { display: grid; gap: 7px; justify-items: center; font-size: 13px; color: var(--ink2); text-align: center; }
+.draw-swatch > i { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; background-size: 256px; box-shadow: 0 1px 2px rgba(24, 30, 48, .2), 0 5px 12px -5px rgba(24, 30, 48, .3); color: #2B2F36; --i: 22px; } .draw-swatch > i.dark { color: #F7F3E8; } /* lint-ok 內容美術 */
+.draw-swatch[aria-pressed="true"] { color: var(--sel); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .draw-tool > svg, .draw-tag, .draw-load { transition-duration: .01s; } }
+
+/* ---------- 框：每一種都照真的樣子 ---------- */
+.draw-face { display: block; width: 100%; height: auto; }
+.draw-fr { position: relative; display: block; width: fit-content; box-shadow: 0 1px 2px rgba(20, 24, 36, .3), 0 10px 18px -8px rgba(20, 24, 36, .42); } /* lint-ok 內容美術 */
+.draw-fr > .win { position: relative; display: block; width: var(--px); }
+.draw-fr > .win > i:only-child { display: block; width: 100%; aspect-ratio: 3 / 4; }
+.draw-fr:is(.black, .white, .oak) { border-style: solid; border-width: var(--f); padding: var(--m); }
+.draw-fr.black { border-color: #3A3C43 #292B30 #1D1F23 #303238; background: #F6F3EC; } /* lint-ok 內容美術 */
+.draw-fr.white { border-color: #FCFBF8 #EAE7E0 #D9D5CC #F3F1EB; background: #FBFAF6; box-shadow: 0 0 0 1px rgba(20, 24, 36, .08), 0 1px 2px rgba(20, 24, 36, .3), 0 10px 18px -8px rgba(20, 24, 36, .42); } /* lint-ok 內容美術 */
+.draw-fr.oak { border-color: #CDA470 #B4875A #9C7146 #C0956A; background: #9C7146; } /* lint-ok 內容美術 */
+.draw-fr:is(.black, .white) > .win { box-shadow: 0 0 0 1px rgba(40, 34, 24, .16), 0 0 0 3px #FFFEFB, 0 0 0 4px rgba(40, 34, 24, .1); } /* lint-ok 內容美術 */
+.draw-fr.oak > .win { box-shadow: 0 0 0 1px rgba(40, 24, 8, .45); } /* lint-ok 內容美術 */
+.draw-fr:is(.black, .white, .oak) > .win::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 2px 3px -1px rgba(20, 24, 36, .3); } /* lint-ok 內容美術 */
+.draw-fr.scroll { padding: calc(var(--px) * .2) calc(var(--px) * .09) calc(var(--px) * .16); background: repeating-linear-gradient(0deg, rgba(120, 104, 74, .1) 0 1px, transparent 1px 3px), #D9D0BD; } /* lint-ok 內容美術 */
+.draw-fr.scroll > .win { box-shadow: 0 0 0 calc(var(--px) * .018) #A89A7C; } /* lint-ok 內容美術 */
+.draw-fr > .rod { position: absolute; left: calc(var(--px) * -.035); right: calc(var(--px) * -.035); height: calc(var(--px) * .05); border-radius: calc(var(--px) * .025); background: linear-gradient(#7A5C45, #4A3527); box-shadow: 0 2px 3px rgba(20, 24, 36, .3); } /* lint-ok 內容美術 */
+.draw-fr > .rod.a { top: calc(var(--px) * -.02); } .draw-fr > .rod.b { bottom: calc(var(--px) * -.025); left: calc(var(--px) * -.06); right: calc(var(--px) * -.06); }
+.draw-fr > .tp { position: absolute; z-index: 1; top: calc(var(--px) * -.05); width: calc(var(--px) * .24); height: calc(var(--px) * .085); min-width: 14px; min-height: 6px; background: repeating-linear-gradient(90deg, rgba(190, 160, 96, .16) 0 2px, transparent 2px 5px), rgba(238, 223, 178, .88); box-shadow: 0 1px 1px rgba(20, 24, 36, .12); } /* lint-ok 內容美術 */
+.draw-fr > .tp.a { left: calc(var(--px) * -.07); transform: rotate(-38deg); } .draw-fr > .tp.b { right: calc(var(--px) * -.07); transform: rotate(35deg); }
+.draw-seal { display: block; height: auto; overflow: visible; mix-blend-mode: multiply; pointer-events: none; }
+.draw-seal.hit { animation: draw-stamp .34s var(--ease) both; } @keyframes draw-stamp { from { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } }
+.draw-seal.ghost { opacity: .72; }
+.win > .seals { position: absolute; inset: 0; } .win > .seals:not(.live) { pointer-events: none; } .win > .seals.live { touch-action: none; cursor: grab; outline: 1px dashed rgba(180, 56, 43, .5); outline-offset: -1px; } /* lint-ok 內容美術 */
+
+/* ---------- 畫室：上面是牆，下面是桌 ---------- */
+html.wos-wide .draw-home.so-view > :is(.so-body, .so-foot) { padding-left: 0; padding-right: 0; }
+.draw-home > .so-body { padding-bottom: 40px; }
+.draw-row { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 22px; padding: 0 22px 30px; }
+.draw-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--solid2, var(--solid)); box-shadow: 0 1px 0 var(--line2), 0 4px 6px -3px rgba(24, 30, 48, .3); } /* lint-ok 內容美術 */
+.draw-work { position: relative; display: block; padding-top: var(--cord); text-align: left; }
+.draw-work::before { content: ""; position: absolute; left: 22%; right: 22%; top: 5px; height: calc(var(--cord) - 5px); border: 0 solid var(--ink3); border-width: 0 1px; opacity: .7; }
+.draw-work.tape::before { display: none; }
+.draw-work.scroll::before { left: 12%; right: 12%; border: 0; opacity: .55; background: linear-gradient(to top right, transparent calc(50% - .6px), var(--ink2) 50%, transparent calc(50% + .6px)) left / 50% 100% no-repeat, linear-gradient(to bottom right, transparent calc(50% - .6px), var(--ink2) 50%, transparent calc(50% + .6px)) right / 50% 100% no-repeat; } /* lint-ok 內容美術 */
+.draw-work > .lab { display: block; padding-top: 14px; } .draw-work > .lab > b { display: block; font: 600 14px/1.45 var(--serif); letter-spacing: .02em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draw-work > .lab > small { display: block; font-size: 12px; line-height: 1.5; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draw-morewall { padding: 6px 22px 0; text-align: center; }
+.draw-wall.bare { text-align: center; } .draw-wall.bare .draw-row { min-height: 210px; gap: 40px; } .draw-wall.bare > p { margin: -44px 0 0; font-size: 14px; color: var(--ink2); }
+.draw-ghost { position: relative; width: 96px; height: 122px; margin-top: 34px; border: 1px dashed var(--line2); } .draw-ghost::before { content: ""; position: absolute; left: 22%; right: 22%; bottom: 100%; height: 29px; border: 0 solid var(--ink3); border-width: 0 1px; opacity: .55; } .draw-ghost.b { width: 122px; height: 92px; margin-top: 49px; } .draw-ghost.b::before { height: 44px; }
+.draw-home > .so-foot { display: block; padding: 0; } .draw-home > .so-foot::before { display: none; }
+.draw-shelf { display: flex; align-items: flex-end; gap: 18px; padding: 18px 22px calc(env(safe-area-inset-bottom, 0px) + 26px); overflow-x: auto; scrollbar-width: none; background: var(--solid); box-shadow: 0 -1px 0 var(--line), 0 -12px 24px -14px rgba(24, 30, 48, .3); } .draw-shelf::-webkit-scrollbar { display: none; } /* lint-ok 內容美術 */
+.draw-stack0, .draw-loose { flex: none; display: block; text-align: left; }
+.draw-stack0 > .pile { position: relative; display: block; width: 92px; height: 122px; } .draw-stack0 > .pile > i { position: absolute; inset: 0; background: #FBFAF6; box-shadow: 0 1px 2px rgba(24, 30, 48, .24), 0 4px 8px -4px rgba(24, 30, 48, .26); } /* lint-ok 內容美術 */
+.draw-stack0 > .pile > i:nth-child(1) { transform: rotate(3.4deg) translate(3px, 1px); } .draw-stack0 > .pile > i:nth-child(2) { transform: rotate(-2.2deg) translate(-2px, 1px); }
+.draw-stack0 svg { --c: #2B2F36; position: absolute; left: 50%; top: 50%; width: 30px; height: 96px; margin: -44px 0 0 -12px; transform: rotate(38deg); } /* lint-ok 內容美術 */
+.draw-shelf b { display: block; max-width: 132px; margin-top: 12px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .draw-stack0 > b { color: var(--sel); padding-bottom: 19px; }
+.draw-shelf small { display: block; max-width: 132px; font-size: 12px; line-height: 19px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .draw-shelf small.me { color: var(--sel); font-weight: 600; }
+.draw-loose > .sheet { display: block; height: 122px; width: fit-content; transform: rotate(var(--r, 0deg)); box-shadow: 0 1px 2px rgba(24, 30, 48, .24), 0 6px 12px -6px rgba(24, 30, 48, .34); } .draw-loose > .sheet > .draw-face { width: auto; height: 100%; } /* lint-ok 內容美術 */
+.draw-loose.game > .sheet { border: 6px solid #FDFCF9; border-bottom-width: 16px; background: #FDFCF9; box-shadow: 0 1px 2px rgba(24, 30, 48, .24), 4px 3px 0 -1px #F2EFE8, 4px 3px 0 0 rgba(24, 30, 48, .1), 8px 6px 12px -4px rgba(24, 30, 48, .3); } /* lint-ok 內容美術 */
+.draw-rest { flex: none; align-self: stretch; min-width: 92px; font-size: 14px; font-weight: 600; color: var(--sel); }
+.draw-folded { display: flex; flex-direction: column; height: 100%; background: #FAF9F5; } .draw-folded > i { flex: 1; display: grid; place-items: center; font-size: 11px; font-style: normal; color: #4F5764; border-top: 1px dashed rgba(60, 70, 88, .3); } .draw-folded > i:first-child { border-top: 0; } .draw-folded > i.done { background: #ECE8DE; } .draw-folded > i:nth-child(even).done { background: #E4DFD3; } .draw-folded > i > span { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* lint-ok 內容美術 */
+.draw-none { padding: 40px 32px; text-align: center; } .draw-none > .pic { position: relative; height: 300px; overflow: hidden; margin-bottom: 26px; border-bottom: 1px solid var(--line2); } .draw-none .paper { position: absolute; left: 50%; top: 14px; width: 190px; height: 253px; margin-left: -95px; background: #FBFAF6; transform: rotate(-2.4deg); box-shadow: 0 1px 2px rgba(24, 30, 48, .24), 0 18px 34px -14px rgba(24, 30, 48, .36); } /* lint-ok 內容美術 */
+.draw-none .pic > span { position: absolute; bottom: -34px; left: 50%; --c: #35618E; } .draw-none .pic svg { display: block; width: 50px; height: 160px; } .draw-none .pencil { margin-left: -128px; transform: rotate(-9deg); } .draw-none .brush { margin-left: -24px; --c: #C4523B; transform: rotate(3deg); } .draw-none .marker { margin-left: 74px; --c: #E0A83C; transform: rotate(11deg); } /* lint-ok 內容美術 */
+.draw-none h2 { font: 600 21px/1.5 var(--serif); } .draw-none p { margin: 6px 0 24px; font-size: 15px; color: var(--ink2); }
+@media (min-width: 760px) { .draw-row { gap: 44px; padding: 0 40px 44px; } .draw-shelf { gap: 28px; padding-left: 40px; padding-right: 40px; } .draw-loose > .sheet, .draw-stack0 > .pile { height: 168px; } .draw-stack0 > .pile { width: 126px; } .draw-stack0 svg { width: 40px; height: 128px; margin: -58px 0 0 -16px; } .draw-shelf :is(b, small) { max-width: 180px; } .draw-work > .lab > b { font-size: 16px; } .draw-work > .lab > small { font-size: 13px; } }
+
+/* ---------- 拿一張紙 ---------- */
+.draw-hold { display: grid; place-items: center; height: 226px; margin: 2px 0 18px; } .draw-hold > .sheet { position: relative; height: calc(212px * var(--tall)); background-size: 200px; box-shadow: 0 1px 2px rgba(24, 30, 48, .24), 0 16px 30px -14px rgba(24, 30, 48, .4); } /* lint-ok 內容美術 */
+.draw-hold > .sheet > i { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(60, 70, 88, .42); } .draw-hold > .sheet.dark > i { border-color: rgba(230, 236, 246, .5); } .draw-hold .q { position: absolute; inset: 0; display: grid; place-items: center; font: 700 92px/1 var(--serif); color: #C4523B; } /* lint-ok 內容美術 */
+.draw-how { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 var(--pad); }
+.draw-how > button { display: grid; gap: 7px; justify-items: center; font-size: 13.5px; color: var(--ink2); } .draw-how b { font-weight: 500; }
+.draw-how .pv { width: 100%; background: #FBFAF6; box-shadow: 0 0 0 1px var(--line), 0 3px 8px -4px rgba(24, 30, 48, .3); } .draw-how .pv > svg { display: block; width: 100%; height: auto; } /* lint-ok 內容美術 */
+.draw-how > [aria-checked="true"] { color: var(--sel); } .draw-how > [aria-checked="true"] b { font-weight: 600; } .draw-how > [aria-checked="true"] .pv { box-shadow: 0 0 0 2.5px var(--acc-fill), 0 3px 8px -4px rgba(24, 30, 48, .3); } /* lint-ok 內容美術 */
+.draw-say { margin: 14px var(--pad) 18px; font-size: 14px; line-height: 1.6; text-align: center; color: var(--ink2); }
+.draw-set { margin: 0 var(--pad) 20px; } .draw-set > b { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.draw-pose .so-seg > button { min-height: 44px; color: var(--ink); }
+.draw-sizes { display: flex; justify-content: space-between; gap: 4px; padding: 0 var(--pad); margin-bottom: 18px; } .draw-sizes > button { flex: 1; display: grid; gap: 6px; justify-items: center; font-size: 13px; color: var(--ink2); } .draw-sizes > button > i { align-self: center; border: 1.5px solid var(--ink3); border-radius: 1px; } .draw-sizes > button { grid-template-rows: 48px auto; }
+.draw-sizes > [aria-checked="true"] { color: var(--sel); font-weight: 600; } .draw-sizes > [aria-checked="true"] > i { border-color: var(--acc-fill); background: var(--acc-soft); }
+.draw-papers.row { display: flex; gap: 14px; margin-bottom: 22px; padding: 2px var(--pad) 10px; overflow-x: auto; scrollbar-width: none; } .draw-papers.row::-webkit-scrollbar { display: none; } .draw-papers.row > .draw-swatch { flex: none; width: 58px; } .draw-papers.row > .draw-swatch > i { aspect-ratio: 1; }
+
+/* ---------- 掛起來的一張 ---------- */
+html.wos-wide .draw-show.so-view > .so-body { padding-left: 0; padding-right: 0; }
+.draw-show > .so-body { padding-top: 0; padding-bottom: 12px; } .draw-show > .so-body > .so-in { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.draw-stand.big { position: relative; } .draw-stand.big::before { content: ""; position: absolute; left: calc(50% - var(--px, 200px) * .3); right: calc(50% - var(--px, 200px) * .3); bottom: calc(100% - 22px); height: 70vh; border: 0 solid var(--ink3); border-width: 0 1px; opacity: .55; } .draw-stand.big.tape::before { display: none; } .draw-stand.big.scroll::before { left: 50%; right: auto; border-width: 0 0 0 1px; }
+.draw-stand { display: grid; place-items: center; padding: 20px 0 30px; } .draw-stand.big { padding: 22px 0 30px; } .draw-stand.big .draw-fr { box-shadow: 0 2px 3px rgba(20, 24, 36, .28), 0 26px 40px -18px rgba(20, 24, 36, .5); } /* lint-ok 內容美術 */
+.draw-card { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 12px; width: fit-content; min-width: 236px; max-width: calc(100% - 2 * var(--pad)); margin: 0 auto; padding: 15px 8px 15px 20px; background: var(--solid); box-shadow: 0 1px 2px rgba(24, 30, 48, .16), 0 4px 10px -5px rgba(24, 30, 48, .24); } /* lint-ok 內容美術 */
+.draw-card > .x { flex: 1; min-width: 0; } .draw-card h2 { font: 600 19px/1.45 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .draw-card p { font-size: 14px; line-height: 1.65; color: var(--ink); } .draw-card p.m { font-size: 12.5px; color: var(--ink2); }
+.draw-like { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 44px; font-size: 13px; color: var(--ink2); --i: 21px; } .draw-like[aria-pressed="true"] { color: var(--bad); }
+.draw-frames { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0 var(--pad) 18px; } .so-sb .draw-frames { padding: 6px 0 20px; }
+.draw-frames > button { display: grid; grid-template-rows: 92px auto; justify-items: center; gap: 6px; padding: 4px 0 8px; border-radius: 12px; font-size: 13px; color: var(--ink2); } .draw-frames .pv { align-self: center; }
+.draw-frames > [aria-checked="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); }
+.draw-poster { position: absolute; left: -9999px; top: 0; display: grid; justify-items: center; padding: 64px 72px 44px; width: max-content; background: #E9E6E0; } .draw-poster > b { margin-top: 34px; font: 600 20px/1.5 var(--serif); color: #2B2F36; } .draw-poster > small { font-size: 13px; color: #6A7280; } /* lint-ok 內容美術 */
+
+/* ---------- 縮時 ---------- */
+.draw-cinema > .so-body { overflow: hidden; padding: 0; } .draw-cinema > .so-body > .so-in { height: 100%; display: flex; flex-direction: column; }
+html.wos-wide .draw-cinema.so-view > .so-body { padding-left: 0; padding-right: 0; }
+.draw-screen { flex: 1; min-height: 0; display: grid; place-items: center; }
+.draw-film { position: relative; background-size: calc(512px * var(--u)); box-shadow: 0 1px 2px rgba(24, 30, 48, .24), 0 18px 34px -14px rgba(24, 30, 48, .4); } .draw-still { position: absolute; inset: 0; width: 100%; height: 100%; } /* lint-ok 內容美術 */
+.draw-reel { flex: none; width: 100%; max-width: 620px; margin: 0 auto; padding: 10px 20px calc(env(safe-area-inset-bottom, 0px) + 30px); } .draw-reel > .b { display: flex; align-items: center; gap: 10px; }
+.draw-credit { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 0 4px 6px; font-size: 14px; } .draw-credit > small { margin-left: auto; font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; } .draw-credit > b { font-weight: 600; }
+.draw-play { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); --i: 22px; } .draw-reel .t { flex: none; min-width: 34px; font-size: 13px; text-align: right; color: var(--ink2); font-variant-numeric: tabular-nums; } .draw-speed { flex: none; width: 46px; height: 44px; font: 600 14px/1 var(--latin); color: var(--sel); }
+.draw-rec { text-align: center; } .draw-rec > b { display: block; padding: 14px 0 22px; font: 600 34px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+
+/* ---------- 一人一筆、接力 ---------- */
+.draw-turn { display: flex; align-items: center; gap: 6px; min-height: 38px; } .draw-turn > span { opacity: .45; border-radius: 50%; } .draw-turn > span.on { opacity: 1; box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc-fill); } .draw-turn > b { margin-left: 8px; font-size: 15px; font-weight: 600; } .draw-turn.me > b { color: var(--sel); } .draw-turn > small { margin-left: auto; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.draw-crease { position: absolute; inset: 0; pointer-events: none; } .draw-crease::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--at); background: linear-gradient(rgba(40, 48, 66, .13), rgba(40, 48, 66, .03) 82%, rgba(40, 48, 66, .16)); } .draw-crease::after { content: ""; position: absolute; left: 0; right: 0; top: var(--at); border-top: 1px dashed rgba(60, 70, 88, .55); } .draw-crease.none { display: none; } .draw-edge { position: absolute; left: 0; top: 0; width: 100%; } /* lint-ok 內容美術 */
+.draw-accordion { width: var(--w); margin: 34px auto 18px; perspective: 1000px; transform-style: preserve-3d; } .draw-accordion::after { content: ""; display: block; height: 0; }
+.draw-accordion > .pan { position: relative; display: grid; place-items: center; background-size: 220px; margin-bottom: var(--up); transform: translateZ(var(--z)) rotateX(-24deg); transform-origin: top; } .draw-accordion > .pan.odd { transform: rotateX(24deg); } .draw-accordion > .pan::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(40, 48, 66, .02), rgba(40, 48, 66, .14)); } .draw-accordion > .pan.odd::after { background: linear-gradient(rgba(40, 48, 66, .13), rgba(40, 48, 66, .01)); } /* lint-ok 內容美術 */
+.draw-accordion > .pan.back::after { background: linear-gradient(rgba(96, 84, 58, .12), rgba(96, 84, 58, .26)); } .draw-accordion > .pan.now::after { background: none; box-shadow: inset 0 0 0 2px var(--acc-fill); } .draw-accordion .who { position: relative; z-index: 1; display: grid; justify-items: center; gap: 6px; font-size: 14px; color: #3B4252; } .draw-accordion .who > b { font-weight: 600; } /* lint-ok 內容美術 */
+.draw-unfold { position: relative; width: var(--w); margin: 22px auto 0; perspective: 1100px; box-shadow: 0 20px 36px -20px rgba(24, 30, 48, .5); } .draw-unfold > .pan { position: relative; transform: rotateX(-88deg); transform-origin: top; opacity: 0; transition: transform .4s var(--ease), opacity .12s; } .draw-unfold > .pan.on { transform: none; opacity: 1; } .draw-unfold .leaf { display: block; width: 100%; height: 100%; } /* lint-ok 內容美術 */
+.draw-unfold .by { position: absolute; right: 8px; bottom: 6px; padding: 1px 8px; border-radius: 9px; font-size: 12px; color: #fff; background: rgba(28, 34, 48, .62); } /* lint-ok 內容美術 */
+@media (prefers-reduced-motion: reduce) { .draw-unfold > .pan { transition-duration: .01s; } .draw-seal.hit { animation-duration: .01s; } }
+
+/* ---------- 你畫我猜 ---------- */
+.draw-topic { display: flex; align-items: center; gap: 12px; min-height: 52px; } .draw-topic > small { font-size: 12.5px; color: var(--ink2); } .draw-topic > b { flex: 1; min-width: 0; font: 600 24px/1.35 var(--serif); letter-spacing: .06em; }
+.draw-time { position: relative; display: flex; align-items: center; gap: 10px; height: 24px; } .draw-time[hidden] { display: none; } .draw-time > i { flex: 1; height: 4px; border-radius: 2px; background: var(--acc-fill); transform-origin: 0 50%; } .draw-time > b { flex: none; min-width: 30px; text-align: right; font: 600 17px/1 var(--serif); font-variant-numeric: tabular-nums; } .draw-time.hot > i { background: var(--bad); } .draw-time.hot > b { color: var(--bad); }
+.draw-slips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px; min-height: 44px; align-items: center; scrollbar-width: none; } .draw-slips::-webkit-scrollbar { display: none; } .draw-slips:empty { min-height: 0; padding: 0; }
+.slip { position: relative; flex: none; display: flex; align-items: baseline; gap: 6px; min-height: 36px; padding: 7px 12px; font-size: 15px; color: #2E3542; background: #FCFAF3; box-shadow: 0 1px 2px rgba(24, 30, 48, .22); } .slip > small { font-size: 12px; color: #69707D; } .slip > b { font-weight: 500; } .slip > em { font-size: 12px; font-style: normal; font-weight: 600; color: #9A5B0E; } .slip.hit { background: #DDEBDD; } .slip.hit > b { font-weight: 600; color: #23553A; } button.slip { min-height: 44px; } /* lint-ok 內容美術 */
+.draw-slips.all { flex-wrap: wrap; justify-content: center; overflow: visible; margin: 0 var(--pad) 20px; }
+.draw-cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 46px)); justify-content: center; } .draw-cells > i { display: grid; place-items: center; aspect-ratio: 1; margin-left: -1px; font: 600 26px/1 var(--serif); color: var(--ink); background: var(--solid); border: 1px solid color-mix(in srgb, var(--bad) 46%, transparent); }
+.draw-cells.big { grid-template-columns: repeat(var(--n), minmax(0, 58px)); } .draw-cells.big > i { font-size: 34px; }
+.draw-answer { display: grid; gap: 12px; }
+.draw-watch > .so-body { overflow: hidden; padding: 0; } .draw-watch > .so-body > .so-in { height: 100%; display: flex; flex-direction: column; } .draw-watch .draw-table { cursor: default; } .draw-note.mid { bottom: 50%; }
+html.wos-wide .draw-watch.so-view > .so-body { padding-left: 0; padding-right: 0; }
+.draw-score { margin: 4px var(--pad) 26px; border-top: 1px solid var(--line2); } .draw-score > div { display: flex; align-items: center; gap: 12px; min-height: 58px; border-bottom: 1px solid var(--line2); } .draw-score > div > b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draw-tally { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 62%; color: var(--ink); } .draw-tally > svg { width: 27px; height: 29px; } .draw-tally > i { font-size: 13px; font-style: normal; color: var(--ink3); }
+.draw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 22px 18px; padding: 0 var(--pad); } .draw-qa { display: block; text-align: center; } .draw-qa > .pv { display: block; padding: 8px 8px 0; background: #FDFCF9; box-shadow: 0 1px 2px rgba(24, 30, 48, .22), 0 8px 14px -8px rgba(24, 30, 48, .34); } .draw-qa > b { display: block; padding: 7px 8px 9px; font: 600 17px/1.4 var(--serif); letter-spacing: .06em; color: #2E3542; background: #FDFCF9; box-shadow: 0 1px 2px rgba(24, 30, 48, .22), 0 8px 14px -8px rgba(24, 30, 48, .34); clip-path: inset(0 -20px -20px -20px); } .draw-qa > small { display: block; margin-top: 8px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); } /* lint-ok 內容美術 */
+.draw-words { display: flex; justify-content: center; gap: 16px; padding: 16px var(--pad) 26px; } .draw-words > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 14px; width: 96px; min-height: 270px; padding: 24px 6px 16px; color: #2E3542; background: #FCFAF3; box-shadow: 0 1px 2px rgba(24, 30, 48, .24), 0 12px 20px -12px rgba(24, 30, 48, .4); transition: transform .2s var(--ease); } .draw-words b { font: 600 29px/1.2 var(--serif); letter-spacing: .1em; writing-mode: vertical-rl; } .draw-words small { font-size: 12px; line-height: 1.5; color: #69707D; } .draw-words > button::before { content: ""; position: absolute; left: 50%; top: 9px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 1px 1px rgba(24, 30, 48, .35); } .draw-words > [aria-checked="true"] { transform: translateY(-10px); box-shadow: 0 0 0 2.5px var(--acc-fill), 0 20px 26px -14px rgba(24, 30, 48, .5); } /* lint-ok 內容美術 */
+.draw-tools2 { display: flex; justify-content: center; gap: 10px; margin-bottom: 26px; }
+.draw-answered { display: grid; justify-items: center; gap: 22px; padding: 14px var(--pad) 2px; } .draw-answered > .pv { width: min(400px, 100%); padding: 12px; background: #FDFCF9; box-shadow: 0 1px 2px rgba(24, 30, 48, .22), 0 18px 30px -16px rgba(24, 30, 48, .44); } .draw-answered > .draw-cells { width: 100%; margin-top: -52px; } .draw-answered > .draw-cells > i { box-shadow: 0 6px 12px -6px rgba(24, 30, 48, .3); } .draw-result > .so-body > .so-in { display: flex; flex-direction: column; justify-content: center; min-height: 100%; } /* lint-ok 內容美術 */

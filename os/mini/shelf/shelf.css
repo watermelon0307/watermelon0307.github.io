@@ -1,0 +1,15 @@
+/* 坑單、片單、書單共用的小東西（os/mini/shelf/）：海報、並排的欄位、長清單的尾巴 */
+.shelf-bill { display: block; position: relative; overflow: hidden; aspect-ratio: 2 / 3; border-radius: 3px; background: var(--well); }
+.shelf-bill > svg, .shelf-bill > .so-pic, .shelf-bill > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.shelf-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; margin-top: 20px; }
+.shelf-pair:first-child { margin-top: 0; }
+.shelf-pair > .so-fld + .so-fld { margin-top: 0; }
+.shelf-pair + .so-fld, .shelf-tips + .so-fld, .shelf-tips + .shelf-pair { margin-top: 20px; }
+.shelf-tips { margin-top: 10px; }
+.shelf-pair .so-step { width: 100%; } .shelf-pair .so-step > button { height: 48px; } .shelf-pair .so-step > output { flex: 1; font-size: 16px; }
+.shelf-seg > .so-seg > button { min-height: 44px; } .shelf-seg > .so-seg > [aria-selected="false"] { color: color-mix(in srgb, var(--ink) 74%, var(--ink2)); }
+.so-fld + .so-list, .shelf-tips + .so-list { margin-top: 20px; }
+.shelf-more { height: 1px; }
+/* 用照片當封面 */
+.shelf-photo { position: relative; display: block; flex: none; width: 100%; overflow: hidden; border-radius: 2px 4px 4px 2px; background: var(--surface2); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .15), 0 1px 1px rgba(0, 0, 0, .1), 0 9px 16px -9px rgba(0, 0, 0, .42); }   /* lint-ok 內容美術 */
+.shelf-photo > .so-pic, .shelf-photo img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }

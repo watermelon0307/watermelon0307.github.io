@@ -1,0 +1,106 @@
+/* 共同週報（os/mini/weekly.mjs、collage/press.mjs）。報紙是一張真的紙：墨、紙色、網點、套色都不跟佈景換，只有夜裡紙暗一點。 */
+.wk-page, .wk-probe {
+  --np-num: "WarmthDidone", "Playfair Display", var(--np-song);
+  --np-ink: #26221e; --np-soft: #655c4f; --np-line: rgba(38, 34, 30, .5); --np-paper: #efe9db;   /* lint-ok 內容美術 */
+}
+html.wk-night .wk-page:not(.shot) { --np-paper: #d2cbbb; --np-soft: #554d42; }   /* lint-ok 內容美術 */
+.wk-page { position: relative; display: block; box-sizing: border-box; color: var(--np-ink); background-color: var(--np-paper); font: 400 14px/1.5 var(--np-song); text-align: left; -webkit-text-size-adjust: 100%; box-shadow: 0 1px 2px rgba(40, 34, 28, .2), 0 18px 34px -20px rgba(40, 34, 28, .5); }   /* lint-ok 紙的影子 */
+.wk-page.shot { box-shadow: none; }
+.wk-page :is(h2, h3, p, figure, ul, dl, dd) { margin: 0; padding: 0; }
+.wk-probe { position: absolute; left: 0; top: 0; width: max-content; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.wk-page .tl { display: flex; flex-direction: row-reverse; } .wk-page .tl-c { flex: none; display: flex; flex-direction: column; box-sizing: border-box; } .wk-page .tl-c.low { justify-content: flex-end; }
+.wk-page .tl-c > i { flex: none; display: block; width: 1.04em; margin: 0 auto; font-style: normal; text-align: center; letter-spacing: 0; word-break: break-all; overflow-wrap: anywhere; } .wk-page .tl-c > .d { width: max-content; align-self: center; white-space: nowrap; font-variant-numeric: lining-nums; } .wk-page .tl-c > .d3 { transform: scaleX(.66); margin: 0 -.4em; } .wk-page .tl-c > .l { width: 1em; writing-mode: vertical-rl; white-space: nowrap; }
+.wk-page .ghost { color: var(--np-soft); }
+.wk-hit { position: absolute; inset: -3px; z-index: 2; border-radius: 3px; }
+@media (hover: hover) { .wk-hit:hover { background: rgba(38, 34, 30, .06); } }   /* lint-ok 內容美術 */
+
+/* ── 頭版 ── */
+.wk-top { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 6px; margin-bottom: 12px; border-bottom: 3px solid var(--np-ink); box-shadow: 0 2px 0 var(--np-paper), 0 3px 0 var(--np-ink); font: 500 11px/1.4 var(--np-hei); white-space: nowrap; }
+.big > .wk-top { font-size: 12px; margin-bottom: 16px; }
+.wk-band { position: relative; display: flex; flex-direction: row-reverse; justify-content: flex-start; }
+.wk-mast { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; margin-left: 8px; padding: 10px 0 9px; color: var(--np-paper); }
+.big .wk-mast { margin-left: 14px; }
+.wk-mast::after { content: ''; position: absolute; inset: 3px; border: 1px solid var(--np-paper); opacity: .6; pointer-events: none; }
+.wk-mast > b { align-items: flex-start; justify-content: center; font-weight: 700; }
+.wk-mast > .wk-no { padding-top: 7px; font-family: var(--np-hei); font-weight: 500; }
+.wk-lead { position: relative; flex: none; display: flex; flex-direction: row-reverse; height: 100%; }
+.wk-hl { display: flex; flex-direction: row-reverse; height: 100%; font-weight: 900; }
+.wk-sub { height: calc(100% - 20px); margin: 10px 5px 0 0 !important; padding-right: 6px !important; border-right: 1px solid var(--np-line); display: flex; flex-direction: row-reverse; font-family: var(--np-kai); }
+.wk-two { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; }
+.wk-line { position: absolute; left: 6px; right: 6px; top: 50%; border-top: 1px solid var(--np-line); }
+.wk-win { position: relative; flex: none; display: flex; flex-direction: row-reverse; font-family: var(--np-song); }
+.wk-win > .wk-hit { inset: 0; }
+.wk-tier { position: relative; display: flex; flex-direction: row-reverse; }
+.wk-tier.cut::before { content: ''; position: absolute; left: 0; right: 0; top: -9px; border-top: 1px solid var(--np-line); }
+.wk-fill { flex: 1; display: grid; place-items: center; }
+.wk-fig { position: relative; flex: none; } .wk-band > .wk-fig { margin-right: auto; }
+.wk-plate { display: block; background: rgba(38, 34, 30, .09); opacity: .4; } .wk-plate.ok { opacity: 1; transition: opacity .2s var(--ease); } .shot .wk-plate { background: none; opacity: 1; transition: none; }   /* lint-ok 內容美術 */
+.wk-cut { display: block; opacity: .82; }
+.wk-fig > figcaption { padding-top: 5px; font: 400 11.5px/1.45 var(--np-hei); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.wk-fig em, .wk-solo em { font-style: normal; color: var(--np-soft); }
+
+/* ── 內頁 ── */
+.wk-b { position: relative; margin-top: 18px; } .big > .wk-b { margin-top: 22px; }
+.wk-pair { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: stretch; margin-top: 22px; } .wk-pair > div { position: relative; flex: none; }
+.wk-tag { flex: none; display: grid; place-items: center; width: 24px; font: 700 13.5px/1 var(--np-hei); color: var(--np-paper); background: var(--np-ink); } .wk-tag.go { width: 6px; }
+.wk-week { display: flex; flex-direction: row-reverse; border-top: 3px solid var(--np-ink); border-bottom: 1px solid var(--np-ink); } .wk-week + .wk-week { border-top: 0; }
+.wk-week > .day { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; min-width: 28px; padding: 8px 0 10px; border-right: 1px solid var(--np-line); } .wk-week > .day:last-child { border-right: 0; }
+.wk-week b { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 8px; font: 900 14px/20px var(--np-song); } .wk-week b > span { width: 20px; text-align: center; color: var(--np-paper); background: var(--np-ink); } .wk-week .off b > span { background: var(--spot); }
+.wk-week b > small { font: 400 12px/1 var(--np-num); }
+.wk-week .txt { display: flex; flex-direction: row-reverse; } .wk-week .txt > p + p { margin-right: 3px; }
+.wk-say { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; justify-content: center; border: 12px solid transparent; border-image-slice: 12; border-image-repeat: round; }
+.wk-say > .ln { display: flex; flex-direction: row-reverse; justify-content: space-around; padding: 10px 2px; } .wk-say > .ln + .ln { border-top: 1px solid var(--np-line); }
+.wk-say h3 { flex: none; margin: 0 2px 0 4px; padding-left: 7px; border-left: 3px double var(--np-line); font: 700 20px/1.2 var(--np-kai); color: var(--spot); }
+.wk-say .one { position: relative; flex: none; display: flex; flex-direction: row-reverse; padding: 0 6px; font-family: var(--np-kai); } .wk-say .one + .one { border-right: 1px dotted var(--np-line); }
+.wk-say .one > small { display: flex; align-items: flex-end; font: 400 12px/1 var(--np-hei); color: var(--np-soft); }
+.wk-say .no > p { color: var(--np-soft); }
+.wk-row { display: flex; align-items: flex-start; } .wk-row + .wk-row { margin-top: 10px; }
+.wk-solo { display: flex; align-items: flex-end; gap: 10px; } .wk-solo > p { font-family: var(--np-hei); }
+.wk-cap { display: flex; align-items: center; gap: 10px; font: 700 14px/1.3 var(--np-hei); letter-spacing: .08em; } .wk-cap::after { content: ''; flex: 1; height: 3px; border: 1px solid var(--np-ink); border-width: 1px 0; }
+.wk-num { display: flex; align-items: flex-end; gap: 14px; margin-top: 10px; } .wk-num > dl { flex: 1; display: grid; gap: 14px 0; }
+.wk-num dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: center; min-width: 0; padding: 0 3px; border-left: 1px solid var(--np-line); } .wk-num dl > div:first-child { border-left: 0; }
+.wk-num dd { font: 700 24px/1.1 var(--np-num); white-space: nowrap; } .wk-num dd.long { font-size: 17px; line-height: 26px; } .wk-num dd > small { margin-left: 1px; font: 400 11px/1 var(--np-hei); }
+.wk-num dt { margin-top: 5px; font: 400 11.5px/1.35 var(--np-hei); text-align: center; color: var(--np-soft); text-wrap: balance; }
+.wk-bars { flex: none; display: flex; align-items: flex-end; gap: 4px; } .wk-bars > i { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; width: 11px; font-style: normal; } .wk-bars em { width: 9px; background: repeating-linear-gradient(0deg, var(--np-ink) 0 1px, transparent 1px 2.5px); } .wk-bars .top > em { background: var(--spot); } .wk-bars small { font: 400 11px/1.1 var(--np-hei); }
+.wk-next { list-style: none; margin-top: 4px !important; } .wk-next > li { display: flex; align-items: baseline; gap: 9px; padding: 6px 0; border-bottom: 1px dotted var(--np-line); } .wk-next > li:last-child { border-bottom: 0; }
+.wk-next b { flex: none; min-width: 40px; font: 700 16px/1.3 var(--np-num); } .wk-next span { flex: none; font: 400 12px/1.4 var(--np-hei); } .wk-next p { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow-wrap: anywhere; } .wk-next small { flex: none; font: 400 13px/1.4 var(--np-num); }
+.wk-ads { display: flex; flex-flow: row-reverse wrap; gap: 8px; } .wk-ad { flex: 1 0 auto; box-sizing: border-box; display: flex; flex-direction: row-reverse; gap: 8px; min-width: 0; padding: 10px 9px; border: 3px double var(--np-ink); }
+.wk-ad > h3 { font: 900 18px/1.2 var(--np-song); } .wk-ad > small { display: flex; align-items: flex-end; margin-right: auto; font: 400 12.5px/1.3 var(--np-kai); }
+.wk-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 7px; border-top: 1px solid var(--np-ink); font: 400 11px/1.5 var(--np-hei); color: var(--np-soft); }
+
+/* ── 校樣：還沒出刊的樣子。四角的裁切線、上下的套準標記，出刊之後就裁掉了 ── */
+html.wos-wide .wk-view.so-view > .so-body { padding-left: 0; padding-right: 0; }
+.wk-say2 { margin: 0 20px 12px; font-size: 13.5px; line-height: 1.6; text-align: center; color: var(--ink2); text-wrap: balance; }
+.wk-desk { position: relative; width: max-content; margin: 0 auto; }
+.wk-desk.proof { padding: 20px 12px; }
+.wk-desk > i { position: absolute; background: var(--ink3); opacity: .75; } .wk-desk > .v { width: 1px; height: 13px; } .wk-desk > .h { height: 1px; width: 8px; }
+.wk-desk > .t { top: 2px; } .wk-desk > .b { bottom: 2px; } .wk-desk > .l { left: 12px; } .wk-desk > .r { right: 12px; } .wk-desk > .h.l { left: 1px; } .wk-desk > .h.r { right: 1px; } .wk-desk > .h.t { top: 20px; } .wk-desk > .h.b { bottom: 20px; }
+.wk-reg { position: absolute; left: calc(50% - 6px); width: 12px; height: 12px; color: var(--ink3); } .wk-reg.t { top: 3px; } .wk-reg.b { bottom: 3px; }
+.wk-inks { position: absolute; right: 26px; bottom: 5px; display: flex; gap: 2px; } .wk-inks > i { width: 9px; height: 9px; }
+.wk-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 20px 0; }
+.wk-signed { margin: 20px 24px 0; font-size: 13px; line-height: 1.7; text-align: center; color: var(--ink2); }
+.wk-seen { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-bottom: 4px; font-size: 14px; line-height: 1.4; color: var(--ink2); } .wk-seen b { font-weight: 600; color: var(--ink); } .wk-seen .so-i { color: var(--sel); }
+
+/* ── 架上：折起來的報紙，看得到上半版 ── */
+html.wos-wide .wk-rack.so-view > .so-body { padding-left: 0; padding-right: 0; }
+.wk-fold { position: relative; display: block; overflow: hidden; border-radius: 1px 1px 3px 3px; background: #efe9db; box-shadow: 0 1px 2px rgba(40, 34, 28, .22); }   /* lint-ok 紙的影子 */
+html.wk-night .wk-fold { background: #d2cbbb; }   /* lint-ok 內容美術 */
+.wk-fold > .wk-page { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: none; }
+.wk-fold::after { content: ''; position: absolute; inset: auto 0 0; height: 9%; background: linear-gradient(rgba(70, 58, 42, 0), rgba(70, 58, 42, .07) 60%, rgba(70, 58, 42, .3)); }   /* lint-ok 折起來那一邊的陰影 */
+.wk-pile { position: relative; display: block; padding-bottom: 7px; }
+.wk-pile::before, .wk-pile::after { content: ''; position: absolute; left: 0; right: 0; height: 10px; border-radius: 0 0 3px 3px; background: #ddd5c3; box-shadow: 0 1px 2px rgba(40, 34, 28, .2); }   /* lint-ok 底下那幾層紙 */
+.wk-pile::before { bottom: 0; transform: rotate(.25deg); background: #cfc6b3; box-shadow: 0 1px 2px rgba(40, 34, 28, .26), 0 14px 24px -12px rgba(40, 34, 28, .5); } .wk-pile::after { bottom: 3px; }   /* lint-ok 底下那幾層紙 */
+.wk-pile > .wk-fold { z-index: 1; }
+html.wk-night .wk-pile::before { background: #aaa291; } html.wk-night .wk-pile::after { background: #bab2a1; }   /* lint-ok 內容美術 */
+.wk-now { display: grid; justify-items: center; padding: 4px 20px 0; }
+.wk-tell { display: grid; justify-items: center; } .wk-tell > h2 { margin-top: 24px; font: 700 21px/1.4 var(--serif); letter-spacing: .03em; text-align: center; } .wk-tell > p { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--ink2); text-align: center; max-width: 300px; text-wrap: balance; } .wk-tell > .so-btn { margin-top: 20px; min-width: 176px; }
+.wk-old { margin: 40px var(--side) 0; } .wk-old > h2 { margin: 0 0 16px; font: 700 17px/1.4 var(--serif); letter-spacing: .04em; }
+.wk-shelf { display: grid; align-items: start; } .wk-issue { display: block; width: 100%; text-align: left; } .wk-issue > b { display: block; margin-top: 12px; font: 600 15px/1.4 var(--serif); } .wk-issue > small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--ink2); }
+@media (min-width: 900px) { .wk-now { grid-template-columns: auto minmax(0, 320px); justify-content: center; align-items: center; column-gap: 48px; } }
+
+/* ── 改東西的面板 ── */
+.wk-spots { display: flex; flex-wrap: wrap; gap: 12px; } .wk-spots > button { width: 44px; height: 44px; border-radius: 50%; border: 4px solid var(--solid); box-shadow: 0 0 0 1px var(--line2); } .wk-spots > [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--sel); }
+.wk-sheet .so-seg > button { min-height: 44px; color: var(--ink); }
+.wk-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 8px; } .wk-pick > button { display: block; width: 100%; text-align: left; } .wk-pick .so-pic { width: 100%; aspect-ratio: 1; border-radius: 6px; } .wk-pick span { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--ink2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .wk-pick .top { color: var(--sel); font-weight: 600; }
+.wk-other { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-sm); font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); background: var(--well); }
+.wk-big { display: block; width: 100%; max-height: 300px; object-fit: contain; border-radius: 6px; }

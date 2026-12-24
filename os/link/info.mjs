@@ -22,7 +22,7 @@ export default function (X) {
       at('head'),
       section('聊天內容', list(act('files', { icon: 'folder', title: '檔案' }), act('saved', { icon: 'star', title: '收藏' }), act('export', { icon: 'download', title: '匯出文字紀錄' }))),
       at('main'),
-      section('外觀', list(act('bg-set', { icon: 'image', title: '聊天背景', value: bg ? '已設定' : '' }), bg && act('bg-clear', { icon: 'undo', title: '恢復預設背景', chevron: false }), act('bubble', { icon: 'message', title: '氣泡' }))),
+      !old ? section('外觀', list(act('bubble', { icon: 'palette', title: '聊天外觀', value: X.skinNote?.(C) }))) : section('外觀', list(act('bg-set', { icon: 'image', title: '聊天背景', value: bg ? '已設定' : '' }), bg && act('bg-clear', { icon: 'undo', title: '恢復預設背景', chevron: false }), act('bubble', { icon: 'message', title: '氣泡' }))),
       section('AI', list(act('scope', { icon: 'shield', title: 'AI 授權與世界書' }))),
       old && legacy(X, i, ms),
       at('tail'),

@@ -1,0 +1,254 @@
+/* 通訊錄、好友頁、申請、標籤分組、群聊（os/social/contacts|friend|requests|tags|members|groups.mjs）。類別以 pe- 開頭。
+   共同的語言是信件：通訊簿的字母、明信片、郵票、郵戳、紙標籤。顏色只走變數，六種色調都跟著換。 */
+
+/* ── 通訊錄 ── 左邊一欄放字母與圖示，右邊放人；沒有卡片，只有細線 */
+.pe-doors { margin: 0 var(--pad) 10px; }
+.pe-door { position: relative; display: flex; align-items: center; width: 100%; min-height: 48px; padding: 4px 0; font-size: 16px; }
+.pe-door > .so-i { width: 40px; --i: 21px; height: 21px; padding-right: 18px; color: var(--ink2); }
+.pe-door > span:nth-child(2) { flex: 1; min-width: 0; }
+.pe-door + .pe-door::before { content: ""; position: absolute; left: 40px; right: 0; top: 0; height: 1px; background: var(--line); }
+.pe-door > .end { display: flex; align-items: center; gap: 8px; }
+.pe-door > .end > i { font-style: normal; font-size: 13.5px; color: var(--ink2); }
+.pe-shelf { display: grid; grid-template-columns: 40px minmax(0, 1fr); margin: 0 var(--pad); }
+.pe-ini { position: sticky; top: 0; align-self: start; height: 56px; display: flex; align-items: center; font: 600 25px/1 var(--latin); color: var(--ink2); }
+.pe-ini > .so-i { color: var(--ink2); }
+.pe-names { border-top: 1px solid var(--line); }
+.pe-book.name > .pe-shelf { content-visibility: auto; contain-intrinsic-size: auto var(--h, 300px); }
+.pe-who { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 6px 0; text-align: left; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pe-who.two { min-height: 64px; }
+.pe-who + .pe-who::before { content: ""; position: absolute; left: 58px; right: 0; top: 0; height: 1px; background: var(--line); }
+.pe-who > .x { flex: 1; min-width: 0; }
+.pe-who b { display: flex; font-size: 16px; font-weight: 500; line-height: 1.45; }
+.pe-who small { display: flex; align-items: center; gap: 4px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.pe-who mark, .pe-found mark { color: inherit; background: linear-gradient(transparent 58%, var(--acc-soft) 58%); font-weight: 700; }
+.pe-stars { display: flex; gap: 4px; margin: 0 calc(-1 * var(--pad)) 0 -5px; padding: 12px var(--pad) 16px 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.pe-stars::-webkit-scrollbar { display: none; }
+.pe-stars > button { flex: none; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; line-height: 1.4; text-align: center; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pe-stars > button > span:last-child { max-width: 64px; }
+.pe-shelf.stars { border-top: 1px solid var(--line); }
+.pe-shelf.stars > .pe-ini { height: 80px; }
+.so-big > small:has(> .pe-way) { flex: 1; display: flex; align-items: center; justify-content: space-between; min-width: 0; }
+.pe-way { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -14px 0; font-size: 13.5px; font-weight: 500; color: var(--sel); }
+.pe-found { margin: 0 var(--pad); }
+.pe-fold { position: relative; display: flex; align-items: center; gap: 10px; width: calc(100% - 2 * var(--pad)); min-height: 52px; margin: 0 var(--pad); padding: 4px 0 4px calc(var(--deep, 0) * 20px); border-top: 1px solid var(--line); text-align: left; }
+.pe-fold > .chev { --i: 16px; color: var(--ink3); transition: transform .22s var(--ease); }
+.pe-fold[aria-expanded="true"] > .chev { transform: rotate(90deg); }
+.pe-fold > .so-i:not(.chev) { --i: 19px; color: var(--ink2); }
+.pe-fold > b { font-size: 16px; font-weight: 500; }
+.pe-fold > i { margin-left: auto; font: 500 14px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink2); }
+.pe-in > .pe-who { margin: 0 var(--pad) 0 calc(var(--pad) + 26px + var(--deep, 0) * 20px); width: calc(100% - 2 * var(--pad) - 26px - var(--deep, 0) * 20px); } :is(.pe-in, .pe-found) > .pe-who { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+.pe-none { margin: 0 var(--pad) 14px calc(var(--pad) + 26px); font-size: 13.5px; color: var(--ink2); }
+
+/* 右緣的字母：看起來窄，按的範圍有 44 */
+.pe-rail { position: absolute; z-index: 3; right: 0; top: 50%; width: 44px; height: min(calc(var(--n, 20) * 19px), 62%); transform: translateY(-46%); touch-action: none; cursor: pointer; outline-offset: -4px; }
+.pe-rail > .l { position: absolute; inset: 0 5px 0 auto; width: 18px; display: flex; flex-direction: column; }
+.pe-rail > .l > span { flex: 1; min-height: 0; display: grid; place-items: center; font: 600 11px/1 var(--sans); color: var(--ink2); }
+.pe-rail > .l > span.on { color: var(--sel); font-weight: 800; }
+.pe-bubble { position: absolute; right: 46px; top: -28px; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 28px 28px 4px 28px; font: 600 30px/1 var(--latin); color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--float); opacity: 0; transition: opacity .16s var(--ease); pointer-events: none; }
+.pe-rail.drag > .pe-bubble { opacity: 1; }
+.so-view.railed .pe-names { margin-right: 14px; }
+html.wos-wide .pe-rail { right: max(0px, calc((100% - 720px) / 2 - 30px)); }
+/* 平板：入口排成一行，名字兩欄 */
+html.wos-wide .pe-doors { display: flex; gap: 28px; margin-bottom: 14px; }
+html.wos-wide .pe-door { width: auto; } html.wos-wide .pe-door + .pe-door::before { content: none; } html.wos-wide .pe-door > .so-i { width: 34px; padding-right: 12px; } html.wos-wide .pe-door > .end { margin-left: 10px; }
+html.wos-wide .pe-book.name .pe-names { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+html.wos-wide .pe-book.name .pe-who:nth-child(2)::before { content: none; }
+html.wos-wide .pe-book.name > .pe-shelf { contain-intrinsic-size: auto var(--w, 300px); }
+
+/* ── 紙標籤 ── 左邊打一個孔；十二個顏色 */
+.pe-c0 { --tone: #7F9CC4; } .pe-c1 { --tone: #C9A96B; } .pe-c2 { --tone: #82AE95; } .pe-c3 { --tone: #C78FA0; } .pe-c4 { --tone: #9C93C9; } .pe-c5 { --tone: #C98F73; }
+.pe-c6 { --tone: #6FA8AE; } .pe-c7 { --tone: #97A0AB; } .pe-c8 { --tone: #A8B06C; } .pe-c9 { --tone: #B77F7A; } .pe-c10 { --tone: #6C86A0; } .pe-c11 { --tone: #B596BE; }
+.pe-label { position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 34px; padding: 0 14px 0 26px; font: 500 14.5px/1 var(--sans); color: color-mix(in srgb, var(--tone) 38%, var(--ink)); background: color-mix(in srgb, var(--tone) 26%, var(--solid)); clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%); }
+.pe-label::before { content: ""; position: absolute; left: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 55%, var(--solid)); }
+.pe-label > i { font: 500 12.5px/1 var(--sans); font-variant-numeric: tabular-nums; opacity: .8; }
+
+/* ── 好友頁 ── 頁首不放卡片；明信片是這一頁唯一的紙 */
+.pe-head { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; margin: 4px var(--pad) 0; }
+.pe-head > .av { display: block; border-radius: 50%; }
+.pe-head h2 { font: 700 27px/1.25 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.pe-head p { font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+.pe-head .id { position: relative; display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 22px; font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+.pe-head .id::after { content: ""; position: absolute; inset: -11px 0; }
+.pe-head .on.now { color: var(--ok); }
+.pe-head .sg { grid-column: 1 / -1; margin-top: 18px; font: 400 16.5px/1.7 var(--serif); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.pe-head .md { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+.pe-ways { display: flex; margin: 18px var(--pad) 18px; border-block: 1px solid var(--line); }
+.pe-ways > button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 14.5px; font-weight: 500; }
+.pe-ways > button > .so-i { color: var(--ink2); }
+.pe-ways > button + button { position: relative; } .pe-ways > button + button::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: var(--line2); }
+
+/* 明信片：左邊寫字，中間一條線，右上角貼郵票，右邊是地址線 */
+.pe-card { position: relative; display: grid; grid-template-columns: 41% minmax(0, 1fr); margin: 0 var(--pad); padding: 18px 0; border-radius: 8px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.pe-card > .msg { display: flex; flex-direction: column; padding: 2px 12px 0 18px; }
+.pe-card > .msg > p { font-size: 12.5px; line-height: 1.65; color: var(--ink2); } .pe-card > .msg > .dt { white-space: nowrap; word-spacing: -.1em; }
+.pe-card > .msg > .n { display: flex; align-items: baseline; gap: 5px; margin: 2px 0 6px; font: 400 14px/1 var(--serif); color: var(--ink); }
+.pe-card > .msg > .n > b { font: 500 58px/1 var(--latin); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+.pe-card > .msg > .nk { display: flex; flex-direction: column; justify-content: flex-end; flex: 1; min-height: 52px; margin-bottom: -4px; padding: 8px 0 4px; }
+.pe-card > .msg > .nk > b { font: 600 19px/1.4 var(--serif); }
+.pe-card > .msg > .nk > small { font-size: 12px; line-height: 1.5; color: var(--ink2); }
+.pe-card > .msg > .nk.none { font-size: 13.5px; font-weight: 500; color: var(--sel); }
+.pe-card > .adr { position: relative; padding: 0 18px 0 16px; }
+.pe-card > .adr::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--line2); }
+.pe-card .stamps { position: relative; display: flex; justify-content: flex-end; gap: 5px; height: 72px; }
+.pe-stamp { position: relative; flex: none; display: block; width: 48px; height: 56px; padding: 5px; background: color-mix(in srgb, var(--tone) 34%, var(--solid)); -webkit-mask: linear-gradient(var(--ink) 0 0) center / calc(100% - 5px) calc(100% - 5px) no-repeat, radial-gradient(circle at 50% 50%, transparent 2.3px, var(--ink) 2.6px) -4px -4px / 8px 8px; mask: linear-gradient(var(--ink) 0 0) center / calc(100% - 5px) calc(100% - 5px) no-repeat, radial-gradient(circle at 50% 50%, transparent 2.3px, var(--ink) 2.6px) -4px -4px / 8px 8px; }
+.pe-stamp > img { width: 100%; height: 100%; object-fit: cover; }
+.pe-stamp > b { display: grid; place-items: center; width: 100%; height: 100%; font: 600 22px/1 var(--serif); color: color-mix(in srgb, var(--tone) 34%, var(--ink)); background: color-mix(in srgb, var(--tone) 14%, var(--solid)); }
+.pe-mark { position: absolute; right: 2px; top: -1px; width: 158px; height: 60px; fill: none; stroke: color-mix(in srgb, var(--tone) 48%, var(--ink)); stroke-width: 1.3; opacity: .72; pointer-events: none; }
+.pe-mark text { fill: color-mix(in srgb, var(--tone) 48%, var(--ink)); stroke: none; text-anchor: middle; font: 600 11.5px/1 var(--latin); letter-spacing: .04em; }
+.pe-card .ln { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; border-bottom: 1px solid var(--line2); font-size: 13.5px; color: var(--ink2); }
+.pe-card .ln > span:first-child { min-width: 0; }
+.pe-card .ln b { flex: none; font: 500 15px/1.2 var(--serif); color: var(--ink); }
+.pe-card .ln > .v { display: inline-flex; align-items: center; gap: 7px; }
+
+/* 等我回答的事：從明信片底下露出來的一條紙，一件一件用撕線隔開 */
+.pe-card { z-index: 1; }
+.pe-slip { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0 calc(var(--pad) + 10px); padding: 14px 10px 14px 16px; background: color-mix(in srgb, var(--tone, var(--ink3)) 17%, var(--solid)); }
+.pe-card + .pe-slip { margin-top: -8px; padding-top: 22px; } .pe-slip + .pe-slip { border-top: 1.5px dashed color-mix(in srgb, var(--ink3) 45%, transparent); } .pe-slip:not(:has(+ .pe-slip)) { border-radius: 0 0 8px 8px; }
+.pe-slip > p { flex: 1; min-width: 116px; font-size: 13px; line-height: 1.55; color: color-mix(in srgb, var(--ink) 40%, var(--ink2)); overflow-wrap: anywhere; }
+.pe-slip > p > b { display: block; font: 600 18px/1.45 var(--serif); color: var(--ink); } .pe-slip > p > small { display: block; font-size: 12.5px; }
+.pe-slip > .b { display: flex; margin-left: auto; } .pe-slip > .b > .so-btn { min-width: 52px; } .pe-slip > .b > .so-btn.soft { background: var(--solid); }
+
+/* 紀念日：日曆撕下來的一頁 */
+.pe-cols { margin-top: 34px; } .pe-cols > .so-sec { margin-top: 0; } .pe-cols > .pe-history { margin-top: 38px; }
+.pe-cols .so-h { margin: 0 0 12px; font: 700 20px/1.4 var(--serif); letter-spacing: .03em; color: var(--ink); } .pe-cols .so-h button { font: 500 14px/1.4 var(--sans); letter-spacing: 0; }
+.pe-only { display: inline-flex; vertical-align: -1px; margin-left: 6px; color: var(--ink3); }
+.pe-lines { border-top: 1px solid var(--line); }
+.pe-day { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; border-bottom: 1px solid var(--line); text-align: left; }
+.pe-day > .x { flex: 1; min-width: 0; } .pe-day > .x > b { display: block; font-size: 16px; font-weight: 500; line-height: 1.45; } .pe-day > .x > small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.pe-day > .far { flex: none; font: 500 15px/1.2 var(--serif); } .pe-day > .far.now { color: var(--sel); font-weight: 700; }
+.pe-leaf { flex: none; width: 44px; height: 50px; border-radius: 7px; overflow: hidden; text-align: center; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line2); }
+.pe-leaf > i { display: block; height: 18px; font: 600 11px/18px var(--sans); color: var(--ink2); background: var(--surface2); }
+.pe-leaf > b { display: block; font: 600 22px/32px var(--latin); font-variant-numeric: lining-nums; }
+.pe-more { width: 100%; min-height: 48px; font-size: 14px; font-weight: 500; text-align: center; color: var(--sel); }
+
+/* 時間軸：年份在左邊，事情在右邊的一條線旁邊 */
+.pe-year { display: grid; grid-template-columns: 62px minmax(0, 1fr); }
+.pe-year > h3 { position: sticky; top: 0; align-self: start; padding-top: 2px; font: 500 25px/1.2 var(--latin); font-variant-numeric: lining-nums; }
+.pe-year > .l { padding: 2px 0 18px; border-left: 1px solid var(--line2); }
+.pe-year .e { display: block; width: 100%; min-height: 44px; padding: 3px 0 15px 18px; text-align: left; }
+.pe-year .e > time { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.pe-year .e > b { display: block; font-size: 16px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.pe-year .e > p { margin-top: 3px; font-size: 14px; line-height: 1.65; color: var(--ink2); white-space: pre-line; }
+.pe-year .e > small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.pe-lost { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--ink2); } .pe-lost > button { min-height: 44px; padding: 0 4px; font-weight: 500; color: var(--sel); }
+.pe-gap { margin: 12px 0 20px; }
+.pe-read { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; } .pe-read b { font: 600 19px/1.4 var(--serif); } .pe-read small { display: block; font-size: 13px; color: var(--ink2); }
+.pe-mini { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; max-width: calc(100% - 128px); } .pe-mini > .pe-label { flex: 0 1 auto; min-width: 0; height: 26px; padding: 0 10px 0 20px; font-size: 12.5px; max-width: 92px; } .pe-mini > .pe-label::before { left: 9px; width: 4px; height: 4px; margin-top: -2px; } .pe-mini > i { font-style: normal; font-size: 13px; color: var(--ink2); }
+
+/* 挑標籤、挑分組的面板 */
+.pe-labels { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0 -4px 12px; }
+.pe-tagbtn { min-height: 44px; padding: 0 4px; max-width: 100%; display: inline-flex; align-items: center; opacity: .5; } .pe-tagbtn[aria-pressed="true"] { opacity: 1; }
+.pe-newtag { display: flex; align-items: center; gap: 10px; } .pe-newtag > .so-in1 { flex: 1; } .pe-newtag > .so-btn { flex: none; min-height: 48px; }
+.pe-indent { flex: none; display: flex; justify-content: flex-end; color: var(--ink2); } .so-row.pe-pickrow { --lead: 22px; gap: 12px; }
+
+html.wos-wide .pe-card > .msg { padding: 8px 24px 0 28px; } html.wos-wide .pe-card { padding: 26px 0; } html.wos-wide .pe-card > .msg > .n > b { font-size: 88px; } html.wos-wide .pe-card > .adr { padding: 0 28px; }
+html.wos-wide .pe-card .stamps { height: 96px; } html.wos-wide .pe-stamp { width: 64px; height: 80px; } html.wos-wide .pe-mark { width: 226px; height: 86px; right: 2px; }
+html.wos-wide .pe-cols { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+html.wos-wide .pe-cols > .pe-days { margin-right: 18px; } html.wos-wide .pe-cols > .pe-history { margin: 0 var(--pad) 0 18px; }
+
+/* ── 新的朋友 ── 一則申請就是一封信：上緣一條航空信的斜紋，右上角貼著對方的郵票 */
+.pe-post { display: grid; gap: 14px; margin: 0 var(--pad); } .pe-post + .pe-doors { margin-top: 18px; } .pe-doors.more .end { color: var(--ink3); }
+.pe-letter { position: relative; padding: 20px 18px 8px; border-radius: 8px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.pe-letter::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; border-radius: 8px 8px 0 0; background: repeating-linear-gradient(-55deg, color-mix(in srgb, var(--tone) 62%, var(--solid)) 0 10px, transparent 10px 18px, color-mix(in srgb, var(--acc-fill) 42%, var(--solid)) 18px 28px, transparent 28px 36px); }
+.pe-letter > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.pe-letter > header > div { min-width: 0; } .pe-letter > header > button { flex: none; margin: -2px 0; }
+.pe-letter h2 { font: 700 20px/1.4 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .pe-letter header p { font-size: 13px; line-height: 1.55; color: var(--ink2); }
+.pe-letter > .note { margin-top: 14px; font: 400 17px/1.75 var(--serif); overflow-wrap: anywhere; } .pe-letter > .note.none { font: 400 14px/1.7 var(--sans); color: var(--ink2); }
+.pe-letter > dl { margin-top: 14px; padding-left: 14px; border-left: 2px solid var(--line2); } .pe-letter dt { font-size: 13px; line-height: 1.6; color: var(--ink2); } .pe-letter dd { font-size: 15.5px; font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
+.pe-script { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pe-script > p { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; padding: 4px 0; font-size: 15px; line-height: 1.6; } .pe-script > p > b { font-size: 13px; font-weight: 500; line-height: 1.85; color: var(--ink2); } .pe-script > p > span { overflow-wrap: anywhere; } .pe-script > p.me > b { color: var(--sel); }
+.pe-reply { display: flex; align-items: center; gap: 4px; width: 100%; } .pe-reply > .so-in1 { flex: 1; min-width: 0; } .pe-reply > .so-ib { flex: none; margin-right: -10px; color: var(--sel); } .pe-letter > .pe-reply { margin-top: 12px; }
+.pe-letter > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; min-height: 52px; margin-top: 8px; } .pe-letter > footer > .t { flex: 1; min-width: 0; font-size: 12.5px; color: var(--ink2); } .pe-letter > footer > .so-btn.text { padding: 0 9px; } .pe-letter > footer > .so-btn.soft { margin-left: 6px; }
+.pe-use { min-height: 44px; margin: -8px 0; font-size: 13.5px; font-weight: 500; color: var(--sel); }
+.pe-mine > span { display: block; font: 400 17px/1.75 var(--serif); overflow-wrap: anywhere; } .pe-mine > small { display: block; margin-top: 4px; font-size: 13px; color: var(--ink2); }
+.pe-past { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; font-size: 15px; font-weight: 500; color: var(--ink2); } .pe-past > .chev { --i: 16px; color: var(--ink3); transition: transform .22s var(--ease); } .pe-past[aria-expanded="true"] > .chev { transform: rotate(90deg); } .pe-past > i { margin-left: auto; font-style: normal; font-size: 14px; }
+
+/* 空的時候畫的是同一樣東西，只是還沒有內容：空白的信、相紙、吊牌、檔案夾 */
+.pe-letter.blank { --tone: var(--ink3); } .pe-letter.blank header p { margin-top: 6px; font-size: 14px; line-height: 1.7; text-wrap: pretty; } .pe-letter.blank > footer { min-height: 60px; margin-top: 14px; border-top: 1px solid var(--line2); } .pe-letter.blank > footer > .so-btn.soft { margin: 8px 0; }
+.pe-say { align-self: center; } .pe-say h2 { font: 700 19px/1.4 var(--serif); letter-spacing: .02em; } .pe-say p { margin-top: 6px; font-size: 14px; line-height: 1.7; color: var(--ink2); text-wrap: pretty; } .pe-say.solo { margin: 18px var(--pad) 0; }
+.pe-print.new > .pe-photo { place-items: center; border: 1.5px dashed color-mix(in srgb, var(--ink3) 60%, transparent); border-radius: 2px; color: var(--ink3); } button.pe-print.new, button.pe-print.new > .pe-photo { color: var(--sel); }
+.pe-board > .pe-say { padding-top: 20px; } html.wos-wide .pe-board > .pe-say { grid-column: span 2; } .pe-file.new > .tab { color: var(--sel); border-style: dashed; border-bottom: 0; }
+.pe-go { margin: 18px var(--pad) 0; } html.wos-wide .pe-go > .so-btn { width: auto; min-width: 280px; }
+.pe-tall .so-big { flex-wrap: wrap; row-gap: 4px; } .pe-tall .so-big > h1 { min-width: 0; overflow-wrap: anywhere; }
+
+/* 沒有底的清單：線跟文字對齊，兩邊都停在版心 */
+.pe-flat > .so-row + .so-row::before { left: calc(var(--pad) + var(--lead) + 14px); right: var(--pad); }
+
+/* 陌生訊息 */
+.pe-bottles { margin: 0 var(--pad); } .pe-bottles > .so-note { margin: 14px 0 0; padding: 0; } .so-sec > .pe-bottles { margin: 0; }
+.pe-bottle { position: relative; display: flex; align-items: flex-start; gap: 14px; width: 100%; min-height: 72px; padding: 12px 0; text-align: left; border-top: 1px solid var(--line); }
+.pe-bottle > .x { flex: 1; min-width: 0; } .pe-bottle > .x > b { display: block; font-size: 16px; font-weight: 500; line-height: 1.45; } .pe-bottle > .x > small { font: 400 14.5px/1.6 var(--serif); color: var(--ink2); }
+.pe-bottle > time { flex: none; font-size: 12.5px; line-height: 1.85; color: var(--ink2); }
+.pe-letter.solo { margin: 0 var(--pad); } .pe-quietly { margin: 14px var(--pad) 0; }
+
+/* 還不是好友：同一張明信片，還沒寫、還沒寄 */
+.pe-card.blank { margin-top: 24px; } .pe-card.blank > .msg > p { text-wrap: balance; } .pe-card.blank > .msg > h3 { margin-bottom: 6px; font: 600 19px/1.45 var(--serif); } .pe-card.blank .stamps { height: 68px; }
+.pe-slot { flex: none; width: 48px; height: 56px; border: 1.5px dashed color-mix(in srgb, var(--ink3) 70%, transparent); border-radius: 3px; }
+.pe-card.blank > .adr > .ln:last-child { border-bottom: 0; }
+.pe-card.blank > .msg::after { content: ""; flex: 1; min-height: 64px; margin-top: 8px; background: repeating-linear-gradient(transparent 0 27px, var(--line2) 27px 28px); }
+.pe-head + .pe-letter.solo { margin-top: 24px; }
+html.wos-wide .pe-slot { width: 64px; height: 80px; } html.wos-wide .pe-card.blank .stamps { height: 92px; }
+
+/* ── 標籤 ── 行李吊牌，一張一張掛在線上 */
+.pe-board { --row: 150px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; margin-top: 18px; padding: 0 var(--pad); background: repeating-linear-gradient(transparent 0 7px, var(--line2) 7px 8px, transparent 8px var(--row)); }
+.pe-hang { position: relative; height: var(--row); padding-top: 20px; }
+.pe-hang::before { content: ""; position: absolute; left: 50%; top: 7px; width: 14px; height: 27px; margin-left: -7px; border: 1px solid color-mix(in srgb, var(--ink3) 80%, transparent); border-radius: 7px 7px 50% 50%; clip-path: inset(0 0 3px 0); }
+.pe-hang > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 116px; padding: 26px 14px 10px; text-align: center; transform-origin: 50% 12px; background: color-mix(in srgb, var(--tone) 26%, var(--solid)); color: color-mix(in srgb, var(--tone) 38%, var(--ink)); clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 20px, 100% 100%, 0 100%, 0 20px); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pe-hang > button::before { content: ""; position: absolute; left: 50%; top: 8px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 46%, var(--solid)); }
+.pe-hang b { font: 600 19px/1.35 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .pe-hang i { font: 500 13px/1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.pe-hang:nth-child(4n + 1) > button { transform: rotate(-1.1deg); } .pe-hang:nth-child(4n + 2) > button { transform: rotate(.8deg); } .pe-hang:nth-child(4n + 3) > button { transform: rotate(.5deg); } .pe-hang:nth-child(4n) > button { transform: rotate(-.7deg); }
+.pe-hang.new { --tone: var(--ink3); } .pe-hang.new > button { flex-direction: row; gap: 8px; padding: 16px 0 0; font-size: 15px; font-weight: 500; color: var(--sel); background: color-mix(in srgb, var(--solid) 55%, transparent); }
+.pe-try { display: grid; place-items: center; padding: 6px 0 20px; } .pe-try > .pe-label { height: 46px; padding: 0 22px 0 38px; font: 600 20px/1 var(--serif); clip-path: polygon(15px 0, 100% 0, 100% 100%, 15px 100%, 0 50%); } .pe-try > .pe-label::before { left: 17px; width: 8px; height: 8px; margin-top: -4px; }
+.pe-inks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px 0; } .pe-inks > button { display: grid; place-items: center; height: 48px; } .pe-inks i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 62%, var(--solid)); color: color-mix(in srgb, var(--tone) 20%, var(--ink)); } .pe-inks [aria-checked="true"] i { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px color-mix(in srgb, var(--tone) 80%, var(--ink)); }
+.pe-doors.last { margin-top: 26px; border-top: 1px solid var(--line); } html.wos-wide .pe-doors.last > .pe-door { width: 100%; }
+/* 一張標籤：放大的吊牌，繩子繞出畫面左邊 */
+.pe-tie { position: relative; display: block; width: calc(100% - 14px - var(--pad)); margin: 6px var(--pad) 18px 14px; text-align: left; }
+.pe-tie > span { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 96px; padding: 14px 22px 14px 56px; background: color-mix(in srgb, var(--tone) 26%, var(--solid)); color: color-mix(in srgb, var(--tone) 38%, var(--ink)); clip-path: polygon(20px 0, 100% 0, 100% 100%, 20px 100%, 0 calc(100% - 26px), 0 26px); }
+.pe-tie b { font: 700 27px/1.3 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .pe-tie i { font: 500 14px/1.5 var(--sans); }
+.pe-tie::after { content: ""; position: absolute; left: 25px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 46%, var(--solid)); }
+.pe-tie > .cord { position: absolute; z-index: 1; left: -14px; top: 50%; width: 64px; height: 96px; margin-top: -48px; fill: none; stroke: color-mix(in srgb, var(--tone) 50%, var(--ink)); stroke-width: 1.5; stroke-linecap: round; opacity: .7; pointer-events: none; }
+
+/* ── 分組 ── 有頁籤的檔案夾，一層一層往右退 */
+.pe-files { margin: 14px var(--pad) 0; }
+.pe-file { position: relative; display: flex; align-items: flex-end; gap: 6px; min-height: 60px; padding-left: calc(var(--deep, 0) * 26px); border-bottom: 1px solid var(--line2); }
+.pe-file > .tab { position: relative; display: flex; align-items: center; gap: 12px; min-width: 104px; max-width: 66%; height: 46px; margin-bottom: -1px; padding: 0 16px; border: 1px solid var(--line2); border-bottom-color: var(--solid); border-radius: 12px 12px 0 0; background: var(--solid); text-align: left; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pe-file > .tab > b { flex: 1; font-size: 16px; font-weight: 500; } .pe-file > .tab > i { font: 500 14px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink2); }
+.pe-file > .p { margin: 0 0 8px auto; } .pe-file > .so-ib { flex: none; margin-right: -12px; }
+.pe-more.new { width: auto; margin: 4px var(--pad) 0; padding: 0 2px; text-align: left; }
+.pe-open { margin: 4px var(--pad) 0; } .pe-open > header { position: relative; display: inline-block; max-width: 80%; padding: 14px 20px 10px; border-radius: 14px 14px 0 0; background: var(--solid); box-shadow: var(--edge); clip-path: inset(-20px -20px 0 -20px); }
+.pe-open h2 { font: 700 24px/1.3 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .pe-open header p { font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.pe-open > .in { padding: 6px 18px; border-radius: 0 12px 12px 12px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.pe-open .sub { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; text-align: left; border-bottom: 1px solid var(--line); } .pe-open .sub > .so-i { color: var(--ink2); } .pe-open .sub > .so-i:last-child { color: var(--ink3); } .pe-open .sub > b { flex: 1; font-size: 16px; font-weight: 500; } .pe-open .sub > i { font: 500 14px/1 var(--sans); color: var(--ink2); }
+.pe-open .no { padding: 18px 0; font-size: 14px; color: var(--ink2); }
+.pe-back { display: flex; align-items: center; gap: 10px; } .pe-back + .pe-back { border-top: 1px solid var(--line); } .pe-back > .so-btn { flex: none; }
+html.wos-wide .pe-board { grid-template-columns: repeat(4, 1fr); }
+/* 分段選擇：字夠深、按得到 */
+.so-in > .pe-seg:not(.so-fld) { margin: 0 var(--pad); } .pe-seg > .so-seg > button { min-height: 44px; color: color-mix(in srgb, var(--ink) 55%, var(--ink2)); } .pe-seg > .so-seg > button[aria-selected="true"] { color: var(--ink); }
+
+/* ── 群聊 ── 洗出來的合照，白邊底下寫名字 */
+.pe-album { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; margin: 14px var(--pad) 0; }
+.pe-print { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 9px 9px 11px; border-radius: 3px; background: var(--solid); box-shadow: var(--edge), var(--shadow); text-align: left; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pe-photo { display: grid; gap: 2px; width: 100%; aspect-ratio: 1 / .9; overflow: hidden; background: var(--solid); }
+.pe-photo > :is(img, b) { width: 100%; height: 100%; min-width: 0; min-height: 0; } .pe-photo > img { object-fit: cover; }
+.pe-photo > b { display: grid; place-items: center; font: 600 24px/1 var(--serif); color: color-mix(in srgb, var(--tone) 40%, var(--ink)); background: color-mix(in srgb, var(--tone) 24%, var(--solid)); }
+.pe-photo.n2 { grid-template: 100% / 1fr 1fr; } .pe-photo.n3 { grid-template: 1fr 1fr / 1.25fr 1fr; } .pe-photo.n3 > :first-child { grid-row: span 2; } .pe-photo.n4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.pe-print > b { max-width: 100%; margin: 10px 2px 0; font: 600 16.5px/1.4 var(--serif); letter-spacing: .02em; } .pe-print > small { display: flex; align-items: center; gap: 5px; margin: 1px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--ink2); } .pe-print > small > .so-i { flex: none; }
+.pe-part + .pe-part { margin-top: 14px; } .pe-part > .pe-past { width: calc(100% - 2 * var(--pad)); margin: 0 var(--pad); } .pe-part > .pe-album { margin-top: 4px; }
+html.wos-wide .pe-album { grid-template-columns: repeat(3, 1fr); gap: 22px 20px; }
+
+/* 名冊 */
+.pe-roll { margin-top: 22px; } .pe-roll > .so-h { margin: 0 0 6px; font: 700 18px/1.4 var(--serif); letter-spacing: .03em; color: var(--ink); }
+.pe-seats { border-top: 1px solid var(--line); } .pe-seat { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 57px; } .pe-seat > .pe-who { flex: 1; min-width: 0; } .pe-seat > .so-btn { flex: none; } .pe-seat > i { flex: none; font-style: normal; font-size: 13.5px; color: var(--ink2); }
+.pe-all { margin: 14px var(--pad) 0; font: 400 16px/1.7 var(--serif); }
+html.wos-wide .pe-seats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+
+/* ── 新增好友 ── 我自己的名片：左邊郵票和名字，右邊給對方掃 */
+.pe-visit { display: grid; grid-template-columns: minmax(0, 1fr) 124px; gap: 0 16px; margin: 18px var(--pad) 22px; padding: 18px 18px 0; border-radius: 8px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.pe-visit > .me { display: flex; flex-direction: column; min-width: 0; } .pe-visit h2 { margin-top: auto; font: 700 23px/1.35 var(--serif); letter-spacing: .02em; }
+.pe-visit .id { position: relative; display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13.5px; line-height: 1.6; color: var(--ink2); } .pe-visit .id::after { content: ""; position: absolute; inset: -11px 0; }
+.pe-visit > .code { display: block; width: 124px; height: 124px; } .pe-visit > .code > .so-qr { width: 100%; } .pe-visit > .code > .wait { display: block; height: 100%; border-radius: 12px; background: var(--surface2); }
+.pe-visit > footer { grid-column: 1 / -1; display: flex; margin-top: 16px; border-top: 1px solid var(--line); } .pe-visit > footer > button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; font-size: 14.5px; font-weight: 500; } .pe-visit > footer > button > .so-i { color: var(--ink2); }
+.pe-visit > footer > button + button { position: relative; } .pe-visit > footer > button + button::before { content: ""; position: absolute; left: 0; top: 15px; bottom: 15px; width: 1px; background: var(--line2); }
+.pe-door > .chev { width: auto; padding: 0; --i: 16px; color: var(--ink3); }
+.pe-miss { margin: 12px var(--pad) 0; font-size: 13.5px; line-height: 1.7; color: var(--ink2); } .pe-miss > b { display: block; font-size: 15.5px; font-weight: 600; color: var(--ink); }
+html.wos-wide .pe-doors.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; } html.wos-wide .pe-doors.ways > .pe-door { width: 100%; border-top: 1px solid var(--line); min-height: 54px; } html.wos-wide .pe-visit { grid-template-columns: minmax(0, 1fr) 168px; padding: 26px 28px 0; } html.wos-wide .pe-visit > .code { width: 168px; height: 168px; }

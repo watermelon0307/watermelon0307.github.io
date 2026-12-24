@@ -113,6 +113,7 @@
 
     // 裝置與登入
     h += '<h2 class="ac-sec">裝置與登入</h2><div class="ac-list">';
+    h += row('safety', 'phone', '登入的裝置、兩步驟驗證', '看哪些裝置登入著，一台一台登出；登入時多問一組 6 位數', '');
     h += row('logout', 'out', '退出登入', '登出這台裝置；這台的聊天和角色會留在這台', '');
     h += row('logout-all', 'all', '登出所有裝置', '手機、電腦、平板全部要重新登入；覺得帳號被別人用了時用這個', '');
     h += '</div>';
@@ -333,6 +334,7 @@
       '<li>雲端存檔' + n(mb, ' MB') + '與錄音室的檔案</li>' +
       '<li>會員、今天的額度、虹幣餘額' + n(s && s.coins, ' 枚') + '與紀錄、已解鎖的素材</li>' +
       '<li>身分（小號）' + n(s && s.identities, ' 個') + '、在角色庫發布的角色' + n(s && s.sharedCharacters, ' 個') + '</li>' +
+      '<li>好友、私聊、動態和主頁。群裡說過的話會留下，名字變成「已離開的成員」；你當群主的群交給加入最久的人</li>' +
       '<li>推播與捷徑收件匣的裝置、你送出的錯誤回報</li></ul></div>';
     h += '<div class="ac-dl keep"><h3><i></i>改成匿名保留</h3><ul><li>已付款的訂單' + n(s && s.paidOrders, ' 筆') + '：只留金額、品項、時間與付款編號，和你的帳號不再有關聯（會計與法律需要）</li>' +
       '<li>沒用完的會員天數與虹幣會跟著帳號一起失效</li></ul></div>';
@@ -429,6 +431,7 @@
     if (a === 'google') { if (U.google) return; Promise.resolve(P.linkGoogle()).then(function (r) { if (r && r.url) TOP.location.assign(r.url); }, function (x) { toast(msgOf(x)); }); return; }
     if (a === 'nick') return sheetNick();
     if (a === 'avatar') { toast('頭像在「我」頁換；開了雲端存檔就會同步到別台'); return; }
+    if (a === 'safety') { if (W && W.go) W.go('Social.html#safety'); else location.href = 'Social.html#safety'; return; }
     if (a === 'logout') return logoutHere();
     if (a === 'logout-all') return logoutAll();
     if (a === 'backups') return openBackups();
@@ -456,13 +459,21 @@
       return Promise.resolve(P.user()).then(function (u) {
         U = u; offline = !!(u && u.offline);
         if (!U) { stateOnly('還沒登入', '登入之後，這裡可以改密碼、換郵箱、刪除帳號。'); return; }
-        render();
+        render(); takeStep();
       }, function (x) {
         if (x && x.kind === 'session') stateOnly('登入已過期', '請重新登入；這台裝置上的資料都還在。', '<button type="button" class="ac-btn" data-a="relogin">重新登入</button>');
         else stateOnly('讀不到帳號資料', msgOf(x));
       });
     }, function (x) { stateOnly('登入元件沒有載入', msgOf(x)); });
   }
+  // 從好友的「帳號安全」「註銷帳號」過來，直接開到那一步（跟設定頁的 warmth.settings.open 同一種做法）：delete@時間、password@時間；放超過一分鐘就不算
+  function takeStep() {
+    if (!U) return;
+    var v = ''; try { v = localStorage.getItem('warmth.account.open') || ''; if (v) localStorage.removeItem('warmth.account.open'); } catch (e) { v = ''; }
+    var m = /^(delete|password)@(\d+)$/.exec(v); if (!m || Math.abs(Date.now() - m[2]) > 60000) return;
+    if (m[1] === 'delete') openDelete(); else if (U.email) sheetPassword(); else sheetEmail('');
+  }
+  ['wos:shown', 'wos:uncovered'].forEach(function (ev) { d.addEventListener(ev, takeStep); });
   // 別的分頁或外殼登出／換帳號：重新讀一次
   try { (W?.listenHost || TOP.addEventListener.bind(TOP))('yowen:status', function () { if (P && U) refresh(); }); } catch (e) { /* 略過 */ }
   start();

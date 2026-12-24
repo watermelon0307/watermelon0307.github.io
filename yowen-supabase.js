@@ -87,6 +87,13 @@
     if (status === 429 || /rate_limit|over_.*_limit/i.test(code)) {
       return kindError("rate", /email/i.test(code) ? "寄信太頻繁了，請過一分鐘再試。" : /sms/i.test(code + original) ? "簡訊發送太頻繁了，請過一會兒再試。" : "嘗試太頻繁了，請過一分鐘再試。");
     }
+    // 兩步驟驗證（只有開了的帳號會遇到）
+    if (code === "mfa_verification_failed") return kindError("otp", "6 位數不對。看一下驗證 App 上現在的數字。");
+    if (code === "mfa_challenge_expired") return kindError("otp", "這組 6 位數過期了，輸入現在顯示的那一組。");
+    if (code === "mfa_factor_not_found") return kindError("gone", "這個驗證器已經移除了。");
+    if (code === "too_many_enrolled_mfa_factors") return kindError("limit", "驗證器最多 10 個，先移除一個不用的。");
+    if (/^mfa_totp_(enroll|verify)_not_enabled$/.test(code)) return kindError("off", "登入服務現在不能新增驗證器，請稍後再試。");
+    if (code === "insufficient_aal") return kindError("aal", "要先輸入兩步驟驗證的 6 位數。");
     if (code === "captcha_failed" || /captcha/i.test(original)) return kindError("captcha", "真人確認沒有通過，請再試一次。");
     if (code === "phone_exists" || /phone.*already|already.*phone|phone number already/i.test(original)) return kindError("exists", "這個手機號已經連到別的帳號了。");
     if (code === "phone_provider_disabled" || /unsupported phone provider|phone (logins|signups) are disabled|sms.*(not configured|disabled)/i.test(original)) return kindError("off", "手機簡訊登入還沒開放，請先用郵箱登入。");
@@ -120,6 +127,84 @@
   function unwrap(result) {
     if (result?.error) throw translated(result.error);
     return result?.data ?? {};
+  }
+
+  // ---------- 兩步驟驗證：登入之後、進入之前，問 6 位數 ----------
+  // 開了兩步驟驗證的帳號，用密碼、信箱、簡訊、Google 登入拿到的都只算一半（憑證裡的 aal 是 aal1），輸入 6 位數之後才是 aal2。
+  // 沒有開的帳號，伺服器回傳的 user 裡根本沒有 factors：下面全部直接放行，不多打一次網路、也不會載入任何東西。
+  function claimsOf(token) {
+    try { return JSON.parse(decodeURIComponent(escape(atob(clean(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch { return null; }
+  }
+  const provenBy = user => (Array.isArray(user?.factors) ? user.factors : []).filter(f => f?.status === "verified");
+  const halfway = session => provenBy(session?.user).length > 0 && claimsOf(session.access_token)?.aal !== "aal2";
+
+  const CODE_PAGE = `<style>
+    :host { all: initial; }
+    dialog { position: fixed; inset: 0; z-index: 2147483600; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: calc(env(safe-area-inset-top, 0px) + 24px) 28px calc(env(safe-area-inset-bottom, 0px) + 28px); flex-direction: column; align-items: center; text-align: center;
+      background: #070B17; color: #E9EEF8; font: 400 15px/1.75 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; -webkit-font-smoothing: antialiased; }
+    dialog[open] { display: flex; }
+    dialog::backdrop { background: #070B17; }
+    form { display: block; width: 100%; max-width: 330px; margin: 13vh auto auto; padding: 0 0 24px; }   /* 偏上：鍵盤推上來時 6 格還看得到 */
+    h1 { margin: 0; font: 400 27px/1.4 "WarmthSerif", "Songti TC", "Noto Serif TC", serif; letter-spacing: .12em; }
+    p { margin: 0; }
+    .how { margin-top: 10px; color: #A3AFC6; }
+    .cells { position: relative; display: flex; justify-content: space-between; margin-top: 40px; }
+    .cells i { width: 42px; height: 60px; box-sizing: border-box; border-bottom: 2px solid rgba(200, 214, 240, .26); font: 400 32px/58px "WarmthLatin", Georgia, "Songti TC", serif; font-variant-numeric: lining-nums tabular-nums; }
+    .cells i:nth-child(4) { margin-left: 12px; }
+    .cells:focus-within i.at { border-color: #E9EEF8; }
+    .busy .cells i { opacity: .45; }
+    input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; padding: 0; opacity: 0; font-size: 20px; }
+    .say { min-height: 27px; margin-top: 18px; color: #F0A79B; }
+    .busy .say { color: #A3AFC6; }
+    button { min-height: 44px; padding: 0 16px; border: 0; background: none; color: #C9D6EF; font: 500 15px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; cursor: pointer; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible { outline: 2px solid #C9D6EF; outline-offset: 2px; }
+    .lost { max-width: 330px; margin: 0 0 12px; color: #A3AFC6; font-size: 14px; text-align: left; }
+    .lost + .lost { margin-bottom: 20px; }
+    [hidden] { display: none !important; }
+    .no { animation: no .32s ease; }
+    @keyframes no { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+    @media (max-height: 480px) { form { margin-top: 0; padding: 0 0 8px; } .cells { margin-top: 16px; } }
+    @media (prefers-reduced-motion: reduce) { .no { animation: none; } }
+  </style>
+  <dialog aria-labelledby="t" aria-describedby="d"><form novalidate>
+    <h1 id="t">輸入 6 位數</h1><p class="how" id="d">打開驗證 App，找到 WARMTH 那一列</p>
+    <div class="cells"><i class="at"></i><i></i><i></i><i></i><i></i><i></i><input inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" enterkeyhint="done" aria-labelledby="t"></div>
+    <p class="say" role="alert"></p></form>
+    <p class="lost" hidden>別台還登入著：在那台的「帳號安全」加一個新的驗證器，再從這裡重新登入。</p>
+    <p class="lost" hidden>每一台都登出了：換一個帳號進來，到「設定 › 錯誤回報與建議」寫給我們。</p>
+    <button type="button" class="help">驗證 App 不在了</button><button type="button" class="out">換一個帳號登入</button></dialog>`;
+  // 問 6 位數的那一頁。自己一層（shadow DOM ＋ dialog），開場登入頁、外殼、帳號頁上面都能蓋，也不受別人的樣式影響。
+  // submit(6 位數) 成功就關；leave()＝換一個帳號。回傳 { done, close(error) }：done 在關掉的時候完成，有 error 就帶著它失敗
+  function codePage({ submit, leave }) {
+    const host = document.createElement("div"), root = host.attachShadow({ mode: "open" });
+    host.setAttribute("data-yowen-mfa", "");
+    root.innerHTML = CODE_PAGE;
+    const $ = q => root.querySelector(q), dialog = $("dialog"), form = $("form"), field = $("input"), say = $(".say"), cells = [...root.querySelectorAll("i")];
+    let busy = false, ok, no; const done = new Promise((resolve, reject) => { ok = resolve; no = reject; });
+    const close = error => { try { dialog.close?.(); } catch { /* 沒有開 */ } host.remove(); if (error) no(error); else ok(); };
+    const show = () => cells.forEach((c, i) => { c.textContent = field.value[i] ?? ""; c.className = i === Math.min(field.value.length, 5) ? "at" : ""; });
+    const work = on => { busy = on; form.classList.toggle("busy", on); field.readOnly = on; root.querySelectorAll("button").forEach(b => { b.disabled = on; }); };
+    async function send() {
+      if (busy || field.value.length < 6) return;
+      work(true); say.textContent = "確認中…";
+      try { await submit(field.value); close(); } catch (error) {
+        const e = translated(error);
+        if (e.kind === "session") { close(e); await leave(); return; }   // 這次登入被別台作廢了：回到登入頁重來
+        work(false); say.textContent = e.message;
+        if (e.kind !== "network" && e.kind !== "server") { field.value = ""; show(); const box = $(".cells"); box.classList.remove("no"); void box.offsetWidth; box.classList.add("no"); }
+        field.focus();
+      }
+    }
+    field.addEventListener("input", () => { field.value = field.value.replace(/\D/g, "").slice(0, 6); if (field.value) say.textContent = ""; show(); send(); });
+    form.addEventListener("submit", event => { event.preventDefault(); send(); });
+    dialog.addEventListener("cancel", event => event.preventDefault());   // Esc 不能跳過
+    $(".help").addEventListener("click", () => { root.querySelectorAll(".lost").forEach(p => { p.hidden = false; }); $(".help").hidden = true; });
+    $(".out").addEventListener("click", async () => { work(true); say.textContent = ""; try { await leave(); } finally { close(); } });
+    document.body.appendChild(host);
+    if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", "");
+    field.focus();
+    return { done, close };
   }
 
   function accountFrom(user) {
@@ -237,6 +322,82 @@
       } catch { return null; }
     }
 
+    // ---------- 兩步驟驗證 ----------
+    async function drop(auth) {
+      try { await auth.signOut({ scope: "local" }); } catch { /* 連不上也要離開 */ }
+      try { window.localStorage.removeItem(storageKey); } catch { /* 略過 */ }
+    }
+    // 6 位數對不對。有好幾個驗證器就一個一個試，哪一個的都算
+    async function prove(auth, factors, code) {
+      let wrong = kindError("gone", "這個帳號的驗證器變了，重新登入一次。");
+      for (const { id } of factors) {
+        const asked = await auth.mfa.challenge({ factorId: id });
+        const result = asked.error ? asked : await auth.mfa.verify({ factorId: id, challengeId: asked.data.id, code: clean(code) });
+        if (!result.error) return;
+        const error = translated(result.error);
+        if (error.kind !== "otp" && error.kind !== "gone") throw error;
+        if (error.kind === "otp") wrong = error;
+      }
+      throw wrong;
+    }
+    let stepping = null;   // 同時有好幾個地方在等（登入表單、開機恢復）：只問一次
+    function stepUp() {
+      if (!stepping) stepping = askCode().finally(() => { stepping = null; });
+      return stepping;
+    }
+    async function askCode() {
+      const auth = (await client()).auth;
+      const asked = await auth.getUser();   // 要最新的：驗證器可能剛在別台移除或增加
+      const lost = asked?.error ? translated(asked.error) : null;
+      if (lost?.kind === "session") { await drop(auth); throw lost; }
+      const factors = provenBy(asked?.data?.user ?? storedSession()?.user);
+      if (factors.length) {
+        const page = codePage({ submit: code => prove(auth, factors, code), leave: () => drop(auth) });
+        // 在別的分頁輸入過了、或在別的分頁登出了：這一頁跟著收起來
+        const watch = auth.onAuthStateChange((event, session) => { if (event === "SIGNED_OUT" || (session && !halfway(session))) page.close(); });
+        try { await page.done; } finally { watch?.data?.subscription?.unsubscribe?.(); }
+      } else unwrap(await auth.refreshSession());
+      const { session } = unwrap(await auth.getSession());
+      if (!session || halfway(session)) throw kindError("cancel", "還沒有輸入 6 位數，登入沒有完成。");
+      return session;
+    }
+    // 開機時存著的登入還差 6 位數：問完就是完整的帳號；按「換一個帳號登入」＝沒有登入
+    async function whole() {
+      try { return accountFrom((await stepUp()).user); } catch (error) { if (error?.kind === "cancel") return null; throw error; }
+    }
+    // 每一種登入方式的結果都從這裡過：還差 6 位數就先問完
+    async function settle(data) {
+      if (!halfway(data?.session)) return data;
+      const session = await stepUp();
+      return { ...data, session, user: session.user };
+    }
+
+    // 「帳號安全」用的：看有哪些驗證器、加一個、移除一個
+    async function factorsNow(auth) { return provenBy(unwrap(await auth.getUser()).user).map(f => ({ id: String(f.id), name: clean(f.friendly_name), at: clean(f.created_at) })); }
+    const mfa = Object.freeze({
+      list: async () => factorsNow((await client()).auth),
+      // 加到一半沒有輸入 6 位數的那些先清掉（同名會被擋下來）；回傳 { id, secret, uri }
+      enroll: async name => {
+        const auth = (await client()).auth, all = unwrap(await auth.getUser()).user?.factors ?? [];
+        for (const f of all) if (f.status !== "verified") await auth.mfa.unenroll({ factorId: f.id });
+        const used = provenBy({ factors: all }).map(f => clean(f.friendly_name)), base = clean(name).slice(0, 30) || "驗證器";
+        let label = base; for (let n = 2; used.includes(label); n++) label = `${base} ${n}`;
+        const data = unwrap(await auth.mfa.enroll({ factorType: "totp", friendlyName: label, issuer: "WARMTH" }));
+        return { id: String(data.id), name: label, secret: clean(data.totp?.secret), uri: clean(data.totp?.uri) };
+      },
+      confirm: async (id, code) => { const auth = (await client()).auth; await prove(auth, [{ id }], code); return factorsNow(auth); },
+      cancel: async id => { await (await client()).auth.mfa.unenroll({ factorId: id }); },
+      // 移除要輸入現在的 6 位數。還有別的驗證器就用留下來的那個確認：證明它真的能用，這次登入也不會降級
+      remove: async (id, code) => {
+        const auth = (await client()).auth, now = await factorsNow(auth), rest = now.filter(f => f.id !== id);
+        if (rest.length === now.length) return now;
+        await prove(auth, rest.length ? rest : now, code);
+        unwrap(await auth.mfa.unenroll({ factorId: id }));
+        await auth.refreshSession();
+        return rest;
+      },
+    });
+
     // ---------- 真人確認（CAPTCHA）：Supabase 開了 CAPTCHA 保護時，寄驗證碼、密碼登入、忘記密碼都要帶 ----------
     // 公開設定 captcha: { provider: "turnstile" | "hcaptcha", siteKey }；secret key 在 Supabase 後台，不在這裡
     const captchaConfig = configuration.captcha && clean(configuration.captcha.provider) && clean(configuration.captcha.siteKey) ? configuration.captcha : null;
@@ -274,7 +435,7 @@
       return { phone, cooldown: 60 };
     }
     async function verifyPhoneCode(target, code) {
-      const data = unwrap(await (await client()).auth.verifyOtp({ phone: requirePhone(target), token: clean(code), type: "sms" }));
+      const data = await settle(unwrap(await (await client()).auth.verifyOtp({ phone: requirePhone(target), token: clean(code), type: "sms" })));
       const account = authenticatedAccount(data);
       const user = data.user ?? data.session.user;
       return { account, profile: profileFrom(user), isNew: Date.now() - Date.parse(user.created_at || 0) < 15 * 60000 };
@@ -287,7 +448,7 @@
       return { phone, cooldown: 60, profile: profileFrom(data.user) };
     }
     async function verifyPhoneChange(target, code) {
-      const data = unwrap(await (await client()).auth.verifyOtp({ phone: requirePhone(target), token: clean(code), type: "phone_change" }));
+      const data = await settle(unwrap(await (await client()).auth.verifyOtp({ phone: requirePhone(target), token: clean(code), type: "phone_change" })));
       const user = data.user ?? data.session?.user;
       return user ? profileFrom(user) : null;
     }
@@ -323,17 +484,17 @@
     }
 
     async function register({ target, code }) {
-      const data = unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email" }));
+      const data = await settle(unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email" })));
       return authenticatedAccount(data);
     }
 
     async function loginPassword({ target, password }) {
-      const data = unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? ""), options: await withCaptcha() }));
+      const data = await settle(unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? ""), options: await withCaptcha() })));
       return authenticatedAccount(data);
     }
 
     async function loginCode({ target, code }) {
-      const data = unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email" }));
+      const data = await settle(unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email" })));
       return authenticatedAccount(data);
     }
 
@@ -344,13 +505,13 @@
       return { email, cooldown: 60 };
     }
     async function verifyEmailCode(target, code) {
-      const data = unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email" }));
+      const data = await settle(unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email" })));
       const account = authenticatedAccount(data);
       const user = data.user ?? data.session.user;
       return { account, profile: profileFrom(user), isNew: Date.now() - Date.parse(user.created_at || 0) < 15 * 60000 };
     }
     async function passwordLogin(target, password) {
-      const data = unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? ""), options: await withCaptcha() }));
+      const data = await settle(unwrap(await (await client()).auth.signInWithPassword({ email: requireEmail(target), password: String(password ?? ""), options: await withCaptcha() })));
       return { account: authenticatedAccount(data), profile: profileFrom(data.user ?? data.session.user) };
     }
 
@@ -361,7 +522,7 @@
       return { email, cooldown: 60 };
     }
     async function verifyRecovery(target, code) {
-      const data = unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "recovery" }));
+      const data = await settle(unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "recovery" })));
       return { account: authenticatedAccount(data), profile: profileFrom(data.user ?? data.session.user) };
     }
 
@@ -381,7 +542,7 @@
       return profileFrom(data.user);
     }
     async function verifyEmailChange(target, code) {
-      const data = unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email_change" }));
+      const data = await settle(unwrap(await (await client()).auth.verifyOtp({ email: requireEmail(target), token: clean(code), type: "email_change" })));
       const user = data.user ?? data.session?.user;
       return user ? profileFrom(user) : null;
     }
@@ -438,7 +599,8 @@
         work.catch(() => {});   // 超過時間之後才失敗的那一次：已經處理過了，不要變成沒人接的錯誤
         try { result = await Promise.race([work, late]); } finally { clearTimeout(timer); }
         if (result?.error) throw result.error;
-        return accountFrom(result?.data?.session?.user);
+        const session = result?.data?.session;
+        return halfway(session) ? await whole() : accountFrom(session?.user);
       } catch (error) {
         const status = Number(error?.status ?? error?.statusCode);
         // 服務故障的訊息也可能提及 refresh token，不能據此判定帳號失效。
@@ -446,7 +608,13 @@
           ? kindError("server", "登入服務暫時無法使用，請稍後再試。")
           : translated(error);
         if (["network", "library", "server", "rate"].includes(failure.kind)) {
-          const account = accountFrom(storedSession()?.user);
+          const kept = storedSession();
+          if (halfway(kept)) {   // 還差 6 位數的登入不能當成離線帳號打開
+            if (failure.kind !== "library") return whole();
+            try { window.localStorage.removeItem(storageKey); } catch { /* 略過 */ }
+            throw failure;
+          }
+          const account = accountFrom(kept?.user);
           if (account) return { ...account, offline: true, reason: failure.kind };
         }
         throw failure;
@@ -456,6 +624,11 @@
     async function subscribe(callback) {
       const auth = (await client()).auth;
       const result = auth.onAuthStateChange((event, session) => {
+        if (halfway(session)) {   // 還差 6 位數：不算登入。用到一半才變成這樣（剛剛那個驗證器在別台被移除了），就現在問
+          if (event === "TOKEN_REFRESHED") setTimeout(() => { stepUp().catch(() => {}); }, 0);
+          return;
+        }
+        if (event === "MFA_CHALLENGE_VERIFIED") event = "SIGNED_IN";
         const account = accountFrom(session?.user);
         // 不在 Supabase 回呼中 await 其他 Auth API，避免官方文件所述死鎖。
         setTimeout(() => callback(event, account), 0);
@@ -466,6 +639,7 @@
     async function logout() { unwrap(await (await client()).auth.signOut({ scope: "local" })); }
     // 登出所有裝置：所有裝置的登入憑證都失效（別台下次換憑證時會被登出）
     async function logoutAll() { unwrap(await (await client()).auth.signOut({ scope: "global" })); }
+    async function logoutOthers() { unwrap(await (await client()).auth.signOut({ scope: "others" })); }
 
     // 給後端（例如圖片文字辨識）用的登入憑證；快過期時 Supabase 會自己換新的
     // One authenticated subscription shared by the inbox and embedded chat.
@@ -550,7 +724,7 @@
     return Object.freeze({
       requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, watchFriends, accessToken, refresh, refreshSessionResult,
       sendEmailCode, verifyEmailCode, passwordLogin, sendRecovery, verifyRecovery, setPassword, reauthenticate,
-      changeEmail, verifyEmailChange, updateProfile, user, linkGoogle, logoutAll, storedSession,
+      changeEmail, verifyEmailChange, updateProfile, user, linkGoogle, logoutAll, logoutOthers, mfa, storedSession,
       sendPhoneCode, verifyPhoneCode, changePhone, verifyPhoneChange,
       phoneEnabled: configuration.phoneEnabled === true, captcha: Boolean(captchaConfig),
     });
