@@ -36,10 +36,10 @@ function Importer(v) {
 
 // ---------- 文字比對 ----------
 function TextDiff(v) {
-  const { p, design } = v, [a, setA] = useState(null), [b, setB] = useState(null), x = a ?? words(p.a), y = b ?? words(p.b), [out, setOut] = useState([]), edit = p.edit !== false; useEffect(() => { setA(null); setB(null); }, [p.a, p.b]);
+  const { p, design } = v, [a, setA] = useState(null), [b, setB] = useState(null), x = a ?? words(p.a), y = b ?? words(p.b), [out, setOut] = useState(null), edit = p.edit !== false;                    // out 是 null＝還沒比過（比對的程式用到才下載），這時候不能先說「一模一樣」 useEffect(() => { setA(null); setB(null); }, [p.a, p.b]);
   useEffect(() => { let here = true; const t = setTimeout(() => loadDiff().then((m) => here && setOut(m.diffWords(x, y)), () => {}), 120); return () => { here = false; clearTimeout(t); }; }, [x, y]);
-  const count = (op) => [...out.filter((q) => q.op === op).map((q) => q.text).join('').replace(/\s/g, '')].length, plus = count('add'), minus = count('del');
+  const count = (op) => [...(out || []).filter((q) => q.op === op).map((q) => q.text).join('').replace(/\s/g, '')].length, plus = count('add'), minus = count('del');
   return html`<div class="gk-dif">${edit && html`<div class="gk-dif-e"><label><span>原本的</span><${Area} value=${x} rows=${3} max=${260} placeholder="貼上原本的" aria-label="原本的" onInput=${(t) => !design && setA(t)} /></label><label><span>改過的</span><${Area} value=${y} rows=${3} max=${260} placeholder="貼上改過的" aria-label="改過的" onInput=${(t) => !design && setB(t)} /></label></div>`}
-    ${x || y ? html`<div class="gk-dif-o" role="group" aria-label="差在哪裡"><p role="status">${plus || minus ? html`${plus > 0 && html`<span class="is-add">多了 ${plus} 個字</span>`}${minus > 0 && html`<span class="is-del">少了 ${minus} 個字</span>`}` : '一模一樣'}</p><div>${out.map((q, i) => (q.op === 'same' ? html`<span key=${i}>${q.text}</span>` : q.op === 'add' ? html`<ins key=${i}>${q.text}</ins>` : html`<del key=${i}>${q.text}</del>`))}</div></div>` : html`<${Nothing} text="兩邊都貼上，就會標出差在哪裡" icon="file-diff" design=${design} />`}</div>`;
+    ${x || y ? html`<div class="gk-dif-o" role="group" aria-label="差在哪裡"><p role="status">${out === null ? '' : plus || minus ? html`${plus > 0 && html`<span class="is-add">多了 ${plus} 個字</span>`}${minus > 0 && html`<span class="is-del">少了 ${minus} 個字</span>`}` : '一模一樣'}</p><div>${(out || []).map((q, i) => (q.op === 'same' ? html`<span key=${i}>${q.text}</span>` : q.op === 'add' ? html`<ins key=${i}>${q.text}</ins>` : html`<del key=${i}>${q.text}</del>`))}</div></div>` : html`<${Nothing} text="兩邊都貼上，就會標出差在哪裡" icon="file-diff" design=${design} />`}</div>`;
 }
 export default { importer: Importer, textdiff: TextDiff };

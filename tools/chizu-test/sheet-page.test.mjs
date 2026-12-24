@@ -27,7 +27,7 @@ test('選好範圍就畫圖；資料改了，圖跟著變', async () => {
 });
 test('工具：讀得到、寫之前給前後對照、寫了畫面跟著變也能復原', async () => {
   const run = (name, args) => page.evaluate(async ([name, args]) => { const { runTool, tools } = await import('/chizu/core/registry.mjs'); return { pre: tools.get(name).preview ? await tools.get(name).preview(args, {}) : null, r: (await runTool(name, args, { source: 'user' })).message }; }, [name, args]); const got = await run('write_cells', { cells: [{ ref: 'B30', value: '早午餐' }, { ref: 'D30', value: 180 }] });
-  assert.match(JSON.stringify(got.pre), /早午餐/); assert.equal(await value('D30'), 180); await S('(s) => { s.undo(); }'); assert.equal(await value('D30') ?? null, null); await assert.rejects(run('read_sheet', { sheet: '沒有這本' }), /找不到/);
+  assert.match(JSON.stringify(got.pre), /早午餐/); assert.equal(await value('D30'), 180); await S('(s) => { s.undo(); }'); assert.equal(await value('D30') ?? null, null); await assert.rejects(run('read_sheet', { sheet: '沒有這本' }), /沒有「沒有這本」這本試算表。現在有：每月記帳/);
 });
 test('芝芝看得到現在選的這一塊；設成不給芝芝看就什麼都不說', async () => {
   await tap('B3'); await wait(500); const said = () => page.evaluate(async () => (await import('/chizu/ai/context.mjs')).systemPrompt({ id: 'chizu', title: '芝芝', prompt: '' })); assert.match(await said(), /工作表「記帳」，目前在 B3[^]*捷運儲值/);

@@ -58,6 +58,14 @@ test('通知：條列看得懂、念不出來或桌寵沒開就改用卡片、�
   assert.equal(r.body, '10:00 會議；18:00 買菜'); assert.equal(r.pet.channel, 'app'); assert.equal(r.taken.channel, 'pet'); assert.match(r.heard, /早安/); assert.equal(r.sys.channel, 'app', '沒開系統通知就用卡片'); assert.match(JSON.stringify(r.sys.logs), /系統通知/); assert.deepEqual([r.held.sent, r.held.channel, r.none], [false, 'later', 0]); assert.equal(r.kept.length, 1); assert.match(r.kept[0].at, /T23:59/); assert.equal(r.left, 0);
 }));
 
+test('日程的結束寫「多久」：從開始時間算起，不是從現在；寫時刻就是那個時刻', () => withLab(async (page) => {
+  const r = await page.evaluate(async () => {
+    const len = async (end, start = '2027-01-05 15:00') => { const e = (await T.run('event.create', { title: '複習', start, end }, { id: 'n' + Math.random().toString(36).slice(2, 7) })).event; return [e.startAt.slice(11, 16), e.endAt.slice(0, 16).replace('T', ' ')]; };
+    return { after: await len('25 分鐘後'), plain: await len('90 分鐘'), hour: await len('一小時後'), half: await len('半小時'), two: await len('兩個小時之後'), bare: await len('45'), clock: await len('16:30'), none: await len('') };
+  });
+  assert.deepEqual(r, { after: ['15:00', '2027-01-05 15:25'], plain: ['15:00', '2027-01-05 16:30'], hour: ['15:00', '2027-01-05 16:00'], half: ['15:00', '2027-01-05 15:30'], two: ['15:00', '2027-01-05 17:00'], bare: ['15:00', '2027-01-05 15:45'], clock: ['15:00', '2027-01-05 16:30'], none: ['15:00', '2027-01-05 16:00'] });
+}));
+
 test('填錯的時候：說得出哪裡不對', () => withLab(async (page) => {
   const r = await page.evaluate(async () => ({ note: await T.fail('note.create', {}), append: await T.fail('note.append', { content: 'a' }), gone: await T.fail('note.append', { noteId: 'note_x', content: 'a' }), task: await T.fail('task.create', {}), update: await T.fail('task.update', { status: 'done' }), event: await T.fail('event.create', { title: '開會' }), when: await T.fail('event.create', { title: '開會', start: '不是時間' }), back: await T.fail('event.create', { title: '開會', start: '2027-01-05 15:00', end: '2027-01-05 14:00' }), rec: await T.fail('record.save', { values: {} }), inbox: await T.fail('inbox.add', {}) }));
   for (const [k, v] of Object.entries(r)) assert.ok(v && /[\u4e00-\u9fff]/.test(v.message), `${k}：${JSON.stringify(v)}`);

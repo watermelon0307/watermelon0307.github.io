@@ -35,3 +35,7 @@ export function dupesOf(source, f) {
   return [...by.values()].filter((g) => g.items.length > 1);
 }
 export const outside = (source, f) => (hasRange(f) ? source.items.filter((o) => { const v = source.get(o, f.id); return !isEmpty(v) && !inRange(f, v); }) : []);
+
+// 打的字轉不成這一欄的值時怎麼說。放在這裡（不碰資料層）：表單要填什麼的計算在 Node 也要能單獨載入
+const WHY = { number: '這一格要填數字', currency: '這一格要填金額，例如 1,200', percent: '這一格要填百分比，例如 25', progress: '進度是 0 到 100', rating: '評分要填數字', vote: '這一格要填數字', duration: '看不懂這個時長，例如 90 或 1 小時 30 分', date: '看不懂這個日期，例如 3/15 或 2027-03-15', daterange: '看不懂這段日期，例如 3/1 ~ 3/5', time: '看不懂這個時刻，例如 14:30', check: '填「是」或「否」', color: '顏色要像 #FFD66B', json: '這不是正確的 JSON，看看有沒有少引號或括號', relation: '找不到同名的那一筆', select: '沒有這個選項', status: '沒有這個選項', multi: '沒有這個選項', image: '圖片要放檔案或 https 開頭的網址', file: '要放檔案或 https 開頭的網址' };
+export const whyBad = (field) => (WHY[field.type] || '這一格填不進去') + '。';

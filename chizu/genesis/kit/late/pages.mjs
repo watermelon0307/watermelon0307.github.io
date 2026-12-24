@@ -47,7 +47,8 @@ function printSheet(paper, { w, h, title }) {
   addEventListener('afterprint', end); setTimeout(end, 120000); window.print();
 }
 function Sheet(v) {
-  const { p, rt, kids, fire, design } = v, [w, h] = PAPER[p.paper] || PAPER.a4, pad = MARGIN[p.margin] ?? MARGIN.normal, box = useRef(), paper = useRef(), dim = useSize(box), inner = useSize(paper) && paper.current.offsetHeight, wide = w * PX, k = Math.min(1, (dim?.w || wide) / wide), theme = themeAttrs(rt.spec.theme, { outer: themeNow.value, dark: true, force: 'light' }), title = words(p.title) || rt.app?.title || '列印';
+  // 第一次畫的時候紙還沒放上去（paper.current 是空的），高度先不算；useSize 量到之後會再畫一次
+  const { p, rt, kids, fire, design } = v, [w, h] = PAPER[p.paper] || PAPER.a4, pad = MARGIN[p.margin] ?? MARGIN.normal, box = useRef(), paper = useRef(), dim = useSize(box), grown = useSize(paper), inner = grown && paper.current?.offsetHeight, wide = w * PX, k = Math.min(1, (dim?.w || wide) / wide), theme = themeAttrs(rt.spec.theme, { outer: themeNow.value, dark: true, force: 'light' }), title = words(p.title) || rt.app?.title || '列印';
   const print = () => { if (design) return; fire('print', { value: title }); printSheet(paper.current, { w, h, title }); };
   return html`<div class="gk-sheet"><header><span>${w} × ${h} 公釐</span><${Btn} icon="printer" onClick=${print}>${words(p.action) || '列印'}</${Btn}></header><div class="gk-sheet-b" ref=${box} style=${{ height: `${Math.max(h * PX, inner || 0) * k}px` }}><div class="gk-sheet-p" ref=${paper} ...${theme.attrs} style=${{ ...theme.style, width: `${wide}px`, minHeight: `${h * PX}px`, padding: `${pad * PX}px`, transform: `scale(${k})` }}>${kids()}</div></div></div>`;
 }

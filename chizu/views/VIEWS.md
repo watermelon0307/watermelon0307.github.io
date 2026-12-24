@@ -31,7 +31,7 @@ type：text longtext number currency percent rating progress check select multi 
 ## 視圖
 ```js
 View = { id, type, name, icon?, group?, sort:[{ field, dir }], filter:{ op:'and'|'or', rules:[{ field, op, value } 或巢狀的 filter] }, show:[欄位id], cover?, date?, end?, place?, locked?, opts:{} }
-type：table list board gallery masonry calendar timeline gantt matrix canvas mindmap graph dashboard tree tags map
+type：table list board gallery masonry calendar timeline gantt matrix canvas mindmap graph dashboard tree tags map form
 <DataView source view onView={(patch, opts)=>…} query selection onSelection onOpen readonly empty bar height={數字|'auto'} />   // 一個視圖。不給 onView 就只能看；height 'auto' 跟著內容長高，不給就填滿外層；bar={false} 不要批次列
 <ViewHost source views activeId onActive onViews={(views, opts)=>…} types={[可以新增的種類]} title actions more={[多加的選單項目]} readonly height />   // 分頁＋工具列＋內容＋批次列
 defaultView(source, type, { …要蓋掉的 })                                   // 分組、日期、封面、要顯示的欄位都先挑好
@@ -66,4 +66,5 @@ exportView(source, view, 'csv'|'json'|'md'|'xlsx', { query })　importInto(sourc
 - canvas：`canvas:{ at:{ 編號:{ x, y } }, nodes, edges }`，便利貼、文字、外框、連線只存在這個視圖
 - graph：`off`（不畫的關聯）、`alone`（要不要顯示沒連到的）、`spots`（固定的位置）、`color`
 - dashboard：`cards:[{ id, w:1|2, kind:'stat'|'chart'|'auto'|'list', … }]`
+- form：`title`、`desc`（表單的標題與說明）、`ask:{ 欄位id 或 'title':{ desc, need } }`；要填哪些、順序看 `view.show`。算法在 `ask.mjs`（純函式，Node 也能載：`asksOf`、`startOf`、`readAnswers`），畫面在 `entry.mjs`。登錄時帶 `solo:true`：一次只有一筆，工具列不放搜尋、篩選、排序。「給別人填」會開成可以分享的表單（`modules/forms/into.mjs`），回覆直接進同一個資料庫
 共用的拖曳、日期、樹狀、相依計算在 `more-*.mjs`；樣式在 `more.css`（前綴 `mv-`）。

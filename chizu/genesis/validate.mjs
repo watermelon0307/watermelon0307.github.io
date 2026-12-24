@@ -12,7 +12,7 @@ import { normalizeApp } from './normalize.mjs';
 const MAX = { nodes: 3000, depth: 24, pages: 80, tables: 40, steps: 4000 };
 const ROOTS = new Set([...RESERVED].filter((x) => !['true', 'false', 'null', 'and', 'or', 'not'].includes(x)));
 // 沒選資料也能用的：自己寫項目就好，或資料只是用來擋掉已經有人的
-const SELF = ['audio', 'gallery', 'wheel', 'lots', 'custom', 'habit', 'announce', 'accordion', 'pricing', 'scoreboard', 'teams', 'bingo', 'slots', 'seats'];
+const SELF = ['audio', 'gallery', 'wheel', 'lots', 'custom', 'habit', 'announce', 'accordion', 'pricing', 'scoreboard', 'teams', 'bingo', 'slots', 'seats', 'avatars', 'orgchart', 'matching', 'daily', 'duel', 'bracket'];
 export function validateApp(json) {
   let spec, warnings; try { ({ spec, warnings } = normalizeApp(json)); } catch (e) { return [{ level: 'error', path: '', node: null, text: e.message }]; }
   return [...checkSpec(spec), ...warnings.map((text) => ({ level: 'warn', path: '', node: null, text }))].sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));

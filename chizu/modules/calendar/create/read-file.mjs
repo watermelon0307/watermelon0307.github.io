@@ -55,7 +55,8 @@ const ctxOf = (now) => ({ ...nlContext(), tz: calTz(), every: true, ...(now ? { 
 const withSource = (f, d, text) => (d.unnamed ? { ...f, unnamed: true, said: text.slice(...d.span).replace(/\s+/g, ' ').trim().slice(0, 120) } : f);
 export async function readPassage(text, base = {}, { name = '貼上的文字', now } = {}) {
   text = String(text || '').trim(); if (!text) return { name, forms: [], text }; const grid = fromGrid(cells(text), base); if (grid.length) return { name, forms: grid, text };
-  const found = await extractEvents(text, ctxOf(now)); let forms = found.map((d) => withSource(fromDraft(d, keep(base)), d, text));
+  // 「今天的心情很好」「今天下雨」有日子，但說的是心情和天氣，不是約好的事（塗鴉、日記的照片常有）：沒寫幾點的不算日程
+  const { aimOf } = await import('../../../ai/aim.mjs'), found = (await extractEvents(text, ctxOf(now))).filter((d) => d.start || aimOf(d.span ? text.slice(...d.span) : d.title)?.kind !== 'feel'); let forms = found.map((d) => withSource(fromDraft(d, keep(base)), d, text));
   if (!forms.length && text.length < 160) forms = readText(text, base).forms.filter((f) => f.date);
   // 公告裡只寫日期的（繳交、截止、放假）當成整天，不替它猜時刻
   return { name, text, forms: forms.map((f) => (f.start || f.allDay || !f.date ? f : put(f, { allDay: true }))) };

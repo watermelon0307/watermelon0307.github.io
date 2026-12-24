@@ -50,7 +50,7 @@ export const run = {
     if (a.off) { if (!pauseOf()) return { message: '提醒本來就開著', open: '#/remind' }; const { text, back } = wake(); return { message: `${text}，收著的會一次告訴你`, undo: back, open: '#/remind' }; }
     const { text, back } = quiet(spanOf(a.until)); return { message: `好，${text}。急的、標成重要的和鬧鐘還是會響，其他的到時候一次告訴你。`, undo: back, open: '#/remind' };
   },
-  async export_alarms(a) { const { saveICS } = await import('./export.mjs'), n = await saveICS({ alarm: true, coming: !!a.reminders }); return { message: n ? `存成檔案了，裡面有 ${n} 個。用手機打開它，選加進行事曆，時間到手機會提醒你。` : '現在沒有開著的鬧鐘可以存', open: '#/remind' }; }
+  async export_alarms(a) { const { saveICS } = await import('./export-view.mjs'), n = await saveICS({ alarm: true, coming: !!a.reminders }); return { message: n ? `存成檔案了，裡面有 ${n} 個。用手機打開它，選加進行事曆，時間到手機會提醒你。` : '現在沒有開著的鬧鐘可以存', open: '#/remind' }; }
 };
 export const look = {
   toggle_alarm(a) { return aimed(a).map((x) => { const n = nextOf(x); return { title: full(x), before: isLive(x) ? '開著' : '關著', after: a.on ? '打開' : a.once && x.days?.length && n ? `${dayOf(n.t)}這次不響，之後照舊` : '關掉' }; }); },

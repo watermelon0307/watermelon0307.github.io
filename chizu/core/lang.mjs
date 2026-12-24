@@ -16,5 +16,5 @@ export async function applyLang() {
   d.lang = hans ? 'zh-Hans' : 'zh-Hant-TW';
   if (hans && !window.YWHans) await loadScript(SRC); else document.dispatchEvent(new CustomEvent('warmth:lang'));
 }
-addEventListener('storage', (e) => { if (e.key === 'warmth.lang' && settings.peek('lang', 'auto') === 'auto') applyLang(); });   // 在餘溫改語言，這裡跟著換
+if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === 'warmth.lang' && settings.peek('lang', 'auto') === 'auto') applyLang(); });   // 在餘溫改語言，這裡跟著換（Node 的測試也會載到這個檔，那裡沒有視窗可以聽）
 export const setLang = (v) => { settings.set('lang', v === 'auto' ? undefined : v); return applyLang(); };

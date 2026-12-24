@@ -122,7 +122,10 @@ export const nameOf = (form, answers) => { const q = nameQuestion(form); return 
 export async function take(formId, { a, at, ms, r }, { via = 'kiosk', more, undo = false } = {}) {
   const form = store.peek(formId); if (!form || form.deletedAt) throw new Error('找不到這份表單，可能已經刪掉了。');
   const { title, ...props } = await propsOf(form, a), rows = rowsOf(store.peek(formId)), when = at || nowISO(); if (r && rows.some((x) => x.rid === r)) return null;
-  return store.tx(`《${form.title || '表單'}》收到一份回覆`, () => { const col = syncCollection(store.peek(formId)), into = store.peek(formId).into, src = collectionSource(col.id), rec = src.create({ title: title || nameOf(form, a) || `第 ${rows.length + 1} 份`, ...(!into && { f_at: when }), ...props }, { undo, more: { answer: { form: formId, rid: r || null, via, ms: ms || 0, ...(into && { at: when }) }, ...more } }); store.update(formId, { lastAnswerAt: when }, { undo: false, keepTime: true }); return rec; }, { undo });
+  const rec = store.tx(`《${form.title || '表單'}》收到一份回覆`, () => { const col = syncCollection(store.peek(formId)), into = store.peek(formId).into, src = collectionSource(col.id), rec = src.create({ title: title || nameOf(form, a) || `第 ${rows.length + 1} 份`, ...(!into && { f_at: when }), ...props }, { undo, more: { answer: { form: formId, rid: r || null, via, ms: ms || 0, ...(into && { at: when }) }, ...more } }); store.update(formId, { lastAnswerAt: when }, { undo: false, keepTime: true }); return rec; }, { undo });
+  // 別人填的只有這一份：真的寫進這台裝置才算收下。不然剛說「收到了」就重新整理或關掉（資訊站最常這樣），那一份就不見了。正好有別的在寫時第一次會提早回來，所以等兩次
+  try { await store.flush(); await store.flush(); } catch { /* 寫不進去時資料層會自己再試，並在畫面上說 */ }
+  return rec;
 }
 /** 修改一份已經收到的回覆 */
 export async function retake(form, recordId, a) { const { title, ...props } = await propsOf(form, a), rec = store.peek(recordId), own = new Set(fieldsOf(form).map((f) => f.id)), rest = Object.fromEntries(Object.entries(rec.props || {}).filter(([k]) => !own.has(k) || k === 'f_at')); return store.update(recordId, { title: title || nameOf(form, a) || rec.title, props: { ...rest, ...props } }, { label: `修改「${rec.title}」的回覆` }); }

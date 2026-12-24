@@ -8,7 +8,7 @@ export default [
   // 筆記變成閃卡、拆成卡片：照名稱找，沒說名稱才看眼前這一頁
   ['把番茄鐘的做法這則筆記變成閃卡', 'cards_from_note', { noteId: NOTE }], ['幫番茄鐘的做法出幾張閃卡', 'cards_from_note', { noteId: NOTE }], ['用遺忘曲線這則筆記出 5 張卡', 'cards_from_note', { noteId: NOTE, count: 5 }], ['把這則筆記做成單字卡', 'cards_from_note'], ['拿遺忘曲線出五題考我', 'make_quiz', { from: NOTE, count: 5 }], ['用這則筆記出題考我', 'make_quiz'],
   ['把錄音做成單字卡', 'create_task'], ['做一張卡片', 'create_task'], ['做一張閃卡：海是うみ', 'create_cards', { cards: [{ front: '海', back: 'うみ' }] }],
-  ['把番茄鐘的做法拆成卡片', 'split_to_cards', { note: NOTE }], ['把遺忘曲線拆開成知識卡片', 'split_to_cards', { note: NOTE }], ['把番茄鐘的做法這則筆記拆成小卡片', 'split_to_cards', { note: NOTE }], ['把報告拆成小任務', '?change'],
+  ['把番茄鐘的做法拆成卡片', 'split_to_cards', { note: NOTE }], ['把遺忘曲線拆開成知識卡片', 'split_to_cards', { note: NOTE }], ['把番茄鐘的做法這則筆記拆成小卡片', 'split_to_cards', { note: NOTE }], ['把報告拆成小任務', 'break_down_goal', { goal: '報告', into: 'tasks' }, 'due'],
   ['複習單字卡', 'review_due'], ['複習日文單字', 'create_task'],
 
   // 專注：真的要開始才接
@@ -25,7 +25,9 @@ export default [
 
   // 題數、標題
   ['幫我出十題 N3 文法', 'make_quiz', { lang: 'ja', level: 'N3', skill: 'grammar', count: 10 }], ['考我五題韓文', 'make_quiz', { lang: 'ko', count: 5 }], ['練二十題多益單字', 'make_quiz', { lang: 'en', skill: 'vocab', count: 20 }], ['幫我出五道英文文法題', 'make_quiz', { lang: 'en', count: 5 }], ['做一份十題的問卷', 'create_form'], ['第三題的答案是什麼', '?ask'],
-  ['新增作業：統計學第五章習題，下週五交', 'add_assignment', { title: '統計學第五章習題', course: '統計學', due: /^\d{4}-/ }], ['記下作業 讀第五章 週五前', 'add_assignment', { title: '讀第五章' }], ['新增作業', 'add_assignment'], ['紀錄作業：英文作文，下週一交', 'add_assignment', { title: '英文作文' }], ['下個月 15 號考多益', 'add_exam', { title: '多益' }], ['期末考 1/8 早上九點', 'add_exam', { title: '期末考', time: '09:00' }], ['明天下午準備期末考', 'create_task|create_event'], ['考完期末考去吃飯', 'create_task'], ['作業寫完了', 'complete_task'], ['幫我排讀書計畫', 'study_plan', { exam: 'N3 模擬考' }],
+  ['新增作業：統計學第五章習題，下週五交', 'add_assignment', { title: '統計學第五章習題', course: '統計學', due: /^\d{4}-/ }], ['記下作業 讀第五章 週五前', 'add_assignment', { title: '讀第五章' }], ['新增作業', 'add_assignment'], ['紀錄作業：英文作文，下週一交', 'add_assignment', { title: '英文作文' }], ['下個月 15 號考多益', 'add_exam', { title: '多益' }], ['期末考 1/8 早上九點', 'add_exam', { title: '期末考', time: '09:00' }], ['明天下午準備期末考', 'create_task|create_event'], ['考完期末考去吃飯', 'create_task'], ['作業寫完了', 'complete_task'],
+  // 讀書計畫：沒說哪一科、哪一場就先問，不自己挑一場；說得出考試或科目才直接排
+  ['幫我排讀書計畫', 'study_plan', null, 'exam'], ['幫我排 N3 模擬考的讀書計畫', 'study_plan', { exam: 'N3 模擬考' }], ['排統計學的讀書計畫', 'study_plan', { exam: '統計學' }], ['排兩週的讀書計畫，每天 30 分鐘', 'study_plan', { span: 14, minutesPerDay: 30 }, 'exam'], ['幫我排期末考的複習計畫，晚上讀', 'study_plan', { part: 'eve' }, 'exam'],
 
   // 翻譯字幕、打成文字
   ['把字幕翻譯成日文', 'translate_subtitles', { to: 'ja' }], ['把這支影片的字幕翻譯成日文', 'translate_subtitles', { to: 'ja' }], ['幫這支影片做雙語字幕', 'translate_subtitles'], ['字幕的日文怎麼說', 'translate_text'], ['幫影片加字幕', 'create_subtitles'], ['打開即時字幕', 'live_captions'], ['開會時幫我開即時翻譯字幕', 'live_captions'],

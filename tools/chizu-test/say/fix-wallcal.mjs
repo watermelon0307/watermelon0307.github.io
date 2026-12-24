@@ -1,0 +1,15 @@
+// 日曆牆的工具：換檢視、開關圖層、排班（班別是預設的早班、晚班、大夜班、休假）
+const DAY = /^\d{4}-\d\d-\d\d$/;
+export default [
+  // 換檢視：要說到「檢視」，或點名是日曆裡的哪一種
+  ['切到週檢視', 'show_calendar', { view: 'week' }], ['看月檢視', 'show_calendar', { view: 'month' }], ['日曆換成週檢視', 'show_calendar', { view: 'week' }], ['用清單檢視看', 'show_calendar', { view: 'list' }], ['打開日曆的課程表', 'show_calendar', { view: 'classes' }],
+  // 別人接的不搶：專案的甘特圖、日曆牆那一頁、輪班表的指令
+  ['打開甘特圖', 'project_gantt'], ['打開日曆牆', 'open_page|use_feature:打開日曆牆'], ['打開輪班表', 'use_feature:輪班表|show_calendar'],
+  // 圖層
+  ['日曆不要顯示習慣', 'set_calendar_layer', { layer: 'habits', on: false }], ['把作品交稿的日期顯示在日曆上', 'set_calendar_layer', { layer: 'works', on: true }], ['日曆顯示農曆', 'set_calendar_layer', { layer: 'lunar', on: true }], ['日曆上顯示小安的待辦', 'null|?find|?ask|?do|?change'],
+  // 排班：哪一天（或哪一段）排哪一班；一串班別就是照順序輪
+  ['明天排早班', 'set_shift', { from: DAY, shift: '早班' }], ['下週一到週五排晚班', 'set_shift', { from: DAY, to: DAY, shift: '晚班' }], ['2027/1/5 到 1/9 排大夜班', 'set_shift', { from: '2027-01-05', to: '2027-01-09', shift: '大夜班' }], ['把後天的班改成休假', 'set_shift', { shift: '休假' }], ['12/28 排休', 'set_shift', { shift: '休假' }],
+  ['這個月照早早晚晚休休輪', 'set_shift', { pattern: ['早', '早', '晚', '晚', '休', '休'] }], ['下個月排早早晚晚休休', 'set_shift', { pattern: ['早', '早', '晚', '晚', '休', '休'] }], ['清掉下週的班', 'set_shift', { shift: '清除' }],
+  // 有同樣的字，但不是在排班
+  ['明天上早班前買咖啡', 'create_task'], ['明天早班幾點', 'search_events|list_events|query_schedule|find_events|?ask'], ['明天休假', 'create_event|create_task'], ['下週一三五排早班', 'create_event|create_task']
+];

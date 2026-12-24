@@ -14,9 +14,10 @@ test('先關心人，不變成待辦', { timeout: 900000 }, () => withBrowser(as
   assert.equal(await card.locator('a[href="tel:1925"]').count(), 1);
   assert.deepEqual(await count(page), before, '什麼都沒有多出來');
   // 不是在說這個：照平常處理
-  await page.getByRole('button', { name: '不是在說這個，照平常處理' }).click(); await page.waitForFunction(() => !document.querySelector('.ch-a .mo-care')); await page.waitForFunction(() => document.querySelector('.ch-a .ch-step, .ch-a .ch-ask, .ch-a .cz-md, .ch-a p'));
+  // 要等到真的回完（is-done）：「芝芝在想」的轉圈也是 .ch-a 裡的 <p>，只等它出現的話，下一句會在她還在忙的時候送出去，被擋下來
+  await page.getByRole('button', { name: '不是在說這個，照平常處理' }).click(); await page.waitForFunction(() => !document.querySelector('.ch-a .mo-care'), null, { timeout: 15000 }); await page.waitForFunction(() => document.querySelector('.ch-a.is-done :is(.ch-step, .ch-ask, .cz-md, p)'), null, { timeout: 30000 });
   // 口頭禪不會跳出來
-  const box = page.getByLabel('訊息'); await box.fill('笑死我了'); await page.waitForTimeout(150); await box.press('Enter'); await page.waitForFunction(() => document.querySelectorAll('.ch-a').length >= 2); await page.waitForTimeout(600); assert.equal(await page.locator('.ch-a .mo-care').count(), 0);
+  const box = page.getByLabel('訊息'); await box.fill('笑死我了'); await page.waitForTimeout(150); await box.press('Enter'); await page.waitForFunction(() => document.querySelectorAll('.ch-a').length >= 2, null, { timeout: 30000 }); await page.waitForTimeout(600); assert.equal(await page.locator('.ch-a .mo-care').count(), 0);
   assert.deepEqual(page.errors, []);
 }));
 

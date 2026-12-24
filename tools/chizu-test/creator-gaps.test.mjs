@@ -58,3 +58,8 @@ test('素材照格式找：只列真的有的，打 psd 也找得到', async () 
   await go('#/assets', 900); const side = await page.locator('.cz-page').innerText(); for (const x of ['PSD', 'PNG', 'SVG', 'GLB', 'JPG']) assert.ok(side.includes(x), x); assert.ok(!/\bFBX\b/.test(side), '沒有的格式不要列'); await page.locator('nav, aside').getByRole('button', { name: /PSD/ }).first().click(); await page.waitForTimeout(300); const text = await page.locator('.cz-page').innerText(); assert.match(text, /港口背景/); assert.doesNotMatch(text, /船帆貼圖/);
   const r = await run('find_assets', { format: 'psd' }); assert.deepEqual(r.data.map((a) => a.title), ['港口背景']); await go(r.open, 700); assert.doesNotMatch(await page.locator('.cz-page').innerText(), /船帆貼圖/); assert.match((await run('find_assets', { format: 'fbx' })).message, /沒有[\s\S]*現在有的格式/); await fine();
 });
+test('用說的：打開著分鏡時不用再說名字；什麼都沒開就不接', async () => {
+  const hear = (list) => page.evaluate(async (list) => { const { plan } = await import('/chizu/ai/rules.mjs'), out = []; for (const s of list) { const p = (await plan(s))[0]; out.push(p ? [p.tool.name, p.args.title || '', p.args.stage || p.args.state || p.args.label || ''].join(' ').trim() : ''); } return out; }, list), said = ['第 3 格標成上色', '存一版', '存一版叫送審前', '標成定稿'];
+  await go('#/story/b/' + ids.shots, 900); assert.deepEqual(await hear(said), [`set_drawing_stage ${ids.shots} color`, `save_creation_version ${ids.shots}`, `save_creation_version ${ids.shots} 送審前`, `set_creation_state ${ids.shots} final`]);
+  await go('#/today', 900); for (const got of await hear(said)) assert.doesNotMatch(got, /set_drawing_stage|save_creation_version|set_creation_state/, got);
+});

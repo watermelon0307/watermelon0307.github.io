@@ -70,7 +70,7 @@ export const tools = [
     brief: (a) => (a.pick ? '選要壓小的圖片' : `壓成 ${String(a.format || 'webp').toUpperCase()}${a.max_kb ? `，不超過 ${a.max_kb} KB` : ''}`),
     dry: (a) => !!a.pick, // 只是打開畫面
     match: (t) => {
-      const m = /(?:壓縮|壓小|縮小|變小).{0,8}(?:圖|照片|相片)|(?:圖|照片|相片).{0,10}(?:壓縮|壓小|壓到|變小|縮小|弄小|太大)/.exec(t);
+      const m = /(?:壓縮|壓小|縮小|變小).{0,8}(?:圖|照片|相片)|(?:圖|照片|相片).{0,10}(?:壓縮|壓小|壓到|壓成|變小|縮小|弄小|太大)/.exec(t);
       if (!m || /地圖|心智圖|流程圖|圖表|圖案|圖書|視窗|字體/.test(t)) return null;
       const k = /(\d+)\s*(k|kb|m|mb)/i.exec(t),
         f = /webp|jpe?g|png/i.exec(t)?.[0].toLowerCase();

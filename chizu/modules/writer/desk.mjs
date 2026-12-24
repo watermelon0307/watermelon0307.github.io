@@ -7,12 +7,13 @@ import { books, partsOf, lastPart, lastLine, partName, bookName, wordsOf, urlOf,
 import { fmtCount } from './count.mjs';
 import { styleOf } from './script/format.mjs';
 import { openNew, openImport, openBook } from './open.mjs';
+import { serifStands } from './upright.mjs';
 
 const size = (b, parts) => { const n = parts.filter((p) => p.type === 'chapter').length, w = wordsOf(parts); return [b.form !== 'article' && n > 1 && `${n} ${unitOf(b)}`, `${fmtCount(w)} 字`].filter(Boolean).join('・'); };
 /** 書封。小說直排書名、劇本像劇本的封面、文章像一張紙，一眼分得出來 */
 export function Cover({ book, big }) {
   const name = bookName(book);
-  return html`<span class=${cx('wr-cv', 'is-' + book.form, !book.cover && 't-' + (book.color || { novel: 'taro', script: 'sea', article: 'caramel' }[book.form]), big && 'is-big', book.cover && 'has-pic', [...name].length > 9 && 'is-long')} aria-hidden="true">
+  return html`<span class=${cx('wr-cv', 'is-' + book.form, !book.cover && 't-' + (book.color || { novel: 'taro', script: 'sea', article: 'caramel' }[book.form]), big && 'is-big', book.cover && 'has-pic', [...name].length > 9 && 'is-long', book.form === 'novel' && !serifStands() && 'is-flat')} aria-hidden="true">
     ${book.cover ? html`<${Img} id=${book.cover} alt="" />` : html`<b>${name}</b>${book.form === 'script' ? html`<small>${styleOf(book.style).name}劇本</small>` : book.author && html`<small>${book.author}</small>`}`}</span>`;
 }
 const START = [{ v: 'novel', label: '小說', icon: 'book-open-text', sub: '章節、人物、伏筆' }, { v: 'script', label: '劇本', icon: 'clapperboard', sub: '影視、舞台、漫畫' }, { v: 'article', label: '文章', icon: 'file-text', sub: '報告、引用、註腳' }];

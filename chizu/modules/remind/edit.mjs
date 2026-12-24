@@ -1,11 +1,13 @@
 // 一個鬧鐘：幾點、哪幾天、叫什麼、什麼聲音。
-import { html, useState, useEffect } from '../../core/lib.mjs';
+import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today } from '../../core/time.mjs';
-import { Btn, Chip, DateField, Field, Input, Select, TimeField, toast } from '../../core/ui.mjs';
+import { Btn, Chip, DateField, Field, Input, Select, TimeField, loadCSS, toast } from '../../core/ui.mjs';
 import { ONLY_OPEN, saveAlarm, setSaid } from './acts.mjs';
 import { EVERYDAY, WEEKEND, WORKDAYS, daysText, nextDay } from './logic.mjs';
 import { SOUNDS, tryRing } from './ring.mjs';
+
+loadCSS(new URL('./style.css', import.meta.url).href);   // 今日頁的小工具、搜尋、芝芝都會直接打開這張表
 
 const QUICK = [['只響一次', []], ['每天', EVERYDAY], ['平日', WORKDAYS], ['週末', WEEKEND]], NAMES = ['一', '二', '三', '四', '五', '六', '日'], NAPS = [5, 10, 15, 20, 30];
 export function AlarmForm({ close, id, start }) {

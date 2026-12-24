@@ -311,11 +311,14 @@ export function voice() {
   }
   return shared;
 }
+// 載過就留著：換下一首時不用再等一輪，「現在是哪一首」當下就換過去（不然這個空檔裡刪掉、關掉的會是上一首）
+let dataMod = null;
+const data = () => (dataMod ||= import('./data.mjs'));
 /** 把某段聲音放上共用播放器。已經在播同一段就接著用 */
 export async function openVoice(o, src, { fresh = false } = {}) {
   const d = voice();
   if (nowId.peek() === o.id && d.el.src) return d;
-  const { keepPlace, seen } = await import('./data.mjs');
+  const { keepPlace, seen } = await data();
   if (nowId.peek()) keepPlace(nowId.peek(), d.t.peek());
   d.el.pause();
   d.loop.value = null;
@@ -336,7 +339,7 @@ export function closeVoice() {
   shared.el.removeAttribute('src');
   shared.el.load();
   nowId.value = null;
-  if (id) import('./data.mjs').then((m) => m.keepPlace(id, t));
+  if (id) data().then((m) => m.keepPlace(id, t));
 }
 
 /** 鎖定畫面、耳機按鍵也能控制 */

@@ -1,8 +1,7 @@
 // 表單視圖要填什麼：哪些欄位、順序、說明、必填。純函式，畫面、工具和「開成可以分享的表單」都看這一份。
 //   view.show 欄位與順序　view.opts.title／desc 表單的標題與說明　view.opts.ask[欄位id 或 'title'] = { desc, need }
 import { isEmpty, fromText } from './fields.mjs';
-import { problemsOf, canAsk } from './rules.mjs';
-import { whyBad } from './edit.mjs';
+import { problemsOf, canAsk, whyBad } from './rules.mjs';
 
 export const TYPED = new Set(['text', 'number', 'currency', 'percent', 'url', 'email', 'phone']);   // 直接打字的，送出時才轉成值
 export const askable = (source) => source.fields.filter(canAsk);

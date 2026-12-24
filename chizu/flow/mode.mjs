@@ -4,6 +4,7 @@
 // 記在流程上的 modeSet：false 跟著步驟走（換了步驟就重新看）｜true 使用者挑的｜'default' 照自動化設定裡選的預設｜沒有這個欄位＝以前的流程或作者寫好的，不動它。
 import { settings } from '../core/settings.mjs';
 import { nodeType, isOnce } from './registry.mjs';
+import { linkMode } from './model.mjs';
 
 let flowById = () => null;                                                          // 「執行另一條流程」要看那一條會做什麼；由 triggers.mjs 接上來，這裡不必載入物件庫
 export const linkFlows = (fn) => { flowById = fn; };
@@ -46,3 +47,5 @@ export function modeWhy(flow) {
   const list = stepsToAsk(flow); if (!list.length) return '每一步都只是讀資料、整理、通知你，或在芝芝裡新增內容，不用每次問你。';
   return `${list.slice(0, 2).map((x) => `「${x.name}」${x.why}`).join('，')}${list.length > 2 ? `，另外還有 ${list.length - 2} 步也要留意` : ''}，所以先給你看過。`;
 }
+
+linkMode(followSteps);                                                              // normalize() 從這裡開始會照步驟決定；執行、編輯、存檔都經過它

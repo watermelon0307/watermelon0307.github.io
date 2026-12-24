@@ -22,5 +22,7 @@ export default [
   ['幫我把搬家這件事拆成待辦', 'break_down_goal', { goal: '搬家', into: 'tasks' }, 'due'], ['把考日檢拆成幾步', 'break_down_goal', { goal: '考日檢' }, 'due'], ['幫我拆解搬家', 'break_down_goal', { goal: '搬家' }, 'due'], ['一月底前搬家，幫我把它拆成待辦', 'break_down_goal|create_task|create_tasks|null|?change'], ['把這則筆記拆成待辦', '?change|null|extract_todos'],
   // 專案的風險
   ['分析專案的風險', 'project_risks'], ['專案現在有什麼阻塞', 'project_risks', { about: 'blocked' }], ['哪些專案可能來不及', 'project_risks', { about: 'late' }], ['專案會不會延期', 'project_risks', { about: 'late' }], ['這個專案的風險是什麼', 'project_risks'], ['專案風險管理怎麼做', '?ask'], ['哪些專案進度落後', 'project_status|project_risks'], ['新增任務風險評估', 'create_task|null|add_project_tasks'],
+  // 點名一個專案問做不做得完：算哪天做完（日曆的 estimate_finish）；問會不會延期、已經來不及了，才是看風險
+  ['遊戲開發計畫趕得上嗎', 'estimate_finish', { project: '遊戲開發計畫' }], ['遊戲開發計畫會不會延期', 'project_risks', { about: 'late' }], ['遊戲開發計畫來不及了嗎', 'project_risks', { about: 'late' }],
   ['把整理房間放到重要不緊急', 'put_in_quadrant', { title: '整理房間', important: true, urgent: false }]
 ];

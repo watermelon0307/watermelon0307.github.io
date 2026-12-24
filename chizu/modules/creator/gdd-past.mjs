@@ -3,11 +3,12 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { snapshot, versionsOf } from '../../core/versions.mjs';
 import { fmtRelDay, timeOf, ymd } from '../../core/time.mjs';
-import { Btn, Empty, Icon, Skeleton, cx, prompt, sheet, toast, useAsync } from '../../core/ui.mjs';
+import { Btn, Empty, Icon, Skeleton, cx, loadCSS, prompt, sheet, toast, useAsync } from '../../core/ui.mjs';
 import { compare, sayDiff } from '../history/words.mjs';
 import { attempt } from '../home/life/kit.mjs';
 import { design, designOf } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);                                   // 芝芝在別的頁面也會打開「整份的版本」
 const WHY = '整份企劃書', GAP = 15000, NONE = [], when = (at) => `${fmtRelDay(ymd(new Date(at)))} ${timeOf(at)}`;
 /** 一章標成定稿時留一版，之後怎麼改都回得來 */
 export async function setChapter(id, state) { if (design.peek(id)?.state === state) return; design.save(id, { state }, { label: state === 'final' ? '標成定稿' : '改進度' }); if (state === 'final') await snapshot(id, '自己留的', { label: '定稿', force: true }); }
@@ -37,6 +38,7 @@ export const openDesignPast = (w) => sheet(({ close }) => html`<${Past} w=${w} c
 function Past({ w, close }) {
   const [turn, again] = useState(0), [list] = useAsync(() => designVersions(w), [w.id, turn]), [open, setOpen] = useState(null); if (!list) return html`<${Skeleton} lines=${4} />`;
   const keep = async () => { await keepDesign(w); again((n) => n + 1); }, back = async (v) => { if (await attempt(async () => { await backToDesign(w, v); return true; })) { toast(`回到「${v.label}」了`, { undo: true }); close(); } };
-  return html`<div class="cr-past-d"><${Btn} block icon="bookmark" onClick=${keep}>把現在這一份存一版</${Btn}>${list.length ? html`<ol>${list.map((v) => { const on = open === v.at, d = on && designDiff(w, v); return html`<li key=${v.at} class=${cx(on && 'is-on')}><button type="button" aria-expanded=${on} onClick=${() => setOpen(on ? null : v.at)}><span><b>${v.label}</b><small>${when(v.at)}・${v.chapters.length} 章</small></span><${Icon} n="chevron-down" /></button>
+  // 版本的時間只記到秒：同一秒存的兩版（剛存的、和「回到舊版之前」）要連名字一起才分得開，不然會一起展開
+  return html`<div class="cr-past-d"><${Btn} block icon="bookmark" onClick=${keep}>把現在這一份存一版</${Btn}>${list.length ? html`<ol>${list.map((v) => { const key = v.at + ' ' + v.label, on = open === key, d = on && designDiff(w, v); return html`<li key=${key} class=${cx(on && 'is-on')}><button type="button" aria-expanded=${on} onClick=${() => setOpen(on ? null : key)}><span><b>${v.label}</b><small>${when(v.at)}・${v.chapters.length} 章</small></span><${Icon} n="chevron-down" /></button>
     ${on && html`<div>${d.changed.length ? html`<p>後來改過的 ${d.changed.length} 章</p><ul>${d.changed.map((c) => html`<li key=${c.id}><b>${c.title}</b><span>${c.say}</span></li>`)}</ul>` : html`<p>每一章都和現在一樣</p>`}${d.added.length > 0 && html`<p class="cz-side">之後才加的 ${d.added.length} 章會留著：${d.added.map((c) => c.title).join('、')}</p>`}<${Btn} kind="primary" disabled=${!d.changed.length} onClick=${() => back(v)}>整份回到這一版</${Btn}></div>`}</li>`; })}</ol>` : html`<${Empty} small icon="clock" title="還沒有存過整份" text="每一章自己的紀錄在那一章的「更多」裡。" />`}</div>`;
 }

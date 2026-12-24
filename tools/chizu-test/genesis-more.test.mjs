@@ -14,7 +14,7 @@ const specOf = (r) => r.spec || r;
 const typesOf = (spec) => { const out = new Set(), walk = (l) => (l || []).forEach((n) => { out.add(n.type); walk(n.children); }); spec.pages.forEach((p) => walk(p.children)); return out; };
 
 test('三十八種新元件都有畫面、有事件或能放值，別名都指到真的元件', () => {
-  const views = new Set(drawn()), used = typesOf(moreApp); assert.equal(NEW.length, 38); assert.equal(kit().length, 161);
+  const views = new Set(drawn()), used = typesOf(moreApp); assert.equal(NEW.length, 38); assert.equal(kit().length, 210);   // 161 加上第三批的 49 種（那一批在 genesis-late.test.mjs 逐一檢查）
   for (const t of NEW) { const d = compOf(t); assert.ok(d && views.has(t), t); assert.ok(d.events.length || d.data, t); assert.ok(used.has(t), `試用應用少了 ${t}`); assert.equal(makeNode(t).type, t); } for (const [a, b] of Object.entries(ALIAS)) assert.ok(compOf(b), `${a} → ${b}`);
 });
 test('試用應用的規格沒有錯；常見的叫法會換成對的元件', () => {

@@ -41,6 +41,22 @@ await withBrowser(async ({ open }) => {
     await lock(page, 'draw', '1478'); await page.waitForSelector('.lk-dots'); await type(page, '1478'); await page.keyboard.press('Enter'); await page.waitForSelector('.lk', { state: 'detached' });
   });
 
+  // 忙的時候這兩件會讓圖形鎖偶爾解不開：鎖的畫面剛出現、按鍵還沒接上就按；畫錯放開後半秒內再畫，新的那一筆被上一筆的「清掉」蓋掉
+  await test('圖形密碼：畫面一出現就按也算數；畫錯剛放開就重畫，新的那一筆不會被清掉', async () => {
+    const early = await page.evaluate(async () => {
+      const m = await import('/chizu/modules/settings/lock.mjs'); await m.setLock({ kind: 'draw', code: '1478' }); const key = (k) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const first = new Promise((ok) => { const mo = new MutationObserver(() => { if (document.querySelector('.lk-dots')) { mo.disconnect(); key('1'); ok(); } }); mo.observe(document.body, { childList: true, subtree: true }); });   // 九個點一放上畫面的那一刻就按第一下
+      m.lockNow(true); await first; await new Promise((ok) => setTimeout(ok, 200)); for (const k of ['4', '7', '8', 'Enter']) key(k); for (let i = 0; i < 150 && m.locked.peek(); i++) await new Promise((ok) => setTimeout(ok, 40)); return m.locked.peek();
+    }); assert.equal(early, false, '第一下沒有掉，1478 解得開'); await page.waitForSelector('.lk', { state: 'detached' });
+    const again = await page.evaluate(async () => {
+      const m = await import('/chizu/modules/settings/lock.mjs'); await m.setLock({ kind: 'draw', code: '12369' }); m.lockNow(true); const rest = (ms) => new Promise((ok) => setTimeout(ok, ms)), until = async (f) => { for (let i = 0; i < 250 && !f(); i++) await rest(20); };
+      await until(() => document.querySelector('.lk-dots')); await rest(200); const el = () => document.querySelector('.lk-dots'), at = (n) => { const b = el().getBoundingClientRect(); return { clientX: b.x + (b.width / 6) * (((n - 1) % 3) * 2 + 1), clientY: b.y + (b.height / 6) * (Math.floor((n - 1) / 3) * 2 + 1) }; };
+      const ev = (t, n) => el().dispatchEvent(new PointerEvent(t, { ...at(n), pointerId: 1, bubbles: true, cancelable: true })), draw = async (list, gap) => { ev('pointerdown', list[0]); await rest(30); for (const n of list.slice(1)) { ev('pointermove', n); await rest(gap); } ev('pointerup', list.at(-1)); };
+      await draw([1, 4], 30); await until(() => document.querySelector('.lk-in p.is-bad')); await draw([1, 3, 9], 320);                // 第二筆畫了六百多毫秒，上一筆放開後半秒的那次清除剛好落在中間
+      for (let i = 0; i < 150 && m.locked.peek(); i++) await rest(40); return m.locked.peek();
+    }); assert.equal(again, false, '第二筆完整算進去，12369 解得開'); await page.waitForSelector('.lk', { state: 'detached' });
+  });
+
   await test('雜湊不見了就自己解開，不會把人關在外面；離開太久會自動鎖', async () => {
     await lock(page, 'pin', '2580'); await page.evaluate(() => import('/chizu/core/db.mjs').then((m) => m.db.kvDel('lock'))); await page.reload(); await page.waitForFunction(() => !('locked' in document.documentElement.dataset), null, { timeout: 30000 });
     await page.evaluate(async () => { const m = await import('/chizu/modules/settings/lock.mjs'); await m.setLock({ kind: 'pin', code: '2580' }); m.setCfg({ after: 1 }); }); const app = page.url(), away = async (sec) => { await page.goto(new URL('/chizu/DEV.md', app).href); await page.evaluate((n) => localStorage.setItem('chizu.seen', String(Date.now() - n * 1000)), sec); await page.goto(app); await page.waitForSelector('.sh', { timeout: 30000, state: 'attached' }); };

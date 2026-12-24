@@ -14,7 +14,8 @@ export function spark(text) {
   if (/^(?:請|幫我|麻煩)*(?:隨便|隨機)?(?:抽|想|來|給我|生)(?:出)?(?:幾|\d+|[一二兩三四五六])?(?:個|位|種)?(?:新的?)?(?:日常|校園|奇幻|魔法|科幻|未來|懸疑|推理|有趣|特別|古怪)?(?:系)?的?(?:原創)?(?:角色|人設)$/.test(t)) return as('who', 0.88);
   if (/(?:不知道|想不到|今天|現在|該|要).{0,3}畫(?:什麼|啥|些什麼)/.test(t)) return as('theme', 0.88);
   if (/主題|題材|題目/.test(t) && !OTHER_THEME.test(t) && WANT.test(t) && (DRAWING.test(t) || /抽|隨機/.test(t)) && !/創作題目|寫作題目/.test(t)) return as('theme', DRAWING.test(t) ? 0.9 : 0.84);
-  return /(?:抽|給我|來|想).{0,8}(?:靈感|故事(?:開頭|點子|概念|題材|靈感)|創作題目|寫作題目)/.test(t) && !/先記|記下/.test(t) ? as('story', 0.86) : null;
+  // 有說是故事、創作的就比較確定；只說「抽個靈感」的讓給靈感瓶（那是拿以前自己丟進去的點子）
+  return /(?:抽|給我|來|想).{0,8}(?:靈感|故事(?:開頭|點子|概念|題材|靈感)|創作題目|寫作題目)/.test(t) && !/先記|記下/.test(t) ? as('story', /故事(?:的)?(?:開頭|點子|概念|題材|靈感)|創作題目|寫作題目/.test(t) ? 0.9 : 0.86) : null;
 }
 
 const LORE_WORD = [['nation', '國家|王國|帝國|城邦'], ['civ', '文明'], ['race', '種族'], ['group', '組織|陣營|勢力|公會'], ['event', '歷史事件|歷史'], ['tongue', '語言'], ['rule', '世界規則']], ALL = LORE_WORD.map((x) => x[1]).join('|');
@@ -23,6 +24,6 @@ const inName = (t) => works().find((w) => t.includes(w.title)) || null;
 export function lore(text) {
   const t = text.trim().replace(/[。！!]+$/, ''); if (t.length > 60 || !works().length) return null;
   const m = new RegExp(`(?:新增|加|建立|寫|多)(?:上|入|進)?(?:一?[個種條段])?(?:新的?)?(${ALL})\\s*(?:叫做?|名叫|[：:「『《]|\\s)+\\s*([^」』》\\n，,。：:]{1,20})`).exec(t); if (!m) return null;
-  const w = inName(t.slice(0, m.index)), type = LORE_WORD.find(([, re]) => new RegExp(`^(?:${re})$`).test(m[1]))[0]; return { score: 0.88, args: { title: m[2].trim(), type, ...(w && { work: w.title }) } };
+  const w = inName(t.slice(0, m.index)), type = LORE_WORD.find(([, re]) => new RegExp(`^(?:${re})$`).test(m[1]))[0]; return { score: w ? 0.9 : 0.88, args: { title: m[2].trim(), type, ...(w && { work: w.title }) } };          // 連作品都說了就更確定：作品同時也是專案，不要變成專案裡的一件待辦
 }
 export const LORE_HELP = LORE_TYPES.map((t) => `${t.id} ${t.name}`).join('、');

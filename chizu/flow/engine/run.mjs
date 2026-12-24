@@ -8,7 +8,6 @@ import { store } from '../../core/store.mjs';
 import { newId } from '../../core/id.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { settings } from '../../core/settings.mjs';
-import { wantsHans } from '../../core/lang.mjs';
 import { nameOfId } from '../../core/registry.mjs';
 import { previewWords } from '../../core/preview.mjs';
 import { nowISO, localTz, fmtDuration } from '../../core/time.mjs';
@@ -31,6 +30,8 @@ import { runSub } from './launch.mjs';
 
 export const END = new Set(['completed', 'partial', 'failed', 'cancelled', 'timed_out', 'rolled_back']);
 export const isEnded = (r) => END.has(r?.status);
+// 畫面現在是不是簡體：看 <html lang>（shell/boot.js 與 core/lang.mjs 都寫在那裡）。不 import core/lang.mjs，那是畫面用的檔，一載入就聽視窗的事件，引擎在 Node 也要載得進來
+const wantsHans = () => typeof document !== 'undefined' && document.documentElement.lang === 'zh-Hans';
 const MAX_STEPS = 5000, MAX_LOG = 500, OFFLINE_WAIT = 12 * 3600000;
 const free = { take: async () => {}, give: () => {} };                                // 子流程、試跑不排隊，也不占「同時跑幾條」的名額
 const drop = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));

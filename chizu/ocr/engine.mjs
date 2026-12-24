@@ -3,7 +3,9 @@ import { layout, pageRows, stripOf, columnStrip, rowsOf } from './lines.mjs';
 import { blank, turn } from './pixels.mjs';
 import { tidyLine, isHan } from './tidy.mjs';
 
-const mean = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0);
+const mean = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0),
+  SURE = 88, // 一段字的把握低於這個，就換個切法再認一次
+  ROOMY = 0.3;
 export class Stopped extends Error {
   constructor() {
     super('已停止');
@@ -93,8 +95,16 @@ export class Reader {
     const out = work.columns
       ? await this.columns(api, work, onStep, stopped, breathe)
       : await this.rows(api, work, onStep, stopped, breathe);
+    // 中文頁面裡單獨一兩個字母，多半是紙的邊：沒把握的丟掉；落在所有字外面的（紙角長得就像 r、L），再有把握也不是字
     const cjk = out.filter((l) => [...l.text].some(isHan)).length > out.length / 2,
-      stray = (l) => cjk && /^[A-Za-z]{1,2}$/.test(l.text) && l.conf < 90; // 中文頁面裡單獨一兩個字母，多半是紙的邊
+      lone = (l) => cjk && /^[A-Za-z]{1,2}$/.test(l.text),
+      body = out.filter((l) => l.text && worth(l) && !lone(l)).map((l) => l.box),
+      x0 = Math.min(...body.map((b) => b.x)),
+      x1 = Math.max(...body.map((b) => b.x + b.w)),
+      y0 = Math.min(...body.map((b) => b.y)),
+      y1 = Math.max(...body.map((b) => b.y + b.h)),
+      outside = ({ box: b }) => body.length > 0 && (b.x + b.w / 2 < x0 || b.x + b.w / 2 > x1 || b.y + b.h / 2 < y0 || b.y + b.h / 2 > y1),
+      stray = (l) => lone(l) && (l.conf < 90 || outside(l));
     const lines = out
       .filter((l) => l.text && worth(l) && !stray(l))
       .map((l) => ({
@@ -121,9 +131,14 @@ export class Reader {
     if (!latin) return r;
     const all = r.marks.flatMap((m) => (m.symbols.length ? m.symbols.map((s) => ({ ...s, conf: m.conf })) : [m]));
     const han = all.filter((s) => isHan(s.text) || /[\uac00-\ud7af]/.test(s.text)).length;
-    if (!han || (han / all.length < 0.25 && r.conf < 75)) {
-      const e = this.strip(latin, img);
-      if (e.conf >= r.conf - (han ? -8 : 6)) return e;
+    // 幾乎都是英數、只夾一兩個中文字（教室「A101」被認成「人 A101」「全 205」）：用英文再認一次
+    if (!han || (han <= 2 && han / all.length <= 0.34)) {
+      const e = this.strip(latin, img),
+        bare = (t) => t.replace(/\s/g, ''),
+        rest = bare(all.filter((s) => !isHan(s.text)).map((s) => s.text).join(''));
+      if (!han ? e.conf >= r.conf - 6 : r.conf < 75 && e.conf >= r.conf + 8) return e;
+      // 英文認出來的剛好就是拿掉中文字剩下的那一串：那個中文字是多認出來的。真的有中文字的話，英文那邊不會什麼都沒看到
+      if (han && e.conf >= 70 && rest.length > 1 && bare(e.text) === rest) return e;
     }
     if (!han) return r;
     const runs = [];
@@ -146,6 +161,8 @@ export class Reader {
       if (e.text && e.conf >= was - 4) swap.set(from, { to, marks: e.marks.map((m) => shift(m, a - 12)) });
     }
     if (!swap.size) return r;
+    // 整條幾乎認不出來（紙的邊、花紋）時，換掉其中一小段英文不會讓它變成字：照原來的低分回去，後面才丟得掉
+    if (r.conf < 30 && [...swap].reduce((n, [from, w]) => n + w.to - from + 1, 0) < all.length * 0.6) return r;
     const marks = [];
     for (let i = 0; i < all.length; i++) {
       const w = swap.get(i);
@@ -204,7 +221,7 @@ export class Reader {
       if (stopped()) throw new Stopped();
       let s = stripOf(row, lay, this.look);
       if (!s) continue;
-      let cells = this.cells(s);
+      let cells = this.cells(s, () => stripOf(row, lay, { ...this.look, margin: ROOMY }));
       onStep(0.1 + (0.9 * (i + 1)) / rows.length, '讀字');
       if (s.mixed)
         for (const sign of [1, -1]) {
@@ -227,10 +244,18 @@ export class Reader {
     }
     return single(out);
   }
-  cells(s) {
+  /** again()：同一列留寬一點白邊再切一次。沒把握的那幾段用它再認一次，留比較有把握的（同一個字，邊留多少、放多大，認出來會不一樣） */
+  cells(s, again) {
+    let wide;
     return s.pieces
-      .map((p) => {
-        const r = this.line(p.img);
+      .map((p, i) => {
+        let r = this.line(p.img);
+        if (again && r.conf < SURE) {
+          wide ??= again() || { pieces: [] };
+          const q = wide.pieces.length === s.pieces.length && wide.pieces[i],
+            r2 = q && this.line(q.img);
+          if (r2 && r2.conf > r.conf + 2) r = r2;
+        }
         return { text: tidyLine(r.text), conf: r.conf, gap: p.gap, box: { x: p.x, y: s.box.y, w: p.w, h: s.box.h } };
       })
       .filter((c) => c.text && (s.pieces.length === 1 || worth(c)));
@@ -279,17 +304,24 @@ function verticalColumns(lay) {
     .map((r) => ({ x: r.y, y: r.x, w: r.h, h: r.w, parts: r.parts.map(f) }))
     .sort((a, b) => b.x - a.x || a.y - b.y);
 }
-// 同一塊字被找到兩次（紙角的碎片帶到旁邊那一行）：留比較有把握的
-const single = (list) =>
-  list.filter(
-    (a) =>
-      !list.some(
-        (b) =>
-          b !== a &&
-          share(a.box, b.box) > 0.45 &&
-          (b.conf > a.conf || (b.conf === a.conf && list.indexOf(b) < list.indexOf(a))),
-      ),
-  );
+// 同一塊字被找到兩次（紙角的碎片帶到旁邊那一行）：留比較有把握的。
+// 一塊蓋住好幾行的，不是那幾行又認了一次，是紙的邊、外框被拉成的一大條：丟掉大的，不能讓它把底下真的字擠掉
+const area = (b) => b.w * b.h,
+  wordsIn = (t) => [...t].filter((c) => isHan(c) || /[A-Za-z0-9\uac00-\ud7af]/.test(c)).length;
+function single(list) {
+  const hit = (a, b) => b !== a && share(a.box, b.box) > 0.45,
+    cover = new Set(list.filter((a) => list.filter((b) => hit(a, b) && area(b.box) < area(a.box)).length > 1)),
+    rest = list.filter((a) => !cover.has(a));
+  const beats = (b, a) => {
+    const ka = area(a.box),
+      kb = area(b.box),
+      na = wordsIn(a.text),
+      nb = wordsIn(b.text);
+    if (Math.max(ka, kb) > Math.min(ka, kb) * 3 && na !== nb) return nb > na; // 大小差很多就不是同一行認兩次：字多的才是真的
+    return b.conf > a.conf || (b.conf === a.conf && rest.indexOf(b) < rest.indexOf(a));
+  };
+  return rest.filter((a) => !rest.some((b) => hit(a, b) && beats(b, a)));
+}
 const share = (a, b) =>
   (Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
     Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))) /

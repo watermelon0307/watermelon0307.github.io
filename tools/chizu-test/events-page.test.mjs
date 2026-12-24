@@ -9,7 +9,8 @@ const peek = () => page.evaluate((i) => import('/chizu/core/store.mjs').then((m)
 
 test('從畫面約一場、挑時間、貼上大家的回覆，看得到哪天最多人', async () => {
   await page.getByRole('button', { name: '約一場' }).first().click(); await page.getByPlaceholder(/週末火鍋/).fill('期末火鍋'); await page.getByPlaceholder('小安、阿哲、Mina').fill('小安、阿哲'); await page.getByRole('button', { name: '建立，接著挑時間' }).click(); await page.waitForSelector('.ev-cand'); id = await page.evaluate(() => location.hash.split('/')[2]); await page.getByRole('button', { name: '做成投票' }).click(); await page.waitForSelector('.ev-grid'); assert.ok((await peek()).slots.length >= 2);
-  await page.getByRole('button', { name: '收下回覆' }).click(); await page.getByRole('dialog').getByRole('textbox').fill('小安：2 可以\n阿哲 都可以'); await page.getByRole('dialog').getByRole('button', { name: '收下', exact: true }).click(); await page.waitForSelector('.ev-best'); assert.match(await page.locator('.ev-best').innerText(), /3 人可以/); assert.deepEqual(await overflow(page), []);
+  await page.getByRole('button', { name: '收下回覆' }).click(); const take = page.getByRole('dialog', { name: '收下回覆' });   // 指名這一個：「約一場」的面板關掉後還有 240ms 的退場動畫，那時畫面上有兩個 dialog
+  await take.getByRole('textbox').fill('小安：2 可以\n阿哲 都可以'); await take.getByRole('button', { name: '收下', exact: true }).click(); await page.waitForSelector('.ev-best'); assert.match(await page.locator('.ev-best').innerText(), /3 人可以/); assert.deepEqual(await overflow(page), []);
 });
 test('就這天：放進日曆，日曆改了這裡跟著變；整件事可以復原', async () => {
   await page.getByRole('button', { name: '就這天' }).click(); await page.waitForSelector('.ev-fixed'); let g = await peek(); assert.ok(g.eventId); assert.equal(g.startAt, g.slots[1].startAt);

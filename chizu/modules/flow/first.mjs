@@ -3,14 +3,14 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Btn, Icon, Area, toast } from '../../core/ui.mjs';
-import { TEMPLATES, blankFlow } from '../../flow/index.mjs';
+import { TEMPLATES, blankFlow, startMode } from '../../flow/index.mjs';
 import { Mini } from './mini.mjs';
 
 const IDEAS = ['每天早上生成晨間簡報', '每天晚上備份所有筆記', '匯入影片後自動生成逐字稿', '每週整理專案開發報告'];
 const make = (t) => { try { return t.make(Object.fromEntries((t.vars || []).map((v) => [v.id, v.default]))); } catch (e) { console.warn('模板畫不出來', t.id, e); return null; } };
 
 export function newBlank(pane) {
-  try { const f = store.create('flow', blankFlow({ title: '未命名的自動化' }), { label: '新增自動化' }); pane.go('#/flow/edit/' + f.id); } catch (e) { toast(e.message, { tone: 'bad' }); }
+  try { const f = store.create('flow', blankFlow({ title: '未命名的自動化', ...startMode() }), { label: '新增自動化' }); pane.go('#/flow/edit/' + f.id); } catch (e) { toast(e.message, { tone: 'bad' }); }
 }
 export function FirstTime() {
   const pane = usePane(), [text, set] = useState(''), begin = (t) => pane.go('#/flow/new' + (t.trim() ? '?text=' + encodeURIComponent(t.trim()) : '')), picks = TEMPLATES.slice(0, 3);

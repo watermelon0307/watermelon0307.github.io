@@ -74,11 +74,17 @@ export function matchUpdate(text, ctx) {
   const like = new RegExp(`^${n}(?:很|最|超)?(?:喜歡|愛吃|愛喝|不吃|不喝|對(?=.+過敏))(.{1,30})$`).exec(t); return like ? { args: { name, likes: t.slice(hit.at + hit.name.length).replace(/^(?:很|最|超)?(?:喜歡|(?=愛))/, '').trim() }, score: 0.9 } : null;
 }
 const plus = (list, v, label, same) => (listOf(list).some((x) => same(val(x), v)) ? null : [...listOf(list), { label, value: v }]);
+/** 要改什麼：畫面上的預覽和真的去改都用這一份，兩邊才不會不一樣。rows 是給人看的前後對照 */
+function changes(a) {
+  const p = one(a.name), patch = {}, did = [], rows = [], show = (v) => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : val(x))).join('、') : v == null || v === '' ? '' : String(v)) || '（沒有）'; const put = (k, v, say, title) => { patch[k] = v; did.push(say); rows.push({ title, before: show(p[k]), after: show(v) }); };
+  if (a.phone) { const l = plus(p.phones, a.phone, p.phones?.length ? '其他' : '手機', (x, y) => phoneKey(x) === phoneKey(y)); if (l) put('phones', l, `電話 ${showPhone(a.phone)}`, '電話'); } if (a.email) { if (!/^\S+@\S+\.\S+$/.test(a.email)) throw new Error(`「${a.email}」不像 Email。`); const l = plus(p.emails, a.email, '個人', (x, y) => x.toLowerCase() === y.toLowerCase()); if (l) put('emails', l, a.email, 'Email'); }
+  for (const [k, say] of [['company', '公司'], ['role', '職稱'], ['met', '怎麼認識的'], ['next', '下次想聊']]) if (a[k]) put(k, a[k], `${say}「${a[k]}」`, say); if (a.likes && !p.likes?.includes(a.likes)) put('likes', [p.likes, a.likes].filter(Boolean).join('、'), `喜好「${a.likes}」`, '喜好');
+  if (a.birthday) { const born = bornOf(a); Object.assign(patch, born); did.push(`生日${birthdayLine(patch)?.main || ''}`); rows.push({ title: '生日', before: birthdayLine(p)?.main || '（沒有）', after: birthdayLine(born)?.main || a.birthday }); } if (Number.isFinite(a.every)) put('every', Math.max(0, Math.round(a.every)), a.every ? `每 ${Math.round(a.every)} 天提一次` : '不再提起', '幾天聯絡一次'); if (a.group && !p.tags?.includes(a.group)) put('tags', [...(p.tags || []), a.group], `群組「${a.group}」`, '群組');
+  return { p, patch, did, rows };
+}
+export function previewUpdate(a) { const { p, rows } = changes(a); return rows.length ? { text: `「${titleOf(p)}」的名片`, changes: rows } : { none: `「${titleOf(p)}」本來就是這樣，沒有要改的。` }; }
 export function update(a) {
-  const p = one(a.name), patch = {}, did = []; const put = (k, v, say) => { patch[k] = v; did.push(say); };
-  if (a.phone) { const l = plus(p.phones, a.phone, p.phones?.length ? '其他' : '手機', (x, y) => phoneKey(x) === phoneKey(y)); if (l) put('phones', l, `電話 ${showPhone(a.phone)}`); } if (a.email) { if (!/^\S+@\S+\.\S+$/.test(a.email)) throw new Error(`「${a.email}」不像 Email。`); const l = plus(p.emails, a.email, '個人', (x, y) => x.toLowerCase() === y.toLowerCase()); if (l) put('emails', l, a.email); }
-  for (const [k, say] of [['company', '公司'], ['role', '職稱'], ['met', '怎麼認識的'], ['next', '下次想聊']]) if (a[k]) put(k, a[k], `${say}「${a[k]}」`); if (a.likes && !p.likes?.includes(a.likes)) put('likes', [p.likes, a.likes].filter(Boolean).join('、'), `喜好「${a.likes}」`);
-  if (a.birthday) { Object.assign(patch, bornOf(a)); did.push(`生日${birthdayLine(patch)?.main || ''}`); } if (Number.isFinite(a.every)) put('every', Math.max(0, Math.round(a.every)), a.every ? `每 ${Math.round(a.every)} 天提一次` : '不再提起'); if (a.group && !p.tags?.includes(a.group)) put('tags', [...(p.tags || []), a.group], `群組「${a.group}」`);
+  const { p, patch, did } = changes(a);
   if (!did.length) return { message: `「${titleOf(p)}」本來就是這樣，沒有要改的。`, ids: [p.id], open: open(p) }; store.update(p.id, patch, { label: `修改「${titleOf(p)}」` }); return { message: `「${titleOf(p)}」記下了${did.join('、')}。`, ids: [p.id], open: open(p) };
 }
 
@@ -90,8 +96,10 @@ export function matchLog(text) {
   const how = HOWS.find(([r]) => r.test(t))?.[1]; if (!how || !new RegExp(`(?:跟|和|與|打給|打電話給|傳訊息給|寫信給|見了?)\\s*${n}`).test(t)) return null; const note = /(?:聊了?|談了?|說了?|討論了?)\s*(.{2,60})$/.exec(t)?.[1]?.replace(/^(?:一下|到|了)/, ''), past = !!word || /[了過]/.test(t) || /^記/.test(t);
   return past ? { args: { name, how, ...(note && note !== '天' && { note }), ...when }, score: /^記|聯絡過/.test(t) ? 0.95 : 0.88 } : null;
 }
+const logDay = (a) => { const day = a.date && isDate(a.date) ? a.date : today(); if (day > today()) throw new Error('這是以後的日子。要約時間的話，可以說「幫我排」。'); return day; };
+export function previewLog(a) { const p = one(a.name), day = logDay(a), when = day === today() ? '今天' : fmtDate(day, { week: false }); return `會在「${titleOf(p)}」的名片加一筆：${a.gift ? `${when}${a.dir === 'in' ? '他送你' : '你送他'}${a.gift}` : `${when}${a.how || '見面'}${a.note ? `，聊了${a.note}` : ''}`}。其他資料不動。`; }
 export function log(a) {
-  const p = one(a.name), day = a.date && isDate(a.date) ? a.date : today(); if (day > today()) throw new Error('這是以後的日子。要約時間的話，可以說「幫我排」。');
+  const p = one(a.name), day = logDay(a);
   if (a.gift) { saveGift(p.id, { dir: a.dir === 'in' ? 'in' : 'out', what: a.gift, date: day, price: null, note: a.note || '' }); return { message: a.dir === 'in' ? `記下來了：${titleOf(p)}送你${a.gift}。` : `記下來了：你送${titleOf(p)}${a.gift}。`, ids: [p.id], open: open(p) }; }
   logContact(p.id, { how: a.how || '見面', note: a.note || '', at: day === today() ? nowISO() : atISO(day, '12:00') }); return { message: `記下來了：${day === today() ? '今天' : fmtDate(day, { week: false })}和${titleOf(p)}${a.how || '見面'}${a.note ? `，聊了${a.note}` : ''}。`, ids: [p.id], open: open(p) };
 }

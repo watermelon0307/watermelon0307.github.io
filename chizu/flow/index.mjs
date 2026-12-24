@@ -11,6 +11,7 @@ export * from './expr.mjs';
 export * from './runner.mjs';
 export * from './runs.mjs';
 export * from './triggers.mjs';
+export * from './mode.mjs';
 export * from './cost.mjs';
 export * from './diagnose.mjs';
 export * from './versions.mjs';

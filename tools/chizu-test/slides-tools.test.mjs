@@ -15,7 +15,7 @@ test('工具：做一份、讀、加一張、改一張、復原、匯出；找�
   await page.evaluate(async (u) => (await import('/chizu/core/store.mjs')).store.undoStep(u), up.undoId); d = await peek(page, id); assert.equal(d.slides[2].title, '為什麼要做', '復原一次就回到改之前'); assert.equal(d.slides[2].items.length, 2);
   const see = await run(page, 'read_slides', { deck: id }); assert.equal(see.data.投影片.length, 5); assert.equal(see.data.投影片[1].版型, '大數字'); assert.match(see.data.投影片[2].內容, /附近沒有早餐店/);
   for (const [format, ext] of [['md', '.md'], ['pptx', '.pptx']]) { const [file, out] = await Promise.all([page.waitForEvent('download'), run(page, 'export_slides', { deck: id, format })]); assert.ok(out.ok, out.message); assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename()); }
-  assert.match((await run(page, 'update_slide', { deck: id, at: 99, title: 'x' })).message, /沒有第 99 張/); assert.match((await run(page, 'read_slides', { deck: '沒有這份' })).message, /找不到/);
+  assert.match((await run(page, 'update_slide', { deck: id, at: 99, title: 'x' })).message, /沒有第 99 張/); assert.match((await run(page, 'read_slides', { deck: '沒有這份' })).message, /沒有「沒有這份」這份簡報。現在有：早餐店/);
   await page.evaluate(async (i) => (await import('/chizu/core/store.mjs')).store.update(i, { ai: false }), id); const hidden = await page.evaluate(async (i) => { const { canShareWithAI } = await import('/chizu/core/registry.mjs'), { store } = await import('/chizu/core/store.mjs'); return canShareWithAI(store.peek(i)); }, id); if (!hidden) assert.match((await run(page, 'read_slides', { deck: id }, { source: 'ai' })).message, /不給芝芝看/); assert.deepEqual(mine(page), []);
 }));
 test('筆記變成簡報：標題變成一張、待辦和引言跟著、連回原本的筆記', () => withBrowser(async ({ open }) => {

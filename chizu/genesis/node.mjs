@@ -19,6 +19,8 @@ const defaults = new Map(), defaultProps = (type) => { if (!defaults.has(type)) 
 /** 照現在的寬度把 at.mid、at.wide 疊上去 */
 export function sized(n, size) { if (!n.at || size === 'narrow') return n; const l = [n.at.mid, size === 'wide' ? n.at.wide : null].filter(Boolean); return l.length ? l.reduce((a, x) => ({ ...a, props: { ...a.props, ...x.props }, style: { ...a.style, ...x.style }, hidden: x.hidden ?? a.hidden }), n) : n; }
 const PER_ITEM = /\{\{[^}]*\b(?:item|index)\b/, perItem = (v) => typeof v === 'string' && PER_ITEM.test(v);
+// 元件的無障礙名稱：「每一筆的標題」（{{item.title}}）不是這個元件叫什麼，拿來當名稱會把大括號原樣唸出來
+const named = (v) => (perItem(v) ? '' : v);
 
 export const Nodes = ({ nodes, ctx, dir = 'column' }) => list(nodes).map((n, i) => html`<${Node} key=${n.id} n=${n} ctx=${ctx} dir=${dir} i=${i} />`);
 
@@ -42,7 +44,7 @@ function Body({ n, d, V, ctx, look, i }) {
   const set = (v, more) => { if (design) return; if (bound) { try { rt.write(n.bind, v, ctx); } catch (e) { return toast(e.message, { tone: 'warn' }); } } else setOwn(v); fire('change', { value: v, ...more }); };
   const field = bound ? boundField(rt, n.bind, ctx) : null, rows = d.data === 'list' ? rowsOf(rt, n, ctx, d, design) : null, one = (k) => perRow(rt, n, d, all, p, ctx, rows.entries[k], k);
   const error = bound && n.bind.startsWith('form.') ? ctx.form?.errors.value[n.bind.slice(5)] : null, kids = (c, dir) => html`<${Kids} n=${n} ctx=${c || ctx} dir=${dir} design=${design} />`;
-  return html`<${V.fn} ...${{ n, d, p, ctx, rt, design, fire, on, kids, value, set, field, rows, one, look, error, i, size: rt.size.value }} label=${n.aria || p.label || p.title || p.text || ''} />`;
+  return html`<${V.fn} ...${{ n, d, p, ctx, rt, design, fire, on, kids, value, set, field, rows, one, look, error, i, size: rt.size.value }} label=${n.aria || p.label || named(p.title) || named(p.text) || ''} />`;
 }
 const Kids = ({ n, ctx, dir, design }) => (n.children?.length ? html`<${Nodes} nodes=${n.children} ctx=${ctx} dir=${dir || 'column'} />` : design ? html`<div class="gn-drop" data-drop=${n.id}><${Icon} n="plus" />把元件放進來</div>` : null);
 function boundField(rt, bind, ctx) { const [root, k] = bind.split('.'); try { const s = root === 'form' ? ctx.form?.table && rt.table(ctx.form.table) : root === 'item' ? ctx.source : root === 'record' ? rt.recordRow(ctx)?.source : null; return s ? fieldOf(s, k) : null; } catch { return null; } }

@@ -58,8 +58,10 @@ export async function playIt(o, { fresh = false, among = [] } = {}) {
   const src = o.blobId ? await blobs.url(o.blobId) : o.url;
   if (!src) return false;
   line = among;
-  const d = await openVoice(o, src, { fresh });
-  tellSystem(d, await cardOf(o));
+  const d = await openVoice(o, src, { fresh }),
+    card = await cardOf(o);
+  if (nowId.peek() !== o.id) return false; // 等封面的時候被關掉、刪掉或換成別首了：不要對著空的播放器按播放
+  tellSystem(d, card);
   d.play();
   return true;
 }

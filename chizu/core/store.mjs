@@ -203,6 +203,7 @@ export const ready = (async () => {
   try {
     let key = await db.kvGet('channel'); if (!key) { key = shortId(12); await db.kvSet('channel', key); }
     chan = new BroadcastChannel('chizu:' + key);                                    // 頻道名跟著資料庫走，不同帳號不會互相收到
+    chan.unref?.();                                                                 // Node 也有 BroadcastChannel，開著就不會自己結束：測試在 Node 載到資料層時，跑完要能收工（瀏覽器沒有 unref，也用不到）
     chan.onmessage = async ({ data }) => {
       if (!data || data.from === me) return;
       const rows = await db.getMany('objects', data.ids);

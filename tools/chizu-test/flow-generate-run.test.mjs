@@ -19,7 +19,9 @@ const prepare = async () => {
   };
   window.say = async (text) => (await generateFlow(text, { ai: false, ctx: { now: new Date().toISOString(), tz: 'Asia/Taipei', place: '台北', flows: [], notes: [], projects: [], collections: [], folders: [], connections: [] } })).flow; window.day = day;
 };
-const lab = (fn) => withLab(async (page) => { await page.evaluate(prepare); await fn(page); });
+// 實驗室的頁面只載了節點，沒有載模組。「購物整理」用的是廚房的工具（tool.shopping_list、tool.merge_shopping），所以把廚房也載進來，等工具到齊
+const kitchen = async () => { await import('/chizu/modules/kitchen/module.mjs'); await (await import('/chizu/core/registry.mjs')).moreReady(); };
+const lab = (fn) => withLab(async (page) => { await page.evaluate(kitchen); await page.evaluate(prepare); await fn(page); });
 
 test('不用連線、不用檔案的模板，填好就能從頭跑到尾', () => lab(async (page) => {
   const rows = await page.evaluate(async () => {

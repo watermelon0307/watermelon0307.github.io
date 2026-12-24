@@ -53,8 +53,9 @@ function useStory(story, host) {
     if (story.doc.view) x.setView(story.doc.view); else openAt(x, host.current); const blank = story.doc.nodes.length <= 2 && story.doc.nodes.find((n) => n.type === 'talk' && !n.data.lines?.some((l) => l.text?.trim())); if (blank) x.select([blank.id]);          // 全新的劇情：打開就能寫第一句
     return () => { saveView(story.id, x.view); x.destroy(); };
   }, [story.id]);
-  // 回到之前的版本、芝芝加了一段：內容不是在畫布上改的，畫布要換成新的
-  useEffect(() => { if (story.doc === mine.current) return; mine.current = story.doc; surface.current?.setDoc(story.doc); }, [story.doc]);
+  // 回到之前的版本、芝芝加了一段：內容不是在畫布上改的，畫布要換成新的。
+  // 要拿「現在存著的」來比，不能拿這一次畫面的 story.doc：連續改兩次時，前一次畫面的這一段會晚到，拿舊的蓋回去，剛加的那一段就不見、選取也掉了
+  useEffect(() => { const now = store.peek(story.id)?.doc; if (!now || now === mine.current) return; mine.current = now; surface.current?.setDoc(now); }, [story.doc]);
   // 右邊改了名字、變數、檢查結果，卡片跟著重畫
   useEffect(() => { surface.current?.refresh(); }, [cast, story.vars, story.seen, issues]);
   return s;

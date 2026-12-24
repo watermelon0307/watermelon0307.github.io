@@ -15,8 +15,11 @@ export default function Mini() {
     more = useMemo(() => !!id && !!store.peek(id) && !!nextOf(store.peek(id)), [id]); // 播放時每一格都會重畫，不能每次都翻整個影音庫
   const gone = !!id && (!store.get(id) || !!store.get(id).deletedAt);
   useEffect(() => {
-    if (gone) closeVoice(); // 刪掉正在播的，聲音不能留著沒人管
-  }, [gone]);
+    // 刪掉正在播的，聲音不能留著沒人管。這裡再看一次現在是哪一首：畫面算好到這一行之間可能已經換成別首了，不能關錯
+    const now = nowId.peek(),
+      o = now && store.peek(now);
+    if (gone && now && (!o || o.deletedAt)) closeVoice();
+  }, [gone, id]);
   if (!id || gone) return null;
   const o = store.get(id),
     d = voice(),

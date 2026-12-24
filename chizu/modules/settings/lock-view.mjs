@@ -1,5 +1,5 @@
 // 鎖的畫面：放在外殼最上層（slots.overlay）。數字鍵盤或九個點，忘記密碼時用救援碼。
-import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
+import { html, useState, useEffect, useLayoutEffect, useRef } from '../../core/lib.mjs';
 import { inShell, leave } from '../../core/account.mjs';
 import { Icon, IconBtn, Btn, Input, Field, toast, loadCSS, cx } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
@@ -13,15 +13,17 @@ const at = (n) => [(n - 1) % 3, Math.floor((n - 1) / 3)], px = (n) => at(n).map(
 const between = (a, b) => { const [ax, ay] = at(a), [bx, by] = at(b), x = (ax + bx) / 2, y = (ay + by) / 2; return Number.isInteger(x) && Number.isInteger(y) ? y * 3 + x + 1 : 0; };
 export const addDot = (code, n) => { if (!n || code.includes(n)) return code; const last = +code.at(-1), m = last ? between(last, n) : 0; return code + (m && !code.includes(m) ? m : '') + n; };
 export function Dots({ onDone, bad, busy }) {
-  const [code, set] = useState(''), [tip, setTip] = useState(null), box = useRef(), live = useRef('');
+  const [code, set] = useState(''), [tip, setTip] = useState(null), box = useRef(), live = useRef(''), wipe = useRef(0);
   const put = (c) => { live.current = c; set(c); };
   const pos = (e) => { const r = box.current.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 300, ((e.clientY - r.top) / r.height) * 300]; };
   const over = (e) => { const [x, y] = pos(e); setTip([x, y]); for (let n = 1; n <= 9; n++) { const [cx, cy] = px(n); if (Math.hypot(cx - x, cy - y) < 36) { const next = addDot(live.current, n); if (next !== live.current) { put(next); navigator.vibrate?.(8); } return; } } };
-  const end = () => { setTip(null); const c = live.current; if (c.length >= 2) onDone(c); setTimeout(() => put(''), c.length >= 2 ? 500 : 0); };
-  const key = (e) => { if (/^[1-9]$/.test(e.key)) { e.preventDefault(); put(addDot(live.current, +e.key)); } else if (e.key === 'Backspace') put(''); else if (e.key === 'Enter' && live.current) { e.preventDefault(); end(); } };
-  useEffect(() => { Dots.key = key; return () => { Dots.key = null; }; });                    // 鎖著時按鍵先被 lock.mjs 攔下來，再從這裡交過來；設定圖形時走 onKeyDown
+  // 畫完留半秒給人看連了哪幾點再清掉；這半秒裡又開始畫的話，計時要取消，不然新畫到一半的會被清掉
+  const end = () => { setTip(null); const c = live.current; if (c.length >= 2) onDone(c); clearTimeout(wipe.current); wipe.current = setTimeout(() => put(''), c.length >= 2 ? 500 : 0); };
+  const key = (e) => { if (/^[1-9]$/.test(e.key)) { e.preventDefault(); clearTimeout(wipe.current); put(addDot(live.current, +e.key)); } else if (e.key === 'Backspace') put(''); else if (e.key === 'Enter' && live.current) { e.preventDefault(); end(); } };
+  useLayoutEffect(() => { Dots.key = key; return () => { Dots.key = null; }; });              // 鎖著時按鍵先被 lock.mjs 攔下來，再從這裡交過來；設定圖形時走 onKeyDown。畫面一出現就要接得到，所以不等下一格畫面
+  useEffect(() => () => clearTimeout(wipe.current), []);
   const line = [...code].map((n) => px(+n)), pts = (tip && line.length ? [...line, tip] : line).map((p) => p.join(',')).join(' ');
-  return html`<svg ref=${box} viewBox="0 0 300 300" class=${cx('lk-dots', bad && 'is-bad')} role="application" tabindex="0" onKeyDown=${key} aria-label=${`圖形密碼，已經連了 ${code.length} 個點。用鍵盤的話，按 1 到 9 選點，再按 Enter`} onPointerDown=${(e) => { if (busy) return; e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 有些筆不能抓 */ } put(''); over(e); }} onPointerMove=${(e) => { if (live.current && tip) over(e); }} onPointerUp=${end} onPointerCancel=${() => { setTip(null); put(''); }}>
+  return html`<svg ref=${box} viewBox="0 0 300 300" class=${cx('lk-dots', bad && 'is-bad')} role="application" tabindex="0" onKeyDown=${key} aria-label=${`圖形密碼，已經連了 ${code.length} 個點。用鍵盤的話，按 1 到 9 選點，再按 Enter`} onPointerDown=${(e) => { if (busy) return; e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 有些筆不能抓 */ } clearTimeout(wipe.current); put(''); over(e); }} onPointerMove=${(e) => { if (live.current && tip) over(e); }} onPointerUp=${end} onPointerCancel=${() => { setTip(null); put(''); }}>
     <polyline points=${pts} />${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => { const [x, y] = px(n), on = code.includes(n); return html`<g key=${n} class=${on ? 'is-on' : ''}><circle cx=${x} cy=${y} r="34" /><circle cx=${x} cy=${y} r=${on ? 11 : 7} /></g>`; })}</svg>`;
 }
 // ---------- 數字鍵盤 ----------
@@ -46,7 +48,8 @@ function Screen() {
   };
   const press = (k) => { if (busy || bad || waitLeft()) return; setSay(''); const c = k === 'back' ? now.current.slice(0, -1) : (now.current + k).slice(0, cfg.len); now.current = c; setCode(c); if (c.length === cfg.len && k !== 'back') attempt(c); };
   const finger = cfg.bio ? async () => { try { await byBio(); open(); } catch (e) { if (e.name !== 'NotAllowedError') setSay('這次沒有認出來，改用密碼。'); } } : null;
-  useEffect(() => { lockKeys.fn = (e) => {
+  // 鎖的畫面一出現，按鍵就會被 lock.mjs 攔下來交到這裡：要跟畫面同一刻接上（useLayoutEffect），等到下一格才接，中間按的那幾下會不見
+  useLayoutEffect(() => { lockKeys.fn = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; const btn = e.target.closest?.('.lk button');
     if (forgot || (btn && (e.key === 'Enter' || e.key === ' '))) return;
     if (cfg.kind === 'draw') Dots.key?.(e); else if (/^\d$/.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); press('back'); }

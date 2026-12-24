@@ -42,5 +42,5 @@ export function wake() { return { text: '提醒恢復了', back: resume() }; }
 export async function askQuiet() { const { Quiet } = await import('./quiet-view.mjs'); return sheet(Quiet, { title: '先安靜到什麼時候', sub: '急的、標成重要的和鬧鐘還是會響', size: 's' }).done; }
 /** 改或新增一個鬧鐘 */
 export async function openAlarm(id) { const { AlarmForm } = await import('./edit.mjs'); return sheet((p) => AlarmForm({ ...p, id }), { title: id ? '鬧鐘' : '新的鬧鐘', size: 's' }).done; }
-export async function openExport() { const { Export } = await import('./export.mjs'); return sheet(Export, { title: '加進手機行事曆', sub: '時間到由手機提醒，芝芝關著也會響', size: 's' }).done; }
+export async function openExport() { const { Export } = await import('./export-view.mjs'); return sheet(Export, { title: '加進手機行事曆', sub: '時間到由手機提醒，芝芝關著也會響', size: 's' }).done; }
 export const isoAt = (day, time) => toISO(at(day, time));

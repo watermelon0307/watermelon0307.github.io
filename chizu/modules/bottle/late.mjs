@@ -26,7 +26,7 @@ export const tools = [
     params: { type: 'object', properties: { idea: S('哪一張', '紙條裡的幾個字，不填就是剛才那一張'), kind: { type: 'string', enum: Object.keys(KINDS), title: '附什麼' }, source: S('來源', '網址，或芝芝裡某個東西的名稱') } }, brief: (a) => `幫點子附上${KINDS[a.kind || (a.source ? 'source' : 'photo')]}`,
     match: (t) => {
       const s = t.trim(), src = /^(?:這個|這張|剛剛的?|剛才的?|上一個)?(?:點子|靈感|紙條)的?(?:來源|出處)(?:是|：|:)\s*(.+)$/.exec(s); if (src) return { args: { kind: 'source', source: src[1].trim() }, score: 0.9 };
-      const m = /^(?:請|麻煩)?(?:幫我)?(?:幫|把|在|替|給)?(?:這個|這張|剛剛的?|剛才的?|上一個)?(?:點子|靈感|紙條)(?:裡面?|上面?)?(?:再)?(?:附上?|加上?|放上?|錄)(?:一?[張段些]|幾張)?(照片|圖片|錄音|聲音)$/.exec(s); return m ? { args: { kind: /照|圖/.test(m[1]) ? 'photo' : 'sound' }, score: 0.88 } : null;
+      const m = /^(?:請|麻煩)?(?:幫我)?(?:幫|把|在|替|給)?(?:這個|這張|剛剛的?|剛才的?|上一個)?(?:點子|靈感|紙條)(?:裡面?|上面?)?(?:再)?(?:附上?|加上?|放上?|錄)(?:一?[張段些]|幾張)?(照片|圖片|錄音|聲音)$/.exec(s); return m ? { args: { kind: /照|圖/.test(m[1]) ? 'photo' : 'sound' }, score: 0.92 } : null;   // 整句從頭到尾都對得上才算，所以給到 0.92：「…照片」結尾的句子不會被當成要找照片
     },
     run: async ({ idea, source, kind = source ? 'source' : 'photo' }, ctx) => {
       const o = ideaOf(idea, ctx); if (kind !== 'source' || !source) return { message: { photo: '打開那張紙條了，按「照片」來挑', sound: '打開那張紙條了，按「錄一段」就開始錄', source: '打開那張紙條了，貼上網址或挑一個東西' }[kind], ids: [o.id], open: `#/bottle/${o.id}?add=${kind === 'source' ? 'link' : kind}` };

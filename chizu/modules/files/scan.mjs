@@ -1,6 +1,6 @@
 // 掃描重複與相似。算過的記著，第二次打開是馬上有結果。
 import { blobs } from '../../core/blobs.mjs';
-import { aboutOf, setAbout, finesOf, keepFine, textOf, loadTexts } from './about.mjs';
+import { aboutOf, setAbout, finesOf, keepFine, textOf, loadTexts, paperOf, keepPaper } from './about.mjs';
 import { hashBlob, lookAt, sameGroups, likePairs, groupPairs, distance, LOOK } from './hash.mjs';
 import { signAt, fineLike, otherNumbers, needsPaper, samePaper } from './fine.mjs';
 
@@ -27,11 +27,16 @@ async function signAll(rows, done, { signal, step = () => {} } = {}) {
   return out;
 }
 const near = (signs, loose) => (a, b) => fineLike(signs.get(a.id), signs.get(b.id), { loose }) && !otherNumbers(textOf(a.id), textOf(b.id));
+/** 兩張用大圖比。比過的記著（檔案的內容不會變），下次不用再把兩張大圖解開；me 是 a 的原檔，已經拿在手上就給 */
+async function paired(a, b, me) {
+  const had = await paperOf(a.id, b.id); if (had !== undefined) return had;
+  const same = await samePaper(me || await blobs.blob(a.id), await blobs.blob(b.id)); keepPaper(a.id, b.id, same); await breath(); return same;
+}
 /** 白紙黑字的再用大圖確認一次。每一組拿第一張和其他的比，對不上的那些自己再湊一次 */
 async function sure(groups, signs, signal) {
   const out = []; for (const g of groups) {
     if (!g.every((r) => needsPaper(signs.get(r.id)))) { out.push(g); continue; }
-    for (let left = g; left.length > 1;) { const [hub, ...rest] = left, yes = [hub], no = [], me = await blobs.blob(hub.id); for (const r of rest) { stopped(signal); (await samePaper(me, await blobs.blob(r.id)) ? yes : no).push(r); await breath(); } if (yes.length > 1) out.push(yes); left = no; }
+    for (let left = g; left.length > 1;) { const [hub, ...rest] = left, yes = [hub], no = []; for (const r of rest) { stopped(signal); (await paired(hub, r) ? yes : no).push(r); } if (yes.length > 1) out.push(yes); left = no; }
   } return out;
 }
 /** 很像的圖；完全一樣的已經另外列了，這裡只留一張代表。limit 大一點是「寬鬆」 */
@@ -44,5 +49,5 @@ export async function scanLike(rows, { limit = 12, ...o } = {}) {
 export async function likeThis(row, rows, o = {}) {
   await loadTexts(); const all = await lookAll(rows, o), me = all.find((r) => r.id === row.id); if (!me) return []; const some = all.filter((r) => r.id !== me.id).map((r) => ({ ...r, gap: distance(r.look, me.look) })).filter((r) => r.gap <= 30).sort((a, b) => a.gap - b.gap).slice(0, 200);
   const signs = await signAll([me, ...some], all.length, o), alike = near(signs, true), paper = needsPaper(signs.get(me.id)) && await blobs.blob(me.id), out = [];
-  for (const r of some.filter((x) => alike(me, x)).slice(0, 60)) { stopped(o.signal); if (!paper || !needsPaper(signs.get(r.id)) || await samePaper(paper, await blobs.blob(r.id))) out.push(r); } return out;
+  for (const r of some.filter((x) => alike(me, x)).slice(0, 60)) { stopped(o.signal); if (!paper || !needsPaper(signs.get(r.id)) || await paired(me, r, paper)) out.push(r); } return out;
 }

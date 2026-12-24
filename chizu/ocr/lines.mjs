@@ -131,7 +131,30 @@ export function rowsOf(list, { wide = 0.62 } = {}) {
       o.parts.push(b);
     } else g.set(r, { x: b.x, y: b.y, w: b.w, h: b.h, parts: [b] });
   }
-  return settle([...g.values()]);
+  return settle(stack([...g.values()]));
+}
+// 上下結構的字排在一起（體育、電費、星星），中間剛好有一條橫的空隙，上半和下半會各連成一行，認出來是兩行亂碼。
+// 左右對得齊、上下貼在一起、裡面有比這一行還扁的筆畫（半個字才會這樣）的，併回同一行
+function stack(rows) {
+  const out = [...rows].sort((a, b) => a.y - b.y);
+  for (let i = 0; i < out.length; i++)
+    for (let j = i + 1; j < out.length; j++)
+      if (halves(out[i], out[j])) {
+        const b = out.splice(j, 1)[0];
+        Object.assign(out[i], join(out[i], b));
+        out[i].parts.push(...b.parts);
+        j = i; // 併完變高了，前面跳過的重新看
+      }
+  return out;
+}
+function halves(a, b) {
+  const H = Math.max(low(a), low(b)) - a.y,
+    gap = b.y - low(a);
+  if (gap > Math.max(1.5, H * 0.09) || gap < -Math.min(a.h, b.h) * 0.3) return false;
+  if (Math.max(a.h, b.h) > H * 0.72) return false;
+  if (over(a.x, right(a), b.x, right(b)) < Math.max(a.w, b.w) * 0.72) return false;
+  const flat = (r) => r.parts.some((p) => p.w >= r.h * 1.2 && p.w <= H * 1.35 && p.h > 2);
+  return flat(a) || flat(b);
 }
 // 落單的點、頓號、引號、「二」的上下兩筆：收回它旁邊那一行
 function settle(rows) {

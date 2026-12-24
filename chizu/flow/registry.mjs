@@ -31,6 +31,11 @@ export function nodeType(type) {
   return null;
 }
 export const nodeList = ({ withTools = true } = {}) => [...nodes.values(), ...(withTools && tools ? tools.list().filter((t) => !t.quiet && !t.mcp).map(fromTool) : [])];
+/** 對外送出、不能自己重做一次的動作。節點沒寫 once 的，看它屬於哪一級 */
+export function isOnce(def, params) {
+  const once = typeof def?.once === 'function' ? def.once(params || {}) : def?.once;
+  return once === undefined || once === null ? ['external', 'share'].includes(def?.level) : !!once;
+}
 export const groupOf = (type) => groupInfo(triggers.has(type) || type === 'trigger' ? 'trigger' : nodeType(type)?.group);
 
 // 這個節點現在有哪些輸出口。沒寫就是一個 out；error 是每個節點都有的隱藏出口

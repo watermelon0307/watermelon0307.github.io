@@ -45,7 +45,10 @@ function mendWait(page) {
   if (mended) return; mended = true;
   const F = Object.getPrototypeOf(page.mainFrame()), was = F.waitForFunction;
   F.waitForFunction = async function (fn, arg, o = {}) {
-    const limit = o?.timeout ?? this._page?._timeoutSettings?.timeout?.(o || {}) ?? 30000, end = limit ? Date.now() + limit : Infinity;
+    // 沒寫 timeout 時用這一頁的預設（setDefaultTimeout）。新版 Playwright 的 _timeoutSettings.timeout() 回的是 { timeout } 不是數字：
+    // 直接拿來加會變成算不出來的期限，條件一直不成立時就永遠等下去，整個檔案卡到被外面停掉
+    const ms = (v) => (typeof v === 'number' && v >= 0 ? v : undefined), own = this._page?._timeoutSettings?.timeout?.(o || {});
+    const limit = ms(o?.timeout) ?? ms(own) ?? ms(own?.timeout) ?? 30000, end = limit ? Date.now() + limit : Infinity;
     for (;;) {
       const h = await was.call(this, fn, arg, { ...o, timeout: limit ? Math.max(1, end - Date.now()) : 0 });
       if (await h.evaluate((v) => !!v)) return h;
@@ -60,9 +63,9 @@ const BUSY = process.env.CHIZU_BUSY ? new RegExp(process.env.CHIZU_BUSY) : null;
 // fn({ browser, url, open })；open({size, dark, path, reduced, dsf, init, realClock}) → page（page.errors 收集錯誤）
 export async function withBrowser(fn, { args = [] } = {}) {
   const free = await slot(), site = await serve();
-  const done = () => free();
+  const done = () => free(), stop = () => { done(); process.exit(1); };
   process.once('exit', done);
-  for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { done(); process.exit(1); });
+  for (const s of ['SIGINT', 'SIGTERM']) process.once(s, stop);
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ args, env: { ...process.env, LC_ALL: 'C.UTF-8' } });          // 系統語系不是 UTF-8 時，Chromium 會把中文檔名換成 download
   const make = browser.newContext.bind(browser), plain = async (o) => { const c = await make(o), n = c.newPage.bind(c); c.on('page', mendWait); c.newPage = async () => { const p = await n(); mendWait(p); return p; }; return c; }, night = hourIn(new Date(), 'Asia/Taipei') < 8;       // 同一個測試裡開的每一頁、每一台都要一樣
@@ -82,7 +85,7 @@ export async function withBrowser(fn, { args = [] } = {}) {
       return page;
     };
     return await fn({ browser, url: site.url, open });
-  } finally { await browser.close().catch(() => {}); await site.close(); done(); process.removeListener('exit', done); }
+  } finally { await browser.close().catch(() => {}); await site.close(); done(); process.removeListener('exit', done); for (const s of ['SIGINT', 'SIGTERM']) process.removeListener(s, stop); }   // 一個檔案開很多次瀏覽器時，聽訊號的不能越積越多
 }
 
 // 頁面有沒有左右捲動（含是哪個元素撐出去的）

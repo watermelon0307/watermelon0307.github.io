@@ -71,7 +71,9 @@ function useQuiet(s, wrap) {
       const now = document.activeElement;
       if (s.surface && 'calm' in el.dataset && !hasLayer() && (now === document.body || (now.matches('button') && now.closest('.rb-ui') && el.contains(now)))) s.surface.el.focus({ preventScroll: true });
     });
-    const all = [['click', back], ['focusin', back], ['pointerdown', down], ['pointermove', move], ['pointerup', up], ['focusin', show]];
+    // 焦點要等上面那一拍才回到板子（畫面正在重畫時會再晚一點）；這中間按的單鍵快捷鍵落在剛按過的按鈕上，一樣算板子的
+    const key = (e) => { const at = e.target; if (s.surface && 'calm' in el.dataset && !hasLayer() && at.matches?.('button') && at.closest('.rb-ui') && el.contains(at)) s.key(e); };
+    const all = [['click', back], ['focusin', back], ['pointerdown', down], ['pointermove', move], ['pointerup', up], ['focusin', show], ['keydown', key]];
     all.forEach(([k, f]) => el.addEventListener(k, f, true));
     const stop = effect(() => { if (s.sel.value.ids.length || s.panel.value || !s.count.value) show(); });
     show();

@@ -26,7 +26,8 @@
   limits:{ timeoutSeconds:300, maxRetries:2, maxParallelNodes:3, maxCostRainbowCoins:300, maxCostPerDay:1000, maxCostPerMonth:10000 },
   permissions:['calendar.read','ai.generate'], granted:['calendar.read'],     // granted＝使用者按過允許的
   errorPolicy:'stop_and_notify'|'continue'|'rollback', errorFlowId:null, logging:{ enabled:true, redactSecrets:true },
-  view:{ x, y, zoom }, notes:[{ id, x, y, w, h, text }], templateId:null, lastRun:{ id, status, at, ms }|null }
+  view:{ x, y, zoom }, notes:[{ id, x, y, w, h, text }], templateId:null, lastRun:{ id, status, at, ms }|null,
+  modeSet: false|true|'default' }   // 誰決定 executionMode：false＝沒有人挑過，跟著步驟走；true＝使用者挑的；'default'＝照設定裡的預設；沒有這個欄位＝以前的流程或作者寫好的，不動
 
 Node = { id:'summary', type:'ai.generate', name:'整理晨間簡報', params:{ … }, dependsOn:['calendar','tasks','if1:true'],
          x, y, parent:null|'loop1', off:false, note:'', timeoutSeconds:null,
@@ -36,6 +37,7 @@ Node = { id:'summary', type:'ai.generate', name:'整理晨間簡報', params:{ �
 - **連線就是 `dependsOn`**：`'calendar'` 是主要輸出，`'if1:true'` 是指定的輸出口。沒有 `dependsOn` 的節點直接接在觸發器後面。畫面上觸發器是 id 為 `trigger` 的節點。
 - 迴圈（`logic.foreach`、`logic.loop`）是容器：裡面的節點 `parent` 是迴圈的 id。
 - 每種節點都多一個隱藏的 `error` 輸出口，`onError.mode:'branch'` 時走那裡（接 `error.catch`）。
+- **沒有人挑過執行方式的流程看步驟決定**（`flow/mode.mjs`）：只是讀、算、通知自己、在芝芝裡新增內容 → `auto`；會花虹幣、改到或刪掉既有的東西、分享或送到外面 → `approval`。`normalize()` 會照現在的步驟重新決定，所以執行、編輯、存檔都一致。從空白開始的新流程寫 `blankFlow({ …, ...startMode() })`；使用者在畫面上挑了就存 `modeSet: true`。模板和生成器自己寫好的執行方式不受影響。
 
 ### 變數與運算式（`flow/expr.mjs`）
 `{{calendar.events}}` 節點輸出、`{{summary}}`＝那個節點的第一個輸出、`{{trigger.note.title}}`、`{{vars.名稱}}`、迴圈裡的 `{{item.title}}` `{{index}}`、`{{current_date}}` `{{current_time}}` `{{user_timezone}}` `{{workspace_id}}` `{{execution_id}}`、`{{user.preferred_language}}` `{{user.notification_channel}}` `{{user.quiet_hours}}` `{{user.max_execution_cost}}`、`{{secret:名稱}}`（只在送出請求的那一刻換成真的值）。
@@ -59,7 +61,7 @@ run = { id:'run_…', flowId, name, version, mode:'live'|'draft'|'test', source:
 | `flow.missed` | `'ask'` | 芝芝關著時錯過的：`'ask'` 列出來問、`'run'` 每條自動補做最近一次、`'skip'` 直接略過 |
 | `flow.quiet` | `{ on:false, mode:'mute' }` | 安靜時段，時間共用提醒的 `remind.quiet`（`{ on, from, to }`）。`'mute'` 照常執行、通知留到時段結束；`'hold'` 不自動開始，時段結束再補一次 |
 | `flow.caps` | `{ run:null, day:null, month:null }` | 全部流程加起來的虹幣上限，`null`＝不另外限制；和每條自己的 `limits` 取較小的 |
-| `flow.defaults` | `{ executionMode:'approval', limits:{} }` | 新建流程的預設 |
+| `flow.defaults` | `{ executionMode:'', limits:{} }` | 新建流程的預設。`executionMode` 是空的＝看步驟決定（見上面 `modeSet`） |
 | `flow.notify` | `{ ok:'none', bad:'system', ask:'system' }` | 跑完、沒成功、等你確認時怎麼說：`'none'`、`'app'`（芝芝裡面）、`'system'`（系統通知） |
 | `flow.keepDays` | `90` | 執行紀錄留幾天，`0`＝一直留著 |
 
@@ -74,8 +76,10 @@ addNode(flow, type, { after, port, before, parent, x, y, params, id })→{ flow,
 connect(flow, from, port, to)→flow 或丟錯（說明為什麼不能接）   disconnect(flow, from, port, to)   setNode(flow, id, patch)   renameNode(flow, id, 新id)（連同引用一起改）
 layout(flow)→flow（自動排列）   validate(flow)→[{ level:'error'|'warn', node, field, text, fix:{ label, apply(flow)→flow }, open:{ label, path }（要到別頁才修得好的） }]   neededPermissions(flow)   variablesFor(flow, nodeId)→[{ node, label, path, type, sample }]
 toJSON(flow) fromJSON(json)→{ flow, warnings }   diffFlows(a, b)→[{ what, node, text }]   bumpVersion('1.0.0', 'patch')
+// mode.mjs
+stepsToAsk(flow)→[{ id, name, why }]（要先給人看過的那幾步） followSteps(flow)（modeSet 是 false 的照步驟重新決定） startMode(作者寫的)→要放進新流程的 { executionMode?, modeSet? } modeWhy(flow)→給畫面的一句話
 // registry.mjs
-defineNode defineTrigger nodeType(type) triggerType(type) nodeList() triggerList() GROUPS groupOf(type) resolveFields(def, params)
+defineNode defineTrigger nodeType(type) triggerType(type) nodeList() triggerList() GROUPS groupOf(type) resolveFields(def, params) isOnce(def, params)
 // expr.mjs
 resolve(template, scope) resolveParams(params, fields, scope) evaluate(expr, scope) testConditions(conditions, scope) refsIn(value)→[path] describeConditions(conditions, flow)→白話
 // runner.mjs

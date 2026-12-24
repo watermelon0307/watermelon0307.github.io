@@ -47,6 +47,9 @@ function limitsOf(own) {
   const l = { ...LIMITS, ...own }; if (own?.maxRetries === 2 && !own.retriesSet) l.maxRetries = LIMITS.maxRetries;
   for (const k of Object.keys(HARD)) l[k] = Math.max(0, Math.min(HARD[k], Number(l[k]) || 0)); l.maxParallelNodes = Math.max(1, l.maxParallelNodes); l.timeoutSeconds = Math.max(5, l.timeoutSeconds); return l;
 }
+// 沒有人挑過執行方式的流程（modeSet === false）跟著步驟走。怎麼看寫在 mode.mjs，它載入時接上來；這個檔照舊不讀設定、不碰物件庫
+let follow = (f) => f;
+export const linkMode = (fn) => { follow = fn; };
 export function normalize(f) {
   const seen = new Set([TRIGGER]), nodes = (f.nodes || []).filter((n) => n && n.type).map((n) => {
     let id = ID.test(n.id || '') ? n.id : idBase(n.type); while (seen.has(id)) id = next(id); seen.add(id);
@@ -55,11 +58,11 @@ export function normalize(f) {
   const has = new Set(nodes.map((n) => n.id));
   for (const n of nodes) { n.dependsOn = [...new Set((n.dependsOn || []).map((d) => { const { id, port } = parseDep(d); return depStr(id, port); }))].filter((d) => { const id = parseDep(d).id; return has.has(id) && id !== n.id; }); if (n.parent && !has.has(n.parent)) n.parent = null; }
   const limits = limitsOf(f.limits);
-  return {
+  return follow({
     ...f, title: f.title ?? f.name ?? '未命名的自動化', desc: f.desc || '', version: f.version || '1.0.0', enabled: !!f.enabled, executionMode: MODES.some((m) => m.id === f.executionMode) ? f.executionMode : 'approval',
     trigger: { type: 'manual', x: null, y: null, ...f.trigger, guard: { from: null, until: null, exceptDates: [], minGapMinutes: 0, perDay: 0, dedupe: true, ...f.trigger?.guard } },
     nodes, variables: f.variables || [], limits, permissions: f.permissions || [], granted: f.granted || [], errorPolicy: f.errorPolicy || 'stop_and_notify', errorFlowId: f.errorFlowId || null, logging: { enabled: true, redactSecrets: true, ...f.logging, }, notes: f.notes || [], view: f.view || null
-  };
+  });
 }
 // 編號：calendar.get_events → calendar、ai.generate → ai、logic.if → if；重複就加數字
 const SHORT = { 'ai.generate': 'ai', 'ai.summarize': 'summary', 'user.approval': 'approval', 'notification.send': 'notify', 'code.js': 'code', 'mcp.call': 'mcp', 'http.request': 'http' };

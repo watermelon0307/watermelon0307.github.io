@@ -6,7 +6,7 @@ import { newId } from '../../../core/id.mjs';
 import { toast } from '../../../core/ui.mjs';
 import {
   TRIGGER, normalize, validate, neededPermissions, addNode, removeNodes, duplicateNodes, setNode, isContainer, nodeType, triggerType, defaultsOf, connect, disconnect, depStr, parseDep,
-  live, listRuns, getRun, runsSig, testNode, saveVersion, whyNot, fromJSON, rewriteRefs, freeId, stateInfo
+  live, listRuns, getRun, runsSig, testNode, saveVersion, whyNot, fromJSON, rewriteRefs, freeId, stateInfo, followSteps
 } from '../../../flow/index.mjs';
 import { settle, seated, arranged, tailOf, moveHome, mainPort, NOTE } from './doc.mjs';
 import { statesOf } from '../node-card.mjs';
@@ -29,7 +29,7 @@ export function createSession(id) {
   /** fn(流程) → 新流程。merge：連續打字算同一步。place:false 不動其他節點的位置 */
   function edit(label, fn, { merge = null, place = true } = {}) {
     const before = flow.peek(); if (!before) return false; let after = fn(before); if (!after || after === before) return false; if (place) after = settle(before, after);
-    const need = neededPermissions(after); if (String(need) !== String(before.permissions)) after = { ...after, permissions: need };
+    const need = neededPermissions(after); if (String(need) !== String(before.permissions)) after = { ...after, permissions: need }; after = followSteps(after);   // 沒有人挑過執行方式的：步驟換了就重新看
     const keys = Object.keys(after).filter((k) => !KEEP.has(k) && after[k] !== before[k]); if (!keys.length) return false;
     const step = { label, before: pick(before, keys), after: pick(after, keys), merge, at: Date.now() }, last = past.peek().at(-1);
     batch(() => {

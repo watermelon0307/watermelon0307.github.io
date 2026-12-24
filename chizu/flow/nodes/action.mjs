@@ -119,12 +119,13 @@ const EVENT = { id: 'event_sample', title: '專案週會', startAt: '2026-12-24T
 const REMIND = [{ v: 0, label: '開始時' }, { v: 5, label: '5 分鐘前' }, { v: 10, label: '10 分鐘前' }, { v: 15, label: '15 分鐘前' }, { v: 30, label: '30 分鐘前' }, { v: 60, label: '1 小時前' }, { v: 1440, label: '1 天前' }];
 async function toEvent(p) {
   const title = clip(oneLine(toText(p.title), 200), 200); if (!title) throw fail('還沒填日程的標題。'); const s = await readWhen(p.start, '開始時間'); if (!s) throw fail('還沒填開始時間。'); const allDay = !s.time; let endAt, startAt = atISO(s.date, s.time || '00:00');
-  const len = /^\s*(\d+(?:\.\d+)?)\s*(分鐘|分|小時|個?鐘頭|h|m)?\s*$/i.exec(String(p.end ?? '')); if (len && !hasDate(p.end)) endAt = addMinutes(startAt, Math.round(+len[1] * (/小時|鐘頭|h/i.test(len[2] || '') ? 60 : 1)));
+  // 「90 分鐘」「25 分鐘後」「一小時後」都是「多久」，從開始時間算起。以前帶「後」的會從現在算，開始時間不是現在時，結束就跑到開始前面
+  const len = LENGTH.exec(String(p.end ?? '')), n = len && (/\d/.test(len[1]) ? +len[1] : len[1] === '半' ? 0.5 : (await import('../../nl/number.mjs')).chineseNumber(len[1])); if (len && n > 0 && !hasDate(p.end)) endAt = addMinutes(startAt, Math.round(n * (/小時|鐘頭|h/i.test(len[2] || '') ? 60 : 1)));
   else { const e = await readWhen(p.end, '結束時間'); if (e) endAt = allDay ? atISO(addDays(e.date < s.date ? s.date : e.date, 1), '00:00') : atISO(/^\d{1,2}:\d{2}$/.test(String(p.end).trim()) ? s.date : e.date, e.time || '23:59'); else endAt = allDay ? atISO(addDays(s.date, 1), '00:00') : s.end ? atISO(s.date, s.end) : addMinutes(startAt, s.minutes || 60); }
   if (!allDay && Date.parse(endAt) <= Date.parse(startAt)) { if (/^\d{1,2}:\d{2}$/.test(String(p.end ?? '').trim())) endAt = addMinutes(endAt, 1440); else throw fail(`結束時間（${endAt.slice(0, 16).replace('T', ' ')}）比開始時間早，請改一下。`); }
   return { title, startAt, endAt, allDay, timezone: settings.peek('cal.tz') || localTz(), category: CATEGORIES.some((c) => c.id === p.category) ? p.category : CATEGORIES.find((c) => c.name === p.category)?.id || 'other', location: toText(p.location).trim() || null, description: toText(p.description).trim(), reminders: asList(p.reminders).map(num).filter((n) => n !== null).map((offsetMinutes) => ({ offsetMinutes, channel: 'notification' })) };
 }
-const hasDate = (v) => /\d{4}-\d{2}/.test(String(v ?? ''));
+const hasDate = (v) => /\d{4}-\d{2}/.test(String(v ?? '')), LENGTH = /^\s*(\d+(?:\.\d+)?|(?:半|[一二兩三四五六七八九十]{1,3})(?=\s*(?:分|個|小時|鐘頭)))\s*(分鐘|分|個?小時|個?鐘頭|h|m)?\s*(?:之?後)?\s*$/i;
 const eventWhen = (e) => `${dayTitle(e.startAt.slice(0, 10))}${e.allDay ? '・整天' : ` ${fmtRange(e.startAt, e.endAt)}`}`;
 const clash = (e, own) => (e.allDay ? [] : occurrencesOn(e.startAt.slice(0, 10)).filter((o) => !o.allDay && o.event.id !== own && o.event.busy !== 'free' && Date.parse(o.startAt) < Date.parse(e.endAt) && Date.parse(o.endAt) > Date.parse(e.startAt)));
 defineNode({

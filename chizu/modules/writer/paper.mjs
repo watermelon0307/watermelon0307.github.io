@@ -6,6 +6,7 @@ import { Btn, IconBtn, Icon, Note, menu, prompt, cx } from '../../core/ui.mjs';
 import { BlockEditor } from '../../editor/index.mjs';
 import { ensureFont } from '../../core/fonts.mjs';
 import { savePart, partName, statusOf, STATUS, addPart, urlOf, FACES, lookNow, unitOf, isSolo } from './data.mjs';
+import { upright } from './upright.mjs';
 import { childrenOf, flat } from './tree.mjs';
 import { partMenu } from './outline.mjs';
 import { finishReview, dropReview } from './review.mjs';
@@ -58,7 +59,7 @@ export function Paper({ book, parts, part, reg, fresh, focus }) {
   const mine = (id, get) => { if (get) apis.current.set(id, get); else apis.current.delete(id); reg?.(id, get); }, apiOf = (p) => p && apis.current.get(p.id)?.(), jump = (i, where) => apiOf(flow[i])?.focus(null, where);
   const leave = (i) => (dir) => { const to = dir === 'up' ? i - 1 : i + 1; if (!flow[to]) return false; jump(to, dir === 'up' ? 'end' : 'start'); return true; };
   const rename = (p) => (title) => store.update(p.id, { title }, { label: '改名字', merge: 'title:' + p.id });
-  return html`<article class=${cx('wr-paper', 'is-' + book.form, vertical && 'is-v', look.indent && !article && book.form === 'novel' && 'is-in', part.review && 'is-rev')} style=${{ '--wf': face.css, '--ws': look.size + 'px', '--wl': look.lead, '--ww': look.width + 'em' }}>
+  return html`<article class=${cx('wr-paper', 'is-' + book.form, vertical && 'is-v', look.indent && !article && book.form === 'novel' && 'is-in', part.review && 'is-rev')} style=${{ '--wf': vertical ? upright(face.css) : face.css, '--ws': look.size + 'px', '--wl': look.lead, '--ww': look.width + 'em' }}>
     ${part.review && html`<${Note} tone="info" icon="message-square-diff" action=${html`<${Btn} size="s" kind="primary" onClick=${() => finishReview(part.id)}>看差異</${Btn}><${Btn} size="s" kind="plain" onClick=${() => dropReview(part.id)}>放棄</${Btn}>`}>審閱中，現在改的都是建議，原稿沒有動。</${Note}>`}
     <header class="wr-head"><${Title} key=${part.id} value=${solo ? book.title : part.title} vertical=${vertical} auto=${fresh} placeholder=${article ? '題目' : solo ? '片名' : partName({ ...book }, { ...part, title: '' }, parts)} onSave=${solo ? (title) => store.update(book.id, { title }, { label: '改題目', merge: 'title:' + book.id }) : rename(part)} onDown=${() => jump(0, 'start')} />${!article && html`<${Meta} part=${part} book=${book} />`}</header>
     ${flow.map((p, i) => html`<section key=${p.id} class=${cx(i > 0 && 'wr-scene')} data-part=${p.id}>

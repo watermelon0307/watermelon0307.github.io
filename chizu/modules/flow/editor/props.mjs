@@ -2,7 +2,7 @@
 import { html, useState, useEffect } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { Btn, IconBtn, Icon, Input, Area, Field, Toggle, Select, Seg, EditText, Stepper, Radio, toast, cx } from '../../../core/ui.mjs';
-import { TRIGGER, MODES, nodeType, nodeList, resolveFields, isContainer, isEmpty, renameNode, defaultsOf, neededPermissions } from '../../../flow/index.mjs';
+import { TRIGGER, MODES, nodeType, nodeList, resolveFields, isContainer, isEmpty, renameNode, defaultsOf, neededPermissions, modeWhy } from '../../../flow/index.mjs';
 import { NODE_STATES, nodeInfo } from '../node-card.mjs';
 import { fmtMs, askPerms, coinText } from '../parts.mjs';
 import { FieldRow } from './fields.mjs';
@@ -79,13 +79,15 @@ function Many({ s, ids }) {
 }
 
 // ---------- 整條流程 ----------
+// 「看步驟決定」不是第五種執行方式：是還沒有人挑，由 flow/mode.mjs 看每一步會做什麼，在完全自動和確認後執行之間選
+const STEPS = 'steps', STEPS_SUB = '只是讀、整理、通知你或新增內容就直接做；會花虹幣、改到既有的東西或送到外面，就先給你看';
 const POLICY = [{ v: 'stop_and_notify', label: '停下來並通知我' }, { v: 'continue', label: '略過出錯的步驟，繼續做完' }, { v: 'rollback', label: '停下來，把這次的變更撤銷' }];
 export function FlowProps({ s }) {
-  const f = s.flow.value, set = (patch, label, key) => s.edit(label, (x) => ({ ...x, ...patch }), { merge: key }), limit = (k, v) => s.edit('修改上限', (x) => ({ ...x, limits: { ...x.limits, [k]: v } }), { merge: 'limit.' + k });
+  const f = s.flow.value, follows = f.modeSet === false, set = (patch, label, key) => s.edit(label, (x) => ({ ...x, ...patch }), { merge: key }), limit = (k, v) => s.edit('修改上限', (x) => ({ ...x, limits: { ...x.limits, [k]: v } }), { merge: 'limit.' + k });
   const num = (k, label, unit, hint) => html`<div class="fe-f"><${Field} label=${label} row hint=${hint}><${Input} type="number" inputmode="numeric" class="is-num" min=${0} value=${f.limits[k]} aria-label=${label} onChange=${(v) => limit(k, Math.max(0, Math.round(+v || 0)))} end=${html`<em class="fe-unit">${unit}</em>`} /></${Field}></div>`;
   return html`<header class="fe-pn-h"><span class="fe-ic is-l"><${Icon} n="sliders-horizontal" /></span><div><b>流程設定</b><small>點畫布上的步驟，就能改那一步</small></div></header><div class="fe-pn-b">
     <div class="fe-f"><${Field} label="說明"><${Area} rows=${2} value=${f.desc} placeholder="這條流程在做什麼" aria-label="說明" onInput=${(desc) => set({ desc }, '修改說明', 'desc')} /></${Field}></div>
-    <div class="fe-f"><${Field} label="怎麼執行"><${Radio} value=${f.executionMode} options=${MODES.map((m) => ({ v: m.id, label: m.name, sub: m.desc }))} onChange=${(executionMode) => set({ executionMode }, '修改執行方式')} label="怎麼執行" /></${Field}></div>
+    <div class="fe-f"><${Field} label="怎麼執行"><${Radio} value=${follows ? STEPS : f.executionMode} options=${[{ v: STEPS, label: '看步驟決定', sub: follows ? `現在是「${MODES.find((m) => m.id === f.executionMode)?.name}」。${modeWhy(f)}` : STEPS_SUB }, ...MODES.map((m) => ({ v: m.id, label: m.name, sub: m.desc }))]} onChange=${(v) => (v === STEPS ? set({ modeSet: false }, '執行方式改成看步驟決定') : set({ executionMode: v, modeSet: true }, '修改執行方式'))} label="怎麼執行" /></${Field}></div>
     <div class="fe-f"><${Field} label="有步驟出錯時"><${Select} value=${f.errorPolicy} options=${POLICY} label="有步驟出錯時" onChange=${(errorPolicy) => set({ errorPolicy }, '修改出錯時的處理')} /></${Field}></div>
     <${FieldRow} s=${s} id=${TRIGGER} f=${{ id: 'errorFlowId', label: '出錯後再跑另一條流程', type: 'flow' }} params=${f} onChange=${(errorFlowId) => set({ errorFlowId }, '修改出錯時的處理')} />
     <${Fold} title="上限" id="limits" open note=${`${coinText(f.limits.maxCostRainbowCoins)}・${f.limits.timeoutSeconds} 秒`}>${num('maxCostRainbowCoins', '單次最多花', '虹幣')}${num('maxCostPerDay', '每天最多花', '虹幣')}${num('timeoutSeconds', '最久跑多久', '秒', '超過就停下來')}${num('maxParallelNodes', '同時跑幾步', '步')}</${Fold}></div>`;

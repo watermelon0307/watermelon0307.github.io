@@ -19,6 +19,13 @@ export default [
   ['只看吃飯的', 'filter_sheet', { column: '分類', values: ['吃飯'] }], ['把這張表只留下交通和娛樂', 'filter_sheet', { values: ['交通', '娛樂'] }], ['篩選出金額 100 到 500 的', 'filter_sheet', { column: '金額', op: 'between', value: 100, value2: 500 }], ['只看台北的', null], ['只看重要的', null], ['只看這個月的', null],
   ['這一欄只能填日期', 'set_validation', { type: 'date' }], ['金額這一欄只能填大於 0 的數字', 'set_validation', { column: '金額', type: 'number', op: '>', value: 0 }], ['分類只能從吃飯、交通、娛樂裡選', 'set_validation', { type: 'list', options: ['吃飯', '交通', '娛樂'] }], ['怎麼付這一欄不能重複', 'set_validation', { type: 'unique' }], ['小孩只能喝水', null], ['必須買牛奶', 'create_task'],
   ['把這張表畫成長條圖', 'make_chart', { type: 'bar' }], ['把金額畫成圓餅圖', 'make_chart', { columns: ['金額'], type: 'donut' }], ['做一張記帳表', 'create_sheet', { start: 'ledger' }], ['開一本試算表叫讀書紀錄', 'create_sheet', { title: '讀書紀錄' }],
+  // 資料庫的表單：資料庫已經在了，要的是填資料的那一頁；話裡只是提到資料庫的不算
+  ['幫遊戲開發資料庫做一張表單', 'database_form', { database: /^collection_/ }], ['打開遊戲開發資料庫的表單', 'database_form', { database: /^collection_/ }], ['替「遊戲開發資料庫」開一個填寫頁', 'database_form', { database: /^collection_/ }], ['把遊戲開發資料庫開成表單給大家填', 'database_form', { database: /^collection_/, share: true }],
+  ['做一份表單問大家遊戲開發資料庫好不好用', 'create_form'], ['做一張報名表單', 'create_form'], ['遊戲開發資料庫裡有幾筆', 'query_database'],
+  // 素材箱照格式找、展覽館用自己的東西策展、便利貼變待辦
+  ['找 psd 的素材', 'find_assets', { format: 'psd' }], ['素材箱裡有哪些 GLB', 'find_assets', { format: 'glb' }], ['列出 svg 素材', 'find_assets', { format: 'svg' }],
+  ['策一場我的美術展', 'create_exhibition', { from: 'art' }], ['用我的角色辦一場展', 'create_exhibition', { from: 'cast' }], ['把遊戲收藏策成一場展覽', 'create_exhibition', { from: 'game' }], ['辦一場生活博物館的展覽', 'create_exhibition', { from: 'life' }], ['把重要的日子做成展覽', 'create_exhibition', { from: 'days' }], ['週六去看美術展', 'create_event'], ['買展覽門票', 'create_task'],
+  ['把「打給阿姨」這張便利貼變成待辦', 'sticky_to_task', { find: '打給阿姨', as: 'task' }], ['把便利貼變成待辦', 'sticky_to_task', { as: 'task' }],
   // 簡報
   ['做一份畢業專題的簡報', 'create_slides', { title: '畢業專題', start: 'class' }], ['開一份空白簡報', 'create_slides', { start: 'blank' }], ['新增簡報：新品提案', 'create_slides', { title: '新品提案', start: 'pitch' }], ['做簡報', 'create_task'], ['修改簡報', 'create_task'], ['準備明天的簡報', 'create_task'], ['明天下午三點簡報', 'create_event'],
   ['把這份簡報匯出成 PDF', 'export_slides', { format: 'pdf' }], ['匯出簡報', 'export_slides', {}], ['把這份簡報存成模板', '?do'], ['在簡報最後加一張：謝謝大家', 'add_slide', { title: '謝謝大家' }], ['用「番茄鐘的做法」這則筆記做一份簡報', 'slides_from_note', { note: /^note_/ }], ['把這則筆記做成簡報', 'slides_from_note', {}],

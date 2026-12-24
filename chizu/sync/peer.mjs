@@ -73,9 +73,10 @@ const serve = (w, files) => Object.assign(w.on, { list: ({ p }) => files.list(p)
 
 /** 連上之後：兩邊都會變成一樣。host 是先開的那一台。回傳 { name 對方, pushed, pulled, conflicts, files } */
 export async function meetPeer(ch, { host, parts = ALL, secret = false, report = () => {}, onGone } = {}) {
-  watchStore(); const w = new Wire(ch), known = (await book.get('kv', 'peers')) || []; w.onGone = onGone; let say; const hello = { v: 1, name: deviceName(), known, fresh: 'lib_' + shortId(12) }, met = new Promise((ok) => { say = ok; }), turns = [], waits = []; w.on.hello = (o) => { say(o); return hello; };
+  // 接話的要在通道一接上就掛好，不能等讀完「以前和誰傳過」：對方那一句常常先到，沒人接會被當成「版本不一樣」。要回的內容等讀好再給
+  watchStore(); const w = new Wire(ch); w.onGone = onGone; let say; const met = new Promise((ok) => { say = ok; }), turns = [], waits = [], mine = (async () => ({ v: 1, name: deviceName(), known: (await book.get('kv', 'peers')) || [], fresh: 'lib_' + shortId(12) }))(); w.on.hello = (o) => { say(o); return mine; };
   w.on.turn = (o) => { const f = waits.shift(); if (f) f(o); else turns.push(o); return true; }; const turn = () => (turns.length ? Promise.resolve(turns.shift()) : new Promise((ok, no) => { waits.push(ok); const t = setInterval(() => { if (w.gone) { clearInterval(t); no(new RepoError('兩台之間的連線斷了', 'unreachable', ['再連一次就會接著做'])); } }, 400); }));
-  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  const hello = await mine, known = hello.known, lock = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
     const you = await w.call('hello', hello); await met; if (you.v !== hello.v) throw new RepoError('兩台的芝芝版本不一樣', 'unsupported', ['兩台都重新整理一次再試']);
     // 以前傳過：接著用同一份，才知道上次之後各改了什麼

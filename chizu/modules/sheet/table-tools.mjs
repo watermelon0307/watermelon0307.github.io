@@ -1,6 +1,6 @@
 // 排序、篩選、限制能填什麼：和工具列按的是同一套引擎，改完看得到、按得回去。
 import { titleOf } from '../../core/registry.mjs';
-import { colName, rangeName } from '../../calc/sheet.mjs';
+import { colIndex, colName, rangeName } from '../../calc/sheet.mjs';
 import { warmFind } from '../../core/find.mjs';
 import { pick, editable, using, tabOf, boxOf, change, done } from './tools.mjs';
 import { columnIn, columnWith, condWords, firstTable, headsOf, ruleWords, tableAt, valuesLike, valuesOf } from './columns.mjs';
@@ -53,7 +53,7 @@ function limiting(d, { tab, column, range, type, options, op, value, value2, mes
   const rule = { type: kind, ...(kind === 'list' && { values: picks }), ...(kind === 'formula' ? { formula: '=' + String(value).replace(/^=/, '') } : op && { op, value, ...(value2 !== undefined && { value2 }) }), ...(message && { message: String(message).slice(0, 200) }), ...(soft && { soft: true }) }; return { ...base, rule, label: '設定限制', will: `只能填${kind === 'list' ? `這幾種：${picks.join('、')}` : ruleWords(rule)}` };
 }
 const { set_validation, set_validation_preview } = run('set_validation', limiting, (p) => p.sheet.setRule(p.name, p.rule), (p, name) => {
-  if (!p.rule) return `${name}的「${p.title}」什麼都可以填了`; const [box] = [p.sheet.clip(p.name)], bad = p.sheet.invalid(1000).filter((x) => { const m = /^([A-Z]+)(\d+)$/.exec(x.ref); return m && colName(box.c1) <= m[1] && m[1] <= colName(box.c2) && +m[2] - 1 >= box.r1 && +m[2] - 1 <= box.r2; });
+  if (!p.rule) return `${name}的「${p.title}」什麼都可以填了`; const [box] = [p.sheet.clip(p.name)], bad = p.sheet.invalid(1000).filter((x) => { const m = /^([A-Z]+)(\d+)$/.exec(x.ref); const col = m ? colIndex(m[1]) : -1; return m && col >= box.c1 && col <= box.c2 && +m[2] - 1 >= box.r1 && +m[2] - 1 <= box.r2; });   // 欄名不能直接比字：AA 在 Z 後面
   return `${name}的「${p.title}」以後${p.will}${bad.length ? `。現在有 ${bad.length} 格不符合（${bad.slice(0, 3).map((x) => x.ref).join('、')}${bad.length > 3 ? '…' : ''}），不會自動改掉` : ''}`;
 });
 export { sort_sheet, sort_sheet_preview, filter_sheet, filter_sheet_preview, set_validation, set_validation_preview, tableAt };

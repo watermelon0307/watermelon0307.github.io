@@ -34,8 +34,9 @@ function Master() {
 
 // ---------- 怎麼跑 ----------
 function Running() {
-  const d = { executionMode: 'approval', ...settings.get('flow.defaults', {}) };
-  return html`<${Group} title="怎麼執行"><h3>新流程預設</h3><${Radio} label="新流程預設的執行方式" value=${d.executionMode} options=${MODES.map((m) => ({ v: m.id, label: m.name, sub: m.desc }))} onChange=${(v) => patch('flow.defaults', { executionMode: 'approval', limits: {} })({ executionMode: v })} />
+  // 沒挑過（空的）就是看步驟決定：flow/mode.mjs 的 startMode() 讀的是同一個值
+  const mine = settings.get('flow.defaults', {})?.executionMode || '';
+  return html`<${Group} title="怎麼執行"><h3>新流程預設</h3><${Radio} label="新流程預設的執行方式" value=${mine} options=${[{ v: '', label: '看步驟決定', sub: '只是讀、整理、通知你或新增內容就直接做；會花虹幣、改到既有的東西或送到外面，就先給你看' }, ...MODES.map((m) => ({ v: m.id, label: m.name, sub: m.desc }))]} onChange=${(v) => patch('flow.defaults', { limits: {} })({ executionMode: v })} />
     <${Line} title="同時最多跑幾個" sub="超過的會排隊，前面的做完才輪到"><${Stepper} label="同時最多跑幾個" value=${settings.get('flow.maxRuns', 3)} min=${1} max=${8} onChange=${(v) => settings.set('flow.maxRuns', v)} /></${Line}>
     <${Line} title="錯過的時候" sub="芝芝關著的時候沒跑到的，下次打開會知道"><${Select} label="錯過的時候" value=${settings.get('flow.missed', 'ask')} options=${[{ v: 'ask', label: '列出來問我' }, { v: 'run', label: '補跑最近一次' }, { v: 'skip', label: '略過' }]} onChange=${(v) => settings.set('flow.missed', v)} /></${Line}></${Group}>`;
 }

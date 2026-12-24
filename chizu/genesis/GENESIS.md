@@ -121,14 +121,26 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
 `style`（全部選填）：`w` 寬 `full|auto|1/2|1/3|2/3|1/4|3/4|像素`、`h` 像素、`grow` 填滿剩下的、`align` 在容器裡靠 `start|center|end|stretch`、`text` 文字靠 `left|center|right`、`pad` `mt` `mb`（4 8 12 16 24 32）、`bg` `color`（色名或 #RRGGBB）、`radius` `none|s|m|l|full`、`border`、`shadow`、`sticky`。
 色名：`ink muted hint card soft accent cheese caramel taro matcha strawberry sea cocoa red gray`。`bg`、`color` 也可以寫 `{{item.hex}}`，顏色就跟著資料走。清單類的元件寫 `empty:false`，沒有資料時什麼都不畫。
 
-元件共 161 種（`catalog.mjs`，畫面在 `kit/`）。後來補的 38 種：
+元件共 210 種（`catalog.mjs`，畫面在 `kit/`）。第二批補的 38 種：
 - 基本／版面：contact 名片、highlight 螢光筆、announce 公告、accordion 手風琴
 - 輸入：datetime month weekdays combobox（可以打字的選單）rangeslider（兩頭都能拉）tel address otp（驗證碼格）mood likert（量表題組）slots（預約時段）seats（選座位）。slots、seats 給一張資料表和 `field`，已經有人的就不能選
 - 資料：comments versus（比較表）pricing（價目卡）tagcloud pivot（交叉表）trend（跟上期比）cart（明細）timetable（週課表）；gantt tree quadrant wall 直接用 `views/` 的同一套檢視，拖一拖會改到資料
 - 圖表、影音：stackbar（堆疊、比例、並排）、barcode（Code 128）
 - 互動：scoreboard coin random teams bingo scratch breath metronome
 
+第三批 49 種放在 `kit/late/`，**用到才下載**（`kit/later.mjs` 登記哪個檔畫哪幾種，還沒載到之前先留一塊差不多高的位置）：
+- login 登入、dashboard 儀表板、puzzle 拼圖、shader 自訂繪圖
+- 頁面（`pages`）：wizard 步驟精靈、printsheet 列印版型、toc 本頁目錄、finder 全部一起找、avatars 一排頭像、spoiler 防雷文字、math 數學式、daycard 日曆牌
+- 填寫（`fields`）：cascade 連動選單、timerange 時間區間、rankorder 排名、rubric 評分表、allocate 分配比例、xypad 兩軸選點、rowsinput 一次填很多筆
+- 日期（`days`）、錢（`money`）：habitgrid 習慣格子、roster 點名表、dayplan 一天的時間表、weekstrip 一週日期列；budget 預算條、splitbill 分帳表
+- 清單（`lists`）、表格（`sheets`）：filterbar 篩選列、picklist 批次動作、orgchart 樹狀圖、tier 等級榜、decision 加權比較、badges 成就徽章；importer 匯入表格、textdiff 文字比對
+- 圖表（`graphs`）：sankey 流向圖、bullet 目標比較圖、waterfall 瀑布圖、histogram 分布圖
+- 時間（`clock`）：pomodoro 番茄鐘、flipclock 倒數牌、worldclock 世界時鐘
+- 練習（`learn`）：cloze 填空題、typing 打字練習、matching 連線題、review 間隔複習、daily 每日一則
+- 玩的（`play`）：duel 二選一對戰、bracket 淘汰賽、stampcard 集點卡、piano 小鋼琴
+
 加元件：`catalog.mjs` 加一筆、`kit/` 加畫面、`tools/chizu-test/genesis-more-app.mjs` 放一個用法；用 `views/` 檢視的要寫 `view:'gantt'`，單檔匯出才會把那個檢視帶走。
+加在 `kit/late/` 的：檔案 `export default { 類型: 畫面 }`，再到 `kit/later.mjs` 登記一行（檔名、`import()`、每一種先留多高），用法放 `tools/chizu-test/genesis-late-app.mjs`。這三處少一處 `genesis-late.test.mjs` 會說是哪一種。匯出成網頁時只帶應用用到的那幾個檔（`publish/solo.mjs` 照 `later.mjs` 的登記挑）。
 
 ### data 資料從哪來
 - `filter`：`{ 欄位: 值 }`（全部要符合；值可以是 `{ gte:4 }`、`['想看','觀看中']`），或 views/ 的 `{ op:'and'|'or', rules:[{ field, op, value }] }`。**值算出來是空的，那一條就不算數**，所以「全部」就把變數設成空字串。

@@ -3,17 +3,13 @@ import { settings } from '../../core/settings.mjs';
 import { PERMS, PERM_DEFAULT, nameOfId } from '../../core/registry.mjs';
 import { previewWords } from '../../core/preview.mjs';
 import { permOf, order } from '../model.mjs';
-import { nodeType } from '../registry.mjs';
+import { nodeType, isOnce } from '../registry.mjs';
 import { refsIn } from '../expr.mjs';
 import { limitsLeft, costRange, toYuan } from '../cost.mjs';
 import { FlowError, readError, stopError } from './errors.mjs';
 import { makeCtx } from './ctx.mjs';
 
-/** 對外送出、不能自己重做一次的動作。節點沒寫 once 的，看它屬於哪一級 */
-export function isOnce(def, params) {
-  const once = typeof def?.once === 'function' ? def.once(params || {}) : def?.once;
-  return once === undefined || once === null ? ['external', 'share'].includes(def?.level) : !!once;
-}
+export { isOnce };                                                                  // 定義在 registry.mjs（不碰引擎的地方也要用）；這裡照舊給出去
 /** 會不會改到東西：改你的資料，或對外送出。只是讀取外部資料（天氣、RSS）不算 */
 export const changesThings = (def, params) => !!def?.level && def.level !== 'read' && (def.level !== 'external' || isOnce(def, params));
 

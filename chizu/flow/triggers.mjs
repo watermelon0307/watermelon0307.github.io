@@ -7,6 +7,7 @@ import { describeCron } from '../calc/cron.mjs';
 import { triggerType } from './registry.mjs';
 import { blankFlow, normalize, validate, neededPermissions } from './model.mjs';
 import { link } from './kinds.mjs';
+import { linkFlows } from './mode.mjs';
 import { timesOf } from './engine/schedule.mjs';
 
 /** 芝芝關著時錯過的：[{ flowId, at 最近錯過的那一次, count 一共幾次 }]，一條流程只有一筆 */
@@ -56,4 +57,5 @@ export async function runMissed(list = missed.peek()) {
 }
 /** 這幾條不用補了，之後也不會再拿出來問 */
 export async function skipMissed(list = missed.peek()) { const { setMissed, letGo } = await duty(); await Promise.all(takeLate(list, setMissed).map(letGo)); }
+linkFlows((id) => store.peek(id));                                                   // 「執行另一條流程」的那一步，要看那一條會做什麼
 link({ blankFlow, nextRuns, describeTrigger });                                      // 物件清單上的「每天 07:00」從這裡來

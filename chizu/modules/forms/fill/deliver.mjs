@@ -1,6 +1,6 @@
 // 填完之後怎麼傳回去（連結與單一檔案共用）。這裡沒有伺服器：能自動送就送，送不出去或沒設定就給對方一段代碼。
 // 「完成」只在出題的人真的收下之後才說；在那之前照實說現在走到哪一步、下一步要做什麼。
-import { html, useState, useEffect } from '../../../core/lib.mjs';
+import { html, useState, useEffect, useLayoutEffect } from '../../../core/lib.mjs';
 import { ANSWER, pack, lock, cut, okTopic } from './pack.mjs';
 import { textOf } from './logic.mjs';
 import { loadQR, QR, QR_MAX } from './qr.mjs';
@@ -50,10 +50,11 @@ export function Deliver({ form, answers, more, zip, thanks, totals, said, step: 
   const back = form.back || {}, auto = back.way === 'ntfy', who = spaced(form.from || '發起人');
   const [code, setCode] = useState(''), [step, setStep] = useState(held === 'left' ? 'left' : auto ? 'sending' : 'hand'), [why, setWhy] = useState(''), [tip, setTip] = useState(''), [qr, setQr] = useState(false), [used, setUsed] = useState(false);
   useEffect(() => { let live = true; pack(ANSWER, more, zip).then((c) => { if (live) setCode(c); }).catch(() => { if (live) { setWhy('這個瀏覽器太舊，做不出回覆代碼，請換一個瀏覽器再填一次。'); setStep('hand'); } }); return () => { live = false; }; }, []);
-  useEffect(() => { onStep(step); }, [step]);
+  // 走到哪一步要跟畫面同時記下來（不能等畫完才跑的 useEffect，最慢會晚一百多毫秒）：看到「交給他了」就關掉的人，下次打開才不會又回到「還差一步」
+  useLayoutEffect(() => { onStep(step); }, [step]);
   const send = async () => { setStep('sending'); setWhy(''); try { await sendTopic(back, code); setStep('left'); } catch (e) { setWhy(e.message); setStep(e.big ? 'hand' : 'stuck'); } };
   useEffect(() => { if (code && step === 'sending') send(); }, [code]);
-  useEffect(() => { if (step !== 'stuck') return; addEventListener('online', send); return () => removeEventListener('online', send); }, [step, code]);
+  useLayoutEffect(() => { if (step !== 'stuck') return; addEventListener('online', send); return () => removeEventListener('online', send); }, [step, code]);   // 一說「還沒送出去」就開始等網路，才不會剛好漏掉連上的那一下
   useEffect(() => (step === 'left' ? waitOk(back, more.r, () => setStep('got')) : undefined), [step]);
   const last = (edit) => (edit || onAgain) && html`<div class="ff-ways ff-last">${edit && html`<button type="button" class="ff-link" onClick=${onEdit}>改答案</button>`}${onAgain && html`<button type="button" class="ff-link" onClick=${onAgain}>再填一份</button>`}</div>`;
   if (step === 'got') return html`${thanks}${totals}${last()}`;

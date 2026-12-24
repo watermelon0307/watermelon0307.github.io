@@ -13,7 +13,7 @@ import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
 import { plan, lookup, aim, readAnswer } from './rules.mjs';
-import { needsCare } from '../text/care.mjs';
+import { needsCare, helpLine } from '../text/care.mjs';
 
 const MAX_STEPS = 12, META = ['find_tools', 'use_tool', 'ask_user', 'search_all', 'get_object', 'open_page'];
 const grams = (s) => { const t = String(s).toLowerCase(), out = new Set(t.match(/[a-z0-9]{2,}/g) || []); const h = t.replace(/[^\u3400-\u9fff\u3040-\u30ff]/g, ' '); for (const w of h.split(/\s+/)) for (let i = 0; i < w.length - 1; i++) out.add(w.slice(i, i + 2)); return out; };
@@ -84,7 +84,7 @@ export class Session {
     const persona = { ...personaOf(this.persona.peek()), ...this.over, sub: this.sub }, got = routeFor({ use: this.use, want: persona.provider, reason: persona.why, text: u.text, images: u.images, refs: u.refs }), { why } = got, sig = this.ctl.signal,
       provider = persona.model && got.provider.id === persona.provider ? { ...got.provider, ...persona.modelSpec, model: persona.model } : got.provider;      // 助手可以指定同一個服務裡的另一個模型
     this.#patch(ai, (m) => ({ ...m, via: { id: provider.id, name: provider.name, model: provider.model, why } }));
-    const system = systemPrompt(persona, { spaceId: this.spaceId }), list = provider.tools === false ? [] : pickTools(persona, u.text, provider.type === 'warmth' ? 22 : 40), msgs = await this.#history(u, provider);
+    const system = systemPrompt(persona, { spaceId: this.spaceId, help: helpLine() }), list = provider.tools === false ? [] : pickTools(persona, u.text, provider.type === 'warmth' ? 22 : 40), msgs = await this.#history(u, provider);
     for (let i = 0; i < MAX_STEPS; i++) {
       const out = this.#stream(ai), r = await chat({ provider, use: this.use, system, messages: msgs, tools: list, heat: persona.heat, signal: sig, onText: (_, full) => out.put(full) }); out.end(r.text);
       this.#patch(ai, (m) => ({ ...m, usage: { in: (m.usage?.in || 0) + (r.usage?.in || 0), out: (m.usage?.out || 0) + (r.usage?.out || 0), coins: (m.usage?.coins || 0) + (r.coins || 0), calls: (m.usage?.calls || 0) + 1 } }));
