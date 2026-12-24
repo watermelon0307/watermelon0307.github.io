@@ -114,7 +114,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-hair { height: 1px; border: 0; margin: 16px 0; background: var(--line); }
 
 /* ── 頭像 ── */
-.so-av { position: relative; flex: none; width: var(--d, 44px); height: var(--d, 44px); border-radius: 50%; display: grid; place-items: center; overflow: visible; font: 600 calc(var(--d, 44px) * .4) / 1 var(--serif); color: var(--ink); background: color-mix(in srgb, var(--tone, #7F9CC4) 26%, var(--solid)); -webkit-user-select: none; user-select: none; }
+.so-av { position: relative; flex: none; width: var(--d, 44px); height: var(--d, 44px); border-radius: 50%; display: grid; place-items: center; overflow: visible; font: 600 max(11px, calc(var(--d, 44px) * .4)) / 1 var(--serif); color: var(--ink); background: color-mix(in srgb, var(--tone, #7F9CC4) 26%, var(--solid)); -webkit-user-select: none; user-select: none; }
 .so-av > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .so-av.sq { border-radius: 30%; }
 .so-av > .st { position: absolute; right: 0; bottom: 0; width: max(11px, calc(var(--d, 44px) * .26)); height: max(11px, calc(var(--d, 44px) * .26)); border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--solid); }

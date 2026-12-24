@@ -14,7 +14,7 @@ await open(b); await enter(b, ab); const his = L(b).locator('.lk-msg:not(.me, .s
 await his.first().waitFor(); assert.equal(await L(b).locator('.sk-b').count(), 0, '沒有人裝扮的時候，聊天室跟原本一模一樣'); assert.equal(await L(b).locator('.lo-w:not([hidden])').count(), 0);
 await a.rpc('outfit_set', { p_patch: { frame: { m: await put(a, pic.ring, { w: 240, h: 240 }), n: '月桂', k: 1320, c: ['#c9dbd2', '#4e7a62'] }, bubble: { k: 'stamp', c: '#dccbe0', l: '#7b5c86' }, enter: { k: 'leaf', t: '我來了' } } });
 await his.first().locator('.lk-bub.sk-stamp').waitFor(); await until(() => his.first().locator('.lk-av .lo-w:not([hidden]) img').evaluate((el) => el.complete && el.naturalWidth === 240), '頭像框的圖'); assert.equal(await his.locator('.sk-stamp').count(), 3, '文字、回覆、語音都換了'); assert.equal(await mine.locator('.sk-stamp').count(), 0, '我說的話還是我自己的樣子');
-const box = await his.first().locator('.lk-av').boundingBox(); assert.deepEqual([box.width, box.height], [36, 36], '戴了框，頭像佔的位置不變'); ok('對方換上頭像框和氣泡，我這邊開著的聊天馬上換');
+const box = await his.first().locator('.lk-av').boundingBox(); assert.deepEqual([box.width, box.height], [32, 32], '戴了框，頭像佔的位置不變'); ok('對方換上頭像框和氣泡，我這邊開著的聊天馬上換');
 
 // ---------- 進場 ----------
 await open(a); await enter(a, ab); const door = L(b).locator('.sk-door .sk-e'); await door.waitFor(); assert.match((await door.innerText()).replace(/\s+/g, ''), /^小安我來了$/);

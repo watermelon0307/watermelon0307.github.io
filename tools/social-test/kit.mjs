@@ -25,10 +25,16 @@ export async function account(nick, avatar) {
   if (!session.access_token) throw new Error(JSON.stringify(session));
   const call = async (fn, args = {}) => {
     const r = await fetch(API + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { ...headers, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(args) });
-    const j = await r.json().catch(() => null); if (!r.ok) throw Object.assign(new Error(fn + ': ' + j?.message), { body: j }); return j;
+    const j = await r.json().catch(() => null); if (!r.ok) throw Object.assign(new Error(fn + ': ' + j?.message), { body: j }); return whole(j);
   };
   const rpc = (n, a) => call('warmth_link_' + n, a);
   return { nick, session, call, rpc, me: await rpc('hello', { p_nick: nick, p_avatar: avatar || null }) };
+}
+/** 小程式的東西：伺服器會省略空的欄位，畫面那邊由 store.mjs 補回來；測試直接問伺服器，一樣補好再比 */
+function whole(j) {
+  if (Array.isArray(j)) j.forEach(whole);
+  else if (j && typeof j === 'object') { if ('ver' in j && 'marks' in j && 'app' in j) for (const [k, v] of [['state', ''], ['slot', ''], ['parent', null], ['due', null], ['opens', null], ['duty', null]]) if (!(k in j)) j[k] = v; Object.values(j).forEach(whole); }
+  return j;
 }
 export async function befriend(a, b) { await a.rpc('request', { p_code: b.me.code, p_note: '嗨' }); const r = await b.rpc('requests'); const q = r.incoming.find((x) => x.from.id === a.me.id); return (await b.rpc('respond', { p_id: q.id, p_accept: true })).room; }
 /** Opens the real shell, signed in as this account. */
@@ -57,7 +63,12 @@ export async function open(a, { width = 390, height = 844, scale = 1, seed, redu
   await sleep(900);
   for (const s of ['#ywn footer [data-n="close"]', '.wos-beta .wos-beta-skip']) { const l = p.locator(s); if (await l.isVisible().catch(() => false)) await l.click().catch(() => {}); }
   await p.addLocatorHandler(p.locator('#ywn footer [data-n="close"]'), (l) => l.click());
-  a.nav = async (page, params) => { await p.evaluate(([x, y]) => WarmthOS.nav(x, y || {}), [page, params]); await sleep(700); };
+  a.nav = async (page, params) => {
+    const file = '/' + String(page).split(/[#?]/)[0], here = () => p.frames().find((f) => f.url().includes(file)), old = here(), was = old?.url();
+    await p.evaluate(([x, y]) => WarmthOS.nav(x, y || {}), [page, params]); await sleep(700);
+    // 已經開在同一個網址：外殼不會重開，頁面停在上次那一層。測試要的是「重新走進來」
+    if (old && here() === old && old.url() === was && was.endsWith(String(page)) && page.includes('#')) { await old.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange'))).catch(() => {}); await sleep(500); }
+  };
   a.frame = (part) => p.frames().filter((f) => f.url().includes(part)).at(-1);
   /** 換色調：'mist' 霧、'night' 夜、'sakura' 粉、'mint' 薄荷、'deep'、'graphite' */
   /** 等看得到的畫面淡完：換色調、剛打開的時候，底色還在變，量出來的對比不是真的 */

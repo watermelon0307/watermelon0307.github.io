@@ -198,7 +198,7 @@ export class Stage {
   /** exit()：第一頁按返回時要做的事。embedded：疊在別的畫面上（不搶 WOS.handleBack） */
   constructor(root, { exit, embedded = false } = {}) {
     this.root = root; root.classList.add('so'); stages.set(root, this);
-    this.exit = exit || (() => false); this.views = []; this.layers = [];
+    this.exit = exit || (() => false); this.embedded = embedded; this.views = []; this.layers = [];
     this.toastEl = h('div.so-toast', { role: 'status', 'aria-live': 'polite' }); root.append(this.toastEl);
     if (!embedded && window.WOS) { const prev = window.WOS.handleBack; window.WOS.handleBack = () => this.back(true) || (prev ? prev.call(window.WOS) : false); }
     root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && this.layers.length) { e.stopPropagation(); this.back(); } });

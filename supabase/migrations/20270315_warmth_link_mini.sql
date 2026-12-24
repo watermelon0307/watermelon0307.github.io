@@ -249,9 +249,13 @@ language sql volatile security definer set search_path = '' as $$
   on conflict (room_id) do update set rev = public.warmth_mini_rooms.rev + 1 returning rev
 $$;
 
+-- 自己也要叫：同一個帳號可能開在兩台裝置上。主題不一樣（mini_own），前端可以晚一點、合併著拿，連續改的時候不會每一下都多問一次。
+-- 一次改完、照編號排：分兩次改，兩個人同時存會互相等。
 create or replace function public.warmth_link__mini_wake(p_room uuid, p_me uuid) returns void
 language sql volatile security definer set search_path = '' as $$
-  select public.warmth_link__wake(array(select user_id from public.warmth_link_members where room_id = p_room and user_id <> p_me), 'mini')
+  update public.warmth_friend_pulse set rev = rev + 1, topic = case when pid = p_me then 'mini_own' else 'mini' end where pid in (
+    select pid from public.warmth_friend_pulse where pid in (select user_id from public.warmth_link_members where room_id = p_room) order by pid for update
+  )
 $$;
 
 create or replace function public.warmth_link__mini_closed(i public.warmth_mini_items) returns boolean

@@ -51,7 +51,8 @@ export async function enter(stage, title, start, { away } = {}) {
     回傳 { now(), stop() }，關頁時要 stop（v.on(watch(…).stop)）。 */
 export function watch(topics, refresh, { live = 90000, poll = 15000, first = false } = {}) {
   const want = new Set([].concat(topics)); let stopped = false, on = false, busy = false, again = false, dirty = false, t = 0, fails = 0;
-  const plan = (ms) => { clearTimeout(t); if (!stopped) t = setTimeout(run, ms); };
+  let when = Infinity;   // 下一次預定的時間
+  const plan = (ms) => { clearTimeout(t); if (!stopped) { when = Date.now() + ms; t = setTimeout(run, ms); } };
   const soon = (ms) => { if (busy) again = true; else plan(ms); };   // 正在讀的時候又有變：讀完再讀一次。只設時間不行，剛好讀完的那一刻會被下一次保底清掉
   async function run() {
     if (stopped) return;
@@ -64,6 +65,7 @@ export function watch(topics, refresh, { live = 90000, poll = 15000, first = fal
   const off = L()?.listen?.((topic, net, stage) => {
     if (topic === 'fallback') { on = false; return; }
     if (stage === 'ready' || (!net && topic !== 'sync')) on = true;
+    if (topic === 'mini_own') { if (want.has('mini')) { if (busy) again = true; else if (when - Date.now() > 700) plan(700); } return; }   // 自己改的（可能是另一台裝置）：這一台多半已經有了，慢一點、合併著拿
     if (topic === 'sync' || want.has(topic) || want.has('*')) soon(topic === 'sync' ? 250 : 60);
   }) || (() => {});
   const wake = () => { if (!hidden() && (dirty || document.visibilityState === 'visible')) plan(dirty ? 0 : 400); };

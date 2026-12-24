@@ -316,7 +316,7 @@
       }
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
       if (topic === 'plans') { if (!hidden()) opt.onPlans?.(); return; }
-      if (topic === 'activity' || topic === 'isles' || topic === 'coast' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice' || topic === 'mini' || topic === 'mood' || topic === 'meet' || topic === 'party' || topic === 'prefs' || topic === 'ai' || topic === 'moment' || topic === 'home') return;
+      if (topic === 'activity' || topic === 'isles' || topic === 'coast' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice' || topic === 'mini' || topic === 'mini_own' || topic === 'mood' || topic === 'meet' || topic === 'party' || topic === 'prefs' || topic === 'ai' || topic === 'moment' || topic === 'home') return;
       if (busy) again = true; else plan(40,true);
     });
     function plan(ms, earlier) {
@@ -382,7 +382,7 @@
   function watchList(cb, onError) {
     var stopped = false, timer = 0, busy = false, again = false;
     const off = listen(topic => {
-      if (['fallback','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice','mini','mood','meet','party','prefs','ai','moment','home'].includes(topic)) return;
+      if (['fallback','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice','mini','mini_own','mood','meet','party','prefs','ai','moment','home'].includes(topic)) return;
       if (busy) { again=true; return; }
       clearTimeout(timer); timer=setTimeout(tick,100);
     });

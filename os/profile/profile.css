@@ -39,7 +39,7 @@ html.wk-night :is(.pf-view, .pf, .pf-letter) { --ink2: color-mix(in srgb, var(--
 
 /* ── 整頁 ── */
 .pf { --g: 20px; --top: calc(env(safe-area-inset-top, 0px) + 60px); container: pf / inline-size; position: relative; min-height: 100%; padding-bottom: 40px; color: var(--ink); background: var(--paper); overflow: hidden; overflow: clip; --col: 100cqi; }
-.pf :is(h2, h3) { text-wrap: balance; }
+.pf :is(.pf-a, .pf-kh) :is(h2, h3) { text-wrap: balance; }
 .pf :where(.pf-a) .nm { overflow-wrap: anywhere; line-break: anywhere; }
 .pf :where(.pf-a) .nm > bdi { display: block; }
 .pf :where(.pf-a) .sg { overflow-wrap: anywhere; text-wrap: pretty; }

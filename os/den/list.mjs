@@ -38,7 +38,7 @@ export async function openList(stage, params = {}) {
     const addNames = stage.run(async () => { const got = await byName(stage, d.items); if (!got?.length) return; await put([...d.items, ...got]); added(got.length, got.map((x) => x.id)); });
     const edit = () => { const e = openEditor(stage, d); e?.done.then((ok) => ok && load()); };
     const audience = stage.run(async () => { const r = await pickAudience(stage, { title: '誰看得到這張清單', value: d.list, sub: { me: '還是可以自己傳給朋友' } }); if (r) { await rpc('list_save', { p_id: d.list.id, p_list: r }); await load(); stage.toast('改好了'); } });
-    const drop = stage.run(async () => { const id = d.list.id, t = d.list.title; dead = true; await rpc('list_drop', { p_id: id }); seen.delete(at); v.close(); stage.toast('「' + t + '」刪掉了', { action: { label: '復原', run: stage.run(async () => { await rpc('list_drop', { p_id: id, p_undo: true }); open(id); }) } }); });
+    const drop = stage.run(async () => { const id = d.list.id, t = d.list.title; dead = true; await rpc('list_drop', { p_id: id }); seen.delete(at); if (stage.views.length === 1 && !stage.embedded) await go(stage, 'library'); v.close(); stage.toast('「' + t + '」刪掉了', { action: { label: '復原', run: stage.run(async () => { await rpc('list_drop', { p_id: id, p_undo: true }); open(id); }) } }); });
 
     /* ---------- 分享 ---------- */
     const send = () => shareCard(stage, { t: 'list', id: d.list.id }, '', { title: '推薦給' });

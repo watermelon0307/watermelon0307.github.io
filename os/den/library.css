@@ -102,8 +102,8 @@ html.wos-wide .so-view.dl-wide > .so-foot { padding-left: max(28px, calc((100% -
 
 /* ── 三種看法 ── */
 .dl-tools { margin: 8px var(--pad) 0; }
-.dl-faces { display: flex; align-items: baseline; gap: 18px; }
-.dl-faces > [role="tab"] { min-height: 48px; font: 700 18px/1.4 var(--serif); letter-spacing: .03em; color: var(--ink3); transition: color .2s var(--ease); }
+.dl-faces { display: flex; align-items: baseline; gap: 11px; }
+.dl-faces > [role="tab"] { min-width: 44px; min-height: 48px; font: 700 18px/1.4 var(--serif); letter-spacing: .03em; color: var(--ink3); transition: color .2s var(--ease); }
 .dl-faces > [role="tab"][aria-selected="true"] { font-size: 25px; color: var(--ink); }
 .dl-filter { position: relative; align-self: center; width: 44px; height: 44px; margin: 0 -10px 0 auto; display: grid; place-items: center; color: var(--ink2); }
 .dl-filter.on { color: var(--sel); }

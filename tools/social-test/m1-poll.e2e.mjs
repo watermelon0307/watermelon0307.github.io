@@ -41,6 +41,6 @@ await button(a, '放進共同日程').click(); await F(a).locator('.so-sheet').g
 await top(a).getByRole('button', { name: /已經放進共同日程/ }).click(); await until(async () => (await top(a).locator('.cal-leaf').innerText()).includes('看展'), '打開日程裡的那個活動'); ok('哪天的投票：選出來的日子一按就放進共同日程，再從投票點過去看');
 
 // 草稿、不記名、離開的人
-await start(b, room, APP); await button(b, '發起投票').click(); await top(b).getByLabel('題目').fill('寫到一半'); await back(b); await button(b, '發起投票').click(); assert.equal(await top(b).getByLabel('題目').inputValue(), '寫到一半'); await back(b);
+await back(b); await button(b, '發起投票').click(); await top(b).getByLabel('題目').fill('寫到一半'); await back(b); await button(b, '發起投票').click(); assert.equal(await top(b).getByLabel('題目').inputValue(), '寫到一半'); await back(b);
 const p6 = await put(b, room, APP, 'poll', { title: '誰最會遲到', data: { options: ['甲', '乙'], secret: true } }); await mark(c, p6, 'vote', { o: [1] }); const raw = JSON.stringify(await get(b, p6.id)); assert.ok(!raw.includes(c.me.id), '不記名：伺服器不說是誰投的'); await a.rpc('kick', { p_room: room, p_user: b.me.id }); await refused(mark(b, p6, 'vote', { o: [0] }), 'LINK_', '離開的人不能投'); ok('草稿留著、不記名連發起的人都看不到是誰、離開的人不能投');
 assert.deepEqual([a.errors, b.errors], [[], []]); await done();
