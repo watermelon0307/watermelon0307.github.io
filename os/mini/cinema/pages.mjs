@@ -11,6 +11,7 @@ import { FILES, lasts } from './hall.mjs';
 import { prime } from './screen.mjs';
 import { house, inside, openHall, seatOf } from '../cinema.mjs';
 import * as film from './film.mjs';
+import { same } from '../merge.mjs';
 
 const H = 36e5, tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone, iso = (t) => new Date(t).toISOString();
 const reel = () => svg('svg.cinema-can', { viewBox: '-20 -20 40 40', width: 40, height: 40, 'aria-hidden': 'true' }, svg('circle', { r: 18 }), svg('circle', { r: 3 }), [0, 72, 144, 216, 288].map((a) => svg('circle', { r: 4.4, cx: (10.6 * Math.sin(a * Math.PI / 180)).toFixed(1), cy: (-10.6 * Math.cos(a * Math.PI / 180)).toFixed(1), fill: 'none' })));
@@ -42,7 +43,7 @@ export function newPage(ctx, id = null) {
       if (!d.src) { app.toast(d.text ? '這個連結還看不懂，換一個試試。' : '先貼上連結，或選一個檔案。'); return; } if (!d.title.trim()) { app.toast('寫一下片名，大家才知道要看什麼。'); v.el.querySelector('[aria-label="片名"]')?.focus(); return; }
       const at = d.when === 'at' ? d.due : null; if (d.when === 'at' && !at) { app.toast('選一個開演時間。'); return; } if (at && at < s.now() - 60000 && !old) { app.toast('這個時間已經過了。'); return; }
       const patch = { title: d.title.trim(), body: d.note.trim(), due: at, data: { src: d.src, len: d.len || null, tz: tz() } };
-      if (old) { const same = JSON.stringify(old.data.src) === JSON.stringify(d.src), x = await s.save(id, { ...patch, data: { tz: tz() } }); if (!same) { await rpc('play', { p_id: id, p_act: 'src', p_data: { src: d.src, ...(d.len ? { len: d.len } : {}) } }); await s.sync(); } if (file) film.picked.set(id, { file, off: 0, how: 'same' }); if (at && x.data.cal) await toCalendar(app, x).catch(() => {}); else if (!at && x.data.cal) { await offCalendar(app, x.data.cal).catch(() => {}); await s.save(id, { data: { cal: null } }); } v.close(); return; }
+      if (old) { const kept = same(old.data.src, d.src), x = await s.save(id, { ...patch, data: { tz: tz() } }); if (!kept) { await rpc('play', { p_id: id, p_act: 'src', p_data: { src: d.src, ...(d.len ? { len: d.len } : {}) } }); await s.sync(); } if (file) film.picked.set(id, { file, off: 0, how: 'same' }); if (at && x.data.cal) await toCalendar(app, x).catch(() => {}); else if (!at && x.data.cal) { await offCalendar(app, x.data.cal).catch(() => {}); await s.save(id, { data: { cal: null } }); } v.close(); return; }
       const x = await s.add('show', patch, nid); if (file) film.picked.set(nid, { file, off: 0, how: 'same' }); keep.drop();
       if (!at) { v.close(); openHall(ctx, nid, { go: true }); return; }
       let cal = null; if (d.cal) try { cal = await toCalendar(app, x); await s.save(nid, { data: { cal } }); } catch (e) { app.stage.fail(e); }

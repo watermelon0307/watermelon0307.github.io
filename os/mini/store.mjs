@@ -12,10 +12,10 @@
 // 時間欄位（due、opens、made、changed、標記的 at）在這裡一律是毫秒。
 import { rpc, uuid, uid, pid, watch } from '../social/net.mjs';
 import { vault } from '../social/media.mjs';
+import { same } from './merge.mjs';
 
 const ms = (t) => (t == null ? null : typeof t === 'number' ? t : Date.parse(t));
 const iso = (t) => (t == null ? null : new Date(t).toISOString());
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const FIELDS = ['title', 'body', 'state', 'due', 'opens', 'duty', 'pos', 'parent', 'slot'];
 const wait = (t) => new Promise((r) => setTimeout(r, t));
 function read(x) {

@@ -2,8 +2,8 @@
 import { time } from '../../social/kit.mjs';
 import { GOODS } from './goods.mjs';
 import { FLOORS, WALLS, VIEWS } from './shell.mjs';
+import { same } from '../merge.mjs';
 
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const title = (o) => GOODS.get(o?.k)?.name || '東西';
 /** 幾樣東西寫成一串；一樣的合起來算 */
 export function listing(names, most = 3) { const n = new Map(); for (const x of names) n.set(x, (n.get(x) || 0) + 1); const all = [...n].map(([x, c]) => (c > 1 ? c + ' 個' + x : x)), some = all.slice(0, most); return all.length > most ? some.join('、') + '，一共 ' + names.length + ' 件' : some.length > 1 ? some.slice(0, -1).join('、') + '和' + some.at(-1) : some[0] || ''; }

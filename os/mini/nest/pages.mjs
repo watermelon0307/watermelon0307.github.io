@@ -15,6 +15,7 @@ import { tread, sweep, prints, here, tags, notesOf, stepsOf, quiet } from './vis
 import { shoot } from './snap.mjs';
 import { editPage } from './edit.mjs';
 import { keep } from '../merge.mjs';
+import { same } from '../merge.mjs';
 
 export const MAX = 12;
 export const roomsOf = (app) => app.store.list('room').sort((a, b) => a.made - b.made);
@@ -122,7 +123,7 @@ export function pastPage(app, id) {
   return app.push((v) => {
     let l = null, error = null, i = 0; const s = app.store; v.el.classList.add('nest-v'); v.title('以前的樣子', { sub: s.get(id)?.title });
     const read = async () => { error = null; try { l = await s.past(id); } catch (e) { error = e; } if (v.alive) v.redraw(); };
-    const back = async (x) => { const now = s.get(id), patch = {}; for (const k of new Set([...Object.keys(now.data), ...Object.keys(x.data)])) if (JSON.stringify(now.data[k]) !== JSON.stringify(x.data[k])) patch[k] = x.data[k] ?? null; const undo = Object.fromEntries(Object.keys(patch).map((k) => [k, now.data[k] ?? null])); await s.save(id, { data: patch }, { force: true }); v.close(); app.toast('換回' + time.at(x.at) + '的樣子了', { action: { label: '復原', run: app.run(() => s.save(id, { data: undo }, { force: true })) } }); };
+    const back = async (x) => { const now = s.get(id), patch = {}; for (const k of new Set([...Object.keys(now.data), ...Object.keys(x.data)])) if (!same(now.data[k], x.data[k])) patch[k] = x.data[k] ?? null; const undo = Object.fromEntries(Object.keys(patch).map((k) => [k, now.data[k] ?? null])); await s.save(id, { data: patch }, { force: true }); v.close(); app.toast('換回' + time.at(x.at) + '的樣子了', { action: { label: '復原', run: app.run(() => s.save(id, { data: undo }, { force: true })) } }); };
     v.draw(() => {
       if (error) return broken(error, read); if (!l) return waiting(); const now = s.get(id); if (!now) return null;
       if (!l.length) return empty({ icon: 'history', title: '還沒有改過', text: '之後每次佈置，前一個樣子都會留在這裡，最多 20 個。' }); const x = l[Math.min(i, l.length - 1)];

@@ -4,6 +4,7 @@
 import { h, icon, btn, textBtn, time, name } from '../../social/kit.mjs';
 import { prefs } from '../../social/net.mjs';
 import { save } from '../../social/media.mjs';
+import { same } from '../merge.mjs';
 
 export const KINDS = [['see', '景點', 'camera'], ['eat', '吃飯', 'utensils'], ['cafe', '喝的', 'coffee'], ['shop', '買東西', 'shopping-bag'], ['stay', '住宿', 'bed'], ['nature', '戶外', 'tree'], ['show', '看演出', 'ticket'], ['move', '車站', 'train']];
 export const kindOf = (k) => KINDS.find((x) => x[0] === k) || ['', '其他', 'map-pin'];
@@ -50,7 +51,7 @@ export const kin = (id, salt) => id.slice(0, -6) + ((parseInt(id.slice(-6), 16) 
 export async function putDay(s, t, d, patch) {
   let x = dayOf(s, t, d);
   if (!x) { let k = 0; while (s.get(kin(t.id, 0x5d0000 + d + k * 100))) k++; x = await s.add('day', { parent: t.id, slot: 'd' + d, ...patch, data: { d, ...patch?.data } }, kin(t.id, 0x5d0000 + d + k * 100)); }
-  const late = Object.keys(patch || {}).some((k) => (k === 'data' ? Object.entries(patch.data).some(([q, v]) => JSON.stringify(x.data[q] ?? null) !== JSON.stringify(v ?? null)) : x[k] !== patch[k]));
+  const late = Object.keys(patch || {}).some((k) => (k === 'data' ? Object.entries(patch.data).some(([q, v]) => !same(x.data[q], v)) : x[k] !== patch[k]));
   return late ? s.save(x.id, patch) : x;
 }
 
@@ -61,7 +62,6 @@ export const call = (app, id) => (id === app.me ? '我' : app.room.nameOf(id));
 export const callName = (app, id) => name(call(app, id));
 
 // ---------- 存檔 ----------
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const FIELD = new Set(['title', 'body', 'state', 'due', 'duty', 'pos', 'parent']);
 const at = (x, k) => (FIELD.has(k) ? x[k] : x.data[k]);
 export const patchOf = (o) => { const p = {}; for (const k in o) if (FIELD.has(k)) p[k] = o[k]; else (p.data ||= {})[k] = o[k] === undefined || o[k] === '' ? null : o[k]; return p; };

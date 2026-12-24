@@ -17,6 +17,7 @@ import { shot } from './yearbook/shots.mjs';
 import { coat, start } from './yearbook/coat.mjs';
 import { organise } from './yearbook/pages.mjs';
 import { words, letter, photoAt, photos, events, numbers, templates, newPage, fieldsOf, canFlip } from './yearbook/edit.mjs';
+import { same as alike } from './merge.mjs';
 
 css(import.meta.url, './yearbook.css');
 const people = (app) => app.room.people.map((p) => p.id), titleOf = (x) => x.title || '回憶冊';
@@ -48,7 +49,7 @@ function openBook(app, id, { instant = false, fresh = false } = {}) {
     const x = get(); if (!x) { app.toast('這一本已經拿掉了'); return false; } if (isBound(app, x)) { app.toast('已經裝訂好了，要改的話先拆開'); return false; }
     if (patch.data) { const next = { ...x.data, ...patch.data }; if (weight(next) > FULL && weight(next) > weight(x.data)) { app.toast('這一本放滿了，先拿掉一些頁面或字。'); return false; } } await s.save(id, patch, o); return true;
   };
-  const page = (pid) => { const p = get()?.data['p:' + pid]; return p ? { ...p, id: pid } : null; }, strip = (p) => { const o = { ...p }; delete o.id; for (const k in o) if (o[k] == null || o[k] === '' || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; return o; }, same = (a, b) => JSON.stringify(strip(a || {})) === JSON.stringify(strip(b || {}));
+  const page = (pid) => { const p = get()?.data['p:' + pid]; return p ? { ...p, id: pid } : null; }, strip = (p) => { const o = { ...p }; delete o.id; for (const k in o) if (o[k] == null || o[k] === '' || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; return o; }, same = (a, b) => alike(strip(a || {}), strip(b || {}));
   /** 改一頁：對方同時改了同一頁，就拿最新的那一頁再套一次我改的欄位 */
   const put = async (pid, fn, say) => {
     for (let i = 0; i < 4; i++) {

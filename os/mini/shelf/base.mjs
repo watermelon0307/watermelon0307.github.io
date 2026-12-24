@@ -3,6 +3,7 @@ import { h, field, iconBtn, input, segmented, time } from '../../social/kit.mjs'
 import { prefs } from '../../social/net.mjs';
 import { pickPhotos, putBlob, dropBlob, mediaURL, shrink } from '../../social/media.mjs';
 import { crop } from '../../social/crop.mjs';
+import { same } from '../merge.mjs';
 
 /** 同樣的內容算出同樣的編號：兩個人同時加同一部，伺服器只會留一筆 */
 export function kin(...parts) {
@@ -29,7 +30,7 @@ export function writeLog(s, day, n, most = 110) {
 }
 
 // ---------- 存一張編輯過的表 ----------
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), blank = (v) => (v === '' || v === undefined || (Array.isArray(v) && !v.length) ? null : v);
+const blank = (v) => (v === '' || v === undefined || (Array.isArray(v) && !v.length) ? null : v);
 /** 只送我改過的欄位。同一欄對方也剛改過，問要留哪一個；對方改別欄會自動合在一起 */
 export async function commit(app, base, next) {
   const s = app.store, patch = {}, data = {}; let now = s.get(base.id); if (!now) throw new Error('這個剛剛被刪掉了。');

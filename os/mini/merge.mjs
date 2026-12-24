@@ -1,6 +1,9 @@
 // 表單存檔：表單開著的時候別人可能也改了同一個東西。只送自己動過的欄位，兩邊改到同一欄才問要用誰的。
 // 共同日程、投票、問答區的編輯都走這裡（單元測試：tools/link-test/m1.test.mjs）。
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// 資料庫會把欄位重新排過，剛放進去的和拿回來的順序不一樣：排好了再比，不然自己存的東西會被當成別人改過
+const flat = (x) => (Array.isArray(x) ? x.map(flat) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter((k) => x[k] !== undefined).sort().map((k) => [k, flat(x[k])])) : x);
+/** 兩份內容一不一樣，不管欄位的先後 */
+export const same = (a, b) => { const x = JSON.stringify(a ?? null), y = JSON.stringify(b ?? null); return x === y || (x.length === y.length && JSON.stringify(flat(a ?? null)) === JSON.stringify(flat(b ?? null))); };
 /** was 打開表單時的樣子，patch 表單現在的樣子 → 只留自己改過的欄位 */
 export function edits(was, patch) {
   const out = {}, data = {}; for (const k in patch) if (k !== 'data' && !same(was[k], patch[k])) out[k] = patch[k];

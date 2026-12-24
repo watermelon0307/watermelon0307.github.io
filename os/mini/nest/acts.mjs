@@ -4,9 +4,10 @@ import { things, trouble, sizeOf, topsOf, boxOf, landing } from './scene.mjs';
 import { onFloor, onWall } from './plate.mjs';
 import { iso } from './iso.mjs';
 import { H, KNEE, ceil } from './shell.mjs';
+import { same } from '../merge.mjs';
 
 export const MOST = 140;
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), r2 = (n) => Math.round(n * 5) / 5, clamp = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v));
+const r2 = (n) => Math.round(n * 5) / 5, clamp = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v));
 export const BLANK = { w: 38, d: 38, floor: ['plank', '#CDA572'], wall: ['paint', '#F1EBDF'], trim: '#F1ECE2', view: 'garden' };
 /** 資料 → 畫得出來的房間（少了什麼就補預設的） */
 export const whole = (data) => ({ ...BLANK, ...data });

@@ -32,7 +32,7 @@
 .nest-note small button { position: relative; color: var(--sel); } .nest-note small button::after { content: ""; position: absolute; inset: -12px -6px; }
 .nest-note > .so-ib { margin: -7px -12px -7px 0; color: var(--ink3); --i: 18px; }
 .nest-like { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 44px; margin: -7px -10px -7px 0; color: var(--ink2); --i: 18px; }
-.nest-like > i { font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; } .nest-like[aria-pressed="true"] { color: var(--bad); }
+.nest-like > i { color: var(--ink); font: 500 13px/1 var(--sans); font-variant-numeric: tabular-nums; } .nest-like[aria-pressed="true"] { color: var(--bad); }
 .nest-more { display: flex; justify-content: center; padding-top: 6px; }
 .nest-card { position: relative; padding: 2px 0 0; } .nest-card > small { position: absolute; right: 12px; bottom: 8px; font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 

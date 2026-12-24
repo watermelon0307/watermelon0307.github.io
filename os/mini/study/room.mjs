@@ -4,6 +4,7 @@ import { uuid, prefs } from '../../social/net.mjs';
 import { dayKey } from '../../social/time.mjs';
 import { marks, myMark } from '../store.mjs';
 import * as clock from './clock.mjs';
+import { same } from '../merge.mjs';
 
 /** 照內容算出來的編號：兩台裝置同時新增同一樣東西，只會有一筆 */
 function idOf(seed) { const o = []; for (let k = 0; k < 4; k++) { let n = 0x811c9dc5 ^ Math.imul(k + 1, 0x9e3779b1); for (const c of seed) n = Math.imul(n ^ c.charCodeAt(0), 0x01000193); o.push(((n ^ (n >>> 15)) >>> 0).toString(16).padStart(8, '0')); } const s = o.join(''); return s.slice(0, 8) + '-' + s.slice(8, 12) + '-4' + s.slice(13, 16) + '-a' + s.slice(17, 20) + '-' + s.slice(20, 32); }
@@ -81,7 +82,7 @@ export class Desk {
       try {
         if (row) { await this.s.save(row.id, { data }); return; }
         const put = Object.fromEntries(Object.entries(data).filter(([, v]) => v != null)), got = await this.s.add('log', { slot, data: put }, idOf('log:' + this.app.me + ':' + (this.s.base || this.app.room.id) + ':' + slot));
-        if (Object.keys(put).every((k) => JSON.stringify(got.data[k]) === JSON.stringify(put[k]))) return;   // 另一台裝置先新增了：拿到的是它那一份，再併一次
+        if (Object.keys(put).every((k) => same(got.data[k], put[k]))) return;   // 另一台裝置先新增了：拿到的是它那一份，再併一次
       } catch (e) { if (e.code !== 'CONFLICT') throw e; await this.s.sync(); }
     }
   }
