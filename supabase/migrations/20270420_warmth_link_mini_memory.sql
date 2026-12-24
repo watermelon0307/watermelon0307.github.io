@@ -219,11 +219,11 @@ create trigger warmth_diary_share after update of state on public.warmth_mini_it
 create index if not exists warmth_mini_items_opens on public.warmth_mini_items (opens) where opens is not null and state = '' and not gone;
 create or replace function public.warmth_link__capsule_ring() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare i record; v bigint; ids uuid[]; n integer := 0; t0 timestamptz := clock_timestamp(); busy uuid[] := '{}';
+declare i record; v bigint; ids uuid[]; n integer := 0; t0 timestamptz := clock_timestamp(); busy uuid[] := '{}'; told text[] := '{}'; k text; t text;
 begin
   -- 有聊天室正忙著就先跳過（下一分鐘再開），不等它；要叫的人最後一次叫。每個人輪流一封（turn），一個人同時到期幾百封不會擠掉別人的
   perform set_config('lock_timeout', '400ms', true); perform set_config('warmth.wakes', ';', true);
-  for i in select x.* from (select id, room_id, author, opens, row_number() over (partition by author order by opens) turn from public.warmth_mini_items where app = 'capsule' and opens <= now() and state = '' and not gone) x order by x.turn, x.opens limit 200 loop
+  for i in select x.* from (select id, room_id, author, title, opens, row_number() over (partition by author order by opens) turn from public.warmth_mini_items where app = 'capsule' and opens <= now() and state = '' and not gone) x order by x.turn, x.opens limit 200 loop
     exit when clock_timestamp() > t0 + interval '4 seconds';
     if i.room_id = any (busy) then continue; end if;
     begin   -- 一封出錯不能連累別的聊天室
@@ -235,6 +235,17 @@ begin
         perform set_config('warmth.from', coalesce(i.author::text, ''), true);
         perform public.warmth_link__push(ids, 'mini', '時間膠囊', '有一封信到了打開的日子', '/link/mini/' || i.room_id || '/capsule/' || i.id, 'capsule:' || i.id, interval '0');
         n := n + 1;
+        -- 聊天裡也放一張卡片，沒開通知的人才看得到。寫的人離開了、斷開來往、對方不收訊息就不放；同一個人在同一個聊天室一次最多三張
+        k := i.room_id || ':' || i.author;
+        if i.author = any (ids) and cardinality(array_positions(told, k)) < 3 and not exists (select from public.warmth_link_rooms r where r.id = i.room_id and r.kind = 'direct' and (public.warmth_link__is_blocked(r.a_id, r.b_id)
+            or not exists (select from public.warmth_link_friends f where f.user_id = case when r.a_id = i.author then r.b_id else r.a_id end and f.friend_id = i.author and f.messages_on))) then
+          begin
+            t := '可以打開了：' || coalesce(nullif(public.warmth_link__line(i.title, 50), ''), '一封信'); perform public.warmth_link__safe(t);
+            perform public.warmth_link__post(i.room_id, i.author, 'activity', t, jsonb_build_object('type', 'mini', 'activity', i.id, 'app', 'capsule', 'kind', 'capsule', 'item', i.id), 'capsule:' || i.id, t);
+            told := told || k;
+          exception when lock_not_available or deadlock_detected then raise;   -- 聊天室正忙：整封下一分鐘再開
+          when others then null; end;   -- 放不進去（寫的人被禁言之類），信照樣打開
+        end if;
       end if;
     exception when lock_not_available then busy := busy || i.room_id;
     when others then raise warning '時間膠囊 % 沒有打開：%', i.id, sqlerrm; end;

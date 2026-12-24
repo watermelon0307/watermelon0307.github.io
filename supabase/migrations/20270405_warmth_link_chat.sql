@@ -1076,14 +1076,20 @@ end $$;
 -- 每分鐘一次：到時間的定時訊息送出去，到時間的提醒響一下
 create or replace function public.warmth_link__chat_tick(p_max integer default 200) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare x public.warmth_link_later; y public.warmth_link_reminders; sent integer := 0; bad integer := 0; rang integer := 0; msg text; code text; t0 timestamptz := clock_timestamp();
+declare q uuid; x public.warmth_link_later; y public.warmth_link_reminders; sent integer := 0; bad integer := 0; rang integer := 0; msg text; code text; t0 timestamptz := clock_timestamp(); busy uuid[] := '{}'; top uuid; hold uuid;
 begin
   -- 等不到鎖就下一分鐘再來：資料庫一秒後才判定死結，這裡先讓開，不會害正在傳訊息的人失敗。要叫的人最後一次叫（__wake_all）
   perform set_config('lock_timeout', '400ms', true); perform set_config('warmth.wakes', ';', true);
-  for x in select * from public.warmth_link_later where state = 'wait' and run_at <= now() order by run_at, id limit p_max for update skip locked loop
+  -- 每個人輪流一則；這一輪等不到的人、聊天室不再等第二次：不然一個人占著自己的聊天室、裡面排五十則，每則都等，別人的就一直輪不到
+  for q in select z.id from (select l.id, l.run_at, row_number() over (partition by l.pid order by l.due, l.id) turn from public.warmth_link_later l where l.state = 'wait' and l.run_at <= now()) z order by z.turn, z.run_at, z.id limit p_max loop
     exit when clock_timestamp() > t0 + interval '4 seconds';   -- 收到訊息的聊天室都鎖到整輪做完，太久的話裡面的人會傳不出去。剩下的下一分鐘接著送
+    select * into x from public.warmth_link_later where id = q and state = 'wait' and run_at <= now() for update skip locked;
+    if not found then continue; end if;
+    top := (public.warmth_link__top(x.room_id)).id;
+    if x.pid = any (busy) or top = any (busy) then continue; end if;
     perform set_config('warmth.from', x.pid::text, true);   -- 通知算在寫的人頭上（__push）
     begin
+      hold := x.pid; perform pg_advisory_xact_lock(hashtextextended(x.pid::text, 1)); hold := top;   -- 跟 __send 一樣先鎖人再鎖聊天室：等不到的是哪一個，就只跳過哪一個
       -- 好友、封鎖、禁言都在 __send 裡重新檢查一次。cid 固定：同一則不會送兩次
       perform public.warmth_link__send(x.pid, x.room_id, 'text', x.body, x.meta || '{"later":true}'::jsonb, 'later:' || x.id);
       delete from public.warmth_link_later where id = x.id;
@@ -1092,8 +1098,9 @@ begin
     exception when others then
       msg := sqlerrm; code := sqlstate;
       begin
+        if code in ('55P03', '40P01', '40001') then busy := busy || hold; end if;
         if x.tries < 15 and (msg like 'LINK_RATE%' or code in ('55P03', '40P01', '40001')) then
-          update public.warmth_link_later set tries = tries + 1, run_at = now() + interval '50 seconds' where id = x.id;
+          update public.warmth_link_later set tries = tries + 1, run_at = case when msg like 'LINK_RATE%' then now() + interval '50 seconds' else run_at end where id = x.id;   -- 等不到鎖的留在原位，下一分鐘還是它先
         elsif x.meta ? 'reply' and x.tries < 15 and msg like 'LINK_FORBIDDEN: 無法讀取%' then   -- 引用的那則被收回了：不要整則不送，拿掉引用再送一次
           update public.warmth_link_later set meta = meta - 'reply', tries = tries + 1, run_at = now() where id = x.id;
         else

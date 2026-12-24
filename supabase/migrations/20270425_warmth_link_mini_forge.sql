@@ -400,6 +400,8 @@ create table if not exists public.warmth_mini_flow_queue (
 );
 create index if not exists warmth_mini_flow_queue_item on public.warmth_mini_flow_queue (item);
 create index if not exists warmth_mini_flow_queue_who on public.warmth_mini_flow_queue (who);
+-- 算「這一小時做了幾次」用的
+create index if not exists warmth_mini_items_runs on public.warmth_mini_items (room_id, made) where app = 'flow' and kind = 'run';
 create index if not exists warmth_mini_items_rules on public.warmth_mini_items (room_id) where app = 'flow' and kind = 'rule' and not gone and state = '';
 
 create or replace function public.warmth_link__flow_when(d jsonb, p_after timestamptz) returns timestamptz
@@ -571,15 +573,16 @@ end $$;
 -- 執行一條規則。算次數、記錄、出錯只記在紀錄裡。回傳 false＝現在鎖住了，等一下再試
 create or replace function public.warmth_link__flow_run(p_item uuid, p_who uuid, p_what text) returns boolean
 language plpgsql volatile security definer set search_path = '' as $$
-declare i public.warmth_mini_items; n integer; was text := current_setting('lock_timeout'); ok boolean := true; msg text;
+declare i public.warmth_mini_items; n integer; bad integer; was text := current_setting('lock_timeout'); ok boolean := true; msg text;
 begin
   select * into i from public.warmth_mini_items where id = p_item and app = 'flow' and kind = 'rule' and not gone and state = '';
   if i.id is null then return true; end if;
   perform set_config('warmth.flow', 'on', true); perform set_config('lock_timeout', '400ms', true);
   begin
     perform 1 from public.warmth_mini_rooms where room_id = i.room_id for update;   -- 同一個聊天室一次做一條，次數才算得準
-    select count(*) into n from public.warmth_mini_items where room_id = i.room_id and app = 'flow' and kind = 'run' and made > now() - interval '1 hour' and data ->> 'ok' = 'true';
-    if n >= 30 then
+    select count(*) filter (where data ->> 'ok' = 'true'), count(*) filter (where data ->> 'ok' = 'false' and parent = i.id and made > i.changed) into n, bad from public.warmth_mini_items where room_id = i.room_id and app = 'flow' and kind = 'run' and made > now() - interval '1 hour';
+    if bad >= 3 then null;   -- 改過之後，這一小時已經三次做不成（紀錄裡寫了原因）：先不試。不算的話，一次勾完一百件待辦，每件都把二十條做不成的規則全部再試一遍，整個群鎖住四十秒
+    elsif n >= 30 then
       if not exists (select from public.warmth_mini_items where room_id = i.room_id and app = 'flow' and kind = 'run' and not gone and data ->> 'why' like '這一小時%' and made > now() - interval '1 hour') then
         perform public.warmth_link__flow_log(i, false, '暫停執行', '這一小時已經執行 30 次，先休息一下'); end if;
     else
@@ -599,11 +602,16 @@ end $$;
 
 create or replace function public.warmth_link__flow_fire(p_room uuid, p_on text, p_who uuid, p_what text, p_body text default '') returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare k record; b text := lower(p_body);
+declare k record; b text := lower(p_body); busy boolean := false; rest boolean; bad uuid[];
 begin
+  -- 一次改幾百件會來這裡幾百次：這一小時已經做滿、也記過「先休息一下」的，一直做不成的，不用每一條再進去看（跟 __flow_run 同一個算法）
+  select count(*) filter (where x.data ->> 'ok' = 'true') >= 30 and coalesce(bool_or(x.data ->> 'why' like '這一小時%' and not x.gone), false), coalesce(array_agg(x.parent) filter (where x.data ->> 'ok' = 'false' and x.made > r.changed), '{}') into rest, bad
+    from public.warmth_mini_items x left join public.warmth_mini_items r on r.id = x.parent where x.room_id = p_room and x.app = 'flow' and x.kind = 'run' and x.made > now() - interval '1 hour';
+  if rest then return; end if;
   for k in select id, author from public.warmth_mini_items where room_id = p_room and app = 'flow' and kind = 'rule' and not gone and state = '' and data #>> '{when,t}' = p_on
-      and (p_on <> 'word' or strpos(b, lower(data #>> '{when,w}')) > 0) order by pos, made limit 20 loop
-    if not public.warmth_link__flow_run(k.id, p_who, p_what) then insert into public.warmth_mini_flow_queue(item, who, what) values (k.id, p_who, left(p_what, 120)); end if;
+      and (p_on <> 'word' or strpos(b, lower(data #>> '{when,w}')) > 0) and cardinality(array_positions(bad, id)) < 3 order by pos, made limit 20 loop
+    busy := busy or not public.warmth_link__flow_run(k.id, p_who, p_what);   -- 有一條等不到，剩下的就不用每條再等一次：都排到下一分鐘
+    if busy then insert into public.warmth_mini_flow_queue(item, who, what) values (k.id, p_who, left(p_what, 120)); end if;
   end loop;
 end $$;
 
@@ -643,16 +651,20 @@ create constraint trigger warmth_flow_turn after update on public.warmth_mini_it
 -- 每分鐘：到時間的規則、剛才鎖住沒做成的、該提醒的待辦
 create or replace function public.warmth_link__flow_tick() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare k record; q uuid; busy uuid[] := '{}'; i public.warmth_mini_items; t timestamptz; n integer := 0; t0 timestamptz := clock_timestamp();
+declare k record; q uuid; v bigint; busy uuid[] := '{}'; i public.warmth_mini_items; t timestamptz; n integer := 0; t0 timestamptz := clock_timestamp();
 begin
   -- 做完的聊天室都鎖到整輪結束：太久的話裡面的人會傳不出去，所以一輪最多幾秒，沒輪到的下一分鐘接著做。要叫的人最後一次叫（__wake_all）
   perform set_config('lock_timeout', '400ms', true); perform set_config('warmth.wakes', ';', true);
-  for k in select * from public.warmth_mini_flow_queue order by id limit 200 for update skip locked loop
-    exit when clock_timestamp() > t0 + interval '2 seconds';
-    if k.tries >= 10 or k.at < now() - interval '1 hour' or public.warmth_link__flow_run(k.item, k.who, k.what) then delete from public.warmth_mini_flow_queue where id = k.id; n := n + 1;
-    else update public.warmth_mini_flow_queue set tries = tries + 1 where id = k.id; end if;
-  end loop;
   -- 每個人輪流一條；正忙著的聊天室這一輪不再等它，不然它的幾十條規則每條都等一次，就輪不到別人
+  for v in select x.id from (select f.id, row_number() over (partition by m.author order by f.id) turn from public.warmth_mini_flow_queue f join public.warmth_mini_items m on m.id = f.item) x order by x.turn, x.id limit 500 loop
+    exit when clock_timestamp() > t0 + interval '2 seconds';
+    select f.*, m.room_id into k from public.warmth_mini_flow_queue f join public.warmth_mini_items m on m.id = f.item where f.id = v for update of f skip locked;
+    if not found then continue; end if;
+    if k.tries >= 10 or k.at < now() - interval '1 hour' then delete from public.warmth_mini_flow_queue where id = k.id; n := n + 1;
+    elsif k.room_id = any (busy) then continue;
+    elsif public.warmth_link__flow_run(k.item, k.who, k.what) then delete from public.warmth_mini_flow_queue where id = k.id; n := n + 1;
+    else busy := busy || k.room_id; update public.warmth_mini_flow_queue set tries = tries + 1 where id = k.id; end if;
+  end loop;
   for q in select x.item from (select f.item, f.run_at, row_number() over (partition by m.author order by f.run_at) turn from public.warmth_mini_flow_next f join public.warmth_mini_items m on m.id = f.item where f.run_at <= now()) x order by x.turn, x.run_at limit 500 loop
     exit when clock_timestamp() > t0 + interval '4 seconds';
     select * into k from public.warmth_mini_flow_next where item = q and run_at <= now() for update skip locked;
