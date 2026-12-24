@@ -1,5 +1,5 @@
 /* 聊天裡的名片卡片（person.mjs）。類別以 lp- 開頭；放在 #lkroot 裡，所以選擇器要寫到比它重。 */
-#lkroot .lp-card { display: block; width: 236px; max-width: 100%; border-radius: 18px; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); overflow: hidden; }
+#lkroot .lp-card { display: block; width: var(--lkc-w, 248px); max-width: 100%; border-radius: 18px; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); overflow: hidden; }
 #lkroot .lp-card > .top { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px; }
 #lkroot .lp-card .lp-av { flex: none; display: block; }
 #lkroot .lp-card .who { flex: 1; min-width: 0; }

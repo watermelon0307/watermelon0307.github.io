@@ -1,3 +1,6 @@
 /* 自動提醒的那一行（flow.mjs）。 */
 #lkroot .lf-auto { position: relative; display: inline-flex; align-items: flex-start; gap: 7px; max-width: 100%; padding: 8px 14px; border-radius: 16px; font-size: 13px; line-height: 1.55; text-align: left; color: var(--ink2); background: var(--solid); box-shadow: var(--edge); overflow-wrap: anywhere; }
 #lkroot .lf-auto::after { content: ""; position: absolute; inset: -5px 0; } #lkroot .lf-auto > svg { flex: none; margin-top: 3px; }
+/* 系統訊息已經有自己的底（每種聊天樣式不同）：這一行就不再墊一層，免得框裡又有框 */
+#lkroot .cr-sys > .lf-auto { padding: 0; border-radius: 0; font: inherit; line-height: inherit; color: inherit; background: none; box-shadow: none; }
+#lkroot .cr-sys > .lf-auto::after { inset: -13px; } #lkroot .cr-sys > .lf-auto > svg { margin-top: 2px; }

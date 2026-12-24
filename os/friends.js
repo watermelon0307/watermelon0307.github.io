@@ -189,7 +189,7 @@
     function face(p,cls,o) {
       const src = L.okImg(p.avatar), label = p.name || nameOf(p), dot = o?.dot;
       return '<span class="av wf-av t'+TONE(p.pid || p.id || label)+(o?.group || p.isGroup ? ' wf-sq' : '')+' '+(cls || 'sm')+'" data-pid="'+esc(p.pid || (p.isGroup ? '' : p.id) || '')+'" data-no-hans>'+
-        (src ? '<img loading="lazy" alt="" src="'+esc(src)+'">' : p.isGroup || o?.group ? svg(I.people) : esc((Array.from(label.trim())[0] || '？').toUpperCase()))+
+        (src ? '<img loading="lazy" alt="" src="'+esc(src)+'">' : p.isGroup || o?.group ? svg(I.people) : esc((Array.from(label).find(c => /[^\p{Cc}\p{Cf}\p{M}\p{Z}]/u.test(c)) || '？').toUpperCase()))+
         (dot ? '<i class="wf-dot '+dot+'"></i>' : '')+'</span>';
     }
     const moodText = m => m ? [m.emoji,m.text || t(m.key)].filter(Boolean).join(' ') : '';

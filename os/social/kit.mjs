@@ -35,7 +35,7 @@ export const okImg = (u) => typeof u === 'string' && IMG.test(u);
 /** avatar(人, 44, { dot:'online|busy|away', group:true })；人＝{id, nick, avatar}。沒有照片就用名字第一個字。
     頭像框由裝扮功能掛上來：avatar.wear = (人, 大小, 名片選的框) => 節點 或 null；plain＝不要框；frame＝他沒戴裝扮的框時用名片選的這個 */
 export function avatar(p, size = 44, o = {}) {
-  const who = p || {}, label = nameOf(who), first = [...label.trim()][0] || '？';
+  const who = p || {}, label = nameOf(who), first = [...label].find((c) => /[^\p{Cc}\p{Cf}\p{M}\p{Z}]/u.test(c)) || '？';   // 第一個看得見的字
   return h('span.so-av', { class: [tone(who.id || label), (o.group || who.group) && 'sq', o.class], style: { '--d': size + 'px' }, 'aria-hidden': 'true', 'data-no-hans': '' },
     okImg(who.avatar) ? h('img', { src: who.avatar, key: who.avatar.length + who.avatar.slice(-24) }) : o.group || who.group ? icon('users', Math.round(size * .46)) : who.gone ? icon('user', Math.round(size * .5)) : first.toUpperCase(), !o.plain && who.id && avatar.wear?.(who, size, o.frame), o.dot && h('i.st', { class: o.dot === 'busy' ? 'busy' : o.dot === 'away' ? 'away' : '' }));
 }
