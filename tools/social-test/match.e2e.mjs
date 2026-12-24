@@ -39,8 +39,8 @@ console.log('✓ 看得到為什麼是這一張，看不到虹信號、UID 和�
 await tap(a, '.mt-row > article:first-child .mt-tab:nth-child(2)'); await F(a).waitForSelector('.mt-slip'); assert.equal(await F(a).locator('.mt-slip').innerText(), '底片相機'); await sheet(a, '.mt-open button'); assert.ok((await F(a).inputValue('#mt-hi')).includes('底片相機')); await clean(a, P, '打招呼'); await F(a).fill('#mt-hi', '你也拍底片嗎？我最近開始用外公的相機'); await sheet(a, '.so-btn.main'); await see(a, '打過招呼了');
 await open(b); await b.nav('Social.html#requests'); await see(b, '你也拍底片嗎', 'Social.html'); await see(b, '來自同好匹配「', 'Social.html'); hidden(await html(b, 'Social.html'), { ...a, me: { ...a.me, id: a.me.code } }, '申請上');
 await b.frame('Social.html').locator('.pe-letter .so-btn', { hasText: '接受' }).last().click(); await b.frame('Social.html').locator('.so-sheet .so-btn', { hasText: '接受' }).last().click(); await see(b, '你們是好友了', 'Social.html');
-await F(a).waitForSelector('.mt-found', { timeout: 15000 }); await see(a, '傳訊息'); assert.equal((await b.rpc('match')).hand.find((x) => x.name === '藍瀨')?.state, 'friend'); await clean(a, P, '找到了');
-await tap(a, '.so-foot .so-btn:has-text("傳訊息")'); await until(() => a.frame('Link.html')?.evaluate(() => document.querySelector('.lk-msg') && document.body.innerText.includes('北野')), '和北野的聊天', 15000);
+await F(a).waitForSelector('.mt-found', { timeout: 15000 }); await see(a, '傳訊息'); assert.equal((await a.rpc('match')).hand.find((x) => x.name === '北野')?.state, 'friend'); assert.equal((await b.rpc('match')).hand.length, 0, '已經是好友，不會再發到對方手上'); await clean(a, P, '找到了');
+await tap(a, '.so-foot .so-btn:has-text("傳訊息")'); await until(() => a.frame('Link.html')?.evaluate(() => document.querySelector('.lk-main .lk-sys, .lk-main .lk-msg') && document.body.innerText.includes('北野')), '和北野的聊天', 15000);
 console.log('✓ 對方看得到是從同好匹配來的，接受之後這邊自己換成「找到了」，直接能傳訊息');
 
 // ---------- 撕下自己的 ----------

@@ -88,7 +88,8 @@ export function fitting(v, { tabs, tab = tabs[0], look, me, peer, theirs = () =>
           if (k === 'frame' && x.blob) { const f = await upload(x); sent.push(f.m); out.frame = f; } else if (k === 'bg' && x.blob) { const m = await putMedia(x.blob, { name: '聊天背景', w: x.w, h: x.h }); sent.push(m); out.bg = { k: 'photo', m, blur: x.blur || 0, dim: x.dim || 0 }; } else out[k] = clean(x);
         }
       } catch (e) { if (sent.length) dropMedia(sent).catch(() => {}); throw e; }
-      for (const k of ['frame', 'bg']) if (st.look[k]?.blob) { const { src, from } = st.look[k]; st.look = { ...st.look, [k]: { ...out[k], src, from } }; } return out;
+      for (const k of ['frame', 'bg']) if (st.look[k]?.blob) { const { src, from, cfg } = st.look[k]; st.look = { ...st.look, [k]: { ...out[k], src, from, cfg } }; }   // cfg 留著：存好之後工坊也要換成戴這一個
+      return out;
     }
   };
 }

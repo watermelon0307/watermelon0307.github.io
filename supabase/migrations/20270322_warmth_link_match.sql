@@ -1044,7 +1044,9 @@ language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); r public.warmth_link_arcade_runs; hush boolean;
 begin
   select * into r from public.warmth_link_arcade_runs where id = p_id;
-  if r.id is null or (r.user_id <> me and (r.shared_at is null or r.state <> 'done' or public.warmth_link__is_blocked(me, r.user_id))) then raise exception 'LINK_NOT_FOUND: 這份成績已經收起來了'; end if;
+  -- 本人傳出去過，而且我是好友或同一個聊天室的人：不相干的人拿到編號也打不開
+  if r.id is null or (r.user_id <> me and (r.shared_at is null or r.state <> 'done' or public.warmth_link__is_blocked(me, r.user_id)
+    or not (public.warmth_link__is_friend(me, r.user_id) or exists (select from public.warmth_link_members a join public.warmth_link_members b on b.room_id = a.room_id and b.user_id = r.user_id where a.user_id = me)))) then raise exception 'LINK_NOT_FOUND: 這份成績已經收起來了'; end if;
   hush := r.user_id <> me and r.game in ('guess', 'order') and ((r.day = public.warmth_link__arcade_day() and not exists (select from public.warmth_link_arcade_runs x where x.user_id = me and x.game = r.game and x.day = r.day and x.state = 'done'))
     or (r.round is not null and exists (select from public.warmth_mini_items i join public.warmth_link_members m on m.room_id = i.room_id and m.user_id = me where i.id = r.round and i.state <> 'done' and not i.gone) and not exists (select from public.warmth_link_arcade_runs x where x.user_id = me and x.round = r.round and x.state = 'done')));
   if hush then r.data := r.data - array['q', 'y', 'last']; end if;

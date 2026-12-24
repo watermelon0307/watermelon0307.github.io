@@ -4,7 +4,7 @@
 
 /* ── 氣泡 ── */
 .sk-b { --kf: var(--solid); --kk: var(--ink); --kl: color-mix(in srgb, var(--ink) 36%, var(--solid)); --ks: color-mix(in srgb, var(--ink) 11%, var(--solid)); --kr: var(--sk-r, 18px); --kn: min(6px, var(--kr)); --px: 14px; --py: 9px; --pl: var(--px); --pr: var(--px); --pt: var(--py); --pb: var(--py); }
-.sk-b.sk-me { --kf: var(--btn); --kk: var(--btn-ink); --kl: color-mix(in srgb, var(--btn-ink) 42%, var(--btn)); --ks: color-mix(in srgb, var(--btn-ink) 12%, var(--btn)); }
+.sk-b.sk-me { --kf: var(--btn); --kk: var(--btn-ink); --kl: color-mix(in srgb, var(--btn-ink) 42%, var(--btn)); --ks: color-mix(in srgb, var(--btn-ink) 8%, var(--btn)); --ink2: color-mix(in srgb, var(--btn-ink) 97%, var(--btn)); --ink3: color-mix(in srgb, var(--btn-ink) 92%, var(--btn)); --acc: var(--btn-ink); }   /* 連結、次要的字照自己這顆的底色算：不然夜裡、石墨裡會跟底色一樣看不見 */
 /* 自己選了顏色：裡面的次要字、細線、程式碼底色都跟著這顆氣泡走，不再跟系統配色 */
 .sk-b.sk-c { --kf: var(--sk-bg); --kk: var(--sk-ink); --kl: var(--sk-line); --ks: var(--sk-soft); --ink: var(--kk); --ink2: color-mix(in srgb, var(--kk) 86%, var(--kf)); --ink3: color-mix(in srgb, var(--kk) 78%, var(--kf)); --line: color-mix(in srgb, var(--kk) 16%, transparent); --acc: var(--kk); }
 html.wk-night .sk-torn { --kt: color-mix(in srgb, #fff 20%, var(--kf)); }

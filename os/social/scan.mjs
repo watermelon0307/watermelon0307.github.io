@@ -144,7 +144,7 @@ export async function openScan(stage) {
     /** 換到打開的那一頁，掃一掃自己從返回的路上拿掉，退回去就是原本的地方 */
     const leave = (page) => { if (page && page !== v) setTimeout(() => { if (v.alive && stage.top !== v) v.close(); }, 360); };
     const DEAD = { gone: '這個邀請已經失效，請對方重新分享。', closed: '對方沒有開放用這個碼加好友。' };
-    const meetBy = async (by, code) => { const r = await rpc('lookup', { p_by: by, p_key: code }); if (r.found && v.alive) leave(await openPerson(stage, { person: r.person, invite: r.invite })); return r; };
+    const meetBy = async (by, code) => { const r = await rpc('lookup', { p_by: by, p_key: code }); if (r.found && v.alive) leave(await openPerson(stage, { person: r.person, invite: r.invite, by: r.by })); return r; };
     const handle = async (text) => {
       const r = readCode(text), code = r.code; tellIn(''); if (r.type !== 'url' && r.type !== 'text') tellIn('打開中…', 500);
       try {

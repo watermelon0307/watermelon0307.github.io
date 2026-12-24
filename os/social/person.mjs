@@ -47,7 +47,7 @@ export async function openPerson(stage, o = {}) {
   await style();
   const pal = o.person?.id || o.id; if (!o.stay && pal && (o.person?.state === 'friend' || book()?.friends.some((f) => f.id === pal))) return go(stage, 'friend', { id: pal });
   return stage.push((v) => {
-    let p = o.person || null, invite = o.invite || null, by = o.person ? '' : o.by || (o.id ? 'member' : ''), error = null, gone = '', ask = null, Q = null;
+    let p = o.person || null, invite = o.invite || null, by = o.by || (o.id && !o.person ? 'member' : ''), error = null, gone = '', ask = null, Q = null;
     v.title('名片');
     /** 變成好友了：這一頁換成好友頁 */
     const turn = async () => { if (!v.alive) return; await go(stage, 'friend', { id: p.id }); stage.pop(v); };

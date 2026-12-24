@@ -5,13 +5,16 @@ import { forget, takeJump } from '../../social/chatkit.mjs';
 
 const FAR = 1.5;   // 離最新超過一個半螢幕才出現「回到最新」
 export default function (X, K) {
-  const { S } = X; let moving = false, live = null;
+  const { S } = X; let moving = false, live = null, lit = null;
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('wk-lite');
   const at = (id) => S.chat?.dom?.list?.querySelector('.lk-msg[data-id="' + id + '"],.lk-sys[data-id="' + id + '"]');
   const join = (a, b) => { const has = new Set(a.map((m) => m.id)); return [...a, ...b.filter((m) => !has.has(m.id))].sort((x, y) => x.id - y.id); };
 
   /** 那一則亮一下。人就在聊天室裡的時候不重畫整頁，鍵盤和打到一半的字都不動 */
+  /** 剛打開聊天室時整頁還會再畫一次：亮著的、捲到的位置要跟到新的那一份上 */
+  const relight = () => { const n = lit && Date.now() < lit.till && S.chat?.id === lit.room && at(lit.id); if (!n || n.classList.contains('hi')) return; S.chat.atBottom = false; n.scrollIntoView({ block: 'center', behavior: 'instant' }); n.tabIndex = -1; n.classList.add('hi'); setTimeout(() => n.classList.remove('hi'), lit.till - Date.now()); };
   function show(id) {
+    lit = { id, room: S.chat?.id, till: Date.now() + 1800 }; for (const t of [0, 120, 500]) setTimeout(relight, t);
     const n = X.top().v === 'chat' && at(id); if (!n) { moving = true; try { X.jumpTo(id); } finally { moving = false; } return; }
     S.chat.atBottom = false; n.scrollIntoView({ block: 'center', behavior: still() ? 'instant' : 'smooth' }); n.tabIndex = -1; n.focus({ preventScroll: true });
     n.classList.add('hi'); setTimeout(() => n.classList.remove('hi'), 1800);
@@ -70,7 +73,7 @@ export default function (X, K) {
     if (C.isle && !moving) { leave(C); X.paintList(true); }
     paint();
   }
-  X.on('composer', mount);
+  X.on('composer', (C) => { mount(C); if (lit) requestAnimationFrame(relight); });
 
   // ---------- 從別的頁面指定要看哪一則（搜尋、書籤、提醒、收藏） ----------
   const L = X.L, handed = () => { const C = S.chat; if (!C?.opened || L.hidden()) return; const id = takeJump(C.id); if (id) jump(id).catch(X.fail); };

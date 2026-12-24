@@ -6,18 +6,18 @@ import { L, clean, enter, press, until } from './chat-lib.mjs';
 import { buffer, choose, ok, pictures, top, visit } from './look-lib.mjs';
 
 const pic = await pictures(), a = await account('小安', pic.a), b = await account('藍瀨', pic.b), ab = await befriend(a, b), look = async () => (await a.rpc('outfit')).look;
-await open(a); let f = await visit(a, 'outfit=frame', '.lo-tabs'); const tab = async (n) => { await top(f, '.lo-tabs button').nth(n).click(); await sleep(450); }, wear = () => top(f, '.so-foot .main').click(), settle = () => f.waitForFunction(() => !document.querySelector('.so-toast'), null, { timeout: 9000 });
+await open(a); let f = await visit(a, 'outfit=frame', '.lo-tabs'); const tab = async (n) => { await top(f, '.lo-tabs button').nth(n).click(); await sleep(450); }, wear = () => top(f, '.so-foot .main').click(), settle = () => f.waitForFunction(() => !document.querySelector('.so-toast.on'), null, { timeout: 9000 });
 
 // ---------- 頭像框：從工坊的框庫挑 ----------
 await top(f, '.frs .lo-cell img.ok').first().waitFor({ timeout: 20000 }); await clean(a, 'Profile.html', '頭像框', true); assert.ok(await top(f, '.so-foot .main').isDisabled(), '還沒挑就不能按');
 await top(f, '.frs .lo-cell').nth(3).click(); await f.waitForSelector('.lo-sc .lo-w img'); await f.waitForSelector('.lo-sc[data-mode="face"] .lo-w img'); await wear(); await until(async () => (await look()).frame?.m, '頭像框存好');
-const frame = (await look()).frame, media = await a.rpc('media', { p_id: frame.m, p_part: 0 }); assert.ok(media.size <= 61440 && /^data:image\/png/.test(media.data), '框存成 60 KB 以內的圖，朋友不用下載整個工坊：' + media.size); assert.ok(await f.evaluate(() => /"cfg"|\{/.test(localStorage.getItem('warmth.frames.equip') || '')), '工坊戴的也換成同一個');
+const frame = (await look()).frame, media = await a.rpc('media', { p_id: frame.m, p_part: 0 }); assert.ok(media.size <= 61440 && /^data:image\/png/.test(media.data), '框存成 60 KB 以內的圖，朋友不用下載整個工坊：' + media.size); await until(() => f.evaluate(() => /"cfg"|\{/.test(localStorage.getItem('warmth.frames.equip') || '')), '工坊戴的也換成同一個');
 await f.locator('.so-toast button', { hasText: '復原' }).click(); await until(async () => !(await look()).frame, '復原'); ok('頭像框：框庫挑一個、換上、復原；工坊那邊戴的也跟著換');
 
 // ---------- 氣泡 ----------
-await tab(1); assert.equal(await top(f, '.bubs .lo-cell').count(), 22); await top(f, '.bubs .lo-cell').filter({ hasText: '郵票' }).click(); assert.ok(await f.locator('.lo-sc .lo-msg.me .sk-stamp').count(), '預覽馬上換'); await top(f, '.lo-sws [role=radio]').nth(4).click(); await top(f, '.lo-dials button', { hasText: '線色' }).click(); await sleep(250); await clean(a, 'Profile.html', '氣泡', true);
-await top(f, '.bubs .lo-cell').filter({ hasText: '素面' }).click(); await top(f, '.lo-dials button', { hasText: '形狀' }).click(); await top(f, '.lo-shape button').nth(2).click(); await clean(a, 'Profile.html', '氣泡的形狀'); await wear(); await until(async () => (await look()).bubble?.t === 'tail', '小尾巴'); assert.equal((await look()).bubble.k, 'plain'); assert.ok((await look()).bubble.c, '換款式的時候，自己挑的顏色留著');
-await settle(); await top(f, '.lo-dials button', { hasText: '主色' }).click(); await top(f, '.lo-sws [role=radio]').nth(6).click(); await clean(a, 'Profile.html', '主色'); await wear(); await until(async () => (await look()).acc === '#a35f2a', '主色'); ok('氣泡：22 種、底色、線色、三種角、主色，換款式會留著自己挑的顏色');
+await tab(1); assert.equal(await top(f, '.bubs .lo-cell').count(), 22); await top(f, '.bubs .lo-cell').filter({ hasText: '郵票' }).click(); assert.ok(await f.locator('.lo-sc .lo-msg.me .sk-stamp').count(), '預覽馬上換'); await top(f, '.lo-sws [role=radio]').nth(4).click(); await top(f, '.lo-dials button').filter({ hasText: '線色' }).click(); await sleep(250); await clean(a, 'Profile.html', '氣泡', true);
+await top(f, '.bubs .lo-cell').filter({ hasText: '素面' }).click(); await top(f, '.lo-dials button').filter({ hasText: '形狀' }).click(); await top(f, '.lo-shape button').nth(2).click(); await clean(a, 'Profile.html', '氣泡的形狀'); await wear(); await until(async () => (await look()).bubble?.t === 'tail', '小尾巴'); assert.equal((await look()).bubble.k, 'plain'); assert.ok((await look()).bubble.c, '換款式的時候，自己挑的顏色留著');
+await settle(); await top(f, '.lo-dials button').filter({ hasText: '主色' }).click(); await top(f, '.lo-sws [role=radio]').nth(6).click(); await clean(a, 'Profile.html', '主色'); await wear(); await until(async () => (await look()).acc === '#a35f2a', '主色'); ok('氣泡：22 種、底色、線色、三種角、主色，換款式會留著自己挑的顏色');
 
 // ---------- 背景：紙和照片 ----------
 await settle(); await tab(2); await top(f, '.bgs .lo-cell').filter({ hasText: '河岸燈火' }).click(); await clean(a, 'Profile.html', '背景', true); await wear(); await until(async () => (await look()).bg?.k === 'river', '紙'); await settle();

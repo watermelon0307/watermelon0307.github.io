@@ -72,6 +72,7 @@ export default function (X) {
 
   // ---------- 訊息：身分組、機器人、公告 ----------
   const roleOf = (C, id) => { const m = C.mem[id]; return m && isGroup(C) ? topRole({ roles: C.info.roles || [] }, m) : null; };
+  X.salt((m, C) => { const r = m.kind !== 'bot' && m.kind !== 'system' && roleOf(C, m.sender); return r ? 'r' + r.id + r.name + r.tone : ''; });   // 身分組換了，開著的聊天也要跟著換
   X.look((node, m, C) => {
     if (m.kind === 'system') {
       const x = m.meta || {}; if (x.bot) { node.classList.add('gr-said'); node.replaceChildren(botSlip(m.body)); }

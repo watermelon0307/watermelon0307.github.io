@@ -22,7 +22,7 @@ await f.locator('[data-a="info"]').first().click(); await sleep(700); await a.sh
 assert.deepEqual([a.errors, b.errors], [[], []]);
 
 // ---------- 每一個新的畫面 ----------
-const state = (f) => f.evaluate(() => { const v = [...document.querySelectorAll('.so-view')].at(-1); return { title: v?.querySelector('h1')?.textContent || '', wait: !!v?.querySelector('.so-wait'), text: (v?.querySelector('.so-body')?.textContent || '').replace(/\s+/g, ' ').trim(), toast: document.querySelector('.so-toast.on')?.textContent || '' }; });
+const state = (f) => f.evaluate(() => { const v = [...document.querySelectorAll('.so-view')].at(-1); return { title: v?.querySelector('h1')?.textContent || '', wait: !!v?.querySelector('.so-wait'), text: ((v?.querySelector('.so-body') || v)?.textContent || '').replace(/\s+/g, ' ').trim(), toast: document.querySelector('.so-toast.on')?.textContent || '' }; });
 async function look(page, name, hash) {
   a.errors.length = 0; let f = a.frame(page); await f.evaluate((x) => { document.querySelectorAll('.so-toast.on').forEach((t) => t.classList.remove('on')); location.hash = x; }, hash); const t = Date.now(); let s;
   do { await sleep(200); s = await state(a.frame(page)); } while ((s.wait || !s.text) && Date.now() - t < 6000);

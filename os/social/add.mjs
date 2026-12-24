@@ -36,11 +36,11 @@ export async function openAdd(stage, code) {
     const find = stage.run(async () => {
       const key = q.trim(); if (!key) return; miss = '';
       const r = await rpc('lookup', { p_by: 'auto', p_key: key });
-      if (r.found) { openPerson(stage, { person: r.person }); return; }
+      if (r.found) { openPerson(stage, { person: r.person, by: r.by }); return; }
       const people = await rpc('search', { p_query: key.slice(0, 36) }).catch(() => []);
-      if (people.length === 1) openPerson(stage, { person: people[0] }); else if (people.length) pickOne(people); else { miss = key; v.redraw(); }
+      if (people.length === 1) openPerson(stage, { person: people[0], by: 'name' }); else if (people.length) pickOne(people); else { miss = key; v.redraw(); }
     });
-    const pickOne = (people) => { const s = stage.sheet({ title: '搜尋結果', body: () => h('div.so-list.flat.pe-flat', people.map((p) => row({ key: p.id, person: p, title: name(p.nickname), sub: p.handle, onclick: () => { s.close(); openPerson(stage, { person: p }); } }))) }); };
+    const pickOne = (people) => { const s = stage.sheet({ title: '搜尋結果', body: () => h('div.so-list.flat.pe-flat', people.map((p) => row({ key: p.id, person: p, title: name(p.nickname), sub: p.handle, onclick: () => { s.close(); openPerson(stage, { person: p, by: 'name' }); } }))) }); };
     const door = (key, glyph, title, end) => h('button.pe-door', { key, onclick: () => go(stage, key) }, icon(glyph), h('span', title), end);
     /** 我自己的名片：左邊是我，右邊是對方要掃的碼 */
     const mine = (p) => h('section.pe-visit', { key: 'mine', 'aria-label': '我的名片' },

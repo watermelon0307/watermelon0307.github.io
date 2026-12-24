@@ -383,6 +383,7 @@ begin
   if coalesce(cardinality(p_mids), 0) not between 1 and 100 then raise exception 'LINK_BAD: 一次最多收藏 100 則'; end if;
   perform public.warmth_link__hit(me, 'fav', 60, interval '1 minute', '操作太頻繁，休息一下');
   foreach i in array array(select distinct x from unnest(p_mids) x order by x) loop
+    perform from public.warmth_link_messages where id = i for share;   -- 對方剛好同時撤回：排隊，不然會留下一份沒被收走的
     begin m := public.warmth_link__visible(i, me); exception when raise_exception then continue; end;
     if m.kind <> 'system' then ids := ids || public.warmth_link__fav(me, m); mids := mids || i; end if;
   end loop;

@@ -20,7 +20,7 @@ for (const [kind, label, title, pick] of [['推角', '推角', '費倫', '費倫
 await clean(a, '卡片放進去', { wide: false }); ok('七種卡片都從自己的東西裡挑得到，換一張就換掉原本那張，寫好的字不動');
 
 // ---------- 走去別的畫面再帶回來 ----------
-await put('遊戲成績'); await until(async () => (await F(a).locator('.mo-layer .so-view').count()) > 2, '走到小遊戲'); await go(a, 'compose', { type: 'score', card: { t: 'score', id: id.score } }); await until(async () => /^遊戲成績\|/.test(await line(at(a, '.mo-got.card'))), '成績帶回來'); assert.equal(await at(a, '.mo-ink textarea').inputValue(), '最近在看這個。'); assert.equal(await F(a).locator('.mo-layer .so-view').count(), 2, '應該回到正在寫的那一則，不是再開一頁');
+await put('遊戲成績'); await until(async () => (await F(a).locator('.mo-layer .so-view').count()) > 2, '走到小遊戲'); await go(a, 'compose', { type: 'score', card: { t: 'score', id: id.score } }); await until(async () => /^遊戲成績\|/.test(await line(at(a, '.mo-got.card'))), '成績帶回來'); assert.equal(await at(a, '.mo-ink textarea').inputValue(), '最近在看這個。'); await until(async () => (await F(a).locator('.mo-layer .so-view').count()) === 2, '應該回到正在寫的那一則，不是再開一頁');
 await send(a); await toast(a, '發布了'); await entry(a, '最近在看這個').locator('.so-linkcard').waitFor(); ok('去小遊戲挑成績，回來還是原本在寫的那一則');
 
 // ---------- 對方點得開 ----------

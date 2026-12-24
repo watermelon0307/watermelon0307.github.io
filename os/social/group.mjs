@@ -27,7 +27,7 @@ const wide = () => document.documentElement.classList.contains('wos-wide');
 /** 群主退出之後誰接手，跟伺服器同一條規則：最早進群的那一批（十秒內）裡身分組最高的 */
 const heir = (d) => { const l = d.members.filter((m) => !m.me), t = Math.min(...l.map((m) => Date.parse(m.joined))) + 1e4; return l.filter((m) => Date.parse(m.joined) <= t).sort((a, b) => a.rank - b.rank || (a.joined < b.joined ? -1 : 1))[0]; };
 const home = (stage, room) => page(stage, room, (v, g) => {
-  const turn = () => v.redraw(); window.addEventListener('resize', turn); v.on(() => window.removeEventListener('resize', turn));   // 平板轉直橫、分割視窗：一欄和兩欄互換
+  if (!g.d) v.title('群組'); const turn = () => v.redraw(); window.addEventListener('resize', turn); v.on(() => window.removeEventListener('resize', turn));   // 平板轉直橫、分割視窗：一欄和兩欄互換
   v.el.classList.add('big'); v.body.addEventListener('scroll', () => v.el.classList.toggle('stuck', v.body.scrollTop > 72), { passive: true });
   // 有新訊息時只更新目錄上的數字，不用整個群重拿
   const count = async () => { const c = await rpc('channels', { p_room: room }); if (!g.d) return; const by = new Map(c.channels.map((x) => [x.id, x])); g.d.lobby = c.lobby; for (const x of g.d.channels) Object.assign(x, by.get(x.id)); g.draw(); };

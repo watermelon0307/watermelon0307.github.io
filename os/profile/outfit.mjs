@@ -2,7 +2,7 @@
 //   openOutfit(stage, { tab })                          我平常的樣子
 //   openOutfit(stage, { tab, room, name, peer, group }) 只有這個聊天室這樣（聊天外觀），也可以跟對方用同一張背景
 import { h, btn, icon, iconBtn, list, switchRow, waiting, broken, css, name as word } from '../social/kit.mjs';
-import { me, minor, prefs, rpc } from '../social/net.mjs';
+import { me, minor, prefs, rpc, watch } from '../social/net.mjs';
 import { go } from '../social/go.mjs';
 import * as my from './look/mine.mjs';
 import * as rooms from './look/room.mjs';
@@ -79,7 +79,7 @@ function openRoomLook(stage, { room: id, name = '', peer, group = false, tab = '
     const start = () => { fit = fitting(v, { tabs: ['bg', 'bubble'], tab, look: now(), me: me() || {}, peer: group ? undefined : peer && { ...peer, name }, theirs: () => { const own = !group && peer && rooms.looks(id, peer.id).them; return own && !same(own, now().them) ? own : null; }, both: !group, extra: { bg: () => [pair(), usual()], bubble: usual }, foot }); };
     v.draw(() => (error ? broken(error, first) : waiting()));
     async function first() { try { error = null; await Promise.all([rooms.load(id), my.load()]); if (!v.alive) return; asked = true; if (!fit) { start(); v.redraw(); } else if (!holds()) fit.load(now()); else fit.draw(); } catch (e) { if (!fit) { error = e; v.redraw(); } else stage.fail(e); } }
-    if (here().t) start(); first(); let was = JSON.stringify(now());
+    if (here().t) start(); first(); let was = JSON.stringify(now()); v.on(watch(['home'], () => (asked ? rooms.load(id) : null)).stop);   // 對方答應、收回了，這裡跟著換
     v.on(rooms.on((x) => { if (x !== id || !fit || !asked) return; const next = JSON.stringify(now()), mine = was !== next && JSON.stringify(cleanLook(fit.look)) === was; was = next; if (mine) fit.load(now()); else fit.draw(); }));
     v.guard(async () => (!holds() ? true : leave(stage, async () => { try { return await wear(false); } catch (e) { stage.fail(e); return false; } })));
   });

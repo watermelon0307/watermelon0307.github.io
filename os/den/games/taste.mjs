@@ -4,9 +4,12 @@ import { h, svg, btn, avatar, name, nameOf, time } from '../../social/kit.mjs';
 import { rpc, uuid, prefs } from '../../social/net.mjs';
 import { QUESTIONS, STUFF, analyse } from './labels.mjs';
 import { dice, hash, cn, once } from './bits.mjs';
+import { tint } from '../goods/tint.mjs';
 
 const DRAFT = 'draft:taste', BOX = ['甲', '乙', '丙', '丁'];
 
+/** 品名那一塊的底色和字：淺的底配深字，深的底配白字，中間的把底調深一點 */
+const shade = (c) => { const t = tint(c); return { '--c': t['--hf'], '--co': t['--ho'] }; };
 /** 條碼：從答案算出來的，每個人不一樣 */
 function bars(seed) { const r = dice(seed), out = []; let x = 0; while (x < 116) { const w = 1 + r(3); out.push(svg('rect', { x, y: 0, width: w, height: 34 })); x += w + 1 + r(3); } return svg('svg', { viewBox: '0 0 118 34', class: 'bars', 'data-so': '', 'aria-hidden': 'true' }, out); }
 /** 標籤只印八行：跟主要成分最有關係的先留 */
@@ -14,7 +17,7 @@ function lines(d, a) { const top = new Map(a.parts.map((p, i) => [p.k, 9 - i])),
 /** 一張標示。d：{ a, name, w } */
 export function label(d, o = {}) {
   const a = analyse(d), no = String(hash(d.a + d.name) % 9000000 + 1000000);
-  return h('section.gm-label', { key: o.key || 'label', style: { '--c': a.ink }, 'aria-label': (d.name || '') + '的成分標示' },
+  return h('section.gm-label', { key: o.key || 'label', style: shade(a.ink), 'aria-label': (d.name || '') + '的成分標示' },
     h('header', h('small', '品名'), h('h2', a.kind), d.name && h('p', { 'data-no-hans': '' }, d.name)),
     h('div.facts', h('h3', '成分'), h('p.unit', h('span', '每一份量 1 個人'), h('span', '請勿拆售')), h('ol', a.parts.map((p, i) => h('li', { key: p.name, class: i === 0 && 'top' }, h('span', p.name), h('b', String(p.pct), h('small', '%')))))),
     h('dl', lines(d, a).map(([k, t]) => [h('dt', { key: k }, k), h('dd', { key: k + '-' }, t)])),
@@ -23,7 +26,7 @@ export function label(d, o = {}) {
     h('footer', h('div', bars(no), h('small', no.replace(/(.)(...)(...)/, '$1 $2 $3'))), h('span.pass', h('b', '合格'), h('small', o.at ? time.date(o.at) : ''))));
 }
 const result = (run) => label(run.data, { key: 'r' + run.id, at: run.done || run.at });
-const strip = (d) => { if (!d) return h('span.gm-lmini.none', { 'aria-hidden': 'true' }, h('b', '待驗'), h('i.bar'), [0, 1, 2, 3, 4].map((i) => h('span', { key: i }, h('i', '　'), h('em', '？'))), h('i.bar.thin'), h('u'), h('u'), h('u'), bars('none')); const a = analyse(d); return h('span.gm-lmini', { style: { '--c': a.ink }, 'aria-hidden': 'true' }, h('b', a.kind), h('i.bar'), a.parts.slice(0, 5).map((p, i) => h('span', { key: i, style: { '--w': p.pct } }, h('i', p.name), h('em', String(p.pct)))), h('i.bar.thin'), h('u'), h('u'), h('u'), bars(d.a + d.name)); };
+const strip = (d) => { if (!d) return h('span.gm-lmini.none', { 'aria-hidden': 'true' }, h('b', '待驗'), h('i.bar'), [0, 1, 2, 3, 4].map((i) => h('span', { key: i }, h('i', '　'), h('em', '？'))), h('i.bar.thin'), h('u'), h('u'), h('u'), bars('none')); const a = analyse(d); return h('span.gm-lmini', { style: shade(a.ink), 'aria-hidden': 'true' }, h('b', a.kind), h('i.bar'), a.parts.slice(0, 5).map((p, i) => h('span', { key: i, style: { '--w': p.pct } }, h('i', p.name), h('em', String(p.pct)))), h('i.bar.thin'), h('u'), h('u'), h('u'), bars(d.a + d.name)); };
 const mini = (run) => strip(run.data);
 const cover = ({ last }) => strip(last?.data || { a: '013022130213', name: '樣品', w: {} });
 

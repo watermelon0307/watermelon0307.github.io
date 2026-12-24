@@ -32,7 +32,11 @@ const parse = (hash) => { const [k, v] = String(hash || '').replace(/^#/, '').sp
 export const open = (stage, hash) => { const r = parse(hash); return go(stage, r.key, r.params); };
 const root = document.getElementById('stage');
 if (root && document.getElementById('social')) {
-  const stage = new Stage(root, { exit: () => window.WOS.back() }); let ready = false;
-  const start = () => enter(stage, parse(location.hash).title, () => { ready = true; return open(stage, location.hash); }); start();
-  addEventListener('hashchange', () => { stage.reset(); if (ready) open(stage, location.hash); else start(); });   // 已經開著又從別的地方點進來；還沒連上就重新確認一次
+  const stage = new Stage(root, { exit: () => window.WOS.back() }); let ready = false, base = '';
+  const start = () => enter(stage, parse(location.hash).title, () => { ready = true; base = parse(location.hash).key; return open(stage, location.hash); }); start();
+  // 已經開著又從別的地方點進來；還沒連上就重新確認一次。通訊錄留在底下，按返回回得去；其他單獨開的頁面換成新的那一頁，不疊舊的
+  addEventListener('hashchange', async () => {
+    stage.reset(); if (!ready) { start(); return; } const key = parse(location.hash).key, main = ROUTES[''][1]; if (base === main && key === main) return;
+    const old = stage.top; await open(stage, location.hash); if (base !== main) { base = key; if (old && stage.top !== old) stage.pop(old); }
+  });
 }

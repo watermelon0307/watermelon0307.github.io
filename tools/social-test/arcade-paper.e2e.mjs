@@ -5,7 +5,7 @@ import { account, befriend, open, done, sleep } from './kit.mjs';
 import { until, clean } from './chat-lib.mjs';
 import * as M from './moments-lib.mjs';
 const P = 'Profile.html', L = 'Link.html', F = (x) => x.frame(P), TOP = '.so-view:not([inert]) ', tap = (x, sel, page = P) => x.frame(page).locator(TOP + sel).first().click(), foot = (x, text, page = P) => x.frame(page).locator(TOP + '.so-foot .so-btn', text ? { hasText: text } : undefined).last().click();
-const see = (x, text, page = P) => until(() => x.frame(page).evaluate((t) => document.querySelector('.so').innerText.includes(t), text), text, 15000), text = async (x, sel, page = P) => (await x.frame(page).locator(TOP + sel).first().innerText()).trim(), menu = (x, item, page = P) => x.frame(page).locator('.so-menu button', { hasText: item }).click(), back = async (x, page = P) => { await tap(x, '.so-bar > .so-ib', page); await sleep(450); };
+const see = (x, text, page = P) => until(() => x.frame(page).evaluate((t) => [...document.querySelectorAll('.so')].some((x) => x.innerText.includes(t)), text), text, 15000), text = async (x, sel, page = P) => (await x.frame(page).locator(TOP + sel).first().innerText()).trim(), menu = (x, item, page = P) => x.frame(page).locator('.so-menu button', { hasText: item }).click(), back = async (x, page = P) => { await tap(x, '.so-bar > .so-ib', page); await sleep(450); };
 const a = await account('藍瀨'), b = await account('阿洛'), room = await befriend(a, b); await a.rpc('moment_doors', { p_open: [b.me.id] }); const key = (k) => a.p.keyboard.press(k), away = async (hash) => { await a.nav('Home.dc.html'); await a.nav(P + '#arcade=' + hash); };
 const toFriend = async () => { await foot(a, '傳給朋友'); await F(a).locator('.so-sheet .so-row', { hasText: '阿洛' }).click(); await F(a).locator('.so-sheet .so-btn', { hasText: '傳送' }).click(); await see(a, '傳給「阿洛」了'); await sleep(300); };
 
@@ -30,5 +30,5 @@ await b.nav(L + '#room=' + room); const card = b.frame(L).locator('.lk-minicard.
 await foot(b, '我也來寫這一章', L); await tap(b, '.gm-leafs button', L); await b.frame(L).fill('#gm-t', '鋼鍊，禮拜六早上跟我姊一起。'); await sleep(150); await back(b, L); await foot(b, '對照', L); await b.frame(L).waitForSelector('.gm-leaf.many'); const both = await text(b, '.gm-leaf.many', L); assert.ok(both.includes('禮拜六早上') && both.includes('一個人看到天亮'), both.slice(0, 200)); await clean(b, L, '兩個人的對照'); console.log('✓ 百題寫了就存、只交出願意給人看的；朋友寫完能對照');
 
 // ---------- 刪掉 ----------
-await tap(a, '[aria-label="存圖片、發動態"]'); await F(a).waitForSelector(TOP + '.gm-leaf'); await tap(a, '[aria-label="更多"]'); await menu(a, '刪掉這一份'); await see(a, '刪掉了'); await b.nav('Home.dc.html'); await b.nav(L + '#room=' + room); await card.click(); await see(b, '這份成績已經收起來了', L); await clean(b, L, '收起來的成績'); console.log('✓ 刪掉之後，朋友手上的卡片打不開');
+await tap(a, '[aria-label="存圖片、發動態"]'); await F(a).waitForSelector(TOP + '.gm-leaf'); await tap(a, '[aria-label="更多"]'); await menu(a, '刪掉這一份'); await see(a, '刪掉了'); await back(b, L); await card.click(); await see(b, '這份成績已經收起來了', L); await clean(b, L, '收起來的成績'); console.log('✓ 刪掉之後，朋友手上的卡片打不開');
 for (const x of [a, b]) assert.deepEqual(x.errors, [], x.nick); await done();

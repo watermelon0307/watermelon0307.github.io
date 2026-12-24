@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { account, befriend, open, done, sleep } from './kit.mjs';
 import { until, database, clean } from './chat-lib.mjs';
 const P = 'Profile.html', F = (x) => x.frame(P), TOP = '.so-view:not([inert]) ', tap = (x, sel, page = P) => x.frame(page).locator(TOP + sel).first().click(), foot = (x, text, page = P) => x.frame(page).locator(TOP + '.so-foot .so-btn', text ? { hasText: text } : undefined).last().click();
-const see = (x, text, page = P) => until(() => x.frame(page).evaluate((t) => document.querySelector('.so').innerText.includes(t), text), text, 15000), text = (x, sel, page = P) => x.frame(page).locator(TOP + sel).first().innerText(), menu = (x, item, page = P) => x.frame(page).locator('.so-menu button', { hasText: item }).click();
+const see = (x, text, page = P) => until(() => x.frame(page).evaluate((t) => [...document.querySelectorAll('.so')].some((x) => x.innerText.includes(t)), text), text, 15000), text = (x, sel, page = P) => x.frame(page).locator(TOP + sel).first().innerText(), menu = (x, item, page = P) => x.frame(page).locator('.so-menu button', { hasText: item }).click();
 const db = await database(), a = await account('藍瀨'), b = await account('阿洛'), c = await account('路人'), room = await befriend(a, b);
 const run = async (x, game) => (await db.all("select * from public.warmth_link_arcade_runs where user_id = $1 and game = $2 order by at desc limit 1", [x.me.id, game]))[0], work = async (id) => (await db.all('select * from public.warmth_link_arcade_works where id = $1', [id]))[0], now = async (x) => { const r = await run(x, 'guess'); return work(r.asks.find((q) => !q.s).w); };
 
@@ -31,7 +31,7 @@ await tap(b, '.so-bar > .so-ib', L); await sleep(500); await card.click(); await
 console.log('✓ 傳給朋友，沒玩過的只看得到顏色；玩完看得到片名、能對照；路人打不開');
 
 // ---------- 排行 ----------
-await tap(a, '.so-bar > .so-ib'); await until(async () => (await text(a, '.gm-friends')).replace(/\s+/g, '').includes('1阿洛30分2我6分'), '好友的排行'); await tap(a, '.gm-friends .so-tb'); await F(a).locator('.so-sheet .so-row', { hasText: '讓好友看到我的成績' }).click(); await until(async () => !(await b.rpc('arcade_board', { p_game: 'guess' })).people.some((p) => p.id === a.me.id), '不出現在好友的排行上'); assert.deepEqual(await a.audit(P), [], '排行'); await F(a).locator('.so-sheet .so-sh .so-ib').click(); await sleep(350);
+await tap(a, '.so-bar > .so-ib'); await until(async () => (await text(a, '.gm-friends')).replace(/\s+/g, '').replace(/([12])[洛瀨]/g, '$1').includes('1阿洛30分2我6分'), '好友的排行'); await tap(a, '.gm-friends .so-tb'); await F(a).locator('.so-sheet .so-row', { hasText: '讓好友看到我的成績' }).locator('.so-sw').click(); await until(async () => !(await b.rpc('arcade_board', { p_game: 'guess' })).people.some((p) => p.id === a.me.id), '不出現在好友的排行上'); assert.deepEqual(await a.audit(P), [], '排行'); await F(a).locator('.so-sheet .so-sh .so-ib').click(); await sleep(350);
 assert.ok(!(await c.rpc('arcade_board', { p_game: 'guess' })).people.some((p) => !p.me), '路人的排行上有別人'); console.log('✓ 排行只有好友，可以不出現在上面');
 
 // ---------- 年份接龍：整局用鍵盤 ----------

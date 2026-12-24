@@ -29,7 +29,7 @@ html:is([data-wos-tone="sakura"], [data-wos-tone="mint"], [data-wos-tone="aero"]
 
 /* 狀態章：兩個字一行，歪一點 */
 .gr-seal { --seal: color-mix(in srgb, #B4442F 84%, var(--ink)); /* lint-ok 內容美術 */ display: inline-grid; grid-template-columns: repeat(2, 1em); gap: .1em .12em; padding: 7px 8px; border: 2.5px solid var(--seal); border-radius: 8px; font: 700 22px/1.1 var(--serif); text-align: center; color: var(--seal); transform: rotate(-8deg); } .gr-seal > i { font-style: normal; }
-.gr-seal.t7 { --seal: var(--ink2); }
+html.wk-night .gr-seal { --seal: color-mix(in srgb, #E0705A 72%, var(--ink)); /* lint-ok 內容美術：夜裡的印泥要亮一點才讀得到 */ } .gr-seal.t7, html.wk-night .gr-seal.t7 { --seal: var(--ink2); }
 
 /* ── 群的首頁 ── */
 .gr-mast { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 20px; margin: 2px var(--pad) 0; padding-bottom: 22px; }

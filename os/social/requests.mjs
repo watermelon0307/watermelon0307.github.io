@@ -12,7 +12,7 @@ const viaText = (s) => (!s?.by ? '' : s.by === 'group' || s.by === 'member' ? '�
 /** 「我是北野，…」→ 北野：備註可以直接用 */
 const said = (note) => { const m = /(?:我是|我叫|叫我|這裡是)\s*([^\s，。、,.!！?？~～（(]{1,8})/.exec(note || ''); return m && !/^[你妳他她它的誰]/.test(m[1]) ? m[1] : ''; };
 
-const read = (paint) => fresh(cache('requests'), () => rpc('requests'), paint);
+const read = (paint) => fresh(cache('requests'), async () => ({ incoming: [], outgoing: [], strangers: [], handled: [], ...(await rpc('requests')) }), paint);   // 伺服器還沒更新：少的那幾樣當成沒有
 /** 對話像劇本一樣一行一行：左邊是誰，右邊是話。還不是好友，所以不用聊天室的氣泡 */
 const script = (r, who, max = 99) => { const all = r.notes || [], l = all.slice(-max); return l.length > 0 && h('div.pe-script', { key: 'script' }, l.map((n, i) => h('p', { key: String(all.length - l.length + i), class: n.mine && 'me' }, h('b.so-clip', n.mine ? '你' : name(who)), h('span', { 'data-no-hans': '' }, n.body)))); };
 /** 信的內文：問題和回答、留的話、來回的幾句。名片上「想加你為好友」的人也用這一份 */

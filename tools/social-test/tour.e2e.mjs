@@ -18,7 +18,7 @@ async function look(name, page, hash) {
   if (!f) { await a.nav(page + hash); f = a.frame(page); } else await f.evaluate((x) => { document.querySelectorAll('.so-toast.on').forEach((t) => t.classList.remove('on')); location.hash = x; }, hash);   // 上一頁留下的提示不算這一頁的
   const t = Date.now(); let state;
   for (;;) {   // 等到讀取中的樣子不見；八秒還在讀就算有問題
-    state = await f.evaluate(() => { const tops = [...document.querySelectorAll('.so-view')], v = tops.at(-1); return { any: !!v, title: v?.querySelector('h1')?.textContent || '', wait: !!v?.querySelector('.so-wait'), toast: document.querySelector('.so-toast.on')?.textContent || '', text: (v?.querySelector('.so-body')?.textContent || '').trim().length }; });
+    state = await f.evaluate(() => { const tops = [...document.querySelectorAll('.so-view')], v = tops.at(-1); return { any: !!v, title: v?.querySelector('h1')?.textContent || '', wait: !!v?.querySelector('.so-wait'), toast: document.querySelector('.so-toast.on')?.textContent || '', text: ((v?.querySelector('.so-body') || v)?.textContent || '').trim().length }; });
     if ((state.any && !state.wait && Date.now() - t > 700) || Date.now() - t > 8000) break; await sleep(150);
   }
   await sleep(350); const say = (x) => bad.push(name + '　' + x);

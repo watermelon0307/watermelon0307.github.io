@@ -47,7 +47,7 @@ await F(a).getByText('做一張邀請函').click(); await F(a).getByText('做好
 await open(c); await c.nav('Social.html#join=' + code); await F(c).locator('.gr-letter', { hasText: '最近讀完的一本書是什麼？' }).waitFor(); await F(c).getByText('送出', { exact: true }).click(); await F(c).getByText('先回答問題再送出。').waitFor();
 await F(c).locator('.gr-letter textarea').fill('《山茶文具店》'); await F(c).getByText('送出', { exact: true }).click(); await F(c).getByText('管理的人同意之後會通知你。').waitFor(); await no(c.rpc('messages', { p_room: G }), 'LINK_NOT_FOUND|LINK_FORBIDDEN');
 await home(a); await F(a).locator('.so-row', { hasText: '加入方式' }).locator('.so-badge', { hasText: '1' }).waitFor(); await home(a, '加入方式'); await F(a).getByText('《山茶文具店》').waitFor(); await F(a).getByText('通過', { exact: true }).click();
-await F(c).getByText('打開聊天', { exact: true }).click({ timeout: 15000 }); await cell(c, '書單').waitFor({ timeout: 15000 }); await cell(c, '書單').click(); await heard(c, '四月先讀《夜航船》');
+await F(c).getByText('打開聊天', { exact: true }).click({ timeout: 15000 }); await cell(c, '書單').waitFor({ timeout: 15000 }); await cell(c, '書單').click(); await say(b, '歡迎阿落'); await heard(c, '歡迎阿落'); assert.equal(await K(c).locator('.lk-bub', { hasText: '四月先讀' }).count(), 0, '進群之前說的話，新來的人看不到');
 ok('拿邀請函的人回答問題、等審核，通過之後那一頁自己變成可以進去');
 
 // ---------- 別的功能列出群組時不會看到頻道 ----------
