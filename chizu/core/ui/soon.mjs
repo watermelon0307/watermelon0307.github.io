@@ -1,4 +1,4 @@
-// 暫時的畫面（STUB）：模組完成後就不會再用到，收尾時要刪掉。
+// 暫時的畫面（STUB）：還沒做好的模組 hidden，平常看不到，只有直接打網址才會到這裡；全部完成後刪掉。
 import { html } from '../lib.mjs';
 import { modules } from '../registry.mjs';
 import { Page } from './layout.mjs';

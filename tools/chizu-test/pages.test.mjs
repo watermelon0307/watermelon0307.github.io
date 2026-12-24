@@ -6,7 +6,7 @@ import { withBrowser, overflow } from './browser.mjs';
 await withBrowser(async ({ open }) => {
   await Promise.all(['phone', 'desktop'].map((size) => test(`每一頁走一次（${size}）`, async () => {
     const p = await open({ size, path: '/chizu/' }), bad = []; await p.waitForSelector('.cz-page'); await p.waitForTimeout(1000);
-    const ids = await p.evaluate(async () => (await import('/chizu/core/registry.mjs')).moduleList().map((m) => m.id)); assert.ok(ids.length > 90);
+    const ids = await p.evaluate(async () => (await import('/chizu/core/registry.mjs')).moduleList().map((m) => m.id)); assert.ok(ids.length > 18);
     for (const id of ids) {
       const n = p.errors.length; await p.evaluate((h) => { location.hash = h; }, '#/' + id);
       const ok = await p.waitForFunction((x) => { const v = document.querySelector('.p-' + x + ' > .sh-view'); return v && !v.querySelector('.sh-wait') && v.textContent.trim().length > 0; }, id, { timeout: 4000 }).catch(() => null);

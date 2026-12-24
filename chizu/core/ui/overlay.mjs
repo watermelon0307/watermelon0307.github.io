@@ -15,10 +15,12 @@ import { Icon, IconBtn, Btn, Guard, Tile } from './base.mjs';
 const stack = signal([]), toasts = signal([]);
 let ignore = 0;
 // 手機的返回手勢要先關浮層：打開時多一格歷史，關閉時退掉
-if (typeof addEventListener === 'function') addEventListener('popstate', () => { if (ignore) { ignore--; popDone(); return; } const top = stack.peek().at(-1); if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); } });
+if (typeof addEventListener === 'function') addEventListener('popstate', () => { if (ignore) { ignore--; popDone(); if (!ignore) stack.peek().forEach((l) => l.wait && !l.closing && mark(l)); return; } const top = stack.peek().at(-1); if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); } });
+// 上一層還在退的時候先等它退完再加，不然會多退一步、離開整個頁面
+const mark = (l) => { l.wait = false; l.hist = true; history.pushState({ ov: l.id }, ''); };
 function openLayer(o) {
   const id = shortId(), layer = { id, at: performance.now(), from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
-  if (isPhone.peek() && o.type !== 'menu-pop') { layer.hist = true; history.pushState({ ov: id }, ''); }
+  if (isPhone.peek() && o.type !== 'menu-pop') { if (ignore) layer.wait = true; else mark(layer); }
   stack.value = [...stack.peek(), layer]; layer.close = (v) => closeLayer(id, v); return layer;
 }
 function closeLayer(id, value, fromPop) {

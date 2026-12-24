@@ -15,7 +15,7 @@ const bump = () => { regSig.value = regSig.peek() + 1; };
 
 // ---------- 模組 ----------
 export const GROUPS = [['core', '每天'], ['make', '創作'], ['learn', '學習'], ['life', '生活'], ['ai', '智能'], ['tool', '工具'], ['small', '小應用'], ['system', '系統']];
-// { id, name, en, icon, tint, group, order, desc, base:import.meta.url, required?, hidden?, noStyle?, alias:[],
+// { id, name, en, icon, tint, group, order, desc, base:import.meta.url, required?, hidden?（還沒做好：到處都不露出，做好就拿掉）, noStyle?, alias:[],
 //   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[], slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples()→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
 export function defineModule(m) {
   modules.set(m.id, m);
@@ -29,7 +29,7 @@ export function defineModule(m) {
   bump(); return m;
 }
 // 精簡模式只留 core；使用者可以逐一開關（關掉只是收起來，資料都還在）
-export const isOn = (id) => { const m = modules.get(id); if (!m) return false; if (m.required) return true; const v = settings.get('modules.off', []); return !v.includes(id); };
+export const isOn = (id) => { const m = modules.get(id); if (!m || m.hidden) return false; if (m.required) return true; const v = settings.get('modules.off', []); return !v.includes(id); };
 export const setOn = (id, on) => settings.set('modules.off', (v = []) => (on ? v.filter((x) => x !== id) : [...new Set([...v, id])]));
 export const moduleList = () => { regSig.value; return [...modules.values()].filter((m) => !m.hidden).sort((a, b) => GROUPS.findIndex((g) => g[0] === a.group) - GROUPS.findIndex((g) => g[0] === b.group) || (a.order || 99) - (b.order || 99)); };
 

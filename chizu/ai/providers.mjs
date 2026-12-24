@@ -15,8 +15,8 @@ export const PRESETS = [
   { id: 'gemini', type: 'openai', name: 'Google Gemini', note: '用 Google 的 OpenAI 相容網址', icon: 'plugs-connected', base: 'https://generativelanguage.googleapis.com/v1beta/openai' },
   { id: 'deepseek', type: 'openai', name: 'DeepSeek', note: '用你自己的金鑰', icon: 'plugs-connected', base: 'https://api.deepseek.com/v1' },
   { id: 'openrouter', type: 'openai', name: 'OpenRouter', note: '一把金鑰接很多家模型', icon: 'plugs-connected', base: 'https://openrouter.ai/api/v1' },
-  { id: 'ollama', type: 'openai', name: 'Ollama（本機）', note: '資料不離開這台電腦；要先在 Ollama 允許這個網站（OLLAMA_ORIGINS）', icon: 'desktop-tower', base: 'http://localhost:11434/v1', keyless: true },
-  { id: 'lmstudio', type: 'openai', name: 'LM Studio（本機）', note: '資料不離開這台電腦；要在伺服器設定打開 CORS', icon: 'desktop-tower', base: 'http://localhost:1234/v1', keyless: true }
+  { id: 'ollama', type: 'openai', name: 'Ollama（本機）', note: '不離開這台電腦；要先設定 OLLAMA_ORIGINS', icon: 'desktop-tower', base: 'http://localhost:11434/v1', keyless: true },
+  { id: 'lmstudio', type: 'openai', name: 'LM Studio（本機）', note: '不離開這台電腦；要先打開 CORS', icon: 'desktop-tower', base: 'http://localhost:1234/v1', keyless: true }
 ];
 // 使用者加的連線：{ id, preset, type, name, base, model, secret(機密名稱), vision, tools, effort?(思考深度，有設定才送), context?(最多帶多少字的對話), maxOut?(一次最多回多少 token), embedModel?, tested? }
 export const providers = () => settings.get('ai.providers', [{ id: 'warmth', preset: 'warmth', type: 'warmth', name: '官方芝芝 AI', model: 'warmth-basic', vision: true, tools: true }]);

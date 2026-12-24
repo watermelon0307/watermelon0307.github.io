@@ -55,7 +55,7 @@ export function SaveLine() { const s = saveState.value, y = syncNote.value; retu
 
 // 手機底欄：四個常用＋中間的加號
 const BAR = ['today', 'notes', 'calendar', 'apps'];
-export const barItems = () => { const v = settings.get('nav.bar', BAR).filter((id) => modules.has(id) && isOn(id)); for (const x of BAR) if (v.length < 4 && !v.includes(x) && modules.has(x)) v.push(x); return v.slice(0, 4); };
+export const barItems = () => { const v = settings.get('nav.bar', BAR).filter((id) => modules.has(id) && isOn(id)); for (const x of BAR) if (v.length < 4 && !v.includes(x) && isOn(x)) v.push(x); return v.slice(0, 4); };
 export function BottomBar({ asking }) {
   regSig.value; const l = barItems(), cell = (id) => { const m = modules.get(id), on = route.value.id === id; return html`<a key=${id} href=${link(id)} class=${cx(on && 'is-on')} aria-current=${on ? 'page' : undefined} onClick=${(e) => { e.preventDefault(); if (on) { document.querySelector('.sh-pane .cz-pb')?.scrollTo({ top: 0, behavior: 'smooth' }); if (route.peek().path.length) go(link(id)); } else go(link(id)); }}><i><${Icon} n=${m.icon} /></i><span>${id === 'apps' ? '全部' : m.name}</span></a>`; };
   return html`<nav class="sh-bar cz-glass" aria-label="主選單">${asking && html`<${AskLine} />`}<div class="sh-bar-r">${l.slice(0, 2).map(cell)}<button type="button" class="sh-plus" aria-label="記下新的東西" onClick=${() => openCapture()} onContextMenu=${(e) => { e.preventDefault(); showAI(true); }}><${Icon} n="plus" /></button>${l.slice(2).map(cell)}</div></nav>`;
