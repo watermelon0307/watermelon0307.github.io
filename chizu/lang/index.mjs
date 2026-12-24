@@ -2,8 +2,10 @@
 import base from './base.mjs';
 import shell from './shell.mjs';
 import mods from './mods.mjs';
+import base1 from './core.mjs';
+import base2 from './daily.mjs';
 import flowui from './flowui.mjs';
 import flownode from './flownode.mjs';
 import flowtpl from './flowtpl.mjs';
 
-export default [flowtpl, flownode, flowui, mods, shell, base];
+export default [flowtpl, flownode, flowui, base2, base1, mods, shell, base];
