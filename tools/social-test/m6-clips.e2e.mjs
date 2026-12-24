@@ -40,5 +40,5 @@ await A.getByRole('button', { name: '發到聊天' }).click(); await toast(A, '�
 
 // ---- 斷線：寫好的不會不見 ----
 A = await go(a); await paste(A, '搬家前要記得的事\n瓦斯要提前三天約\n鑰匙還房東之前，先去信箱看最後一次'); await until(A, '認出是文字', () => document.querySelector('.so-sheet [role="radio"][aria-checked="true"]')?.textContent === '文字'); await a.ctx.setOffline(true); await box(A).getByRole('button', { name: '剪下來' }).click(); await sleep(1500); check(await box(A).locator('input[aria-label="標題"]').inputValue() === '搬家前要記得的事', '斷線的時候表還開著，字都在');
-await a.ctx.setOffline(false); await sleep(500); await save(A); await until(B, '連上之後對方看得到', () => document.querySelector('[aria-label*="搬家前要記得的事"]'), null, 15000); check((await items(b)).filter((x) => x.title === '搬家前要記得的事').length === 1, '重送沒有變成兩則');
+await a.ctx.setOffline(false); await toast(A, '剪下來了'); /* 沒送出去的那一次，連上就自己接著送，不用再按 */ await until(B, '連上之後對方看得到', () => document.querySelector('[aria-label*="搬家前要記得的事"]'), null, 15000); check((await items(b)).filter((x) => x.title === '搬家前要記得的事').length === 1, '重送沒有變成兩則');
 check(asked >= 2, '標題是問閱讀服務拿的'); check(!a.errors.length && !b.errors.length, '兩邊都沒有錯誤' + a.errors.concat(b.errors).join('；')); await done();

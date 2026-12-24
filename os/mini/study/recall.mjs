@@ -51,10 +51,10 @@ export function say(text, lang) {
 }
 
 // ---------- 從別的地方貼進來 ----------
-/** 試算表（Tab）、CSV、「word - 意思」、「單字：意思」都看得懂。回傳 { words:[{t,b,ex}], bad:[看不懂的行] } */
+/** 試算表（Tab）、CSV、「word - 意思」、「單字：意思」都看得懂，混在一起貼也可以。回傳 { words:[{t,b,ex}], bad:[看不懂的行] } */
 export function parse(text) {
   const src = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n'), words = [], bad = []; if (!src.trim()) return { words, bad };
-  const tab = src.includes('\t'), rows = tab ? cells(src, '\t') : csv(src) ? cells(src, ',') : src.split('\n').map(loose);
+  const tab = src.includes('\t'), rows = tab ? cells(src, '\t').map((r) => (r.length === 1 ? loose(r[0]) : r)) : csv(src) ? cells(src, ',') : src.split('\n').map(loose);
   for (const r of rows) {
     const c = r.map((x) => x.replace(/\s+/g, ' ').trim()); if (!c.some(Boolean)) continue;
     const t = c[0].replace(/^(?:\d{1,4}[.)、．]|[-•*・])\s+/, ''), b = c[1] || '', ex = c.slice(2).filter(Boolean).join(' ');

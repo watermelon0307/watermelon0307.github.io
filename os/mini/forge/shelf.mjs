@@ -23,7 +23,7 @@ export function shelf(app) {
       const all = app.store.list('app', { sort: (a, b) => (a.state === 'off') - (b.state === 'off') || b.changed - a.changed }), from = new Set(all.map((x) => x.data.from));
       return [
         h('div.forge-shelf', { key: 'mine' },
-          h('button.forge-cell', { key: 'new', onclick: (e) => press(e, () => make(app)) }, cart({ blank: true, title: '做一個' }), h('small', '空白的一張')),
+          h('button.forge-cell', { key: 'new', 'aria-label': '做一個，空白的一張', onclick: (e) => press(e, () => make(app)) }, cart({ blank: true, title: '做一個' }), h('small', '空白的一張')),
           !all.length && h('div.forge-first', { key: 'say' }, h('h2', '缺什麼，自己做'), h('p', '說出想要的，就做成一張卡帶。也可以拿現成的去改。')),
           all.map((x) => h('button.forge-cell', { key: x.id, onclick: (e) => press(e, () => launch(app, x.id)), 'aria-label': x.title + (x.state === 'off' ? '，停用中' : '') }, cart(face(x)), h('small.so-clip', { 'data-no-hans': '' }, (x.author === app.me ? '我' : app.room.nameOf(x.author)) + '放的')))),
         section('現成的', { key: 'tpl', note: '拿一個就能用，拿了之後可以改。' }, h('div.forge-shelf', TPL.map((t) => h('button.forge-cell', { key: t.key, onclick: (e) => press(e, () => take(app, t)), 'aria-label': t.name + '，' + t.about + (from.has('tpl:' + t.key) ? '，架上已經有了' : '') }, cart({ ...t, title: t.name }), h('small', from.has('tpl:' + t.key) ? '架上有了' : t.about)))))

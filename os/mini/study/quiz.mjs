@@ -74,7 +74,7 @@ export function openQuiz(app, id) {
     };
     // ---------- 大家的答案放在一起看 ----------
     const table = (x, g) => {
-      const all = [...g.done].filter((a) => a.data.a).sort((a, b) => (b.author === app.me) - (a.author === app.me) || b.data.n - a.data.n), sealed = g.done.filter((a) => a.sealed), fixed = (p) => marks(x, 'score').some((m) => m.p === p && m.v?.fixed);
+      const all = [...g.done].filter((a) => a.data.a).sort((a, b) => (b.author === app.me) - (a.author === app.me) || b.data.n - a.data.n), sealed = g.done.filter((a) => a.sealed), fixed = (p) => marks(x, 'score').some((m) => m.p === p && m.v?.fixed > (all.find((a) => a.author === p)?.made || 0));
       if (!all.length) return h('p.study-none', { key: 'none' }, sealed.length ? '交卷之後才看得到。' : '還沒有人交卷。');
       return h('div.study-cmp', { key: 'cmp' }, h('table', h('thead', h('tr', h('th', { scope: 'col' }, h('span.so-sr', '題號')), all.map((a) => h('th', { key: a.id, scope: 'col' }, h('button', { onclick: (e) => person(e.currentTarget, x, g, a), 'aria-label': (a.author === app.me ? '我' : app.room.nameOf(a.author)) + '，' + points(a) + ' 分' }, avatar(app.room.person(a.author), 30), h('small.so-clip', { 'data-no-hans': '' }, a.author === app.me ? '我' : app.room.nameOf(a.author)), h('b', String(points(a))), fixed(a.author) && h('small.fx', '訂正了')))), g.key && h('th.key', { scope: 'col' }, h('small', '答案')))),
         h('tbody', x.data.qs.map((q, i) => h('tr', { key: i }, h('th', { scope: 'row' }, String(i + 1)), all.map((a) => h('td', { key: a.id, class: a.data.ok[i] ? 'ok' : 'no' }, q.t === 'say' && g.own ? h('button', { onclick: () => judge(x, a, i) }, h('span.so-clip2', { 'data-no-hans': '' }, a.data.a[i] || '沒寫')) : q.t === 'say' ? h('span.so-clip2', { 'data-no-hans': '' }, a.data.a[i] || '沒寫') : a.data.a[i] == null ? h('span', '沒寫') : written(q, a.data.a[i], { label: spoken(q, a.data.a[i]) + (a.data.ok[i] ? '，對' : '，錯') }))), g.key && h('td.key', q.t === 'say' ? h('span.so-clip2', { 'data-no-hans': '' }, g.key[i].a.join('、')) : written(q, g.key[i].a, { red: true, label: spoken(q, g.key[i].a) })))))));
@@ -93,12 +93,12 @@ export function openQuiz(app, id) {
         redo(); v.foot(h('span.study-count', { key: 'n', role: 'status' }, '寫了 ' + a.filter((y) => y != null && y !== '').length + '／' + n + ' 題'), btn('交卷', app.run(hand), { kind: 'main', key: 'hand' }));
         return h('article.study-exam', { key: 'ask' }, head(x, from), h('div.study-name', h('span', '姓名', h('b', { 'data-no-hans': '' }, app.room.me?.nick || app.room.me?.nickname || '我')), h('span', '得分', h('b', ''))), parts(qs, ask), h('p.study-end', g.done.length ? '已經有 ' + g.done.length + ' 個人交卷' : '交卷之後就能看答案'));
       }
-      const seen = view === 'paper' || view === 'table' ? g.mine : g.done.find((y) => y.id === view) || g.mine, wrong = g.mine ? qs.map((_, i) => i).filter((i) => !g.mine.data.ok[i]) : [], fixed = myMark(x, 'score')?.fixed;
+      const seen = view === 'paper' || view === 'table' ? g.mine : g.done.find((y) => y.id === view) || g.mine, wrong = g.mine ? qs.map((_, i) => i).filter((i) => !g.mine.data.ok[i]) : [], done_ = myMark(x, 'score')?.fixed, fixed = g.mine && done_ > g.mine.made ? done_ : 0;   // 退回重寫過的，之前那次訂正不算數
       v.foot(g.own && !g.done.length ? btn('發到聊天，請大家寫', app.run(() => app.share(x)), { kind: 'main', icon: 'send', key: 'share' }) : g.mine && wrong.length > 0 && g.key ? btn(fixed ? '再訂正一次' : '訂正錯的 ' + wrong.length + ' 題', () => fix(app, x, g, wrong), { kind: fixed ? '' : 'main', icon: 'pencil', key: 'fix' }) : null);
       return [
         h('div.study-tabs', { key: 'tabs' }, segmented([['paper', g.own && !g.mine ? '題目和答案' : '我的卷子'], ['table', '放在一起看']], view === 'table' ? 'table' : 'paper', (t) => { view = t; v.redraw(); v.body.scrollTop = 0; }, { label: '看哪一種' })),
         view === 'table' ? table(x, g) : h('article.study-exam', { key: 'paper' + (seen?.id || '') }, head(x, from), h('div.study-name', h('span', '姓名', h('b', { 'data-no-hans': '' }, seen ? (seen.author === app.me ? app.room.me?.nick || app.room.me?.nickname || '我' : app.room.nameOf(seen.author)) : '答案')), h('span', '得分', h('b', seen ? score(points(seen)) : ''))),
-          parts(qs, marked(g, seen)), h('p.study-end', fixed && seen === g.mine ? '訂正完了，' + time.ago(fixed) : seen ? '答對 ' + seen.data.n + ' 題' : over(x) ? '答案已經公布' : g.done.length ? g.done.length + ' 個人交卷了' : '還沒有人交卷'))
+          parts(qs, marked(g, seen)), h('p.study-end', fixed && seen && seen === g.mine ? '訂正完了，' + time.ago(fixed) : seen ? '答對 ' + seen.data.n + ' 題' : over(x) ? '答案已經公布' : g.done.length ? g.done.length + ' 個人交卷了' : '還沒有人交卷'))
       ];
     });
   });

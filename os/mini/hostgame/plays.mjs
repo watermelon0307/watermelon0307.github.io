@@ -34,7 +34,7 @@ export function have(app, g) {
   const who = crew(app, g), n = g.data.n || 5, l = turns(app, g.id).filter((t) => t.data.k === 'have'), down = new Map(who.map((p) => [p, 0])), fell = new Map();
   l.forEach((t, i) => { for (const m of marks(t, 'have')) if (m.v === 'n' && m.p !== t.author && down.has(m.p)) { const k = down.get(m.p) + 1; down.set(m.p, k); if (k === n) fell.set(m.p, i); } });
   const up = (p) => Math.max(0, n - (down.get(p) || 0)), alive = who.filter((p) => up(p) > 0), last = l.at(-1), wait = last ? who.filter((p) => p !== last.author && (up(p) > 0 || fell.get(p) === l.length - 1) && !marks(last, 'have').some((m) => m.p === p)) : [];
-  let next = who[0]; if (last) { const at = Math.max(0, who.indexOf(last.author)); for (let i = 1; i <= who.length; i++) { const p = who[(at + i) % who.length]; if (up(p) > 0) { next = p; break; } } }
+  let next = who.includes(g.author) ? g.author : who[0]; if (last) { const at = Math.max(0, who.indexOf(last.author)); for (let i = 1; i <= who.length; i++) { const p = who[(at + i) % who.length]; if (up(p) > 0) { next = p; break; } } }
   const over = who.length > 1 && alive.length <= 1 && !wait.length, best = Math.max(-1, ...who.map((p) => fell.get(p) ?? Infinity));
   return { who, n, l, up, alive, last, wait, next, over, win: over ? who.filter((p) => (fell.get(p) ?? Infinity) === best) : [], need: l.filter((t) => t.author !== app.me && who.includes(app.me) && myMark(t, 'have', app.me) == null && (up(app.me) > 0 || t === last)) };
 }

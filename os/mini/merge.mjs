@@ -10,7 +10,7 @@ export function edits(was, patch) {
 /** 從打開到現在，別人動過我也動過的欄位，而且改成不一樣的 */
 export const clash = (was, now, p) => { const hit = (a, b, c) => Object.keys(c || {}).some((k) => k !== 'data' && !same(a[k], b[k]) && !same(b[k], c[k])); return hit(was, now, p) || hit(was.data, now.data, p.data); };
 /** 存。撞到了就問：tell(現在的樣子) 是那一行字。回傳有沒有存好（選了用對方的也算），按掉就是 false，留在表單裡 */
-export async function keep(app, was, patch, tell) {
+export async function keep(app, was, patch, tell = (x) => (x.editor && x.editor !== app.me ? app.room.nameOf(x.editor) : '別人') + '把同一個地方改成了不一樣的內容。') {
   const s = app.store, p = edits(was, patch), now = s.get(was.id); if (!Object.keys(p).length && now) return true;
   try { if (now && clash(was, now, p)) throw Object.assign(new Error(), { code: 'CONFLICT', item: now }); await s.save(was.id, p); return true; } catch (e) {
     if (e.code !== 'CONFLICT' || !e.item) throw e;

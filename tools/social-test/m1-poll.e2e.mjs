@@ -22,7 +22,7 @@ await more(a, '現在開票'); await F(a).locator('.so-sheet').getByRole('button
 const p2 = await put(c, room, APP, 'poll', { title: '群組要叫什麼新名字', data: { options: pad(['週五不加班', '日系同好會'], 12), open: true, many: true, max: 2 } }); await slip(a, '新名字').click(); await slip(b, '新名字').click();
 await top(a).getByLabel('加一個選項').fill('沒有名字的人'); await top(b).getByLabel('加一個選項').fill('貓派'); await Promise.all([top(a).getByRole('button', { name: '加', exact: true }).click(), top(b).getByLabel('加一個選項').press('Enter')]);
 await until(async () => (await top(a).locator('.poll-op').count()) === 4 && (await top(b).locator('.poll-op').count()) === 4, '兩邊都看到四個選項'); assert.deepEqual((await items(c, room, APP, 'option')).map((x) => x.data.i).sort(), [2, 3]); await op(a, '貓派').click(); await op(a, '週五不加班').click(); await F(a).locator('.so-toast', { hasText: '最多選 2 個' }).waitFor(); await button(a, '投下去').click(); await until(async () => (await tally(a))['貓派'] === 1 && (await tally(a))['沒有名字的人'] === 1, '自己加的先幫自己選好'); ok('自己加選項：同時加不撞號，加完先幫自己選好，超過上限會說');
-await more(a, '拿掉加上去的選項'); await F(a).locator('.so-sheet').getByText('沒有名字的人').click(); await until(async () => (await top(b).locator('.poll-op').count()) === 3, '拿掉自己加的'); await back(a); await back(b);
+await more(a, '拿掉加上去的選項'); await F(a).locator('.so-sheet').getByText('沒有名字的人').click(); await until(async () => (await top(b).locator('.poll-op').count()) === 3, '拿掉自己加的'); await back(a); await start(b, room, APP);
 
 // 排順序：點、拖、鍵盤，三種都行
 const p3 = await put(a, room, APP, 'poll', { title: '先開哪一款', data: { options: pad(['卡坦島', '璀璨寶石', '阿瓦隆'], 144), many: true, rank: true } }); await slip(a, '先開哪一款').click(); for (const t of ['卡坦島', '璀璨寶石', '阿瓦隆']) await op(a, t).click(); const order = () => top(a).locator('.poll-op.on').evaluateAll((l) => l.map((n) => n.querySelector('.t b').textContent)); assert.deepEqual(await order(), ['卡坦島', '璀璨寶石', '阿瓦隆']); await everywhere(a, '排順序');
@@ -41,6 +41,6 @@ await button(a, '放進共同日程').click(); await F(a).locator('.so-sheet').g
 await top(a).getByRole('button', { name: /已經放進共同日程/ }).click(); await until(async () => (await top(a).locator('.cal-leaf').innerText()).includes('看展'), '打開日程裡的那個活動'); ok('哪天的投票：選出來的日子一按就放進共同日程，再從投票點過去看');
 
 // 草稿、不記名、離開的人
-await back(b); await button(b, '發起投票').click(); await top(b).getByLabel('題目').fill('寫到一半'); await back(b); await button(b, '發起投票').click(); assert.equal(await top(b).getByLabel('題目').inputValue(), '寫到一半'); await back(b);
+await start(b, room, APP); await button(b, '發起投票').click(); await top(b).getByLabel('題目').fill('寫到一半'); await back(b); await button(b, '發起投票').click(); assert.equal(await top(b).getByLabel('題目').inputValue(), '寫到一半'); await back(b);
 const p6 = await put(b, room, APP, 'poll', { title: '誰最會遲到', data: { options: ['甲', '乙'], secret: true } }); await mark(c, p6, 'vote', { o: [1] }); const raw = JSON.stringify(await get(b, p6.id)); assert.ok(!raw.includes(c.me.id), '不記名：伺服器不說是誰投的'); await a.rpc('kick', { p_room: room, p_user: b.me.id }); await refused(mark(b, p6, 'vote', { o: [0] }), 'LINK_', '離開的人不能投'); ok('草稿留著、不記名連發起的人都看不到是誰、離開的人不能投');
 assert.deepEqual([a.errors, b.errors], [[], []]); await done();

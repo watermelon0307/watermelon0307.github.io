@@ -23,7 +23,8 @@ const people = []; if (process.env.FAILSHOT) process.prependOnceListener('uncaug
 
 // 沒有設定語系的機器上，Chromium 會把中文檔名換成 download，所以固定語系
 export async function launch() { if (!browser) await take(); browser ||= await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' }, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }); return browser; }
-export async function done() { await browser?.close(); browser = null; give(); }
+/** 測完了。還有連線留著、程序自己不會結束的，等一下就收掉（unref：沒有東西留著就不會等） */
+export async function done() { await browser?.close(); browser = null; give(); setTimeout(() => process.exit(process.exitCode || 0), 1500).unref(); }
 export async function account(nick, avatar) {
   const cred = { email: randomUUID() + '@example.com', password: randomUUID() };
   const session = await (await fetch(API + '/auth/v1/signup', { method: 'POST', headers, body: JSON.stringify({ ...cred, data: { nick } }) })).json();

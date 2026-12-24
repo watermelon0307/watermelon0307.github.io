@@ -13,8 +13,12 @@ html.wk-night .so-view:is(.study-home, .study-focus, .study-rec, .study-stack-pa
 .study-main { padding: 6px var(--pad) 0; }
 .study-side > .so-sec:first-child { margin-top: 32px; }
 html.wos-wide .study-home.so-view > .so-body { padding-left: max(12px, calc((100% - 1040px) / 2)); padding-right: max(12px, calc((100% - 1040px) / 2)); }
-html.wos-wide .study-desk { display: grid; grid-template-columns: minmax(330px, 390px) minmax(0, 1fr); align-items: start; }
-html.wos-wide .study-main { position: sticky; top: 0; padding: 12px 12px 0 16px; } html.wos-wide .study-side { padding-right: 4px; } html.wos-wide .study-side > .so-sec { margin-left: 20px; margin-right: 12px; } html.wos-wide .study-side > .so-sec:first-child { margin-top: 12px; }
+/* 夠寬才分兩欄；直拿的平板放不下兩欄，照手機那樣一路往下 */
+.study-home > .so-body > .so-in { container: desk / inline-size; }
+@container desk (min-width: 740px) {
+  html.wos-wide .study-desk { display: grid; grid-template-columns: minmax(330px, 390px) minmax(0, 1fr); align-items: start; }
+  html.wos-wide .study-main { position: sticky; top: 0; padding: 12px 12px 0 16px; } html.wos-wide .study-side { padding-right: 4px; } html.wos-wide .study-side > .so-sec { margin-left: 20px; margin-right: 12px; } html.wos-wide .study-side > .so-sec:first-child { margin-top: 12px; }
+}
 
 /* ── 合著的書 ── */
 .study-idle { display: flex; align-items: stretch; gap: 18px; }
@@ -74,7 +78,7 @@ html.wos-wide .study-main { position: sticky; top: 0; padding: 12px 12px 0 16px;
 .study-mark > .g { flex: 1; display: flex; flex-direction: row-reverse; justify-content: center; font: 400 15px/17px var(--serif); } .study-mark > .g > span { display: flex; flex-direction: column; align-items: center; width: 19px; } .study-mark > .g i { height: 17px; font-style: normal; } .study-mark > .g i.lay { height: auto; writing-mode: vertical-rl; line-height: 19px; } .study-mark > .g i.sp { height: 6px; } .study-mark > .g i.two { font-size: 12.5px; }
 .study-mark > .so-av { margin-top: 10px; } .study-mark > small { max-width: 64px; margin-top: 3px; font-size: 11.5px; line-height: 1.4; color: var(--ink2); }
 .study-mark.me { background: color-mix(in srgb, var(--acc-soft) 70%, var(--pg)); } .study-mark.me:not(.ok) > .g { font-weight: 600; }
-.study-mark.ok > .g { color: var(--ink2); } .study-mark.ok > .g > span { background: linear-gradient(var(--red), var(--red)) 50% 0 / 1.6px 100% no-repeat; }
+.study-mark.ok > .g { color: var(--ink2); } .study-mark.ok > .g > span { position: relative; } .study-mark.ok > .g > span::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - .8px); width: 1.6px; background: var(--red); pointer-events: none; }
 .study-keys { display: flex; align-items: center; gap: 4px; margin-top: 20px; } .study-keys > .so-btn { flex: 1; margin-right: 6px; }
 
 /* ── 這個禮拜：一疊一疊的紙 ── */

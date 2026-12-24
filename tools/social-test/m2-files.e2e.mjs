@@ -12,7 +12,7 @@ const F = (x) => x.frame('Mini.html'), top = (x, sel) => F(x).locator('.so-view:
 const go = async (x, item) => { await x.nav('Home.dc.html'); await x.nav('Mini.html#room=' + room + '&app=files' + (item ? '&item=' + item : '')); for (let i = 0; i < 90 && !(await F(x)?.evaluate(() => document.querySelector('.files-view')).catch(() => 0)); i++) await sleep(100); };
 const all = async (kind) => (await a.rpc('mini', { p_room: room, p_app: 'files', p_since: 0 })).items.filter((x) => x.kind === kind), names = (sel) => [...document.querySelectorAll(sel)].map((x) => x.textContent);
 const got = async (x, act) => { const [d] = await Promise.all([x.p.waitForEvent('download', { timeout: 15000 }), act()]); return { name: d.suggestedFilename(), data: readFileSync(await d.path()) }; };
-const menu = async (x, t) => { await top(x, '.so-ib[aria-label="更多"]').click(); await F(x).locator('.so-menu').getByText(t, { exact: true }).click(); };
+const menu = async (x, t) => { await top(x, '.so-ib[aria-label="更多"]').click(); await F(x).locator('.so-menu [role=menuitem]', { has: F(x).getByText(t, { exact: true }) }).or(F(x).locator('.so-menu').getByRole('menuitem', { name: new RegExp('^' + t) })).first().click(); };
 
 // 1. 空的檔案櫃：點一個寫好名字的抽屜，另一邊馬上多一個抽屜
 await Promise.all([go(a), go(b)]); await until(F(b), '空的櫃子', () => document.querySelectorAll('.files-drawer.blank').length === 4);
@@ -62,4 +62,4 @@ await go(a, lease.id); await menu(a, '刪掉'); await until(F(b), '乙那邊說�
 
 // 8. 離開聊天室的人：放不進來也看不到
 await a.rpc('remove', { p_room: room, p_id: b.me.id }).catch(() => a.rpc('remove', { p_room: room, p_user: b.me.id })); let no = ''; await b.rpc('mini', { p_room: room, p_app: 'files', p_since: 0 }).catch((e) => { no = e.message; }); check(/FORBIDDEN/.test(no), '被移出去之後伺服器不給'); await go(b).catch(() => {}); await sleep(900); check(await F(b).evaluate(() => !document.querySelector('.files-drawer:not(.blank)')), '畫面上也看不到抽屜了');
-void names; if (a.errors.length || b.errors.length) throw new Error('畫面有錯：' + [...a.errors, ...b.errors].join('；')); await done();
+void names; if (a.errors.length || b.errors.length) throw new Error('畫面有錯：' + [...a.errors, ...b.errors].join('；')); await done(); process.exit(0);

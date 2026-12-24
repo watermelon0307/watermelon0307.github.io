@@ -21,9 +21,9 @@ let A = await go(a); await A.waitForSelector('.cl-none'); await audits(a, '還�
 await a.nav('Home.dc.html'); await album(a, b, room, a.p, ['sea', 'road', 'table']); const extra = await shots(a.p, ['night', 'window']), dir = mkdtempSync(join(tmpdir(), 'm8-')), files = extra.map((s) => { const f = join(dir, s.name + '.jpg'); writeFileSync(f, Buffer.from(s.data.split(',')[1], 'base64')); return f; });
 A = await go(a); await A.locator('.cl-none .so-btn').click(); await A.waitForSelector('.mp-cell'); check(await A.locator('.mp-cell').count() === 3, '相冊裡的三張挑得到');
 const chooser = a.p.waitForEvent('filechooser'); await A.getByRole('button', { name: '從手機挑' }).click(); await (await chooser).setFiles(files); await until(async () => await A.locator('.mp-cell[aria-pressed="true"]').count() === 2, '手機的照片');
-for (let i = 0; i < 3; i++) await A.locator('.mp-cell[aria-pressed="false"]').first().click(); await audits(a, '挑照片'); await A.locator('.so-sheet .so-btn.main').click(); await A.waitForSelector('.cl-plan'); await sleep(500); await audits(a, '挑版型');
+for (let i = 0; i < 3; i++) { await A.locator('.mp-cell[aria-pressed="false"]').first().click(); await until(async () => await A.locator('.mp-cell[aria-pressed="true"]').count() === 3 + i, '挑到第 ' + (3 + i) + ' 張'); } await audits(a, '挑照片'); await A.locator('.so-sheet .so-btn.main').click(); await A.waitForSelector('.cl-plan'); await sleep(500); await audits(a, '挑版型');
 check(await A.locator('.cl-plan').count() >= 5, '五張照片至少有五個直式版型'); await A.getByRole('button', { name: '用「桌上」' }).click(); await A.waitForSelector('.cl-el.ok');
-const one = await until(async () => (await rows())[0], '存下來'); check(els(one).filter((e) => e.t === 'p').length === 5 && one.data.tpl.id === 'desk', '五張照片都在，記得用了哪個版型'); check(/^\d{4}-\d\d-\d\d$/.test(one.data.day), '日期照照片的日子');
+const one = await until(async () => (await rows()).find((x) => els(x).length), '存下來'); check(els(one).filter((e) => e.t === 'p').length === 5 && one.data.tpl.id === 'desk', '五張照片都在，記得用了哪個版型'); check(/^\d{4}-\d\d-\d\d$/.test(one.data.day), '日期照照片的日子');
 await until(async () => await A.locator('.cl-el.ok').count() === els(one).length, '全部畫好'); await a.shot('m8-collage'); await audits(a, '編輯');
 
 // ---- 兩個人同時動不同的東西 ----

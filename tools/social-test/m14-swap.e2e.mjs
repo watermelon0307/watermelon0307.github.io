@@ -26,6 +26,6 @@ await sees(a, '哭了，第四話的雪。', '蓋的章和那句話自己出現�
 await back(a); await until('拆過的那一行劃掉了', async () => (await top(a).locator('.swap-x').count()) === 1); await sees(a, '再換一次'); await clean(a, '袋子');
 
 // ---- 斷線的時候按，連上之後再按一次就好 ----
-await button(a, /再換一次/).last().click(); await sleep(350); await a.ctx.setOffline(true); await panel(a).getByRole('button', { name: '開始' }).click(); await until('斷線的時候說得清楚', async () => /網路|連線|連上/.test(await F(a).locator('.so-toast').innerText()), 15000); await a.ctx.setOffline(false); await sleep(300); await panel(a).getByRole('button', { name: '開始' }).click(); await sees(b, '說謝謝', '對方還在看上一輪', 3000); await until('伺服器上剛好兩輪', async () => (await rows('round')).length === 2);
+await button(a, /再換一次/).last().click(); await sleep(350); await a.ctx.setOffline(true); await panel(a).getByRole('button', { name: '開始' }).click(); await until('斷線的時候說得清楚', async () => /網路|連線|連上/.test(await F(a).locator('.so-toast').innerText()), 15000); await a.ctx.setOffline(false); await sleep(300); await panel(a).getByRole('button', { name: '開始' }).click(); await sees(b, '說過謝謝了', '對方還在看上一輪', 3000); await until('伺服器上剛好兩輪', async () => (await rows('round')).length === 2);
 await more(a, '收掉這一輪'); await panel(a).getByRole('button', { name: '收掉' }).click(); await until('收掉之後剩一輪', async () => (await rows('round')).length === 1);
 fine(a, b); await done(); process.exit(0);

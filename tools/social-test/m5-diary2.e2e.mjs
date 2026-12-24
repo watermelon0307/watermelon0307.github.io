@@ -19,7 +19,7 @@ await refused(put(b, room, 'diary', 'entry', { parent: book.id, body: '改別人
 // ---- 一群人輪流 ----
 const g = (await a.rpc('group_create', { p_name: '四個人的本子', p_ids: [b.me.id, c.me.id] })).room, gb = await put(a, g, 'diary', 'book', { title: '輪流寫', data: { mode: 'turn', order: [a.me.id, b.me.id, c.me.id], cover: 'kraft', paper: 'line' } });
 await put(a, g, 'diary', 'entry', { parent: gb.id, body: '第一頁', data: {} }); await refused(put(c, g, 'diary', 'entry', { parent: gb.id, body: '插隊', data: {} }), 'LINK_TOO_LATE', '還沒輪到的人不能插隊'); await put(b, g, 'diary', 'entry', { parent: gb.id, body: '第二頁', data: {} });
-A = await go(a, g, 'diary'); await until(A, '本子在阿哲那裡', () => document.querySelector('.dia-one')?.textContent.includes('在阿哲那裡')); await audits(a, '群組的書架', ['mist']);
+A = await go(a, g, 'diary'); await until(A, '有還沒看的一頁，先說誰寫好了', () => document.querySelector('.dia-one')?.textContent.includes('小藍寫好了')); await A.locator('.dia-one .dia-book').click(); await seen(A, '翻開就是還沒看的那一頁', '第二頁'); await sleep(900); A = await go(a, g, 'diary'); await until(A, '本子在阿哲那裡', () => document.querySelector('.dia-one')?.textContent.includes('在阿哲那裡')); await audits(a, '群組的書架', ['mist']);
 await a.rpc('kick', { p_room: g, p_user: c.me.id }); await refused(c.rpc('mini', { p_room: g, p_app: 'diary' }), 'LINK_', '離開的人看不到本子'); await refused(put(c, g, 'diary', 'entry', { parent: gb.id, body: '走了還寫', data: {} }), 'LINK_', '離開的人不能寫');
 A = await go(a, g, 'diary'); await until(A, '跳過離開的人，輪到我', () => document.querySelector('.dia-one')?.textContent.includes('輪到你寫') || document.querySelector('.dia-one')?.textContent.includes('小藍寫好了')); await put(a, g, 'diary', 'entry', { parent: gb.id, body: '第三頁', data: {} }); check((await items(b, 'entry', g)).length === 3, '伺服器也照新的順序算');
 

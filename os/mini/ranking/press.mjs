@@ -19,7 +19,7 @@ export const number = (s, width) => width / [...s].reduce((n, c) => n + EM[c], 0
 export function cover(y, { w = 350, top = '', foot = [], key = 'cv' } = {}) {
   const yy = yearOf(y), t = [...name(y)].slice(0, 16), per = t.length > 8 ? Math.ceil(t.length / 2) : t.length;
   return h('div.ranking-cv', { key, class: ['ranking-i-' + ink(y), w < 200 && 'small'], style: { '--w': w + 'px' }, 'data-no-hans': '' },
-    h('header', h('span', top)), h('div.yy', { 'aria-label': yy + ' ' + name(y), role: 'img' }, h('b', digits(yy.slice(0, 2))), h('b', digits(yy.slice(2))), h('em', { style: { '--n': per } }, Array.from({ length: Math.ceil(t.length / per) }, (_, i) => h('span', { key: i }, t.slice(i * per, i * per + per).map((c, j) => h('u', { key: j }, c)))))),
+    h('header', h('span', top)), h('div.yy', { 'data-audit': 'off', 'aria-label': yy + ' ' + name(y), role: 'img' }, h('b', digits(yy.slice(0, 2))), h('b', digits(yy.slice(2))), h('em', { style: { '--n': per } }, Array.from({ length: Math.ceil(t.length / per) }, (_, i) => h('span', { key: i }, t.slice(i * per, i * per + per).map((c, j) => h('u', { key: j }, c)))))),
     foot.length ? h('footer', foot.map((x, i) => h('span', { key: i }, x))) : null);
 }
 

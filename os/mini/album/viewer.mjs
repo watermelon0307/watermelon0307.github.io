@@ -70,8 +70,8 @@ export function look(app, o) {
       if (f) { e.preventDefault(); stop(); f(); }
     });
 
-    // ---------- 自己播：一張停四秒多，用淡入換；碰一下就停，蓋住或看完也停 ----------
-    const play = () => { bare = true; playing = 1; chrome(); next(); };
+    // ---------- 自己播：一張停四秒多，用淡入換；碰一下就停，蓋住或看完也停；停在最後一張的時候按，從第一張開始 ----------
+    const play = () => { if (at + 1 >= list.length) go(0, false); bare = true; playing = 1; chrome(); next(); };
     const next = () => { clearTimeout(playing); playing = setTimeout(() => { if (hidden() || !v.alive) return stop(); if (at + 1 >= list.length) return stop(); const from = track.querySelector('.album-slide[aria-hidden="false"]'), ghost = still() ? null : from?.cloneNode(true); go(at + 1, false); if (ghost) { ghost.className = 'album-slide ghost'; ghost.style.left = at * (W + GAP) + 'px'; track.append(ghost); ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'ease', fill: 'forwards' }).onfinish = () => ghost.remove(); setTimeout(() => ghost.remove(), 700); } next(); }, 4200); };
     const stop = () => { if (!playing) return; clearTimeout(playing); playing = 0; bare = false; if (v.alive) chrome(); };
 

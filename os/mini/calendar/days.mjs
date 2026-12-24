@@ -55,7 +55,7 @@ export function times(x, a, b, most = 400) {
 /** t 之後還沒結束的下一次；沒有就 null */
 export function next(x, t) { const a = dayKey(t); return times(x, a, plus(a, x.data.repeat === 'year' ? 3000 : 400), 60).find((o) => (o.all ? o.end : Math.max(o.end, o.start + 6e4)) > t) || null; }
 /** 那一天的那一次；日期對不上（活動改過時間）就給最近的一次 */
-export function onDay(x, on, t = Date.now()) { return (on && times(x, plus(on, -40), plus(on, 40)).find((o) => o.on === on)) || next(x, t) || times(x, '1970-01-01', dayKey(t)).at(-1) || { x, on: base(x).from, ...base(x) }; }
+export function onDay(x, on, t = Date.now()) { return (on && times(x, plus(on, -40), plus(on, 40)).find((o) => o.on === on)) || (on && isKey(on) && next(x, fromKey(on))) || next(x, t) || times(x, '1970-01-01', dayKey(t)).at(-1) || { x, on: base(x).from, ...base(x) }; }
 
 // ---------- 一週裡的長條怎麼排 ----------
 /** list＝這幾天的活動；days＝七個日期鍵；most＝最多幾排。回傳 { bars:[{ o, at, span, lane, head, tail }], more:[每天放不下幾個] } */

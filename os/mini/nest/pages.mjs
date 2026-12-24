@@ -14,6 +14,7 @@ import { delta, said, news } from './tell.mjs';
 import { tread, sweep, prints, here, tags, notesOf, stepsOf, quiet } from './visit.mjs';
 import { shoot } from './snap.mjs';
 import { editPage } from './edit.mjs';
+import { keep } from '../merge.mjs';
 
 export const MAX = 12;
 export const roomsOf = (app) => app.store.list('room').sort((a, b) => a.made - b.made);
@@ -79,7 +80,7 @@ export function noteSheet(app, id, o, done) {
 function aboutSheet(app, id) {
   const x = app.store.get(id); let t = x.title, b = x.body;
   const l = app.stage.sheet({ title: '名字和介紹', body: () => [field('房間的名字', input({ id: 'nest-name', value: t, max: 24, oninput: (y) => { t = y; l.foot(foot()); } })), field('一句介紹', area({ id: 'nest-body', value: b, max: 80, rows: 2, placeholder: '例如 週末都在這裡', oninput: (y) => { b = y; } }))] });
-  const foot = () => btn('存好', app.run(async () => { await app.store.save(id, { title: t.trim(), body: b.trim() }); l.close(); }), { kind: 'main', disabled: !t.trim() }); l.foot(foot());
+  const foot = () => btn('存好', app.run(async () => { if (await keep(app, x, { title: t.trim(), body: b.trim() })) l.close(); }), { kind: 'main', disabled: !t.trim() }); l.foot(foot());
 }
 /** 家具表：讀屏和鍵盤也能找到每一件；點了就回到畫面上選起來 */
 export function listSheet(app, room, pick) {

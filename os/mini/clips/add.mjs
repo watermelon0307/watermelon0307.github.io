@@ -8,6 +8,7 @@ import { KINDS, kindOf, tagsIn, tidy, pack, unpack, rows, sameAs, peek } from '.
 import { nameOf, short, who } from './cards.mjs';
 import { openClip } from './one.mjs';
 import { boxMenu } from './find.mjs';
+import { keep as keepEdit } from '../merge.mjs';
 
 export { frozen };
 export const choosePhoto = async () => (await pick({}))[0] || null;
@@ -53,7 +54,7 @@ export function addSheet(app, { seed, file, x, onDone } = {}) {
     if (t === 'link' && !url) return void app.toast('貼上連結'); if (t === 'photo' && !photo && !x) return void app.toast('先選一張照片'); if ((t === 'quote' || t === 'text') && !text) return void app.toast('還沒有寫內容'); if (t === 'place' && !title && !text && !url) return void app.toast('寫一下是哪裡'); if (t === 'recipe' && !title) return void app.toast('寫一下是什麼菜');
     const data = { t, url: t === 'photo' ? null : url || null, by: line(f.by) || null, why: line(f.why) || null, tags: f.tags.length ? f.tags : null, box: s.get(f.box) ? f.box : null, ...(f.msg ? { msg: f.msg } : {}) };
     if (t === 'photo' && photo) { const p = photo; if (!sent) { if (p.thumb) await sendBlob(app.room.id, thumb, p.thumb, title); await sendBlob(app.room.id, blob, p.data, title); await stash(blob, p.data); if (p.thumb) await stash(thumb, p.thumb); sent = true; } Object.assign(data, { blob, thumb: p.thumb ? thumb : null, w: p.w, h: p.h, c: p.c, hash: p.hash || null }); }
-    if (x) await s.save(x.id, { title, body: t === 'photo' ? x.body : text, data }); else await s.add('clip', { title, body: t === 'photo' ? '' : text, data }, id);
+    if (x) { if (!(await keepEdit(app, x, { title, body: t === 'photo' ? x.body : text, data }))) return; } else await s.add('clip', { title, body: t === 'photo' ? '' : text, data }, id);
     saved = true; held.delete(id); if (!x) forget(app, id); l.close(true); onDone?.(id); app.toast(x ? '改好了' : '剪下來了');
   }), { kind: 'main', block: true, icon: x ? undefined : 'scissors' }) });
   if (file) load(file); look(); return l;

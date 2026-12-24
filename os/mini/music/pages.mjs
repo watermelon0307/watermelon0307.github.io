@@ -8,6 +8,7 @@ import { Words } from './words.mjs';
 import { cassette, skin, spine } from './tape.mjs';
 import * as from from './source.mjs';
 import { queue, played, lines, whose, lineMenu, settings } from '../music.mjs';
+import { keep } from '../merge.mjs';
 
 const mins = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' 小時' + (m % 60 ? ' ' + (m % 60) + ' 分' : '') : Math.max(1, m) + ' 分鐘'; };
 const total = (xs) => xs.reduce((n, x) => n + (+(x.data?.ms ?? x.ms) || 0), 0);
@@ -135,7 +136,7 @@ function trackMenu(ctx, x, el, i, q) {
 function editTrack(ctx, x) {
   const { app } = ctx, d = { title: x.title, artist: x.data.artist || '', body: x.body };
   const l = app.stage.sheet({ title: '歌名和歌詞', focus: false, body: () => [field('歌名', input({ value: d.title, max: 80, label: '歌名', oninput: (t) => { d.title = t; } })), field('歌手', input({ value: d.artist, max: 60, label: '歌手', oninput: (t) => { d.artist = t; } })), field('歌詞', area({ value: d.body, rows: 6, max: 12000, label: '歌詞', placeholder: '[00:12.50]第一句歌詞', oninput: (t) => { d.body = t; } }), { hint: '貼上 LRC 格式（每一句前面有時間），播的時候會跟著走。' })],
-    foot: (k) => [btn('儲存', app.run(async () => { if (!d.title.trim()) { app.toast('歌名不能空白。'); return; } await app.store.save(x.id, { title: d.title.trim(), body: d.body, data: { artist: d.artist.trim() || null } }); k.close(); }), { kind: 'main' })] });
+    foot: (k) => [btn('儲存', app.run(async () => { if (!d.title.trim()) { app.toast('歌名不能空白。'); return; } if (await keep(app, x, { title: d.title.trim(), body: d.body, data: { artist: d.artist.trim() || null } })) k.close(); }), { kind: 'main' })] });
 }
 
 // ---------- 放過的 ----------

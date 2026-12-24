@@ -19,6 +19,7 @@ import { choosePhotos, photoImg } from './collage/photos.mjs';
 import { outSheet, jpegOf } from './collage/out.mjs';
 import { idFor } from './collage/sources.mjs';
 import { newId } from './collage/desk.mjs';
+import { edits } from './merge.mjs';
 
 css(import.meta.url, './weekly.css');
 const PICS = 6, EVENTS = 21, WEEK = 7 * 864e5, cap = (s, n) => [...String(s || '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
@@ -183,7 +184,7 @@ const EDIT = {
       field('標題', input({ key: 't', value: title, max: 24, raw: true, label: '標題', placeholder: '這一週最想記得的事', oninput: (v) => { title = v; note(); } })), field('副題', input({ key: 's', value: sub, max: 24, raw: true, label: '副題', placeholder: '不寫也可以', oninput: (v) => { sub = v; note(); } })),
       field('內文', area({ key: 'b', value: body, max: 2000, rows: 9, tall: 420, raw: true, label: '內文', placeholder: '發生了什麼、當時在想什麼', oninput: (v) => { body = v; note(); } })), !get()?.data.pic && btn('放一張照片', () => { l.close(); EDIT.pic(c); }, { kind: 'soft', icon: 'image-plus', block: true })
     ], foot: btn('排上去', app.stage.run(async () => {
-      try { if (await change({ title: title.trim(), body: body.trim(), data: { sub: sub.trim() || null } }, { force: !!other })) { d.drop(); l.close(); } } catch (e) { if (e.code !== 'CONFLICT') throw e; other = e.item || get(); l.redraw(); }
+      try { if (await change(edits(x, { title: title.trim(), body: body.trim(), data: { sub: sub.trim() || null } }), { force: !!other, from: x })) { d.drop(); l.close(); } } catch (e) { if (e.code !== 'CONFLICT') throw e; other = e.item || get(); l.redraw(); }
     }), { kind: 'main', block: true }) });
     if (saved && (saved.title !== x.title || saved.body !== x.body)) app.toast('上次寫到一半的還在', { action: { label: '不要了', run: () => { d.drop(); l.close(); EDIT.lead(c); } } });
   },

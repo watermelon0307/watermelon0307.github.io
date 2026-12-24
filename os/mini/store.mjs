@@ -57,7 +57,7 @@ export class MiniStore {
           do {
             r = await rpc('mini', { p_room: this.room, p_app: this.app, p_since: this.rev });
             for (const x of r.items) this.#take(x);
-            this.rev = r.rev; this.lead = !!r.lead; this.base = r.room; this.skew = Date.parse(r.now) - Date.now();
+            this.rev = r.rev; this.lead = !!r.lead; this.base = r.room; if (r.config) this.config = r.config; this.skew = Date.parse(r.now) - Date.now();
           } while (r.more);
         } while (this.again);
         const due = this.#ripe(); if (due.length) await this.refresh(due);
@@ -114,10 +114,11 @@ export class MiniStore {
     const op = { t: 'new', kind, patch }, p = this.#queue(id, op, async () => { const r = await this.#send('mini_put', { p_room: this.room, p_app: this.app, p_kind: kind, p_id: id, p_item: wire(patch), p_ver: null }); this.#take(r.item); return this.items.get(id); });
     p.id = id; return p;
   }
-  save(id, patch, { force = false } = {}) {
+  /** from：開始改的時候看到的樣子。給了就跟那時候比，打字打到一半別人存了新的也擋得到 */
+  save(id, patch, { force = false, from = null } = {}) {
     const op = { t: 'put', patch };
     return this.#queue(id, op, async () => {
-      const base = this.items.get(id); if (!base) throw Object.assign(new Error('這個已經不在了'), { code: 'LINK_GONE' });
+      const have = this.items.get(id), base = from || have; if (!have) throw Object.assign(new Error('這個已經不在了'), { code: 'LINK_GONE' });
       let ver = base.ver;
       for (let i = 0; i < 5; i++) {
         const r = await this.#send('mini_put', { p_room: this.room, p_app: this.app, p_kind: base.kind, p_id: id, p_item: wire(patch), p_ver: ver });

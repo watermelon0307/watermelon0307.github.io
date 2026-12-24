@@ -2,6 +2,7 @@
 //   task.duty 負責的人 · task.due 期限 · task.state 'done' 做好了 · task.parent 屬於哪個清單（沒有＝預設）
 import { h, icon, btn, iconBtn, avatar, area, input, field, section, empty, chips, time } from '../social/kit.mjs';
 import { pickPeople } from './parts.mjs';
+import { keep } from './merge.mjs';
 
 const sortTodo = (a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.pos - b.pos || a.made - b.made;
 
@@ -46,7 +47,7 @@ export default {
           field('備註', area({ value: f.body, max: 2000, placeholder: '需要帶什麼、在哪裡、注意什麼', oninput: (t) => { f.body = t; } }))
         ], foot: () => [btn(null, async () => { l.close(); try { await s.drop(x.id); app.toast('刪掉了', { action: { label: '復原', run: () => s.restore(x.id).catch((e) => app.stage.fail(e)) } }); } catch (e) { app.stage.fail(e); } }, { icon: 'trash', kind: 'bad', label: '刪除', class: 'fit' }), btn('發到聊天', app.run(() => app.share(x)), { class: 'fit' }), btn('儲存', app.run(async () => {
           const t = f.title.replace(/\s+/g, ' ').trim(); if (!t) throw new Error('寫一下要做什麼。');
-          await s.save(x.id, { ...f, title: t, body: f.body.trim() }); l.close();
+          if (await keep(app, x, { ...f, title: t, body: f.body.trim() })) l.close();
         }), { kind: 'main' })] });
       };
       const editList = async (g) => { const t = await app.stage.ask({ title: g ? '清單的名字' : '新增清單', value: g?.title, placeholder: '例如：週末採買', max: 30, allowEmpty: false }); if (t == null) return; try { if (g) await s.save(g.id, { title: t }); else { const p = s.add('list', { title: t, pos: s.after(s.list('list')) }); on = p.id; await p; } } catch (e) { app.stage.fail(e); } };

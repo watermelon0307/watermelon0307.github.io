@@ -43,6 +43,9 @@ export class MiniRoom {
 class MiniApp {
   constructor(host, key, mod, store, config) { Object.assign(this, { host, key, mod, store, config: config || {}, meta: APPS[key], stage: host.stage, room: host.room, offs: [] }); this.views = 0; }
   get me() { return pid(); }
+  /** 設定跟著內容一起更新，管理者在別台改了，這裡也會變 */
+  get config() { return this.store.config || this.conf; }
+  set config(c) { this.conf = c; if (this.store.config) this.store.config = c; }
   get lead() { return this.store.lead || this.room.lead; }
   on(off) { this.offs.push(off); return this; }
   push(make, params, o) { this.views++; const v = this.stage.push(make, params, o); v.on(() => { if (--this.views <= 0) this.close(); }); return v; }

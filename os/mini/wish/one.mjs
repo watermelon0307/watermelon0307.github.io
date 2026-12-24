@@ -4,6 +4,7 @@ import { MiniStore, marks, myMark } from '../store.mjs';
 import { CATS, TAGS, catOf, tagText, mark, setType, tall, chop, agreed, dice, longDay } from './art.mjs';
 import { frozen } from '../album/shot.mjs';
 import { finish, donePage } from './book.mjs';
+import { keep } from '../merge.mjs';
 
 export { frozen };
 /** 現在還在這裡、想做這件事的人 */
@@ -76,5 +77,5 @@ export function edit(app, x) {
     field('想做什麼', input({ value: f.title, max: 60, label: '想做什麼', oninput: (t) => { f.title = t; } })), h('div.so-fld', h('div.lb', '分類'), h('div.wish-cats', { role: 'radiogroup', 'aria-label': '分類' }, CATS.map((c) => h('button', { key: c.id, class: [c.tone, f.cat === c.id && 'on'], role: 'radio', 'aria-checked': f.cat === c.id, onclick: () => { f.cat = c.id; l.redraw(); } }, mark(c.id), h('span', c.label))))),
     field('在哪裡', input({ value: f.place, max: 80, placeholder: '店名、地址都可以', label: '在哪裡', oninput: (t) => { f.place = t; } })), field('連結', input({ value: f.url, max: 900, mode: 'url', placeholder: '看到的介紹、訂位的網頁', label: '連結', oninput: (t) => { f.url = t; } })), field('備註', area({ value: f.body, max: 500, rows: 2, placeholder: '誰推薦的、要先準備什麼', label: '備註', oninput: (t) => { f.body = t; } })),
     h('div.so-fld', h('div.lb', '適合'), chips(TAGS, f.tags, (t) => { f.tags = t; l.redraw(); }, { multi: true, label: '適合什麼時候' }))],
-  foot: () => btn('存起來', app.run(async () => { const t = f.title.replace(/\s+/g, ' ').trim(), url = site(f.url); if (!t) return void app.toast('寫一下想做什麼'); if (url === null) return void app.toast('連結看起來不完整，再貼一次'); await app.store.save(x.id, { title: t, body: f.body.trim(), data: { cat: f.cat, tags: f.tags.length ? f.tags : null, place: f.place.trim() || null, url: url || null } }); l.close(); }), { kind: 'main', block: true }) });
+  foot: () => btn('存起來', app.run(async () => { const t = f.title.replace(/\s+/g, ' ').trim(), url = site(f.url); if (!t) return void app.toast('寫一下想做什麼'); if (url === null) return void app.toast('連結看起來不完整，再貼一次'); if (await keep(app, x, { title: t, body: f.body.trim(), data: { cat: f.cat, tags: f.tags.length ? f.tags : null, place: f.place.trim() || null, url: url || null } })) l.close(); }), { kind: 'main', block: true }) });
 }

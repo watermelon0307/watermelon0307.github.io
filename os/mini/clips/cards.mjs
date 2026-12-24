@@ -84,7 +84,7 @@ const upSay = (x, w, hh, lead, big) => { const t = plain(x.body || x.title); ret
 const BY = 24;
 function quote(app, x, o) {
   const t = plain(x.body || x.title), n = weigh(t), type = o.span ? null : upSay(x, o.w - 36 - (x.data.by ? BY : 0), (o.lead ? o.h : 250) - 66, o.lead, o.big), by = x.data.by && '／' + x.data.by;
-  return [h('i.q', { key: 'q', 'aria-hidden': 'true' }, '「'), type ? h('span.v', { key: 'v' }, upright(type.lines, type.size, 'tx'), by ? upright([fold(by.replace(/\s+/g, ''), 14, 1)[0]], 12.5, 'by') : null) : h('span.say', { key: 'say', class: n > 60 ? 's' : n > 24 || (!o.span && !o.lead) ? 'm' : '', style: { WebkitLineClamp: o.span || o.lead ? '8' : '9' }, 'data-no-hans': '' }, t),
+  return [h('i.q', { key: 'q', 'aria-hidden': 'true', 'data-audit': 'off' }, '「'), type ? h('span.v', { key: 'v' }, upright(type.lines, type.size, 'tx'), by ? upright([fold(by.replace(/\s+/g, ''), 14, 1)[0]], 12.5, 'by') : null) : h('span.say', { key: 'say', class: n > 60 ? 's' : n > 24 || (!o.span && !o.lead) ? 'm' : '', style: { WebkitLineClamp: o.span || o.lead ? '8' : '9' }, 'data-no-hans': '' }, t),
     h('small.src', { key: 'src' }, unread(app, x) ? New() : null, h('span', { 'data-no-hans': '' }, by && !type ? by : who(app, x.author) + '剪的'), star(x))];
 }
 const side = (x, span) => { const r = x.data.w / x.data.h || 1.2; return span ? Math.max(1.25, Math.min(1.9, r)) : Math.max(.72, Math.min(1.5, r)); };
