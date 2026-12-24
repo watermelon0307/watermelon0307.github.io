@@ -625,7 +625,7 @@ const PUBLIC_COPIES = [
 // skip these optional copies as well. Never substitute stale program code.
 const STARTUP_VERSION = "2026-12-24-v1720-real-igx";
 const STARTUP_COPIES = [
-  ["os/char-plus.js",14622,"fbc301e13e55eca3e89b1d1f3e82b1d45a65cb958648753f004df06c2b3379f7"],
+  ["os/char-plus.js",18093,"998d03c79b679fcf276f5d0513ab2606e2442e61d47b14d4fbaeec1b502ccadb"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
   ["os/shop-chat.js",3511,"991ad0da895b49e194fe3755432199419452e017a824135106c820d1d298661f"],
   ["os/snoop-chat.js",3772,"3e610349a4d94bd1f5ba8c202e4bc7ca70b245d2f021ca18b0a6cd149e964ced"],

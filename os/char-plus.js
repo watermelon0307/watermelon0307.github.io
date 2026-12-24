@@ -23,7 +23,6 @@
     function refresh() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else W.toast(t); }
     function growOn(ch) { return !(ch && ch.data && ch.data.growth && ch.data.growth.enabled === false); }
-    function ledgerAgent() { try { return window.top.YWLedgerAgent || null; } catch (e) { return null; } }
     function altSub(ch) {
       var A = null; try { A = window.top.YWCharAlts || null; } catch (e) { A = null; }
       var l = ch && A ? A.of(ch.id).filter(A.known) : [];
@@ -39,6 +38,52 @@
       var v = def;
       try { var Y = window.top.YWDream, L = Y && typeof Y.lines === 'function' ? Y.lines(ch.id) : null; if (L && L.count) v = L.count + ' 條世界線' + (L.cur ? '・上次在「' + L.cur.name + '」' : '') + '・點一下換線或開新的'; } catch (e) { v = def; }
       dreamMemo = { k: ch.id, t: Date.now(), v: v };
+      return v;
+    }
+
+    // ---------- TA 的一天（資料卡最上面） ----------
+    // 開資料卡時讀 GET /api/characters/:id/schedule?peek=1：只看已經排好的，不替 TA 排、不呼叫 AI。
+    // 今天還沒排：給一顆「看 TA 今天做什麼」，按了才讀不帶 peek 的那一條（跟打開整頁一樣，會排好今天）。
+    var DAY = {}, DAY_OPEN = '';
+    var DAY_ON = 'linear-gradient(135deg, rgba(111,180,255,.34), rgba(157,140,255,.26))', DAY_OFF = 'var(--c-fill, rgba(255,255,255,.05))';
+    function dayMin(t) { var m = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? +m[1] * 60 + +m[2] : -1; }
+    function dayLoad(ch, plan) {
+      var c = DAY[ch.id] || (DAY[ch.id] = { st: 'wait' });
+      if (c.busy) return;
+      c.busy = true; c.at = Date.now(); c.plan = !!plan;
+      W.api('/api/characters/' + encodeURIComponent(ch.id) + '/schedule' + (plan ? '' : '?peek=1')).then(function (d) {
+        if (!d || d.error) throw new Error('bad');
+        c.d = d; c.st = d.locked ? 'lock' : (d.today || []).length ? 'ok' : 'none';
+      }, function () { if (!c.d) c.st = 'bad'; }).catch(function () { if (!c.d) c.st = 'bad'; }).then(function () { c.busy = c.plan = false; refresh(); dayScroll(); });
+    }
+    function dayScroll() {
+      requestAnimationFrame(function () {
+        var root = W.root(), box = root && root.querySelector('[data-day-strip]'), on = box && box.querySelector('[data-on="true"]');
+        if (on) box.scrollLeft = Math.max(0, on.offsetLeft - box.offsetLeft - 12);
+      });
+    }
+    function dayView(ch, open, go) {
+      var v = { has: !!ch, ok: false, tell: '', act: '', go: go, rows: [], big: '', sub: '', when: '' };
+      if (!ch) return v;
+      var c = DAY[ch.id];
+      if (!open) DAY_OPEN = '';
+      else if (DAY_OPEN !== ch.id) {
+        DAY_OPEN = ch.id;
+        if (!c || Date.now() - c.at > 60000) setTimeout(function () { dayLoad(ch); }, 0); else dayScroll();
+      }
+      if (!c || (c.busy && !c.d)) { v.tell = c && c.plan ? 'TA 正在想今天要做什麼…' : '正在看 TA 在做什麼…'; return v; }
+      if (c.plan) { v.tell = 'TA 正在想今天要做什麼…'; return v; }
+      if (c.st === 'lock') { v.tell = String(c.d.locked); return v; }
+      if (c.st === 'bad') { v.tell = '讀不到 TA 今天的行程'; v.act = '再試一次'; v.run = function () { dayLoad(ch); refresh(); }; return v; }
+      if (c.st === 'none') { v.tell = 'TA 今天還沒決定要做什麼'; v.act = '看 TA 今天做什麼'; v.run = function () { dayLoad(ch, true); refresh(); }; return v; }
+      var d = c.d, clock = dayMin(d.clock) + Math.floor((Date.now() - c.at) / 60000), i = -1;
+      d.today.forEach(function (x, k) { if (d.now ? x.time === d.now : dayMin(x.time) <= clock) i = k; });   // 後端說現在是哪一段就是哪一段（剛過午夜時，昨晚最後一段還沒結束）
+      var it = d.today[i < 0 ? 0 : i];
+      v.ok = true;
+      v.when = i < 0 ? '等等 ' + it.time : '現在 ' + ('0' + Math.floor(clock / 60) % 24).slice(-2) + ':' + ('0' + clock % 60).slice(-2);
+      v.big = it.activity;
+      v.sub = [it.place, i < 0 ? '' : d.resting ? '休息中' : it.busy ? '在忙' : '有空'].filter(Boolean).join('・');
+      v.rows = d.today.map(function (x, k) { var on = k === i; return { t: x.time, a: x.activity, on: String(on), bg: on ? DAY_ON : DAY_OFF, op: !on && dayMin(x.time) < clock ? .5 : 1 }; });
       return v;
     }
 
@@ -84,7 +129,7 @@
         v.grow = {
           has: !!ch, on: String(on),
           sub: on ? '開著：關係慢慢累積，功能一階一階解鎖（打電話不受限制）' : '關了：視訊、紅包、看手機都不用等關係解鎖（手機設成要先問過的話，還是要先問 TA）',
-          bg: on ? '#34C759' : 'rgba(255,255,255,.18)', kx: on ? 'translateX(20px)' : 'none',
+          bg: on ? '#34C759' : 'var(--c-fill-2, rgba(255,255,255,.18))', kx: on ? 'translateX(20px)' : 'none',
           toggle: function () { setGrow(who); },
           chatSet: function () { if (inst.__chatSettings) inst.__chatSettings(who); },
           toGroup: function () { if (!ch) return; try { sessionStorage.setItem('warmth.group.new', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Group.html'); },
@@ -110,18 +155,11 @@
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
           charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
         };
-        // TA 的一天（os/Schedule.html）、讓 TA 幫我記帳（外殼的 os/ledger-agent.js，每位角色分開，預設開）
-        var LA = ledgerAgent(), led = !!(ch && LA && LA.perm(ch.id));
-        v.grow.dayGo = function () { if (!ch) return; try { sessionStorage.setItem('warmth.schedule.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Schedule.html'); };
-        v.grow.daySub = '現在在做什麼、今天每個時段、什麼時候忙';
+        // TA 的一天：點聊天室上面的 TA，資料卡最上面直接看；整頁（安排、固定作息）在 os/Schedule.html
+        v.day = dayView(ch, inst.state.prof, function () { if (!ch) return; try { sessionStorage.setItem('warmth.schedule.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Schedule.html'); });
         // 生命檔案（os/LifeFile.html）：讀 GET /api/characters/:id/life（只讀，不會叫模型）；os/lifefile.js 讀 sessionStorage「warmth.life.char」
         v.grow.life = function () { if (!ch) return; try { sessionStorage.setItem('warmth.life.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('LifeFile.html'); };
         v.grow.lifeSub = 'TA 的人生故事、成長、經歷、興趣和夢';
-        v.grow.ledOn = String(led);
-        v.grow.ledSub = !LA ? '要從餘溫主畫面打開才能用' : led ? '開著：你說「午餐 85」，TA 幫你記進歲序簿（你確認了才記），也答得出這個月花了多少' : '關了：TA 不會幫你記帳，也看不到你的帳';
-        v.grow.ledBg = led ? '#34C759' : 'rgba(255,255,255,.18)';
-        v.grow.ledKx = led ? 'translateX(20px)' : 'none';
-        v.grow.ledToggle = function () { if (!ch || !LA) { flash('要從餘溫主畫面打開才能用'); return; } var on = !LA.perm(ch.id); LA.setPerm(ch.id, on); refresh(); flash(on ? '好，之後你說花了多少，' + (ch.name || 'TA') + ' 會幫你記' : '關了：' + (ch.name || 'TA') + ' 不會幫你記帳'); };
         v.newChar = openCreate;
       } catch (e) { /* 原型模式沒有真資料 */ }
       return v;

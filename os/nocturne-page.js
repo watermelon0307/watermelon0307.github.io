@@ -7,7 +7,9 @@
   var $ = function (q) { return document.querySelector(q); }, esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var ic = function (d, x) { return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (x || '') + '><path d="' + d + '"/></svg>'; };
   var I = { play: 'M8 5.4v13.2c0 .8.9 1.3 1.6.8l9.4-6.6a1 1 0 0 0 0-1.6L9.6 4.6A1 1 0 0 0 8 5.4z', pause: 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z', busy: 'M20 12a8 8 0 1 1-5.5-7.6', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01', chev: 'M9 6l6 6-6 6' };
-  var UI = { cid: '', mood: '', wish: '', len: 16, chat: false, st: 'loading', err: '', chars: [], prov: null, busy: null, fail: null, cur: null, view: 'staff', mode: 'piano', sing: null, note: '' };
+  var UI = { cid: '', mood: '', wish: '', len: 16, chat: false, st: 'loading', err: '', chars: [], prov: null, busy: null, fail: null, cur: null, view: 'staff', mode: 'piano', sing: null, note: '', only: '' };
+  // 從聊天室的＋進來：只看這位 TA（os/chat-plus.js 放的 sessionStorage「warmth.nocturne.char」）
+  try { UI.only = UI.cid = sessionStorage.getItem('warmth.nocturne.char') || ''; sessionStorage.removeItem('warmth.nocturne.char'); } catch (e) { /* 略過 */ }
   var MOODS = ['安靜一點', '下雨天', '睡前', '想念', '剛見面', '開心'];
   function pref(k, v) { try { if (v === undefined) return localStorage.getItem('warmth.local.nocturne.' + k); localStorage.setItem('warmth.local.nocturne.' + k, v); } catch (e) { return null; } }
   function initial(n) { var a = Array.from(String(n || '？')); return a[a.length - 1]; }
@@ -22,15 +24,15 @@
   // ---------- 左邊：請 TA 寫＋書架 ----------
   function mockFor(c) { var P = UI.prov; if (!P) return false; var b = c && c.data && c.data.model && c.data.model.providerId; if (b && (P.providers || []).some(function (p) { return p.id === b; })) return false; return !!(P.active && P.active.provider === 'mock'); }
   function sideHtml() {
-    var h = '', c = chr(UI.cid), list = S.list();
-    h += '<section class="nc-ask" id="nc-ask"><h2>請 TA 寫一首琴曲</h2>';
+    var h = '', c = chr(UI.cid), list = S.list().filter(function (s) { return !UI.only || s.by === UI.only; }), rest = S.list().length - list.length;
+    h += '<section class="nc-ask" id="nc-ask"><h2>請 ' + esc(UI.only && c ? c.name : 'TA') + ' 寫一首琴曲</h2>';
     if (UI.st === 'offline') h += '<p class="nc-note">要從餘溫主畫面打開，才能請 TA 寫。已經寫好的譜在下面，隨時可以聽。</p>';
     else if (UI.st === 'loading') h += '<p class="nc-note">正在讀角色名單…</p>';
     else if (UI.st === 'error') h += '<p class="nc-err">讀不到角色名單。<button type="button" data-a="reload">再試一次</button></p>';
     else if (!UI.chars.length) h += '<p class="nc-note">還沒有角色。先認識一位，再請 TA 寫給你。</p><button type="button" class="wk-btn-ghost" data-a="library">找一位角色</button>';
     else if (UI.busy) h += '<div class="nc-wait" role="status"><div class="ln" aria-hidden="true"></div><p>' + esc(UI.busy.text) + '</p><button type="button" class="wk-btn-ghost" data-a="stop">先不寫了</button></div>';
     else {
-      h += '<div class="nc-chars" role="radiogroup" aria-label="選一位角色">' + UI.chars.map(function (x) { return '<button type="button" class="nc-char" role="radio" data-c="' + esc(x.id) + '" aria-checked="' + (x.id === UI.cid) + '">' + av(x) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div>';
+      if (!UI.only || !c) h += '<div class="nc-chars" role="radiogroup" aria-label="選一位角色">' + UI.chars.map(function (x) { return '<button type="button" class="nc-char" role="radio" data-c="' + esc(x.id) + '" aria-checked="' + (x.id === UI.cid) + '">' + av(x) + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div>';
       h += '<div><label class="nc-l" for="nc-wish">想聽什麼（可以不寫）</label><textarea id="nc-wish" maxlength="200" placeholder="例如：昨天散步回來的那條路">' + esc(UI.wish) + '</textarea><div class="nc-moods">' + MOODS.map(function (m) { return '<button type="button" data-m="' + m + '" aria-pressed="' + (UI.mood === m) + '">' + m + '</button>'; }).join('') + '</div></div>';
       h += '<div><span class="nc-l">長度</span><div class="wk-seg" role="radiogroup" aria-label="長度">' + [[8, '8 小節'], [16, '16 小節'], [24, '24 小節']].map(function (x) { return '<button type="button" role="radio" data-len="' + x[0] + '" aria-checked="' + (UI.len === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
       h += '<button type="button" class="nc-sw" role="switch" data-a="chat" aria-checked="' + UI.chat + '"><span><b>帶上最近的聊天</b><small>最近 12 則會一起給 TA 參考</small></span><i aria-hidden="true"></i></button>';
@@ -42,6 +44,7 @@
     if (S.broken()) h += '<p class="nc-err">存著的譜讀不出來。為了不蓋掉它，先不會存新的；可以用備份還原。</p>';
     else if (!list.length) h += '<p class="nc-none">還沒有。TA 寫好的琴曲會收在這裡。</p>';
     h += list.map(function (s) { return '<button type="button" class="nc-item" data-s="' + esc(s.id) + '"' + (UI.cur && UI.cur.id === s.id ? ' aria-current="true"' : '') + '><span class="pg" aria-hidden="true">' + tiny(s) + '</span><span><b>' + esc(s.title) + '</b><small>' + esc((chr(s.by) || {}).name || s.byName || 'TA') + ' · ' + mmss(dur(s)) + ' · ' + day(s.at) + '</small></span>' + ic(I.chev) + '</button>'; }).join('');
+    if (UI.only) h += '<button type="button" class="wk-btn-ghost" data-a="all" style="margin-top:12px">' + (rest ? '看全部角色（另外 ' + rest + ' 首）' : '換一位角色') + '</button>';
     return h;
   }
   function dur(s) { var T = NC.times(s); return T[T.length - 1]; }
@@ -264,7 +267,7 @@
     if (d.view) { UI.view = d.view; return main(); }
     if (d.mode) { if (UI.mode === d.mode) return; stop(); UI.mode = d.mode; UI.note = ''; T = NC.times(UI.cur); main(); bar(); if (d.mode === 'song') checkSing(); else say(); return; }
     if (d.bar) { if (T) toggle(T[+d.bar]); return; }
-    if (a === 'write') write(); else if (a === 'stop') { if (UI.busy) UI.busy.ac.abort(); UI.busy = null; side(); } else if (a === 'chat') { UI.chat = !UI.chat; side(); } else if (a === 'reload') load(); else if (a === 'ai') W.go('AI.html'); else if (a === 'library') W.go('Library.html');
+    if (a === 'all') { UI.only = ''; side(); } else if (a === 'write') write(); else if (a === 'stop') { if (UI.busy) UI.busy.ac.abort(); UI.busy = null; side(); } else if (a === 'chat') { UI.chat = !UI.chat; side(); } else if (a === 'reload') load(); else if (a === 'ai') W.go('AI.html'); else if (a === 'library') W.go('Library.html');
     else if (a === 'voice') W.go('Voice.html'); else if (a === 'rec') record(); else if (a === 'stoprec') { if (UI.sing && UI.sing.ac) UI.sing.ac.abort(); }
     else if (a === 'play') toggle(); else if (a === 'more') menu(); else if (a === 'keep') keep(); else if (a === 'talk') talk(); else if (a === 'no') closeSheet();
     else if (a === 'rename') { sheet('<h2 id="nc-sheet-t">改名字</h2><input class="nc-in" id="nc-name" maxlength="24" aria-label="曲名" value="' + esc(UI.cur.title) + '"><div class="nc-two"><button type="button" class="wk-btn-ghost" data-a="no">取消</button><button type="button" class="wk-btn" data-a="named">存起來</button></div>'); }

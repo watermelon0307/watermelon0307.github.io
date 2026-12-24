@@ -316,7 +316,9 @@
       }
       if (W.live && c0) out.push(
         tool('一起看影片', 'M4 6h16v10.5H4zM10 9l4.5 2.25L10 13.5zM8 20h8', 'linear-gradient(135deg, rgba(255,140,120,.28), rgba(180,120,255,.24))', '#FFC9B8', function () { inst.setState({ sheet: '' }); try { sessionStorage.setItem('warmth.watch.char', c0.id); } catch (er) { /* 略過 */ } W.go('Watch.html'); }),
-        tool('請 TA 唱歌', 'M12 4a2.8 2.8 0 0 1 2.8 2.8v4.4a2.8 2.8 0 0 1-5.6 0V6.8A2.8 2.8 0 0 1 12 4zM6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20', 'rgba(255,196,110,.18)', '#FFD58A', function () { inst.setState({ sheet: '' }); singFor(who); }));
+        tool('請 TA 唱歌', 'M12 4a2.8 2.8 0 0 1 2.8 2.8v4.4a2.8 2.8 0 0 1-5.6 0V6.8A2.8 2.8 0 0 1 12 4zM6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20', 'rgba(255,196,110,.18)', '#FFD58A', function () { inst.setState({ sheet: '' }); singFor(who); }),
+        // 琴譜（os/Nocturne.html）：帶這位角色過去，請 TA 寫、聽 TA 寫過的
+        tool('琴譜', 'M8.7 17.6V7l8-2.2v10.6M8.7 17.6a2.6 2.1 0 1 1-5.2 0 2.6 2.1 0 0 1 5.2 0zM16.7 15.4a2.6 2.1 0 1 1-5.2 0 2.6 2.1 0 0 1 5.2 0z', 'rgba(174,200,245,.2)', '#C6DAFF', function () { inst.setState({ sheet: '' }); try { sessionStorage.setItem('warmth.nocturne.char', c0.id); } catch (er) { /* 略過 */ } W.go('Nocturne.html'); }));
       return out;
     }
 
