@@ -8,7 +8,7 @@
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 673 | 229 |
+| warmth.* 鍵名或前綴 | 675 | 229 |
 | API 路徑或前綴 | 403 | 277 |
 | 建表語句中的表名 | 377 | 8 |
 | 常見介面函式名稱 | 11 | 11 |
@@ -201,7 +201,7 @@
 | [Eats](../os/Eats.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [EternalNight](../os/EternalNight.html) | 1 | 9 | 67 | 6 | 6 | 10 | 0 | 1 | 0 |
 | [Farm](../os/Farm.html) | 1 | 11 | 2 | 1 | 5 | 0 | 0 | 1 | 0 |
-| [Favorites](../os/Favorites.html) | 6 | 14 | 40 | 24 | 16 | 0 | 0 | 1 | 0 |
+| [Favorites](../os/Favorites.html) | 7 | 14 | 40 | 24 | 16 | 0 | 0 | 1 | 0 |
 | [Feedback](../os/Feedback.html) | 6 | 3 | 13 | 5 | 2 | 0 | 0 | 1 | 0 |
 | [Festival](../os/Festival.html) | 5 | 6 | 2 | 2 | 5 | 0 | 0 | 1 | 0 |
 | [Files](../os/Files.html) | 14 | 4 | 9 | 10 | 6 | 0 | 0 | 1 | 0 |
@@ -213,7 +213,7 @@
 | [Gashapon](../os/Gashapon.html) | 5 | 1 | 81 | 24 | 5 | 1 | 0 | 0 | 0 |
 | [Gifts](../os/Gifts.html) | 5 | 3 | 20 | 6 | 3 | 1 | 0 | 1 | 0 |
 | [GitHub](../os/GitHub.html) | 4 | 5 | 12 | 15 | 3 | 2 | 0 | 1 | 0 |
-| [Group](../os/Group.html) | 4 | 21 | 303 | 62 | 18 | 6 | 3 | 2 | 0 |
+| [Group](../os/Group.html) | 4 | 21 | 317 | 62 | 18 | 6 | 3 | 2 | 0 |
 | [GroupCall](../os/GroupCall.html) | 2 | 5 | 35 | 3 | 3 | 2 | 0 | 1 | 0 |
 | [Guide](../os/Guide.html) | 1 | 3 | 12 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [HeartPanic](../os/HeartPanic.html) | 1 | 7 | 42 | 5 | 2 | 4 | 0 | 1 | 0 |
@@ -230,10 +230,10 @@
 | [LiarManor](../os/LiarManor.html) | 1 | 7 | 65 | 3 | 2 | 6 | 1 | 1 | 0 |
 | [Library](../os/Library.html) | 7 | 12 | 190 | 38 | 10 | 7 | 1 | 1 | 1 |
 | [LifeFile](../os/LifeFile.html) | 9 | 5 | 57 | 4 | 5 | 22 | 0 | 1 | 0 |
-| [Link](../os/Link.html) | 9 | 11 | 35 | 3 | 7 | 0 | 1 | 1 | 0 |
+| [Link](../os/Link.html) | 9 | 11 | 49 | 3 | 7 | 0 | 1 | 1 | 0 |
 | [LockScreen](../os/LockScreen.html) | 3 | 5 | 39 | 7 | 4 | 4 | 0 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| [Main](../os/Main.dc.html) | 30 | 21 | 318 | 21 | 32 | 57 | 4 | 7 | 0 |
+| [Main](../os/Main.dc.html) | 30 | 21 | 332 | 21 | 32 | 57 | 4 | 7 | 0 |
 | [Manor](../os/Manor.html) | 3 | 3 | 9 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Market](../os/Market.html) | 7 | 15 | 81 | 22 | 3 | 2 | 0 | 1 | 0 |
 | [Me](../os/Me.dc.html) | 4 | 9 | 49 | 5 | 3 | 4 | 3 | 7 | 0 |
@@ -242,7 +242,7 @@
 | [Messages](../os/Messages.dc.html) | 3 | 13 | 162 | 12 | 10 | 45 | 2 | 7 | 0 |
 | [Mini](../os/Mini.html) | 5 | 4 | 2 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Modules](../os/Modules.html) | 4 | 6 | 2 | 1 | 3 | 0 | 0 | 1 | 0 |
-| [Moments](../os/Moments.dc.html) | 10 | 17 | 415 | 27 | 42 | 115 | 2 | 7 | 0 |
+| [Moments](../os/Moments.dc.html) | 10 | 17 | 429 | 27 | 42 | 115 | 2 | 7 | 0 |
 | [Mood](../os/Mood.dc.html) | 8 | 9 | 55 | 6 | 3 | 3 | 1 | 7 | 0 |
 | [Music](../os/Music.dc.html) | 15 | 16 | 245 | 37 | 6 | 67 | 1 | 12 | 0 |
 | [MyApp](../os/MyApp.html) | 6 | 7 | 10 | 1 | 2 | 0 | 0 | 1 | 0 |
@@ -292,8 +292,8 @@
 | [Voyage](../os/Voyage.html) | 6 | 4 | 3 | 2 | 10 | 0 | 0 | 1 | 0 |
 | [Wallet](../os/Wallet.dc.html) | 10 | 6 | 59 | 7 | 5 | 18 | 2 | 7 | 0 |
 | [Wander](../os/Wander.html) | 3 | 7 | 63 | 3 | 1 | 0 | 0 | 1 | 0 |
-| [Watch](../os/Watch.html) | 7 | 3 | 45 | 7 | 3 | 0 | 0 | 1 | 0 |
-| [Weather](../os/Weather.html) | 3 | 8 | 42 | 2 | 5 | 2 | 3 | 1 | 0 |
+| [Watch](../os/Watch.html) | 8 | 3 | 45 | 7 | 3 | 0 | 0 | 1 | 0 |
+| [Weather](../os/Weather.html) | 4 | 8 | 42 | 2 | 5 | 2 | 3 | 1 | 0 |
 | [Werewolf](../os/Werewolf.html) | 3 | 7 | 57 | 8 | 3 | 3 | 0 | 1 | 0 |
 | [Widgets](../os/Widgets.html) | 4 | 5 | 5 | 3 | 3 | 0 | 0 | 1 | 0 |
 | [Workspace](../os/Workspace.html) | 4 | 6 | 42 | 4 | 8 | 15 | 1 | 1 | 0 |

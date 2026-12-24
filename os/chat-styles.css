@@ -111,6 +111,7 @@ html body .cs-on > .wos-pane.wx-pane:not([data-pane="wx-inbox"]) { background: v
 .cs-on .wx-search .x { width: 36px; height: 36px; color: var(--c-ink-3); }
 
 /* 全部／未讀：白色小膠囊浮在淡灰藍槽上 */
+.cs-scan { display: none; }   /* 搜尋欄裡的掃碼鈕：只有 LINE 排版放 */
 .cs-chips { display: flex; gap: 0; margin: 14px var(--cs-pad) 0; padding: 3px; border-radius: 13px; background: var(--c-fill-2); }
 .cs-chip { flex: 1; min-width: 0; height: 36px; border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--c-ink-2); display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 .cs-chip em { font-style: normal; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--c-acc-ink); }

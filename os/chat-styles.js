@@ -104,6 +104,13 @@
     yourNote: ['你的狀態', '你的状态', 'あなたのひとこと', '내 상태', 'Your note'],
     tNow: ['剛剛', '刚刚', 'たった今', '방금', 'now'], tMin: ['{n} 分鐘', '{n} 分钟', '{n}分', '{n}분', '{n}m'], tHour: ['{n} 小時', '{n} 小时', '{n}時間', '{n}시간', '{n}h'], tDay: ['{n} 天', '{n} 天', '{n}日', '{n}일', '{n}d'],
     tAm: ['上午', '上午', '午前', '오전 ', 'AM'], tPm: ['下午', '下午', '午後', '오후 ', 'PM'], edit: ['編輯', '编辑', '編集', '편집', 'Edit'], find: ['搜尋', '搜索', '検索', '검색', 'Search'], phAa: ['Aa', 'Aa', 'Aa', 'Aa', 'Aa'], phMsg: ['訊息', '消息', 'メッセージ', '메시지', 'Message'], phMsgE: ['訊息…', '发消息…', 'メッセージ…', '메시지 보내기…', 'Message…'], phEnter: ['輸入訊息', '输入消息', 'メッセージを入力', '메시지 입력', 'Enter message'],
+    timeline: ['貼文串', '贴文串', 'タイムライン', '타임라인', 'Timeline'], today: ['TODAY', 'TODAY', 'TODAY', 'TODAY', 'TODAY'], purse: ['錢包', '钱包', 'ウォレット', '지갑', 'Wallet'],
+    bday: ['今日壽星', '今日寿星', '今日が誕生日', '오늘 생일', 'Birthdays today'], fav: ['我的最愛', '我的最爱', 'お気に入り', '즐겨찾기', 'Favorites'], grp: ['群組', '群组', 'グループ', '그룹', 'Groups'], pals: ['好友', '好友', '友だち', '친구', 'Friends'],
+    favNone: ['把聊天置頂，就會收在這裡。', '把聊天置顶，就会收在这里。', 'ピン留めしたトークがここに入ります。', '고정한 대화가 여기에 모여요.', 'Pinned chats show up here.'],
+    serve: ['服務', '服务', 'サービス', '서비스', 'Services'], showMore: ['顯示更多', '显示更多', 'もっと見る', '더보기', 'See more'], picks: ['推薦內容', '推荐内容', 'おすすめ', '추천', 'For you'],
+    picksNote: ['照上次聊天的時間，挑出好久沒聊的角色。', '照上次聊天的时间，挑出好久没聊的角色。', 'しばらく話していないキャラを選んでいます。', '오래 대화하지 않은 캐릭터를 골랐어요.', 'Characters you have not talked to in a while.'],
+    stkShop: ['貼圖小舖', '贴图小铺', 'スタンプ', '스티커샵', 'Stickers'], thShop: ['主題小舖', '主题小铺', '着せかえ', '테마샵', 'Themes'], music: ['音樂', '音乐', 'ミュージック', '뮤직', 'Music'], watch: ['看片', '看片', '動画', '영상', 'Watch'], addNew: ['新增', '新增', '追加', '추가', 'Add'],
+    dToday: ['今天', '今天', '今日', '오늘', 'Today'], keep: ['Keep', 'Keep', 'Keep', 'Keep', 'Keep'], filt: ['選擇要看的聊天', '选择要看的聊天', '表示するトークを選ぶ', '표시할 대화 선택', 'Choose which chats to show'], wxT: ['天氣', '天气', '天気', '날씨', 'Weather'], tmr: ['明日天氣', '明日天气', '明日の天気', '내일 날씨', 'Tomorrow'], hideT: ['今天先不顯示', '今天先不显示', '今日は表示しない', '오늘은 숨기기', 'Hide for today'],
     wechat: ['微信', '微信', 'WeChat', '위챗', 'WeChat'], addF: ['新增好友', '添加好友', 'フレンドを追加', '친구 추가하기', 'Add Friends'], bell: ['只看未讀', '只看未读', '未読だけ表示', '안 읽은 것만 보기', 'Unread only'], youSaid: ['您', '您', '自分', '나', 'You'], backTo: ['回訊息', '回私信', 'メッセージに戻る', '메시지로 돌아가기', 'Back to messages'], tMon: ['{n} 個月前', '{n} 个月前', '{n}か月前', '{n}개월 전', '{n}mo'], tYear: ['{n} 年前', '{n} 年前', '{n}年前', '{n}년 전', '{n}y'],
     phSend: ['傳送訊息給 @{n}', '发送消息给 @{n}', '@{n}へメッセージを送信', '@{n}에게 메시지 보내기', 'Message @{n}'],
     phAt: ['傳訊息給 @{n}', '发消息给 @{n}', '@{n}へメッセージを送信', '@{n}에게 메시지 보내기', 'Message @{n}'], phStart: ['開始寫訊息', '开始写私信', 'メッセージを作成', '메시지 작성', 'Start a message'], addFriend: ['加好友', '加好友', '友だち追加', '친구 추가', 'Add friends'], online: ['在線', '在线', 'オンライン', '온라인', 'Online'],
@@ -250,9 +257,9 @@
     // 共用的骨架在 os/chat-styles/app.css，各自的樣子在 os/chat-styles/<id>.css。
     // top：消息頁頂列的按鈕 [左, 右]，寫成「動作:圖示」；nofilter：沒有篩選列；time：列表時間的寫法；avme：左上角的頭像就是「我」；hubRow：角色收在通訊錄裡；merge：發現併進「我」
     { id: 'lime', n: ['LINE', 'LINE', 'LINE', '라인', 'LINE'], s: ['藍灰底、綠色氣泡，已讀寫在旁邊', '蓝灰底、绿色气泡，已读写在旁边', '青い背景と緑の吹き出し', '푸른 배경과 초록 말풍선', 'Blue-grey room, green bubbles'], css: 'app', own: true, ph: 'phAa',
-      // 角色放最左邊（2026-12-13 她要的）
-      nav: { kind: 'bar', labels: true, tabs: [['hub', 'hub', 'nrole'], ['contacts', 'home', 'nhome'], ['inbox', 'chats', 'nchat'], ['discover', 'discover', 'ncompass'], ['me', 'me', 'nme']] },
-      title: { inbox: 'chats', contacts: 'home', discover: 'discover', me: 'me' }, head: 'title', chips: true, time: 'ampm', top: [[], ['readall:listok', 'quick:chatadd', 'themes:dotsv']] },
+      // 照她給的截圖（2026-12-24）：主頁、聊天、貼文串、TODAY、錢包；角色放主頁「服務」的第一格。「@頁名」是直接打開那一頁
+      nav: { kind: 'bar', labels: true, tabs: [['contacts', 'home', 'lhome'], ['inbox', 'chats', 'lchat'], ['@Moments', 'timeline', 'lclock'], ['discover', 'today', 'ltoday'], ['me', 'purse', 'lpurse']], alias: { hub: 'contacts' } },
+      title: { inbox: 'chats', contacts: 'home', discover: 'today', me: 'purse' }, head: 'title', hubRow: true, line: true, menu: true, time: 'hm', top: [[], ['readall:lcheck', 'quick:lchatadd']] },
     { id: 'green', n: ['微信', '微信', 'WeChat', '위챗', 'WeChat'], s: ['灰底、綠氣泡、方頭像', '灰底、绿气泡、方头像', 'グレーの背景と緑の吹き出し', '회색 배경과 초록 말풍선', 'Grey room, green bubbles, square avatars'], css: 'app', own: true, ph: '-',
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'nwechat'], ['contacts', 'contacts', 'wxbook'], ['discover', 'discover', 'wxfind'], ['me', 'me', 'wxme']], alias: { hub: 'contacts' } },
       title: { inbox: 'wechat', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', count: true, wxi: true, nofilter: true, hubRow: true, find: true, top: [[], ['find:search', 'quick:addc']] },
@@ -402,6 +409,16 @@
     // 通訊軟體那九款的頂列
     addc: 'M12 3.2a8.8 8.8 0 1 0 0 17.6 8.8 8.8 0 0 0 0-17.6zM12 8v8M8 12h8', dotsv: 'M12 5h.01M12 12h.01M12 19h.01', gear: 'M10.1 3.5h3.8l.5 2.5 1.6.95 2.4-.85 1.9 3.3-1.9 1.65v1.9l1.9 1.65-1.9 3.3-2.4-.85-1.6.95-.5 2.5h-3.8l-.5-2.5-1.6-.95-2.4.85-1.9-3.3 1.9-1.65v-1.9L3.7 9.4l1.9-3.3 2.4.85 1.6-.95zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     listok: 'M3 6.5l1.6 1.6L7.4 5M3 13l1.6 1.6 2.8-3.1M11 6.8h10M11 13.3h10M4.5 19.5h.01M11 19.5h10', chatadd: 'M20.6 11.4c0 4.2-3.9 7.6-8.6 7.6-1 0-2-.2-2.9-.4L5 20.4l.8-3.6a7.1 7.1 0 0 1-2.4-5.4c0-4.2 3.9-7.6 8.6-7.6s8.6 3.4 8.6 7.6zM12 8.2v6.4M8.8 11.4h6.4',
+    // LINE
+    lcheck: 'M3 6h15.5M3 12h15.5M3 18h8.5M14.3 17.2l3 3 5.2-5.6', lchatadd: 'M19.7 12.6a8.3 8.3 0 1 0-15 3.3L3.9 20l4.2-.8a8.3 8.3 0 0 0 5.4.9M8.2 11.7h.01M11.8 11.7h.01M15.4 11.7h.01M18.7 15v6.4M15.5 18.2h6.4',
+    lbell: 'M12 3.2a6.2 6.2 0 0 0-6.2 6.2v7.9h12.4V9.4A6.2 6.2 0 0 0 12 3.2zM3.8 17.3h16.4M10 20.5h4', ladd: 'M9.7 3.5a4 4 0 0 0-4 4.2c0 2 .8 3.7 2 4.7v1.3l-4.6 2.5a2 2 0 0 0-1 1.7v1.8H13M9.7 3.5a4 4 0 0 1 4 4.2c0 2-.8 3.7-2 4.7v1.3l1.8 1M18.3 13.8v7M14.8 17.3h7',
+    lgear: 'M10.2 2.8h3.6l.5 2.5 1.7 1 2.4-.9 1.8 3.1-1.9 1.7v2l1.9 1.7-1.8 3.1-2.4-.9-1.7 1-.5 2.5h-3.6l-.5-2.5-1.7-1-2.4.9-1.8-3.1 1.9-1.7v-2L3.8 8.5l1.8-3.1 2.4.9 1.7-1zM12 14.9a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',
+    lcake: 'M12 2.3c1.2 1.3 1.7 2.1 1.7 3a1.7 1.7 0 0 1-3.4 0c0-.9.5-1.7 1.7-3zM12 7v3.5M4 20.5h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM4 15.8h16', lstar: 'M12 3.2l2.7 5.7 6.2.8-4.5 4.3 1.1 6.2L12 17.2l-5.5 3 1.1-6.2-4.5-4.3 6.2-.8z',
+    lgroup: 'M9 4a3.7 3.7 0 0 0-3.7 3.9c0 1.8.8 3.3 1.8 4.2v1.3l-4.2 2.2c-.7.4-1.1 1-1.1 1.8v2.1h14.4v-2.1c0-.8-.4-1.4-1.1-1.8l-4.2-2.2v-1.3c1-.9 1.8-2.4 1.8-4.2A3.7 3.7 0 0 0 9 4zM15 4.2a3.6 3.6 0 0 1 3.5 3.7c0 1.7-.7 3.1-1.7 4v1.2l4.1 2.2c.7.4 1.1 1 1.1 1.7v2.5h-2.7',
+    lfriend: 'M12 3.5a4 4 0 0 0-4 4.2c0 2 .8 3.6 2 4.6v1.3l-4.7 2.5c-.7.4-1.2 1.1-1.2 1.9v2h15.8v-2c0-.8-.5-1.5-1.2-1.9L14 13.6v-1.3c1.2-1 2-2.6 2-4.6a4 4 0 0 0-4-4.2z',
+    lsmile: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 13.8a4.7 4.7 0 0 0 8 0M9 9.3v.5M15 9.3v.5', lbrush: 'M10.3 11.3V4.7a1.7 1.7 0 0 1 3.4 0v6.6l4.3 2.9c.8.5 1.3 1.5 1.3 2.5v4H4.7v-4c0-1 .5-2 1.3-2.5zM4.7 17h14.6',
+    lrole: 'M12 2.8l8 2v7.4c0 4.3-3.2 7.3-8 9.2-4.8-1.9-8-4.9-8-9.2V4.8zM12 8l1.2 2.5 2.8.4-2 1.9.5 2.7-2.5-1.3L9.5 15.5l.5-2.7-2-1.9 2.8-.4z', ltaxi: 'M5.5 10.5l1.6-4.2c.3-.7.9-1.1 1.6-1.1h6.6c.7 0 1.3.4 1.6 1.1l1.6 4.2M9.5 5V2.8h5V5M3.5 12.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5.3h-17zM5.8 17.8V20M18.2 17.8V20M7.3 14h.01M16.7 14h.01M10.5 14h3',
+    lnote: 'M8.8 17.8V6.2l10-2v11.6M8.8 9.5l10-2M8.8 17.8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM18.8 15.8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z', lplay: 'M6.5 4.8v14.4L19 12z', lplus: 'M12 5.5v13M5.5 12h13', lpin: 'M14.2 3.5l6.3 6.3-1.6.8-1.2-.2-3.3 3.3.1 2.7-1.5 1.5-3.2-3.2-4.7 4.7-.9.2.2-.9 4.7-4.7L5.9 10.8l1.5-1.5 2.7.1 3.3-3.3-.2-1.2z', lcaret: 'M6 9l6 7 6-7z', lx: 'M5 5l14 14M19 5L5 19',
     compose: 'M20 12v6a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6.5A2.5 2.5 0 0 1 6 4h6M9 15l.8-3.4 8.5-8.4a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3l-8.5 8.5z', useradd: 'M10 11.4a3.7 3.7 0 1 0 0-7.4 3.7 3.7 0 0 0 0 7.4zM3 20c0-3.4 3-5.6 7-5.6 1.4 0 2.7.3 3.8.8M18 13.5v6.5M14.7 16.8h6.6',
     palette: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-.9-1.6-.9-2.7 0-.9.7-1.5 1.7-1.5h2a3.9 3.9 0 0 0 3.9-3.9c0-4-3.8-7.2-8.5-7.2zM7.7 12.3h.01M9.5 8.3h.01M14 7.8h.01'
   };
@@ -423,6 +440,11 @@
     wxme: ['M12 3.2c2.5 0 4.2 1.9 4.2 4.5 0 1.9-.8 3.7-1.8 4.8-.6.7-.4 1.5.4 1.9l4.7 2.2c1 .5 1.5 1.2 1.5 2.1v.6c0 .5-.4.9-.9.9H3.9c-.5 0-.9-.4-.9-.9v-.6c0-.9.5-1.6 1.5-2.1l4.7-2.2c.8-.4 1-1.2.4-1.9-1-1.1-1.8-2.9-1.8-4.8 0-2.6 1.7-4.5 4.2-4.5z', ''],
     wxbook: ['M9.7 3.2c2.3 0 3.9 1.9 3.9 4.5 0 1.9-.7 3.7-1.7 4.8-.5.7-.3 1.5.4 1.9l4.2 2.2c.9.5 1.4 1.2 1.4 2.1v.6c0 .5-.4.9-.9.9H2.3c-.5 0-.9-.4-.9-.9v-.6c0-.9.5-1.6 1.4-2.1L7 14.4c.8-.4.9-1.2.4-1.9-.9-1.1-1.6-2.9-1.6-4.8 0-2.6 1.6-4.5 3.9-4.5z', '', 'M16 8.2h6M17 12h5M18.6 15.8h3.400'],
     wxfind: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M16.400 7.600l-3 5.800-5.800 3 3-5.800z'],
+    lhome: ['M12 3.2L3.6 10.2v8.6a1.7 1.7 0 0 0 1.7 1.7h4.2v-6h5v6h4.2a1.7 1.7 0 0 0 1.7-1.7v-8.6z', ''],
+    lchat: ['M12 3.5c-5.1 0-9 3.5-9 8 0 2.2 1 4.2 2.6 5.7L5 20.6l4-1.5c.9.3 1.9.4 3 .4 5.1 0 9-3.5 9-8s-3.9-8-9-8z', 'M8.2 11.6h.01M12 11.6h.01M15.8 11.6h.01'],
+    lclock: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 7.2v5.3l3.3 1.9'],
+    ltoday: ['M4.7 3.7h14.6a1 1 0 0 1 1 1v14.6a1 1 0 0 1-1 1H4.7a1 1 0 0 1-1-1V4.7a1 1 0 0 1 1-1z', 'M8 8.5h8M8 12h8M8 15.5h8'],
+    lpurse: ['M4.2 5h15.6a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2H4.2A1.2 1.2 0 0 1 3 18.8V6.2A1.2 1.2 0 0 1 4.2 5z', 'M3 8.7h18M16.7 13.2h.01'],
     nstar: ['M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.7l5.9-.8z', ''],
     nstatus: ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', '', 'M9 3.5a9 9 0 0 1 11.4 5.3M21 12a9 9 0 0 1-6 8.5M11 21A9 9 0 0 1 5.3 6'],
     ngear: ['M10.1 3h3.8l.6 2.6 1.7 1 2.6-.8 1.9 3.3-2 1.8v2.2l2 1.8-1.9 3.3-2.6-.8-1.7 1-.6 2.6h-3.8l-.6-2.6-1.7-1-2.6.8L3.3 14.9l2-1.8v-2.2l-2-1.8 1.9-3.3 2.6.8 1.7-1z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
@@ -461,6 +483,7 @@
       return m0 < 1 ? t('tNow') : m0 < 60 ? t('tMin', Math.floor(m0)) : m0 < 1440 ? t('tHour', Math.floor(m0 / 60)) : dd < 30 ? t('tDay', dd) : dd < 365 ? t('tMon', Math.floor(dd / 30)) : t('tYear', Math.floor(dd / 365));
     }
     if (ts >= day0 && way === 'ampm') { var ap = t(d.getHours() < 12 ? 'tAm' : 'tPm'), hm = (d.getHours() % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0'); return lang() === 'en' ? hm + ' ' + ap : ap + hm; }
+    if (ts >= day0 && way === 'hm') return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
     if (ts >= day0) return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     if (ts >= day0 - 86400000) return t('yday');
     if (ts >= day0 - 6 * 86400000) return t('wk').split(' ')[d.getDay()];
@@ -495,17 +518,99 @@
       var s = st(), right = '', left = '';
       if (s.dc && k !== 'inbox') left = '<button type="button" class="cs-ib cs-bk" data-wx="tab" data-t="inbox" aria-label="' + esc(t('backTo')) + '">' + svg('M20.5 12h-17M10.5 5l-7 7 7 7') + '</button>';
       if (s.dc && k === 'inbox') right = ib('tab', IC.search, t('find'), ' data-t="inbox" data-cs-find="1"') + '<button type="button" class="cs-ib cs-addf" data-wx="friends">' + svg(IC.userplus) + '<span>' + esc(t('addF')) + '</span></button>' + ib('quick', IC.plus, t('quick'), '', 'cs-add');
+      else if (s.line && k === 'contacts') return lineTop();
       else if (s.top && k === 'inbox') { left = s.top[0].map(topBtn).join(''); right = s.top[1].map(topBtn).join(''); }
       else if (k === 'inbox') right = ib('themes', I.brush, t('uiPick')) + ib('quick', IC.plus, t('quick'), '', 'cs-add');
       else if (k === 'contacts') right = ib('go', I.addc, t('newChar'), ' data-p="Create.html"');
       else if (k === 'discover') right = ib('quick', IC.plus, t('quick'), '', 'cs-add');
+      else if (s.line) right = ib('go', IC.lgear, t('settings'), ' data-p="Settings"');
       else if (s.top) right = ib('themes', IC.palette, t('uiPick'));
       else right = ib('themes', I.brush, t('uiPick')) + ib('go', I.gear, t('settings'), ' data-p="Settings"');
       var n = 0; if (k === 'inbox') x.convs().forEach(function (c) { n += c.unread; }); if (k === 'inbox') n += x.friends?.count() || 0;
+      var menu = s.menu && k === 'inbox' && x.friends ? (x.friends.controls(x.getFilter()).match(/^<div class="wf-tabs[^]*?<\/div>/) || [''])[0] : '';
       var title = k === 'inbox' && s.head === 'user' ? x.me.name : t(s.title[k]);
       return '<div class="cs-top" data-k="' + k + '" data-head="' + s.head + '"><button type="button" class="cs-ib cs-home" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button>' +
         '<button type="button" class="cs-meb" data-wx="tab" data-t="me" aria-label="' + esc(t('me')) + '">' + av(x.me.name, x.me.av, 'cs-av-s') + '<span><b>' + esc(x.me.name) + '</b>' + (x.me.status || s.online ? '<small>' + esc(x.me.status || t('online')) + '</small>' : '') + '</span></button>' + (left ? '<span class="cs-lacts">' + left + '</span>' : '') +
-        '<h1 class="cs-title"><span>' + esc(title) + '</span>' + (n ? '<small>' + (s.count ? '(' + (n > 99 ? '99+' : n) + ')' : esc(t('nUnread', n))) + '</small>' : '') + '</h1><span class="cs-acts">' + right + '</span></div>';
+        '<h1 class="cs-title">' + (s.menu && k === 'inbox' && x.friends ? titleMenu(title, menu) : '<span>' + esc(title) + '</span>') + (n ? '<small>' + (s.count ? '(' + (n > 99 ? '99+' : n) + ')' : esc(t('nUnread', n))) + '</small>' : '') + '</h1>' + (menu ? '<div class="cs-tmenu">' + menu + '</div>' : '') + '<span class="cs-acts">' + right + '</span></div>';
+    }
+    // 標題就是篩選（LINE）：按「聊天」展開全部、角色、好友、群聊、未讀和自訂分組；選了哪一種，標題就寫哪一種
+    function titleMenu(title, m) {
+      var on = /data-f="(?!all")[^"]*" aria-pressed="true">(?:<i[^>]*><\/i>)?([^<]*)</.exec(m);
+      return '<button type="button" class="cs-tb" data-cs-tm aria-haspopup="true" aria-expanded="false" aria-label="' + esc(t('filt')) + '"><span>' + (on ? on[1] : esc(title)) + '</span>' + svg(IC.lcaret) + '</button>';
+    }
+    x.layer.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-cs-tm]'), bell = e.target.closest && e.target.closest('[data-cs-bell]');
+      Array.prototype.forEach.call(x.layer.querySelectorAll('.cs-top.cs-open'), function (h) { if (!b || !h.contains(b)) menuTo(h, false); });
+      if (b) menuTo(b.closest('.cs-top'), !b.closest('.cs-top').classList.contains('cs-open'));
+      if (bell) x.setTab('inbox');
+      var fo = e.target.closest && e.target.closest('[data-cs-fold]');
+      if (fo) { var id = fo.getAttribute('data-cs-fold'), s = folds(), i = s.indexOf(id); if (i < 0) s.push(id); else s.splice(i, 1); try { localStorage.setItem('warmth.line.fold', s.join(',')); } catch (er) { /* 略過 */ } x.repaint(); }
+      if (e.target.closest && e.target.closest('[data-cs-wxoff]')) { try { localStorage.setItem('warmth.line.wx', new Date().toDateString()); } catch (er) { /* 略過 */ } x.repaint(); }
+    });
+    x.layer.addEventListener('keydown', function (e) { var h = e.key === 'Escape' && x.layer.querySelector('.cs-top.cs-open'); if (h) { menuTo(h, false); h.querySelector('[data-cs-tm]').focus(); } });
+    function menuTo(h, on) { h.classList.toggle('cs-open', on); h.querySelector('[data-cs-tm]').setAttribute('aria-expanded', on); }
+
+    // ---------- LINE ----------
+    function folds() { try { return (localStorage.getItem('warmth.line.fold') || '').split(',').filter(Boolean); } catch (e) { return []; } }
+    function statHtml() {
+      var me = x.me;
+      return x.statusEdit()
+        ? '<span class="cs-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="' + esc(t('statusPh')) + '" aria-label="' + esc(t('yourNote')) + '"><button type="button" data-wx="st-save">' + esc(me.status ? t('save') : t('done')) + '</button></span>'
+        : '<button type="button" class="cs-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : esc(t('status'))) + '</button>';
+    }
+    // 主頁最上面：頭像、名字、狀態、正在聽的歌、Keep；右邊鈴鐺（未讀）、加好友、設定
+    function lineTop() {
+      var me = x.me, m = x.musicState && x.musicState(), song = m && m.st && m.st.song;
+      return '<div class="cs-top cs-ltop" data-k="contacts"><button type="button" class="cs-lav" data-wx="go" data-p="Me" aria-label="' + esc(t('profile')) + '">' + av(me.name, me.av, 'cs-av') + '</button><div class="cs-lme"><b>' + esc(me.name) + '</b>' + statHtml() +
+        '<span class="cs-lpill"><button type="button" data-wx="m-open">' + svg(IC.lnote) + '<span>' + esc(song ? song.name || t('music') : t('music')) + '</span></button><button type="button" data-wx="go" data-p="Favorites.html">' + esc(t('keep')) + '</button></span></div>' +
+        '<span class="cs-acts">' + ib('filter', IC.lbell, t('bell'), ' data-f="unread" data-cs-bell') + ib('friends', IC.ladd, t('addF')) + ib('go', IC.lgear, t('settings'), ' data-p="Settings"') + '</span></div>';
+    }
+    function gi(attr, ic, label, cls) { return '<button type="button" class="cs-gi' + (cls ? ' ' + cls : '') + '" ' + attr + '><i>' + svg(ic) + '</i><span>' + esc(label) + '</span></button>'; }
+    function lineHead(title, attr) { return '<h2 class="cs-lh"><b>' + esc(title) + '</b>' + (attr ? '<button type="button" ' + attr + '>' + esc(t('showMore')) + '</button>' : '') + '</h2>'; }
+    function lineHome() {
+      var all = x.convs(true).filter(function (c) { return !c.room; }), open = folds(), d = new Date(), md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      var pals = all.filter(function (c) { return !c.isGroup; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }), box = x.inboxConvs?.() || all;
+      var set = [['bday', IC.lcake, pals.filter(function (c) { return x.birthday(c.key) === md; })], ['fav', IC.lstar, box.filter(function (c) { return c.pinned; })], ['grp', IC.lgroup, box.filter(function (c) { return c.isGroup; })], ['pals', IC.lfriend, pals]];
+      var person = function (c) { return '<button type="button" class="cs-row cs-crow" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') + '<span class="cs-tx"><b class="cs-name">' + esc(c.name) + '</b>' + (c.sig ? '<span class="cs-prev" data-sig>' + esc(c.sig) + '</span>' : '') + '</span></button>'; };
+      var h = '<button type="button" class="cs-fsearch" data-wx="tab" data-t="inbox" data-cs-find="1"><span>' + svg(IC.search) + esc(t('find')) + '</span></button>' + scan() + '<div class="cs-folds">';
+      set.forEach(function (g) {
+        var on = open.indexOf(g[0]) >= 0; if (g[0] === 'bday' && !g[2].length) return;
+        h += '<button type="button" class="cs-fold" data-cs-fold="' + g[0] + '" aria-expanded="' + on + '">' + svg(g[1]) + '<span>' + esc(t(g[0])) + ' <b' + (g[0] === 'bday' ? ' class="g"' : '') + '>' + g[2].length + '</b></span>' + svg(IC.down) + '</button>';
+        if (on) h += '<div class="cs-group">' + (g[0] === 'pals' ? linkFn(1) : '') + g[2].map(person).join('') + (g[0] === 'grp' ? fn('groups', '', IC.bubble2, t('groups'), '') : '') + (g[0] === 'fav' && !g[2].length ? '<p class="cs-fnone">' + esc(t('favNone')) + '</p>' : '') + '</div>';
+      });
+      h += '</div>' + lineHead(t('serve'), 'data-wx="tab" data-t="discover"') + '<div class="cs-grid">' +
+        gi('data-wx="lib"', IC.lrole, t('hub')) + gi('data-wx="stickers"', IC.lsmile, t('stkShop')) + gi('data-wx="themes"', IC.lbrush, t('thShop')) + gi('data-wx="go" data-p="NeonCity"', IC.ltaxi, t('city')) +
+        gi('data-wx="groups"', IC.bubble2, t('groups'), 'o') + gi('data-wx="m-open"', IC.lnote, t('music'), 'o g') + gi('data-wx="go" data-p="Watch.html"', IC.lplay, t('watch'), 'o p') + gi('data-wx="quick"', IC.lplus, t('addNew'), 'o') + '</div>';
+      var old = pals.slice().sort(function (a, b) { return a.ts - b.ts; }).slice(0, 10);
+      if (old.length) h += lineHead(t('picks'), 'data-wx="lib"') + '<div class="cs-picks ns">' + old.map(function (c) { return '<button type="button" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') + '<span>' + esc(c.name) + '</span></button>'; }).join('') + '</div><p class="cs-pnote">' + esc(t('picksNote')) + '</p>';
+      return head('contacts') + h;
+    }
+    function scan() { return '<button type="button" class="cs-scan" data-wx="friends" data-f="code" aria-label="' + esc(t('addF')) + '">' + svg('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16') + '</button>'; }
+    // 錢包：付款、充值、相簿、收藏排成一排，其餘照原本的「我」
+    function linePurse() {
+      return head('me') + '<div class="cs-grid cs-pgrid">' + gi('data-wx="go" data-p="Pay"', I.wallet, t('pay')) + gi('data-wx="go" data-p="Wallet"', IC.addc, t('wallet')) + gi('data-wx="go" data-p="Photos"', I.photo, t('photos')) + gi('data-wx="go" data-p="Letters"', I.mail, t('letters')) + '</div>' + meLists();
+    }
+    // 聊天列表最上面的明日天氣：跟天氣瓶同一份真的預報（os/weather-bottle），沒拿到就不出現；按叉叉今天不再顯示
+    var wx = null, wxAsk = false, wxAt = 0;
+    function wxLoad() {
+      if (wxAsk || Date.now() - wxAt < (wx ? 18e5 : 6e4)) return; wxAsk = true; wxAt = Date.now();   // 有預報就半小時問一次，沒拿到隔一分鐘再試
+      if (window.WeatherBottle) return wxGet();
+      var s = document.createElement('script'); s.src = BASE.replace(/chat-styles\/$/, 'weather-bottle/wb.js'); s.onload = wxGet; s.onerror = function () { s.remove(); wxAsk = false; }; document.head.appendChild(s);
+    }
+    function wxGet() {
+      var B = window.WeatherBottle, city;
+      B.ready().then(function () { var C = window.WBCore, cfg = null; try { cfg = JSON.parse(localStorage.getItem(C.CFG_KEY) || 'null'); } catch (e) { cfg = null; } cfg = C.cleanCfg(cfg); city = cfg.src === 'neon' ? null : cfg.city; return city && B.weather().refresh(city, { interval: cfg.refresh }); }).then(function (v) {
+          var now = Date.now(), day = v && (v.daily || []).filter(function (q) { return q.t > now && q.t <= now + 864e5; })[0]; if (!day || day.hi == null || day.lo == null) return;
+          wx = { city: window.WBCore.cityLabel(city), hi: Math.round(day.hi), lo: Math.round(day.lo), pop: day.pop, code: day.code, name: window.WBCore.wmoName(day.code) }; x.repaint();
+      }).catch(function () { /* 沒有網路就不出現 */ }).then(function () { wxAsk = false; });
+    }
+    function wxHtml() {
+      try { if (localStorage.getItem('warmth.line.wx') === new Date().toDateString()) return ''; } catch (e) { /* 略過 */ }
+      wxLoad(); if (!wx) return '';
+      var c = wx.code, k = c >= 95 ? 'bolt' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : c >= 51 ? 'rain' : c <= 1 ? 'sun' : 'cloud';
+      var cloud = '<path fill="#E6ECF1" d="M15 32a10 10 0 0 1-.6-20A13 13 0 0 1 39 10.500 11 11 0 0 1 41 32z"/>';
+      var art = k === 'sun' ? '<circle cx="28" cy="24" r="12" fill="#FFC94A"/>' : (k === 'cloud' && c === 2 ? '<circle cx="38" cy="13" r="9" fill="#FFC94A"/>' : '') + cloud + (k === 'rain' ? '<path stroke="#A9C3E6" stroke-width="3.200" stroke-linecap="round" d="M21 37l-4 8M28 37l-6 11M35 37l-4 8"/>' : k === 'snow' ? '<path stroke="#A9C3E6" stroke-width="4" stroke-linecap="round" d="M19 39h.010M28 39h.010M37 39h.010M23 46h.010M32 46h.010"/>' : k === 'bolt' ? '<path fill="#FFC94A" d="M29 33l-9 11h6l-3 8 10-12h-6l4-7z"/>' : '');
+      return '<div class="cs-wx"><button type="button" class="cs-wxb" data-wx="go" data-p="Weather.html"><span><b>' + esc(wx.city) + ' ' + esc(t('tmr')) + ' ' + wx.lo + '°c - ' + wx.hi + '°c</b><b>' + esc(wx.name) + (wx.pop == null ? '' : ' <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.500v1.300c5 .5 8.700 4.200 9 9.200-1.600-1.300-3.600-1.300-5 0-1.100-.9-2.200-1.200-3.200-1v7a2.700 2.700 0 0 1-5.400 0h1.600a1.100 1.100 0 0 0 2.200 0v-7c-1 0-2 .300-3.200 1-1.400-1.300-3.400-1.300-5 0 .300-5 4-8.700 9-9.200V2.500z"/></svg> ' + Math.round(wx.pop) + ' %') + '</b><small>' + esc(t('wxT')) + '</small></span><svg class="cs-wxi" viewBox="0 0 56 52" fill="none" aria-hidden="true">' + art + '</svg></button><button type="button" class="cs-wxx" data-cs-wxoff aria-label="' + esc(t('hideT')) + '">' + svg(IC.lx) + '</button><button type="button" class="cs-wxx m" data-wx="go" data-p="Weather.html" aria-label="' + esc(t('wxT')) + '">' + svg(IC.dotsv) + '</button></div>';
     }
     // 訊息狀態（只用在自己傳的最後一則）：沒送出／傳送中／已送達
     function lastSt(c) {
@@ -517,7 +622,7 @@
     function row(c) {
       var p = x.preview(c), ls = p.ty ? '' : lastSt(c), tm = when(c.ts);
       if (st().dc && !p.ty && c.last && !c.isGroup) { var me = c.last.from === 'me'; p = { t: (me ? t('youSaid') : c.name) + ': ' + (me ? p.t.replace(/^我：/, '') : p.t) }; }
-      return '<button type="button" class="cs-row' + (c.unread ? ' un' : '') + (p.ty ? ' ty' : '') + '" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') +
+      return '<button type="button" class="cs-row' + (c.unread ? ' un' : '') + (p.ty ? ' ty' : '') + '" data-wx="open" data-k="' + esc(c.key) + '">' + av(c.name, c.avatar, 'cs-av') + (st().line && c.pinned ? '<i class="cs-pin" aria-hidden="true">' + svg(IC.lpin) + '</i>' : '') +
         '<span class="cs-tx"><span class="cs-l1"><b class="cs-name">' + esc(c.name) + '</b>' + (x.label?.(c) || '') + '<time class="cs-time">' + esc(tm) + '</time></span>' +
         '<span class="cs-l2"><span class="cs-prev">' + (ls ? '<i class="cs-tick" data-st="' + ls + '" aria-hidden="true"></i>' : '') + esc(p.t) + '</span><time class="cs-time2">' + esc(tm) + '</time>' +
         (c.unread ? '<i class="cs-badge">' + (c.unread > 99 ? '99+' : c.unread) + '</i>' : '') + '</span></span></button>';
@@ -536,7 +641,8 @@
       if (s.dc && f !== 'unread') f = 'all';
       if (s.dc && list.length && f === 'all') h += '<div class="cs-dcq ns">' + list.filter(function (c) { return !c.isGroup && !c.room; }).slice(0, 10).map(function (c) { return '<button type="button" class="cs-dcc" data-wx="open" data-k="' + esc(c.key) + '" aria-label="' + esc(c.name) + '">' + av(c.name, c.avatar, 'cs-av') + '</button>'; }).join('') + '</div>';
       if (s.stories && list.length) h += stories(list.filter(c=>!c.remote && !c.isGroup));
-      if (x.friends) h += x.friends.controls(f).replace(/^<div class="wf-tabs[^]*?<\/div>/, s.nofilter ? '' : '$&');
+      if (x.friends) h += x.friends.controls(f).replace(/^<div class="wf-tabs[^]*?<\/div>/, s.nofilter || s.menu ? '' : '$&');
+      if (s.line && f === 'all' && list.length) h += wxHtml();
       else if (s.chips && list.length) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
       if (!list.length) return h + empty(t('noneT'), t('none')).replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
       var shown = x.friends ? x.friends.select(list,f) : f === 'unread' ? unread : list;
@@ -557,6 +663,7 @@
       return fn('go', 'Social.html', book ? wi('link', I.people) : I.people, t('link'), t('linkSub'), n ? '<i class="cs-badge">' + (n > 99 ? '99+' : n) + '</i>' : '');
     }
     function contacts() {
+      if (st().line) return lineHome();
       var list = x.convs(true).filter(function (c) { return !c.room; }), groups = {};   // 一位一格，話題頻道不另外算
       list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }).forEach(function (c) { var L = x.initial(c.name); (groups[L] = groups[L] || []).push(c); });
       var h = (st().wxi ? '<button type="button" class="cs-fsearch" data-wx="tab" data-t="inbox" data-cs-find="1"><span>' + svg(IC.search) + esc(t('find')) + '</span></button>' : '') +
@@ -578,16 +685,18 @@
         '<div class="cs-group cs-fn">' + linkFn() + fn('go', 'Forum', I.star, 'ANGEL TALK', t('forumSub')) + fn('go', 'Mood', I.sun, t('mood'), t('moodSub')) + fn('m-open', '', I.music, t('listen'), t('listenSub')) + '</div>' +
         '<div class="cs-group cs-fn">' + fn('go', 'NeonCity', I.city, t('city'), t('citySub')) + fn('go', 'Profile.html#den', I.home, t('nest'), t('nestSub')) + fn('go', 'Abyss.html', I.moon, vap ? t('vapor') : t('dream'), vap ? t('vaporSub') : t('dreamSub')) + '</div>';
     }
+    function meLists() {
+      return '<div class="cs-group cs-fn">' + fn('go', 'Create.html', I.addc, t('newChar'), '') + fn('stickers', '', I.smile, t('stickers'), '') + fn('look', '', I.brush, t('roomLook'), '') + fn('themes', '', I.all, t('uiPick'), '') + '</div>' +
+        '<div class="cs-group cs-fn">' + fn('go', 'Social.html#me', I.people, t('myPage'), '') + fn('go', 'Me', I.me, t('profile'), '') + fn('go', 'Studio', I.studio, t('studio'), '') + fn('go', 'Frames.html', I.star, t('frames'), '') + fn('go', 'Settings', I.gear, t('settings'), '') + '</div>';
+    }
     function mePane() {
       var me = x.me, sid = x.shortId();
-      var stat = x.statusEdit()
-        ? '<span class="cs-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="' + esc(t('statusPh')) + '" aria-label="' + esc(t('yourNote')) + '"><button type="button" data-wx="st-save">' + esc(me.status ? t('save') : t('done')) + '</button></span>'
-        : '<button type="button" class="cs-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : esc(t('status'))) + '</button>';
+      if (st().line) return linePurse();
+      var stat = statHtml();
       var tail = st().merge ? discover(true) : '';
       return head('me') + '<div class="cs-prof">' + av(me.name, me.av, 'cs-av-xl') + '<div class="cs-pn"><b>' + esc(me.name) + '</b>' + (sid ? '<small>' + esc(sid) + '</small>' : '') + stat + '</div></div>' +
         '<div class="cs-group cs-fn cs-apps">' + fn('go', 'Pay', I.wallet, t('pay'), t('paySub')) + fn('go', 'Wallet', I.wallet, t('wallet'), '') + fn('go', 'Photos', I.photo, t('photos'), '') + fn('go', 'Moments', I.moments, t('moments'), '') + '</div>' +
-        '<div class="cs-group cs-fn">' + fn('go', 'Create.html', I.addc, t('newChar'), '') + fn('stickers', '', I.smile, t('stickers'), '') + fn('look', '', I.brush, t('roomLook'), '') + fn('themes', '', I.all, t('uiPick'), '') + '</div>' +
-        '<div class="cs-group cs-fn">' + fn('go', 'Social.html#me', I.people, t('myPage'), '') + fn('go', 'Me', I.me, t('profile'), '') + fn('go', 'Studio', I.studio, t('studio'), '') + fn('go', 'Frames.html', I.star, t('frames'), '') + fn('go', 'Settings', I.gear, t('settings'), '') + '</div>' + tail;
+        meLists() + tail;
     }
     function pane(k) { return k === 'contacts' ? contacts() : k === 'discover' ? discover() : mePane(); }
 
@@ -628,13 +737,16 @@
       }
       // 聊天室左上角的返回鍵旁邊掛其他聊天的未讀數（Discord、微信）
       var root = document.documentElement;
-      if (n) { root.style.setProperty('--cs-un', Math.min(n, 99)); root.setAttribute('data-cs-un', ''); } else root.removeAttribute('data-cs-un');
+      if (n) { root.style.setProperty('--cs-un', Math.min(n, 99)); root.setAttribute('data-cs-un', n > 99 ? '+' : ''); } else root.removeAttribute('data-cs-un');
       Array.prototype.forEach.call(nav.querySelectorAll('[data-wx-tab]'), function (b) { var on = b.getAttribute('data-wx-tab') === ((s.nav.alias || {})[tab] || tab); b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
       var s0 = st(), b = nav.querySelector('[data-wx-tab="inbox"]'), bd = b && b.querySelector('.bd');
       if (b && n && !bd && !s0.dc) { bd = document.createElement('i'); bd.className = 'bd'; b.appendChild(bd); }
       if (bd) { if (n) bd.textContent = n > 99 ? '99+' : String(n); else bd.remove(); }
     }
-    nav.addEventListener('click', function (e) { var b = e.target.closest('[data-wx-tab]'); if (b) x.setTab(b.getAttribute('data-wx-tab')); });
+    nav.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wx-tab]'), k = b && b.getAttribute('data-wx-tab'); if (!b) return;
+      if (k.charAt(0) === '@') { if (x.W.openNested) x.W.openNested(k.slice(1)); else x.W.go(k.slice(1)); } else x.setTab(k);
+    });
 
     // ---------- 選擇器：排版（每一張小預覽都是用那一種排版的 CSS 變數畫的）＋主題 ----------
     var seg = '';
@@ -681,10 +793,16 @@
     // 名字旁邊那行時間：Discord 一律寫完整日期
     stamp: function (ts, time) { if (!(BY[get()] || {}).dc || !ts) return time; var d = new Date(ts), h = d.getHours(); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ', ' + (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); },
     // 日期那條橫線：Discord 只寫年月日
-    day: function (ts) { return (BY[get()] || {}).dc && ts ? new Intl.DateTimeFormat(lang() === 'zh-Hans' ? 'zh-CN' : lang() === 'zh-Hant' ? 'zh-TW' : lang(), { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(ts)) : ''; },
+    day: function (ts) {
+      if ((BY[get()] || {}).line && ts) { var d = new Date(ts), n = new Date(), gap = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return gap === 0 ? t('dToday') : gap === 1 ? t('yday') : (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '/' : '') + (d.getMonth() + 1) + '/' + d.getDate() + '（' + t('wk').split(' ')[d.getDay()].replace(/^[週周]/, '') + '）'; }
+      return (BY[get()] || {}).dc && ts ? new Intl.DateTimeFormat(lang() === 'zh-Hans' ? 'zh-CN' : lang() === 'zh-Hant' ? 'zh-TW' : lang(), { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(ts)) : '';
+    },
     // 只有一到六個表情符號的訊息（Discord 會放大）
     bigEmoji: function (t) { t = String(t || '').trim(); return !!t && t.length < 60 && /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*\s*){1,6}$/u.test(t); },
     findTop: function () { return !!(BY[get()] || {}).dc; },
+    // LINE：右上角的攝影機位置是「搜尋這段聊天」；訊息旁的時間寫 8:23 PM
+    findVid: function () { return !!(BY[get()] || {}).line; },
+    hm: function (ts, time) { if (!(BY[get()] || {}).line || !ts) return time; var d = new Date(ts), h = d.getHours(); return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); },
     KEY: KEY, list: S, need: need, get: get, set: set, apply: apply, t: t, lang: lang, nameOf: nameOf, subOf: subOf, when: when, attach: attach, meName: '',
     on: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; }
   };

@@ -671,7 +671,7 @@
         lookKey = ck;
         if (LQ) LQ.off();
         Object.keys(panes).map(function (k) { return panes[k]; }).concat([nav, floor, sheet]).forEach(function (el) { el.classList.remove('wx-themed', 'wx-wxt', 'lt'); WXV.forEach(function (v) { el.style.removeProperty(v); }); });
-        var qi0 = panes.inbox.querySelector('#wx-q'); if (qi0) qi0.placeholder = CS.t('search');
+        var qi0 = panes.inbox.querySelector('#wx-q'); if (qi0) qi0.placeholder = CS.t(CS.style().line ? 'find' : 'search');
         try { localStorage.setItem('warmth.wx.tone', document.documentElement.classList.contains('wk-night') ? 'dk' : 'lt'); } catch (e) { /* 略過 */ }
         return;
       }
@@ -725,9 +725,9 @@
       if (sc.__built) return sc;
       sc.__built = true;
       sc.innerHTML = '<div class="wx-ihead"></div><div class="wx-sbox"><label class="wx-search">' + svg('M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20') +
-        '<span class="sr">搜尋角色、聊天記錄</span><input id="wx-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜尋角色、聊天記錄"><button type="button" class="x" data-wx="q-clear" aria-label="清除搜尋" hidden>' + svg('M6 6l12 12M18 6L6 18') + '</button></label></div><div class="wx-ibody"></div>';
+        '<span class="sr">搜尋角色、聊天記錄</span><input id="wx-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜尋角色、聊天記錄"><button type="button" class="x" data-wx="q-clear" aria-label="清除搜尋" hidden>' + svg('M6 6l12 12M18 6L6 18') + '</button></label><button type="button" class="cs-scan" data-wx="friends" data-f="code" aria-label="掃描好友碼">' + svg('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16') + '</button></div><div class="wx-ibody"></div>';
       var inp = sc.querySelector('#wx-q'), comp = false;
-      try { if (CS && canon()) inp.placeholder = CS.t('search'); } catch (e) { /* 略過 */ }   // 第一次 tone() 跑的時候搜尋列還沒建好，這裡補上目前語言的提示字
+      try { if (CS && canon()) inp.placeholder = CS.t(CS.style().line ? 'find' : 'search'); } catch (e) { /* 略過 */ }   // 第一次 tone() 跑的時候搜尋列還沒建好，這裡補上目前語言的提示字
       function onQ() {
         q = inp.value; sc.querySelector('.wx-search .x').hidden = !q;
         clearTimeout(qT);
@@ -776,7 +776,7 @@
       el.innerHTML = html;
       el.scrollTop = top;
       if (fsel) { var again = el.querySelector(fsel); if (again) again.focus({ preventScroll: true }); }
-      if (k === 'me' && statusEdit) { var inp = el.querySelector('#wx-st'); if (inp && document.activeElement !== inp) inp.focus(); }
+      if (statusEdit) { var inp = el.querySelector('#wx-st'); if (inp && document.activeElement !== inp) inp.focus(); }
       wear(el);
       if (LQ) LQ.after(k, el);
     }
@@ -877,7 +877,7 @@
       if (e.key === 'Escape' && sheet.classList.contains('on')) openSheet(false);
     });
     function saveStatus() {
-      var inp = panes.me.querySelector('#wx-st');
+      var inp = panes[tab].querySelector('#wx-st');
       me.status = inp ? inp.value.trim().slice(0, 24) : me.status;
       try { if (me.status) localStorage.setItem('warmth.wx.status', me.status); else localStorage.removeItem('warmth.wx.status'); } catch (e) {}
       statusEdit = false; paint(true);
@@ -979,7 +979,8 @@
       CS = WCS.attach({
         inst: inst, W: W, host: host, layer: layer, panes: panes, sheet: sheet, me: me, I: I, esc: esc, svg: svg, avatar: avatar,
         friends, inboxConvs, label, getFilter: () => filter, convs: convs, preview: preview, musicState: musicState, musicHtml: musicHtml, initial: initial, LETTERS: LETTERS, shortId: shortId,
-        statusEdit: function () { return statusEdit; }, setTab: function (k) { setTab(k); }
+        statusEdit: function () { return statusEdit; }, setTab: function (k) { setTab(k); }, repaint: function () { paint(true); },
+        birthday: function (k) { var L = inst.__live, ch = L && L.charOf[k]; return String(ch && ch.data && ch.data.birthday || ''); }
       });
       // 排版或語言換了（這一頁按的、別的分頁改的、系統切淺色／夜）：整個重畫，聊天室也重畫一次
       WCS.on(function () { lookKey = ''; lastSig = {}; syncChatTheme(false); tone(); paint(true); try { inst.setState({}); } catch (e) { /* 略過 */ } if (sheet.classList.contains('on') && sheet.querySelector('.cs-gal')) openGallery(); });   // 只有選擇器正開著才重畫它，關著的不要自己彈出來
