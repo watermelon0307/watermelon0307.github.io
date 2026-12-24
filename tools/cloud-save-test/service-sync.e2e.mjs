@@ -47,8 +47,8 @@ async function restore(d,ref){
     const row=WMCP.server('books');
     return {
       note:localStorage.getItem('shared-note')==='book-A',
-      settings:c.when==='need' && m.base==='https://music.invalid/api' && s.url==='https://sing-a.invalid/jobs',
-      ocr:ref?c.server==='https://ocr.invalid/'+secret && c.key===secret+'OCR':!c.key&&!c.server,
+      settings:m.base==='https://music.invalid/api' && s.url==='https://sing-a.invalid/jobs',
+      ocr:!c,   // 文字辨識已拿掉：打開時就清掉這台留下的設定和金鑰
       music:ref?m.token===secret+'Music':!m.token,
       sing:!s.token,
       tool:ref?row.vaultRef===ref && row.auth===secret+'Auth' && !row.on &&

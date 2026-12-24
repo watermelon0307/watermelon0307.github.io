@@ -17,11 +17,9 @@
     cam: 'M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z',
     lib: 'M7.5 4.5h12v12h-12zM4.5 8v11.5H16M10.5 9.2a1 1 0 1 0 0-.01M19.5 13.5l-3.3-3.2-5.4 6',
     look: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-    ocr: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9.5h8M8 12.5h8M8 15.5h5',
     x: 'M6 6l12 12M18 6L6 18', warn: 'M12 8v5M12 16.5v.01M4.5 19.5h15L12 5z', plus: 'M12 5v14M5 12h14',
     prev: 'M14.5 6l-6 6 6 6', next: 'M9.5 6l6 6-6 6', save: 'M12 4v11M7 10.5l5 5 5-5M5 19.5h14', ok: 'M5 12.5l4.5 4.5L19 7.5'
   };
-  var OCR_ASK = '請把圖片裡的文字完整讀出來（照原本的段落和換行，看不清楚的地方標「？」），讀完再告訴我你的想法。';
   function rid(p) { var a = new Uint8Array(12); crypto.getRandomValues(a); return p + Array.from(a, function (x) { return (x % 36).toString(36); }).join('') + Date.now().toString(36); }
   function mmss(s) { s = Math.max(1, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function day(ts) { var d = new Date(+ts); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); }
@@ -148,34 +146,26 @@
     // ============================================================
     // 傳照片的面板
     // ============================================================
-    function openSheet(who, mode, src, image) {
+    function openSheet(who, src, image) {
       var nm = K.nameOf(who), cells = [], chain = Promise.resolve(), withAlb = true, showCtx = false, seq = 0;
       var el = K.overlay('xp-sheet xp-pick pk-sheet', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<h3>傳給 ' + esc(nm) + '</h3><div class="xp-pv pk-box" data-box></div>' +
         '<div class="pk-from"><button type="button" data-x="album">' + svgI(ICON.pic, 19) + '裝置相簿</button><button type="button" data-x="camera">' + svgI(ICON.cam, 19) + '拍照</button><button type="button" data-x="lib">' + svgI(ICON.lib, 19) + '餘溫相簿</button></div>' +
         '<div class="pk-alb" data-alb hidden></div>' +
-        '<div class="xp-modes" role="radiogroup" aria-label="要 TA 做什麼"><button type="button" role="radio" data-x="mode" data-v="look">' + svgI(ICON.look, 17) + '讓 TA 看看</button><button type="button" role="radio" data-x="mode" data-v="ocr">' + svgI(ICON.ocr, 17) + '讀出圖片文字</button></div>' +
-        '<div class="pk-send"><label class="xp-field"><span class="sr">想說的話</span><input id="xp-cap" maxlength="300" autocomplete="off" enterkeyhint="send"></label><button type="button" class="xp-go" data-x="send" disabled>傳送</button></div>' +
+        '<div class="pk-send"><label class="xp-field"><span class="sr">想說的話</span><input id="xp-cap" maxlength="300" placeholder="想說的話（可以不填）" autocomplete="off" enterkeyhint="send"></label><button type="button" class="xp-go" data-x="send" disabled>傳送</button></div>' +
         '<p class="xp-note" data-note role="status"></p><p class="xp-note pk-live" data-live>實況照片只會傳靜態的那一張；想傳會動的，先在手機相簿把它存成影片。</p>' +
         '<input type="file" accept="image/*,video/*" multiple data-in="album" hidden><input type="file" accept="image/*" capture="environment" data-in="camera" hidden></div>', '傳照片和影片');
-      var q = function (s) { return el.querySelector(s); }, box = q('[data-box]'), sendB = q('[data-x="send"]'), cap = q('#xp-cap'), note = q('[data-note]'), albBox = q('[data-alb]'), seesOK = true, ocrOn = false;
-      K.sees(who).then(function (ok) { seesOK = ok; var O = window.WarmthOCR; ocrOn = !!O && O.ready && O.ready('novision'); paintNote(); });
+      var q = function (s) { return el.querySelector(s); }, box = q('[data-box]'), sendB = q('[data-x="send"]'), cap = q('#xp-cap'), note = q('[data-note]'), albBox = q('[data-alb]'), seesOK = true;
+      K.sees(who).then(function (ok) { seesOK = ok; paintNote(); });
 
       function good() { return cells.filter(function (c) { return c.st === 'ok'; }); }
       function paintNote() {
         if (el.__closing) return;
         var n = good().length, vids = cells.filter(function (c) { return c.vid; }).length, t;
-        if (mode === 'ocr') t = nm + ' 會把圖裡的字一字一句打出來，再說說看法。' + (vids ? '影片裡的字不會讀。' : '');
-        else if (!seesOK) t = nm + ' 的模型看不到圖，只會收到你寫的話' + (ocrOn ? '和圖上的字' : '') + '。';
+        if (!seesOK) t = nm + ' 的模型看不到圖，只會收到你寫的話。';
         else t = (n > 1 ? nm + ' 會看完這一批再回你一次。圖越多，用掉的模型額度也越多。' : nm + ' 會看' + (vids ? '影片裡的幾格畫面' : '這張照片') + '，用自己的方式回你。');
-        if (vids && mode !== 'ocr' && seesOK) t += '影片只取幾格畫面給 TA，聽不到聲音；影片本體留在這台裝置。';
+        if (vids && seesOK) t += '影片只取幾格畫面給 TA，聽不到聲音；影片本體留在這台裝置。';
         note.textContent = t;
-      }
-      function setMode(v) {
-        mode = v === 'ocr' ? 'ocr' : 'look';
-        el.querySelectorAll('[data-x="mode"]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === mode)); });
-        cap.placeholder = mode === 'ocr' ? '想問的事（可以不填）' : '想說的話（可以不填）';
-        paintNote();
       }
       function cellHTML(c, i) {
         var one = cells.length === 1, x = '<button type="button" class="pk-cx" data-x="del" data-id="' + c.id + '" aria-label="拿掉第 ' + (i + 1) + ' 個">' + svgI(ICON.x, 14) + '</button>';
@@ -247,7 +237,6 @@
         var b = e.target.closest('[data-x]'); if (!b) return;
         var x = b.getAttribute('data-x');
         if (x === 'close') el.__esc();
-        else if (x === 'mode') setMode(b.getAttribute('data-v'));
         else if (x === 'album' || x === 'camera') pick(x);
         else if (x === 'lib') { if (cells.length >= MAX) flash('已經 ' + MAX + ' 個了，先拿掉幾個'); else openLib(MAX - cells.length, fromLib); }
         else if (x === 'del') { var i = cells.findIndex(function (c) { return c.id === b.getAttribute('data-id'); }); if (i >= 0) { dropCell(cells[i]); cells.splice(i, 1); paint(); } }
@@ -257,11 +246,11 @@
           if (inst.state.who !== who) { el.__esc(); flash('聊天已切換，照片未送出'); return; }
           el.__sent = true;
           cells.filter(function (c) { return c.st !== 'ok'; }).forEach(dropCell);
-          send(who, good(), cap.value.trim(), mode, withAlb);
+          send(who, good(), cap.value.trim(), withAlb);
           K.closeOv(el);
         }
       });
-      setMode(mode); paint();
+      paintNote(); paint();
       if (image) addFiles(Array.isArray(image) ? image : [image]);
       if (src === 'camera') pick('camera');
     }
@@ -332,16 +321,16 @@
       th[who] = (th[who] || []).map(function (m) { return ids.indexOf(m.id) >= 0 ? Object.assign({}, m, typeof f === 'function' ? f(m, ids.indexOf(m.id)) : f) : m; });
       inst.setState({ threads: th });
     }
-    function send(who, cells, caption, mode, withAlb) {
+    function send(who, cells, caption, withAlb) {
       var conv = K.convOf(who), n = cells.length;
       if (!conv) { flash('這段聊天還沒有接上'); return; }
-      var job = { id: rid('L'), op: rid('p_'), who: who, conv: conv.id, owner: W.draftOwner && W.draftOwner(), caption: caption, mode: mode, cells: cells };
+      var job = { id: rid('L'), op: rid('p_'), who: who, conv: conv.id, owner: W.draftOwner && W.draftOwner(), caption: caption, cells: cells };
       cells.forEach(function (c) {
         if (c.vid) { c.key = rid('v_'); live[c.key] = c.file; }
         c.send = withAlb && c.alb ? Object.assign({}, c.alb, { ctx: c.ctx.map(function (l) { return l.id; }) }) : null;
       });
       var add = inst.push(who, cells.map(function (c, i) {
-        return { from: 'me', pic: c.url, upl: true, text: i === n - 1 ? caption || (mode === 'ocr' ? '（請 TA 讀出圖片文字）' : '') : '', grp: n > 1 ? { id: job.id, i: i + 1, n: n } : null,
+        return { from: 'me', pic: c.url, upl: true, text: i === n - 1 ? caption : '', grp: n > 1 ? { id: job.id, i: i + 1, n: n } : null,
           vid: c.vid ? { dur: c.vid.dur, w: c.vid.w, h: c.vid.h, key: c.key } : null, alb: c.send };
       }));
       job.ids = add.map(function (m) { return m.id; });
@@ -349,23 +338,12 @@
       run(job);
     }
     function run(job) {
-      var cells = job.cells, pics = cells.filter(function (c) { return !c.vid; }), vids = cells.length - pics.length, O = window.WarmthOCR;
+      var cells = job.cells, pics = cells.filter(function (c) { return !c.vid; }), vids = cells.length - pics.length;
       var small = pics.length > 4 ? { maxSide: 1280, quality: 0.82 } : null, per = vids > 4 ? 2 : FRAMES;
-      return K.sees(job.who).then(function (seeOK) {
-        // 讀圖上的字：讀字模式一定讀；TA 看不懂圖時照設定讀，讀到的字是 TA 唯一的線索；看得懂圖就不等，讀好再補
-        var want = !!O && pics.length > 0 && (job.mode === 'ocr' || O.ready(seeOK ? 'photo' : 'novision')), warm = false;
-        if (want && job.mode === 'ocr' && !(O.engineReady ? O.engineReady() : O.ready()) && !(O.localWarm && O.localWarm())) { warm = true; flash('第一次讀字要下載辨識資料，請稍等一下'); }
-        var ends = Date.now() + (job.mode === 'ocr' ? 45000 : want && !seeOK ? Math.min(25000, 9000 + (pics.length - 1) * 2500) : 0);
+      return Promise.resolve().then(function () {
         return cells.reduce(function (pr, c) {
           return pr.then(function () { return c.done ? null : one(c); });
-        }, Promise.resolve()).then(function () {
-          if (!want) return null;
-          var ocrs = pics.reduce(function (o, c) {   // 一張一張讀，免費額度才不會一下子撞滿
-            c.ocrP = o.last = o.last.then(function () { return c.ocr != null ? c.ocr : O.read(c.sent, { kind: job.mode === 'ocr' ? 'doc' : 'photo', noLocal: job.mode !== 'ocr' }).then(function (x) { return c.ocr = x && x.text || ''; }, function () { return ''; }); });
-            return o;
-          }, { last: Promise.resolve() }).last;
-          return ends > Date.now() ? Promise.race([ocrs, sleep(ends - Date.now())]) : null;
-        }).then(function () { return want; });
+        }, Promise.resolve());
         function one(c) {
           if (c.vid) {
             var fr = c.vid.frames.length > per ? [c.vid.frames[0], c.vid.frames[c.vid.frames.length - 1]] : c.vid.frames;
@@ -376,21 +354,16 @@
               });
             });
           }
-          var prep = job.mode === 'ocr' ? Promise.resolve(c.doc) : K.prepPic(c.file || c.doc, 'chat', small).then(function (r) { return r && r.ok ? r.blob : c.doc; });
-          return prep.then(function (b) { c.sent = b; return K.upload(b); }).then(function (u) { c.done = { url: u }; });
+          var prep = K.prepPic(c.file || c.doc, 'chat', small).then(function (r) { return r && r.ok ? r.blob : c.doc; });
+          return prep.then(K.upload).then(function (u) { c.done = { url: u }; });
         }
-      }).then(function (want) {
+      }).then(function () {
         if (W.draftOwner && job.owner !== W.draftOwner()) throw new Error('已經換了身分');
         patch(job.who, job.ids, function (m, i) { return { upUrl: cells[i].done.url }; });
-        var body = { images: cells.map(function (c) { var o = Object.assign({}, c.done); if (c.ocr) o.ocr = c.ocr; if (c.send) o.album = c.send; return o; }),
-          text: job.mode === 'ocr' ? (job.caption ? job.caption + '\n' : '') + OCR_ASK : job.caption, operationId: job.op };
-        var had = pics.map(function (c) { return !!c.ocr; });
+        var body = { images: cells.map(function (c) { var o = Object.assign({}, c.done); if (c.send) o.album = c.send; return o; }),
+          text: job.caption, operationId: job.op };
         return W.api('/api/conversations/' + encodeURIComponent(job.conv) + '/messages', { body: body }).then(function (msg) {
           if (!msg || !msg.id) throw new Error('沒有確認送達');
-          var rows = threadOf(job.who), sid = job.ids.map(function (id) { var m = rows.find(function (x) { return x.id === id; }); return m && m.sid || ''; });
-          sid[sid.length - 1] = msg.id;
-          // 字晚到：補進那一則，之後的對話與記憶整理都拿得到
-          if (want) pics.forEach(function (c, k) { if (!had[k] && c.ocrP) c.ocrP.then(function (t) { var s = sid[cells.indexOf(c)]; if (t && s) W.api('/api/messages/' + encodeURIComponent(s) + '/ocr', { method: 'PUT', body: { ocr: t } }).catch(function () { /* 補不進去就算了 */ }); }); });
           delete jobs[job.id];
           return msg;
         });

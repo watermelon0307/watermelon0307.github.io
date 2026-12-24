@@ -3997,7 +3997,7 @@
   }
 
   // ============================================================
-  // 聊天室加強（chat-plus.js）：照片（看圖、讀字）、語音訊息播放、按住說話、紅包打開動畫與封面、轉帳、AI 的卡片
+  // 聊天室加強（chat-plus.js）：照片（看圖）、語音訊息播放、按住說話、紅包打開動畫與封面、轉帳、AI 的卡片
   // ============================================================
   function loadScript(src, ordered) {
     var have = document.querySelector('script[data-wos-src="' + src + '"]');
@@ -4058,7 +4058,7 @@
       if (window.WXT && window.WXT.guard) window.WXT.guard(W);
       // 第一個長按就要能引用和多選，別串行等待十一次網路往返。
       return Promise.all([
-        'bond.js','emoji-art.js','emoji.js','ocr.js','pinch-view.js',
+        'bond.js','emoji-art.js','emoji.js','pinch-view.js',
         'chat-plus.js','chat-pics.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
       ].map(function (src) { return loadScript(src, true); }));
     }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-files.js'); }).then(function () { return loadScript('chat-docs.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('chat-channels.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })

@@ -3,7 +3,7 @@
    用法：node tools/chat-pics-test/chat-pics.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置）
    做的事：示範帳號進 App → 接上假模型（只在測試瀏覽器裡）→ 建角色 → 一次選 5 張照片和 1 段影片 → 只跑一次回覆、模型收到整批的圖和影片畫面 →
    疊成一疊：左右撥、展開、收起、看大圖、播影片、影片不在這台裝置 → 重新載入後還在 → 從餘溫相簿挑，名字／時間／當時的對話進提示詞、刪掉的那句不再帶 →
-   模型一次只收 2 張：減張數重送並記住 → 沒送出去可以重送、不會重複 → 看不到圖的模型 → Claude 格式的模型 → 一次貼上好幾張 → 相簿「傳給 TA」整批 → 9 個上限、外部網址、重複送出 → 別的角色的名字不外流 → 二十四種排版 → 幾種排版與寬度。 */
+   模型一次只收 2 張：減張數重送並記住 → 沒送出去可以重送、不會重複 → 看不到圖的模型 → Claude 格式的模型 → 一次貼上好幾張 → 相簿「傳給 TA」整批 → 9 個上限、外部網址、重複送出 → 別的角色的名字不外流 → 每一種排版 → 幾種排版與寬度。 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -118,7 +118,7 @@ const video = async (p, name) => ({ name, mimeType: 'video/webm', buffer: Buffer
   await new Promise((q) => { r.onstop = q; r.stop(); });
   const u = new Uint8Array(await new Blob(ch).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s);
 }, drawIn), 'base64') });
-const openPanel = (mf) => mf.evaluate(() => { const i = WOS.instance(); i.__pics.open(i.state.who, 'look', ''); }).then(() => mf.waitForSelector('.pk-sheet.xp-in', { timeout: 5000 }));
+const openPanel = (mf) => mf.evaluate(() => { const i = WOS.instance(); i.__pics.open(i.state.who, ''); }).then(() => mf.waitForSelector('.pk-sheet.xp-in', { timeout: 5000 }));
 const ready = (mf, n) => mf.waitForFunction((n) => document.querySelectorAll('.pk-box .pk-c img').length === n && !document.querySelector('.pk-sheet [data-x="send"]').disabled, n, { timeout: 45000 });
 const rows = async (p, cid) => (await api(p, '/api/conversations/' + cid + '/messages?limit=100')).body;
 // 等到連續 7 秒沒有新的請求（連發的訊息會先等一下才回）
@@ -350,7 +350,7 @@ async function run() {
   }, vid.buffer.toString('base64'));
   eq(cut, { n: 4, dark: 0 }, '沒有 loadeddata 也取得到畫面，而且不是全黑');
 
-  console.log('\n二十四種排版');
+  console.log('\n每一種排版');
   await mf.waitForSelector('.pk-stack', { timeout: 15000 }); const bad = [], ids = await mf.evaluate(() => WCS.list ? WCS.list.map((x) => x.id) : []);
   for (const id of ids) for (const nt of [false, true]) {
     await night(p, nt);
@@ -367,7 +367,7 @@ async function run() {
     if (initial.ct < 4.5) bad.push([id, nt ? '夜' : '日', '切換時', initial]);
     if (!g.in || !g.size || g.ct < 4.5) bad.push([id, nt ? '夜' : '日', g]); if (process.env.CHAT_ALL) await shot(p, 'all-' + id + (nt ? '-night' : ''));
   }
-  ok(ids.length === 24 && !bad.length, '每一種日夜都不超出、按得到、換張和展開看得清楚', { n: ids.length, bad }); await mf.evaluate(() => WCS.set('warmth')); await night(p, false);
+  ok(ids.length >= 43 && !bad.length, '每一種日夜都不超出、按得到、換張和展開看得清楚', { n: ids.length, bad }); await mf.evaluate(() => WCS.set('warmth')); await night(p, false);
 
   console.log('\n不同排版、不同寬度');
   mf = await page(p, 'Main.dc.html'); await sleep(800);

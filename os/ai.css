@@ -186,7 +186,7 @@ details.adv[open] summary::before { content: "－ "; }
   #airoot * { transition-duration: .01s !important; animation: none !important; }
 }
 
-/* 圖片文字辨識：後端狀態 */
+/* 服務有沒有連上 */
 .oc-srv { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border-radius: 14px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(190, 215, 255, .12); }
 .oc-srv .d { width: 9px; height: 9px; flex: none; margin-top: 6px; border-radius: 50%; background: #8FA0C8; }
 .oc-srv span { min-width: 0; }
@@ -195,8 +195,6 @@ details.adv[open] summary::before { content: "－ "; }
 .oc-srv.ok { background: rgba(127, 227, 189, .08); box-shadow: inset 0 0 0 1px rgba(127, 227, 189, .3); }
 .oc-srv.ok .d { background: #7FE3BD; box-shadow: 0 0 10px rgba(127, 227, 189, .8); }
 .oc-srv.warn .d { background: #FFC98A; }
-/* 讀字：什麼時候讀（三選一，一列一個；圓點是選中的記號，不靠顏色也看得出來） */
-.oc-h { margin: 16px 2px 8px; font-size: 12px; font-weight: 750; color: var(--sub); }
 /* 自己填模型的服務：看得懂圖片 */
 .switch.vis small { line-height: 1.45; color: var(--sub); }
 .oc-srv.bad .d { background: #FF8EA2; }

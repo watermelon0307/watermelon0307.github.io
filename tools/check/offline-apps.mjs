@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 
 const title='離線世界書測試';
 const files=[
-  'yw-cloud-save.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-idn.js',
+  'yw-cloud-save.js','os/mcp-vault.js','os/mcp.js','yw-idn.js',
   'os/Connect.html','os/connect.css?v=20261216-mobile1','os/mcp.js?v=20261216-mobile1',
   'os/mcp-cards.js?v=20261215-flow3','os/didi.js?v=20261216-mobile1',
   'os/connect-mobile.js?v=20261216-mobile1','os/connect-rest.js','os/rest-tools.mjs','os/connect.js?v=20261216-mobile1',

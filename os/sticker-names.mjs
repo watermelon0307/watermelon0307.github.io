@@ -192,7 +192,7 @@ export async function describe(app,ids,tools,{individual=false,signal}={}) {
     } catch(e) { throw providerError(e); }
     check();
     const results = parseNames(output,cells);
-    if (!results.size) throw error('unverified','無法核對圖片和 AI 回覆。請確認模型支援看圖，或改用「讀圖上的字」',422);
+    if (!results.size) throw error('unverified','無法核對圖片和 AI 回覆。請確認模型支援看圖',422);
     items.push(...save(app,cells,results,tools,individual));
     return {items};
   } finally {

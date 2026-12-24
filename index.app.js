@@ -58484,13 +58484,6 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!t10) return c.json({ error: "沒有文字可以存" }, 400);
     const { noText: _n, ...m } = f.meta, saved = pa(A, f.id, t10, m);
     return ywSourceChanged(A, f.conversationId, f.id), c.json(saved);
-  }), i.put("/api/messages/:id/ocr", async (c) => {
-    const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id"));
-    if (!d) return c.json({ error: "找不到這則訊息" }, 404);
-    const f = ea(d);
-    if (f.kind !== "image") return c.json({ error: "這則訊息不是照片" }, 400);
-    const t10 = String(E.ocr ?? "").trim().slice(0, 4e3), { ocr: _o2, ...m } = f.meta;
-    return c.json(pa(A, f.id, f.content, t10 ? { ...m, ocr: t10 } : m));
   }), i.get("/api/characters/:id/sees", (c) => c.json(ywNI.sees(A, c.req.param("id")))), i.post("/api/providers/test-vision", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = E.id ? A.llm.configs().find((y) => y.id === E.id) : void 0, m=ywProbeSettings(d,E);
     if (!m.apiKey) return c.json({ ok: false, vision: null, error: "還沒有金鑰" });

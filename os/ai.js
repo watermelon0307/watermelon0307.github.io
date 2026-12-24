@@ -8,8 +8,7 @@
    圖示是原創的（不是各家的官方 logo）；每一家都可以換成自己的圖片，存在這台裝置的 localStorage warmth.ai.icons。
    另外一區：TA 傳的照片（OpenAI Images 相容服務）。聲音的金鑰在「設定 → 聲音與通話 → 聲音服務」（Voice.html#services），這裡只留一列連過去。
    自己填模型名稱的服務（中轉站、開源與聚合）：有「看得懂圖片」開關。先照模型名稱猜，測試連線成功後用兩張純色圖實測
-   （/api/providers/test-vision：兩種顏色都答對才算看得懂；很多中轉站收了圖回 200 但把圖丟掉，所以不看有沒有回 200）。
-   圖片文字辨識：每張照片、表情包都讀（12/12 拿掉「什麼時候讀」）；用哪一種辨識在進階。 */
+   （/api/providers/test-vision：兩種顏色都答對才算看得懂；很多中轉站收了圖回 200 但把圖丟掉，所以不看有沒有回 200）。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -323,54 +322,7 @@
     // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
     h += sec('聲音');
     h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">在「聲音與通話」連接 ElevenLabs、Fish Audio</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
-    // 圖片文字辨識（OCR）：每張都讀（她 12/12：刪掉「什麼時候讀」）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
-    var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
-    var OCM = [['auto', '自動', ''], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '不出這台裝置']];
-    h += sec('圖片文字辨識');
-    h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">你傳的每張照片、上傳的表情包都會把字抄出來給 TA。TA 的模型看得懂圖時，照片直接給它看，不用等讀字。</p>' +
-      '<div class="oc-srv" id="oc-srv" aria-live="polite"><i class="d"></i><span><b>後端辨識</b><small>檢查中…</small></span></div>' +
-      '<p class="note" id="oc-when-note" style="margin:10px 2px 0">' + esc(ocWhenNote('all', oc)) + '</p>' +
-      '<details class="adv"><summary>進階：用哪一種辨識</summary>' +
-      '<div class="chips" role="radiogroup" aria-label="用哪一種辨識" data-wk-capsule="ai-ocmode" style="margin:6px 0 4px">' + OCM.map(function (x) {
-        return '<button type="button" class="chip" role="radio" data-act="oc-mode" data-v="' + x[0] + '" aria-pressed="' + (oc.mode === x[0]) + '" aria-checked="' + (oc.mode === x[0]) + '">' + esc(x[1]) + (x[2] ? '<i>' + esc(x[2]) + '</i>' : '') + '</button>';
-      }).join('') + '</div>' +
-      '<p class="note" id="oc-mode-note" style="margin:6px 2px 0">' + esc(ocModeNote(oc.mode)) + '</p></details>' +
-      '<div style="margin-top:14px">' + field('oc-key', 'Google API Key<em>' + (oc.key ? '（已設定' + (oc.engine ? '・' + esc(OC.engineName(oc.engine)) : '') + '）' : '（選填，備用）') + '</em>', oc.key, 'AIza…', 'text', true) +
-      field('oc-url', '自建後端網址<em>（選填，例如 EasyOCR）</em>', oc.server || '', 'https://你的機器:8000/ocr', 'text') + '</div>' +
-      '<div class="row2"><button type="button" class="btn" data-act="oc-test">測試辨識</button><button type="button" class="btn p" data-act="oc-save">儲存</button></div><div id="oc-res" aria-live="polite"></div>' +
-      '<p class="note" style="margin:12px 2px 0">後端的 Google 金鑰放在 Supabase，不會出現在網頁裡，換手機、加到主畫面都不用再貼。<a class="lnk" href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/supabase/functions/ocr/README.md" target="_blank" rel="noopener">怎麼架後端</a></p></div>';
     m.innerHTML = h;
-    paintOcrServer();
-  }
-  // 「什麼時候讀」下面那一行：照「用哪一種辨識」講照片實際送去哪裡
-  function ocWhenNote(w, c) {
-    if (w === 'tap') return '照片不會自動送去讀字。';
-    c = c || {};
-    var OC = window.WarmthOCR, nat = OC && OC.nativeReady && OC.nativeReady(), free = 'Gemini 的免費層金鑰，內容可能被 Google 拿去改進產品，私人照片建議用付費層。';
-    var head = nat ? '先用這台裝置內建的讀字（不出手機）；不能用時，' : '';
-    if (c.mode === 'local') return nat ? '只用這台裝置內建的讀字（不出手機）。' : '離線辨識不會自動讀。要自動讀，請在下面的進階改成「自動」。';
-    if (c.mode === 'key') return head + (c.key ? '會用這台裝置的 Google 金鑰，直接把照片送到 Google（Vision 或 Gemini），不經過餘溫。' + free : '要先在下面貼這台裝置的 Google 金鑰才會自動讀。');
-    if (c.server) return head + '會把照片送到你填的自建後端' + (c.mode === 'auto' && c.key ? '；連不到時改用這台裝置的 Google 金鑰直接送到 Google。' : '。');
-    return head + '會把照片經過餘溫的 Supabase 函式送到 Google（Vision 或 Gemini）；要先登入餘溫。' + (c.mode === 'auto' && c.key ? '後端不能用時，改用這台裝置的 Google 金鑰直接送。' : '') + free;
-  }
-  function ocModeNote(m) {
-    return m === 'server' ? '只用後端：後端不能用時會直接告訴你原因。'
-      : m === 'key' ? '用這台裝置貼的 Google 金鑰讀字（金鑰只存在這個瀏覽器）。沒貼金鑰就改用離線辨識。'
-      : m === 'local' ? '在這台裝置上讀字，不用網路以外的服務；第一次要下載約 10MB 的辨識資料，中文準確度普通。離線辨識不會自動讀，只在按「讀出圖片文字」時用。'
-      : '先用後端；後端還沒架好或連不到時，改用這台裝置的金鑰，再不行就用離線辨識（離線辨識只在你按的時候用）。';
-  }
-  function paintOcrServer() {
-    var box = $('#oc-srv'), OC = window.WarmthOCR;
-    if (!box || !OC || !OC.serverStatus) return;
-    var put = function (cls, t) { box.className = 'oc-srv ' + cls; box.querySelector('small').textContent = t; };
-    OC.serverStatus().then(function (r) {
-      var st = r && r.state;
-      if (st === 'ok') put('ok', '已連上（' + (r.engine === 'gemini' ? 'Gemini' : r.engine === 'vision' ? 'Google Vision' : 'Google Vision，不能用時改用 Gemini') + '）');
-      else if (st === 'nokey') put('warn', '後端已經架好，但還沒設定 GOOGLE_API_KEY（Supabase → Edge Functions → Secrets）');
-      else if (st === 'auth') put('warn', '要先登入餘溫才能用後端');
-      else if (st === 'off') put('bad', '這個網站沒有設定後端');
-      else put('bad', '還沒架好或暫時連不到：先用這台裝置的金鑰或離線辨識');
-    }, function () { put('bad', '暫時連不到後端'); });
   }
   function sec(t, id) { return '<h2 class="sec"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t) + '</h2>'; }
   // 從別的畫面指到某一區（TA 的手機「去設定生圖服務」→ AI.html#photos）：第一次畫好之後捲過去
@@ -639,17 +591,12 @@
     if (ed.vis && ed.vis.by === 'guess') ed.vis.on = VISION_RE.test(ed.model || '');
   }
   // 「看得懂圖片」：猜的、實測的、她自己切的，各有一句話
-  // 看不到圖時，照片實際上會送出什麼（讀字設定允許自動讀、而且有馬上能用的辨識，才有圖上的字）
-  function blindTail() {
-    var O = window.WarmthOCR, ocr = !!O && O.ready && O.ready('novision');
-    return ocr ? '照片會改送你寫的話和圖上的字' : '照片只會送出你寫的話';
-  }
   function visNote() {
     var v = ed && ed.vis;
     if (!v) return '';
     if (ed.visBusy) return '實測中：給它看兩張純色圖，請它說顏色…';
-    if (v.by === 'test') return v.on ? '實測過：兩種顏色都答對，照片會直接給它看' : '實測過：認不出顏色，' + blindTail();
-    if (v.by === 'user') return v.on ? '你自己打開的：照片會直接給它看' : '你自己關掉的：' + blindTail();
+    if (v.by === 'test') return v.on ? '實測過：兩種顏色都答對，照片會直接給它看' : '實測過：認不出顏色，照片只會送出你寫的話';
+    if (v.by === 'user') return v.on ? '你自己打開的：照片會直接給它看' : '你自己關掉的：照片只會送出你寫的話';
     if (v.by === 'testfail') return '這次沒辦法實測' + (v.err ? '（' + String(v.err).slice(0, 40) + '）' : '') + '，先照模型名稱判斷';
     if (v.by === 'guess') return (v.on ? '照模型名稱猜：看得懂' : '照模型名稱猜：只看得懂文字') + '。測試連線時會用兩張純色圖實測';
     return '測試連線時會用兩張純色圖實測';
@@ -768,7 +715,7 @@
         box.insertAdjacentHTML('beforeend', '<div class="result wait vis-r">實測看不看得懂圖片…</div>');
         return api('/api/providers/test-vision', { body: { id: id } }).then(function (v) {
           var el = box.querySelector('.vis-r'); if (!el) return;
-          if (v && v.ok && typeof v.vision === 'boolean') { el.className = 'result ' + (v.vision ? 'ok' : 'bad') + ' vis-r'; el.textContent = v.vision ? '看得懂圖片：兩種顏色都答對' : '看不到圖片：認不出顏色，' + blindTail(); visMark(id); bump(); load(); }
+          if (v && v.ok && typeof v.vision === 'boolean') { el.className = 'result ' + (v.vision ? 'ok' : 'bad') + ' vis-r'; el.textContent = v.vision ? '看得懂圖片：兩種顏色都答對' : '看不到圖片：認不出顏色，照片只會送出你寫的話'; visMark(id); bump(); load(); }
           else { el.className = 'result bad vis-r'; el.textContent = '這次沒辦法實測看圖' + (v && v.error ? '：' + String(v.error).slice(0, 60) : ''); }
         });
       }).catch(function (er) { box.innerHTML = resultHtml({ ok: false, error: { message: er.message } }); });
@@ -810,29 +757,6 @@
         if (a === 'im-save') { res.innerHTML = '<div class="result ok">已儲存</div>'; return; }
         return api('/api/settings/image/test', { body: {} }).then(function (t) { res.innerHTML = '<div class="result ' + (t && t.ok ? 'ok' : 'bad') + '">' + esc((t && t.message) || '沒有回應') + '</div>'; });
       }).catch(function (er) { res.innerHTML = '<div class="result bad">' + esc(er.message) + '</div>'; });
-    }
-    else if (a === 'oc-mode') {
-      var OCm = window.WarmthOCR, v = b.getAttribute('data-v');
-      if (!OCm) return;
-      OCm.setConfig({ mode: v });
-      Array.prototype.forEach.call(document.querySelectorAll('[data-act=oc-mode]'), function (x) { var on = x.getAttribute('data-v') === v; x.setAttribute('aria-pressed', String(on)); x.setAttribute('aria-checked', String(on)); });
-      var nt = $('#oc-mode-note'); if (nt) nt.textContent = ocModeNote(v);
-      var wn = $('#oc-when-note'), cw = OCm.config(); if (wn) wn.textContent = ocWhenNote('all', cw);
-    }
-    else if (a === 'oc-save' || a === 'oc-test') {
-      var OCR = window.WarmthOCR, resO = $('#oc-res');
-      if (!OCR) { resO.innerHTML = '<div class="result bad">文字辨識還沒載入，重新打開這頁再試</div>'; return; }
-      var kv = String(($('#oc-key') || {}).value || '').trim();
-      if (kv && !/^AIza[0-9A-Za-z_\-]{20,}$/.test(kv)) { resO.innerHTML = '<div class="result bad">這看起來不像 Google 的 API Key（應該是 AIza 開頭）</div>'; return; }
-      var uv = String(($('#oc-url') || {}).value || '').trim().replace(/\/$/, '');
-      if (uv && !/^https?:\/\//i.test(uv)) { resO.innerHTML = '<div class="result bad">自建後端網址要以 http(s):// 開頭</div>'; return; }
-      var cs = OCR.setConfig({ key: kv, server: uv }), wn2 = $('#oc-when-note'); if (wn2) wn2.textContent = ocWhenNote('all', cs);
-      if (a === 'oc-save') { resO.innerHTML = '<div class="result ok">' + (kv ? '已儲存：後端不能用時，這台裝置會用這把金鑰讀字' : '已儲存（沒有這台裝置的金鑰：後端不能用時改用離線辨識）') + '</div>'; return; }
-      resO.innerHTML = resultHtml('wait');
-      OCR.test().then(function (r) {
-        resO.innerHTML = '<div class="result ' + (r.ok ? 'ok' : 'bad') + '">' + (r.ok ? '讀到了（' + esc(OCR.engineName(r.engine, r.via)) + '，' + (r.ms / 1000).toFixed(1) + ' 秒）：「' + esc(String(r.text).replace(/\n/g, ' ').slice(0, 40)) + '」' : '沒有讀到字') + '</div>';
-        paintOcrServer();
-      }).catch(function (er) { resO.innerHTML = '<div class="result bad">' + esc(er && er.message || '辨識失敗') + '</div>'; paintOcrServer(); });
     }
     else if (a === 'go-voice') {
       // 聲音頁已經開在下面時，外殼只會退回去、不會換畫面：先把那一頁換到「聲音服務」（跟 yw-audio.js 的 goVoiceSettings 同一個做法）
