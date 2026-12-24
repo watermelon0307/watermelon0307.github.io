@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {account,openPeer,running,sleep} from './isolated.mjs';
-import {until} from '../casebook-test/web.mjs';
+import {until} from './until.mjs';
 
 const mode=process.env.PRACTICE_MODE||'revOrder';
 const width=Number(process.env.DIRECT_WIDTH||390);

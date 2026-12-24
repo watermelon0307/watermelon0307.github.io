@@ -77,6 +77,6 @@ const run=lab=>withAngel(async page=>{
   console.log('Radio relay',n,'own models, approved prompt, one prior line only, no partial show, save recovery.',show.title);
 });
 if(process.env.KNOWLEDGE_MODEL_FILE){
-  const {withInference}=await import('../knowledge-test/inference.mjs');
+  const {withInference}=await import('../link-test/inference.mjs');
   await withInference(run,{maxTokens:360});
 }else await run();

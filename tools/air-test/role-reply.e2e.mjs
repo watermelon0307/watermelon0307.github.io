@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {running,account} from '../link-test/isolated.mjs';
 import {usage} from '../festival-test/meter.mjs';
-import {withLocalEdge} from '../casebook-test/loopback.mjs';
+import {withLocalEdge} from '../link-test/loopback.mjs';
 import {peers,open,friend,inspect} from './desk-web.mjs';
 
 const width=Number(process.env.AIR_WIDTH||390);

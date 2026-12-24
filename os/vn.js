@@ -380,7 +380,7 @@
 
   // ---------- 後端訊息 → 舞台的格式（群聊、回想載入更早的對話用） ----------
   var PIC_RE = /^(\/uploads\/[\w.-]+|https?:\/\/\S+|data:image\/[\w.+-]+;base64,\S+)$/i;
-  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|付款\s+|音樂\s+|音乐\s+|查崗|代購|美團|美团|工作區|工作区)[^\]]*\]\]/g;   // 手機動作、記帳（os/ledger-agent.js）、查崗（os/snoop.js）、代購（os/shop-agent.js）標記不顯示
+  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|付款\s+|音樂\s+|音乐\s+|查崗|代購|美團|美团|工作區|工作区)[^\]]*\]\]/g;   // 手機動作、記帳（舊訊息）、查崗（os/snoop.js）、代購（os/shop-agent.js）標記不顯示
   PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）也不顯示
   function fromRaw(m) {
     if (!m || m.kind === 'tool' || m.kind === 'thinking') return null;

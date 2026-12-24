@@ -2,7 +2,7 @@
 // Never connect to a public account, microphone, payment service or music host.
 import {running,account} from '../link-test/isolated.mjs';
 import {usage as readMeter} from '../festival-test/meter.mjs';
-import {withLocalEdge} from '../casebook-test/loopback.mjs';
+import {withLocalEdge} from '../link-test/loopback.mjs';
 import {peers,open,friend,inspect} from './desk-web.mjs';
 import assert from 'node:assert/strict';
 

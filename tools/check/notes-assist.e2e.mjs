@@ -2,7 +2,7 @@
 // GGUF model exercises the optional metered-client path when configured.
 import assert from 'node:assert/strict'
 import { withAngel } from './angel-fixture.mjs'
-import { withInference } from '../knowledge-test/inference.mjs'
+import { withInference } from '../link-test/inference.mjs'
 
 const width = Number(process.env.NOTE_WIDTH || 390)
 const height = Number(process.env.NOTE_HEIGHT || 844)

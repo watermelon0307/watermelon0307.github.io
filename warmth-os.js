@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -41,7 +41,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
+    Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
   // 使用者自訂的 App 名稱（主畫面長按「重新命名」）：唯一來源是 Home 的 warmth.home.labels.v1，
@@ -92,9 +92,6 @@
   NAMES.Developer = "開發者控制台";
   NAMES.Quill = "雙人創作室";
   NAMES.Festival = "公開展演";
-  NAMES.Knowledge = "知識庫";
-  NAMES.Casebook = "霧港調查社";
-  NAMES.Isles = "渡星群島";
   NAMES.Voyage = "旅途手帳";
   NAMES.Travel = "旅行";   // 旅行（os/Travel.html）：地球儀、TA 自己去或一起去的旅行與遊記、只存這台裝置的行跡；模組在 os/travel/
   NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用市場取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
@@ -1207,7 +1204,6 @@
     RoundTable: { a: "#CBD6E4", b: "#1C2635", d: "M12 8.5c4.7 0 8.5 1.6 8.5 3.5s-3.8 3.5-8.5 3.5S3.5 13.9 3.5 12s3.8-3.5 8.5-3.5zM12 3.5v2" },
     Werewolf: { a: "#D5BD94", b: "#211B29", d: "M12 3.5a6 6 0 1 0 6 8.2 5 5 0 0 1-6-8.2zM6 18l2.5-2.5M18 18l-2.5-2.5M9 21h6" },
     Wander: { a: "#DCE3EA", b: "#31445C", d: "M11 5.5a7.5 7.5 0 1 0 7.2 9.6M3.5 13H11M11 5.5c-2 2.2-3 4.7-3 7.5s1 5.3 3 7.5c1.2-1.3 2-2.7 2.5-4.2M17.5 3.2a3 3 0 0 1 3 3c0 2.1-3 4.8-3 4.8s-3-2.7-3-4.8a3 3 0 0 1 3-3zM17.5 6.2h.01" },
-    Ledger: { a: "#6C86E6", b: "#1B37A8", d: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM11.3 7.2l5.3 8-9.3-.9zM12 1.8V4M12 20v2.2M1.8 12H4M20 12h2.2M12 11.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" },
     Space: { a: "#8FE3FF", b: "#0B3A7A", d: "M3.5 10.2 12 4l8.5 6.2V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM9 20v-5.5h6V20" },
     BoardClub: { a: "#D9C79C", b: "#1E2B26", d: "M12 3.6a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM10.2 9.4h3.6M10.7 9.4l-1.2 6.1h5l-1.2-6.1M3.6 17.4 12 13.9l8.4 3.5L12 20.9z" },
     Paint: { a: "#FBF2F1", b: "#E9D6EC", d: "M19.5 4.5c-2.6.4-6.3 3.4-9 7.2l2.3 2.3c3.8-2.7 6.8-6.4 6.7-9.5zM10.2 12.3c-1.8 0-3.3 1.4-3.4 3.2-.1 1.6-1 2.6-2.3 3 2.4 1.4 5.7 1 6.9-1.3.6-1.2.4-2.6-.3-3.6z" },
@@ -1219,9 +1215,6 @@
     Developer: { a:"#759FDB", b:"#242A57", d:"M9 7L3 12l6 5m6-10 6 5-6 5M14 3l-4 18" },
     Quill: { a: "#779FD0", b: "#243E77", d: "M5 18c1-8 6-14 16-15l-2 6-5 2h4c-3 5-8 7-13 7zM3 21l11-12M11 21h10" },
     Festival: { a: "#E1A06D", b: "#722C59", d: "M3 5h18v14H3zM4 6q6 4 1 10v3M20 6q-6 4-1 10v3M12 7.5l1.4 3.1 3.1.3-2.3 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.3-2.2 3.1-.3Z" },
-    Knowledge: { a: "#A9D8DF", b: "#3454A1", d: "M9 5.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM21 12a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM11 18.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM8.6 7l6.8 3.5M10.5 17l5-3.5M6.5 8.5l1 7" },
-    Casebook: { a: "#4FA0A3", b: "#15324D", d: "M17.5 10a7 7 0 1 0-14 0 7 7 0 0 0 14 0Zm-2 5 6 6M7 11l3-3h4" },
-    Isles: { a: "#93D1C4", b: "#1B6171", d: "M12 3v12H3l9-12Zm3 4v8h6l-6-8ZM3 18h18l-3 3H6l-3-3Z" },
     Travel: { a: "#F3D9BE", b: "#3E6C86", d: "M12 4a8 8 0 1 0 5.6 13.7M12 4c-2.3 2.3-3.4 4.9-3.4 8s1.1 5.7 3.4 8M4.3 9.3h8.4M4.3 14.7h9.2M12 4c1 1 1.8 2.1 2.4 3.2M20.5 6.2l-6.2 6.1 2 .8.8 2.1z" },
     Voyage: { a: "#A8E1DC", b: "#3B789B", d: "M7 4.5H5.5C4.1 4.5 3 5.6 3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2.5 2.5 0 0 0-2.5-2.5H17M8 20V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M11 11l1-2 1 2-1 2-1-2Z" },
     Play: { a: "#DDF1D4", b: "#225E51", d: "M8 5h8c2.4 0 3.8 2 4.6 5l1.3 6a3 3 0 0 1-5.1 2.7L14.3 16H9.7l-2.5 2.7A3 3 0 0 1 2.1 16l1.3-6C4 7 5.6 5 8 5ZM6.5 10.5h4m-2-2v4M15 11.5h.12M17.3 9h.12" },
@@ -1261,8 +1254,6 @@
     fr.className = "wos-frame";
     fr.title = nameOf(page);
     fr.allow = "autoplay; camera; microphone; display-capture; speaker-selection; clipboard-read; clipboard-write; fullscreen; picture-in-picture; web-share";
-    if (page === "Knowledge" || page === "Casebook") fr.allow = "camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'; payment 'none'";
-    if (page === "Isles") fr.allow = "autoplay; fullscreen; xr-spatial-tracking; camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'; payment 'none'";
     const shade = document.createElement("i");
     shade.className = "wos-shade";
     const body = document.createElement("div");   // 內容（畫面＋開啟畫面）：放大縮小時反向縮放，只用 transform 就能裁出圖示的形狀
@@ -4485,7 +4476,7 @@
       if(!deskOwner || window.YWIdn?.isCurrent?.()===false)return null;
       return {owner:deskOwner,active:activeDesk,desks:rec.desks.map(({id,name})=>({id,name}))};
     },
-    /** 這一頁（Main、Ledger…）能不能放進虛擬桌面、工作區、啟動還原：主畫面 A 表裡的、不是遊戲或 3D 頁 */
+    /** 這一頁（Main、Notes…）能不能放進虛擬桌面、工作區、啟動還原：主畫面 A 表裡的、不是遊戲或 3D 頁 */
     canPlaceOnDesktop: (page) => deskable(String(page || "")),
     // 主畫面改名後同步：只收字串、最多 20 字；已開的視窗標題、拖曳列、無障礙名稱立即更新
     setAppNames: (map) => {

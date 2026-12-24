@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {withMeetings} from './angel-dialogue-fixture.mjs';
-import {withInference} from '../knowledge-test/inference.mjs';
+import {withInference} from '../link-test/inference.mjs';
 const dir=process.env.OUTING_SHOTS;
 const width=Number(process.env.OUTING_WIDTH)||390;
 const height=Number(process.env.OUTING_HEIGHT)||844;

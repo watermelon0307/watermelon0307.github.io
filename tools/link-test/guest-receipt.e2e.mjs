@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {account,openPeer,running} from './isolated.mjs'
-import {until} from '../casebook-test/web.mjs'
-import {withLocalEdge} from '../casebook-test/loopback.mjs'
+import {until} from './until.mjs'
+import {withLocalEdge} from './loopback.mjs'
 
 const base=process.env.LOCAL_SUPABASE_URL
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)

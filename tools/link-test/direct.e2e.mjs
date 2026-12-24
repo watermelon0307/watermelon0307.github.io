@@ -5,9 +5,9 @@ import {randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import {mkdir} from 'node:fs/promises';
 import {openPeer,account,sleep,running} from './isolated.mjs';
-import {until} from '../casebook-test/web.mjs';
+import {until} from './until.mjs';
 import {verifyPair,pairPhoto} from './paired-view.mjs';
-import {withLocalEdge} from '../casebook-test/loopback.mjs';
+import {withLocalEdge} from './loopback.mjs';
 
 const base=process.env.LOCAL_SUPABASE_URL;
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);

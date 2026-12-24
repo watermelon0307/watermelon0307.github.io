@@ -2,7 +2,7 @@
 // No microphone, camera, outside endpoints, remote user profiles or credentials.
 import {running,account} from '../link-test/isolated.mjs';
 import {usage} from '../festival-test/meter.mjs';
-import {withLocalEdge} from '../casebook-test/loopback.mjs';
+import {withLocalEdge} from '../link-test/loopback.mjs';
 import {peers,open,friend,inspect,note} from './desk-web.mjs';
 import assert from 'node:assert/strict';
 async function prepare(actor){

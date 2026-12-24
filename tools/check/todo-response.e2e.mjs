@@ -1,7 +1,7 @@
 // Exercise the actual local routes, assistant contact gate, SQLite messages
 // and agenda. The provider is a deliberately slow, offline test double.
 import {withAngel} from './angel-fixture.mjs';
-import {withInference} from '../knowledge-test/inference.mjs';
+import {withInference} from '../link-test/inference.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 

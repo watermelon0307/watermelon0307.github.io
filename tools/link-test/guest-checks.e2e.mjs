@@ -2,7 +2,7 @@
 // needed. Both owners have a real heartbeat and the server must defer.
 import assert from 'node:assert/strict'
 import { account, openPeer, running, sleep } from './isolated.mjs'
-import { until } from '../casebook-test/web.mjs'
+import { until } from './until.mjs'
 
 const base=process.env.LOCAL_SUPABASE_URL
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)

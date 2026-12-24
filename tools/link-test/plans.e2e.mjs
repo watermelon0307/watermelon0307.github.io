@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { openPeer, running, account } from './isolated.mjs'
-import { until } from '../casebook-test/web.mjs'
+import { until } from './until.mjs'
 
 const base = process.env.LOCAL_SUPABASE_URL
 assert.match(base || '', /^http:\/\/127\.0\.0\.1:\d+$/)

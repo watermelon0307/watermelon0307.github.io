@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
 import {withAngel} from './angel-fixture.mjs';
-import {withInference} from '../knowledge-test/inference.mjs';
+import {withInference} from '../link-test/inference.mjs';
 
 const run=lab=>withAngel(async page=>{
   const rpc=(path,body)=>page.evaluate(([path,body])=>api(path,body),[path,body]);

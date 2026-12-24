@@ -135,6 +135,6 @@ const run=lab=>withAngel(async (page,origin)=>{
 },{width,height:width>500?1040:844},null,{mobileTouch:true});
 
 if(process.env.KNOWLEDGE_MODEL_FILE){
-  const {withInference}=await import('../knowledge-test/inference.mjs');
+  const {withInference}=await import('../link-test/inference.mjs');
   await withInference(run,{maxTokens:360});
 }else await run();

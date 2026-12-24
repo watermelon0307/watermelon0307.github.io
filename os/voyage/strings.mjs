@@ -1,7 +1,6 @@
 // Traditional Chinese is the canonical key. Translations are loaded with voyage only.
 const rows=`
 新霓市・群組同行|新霓市・群组同行|新霓市・グループでお出かけ|신예시 · 그룹 동행|Neon City · Group outing
-渡星群島|渡星群岛|星渡り諸島|별나루 군도|Starferry Isles
 管理已刪除世界線留下的手帳|管理已删除世界线留下的手帐|削除した世界線の手帳を管理|삭제한 세계선의 수첩 관리|Manage journals from deleted worldlines
 已刪除的世界線|已删除的世界线|削除した世界線|삭제한 세계선|Deleted worldlines
 只列出已刪除的夢。永久移除後，手帳、印章、小屋和海岸線進度都無法復原。備份和另存的檔案不受影響。|只列出已删除的梦。永久移除后，手帐、印章、小屋和海岸线进度都无法恢复。备份和另存的文件不受影响。|削除した夢のみ表示します。手帳、スタンプ、部屋、海岸線の記録を消すと復元できません。バックアップや別に保存したファイルには影響しません。|삭제한 꿈만 표시해요. 수첩, 도장, 집과 해안선 진행 기록을 영구 삭제하면 복구할 수 없어요. 백업과 별도 저장한 파일은 유지돼요.|Only deleted dreams are listed. Removing a journal permanently deletes its stamps, room and Coast progress. Backups and separate files are kept.

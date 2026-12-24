@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { withLocalEdge } from '../casebook-test/loopback.mjs'
+import { withLocalEdge } from './loopback.mjs'
 import { openPeer, running, account } from './isolated.mjs'
-import { until } from '../casebook-test/web.mjs'
+import { until } from './until.mjs'
 
 const persona = '阿澄在手作社編紙船，收集彩色紙。口頭禪是「摺起來！」。討厭弄濕紙船。'
 const style = '常用摺紙來比喻，用繁體中文。'

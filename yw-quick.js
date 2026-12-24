@@ -333,7 +333,7 @@
     F.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
   }
   function bump(n) { if (!F || F.hidden || fc().priv || fc().disp === 'priv') return; var b = document.createElement('em'), r = F.getBoundingClientRect(); b.className = 'yq yq-bump' + (n > 0 ? ' in' : ''); b.textContent = (n > 0 ? '+' : '−') + Q.num(Math.abs(n)); b.style.left = Math.min(innerWidth - 90, Math.max(8, r.left + r.width / 2 - 30)) + 'px'; b.style.top = r.top - 6 + 'px'; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 1900); }
-  function visible() { var f = fc(), c = H.classList; return f.on && !(f.full && (document.fullscreenElement || c.contains('wos-dreaming') || /^(Stage|Abyss|Vapor|Dream|Isles)$/.test(OS().current || ''))) && (f.pages || onChat()) && !document.querySelector('.call, #wos-lock'); }
+  function visible() { var f = fc(), c = H.classList; return f.on && !(f.full && (document.fullscreenElement || c.contains('wos-dreaming') || /^(Stage|Abyss|Vapor|Dream)$/.test(OS().current || ''))) && (f.pages || onChat()) && !document.querySelector('.call, #wos-lock'); }
   /** 頁面裡有面板或確認視窗開著：浮球先退開，不壓在上面 */
   function covered() {
     return Array.prototype.some.call(document.querySelectorAll('iframe'), function (f) {

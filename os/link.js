@@ -127,17 +127,6 @@
   // ---------- 狀態 ----------
   var S = { gate: null, me: null, tab: ls('warmth.link.tab') === 'friends' ? 'friends' : 'msgs', rooms: null, friends: null, reqs: { incoming: [], outgoing: [] }, nav: [{ v: 'home' }], chat: null, pay: null, listW: null };
   function top() { return S.nav[S.nav.length - 1]; }
-  function casebook(b,room){
-    const C=S.chat,user=L.session()?.id;
-    if(!C?.info||!user||!W?.go)return;
-    const group=C.info.kind==='group';
-    if(!group&&!C.info.peer?.friend)return toast('需要先成為好友');
-    const route=room?{game:b.dataset.id}:group?{room:C.id}:{friend:C.info.peer.id};
-    // No nickname, chat text, authorization or join command in the handoff.
-    try{sessionStorage.setItem('warmth.casebook.open',JSON.stringify({...route,at:Date.now(),user}));}catch{}
-    setPanel('');
-    W.go('Casebook.html',b);
-  }
   function pairApp(b,room,quill=false){
     const peer=S.chat?.info?.peer;
     if(!peer?.friend||!L.session()?.id||!W?.go){toast('需要先成為好友');return;}
@@ -1271,10 +1260,8 @@
       }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
       if (C.info?.kind==='group') tools.push(['schedule','揪團約時間','group-plans']);
-      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['grid','渡星群島','group-isles'],['pin','新霓市同行','group-coast']);
+      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['pin','新霓市同行','group-coast']);
       if (C.info?.peer?.friend && W?.go) tools.push(['grid','遊戲中心','play-hub','play-hub'],['draw','雙人創作室','studio-hub','studio-hub']);
-      if ((C.info?.peer?.friend || (C.info?.kind==='group' && C.info.me?.owner)) && W?.go)
-        tools.push(['study','霧港調查社','case-hub','case-hub']);
       if (C.info?.peer?.friend) tools.push(['grid','好友聯機'],['draw','一起畫畫'],['study','一起學習'],['music','一起聽歌'],['play','一起看片',null,'video']);
       if (C.info?.peer?.friend && !L.protectedMode()) tools.push(['phone','語音通話','call-voice'],['camera','視訊通話','call-video']);
       tools.push(['play','文字朗讀','voice-new'], ['packet','紅包','packet-new'],['transfer','轉帳','transfer-new']);
@@ -2997,8 +2984,6 @@
     'create-activity':b=>together.create(b.dataset.type).catch(fail),
     'play-hub': b=>pairApp(b,false),
     'play-room': b=>pairApp(b,true),
-    'case-room': b=>casebook(b,true),
-    'case-hub': b=>casebook(b,false),
     'studio-hub': b=>pairApp(b,false,true),
     'studio-room': b=>pairApp(b,true,true),
     'group-coast': b=>{
@@ -3008,14 +2993,6 @@
       try {sessionStorage.setItem('warmth.coast.open',JSON.stringify({room:C.id,at:Date.now(),user:L.session()?.id}));}catch{}
       setPanel('');
       W.go('Voyage.html',b);
-    },
-    'group-isles': b=>{
-      const C=S.chat;
-      if(!C||C.info?.kind!=='group'||!W?.go)return;
-      // A lobby filter only. Opening or joining needs fresh consent.
-      try {sessionStorage.setItem('warmth.isles.open',JSON.stringify({room:C.id,at:Date.now(),user:L.session()?.id}));}catch{}
-      setPanel('');
-      W.go('Isles.html',b);
     },
     'group-plans':openPlans,
     'group-fm': b=>{

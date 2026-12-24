@@ -329,12 +329,9 @@
     return '<div class="my-chips" role="group" aria-label="分類">' + LIB.CATS.map(function (c) { return '<button data-a="cat" data-v="' + c[0] + '" aria-pressed="' + (S.cat === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>';
   }
   function filtered() { return LIB.list.filter(function (s) { return S.cat === 'all' || (s.cats || []).indexOf(S.cat) >= 0; }); }
-  function onlineCase(){
-    return W && W.go ? '<section class="my-sec"><button class="my-cta" data-a="casebook">' + ic('table') + '<span><b>霧港調查社</b><small>2–6 人真人合作 · 好友、群組與結案卷宗</small></span>' + ic('chev') + '</button></section>' : '';
-  }
   function hallView() {
     return topBar('迷霧劇場', 'WARMTH MYSTERY THEATRE', '<button class="my-ib" data-a="zone" data-z="reception" aria-label="接待大廳">' + ic('info') + '</button>') +
-      '<div class="my-scroll">' + hallStage() + onlineCase() + '<section class="my-sec">' + featured() + '</section>' +
+      '<div class="my-scroll">' + hallStage() + '<section class="my-sec">' + featured() + '</section>' +
       '<section class="my-sec"><h2 class="my-h"><span>劇本</span><small>NOW SHOWING</small></h2>' + catChips() + '<div class="my-cards">' + filtered().map(scriptCard).join('') + '</div></section>' +
       zoneGrid() + '<p class="my-foot-note">迷霧劇場的劇本除了標示「已授權改編」的作品外，都是餘溫原創。AI 玩家只讀得到自己那份角色本。</p></div>';
   }
@@ -357,7 +354,7 @@
     return topBar('推理包廂', 'PRIVATE BOOTH') + '<div class="my-scroll"><section class="my-sec"><button class="my-cta" data-a="create">' + ic('plus') + '<span><b>建立推理包廂</b><small>選劇本、模式、人數、難度與恐怖強度</small></span>' + ic('chev') + '</button></section>' +
       '<section class="my-sec"><h2 class="my-h"><span>進行中</span><small>自動存檔</small></h2>' + (live.length ? '<div class="my-rows">' + live.map(row).join('') + '</div>' : '<p class="my-note">沒有進行中的局。每個階段都會自動存檔，中途離開之後可以在這裡繼續。</p>') + '</section>' +
       '<section class="my-sec"><h2 class="my-h"><span>已結束</span><small>可以復盤</small></h2>' + (done.length ? '<div class="my-rows">' + done.map(row).join('') + '</div>' : '<p class="my-note">還沒有完成的局。</p>') + '</section>' +
-      onlineCase() + '<section class="my-sec"><p class="my-note">公開房間與本機劇本聯機仍在開發中。霧港調查社有獨立案件，既有存檔不會上傳。</p></section></div>';
+      '<section class="my-sec"><p class="my-note">公開房間與本機劇本聯機仍在開發中。</p></section></div>';
   }
   function honorView() {
     var h = honor();
@@ -436,9 +433,9 @@
     h += '<section class="my-sec"><h2 class="my-h"><span>劇本</span></h2><div class="my-pick">' + playable.map(function (x) { return '<button class="my-pk t-' + esc(x.theme || 'manor') + '" data-a="c-sid" data-v="' + esc(x.id) + '" aria-pressed="' + (x.id === d.sid) + '"><b>' + esc(x.title) + '</b><small>' + esc(x.room || '我的劇本') + '</small></button>'; }).join('') + '</div></section>';
     h += '<section class="my-sec"><h2 class="my-h"><span>遊玩模式</span></h2><div class="my-modes">' + (bk ? (s.players.min <= 1 ? [['one', '單人', '照原作單人規則：兩份都由你讀，可以任意順序閱讀', false]] : []).concat([
       ['solo', '雙人：你＋AI 搭檔', 'AI 搭檔只拿到自己那一份，要互相轉述才拼得出真相', false], ['watch', '觀劇模式', '兩位 AI 各自讀自己的劇本、互相討論給你看', false],
-      ['friends', '好友組隊', '本劇本聯機開發中。可從大廳前往霧港調查社。', true]]) : [
+      ['friends', '好友組隊', '本劇本聯機開發中。', true]]) : [
       ['solo', '單人沉浸', 'AI 補足所有席位，你扮演其中一位', false], ['watch', '觀劇模式', 'AI 自己推理給你看，你坐在觀眾席', false],
-      ['friends', '好友組隊', '本劇本聯機開發中。可從大廳前往霧港調查社。', true], ['public', '公開房間', '開發中', true]
+      ['friends', '好友組隊', '本劇本聯機開發中。', true], ['public', '公開房間', '開發中', true]
     ]).map(function (m) { return '<button class="my-mode" data-a="c-mode" data-v="' + m[0] + '" aria-pressed="' + (d.mode === m[0]) + '"' + (m[3] ? ' disabled' : '') + '><b>' + m[1] + (m[3] ? '<em>即將開放</em>' : '') + '</b><small>' + m[2] + '</small></button>'; }).join('') + '</div></section>';
     var ns = []; for (var n = s.players.min; n <= Math.min(s.players.max, s.roles.length); n++) ns.push([n, n + ' 人']);
     if (bk) h += '<section class="my-sec"><div class="my-fld"><span>人數</span><small class="my-note">' + (s.players.min === s.players.max ? '這本固定 ' + s.players.max + ' 人。' : '這本 ' + s.players.min + '–' + s.players.max + ' 人：依上面選的模式。') + '原作是實體推理遊戲，照原作的閱讀順序一步一步拿紙本；主持詞照稿，不花 AI。</small></div>' +
@@ -577,7 +574,6 @@
       case 'sheet-x': return closeSheet();
       case 'cat': S.cat = b.getAttribute('data-v'); var sc = view.querySelector('.my-scroll'), top = sc ? sc.scrollTop : 0; render(); var sc2 = view.querySelector('.my-scroll'); if (sc2) sc2.scrollTop = top; return;
       case 'open': return openScript(b.getAttribute('data-s'));
-      case 'casebook': if (W && W.go) W.go('Casebook.html', b); return;
       case 'zone': closeSheet(); return zone(b.getAttribute('data-z'));
       case 'ai-setup': if (W && W.go) W.go('AI.html'); return;
       case 'create': closeSheet(); S.draft = newDraft(b.getAttribute('data-s') || 'whiterabbit'); S.screen = 'create'; render(); AI.check().then(function () { if (S.screen === 'create') render(); }); return;

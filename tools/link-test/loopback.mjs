@@ -3,7 +3,7 @@
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
-import {withInference} from '../knowledge-test/inference.mjs';
+import {withInference} from './inference.mjs';
 
 export const withLocalEdge=(fn,{cancellable=false,streamChunks=false}={})=>withInference(async lab=>{
   assert.match(process.env.LOCAL_SUPABASE_URL||'',/^http:\/\/127\.0\.0\.1:\d+$/);

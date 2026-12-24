@@ -115,7 +115,7 @@ function render() {
     ${state.q&&button('reset',t('reset'))}
   </form>
   ${!state.trash&&h`<div class="row">
-    ${button('folder',t('newFolder'))}${button('text',t('newFile'),'primary')}${button('knowledge',t('knowledge'))}${button('github','GitHub')}
+    ${button('folder',t('newFolder'))}${button('text',t('newFile'),'primary')}${button('github','GitHub')}
     <label class="file">${t('import')}<input id="source" type="file" multiple accept=".txt,.md,.csv,.json,.html,.htm,.docx,.xlsx,.pdf,.png,.jpg,.jpeg,.webp,.gif,text/plain,image/png,image/jpeg,image/webp,image/gif"></label>
   </div>`}
   ${!state.trash&&!state.q&&d.dir.length>0&&h`<nav>${button('parent',t('root'),'plain')}
@@ -239,8 +239,7 @@ function doc(d) {
     ${d.kind==='table'&&h`<p>${t('read_only')}</p>`}
     <label>${t('body')}<textarea rows="10" maxlength="131072" name="text" ${editable?'':'readonly'}>${d.body}</textarea></label>
     <div class="row">${button('download',t('export'))}${d.kind==='text'&&/^html?$/.test(extOf(d.title))&&button('play',t('run'))}${old&&d.kind==='text'&&button('diff',t('diff'))}${d.kind==='stage'?button('stage',t('openStage'),'primary'):button('copy',t('copy'))}</div>
-    ${d.kind==='knowledge'&&h`<p>${t('knowledgeBody')}</p>${!old&&button('knowledge',t('knowledgeOpen'),'primary')}`}
-    ${editable&&h`<div class="row">${button('knowledge',t('knowledgeLink'))}</div>`}
+    ${d.kind==='knowledge'&&h`<p>${t('knowledgeBody')}</p>`}
     ${!old&&(d.kind==='stage'||editable)&&h`<div class="row">${button('quill','ANGEL Studio')}</div>`}
     ${old&&d.kind==='stage'&&h`<p>${t('stageOld')}</p>`}
     ${d.kind==='table'&&h`<p>${t('selection')}</p><div class="row">
@@ -382,7 +381,7 @@ async function action(key,id) {
   if (key==='trash') return navigate('','',!state.trash);
   if (key==='reset') return navigate(state.parent,'',state.trash);
   if (key==='next'||key==='prev') return navigate(state.parent,state.q,state.trash,key==='next'?state.data.next:Math.max(0,state.cursor-50));
-  if (!item&&!['knowledge','share'].includes(key))return;
+  if (!item&&key!=='share')return;
   if (key==='agent'&&current?.kind==='table'&&active()) {
     clear();
     return W.go('Flow.html#table='+encodeURIComponent(current.id));
@@ -439,15 +438,6 @@ async function action(key,id) {
     $('#changes').scrollIntoView({block:'nearest'});
   }
   else if (key==='download')return exportText(current.title,$('textarea').value,current.kind==='stage');
-  else if (key==='knowledge') {
-    if (current && current.reading===current.rev && ['knowledge','text'].includes(current.kind)) {
-      if(isDirty())return say(t('knowledgeDirty'),true);
-      sessionStorage.setItem('warmth.knowledge.open',JSON.stringify({id:current.id,rev:current.rev,kind:current.kind,
-        owner:W.draftOwner(),at:Date.now()}));
-      clear();
-    } else sessionStorage.removeItem('warmth.knowledge.open');
-    W.go('Knowledge.html');
-  }
   else if (key==='quill'&&current?.reading===current?.rev&&['stage','text'].includes(current?.kind)) {
     if(!discard())return;
     sessionStorage.setItem('warmth.quill.open',JSON.stringify({file:current.id,owner:W.draftOwner(),at:Date.now()}));

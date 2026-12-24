@@ -3,7 +3,6 @@
    ・劇本封面：只收整段 base64 的圖；放進 style="…" 的值不能有雙引號（以前的 url("…") 會把屬性提早關掉，封面從來沒顯示）
    ・幾個以前直接接字串的地方，原本的寫法不能回來
    ・有 Playwright 的話，在真的瀏覽器裡確認新的封面寫法會畫出圖、舊的不會
-   記帳備份的匯入另外測：tools/ledger-test/import.test.mjs
    用法：node tools/xss-test/h5.test.mjs */
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -35,8 +34,7 @@ const guards = [
   ['os/dream.js', "(mine ? '你說的' : c.name + '說的')", '夢境的角色名字（aria-label）要跳脫'],
   ['yw-cohab.js', '生活摩擦・${character.name}', '同居摩擦的角色名字要跳脫'],
   ['index.app.js', '啟動失敗：${String(e?.message ?? e)}<br>', '啟動失敗的錯誤訊息要跳脫'],
-  ['os/script-card.js', "/^data:image\\/(webp|jpeg|png);base64,/.test(", '劇本封面不能只檢查開頭'],
-  ['os/ledger-data.js', "/^data:image\\//.test(p.data)", '記帳照片不能只檢查開頭']
+  ['os/script-card.js', "/^data:image\\/(webp|jpeg|png);base64,/.test(", '劇本封面不能只檢查開頭']
 ];
 for (const [p, bad, m] of guards) ok(!src(p).includes(bad), m + '（' + p + '）');
 for (const p of ['ops/ops-forum.js', 'ops/ops-gift.js', 'ops/ops-lib.js', 'ops/ops-market.js', 'ops/ops-monitor.js', 'ops/ops-scr.js', 'ops/ops-pages.js', 'ops/ops-codes.js'])

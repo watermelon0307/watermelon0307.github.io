@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {receipt} from './meter.mjs';
-import {withLocalEdge} from '../casebook-test/loopback.mjs';
+import {withLocalEdge} from '../link-test/loopback.mjs';
 const mode=process.env.RILL_TEST;
 const until=async(fn,limit=16000)=>{
   const stop=Date.now()+limit;

@@ -5,9 +5,10 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
   function card(m) {
     if(m.meta?.type==='casebook'){
       const title=['第七封潮信','消失的首映','玻璃花房的雪'][m.meta.story];
-      return el('button.lk-bub.lk-invite',{'data-a':'case-room','data-id':m.meta.activity},[
-        el('small',{text:'WARMTH  /  MIST HARBOUR'}),el('b',{text:title||'霧港調查社'}),
-        el('span',{text:'真人推理 · 查看調查  ›'})
+      // 舊訊息裡的邀請：App 已收掉，只留文字
+      return el('div.lk-bub.lk-invite',null,[
+        el('small',{text:'WARMTH  /  PLAY'}),el('b',{text:title||'推理邀請'}),
+        el('span',{text:'這個活動已結束'})
       ]);
     }
     if(m.meta?.type==='studio'){

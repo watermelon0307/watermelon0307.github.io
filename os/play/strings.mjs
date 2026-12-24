@@ -38,7 +38,6 @@ const rows=`
 倒數結束後，選一份便當裝盒。|倒计时结束后，选一份便当装盒。|タイマーが終わったらお弁当に詰めましょう。|시간이 다 되면 도시락을 골라 담아요.|Choose a lunch to pack when the timer ends.
 你這一邊已裝好，等隊友放菜。|你这一边已装好，等队友放菜。|あなたの分は完了。相手の分を待ちましょう。|내 몫은 끝났어요. 이제 친구가 담을 차례예요.|Your sides are packed. Your partner can finish.
 每份便當兩道菜，兩人各放一道。可以先準備不同餐點。|每份便当两道菜，两人各放一道。可以先准备不同餐点。|お弁当は一人一品ずつ。別のお弁当を先に詰めても大丈夫です。|도시락마다 한 명씩 다른 반찬을 담아요. 서로 다른 도시락을 먼저 준비해도 돼요.|Pack one side each per lunch. You can work on different lunches.
-霧港調查社|雾港调查社|霧港探偵社|안개항 조사단|Mist Harbour
 2–6 人協力推理|2–6 人合作推理|2–6人で協力推理|2–6인 협력 추리|Co-op mystery for 2–6
 帳號已切換或登入失效，請重新開啟。|账号已切换或登录失效，请重新开启。|アカウントが変わったかログインが切れました。開き直してください。|계정이 변경되었거나 로그인이 만료되었습니다. 다시 여세요.|Account changed or session expired. Reopen this page.
 操作沒有完成，請重試。|操作没有完成，请重试。|操作できませんでした。再試行してください。|작업에 실패했습니다. 다시 시도하세요.|Action failed. Please try again.

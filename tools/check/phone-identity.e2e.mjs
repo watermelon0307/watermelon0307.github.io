@@ -2,7 +2,7 @@
 // KNOWLEDGE_MODEL_FILE optionally supplies real local inference.
 import {withAngel} from './angel-fixture.mjs';
 import assert from 'node:assert/strict';
-import {withInference} from '../knowledge-test/inference.mjs';
+import {withInference} from '../link-test/inference.mjs';
 
 const run=lab=>withAngel(async page=>{
   page.setDefaultTimeout(20000);

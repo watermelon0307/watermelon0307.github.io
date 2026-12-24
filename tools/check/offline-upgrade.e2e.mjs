@@ -329,9 +329,6 @@ const groups=process.env.OFFLINE_GROUP==='1'?await import('./offline-group.mjs')
 const fm=process.env.OFFLINE_FM==='1'?await import('./offline-fm.mjs'):null;
 const air=process.env.OFFLINE_AIR==='1'?await import('./offline-air.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
-const casebook=process.env.OFFLINE_CASEBOOK==='1'?await import('./offline-casebook.mjs'):null;
-const knowledge=process.env.OFFLINE_KNOWLEDGE==='1'?await import('./offline-knowledge.mjs'):null;
-const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):null;
 const trips=process.env.OFFLINE_TRIPS==='1'?await import('./offline-travel.mjs'):null;
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
@@ -612,18 +609,6 @@ async function checkChat(expected) {
     if(festival&&expected===build){
       report.festival=await festival.verify(page,build,()=>boot(build));
       pass('展演離線重開劇本送審預覽，不含私人設定，不會投稿或保留觀眾資料');
-    }
-    if(casebook&&expected===build){
-      report.casebook=await casebook.verify(page,build,()=>boot(build));
-      pass('霧港調查社換版後離線開啟案件簡介和規則，不建立房間或送出邀請');
-    }
-    if(knowledge&&expected===build){
-      report.knowledge=await knowledge.verify(page,build,()=>boot(build));
-      pass('斷線更新後，知識庫可以瀏覽、寫入及搜尋，重開仍可找到兩筆資料');
-    }
-    if(isles&&expected===build){
-      report.isles=await isles.verify(page,build,()=>boot(build));
-      pass('群島保留化身和點燈進度，離線重開後可繼續旅程');
     }
     if(trips&&expected===build){
       report.trips=await trips.verify(page,()=>boot(build));
@@ -1111,14 +1096,11 @@ try {
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
-  if (casebook) await casebook.prepare(page,old);
-  if (knowledge) await knowledge.prepare(page,old);
   if (trips) await trips.prepare(page);
   if (voyage) await voyage.prepare(page,old);
-  // Check TABLE's cold cache before visiting PLAY or Isles. Both legitimately
+  // Check TABLE's cold cache before visiting PLAY, which legitimately
   // fetches their shared clock and refresh queue (os/shared/live.mjs).
   if (table) report.originalModule=await table.prepare(page,old);
-  if (isles) await isles.prepare(page,old);
   if (play) await play.prepare(page,old);
   if (academy) await academy.prepare(page,old);
   if (developer) await developer.prepare(page,old);
@@ -1332,45 +1314,6 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
-  }
-  if(casebook){
-    drop='os/casebook/guide.mjs';
-    const state=await update();
-    assert.equal(state,'redundant','推理提示缺件，保留前一版');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
-    offline=true;
-    await context.setOffline(true);
-    try {await boot(old);await casebook.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
-    await page.goto(base+'/check.html');
-    pass('推理程式升級中斷，離線仍可開啟舊版三個案件');
-  }
-  if(knowledge){
-    drop='os/knowledge/search.mjs';
-    const state=await update();
-    assert.equal(state,'redundant','知識庫搜尋缺件，保留前一版');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
-    offline=true;
-    await context.setOffline(true);
-    try {await boot(old);await knowledge.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
-    await page.goto(base+'/check.html');
-    pass('知識庫更新中斷時，仍可離線讀取及搜尋舊版卡片');
-  }
-  if(isles){
-    drop='os/isles/chart.mjs';
-    const state=await update();
-    assert.equal(state,'redundant','群島地圖缺件，保留前一版');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
-    offline=true;
-    await context.setOffline(true);
-    try {await boot(old);await isles.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
-    await page.goto(base+'/check.html');
-    pass('群島地圖更新中斷時，仍可離線開啟上一版單人地圖');
   }
   if(trips)for(const path of trips.files){
     drop=path;

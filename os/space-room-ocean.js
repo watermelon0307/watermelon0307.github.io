@@ -167,7 +167,7 @@ export default {
       { id: 'radio', glb: 'radio', name: '收音機', on: 'coffee', at: [0.2, 0, -0.1], ry: -0.4, scale: 1.4, app: { href: 'Music.dc.html', label: '一起聽' }, tip: '旋鈕轉動、喇叭震動。一起聽音樂。', focus: 4.2 },
       { id: 'console', glb: 'console', name: '遊戲機', on: 'tv', at: [0.72, 0, 0.0], ry: 0.5, scale: 2.4, app: { href: 'GameCreator.html', label: '小遊戲中心' }, tip: '卡帶插入、開機動畫。', focus: 4.6 },
       { id: 'camera', glb: 'camera', name: '相機', on: 'tv', at: [-0.72, 0, 0.02], ry: 0.2, scale: 2.8, app: { href: 'Camera.html', label: 'CCD 與拍貼' }, tip: '鏡頭伸出來。打開相機。', focus: 4.4 },
-      { id: 'wallet', glb: 'wallet', name: '錢包', on: 'vanity', at: [0.3, 0, -0.1], ry: 0.4, scale: 2.2, app: { href: 'Ledger.html', label: '歲序簿' }, tip: '錢包展開，露出硬幣。打開記帳。', focus: 4.2 },
+      { id: 'wallet', glb: 'wallet', name: '錢包', on: 'vanity', at: [0.3, 0, -0.1], ry: 0.4, scale: 2.2, app: { href: 'Pay.html', label: '餘溫錢包' }, tip: '錢包展開，露出硬幣。打開記帳。', focus: 4.2 },
       { id: 'crystal', glb: 'crystal', name: '水晶球', on: 'cstool', at: [0, 0, 0], ry: 0, scale: 1.5, app: { label: '占卜', soon: '水晶球發光、星塵聚合。占卜系統準備中，之後從這裡進入。' }, tip: '發光、星塵聚合。占卜準備中。', focus: 4.4 }
     ];
     const supportsAll = [];

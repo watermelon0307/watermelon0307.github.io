@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { randomUUID as uuid } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { withLocalEdge } from '../casebook-test/loopback.mjs'
+import { withLocalEdge } from './loopback.mjs'
 import { account, running, openPeer } from './isolated.mjs'
 
 const width = Number(process.env.DIRECT_WIDTH || 390),

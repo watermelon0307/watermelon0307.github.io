@@ -55,7 +55,7 @@ export function shelf(book,who){
       h`<section class="box stack"><h3>${t(book.actors.length?'還沒開始旅行':'還沒有可用的旅伴')}</h3>
       <p>${t(book.actors.length?'新增一條空白線，或回到夢境選擇要恢復的旅程。':'請先在聊天中建立角色，或檢查是否暫停、隱藏或封鎖了角色。')}</p>
       ${book.actors.length?h`<div>${button('app',t('夢境'),'Dream')}</div>`:''}</section>`}
-    <div class="actions">${button('meet',t('新霓市・群組同行'),'','solid')}${button('app',t('渡星群島'),'Isles')}</div>
+    <div class="actions">${button('meet',t('新霓市・群組同行'),'','solid')}</div>
     ${book.retired?h`<div>${button('retired',t('管理已刪除世界線留下的手帳'))}</div>`:''}
     <p class="foot">${t('每條線各自保存印章、小屋和短記。未經選取，這些內容不會進入聊天。')}</p>`;
 }

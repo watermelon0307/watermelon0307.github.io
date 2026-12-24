@@ -10,11 +10,11 @@
 - `review` 僅接受來源編號與版本、角色編號與稱呼及語氣指紋、固定工作及片段序號。未選角色時不附人物欄位。讀取現有角色設定並排除 NPC、練習角色、封鎖、暫停、禁用私聊、解除好友、隱藏和靜音的角色。發出的是角色風格的文字建議，不讀角色私藏、不寫聊天或記憶，不呼叫工具。文字指示沿用全年齡及親屬界線。
 - `ask` 只接受一次性確認。由 `os/shared/private-model.mjs` 核對身分、目的地、憑證及輸入指紋，使用 `ywPrivateModelHost` 的同一模型與計費途徑。只接受餘溫模型和自訂模型。示範或沒有模型時，不以範例代答。每個本機實例同時一個請求，10 分鐘最多 12 次，核准有效 120 秒，等候上限 90 秒。計數在記憶體中，正式額度仍由服務端驗證。
 - 顯示回覆前再次核對，畫面僅用文字節點呈現。關閉或背景化會取消等候，已送出的請求仍可能計費。`discard` 放棄核准與另存憑據。`save` 在 5 分鐘內重驗回覆指紋、原文、角色、身分及可寫狀態。以新識別碼加入普通筆記。完整比對最新字串再寫入並回讀，失去確認時停止。其他分頁若在最後讀寫間同時修改，本機儲存沒有跨視窗原子交易保證。
-- `warmth.notes` 和原有備份設定不變。開啟另存的結果會沿用編輯器首次開啟的歷史快照。未另存的回覆不建立新筆記。供應商收到的內容依其政策處理。私人日記、隱藏和私密來源不能繼續從既有知識庫引用取得。
+- `warmth.notes` 和原有備份設定不變。開啟另存的結果會沿用編輯器首次開啟的歷史快照。未另存的回覆不建立新筆記。供應商收到的內容依其政策處理。私人日記、隱藏和私密來源不能繼續從既有檔案引用取得。
 
 ## 回歸與回復
 
-1. `node --test tools/check/notes-assist.test.mjs tools/knowledge-test/local.test.mjs tools/cloud-save-test/merge-notes.test.mjs` 檢查過期、取消、重送、來源或角色變更、儲存失敗、帳號隔離及共用格式。
+1. `node --test tools/check/notes-assist.test.mjs tools/cloud-save-test/merge-notes.test.mjs` 檢查過期、取消、重送、來源或角色變更、儲存失敗、帳號隔離及共用格式。
 2. `node tools/check/notes-assist.e2e.mjs` 使用拋棄式本機資料庫。設定 `NOTE_WIDTH` 和 `NOTE_HEIGHT` 檢查小尺寸與橫向畫面。提供本機指令模型 `KNOWLEDGE_MODEL_FILE` 及 `node-llama-cpp` 後，再檢查實際角色請求、晚到回覆、只另存一次、重新啟動和沒有額外呼叫。未提供模型時核對不可送出狀態。
 3. `node tools/perf-test/notes-derived.e2e.mjs` 驗證離線規則、私密衍生物和有連結時禁止整則取代。`OFFLINE_NOTES=1 OFFLINE_PICKER=1 node tools/check/offline-upgrade.e2e.mjs` 驗證中斷後保留舊版和成功後立即離線啟動。`READING_GUIDE=1 node tools/check/club-guide.e2e.mjs` 驗證手機圖解。
 4. 回復時保留私人日記和附件限制。先用新版本號停用選段入口及路由，再整組回退 App、雲端比較模組與離線清單，勿單獨刪掉筆記格式模組。已新增的回覆是一般 v2 純文字筆記，不需要移除或覆寫。

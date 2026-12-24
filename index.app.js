@@ -50296,7 +50296,7 @@ function oGA(e, A = {}) {
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query, opt) => jFA(I, C) + RvA(I, C) + YvA(I, C) + (opt?.isolated ? "" : oyA(I, C)) + (() => {
     try {
       const sensing = opt?.isolated ? "" : globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C, opt) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWClip?.note(I, ywClipDeps, C, query, opt) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
+      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C, opt) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWClip?.note(I, ywClipDeps, C, query, opt) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
     } catch {
       return "";
     }
@@ -53516,56 +53516,6 @@ function ywNoteDiary(e,h,engine){
   });
   return h.noteDiary;
 }
-function ywKnowledge(e,h,engine) {
-  if(!h.knowledge)h.knowledge=engine.open({
-    ...ywPrivateModelHost(e,h,'knowledge'),
-    files:ywVirtualFiles(e,h),
-    memos:()=>globalThis.localStorage.getItem('warmth.notes'),
-    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false
-  });
-  return h.knowledge;
-}
-function ywCasebook(e,h,engine){
-  if(h.casebook)return h.casebook;
-  const account=()=>globalThis.YowenID?.mode==='supabase'&&globalThis.YowenID.session?.()?.id;
-  const problem=code=>Object.assign(new Error(code),{code,status:409});
-  h.casebook=engine.open({
-    ...ywPrivateModelHost(e,h,'casebook'),account,
-    async board({game,rev,user},signal){
-      const check=()=>{
-        if(!h.current()||!user||account()!==user)throw problem('profile_changed');
-        if(signal?.aborted)throw problem('stopped');
-      };
-      check();
-      const cfg=globalThis.YOWEN_AUTH_CONFIG,token=await globalThis.YowenID.accessToken().catch(()=>null);
-      check();
-      if(!cfg?.supabaseUrl||!token)throw problem('not_connected');
-      const ctrl=new AbortController(),stop=()=>ctrl.abort();
-      const timer=setTimeout(stop,12500);
-      signal?.addEventListener('abort',stop,{once:true});
-      try{
-        const r=await fetch(cfg.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/rpc/warmth_link_casebook_context',{
-          method:'POST',cache:'no-store',redirect:'error',signal:ctrl.signal,
-          headers:{'Content-Type':'application/json',apikey:cfg.supabasePublishableKey||cfg.supabaseAnonKey,
-            Authorization:'Bearer '+token},body:JSON.stringify({p_game:game,p_rev:rev})
-        });
-        check();
-        if(!r.ok)throw problem(r.status>=500?'not_connected':'case_consent');
-        const value=await r.json();
-        check();
-        return value;
-      }catch(err){
-        check();
-        if(err?.code==='case_consent')throw err;
-        throw problem('not_connected');
-      }finally{
-        clearTimeout(timer);
-        signal?.removeEventListener('abort',stop);
-      }
-    }
-  });
-  return h.casebook;
-}
 function ywStageAvailable(e,ch) {
   if (!ch||ch.kind==='npc'||ch.data.sandbox) return false;
   const rel=ywRelOf(e,ch);
@@ -53746,13 +53696,13 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',diary=feature==='note-diary',practice=feature==='link-practice',agenda=feature==='link-agenda',correction=feature==='link-correction';
+      const notes=feature==='notes',toDo=feature==='note-tasks',diary=feature==='note-diary',practice=feature==='link-practice',agenda=feature==='link-agenda',correction=feature==='link-correction';
       if(notes||toDo||diary)await import('./os/notes-merge.js');
-      const engine=importing?await import('./os/agenda-import.mjs'):correction?await import('./os/link-correction.mjs'):agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):diary?await import('./os/notes/diary.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const engine=importing?await import('./os/agenda-import.mjs'):correction?await import('./os/link-correction.mjs'):agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):diary?await import('./os/notes/diary.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):await import('./os/academy/core.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
       if(signal?.aborted)return c.json({error:'stopped'},409);
-      const client=importing?ywCalendarImport(A,h,engine):correction?ywLinkCorrection(A,h,engine):agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):diary?ywNoteDiary(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=importing?ywCalendarImport(A,h,engine):correction?ywLinkCorrection(A,h,engine):agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):diary?ywNoteDiary(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):ywExamService(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -53763,27 +53713,12 @@ function ywCoreApp(e) {
   };
   api.post('/api/core/calendar-import',reviewedTask('calendar-import'));
   api.post('/api/core/academy',reviewedTask('academy'));
-  api.post('/api/core/knowledge',reviewedTask('knowledge'));
   api.post('/api/core/note-assist',reviewedTask('notes'));
   api.post('/api/core/note-tasks',reviewedTask('note-tasks'));
   api.post('/api/core/note-diary',reviewedTask('note-diary'));
   api.post('/api/link/practice',reviewedTask('link-practice'));
   api.post('/api/link/agenda',reviewedTask('link-agenda'));
   api.post('/api/link/correction',reviewedTask('link-correction'));
-  api.post('/api/core/casebook',reviewedTask('casebook'));
-  // A local trip belongs to this profile. The optional group session only
-  // receives the confirmed, fixed-slot scenery and the chosen avatar number.
-  const island=async c=>{
-    const owner=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
-    let engine;
-    try {engine=await import('./os/isles/atlas.mjs');}
-    catch{return c.json({error:'unavailable'},503);}
-    if(owner!==ywSessionOwner()||epoch!==Go(A)||file!==ywFileEpoch)return c.json({error:'profile_changed'},409);
-    return run((ctx,h,b)=>engine.personal({db:A.db,current:h.current,
-      hash:s=>Lo.createHash('sha256').update(s).digest('hex')},b))(c);
-  };
-  api.get('/api/core/isles',island);
-  api.post('/api/core/isles',island);
   api.get('/api/core/voyage',run((c,h)=>ywWorldTrips(A,h).listing()));
   api.post('/api/core/voyage/read',run((c,h,b)=>ywWorldTrips(A,h).load(b)));
   api.post('/api/core/voyage/create',run((c,h,b)=>ywWorldTrips(A,h).create(b)));
