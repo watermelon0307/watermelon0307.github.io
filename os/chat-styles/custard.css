@@ -1,12 +1,12 @@
 /* 奶油 custard：嬰兒藍、奶油白、淡粉三塊平塗，沒有線、沒有影子，字都是手寫的。
-   招牌：頭像自己一行坐在泡泡上方，泡泡靠近頭像的那個上角是直角（便條、選項卡、引用也跟著這個角）；標題的蠟筆底線、選中分頁下的蠟筆塗抹、日期旁的手繪小花、標題邊的一顆布丁。
-   夜裡：睡前只留一盞小夜燈——暖可可的房間、霧藍與玫瑰色的低亮度泡泡、奶油色的字，小花換成月亮，布丁換成一盞蘑菇小夜燈。 */
+   招牌：頭像自己一行坐在泡泡上方，泡泡靠近頭像的那個上角是直角（便條、選項卡、引用也跟著這個角）；標題的蠟筆底線、選中分頁下的蠟筆塗抹、日期旁的手繪小花。
+   夜裡：睡前只留一盞小夜燈——暖可可的房間、霧藍與玫瑰色的低亮度泡泡、奶油色的字，小花換成月亮。 */
 /* ===== 變數 ===== */
 /* 白天 */
 html[data-chat-style="custard"], html [data-cs-pv="custard"] {
   --c-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .5' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .028 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url%28%23f)'/%3E%3Cg fill='none' stroke='%23B79A78' stroke-width='.8' stroke-linecap='round' opacity='.1'%3E%3Cpath d='M22 30c5-3 9 2 14-2M96 62c-2 6 3 8 1 13M171 24c6 1 7 6 13 5M58 128c4 4 10 1 13 6M142 110c-5 2-6 7-11 7M196 150c1 5-4 7-3 12M34 186c6-2 8 3 13 1M112 196c4-4 9-1 12-5'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 220px 220px, #FFFCF2;
   --c-bg2: var(--c-bg); --c-solid: #FFFCF2; --c-top: #E6F4F8; --c-surface: #FFFFFF; --c-sheet: #FFFCF4;
-  --c-ink: #54392B; --c-ink-2: #6D4F3F; --c-ink-3: #7A5D4D;
+  --c-ink: #4A3024; --c-ink-2: #63463A; --c-ink-3: #735646;
   --c-line: rgba(122,93,77,.16); --c-line-2: rgba(122,93,77,.3);
   --c-fill: rgba(158,201,216,.2); --c-fill-2: rgba(158,201,216,.3); --c-fill-3: rgba(122,93,77,.26);
   --c-acc: #4A8AA3; --c-on-acc: #FFFFFF; --c-acc-soft: #DDF0F6; --c-acc-ink: #33677D;
@@ -26,10 +26,10 @@ html[data-chat-style="custard"], html [data-cs-pv="custard"] {
   --cr-send: #F4AFC2; --cr-send-ink: #54392B; --cr-tick: #7A5D4D; --cr-read: #4A8AA3; --cr-dim: #FFFCF2;
   --cr-name: #6D4F3F; --cr-name-me: #B24F6D; --cr-im-their: #7A5D4D; --cr-im-mine: #7A5D4D;
   /* 三色便條、圓底、手繪的小東西 */
-  --u-blue: #E3F3F8; --u-pink: #FDE8EE; --u-butter: #FBF2D8; --u-dot: #FFFFFF; --u-ib: #5C9DB6; --u-ip: #D9809A;
+  --u-pipe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='14'%3E%3Cpath d='M0 14V9C0 4 5 1.2 10.5 1.6 18 2.2 23 6 30 9V14z' fill='%23FFFCF2'/%3E%3Cpath d='M4 9.8C7 6 13 5.4 19 8.2' fill='none' stroke='%23EBDCC4' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); --u-hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='64'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='6'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 -2.2' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in'/%3E%3C/filter%3E%3Cpath d='M22 58L48 6M36 62L72 4M56 60L92 6M76 62L112 5M98 60L128 10M118 62L144 16M10 50L26 18' fill='none' stroke='%23fff' stroke-opacity='.62' stroke-width='6' stroke-linecap='round' filter='url%28%23c)'/%3E%3C/svg%3E"); --u-art: url("img/custard-dessert-day.webp"); --u-ice: inset 0 1.5px 0 rgba(255,255,255,.85), inset 0 -2.5px 0 rgba(122,93,77,.06);
+  --u-hole: rgba(150,104,84,.3); --u-blue: #E3F3F8; --u-pink: #FDE8EE; --u-butter: #FBF2D8; --u-dot: #FFFFFF; --u-ib: #5C9DB6; --u-ip: #D9809A;
   --u-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cfilter id='c' x='-5%25' y='-60%25' width='110%25' height='220%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 -1.9' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in' result='g'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='2' seed='8'/%3E%3CfeDisplacementMap in='g' scale='2.6'/%3E%3C/filter%3E%3Cpath d='M3 7.5c12-3.6 22-3.4 32-1.4s22 2.8 34 .4 26-3 47-.2' fill='none' stroke='%23F6B4C6' stroke-width='5' stroke-linecap='round' filter='url%28%23c)'/%3E%3C/svg%3E"); --u-smear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='40' viewBox='0 0 64 40'%3E%3Cfilter id='c' x='-5%25' y='-10%25' width='110%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 -2.1' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in' result='g'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.07' numOctaves='2' seed='3'/%3E%3CfeDisplacementMap in='g' scale='3'/%3E%3C/filter%3E%3Cg fill='none' stroke='%23F9BFCF' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17 21 8 15 27 31 7 21 32 41 8 29 33 49 10 38 33 54 17 47 30' stroke-width='5.5' opacity='.5'/%3E%3Cpath d='M11 17 21 7 14 27 31 6 20 33 41 7 28 34 50 9 38 34 55 16 47 31' stroke-width='6' filter='url%28%23c)'/%3E%3C/g%3E%3C/svg%3E");
-  --u-date: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='18' viewBox='0 0 34 18'%3E%3Cg fill='%23FCDCE6' stroke='%23B98A78' stroke-width='1.1' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9.1 7.2C8 4 9 1.9 10.9 2.1s2.3 2.7 1 5c2.6-1.3 4.9-.7 4.9 1s-2 2.8-4.3 2.3c1.8 1.9 2 4.2.4 4.8s-3-1.3-3-3.7c-1.2 2.3-3.2 3.4-4.5 2.3s-.4-3.2 1.6-4.3c-2.5-.2-4-1.7-3.4-3.1s3-1.3 5.5.8z'/%3E%3C/g%3E%3Ccircle cx='10.7' cy='9.1' r='1.9' fill='%23F2C765'/%3E%3Cpath d='M21 10.5c3.5-1.6 7-1.5 11 .2M25 9.7c.3-2 1.6-3.1 3.5-3.2-.1 2-1.4 3.2-3.5 3.2z' fill='none' stroke='%23B98A78' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --u-pud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='44' viewBox='0 0 60 44'%3E%3Cg stroke='%236D4F3F' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 37.5c8 3.4 40 3.5 48 .1' fill='none'/%3E%3Cpath d='M12.5 35.8c1.3-8 3-15.5 5.2-22.3 6.2-3.2 18.8-3.2 25 .1 2.2 6.7 3.9 14.1 4.9 22.1-8.8 2.8-26.6 2.8-35.1.1z' fill='%23FCEBB6'/%3E%3Cpath d='M17.7 13.5c6.2-3.2 18.8-3.2 25 .1.9 2.7 1.5 4.8 2.1 7.4-1.9 2.4-3.9 2.1-5.1-.3-1.1 3.9-4.7 4-5.8.4-1.7 2.3-4 2.3-5.5-.1-1.4 5-5.3 4.7-6.1.2-1.5 2.1-4.2 2.2-6.7-.8.6-2.4 1.3-4.6 2.1-6.9z' fill='%23C98F5C'/%3E%3Cpath d='M30.3 10.7c-.3-1.9.4-3.3 1.9-4.3' fill='none'/%3E%3Ccircle cx='29.8' cy='9.3' r='3' fill='%23F08FA6'/%3E%3C/g%3E%3Cpath d='M21.5 16.2c2.3-1.1 5-1.6 8-1.7' stroke='%23fff' stroke-opacity='.6' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  --u-date: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='18' viewBox='0 0 34 18'%3E%3Cpath d='M2.4 10.3C5 6.2 7.6 5.8 9.8 9.4s5 3.6 7.6-.2 5.2-3.6 7.2-.4 4.2 3 6.8.6' fill='none' stroke='%23C99A84' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 /* 夜裡 */
 html.wk-night[data-chat-style="custard"], html.wk-night [data-cs-pv="custard"] {
@@ -53,32 +53,39 @@ html.wk-night[data-chat-style="custard"], html.wk-night [data-cs-pv="custard"] {
   --cr-chip: #3B302A; --cr-chip-ink: #DEC9B3; --cr-quote: #3B302A; --cr-field: #281C1E;
   --cr-send: #B8788A; --cr-send-ink: #241414; --cr-tick: #C6AE99; --cr-read: #9CC3D1; --cr-dim: #2D2220;
   --cr-name: #DEC9B3; --cr-name-me: #EDA9BA; --cr-im-their: #C6AE99; --cr-im-mine: #DEC9B3;
-  --u-blue: #38434D; --u-pink: #4D363F; --u-butter: #4B3A30; --u-dot: rgba(247,234,214,.1); --u-ib: #A9CFDC; --u-ip: #EBAFBE;
+  --u-pipe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='14'%3E%3Cpath d='M0 14V9C0 4 5 1.2 10.5 1.6 18 2.2 23 6 30 9V14z' fill='%232D2220'/%3E%3Cpath d='M4 9.8C7 6 13 5.4 19 8.2' fill='none' stroke='%235C473C' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); --u-hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='64'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='6'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 -2.2' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in'/%3E%3C/filter%3E%3Cpath d='M22 58L48 6M36 62L72 4M56 60L92 6M76 62L112 5M98 60L128 10M118 62L144 16M10 50L26 18' fill='none' stroke='%23ffe9cf12' stroke-width='6' stroke-linecap='round' filter='url%28%23c)'/%3E%3C/svg%3E"); --u-art: url("img/custard-dessert-night.webp"); --u-ice: inset 0 1.5px 0 rgba(255,236,214,.13), inset 0 -2.5px 0 rgba(20,10,8,.16);
+  --u-hole: rgba(247,226,200,.24); --u-blue: #38434D; --u-pink: #4D363F; --u-butter: #4B3A30; --u-dot: rgba(247,234,214,.1); --u-ib: #A9CFDC; --u-ip: #EBAFBE;
   --u-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14' viewBox='0 0 120 14' preserveAspectRatio='none'%3E%3Cfilter id='c' x='-5%25' y='-60%25' width='110%25' height='220%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 -1.9' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in' result='g'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='2' seed='8'/%3E%3CfeDisplacementMap in='g' scale='2.6'/%3E%3C/filter%3E%3Cpath d='M3 7.5c12-3.6 22-3.4 32-1.4s22 2.8 34 .4 26-3 47-.2' fill='none' stroke='%23A9667A' stroke-width='5' stroke-linecap='round' filter='url%28%23c)'/%3E%3C/svg%3E"); --u-smear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='40' viewBox='0 0 64 40'%3E%3Cfilter id='c' x='-5%25' y='-10%25' width='110%25' height='120%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 -2.1' result='m'/%3E%3CfeComposite in='SourceGraphic' in2='m' operator='in' result='g'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.07' numOctaves='2' seed='3'/%3E%3CfeDisplacementMap in='g' scale='3'/%3E%3C/filter%3E%3Cg fill='none' stroke='%237E4C5B' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17 21 8 15 27 31 7 21 32 41 8 29 33 49 10 38 33 54 17 47 30' stroke-width='5.5' opacity='.5'/%3E%3Cpath d='M11 17 21 7 14 27 31 6 20 33 41 7 28 34 50 9 38 34 55 16 47 31' stroke-width='6' filter='url%28%23c)'/%3E%3C/g%3E%3C/svg%3E");
-  --u-date: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='18' viewBox='0 0 34 18'%3E%3Cpath d='M12.2 2.6c-3.7.6-6 3.5-5.5 6.9.5 3.3 3.6 5.5 7.3 4.7-2.6-1.1-4.1-3-4.3-5.6-.2-2.3.7-4.5 2.5-6z' fill='%23F3CF8E' stroke='%23D9B98C' stroke-width='1' stroke-linejoin='round'/%3E%3Cpath d='M21.5 6.2v4M19.5 8.2h4M29 10.6v3M27.5 12.1h3' stroke='%23D9B98C' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
-  --u-pud: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 44'><radialGradient id='g'><stop stop-color='%23FFD391' stop-opacity='.62'/><stop offset='1' stop-color='%23FFBE78' stop-opacity='0'/></radialGradient><ellipse cx='30' cy='21' rx='30' ry='21' fill='url%28%23g)'/><g stroke='%23F6E2C6' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'><path d='M26.2 24.8c.3 4.4-.4 8.3-2 12h11.6c-1.6-3.7-2.3-7.6-2-12z' fill='%23C99A68'/><path d='M19.5 37.3c6 1.9 15 1.9 21 0' fill='none'/><path d='M14.6 23.6C14.8 14.4 21 8.1 30 8.1s15.2 6.3 15.4 15.5c-4.2 2.3-26.6 2.3-30.8 0z' fill='%23FFD98F'/></g><g fill='%23FFF4D6'><circle cx='23' cy='17' r='2.3'/><circle cx='31.5' cy='13.2' r='1.8'/><circle cx='38' cy='19' r='2.1'/></g></svg>");
+  --u-date: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='18' viewBox='0 0 34 18'%3E%3Cpath d='M2.4 10.3C5 6.2 7.6 5.8 9.8 9.4s5 3.6 7.6-.2 5.2-3.6 7.2-.4 4.2 3 6.8.6' fill='none' stroke='%23A98B72' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 /* ===== 列表四頁 ===== */
 /* 手寫體只有一個字重：不讓瀏覽器自己把它描粗；換成系統字時照樣有輕重 */
 html[data-chat-style="custard"] :is(.cs-on, .cr-room, .cs-pv) { font-synthesis: none; }
+/* 手寫字的筆畫細，小字再描一絲同色的邊，字跡才站得住 */
+html[data-chat-style="custard"] :is(.cs-prev, .cs-time, .cs-pn small, .cr-meta, .cr-who-s, .cr-chip, .xs-sub, .yvp, .cs-nav, .wf-tabs) { -webkit-text-stroke: .22px currentColor; }
+html[data-chat-style="custard"] .cr-room:not(.cs-dark) :is(.cr-meta, .cr-div, .cr-hd), html[data-chat-style="custard"] .cs-sect { text-shadow: 0 0 2px var(--c-solid), 0 0 4px var(--c-solid), 0 0 6px var(--c-solid); }
+/* 底：奶油紙上淡淡一層手繪的點心線稿 */
+html[data-chat-style="custard"] body .cs-on > .wos-pane.wx-pane[data-pane], html[data-chat-style="custard"] .cr-room:not(.cs-dark) { background: var(--u-art) 50% 74px / 288px 432px, var(--c-bg) !important; }
 html[data-chat-style="custard"] .cs-on { --cs-pad: 16px; --cs-navh: 82px; }
 /* 第一塊：嬰兒藍（標題與搜尋）。平板上色塊拉滿整個寬度 */
 html[data-chat-style="custard"] .cs-on .wx-scroll > :is(.wx-ihead, .cs-top) { position: sticky; top: 0; z-index: 4; background: var(--c-top); box-shadow: 0 0 0 100vmax var(--c-top); clip-path: inset(0 -100vmax); }
 html[data-chat-style="custard"] .cs-on .cs-top { min-height: 58px; padding: 8px 10px 6px 6px; gap: 0; background: var(--c-top); }
 html[data-chat-style="custard"] .cs-title { padding: 0 4px; font: 400 27px/1.3 var(--c-title); letter-spacing: .06em; align-items: center; gap: 10px; }
 html[data-chat-style="custard"] .cs-title span { flex: none; max-width: 100%; padding: 1px 6px 7px 2px; background: var(--u-line) no-repeat 0 100% / 100% 12px; }
-html[data-chat-style="custard"] .cs-title::after { content: ""; flex: none; order: 1; width: 41px; height: 30px; background: var(--u-pud) no-repeat center / contain; }
 html[data-chat-style="custard"] .cs-title small { order: 2; display: block; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 13px/1.3 var(--c-sans); }
 html[data-chat-style="custard"] .cs-ib { width: 42px; color: var(--u-ip); background: radial-gradient(circle, var(--u-dot) 17px, transparent 17.6px); }
 html[data-chat-style="custard"] .cs-ib.cs-home { color: var(--u-ib); }
 html[data-chat-style="custard"] .cs-ib svg { width: 19px; height: 19px; stroke-width: 1.7; }
 html[data-chat-style="custard"] .cs-ib:active { background: radial-gradient(circle, var(--c-fill-2) 17px, transparent 17.6px); }
-html[data-chat-style="custard"] .cs-on .wx-sbox { margin: 0; padding: 4px 16px 14px; background: var(--c-top); box-shadow: 0 0 0 100vmax var(--c-top); clip-path: inset(0 -100vmax); }
+html[data-chat-style="custard"] .cs-on .wx-sbox { position: relative; margin: 0; padding: 4px 16px 24px; background: var(--c-top); box-shadow: 0 0 0 100vmax var(--c-top); clip-path: inset(0 -100vmax); }
 html[data-chat-style="custard"] .cs-on .wx-search { height: 42px; border-radius: 21px; background: var(--c-search); color: var(--u-ib); }
 html[data-chat-style="custard"] .cs-on .wx-search input { font-family: var(--c-sans); font-size: 16px; outline: none; }
+/* 水藍那塊的下緣擠一排奶油花 */
+html[data-chat-style="custard"] .cs-on .wx-scroll:not(:has(.wx-sbox)) > .cs-top::after, html[data-chat-style="custard"] .cs-on .wx-sbox::after, html[data-chat-style="custard"] .cr-room .cr-top::after { content: ""; position: absolute; left: -100vmax; right: -100vmax; bottom: -1px; height: 14px; background: var(--u-pipe) 50% 100% / 30px 14px repeat-x; pointer-events: none; }
+html[data-chat-style="custard"] .cs-on .wx-scroll:not(:has(.wx-sbox)) > .cs-top { padding-bottom: 17px; }
 /* 篩選：純文字，選中的是一塊切角的粉便條 */
-html[data-chat-style="custard"] .cs-on .wx-pane .wf-tabs { margin: 14px 16px 0; padding: 0; gap: 2px; border-radius: 0; background: none; color: var(--c-ink-2); }
+html[data-chat-style="custard"] .cs-on .wx-pane .wf-tabs { margin: 14px 16px 0; padding: 0; gap: 2px; border-radius: 18px; background: var(--c-solid); box-shadow: 0 0 5px 5px var(--c-solid); color: var(--c-ink-2); }
 html[data-chat-style="custard"] .cs-on .wx-pane .wf-tabs button { height: 36px; padding: 0 9px; border-radius: 4px 18px 18px 18px; font: 400 15px/1 var(--c-sans); }
 html[data-chat-style="custard"] .cs-on .wx-pane .wf-tabs button[aria-pressed="true"] { background: var(--cr-mine); color: var(--cr-mine-ink); }
 html[data-chat-style="custard"] .cs-on .wx-pane .wf-tabs .wf-add { flex: 0 0 38px; color: var(--u-ib); }
@@ -86,24 +93,27 @@ html[data-chat-style="custard"] .wx-pane .wf-request { font: 400 14px/1 var(--c-
 html[data-chat-style="custard"] .cs-chips { padding: 0; background: none; }
 html[data-chat-style="custard"] .cs-chip { border-radius: 4px 18px 18px 18px; font-size: 15px; font-weight: 400; }
 html[data-chat-style="custard"] .cs-chip[aria-pressed="true"], html[data-chat-style="custard"] .cs-chips > .wk-cap { background: var(--cr-mine); color: var(--cr-mine-ink); box-shadow: none; border-radius: 4px 18px 18px 18px; }
-html[data-chat-style="custard"] .cs-on .wx-pane .wf-type { margin: 0; padding: 3px 7px 2px; border-radius: 2px 8px 8px 8px; background: var(--u-dot); color: var(--c-ink-2); font: 400 11px/1.2 var(--c-sans); }
+html[data-chat-style="custard"] .cs-on .wx-pane .wf-type { margin: 0; padding: 3px 7px 2px; border-radius: 2px 8px 8px 8px; background: var(--u-dot); color: var(--c-ink); font: 400 11px/1.2 var(--c-sans); }
 /* 每一列是一張便條：藍、粉、奶油輪流，左上角是直角 */
 html[data-chat-style="custard"] .cs-on .cs-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin-top: 12px; border-radius: 0; background: none; overflow: visible; }
 html[data-chat-style="custard"] .cs-row { min-height: 78px; }
+/* 頭像外一圈餅乾上的針孔 */
+html[data-chat-style="custard"] .cs-list .cs-av { outline: 1.4px dashed var(--u-hole); outline-offset: 2.5px; }
 html[data-chat-style="custard"] .cs-row + .cs-row::before { content: none; }
-html[data-chat-style="custard"] .cs-list > .cs-row, html[data-chat-style="custard"] .cs-list .wf-slot > .cs-row { border-radius: 4px 26px 26px 26px; background: var(--u-blue); }
-html[data-chat-style="custard"] .cs-list > .cs-row:nth-child(3n+2), html[data-chat-style="custard"] .cs-list .wf-slot:nth-child(3n+2) > .cs-row { background: var(--u-pink); }
-html[data-chat-style="custard"] .cs-list > .cs-row:nth-child(3n), html[data-chat-style="custard"] .cs-list .wf-slot:nth-child(3n) > .cs-row { background: var(--u-butter); }
+html[data-chat-style="custard"] .cs-list > .cs-row, html[data-chat-style="custard"] .cs-list .wf-slot > .cs-row { border-radius: 4px 26px 26px 26px; background-color: var(--u-blue); }
+html[data-chat-style="custard"] .cs-list > .cs-row:nth-child(3n+2), html[data-chat-style="custard"] .cs-list .wf-slot:nth-child(3n+2) > .cs-row { background-color: var(--u-pink); }
+html[data-chat-style="custard"] .cs-list > .cs-row:nth-child(3n), html[data-chat-style="custard"] .cs-list .wf-slot:nth-child(3n) > .cs-row { background-color: var(--u-butter); }
 html[data-chat-style="custard"] .cs-row:active { opacity: .82; }
 html[data-chat-style="custard"] .cs-name { font-size: 18px; font-weight: 400; letter-spacing: .02em; }
 html[data-chat-style="custard"] .cs-prev { font-size: 14.5px; }
-html[data-chat-style="custard"] .cs-time { font-size: 12.5px; }
+html[data-chat-style="custard"] .cs-time { font-size: 12.5px; color: var(--c-ink-2); }
 html[data-chat-style="custard"] .cs-on .av { font-weight: 400; background: var(--u-dot); color: var(--c-ink-2); }
 html[data-chat-style="custard"] .cs-badge { height: 21px; min-width: 21px; border-radius: 3px 11px 11px 11px; font: 400 13px/21px var(--c-sans); }
+html[data-chat-style="custard"] .cs-list .cs-row.cs-row, html[data-chat-style="custard"] .cs-on .wx-scroll :is(.cs-group, .cs-prof) { background-image: var(--u-hatch); background-repeat: no-repeat; background-position: 100% 0; box-shadow: var(--u-ice); }
 /* 分組、個人卡：大圓角的色塊 */
-html[data-chat-style="custard"] .cs-on :is(.cs-group, .cs-prof) { margin-top: 12px; padding: 6px 0; border-radius: 4px 26px 26px 26px; background: var(--u-butter); box-shadow: none; }
-html[data-chat-style="custard"] .cs-on .wx-scroll > :is(.cs-group, .cs-prof):nth-child(3n+2) { background: var(--u-blue); }
-html[data-chat-style="custard"] .cs-on .wx-scroll > .cs-group:nth-child(3n) { background: var(--u-pink); }
+html[data-chat-style="custard"] .cs-on :is(.cs-group, .cs-prof) { margin-top: 12px; padding: 6px 0; border-radius: 4px 26px 26px 26px; background-color: var(--u-butter); }
+html[data-chat-style="custard"] .cs-on .wx-scroll > :is(.cs-group, .cs-prof):nth-child(3n+2) { background-color: var(--u-blue); }
+html[data-chat-style="custard"] .cs-on .wx-scroll > .cs-group:nth-child(3n) { background-color: var(--u-pink); }
 html[data-chat-style="custard"] .cs-fnrow { min-height: 58px; padding: 8px 14px; }
 html[data-chat-style="custard"] .cs-fnrow .cs-name { font-weight: 400; font-size: 17px; }
 html[data-chat-style="custard"] .cs-fnrow .cs-prev { font-size: 13.5px; }
@@ -112,7 +122,7 @@ html[data-chat-style="custard"] .cs-fnrow:nth-child(even) .cs-fi { color: var(--
 html[data-chat-style="custard"] .cs-stack .av { border-radius: 8px; box-shadow: 0 0 0 2px var(--u-blue); }
 html[data-chat-style="custard"] .cs-sect { margin: 18px 20px 0; padding: 0; box-shadow: none; font: 400 17px/1.3 var(--c-title); color: var(--c-ink-2); }
 html[data-chat-style="custard"] .cs-cgrp .cs-group { margin-top: 5px; border-radius: 4px 26px 26px 26px; background: var(--u-pink); }
-html[data-chat-style="custard"] .cs-cgrp:nth-child(even) .cs-group { background: var(--u-blue); }
+html[data-chat-style="custard"] .cs-cgrp:nth-child(even) .cs-group { background-color: var(--u-blue); }
 html[data-chat-style="custard"] .cs-on .wx-scroll > .cs-prof { padding: 20px 18px; gap: 18px; }
 html[data-chat-style="custard"] .av.cs-av-xl { border-radius: 20px; }
 html[data-chat-style="custard"] .cs-pn b { font: 400 25px/1.3 var(--c-title); }
@@ -122,7 +132,7 @@ html[data-chat-style="custard"] .cs-stin button { border-radius: 16px; font-weig
 html[data-chat-style="custard"] .cs-on .wx-sres :is(.wx-cur, .wx-sgrp), html[data-chat-style="custard"] .cs-music .wx-music { border-radius: 4px 26px 26px 26px; background: var(--u-butter); box-shadow: none; }
 html[data-chat-style="custard"] .cs-empty b { font: 400 21px/1.4 var(--c-title); }
 html[data-chat-style="custard"] .cs-empty p { font-size: 15px; }
-html[data-chat-style="custard"] .cs-empty::before, html[data-chat-style="custard"] .wf-none::before { content: ""; display: block; width: 105px; height: 77px; margin: 0 auto 14px; background: var(--u-pud) no-repeat center / contain; }
+html[data-chat-style="custard"] .cs-empty::before, html[data-chat-style="custard"] .wf-none::before { content: ""; display: block; width: 104px; height: 52px; margin: 0 auto 12px; background: var(--u-smear) no-repeat center / 100% 100%; }
 html[data-chat-style="custard"] .wx-pane .wf-none { font-size: 15px; opacity: 1; color: var(--c-ink-2); }
 html[data-chat-style="custard"] .cs-empty-go { border-radius: 4px 22px 22px 22px; background: var(--c-btn); color: var(--c-btn-ink); box-shadow: none; font-weight: 400; font-size: 16px; }
 /* 第三塊：淡粉的分頁列；選中的那一格後面是蠟筆隨手塗的一塊 */
@@ -135,7 +145,7 @@ html[data-chat-style="custard"] .cs-nav [data-wx-tab].on .ic { color: var(--c-na
 html[data-chat-style="custard"] .cs-nav .bd { top: -1px; left: calc(50% + 8px); border-radius: 3px 9px 9px 9px; font: 400 11.5px/17px var(--c-sans); box-shadow: 0 0 0 2px var(--c-nav-solid); }
 
 /* ===== 聊天室 ===== */
-html[data-chat-style="custard"] .cr-room .cr-top { min-height: 60px; padding: 6px 8px 6px 4px !important; background: var(--cr-top) !important; box-shadow: none !important; }
+html[data-chat-style="custard"] .cr-room .cr-top { min-height: 70px; padding: 6px 8px 17px 4px !important; position: relative; overflow: hidden; background: var(--cr-top) !important; box-shadow: none !important; }
 html[data-chat-style="custard"] .cr-room .cr-who-n { font: 400 19px/24px var(--c-title) !important; letter-spacing: .04em !important; }
 html[data-chat-style="custard"] .cr-room .cr-who-s { font-size: 13px !important; }
 html[data-chat-style="custard"] .cr-room .cr-who-av .sf { border-radius: 12px !important; font-weight: 400 !important; }
@@ -143,7 +153,7 @@ html[data-chat-style="custard"] .cr-room .cr-dot { box-shadow: 0 0 0 2px var(--c
 html[data-chat-style="custard"] .cr-room .cr-top :is(.cr-back, .cr-look, .cr-call, .cr-video) { width: 38px !important; height: 40px !important; background: radial-gradient(circle, var(--u-dot) 16.5px, transparent 17px) !important; color: var(--u-ip) !important; }
 html[data-chat-style="custard"] .cr-room .cr-top :is(.cr-back, .cr-call) { color: var(--u-ib) !important; }
 html[data-chat-style="custard"] .cr-room .cr-top :is(.cr-back, .cr-look, .cr-call, .cr-video) svg { width: 18px; height: 18px; }
-html[data-chat-style="custard"] .cr-room .cr-aff { color: var(--c-love) !important; font-weight: 400 !important; font-size: 14px !important; }
+html[data-chat-style="custard"] .cr-room .cr-aff { min-width: 42px; height: 40px !important; justify-content: center; color: var(--c-love) !important; font-weight: 400 !important; font-size: 14px !important; }
 html[data-chat-style="custard"] .cr-room .cr-list { padding: 8px 16px 18px !important; }
 html[data-chat-style="custard"] .cr-room .cr-tail { display: none !important; }
 /* 頭像在泡泡上方自己一行，同一組只出現一次 */
@@ -162,7 +172,7 @@ html[data-chat-style="custard"] .cr-room .cr-top .cr-who-av .sf:not([style*="url
 html[data-chat-style="custard"] .cr-room .cr-meav > span:first-child:not([style*="url"]) { background: var(--u-pink) !important; color: var(--c-ink-2) !important; }
 html.wos-meav-none[data-chat-style="custard"] .cr-room .cr-meav::after { right: -5px; bottom: -5px; background: var(--c-badge); color: var(--c-badge-ink); box-shadow: 0 0 0 2px var(--c-solid); }
 /* 泡泡：大圓角，靠近頭像的那個上角是直角 */
-html[data-chat-style="custard"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { border: 0 !important; border-radius: 0 22px 22px 22px !important; background: var(--cr-their) !important; color: var(--cr-their-ink) !important; box-shadow: none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+html[data-chat-style="custard"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { border: 0 !important; border-radius: 0 22px 22px 22px !important; background: var(--cr-their) !important; color: var(--cr-their-ink) !important; box-shadow: var(--u-ice) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
 html[data-chat-style="custard"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { border-radius: 22px 0 22px 22px !important; background: var(--cr-mine) !important; color: var(--cr-mine-ink) !important; }
 html[data-chat-style="custard"] .cr-room .cr-list[data-shape="def"] .xp-bub { padding: 10px 17px !important; min-width: 44px; letter-spacing: .03em; }
 html[data-chat-style="custard"] .cr-room .cr-list :is(.xp-bub, .xp-vtx) { font-family: var(--c-sans); font-size-adjust: .56; }
@@ -216,6 +226,7 @@ html[data-chat-style="custard"] .cr-room .xw-card { border: 0 !important; border
 html[data-chat-style="custard"] .cr-room .xw-card :is(b, small, .xw-more) { font-weight: 400; }
 html[data-chat-style="custard"] .cr-room .xw-ic { background: var(--u-dot); color: var(--u-ib); }
 html[data-chat-style="custard"] .cr-room .xw-cite { border-radius: 2px 14px 14px 14px; background: var(--u-dot) !important; box-shadow: none; }
+html[data-chat-style="custard"] .cr-room :is(.hint, .xt-raw) { color: var(--c-ink-2) !important; }
 html[data-chat-style="custard"] .cr-room .cr-lb { background: var(--u-butter) !important; box-shadow: none !important; }
 /* 第三塊：淡粉的輸入區 */
 html[data-chat-style="custard"] .cr-room .cr-foot { background: var(--cr-bar); box-shadow: none; }
@@ -234,10 +245,11 @@ html[data-chat-style="custard"] .cr-room :is(.emop, .stkp) { background: var(--c
 
 /* ===== 換了桌布：掛在空白處的小字各自墊一張奶油色的紙 ===== */
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) :is(.cr-meta, .cr-hd, .cr-div, .xp-vtt, .xz-os, .xc-card) { background: var(--c-solid) !important; }
+html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) :is(.cr-meta, .cr-div, .xp-vtt, .xz-os) { color: var(--c-ink-2) !important; }
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .cr-meta { padding: 1px 8px !important; border-radius: 9px; }
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .cr-hd { padding: 2px 9px !important; border-radius: 10px; }
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .cr-div { width: max-content; align-self: center; padding: 4px 11px !important; border-radius: 15px; }
-html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .xc-card { box-sizing: border-box; padding: 12px 12px 10px; border-radius: 3px 24px 24px 24px; }
+html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .xc-card { box-sizing: border-box; color: var(--c-ink) !important; padding: 12px 12px 10px; border-radius: 3px 24px 24px 24px; }
 
 /* ===== 「更多」與話題面板：同一組顏色、手寫字 ===== */
 html[data-chat-style="custard"] :is(.cr-sheet, .tp-ov, .tp-bar) { font-family: var(--c-sans); font-synthesis: none; }
@@ -251,7 +263,7 @@ html[data-chat-style="custard"] .tp-ov .tp-sheet, html[data-chat-style="custard"
 html[data-chat-style="custard"] .tp-ov .tp-grab { background: var(--c-fill-3); }
 html[data-chat-style="custard"] :is(.tp-ov, .tp-bar) :is(small, .tp-tabs button, .tp-chips button, .tp-tags span, .tp-acts button, .tp-note, .tp-empty, .tp-help, .tp-row, .tp-more, .tp-ed label.fl, .tx span) { color: var(--c-ink-2); font-weight: 400; }
 html[data-chat-style="custard"] :is(.tp-ov, .tp-bar) :is(h2, h3, input, textarea, select, .tp-txt, .tp-sec b, .tx b, .hd) { color: var(--c-ink); font-weight: 400; }
-html[data-chat-style="custard"] .tp-ov .tp-search input::placeholder { color: var(--c-ink-3); }
+html[data-chat-style="custard"] :is(.cs-on .wx-search, .tp-ov .tp-search) input::placeholder { color: var(--c-ink-3); opacity: 1; }
 html[data-chat-style="custard"] :is(.tp-ov, .tp-bar) :is(.tp-ibtn, .tp-search, .tp-tabs, .tp-chips button, .tp-tags span, .tp-more, .tp-row select, .tp-pill, .tp-form textarea, .tp-form input[type=text], .tp-ed textarea, .tp-ed input[type=text], .tp-strip button) { background: var(--c-fill); box-shadow: none; font-weight: 400; color: var(--c-ink); }
 html[data-chat-style="custard"] .tp-ov :is(.tp-card, .tp-form) { border-radius: 4px 22px 22px 22px; background: var(--u-blue); box-shadow: none; }
 html[data-chat-style="custard"] .tp-ov .tp-card:nth-of-type(3n+2) { background: var(--u-pink); }

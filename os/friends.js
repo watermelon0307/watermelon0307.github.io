@@ -78,14 +78,18 @@
       return '<i class="wf-type' + (c.remote ? ' human' : '') + '">' + text + '</i>';
     }
     function controls(filter) {
-      const f = keys.includes(filter) ? filter : 'all';
+      const f = keys.includes(filter) ? filter : /^g:/.test(filter || '') ? '' : 'all';
       const nav = keys.map((k,i) => '<button type="button" data-wx="filter" data-f="'+k+'" aria-pressed="'+(k===f)+'">'+t(i)+'</button>').join('');
-      return '<div class="wf-tabs ns" role="group" aria-label="WARMTH Friends">' + nav +
+      // 自訂分組（快捷中心）：只列有人的組；長按可以改名、換色（quick-list.js）
+      const Q = window.YWQuick, own = Q ? Q.groups().filter(g => Object.values(Q.chars()).some(c => c && c.grp === g[0])) : [];
+      const more = own.map(g => { const k = 'g:' + g[0], s = Q.esc(k); return '<button type="button" data-wx="filter" data-g="1" data-f="'+s+'" aria-pressed="'+(k===filter)+'"><i class="wf-gc" style="background:'+(Q.hex(g[1])||'#A9B8F0')+'"></i>'+Q.esc(g[0])+'</button>'; }).join('');
+      return '<div class="wf-tabs ns" role="group" aria-label="WARMTH Friends">' + nav + more +
         '<button type="button" class="wf-add" data-wx="friends" aria-label="'+t(9)+'">'+icon+'</button></div>' +
         (requests || offline ? '<button type="button" class="wf-request" data-wx="friends" data-f="requests">'+
           (offline ? t(11) : t(10)+' · '+requests)+' ›</button>' : '');
     }
     function select(list,f) {
+      if (/^g:/.test(f || '') && window.YWQuick) return list.filter(c=>c.chId && window.YWQuick.char(c.chId).grp === f.slice(2));
       if (f==='unread') return list.filter(c=>c.unread);
       if (f==='group') return list.filter(c=>c.isGroup);
       if (f==='ai') return list.filter(c=>!c.remote && !c.isGroup);
@@ -120,7 +124,7 @@
       open(key,view) {
         const r = rooms.find(c=>c.key===key);
         if (r) W.openNested('Link','#room='+r.id);
-        else if (!key) W.openNested('Link',view==='requests'?'#requests':'#friends');
+        else if (!key) W.openNested('Link',view==='requests'?'#requests':view==='code'?'#qr':'#friends');
         else return false;
         return true;
       }

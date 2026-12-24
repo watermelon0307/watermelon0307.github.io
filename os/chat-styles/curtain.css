@@ -1,0 +1,84 @@
+/* 窗紗 curtain（疊在 scene.css 上面）：窗邊的亞麻紗。
+   招牌細節：每顆泡泡都有一道車縫的下襬（薄薄一條雙層布、一排細針腳），列表卡片有紗的直褶；頭像像用吊環掛在窗簾桿上。
+   白天是早上的光穿過紗、桌上一枝淡粉的花；夜裡同一個房間只剩月光與一盞小燈，配煙燻玫瑰。 */
+html[data-chat-style="curtain"], html [data-cs-pv="curtain"] {
+  --s-v: 246 243 242; --s-t: 58 46 50; --s-sh: 70 54 58; --s-mid: 0;
+  --s-base: linear-gradient(105deg, #F6F4F2 0%, #E9E6E4 46%, #BDB8B6 78%, #A39E9C 100%); --s-solid: #F1EEEC; --s-sheet: #FAF8F6;
+  --s-ink: #292225; --s-ink2: #4B4144; --s-ink3: #60555A;
+  --s-card: url("img/curtain-weave.webp") 0 0 / 48px, repeating-linear-gradient(90deg, rgba(96,78,80,.05) 0, rgba(255,255,255,0) 13px, rgba(255,255,255,.34) 27px, rgba(96,78,80,.028) 45px, rgba(255,255,255,.1) 58px, rgba(96,78,80,.05) 71px), linear-gradient(180deg, rgba(255,254,252,.86), rgba(252,250,248,.74));
+  --s-edge: inset 0 0 0 1px rgba(255,255,255,.7), inset 0 1px 0 #fff, 0 0 0 .5px rgba(96,78,80,.14);
+  --s-cap: linear-gradient(180deg, rgba(255,255,255,.95), rgba(250,247,245,.82)); --s-cap-solid: #FBF9F7; --s-cap-ink: #241D20; --s-cap-ink2: #5B5054;
+  --s-their: #FDFBF9; --s-their-ink: #241D20; --s-mine: #EDC6CF; --s-mine-ink: #45202B;
+  --s-sub: #7E3A50; --s-subbg: linear-gradient(180deg, rgba(158,78,98,.09), rgba(158,78,98,.05)); --s-deep: #96435C; --s-fog: .72; --s-lab: #3E3539; --s-line: rgba(96,78,80,.13);
+  --s-acc: #96435C; --s-on-acc: #fff; --s-badge: #96435C; --s-badge-ink: #fff; --s-btn: #2A2124; --s-btn-ink: #FFF9F6; --s-send: #2A2124; --s-send-ink: #fff;
+  --c-scrim: rgba(34,26,28,.36); --c-ok: #3C8463; --c-love: #A8446A; --c-bad: #B03A3E;
+  --c-title: 'WarmthLatin', 'Noto Serif TC', 'Songti TC', 'Songti SC', 'Hiragino Mincho ProN', 'AppleMyungjo', serif;
+  --s-hem: rgba(120,92,98,.42); --s-hemfill: rgba(120,92,98,.07); --s-rod: #3A3133; --s-pin: #B98A93;
+  --s-veil: linear-gradient(180deg, rgb(var(--s-v) / .74), rgb(var(--s-v) / .34) 30%, rgb(var(--s-v) / .42));
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.8), 0 0 0 3px rgba(255,255,255,.72), 0 0 0 3.8px rgba(120,92,98,.3), 0 8px 16px -10px rgb(var(--s-sh) / .7);
+  --s-haze: linear-gradient(180deg, rgb(var(--s-v) / .9) 0, rgb(var(--s-v) / .52) 84px, rgb(var(--s-v) / 0) 210px), linear-gradient(0deg, rgb(var(--s-v) / .92) 0, rgb(var(--s-v) / .66) 70px, rgb(var(--s-v) / 0) 190px);
+  --s-img: url("img/curtain-day-p.webp"); --s-soft: url("img/curtain-day-b.webp"); --s-pv: url("img/curtain-pv.webp");
+}
+html.wk-night[data-chat-style="curtain"], html.wk-night [data-cs-pv="curtain"] {
+  --s-v: 26 22 29; --s-t: 240 228 236; --s-sh: 0 0 0; --s-mid: 0;
+  --s-base: linear-gradient(105deg, #4B4550 0%, #352F39 46%, #211D26 78%, #17141B 100%); --s-solid: #201C24; --s-sheet: #2C2630;
+  --s-ink: #F4EEF1; --s-ink2: #D3C8CF; --s-ink3: #B8ABB4;
+  --s-card: url("img/curtain-weave.webp") 0 0 / 48px, repeating-linear-gradient(90deg, rgba(255,236,242,.055) 0, rgba(255,255,255,0) 13px, rgba(0,0,0,.09) 27px, rgba(255,236,242,.035) 45px, rgba(0,0,0,.03) 58px, rgba(255,236,242,.055) 71px), linear-gradient(180deg, rgba(92,78,92,.6), rgba(56,46,58,.62));
+  --s-edge: inset 0 0 0 1px rgba(255,234,242,.12), inset 0 1px 0 rgba(255,240,246,.24);
+  --s-cap: linear-gradient(180deg, rgba(112,94,110,.84), rgba(70,58,72,.86)); --s-cap-solid: #51444F; --s-cap-ink: #FBF4F7; --s-cap-ink2: #DDD1D8;
+  --s-their: #E6DEE1; --s-their-ink: #241B20; --s-mine: #8E5265; --s-mine-ink: #fff;
+  --s-sub: #6E3247; --s-subbg: linear-gradient(180deg, rgba(120,52,78,.14), rgba(120,52,78,.09)); --s-deep: #8A4C62; --s-fog: .5; --s-lab: #F4EEF1; --s-line: rgba(255,232,240,.13);
+  --s-acc: #E8B2C2; --s-on-acc: #2B1720; --s-badge: #E8B2C2; --s-badge-ink: #2B1720; --s-btn: linear-gradient(180deg, #F6E3E6, #E3C4CB); --s-btn-ink: #33202A; --s-send: #E8B2C2; --s-send-ink: #2B1720;
+  --s-heart: #F4B6C8; --c-scrim: rgba(10,7,12,.6); --c-ok: #8CC7A8; --c-love: #EFAFC4; --c-bad: #F59A9A;
+  --s-hem: rgba(92,54,68,.45); --s-hemfill: rgba(92,54,68,.09); --s-rod: #CDB9C0; --s-pin: #D79FAF;
+  --s-veil: linear-gradient(180deg, rgb(var(--s-v) / .5), rgb(var(--s-v) / .16) 30%, rgb(var(--s-v) / .42));
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.2), 0 0 0 3px rgba(232,178,194,.2), 0 0 0 3.8px rgba(240,210,220,.42), 0 8px 16px -10px #000;
+  --s-img: url("img/curtain-night-p.webp"); --s-soft: url("img/curtain-night-b.webp"); --s-pv: url("img/curtain-pv-night.webp");
+}
+@media (min-aspect-ratio: 1/1) {
+  html[data-chat-style="curtain"] { --s-img: url("img/curtain-day-w.webp"); }
+  html.wk-night[data-chat-style="curtain"] { --s-img: url("img/curtain-night-w.webp"); }
+}
+
+/* ---------- 列表 ---------- */
+html[data-chat-style="curtain"] .cs-title { font-weight: 600; font-size: 34px; letter-spacing: .08em; }
+/* 標題底下一根窗簾桿，列表是掛在上面的紗：卡片上緣貼著桿子，下緣是車縫的下襬 */
+html[data-chat-style="curtain"] .cs-on.cs-on.cs-on .cs-list { position: relative; overflow: visible; margin-top: 22px; padding: 6px 0 12px; border-radius: 4px 4px 22px 22px; }
+html[data-chat-style="curtain"] .cs-on .cs-list::before { content: ""; position: absolute; left: -7px; right: -7px; top: -6px; height: 9px; pointer-events: none;
+  background: radial-gradient(circle at 4.5px 4.5px, var(--s-rod) 4.2px, transparent 4.8px) left / 9px 9px no-repeat, radial-gradient(circle at 4.5px 4.5px, var(--s-rod) 4.2px, transparent 4.8px) right / 9px 9px no-repeat, linear-gradient(var(--s-rod), var(--s-rod)) center / calc(100% - 8px) 2.5px no-repeat, radial-gradient(circle at 17px 4.5px, transparent 1.7px, var(--s-rod) 2px 3px, transparent 3.5px) 0 0 / 34px 9px; opacity: .82; }
+html[data-chat-style="curtain"] .cs-on :is(.cs-list, .cs-group, .cs-prof)::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 8px; height: 1.2px; background: repeating-linear-gradient(90deg, var(--s-hem) 0 5px, transparent 5px 8.5px); pointer-events: none; }
+html.wk-night[data-chat-style="curtain"] .cs-on :is(.cs-list, .cs-group, .cs-prof)::after { background: repeating-linear-gradient(90deg, rgba(255,226,236,.34) 0 5px, transparent 5px 8.5px); }
+html[data-chat-style="curtain"] .cs-on.cs-on.cs-on :is(.cs-group, .cs-prof) { position: relative; padding-bottom: 12px; border-radius: 22px; }
+html[data-chat-style="curtain"] .cs-on .cs-prof { padding-bottom: 26px; }
+html[data-chat-style="curtain"] .cs-list .cs-badge, html[data-chat-style="curtain"] .cs-nav .bd { background: var(--s-badge); color: var(--s-badge-ink); }
+html[data-chat-style="curtain"] :is(.cs-sect) { font-family: var(--c-title); font-weight: 600; }
+
+/* ---------- 聊天室 ---------- */
+/* 頭像掛在桿子上：一條細線、一顆吊環 */
+html[data-chat-style="curtain"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 3px rgba(255,255,255,.82), 0 0 0 4px var(--s-hem), 0 14px 24px -12px rgb(var(--s-sh) / .75) !important; }
+html.wk-night[data-chat-style="curtain"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 3px rgba(74,60,74,.9), 0 0 0 4px rgba(232,178,194,.6), 0 14px 24px -12px #000 !important; }
+html[data-chat-style="curtain"] .cr-room .cr-who-av::before { content: ""; position: absolute; left: 50%; top: -13px; width: 10px; height: 13px; margin-left: -5px; background: radial-gradient(circle at 5px 8px, transparent 2.8px, var(--s-rod) 3.2px 4.3px, transparent 4.8px), linear-gradient(var(--s-rod), var(--s-rod)) 50% 0 / 1.2px 4px no-repeat; pointer-events: none; }
+html[data-chat-style="curtain"] .cr-room .cr-who-n { font-family: var(--c-title) !important; font-size: 16.5px !important; font-weight: 700 !important; }
+/* 泡泡：亞麻的細紋、下襬一條車縫線。針腳離下緣 6px，字在上面 */
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] { --s-r: 17px; --s-weave: url("img/curtain-weave.webp") 0 0 / 48px;
+  --s-sew: repeating-linear-gradient(90deg, var(--s-hem) 0 4px, transparent 4px 7px) 10px calc(100% - 6px) / calc(100% - 20px) 1.1px no-repeat, linear-gradient(0deg, var(--s-hemfill) 0 9px, transparent 9px); }
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: var(--s-sew), var(--s-weave), var(--s-their) !important; box-shadow: inset 0 0 0 .8px rgba(255,255,255,.7), 0 0 0 .6px rgba(96,78,80,.18), 0 10px 22px -16px rgb(var(--s-sh) / .8) !important; }
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-sew), var(--s-weave), linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 60%), var(--s-mine) !important; }
+html.wk-night[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { --s-hem: rgba(255,222,232,.5); --s-hemfill: rgba(255,222,232,.08); background: var(--s-sew), var(--s-weave), linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 60%), var(--s-mine) !important; box-shadow: inset 0 0 0 .8px rgba(255,220,232,.2), 0 10px 22px -14px #000 !important; }
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] .xp-bub { padding: 9px 16px 14px !important; }
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] .xp-voice { height: 46px; padding-bottom: 8px !important; }
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { background: var(--s-their); }
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { background: color-mix(in srgb, var(--s-mine) 92%, var(--s-deep)); }
+html[data-chat-style="curtain"] .cr-room .cr-list[data-shape="def"] .xs-sub { margin-bottom: -5px; padding-bottom: 6px; border-radius: 0; background: linear-gradient(180deg, rgba(158,78,98,.12), rgba(158,78,98,0) 34px); }
+/* 日期：一小段桿子，兩顆吊環 */
+html[data-chat-style="curtain"] .cr-room .cr-div span { position: relative; max-width: none; padding: 0 12px; font-weight: 500; }
+html[data-chat-style="curtain"] .cr-room .cr-div span::before, html[data-chat-style="curtain"] .cr-room .cr-div span::after { content: ""; position: absolute; top: 50%; width: 30px; height: 7px; margin-top: -3.5px; background: radial-gradient(circle at 26px 3.5px, transparent 1.6px, var(--s-rod) 2px 3px, transparent 3.4px), linear-gradient(var(--s-rod), var(--s-rod)) 0 50% / 23px 1px no-repeat; opacity: .7; }
+html[data-chat-style="curtain"] .cr-room .cr-div span::before { right: calc(100% + 4px); }
+html[data-chat-style="curtain"] .cr-room .cr-div span::after { left: calc(100% + 4px); transform: scaleX(-1); }
+html[data-chat-style="curtain"] .cr-room :is(.xc-opt, .xw-card) { border-radius: 17px; background: linear-gradient(0deg, var(--s-hemfill) 0 9px, transparent 9px), var(--s-their) !important; }
+html[data-chat-style="curtain"] .cr-room .xc-opt.on { background: linear-gradient(180deg, rgba(255,255,255,.2), transparent 60%), var(--s-mine) !important; }
+html[data-chat-style="curtain"] .cr-room .cr-input { letter-spacing: .02em; }
+
+/* ---------- 小預覽 ---------- */
+[data-cs-pv="curtain"] .pr :is(.bt, .bm) { border-radius: 5px; background-image: repeating-linear-gradient(90deg, var(--s-hem) 0 2px, transparent 2px 3.4px); background-size: calc(100% - 6px) .8px; background-position: 3px calc(100% - 2px); background-repeat: no-repeat; }
+[data-cs-pv="curtain"] .pl .r:nth-child(2) { box-shadow: 0 -1.5px 0 var(--s-rod); border-radius: 0; }

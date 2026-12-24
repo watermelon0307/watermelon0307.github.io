@@ -47,9 +47,14 @@
     '考卷=试卷', '原子筆=圆珠笔', '立可白=涂改液', '立可帶=修正带', '迴紋針=回形针', '釘書機=订书机',
     // 單位
     '公尺=米', '公分=厘米==母', '公升=升', '公克=克',
-    // 逐字轉換轉錯的（著 → 着，但這幾個詞要留「著」）
-    '顯著=显著', '著名=著名=穿,戴,帶,掛,印,寫,刻,標,別,頂,打,喊,叫,念,唸,記,背,點,冒,借,用,拿,舉,留,繡,貼,簽=字,片,牌,單,冊,額,號,義,目,次', '卓著=卓著', '巨著=巨著', '專著=专著', '著稱=著称'
   ];
+  // 逐字轉換轉錯的：著 → 着、乾 → 干，但這幾個詞要留原來的字。讀音也跟著這些字走，轉語音（say）時一樣要修
+  var FIX = [
+    '顯著=显著', '著名=著名=穿,戴,帶,掛,印,寫,刻,標,別,頂,打,喊,叫,念,唸,記,背,點,冒,借,用,拿,舉,留,繡,貼,簽=字,片,牌,單,冊,額,號,義,目,次', '卓著=卓著', '巨著=巨著', '專著=专著', '著稱=著称',
+    '著作=著作=跟,隨,照,對,看,聽,拿,等,忙,趕,想,陪,試,寫,急,帶,為,學,幫,當,守,盯=者,業,文,畫,答,怪,樂,弄,為,主,對,戰,秀,飯,操,夢', '名著=名著', '原著=原著', '編著=编著', '論著=论著', '合著=合著', '譯著=译著', '土著=土著', '著述=著述',
+    '乾坤=乾坤', '乾隆=乾隆', '瞭解=了解', '明瞭=明了'
+  ];
+  WORDS = WORDS.concat(FIX);
   var WR = null, WV = null;
   function chars(s) { var m = map(), out = ''; for (var ch of s) out += m.get(ch) || ch; return out; }
   function words() {
@@ -68,8 +73,9 @@
     if (v.post) for (i = 0; i < v.post.length; i++) if (s.substr(at + w.length, v.post[i].length) === v.post[i]) return true;
     return false;
   }
-  function phrase(s) {
-    var re = words(), out = '', last = 0, m;
+  function phrase(s) { return swap(s, words()); }
+  function swap(s, re) {
+    var out = '', last = 0, m;
     re.lastIndex = 0;
     while ((m = re.exec(s))) {
       var w = m[0], at = m.index, v = WV[w];
@@ -78,6 +84,15 @@
       out += s.slice(last, at) + v.to; last = at + w.length;
     }
     return last ? out + s.slice(last) : s;
+  }
+  /** 給語音合成用：只換字形，不換用語（捷運還是唸捷運）。國內的語音模型幾乎只學過簡體，送繁體常常唸錯。
+      日文、韓文不動（漢字的寫法不一樣）。 */
+  var FR = null;
+  function say(s) {
+    if (!s || typeof s !== 'string' || /[\u3040-\u30ff\uac00-\ud7af]/.test(s)) return s;
+    words();
+    if (!FR) FR = new RegExp(FIX.map(function (x) { return chars(x.split('=')[0]); }).sort(function (a, b) { return b.length - a.length; }).join('|'), 'g');
+    return swap(chars(s), FR);
   }
   function conv(s) {
     if (!s || typeof s !== 'string') return s;
@@ -258,7 +273,7 @@
       if (link.__ywSc) { link.disabled = link.__ywSc.disabled; link.__ywSc = null; }
     });
   }
-  window.YWHans = { on: on, conv: conv, setLang: setLang };
+  window.YWHans = { on: on, conv: conv, say: say, setLang: setLang };
   if (on) enable();
   document.addEventListener('warmth:lang', sync);
   window.addEventListener?.('storage', function (e) {

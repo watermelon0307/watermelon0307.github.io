@@ -118,7 +118,9 @@ const data=await memoFixture(async()=>{
     if(!f)return r;
     events.push(f);
     if(f==='abort')this.transaction.abort();
-    if(f==='late')r.addEventListener('success',()=>this.transaction.abort());
+    // 寫入成功之後、提交之前才失敗（例如空間不夠）。存檔會主動 commit()，交易就不能再 abort()，
+    // 所以先讓這一筆的 commit() 不作用，再在寫入成功時中止。
+    if(f==='late'){const t=this.transaction;t.commit=()=>{};r.addEventListener('success',()=>t.abort());}
     if(f==='session')localStorage.setItem('yowen_session',JSON.stringify({id:'other'}));
     return r;
   };

@@ -209,7 +209,9 @@ const layout = (fr) => fr.evaluate(() => {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
     if ((r.right - rr.left) / k > rw + 1 || (r.left - rr.left) / k < -1) bad.push((el.className && el.className.baseVal !== undefined ? 'svg' : el.className || el.tagName) + ' ' + Math.round((r.left - rr.left) / k) + '~' + Math.round((r.right - rr.left) / k));
-    if (el.matches('button, input, textarea') && !el.matches('.wk-switch') && (el.offsetHeight < 44 || el.offsetWidth < 44)) small.push((el.innerText || el.getAttribute('aria-label') || el.className).slice(0, 12) + ' ' + el.offsetWidth + 'x' + el.offsetHeight);
+    // 頭像畫 32，點得到的範圍由 ::after 撐到 44
+    const a = getComputedStyle(el, '::after'), grow = a.content !== 'none' && a.position === 'absolute' ? 2 * Math.max(0, -parseFloat(a.top) || 0) : 0;
+    if (el.matches('button, input, textarea') && !el.matches('.wk-switch') && (el.offsetHeight + grow < 44 || el.offsetWidth + grow < 44)) small.push((el.innerText || el.getAttribute('aria-label') || el.className).slice(0, 12) + ' ' + el.offsetWidth + 'x' + el.offsetHeight);
   });
   const sc = [...root.querySelectorAll('.lk-body, .lk-msgs, .lk-sh-b')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.className);
   return { over: bad.slice(0, 6), small: small.slice(0, 8), scroll: sc };

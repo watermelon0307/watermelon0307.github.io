@@ -4,6 +4,28 @@ import {light} from './engine.mjs';
 import {portrait} from './portrait.mjs';
 const circle=Math.PI*2;
 
+// Draw a bounded set of blooms beside each station entrance. Keep rooftop
+// glass and walking routes visible even on phones at the smallest zoom.
+function bedOnMap(ctx,at,planter,step){
+  const unit=Math.max(2,Math.min(5,step*.19));
+  ctx.save();
+  ctx.translate(at.x,at.y);
+  ctx.scale(unit,unit);
+  ctx.fillStyle='#2b4757';ctx.fillRect(-7,-1,14,3);
+  ctx.fillStyle='#e39e70';ctx.fillRect(-6.5,0,13,1.5);
+  planter.forEach((count,i)=>{
+    for(let j=0;j<count;j++){
+      const x=(i-1)*4+(j===0?0:j===1?-1.15:1.15),y=j===0?-3.5:-2.3;
+      ctx.fillStyle='#237b60';ctx.fillRect(x-.27,y,.54,-y);
+      ctx.fillStyle=['#ff95b7','#ffca37','#a191fa'][i];
+      ctx.strokeStyle='#523c52';ctx.lineWidth=.25;
+      ctx.beginPath();ctx.arc(x,y,1.09,0,circle);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#fff4c9';ctx.fillRect(x-.42,y-.42,.84,.84);
+    }
+  });
+  ctx.restore();
+}
+
 export function chart(canvas,atlas=null){
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)throw Error('graphics');
@@ -93,6 +115,8 @@ export function chart(canvas,atlas=null){
     ctx.fillRect(0,0,w,h);
     for(const site of atlas?.pins||pins){
       const p=project(site.x,site.z);
+      if(!atlas&&site.kind===0&&!overview&&city.planters?.[site.area])
+        bedOnMap(ctx,project(site.x+6.09,site.z-1.68),city.planters[site.area],step);
       if(site.kind===0&&!overview&&city.windows?.[site.area]?.length){
         const panels=city.windows[site.area],n=Math.max(3,Math.min(8,Math.round(step*.26)));
         const span=n*5+6;

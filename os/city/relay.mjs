@@ -9,6 +9,7 @@ import {near as islandNear,location as islandAt,areas} from './tide-grid.mjs';
 import {jobs as repairs} from './tide-work.mjs';
 import {openSignals,repaired} from './harbor-model.mjs';
 import {pixels,dailyStop} from './glass-grid.mjs';
+import {planters} from './garden-model.mjs';
 
 export const self=d=>d.players.find(p=>p.id===d.me);
 const waves=['你好','在這裡','出發吧','等一下','收到','謝謝'];
@@ -41,7 +42,15 @@ export function projection(d,now,prev){
     const pos=point(p.cell),n=counts.get(p.cell),i=placed.get(p.cell)||0;
     placed.set(p.cell,i+1);
     if(n>1){
-      const same=p.cell===me.cell,angle=(i+.18)*Math.PI*2/(same?n-1:n),r=n>5?1.55:same?1.15:.67;
+      // A busy platform needs a second ring. Keep the player's centre
+      // free and use only the projected coordinates to group visitors.
+      const same=p.cell===me.cell,total=same?n-1:n,split=total>8,inner=split&&i<5;
+      const slots=split?(inner?5:total-5):total;
+      let r=same?1.15:.67;
+      if(split)r=inner?1.05:2.03;
+      else if(n>5)r=1.55;
+      else if(!same&&n===5)r=.82;
+      const angle=(i+.18+(split&&!inner ? .5 : 0))*Math.PI*2/slots;
       pos.x+=Math.cos(angle)*r;pos.z+=Math.sin(angle)*r;
     }
     return {...pos,face:p.face,gesture:says(p,now)?p.gesture:undefined,relay:sea?Date.parse(p.aid?.until)>now:!!hasTime(p,now)};
@@ -56,6 +65,10 @@ export function projection(d,now,prev){
       if(d.gallery[6]&&dailyStop(d.gallery.day)===i)windows.push({daily:true,tiles:pixels(d.gallery[6])});
       return windows;
     });
+  }
+  if(!sea&&d.garden){
+    city.planters=planters(d);
+    city.windowKey=(city.windowKey||'')+'|'+JSON.stringify(city.planters);
   }
   city.shared=true;
   city.seen=[...new Set([...(prev?.seen||[0]),...(pin?[pin.id]:[])])];
@@ -77,8 +90,11 @@ export function projection(d,now,prev){
 export function crew(d,now){
   const sea=d.harbor?.inside;
   const where=at=>sea?t(islandNear(at)?.name||areas[islandAt(at)].name):placeName(at);
-  return {title:'同行旅人',body:h`<div class="ct-row"><b>${d.players.length} / 8</b>
+  return {title:'同行旅人',body:h`<div class="ct-row"><b>${t('同區可見')} ${d.players.length} · ${t('全場上限')} ${d.capacity||8}</b>
     <small>${t('結束時間')} · ${format(d.until)}</small></div>
+    ${d.meet||d.garden?h`<div class="ct-actions">
+      ${d.meet?chip('stations','六站會合','','','seal'):''}
+      ${d.garden?chip('garden','月臺花園','','','tree'):''}</div>`:''}
     <div class="ct-list">${d.players.map((p,i)=>h`<div class="ct-item">
       <canvas class="ct-peer" data-portrait="${i}" aria-hidden="true"></canvas>
       <span class="grow"><b>${p.name}${p.id===d.me?' · '+t('自己'):''}</b>
@@ -99,6 +115,7 @@ export function info(d,group){
     <p>${t('點街道移動，或從地圖選目的地。鍵盤可用方向鍵、M 地圖、J 接力。')}</p>
     <p>${t('一人在起點發出圖案，另一人在終點依規則重排。兩人都要留在現場。')}</p>
     <p>${t('訊號最多保留九十秒。移動或離開會收回訊號。')}</p>
+    ${d.meet?h`<p>${t('打開同行旅人，選六站會合。兩位旅人可以在同一座車站集章。')}</p>`:''}
     ${d.harbor?h`<p>${t('各站可轉乘渡船。只有同一張地圖上的人看得見彼此。')}</p>`:''}
     <small>${t('離開後不再分享位置。關閉或切到背景會離場。斷線最遲四十秒後失效。')}</small>`,
     actions:[chip('jobs','接力','','strong','work'),chip('crew','同行旅人','','','person')]};

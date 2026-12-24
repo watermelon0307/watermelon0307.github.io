@@ -10,11 +10,13 @@ import {format} from './relay.mjs';
 import {tool,chip} from './controls.mjs';
 import {styling} from './workshop.mjs';
 import {preview} from './portrait.mjs';
+import {myPlants} from './garden.mjs';
 
 const $=id=>document.getElementById('city-'+id);
 const dock='新霓市・群組同行';
 const same=(a,b)=>a&&b&&JSON.stringify(a)===JSON.stringify(b);
-function list(rooms,hint){
+const places=n=>t(n===16?'最多 16 人':'最多 8 人');
+function list(rooms,hint,large){
   if(hint)rooms=rooms.slice().sort((a,b)=>Number(b.room===hint)-Number(a.room===hint));
   return {title:dock,body:h`<div class="ct-boarding">
       <span>NEON CITY　/　02</span><h3>${t('城市接力')}</h3>
@@ -24,25 +26,27 @@ function list(rooms,hint){
       const signal=r.outing;
       return h`<div class="ct-room" data-selected="${String(r.room===hint)}">
         <div class="ct-row"><b class="grow">${r.name}</b><small>${r.host?t('群主'):''}</small></div>
-        <small>${signal?t('結束時間')+' · '+format(signal.until):t('目前沒有可加入的同行。')}</small>
+        <small>${signal?places(signal.capacity)+' · '+t('結束時間')+' · '+format(signal.until):t('目前沒有可加入的同行。')}</small>
         ${signal?.inside?h`<p>${t('你已入場，請從原分頁離開，或等候四十秒。')}</p>`:''}
         <div class="ct-actions">
           ${chip('glass','車站光窗',r.room,'','lamp')}
+          ${r.myPlants?chip('my-plants','我種的花',r.room,'','tree'):''}
           ${signal&&!signal.inside?chip('style','選擇旅人',r.room,'strong','person'):''}
           ${r.host?signal?chip('finish','結束同行',r.room):chip('organize','開啟同行',r.room,'strong','map'):''}
         </div></div>`;
     })}</div>`:h`<p>${t('請先到聯機好友建立或加入真人群組。')}</p>`}
-    <small>${t('群主開場後，原本就在群組的成員才能加入。最多八人同時在場。')}</small>`};
+    <small>${t(large?'只有開場時已在群組的成員可以加入。':'群主開場後，原本就在群組的成員才能加入。最多八人同時在場。')}</small>`};
 }
 function review(form){
   const {mode,r}=form;
+  if(mode==='my-plants'||mode==='check-remove')return myPlants(form);
   if(mode==='style'){
     const body=styling(form).body;
     return {title:'選擇旅人',body,actions:[chip('undo','還原'),chip('review','確認分享範圍','','strong','next')]};
   }
   if(mode==='review'){
     return {title:'確認分享範圍',body:h`<div class="ct-row"><canvas id="city-mirror" class="ct-chosen"></canvas>
-      <div class="grow"><b>${r.name}</b><small>${t('結束時間')} · ${format(r.outing.until)}</small></div></div>
+      <div class="grow"><b>${r.name}</b><small>${places(r.outing.capacity)} · ${t('結束時間')} · ${format(r.outing.until)}</small></div></div>
       <div class="ct-note"><small>${t('你的顯示名稱')}</small><bdi id="city-label">${r.outing.asName}</bdi></div>
       <p>${t('同場群友會看見群組暱稱、旅人造型、遊戲位置、招呼和接力圖案。')}</p>
       <p>${t('從中央站出發。不讀取真實位置，不會分享你的手帳、角色或相簿。')}</p>
@@ -53,7 +57,17 @@ function review(form){
     return {title:'結束同行',body:h`<b>${r.name}</b><p>${t('所有旅人將離場，本場共同進度無法再開啟。')}</p>`,
       actions:chip('end','確認結束','','strong','done')};
   }
-  return {title:'開啟同行',body:h`<b>${r.name}</b><p>${t('群主開場後，原本就在群組的成員才能加入。最多八人同時在場。')}</p>
+  return {title:'開啟同行',body:h`<b>${r.name}</b>
+    <p>${t(form.large?'只有開場時已在群組的成員可以加入。':'群主開場後，原本就在群組的成員才能加入。最多八人同時在場。')}</p>
+    ${form.large?h`<div class="ct-note">
+      <b id="ct-limit">${t('同時入場人數')}</b>
+      <div class="ct-actions ct-seeds" role="group" aria-labelledby="ct-limit">
+        ${[8,16].map(n=>h`<button type="button" class="ct-chip ${n===form.limit?'strong':''}"
+          data-city="capacity" data-key="${n}" aria-pressed="${String(n===form.limit)}">${places(n)}</button>`)}
+      </div>
+      <small role="status">${t('海岸和列島共用名額。開場後無法更改上限。')}
+        ${form.limit===16?t('十六人場需要新版餘溫。'):''}</small>
+    </div>`:''}
     <p>${t('場次維持兩小時。開場不會自動入場、發送群聊訊息或扣除虹幣。')}</p>`,
     actions:chip('new','確認開場','','strong','done')};
 }
@@ -103,7 +117,8 @@ export class Company{
     if(this.busy)return this.shutdown();
     if(this.desk)return this.glassCommand('gw-back');
     if(!this.form)return this.shutdown();
-    if(this.form.mode==='review')this.form.mode='style';
+    if(this.form.mode==='check-remove'){this.form.mode='my-plants';delete this.form.plant;}
+    else if(this.form.mode==='review')this.form.mode='style';
     else this.form=null;
     this.paint(false);
   }
@@ -143,7 +158,8 @@ export class Company{
       else refresh=this.desk.receive(this.net.wall,kind==='fitted');
       if(!this.busy&&refresh)this.paint();
     }else if(kind==='list'){
-      if(this.form&&!this.net.rooms.some(x=>same(this.form.r,x))){
+      if(this.form&&(!this.net.rooms.some(x=>same(this.form.r,x))||
+          this.form.mode==='organize'&&this.form.large!==(this.net.maxCapacity===16))){
         this.form=null;this.failure=fault('LINK_COAST_STALE');
       }
       if(!this.busy&&!this.form)this.paint();
@@ -164,7 +180,7 @@ export class Company{
     const error=this.failure,form=this.form,desk=this.desk,focused=keep&&desk?document.activeElement?.dataset:null;
     const {title,body,actions}=error?{title:dock,body:h`<p role="alert">${reason(error)}</p>`,
       actions:error.code==='LOGIN'||error.code==='AUTH'?'':chip('retry','重新讀取','','strong','turn')}:
-      desk?desk.render():form?review(form):this.busy&&!this.net.anchor?{title:dock,body:''}:list(this.net.rooms,this.bridge.hint);
+      desk?desk.render():form?review(form):this.busy&&!this.net.anchor?{title:dock,body:''}:list(this.net.rooms,this.bridge.hint,this.net.maxCapacity===16);
     if(!$('sheet'))set(this.root,h`<dialog id="city-sheet" aria-labelledby="city-title"></dialog>`);
     const sheet=$('sheet'),top=keep?sheet.scrollTop:0;
     if(desk)sheet.dataset.wall=desk.mode;else delete sheet.dataset.wall;
@@ -199,16 +215,41 @@ export class Company{
     if(op==='glass'&&!f&&net?.rooms.some(r=>r.room===key))return this.run(()=>net.browse(key));
     if(op==='retry')return this.start();
     if(op==='refresh')return this.run(()=>net.retry());
+    if(op==='my-plants'&&!f){
+      const r=net.rooms.find(x=>x.room===key);
+      if(!r?.myPlants)return;
+      this.form={mode:op,r};
+      return this.paint(false);
+    }
+    if(op==='check-remove'&&f?.mode==='my-plants'){
+      const plant=f.r.myPlants.find(p=>String(p[0])===key);
+      if(!plant)return;
+      this.form={mode:op,r:f.r,plant};
+      return this.paint(false);
+    }
+    if(op==='uproot'&&f?.mode==='check-remove'&&String(f.plant[0])===key){
+      this.form=null;
+      return this.run(async()=>{
+        await net.uproot(f.r.room,f.plant);
+        if(!this.gone&&net===this.net)this.bridge.toast(t('已收回這盆花。'));
+      });
+    }
     if(['organize','finish','style'].includes(op)){
       const r=net.rooms.find(x=>x.room===key);
       if(!r)return;
-      this.form={mode:op,r,group:0,shared:true,face:initial().face};
+      this.form={mode:op,r,group:0,shared:true,face:initial().face,large:net.maxCapacity===16,limit:8};
       return this.paint(false);
     }
     if(!f)return;
+    if(op==='capacity'&&f.mode==='organize'&&f.large&&['8','16'].includes(key)){
+      f.limit=Number(key);
+      this.paint(true);
+      $('sheet')?.querySelector('[data-city="capacity"][aria-pressed="true"]')?.focus({preventScroll:true});
+      return;
+    }
     if(op==='new'&&f.mode==='organize'||op==='end'&&f.mode==='finish'){
       this.form=null;
-      return this.run(()=>net.manage(f.r,op==='end'));
+      return this.run(()=>net.manage(f.r,op==='end',f.limit));
     }
     if(op==='go'&&f.mode==='review')return this.run(()=>net.enter(f.r,f.face));
     if(f.mode!=='style')return;

@@ -1,0 +1,23 @@
+/* 靈動島造型「糖衣夢」：一顆兩截的膠囊。左截是濃紫、右截是淺水藍，中間一道薄荷色的接縫；打開時左截剛好托著頭像 */
+.isk[data-skin="capsule"] {
+  --isk-surface: #D8E8FC; --isk-ink: #43308E; --isk-ink-2: #523DA0; --isk-dim: #5B459E; --isk-line: #fff;
+  --isk-font: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Roboto Mono", "PingFang TC", "PingFang SC", "Noto Sans TC", monospace;
+  --isk-accent: #6242C8; --isk-timer: #5637B8; --isk-timer-soft: #755CA7; --isk-timer-track: #6A48D02E; --isk-green: #17584F; --isk-red: #96286F; --isk-red-soft: #F6DDF2;
+  --isk-btn: #F6EAFA; --isk-bar: #6A48D030; --isk-bar-fg: #755CA7; --isk-bar-r: 4px; --isk-focus: #6242C8; --isk-hw: #232C55;
+  --q-cap: #755CA7; --q-seam: #A9E9DC; --q-on: #fff; --q-w: 35px;
+  --isk-shadow: inset 0 0 0 1.5px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 4px 10px -4px #54309680; --q-drop: #5430968C;
+}
+.isk[data-skin="capsule"][data-night], .isk[data-skin="capsule"][data-hw][data-state="compact"] {
+  --isk-surface: #34487E; --isk-ink: #F0E8FF; --isk-ink-2: #DCE6FA; --isk-dim: #CBD5F0; --isk-line: #D2BEFF42; --isk-accent: #CDBBFF; --isk-timer: #C6F3E9; --isk-timer-soft: #A9E9DC; --isk-timer-track: #FFFFFF2E; --isk-green: #A9E9DC; --isk-red: #FFB6DD; --isk-red-soft: #573765;
+  --isk-btn: #4F4686; --isk-bar: #FFFFFF2B; --isk-bar-fg: #BBA4FF; --isk-focus: #BBA4FF; --q-cap: #6A5599; --q-seam: #6FB8AE; --q-drop: #080216B3;
+}
+.isk[data-skin="capsule"] .bk { box-shadow: 0 8px 16px -9px var(--q-drop); }
+.isk[data-skin="capsule"] .isl.big:not(:has(.isl-c)) { --q-w: 68px; }
+.isk[data-skin="capsule"][data-state="exp"] .isl.big { --q-w: 10px; }
+/* 左截與接縫 */
+.isk[data-skin="capsule"] .isl::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, var(--q-cap) var(--q-w), var(--q-seam) 0 calc(var(--q-w) + 2px), #0000 0); box-shadow: inset 0 0 0 1.5px var(--isk-line); }
+.isk[data-skin="capsule"]:not([data-state="exp"]) .isl .isl-lead { --isk-timer: var(--q-on); --isk-accent: var(--q-on); --isk-green: var(--q-on); --isk-timer-track: #FFFFFF47; }
+.isk[data-skin="capsule"] .isl-x .isl-av { box-shadow: 0 0 0 2px var(--isk-line); }
+.isk[data-skin="capsule"] .isl-pill { box-shadow: inset 0 0 0 1.5px var(--isk-line); }
+.isk[data-skin="capsule"] .isl-pill.orange { color: #fff !important; } .isk[data-skin="capsule"][data-night] .isl-pill.orange { color: #1E2A48 !important; }
+.isk[data-skin="capsule"] .isl-bar { height: 7px; }

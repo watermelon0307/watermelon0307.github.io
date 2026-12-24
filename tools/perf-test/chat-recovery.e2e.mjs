@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be settings, panels, display, burst, delivery, voice, wallet, receipt, affection, stickers, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be settings, panels, editFocus, display, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['settings','panels','display','burst','delivery','voice','wallet','receipt','affection','stickers','scroll','rooms','tab','local'].includes(mode));
+  assert.ok(['settings','panels','editFocus','display','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -262,6 +262,9 @@ async function verify(mode) {
       assert.equal(values.localCopies,local?1:0);
       return values;
     }
+    if(mode==='editFocus')await page.evaluate(()=>{
+      YWVecMemApp.db.run("UPDATE messages SET id='m_read_1_149',sender='user' WHERE id='read_1_149'");
+    });
     if(mode==='panels')await page.evaluate(()=>{
       YWVecMemApp.db.run("UPDATE messages SET sender='user' WHERE id='read_1_149'");
     });
@@ -279,7 +282,50 @@ async function verify(mode) {
       }
     });
     const frame=await openMain();
-    if(mode==='settings') {
+    if(mode==='editFocus') {
+      await select(frame,1);
+      const draft=frame.locator('#draft');
+      await draft.fill('留給下一句');
+      await frame.waitForFunction(()=>WOS.instance().state.draft==='留給下一句');
+      const mine=frame.locator('#msglist .xp-bub[data-xmid]').filter({hasText:'第 1 間 · 149 號訊息'}).first();
+      await mine.dispatchEvent('contextmenu');
+      const edit=frame.locator('.xm-sheet.in:not(.out) [data-xm=edit]');
+      await edit.waitFor();
+      // A fast selection happens in the same task as opening the editor.
+      // Keep it through the slide-in animation, then replace exactly that text.
+      const selected=await edit.evaluate(async button=>{
+        button.click();
+        const field=WOS.instance().__xmApi.sheet().querySelector('[data-in=t]');
+        const initial=document.activeElement===field && field.selectionStart===field.value.length;
+        field.focus();
+        field.setSelectionRange(0,field.value.length);
+        await new Promise(resolve=>setTimeout(resolve,220));
+        return {initial,focus:document.activeElement===field,whole:field.selectionStart===0&&field.selectionEnd===field.value.length};
+      });
+      assert.deepEqual(selected,{initial:true,focus:true,whole:true});
+      const sheet=frame.locator('.xm-sheet.in:not(.out)[aria-label="編輯訊息"]');
+      await sheet.waitFor();
+      await page.keyboard.insertText('重新寫一句');
+      assert.equal(await sheet.locator('[data-in=t]').inputValue(),'重新寫一句');
+      await sheet.locator('button[data-xm=close]').click();
+      assert.equal(await draft.inputValue(),'留給下一句');
+      const result=await frame.evaluate(async()=>{
+        const i=WOS.instance();
+        i.__verify(i.state.who);
+        const panel=i.__xmApi.sheet(), field=panel.querySelector('[data-in=vf]');
+        const first=document.activeElement===field && field.selectionStart===0 && field.selectionEnd===field.value.length;
+        const cancel=panel.querySelector('button[data-xm=close]');
+        cancel.focus();
+        await new Promise(resolve=>setTimeout(resolve,220));
+        const stayed=document.activeElement===cancel;
+        i.__xmApi.closeSheet();
+        return {first,stayed};
+      });
+      assert.deepEqual(result,{first:true,stayed:true});
+      assert.equal(await draft.inputValue(),'留給下一句');
+      assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT content FROM messages WHERE id='m_read_1_149'").content),'第 1 間 · 149 號訊息');
+      console.log('✓ Immediate selection, replacement, verification focus, cancellation and the original draft');
+    } else if(mode==='settings') {
       await select(frame,1);
       report.settings=await (await import('./settings-return.mjs')).verifySettings(page,frame,baseline);
     } else if(mode==='panels') {
@@ -310,6 +356,9 @@ async function verify(mode) {
     } else if(mode==='wallet') {
       await select(frame,1);
       await (await import('./chat-wallet.mjs')).verifyWallet(page,frame);
+    } else if(mode==='sizing') {
+      await select(frame,1);
+      report.sizing=await (await import('./chat-sizing.mjs')).verifySizing(page,frame,baseline);
     } else if(mode==='scroll') {
       await select(frame,1);
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);

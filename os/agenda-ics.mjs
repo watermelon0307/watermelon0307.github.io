@@ -1,6 +1,6 @@
 // Import a single explicit file as task suggestions, never as a feed.
 // This module has no fetch, DOM, file, model or persistence capability.
-export const MAX_BYTES=512*1024, MAX_EVENTS=200, MAX_SELECTED=20
+export const MAX_BYTES=512*1024, MAX_EVENTS=200, MAX_SELECTED=20, MAX_SERIES_DAYS=62
 export function fail(code,status=400){
   throw Object.assign(new Error(code),{status})
 }
@@ -111,7 +111,11 @@ function eventsOf(input){
       }
     }
     if(level==='VEVENT'&&fields.has(name)){
-      if(ev.has(name))ev.set('INVALID',true)
+      if(name==='EXDATE'){
+        if(!ev.has(name))ev.set(name,[])
+        ev.get(name).push(prop)
+      }
+      else if(ev.has(name))ev.set('INVALID',true)
       else ev.set(name,prop)
     }
   }
@@ -161,7 +165,7 @@ function resolveWall(parts,zone,formats){
   }
   return found.size===1?{at:[...found][0]}:skip(found.size?'ambiguous':'gap')
 }
-function readDate(item,zone,dayTime,formats){
+function clockOf(item,zone,dayTime){
   const options=params(item,['VALUE','TZID'])
   if(!options)return skip('invalid')
   const type=(options.get('VALUE')??'DATE-TIME').toUpperCase()
@@ -176,18 +180,25 @@ function readDate(item,zone,dayTime,formats){
   // them as aliases. Require an explicit region or a universal time zone.
   if(tz&&!tz.includes('/')&&!/^(?:UTC|GMT)$/i.test(tz))return skip('zone')
   const source=m[7]?'UTC':tz||zone
+  const day=Date.UTC(parts[0],parts[1]-1,parts[2])
+  if(!same(parts,ymdTime(toUTC(parts)))||parts[0]<1970||parts[0]>2999)return skip('invalid')
+  return {allDay,source,parts,day,kind:allDay?'date':m[7]?'utc':tz?'zoned':'floating'}
+}
+function readDate(item,zone,dayTime,formats){
+  const {reason,parts,source,allDay}=clockOf(item,zone,dayTime)
+  if(reason)return skip(reason)
   const wall=resolveWall(parts,source,formats)
   if(wall.reason)return wall
   if(wall.at<=0||wall.at>=Date.UTC(3000,0,1))return skip('invalid')
-  if(allDay&&!dayTime)return {allDay:true,reason:'time',day:value.slice(0,4)+'-'+value.slice(4,6)+'-'+value.slice(6)}
+  if(allDay&&!dayTime)return {allDay:true,reason:'time',day:dateKey(toUTC(parts))}
   return {allDay,source,dueAt:wall.at}
 }
 
-function parseEvent(event,zone,dayTime,formats){
+function parseEvent(event,zone,dayTime,formats,series=false){
   const status=event.get('STATUS')?.value.trim().toUpperCase()
   if(status==='CANCELLED')return skip('cancelled')
   if(status!==undefined&&!['CONFIRMED','TENTATIVE'].includes(status))return skip('invalid')
-  if(recurring.some(k=>event.has(k)))return skip('series')
+  if(!series&&recurring.some(k=>event.has(k)))return skip('series')
   if(event.get('INVALID')||!event.has('DTSTART'))return skip('invalid')
   const uid=event.has('UID')?textOf(event.get('UID')):''
   if(!uid||uid.length>512)return skip('uid')
@@ -197,21 +208,235 @@ function parseEvent(event,zone,dayTime,formats){
   if(date.reason&&date.reason!=='time')return skip(date.reason)
   return {uid,title,...date}
 }
-export function parse(input,zone,dayTime=''){
+// Expand a single source into a finite list only after the user chooses
+// calendar dates. Work in civil days. Adding 24h to a UTC instant would move
+// a recurring 09:00 meeting by an hour when the region changes its clocks.
+const DAY=86400000
+const dateKey=ms=>new Date(ms).toISOString().slice(0,10)
+const week=['SU','MO','TU','WE','TH','FR','SA']
+function dateBound(date){
+  if(typeof date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(date))fail('range')
+  const day=Date.parse(date+'T00:00:00Z')
+  if(!Number.isFinite(day)||day<0||day>=Date.UTC(3000,0,1)||dateKey(day)!==date)fail('range')
+  return day
+}
+export function windowOf(range){
+  if(!range||typeof range!=='object'||Array.isArray(range)||Object.keys(range).length!==2||
+    !Object.hasOwn(range,'from')||!Object.hasOwn(range,'through'))fail('range')
+  const from=dateBound(range.from),through=dateBound(range.through)
+  if(through<from||through-from>=MAX_SERIES_DAYS*DAY)fail('range')
+  return {from,through}
+}
+
+// Civil months have no fixed duration. Build the matching dates in order
+// before applying BYSETPOS. A missing 31st or Feb 29 is never rolled forward.
+function indexes(text){
+  if(text===undefined)return []
+  const items=text.split(',')
+  if(items.length>62||items.some(s=>!/^[-+]?\d{1,2}$/.test(s)))return
+  const nums=items.map(Number)
+  if(nums.some(n=>n===0||Math.abs(n)>31)||new Set(nums).size!==nums.length)return
+  return nums
+}
+function monthRule(fields,start,interval){
+  const yearly=fields.get('FREQ')==='YEARLY'
+  const [y,m,d]=start.parts
+  const month=fields.get('BYMONTH')
+  const dateSet=indexes(fields.get('BYMONTHDAY')), positions=indexes(fields.get('BYSETPOS'))
+  if(!dateSet||!positions)return
+  // YEARLY is supported for one explicit month or an anniversary of
+  // DTSTART. A weekday ordinal without a month would refer to the year.
+  if(month!==undefined&&(!yearly||!/^\d{1,2}$/.test(month)||Number(month)!==m))return
+  if(yearly&&month===undefined&&(dateSet.length||fields.has('BYDAY')))return
+  if(fields.has('WKST')&&!week.includes(fields.get('WKST')))return
+  const weekdays=new Set()
+  if(fields.has('BYDAY')){
+    for(const val of fields.get('BYDAY').split(',')){
+      const match=/^([-+]?\d{1,2})?(SU|MO|TU|WE|TH|FR|SA)$/.exec(val)
+      if(!match)return
+      const n=match[1]===undefined?0:Number(match[1])
+      if(match[1]!==undefined&&(!n||Math.abs(n)>5))return
+      const key=week.indexOf(match[2])+7*n
+      if(weekdays.has(key))return
+      weekdays.add(key)
+    }
+  }
+  if(!dateSet.length&&!weekdays.size){
+    if(positions.length)return
+    dateSet.push(d)
+  }
+  const days=new Set(dateSet)
+  function select(index){
+    const first=Date.UTC(Math.floor(index/12),index%12,1)
+    const length=new Date(Date.UTC(Math.floor(index/12),index%12+1,0)).getUTCDate()
+    const startDow=new Date(first).getUTCDay()
+    const matches=[]
+    for(let date=1;date<=length;date++){
+      if(days.size&&!days.has(date)&&!days.has(date-length-1))continue
+      const dow=(startDow+date-1)%7
+      if(weekdays.size&&!weekdays.has(dow)&&!weekdays.has(dow+7*Math.ceil(date/7))&&
+          !weekdays.has(dow-7*Math.ceil((length-date+1)/7)))continue
+      matches.push(first+(date-1)*DAY)
+    }
+    if(!positions.length)return matches
+    const keep=new Set(positions.map(n=>n<0?matches.length+n:n-1))
+    return matches.filter((_,i)=>keep.has(i))
+  }
+  const index=y*12+m-1
+  if(!select(index).includes(start.day))return
+  return {index,step:interval*(yearly?12:1),select}
+}
+function monthIndex(day){
+  const date=new Date(day)
+  return date.getUTCFullYear()*12+date.getUTCMonth()
+}
+
+function ruleOf(event,start,zone,dayTime){
+  if(!event.has('RRULE')||event.has('EXRULE')||event.has('RECURRENCE-ID')||event.has('RDATE'))return
+  const rule=event.get('RRULE')
+  if(rule.params.length||rule.value.length>512)return
+  const fields=new Map()
+  for(const part of rule.value.toUpperCase().split(';')){
+    const m=/^(FREQ|INTERVAL|BYDAY|BYMONTHDAY|BYMONTH|BYSETPOS|COUNT|UNTIL|WKST)=([A-Z0-9,+-]+)$/.exec(part)
+    if(!m||fields.has(m[1]))return
+    fields.set(m[1],m[2])
+  }
+  const freq=fields.get('FREQ')
+  const positive=value=>/^[1-9]\d{0,2}$/.test(value)&&Number(value)<=366?Number(value):0
+  const interval=positive(fields.get('INTERVAL')??'1')
+  const count=fields.has('COUNT')?positive(fields.get('COUNT')):Infinity
+  if(!interval||!count||fields.has('COUNT')&&fields.has('UNTIL'))return
+  const byMonth=freq==='MONTHLY'||freq==='YEARLY'
+  const months=byMonth?monthRule(fields,start,interval):null
+  if(byMonth&&!months)return
+  if(!byMonth&&(!['DAILY','WEEKLY'].includes(freq)||['BYMONTH','BYMONTHDAY','BYSETPOS'].some(k=>fields.has(k))))return
+  const dow=new Date(start.day).getUTCDay()
+  let base=start.day,period=interval*DAY,offsets=[0]
+  if(freq==='WEEKLY'){
+    const wkst=week.indexOf(fields.get('WKST')??'MO')
+    if(wkst===-1)return
+    const days=(fields.get('BYDAY')??week[dow]).split(',').map(name=>week.indexOf(name))
+    // DTSTART must belong to the declared set. Do not guess a first week.
+    if(days.includes(-1)||new Set(days).size!==days.length||!days.includes(dow))return
+    base-=((dow+7-wkst)%7)*DAY
+    offsets=days.map(day=>((day+7-wkst)%7)*DAY).sort((a,b)=>a-b)
+    period*=7
+  }else if(!months&&(fields.has('BYDAY')||fields.has('WKST')))return
+  let until=Infinity
+  if(fields.has('UNTIL')){
+    const item={params:start.allDay?['VALUE=DATE']:[],value:fields.get('UNTIL')}
+    const end=clockOf(item,zone,dayTime)
+    const expected=start.kind==='zoned'?'utc':start.kind
+    if(end.kind!==expected)return
+    until=end.allDay?end.day:toUTC(end.parts)
+  }
+  // A single unreadable exclusion makes the whole rule unsafe to import.
+  // Require the same representation and zone, with no lost exceptions.
+  const exceptions=new Set()
+  let n=0
+  for(const field of event.get('EXDATE')||[]){
+    if(field.value.length>8192)return
+    for(const value of field.value.split(',')){
+      if(++n>366)return
+      const e=clockOf({params:field.params,value},zone,dayTime)
+      if(e.kind!==start.kind||e.source!==start.source)return
+      exceptions.add(toUTC(e.parts))
+    }
+  }
+  return {base,period,offsets,count,until,exceptions,months}
+}
+
+function* candidateDays(rule,{from,through},quota){
+  const {months,period,offsets,count}=rule
+  if(months){
+    const {index,step,select}=months
+    const skip=count===Infinity?Math.max(0,Math.floor((monthIndex(from)-index)/step)):0
+    const last=monthIndex(through)
+    for(let cursor=index+skip*step;cursor<=last;cursor+=step){
+      // Count empty months too. Many sparse COUNT rules cannot force an
+      // unbounded scan through a thousand years of skipped months.
+      if(--quota.months<0)fail('expansion')
+      yield* select(cursor)
+    }
+    return
+  }
+  let {base}=rule
+  // Infinite schedules jump straight to the requested week. COUNT rules
+  // also account for earlier nonexistent local times before this window.
+  if(count===Infinity)base+=Math.max(0,Math.floor((from-base)/period))*period
+  for(;base<=through;base+=period)for(const offset of offsets)yield base+offset
+}
+
+function* instances(entry,start,rule,bounds,dayTime,formats,quota){
+  let {count,until,exceptions}=rule
+  const {from,through}=bounds
+  const needsClock=!start.allDay&&start.source!=='UTC'
+  for(const day of candidateDays(rule,bounds,quota)){
+    if(day<start.day)continue
+    if(day>through)return
+    if(--quota.left<0)fail('expansion')
+    const parts=ymdTime(day).slice(0,3).concat(start.parts.slice(3))
+    const value=toUTC(parts),absolute=start.kind==='zoned'||start.kind==='utc'
+    if(!absolute&&(start.allDay?day:value)>until)return
+    // Stop before asking the generator to scan for another matching month.
+    if(day<from&&!needsClock){
+      if(--count===0)return
+      continue
+    }
+    const wall=resolveWall(parts,start.source,formats)
+    if(absolute&&wall.at>until)return
+    // A gap in a scheduled wall time does not consume an occurrence.
+    // A user-selected reminder for an all-day event never affects COUNT.
+    if(start.allDay||wall.reason!=='gap')count--
+    if(day<from||exceptions.has(value)){
+      if(!count)return
+      continue
+    }
+    const occurrence=dateKey(day)
+    const row={uid:entry.uid,title:entry.title,allDay:start.allDay,occurrence}
+    if(wall.reason)yield {...row,reason:wall.reason}
+    else if(wall.at<=0||wall.at>=Date.UTC(3000,0,1))yield {...row,reason:'invalid'}
+    else if(start.allDay&&!dayTime)yield {...row,day:occurrence,reason:'time'}
+    else yield {...row,dueAt:wall.at,source:start.source}
+    if(!count)return
+  }
+}
+
+export function parse(input,zone,dayTime='',range=undefined){
   if(typeof dayTime!=='string'||dayTime!==''&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(dayTime))fail('time')
+  const bounds=range===undefined?null:windowOf(range)
   const formats=new Map(),events=eventsOf(input),byId=new Map(),byStart=new Set()
   for(const event of events){
     const id=event.has('UID')?textOf(event.get('UID')):''
     if(id)byId.set(id,(byId.get(id)||0)+1)
   }
-  return events.map((event,slot)=>{
-    const entry=parseEvent(event,zone,dayTime,formats)
-    if(entry.uid&&byId.get(entry.uid)!==1)return {slot,reason:'repeat'}
+  const rows=[],quota={left:2048,months:4096}
+  function add(entry){
+    if(rows.length>=MAX_EVENTS)fail('expansion')
+    const slot=rows.length
     if(entry.dueAt){
       const key=JSON.stringify([entry.dueAt,entry.title])
-      if(byStart.has(key))return {slot,reason:'repeat'}
+      if(byStart.has(key)){rows.push({slot,reason:'repeat'});return}
       byStart.add(key)
     }
-    return {slot,...entry}
-  })
+    rows.push({slot,...entry})
+  }
+  for(const event of events){
+    const entry=parseEvent(event,zone,dayTime,formats)
+    if(entry.reason!=='series'){
+      add(entry.uid&&byId.get(entry.uid)!==1?skip('repeat'):entry)
+      continue
+    }
+    if(!event.has('RRULE')){add(entry);continue}
+    const master=parseEvent(event,zone,dayTime,formats,true)
+    if(!master.uid||byId.get(master.uid)!==1){add(entry);continue}
+    const start=clockOf(event.get('DTSTART'),zone,dayTime)
+    const rule=ruleOf(event,start,zone,dayTime)
+    if(!rule){add(entry);continue}
+    if(!bounds){add({...entry,expandable:true,title:master.title});continue}
+    const at=rows.length
+    for(const row of instances(master,start,rule,bounds,dayTime,formats,quota))add(row)
+    if(rows.length===at)add({reason:'outside',title:master.title})
+  }
+  return rows
 }

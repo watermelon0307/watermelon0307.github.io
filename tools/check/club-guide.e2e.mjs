@@ -7,6 +7,27 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['GROUP_REPLY','group-reply','v1711'],
+  ['PHONE_NOTE','phone-note','v1710'],
+  ['PHONE_HOURS','phone-hours','v1709'],
+  ['SAME_GUEST','same-guest','v1707'],
+  ['VOTE_TIME','vote-time','v1704'],
+  ['STATION_BOOK','station-book','v1700'],
+  ['ROLE_PAIR','role-pair','v1699'],
+  ['PHONE_FIND','phone-find','v1697'],
+  ['KEEP_NAMES','keep-names','v1696'],
+  ['COMPARE_DAYS','compare-days','v1694'],
+  ['ROOM_NAMES','room-names','v1693'],
+  ['FLOW_REVIEW','flow-review','v1691'],
+  ['ROOM_COMPARE','room-compare','v1690'],
+  ['ROOM_BRIEF','room-brief','v1689'],
+  ['CLOUD_BOARDS','cloud-boards','v1688',790],
+  ['LAYOUT_MERGE','layout-merge','v1687'],
+  ['CITY_PARTY','city-party','v1685'],
+  ['STATION_GARDEN','station-garden','v1674'],
+  ['TURN_SPEED','turn-speed','v1673'],
+  ['STATION_MEET','station-meet','v1672'],
+  ['FLOW_TIMING','flow-timing','v1670'],
   ['SAVED_MEMORY','saved-memory','v1667'],
   ['SAVED_TEXT','saved-text','v1665'],
   ['MOOD_LOG','mood-log','v1663'],
@@ -15,6 +36,13 @@ const guides=[
   ['FREE_TIME','free-time','v1660'],
   ['SOUL_REVIEW','soul-review','v1658'],
   ['MEMORY_REVIEW','memory-review','v1657'],
+  ['SAVED_BOOK','saved-book','v1684'],
+  ['ASK_TWO','ask-two','v1682'],
+  ['SHARED_TIME','shared-time','v1681'],
+  ['TRY_GROUP','try-group','v1680'],
+  ['CALENDAR_CHECK','calendar-check','v1678'],
+  ['CALENDAR_MONTH','calendar-month','v1677'],
+  ['CALENDAR_SERIES','calendar-series','v1669'],
   ['CALENDAR_IMPORT','calendar-import','v1656'],
   ['CALENDAR_FIND','calendar-find','v1654'],
   ['KITCHEN','kitchen','v1653'],
@@ -47,7 +75,7 @@ const guides=[
   ['OUTINGS','outings','v1626'],
   ['CLUB','club','v1624'],
 ];
-const [flag,name,edition]=guides.find(([flag])=>process.env[flag+'_GUIDE']==='1')||guides.at(-1);
+const [flag,name,edition,photoHeight=844]=guides.find(([flag])=>process.env[flag+'_GUIDE']==='1')||guides.at(-1);
 const slug='warmth-'+name;
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true});
 try{
@@ -64,12 +92,12 @@ try{
       const id=await el.getAttribute('id');
       await links.nth(i).tap();
       await page.waitForURL('**/'+slug+'.html#'+id);
-      assert(await el.evaluate(async step=>{
+      assert(await el.evaluate(async (step,height)=>{
         const img=step.querySelector('img');
         await img.decode();
-        return img.alt.trim() && img.naturalWidth===390 && img.naturalHeight===844 &&
+        return img.alt.trim() && img.naturalWidth===390 && img.naturalHeight===height &&
           img.clientWidth>=260 && document.documentElement.scrollWidth<=innerWidth;
-      }));
+      },photoHeight));
     }
     console.log('✓',width,'six steps and complete images');
   }
@@ -78,7 +106,7 @@ try{
   if(dest && process.env.CHECK_WEBKIT!=='1'){
     const root=new URL('../../docs/',import.meta.url);
     let html=await readFile(new URL(slug+'.html',root),'utf8');
-    const images=[...html.matchAll(/src="(warmth-[a-z]+(?:-[a-z]+)*\/[a-z]+\.png)"/g)];
+    const images=[...html.matchAll(/src="(warmth-[a-z]+(?:-[a-z]+)*\/[a-z]+(?:-[a-z]+)*\.png)"/g)];
     assert.equal(images.length,6);
     for(const [,file] of images){
       assert(file.startsWith(slug+'/'));

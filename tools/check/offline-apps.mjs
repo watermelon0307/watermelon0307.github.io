@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 
 const title='離線世界書測試';
 const files=[
-  'yw-cloud-save.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-idn.js',
+  'yw-cloud-save.js','os/mcp-vault.js','os/mcp.js','yw-idn.js',
   'os/Connect.html','os/connect.css?v=20261216-mobile1','os/mcp.js?v=20261216-mobile1',
   'os/mcp-cards.js?v=20261215-flow3','os/didi.js?v=20261216-mobile1',
   'os/connect-mobile.js?v=20261216-mobile1','os/connect-rest.js','os/rest-tools.mjs','os/connect.js?v=20261216-mobile1',
@@ -14,8 +14,8 @@ const files=[
   'os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
   'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/fluid-panel.js','os/fluid-panel.css',
   'os/Device.html','os/device-page.js','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
-  'yw-percept.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',
-  'yw-device-android.js','yw-device-ios.js','os/island.js','os/call-pill.js',
+  'yw-percept.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',
+  'yw-device-android.js','yw-device-ios.js','os/island.js','os/island-skins.js','os/call-pill.js',
   'os/WorldBook.html','os/world-studio.css','os/vecmem.js','os/context-menu.js','os/world-studio.js','os/world-engine.js',
   'os/Album.html','os/album.js','os/album-store.js','os/album-cloud.js','os/album-sync.mjs','os/album-tools.js','os/album-studio.js',
   'os/album.css','os/favorites.js'

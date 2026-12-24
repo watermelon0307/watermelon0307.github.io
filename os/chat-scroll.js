@@ -35,6 +35,10 @@
       '#msglist>.cr-row[data-window-mid]>span{pointer-events:none;opacity:0;white-space:pre-wrap}';
     st.textContent += '#msglist[data-long-chat] > .cr-row[data-row-size]:not(.cr-typing){'+
       'flex-shrink:0;content-visibility:auto;contain-intrinsic-size:var(--row-w) var(--row-h);overflow-clip-margin:48px}';
+    // At the latest edge we already align to the new measured height.
+    // A competing browser anchor can remember a now-clamped offset and
+    // restore it during the next press when the last row expands again.
+    st.textContent += '#msglist[data-chat-edge]{overflow-anchor:none}';
     document.head.appendChild(st);
   }
 
@@ -116,7 +120,11 @@
     var alignSend = false;
     var name = o.name || '聊天捲動';
 
-    function gapOf(el) { return el.scrollHeight - el.clientHeight - el.scrollTop; }
+    // Remaining downward travel is non-negative. CSSOM rounds the two
+    // heights independently, while scrollTop can remain fractional or
+    // overshoot at the bottom during elastic scrolling. Preserve every
+    // positive pixel so a short upward gesture still leaves follow mode.
+    function gapOf(el) { return Math.max(0,el.scrollHeight - el.clientHeight - el.scrollTop); }
     function active() { try { return !!o.active(); } catch (e) { return false; } }
     function dbg(msg) { try { if (localStorage.getItem('yw.debug.scroll') === '1') console.log('[' + name + ']', msg); } catch (e) { /* 略過 */ } }
     function toEnd(el) { progUntil = Date.now() + 120; el.scrollTop = el.scrollHeight; lastTop = el.scrollTop; }
@@ -142,6 +150,7 @@
     }
     function paint(scrolling, measuredGap) {
       var el = box, show = false;
+      if (el?.id === 'msglist') el.toggleAttribute('data-chat-edge', stick && !touching);
       if (el && el.isConnected && active() && !stick) show = unseen > 0 || (measuredGap ?? gapOf(el)) > el.clientHeight * 0.8;
       var b = show ? ensureBtn() : btn;
       if (!b) return;
@@ -225,6 +234,8 @@
     function onDown(e) {
       if (e.type === 'touchstart') contact = true;
       touching = true;
+      // Restore native anchoring immediately for selection and panning.
+      if (box?.id === 'msglist') box.removeAttribute('data-chat-edge');
       onInput();
     }
     function onUp(e) {
@@ -288,6 +299,7 @@
     }
     function unbind() {
       if (!box) return;
+      if (box.id === 'msglist') box.removeAttribute('data-chat-edge');
       box.removeEventListener('scroll', onScroll);
       box.removeEventListener('pointerdown', onDown); box.removeEventListener('touchstart', onDown); box.removeEventListener('wheel', onInput);
       box.removeEventListener('load', onLoad, true);
@@ -310,7 +322,19 @@
       el.addEventListener('wheel', onInput, { passive: true });
       el.addEventListener('load', onLoad, true);   // 圖片、貼圖、影片載入完（load 不會冒泡，用捕捉）
       if (window.ResizeObserver) {
-        ro = new ResizeObserver(function (entries) { measureRows(entries); soon(false); });
+        ro = new ResizeObserver(function (entries) {
+          if (box !== el) return;
+          // ResizeObserver runs after animation frames. Waiting for the next
+          // one can expose a gap for a whole paint as the initial bubbles
+          // acquire their final heights. Settle the latest edge *before*
+          // writing any measured row styles. Never take over a press,
+          // manual scroll, deliberate jump, or a parked conversation.
+          if (el.id === 'msglist' && stick && !touching && !wantForce && active() &&
+              el.isConnected && !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered'))
+            followEnd(el);
+          measureRows(entries);
+          soon(false);
+        });
         ro.observe(el);   // 捲動區本身變矮／變高：鍵盤、表情面板、引用列
       }
       observeKids(el);  // 每一則訊息變高：照片撐開、文字變語音、卡片載好

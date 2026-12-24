@@ -52,6 +52,7 @@ try{
   assert.equal(await h.locator('.wag li b').count(),0,'標題要當文字放');
   const board=await page.evaluate(async()=>(await(await fetch('/api/core/widgets')).json()).board);
   assert.deepEqual(board.items,[...kept,{kind:'agenda',size:'m'}]);
+  await wag('w3').locator('li').nth(3).waitFor();   // 三個小組件各自畫，等最後一個
   assert.equal(await wag('w1').locator('li').count(),3);assert.equal(await wag('w3').locator('li').count(),4);
   assert.ok(!(await h.locator('.wag').allInnerTexts()).join().includes(todo),'待辦另有權限');
   assert.match(await wag('w2').innerText(),/明天[\s\S]*14:30/);

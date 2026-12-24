@@ -11,7 +11,7 @@
     ['life','AI 自主喚醒','自訂下次問候','M12 3a9 9 0 1 0 9 9M12 7v5l4 2M17 5h5M19.5 2.5v5'],
     ['pulse','想念脈衝','輕鬆的日常問候','M3 12h4l3-8 4 16 3-8h4'],
     ['meme','表情包站','批次匯入與分類','M4 4h16v16H4zM8 10h.5m7 0h.5M8 14q4 5 8 0'],
-    ['vision','視覺助手','選圖、描述與讀字','M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h1'],
+    ['vision','視覺助手','選圖給 TA 看','M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M15 8h1'],
     ['eye','鷹眼','公開景點與日出日落','M2 12q10-15 20 0-10 15-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
     ['world','世界窗','城市天氣與野生動物','M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0m0 0h18M12 3q-8 9 0 18 8-9 0-18'],
     ['web','網頁搜尋','搜尋與閱讀網頁','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6'],
@@ -310,13 +310,12 @@
     val.maxLength=20000;out.before(run);
   }
   async function vision(role,id,signal) {
-    hint('由你選擇圖片，確認送出後才交給這段對話的模型或文字辨識服務。工具不掃描相簿。');
+    hint('由你選擇圖片，確認送出後才交給這段對話的模型。工具不掃描相簿。');
     const cap=await E.local(E.rolePath(role)+'/sees');
     if (signal.aborted) return;
     const c=card();
-    bold(cap.vision===false?'目前模型不支援圖片，可使用讀字':'可使用餘溫的圖片預覽與讀字',c);
+    bold(cap.vision===false?'目前模型不支援圖片':'送出前可以先預覽',c);
     if (!context?.preview) return hint('請從角色聊天「＋ → 擴充工具」開啟視覺助手。');
-    const mode=choices('分析方式',[['look','描述畫面'],['ocr','讀取圖片文字']]);
     const file=field('選擇圖片','file');file.accept='image/jpeg,image/png,image/webp,image/gif';
     const raw=field('或貼上 Base64 圖片','area');raw.placeholder='data:image/png;base64,…';
     action('前往傳送前預覽',()=>{
@@ -329,7 +328,7 @@
       }
       if (!image || !/^image\/(?:jpeg|png|webp|gif)$/.test(image.type) || image.size>10*1024*1024) throw Error('請選擇 10 MB 以下的圖片');
       const preview=context.preview;
-      close(); preview(image,mode.value);
+      close(); preview(image);
     });
   }
   function photo(parent,src) {
@@ -364,7 +363,7 @@
         const blob=await r.blob();
         if (blob.size>10*1024*1024) throw Error('圖片超過 10 MB');
         if (!display.isConnected || !E.current()) return;
-        const preview=context.preview;close();preview(new File([blob],'scene',{type:blob.type}),'look');
+        const preview=context.preview;close();preview(new File([blob],'scene',{type:blob.type}));
       },display,true);
     }
     list.onchange=change;change();

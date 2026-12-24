@@ -1,0 +1,24 @@
+/* 靈動島造型「紙間」：從信紙上撕下來的一片。四邊都是撕的，露出白色的紙纖維；角落暈開一點水彩，左上角用一段紙膠帶貼著 */
+.isk[data-skin="letter"] {
+  --isk-surface: radial-gradient(90px 46px at 88% 104%, #A8BED48C, transparent 72%), radial-gradient(70px 40px at 4% 0, #DEC49466, transparent 74%), #FBF8F0; --isk-ink: #3A342D; --isk-ink-2: #4A4339; --isk-dim: #665D50; --isk-line: #60503A4C;
+  --isk-font: Georgia, "Iansui", "Kaiti TC", "STKaiti", "BiauKai", "KaiTi", "PingFang TC", "Noto Serif TC", serif;
+  --isk-accent: #A0465A; --isk-timer: #43607F; --isk-timer-soft: #DCE6F1; --isk-timer-track: #4C688838; --isk-green: #2F6845; --isk-red: #9A3B2B; --isk-red-soft: #F4E0D6;
+  --isk-btn: #EFE8D8; --isk-btn-r: 47% 53% 50% 50% / 52% 48% 52% 48%; --isk-pill-r: 3px 5px 3px 6px; --isk-bar: #60503A33; --isk-bar-fg: #4C6888; --isk-bar-r: 1px; --isk-r: 3px; --isk-b-r: 3px; --isk-av-r: 5px; --isk-ring-w: 2.4; --isk-eq-r: 1px; --isk-focus: #4C6888; --isk-hw: #22252C;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: inset 0 0 0 3px var(--l-fib), inset 0 0 0 3.7px var(--isk-line);
+  --l-fib: #fff; --l-drop: #4636208C; --l-frame: #fff; --l-tape: #96B2D0D1; --l-tape2: #FFFFFF80;
+  --l-tear: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='48'><path d='M2 3 7 1.5 12 3 18 1 23 2.6 29 1.6 34 3.4 40 1.2 46 2.8 51 1.4 57 3 63 1.2 69 2.6 71 7 69.4 12 71 17 69.8 22 71.2 28 69.6 33 71 39 69.6 45 65 47 59 45.2 54 46.8 48 44.8 42 46.6 37 45.4 31 47 25 45 20 46.8 14 45 9 46.8 3 45.6 1 41 2.6 36 1 30 2.4 25 .8 20 2.4 14 1 9z'/></svg>");
+}
+.isk[data-skin="letter"][data-night], .isk[data-skin="letter"][data-hw][data-state="compact"] {
+  --isk-surface: radial-gradient(90px 46px at 88% 104%, #5E7AAC6B, transparent 72%), radial-gradient(70px 40px at 4% 0, #D6B2763D, transparent 74%), #2D3037; --isk-ink: #F0EADE; --isk-ink-2: #DDD5C6; --isk-dim: #BBB1A1; --isk-line: #ECE6DA42;
+  --isk-accent: #E3AAB6; --isk-timer: #B9CBE2; --isk-timer-soft: #3B4962; --isk-timer-track: #9FB6D43D; --isk-green: #9CCFAC; --isk-red: #F0AC9C; --isk-red-soft: #4A3431;
+  --isk-btn: #413F3C; --isk-bar: #ECE6DA33; --isk-bar-fg: #9FB6D4; --isk-focus: #9FB6D4;
+  --l-fib: #6E6A63; --l-drop: #000; --l-frame: #4C4F57; --l-tape: #788EB0E0; --l-tape2: #FFF3;
+}
+.isk[data-skin="letter"] :is(.isl, .isl-b), .isk[data-skin="letter"] .bk::before { -webkit-mask-box-image: var(--l-tear) 8 fill / 8px round; mask-border: var(--l-tear) 8 fill / 8px round; }
+/* 底下露出一層白色的紙纖維（同一條撕邊轉半圈），和紙的影子 */
+.isk[data-skin="letter"] .bk { box-shadow: 0 7px 12px -6px var(--l-drop); }
+.isk[data-skin="letter"] .bk::before { content: ""; position: absolute; inset: -2px; rotate: 180deg; background: var(--l-fib); }
+/* 紙膠帶 */
+.isk[data-skin="letter"] .ft::before { content: ""; position: absolute; left: -3px; top: -5px; width: 40px; height: 11px; rotate: -11deg; background: repeating-linear-gradient(115deg, transparent 0 4px, var(--l-tape2) 4px 6px), var(--l-tape); clip-path: polygon(0 0, 3% 22%, 0 42%, 4% 62%, 0 82%, 3% 100%, 98% 100%, 100% 80%, 97% 58%, 100% 38%, 97% 18%, 100% 0); }
+.isk[data-skin="letter"] .isl-av { box-shadow: 0 0 0 2px var(--l-frame), 0 2px 5px #281E1280; rotate: -3deg; }
+.isk[data-skin="letter"] .isl-cv { border-radius: 4px; box-shadow: 0 0 0 2px var(--l-frame); }

@@ -1,0 +1,54 @@
+/* 聊天室：封一章（os/chat-chapters.js）。在 chat-menu 的抽屜裡，顏色跟著聊天排版的色票 --c-* */
+.xzc-p { margin: 5px 0 0; font-size: 13.5px; line-height: 1.65; color: var(--c-ink-2, #C6D2EE); overflow-wrap: anywhere; }
+.xm-peek .xzc-p { max-height: none; overflow: visible; font-size: 13.5px; line-height: 1.65; color: var(--c-ink-2, #C6D2EE); }
+.xm-peek .xzc-dim { font-size: 12.5px; color: var(--c-ink-3, #8A99C2); }
+.xzc .xm-peek > b { font-size: 15.5px; font-weight: 700; letter-spacing: .01em; line-height: 1.4; color: var(--c-ink, #EEF2FB); overflow-wrap: anywhere; }
+.xzc-note { position: relative; margin: 10px 4px 0; padding-left: 11px; font-size: 12.5px; line-height: 1.6; }
+.xzc-note::before { content: ''; position: absolute; left: 0; top: .35em; bottom: .35em; width: 3px; border-radius: 2px; background: var(--c-line-2, rgba(190, 215, 255, .3)); }
+.xzc-bad { margin: 10px 4px 0; font-size: 13px; color: var(--c-bad, #FFB3C0); }
+.xzc [hidden] { display: none !important; }
+
+/* 怎麼封：兩個選項 */
+.xzc-opts { display: grid; gap: 8px; margin-bottom: 6px; }
+.xm-sheet .xzc-opt { display: block; width: 100%; padding: 12px 14px 13px; border-radius: 16px; text-align: left; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .12)); }
+.xm-sheet .xzc-opt[aria-checked="true"] { background: var(--c-acc-soft, rgba(143, 184, 255, .16)); box-shadow: inset 0 0 0 1.5px var(--c-acc, #8FB8FF); }
+.xzc-opt b { display: block; font-size: 14.5px; font-weight: 700; color: var(--c-ink, #EEF2FB); }
+.xzc-opt span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.55; color: var(--c-ink-2, #C6D2EE); }
+.xzc .xm-tg { margin-top: 6px; padding: 8px 4px; }
+
+/* 寫提要 */
+.xzc-lb { display: flex; align-items: center; gap: 8px; margin: 14px 4px 6px; }
+.xzc-lb label { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--c-ink-2, #9CB0DC); }
+.xzc-ai { flex: none; padding: 1px 7px; border-radius: 6px; font-size: 10.5px; font-style: normal; font-weight: 600; line-height: 17px; color: var(--c-ink-2, #C6D2EE); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(190, 215, 255, .3)); }
+.xzc-n { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--c-ink-3, #8A99C2); }
+.xzc-ta { display: block; min-height: 164px; line-height: 1.7; }
+.xzc-busy :is(.xzc-ta, input) { opacity: .6; }
+.xzc-run { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin: 4px 4px 0; font-size: 13px; color: var(--c-ink-2, #C6D2EE); }
+.xzc-run span::after { content: ''; display: inline-block; width: 1.4em; text-align: left; animation: xzc-dots 1.5s steps(1) infinite; }
+@keyframes xzc-dots { 0% { content: ''; } 25% { content: '．'; } 50% { content: '．．'; } 75% { content: '．．．'; } }
+.xm-sheet :is(.xzc-run, .xzc-more) button { min-height: 44px; padding: 0; font-size: 13px; font-weight: 600; color: var(--c-acc-ink, var(--c-acc, #9FCAFF)); }
+.xzc-more { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 4px 4px -6px; }
+.xzc .xm-btn:disabled { opacity: .45; cursor: default; }
+
+/* 一章的內容 */
+.xzc-tx { margin: 2px 0 6px; padding: 12px 14px 13px; border-radius: 16px; font-size: 14.5px; line-height: 1.75; color: var(--c-ink, #EEF2FB); background: var(--c-fill, rgba(255, 255, 255, .05)); overflow-wrap: anywhere; white-space: pre-wrap; }
+.xzc-tx .xzc-ai { display: inline-block; margin-bottom: 5px; }
+
+/* 所有章節 */
+.xzc-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.xm-sheet .xzc-ch { display: block; width: 100%; min-width: 0; padding: 11px 14px 12px; border-radius: 16px; text-align: left; background: var(--c-fill, rgba(255, 255, 255, .05)); }
+.xm-sheet .xzc-ch:active { background: var(--c-fill-2, rgba(255, 255, 255, .1)); }
+.xzc-hd { display: flex; align-items: baseline; gap: 10px; }
+.xzc-hd b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; color: var(--c-ink, #EEF2FB); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xzc-hd i { flex: none; font-size: 11.5px; font-style: normal; font-weight: 600; color: var(--c-acc-ink, var(--c-acc, #9FCAFF)); }
+.xzc-off .xzc-hd i { color: var(--c-ink-3, #8A99C2); }
+.xzc-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--c-ink-2, #C6D2EE); overflow-wrap: anywhere; }
+.xzc-off .xzc-s { opacity: .6; }
+.xzc-ch small { display: block; margin-top: 5px; font-size: 11.5px; color: var(--c-ink-3, #8A99C2); }
+.xzc-loose { display: flex; align-items: center; gap: 12px; margin: 8px 4px; }
+.xzc-loose .xzc-p { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; }
+.xzc-loose .xm-btn { flex: none; min-height: 40px; padding: 0 16px !important; font-size: 13px !important; }
+
+/* iPad、橫放的手機：字太寬不好讀 */
+@media (min-width: 700px) { .xm-card:has(> .xzc) { box-sizing: border-box; left: 0; right: 0; width: min(580px, calc(100% - 20px)); margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) { .xzc-run span::after { animation: none; content: '…'; } }

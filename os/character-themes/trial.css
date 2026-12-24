@@ -1,0 +1,44 @@
+/* 幾何審判（ct-trial）：日＝水泥牆上的圓、弧與天平，夜＝紫黑夜色裡的半月；構圖自己畫，不用任何作品的介面語彙
+   變數接到哪裡看 base.css；底圖 img/trial-{d,n}{p,w}.webp（日夜 × 直橫）自己畫的。 */
+:is(html[data-ct="trial"], .ct-active.ct-trial) {
+  --ct-img: url(img/trial-dp.webp); --ct-img-w: url(img/trial-dw.webp);
+  --ct-paper: #fffbee; --ct-ink: #1c1c33; --ct-edge: #1f2140; --ct-own: #ffd945; --ct-own-ink: #1c1c33; --ct-own-edge: #1f2140; --ct-radius: 2px 20px 20px 20px; --ct-own-radius: 20px 2px 20px 20px;
+  --ct-acc: #c22c5c; --ct-on-acc: #fff; --ct-bar: #1d1e3a; --ct-bar-ink: #fff9e2; --ct-bar-love: #ffb3c8; --ct-field: #fffbee; --ct-field-ink: #1c1c33; --ct-field-ln: transparent; --ct-focus: #ffd945; --ct-wall: #3d446f; --ct-wall-ink: #fffbee; --ct-chip: rgba(26, 28, 56, .88);
+  --ct-font: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .06em; --ct-pill: 0; --ct-chip-r: 0 12px 12px 12px; --ct-card-r: 2px 18px 18px 18px; --ct-ring-r: 4px 60px 4px 4px; --ct-field-r: 20px 4px 4px 20px; --ct-tool-r: 50%; --ct-av-r: 50%;
+  --ct-their-sh: 0 10px 18px -12px rgba(10, 11, 34, .85); --ct-mine-sh: 0 10px 18px -12px rgba(10, 11, 34, .85); --ct-lift: 0 12px 22px -14px rgba(10, 11, 34, .9);
+  --ct-av-sh: 0 0 0 2px #fffbee; --ct-dot: #1d1e3a; --ct-sheet-r: 4px 34px 0 0; --ct-tool: #e4e6f4; --ct-tool-2: #ffe88b; --ct-tool-sh: none; --ct-top-sh: 0 14px 24px -16px rgba(10, 11, 34, .95); --ct-bar-sh: 0 14px 24px -16px rgba(10, 11, 34, .95); --ct-send-r: 4px 22px 22px 4px;
+  --ct-line: #ffd945;
+  --ct-rp: #c22c5c; --ct-rp-ink: #fff; --ct-rp-art: radial-gradient(circle at 100% 100%, #9c1d47 0 62px, transparent 63px), radial-gradient(circle at 100% 0, #ffd945 0 17px, transparent 18px); --ct-tf: #1d1e3a; --ct-tf-ink: #fff9e2; --ct-tf-art: radial-gradient(circle at 100% 0, #343969 0 62px, transparent 63px), linear-gradient(90deg, #ffd945 0 5px, transparent 5px);
+}
+:is(html.wk-night[data-ct="trial"], html.wk-night .ct-active.ct-trial) {
+  --ct-img: url(img/trial-np.webp); --ct-img-w: url(img/trial-nw.webp);
+  --ct-paper: #2a2447; --ct-ink: #fff8e2; --ct-edge: #6f64a6; --ct-own: #7a2b58; --ct-own-ink: #fff6e8; --ct-own-edge: #c9628f;
+  --ct-acc: #ffd945; --ct-on-acc: #1b1530; --ct-bar: #17122b; --ct-bar-ink: #fff8e2; --ct-field: #2a2447; --ct-field-ink: #fff8e2; --ct-wall: #130f26; --ct-wall-ink: #fff8e2; --ct-chip: rgba(24, 18, 46, .88);
+  --ct-ok: #9fe0c0; --ct-bad: #ffa5b8; --ct-their-sh: inset 0 1px 0 rgba(255, 255, 255, .1), 0 10px 18px -12px #000; --ct-mine-sh: inset 0 1px 0 rgba(255, 255, 255, .16), 0 10px 18px -12px #000; --ct-lift: 0 12px 22px -14px #000;
+  --ct-av-sh: 0 0 0 2px #ffd945; --ct-dot: #17122b; --ct-tool: #372f5c; --ct-tool-2: #55264a; --ct-top-sh: 0 14px 24px -16px #000; --ct-bar-sh: 0 14px 24px -16px #000;
+  --ct-rp: #a92553; --ct-tf: #ffd945; --ct-tf-ink: #1b1530; --ct-tf-art: radial-gradient(circle at 100% 0, #f0bf1f 0 62px, transparent 63px);
+}
+.ct-active.ct-trial.ct-mini { --ct-img: url(img/trial-d-pv.webp); --ct-img-w: url(img/trial-d-pv.webp); }
+html.wk-night .ct-active.ct-trial.ct-mini { --ct-img: url(img/trial-n-pv.webp); --ct-img-w: url(img/trial-n-pv.webp); }
+/* 頂欄：一塊深色版面，黃線量到底、天平當簽名 */
+html body .cr-room.ct-trial:not(#ct) .cr-top { margin: 0 0 8px !important; padding: 8px 8px 8px 4px !important; min-height: 62px; border: 0 !important; border-radius: 0 0 34px 0 !important; }
+html body .cr-room.ct-trial:not(#ct) .cr-top::after { content: ""; position: absolute; left: 0; right: 34px; bottom: 0; height: 4px; pointer-events: none; background: linear-gradient(90deg, var(--ct-line, #ffd945) 0 62%, #d8456f 62% 74%, #fffbee 74%); }
+/* 日期靠右：圓點＋長線，像版面標尺 */
+html body .cr-room.ct-trial:not(#ct) .cr-div { align-self: flex-end !important; margin-right: -14px !important; padding: 4px 16px 4px 34px !important; font-weight: 700 !important; letter-spacing: .08em !important; border-radius: 13px 0 0 13px !important; background: radial-gradient(circle at 17px 50%, #ffd945 0 5px, transparent 5.5px), var(--ct-chip) !important; }
+/* 氣泡：一個直角、三個圓角的色塊，貼著頭像那一側有一條實色邊；同組往下的圓角收小 */
+html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .xp-bub { padding: 12px 17px !important; font-weight: 500; }
+html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-their .xp-bub, html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-tybub { border-width: 0 0 0 4px !important; }
+html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub { border-width: 0 4px 0 0 !important; }
+html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-row:not(.g-first) .xp-bub { --ct-radius: 2px 14px 20px 14px; --ct-own-radius: 14px 2px 14px 20px; }
+html body .cr-room.ct-trial:not(#ct) .xp-voice { border-width: 0 !important; }
+/* 選項：編號是一個實心圓，外框換成左邊的色條 */
+html body .cr-room.ct-trial:not(#ct) .xc-opt { border-width: 0 0 0 4px !important; padding-left: 9px !important; padding-right: 6px !important; }
+html body .cr-room.ct-trial:not(#ct) .xc-opt > i { color: var(--ct-on-acc); background: var(--ct-acc); box-shadow: none; }
+html body .cr-room.ct-trial:not(#ct) .xc-tag { border-radius: 0 !important; }
+html body .cr-room.ct-trial:not(#ct) .xc-hd { padding-left: 0; padding-block: 0; }
+/* 輸入列：左圓右方 */
+html body .cr-room.ct-trial:not(#ct) .cr-inbar { border: 0 !important; border-radius: 28px 4px 28px 28px !important; }
+html body .cr-room.ct-trial:not(#ct) .cr-chip { border-radius: 0 14px 14px 0 !important; box-shadow: inset 4px 0 0 var(--ct-acc), var(--ct-lift) !important; }
+html body .cr-room.ct-trial:not(#ct) .xp-pic { --ct-pic-b: 0 solid transparent; --ct-pic-r: 2px 20px 20px 20px; }
+@media (prefers-reduced-motion: no-preference) { .cr-room.ct-trial .cr-top { animation: ct-slide .2s cubic-bezier(.1, .7, .2, 1); } }
+@keyframes ct-slide { from { transform: translateX(-12px); opacity: .2; } }

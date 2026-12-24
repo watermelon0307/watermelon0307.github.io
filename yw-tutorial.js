@@ -516,11 +516,26 @@
         hintObserver.observe(sheet,{attributes:true,attributeFilter:['hidden']});
         hintObserver.observe(hall,{attributes:true,attributeFilter:['aria-busy']});
       }
+      // 聲音頁：抽屜（連接、挑聲音）一打開就收起來，不要蓋住底下的按鈕
+      if(page==='Voice'){
+        var vd=frameWin()?.document, open=function(){return !!vd.querySelector('#sheet:not([hidden]),.vp-ov');};
+        if(!vd||!vd.body||open())return;
+        hintObserver=new MutationObserver(function(){if(open())hideHint();});
+        hintObserver.observe(vd.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+      }
+      // 建立角色：講的是「三種方式」，選了其中一種（或直接打開編輯）就不用再講，也不要蓋住下面的按鈕
+      if(page==='Create'){
+        var cd=frameWin()?.document, entry=function(){return !!cd.querySelector('[data-act="quick"]');};
+        if(!cd||!cd.body||!entry())return;
+        hintObserver=new MutationObserver(function(){if(!entry())hideHint();});
+        hintObserver.observe(cd.body,{childList:true,subtree:true});
+      }
       hintEl = el('div', 'ywt-hint', '<p>' + esc(h.text) + '</p><div>' + (h.ch && CH[h.ch] ? '<button type="button" data-h="go">看教學</button>' : '') + '<button type="button" data-h="x">知道了</button></div>');
       document.body.appendChild(hintEl);
       hintEl.addEventListener('click', function (e) { var b = e.target.closest('[data-h]'); if (!b) return; var k = b.getAttribute('data-h'); hideHint(); if (k === 'go') start(h.ch); });
       requestAnimationFrame(function () { if (hintEl) hintEl.classList.add('on'); });
       hintTimer=setTimeout(hideHint, 9000);
+      return true;
     }
     function hideHint() {
       clearTimeout(hintTimer);
@@ -535,16 +550,36 @@
   })();
 
   // ---------- 看畫面換到哪：page:頁名 事件、第一次來的小提示 ----------
-  var lastPage = '';
+  var lastPage = '', pendingCreate = null;
+  function firstCreateHint() {
+    var next = pendingCreate;
+    if (!next || Date.now()<next.after) return;
+    var frame = document.querySelector('.wos-win.top[data-page="Create"] iframe');
+    if (!frame || run || st.off || st.hints===false || st.seen.Create || curPage()!=='Create') {
+      pendingCreate=null;
+      return;
+    }
+    // The shell can switch to Create before the frame has loaded its
+    // scripts. Wait for this entry screen, never follow it into the editor.
+    if (!frame.contentWindow?.YWCreate || document.hidden || OS()?.visible===false) return;
+    pendingCreate=null;
+    if (ui.hint('Create',next.h)) { st.seen.Create=Date.now(); save(); }
+  }
   setInterval(function () {
-    var p = curPage(); if (p === lastPage) return;
+    var p = curPage();
+    if (p === lastPage) { if (pendingCreate) firstCreateHint(); return; }
+    pendingCreate=null;
     ui.hideHint();
     lastPage = p;
     if (!p) return;
     emit('page:' + p);
     if (!C || run || st.off || st.hints === false) return;
     var h = C.hints && C.hints[p];
-    if (h && !st.seen[p]) { st.seen[p] = Date.now(); save(); setTimeout(function () { if (!run && curPage() === p) ui.hint(p, h); }, 900); }
+    if (p==='Create' && h && !st.seen[p]) {
+      pendingCreate={h:h,after:Date.now()+900};
+      return;
+    }
+    if (h && !st.seen[p]) { st.seen[p] = Date.now(); save(); setTimeout(function () { if (!run && curPage() === p && st.hints!==false && !st.off) ui.hint(p, h); }, 900); }
   }, 600);
 
   // ---------- 對外 ----------
@@ -557,7 +592,11 @@
     chapters: function () { return LIST.map(function (ch) { var x = chapterState(ch); return { id: ch.id, n: ch.n, title: ch.title, en: ch.en, icon: ch.icon, sum: ch.sum, checklist: !!ch.checklist, sandbox: !!ch.sandbox, state: x.state, done: x.done, real: x.real, total: x.total, pct: x.pct, steps: ch.steps.map(function (s) { return { id: s.id, title: s.title, text: s.text, state: stepState(s), skippable: s.skippable }; }) }; }); },
     state: function () { return JSON.parse(JSON.stringify(st)); },
     claim: claim, search: search, ask: ask, news: news, changedSteps: changedSteps, markNewsSeen: markNewsSeen,
-    setHints: function (on) { st.hints = !!on; save(); },
+    setHints: function (on) {
+      st.hints = !!on;
+      if (!on) { pendingCreate=null; ui.hideHint(); }
+      save();
+    },
     on: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (x) { return x !== fn; }); }; },
     sandbox: sandbox, removeSandbox: removeSandbox, openSandbox: openSandboxChat, sandboxReply: sandboxReply,
     inSandbox: function () { var s = curStep(); return !!(s && s.sandbox); },

@@ -26,7 +26,8 @@ import { createServer } from 'node:http';
 import { createReadStream, readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve, extname, dirname, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cpus } from 'node:os';
+import * as os from 'node:os';
+import { contextLimit, rotateCases, drain } from './page-pool.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -39,7 +40,11 @@ const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : nu
 const FULL = flag('--full'), UPDATE = flag('--update-baseline');
 const ONLY = opt('--pages') ? opt('--pages').split(',').map((s) => s.trim()).filter(Boolean) : null;
 const OUT = opt('--out') ? resolve(opt('--out')) : null;
-const JOBS = Math.max(1, Math.min(Number(opt('--jobs')) || Math.min(3, cpus().length), 8));   // 3D 頁面用軟體繪圖很吃 CPU：同時開太多會互相拖慢
+const JOBS = contextLimit({
+  requested: opt('--jobs'), ci: process.env.GITHUB_ACTIONS === 'true',
+  cpus: os.availableParallelism?.() || os.cpus().length,
+  memory: Math.min(os.totalmem(), process.constrainedMemory?.() || Infinity)
+});
 if (OUT) mkdirSync(OUT, { recursive: true });
 
 // ---------- Playwright：專案裡裝的優先，其次是這台機器上現成的 ----------
@@ -289,20 +294,25 @@ const srv = await serve();
 const base = 'http://127.0.0.1:' + srv.address().port + '/';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const pages = pageList();
+const pageJobs = rotateCases(pages, combos, ({pg}, o) => () => checkPage(browser, base, pg, o));
 const jobs = [];
-pages.forEach(({ pg, index }) => combos(index).forEach((o) => jobs.push(() => checkPage(browser, base, pg, o))));
 if (!ONLY || ONLY.includes('gate')) for (const lang of LANGS) for (const path of ['os/Abyss.html', 'intro/index.html']) jobs.push(() => checkGate(browser, base, lang, path));
 if (!ONLY || ONLY.includes('shell')) SIZES.forEach((size, i) => jobs.push(() => checkShell(browser, base, { lang: LANGS[i % 2], tone: TONES[(i * 2) % 5], size })));
 const started = Date.now();
 let done = 0;
-console.log('檢查 ' + pages.length + ' 頁、共 ' + jobs.length + ' 次（同時 ' + JOBS + ' 個）…');
-await Promise.all(Array.from({ length: JOBS }, async () => {
-  while (jobs.length) {
-    const j = jobs.shift();
-    try { await j(); } catch (e) { add('（檢查程式）', '開不了', String(e && e.stack || e).slice(0, 300), '', true); }
-    done++; if (process.stdout.isTTY && done % 20 === 0) process.stdout.write('  ' + done + '\n');
+const total = pageJobs.length + jobs.length;
+console.log('檢查 ' + pages.length + ' 頁、共 ' + total + ' 次（同時 ' + JOBS + ' 個）…');
+async function runCase(j) {
+  try { await j(); } catch (e) { add('（檢查程式）', '開不了', String(e && e.stack || e).slice(0, 300), '', true); }
+  done++;
+  if (done % 100 === 0 || done === total) {
+    console.log('  ' + done + ' / ' + total + '　' + Math.round((Date.now() - started) / 1000) + ' 秒');
   }
-}));
+}
+await drain(pageJobs, JOBS, runCase);
+// Keep the interactive gate and full app launch checks in a smaller batch.
+await drain(jobs, Math.min(3, JOBS), runCase);
+if (done !== total) throw new Error('未執行所有頁面組合');
 await race(browser.close(), 10000);
 srv.close();
 

@@ -30,6 +30,9 @@
     });
     if (dirty) writeHidden(o);
     var pin = out.filter(function (c) { return c.pinned; });
+    // 置頂的先後照快捷面板裡拖好的順序；沒排過的照時間
+    var ord = window.YWQuick && window.YWQuick.cfg().pinOrd;
+    if (Array.isArray(ord) && ord.length && pin.length > 1) pin = pin.map(function (c, i) { var o = ord.indexOf(c.id); return [o < 0 ? 1e4 + i : o, c]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
     return pin.length ? pin.concat(out.filter(function (c) { return !c.pinned; })) : out;
   }
 
@@ -44,6 +47,8 @@
     '.wxm-acts{position:fixed;z-index:2147482000;display:flex;align-items:stretch;overflow:hidden;border-radius:0 16px 16px 0;pointer-events:auto}',
     '.wxm-acts button{flex:1 0 0;min-width:0;border:0;margin:0;padding:0 4px;color:#fff;font:600 13px/1.2 "Noto Sans TC",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}',
     '.wxm-acts button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
+    '.wxm-rh{position:fixed;z-index:2147482000;width:0;overflow:hidden;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column;color:#6C7F9B;font:600 12px/1 "Noto Sans TC",system-ui,sans-serif;white-space:nowrap;opacity:.55}.wxm-rh.on{opacity:1}.wxm-rh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+    '.wxm-acts .mute{background:#7D8AA8}',
     '.wxm-acts .pin{background:#6C7F9B}.wxm-acts .hide{background:#8A93A6}.wxm-acts .del{background:#E0564F}',
     // 長按的選單與刪除確認
     '.wxm-scrim{position:fixed;inset:0;z-index:2147483000;background:rgba(8,12,22,.38);opacity:0;transition:opacity .22s ease;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}',
@@ -103,6 +108,7 @@
       inst.__wxmOpen = 1;
       inst.openChat = function (who) {
         var L = inst.__live, c = L && L.convOf && L.convOf[who];
+        if (c && window.YWQL) window.YWQL.unread(c.id, false);
         if (c && unhide(c.id)) setTimeout(repaint, 0);
         return origOpen.apply(this, arguments);
       };
@@ -121,6 +127,7 @@
       });
     }
     function markRead(c, quiet) {
+      if (window.YWQL) window.YWQL.unread(c.id, false);
       var u = Object.assign({}, inst.state.unread); u[c.key] = 0;
       inst.setState({ unread: u });
       setTimeout(repaint, 30);
@@ -130,7 +137,7 @@
       hide(c.id);
       if (c.unread) markRead(c, true);   // 藏起來的就不再算未讀，不然主畫面的數字對不上
       repaint();
-      W.toast('已從列表隱藏。有新訊息，或從通訊錄點進去，就會再出現');
+      W.toast('已封存，聊天都還在。有新訊息，或從通訊錄點進去，就會再出現');
     }
     // 營運備份（最上層 yw-chat-sync.js）：登入後聊天會另外存一份到餘溫伺服器給安全審核與客服，保留天數由營運設定（預設 180 天），使用者這邊刪不到
     function syncOf() { try { return window.top.YWChatSync || null; } catch (e) { return null; } }
@@ -206,7 +213,8 @@
       if (star!==null) items.push(act(star?'拿掉星標':'加星標','☆',()=>{
         W.toast(LQ.toggleStar(c.key)?'加上星標':'拿掉星標'); repaint();
       }));
-      items.push(act('不顯示','−',()=>doHide(c)));
+      if (window.YWQL) items.push(...window.YWQL.actions(c).map(a=>act(a.label,a.icon,a.run,{children:a.children})));
+      items.push(act('封存','−',()=>doHide(c)));
       items.push(act('刪除聊天','×',()=>confirmDel(c,back),{danger:true,shortcut:'Delete'}));
       return items;
     }
@@ -245,7 +253,8 @@
     }
 
     // ---------- 左滑露出的按鈕 ----------
-    var acts = null, ACT_W = 204;
+    var acts = null, ACT_W = 204, SL = { pin: 1, mute: 1, archive: 1, read: 1, del: 1 };
+    function stripKeys() { var l = window.YWQuick ? window.YWQuick.cfg().ges.swipeL : null; l = (Array.isArray(l) ? l : ['pin', 'archive']).filter(function (k) { return SL[k] && (k !== 'mute' && k !== 'read' || window.YWQL); }).slice(0, 3); ACT_W = Math.max(1, l.length) * 68; return l; }
     function closeSwipe(instant) {
       var a = acts; acts = null;
       if (!a) return;
@@ -260,9 +269,10 @@
     function stripFor(row, c) {
       var el = document.createElement('div');
       el.className = 'wxm-acts'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', '和 ' + c.name + ' 的聊天');
-      el.innerHTML = '<button type="button" class="pin" data-s="' + (c.pinned ? 'unpin' : 'pin') + '">' + ic(c.pinned ? IC.unpin : IC.pin) + (c.pinned ? '取消置頂' : '置頂') + '</button>' +
-        '<button type="button" class="hide" data-s="hide">' + ic(IC.hide) + '不顯示</button>' +
-        '<button type="button" class="del" data-s="del">' + ic(IC.del) + '刪除</button>';
+      // 露出哪幾顆可以在快捷中心的「手勢」改；預設置頂、免打擾、封存（刪除在長按選單，免得滑過頭按到）
+      var B = { pin: ['pin', c.pinned ? 'unpin' : 'pin', c.pinned ? IC.unpin : IC.pin, c.pinned ? '取消置頂' : '置頂'], archive: ['hide', 'hide', IC.hide, '封存'], del: ['del', 'del', IC.del, '刪除'] };
+      if (window.YWQL) { var mu = window.YWQL.muted(c); B.mute = ['mute', 'mute', window.YWQuick.P.mute, mu ? '收通知' : '免打擾']; B.read = ['mute', 'read', IC.read, c.unread ? '已讀' : '未讀']; }
+      el.innerHTML = stripKeys().filter(function (k) { return B[k]; }).map(function (k) { var b = B[k]; return '<button type="button" class="' + b[0] + '" data-s="' + b[1] + '">' + ic(b[2]) + b[3] + '</button>'; }).join('');
       document.body.appendChild(el);
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-s]'); if (!b) return;
@@ -270,9 +280,19 @@
         closeSwipe();
         if (s === 'del') confirmDel(c, row);
         else if (s === 'hide') doHide(c);
+        else if (s === 'mute') window.YWQL.mute(c);
+        else if (s === 'read') toggleRead(c);
         else setPin(c, s === 'pin');
       });
       return el;
+    }
+    function toggleRead(c) { if (c.unread) markRead(c); else { window.YWQL.unread(c.id, true); W.toast('標成未讀了'); } setTimeout(repaint, 30); }
+    // 右滑：露出一個圓，滑過頭放開就生效
+    function hintFor(row, c) {
+      var el = document.createElement('div'), r = row.getBoundingClientRect(), pin = window.YWQuick.cfg().ges.swipeR === 'pin';
+      el.className = 'wxm-rh'; el.innerHTML = ic(pin ? IC.pin : IC.read) + '<span>' + (pin ? c.pinned ? '取消置頂' : '置頂' : c.unread ? '已讀' : '未讀') + '</span>';
+      el.style.top = r.top + 'px'; el.style.height = r.height + 'px'; el.style.left = r.left + 'px';
+      document.body.appendChild(el); return el;
     }
     function placeStrip(a, dx) {
       var r = a.row.getBoundingClientRect(), w = Math.min(ACT_W, Math.max(0, -dx));
@@ -311,6 +331,16 @@
           g.row.classList.add('wxm-moving');
           try { g.row.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
         }
+        // 右滑：已讀／未讀。從最左邊 28px 開始的留給系統的返回手勢
+        else if (dx > 12 && dx > Math.abs(dy) * 1.5 && g.sw && g.x > 28 && window.YWQL && window.YWQuick.cfg().ges.swipeR !== 'off') {
+          var c2 = find(g.k); if (!c2 || c2.remote) { end(); return; }
+          g.mode = 'right'; g.c = c2; g.hint = hintFor(g.row, c2); g.row.classList.add('wxm-moving');
+          try { g.row.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+        }
+      }
+      if (g.mode === 'right') {
+        var rx = Math.max(0, dx > 84 ? 84 + Math.pow(dx - 84, 0.7) : dx); g.dx = rx;
+        g.row.style.transform = 'translateX(' + rx + 'px)'; g.hint.style.width = rx + 'px'; g.hint.classList.toggle('on', rx > 66); e.preventDefault();
       }
       if (g.mode === 'swipe' && acts) {
         var d = Math.min(0, dx);
@@ -324,6 +354,12 @@
     function up(e) {
       if (!g || (e && e.pointerId !== g.id)) return;
       var cur = g; end();
+      if (cur.mode === 'right') {
+        swallow = true; cur.hint.remove(); cur.row.classList.remove('wxm-moving'); cur.row.classList.add('wxm-snap'); cur.row.style.transform = '';
+        setTimeout(function () { cur.row.classList.remove('wxm-snap'); }, 300);
+        if (cur.dx > 66 && e.type === 'pointerup') { vibe(); if (window.YWQuick.cfg().ges.swipeR === 'pin') setPin(cur.c, !cur.c.pinned); else toggleRead(cur.c); }
+        return;
+      }
       if (cur.mode === 'swipe') {
         swallow = true;
         if (acts && cur.dx < -ACT_W * 0.38 && e.type === 'pointerup') {
@@ -337,7 +373,7 @@
       }
     }
     inbox.addEventListener('pointerup', up, true);
-    inbox.addEventListener('pointercancel', function (e) { if (g && g.mode === 'swipe') { up({ pointerId: e.pointerId, type: 'pointercancel' }); return; } end(); }, true);
+    inbox.addEventListener('pointercancel', function (e) { if (g && g.mode) { up({ pointerId: e.pointerId, type: 'pointercancel' }); return; } end(); }, true);
     // 長按、滑完放開後的那一下 click 不要打開聊天
     inbox.addEventListener('click', function (e) { if (swallow) { e.stopPropagation(); e.preventDefault(); } swallow = false; }, true);
     // 右鍵、長按及 Shift+F10 共用註冊服務。保留原本的左滑和 Delete 確認。
@@ -358,7 +394,7 @@
       var pins = {};
       x.convs(true).forEach(function (c) { if (c.pinned) pins[c.key] = 1; });
       Array.prototype.forEach.call(inbox.querySelectorAll('[data-wx="open"][data-k]'), function (r) {
-        if (r.matches(SW)) { r.classList.add('wxm-sw'); r.setAttribute('aria-description', '長按或往左滑可以置頂、不顯示或刪除'); }
+        if (r.matches(SW)) { r.classList.add('wxm-sw'); r.setAttribute('aria-description', '長按有完整選單；往左滑置頂、免打擾、封存，往右滑標成已讀或未讀'); }
         var has = r.querySelector(':scope > .wxm-pinm'), want = !!pins[r.getAttribute('data-k')] && r.matches(SW);
         if (want && !has) {
           if (getComputedStyle(r).position === 'static') r.style.position = 'relative';
@@ -370,6 +406,8 @@
     decorate();
     window.addEventListener('storage', function (e) { if (e.key === HK) repaint(); });
 
+    if (window.YWQL) window.YWQL.attach(); else document.addEventListener('yq:ready', function () { setTimeout(function () { if (window.YWQL) window.YWQL.attach(); }, 0); });
+    window.WXM.kit = { setPin: setPin, markRead: markRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
     return { menu: function (k) { var c = find(k); if (c) menu(c); }, confirmDel: function (k) { var c = find(k); if (c) confirmDel(c); }, closeSwipe: closeSwipe };
   }
 

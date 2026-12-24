@@ -105,6 +105,15 @@ const earlierMemories={
   scope:['只列三份存檔都能核對的手寫記憶。略過鎖定、設有期限、刪除、合併、從聊天取得和隱藏的資料。','只列三份存档都能核对的手写记忆。略过锁定、设有期限、删除、合并、从聊天提取和隐藏的资料。','3つのセーブで確認できた手書きの記憶のみ。ロック、期限付き、削除済み、統合済み、会話由来、非表示の項目は除きます。','세 저장본 모두에서 확인된 직접 쓴 기억만 표시합니다. 잠금, 기한 설정, 삭제, 병합, 대화에서 추출한 기록 및 숨긴 정보는 제외합니다.','Only manual entries verified in all three saves are shown. Locked, timed, deleted, merged, chat-derived and hidden entries are excluded.'],
   where:['舊內容另存為「虛擬檔案」根目錄的文字檔，可被搜尋及同步。角色記憶維持原狀。','旧内容另存为“虚拟文件”根目录下的文本文件，可被搜索和同步。角色记忆保持原样。','以前の内容は仮想ファイルのルートにテキストで保存され、検索と同期の対象になります。今の記憶は変わりません。','이전 내용은 가상 파일 최상위 폴더에 검색 및 동기화 가능한 텍스트로 저장합니다. 현재 기억은 그대로 유지됩니다.','Each copy becomes a searchable, syncable text file at the top level of Files. Current character memories stay unchanged.']
 };
+const earlierLibrary={
+  ...earlierMessages,
+  title:['世界書詞條的舊內容','世界书词条的旧内容','世界書の以前の内容','세계관 항목의 이전 내용','Earlier worldbook entries'],
+  hint:['用現在的書名或詞條名稱查找，展開比對舊文和本機內容。','用当前的书名或词条名称查找，展开比较旧文和本机内容。','現在の書名か項目名で検索し、以前の文章とこの端末の内容を比べられます。','현재 책이나 항목 이름으로 찾아 이전 내용과 이 기기의 내용을 비교해 보세요.','Search by the current book or entry title. Expand to compare earlier text with this device.'],
+  scope:['只列三份存檔都啟用的通用詞條。略過匯入、刪除、綁定角色、對話、夢境或其他場景限制的內容。','只列三份存档都启用的通用词条。跳过导入、删除、绑定角色、对话、梦境或其他场景限制的内容。','3 つのセーブで有効な共通項目のみです。インポート済み、削除済み、キャラ・会話・夢・場面に限定された項目は除きます。','세 저장본에서 모두 활성화된 공통 항목만 표시합니다. 가져오거나 삭제한 항목과 캐릭터, 대화, 꿈, 장면에 제한된 항목은 제외합니다.','Only general entries enabled in all three saves qualify. Imported, deleted and character-, chat-, dream- or scene-specific entries are excluded.'],
+  where:['每段舊文另存到「虛擬檔案」根目錄，可被搜尋和同步。世界書、觸發規則和聊天設定維持原樣。','每段旧文另存到“虚拟文件”根目录，可被搜索和同步。世界书、触发规则和聊天设置保持原样。','以前の文章を仮想ファイルの直下に保存します。検索・同期の対象になります。世界書や発動ルール、チャット設定は変更しません。','이전 내용은 가상 파일의 최상위에 저장되며 검색하고 동기화할 수 있습니다. 세계관과 적용 규칙, 채팅 설정은 유지됩니다.','Each earlier text is saved at the top of Files and can be searched and synced. Your worldbook, triggers and chat settings stay the same.'],
+  find:['找書名或詞條','查找书名或词条','書名または項目名','책이나 항목 이름','Book or entry title'],
+  noResults:['找不到這本書或詞條。已勾選的項目會保留。','找不到这本书或词条。已勾选的项目会保留。','一致する項目はありません。選択は保持されます。','일치하는 항목이 없습니다. 선택은 유지됩니다.','No matching book or entry. Your selections are kept.']
+};
 const css=`
 #ywcm {
   --base:#faf8f5;--ink:#202d38;--muted:#5e666e;--accent:#22675c;--shade:#e2eeeb;--paper:#fff;
@@ -181,12 +190,13 @@ const css=`
   --paper:#1d2b34;--border:rgba(180,209,211,.27);--warn:#ffb099;color-scheme:dark}
 }`;
 
-export function openChoice({lang,back,retry,apply,notes=false,messages=false,memories=false,earlier=false,syncOn=true,visit}) {
+export function openChoice({lang,back,retry,apply,notes=false,messages=false,memories=false,library=false,earlier=false,syncOn=true,visit,boardView}) {
   const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
   const archive=earlier&&!notes,searchable=notes||archive;
-  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems,...(memories?earlierMemories:messages?earlierMessages:{})}:words;
+  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems,...(library?earlierLibrary:memories?earlierMemories:messages?earlierMessages:{})}:words;
   if(earlier&&!syncOn)labels.next=earlierWords.whenOff;
-  const t=k=>labels[k][locale]||labels[k][0];
+  const options=boardView?{...labels,...boardView.words}:labels;
+  const t=k=>options[k][locale]||options[k][0];
   const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
   const format=new TextEncoder();
   const dialog=document.createElement('dialog');
@@ -195,7 +205,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
   dialog.setAttribute('data-no-hans','');
   dialog.lang=lang;
   const style=document.createElement('style');
-  style.textContent=css;
+  style.textContent=css+(boardView?.css||'');
   const content=document.createElement('div');
   dialog.append(style,content);
   const selected=new Set();
@@ -257,6 +267,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
     if(dialog.open)content.querySelector('h2').focus({preventScroll:true});
   }
   const exit=()=>h`<button type="button" data-do="back">${t('back')}</button>`;
+  const board=boardView?.create({content,frame,t,exit,apply,lang,syncOn});
   const legend=r=>h`<small>${t(r.kind)}${r.conflict?' · '+t('diff'):''}</small>`;
   function pane(r,kind) {
     return h`<div class="pane"><strong>${t(kind)}</strong>
@@ -294,7 +305,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
       subset=records.filter(r=>normalized(r.remote.title).includes(term)||
         archive&&r.local&&normalized(r.local.title).includes(term));
     }
-    const filters=messages||memories?['all']:archive?['all','text','task']:notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
+    const filters=messages||memories||library?['all']:archive?['all','text','task']:notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
     const accept=(r,k)=>k==='all'||r.kind===k||(k==='diff'&&r.conflict);
     const bar=filters.map(k=>h`<button class="${filter===k?'selected':''}" aria-pressed="${filter===k?'true':'false'}"
       data-filter="${k}">${t(k)} ${subset.filter(r=>accept(r,k)).length}</button>`);
@@ -346,6 +357,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
     for(const box of content.querySelectorAll('article input[type=checkbox]'))box.checked=selected.has(entries[Number(box.value)].stamp);
   }
   function clear() {
+    board?.reset();
     model=null;
     selected.clear();
     entries=[];
@@ -367,6 +379,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
   });
   content.addEventListener('change',e=>{
     if(writing||confirm||!model)return;
+    if(board)return board.change(e.target);
     if(e.target.matches('select[data-folder]')&&tree){
       folder=e.target.value;
       filter='all';page=0;
@@ -389,6 +402,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
     if(act==='visit'&&notes&&visit)return visit();
     if(act==='retry')return retry();
     if(!model)return;
+    if(board)return board.action(act);
     if((act==='tree'||act==='flat')&&model.tree&&!confirm){
       if(tree===(act==='tree'))return;
       selected.clear();folder='';page=0;filter='all';
@@ -432,21 +446,23 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
   document.body.append(dialog);
   try{dialog.showModal();}catch(err){dialog.remove();throw err;}
   return {
-    show(data) {clear();model=data;writing=false;showList();},
+    show(data) {clear();model=data;writing=false;if(board)return board.show(data.entries);showList();},
     busy(write) {
       writing=write;
       clear();
       frame('title',h`<p role="status">${t(write?'writing':'loading')}</p><div class="loading"></div>`,write?'':exit());
     },
-    done({files,tasks,folders:created,notes:count}) {
+    done(result) {
       clear();writing=false;
-      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:messages||memories?h`${t('text')} ${files}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
+      if(board)return board.done(result);
+      const {files,tasks,folders:created,notes:count}=result;
+      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:messages||memories||library?h`${t('text')} ${files}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
         <p>${t('next')}</p>`,h`<div class="row"><button class="${notes&&visit?'':'action'}" data-do="back">${t('dismiss')}</button>
           ${notes&&visit&&h`<button class="action" data-do="visit">${t('visit')}</button>`}</div>`);
     },
     fail(code) {
       clear();writing=false;
-      const msg=({SAVE_HISTORY_CHANGED:'historyChanged',SAVE_CURRENT_REQUIRED:'currentRequired',SAVE_NOTE_FORMAT:'memoFormat',SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
+      const msg=({board_changed:'stale',desk_changed:'stale',SAVE_HISTORY_CHANGED:'historyChanged',SAVE_CURRENT_REQUIRED:'currentRequired',SAVE_NOTE_FORMAT:'memoFormat',SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
         SAVE_GONE:'stale',SAVE_CORRUPT:'broken',SAVE_MISSING:'broken',SAVE_LOCAL:'space',out_of_space:'space',
         unconfirmed:'unconfirmed'})[code]||'error';
       frame('title',h`<p class="warning" role="alert">${t(msg)}</p>`,h`<div class="row">${exit()}

@@ -50,7 +50,7 @@ const short = (ms) =>
   })
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '裝置時區'
 
-export function open({ W, L, sheet, el, room, name, valid, close }) {
+export function open({ W, L, sheet, el, room, name, valid, close, guest = () => null }) {
   const content = sheet.querySelector('.lk-sh-b'),
     heading = sheet.querySelector('h2')
   const disposers = []
@@ -99,6 +99,8 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     lead,
     text,
     plan,
+    latest: () => latest,
+    guest,
     now,
     live,
     draw,
@@ -109,7 +111,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     },
   })
   const proposal = proposalPanel({
-    W, room, el, button, acts, lead, text, form:()=>form, latest:()=>latest, now, live, draw, warn, wake,
+    W, room, el, button, acts, lead, text, guest, form:()=>form, latest:()=>latest, now, live, draw, warn, wake,
   })
   const goList = () => {
     proposal.stop()
@@ -238,9 +240,14 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
           'lk-link',
         ),
       )
+    const invited = guest()
     fields.push(
       acts(button('suggest', '比對我的行程', proposal.start)),
       text('只向伺服器核對群組資格。比對使用這部裝置的餘溫行事曆，草稿和結果只有你看得到。'),
+      ...(invited ? [
+        acts(button('suggest-guest', '也比對我帶來的角色', () => proposal.start(invited))),
+        text('只比對「' + invited.name + '」已開放的作息。需能查看行程，且角色隱私已開放手機。暫時借閱無法比對。'),
+      ] : []),
       acts(
         button('back', '返回清單', goList),
         button(
@@ -452,7 +459,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       title = agenda.title()
       children = agenda.view()
     } else if (form && proposal.active()) {
-      title = '比對我的行程'
+      title = proposal.together() ? '比對我和角色的行程' : '比對我的行程'
       view = proposal.busy() ? 'comparing' : 'alternatives'
       children = proposal.view()
     } else if (form) {
@@ -467,7 +474,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     const banner = el('p.lk-plan-note', { 'data-notice': true, tabindex: '-1', role: 'status', text: note })
     heading.textContent = title
     content.dataset.plans = view
-    content.setAttribute('aria-busy', String(writing || proposal.busy()))
+    content.setAttribute('aria-busy', String(writing || proposal.busy() || agenda.busy()))
     content.replaceChildren(banner, ...children)
     let focus
     if (keep) {
@@ -502,7 +509,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       return draw('已重新連線。保留原草稿，請重新核對時段和成員。')
     }
     const current = plan()
-    agenda.compatible(current)
+    const sameAgenda = agenda.compatible(current)
     if (!proposal.compatible()) return
     if (checking) {
       const message = checking
@@ -525,6 +532,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       selection = current.choices?.slice() ?? null
       return draw('你在其他裝置改過回覆，請重新核對。')
     }
+    if (!sameAgenda) return draw('揪團或角色有變動，請重新比對。尚未送票。')
     if (review && !stillValid(review.action, review.input, value, now())) {
       review = null
       return draw('時間、成員或統計有變動，請重新核對。')
@@ -681,6 +689,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     latest = selection = review = form = held = focusId = checking = null
     content.replaceChildren()
   }
+  const revoke = () => { proposal.revoke(); agenda.revoke() }
   queueMicrotask(() => {
     if (!live()) return
     const hide = () => {
@@ -694,6 +703,10 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     )
     for (const listen of [
       () => W.onOwnerChange(close),
+      () => W.listenHost?.('yw:phone-permission', revoke),
+      () => W.listenHost?.('storage', event => {
+        if (!event?.key || event.key.startsWith('warmth.link.guest.')) revoke()
+      }),
       () =>
         W.onVisibility((visible) => {
           if (!visible) close()
@@ -715,5 +728,8 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     }, 15000)
     refresh()
   })
-  return { stop, back }
+  return { stop, back, checkGuest() {
+    if (!proposal.compatible()) return
+    if (!agenda.compatible(plan())) draw('角色或分享權限有變動，請重新比對。尚未送票。')
+  } }
 }

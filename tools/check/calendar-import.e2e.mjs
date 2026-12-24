@@ -73,7 +73,7 @@ async function languages(page) {
   const source=calendar(event(0,'海風 <em>圖鑑</em> '+('ABC123'.repeat(14)),':20310409T090005Z'),
     event(1,'書展',';VALUE=DATE:20280601'),event(2,'鐘塔',';TZID=Mars/Island:20310409T110000'),
     event(3,'',';VALUE=DATE:20280602'), event(4,'春季跳時',';TZID=America/New_York:20260308T023000'),
-    event(5,'秋季重複',';TZID=America/New_York:20261101T013000'),event(6,'社團',';VALUE=DATE:20280602','RRULE:FREQ=YEARLY'))
+    event(5,'秋季重複',';TZID=America/New_York:20261101T013000'),event(6,'社團',';VALUE=DATE:20280602','RRULE:FREQ=YEARLY;BYWEEKNO=1'))
   for (const lang of ['ja','ko','en','zh-Hans','zh-Hant']) {
     await w.evaluate(lang=>WarmthI18n.setLang(lang),lang)
     const panel=await start(w,touch)

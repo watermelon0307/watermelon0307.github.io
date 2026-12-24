@@ -211,7 +211,7 @@
   function route(id,query) {
     const q=String(query).slice(-800).toLowerCase(), rules=intents.filter(([re])=>re.test(q));
     // 自己加的 HTTP 工具沒有固定名字可比，用使用者取的名稱和說明對。
-    const own=avail(id).filter(x=>x.t.http&&hinted(x,q));
+    const own=!W()?.rest?.any()?[]:avail(id).filter(x=>x.t.http&&hinted(x,q));
     if (!rules.length && !own.length && !/[a-z]+[_.][a-z]+/.test(q)) return [];
     // A complete tool name wins even if only a shorter prefix already has a
     // vector. Also recognise ASCII IDs next to CJK text without a separator.

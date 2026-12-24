@@ -1248,7 +1248,7 @@
   var LENS = [['s', '短', '約 800 字'], ['m', '中', '約 1500 字'], ['l', '長', '約 3000 字']];
   var SLEEPS = [['', '不定時', '照播放清單'], ['15', '15', '分鐘'], ['30', '30', '分鐘'], ['60', '60', '分鐘'], ['90', '90', '分鐘']];   // 和時光研究所的定時停止同一組時間
   var BGS = [['', '不要', '安靜'], ['rainlight', '細雨', '雨聲'], ['wavesoft', '海浪', '輕柔'], ['fire', '壁爐', '柴火聲'], ['brownnoise', '棕噪音', '低沉']];   // TLSound（os/timelab-sound.js）音庫裡的代號
-  var NKEY = 'warmth.an.fm.night', PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', openai: 'OpenAI', minimax: 'MiniMax', azure: 'Azure' };
+  var NKEY = 'warmth.an.fm.night', PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', siliconflow: 'AI 服務', openai: 'AI 服務', minimax: 'MiniMax', azure: 'Azure' };
   var DAY_CHARS = 20000, RC = 250;   // 官方語音的預設：每人每天 20000 字、每句 250 虹幣（實際以錢包明細為準）
   (function css() {   // 只有幾條：跟 angel.css 的 .an-fm-*／.an-lv-* 同一套變數（寫在這裡，不動共用的 angel.css）
     if (document.querySelector('style[data-an-story]')) return;
@@ -1353,7 +1353,7 @@
     var hid = c.st.station.host && c.st.station.host.id;
     if (!c.hv) c.hv = Promise.all([AN.api('/api/characters/' + encodeURIComponent(hid)).catch(function () { return null; }), AN.api('/api/settings/voice').catch(function () { return null; })]).then(function (r) {
       var vo = r[0] && r[0].data && r[0].data.voice, k = r[1] || {}, env = k.env || {}, prov = vo && typeof vo === 'object' && typeof vo.provider === 'string' ? vo.provider : '';
-      var cloud = !!prov && prov !== 'browser', own = prov === 'elevenlabs' ? !!(k.elevenlabsKey || env.elevenlabs) : prov === 'fish' ? !!(k.fishKey || env.fish) : cloud;
+      var cloud = !!prov && prov !== 'browser' && prov !== 'bailian', own = prov === 'elevenlabs' ? !!(k.elevenlabsKey || env.elevenlabs) : prov === 'fish' ? !!(k.fishKey || env.fish) : prov === 'siliconflow' ? !!(k.siliconflowKey || (k.shared || {}).siliconflow) : cloud;
       var O = topO('YWOfficial'), official = cloud && !own && prov === 'elevenlabs' && !!(O && O.voiceOn && O.voiceOn());
       return { name: (r[0] && r[0].name) || nameOf(c.st.station.host) || 'TA', prov: prov, cloud: cloud, own: own, official: official };
     }, function () { c.hv = null; return null; });

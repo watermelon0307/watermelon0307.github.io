@@ -1,0 +1,21 @@
+/* 靈動島造型「綠影」：林間水面上的一片葉子。外形像葉片（兩個圓角、兩個尖角），裡面是葉影、水圈和漏下來的光點，左上角探出兩片小葉 */
+.isk[data-skin="grove"] {
+  --isk-surface: linear-gradient(115deg, #4A6B54, #314D3B 46%, #26402F); --isk-ink: #F3F8F2; --isk-ink-2: #E0EAE0; --isk-dim: #DAE6DB; --isk-line: #E2F2E240;
+  --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #CDE8D4; --isk-timer: #D3EBD8; --isk-timer-soft: #B4D3BD; --isk-timer-track: #D3EBD833; --isk-green: #B4EDC2; --isk-red: #FFC4BB; --isk-red-soft: #0E1D1466;
+  --isk-btn: #0E1D1466; --isk-btn-r: 20px 9px 20px 9px; --isk-pill-r: 15px 5px 15px 5px; --isk-bar: #0E1D1480; --isk-bar-fg: #B4D3BD; --isk-r: 20px 6px 20px 6px; --isk-b-r: 18px 5px 18px 5px; --isk-av-r: 20px 8px 20px 8px; --isk-ring-w: 2.4; --isk-focus: #B4D3BD; --isk-hw: #0F1C15;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line); --isk-shadow-big: var(--isk-shadow), inset 0 1px 0 #ffffff40; --isk-shadow-b: var(--isk-shadow), 0 8px 16px -9px #000;
+  --g-sun: #E4F5C459; --g-ring: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='136' height='22' fill='none' stroke='%23E2F2E2' stroke-width='.9'><ellipse cx='68' cy='22' rx='66' ry='20' stroke-opacity='.2'/><ellipse cx='68' cy='22' rx='44' ry='13' stroke-opacity='.3'/><ellipse cx='68' cy='22' rx='22' ry='6' stroke-opacity='.42'/></svg>"); --g-drop: #06120BE6;
+  --g-leaf: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='30' fill='%230C1F14' fill-opacity='.42'><path d='M150 2C136 0 124 4 116 14 130 16 142 12 150 2zM150 6C140 8 131 16 129 28 141 26 149 18 150 6zM138 0C126-6 112-5 102 2 112 8 127 8 138 0zM104 3C92 1 82 6 76 14 88 16 98 12 104 3z'/></svg>");
+}
+.isk[data-skin="grove"][data-night], .isk[data-skin="grove"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(115deg, #2F4A45, #1B2D2A 46%, #13211F); --isk-ink: #EDF4F1; --isk-ink-2: #D5E0DC; --isk-dim: #B6C6C0; --isk-line: #D0ECE433; --isk-accent: #A9D6C5; --isk-timer: #BCE0D3; --isk-timer-soft: #A3CBBC; --isk-timer-track: #BCE0D32E; --isk-btn: #E2F6F01F; --isk-red-soft: #E2F6F01A; --isk-bar: #E2F6F026; --isk-bar-fg: #A3CBBC; --g-sun: #C4DCD642; --g-drop: #000;
+}
+.isk[data-skin="grove"]:not([data-state="compact"]) { --isk-r: 32px 10px 32px 10px; }
+/* 葉影、漏下來的光、水圈 */
+.isk[data-skin="grove"] .isl::before { content: ""; position: absolute; inset: 0; background: var(--g-leaf) 100% 0 no-repeat, radial-gradient(9px 4px at 34% 7px, var(--g-sun), #0000), radial-gradient(15px 5px at 48% 5px, var(--g-sun), #0000), radial-gradient(13px 5px at 24% calc(100% - 5px), var(--g-sun), #0000), var(--g-ring) 72% 100% no-repeat; }
+.isk[data-skin="grove"] .bk { box-shadow: 0 12px 22px -12px var(--g-drop); }
+/* 探出來的兩片小葉 */
+.isk[data-skin="grove"] .ft::before { content: ""; position: absolute; left: -3px; top: -7px; width: 28px; height: 17px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 34' stroke='%23203A2A' stroke-width='1.4' stroke-linejoin='round'><path d='M10 25C14 10 30 1 54 3 47 18 30 28 10 25z' fill='%239CC7A3'/><path d='M10 25C2 20 0 12 3 2 14 6 17 15 10 25z' fill='%23C6E2BE'/><path d='M4 33Q8 27 10 25 26 19 46 7M10 25Q9 15 5 7' fill='none'/></svg>") center / contain no-repeat; }
+.isk[data-skin="grove"] .isl-pill.orange { color: #12251A !important; }
+.isk[data-skin="grove"] :is(.isl-pill, .isl-acts .isl-btn) { box-shadow: inset 0 0 0 1px #ffffff2e; } .isk[data-skin="grove"] .isl-cv { border-radius: 16px 6px 16px 6px; }

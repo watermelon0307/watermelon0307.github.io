@@ -27,7 +27,8 @@ const validSource = (d) =>
   /^[a-zA-Z0-9_-]+$/u.test(d.character)
 const lifetime = 120000
 const supports = (p) =>
-  exact(p, ['style', 'wpm', 'ties']) &&
+  (exact(p, ['style', 'wpm', 'ties']) ||
+    (exact(p, ['style', 'wpm', 'ties', 'brief']) && text(p.brief, 240) && p.brief.trim().length > 0)) &&
   text(p.style, 180) &&
   [0, 60, 70, 80].includes(p.wpm) &&
   record(p.ties) &&

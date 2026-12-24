@@ -392,7 +392,7 @@
     else if (m.kind === 'image') { o.pic = PIC_RE.test(text) ? text : String(meta.url || meta.image || ''); o.text = String(meta.caption || ''); o.vid = meta.video || null; }
     else if (m.kind === 'sticker') { var st = meta.sticker || {}; o.stk = { url: String(st.url || ''), name: String(st.name || meta.name || text).replace(/（[^）]*）$/, '') }; o.text = ''; }
     else if (m.kind === 'action') {
-      if (act.type === 'photo') { o.pic = String(act.url || act.image || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.text = ''; }
+      if (act.type === 'photo') { o.pic = String(act.url || act.image || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.vid = meta.video || null; o.text = ''; }
       else if (act.type === 'redpacket' || act.type === 'transfer') o.money = { type: act.type === 'redpacket' ? 'rp' : 'tf', amt: +act.amount || 0, note: String(act.note || ''), st: String(act.status || '') };
       else if (act.type === 'music' || act.type === 'location' || act.type === 'order' || act.type === 'remind' || act.type === 'mtplan' || act.type === 'dyfeed' || act.type === 'docfile') o.card = Object.assign({}, act, { kind: act.type, content: text, song: meta.song || null });
       else o.from = 'sys';
@@ -3310,6 +3310,13 @@
     function placeToggle() {
       if (toggleBtn && toggleBtn.isConnected) return;
       var bar = view && view.querySelector('.g-roombar'); if (!bar) return;
+      if (bar.classList.contains('cr-top')) {   // 跟著聊天主題的群：頂欄跟私聊一樣三顆鈕，入口放在「更多」裡
+        var tray = view.querySelector('#gtools'); if (!tray || tray.querySelector('.vn-gtool')) return;
+        var tile = document.createElement('button'); tile.type = 'button'; tile.className = 'cr-tool vn-gtool';
+        tile.innerHTML = '<span class="cr-tool-ic" style="flex:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC.story + '"/></svg></span>視覺小說';
+        tile.addEventListener('click', function () { var plus = view.querySelector('[data-g="tools"]'); if (plus) plus.click(); toggleFor(src); });
+        tray.insertBefore(tile, tray.querySelector('input')); curSrc = src; return;
+      }
       var anchor = bar.querySelector('[data-g="search"]'); if (!anchor) return;
       var b = toggleBtn && curSrc === src ? toggleBtn : makeToggle(src, 'g-ic vn-gtoggle');
       bar.insertBefore(b, anchor);

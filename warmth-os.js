@@ -127,6 +127,23 @@
   const subs = new Set();
   let es = null, esTimer = 0, esRetry = 0;
 
+  // 圖片文字辨識已拿掉（照片直接給模型看）：清掉它留在這台的 Google 金鑰和服務網址。
+  // 只清 yw-cloud-save.js 本來就不上傳的部分。其他設定跟著雲端存檔走，整筆刪掉會讓沒改過的裝置
+  // 看起來跟雲端不一樣，跳出「兩邊都改過，要用哪一份」。
+  try {
+    const raw = localStorage.getItem("warmth.ocr");
+    if (raw) {
+      let c = null;
+      try { c = JSON.parse(raw); } catch { /* 壞掉的設定不會上傳，直接刪 */ }
+      if (!c || typeof c !== "object" || Array.isArray(c)) localStorage.removeItem("warmth.ocr");
+      else if (c.key != null || c.server) {
+        delete c.key;
+        if (Object.hasOwn(c, "server")) c.server = "";
+        localStorage.setItem("warmth.ocr", JSON.stringify(c));
+      }
+    }
+  } catch { /* 略過 */ }
+
   const readMode = () => "os";
   const writeMode = () => { try { localStorage.removeItem(MODE_KEY); } catch { /* 略過 */ } };
   const reduced = () => { try { return window.WarmthFluid?.policy.motion === false || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -2812,7 +2829,8 @@
       for (const x of [22 * ds, 52 * ds, 80 * ds]) {
         const el = doc && doc.elementFromPoint(x, y);
         // 聊天「角色」分頁的標題、返回鍵在內層文件，外層只能命中它的 iframe。
-        if (el && el.closest && el.closest("button, a[href], [role=button], input, textarea, select, label, iframe.wos-hubfr")) { hit = true; break; }
+        // 原生對話框的背景也會攔住點擊。外殼的返回鍵不該蓋在核對畫面上。
+        if (el && el.closest && el.closest("button, a[href], [role=button], input, textarea, select, label, iframe.wos-hubfr, dialog[open]")) { hit = true; break; }
       }
     } catch { hit = false; }
     if (hit !== !!w.clash) { w.clash = hit; relabel(); }
@@ -3087,7 +3105,7 @@
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile" || page === "Voice") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {

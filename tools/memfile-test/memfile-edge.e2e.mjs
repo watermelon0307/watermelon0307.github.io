@@ -14,7 +14,7 @@ const night=on=>page.evaluate(v=>{localStorage.setItem('warmth.tone',v?'night':'
 try{
   await page.route('**/index.app.js*',async route=>{
     const r=await route.fetch();
-    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={DAA,ru,OJ,ywListenLogDo,ki,bnA,skA,mnA,Rt,conv:Xn};'});
+    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={ywMemoSys,extract:u$,ta,DAA,ru,OJ,ywListenLogDo,ki,bnA,skA,mnA,Rt,conv:Xn};'});
   });
   await page.addInitScript(origin=>{
     if(top!==window||location.origin!==origin)return;
@@ -32,7 +32,8 @@ try{
       cards:room=>app.db.all("SELECT id,meta FROM messages WHERE conversation_id=? AND kind='action' AND deleted_at IS NULL ORDER BY created_at",room).map(r=>({id:r.id,...JSON.parse(r.meta).action})).filter(a=>a.type==='memfile')};
     app.llm.get=()=>({name:'recording',stream:async(input,cb)=>{
       const text=JSON.stringify(input); T.calls.push({purpose:input.purpose,text});
-      if(input.mock?.kind==='extract'&&T.sum)return T.sum(input);
+      // Automatic extraction also uses mock.kind='extract'. Only intercept manual batches.
+      if(input.system===mfT.ywMemoSys&&T.sum)return T.sum(input);
       if(input.purpose&&input.purpose!=='chat'&&input.purpose!=='reply')return '{}';
       cb?.(T.say); return T.say;}});
   });
@@ -101,10 +102,23 @@ try{
   const cost=await page.evaluate(()=>{const {db}=T,at=Date.now()-20*864e5;db.tx(()=>{for(let i=0;i<7000;i++)db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,'r_yu',?,'text',?,'{}',?)",'y'+String(i).padStart(5,'0'),i%2?'yu':'user','第 '+(i+1)+' 句，聊到河岸圖書館和今天的晚餐',at+i*6e4);
       db.run("UPDATE characters SET data=json_set(data,'$.memoryPrefs.longTerm',json('true')) WHERE id='yu'");}); return fetch('/api/conversations/r_yu/memo-range?from=0&to='+Date.now()+'&skip=1').then(async r=>{const t=performance.now();const j=await r.json();const a=performance.now();const b=await fetch('/api/conversations/r_yu/memo-range?from=0&to='+Date.now()+'&skip=1').then(x=>x.json());return {ms:performance.now()-a,n:b.items.length,count:b.count,over:b.over,t};});});
   console.log('  7000 則要算',Math.round(cost.ms),'ms'); assert.deepEqual([cost.n,cost.count,cost.over],[1200,6000,true]);
-  await page.evaluate(()=>{T.sums=0;T.sum=async()=>{T.sums++;throw Object.assign(Error('API 錯誤 429: {"error":{"code":"insufficient_quota","message":"You exceeded your current quota sk-abcdefghijklmnop1234567890"}}'),{status:429});};});
+  await page.evaluate(()=>{T.sums=0;T.quota=[];T.sum=async i=>{T.sums++;T.quota.push(i.messages[0].content);throw Object.assign(Error('API 錯誤 429: {"error":{"code":"insufficient_quota","message":"You exceeded your current quota sk-abcdefghijklmnop1234567890"}}'),{status:429});};});
+  // The normal chat extractor also calls stream with mock.kind=extract.
+  // Run a separate conversation while the manual quota fixture is armed.
+  const background=await page.evaluate(async()=>{
+    const n=T.calls.length;
+    await mfT.extract(T.app,'r_mei','mei',mfT.ta(T.db,'r_mei',Date.now(),8));
+    return T.calls.slice(n).filter(c=>c.text.includes('河岸圖書館')&&c.purpose==='task').length;
+  });
+  assert.equal(background,1,'另一個聊天室確實有一次背景擷取');
+  assert.equal(await page.evaluate(()=>T.sums),0,'另一個聊天室的背景擷取不算手動整理');
   await page.evaluate(()=>WarmthOS.nav('MemFile.html#sum&c=yu')); f=await frame('MemFile.html'); await f.locator('[data-m="span"][data-v="all"]').click(); await f.locator('[data-m="start"]').waitFor();
   assert.match(await f.locator('.mf-cost').innerText(),/會用 20 次模型[\s\S]*後面還有 4800 則以上/); await shot('50-sum-many-phone-day');
-  await f.locator('[data-m="start"]').click(); await f.locator('.mf-note').waitFor(); assert.equal(await page.evaluate(()=>T.sums),2,'連續兩批失敗就停');
+  await f.locator('[data-m="start"]').click(); await f.locator('.mf-note').waitFor();
+  assert.equal(await page.evaluate(()=>T.sums),2,'連續兩批失敗就停');
+  const quota=await page.evaluate(()=>T.quota);
+  assert.deepEqual(quota.map(s=>Array.from(s.matchAll(/第 (\d+) 句/g),m=>Number(m[1]))),
+    [0,60].map(n=>Array.from({length:60},(_,i)=>n+i+1)),'只嘗試前兩批各 60 則，不重送也不跳批');
   const err=await f.locator('.mf-bs').innerText(); assert.match(err,/額度用完/); assert.ok(!/sk-abc/.test(err),'金鑰不出現在畫面'); await shot('51-sum-quota-phone-day');
   // 刪掉第一批裡的幾則、整批第二批，再接著做：都不會卡住
   await page.evaluate(()=>{T.db.run("UPDATE messages SET deleted_at=1 WHERE id IN ('y00000','y00001') OR id BETWEEN 'y00060' AND 'y00119'"); T.sums=0;T.sent=[];T.sum=async i=>{T.sums++;T.sent.push(JSON.stringify(i));return '{"memories":[]}';};});

@@ -1,0 +1,23 @@
+/* 靈動島造型「黑白剪貼・圓點」：從活頁本上拆下來的一小頁。上緣穿著成對的活頁環，紙上是淡淡的圓點，下緣一排琴鍵；方角、粗黑線，和聊天頂列同一套 */
+.isk[data-skin="scrapdot"] {
+  --k-dot: #E5E5E5; --isk-surface: radial-gradient(circle, var(--k-dot) 1.1px, #0000 1.6px) 3px -3px / 14px 14px, radial-gradient(circle, var(--k-dot) 1.1px, #0000 1.6px) 10px 4px / 14px 14px, var(--k-b); --isk-ink: #0A0A0A; --isk-ink-2: #262626; --isk-dim: #4A4A4A; --isk-line: #0A0A0A;
+  --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: var(--isk-ink); --isk-timer: var(--isk-ink); --isk-timer-soft: var(--isk-ink); --isk-timer-track: #0003; --isk-green: #1C6B40; --isk-red: #A92A22; --isk-red-soft: var(--k-b);
+  --isk-btn: var(--k-b); --isk-btn-r: 6px; --isk-pill-r: 4px; --isk-bar: #0003; --isk-bar-fg: var(--isk-ink); --isk-bar-r: 0; --isk-r: 6px; --isk-b-r: 6px; --isk-av-r: 6px; --isk-ring-w: 3.4; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #0A0A0A; --isk-hw: #1C1C1C;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: inset 0 0 0 1.5px var(--isk-line); --k-b: #fff; --k-drop: #0006;
+  --k-ring: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='12' stroke-linecap='round'><path d='M9 2.2V9M15 2.2V9' stroke='%23fff' stroke-width='4.4'/><path d='M9 2.2V9M15 2.2V9' stroke='%23333' stroke-width='2.4'/></svg>");
+}
+.isk[data-skin="scrapdot"][data-night], .isk[data-skin="scrapdot"][data-hw][data-state="compact"] {
+  --k-dot: #2B2B2B; --isk-ink: #fff; --isk-ink-2: #E2E2E2; --isk-dim: #BDBDBD; --isk-line: #fff; --isk-timer-track: #fff4; --isk-green: #93DDB0; --isk-red: #FFACA3; --isk-bar: #fff4; --isk-focus: #fff; --k-b: #0B0B0B; --k-drop: #000;
+  --k-ring: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='12' stroke-linecap='round'><path d='M9 2.2V9M15 2.2V9' stroke='%23000' stroke-width='4.4'/><path d='M9 2.2V9M15 2.2V9' stroke='%23ddd' stroke-width='2.4'/></svg>");
+}
+.isk[data-skin="scrapdot"] .bk { box-shadow: 0 0 0 1.5px var(--isk-line), 0 10px 16px -10px var(--k-drop); }
+/* 下緣的琴鍵 */
+.isk[data-skin="scrapdot"] .isl::before { content: ""; position: absolute; inset: auto 0 0; height: 5.5px; border-top: 1px solid var(--isk-line); background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='9'><path fill='%23fff' d='M0 0h56v9H0z'/><path d='M8 0v9M16 0v9M24 0v9M32 0v9M40 0v9M48 0v9M56 0v9' stroke='%23000'/><path d='M8 0v5.6M16 0v5.6M32 0v5.6M40 0v5.6M48 0v5.6' stroke='%23000' stroke-width='4.6'/></svg>") 0 0 / 34px 100% round; }
+.isk[data-skin="scrapdot"] .isl.big::before { height: 8px; background-size: 50px 100%; }
+/* 上緣的活頁環 */
+.isk[data-skin="scrapdot"] .ft::before { content: ""; position: absolute; left: 6px; right: 6px; top: -7px; height: 12px; background: var(--k-ring) 0 0 / 24px 12px round; }
+.isk[data-skin="scrapdot"] :is(.isl-av, .isl-cv, .isl-pill) { box-shadow: inset 0 0 0 1.5px var(--isk-line); }
+.isk[data-skin="scrapdot"] .isl-cv { border-radius: 5px; }
+.isk[data-skin="scrapdot"] .isl-acts .isl-btn { box-shadow: inset 0 0 0 1.5px var(--isk-line), inset 0 0 0 3.5px var(--k-b); }
+.isk[data-skin="scrapdot"] .isl-pill.orange { color: var(--k-b) !important; }

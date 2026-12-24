@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="開啟八人或十六人同行，核對分享範圍，查看同區旅人和離場方式。">
+<title>餘溫｜新霓市十六人同行</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#choose">開場</a><a href="#party">人數</a><a href="#opened">大廳</a><a href="#review">分享</a><a href="#sixteen">出發</a><a href="#crew">名單</a>
+</div></nav>
+<main>
+<section id="choose">
+<header><span>餘溫　WARMTH WORLD</span><span>01 / 06</span></header>
+<h1>新霓市十六人同行</h1>
+<p>在「旅途手帳 → 新霓市・群組同行」找自己的真人群組。群主點「開啟同行」後，先看到八人場。</p>
+<figure><img src="warmth-city-party/choose.png" width="390" height="844" alt="黃昏小隊的開場畫面，最多 8 人是預設值。"></figure>
+<p class="note">只有開場時就在群組內、符合聯絡權限的成員才能參加。一般群友從大廳選擇已有的場次即可。</p>
+<footer><span>十六人同行 · 手機操作圖</span><a href="#party">選擇人數</a></footer>
+</section>
+<section id="party">
+<header><span>餘溫　WARMTH WORLD</span><span>02 / 06</span></header>
+<h2>選「最多 16 人」</h2>
+<p>確認所有人都已更新餘溫，再按「確認開場」。想維持小隊規模，保留原本的八人選項。</p>
+<figure><img src="warmth-city-party/party.png" width="390" height="844" alt="最多 16 人已選取。海岸和列島共用名額。"></figure>
+<p class="note">一場最長兩小時，上限固定。返回再開會回到八人設定。若後端還沒支援大場，畫面只提供原先的八人場。</p>
+<footer><span>十六人同行 · 手機操作圖</span><a href="#opened">查看新場次</a></footer>
+</section>
+<section id="opened">
+<header><span>餘溫　WARMTH WORLD</span><span>03 / 06</span></header>
+<h2>確認群組和結束時間</h2>
+<p>開場後不會自動入場或代發訊息。確認群名、最多 16 人與結束時間，再點「選擇旅人」。</p>
+<figure><img src="warmth-city-party/opened.png" width="390" height="844" alt="群組同行大廳顯示黃昏小隊、16 人上限及選擇旅人的按鈕。"></figure>
+<p class="note">挑選旅人造型後按「確認分享範圍」。群主和每位群友都要各自同意才會入場。</p>
+<footer><span>十六人同行 · 手機操作圖</span><a href="#review">核對分享範圍</a></footer>
+</section>
+<section id="review">
+<header><span>餘溫　WARMTH WORLD</span><span>04 / 06</span></header>
+<h2>核對自己的顯示名稱</h2>
+<p>看清這一場的人數上限、造型和群組暱稱，再點「同意並入場」。不打算加入時，可以返回。</p>
+<figure><img src="warmth-city-party/review.png" width="390" height="844" alt="預覽旅人輕舟，列出群組、造型、位置與分享限制。"></figure>
+<p class="note">同區可聯絡的旅人會看見你的遊戲位置、造型與招呼。真實位置、私人手帳、相簿和角色資料都不會傳送。</p>
+<footer><span>十六人同行 · 手機操作圖</span><a href="#sixteen">從中央站出發</a></footer>
+</section>
+<section id="sixteen">
+<header><span>餘溫　WARMTH WORLD</span><span>05 / 06</span></header>
+<h2>在中央站碰面</h2>
+<p>大家從中央站出發。點下方「同行」看旅人名單，或從地圖和電車選擇下一站。</p>
+<figure><img src="warmth-city-party/sixteen.png" width="390" height="844" alt="十六位測試旅人同站，右下方的同行按鈕顯示 16。"></figure>
+<p class="note">海岸和列島共用名額。即使看不到另一張地圖上的旅人，他們仍在場。滿員時可等有人離場後再試。</p>
+<footer><span>十六人同行 · 手機操作圖</span><a href="#crew">查看同行名單</a></footer>
+</section>
+<section id="crew">
+<header><span>餘溫　WARMTH WORLD</span><span>06 / 06</span></header>
+<h2>看同區旅人，隨時離場</h2>
+<p>名單上方分開顯示同區可見人數和全場上限。可以一起會合、種花，或按「離開同行」停止分享。</p>
+<figure><img src="warmth-city-party/crew.png" width="390" height="844" alt="同行旅人清單顯示同區可見 16 人、全場上限 16 人，以及打招呼與離開按鈕。"></figure>
+<p class="note">切到背景會嘗試離場。斷線後最長 40 秒失效。若要讓整團結束，群主可回到大廳另行確認結束。</p>
+<footer><span>十六人同行 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

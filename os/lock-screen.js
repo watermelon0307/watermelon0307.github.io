@@ -280,10 +280,12 @@
   function absCss(css) { return String(css).replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, function (all, q, u) { if (/^(data|blob|https?):/i.test(u)) return all; try { return 'url("' + new URL(u, osBase()).href + '")'; } catch (e) { return all; } }); }
   function firstUrl(css) { var m = /url\(\s*(['"]?)(data:[^'")]+|[^'")]+)\1\s*\)/.exec(css); return m ? m[2] : ''; }
   function nightNow() { try { return topWin().document.documentElement.classList.contains('wk-night'); } catch (e) { return false; } }
+  // 整套主題的桌布：跟 bridge.js 的 YWThemeWall 同一個規則（日夜、直橫換成對的那張；#on＝不跟日夜）
+  function themeArt(bg) { var w = root.innerWidth > root.innerHeight ? 'w' : 'p', n = nightNow() ? 'night' : 'day'; return bg.length > 600 ? bg : bg.replace(/art\/themes\/([a-z]+)-(day|night)-[pw]\.webp(#on)?/g, function (_, id, t, on) { return 'art/themes/' + id + '-' + (on ? t : n) + '-' + w + '.webp' + (on || ''); }); }
   // 主畫面正在用的底：直接看它畫出來的那一層（內建桌布的樣子只有主畫面知道）；記成一小段 CSS，下次剛打開、主畫面還沒好時先用
   function wallOf() {
     var o = getJ('warmth.wallpaper'), id = (o && o.id) || '-', key = id + (nightNow() ? '|n' : '|d'), css = '';
-    if (o && typeof o.bg === 'string' && o.bg.length > 4 && o.bg.length < 1300000 && !/^(https?:|\/\/)/.test(firstUrl(o.bg))) return absCss(o.bg);
+    if (o && typeof o.bg === 'string' && o.bg.length > 4 && o.bg.length < 1300000 && !/^(https?:|\/\/)/.test(firstUrl(o.bg))) return absCss(themeArt(o.bg));
     try {
       var f = topWin().document.querySelector('.wos-win[data-page="Home"] iframe'), r = f && f.contentDocument.querySelector('[data-wos-root="Home"]');
       var el = r && r.querySelector(':scope > div[aria-hidden="true"][style*="-30px"]');

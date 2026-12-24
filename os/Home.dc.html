@@ -172,9 +172,13 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .wxf span{display:flex;flex-direction:column;align-items:center;gap:8px}.wxf i{font-style:normal;font-size:11px}.wxf b{font-size:13px}
 /* 天氣小組件只讀天氣瓶存在這台裝置的資料：城市名太長就截斷；沒有資料時是一段說明（.wxe），中尺寸跨兩欄 */
 .wxh .wxct{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wxb>div{min-width:0}.wxb .wsub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wxn.wxw{font-size:34px;letter-spacing:.04em}
+.wxgs{font-style:normal;font-weight:500;color:var(--ws)}.wxn.wxw{font-size:34px;letter-spacing:.04em}
 .wxe{margin-top:auto;display:flex;flex-direction:column;gap:3px}.wxe .wxei{flex:none;margin:0 0 6px -2px;color:var(--ws);opacity:.8}.wxe b{font-size:14px;line-height:1.35}.wxe .wsub{font-size:12px;line-height:1.45}
 .wgt.m .wwx.wxz .wxh{grid-column:1 / span 2}.wgt.m .wxe{grid-column:1 / span 2;grid-row:2 / span 2}
+/* 城市還是用時區猜的：一行小提示，按一下就打開自動定位；字小，按得到的範圍有 50（320 寬整頁縮小後仍有 40） */
+.wxlh{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;height:22px;margin:-2px -8px 0 -3px}.wxlh button{position:relative;display:flex;align-items:center;gap:4px;height:22px;padding:0;border:0;background:none;color:var(--wa);font-size:12px;font-weight:600;line-height:1;font-family:inherit;white-space:nowrap}
+.wxlh button::after{content:"";position:absolute;inset:-14px 0}.wxlh .wxlx{width:40px;justify-content:center;color:var(--ws)}
+.wxe .wxlh{margin:3px -8px -4px -3px}.wgt.m .wxlh{grid-column:1;grid-row:2;align-self:end}
 .wxf .wxfn{grid-column:1 / -1;display:block;text-align:center;font-size:12px}
 /* mail */
 .wml{align-items:flex-start}.mlh{width:100%;display:flex;justify-content:flex-end;align-items:center;min-height:8px}.mld{width:8px;height:8px;border-radius:4px;background:var(--wk-acc);box-shadow:none}
@@ -1039,11 +1043,12 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
                 <sc-if value="{{x.l}}" hint-placeholder-val="{{false}}"><div class="dmh"><i>日</i><i>一</i><i>二</i><i>三</i><i>四</i><i>五</i><i>六</i></div><div class="dmon"><sc-for list="{{x.dt.days}}" as="q" hint-placeholder-count="35"><span aria-current="{{q.on}}" style="opacity: {{q.op}}">{{q.d}}</span></sc-for></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isWx}}" hint-placeholder-val="{{false}}"><div class="wbody wwx {{x.wx.cls}}">
-                <div class="wxh"><span class="wxct">{{x.wx.city}}</span><sc-if value="{{x.wx.canSync}}" hint-placeholder-val="{{false}}"><button data-nog="1" class="wxs" sc-camel-on-click="{{x.wx.sync}}" aria-label="{{x.wx.syncLabel}}" aria-busy="{{x.wx.busy}}" style="pointer-events: {{x.pe}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: {{x.wx.anim}}"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"></path></svg></button></sc-if></div>
+                <div class="wxh"><span class="wxct">{{x.wx.city}}<sc-if value="{{x.wx.guess}}" hint-placeholder-val="{{false}}"><i class="wxgs"> · 依時區</i></sc-if></span><sc-if value="{{x.wx.canSync}}" hint-placeholder-val="{{false}}"><button data-nog="1" class="wxs" sc-camel-on-click="{{x.wx.sync}}" aria-label="{{x.wx.syncLabel}}" aria-busy="{{x.wx.busy}}" style="pointer-events: {{x.pe}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="animation: {{x.wx.anim}}"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"></path></svg></button></sc-if></div>
                 <sc-if value="{{x.wx.has}}" hint-placeholder-val="{{false}}"><div class="{{x.wx.bigCls}}">{{x.wx.big}}</div>
+                <sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="不用自動定位，不再提示"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
                 <div class="wxb"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{x.wx.d}}"></path></svg><div><b>{{x.wx.name}}</b><span class="wsub">{{x.wx.sub}}</span></div></div>
                 <sc-if value="{{x.m}}" hint-placeholder-val="{{false}}"><div class="wxf"><sc-for list="{{x.wx.fc}}" as="q" hint-placeholder-count="4"><span><i class="wsub">{{q.t}}</i><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{q.d}}"></path></svg><b>{{q.n}}</b></span></sc-for><sc-if value="{{x.wx.fcNone}}" hint-placeholder-val="{{false}}"><span class="wsub wxfn">{{x.wx.fcNote}}</span></sc-if></div></sc-if></sc-if>
-                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><svg class="wxei" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.2 2.4"><path d="M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z"></path></svg><b>{{x.wx.et}}</b><span class="wsub">{{x.wx.es}}</span></div></sc-if>
+                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><svg class="wxei" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.2 2.4"><path d="M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z"></path></svg><b>{{x.wx.et}}</b><sc-if value="{{x.wx.esOn}}" hint-placeholder-val="{{true}}"><span class="wsub">{{x.wx.es}}</span></sc-if><sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="不用自動定位，不再提示"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isMail}}" hint-placeholder-val="{{false}}"><div class="wbody wml">
                 <div class="mlh"><i class="mld"></i></div>
@@ -1436,6 +1441,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       <sc-for list="{{wpp.mine}}" as="wm" hint-placeholder-count="0"><span class="wpm"><button class="wpt" aria-pressed="{{wm.on}}" aria-label="我的桌布" sc-camel-on-click="{{wm.go}}" style="background: {{wm.bg}}; width: 100%"><span>我的</span></button><button class="wpx" aria-label="從「我的」移除這張" sc-camel-on-click="{{wm.del}}"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span></sc-for>
       <sc-if value="{{wpp.hasUp}}" hint-placeholder-val="{{false}}"><button class="wpt" aria-pressed="true" style="background: {{wpp.upBg}}"><span>我的照片</span></button></sc-if>
       <sc-if value="{{wpp.hasPhoto}}" hint-placeholder-val="{{false}}"><button class="wpt" aria-pressed="{{wpp.photoOn}}" sc-camel-on-click="{{wpp.usePhoto}}" style="background: {{wpp.photoBg}}"><span>相簿照片</span></button></sc-if>
+      <sc-for list="{{wpp.arts}}" as="a" hint-placeholder-count="8"><button class="wpt {{a.lc}}" aria-pressed="{{a.on}}" sc-camel-on-click="{{a.go}}" style="background: {{a.bg}}"><span>{{a.n}}</span></button></sc-for>
       <sc-for list="{{wpp.pres}}" as="q" hint-placeholder-count="12"><button class="wpt {{q.lc}}" aria-pressed="{{q.on}}" sc-camel-on-click="{{q.go}}" style="background: {{q.bg}}"><span>{{q.n}}</span></button></sc-for>
     </div>
     <div class="rng"><span>模糊</span><input type="range" min="0" max="20" value="{{wpp.blur}}" sc-camel-on-input="{{wpp.onBlur}}" aria-label="桌布模糊"><b>{{wpp.blur}}</b></div>
@@ -1759,6 +1765,8 @@ class Component extends DCLogic {
   };
   // 舊版新增小組件時自動帶入的示範內容：還留著的標「範例」，不刪也不改使用者的資料
   WSAMPLE = { note: '今天也要開心呀', quote: '晚安，新霓市。', count: '新霓市週年', todo: ['買牛奶', '回沈硯的訊息', '預約剪頭髮'] };
+  // 整套主題的十六張桌布，單獨也能選（代號、名字、色系、圖還沒到時的底色；跟 os/look-kit.js 的 WALLS 同一份，tools/look-test/theme-walls.test.mjs 會對）。圖有白天夜裡、直橫四張，清單只載小圖
+  WPT = [['starglass', '星河玻璃', 'dark', '#0B1026'], ['dream', '雲海月', 'dark', '#1D2044'], ['moon', '月湖', 'dark', '#5B768A'], ['ribbon', '黑綢緞帶', 'dark', '#1C1820'], ['neon', '霓虹廣場', 'dark', '#141733'], ['ember', '炭裂', 'dark', '#17100E'], ['milktea', '手撕紙', 'warm', '#EFE4D3'], ['aether', '星盤羊皮', 'warm', '#EADFC6'], ['apricot', '杏桃午後', 'warm', '#F0C9A6'], ['berrynote', '草莓信紙', 'warm', '#F6DDE4'], ['pinkfog', '霧湖', 'warm', '#F6DCE6'], ['wisteria', '紫藤花架', 'cool', '#E4DAF4'], ['aurora', '液態光', 'cool', '#DCE3F4'], ['clearsky', '晴天積雲', 'cool', '#CFE4F8'], ['mintdiary', '手帳頁', 'cool', '#E4F0E8'], ['celadon', '刻花青瓷', 'cool', '#CFE6DC']];
   WPX = [
     { id: 'wp3', n: '霓虹雨夜', f: 'dark', bg: 'repeating-linear-gradient(105deg, rgba(255,255,255,0) 0 22px, rgba(170,210,255,.07) 22px 23px), radial-gradient(60% 40% at 80% 15%, rgba(255,95,190,.38), transparent 70%), radial-gradient(70% 45% at 10% 80%, rgba(60,220,255,.3), transparent 70%), linear-gradient(180deg, #0B1030, #070A1C)', o1: 'rgba(255,100,200,.35)', o2: 'rgba(80,200,255,.3)', o3: 'rgba(150,110,255,.25)' },
     { id: 'wp4', n: '星塵', f: 'dark', bg: 'radial-gradient(circle, rgba(255,255,255,.85) 0 1px, transparent 1.6px) 0 0 / 52px 58px, radial-gradient(circle, rgba(190,210,255,.6) 0 .8px, transparent 1.3px) 26px 19px / 41px 47px, radial-gradient(60% 40% at 50% 0%, rgba(120,140,255,.35), transparent 70%), linear-gradient(180deg, #0C1028, #05060F)', o1: 'rgba(120,150,255,.3)', o2: 'rgba(200,150,255,.22)', o3: 'rgba(255,150,200,.16)' },
@@ -1916,7 +1924,7 @@ class Component extends DCLogic {
       this.setState({ ext });
     }
     const wr = get('warmth.wallpaper');
-    const wn = this.nightUI();
+    const wn = this.wallKey();   // 日夜；整套主題的桌布直橫也不同張
     if (wr !== this._wallRaw || wn !== this._wallNight) { const tn = wn !== this._wallNight; this._wallRaw = wr; this._wallNight = wn; const w = this.wallParse(js(wr)); if (tn || JSON.stringify(w) !== JSON.stringify(this.state.wall)) this.setState({ wall: w }); }
     const fr = get('warmth.widgets');
     if (fr !== this._flagRaw) { this._flagRaw = fr; this.wSyncIn(js(fr)); }
@@ -1967,6 +1975,7 @@ class Component extends DCLogic {
   // 預設桌布的名字跟著系統配色（粉、薄荷是自己的雲；其他色調仍叫「霧」）
   mistName() { let t = ''; try { t = document.documentElement.getAttribute('data-wos-tone') || ''; } catch (e) {} return t === 'sakura' ? '粉雲' : t === 'mint' ? '薄荷雲' : this.WPM.n; }
   nightUI() { try { return document.documentElement.classList.contains('wk-night'); } catch (e) { return false; } }
+  wallKey() { return (this.nightUI() ? 'n' : 'd') + (innerWidth > innerHeight ? 'w' : 'p'); }
   wallPreset(id) { const p = this.wallPresets().find((x) => x.id === id) || this.wallPresets()[0]; return { id: p.id, bg: p.bg, blur: 0, dim: 0, orb: true, light: !!p.light }; }
   wallParse(o) {
     const nt = this.nightUI(), d = { id: nt ? 'wp0' : 'mist', bg: '', blur: 0, dim: 0, orb: true, light: !nt, src: '' };
@@ -1976,6 +1985,9 @@ class Component extends DCLogic {
     const lib = typeof o.id === 'string' && /^lib:w\d{3}$/.test(o.id) ? this.WPLIB.find((x) => 'lib:' + x[0] === o.id) : null;
     if (lib) return Object.assign(d, { id: o.id, bg: 'url("' + lib[1] + '") center / cover no-repeat', src: 'lib', light: !lib[3], blur: this.cl(+o.blur || 0, 0, 20), dim: this.cl(+o.dim || 0, 0, 70), orb: o.orb === true });
     if (typeof o.bg !== 'string' || !o.bg || o.bg.length > 1200000) return d;
+    // 整套主題的桌布：照日夜和螢幕方向換成對的那張，深淺也跟著算
+    const TW = window.YWThemeWall, th = TW ? TW.id(o.bg) : '';
+    if (th) { TW.warm(TW.turn(o.bg, nt)); const bg = TW.turn(o.bg, nt), dim = this.cl(+o.dim || 0, 0, 70); return Object.assign(d, { id: 'th:' + th, bg, src: 'theme', light: TW.light(bg), blur: this.cl(+o.blur || 0, 0, 20), dim, orb: o.orb === true }); }
     const own = o.id === 'upload';
     return Object.assign(d, { id: own ? 'upload' : 'photo', bg: o.bg, src: own ? 'upload' : 'photos', light: o.light === true, blur: this.cl(+o.blur || 0, 0, 20), dim: this.cl(+o.dim || 0, 0, 70), orb: o.orb === true });
   }
@@ -2042,7 +2054,7 @@ class Component extends DCLogic {
   }
   // ---------- 資料 ----------
   zhNum(n) { const d = '零一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); }
-  // ---------- 天氣小組件：只讀天氣瓶存在這台裝置的資料（warmth.bottle.v1 選的城市、warmth.bottle.wx 存下來的天氣；新霓市讀 warmth.neon.save）----------
+  // ---------- 天氣小組件：只讀天氣瓶存在這台裝置的資料（warmth.local.locate.v1 自動定位的城市、warmth.bottle.v1 選的城市、warmth.bottle.wx 存下來的天氣；新霓市讀 warmth.neon.save）----------
   // 主畫面有放天氣才載入 weather-bottle/wb-core.js；資料、設定或分鐘變了才重算。沒有資料就說怎麼拿到，不放假天氣
   wxRead(get) {
     if (!this.state.wl.some((w) => w.k === 'wx')) return;
@@ -2057,16 +2069,39 @@ class Component extends DCLogic {
       }
       return;
     }
-    const now = Date.now(), cr = get(C.CFG_KEY), wr = get(C.WX_KEY), nr = get('warmth.neon.save'), tail = (r) => (r ? r.length + ':' + r.slice(-80) : '-');
-    const key = Math.floor(now / 60000) + '|' + (cr || '-') + '|' + tail(wr) + '|' + tail(nr);
+    const now = Date.now(), cr = get(C.CFG_KEY), wr = get(C.WX_KEY), nr = get('warmth.neon.save'), lr = get(C.LOCATE_KEY), tail = (r) => (r ? r.length + ':' + r.slice(-80) : '-');
+    const key = Math.floor(now / 60000) + '|' + (cr || '-') + '|' + (lr || '-') + '|' + this.locGranted + '|' + tail(wr) + '|' + tail(nr);
     if (key === this._wxKey) return;
     this._wxKey = key;
     let v;
-    try { v = this.wxView(C, cr, wr, nr, now); } catch (e) { v = { st: 'fail' }; }
+    try { v = this.wxView(C, cr, wr, nr, now, lr); } catch (e) { v = { st: 'fail' }; }
+    if (v.hint) v.granted = !!this.locGranted;
     this.wxSet(v);
+    if (v.hint && this.locGranted === undefined) { this.locGranted = false; try { window.top.YWLocate.granted().then((ok) => { this.locGranted = ok; if (ok) this.extRead(); }); } catch (e) {} }
+  }
+  // 自動定位換了城市：主畫面只放天氣小組件（沒放瓶子）時，也要自己去查那座城市的天氣
+  wxFollow(city, entry, now, interval) {
+    if (!this.homeVisible() || entry && now - (entry.tried || entry.at || 0) < interval) return;
+    const key = window.WBCore.locKey(city);
+    if (this._wxAsk && this._wxAsk.key === key && now - this._wxAsk.at < 6e5) return;
+    this._wxAsk = { key, at: now };
+    this.wxEngine().then((W) => W.refresh(city, { force: false, interval: interval / 6e4 })).then(() => { this._wxKey = ''; this.extRead(); }, () => {});
+  }
+  // 小提示：按了就打開自動定位，面板從底下出來，看得到結果，也能在同一張選要不要讓 TA 知道
+  locPanel() {
+    if (!this._locP) this._locP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'locate-panel.js'; sc.onload = res; sc.onerror = () => { this._locP = null; try { sc.remove(); } catch (e) {} rej(new Error('load')); }; document.head.appendChild(sc); }).then(() => window.YWLocatePanel);
+    return this._locP;
+  }
+  locOn() {
+    if (this.state.edit) return;
+    this.locPanel().then((Pn) => Pn.ready().then((L) => { Pn.sheet(); L.enable(); })).catch(() => this.flash('自動定位的程式載入失敗，稍後再試'));
+  }
+  locNo() {
+    if (this.state.edit) return;
+    this.locPanel().then((Pn) => Pn.ready()).then((L) => { L.hideHint(); this._wxKey = ''; this.extRead(); this.flash('好，不再提了。想用時到 設定 → 感知'); }).catch(() => this.flash('這次沒存成功，稍後再試'));
   }
   wxSet(v) { const j = JSON.stringify(v); if (j !== this._wxJson) { this._wxJson = j; this.setState({ wxv: v }); } }
-  wxView(C, cr, wr, nr, now) {
+  wxView(C, cr, wr, nr, now, lr) {
     const js = (r) => { try { return JSON.parse(r || 'null'); } catch (e) { return null; } }, wd = ['日', '一', '二', '三', '四', '五', '六'];
     const cfg = C.cleanCfg(js(cr));
     if (cfg.src === 'neon') {
@@ -2076,8 +2111,13 @@ class Component extends DCLogic {
       return { st: 'ok', src: 'neon', city, big: name, word: true, name: '新霓市的天氣', sub: 'DAY ' + v.day + ' · ' + v.clock, glyph: this.WXN[v.state.id] || 'cloud', fc: [], line: '新霓市 · 虛構的城市' };
     }
     if (!cfg.city) return { st: 'empty', src: 'real', city: '天氣', et: '還沒選城市', es: '打開天氣瓶，選你的城市' };
-    const all = js(wr), entry = all && typeof all === 'object' ? all[C.locKey(cfg.city)] || null : null, v = C.view(entry, now, cfg.refresh * 6e4), city = C.cityLabel(cfg.city) || '天氣';
-    if (!v.snap) return { st: 'empty', src: 'real', city, canSync: true, et: v.status === 'empty' ? C.statusLine(v, now) : '天氣資料太舊了', es: '點右上角重新整理，或打開天氣瓶' };
+    const all = js(wr), entry = all && typeof all === 'object' ? all[C.locKey(cfg.city)] || null : null, v = C.view(entry, now, cfg.refresh * 6e4), loc = js(lr) || {}, at = cfg.city.located ? loc.at : 0;
+    if (cfg.city.located) this.wxFollow(cfg.city, entry, now, cfg.refresh * 6e4);
+    // 定位拿不到、沿用上次的城市：照實標多久以前
+    const old = at && loc.err && now - at > 18e5 ? ' · ' + (now - at < 36e5 ? Math.round((now - at) / 6e4) + ' 分鐘前' : now - at < 864e5 ? Math.round((now - at) / 36e5) + ' 小時前' : Math.round((now - at) / 864e5) + ' 天前') : '', city = (C.cityLabel(cfg.city) || '天氣') + old;
+    const hint = !!cfg.city.auto && !loc.on && !loc.hintOff;   // 城市還是用時區猜的
+    const guess = !!cfg.city.auto;
+    if (!v.snap) return { st: 'empty', src: 'real', city, guess, hint, canSync: true, et: v.status === 'empty' ? C.statusLine(v, now) : '天氣資料太舊了', es: '點右上角重新整理，或打開天氣瓶' };
     const sn = v.snap, off = typeof v.off === 'number' ? v.off * 1000 : null;
     const dayNo = (t) => Math.floor((t + (off == null ? -new Date(t).getTimezoneOffset() * 60000 : off)) / 864e5);
     const wdOf = (t) => (off == null ? new Date(t).getDay() : new Date(t + off).getUTCDay());
@@ -2086,7 +2126,7 @@ class Component extends DCLogic {
     const temp = sn.temp == null ? null : Math.round(sn.temp), live = v.status === 'live';
     const hl = today ? '高 ' + Math.round(today.hi) + '° 低 ' + Math.round(today.lo) + '°' : '';
     const fc = (v.daily || []).filter((q) => dayNo(q.t) > n0).slice(0, 4).map((q) => { const dd = dayNo(q.t) - n0; return { t: dd === 1 ? '明天' : dd === 2 ? '後天' : '週' + wd[wdOf(q.t)], d: this.WXG[C.wmoGlyph(q.code, true)] || this.WXG.cloud, n: Math.round(q.hi) + '°' }; });
-    return { st: 'ok', src: 'real', city, canSync: true, temp, big: temp == null ? '—' : temp + '°', name: (v.state && C.STATE_NAME[v.state.id]) || C.wmoName(sn.code), glyph: C.wmoGlyph(sn.code, isDay),
+    return { st: 'ok', src: 'real', city, guess, hint, canSync: true, temp, big: temp == null ? '—' : temp + '°', name: (v.state && C.STATE_NAME[v.state.id]) || C.wmoName(sn.code), glyph: C.wmoGlyph(sn.code, isDay),
       sub: live ? hl || C.statusLine(v, now) : '離線 · ' + (v.source === 'forecast' ? '那時的預報' : C.stamp(v.at, now)), fc, line: C.statusLine(v, now) };
   }
   // 重新整理：跟天氣瓶用同一份天氣資料層（weather-bottle/wb.js 的 WeatherBottle.weather()），真的去問天氣服務；太頻繁或剛失敗時照天氣瓶的規則等一下
@@ -2184,7 +2224,7 @@ class Component extends DCLogic {
       isClock: x.k === 'clock', isDate: x.k === 'date', isWx: x.k === 'wx', isMail: x.k === 'mail', ml: this.wosMail || { t: window.WOS?.live ? '正在讀取信箱' : '信箱', s: '開啟信箱查看' }, isMusic: x.k === 'music', isNote: x.k === 'note', isPhoto: x.k === 'photo', isCount: x.k === 'count', isTodo: x.k === 'todo', isSms: x.k === 'sms', isWallet: x.k === 'wallet', isNeon: x.k === 'neon', isGacha: x.k === 'gacha', ga: x.k === 'gacha' ? this.gaInfo() : { n: '', t: '', sub: '', num: false }, isStatus: x.k === 'status', isMood: x.k === 'mood', isCycle: x.k === 'cycle', cy: { bg: 'none', ink: '', title: '', name: '月汐', moon: '', acc: '', track: '', da: '0 999', pOp: 0, emS: '', emF: '', line: '', btn: '', btnInk: '', btnT: '記錄今日' }, isListen: x.k === 'listen', isQuote: x.k === 'quote',
       ck: { hm: '', ss: '', date: '', digital: false, analog: false, flip: false, word: false, ha: 0, ma: 0, sa: 0, sec: false, secOp: 0, h1: '', h2: '', wtxt: '', ap: '', city: '', hasCity: false },
       dt: { dd: '', wd: '', ym: '', week: [], days: [], mon: '' },
-      wx: { has: false, none: true, cls: 'wxz', city: '', big: '', bigCls: 'wxn', d: '', name: '', sub: '', fc: [], fcNone: false, fcNote: '', et: '', es: '', canSync: false, busy: 'false', anim: 'none', syncLabel: '', sync: () => {} },
+      wx: { has: false, none: true, cls: 'wxz', city: '', big: '', bigCls: 'wxn', d: '', name: '', sub: '', fc: [], fcNone: false, fcNote: '', et: '', es: '', canSync: false, busy: 'false', anim: 'none', syncLabel: '', sync: () => {}, guess: false, hint: false, esOn: true, hintText: '', hintLabel: '', locOn: () => {}, locNo: () => {} },
       mu: { on: false, t: '', a: '', ps: 'paused', c: '#9D8CFF' },
       nt: { text: '', cls: 'np-line', tape: false, pc: '' },
       ph: { bg: '', cap: '', hasCap: false, cls: 'pf-none' },
@@ -2219,7 +2259,8 @@ class Component extends DCLogic {
       Object.assign(base.wx, { has, none: !has, cls: has ? '' : 'wxz', city: V.city || '天氣', big: V.big || '', bigCls: V.word ? 'wxn wxw' : 'wxn', d: this.WXG[V.glyph] || this.WXG.cloud, name: V.name || '', sub: V.sub || '',
         fc: V.fc || [], fcNone: has && !(V.fc && V.fc.length), fcNote: V.src === 'neon' ? '新霓市沒有預報' : '還沒有預報資料',
         et: V.et || (V.st === 'load' ? '讀取中…' : '天氣讀不到'), es: V.es || (V.st === 'load' ? '正在讀天氣瓶的資料' : '稍後再試一次'),
-        canSync: !!V.canSync, busy: busy ? 'true' : 'false', anim: busy ? 'spin .8s linear infinite' : 'none', syncLabel: busy ? '正在更新天氣' : '重新整理天氣', sync: () => this.wxSync() });
+        canSync: !!V.canSync, busy: busy ? 'true' : 'false', anim: busy ? 'spin .8s linear infinite' : 'none', syncLabel: busy ? '正在更新天氣' : '重新整理天氣', sync: () => this.wxSync(),
+        guess: !!V.guess, hint: !!V.hint && x.id === (s.wl.find((w) => w.k === 'wx') || {}).id, esOn: has || !V.hint, hintText: V.granted ? '用目前城市' : '開自動定位', hintLabel: '現在的城市是用時區猜的。' + (V.granted ? '已經允許定位，按一下就用目前城市' : '按一下打開自動定位'), locOn: () => this.locOn(), locNo: () => this.locNo() });
       base.aria = '天氣，' + (has ? V.city + ' ' + V.name + (V.temp != null ? ' ' + V.temp + ' 度' : '') + '，' + (V.line || V.sub || '') : base.wx.et + '，' + base.wx.es) + (s.edit ? '，點一下編輯' : '，打開天氣瓶');
     } else if (x.k === 'music' || x.k === 'listen') {
       const np = s.np, age = np ? now - (np.at || 0) : 1e12, fresh = !!(np && np.t && age < 3 * 3600000), Wn = np && np.with ? this.WHO[np.with] : null, li = ext.listen, Lw = li && li.who && this.WHO[li.who] && now - (li.at || 0) < 6 * 3600000 ? this.WHO[li.who] : null;
@@ -2407,7 +2448,7 @@ class Component extends DCLogic {
     const s = this.state, w = s.wall, pre = this.wallPresets().find((x) => x.id === w.id), base = pre || this.WPS[0], img = !pre;
     return {
       base: img ? '#05070F' : base.bg, img: img ? w.bg : 'none', imgOp: img ? 1 : 0, blur: w.blur || 0, dim: ((w.dim || 0) / 100).toFixed(2), orbOp: img ? (w.orb ? 0.8 : 0) : (w.orb ? 1 : 0),
-      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '') + (pre && (pre.id === 'mist' || pre.id === 'wp0') ? ' wdef' : '') + (img ? ' wimg' : '') + (s.edit ? ' hwed' : '')
+      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light || w.src === 'theme' ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '') + (pre && (pre.id === 'mist' || pre.id === 'wp0') ? ' wdef' : '') + (img ? ' wimg' : '') + (w.src === 'theme' ? ' wth t-' + String(w.id).slice(3).replace(/[^a-z]/g, '') : '') + (s.edit ? ' hwed' : '')
     };
   }
   wpLibCats() { const s = this.state, cat = s.wplCat || 'all'; return s.wpOn ? [['all', '全部']].concat(this.WPLCAT).map((c) => ({ n: c[1], on: String(cat === c[0]), go: () => this.setState({ wplCat: c[0] }) })) : []; }
@@ -2428,12 +2469,13 @@ class Component extends DCLogic {
     if (s.wpOn && !this._wpMineAsk) setTimeout(() => this.wpMineLoad(), 0);
     if (!s.wpOn) { this._wpMineAsk = false; return {on:false}; }
     const mine = s.wpMine || [], fam = s.wpFam || 'all', curImg = w.id === 'upload' ? w.bg : '';
-    let ph = null; try { const o = JSON.parse(window.localStorage.getItem('warmth.wallpaper') || 'null'); if (o && o.bg && o.id !== 'upload' && !/^lib:/.test(String(o.id)) && !this.wallPresets().some((x) => x.id === o.id)) ph = o; } catch (e) { ph = null; }
+    let ph = null; try { const o = JSON.parse(window.localStorage.getItem('warmth.wallpaper') || 'null'); if (o && o.bg && o.id !== 'upload' && !/^lib:/.test(String(o.id)) && !(window.YWThemeWall && window.YWThemeWall.id(o.bg)) && !this.wallPresets().some((x) => x.id === o.id)) ph = o; } catch (e) { ph = null; }
     return {
       on: !!s.wpOn, close: () => this.setState({ wpOn: false }),
       fams: this.WPFAM.filter((c) => c[0] !== 'mine' || mine.length).map((c) => ({ n: c[1], on: String(fam === c[0]), go: () => this.setState({ wpFam: c[0] }) })),
       showOwn: fam === 'all' || fam === 'mine',
       mine: fam === 'all' || fam === 'mine' ? mine.map((it) => { const bg = 'url("' + it.url + '") center / cover no-repeat'; return { bg, on: String(curImg === bg), go: () => this.wallSet({ id: 'upload', bg, blur: w.blur || 0, dim: 10, orb: false }), del: () => this.wpMineDel(it) }; }) : [],
+      arts: this.WPT.filter((p) => fam === 'all' || p[2] === fam).map((p) => { const nt = this.nightUI(), u = 'art/themes/' + p[0] + '-' + (nt ? 'night' : 'day'), f = ' center / cover no-repeat, ' + p[3]; return { n: p[1], bg: 'url("' + u + '-pv.webp")' + f, lc: window.YWThemeWall && window.YWThemeWall.light(u + '-pv') ? 'wlt2' : '', on: w.id === 'th:' + p[0] ? 'true' : 'false', go: () => this.wallSet({ id: 'th:' + p[0], bg: 'url("' + u + '-p.webp")' + f, blur: w.blur || 0, dim: w.dim || 0, orb: false }) }; }),
       pres: this.wallPresets().filter((p) => fam === 'all' || p.f === fam).map((p) => ({ n: p.id === 'mist' ? this.mistName() : p.n, bg: p.bg, lc: p.light ? 'wlt2' : '', on: w.id === p.id ? 'true' : 'false', go: () => this.wallSet(Object.assign(this.wallPreset(p.id), { blur: w.blur, dim: w.dim })) })),
       hasPhoto: (!!ph || w.id === 'photo') && (fam === 'all' || fam === 'mine'), photoBg: w.id === 'photo' ? w.bg : ph ? ph.bg : 'none', photoOn: w.id === 'photo' ? 'true' : 'false', usePhoto: () => { if (ph) this.wallSet({ id: ph.id || 'photo', bg: ph.bg, blur: 0, dim: 10, orb: false }); },
       libN: this.WPLIB.length, libD: this.WPLIB.length ? 'flex' : 'none', libCats: this.WPLIB.length ? this.wpLibCats() : [], libs: this.wpLibVals(),
@@ -2473,6 +2515,8 @@ class Component extends DCLogic {
   later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
   componentDidMount() {
     this.csMount();
+    this._side = () => { clearTimeout(this._sideT); this._sideT = setTimeout(() => this.sideWall(), 60); };
+    window.addEventListener('resize', this._side); document.addEventListener('wos:mounted', this._side); this._side();
     // Coalesce hidden widget updates. CSS tones still follow the system
     // immediately. On resume consume the latest wallpaper and widget state.
     this._readWidgets = () => {
@@ -2495,12 +2539,12 @@ class Component extends DCLogic {
     this._widgetEvents.forEach(ev => document.addEventListener(ev,this._resumeWidgets));
     this.npRead(); this.extRead(); this.npI = setInterval(this._readWidgets, 4000);
     this._onSt = e => {
-      if (e.key === 'warmth.ui.tone' && !this.state.wpOn && this._wallNight === this.nightUI() &&
+      if (e.key === 'warmth.ui.tone' && !this.state.wpOn && this._wallNight === this.wallKey() &&
           !this.state.wl.some(w => w.k === 'cycle')) return;
       this._readWidgets();
       if (e.key === 'warmth.ui.tone' && !this._widgetDirty && this.state.wpOn) this.setState({wpOn: true});
     };
-    try { window.addEventListener('storage', this._onSt); } catch (x) {}
+    try { window.addEventListener('storage', this._onSt); window.addEventListener('resize', this._readWidgets); } catch (x) {}
     this._onMy = (e) => this.myAppsSync(e); try { window.addEventListener('storage', this._onMy); } catch (x) {}
     this.tick = setInterval(() => this.updateHomeTime(Date.now(),true), 1000);
   }
@@ -2530,8 +2574,49 @@ class Component extends DCLogic {
   needsPair() {
     return this.state.wl.some(w=>w.k==='duo' || w.k==='aff');
   }
+  // Only notify the two overlays when their visibility conditions change.
+  // Home commits include the new state, so no 300 ms polling is needed.
+  overlayMode() {
+    const s = this.state;
+    if (s.phone || s.aon || s.fo != null || s.call) return 'covered';
+    return s.edit || s.page ? 'secondary' : 'primary';
+  }
+  watchHomeOverlays(sync) {
+    if (!this._overlays) {
+      this._overlays = new Set();
+      this._overlayMode = this.overlayMode();
+    }
+    this._overlays.add(sync);
+    sync();
+  }
+  // 畫面比主畫面寬的那兩邊（平板；手機高度不夠、整頁縮小時）：把桌布鏡像接出去再柔掉，不留黑邊。固定的一層，只在桌布或尺寸變了才重畫；兩邊沒有空就沒有這一層
+  sideWall() {
+    const H = document.documentElement, x = parseFloat(H.style.getPropertyValue('--wos-x')) || 0, root = document.querySelector('#dc-root .hroot.wos-fit');
+    let el = document.getElementById('hmside');
+    if (x < 1 || !root) { if (el) el.remove(); this._sideK = null; return; }
+    const w = this.state.wall, k = [w, x, innerWidth, innerHeight, this.nightUI()];
+    if (el && this._sideK && k.every((v, i) => v === this._sideK[i])) return;
+    this._sideK = k;
+    const s = parseFloat(H.style.getPropertyValue('--wos-s')) || 1, dw = root.offsetWidth, W = dw * s, soft = document.createElement('div');
+    if (!el) { el = document.createElement('div'); el.id = 'hmside'; el.setAttribute('aria-hidden', 'true'); document.body.insertBefore(el, document.body.firstChild); }
+    const kids = [...root.children]; const cut = kids.findIndex((n) => n.classList.contains('tw'));
+    [-1, 0, 1].forEach((i) => {
+      const p = document.createElement('i'); p.style.cssText = 'width:' + dw + 'px;height:' + root.offsetHeight + 'px;background:' + root.style.background + ';transform:translateX(' + (x + (i ? i + 1 : 0) * W).toFixed(1) + 'px) scale(' + (i ? -s : s) + ',' + s + ')';
+      kids.slice(1, Math.max(1, cut)).forEach((n) => { const c = n.cloneNode(true); c.removeAttribute('id'); p.appendChild(c); });
+      soft.appendChild(p);
+    });
+    soft.className = x < 48 ? 'thin' : ''; el.replaceChildren(soft);
+  }
   componentDidUpdate() {
+    if (this._overlays) {
+      const mode = this.overlayMode();
+      if (mode !== this._overlayMode) {
+        this._overlayMode = mode;
+        this._overlays.forEach(sync => sync());
+      }
+    }
     this.wosSyncPair?.();
+    this.sideWall();
     if (this._meterWanted) this.syncAudioMeter();
     const show=this.state.phone && this.state.tab==='contacts';
     if (show && !this.phoneList) {
@@ -2541,9 +2626,11 @@ class Component extends DCLogic {
     this.phoneList?.sync(show);
   }
   componentWillUnmount() {
+    this._overlays?.clear();
+    clearTimeout(this._sideT); window.removeEventListener('resize', this._side); document.removeEventListener('wos:mounted', this._side);
     this.phoneList?.destroy();
     if (this._widgetEvents) this._widgetEvents.forEach(ev => document.removeEventListener(ev,this._resumeWidgets));
-    this.stopSwipe(); this.csUnmount(); try { window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
+    this.stopSwipe(); this.csUnmount(); try { window.removeEventListener('resize', this._readWidgets); window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
   p2(n) { return (n < 10 ? '0' : '') + n; }
   dur(s) { return s >= 60 ? Math.floor(s / 60) + ' 分 ' + this.p2(s % 60) + ' 秒' : s + ' 秒'; }
   when(ts) {
@@ -3042,7 +3129,7 @@ class Component extends DCLogic {
     this.flash('已把「' + this.A[id].n + '」放回主畫面');
   }
   togWidget(k) { const s = this.state; if (s.wl.some((x) => x.k === k)) this.wCommit(s.wl.filter((x) => x.k !== k), {}, '已移除「' + this.WT[k][0] + '」'); else this.wAdd(k, 's'); }
-  wallInit() { let raw = null, o = null; try { raw = window.localStorage.getItem('warmth.wallpaper'); o = JSON.parse(raw || 'null'); } catch (e) { o = null; } this._wallRaw = raw; this._wallNight = this.nightUI(); return this.wallParse(o); }
+  wallInit() { let raw = null, o = null; try { raw = window.localStorage.getItem('warmth.wallpaper'); o = JSON.parse(raw || 'null'); } catch (e) { o = null; } this._wallRaw = raw; this._wallNight = this.wallKey(); return this.wallParse(o); }
   originOf(id) {
     const L = this.state.L, at = id ? this.where(L, id) : null;
     if (!at) return { x: 195, y: 422 };
@@ -4575,15 +4662,26 @@ class Component extends DCLogic {
     var cls = document.documentElement.classList;
     return away || document.hidden || cls.contains('wos-covered') || cls.contains('wos-parked');
   }
+  // Keep the last decorative frame after the same idle interval. The
+  // attribute also gives a widget loaded later the current state.
+  function rest(on) {
+    var root = document.documentElement;
+    if (root.hasAttribute('data-wos-home-rest') === on) return;
+    if (on) root.setAttribute('data-wos-home-rest', '');
+    else root.removeAttribute('data-wos-home-rest');
+    document.dispatchEvent(new Event('wos:home-rest'));
+  }
   function stop() {
     clearTimeout(T); clearTimeout(T2);
     T = T2 = until = 0;
   }
   var all = function (sel, f) { var l = document.querySelectorAll(sel); for (var i = 0; i < l.length; i++) f(l[i]); };
   var pause = function (e) { e.style.animationPlayState = 'paused'; };
+  function sleep() { stop(); rest(true); }
   function wake() {
     stop();
-    if (hidden()) return;
+    if (hidden()) { rest(true); return; }
+    rest(false);
     until = Date.now() + AMB;
     all('.tw,.bob', function (e) { if (e.style.animationPlayState) e.style.animationPlayState = ''; });
     T = setTimeout(settle, AMB);
@@ -4591,6 +4689,7 @@ class Component extends DCLogic {
   // 三顆星一起「定格」（彼此錯開的節奏保留下來，再動時接著閃），挑第一顆剛好最亮的那一刻
   function settle() {
     T = 0;
+    rest(true);
     // getAnimations() forces style resolution even on a covered desktop.
     if (hidden()) return;
     var t = document.querySelector('.tw'), a = t && t.getAnimations ? t.getAnimations()[0] : null, wait = 0;
@@ -4601,14 +4700,15 @@ class Component extends DCLogic {
     if (ev.animationName === 'bob' && !hidden() && Date.now() >= until && ev.target && ev.target.style) pause(ev.target);
   }, true);
   document.addEventListener('pointerdown', wake, true);
+  document.addEventListener('keydown', wake, true);
   document.addEventListener('wos:shown', wake);
   document.addEventListener('wos:uncovered', wake);
-  document.addEventListener('wos:covered', stop);
-  document.addEventListener('wos:hidden', stop);
+  document.addEventListener('wos:covered', sleep);
+  document.addEventListener('wos:hidden', sleep);
   document.addEventListener('visibilitychange', wake);
-  window.addEventListener('pagehide', function () { away = true; stop(); });
+  window.addEventListener('pagehide', function () { away = true; sleep(); });
   window.addEventListener('pageshow', function (e) { if (e.persisted) { away = false; wake(); } });
-  window.addEventListener('wos:discard', function () { away = true; stop(); });
+  window.addEventListener('wos:discard', function () { away = true; sleep(); });
   wake();
 })();
 </script>

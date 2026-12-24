@@ -444,6 +444,9 @@
      驗證、組網址、看回應都在 os/rest-tools.mjs，用到才載入。這裡只決定它需要哪一項權限，並沿用同一道閘。 */
   var REST_AUTH = ['none','bearer','apikey','header','query'];
   function rest(s) { return !!s && s.transport === 'rest'; }
+  // 有沒有加過 HTTP 工具：只看存檔字串，不解析整份清單（每一句聊天都會問到這裡）
+  var restRaw = null, restHas = false;
+  function restAny() { var raw = get(SK,'') || ''; if (raw !== restRaw) { restRaw = raw; restHas = raw.indexOf('"transport":"rest"') >= 0; } return restHas; }
   function restNeed(def, s) {
     var word = [def.name, def.title, def.desc, def.template].join(' '), name = String(def.name || '');
     var risky = RULES[0][1].test(word) ? 'pay' : (RULES[2][1].test(word) || POSTN.test(name) || MODN.test(name)) ? 'post' : '';
@@ -1564,7 +1567,7 @@
     log: log, logs: logs, clearLogs: clearLogs,
     role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },
     chatOn: chatOn, setChatOn: setChatOn, stopped:stopped, stop:stop, routingState:routingState, owner:owner,keyFor:keyFor,
-    rest: { is: rest, tools: restTools, AUTH: REST_AUTH, personal: personal },
+    rest: { is: rest, any: restAny, tools: restTools, AUTH: REST_AUTH, personal: personal },
     MEM: MEM
   };
 })();

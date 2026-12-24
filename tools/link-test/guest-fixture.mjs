@@ -86,13 +86,14 @@ export async function guest({local=false,role='mine',others=null}={}){
     room:async()=>({rev:ctx.epoch,kind:others?'group':'direct',guests:local?[own,...(others||[peer])]:[peer]}),
     async rpc(name,args){
       ctx.rpc.push(name);
+      if(name==='direct_checks')throw Object.assign(Error('prior schema'),{code:'DIRECT_CHECK_MISSING'});
       if(name==='guest_cards')return ctx.cards;
       if(name==='ai')return {enabled:ctx.enabled,consent:ctx.consent,epoch:ctx.epoch};
       if(name==='guest_card')return ctx.storeCard?.(args);
       if(name==='guest_alive')return null;
       throw Error('unknown rpc '+name);
     },
-    watchRoom(room,callbacks){ctx.watch=callbacks;return {stop(){ctx.stopped=true;},now(){}};},
+    watchRoom(room,callbacks){ctx.watch=callbacks;return {stop(){ctx.stopped=true;},now(){ctx.wake?.();}};},
     async messages(room,args){
       if(args.limit===40)return {messages:[],last_id:0};
       ctx.lookups++;return ctx.refresh();
