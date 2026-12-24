@@ -209,3 +209,8 @@ html[data-theme][data-mode][data-round=soft] { --r-s: 12px; --r-b: 16px; --r-m: 
   :root { --t-fast: 1ms; --t: 1ms; --t-slow: 1ms; }
 }
 html[data-motion=off] { --t-fast: 1ms; --t: 1ms; --t-slow: 1ms; }
+
+/* 字形跟著介面語言：同一個漢字在各地寫法不同 */
+:root:lang(zh-Hans) { --f-ui: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif; }
+:root:lang(ja) { --f-ui: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic UI', Meiryo, system-ui, sans-serif; }
+:root:lang(ko) { --f-ui: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', system-ui, sans-serif; }

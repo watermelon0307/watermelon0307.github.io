@@ -4,7 +4,10 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, use
 import { signal, computed, effect, batch, untracked, useSignal, useComputed, useSignalEffect, Signal } from '../vendor/signals.mjs';
 import htm from '../vendor/htm.mjs';
 
-export const html = htm.bind(h);
+import { active, wrapH } from './lang.mjs';
+
+export const rawHtml = htm.bind(h);                       // 使用者寫的內容用這個，不換語言
+export const html = active ? htm.bind(wrapH(h)) : rawHtml;
 export {
   h, render, Fragment, Component, createContext, createRef, cloneElement, toChildArray,
   useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useReducer, useContext, useErrorBoundary, useId,

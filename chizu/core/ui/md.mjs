@@ -1,5 +1,6 @@
 // 唯讀的 Markdown 顯示：芝芝的回覆、說明、預覽用。文字還在一段段進來也能顯示。編輯內容請用區塊編輯器。
-import { html, useState } from '../lib.mjs';
+import { rawHtml as html, useState } from '../lib.mjs';
+import { tr } from '../lang.mjs';
 import { Icon } from './base.mjs';
 import { cx, copyText } from './hooks.mjs';
 import { store } from '../store.mjs';
@@ -43,7 +44,7 @@ export function parse(text) {
   return out;
 }
 const br = (s) => s.split('\n').flatMap((x, i) => (i ? [html`<br />`, ...inline(x)] : inline(x)));
-function Code({ lang, text }) { const [ok, set] = useState(false); return html`<div class="cz-code"><header><span>${lang || '文字'}</span><button type="button" onClick=${async () => { if (await copyText(text)) { set(true); setTimeout(() => set(false), 1500); } }}><${Icon} n=${ok ? 'check' : 'copy'} />${ok ? '已複製' : '複製'}</button></header><pre><code>${text}</code></pre></div>`; }
+function Code({ lang, text }) { const [ok, set] = useState(false); return html`<div class="cz-code"><header><span>${lang || tr('文字')}</span><button type="button" onClick=${async () => { if (await copyText(text)) { set(true); setTimeout(() => set(false), 1500); } }}><${Icon} n=${ok ? 'check' : 'copy'} />${tr(ok ? '已複製' : '複製')}</button></header><pre><code>${text}</code></pre></div>`; }
 const Node = ({ n }) => {
   switch (n.t) {
     case 'h': { const H = 'h' + Math.min(6, n.n + 1); return html`<${H}>${inline(n.text)}</${H}>`; }

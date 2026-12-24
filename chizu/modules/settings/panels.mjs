@@ -1,6 +1,7 @@
 // 設定裡「芝芝本身」的幾節：認識你、導覽、通知、語音、隱私、空間、關於。
 import { html, useState, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
+import { lang, setLang, LANGS as UI_LANGS } from '../../core/lang.mjs';
 import { store } from '../../core/store.mjs';
 import { db } from '../../core/db.mjs';
 import { blobs } from '../../core/blobs.mjs';
@@ -23,6 +24,7 @@ export function You() {
   const u = me.value, mem = S('ai.memory', []), put = (l) => settings.set('ai.memory', l.length ? l : undefined);
   const drop = (m) => { put(mem.filter((x) => x.id !== m.id)); toast('忘掉了', { action: { label: '復原', run: () => put(mem) } }); };
   return html`<${Section} title="帳號"><${List}>${u.signedIn ? html`<${Row} icon="user" title=${u.name || '餘溫帳號'} sub="和《餘溫》同一個帳號，官方 AI 會用你的虹幣" end=${html`<${Btn} size="s" onClick=${() => openWarmth('Settings.html')}>管理帳號</${Btn}>`} />` : html`<${Row} icon="user" title="尚未登入" sub="不登入也能用全部功能，東西存在這台裝置。登入後可以用官方 AI。" end=${html`<${Btn} size="s" onClick=${() => openWarmth()}>登入</${Btn}>`} />`}</${List}></${Section}>
+  <${Section} title="語言"><${List}><${Field} row label="介面語言" hint="與餘溫同步"><${Select} label="介面語言" value=${lang} options=${UI_LANGS} onChange=${setLang} /></${Field}></${List}></${Section}>
   <${Section} title="讓芝芝認識你"><div class="cz-form"><${Field} label="關於你"><${Area} value=${S('ai.about', '')} rows=${3} onInput=${set('ai.about', '')} placeholder="例如：遊戲系大三，正在做畢業專題，平日下午有課" aria-label="關於你" /></${Field}><${Field} label="希望芝芝怎麼說話"><${Area} value=${S('ai.tone', '')} rows=${2} onInput=${set('ai.tone', '')} placeholder="例如：講重點就好，不用每次都鼓勵我" aria-label="希望芝芝怎麼說話" /></${Field}></div></${Section}>
   <${Section} title="芝芝記得的事" action=${html`<${Btn} size="s" icon="plus" onClick=${async () => { const t = await prompt({ title: '要芝芝記住什麼', placeholder: '例如：我對花生過敏' }); if (t?.trim()) put([...mem, { id: 'm' + Date.now(), text: t.trim().slice(0, 300), at: new Date().toISOString() }]); }}>加一條</${Btn}>`}>${mem.length ? html`<${List}>${mem.map((m) => html`<${Row} key=${m.id} title=${m.text} sub=${m.at ? fmtAgo(m.at) : ''} onClick=${async () => { const t = await prompt({ title: '改這一條', value: m.text }); if (t?.trim()) put(mem.map((x) => (x.id === m.id ? { ...x, text: t.trim() } : x))); }} end=${html`<${IconBtn} n="x" size="s" label=${`忘掉「${m.text.slice(0, 12)}」`} onClick=${() => drop(m)} />`} />`)}</${List}>` : html`<p class="se-none">還沒有。聊天時說「記住……」，或在這裡加。</p>`}</${Section}>`;
 }
