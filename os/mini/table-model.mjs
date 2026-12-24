@@ -13,7 +13,7 @@ export const TYPES = {
   who: ['人', 'user'], pic: ['圖片', 'image'], stars: ['評分', 'star'], link: ['連結', 'link'], calc: ['算式', 'sigma']
 };
 export const TITLE = 't';
-export const sid = (n = 4) => { let s = ''; const b = crypto.getRandomValues(new Uint8Array(n)); for (const x of b) s += 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]; return s; };
+export const sid = (n = 4) => { let s = ''; const b = crypto.getRandomValues(new Uint8Array(n)); for (const x of b) s += 'abcdefghjkmnpqrstuvwxyz23456789'[x % (s ? 31 : 23)]; return s; };
 const byO = (a, b) => (a.o ?? 0) - (b.o ?? 0) || (a.id < b.id ? -1 : 1);
 const under = (data, pre) => Object.entries(data || {}).filter(([k, v]) => k.startsWith(pre) && v && typeof v === 'object').map(([k, v]) => ({ id: k.slice(pre.length), ...v })).sort(byO);
 
