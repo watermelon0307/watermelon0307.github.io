@@ -60,7 +60,7 @@ export function AddLine({ defaults = {}, placeholder = '加一件事，例如：
   const add = async () => {
     const t = text.trim(); if (!t || busy) return; setBusy(true);
     try {
-      const v = raw ? null : await read(t), it = v?.items[0], event = it?.kind === 'event' && as === 'event', a = event ? it.args : it ? (it.kind === 'event' ? { title: it.args.title, due: it.args.date, dueTime: it.args.start, estimate: it.args.durationMin, repeat: it.args.recurrence, category: it.args.category === 'other' ? undefined : it.args.category, note: [it.args.location && '地點：' + it.args.location, it.args.people?.length && '和 ' + it.args.people.join('、')].filter(Boolean).join('\n') || undefined, tags: it.args.tags } : it.args) : { title: v?.tags.length ? t.replace(/(^|\s)[#＃][\p{L}\p{N}_\-/]+/gu, '').trim() || t : t, tags: v?.tags };
+      D.current ||= await import('../calendar/draft.mjs'); const event = !raw && as === 'event' && D.current.readLine(t).items[0]?.kind === 'event', a = raw ? { title: t } : D.current.readAs(event ? 'event' : 'task', t);
       const base = { ...defaults, tags: [...new Set([...(defaults.tags || []), ...(a.tags || [])])] }, x = await runTool(event ? 'create_event' : 'create_task', { ...base, ...Object.fromEntries(Object.entries(a).filter(([, y]) => y !== undefined)), tags: base.tags }, { source: 'user' });
       set(''); setR(null); ref.current?.focus(); onAdded?.(store.peek(x.ids[0]), x);
     } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setBusy(false); }

@@ -15,10 +15,13 @@ export default defineModule({
   id: 'tasks', name: '待辦', en: 'Tasks', icon: 'check-circle', tint: 'cheese', group: 'core', order: 4, base: import.meta.url, desc: '待辦清單、四象限、1-3-5、小步驟', keywords: '任務 清單 todo GTD',
   tools: taskTools,
   commands: [
-    { id: 'tasks.135', title: '排今天的 1-3-5', icon: 'list-checks', keywords: '一件大事 三件 五件 優先 今天做什麼', run: () => go('#/tasks?view=135') },
-    { id: 'tasks.matrix', title: '四象限', icon: 'squares-four', keywords: '重要 緊急 艾森豪 矩陣', run: () => go('#/tasks?view=matrix') },
-    { id: 'tasks.late', title: '過期的待辦改到今天', icon: 'calendar-check', keywords: '逾期 延後 改期', run: lateToToday }
+    { id: 'tasks.135', title: '排今天的 1-3-5', icon: 'list-checks', keywords: '一件大事 三件 五件 優先 今天做什麼', run: () => go('#/tasks?view=today&as=135') },
+    { id: 'tasks.matrix', title: '四象限', icon: 'squares-four', keywords: '重要 緊急 艾森豪 矩陣', run: () => go('#/tasks?view=all&as=matrix') },
+    { id: 'tasks.late', title: '過期的待辦改到今天', icon: 'calendar-check', keywords: '逾期 延後 改期', run: lateToToday },
+    { id: 'tasks.board', title: '待辦看板', icon: 'kanban', keywords: '狀態 進行中 kanban', run: () => go('#/tasks?view=all&as=board') },
+    { id: 'tasks.done', title: '完成的紀錄', icon: 'checks', keywords: '做完 歷史 回顧', run: () => go('#/tasks?view=done') }
   ],
+  quick: [{ id: 'task', title: '待辦', icon: 'check-circle', tint: 'cheese', order: 1, tool: 'create_task', hint: '例如：明天下午三點繳房租', args: async (t, ctx) => (await import('../calendar/draft.mjs')).readAs('task', t, ctx) }],
   settings: [{ id: 'tasks', cat: 'ui', page: true, title: '待辦', note: '起始頁、過期與已完成', icon: 'check-circle', order: 21, load: () => import('./settings.mjs') }],
   badge: () => openTasks().length || null,
   // 打開了「過期的自動改到今天」時，每天第一次開啟搬一次；原本就說好幾點的不搬，那是真的錯過了

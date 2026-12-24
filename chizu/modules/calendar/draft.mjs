@@ -1,6 +1,7 @@
 // 一句話 ↔ 日程、待辦。快速記錄、收件箱、待辦的輸入列、日曆的快速新增、芝芝都從這裡走，規則只有一份。
 //
 // readLine(text, ctx)   → { items:[{ kind:'event'|'task', args, ask, score, text }], idea, tags }　　idea＝比較像想法，不是要做的事
+// readAs('task'|'event', text, ctx) → 指定種類時的工具參數
 // eventData(args)       → 可以直接存的日程；taskData(args) → 可以直接存的待辦（args 是工具參數，模型和表單給的都收）
 // changesOf(o, args)    → 把「改成幾點、延後多久」換成要更新的欄位
 // findTarget(target)    → 「明天的會議」是哪一筆 { kind, o, score }
@@ -37,6 +38,13 @@ export function readLine(text, extra) {
     return { kind, args, ask: ask.length ? ask : null, score, text: clean };
   });
   last = { key, value: { items, idea, tags, dated } }; return last.value;
+}
+// 使用者自己說了這是待辦或日程：照那一種讀，規則猜成另一種也換過來；看不懂就整句當標題
+export function readAs(kind, text, extra) {
+  const v = readLine(text, extra), it = v.items[0], a = it?.args, day = extra?.date; if (!a) { const title = text.replace(TAG, ' ').trim().split('\n')[0].trim() || text; return put(kind === 'task' ? { title, due: day, tags: v.tags } : { title, date: day || today(), allDay: true, tags: v.tags }); }
+  if (it.kind === kind) return a;
+  return put(kind === 'task' ? { title: a.title, due: a.date, dueTime: a.start, estimate: a.durationMin, repeat: a.recurrence, category: a.category !== 'other' && a.category, note: [a.location && '地點：' + a.location, a.people?.length && '和 ' + a.people.join('、')].filter(Boolean).join('\n'), tags: a.tags }
+    : { title: a.title, date: a.due || day || today(), start: a.dueTime, allDay: !a.dueTime, durationMin: a.estimate, recurrence: a.repeat, category: a.category, priority: a.priority, note: a.note, reminders: a.reminders, checklist: a.checklist, tags: a.tags });
 }
 // 回答之後要一起動的欄位：選了「整天」就沒有幾點
 const APPLY = { start: (a, v) => { if (v === 'allDay') { a.allDay = true; delete a.start; delete a.end; } } };

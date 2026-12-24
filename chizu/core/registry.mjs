@@ -17,7 +17,7 @@ const bump = () => { regSig.value = regSig.peek() + 1; };
 // ---------- 模組 ----------
 export const GROUPS = [['core', '每天'], ['make', '創作'], ['learn', '學習'], ['life', '生活'], ['ai', '智能'], ['tool', '工具'], ['small', '小應用'], ['system', '系統']];
 // { id, name, en, icon, tint, group, order, desc, base:import.meta.url, required?, hidden?（還沒做好：到處都不露出，做好就拿掉）, noStyle?, alias:[],
-//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[], slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples()→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
+//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], quick:[], settings:[], templates:[], slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples()→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
 export function defineModule(m) {
   modules.set(m.id, m);
   for (const [at, load] of Object.entries(m.slots || {})) defineSlot({ at, id: m.id + ':' + at, module: m.id, ...(typeof load === 'function' ? { load } : load) });
@@ -27,6 +27,7 @@ export function defineModule(m) {
   (m.widgets || []).forEach((w) => defineWidget({ module: m.id, ...w }));
   (m.finders || []).forEach((f) => defineFinder({ module: m.id, ...f }));
   (m.captures || []).forEach((c) => defineCapture({ module: m.id, ...c }));
+  (m.quick || []).forEach((q) => defineQuick({ module: m.id, ...q }));
   bump(); return m;
 }
 // 精簡模式只留 core；使用者可以逐一開關（關掉只是收起來，資料都還在）
@@ -127,3 +128,9 @@ export function defineFinder(f) { finders.set(f.id, f); return f; }
 export const captures = new Map();
 export function defineCapture(c) { captures.set(c.id, c); return c; }
 export const captureList = () => { regSig.value; return [...captures.values()].filter((c) => !c.module || isOn(c.module)).sort((a, b) => (a.order || 9) - (b.order || 9)); };
+// 快速建立的一格：{ id, title, icon, tint, order, hint（選了它之後輸入列的提示）, tool?（打了字就用它存）, args?(text, ctx)→參數,
+//   run?({ text, date, files })（沒打字時直接打開自己的畫面；沒有 tool 的，打了字也交給它；都沒有就把輸入列切成這一種）,
+//   typed?（打了字才出現）, plain?（整段字就是內容，不用預覽）, files?（收得下圖片和檔案）, verb?（按鈕上的字）, open?（建立完打開） }
+export const quicks = new Map();
+export function defineQuick(q) { quicks.set(q.id, q); return q; }
+export const quickList = () => { regSig.value; return [...quicks.values()].filter((q) => !q.module || isOn(q.module)).sort((a, b) => (a.order || 99) - (b.order || 99)); };

@@ -14,13 +14,13 @@ import { App } from './app.mjs';
 import { loadLang } from '../core/lang.mjs';
 import { booting, update } from './state.mjs';
 import { openPalette } from './palette.mjs';
-import { openCapture } from './capture.mjs';
+import { openCapture, quickKeys } from './capture.mjs';
 import { openLook, allThemes } from '../core/ui/look.mjs';
 
 for (const t of settings.peek('theme.mine', [])) defineTheme(t); startTheme();
 effect(() => { if (settings.get('sound.on', false)) import('../core/sound.mjs').then((m) => m.startSounds()); });
 defineCommand({ id: 'find', title: '搜尋與指令', icon: 'magnifying-glass', keys: ['mod+k', 'mod+p'], anywhere: true, run: () => openPalette() });
-defineCommand({ id: 'capture', title: '記下新的東西', icon: 'plus-circle', keys: ['mod+shift+n', 'alt+n'], tip: true, keywords: '新增 快速 筆記 捕捉', run: () => openCapture() });
+defineCommand({ id: 'capture', title: '快速建立', icon: 'plus-circle', keys: quickKeys, tip: true, keywords: '新增 快速 筆記 捕捉 記下', run: () => openCapture() });
 defineCommand({ id: 'capture-task', title: '快速待辦', icon: 'check-circle', keys: ['mod+shift+t', 'alt+t'], keywords: '新增 任務', run: () => openCapture({ as: 'task' }) });
 defineCommand({ id: 'split', title: '左右並排', icon: 'square-split-horizontal', keys: 'mod+\\', run: () => (split.peek() ? closeSplit() : openSplit(route.peek().hash)) });
 defineCommand({ id: 'new-tab', title: '開新分頁', icon: 'tabs', keys: 'alt+w', run: () => go('#/today', { tab: true }) });

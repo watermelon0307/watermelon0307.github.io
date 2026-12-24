@@ -12,6 +12,7 @@ export default defineModule({
     { id: 'notes.today', title: '今天的每日筆記', icon: 'calendar-days', keywords: '日記 日誌 daily', keys: 'alt+d', run: () => go('#/notes/' + daily(undefined, { create: true }).id) },
     { id: 'notes.import', title: '匯入筆記', icon: 'file-up', keywords: 'obsidian notion markdown word 搬家', run: async () => (await import('./files.mjs')).openImport() }
   ],
+  quick: [{ id: 'note', title: '筆記', icon: 'note', tint: 'taro', order: 3, tool: 'create_note', plain: true, files: true, verb: '存成筆記', run: () => go('#/notes/' + keepFresh(makeNote()).id), args: (t, { files }) => ({ title: t.split('\n')[0].trim().slice(0, 60), markdown: t.split('\n').slice(1).join('\n').trim(), files }) }],
   widgets: [W('daily', '今天寫幾句', '直接寫進今天的每日筆記', 'calendar-days', ['m', 's', 'l']), W('pick', '一篇筆記', '把常看的一篇放在今日', 'pin', ['m', 's', 'l'])],
   settings: [{ id: 'notes', cat: 'ui', page: true, title: '筆記', note: '字級、寬度、每日筆記', icon: 'note', order: 23, load: () => import('./settings.mjs') }]
 });

@@ -33,6 +33,8 @@ export function matchKey(e, combo) {
 }
 export const inField = (t) => !!t?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable=true]');
 export function useHotkey(combo, fn, { allowInput = false, target } = {}) { const f = useLatest(fn); useEffect(() => { const t = target?.current || document, h = (e) => { if (e.isComposing || e.defaultPrevented || !matchKey(e, combo)) return; if (!allowInput && !combo.includes('mod') && inField(e.target)) return; e.preventDefault(); f.current(e); }; t.addEventListener('keydown', h); return () => t.removeEventListener('keydown', h); }, [combo]); }
+// 從主畫面或安裝好的 App 打開，不是在瀏覽器分頁裡
+export const inApp = typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
 export const showKey = (combo) => combo.split('+').map((k) => (isMac ? { mod: '⌘', shift: '⇧', alt: '⌥', ctrl: '⌃', enter: '↵', space: '空白' } : { mod: 'Ctrl', shift: 'Shift', alt: 'Alt', enter: 'Enter', space: '空白' })[k] || (k.length === 1 ? k.toUpperCase() : k)).join(isMac ? '' : '+');
 
 // 觸控時，按住不放只會有一種結果：開選單、開始拖、開始滑。先成立的那個把其他的取消

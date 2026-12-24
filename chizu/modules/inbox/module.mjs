@@ -9,6 +9,7 @@ export default defineModule({
     { id: 'inbox.sort', title: '一則一則整理收件箱', icon: 'layers', keywords: '清空 分類', run: () => go('#/inbox/sort') },
     { id: 'inbox.batch', title: '收件箱照建議整理', icon: 'list-checks', keywords: '一次整理 全部', run: async () => { const [d, { openBatch }, { toast }] = await Promise.all([import('./data.mjs'), import('./batch.mjs'), import('../../core/ui.mjs')]); if (d.fresh.peek().length) openBatch(); else toast('收件箱都整理好了'); } }
   ],
+  quick: [{ id: 'inbox', title: '收件箱', icon: 'tray', tint: 'caramel', order: -1, tool: 'add_inbox', typed: true, plain: true, files: true, verb: '放進收件箱', args: (text, { files }) => ({ text, files }) }],
   widgets: [{ id: 'inbox.next', title: '整理一則', desc: '一次一則，看一眼就決定', icon: 'layers', sizes: ['s', 'm'], load: () => import('./widgets.mjs').then((m) => m.next) }],
   badge: () => store.where('inbox', (o) => o.state === 'new', { archived: false }).length,
   async onBoot() {
