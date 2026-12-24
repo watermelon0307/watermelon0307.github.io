@@ -56,7 +56,7 @@
           return r.text().then(function (txt) {
             var d = null; try { d = txt ? JSON.parse(txt) : null; } catch (e) { d = txt; }
             if (r.ok) return d;
-            var code = d && d.code, msg = String((d && (d.message || d.error)) || ''), m = /SCR_([A-Z]+):\s*(.*)$/.exec(msg);
+            var code = d && d.code, msg = String((d && (d.message || d.error)) || ''), m = /(?:SCR|LINK)_([A-Z]+):\s*(.*)$/.exec(msg);
             if ((r.status === 401 || code === 'PGRST301' || code === 'PGRST302') && tk && mode === 'try') return req(path, Object.assign({}, opt, { auth: 'anon' }));
             if (m) throw fail(ERR[m[1]] || 'bad', m[2]);
             if (r.status === 401 || code === 'PGRST301' || code === 'PGRST302') throw fail('login', MSG.login);

@@ -121,6 +121,7 @@
 .mcal-hint { position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 1px; padding: 3px 4px; font-size: 12.5px; line-height: 1.5; text-align: left; color: var(--wk-sel-ink, var(--ink)); --i: 14px; }
 .mcal-hint::after { content: ""; position: absolute; inset: -10px -4px; }
 .mcal-hint.set { color: var(--ink2); }
+.mcal-hint span > span { white-space: nowrap; }   /* 窄的地方要換行時，日期和時間不拆開 */
 
 html.wos-wide .mcal-day { height: 62px; } html.wos-wide .mcal-day > b { width: 40px; height: 40px; font-size: 19px; } html.wos-wide .mcal-dots { bottom: 7px; }
 .mcal-waits { display: grid; gap: 14px; margin: 4px var(--pad) 0; }

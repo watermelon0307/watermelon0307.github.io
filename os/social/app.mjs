@@ -34,5 +34,7 @@ if (root && document.getElementById('social')) {
   const own = ['safety', 'notify', 'export', 'close'].includes(parse(location.hash).key) && window.WarmthLink?.session();
   if (own) open(stage, location.hash); else enter(stage, parse(location.hash).title, () => open(stage, location.hash));
   try { window.top.document.dispatchEvent(new Event('warmth:friends')); } catch { /* 單獨開這一頁 */ }   // 正在加人：外殼開始盯著，對方一申請就跳出來
-  addEventListener('hashchange', () => { stage.reset(); open(stage, location.hash); });   // 已經開著又從別的地方點進來
+  let at = 0;   // 網址說的那一頁在第幾層
+  addEventListener('hashchange', () => { stage.reset(); at = stage.views.length; open(stage, location.hash); });   // 已經開著又從別的地方點進來
+  addEventListener('wos:again', () => { if (!stage.again(at)) open(stage, location.hash); });
 }

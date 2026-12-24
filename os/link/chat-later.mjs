@@ -106,9 +106,19 @@ export default function (X) {
   }
 
   // ---------- 草稿跟著帳號走 ----------
-  X.on('draft', (C, t) => { C.touched = true; const key = 'draft:' + C.id; if (t.trim() || prefs.peek(key)) prefs.set(key, t.trim() ? { t: t.slice(0, 2000) } : null, 1500); });
-  async function fromCloud(C) {
-    const put = () => { const v = prefs.peek('draft:' + C.id); if (S.chat !== C || C.touched || !C.dom || C.dom.inp.value || !v?.t) return; C.dom.inp.value = v.t; C.draft = v.t; X.grow(); };
-    if (C.draft) return; put(); await prefs.get('draft:' + C.id); put();
+  // prefs 那一份永遠是最新的（這台打的字先記在那裡，再送出去）。別台改過、已經送出去了，這裡跟著換，不會再送一次。
+  const mark = (C) => X.draftKey(C) + '.up', brief = (t) => (t || '').trim().slice(0, 2000);   // mark：這台的草稿已經記到帳號上
+  const tab = (key, v) => { try { if (v === undefined) return sessionStorage.getItem(key); if (v) sessionStorage.setItem(key, v); else sessionStorage.removeItem(key); } catch { /* 這個分頁不能存 */ } return null; };
+  X.on('draft', (C, t) => {
+    const key = 'draft:' + C.id; C.typed = Date.now(); if (t.trim() || prefs.peek(key)) prefs.set(key, t.trim() ? { t: t.slice(0, 2000) } : null, 1500);
+    tab(mark(C), t.trim() && prefs.peek(key) ? '1' : '');
+  });
+  function follow(C) {
+    const i = C?.dom?.inp; if (!i || S.chat !== C || C.editing || C.toGuest || i.value !== (C.draft || '')) return;
+    const v = prefs.peek('draft:' + C.id)?.t || ''; if (brief(i.value) === brief(v) || Date.now() - (C.typed || 0) < 4000) return;   // 剛剛還在這裡打字：不動
+    if (brief(i.value) && !tab(mark(C))) return;   // 帳號上從來沒有過這一句：是這台自己的，留著
+    i.value = C.draft = v; tab(X.draftKey(C), v); tab(mark(C), v && '1'); X.grow();
   }
+  X.on('ready', () => prefs.on('draft:', () => follow(S.chat)));
+  async function fromCloud(C) { follow(C); await prefs.get('draft:' + C.id); follow(C); }
 }

@@ -353,7 +353,7 @@ end $$;
 -- 還沒布置過的人：照這個順序，有東西的才會出現
 create or replace function public.warmth_link__hm_start() returns jsonb
 language sql immutable security definer set search_path = '' as $$
-  select '{"lay":"mist","cover":{"k":"sky"},"mods":[{"i":"a1","t":"about","w":"f","see":"all","d":{}},{"i":"a2","t":"works","w":"f","see":"all","d":{}},{"i":"a3","t":"lists","w":"f","see":"all","d":{}},{"i":"a4","t":"oshi","w":"f","see":"all","d":{}},{"i":"a5","t":"likes","w":"h","see":"all","d":{}},{"i":"a6","t":"badges","w":"h","see":"all","d":{}},{"i":"a8","t":"pix","w":"h","see":"all","d":{}},{"i":"a7","t":"recent","w":"f","see":"all","d":{}}]}'::jsonb
+  select '{"lay":"mist","cover":{"k":"sky"},"mods":[{"i":"a1","t":"about","w":"f","see":"all","d":{}},{"i":"a2","t":"works","w":"f","see":"all","d":{}},{"i":"a3","t":"lists","w":"f","see":"all","d":{}},{"i":"a4","t":"oshi","w":"f","see":"all","d":{}},{"i":"a9","t":"vault","w":"f","see":"all","d":{}},{"i":"a5","t":"likes","w":"h","see":"all","d":{}},{"i":"a6","t":"badges","w":"h","see":"all","d":{}},{"i":"a8","t":"pix","w":"h","see":"all","d":{}},{"i":"a7","t":"recent","w":"f","see":"all","d":{}}]}'::jsonb
 $$;
 create or replace function public.warmth_link__hm_mods(p_owner uuid, p_me uuid, p_as text, p_mods jsonb, p_edit boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$

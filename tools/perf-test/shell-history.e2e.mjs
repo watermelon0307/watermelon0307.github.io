@@ -84,6 +84,38 @@ try {
     await joint(0,3);
   }
   assert.deepEqual(await page.evaluate(()=>pops.map(n=>n??0)),[2,1,0,1,0]);
+  // Settings: sheet, category, first page. The edge swipe takes the same steps as Back.
+  await go('Settings.dc.html','Settings',1);
+  const settings=page.frameLocator('.wos-win.top iframe');
+  const swipe=async()=>{
+    await page.waitForTimeout(700);
+    await page.mouse.move(4,420);await page.mouse.down();
+    for(const x of [30,90,170,260])await page.mouse.move(x,422);
+    await page.mouse.up();
+  };
+  const at=()=>page.evaluate(()=>{
+    const w=document.querySelector('.wos-win.top iframe').contentWindow;
+    return [WarmthOS.current,w.document.querySelector('.sh-mode-cat')?'category':'first',w.WOS.instance().state.sheet];
+  });
+  const reach=async want=>{
+    for(let n=0;n<40&&JSON.stringify(await at())!==JSON.stringify(want);n++)await page.waitForTimeout(100);
+    assert.deepEqual(await at(),want);
+  };
+  await settings.locator('.sh-cat[data-cat=notify]').click();
+  await settings.getByText('勿擾時段',{exact:true}).click();
+  await reach(['Settings','category','dnd']);
+  await swipe();await reach(['Settings','category','']);
+  await swipe();await reach(['Settings','first','']);
+  // Panels that a row opens on its own (language, sticky notes) close before the category does.
+  for(const [cat,row,panel] of [['account','語言','.st-over'],['device','桌面便利貼','.hs-dim']]){
+    await settings.locator(`.sh-cat[data-cat=${cat}]`).click();
+    await settings.getByText(row,{exact:true}).click();
+    await settings.locator(panel).waitFor();
+    await swipe();await settings.locator(panel).waitFor({state:'detached'});
+    await reach(['Settings','category','']);
+    await swipe();await reach(['Settings','first','']);
+  }
+  await swipe();await settle('Home',0);
   assert.deepEqual(faults,[]);
   console.log('✓ 390px deep trim releases a real document, no hidden history step, browser and in-app Back, hash restore',browser.version());
 } catch (e) {

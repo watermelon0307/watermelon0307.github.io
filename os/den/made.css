@@ -16,6 +16,7 @@
 .md-np > b { position: absolute; right: 13cqw; top: 9cqh; bottom: 18cqh; writing-mode: vertical-rl; font: 700 min(23cqw, 17cqh)/1.18 var(--wk-serif, serif); letter-spacing: .1em; overflow: hidden; text-wrap: balance; overflow-wrap: anywhere; }
 .md-np.mid > b { font-size: min(17cqw, 11.4cqh); letter-spacing: .05em; } .md-np.long > b { font-size: min(12.5cqw, 9cqh); letter-spacing: .03em; }
 .md-np.latin > b { writing-mode: horizontal-tb; left: 11cqw; right: 8cqw; top: 14cqh; letter-spacing: 0; font-size: min(22cqw, 16cqh); } .md-np.latin.mid > b { font-size: min(16cqw, 13cqh); } .md-np.latin.long > b { font-size: min(13cqw, 10cqh); }
+.md-np.xl > b, .md-np.latin.xl > b { max-width: 78cqw; font-size: min(9.5cqw, 6.6cqh); letter-spacing: 0; } .md-np.latin.xl > b { max-width: none; } .md-np.xl > .md-scr { display: none; }
 .md-np > small { position: absolute; left: 11cqw; bottom: 8cqh; max-width: 66cqw; font: 500 max(8px, min(6.4cqw, 11px))/1.3 var(--wk-sans, sans-serif); opacity: .74; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-np > .md-scr { position: absolute; left: 10cqw; bottom: 17cqh; width: 26cqw; height: 26cqw; }
 .md-np.flat > b, .md-np.flat.latin > b { inset: 0; display: grid; place-items: center; writing-mode: horizontal-tb; font-size: 46cqmin; letter-spacing: 0; line-height: 1; }

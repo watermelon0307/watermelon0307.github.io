@@ -39,7 +39,7 @@
 .mt-four b { font: 600 15px/1.4 var(--serif); font-variant-numeric: tabular-nums; }
 .mt-lack { margin-top: 16px; font-size: 13px; color: var(--ink2); }
 .mt-more { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-.mt-more > div { display: flex; gap: 14px; font-size: 13.5px; line-height: 1.6; } .mt-more dt { flex: none; width: 56px; color: var(--ink2); } .mt-more dd { min-width: 0; }
+.mt-more > div { display: flex; gap: 14px; font-size: 13.5px; line-height: 1.6; } .mt-more dt { flex: none; width: 56px; color: var(--ink2); } .mt-more dd { min-width: 0; overflow-wrap: anywhere; }
 /* 相似度的但書：緊跟在分數與共同作品後面，不用捲就看得到 */
 .mt-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 -10px; font-size: 11.5px; color: var(--ink2); } .mt-note + .mt-more { margin-top: 8px; }
 .mt-note p { line-height: 1.5; } .mt-note button { flex: none; min-height: 44px; padding-left: 10px; font-size: 12.5px; font-weight: 600; color: var(--sel); }

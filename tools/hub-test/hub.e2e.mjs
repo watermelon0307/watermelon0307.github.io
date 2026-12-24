@@ -273,6 +273,18 @@ async function chatTab() {
   const want = await hf.evaluate((id) => YWHub.S.byId[id].name, id);
   ok(who === want, '打開的是剛認識的那位', { who, want });
   await shot(p, 'chat-opened');
+
+  // ---- 聊天室：返回鍵、從左緣往右拖，都是一次退一層 ----
+  const view = () => mf.evaluate(() => { const s = WOS.instance().state; return s.view + (s.sheet ? '＋' + s.sheet : ''); }), cid = await mf.evaluate(() => WOS.instance().__viewingConv());
+  const drag = async () => { await sleep(700); await p.mouse.move(4, 420); await p.mouse.down(); for (const x of [30, 90, 170, 260]) await p.mouse.move(x, 422); await p.mouse.up(); };
+  await mf.evaluate(() => WOS.instance().setState({ sheet: 'more' }));
+  await drag(); await until(async () => await view() === 'chat', '左滑：先收起＋面板，還在聊天室');
+  await drag(); await until(async () => await view() === 'inbox', '再左滑：回到聊天列表');
+  ok(await p.evaluate(() => WarmthOS.current) === 'Main', '沒有直接跳回主畫面');
+  await mf.evaluate((id) => WOS.instance().__openConv(id), cid); await sleep(700);
+  await p.evaluate(() => WarmthOS.back()); await until(async () => await view() === 'inbox', '返回鍵也是先回聊天列表');
+  await mf.evaluate((id) => { sessionStorage.setItem('wos.openConv', id); WOS.instance().__openConv(id); sessionStorage.removeItem('wos.openConv'); }, cid); await sleep(700);
+  await p.evaluate(() => WarmthOS.back()); await until(() => p.evaluate(() => WarmthOS.current === 'Home'), '從通知直接打開的那段聊天：返回就是回原本的畫面');
   ok(errs.length === 0, '沒有程式錯誤', errs);
   await ctx.close();
 }

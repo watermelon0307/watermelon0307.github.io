@@ -19,6 +19,12 @@ await withRoomDatabase('20270504_warmth_link_home.sql', async ({ db, person, loa
   // ---------- 沒設定過 ----------
   let r = await home(b); assert.equal(r.set, false); assert.equal(r.who.nickname, '小安'); assert.ok(Array.isArray(r.doc.mods)); ok('沒設定過也有一頁，不是錯誤')
   assert.equal((await b.call('home_brief', a.id)).set, false); await fails(home(b, { id: id() }), 'LINK_NOT_FOUND')
+  {   // 沒佈置過的主頁也要有「收藏」那一格：虛擬收藏裡按了「放到主頁」的那一件，好友看得到，其他的看不到
+    const at = Date.now() - 9000, T = (v) => Object.fromEntries(Object.keys(v).map((k) => [k, at])), box = id(), v0 = { title: '虛擬收藏', rate: 'off' }, it = (v) => ({ id: id(), list: box, key: '', kt: at, v, t: { ...T(v), list: at } })
+    await b.call('den_push', J([{ id: box, kind: 'vault', v: v0, t: T(v0) }]), J([it({ title: '雨夜痛包', state: 'done', hide: false, 'x.t': 'bag' }), it({ title: '不給看的票根', state: 'done', hide: true, 'x.t': 'ticket' })])); assert.ok(!(await home(a, b)).doc.mods.some((m) => m.t === 'vault'))
+    await b.call('den_share', box, 'friends', null, null, null); const m = (await home(a, b)).doc.mods.find((x) => x.t === 'vault'); assert.deepEqual([m.x.n, m.x.l.map((x) => x.v.title)], [1, ['雨夜痛包']])
+    assert.ok(!(await home(z, b).catch(() => ({ doc: { mods: [] } }))).doc?.mods.some((m) => m.t === 'vault')); ok('沒佈置過的主頁：放上去的收藏好友看得到，其他的看不到')
+  }
 
   // ---------- 可見範圍 ----------
   const t = await tag(a, '同事', [b.id])

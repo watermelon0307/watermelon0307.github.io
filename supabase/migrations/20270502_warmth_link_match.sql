@@ -7,6 +7,7 @@
 -- · 任何一方離開、封鎖、被檢舉藏起來，每一次讀都重新判斷，不靠當初抽到的紀錄。
 -- · 回給客戶端的只有一次性代號 token（一對人一個，再抽到會換），沒有帳號編號、虹信號、UID、時間、總作品數。
 --   暱稱、頭像、簽名、題材、遊戲偏好、交流習慣都要本人各自打開（show）才給；共同作品只列「我也有的」，用我這邊的寫法。
+--   地區、社交帳號預設沒有，本人自己填了才公開（放在 lines 的 area、link）；地區寫到縣市，門牌路名不收。帳號資料裡的位置、手機、Email 從來不讀。
 -- · 送出申請之後，「送出的申請」與封鎖名單也不能多漏：申請人那邊在對方接受之前只看到 label（20270403 的 outgoing、這裡的 blocks）。
 -- · 相似度由伺服器算。資料不夠的那一項是 null，不補數字。
 begin;
@@ -17,7 +18,7 @@ create table if not exists public.warmth_link_match_seats (
   p uuid primary key references public.warmth_link_profiles(id) on delete cascade,
   on_ boolean not null default false,
   kinds text[] not null default '{}' check (cardinality(kinds) <= 8),
-  lines jsonb not null default '{}' check (jsonb_typeof(lines) = 'object' and octet_length(lines::text) <= 4000),   -- { anime: '一句話' }：寫給對方看的
+  lines jsonb not null default '{}' check (jsonb_typeof(lines) = 'object' and octet_length(lines::text) <= 4000),   -- { anime: '一句話' }：寫給對方看的；area 地區、link 社交帳號，填了就是要公開
   lists uuid[] not null default '{}' check (cardinality(lists) <= 30),    -- 拿哪幾份坑單去比
   card boolean not null default false,                                    -- 公開名片上的興趣要不要拿去比
   game text[] not null default '{}' check (cardinality(game) <= 20),
@@ -168,7 +169,8 @@ language sql stable security definer set search_path = '' as $$
     'lines', (select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) from jsonb_each(s.lines) e where e.key = any (s.kinds)),
     'nick', case when 'nick' = any (s.show) then x.nickname end, 'avatar', case when 'avatar' = any (s.show) then x.avatar end, 'sign', case when 'sign' = any (s.show) then nullif(x.sign, '') end,
     'topics', case when 'topics' = any (s.show) then (select jsonb_agg(z.topic order by z.v desc, z.topic) from (select v.topic, sum(v.s) v from public.warmth_link__match_vec(p_who) v where v.topic <> '' group by 1 order by 2 desc, 1 limit 4) z) end,
-    'game', case when 'game' = any (s.show) and cardinality(s.game) > 0 then to_jsonb(s.game) end, 'talk', case when 'talk' = any (s.show) and s.talk <> '{}'::jsonb then s.talk end))
+    'game', case when 'game' = any (s.show) and cardinality(s.game) > 0 then to_jsonb(s.game) end, 'talk', case when 'talk' = any (s.show) and s.talk <> '{}'::jsonb then s.talk end,
+    'area', s.lines ->> 'area', 'link', s.lines ->> 'link'))
   from public.warmth_link_match_seats s join public.warmth_link_profiles x on x.id = s.p where s.p = p_who
 $$;
 -- 在名單上怎麼稱呼一個還不認識的人：他公開了暱稱就用暱稱，不然是「動漫搭子」
@@ -183,8 +185,18 @@ declare s text := public.warmth_link__line(p, p_max);
 begin
   perform public.warmth_link__safe(s);
   if normalize(s, nfkc) ~* '(https?://|www\.|[a-z0-9._-]+@[a-z0-9-]+\.|\.(com|tw|net|me|cc)(?![a-z0-9_])|[0-9][0-9 -]{6,}[0-9]|(line|ig|instagram|telegram|discord|微信|賴|薇信|wechat|qq)[[:space:]]*(id)?[[:space:]]*[:：@])' then
-    raise exception 'LINK_SAFETY: 這裡不能放聯絡方式，成為好友之後再交換';
+    raise exception 'LINK_SAFETY: 一句話裡不能放聯絡方式，想公開請填在「給對方看的」';
   end if;
+  return s;
+end $$;
+-- 本人自己填了才公開的兩格。地區：縣市、行政區可以，看得出是哪條路、哪一戶的不收（路竹、鼓樓這種地名照收）；社交帳號：只收平台與帳號
+create or replace function public.warmth_link__match_own(p_key text, p text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare s text := public.warmth_link__line(p, case p_key when 'area' then 12 else 40 end); t text := normalize(s, nfkc);
+begin
+  perform public.warmth_link__safe(s);
+  if p_key = 'area' and t ~ '([0-9]|[一二三四五六七八九十百][段巷弄號号樓楼]|(路|街|大道)([一二三四五六七八九十]|$))' then raise exception 'LINK_SAFETY: 地區寫到縣市就好，不要寫地址'; end if;
+  if p_key = 'link' and t ~* '(https?://|www\.|[a-z0-9._-]+@[a-z0-9-]+\.|[0-9][0-9 -]{6,}[0-9])' then raise exception 'LINK_SAFETY: 只寫平台與帳號，不收電話、Email 與網址'; end if;
   return s;
 end $$;
 create or replace function public.warmth_link__match_left(p_me uuid) returns integer
@@ -234,6 +246,7 @@ begin
   if j ? 'kinds' then s.kinds := array(select x from unnest(all_kinds) with ordinality q(x, i) where j -> 'kinds' ? x order by (select min(e.n) from jsonb_array_elements_text(j -> 'kinds') with ordinality e(t, n) where e.t = q.x)); end if;
   if j ? 'lines' and jsonb_typeof(j -> 'lines') = 'object' then
     foreach k in array all_kinds loop v := public.warmth_link__match_words(j -> 'lines' ->> k, 40); if v <> '' then o := o || jsonb_build_object(k, v); end if; end loop;
+    foreach k in array array['area', 'link'] loop v := public.warmth_link__match_own(k, j -> 'lines' ->> k); if v <> '' then o := o || jsonb_build_object(k, v); end if; end loop;
     s.lines := o;
   end if;
   if j ? 'lists' then s.lists := array(select l.id from public.warmth_link_den_lists l where l.owner = me and l.gone is null and jsonb_typeof(j -> 'lists') = 'array' and j -> 'lists' ? l.id::text order by l.born limit 30); end if;
@@ -482,7 +495,7 @@ begin
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link__match_live', 'warmth_link__match_ok', 'warmth_link__match_vec', 'warmth_link__match_index', 'warmth_link__match_w',
     'warmth_link__match_likes', 'warmth_link__match_talk', 'warmth_link__match_game', 'warmth_link__match_score', 'warmth_link__match_face',
-    'warmth_link__match_label', 'warmth_link__match_words', 'warmth_link__match_left', 'warmth_link__match_state', 'warmth_link_match',
+    'warmth_link__match_label', 'warmth_link__match_words', 'warmth_link__match_own', 'warmth_link__match_left', 'warmth_link__match_state', 'warmth_link_match',
     'warmth_link_match_set', 'warmth_link_match_leave', 'warmth_link_match_draw', 'warmth_link__match_deal', 'warmth_link_match_act',
     'warmth_link_match_ask', 'warmth_link_match_report', 'warmth_link_blocks', 'warmth_link_unblock', 'warmth_link__paper_guard', 'warmth_link__card_arcade', 'warmth_link__export_match',
     'warmth_link__match_sweep']) loop

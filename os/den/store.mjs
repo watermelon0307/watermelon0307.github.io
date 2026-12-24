@@ -213,11 +213,11 @@ async function back(ls, is) {
   await mutate([...ls.map((r) => ['lists', r.id, put1(r)]), ...is.map((r) => ['items', r.id, ls.length ? (c) => c || resend(r) : put1(r)])]); later();
 }
 async function importItems(to, data, { ask = true, onpart } = {}) {
-  const list = real(to), bill = rows.lists.get(list)?.kind === 'goods' ? (o) => '|' + billOf(o) : () => '', have = new Set(api.items(list).map((i) => i.key + '|' + norm(i.title) + bill(i))), add = []; let skip = 0;
+  const list = real(to), bill = rows.lists.get(list)?.kind === 'goods' ? (o) => '|' + billOf(o) : () => '', have = new Set(api.items(list).map((i) => i.key + '|' + norm(i.title) + bill(i))), add = [], from = now(); let skip = 0;
   for (const r of data) {
     const title = line(r.title || '', 120); if (!title) continue;
     const k = keyOf({ title, cat: r.cat || '' }) + '|' + norm(title) + bill(r); if (have.has(k)) { skip++; continue; } have.add(k);
-    const { id: _, list: __, key: ___, ...rest } = r; add.push({ ...rest, title, list, state: ask ? 'wait' : isState(r.state) ? r.state : 'wait' });
+    const { id: _, list: __, key: ___, ...rest } = r; add.push({ born: from - add.length, ...rest, title, list, state: ask ? 'wait' : isState(r.state) ? r.state : 'wait' });   // 幾百部分批存，順序還是照原來那一份
   }
   const out = []; for (let i = 0; i < add.length; i += 500) { out.push(...await put(add.slice(i, i + 500))); onpart?.(Math.min(1, (i + 500) / add.length)); }
   return { added: out, skipped: skip };

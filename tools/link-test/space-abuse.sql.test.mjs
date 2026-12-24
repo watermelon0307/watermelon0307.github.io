@@ -45,11 +45,11 @@ await withRoomDatabase(null, async ({ db, connect, session }) => {
 
   /* ---------- 一個帳號一天最多放多少 ---------- */
   // 一直塞到被擋下來為止，擋下來之後再硬塞 20 次。cap＝這一天的上限（MB）。改舊的東西，舊的那一份整理過才能再用，所以寫進磁碟的最多到兩倍（twice）。
-  // bad＝每一次都故意失敗（最後一筆不合格）：什麼都沒有留下，但是失敗之前寫的已經占了磁碟
-  const flood = async (p, step, { cap = 1, most = 1500, twice = false, bad = false } = {}) => {
+  // bad＝每一次都故意失敗（最後一筆不合格）：什麼都沒有留下，但是失敗之前寫的已經占了磁碟。pre＝這一小時已經寫了上限的幾成（一次只寫一點點的，不用從頭塞幾千次）
+  const flood = async (p, step, { cap = 1, most = 1500, twice = false, bad = false, pre = 0 } = {}) => {
     const next = 3600 - Date.now() / 1000 % 3600; if (next < 20) await new Promise((r) => setTimeout(r, next * 1000 + 500))   // 每小時重新算一次：不要剛好跨過整點
-    await limit('day', cap); await limit('database', 100000); await run("select setval('public.warmth_link_meter_' || i, 1) from generate_series(0, 127) i")
-    const from = await size(), max = (cap * 1.15 * (twice ? 2 : 1) + 1.6) * MB; let n = 0, ms = 0, stop = '', more = 0, grew = 0
+    await limit('day', cap); await limit('database', 100000); await run("select setval('public.warmth_link_meter_' || i, greatest(1, case when $1::integer > 0 then ((extract(epoch from clock_timestamp())::bigint / 3600) << 24) + $1::integer end)) from generate_series(0, 127) i", Math.round(pre * cap * 128))
+    const from = await size(), max = (cap * (1.15 - pre) * (twice ? 2 : 1) + 1.6) * MB; let n = 0, ms = 0, stop = '', more = 0, grew = 0
     for (; n < most && more < 20; n++) {
       if (n % 10 === 0 || stop) { await rest(); grew = await size() - from; if (grew > max * 1.4) break }
       const t = performance.now()
@@ -112,9 +112,9 @@ await withRoomDatabase(null, async ({ db, connect, session }) => {
     ['草稿一直存（蓋掉重寫）', { twice: true }, async (a) => { const r = await party(a, 'comic', 1); return async () => { await bulk("update public.warmth_link_party_drafts set at = at - interval '2 seconds' where room = $1", r); assert.ok((await a.rpc('party_draft', { p_room: r, p_step: 0, p_draw: art(300000) })).ok) } }],
     ['你畫我猜一直畫', { most: 38 }, async (a) => { const r = await party(a, 'guess', 1); await a.rpc('party_choices', { p_room: r, p_n: 0, p_choices: [{ w: '貓' }, { w: '狗' }, { w: '魚' }] }); await a.rpc('party_choose', { p_room: r, p_n: 0, p_i: 0 })
       return async () => assert.ok((await a.rpc('party_ink', { p_room: r, p_n: 0, p_body: [{ k: 'add', op: { t: 's', pts: junk(64000) } }] })).ok) }],
-    ['一直說話', { most: 3000 }, async (a) => { const r = await party(a, 'comic', 0, false); return () => a.rpc('party_say', { p_room: r, p_text: han(60) }) }],
+    ['一直說話', { pre: 0.7 }, async (a) => { const r = await party(a, 'comic', 0, false); return () => a.rpc('party_say', { p_room: r, p_text: han(60) }) }],
     ['一直換角色的頭像（蓋掉重寫）', { twice: true }, async (a) => { const r = await party(a, 'comic', 1, false); return () => a.rpc('party_ai_add', { p_room: r, p_seat: 1, p_ai: { id: 'x1', name: '角色', persona: '', avatar: pic(28000) } }) }],
-    ['一直改房間設定（蓋掉重寫）', { twice: true }, async (a) => { const r = await party(a, 'guess', 1, false); return () => a.rpc('party_set', { p_room: r, p_cfg: { words: Array.from({ length: 200 }, () => han(8)) } }) }],
+    ['一直改房間設定（蓋掉重寫）', { twice: true, pre: 0.7 }, async (a) => { const r = await party(a, 'guess', 1, false); return () => a.rpc('party_set', { p_room: r, p_cfg: { words: Array.from({ length: 200 }, () => han(8)) } }) }],
   ]) await gate('一天塞不滿：一起玩，' + what, async () => { const a = await join('房主'); await flood(a, await make(a), opt) })
   await gate('一起玩：有人今天放滿了，別人照樣玩；時間到自動補交、換下一頁，由他的畫面問到也不會卡住', async () => {
     const { a, b } = await pair(), r = await party(a, 'comic', 0, false); await b.rpc('party_join', { p_code: (await a.rpc('party_state', { p_room: r })).room.code }); await b.rpc('party_ready', { p_room: r }); await a.rpc('party_start', { p_room: r })
@@ -482,7 +482,7 @@ await withRoomDatabase(null, async ({ db, connect, session }) => {
     assert.equal(await body(g, '做完了'), 30, '做得成的，一小時照樣做三十次'); assert.ok(runs.length <= 30 + 19 * 3 + 1, `試了 ${runs.length} 次`); assert.ok(ms < 5000, `花了 ${(ms / 1000).toFixed(1)} 秒`)
     const old = (cond) => run(`update public.warmth_mini_items set made = made - interval '61 minutes' where room_id = $1 and kind = 'run' and ${cond}`, g), finish = async (title) => { const x = await a.put(g, 'todo', 'task', { title }); await a.put(g, 'todo', 'task', { state: 'done' }, { id: x.id, ver: x.ver }) }
     await old("data ->> 'ok' = 'true'"); await bulk("update public.warmth_mini_items set gone = true where id in (select id from public.warmth_mini_items where room_id = $1 and title = 'x' limit 1)", g)
-    const fix = (await run("select id, ver from public.warmth_mini_items where room_id = $1 and title = '做不成0'", g))[0]; await a.put(g, 'flow', 'rule', { data: { when: { t: 'done' }, then: { t: 'say', text: '改好了' } } }, { id: fix.id, ver: fix.ver })
+    const fix = (await run("select id, ver from public.warmth_mini_items where room_id = $1 and kind = 'rule' and title = '做不成0'", g))[0]; await a.put(g, 'flow', 'rule', { data: { when: { t: 'done' }, then: { t: 'say', text: '改好了' } } }, { id: fix.id, ver: fix.ver })
     await finish('改完再一件'); assert.equal(await body(g, '改好了'), 1, '規則改過就馬上再試'); await old('true'); await bulk("update public.warmth_mini_items set gone = true where room_id = $1 and title = 'x'", g)
     await finish('新的'); assert.equal(await left("warmth_mini_items where room_id = $1 and app = 'todo' and title = '接著做 新的'", g), 18, '過了一小時、放得下了，就照樣做')
   })
@@ -613,9 +613,22 @@ await withRoomDatabase(null, async ({ db, connect, session }) => {
     assert.deepEqual((await run("select proname from pg_proc where pronamespace = 'public'::regnamespace and prosrc ~ 'from \\(select public\\.warmth_link__me\\(\\) (as )?id\\)'")).map((x) => x.proname), [], '這幾支要寫 offset 0')
   })
 
+  await gate('每一個排程：上面塞進來的東西全部放成一年多以前的，照樣一個一個跑得完', async () => {
+    const { readdir } = await import('node:fs/promises'), dir = new URL('../../supabase/migrations/', import.meta.url), jobs = new Map(), skipped = [], failed = []
+    for (const f of (await readdir(dir)).filter((x) => x > '20270117')) for (const m of (await readFile(new URL(f, dir), 'utf8')).matchAll(/cron\.schedule\('([a-z0-9-]+)', '[^']+', 'select public\.(\w+)\(\)'\)/g)) jobs.set(m[1], m[2])
+    assert.ok(jobs.size >= 20, `只找到 ${jobs.size} 個排程`)
+    // 時間欄位往回推 500 天：該過期的全部一起過期。推不動的（有先後規定的欄位）就留著
+    for (const { t, c } of await run(`select c.relname t, a.attname c from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and a.atttypid = 'timestamptz'::regtype and a.attgenerated = '' where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and c.relname ~ '^warmth_(link|mini|group|draw|study|stage|friend|push)' and c.relname not in ('warmth_link_rate')`))
+      await bulk(`update public.${t} set ${c} = ${c} - interval '500 days' where ${c} is not null`).catch((e) => { if (!/check constraint/.test(e.message)) throw e })
+    for (const [name, fn] of jobs) { if (!await one('select count(*) > 0 from pg_proc where proname = $1', fn)) { skipped.push(fn); continue } const t = performance.now(); try { await run(`select public.${fn}()`) } catch (e) { failed.push(`${name}：${e.message}`) } if (MEASURE) console.log(`    ${name} ${(performance.now() - t).toFixed(0)} ms`) }
+    assert.deepEqual(failed, []); assert.deepEqual(skipped.filter((x) => !['warmth_account_sweep', 'warmth_action_sweep'].includes(x)), [], '只有註銷、AI 這兩支可能不在這個測試庫裡')
+  })
+
   /* ---------- 早就上線的跑團、雙人小遊戲、電台、共同創作（202701xx） ---------- */
   // 也寫得進同一個資料庫，而且每一步都留著、不清掉。這幾支不在上面的測試庫裡：放在最後才載入，再跑一次 20270505，和正式環境的先後一樣
-  let loaded = false; const older = async () => { if (loaded) return; loaded = true; for (const f of ['20270118_warmth_table', '20270120_warmth_air', '20270122_warmth_play', '20270124_warmth_studio', '20270201_warmth_studio_takes', '20270207_warmth_studio_cut', '20270505_warmth_link_safety']) await db.query(await readFile(new URL(`../../supabase/migrations/${f}.sql`, import.meta.url), 'utf8')) }
+  let loaded = false; const older = async () => { if (loaded) return; loaded = true; await db.query(`create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions; create schema if not exists storage;
+    create table if not exists storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint); create table if not exists storage.objects(bucket_id text, name text, metadata jsonb, primary key(bucket_id, name));
+    create or replace function storage.foldername(text) returns text[] language sql stable as $$select string_to_array($1, '/')$$`); for (const f of ['20261204_warmth_identities', '20261205_warmth_idn_pin_old', '20261206_warmth_cloud_save', '20261208_warmth_idn_lock_redact', '20261212_warmth_character_library', '20261215_warmth_community_library', '20261229_warmth_forum', '20261231_warmth_save_history', '20261232_warmth_script_library', '20270108_warmth_save_versions', '20270118_warmth_table', '20270120_warmth_air', '20270122_warmth_play', '20270124_warmth_studio', '20270201_warmth_studio_takes', '20270207_warmth_studio_cut', '20270505_warmth_link_safety']) await db.query(await readFile(new URL(`../../supabase/migrations/${f}.sql`, import.meta.url), 'utf8')) }
   await gate('一天塞不滿：跑團一直加存檔點（每一份都把場景和看得到的線索再存一遍）', async () => {
     await older(); const a = await join('主持人'), end = { id: 'e', name: '終', text: '完' }, clues = Array.from({ length: 40 }, (_, i) => ({ id: 'c' + i, name: '線索' + i, text: han(480) }))
     const g = (await a.rpc('table_create', { p_nonce: id(), p_title: '夜', p_rules: 'warmth', p_story: { title: '雨夜', clues, npcs: [], endings: [end], scenes: [{ id: 's', name: '屋', read: han(1900), spots: [], exits: [], finale: [{ label: '結束', ending: 'e' }] }] } })).game
@@ -627,9 +640,41 @@ await withRoomDatabase(null, async ({ db, connect, session }) => {
     await older(); const { a, b } = await pair(), g = (await a.call('group_create', '群', [b.id])).room; let s, n = 0
     const fresh = async () => { s = (await a.rpc('air_create', { p_room: g, p_nonce: id(), p_title: '夜', p_mode: 'radio', p_due: null })).id; n = 0; if (await one('select started is null from warmth_air_private.shows where id = $1', s)) await act('open') }
     const act = async (op, body = {}) => a.rpc('air_action', { p_show: s, p_nonce: id(), p_act: op, p_body: body, p_edition: Number(await one('select edition from warmth_air_private.shows where id = $1', s)) })
-    await fresh(); await flood(a, async () => { if (++n > 2300) { await act('end'); await fresh() } await act('note', { text: han(600) }) }, { most: 2200 })
+    await fresh(); await flood(a, async () => { if (++n > 2300) { await act('end'); await fresh() } await act('note', { text: han(600) }) }, { pre: 0.7 })
   })
 
+  for (const [what, opt, patch] of [['頭像和封面一直換', { twice: true }, () => ({ avatar: pic(290000), cover: pic(580000) })], ['一直改同一個字（每一次都留一列紀錄）', { most: 200 }, () => ({ bio: '哈' })]])
+    await gate('一小時塞不滿：帳號身分（還沒開過好友的帳號也算），' + what, async () => {
+      await older(); const uid = id(); await run('insert into auth.users(id, email) values ($1, $2)', uid, uid + '@test.invalid'); const { c } = await session({ uid }); used.push(c)
+      const me = (await c.query('select public.warmth_idn_list() v')).rows[0].v.identities[0].identity_id; await flood(null, () => c.query('select public.warmth_idn_update($1, $2)', [me, JSON.stringify(patch())]), opt)
+    })
+  await gate('一小時塞不滿：自己投稿的劇本，封面一直換', async () => {
+    await older(); const uid = id(); await run('insert into auth.users(id, email) values ($1, $2)', uid, uid + '@test.invalid'); const { c } = await session({ uid }); used.push(c)
+    const x = (await c.query("insert into public.warmth_script_library(title, intro, author_name, decl_own, decl_cover, decl_real) values ('劇本', '介紹', '我', true, true, true) returning id")).rows[0].id
+    await flood(null, () => c.query('update public.warmth_script_library set cover = $1, decl_own = true, decl_cover = true, decl_real = true where id = $2', [pic(200000), x]), { twice: true })
+  })
+  await gate('一小時塞不滿：全站討論區發了又刪（一天十篇是數還在的，刪掉就不算）', async () => {
+    await older(); const uid = id(); await run('insert into auth.users(id, email) values ($1, $2)', uid, uid + '@test.invalid'); const { c } = await session({ uid }); used.push(c); await c.query("select set_config('request.jwt.claim.role', 'authenticated', false)")
+    await flood(null, async () => { const x = (await c.query("insert into public.warmth_forum_posts(author_name, board, title, body, image, thumb) values ('我', 'daily', '標題', '內容', $1, $2) returning id", [pic(440000), pic(76000)])).rows[0].id; await c.query('delete from public.warmth_forum_posts where id = $1', [x]) }, { twice: true })
+  })
+  const saver = async () => {
+    await older(); const uid = id(); await run('insert into auth.users(id, email) values ($1, $2)', uid, uid + '@test.invalid'); const { c } = await session({ uid }); used.push(c); let rev = 0
+    return async (files, long) => { rev = (await c.query('select public.warmth_save_commit($1, $2, $3) v', ['origin', rev, JSON.stringify({ files: Array.from({ length: files }, () => ({ p: junk(long), h: junk(64), n: 1, z: 1 })) })])).rows[0].v.rev }
+  }
+  await gate('一小時塞不滿：雲端存檔一直存（每一次都把上一份清單留成舊版本）', async () => { const save = await saver(); await flood(null, () => save(400, 300), { twice: true }) })
+  await gate('雲端存檔：四千個檔案的人整個小時每 45 秒自動存一次，資料庫又快滿了，每一次都存得進去', async () => {
+    const save = await saver(); await run("select setval('public.warmth_link_meter_' || i, 1) from generate_series(0, 127) i")   // 份量和上限都縮成十分之一：四百個檔案、8 MB
+    await limit('day', 8); await limit('database', Math.round(await size() / MB / 1.3)); await run("select setval('public.warmth_link_meter_ok', 1)"); for (let n = 0; n < 82; n++) await save(400, 60); await limit('database', 100000)
+  })
+  await gate('帳號身分：今天放滿了、資料庫也快滿了，第一次登入、切換身分、改名字照樣可以', async () => {
+    await older(); const uid = id(); await run('insert into auth.users(id, email) values ($1, $2)', uid, uid + '@test.invalid'); const { c } = await session({ uid }); used.push(c); const go = async (sql, ...v) => (await c.query(sql, v)).rows[0].v
+    await limit('day', 1); await limit('database', Math.round(await size() / MB / 1.3)); await run("select setval('public.warmth_link_meter_ok', 1)"); const main = (await go('select public.warmth_idn_list() v')).identities[0].identity_id
+    const two = await go("select public.warmth_idn_create(p_req => 'q1', p_type => 'daily', p_nickname => '另一個我') v"); assert.ok(two.identity_id, JSON.stringify(two)); await go('select public.warmth_idn_switch($1) v', two.identity_id); assert.equal((await go('select public.warmth_idn_update($1, $2) v', main, '{"nickname":"新名字"}')).nickname, '新名字')
+    await run("select setval('public.warmth_link_meter_ok', 1)"); await refused(go('select public.warmth_idn_update($1, $2) v', main, JSON.stringify({ avatar: pic(290000) })), 'LINK_', '圖片先停'); await limit('database', 100000)
+  })
+  await gate('被擋下來的時候，身分、角色庫、劇本庫的畫面說得出原因（不是「連不上伺服器」，也沒有代碼）', async () => {
+    for (const f of ['yw-idn.js', 'os/char-lib.js', 'os/script-lib.js']) { const rx = /\bm = \/(\S.*?)\/\.exec\(msg/.exec(await readFile(new URL('../../' + f, import.meta.url), 'utf8'))[1]; assert.equal(new RegExp(rx).exec('LINK_LIMIT: 今天放的東西太多了，晚一點再繼續')?.[2], '今天放的東西太多了，晚一點再繼續', f) }
+  })
   await gate('早就上線的那幾支：放得下大段內容的表也都有秤重', async () => {
     // 不用秤的：只有編號、簽章和短字（每一步一列，內容在秤過的那一張）；每個人、每個工作室只有一列，蓋掉重寫；連線用的，幾十秒就清掉；邀請和開場一天只有幾次
     const small = { air: 'actions envelopes shows', link: 'card_reviews foreground_turns', play: 'games', studio: 'cuts marks passes receipts', table: 'pawns people receipts reports signals' }

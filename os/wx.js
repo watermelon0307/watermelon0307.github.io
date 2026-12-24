@@ -854,7 +854,7 @@
       if (changed) enter(k);
     }
     nav.addEventListener('click', function (e) { var b = e.target.closest('[data-wx-tab]'); if (b) setTab(b.getAttribute('data-wx-tab')); });
-    if (W.hubBack) W.hubBack(function () { return tab; }, function () { return panes.hub; }, function () { setTab(hubFrom); });
+    if (W.hubBack) W.hubBack(function () { return inst.state.view === 'chat' ? '' : tab; }, function () { return panes.hub; }, function () { setTab(hubFrom); });
     // 打開角色中心；view＝'me' 直接到「我的」（自己的角色們）
     function openHub(view) {
       setTab('hub');

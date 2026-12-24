@@ -321,7 +321,7 @@
         if (!isCurrent()) { var changed=new Error('登入帳號已變更'); changed.code='IDN_AUTH'; throw changed; }
         if (r.ok) return j;
         var msg = (j && (j.message || j.msg || j.error_description || j.error)) || ('HTTP ' + r.status);
-        var m = /^(IDN_[A-Z_]+)\s*:?\s*(.*)$/.exec(msg || '');
+        var m = /^((?:IDN|LINK)_[A-Z_]+)\s*:?\s*(.*)$/.exec(msg || '');   // LINK_LIMIT／LINK_FULL：放的東西太多、伺服器快滿了（20270505），說明直接給人看
         var e = new Error(m ? (m[2] || m[1]) : msg);
         e.code = m ? m[1] : (r.status === 401 ? 'IDN_AUTH' : r.status === 404 ? 'IDN_MISSING' : 'IDN_NET');
         throw e;

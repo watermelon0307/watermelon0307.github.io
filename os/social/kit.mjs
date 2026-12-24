@@ -243,7 +243,15 @@ export class Stage {
       setTimeout(() => { this.pulled = false; if (go && this.top === v) { el.style.visibility = 'hidden'; this.back(); return; } el.classList.remove('so-pull', 'let', 'in'); if (whole) el.classList.add('stay'); el.style.transform = ''; if (under && this.top === v) under.style.visibility = 'hidden'; }, still() ? 0 : 210);
     } };
   }
-  reset() { while (this.layers.length) this.layers[this.layers.length - 1].close(); while (this.views.length > 1) { const v = this.views.pop(); this.#kill(v); v.el.remove(); } const v = this.top; if (v) { v.el.style.visibility = ''; v.el.inert = false; } }
+  reset(n = 1) { while (this.layers.length) this.layers[this.layers.length - 1].close(); while (this.views.length > n) { const v = this.views.pop(); this.#kill(v); v.el.remove(); } const v = this.top; if (v) { v.el.style.visibility = ''; v.el.inert = false; } }
+  /** 收起來又從同一個入口點進來（外殼的 wos:again）：回到網址說的那一頁（第 n 層），才不會點了甲、出來的是上次走到的乙。
+      打了字還沒存的留著。回傳 false＝那一頁已經返回掉了，要重新打開 */
+  again(n = 0) {
+    if (this.views.some((v) => v.ask) || [...this.root.querySelectorAll('textarea,input[type=text],input[type=search],input[type=tel]')].some((i) => i.value)) return true;
+    if (this.views.length <= n) return false;
+    if (this.views.length > n + 1) { this.reset(n + 1); const v = this.top; v.shows.forEach((f) => f()); v.redraw?.(); this.changed?.(v); }
+    return true;
+  }
   destroy() { while (this.layers.length) this.layers[this.layers.length - 1].close(); for (const v of this.views.splice(0)) { this.#kill(v); v.el.remove(); } stages.delete(this.root); }
 
   #layer(el, { onClose, restore = true } = {}) {

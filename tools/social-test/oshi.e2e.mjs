@@ -7,8 +7,10 @@ await open(a, { seed }); await open(b, { seed }); const L = (f) => f.locator('.s
 const at = async (x, hash) => { await x.nav('Profile.html#' + hash); await sleep(900); return x.frame('Profile.html'); };
 
 // ---------- 推角 ----------
-let f = await at(a, 'oshi'); await L(f).locator('.md-none .so-btn, .so-empty .so-btn').first().click(); await sleep(400); await L(f).locator('#oe-name').fill('自創角色'); await L(f).locator('.so-foot .so-btn').click(); await sleep(700);
+let f = await at(a, 'oshi'); await L(f).locator('.md-none .so-btn, .so-empty .so-btn').first().click(); await sleep(400); await L(f).locator('#oe-name').fill('自創角色'); await L(f).locator('.so-fld', { hasText: '生日' }).locator('input').first().fill('8/31'); await L(f).locator('.so-foot .so-btn').click(); await sleep(700);
 let p = await D(f, async () => (await import('/os/den/made.mjs')).people().map((x) => [x.name, x.state])); assert.deepEqual(p.map((x) => x[0]), ['自創角色']); ok('新增一位推角，沒有圖就用字牌');
+await L(f).locator('.so-row', { hasText: '紀念日' }).click(); await sleep(500); await L(f).locator('.so-bar-r .so-ib').first().click(); await f.locator('.so-menu button', { hasText: '全部加入行事曆' }).click(); await f.locator('.so-btn', { hasText: '加入' }).last().click(); await f.locator('.so-toast', { hasText: '已加入' }).waitFor();
+assert.deepEqual(await D(f, async () => (await WOS.api('/api/life/days')).items.filter((x) => x.kind === 'birthday').map((x) => x.show)), ['自創角色 的生日']); await back(f); ok('推角的生日寫進行事曆，寫的是「誰 的生日」');
 
 // ---------- 周邊與記帳 ----------
 await D(f, async () => { const { den, home, person, people } = await import('/os/den/made.mjs'), { dayKey } = await import('/os/social/time.mjs'), l = (await home('goods')).id, who = people()[0].id, day = dayKey(); await den.put([
@@ -33,6 +35,10 @@ const hits = await D(f, async () => { const M = await import('/os/den/made.mjs')
 await sleep(600); await L(f).locator('.so-bar-r .so-ib').nth(1).click(); await sleep(500); await f.locator('.so-sheet .so-row', { hasText: '放到主頁' }).click(); await sleep(400); await f.locator('.so-sheet .so-btn', { hasText: '放上去' }).click(); await sleep(1800); await back(f); await back(f);
 await D(f, async () => { const { den, home, keep } = await import('/os/den/made.mjs'); await keep({ t: 'ticket', title: '不給看的票根', d: { f: 'film', t: '不給看的票根', d: '2026-03-14' } }); await den.sync(); await den.share((await home('goods')).id, { see: 'friends' }); for (let i = 0; i < 40 && den.waiting; i++) await new Promise((r) => setTimeout(r, 250)); });
 
+{   // 主頁沒佈置過：放上去的那一件好友在主頁就看得到，點下去是那一件，返回是他放出來的全部
+  const h = await at(b, 'u=' + a.me.id), one = L(h).locator('.hm-vault .fig'); await one.first().waitFor(); assert.deepEqual((await one.allInnerTexts()).map((x) => x.trim().split('\n').at(-1)), ['雨夜痛包']);
+  await one.first().click(); await L(h).locator('.bg-look .al-it').first().waitFor(); assert.match(await L(h).locator('.so-bar').innerText(), /雨夜痛包/); await back(h); assert.match(await L(h).innerText(), /的收藏/); ok('好友在主頁看得到放上去的那一件，點得開、回得來');
+}
 const g = await at(b, 'library=' + a.me.id); await sleep(900); await L(g).locator('.dn-cell', { hasText: '虛擬收藏' }).click(); await L(g).locator('.vr-show > div').first().waitFor(); assert.deepEqual(await L(g).locator('.vr-show b').allInnerTexts(), ['雨夜痛包']); assert.equal(await L(g).locator('.bg-look .al-it').count(), 84); ok('好友看得到痛包，看不到沒放上去的票根');
 await L(g).locator('.vr-show button').first().click(); await sleep(500); await back(g); await back(g);
 await L(g).locator('.dn-cell', { hasText: '周邊' }).click(); await sleep(1200); const seen = await D(g, async (id) => { const { den } = await import('/os/den/store.mjs'); const l = (await den.of(id)).find((x) => x.kind === 'goods'); return JSON.stringify(await den.open({ id: l.id })); }, a.me.id); assert.ok(!/床底|99\.5|1500/.test(seen)); assert.ok(seen.includes('小數徽章')); assert.doesNotMatch(await L(g).innerText(), /99\.5|1,500|床底/); ok('好友看得到周邊，看不到價格和放在哪裡'); await back(g);

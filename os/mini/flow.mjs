@@ -58,4 +58,4 @@ export default {
   }
 };
 /** 整條規則唸成一句話：寫的時候跟著變，看的人也看這一句 */
-const say = (d) => h('p.mf-line', { 'data-no-hans': '' }, '當', h('b', whenText(d.when)), '，', h('br'), '就', h('b', thenText(d.then)), d.then?.text ? ['：', h('q', plain(d.then.text))] : null);
+const say = (d) => h('p.mf-line', { 'data-no-hans': '' }, '當', h('b', whenText(d.when)), '，', h('br'), '就', h('b', thenText(d.then)), d.then?.text ? ['：', h('q', plain(d.then.text).replaceAll('「', '『').replaceAll('」', '』'))] : null);

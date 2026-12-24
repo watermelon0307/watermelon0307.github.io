@@ -86,7 +86,7 @@ export function cache(name, max = 600000) {
 // 伺服器一份、這台裝置一份：先改自己的，再送出去；別台改過會收到 'prefs' 通知。伺服器還沒更新時只留在這台。
 /** await prefs.get('templates', [])、prefs.set('templates', list)、prefs.on('draft:', () => …)。鍵名：小寫開頭，英數 _ . : -；一份最多 32 KB */
 export const prefs = {
-  box: null, subs: new Set(), timers: new Map(),
+  box: null, subs: new Set(), timers: new Map(), at: 0, seen: null,
   local() { return (this.box ||= cache('prefs', 1500000)); },
   read() { return this.local().get() || {}; },
   /** 這台裝置現在知道的值（不等網路） */
@@ -96,12 +96,14 @@ export const prefs = {
   list(prefix) { return Object.fromEntries(Object.entries(this.read()).filter(([k, x]) => k.startsWith(prefix) && x.v != null).map(([k, x]) => [k, x.v])); },
   async pull() {
     const who = uid(), r = await maybe(rpc('prefs'), null); if (!r || who !== uid()) return;
-    const mine = this.read(), next = {}; let dirty = false;
+    this.at = Date.now();
+    const mine = this.read(), next = {};
     for (const [k, x] of Object.entries(r)) { const t = Date.parse(x.at); next[k] = mine[k] && mine[k].t > t ? mine[k] : { v: x.v, t }; }
     for (const [k, x] of Object.entries(mine)) if (!next[k] && x.w) next[k] = x;   // w＝還沒送到伺服器
-    dirty = JSON.stringify(next) !== JSON.stringify(mine); this.local().set(next);
+    this.local().set(next);
     for (const [k, x] of Object.entries(next)) if (x.w) this.push(k);
-    if (dirty) this.tell('');
+    // 同一台裝置上好幾頁共用一份快取：別頁先換好了，這一頁也要叫到，所以跟「這一頁上次說過的」比
+    const now = this.shape(next), was = this.seen || {}, keys = Object.keys({ ...was, ...now }).filter((k) => now[k] !== was[k]); if (keys.length) this.tell(...keys);
   },
   /** 馬上存在這台，稍等一下再送出（wait 毫秒，連續打字用長一點）。null＝刪掉 */
   set(key, v, wait = 600) { const all = this.read(); all[key] = { v, t: Date.now(), w: 1 }; this.local().set(all); this.tell(key); clearTimeout(this.timers.get(key)); return new Promise((ok) => this.timers.set(key, setTimeout(() => this.push(key).then(ok, ok), wait))); },
@@ -109,12 +111,20 @@ export const prefs = {
     const x = this.read()[key]; if (!x?.w) return;
     const r = await maybe(rpc('pref_set', { p_key: key, p_value: x.v, p_at: new Date(x.t).toISOString() }), null).catch(() => null); if (!r) return;
     const all = this.read(); if (all[key]?.t !== x.t) return;   // 等的時候又改了：下一次再送
-    if (r.newer) { all[key] = { v: r.v, t: Date.parse(r.at) }; this.tell(key); } else if (x.v == null) delete all[key]; else delete all[key].w;
-    this.local().set(all);
+    if (r.newer) all[key] = { v: r.v, t: Date.parse(r.at) }; else if (x.v == null) delete all[key]; else { delete all[key].w; all[key].t = Date.parse(r.at) || x.t; }   // 記伺服器的時間：這台的時鐘快了幾分鐘，別台後來改的也收得到
+    this.local().set(all); if (r.newer) this.tell(key);   // 先存好再說，聽到的人才拿得到新的
   },
-  tell(key) { for (const [prefix, fn] of [...this.subs]) if (!key || key.startsWith(prefix)) { try { fn(key); } catch (e) { console.warn('[social]', e); } } },
-  /** 有變就叫 fn；回傳取消 */
-  on(prefix, fn) { const x = [prefix, fn]; this.subs.add(x); this.ear ||= L()?.listen?.((topic, net) => { if (topic === 'prefs' && !net) this.pull().catch(() => {}); }); return () => this.subs.delete(x); }
+  shape(all = this.read()) { return Object.fromEntries(Object.entries(all).filter(([, x]) => x.v != null).map(([k, x]) => [k, JSON.stringify(x.v)])); },
+  tell(...keys) {
+    const all = this.read(), seen = (this.seen ||= {}); for (const k of keys) if (all[k]?.v == null) delete seen[k]; else seen[k] = JSON.stringify(all[k].v);
+    for (const [prefix, fn] of [...this.subs]) if (keys.some((k) => k.startsWith(prefix))) { try { fn(keys.length > 1 ? '' : keys[0]); } catch (e) { console.warn('[social]', e); } }
+  },
+  /** 有變就叫 fn；回傳取消。斷線重新接上（sync＋ready）、手機睡醒：中間漏掉的補問一次 */
+  on(prefix, fn) {
+    const x = [prefix, fn], late = () => { if (Date.now() - this.at > 5000) this.pull().catch(() => {}); }; this.seen ||= this.shape(); this.subs.add(x);
+    if (!this.ear) { this.ear = L()?.listen?.((topic, net, stage) => { if (net) return; if (topic === 'prefs') this.pull().catch(() => {}); else if (topic === 'sync' && stage === 'ready') late(); }); if (this.ear) document.addEventListener('visibilitychange', () => { if (!document.hidden) late(); }); }
+    return () => this.subs.delete(x);
+  }
 };
 /** 先給快取、再給伺服器的：load(讀取函式, 畫(資料, 是不是舊的)) */
 export async function fresh(store, read, paint) {

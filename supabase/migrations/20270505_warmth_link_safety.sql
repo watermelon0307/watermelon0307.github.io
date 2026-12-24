@@ -562,10 +562,17 @@ do $$ declare r record; begin
     ('warmth_link_party_chat', 'insert', $w$new.kind in ('chat', 'guess', 'known', 'line')$w$), ('warmth_link_party_seats', 'insert or update of ai', 'new.ai is not null'), ('warmth_link_party_rooms', 'insert or update of cfg', ''),
     -- 早就上線的跑團、電台、雙人小遊戲、共同創作（202701xx）：每一步都留一份、從來不清。跑團的存檔點一份可以到 70 KB、一分鐘 90 份，一個人不到一個半小時就塞滿
     ('warmth_table_private.saves', 'insert', ''), ('warmth_table_private.ledger', 'insert', ''), ('warmth_table_private.games', 'insert', ''), ('warmth_table_private.notes', 'insert or update of body', ''), ('warmth_table_private.editions', 'insert', ''),
-    ('warmth_air_private.entries', 'insert', ''), ('warmth_air_private.productions', 'insert', ''), ('warmth_play_private.actions', 'insert', ''), ('warmth_studio_private.projects', 'insert', ''), ('warmth_studio_private.edits', 'insert', ''), ('warmth_studio_private.takes', 'insert', '')
+    ('warmth_air_private.entries', 'insert', ''), ('warmth_air_private.productions', 'insert', ''), ('warmth_play_private.actions', 'insert', ''), ('warmth_studio_private.projects', 'insert', ''), ('warmth_studio_private.edits', 'insert', ''), ('warmth_studio_private.takes', 'insert', ''),
+    -- 帳號身分（20261204）：頭像加封面一次 900 KB、沒有次數限制，一直換的話二十秒就塞滿 500 MB；每改一次還多一列留一年的紀錄。
+    -- 沒有圖片的那種不秤：第一次登入就會建一列，資料庫快滿的時候新的人也要進得來
+    ('warmth_identities', 'insert or update of avatar, cover, profile, settings', 'coalesce(octet_length(new.avatar), 0) + coalesce(octet_length(new.cover), 0) + octet_length(new.profile::text) + octet_length(new.settings::text) > 8000'), ('warmth_identity_audit', 'insert', ''),
+    -- 投稿到角色庫、劇本庫（20261212、20261232）：投稿一天有件數上限，改自己投過的沒有。全站討論區（20261229）一天十篇，數的是還在的：發了就刪，等於沒有上限
+    ('warmth_char_library', 'insert or update of avatar, card, persona', ''), ('warmth_script_library', 'insert or update of cover, card', ''), ('warmth_forum_posts', 'insert', ''),
+    -- 雲端存檔（20261206、20261231）：每存一次都把上一份清單留成舊版本，一份最多 2 MB、沒有次數限制，一個帳號二十幾秒就能塞滿 500 MB。只擋一直灌的（'save'）
+    ('warmth_save_history', 'insert', '')
   ) x(t, ev, cond) cross join lateral to_regclass(case when x.t like '%.%' then x.t else 'public.' || x.t end) tab where tab is not null loop
     execute format('drop trigger if exists warmth_weigh on %s', r.tab);
-    execute format('create trigger warmth_weigh before %s on %s for each row %s execute function public.warmth_link__weigh(%s)', r.ev, r.tab, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, case when r.t like '%\_den\_%' then '''gone''' when r.t like '%\_drafts' then '''over''' else '' end);
+    execute format('create trigger warmth_weigh before %s on %s for each row %s execute function public.warmth_link__weigh(%s)', r.ev, r.tab, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, case when r.t like '%\_den\_%' then '''gone''' when r.t like '%\_drafts' then '''over''' when r.t like '%\_audit' then '''step''' when r.t like '%\_save\_history' then '''save''' else '' end);
   end loop;
   -- 刪一整張表格、改讀到哪裡，一次會重寫好幾千列
   drop trigger if exists warmth_weigh_row on public.warmth_mini_items;

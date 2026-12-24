@@ -30,7 +30,7 @@ const bad = [], queue = [...files], most = Math.max(2, Math.min(4, cpus().length
 const one = (f) => new Promise((done) => {
   const t = Date.now(), p = spawn(process.execPath, [join(HERE, f)], { env: { ...process.env, ...(own(f) ? {} : extra) }, stdio: ['ignore', 'pipe', 'pipe'] }); let out = '';
   for (const s of [p.stdout, p.stderr]) { s.setEncoding('utf8'); s.on('data', (d) => { out = (out + d).slice(-6000); }); }
-  const timer = setTimeout(() => p.kill('SIGKILL'), 240000);
+  const timer = setTimeout(() => p.kill('SIGKILL'), 420000);   // 只防卡死：機器忙的時候，最長的那支要四分鐘
   p.once('close', (code) => { clearTimeout(timer); if (code) bad.push(f); console.log((code ? '✗ ' : '✓ ') + f + '（' + Math.round((Date.now() - t) / 1000) + ' 秒）' + (code ? '\n' + out : '')); done(); });
 });
 await Promise.all(Array.from({ length: most }, async () => { for (let f; (f = queue.shift());) await one(f); }));

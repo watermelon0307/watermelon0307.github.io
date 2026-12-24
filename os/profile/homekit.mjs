@@ -71,8 +71,8 @@ function oshi(m, ctx) {
 }
 const seeing = () => import('../den/vault.mjs');
 function vault(m, ctx) {
-  const l = m.x?.l; if (!l?.length) return null; const n = m.w === 'h' ? 1 : 6, size = m.w === 'h' ? 150 : 138;
-  return later('div.hm-vault', 'vault', l.map((x) => x.id).join() + m.w, () => Promise.all([seeing(), import('../den/store.mjs')]), ([V, S], el) => { const box = h('div.in'); V.showpieces(l.slice(0, n).map((x) => S.asItem({ id: x.id, v: x.v })), size).then((r) => paint(box, r.map((x) => h('figure', { key: x.id }, x.node, h('figcaption.so-clip', { 'data-no-hans': '' }, x.title)))), (e) => console.warn('[profile]', e)); return box; });
+  const l = m.x?.l; if (!l?.length) return null; const n = m.w === 'h' ? 1 : 6, size = m.w === 'h' ? 150 : 138, f = tapTag(ctx);
+  return later('div.hm-vault', 'vault', l.map((x) => x.id).join() + m.w, () => Promise.all([seeing(), import('../den/store.mjs')]), ([V, S], el) => { const box = h('div.in'); V.showpieces(l.slice(0, n).map((x) => S.asItem({ id: x.id, v: x.v })), size).then((r) => paint(box, r.map((x) => h(f + '.fig', { key: x.id, ...pick(ctx, x.title, () => go(ctx.stage, 'vault', ctx.mine ? { id: x.id } : { user: { id: ctx.who.id, nickname: nameOf(ctx.who) }, id: x.id })) }, x.node, h('small.so-clip', { 'data-no-hans': '' }, x.title)))), (e) => console.warn('[profile]', e)); return box; });
 }
 
 // ---------- 正在聽 ----------
@@ -136,7 +136,7 @@ export const MODS = {
   board: { n: '留言板', g: 'message', w: 'f', one: true, draw: board, more: (m, c) => m.x?.n > (m.w === 'h' ? 2 : 4) && ['全部 ' + m.x.n, () => openWall(c)] }, recent: { n: '最近動態', g: 'clock', w: 'f', one: true, draw: recent, blank: '還沒有好友看得到的動態', to: ['發動態', (s) => go(s, 'compose', {})], more: (m, c) => ['全部', () => go(c.stage, 'wall', { user: c.who.id })] },
   chars: { n: 'AI 角色', g: 'sparkles', w: 'f', one: true, draw: chars, blank: '放上喜歡的角色' }, games: { n: '遊戲名片', g: 'gamepad', w: 'f', one: true, draw: games, blank: '放上在玩的遊戲' },
   count: { n: '倒數', g: 'calendar', w: 'h', draw: count, bare: true, blank: '選一個日子' }, photo: { n: '照片', g: 'image', w: 'h', draw: photo, bare: true, blank: '放一張照片' }, text: { n: '文字', g: 'align-left', w: 'f', draw: text, blank: '寫點什麼' },
-  vault: { n: '收藏', g: 'gem', w: 'f', one: true, draw: vault, blank: '還沒有好友看得到的收藏', to: ['看收藏', (s) => go(s, 'vault')] }, pix: { n: '像素形象', g: 'smile', w: 'h', one: true, draw: pix, bare: true, blank: '還沒有像素形象', to: ['捏一個', (s) => go(s, 'outfit', { tab: 'pixel' })] }
+  vault: { n: '收藏', g: 'gem', w: 'f', one: true, draw: vault, blank: '還沒有好友看得到的收藏', to: ['看收藏', (s) => go(s, 'vault')], more: (m, c) => m.x?.n > (m.w === 'h' ? 1 : (m.x.l || []).length) && ['全部 ' + m.x.n, () => go(c.stage, 'vault', c.mine ? {} : { user: { id: c.who.id, nickname: nameOf(c.who) } })] }, pix: { n: '像素形象', g: 'smile', w: 'h', one: true, draw: pix, bare: true, blank: '還沒有像素形象', to: ['捏一個', (s) => go(s, 'outfit', { tab: 'pixel' })] }
 };
 export const headOf = (m) => (m.t === 'text' ? m.d?.h || m.n || '' : m.n || (MODS[m.t]?.bare ? '' : MODS[m.t]?.n || ''));
 export function moduleView(m, ctx) { const d = MODS[m.t]; if (!d) return null; try { return d.draw(m, ctx); } catch (e) { console.warn('[profile] 模組畫不出來', m.t, e); return null; } }

@@ -9,7 +9,7 @@ const MOD = { altar: () => import('./oshi-altar.mjs').then((m) => ({ look: m.sce
 const loadAll = () => Promise.all(Object.entries(MOD).map(async ([k, f]) => [k, await f()])).then(Object.fromEntries);
 
 export async function openVault(stage, { t, id, user } = {}) {
-  if (user) return theirs(stage, typeof user === 'string' ? { id: user } : user); if (id) { await den.ready(); const p = piece(id); if (p && MOD[p.t]) return (await MOD[p.t]()).one(stage, { id }); } if (t && MOD[t]) return (await MOD[t]()).all(stage);
+  if (user) return theirs(stage, typeof user === 'string' ? { id: user } : user, id); if (id) { await den.ready(); const p = piece(id); if (p && MOD[p.t]) return (await MOD[p.t]()).one(stage, { id }); } if (t && MOD[t]) return (await MOD[t]()).all(stage);
   return stage.push((v) => {
     let M = null, err = null; v.title('虛擬收藏', { big: true }).right(iconBtn('eye', '放到主頁的', () => openShown(stage))); const load = () => Promise.all([loadAll(), den.ready()]).then(([m]) => { M = m; err = null; v.redraw(); }, (e) => { err = e; v.redraw(); });
     v.draw(() => {
@@ -31,10 +31,11 @@ function openShown(stage) {
 }
 /** 只有看得到的內容，沒有按鈕：主頁、好友頁用。w＝每一件的寬 */
 export async function showpieces(items, w = 160) { const M = await loadAll(); return items.map((i) => (i.x && i.raw ? i : asPiece(i))).filter((p) => MOD[p.t]).map((p) => ({ id: p.id, t: p.t, title: p.title, p, node: M[p.t].look(p, w), M: M[p.t] })); }
-function theirs(stage, user) {
+/** want＝從主頁點某一件進來：先開那一件，返回就是全部 */
+function theirs(stage, user, want = '') {
   return stage.push((v) => {
     let data = null, err = null; const nm = user.remark || user.nickname || user.nick; v.title(nm ? h('span', { 'data-no-hans': '' }, nm + ' 的收藏') : '虛擬收藏', { big: true });
-    const load = async () => { try { let l = user.items; if (!l) { l = []; for (const x of await den.of(user.id)) if (x.kind === 'vault' || x.raw === 'vault') { const r = await den.open({ id: x.id }); if (r) l.push(...r.items); } } data = await showpieces(l, 158); err = null; } catch (e) { err = e; } if (v.alive) v.redraw(); };
+    const load = async () => { try { let l = user.items; if (!l) { l = []; for (const x of await den.of(user.id)) if (x.kind === 'vault' || x.raw === 'vault') { const r = await den.open({ id: x.id }); if (r) l.push(...r.items); } } data = await showpieces(l, 158); err = null; } catch (e) { err = e; } if (!v.alive) return; v.redraw(); const x = want && data?.find((y) => y.id === want); want = ''; if (x) big(stage, x); };
     v.draw(() => { if (!data) return err ? broken(err, load) : waiting(); if (!data.length) return empty({ icon: 'sparkles', title: '還沒有公開的收藏' }); return h('div.vr-show', data.map((x) => h('div', { key: x.id }, h('button', { onclick: () => big(stage, x), 'aria-label': x.title }, x.node), h('b', { 'data-no-hans': '' }, x.title), h('small', KINDS[x.t])))); }); load();
   });
 }
