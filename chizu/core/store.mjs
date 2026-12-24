@@ -136,7 +136,7 @@ export const store = {
   },
   updateMany(ids, patch, opts = {}) { return tx(opts.label || `修改 ${ids.length} 項`, () => ids.map((i) => store.update(i, patch)), opts); },
   setProp(id, key, value, opts) { const o = map.get(id); return o && store.update(id, { props: { ...o.props, [key]: value } }, opts); },
-  remove(ids, opts = {}) { const list = [].concat(ids).filter((i) => map.has(i)); return tx(opts.label || (list.length > 1 ? `刪除 ${list.length} 項` : '刪除'), () => { list.forEach((i) => store.update(i, { deletedAt: nowISO() })); return list.length; }, opts); },
+  remove(ids, opts = {}) { const list = [].concat(ids).filter((i) => map.has(i)), t = nowISO(), name = list.length === 1 && map.get(list[0]).title; return tx(opts.label || (list.length > 1 ? `刪除 ${list.length} 項` : name ? `刪除「${name.slice(0, 24)}」` : '刪除'), () => { list.forEach((i) => store.update(i, { deletedAt: t })); return list.length; }, opts); },
   restore(ids, opts = {}) { const list = [].concat(ids).filter((i) => map.has(i)); return tx(opts.label || '從垃圾桶放回', () => { list.forEach((i) => store.update(i, { deletedAt: null })); return list.length; }, opts); },
   // 永久刪除：只在垃圾桶裡、使用者確認後才呼叫；不能復原
   async destroy(ids) {
