@@ -11,8 +11,8 @@
  *     每天取最後一筆、五個基礎情緒裡最高的一項（os/mood-store.js 的 sim.days）；沒有快照的日子不上色，不顯示心情時整個不上色。
  *   → 「你」的空心點和「我的今日心情」讀心情日曆的存檔（os/mood-store.js，warmth.mood.v1）。
  * 狀態每 5 分鐘最多問一次；後端在頁內，不花模型額度。快照每位角色每個月最多 1 分鐘讀一次，只在心情面板打開時讀。
- * - 「你不在的時候」可以收起來（2026-12-24）：收起後只剩標題和筆數一條，再按展開。記在 localStorage「warmth.away.fold」，之後新的一段也先收著。
- * - 「你不在的時候」（L3，2026-12-17）：你離開 3 小時以上再打開私聊，訊息列表上方一張可以關掉的卡片，標「模擬生活紀錄」，
+ * - TA 的日常（原本叫「你不在的時候」）：預設收成一條，點開只有標題和時間；AI 生成、資料來源、完整內容都在點一筆出來的「紀錄詳情」。
+ * - 「你不在的時候」（L3，2026-12-17）：你離開 3 小時以上再打開私聊，訊息列表上方一張可以關掉的卡片，展開後標「生活紀錄」，
  *   列出這段時間 TA 的生活模擬已經寫下的紀錄（GET /api/characters/:id/away?records=1：只讀，不叫模型、不補算生活、不寫資料庫、不排主動訊息）；
  *   點其中一筆打開生命檔案的「經歷」。「誰可以主動找你」不讓 TA 主動（含一鍵暫停）、拉黑／暫停互動／限制主動、關了「分享生活」都不顯示（後端判斷）。
  *   同一段期間（角色＋你最後一次傳訊息的時間）只出現一次：記在 localStorage「warmth.away.seen」（依身分隔離，最多 300 位角色，滿了照實說）。
@@ -87,8 +87,6 @@
 
     // ---- 你不在的時候（L3）：只讀已經存在的模擬生活紀錄，不叫模型 ----
     var AWAY_KEY = 'warmth.away.seen', AWAY_CAP = 300, AWAY_TTL = 10 * 60 * 1000, AWAY_ROWS = 3;
-    var FOLD_KEY = 'warmth.away.fold', awayFold = false;
-    try { awayFold = localStorage.getItem(FOLD_KEY) === '1'; } catch (e) { /* 讀不到就照平常展開 */ }
     var awayRes = {}, awayCard = null, awaySched = false, awayMem = {};   // awayMem：這次打開聊天頁已經出現過的（存不進 localStorage 時也不會在同一次重複出現）
     function seenRead() {
       try { var o = JSON.parse(localStorage.getItem(AWAY_KEY) || 'null'); if (o && o.v === 1 && o.m && typeof o.m === 'object' && !Array.isArray(o.m)) return o; } catch (e) { /* 讀不到就當沒看過 */ }
@@ -118,34 +116,46 @@
       return day + hm(at);
     }
     function awayLong(min) { return min >= 2880 ? Math.floor(min / 1440) + ' 天' : min >= 60 ? Math.floor(min / 60) + ' 小時' : min + ' 分鐘'; }
-    var AWAY_IC = { life: 'M12 20c-4.5 0-7-3-7-7 3 0 5 1 7 3 0-5 2-9 6-11 1 5 0 10-6 15z', artifact: 'M5 19l1.2-4.2L15.5 5.5a2 2 0 0 1 2.9 2.9L9.1 17.8zM13.5 7.5l3 3', growth: 'M6 21V4M6 4h10l-2 3.5L16 11H6' };
     function awaySrc(it) { return it.hidden ? 'AI 沒有寫成，只有紀錄' : it.src === 'record' ? '依資料整理' : 'AI 生成'; }
+    // 標題精簡：「寫了一篇短文：題目」→「寫了短文《題目》」、「完成了目標：…」→「完成目標：…」；存著的原文不改
+    function awayTitle(it) {
+      var t = String(it.title || ''), m = it.kind === 'artifact' && /^寫了一篇([^：:]{1,8})[：:](.+)$/.exec(t);
+      if (m) return '寫了' + m[1] + (/^[《「]/.test(m[2]) ? m[2] : '《' + m[2] + '》');
+      return it.kind === 'growth' ? t.replace(/^完成了目標/, '完成目標') : t;
+    }
+    var AWAY_CH = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
     function awayStyle() {
       if (document.getElementById('ywa-css')) return;
       var st = document.createElement('style'); st.id = 'ywa-css';
-      st.textContent = '.ywa{position:relative;z-index:2;flex:none;margin:8px 10px 0;padding:6px 6px 8px 14px;border-radius:20px;background:var(--cr-their,rgba(26,34,70,.86));color:var(--cr-their-ink,#EAF1FF);box-shadow:inset 0 0 0 1px var(--cr-line,rgba(190,215,255,.16)),0 14px 30px -22px rgba(0,0,0,.6);font-size:13.5px;line-height:19px;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}' +
-        '.ywa-hd{position:relative;z-index:1;display:flex;align-items:center;gap:8px;min-height:44px}.ywa-hd b{font-size:15px;line-height:20px;font-weight:800;white-space:nowrap}' +
-        '.ywa-chip{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 8px;border-radius:10px;font-size:11.5px;line-height:16px;font-weight:700;background:var(--c-acc-soft,rgba(143,184,255,.18));color:var(--c-acc-ink,#B9D2FF)}' +
-        '.ywa-n{display:none;font-size:12px;line-height:17px;white-space:nowrap;color:var(--cr-ink-3,rgba(220,230,255,.62))}' +
-        '.ywa-f{margin-left:auto;flex:none;min-width:44px;height:44px;padding:0 8px;border:0;border-radius:22px;background:transparent;color:var(--c-acc-ink,#B9D2FF);display:flex;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.ywa-f:active{background:var(--c-fill-2,rgba(255,255,255,.1))}.ywa-f svg{transform:rotate(180deg)}' +
-        '.ywa.fold{padding:0 6px 0 14px}.ywa.fold .ywa-bd,.ywa.fold .ywa-chip{display:none}.ywa.fold .ywa-n{display:block}.ywa.fold .ywa-f svg{transform:none}' +
-        '@media(prefers-reduced-motion:no-preference){.ywa-f svg{transition:transform .16s ease}}' +
-        '.ywa-x{flex:none;width:44px;height:44px;border:0;border-radius:22px;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.75}.ywa-x:active{background:var(--c-fill-2,rgba(255,255,255,.1))}' +
-        '.ywa-sub{margin:-6px 44px 4px 0;font-size:12px;line-height:17px;color:var(--cr-ink-3,rgba(220,230,255,.62))}' +
-        '.ywa-li{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:0;padding:6px 8px 6px 0;border:0;border-top:1px solid var(--cr-line,rgba(190,215,255,.12));background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}.ywa-li:active{opacity:.7}' +
-        '.ywa-ic{flex:none;width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:var(--c-fill-2,rgba(255,255,255,.1))}' +
-        '.ywa-tx{flex:1;min-width:0;display:flex;flex-direction:column}.ywa-tx b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-        '.ywa-tx span{font-size:12.5px;line-height:17px;color:var(--cr-ink-3,rgba(220,230,255,.7));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-        '.ywa-mt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:11.5px;line-height:15px;color:var(--cr-ink-3,rgba(220,230,255,.62))}.ywa-mt i{font-style:normal;padding:0 6px;border-radius:8px;background:var(--c-fill-2,rgba(255,255,255,.1))}' +
-        '.ywa-go{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin:2px 0 0;border:0;border-top:1px solid var(--cr-line,rgba(190,215,255,.12));background:transparent;color:var(--c-acc-ink,#B9D2FF);font:inherit;font-size:13px;font-weight:700;cursor:pointer}' +
-        '.ywa-note{margin:4px 8px 0 0;font-size:12px;line-height:17px;color:var(--cr-ink-3,rgba(220,230,255,.62))}';
+      st.textContent = '.ywa{position:relative;z-index:2;flex:none;margin:8px 10px 0;border-radius:18px;background:var(--cr-their,rgba(26,34,70,.86));color:var(--cr-their-ink,#EAF1FF);box-shadow:inset 0 0 0 1px var(--cr-line,rgba(190,215,255,.16));font-size:13.5px;line-height:19px;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}' +
+        '.ywa button{margin:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}' +
+        '.ywa-hd{position:relative;z-index:1;display:flex;align-items:center}' +
+        '.ywa .ywa-f{flex:1;min-width:0;min-height:44px;padding:0 0 0 14px;display:flex;align-items:center;gap:8px}.ywa-f b{flex:none;font-size:13.5px;font-weight:650}' +
+        '.ywa-n{flex:1;min-width:0;font-size:12px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--cr-ink-3,rgba(220,230,255,.7))}' +
+        '.ywa-f svg{flex:none;margin:0 6px;opacity:.6;transform:rotate(180deg)}.ywa.fold .ywa-f svg{transform:none}' +
+        '@media(prefers-reduced-motion:no-preference){.ywa-f svg{transition:transform .18s ease}}' +
+        '.ywa .ywa-x{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;opacity:.55}' +
+        '.ywa-bd{padding:0 14px 2px}.ywa.fold .ywa-bd{display:none}' +
+        '.ywa-chip{display:inline-block;margin:0 0 4px;padding:2px 8px;border-radius:9px;font-size:11.5px;line-height:16px;background:var(--c-acc-soft,rgba(143,184,255,.18));color:var(--c-acc-ink,#B9D2FF)}' +
+        '.ywa .ywa-li{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:4px 0}.ywa-li:active,.ywa-go:active{opacity:.6}' +
+        '.ywa-li b{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ywa-li span{flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:var(--cr-ink-3,rgba(220,230,255,.7))}' +
+        '.ywa .ywa-go{display:block;width:100%;min-height:44px;border-top:1px solid var(--cr-line,rgba(190,215,255,.12));color:var(--c-acc-ink,#B9D2FF);font-size:13px;font-weight:600;text-align:center}' +
+        '.ywa-note{margin:0 0 8px;font-size:12px;line-height:17px;color:var(--cr-ink-3,rgba(220,230,255,.7))}';
       document.head.appendChild(st);
     }
     function awayOpen(cid) {
       try { sessionStorage.setItem('warmth.life.char', cid); sessionStorage.setItem('warmth.life.tab', 'exp'); } catch (e) { /* 略過：生命檔案會開上次看的那位 */ }
       W.go('LifeFile.html');
     }
-    // 聊天室上方「目前是示範回覆」那條（os/chat-menu.js 的 .xm-banner，疊在畫面上）出現時，卡片往下讓開，關掉的按鈕才按得到
+    // 紀錄詳情：完整內容、AI 生成或依資料整理、不是 TA 傳的訊息，都寫在這裡
+    function awayDetail(cid, nm, it) {
+      var Q = window.YWQuick; if (!Q || !Q.sheet) { awayOpen(cid); return; }
+      var ctl = Q.sheet({ cls: 'ywa-dt', label: '紀錄詳情', html: '<div class="yq-h"><b>' + escA(awayTitle(it)) + '</b><p>' + escA(awayWhen(it.at)) + ' · ' + escA(awaySrc(it)) + '</p></div>' +
+        (it.hidden || !String(it.detail || '').trim() ? '' : '<p style="margin:4px 4px 0;font-size:15px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere">' + escA(it.detail) + '</p>') +
+        '<p class="yq-note">' + escA(nm) + ' 的模擬生活紀錄，不是 TA 傳給你的訊息。' + (it.hidden ? '這一筆 AI 沒有寫成，只留下做了什麼。' : it.src === 'record' ? '這一筆是依已有的資料整理的。' : '內容是 AI 依 TA 的設定寫的。') + '</p>' +
+        '<div class="yq-row2"><button type="button" class="yq-btn" data-q="all">在生命檔案看全部</button></div>', act: function () { ctl.close(); awayOpen(cid); } });
+    }
+    // 聊天室上方「示範模式」那條（os/chat-menu.js 的 .xm-banner，疊在畫面上）出現時，卡片往下讓開，關掉的按鈕才按得到
     var awayObs = null;
     function awayGap() {
       var el = awayCard && awayCard.el;
@@ -161,40 +171,26 @@
     }
     function awayRemove() { if (awayCard && awayCard.el && awayCard.el.parentNode) awayCard.el.parentNode.removeChild(awayCard.el); }
     function awayBuild(card) {
-      var r = card.r, nm = card.name || 'TA', rows = r.items.slice(0, AWAY_ROWS), more = Math.max(0, r.total - rows.length);
+      var r = card.r, nm = card.name || 'TA', rows = r.items.slice(0, AWAY_ROWS), fold = true;
       var el = document.createElement('section');
-      el.className = 'ywa'; el.id = 'yw-away'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '你不在的時候：' + nm + ' 的模擬生活紀錄');
-      el.innerHTML = '<div class="ywa-hd"><b>你不在的時候</b><span class="ywa-chip">模擬生活紀錄</span><span class="ywa-n">模擬紀錄 ' + r.total + ' 筆</span>' +
-        '<button type="button" class="ywa-f" data-ywa="fold" aria-controls="ywa-bd"><span></span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button>' +
-        '<button type="button" class="ywa-x" data-ywa="close" aria-label="關掉「你不在的時候」"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-        '<div class="ywa-bd" id="ywa-bd"><div class="ywa-sub">你離開了 ' + awayLong(r.awayMin) + '，' + escA(nm) + '的生活模擬這段時間記下 ' + r.total + ' 筆（不是 TA 傳給你的訊息）</div>' +
-        rows.map(function (it) {
-          var line = it.hidden ? '' : String(it.detail || '').replace(/\s+/g, ' ').trim();
-          return '<button type="button" class="ywa-li" data-ywa="open" aria-label="' + escA(it.title + '，' + awayWhen(it.at) + '，' + awaySrc(it) + '，打開生命檔案的經歷') + '">' +
-            '<i class="ywa-ic" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + (AWAY_IC[it.kind] || AWAY_IC.life) + '"/></svg></i>' +
-            '<span class="ywa-tx"><b>' + escA(it.title) + '</b>' + (line ? '<span>' + escA(line) + '</span>' : '') + '</span>' +
-            '<span class="ywa-mt"><span>' + escA(awayWhen(it.at)) + '</span><i>' + escA(awaySrc(it)) + '</i></span></button>';
+      el.className = 'ywa'; el.id = 'yw-away'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', nm + ' 的日常，生活紀錄');
+      el.innerHTML = '<div class="ywa-hd"><button type="button" class="ywa-f" data-ywa="fold" aria-controls="ywa-bd"><b>TA 的日常</b><span class="ywa-n">離開 ' + awayLong(r.awayMin) + ' · ' + r.total + ' 則新紀錄</span>' + AWAY_CH + '</button>' +
+        '<button type="button" class="ywa-x" data-ywa="close" aria-label="關掉 TA 的日常"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+        '<div class="ywa-bd" id="ywa-bd"><span class="ywa-chip">生活紀錄</span>' +
+        rows.map(function (it, i) {
+          return '<button type="button" class="ywa-li" data-ywa="one" data-i="' + i + '" aria-label="' + escA(awayTitle(it) + '，' + awayWhen(it.at) + '，看紀錄詳情') + '"><b>' + escA(awayTitle(it)) + '</b><span>' + escA(awayWhen(it.at)) + '</span></button>';
         }).join('') +
-        '<button type="button" class="ywa-go" data-ywa="open">' + (more ? '還有 ' + more + ' 筆，在生命檔案看全部經歷 ›' : '在生命檔案看經歷 ›') + '</button>' +
+        '<button type="button" class="ywa-go" data-ywa="open">查看全部 ' + r.total + ' 則</button>' +
         (card.mark === 'full' ? '<p class="ywa-note">這台裝置已經記了 ' + AWAY_CAP + ' 位角色「看過了」，沒辦法再記，下次打開可能會再出現一次。</p>'
           : card.mark === 'fail' ? '<p class="ywa-note">這台裝置現在存不了「看過了」（可能是私密瀏覽或空間不足），下次打開可能會再出現一次。</p>' : '') + '</div>';
-      function paintFold() {
-        var f = el.querySelector('.ywa-f');
-        el.classList.toggle('fold', awayFold);
-        f.setAttribute('aria-expanded', String(!awayFold));
-        f.setAttribute('aria-label', (awayFold ? '展開' : '收起') + '「你不在的時候」');
-        f.firstChild.textContent = awayFold ? '展開' : '收起';
-      }
+      function paintFold() { el.classList.toggle('fold', fold); el.querySelector('.ywa-f').setAttribute('aria-expanded', String(!fold)); }
       paintFold();
       el.addEventListener('click', function (e) {
         var b = e.target && e.target.closest ? e.target.closest('[data-ywa]') : null;
         if (!b) return;
         if (b.getAttribute('data-ywa') === 'close') { card.closed = true; awayRemove(); awayCard = null; return; }
-        if (b.getAttribute('data-ywa') === 'fold') {
-          awayFold = !awayFold; paintFold();
-          try { if (awayFold) localStorage.setItem(FOLD_KEY, '1'); else localStorage.removeItem(FOLD_KEY); } catch (e) { /* 存不了：這次照樣收起，下次打開會展開 */ }
-          return;
-        }
+        if (b.getAttribute('data-ywa') === 'fold') { fold = !fold; paintFold(); return; }
+        if (b.getAttribute('data-ywa') === 'one') { awayDetail(card.cid, nm, rows[+b.getAttribute('data-i')]); return; }
         awayOpen(card.cid);
       });
       return el;

@@ -22,7 +22,7 @@
   function actions(c) {
     var l = [];
     if (mine(c)) {
-      l.push({ label: '快捷面板', icon: '✦', run: function () { QC.panel(c.key); } }, { label: '改備註', icon: '✎', run: function () { QC.panel(c.key, 'name'); } }, { label: '改簽名', icon: '❝', run: function () { QC.sig(c.key); } },
+      l.push({ label: '角色快捷', icon: '✦', run: function () { QC.panel(c.key); } }, { label: '改備註', icon: '✎', run: function () { QC.panel(c.key, 'name'); } }, { label: '改簽名', icon: '❝', run: function () { QC.sig(c.key); } },
         { label: muted(c) ? '關閉免打擾' : '免打擾', icon: '◐', run: function () { mute(c); } });
     }
     if (!c.unread && !c.remote) l.push({ label: '標為未讀', icon: '●', run: function () { unread(c.id, true); again(); } });

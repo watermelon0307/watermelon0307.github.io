@@ -55,7 +55,7 @@
       return '<div class="yq-h"><span class="yq-hand">warmth quick</span><b>餘溫快捷中心</b></div><button type="button" class="yq-seek" data-q="spot">' + svg(Q.P.search) + '<span>找功能、角色、聊天記錄</span><kbd>' + esc(Q.showKey(Q.cfg().keys.spot)) + '</kbd></button>' +
         '<div class="yq-sec">' + (h ? esc(h.name) + ' 的工具箱' : '工具箱') + '<button type="button" data-q="p" data-v="box">編輯</button></div>' + tools(Q.box(h && h.id)) +
         '<div class="yq-sec">一鍵換成<button type="button" data-q="p" data-v="flow">編輯</button></div><div class="yq-flows">' + f.map(function (x) { return '<button type="button" data-q="f" data-v="' + esc(x.id) + '" aria-pressed="' + (on === x.id) + '" style="--c:' + (Q.hex(x.c) || '#A9B8F0') + '"><i>' + esc(x.e || '✦') + '</i>' + esc(x.n) + '</button>'; }).join('') + '</div>' + (on ? '<div class="yq-row2"><button type="button" class="yq-btn" data-q="back">還原成之前的設定</button></div>' : '') +
-        '<div class="yq-sec">設定</div>' + li('p', 'more', '聊天工具列', '聊天室上面那一排，排序、隱藏', 'bar') + li('p', 'M8 13V5.500a1.500 1.500 0 0 1 3 0V11m0-1.500a1.500 1.500 0 0 1 3 0V12m0-1a1.500 1.500 0 0 1 3 0v4a6 6 0 0 1-6 6c-2.500 0-3.700-1-5-3.200L4 14.500a1.600 1.600 0 0 1 2.600-1.800L8 14', '手勢', '左滑、右滑、雙擊、長按做什麼', 'ges') + li('p', 'keys', '快捷鍵', '外接鍵盤和電腦', 'keys') + li('p', 'balance', 'Rainbow Float', '浮在畫面上的虹幣小球', 'float', Q.cfg().float.on ? '開' : '') +
+        '<div class="yq-sec">設定</div>' + li('p', 'panel', '快捷面板', '聊天室魔法棒裡的功能：釘選、排序、隱藏', 'bar') + li('p', 'M8 13V5.500a1.500 1.500 0 0 1 3 0V11m0-1.500a1.500 1.500 0 0 1 3 0V12m0-1a1.500 1.500 0 0 1 3 0v4a6 6 0 0 1-6 6c-2.500 0-3.700-1-5-3.200L4 14.500a1.600 1.600 0 0 1 2.600-1.800L8 14', '手勢', '左滑、右滑、雙擊、長按做什麼', 'ges') + li('p', 'keys', '快捷鍵', '外接鍵盤和電腦', 'keys') + li('p', 'balance', 'Rainbow Float', '浮在畫面上的虹幣小球', 'float', Q.cfg().float.on ? '開' : '') +
         '<div class="yq-sec">隨手</div>' + li('p', 'ops', '最近操作', '改過什麼，可以撤銷', 'ops', Q.ops().length || '') + li('p', 'clip', '剪貼簿', '', 'clip') + li('p', 'pad', '浮動記事本', '', 'pad') + li('p', 'lang', '單字卡', '', 'words', arr(Q.cfg().words).length || '') + li('p', 'search', '斜線指令', '在輸入框打 / 就會出現', 'slash') +
         '<button type="button" class="yq-li" data-q="all" aria-expanded="' + all + '"><span>所有功能</span>' + svg(all ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6', 'chev') + '</button>' + (all ? tools(Object.keys(Q.TOOLS).filter(function (k) { return k !== 'more'; })) : '') +
         '<p class="yq-note">這裡的操作都免費。續寫、重新生成、翻譯這類要 AI 的，照聊天原本的價錢，會先問你。</p>';
@@ -67,7 +67,7 @@
     });
   }
 
-  // ---------- 工具箱、工具列 ----------
+  // ---------- 工具箱、快捷面板 ----------
   function boxEdit(id) {
     var h = here(), char = typeof id === 'string' && id ? id : h && h.id, scope = char && arr(Q.char(char).box).length ? 'char' : arr(Q.local().box).length ? 'dev' : 'all', l = Q.box(char).slice(), c;
     function name() { return h && h.id === char ? h.name : Q.char(char).rk || '這位角色'; }
@@ -87,19 +87,30 @@
     });
     c.wire = function () { Q.sortable(c.body.querySelector('[data-s="b"]'), function (o) { l = o; save(); }); }; c.wire();
   }
-  function barEdit() {
-    var c = page('聊天工具列', function () {
-      var b = Q.cfg().bar, l = b.items.filter(function (k) { return Q.TOOLS[k]; });
-      return head('聊天工具列', '聊天室上面那一排，可以左右滑') + tg('on', '顯示工具列', '', b.on !== false) + (b.on !== false ? tg('app', '通訊軟體排版也顯示', 'LINE、微信那九款平常收起來，照原本 App 的樣子', b.app === true) : '') + tg('long', '收合很長的訊息', '超過 900 字先收起來，點一下展開', Q.cfg().long !== false) + '<div class="yq-sec">順序與顯示</div><div data-s="b">' + l.map(function (k) { var t = Q.TOOLS[k], off = b.hide.indexOf(k) >= 0; return '<div class="yq-li" data-i="' + k + '"' + (off ? ' style="opacity:.5"' : '') + '><span class="ic">' + svg(t.p) + '</span><span>' + esc(t.n) + '</span>' + (k === 'more' ? '' : '<button type="button" class="yq-btn s" data-q="hide" data-v="' + k + '" data-fk="h-' + k + '">' + (off ? '顯示' : '隱藏') + '</button>') + HANDLE + '</div>'; }).join('') + '</div><div class="yq-sec">加進來</div><div class="yq-chips">' + Object.keys(Q.TOOLS).filter(function (k) { return l.indexOf(k) < 0; }).map(function (k) { return '<button type="button" class="yq-chip" data-q="add" data-v="' + k + '">' + esc(Q.TOOLS[k].n) + '</button>'; }).join('') + '</div><div class="yq-row2"><button type="button" class="yq-btn" data-q="def">恢復預設</button><button type="button" class="yq-btn" data-q="hub">快捷中心</button></div>';
+  /** 編輯快捷面板：釘選、排序、隱藏、加入。done 有給的話，按「完成」會回到面板 */
+  function barEdit(done) {
+    function items(b) { return b.items.filter(function (k) { return Q.TOOLS[k] && k !== 'more'; }); }
+    var c = page('編輯快捷面板', function () {
+      var b = Q.cfg().bar, l = items(b), pins = arr(b.pins);
+      return head('編輯快捷面板', '拖曳排序；按星星釘到最上面') + '<div data-s="b">' + l.map(function (k) {
+        var t = Q.TOOLS[k], off = b.hide.indexOf(k) >= 0, pin = !off && pins.indexOf(k) >= 0;
+        return '<div class="yq-li" data-i="' + k + '"><span class="ic"' + (off ? ' style="opacity:.45"' : '') + '>' + svg(t.p) + '</span><span' + (off ? ' style="opacity:.5"' : '') + '>' + esc(t.sh || t.n) + '</span>' +
+          (off ? '' : '<button type="button" class="yq-mini yq-pinb" data-q="pin" data-v="' + k + '" data-fk="p-' + k + '" aria-pressed="' + pin + '" aria-label="' + (pin ? '取消釘選 ' : '釘選 ') + esc(t.n) + '">' + svg(Q.P.fav) + '</button>') +
+          '<button type="button" class="yq-btn s" data-q="hide" data-v="' + k + '" data-fk="h-' + k + '">' + (off ? '顯示' : '隱藏') + '</button>' + HANDLE + '</div>';
+      }).join('') + '</div><div class="yq-sec">加進來</div><div class="yq-chips">' + Object.keys(Q.TOOLS).filter(function (k) { return l.indexOf(k) < 0 && k !== 'more'; }).map(function (k) { return '<button type="button" class="yq-chip" data-q="add" data-v="' + k + '">' + esc(Q.TOOLS[k].n) + '</button>'; }).join('') + '</div>' +
+        '<div class="yq-sec">聊天室</div>' + tg('long', '收合很長的訊息', '超過 900 字先收起來，點一下展開', Q.cfg().long !== false) +
+        '<div class="yq-row2"><button type="button" class="yq-btn" data-q="def">恢復預設</button><button type="button" class="yq-btn p" data-q="ok">完成</button></div>';
     }, function (k, b, re) {
-      var o = Object.assign({}, Q.cfg().bar), v = b.getAttribute('data-v');
-      if (k === 'hub') { c.close(); hub(); return; }
+      var o = Object.assign({}, Q.cfg().bar), v = b.getAttribute('data-v'), pins = arr(o.pins);
+      if (k === 'ok') { c.close(); if (typeof done === 'function') done(); return; }
       if (k === 'long') { Q.setCfg({ long: Q.cfg().long === false }); re(); return; }
-      if (k === 'on') o.on = o.on === false; else if (k === 'app') o.app = !o.app; else if (k === 'hide') o.hide = o.hide.indexOf(v) >= 0 ? o.hide.filter(function (x) { return x !== v; }) : o.hide.concat(v);
-      else if (k === 'add') { o.items = o.items.filter(function (x) { return x !== 'more'; }).concat(v, 'more'); o.hide = o.hide.filter(function (x) { return x !== v; }); }
-      Q.setCfg({ bar: k === 'def' ? undefined : o }, '改了聊天工具列'); re();
+      o.items = items(o);
+      if (k === 'pin') o.pins = pins.indexOf(v) >= 0 ? pins.filter(function (x) { return x !== v; }) : pins.concat(v);
+      else if (k === 'hide') { o.hide = o.hide.indexOf(v) >= 0 ? o.hide.filter(function (x) { return x !== v; }) : o.hide.concat(v); }
+      else if (k === 'add') { o.items = o.items.concat(v); o.hide = o.hide.filter(function (x) { return x !== v; }); }
+      Q.setCfg({ bar: k === 'def' ? undefined : o }, '改了快捷面板'); re();
     });
-    c.wire = function () { Q.sortable(c.body.querySelector('[data-s="b"]'), function (l) { Q.setCfg({ bar: Object.assign({}, Q.cfg().bar, { items: l }) }, '排了聊天工具列'); }); }; c.wire();
+    c.wire = function () { Q.sortable(c.body.querySelector('[data-s="b"]'), function (l) { Q.setCfg({ bar: Object.assign({}, Q.cfg().bar, { items: l }) }, '排了快捷面板'); }); }; c.wire();
   }
 
   // ---------- 手勢 ----------
@@ -108,7 +119,7 @@
     page('手勢', function () {
       var g = Q.cfg().ges, one = function (k, t, l) { return '<div class="yq-sec">' + t + '</div>' + chips('g-' + k, l, g[k]); };
       return head('手勢', '在消息列表和聊天室頂端') + '<div class="yq-sec">往左滑<em>最多三個</em></div><div class="yq-chips">' + S.map(function (x) { return '<button type="button" class="yq-chip" data-q="sl" data-v="' + x[0] + '" aria-pressed="' + (g.swipeL.indexOf(x[0]) >= 0) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-        one('swipeR', '往右滑', [['read', '已讀／未讀'], ['pin', '置頂'], ['off', '不用']]) + one('dbl', '雙擊頭像', [['card', '角色名片'], ['panel', '快捷面板'], ['off', '不用']]) + one('name', '長按名字', [['remark', '改備註'], ['off', '原本的選單']]) + one('sig', '點簽名', [['sig', '改簽名'], ['off', '不用']]) + one('blank', '長按空白處', [['batch', '批量管理'], ['off', '不用']]) + one('pull', '往下拉', [['search', '搜尋'], ['off', '不用']]) +
+        one('swipeR', '往右滑', [['read', '已讀／未讀'], ['pin', '置頂'], ['off', '不用']]) + one('dbl', '雙擊頭像', [['card', '角色名片'], ['panel', '角色快捷'], ['off', '不用']]) + one('name', '長按名字', [['remark', '改備註'], ['off', '原本的選單']]) + one('sig', '點簽名', [['sig', '改簽名'], ['off', '不用']]) + one('blank', '長按空白處', [['batch', '批量管理'], ['off', '不用']]) + one('pull', '往下拉', [['search', '搜尋'], ['off', '不用']]) +
         '<p class="yq-note">右滑從畫面最左邊開始的那一段留給手機的返回手勢。長按整列一直是完整選單，刪除也在裡面。</p><div class="yq-row2"><button type="button" class="yq-btn" data-q="def">恢復預設</button></div>';
     }, function (k, b, re) {
       var g = Object.assign({}, Q.cfg().ges), v = b.getAttribute('data-v');
@@ -140,7 +151,8 @@
     if (!onChat() && a.id !== 'spot' && a.id !== 'note') return;
     e.preventDefault(); e.stopPropagation();
     if (a.id === 'spot') spot(); else if (a.id === 'note') pad(); else if (a.id === 'tab') withChat(function (q) { q.tab(a.n); });
-    else run({ theme: 'theme', memory: 'memory', save: 'save', find: 'search', panel: 'panel' }[a.id]);
+    else if (a.id === 'panel') withChat(function (c) { c.quick(); });
+    else run({ theme: 'theme', memory: 'memory', save: 'save', find: 'search' }[a.id]);
   }
 
   // ================= 全域搜尋 =================
@@ -193,14 +205,11 @@
     nonotify: [function () { return Pf() ? Pf().read().notify !== false : null; }, function () { if (Pf()) Pf().save({ notify: false }); }, function (v) { if (Pf()) Pf().save({ notify: v !== false }); }],
     volume: [function () { return window.__ywAudio && window.__ywAudio.level; }, function () { if (window.__ywAudio && window.__ywAudio.setVolume) window.__ywAudio.setVolume(Math.min(0.3, window.__ywAudio.level)); }, function (v) { if (window.__ywAudio && typeof v === 'number') window.__ywAudio.setVolume(v); }],
     big: [function () { return lookFs(); }, function () { lookFs('l'); }, function (v) { lookFs(v || 'm'); }],
-    nobar: [function () { return Q.cfg().bar.on !== false; }, function () { bar(false); }, function (v) { bar(v); }],
-    bar: [function () { return Q.cfg().bar.on !== false; }, function () { bar(true); }, function (v) { bar(v); }],
     short: [function () { return window.YWLen && window.YWLen.get(); }, function () { if (window.YWLen) window.YWLen.set('minimal'); }, function (v) { if (window.YWLen && v) window.YWLen.set(v); }],
     long: [function () { return window.YWLen && window.YWLen.get(); }, function () { if (window.YWLen) window.YWLen.set('novel'); }, function (v) { if (window.YWLen && v) window.YWLen.set(v); }]
   };
   // 會帶你去別的地方的步驟：列出來讓你自己按
   var OPEN = { limit: function () { run('limit'); }, model: function () { run('model'); }, save: function () { run('save'); }, trans: function () { run('lang'); }, notes: function () { go('Notes.dc.html'); }, card: function () { withChat(function (c) { c.card(); }); }, voice: function () { run('voice'); }, trpg: function () { go('TrpgClub.html'); }, focus: function () { if (window.WarmthToolbox) window.WarmthToolbox.open('focus'); } };
-  function bar(on) { Q.setCfg({ bar: Object.assign({}, Q.cfg().bar, { on: !!on }) }); }
   function flowRun(id) {
     var f = Q.flows().filter(function (x) { return x.id === id; })[0]; if (!f) return;
     if (obj(Q.local().flow).id) flowBack(true);

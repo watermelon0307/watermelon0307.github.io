@@ -1411,7 +1411,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 ## 7ba. WARMTH QUICK 快捷中心（2026-12-23）
 
 - 說明、檔案、規則、還沒做的都在 [docs/quick.md](docs/quick.md)。外殼 `yw-quick.js`，聊天頁 `os/quick-chat.js`、`os/quick-list.js`，共用 `yw-quick-core.js`。
-- 聊天右上角的魔杖改成**點一下開主題長條**，長按才是原本的「快速美化」。列表左滑預設是置頂／免打擾／封存，刪除移到長按選單（手勢可以在快捷中心改）。
+- 聊天右上角的魔法棒是**快捷面板**（v1724 起；點一下展開、長按自訂，見 `docs/quick.md`）。主題長條是裡面的「主題」。聊天室上方的「TA 的日常」預設收合，來源與內文只在「紀錄詳情」。列表左滑預設是置頂／免打擾／封存，刪除移到長按選單（手勢可以在快捷中心改）。
 - 備註、簽名、標籤都**和人設分開存**；要在別的地方顯示角色名字，用 `YWQuick.nameOf(id, 原名)`、`YWQuick.sigLine(id, 原簽名)`。
 - 測試：`node tools/quick-test/quick.test.mjs`、`quick.e2e.mjs`。
 

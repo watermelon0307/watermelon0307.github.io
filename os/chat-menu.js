@@ -795,7 +795,7 @@
     }
     var banner = document.createElement('div');
     banner.className = 'xm-banner'; banner.hidden = true; banner.setAttribute('role', 'status');
-    banner.innerHTML = '<i aria-hidden="true"></i><span>目前是<b>示範回覆</b>：還沒設定 AI，TA 的回覆是固定的</span><button type="button" data-ban="go">去設定</button><button type="button" data-ban="x" aria-label="先不要">✕</button>';
+    banner.innerHTML = '<i aria-hidden="true"></i><span><b>示範模式</b> · 尚未設定 AI</span><button type="button" data-ban="go">設定</button><button type="button" data-ban="x" aria-label="先不要">✕</button>';
     root.appendChild(banner);
     var bannerOff = false; try { bannerOff = sessionStorage.getItem('xm.banner.off') === '1'; } catch (e) { bannerOff = false; }
     banner.addEventListener('click', function (e) {
@@ -942,7 +942,7 @@
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); mountName(sheet); return; }
           if (k === 'memfile' || k === 'memsum') { closeSheet(); W.go('MemFile.html#' + (k === 'memsum' ? 'sum&' : '') + 'c=' + encodeURIComponent(ch.id)); return; }
           if (k === 'chapters') { closeSheet(); inst.__chapters(who); return; }
-          if (k === 'look') { closeSheet(); inst.setState({ prof: false }); inst.renderVals().lkOpen(); return; }
+          if (k === 'look') { closeSheet(); inst.setState({ prof: false }); inst.lkOpen(); return; }
           if (k === 'vskin') { closeSheet(); inst.__voiceSkin(who); return; }
           if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }

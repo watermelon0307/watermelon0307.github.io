@@ -488,7 +488,7 @@
       row('cs-sing', '唱歌的聲音', singSum(ch)) +   // 自己架的唱歌服務（os/Sing.html、sing.js）
       row('cs-mem', '記憶', E.home && typeof E.home.memoryCount === 'number' ? 'TA 現在記得 ' + E.home.memoryCount + ' 件事' : 'TA 記得的事、眼中的你') +
       row('cs-chatset', '聊天設定', chatSetSum(ch)) +
-      row('cs-look', '聊天背景與氣泡', '進聊天室後，按右上角的「快速美化」') + '</div>';
+      row('cs-look', '聊天背景與氣泡', '進聊天室後，按右上角的魔法棒 →「主題」') + '</div>';
     if (!E.locked) {
       h += '<div class="cr-card"><h3 class="ce-h">匯出已儲存的角色設定</h3><p>兩種 JSON 都不附聊天、記憶、圖片、語音或世界書。V2 僅含名稱、背景、人格、場景、開場白、標籤與正向對話示例。</p>' +
         '<div class="ce-two"><button class="cr-btn ce-b" data-act="cs-warmth">餘溫角色設定</button><button class="cr-btn ce-b" data-act="cs-v2">角色卡 V2</button></div></div>';
