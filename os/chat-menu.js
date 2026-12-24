@@ -1276,6 +1276,7 @@
 
     // ---------- 搜尋：關鍵字（全部聊天）＋日期 ----------
     function keys() { var L = live(); return L && L.convOf ? Object.keys(L.convOf) : []; }
+    inst.__findInChat = function () { openSearch('', inst.state.who); };   // Discord 那一款頂列的放大鏡
     function openSearch(q0, scope) {
       const who = typeof scope === "string" ? scope : "";
       var today = new Date(), iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');

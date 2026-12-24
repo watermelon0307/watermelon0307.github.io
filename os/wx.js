@@ -882,32 +882,33 @@
 
     // A–Z 索引列
     var bubble = null;
-    function scrubAt(x) {
+    // 平常是下面一條橫的；微信那一款是右邊一條直的（比寬還高），照直的方向找
+    function scrubAt(x, y) {
       var bar = panes.contacts.querySelector('.wx-scrub'); if (!bar) return;
-      var spans = bar.querySelectorAll('span'), r = bar.getBoundingClientRect(), best = null, bd = 1e9;
-      Array.prototype.forEach.call(spans, function (s) { var sr = s.getBoundingClientRect(), d = Math.abs(sr.left + sr.width / 2 - x); s.classList.remove('hot'); if (d < bd) { bd = d; best = s; } });
+      var spans = bar.querySelectorAll('span'), r = bar.getBoundingClientRect(), best = null, bd = 1e9, up = r.height > r.width;
+      Array.prototype.forEach.call(spans, function (s) { var sr = s.getBoundingClientRect(), d = up ? Math.abs(sr.top + sr.height / 2 - y) : Math.abs(sr.left + sr.width / 2 - x); s.classList.remove('hot'); if (d < bd) { bd = d; best = s; } });
       if (!best) return;
       best.classList.add('hot');
       var L = best.textContent, sec = panes.contacts.querySelector('.wx-scroll [data-letter="' + L + '"]');
       bubble = bubble || panes.contacts.querySelector('.wx-bubble');
       var scale = r.width / bar.offsetWidth || 1, br = best.getBoundingClientRect();
-      bubble.textContent = L; bubble.style.left = ((br.left + br.width / 2 - panes.contacts.getBoundingClientRect().left) / scale) + 'px'; bubble.classList.add('on');
+      var pr = panes.contacts.getBoundingClientRect(); bubble.textContent = L; bubble.style.left = up ? '' : ((br.left + br.width / 2 - pr.left) / scale) + 'px'; bubble.style.top = up ? ((br.top + br.height / 2 - pr.top) / scale) + 'px' : ''; bubble.classList.add('on');
       bar.setAttribute('aria-valuetext', L);
       if (sec) { var sc = panes.contacts.firstChild; sc.scrollTop = sec.offsetTop - 10; }
     }
     function scrubEnd() { var bar = panes.contacts.querySelector('.wx-scrub'); if (bar) Array.prototype.forEach.call(bar.querySelectorAll('span'), function (s) { s.classList.remove('hot'); }); if (bubble) bubble.classList.remove('on'); }
     var scrubbing = false;
-    panes.contacts.addEventListener('pointerdown', function (e) { var bar = e.target.closest && e.target.closest('.wx-scrub'); if (!bar) return; scrubbing = true; try { bar.setPointerCapture(e.pointerId); } catch (er) {} scrubAt(e.clientX); });
-    panes.contacts.addEventListener('pointermove', function (e) { if (scrubbing) scrubAt(e.clientX); });
+    panes.contacts.addEventListener('pointerdown', function (e) { var bar = e.target.closest && e.target.closest('.wx-scrub'); if (!bar) return; scrubbing = true; try { bar.setPointerCapture(e.pointerId); } catch (er) {} scrubAt(e.clientX, e.clientY); });
+    panes.contacts.addEventListener('pointermove', function (e) { if (scrubbing) scrubAt(e.clientX, e.clientY); });
     ['pointerup', 'pointercancel'].forEach(function (t) { panes.contacts.addEventListener(t, function () { if (scrubbing) { scrubbing = false; setTimeout(scrubEnd, 350); } }); });
     panes.contacts.addEventListener('keydown', function (e) {
-      var bar = e.target.closest && e.target.closest('.wx-scrub'); if (!bar || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+      var bar = e.target.closest && e.target.closest('.wx-scrub'); if (!bar || !/^Arrow/.test(e.key)) return;
       e.preventDefault();
       var have = Array.prototype.filter.call(bar.querySelectorAll('span'), function (s) { return s.classList.contains('has'); });
       if (!have.length) return;
       var cur = bar.getAttribute('aria-valuetext'), i = have.map(function (s) { return s.textContent; }).indexOf(cur);
-      i = e.key === 'ArrowRight' ? Math.min(have.length - 1, i + 1) : Math.max(0, i - 1);
-      var sr = have[i].getBoundingClientRect(); scrubAt(sr.left + sr.width / 2); setTimeout(scrubEnd, 500);
+      i = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? Math.min(have.length - 1, i + 1) : Math.max(0, i - 1);
+      var sr = have[i].getBoundingClientRect(); scrubAt(sr.left + sr.width / 2, sr.top + sr.height / 2); setTimeout(scrubEnd, 500);
     });
 
     // 資料變了就重畫（新訊息、未讀、正在輸入、播放進度）；聊天室打開時把分頁列藏起來

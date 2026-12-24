@@ -1,0 +1,169 @@
+/* 微信排版的朋友圈（資料在 os/moments-wechat.js，畫面在 Moments.dc.html 的 wx.* 區塊）。
+   尺寸照 iOS 微信的截圖量：頁底 #191919、封面 330 高、頭像 73、動態頭像 40、連結藍 #7D90A9、灰塊 #202020。 */
+html.wk[data-chat-style="green"] #mroot.wxm{--wx-p:#FFFFFF;--wx-b:#F3F3F5;--wx-t:#191919;--wx-l:#576B95;--wx-g:#737373;--wx-i:#737373;--wx-h:#E5E5E5;--wx-f:#EDEDED;--wx-bar:#EDEDED;--wx-k:#F7F7F7;--wx-c:#4C4C4C}
+html.wk.wk-night[data-chat-style="green"] #mroot.wxm{--wx-p:#191919;--wx-b:#202020;--wx-t:#D1D1D1;--wx-l:#7D90A9;--wx-g:#8A8A8A;--wx-i:#7D90A9;--wx-h:#2A2A2A;--wx-f:#2C2C2C;--wx-bar:#111111;--wx-k:#202020;--wx-c:#3A3A3A}
+html.wk[data-chat-style="green"] #mroot.wxm.wxm-time #mfeed{padding:0 0 40px;background:var(--wx-p)}
+html.wk[data-chat-style="green"] #mroot.wxm.wxm-time :is(#mfeed > .hdr,#mfeed > .lab:not(:has([aria-pressed])):not([style*="margin-top"]),#mgbar,#mfeed > .pc,#mfeed > .sts,.tb,.dock){display:none!important}
+html.wk[data-chat-style="green"] #mroot.wxm #mfeed > .lab{margin:0;padding:12px 16px 0;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm.wxm-time #mfeed > .fold{margin:0;padding:12px 16px;border-radius:0;box-shadow:inset 0 -.5px 0 var(--wx-h);background:none}
+html.wk[data-chat-style="green"] #mroot.wxm #mfeed > .pull{padding-top:44px;margin-top:-44px;background:#111}
+html.wk[data-chat-style="green"] #mroot.wxm #mfeed > .pull[style*="height: 0px"]{padding:0;margin:0}
+/* 上面那一條：在封面上是白圖示，捲過封面變成實色 */
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-bar{position:absolute;left:0;right:0;top:0;z-index:48;display:flex;align-items:center;height:48px;padding:0 4px;color:#fff}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-bar button{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;filter:drop-shadow(0 0 2px rgba(0,0,0,.45))}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-bar b{flex:1;font-size:17px;font-weight:500;text-align:center;padding-left:44px;opacity:0;transition:opacity .15s}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-bar.solid{background:var(--wx-bar);color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-bar.solid b{opacity:1}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-bar.solid button{filter:none}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-bar .n{position:absolute;right:2px;top:3px;min-width:18px;height:18px;box-sizing:border-box;padding:0 5px;border-radius:9px;font:500 12px/18px var(--c-sans);text-align:center;background:#FA5151;color:#fff}
+/* 封面 */
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-cov{position:relative;height:330px;margin-bottom:40px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-cov:has(+ .wxm-sig){margin-bottom:0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-ci{position:absolute;inset:0;width:100%;border-radius:0;transform:none!important}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-cov::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,rgba(0,0,0,.36));pointer-events:none}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-id{position:absolute;right:16px;bottom:-24px;z-index:1;display:flex;align-items:flex-start;gap:20px;pointer-events:none}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-id b{max-width:240px;margin-top:17px;font-size:20px;line-height:28px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-face{flex:none;width:73px;height:73px;border-radius:7px;display:grid;place-items:center;font-size:26px;font-weight:500;pointer-events:auto}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-sig{margin:34px 16px 14px;padding-left:80px;text-align:right;font-size:14px;line-height:20px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-un{display:block;min-width:180px;margin:12px auto 16px;min-height:44px;padding:0 24px;border-radius:5px;background:var(--wx-c);color:#fff;font-size:15px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-sts{display:flex;gap:14px;overflow-x:auto;padding:2px 16px 14px;box-shadow:inset 0 -.5px 0 var(--wx-h)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-sts button{flex:none;display:grid;justify-items:center;gap:5px;width:56px;font-size:12px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-sts button > span{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-sts i{display:grid;place-items:center;width:54px;height:54px;border-radius:8px;font-style:normal}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-sts .wxm-av{width:50px;height:50px;border-radius:6px;box-shadow:0 0 0 2px var(--wx-p)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-av{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:4px;font-size:15px;font-weight:500}
+/* 一則動態 */
+html.wk[data-chat-style="green"] #mroot.wxm article.card.gl.gl{position:relative;display:flex;flex-direction:column;align-items:flex-start;margin:0;padding:14px 16px 13px 68px;border-radius:0;background:var(--wx-p);border:0;box-shadow:inset 0 -.5px 0 var(--wx-h);color:var(--wx-t);-webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card :is(.ch,.ch > div){display:contents}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .ch > .av{position:absolute;left:16px;top:15px;width:40px;height:40px;border-radius:4px!important;font-size:17px;font-weight:500;box-shadow:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .cn{font-size:17px;line-height:22px;font-weight:500;color:var(--wx-l)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .tx{margin-top:3px;font-size:17px;line-height:24px;color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .more{position:relative;margin-top:3px;font-size:16px;font-weight:400;color:var(--wx-l)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .more::after{content:"";position:absolute;inset:-10px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card > :is(.tx,.more,.moodc,.diary,.grid,.vpost,.mus,.chk,.achc,.stage,.ofl,.rcpt,.ma,.poll,.qa,.stc,.rp){order:1}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .grid{width:270px;max-width:100%;gap:5px;margin-top:9px;border-radius:0}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .grid button{height:auto!important;aspect-ratio:1;border-radius:0}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .grid[style*="repeat(2"]{width:178px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .grid[style*=": 1fr"]{width:180px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .grid[style*=": 1fr"] button{aspect-ratio:3/4}
+html.wk[data-chat-style="green"] #mroot.wxm article.card > :is(.moodc,.diary,.vpost,.mus,.chk,.achc,.rcpt,.poll,.qa,.stc,.rp){align-self:stretch;margin-top:9px;border-radius:4px;box-shadow:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card > :is(.mus,.chk,.achc,.rcpt,.poll,.qa,.stc,.rp){background:var(--wx-k);border:0}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .poll .po{border-radius:4px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .cm{order:5;box-sizing:border-box;align-self:stretch;min-height:22px;margin-top:10px;padding-right:48px;font-size:14px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .pin{padding:0;background:none;border:0;font-size:14px;font-weight:400;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .ch > .ib{order:6;align-self:flex-end;width:32px;height:20px;margin-top:-21px;border-radius:4px;background:var(--wx-k);box-shadow:none;color:var(--wx-i)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .ch > .ib::after{inset:-13px -8px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .ch > .ib svg{width:20px;height:20px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .ch > .ib path{d:path("M7.5 12h.01M16.5 12h.01")}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts{display:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card[data-wxp] .acts{order:6;align-self:flex-end;display:flex;gap:0;height:40px;margin:-30px 42px -10px 0;padding:0;border:0;border-radius:5px;background:var(--wx-c);animation:wxm-in .16s ease-out both;transform-origin:100% 50%;position:relative;z-index:3}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts > span{display:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act{display:flex;align-items:center;justify-content:center;gap:2px;min-width:74px;height:40px;padding:0 8px;border-radius:0;font-size:0;font-weight:400;color:#fff!important}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:.5px;background:rgba(0,0,0,.35)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act:first-child::before{content:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act svg{width:18px;height:18px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act::after{position:static;content:"讚";font-size:14px}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act[aria-label="按讚"][aria-pressed="true"]::after{content:"取消"}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act[aria-label="評論"]::after{content:"評論"}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act[aria-label="收藏"]{display:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act[aria-label="分享"]::after{content:"更多"}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .acts .act[aria-label="分享"] svg{display:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .soc{order:8;position:relative;box-sizing:border-box;align-self:stretch;margin-top:11px;padding:4px 0;border-radius:4px;background:var(--wx-k)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .soc::before{content:"";position:absolute;left:10px;top:-5px;border:solid transparent;border-width:0 6px 5px;border-bottom-color:var(--wx-k)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .soc .lk{display:flex;gap:6px;padding:2px 9px;font-size:15px;line-height:21px;font-weight:500;color:var(--wx-l)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .soc .lk svg{width:15px;height:15px;margin-top:3px;fill:none;stroke:currentColor;stroke-width:1.8}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .soc .lk path{fill:none}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .soc .lk span{color:inherit;font-size:inherit}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .soc .sep{height:.5px;margin:4px 0;background:var(--wx-h)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .cmt{display:block;width:100%;padding:2px 9px;font-size:15px;line-height:21px;text-align:left;color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm article.card .cmt b{font-weight:500;color:var(--wx-l)}
+/* 個人相冊 */
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-page{position:absolute;inset:0;z-index:58;overflow-y:auto;background:var(--wx-p);color:var(--wx-t);animation:wxm-pg .3s cubic-bezier(.2,.9,.25,1) both}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-page > .wxm-bar{position:sticky;margin-bottom:-48px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-fm:not(:nth-of-type(2)){display:none}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-rows{padding:0 16px 30px 24px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-row{display:flex;align-items:flex-start;padding:3px 0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-row.first{margin-top:20px;padding-top:21px;border-top:.5px solid var(--wx-h)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-row.first:first-child{margin-top:16px;border-top:0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-row.ontop{align-items:center}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-day{flex:none;width:72px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-day b{display:block;font-size:20px;line-height:26px;font-weight:500}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-day small{display:block;font-size:12px;line-height:16px;color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-day small:empty{display:none}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-day em{display:block;margin-bottom:6px;font-size:13px;font-style:normal;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-new{display:flex;gap:4px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-new button{display:grid;align-content:center;justify-items:center;gap:7px;width:102px;height:102px;background:var(--wx-k);color:var(--wx-i);font-size:12px;border-radius:0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-p{flex:1;min-width:0;display:flex;gap:8px;min-height:44px;text-align:left;color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-th{position:relative;flex:none;display:grid;gap:2px;width:102px;height:102px;overflow:hidden}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-th i{min-width:0;min-height:0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-th.n2,html.wk[data-chat-style="green"] #mroot.wxm .wxm-th.n3{grid-template-columns:1fr 1fr}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-th.n3 i:first-child{grid-row:span 2}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-th.n4{grid-template:1fr 1fr/1fr 1fr}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-th u{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.2)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-ki{flex:none;display:grid;place-items:center;width:40px;height:40px;background:var(--wx-k);color:var(--wx-i)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-tx{flex:1;min-width:0;display:flex;flex-direction:column;font-size:17px;line-height:25px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-tx .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-tx .x{font-size:14px;line-height:20px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-tx small{margin-top:auto;font-size:12px;line-height:18px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-tx small:empty{display:none}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-none{padding:40px 0;text-align:center;font-size:14px;color:var(--wx-g)}
+/* 詳情：原本的半張面板變成一整頁 */
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"]{left:0;right:0;top:0;bottom:0;max-height:none;display:flex;flex-direction:column;padding:0!important;border-radius:0;background:var(--wx-p)!important;box-shadow:none;border:0;color:var(--wx-t);animation:wxm-pg .3s cubic-bezier(.2,.9,.25,1) both}
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"] > .grab{display:none}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-hd{position:sticky;top:0;z-index:4;flex:none;display:flex;align-items:center;height:48px;padding:0 4px;background:var(--wx-bar);color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-hd b{flex:1;text-align:center;font-size:17px;font-weight:500}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-hd button{display:grid;place-items:center;width:44px;height:44px}
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"] article.card.gl.gl{flex:none;padding:14px 14px 0 62px;box-shadow:none;content-visibility:visible}
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"] article.card .ch > .av{left:12px}
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"] article.card :is(.soc,.cm > span:first-child){display:none}
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"] article.card .cm{min-height:0;margin-top:4px}
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"] article.card .ch > .ib{margin:0 0 -28px;transform:translateY(8px)}
+html.wk[data-chat-style="green"] #mroot.wxm .sheet[aria-label="動態"] article.card[data-wxp] .acts{margin:8px 42px -48px 0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-men,html.wk[data-chat-style="green"] #mroot.wxm .wxm-when{flex:none;padding:5px 60px 0 62px;font-size:14px;line-height:20px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-when{display:flex;align-items:center;gap:8px;min-height:20px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-when button{position:relative;display:grid;color:var(--wx-i)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-when button::after{content:"";position:absolute;inset:-14px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-pin{flex:none;display:flex;align-items:center;gap:15px;margin:12px 12px 0;padding:9px 12px 9px 15px;border-radius:4px;background:var(--wx-b);font-size:13px;line-height:17px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-pin svg{flex:none;color:#D9A400}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-pin span{flex:1}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-pin button{position:relative;flex:none;height:32px;padding:0 14px;border-radius:4px;background:var(--wx-f);font-size:13px;color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-pin button::after{content:"";position:absolute;inset:-6px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc{flex:none;margin:9px 12px 20px;border-radius:5px;background:var(--wx-b)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc > div{display:flex;gap:16px;padding:8px 10px 8px 16px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc > div + div{border-top:.5px solid var(--wx-h)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc > div > svg{flex:none;margin-top:9px;color:var(--wx-i)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc > div > div{flex:1;min-width:0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .l > div{display:flex;flex-wrap:wrap;gap:8px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .l button{position:relative}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .l button::after{content:"";position:absolute;inset:-4px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .i{display:flex;gap:6px;width:100%;padding:5px 0 7px;text-align:left}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .i + .i{padding-top:12px;box-shadow:inset 0 .5px 0 var(--wx-h)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .i > span:last-child{flex:1;min-width:0}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .h{display:flex;align-items:baseline;gap:8px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc b{font-weight:500;color:var(--wx-l)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .h b{flex:1;font-size:15px;line-height:20px}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .h small{font-size:12px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .t{display:block;margin-top:3px;font-size:15px;line-height:21px;color:var(--wx-t);overflow-wrap:anywhere}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-soc .y{padding:8px 0;font-size:14px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-say{position:sticky;bottom:0;z-index:4;flex:none;display:flex;align-items:center;gap:8px;margin-top:auto;padding:8px 8px 30px;background:var(--wx-k);box-shadow:inset 0 .5px 0 var(--wx-h)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-say button:first-child{flex:1;height:44px;padding:0 12px;border-radius:5px;background:var(--wx-f);text-align:left;font-size:16px;color:var(--wx-g)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-say .e{display:grid;place-items:center;width:44px;height:44px;color:var(--wx-t)}
+/* 寫評論：貼著鍵盤的一整條 */
+html.wk[data-chat-style="green"] #mroot.wxm .rb{left:0;right:0;padding:8px;border-radius:0;background:var(--wx-k);box-shadow:inset 0 .5px 0 var(--wx-h);border:0;color:var(--wx-t);-webkit-backdrop-filter:none;backdrop-filter:none;margin-bottom:-8px}
+html.wk[data-chat-style="green"] #mroot.wxm .rb .field{border-radius:5px;background:var(--wx-f);font-size:16px}
+html.wk[data-chat-style="green"] #mroot.wxm .rb .send{background:none;box-shadow:none;border:0;color:var(--wx-t)}
+html.wk[data-chat-style="green"] #mroot.wxm .rb .send[aria-label="送出"][aria-pressed="true"]{background:#07C160;color:#fff;border-radius:5px}
+html.wk[data-chat-style="green"] #mroot.wxm.wxm-dt .rb{z-index:63}
+html.wk[data-chat-style="green"] #mroot.wxm.wxm-dt #kbroot{z-index:64}
+html.wk[data-chat-style="green"] #mroot.wxm.wxm-dt .shbk[style*="z-index: 54"]{z-index:62!important}
+/* 選單 */
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-as{position:absolute;left:0;right:0;bottom:0;z-index:87;border-radius:12px 12px 0 0;overflow:hidden;background:var(--wx-b);color:var(--wx-t);animation:wxm-up .26s cubic-bezier(.2,.9,.25,1) both}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-as > div{max-height:560px;overflow-y:auto;margin-bottom:8px;background:var(--wx-p)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-as button{display:block;width:100%;height:54px;font-size:17px;background:var(--wx-p)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-as > div button + button{box-shadow:inset 0 .5px 0 var(--wx-h)}
+html.wk[data-chat-style="green"] #mroot.wxm .wxm-as > button{height:78px;padding-bottom:24px}
+html.wk[data-chat-style="green"] #mroot.wxm.wxm-time .comp{background:var(--wx-p);-webkit-backdrop-filter:none;backdrop-filter:none}
+@keyframes wxm-in{from{opacity:0;transform:scaleX(.3)}}
+@keyframes wxm-pg{from{transform:translateX(100%)}}
+@keyframes wxm-up{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){html.wk[data-chat-style="green"] #mroot.wxm :is(.wxm-page,.wxm-as,.sheet[aria-label="動態"],article.card[data-wxp] .acts){animation:none!important}}
