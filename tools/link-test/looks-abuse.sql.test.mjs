@@ -443,6 +443,36 @@ await withRoomDatabase(null, async ({ db, connect: open, session: seat }) => {
     } finally { await run('delete from public.warmth_link_holds') }
   })
 
+  await step('暫停發言的帳號，不能把事先存好、沒戴過的字一套一套換上來講；本來就戴著的照舊', async () => {
+    const [a, b] = await crew('存了好幾套的人', '看得到的人'), room = await pal(a, b), say = (v) => J({ frame: { cfg: { text: { on: true, v } } } }), [now, day, bound, hid1, hid2] = [0, 1, 2, 3, 4].map(() => id()), seen = async (r = null) => (await worn(b, a, r))?.frame?.cfg?.text?.v
+    for (const [s, v] of [[now, '平常的'], [day, '白天的'], [bound, '聊天室的'], [hid1, '你們都很笨'], [hid2, '滾出去']]) await a.call('wear_set', s, v, say(v)); await a.call('wear', say('平常的')); await a.call('wear_room', room, 'set', null, bound)
+    await run("insert into public.warmth_link_holds(user_id, level, reason) values ($1, 'mute', '測試')", a.id)
+    try {
+      for (const v of ['你們都很笨', '滾出去']) await fails(a.call('wear', say(v)), 'LINK_HELD'); await fails(a.call('wear_room', room, 'set', null, hid1), 'LINK_HELD'); await fails(a.call('wear_auto', J({ on: true, day, night: hid2 })), 'LINK_HELD'); await fails(a.call('wear_set', bound, '改掉', say('滾出去')), 'LINK_HELD')
+      assert.deepEqual([await seen(), await seen(room)], ['平常的', '聊天室的']); await a.call('wear', say('聊天室的')); await a.call('wear', say('平常的')).then(() => assert.fail('換掉之後就不是大家看得到的了'), (e) => assert.match(e.message, /^LINK_HELD/))
+      await a.call('wear', J({ frame: { src: 'sweet-9-2' } })); await a.call('wear_room', room, 'set', null, null); await a.call('wear_auto', J({ on: false, day, night: hid2 })); await a.call('wear_set_drop', hid1); assert.deepEqual([await seen(), await seen(room)], [undefined, undefined], '換成沒有字的、拿掉、刪掉都可以')
+    } finally { await run('delete from public.warmth_link_holds') }
+    await a.call('wear_auto', J({ on: true, day, night: day })); assert.equal(await seen(), '白天的', '解除之後照常')
+  })
+
+  await step('暫停發言的帳號，不能把以前刪掉的字放回來；處分之後按錯刪掉的救得回來', async () => {
+    const [a, b] = await crew('被暫停的人', '同群的人'), g = await group(b, '放回來群', a), t = await b.put(g, 'talk', 'topic', { title: 'NANA', data: { key: 'w:nana@anime' } }), at = async (x) => (await b.get(x.id))?.gone !== true
+    const mk = async () => [await a.put(g, 'talk', 'post', { parent: t.id, body: '你們都很笨' }), await a.put(g, 'faq', 'ask', { title: '你們都很笨' }), await a.put(g, 'library', 'pitch', { title: 'NANA', body: '你們都很笨' }), await a.put(g, 'todo', 'task', { title: '你們都很笨' })], old = await mk(), now = await mk()
+    for (const x of old) await a.drop(x.id); await run("insert into public.warmth_link_holds(user_id, level, reason) values ($1, 'mute', '測試')", a.id)
+    try { for (const x of old) { await fails(a.back(x.id), 'LINK_HELD', x.app); assert.equal(await at(x), false) } for (const x of now) { await a.drop(x.id); await a.back(x.id); assert.equal(await at(x), true, x.app) } } finally { await run('delete from public.warmth_link_holds') }
+    for (const x of old) { await a.back(x.id); assert.equal(await at(x), true, '解除之後照常') }
+    // 沒有字的照片、朋友圈的動態也一樣；群主放回別人的、勾完重複的待辦（系統補出下一次）照常
+    await calm(); const pic = async () => { const m = id(); await a.call('mini_blob_put', g, m, 'data:image/png;base64,iVBORw0KGgo=', 'x'); return a.put(g, 'album', 'photo', { data: { m, w: 9, h: 9 } }) }, post = async () => (await a.call('moment_post', J({ type: 'text', text: '你們都很笨', see: 'friends' }))).id, shown = async (m) => !(await run('select gone from public.warmth_link_moments where id = $1', m))[0].gone
+    const [p1, p2, m1, m2, mine] = [await pic(), await pic(), await post(), await post(), await a.put(g, 'talk', 'post', { parent: t.id, body: '好看' })], set = async (x, state) => a.put(g, 'todo', 'task', { state }, { id: x.id, ver: (await a.get(x.id)).ver })
+    const job = await b.put(g, 'todo', 'task', { title: '倒垃圾', due: new Date(Date.now() + 864e5).toISOString(), data: { repeat: 'day', tz: 'Asia/Taipei' } }), next = async () => (await run("select gone from public.warmth_mini_items where room_id = $1 and app = 'todo' and title = '倒垃圾' and id <> $2", g, job.id))[0]?.gone; await set(job, 'done'); await set(job, ''); assert.equal(await next(), true)
+    await a.drop(p1.id); await a.call('moment_drop', m1, false); await b.drop(mine.id); await run("insert into public.warmth_link_holds(user_id, level, reason) values ($1, 'mute', '測試')", a.id)
+    try {
+      await fails(a.back(p1.id), 'LINK_HELD'); await fails(a.call('moment_drop', m1, true), 'LINK_HELD'); assert.deepEqual([await at(p1), await shown(m1)], [false, false])
+      await a.drop(p2.id); await a.back(p2.id); await a.call('moment_drop', m2, false); await a.call('moment_drop', m2, true); assert.deepEqual([await at(p2), await shown(m2)], [true, true]); await b.back(mine.id); assert.equal(await at(mine), true); await set(job, 'done'); assert.equal(await next(), false)
+    } finally { await run('delete from public.warmth_link_holds') }
+    const his = await a.put(g, 'talk', 'post', { parent: t.id, body: '也好看' }); await b.drop(his.id); await run("insert into public.warmth_link_holds(user_id, level, reason) values ($1, 'mute', '測試')", b.id); try { await b.back(his.id); assert.equal(await at(his), true) } finally { await run('delete from public.warmth_link_holds') }
+  })
+
   await step('暫停發言的帳號，不能往別人收下的表情包放新圖說話', async () => {
     const [a, b] = await crew('被暫停的人', '收下的人'), open_ = id(), own = id(), pic = async () => J([{ id: id(), m: await a.photo(), name: '', w: 9, h: 9 }]), seen = async () => (await b.call('stickers')).kept[0].items.length
     for (const [k, share] of [[open_, true], [own, false]]) { await a.call('sticker_pack_save', k, '貓', share); await a.call('stickers_put', k, await pic()) } await b.call('sticker_pack', open_, true); await run("insert into public.warmth_link_holds(user_id, level, reason) values ($1, 'mute', '測試')", a.id)
@@ -455,6 +485,39 @@ await withRoomDatabase(null, async ({ db, connect: open, session: seat }) => {
   await step('主題：框上的字寫了難聽的，檢舉得到，管理員看得到那句話', async () => {
     const [a, b] = await crew('做主題罵人的', '檢舉主題的'), T = id(); await a.call('theme_save', T, '夏日', '', 'all', J({ frame: { cfg: { v: 1, shape: { id: 'circle', R: 176, w: 19 }, text: { on: true, v: '你真的很討厭' } } } }))
     await b.call('report_send', null, 'theme', T, '騷擾', '', null, false); assert.match(await one("select evidence ->> 'text' v from public.warmth_link_reports where kind = 'theme' and ref = $1", T), /你真的很討厭/)
+  })
+
+  await step('主題、表情包：被檢舉收起來之後，刪掉再用同一個編號存一次，舊的卡片還是打不開', async () => {
+    const [a, b, c, d, z] = await crew('被檢舉的作者', '檢舉一', '檢舉二', '檢舉三', '後來的人'), wall = J({ bg: { k: 'wall', id: 'rain' } }), open_ = async (T, K) => [await z.call('theme', T), await z.call('sticker_pack', K, null)], shut = async (T, K) => { await fails(z.call('theme', T), 'LINK_NOT_FOUND'); await fails(z.call('sticker_pack', K, null), 'LINK_NOT_FOUND') }
+    const make = async () => { const T = id(), K = id(); await a.call('theme_save', T, '難看的', '', 'all', wall); await a.call('sticker_pack_save', K, '難看的', true); return [T, K] }, again = async (T, K) => { await a.call('theme_drop', T); await a.call('sticker_pack_drop', K); await a.call('theme_save', T, '難看的', '', 'all', wall); await a.call('sticker_pack_save', K, '難看的', false); return quiet(a.call('sticker_pack_save', K, '難看的', true)) }
+    const say = (p, T, K) => Promise.all([['theme', T], ['stickers', K]].map(([k, x]) => p.call('report_send', null, k, x, '不當內容', '', null, false))), judge = async (act, T, K) => { for (const [k, x] of [['theme', T], ['stickers', K]]) await run("select public.warmth_link_desk_do('r', (select id from public.warmth_link_reports where kind = $1 and ref = $2 order by id limit 1), $3)", k, x, J({ act })) }
+    // 滿三個人檢舉，還在等人看
+    const one_ = await make(); await open_(...one_); for (const p of [b, c, d]) await say(p, ...one_); await shut(...one_); await again(...one_); await shut(...one_); assert.equal((await a.call('theme', one_[0])).hush, true, '作者看得到在審核'); await fails(a.call('sticker_pack_save', one_[1], '難看的', true), 'LINK_FORBIDDEN')
+    // 一個人檢舉，管理員判移除；改判沒事之後，同一個編號又能用
+    const two = await make(); await say(b, ...two); await judge('remove', ...two); await shut(...two); await again(...two); await shut(...two); await judge('keep', ...two); await again(...two); await open_(...two)
+    // 沒有人檢舉過的，刪掉再放照常
+    const three = await make(); await again(...three); await open_(...three)
+  })
+
+  await step('表情包：作者刪掉的那一張，別人拿同一個編號放別的圖，收下的人不會替他傳出去', async () => {
+    const [a, b, c] = await crew('原本的作者', '接手編號的人', '收下來用的人'), room = await pal(a, c), K = id(), K2 = id(), S = id(), m = await a.photo(), sent = { t: 'sticker', id: S, m, name: '貓', w: 9, h: 9 }   // 手機傳的就是這樣（os/link/skin.mjs）
+    await a.call('sticker_pack_save', K, '貓', true); await a.call('stickers_put', K, J([{ id: S, m, name: '貓', w: 9, h: 9 }])); await c.call('sticker_pack', K, true); assert.equal((await c.card(room, sent)).meta.card.m, m); await a.call('stickers_set', 'drop', [S])
+    await b.call('sticker_pack_save', K2, '狗', true); await b.call('stickers_put', K2, J([{ id: S, m: await b.photo(), name: '難看的圖', w: 9, h: 9 }])); await fails(c.card(room, sent), 'LINK_NOT_FOUND')
+    const mine = await c.photo(); assert.equal((await c.card(room, { t: 'sticker', m: mine, name: '自己的' })).meta.card.m, mine, '從 AI 聊天的表情庫傳自己的圖照常')
+  })
+
+  await step('表情包：受保護的帳號做的，卡片轉傳到陌生人那裡打不開、也不寫是誰；好友、同群、收過的照常', async () => {
+    const [kid, f, g1, z] = await crew('受保護的', '他的好友', '同一個群的', '陌生人'), away = await pal(f, z), K = id(); await kid.call('sticker_pack_save', K, '我畫的', true); await kid.call('stickers_put', K, J([{ id: id(), m: await kid.photo(), name: '我', w: 9, h: 9 }])); const g = await group(f, '同一個班', kid, g1); await minor(kid)
+    await fails(z.call('sticker_pack', K, null), 'LINK_NOT_FOUND'); const card = await f.card(away, { t: 'stickers', id: K }); assert.ok(!J(card).includes('受保護的') && !J(await z.call('messages', away)).includes('受保護的')); await fails(z.call('sticker_pack', K, true), 'LINK_NOT_FOUND')
+    assert.equal((await kid.card(g, { t: 'stickers', id: K })).meta.card.by, '受保護的'); for (const p of [f, g1]) assert.equal((await p.call('sticker_pack', K, true)).owner.name, '受保護的')
+    await g1.call('leave', g); const [kept] = (await g1.call('stickers')).kept; assert.deepEqual([kept.name, kept.items.length, kept.owner.name], ['我畫的', 1, ''], '收下的還能用，但不再告訴他作者叫什麼')
+  })
+
+  await step('主題、收到的禮物：關掉「允許查看資料」的好友，只看得到公開的', async () => {
+    const [a, b, c] = await crew('主人', '被關掉的好友', '一般的好友'), rb = await pal(a, b); await pal(a, c); const gift = id(), F = id(), P = id(), wall = J({ bg: { k: 'wall', id: 'rain' } }); await give(b, rb, { id: gift }); await a.call('gift_open', gift); await a.call('pref_set', 'gifts', J({ show: true })); await a.call('theme_save', F, '只給好友的', '', 'friends', wall); await a.call('theme_save', P, '公開的', '', 'all', wall)
+    const sees = async (p) => [(await p.call('gifts', a.id)).n, (await p.call('themes', 'friends', 0)).list.map((x) => x.name).sort().join()]; assert.deepEqual([await sees(b), await sees(c)], [[1, '公開的,只給好友的'], [1, '公開的,只給好友的']])
+    await a.call('friend_set', b.id, J({ data: false })); assert.deepEqual(await sees(b), [0, '公開的']); await fails(b.call('theme', F), 'LINK_NOT_FOUND'); await b.call('theme', P); assert.deepEqual(await b.call('gifts', a.id), await (async () => { await a.call('pref_set', 'gifts', J({ show: false })); return b.call('gifts', a.id) })(), '跟主人沒打開一樣，看不出是被關的')
+    await a.call('pref_set', 'gifts', J({ show: true })); assert.deepEqual(await sees(c), [1, '公開的,只給好友的'])
   })
 
   await step('主題：帳號改成受保護之後，以前公開的主題陌生人看不到了', async () => {

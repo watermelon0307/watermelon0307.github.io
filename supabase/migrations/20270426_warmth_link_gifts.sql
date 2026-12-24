@@ -5,7 +5,7 @@
 -- · 全部免費，不碰虹幣與錢包。每人每天（台北時間）最多送 5 份，由這裡數，收回訊息也不會把次數還回來。
 -- · 只能送給好友：不是好友、封鎖了、不在這個聊天室都送不出去。對方設了不收我的訊息，禮物、附的話、回謝也一樣不收。
 -- · 附的話和回謝只有送的人與收的人看得到；群組裡其他人只知道誰送給誰、拆了沒。
--- · 收到的禮物預設只有自己看得到；自己打開之後好友看得到「有哪幾種」，不寫誰送的、寫了什麼。
+-- · 收到的禮物預設只有自己看得到；自己打開之後好友看得到「有哪幾種」，不寫誰送的、寫了什麼。關掉「允許查看資料」的好友看不到，跟沒打開一樣。
 -- · 禮物不能轉發：同一個編號只能送一次。
 -- · 解除好友或封鎖之後，清單和匯出只留送的那時候的名字，查不到對方現在叫什麼、長怎樣；封鎖之後才拆的，送的人看不出來。
 -- · 附的話和回謝可以檢舉（report_send 的 gift）：聊天裡那則訊息沒有這些字，只檢舉訊息的話管理員看不到。
@@ -154,7 +154,7 @@ declare me uuid := public.warmth_link__me(); shown boolean;
 begin
   if p_user is not null and p_user <> me then
     if public.warmth_link__is_blocked(me, p_user) or not public.warmth_link__is_friend(me, p_user) then raise exception 'LINK_NOT_FOUND: 找不到這個人'; end if;
-    shown := coalesce((select value ->> 'show' = 'true' from public.warmth_link_prefs where user_id = p_user and key = 'gifts'), false);
+    shown := public.warmth_link__lets(p_user, me) and coalesce((select value ->> 'show' = 'true' from public.warmth_link_prefs where user_id = p_user and key = 'gifts'), false);
     if not shown then return jsonb_build_object('show', false, 'n', 0, 'kinds', '[]'::jsonb); end if;
     return (select jsonb_build_object('show', true, 'n', coalesce(sum(z.n), 0), 'kinds', coalesce(jsonb_agg(jsonb_build_object('kind', z.kind, 'n', z.n) order by z.n desc, z.kind), '[]'::jsonb))
       from (select kind, count(*) n from public.warmth_link_gifts where to_id = p_user and opened_at is not null and not hidden and not back group by kind) z);
