@@ -248,6 +248,13 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     await say(page,'nc_gm4','nc_g1','nc_sun','正在看的群');
     await page.waitForTimeout(600);
     assert.equal((await stored(page)).list.length,0,'正在看的群不記新的');
+    // 返回一次退一層：＋ 面板 → 群聊資訊 → 都沒有才離開這個群
+    const gf=page.frames().find(f=>/Group\.html/.test(f.url())), back=()=>page.evaluate(()=>WarmthOS.back());
+    await gf.locator('.cr-room [data-g=tools]').click(); await gf.locator('#gtools').waitFor();
+    await back(); await gf.locator('#gtools').waitFor({state:'hidden'});
+    await gf.locator('.cr-room [data-g=info]').first().click(); await gf.locator('[data-g=i-back]').waitFor();
+    await back(); await gf.locator('.cr-room #gdraft').waitFor();
+    assert.equal(await page.evaluate(()=>WarmthOS.current),'Group','還在這個群');
     await page.evaluate(()=>WarmthOS.home());
     await page.waitForFunction(()=>WarmthOS.current==='Home');
 

@@ -7,8 +7,8 @@ import { mediaURL, putMedia, pickPhotos, faces } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
 import { moodText } from '../social/person.mjs';
 import { dress, fetchHome, previewAs, SEE } from './home.mjs';
-import { applyCSS } from './safecss.mjs';
-import { sheetOf, MODS, LAYS, PARTS, headOf, still } from './homekit.mjs';
+import { applyCSS, settle } from './safecss.mjs';
+import { sheetOf, MODS, LAYS, PARTS, INNER, headOf, still } from './homekit.mjs';
 await css(import.meta.url, './homeedit.css');
 
 const WAYS = [['h', '半欄'], ['f', '一欄'], ['b', '整版']], rid = () => Math.random().toString(36).slice(2, 8);
@@ -117,7 +117,7 @@ export function openHomeEdit(stage) {
     const bar = () => { if (!doc) return; v.right(iconBtn('more', '更多', menu), textBtn(set && !dirty ? '已發布' : '發布', publish, { disabled: set && !dirty })); v.foot(h('nav.he-bar', { key: 'bar', 'aria-label': '佈置' }, [['plus', '加入', add], ['layout-grid', '版型', layouts], ['image', '封面', cover], ['palette', '樣式', styles], ['eye', '預覽', see]].map(([g, t, f]) => h('button', { key: t, onclick: f }, icon(g, 21), h('span', t))))); };
     v.draw(() => {
       if (!doc) { v.el.classList.add('plain'); return err ? broken(err, load) : waiting(); } v.el.classList.remove('plain'); v.el.dataset.lay = doc.lay || 'mist'; requestAnimationFrame(turn);
-      const el = sheetOf(doc, ctx(), { wrap, body: blank }); requestAnimationFrame(() => { const x = v.inner.querySelector('.hm'); if (x) css2 = applyCSS(x, doc.css, css2, PARTS); });
+      const el = sheetOf(doc, ctx(), { wrap, body: blank }); requestAnimationFrame(() => { const x = v.inner.querySelector('.hm'); if (x) css2 = settle(x, doc.css, applyCSS(x, doc.css, css2, PARTS), PARTS, INNER(doc)); });
       return [off && h('p.hm-off', { key: 'off', role: 'status' }, '離線中，草稿已保留'), el, h('button.he-who', { key: 'who', 'aria-label': '名字與頭像', onclick: () => person().catch((x) => stage.fail(x)) }), !doc.mods.length && empty({ icon: 'layout-grid', title: '還沒有模組', action: { label: '加入', onclick: add } })];
     }); load();
   });

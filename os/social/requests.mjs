@@ -62,7 +62,7 @@ function draw(v, q, reload) {
   const again = stage.run(async () => { if (q.source?.by === 'match') { await go(stage, 'match'); if (v.alive) stage.pop(v); return; } const { openPerson } = await import('./person.mjs'); await openPerson(stage, { id: p.id }); if (v.alive) stage.pop(v); });
   if (mine) {
     v.right();
-    v.foot(live ? btn('撤回申請', stage.run(async () => { await rpc('request_cancel', { p_id: q.id }); stage.toast('申請已撤回'); v.close(); }), { block: true }) : btn('重新申請', again, { block: true }));
+    v.foot(live ? btn('撤回申請', stage.run(async () => { if ((await rpc('request_cancel', { p_id: q.id })).canceled === 0) return reload(); stage.toast('申請已撤回'); v.close(); }), { block: true }) : btn('重新申請', again, { block: true }));
   } else {
     v.right(iconBtn('more', '更多', (e) => stage.menu(e.currentTarget, [{ icon: 'ban', label: '封鎖並檢舉', bad: true, run: stage.run(async () => { if (await report(stage, q)) v.close(); }) }])));
     v.foot(btn('婉拒', stage.run(async () => { if (await decline(stage, q)) v.close(); }), { class: 'fit' }),

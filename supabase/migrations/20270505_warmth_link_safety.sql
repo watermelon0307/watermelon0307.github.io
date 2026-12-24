@@ -150,7 +150,15 @@ language sql immutable set search_path = '' as $$
       ) x where s ~ '[0-9A-Za-z\u00C0-\u1FFF\u2070-\u209C\u2100-\u218B\u2460-\u24FF\u2800-\u28FF\u2C00-\uD7FF\uF900-\uFDFF\uFE70-\uFEFC\uFF10-\uFFDC\U00010000-\U0001EFFF\U0001F100-\U0001F1E5\U00020000-\U0003FFFF]'
         and s not in (select v #>> '{}' from jsonb_path_query(coalesce(o, 'null'), 'strict $.**') v where jsonb_typeof(v) = 'string')) end
 $$;
--- 暫停發言的另一半：把舊的內容改掉、換名字、改簽名和群介紹，一樣是說話。只看現在動手的人。清空、收回、刪除、勾選、投票、退出都不擋
+-- 換上新的圖片、聲音、檔案也是說話：原本沒有的編號，而且真的指到一個檔案
+create or replace function public.warmth_link__new_file(n jsonb, o jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select n is distinct from o and exists (
+    select from (select distinct case when s ~* '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$' then s::uuid end u from (select v #>> '{}' s from jsonb_path_query(n, 'strict $.**') v where jsonb_typeof(v) = 'string') a) b
+     where u is not null and u::text not in (select lower(v #>> '{}') from jsonb_path_query(coalesce(o, 'null'), 'strict $.**') v where jsonb_typeof(v) = 'string')
+       and (exists (select from public.warmth_link_media where id = u) or exists (select from public.warmth_mini_blobs where id = u) or exists (select from public.warmth_mini_files where id = u)))
+$$;
+-- 暫停發言的另一半：把舊的內容改掉、換名字、換圖、改簽名和群介紹，一樣是說話。只看現在動手的人。清空、收回、刪除、勾選、投票、退出都不擋
 create or replace function public.warmth_link__hush_text() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare t timestamptz; n jsonb; o jsonb := '{}'; k text;
@@ -158,14 +166,27 @@ begin
   if auth.uid() is null or not exists (select from public.warmth_link_holds where lifted_at is null and level = 'mute' and (until is null or until > now())) then return new; end if;
   t := public.warmth_link__held(public.warmth_link_my_pid(), 'mute');
   if t is null then return new; end if;
-  n := to_jsonb(new); if tg_op = 'UPDATE' then o := to_jsonb(old); end if;
+  n := to_jsonb(new);
+  if tg_op = 'UPDATE' then o := to_jsonb(old);
+  elsif n ? 'id' then execute format('select to_jsonb(x) from %s x where x.id = ($1).id', tg_relid::regclass) into o using new; end if;   -- 「有就改、沒有就新增」的存法，跟原本那一份比：不然連停止分享、改成只有自己看都按不了
+  -- 小程式、動態：自己寫的、處分之前就刪掉的，現在放回來等於再發一次；處分之後才刪的（按錯了）照樣能復原。勾完重複的待辦、系統補出來的下一次不算
+  if pg_trigger_depth() = 1 and o -> 'gone' = 'true'::jsonb and n -> 'gone' = 'false'::jsonb and coalesce(n ->> 'author', n ->> 'owner') = public.warmth_link_my_pid()::text and coalesce(o ->> 'changed', o ->> 'gone_at')::timestamptz < (select min(at) from public.warmth_link_holds where user_id = public.warmth_link_my_pid() and lifted_at is null and level = 'mute' and (until is null or until > now())) then
+    raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
   if tg_op = 'INSERT' and (pg_trigger_depth() > 1 or n ->> 'kind' in ('owner', 'admin', 'host', 'maker', 'member')) then return new; end if;   -- 系統自己補的：下一次的待辦、群裡內建的身分組
+  -- 本來只有自己看得到的，打開給別人看也是說話：不然先存好、被暫停之後再打開，照樣講得出來
+  if o ->> 'see' in ('me', 'private') and n ->> 'see' is distinct from o ->> 'see' or o -> 'shared' = 'false' and n -> 'shared' = 'true' or o -> 'share' = 'false' and n -> 'share' = 'true' then o := null; end if;
+  if tg_table_name = 'cuts' then select jsonb_object_agg(x, o) into o from unnest(tg_argv) x;   -- 共同剪接：把目前的版本搬進提案、搬進同步草稿，不是寫新的字
+  elsif tg_table_name = 'warmth_link_homes' then   -- 主頁每一塊各自選誰看得到：只給自己看的那幾塊先不算，打開的時候才算
+    if jsonb_typeof(n #> '{pub,mods}') = 'array' then n := jsonb_set(n, '{pub,mods}', jsonb_path_query_array(n, '$.pub.mods[*] ? (@.see != "me")')); end if;
+    if jsonb_typeof(o #> '{pub,mods}') = 'array' then o := jsonb_set(o, '{pub,mods}', jsonb_path_query_array(o, '$.pub.mods[*] ? (@.see != "me")')); end if;
+  end if;
   foreach k in array tg_argv loop
-    if public.warmth_link__wrote(n -> k, o -> k) then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
+    continue when k = 'see';
+    if public.warmth_link__wrote(n -> k, o -> k) or public.warmth_link__new_file(n -> k, o -> k) then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
   end loop;
   return new;
 end $$;
--- 以後加了別人看得到文字的表，要加進下面兩份清單：第一份＝新增時看作者，第二份＝看有沒有寫下新的字（空的欄位＝新增和修改都看，u＝只看修改，i＝只看新增）
+-- 以後加了別人看得到文字的表，要加進下面兩份清單：第一份＝新增時看作者，第二份＝看有沒有寫下新的字、換上新的圖（空的欄位＝新增和修改都看，u＝只看修改，i＝只看新增）
 do $$ declare r record; c text;
 begin
   for r in select tgname, tgrelid::regclass::text t from pg_catalog.pg_trigger where not tgisinternal and tgfoid in ('public.warmth_link__hush()'::regprocedure, 'public.warmth_link__hush_text()'::regprocedure) loop
@@ -179,18 +200,19 @@ begin
     execute format('create trigger warmth_link_hush before insert on %s for each row %s execute function public.warmth_link__hush(%L)', r.t, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, r.who);
   end loop;
   for r in select * from (values
-    ('public.warmth_link_messages', 'u', array['body'], ''), ('public.warmth_link_requests', 'u', array['note', 'answer'], ''), ('public.warmth_link_moments', 'u', array['body', 'data'], ''), ('public.warmth_link_asks', 'u', array['answer'], ''),
-    ('public.warmth_group_topics', 'u', array['title', 'body', 'tag'], ''), ('public.warmth_group_replies', 'u', array['body'], ''), ('public.warmth_group_news', 'u', array['title', 'body'], ''),
-    ('public.warmth_mini_items', 'u', array['title', 'body', 'data', 'vault'], 'not new.gone'), ('public.warmth_mini_marks', '', array['value'], ''), ('public.warmth_mini_programs', '', array['html', 'note'], ''), ('public.warmth_mini_apps', '', array['config'], ''),
+    ('public.warmth_link_messages', 'u', array['body'], ''), ('public.warmth_link_requests', 'u', array['note', 'answer'], ''), ('public.warmth_link_moments', 'u', array['body', 'data', 'media', 'gone'], ''), ('public.warmth_link_asks', 'u', array['answer'], ''),
+    ('public.warmth_group_topics', 'u', array['title', 'body', 'tag', 'photos'], ''), ('public.warmth_group_replies', 'u', array['body', 'photos'], ''), ('public.warmth_group_news', 'u', array['title', 'body'], ''),
+    ('public.warmth_mini_items', 'u', array['title', 'body', 'data', 'vault', 'gone'], 'not new.gone'), ('public.warmth_mini_marks', '', array['value'], ''), ('public.warmth_mini_programs', '', array['html', 'note'], ''), ('public.warmth_mini_apps', '', array['config'], ''),
     ('public.warmth_link_profiles', 'u', array['nickname', 'handle', 'sign', 'avatar', 'mood', 'ask'], ''), ('public.warmth_link_rooms', '', array['name', 'topic', 'tags', 'avatar'], ''), ('public.warmth_link_members', 'u', array['nick'], ''),
     ('public.warmth_groups', '', array['about', 'hello', 'rules', 'questions', 'bot'], ''), ('public.warmth_group_roles', '', array['name'], ''), ('public.warmth_group_plans', '', array['title'], ''), ('public.warmth_group_joins', '', array['note', 'answers'], ''),
-    ('public.warmth_link_boxes', '', array['title'], ''), ('public.warmth_link_joints', '', array['body'], ''), ('public.warmth_link_joint_people', '', array['body'], ''), ('public.warmth_link_match_seats', '', array['lines'], ''),
+    ('public.warmth_link_boxes', '', array['title'], ''), ('public.warmth_link_joints', '', array['body'], ''), ('public.warmth_link_joint_people', '', array['body', 'media'], ''), ('public.warmth_link_match_seats', '', array['lines'], ''),
     ('public.warmth_link_cards', '', array['title', 'data', 'look'], ''), ('public.warmth_link_card_sheets', '', array['title', 'items'], ''), ('public.warmth_link_card_fills', '', array['answers'], ''), ('public.warmth_link_card_swaps', '', array['note'], ''), ('public.warmth_link_card_now', '', array['items'], ''),
     ('public.warmth_link_days', '', array['title', 'body'], 'new.shared'), ('public.warmth_link_pairs', '', array['want'], ''), ('public.warmth_link_gifts', '', array['note', 'thanks'], ''), ('public.warmth_link_guests', '', array['name', 'avatar'], ''),
-    ('public.warmth_link_themes', '', array['name', 'note'], ''), ('public.warmth_link_sticker_packs', '', array['name'], ''), ('public.warmth_link_stickers', '', array['name'], ''), ('public.warmth_link_homes', '', array['pub'], ''), ('public.warmth_link_works', '', array['title', 'body', 'link', 'tags'], ''), ('public.warmth_link_home_notes', 'u', array['back'], ''),
+    ('public.warmth_link_themes', '', array['name', 'note'], ''), ('public.warmth_link_sticker_packs', '', array['name'], ''), ('public.warmth_link_stickers', '', array['name'], ''), ('public.warmth_link_homes', '', array['pub', 'see'], ''), ('public.warmth_link_works', '', array['title', 'body', 'link', 'tags', 'media'], ''), ('public.warmth_link_home_notes', 'u', array['back'], ''),
     ('public.warmth_link_party_rooms', '', array['cfg'], ''), ('public.warmth_link_party_chat', 'i', array['txt'], 'new.seat is not null'), ('public.warmth_link_party_drafts', '', array['txt'], ''), ('public.warmth_link_party_pages', 'i', array['txt'], 'not new.auto'),
+    ('public.warmth_link_party_seats', '', array['ai'], 'new.ai is not null'), ('public.warmth_link_party_fx', 'i', array['v'], $w$new.kind = 'comment'$w$),
     ('warmth_air_private.shows', '', array['title'], ''), ('warmth_air_private.entries', 'i', array['words', 'artist', 'track'], ''),
-    ('warmth_table_private.games', '', array['title'], ''), ('warmth_table_private.pawns', '', array['name', 'career'], ''), ('warmth_table_private.saves', '', array['caption'], ''), ('warmth_studio_private.projects', 'i', array['title', 'body'], '')
+    ('warmth_table_private.games', '', array['title'], ''), ('warmth_table_private.pawns', '', array['name', 'career'], ''), ('warmth_table_private.saves', '', array['caption'], ''), ('warmth_studio_private.projects', 'i', array['title', 'body'], ''), ('warmth_studio_private.cuts', 'u', array['proposal', 'live'], '')
   ) x(t, ev, cols, cond) where to_regclass(x.t) is not null loop
     foreach c in array r.cols loop
       if not exists (select from pg_catalog.pg_attribute where attrelid = to_regclass(r.t) and attname = c and not attisdropped) then raise exception '暫停發言的清單寫錯了：% 沒有 %', r.t, c; end if;
@@ -602,7 +624,8 @@ create trigger warmth_link_room_pass before delete on public.warmth_link_profile
 
 /* ---------- 刪掉的編號 ---------- */
 -- 圖片與聲音、表情包、主題、聊天室裡的照片和檔案，編號是手機自己取的；刪掉之後，以前的動態、名片、聊天卡片、日記裡還留著那個編號。
--- 只有原本的主人能再用：不然別人拿同一個編號放一張圖，就出現在他的名片和他傳過的訊息裡（名片自己另外記在 warmth_link_card_gone）。
+-- 表情包和主題只有原本的主人能再用：不然別人拿同一個編號放一張圖，就出現在他的名片和他傳過的訊息裡（名片自己另外記在 warmth_link_card_gone）。
+-- 傳完的圖片、聲音、檔案，連主人也不能再用：不然給人看過的照片能悄悄換成別張，不會寫「已編輯」，被檢舉、被暫停發言之後也換得掉。
 -- 坑單不放進來：換帳號、註銷後重新註冊的人，手機上那一份要能帶過去
 create table if not exists public.warmth_link_gone_ids (
   id uuid primary key, owner uuid references public.warmth_link_profiles(id) on delete set null,   -- 帳號註銷了就是空的：誰都不能用
@@ -614,6 +637,7 @@ declare g public.warmth_link_gone_ids; who uuid;
 begin
   if tg_op = 'DELETE' then
     if tg_argv[0] = 'author' then who := old.author; else who := old.owner; end if;
+    if tg_table_name = 'warmth_mini_blobs' then who := null; elsif tg_table_name in ('warmth_link_media', 'warmth_mini_files') then if old.have = old.parts then who := null; end if; end if;   -- 沒傳完的，本人可以從頭再傳
     insert into public.warmth_link_gone_ids(id, owner) values (old.id, (select id from public.warmth_link_profiles where id = who)) on conflict (id) do update set owner = excluded.owner, at = now();
     return null;
   end if;
@@ -914,7 +938,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__gate', 'warmth_link__uid', 'warmth_link__held', 'warmth_link__self_id', 'warmth_link__until', 'warmth_link__me', 'warmth_link__hush', 'warmth_link__wrote', 'warmth_link__hush_text',
+    'warmth_link__gate', 'warmth_link__uid', 'warmth_link__held', 'warmth_link__self_id', 'warmth_link__until', 'warmth_link__me', 'warmth_link__hush', 'warmth_link__wrote', 'warmth_link__new_file', 'warmth_link__hush_text',
     'warmth_link__quiet_set', 'warmth_link__quiet_keep', 'warmth_link__quiet_pick', 'warmth_link__is_quiet', 'warmth_link__can', 'warmth_link__moment_lets', 'warmth_link__fading',
     'warmth_link__brief', 'warmth_link_fading', 'warmth_link__room_called', 'warmth_link_ai_center', 'warmth_link_ai_stop', 'warmth_link__ai_noted',
     'warmth_link_ai_read', 'warmth_link__session', 'warmth_link_devices', 'warmth_link__ua', 'warmth_link_device_drop', 'warmth_link__rest', 'warmth_link__push',

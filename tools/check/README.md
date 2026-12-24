@@ -90,6 +90,7 @@ ANGEL_DESKTOP=1 node tools/check/angel-events.e2e.mjs # 桌面重跑同一流程
 node tools/check/angel-sharing.test.mjs # ANGEL.NET 生活分享、輪替、安靜時段與遲到的模型回覆
 node tools/check/angel-sharing.e2e.mjs # 開啟與撤回授權、活動類別與心情隱藏
 node tools/check/angel-revoke.e2e.mjs # 生成期間停用再恢復，原請求不得發布
+node tools/check/sms-keyboard.e2e.mjs # 短信與朋友圈的內建鍵盤：沒有沈硯這位角色也打得開、輸入列不被鍵盤蓋住、還沒選的字會一起送出
 node tools/check/phone-permission.e2e.mjs # 手機、日記授權、延遲回覆、到期及共用重試
 node tools/check/phone-pair.e2e.mjs # 兩部角色手機並行讀取、角色封鎖和共同對話
 node tools/check/phone-lease.e2e.mjs # 行動版到期、手動上鎖、跨視窗撤回及切換角色

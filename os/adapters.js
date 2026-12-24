@@ -3757,18 +3757,22 @@
     var direct = false, openRoom = inst.openChat, prevBack = W.handleBack, prevDrag = W.nestDrag;
     inst.openChat = function () { direct = false; return openRoom.apply(inst, arguments); };
     document.addEventListener('wos:hidden', function () { direct = false; });   // 離開過、再從「聊天」進來就是平常的聊天室
-    function cover() {   // 看得到的那一張：訊息選單、＋ 面板、紅包、唱歌、通信設定…
-      return [].filter.call(document.querySelectorAll('[aria-modal="true"]'), function (e) {
+    function cover() {   // 看得到的那一張：訊息選單、＋ 面板、快速美化、紅包、唱歌、多選…（心情與好感 #sidep 看 state.side）
+      return [].filter.call(document.querySelectorAll('[aria-modal="true"],[role="dialog"]:not(#sidep),.xo-bar'), function (e) {
         return !e.closest('.out,.xp-out,.wos-nest') && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
       }).pop();
     }
+    function shut(el) {   // 先當成按 Esc；它不認得就按它的關閉（這一頁範本裡的面板，滿版的關閉鈕在它前面）
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (cover() !== el) return;
+      var veil = el.previousElementSibling, named = function (b) { return /^(關閉|关闭|close|閉じる|닫기)/i.test(b.getAttribute('aria-label')); };
+      (veil && veil.matches('button[aria-label]') && named(veil) ? veil : [].find.call(el.querySelectorAll('button[aria-label]'), named) || el.querySelector('[data-a="no"],[data-xo="x"]') || el).click();
+    }
     function stepBack(go) {
-      var s = inst.state, el = s.view === 'chat' ? cover() : null, up = el || s.sheet || s.prof || s.side || s.emoOn || s.stkOn;
-      if (s.view !== 'chat' || (s.call && !s.mini) || (direct && !up)) return '';
-      if (go && el) {
-        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        if (cover() === el) (el.querySelector('[aria-label^="關閉"],[data-a="no"]') || el).click();
-      } else if (go) inst.setState(s.sheet ? { sheet: '' } : s.prof ? { prof: false } : s.side ? { side: false } : up ? { emoOn: false, stkOn: false } : { view: 'inbox', side: false, sheet: '' });
+      var s = inst.state, el = cover(), up = el || s.sheet || s.prof || s.side || s.emoOn || s.stkOn;
+      if ((s.call && !s.mini) || (s.view !== 'chat' ? !el : direct && !up)) return '';   // 在列表上只收疊著的那一張（聊天介面、新的聊天…）
+      if (go && el) shut(el);
+      else if (go) inst.setState(s.sheet ? { sheet: '' } : s.prof ? { prof: false } : s.side ? { side: false } : up ? { emoOn: false, stkOn: false } : { view: 'inbox', side: false, sheet: '' });
       return up ? 'over' : 'list';
     }
     W.handleBack = function () {
@@ -3776,11 +3780,12 @@
       return prevBack ? prevBack.apply(W, arguments) : false;
     };
     W.nestDrag = function () {
-      var d = prevDrag ? prevDrag.apply(W, arguments) : null, to = d ? '' : stepBack(false), room = to && document.querySelector('.cr-room');
+      var d = prevDrag ? prevDrag.apply(W, arguments) : null, to = d ? '' : stepBack(false), room = to === 'list' && document.querySelector('.cr-room');
+      if (to === 'over') return { move: function () {}, end: function (p, v) { if (p > 0.33 || v > 0.0009) W.handleBack(); } };   // 只收疊著的那一張，底下不動
       if (!room) return d;
       var css = room.style, was = [css.transform, css.transition], wd = room.offsetWidth || 1;
       return {
-        move: function (p) { if (to === 'list') { css.transition = 'none'; css.transform = 'translate3d(' + (Math.max(0, Math.min(1, p)) * wd).toFixed(1) + 'px,0,0)'; } },
+        move: function (p) { css.transition = 'none'; css.transform = 'translate3d(' + (Math.max(0, Math.min(1, p)) * wd).toFixed(1) + 'px,0,0)'; },
         end: function (p, v) {
           css.transition = was[1];
           if (p > 0.33 || v > 0.0009) W.handleBack(); else css.transform = was[0];

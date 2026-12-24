@@ -21,7 +21,7 @@ export const ACCS = ['#5B7DB1', '#7FA3C7', '#6FA79A', '#7E9B86', '#C9A24E', '#D9
 const INKS = ['#BFD9F2', '#A9CDE8', '#CFE3D2', '#B7D5C8', '#F6E9CC', '#F2CE9A', '#F2D5DB', '#E3A9B4', '#D8CDEE', '#A79BCB', '#E9E6E0', '#B9C2CF', '#5B7DB1', '#33486E', '#2F3440', '#4A3F57'];
 // 一不一樣只看樣子：伺服器回來的欄位順序不同、氣泡「字色是自己挑的」那個記號（伺服器不存），都不算改過
 const flat = (x) => JSON.stringify(x ?? null, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([n, y]) => y != null && !(n === 'ink' && v.mi)).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
-const same = (a, b) => flat(a) === flat(b);
+export const same = (a, b) => flat(a) === flat(b);
 
 /** 一小幅真的樣子：聊天背景、氣泡、頭像框、名片角落。裝扮間與整套的小卡共用 */
 export function scene(look, { cls = '', lines, face = 46, card = true, mini = false } = {}) {

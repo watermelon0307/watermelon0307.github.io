@@ -62,6 +62,7 @@ let BR, BASE;
 async function open(o) {
   o = o || {};
   const ctx = await BR.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 2 : 1, locale: o.locale || 'zh-TW', colorScheme: o.scheme || 'light', serviceWorkers: o.sw ? 'allow' : 'block' });
+  await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(BASE).origin, (r) => r.abort('blockedbyclient'));   // 測試不連外面（天氣之類的一律擋掉）
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   // 範本裡還沒填值的 {{…}} 會讓瀏覽器抱怨 SVG 屬性（各頁本來就有，和輸入法無關）、被擋掉的請求也會記一筆：這兩種不算
@@ -71,6 +72,8 @@ async function open(o) {
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
   if (o.before) await o.before(ctx, p);
   await boot(p);
+  // 示範角色不會自己出現：先建顧聞舟，短信與朋友圈才有他
+  await p.evaluate(async () => { if (!(await (await fetch('/api/characters')).json()).some((c) => c.name === '顧聞舟')) await fetch('/api/characters', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '顧聞舟', data: { age: 29, occupation: '外科醫生', relation: '朋友' } }) }); });
   return { ctx, p, errs };
 }
 async function boot(p) {
@@ -277,11 +280,9 @@ SUITES.pages = async () => {
     await use(fr, 'hand'); await write(p, fr, '月', 21); await sleep(1200);
     ok((await draft(fr)).endsWith('月'), '手帳：手寫「月」', await draft(fr));
   }
-  // 介面工作室的「鍵盤」分頁（把鍵盤工作室整個嵌在裡面）
-  await p.evaluate(() => WarmthOS.nav('Studio.dc.html', {}));
-  let sf = null; for (let i = 0; i < 100 && !sf; i++) { sf = p.frames().find((f) => /Studio\.dc\.html/.test(f.url())); if (!sf) await sleep(100); }
-  await sleep(2500);
-  await sf.locator('button, [role=tab]').filter({ hasText: /^\s*鍵盤\s*$/ }).first().evaluate((el) => el.click());
+  // 介面工作室的「鍵盤」（把鍵盤工作室整個嵌在裡面）；工作室改成分類之後，從 #keyboard 直接進去
+  await p.evaluate(() => WarmthOS.nav('Studio.dc.html#keyboard', {})); await sleep(2500);   // 工作室開好的時候會把裡面那一頁重放一次，等它定下來
+  await p.getByRole('button', { name: '知道了' }).first().click({ timeout: 3000 }).catch(() => {});   // 第一次打開的說明會蓋住下排的鍵
   let kf = null; for (let i = 0; i < 150 && !kf; i++) { kf = p.frames().find((f) => /Keyboard\.dc\.html\?embed=1/.test(f.url())); if (!kf) await sleep(100); }
   ok(!!kf, '介面工作室 →「鍵盤」分頁：嵌入的鍵盤工作室有載入');
   if (kf) {

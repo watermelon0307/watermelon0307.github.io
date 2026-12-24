@@ -1226,7 +1226,8 @@
     d.setAttribute("aria-hidden", "true");
     if (L.g === "chat") {
       // 聊天：微信風格開著時，跟聊天自己的開場用同一個圖示與底色，接得起來
-      if (fx.wxui !== false) { d.classList.add("wx"); try { if (localStorage.getItem("warmth.wx.tone") === "lt") d.classList.add("lt"); } catch { /* 略過 */ } }
+      // 還沒開過聊天、沒記過明暗：照外殼現在的色調，淺色主題第一次打開才不會先黑一下
+      if (fx.wxui !== false) { d.classList.add("wx"); let t = ""; try { t = localStorage.getItem("warmth.wx.tone") || ""; } catch { /* 略過 */ } if (t ? t === "lt" : !document.documentElement.classList.contains("wk-night")) d.classList.add("lt"); }
       d.innerHTML = '<i class="bar"></i>';
       return d;
     }

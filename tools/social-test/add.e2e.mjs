@@ -35,16 +35,18 @@ const send = async (who, by, note = '', first = note) => {
 const search = async (q) => { await f.locator('.so-find input').fill(q); await sleep(150); await f.locator('.so-row').first().click(); await f.waitForSelector('.ps-hero'); };
 
 // 1 虹信號：對方接受後，名片變成好友頁
-await handle.rpc('status'); await search('虹信號：' + handle.me.handle); assert.equal(await text('.ps-hero .nm'), '藍瀨'); await f.waitForSelector('.ps-hero .so-av > .st');   // 選「公開」的人，還不是好友也看得到在線
+await handle.rpc('status'); await handle.rpc('wear', { p_patch: { frame: { src: 'sweet-9-2' }, acc: '#C97F8E' } }); await search('虹信號：' + handle.me.handle); assert.equal(await text('.ps-hero .nm'), '藍瀨'); await f.waitForSelector('.ps-hero .so-av > .st');   // 選「公開」的人，還不是好友也看得到在線
+await f.waitForSelector('.ps-hero .so-av.wr-on'); assert.equal(await f.evaluate(() => getComputedStyle(document.querySelector('.ps-hero .sg small, .ps-hero .so-av')).getPropertyValue('--mine').trim().toUpperCase()), '#C97F8E', '名片上有他的頭像框與名片色');
 const q1 = await send(handle, 'handle', '我是 Haru'); assert.equal((await A.rpc('contacts')).friends.length, 1, '還沒接受，不是好友');
-await handle.rpc('respond', { p_id: q1.id, p_accept: true }); assert.ok((await A.rpc('contacts')).friends.some((x) => x.id === handle.me.id)); await back();
+await handle.rpc('respond', { p_id: q1.id, p_accept: true }); assert.ok((await A.rpc('contacts')).friends.some((x) => x.id === handle.me.id)); await f.waitForSelector('.fr-id h2:has-text("藍瀨")', { timeout: 20000 }); await back();   // 送出之後停在名片上等：對方一通過，自己換成好友頁
 // 2 UID：對方婉拒，我這邊仍然是等待通過
 await f.locator('.so-find input').fill('UID ' + uid.me.uid); await f.locator('.so-find input').press('Enter'); await f.waitForSelector('.ps-hero'); assert.equal(await f.locator('.ps-hero .so-av > .st').count(), 0, '沒選公開的，陌生人看不到在線'); const q2 = await send(uid, 'uid'); await uid.rpc('respond', { p_id: q2.id, p_accept: false });
 assert.equal((await A.rpc('requests')).outgoing.find((x) => x.to.id === uid.me.id).status, 'pending', '婉拒不告訴申請的人'); await back();
 // 3 手機號
 if (sql) { await search('0' + E164.slice(3)); await send(phone, 'phone'); await back(); }
 // 朋友傳來的連結，整段貼上也打得開
-await search('夏木 邀請你在餘溫 WARMTH 加好友 ' + WEB + '/index.html?add=' + qr.me.code); assert.equal(await text('.ps-hero .nm'), '夏木'); await back();
+await search('夏木 邀請你在餘溫 WARMTH 加好友 ' + WEB + '/index.html?add=' + qr.me.code); assert.equal(await text('.ps-hero .nm'), '夏木');
+await A.nav('Social.html#add'); await f.waitForSelector('.so-view:not([inert]) .so-find input');   // 從同一個入口再進來：搜尋框還有字，也要回到「新增好友」，不能停在剛才那張名片
 await f.locator('[aria-label=清除]').click();
 // 4 二維碼：把對方的二維碼名片畫成圖，走同一支辨識程式
 const read = await f.evaluate(async (p) => {

@@ -115,6 +115,13 @@ try {
     await reach(['Settings','category','']);
     await swipe();await reach(['Settings','first','']);
   }
+  // A slow announcement says it is being read instead of looking dead.
+  await page.evaluate(()=>{window.__open=YWNotice.open;YWNotice.open=()=>new Promise(done=>{window.__answer=done;});});
+  await settings.locator('.sh-cat[data-cat=help]').click();
+  await settings.locator('[data-wos=notice]').click();
+  await settings.getByText('正在讀取公告…').waitFor();
+  await page.evaluate(()=>{YWNotice.open=window.__open;window.__answer();});
+  await swipe();await reach(['Settings','first','']);
   await swipe();await settle('Home',0);
   assert.deepEqual(faults,[]);
   console.log('✓ 390px deep trim releases a real document, no hidden history step, browser and in-app Back, hash restore',browser.version());

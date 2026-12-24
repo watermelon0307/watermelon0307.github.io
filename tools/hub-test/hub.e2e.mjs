@@ -279,8 +279,16 @@ async function chatTab() {
   const drag = async () => { await sleep(700); await p.mouse.move(4, 420); await p.mouse.down(); for (const x of [30, 90, 170, 260]) await p.mouse.move(x, 422); await p.mouse.up(); };
   await mf.evaluate(() => WOS.instance().setState({ sheet: 'more' }));
   await drag(); await until(async () => await view() === 'chat', '左滑：先收起＋面板，還在聊天室');
+  await mf.click('.cr-room [aria-label="快速美化"]'); await until(() => mf.evaluate(() => WOS.instance().state.lkOn), '打開快速美化'); await sleep(700);
+  await p.evaluate(() => WarmthOS.back()); await until(() => mf.evaluate(() => !WOS.instance().state.lkOn), '返回鍵：先收起快速美化'); ok(await view() === 'chat', '還在聊天室');
   await drag(); await until(async () => await view() === 'inbox', '再左滑：回到聊天列表');
   ok(await p.evaluate(() => WarmthOS.current) === 'Main', '沒有直接跳回主畫面');
+  const themes = () => mf.evaluate(() => [...document.querySelectorAll('[role="dialog"][aria-label="聊天介面"]')].some((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'));
+  await mf.locator('[data-wx-tab="inbox"]:visible').first().click(); await sleep(500);   // 從角色中心打開的：退回來停在「發現」
+  for (const [how, go] of [['返回鍵', () => p.evaluate(() => WarmthOS.back())], ['左滑', drag]]) {
+    await mf.locator('[aria-label="聊天介面與主題"]:visible').first().click(); await until(themes, '列表：打開聊天介面'); await sleep(700);
+    await go(); await until(async () => !await themes(), how + '：先收起聊天介面'); ok(await p.evaluate(() => WarmthOS.current) === 'Main', how + '：還在聊天列表');
+  }
   await mf.evaluate((id) => WOS.instance().__openConv(id), cid); await sleep(700);
   await p.evaluate(() => WarmthOS.back()); await until(async () => await view() === 'inbox', '返回鍵也是先回聊天列表');
   await mf.evaluate((id) => { sessionStorage.setItem('wos.openConv', id); WOS.instance().__openConv(id); sessionStorage.removeItem('wos.openConv'); }, cid); await sleep(700);

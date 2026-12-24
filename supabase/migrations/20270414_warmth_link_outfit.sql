@@ -142,11 +142,14 @@ begin
   t := public.warmth_link__held(p_me, 'mute');
   if t is not null then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
 end $$;
--- 框上的字大家都看得到，也是說話；照抄自己本來就有的（只是換顏色）可以
+-- 框上的字大家都看得到，也是說話；別人現在就看得到的那幾句（平常穿的、綁在聊天室的、白天晚上自動換的）可以繼續戴，只換顏色也可以。
+-- 存著沒戴出來的不算：不然先存好十二套，被暫停之後再一套一套換上來講
 create or replace function public.warmth_link__wear_say(p_me uuid, p_text text) returns void
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if coalesce(p_text, '') = '' or exists (select from public.warmth_link_wear where user_id = p_me and data #>> '{frame,cfg,text,v}' = p_text) or exists (select from public.warmth_link_wear_sets where user_id = p_me and data #>> '{frame,cfg,text,v}' = p_text) then return; end if;
+  if coalesce(p_text, '') = '' or exists (select from public.warmth_link_wear where user_id = p_me and data #>> '{frame,cfg,text,v}' = p_text)
+    or exists (select from public.warmth_link_wear_sets s where s.user_id = p_me and s.data #>> '{frame,cfg,text,v}' = p_text and (exists (select from public.warmth_link_wear_rooms r where r.user_id = p_me and r.wear_set = s.id)
+      or exists (select from public.warmth_link_wear w where w.user_id = p_me and w.auto ->> 'on' = 'true' and s.id::text in (w.auto ->> 'day', w.auto ->> 'night')))) then return; end if;
   perform public.warmth_link__not_muted(p_me);
 end $$;
 -- 頭像框：{src 圖庫編號} 或 {fest 節日} 或 {cfg 自己設計的}
@@ -300,7 +303,7 @@ begin
   return public.warmth_link_outfit();
 end $$;
 
--- 別人（與我）現在的樣子。看不到的人不會出現在結果裡，不說為什麼；同一個聊天室裡封鎖的給空的，跟沒打扮的人一樣
+-- 別人（與我）現在的樣子：好友、同一個聊天室的人，還有剛找到、還沒加的人（名片上要看得到頭像框與名片色）。看不到的人不會出現在結果裡，不說為什麼；同一個聊天室裡封鎖的給空的，跟沒打扮的人一樣
 create or replace function public.warmth_link_worn(p_ids uuid[], p_room uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); r public.warmth_link_wear_rooms; o jsonb; b jsonb;
@@ -309,7 +312,8 @@ begin
   select coalesce(jsonb_object_agg(z.id, z.v), '{}'::jsonb) into o from (
     select i.id, case when i.id = me then public.warmth_link__worn_by(me, p_room) - 'bg' - 'set' when public.warmth_link__is_blocked(me, i.id) then '{}'::jsonb else (public.warmth_link__worn_by(i.id, p_room) - 'bg' - 'set') #- '{frame,cfg,name}' end as v
       from (select distinct x as id from unnest(p_ids[1:200]) x where x is not null) i
-     where i.id = me or public.warmth_link__is_friend(me, i.id) or exists (select from public.warmth_link_members a join public.warmth_link_members b using (room_id) where a.user_id = me and b.user_id = i.id)) z;
+     where i.id = me or public.warmth_link__is_friend(me, i.id) or exists (select from public.warmth_link_members a join public.warmth_link_members b using (room_id) where a.user_id = me and b.user_id = i.id)
+        or (public.warmth_link__met(me, i.id) and not public.warmth_link__is_blocked(me, i.id))) z;
   if p_room is not null then
     select * into r from public.warmth_link_wear_rooms where user_id = me and room_id = p_room;
     b := coalesce(r.bg, public.warmth_link__worn_by(me, p_room) -> 'bg');
@@ -317,11 +321,11 @@ begin
   return jsonb_build_object('people', o) || case when p_room is null then '{}'::jsonb else jsonb_build_object('room', jsonb_build_object('bg', b, 'own', r.bg is not null, 'set', r.wear_set)) end;
 end $$;
 
--- 他的頭像框上自己打的字，p_me 看得到的那幾種（跟 worn 同一套規則：好友或同一個聊天室，沒有封鎖）。檢舉帳號時當證據
+-- 他的頭像框上自己打的字，p_me 看得到的那幾種（跟 worn 同一套規則：好友、同一個聊天室、找到過的人，沒有封鎖）。檢舉帳號時當證據
 create or replace function public.warmth_link__worn_text(p_me uuid, p_who uuid) returns text
 language sql stable security definer set search_path = '' as $$
   select coalesce(string_agg(distinct z.t, '、'), '') from (
-      select public.warmth_link__worn_by(p_who) #>> '{frame,cfg,text,v}' t where public.warmth_link__is_friend(p_me, p_who) or exists (select from public.warmth_link_members a join public.warmth_link_members b using (room_id) where a.user_id = p_me and b.user_id = p_who)
+      select public.warmth_link__worn_by(p_who) #>> '{frame,cfg,text,v}' t where public.warmth_link__met(p_me, p_who)
       union select public.warmth_link__worn_by(p_who, w.room_id) #>> '{frame,cfg,text,v}' from public.warmth_link_wear_rooms w join public.warmth_link_members a on a.room_id = w.room_id and a.user_id = p_me join public.warmth_link_members b on b.room_id = w.room_id and b.user_id = p_who
        where w.user_id = p_who and w.wear_set is not null) z
    where coalesce(z.t, '') <> '' and not public.warmth_link__is_blocked(p_me, p_who)
@@ -349,6 +353,7 @@ begin
     perform public.warmth_link__wake(array[me], 'look');
   elsif p_what = 'set' then
     if p_set is not null and not exists (select from public.warmth_link_wear_sets where id = p_set and user_id = me) then raise exception 'LINK_NOT_FOUND: 這套裝扮已經刪掉了'; end if;
+    perform public.warmth_link__wear_say(me, (select data #>> '{frame,cfg,text,v}' from public.warmth_link_wear_sets where id = p_set));
     insert into public.warmth_link_wear_rooms(user_id, room_id, wear_set) values (me, p_room, p_set) on conflict (user_id, room_id) do update set wear_set = excluded.wear_set, at = now();
     delete from public.warmth_link_wear_rooms where user_id = me and room_id = p_room and bg is null and wear_set is null;
     perform public.warmth_link__wake(array(select user_id from public.warmth_link_members where room_id = p_room), 'look');
@@ -461,6 +466,7 @@ begin
   end loop;
   if o -> 'on' = 'true'::jsonb and not (o ? 'day' and o ? 'night') then raise exception 'LINK_BAD: 白天和晚上各選一套'; end if;
   if o ->> 'from' = o ->> 'to' then raise exception 'LINK_BAD: 開始和結束不能是同一個時間'; end if;
+  if o -> 'on' = 'true'::jsonb then perform public.warmth_link__wear_say(me, s.data #>> '{frame,cfg,text,v}') from public.warmth_link_wear_sets s where s.user_id = me and s.id::text in (o ->> 'day', o ->> 'night'); end if;
   insert into public.warmth_link_wear(user_id) values (me) on conflict do nothing;
   update public.warmth_link_wear set auto = o, tz = case when p_tz is not null and exists (select from pg_catalog.pg_timezone_names where name = p_tz) then p_tz else tz end, at = now() where user_id = me;
   perform public.warmth_link__wear_tell(me, seen);
@@ -499,13 +505,24 @@ create table if not exists public.warmth_link_sticker_kept (
 );
 create index if not exists warmth_link_sticker_kept_pack on public.warmth_link_sticker_kept (pack);
 
+-- 這個編號的表情包、主題，之前有沒有因為檢舉收起來（還在等人看，或最後一次判的是移除）。刪掉再用同一個編號存一次，還是收著：不然以前傳出去的卡片又打得開
+create or replace function public.warmth_link__was_hushed(p_kind text, p_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select (select count(distinct reporter) from public.warmth_link_reports where kind = p_kind and ref = p_id::text and done_at is null) > 2
+    or coalesce((select state = 'removed' from public.warmth_link_reports where kind = p_kind and ref = p_id::text and done_at is not null order by done_at desc, id desc limit 1), false)
+$$;
+-- 作者打開分享的這一包，我能不能看到、能不能知道是誰做的：卡片會被轉傳到作者不認識的人那裡，所以帳號不公開的只給好友，受保護的只給見過他的人（好友、同一個聊天室…）
+create or replace function public.warmth_link__pack_near(p_me uuid, p_owner uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select p_me = p_owner or public.warmth_link__is_friend(p_me, p_owner) or (not public.warmth_link__is_quiet(p_owner) and (not public.warmth_link__minor(p_owner) or public.warmth_link__met(p_me, p_owner)))
+$$;
 -- 這一包裡 p_at 放進去的那張，我看得到嗎（整包看不看得到是 __pack_see）
 create or replace function public.warmth_link__pack_has(p_me uuid, p public.warmth_link_sticker_packs, p_at timestamptz) returns boolean
 language sql immutable security definer set search_path = '' as $$ select p.owner = p_me or p.share or coalesce(p_at <= p.shut_at, false) $$;
 -- 作者關掉分享、也不是好友了：以前收下的還能用，但不再告訴他作者現在叫什麼（空的）
 create or replace function public.warmth_link__pack_json(p_me uuid, p public.warmth_link_sticker_packs, p_max integer default 120) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', p.id, 'name', p.name, 'mine', p.owner = p_me, 'share', p.share and not p.hush, 'hush', case when p.owner = p_me then p.hush else false end, 'owner', jsonb_build_object('id', p.owner, 'name', case when p.owner = p_me or public.warmth_link__is_friend(p_me, p.owner) or (p.share and not public.warmth_link__is_quiet(p.owner)) then public.warmth_link__name(p.owner) else '' end),
+  select jsonb_build_object('id', p.id, 'name', p.name, 'mine', p.owner = p_me, 'share', p.share and not p.hush, 'hush', case when p.owner = p_me then p.hush else false end, 'owner', jsonb_build_object('id', p.owner, 'name', case when public.warmth_link__is_friend(p_me, p.owner) or ((p.share or p.owner = p_me) and public.warmth_link__pack_near(p_me, p.owner)) then public.warmth_link__name(p.owner) else '' end),
     'got', exists (select from public.warmth_link_sticker_kept k where k.user_id = p_me and k.pack = p.id), 'fans', case when p.owner = p_me then (select count(*) from public.warmth_link_sticker_kept k where k.pack = p.id) end,
     'count', (select count(*) from public.warmth_link_stickers s where s.pack = p.id and public.warmth_link__pack_has(p_me, p, s.at)),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'm', s.media, 'name', s.name, 'w', s.w, 'h', s.h, 'anim', s.anim) order by s.n, s.at), '[]'::jsonb) from (select * from public.warmth_link_stickers x where x.pack = p.id and public.warmth_link__pack_has(p_me, p, x.at) order by x.n, x.at limit p_max) s))
@@ -536,8 +553,9 @@ begin
   select * into p from public.warmth_link_sticker_packs where id = p_id;
   if p.id is not null and p.owner <> me then raise exception 'LINK_NOT_FOUND: 這包表情已經不在了'; end if;
   if p.id is null and (select count(*) from public.warmth_link_sticker_packs where owner = me) >= 30 then raise exception 'LINK_LIMIT: 最多 30 包，先刪掉一包'; end if;
+  if p.id is null then p.hush := public.warmth_link__was_hushed('stickers', p_id); end if;
   if p.hush and coalesce(p_share, false) then raise exception 'LINK_FORBIDDEN: 這包被檢舉了，審核之前不能分享'; end if;
-  insert into public.warmth_link_sticker_packs(id, owner, name, share, n) values (p_id, me, coalesce(nullif(nm, ''), '我的表情'), coalesce(p_share, false), (select coalesce(max(x.n), 0) + 1 from public.warmth_link_sticker_packs x where x.owner = me))
+  insert into public.warmth_link_sticker_packs(id, owner, name, share, hush, n) values (p_id, me, coalesce(nullif(nm, ''), '我的表情'), coalesce(p_share, false), p.hush, (select coalesce(max(x.n), 0) + 1 from public.warmth_link_sticker_packs x where x.owner = me))
     on conflict (id) do update set name = coalesce(nullif(nm, ''), public.warmth_link_sticker_packs.name), share = coalesce(p_share, public.warmth_link_sticker_packs.share),
       shut_at = case when coalesce(p_share, public.warmth_link_sticker_packs.share) then null when public.warmth_link_sticker_packs.share then clock_timestamp() else public.warmth_link_sticker_packs.shut_at end;
   perform public.warmth_link__wake(array[me], 'stickers');
@@ -608,7 +626,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare p public.warmth_link_sticker_packs;
 begin
   select * into p from public.warmth_link_sticker_packs where id = p_id;
-  if p.id is null or (p.owner <> p_me and (p.hush or public.warmth_link__is_blocked(p_me, p.owner) or not (p.share and (not public.warmth_link__is_quiet(p.owner) or public.warmth_link__is_friend(p_me, p.owner)) or exists (select from public.warmth_link_sticker_kept k where k.user_id = p_me and k.pack = p.id)))) then   -- 不公開、註銷中的人：只剩好友和收過的人打得開
+  if p.id is null or (p.owner <> p_me and (p.hush or public.warmth_link__is_blocked(p_me, p.owner) or not (p.share and public.warmth_link__pack_near(p_me, p.owner) or exists (select from public.warmth_link_sticker_kept k where k.user_id = p_me and k.pack = p.id)))) then   -- 收過的人一直打得開
     raise exception 'LINK_NOT_FOUND: 這包表情已經不分享了'; end if;
   return p;
 end $$;
@@ -636,7 +654,8 @@ begin
     if p_card ? 'id' then select * into s from public.warmth_link_stickers where id = (p_card ->> 'id')::uuid; end if;
     select * into f from public.warmth_link_media where id = coalesce(s.media, (p_card ->> 'm')::uuid) and have = parts and mime like 'image/%' and size <= 307200;
   exception when others then f := null; end;
-  if f.id is null then raise exception 'LINK_NOT_FOUND: 這張表情已經不在了'; end if;
+  -- 手機會連圖檔編號一起帶來：不一樣，就是作者刪掉之後，別人拿同一個編號放了別張圖，不能替他傳出去
+  if f.id is null or (s.id is not null and p_card ->> 'm' is distinct from s.media::text and p_card ->> 'm' is not null) then raise exception 'LINK_NOT_FOUND: 這張表情已經不在了'; end if;
   if s.id is not null then p := public.warmth_link__pack_see(p_me, s.pack); end if;
   if (s.id is null and f.owner <> p_me) or (s.id is not null and not public.warmth_link__pack_has(p_me, p, s.at)) then raise exception 'LINK_NOT_FOUND: 這張表情已經不在了'; end if;
   nm := coalesce(nullif(s.name, ''), public.warmth_link__line(p_card ->> 'name', 20), ''); perform public.warmth_link__safe(nm);
@@ -653,7 +672,8 @@ begin
   if p.hush then raise exception 'LINK_FORBIDDEN: 這包被檢舉了，審核之前不能分享'; end if;
   if not p.share then raise exception 'LINK_FORBIDDEN: 先打開「允許收藏」再分享'; end if;
   o := public.warmth_link__pack_json(p_me, p, 4); if (o ->> 'count')::integer = 0 then raise exception 'LINK_BAD: 這包還沒有表情'; end if;
-  return jsonb_build_object('id', p.id, 'name', p.name, 'n', o -> 'count', 'by', o #>> '{owner,name}', 'peek', (select jsonb_agg(e -> 'm') from jsonb_array_elements(o -> 'items') e), 'body', '[表情包] ' || p.name);
+  -- 卡片整個聊天室都看得到：別人轉傳不公開、受保護的人做的，不寫名字
+  return jsonb_build_object('id', p.id, 'name', p.name, 'n', o -> 'count', 'by', case when p.owner = p_me or not (public.warmth_link__is_quiet(p.owner) or public.warmth_link__minor(p.owner)) then public.warmth_link__name(p.owner) else '' end, 'peek', (select jsonb_agg(e -> 'm') from jsonb_array_elements(o -> 'items') e), 'body', '[表情包] ' || p.name);
 end $$;
 create or replace function public.warmth_link__reported_stickers(p_me uuid, p_ref text) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -717,7 +737,7 @@ create or replace function public.warmth_link__theme_open(t public.warmth_link_t
 language sql stable security definer set search_path = '' as $$ select t.see = 'all' and not public.warmth_link__minor(t.owner) and not public.warmth_link__is_quiet(t.owner) $$;
 create or replace function public.warmth_link__theme_ok(p_me uuid, t public.warmth_link_themes) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select t.id is not null and (t.owner = p_me or (not t.hush and not public.warmth_link__is_blocked(p_me, t.owner) and (public.warmth_link__is_friend(p_me, t.owner) or (t.see = 'all' and not public.warmth_link__minor(p_me) and public.warmth_link__theme_open(t)))))
+  select t.id is not null and (t.owner = p_me or (not t.hush and not public.warmth_link__is_blocked(p_me, t.owner) and (public.warmth_link__lets(t.owner, p_me) or (t.see = 'all' and not public.warmth_link__minor(p_me) and public.warmth_link__theme_open(t)))))
 $$;
 create or replace function public.warmth_link__theme_json(p_me uuid, t public.warmth_link_themes) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -767,11 +787,12 @@ begin
   select * into t from public.warmth_link_themes where id = p_id;
   if t.id is not null and t.owner <> me then raise exception 'LINK_NOT_FOUND: 這個主題已經不在了'; end if;
   if t.id is null and (select count(*) from public.warmth_link_themes where owner = me) >= 40 then raise exception 'LINK_LIMIT: 最多發布 40 個主題，先刪掉幾個'; end if;
+  if t.id is null then t.hush := public.warmth_link__was_hushed('theme', p_id); end if;
   v := case when p_data is null then t.data else public.warmth_link__wear_clean(me, p_data) - 'pix' end;
   if v #>> '{bg,k}' = 'img' then raise exception 'LINK_BAD: 照片背景不能一起發布，換成圖庫或顏色'; end if;
   if v ? 'frame' and v -> 'frame' ? 'fest' then raise exception 'LINK_BAD: 節日限定的頭像框不能發布'; end if;
   if v is null or v = '{}'::jsonb or not (v ?| array['frame', 'bub', 'bg']) then raise exception 'LINK_BAD: 至少要有頭像框、氣泡或背景'; end if;
-  insert into public.warmth_link_themes(id, owner, name, note, data, see) values (p_id, me, nm, coalesce(nt, ''), v, se)
+  insert into public.warmth_link_themes(id, owner, name, note, data, see, hush) values (p_id, me, nm, coalesce(nt, ''), v, se, t.hush)
     on conflict (id) do update set name = excluded.name, note = excluded.note, data = excluded.data, see = excluded.see, up = now();
   select * into t from public.warmth_link_themes where id = p_id;
   return public.warmth_link__theme_json(me, t);
@@ -844,12 +865,13 @@ begin
     'warmth_link__wear_bg', 'warmth_link__wear_pix', 'warmth_link__wear_clean', 'warmth_link__lent', 'warmth_link__wear_photo', 'warmth_link__worn_by',
     'warmth_link__wear_tell', 'warmth_link_outfit', 'warmth_link_wear', 'warmth_link_worn', 'warmth_link__worn_text', 'warmth_link__wear_room_bg',
     'warmth_link_wear_room', 'warmth_link__card_backdrop', 'warmth_link_backdrop', 'warmth_link_fest_claim', 'warmth_link_wear_birth',
-    'warmth_link_wear_set', 'warmth_link_wear_set_drop', 'warmth_link_wear_auto', 'warmth_link__pack_has', 'warmth_link__pack_json',
-    'warmth_link_stickers', 'warmth_link__my_pack', 'warmth_link_sticker_pack_save', 'warmth_link_sticker_pack_drop', 'warmth_link_stickers_put',
-    'warmth_link_stickers_set', 'warmth_link__pack_see', 'warmth_link_sticker_pack', 'warmth_link__card_sticker', 'warmth_link__card_stickers',
-    'warmth_link__reported_stickers', 'warmth_link__hush_stickers', 'warmth_link__wear_room_gone', 'warmth_link__wear_leave', 'warmth_link__theme_open',
-    'warmth_link__theme_ok', 'warmth_link__theme_json', 'warmth_link_themes', 'warmth_link_theme', 'warmth_link_theme_save', 'warmth_link_theme_drop',
-    'warmth_link_theme_mark', 'warmth_link__card_theme', 'warmth_link__reported_theme', 'warmth_link__hush_theme', 'warmth_link__export_outfit']) loop
+    'warmth_link_wear_set', 'warmth_link_wear_set_drop', 'warmth_link_wear_auto', 'warmth_link__was_hushed', 'warmth_link__pack_near',
+    'warmth_link__pack_has', 'warmth_link__pack_json', 'warmth_link_stickers', 'warmth_link__my_pack', 'warmth_link_sticker_pack_save',
+    'warmth_link_sticker_pack_drop', 'warmth_link_stickers_put', 'warmth_link_stickers_set', 'warmth_link__pack_see', 'warmth_link_sticker_pack',
+    'warmth_link__card_sticker', 'warmth_link__card_stickers', 'warmth_link__reported_stickers', 'warmth_link__hush_stickers',
+    'warmth_link__wear_room_gone', 'warmth_link__wear_leave', 'warmth_link__theme_open', 'warmth_link__theme_ok', 'warmth_link__theme_json',
+    'warmth_link_themes', 'warmth_link_theme', 'warmth_link_theme_save', 'warmth_link_theme_drop', 'warmth_link_theme_mark', 'warmth_link__card_theme',
+    'warmth_link__reported_theme', 'warmth_link__hush_theme', 'warmth_link__export_outfit']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

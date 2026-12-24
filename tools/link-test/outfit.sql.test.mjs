@@ -26,8 +26,11 @@ await withRoomDatabase('20270414_warmth_link_outfit.sql', async ({ db, person, l
   // ---------- 誰看得到 ----------
   let w = await worn(b, [a.id, z.id]); assert.equal(w.people[a.id].frame.src, 'sweet-9-2'); assert.equal(w.people[a.id].bg, undefined, '背景只有自己看得到'); assert.equal(w.people[z.id], undefined)
   assert.deepEqual((await worn(z, [a.id])).people, {}); assert.deepEqual((await worn(c, [b.id])).people, {}, '朋友的朋友不算'); await fails(worn(z, [a.id], ab), 'LINK_')
+  // 剛找到、還沒加的人：名片上看得到他的頭像框與名片色；兩天後、或他把我封鎖了，就跟路人一樣
+  const y = await person('剛找到的'); await y.call('lookup', 'auto', (await a.call('hello')).handle); w = (await worn(y, [a.id])).people[a.id]; assert.deepEqual([w.frame.src, w.bg], ['sweet-9-2', undefined]); assert.deepEqual((await worn(a, [y.id])).people, {}, '他找到我，不代表我看得到他')
+  const seen = (days) => db.query("update public.warmth_link_looks set at = now() - $2 * interval '1 day' where viewer = $1", [y.id, days]); await seen(3); assert.deepEqual((await worn(y, [a.id])).people, {}); await seen(0); assert.ok((await worn(y, [a.id])).people[a.id]); await db.query('insert into public.warmth_link_blocks(user_id, blocked_id) values ($1, $2)', [a.id, y.id]); assert.deepEqual((await worn(y, [a.id])).people, {})
   const d = await person('小滿'); await pal(d, a); assert.ok((await worn(d, [a.id])).people[a.id]); await a.call('block', d.id); assert.deepEqual((await worn(a, [d.id])).people, {}); assert.deepEqual((await worn(d, [a.id])).people, {})
-  ok('好友和同聊天室的人看得到；路人、朋友的朋友、互相封鎖的看不到')
+  ok('好友、同聊天室、剛找到還沒加的人看得到；路人、朋友的朋友、互相封鎖的看不到')
 
   // ---------- 節日 ----------
   const fest = (k, d, birth = null) => one('select public.warmth_link__fest($1, $2::date, $3) v', k, d, birth)
