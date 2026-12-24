@@ -42,10 +42,11 @@ check(!left.length, '還是沒有任何請求送出去', left);
 
 // ---- 停不下來 ----
 const flood = await app('吵的', '<p>吵</p><script>for (let i = 0; i < 3000; i++) mini.save({ i }).catch(() => {})</script>'); A = await go(a, room, 'forge', flood.id); await until(A, '一直傳東西就關掉', ...cover('停不下來'), 15000); await sleep(1500); check((await rows(flood)).length <= 60, '關掉之前最多存進 60 筆', (await rows(flood)).length);
-const slow = await app('慢慢吵', '<p id=o></p><script>let n = 0, bad = ""; (async () => { for (let i = 0; i < 70; i++) { try { await mini.save({ i }); n++; } catch (e) { bad = e.message; break; } } o.textContent = n + " " + bad; })()</script>'); A = await go(a, room, 'forge', slow.id); box = await inside(a); await until(box, '一分鐘最多寫 60 次，會說為什麼', () => /^60 存得太快/.test(document.querySelector('#o').textContent), null, 30000);
+const slow = await app('慢慢吵', '<p id=o></p><script>let n = 0, bad = ""; (async () => { for (let i = 0; i < 70; i++) { try { await mini.save({ i }); n++; } catch (e) { bad = e.message; break; } } o.textContent = n + " " + bad; })()</script>'); A = await go(a, room, 'forge', slow.id); box = await inside(a); await until(box, '一分鐘最多寫 60 次，會說為什麼', () => /^\d+ 存得太快/.test(document.querySelector('#o').textContent), null, 30000); { const n = (await rows(slow)).length; check(n <= 60 && n >= 55, '離開再進來也一起算，不會超過 60 次', n); }   // 重新載入那一下正在送的可能沒送到
 const wrong = await app('寫錯的', '<p>壞</p>\n<script>\nnope();\n</script>'); A = await go(a, room, 'forge', wrong.id); await until(A, '寫錯會說是哪裡', () => /nope/.test(document.querySelector('.forge-oops')?.textContent || ''));
 
 // ---- 上次卡死的 ----
 const mate2 = await app('正常的', '<p>好</p>'); A = await go(a, room, 'forge', mate2.id); await inside(a); const key = await A.evaluate(() => Object.keys(localStorage).find((k) => k.endsWith('forge-run'))); check(!!key, '跑的時候留著記號'); const val = await A.evaluate((k) => localStorage.getItem(k), key); await A.evaluate(() => WOS.handleBack()); await sleep(400); check(!(await A.evaluate((k) => localStorage.getItem(k), key)), '好好關掉就擦掉');
-await A.evaluate(([k, v]) => localStorage.setItem(k, v), [key, val]); A = await go(a, room, 'forge', mate2.id); await until(A, '上次卡死的先問一句', ...cover('上次它卡住了')); await A.getByRole('button', { name: '還是打開' }).click(); await inside(a);
-check(!own(a).length, '外面沒有錯誤', own(a)); await done();
+await A.evaluate(([k, v]) => localStorage.setItem(k, v), [key, val]); await a.nav('Mini.html#room=' + room + '&app=forge&item=' + mate2.id + '&n=again'); A = a.frame('Mini.html');   // 不用 go()：它會多重新載入一次，記號問過一次就擦掉了
+ await until(A, '上次卡死的先問一句', ...cover('上次它卡住了')); await A.getByRole('button', { name: '還是打開' }).click(); await inside(a);
+const out = own(a).filter((e) => e !== 'nope is not defined'); check(!out.length, '除了故意寫錯的那一個，沒有別的錯誤', out); await done();

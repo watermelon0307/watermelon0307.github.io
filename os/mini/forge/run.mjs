@@ -41,7 +41,7 @@ export function player(app, v, make, onbad) {
     p.stop(); const me = ++turn, o = make(); p.bad = ''; p.at = o.id + ':' + o.code.length;
     if (sure !== true && mark.get() === p.at) { mark.drop(); cover('上次它卡住了', '可能一打開就停不下來。真的打不開，就把它停用或收掉。', { label: '還是打開', onclick: () => p.start(true) }); return; } room.replaceChildren(waiting()); const f = await fonts(); if (me !== turn || !v.alive) return;
     const who = app.room.people.map((x) => ({ id: alias(o.id, x.id), name: x.nick || x.nickname || '旅人' }));   // 用本人的名字：小程式可能把它存起來給大家看，我給的備註不能進去
-    p.box = new Box({ el: room, code: plain(o.code, o.from), title: o.title, desk: o.desk, people: who, me: who.find((x) => x.id === alias(o.id, app.me)) || { id: alias(o.id, app.me), name: '我' }, theme: theme(v.el), skew: app.store.skew, fonts: f,
+    p.box = new Box({ id: o.id, el: room, code: plain(o.code, o.from), title: o.title, desk: o.desk, people: who, me: who.find((x) => x.id === alias(o.id, app.me)) || { id: alias(o.id, app.me), name: '我' }, theme: theme(v.el), skew: app.store.skew, fonts: f,
       ontoast: (t) => app.toast(t), onerror: (t) => { if (p.bad) return; p.bad = t; onbad?.(t); }, onstop: (why) => { p.box = null; mark.drop(); const w = WHY[why] || WHY.still; cover(w[0], w[1], { label: '重新開始', onclick: () => p.start() }); } });
     seen();
   };

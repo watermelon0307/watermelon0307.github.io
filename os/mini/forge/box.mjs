@@ -7,7 +7,7 @@
 // 說話只走一條私人的 MessagePort。信一律是字串，這裡每一封都重新檢查：種類、大小、頻率、那一筆是不是這個小程式的。
 // 小程式看得到什麼，全部由這裡交給它：名字、代號、它自己存過的東西、顏色、時間。沒有帳號編號，沒有訊息，沒有別的小程式。
 import { h } from '../../social/kit.mjs';
-import { uuid } from '../../social/net.mjs';
+import { cache, uuid } from '../../social/net.mjs';
 
 export const MAX_CODE = 150000, MAX_ROWS = 300, MAX_DATA = 6000, WRITES = 60;   // 字、筆、每筆的字、一分鐘寫幾次
 const LETTER = 30000, CROWD = 160, SPAN = 1e4, GAP = 1000;   // 一封信最長、十秒內最多幾封；同一筆至少隔多久才再寫一次（拖滑桿不會一直存）
@@ -21,6 +21,7 @@ function before(B) {
   let port = null, line = [], n = 0, items = B.items, said = 0;
   // CSP 管不到的連線方式。拿不到真正的來源也沒有東西可偷，但是名字和這裡存的內容也不該送出去
   for (const k of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCSessionDescription', 'RTCIceCandidate', 'WebTransport', 'WebSocket', 'WebSocketStream', 'EventSource', 'XMLHttpRequest', 'BroadcastChannel', 'SharedWorker', 'Worker', 'open']) { try { Object.defineProperty(window, k, { value: undefined, writable: true, configurable: true }); } catch { /* 這個瀏覽器本來就沒有 */ } }   // 可以改寫：原本的已經拿不回來，而程式碼常常自己取名叫 open
+  try { Navigator.prototype.sendBeacon = () => false; } catch { /* 沒有就算了 */ }   // CSP 會擋，但是有的瀏覽器照樣回「送出了」
   // 框裡再開一個框會是全新的 window，剛剛關掉的又回來了：放進來就拿掉（比它載入還早）
   const deep = { childList: true, subtree: true }, FRAMES = 'iframe,frame,object,embed,fencedframe,portal', eye = new MutationObserver((l) => { for (const m of l) for (const x of m.addedNodes) if (x.nodeType === 1) { if (x.matches(FRAMES)) x.remove(); else for (const y of x.querySelectorAll(FRAMES)) y.remove(); } });
   eye.observe(document, deep); const shade = Element.prototype.attachShadow; Element.prototype.attachShadow = function (o) { const r = shade.call(this, o); eye.observe(r, deep); return r; };
@@ -52,7 +53,7 @@ function before(B) {
     toast(t) { const now = Date.now(); if (now - said > 1200) { said = now; send(['toast', String(t).slice(0, 80)]); } },
     now: () => Date.now() + B.skew
   };
-  Object.defineProperty(window, 'mini', { value: Object.freeze(mini), writable: true, configurable: true });   // 寫 const mini = window.mini 的程式也要能跑
+  Object.freeze(mini); Object.defineProperty(window, 'mini', { get: () => mini, set() {}, configurable: true });   // 寫 const mini = window.mini 的程式也要能跑；不小心寫成 mini = … 也不會把它弄丟
   window.alert = (t) => mini.toast(t);
   paint(theme);
   // 字型檔由外面交進來：這裡沒有網路，自己拿不到
@@ -100,9 +101,10 @@ export function alias(app, pid) { let a = 0x811c9dc5, b = 0x9e3779b9; for (const
  *  el 放在哪裡、code 程式碼、title 名字、me people（代號與名字）、theme 顏色、skew 伺服器時間差、fonts
  *  desk：{ list() → [{ id, by, at, data }], save(id|null, data) → Promise<那一筆>, drop(id) → Promise }
  *  ontoast(text)、onerror(text)、onstop(why)：why 是 'crowd' 太吵、'away' 想離開、'still' 沒有回應 */
+const LOG = cache('forge-log', 20000);   // 哪個小程式一分鐘內寫過幾次：按「重新開始」、離開再進來都不會重新算起
 export class Box {
   constructor(o) {
-    this.o = o; this.key = uuid(); this.count = 0; this.foul = 0; this.ports = 0; this.writes = []; this.wrote = new Map(); this.off = [];
+    this.o = o; this.key = uuid(); this.count = 0; this.foul = 0; this.ports = 0; this.wrote = new Map(); this.off = [];
     const doc = inner(o.code, { me: o.me, people: o.people, items: o.desk.list(), theme: o.theme, skew: o.skew || 0, max: MAX_DATA, fonts: o.fonts || [] });
     this.frame = h('iframe.forge-frame', { sandbox: 'allow-scripts', allow: DENY, referrerpolicy: 'no-referrer', title: o.title || '小程式' });
     const hear = (e) => { if (e.source !== this.frame.contentWindow || e.data?.k !== this.key) return; if (e.data.t === 'hi') this.#line(); else if (e.data.t === 'away') this.stop('away'); };
@@ -136,7 +138,7 @@ export class Box {
     const bad = (x) => { throw new Error(x); }, soon = id === null ? 0 : (this.wrote.get(id) || 0) + GAP - Date.now();
     if (soon > 0) { await new Promise((r) => setTimeout(r, soon)); if (this.dead) bad('已經關掉了'); }
     const now = Date.now(), all = this.o.desk.list();
-    this.writes = this.writes.filter((x) => now - x < 6e4); if (this.writes.length >= WRITES) bad('存得太快了，等一下再試'); this.writes.push(now); if (id !== null) this.wrote.set(id, now);
+    const book = LOG.get() || {}, log = (book[this.o.id] || []).filter((x) => now - x < 6e4 && x <= now); if (log.length >= WRITES) bad('存得太快了，等一下再試'); LOG.set({ ...Object.fromEntries(Object.entries(book).filter(([, l]) => now - l.at(-1) < 6e4)), [this.o.id]: [...log, now] }); if (id !== null) this.wrote.set(id, now);
     if (id !== null && !all.some((x) => x.id === id)) bad('找不到這一筆，可能已經刪掉了');
     if (t === 'drop') { if (id === null) bad('要說是哪一筆'); await this.o.desk.drop(id); return null; }
     if (typeof s !== 'string' || s.length > MAX_DATA) bad('這一筆太長了，最多 ' + MAX_DATA + ' 字');
