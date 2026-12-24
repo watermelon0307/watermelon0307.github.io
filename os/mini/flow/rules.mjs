@@ -4,7 +4,7 @@
 import { rpc, uuid, watch } from '../../social/net.mjs';
 import { line } from './words.mjs';
 import { nexts, zone } from './when.mjs';
-import { same } from '../merge.mjs';
+import { same as alike } from '../merge.mjs';
 
 export const MAX = 30, DAY = 864e5;
 const hm = (n) => String(n / 60 | 0).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'), mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
@@ -56,7 +56,7 @@ export class Rules {
     if (bot) await this.#put(id, r.on.t === 'word' ? { kind: 'reply', say: r.do.text, words: r.on.words, ...(!same && { live: true, gap: 60 }) } : { kind: 'timer', say: r.do.text, days: r.on.every === 'week' ? r.on.days : [], mins: mins(r.on.at), tz: r.on.tz || zone, channel: r.do.at || null });
     else if (!same) await this.s.add('rule', { title: line(r, this.words(true)), data: { on: r.on, do: r.do } }, id);
     else {
-      const eq = (k) => base && same(base[k], r[k]); await this.s.save(id, { data: { ...(!eq('on') && { on: r.on }), ...(!eq('do') && { do: r.do }) }, ...((old.why || old.over) && { state: '' }) });
+      const eq = (k) => base && alike(base[k], r[k]); await this.s.save(id, { data: { ...(!eq('on') && { on: r.on }), ...(!eq('do') && { do: r.do }) }, ...((old.why || old.over) && { state: '' }) });
       const x = this.s.get(id), title = x && line({ on: x.data.on, do: x.data.do }, this.words(true)); if (x && title !== x.title) await this.s.save(id, { title }, { force: true });
     }
     if (old && !same) await this.drop(old);
