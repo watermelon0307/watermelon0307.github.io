@@ -85,7 +85,7 @@
     generation++;
     bound = owner;
     ME = null; KEPT = undefined; readyP = null; readyAt = 0;
-    received.clear(); faces.clear();
+    received.clear(); faces.clear(); inside.clear();
     // Include pending provider calls, room cursors and list timers.
     for (const stop of [...subscriptions]) {
       try { stop(); } catch { /* A provider may already have shut down. */ }
@@ -93,20 +93,27 @@
   }
   function stale() { return err('AUTH', '帳號已變更，請重新開啟聊天'); }
   function signedOut() { return { state: 'signedOut', msg: stale().message }; }
-  /** 聊天列表和好友清單：每 20 秒、每來一則訊息就問一次，拿過的頭像不再傳（幾百位好友一次是十幾 MB），從這裡補回去。舊的伺服器不認得 p_known，就照以前的問法 */
-  const faces = new Map(); let lean = true;
-  function slim(name, signal) {
-    const had = new Map(faces), known = {}; had.forEach((f, id) => { known[id] = f.face; });
-    return rpc(name, { p_known: known }, signal).then((r) => {
-      for (const x of (r && (r.friends || (r.rooms || []).map((o) => o.peer || o))) || []) {
-        if (x.avatar) { if (x.face) faces.set(x.id, { face: x.face, avatar: x.avatar }); }
-        else if (x.face && had.get(x.id)?.face === x.face) x.avatar = had.get(x.id).avatar;
-      }
+  /** 拿過的頭像不再傳：聊天列表每 20 秒、每來一則訊息就問一次，聊天室每次打開都會問，好友多、群大的時候頭像一次就是好幾 MB。
+      伺服器每張頭像附一個短碼 face，手上那張還是同一個就不送，從這裡補回去。舊的伺服器不認得 p_known，就照以前的問法 */
+  const faces = new Map(), inside = new Map(); let lean = true;   // inside：聊天室 → 上次問到裡面有誰
+  const byId = (list) => (list || []).filter(Boolean).map((x) => [x.id, x]);
+  const everyone = (r) => byId([r, r.main, r.peer].concat(r.members || [])).concat((r.guests || []).map((g) => ['g:' + g.owner + ':' + g.key, g]));
+  const LEAN = { rooms: (r) => byId((r.rooms || []).map((o) => o.peer || o)), friends: (r) => byId(r.friends), room: everyone, group_get: everyone };
+  const learn = (list) => { for (const [id, x] of list) if (x.avatar && x.face) faces.set(id, { face: x.face, avatar: x.avatar }); };
+  /** 這台留著的那份聊天室資料（os/social/last.mjs、mini/host.mjs）：裡面的頭像算手上有的 */
+  function knew(info, room) { const me = account(); if (!info?.id || (bound && bound !== me)) return; if (!bound && me) bind(me); const list = everyone(info); learn(list); inside.set(room || info.id, list.map((x) => x[0])); }
+  function slim(name, args, signal) {
+    const had = new Map(faces), room = args?.p_room, known = {};
+    for (const id of room ? inside.get(room) || [] : had.keys()) if (had.has(id)) known[id] = had.get(id).face;
+    return rpc(name, { ...args, p_known: known }, signal).then((r) => {
+      const list = r ? LEAN[name](r) : []; learn(list);
+      for (const [id, x] of list) if (!x.avatar && x.face && had.get(id)?.face === x.face) x.avatar = had.get(id).avatar;
+      if (room) inside.set(room, list.map((x) => x[0]));
       return r;
-    }, (e) => { if (e.code !== 'MISSING') throw e; lean = false; return rpc(name, {}, signal); });
+    }, (e) => { if (e.code !== 'MISSING') throw e; lean = false; return rpc(name, args, signal); });
   }
   function rpc(name, args, signal) {
-    if (lean && (name === 'rooms' || name === 'friends') && !(args && args.p_known)) return slim(name, signal);
+    if (lean && Object.hasOwn(LEAN, name) && !args?.p_known) return slim(name, args, signal);
     const owner = account();
     if (bound && bound !== owner) return Promise.reject(stale());
     if (!bound && owner) bind(owner);
@@ -546,7 +553,7 @@
     ready: ready,
     me: function () { return bound === account() ? ME || keptMe() : null; },
     session: session, protectedMode, protect, voiceRoute,
-    rpc: rpc, tidy: tidy, gist: gist,
+    rpc: rpc, knew: knew, tidy: tidy, gist: gist,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, imageOf: blobURL, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
     // 名片

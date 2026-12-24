@@ -187,6 +187,27 @@ await withRoomDatabase('20270413_warmth_link_groups.sql', async ({ db, person, l
     let [seen, got, all] = await both(); assert.deepEqual(got, seen); assert.equal(seen.length, all)
     await b.call('block', a.id); [seen, got, all] = await both(); assert.deepEqual(got, seen); assert.equal(seen.length, all - 1, '只少他說的那一句；改群名那一行還在'); }
 
+  // ---------- 手上有的頭像不再傳：每張都附短碼，短碼一樣就不送；換了的那一張才送 ----------
+  { const pic = (n) => 'data:image/webp;base64,' + Buffer.from(String(n).repeat(60)).toString('base64')
+    const [a, b, c] = await Promise.all(['甲', '乙', '丙'].map((n) => person(n))), ab = await pal(a, b); await pal(a, c)
+    await a.call('profile_set', null, pic('a')); await c.call('profile_set', null, pic('c'))
+    const k = (await a.call('group_create', '頭像的對照', [b.id, c.id])).room; await a.call('room_update', k, J({ avatar: pic('群') })); await a.call('guest_set', k, '沈硯', pic('沈'), 'char:7')
+    const ch = (await a.call('chan_save', k, null, J({ chan: 'text', name: '日常' }))).id
+    const all = (r) => [[r.id, r], ...r.members.map((m) => [m.id, m]), ...r.guests.map((x) => [`g:${x.owner}:${x.key}`, x]), ...(r.main ? [[r.main.id, r.main]] : []), ...(r.peer ? [[r.peer.id, r.peer]] : [])]
+    const known = (r) => J(Object.fromEntries(all(r).map(([i, x]) => [i, x.face])))
+    const fill = (r, from) => { const have = new Map(all(from)); for (const [i, x] of all(r)) if (!x.avatar && have.get(i)?.face === x.face) x.avatar = have.get(i).avatar; return r }
+    for (const [p, room, name] of [[b, k, '群'], [b, ch, '頻道'], [b, ab, '私聊']]) {
+      const full = await p.call('room', room), lean = await p.call('room', room, known(full))
+      assert.ok(all(full).every(([, x]) => /^[0-9a-f]{10}$/.test(x.face)), name + '：每一張都有短碼'); assert.ok(J(full).includes('data:image')); assert.ok(!J(lean).includes('data:image'), name + '：都有了就一張都不送')
+      assert.deepEqual(fill(lean, full), full, name + '：補回去跟原來一樣')
+      assert.deepEqual(await p.call('room', room, J({ [a.id]: 'ffffffffff', [z.id]: null })), full, name + '：短碼對不上就照送')
+    }
+    const before = await b.call('room', k); await c.call('profile_set', null, pic('新')); const after = await b.call('room', k, known(before))
+    assert.deepEqual(all(after).filter(([, x]) => x.avatar).map(([i]) => i), [c.id], '只送換過的那一張'); assert.equal(after.members.find((m) => m.id === c.id).avatar, pic('新'))
+    const set = await b.call('group_get', k, known(after)); assert.ok(!J(set).includes('data:image') && set.members.length === 3, '群資料頁也一樣')
+    assert.equal(await one('select face v from public.warmth_link_profiles where id=$1', a.id), after.members.find((m) => m.id === a.id).face, '跟聊天列表、好友清單用同一套短碼')
+    ok('手上有的頭像不再傳：群、頻道、私聊、角色都一樣；換過的那一張才送') }
+
   // ---------- 群主離開、解散 ----------
   await a.call('leave', g); info = await b.call('room', g); assert.equal(info.owner, b.id, '管理員先接'); assert.equal((await b.call('room', open_)).owner, b.id)
   await db.query('delete from public.warmth_link_profiles where id=$1', [b.id]); info = await c.call('room', g); assert.equal(info.owner, d.id, '沒有管理員就給最早加入的'); await d.call('leave', g); await c.call('leave', g)

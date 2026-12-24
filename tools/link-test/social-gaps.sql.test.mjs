@@ -39,7 +39,8 @@ await withRoomDatabase(null, async ({ db, person: born, session }) => {
     await a.call('profile_set', '換了名字', face(2))
     let p = await b.peer(ab); assert.deepEqual([p.nickname, p.avatar, p.friend], ['阿遠', face(1), false]); assert.ok(p.face && p.face !== (await one('select face v from public.warmth_link_profiles where id = $1', a.id)), '短碼也是當時那一張的')
     assert.equal((await b.call('rooms', J({ [a.id]: p.face }))).rooms.find((r) => r.id === ab).peer.avatar, null, '手上有那一張就不再傳')
-    let r = await b.call('room', ab); assert.deepEqual([r.peer.nickname, r.peer.avatar], ['阿遠', face(1)]); assert.ok(!J(r).includes('換了名字'))
+    let r = await b.call('room', ab); assert.deepEqual([r.peer.nickname, r.peer.avatar, r.peer.face], ['阿遠', face(1), p.face]); assert.ok(!J(r).includes('換了名字') && !J(r).includes(face(2)))
+    assert.equal((await b.call('room', ab, J({ [a.id]: p.face }))).peer.avatar, null, '聊天室也一樣：手上有那一張就不再傳')
     assert.equal((await b.call('favorites')).rows[0].who, '阿遠'); assert.equal((await b.call('mini_mine', new Date().toISOString(), new Date(Date.now() + 7 * 864e5).toISOString())).items.find((x) => x.id === ev.id).name, '阿遠')
     // 之後又封鎖：聊天室一個字都沒變，看不出又發生了什麼
     const was = J([await b.call('rooms'), await b.call('room', ab)]); await a.call('block', b.id); assert.equal(J([await b.call('rooms'), await b.call('room', ab)]), was)

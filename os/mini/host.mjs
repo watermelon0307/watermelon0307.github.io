@@ -30,7 +30,10 @@ export class MiniRoom {
     this.lead = this.direct || !!info.me?.owner; return this;
   }
   /** 離線時用這台裝置上次記得的成員名單，內容才打得開（跟 store 一樣放在 IndexedDB，鍵裡有帳號） */
-  async load() { const k = 'room:' + uid() + ':' + this.id; try { const r = await rpc('room', { p_room: this.id }); vault.set('kv', k, r); return this.set(r); } catch (e) { const old = e?.code === 'NET' && await vault.get('kv', k); if (!old) throw e; return this.set(old); } }
+  async load() {
+    const k = 'room:' + uid() + ':' + this.id, old = await vault.get('kv', k); window.WarmthLink?.knew?.(old);   // 手上有的頭像不用再傳
+    try { const r = await rpc('room', { p_room: this.id }); vault.set('kv', k, r); return this.set(r); } catch (e) { if (e?.code !== 'NET' || !old) throw e; return this.set(old); }
+  }
   /** 一定拿得到東西：人已經離開就給「已離開的成員」 */
   person(pid) { const m = this.map?.get(pid); return m ? { ...m, name: this.nameOf(pid) } : { id: pid || 'gone', nickname: '已離開的成員', gone: true }; }
   /** 我叫他什麼。自己＝「我」要自己寫，這裡回自己的名字 */

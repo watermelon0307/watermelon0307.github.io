@@ -736,7 +736,7 @@ begin
   select jsonb_build_object('id', n.id, 'title', n.title, 'body', left(n.body, 120), 'at', n.at, 'seen', exists (select from public.warmth_group_news_seen s where s.news = n.id and s.user_id = p_me)) into news_
     from public.warmth_group_news n where n.room_id = t and n.top order by n.at desc limit 1;
   if r.parent is not null then
-    select jsonb_build_object('id', x.id, 'name', x.name, 'avatar', x.avatar, 'muted', m.muted, 'pinned', m.pinned) into main
+    select jsonb_build_object('id', x.id, 'name', x.name, 'face', x.face, 'avatar', x.avatar, 'muted', m.muted, 'pinned', m.pinned) into main
       from public.warmth_link_rooms x join public.warmth_link_members m on m.room_id = x.id and m.user_id = p_me where x.id = t;
   end if;
   return jsonb_strip_nulls(jsonb_build_object('parent', r.parent, 'chan', r.chan, 'topic', nullif(r.topic, ''), 'about', nullif(g.about, ''), 'trio', nullif(g.trio, false), 'enter', g.enter))
@@ -747,7 +747,13 @@ begin
         'roles', to_jsonb(public.warmth_link__role_ids(t, p_me)), 'hush', public.warmth_link__hush(t, p_me)));
 end $$;
 
-create or replace function public.warmth_link_room(p_room uuid) returns jsonb
+-- 手上有的頭像（p_known 的短碼一樣）就不再傳
+create or replace function public.warmth_link__spare(p jsonb, p_known jsonb) returns jsonb
+language sql immutable set search_path = '' as $$ select case when p_known ->> (p ->> 'id') = p ->> 'face' then p || '{"avatar": null}'::jsonb else p end $$;
+
+-- p_known：同上；角色的編號是 g:帶他來的人:角色。每次打開聊天室都會問一次，五十人的群頭像一次是 1 MB
+drop function if exists public.warmth_link_room(uuid);
+create or replace function public.warmth_link_room(p_room uuid, p_known jsonb default '{}'::jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); mem public.warmth_link_members; r public.warmth_link_rooms; ms jsonb; gs jsonb; peer uuid; t uuid; extra jsonb := '{}'::jsonb; boss boolean := false; my_nick text;
 begin
@@ -759,7 +765,7 @@ begin
     extra := public.warmth_link__group_json(r, me); boss := extra -> 'mine' -> 'core' ? 'members';
     if r.parent is not null then select nick into my_nick from public.warmth_link_members where room_id = t and user_id = me; end if;
   end if;
-  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'avatar', p.avatar, 'nick', h.nick, 'joined_at', h.joined_at,
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', p.nickname, 'face', p.face, 'avatar', case when p_known ->> p.id::text = p.face then null else p.avatar end, 'nick', h.nick, 'joined_at', h.joined_at,
            'me', p.id = me, 'owner', coalesce(p.id = r.owner_id, false),
            'friend', public.warmth_link__is_friend(me, p.id),
            'blocked', exists (select 1 from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = p.id),
@@ -768,14 +774,15 @@ begin
              'level', nullif(public.warmth_link__level(t, p.id), 0), 'hush', case when boss then public.warmth_link__hush(t, p.id) end)) else '{}'::jsonb end
          order by coalesce(p.id = r.owner_id, false) desc, h.joined_at, p.id), '[]'::jsonb) into ms
     from public.warmth_link_members m join public.warmth_link_members h on h.room_id = t and h.user_id = m.user_id join public.warmth_link_profiles p on p.id = m.user_id where m.room_id = p_room;
-  select coalesce(jsonb_agg(jsonb_build_object('owner', g.owner_id, 'key', g.key, 'name', g.name, 'avatar', g.avatar, 'mine', g.owner_id = me) order by g.created_at), '[]'::jsonb) into gs
-    from public.warmth_link_guests g where g.room_id = p_room;
+  select coalesce(jsonb_agg(jsonb_build_object('owner', g.owner_id, 'key', g.key, 'name', g.name, 'face', f.v, 'avatar', case when p_known ->> ('g:' || g.owner_id || ':' || g.key) = f.v then null else g.avatar end, 'mine', g.owner_id = me) order by g.created_at), '[]'::jsonb) into gs
+    from public.warmth_link_guests g cross join lateral (select left(md5(coalesce(g.avatar, '')), 10) v) f where g.room_id = p_room;
   if r.kind = 'direct' then peer := case when r.a_id = me then r.b_id else r.a_id end; end if;
-  return jsonb_build_object('id', r.id, 'kind', r.kind, 'rev', r.rev, 'name', r.name, 'avatar', r.avatar, 'notice', r.notice, 'owner', r.owner_id,
+  if extra -> 'main' ->> 'id' is not null then extra := jsonb_set(extra, '{main}', public.warmth_link__spare(extra -> 'main', p_known)); end if;
+  return jsonb_build_object('id', r.id, 'kind', r.kind, 'rev', r.rev, 'name', r.name, 'face', r.face, 'avatar', case when p_known ->> r.id::text = r.face then null else r.avatar end, 'notice', r.notice, 'owner', r.owner_id,
     'created_at', r.created_at, 'last_id', r.last_id,
     'me', jsonb_build_object('id', me, 'nick', my_nick, 'muted', mem.muted, 'pinned', mem.pinned, 'owner', coalesce(r.owner_id = me, false)) || coalesce(extra -> 'mine', '{}'::jsonb),
     'members', ms, 'guests', gs,
-    'peer', case when peer is null then null else public.warmth_link__pj(peer) || coalesce(public.warmth_link__was(r.id, peer) - 'face', '{}'::jsonb) || jsonb_build_object(
+    'peer', case when peer is null then null else public.warmth_link__spare(public.warmth_link__pj(peer) || coalesce(public.warmth_link__was(r.id, peer), jsonb_build_object('face', (select p.face from public.warmth_link_profiles p where p.id = peer))), p_known) || jsonb_build_object(
               'remark', coalesce((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = peer), ''),
               'friend', public.warmth_link__is_friend(me, peer)) end) || (extra - 'mine');
 end $$;
@@ -1175,13 +1182,14 @@ begin
 end $$;
 
 -- 群資料頁要的全部：聊天室資訊，加上設定。管理者才拿得到的（邀請問題、管家、身分組的權限、頻道覆寫）沒有權限就不回
-create or replace function public.warmth_link_group_get(p_room uuid) returns jsonb
+drop function if exists public.warmth_link_group_get(uuid);
+create or replace function public.warmth_link_group_get(p_room uuid, p_known jsonb default '{}'::jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid; info jsonb; g public.warmth_groups; have text[]; boss boolean; run_ boolean;
 begin
   perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room);
   if exists (select from public.warmth_link_rooms where id = t and kind = 'direct') then raise exception 'LINK_BAD: 私聊沒有這些設定'; end if;
-  info := public.warmth_link_room(t); g := public.warmth_link__group(t); have := public.warmth_link__raw(t, me);
+  info := public.warmth_link_room(t, p_known); g := public.warmth_link__group(t); have := public.warmth_link__raw(t, me);
   run_ := 'members' = any (have); boss := 'manage' = any (have);
   return info || jsonb_build_object('max', 50, 'set', jsonb_strip_nulls(jsonb_build_object(
       'enter', g.enter, 'about', g.about,
@@ -1835,7 +1843,7 @@ begin
     'warmth_link__log', 'warmth_link__bump', 'warmth_link__staff', 'warmth_link__chan_sync', 'warmth_link__chan_follow', 'warmth_link__group_gone',
     'warmth_link__can_own', 'warmth_link__crown', 'warmth_link__heir', 'warmth_link__fix_owner', 'warmth_link__desk', 'warmth_link__above', 'warmth_link__let_in', 'warmth_link__take_back',
     'warmth_link__plain', 'warmth_link__bot_catch', 'warmth_link__fresh', 'warmth_link__bot_guard', 'warmth_link__speak', 'warmth_link__sent',
-    'warmth_link__mark_gate', 'warmth_link__group_gate', 'warmth_link_rooms', 'warmth_link__group_json', 'warmth_link_room', 'warmth_link_group_create', 'warmth_link_trio',
+    'warmth_link__mark_gate', 'warmth_link__group_gate', 'warmth_link_rooms', 'warmth_link__group_json', 'warmth_link__spare', 'warmth_link_room', 'warmth_link_group_create', 'warmth_link_trio',
     'warmth_link_room_update', 'warmth_link_invite', 'warmth_link_remove', 'warmth_link_leave', 'warmth_link_owner_set', 'warmth_link_guest_remove',
     'warmth_link__roles_seed', 'warmth_link__role', 'warmth_link__pick_rights', 'warmth_link_role_save', 'warmth_link_role_drop',
     'warmth_link_role_give', 'warmth_link_role_view', 'warmth_link_chan_save', 'warmth_link_chan_drop', 'warmth_link_chan_sort',

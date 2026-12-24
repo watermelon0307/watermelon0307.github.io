@@ -597,14 +597,16 @@
     } catch { /* A tab may have storage disabled. */ }
     address(id); S.nav.push({ v: 'chat', id: id }); render(true);
     // 上次看到的先畫出來（等擴充載入完，卡片才不會閃成一行字）；連不上就留在這一份，連上再換成伺服器的
-    C.kept = lastly(x=>x.room(id)).then(async old=>{
+    const held = lastly(x=>x.room(id)).then(old=>{ L.knew?.(old?.info); return old; });
+    C.kept = held.then(async old=>{
       if (old) await extDone;
       if (S.chat !== C || !C.loading || !old?.info) return;
       C.loading = false; C.old = true; C.behind = old.behind; C.down = navigator.onLine === false;
       setInfo(old.info); C.msgs = old.msgs || []; C.seen = old.seen || 0; C.delivered = old.delivered || 0;
       shown(C); emit('kept', C);
     });
-    loadRoom(C);
+    // 先看這台留著誰的頭像，問伺服器時就不用再傳一次；讀不出來也只等一下
+    loadRoom(C, Promise.race([held, new Promise(ok=>setTimeout(ok, 400))]));
   }
   function shown(C) {
     if (top().v !== 'chat' || !C.dom?.list.isConnected) return;
@@ -625,9 +627,9 @@
   const sameRow = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every((x) => a[x] === b[x] || JSON.stringify(a[x]) === JSON.stringify(b[x])); };
   /** 伺服器說我已經不在這裡：留著的那一份也刪，還開著就退出去 */
   function banished(C) { C.gone = true; lastly(x=>x.drop(C.id)); if (S.chat === C) leaveToHome(gone(C)); }
-  function loadRoom(C) {
+  function loadRoom(C, first) {
     const id = C.id; clearTimeout(C.retry); C.busy = true;
-    return Promise.all([L.room(id), L.messages(id, { limit: 40 })]).then(function (r) {
+    return Promise.all([Promise.resolve(first).then(()=>L.room(id)), L.messages(id, { limit: 40 })]).then(function (r) {
       if (S.chat !== C || C.opened) return;
       C.cleared=r[1].cleared||0;
       C.loading = C.old = C.behind = C.busy = false; reach(C, false); setInfo(r[0]);

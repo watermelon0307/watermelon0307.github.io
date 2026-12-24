@@ -13,7 +13,7 @@ const store = cache('groupinfo', 1200000), KEEP = 6;   // 不要跟群聊列表�
 export const last = (room) => (store.get() || []).find((x) => x.id === room || x.chans?.some((c) => c.id === room)) || null;
 function keep(G) { store.set([G, ...(store.get() || []).filter((x) => x.id !== G.id)].slice(0, KEEP)); return G; }
 export const forget = (room) => store.set((store.get() || []).filter((x) => x.id !== room));
-export const group = async (room) => keep(await rpc('group_get', { p_room: room }));
+export const group = async (room) => { window.WarmthLink?.knew?.(last(room), room); return keep(await rpc('group_get', { p_room: room })); };   // 手上有的頭像不用再傳
 /** 改群設定；回傳新的群資料 */
 export const save = async (room, patch) => keep(await rpc('group_set', { p_room: room, p_patch: patch }));
 
