@@ -104,4 +104,5 @@ BEGIN:VEVENT\nUID:abc\nRECURRENCE-ID;TZID=Asia/Taipei:20270111T190000\nDTSTART;T
   assert.deepEqual(await run(was, form()), [true, 0, []]); assert.deepEqual(await run(now({ body: '帶水' }), form({ title: '改' })), [true, 0, [{ title: '改' }]]);
   assert.deepEqual(await run(now({ title: '別的' }), form({ title: '改' }), 'mine'), [true, 1, [{ title: '改', force: true }]]); assert.deepEqual(await run(now({ title: '別的' }), form({ title: '改' }), 'theirs'), [true, 1, []]); assert.deepEqual(await run(now({ title: '別的' }), form({ title: '改' }), null), [false, 1, []], '按掉就留在表單');
   assert.deepEqual(await run(was, form({ title: '改' }), 'mine', now({ title: '別的' })), [true, 1, ['撞到', { title: '改', force: true }]], '送出去才撞到也一樣'); }
+assert.ok(M.same({ y: 1, x: [{ b: 2, a: 1 }], n: undefined }, { x: [{ a: 1, b: 2 }], y: 1 }), '資料庫把欄位重排過還是同一份'); assert.ok(!M.same({ a: 1, b: 2 }, { a: 2, b: 1 }) && !M.same([1, 2], [2, 1]) && M.same(undefined, null), '內容不同、順序不同的清單不算一樣');
 console.log('✓ 日期、重複、農曆節氣、一句話變活動、行事曆檔、開票、手冊的目錄與搜尋、表單存檔（' + zone + '）');
