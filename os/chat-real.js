@@ -216,10 +216,7 @@
       var room = document.querySelector('.cr-room'), list = document.getElementById('msglist');
       if (!room || !list || list.parentNode !== room) return;
       if (!awayCard.el) { awayStyle(); awayCard.el = awayBuild(awayCard); }
-      if (awayCard.el.parentNode !== room || awayCard.el.nextSibling !== list) {
-        room.insertBefore(awayCard.el, list);
-        window.dispatchEvent(new CustomEvent('yw-away-card', { detail: awayCard.el }));   // 虹幣小籤（os/chat-plus.js）讓到卡片下面，不蓋住收起和關掉
-      }
+      if (awayCard.el.parentNode !== room || awayCard.el.nextSibling !== list) room.insertBefore(awayCard.el, list);
       awayGap();
     }
     function awayLater() { if (awaySched) return; awaySched = true; setTimeout(awaySync, 0); }

@@ -1281,7 +1281,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
   - 不顯示（`show:false`，`why` 是原因）：`npc`、`never`（還沒在私聊傳過訊息）、`short`（離開不到 3 小時）、`off`（「誰可以主動找你」不讓 TA 主動，含總開關「全部都不要」與一鍵暫停：`ywInitOf`，`offWhy`）、`rel`（拉黑、TA 拉黑你、暫停互動、刪除好友、限制主動：`ywRelOf().proactive`）、`share`（角色設定關了「分享生活」，`autoOff.share`）、`empty`。
   - 同一段期間只出現一次：一段期間＝角色＋你最後一次傳訊息的時間（`since`）。卡片出現就記在 `localStorage warmth.away.seen`＝`{v:1, m:{角色id: since}}`（經過 `yw-idn.js`，每個身分各自一份；每位角色只留最新一段）；這次打開聊天頁也記在記憶體裡。離開聊天室或換人，卡片就收起來不再出現；你又傳了訊息、又離開 3 小時以上才是新的一段。最多記 300 位角色：滿了不刪別人的紀錄，卡片上照實說「沒辦法再記，下次打開可能會再出現一次」；存不了（私密瀏覽、空間不足）也照實說。讀寫都包 try/catch。
   - 「目前是示範回覆」那條提示（`os/chat-menu.js` 的 `.xm-banner`，疊在聊天室上面）出現時，卡片往下讓開，✕ 按得到。
-  - 可以收起來（2026-12-24）：卡片右上「收起／展開」，收起後只剩標題和筆數一條；記在 `localStorage warmth.away.fold`（`1`＝收著，沒有＝展開），之後新的一段也先收著。虹幣小籤（`os/chat-plus.js` 的 `placeCoin`）停在卡片下面：卡片插進來時發 `yw-away-card`，小籤跟著它的尺寸重新定位，不蓋住「收起」和「×」。
+  - 可以收起來（2026-12-24）：卡片右上「收起／展開」，收起後只剩標題和筆數一條；記在 `localStorage warmth.away.fold`（`1`＝收著，沒有＝展開），之後新的一段也先收著。聊天室右上角原本的虹幣小籤（`.xp-coinchip`）已拿掉（使用者要求，不要加回來）：餘額只留快捷中心的虹幣浮球和小錢包（`yw-quick.js`）；`warmth.chat.coinDock.*` 不再讀寫，舊值不主動刪（刪了雲端存檔會以為這台改過）。
 - **檔案**：`index.app.js`（`CyA`／`nZ`、`ywNowSched`／`ywNowSchedSafe`／`ywNowSim`、`ywSchedView` 的 `sim`、`ywAwayRecords` 與 `/away` 路由的 `records=1`）、`os/state-engine.js`、`os/memory-eyes.js`、`os/gallery-parallel.js`、`os/chat-real.js`、`os/adapters.js`。**規格清單以外**：`os/Home.dc.html`（`lifeRow` 一行組字＋`.str .wsub` 兩行，H1 的近況字是在這裡組的）。`os/gallery.js` 的單張大圖說明照舊寫「· 正在…」，沒改。
 - **測試**：
   - `node tools/check/schedule-gate.test.mjs`（加進 CI）：後半段切出真的 `ywSchedView`／`ywNowSched`／`ywNowSim`／`CyA` 在 vm 裡跑：`/inner` 的 `schedule`＝`/schedule` 的 `now` 那一段；內心生活沒開也一樣；關係還沒到三個地方都沒有；沒有行程是 `null`、peek 不排；「此刻」10 分鐘前算的有、超過 2 小時沒有、讀不懂被補成新的沒有、NPC 沒有。

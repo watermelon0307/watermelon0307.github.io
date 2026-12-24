@@ -12,7 +12,6 @@ export async function verifyWallet(page,chat) {
       order:async()=>{fixture.orders++;throw Error('unexpected order');},
       wallet:async n=>{
         fixture.reads.push(n);
-        if(n===1 && fixture.hold)return new Promise(resolve=>{fixture.resume=()=>resolve({coins:1,tx:[]});});
         const entry=(kind,amount,ref,offset)=>({kind,amount,ref,created_at:new Date(now-offset).toISOString(),balance:fixture.coins});
         const result={coins:fixture.coins,tx:[
           ...(fixture.added ? [entry('chat',-fixture.net,'chat:4',0)] : []),
@@ -31,35 +30,28 @@ export async function verifyWallet(page,chat) {
     window.paidEvent=coins=>dispatchEvent(new CustomEvent('yw-len-paid',{detail:{coins}}));
     paidEvent(fixture.coins);
   });
-  const chip=chat.locator('.xp-coinchip'), open=chip.locator('.xp-coin-open'), fold=chip.locator('.xp-coin-fold');
+  // 右上角的虹幣小籤已拿掉，餘額只剩快捷中心的虹幣浮球（yw-quick.js，預設關著，打開才有）。
+  const chip=chat.locator('.xp-coinchip'), float=page.locator('button.yq-float');
+  const setFloat=on=>page.evaluate(v=>{YWQuick.setCfg({float:{...YWQuick.cfg().float,on:v}});},on);
+  const balance=async(expected)=>{
+    await setFloat(true);
+    await page.waitForFunction(v=>[].concat(v).includes(document.querySelector('button.yq-float b')?.textContent),expected);
+    await setFloat(false);
+    await float.waitFor({state:'detached'});   // 收起來再繼續，不擋住後面要按的東西
+  };
   const shot=async name=>{if(process.env.WALLET_SHOTS)await page.screenshot({animations:'disabled',path:process.env.WALLET_SHOTS+'/'+name+'.png'});};
-  await open.waitFor({state:'visible'});
-  assert.equal(await open.innerText(),'5,380');
-  await chat.waitForFunction(()=>{
-    const b=document.querySelector('.xp-coin-fold'),rect=b.getBoundingClientRect();
-    return b.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
-  });
-  const dismiss=chat.locator('.xm-banner [data-ban="x"]');
-  if(await dismiss.isVisible()){
-    const initial=(await chip.boundingBox()).y;
-    await dismiss.click();
-    await chat.waitForFunction(()=>document.querySelector('.xp-coinchip').getBoundingClientRect().top <
-      document.querySelector('.cr-top').getBoundingClientRect().bottom+15);
-    assert.ok((await chip.boundingBox()).y < initial);
-  }
+  await chat.locator('.cr-room .cr-list').first().waitFor({state:'visible'});
+  await balance('5,380');
+  await page.evaluate(()=>{fixture.coins=5335;});
+  await setFloat(true);
+  await float.waitFor({state:'visible'});
+  await page.evaluate(()=>paidEvent(fixture.coins));   // 扣完一句，浮球跟著更新
+  await page.waitForFunction(()=>document.querySelector('button.yq-float b')?.textContent==='5,335');
   await shot('balance');
-  await fold.click();
-  assert.equal(await open.isVisible(),false);
-  assert.equal(await fold.getAttribute('aria-expanded'),'false');
-  assert.equal(await chat.locator('.wos-nest.on').count(),0);
-  await shot('docked');
-  const saved=await chat.evaluate(()=>localStorage.getItem('warmth.chat.coinDock.'+WOS.draftOwner()));
-  assert.equal(saved,'true');
-  await page.evaluate(()=>{fixture.coins=5335;paidEvent(fixture.coins);});
-  assert.equal(await open.isVisible(),false);
-  await fold.click();
-  assert.equal(await open.innerText(),'5,335');
-  assert.equal(await chat.locator('.wos-nest.on').count(),0);
+  await setFloat(false);
+  assert.equal(await chip.count(),0,'聊天室右上角沒有舊的虹幣小籤');
+  const dismiss=chat.locator('.xm-banner [data-ban="x"]');
+  if(await dismiss.isVisible())await dismiss.click();
   const draft=chat.locator('#draft');
   await draft.fill('這一句還沒有送出');
   // Scroll like a reader. A programmatic scrollTop during composer resizing can still be following the tail.
@@ -99,7 +91,8 @@ export async function verifyWallet(page,chat) {
     console.log('Wallet navigation',phase,JSON.stringify(nav));
   }
   async function enter(){
-    await open.click();
+    // 和「我 → 充值中心」同一條路：在聊天裡滑進來
+    await chat.evaluate(()=>{sessionStorage.setItem('warmth.store.center','1');WOS.openNested('Wallet');});
     await nested.waitFor({state:'visible'});
     const store=await (await nested.elementHandle()).contentFrame();
     await store.waitForFunction(()=>window.__st?.S.tab==='topup' && document.querySelector('#stchatbill small')?.innerText.includes(String(top.fixture.net)) &&
@@ -167,12 +160,10 @@ export async function verifyWallet(page,chat) {
   await detail.waitFor({state:'hidden'});
   await store.locator('.st-tabs [data-t="shop"]').click();
   await checkBack('return to chat');
-  await page.evaluate(()=>{fixture.hold=true;});
   await store.locator('[data-s="back"]').click();
   await nested.waitFor({state:'hidden'});
-  await page.waitForFunction(()=>!!fixture.resume);
-  await page.evaluate(()=>{fixture.coins=5180;paidEvent(fixture.coins);fixture.hold=false;fixture.resume();});
-  assert.equal(await open.innerText(),'5,180');
+  await page.evaluate(()=>{fixture.coins=5180;paidEvent(fixture.coins);});
+  await balance('5,180');
   assert.equal(await draft.inputValue(),'這一句還沒有送出');
   await soundtrack('Main');
   const after=await read();
@@ -212,8 +203,9 @@ export async function verifyWallet(page,chat) {
   console.log('✓ 交易待確認的聊天卡只查閱明細，重新讀取聊天帳單，返回原對話');
   assert.equal(await page.evaluate(()=>fixture.orders),0);
   await page.evaluate(()=>{fixture.coins=0;paidEvent(0);});
-  assert.equal(await open.innerText(),'0');
+  await balance('0');
   await page.evaluate(()=>{YWOfficial.signedIn=false;dispatchEvent(new CustomEvent('yw-official-account'));});
-  await chip.waitFor({state:'hidden'});
-  console.log('Wallet dock, safe expand, live balance, recharge, chat debits/refunds/net cost, cached return, draft, scroll, live ledger, zero balance, unmatched/full refund, empty, offline retry, stale reply and logout passed. No orders.');
+  await balance(['未登入','未登录']);   // 介面可能是簡體
+  assert.equal(await chip.count(),0);
+  console.log('No old coin chip, float live balance, recharge, chat debits/refunds/net cost, cached return, draft, scroll, live ledger, zero balance, unmatched/full refund, empty, offline retry and logout passed. No orders.');
 }

@@ -236,12 +236,12 @@ async function run(w, h, full) {
   ok(seen && seen.v === 1 && seen.m[A.id] === ra.since, '記下這段期間看過了（localStorage warmth.away.seen：角色＋你最後一次傳訊息的時間）', seen);
   await shot(p, tag + '-away-card');
 
-  // 收起來：只剩一條，記得住；虹幣小籤不蓋住收起和關掉
+  // 收起來：只剩一條，記得住；聊天室右上角沒有虹幣小籤，收起和關掉都按得到
   const foldOf = () => mf.evaluate(() => {
     const c = document.getElementById('yw-away'), f = c.querySelector('.ywa-f'), x = c.querySelector('.ywa-x'), chip = document.querySelector('.xp-coinchip');
     const hit = (b) => { const r = b.getBoundingClientRect(); return [[.5, .5], [.1, .5], [.9, .5], [.5, .1], [.5, .9]].every(([u, v]) => b.contains(document.elementFromPoint(r.left + r.width * u, r.top + r.height * v))); };
     return { h: c.offsetHeight, text: c.innerText.replace(/\s+/g, ' ').trim(), exp: f.getAttribute('aria-expanded'), name: f.getAttribute('aria-label'), saved: localStorage.getItem('warmth.away.fold'),
-      rows: [...c.querySelectorAll('.ywa-li')].filter((b) => b.getClientRects().length).length, coin: !!chip && !chip.hidden && chip.getClientRects().length > 0, hitFold: hit(f), hitClose: hit(x), over: c.scrollWidth > c.clientWidth + 1 };
+      rows: [...c.querySelectorAll('.ywa-li')].filter((b) => b.getClientRects().length).length, coin: !!chip, hitFold: hit(f), hitClose: hit(x), over: c.scrollWidth > c.clientWidth + 1 };
   });
   await p.evaluate(() => { window.YWOfficial = { ...window.YWOfficial, signedIn: true, wallet: async () => ({ coins: 5380, tx: [] }) }; });
   await toInbox(mf);
@@ -252,12 +252,12 @@ async function run(w, h, full) {
   await sleep(600);
   let fo = await foldOf();
   ok(fo.exp === 'true' && fo.rows === 3 && !fo.over, '預設展開，有「收起」', fo);
-  ok(fo.coin && fo.hitFold && fo.hitClose, '虹幣小籤出現時，收起和關掉都按得到', fo);
+  ok(!fo.coin && fo.hitFold && fo.hitClose, '沒有虹幣小籤，收起和關掉都按得到', fo);
   await shot(p, tag + '-away-coin');
   await mf.click('#yw-away .ywa-f'); await sleep(400);
   fo = await foldOf();
   ok(fo.exp === 'false' && fo.rows === 0 && fo.h <= 46 && /模擬紀錄 \d+ 筆/.test(fo.text) && fo.saved === '1' && !fo.over, '按收起：只剩一條，寫幾筆', fo);
-  ok(fo.coin && fo.hitFold && fo.hitClose, '收起後，展開和關掉也都按得到', fo);
+  ok(!fo.coin && fo.hitFold && fo.hitClose, '收起後，展開和關掉也都按得到', fo);
   await shot(p, tag + '-away-fold');
   await mf.evaluate(() => localStorage.removeItem('warmth.away.seen'));
   ({ mf } = await chatOf(p, '林知夏', true));
