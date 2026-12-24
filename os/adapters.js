@@ -271,8 +271,8 @@
         if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, video: !!meta.video, out: from === 'me' } }); break; }
         // 搬到別的頻道（chat-channels.js 畫成一行，點了可以過去看或移回來）
         if (m.kind === 'system' && meta.moved) { out = base({ from: 'sys', xk: 'moved', text: text, moved: { to: String(meta.moved.to || ''), n: +meta.moved.n || 0 } }); break; }
-        // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
-        if (m.kind === 'system' && meta.seal) { out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0 } }); break; }
+        // 封檔線、一章的結尾（chat-tidy.js 畫成一條線）：最新的那條（on）以上的對話不再送給 TA；chap 有提要，TA 每一輪帶著
+        if (m.kind === 'system' && (meta.seal || meta.chap)) { var cp = meta.chap; out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0, on: !!meta.seal, chap: cp ? { id: String(cp.id || ''), no: +cp.no || 1, title: String(cp.title || ''), on: cp.on !== false } : null } }); break; }
         if (m.kind === 'system' && Array.isArray(meta.ops) && meta.ops.length) { out = base({ from: 'sys', xk: 'op', text: text, op: { ok: meta.ops.every(function (x) { return x && x.st === 'done'; }), items: meta.ops.slice(0, 6) } }); break; }
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」

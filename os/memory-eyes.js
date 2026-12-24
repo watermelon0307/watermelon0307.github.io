@@ -200,19 +200,23 @@
     if (drop) { stateSnap=null; innerSelf=null; tried=null; }
   };
   async function generate(force) {
-    if (busy || S.revoked || S.view!=='eyes' || !S.cid) return;
+    if (busy || S.revoked || S.loading || S.error || S.owner!==window.WOS.draftOwner() || S.view!=='eyes' || !S.cid) return;
     if (!force && (cache().versions.length || tried===S.cid)) return;
     const cid=S.cid, owner=S.owner, rows=S.list;
     const useAI=force && !S.mock && S.active.length>=3;
     if (useAI && !confirm('將這位角色最多 60 段使用中的記憶、已填寫的個人資料及最近 20 則可用的本人訊息送交目前的模型整理印象？')) return;
-    tried=cid;
+    // A local first read can be superseded by a new snapshot or by
+    // navigating away. Only count it once the data is still current.
+    // Explicit actions (including cancellation) must never auto-retry.
+    if (force) tried=cid;
     const ctrl=busy=new AbortController();
-    const valid=()=>busy===ctrl && !ctrl.signal.aborted && !S.revoked && rows===S.list &&
+    const valid=()=>busy===ctrl && !ctrl.signal.aborted && !S.revoked && !S.loading && !S.error && rows===S.list &&
       cid===S.cid && owner===window.WOS.draftOwner() && S.view==='eyes';
     MM.render();
     try {
       const msgs=MM.prefs().longTerm?await myMessages(ctrl.signal):[];
       if (!valid()) return;
+      tried=cid;
       var fields,by='local',missed=false,basis=S.active.length;
       if (useAI) {
         try { const result=await aiEyes(msgs,ctrl.signal); fields=result.fields; basis=result.count; by='ai'; }
@@ -225,11 +229,11 @@
       c.sel=0;
       if (saveCache(c) && force) MM.toast(missed?'模型未回覆，已在本機整理':'已整理一版印象');
     } catch {
-      if (valid()) MM.toast('整理失敗，請稍後重試');
+      if (valid()) { tried=cid; MM.toast('整理失敗，請稍後重試'); }
     } finally {
       if (busy===ctrl) {
         busy=null;
-        if (!S.revoked && S.view==='eyes' && S.cid===cid) MM.render();
+        if (!S.revoked && S.view==='eyes' && S.cid===cid && owner===window.WOS.draftOwner()) MM.render();
       }
     }
   }
@@ -379,7 +383,7 @@
       switch (a) {
         case 'gallery': try { sessionStorage.setItem('warmth.gallery.char', S.cid); } catch (e) { /* 略過 */ } window.WOS.go('Gallery.html'); return true;
         case 'life': try { sessionStorage.setItem('warmth.life.char', S.cid); sessionStorage.setItem('warmth.life.tab', 'growth'); } catch (e) { /* 略過 */ } window.WOS.go('LifeFile.html'); return true;   // 直接打開「成長」那一頁
-        case 'eyes-stop': MM.cancelObservations(); MM.render(); return true;
+        case 'eyes-stop': tried=S.cid; MM.cancelObservations(); MM.render(); return true;
         case 'eyes-gen': generate(true); return true;
         case 'eyes-ver': c = cache(); c.sel = +v; saveCache(c); MM.render(); return true;
         case 'eyes-why': whySheet(v); return true;

@@ -142,6 +142,8 @@ async function sendText(mf, t) {
   ok(false, '送不出去：' + t);
 }
 async function openChatOf(mf, name) {
+  // 聊天室剛開、名單還沒讀完的時候找不到人：等到名單裡有這一位
+  await mf.waitForFunction((n) => { const i = window.WOS && WOS.instance && WOS.instance(), L = i && i.__live; return !!L && Object.values(L.charOf || {}).some((c) => c && c.name === n); }, name, { timeout: 20000 });
   const k = await mf.evaluate((n) => { const i = WOS.instance(), L = i.__live; const k = Object.keys(L.charOf || {}).find((x) => L.charOf[x] && L.charOf[x].name === n); if (k) i.openChat(k); return k || null; }, name);
   await sleep(1500);
   return k;

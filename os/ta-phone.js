@@ -231,6 +231,8 @@
     // Keep keyboard focus on the active switch, never a different control.
     var keepClock = app === 'calendar' && document.activeElement === $('#tpbody [data-a=czone]');
     view.innerHTML = html;
+    var search=app==='directory' && $('#tpbody [data-dir-find]');
+    if(search)search.value=directory.query||'';
     var nextClock = keepClock && $('#tpbody [data-a=czone]');
     if (nextClock) nextClock.focus({preventScroll:true});
     var nb = $('#tpbody');
@@ -1035,32 +1037,100 @@
       '<p>開啟後，打開手機時可能使用目前的 AI 服務。每位角色每天至多一段，雙方都要允許主動活動。重試另計。</p>' +
       '<button class="tp-pbtn" type="button" data-a="link-policy">調整總開關</button></div>';
     if (!data.links.length) return html + empty('沒有符合條件的角色。只有已設定關係、確認好友，或同場出席活動的角色會出現在這裡。') + '</div>';
-    var labels = { friend:'已確認的好友', relation:'已設定角色關係', meeting:'曾在活動中相遇' };
     html += '<p class="tp-link-hint">相遇只適用這一次活動。更換或撤下活動時，這次允許會失效。下方列出近 30 天仍能查看的對話次數。</p>';
-    return html + data.links.map(function (item,i) {
-      var enabled = item.enabled, confirm = directory.confirm === item.token;
-      var action = enabled ? '停止來往' : '允許來往';
-      var detail = enabled ? '之後不再生成，過去的雙人對話會隱藏。重新允許也不會重開舊紀錄。' :
-        '雙方的人設、興趣、說話方式與關係會送到目前的模型。只用相遇作依據時，不傳活動名稱。現在不會生成。';
-      var status = !enabled ? '未允許' : !data.on || !item.active ? '暫停中' : '已允許';
-      var controls = '';
-      if (confirm) {
-        controls = '<section class="tp-confirm" role="group" aria-label="確認來往設定"><b>' + esc(name()) + ' 和 ' + esc(item.name) + '</b>' +
-          '<p>' + detail + '</p><div><button class="tp-pbtn" data-a="link-cancel" type="button"' + (directory.saving?' disabled':'') + '>取消</button>' +
-          '<button class="tp-pbtn pri" type="button" data-a="link-save" data-i="' + i + '"' + (directory.saving?' disabled':'') + '>' +
-          (directory.saving?'儲存中…':'確認' + action) + '</button></div></section>';
-      } else if (enabled || data.on && item.active) {
-        controls = '<button class="tp-pbtn" type="button" data-a="link-confirm" data-i="' + i + '"' +
-          (directory.saving?' disabled':'') + ' aria-label="' + esc(action + ' · ' + item.name) + '">' + action + '</button>';
-      }
-      return '<article class="tp-link"><div><b>' + esc(item.name) + '</b><span>' + status + '</span></div>' +
-        '<p>' + esc(labels[item.source]) + '</p>' + (item.last ? '<p>共 ' + item.count + ' 段 · 最近 ' + md(item.last) + ' ' + hm(item.last) + '</p>' : '') +
-        (!item.active ? '<p>請先核對雙方的主動聯繫與分享權限。</p>' : '') + controls + '</article>';
-    }).join('') + '</div>';
+    return html+peopleBook(data.links)+'</div>';
   }
+  function linkRow(item,i) {
+    var labels = { friend:'已確認的好友', relation:'已設定角色關係', meeting:'曾在活動中相遇' };
+    var enabled = item.enabled, confirm = directory.confirm === item.token;
+    var action = enabled ? '停止來往' : '允許來往';
+    var detail = enabled ? '之後不再生成，過去的雙人對話會隱藏。重新允許也不會重開舊紀錄。' :
+      '雙方的人設、興趣、說話方式與關係會送到目前的模型。只用相遇作依據時，不傳活動名稱。現在不會生成。';
+    var status=linkState(item);
+    var controls = '';
+    if (confirm) {
+      controls = '<section class="tp-confirm" role="group" aria-label="確認來往設定"><b>' + esc(name()) + ' 和 ' + esc(item.name) + '</b>' +
+        '<p>' + detail + '</p><div><button class="tp-pbtn" data-a="link-cancel" type="button"' + (directory.saving?' disabled':'') + '>取消</button>' +
+        '<button class="tp-pbtn pri" type="button" data-a="link-save" data-i="' + i + '"' + (directory.saving?' disabled':'') + '>' +
+        (directory.saving?'儲存中…':'確認' + action) + '</button></div></section>';
+    } else if (enabled || directory.result.on && item.active) {
+      controls = '<button class="tp-pbtn" type="button" data-a="link-confirm" data-i="' + i + '"' +
+        (directory.saving?' disabled':'') + ' aria-label="' + esc(action + ' · ' + item.name) + '">' + action + '</button>';
+    }
+    return '<article class="tp-link"><div><b>' + esc(item.name) + '</b><span>' + status + '</span></div>' +
+      '<p>' + esc(labels[item.source]) + '</p>' + (item.last ? '<p>共 ' + item.count + ' 段 · 最近 ' + md(item.last) + ' ' + hm(item.last) + '</p>' : '') +
+      (!item.active ? '<p>請先核對雙方的主動聯繫與分享權限。</p>' : '') + controls + '</article>';
+  }
+
+  // Keep the current approved list intact. A result retains its original
+  // index and one-time token even after narrowing a list of namesakes.
+  function linkState(item) {
+    return !item.enabled?'未允許':!directory.result.on||!item.active?'暫停中':'已允許';
+  }
+  function findKey(value) {
+    return String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/gu,'');
+  }
+  function directoryResults(items) {
+    var list='',count=0, query=findKey(directory.query);
+    var labels={friend:'已確認的好友',relation:'角色關係',meeting:'曾在活動中相遇'};
+    var links=directory.mode==='links';
+    items.forEach(function(item,i){
+      if(directory.source && directory.source!==item.source ||
+          links && directory.status && directory.status!==linkState(item) ||
+          query && !findKey(item.name).includes(query))return;
+      count++;
+      list+=links ? linkRow(item,i) :
+        '<article><b>'+esc(item.name)+'</b><p>'+esc(labels[item.source])+'</p></article>';
+    });
+    return {list:list,count:count?'顯示 '+count+' / '+items.length+' 位':'找不到符合條件的角色。'};
+  }
+  function peopleBook(items) {
+    var links=directory.mode==='links', hits=directoryResults(items), lock=directory.saving?' disabled':'';
+    function select(label,key,values){
+      return '<select aria-label="'+label+'" data-dir-select="'+key+'"'+lock+'>'+
+        values.map(function(entry){
+          return '<option value="'+entry[0]+'"'+(entry[0]===directory[key]?' selected':'')+'>'+entry[1]+'</option>';
+        }).join('')+'</select>';
+    }
+    return '<div class="tp-find" role="search" aria-label="'+(links?'篩選角色來往':'尋找聯絡人')+'">'+
+      '<input data-dir-find type="search" maxlength="100" autocomplete="off" spellcheck="false" autocorrect="off" '+
+        'autocapitalize="off" aria-label="搜尋名稱或短碼" placeholder="搜尋名稱或短碼"'+lock+'>'+
+      '<button type="button" data-a="dir-clear"'+lock+'>清除條件</button>'+
+      '<div>'+select('關係來源','source',[['','全部來源'],['friend','好友'],['relation','角色關係'],['meeting','活動相遇']])+
+        (links?select('來往狀態','status',[['','全部狀態'],['已允許','只看已允許'],['未允許','只看未允許'],['暫停中','只看暫停中']]):'')+
+      '</div><p role="status" aria-live="polite" data-dir-count>'+hits.count+'</p></div>'+
+      '<div data-dir-rows class="'+(links?'tp-link-list':'tp-memos')+'">'+hits.list+'</div>';
+  }
+  function filterDirectory(control,reset) {
+    if(app!=='directory'||!directory?.result||!watching||directory.saving||
+       !view.contains(control)||!control.closest('.tp-find')||expired())return;
+    var panel=control.closest('.tp-find'), field=$('[data-dir-find]',panel);
+    if(reset)field.value='';
+    directory.query=field.value;
+    panel.querySelectorAll('[data-dir-select]').forEach(function(menu){
+      if(reset)menu.value='';
+      const key=menu.dataset.dirSelect;
+      if(key==='source'||key==='status')directory[key]=menu.value;
+    });
+    directory.confirm='';
+    var hits=directoryResults(directory.result[directory.mode]);
+    // Don't replace the input or steal IME focus on each keystroke.
+    $('[data-dir-rows]',view).innerHTML=hits.list;
+    $('[data-dir-count]',panel).textContent=hits.count;
+    if(reset)field.focus({preventScroll:true});
+  }
+  view.addEventListener('input',function(e){
+    if(e.target.matches('[data-dir-find]')&&!e.isComposing)filterDirectory(e.target);
+  });
+  view.addEventListener('compositionend',function(e){
+    if(e.target.matches('[data-dir-find]'))filterDirectory(e.target);
+  });
+  view.addEventListener('change',function(e){
+    if(e.target.matches('[data-dir-select]'))filterDirectory(e.target);
+  });
   function linkAction(action,button) {
     var request=directory;
-    if (!watching || app!=='directory' || request?.mode!=='links' || !request.result || request.saving) return;
+    if (!watching || app!=='directory' || request?.mode!=='links' || !request.result || request.saving || !view.contains(button)) return;
     if (action==='link-cancel') { request.confirm=''; paint(); return; }
     var item=request.result.links[Number(button.getAttribute('data-i'))];
     if (!item) return;
@@ -1116,12 +1186,8 @@
     if (data.gate) return h + empty(data.gate.hint || '現在還看不到。');
     if (mode === 'links') return h + linkBook(data);
     if (mode === 'contacts') {
-      var labels = { friend:'已確認的好友', relation:'角色關係', meeting:'曾在活動中相遇' };
       if (!data.contacts.length) return h + empty('目前沒有可顯示的聯絡人。');
-      return h + srcLine('sys', '好友、角色關係與可查看的活動相遇，最多列出 32 位。') +
-        '<div class="tp-memos">' + data.contacts.map(function (contact) {
-          return '<article><b>' + esc(contact.name) + '</b><p>' + esc(labels[contact.source] || '') + '</p></article>';
-        }).join('') + '</div>';
+      return h + srcLine('sys', '只搜尋這支手機可見的聯絡人，最多 32 位。同名時用短碼區分。') + peopleBook(data.contacts);
     }
     var names = { angel:'ANGEL.NET · 公開發文', moments:'朋友圈 · 發布動態', music:'音樂 · 一起聽' };
     h += srcLine('sys', '最近 7 天的發文和一起聽紀錄，最多 32 筆。只記錄餘溫內的活動。');
@@ -1273,6 +1339,7 @@
     else if (a === 'home') home();
     else if (a === 'up') up();
     else if (a === 'directory') openDirectory(b.getAttribute('data-t'));
+    else if (a === 'dir-clear') filterDirectory(b,true);
     else if (a === 'chat-reload') syncChatlog();
     else if (a === 'link-policy') goPage('Proactive.html','從設定進入「誰可以主動找你」');
     else if (['link-confirm','link-cancel','link-save'].includes(a)) linkAction(a,b);

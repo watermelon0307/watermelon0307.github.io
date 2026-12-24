@@ -121,6 +121,9 @@
   精選的聲音存成 `data.voice.lib`（我們的代號）＋`voiceId`＋`voiceName`（我們取的中文名）＋`fallback`（雲端沒連上時代替用的裝置語速、音高）。
   建立角色：快速創建第二步是聲音摘要卡（`[data-vsum]`；「換聲音」「調聲」開抽屜），詳細設定的「聲音」一節直接嵌入元件；草稿存 `vsel`（自己挑的）與 `vt`（調過的），
   沒挑過就一直跟著性別、年齡、個性自動匹配。`Voice.html` 的「換一個」與「說話的樣子」也改用這個元件，存檔、還沒儲存要問的行為不變。
+- 雲端聲音多兩家（12/24）：硅基流動 `siliconflow`、阿里雲百煉 `bailian`，都在 `yw-voice-api.js` 的 `speak()`；`/api/tts` 的 `synthesize` 只負責快取和錯誤碼。清單在 `voice-lib.js` 的 `cloud`（連上才列）。
+  金鑰 `PUT /api/settings/voice` 的 `siliconflowKey`／`bailianKey`（＋`…Region`：`cn`／`intl`）；沒填就沿用「AI 服務」裡同一家的（`cloudKeys()`），`GET` 會回 `shared` 說是沿用的。
+  百煉回 WAV：語速、音量、接段都在瀏覽器裡做（`stretch`／`loud`／`joinPcm`），快取副檔名是 `.wav`。送出去的字先過 `YWHans.say()`（只換簡體字，不換用語）。
 - `AI.html` 現在叫「AI 服務」：聲音的金鑰區拿掉了，只留一列連到 `Voice.html#services`。
 - 外殼的 `yw-stt.js` 多了 `YWSTT.hint(code)`／`errCode`／`permission`：依 iPhone／Android／電腦給中文的麥克風說明；`window.YWVoiceHint` 給舊 App 的通話畫面用。
 - `yw-audio.js`：`window.YWAudioUnlock()`（點擊時解鎖 iOS 音訊），音訊只有在 AudioContext 已啟動時才接進頻譜分析；`__ywAudio.saveSongTrack()` 把 TA 唱的歌存進「一起聽」。
