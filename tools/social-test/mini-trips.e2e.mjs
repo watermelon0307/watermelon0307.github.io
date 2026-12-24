@@ -1,5 +1,5 @@
 // 兩個帳號走一遍：旅行（行程、照順序、花費結清）→ 觀影（想看、補進度、沒看到的感想先蓋住、看完各自打分）→
-// 閱讀（書籤、畫線遮住、卡片點回來）→ 一起學習（同一個計時、坐下、背單字、出題作答成績只給雙方）→ 離線、解除好友。
+// 閱讀（書籤、畫線遮住、卡片點回來）→ 一起學習（同一個計時、坐下、背單字、出題作答成績只給雙方、學習計畫）→ 離線、解除好友。
 //   LOCAL_WEB_URL=… LOCAL_SUPABASE_URL=… node tools/social-test/mini-trips.e2e.mjs
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
@@ -62,6 +62,13 @@ try {
   f = await go(a, 'study', quiz); await main(f).click(); assert.ok(!JSON.stringify((await items(a, 'study')).find((x) => x.id === quiz)).includes('祕密解釋'), '答案不會先送過來'); await top(f).getByText('放棄').click(); await f.locator('.so-view:not(.out)').last().locator('.so-bar .so-ib').first().click(); await sheet(f).getByText('不做了？').waitFor(); await sheet(f).getByText('取消', { exact: true }).click(); await main(f).click(); await top(f).getByText('對', { exact: true }).click(); await main(f).click(); await until(async () => /1\s*\/ 2[\s\S]*祕密解釋/.test(await text(f)), '對答案');
   g = await go(b, 'study', quiz); await until(async () => /Haru[\s\S]*1\s*\/2/.test(await text(g)), '出題的人看到成績');
   ok('學習：同一個倒數、分鐘存得進去、背單字、匯入、答案交卷才看得到');
+  // 學習計畫：目標、到哪天、一次的和每週的事 → 改到一半離開會先問 → 兩個人各勾各的、看得到彼此到哪 → 放進共同日程
+  f = await go(a, 'study'); await top(f).getByText('學習計畫').click(); await top(f).getByText('一起定個目標').waitFor(); await top(f).getByText('新計畫', { exact: true }).last().click(); await top(f).locator('input').first().fill('考過 N3'); await top(f).locator('input[type=date]').fill(day(30));
+  const step = async (t, last) => { await sheet(f).locator('input').first().fill(t); if (last) await sheet(f).getByRole('switch').click(); await sheet(f).getByText(last ? '好了' : '再一項', { exact: true }).click(); await sleep(700); }; await top(f).getByText('加要做的事').click(); await step('文法第一章'); await step('每天 20 個單字', true);
+  await top(f).locator('.so-bar .so-ib').first().click(); await sheet(f).getByText('還沒存好').waitFor(); await sheet(f).getByText('取消', { exact: true }).click(); await sleep(400); await main(f).click(); const goal = await until(async () => (await items(b, 'study')).find((x) => x.kind === 'plan'), '計畫'); assert.deepEqual([goal.title, goal.data.end, goal.data.steps.map((x) => [x.t, !!x.w])], ['考過 N3', day(30), [['文法第一章', false], ['每天 20 個單字', true]]]);
+  await until(async () => /還有 30 天/.test(await text(f)), '還有幾天'); await top(f).locator('.st-step', { hasText: '文法第一章' }).locator('.ck').click(); g = await go(b, 'study', goal.id); await until(async () => /Haru\s*50%/.test(await text(g)), 'B 看到 A 到一半'); await top(g).locator('.st-step', { hasText: '每天 20 個單字' }).locator('.ck').click(); await until(async () => /藍瀨\s*50%/.test(await text(f)), 'A 看到 B 到一半');
+  await top(f).locator('.so-ib[aria-label="更多"]').click(); await f.getByText('放進日程', { exact: true }).click(); const due = await until(async () => (await items(b, 'calendar')).find((x) => x.data.plan === goal.id), '進了共同日程'); assert.deepEqual([due.title, due.data.start], ['考過 N3', day(30)]);
+  ok('學習計畫：離開會先問、各勾各的看得到彼此、放得進共同日程');
 
   // ---------- 離線、解除好友 ----------
   f = await go(a, 'watch'); await sleep(1700); await a.ctx.setOffline(true); f = await go(a, 'watch').catch(() => a.frame('Mini.html')); await until(async () => /測試影集/.test(await text(f)), '離線先看上次的', 20000); await a.ctx.setOffline(false);

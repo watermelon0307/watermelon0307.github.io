@@ -1,4 +1,4 @@
-// 坑單：建一份、加作品、數字跟著變、貼上的都是待確認、傳到聊天、對方看得到但看不到評分、加進自己的想看、收回就看不到、離線照樣能改。
+// 坑單：建一份、加作品、數字跟著變、貼上的都是待確認、傳到聊天、對方看得到但看不到評分、加進自己的想看、收回就看不到、離線照樣能改、全新的裝置離線先寫的連上之後合成一份。
 import { strict as assert } from 'node:assert';
 import { account, befriend, open, sleep, done } from './kit.mjs';
 const a = await account('Haru'), b = await account('藍瀨'), room = await befriend(a, b), seed = { 'warmth.lang': 'zh-Hant' };
@@ -27,7 +27,7 @@ await a.ctx.setOffline(true); await top(f, '.dn-row', { hasText: '自己打的�
 assert.equal(await f.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); for (let n = 0; n < 30 && (den.state !== 'ok' || den.waiting); n++) await new Promise((r) => setTimeout(r, 400)); return den.state; }), 'ok'); console.log('✓ 離線改的，連上線補同步');
 
 // 全新的裝置（同一個帳號）：連不上的時候先加了兩部、開了周邊，連上之後和帳號裡本來的合成一份，兩邊的東西都在
-const ok = (fr) => fr.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); den.sync(); for (let n = 0; n < 60 && (den.state !== 'ok' || den.waiting); n++) await new Promise((r) => setTimeout(r, 300)); return den.state; });
+const ok = (fr) => fr.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); await den.sync(); for (let n = 0; n < 60 && (den.state !== 'ok' || den.waiting); n++) await new Promise((r) => setTimeout(r, 300)); await den.sync(); return den.state; });
 const sum = (fr) => fr.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); return { lists: den.lists().map((l) => l.title + ' ' + l.n).sort(), who: Object.fromEntries(den.items(null).map((i) => [i.title, i.state])) }; });
 await f.evaluate(async () => { const { den, home } = await import('/os/den/made.mjs'), g = await home('goods'); await den.put({ list: g.id, title: '舊徽章', state: 'done' }); await den.putList({ kind: 'goods', title: '周邊收藏 2' }); await den.put({ list: den.main().id, title: '葬送的芙莉蓮', cat: 'anime', state: 'want', note: '朋友推薦' }); }); assert.equal(await ok(f), 'ok'); const had = await f.evaluate(async () => (await import('/os/den/store.mjs')).den.main().n);
 const p = { ...a, nick: 'Haru 的平板' }; await open(p, { seed }); p.cut(true); await p.nav('Profile.html#library'); const t = p.frame('Profile.html'); await t.locator('.dn-first').click({ timeout: 15000 }); await sleep(500);
@@ -38,4 +38,6 @@ let s = await sum(t); assert.deepEqual(s.lists, ['周邊收藏 2', '周邊收藏
 assert.equal(s.who['鬼滅之刃'], 'done'); assert.equal(s.who['命運石之門'], 'done'); assert.equal(s.who['葬送的芙莉蓮'], 'done'); assert.ok(s.who['舊徽章'] && s.who['離線買的']);
 await a.rpc('den_push', { p_lists: [], p_items: [{ id: crypto.randomUUID(), list: old[1], key: '', kt: 1000, born: 1000, v: { title: '晚到的', state: 'done' }, t: { title: 1000, state: 1000, list: 1000 } }] });   // 別台併掉之後才送進舊的那一份
 await ok(t); assert.ok((await sum(t)).who['晚到的']); await ok(t); await ok(f); s = await sum(t); assert.deepEqual(await sum(f), s); console.log('✓ 新裝置離線先寫的：連上之後合成一份，兩邊的都在，開著的那一頁繼續用');
+const many = await t.evaluate(async () => { const { den } = await import('/os/den/store.mjs'), l = await den.putList({ kind: 'manga', title: '搬過來的' }); await den.importItems(l.id, Array.from({ length: 1100 }, (_, i) => ({ title: '第 ' + (1001 + i) + ' 本', state: 'done' })), { ask: false }); return den.items(l.id).map((i) => i.title); });
+assert.equal(many.length, 1100); assert.deepEqual(many, [...many].sort()); console.log('✓ 一次匯入一千多部，順序照原來那一份');
 assert.deepEqual([a.errors, b.errors, p.errors], [[], [], []]); await done();

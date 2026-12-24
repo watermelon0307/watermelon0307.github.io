@@ -90,6 +90,10 @@ try {
   await g.evaluate(async () => { const { prefs } = await import('./social/net.mjs'); await prefs.set('cal.hint', false, 0); });
   await until(async () => (await g.locator('.mcal-hint:not(.set)').count()) === 0, '關掉之後不提示');
   ok('獨立頁打得開同一個活動；提示可以關掉');
+  // 解除好友：主畫面的小組件清空，也不會再叫人去約；聊天室裡還收得起來
+  await g.evaluate(() => { WarmthLinkExt.mini('widget'); }); await slot.getByText('放上去').click(); await until(async () => (await onHome()).length, '再放一次'); await g.evaluate(() => WarmthLinkExt.over.close(true));
+  await a.rpc('unfriend', { p_friend: b.me.id }); await g.evaluate(() => { WarmthLinkExt.mini('widget'); }); await until(async () => /^plan:好友約定目前沒有內容$/.test((await onHome())[0] || ''), '解除之後主畫面沒有內容');
+  await slot.getByText('收起').click(); await until(async () => !(await onHome()).length, '還收得起來'); ok('解除好友：主畫面的小組件清空，也收得起來');
   assert.deepEqual(a.errors, []); assert.deepEqual(b.errors, []);
   console.log('共同日程走完');
 } finally { await done(); }

@@ -85,7 +85,11 @@ const before = await until(async () => {   // 每次對過未讀，沒有未讀�
   await p.evaluate(async () => { WarmthNotify.friend({ key: 'room:x', room: 'x', id: 1, name: '藍瀨', text: '明天見', full: true }); await new Promise((r) => setTimeout(r, 300)); }); const w = await whole(); return w.bell.includes('friend') && w;
 }, '通知中心有好友的一則');
 assert.ok(before.kv['warmth-social'].some((k) => k.startsWith('kv last:' + me)) && before.box.includes('contacts') && before.plans, JSON.stringify({ plans: before.plans, ...before }).slice(0, 600));
-p.evaluate(() => { YowenID.logout(); }).catch(() => {}); await until(async () => /\/intro\//.test(p.url()), '回到登入頁', 45000);
+// 從設定的「退出登入」那一列登出：先問，按取消什麼都不變，按確定才登出
+await A.nav('Settings.dc.html'); const set = await until(async () => A.frame('Settings.dc.html'), '設定'); await set.locator('.sh-cat[data-cat=account]').click({ timeout: 30000 });
+const tap = async (yes) => { const ask = p.waitForEvent('dialog', { timeout: 30000 }).then(async (d) => { await d[yes ? 'accept' : 'dismiss'](); return d.message(); }); set.locator('[data-wos=logout]').click().catch(() => {}); assert.match(await ask, /要退出登入嗎/); };
+await tap(false); await sleep(400); assert.ok(await p.evaluate(() => !!YowenID.session()?.id && WarmthOS.current === 'Settings'), '按取消還登入著');
+await tap(true); await until(async () => /\/intro\//.test(p.url()), '回到登入頁', 45000);
 let after; await until(async () => !(after = await whole()).mark, '登入頁把剩下的刪完', 45000);
 assert.deepEqual(Object.values(after.kv).flat().filter((k) => /^kv (last|mini|room|faces|th|forge):|^(blob|face) /.test(k)), [], '資料庫'); assert.ok('warmth-social~' + ALT in after.kv);
 assert.deepEqual(after.box.filter((k) => /^(me|contacts|moments|bonds|cardseen|heard|looks|home\..*|badge)$/.test(k)), [], '小快取'); assert.ok(after.box.includes('outbox') && after.box.includes('diary.draft.x.new'), '自己寫的還在：' + after.box); assert.ok(!after.plans, '好友約定與寵物的那一份');

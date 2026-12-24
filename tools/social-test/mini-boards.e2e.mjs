@@ -1,4 +1,4 @@
-// 兩個帳號走一遍：共享資料庫（同時改不同格、800 列的速度）、專案看板（手指長按拖到另一欄）、參考板（拖、縮放、看得到對方正在拖）、
+// 兩個帳號走一遍：共享資料庫（同時改不同格、800 列的速度）、專案看板（手指長按拖到另一欄）、共同待辦（指派給對方、對方做完）、參考板（拖、縮放、看得到對方正在拖）、
 // 聊天裡「貼到便利貼」、斷線再連、解除好友之後只能看。拖曳與縮放都用真的觸控事件（CDP）。
 //   LOCAL_WEB_URL=… LOCAL_SUPABASE_URL=… node tools/social-test/mini-boards.e2e.mjs
 import { strict as assert } from 'node:assert';
@@ -51,6 +51,12 @@ try {
   await put(b, 'project', 'doc', { title: '角色設定集', parent: proj, data: { u: "javascript:top.zx=1" } }); await b.rpc('mini_put', { p_room: room, p_app: 'project', p_kind: 'card', p_id: chap.id, p_item: { data: { a_x: { u: 'data:text/html,<script>top.zx=2</script>', n: '第一章草稿', o: 1 } } }, p_ver: (await items(b, 'project')).find((x) => x.id === chap.id).ver });
   const tabs = []; a.p.context().on('page', (q) => tabs.push(q.url())); const refused = (what) => until(async () => /這個網址不能打開/.test(await F().locator('.so-toast').innerText()), what); await F().locator('.pj-view .so-seg button', { hasText: '文件' }).click(); await F().locator('.pj-doc .open', { hasText: '角色設定集' }).click(); await refused('文件的壞網址');
   await sleep(3600); await go(a, 'project', chap.id); await F().locator('.pj-file button', { hasText: '第一章草稿' }).click(); await refused('附件的壞網址'); assert.deepEqual([tabs, await a.p.evaluate(() => window.zx)], [[], undefined]); ok('專案的文件、附件：網址不是 https 的點了不會開');
+
+  // ---------- 共同待辦 ----------
+  await Promise.all([go(a, 'todo'), go(b, 'todo')]); const ask = F().getByPlaceholder('新增待辦'), task = (X) => X().locator('.mi-todo', { hasText: '訂展覽門票' }); await ask.fill('訂展覽門票'); await ask.press('Enter'); await task(F).locator('.open').click();
+  const form = F().locator('.so-sheet:not(.out)').last(); await form.getByText('藍瀨').last().click(); await form.getByPlaceholder('新增子項').fill('查票價'); await form.getByPlaceholder('新增子項').press('Enter'); await form.getByText('子項 0/1').waitFor(); await form.getByText('儲存', { exact: true }).click();
+  await until(async () => (await items(b, 'todo')).find((x) => x.title === '訂展覽門票')?.duty === b.me.id, '指派給對方'); await task(G).getByText('0/1').waitFor(); await task(G).locator('.tick').click();
+  await F().getByText('已完成 1').click(); await until(async () => /藍瀨/.test(await task(F).innerText()), '看得到是誰做完的'); ok('共同待辦：新增、加子項、指派給對方；對方打勾，這邊看到是誰做完的');
 
   // ---------- 參考板 ----------
   const wall = await put(b, 'board', 'board', { title: '新房間', data: { look: 'wall' } }), pin = (body, x, y, data = {}) => ({ id: id(), kind: 'pin', item: { body, parent: wall, pos: 1024 + y + x, data: { t: 'note', c: 't1', x, y, w: 180, ...data } } }), P = [pin('床靠窗', 0, 0), pin('紗簾', 240, 0), pin('先量窗台', 0, 220), { ...pin('', 260, 240), item: { parent: wall, pos: 9999, data: { t: 'color', hex: '#8FA3BF', x: 260, y: 240, w: 110 } } }];

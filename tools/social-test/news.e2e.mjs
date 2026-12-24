@@ -42,6 +42,12 @@ await f.evaluate(() => WarmthLinkExt.mini('todo')); await f.locator('.lk-over').
 await p.click('#wos-island .isl-x'); await f.locator('.lk-over').waitFor({ state: 'detached' }); await until(async () => await read() > was, '收起來才算讀過');
 ok('小程式蓋著：會提醒，收起來才算已讀');
 
+// 剛在聊天裡看過就點開小程式：那一則不再跳。橫幅還在的時候自己走進那個聊天室：看過就收，不會一直蓋著上面的返回鍵
+await gone(); await say(C, ac, '看看這份待辦'); await f.locator('.lk-bub', { hasText: '看看這份待辦' }).waitFor(); await f.evaluate(() => WarmthLinkExt.mini('todo')); await f.locator('.lk-over').waitFor(); await calm('剛看過的不再跳'); await f.evaluate(() => WarmthLinkExt.over.close(true));
+await p.evaluate(() => { const go = window.WarmthIsland; window.__off = []; window.WarmthIsland = { ...go, friendOff: (k) => { window.__off.push(k); go.friendOff(k); } }; WarmthOS.home(); }); await sleep(900);
+await say(C, ac, '等你'); await until(async () => /等你/.test(await banner()), '主畫面的橫幅'); await p.evaluate((r) => WarmthOS.nav(new URL('os/Link.html#room=' + r, document.baseURI).href, {}), ac); await until(() => p.evaluate((r) => window.__off.includes('room:' + r), ac), '看過就收起橫幅'); await gone();
+ok('自己走進聊天室看過：橫幅跟著收起來');
+
 // 免打擾不跳不響；設成特別關注就會
 await p.evaluate(() => WarmthOS.home()); await sleep(900); await A.rpc('room_update', { p_room: ab, p_patch: { muted: true } }).catch(() => A.rpc('mute', { p_room: ab, p_on: true }));
 const count = (await rings()).length; await say(B, ab, '免打擾的訊息'); await calm('免打擾不跳'); assert.equal((await rings()).length, count); assert.equal(await home(), 0, '免打擾不算進數字');
