@@ -122,7 +122,7 @@ export function apply(l, p) {
 export function build(text, when, ctx) {
   const sh = sheet(text), url = find(sh, G`${URL}`); const wipe = ([a, b], ch) => { const fill = b > a ? ch + ' '.repeat(b - a - 1) : ''; for (const k of ['s', 'raw']) sh[k] = sh[k].slice(0, a) + fill + sh[k].slice(b); }; if (when) { const [a, b] = when.cut; wipe([a, sh.s[b - 1] === '整' && sh.s[b] === '理' ? b - 1 : b], '，');   // 「七點整理…」的「整」是整理的，不是整點
     if (when.also) wipe(when.also, ' '); }
-  const l = new Line(blankFlow({ trigger: when?.trigger || { type: 'manual' } }), { ...ctx, url: url?.raw(1) }); l.said = sh.s + (when?.said || ''); const left = [];
+  const l = new Line(blankFlow({ trigger: when?.trigger || { type: 'manual' } }), { ...ctx, url: url?.raw(1) || ctx.url }); l.said = sh.s + (when?.said || ''); const left = [];
   for (const p of pieces(sh)) if (!NOISE.test(p.s) || p.s.length > 4) { if (!apply(l, p)) left.push(p.raw); }
   // 只說了讀什麼、沒說做完放哪裡：告訴使用者結果
   const end = l.flow.nodes[l.flow.nodes.length - 1]; if (end && (READS.has(end.type) || ['ai.generate', 'ai.summarize', 'audio.transcribe', 'ai.translate', 'image.describe', 'image.process'].includes(end.type))) { if (R`簡報|報告|週報|月報|筆記|逐字稿`.test(l.said) && l.summed || l.has('audio.transcribe')) apply(l, { s: fold('寫成筆記'), raw: '寫成筆記' }); apply(l, { s: '通知我', raw: '通知我' }); }

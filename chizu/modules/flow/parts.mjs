@@ -44,7 +44,7 @@ export const yuan = (n) => { const y = (n || 0) / 500; return `¥${y >= 100 ? Ma
 export const triggerText = (flow) => { try { return describeTrigger(flow.trigger); } catch { return triggerType(flow.trigger?.type)?.name || '手動'; } };
 const cache = new Map();                                                           // 算下次時間不便宜，同一分鐘內同一條流程只算一次
 export function upcoming(flow, count = 1) {
-  const key = `${flow.id}|${flow.version}|${flow.updatedAt}|${count}|${Math.floor(Date.now() / 60000)}`;
+  const key = `${flow.id}|${flow.updatedAt}|${count}|${Math.floor(Date.now() / 60000)}`;
   if (cache.has(key)) return cache.get(key);
   let list = []; try { list = nextRuns(flow, { count }) || []; } catch { /* 觸發器還沒設定完 */ }
   if (cache.size > 400) cache.clear();
@@ -108,7 +108,7 @@ export const fileName = (flow) => `${(flow.title || '自動化').replace(/[\\/:*
 export const saveFile = (flow) => download(JSON.stringify(toJSON(flow), null, 2), fileName(flow), 'application/json');
 export function copyFlow(flow) {
   const { id, createdAt, updatedAt, lastRun, sample, pinned, ...rest } = structuredClone(flow);
-  return store.create('flow', { ...rest, title: `${flow.title}（副本）`, enabled: false, granted: [], version: '1.0.0', lastRun: null }, { label: `複製「${flow.title}」` });
+  return store.create('flow', { ...rest, title: `${flow.title}（副本）`, enabled: false, granted: [], ver: '1.0.0', lastRun: null }, { label: `複製「${flow.title}」` });
 }
 export async function dropFlows(list) {
   const one = list.length === 1, on = list.filter((f) => f.enabled).length;
@@ -146,5 +146,5 @@ export function useRuns(query, deps = []) {
   return [s.list, s.error];
 }
 export const useLater = (fn, deps) => { const [v, set] = useState(null); useEffect(() => { let live = true; Promise.resolve().then(fn).then((x) => live && set(x), (e) => { console.warn(e); }); return () => { live = false; }; }, deps); return v; };
-export const nextVersion = (flow) => bumpVersion(flow.version, 'patch');
+export const nextVersion = (flow) => bumpVersion(flow.ver, 'patch');
 export { copyText };

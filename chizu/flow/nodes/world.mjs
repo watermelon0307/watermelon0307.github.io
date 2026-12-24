@@ -20,7 +20,7 @@ const get = async () => import('../../connect/http.mjs');
 // ---------- 天氣 ----------
 const SKY = [[0, '晴天'], [1, '晴時多雲'], [2, '多雲'], [3, '陰天'], [48, '有霧'], [57, '毛毛雨'], [67, '下雨'], [77, '下雪'], [82, '陣雨'], [86, '陣雪'], [99, '雷雨']], skyOf = (c) => SKY.find(([n]) => c <= n)?.[1] || '';
 const DAY = { date: '2026-12-24', sky: '陣雨', high: 21, low: 16, rain: 70 };
-async function locate(v, signal) {
+export async function locate(v, signal) {
   const own = pointOf({ place: v }); if (own) return own;
   const o = typeof v === 'string' && store.peek(v), name = String(o ? o.address || titleOf(o) : v || '').trim(); if (!name) throw fail('還沒填是哪裡的天氣。');
   const { request } = await get(), r = await request('https://geocoding-api.open-meteo.com/v1/search', { query: { name: name.replace(/[市縣]$/, ''), count: 1, language: 'zh', format: 'json' }, signal, name: '天氣服務' });

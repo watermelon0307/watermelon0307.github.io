@@ -70,7 +70,7 @@ function tasksText(rows, total, scope) {
   if (!total) return { today: '今天沒有要做的待辦。', overdue: '沒有過期的待辦。', week: '這週沒有到期的待辦。', all: '待辦都做完了。' }[scope];
   const t = today(), g = [['過期', rows.filter((r) => r.late)], ['今天', rows.filter((r) => !r.late && (r.due === t || (!r.due && scope === 'today')))], ['之後', rows.filter((r) => !r.late && r.due > t)], ['沒有期限', rows.filter((r) => !r.due && scope !== 'today')]].filter(([, l]) => l.length);
   const head = { 過期: (n) => `有 ${n} 件過期`, 今天: (n) => `今天要做 ${n} 件`, 之後: (n) => (scope === 'today' ? `另外 ${n} 件排在今天` : `接下來 ${n} 件`), 沒有期限: (n) => `${n} 件沒有期限` };
-  return joinParts([...g.map(([k, l]) => `${head[k](l.length)}\n${bullets(l.map(taskLine))}`), total > rows.length && `另外還有 ${total - rows.length} 件沒有列出來。`]);
+  return joinParts([...g.map(([k, l]) => `${head[k](l.length)}\n${bullets(l.map(taskLine))}`), total > rows.length && `另外還有 ${total - rows.length} 件沒有列出來。`].filter(Boolean));
 }
 defineNode({
   type: 'tasks.get_pending', name: '讀取待辦', desc: '還沒做完的事，過期和快到期的排前面', icon: 'list-checks', group: 'data', keywords: '待辦 任務 過期 期限 今天',

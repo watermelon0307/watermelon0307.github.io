@@ -26,7 +26,7 @@ const flowOf = (t) => { const f = typeof t === 'string' ? store.peek(t) : t; if 
 /** 開始執行。mode：live 真的做、draft 只預覽、test 只試一步。回傳 { id, run, done, pause, resume, cancel } */
 export function runFlow(target, { mode, source = 'manual', data = {}, only = null, outputs = null, real = false, depth = 0, scope = null } = {}) {
   const flow = flowOf(target), id = newId('run'), T = stamp(); mode ||= flow.executionMode === 'draft' ? 'draft' : 'live';
-  const record = { id, flowId: store.has(flow.id) ? flow.id : null, name: titleOf(flow), version: flow.version, mode, source, trigger: { type: flow.trigger.type, data: { ...sampleOnly(flow, mode, only), at: nowISO(), ...data } }, status: 'queued', startedAt: T, endedAt: null, ms: 0, cost: 0, nodes: Object.fromEntries(flow.nodes.map((n) => [n.id, { status: 'idle' }])), log: [], flow, error: null, resumeOf: null, ...(only ? { only } : {}), ...(outputs ? { outputs } : {}) };
+  const record = { id, flowId: store.has(flow.id) ? flow.id : null, name: titleOf(flow), version: flow.ver, mode, source, trigger: { type: flow.trigger.type, data: { ...sampleOnly(flow, mode, only), at: nowISO(), ...data } }, status: 'queued', startedAt: T, endedAt: null, ms: 0, cost: 0, nodes: Object.fromEntries(flow.nodes.map((n) => [n.id, { status: 'idle' }])), log: [], flow, error: null, resumeOf: null, ...(only ? { only } : {}), ...(outputs ? { outputs } : {}) };
   return launch(record, { depth, only, real, scope });
 }
 // 只看樣子、只試一步的時候，沒有真的觸發資料就用範例；真的執行時不能拿範例當真
@@ -86,12 +86,12 @@ export function stopAll() { batch(() => { for (const [id, s] of live.peek()) if 
 /** 暫停中的就繼續；已經結束的，從失敗的地方（或指定的步驟）開一次新的，做完的不重做 */
 export async function resumeRun(id, { from = 'failed', confirmUnknown = false, fresh = true } = {}) {
   if (mine.get(id)?.paused || (live.peek().get(id) && !ended(live.peek().get(id).peek()))) return call(id, 'resume');
-  const old = await getRun(id); if (!old) throw new Error('這次的執行紀錄已經清掉了。'); const now = old.flowId && store.peek(old.flowId), flow = normalize(structuredClone(fresh && now && !now.deletedAt ? now : old.flow)), nodes = {}, known = new Set(flow.nodes.map((n) => n.id));
+  const old = await getRun(id); if (!old) throw new Error('這次的執行紀錄已經清掉了。'); if (confirmUnknown === 'done') for (const n of Object.values(old.nodes)) if (n.unknown || n.status === 'unknown') Object.assign(n, { status: 'done', unknown: undefined, error: undefined, output: n.output || {} }); const now = old.flowId && store.peek(old.flowId), flow = normalize(structuredClone(fresh && now && !now.deletedAt ? now : old.flow)), nodes = {}, known = new Set(flow.nodes.map((n) => n.id));
   const start = from === 'failed' ? Object.entries(old.nodes).filter(([, n]) => ['failed', 'running', 'retrying', 'waiting', 'approval', 'unknown'].includes(n.status) || n.cut).map(([k]) => k.split('.')[0].replace(/\[\d+\]$/, '')) : [from], redo = new Set(start.flatMap((k) => [...andAfter(flow, k)]));
   const shaky = Object.entries(old.nodes).filter(([, n]) => n.unknown || n.status === 'unknown'); if (shaky.length && !confirmUnknown) throw Object.assign(new Error(`「${shaky.map(([k]) => flow.nodes.find((n) => n.id === k.split('.').pop())?.name || k).join('、')}」已經送出去，但不確定有沒有成功。先看過對方那邊再決定。`), { code: 'unknown', keys: shaky.map(([k]) => k) });
   for (const [k, n] of Object.entries(old.nodes)) { const root = k.split('.')[0].replace(/\[\d+\]$/, ''), last = k.split('.').pop(); if (!known.has(last) || !known.has(root) || n.status !== 'done' || n.cut) continue; if (!redo.has(root) || (k !== root && from === 'failed')) nodes[k] = { ...n }; }
   for (const n of flow.nodes) nodes[n.id] ||= { status: 'idle' };
-  return launch({ ...old, id: newId('run'), flow, nodes, version: flow.version, status: 'queued', source: 'retry', startedAt: stamp(), endedAt: null, ms: 0, cost: 0, log: [{ at: nowISO(), level: 'info', node: null, text: '接著上次沒做完的地方執行，做好的不重做。' }], error: null, resumeOf: old.resumeOf || old.id });
+  return launch({ ...old, id: newId('run'), flow, nodes, version: flow.ver, status: 'queued', source: 'retry', startedAt: stamp(), endedAt: null, ms: 0, cost: 0, log: [{ at: nowISO(), level: 'info', node: null, text: '接著上次沒做完的地方執行，做好的不重做。' }], error: null, resumeOf: old.resumeOf || old.id });
 }
 /** 撤銷一次已經結束的執行 */
 export async function rollback(id) {

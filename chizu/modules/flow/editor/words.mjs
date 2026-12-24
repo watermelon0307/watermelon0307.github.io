@@ -91,7 +91,7 @@ function autoText(flow, d, n) {
 export function summaryOf(flow, node) {
   if (node === 'trigger') { try { return describeTrigger(flow.trigger); } catch { return '還沒設定完'; } }
   const d = nodeType(node.type); if (!d) return '這台沒有這個功能';
-  try { return d.summary?.(node.params, { flow, node }) || SPECIAL[node.type]?.(flow, node) || (isAI(d) && aiText(flow, d, node)) || autoText(flow, d, node) || d.desc || groupOf(node.type).name; } catch { return d.desc || ''; }
+  try { return d.summary?.(node.params, flow) || SPECIAL[node.type]?.(flow, node) || (isAI(d) && aiText(flow, d, node)) || autoText(flow, d, node) || d.desc || groupOf(node.type).name; } catch { return d.desc || ''; }
 }
 /** 節點的基本資料：名稱、圖示、色調、摘要。觸發器與節點同一種格式 */
 export function nodeInfo(flow, node) {

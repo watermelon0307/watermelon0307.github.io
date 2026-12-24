@@ -21,11 +21,12 @@ export function sizeText(n) { if (!(n > 0)) return '0 B'; const u = ['B', 'KB', 
 export const money = (n, cur = 'TWD') => `${cur === 'TWD' ? 'NT$' : cur + ' '}${Math.round(n * 100) / 100 === Math.round(n) ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 100) / 100).toLocaleString('en-US')}`;
 export { toText, itemText };
 // 摘要行用：變數換成看得懂的短字，太長就收起來
+const SHORT = { current_date: '今天日期', current_time: '現在時間', 'trigger.title': '觸發的標題', 'trigger.name': '檔名' };
 export function show(v, empty = '') {
   if (v === undefined || v === null || v === '') return empty;
   if (typeof v !== 'string') return Array.isArray(v) ? clip(v.map((x) => (typeof x === 'object' ? itemText(x) : x)).join('、'), 24) : clip(toText(v), 24);
-  const one = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/.exec(v); if (one) return '前面的結果';
-  return clip(v.replace(/\{\{[^{}]*\}\}/g, '…').replace(/\s+/g, ' '), 24);
+  const one = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/.exec(v); if (one) return SHORT[one[1]] || '前面的結果';
+  return clip(v.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, (_, e) => SHORT[e] || '…').replace(/\s+/g, ' '), 24);
 }
 export const hasVar = (v) => typeof v === 'string' && v.includes('{{');
 // Markdown → 給通知、語音用的純文字

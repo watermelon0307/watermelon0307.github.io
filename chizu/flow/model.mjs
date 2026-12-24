@@ -40,9 +40,11 @@ const bodyOf = (flow, id) => flow.nodes.filter((n) => (n.parent || null) === (id
 
 // ---------- 建立與補齊 ----------
 export function blankFlow(data = {}) {
-  return normalize({ title: '未命名的自動化', desc: '', icon: 'workflow', version: '1.0.0', enabled: false, executionMode: 'approval', trigger: { type: 'manual' }, nodes: [], variables: [], permissions: [], granted: [], ...data });
+  return normalize({ title: '未命名的自動化', desc: '', icon: 'workflow', ver: '1.0.0', enabled: false, executionMode: 'approval', trigger: { type: 'manual' }, nodes: [], variables: [], permissions: [], granted: [], ...data });
 }
 export function normalize(f) {
+  // 儲存庫自己有一個數字的 version（同步比新舊用），流程的「1.0.0」存在 ver，匯出檔才叫 version
+  const { version, ...rest } = f, ver = rest.ver || (typeof version === 'string' && /^\d+\.\d+/.test(version) ? version : '1.0.0'); f = rest;
   const seen = new Set([TRIGGER]), nodes = (f.nodes || []).filter((n) => n && n.type).map((n) => {
     let id = ID.test(n.id || '') ? n.id : idBase(n.type); while (seen.has(id)) id = next(id); seen.add(id);
     return { name: nodeType(n.type)?.name || n.type, params: {}, dependsOn: [], x: null, y: null, parent: null, off: false, note: '', timeoutSeconds: null, ...n, id, onError: { mode: 'stop', retries: 0, waitSeconds: 5, fallback: null, ...n.onError } };
@@ -51,7 +53,7 @@ export function normalize(f) {
   for (const n of nodes) { n.dependsOn = [...new Set((n.dependsOn || []).map((d) => { const { id, port } = parseDep(d); return depStr(id, port); }))].filter((d) => { const id = parseDep(d).id; return has.has(id) && id !== n.id; }); if (n.parent && !has.has(n.parent)) n.parent = null; }
   const limits = { ...LIMITS, ...f.limits }; for (const k of Object.keys(limits)) if (HARD[k] !== undefined) limits[k] = Math.max(0, Math.min(HARD[k], Number(limits[k]) || 0)); limits.maxParallelNodes = Math.max(1, limits.maxParallelNodes); limits.timeoutSeconds = Math.max(5, limits.timeoutSeconds);
   return {
-    ...f, title: f.title ?? f.name ?? '未命名的自動化', desc: f.desc || '', version: f.version || '1.0.0', enabled: !!f.enabled, executionMode: MODES.some((m) => m.id === f.executionMode) ? f.executionMode : 'approval',
+    ...f, title: f.title ?? f.name ?? '未命名的自動化', desc: f.desc || '', ver, enabled: !!f.enabled, executionMode: MODES.some((m) => m.id === f.executionMode) ? f.executionMode : 'approval',
     trigger: { type: 'manual', x: null, y: null, ...f.trigger, guard: { from: null, until: null, exceptDates: [], minGapMinutes: 0, perDay: 0, dedupe: true, ...f.trigger?.guard } },
     nodes, variables: f.variables || [], limits, permissions: f.permissions || [], granted: f.granted || [], errorPolicy: f.errorPolicy || 'stop_and_notify', errorFlowId: f.errorFlowId || null, logging: { enabled: true, redactSecrets: true, ...f.logging, }, notes: f.notes || [], view: f.view || null
   };
@@ -207,7 +209,7 @@ const strip = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k, v]) 
 export function toJSON(flow) {
   const f = normalize(flow);
   return {
-    id: f.id, name: f.title, ...(f.desc && { description: f.desc }), version: f.version, enabled: false, executionMode: f.executionMode, timezone: f.timezone, trigger: strip({ ...f.trigger, guard: Object.fromEntries(Object.entries(f.trigger.guard).filter(([k, v]) => (k === 'dedupe' ? v === false : Array.isArray(v) ? v.length : v))) }, Object.keys(f.trigger.guard).some((k) => (k === 'dedupe' ? f.trigger.guard[k] === false : Array.isArray(f.trigger.guard[k]) ? f.trigger.guard[k].length : f.trigger.guard[k])) ? [] : ['guard']),
+    id: f.id, name: f.title, ...(f.desc && { description: f.desc }), version: f.ver, enabled: false, executionMode: f.executionMode, timezone: f.timezone, trigger: strip({ ...f.trigger, guard: Object.fromEntries(Object.entries(f.trigger.guard).filter(([k, v]) => (k === 'dedupe' ? v === false : Array.isArray(v) ? v.length : v))) }, Object.keys(f.trigger.guard).some((k) => (k === 'dedupe' ? f.trigger.guard[k] === false : Array.isArray(f.trigger.guard[k]) ? f.trigger.guard[k].length : f.trigger.guard[k])) ? [] : ['guard']),
     nodes: f.nodes.map((n) => { const o = strip({ ...n }, ['off', 'onError', 'name']); if (!Object.keys(n.params).length) delete o.params; if (n.off) o.off = true; if (n.name && n.name !== nodeType(n.type)?.name) o.name = n.name; if (n.onError.mode !== 'stop' || n.onError.retries || n.onError.fallback) o.onError = strip(n.onError, []); return o; }),
     ...(f.variables.length && { variables: f.variables }), limits: f.limits, permissions: neededPermissions(f), errorPolicy: f.errorPolicy, logging: f.logging, ...(f.notes.length && { notes: f.notes }), icon: f.icon
   };

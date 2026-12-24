@@ -39,7 +39,7 @@ defineNode({
     { id: 'schema', label: 'JSON 要有哪些欄位', type: 'longtext', when: (p) => p.format === 'json', placeholder: '{ "title": "標題", "tags": ["標籤"] }', hint: '寫一個範例，結果會照這個樣子。' }, ...TAIL
   ],
   outputs: [{ id: 'text', name: '寫好的內容', type: 'longtext', sample: NOTE_TEXT }, { id: 'json', name: 'JSON 資料', type: 'json', sample: null }, { id: 'by', name: '誰做的', type: 'text', sample: 'ai' }],
-  perm: 'ai.generate', cost: cost(60, 300), summary: (p) => (p.prompt ? oneLine(p.prompt.replace(/\{\{[^{}]*\}\}/g, '…'), 26) : '還沒說要做什麼'),
+  perm: 'ai.generate', cost: cost(60, 300), summary: (p) => (p.prompt ? oneLine(p.prompt.replace(/只用下面的資料[^\n]*$/, '').replace(/\{\{[^{}]*\}\}/g, '…'), 26) : '還沒說要做什麼'),
   run: async (ctx) => {
     const p = ctx.params, body = inputText(ctx, p.input, { rich: true }), json = p.format === 'json';
     const how = json ? `輸出 JSON。${p.schema ? `格式照這個範例：\n${p.schema}` : ''}` : p.format === 'text' ? '輸出純文字，不要用任何 Markdown 記號。' : '用 Markdown 輸出，該分段就分段，不要整篇包在程式碼框裡。';
