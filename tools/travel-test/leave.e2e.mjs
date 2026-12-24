@@ -43,7 +43,7 @@ await withTravel(async({page,nav})=>{
   // 拉黑的角色不出現在出發名單，也不會自己出門
   await page.evaluate(()=>api('characters/tang/block',{on:true,blocked:true}));
   f=await page.evaluate(()=>{document.querySelectorAll('iframe').forEach(i=>{if (/Travel/.test(i.contentWindow.location.href)) i.contentWindow.location.reload();});}).then(()=>page.waitForTimeout(2500)).then(()=>page.frames().find(x=>x.url().includes('/Travel.html')));
-  await f.waitForSelector('#tv-stage.on',{timeout:30000});await page.waitForTimeout(600);await f.click('[data-a=depart]');await f.waitForSelector('.tv-people');
+  await f.waitForSelector('#tv-stage.on',{state:'attached',timeout:30000});await f.click('#tab-map');await page.waitForTimeout(600);await f.click('[data-a=depart]');await f.waitForSelector('.tv-people');
   assert.equal(await f.locator('.tv-people [data-id=tang]').count(),0);assert.equal(await f.locator('.tv-people [data-id=shen]').count(),1);
   // 刪掉角色：給過 TA 的那幾行地點一起拿掉，使用者自己的行跡還在
   const by=()=>page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('warmth.local.travel.share')).by));

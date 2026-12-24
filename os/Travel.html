@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="travel/travel.css">
 </head>
 <body>
-  <div id="travel" data-wos-root data-tab="map">
+  <div id="travel" data-wos-root data-tab="worlds">
     <div id="tv-main">
       <header class="tv-top">
         <button class="wk-round" data-a="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
@@ -20,10 +20,12 @@
         <button class="wk-round" data-a="more" aria-label="更多"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01"/></svg></button>
       </header>
       <div class="tv-tabs"><div class="wk-seg" role="tablist" data-wk-capsule aria-label="旅行">
-        <button role="tab" id="tab-map" data-tab="map" aria-controls="tv-map" aria-selected="true">地圖</button>
+        <button role="tab" id="tab-worlds" data-tab="worlds" aria-controls="tv-worlds" aria-selected="true">世界</button>
+        <button role="tab" id="tab-map" data-tab="map" aria-controls="tv-map" aria-selected="false" tabindex="-1">地圖</button>
         <button role="tab" id="tab-log" data-tab="log" aria-controls="tv-log" aria-selected="false" tabindex="-1">遊記</button>
         <button role="tab" id="tab-steps" data-tab="steps" aria-controls="tv-steps" aria-selected="false" tabindex="-1">行跡</button>
       </div></div>
+      <section id="tv-worlds" class="tv-scroll" role="tabpanel" aria-labelledby="tab-worlds"></section>
       <section id="tv-map" role="tabpanel" aria-labelledby="tab-map">
         <div id="tv-stage" tabindex="0" role="application" aria-label="地球儀。用手指撥動，或用方向鍵移動、加減鍵放大縮小"></div>
         <div class="tv-rail" id="tv-rail"></div>

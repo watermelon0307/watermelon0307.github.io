@@ -62,7 +62,12 @@
 
   // ---------- 存檔 ----------
   /* at＝模擬最後一次真的有在走的時刻（不是存檔當下）：畫面被外殼收到背景時計時器還會跑，但旅行沒有在走，回來要從那一刻補算 */
-  function save() { if (!sim) return; try { localStorage.setItem(LSC, JSON.stringify(S.chars.map(function (c) { return c.id; }))); } catch (e0) { /* 略過 */ } try { localStorage.setItem(LS, JSON.stringify({ v: 1, at: lastReal, ui: { sel: ui.sel, mode: ui.mode, speed: ui.speed, paused: ui.paused, layers: ui.layers, wx: ui.wx, season: ui.season, offline: ui.offline }, S: S })); } catch (e) { /* 空間不夠就算了 */ } }
+  /* 旅行頁的「世界存檔」換掉或清掉了這一趟（os/travel/worlds.mjs），或在那邊選了別座城市：這裡不再存，等下次看到時重新載入 */
+  var stale = false, shown = true;
+  window.addEventListener('storage', function (e) { if (e.key === LS || e.key === null) { stale = true; if (shown && !document.hidden) location.reload(); } });
+  function renew(visible) { shown = visible; var c = cityId; if (!visible) return; try { c = localStorage.getItem(CKEY) || cityId; } catch (e) { /* 略過 */ } if (stale || (c !== cityId && D.cities[c])) { save(); location.reload(); } }
+  if (W && W.onVisibility) W.onVisibility(renew);
+  function save() { if (!sim || stale) return; try { localStorage.setItem(LSC, JSON.stringify(S.chars.map(function (c) { return c.id; }))); } catch (e0) { /* 略過 */ } try { localStorage.setItem(LS, JSON.stringify({ v: 1, at: lastReal, ui: { sel: ui.sel, mode: ui.mode, speed: ui.speed, paused: ui.paused, layers: ui.layers, wx: ui.wx, season: ui.season, offline: ui.offline }, S: S })); } catch (e) { /* 空間不夠就算了 */ } }
   function loadSave() { try { var o = JSON.parse(localStorage.getItem(LS) || 'null'); return o && o.v === 1 && o.S ? o : null; } catch (e) { return null; } }
   try { shots = JSON.parse(localStorage.getItem(LSS) || '[]') || []; } catch (e) { shots = []; }
 

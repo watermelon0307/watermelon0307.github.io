@@ -11,7 +11,7 @@ async function open(page){
   await page.evaluate(()=>WarmthOS.nav('Travel.html'));
   const owner=await page.locator('.wos-win.top.ready[data-page="Travel"] iframe').elementHandle({timeout:30000});
   const frame=await owner.contentFrame();
-  await frame.waitForSelector('#tv-stage.on',{timeout:30000});
+  await frame.waitForSelector('#tv-stage.on',{state:'attached',timeout:30000});
   await frame.evaluate(async()=>{
     const {keep}=await import('./travel/from-wander.mjs');
     await import('./album-store.js');

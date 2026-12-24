@@ -125,7 +125,7 @@ const FESTIVAL_BUNDLE=["os/Festival.html","os/festival/app.mjs","os/festival/vie
   "os/festival/rill.mjs","os/festival/rill-control.mjs","os/festival/rill-views.mjs","os/festival/rill-player.mjs","os/festival/rill-score.mjs","os/festival/shoal.mjs"];
 // 旅行（os/Travel.html）：打開過才留；地圖資料用到才載，不進啟動清單
 const TRAVEL_BUNDLE=["os/Travel.html","os/travel-steps.js","os/travel/app.mjs","os/travel/cx.mjs","os/travel/store.mjs","os/travel/engine.mjs","os/travel/ai.mjs",
-  "os/travel/trips.mjs","os/travel/steps.mjs","os/travel/from-wander.mjs","os/travel/card.mjs","os/travel/geo.mjs","os/travel/styles.mjs","os/travel/globe.mjs","os/travel/map.mjs",
+  "os/travel/trips.mjs","os/travel/worlds.mjs","os/travel/steps.mjs","os/travel/from-wander.mjs","os/travel/card.mjs","os/travel/geo.mjs","os/travel/styles.mjs","os/travel/globe.mjs","os/travel/map.mjs",
   "os/travel/land-110.mjs","os/travel/land-50.mjs","os/travel/places.mjs","os/travel/travel.css"];
 // 自動定位（yw-locate.js）認城市用的表：打開過才整組留著，換版後離線也認得
 const CITY_TABLE=["os/travel/places-cn.mjs","os/travel/geo.mjs","os/travel/places.mjs"];

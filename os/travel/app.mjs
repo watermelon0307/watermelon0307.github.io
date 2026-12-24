@@ -1,9 +1,10 @@
-// 旅行（os/Travel.html）：地圖、遊記、行跡三個分頁的外框與操作
+// 旅行（os/Travel.html）：世界、地圖、遊記、行跡四個分頁的外框與操作
 import {W,Y,S,sp,h,set,$,root,ic,face,char,nameOf,loadChars,openSheet,closeSheet,sheetOpen,toast,night,reduced,lite,dayText} from './cx.mjs';
 import * as store from './store.mjs';
 import * as engine from './engine.mjs';
 import * as trips from './trips.mjs';
 import * as steps from './steps.mjs';
+import * as worlds from './worlds.mjs';
 import {places,search,nearest,region,coordText} from './geo.mjs';
 import {STYLES,style} from './styles.mjs';
 import {MapStage} from './map.mjs';
@@ -41,7 +42,7 @@ export function renderDock() {
     set(dock,h`<div class="wk-card tv-dock"><button class="tv-x" data-a="unpick" aria-label="關掉">${ic('x')}</button>
       <p class="tv-meta">${[region(c.iso),c.en].filter(Boolean).join(' · ')}</p><h2>${c.zh||'這裡'}</h2><p class="tv-small">${coordText(c.lat,c.lng)}${walked?'　你在這裡記過 '+walked+' 筆':''}</p>
       ${here.length?h`<div class="tv-here">${here.slice(0,8).map(t=>h`<button data-a="open" data-id="${t.id}">${face(t.cid,30,t.name)}<span>${nameOf(t)}<em>${t.year!=null?trips.whenText(t):dayText(t.at)}</em></span></button>`)}</div>`:''}
-      <button class="wk-btn tv-wide" data-a="depart">去${c.zh||'這裡'}旅行</button></div>`);
+      <button class="wk-btn tv-wide" data-a="depart">去${c.zh||'這裡'}旅行</button>${worlds.cityAt(c)?h`<button class="wk-btn-ghost tv-wide tv-w3d" data-a="w-city" data-id="${worlds.cityAt(c).id}">走進 3D 城市</button>`:''}</div>`);
   } else {
     const done=all.filter(t=>t.status==='done'),cities=new Set(done.map(t=>t.city.zh)).size,going=all.find(t=>t.status!=='done'),last=done[0];
     set(dock,h`<div class="wk-card tv-dock">${mapErr?h`<p class="tv-err">${mapErr} <button class="tv-link" data-a="reload">再載一次</button></p>`:''}
@@ -112,7 +113,8 @@ function moreSheet() {
 function show(tab) {
   S.tab=tab;root.dataset.tab=tab;
   for (const b of root.querySelectorAll('[role=tab]')) {const on=b.dataset.tab===tab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;}
-  $('#tv-log').hidden=tab!=='log';$('#tv-steps').hidden=tab!=='steps';
+  $('#tv-worlds').hidden=tab!=='worlds';$('#tv-log').hidden=tab!=='log';$('#tv-steps').hidden=tab!=='steps';
+  if (tab==='worlds') worlds.render();
   if (tab==='log') trips.renderLog();
   if (tab==='steps') steps.render();
   if (tab==='map') {renderDock();map?.resize();}
@@ -137,6 +139,7 @@ root.addEventListener('click',async e=>{
   try {
     if (TRIP.has(a)) {if (await trips.pageAction(a,b)==='closed') {show(S.tab);pins();}return;}
     if (STEP.has(a)) return await steps.action(a,b);
+    if (a.startsWith('w-')) return await worlds.action(a,b,{show,map:c=>{show('map');pick(c);}});
     if (a.startsWith('d-')) return void await trips.departAction(a,b,find);
     if (a==='back') return W.back();
     if (a==='more') return moreSheet();
@@ -176,7 +179,7 @@ addEventListener('storage',e=>{
 
 function start() {
   try {store.read();} catch {set($('#tv-main'),h`<header class="tv-top"><button class="wk-round" data-a="back" aria-label="返回">${ic('back')}</button><h1>旅行</h1><i></i></header><div class="tv-empty"><h2 class="tv-h2">先更新餘溫</h2><p class="tv-p">這份旅行存檔是比較新的版本寫的。為了不弄壞它，這裡先不打開。</p></div>`);return;}
-  renderRail();renderDock();
+  show(S.tab);renderRail();renderDock();
   startMap();
   loadChars().then(()=>{
     show(S.tab);if (S.open) trips.renderPage();
@@ -190,4 +193,4 @@ function start() {
   });
 }
 start();
-W.onVisibility?.(on=>{if (on&&S.tab==='map') map?.dirty();if (on&&S.open) trips.renderPage();});
+W.onVisibility?.(on=>{if (on&&S.tab==='worlds') worlds.render();if (on&&S.tab==='map') map?.dirty();if (on&&S.open) trips.renderPage();});

@@ -4,7 +4,7 @@ export {h,set};
 export const W=window.WOS,Y=window.YWSteps;
 export const $=(s,el=document)=>el.querySelector(s);
 export const root=$('#travel');
-export const S={tab:'map',chars:null,charErr:'',places:[],city:null,user:{name:''},busy:new Map(),who:'',open:'',shot:new Map()};
+export const S={tab:'worlds',chars:null,charErr:'',places:[],city:null,user:{name:''},busy:new Map(),who:'',open:'',shot:new Map()};
 export const night=()=>document.documentElement.classList.contains('wk-night');
 export const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const lite=(navigator.deviceMemory&&navigator.deviceMemory<=4)||navigator.connection?.saveData===true;

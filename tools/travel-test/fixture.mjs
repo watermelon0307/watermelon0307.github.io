@@ -25,10 +25,10 @@ export async function withTravel(run,{size=[390,844],tone='mist',options={},ai=t
       };
       if (ai) sim.model={name:'test-provider',model:'test-model',async stream(q){sim.calls++;return window.reply(q);}};
     },{tone,ai});
-    const nav=async()=>{
+    const nav=async(map=true)=>{   // 旅行頁先開在「世界」；多數測試從地圖開始
       await page.evaluate(()=>WarmthOS.nav('Travel.html'));
       let f;for (let i=0;i<150&&!(f=page.frames().find(x=>x.url().includes('/Travel.html')));i++) await page.waitForTimeout(100);
-      await f.waitForSelector('#tv-stage.on',{timeout:30000});return f;
+      await f.waitForSelector('#tv-stage.on',{state:'attached',timeout:30000});if (map) await f.evaluate(()=>document.querySelector('#tab-map').click());return f;
     };
     await run({page,base,nav});
   },{width:size[0],height:size[1]},prepare,{...options});

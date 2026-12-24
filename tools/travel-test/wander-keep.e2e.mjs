@@ -72,7 +72,7 @@ await withTravel(async({page})=>{
   assert.ok(trips.some(t=>t.stops.some(s=>s.photo)),'旅人拍的照片要跟著過來');
   assert.equal(await page.evaluate(()=>YWVecMemApp.db.get('SELECT count(*) n FROM memories').n),0,'不寫記憶');
   await f.click('[data-seetrip]');let g;for (let i=0;i<100&&!(g=page.frames().find(x=>x.url().includes('/Travel.html')));i++) await page.waitForTimeout(100);
-  await g.waitForSelector('#tv-stage.on',{timeout:30000});await g.click('#tab-log');await g.waitForSelector('[data-a=open]:visible');await page.waitForTimeout(1500);await shot('log');
+  await g.waitForSelector('#tv-stage.on',{state:'attached',timeout:30000});await g.click('#tab-log');await g.waitForSelector('[data-a=open]:visible');await page.waitForTimeout(1500);await shot('log');
   await g.locator('[data-a=open]:visible').first().click();await page.waitForTimeout(1200);await shot('trip');assert.equal(await g.locator('[data-a=mem]').count(),0,'平行漫遊的事不提供寫進記憶');
   console.log('wander keep e2e ok');
 },{size:[390,844]});

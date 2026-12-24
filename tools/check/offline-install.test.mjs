@@ -53,7 +53,7 @@ const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
   'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
 const trips='os/Travel.html';
-const tripFiles=[trips,'os/travel-steps.js',...['app','cx','store','engine','ai','geo','styles','globe','map','card','trips','steps','from-wander','land-110','land-50','places'].map(n=>'os/travel/'+n+'.mjs'),'os/travel/travel.css'];
+const tripFiles=[trips,'os/travel-steps.js',...['app','cx','store','engine','ai','geo','styles','globe','map','card','trips','worlds','steps','from-wander','land-110','land-50','places'].map(n=>'os/travel/'+n+'.mjs'),'os/travel/travel.css'];
 const sharedLive='os/shared/live.mjs';
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
 const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs','os/group-look.css','os/group-look.js'];
