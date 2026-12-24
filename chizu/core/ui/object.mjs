@@ -7,11 +7,13 @@ import { fmtAgo, fmtRelDay, dateOf, timeOf, hasTime } from '../time.mjs';
 import { Icon, IconBtn, Chip } from './base.mjs';
 import { menu, toast, prompt, sheet } from './overlay.mjs';
 import { pickObject, TagField } from './pickers.mjs';
-import { cx, copyText, usePress, isPhone } from './hooks.mjs';
+import { cx, copyText, usePress, isPhone, loadCSS } from './hooks.mjs';
 
 export const whenText = (o) => { const w = kindInfo(o.kind).when?.(o); return w ? fmtRelDay(dateOf(w)) + (hasTime(w) ? ' ' + timeOf(w) : '') : ''; };
 export const openObject = (o, how) => { const h = routeOf(o); if (!h) return; if (how === 'split') openSplit(h); else go(h, { tab: how === 'tab' }); };
 export function removeObject(o) { store.remove(o.id, { label: `刪除「${titleOf(o)}」` }); toast(`「${titleOf(o)}」已移到垃圾桶`, { undo: true, icon: 'trash' }); }
+const TPL = new Set(['note', 'project', 'task', 'event', 'habit', 'folder', 'collection', 'deck', 'journal', 'goal', 'flow', 'space', 'sticky', 'record']);
+export const saveTemplate = (o) => { loadCSS(new URL('../../modules/templates/style.css', import.meta.url).href); return import('../../modules/templates/view.mjs').then((m) => m.openSave(store.peek(o.id))); };
 // 通用選單。extra 放在最上面；沒有要的項目用 hide 拿掉
 export function objectMenu(o, { extra = [], hide = [] } = {}) {
   const x = (id, it) => (hide.includes(id) ? null : it), h = routeOf(o);
@@ -23,6 +25,7 @@ export function objectMenu(o, { extra = [], hide = [] } = {}) {
     store.count('space') > 0 && o.kind !== 'space' && x('space', { label: o.spaceId && store.has(o.spaceId) ? '換一間房' : '放進房間', icon: 'door-open', run: () => import('../../modules/spaces/data.mjs').then((m) => m.pickRoom([o.id])) }),
     x('link', { label: '連到其他內容', icon: 'link', run: () => addLink(o.id) }),
     x('copy', { label: '複製連結文字', icon: 'copy', run: async () => { if (await copyText(`[[${titleOf(o)}]]`)) toast('已複製，可以貼進筆記裡'); } }),
+    TPL.has(o.kind) && !o.secret && x('template', { label: '存成模板', icon: 'stamp', run: () => saveTemplate(o) }),
     x('dup', { label: '再製一份', icon: 'copy-simple', run: () => { const { id, createdAt, updatedAt, version, ...rest } = structuredClone(o); const n = store.create(o.kind, { ...rest, title: titleOf(o) + '（副本）', pinned: false }, { label: '再製' }); toast('已再製一份', { undo: true }); return n; } }), '-',
     x('archive', { label: o.archived ? '取消封存' : '封存', icon: 'archive', run: () => { store.update(o.id, { archived: !o.archived }, { label: o.archived ? '取消封存' : '封存' }); toast(o.archived ? '已取消封存' : '已封存', { undo: true }); } }),
     x('remove', { label: '移到垃圾桶', icon: 'trash', danger: true, run: () => removeObject(o) })

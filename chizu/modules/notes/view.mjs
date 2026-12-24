@@ -4,8 +4,8 @@ import { html, useRef, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf, tools, runTool } from '../../core/registry.mjs';
-import { usePane, link } from '../../core/router.mjs';
-import { Cols, Rail, IconBtn, Icon, popover, prompt, confirm, toast, pickColor } from '../../core/ui.mjs';
+import { usePane, link, go } from '../../core/router.mjs';
+import { Cols, Rail, IconBtn, Icon, popover, prompt, confirm, toast, pickColor, saveTemplate, loadCSS } from '../../core/ui.mjs';
 import { folders, isUnder, dropFolder, tagsOf, daily, makeNote, keepFresh } from './data.mjs';
 import { NOTE_TYPES } from './types.mjs';
 import { ListPage, moveTo } from './list.mjs';
@@ -21,7 +21,7 @@ const shutSet = () => settings.get('notes.shut', []), openFolder = (id, on) => s
 function folderMenu(f) {
   const inside = store.all('note').filter((n) => n.folderId === f.id).length, targets = folders.peek().list.filter((x) => x.f.id !== f.id && !isUnder(x.f.id, f.id));
   return [{ label: '改名', icon: 'pencil', run: async () => { const t = (await prompt({ title: '資料夾名稱', value: f.title }))?.trim(); if (t) store.update(f.id, { title: t }, { label: '改名' }); } }, { label: '裡面再開一個', icon: 'folder-plus', run: () => newFolder(f.id) }, { label: '換顏色', icon: 'palette', run: async () => { const c = await pickColor(document.querySelector(`[data-rail="f:${f.id}"]`), f.color); if (c !== undefined) store.update(f.id, { color: c }, { label: '換顏色' }); } },
-    { label: '放進別的資料夾', icon: 'folder-input', sub: [...targets.map(({ f: x }) => ({ label: titleOf(x), icon: 'folder', checked: x.id === f.parentId, run: () => store.update(f.id, { parentId: x.id }, { label: '移動資料夾' }) })), targets.length > 0 && '-', { label: '放到最外面', icon: 'folder-output', disabled: !f.parentId, run: () => store.update(f.id, { parentId: null }, { label: '移動資料夾' }) }].filter(Boolean) }, '-',
+    { label: '存成模板', icon: 'stamp', run: () => saveTemplate(f) }, { label: '放進別的資料夾', icon: 'folder-input', sub: [...targets.map(({ f: x }) => ({ label: titleOf(x), icon: 'folder', checked: x.id === f.parentId, run: () => store.update(f.id, { parentId: x.id }, { label: '移動資料夾' }) })), targets.length > 0 && '-', { label: '放到最外面', icon: 'folder-output', disabled: !f.parentId, run: () => store.update(f.id, { parentId: null }, { label: '移動資料夾' }) }].filter(Boolean) }, '-',
     { label: '刪除資料夾', icon: 'trash', danger: true, run: async () => { if (inside && !(await confirm({ title: `刪除「${titleOf(f)}」？`, text: `裡面的 ${inside} 篇筆記不會刪掉，會移到上一層。`, ok: '刪除資料夾', danger: true }))) return; dropFolder(f.id); toast('資料夾刪掉了，筆記都還在', { undo: true }); } }];
 }
 function railItems() {
@@ -36,7 +36,8 @@ function railItems() {
 
 // 「想記什麼」：十八種
 function Kinds({ close, pick }) {
-  const groups = [...new Set(NOTE_TYPES.map((t) => t.group))]; return html`<div class="nt-kinds">${groups.map((g) => html`<section key=${g}><h4>${g}</h4><div>${NOTE_TYPES.filter((t) => t.group === g && (!t.module || tools.has('create_' + t.module))).map((t) => html`<button type="button" key=${t.id} onClick=${() => { close(); pick(t); }}><${Icon} n=${t.icon} /><span><b>${t.name}</b><small>${t.desc}</small></span></button>`)}</div></section>`)}</div>`;
+  const groups = [...new Set(NOTE_TYPES.map((t) => t.group))]; const own = store.all('template').filter((t) => t.of === 'note'), useOwn = async (t) => { close(); const [m] = await Promise.all([import('../templates/view.mjs'), loadCSS(new URL('../templates/style.css', import.meta.url).href)]); m.openUse(t, { go }); };
+  return html`<div class="nt-kinds">${own.length > 0 && html`<section><h4>自己的模板</h4><div>${own.map((t) => html`<button type="button" key=${t.id} onClick=${() => useOwn(t)}><${Icon} n=${t.icon || 'stamp'} /><span><b>${t.title}</b><small>${t.desc || (t.uses ? `用過 ${t.uses} 次` : '還沒用過')}</small></span></button>`)}</div></section>`}${groups.map((g) => html`<section key=${g}><h4>${g}</h4><div>${NOTE_TYPES.filter((t) => t.group === g && (!t.module || tools.has('create_' + t.module))).map((t) => html`<button type="button" key=${t.id} onClick=${() => { close(); pick(t); }}><${Icon} n=${t.icon} /><span><b>${t.name}</b><small>${t.desc}</small></span></button>`)}</div></section>`)}</div>`;
 }
 
 export default function Notes({ path, query }) {
