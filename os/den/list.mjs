@@ -41,6 +41,7 @@ export async function openList(stage, params = {}) {
     const drop = stage.run(async () => { const id = d.list.id, t = d.list.title; dead = true; await rpc('list_drop', { p_id: id }); seen.delete(at); if (stage.views.length === 1 && !stage.embedded) await go(stage, 'library'); v.close(); stage.toast('「' + t + '」刪掉了', { action: { label: '復原', run: stage.run(async () => { await rpc('list_drop', { p_id: id, p_undo: true }); open(id); }) } }); });
 
     /* ---------- 分享 ---------- */
+    const secret = () => d.items.filter((x) => x.hid).length;   // 設成「只有自己看得到」的那幾部
     const send = () => shareCard(stage, { t: 'list', id: d.list.id }, '', { title: '推薦給' });
     const share = stage.run(async () => {
       if (!d.mine) { await send(); return; } await qrReady().catch(() => {});
@@ -48,7 +49,7 @@ export async function openList(stage, params = {}) {
         h('div.so-list.flat', { key: 'to' }, row({ icon: 'send', tone: 't0', title: '傳給朋友', onclick: stage.run(send) }), row({ icon: 'camera', tone: 't4', title: '發動態', onclick: () => { s.close(); go(stage, 'compose', { card: { t: 'list', id: d.list.id } }); } }),
           switchRow({ icon: 'link', tone: 't2', title: '用連結分享', sub: minor() ? '保護中的帳號，只有好友打得開' : '拿到連結或代碼的人都看得到', on: !!d.list.code, onchange: stage.run(async (on) => { try { d.list.code = (await rpc('list_link', { p_id: d.list.id, p_on: on })).code; } finally { s.redraw(); } }) })),
         d.list.code ? h('div.dl-code', { key: 'code' }, window.qrcode ? qr(link(), { label: '這張清單的二維碼' }) : null, h('div', h('button', { 'aria-label': '複製代碼 ' + d.list.code, onclick: stage.run(async () => stage.toast((await copy(d.list.code)) ? '代碼複製好了' : '複製不了，請長按選取')) }, h('b', d.list.code.slice(0, 5)), h('b', d.list.code.slice(5))), btn('複製連結', stage.run(async () => stage.toast((await copy(link())) ? '連結複製好了' : '複製不了，請長按選取')), { kind: 'soft', small: true, icon: 'copy' }))) : null,
-        d.list.hidden ? h('p.so-note', { key: 'hid' }, '有 ' + d.list.hidden + ' 部只有你看得到，別人打開時不會出現。') : null] });
+        secret() ? h('p.so-note', { key: 'hid' }, '有 ' + secret() + ' 部只有你看得到，別人打開時不會出現。') : null] });
     });
     const more = (e) => stage.menu(e.currentTarget, d.mine ? [{ icon: 'pencil', label: '編輯', run: edit }, { icon: 'feather', label: '直接寫名字加作品', run: addNames }, { icon: audienceIcon(d.list), label: '誰看得到', sub: audienceText(d.list), run: audience }, '-', { icon: 'trash', label: '刪掉', bad: true, run: drop }]
       : [{ icon: 'library', label: '看' + (d.owner?.id ? nameOf(d.owner) + '的坑單' : '他的坑單'), run: () => go(stage, 'library', { user: d.owner.id, person: d.owner }) }, '-', { icon: 'flag', label: '檢舉', bad: true, run: () => go(stage, 'report', { kind: 'list', ref: d.list.id, user: d.owner.id, name: nameOf(d.owner) }) }]);
@@ -72,7 +73,7 @@ export async function openList(stage, params = {}) {
     v.draw(() => {
       if (!d) return !error ? waiting() : /NOT_FOUND/.test(error.code || '') ? empty({ icon: 'list', title: '找不到這張清單', text: '可能已經收起來，或只給一部分的人看。' }) : broken(error, load);
       const l = d.list, list = d.items.map((x, i) => [x, i]).filter(([x]) => !only || !x.have);
-      return h('div.dl-prog', { key: 'prog' }, h('div.dl-prog-l', { key: 'l' }, top(), l.intro && h('p.dl-intro', l.intro), d.mine && l.hidden ? h('p.dl-hid', icon('lock', 14), '有 ' + l.hidden + ' 部只有你看得到') : null, d.from && h('p.dl-from', '改自' + d.from.name + '的', h('button', { onclick: () => open(d.from.id) }, d.from.title)), shared()),
+      return h('div.dl-prog', { key: 'prog' }, h('div.dl-prog-l', { key: 'l' }, top(), l.intro && h('p.dl-intro', l.intro), d.mine && l.hidden ? h('p.dl-hid', icon('lock', 14), '這張清單暫時收起來了，只有你看得到') : d.mine && secret() ? h('p.dl-hid', icon('lock', 14), '有 ' + secret() + ' 部只有你看得到') : null, d.from && h('p.dl-from', '改自' + d.from.name + '的', h('button', { onclick: () => open(d.from.id) }, d.from.title)), shared()),
         h('div.dl-prog-r', { key: 'r' }, d.items.length ? win.set(list.map(([x, i]) => ({ key: x.id, type: 'item', draw: () => item(x, i) }))) : d.mine ? h('button.dl-none-b', { key: 'none', onclick: addWorks }, h('span', '一部都還沒有'), h('small', '從坑單挑，排好順序，每部寫一句')) : h('p.dl-none', { key: 'none' }, '這張清單還沒有作品')));
     });
     bar(); foot(); load(); v.on(watch(['home'], () => (d?.mine ? load() : null), { poll: 90000 }).stop); v.on(store.on(() => v.alive && d?.mine && v.redraw())); v.onShow(() => { load(); });

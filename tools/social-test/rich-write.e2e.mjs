@@ -15,7 +15,7 @@ await A.getByRole('button', { name: 'D 欄的選項' }).click(); await A.getByRo
 await back(); await gone(); await tool('表格'); await A.locator('.ri-grid').waitFor(); assert.equal(await v(cell(1, 0)), '船票', '沒傳就退回去，再打開還在'); await A.getByRole('button', { name: '傳到聊天室' }).click(); await gone();
 await until(async () => (await last()) === '|項目|錢|||\n|---|---|---|---|\n|船票|1350|藍瀨|早上九點|\n|午餐|960|予晴||\n|防水袋|240|\\|小夏\\||兩個<br>大的|', '對方收到的表格'); await A.locator('.lk-msg.me .ri-tb').waitFor(); ok('表格：貼試算表、復原刪除、草稿、傳出去');
 await tool('表格'); await A.locator('.ri-grid').waitFor(); assert.equal(await v(cell(0, 0)), '', '傳完就是一張新的'); await cell(0, 0).evaluate((n) => { const d = new DataTransfer(); d.setData('text/plain', Array.from({ length: 40 }, (_, i) => '第' + i + '項\t' + '備註很長'.repeat(14) + '\t' + i).join('\n')); n.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
-await A.getByRole('button', { name: '存到共享資料庫' }).click(); await until(async () => (await b.rpc('mini', { p_room: room, p_app: 'table', p_since: 0 })).items.filter((i) => i.kind === 'row').length === 39, '一則放不下的表格整張存進共享資料庫'); await sleep(400); ok('太大的表格改存共享資料庫');
+await A.getByRole('button', { name: '存到共享資料庫' }).click(); await until(async () => (await b.rpc('mini', { p_room: room, p_app: 'table', p_since: 0 })).items.filter((i) => i.kind === 'row').reduce((n, i) => n + (i.state === 'pack' ? new Set(Object.keys(i.data).map((k) => k.split('.')[0])).size : 1), 0) === 39, '一則放不下的表格整張存進共享資料庫'); await sleep(400); ok('太大的表格改存共享資料庫');
 await until(async () => { if (!(await A.locator('.lk-over:not(.out)').count())) return true; await back(); return false; }, '退回聊天室');
 
 // ---------- 公式 ----------

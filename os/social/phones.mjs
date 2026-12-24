@@ -13,6 +13,7 @@ const here = () => { let z = ''; try { z = Intl.DateTimeFormat().resolvedOptions
 /** 一個號碼 → +886912345678；不是電話回空字串。cc＝沒寫國碼的時候當成哪裡的號碼 */
 export function tidyPhone(raw, cc = '886') {
   const text = String(raw || '').normalize('NFKC').replace(/^\s*tel:/i, '').split(/#|;|,|ext|轉|分機/i)[0], plus = /^[\s(]*\+/.test(text); let s = text.replace(/\D/g, '');
+  if (/^\s*(19|20)\d\d([-/.])\d{1,2}\2\d{1,2}\s*$/.test(text)) return '';   // 日期
   if (!plus && s.startsWith('00')) s = s.slice(2);
   else if (!plus) {
     if (cc === '1') s = s.length === 10 ? '1' + s : s.length === 11 && s[0] === '1' ? s : '';

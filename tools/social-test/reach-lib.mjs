@@ -38,4 +38,4 @@ export async function sql() {
   return { all: async (q, v) => (await db.query(q, v)).rows, end: () => db.end() };
 }
 /** 文字 → 二維碼的格子 { n, on:'0101…' } */
-export function cells(text) { const q = need('../../vendor/qrcode-generator/qrcode.js')(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); return { n, on: Array.from({ length: n * n }, (_, i) => (q.isDark(Math.floor(i / n), i % n) ? 1 : 0)).join('') }; }
+export function cells(text) { const lib = need('../../vendor/qrcode-generator/qrcode.js'); lib.stringToBytes = lib.stringToBytesFuncs['UTF-8']; const q = lib(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); return { n, on: Array.from({ length: n * n }, (_, i) => (q.isDark(Math.floor(i / n), i % n) ? 1 : 0)).join('') }; }

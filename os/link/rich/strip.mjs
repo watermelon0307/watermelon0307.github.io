@@ -44,7 +44,7 @@ export function strip(X) {
   function hide() { bar?.remove(); bar = null; stick(); }
   function look() {
     const t = ta().value.trim(); if (!t) return; ta().blur();
-    X.openSheet('預覽', [h('div.ri-see', h('div.lk-msg.me.ri-wide', h('div.lk-col', h('div.lk-bub', rich(t, { px: 300, open: X.over.open }))))), X.el('div.lk-acts.one', null, X.el('button.wk-btn', { text: '送出', onclick: () => { X.closeSheet(); C.dom.comp.querySelector('[data-a="send"]').click(); } }))], { cls: 'ri-sh' });
+    X.openSheet('預覽', [h('div.ri-see', h('div.lk-msg.me.ri-wide', h('div.lk-col', h('div.lk-bub', rich(t, { px: 300, open: X.over.open }))))), X.el('div.lk-acts.one', null, h('button.wk-btn', { onclick: () => { X.closeSheet(); C.dom.comp.querySelector('[data-a="send"]').click(); } }, '送出'))], { cls: 'ri-sh' });
   }
   /** 選起一段字就出來；沒有選了、也不是自己打開的就收掉 */
   const chosen = () => { clearTimeout(wait); if (!C?.dom || document.activeElement !== ta()) return; wait = setTimeout(() => { const t = ta(); if (!t) return; if (t.selectionStart !== t.selectionEnd && t.value.slice(t.selectionStart, t.selectionEnd).trim()) show(); else if (bar && !pin && !long()) hide(); else draw(); }, 160); };

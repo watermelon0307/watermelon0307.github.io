@@ -21,7 +21,7 @@ await tap('.re-seg button', '忙碌'); await until(async () => (await mine()).pr
 await to(a, '#privacy', '.re-sum'); const says = () => F(a).locator('.re-sum').innerText(), flip = (t) => tap(`.so-sw[aria-label="${t}"]`), uid = (await a.rpc('hello')).uid;
 assert.match(await says(), /^別人能從虹信號、UID、同一個群和朋友推薦找到你，你同意才算好友。$/); assert.equal((await find(c, 'auto', a.me.handle)).person.id, a.me.id); assert.equal((await find(c, 'auto', String(uid))).person.id, a.me.id);
 await flip('虹信號'); await until(async () => !(await find(c, 'auto', a.me.handle)).found, '關掉虹信號就找不到'); await flip('UID'); await until(async () => !(await find(c, 'auto', String(uid))).found, '關掉 UID 就找不到'); assert.match(await says(), /^別人能從同一個群和朋友推薦找到你/);
-await flip('收陌生人的訊息'); await flip('讓對方知道我讀了'); await until(async () => { const p = await mine(); return !p.strangers && !p.receipts; }, '兩個聊天開關'); await flip('陌生人也看得到'); await until(async () => (await a.rpc('prefs', { p_prefix: 'moments' })).moments?.v.strangers === false, '動態的開關有存');
+await flip('收陌生人的訊息'); await flip('讓對方知道我讀了'); await until(async () => { const p = await mine(); return !p.strangers && !p.receipts; }, '兩個聊天開關'); await flip('陌生人看得到公開動態'); await until(async () => (await a.rpc('prefs', { p_prefix: 'moments' })).moments?.v.strangers === false, '動態的開關有存');
 await tap('.so-row', '上線時'); await tap('.so-sheet .so-row', '隱身'); await until(async () => (await mine()).presence === 'hidden', '隱身');
 const door = on(a, '.so-row', '誰看得到'); await door.click(); await tap('.so-sheet .so-row', '只有自己'); await tap('.so-sheet .so-btn', '完成'); await until(async () => (await a.rpc('home')).set.who === 'me', '主頁只給自己'); await clean(a, '隱私', { file: 'privacy' });
 // 出題：打到一半關掉還在；存好之後陌生人要先回答

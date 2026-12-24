@@ -75,7 +75,7 @@ export async function openGuestbook(stage, o = {}) {
     /** iPad 排兩欄：一張一張放到比較短的那一欄，高度用字數估 */
     const tall = (n) => 150 + Math.ceil(n.body.length / 13) * 27 + (n.photo ? 240 : 0) + (n.reply ? 56 + Math.ceil(n.reply.length / 12) * 25 : 0);
     const board = (all) => { if (!(wide = v.body.clientWidth >= 540)) return h('ol.pf-notes', { key: 'notes' }, all.map(one)); const cols = [[], []], sum = [0, 60]; for (const n of all) { const k = sum[0] <= sum[1] ? 0 : 1; cols[k].push(n); sum[k] += tall(n); } return h('div.pf-cols', { key: 'cols' }, cols.map((l, i) => h('ol.pf-notes', { key: 'c' + i }, l.map(one)))); };
-    const none = () => (own ? empty({ icon: 'sticky-note', title: '還沒有人留字條', text: '朋友留的會貼在這裡，只有你能回。', action: btn('分享主頁', async () => { const r = await rpc('home', { p_user: null, p_known: await faces.known() }); await faces.fill([r.person]); (await import('./home.mjs')).openShare(stage, r); }, { small: true }) })
+    const none = () => (own ? empty({ icon: 'sticky-note', title: '還沒有人留字條', text: '朋友留的會貼在這裡，只有你能回。', action: { label: '分享主頁', onclick: stage.run(async () => { const r = await rpc('home', { p_user: null, p_known: await faces.known() }); await faces.fill([r.person]); (await import('./home.mjs')).openShare(stage, r); }) } })
       : h('button.pf-first', { onclick: d.can.write ? write : null, disabled: !d.can.write }, h('span.pf-slip.p0', h('i.pin'), h('span.tx', d.can.write ? '這裡還是空的，\n第一張給你寫' : '這裡還是空的'))));
     v.draw(() => {
       fix(); v.title(title(), { sub: d?.open && d.n ? d.n + ' 張字條' : null }); const ok = d?.open;

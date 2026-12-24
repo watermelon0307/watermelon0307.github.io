@@ -49,7 +49,7 @@ export async function openMic(X) {
     if (my.secs < .5 || !blob.size) { bad = { title: '太短了', body: '按下錄音之後，講完再按停止。' }; mode = 'bad'; if (here()) draw(); return; }
     if (my.soon) await new Promise((r) => setTimeout(r, 500));   // 最後一句可能還在路上
     take = { cid: 'take' + Date.now(), blob, secs: Math.max(1, Math.round(my.secs)), wave: pack(my.peaks), text: [...my.got, my.soon].filter(Boolean).join('，'), quiet: Math.max(...my.peaks) < .04 }; hold(take.cid, blob); left.set(C.id, take); run = null; mode = 'done'; if (!here()) return; draw();
-    if (want && !take.text && how() === 'after' && !take.quiet) write();
+    if (want && !take.text && !take.quiet && able()) write();   // 邊錄邊聽寫沒跟上，有別的辦法就補轉一次
   }
   /** 錄完再轉：轉的時候一樣可以聽、可以送 */
   async function write() { const t = take; t.busy = true; draw(); try { const s = await hear(t.blob, t.secs); if (!t.text) t.text = s; if (!s) note = '沒有聽到說話的聲音，可以自己打一句'; } catch (e) { note = why(e); } t.busy = false; t.open = true; if (take === t && here()) draw(); }
