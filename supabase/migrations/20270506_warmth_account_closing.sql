@@ -203,18 +203,18 @@ end $$;
 do $$
 declare t text; fn regprocedure; src text;
 begin
-  foreach t in array array['warmth_orders', 'warmth_coin_tx', 'warmth_wallets', 'warmth_charges', 'warmth_usage', 'warmth_creators', 'warmth_creator_ledger', 'warmth_creator_withdrawals', 'warmth_market_orders', 'warmth_market_refunds', 'warmth_feedback'] loop
+  foreach t in array array['warmth_orders', 'warmth_coin_tx', 'warmth_wallets', 'warmth_qpack_tx', 'warmth_charges', 'warmth_usage', 'warmth_creators', 'warmth_creator_ledger', 'warmth_creator_withdrawals', 'warmth_market_orders', 'warmth_market_refunds', 'warmth_feedback'] loop
     if to_regclass('public.' || t) is null then continue; end if;
     execute format('drop policy if exists "warmth second step" on public.%I', t);
     execute format('create policy "warmth second step" on public.%I as restrictive for select to authenticated using ((select public.warmth_second_ok()))', t);
   end loop;
-  -- 角色庫、劇本庫、論壇：看還是大家都能看；用這個帳號放上去、檢舉別人、改和刪，都要第二步
-  foreach t in array array['warmth_char_library', 'warmth_script_library', 'warmth_forum_posts', 'warmth_forum_comments', 'warmth_char_library_reports', 'warmth_script_library_reports', 'warmth_forum_reports'] loop
+  -- 角色庫、劇本庫、論壇：看還是大家都能看；用這個帳號放上去、按讚、檢舉別人、改和刪，都要第二步
+  foreach t in array array['warmth_char_library', 'warmth_script_library', 'warmth_forum_posts', 'warmth_forum_comments', 'warmth_forum_likes', 'warmth_char_library_reports', 'warmth_script_library_reports', 'warmth_forum_reports'] loop
     if to_regclass('public.' || t) is null then continue; end if;
     execute format('drop policy if exists "warmth second step add" on public.%I', t);
     execute format('create policy "warmth second step add" on public.%I as restrictive for insert to authenticated with check ((select public.warmth_second_ok()))', t);
   end loop;
-  foreach t in array array['warmth_char_library', 'warmth_script_library', 'warmth_forum_posts', 'warmth_forum_comments'] loop
+  foreach t in array array['warmth_char_library', 'warmth_script_library', 'warmth_forum_posts', 'warmth_forum_comments', 'warmth_forum_likes'] loop
     if to_regclass('public.' || t) is null then continue; end if;
     execute format('drop policy if exists "warmth second step edit" on public.%I', t);
     execute format('drop policy if exists "warmth second step drop" on public.%I', t);

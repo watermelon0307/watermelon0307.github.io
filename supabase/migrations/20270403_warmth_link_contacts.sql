@@ -1344,6 +1344,15 @@ end $$;
 
 /* ---------- 匯出與清理 ---------- */
 -- 我的邀請連結、送出與收到的好友申請、陌生訊息、驗證問題。被婉拒的照畫面上看到的說（等待或過期），不從匯出洩漏
+-- 匯出裡寫對方叫什麼：聊過的跟聊天室裡看到的一樣（斷開來往之後停在那一刻，20270405 的 was）；沒聊過的跟申請列表一樣
+create or replace function public.warmth_link__known_as(p_me uuid, p_who uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare r uuid;
+begin
+  select id into r from public.warmth_link_rooms where kind = 'direct' and a_id = least(p_me, p_who) and b_id = greatest(p_me, p_who);
+  if r is null or to_regprocedure('public.warmth_link__called(uuid,uuid,uuid)') is null then return public.warmth_link__name(p_who); end if;   -- 20270405 還沒跑
+  return public.warmth_link__called(p_me, r, p_who);
+end $$;
 create or replace function public.warmth_link__export_add(p_me uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -1351,7 +1360,7 @@ language sql stable security definer set search_path = '' as $$
     'invites', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'title', title, 'uses', uses, 'used', used, 'auto', auto, 'at', created_at, 'expires', expires_at) order by created_at), '[]'::jsonb) from public.warmth_link_invites where pid = p_me),
     'requests', (select coalesce(jsonb_agg(jsonb_build_object('mine', r.from_id = p_me, 'kind', r.kind, 'name',
         case when r.from_id = p_me and r.source ->> 'by' = 'match' and r.status <> 'accepted' and not public.warmth_link__is_friend(p_me, r.to_id) then coalesce(nullif(r.source ->> 'ref', ''), '同好')   -- 跟 requests 一樣，接受之前不給名字
-          else public.warmth_link__name(case when r.from_id = p_me then r.to_id else r.from_id end) end,
+          else public.warmth_link__known_as(p_me, case when r.from_id = p_me then r.to_id else r.from_id end) end,
         'note', case when r.from_id = p_me then r.note else public.warmth_link__veil(p_me, r.note) end, 'question', r.question, 'answer', case when r.from_id = p_me then r.answer else public.warmth_link__veil(p_me, r.answer) end, 'source', case when r.from_id = p_me and r.source ->> 'by' = 'invite' then r.source - 'ref' else r.source end, 'at', r.created_at, 'expires', r.expires_at,
         'status', case when r.from_id = p_me and r.status = 'declined' then case when r.expires_at > now() then 'pending' else 'expired' end else r.status end,
         'talk', (select coalesce(jsonb_agg(jsonb_build_object('mine', n.sender = p_me, 'body', n.body, 'at', n.at) order by n.id), '[]'::jsonb) from public.warmth_link_request_notes n where n.req = r.id)) order by r.id), '[]'::jsonb)
@@ -1399,7 +1408,7 @@ begin
     'warmth_link_request_cancel', 'warmth_link_request', 'warmth_link_badge', 'warmth_link_invite_new', 'warmth_link_invites', 'warmth_link_invite_drop',
     'warmth_link__meet_state', 'warmth_link_meet', 'warmth_link_meet_act', 'warmth_link_contacts', 'warmth_link_friend_set', 'warmth_link_tag_save',
     'warmth_link_tag_drop', 'warmth_link_folder_save', 'warmth_link_folder_drop', 'warmth_link_pair_nick', 'warmth_link_day', 'warmth_link_days',
-    'warmth_link_friends', 'warmth_link_preferences', 'warmth_link__export_add', 'warmth_link__add_sweep']) loop
+    'warmth_link_friends', 'warmth_link_preferences', 'warmth_link__known_as', 'warmth_link__export_add', 'warmth_link__add_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

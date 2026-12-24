@@ -110,13 +110,14 @@ $$;
 create or replace function public.warmth_link_study_hand(p_room uuid, p_answers jsonb, p_secs integer default 0) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); rid uuid := public.warmth_link__mini_room(p_room, me, true); qz text; ans jsonb; i public.warmth_mini_items; q jsonb; k text; v bigint; ok text[]; no_ text[]; kept jsonb; total integer;
-  row_ public.warmth_study_tries; tries jsonb := '[]'::jsonb; keys jsonb := '{}'::jsonb; key_ jsonb; full_ boolean; owners uuid[] := '{}'; n integer;
+  row_ public.warmth_study_tries; tries jsonb := '[]'::jsonb; keys jsonb := '{}'::jsonb; key_ jsonb; full_ boolean; owners uuid[] := '{}'; n integer; hushed boolean := false;
 begin
   n := case when jsonb_typeof(p_answers) = 'object' then (select count(*) from jsonb_object_keys(p_answers)) else 0 end;
   if n < 1 then raise exception 'LINK_BAD: 沒有要交的答案'; end if;
   if n > 40 or octet_length(p_answers::text) > 60000 then raise exception 'LINK_TOO_BIG: 一次交太多了，分幾次'; end if;
   perform public.warmth_link__hit(me, 'quiz', 40, interval '10 minutes', '交得太快了，休息一下');
   v := public.warmth_link__mini_rev(rid);
+  if to_regprocedure('public.warmth_link__held(uuid,text)') is not null then hushed := public.warmth_link__held(me, 'mute') is not null; end if;
   for qz, ans in select * from jsonb_each(p_answers) loop
     if qz !~ '^[0-9a-f-]{36}$' or jsonb_typeof(ans) <> 'object' then raise exception 'LINK_BAD: 答案的格式不對'; end if;
     select * into i from public.warmth_mini_items where id = qz::uuid and room_id = rid and app = 'study' and kind = 'quiz' and not gone for update;
@@ -127,7 +128,8 @@ begin
       if not ans ? k then continue; end if;
       if octet_length((ans -> k)::text) > 1000 then raise exception 'LINK_TOO_BIG: 答案太長了'; end if;
       if public.warmth_link__study_right(q ->> 't', i.vault -> k -> 'a', ans -> k) then ok := ok || k; else no_ := no_ || k; end if;
-      kept := kept || jsonb_build_object(k, ans -> k); key_ := key_ || jsonb_build_object(k, i.vault -> k);
+      kept := kept || jsonb_build_object(k, case when hushed and k = any (no_) and i.author is distinct from me and (ans -> k)::text !~ '^([][0-9, ]*|true|false)$' then null else ans -> k end);   -- 暫停發言的人照樣能作答；答錯的字不留給出題的人看
+      key_ := key_ || jsonb_build_object(k, i.vault -> k);
     end loop;
     if cardinality(ok) + cardinality(no_) = 0 then raise exception 'LINK_GONE: 題目改過了，重新打開再做'; end if;
     full_ := n = 1 and cardinality(ok) + cardinality(no_) = total;

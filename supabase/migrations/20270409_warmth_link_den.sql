@@ -130,6 +130,26 @@ begin
 exception when raise_exception then return true;
 end $$;
 
+-- 被暫停發言（20270505）是從什麼時候開始的；沒有被暫停＝infinity。坑單是整批同步，不能報錯（不然這台從此都存不上去）：
+-- 之後才寫的新字、新圖照樣存，只是解除之前別人先看不到（下面看別人坑單的地方都比 at）。只改進度、分數的不算，at 不動
+create or replace function public.warmth_link__den_since(p uuid) returns timestamptz
+language plpgsql stable security definer set search_path = '' as $$
+declare t timestamptz;
+begin
+  if to_regclass('public.warmth_link_holds') is not null then
+    select min(at) into t from public.warmth_link_holds where user_id = p and lifted_at is null and level = 'mute' and (until is null or until > now()); end if;
+  return coalesce(t, 'infinity');
+end $$;
+-- 這次有沒有多說什麼：新的字、新的圖，或把原本別人看不到的那一筆、那一欄打開
+create or replace function public.warmth_link__den_said(p_what text, o jsonb, n jsonb) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if n #>> '{progress,unit}' = any (array['集', '話', '卷', '章', '頁', '首', '次']) then n := n #- '{progress,unit}'; end if;   -- 進度的單位，和 os/den 的選項一致
+  if p_what = 'item' and (coalesce(o ->> 'state', 'wait') = 'wait' or coalesce((o ->> 'hide')::boolean, false) or o -> 'list' is distinct from n -> 'list')
+    or p_what = 'list' and not coalesce(n -> 'priv', '[]'::jsonb) @> coalesce(o -> 'priv', '[]'::jsonb) then o := '{}'; end if;
+  return public.warmth_link__wrote(n, o) or public.warmth_link__new_file(n, o);
+end $$;
+
 -- 內容裡提到的圖片（封面、圖片欄位、別組放在 x. 裡的）：登記「還在用」，沒登記的兩天後會被清掉
 create or replace function public.warmth_link__den_media(p_me uuid, p_ref text, p_old text, p_new text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
@@ -181,7 +201,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   me uuid := public.warmth_link__me(); stamp bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint; base bigint; cur bigint; x jsonb; m jsonb; v_id uuid; v_list uuid; uid constant text := '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$';
   l public.warmth_link_den_lists; i public.warmth_link_den_items; n_lists integer; n_items integer; bad boolean; v_key text;
-  fix_l jsonb := '[]'; fix_i jsonb := '[]'; refused jsonb := '[]'; late bigint;
+  fix_l jsonb := '[]'; fix_i jsonb := '[]'; refused jsonb := '[]'; late bigint; hushed boolean := public.warmth_link__den_since(public.warmth_link__me()) < 'infinity';
 begin
   if jsonb_typeof(p_lists) is distinct from 'array' or jsonb_typeof(p_items) is distinct from 'array' then raise exception 'LINK_BAD: 坑單的格式不對'; end if;
   if jsonb_array_length(p_lists) > 200 or jsonb_array_length(p_items) > 1000 or octet_length(p_lists::text) + octet_length(p_items::text) > 1200000 then raise exception 'LINK_TOO_BIG: 一次傳太多了'; end if;
@@ -209,7 +229,7 @@ begin
     -- 新的和改舊的分開寫：改舊的只算變大的部分（20270404 的 __weigh），放滿了還刪得掉
     if l.id is null then insert into public.warmth_link_den_lists(id, owner, kind, v, t, veil, rev, born, gone)
       values (v_id, me, x ->> 'kind', m -> 'v', m -> 't', bad and public.warmth_link__den_veil((m -> 'v')::text), cur, to_timestamp(least(greatest(coalesce(public.warmth_link__den_num(x -> 'born'), stamp), 0), stamp) / 1000.0), null);
-    else update public.warmth_link_den_lists z set v = m -> 'v', t = m -> 't', rev = cur, at = now(),
+    else update public.warmth_link_den_lists z set v = m -> 'v', t = m -> 't', rev = cur, at = case when hushed and not public.warmth_link__den_said('list', z.v, m -> 'v') then z.at else now() end,
         veil = (bad or z.veil) and public.warmth_link__den_veil((m -> 'v')::text),
         gone = case when (m ->> 'dead')::boolean then coalesce(z.gone, now()) end where z.id = v_id;
     end if;
@@ -235,7 +255,8 @@ begin
     cur := cur + 1;
     if i.id is null then insert into public.warmth_link_den_items(id, list, owner, key, v, t, veil, rev, born, gone)
       values (v_id, v_list, me, v_key, (m -> 'v') - 'list', m -> 't', bad and public.warmth_link__den_veil((m -> 'v')::text), cur, to_timestamp(least(greatest(coalesce(public.warmth_link__den_num(x -> 'born'), stamp), 0), stamp) / 1000.0), null);
-    else update public.warmth_link_den_items z set list = v_list, key = v_key, v = (m -> 'v') - 'list', t = m -> 't', rev = cur, at = now(),
+    else update public.warmth_link_den_items z set list = v_list, key = v_key, v = (m -> 'v') - 'list', t = m -> 't', rev = cur,
+        at = case when hushed and not public.warmth_link__den_said('item', z.v || jsonb_build_object('list', z.list), m -> 'v') then z.at else now() end,
         veil = (bad or z.veil) and public.warmth_link__den_veil((m -> 'v')::text),
         gone = case when (m ->> 'dead')::boolean then coalesce(z.gone, now()) end where z.id = v_id;
     end if;
@@ -267,7 +288,7 @@ language sql stable security definer set search_path = '' as $$
   select case
     when l.id is null or l.gone is not null then null
     when l.owner = p_me then 'own'
-    when l.hidden or l.veil or public.warmth_link__is_blocked(p_me, l.owner) then null
+    when l.hidden or l.veil or public.warmth_link__is_blocked(p_me, l.owner) or l.at > public.warmth_link__den_since(l.owner) then null
     when l.code is not null and l.code = public.warmth_link__code_in(p_code) and not public.warmth_link__minor(l.owner) and not public.warmth_link__is_quiet(l.owner) then 'code'
     when l.see = 'public' and not public.warmth_link__minor(l.owner) and not public.warmth_link__is_quiet(l.owner) then 'see'
     when l.see = 'me' or not public.warmth_link__lets(l.owner, p_me) then null
@@ -281,29 +302,29 @@ language sql immutable set search_path = '' as $$
   select array['gone', 'hide'] || array(select e from jsonb_array_elements_text(case when jsonb_typeof(l.v -> 'priv') = 'array' then l.v -> 'priv' else '[]' end) e)
     || case when p_by = 'code' then '{}'::text[] else array(select e from unnest(array['score', 'note']) e where not e = any (l.reveal)) end
 $$;
--- 別人看得到的那幾筆：待確認的、標了「不給別人看」的、有不能給人看的字的都不算
+-- 別人看得到的那幾筆：待確認的、標了「不給別人看」的、有不能給人看的字的、被暫停發言之後才寫的都不算
 create or replace function public.warmth_link__den_open_items(p_list uuid) returns setof public.warmth_link_den_items
 language sql stable security definer set search_path = '' as $$
-  select i.* from public.warmth_link_den_items i where i.list = p_list and i.gone is null and not i.veil and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false)
+  select i.* from public.warmth_link_den_items i where i.list = p_list and i.gone is null and not i.veil and i.at <= (select public.warmth_link__den_since(l.owner) from public.warmth_link_den_lists l where l.id = p_list) and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false)
 $$;
 -- 有沒有別人看得到的（同一套條件，找到一筆就停：幾千筆的坑單不用整份讀過）
 create or replace function public.warmth_link__den_any(p_list uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select from public.warmth_link_den_items i where i.list = p_list and i.gone is null and not i.veil and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false))
+  select exists (select from public.warmth_link_den_items i where i.list = p_list and i.gone is null and not i.veil and i.at <= (select public.warmth_link__den_since(l.owner) from public.warmth_link_den_lists l where l.id = p_list) and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false))
 $$;
 -- 三個數字怎麼算（和 os/den/kinds.mjs 一致）：看完＝已看完、重刷中；還沒看完＝觀看中、暫時擱置；待看＝想看；推人的坑單第一個數字用 into（已入坑）
 create or replace function public.warmth_link__den_sum(p_list uuid, p_all boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('n', count(*), 'done', count(*) filter (where s in ('done', 'again')), 'doing', count(*) filter (where s in ('doing', 'hold')), 'want', count(*) filter (where s = 'want'), 'into', count(*) filter (where s = 'in'), 'wait', count(*) filter (where s = 'wait'))
     from (select coalesce(i.v ->> 'state', 'wait') s from public.warmth_link_den_items i
-      where i.list = p_list and i.gone is null and (p_all or (not i.veil and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false)))) z
+      where i.list = p_list and i.gone is null and (p_all or (not i.veil and i.at <= (select public.warmth_link__den_since(l.owner) from public.warmth_link_den_lists l where l.id = p_list) and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false)))) z
 $$;
 -- 一份坑單的封面資料（別人的首頁、名片、聊天卡片用）。peek＝最近動過的幾筆的名稱與封面
 create or replace function public.warmth_link__den_face(l public.warmth_link_den_lists, p_by text, p_peek integer default 12) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', l.id, 'kind', l.kind, 'title', coalesce(l.v ->> 'title', ''), 'note', coalesce(l.v ->> 'note', ''), 'cover', coalesce(l.v -> 'cover', '{}'), 'main', coalesce((l.v ->> 'main')::boolean, false),
     'at', l.at, 'by', p_by, 'pub', l.see = 'public', 'peek', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title', z.v -> 'title', 'cover', z.v -> 'cover', 'cat', z.v -> 'cat', 'state', z.v -> 'state')) order by z.at desc, z.rev desc), '[]'::jsonb)
-      from (select o.v, o.at, o.rev from public.warmth_link_den_items o where o.list = l.id and o.gone is null and not o.veil and coalesce(o.v ->> 'state', 'wait') <> 'wait' and not coalesce((o.v ->> 'hide')::boolean, false)
+      from (select o.v, o.at, o.rev from public.warmth_link_den_items o where o.list = l.id and o.gone is null and not o.veil and o.at <= (select public.warmth_link__den_since(l.owner)) and coalesce(o.v ->> 'state', 'wait') <> 'wait' and not coalesce((o.v ->> 'hide')::boolean, false)
         order by o.at desc, o.rev desc limit least(greatest(p_peek, 0), 24)) z)) || public.warmth_link__den_sum(l.id, p_by = 'own')
 $$;
 
@@ -311,12 +332,13 @@ $$;
 -- 這幾樣只有連得上的時候才能改（離線時先說好了、其實沒改，比不能改更糟）。p_code：new 換一組新的、off 收回
 create or replace function public.warmth_link_den_share(p_list uuid, p_see text default null, p_ids uuid[] default null, p_reveal text[] default null, p_code text default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); l public.warmth_link_den_lists; base bigint; v_code text; a constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; b bytea; n integer; picked uuid[];
+declare me uuid := public.warmth_link__me(); l public.warmth_link_den_lists; o public.warmth_link_den_lists; base bigint; v_code text; a constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; b bytea; n integer; picked uuid[]; w constant text[] := array['me', 'picked', 'friends', 'public'];
 begin
   perform public.warmth_link__hit(me, 'den_share', 60, interval '10 minutes', '改得太快了，等一下再試');
   perform pg_advisory_xact_lock(hashtextextended(me::text, 1));
   select * into l from public.warmth_link_den_lists where id = p_list and owner = me and gone is null for update;
   if l.id is null then raise exception 'LINK_NOT_FOUND: 這份坑單還沒有同步上來，等一下再試'; end if;
+  o := l;
   if p_see is not null then
     if p_see not in ('me', 'friends', 'picked', 'public') then raise exception 'LINK_BAD: 選一個看得到的範圍'; end if;
     if p_see = 'public' and public.warmth_link__minor(me) then raise exception 'LINK_PROTECTED: 受保護的帳號可以給好友看，不會公開給不認識的人'; end if;
@@ -328,6 +350,9 @@ begin
   end if;
   if l.see = 'picked' and cardinality(l.see_ids) = 0 then raise exception 'LINK_BAD: 選至少一位好友'; end if;
   if p_reveal is not null then l.reveal := array(select distinct e from unnest(p_reveal) e where e in ('score', 'note')); end if;
+  -- 被暫停發言的人：打開給更多人看也是說話（先存好再打開），收起來、縮小範圍照常
+  if public.warmth_link__den_since(me) < 'infinity' and (p_code = 'new' or array_position(w, l.see) > array_position(w, o.see) or (l.see <> 'me' and not l.reveal <@ o.reveal) or (l.see = 'picked' and not l.see_ids <@ o.see_ids)) then
+    perform public.warmth_link__not_muted(me); end if;
   if p_code = 'off' then l.code := null;
   elsif p_code = 'new' then
     if public.warmth_link__minor(me) then raise exception 'LINK_PROTECTED: 受保護的帳號不用分享碼，直接給好友看就可以'; end if;
@@ -482,7 +507,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__den_ok', 'warmth_link__den_merge', 'warmth_link__den_veil', 'warmth_link__den_media', 'warmth_link__den_list', 'warmth_link__den_item',
+    'warmth_link__den_ok', 'warmth_link__den_merge', 'warmth_link__den_veil', 'warmth_link__den_since', 'warmth_link__den_said', 'warmth_link__den_media', 'warmth_link__den_list', 'warmth_link__den_item',
     'warmth_link_den_pull', 'warmth_link_den_push', 'warmth_link__den_num', 'warmth_link__den_see', 'warmth_link__den_cut',
     'warmth_link__den_open_items', 'warmth_link__den_any', 'warmth_link__den_sum', 'warmth_link__den_face', 'warmth_link_den_share', 'warmth_link_den_of',
     'warmth_link_den_open', 'warmth_link_den_same', 'warmth_link_den_report', 'warmth_link__card_list', 'warmth_link__den_works',

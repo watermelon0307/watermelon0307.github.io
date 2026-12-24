@@ -455,6 +455,13 @@ await withRoomDatabase(null, async ({ db, connect: open, session: seat }) => {
     await a.call('wear_auto', J({ on: true, day, night: day })); assert.equal(await seen(), '白天的', '解除之後照常')
   })
 
+  await step('暫停發言的帳號，不能把只給好友的主題改成公開、不能把以前刪掉的主題再放出來', async () => {
+    const [a, b] = await crew('存了主題的人', '陌生人'), [F, O] = [id(), id()], wall = J({ bg: { k: 'wall', id: 'rain' } }); await a.call('theme_save', F, '你們都很笨', '', 'friends', wall); await a.call('theme_save', O, '滾出去', '', 'all', wall); await a.call('theme_drop', O)
+    await run("insert into public.warmth_link_holds(user_id, level, reason) values ($1, 'mute', '測試')", a.id)
+    try { await fails(a.call('theme_save', F, '你們都很笨', '', 'all', null), 'LINK_HELD'); await fails(a.call('theme_save', O, '滾出去', '', 'all', wall), 'LINK_HELD'); for (const T of [F, O]) await fails(b.call('theme', T), 'LINK_NOT_FOUND') } finally { await run('delete from public.warmth_link_holds') }
+    await a.call('theme_save', F, '你們都很笨', '', 'all', null); await b.call('theme', F)
+  })
+
   await step('暫停發言的帳號，不能把以前刪掉的字放回來；處分之後按錯刪掉的救得回來', async () => {
     const [a, b] = await crew('被暫停的人', '同群的人'), g = await group(b, '放回來群', a), t = await b.put(g, 'talk', 'topic', { title: 'NANA', data: { key: 'w:nana@anime' } }), at = async (x) => (await b.get(x.id))?.gone !== true
     const mk = async () => [await a.put(g, 'talk', 'post', { parent: t.id, body: '你們都很笨' }), await a.put(g, 'faq', 'ask', { title: '你們都很笨' }), await a.put(g, 'library', 'pitch', { title: 'NANA', body: '你們都很笨' }), await a.put(g, 'todo', 'task', { title: '你們都很笨' })], old = await mk(), now = await mk()
@@ -495,6 +502,8 @@ await withRoomDatabase(null, async ({ db, connect: open, session: seat }) => {
     const one_ = await make(); await open_(...one_); for (const p of [b, c, d]) await say(p, ...one_); await shut(...one_); await again(...one_); await shut(...one_); assert.equal((await a.call('theme', one_[0])).hush, true, '作者看得到在審核'); await fails(a.call('sticker_pack_save', one_[1], '難看的', true), 'LINK_FORBIDDEN')
     // 一個人檢舉，管理員判移除；改判沒事之後，同一個編號又能用
     const two = await make(); await say(b, ...two); await judge('remove', ...two); await shut(...two); await again(...two); await shut(...two); await judge('keep', ...two); await again(...two); await open_(...two)
+    // 判移除之後，同夥（或本來檢舉的人）再檢舉一次，那筆紀錄會變回等人看：不能因此當成沒判過
+    for (const who of [[b], [b, c]]) { await calm(); const x = await make(); for (const p of [b, c]) await say(p, ...x); await judge('remove', ...x); for (const p of who) for (const [k, i] of [['theme', x[0]], ['stickers', x[1]]]) await quiet(p.call('report_send', null, k, i, '不當內容', '', null, false)); await again(...x); await shut(...x) }
     // 沒有人檢舉過的，刪掉再放照常
     const three = await make(); await again(...three); await open_(...three)
   })
@@ -509,6 +518,7 @@ await withRoomDatabase(null, async ({ db, connect: open, session: seat }) => {
   await step('表情包：受保護的帳號做的，卡片轉傳到陌生人那裡打不開、也不寫是誰；好友、同群、收過的照常', async () => {
     const [kid, f, g1, z] = await crew('受保護的', '他的好友', '同一個群的', '陌生人'), away = await pal(f, z), K = id(); await kid.call('sticker_pack_save', K, '我畫的', true); await kid.call('stickers_put', K, J([{ id: id(), m: await kid.photo(), name: '我', w: 9, h: 9 }])); const g = await group(f, '同一個班', kid, g1); await minor(kid)
     await fails(z.call('sticker_pack', K, null), 'LINK_NOT_FOUND'); const card = await f.card(away, { t: 'stickers', id: K }); assert.ok(!J(card).includes('受保護的') && !J(await z.call('messages', away)).includes('受保護的')); await fails(z.call('sticker_pack', K, true), 'LINK_NOT_FOUND')
+    const K2 = id(); await f.call('sticker_pack_save', K2, '一般帳號的', true); await f.call('stickers_put', K2, J([{ id: id(), m: await f.photo(), name: '他', w: 9, h: 9 }])); await z.call('sticker_pack', K2, true); assert.equal((await z.card(away, { t: 'stickers', id: K2 })).meta.card.by, card.meta.card.by, '轉傳誰做的都一樣不寫名字，猜不出作者是不是受保護'); assert.equal((await z.call('sticker_pack', K2, null)).owner.name, '他的好友')
     assert.equal((await kid.card(g, { t: 'stickers', id: K })).meta.card.by, '受保護的'); for (const p of [f, g1]) assert.equal((await p.call('sticker_pack', K, true)).owner.name, '受保護的')
     await g1.call('leave', g); const [kept] = (await g1.call('stickers')).kept; assert.deepEqual([kept.name, kept.items.length, kept.owner.name], ['我畫的', 1, ''], '收下的還能用，但不再告訴他作者叫什麼')
   })
