@@ -23,7 +23,11 @@ for (const s of list) {
   assert.equal(s.n.length, 5, s.id + ' 的名字要有五種語言'); assert.equal(s.s.length, 5, s.id + ' 的副標要有五種語言');
   assert.ok([...s.n, ...s.s].every((x) => x && x.trim()), s.id + ' 的名字與副標不能空白');
   assert.ok(['float', 'bar', 'rail'].includes(s.nav.kind), s.id + ' 的分頁列樣式');
-  for (const k of ['inbox', 'hub', 'contacts', 'discover']) assert.ok(s.nav.tabs.some((t) => t[0] === k), s.id + ' 少了分頁 ' + k);
+  /* 原本的 App 沒有那個分頁時（微信沒有「角色」、Telegram 沒有「發現」），要在別頁留一個入口：alias 說明掛在哪一頁，hubRow／merge 把入口放進那一頁 */
+  for (const k of ['inbox', 'hub', 'contacts', 'discover']) {
+    const has = (x) => s.nav.tabs.some((t) => t[0] === x), at = (s.nav.alias || {})[k];
+    assert.ok(has(k) || (at && has(at) && (k === 'hub' ? s.hubRow : k === 'discover' ? s.merge : false)), s.id + ' 少了分頁 ' + k);
+  }
 }
 assert.deepEqual(readdirSync(ROOT + 'os/chat-styles').filter((x) => x !== 'img').sort(), files.map((x) => x[0] + '.css').sort(), 'os/chat-styles/ 的檔案要跟登記表一致');
 

@@ -99,7 +99,7 @@ await withAngel(async page=>{
     assert.deepEqual(wrong,[],s+'：搜尋、更多、@ 的圖示');
     assert.deepEqual(await covered('.cr-top button,.cr-inbar button'),[],s+'：頂欄與輸入列的按鈕');
     const tools=await ev(el=>[...el.querySelectorAll('.gk-qt')].filter(n=>n.getClientRects().length).map(n=>n.dataset.g));
-    assert.deepEqual(tools,s==='sky'?['t-photo','t-rp']:[],s+'：輸入框下面那一排工具只有晴藍有');
+    assert.deepEqual(tools,s==='sky'?['t-photo','t-rp']:/^(lime|dusk|ink)$/.test(s)?['t-photo']:[],s+'：QQ 的工具排有照片與紅包；LINE、Instagram、X 的輸入列有照片；別的沒有');
   }
 
   // ---------- 六種主題 × 日夜 ----------

@@ -1313,6 +1313,7 @@
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', function (e) { if (ses && ses.mode === 'hold' && e.pointerId === ses.pid) micEnd('cancel'); });
     root.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.xp-mic')) e.preventDefault(); });
+    root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-xpq]'); if (b && root.contains(b)) picSheet(inst.state.who, b.getAttribute('data-xpq') === 'camera' ? 'camera' : ''); });   // 輸入列上的拍照、照片
 
     // ============================================================
     // 紅包與轉帳

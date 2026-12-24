@@ -1,23 +1,15 @@
-/* 靈動島造型「墨線」：白紙上用鋼筆描的一個對話框。一條粗墨線、左下一個尖角、底下一筆收尾的藍墨水；字最黑最重，其餘什麼都不放 */
+/* 靈動島造型「X」：跟這款聊天介面同一組顏色的素色橫幅，沒有裝飾 */
 .isk[data-skin="ink"] {
-  --isk-surface: #FFF; --isk-ink: #0F1419; --isk-ink-2: #1D252C; --isk-dim: #4B5B67; --isk-line: #0F1419;
-  --isk-accent: #0F1419; --isk-timer: #0F1419; --isk-timer-soft: #0F1419; --isk-timer-track: #D8E0E4; --isk-green: #0B6A48; --isk-red: #B3121D; --isk-red-soft: transparent;
-  --isk-btn: transparent; --isk-bar: #D8E0E4; --isk-bar-fg: #0F1419; --isk-bar-r: 0; --isk-r: 18px 18px 18px 3px; --isk-b-r: 18px 18px 18px 3px; --isk-ring-w: 2.2; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #1777BF; --isk-hw: #000;
-  --isk-shadow: inset 0 0 0 1.6px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow);
-  --i-on: #fff; --i-blue: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 78 13'><path d='M2 7.6C20 3.4 44 1.6 66 2.600c2 .1 2 1.5 0 1.700C44 5.5 22 7.5 6 11c-4 .8-6.5-2.7-4-3.400z' fill='%231D9BF0'/><circle cx='73.5' cy='3.6' r='2' fill='%231D9BF0'/></svg>");
+  --isk-surface: #FFFFFF; --isk-surface-big: #FFFFFF; --isk-ink: #111214; --isk-ink-2: #2E3034; --isk-dim: #5F6268;
+  --isk-accent: #0F6DB0; --isk-timer: #0F6DB0; --isk-timer-soft: #0F6DB0; --isk-timer-track: rgba(0, 0, 0, .1); --isk-green: #0B6B3A; --isk-red: #B3261E; --isk-red-soft: rgba(200, 40, 30, .1);
+  --isk-btn: rgba(0, 0, 0, .06); --isk-bar: rgba(0, 0, 0, .1); --isk-bar-fg: #1D9BF0; --isk-bar-r: 5px; --isk-ring-w: 3; --isk-focus: #0F6DB0; --isk-hw: #111214;
+  --isk-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .1); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 6px 14px -8px rgba(0, 0, 0, .4); --a-drop: rgba(0, 0, 0, .34);
 }
 .isk[data-skin="ink"][data-night], .isk[data-skin="ink"][data-hw][data-state="compact"] {
-  --isk-surface: #000; --isk-ink: #F2F4F5; --isk-ink-2: #E1E5E7; --isk-dim: #A5AEB5; --isk-line: #E7E9EA; --isk-accent: #F2F4F5; --isk-timer: #F2F4F5; --isk-timer-soft: #F2F4F5; --isk-timer-track: #3E4449; --isk-green: #5FE0AE; --isk-red: #FF9198;
-  --isk-bar: #3E4449; --isk-bar-fg: #F2F4F5; --isk-focus: #1D9BF0; --i-on: #0F1419;
+  --isk-surface: #16181C; --isk-surface-big: #16181C; --isk-ink: #F5F6F7; --isk-ink-2: #E2E4E7; --isk-dim: #A9ADB4;
+  --isk-accent: #6CBFF7; --isk-timer: #6CBFF7; --isk-timer-soft: #6CBFF7; --isk-timer-track: rgba(255, 255, 255, .16); --isk-green: #8FE0B0; --isk-red: #FFB0A6; --isk-red-soft: rgba(255, 140, 130, .16);
+  --isk-btn: rgba(255, 255, 255, .12); --isk-bar: rgba(255, 255, 255, .18); --isk-focus: #6CBFF7;
+  --isk-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12); --a-drop: rgba(0, 0, 0, .8);
 }
-.isk[data-skin="ink"]:not([data-state="compact"]) { --isk-r: 26px 26px 26px 4px; }
-/* 收尾那一筆藍墨水：在外框底下，起筆重、收筆輕，最後點一點 */
-.isk[data-skin="ink"] .ft::before { content: ""; position: absolute; left: 24px; bottom: -8px; width: 65px; height: 10px; background: var(--i-blue) center / contain no-repeat; }
-.isk[data-skin="ink"]:not([data-state="compact"]) .ft::before { left: auto; right: 34px; bottom: -8px; }
-.isk[data-skin="ink"] .isl-txt b { font-weight: 800; letter-spacing: -.01em; } .isk[data-skin="ink"] .isl-trail { font-weight: 800; }
-.isk[data-skin="ink"] .isl-big { font-weight: 800; letter-spacing: -.03em; }
-/* 按鈕：空心墨線；主要的那顆填滿 */
-.isk[data-skin="ink"] .isl-pill { box-shadow: inset 0 0 0 1.5px currentColor; }
-.isk[data-skin="ink"] .isl-pill.orange { color: var(--i-on) !important; box-shadow: none; }
-.isk[data-skin="ink"] .isl-av { background: var(--isk-ink); color: var(--isk-surface); }
-.isk[data-skin="ink"] .isl-cv { border-radius: 3px; }
+.isk[data-skin="ink"] .bk { box-shadow: 0 12px 26px -12px var(--a-drop); }
+.isk[data-skin="ink"] .isl-pill.orange { background: #1D9BF0; color: #04141F !important; }

@@ -1,23 +1,15 @@
-/* 靈動島造型「青檸」：把青檸壓成一顆膠囊。外圈是綠皮、裡面一圈白瓤、中間是透亮的果肉；右上角夾一片檸檬，旁邊的小圓就是另一片切面 */
+/* 靈動島造型「LINE」：跟這款聊天介面同一組顏色的素色橫幅，沒有裝飾 */
 .isk[data-skin="lime"] {
-  --isk-surface: linear-gradient(180deg, #E9FBC9, #C9F08F 70%, #BDEB7C); --isk-surface-big: linear-gradient(180deg, #F3FDE2, #DDF7B4); --isk-ink: #14290A; --isk-ink-2: #223A15; --isk-dim: #3D5A26;
-  --isk-accent: #14612C; --isk-timer: #14612C; --isk-timer-soft: #14703A; --isk-timer-track: rgba(255, 255, 255, .8); --isk-green: #0D5C2B; --isk-red: #A8231F; --isk-red-soft: rgba(255, 255, 255, .8);
-  --isk-btn: rgba(255, 255, 255, .8); --isk-bar: rgba(20, 97, 44, .18); --isk-bar-fg: #22A052; --isk-bar-r: 5px; --isk-ring-w: 3.4; --isk-focus: #14703A; --isk-hw: #14330F;
-  --l-rind: #52B51F; --l-pith: #FBFFF2; --l-drop: rgba(30, 60, 90, .55); --l-seg: .5;
-  --isk-shadow: inset 0 0 0 2px var(--l-rind), inset 0 0 0 4px var(--l-pith); --isk-shadow-big: inset 0 0 0 3px var(--l-rind), inset 0 0 0 6px var(--l-pith); --isk-shadow-b: var(--isk-shadow), 0 8px 16px -9px var(--l-drop);
-  --l-slice: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'><circle r='15.5' fill='%2348A81A'/><circle r='13' fill='%23FBFFF2'/><g fill='%2397D94A'><path id='a' d='M0-1.6 4.3-10.700A2 2 0 0 0 3.5-11.3 11.5 11.5 0 0 0-3.5-11.3 2 2 0 0 0-4.3-10.700z'/><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/><use href='%23a' transform='rotate(180)'/><use href='%23a' transform='rotate(240)'/><use href='%23a' transform='rotate(300)'/></g></svg>");
+  --isk-surface: #FFFFFF; --isk-surface-big: #FFFFFF; --isk-ink: #111214; --isk-ink-2: #2E3034; --isk-dim: #5F6268;
+  --isk-accent: #04763A; --isk-timer: #04763A; --isk-timer-soft: #04763A; --isk-timer-track: rgba(0, 0, 0, .1); --isk-green: #0B6B3A; --isk-red: #B3261E; --isk-red-soft: rgba(200, 40, 30, .1);
+  --isk-btn: rgba(0, 0, 0, .06); --isk-bar: rgba(0, 0, 0, .1); --isk-bar-fg: #06C755; --isk-bar-r: 5px; --isk-ring-w: 3; --isk-focus: #04763A; --isk-hw: #111214;
+  --isk-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .1); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 6px 14px -8px rgba(0, 0, 0, .4); --a-drop: rgba(0, 0, 0, .34);
 }
 .isk[data-skin="lime"][data-night], .isk[data-skin="lime"][data-hw][data-state="compact"] {
-  --isk-surface: linear-gradient(180deg, #2B5A24, #1C4220 70%); --isk-surface-big: linear-gradient(180deg, #25491F, #1A331C); --isk-ink: #F4FDEA; --isk-ink-2: #E2F0D6; --isk-dim: #BFD6AE;
-  --isk-accent: #C0F37F; --isk-timer: #C0F37F; --isk-timer-soft: #1B7A3C; --isk-timer-track: rgba(192, 243, 127, .22); --isk-green: #A0EDB4; --isk-red: #FFB3AC; --isk-red-soft: rgba(255, 140, 130, .16);
-  --isk-btn: rgba(210, 245, 180, .15); --isk-bar: rgba(210, 245, 180, .2); --isk-bar-fg: #8EE268; --isk-focus: #A9EC6E;
-  --l-rind: #6FCB3A; --l-pith: rgba(240, 255, 220, .16); --l-drop: rgba(0, 10, 4, .9); --l-seg: .22;
+  --isk-surface: #1F1F1F; --isk-surface-big: #1F1F1F; --isk-ink: #F5F6F7; --isk-ink-2: #E2E4E7; --isk-dim: #A9ADB4;
+  --isk-accent: #4FDB86; --isk-timer: #4FDB86; --isk-timer-soft: #4FDB86; --isk-timer-track: rgba(255, 255, 255, .16); --isk-green: #8FE0B0; --isk-red: #FFB0A6; --isk-red-soft: rgba(255, 140, 130, .16);
+  --isk-btn: rgba(255, 255, 255, .12); --isk-bar: rgba(255, 255, 255, .18); --isk-focus: #4FDB86;
+  --isk-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12); --a-drop: rgba(0, 0, 0, .8);
 }
-.isk[data-skin="lime"] .bk { box-shadow: 0 12px 22px -12px var(--l-drop); }
-/* 夾在杯緣的那一片 */
-.isk[data-skin="lime"] .ft::after { content: ""; position: absolute; right: 46px; top: -7px; width: 18px; height: 18px; rotate: 12deg; background: var(--l-slice) center / contain no-repeat; }
-/* 真動態島精簡：往右挪，免得躲進挖孔 */
-.isk[data-skin="lime"][data-hw][data-state="compact"] .ft::after { right: 18px; scale: .85; }
-/* 小圓：青檸的切面（淡淡的，圖示在上面） */
-.isk[data-skin="lime"] .isl-b::before { content: ""; position: absolute; inset: 0; opacity: var(--l-seg); background: var(--l-slice) center / 104% no-repeat; } .isk[data-skin="lime"] .isl-b > * { position: relative; }
-.isk[data-skin="lime"] .isl-pill.orange { color: #fff !important; }
+.isk[data-skin="lime"] .bk { box-shadow: 0 12px 26px -12px var(--a-drop); }
+.isk[data-skin="lime"] .isl-pill.orange { background: #06C755; color: #0A2A15 !important; }

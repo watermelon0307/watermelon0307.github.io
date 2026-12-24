@@ -79,7 +79,7 @@
     bubble('p-bb-sakura', '櫻花信箋', '粉色雲朵氣泡、櫻花底紋', ['粉', '可愛'], { theme: 'sakura', style: 'warmth' }),
     bubble('p-bb-moon', '月光湖', '星空藍、雲朵氣泡', ['夜', '藍'], { theme: 'moonlake', style: 'warmth' }),
     bubble('p-bb-archive', '拍立得檔案', '便條紙氣泡、復古紙紋', ['復古'], { theme: 'archive', style: 'warmth' }),
-    bubble('p-bb-green', '綠泡泡排版', '熟悉的綠色泡泡排版（不帶插畫主題）', ['排版'], { theme: '', style: 'green', mono: true })
+    bubble('p-bb-green', '微信排版', '照微信版面做的聊天介面（不帶插畫主題）', ['排版'], { theme: '', style: 'green', mono: true })
   ];
   // APP 工坊的離線範本也放進來（喝水、倒數日、抽籤、計數器）
   try {

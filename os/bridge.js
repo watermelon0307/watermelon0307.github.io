@@ -1198,6 +1198,8 @@
   function hasBack() {
     // 疊頁擋住下層按鈕時，返回由 nestCrumb 負責。舊版外殼延遲探測也不應多補一顆。
     if (nest && nest.open) return true;
+    // 通訊軟體那幾款的列表頁跟原本的 App 一樣沒有返回鍵（標題就在左上角）；回主畫面用底下那條橫線
+    if (document.documentElement.getAttribute('data-chat-kit') === 'app' && document.querySelector('.cs-on')) return true;
     var r = findRoot();
     if (!r) return true;
     // 錢包有固定返回鍵。明細暫時擋住它時，外殼不應再疊一顆「回到聊天」。

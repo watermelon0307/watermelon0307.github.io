@@ -212,7 +212,7 @@ async function run() {
   await mf.waitForSelector('.cr-typing .cr-tybub',{timeout:10000});
   const shim = await mf.evaluate(() => { const b = document.querySelector('.cr-typing .cr-tybub'); if (!b) return null; const c = getComputedStyle(b, '::after'); return { anim: c.animationName, over: getComputedStyle(b).overflow, dots: [...b.children].some((x) => getComputedStyle(x).animationName !== 'none') }; });
   // 自己畫泡泡尾巴或外框的排版（照片主題、聖堂、掌機、第三批）不能把超出的部分裁掉，也可以只用跳動的點
-  ok(shim && (shim.anim === 'xl-shim' && shim.over === 'hidden' || ['curtain', 'snow', 'street', 'grove', 'chapel', 'pocket', 'sprout', 'doodle', 'tears', 'dialup', 'skywin', 'candywin', 'capsule', 'scrapdot', 'scrapbow', 'crystal', 'bluefly', 'jadedesk', 'liquid'].includes(process.env.CHAT_STYLE) && (shim.anim === 'xl-shim' || shim.dots)), 'TA 輸入中的泡泡有一道流光掃過', shim);
+  ok(shim && (shim.anim === 'xl-shim' && shim.over === 'hidden' || ['curtain', 'snow', 'street', 'grove', 'chapel', 'pocket', 'sprout', 'doodle', 'tears', 'dialup', 'skywin', 'candywin', 'capsule', 'scrapdot', 'scrapbow', 'crystal', 'bluefly', 'jadedesk', 'liquid', 'lime', 'green', 'sky', 'plane', 'dusk', 'mint', 'butter', 'night', 'ink'].includes(process.env.CHAT_STYLE) && (shim.anim === 'xl-shim' || shim.dots)), 'TA 輸入中的泡泡有一道流光掃過', shim);
   await shot(p, 'typing-shimmer');
   await typingSignal(false);
   await mf.waitForSelector('.cr-typing .cr-tybub',{state:'hidden',timeout:10000});
@@ -510,7 +510,8 @@ async function run() {
   // ---- 04b 顏文字 ----
   console.log('\n顏文字');
   await mf.evaluate(() => WOS.instance().setState({ draft: '' }));
-  await mf.click('[data-emo="toggle"]'); await mf.waitForSelector('.emop', { timeout: 5000 });
+  if (!await mf.locator('.emobtn').first().isVisible()) { await mf.locator('.cr-inbar .stkbtn:not(.tpbtn):not(.emobtn)').first().click(); await mf.waitForSelector('.stkp', { timeout: 5000 }); }   // 通訊軟體那九款：表情收在貼圖面板裡
+  await mf.locator('[data-emo="toggle"]:visible').first().click(); await mf.waitForSelector('.emop', { timeout: 5000 });
   await mf.click('.emot [data-emo="tab"][data-k="kao"]'); await sleep(500);
   let kp = await mf.evaluate(() => ({ subs: [...document.querySelectorAll('.emok button')].map((b) => b.textContent), cells: [...document.querySelectorAll('.emog .emoc-kao')].map((b) => ({ t: b.textContent, h: Math.round(b.getBoundingClientRect().height), over: b.scrollWidth > b.clientWidth + 1 })), sw: document.querySelector('.emog').scrollWidth, cw: document.querySelector('.emog').clientWidth }));
   eq(kp.subs, ['我的', '開心', '喜歡', '害羞', '難過', '生氣', '驚訝', '無奈', '招呼'], '表情鍵盤多了「顏文字」：我的＋八組預設');
