@@ -152,7 +152,7 @@ export function pic(src, o = {}) {
 const stages = new WeakMap();
 export const stageOf = (el) => { for (let n = el; n; n = n.parentNode) if (stages.has(n)) return stages.get(n); return null; };
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('wk-lite');
-const leave = (el, ms = 240) => { el.classList.add('out'); el.inert = true; const end = () => el.remove(); if (still()) end(); else { el.addEventListener('animationend', (e) => e.target === el && end()); setTimeout(end, ms); } };
+const leave = (el, ms = 240) => { el.classList.add('out'); el.inert = true; el.setAttribute('aria-hidden', 'true'); const end = () => el.remove(); if (still()) end(); else { el.addEventListener('animationend', (e) => e.target === el && end()); setTimeout(end, ms); } };
 const focusable = 'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]';
 
 class View {
@@ -250,7 +250,8 @@ export class Stage {
     const l = this.#layer(el, { onClose }), top = h('header.so-sh', head, right, h('button.so-ib', { 'aria-label': '關閉', onclick: () => l.close() }, icon('x')));
     el.append(top, box);
     l.body = box; l.title = (t) => paint(head, t);
-    l.foot = (...n) => { const kids = n.flat().filter(Boolean); if (!kids.length) { l.f?.remove(); l.f = null; return; } if (!l.f) el.append(l.f = h('footer.so-sf')); paint(l.f, kids); };
+    // 不帶東西叫一次 foot()：照原來給的那個函式重畫（邊打字邊改按鈕上的數字）
+    l.foot = (...n) => { if (!n.length && typeof foot === 'function') n = [foot(l)]; const kids = n.flat().filter(Boolean); if (!kids.length) { l.f?.remove(); l.f = null; return; } if (!l.f) el.append(l.f = h('footer.so-sf')); paint(l.f, kids); };
     if (typeof body === 'function') { const inner = h('div.so-in'); box.append(inner); l.redraw = live(inner, () => body(l)); } else { l.redraw = () => {}; box.append(...[body].flat(9).filter(Boolean)); }
     if (foot) l.foot(typeof foot === 'function' ? foot(l) : foot);
     l.dim = h('div.so-dim', { onclick: () => l.close() });

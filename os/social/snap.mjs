@@ -66,6 +66,7 @@ export async function snap(root, o = {}) {
   await document.fonts?.ready; const ctx = { rules: [], fonts: new Set(), full: !!o.full, root }, pad = o.pad || 0;
   const w = o.width || (o.full ? root.scrollWidth : root.offsetWidth || root.getBoundingClientRect().width), h = o.height || (o.full ? root.scrollHeight : root.offsetHeight || root.getBoundingClientRect().height);
   if (!w || !h) throw new Error('畫面還沒準備好，等一下再試。');
+  for (const t of root.getAnimations?.({ subtree: true }) || []) if (t instanceof CSSTransition) try { t.finish(); } catch { /* 停不下來就照現在的樣子 */ }   // 剛載好的照片還在淡入：抄到的會是透明的
   const node = await copy(root, ctx); if (!node) throw new Error('沒有可以存的內容。');
   Object.assign(node.style, { margin: '0', position: 'relative', inset: 'auto', transform: 'none', width: w + 'px', height: h + 'px', maxWidth: 'none', maxHeight: 'none', flex: 'none' }); if (o.full) node.style.overflow = 'visible';
   let bg = typeof o.bg === 'string' ? o.bg : ''; if (o.bg === true) for (let n = root; n && n.nodeType === 1; n = n.parentElement) { const c = getComputedStyle(n), img = c.backgroundImage; if (img !== 'none') { bg = await urls(img); break; } if (!/rgba\(.*, 0\)|transparent/.test(c.backgroundColor)) { bg = c.backgroundColor; break; } }

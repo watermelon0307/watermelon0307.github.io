@@ -46,8 +46,8 @@ export async function openRecognise(stage, params = {}) {
     });
     const fromPhotos = stage.run(async () => { const got = await pickPhotos({ multi: true, max: 8, side: 2000, bytes: 1500000 }); if (!got.length) return; photos = got; await scan(); });
     const scan = async () => {
-      error = null; step = 'scan'; at = 0; all(); let words2 = ''; try { const R = await reader(); for (const [i, p] of photos.entries()) { if (!v.alive || step !== 'scan') return; at = i; v.redraw(); const r = await R.read(p.data, { kind: 'doc' }); words2 += r.text + '\n\n'; } } catch (e) { if (v.alive && step === 'scan') { error = e; at = -1; v.redraw(); } return; }
-      if (!v.alive || step !== 'scan') return; text = words2.trim(); const rows = parse(text); if (!rows.length) { error = Object.assign(new Error(text ? '讀到了字，可是看不出是哪些作品' : '照片上沒有讀到字'), { empty: true }); at = -1; v.redraw(); return; } await take(rows, photos.length + ' 張照片', rows.left || []);
+      error = null; step = 'scan'; at = 0; all(); let words2 = ''; try { const R = await reader(); for (const [i, p] of photos.entries()) { if (!v.alive || step !== 'scan') return; at = i; v.redraw(); const r = await R.read(p.data, { kind: 'doc' }); words2 += r.text + '\n\n'; } } catch (e) { if (v.alive && step === 'scan') { error = e; at = -1; all(); } return; }
+      if (!v.alive || step !== 'scan') return; text = words2.trim(); const rows = parse(text); if (!rows.length) { error = Object.assign(new Error(text ? '讀到了字，可是看不出是哪些作品' : '照片上沒有讀到字'), { empty: true }); at = -1; all(); return; } await take(rows, photos.length + ' 張照片', rows.left || []);
     };
     /** 比較準的讀法（要花虹幣，會先看到價格） */
     const byAI = stage.run(async () => {

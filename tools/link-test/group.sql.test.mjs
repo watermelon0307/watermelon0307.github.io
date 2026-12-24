@@ -115,7 +115,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await a.rpc('group_set', { p_room: G, p_patch: { slow: 0 } }); await fails(a.rpc('group_set', { p_room: G, p_patch: { slow: 99999 } }), 'LINK_BAD')
   await age(b)
   for (let i = 0; i < 3; i++) await b.say(G, '買一送一'); await fails(b.say(G, ' 買一送一 '), 'LINK_RATE', '同一句')
-  for (let i = 0; i < 7; i++) await b.say(G, '洗版' + i); await fails(b.say(G, '第十一句'), 'LINK_RATE', '太快')
+  for (let i = 0; i < 17; i++) await b.say(G, '洗版' + i); await fails(b.say(G, '第二十一句'), 'LINK_RATE', '太快')
   await age(b)
   g = await o.rpc('group_set', { p_room: G, p_patch: { words: ['加賴', ' 加賴 ', 'casino', '', '賭 場', 'x'.repeat(30)] } }); assert.deepEqual(g.words, ['加賴', 'casino', '賭 場', 'x'.repeat(20)])
   for (const t of ['快加賴找我', '加 賴', '加\u200b。賴！', 'CASINO online', 'ｃａｓｉｎｏ', '去賭場玩']) await fails(b.say(G, t), 'LINK_FORBIDDEN', '這個群不能說')

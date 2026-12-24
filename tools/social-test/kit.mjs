@@ -13,11 +13,16 @@ const headers = { apikey: 'local-public', 'Content-Type': 'application/json' };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const SHOTS = process.env.SHOTS || join(tmpdir(), 'warmth-social-shots');
 mkdirSync(SHOTS, { recursive: true });
+process.env.TZ ||= 'Asia/Taipei';   // 測試裡的時間都照台灣寫，不能跟著機器跑
 import { take, give } from './slots.mjs';
 import { audit } from './audit.mjs';
 export { audit };
 let browser = null;
-export async function launch() { if (!browser) await take(); browser ||= await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }); return browser; }
+/** FAILSHOT=名字：沒過的時候留下每個人當時的畫面（SHOTS/fail-名字-0.png …），找原因用 */
+const people = []; if (process.env.FAILSHOT) process.prependOnceListener('uncaughtException', async (e) => { console.error(e); for (const [i, x] of people.entries()) await x.shot('fail-' + process.env.FAILSHOT + '-' + i).catch(() => {}); process.exit(1); });
+
+// 沒有設定語系的機器上，Chromium 會把中文檔名換成 download，所以固定語系
+export async function launch() { if (!browser) await take(); browser ||= await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' }, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }); return browser; }
 export async function done() { await browser?.close(); browser = null; give(); }
 export async function account(nick, avatar) {
   const cred = { email: randomUUID() + '@example.com', password: randomUUID() };
@@ -79,6 +84,7 @@ export async function open(a, { width = 390, height = 844, scale = 1, seed, redu
   a.tones = async (name, list = ['mist', 'night', 'sakura', 'mint']) => { const fs = []; for (const t of list) { await a.tone(t); fs.push(await a.shot(name + '~' + t)); } await a.tone('mist'); const out = await sheet(fs, SHOTS + '/' + name + '.png'); const { unlinkSync } = await import('node:fs'); fs.forEach((f) => unlinkSync(f)); return out; };
   /** 現在這個畫面的檢查（超出、切字、按不到、字太小、對比）；part＝哪一頁，例如 'Social.html' */
   a.audit = async (part) => audit(part ? a.frame(part) : p);
+  if (process.env.FAILSHOT) people.push(a);
   a.shot = async (name) => { const f = SHOTS + '/' + name + '.png'; await p.screenshot({ path: f }); return f; };
   a.api = (path, body, method) => p.evaluate(async ([path, body, method]) => { const r = await fetch(path, body || method ? { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined } : undefined); return r.json(); }, [path, body, method]);
   return a;

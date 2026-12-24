@@ -2,9 +2,10 @@
 import { strict as assert } from 'node:assert';
 import { account, befriend, open, sleep, done } from './kit.mjs';
 import { hands, seed } from './denlib-seed.mjs';
-const a = await account('Haru'), b = await account('小雨'), c = await account('藍瀨'), room = await befriend(a, b), list = await seed(a), id = (t) => list.find((w) => w.title.startsWith(t)).id, F = id('葬送'), L = crypto.randomUUID();
+const a = await account('Haru'), b = await account('小雨'), c = await account('藍瀨'), room = await befriend(a, b), open_ = await a.rpc('moment_doors', { p_open: [b.me.id] }), list = await seed(a), id = (t) => list.find((w) => w.title.startsWith(t)).id, F = id('葬送'), L = crypto.randomUUID();
 await b.rpc('works_put', { p_items: [{ id: crypto.randomUUID(), title: '葬送的芙莉蓮', kind: 'anime', state: 'doing', progress: 20, total: 28 }, { id: crypto.randomUUID(), title: '三體', kind: 'novel', state: 'done' }] });
 await a.rpc('list_save', { p_id: L, p_list: { title: '入坑指南', items: [] } }); await a.rpc('list_add', { p_id: L, p_works: [id('三體'), id('排球')] }); const { code } = await a.rpc('list_link', { p_id: L, p_on: true });
+void open_;   // 預設不讓對方看我的動態，要先打開
 const until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await sleep(150); } throw new Error('等不到：' + what); };
 await open(a); const { see, by, visit, tap, toast, undo, quiet } = hands(a);
 
@@ -13,7 +14,7 @@ await visit('work=' + F, '.dl-work'); await tap('button', '分享', 260); await 
 await until('朋友看得到這一則', async () => { const m = (await b.rpc('moments')).posts?.find((x) => JSON.stringify(x).includes(F)); return m && JSON.stringify(m).includes('葬送的芙莉蓮'); });
 // 放進清單；喜歡的角色
 await a.nav('Profile.html#den'); await visit('work=' + F, '.dl-work'); await tap('button', '分享', 260); await tap('menuitem', '放進清單', 600); await see('.so-sheet .so-row', { hasText: '入坑指南' }).click(); await toast('放進「入坑指南」了'); assert.equal((await a.rpc('lists')).lists[0].n, 3); await quiet();
-await tap('button', '喜歡誰', 500); await see('.so-sheet input').fill('費倫'); await tap('button', '加上', 200); await see('.so-sheet input').fill('修塔爾克'); await tap('button', '好了', 600); await until('角色存好', async () => (await a.rpc('work', { p_id: F })).work.roles?.map((r) => r.name).join() === '費倫,修塔爾克');
+await tap('button', '改喜歡的角色', 500); for (const n of ['芙莉蓮', '費倫', '修塔爾克']) await tap('button', '拿掉 ' + n, 200); await see('.so-sheet input').fill('費倫'); await tap('button', '加上', 200); await see('.so-sheet input').fill('修塔爾克'); await tap('button', '好了', 600); await until('角色存好', async () => (await a.rpc('work', { p_id: F })).work.roles?.map((r) => r.name).join() === '費倫,修塔爾克');
 // 只有自己看得到的：推薦和發動態都先說一聲，不會白選一輪
 await visit('work=' + id('只有我'), '.dl-lock'); await tap('button', '推薦', 200); await toast('只有你看得到'); assert.equal(await see('.so-sheet').count(), 0);
 

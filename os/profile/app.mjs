@@ -22,5 +22,6 @@ const root = document.getElementById('stage');
 if (root && document.getElementById('profile')) {
   const stage = new Stage(root, { exit: () => window.WOS.back() }), open = () => { const r = parse(location.hash); return go(stage, r.key, r.params); };
   let ready = false; const start = () => enter(stage, parse(location.hash).title, () => { ready = true; return open(); }); start();
-  addEventListener('hashchange', () => { stage.reset(); if (ready) open(); else start(); });
+  // 已經開著，又從別的地方點進來：換成新的那一頁，不把先前的留在底下，不然按返回會回到不相干的舊畫面
+  addEventListener('hashchange', async () => { stage.reset(); if (!ready) { start(); return; } const old = stage.top; await open(); if (old && stage.top !== old) stage.pop(old); });
 }

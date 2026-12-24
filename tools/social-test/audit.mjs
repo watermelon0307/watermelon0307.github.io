@@ -1,7 +1,8 @@
 // 在頁面裡跑的檢查：看得到的東西有沒有超出畫面、字被切掉、按不到、字太小、對比太低。
 //   const bad = await audit(a.frame('Social.html'));   // 字串陣列，空的就是沒問題
 // 只看現在畫面上最上面那一層（被蓋住的不算）。故意的例外在節點上加 data-audit="off"。
-export const audit = (frame) => frame.evaluate(() => {
+//   base：框自己沒有底色、透出外面那一頁的時候，外面是什麼顏色 [r, g, b]
+export const audit = (frame, under = null) => frame.evaluate((under) => {
   const out = new Set(), W = innerWidth, H = innerHeight, D = document;
   const off = (el) => !!el.closest('[data-audit="off"]');
   const label = (el) => { const c = [...el.classList].slice(0, 3).join('.'); const t = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 18); return el.tagName.toLowerCase() + (c ? '.' + c : '') + (t ? '「' + t + '」' : ''); };
@@ -19,7 +20,7 @@ export const audit = (frame) => frame.evaluate(() => {
   const over = (a, b) => { const k = a[3] + b[3] * (1 - a[3]); return k ? [0, 1, 2].map((i) => (a[i] * a[3] + b[i] * b[3] * (1 - a[3])) / k).concat(k) : [0, 0, 0, 0]; };
   const lum = (c) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
   const behind = (el) => { const stack = []; for (let n = el; n; n = n.parentElement) { const s = css(n), im = s.backgroundImage; const c = rgba(s.backgroundColor); if (/url\(/.test(im) && n !== D.body && n !== D.documentElement && !/svg/.test(im)) return null; const g = /gradient/.test(im) && im.match(/rgba?\([^)]+\)|color\(srgb [^)]+\)/g); if (g) { const k = rgba(g.at(-1)); if (k && k[3] > 0) stack.push(k); } if (c && c[3] > 0) stack.push(c); if (stack.length && stack.at(-1)[3] >= .995) break; if ([...n.children].some((k) => k !== el && (k.tagName === 'IMG' || k.tagName === 'CANVAS' || k.tagName === 'VIDEO') && css(k).position === 'absolute')) return null; }
-    let base = [255, 255, 255, 1]; for (const c of stack.reverse()) base = over(c, base); return base; };
+    let base = under ? [...under, 1] : [255, 255, 255, 1]; for (const c of stack.reverse()) base = over(c, base); return base; };
   const ink3 = (() => { const p = D.createElement('i'); p.style.color = 'var(--wk-ink-3)'; D.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })();
   // ---- 文字 ----
   const walk = D.createTreeWalker(D.body, NodeFilter.SHOW_TEXT); let n;
@@ -54,12 +55,12 @@ export const audit = (frame) => frame.evaluate(() => {
     for (const p of ['::before', '::after']) { const q = getComputedStyle(el, p); if (q.content === 'none' || q.position !== 'absolute' || q.pointerEvents === 'none') continue; const v = (x) => { const k = parseFloat(x); return Number.isFinite(k) ? k : 0; }; left = Math.min(left, r.left + v(q.left)); top = Math.min(top, r.top + v(q.top)); right = Math.max(right, r.right - v(q.right)); bottom = Math.max(bottom, r.bottom - v(q.bottom)); }
     const w = right - left, h = bottom - top; if (w < 43.5 || h < 43.5) { const wrap = el.closest('label'); if (wrap && wrap !== el) { const q = wrap.getBoundingClientRect(); if (q.width >= 43.5 && q.height >= 43.5) continue; } say('按的範圍小於 44', el, Math.round(w) + '×' + Math.round(h)); }
     let c = r; for (let p = el.parentElement; p && p !== D.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(css(p).overflowY)) { const q = p.getBoundingClientRect(); c = { left: Math.max(c.left, q.left), right: Math.min(c.right, q.right), top: Math.max(c.top, q.top), bottom: Math.min(c.bottom, q.bottom) }; }
-    if (el.tagName === 'INPUT') { const s = css(el); c = { left: c.left, top: c.top, bottom: c.bottom, right: Math.min(c.right, r.right - (parseFloat(s.paddingRight) || 0)) }; }   // 右邊留白給「清除」那一顆，不算疊在一起
+    if (el.tagName === 'INPUT') { const s = css(el); c = { left: c.left, top: c.top, bottom: c.bottom, right: Math.min(c.right, r.right - (parseFloat(s.paddingRight) || 0) * (r.width / el.offsetWidth || 1)) }; }   // 右邊留白給「清除」那一顆，不算疊在一起；平板整頁放大的時候，留白也要跟著放大
     boxes.push([el, c]);   // 捲到一半、被捲動區切掉的部分看不到，不算和底下的按鈕疊在一起
   }
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const [a, p] = boxes[i], [b, q] = boxes[j]; if (a.contains(b) || b.contains(a)) continue; const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 6 && y > 6) say('兩個按鈕疊在一起', a, label(b)); }
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const [a, p] = boxes[i], [b, q] = boxes[j]; if (a.contains(b) || b.contains(a) || !!a.closest('.so-toast') !== !!b.closest('.so-toast')) continue; const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 6 && y > 6) say('兩個按鈕疊在一起', a, label(b)); }   // 浮在上面幾秒就走的提示，不算疊到底下的清單
   // ---- 超出畫面的圖與框 ----
   for (const el of D.querySelectorAll('img,canvas,video,.so-card,.so-list,.so-btn')) { if (!seen(el) || off(el)) continue; const r = el.getBoundingClientRect(); if (r.right <= W + 1 && r.left >= -1) continue; let ok = false; for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(css(p).overflowX) && p !== D.body) { ok = true; break; } if (!ok) say('超出畫面', el); }
   for (const im of D.querySelectorAll('img')) if (seen(im) && im.complete && !im.naturalWidth && im.getAttribute('src')) say('圖破掉了', im, (im.getAttribute('src') || '').slice(0, 40));
   return [...out];
-});
+}, under);

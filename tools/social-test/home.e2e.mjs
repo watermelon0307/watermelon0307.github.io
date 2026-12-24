@@ -28,7 +28,7 @@ await at('.pf-pick[aria-label*="日子"]').click(); await at('.pf-acts button', 
 // 拿掉再復原、用鍵盤往上搬
 const ids = () => at('.pf-k').evaluateAll((l) => l.map((x) => x.dataset.id).join()); const before = await ids();
 await at('.pf-pick.on').waitFor(); await at('.pf-acts .bad').click(); await until(async () => (await ids()) !== before, '拿掉一塊'); await at('.so-bar .so-ib').first().waitFor(); await at('button[aria-label="復原"]').click(); await until(async () => (await ids()) === before, '復原');
-await at('.pf-pick[aria-label*="照片"]').click(); await at('.pf-grip').focus(); await a.p.keyboard.press('ArrowUp'); await until(async () => (await ids()) !== before, '方向鍵搬得動');
+await at('.pf-pick[aria-label*="照片"]').click(); await at('.pf-grip[aria-label*="照片"]').focus(); await a.p.keyboard.press('ArrowUp'); await until(async () => (await ids()) !== before, '方向鍵搬得動');
 // 資料、誰看得到
 await tool('資料'); await at('.pf-chip', { hasText: '所在地' }).click(); await sheet('input').first().fill('台中'); await sheet('.so-sw').click(); await ok(); await at('.pf-chip', { hasText: '生日' }).click(); await sheet('select').first().selectOption('3'); await sheet('select').nth(1).selectOption('7'); await ok(); await fa.locator('.so-toast button', { hasText: '放上' }).click(); await has('.pf-chip', '生日會問要不要放星座', 1, { hasText: '雙魚座' }); await clean(a, '資料的工具');
 await tool('誰看得到'); await at('.so-row', { hasText: '誰看得到主頁' }).click(); await sleep(350); await sheet('.so-row', { hasText: '所有人' }).click(); await sleep(150); if (await sheet('.so-sf .so-btn.main').count()) await ok(); await clean(a, '誰看得到的工具');

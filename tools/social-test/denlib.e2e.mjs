@@ -2,7 +2,7 @@
 import { strict as assert } from 'node:assert';
 import { account, befriend, open, sleep, done } from './kit.mjs';
 import { hands, day } from './denlib-seed.mjs';
-const a = await account('Haru'), b = await account('小雨'); await befriend(a, b); await open(a); const { see, by, visit, tap, toast, undo, back, every, quiet } = hands(a);
+const a = await account('Haru'), b = await account('小雨'); await befriend(a, b); await open(a); const { f, see, by, visit, tap, toast, undo, back, every, quiet } = hands(a);
 const works = async () => (await a.rpc('works')).works.filter((w) => !w.gone), one = async (t) => (await works()).find((w) => w.title === t), until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await sleep(150); } throw new Error('等不到：' + what); };
 
 // 空的坑單：示範的書、一顆鍵、兩條搬家的路；底下還沒有找東西的那一格

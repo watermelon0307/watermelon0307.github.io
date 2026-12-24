@@ -79,7 +79,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-body > .so-in > * + :is(.so-list, .so-card) { margin-top: 14px; }
 .so-h { display: flex; align-items: center; min-height: 20px; margin: 0 4px 10px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
 .so-h > :first-child { flex: 1; min-width: 0; font: inherit; }
-.so-h button { position: relative; margin: -12px -4px -12px 8px; min-height: 44px; padding: 0 4px; color: var(--sel); font-weight: 500; }
+.so-h button { position: relative; margin: -12px -4px -12px 8px; min-width: 44px; min-height: 44px; text-align: right; padding: 0 4px; color: var(--sel); font-weight: 500; }
 .so-note { margin: 10px 4px 0; font-size: 12.5px; line-height: 1.65; color: var(--ink2); }
 .so-safe { display: flex; align-items: center; gap: 6px; --i: 15px; }   /* 授權、收回的那一句，前面一個小盾牌 */
 .so-list, .so-card { border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); }
@@ -142,7 +142,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-fld > :is(label, .lb) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 8px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
 .so-fld > label > i, .so-fld > .lb > i { font-style: normal; font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .so-fld > .hint { margin: 8px 4px 0; font-size: 12.5px; line-height: 1.6; color: var(--ink2); }
-.so-fld > .err { margin: 8px 4px 0; font-size: 12.5px; line-height: 1.6; color: var(--bad); }
+.so-fld > .err { margin: 8px 4px 0; font-size: 12.5px; line-height: 1.6; color: var(--bad); color: color-mix(in srgb, var(--bad) 82%, var(--ink)); }
 .so-in1, .so-area, .so-sel { display: block; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--well); box-shadow: var(--inset); color: var(--ink); font: 400 16px/1.4 var(--sans); outline: none; -webkit-appearance: none; appearance: none; }
 .so-area { min-height: 96px; padding: 13px 16px; line-height: 1.6; resize: none; overflow-y: auto; scrollbar-width: none; }
 .so-area[rows="1"] { min-height: 52px; }
@@ -162,8 +162,8 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-sw::before { content: ""; position: absolute; inset: -7px -4px; }
 .so-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--cap); box-shadow: var(--puff); transition: transform .4s var(--wk-spring, ease); }
 .so-sw[aria-checked="true"] { background: var(--acc-fill); } .so-sw[aria-checked="true"]::after { transform: translateX(20px); }
-.so-seg { display: flex; padding: 4px; border-radius: 999px; background: var(--well); box-shadow: var(--inset); }
-.so-seg > button { flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; border-radius: 999px; color: var(--ink2); font: 600 13.5px/1.2 var(--sans); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-seg { display: flex; padding: 3px; border-radius: 999px; background: var(--well); box-shadow: var(--inset); }
+.so-seg > button { flex: 1; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 999px; color: var(--ink2); font: 600 13.5px/1.2 var(--sans); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .so-seg > button[aria-selected="true"] { color: var(--ink); background: var(--cap); box-shadow: var(--puff); }
 .so-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .so-chips.line { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad); } .so-chips.line::-webkit-scrollbar { display: none; }
