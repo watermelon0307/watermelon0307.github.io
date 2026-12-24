@@ -26,6 +26,8 @@ import { me } from '../social/net.mjs';
 import { applyCSS } from './safecss.mjs';
 import { FIELDS, BLOCKS, NOW, RESUME, LANG_KIND, ZODIAC, val, field, listOf, blank, nameOn, birthText, dateText, blocksOf } from './fields.mjs';
 await css(import.meta.url, './render.css');
+// 自己挑過顏色的名片：一律用白天的紙色，誰看都是他做的那個樣子（不然看的人開夜色，深色的字會疊在深色的紙上）
+const paints = (l) => Array.isArray(l) && l.some((r) => r && (r.fg || r.bg || r.gr || r.bo));
 
 export const THEMES = {
   mist: { name: '霧頁', load: () => import('./themes/mist.mjs') },
@@ -97,7 +99,7 @@ export function renderCard(card, o = {}) {
     const c = st.card, key = themeKey(c), T = mods.get(key), free = isFree(c), extra = needExtra(c);
     if (!T || (free && !FREE) || (extra && !EXTRA)) { body.className = 'pc pc-blank'; paint(body, h('b', { 'data-no-hans': '' }, nameOn(c))); if (!st.asked) { st.asked = true; Promise.all([loadTheme(key), free && loadFree(), extra && loadExtra()]).then(() => { st.asked = false; st.draw(); }, () => { st.asked = false; }); } return; }
     const acc = okHex(c.look?.accent) ? c.look.accent : T.accent;
-    body.className = 'pc pc-' + key + (thumb ? ' is-thumb' : '') + (st.live ? ' is-live' : '') + (o.day || free ? ' day' : '') + (o.onfield ? ' is-edit' : '') + (free ? ' is-free' : '') + (free || T.fixed ? ' is-fix' : '') + (free && c.look.back?.k === 'none' ? ' is-clear' : '');
+    body.className = 'pc pc-' + key + (thumb ? ' is-thumb' : '') + (st.live ? ' is-live' : '') + (o.day || free || paints(c.look?.css) ? ' day' : '') + (o.onfield ? ' is-edit' : '') + (free ? ' is-free' : '') + (free || T.fixed ? ' is-fix' : '') + (free && c.look.back?.k === 'none' ? ' is-clear' : '');
     for (const [n, v] of [['--pa', acc], ['--ptd', inkFor(acc, T.papers[0])], ['--ptn', inkFor(acc, T.papers[1])], ['--po', over(acc)]]) body.style.setProperty(n, v);
     if (!thumb && body.clientWidth) body.style.setProperty('--fk', body.clientWidth / 360);
     const p = partsOf(st), out = T.build(free ? { ...c, look: { ...c.look, bg: undefined } } : c, p, { thumb, live: st.live }), cover = free ? FREE.freeCover(c, p, T, st, EXTRA) : out.cover, kit = extra && !thumb ? EXTRA.extras(c, p, st) : null;

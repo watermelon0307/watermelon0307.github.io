@@ -12,6 +12,7 @@ import { mediaURL } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
 import { badgeArt, badgeName, openBadge } from './badges.mjs';
 import { skyOf } from './homesky.mjs';
+import { hues } from './safecss.mjs';
 await css(import.meta.url, './home.css');
 
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('wk-lite');
@@ -133,7 +134,7 @@ export const MODS = {
   oshi: { n: '推角', g: 'heart', w: 'f', one: true, draw: oshi, blank: '還沒有好友看得到的推角', to: ['看推角', (s) => go(s, 'oshi')] },
   song: { n: '正在聽', g: 'music', w: 'f', draw: song, blank: '放一首歌' }, badges: { n: '徽章', g: 'award', w: 'h', one: true, draw: badges, blank: '還沒有徽章' },
   likes: { n: '興趣', g: 'star', w: 'h', one: true, draw: likes, blank: '寫幾個喜歡的' }, notice: { n: '公告', g: 'pin', w: 'f', draw: notice, blank: '寫一則公告' }, quote: { n: '語錄', g: 'quote', w: 'f', draw: quote, bare: true, blank: '寫一句話' },
-  board: { n: '留言板', g: 'message', w: 'f', one: true, draw: board, more: (m, c) => m.x?.n > (m.w === 'h' ? 2 : 4) && ['全部 ' + m.x.n, () => openWall(c)] }, recent: { n: '最近動態', g: 'clock', w: 'f', one: true, draw: recent, blank: '還沒有好友看得到的動態', to: ['發動態', (s) => go(s, 'compose', {})], more: (m, c) => ['全部', () => go(c.stage, 'wall', { user: c.who.id })] },
+  board: { n: '留言板', g: 'message', w: 'f', one: true, draw: board, more: (m, c) => (m.x?.n > (m.w === 'h' ? 2 : 4) || (c.mine && m.x?.n > 0)) && ['全部 ' + m.x.n, () => openWall(c)] }, recent: { n: '最近動態', g: 'clock', w: 'f', one: true, draw: recent, blank: '還沒有好友看得到的動態', to: ['發動態', (s) => go(s, 'compose', {})], more: (m, c) => ['全部', () => go(c.stage, 'wall', { user: c.who.id })] },
   chars: { n: 'AI 角色', g: 'sparkles', w: 'f', one: true, draw: chars, blank: '放上喜歡的角色' }, games: { n: '遊戲名片', g: 'gamepad', w: 'f', one: true, draw: games, blank: '放上在玩的遊戲' },
   count: { n: '倒數', g: 'calendar', w: 'h', draw: count, bare: true, blank: '選一個日子' }, photo: { n: '照片', g: 'image', w: 'h', draw: photo, bare: true, blank: '放一張照片' }, text: { n: '文字', g: 'align-left', w: 'f', draw: text, blank: '寫點什麼' },
   vault: { n: '收藏', g: 'gem', w: 'f', one: true, draw: vault, blank: '還沒有好友看得到的收藏', to: ['看收藏', (s) => go(s, 'vault')], more: (m, c) => m.x?.n > (m.w === 'h' ? 1 : (m.x.l || []).length) && ['全部 ' + m.x.n, () => go(c.stage, 'vault', c.mine ? {} : { user: { id: c.who.id, nickname: nameOf(c.who) } })] }, pix: { n: '像素形象', g: 'smile', w: 'h', one: true, draw: pix, bare: true, blank: '還沒有像素形象', to: ['捏一個', (s) => go(s, 'outfit', { tab: 'pixel' })] }
@@ -175,13 +176,15 @@ export function flow(list) { const out = []; for (let i = 0; i < list.length; i+
 const index = (all) => all.length > 1 && h('nav.idx', { key: 'idx', 'aria-label': '目錄' }, all.map((m) => h('button', { key: m.i, onclick: (e) => { const box = e.currentTarget.closest('.hm').querySelector('.hm-mods'), el = box.querySelector(`[data-i="${m.i}"]`); if (el) box.scrollTo({ left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior: still() ? 'auto' : 'smooth' }); } }, headOf(m) || MODS[m.t].n)));
 /** 整頁。wrap(節點, 模組)：編輯器在外面包一層 */
 export function sheetOf(doc, ctx, { wrap, body } = {}) {
-  const lay = LAYS[doc.lay] ? doc.lay : 'mist', all = (doc.mods || []).filter((m) => MODS[m.t] && (wrap || moduleView({ ...m }, ctx))), list = flow(all);
+  const lay = LAYS[doc.lay] ? doc.lay : 'mist', all = (doc.mods || []).filter((m) => MODS[m.t] && (wrap || moduleView({ ...m }, ctx))), list = flow(all), hue = doc.acc ? hues(doc.acc) : null;
   const secs = list.map(([m, w, alone], i) => {
     const mm = { ...m, w: alone && ['count', 'photo', 'pix'].includes(m.t) ? 'h' : w }, inner = moduleView(mm, ctx), t = headOf(m), more = ctx.live && MODS[m.t].more?.(mm, ctx);
     const el = h('section.hm-m', { key: m.i, class: ['t-' + m.t, 'w-' + w, alone && 'alone', 'r' + (i % 5)], 'data-i': m.i, 'data-s': 'block' }, t && h('header', { key: 'h' }, h('h2', { 'data-s': 'title', 'data-no-hans': m.n || m.t === 'text' ? '' : undefined }, t), h('i.ln'), more && h('button', { onclick: more[1] }, more[0])), h('div.b', { key: 'b' }, inner || body?.(m)));
     return wrap ? wrap(el, m, !!inner) : el;
   });
-  return h('div.hm', { key: 'hm' + lay, class: ['lay-' + lay, tall(nameOf(ctx.who)) && 'vn', ctx.edit && 'edit'], 'data-s': 'card', style: doc.acc ? { '--hue': doc.acc } : null }, LAYS[lay].head(doc, ctx, all), lay === 'crate' && index(all), h('div.hm-mods', { key: 'mods' }, secs), !wrap && ctx.end);
+  return h('div.hm', { key: 'hm' + lay, class: ['lay-' + lay, tall(nameOf(ctx.who)) && 'vn', ctx.edit && 'edit', hue && 'hued'], 'data-s': 'card', style: hue }, LAYS[lay].head(doc, ctx, all), lay === 'crate' && index(all), h('div.hm-mods', { key: 'mods' }, secs), !wrap && ctx.end);
 }
 /** 自訂樣式能選的零件：跟名片用同一套規則（safecss.mjs），只是這一頁自己的對照 */
 export const PARTS = { card: ['整頁', null], cover: ['封面', '[data-s="cover"]'], name: ['名字', '[data-s="name"]'], line: ['簽名', '[data-s="line"]'], avatar: ['頭像', '[data-s="avatar"]'], title: ['模組標題', '[data-s="title"]'], block: ['模組', '[data-s="block"]'], quote: ['語錄', '.hm-quote'], likes: ['興趣', '.hm-likes'], works: ['作品', '.hm-wall'], text: ['文字', '.hm-text'], note: ['公告', '.hm-notice'] };
+/** 底色量得準、字要跟著換的零件：名字疊在封面上的版型，名字不算 */
+export const INNER = (doc) => ['block', 'title', 'quote', 'likes', 'works', 'text', 'note', 'line', ...(['cork', 'ticket', 'term', 'crate'].includes(doc.lay) ? ['name'] : [])];

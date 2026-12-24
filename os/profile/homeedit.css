@@ -16,6 +16,6 @@
 .he-bd { padding: 6px 0 0; gap: 18px 10px; } .he-bd > button { position: relative; } .he-bd .bd { width: 56px; } .he-bd i { position: absolute; right: 6px; top: -4px; font-style: normal; } .he-bd [aria-pressed="false"] .bd { opacity: .62; }
 .he-new { display: flex; gap: 10px; align-items: center; } .he-new .so-in1 { flex: 1; min-width: 0; } .he-likes li { display: flex; align-items: center; gap: 10px; min-height: 50px; } .he-likes b { width: 38%; font-size: 15px; font-weight: 500; } .he-likes .so-range { flex: 1; min-width: 0; }
 .so-sheet .so-fld + .so-list { margin-top: 16px; }
-.he-view.stuck > .so-bar .so-tb { color: var(--ink); } .edit.lay-ticket .hm-m > header { padding-right: 0; }
+.he-view.stuck > .so-bar .so-tb { color: inherit; } .edit.lay-ticket .hm-m > header { padding-right: 0; }
 .he-many { max-height: min(296px, 40vh); overflow-y: auto; overscroll-behavior: contain; margin-bottom: 8px; border-bottom: 1px solid var(--line); } .he-many + .so-note { padding-bottom: 14px; }
 .he-view .hm-off { align-self: flex-start; margin-left: 66px !important; }

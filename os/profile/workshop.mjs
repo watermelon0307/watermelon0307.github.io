@@ -16,15 +16,17 @@ const drawn = () => Promise.all([ready(), frames()]).catch(() => {});   // 氣�
 const usable = (o) => !!(o.frame || o.bub || o.bg);
 export function openWorkshop(stage) {
   return stage.push((v) => {
-    let tab = minor() ? 'friends' : 'new', kid = minor(), err = null, busy = false; const got = new Map();
+    let tab = minor() ? 'friends' : 'new', kid = minor(), err = null, busy = false, first = true; const got = new Map();
     v.title('主題工坊'); v.el.classList.add('ws'); v.right(iconBtn('plus', '發布主題', () => mine()));
     const mine = () => { const d = clean(outfit.get()?.now); if (!usable(d)) return stage.toast('先換上頭像框、氣泡或背景', { action: { label: '去換', run: () => go(stage, 'outfit') } }); publish(stage, { data: outfit.get().now }).done.then((r) => { if (r) { tab = 'mine'; got.clear(); load(); } }); };
-    const load = async (more) => { const t = tab, was = got.get(t); if (busy === t) return; busy = t; try { const get = (skip) => rpc('themes', { p_tab: t, p_skip: skip }), [r] = await Promise.all([get(more ? was.list.length : 0), drawn()]); while (!more && was && r.more && r.list.length < was.list.length) { const x = await get(r.list.length), add = x.list.filter((y) => !r.list.some((z) => z.id === y.id)); if (!add.length) break; r.list.push(...add); r.more = x.more; }   /* 看完一套回來，原本看到哪裡就還在哪裡 */ kid = r.kid; got.set(t, more ? { list: [...was.list, ...r.list.filter((x) => !was.list.some((y) => y.id === x.id))], more: r.more } : r); err = null; } catch (e) { if (!was) err = e; else stage.fail(e); } busy = false; if (v.alive) v.redraw(); if (t !== tab) load(); };
+    const load = async (more) => { const t = tab, was = got.get(t); if (busy === t) return; busy = t; try { const get = (skip) => rpc('themes', { p_tab: t, p_skip: skip }), [r] = await Promise.all([get(more ? was.list.length : 0), drawn()]); while (!more && was && r.more && r.list.length < was.list.length) { const x = await get(r.list.length), add = x.list.filter((y) => !r.list.some((z) => z.id === y.id)); if (!add.length) break; r.list.push(...add); r.more = x.more; }   /* 看完一套回來，原本看到哪裡就還在哪裡 */ kid = r.kid; got.set(t, more ? { list: [...was.list, ...r.list.filter((x) => !was.list.some((y) => y.id === x.id))], more: r.more } : r); err = null;
+        if (first && t === 'new' && !r.list.length) { const x = await rpc('themes', { p_tab: 'friends', p_skip: 0 }); if (first && tab === t && x.list.length) { got.set('friends', x); tab = 'friends'; } }   // 剛打開、公開的一個都沒有，但好友發過：直接看好友的，不然會以為整個工坊是空的
+      } catch (e) { if (!was && !got.has(t)) err = e; else stage.fail(e); } first = false; busy = false; if (v.alive) v.redraw(); if (t !== tab && !got.has(tab)) load(); };
     if (!outfit.get()) outfit.pull().catch(() => {});
     v.onShow(() => load());
     v.draw(() => {
       const d = got.get(tab), T = [...(kid ? [] : [['new', '最新'], ['hot', '熱門']]), ['friends', '好友'], ['liked', '喜歡的'], ['mine', '我的']];
-      return [chips(T, tab, (k) => { tab = k; err = null; v.redraw(); load(); }, { line: true, label: '分類', key: 'tabs' }),
+      return [chips(T, tab, (k) => { first = false; tab = k; err = null; v.redraw(); load(); }, { line: true, label: '分類', key: 'tabs' }),
         err && !d ? broken(err, () => { err = null; v.redraw(); load(); }) : !d ? waiting() : !d.list.length ? empty({ key: 'no' + tab, icon: 'store', title: tab === 'mine' ? '還沒有發布過' : tab === 'liked' ? '還沒有喜歡的主題' : tab === 'friends' ? '好友還沒有發布主題' : '這裡還沒有主題', action: tab === 'mine' || tab === 'new' ? { label: '發布現在這套', onclick: mine } : tab !== 'new' && !kid ? { label: '看最新的', kind: 'ghost', onclick: () => { tab = 'new'; v.redraw(); load(); } } : null })
           : [h('div.of-g.sets', { key: 'g' + tab }, d.list.map((t) => h('button.of-tm1', { key: t.id, 'aria-label': t.name, onclick: () => openTheme(stage, { id: t.id, was: t }).done.then(() => load()) }, preview(t.data), h('span.n', name(t.name), t.hush && h('small', '審核中')), h('span.by', h('span', name(t.owner.name)), t.likes > 0 && h('span.lk', icon('heart', 12, t.liked ? 'fill' : ''), String(t.likes)))))), d.more && h('div.of-more', { key: 'more' }, btn('再看一些', stage.run(() => load(true)), { small: true }))]];
     });

@@ -7,15 +7,15 @@ import { rpc, pid, me, minor, cache, watch } from '../social/net.mjs';
 import { faces, vault } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
 import { moodText, apply, befriended, chat } from '../social/person.mjs';
-import { applyCSS } from './safecss.mjs';
-import { sheetOf, cover, face, title, tall, hush, PARTS } from './homekit.mjs';
+import { applyCSS, settle } from './safecss.mjs';
+import { sheetOf, cover, face, title, tall, hush, PARTS, INNER } from './homekit.mjs';
 
 export const SEE = { all: '公開', friends: '好友', me: '僅自己可見' };
 const wide = (v) => Math.min(620, (v.body.clientWidth || innerWidth) - 48);
 /** 封面伸到頂列後面，往上捲過封面才出現底色與名字 */
 export function dress(v) {
   v.el.classList.add('hm-view'); const turn = () => { const n = v.inner.querySelector('.hm-name'), y = n ? n.getBoundingClientRect().bottom - v.el.getBoundingClientRect().top : 999; v.el.classList.toggle('stuck', y < 64); };
-  v.body.addEventListener('scroll', turn, { passive: true }); const ro = new ResizeObserver(() => v.redraw()); ro.observe(v.body); v.on(() => ro.disconnect()); return turn;
+  v.body.addEventListener('scroll', turn, { passive: true }); const ro = new ResizeObserver(() => v.redraw()); ro.observe(v.body); v.on(() => ro.disconnect()); let was = document.documentElement.className; const mo = new MutationObserver(() => { const now = document.documentElement.className; if (now !== was) { was = now; v.redraw(); } }); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); v.on(() => mo.disconnect()); return turn;
 }
 /** 拿一頁回來，頭像補上 */
 export async function fetchHome(args) { const r = await rpc('home', args); if (r.who) { await faces.fill([r.who]); if (r.who.avatar) vault.set('face', r.who.id, { u: r.who.avatar, at: Date.now() }).catch(() => {}); } for (const m of r.doc?.mods || []) if (m.t === 'board' && m.x?.l?.length) await faces.fill(m.x.l.map((g) => g.who)); return r; }
@@ -62,7 +62,7 @@ export function openHome(stage, { user, as, asName } = {}) {
       if (r.shut) return [eye, h('div.hm.lay-mist', { key: 'shut', class: tall(nameOf(r.who)) && 'vn' }, h('header.hm-top', cover({ k: 'sky' }), title(ctx), h('div.hm-me', face(ctx, 84), h('div.hm-say', h('p.hm-sign', preview ? '主頁沒有對這些人公開' : '主頁沒有對你公開'), ctx.acts.length > 0 && h('div.hm-acts', ctx.acts.map((a) => h('button', { key: a.k, class: a.main && 'main', disabled: !!a.off, onclick: a.run }, icon(a.g, 17), a.n)))))))];
       const bare = !(r.doc.mods || []).some((m) => m.x); if (mine && !preview && !r.set) ctx.end = h('div.hm-start', { key: 'st' }, h('p', bare ? '這裡還很空' : '這是預設的樣子'), btn('佈置主頁', () => go(stage, 'homeedit'), { kind: 'main' }));
       if (r.held) ctx.end = h('p.hm-held', { key: 'held', role: 'status' }, '主頁因檢舉暫時只有你看得到');
-      const el = sheetOf(r.doc, ctx); requestAnimationFrame(() => { if (!r?.doc) return; const at = v.inner.querySelector('.hm'); if (at) css = applyCSS(at, r.doc.css, css, PARTS); });
+      const el = sheetOf(r.doc, ctx); requestAnimationFrame(() => { if (!r?.doc) return; const at = v.inner.querySelector('.hm'); if (at) css = settle(at, r.doc.css, applyCSS(at, r.doc.css, css, PARTS), PARTS, INNER(r.doc)); });
       return [eye, err && h('p.hm-off', { key: 'off', role: 'status' }, '離線內容'), el];
     });
     load();

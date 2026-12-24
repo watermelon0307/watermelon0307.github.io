@@ -109,3 +109,34 @@ export function applyCSS(root, rules, before = [], parts = SEL) {   // parts：�
   }
   return done;
 }
+
+// ---------- 換了底，字還要讀得到 ----------
+// 主頁跟著「看的人」的色調走：寫的人開白天、看的人開夜色，淺色的底上就只剩白字。這裡量真正的底色，讀不到才換；中間有照片就不動。
+const rgb = (t) => { const x = String(t || '').trim(), m = /^(rgba?|color)\(([^)]+)\)$/.exec(x); if (m) { const v = m[2].replace('srgb', '').split(/[\s,/]+/).filter(Boolean).map(parseFloat), k = m[1] === 'color' ? 255 : 1; return v.length > 2 && v.every(Number.isFinite) ? [v[0] * k, v[1] * k, v[2] * k, v[3] ?? 1] : null; } const h = color(x); return h ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(h.length > 7 ? parseInt(h.slice(7), 16) / 255 : 1) : null; };
+const lum = (c) => { const f = (v) => ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+export const apart = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const mix = (a, b, k) => [0, 1, 2].map((i) => a[i] * k + b[i] * (1 - k)), hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+/** 顏色 → 同一個色相、但跟底差得夠多的顏色（往白或往黑推） */
+export function legible(c, u, min) { const to = apart([255, 255, 255], u) > apart([20, 28, 42], u) ? [255, 255, 255] : [20, 28, 42]; let x = c, k = 1; while (k > 0 && apart(x, u) < min) x = mix(c, to, k -= .08); return x; }
+export function under(el, root) {
+  const l = []; for (let n = el; n; n = n.parentElement) {
+    const s = getComputedStyle(n), im = s.backgroundImage, c = rgb(s.backgroundColor); if (/url\(/.test(im)) return null;
+    const g = (im.match(/(?:rgba?|color)\([^)]*\)/g) || []).map(rgb).filter((x) => x?.[3]); if (g.length) { l.push([0, 1, 2, 3].map((i) => g.reduce((a, x) => a + x[i], 0) / g.length)); if (l.at(-1)[3] > .98) break; }
+    if (c?.[3]) { l.push(c); if (c[3] > .98) break; } if (n === root) { l.push(rgb(getComputedStyle(root).getPropertyValue('--wk-bg0')) || (document.documentElement.classList.contains('wk-night') ? [15, 22, 38] : [236, 242, 250])); break; }
+  }
+  return l.reduceRight((u, c) => (u ? mix(c, u, c[3]) : c.slice(0, 3)), null);
+}
+/** 挑過的主題色 → 原色、白底和白字用的深一階、深底用的亮一階（怎麼挑都讀得到） */
+export const hues = (c) => { const x = rgb(C(c)); return x ? { '--hue': c, '--hue-d': hex(legible(x, [255, 255, 255], 4.6)), '--hue-l': hex(legible(x, [14, 20, 34], 5)) } : null; };
+/** applyCSS 之後呼叫，回傳一起還原的清單。keys：哪些零件的底量得準（封面上的名字量不準，不要放） */
+export function settle(root, rules, done, parts, keys) {
+  if (!Array.isArray(rules)) return done; const each = (r, fn) => { for (const el of root.querySelectorAll(parts[r.s][1])) { const u = under(el, root); if (u) fn(el, u); } }, put = (el, o) => { for (const [k, v] of Object.entries(o)) { el.style.setProperty(k, v); done.push([el, k]); } };
+  const l = rules.slice(0, MAX_RULES).filter((r) => keys.includes(r?.s) && parts[r.s]?.[1]);
+  for (const r of l) if (C(r.bg) || r.gr) each(r, (el, u) => {
+    const cur = rgb(getComputedStyle(el).getPropertyValue('--ink')); if (!cur || apart(cur, u) >= 4.5) return; const W = [255, 255, 255], dark = apart(W, u) < apart([20, 28, 42], u), B = dark ? [20, 28, 42] : W, at = (k, min) => { let q = k; while (q < 1 && apart(mix(B, u, q), u) < min) q += .05; return hex(mix(B, u, Math.min(1, q))); }, a = (k) => `rgba(${B.join(', ')}, ${k})`;
+    const acc = legible(rgb(getComputedStyle(el).getPropertyValue('--acc')) || B, u, 3.4), face = mix(W, u, dark ? .42 : .1);
+    put(el, { '--ink': at(.94, 7), '--ink2': at(.76, 4.6), '--ink3': at(.64, 3.6), '--line': a(.16), '--line2': a(.32), '--surface': hex(face), '--solid': hex(face), '--edge': 'inset 0 0 0 1px ' + a(.12), '--acc': hex(acc), '--acc-soft': `rgba(${acc.slice(0, 3).map(Math.round).join(', ')}, .16)`, '--bdi': hex(B), '--bdk': '58%', ...(C(r.fg) ? {} : { color: 'var(--ink)' }) });
+  });
+  for (const r of l) if (C(r.fg)) each(r, (el, u) => { const c = rgb(C(r.fg)), x = mix(c, u, c[3]); if (apart(x, u) < 2.6) put(el, { color: hex(legible(x, u, 4.5)) }); });
+  return done;
+}

@@ -56,7 +56,7 @@ export function openCSS(stage, { v, set, card, parts = SEL }) {   // 沒給 card
     w.guard(async () => { if (toText(got.rules) === toText(v) && !got.bad.length) return true; const a = await stage.choose({ title: '尚未套用', items: [{ id: 'ok', title: '套用並離開' }, { id: 'no', title: '不套用', bad: true }] }); if (a === 'ok') set(got.rules.length ? got.rules : null); return !!a; });
     w.draw(() => [
       h('div.sd-code', { key: 'c' + key }, area({ value: text, max: 6000, rows: 9, tall: 420, label: '樣式', placeholder: eg, oninput: run })),
-      got.bad.length > 0 && h('ul.lk-bad', { key: 'bad', 'aria-label': '未套用' }, got.bad.slice(0, 12).map((b, i) => h('li', { key: i }, h('i', '第 ' + b.n + ' 行'), h('code', b.text), h('span', b.why)))),
+      got.bad.length > 0 && h('ul.lk-bad', { key: 'bad', 'aria-label': '未套用' }, got.bad.slice(0, 12).map((b, i) => h('li', { key: i }, h('i', '第 ' + b.n + ' 行'), h('code', b.text), h('span', card ? b.why : b.why.replace('請用自由排版', '不能在這裡改'))))),
       h('p.so-note', { key: 'n', role: 'status' }, got.rules.length ? '已套用 ' + got.rules.length + ' 個零件' + (got.bad.length ? '，' + got.bad.length + ' 行未套用' : '') : got.bad.length ? got.bad.length + ' 行未套用' : '最多 ' + MAX_RULES + ' 個零件'),
       !text.trim() && btn('載入範例', () => { key++; run(eg); }, { key: 'sample', small: true }),
       h('div.fe-lb', { key: 'l' }, '加入零件'), h('div.so-chips', { key: 'sel' }, Object.entries(parts).map(([k, x]) => h('button.so-chip', { key: k, onclick: () => add(k) }, x[0], h('small', '.' + k))))
