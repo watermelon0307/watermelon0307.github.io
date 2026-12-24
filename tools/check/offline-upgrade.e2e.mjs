@@ -330,8 +330,6 @@ const fm=process.env.OFFLINE_FM==='1'?await import('./offline-fm.mjs'):null;
 const air=process.env.OFFLINE_AIR==='1'?await import('./offline-air.mjs'):null;
 const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
 const trips=process.env.OFFLINE_TRIPS==='1'?await import('./offline-travel.mjs'):null;
-const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
-const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
 const calendarImport=process.env.OFFLINE_ICS==='1'?await import('./calendar-import-browser.mjs'):null;
 const todoEditor=!!calendarImport||process.env.OFFLINE_TODOS==='1';
@@ -613,14 +611,6 @@ async function checkChat(expected) {
     if(trips&&expected===build){
       report.trips=await trips.verify(page,()=>boot(build));
       pass('離線換版保留原有照片，新增遊記後重開，原圖內容及連結一致');
-    }
-    if(voyage&&expected===build){
-      report.voyage=await voyage.verify(page,build,()=>boot(build));
-      pass('旅途手帳更新後保留舊章，斷線編輯短記、搭車，冷啟動後核對所在車站及夢境');
-    }
-    if (play && expected===build) {
-      report.play=await play.verify(page,build,()=>boot(build));
-      pass('遊戲中心換版後，離線可查看關卡與玩法，沒有建立任何對局或私聊快取');
     }
     if (table && expected===build) {
       report.table=await table.verify(page,build,report.originalModule,()=>boot(build));
@@ -1097,11 +1087,9 @@ try {
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
   if (trips) await trips.prepare(page);
-  if (voyage) await voyage.prepare(page,old);
   // Check TABLE's cold cache before visiting PLAY, which legitimately
   // fetches their shared clock and refresh queue (os/shared/live.mjs).
   if (table) report.originalModule=await table.prepare(page,old);
-  if (play) await play.prepare(page,old);
   if (academy) await academy.prepare(page,old);
   if (developer) await developer.prepare(page,old);
   if (quill) await quill.prepare(page,old);
@@ -1326,31 +1314,6 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass(path+' 中斷時可離線開啟舊遊記及相簿原圖');
-  }
-  if(voyage)for(const path of voyage.partialFiles()){
-    drop=path;
-    const state=await update();
-    assert.equal(state,'redundant','旅途手帳內容不齊前保留前一版');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
-    offline=true;
-    await context.setOffline(true);
-    try {await boot(old);await voyage.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
-    await page.goto(base+'/check.html');
-    pass(path+' 中斷時，仍可離線開啟上一版手帳的印章及既有旅程');
-  }
-  if(play)for(drop of ['os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs']){
-    const state=await update();
-    assert.equal(state,'redundant','不能啟用不完整的遊戲中心');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
-    offline=true;
-    await context.setOffline(true);
-    try {await boot(old);await play.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
-    await page.goto(base+'/check.html');
-    pass('遊戲程式更新中斷時可從上一版離線開啟關卡說明');
   }
   if(table){
     drop='os/modules/library.mjs';

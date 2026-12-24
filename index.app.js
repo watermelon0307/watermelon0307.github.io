@@ -52970,7 +52970,7 @@ function ywCoreMemoryExpiry(meta,ref,createdAt) {
 }
 function ywCoreAllowed(e,topic,id,ref,onVisit,createdAt) {
   if (topic==='agenda.change') return true;
-  if (topic==='journey.stamp')return ywWorldTrips(e,ywCoreHandle(e)).visible(id,ref);
+  if (topic==='journey.stamp')return false;   // 旅途手帳已收掉，舊紀錄不再顯示
   if (topic==='file.change'||topic==='table.saved'||topic==='stage.saved'||topic==='stage.finished') {
     return ywVirtualFiles(e,ywCoreHandle(e))?.visible(ref.split(':')[0],topic)===true;
   }
@@ -53541,40 +53541,6 @@ function ywDirector(e,h) {
   });
   return h.stage;
 }
-function ywWorldTrips(e,h) {
-  const lib=globalThis.YWVoyage;
-  if(!h?.current()||!lib)throw new Error('unavailable');
-  if(h.trips)return h.trips;
-  const dreams=ywDreamDB(e);
-  h.trips=lib.open({
-    db:e.db,current:h.current,now:()=>e.now().getTime(),
-    ready:()=>dreams.where()==='db',available:()=>dreams.peek()==='db',
-    writable:()=>globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
-    ownsLine:(id,cid)=>dreams.binding(id,line=>globalThis.YWDream?.linked?.(line)===true)?.cid===cid,
-    // Travel consent is revalidated independently of the chat display cache.
-    actor:id=>{
-      const row=e.db.get("SELECT id,name,kind,data,created_at,updated_at FROM characters WHERE id=?",id);
-      return row?Q7(row):null;
-    },
-    actors:()=>e.db.all("SELECT id,name,kind,data,created_at,updated_at FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at,id").map(Q7),
-    permitted:ch=>{
-      if(ch.kind==='npc'||ch.data?.sandbox)return false;
-      const r=ywRelOf(e,ch);
-      return r.dm && !r.hidden;
-    },
-    addLine:(id,ch,title)=>{
-      const stamp=ywDreamScope(e,ch.id);
-      return !!stamp && stamp.born===ch.createdAt && dreams.addTrip(id,ch,title,stamp);
-    },
-    offer:lib.offer,consume:lib.consume,
-    changed:(info,stamp)=>{
-      if(!h.current())return;
-      if(stamp)ywCorePost(e,'journey.stamp',stamp,info.cid);
-      e.bus.publish({type:'refresh',scope:'journey:change'});
-    }
-  });
-  return h.trips;
-}
 function ywWidgetService(e,h) {
   if(!h.current()||!globalThis.YWDeskWidgets)throw new Error('unavailable');
   if(!h.widgets)h.widgets=globalThis.YWDeskWidgets.open({
@@ -53719,25 +53685,6 @@ function ywCoreApp(e) {
   api.post('/api/link/practice',reviewedTask('link-practice'));
   api.post('/api/link/agenda',reviewedTask('link-agenda'));
   api.post('/api/link/correction',reviewedTask('link-correction'));
-  api.get('/api/core/voyage',run((c,h)=>ywWorldTrips(A,h).listing()));
-  api.post('/api/core/voyage/read',run((c,h,b)=>ywWorldTrips(A,h).load(b)));
-  api.post('/api/core/voyage/create',run((c,h,b)=>ywWorldTrips(A,h).create(b)));
-  api.post('/api/core/voyage/change',run((c,h,b)=>ywWorldTrips(A,h).update(b)));
-  const cityJournal=op=>async c=>{
-    const owner=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
-    let city;
-    try{city=await import('./os/city/engine.mjs');}
-    catch{
-      // Older offline journals without a city still support explicit cleanup.
-      // remove() refuses records with a nonempty coast if the reader is missing.
-      if(op!=='remove')return c.json({error:'unavailable'},503);
-    }
-    if(owner!==ywSessionOwner()||epoch!==Go(A)||file!==ywFileEpoch)return c.json({error:'profile_changed'},409);
-    return run((ctx,h,b)=>ywWorldTrips(A,h)[op](b,city))(c);
-  };
-  api.post('/api/core/voyage/coast',cityJournal('coast'));
-  api.get('/api/core/voyage/retired',run((c,h)=>ywWorldTrips(A,h).retired()));
-  api.post('/api/core/voyage/remove',cityJournal('remove'));
   api.get('/api/core/widgets',run((c,h)=>ywWidgetService(A,h).read(c.req.query('desk'),c.req.query('preview')==='1')));
   api.post('/api/core/widgets',run((c,h,b)=>ywWidgetService(A,h).write(b)));
   // Private, read-only impact review for a local wardrobe edit. The

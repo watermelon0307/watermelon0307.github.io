@@ -236,7 +236,6 @@
     }
     if(['club.visit','world.visit'].includes(row.topic))return visit(row,b);
     if(['table.saved','file.change'].includes(row.topic))path='Files.html';
-    if(row.topic==='journey.stamp')path='Voyage.html';
     if(['stage.saved','stage.finished'].includes(row.topic))path='Stage.html';
     W.go(path,b);
   }

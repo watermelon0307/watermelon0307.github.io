@@ -41,7 +41,7 @@ try{
   const plus=chat.locator('#lkroot [data-p=plus]');
   await plus.waitFor();
   await plus.tap();
-  const station=chat.locator('[data-a=group-coast]');
+  const station=chat.locator('[data-a=group-fm]');
   await station.waitFor();
   release();
   await (await response).finished();
@@ -53,8 +53,8 @@ try{
   assert.equal(await plus.getAttribute('aria-expanded'),'true');
   assert.equal(await input.inputValue(),'NEVER_SEND_THIS_NOTE');
   await station.tap();
-  const trip=page.frameLocator('iframe[src*="Voyage.html"]').last();
-  await trip.locator('[data-selected=true]').waitFor({timeout:13000});
+  const trip=page.frameLocator('iframe[src*="Air.html"]').last();
+  await trip.locator('main').waitFor({timeout:13000});
   assert.equal(await page.locator('#ywn').count(),0);
   await page.evaluate(()=>WarmthOS.home());
   await close.waitFor({timeout:11000});
@@ -70,7 +70,7 @@ try{
   await close.waitFor();
   await close.tap();
   assert.equal(a.errors,0);
-  console.log('kept group draft, allowed station entry, deferred one notice until home, manual updates available');
+  console.log('kept group draft, allowed radio entry, deferred one notice until home, manual updates available');
 }finally{
   release();
   await Promise.all(running.map(b=>b.close()));

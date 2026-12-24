@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {desk,note,script} from './db.mjs';
-import {offer,move,read} from '../play-test/db.mjs';
+import {offer,move,read} from './play-db.mjs';
 
 let old;
 await desk(async ({a,b,c,install,scalar})=>{

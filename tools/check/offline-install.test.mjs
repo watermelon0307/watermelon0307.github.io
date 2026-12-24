@@ -50,19 +50,9 @@ const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','
   'rill.mjs','rill-control.mjs','rill-views.mjs','rill-player.mjs','rill-score.mjs','shoal.mjs'].map(n=>'os/festival/'+n),
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
   'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
-const companyFiles=[...['company','company-map','relay','meet-model','meet','garden-model','garden','outing','plan','glass','glass-grid','harbor-model','harbor'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
-const company=companyFiles[0];
-const coastFiles=[...['app','grid','engine','jobs','portrait','paper','view','panels','strings','workshop','controls','souvenir','islands','tide-grid','tide-work','tide-engine','tide-journal','tide-art','tide-panels'].map(n=>'os/city/'+n+'.mjs'),'os/city/city.css'];
-const streetFiles=[...['street','miniature','districts','commuter','tide-street'].map(n=>'os/city/'+n+'.mjs'),'vendor/three/three.min.js'];
-const street=streetFiles[0];
-const voyage='os/Voyage.html',cottage='os/voyage/room3d.mjs';
-const travelFiles=[voyage,...['app.mjs','views.mjs','art.mjs','home.mjs','voyage.css','stops.mjs','strings.mjs'].map(n=>'os/voyage/'+n)];
 const trips='os/Travel.html';
 const tripFiles=[trips,'os/travel-steps.js',...['app','cx','store','engine','ai','geo','styles','globe','map','card','trips','steps','from-wander','land-110','land-50','places'].map(n=>'os/travel/'+n+'.mjs'),'os/travel/travel.css'];
-const cottageFiles=[cottage,'os/w3d.js','os/w3d-light.js','os/w3d-gpu.js','vendor/three/three.min.js'];
-const play='os/Play.html',sharedLive='os/shared/live.mjs';
-const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
-  'os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
+const sharedLive='os/shared/live.mjs';
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
 const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs','os/group-look.css','os/group-look.js'];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/group-look.css','os/group-look.js','os/finder/group.mjs','os/skin/Group.css'];
@@ -114,12 +104,7 @@ const retained={
   quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],'quill-shot-outage':[quill],'quill-cut-outage':[quill],'quill-live-outage':[quill],
   festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],'festival-css-outage':[festival],
   'rill-outage':[festival],'rill-player-outage':[festival],'rill-audio-outage':[festival],
-  'garden-outage':[voyage,company],'garden-model-outage':[voyage,company],
-  'meet-outage':[voyage,company],'meet-plan-outage':[voyage,company],
-  'harbor-outage':[voyage,company],'harbor-plan-outage':[voyage,company],
-  company:[voyage,company],'company-outage':[voyage,company],'glass-outage':[voyage,company],voyage:[voyage],coast:[voyage,street],'coast-outage':[voyage],
-  'tide-outage':[voyage],'tide-journal-outage':[voyage],'tide-street-outage':[voyage,street],'street-outage':[voyage,street],cottage:[voyage,cottage],'voyage-outage':[voyage],'cottage-outage':[voyage,cottage],'voyage-core-outage':[],
-  play:[play],'play-together':[play,air,table],'play-outage':[play],'live-outage':[play],'air-live-outage':[air],
+  'live-outage':[air],'air-live-outage':[air],
   museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],
   link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
   'link-questions':[linkApp],'link-practice':[linkApp],'link-panel':[linkApp],'link-shared':[linkApp],
@@ -160,13 +145,7 @@ const outage={
   'quill-live-outage':'os/quill/joint-live.mjs','festival-css-outage':'os/stage/cues.css',
   'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
   'rill-outage':'os/festival/rill-control.mjs','rill-player-outage':'os/festival/shoal.mjs','rill-audio-outage':'os/festival/rill-score.mjs',
-  'garden-outage':'os/city/garden.mjs','garden-model-outage':'os/city/garden-model.mjs',
-  'meet-outage':'os/city/meet.mjs','meet-plan-outage':'os/city/meet-model.mjs',
-  'harbor-outage':'os/city/harbor.mjs','harbor-plan-outage':'os/city/harbor-model.mjs',
-  'company-outage':'os/city/outing.mjs','glass-outage':'os/city/glass-grid.mjs','coast-outage':'os/city/engine.mjs',
-  'tide-outage':'os/city/tide-engine.mjs','tide-journal-outage':'os/city/tide-journal.mjs','tide-street-outage':'os/city/tide-street.mjs','street-outage':'os/city/districts.mjs',
-  'voyage-outage':'os/voyage/views.mjs','cottage-outage':'os/voyage/room3d.mjs','voyage-core-outage':'yw-voyage.js',
-  'play-outage':'os/play/game.mjs','live-outage':sharedLive,'air-live-outage':sharedLive,
+  'live-outage':sharedLive,'air-live-outage':sharedLive,
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
   'link-script':'os/link.js','link-style':'os/link.css','link-page':linkApp,
   'link-questions':'os/link-questions.mjs','link-practice':'os/link-practice.mjs','link-panel':'os/link-practice-panel.mjs','link-shared':'os/shared/private-model.mjs',
@@ -203,7 +182,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['museum','groups','link','school','course','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','company','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['museum','groups','link','school','course','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -353,7 +332,6 @@ function fixture(mode,crypto,source=src){
       if(entries.has(stage)||entries.has(theater)||entries.has(avatar)) {
         for (const name of [stage,theater,avatar,viewer,documents])entries.add(name);
       }
-      if(entries.has(voyage))entries.add(dream);
       if(entries.has(workspace)||entries.has(documents)){entries.add(workspace);entries.add(documents);}
       if(entries.has(github))entries.add(documents);   // 看完改動會到虛擬檔案，工作空間不必一起裝
       // A previously used social app also needs its workspace receipt.
@@ -403,7 +381,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,trips,cottage,street,company,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,quill,festival,trips,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -437,24 +415,14 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
         assert.equal(files.has('os/flow/'+file),entry===flow);
     }
     assert.ok(REOPEN.includes(scope+'yw-widgets.js'));
-    assert.ok(REOPEN.includes(scope+'yw-voyage.js'));
     for(const name of ['yw-sdk.js','yw-extensions.js'])assert.ok(REOPEN.includes(scope+name));
     for(const path of sdkEntries)assert.deepEqual(
       Array.from(APP_REOPEN.find(b=>b[0]===path)).sort(),[...sdkAssets].sort());
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===cottage)),cottageFiles);
-    for(const group of [streetFiles,companyFiles]) {
-      assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===group[0])),group);
-    }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===quill)),quillFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===festival)),festivalFiles);
-    const journal=APP_REOPEN.find(b=>b[0]===voyage);
     const diary=APP_REOPEN.find(b=>b[0]===trips);
     for(const path of [...tripFiles,'os/album-store.js','os/shared/markup.mjs'])assert(diary.includes(path)&&listed.has(scope+path),path);
-    for(const path of [...travelFiles,...coastFiles,'os/album-store.js',dream,'os/shared/markup.mjs','os/shared/uuid.mjs','os/rating.js'])assert(journal.includes(path));
-    assert(!journal.includes(company),'group modules load on first use only');
-    for(const path of [...cottageFiles,...streetFiles])assert(!journal.includes(path),'load 3D after use');
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===widgets)),widgetFiles);
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===play)),playFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),linkClient);
@@ -464,7 +432,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...courseFiles,...lessons,...sdkAssets,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...travelFiles,...coastFiles,...streetFiles,...companyFiles,...cottageFiles,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...playFiles,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...sdkAssets,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       if(path!==pickerHelper)assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }

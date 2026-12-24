@@ -127,15 +127,15 @@
   // ---------- 狀態 ----------
   var S = { gate: null, me: null, tab: ls('warmth.link.tab') === 'friends' ? 'friends' : 'msgs', rooms: null, friends: null, reqs: { incoming: [], outgoing: [] }, nav: [{ v: 'home' }], chat: null, pay: null, listW: null };
   function top() { return S.nav[S.nav.length - 1]; }
-  function pairApp(b,room,quill=false){
+  function pairApp(b,room){
     const peer=S.chat?.info?.peer;
     if(!peer?.friend||!L.session()?.id||!W?.go){toast('需要先成為好友');return;}
-    const route=room?{[quill?'desk':'game']:b.dataset.id}:{friend:peer.id};
-    // Only hand off a destination. Invites and game actions still require
+    const route=room?{desk:b.dataset.id}:{friend:peer.id};
+    // Only hand off a destination. Invites and drafts still require
     // a separate, explicit gesture in the destination app.
-    try{sessionStorage.setItem(quill?'warmth.quill.open':'warmth.play.open',JSON.stringify({...route,at:Date.now(),user:L.session().id}));}catch{}
+    try{sessionStorage.setItem('warmth.quill.open',JSON.stringify({...route,at:Date.now(),user:L.session().id}));}catch{}
     setPanel('');
-    W.go(quill?'Quill.html':'Play.html',b);
+    W.go('Quill.html',b);
   }
   function uid() { return (S.me && S.me.id) || 'x'; }
   function bgStore(v) { var k = 'warmth.link.bg.' + uid(); if (v === undefined) return ls(k) || {}; ls(k, v); return v; }
@@ -1260,8 +1260,8 @@
       }
       const tools=[['photo','圖片','pick-img'],['mic','錄音','record'],['files','檔案','files'],['spark','邀請 AI','guest-new']];
       if (C.info?.kind==='group') tools.push(['schedule','揪團約時間','group-plans']);
-      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm'],['pin','新霓市同行','group-coast']);
-      if (C.info?.peer?.friend && W?.go) tools.push(['grid','遊戲中心','play-hub','play-hub'],['draw','雙人創作室','studio-hub','studio-hub']);
+      if (C.info?.kind==='group' && W?.go) tools.push(['music','群組電台','group-fm']);
+      if (C.info?.peer?.friend && W?.go) tools.push(['draw','雙人創作室','studio-hub','studio-hub']);
       if (C.info?.peer?.friend) tools.push(['grid','好友聯機'],['draw','一起畫畫'],['study','一起學習'],['music','一起聽歌'],['play','一起看片',null,'video']);
       if (C.info?.peer?.friend && !L.protectedMode()) tools.push(['phone','語音通話','call-voice'],['camera','視訊通話','call-video']);
       tools.push(['play','文字朗讀','voice-new'], ['packet','紅包','packet-new'],['transfer','轉帳','transfer-new']);
@@ -2982,18 +2982,8 @@
   const together=window.WarmthTogether({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media});
   var ACT = {
     'create-activity':b=>together.create(b.dataset.type).catch(fail),
-    'play-hub': b=>pairApp(b,false),
-    'play-room': b=>pairApp(b,true),
-    'studio-hub': b=>pairApp(b,false,true),
-    'studio-room': b=>pairApp(b,true,true),
-    'group-coast': b=>{
-      const C=S.chat;
-      if(!C||C.info?.kind!=='group'||!W?.go)return;
-      // Single-use lobby hint. Never transfer the draft or grant a seat.
-      try {sessionStorage.setItem('warmth.coast.open',JSON.stringify({room:C.id,at:Date.now(),user:L.session()?.id}));}catch{}
-      setPanel('');
-      W.go('Voyage.html',b);
-    },
+    'studio-hub': b=>pairApp(b,false),
+    'studio-room': b=>pairApp(b,true),
     'group-plans':openPlans,
     'group-fm': b=>{
       const C=S.chat;

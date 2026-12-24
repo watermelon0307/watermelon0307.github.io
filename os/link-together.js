@@ -19,9 +19,8 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
     }
     if(m.meta?.type==='play'){
       const mode=({farm:'晴田小舖',bake:'月台烘焙屋',canal:'引水花園',kitchen:'潮汐食堂'})[m.meta.mode];
-      return el('button.lk-bub.lk-invite',{'data-a':'play-room','data-id':m.meta.activity},[
-        el('small',{text:'WARMTH  /  PLAY'}),el('b',{text:mode||'好友遊戲'}),
-        el('span',{text:'雙人合作 · 查看房間  ›'})
+      return el('div.lk-bub.lk-invite',null,[
+        el('small',{text:'WARMTH  /  PLAY'}),el('b',{text:mode||'好友遊戲'}),el('span',{text:'這個活動已結束'})
       ]);
     }
     return el('button.lk-bub.lk-invite',{'data-a':m.meta.type.endsWith('call')?'call':'activity','data-id':m.meta.activity},[

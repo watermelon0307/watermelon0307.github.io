@@ -48,13 +48,12 @@ await withAngel(
             body: JSON.stringify({ characterId: cid, dreamId: a.id, kind: 'custom', peek: true }),
           })
         ).status
-      const routes = async () => JSON.stringify(await api('core/voyage')).includes(a.id)
       const storage = D.load()
       check(D.where() === 'db', 'SQLite required')
       check(D.attach(b, role(peer)) && !D.attach(b, role()), 'new source gets only its actual owner')
       storage.dreams.push(a, b)
       check(D.save(storage).ok && D.linked(a) && D.linked(b), 'legacy and stamped profiles')
-      check((await world()) === 200 && (await routes()), 'world books and travel allowed before removal')
+      check((await world()) === 200, 'world books and travel allowed before removal')
       check(!D.note(role()), 'no opt in by default')
       const trap = () =>
         db.run(
@@ -175,7 +174,7 @@ await withAngel(
         !D.attach(original, role()) && !D.setKeep(raw(a.id), true).ok && !D.note(role()),
         'no reattachment or reshare',
       )
-      check(!(await routes()) && (await world()) === 409, 'no travel or world book through a stale line')
+      check((await world()) === 409, 'no world book through a stale line')
       check(
         !D.setMemo(a.id, { saga: { text: 'new text' } }).ok &&
           !D.setPersona(a.id, { ver: 'current' }).ok &&

@@ -606,18 +606,12 @@ function moreSheet() {
     <p class="lbl">畫質</p>
     <div class="seg" id="spq" data-wk-capsule="sp-q"><button data-q="auto">自動</button><button data-q="ultra">極致</button><button data-q="high">高</button><button data-q="mid">中</button><button data-q="low">低</button></div>
     <button class="btn ghost" data-do="intro" style="margin-top:14px">重播甦醒動畫</button>
-    ${host&&window.top.YWVoyage?'<button class="btn ghost" data-do="voyage">帶房間主題章到旅途手帳</button>':''}
     <button class="btn ghost" data-do="home">回到手機桌面</button>`);
   const mark = () => s.el.querySelectorAll('#spq button').forEach((b) => b.classList.toggle('on', b.dataset.q === (S.ultra && W3D.quality === 'high' ? 'ultra' : W3D.quality)));
   mark();
   s.el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.q) { setQuality(b.dataset.q); mark(); say('畫質：' + b.textContent); return; }
-    if (b.dataset.do === 'voyage') {
-      if (window.top.YWVoyage?.present(window)) closeSheet();
-      else say('請等房間載入後再試一次');
-      return;
-    }
     if (b.dataset.do === 'home') { closeSheet(); setTimeout(() => back(), 200); return; }
     if (b.dataset.do === 'intro') { closeSheet(); if (levels && levels.cur !== 'main') { levels.go('main').then(() => setTimeout(() => intro('short', true), 300)); return; } setTimeout(() => intro('short', true), 450); return; }
     const id = b.dataset.row; if (!id) return; const sw2 = b.querySelector('.sw2'); const on = !sw2.classList.contains('on'); sw2.classList.toggle('on', on); sw2.setAttribute('aria-checked', on);
