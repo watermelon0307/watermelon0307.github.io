@@ -754,7 +754,7 @@ async function run() {
   await say(fa,'測試近期搜尋定位');
   ok(await sees(fa,'測試近期搜尋定位'),'近期訊息已送達');
   await act(fa, 'info'); await sleep(400);
-  eq((await texts(fa, '#lkmain .lk-q b, #lkmain .so-row b')).join('|'), '氣泡工坊|本聊天室收藏|匯出文字紀錄|AI 授權與世界書|好友資料與權限|檢舉|發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
+  eq((await texts(fa, '#lkmain .lk-q b, #lkmain .so-row b')).join('|'), '搜尋|免打擾|置頂|拉人進群|檔案|收藏|匯出文字紀錄|聊天背景|氣泡|AI 授權與世界書|備註|分組與權限|封鎖|刪除聯機好友|清空聊天記錄|檢舉', '私聊的聊天資訊有這幾項');
   await lay(fa, '聊天資訊'); await shot2(A, 'direct-info');
   await act(fa, 'remark'); await sheetOpen(fa); await fa.fill('#lk-edit', '原原'); await sfn(fa, 'ok'); await sheetGone(fa);
   ok(await until(async () => /原原/.test(await text(fa, '.lk-who')), 5000) && /暱稱 阿原/.test(await text(fa, '.lk-who')), '設備註：顯示備註，底下留著原本的暱稱', await text(fa, '.lk-who'));

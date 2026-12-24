@@ -2733,6 +2733,20 @@
       ));
     });
   }
+  // 資料庫還沒更新時用的（新的在好友資料頁）
+  async function preferences(id) {
+    const f=(await L.friends()).find(x=>x.id===id);
+    if (!f) return toast('你們已經不是好友');
+    const save=async p_options=>{
+      await L.rpc('preferences',{p_friend:id,p_options});
+      await loadFriends();
+    };
+    openSheet(f.remark||f.nickname,el('div.lk-list',null,[
+      action('分組',()=>editSheet('好友分組',f.label,{max:16,ph:'同學、朋友、遊戲好友或自訂分組',hint:'留空可取消分組。'},label=>save({label})),f.label||'未分組'),
+      toggle('允許傳訊息',f.messages,v=>save({messages:v}),'僅影響私聊'),
+      toggle('允許邀請',f.invites,v=>save({invites:v}),'群聊和好友聯機')
+    ]));
+  }
   async function saved() {
     const C=S.chat, list=await L.rpc('saved',{p_room:C.id});
     if (S.chat!==C) return;
@@ -2944,6 +2958,7 @@
     'g-name': function () { editSheet('群聊名稱', S.chat.info.name, { max: 30 }, function (v) { if (!v) throw new Error('群名不能空白'); return patchRoom({ name: v }, '群名改好了'); }); },
     'g-avatar': function () { pickImage(function (f) { return L.avatarFrom(f).then(function (d) { return patchRoom({ avatar: d }, '群頭像換好了'); }); }); },
     'g-notice': function () { editSheet('群公告', S.chat.info.notice, { max: 500, multi: true, ph: '給群裡的人看的話', hint: '只有群主可以改。清空就是拿掉公告。' }, function (v) { return patchRoom({ notice: v }, v ? '群公告更新了' : '群公告拿掉了'); }); },
+    preferences:b=>preferences(b.dataset.id).catch(fail),
     'g-nick': function () { editSheet('我在本群的暱稱', S.chat.info.me.nick, { max: 24, ph: S.me.nickname, hint: '只在這個群裡顯示。清空就用回原本的暱稱。' }, function (v) { return patchRoom({ nick: v }, '暱稱改好了'); }); },
     'g-owner': function () {
       var C = S.chat; pickSheet('轉讓群主', (C.info.members || []).filter(function (m) { return !m.me; }), { ok: '轉讓', single: true, note: '轉讓之後，你就不能再改群名、群公告和移出成員。' }, function (ids) { return L.setOwner(C.id, ids[0]).then(function () { closeSheet(); toast('群主轉讓了'); return refreshInfo(); }); });

@@ -42,7 +42,7 @@ function members(X, C, i, ms) {
 }
 function legacy(X, i, ms) {
   const p = i.peer || {}, own = i.me.owner, boss = ms.find((m) => m.owner), short = (s) => { const c = [...String(s || '')]; return c.slice(0, 14).join('') + (c.length > 14 ? '…' : ''); };
-  if (i.kind !== 'group') return section('好友', list(act('remark', { title: '備註', value: p.remark || '沒有' }), act('block-peer', { title: '封鎖', bad: true }), p.friend !== false && act('del-peer', { title: '刪除聯機好友', bad: true })));
+  if (i.kind !== 'group') return section('好友', list(act('remark', { title: '備註', value: p.remark || '沒有' }), p.friend !== false && p.id && act('preferences', { title: '分組與權限' }, { id: p.id }), act('block-peer', { title: '封鎖', bad: true }), p.friend !== false && act('del-peer', { title: '刪除聯機好友', bad: true })));
   return section('群組', list(own ? act('g-name', { title: '群聊名稱', value: i.name }) : row({ title: '群聊名稱', value: i.name }), own && act('g-avatar', { title: '群頭像' }), act(own ? 'g-notice' : 'notice', { title: '群公告', value: short(i.notice) || '沒有' }),
     act('g-nick', { title: '我在本群的暱稱', value: i.me.nick || '沒有' }), own ? act('g-owner', { title: '轉讓群主' }) : row({ title: '群主', value: boss ? X.memName(boss.id) : '' })));
 }
