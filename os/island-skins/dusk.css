@@ -1,0 +1,15 @@
+/* 靈動島造型「Instagram」：跟這款聊天介面同一組顏色的素色橫幅，沒有裝飾 */
+.isk[data-skin="dusk"] {
+  --isk-surface: #FFFFFF; --isk-surface-big: #FFFFFF; --isk-ink: #111214; --isk-ink-2: #2E3034; --isk-dim: #5F6268;
+  --isk-accent: #0068AD; --isk-timer: #0068AD; --isk-timer-soft: #0068AD; --isk-timer-track: rgba(0, 0, 0, .1); --isk-green: #0B6B3A; --isk-red: #B3261E; --isk-red-soft: rgba(200, 40, 30, .1);
+  --isk-btn: rgba(0, 0, 0, .06); --isk-bar: rgba(0, 0, 0, .1); --isk-bar-fg: #4F5BF5; --isk-bar-r: 5px; --isk-ring-w: 3; --isk-focus: #0068AD; --isk-hw: #111214;
+  --isk-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .1); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 6px 14px -8px rgba(0, 0, 0, .4); --a-drop: rgba(0, 0, 0, .34);
+}
+.isk[data-skin="dusk"][data-night], .isk[data-skin="dusk"][data-hw][data-state="compact"] {
+  --isk-surface: #1C1C1E; --isk-surface-big: #1C1C1E; --isk-ink: #F5F6F7; --isk-ink-2: #E2E4E7; --isk-dim: #A9ADB4;
+  --isk-accent: #5CB8FF; --isk-timer: #5CB8FF; --isk-timer-soft: #5CB8FF; --isk-timer-track: rgba(255, 255, 255, .16); --isk-green: #8FE0B0; --isk-red: #FFB0A6; --isk-red-soft: rgba(255, 140, 130, .16);
+  --isk-btn: rgba(255, 255, 255, .12); --isk-bar: rgba(255, 255, 255, .18); --isk-focus: #5CB8FF;
+  --isk-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12); --a-drop: rgba(0, 0, 0, .8);
+}
+.isk[data-skin="dusk"] .bk { box-shadow: 0 12px 26px -12px var(--a-drop); }
+.isk[data-skin="dusk"] .isl-pill.orange { background: #4F5BF5; color: #FFFFFF !important; }

@@ -73,9 +73,6 @@
 .pk-from { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .pk-from button { height: 44px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--c-ink, #F2F3F7); background: var(--c-fill-2, rgba(255, 255, 255, .08)); }
 .pk-from svg { flex: none; stroke-width: 1.7; }
-.pk-sheet .xp-modes { margin-top: 8px; gap: 0; padding: 3px; border-radius: 15px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .12)); }
-.pk-sheet .xp-modes button { height: 40px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--c-ink-2, #A9B6D6); background: none; box-shadow: none; }
-.pk-sheet .xp-modes button[aria-checked="true"] { color: var(--c-ink, #fff); background: var(--c-fill-3, rgba(255, 255, 255, .16)); box-shadow: none; }
 .pk-send { display: flex; gap: 8px; margin-top: 10px; }
 .pk-send .xp-field { flex: 1; min-width: 0; margin: 0; }
 .pk-sheet .xp-field input { color: var(--c-ink, #F2F3F7); background: var(--c-fill, rgba(255, 255, 255, .07)); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(190, 215, 255, .2)); font-size: 16px; }

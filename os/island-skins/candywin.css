@@ -1,0 +1,25 @@
+/* 靈動島造型「粉雲視窗」：深紫、水藍、深紫三層框的直角小視窗。縮小時就是一條標題列（中間三條橫線），打開才看到底下的點陣粉雲 */
+.isk[data-skin="candywin"] {
+  --isk-surface: #F9DDF5; --isk-surface-big: #FDF3FD; --isk-ink: #3E1AA6; --isk-ink-2: #4A2AAE; --isk-dim: #5A34B0; --isk-line: #4A22B8;
+  --isk-font: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Roboto Mono", "PingFang TC", "PingFang SC", "Noto Sans TC", monospace;
+  --isk-accent: #C4188F; --isk-timer: #4A22B8; --isk-timer-soft: #4A22B8; --isk-timer-track: #D9B4EC; --isk-green: #0E5E4C; --isk-red: #A90F56; --isk-red-soft: #F6DCF5;
+  --isk-btn: #F6DCF5; --isk-btn-r: 0; --isk-pill-r: 0; --isk-bar: #fff; --isk-bar-fg: #5CF25E; --isk-bar-r: 0; --isk-r: 0; --isk-b-r: 0; --isk-av-r: 4px; --isk-ring-w: 4; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #C4188F; --isk-hw: #1E0D42;
+  --c-aq: #8DEBEE; --c-hi: #fff; --c-lo: var(--isk-line); --c-tt: #F1CDEE; --c-on: #fff; --c-cl: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='96' height='14' shape-rendering='crispEdges'><path d='M0 14V10H6V8H12V4H16V2H28V4H32V6H40V8H46V10H58V8H64V6H70V4H82V6H86V8H92V10H96V14z' fill='%23F9D6F3'/></svg>");
+  --isk-shadow: inset 0 0 0 2px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: inset 0 0 0 2px var(--isk-line), inset 4px 4px var(--c-hi);
+}
+.isk[data-skin="candywin"][data-night], .isk[data-skin="candywin"][data-hw][data-state="compact"] {
+  --isk-surface: #4C2B90; --isk-surface-big: #2C165C; --isk-ink: #F3E6FF; --isk-ink-2: #DFCDF9; --isk-dim: #D3BDF6; --isk-line: #A98BEE; --isk-accent: #FF9FE0; --isk-timer: #97F0F3; --isk-timer-soft: #6FE6EC; --isk-timer-track: #7655BE; --isk-green: #8FE9A2; --isk-red: #FFA9DF; --isk-red-soft: #3D2279;
+  --isk-btn: #3D2279; --isk-bar: #12062E; --isk-bar-fg: #3FD95B; --isk-focus: #6FE6EC; --c-aq: #2B8E9C; --c-hi: #6A48B4; --c-tt: #4C2B90; --c-on: #1A0840; --c-cl: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='96' height='14' shape-rendering='crispEdges'><path d='M0 14V10H6V8H12V4H16V2H28V4H32V6H40V8H46V10H58V8H64V6H70V4H82V6H86V8H92V10H96V14z' fill='%233A1F74'/></svg>");
+}
+/* 外面兩層：水藍、深紫 */
+.isk[data-skin="candywin"] .bk { box-shadow: 0 0 0 2.5px var(--c-aq), 0 0 0 4px var(--isk-line); }
+/* 縮小：標題列的三條橫線，有字的時候收起來 */
+.isk[data-skin="candywin"] .isl::before { content: ""; position: absolute; left: 38px; right: 64px; top: 12px; height: 12px; background: repeating-linear-gradient(var(--isk-line) 0 2px, #0000 2px 5px); }
+.isk[data-skin="candywin"] .isl:has(.isl-mid:not(:empty))::before { opacity: 0; }
+/* 打開：標題列、方塊、三條線，和底下的雲 */
+.isk[data-skin="candywin"] .isl.big:not(:has(.isl-c))::before { inset: 2px; height: auto; background: linear-gradient(var(--isk-line) 0 0) 5px 1.5px / 6px 6px no-repeat, repeating-linear-gradient(var(--isk-line) 0 1px, #0000 1px 3px) calc(100% - 5px) 1px / 36px 7px no-repeat, linear-gradient(var(--c-tt) 9px, var(--isk-line) 9px) 0 0 / 100% 10.5px no-repeat, var(--c-cl) 0 100% / 96px 14px repeat-x; }
+.isk[data-skin="candywin"] .isl.big:has(.isl-c) { background: var(--isk-surface); }
+.isk[data-skin="candywin"] :is(.isl-pill, .isl-acts .isl-btn) { box-shadow: inset 2px 2px var(--c-hi), inset -2px -2px var(--c-lo); }
+.isk[data-skin="candywin"] .isl-pill.orange { color: var(--c-on) !important; }
+.isk[data-skin="candywin"] .isl-bar { height: 10px; box-shadow: 0 0 0 1.5px var(--isk-line); }
+.isk[data-skin="candywin"] :is(.isl-x .isl-av, .isl-top .isl-cv) { border-radius: 4px; box-shadow: 0 0 0 1.5px var(--isk-line); }

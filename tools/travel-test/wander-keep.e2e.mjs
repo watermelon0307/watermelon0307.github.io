@@ -22,10 +22,13 @@ await withTravel(async({page})=>{
       running: Wander.V.stage.running, frames: Wander.V.stage.frame, minutes: Wander.sim.S.t
     }));
     const a=await state();
-    await page.waitForTimeout(1250);
+    // A busy software compositor may delay the first 500 ms timer. Wait
+    // for the real simulation clock, with a bound, without advancing it.
+    if (a.low) await f.waitForFunction(start=>Wander.sim.S.t>start,a.minutes,{polling:100,timeout:10000});
     const b=await state();
     if(a.low) {
       assert.equal(a.running,false);
+      assert.equal(b.running,false);
       assert.equal(a.frames,b.frames,'background renderer stayed quiet');
       assert.ok(b.minutes>a.minutes,'the traveller clock still advanced');
       const paused=await f.evaluate(()=>{Wander.ui.paused=true;return Wander.sim.S.t;});
@@ -63,6 +66,7 @@ await withTravel(async({page})=>{
   await b.click();
   console.log('Keep click acknowledged in ms',Date.now()-clicked);
   await f.waitForSelector('[data-seetrip]:not([disabled])',{timeout:40000});await shot('kept');
+  assert.equal(await f.locator('#wd-toast').textContent(),'收進「旅行」的遊記了');
   const trips=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.travel.v1')).trips);
   assert.equal(trips.length,2);for (const t of trips) {assert.equal(t.copied,true);assert.equal(t.city.zh,'上海');assert.ok(t.stops.every(s=>s.text&&s.place));}
   assert.ok(trips.some(t=>t.stops.some(s=>s.photo)),'旅人拍的照片要跟著過來');

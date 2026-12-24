@@ -217,11 +217,27 @@ async function checkIdleRows(page,frame) {
     assert.ok(sample.bubble<0.05 && sample.voice<0.05,'Idle message moved');
     return sample.gap;
   }
+  async function checkLimit(phase) {
+    // Compare with the offset the browser can actually reach, independent
+    // of scrollHeight/clientHeight rounding or chatScroll's own state.
+    const {before,after,raw,distance,reported}=await list.evaluate(el=>{
+      const before=el.scrollTop,raw=el.scrollHeight-el.clientHeight-before;
+      const reported=WOS.chatScroll.state().gap;
+      el.scrollTo({top:el.scrollHeight,behavior:'instant'});
+      return {before,after:el.scrollTop,raw,distance:el.scrollTop-before,reported};
+    });
+    console.log('Native scroll limit ('+phase+')',JSON.stringify({before,after,raw,distance,reported}));
+    assert.ok(Math.abs(distance)<=1,'The chat did not reach the native scroll limit');
+    assert.ok(reported>=0 && Math.abs(reported-distance)<=1,'Distance cannot extend beyond the last message');
+  }
   assert.ok(Math.abs(await checkPosition('latest'))<=1);
+  await checkLimit('latest');
   const before=await voice.evaluate(el=>el.closest('.cr-row').getBoundingClientRect().height);
   await voice.click();
   await frame.waitForFunction(h=>Array.from(document.querySelectorAll('#msglist .xp-vtt')).at(-1)
     .closest('.cr-row').getBoundingClientRect().height<h-10,before);
+  assert.ok(Math.abs(await checkPosition('collapsed'))<=1);
+  await checkLimit('collapsed');
   await frame.waitForFunction(()=>Math.abs(WOS.chatScroll.state().gap)<=1);
   await page.mouse.wheel(0,-64);
   await frame.waitForFunction(()=>!WOS.chatScroll.atLatest());

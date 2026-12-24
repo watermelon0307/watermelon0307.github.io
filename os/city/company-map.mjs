@@ -13,7 +13,7 @@ import {nearest,places} from './tide-panels.mjs';
 import {harborPlan,openSignals,survey} from './harbor-model.mjs';
 import * as harbor from './harbor.mjs';
 import * as team from './relay.mjs';
-import {action as consent,activeSign,meetingAction,platform} from './meet-model.mjs';
+import {action as consent,activeSign,meetingAction,platform,districtCard} from './meet-model.mjs';
 import {uuid} from '../shared/uuid.mjs';
 import {stationPanel,route,stampFile} from './meet.mjs';
 import {gardenPanel,stationBed} from './garden.mjs';
@@ -43,6 +43,7 @@ const code={
   LINK_COAST_OPEN:'場次已更新，請重新選擇。',
   LINK_COAST_SEAT:'你已入場，請從原分頁離開，或等候四十秒。',
   LINK_COAST_FULL:'本場已有八人。',
+  LINK_COAST_PARTY_FULL:'十六個名額已滿，請等有人離場再試。',
   LINK_COAST_EMPTY:'需要至少一位可邀請的群友。',
   LINK_COAST_GONE:'已離場或同行已結束。',
   LINK_COAST_ACCESS:'已離場或同行已結束。',
@@ -165,7 +166,8 @@ export class CompanyMap extends Coast{
       case 'jobs':return team.offers(d,f,this.now);
       case 'job':return team.offer(d,this.now,jobs[f.id],this.paths.distance);
       case 'sort':return team.arrange(d,this.now,f);
-      case 'stations':case 'check-sign':case 'file-stamps':return stationPanel(d,this.now,f);
+      case 'stations':case 'check-sign':case 'file-stamps':case 'district-preview':
+        return stationPanel(d,this.now,f,typeof this.bridge.fromStation==='function');
       case 'garden':case 'check-plant':return gardenPanel(d,f,this.net.seat.name);
       case 'crew':return team.crew(d,this.now);
       case 'wave':return team.greetings();
@@ -226,6 +228,34 @@ export class CompanyMap extends Coast{
     if(f?.action==='file-stamps')f.doc=stampFile(f.mask,f.doc.id);
     super.translate();
   }
+  async carryDistrict(f){
+    const session=this.net,seat=session.seat;
+    const current=()=>!this.gone&&!this.atlas&&this.form===f&&this.sheet.open&&!document.hidden&&
+      seat&&session.seat===seat&&session.active()&&!session.writing&&
+      districtCard(session.data,f.area,f.mask);
+    const outdated=()=>this.message(t('站章已更新，請返回並重新預覽。'),true);
+    if(!current())return outdated();
+    this.saving=true;this.controls(true);
+    try{
+      // Even when a background read is already in progress, confirm
+      // against a request started after the choice, with the same seat.
+      if(session.reading)await session.reading;
+      if(this.gone)return;
+      if(!current())return outdated();
+      await session.refresh();
+      if(this.gone)return;
+      const district=current();
+      if(!district)return outdated();
+      if(!this.bridge.fromStation(district))
+        return this.message(t('無法帶回。請先回到手帳確認身分或處理待收藏的印章。'),true);
+      this.bridge.close();
+    }catch{
+      if(!this.gone&&this.form===f)this.message(t('讀寫沒有完成。請檢查可用空間或更新餘溫，再試一次。'),true);
+    }finally{
+      this.saving=false;
+      if(!this.gone)this.controls(false);
+    }
+  }
   async saveStamps(f){
     const session=this.net,seat=session.seat,doc=f.doc;
     const current=()=>!this.gone&&!this.atlas&&this.form===f&&this.sheet.open&&
@@ -274,6 +304,15 @@ export class CompanyMap extends Coast{
       }
       case 'stations':
         if(!this.atlas&&this.world.meet)return this.open('stations');
+        return;
+      case 'district-preview':{
+        const mask=this.world.meet?.stamps;
+        if(!this.atlas&&f?.action==='stations'&&this.bridge.fromStation&&districtCard(this.world,value,mask))
+          return this.open(action,null,{area:value,mask});
+        return;
+      }
+      case 'district-leave':
+        if(f?.action==='district-preview'&&f.area===value&&this.bridge.fromStation)return this.carryDistrict(f);
         return;
       case 'file-stamps':{
         const mask=this.world.meet?.stamps;

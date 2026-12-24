@@ -15,7 +15,7 @@
   var S = {
     chars: [], cid: null, ch: null, view: 'core', back: [],
     resident: [], list: [], active: [], archived: [], pending: [], history: [],
-    rules: [], unresolved: [], thread: null, facts: [], rel: null, album: null, conv: null,
+    rules: [], unresolved: [], thread: null, facts: [], rel: null, conv: null,
     filter: 'all', mat: null, q: '', page: 0, starPage: 0, sort: 'time', tl: 'month', tlSel: null, loading: true, mock: false
   };
 
@@ -90,9 +90,30 @@
   function unread(m) { return m.reviewed === 0 && status(m) === 'active'; }
   function revTag(m) { return unread(m) ? '<span class="mm-tag rev">待審核</span>' : ''; }
   // 誰看得到這一條。指定的角色被刪掉就不算在內
-  function scopeNames(m) { return (m.scopeTo || []).map(function (id) { return S.chars.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean).map(function (c) { return c.name; }); }
+  // Keep the same name labels across the picker, grant list and copy dialog.
+  // The identifier, never the label, is used for the actual operation.
+  var recipientLabels = new WeakMap();
+  function recipientName(c) {
+    if (!recipientLabels.has(S.chars)) {
+      var groups = new Map(), labels = new Map();
+      S.chars.forEach(function (row) {
+        var key = (row.name || '').trim().normalize('NFKC');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(row);
+      });
+      groups.forEach(function (group) {
+        group.forEach(function (row,i) {
+          var label = group.length > 1 ? '（同名 ' + (i+1) + '/' + group.length + '）' : '';
+          labels.set(row.id, label + (row.roleStamp?.revision ? '（已重建）' : ''));
+        });
+      });
+      recipientLabels.set(S.chars, labels);
+    }
+    return c.name + (recipientLabels.get(S.chars).get(c.id) || '');
+  }
+  function scopeNames(m) { return liveRecipients(m).map(function (id) { return S.chars.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean).map(function (c) { return recipientName(c); }); }
   function scopeText(m) {
-    var me = S.ch ? S.ch.name : 'TA';
+    var me = S.ch ? recipientName(S.ch) : 'TA';
     if (m.scope === 'me') return '只有你看得到';
     if (m.scope === 'all') return '所有角色都知道';
     if (m.scope === 'some') { var n = scopeNames(m); return n.length ? me + '、' + n.slice(0, 2).join('、') + (n.length > 2 ? ' 等 ' + (n.length + 1) + ' 位' : '') : '只有 ' + me; }
@@ -124,16 +145,46 @@
     return { longTerm: d.longTerm !== false, prefs: d.prefs !== false, share: d.share === true, sensitive: d.sensitive !== false, trace: d.trace !== false,
       recallMax: [1, 2, 3].includes(d.recallMax) ? d.recallMax : 0 };
   }
-  var prefWrites = Promise.resolve();
-  function setPref(k, v) {
-    var character = S.ch;
-    if (!character) return Promise.reject(new Error('沒有選擇角色'));
+  var prefWrites = Promise.resolve(), prefPending = new WeakMap();
+  function prefBusy(k) {
+    return prefPending.get(S.ch)?.has(k) ? ' disabled aria-busy="true"' : '';
+  }
+  function setPref(k, v, label) {
+    var character = S.ch, owner = S.owner;
+    function current() {
+      return character && S.ch === character && S.cid === character.id && !S.revoked &&
+        owner === S.owner && owner === W.draftOwner() && W.isCurrentProfile?.() !== false;
+    }
+    if (!current() || prefBusy(k)) return;
+    var stamp = character.roleStamp;
+    if (!stamp) return toast('目前無法確認角色身分，請重新開啟記憶館。');
+    // 以點選時看到的值比對。排隊期間的重新讀取不能授權覆蓋別處的新值。
+    var previous = prefs()[k], pending = prefPending.get(character) || new Set();
+    pending.add(k);
+    prefPending.set(character, pending);
+    view.querySelectorAll(k === 'recallMax' ? '[data-m="recall-max"]' : '[data-m="perm"][data-v="'+k+'"]')
+      .forEach(function (button) { button.disabled = true; button.setAttribute('aria-busy','true'); });
     var operation = prefWrites.then(async function () {
-      var p = Object.assign({}, character.data?.memoryPrefs);
-      p[k] = v;
-      var saved = await api('/api/characters/' + encodeURIComponent(character.id), { method: 'PUT', body: { data: { memoryPrefs: p } } });
-      if (saved?.data?.memoryPrefs?.[k] !== v) throw new Error('無法確認記憶權限');
-      character.data = Object.assign({}, character.data, { memoryPrefs: saved.data.memoryPrefs });
+      if (!current()) return;
+      var data = character.data;
+      var saved = await api('/api/characters/' + encodeURIComponent(character.id) + '/memory-preferences',
+        { method:'PUT', body:{ owner:owner, roleStamp:stamp, key:k, previous:previous, value:v } });
+      if (!current()) return;
+      var p = saved?.memoryPrefs;
+      if (saved?.characterId !== character.id || p?.[k] !== v ||
+          ![0,1,2,3].includes(p.recallMax) || PERMS.some(function (item) { return typeof p[item.k] !== 'boolean'; }))
+        throw new Error('無法確認記憶權限');
+      if (data !== character.data || S.loading) await reload();
+      else character.data = Object.assign({},data,{memoryPrefs:p});
+      if (current() && !S.error && prefs()[k] === v) toast(label);
+    }).catch(async function (err) {
+      if (!current()) return;
+      if (err?.data?.code === 'role_changed') return resetActor();
+      await reload();
+      if (current()) toast(err?.status === 409 ? '設定或帳號已變更，請重新確認。' : '無法確認儲存結果，請重新核對。');
+    }).finally(function () {
+      pending.delete(k);
+      if (current() && S.view === 'control' && !S.loading) repaint();
     });
     prefWrites = operation.catch(function () {});
     return operation;
@@ -171,10 +222,11 @@
 
   // ---------- 載入 ----------
   function readCharacters(signal) {
-    return api('/api/characters',{signal}).then(function (r) {
+    return api('/api/characters?view=hall',{signal}).then(function (r) {
       var list = r?.characters || r;
       if (!Array.isArray(list)) throw new Error('角色清單格式錯誤');
-      return list.filter(function (c) { return c && c.id && c.kind !== 'npc'; });
+      return list.filter(function (c) { return c && c.id && c.kind !== 'npc'; })
+        .map(({id,name,avatar,deferred,roleStamp})=>({id,name,avatar,deferred:!!deferred,roleStamp}));
     });
   }
   function loadChars() {
@@ -196,37 +248,43 @@
   var loadSequence = 0, refreshTimer, refreshPending = false;
   function readBundle(cid,signal) {
     var id = encodeURIComponent(cid);
-    return Promise.all([
-      api('/api/characters/' + id + '/memories?all=1',{signal}).catch(function () { return null; }),
-      api('/api/facts?characterId=' + id,{signal}).catch(function () { return []; }),
-      api('/api/characters/' + id + '/relationship',{signal}).catch(function () { return null; }),
-      api('/api/characters/' + id + '/album',{signal}).catch(function () { return null; }),
-      api('/api/conversations',{signal}).catch(function () { return null; }),
-      api('/api/providers',{signal}).catch(function () { return null; })
-    ]);
+    return api('/api/characters/' + id + '/memories?all=1&view=hall',{signal}).then(function (mem) {
+      // Do not combine data from another character, a stale shell or an
+      // incomplete response with this actor's permission switches.
+      var h = mem?.hall;
+      if (!h || h.characterId!==cid || !h.data || !h.relationship ||
+          !Array.isArray(h.facts) || !Array.isArray(mem.memories) ||
+          mem.memories.some(m=>m?.characterId!==cid)) return null;
+      return mem;
+    }).catch(function () { return null; });
   }
   function load(cid,prepared) {
     var sequence = ++loadSequence, owner = W.draftOwner();
     if (!cid || owner !== S.owner) return Promise.resolve(false);
     clearTimeout(refreshTimer); refreshPending = false;
     S.loading = true; S.error = '';
-    return (prepared ? Promise.resolve(prepared) : readBundle(cid)).then(function (r) {
+    return (prepared ? Promise.resolve(prepared) : readBundle(cid)).then(function (mem) {
       if (S.revoked || sequence !== loadSequence || cid !== S.cid || owner !== W.draftOwner()) return false;
-      var mem = r[0];
-      if (!Array.isArray(mem?.memories)) {
+      if (!mem?.hall || mem.hall.characterId!==cid) {
         S.loading = false;
         S.error = '暫時無法讀取記憶';
         return true;
       }
-      S.list = mem.memories.filter(m => m?.characterId === cid && m.kind !== 'dream');
+      const h=mem.hall, seen=S.ch.roleStamp;
+      if (seen && ['v','profile','revision','born'].some(k=>seen[k]!==h.roleStamp?.[k])) {
+        resetActor();
+        return false;
+      }
+      S.ch.roleStamp=h.roleStamp;
+      S.ch.data=h.data;
+      S.list = mem.memories.filter(m => m.kind !== 'dream');
       S.rules = mem.rules || []; S.unresolved = mem.unresolved || []; S.thread = mem.thread || null; S.threadStale = !!mem.threadStale; S.bond = mem.bond || null;
       S.profile = Array.isArray(mem.profile) ? mem.profile : []; S.episodes = Array.isArray(mem.episodes) ? mem.episodes : [];
       S.resident = Array.isArray(mem.resident) ? mem.resident : [];
-      S.facts = Array.isArray(r[1]) ? r[1] : [];
-      S.rel = r[2]; S.album = r[3];
-      var convs = r[4] && (r[4].conversations || r[4]);
-      S.conv = Array.isArray(convs) ? convs.filter(function (c) { return c && c.type === 'direct' && ((c.members || []).indexOf(cid) >= 0 || c.characterId === cid); })[0] || null : null;
-      S.mock = !!(r[5] && r[5].active && r[5].active.provider === 'mock');
+      S.facts = h.facts;
+      S.rel = h.relationship;
+      S.conv = h.conversationId ? { id:h.conversationId } : null;
+      S.mock = h.mock === true;
       split();
       S.loading = false;
       applyDefaultExpiry();
@@ -285,9 +343,64 @@
   function byId(id) { return S.lookup?.get(id) || null; }
 
   function initial(c) { return Array.from((c.name || '').trim())[0] || '✧'; }
+  // Large embedded portraits stay out of the picker response and S.chars.
+  // The header and each sheet own their requests. Replacing a sheet, changing
+  // actor or logging out retires its queued work as well as its in-flight read.
+  var stopHeader, stopPicker;
+  function loadPortraits(nodes, immediate) {
+    if (!nodes.length) return;
+    var owner = S.owner, ctrl = new AbortController(), pending = new Set(), busy = false, observer;
+    function current() {
+      return !ctrl.signal.aborted && !S.revoked && owner === S.owner && owner === W.draftOwner() &&
+        W.isCurrentProfile?.() !== false;
+    }
+    async function flush() {
+      if (busy || !current()) return;
+      while (pending.size && current()) {
+        var batch = [];
+        for (var node of pending) {
+          pending.delete(node);
+          if (node.isConnected && node.dataset.face) batch.push([node,node.dataset.face]);
+          if (batch.length === 8) break;
+        }
+        if (!batch.length) break;
+        busy = true;
+        try {
+          var query = batch.map(function (pair) { return '&avatar=' + encodeURIComponent(pair[1]); }).join('');
+          var rows = await api('/api/characters?view=hall' + query,{signal:ctrl.signal});
+          if (!current() || !Array.isArray(rows)) return;
+          batch.forEach(function (pair) {
+            var img = pair[0], id = pair[1], row = rows.find(function (r) { return r?.id === id; });
+            if (img.isConnected && img.dataset.face === id && typeof row?.avatar === 'string' && row.avatar) {
+              img.src = row.avatar;
+              observer?.unobserve(img.parentNode);
+            }
+          });
+        } catch (_) { /* Keep the initial if the image could not be read. */ }
+        finally { busy = false; }
+      }
+    }
+    if (immediate || !window.IntersectionObserver) {
+      nodes.forEach(function (img) { pending.add(img); });
+      flush();
+    } else {
+      observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var img = entry.target.querySelector('img[data-face]');
+          if (!img || img.hasAttribute('src')) return;
+          if (entry.isIntersecting) pending.add(img);
+          else pending.delete(img);
+        });
+        flush();
+      });
+      nodes.forEach(function (img) { observer.observe(img.parentNode); });
+    }
+    return function () { ctrl.abort(); pending.clear(); observer?.disconnect(); };
+  }
   function pickPortrait(c) {
+    var src = c.deferred ? 'data-face="' + esc(c.id) + '"' : c.avatar ? 'src="' + esc(c.avatar) + '"' : '';
     return '<i class="mm-face" aria-hidden="true" data-initial="' + esc(initial(c)) + '">' +
-      (c.avatar ? '<img loading="lazy" decoding="async" alt="" src="' + esc(c.avatar) + '">' : '') + '</i>';
+      (src ? '<img loading="lazy" decoding="async" alt="" ' + src + '>' : '') + '</i>';
   }
   // 附圖：檔案不在了（例如還原的備份沒帶到）就照實說，不留破圖
   function picTag(url, alt) { return '<img decoding="async" data-pic="' + esc(url) + '" alt="' + esc(alt || '') + '">'; }
@@ -313,20 +426,26 @@
       window.MM?.cancelObservations?.();
       closeSheet(true);
       Object.assign(S,{list:[], facts:[], rules:[], unresolved:[], episodes:[], profile:[], conv:null,
-        thread:null, rel:null, album:null, bond:null, filter:'all', mat:null, q:'', page:0, starPage:0, timePage:0, periodPage:0, pendingPage:0, archivePage:0, tlSel:null});
+        thread:null, rel:null, bond:null, filter:'all', mat:null, q:'', page:0, starPage:0, timePage:0, periodPage:0, pendingPage:0, archivePage:0, tlSel:null});
       split();
       view.replaceChildren();
       window.MM3D?.unmount();
       S.owner = W.draftOwner();
     }
-    S.cid = c.id; S.ch = c;
+    S.cid = c.id; S.ch = {...c};
     if (!prepared) try { sessionStorage.setItem('warmth.memory.char', c.id); } catch (e) { /* 略過 */ }
     document.getElementById('mname').textContent = c.name + ' 的記憶館';
     var av = document.getElementById('mav');
     av.parentElement.dataset.initial=initial(c);
     av.alt='';
+    stopHeader?.();
+    delete av.dataset.face;
     if (c.avatar) av.src=c.avatar;
     else av.removeAttribute('src');
+    if (c.deferred) {
+      av.dataset.face=c.id;
+      stopHeader=loadPortraits([av],true);
+    }
     var op = load(c.id, prepared);
     if (!view.firstChild) render();
     return op.then(function (ready) { if (!ready) return; render(true, dir); if (!prepared && !S.error && window.WarmthState) window.WarmthState.capture(c.id, '打開記憶館').catch(function () {}); });
@@ -390,8 +509,8 @@
 
   // ---------- 01 首頁：記憶核心 ----------
   VIEWS.core = function () {
-    var n = S.active.length, days = (S.rel && S.rel.days) || (S.album && S.album.days) || 1;
-    var h = (window.MMShore ? window.MMShore.html() : '') + '<section class="mm-core"><div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div>' +
+    var n = S.active.length, days = (S.rel && S.rel.days) || 1;
+    var h = (window.MMShore ? window.MMShore.html() : '<template id="mm-wait-shore"></template>') + '<section class="mm-core"><div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div>' +
       '<p class="mm-hint" id="mhint">滑動旋轉 · 點展品展開 · 雙指進入星圖</p>' +
       '<div class="mm-coremeta">' +
       '<p class="mm-count"><b>' + n + '</b> 段記憶 · 相識 <b>' + days + '</b> 天' + (S.pending.length ? ' · <b>' + S.pending.length + '</b> 段等你同意' : '') + '</p></div></section>';
@@ -414,7 +533,7 @@
     var recent = S.active.slice().sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 3);
     h += '<div class="mm-secthead"><h2>最近收進來的</h2></div>';
     h += recent.length ? '<div class="mm-list">' + recent.map(card).join('') + '</div>' : emptyBox();
-    h += (window.MMShore ? window.MMShore.recalls() : '') + carry();
+    h += (window.MMShore ? window.MMShore.recalls() : '<template id="mm-wait-recalls"></template>') + carry();
     if (S.mock) h += '<p class="mm-note">現在沒有設定 AI 模型，TA 只能用簡單的規則記下「我喜歡…」這類句子。到「設定 → AI」接上模型，記憶會更完整。</p>';
     return h;
   };
@@ -697,7 +816,8 @@
   function snapshot(m) {
     if (!m) return undefined;
     var {kind, content, state, importance, pinned, resolved, title, brief, scope, image, imageName} = m;
-    return {kind, content, state:state || '', importance, pinned, resolved, title, brief, scope, image, imageName};
+    return {kind, content, state:state || '', importance, pinned, resolved, title, brief, scope, image, imageName,
+      scopeTo:m.scopeTo||[],scopeRoles:m.scopeRoles||[]};
   }
   function openMerge(m) {
     if (!mergeable(m,meta())) return toast('請選擇未鎖定的使用中記憶');
@@ -729,15 +849,23 @@
       v === '' ? '只有 ' + n + ' 記得，其他角色不會知道。' :
       (v === 'all' ? '你的每一位角色聊到相關的事時都可能想起。' : '選到的角色聊到相關的事時可能想起。') + 'TA 們知道這是從 ' + n + ' 那裡來的，不會當成自己經歷過。';
   }
+  function liveRecipients(m) {
+    return (m?.scopeTo || []).filter(function (id) {
+      var ch = S.chars.find(function (c) { return c.id === id; });
+      if (!ch) return false;
+      var saved = m.scopeRoles?.find(function (r) { return r.id === id; })?.roleStamp;
+      return ['v','profile','born','revision'].every(function (k) { return saved?.[k] === ch.roleStamp?.[k]; });
+    });
+  }
   function scopeField(m) {
-    var on = prefs().share, others = S.chars.filter(function (c) { return c.id !== S.cid; }), v = (m && m.scope) || '', to = (m && m.scopeTo) || [];
+    var on = prefs().share, others = S.chars.filter(function (c) { return c.id !== S.cid; }), v = (m && m.scope) || '', to = liveRecipients(m);
     return '<div class="mm-seg" id="me-scope" role="radiogroup" aria-label="誰看得到">' + SCOPES.map(function (s) {
       var off = (s[0] === 'some' || s[0] === 'all') && s[0] !== v && (!on || !others.length);
       return '<button type="button" class="mm-chip' + (s[0] === v ? ' on' : '') + '" role="radio" aria-checked="' + (s[0] === v) + '" data-v="' + s[0] + '"' + (off ? ' disabled' : '') + '>' + (s[0] ? s[1] : '只有 ' + esc(S.ch.name)) + '</button>';
     }).join('') + '</div><p class="mm-scopehint" id="me-scopehint">' + esc(scopeHint(v)) + '</p>' +
       (!others.length ? '<p class="mm-scopehint">還沒有其他角色，所以現在只能選這兩種。</p>' : !on ? '<p class="mm-scopehint">要讓別的角色也知道，先到「記憶管理」打開「跨角色記憶共享」。</p>' : '') +
       '<div class="mm-scopeto" id="me-scopeto"' + (v === 'some' ? '' : ' hidden') + '>' + others.map(function (c) {
-        return '<button type="button" class="mm-pick" role="checkbox" aria-checked="' + to.includes(c.id) + '" data-to="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(c.name) + '</b></span><i class="mm-check" aria-hidden="true"></i></button>';
+        return '<button type="button" class="mm-pick" role="checkbox" aria-checked="' + to.includes(c.id) + '" data-to="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(recipientName(c)) + '</b></span><i class="mm-check" aria-hidden="true"></i></button>';
       }).join('') + '</div>';
   }
   function bindScope() {
@@ -753,7 +881,9 @@
   function readScope() {
     var on = document.querySelector('#me-scope .on'); if (!on) return {};
     var v = on.dataset.v;
-    return { scope: v, scopeTo: v === 'some' ? Array.from(document.querySelectorAll('#me-scopeto [aria-checked="true"]')).map(function (b) { return b.dataset.to; }) : [] };
+    var scopeTo = v === 'some' ? Array.from(document.querySelectorAll('#me-scopeto [aria-checked="true"]')).map(function (b) { return b.dataset.to; }) : [];
+    var scopeRoles = S.chars.filter(c=>c.roleStamp && scopeTo.includes(c.id)).map(c=>({id:c.id,roleStamp:c.roleStamp}));
+    return { scope:v, scopeTo, scopeRoles };
   }
   function openScope(m) {
     openSheet('<p class="mm-st">這段記憶誰看得到？</p><div class="mm-quote">' + esc(m.title || m.content) + '</div><div class="mm-field">' + scopeField(m) + '</div>' +
@@ -886,8 +1016,8 @@
       return;
     }
     var others = S.chars.filter(function (c) { return c.id !== S.cid; });
-    var h = '<p class="mm-st">讓誰也記得這件事？</p><p class="mm-note" style="margin:8px 0 4px">只會分享這一段，對方收到的是「你親自告訴 TA 的」版本。</p>';
-    h += others.map(function (c) { return '<button class="mm-pick" data-m="share-to" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(c.name) + '</b><small>選擇並核對</small></span></button>'; }).join('') || '<p class="mm-note">還沒有其他角色。</p>';
+    var h = '<p class="mm-st">讓誰也記得這件事？</p><p class="mm-note" style="margin:8px 0 4px">這會複製一份獨立記憶。日後關閉共享，對方仍會保有副本。</p>';
+    h += others.map(function (c) { return '<button class="mm-pick" data-m="share-to" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(recipientName(c)) + '</b><small>選擇並核對</small></span></button>'; }).join('') || '<p class="mm-note">還沒有其他角色。</p>';
     openSheet(h, '分享記憶');
     sheetCtx = { mem: m };
   }
@@ -1094,7 +1224,8 @@
   function timeEvents() {
     var ev = S.active.map(function (m) { return { at: m.createdAt, m: m }; });
     ((S.rel && S.rel.log) || []).forEach(function (l) { ev.push({ at: l.at, rel: l }); });
-    ((S.album && S.album.cards) || []).forEach(function (c) { if (c && c.at) ev.push({ at: c.at, card: c }); });
+    // A milestone is already in S.active. Keep one entry at its original
+    // creation time, with the same visibility as the memory itself.
     return ev.sort(function (a, b) { return b.at - a.at; });
   }
   VIEWS.time = function () {
@@ -1120,9 +1251,12 @@
     var nav=pager('time-page',S.timePage,sel.length,PAGE_SIZE,'事件');
     h+=nav+'<div class="mm-tl">';
     h += sel.slice(PAGE_SIZE*S.timePage,PAGE_SIZE*(S.timePage+1)).map(function (e) {
-      if (e.m) return '<div class="mm-tli" style="--mat:' + CAT[category(e.m)].c + '"><div class="when">' + fmtFull(e.at) + '</div>' + card(e.m) + '</div>';
+      if (e.m) {
+        const title=!locked(e.m) && e.m.card?.title;
+        const badge=title && title!==e.m.title ? ' · '+esc(title) : '';
+        return '<div class="mm-tli" style="--mat:' + CAT[category(e.m)].c + '"><div class="when">' + fmtFull(e.at) + badge + '</div>' + card(e.m) + '</div>';
+      }
       if (e.rel) return '<div class="mm-tli" style="--mat:#E8D1A4"><div class="when">' + fmtFull(e.at) + '</div><div class="mm-ev"><b>關係</b>　' + esc(e.rel.reason || '') + (e.rel.delta ? '（' + (e.rel.delta > 0 ? '+' : '') + e.rel.delta + '）' : '') + '</div></div>';
-      return '<div class="mm-tli" style="--mat:#CDB9F4"><div class="when">' + fmtFull(e.at) + '</div><div class="mm-ev"><b>' + esc(e.card.title || '回憶卡') + '</b>　' + esc(e.card.line || '') + '</div></div>';
     }).join('');
     h += '</div>'+nav;
     return h;
@@ -1147,10 +1281,10 @@
     h += '<div class="mm-stats"><div><b>' + S.active.length + '</b><small>記憶</small></div><div><b>' + S.archived.length + '</b><small>封存</small></div><div><b>' + S.pending.length + '</b><small>等你同意</small></div></div>';
     h += '<section class="mm-panel"><h3>角色一致性</h3><button class="mm-btn" data-m="lab">防 OOC 實驗室 · 人工比較</button></section>';
     h += '<section class="mm-panel"><h3>記憶權限</h3>' + PERMS.map(function (p) {
-      return '<button class="mm-tog" role="switch" aria-checked="' + !!pf[p.k] + '" data-m="perm" data-v="' + p.k + '"><span class="tx"><b>' + p.zh + '</b><small>' + p.sub + '</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
+      return '<button class="mm-tog" role="switch" aria-checked="' + !!pf[p.k] + '" data-m="perm" data-v="' + p.k + '"' + prefBusy(p.k) + '><span class="tx"><b>' + p.zh + '</b><small>' + p.sub + '</small></span><span class="mm-sw2" aria-hidden="true"></span></button>';
     }).join('') + '</section>';
     h += '<section class="mm-panel" id="mm-recall"><h3>聊天時想起記憶</h3><div class="mm-line"><span class="tx">每輪最多想起幾條<small>' + recallHint(pf.recallMax) + '</small></span></div><div class="mm-seg wk-cap-soft" data-wk-capsule="mm-rmax" role="radiogroup" aria-label="每輪最多想起幾條" style="padding:0 0 14px">' +
-      [[0, '自動'], [1, '1 條'], [2, '2 條'], [3, '3 條']].map(function (o) { return '<button class="mm-chip' + (pf.recallMax === o[0] ? ' on' : '') + '" role="radio" aria-checked="' + (pf.recallMax === o[0]) + '" data-m="recall-max" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+      [[0, '自動'], [1, '1 條'], [2, '2 條'], [3, '3 條']].map(function (o) { return '<button class="mm-chip' + (pf.recallMax === o[0] ? ' on' : '') + '" role="radio" aria-checked="' + (pf.recallMax === o[0]) + '" data-m="recall-max" data-v="' + o[0] + '"' + prefBusy('recallMax') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
       '<div class="mm-line"><span class="tx">收藏的記憶每輪都帶著<small>' + S.resident.length + '／20 條，不算在上面的數量裡</small></span><button class="mm-btn" data-m="see-pinned">看收藏</button></div>' +
       (unreadCount() ? '<div class="mm-line"><span class="tx">待審核<small>' + esc(S.ch.name) + ' 自己寫下、你還沒看過的 ' + unreadCount() + ' 條</small></span><button class="mm-btn" data-m="see-review">去看看</button></div>' : '') + '</section>';
     S.pendingPage=section(S.pendingPage,S.pending.length,PAGE_SIZE);
@@ -1570,15 +1704,19 @@
   var sheetTimer;
   function openSheet(html, label) {
     clearTimeout(sheetTimer);
+    stopPicker?.();
     sheetCtx = {};
     sheetWrap.inert = false;
     sheetWrap.hidden = false; sheetWrap.classList.remove('out');
     sheetWrap.innerHTML = '<div class="mm-dim" data-m="close"></div><div class="mm-sheet" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '"><div class="mm-grab"></div><div class="mm-sbody">' + html + '</div></div>';
+    stopPicker=loadPortraits(sheetWrap.querySelectorAll('img[data-face]'),false);
   }
   function closeSheet(immediate) {
     if (sheetWrap.hidden || (sheetCtx.pending && !immediate)) return;
     clearTimeout(sheetTimer);
     sheetCtx = {};
+    stopPicker?.();
+    stopPicker=null;
     sheetWrap.inert = true;
     sheetWrap.classList.add('out');
     function finish() {
@@ -1673,7 +1811,7 @@
       case 'scope-save': {
         var sc = readScope();
         if (sc.scope === 'some' && !sc.scopeTo.length) { document.getElementById('me-error').textContent = '請選至少一位看得到的角色。'; return; }
-        return mutateMemory(b, m, '', { method: 'PUT', body: { characterId: S.cid, original: snapshot(m), scope: sc.scope, scopeTo: sc.scopeTo } }, r => r.scope === 'me' ? '收起來了，只有你看得到' : '現在' + scopeText(r) + (r.scope === 'all' ? '' : '知道這件事'));
+        return mutateMemory(b, m, '', { method: 'PUT', body: { characterId: S.cid, original: snapshot(m), ...sc } }, r => r.scope === 'me' ? '收起來了，只有你看得到' : '現在' + scopeText(r) + (r.scope === 'all' ? '' : '知道這件事'));
       }
       case 'review': return mutateMemory(b, m, '', { method: 'PUT', body: { characterId: S.cid, reviewed: true } }, () => '看過了');
       case 'review-all': {
@@ -1690,12 +1828,7 @@
       case 'see-review': case 'see-pinned': S.filter = a === 'see-review' ? 'review' : 'pinned'; S.mat = null; S.q = ''; S.page = 0; go('gallery'); return;
       case 'recall-max':
         if (prefs().recallMax === +v) return;
-        setPref('recallMax', +v).then(function () {
-          if (factOwner !== S.cid) return;
-          if (S.view === 'control') render();
-          toast(+v ? '每輪最多想起 ' + v + ' 條' : '每輪想起幾條由 TA 決定');
-        }, function () { if (factOwner === S.cid) toast('沒有存成功，請重試。'); });
-        return;
+        return setPref('recallMax', +v, +v ? '每輪最多想起 ' + v + ' 條' : '每輪想起幾條由 TA 決定');
       case 'pin': case 'past':
         return mutateMemory(b,m,'',{method:'PUT',body:{characterId:S.cid,original:snapshot(m),
           ...(a==='pin'?{pinned:!m.pinned}:{resolved:!m.resolved})}},r=>a==='pin'?
@@ -1722,9 +1855,9 @@
       case 'share-to':
         var to = S.chars.filter(function (c) { return c.id === id; })[0];
         if (!prefs().share || !to) return toast('分享權限或接收角色已更動');
-        if (!confirm('把這段記憶複製給「' + to.name + '」？\\n' + m.content + (m.state ? '\\n' + m.state : ''))) return;
-        return mutateMemory(b,m,'/share',{body:{characterId:S.cid,recipient:id,confirmed:true,original:snapshot(m)}},
-          r=>r.duplicate?'對方已有相同記憶':'已分享給 '+to.name);
+        if (!confirm('把這段記憶複製給「' + recipientName(to) + '」？\n關閉共享不會收回副本。\n' + m.content + (m.state ? '\n' + m.state : ''))) return;
+        return mutateMemory(b,m,'/share',{body:{characterId:S.cid,recipient:id,recipientStamp:to.roleStamp,confirmed:true,original:snapshot(m)}},
+          r=>r.duplicate?'對方已有相同記憶':'已複製給 '+recipientName(to));
       case 'expiry': openExpiry(m); return;
       case 'exp-set':
         var mt = meta(); mt.exp = mt.exp || {};
@@ -1761,15 +1894,7 @@
       case 'lab': openLab(); return;
       case 'perm':
         var nv = b.getAttribute('aria-checked') !== 'true';
-        b.disabled = true;
-        setPref(v, nv).then(function () {
-          if (factOwner !== S.cid) return;
-          b.setAttribute('aria-checked', String(nv));
-          toast((PERMS.find(function (p) { return p.k === v; }) || {}).zh + (nv ? '：開' : '：關'));
-        }, function () {
-          if (factOwner === S.cid) toast('沒有存成功，請重試。');
-        }).finally(function () { b.disabled = false; });
-        return;
+        return setPref(v, nv, (PERMS.find(function (p) { return p.k === v; }) || {}).zh + (nv ? '：開' : '：關'));
       case 'defexp': var mt2 = meta(); mt2.defExp = +v; mt2.seen = Date.now(); if (!saveMeta(mt2)) return toast('儲存期限失敗'); render(); toast(+v ? '新記憶會保存 ' + v + ' 天' : '新記憶永久保存'); return;
       case 'fact': editFact(v); return;
       case 'fact-restore': {
@@ -1820,7 +1945,7 @@
   }
   function pickChar() {
     var h = '<p class="mm-st">要走進誰的記憶館？</p>' + S.chars.map(function (c) {
-      return '<button class="mm-pick' + (c.id === S.cid ? ' on' : '') + '" data-m="pick-char" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(c.name) + '</b><small>' + (c.id === S.cid ? '你在這裡' : '走進去') + '</small></span></button>';
+      return '<button class="mm-pick' + (c.id === S.cid ? ' on' : '') + '" data-m="pick-char" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(recipientName(c)) + '</b><small>' + (c.id === S.cid ? '你在這裡' : '走進去') + '</small></span></button>';
     }).join('');
     openSheet(h, '選擇角色');
   }
@@ -1933,13 +2058,13 @@
       if (!actor || !pass) return receiptNotice('memoryGone');
       var prepared=await readBundle(actor.id,job.signal);
       if (!live()) return;
-      if (!Array.isArray(prepared[0]?.memories)) return receiptNotice('error');
+      if (!Array.isArray(prepared?.memories)) return receiptNotice('error');
       if (savedSequence!==loadSequence || blocked()) return receiptNotice('memoryInUse');
       var exact=await call('resolve',pass);
       pass=null;
       if (!live()) return;
       if (savedSequence!==loadSequence || blocked()) return receiptNotice('memoryInUse');
-      var m=prepared[0].memories.find(item=>item.id===exact.id);
+      var m=prepared.memories.find(item=>item.id===exact.id);
       var mt=ls('warmth.mem.meta.'+actor.id)||{}, expiry=mt.exp?.[exact.id];
       if (!m || m.characterId!==actor.id || exact.actor!==actor.id || m.supersededBy || m.retracted ||
         m.state==='待你同意' || mt.locks?.[m.id] || expiry>0 && expiry<=Date.now() ||
@@ -1987,22 +2112,34 @@
   if (W.onVisibility) W.onVisibility(activateReceipt);
   else activateReceipt(true);
   window.addEventListener('pagehide',stopReceipt);
-  function revoke() {
+  function clearHall() {
     stopReceipt();
-    if (S.revoked) return;
-    S.revoked = true;
     window.MM?.cancelObservations?.(true);
     ++loadSequence;
     clearTimeout(refreshTimer);
     closeSheet(true);
     window.MM3D?.unmount();
     Object.assign(S,{cid:null,ch:null,list:[],chars:[],facts:[],rules:[],unresolved:[],episodes:[],profile:[],
-      conv:null,rel:null,album:null,thread:null,bond:null,tlSel:null,q:'',view:'core',back:[],owner:W.draftOwner()});
+      conv:null,rel:null,thread:null,bond:null,tlSel:null,q:'',view:'core',back:[],owner:W.draftOwner()});
     split();
     document.getElementById('mname').textContent = '記憶館';
+    stopHeader?.(); stopHeader=null;
+    delete document.getElementById('mav').dataset.face;
     document.getElementById('mav').removeAttribute('src');
     delete document.getElementById('mav').parentElement.dataset.initial;
     toastEl.replaceChildren();
+  }
+  function resetActor() {
+    if (S.revoked) return;
+    clearHall();
+    S.loading=false;
+    S.error='角色資料已變更，請重新讀取。';
+    render();
+  }
+  function revoke() {
+    if (S.revoked) return;
+    S.revoked = true;
+    clearHall();
     view.innerHTML='<div class="mm-empty" role="status" style="margin-top:140px">帳號已切換，請重新開啟記憶館。<div><button class="mm-btn" data-m="back">返回</button></div></div>';
   }
   W.onOwnerChange?.(revoke);

@@ -8,7 +8,7 @@ const api='/api/core/widgets';
 let model=null,draft=null,alive=true,visible=false,pending=false,writing=false,turn=0,columns=2;
 // Only an explicit visit to a different layout pins the request to a desk.
 // A coalesced storage event must never restore the last active desk.
-let requested;
+let requested,review=null,conflict=false;
 let drag=null,token=null,timer=0,clean=false,fetchTimer=0;
 const live=()=>alive&&visible&&W.isCurrentProfile();
 const selected=()=>draft||model?.board;
@@ -42,10 +42,14 @@ function error(e){
   const reason=e?.data?.error||e.message;
   if(reason==='profile_changed'||!W.isCurrentProfile())return retire();
   status(t(errors[reason]||'無法更新，請重新整理後再試。'),true);
-  if(reason==='board_changed'&&draft)
-    status(t('其他視窗已變更布局。這裡的草稿仍保留，取消後可讀取最新布局。'),true);
+  if(reason==='board_changed'&&draft){
+    conflict=true;
+    menuView();
+    status(t('另一個視窗已儲存變更。草稿仍在，可以先比對。'),true);
+  }
 }
 function hideDialog(){
+  review=null;
   if(modal.open)modal.close();info.replaceChildren();alert.textContent='';token=null;
 }
 function conceal(){
@@ -73,6 +77,7 @@ function menuView(){
     ${draft?h`<div>${btn('cancel',t('取消'))} ${btn('save',t('儲存'),'',false,'main')}</div>`:
       h`<div>${btn('edit',t('編排'),'',false,'main')}</div>`}</div>
     ${draft?h`<p>${t('拖動六點把手或使用方向鍵排序。變更會在儲存後生效。')}</p>`:''}
+    ${draft&&conflict?h`<div class="revision">${btn('compare',t('比對排列'))}</div>`:''}
     ${pick!==active?h`<p>${t('正在編排其他桌面，私人內容已隱藏。')}</p>`:''}`);
 }
 function layout(){
@@ -151,7 +156,7 @@ async function write(cmd){
   try{
     result=await W.api(api,{body:{desk:id,revision,...cmd}});
     if(!alive)return;
-    hideDialog();draft=null;
+    hideDialog();draft=null;conflict=false;
     if(live())model=result;
   }catch(e){if(alive)error(e);}
   finally{
@@ -168,6 +173,91 @@ function sheet(body) {
   if(!modal.open)modal.showModal();
   const close=$('#info [data-do=close]');
   if(close)close.focus();
+}
+// Only the arranged card kinds and sizes enter this review. Unsaved
+// edits, the proposed order and decisions stay in this view.
+function describe(items) {
+  return items.length?items.map(({kind,size},i)=>h`<span class="piece">${title(kind)} · ${title(size)}${i+1<items.length?' → ':''}</span>`):t('空白桌面');
+}
+function redrawReview(){
+  if(!review||!draft||!live())return;
+  const {board,choices}=review;
+  const plan=core.combine(model.board.items,draft.items,board.items,choices);
+  const pick=(kind,label,a,b)=>h`<fieldset><legend>${label}</legend>
+    ${[['draft',a],['saved',b]].map(([id,value])=>h`<label>
+      <input type="radio" name="select-${kind}" data-choice="${kind}" value="${id}" ${choices[kind]===id?h`checked`:''}>
+      <span>${kind==='order'?value:t(id==='draft'?'我的草稿':'已儲存')+' · '+value}</span>
+    </label>`)}</fieldset>`;
+  const state=size=>size?title(size):t('移除');
+  const result=$('#changes');
+  set(result,h`${plan.conflicts.map(x=>pick(x.kind,title(x.kind),state(x.draft),state(x.saved)))}
+    ${plan.order?h`<p>${t('兩種順序無法同時保留。選一種順序，其餘卡片會接在最後。')}</p>
+      ${pick('order',t('卡片順序'),t('草稿優先'),t('已儲存的順序優先'))}`:''}
+    <div class="outcome" aria-live="polite">
+      <b>${t('合併預覽')}</b>
+      <p>${plan.items?describe(plan.items):t('請逐項選擇要保留的版本。')}</p>
+    </div>`);
+  $('#info [data-do="use-merge"]').disabled=!plan.items;
+}
+info.addEventListener('change',e=>{
+  const key=e.target.dataset.choice;
+  if(!key||!review||pending||!live()||!draft||(!core.kinds.includes(key)&&key!=='order'))return;
+  if(!['draft','saved'].includes(e.target.value))return;
+  review.choices[key]=e.target.value;
+  if(key!=='order')delete review.choices.order;
+  redrawReview();
+  info.querySelector('[data-choice="'+key+'"]:checked')?.focus({preventScroll:true});
+});
+async function compareBoard(apply=false){
+  if(!draft||!conflict||!live()||pending||writing||(apply&&!review))return;
+  const local=draft,desk=local.id,mine=++turn;
+  const seen=review;
+  const current=()=>mine===turn&&live()&&draft===local&&(!apply||review===seen);
+  const stale=()=>Object.assign(Error('board_changed'),{data:{error:'board_changed'}});
+  pending=true;busy();status(t('載入中…'));
+  try{
+    // No preview=1. The latest version is read again before adopting a
+    // suggestion. A subsequent save also compares the exact starting list.
+    const latest=await W.api(api+'?desk='+encodeURIComponent(desk));
+    if(!current())return;
+    const board=latest.board;
+    if(board?.id!==desk||!Number.isSafeInteger(board.revision)||board.revision<0)throw stale();
+    const safeBoard={id:desk,revision:board.revision,items:core.layout(board.items)};
+    if(apply){
+      if(seen.board.revision!==board.revision||
+          JSON.stringify(seen.board.items)!==JSON.stringify(safeBoard.items))throw stale();
+      const plan=core.combine(model.board.items,local.items,safeBoard.items,seen.choices);
+      if(!plan.items)throw stale();
+      hideDialog();
+      model={...latest,board:safeBoard,data:{}};
+      draft={id:desk,revision:board.revision,items:plan.items};
+      conflict=false;
+      draw();
+      status(t('合併結果已放進草稿。確認後再按儲存。'));
+      return;
+    }
+    review={board:safeBoard,choices:{}};
+    const name=latest.desks.find(d=>d.id===desk)?.name;
+    status();
+    sheet(h`<div class="compare"><h2 id="prompt">${t('比對排列')} · ${name}</h2>
+      <p>${t('只合併大小和順序，顯示權限維持不變。')}</p>
+      <div class="pair"><b>${t('我的草稿')} · v${local.revision}</b>
+      <p>${describe(local.items)}</p><b>${t('已儲存')} · v${board.revision}</b>
+      <p>${describe(safeBoard.items)}</p></div>
+      <div id="changes"></div>
+      <div class="actions">${btn('close',t('繼續編排'))}${btn('use-merge',t('放進草稿'),'',true,'main')}</div></div>`);
+    redrawReview();
+    modal.scrollTop=0;
+  }catch(e){
+    if(current()){hideDialog();error(e);}
+  }finally{
+    if(mine===turn){
+      pending=false;busy();
+      if(apply&&!conflict)$button('save','')?.focus({preventScroll:true});
+      else if(review)$('#info [data-do=close]')?.focus({preventScroll:true});
+      else if(conflict)$button('compare','')?.focus({preventScroll:true});
+    }
+  }
 }
 function permissions(){
   if(!model||draft)return;
@@ -263,7 +353,7 @@ menu.addEventListener('change',e=>{
   }
 });
 function cancel(){
-  if(writing)return false;
+  if(writing||pending&&draft)return true;
   if(modal.open){
     hideDialog();
     if(clean||!grid.children.length)refresh();
@@ -282,19 +372,21 @@ function cancel(){
 async function run(cmd,k){
   if(writing||pending||!live()||!model)return;
   if(cmd==='close'||cmd==='cancel')return cancel();
-  if(cmd==='discard'){hideDialog();draft=null;refresh();return;}
+  if(cmd==='discard'){hideDialog();draft=null;conflict=false;refresh();return;}
   if(cmd==='current'){requested=undefined;conceal();return refresh();}
   if(cmd==='pin')return model.shortcut?access('shortcut',false):grant('shortcut');
   if(cmd==='allow')return grant(k);
   if(cmd==='grant')return access(k,true);
   if(cmd==='deny')return access(k,false);
   if(cmd==='edit'){
-    draft=structuredClone(model.board);model.data={};status();draw();return;
+    conflict=false;draft=structuredClone(model.board);model.data={};status();draw();return;
   }
   if(cmd==='open'&&Object.hasOwn(route,k))return W.go(route[k],$button('open',k));
   if(!draft)return;
   const i=draft.items.findIndex(x=>x.kind===k);
-  if(cmd==='save')return write({op:'layout',items:core.layout(draft.items)});
+  if(cmd==='compare')return compareBoard();
+  if(cmd==='use-merge')return compareBoard(true);
+  if(cmd==='save')return write({op:'layout',items:core.layout(draft.items),before:core.layout(model.board.items)});
   if(cmd==='add'&&core.kinds.includes(k)&&i<0){
     draft.items.push({kind:k,size:['clock','month'].includes(k)?'s':'m'});
     draw();grid.querySelector('[data-drag="'+k+'"]')?.focus();return;

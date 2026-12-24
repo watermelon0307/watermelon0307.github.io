@@ -9,7 +9,7 @@ import { withAngel } from './angel-fixture.mjs'
 const source=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8')
 const marker='e.scheduler.start(5e3)'
 assert.equal(source.split(marker).length,2)
-const body=source.replace(marker,'void 0')
+const body=source.replace(marker,'window.roleTimeTest={Cc,uNA,ywNowSched,zA}')
 const mode=process.env.CLOCK_CASE||'across'
 const viewport={width:Number(process.env.CLOCK_WIDTH||390),height:Number(process.env.CLOCK_HEIGHT||844)}
 const dir=process.env.CLOCK_SHOTS
@@ -82,14 +82,28 @@ await withAngel(async page=>{
     sim.now=Date.parse(now)
     db.setSetting('social:roster',{off:[],npc:[]})
     db.setSetting('yw:lifeShare',{todos:false})
-    for(const id of ['reader','guest']){
-      angelAdd(id,{timezone:zone,...(mode==='guard'?{birthday:'2001-02-01'}:{}),likes:['閱讀'],privacyLock:{phone:false,diary:mode!=='diary'}})
-      db.run('UPDATE characters SET name=? WHERE id=?',id==='reader'?'黎安':'以晴',id)
+    // Taipei 02:30 is a valid slot even when the device skips 02:00.
+    // Two awake roles have opposite commitments. The third is asleep and
+    // must not reply just because the organiser is awake in New York.
+    const spring=mode==='spring'
+    const members=spring?['reader','guest','writer']:['reader','guest']
+    const early={wake:'01:00',work:'03:30',lunch:'08:00',off:'12:00',sleep:'17:00'}
+    for(const id of members){
+      const routine=spring&&id!=='guest'?{routine:early}:{}
+      angelAdd(id,{timezone:zone,...routine,...(mode==='guard'?{birthday:'2001-02-01'}:{}),likes:['閱讀'],privacyLock:{phone:false,diary:mode!=='diary'}})
+      db.run('UPDATE characters SET name=? WHERE id=?',id==='reader'?'黎安':id==='writer'?'青樹':'以晴',id)
       await api('characters/'+id+'/state')
     }
     db.run("DELETE FROM daily WHERE kind='schedule' AND ref=?", 'reader')
     const times=['spring','gap'].includes(mode)?['01:15','02:30','03:30']:['08:15','09:15','12:30']
     const entries=times.map((time,i)=>({time,source:'weekly',activity:['早餐','看書','走到公園'][i],place:['廚房','書房','河堤'][i],inner:'PRIVATE_THOUGHT'}))
+    if(spring){
+      entries[2].activity='上班'
+      entries[2].place='公司'
+      const reverse=entries.map((item,i)=>({...item,activity:['早餐','上班','看書'][i]}))
+      db.run("DELETE FROM daily WHERE kind='schedule' AND ref='writer'")
+      db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule','writer',?)",day,JSON.stringify(reverse))
+    }
     db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule','reader',?)",day,JSON.stringify(entries))
     if(mode==='edge')entries[0].time='00:15'
     if(mode==='edge')db.run("UPDATE daily SET data=? WHERE kind='schedule' AND ref='reader' AND date=?",JSON.stringify(entries),day)
@@ -100,7 +114,7 @@ await withAngel(async page=>{
     if(!['gap','fold','edge'].includes(mode)){
       await api('an/tick',{syncOnly:true,sync:true})
       await api('an/cfg',{ai:false,freq:'normal',participate:true})
-      const club=await api('an/community',{name:'讀書會',topic:'閱讀',members:['reader','guest']})
+      const club=await api('an/community',{name:'讀書會',topic:'閱讀',members})
       event=(await api('an/post',{event:true,community:club.id,vis:'public',title:'海邊的小書店',text:'PRIVATE_POST',startsAt:sim.now+1800000,durationMin:60})).event
     }
     const reminders=mode==='fold'?[['第一班車',60],['第二班車',90]]:[['帶手作書',mode==='edge'?30:60]]
@@ -119,7 +133,8 @@ await withAngel(async page=>{
     }
     const edge=mode==='edge'?await api('life/calendar?char=reader&from=2027-02-27&to=2027-02-27'):null
     const earlier=await api(entry+new Date(Date.parse(day+'T00:00Z')-3600000).toISOString().slice(0,7)+'&clock=role')
-    return {one,two,earlier,event,edge,calls:sim.calls,delta:changes()-n,entries,
+    const answers=spring?db.all("SELECT account,state FROM an_rsvp WHERE event=? AND gen='sys' ORDER BY account",event):null
+    return {one,two,earlier,event,edge,answers,calls:sim.calls,delta:changes()-n,entries,
       original:JSON.parse(db.get("SELECT data FROM daily WHERE kind='schedule' AND ref='reader' AND date=?",day).data)}
   },{zone,now,day,month,mode})
   const {one,two,earlier,event,calls,delta}=result
@@ -142,11 +157,32 @@ await withAngel(async page=>{
     assert.equal(reminders.length,1)
   }
   if(mode==='spring'){
+    assert.deepEqual(result.answers,[{account:'reader',state:'yes'},{account:'writer',state:'no'}])
     assert.equal(one.items.find(x=>x.kind==='social')?.time,'02:30')
     assert.equal(social[0].time,'02:30')
     assert.deepEqual(social[0].clock,{date:'2027-03-13',time:'13:30',here:-300,there:480})
     assert.equal(schedule.rows[1].time,'02:30')
     assert.deepEqual(schedule.rows[1].clock,social[0].clock)
+    const ready=await page.evaluate(async()=>{
+      const app=YWVecMemApp, {Cc,uNA,ywNowSched,zA}=roleTimeTest
+      const start=sim.now, count=()=>app.db.get('SELECT total_changes() n').n, before=count()
+      const rows=[]
+      try{
+        for(const minute of [30,90]){
+          sim.now=start+minute*60000
+          const v=await api('characters/reader/schedule?peek=1')
+          const widget=await api('widget/reader?view=activity')
+          rows.push([v.date,v.clock,v.now,widget.activity?.activity,
+            ywNowSched(app,zA(app.db,'reader'))?.activity,
+            await Cc(app,'reader'),uNA(app,'reader')])
+        }
+      }finally{sim.now=start}
+      return {rows,delta:count()-before,calls:sim.calls}
+    })
+    assert.deepEqual(ready,{delta:0,calls:0,rows:[
+      [day,'02:30','02:30','看書','看書','看書（書房）','3/14 02:30'],
+      [day,'03:30','03:30','上班','上班','上班（公司）','3/14 03:30']
+    ]})
   }else if(mode==='gap'){
     assert.equal(schedule.clockGap,true)
     assert.deepEqual(schedule.rows.map(x=>x.time),['01:15','03:30'])

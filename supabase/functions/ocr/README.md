@@ -1,5 +1,7 @@
 # 餘溫圖片文字辨識後端
 
+> 2026-12-24 起網頁不再使用：照片直接交給看得懂圖的模型。程式先留著，已部署的那一份還沒有下架。
+
 第 4 版把同一個帳號的請求去重、60 秒滾動上限及台北日期上限交給資料庫。收據表不保存圖片、圖片雜湊、辨識文字、登入憑證或 Google 金鑰。
 
 ## 啟用順序
@@ -40,6 +42,4 @@
 
 ```sh
 node tools/cloud-save-test/ocr-receipts.test.mjs
-node tools/cloud-save-test/ocr-privacy.e2e.mjs
-node tools/cloud-save-test/ocr-wire.e2e.mjs
 ```

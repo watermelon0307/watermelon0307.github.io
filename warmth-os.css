@@ -188,9 +188,9 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 /* 左上「‹ 上一頁」：畫面自己沒有返回鍵時才出現，蓋在設計稿的假狀態列上 */
 .wos-crumb {
   position: absolute; z-index: 4; left: calc(var(--ds, 1) * 10px); top: calc(env(safe-area-inset-top, 0px) + var(--ds, 1) * 8px);
-  height: calc(var(--ds, 1) * 30px); padding: 0 calc(var(--ds, 1) * 12px) 0 calc(var(--ds, 1) * 5px);
-  display: flex; align-items: center; gap: calc(var(--ds, 1) * 1px); border: 0; border-radius: 999px; cursor: pointer;
-  font: 600 calc(var(--ds, 1) * 13px)/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .01em;
+  height: calc(var(--ds, 1) * 23px); padding: 0 calc(var(--ds, 1) * 9px) 0 calc(var(--ds, 1) * 3px);
+  display: flex; align-items: center; border: 0; border-radius: 999px; cursor: pointer;
+  font: 500 calc(var(--ds, 1) * 11px)/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; letter-spacing: .01em;
   color: var(--wk-ink); background: var(--wk-glass);
   -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur);
   box-shadow: var(--wk-edge), var(--wk-float-shadow);
@@ -198,8 +198,8 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 }
 .wos-tab .wos-crumb { top: calc(var(--ds, 1) * 8px); }
 .wos-crumb[hidden] { display: none; }
-.wos-crumb svg { width: calc(var(--ds, 1) * 19px); height: calc(var(--ds, 1) * 19px); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.wos-crumb::before { content: ""; position: absolute; inset: calc(var(--ds, 1) * -7px) calc(var(--ds, 1) * -6px); border-radius: inherit; }   /* 看起來 30 高，摸得到 44 */
+.wos-crumb svg { width: calc(var(--ds, 1) * 14px); height: calc(var(--ds, 1) * 14px); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.wos-crumb::before { content: ""; position: absolute; inset: calc(var(--ds, 1) * -10.5px) calc(var(--ds, 1) * -8px); border-radius: inherit; }   /* 看起來 23 高，摸得到 44 */
 .wos-crumb:active { scale: .94; background: var(--wk-surface-solid); transition-duration: .08s; }
 .wos-crumb:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 2px; }
 
@@ -212,12 +212,12 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 }
 .wos-tab .wos-homebar { height: calc(var(--ds, 1) * 24px); padding-bottom: calc(var(--ds, 1) * 7px); }
 .wos-homebar i {
-  display: block; width: calc(var(--ds, 1) * 126px); height: calc(var(--ds, 1) * 5px); border-radius: 99px;
+  display: block; width: calc(var(--ds, 1) * 92px); height: calc(var(--ds, 1) * 4px); border-radius: 99px;
   background: rgba(255, 255, 255, .62); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .3), 0 1px 8px rgba(0, 0, 0, .35);
   transition: width .3s cubic-bezier(.3, 1.4, .5, 1), background .2s, scale .2s;
 }
-.wos-homebar:focus-visible i { width: calc(var(--ds, 1) * 142px); background: rgba(255, 255, 255, .9); }
-@media (hover: hover) { .wos-homebar:hover i { width: calc(var(--ds, 1) * 142px); background: rgba(255, 255, 255, .9); } }   /* 觸控點過之後 :hover 會黏住，只給有滑鼠的裝置 */
+.wos-homebar:focus-visible i { width: calc(var(--ds, 1) * 104px); background: rgba(255, 255, 255, .9); }
+@media (hover: hover) { .wos-homebar:hover i { width: calc(var(--ds, 1) * 104px); background: rgba(255, 255, 255, .9); } }   /* 觸控點過之後 :hover 會黏住，只給有滑鼠的裝置 */
 .wos-homebar:active i { scale: 1.06 1.3; background: #fff; }
 
 /* 左緣滑回的感應區（看不見） */
@@ -572,7 +572,7 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
 .wos-recents:focus-visible > span { outline: 2px solid var(--wk-acc); outline-offset: 2px; background: #fff; }
 @media (hover: hover) { .wos-recents:hover > span { background: rgba(255, 255, 255, .9); } }
 /* 按住 Home 條：橫條慢慢變寬、變亮，放到 0.42 秒剛好長滿＝切換器打開 */
-.wos-homebar.wos-hold i { width: calc(var(--ds, 1) * 150px); background: #fff; transition: width .42s cubic-bezier(.3, .7, .4, 1), background .3s; }
+.wos-homebar.wos-hold i { width: calc(var(--ds, 1) * 112px); background: #fff; transition: width .42s cubic-bezier(.3, .7, .4, 1), background .3s; }
 
 /* 放在 #wos-layer 裡（它已經對齊看得到的範圍），所以直接鋪滿；z-index 在所有視窗之上、靈動島之下 */
 dialog.wos-sw {

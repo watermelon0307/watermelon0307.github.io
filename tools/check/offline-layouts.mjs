@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises'
 const root=new URL('../../os/chat-styles/',import.meta.url)
 const dir='os/chat-styles/'
 const looks=['curtain','snow','street','grove','chapel','custard','pocket','soda']
-const sheets=['chapel','custard','pocket','scene','soda']
+const sheets=['chapel','curtain','custard','grove','pocket','scene','snow','soda','street']
 const sample=['img/curtain-day-p.webp','img/chapel-night-w.webp']
 const other='img/grove-night-b.webp'
 export const edited=dir+'pocket.css'

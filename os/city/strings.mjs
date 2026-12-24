@@ -1,5 +1,11 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+帶回手帳|带回手帐|旅の手帳へ|여행 수첩으로|Take to journal
+離場並選世界線|离场并选世界线|退出して世界線を選ぶ|나가서 세계선 선택|Leave and choose a timeline
+離場後，兩分鐘內選一條世界線，再確認收藏地區章。|离场后，两分钟内选一条世界线，再确认收藏地区章。|退出後、2分以内に世界線を選び、地区スタンプの保存を確定してください。|나간 후 2분 안에 세계선을 선택하고 지역 스탬프 저장을 확인하세요.|After leaving, choose a timeline and confirm the district stamp within two minutes.
+只帶回這個地區，不含群名、成員或會合紀錄。原有印章和短記不會被覆蓋。|只带回这个地区，不含群名、成员或会合记录。原有印章和短记不会被覆盖。|移すのは地区名だけです。グループ名、メンバー、合流の記録は含みません。以前のスタンプやメモはそのままです。|지역 이름만 가져옵니다. 그룹 이름, 멤버, 만남 기록은 제외하며 기존 스탬프와 메모는 그대로 유지됩니다.|Only the district is carried over. Group names, members and meetup records stay private. Existing stamps and notes stay intact.
+離場會收回邀請和訊號。回到本場需重新入場。|离场会收回邀请和信号。回到本场需重新入场。|退出すると招待と合図は取り消されます。戻るにはもう一度入場してください。|나가면 초대와 신호가 취소됩니다. 돌아오려면 다시 입장하세요.|Leaving withdraws invitations and signals. You can rejoin while the session is open.
+無法帶回。請先回到手帳確認身分或處理待收藏的印章。|无法带回。请先回到手帐确认身份或处理待收藏的印章。|手帳に戻り、プロフィールと受け取り待ちのスタンプを確認してください。|수첩으로 돌아가 프로필과 보류 중인 스탬프를 확인하세요.|Return to the journal to check your profile or a pending stamp.
 月臺花園|月台花园|ホームの花園|승강장 정원|Platform garden
 我種的花|我种的花|自分の花|내가 심은 꽃|My flowers
 曙光鈴|曙光铃|朝の鈴|새벽종|Dawn bell
@@ -321,6 +327,15 @@ const rows=`
 請先抵達指定地點。|请先抵达指定地点。|先に指定の場所へ移動してください。|지정된 장소로 먼저 이동하세요.|Reach the marked place first.
 場次已更新，請重新選擇。|场次已更新，请重新选择。|状況が変わりました。もう一度選んでください。|현황이 변경되었어요. 다시 선택하세요.|The outing has changed. Choose again.
 你已入場，請從原分頁離開，或等候四十秒。|你已入场，请从原标签页离开，或等候四十秒。|すでに参加中です。元のタブで退出するか40秒お待ちください。|이미 참여 중이에요. 기존 탭에서 나가거나 40초 기다리세요.|You're already in. Leave from your original tab or wait 40 seconds.
+同區可見|同区可见|同じエリア|같은 구역|In view
+全場上限|全场上限|全体の上限|전체 정원|Total limit
+同時入場人數|同时入场人数|同時参加人数|동시 입장 정원|Places
+最多 8 人|最多 8 人|最大8人|최대 8명|Up to 8
+最多 16 人|最多 16 人|最大16人|최대 16명|Up to 16
+十六個名額已滿，請等有人離場再試。|十六个名额已满，请等有人离场再试。|16人で満員です。空きが出たらお試しください。|16명이 모두 입장했어요. 빈자리가 생기면 다시 시도하세요.|All 16 places are taken. Try again when someone leaves.
+只有開場時已在群組的成員可以加入。|只有开场时已在群组的成员可以加入。|開始時点のグループメンバーだけが参加できます。|시작할 때 이미 그룹에 있던 사람만 참여할 수 있어요.|Only members already in the group at the start can join.
+海岸和列島共用名額。開場後無法更改上限。|海岸和列岛共用名额。开场后无法更改上限。|海岸と諸島の合計人数です。開始後に上限は変更できません。|해안과 섬의 정원을 합산해요. 시작한 후에는 바꿀 수 없어요.|The coast and islands share these places. You can’t change the limit after opening.
+十六人場需要新版餘溫。|十六人场需要新版餘溫。|16人での参加には最新版が必要です。|16인 모임에는 최신 버전이 필요해요.|Everyone needs an updated app to join a 16-person outing.
 本場已有八人。|本场已有八人。|8人が参加中で満員です。|8명이 모두 참여 중이에요.|All eight places are taken.
 需要至少一位可邀請的群友。|需要至少一位可邀请的群友。|招待できるメンバーが1人以上必要です。|초대할 수 있는 멤버가 한 명 이상 필요해요.|You need at least one eligible group member.
 已離場或同行已結束。|已离场或同行已结束。|退出したか、お出かけが終了しました。|퇴장했거나 동행이 끝났어요.|You left or the outing ended.

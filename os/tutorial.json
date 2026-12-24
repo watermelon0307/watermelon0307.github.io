@@ -95,7 +95,7 @@
       "id": "ch08", "n": 8, "title": "語音中心", "en": "VOICE", "icon": "mic",
       "sum": "角色的聲音、朗讀、通話；官方語音怎麼計費。",
       "steps": [
-        { "step_id": "voice", "title": "語音設定", "text": "可以替角色挑聲音、試聽。試聽和教學用的是手機內建聲音，不花虹幣；官方語音每句另計。", "action": { "go": "Voice.html" }, "page": "Voice", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+        { "step_id": "voice", "title": "語音設定", "text": "可以替角色挑聲音、試聽。教學裡用的是手機內建聲音，不花虹幣。官方語音每句另計；自己連的聲音服務，用的是你在那一家的額度。", "action": { "go": "Voice.html" }, "page": "Voice", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
       ]
     },
     {
@@ -169,7 +169,7 @@
   "hints": {
     "Memory": { "text": "第一次來記憶館？這裡是角色記得的事，可以改、可以刪。", "ch": "ch06" },
     "Create": { "text": "建立角色有三種方式：快速、詳細、AI 創作助手。", "ch": "ch03" },
-    "Voice": { "text": "試聽用手機內建聲音，不花虹幣。", "ch": "ch08" },
+    "Voice": { "text": "可以先試聽再挑。要用額度的，旁邊會寫。", "ch": "ch08" },
     "Wallet": { "text": "虹幣的每一筆進出都記在這裡。", "ch": "ch12" },
     "Studio": { "text": "整支手機的樣子都在這裡換，挑好按右上角「套用」。", "ch": "ch11" },
     "Scripts": { "text": "選一個劇本，就能和角色演一段故事。", "ch": "ch14" },

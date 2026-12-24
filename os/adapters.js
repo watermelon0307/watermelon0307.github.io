@@ -244,6 +244,7 @@
           out = base({ from: 'sys', text: text, icon: 'none', pay: act });   // WARMTH PAY：角色給的卡、記帳建議、請你付款（chat-menu.js 畫成卡片）
         } else if (ty === 'photo') {
           out = base({ pic: String(act.url || act.image || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
+          if (meta.video && out.pic) { out.vid = meta.video; out.picCap = (out.picCap ? out.picCap + '・' : '') + 'AI 生成'; }   // TA 拍的影片（yw-clip.js）：這裡放封面，點開播放
         } else if (ty === 'poke') {
           out = base({ from: 'sys', text: text, icon: 'care' });
         } else if (ty === 'bond') {
@@ -256,6 +257,8 @@
           out = base({ from: 'sys', xk: 'choice', text: '［選項卡］' + String(act.q || ''), choice: { q: String(act.q || ''), opts: Array.isArray(act.opts) ? act.opts.map(String).slice(0, 6) : [], multi: !!act.multi, st: String(act.st || 'open'), picked: Array.isArray(act.picked) ? act.picked : [], other: String(act.other || '') } });
         } else if (ty === 'memfile') {   // 記憶檔案的確認卡（chat-memfile.js 畫）：沒按「記下來」就沒有寫
           out = base({ from: 'sys', xk: 'memfile', text: text, mf: act });
+        } else if (ty === 'clip') {   // TA 想拍一段影片（chat-clip.js 畫）：按了才送出
+          out = base({ from: 'sys', xk: 'clip', text: text, clip: act });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
         } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow' || ty === 'gift' || ty === 'docfile') {   // gift：禮物卡片（chat-gift.js 畫）
@@ -271,8 +274,8 @@
         if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, video: !!meta.video, out: from === 'me' } }); break; }
         // 搬到別的頻道（chat-channels.js 畫成一行，點了可以過去看或移回來）
         if (m.kind === 'system' && meta.moved) { out = base({ from: 'sys', xk: 'moved', text: text, moved: { to: String(meta.moved.to || ''), n: +meta.moved.n || 0 } }); break; }
-        // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
-        if (m.kind === 'system' && meta.seal) { out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0 } }); break; }
+        // 封檔線、一章的結尾（chat-tidy.js 畫成一條線）：最新的那條（on）以上的對話不再送給 TA；chap 有提要，TA 每一輪帶著
+        if (m.kind === 'system' && (meta.seal || meta.chap)) { var cp = meta.chap; out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0, on: !!meta.seal, chap: cp ? { id: String(cp.id || ''), no: +cp.no || 1, title: String(cp.title || ''), on: cp.on !== false } : null } }); break; }
         if (m.kind === 'system' && Array.isArray(meta.ops) && meta.ops.length) { out = base({ from: 'sys', xk: 'op', text: text, op: { ok: meta.ops.every(function (x) { return x && x.st === 'done'; }), items: meta.ops.slice(0, 6) } }); break; }
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
@@ -789,7 +792,7 @@
       '.tile>.bdg{z-index:2}' +
       '.wos-nolabel .app>span:last-child{visibility:hidden!important}' +
       // 主畫面大時鐘的「粗襯線」（WarmthDidone＝Playfair Display Black，bridge.css）：比開場主題的細字規則更優先
-      'html.wos-ckdid.wos-ckdid .wos-fit .tm{font-family:\'WarmthDidone\',\'Playfair Display\',Georgia,\'Noto Serif TC\',serif!important;font-weight:900!important;letter-spacing:.01em!important;font-feature-settings:\'lnum\' 1}' +
+      'html.wos-ckdid.wos-ckdid .wos-fit .tm{font-family:\'WarmthDidone\',\'Playfair Display\',Georgia,\'Noto Serif TC\',serif!important;font-weight:900!important;font-size:72px!important;position:relative;top:5px;letter-spacing:.01em!important;font-feature-settings:\'lnum\' 1}' +
       // 膽大黨套裝：App 名稱是白字粗黑邊（漫畫字），大時鐘粗斜體＋青／洋紅色差錯位
       'html.wos-ddd .wos-fit .app>span:last-child{color:#FFFFFF!important;font-weight:900!important;letter-spacing:.02em;text-shadow:1.6px 1.6px 0 #0B0B14,-1.2px -1.2px 0 #0B0B14,1.2px -1.2px 0 #0B0B14,-1.2px 1.2px 0 #0B0B14,0 1.6px 0 #0B0B14!important}' +
       'html.wos-ddd:not(.wos-ckdid) .wos-fit .tm{font-weight:900!important;font-style:italic;letter-spacing:-2px!important;color:#FFFFFF!important;-webkit-text-stroke:2.5px #0B0B14;paint-order:stroke fill;text-shadow:-4px -2px 0 #2CE6FF,4px 3px 0 #FF2E9A,7px 8px 0 #0B0B14!important}';
@@ -2493,7 +2496,7 @@
   W.adapt('Main', function (inst) {
     var t0 = Date.now(), style = null;
     var oTheme = inst.lookTheme, oShape = inst.shapeOf, oWall = inst.wallVals, oSet = inst.lookSet;
-    function cur() { var k = readSkin(); return k && k.chat && k.chat.active ? k.chat : null; }
+    function cur() { var k = readSkin(), c = k && k.chat && k.chat.active ? k.chat : null; if (c && window.YWThemeWall && window.YWThemeWall.id(c.wall)) c.wall = window.YWThemeWall.turn(c.wall); return c; }   // 主題桌布：直橫換成對的那張
     // 只給某一位的背景（介面工作室的「專屬設定」）；使用者在聊天室替這位選過的（own）優先。氣泡在 chat-look.js
     function ownWall(who) { var w = ((inst.state && inst.state.look || {}).wall || {})[who]; return !!(w && w.own); }
     function wallSkin(who) { var k = readSkin(), w = k && k.who && k.who[who]; return w && w.hasWall && w.wall && !ownWall(who) ? w : null; }
@@ -3668,7 +3671,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'op', 'refs', 'choice', 'mf', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'op', 'refs', 'choice', 'mf', 'clip', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.grp && p.grp) p.grp = old.grp;   // 剛傳的那一批還用這台裝置的編號，別拆開
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
@@ -3995,7 +3998,7 @@
   }
 
   // ============================================================
-  // 聊天室加強（chat-plus.js）：照片（看圖、讀字）、語音訊息播放、按住說話、紅包打開動畫與封面、轉帳、AI 的卡片
+  // 聊天室加強（chat-plus.js）：照片（看圖）、語音訊息播放、按住說話、紅包打開動畫與封面、轉帳、AI 的卡片
   // ============================================================
   function loadScript(src, ordered) {
     var have = document.querySelector('script[data-wos-src="' + src + '"]');
@@ -4041,8 +4044,8 @@
     loadScript('chat-call.js');
     var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-gift.css'; document.head.appendChild(l15);   // 送禮物與禮物卡片（chat-gift.js；動畫點了才載）
     loadScript('chat-gift.js');
-    loadScript('chat-live.js').then(function () { return loadScript('chat-memfile.js'); });
-    var lmf = document.createElement('link'); lmf.rel = 'stylesheet'; lmf.href = 'chat-memfile.css'; document.head.appendChild(lmf);   // 記憶檔案的確認卡（chat-memfile.js）
+    loadScript('chat-live.js').then(function () { return loadScript('chat-memfile.js'); }).then(function () { return loadScript('chat-clip.js'); });
+    var lmf = document.createElement('link'); lmf.rel = 'stylesheet'; lmf.href = 'chat-memfile.css'; document.head.appendChild(lmf);   // 記憶檔案的確認卡（chat-memfile.js）；TA 想拍影片的確認卡（chat-clip.js）共用這份樣式
     // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
     var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);
     var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8); var lcf = document.createElement('link'); lcf.rel = 'stylesheet'; lcf.href = 'chat-files.css'; document.head.appendChild(lcf);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
@@ -4056,7 +4059,7 @@
       if (window.WXT && window.WXT.guard) window.WXT.guard(W);
       // 第一個長按就要能引用和多選，別串行等待十一次網路往返。
       return Promise.all([
-        'bond.js','emoji-art.js','emoji.js','ocr.js','pinch-view.js',
+        'bond.js','emoji-art.js','emoji.js','pinch-view.js',
         'chat-plus.js','chat-pics.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
       ].map(function (src) { return loadScript(src, true); }));
     }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-files.js'); }).then(function () { return loadScript('chat-docs.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('chat-channels.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })

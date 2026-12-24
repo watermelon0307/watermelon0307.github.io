@@ -27,7 +27,7 @@ try {
   ok('舊連結和別頁的入口都到得了');
 
   /* ---- 每一頁：按鈕夠大、不橫向捲、沒有露餡的樣板 ---- */
-  for (const p of ['theme', 'cstyle', 'bubble', 'frame', 'cbg', 'wall', 'desk', 'parts', 'more', 'color', 'font', 'player', 'asset', 'scheme']) {
+  for (const p of ['theme', 'cstyle', 'bubble', 'frame', 'cbg', 'wall', 'desk', 'parts', 'more', 'color', 'font', 'player', 'asset', 'scheme', 'island']) {
     await s.evaluate((p) => WOS.instance().go(p), p); await sleep(p === 'cstyle' ? 2500 : 500);
     const bad = await s.evaluate(() => { const out = [], P = document.getElementById('sdpanel'); if (P.scrollWidth > P.clientWidth + 1) out.push('橫向捲 ' + P.scrollWidth); if (/\{\{|undefined|NaN/.test(P.textContent)) out.push('樣板'); for (const b of document.querySelectorAll('#sdsheet button, #sdsheet a[href], .st-bar button')) { if (!b.offsetWidth || b.closest('.pvf, #sdsheet > button')) continue; const a = getComputedStyle(b, '::after'), g = a.position === 'absolute' && a.content !== 'none' ? Math.max(0, -parseFloat(a.top) || 0) : 0, h = b.offsetHeight + g * 2; if (h < 40 && b !== document.querySelector('#sdsheet > button')) out.push((b.textContent.trim() || b.getAttribute('aria-label')) + ' ' + b.offsetWidth + 'x' + h); } return out; });
     assert.deepEqual(bad, [], p);
@@ -36,7 +36,7 @@ try {
   }
   // 圖示、鍵盤是嵌進來的頁：明暗標記要和工作室一致，不然瀏覽器會墊一塊黑底
   await s.evaluate(() => WOS.instance().go('icon')); await sleep(1500); assert.deepEqual(await s.evaluate(() => [...document.querySelectorAll('#sdtools iframe')].filter((f) => getComputedStyle(f).colorScheme !== getComputedStyle(document.documentElement).colorScheme).map((f) => f.id)), []);
-  ok('十四頁都沒有橫向捲動，按鈕高度都有 40');
+  ok('十五頁都沒有橫向捲動，按鈕高度都有 40');
 
   /* ---- 聊天主題：同一個設定、點了就換、工作室自己不變裝 ---- */
   await s.evaluate(() => WOS.instance().go('cstyle')); await s.waitForSelector('.cs[data-cs="custard"]');
@@ -69,6 +69,22 @@ try {
   s = await r.nav('Studio.dc.html#material', 1500); assert.equal(await pane(s), 'color', '剛打開時網址帶的 #分頁'); const st = await s.evaluate(() => { const t = WOS.instance().state.tok; return [t.accent, t.parts.btn, document.querySelector('.st-bar').dataset.s]; }); assert.deepEqual(st, ['#6FB4FF', 'candy', 'pend']);
   await s.evaluate(() => WOS.instance().dropDraft()); await sleep(200); assert.equal(await s.evaluate(() => document.querySelector('.st-bar').dataset.s), 'ok');
   ok('主題連元件一起換、套用說清楚換到哪；舊草稿接得回來');
+  /* ---- 靈動島：外殼的選擇器畫在這一頁，選了外殼的島真的換、重開還在；外殼沒有這個功能就不出現 ---- */
+  const wears = (id) => r.page.waitForFunction((id) => (document.getElementById('wos-island').dataset.skin || 'classic') === id && !document.querySelector('.isk-old'), id, { timeout: 15000 }), timer = () => r.page.evaluate(() => WarmthIsland.timer.sync({ paused: true, total: 300000, left: 204000 }));
+  await s.evaluate(() => WOS.instance().go('more')); await s.locator('[data-more="island"]').waitFor(); assert.match(await s.locator('[data-more="island"]').innerText(), /跟著主題/);
+  await timer(); await s.locator('[data-more="island"]').click(); await s.waitForSelector('#sd-isl .iskp-seg'); assert.equal(await pane(s), 'island'); assert.match(await s.locator('#sd-isl .iskp-now').innerText(), /聊天時.*蕾絲.*其他畫面/, '草莓信箋帶著蕾絲排版，島也跟著');
+  await s.locator('#sd-isl .iskp-seg label').nth(2).click(); await s.waitForSelector('#sd-isl .iskp-c'); assert.equal(await s.locator('#sd-isl .iskp-c').count(), await r.page.evaluate(() => WarmthIslandSkins.list().length));
+  await s.waitForFunction(() => document.querySelectorAll('#sd-isl .isl-sample[data-skin]').length >= 2);
+  await s.evaluate(() => [...document.querySelectorAll('#sd-isl .iskp-c')].find((x) => /汽水/.test(x.textContent)).querySelector('input').click()); await wears('soda');
+  assert.equal(await ls(s, 'warmth.island.skin'), 'soda'); assert.equal(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await sleep(400); assert.equal(await s.locator('#sd-isl .iskp-c input:checked').count(), 1, '重畫之後選的那張還在');
+  await s.evaluate(() => WOS.instance().go('cstyle')); await sleep(300); assert.match(await s.locator('[data-more="island"]').innerText(), /汽水/, '聊天主題下面也有入口，寫著現在那一款');
+  await r.boot(); await timer(); await wears('soda');
+  s = await r.nav('Studio.dc.html#island', 1500); assert.equal(await pane(s), 'island'); assert.equal(await s.evaluate(() => document.querySelector('#sd-isl .iskp-c input:checked').value), 'soda');
+  await s.locator('#sd-isl .iskp-seg label').nth(0).click(); await sleep(200); assert.equal(await ls(s, 'warmth.island.skin'), null);
+  await r.page.evaluate(() => { window.__isk = window.WarmthIslandSkins; window.WarmthIslandSkins = undefined; }); await s.evaluate(() => WOS.instance().go('cstyle')); await sleep(300); assert.equal(await s.locator('[data-more="island"]').count(), 0, '外殼沒有就不出現');
+  await r.page.evaluate(() => { window.WarmthIslandSkins = window.__isk; });
+  ok('靈動島：選一款外殼真的換、重開還在、兩個入口寫著現在那一款；外殼沒有就不出現');
   assert.deepEqual(r.errs, []);
   console.log('介面工作室：全部通過');
 } finally { await r.close(); }

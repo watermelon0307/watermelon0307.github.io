@@ -141,6 +141,11 @@ const env = vm.createContext({
 vm.runInContext(
   [
     'UJ',
+    'ywScheduleWall',
+    'ywScheduleParts',
+    'ywScheduleMinute',
+    'ywScheduleRowsByDate',
+    'FF',
     'Fs',
     'Ye',
     'Bg',
@@ -169,6 +174,40 @@ vm.runInContext(
     .join('\n'),
   env,
 )
+
+test('Stored role minutes are independent of gaps, folds and half-hour jumps on the device', () => {
+  const early = { ...ch, data: { ...ch.data, routine: { ...work, wake: '00:15', sleep: '20:00' } } }
+  const record = [
+    { time: '01:15', activity: '早餐' },
+    { time: '02:00', activity: '看書' },
+    { time: '02:30', activity: '上班', busy: true },
+    { time: '03:30', activity: '休息' },
+  ]
+  const dates = ['2027-03-14', '2027-10-03', '2027-11-07']
+  const before = JSON.stringify(record)
+  try {
+    for (const day of dates) saved.set(day, before)
+    const life = env.UJ(e, early, e.data.tuning.inner)
+    for (const day of dates) {
+      for (const [time, activity, presence] of [
+        ['02:12', '看書', 'free'],
+        ['02:30', '上班', 'busy'],
+        ['03:30', '休息', 'free'],
+      ]) {
+        const at = Date.parse(day + 'T' + time + '+08:00')
+        const wall = env.ywScheduleWall(new Date(at), 'Asia/Taipei')
+        assert.equal(wall.date, day)
+        assert.equal(env.FF(wall.minute), time)
+        assert.equal(life.activityAt(at), activity)
+        assert.equal(life.at(at).presence, presence)
+        assert.equal(life.at(at, wall.stamp).item.activity, activity)
+      }
+      assert.equal(saved.get(day), before)
+    }
+  } finally {
+    for (const date of dates) saved.delete(date)
+  }
+})
 
 test('Life, emotion and club availability read the same day. Future previews never write. A saved Saturday wins over an edited week.', () => {
   const sunday = new Date(2027, 0, 10, 8, 15),

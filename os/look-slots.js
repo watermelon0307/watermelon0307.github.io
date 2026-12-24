@@ -167,7 +167,7 @@
     var tone = get('warmth.ui.tone'); if (tone && tone !== 'mist') o.o = tone;
     var sf = parse(get('warmth.ui.surface')); if (sf) o.s = sf;
     var pt = K().partsOf(parse(get('warmth.ui.parts'))); if (pt) o.p = pt;
-    if (wp && /^studio:/.test(String(wp.id || ''))) { if (/url\(/i.test(String(wp.bg))) notes.push('photo'); else o.w = 1; } else if (wp && /url\(/i.test(String(wp.bg || '')) && !/^dream:/.test(String(wp.id || ''))) notes.push('photo');   // dream:＝系統預設的夜景，對方換成夜就會有
+    if (wp && /^studio:/.test(String(wp.id || ''))) { if (/url\(/i.test(String(wp.bg)) && !/^url\("art\/themes\//.test(String(wp.bg))) notes.push('photo'); else o.w = 1; } else if (wp && /url\(/i.test(String(wp.bg || '')) && !/^dream:/.test(String(wp.id || ''))) notes.push('photo');   // dream:＝系統預設的夜景，對方換成夜就會有
     if (L.wall && L.wall.all && L.wall.all.k === 'custom') notes.push('photo');
     var body = b64(JSON.stringify(o)), code = 'WL1:' + sum(body) + ':' + body;
     if (code.length > CODE_MAX) return { ok: false, msg: '內容太長了，做不成美化碼' };

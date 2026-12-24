@@ -4,6 +4,17 @@
 
 U08 的自主生活日程與 U06、U09、U13 共用角色、存檔和日程。對應原 23 項清單中的生活日程與背景事件。[每週操作圖](../warmth-weekly.html) · [單日操作圖](../warmth-oneday.html) · [單日設定](../warmth-v1.6.43-release.md) · [操作說明](../warmth-v1.6.42-release.md) · [社交足跡](outings.md) · [角色手機](phone.md)
 
+## 比較兩天的活動時間
+
+[六張手機圖解](../warmth-compare-days.html) · [操作與範例](../warmth-v1.6.94-release.md) · U06、U08
+
+在「生命檔案 → 模擬活動 → 近 7 天的生活紀錄」選「比較兩天」。預設選最近兩個有紀錄的角色當地日期。可換日、交換日期或只看分鐘數有變化的活動。小於兩天時保留單日回顧。
+
+- 使用既有的本機 `POST /api/core/soul-day`。參數為 `actor`、`born`、`day` 和 `compare`，後兩項是不同日期。事件簿的單日收據不能查第二天。兩日共用同一次資料庫讀取，在同一個時間點檢查身分、角色建立時間、作息檢視、背景活動授權、保留範圍與生活經歷的更正。日期清單限本次可查看的日期。
+- 從同一份 `inner_state.life.week` 取已結算的分鐘數。按活動鍵比對，按增減絕對值、兩天合計排序。沒有把活動日程、原因、時段、原文或其他天的統計傳回。缺整天、隱藏或無效時拒絕，僅當兩天都有紀錄時才把個別缺少的活動計為零分鐘。心情開關、有效樣本及起算點沿用單日回顧。
+- 每次讀取、換日與交換都會取新摘要，再用 `stamp` 核對。核對包含角色身分、檔案、選定順序、可見日期及摘要。開啟期間每 10 秒重驗。查詢超過 12 秒或檢視超過 2 分鐘清除內容。切換檔案、角色、被遮住或權限變更後，延遲回應不能重開。沒有新增儲存格式、遠端服務、模型權限或資料表。回退須連同離線快取還原整套網頁。
+- 執行 `node --test tools/check/soul-pair.test.mjs tools/check/soul-day.test.mjs`。以 `PAIR_CASE=normal`、`two`、`api`、`race` 與 `locale` 分別執行 `node tools/check/soul-pair.e2e.mjs`，驗證交換、篩選、語言、兩個可用日期、權限、遲到回應、拿掉與復原經歷。`OFFLINE_SOUL_DAY=1 OFFLINE_DAY_PAIR=1 node tools/check/offline-upgrade.e2e.mjs` 驗證升級中斷及離線重開後的交換。
+
 ## 近 24 小時心情與更正
 
 [看六頁手機圖解](../warmth-mood-log.html) · U02、U05、U06、U08

@@ -1289,7 +1289,9 @@ async function run(BR) {
       return preSearchApi(path,opts);
     };
   });
-  const papers={campus:'rgb(255, 254, 246)',y2k:'rgb(255, 245, 255)',metro:'rgb(12, 32, 50)',letter:'rgb(255, 248, 229)',velvet:'rgb(41, 27, 49)',trial:'rgb(23, 22, 38)',film:'rgb(255, 250, 240)'};
+  const papers={campus:'rgb(255, 254, 248)',y2k:'rgb(253, 249, 255)',metro:'rgb(243, 251, 248)',letter:'rgb(255, 250, 236)',velvet:'rgb(253, 244, 225)',trial:'rgb(255, 251, 238)',film:'rgb(255, 252, 245)'};
+  // 輸入列用各款自己的頂欄材質：實色，或畫在 background-image 的漸層（這時底色是透明的）
+  const bars={campus:'rgb(255, 254, 248)',y2k:'rgb(244, 238, 255)',metro:'rgb(16, 61, 75)',letter:'rgb(251, 242, 220)',velvet:'gradient',trial:'rgb(29, 30, 58)',film:'rgb(32, 41, 42)'};
   for (const code of [...Object.keys(papers),'']) {
     await draft.fill('/');
     await dm.locator('#yw-theme-picker').evaluate(el=>el.click(),null,{timeout:4000});
@@ -1298,7 +1300,7 @@ async function run(BR) {
     const visual=await dm.evaluate(()=>{
       const room=document.querySelector('.cr-room'), style=getComputedStyle(room.querySelector('.cr-inbar'));
       const i=WOS.instance(), other=Object.keys(i.__live.charOf).find(k=>k!==i.state.who);
-      return [style.backgroundColor,style.color,YWCharacterTheme.className(i.__live.charOf[other]?.id),room.querySelector('#draft').clientWidth];
+      return [/gradient/.test(style.backgroundImage) && style.backgroundColor==='rgba(0, 0, 0, 0)' ? 'gradient' : style.backgroundColor,style.color,YWCharacterTheme.className(i.__live.charOf[other]?.id),room.querySelector('#draft').clientWidth];
     });
     if (code) {
       await dm.evaluate(()=>{
@@ -1336,7 +1338,7 @@ async function run(BR) {
       return valid && sheet.classList.contains('out') && (!code || document.activeElement===trigger);
     },[code,papers[code]]);
     ok(menuOK,'訊息選單外觀與關閉 '+(code||'還原'));
-    ok(!visual[2] && visual[3]>0 && (!code || visual[0]===papers[code]), '角色主題隔離與輸入列 '+(code||'還原'),visual);
+    ok(!visual[2] && visual[3]>0 && (!code || visual[0]===bars[code]), '角色主題隔離與輸入列 '+(code||'還原'),visual);
   }
   await draft.fill('/搜');
   const choice=dm.locator('#yw-commands [data-command="search"]');

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="bridge.css">
 <link rel="stylesheet" href="chat-styles.css">
 <link rel="stylesheet" href="chat-look.css"><!-- 某一位專屬的氣泡（os/chat-look.js） -->
-<link rel="stylesheet" href="chat-styles-art.css"><!-- 餘溫自己的美術排版：清透、紙間、蕾絲 -->
+<link rel="stylesheet" href="chat-styles-art.css"><!-- 餘溫自己的美術排版共用的骨架；各款的樣子在 chat-styles/<id>.css，選到才載 -->
 <script src="chat-styles.js"></script><!-- 聊天介面排版：登記表與目前的選擇（html[data-chat-style]） -->
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
@@ -27,6 +27,7 @@
 <script src="adapters.js"></script>
 <script src="chat-look.js"></script><!-- 某一位專屬的氣泡與背景 -->
 <script src="chat-cover.js"></script><!-- 水影排版的封面與名片；別的排版不動作 -->
+<script src="chat-glass.js"></script><!-- 液態排版：泡泡後面的模糊背景與兩人頭像；別的排版不動作 -->
 <script src="wall-lib.js"></script><!-- 自己上傳過的聊天背景（「我的」分類，IndexedDB） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
@@ -456,6 +457,16 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             <sc-if value="{{m.mfSeeOn}}" hint-placeholder-val="{{false}}"><button type="button" class="xmf-see" data-xmf="see" data-xid="{{m.xid}}">看記憶檔案</button></sc-if>
           </div>
         </sc-if>
+        <!-- TA 想拍一段影片的確認卡（os/chat-clip.js 填欄位，樣式用 chat-memfile.css）：沒按「開始拍」就沒有送出 -->
+        <sc-if value="{{m.xCl}}" hint-placeholder-val="{{false}}">
+          <div class="in xmf {{m.xlCls}} {{m.clCls}}" data-xmid="{{m.xid}}" role="group" aria-label="{{m.clAria}}" style="margin-top: {{m.mt}}; background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; box-shadow: {{t.theirsSh}}">
+            <div class="xmf-hd"><i aria-hidden="true" style="background: {{t.quoteBg}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h11v10h-11zM14.5 10.8l6-3v8.4l-6-3"></path></svg></i><b>{{m.clT}}</b></div>
+            <p class="xmf-tx" style="background: {{t.quoteBg}}">{{m.clTx}}</p>
+            <sc-if value="{{m.clErrOn}}" hint-placeholder-val="{{false}}"><p class="xmf-err" role="alert">{{m.clErr}}</p></sc-if>
+            <sc-if value="{{m.clActOn}}" hint-placeholder-val="{{true}}"><div class="xmf-act"><sc-for list="{{m.clBtns}}" as="b" hint-placeholder-count="2"><button type="button" class="{{b.cls}}" data-xcl="{{b.k}}" data-xid="{{m.xid}}" aria-disabled="{{m.clOff}}" style="background: {{b.bg}}; color: {{b.ink}}">{{b.t}}</button></sc-for></div></sc-if>
+            <sc-if value="{{m.clNoteOn}}" hint-placeholder-val="{{true}}"><p class="xmf-note" role="status">{{m.clNote}}</p></sc-if>
+          </div>
+        </sc-if>
         <sc-if value="{{m.xVisit}}" hint-placeholder-val="{{false}}">
           <div class="in xv-row {{m.xvCls}}" role="group" aria-label="{{m.xvAria}}" style="margin-top: {{m.mt}}; color: {{t.text}}">
             <sc-if value="{{m.xvHead}}" hint-placeholder-val="{{false}}"><div class="xv-hd"><span class="xv-avs" aria-hidden="true"><i class="xv-av xv-a" style="background: {{m.xvBgA}}">{{m.xvMkA}}</i><i class="xv-av xv-b" style="background: {{m.xvBgB}}">{{m.xvMkB}}</i></span><span class="xv-ht"><b>{{m.xvLabel}}</b><small style="color: {{t.muted}}">{{m.xvSub}}</small></span><sc-if value="{{m.xvStopOn}}" hint-placeholder-val="{{false}}"><button type="button" class="xv-stop" data-xv="stop" data-xid="{{m.xid}}" aria-label="{{m.xvStopAria}}">{{m.xvStopT}}</button></sc-if></div></sc-if>
@@ -469,7 +480,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-if>
         <!-- 封檔線（os/chat-tidy.js 填欄位、chat-tidy.css 畫樣式）：這條線以上的對話不再送給 TA；點一下可以解除 -->
         <sc-if value="{{m.xSeal}}" hint-placeholder-val="{{false}}">
-          <div class="in xz-seal" data-xmid="{{m.xid}}" style="margin-top: {{m.mt}}; color: {{t.muted}}"><i class="xz-ln" aria-hidden="true"></i><button type="button" class="xz-seal-b" data-xz="seal" aria-label="{{m.xzAria}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5h14v11H5zM8.5 8.5V5h7v3.5M10 13h4"></path></svg><b>{{m.xzLabel}}</b><small>{{m.xzSub}}</small></button><i class="xz-ln" aria-hidden="true"></i></div>
+          <div class="in xz-seal {{m.xzCls}}" data-xmid="{{m.xid}}" style="margin-top: {{m.mt}}; color: {{t.muted}}"><i class="xz-ln" aria-hidden="true"></i><button type="button" class="xz-seal-b" data-xz="seal" aria-label="{{m.xzAria}}"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{m.xzIc}}"></path></svg><b>{{m.xzLabel}}</b><small>{{m.xzSub}}</small></button><i class="xz-ln" aria-hidden="true"></i></div>
         </sc-if>
         <sc-if value="{{m.theirs}}" hint-placeholder-val="{{true}}">
           <div class="in cr-row cr-their {{m.csG}}" style="display: flex; align-items: flex-end; gap: 8px; margin-top: {{m.mt}}; max-width: 84%">
@@ -582,6 +593,9 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <button class="stkbtn tpbtn" data-tp="open" aria-label="話題" title="話題" style="color: {{t.text}}"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.2A2.7 2.7 0 0 1 6.7 3.5h10.6A2.7 2.7 0 0 1 20 6.2v7.6a2.7 2.7 0 0 1-2.7 2.7H11l-4.3 3.6c-.5.4-1.2 0-1.2-.6v-3A2.7 2.7 0 0 1 4 13.8z"></path><path d="M12 6.8l.85 1.95 1.95.85-1.95.85L12 12.4l-.85-1.95-1.95-.85 1.95-.85z" fill="currentColor" stroke-width="1.2"></path></svg></button>
         <button class="stkbtn emobtn" data-emo="toggle" aria-label="{{emo.btnAria}}" aria-pressed="{{emo.onS}}" style="color: {{t.text}}"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="currentColor"><path d="M12 2.6A9.4 9.4 0 1 0 21.4 12 9.41 9.41 0 0 0 12 2.6zm-3.3 6a1.35 1.35 0 1 1-1.35 1.35A1.35 1.35 0 0 1 8.7 8.6zm6.6 0a1.35 1.35 0 1 1-1.35 1.35A1.35 1.35 0 0 1 15.3 8.6zM12 17.6a5.6 5.6 0 0 1-4.72-2.58.9.9 0 0 1 1.51-.98A3.8 3.8 0 0 0 12 15.8a3.8 3.8 0 0 0 3.21-1.76.9.9 0 1 1 1.51.98A5.6 5.6 0 0 1 12 17.6z"></path></svg></button>
         <button class="stkbtn" aria-label="{{stkp.btnAria}}" aria-pressed="{{stkp.onS}}" sc-camel-on-click="{{stkToggle}}" style="color: {{t.text}}"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{stkp.ic}}"></path></svg></button>
+        <!-- 拍照、照片：平常收在「更多」裡；通訊軟體那幾款的輸入列本來就有這兩顆，才顯示（os/chat-styles/app.css） -->
+        <button class="cr-qk cr-cam" type="button" data-xpq="camera" aria-label="拍照"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"></path><path d="M12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z"></path></svg></button>
+        <button class="cr-qk cr-pic" type="button" data-xpq="photo" aria-label="照片"><svg aria-hidden="true" width="23" height="23" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v13H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15.5 9h.01"></path></svg></button>
         <sc-if value="{{xmic.on}}" hint-placeholder-val="{{false}}"><button class="xp-mic" type="button" aria-label="按住說話，鬆開送出（點一下也可以）" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; box-shadow: {{t.sendSh}}"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24"><path d="M12 3.5a3 3 0 0 0-3 3v5.5a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"></path></svg></button></sc-if>
         <button class="cr-send" data-no-press="true" aria-label="傳送" sc-camel-on-click="{{send}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; opacity: {{sendOp}}; transform: {{sendT}}; box-shadow: {{t.sendSh}}; display: {{xmic.sendD}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
       </div>
@@ -598,6 +612,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <div class="stkph">
           <label class="stks"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg><input id="stkq" value="{{stkp.q}}" sc-camel-on-change="{{stkp.onQ}}" placeholder="搜尋名稱或場合" autocomplete="off" aria-label="搜尋表情"></label>
           <sc-if value="{{stkp.hasQ}}" hint-placeholder-val="{{false}}"><button class="stkx" sc-camel-on-click="{{stkp.clrQ}}" aria-label="清除搜尋"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if>
+          <button class="stkem" type="button" data-emo="toggle" aria-label="換成表情符號"><span aria-hidden="true">😀</span></button>
           <button class="stkmg" sc-camel-on-click="{{stkp.mgr}}">管理</button>
         </div>
         <div class="stkt ns" role="tablist" aria-label="表情分類"><sc-for list="{{stkp.tabs}}" as="sq" hint-placeholder-count="6"><button role="tab" aria-selected="{{sq.on}}" aria-label="{{sq.aria}}" data-ic="{{sq.ic}}" sc-camel-on-click="{{sq.go}}" sc-camel-on-pointer-down="{{sq.down}}" sc-camel-on-pointer-up="{{sq.up}}" sc-camel-on-pointer-leave="{{sq.up}}" sc-camel-on-pointer-cancel="{{sq.up}}"><i class="stkti" aria-hidden="true" data-stk-src="{{sq.src}}" style="background-image: {{sq.bi}}"></i>{{sq.n}}</button></sc-for></div>
@@ -2649,7 +2664,9 @@ class Component extends DCLogic {
   }
   renderVals() {
     const s = this.state, C = this.CH, who = s.who, ch = C[who], np = s.npc[who];
-    const WCS = window.WCS || null, csId = (WCS && WCS.get()) || 'warmth', thK = csId !== 'warmth' || !this.THEMES[s.theme] ? 'mist' : s.theme;
+    const ctForm = window.YWCharacterTheme?.className(this.__live?.charOf?.[who]?.id) || '';   // 這位 TA 的固定主題：底一律用「霧」，顏色全部交給主題
+    window.YWCharacterTheme?.mark?.(s.view === 'chat' ? ctForm : '');
+    const WCS = window.WCS || null, csId = (WCS && WCS.get()) || 'warmth', thK = ctForm || csId !== 'warmth' || !this.THEMES[s.theme] ? 'mist' : s.theme;
     const t = thK === s.theme ? this.lookTheme(this.THEMES[s.theme], who) : this.lookTheme(this.THEMES[thK], who, undefined, { look: s.look, theme: thK });
     const csT = (k, d) => (WCS ? WCS.t(k) : d), csLive = !!(window.WOS && window.WOS.live), csMe = (WCS && WCS.meName) || '我';
     const gap = ((this.props && this.props.gapMinutes) || 5) * 60000;
@@ -2764,11 +2781,11 @@ class Component extends DCLogic {
         label: threadStatus === 'older' ? '無法載入更早的訊息' : threadStatus === 'failed' ? '無法更新聊天紀錄' : '正在載入聊天紀錄…',
         retry: () => threadStatus === 'older' ? this.__retryOlder?.() : this.__loadThread?.(s.who).catch(() => {})
       },
-      cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: window.YWCharacterTheme?.className(this.__live?.charOf?.[s.who]?.id) || '' },
+      cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: ctForm },
       fm: { on: false, label: '', to: '', aria: '', go: () => {} },
       t, npc: { name, mark: ch.mark, bg: ch.av[np.av % 4], ink: ch.ink, ringB: ch.ringB, deco: ch.deco, decoC: ch.decoC, dot: ch.dot, sig: ch.sigs[np.sig], line: s.typing === who ? '輸入中…' : (lbOn ? '和你一起聽〈' + lsong.t + '〉' : ch.status + ' · ' + ch.sigs[np.sig]), lineC: s.typing === who || lbOn ? 'var(--c-ok, #7FE3BD)' : t.muted },
       hello: { on: !!window.WarmthTone && Array.isArray(s.threads[who]) && !list.length && (!this.__threadLoaded || this.__threadLoaded(who)) && s.typing !== who, t: window.WarmthTone ? window.WarmthTone.text('chat', { n: name }) : '', s: window.WarmthTone ? window.WarmthTone.text('chat.sub') : '' },
-      msgs, typing: s.typing === who, draft: s.draft, ph: '傳訊息給 ' + name + '…',
+      msgs, typing: s.typing === who, draft: s.draft, ph: window.WCS?.placeholder?.(name) ?? '傳訊息給 ' + name + '…',
       clearReply: () => this.setState({ replyTo: null }),
       hasReply: !!s.replyTo, replyWho: s.replyTo ? s.replyTo.who : '', replyText: s.replyTo ? s.replyTo.text : '',
       sendOp: has ? 1 : 0.4, sendT: has ? 'scale(1)' : 'scale(.88)',

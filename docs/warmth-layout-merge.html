@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="兩個視窗編排同一個虛擬桌面時，保留草稿、核對大小和順序，確認後再儲存。">
+<title>餘溫｜小組件排列比對</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#start">編排</a><a href="#stale">保留</a><a href="#choices">比對</a><a href="#compare">選擇</a><a href="#order">順序</a><a href="#draft">儲存</a>
+</div></nav>
+<main>
+<section id="start">
+<header><span>餘溫　WARMTH OS</span><span>01 / 06</span></header>
+<h1>兩個視窗都改了桌面</h1>
+<p>從「工作空間 → 桌面小組件」進入要改的桌面。按「編排」，拖動把手，或用方向鍵調整卡片的先後。</p>
+<figure><img src="warmth-layout-merge/start.png" width="390" height="844" alt="桌面 1 的時鐘、月曆、行程與待辦，右上方是編排。"></figure>
+<p class="note">編排時可以新增、移除或改變卡片大小。私人內容在編排與比對期間都會隱藏。</p>
+<footer><span>小組件排列 · 手機操作圖</span><a href="#stale">查看版本變更</a></footer>
+</section>
+<section id="stale">
+<header><span>餘溫　WARMTH OS</span><span>02 / 06</span></header>
+<h2>先保留手上的草稿</h2>
+<p>按「儲存」時，若另一個視窗已經改過這張桌面，這次不會寫入。按「比對排列」。</p>
+<figure><img src="warmth-layout-merge/stale.png" width="390" height="844" alt="出現另一個視窗已儲存變更的提示，上方有「比對排列」按鈕。"></figure>
+<p class="note">若要繼續調整，直接編排即可。「取消 → 放棄變更」才會捨棄這份還沒儲存的草稿。</p>
+<footer><span>小組件排列 · 手機操作圖</span><a href="#choices">核對兩邊的差異</a></footer>
+</section>
+<section id="choices">
+<header><span>餘溫　WARMTH OS</span><span>03 / 06</span></header>
+<h2>先看兩邊各改了什麼</h2>
+<p>上方列出「我的草稿」和「已儲存」的順序。這裡把時鐘改成中，另一個視窗改成大。</p>
+<figure><img src="warmth-layout-merge/choices.png" width="390" height="844" alt="同一張時鐘卡有兩個選擇，尚未勾選，放進草稿按鈕停用。"></figure>
+<p class="note">如果兩邊改了不同的卡片，會一起列入預覽。移除和移動同一張卡時，也要先選擇是否保留。</p>
+<footer><span>小組件排列 · 手機操作圖</span><a href="#compare">選擇時鐘的大小</a></footer>
+</section>
+<section id="compare">
+<header><span>餘溫　WARMTH OS</span><span>04 / 06</span></header>
+<h2>合併之前先看預覽</h2>
+<p>選擇把時鐘保留成中。預覽留下另一個視窗加入的「近期文件」，也留下你新加的「劇本」。</p>
+<figure><img src="warmth-layout-merge/compare.png" width="390" height="844" alt="已選我的草稿，合併預覽列出時鐘、待辦、七天行程、近期文件和劇本。"></figure>
+<p class="note">如果比對期間另一個視窗又改了排列，放進草稿時會提醒你重新比對。原草稿仍在。</p>
+<footer><span>小組件排列 · 手機操作圖</span><a href="#order">遇到順序不一致</a></footer>
+</section>
+<section id="order">
+<header><span>餘溫　WARMTH OS</span><span>05 / 06</span></header>
+<h2>選擇要優先的順序</h2>
+<p>如果兩邊的移動互相衝突，會出現「卡片順序」。選擇草稿或已儲存的順序，再看下方預覽。</p>
+<figure><img src="warmth-layout-merge/order.png" width="390" height="844" alt="兩邊移動不同卡片造成順序衝突，選擇草稿優先後的預覽。"></figure>
+<p class="note">所選排列沒有的卡片會接到最後。想再調整位置，可以先按「放進草稿」再移動。</p>
+<footer><span>小組件排列 · 手機操作圖</span><a href="#draft">確認和儲存</a></footer>
+</section>
+<section id="draft">
+<header><span>餘溫　WARMTH OS</span><span>06 / 06</span></header>
+<h2>核對後，再按儲存</h2>
+<p>「放進草稿」只改目前這個視窗的草稿。查看尺寸和順序，確認後按右上角的「儲存」。</p>
+<figure><img src="warmth-layout-merge/draft.png" width="390" height="844" alt="提示合併結果已放進草稿，右上角仍有取消與儲存按鈕。"></figure>
+<p class="note">這裡只處理目前裝置同一個桌面的排列。顯示權限與捷徑沿用本機設定。已授權的卡片重新加入後，儲存即可顯示內容。</p>
+<footer><span>小組件排列 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

@@ -128,6 +128,9 @@
   const subs = new Set();
   let es = null, esTimer = 0, esRetry = 0;
 
+  // 圖片文字辨識已拿掉（照片直接給模型看）：它留在這台的設定和 Google 金鑰沒有地方可以管理了，一起清掉
+  try { for (const k of ["warmth.ocr", "warmth.ocr.auto", "warmth.ocr.srv", "warmth.stk.ocr"]) localStorage.removeItem(k); } catch { /* 略過 */ }
+
   const readMode = () => "os";
   const writeMode = () => { try { localStorage.removeItem(MODE_KEY); } catch { /* 略過 */ } };
   const reduced = () => { try { return window.WarmthFluid?.policy.motion === false || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -3089,7 +3092,7 @@
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile" || page === "Voice") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp" || page === "Social" || page === "Profile" || page === "Mini" || page === "Link" || page === "Moments") into = new URL(url, OS_BASE).hash;   // 作品集點回原件；好友的通知點進某個聊天室、某一則動態
     if (Object.hasOwn(MERGED,page)) {

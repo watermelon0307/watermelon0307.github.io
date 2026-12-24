@@ -207,4 +207,14 @@
     return true;
   }
   window.MMShore = { html: html, mount: mount, recalls: recalls, act: act, grains: function () { return sh ? sh.grains.map(function (q) { return { id: q.m.id, x: q.x, y: q.y }; }) : []; } };
+  // WebKit can finish the account-scoped read before this script arrives.
+  // Complete the two slots in place so a selection, form or 3D stage survives.
+  var shoreSlot = document.getElementById('mm-wait-shore');
+  var recallSlot = document.getElementById('mm-wait-recalls');
+  if (shoreSlot && recallSlot && S.view==='core' && !S.revoked && !S.error &&
+      S.ch && S.owner===window.WOS?.draftOwner?.() && window.WOS?.isCurrentProfile?.()!==false) {
+    shoreSlot.outerHTML = html();
+    recallSlot.outerHTML = recalls();
+    mount();
+  }
 })();

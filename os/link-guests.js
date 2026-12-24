@@ -46,7 +46,8 @@
   var cardOff = false, aliveT = 0, lastTok = '';
   var away = newSession();
   function newSession() {
-    return { off: false, cards: new Map(), info: new Map(), asked: new Map(),
+    return { off: false, cards: new Map(), info: new Map(), asked: new Map(), direct: new Map(), directRetryAt:0, callRetryAt:0,
+      removed:new Map(), delivery:new Map(), verifying:new Set(),
       typing: Object.create(null), told: new Map(), timers: new Set(), pending: new Set() };
   }
   // Comparing the object, not just an account name, retires A → B → A
@@ -87,12 +88,21 @@
   }
   /** 這個聊天室裡我帶來的角色在這台裝置的設定（請 TA 離開了、換了一個角色就是 null）：每次都重新讀，「每句都回」改了馬上算數 */
   function active(R) { return !R.dead && rooms[R.id] === R && current(R.session); }
-  function cfgOf(R) {
+  function invitationOf(R) {
     if (!active(R)) return null;
     var c = store()[R.id];
     if (!c || !R.mine || c.key !== R.mine.key || c.charId !== R.charId) return null;
+    return c;
+  }
+  function cfgOf(R) {
+    const c=invitationOf(R);
+    if(!c)return null;
     // 永遠忽略舊備份或匯入的 guest 記錄裡夾帶的 groupRole。
-    return { ...c, groupRole: localProfile(me.id,R.id,c) };
+    const groupRole=localProfile(me.id,R.id,c);
+    // If this device cannot read a selected brief, never send the
+    // character's original long persona as a fallback.
+    if(groupRole===undefined)return null;
+    return { ...c, groupRole };
   }
   function permitted(scope) { return scope?.enabled === true && scope.consent === true && !!scope.epoch; }
   function lastId(R) { return R.msgs.length ? R.msgs[R.msgs.length - 1].id : 0; }
@@ -130,13 +140,32 @@
   }
   // warmth.local.* 在雲端匯出及還原範圍之外。另一分頁可設定角色，
   // 但只有持有這台裝置發言鎖的分頁會生成回覆。
+  function validBrief(value){
+    return typeof value==='string' && value.length<=240 && value.trim().length>0 &&
+      !/[\p{Cs}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value);
+  }
+  function supportsBrief(profile){
+    return !!profile&&typeof profile==='object'&&!Array.isArray(profile)&&
+      (!Object.hasOwn(profile,'brief')||validBrief(profile.brief));
+  }
   function localProfile(member,room,cfg,value) {
     const login = L.session()?.id;
     if (!login || (acct && acct !== login) || !member || (me && member !== me.id) ||
         !room || !cfg?.key || !cfg.charId) return null;
     const slot = 'warmth.local.link.role.' + member + '.' + room;
-    const row = read(slot), match = row?.key === cfg.key && row.charId === cfg.charId;
-    if (value === undefined) return match ? row.profile : null;
+    // null means this invitation has no local override. An unreadable
+    // record is distinct from that, including while checking an away card.
+    let row;
+    try {
+      const raw=localStorage.getItem(slot);
+      if(raw!==null){
+        row=JSON.parse(raw);
+        if(!row?.key||!row.charId)throw Error('invalid_profile');
+      }
+    }catch{return value===undefined?undefined:false;}
+    const match = row?.key === cfg.key && row.charId === cfg.charId;
+    if (value === undefined) return !match?null:supportsBrief(row.profile)?row.profile:undefined;
+    if(value!==null&&!supportsBrief(value))return false;
     try {
       if (value === null) {
         if (match) localStorage.removeItem(slot);
@@ -149,7 +178,10 @@
   function profileKey(cfg) { return JSON.stringify(cfg?.groupRole || null); }
   function profileChanged(room) {
     const R = rooms[room];
-    if (R && active(R) && R.job && R.profileKey !== profileKey(cfgOf(R))) abandon(R);
+    if (R && active(R) && R.job) {
+      const cfg=cfgOf(R);
+      if (!cfg || R.profileKey !== profileKey(cfg)) abandon(R);
+    }
   }
   function roomContext(room, characterId, epoch, lines, guests) {
     const R = rooms[room];
@@ -190,7 +222,9 @@
     // display name. Return offsets only. An unknown key has no room tie.
     const roster = Array.isArray(guests) ? guests.map(g => peers.findIndex(p =>
       p.bot && p.owner === g?.owner && p.id === g?.key)) : [];
-    return { key: R.mine.key, group: R.info?.kind === 'group', cast, roster, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
+    const group=R.info?.kind==='group';
+    return { key:R.mine.key, group, cast, roster, authors, replies, addressed, every:!!cfg.every,
+      style:clip(profile.style,180),...(group&&profile.brief?{brief:profile.brief.trim()}:{}) };
   }
   function typingMs(text, cfg) {
     const rate = cfg?.groupRole?.wpm;
@@ -317,6 +351,7 @@
       if (!m || !m.id || have[m.id]) return;
       if (m.kind === 'system' && m.meta && m.meta.recall) {
         var id = m.meta.recall, o = have[id];
+        retract(R.id,id);
         if (o) { o.recalled = true; o.body = ''; }
         if (R.want === id || (R.job && (R.jobTarget === id || R.origin === id))) covered(R, id);
       }
@@ -351,6 +386,7 @@
   /** 清空訊息時同步移除本分頁的送達時間。 */
   function cleared(R, upto) {
     if (!active(R) || !Number.isFinite(upto) || upto <= 0) return;
+    retract(R.id,upto,true);
     R.msgs = R.msgs.filter(function (m) { return m.id > upto; });
     resetPace(R);
     covered(R, upto);
@@ -590,6 +626,7 @@
   }
   function finish(R, job) {
     if (R.job !== job) return;
+    R.receipt?.close();
     R.job = 0; R.origin = 0; R.posting = null; R.timing = null; R.draft=null;
     if (R.reader) { R.reader.abort(); R.reader = null; }
     if (R.pending) { clearTimeout(R.pending.t); R.pending = null; }
@@ -622,6 +659,55 @@
     if (!authorized(R, P.job) || fresher(R, P.seen)) return null;
     return L.send(R.id, 'bot', P.text, { epoch: P.epoch }, cid);
   }
+  // A room notification is only a wake-up. The shell's authenticated
+  // messages read can prove a checked post committed before its POST
+  // response arrives. Never accept an iframe event or a matching name.
+  async function postOrReceipt(R, P, cid) {
+    if (!P.stamp || !cid || !R.watcher) return postTurn(R, P, cid);
+    let settle, timer, wakeTimer, woken = false;
+    const received = new Promise(resolve => { settle = resolve; });
+    const receipt = R.receipt = {
+      close(row) {
+        if (R.receipt !== receipt) return;
+        R.receipt = null;
+        clearTimeout(timer);
+        clearTimeout(wakeTimer);
+        settle(row);
+      },
+      observe(list, res) {
+        if (R.receipt !== receipt || R.posting !== cid || R.checking || R.skip || document.hidden ||
+            !authorized(R, P.job) || R.mine?.owner !== me?.id || !R.key || R.key !== R.mine?.key ||
+            !res?.rev || res.rev !== R.info?.rev || res.more !== false || res.cleared >= R.origin ||
+            !Array.isArray(list) || res.messages !== list) return;
+        const match = m => m && Number.isSafeInteger(m.id) && m.id > P.seen && m.room === R.id &&
+          m.sender === me.id && m.kind === 'bot' && m.meta?.key === R.key && m.cid === cid &&
+          m.body === P.text && m.recalled === false;
+        const row = list.find(match);
+        // Process recalls and other writes in the entire batch first.
+        if (row && R.msgs.some(m => m.id === row.id && match(m))) receipt.close(row);
+      }
+    };
+    // A lost Realtime notification need not hold the next invitation
+    // until the full HTTP timeout. Use the existing reader at most once.
+    function wake() {
+      if (woken || R.receipt !== receipt || R.posting !== cid || R.checking || R.skip ||
+          document.hidden || !authorized(R, P.job)) return;
+      woken = true;
+      R.watcher.now();
+    }
+    wakeTimer = setTimeout(wake, 1800);
+    try {
+      return await Promise.race([received, postTurn(R, P, cid).catch(e => {
+        if (R.receipt !== receipt || !authorized(R, P.job) || document.hidden || R.checking ||
+            (e?.code !== 'NET' && e?.code !== 'HTTP')) throw e;
+        // Lost response, unknown outcome. Give one ordinary read a short
+        // chance to find the original row. Do not submit the draft again.
+        timer = setTimeout(() => receipt.close(), 1500);
+        wake();
+        return received;
+      })]);
+    } finally { receipt.close(); }
+  }
   /** LINK_RATE 只重試一次，沿用同一個 client id。 */
   function send(R, P, cid, tries) {
     if (!authorized(R, P.job) || fresher(R, P.seen)) return Promise.resolve();
@@ -638,8 +724,11 @@
       });
     }
     const startedPost = Date.now();
-    return postTurn(R, P, cid).then(async function (m) {
-      if (!authorized(R, P.job)) return;
+    return postOrReceipt(R, P, cid).then(async function (m) {
+      // The original HTTP response may race the room revision notice.
+      // Wait for the existing permission read, never revive a retired job.
+      if (R.checking && R.job === P.job) await R.refresh;
+      if (R.checking || !authorized(R, P.job)) return;
       R.timing.post += Math.max(0,Date.now()-startedPost);
       if (P.stamp && Number.isSafeInteger(m?.retryMs) && m.retryMs > 0 && m.retryMs <= BOT_GAP) return retry(m.retryMs);
       if (m?.stale && P.stamp && !P.revised) {
@@ -651,7 +740,10 @@
           return true;
         }
       }
-      if (!m?.id || m.recalled) { R.watcher?.now(); return; }
+      if (!m?.id || m.recalled || R.msgs.some(x => x.id === m.id && x.recalled)) {
+        if (m !== undefined) R.watcher?.now();
+        return;
+      }
       R.at = Date.now();
       const {start,queue,model,prepare,post}=R.timing;
       const total=R.at-start, wait=total-queue-model-prepare-post;
@@ -716,16 +808,17 @@
       背景只檢查本機能否回覆、重試待撤銷的授權或清除失效角色。
       舊版雜湊不能視為同意。'?' 為還未收到清除確認。 */
   function cardSync(R) {
-    if (!cfgOf(R) || cardOff || R.dead) return;
+    // A damaged local profile must never block a pending withdrawal.
+    if (!invitationOf(R) || cardOff || R.dead) return;
     R.cardP = (R.cardP || Promise.resolve()).then(function () { return cardOnce(R); }).catch(function (e) { if (active(R) && e?.code === 'MISSING') cardOff = true; });   // 一次一個，最後一次照最新的設定
   }
   function cardOnce(R) {
-    var c0 = cfgOf(R); if (!c0 || cardOff || R.dead) return;
+    var c0 = invitationOf(R); if (!c0 || cardOff || R.dead) return;
     return api('/api/link/card', { characterId: c0.charId }).catch(function (e) {
       if (e && /找不到這個角色/.test(e.message || '')) return { persona: '', ready: false };   // 這台把角色刪了：伺服器上的角色卡也清掉
       throw e;
     }).then(function (d) {
-      var cfg = cfgOf(R); if (R.dead || !cfg || cfg.charId !== c0.charId || cardOff) return;   // 等的時候改了設定：用改過的
+      var cfg = invitationOf(R); if (R.dead || !cfg || cfg.charId !== c0.charId || cardOff) return;   // 等的時候改了設定：用改過的
       var was = R.ready; R.ready = !!(d && d.ready);
       if (R.ready && !was) aliveSoon(300);
       // Never transfer a local persona from the watcher. A new card can
@@ -794,6 +887,123 @@
     cache(away.info, room, { at: Date.now(), p: p }, 128);
     return p;
   }
+  // The sender may have no local character (and thus no room watcher).
+  // The open chat can still retire directed lookups, timers and retries.
+  // Keep bounded receipt numbers only, scoped to this login.
+  function withdrawn(state,room,id) {
+    return state.removed.has(room+':'+id)||id<=(state.removed.get(room)||0);
+  }
+  function retract(room,id,through=false) {
+    const state=away;
+    if (!current(state)||typeof room!=='string'||!room||!Number.isSafeInteger(id)||id<=0) return;
+    if (through) cache(state.removed,room,Math.max(state.removed.get(room)||0,id),1024);
+    else cache(state.removed,room+':'+id,id,1024);
+    for (const [ctrl,r] of state.delivery) {
+      if (r.room===room && (withdrawn(state,room,r.id) || r.source && withdrawn(state,room,r.source))) ctrl.abort();
+    }
+  }
+  // A shared card can be enabled, replaced or withdrawn during the normal
+  // 20-second discovery cache. Verify only fresh, explicit invitations.
+  // Both receipts of a paired send arrive in the same turn; flush them
+  // together without waiting on a timer or retaining the transcript.
+  function checkDirected(state, room, m) {
+    const g=m.meta.to_guest,id=m.id;
+    if (m.kind!=='text'||!Number.isSafeInteger(id)||id<=0||typeof m.sender!=='string'||!m.sender||
+        !g||g.owner===m.sender||!['owner','key','name'].every(k=>typeof g[k]==='string'&&g[k])||
+        state.asked.has(room+':'+g.owner+':'+id)||withdrawn(state,room,id)) return;
+    const ref=room+':'+id;
+    if (state.verifying.has(ref)) return;
+    state.verifying.add(ref);
+    let batch=state.direct.get(room);
+    if (!batch||batch.length===2) {
+      batch=[];
+      state.direct.set(room,batch);
+      Promise.resolve().then(function () {
+        if (state.direct.get(room)===batch) state.direct.delete(room);
+        if (!current(state)||state.off) return;
+        const open=batch.filter(r=>!r.recalled);
+        if (open.length) return verifyDirected(state,room,open);
+      }).catch(noop).finally(()=>batch.forEach(r=>state.verifying.delete(room+':'+r.id)));
+    }
+    batch.push({id,sender:m.sender,owner:g.owner,key:g.key,name:g.name,at:Date.now(),
+      get recalled(){ return withdrawn(state,room,id); }});
+  }
+  // Ordinary group text and quotes have no to_guest metadata. Recheck
+  // the sender's receipt once, even if the discovery cache was empty.
+  // Never retain the quoted text or let a quote inherit another seat.
+  function checkCalls(state,room,m,hint) {
+    const {id,sender,reply}=m,ref=room+':'+id;
+    if (m.kind!=='text' || m.edited || !Number.isSafeInteger(id) || id<=0 ||
+        typeof sender!=='string' || !sender || withdrawn(state,room,id) ||
+        state.verifying.has(ref) || !Array.isArray(hint.calls) ||
+        !hint.calls.length || hint.calls.length>50) return;
+    const text=String(m.body||'').toLowerCase(),owners=new Set();
+    for (const x of hint.calls) {
+      if (!x || !['owner','key','name'].every(k=>typeof x[k]==='string' && x[k]) ||
+          x.owner===sender || owners.has(x.owner)) return;
+      if (x.source===null ? !text.includes(x.name.toLowerCase()) :
+          !Number.isSafeInteger(x.source) || x.source<1 || x.source>=id ||
+          x.source!==reply || x.owner!==hint.replyOwner || x.key!==hint.replyKey) return;
+      owners.add(x.owner);
+    }
+    const at=Date.now();
+    const batch=lineup(hint.calls,m).list.map(({owner,key,name,source},rank)=>({
+      id,sender,owner,key,name,source,rank,at,
+      get recalled(){return withdrawn(state,room,id) || !!source && withdrawn(state,room,source);}
+    })).filter(r=>!r.recalled && !state.asked.has(room+':'+r.owner+':'+id));
+    if (!batch.length) return;
+    state.verifying.add(ref);
+    verifyDirected(state,room,batch,true).catch(noop).finally(()=>state.verifying.delete(ref));
+  }
+  async function verifyDirected(state,room,batch,plain=false) {
+    const ctrl=new AbortController();
+    state.pending.add(ctrl);
+    const timeout=laterFor(state,()=>ctrl.abort(),15000);
+    const valid=()=>current(state)&&!state.off&&!ctrl.signal.aborted;
+    try {
+      const retry=plain?'callRetryAt':'directRetryAt';
+      if (plain) state.delivery.set(ctrl,{room,id:batch[0].id,source:batch.length===1?batch[0].source:null});
+      let matches,legacy=Date.now()<state[retry];
+      if (!legacy) {
+        try {
+          matches=plain ? await L.rpc('call_checks',{p_room:room,p_id:batch[0].id},ctrl.signal)
+            : await L.rpc('direct_checks',{p_room:room,p_ids:batch.map(x=>x.id)},ctrl.signal);
+        } catch(e) {
+          if (!valid()||e?.code!==(plain?'CALL_CHECK_MISSING':'DIRECT_CHECK_MISSING')) return;
+          state[retry]=Date.now()+120000;
+          legacy=true;
+        }
+      }
+      if (!valid()) return;
+      if (legacy) {
+        // Only an explicit function-missing response enables compatibility.
+        // No cached negative lists and no serial roster/card round-trips.
+        const [cards,info,identity]=await Promise.all([
+          L.rpc('guest_cards',{p_room:room},ctrl.signal),L.room(room),L.ready()
+        ]);
+        if (!valid()||!Array.isArray(cards)||!Array.isArray(info?.guests)||identity?.state!=='ok'||!identity.me?.id) return;
+        if (plain && info.kind!=='group') return;
+        matches=batch.filter(x=>x.sender===identity.me.id&&
+          cards.some(c=>!c.mine&&c.owner===x.owner&&c.key===x.key)&&
+          info.guests.some(g=>g.owner===x.owner&&g.key===x.key&&g.name===x.name));
+      }
+      if (!valid()||!Array.isArray(matches)||matches.length>batch.length||
+          new Set(matches.map(x=>plain?x?.owner:x?.id)).size!==matches.length) return;
+      const rows=matches.map(r=>batch.find(x=>x.id===r?.id&&x.sender===r.sender&&x.owner===r.owner&&
+        x.key===r.key&&x.name===r.name&&(!plain||x.source===r.source)));
+      if (!rows.every(Boolean)) return;
+      // The server still checks actual presence, full consent, turn
+      // ownership and delivery under the room lock. No model runs here.
+      for (const r of rows) {
+        const delay=BOT_START+(plain?r.rank*BOT_TURN:0);
+        awayAsk(state,room,r,r,Math.max(0,delay-(Date.now()-r.at)),0);
+      }
+    } finally {
+      clearFor(state,timeout);
+      state.pending.delete(ctrl);
+      if (plain) state.delivery.delete(ctrl);
+    }
+  }
   /** 我剛說的話（或我帶來的角色剛說的話）叫到了別人帶來的角色：主人不在的，請官方模型代 TA 接（扣我的額度） */
   function awayCheck(room, m, hint) {
     if (!m || !m.id || m.recalled || m.meta?.answered != null || (m.kind !== 'text' && m.kind !== 'bot')) return;
@@ -802,6 +1012,8 @@
     var state = away;
     if (a !== acct) { sync().then(function () { if (acct === a && current(away)) awayCheck(room, m, hint); }); return; }
     if (state.off) return;
+    if (m.meta?.to_guest != null) return checkDirected(state,room,m);
+    if (hint?.calls!=null) return checkCalls(state,room,m,hint);
     var R = rooms[room];
     if (m.kind === 'bot' && R && !R.dead && botRun(R) >= BOT_RUN) return;   // 角色已經連著聊好幾句了（伺服器也會擋）
     cardsOf(room).then(function (cards) {
@@ -814,11 +1026,6 @@
           if (c.mine || c.owner === my) return;
           var g = gs.filter(function (x) { return x.owner === c.owner && x.key === c.key; })[0];
           if (!g || (m.kind === 'bot' && author(m) === seat(g))) return;
-          const selected = destination(m, g);
-          if (selected != null) {
-            if (selected) awayAsk(state, room, g, m, BOT_START, 0);
-            return;
-          }
           var named = t.indexOf(String(g.name).toLowerCase()) >= 0, quoted = !!(hint && hint.replyKey === g.key &&
             (hint.replyOwner ? hint.replyOwner === g.owner : gs.filter(x=>x.key===g.key).length===1));
           if (!named && !quoted && !(c.every && direct)) return;
@@ -829,18 +1036,20 @@
     }).catch(noop);
   }
   function awayAsk(state, room, g, m, wait, tries) {
-    if (!current(state) || state.off || m.recalled) return;
+    const gone=()=>m.recalled||withdrawn(state,room,m.id);
+    if (!current(state) || state.off || gone()) return;
     var id = room + ':' + g.owner + ':' + m.id;
     if (!tries) {
       if (state.asked.has(id)) return;
       cache(state.asked, id, true, 1024);
     }
     laterFor(state, function () {
-      if (state.off || m.recalled) return;
+      if (state.off || gone()) return;
       var ctrl = new AbortController(), shown = false;
       state.pending.add(ctrl);
+      state.delivery.set(ctrl,{room,id:m.id,source:m.source});
       var timeout = laterFor(state, () => ctrl.abort(), 150000);
-      var viable = () => current(state) && !ctrl.signal.aborted && !m.recalled;
+      var viable = () => current(state) && !ctrl.signal.aborted && !gone();
       var st = laterFor(state, function () {
         if (viable()) { shown = true; awayTyping(room, g.name, 1); }
       }, AWAY_SHOW);   // 很快就說「不用」的不閃一下
@@ -855,6 +1064,7 @@
         if (s === 402 || s === 403 || s === 429) awayNote(room, g.name + ' 沒辦法代說：' + String((e && e.message) || '').slice(0, 140));
       }).finally(function () {
         state.pending.delete(ctrl);
+        state.delivery.delete(ctrl);
         clearFor(state, timeout); clearFor(state, st);
         if (shown && current(state)) awayTyping(room, g.name, -1);
       }).catch(noop);
@@ -885,7 +1095,10 @@
       cardSync(R);
       if (!aliveT) aliveSoon(ALIVE_EVERY);
       R.watcher = L.watchRoom(id, { after: lastId(R), rev: r[0].rev, cleared: r[1].cleared, first: 1500,
-        onMessages: function (list, res) { incoming(R, list, res); },
+        onMessages: function (list, res) {
+          incoming(R, list, res);
+          R.receipt?.observe(list, res);
+        },
         onRev: function () { loadScope(R, true); },
         onClear: function (upto) { cleared(R, upto); },
         onGone: function () { if (active(R)) forget(R); } });
@@ -903,7 +1116,10 @@
     forget(R);                                                  // 角色被請出去了，或在別的地方換了一個：這台裝置的設定用不上了
     return false;
   }
-  async function loadScope(R, updateRoom = false) {
+  function loadScope(R, updateRoom = false) {
+    return R.refresh = readScope(R, updateRoom);
+  }
+  async function readScope(R, updateRoom) {
     if (!active(R)) return;
     const sequence = ++R.scopeId;
     const valid = () => active(R) && sequence === R.scopeId;
@@ -1041,7 +1257,7 @@
   });
 
   window.WarmthGuests = {
-    roomPeers, roomContext, localProfile, profileChanged, pendingTurnUpdate, watchDraft,
+    roomPeers, roomContext, localProfile, validBrief, profileChanged, pendingTurnUpdate, watchDraft,
     // A practice line is not an incoming turn. Check the invitation without
     // touching the message queue, the typing indicator or away delivery.
     practiceSeat(room,member,character,key,epoch) {
@@ -1062,7 +1278,7 @@
       resetPace(R);
       return true;
     },
-    sync: sync,
+    sync: sync, retract,
     // 聊天頁有時先收到新訊息。只拿序號喚醒這一群，仍由外殼在
     // 目前登入和游標下讀取新訊息，不接受其他頁面的對話或作者。
     arrived(room, member, id) {

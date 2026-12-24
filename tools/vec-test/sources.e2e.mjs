@@ -92,7 +92,8 @@ try {
       tx.addEventListener('complete',()=>traces.push('commit'));
       tx.addEventListener('abort',()=>traces.push('abort'));
       if(action==='abort')tx.abort();
-      if(action==='success')req.addEventListener('success',()=>tx.abort());
+      // 存檔會主動 commit()，提交後就不能再 abort()：先讓這一筆的 commit() 不作用，再在寫入成功時中止。
+      if(action==='success'){tx.commit=()=>{};req.addEventListener('success',()=>tx.abort());}
       if(action==='paused')document.dispatchEvent(new CustomEvent('yw:writer-paused'));
       if(typeof action==='function')action();
       return req;

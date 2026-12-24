@@ -5,14 +5,19 @@ import {runInNewContext} from 'node:vm';
 import {readFile} from 'node:fs/promises';
 
 const source=await readFile(new URL('../../os/link.js',import.meta.url),'utf8');
-const match=source.match(/^  function directedPairs\(room, messages\) \{[\s\S]*?^  \}/m);
+const match=source.match(/^  function directedPairs\(room, messages, sources\) \{[\s\S]*?^  \}/m);
 assert(match);
 const link=runInNewContext('('+match[0]+')',{}, {timeout:1000});
 const q=(id,owner='A')=>Object.freeze({id,room:'books',kind:'text',meta:{to_guest:{owner,key:'g',name:'阿澄'}}});
 const a=(id,answered,sender='A')=>Object.freeze({id,room:'books',sender,kind:'bot',meta:{answered,key:'g',name:'阿澄'}});
 const first=q(1),second=q(2,'B'),late=a(8,1),early=a(5,2,'B');
 const rows=Object.freeze([first,second,early,late]);
-const pairs=link('books',rows);
+const sources=new Map();
+const pairs=link('books',rows,sources);
+assert.deepEqual([...sources.values()],rows);
+const onlyVisible=new Map();
+link('books',[first,{...q(3),pending:true},{...q(4),room:'elsewhere'},{...q(5),recalled:true}],onlyVisible);
+assert.deepEqual([...onlyVisible.values()],[first]);
 assert.equal(pairs.size,4);
 for(const [question,answer] of [[first,late],[second,early]]){
   assert.equal(pairs.get(question.id),answer);
