@@ -202,6 +202,8 @@ export class Stage {
     this.toastEl = h('div.so-toast', { role: 'status', 'aria-live': 'polite' }); root.append(this.toastEl);
     if (!embedded && window.WOS) { const prev = window.WOS.handleBack; window.WOS.handleBack = () => this.back(true) || (prev ? prev.call(window.WOS) : false); }
     root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && this.layers.length) { e.stopPropagation(); this.back(); } });
+    // 打開它的按鈕重畫之後焦點會掉到整頁上，那時候按 Esc 也要關得掉
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && e.target === document.body && root.isConnected && this.layers.length) { e.stopPropagation(); this.back(); } }, true);
   }
   get top() { return this.views[this.views.length - 1] || null; }
   /** 開一頁。回傳那一頁；await v.done 拿到 close(result) 的結果 */
@@ -241,7 +243,7 @@ export class Stage {
   #layer(el, { onClose, restore = true } = {}) {
     const from = document.activeElement, l = { el, open: true }, stage = this;
     l.done = new Promise((r) => { l.settle = r; });
-    l.close = (result) => { if (!l.open) return; l.open = false; stage.layers.splice(stage.layers.indexOf(l), 1); leave(el); l.dim && leave(l.dim); l.catcher?.remove(); if (!stage.layers.length && stage.top) stage.top.el.inert = false; l.redraw?.stop?.(); onClose?.(result); l.settle(result); if (restore && from?.isConnected && stage.root.contains(from)) from.focus({ preventScroll: true }); };
+    l.close = (result) => { if (!l.open) return; l.open = false; stage.layers.splice(stage.layers.indexOf(l), 1); leave(el); l.dim && leave(l.dim); l.catcher?.remove(); if (!stage.layers.length && stage.top) stage.top.el.inert = false; l.redraw?.stop?.(); onClose?.(result); l.settle(result); if (restore) { if (from?.isConnected && stage.root.contains(from)) from.focus({ preventScroll: true }); const a = document.activeElement; if (!a || a === document.body || el.contains(a)) { const up = stage.layers.at(-1)?.el; (up?.querySelector('h2[tabindex="-1"]') || up || stage.top?.el)?.focus({ preventScroll: true }); } } };
     this.layers.push(l); return l;
   }
   /** 從底下推上來的面板。body 給節點或函式（函式可以 redraw）。回傳 { close, done, body, redraw, title } */
