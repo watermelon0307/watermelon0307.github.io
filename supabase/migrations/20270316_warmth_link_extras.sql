@@ -489,13 +489,15 @@ begin
   return public.warmth_link__mj(m);
 end $$;
 create or replace function public.warmth_link_saved(p_room uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(public.warmth_link__mj(x.m) order by (x.m).id desc), '[]') from (
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me();   -- 先確認登入：寫在查詢裡面的話，聊天室是空的時候不會執行到
+begin
+  return (select coalesce(jsonb_agg(public.warmth_link__mj(x.m) order by (x.m).id desc), '[]') from (
     select m from public.warmth_link_favs s join public.warmth_link_messages m on m.id = s.mid join public.warmth_link_members a on a.room_id = m.room_id and a.user_id = s.pid
-     where s.pid = public.warmth_link__me() and s.gone_at is null and m.room_id = p_room and m.id > a.cleared_before_id and m.recalled_at is null
+     where s.pid = me and s.gone_at is null and m.room_id = p_room and m.id > a.cleared_before_id and m.recalled_at is null
        and not exists (select from public.warmth_link_blocks where user_id = s.pid and blocked_id = m.sender_id)
-     order by m.id desc limit 50) x
-$$;
+     order by m.id desc limit 50) x);
+end $$;
 
 /* ---------- 書籤：只有我看得到的目錄 ---------- */
 create table if not exists public.warmth_link_bookmarks (

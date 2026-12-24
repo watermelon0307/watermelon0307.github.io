@@ -306,7 +306,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '相簿|拍攝|視訊通話|語音通話|一起玩|檔案|名片|AI 助手|共同日程|一起聽|共同畫板|虛擬禮物|小程式|一起看|一起學習|錄音|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|文字朗讀|紅包|轉帳|表格|公式|排版|長截圖', '核對現行私聊功能');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), /* 這裡的假伺服器是還沒更新的那一版：原本的四個一起…都在，新的小程式不放 */ '相簿|拍攝|視訊通話|語音通話|一起玩|檔案|名片|AI 助手|錄音|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|文字朗讀|紅包|轉帳|表格|公式|排版|長截圖', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');
@@ -754,10 +754,10 @@ async function run() {
   await say(fa,'測試近期搜尋定位');
   ok(await sees(fa,'測試近期搜尋定位'),'近期訊息已送達');
   await act(fa, 'info'); await sleep(400);
-  eq((await texts(fa, '#lkmain .lk-body .lk-row b')).join('|'), '氣泡工坊|本聊天室收藏|匯出文字紀錄|AI 授權與世界書|好友資料與權限|檢舉|發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
+  eq((await texts(fa, '#lkmain .lk-q b, #lkmain .so-row b')).join('|'), '氣泡工坊|本聊天室收藏|匯出文字紀錄|AI 授權與世界書|好友資料與權限|檢舉|發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
   await lay(fa, '聊天資訊'); await shot2(A, 'direct-info');
   await act(fa, 'remark'); await sheetOpen(fa); await fa.fill('#lk-edit', '原原'); await sfn(fa, 'ok'); await sheetGone(fa);
-  ok(await until(async () => /原原/.test(await text(fa, '.lk-who-card.big')), 5000) && /暱稱：阿原/.test(await text(fa, '.lk-who-card.big')), '設備註：顯示備註，底下留著原本的暱稱', await text(fa, '.lk-who-card.big'));
+  ok(await until(async () => /原原/.test(await text(fa, '.lk-who')), 5000) && /暱稱 阿原/.test(await text(fa, '.lk-who')), '設備註：顯示備註，底下留著原本的暱稱', await text(fa, '.lk-who'));
   await act(fa, 'group-with'); await sheetOpen(fa);
   eq(await fa.getAttribute('#lksheet .lk-list.pick [data-id="' + pid(B) + '"]', 'aria-checked'), 'true', '「發起群聊」：已經先勾好這位好友');
   await closeSheet(fa);
