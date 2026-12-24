@@ -17,4 +17,4 @@
 .ag-bars { display: flex; align-items: flex-end; gap: 4px; height: 96px; } .ag-bars i { flex: 1; height: calc(3px + var(--h) * 93px); border-radius: 4px 4px 2px 2px; background: var(--cheese, var(--accent)); } .ag-axis { display: flex; justify-content: space-between; margin: 6px 0 0; font-size: var(--fs-s); color: var(--ink-2); }
 .ag-lim { display: grid; grid-template-columns: 56px repeat(3, 1fr); gap: 10px; align-items: start; margin-bottom: 14px; } .ag-lim > b { line-height: 44px; font-weight: 500; } .ag-lim small { display: block; margin-top: 4px; color: var(--ink-2); }
 .ag .cz-list > .cz-field.is-row { padding: 12px 0; border-bottom: 1px solid var(--line-2); } .ag .cz-list > .cz-field.is-row:last-child { border: 0; } .ag-axis + .cz-sec, .ag .cz-pb > .cz-dim + .cz-sec { margin-top: 32px; }
-.ag .cz-pb .cz-row { padding-inline: 0; } .ag .cz-pb .cz-row::after { left: 0; right: 0; }
+.ag .cz-pb .cz-row-main { padding-inline: 0 6px; } .ag .cz-pb .cz-list > .cz-row + .cz-row::after { left: 0; right: 0; }

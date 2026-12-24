@@ -39,7 +39,7 @@
     ['custom', '自訂模式', '自己搭配下面的規則', null]];
   // 可以放進名單的 App（WARMTH OS 的頁面代號）。短信、語音、設定、說明永遠可以打開，不放進來
   var APPS = [['Main', '聊天'], ['Moments', '朋友圈'], ['Forum', 'ANGEL TALK'], ['World', '世界頻道'], ['Music', '音樂'], ['Photos', '相簿'], ['NeonCity', '新霓市'], ['Watch', '一起看'],
-    ['Gashapon', '扭蛋機'], ['Eats', '外賣'], ['Tycoon', '餘溫大富翁'], ['Werewolf', '狼人殺'], ['Games', '遊戲大廳'], ['BoardClub', '桌遊俱樂部'], ['Theater', '小劇場'], ['Dream', '夢境'], ['Couple', '情侶空間'],
+    ['Gashapon', '扭蛋機'], ['Eats', '外賣'], ['Tycoon', '餘溫大富翁'], ['Werewolf', '狼人殺'], ['Chizu', '芝芝 AI'], ['Games', '遊戲大廳'], ['BoardClub', '桌遊俱樂部'], ['Theater', '小劇場'], ['Dream', '夢境'], ['Couple', '情侶空間'],
     ['Pet', '桌寵小屋'], ['Space', '3D 房間'], ['Market', '應用中心'], ['Store', '錢包'], ['Library', '角色搜尋'], ['Scripts', '劇本庫'], ['Academy', '語伴學院'], ['Notes', '備忘錄'],
     ['Diary', '手帳'], ['Read', '一起看書'], ['Clock', '時鐘'], ['Mood', '心情日曆'], ['Paint', '流光畫室']];
   // 內建的環境音配方：[名稱, {音軌: 音量}, 說明]

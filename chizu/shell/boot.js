@@ -2,7 +2,9 @@
 (function () {
   var s = {}, d = document.documentElement, q = new URLSearchParams(location.search);
   try { s = JSON.parse(localStorage.getItem('chizu.settings') || '{}') || {}; } catch (e) { /* 讀不到就用預設 */ }
-  var mode = s['theme.mode'] || 'auto', dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  // 「自動」：在餘溫裡跟著餘溫的霧／夜，單獨打開時跟著系統
+  var night = function () { try { if (window.top !== window) return localStorage.getItem('warmth.ui.tone') === 'night'; } catch (e) { /* 跨網域嵌入 */ } return matchMedia('(prefers-color-scheme: dark)').matches; };
+  var mode = s['theme.mode'] || 'auto', dark = mode === 'dark' || (mode === 'auto' && night());
   var id = (dark && s['theme.night']) || s['theme.id'] || 'origin', mine = (s['theme.mine'] || []).filter(function (t) { return t.id === id; })[0];
   d.dataset.theme = id; d.dataset.mode = dark ? 'dark' : 'light';
   if (mine) for (var c in mine.k) d.style.setProperty('--k-' + c, mine.k[c]);

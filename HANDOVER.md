@@ -1414,6 +1414,19 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - 備註、簽名、標籤都**和人設分開存**；要在別的地方顯示角色名字，用 `YWQuick.nameOf(id, 原名)`、`YWQuick.sigLine(id, 原簽名)`。
 - 測試：`node tools/quick-test/quick.test.mjs`、`quick.e2e.mjs`。
 
+## 7bb. 主畫面合併：旅行、遊戲、應用中心、芝芝 AI（2026-12-25）
+
+- **刪掉**：渡星群島、知識庫、霧港調查社、歲序簿、WARMTH PLAY、旅途手帳、新霓市海岸線。裝置裡的舊存檔沒有動。
+- **合併**：原本每一頁、存檔與舊連結都還在，只是入口變少。舊桌面上的圖示由 `Home.dc.html` 的 `migRetired`（`RETIRED`）換成接手的那一個。
+  - 旅行 `os/Travel.html`＝平行漫遊＋旅行；應用中心 `os/Market.html`＝APP 工坊＋應用市場。
+  - 遊戲 `os/Games.html`＝遊戲工坊＋桌遊俱樂部＋迷霧劇場。封面在 `os/games/covers/`，「接著玩」只讀各遊戲自己的存檔。
+  - 芝芝 AI `os/Chizu.html`＝工作空間＋開發者控制台＋萬物互聯，也是 `chizu/` 在主站唯一的入口。
+- **芝芝怎麼疊上來**：`os/chizu/app.mjs` 用到才建 iframe（`../chizu/index.html#/…`），關掉只是收起來。`Chizu.html#/tasks` 直接打開那一頁，`#connect` 捲到那一區，`#/chat?ask=文字` 只放進輸入框、不會自己送出。
+- **返回**：芝芝的 `WOS.handleBack` 退到「進來的那一頁」就交還外層；換頁用 `WOS.open(hash)`，不多留返回紀錄；`atEntry()` 決定邊緣右滑是拉整層還是退一頁。
+- **夜間**：芝芝的外觀選「自動」時，在餘溫裡跟 `warmth.ui.tone`，單獨打開才跟系統（`chizu/shell/boot.js` 和 `core/theme.mjs` 要一致）。
+- **還沒做好的芝芝功能**：`chizu/modules/*/module.mjs` 有 `hidden: true` 的都不露出；做好一個就拿掉那一行。
+- 測試：`node tools/games-test/hub.e2e.mjs`、`node tools/chizu-test/hub.e2e.mjs`、`node --test tools/chizu-test/agents.test.mjs`。
+
 ## 8. localStorage 一覽
 
 `warmth.quick.chars`、`warmth.quick.cfg`、`warmth.local.quick`（快捷中心：每位角色的備註與簽名、設定、只留在這台的最近操作與浮球位置；見 7ba）

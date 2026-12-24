@@ -13,6 +13,7 @@ import { navFull, wide, aiHere, showAI, online, syncNote, update } from './state
 import { openPalette } from './palette.mjs';
 import { openCapture } from './capture.mjs';
 import { Slot } from './slot.mjs';
+import { leave } from '../core/ui/layout.mjs';
 import { AskLine } from './ask.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { openLook, lookName } from '../core/ui/look.mjs';
@@ -35,7 +36,7 @@ export function Sidebar() {
   regSig.value; const full = navFull.value, list = pins(), sort = useRef(); useSort(sort, { onSort: ({ id, index }) => settings.set('nav.pins', [...moveIn(pins(), id, index), ...settings.peek('nav.pins', PINS).filter((i) => !pins().includes(i))]) });
   const open = settings.get('nav.groups', []), groups = GROUPS.map(([g, name]) => [g, name, moduleList().filter((m) => m.group === g && isOn(m.id) && !isPinned(m.id) && !m.noNav)]).filter(([, , l]) => l.length);
   return html`<nav class=${cx('sh-nav', full ? 'is-full' : 'is-rail')} aria-label="主選單">
-    <header class="sh-brand"><button type="button" class="sh-logo" onClick=${() => go(HOME)} aria-label="回今日">${slotList('brand').length ? html`<${Slot} at="brand" class="sh-mk" full=${full} />` : html`<${Face} size=${30} />`}${full && html`<span><b>芝芝</b><small>CHIZU</small></span>`}</button><${IconBtn} n="sidebar-simple" label=${full ? '收合側欄' : '展開側欄'} onClick=${() => settings.set('nav.full', !full)} /></header>
+    ${leave.value && html`<button type="button" class="sh-leave" onClick=${() => leave.value()} title="回餘溫" aria-label="回餘溫"><${Icon} n="caret-left" />${full && html`<span>餘溫</span>`}</button>`}<header class="sh-brand"><button type="button" class="sh-logo" onClick=${() => go(HOME)} aria-label="回今日">${slotList('brand').length ? html`<${Slot} at="brand" class="sh-mk" full=${full} />` : html`<${Face} size=${30} />`}${full && html`<span><b>芝芝</b><small>CHIZU</small></span>`}</button><${IconBtn} n="sidebar-simple" label=${full ? '收合側欄' : '展開側欄'} onClick=${() => settings.set('nav.full', !full)} /></header>
     <${Slot} at="nav" full=${full} />
     <div class="sh-do"><button type="button" class="sh-find" onClick=${() => openPalette()} title="搜尋或輸入指令" aria-label="搜尋或輸入指令"><${Icon} n="magnifying-glass" />${full && html`<span>搜尋</span><${Kbd}>${showKey('mod+k')}</${Kbd}>`}</button><button type="button" class="sh-plus" onClick=${() => openCapture()} title=${`記下新的東西（${showKey('alt+n')}）`} aria-label="記下新的東西"><${Icon} n="plus" /></button></div>
     <div class="sh-list cz-scroll">

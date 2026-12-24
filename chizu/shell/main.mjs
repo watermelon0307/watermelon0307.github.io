@@ -5,6 +5,7 @@ import { settings } from '../core/settings.mjs';
 import { modules, defineCommand } from '../core/registry.mjs';
 import { startTheme, setLook, defineTheme, pickTheme } from '../core/theme.mjs';
 import { startReminders } from '../core/remind.mjs';
+import { closeAll, leave } from '../core/ui.mjs';
 import { go, openSplit, route, closeSplit, split } from '../core/router.mjs';
 import { toast } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
@@ -51,7 +52,9 @@ const q = new URLSearchParams(location.search);
 if (q.has('capture')) openCapture(); if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare()); if (q.has('capture') || q.has('share')) history.replaceState(null, '', location.pathname + location.hash);
 if ('launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
 // 餘溫外殼按返回鍵時，先關芝芝自己的浮層或退一頁
-window.WOS = { ...(window.WOS || {}), handleBack: () => { if (history.state?.ov || location.hash.replace(/^#\/?/, '').split('?')[0] !== 'today') { history.back(); return true; } return false; } };
+// 回到進來的那一頁就交還給餘溫；餘溫要換到別頁時用 open，不多留一格返回紀錄
+const page = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'today'; let entry = page();
+window.WOS = { ...(window.WOS || {}), handleBack: () => { if (history.state?.ov || page() !== entry) { history.back(); return true; } return false; }, atEntry: () => !history.state?.ov && page() === entry, open: (hash) => { closeAll(); if (hash) go(hash, { replace: true }); entry = page(); } };
 
 // 離線與更新（本機開發時不裝，避免一直看到舊的）
 if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostname) || q.has('sw'))) {
@@ -63,3 +66,4 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
 document.documentElement.dataset.ready = ''; if (inShell()) document.documentElement.dataset.shell = '';
+try { const hub = parent !== window && parent.WOS?.chizu; if (hub) leave.value = () => { flush(); closeAll(); hub.close(); }; } catch { /* 不是從餘溫打開 */ }

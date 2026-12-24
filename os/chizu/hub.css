@@ -1,0 +1,46 @@
+/* 芝芝 AI（os/Chizu.html）。顏色、圓角、陰影用 os/skin/kit.css 的 --wk-*；起司黃只用在芝芝那一塊 */
+#chizu{position:relative;width:100%;height:100%;overflow:hidden;box-sizing:border-box;color:var(--wk-ink,#27313d);background:var(--wk-bg,#f4f7fa);
+  font:400 14px/1.6 var(--wk-sans,-apple-system,"PingFang TC","Noto Sans TC",sans-serif);--g:20px;--top:var(--wos-top,env(safe-area-inset-top,0px));--ch:#ffd66b;--ch-ink:#4a3a22;-webkit-text-size-adjust:100%}
+:where(#chizu) *{box-sizing:border-box;min-width:0}
+:where(#chizu) button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:where(#chizu) :is(h1,h2,ul,p){margin:0;padding:0;list-style:none}
+:where(#chizu) :is(em,i){font-style:normal}
+#chizu svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#chizu :is(button,input):focus-visible{outline:2px solid var(--wk-acc);outline-offset:3px}
+.ch-top{position:absolute;z-index:4;inset:0 0 auto;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:calc(var(--top) + 58px);padding:calc(var(--top) + 10px) 16px 0}
+.ch-top h1{font:600 17px/1.2 var(--wk-serif,serif);letter-spacing:.14em;text-indent:.14em;text-align:center}
+#chizu .wk-round{width:42px;height:42px;border-radius:21px}
+#ch-main{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(var(--top) + 74px) var(--g) calc(56px + env(safe-area-inset-bottom,0px));
+  -webkit-mask-image:linear-gradient(transparent calc(var(--top) + 48px),#000 calc(var(--top) + 72px));mask-image:linear-gradient(transparent calc(var(--top) + 48px),#000 calc(var(--top) + 72px))}
+#ch-main>*{max-width:960px;margin-inline:auto}
+/* 芝芝：趴在輸入框上 */
+.ch-hero{display:grid;justify-items:center;text-align:center}
+.ch-hero p{font:600 25px/1.35 var(--wk-serif,serif);letter-spacing:.05em}
+.ch-hero img{position:relative;z-index:1;width:104px;height:auto;margin:14px 0 -13px;pointer-events:none}
+.ch-hero form{display:flex;align-items:center;width:min(100%,560px);height:58px;padding:0 7px 0 22px;border-radius:29px;background:var(--wk-surface-solid,#fff);box-shadow:var(--wk-shadow),inset 0 0 0 1px var(--wk-line)}
+.ch-hero input{flex:1;height:100%;padding:0;border:0;outline:0!important;background:none;color:inherit;font:400 16px/1.4 var(--wk-sans);-webkit-appearance:none;appearance:none}
+.ch-hero input::placeholder{color:var(--wk-ink-3,var(--wk-ink-2));opacity:1}
+.ch-hero form:focus-within{box-shadow:var(--wk-shadow),inset 0 0 0 1.5px #e0ab2e}
+#chizu .ch-hero form button{display:grid;place-items:center;width:44px;height:44px;border-radius:22px;background:var(--ch);color:var(--ch-ink)}
+.ch-hero nav{display:grid;grid-template-columns:repeat(6,1fr);width:min(100%,560px);margin-top:18px}
+#chizu .ch-hero nav button{display:grid;justify-items:center;gap:5px;min-height:62px;align-content:center;border-radius:16px;font-size:12.5px;line-height:1.3;color:var(--wk-ink-2)}
+.ch-hero nav svg{color:var(--wk-ink)}
+#chizu .ch-hero nav button:active,#chizu .ch-row:active{opacity:.6}
+/* 四區 */
+.ch-areas{display:grid;gap:30px 40px;margin-top:26px!important}
+.ch-areas section{scroll-margin-top:80px}
+.ch-areas h2{font:600 18px/1.4 var(--wk-serif,serif);letter-spacing:.08em;margin-bottom:4px}
+#chizu .ch-row{display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:9px 0;border-bottom:1px solid var(--wk-line)}
+#chizu .ch-areas li:last-child .ch-row{border:0}
+.ch-row svg{color:var(--wk-ink-2)}
+.ch-row span{flex:1}
+.ch-row b{display:block;font:600 15.5px/1.45 var(--wk-sans)}
+.ch-row em{display:block;font-size:13px;line-height:1.45;color:var(--wk-ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 芝芝本人 */
+#ch-app{position:absolute;z-index:9;inset:0;background:#fff9ed}
+.wk-night #ch-app{background:#1e1a15}
+#ch-app[hidden]{display:none}
+#ch-app iframe{display:block;width:100%;height:100%;border:0;opacity:0;transition:opacity .2s}
+#ch-app.is-on iframe{opacity:1}
+@media (min-width:760px){#chizu{--g:36px}.ch-hero p{font-size:30px}.ch-areas{grid-template-columns:1fr 1fr;margin-top:40px!important}}
+@media (prefers-reduced-motion:reduce){#ch-app iframe{transition:none}}

@@ -1,7 +1,7 @@
 // 版面元件。模組的畫面都包在 <Page> 裡；要左清單右內容就用 <Duo>。
 // 版面依「這一格」的寬度變化（不是整個螢幕）：CSS 用 @container pane (max-width: 640px)，JS 用 usePane().size
 import { html, signal, useRef, useState, useEffect, useLayoutEffect } from '../lib.mjs';
-import { cx, usePress } from './hooks.mjs';
+import { cx, usePress, isPhone } from './hooks.mjs';
 import { Icon, IconBtn } from './base.mjs';
 import { menu, sheet } from './overlay.mjs';
 import { useDrop } from './sort.mjs';
@@ -10,11 +10,13 @@ import { settings } from '../settings.mjs';
 
 // 每一頁標題列最右邊都有的東西（外殼放「問芝芝」）
 export const headEnd = signal(null);
+export const leave = signal(null);                                                  // 在餘溫裡打開時：收起芝芝，回到芝芝 AI
+export const LeaveBtn = ({ label = '回餘溫' }) => html`<${IconBtn} n="caret-left" label=${label} class="cz-ph-back" onClick=${() => leave.value?.()} />`;
 // title 大標；note 標題旁的小字；sub 一行說明；actions 右上按鈕；tabs 標題下的分頁列；back 顯示返回（函式或 true）；more 三點選單項目；end=false 不放「問芝芝」（右邊還有一格細節時，放在細節那邊）
 export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, style, children, headless, end = true, scrollRef, onScroll }) {
   const pane = usePane(), r = useRef(), sr = scrollRef || r, [stuck, set] = useState(false);
   return html`<div class=${cx('cz-page', wide && 'is-wide', flush && 'is-flush', foot && 'has-foot', c)} style=${style}>
-    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${end && headEnd.value && html`<${headEnd.value} />`}</div></header>`}
+    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}${!back && leave.value && pane.id === 'main' && isPhone.value && html`<${LeaveBtn} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${end && headEnd.value && html`<${headEnd.value} />`}</div></header>`}
     ${tabs && html`<div class="cz-ph-tabs">${tabs}</div>`}
     <div class="cz-pb" ref=${sr} onScroll=${(e) => { const s = e.currentTarget.scrollTop > 6; if (s !== stuck) set(s); onScroll?.(e); }}>${children}</div>
     ${foot && html`<footer class="cz-pf">${foot}</footer>`}

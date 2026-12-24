@@ -5,7 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { today, fmtDate, greeting } from '../../core/time.mjs';
 import { usePane } from '../../core/router.mjs';
 import { addSamples, removeSamples, hasSamples } from '../../core/samples.mjs';
-import { Btn, IconBtn, menu, prompt, confirm, toast, useNow, cx, Card, headEnd } from '../../core/ui.mjs';
+import { Btn, IconBtn, menu, prompt, confirm, toast, useNow, cx, Card, headEnd, leave, LeaveBtn, isPhone } from '../../core/ui.mjs';
 import { AskLine } from '../../shell/ask.mjs';
 import { booting } from '../../shell/state.mjs';
 import { aiReady } from '../../ai/providers.mjs';
@@ -43,7 +43,7 @@ export default function Today({ query }) {
   ].filter(Boolean));
   const clear = async () => { if (await confirm({ title: '清掉範例資料？', text: '你自己建立的都不會動。範例會移到垃圾桶，30 天內還能放回來。', ok: '清掉' })) { removeSamples(); toast('範例資料已清掉', { undo: true }); } };
   return html`<div class=${cx('cz-page td', edit && 'has-foot')}><div class="cz-pb cz-scroll"><div class="td-in">
-    <header class="td-h"><p class="td-d">${fmtDate(today()).replace(' ', '・')}</p>${pane.size !== 'narrow' && html`<${Btn} size="s" kind="plain" class="td-lay" icon=${L.icon} iconEnd="caret-down" onClick=${pick}>${L.name}</${Btn}>`}<${IconBtn} n="dots-three" label="首頁設定" onClick=${more} />${show.ask === false && headEnd.value && html`<${headEnd.value} />`}<h1>${greeting(new Date(now))}，${wish(h)}</h1></header>
+    <header class="td-h">${leave.value && pane.id === 'main' && isPhone.value && html`<${LeaveBtn} />`}<p class="td-d">${fmtDate(today()).replace(' ', '・')}</p>${pane.size !== 'narrow' && html`<${Btn} size="s" kind="plain" class="td-lay" icon=${L.icon} iconEnd="caret-down" onClick=${pick}>${L.name}</${Btn}>`}<${IconBtn} n="dots-three" label="首頁設定" onClick=${more} />${show.ask === false && headEnd.value && html`<${headEnd.value} />`}<h1>${greeting(new Date(now))}，${wish(h)}</h1></header>
     ${show.brief !== false && html`<p class=${cx('td-say', busy && 'is-busy')} aria-live="polite">${booting.value ? '' : text}</p>`}
     ${show.ask !== false && html`<${AskLine} />`}
     ${show.nums !== false && html`<${Counters} />`}

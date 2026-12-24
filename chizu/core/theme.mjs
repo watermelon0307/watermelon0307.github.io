@@ -5,7 +5,10 @@ import { settings } from './settings.mjs';
 import { blobs } from './blobs.mjs';
 import { ensureFont, fontOf } from './fonts.mjs';
 
-const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null, sys = signal(!!mq?.matches); mq?.addEventListener('change', () => { sys.value = mq.matches; });
+const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null, framed = typeof window !== 'undefined' && window.parent !== window;
+// 「自動」：在餘溫裡跟著餘溫的霧／夜，單獨打開時跟著系統（和 shell/boot.js 一致）
+const night = () => { if (framed) try { return localStorage.getItem('warmth.ui.tone') === 'night'; } catch { /* 讀不到就看系統 */ } return !!mq?.matches; }, sys = signal(night()), tint = () => { sys.value = night(); };
+mq?.addEventListener('change', tint); if (framed) addEventListener('storage', (e) => { if (!e.key || e.key === 'warmth.ui.tone') tint(); });
 export const isDark = signal(false);
 // 內建十二套（顏色在 css/themes.css）
 export const BUILTIN = [['origin', '原味', '起司黃配奶油白'], ['berry', '草莓', '柔柔的粉'], ['matcha', '抹茶', '植物與紙'], ['taro', '芋泥', '安靜的紫'], ['sea', '海鹽', '清透的藍'], ['sugar', '黑糖', '深一點的焦香'], ['caramel', '焦糖', '暖暖的橘'], ['mint', '薄荷', '涼涼的綠'], ['star', '星空', '夜裡有星星'], ['glass', '液態玻璃', '漸層底、半透明'], ['plain', '瑞士極簡', '黑白、方正'], ['cyber', '賽博芝芝', '霓虹黃與青色細線']].map(([id, name, desc]) => ({ id, name, desc }));

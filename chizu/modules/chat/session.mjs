@@ -5,6 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { Session } from '../../ai/agent.mjs';
 
 export const current = signal(null);
+export const ask = signal('');                                                     // 從外面帶進來的一句話：放進輸入框，不會自己送出
 export function session() { if (!current.peek()) { const id = settings.peek('ai.chat', null); current.value = new Session(id && store.peek(id) && !store.peek(id).deletedAt ? { id } : { persona: settings.peek('ai.persona', 'chizu'), spaceId: settings.peek('space', null) }); } return current.peek(); }
 export function newChat(persona = settings.peek('ai.persona', 'chizu')) { const s = current.peek(); if (s?.busy.peek()) s.stop(); settings.set('ai.persona', persona); settings.set('ai.chat', null); current.value = new Session({ persona, spaceId: settings.peek('space', null) }); return current.peek(); }
 export function openChat(id) { if (current.peek()?.id === id) return current.peek(); current.peek()?.stop(); settings.set('ai.chat', id); current.value = new Session({ id }); return current.peek(); }
