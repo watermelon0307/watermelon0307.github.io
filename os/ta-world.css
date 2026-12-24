@@ -33,3 +33,13 @@
 }
 /* 很窄（小手機、字放大）：一列一格，字不擠 */
 @media (max-width: 339px) { .tw-grid { grid-template-columns: minmax(0, 1fr); } }
+/* 更多管理 */
+.tw-more .tw-h { padding: 0 48px 0 4px; }
+.tw-list { margin-top: 14px; padding: 0 14px; border-radius: 20px; background: var(--q-fill); }
+.tw-list + .tw-list { margin-top: 10px; }
+.yq .tw-row { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 60px; padding: 8px 0; text-align: left; }
+.tw-row + .tw-row { box-shadow: inset 0 1px 0 var(--q-line); }
+.tw-row > svg { flex: none; width: 21px; height: 21px; color: var(--q-ink2); }
+.tw-row b { display: block; font-size: 15px; line-height: 21px; font-weight: 600; }
+.tw-row small { display: block; font-size: 12.5px; line-height: 17px; color: var(--q-ink2); }
+.yq .tw-row.bad, .tw-row.bad > svg { color: var(--q-bad, #C2475F); }

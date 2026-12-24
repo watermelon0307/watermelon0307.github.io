@@ -78,10 +78,10 @@
     }
 
     // ---------- TA 的世界 ----------
-    function openWorld() {
+    function openWorld(what) {   // what＝'more' 開「更多管理」
       (W.taWorld ? Promise.resolve() : W.loadScript('ta-world.js')).then(function () {
         if (!W.taWorld) throw new Error('「TA 的世界」沒有載入成功，請再按一次');
-        return W.taWorld.open(inst);
+        return what === 'more' ? W.taWorld.more(inst) : W.taWorld.open(inst);
       }).catch(function (e) { flash((e && e.message) || '打不開，請再按一次'); });
     }
 
@@ -115,9 +115,9 @@
           // 進入夢境（os/Dream.html）：帶這位角色過去開一場 IF 線／AU（os/dream.js 讀 sessionStorage「warmth.dream.char」）
           dream: function () { if (!ch) return; try { sessionStorage.setItem('warmth.dream.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Dream.html'); },
           dreamSub: dreamSub(ch),
-          chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
+          chatSub: '模型、記憶、主題',
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
-          charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
+          charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '形象、人設、音色' : '看設定、複製成自己的角色'
         };
         // TA 的一天（os/Schedule.html）、讓 TA 幫我記帳（外殼的 os/ledger-agent.js，每位角色分開，預設開）
         var LA = ledgerAgent(), led = !!(ch && LA && LA.perm(ch.id));
@@ -132,7 +132,7 @@
         v.grow.ledKx = led ? 'translateX(20px)' : 'none';
         v.grow.ledToggle = function () { if (!ch || !LA) { flash('要從餘溫主畫面打開才能用'); return; } var on = !LA.perm(ch.id); LA.setPerm(ch.id, on); refresh(); flash(on ? '好，之後你說花了多少，' + (ch.name || 'TA') + ' 會幫你記' : '關了：' + (ch.name || 'TA') + ' 不會幫你記帳'); };
         // TA 的世界（os/ta-world.js，按了才載）：上面這些入口和開關都收在那張分類面板裡，資料卡只留這一顆
-        v.world = { has: !!ch, sub: '形象、劇情、生活和權限，都在這裡', go: openWorld };
+        v.world = { has: !!ch, sub: '探索角色的生活與故事', go: function () { openWorld(); }, more: function () { openWorld('more'); } };
         v.newChar = openCreate;
       } catch (e) { /* 原型模式沒有真資料 */ }
       return v;

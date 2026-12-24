@@ -27,6 +27,28 @@ try {
   for (const n of ['養成模式', '記憶館', '生命檔案', '寫一篇番外', '形象', '人格調配', '病嬌模式', 'TA 的小號', '進入夢境', '看 TA 的手機', '把手機給 TA 看', '讓 TA 幫我代購', 'TA 能用的工具']) assert.ok(!names.includes(n), '資料卡上還有「' + n + '」');
   assert.ok(names.includes('角色設定') && names.includes('聊天設定'), '最常用的兩個設定留在卡上');
   assert.ok(await card.evaluate((d) => d.scrollHeight <= d.clientHeight + 1 && d.scrollWidth <= d.clientWidth + 1), '整張資料卡不用捲');
+  /* 相識紀念卡、快捷列、更多管理 */
+  assert.match(await card.innerText(), /相識天數\s*1\s*天\s*相識紀念\s*\d+月\d+日\s*距離 30 天紀念日\s*還有 29 天\s*好感度\s*Lv\.0 · 初識\s*語音\s*一起聽\s*朋友圈\s*寫信\s*TA 的世界[\s\S]*角色設定[\s\S]*聊天設定[\s\S]*更多管理/, '順序照設計');
+  assert.deepEqual(await card.evaluate((d) => [...d.querySelectorAll('button, a')].filter((b) => b.getBoundingClientRect().height < 41.5).map((b) => b.textContent)), []);
+  const more = m.locator('.yq-s.tw-more.in'), DEL = ['刪除好友', '拉黑', '刪除角色'];
+  for (const n of DEL) assert.ok(!names.includes(n), n + ' 要收在更多管理裡');
+  const openMore = async () => { await card.locator('button[aria-label^="更多管理"]').click(); await more.waitFor(); await sleep(420); };
+  await openMore(); await shot('more');
+  assert.deepEqual(await more.locator('.tw-row b').allInnerTexts(), ['功能與隱私權限', ...DEL]);
+  await more.locator('[data-q="perm"]').click(); await tw.waitFor(); await sleep(900);
+  assert.equal(await tw.evaluate((d) => d.querySelector('.tw-tabs [aria-pressed="true"]').dataset.v), 'perm', '權限直接跳到那一區');
+  await tw.press('Escape'); await tw.waitFor({ state: 'detached' });
+  for (const [k, re] of [['unf', /刪除好友：小雪？/], ['blk', /把 小雪 拉黑？/], ['del', /刪除[\s\S]*小雪/]]) {
+    await m.evaluate(() => WOS.instance().setState({ prof: true })); await sleep(700); await openMore(); await more.locator('[data-q="' + k + '"]').click(); await more.waitFor({ state: 'detached' });
+    const ask = m.locator('[role="dialog"]:visible', { hasText: re }).last(); await ask.waitFor(); await ask.getByRole('button', { name: /^(取消|先不要|關閉|不了)/ }).first().click(); await sleep(600);
+  }
+  assert.equal(await m.evaluate(() => WOS.instance().renderVals().rel.blkN + WOS.instance().renderVals().rel.unfN), '拉黑刪除好友', '都會先問，取消就什麼都沒動');
+  await m.evaluate(() => WOS.instance().setState({ prof: true })); await sleep(700); await card.locator('button[aria-label^="聊天設定"]').click(); const look = m.locator('[data-xm="look"]'); await look.waitFor(); await look.click();
+  await until(() => m.evaluate(() => { const d = document.querySelector('[role="dialog"][aria-label="快速美化"]'); return d && getComputedStyle(d).visibility === 'visible' && d.getBoundingClientRect().top < innerHeight - 200; }), '聊天設定的主題打開快速美化'); await m.evaluate(() => WOS.instance().renderVals().lk.close()); await sleep(500);
+  await m.locator('.cr-who').first().click(); await sleep(700);
+  await card.locator('button[aria-label$="打開心情與好感"]').click(); await until(() => m.evaluate(() => WOS.instance().state.side), '好感度打開心情與好感');
+  await m.evaluate(() => WOS.instance().setState({ side: false, prof: true })); await sleep(700);
+  ok('資料卡：紀念卡含好感度；刪除和拉黑收在更多管理，都會先問');
   await card.locator('button[aria-label^="TA 的世界"]').click(); await tw.waitFor(); await sleep(450); await shot('panel');
   ok('資料卡：一顆「TA 的世界」，不用再往下捲');
 

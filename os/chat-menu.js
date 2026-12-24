@@ -840,18 +840,6 @@
     function proLocked() { return !!(proTier && proTier.tier === 'free'); }
     function proItems() { return PRO.map(function (x) { return x[0] === 'more' && proLocked() ? [x[0], x[1] + '（會員）'] : x; }); }
     function proLevel(d) { d = d || {}; if (d.proactiveOff) return 'off'; var c = +d.proactiveDailyCap || 0; return c && c <= 2 ? 'low' : c >= 6 ? 'more' : 'normal'; }
-    function modelName(ch) {
-      var mm = ch && ch.data && ch.data.model;
-      if (!mm || !mm.providerId) return '預設模型';
-      var p = provCache && (provCache.providers || []).filter(function (x) { return x.id === mm.providerId; })[0];
-      return p ? (p.name || 'AI') + (mm.model && mm.model !== p.model ? ' · ' + mm.model : '') : '預設模型';
-    }
-    inst.__chatSub = function (who) {
-      var ch = chOf(who), conv = convOf(who), st = (conv && conv.settings) || {};
-      var mode = (MODES.filter(function (x) { return x[0] === (st.mode || 'chat'); })[0] || MODES[0])[1];
-      var nl = nlOf(ch);
-      return mode + ' · ' + modelName(ch) + ' · 記得最近 ' + (Number(st.contextSize) || 40) + ' 則' + (nl ? ' · 只說' + nl.name : '');
-    };
     function styleLine(who, mode) {
       var st = null; try { st = window.YWWriteStyle.current(who); } catch (e) { st = null; }
       var nm = st ? String(st.name || '').replace(/\{name\}|\{\{char\}\}/gi, (chOf(who) || {}).name || '角色') : '不指定';
@@ -922,6 +910,7 @@
             '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
             chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
             (inst.__voiceKeep ? '<div class="xm-sec">你傳的語音<em>' + (draft.vkeep === 'on' ? '錄音留在這台裝置，點一下就能重聽。給 TA 的還是文字' : '送出後只留文字，不存錄音') + '。所有聊天共用這個設定</em></div>' + chips('vkeep', [['on', '保留原聲'], ['off', '只留文字']], draft.vkeep) : '') +
+            '<div class="xm-sec">聊天主題<em>這間聊天室的背景、氣泡和配色</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="look">打開快速美化 ›</button></div>' +
             (inst.__voiceSkin ? '<div class="xm-sec">語音條樣式<em>語音訊息那一條的樣子：皮膚、角色色系，或自己調</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="vskin">' + esc(inst.__voiceSkinName ? inst.__voiceSkinName(who) : '選樣式') + ' ›</button></div>' : '') +
             '<div class="xm-sec">選項卡<em>TA 有時會出題讓你選</em></div>' + chips('choices', [['on', '開'], ['off', '關']], draft.choices) +
             '<div class="xm-sec">聯網搜索<em>' + (draft.web === 'on' ? '問到新聞、事實時 TA 會上網查，卡片寫清楚引用了哪條' : 'TA 不會上網查資料') + '</em></div>' + chips('web', [['on', '開'], ['off', '關']], draft.web) +
@@ -953,6 +942,7 @@
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); mountName(sheet); return; }
           if (k === 'memfile' || k === 'memsum') { closeSheet(); W.go('MemFile.html#' + (k === 'memsum' ? 'sum&' : '') + 'c=' + encodeURIComponent(ch.id)); return; }
           if (k === 'chapters') { closeSheet(); inst.__chapters(who); return; }
+          if (k === 'look') { closeSheet(); inst.setState({ prof: false }); inst.renderVals().lkOpen(); return; }
           if (k === 'vskin') { closeSheet(); inst.__voiceSkin(who); return; }
           if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }
@@ -1056,7 +1046,7 @@
     inst.__unfriendChar = function (who) {
       var c = chOf(who); if (!c) { flash('這段聊天還沒有接上'); return; }
       if (relOf(c).unfriend) { relPost(c, { unfriend: false }).then(function (res) { merge(who, c, res); flash('把 ' + c.name + ' 加回好友了'); }, function (e) { flash('沒有成功：' + e.message); }); return; }
-      confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你、不會回你的訊息，消息列表裡也看不到 TA；聊天紀錄和記憶都留著。想再聊天，到「設定 → 黑名單管理」或 TA 的資料卡按「加回好友」。', '刪除好友', true, function () {
+      confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你、不會回你的訊息，消息列表裡也看不到 TA；聊天紀錄和記憶都留著。想再聊天，到「設定 → 黑名單管理」或 TA 的資料卡「更多管理」按「加回好友」。', '刪除好友', true, function () {
         relPost(c, { unfriend: true }).then(function (res) { merge(who, c, res); flash('已刪除好友'); try { inst.setState({ view: 'inbox', prof: false }); } catch (e) { /* 略過 */ } }, function (e) { flash('沒有成功：' + e.message); });
       });
     };

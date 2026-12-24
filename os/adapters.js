@@ -3737,7 +3737,7 @@
       var who = inst.state.who, ch = charOf[who], t0 = ch && Number(ch.createdAt);
       if (!ch || !v || !v.af || !v.pf) return;
       var DAY = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
-      if (!(t0 > 0)) { v.pf.since = ''; return; }
+      if (!(t0 > 0)) { v.pf.since = ''; v.pf.startTxt = '—'; return; }
       var st = new Date(t0); st.setHours(0, 0, 0, 0);
       var days = Math.max(1, Math.round((today.getTime() - st.getTime()) / DAY) + 1);
       var MS = [30, 50, 64, 100, 120, 150, 180, 200, 300, 365, 500, 520, 1000];
@@ -3746,7 +3746,8 @@
       v.af.days = days; v.pf.days = days;
       v.pf.since = days === 1 ? '今天剛認識。' : '從 ' + st.getFullYear() + ' 年 ' + (st.getMonth() + 1) + ' 月 ' + st.getDate() + ' 日開始。';
       v.pf.barT = 'scaleX(' + (inst.state.prof ? ((days - pv) / Math.max(1, nx - pv)).toFixed(3) : '0') + ')';
-      v.pf.nextTxt = '再 ' + (nx - days) + ' 天，就是第 ' + nx + ' 天'; v.pf.nextDate = (nd.getMonth() + 1) + ' 月 ' + nd.getDate() + ' 日';
+      v.pf.nextTxt = '距離 ' + nx + ' 天紀念日'; v.pf.nextLeft = '還有 ' + (nx - days) + ' 天';
+      v.pf.startTxt = (st.getFullYear() === today.getFullYear() ? '' : st.getFullYear() + '年') + (st.getMonth() + 1) + '月' + st.getDate() + '日';   // 不是今年認識的才寫年份
     }
     // 有真的頭像圖的角色（例如大肥魚；內建那批「一個大字」的 SVG 和 /uploads 的不算）：聊天室原本畫「底色＋一個字」的地方改放真的頭像
     // 自己建立的角色頭像是 /uploads/…（存在外殼的記憶體裡）：跟外殼拿回來換成 blob 網址（同一張只拿一次），拿到前先畫字，拿到後重畫一次

@@ -12,6 +12,10 @@
   if (!W || W.taWorld) return;
   var CATS = [['me', '角色管理'], ['story', '劇情與探索'], ['life', '生活與社交'], ['perm', '功能管理與隱私權限', '功能與權限']];
   var IC = {
+    more: 'M3.500 8h9M17.500 8h3M15 10.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM3.500 16h3M11.500 16h9M9 18.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+    unf: 'M10 11.500a3.750 3.750 0 1 0 0-7.500 3.750 3.750 0 0 0 0 7.500zM3.500 20c.6-3.600 3.200-5.800 6.500-5.800 1.500 0 2.800.4 3.900 1.200M16 17.500h6',
+    blk: 'M12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM6 6l12 12',
+    del: 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13',
     look: 'M12 11.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6',
     mix: 'M9.500 3.500h5M10.500 3.500v5.200L5.700 17a2.300 2.300 0 0 0 2 3.500h8.600a2.300 2.300 0 0 0 2-3.500l-4.800-8.300V3.500M7.700 14.500h8.600',
     wear: 'M9 4 4 7l1.800 4L8 10v10h8V10l2.200 1L20 7l-5-3a3 3 0 0 1-6 0z',
@@ -40,7 +44,7 @@
   var ITEMS = [
     { id: 'avatar', cat: 'me', n: '角色形象', sub: 'Live2D、VRM', icon: IC.look, go: call('grow', 'avatar') },
     { id: 'persona', cat: 'me', n: '人格調配', sub: function (c) { var t = String(c.v.grow.personaSub || ''); return /^使用中/.test(t) ? t : '混合多種性格'; }, icon: IC.mix, go: call('grow', 'persona') },
-    { id: 'wear', cat: 'me', n: '角色裝扮', sub: '在衣櫃幫 TA 換裝', icon: IC.wear, go: function (c) { c.take('warmth.closet.char'); c.go('Closet.dc.html'); } },
+    { id: 'wear', cat: 'me', n: '角色裝扮', sub: '衣櫃：幫 TA 換裝', icon: IC.wear, go: function (c) { c.take('warmth.closet.char'); c.go('Closet.dc.html'); } },
     { id: 'voice', cat: 'me', n: '聲音設定', sub: '挑 TA 的聲音、調聲', icon: IC.voice, go: function (c) { c.go('Voice.html#c=' + encodeURIComponent(c.ch.id)); } },
     { id: 'life', cat: 'me', n: '角色檔案', sub: '生命檔案', icon: IC.file, go: call('grow', 'life') },
     { id: 'memory', cat: 'me', n: '記憶海圖', sub: '記憶館', icon: IC.sea, go: call('grow', 'memory') },
@@ -48,14 +52,14 @@
     { id: 'dream', cat: 'story', n: '進入夢境', sub: function (c) { var t = String(c.v.grow.dreamSub || ''); return /條世界線/.test(t) ? t.replace(/・點一下.*$/, '') : '演一場 IF 線'; }, icon: IC.moon, go: call('grow', 'dream') },
     { id: 'shadow', cat: 'story', n: '特殊劇情', sub: function (c) { var t = String(c.v.grow.shadowSub || ''); return /^(劇情進行中|已退出)/.test(t) ? '病嬌模式・' + t : '病嬌模式'; }, icon: IC.crack, go: call('grow', 'shadow') },
     { id: 'lines', cat: 'story', n: '平行世界', sub: '聊天頻道與分支', icon: IC.split, has: function (c) { return !!c.inst.__xch; }, go: function (c) { c.inst.setState({ prof: false }); c.inst.__xch.list(c.who); } },
-    { id: 'diary', cat: 'story', n: '角色日記', sub: '在 TA 的手機裡翻開', icon: IC.diary, has: has('snoop'), go: function (c) { try { sessionStorage.setItem('warmth.taphone.app', 'diary'); } catch (e) { /* 略過 */ } c.v.snoop.peek(); } },
+    { id: 'diary', cat: 'story', n: '角色日記', sub: '日記：TA 寫下的', icon: IC.diary, has: has('snoop'), go: function (c) { try { sessionStorage.setItem('warmth.taphone.app', 'diary'); } catch (e) { /* 略過 */ } c.v.snoop.peek(); } },
     { id: 'theater', cat: 'story', n: '小劇場', sub: '寫一篇 TA 的番外', icon: IC.stage, go: call('grow', 'theater') },
 
     { id: 'peek', cat: 'life', n: 'TA 的手機', sub: '照你們的關係解鎖', icon: IC.phone, has: has('snoop'), go: function (c) { try { sessionStorage.removeItem('warmth.taphone.app'); } catch (e) { /* 略過 */ } c.v.snoop.peek(); } },
     { id: 'give', cat: 'life', n: '共享手機', sub: '把手機給 TA 看', icon: IC.give, has: has('snoop'), go: call('snoop', 'give') },
     { id: 'alts', cat: 'life', n: 'TA 的小號', sub: function (c) { var t = String(c.v.grow.altSub || ''); return t.charAt(0) === '「' ? t : 'TA 的分身帳號'; }, icon: IC.mask, go: call('grow', 'alts') },
     { id: 'day', cat: 'life', n: '生活日程', sub: 'TA 的一天', icon: IC.day, go: call('grow', 'dayGo') },
-    { id: 'album', cat: 'life', n: '回憶相冊', sub: '和 TA 的照片', icon: IC.album, go: function (c) { c.take('warmth.album.char'); c.go('Album.html'); } },
+    { id: 'album', cat: 'life', n: '回憶相冊', sub: '相簿：你們的照片', icon: IC.album, go: function (c) { c.take('warmth.album.char'); c.go('Album.html'); } },
     { id: 'pay', cat: 'life', n: '虛擬錢包', sub: 'WARMTH PAY', icon: IC.wallet, go: function (c) { c.inst.setState({ prof: false }); if (W.openNested) W.openNested('Pay'); else W.go('Pay.html'); } },
     { id: 'group', cat: 'life', n: '拉 TA 進群聊', sub: '和其他角色一起聊', icon: IC.group, go: call('grow', 'toGroup') },
 
@@ -99,7 +103,7 @@
     }).join('');
   }
 
-  function open(inst) {
+  function open(inst, cat) {   // cat：開好直接跳到那一類
     var Q = window.YWQuick;
     if (!Q || !Q.sheet) return Promise.reject(new Error('面板還在載入，再按一次'));
     if (cur) return Promise.resolve();
@@ -150,12 +154,35 @@
         var h = html(Q, n); if (h !== last) { last = h; ctl.set(h); }
       }
       ctl.body.addEventListener('scroll', spy, { passive: true });
-      spy();
+      spy(); if (cat) to(cat);
       // 開關是存好才確定的（養成模式存不進去會彈回來）：開著的時候每秒對一次真的狀態
       timer = setInterval(function () { if (!document.hidden) paint(); }, 1000);
     }).catch(function (e) { cur = null; throw e; });
   }
 
-  W.taWorld = { open: open, close: function () { if (cur && cur.close) cur.close(); },
+  // 更多管理：不常按、按了比較難回頭的都收在這（動作是 os/chat-menu.js 的 v.rel，刪除和拉黑照舊會再問一次）
+  function more(inst) {
+    var Q = window.YWQuick;
+    if (!Q || !Q.sheet) return Promise.reject(new Error('面板還在載入，再按一次'));
+    if (cur) return Promise.resolve();
+    var c = ctxOf(inst), id = c.ch && c.ch.id, r = c.v.rel;
+    if (!c.ch || !r || !r.has) return Promise.reject(new Error('找不到這位角色'));
+    cur = { wait: true };
+    function li(k, n, sub, icon, cls) { return '<button type="button" class="tw-row' + (cls || '') + '" data-q="' + k + '" data-fk="tm-' + k + '">' + Q.svg(icon) + '<span><b>' + Q.esc(n) + '</b><small>' + Q.esc(sub) + '</small></span></button>'; }
+    return style().then(function () {
+      var ctl = Q.sheet({ cls: 'tw-more', label: '更多管理', html: '<div class="tw-h"><b>更多管理</b><span>' + Q.esc(c.ch.name || 'TA') + '</span></div><div class="tw-list">' +
+        li('perm', '功能與隱私權限', '養成、記帳、查崗、代購、工具', IC.more) + '</div><div class="tw-list">' +
+        li('unf', r.unfN, r.unfN === '加回好友' ? '回到消息列表，TA 會再來找你' : 'TA 不會再來找你，紀錄都留著', IC.unf) +
+        li('blk', r.blkN, r.blkN === '解除拉黑' ? '恢復和 TA 聊天' : '互相收不到訊息，隨時能解除', IC.blk) +
+        li('del', '刪除角色', '會先再問你一次', IC.del, ' bad') + '</div>', act: function (k) {
+        var now = ctxOf(inst); ctl.close();
+        if (!now.ch || now.ch.id !== id) return;
+        if (k === 'perm') open(inst, 'perm'); else if (/^(unf|blk|del)$/.test(k)) now.v.rel[k]();
+      }, onClose: function () { cur = null; } });
+      cur = ctl;
+    }).catch(function (e) { cur = null; throw e; });
+  }
+
+  W.taWorld = { open: open, more: more, close: function () { if (cur && cur.close) cur.close(); },
     add: function (x) { if (!x || !x.id || !x.n || typeof x.go !== 'function') return false; ITEMS = ITEMS.filter(function (y) { return y.id !== x.id; }).concat([Object.assign({ cat: 'life' }, x)]); return true; } };
 })();
