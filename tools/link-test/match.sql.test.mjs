@@ -51,7 +51,12 @@ await withRoomDatabase('20270502_warmth_link_match.sql', async ({ db, person, se
   // 冷門的共同作品比熱門的有分量
   const w = async (n, m) => (await db.query('select public.warmth_link__match_w($1,$2) v', [n, m])).rows[0].v; assert.ok(await w(1000, 3) > 2 * await w(1000, 600))
   for (const bad of ['加我 line: abc123', '0912 345 678 找我', 'me@mail.com', 'https://x.y', 'IG：haru', '看abc.com看看', '０９１２３４５６７８']) await fails(b.call('match_set', JSON.stringify({ lines: { anime: bad } })), 'LINK_SAFETY')
-  ok('只有代號、共同作品與本人打開的欄位；資料不夠是空的；自介不收聯絡方式')
+  // 地區、社交帳號：預設沒有，自己填了才公開；門牌、路名、電話、Email、網址不收；清空就沒有
+  const own = (x) => b.call('match_set', JSON.stringify({ lines: { anime: '等一個懂的人', ...x } })); await own({ area: ' 高雄路竹區 ', link: 'IG haru_draws', 亂寫: 'x' })
+  k = has(await a.call('match'), '等一個懂的人'); assert.deepEqual([k.area, k.link, Object.keys(k.lines)], ['高雄路竹區', 'IG haru_draws', ['anime']]); assert.equal((await b.call('match')).me.area, '高雄路竹區')
+  for (const bad of ['忠孝東路', '中正路三段', '民生街十二號', '民生里5鄰', '台北１０１', '大安區六樓']) await fails(own({ area: bad }), 'LINK_SAFETY'); for (const bad of ['0912345678', 'LINE ０９１２３４５６７８', 'me@mail.com', 'https://x.y', 'www.x.y']) await fails(own({ link: bad }), 'LINK_SAFETY')
+  assert.equal(has(await a.call('match'), '等一個懂的人').area, '高雄路竹區', '沒存成功的不能動到原來的'); await own({}); k = has(await a.call('match'), '等一個懂的人'); assert.ok(!('area' in k) && !('link' in k))
+  ok('只有代號、共同作品與本人打開的欄位；資料不夠是空的；自介不收聯絡方式；地區與社交帳號自己填了才有')
 
   // ---------- 關掉立刻消失 ----------
   await b.call('match_leave'); assert.equal(has(await a.call('match'), '等一個懂的人'), undefined); await fails(a.call('match_ask', card.token, '你好'), 'LINK_GONE'); assert.deepEqual((await b.call('match')).deck, [])

@@ -120,6 +120,9 @@ try{
   const two=await draft(other,{origin:one.id});
   assert.equal(two.kind,'bot');
   assert.equal(await draft(winner.who,{origin:human,trigger:two.id}),null);
+  // 冷卻只有六秒，機器忙的時候走到這裡已經過了：確認剛才那兩句都記下了時間，再撥回「剛剛說完」
+  assert.equal(await sql('select count(*) from public.warmth_link_guests where last_at is not null'),'2');
+  await sql('update public.warmth_link_guests set last_at=now() where last_at is not null');
   await assert.rejects(draft(winner.who,{origin:two.id}),/LINK_RATE/);
   // Advance only the synthetic database's role cooldown, leaving the SQL limit intact.
   const cool=()=>sql("update public.warmth_link_guests set last_at=now()-interval '1 minute'");

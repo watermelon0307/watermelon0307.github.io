@@ -119,14 +119,17 @@ end $$;
 -- · 一小時：寫進磁碟的也最多 day MB，沒成功的也算（改舊的算一半：舊的那一份整理過就能再用）。寫到一半被退回，佔掉的磁碟不會馬上還，次數和上面那個卻跟著退回去了：
 --   同一個壞請求一直送，十幾秒就能塞滿 500 MB。sequence 不會跟著退回，所以記在 128 個 sequence 裡：每個人每小時換兩個，兩個都滿了才算——別人剛好跟塞滿的人撞到其中一個，不會被連累。
 -- · 不到 8 KB 的（文字）兩種上限和整個資料庫都多讓 15%：照片放滿了還能說話。沒有變大的（刪除、改短）讓 50%：文字也停了還能刪。
+--   雲端存檔（20261206）不算進一天的量，每小時可以寫兩倍，也不看整個資料庫滿了沒有：備份最後才能停。四千個檔案的人整個小時一直自動存也用不到這麼多，只擋得到故意灌的。
 -- · 以 8 KB 為一格，不滿一格的照比例抽；沒抽到的，同一個請求只看第一次有沒有滿。
 -- · 排程、AI 代寫、註銷不算在誰頭上（沒有 auth.uid()）。
 create or replace function public.warmth_link__weigh() returns trigger
 language plpgsql volatile security definer set search_path = '' as $$
 declare size bigint := 400; kept bigint := 0; wrote bigint := 400; r double precision := random(); a integer; b integer;
-  me uuid; sec bigint := extract(epoch from clock_timestamp())::bigint; base bigint := (sec / 3600) << 24; h bigint; slot regclass; t bigint; tick bigint; used bigint;
+  who uuid := auth.uid(); me uuid; sec bigint := extract(epoch from clock_timestamp())::bigint; base bigint := (sec / 3600) << 24; h bigint; slot regclass; t bigint; tick bigint; used bigint;
 begin
-  if tg_nargs = 0 or tg_argv[0] <> 'row' then   -- row＝大段內容沒有動，只重寫那一列本身（改編號、刪除、復原；一次可能好幾千列）
+  if who is null then return new; end if;
+  if tg_argv[0] = 'step' then wrote := 12288;   -- step＝每做一次就多一小列、留很久的紀錄：不看大小，照次數算（一小時大約一萬次）
+  elsif tg_nargs = 0 or tg_argv[0] <> 'row' then   -- row＝大段內容沒有動，只重寫那一列本身（改編號、刪除、復原；一次可能好幾千列）
     size := pg_column_size(new); size := size + 400 + least(size / 4, 2048);   -- 索引和分段存放的零頭，照實際量的加
     kept := size; wrote := size;
     if tg_op = 'UPDATE' then
@@ -134,13 +137,13 @@ begin
       if tg_nargs > 0 then if old.gone is null and new.gone is not null then kept := kept - 100; end if; end if;   -- 坑單的刪除是在同一列記一筆「刪掉了」
       kept := greatest(kept, 0); wrote := greatest(size / 2, kept);
     elsif tg_argv[0] = 'over' then kept := 0; wrote := size / 2;   -- 每次都蓋掉同一列（草稿）：留下來的永遠只有一份
+    elsif tg_argv[0] = 'save' then kept := 0; wrote := size * 2;   -- 雲端存檔：舊的清單抄一份、新的再寫一份
     end if;
   end if;
   a := floor(wrote / 8192.0 + r); b := floor(kept / 8192.0 + r);
   if a = 0 and current_setting('warmth.weighed', true) = '1' then return new; end if;
-  select id into me from public.warmth_link_profiles where user_id = auth.uid();
-  if me is null then return new; end if;
-  h := hashtextextended(me::text, base + 'public.warmth_link_rate'::regclass::oid::bigint);
+  select id into me from public.warmth_link_profiles where user_id = who;   -- 還沒開過好友的帳號（只有帳號身分那幾張表遇得到）沒有這一列：只看每小時寫了多少
+  h := hashtextextended(coalesce(me, who)::text, base + 'public.warmth_link_rate'::regclass::oid::bigint);
   foreach slot in array array['public.warmth_link_meter_' || (h & 63), 'public.warmth_link_meter_' || (64 + ((h >> 6) & 63))]::regclass[] loop
     if a > 0 then
       select max(nextval(slot)) into t from generate_series(1, a);
@@ -152,9 +155,9 @@ begin
   if kept > 0 then used := greatest(used, (select coalesce(sum(n), 0) from public.warmth_link_rate where user_id = me and what = 'bytes' and at > now() - interval '1 day') + b * 8192); end if;
   -- 滿了、平均每多 1 MB、或 20 秒內沒有人量過：連整個資料庫一起看
   if used + 8192 > (select mb from public.warmth_link_limits where name = 'day') * 1048576::bigint or random() * 128 < a or coalesce(pg_sequence_last_value('public.warmth_link_meter_ok'), 0) < sec then
-    perform public.warmth_link__fits('day', used, 8192, '今天放的東西太多了（一天最多 %s MB），晚一點再繼續', case when size >= 8192 then 0 when kept = 0 then 50 else 15 end);
+    perform public.warmth_link__fits('day', used, 8192, '今天放的東西太多了（一天最多 %s MB），晚一點再繼續', case when tg_argv[0] = 'save' then 100 when size >= 8192 then 0 when kept = 0 then 50 else 15 end);
   end if;
-  if b > 0 then   -- 自己的另一個請求正在記就不等它，另開一列
+  if b > 0 and me is not null then   -- 自己的另一個請求正在記就不等它，另開一列
     update public.warmth_link_rate set n = n + b * 8192 where ctid = (select x.ctid from public.warmth_link_rate x where x.user_id = me and x.what = 'bytes' and x.at > now() - interval '1 hour' order by x.at desc limit 1 for update skip locked);
     if not found then insert into public.warmth_link_rate(user_id, what, n) values (me, 'bytes', b * 8192); end if;
   end if;
