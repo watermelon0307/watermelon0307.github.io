@@ -170,19 +170,21 @@
   function bump() { try { localStorage.setItem('warmth.ai.rev', String(Date.now())); } catch (e) {} }
 
   // ---------- 讀取與主畫面 ----------
-  var data = { list: [], defaultId: null, active: null, image: null, voice: null, policy: '' };
+  var data = { list: [], defaultId: null, active: null, image: null, clip: null, voice: null, policy: '' };
   function load() {
     return Promise.all([
       api('/api/providers'),
       api('/api/settings/image').catch(function () { return null; }),
       api('/api/settings/voice').catch(function () { return null; }),
-      api('/api/providers/presets').catch(function () { return null; })
+      api('/api/providers/presets').catch(function () { return null; }),
+      api('/api/settings/clip').catch(function () { return null; })
     ]).then(function (r) {
       data.list = (r[0] && r[0].providers) || [];
       data.defaultId = r[0] && r[0].defaultId;
       data.active = r[0] && r[0].active;
       data.image = r[1];
       data.voice = r[2];
+      data.clip = r[4];
       data.policy = (r[3] && r[3].note) || '';
       renderMain();
       visMigrate();
@@ -307,9 +309,20 @@
         '<p class="note" style="margin:-4px 2px 12px">每次生成照片，都會自動接在提示詞的最後面（像是固定的畫風、光線）。清空再按「儲存」就不加。</p>' +
         '<div class="row2"><button type="button" class="btn" data-act="im-test">測試生成一張</button><button type="button" class="btn p" data-act="im-save">儲存</button></div><div id="im-res" aria-live="polite"></div></div>';
     } else h += '<div class="gc empty">讀不到照片設定。</div>';
+    // 影片：TA 想拍時先在聊天裡問，按了才送出（yw-clip.js）
+    var cl = data.clip;
+    if (cl) {
+      h += sec('TA 拍的影片（選填）', 'clips');
+      h += '<div class="gc form"><p class="note" style="margin:0 2px 12px">用智譜的免費服務。每次都先問你，按了才拍。</p>' +
+        (cl.ready ? '<div class="oc-srv ok"><i class="d"></i><span><b>已連上智譜</b><small>' + (cl.own ? '用你填的金鑰' : '用「AI 服務」裡的金鑰') + '</small></span></div>' +
+          '<label class="switch"><span>TA 可以主動問</span><input class="sw" id="cl-on" data-act="cl-on" type="checkbox" role="switch"' + (cl.on ? ' checked' : '') + '></label>' : '') +
+        (cl.ready && !cl.own ? '' : cl.own ? '<div class="row"><button type="button" class="btn" data-act="cl-off">移除金鑰</button></div>'
+          : field('cl-key', '智譜 API Key', '', '', 'text', true) + '<div class="row"><button type="button" class="btn p" data-act="cl-save">連接</button></div>') +
+        '<div id="cl-res" aria-live="polite"></div></div>';
+    }
     // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
     h += sec('聲音');
-    h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">ElevenLabs、Fish Audio在「聲音與通話」設定</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
+    h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">在「聲音與通話」連接 ElevenLabs、Fish Audio</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
     // 圖片文字辨識（OCR）：每張都讀（她 12/12：刪掉「什麼時候讀」）＋用哪一種辨識（進階：後端的金鑰在 Supabase，瀏覽器拿不到）
     var OC = window.WarmthOCR, oc = OC ? OC.config() : { key: '', mode: 'local', when: 'tap' };
     var OCM = [['auto', '自動', ''], ['server', '只用後端', ''], ['key', '這台裝置的金鑰', ''], ['local', '離線辨識', '不出這台裝置']];
@@ -779,6 +792,15 @@
     else if (a === 'ed-test') runTest();
     else if (a === 'ed-save') save();
     else if (a === 'im-style-clr') { var ist = $('#im-style'); if (ist) { ist.value = ''; ist.focus(); } }
+    else if (a === 'cl-save' || a === 'cl-off' || a === 'cl-on') {
+      var kv = a === 'cl-save' ? $('#cl-key').value.trim() : '', cres = $('#cl-res');
+      if (a === 'cl-save' && !kv) { $('#cl-key').focus(); return; }
+      if (a === 'cl-save') cres.innerHTML = resultHtml('wait');
+      api('/api/settings/clip', { method: 'PUT', body: a === 'cl-on' ? { on: b.checked } : { key: kv } }).then(function (d) {
+        data.clip = d;
+        if (a !== 'cl-on') { renderMain(); toast(a === 'cl-off' ? '已移除' : '連上了'); }
+      }).catch(function (er) { if (a === 'cl-on') b.checked = !b.checked; cres.innerHTML = '<div class="result bad">' + esc(er.message) + '</div>'; });
+    }
     else if (a === 'im-save' || a === 'im-test') {
       var bodyI = { baseUrl: $('#im-base').value, apiKey: $('#im-key').value, model: $('#im-model').value, stylePrompt: $('#im-style') ? $('#im-style').value : undefined };
       var res = $('#im-res');

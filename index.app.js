@@ -2407,7 +2407,7 @@ const zs = /* @__PURE__ */ new Map();
 // IndexedDB keys belong to the current identity's file store but never enter
 // the virtual file system, its snapshots, or the cloud manifest.
 const ywDeviceKeys = new Set([
-  "llm", "providers", "default_provider", "image_gen", "voice_keys", "mcp_servers",
+  "llm", "providers", "default_provider", "image_gen", "clip_gen", "voice_keys", "mcp_servers",
   "calendar_token", "vapid", "push:subscriptions"
 ]);
 const ywDeviceKey = key => ["yw:device-settings", key];
@@ -29839,7 +29839,7 @@ function RpA(e, A) {
 function FpA(e, A, t) {
   return RpA(e, A.slice(0, t.similarity.recent)) >= t.similarity.threshold;
 }
-const f$ = /\[\[\s*([a-z_]+)((?:\s+[a-z_]+=[^\]]*?)*)\s*\]\]/gi, xpA = /* @__PURE__ */ new Set(["transfer", "remind", "redpacket", "poke", "music", "sticker", "dice", "rps", "location", "photo"]);
+const f$ = /\[\[\s*([a-z_]+)((?:\s+[a-z_]+=[^\]]*?)*)\s*\]\]/gi, xpA = /* @__PURE__ */ new Set(["transfer", "remind", "redpacket", "poke", "music", "sticker", "dice", "rps", "location", "photo", "clip"]);
 function GpA(e) {
   const A = {}, t = /([a-z_]+)=(.*?)(?=\s+[a-z_]+=|$)/gis;
   for (const i of e.trim().matchAll(t)) A[i[1].toLowerCase()] = i[2].trim();
@@ -43300,7 +43300,7 @@ ${globalThis.YWMemFile?.hint(e, ywMfDeps, t, d) || ""}` : "")).trim() || void 0 
     unresolved: mayRecall ? ywMindLoops(e,i.id) : "", thread: mayRecall ? ywMindThread(e,t.id) : null,
     fixes: mayRecall && !A.crisis ? ywMindFixNote(e,i.id,rows) : "", careHints: t.type === "group" || ywIso ? "" : CiA(e, i.id), systemNotes: A.systemNotes, modeInstruction: g.instruction, crisis: A.crisis ? ywCrisisNote(A.crisisKind) : null, nowBlock, localTime: uNA(e, i.id), facts: c && !ywIso && t.type === "direct" ? QJ(e, i.id) : null, lore: A.turnId ? null : lMA(e, t.id, i.id, gMA(e, t.id)) }) + (A.extraContext ? `
 ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.crisis && globalThis.YWAngel ? globalThis.YWAngel.ctxFor(e.db, i.id, e.now().getTime(), ywEventBridge(e)) : "") + ywQuoteCtx(e, t, i, d, a, c && r === "chat" && !A.crisis && ({ ...iJ, ...i.data.alive ?? {} }).quote !== false) + (c && !ywIso && !A.crisis ? XkA(e, i.id, [...d].reverse().find((hA) => hA.sender === "user")?.content ?? "") : "") + (c && !ywIso && !A.crisis && !t.settings.chapterId ? mvA(e, i.id) : "") + (B ? `
-你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis && !contact ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "", { isolated: ywIso }) : "") + (dream?.text || "") + S + (b?.length ? `
+你手上的零錢：${i.wallet} 元` : "") + (B ? oRA(e, i.id) : "") + (B && c && !A.crisis && !contact ? Vi.actionNote(e, i, d.filter(h => h.sender === "user").at(-1)?.content || "", { isolated: ywIso, room: t.id }) : "") + (dream?.text || "") + S + (b?.length ? `
 需要時可以使用工具（查天氣、記下重要的事、翻事件簿、待辦、換頭像、布置小家…），用完自然地接著聊，不要說「我呼叫了工具」。` : ""), J = [...d].reverse().find((hA) => hA.sender === "user"), R = J ? J.kind === "image" ? `${J.meta.caption ?? ""} [圖片]` : J.content : "", Y = { ...iJ, ...i.data.alive ?? {} }, O = e.data.tuning.alive, P = t.type === "direct" && r === "chat" && !A.crisis && !A.ywVisit, z = P && !A.directorNote && !!J;
   if (z && Y.react && J && (J.kind === "text" || J.kind === "voice") && !J.meta.reactions?.[i.id]) {
     const hA = mhA(J.content, O, e.rand);
@@ -43625,7 +43625,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
   if (B && rA) for (const hA of ywActs(UpA(rA))) {
     if (contact && !contact.current()) return nA;
     // 自主開場不能代替使用者預約提醒或執行額外的影像生成。
-    if (contact && (hA.type === "remind" || hA.type === "photo")) continue;
+    if (contact && (hA.type === "remind" || hA.type === "photo" || hA.type === "clip")) continue;
     const mA = sRA[hA.type];
     if (mA && !ba(e, i.id, mA) || A.turnId && (hA.type === "transfer" || hA.type === "redpacket") || hA.type === "music" && ywAutoOff(i, "music")) continue;
     const IA = await inA(e, t, i, hA, I, C);
@@ -43919,6 +43919,20 @@ const ywPaDeps={
   reply(e,conv,ch,note){Ul(e,{conv,character:ch,directorNote:note}).catch(er=>console.error("[pay ask]",er));},
   flush:e=>Promise.resolve().then(()=>e.db.raw.flush()).then(()=>true,()=>false)
 };
+// TA 拍的影片（yw-clip.js）要用到的主程式工具。沒載入那支檔案時一律當作沒有這個功能，聊天照舊。
+const ywClipDeps={
+  id:Ze, post:Et, edit:pa, tint:AY, conv:(e,id)=>Xn(e.db,id), stage:qiA, watch:ywWatchService,
+  find(e,id){const r=e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL",id);return r?ea(r):null;},
+  last:(e,conv)=>e.db.get("SELECT content FROM messages WHERE conversation_id = ? AND sender = 'user' AND kind = 'text' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1",conv.id)?.content||"",
+  unfit:d=>iNA(d,true),   // 人、真人、成人內容都不拍（跟 TA 傳照片同一套判斷，取較嚴的那一檔）
+  live:()=>!!ywSessionOwner()&&ywLoadOk&&!gF&&!ywRestoreTransaction&&globalThis.YWIdn?.isCurrent?.()!==false&&globalThis.ywLock?.writable?.()!==false,
+  async commit(e,bytes,alive){
+    const lease=ywMediaLease(null,alive), n=`${Ze("g_")}.jpg`;
+    await ywCommitMedia(Xs.join(e.cfg.dataDir,"uploads",n),bytes,lease);
+    return `/uploads/${n}`;
+  },
+  flush:e=>Promise.resolve().then(()=>e.db.raw.flush()).then(()=>true,()=>false)
+};
 const ywMemoDrafts=new WeakMap();
 function ywMemoDigest(data) {
   return Lo.createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -44006,7 +44020,7 @@ function ywMemoSelection(e, room, ids) {
     ids.some(id=>typeof id!=="string" || !id || id.length>200))return null;
   const {db}=e;
   // 貼圖和通話紀錄本來就不寫進記憶：選到就略過，不要讓整批退回（TA 會自己附貼圖）
-  const aside=new Set(db.all("SELECT id FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND conversation_id=? AND (kind IN ('sticker','call') OR kind='action' AND json_valid(meta) AND json_extract(meta,'$.action.type')='memfile')",JSON.stringify(ids),room).map(r=>r.id));
+  const aside=new Set(db.all("SELECT id FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND conversation_id=? AND (kind IN ('sticker','call') OR kind='action' AND json_valid(meta) AND json_extract(meta,'$.action.type') IN ('memfile','clip'))",JSON.stringify(ids),room).map(r=>r.id));
   const selected=[...new Set(ids)].filter(id=>!aside.has(id));
   if(!selected.length)return null;
   const scope=ywMemoRoom(e,room);
@@ -44984,6 +44998,10 @@ async function inA(e, A, t, i, n, s) {
       return FvA(e, A, t, String(i.name ?? ""), n, s);
     case "photo":
       return OvA(e, A, t, String(i.desc ?? ""), n, s);
+    case "clip": {   // TA 想拍一段影片：先放確認卡，你按了才送出（yw-clip.js）
+      const I = globalThis.YWClip?.propose(e, ywClipDeps, A, t, i.desc);
+      return I ? Et(e, { conversationId: A.id, sender: t.id, turnId: n, variant: s, ...I }) : null;
+    }
     case "music": {
       const I = String(i.title ?? "").trim();
       if (!I) return null;
@@ -49671,6 +49689,7 @@ class GxA {
     let A = 0;
     try {
       try { ypSweep(this.ctx); ywRelSweep(this.ctx); } catch (x) { console.error("[pay sweep]", x); }   // WARMTH PAY：過期紅包退回、薪資入帳
+      try { globalThis.YWClip?.resume(this.ctx, ywClipDeps); } catch (x) { console.error("[clip]", x); }   // TA 拍的影片：上次沒等完的接著等
       try { ywVisitTick(this.ctx); } catch (x) { console.error("[visit]", x); }   // 串門：收拾上次沒收尾的、偶爾自己去找朋友聊天（只在 App 開著、畫面看得到時）
       const t = this.ctx.now().getTime(), i = this.ctx.db.all("SELECT id FROM jobs WHERE status = 'pending' AND run_at <= ? ORDER BY run_at, rowid LIMIT 8", t);
       for (const {id} of i) {
@@ -50277,7 +50296,7 @@ function oGA(e, A = {}) {
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query, opt) => jFA(I, C) + RvA(I, C) + YvA(I, C) + (opt?.isolated ? "" : oyA(I, C)) + (() => {
     try {
       const sensing = opt?.isolated ? "" : globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C, opt) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
+      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C, opt) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWClip?.note(I, ywClipDeps, C, query, opt) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
     } catch {
       return "";
     }
@@ -56188,6 +56207,7 @@ function zUA(e) {
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
   const ywPaRoute=c=>globalThis.YWPayAsk?globalThis.YWPayAsk.handle(e.ctx,c,ywPaDeps):c.json({error:"付款單的功能沒有載入，重新打開餘溫再試。沒有扣款"},503);
   const ywChRoute=c=>globalThis.YWChapters?globalThis.YWChapters.handle(e.ctx,c,ywChDeps):c.json({error:"章節功能沒有載入，重新打開餘溫再試"},503);
+  const ywClipRoute=c=>globalThis.YWClip?globalThis.YWClip.handle(e.ctx,c,ywClipDeps):c.json({error:"拍影片的功能沒有載入，重新打開餘溫再試"},503);
   const ywMfRoute=c=>globalThis.YWMemFile?globalThis.YWMemFile.handle(e.ctx,c,ywMfDeps):c.json({error:"記憶檔案沒有載入，重新打開餘溫再試"},503);
   const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
@@ -57426,7 +57446,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json(await nnA(A, c.req.param("id"), ywMute ? "" : (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, fwdMore:!!ywFw?.meta.part && ywFw.meta.part[0] < ywFw.meta.part[1], operationId:op, cid:ywCid, composer:true, batch:ywPx?.items, more:ywMore, call:ywGc, body:ywFl ? ywFdContent(ywFl, E.text) : ywMute ? ywVaNoText : void 0 }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
   }), i.get("/api/chat-videos", (c) => c.json({
     // 哪些影片還有訊息在用（影片本體只在這台裝置，chat-pics.js 清理時對照；刪掉還能復原的也算）
-    keys: A.db.all("SELECT DISTINCT json_extract(meta,'$.video.key') k FROM messages WHERE kind = 'image' AND json_valid(meta) AND json_extract(meta,'$.video.key') IS NOT NULL").map((r) => String(r.k))
+    keys: A.db.all("SELECT DISTINCT json_extract(meta,'$.video.key') k FROM messages WHERE kind IN ('image','action') AND json_valid(meta) AND json_extract(meta,'$.video.key') IS NOT NULL").map((r) => String(r.k))
   })), i.get("/api/conversations/:id/photo-context", (c) => {
     // 從相簿挑照片時，先讓使用者看到會一起帶上哪幾句當時的對話
     const r = ywPicNear(A, c.req.param("id"), { image: c.req.query("image"), at: c.req.query("at") });
@@ -57585,7 +57605,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       ywSourceChanged(A,f.conversationId,f.id);
     }
     return c.json(updated);
-  }), i.all("/api/memfile", ywMfRoute), i.all("/api/memfile/*", ywMfRoute), i.all("/api/conversations/:id/chapters", ywChRoute), i.all("/api/conversations/:id/chapters/*", ywChRoute), i.post("/api/conversations/:id/memorize", async (c) => {
+  }), i.post("/api/clip/:id", ywClipRoute), i.all("/api/memfile", ywMfRoute), i.all("/api/memfile/*", ywMfRoute), i.all("/api/conversations/:id/chapters", ywChRoute), i.all("/api/conversations/:id/chapters/*", ywChRoute), i.post("/api/conversations/:id/memorize", async (c) => {
     // 多選生成記憶。只有這份存檔裡仍有效的草稿能以原來的選取確認一次。
     const E=await c.req.json().catch(()=>null)??{}, room=c.req.param("id"), signal=c.req.raw.signal;
     const d=E.save ? await ywMemoSave(A,room,E,signal) : E.resume ? ywMemoResume(A,room,E) : await ywMemoDraft(A,room,E.ids,signal,E.strict===true);
@@ -58753,6 +58773,14 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!["off", "rare", "normal", "often"].includes(f)) return c.json({ error: "不認得的頻率" }, 400);
     A.db.setSetting("stickers_freq", f);
     return c.json({ freq: f });
+  }), i.get("/api/settings/clip", (c) => c.json(globalThis.YWClip?.status(A) ?? null)), i.put("/api/settings/clip", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, K = globalThis.YWClip;
+    if (!K) return c.json({ error: "拍影片的功能沒有載入，重新打開餘溫再試" }, 503);
+    if (typeof E.key === "string" && E.key.trim()) {
+      const good = await K.check(E.key.trim());
+      if (good !== true) return c.json({ error: good === false ? "這把金鑰不能用，檢查有沒有貼完整" : "連不上智譜，等一下再試" }, 400);
+    }
+    return saveDevice(c, () => c.json(K.save(A, E)));
   }), i.get("/api/settings/image", (c) => c.json(KiA(A))), i.put("/api/settings/image", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {};
     return saveDevice(c,()=>{

@@ -442,7 +442,7 @@
           vms.forEach(function (vm, i) {
             var m = list[i];
             if (!vm || !m || !m.pic) return;
-            if (m.vid) { vm.xVid = true; vm.xVidT = mmss(m.vid.dur); vm.xPicAria = (m.from === 'me' ? '我' : K.nameOf(who)) + '傳的影片，' + mmss(m.vid.dur) + '，點開播放'; }
+            if (m.vid) { vm.xVid = true; vm.xVidT = (m.vid.ai ? 'AI 生成　' : '') + mmss(m.vid.dur); vm.xPicAria = (m.from === 'me' ? '我' : K.nameOf(who)) + '傳的影片，' + (m.vid.ai ? 'AI 生成，' : '') + mmss(m.vid.dur) + '，點開播放'; }
             if (m.alb) albMeta(vm, [m]);
           });
           runs(list, vms).forEach(function (r) { stackVM(list, vms, r[0], r[1], who, map); });
@@ -548,7 +548,7 @@
       function show() {
         clear();
         var m = ms[idx], my = ++turnId, b = m.alb || {}, src = K.mediaURL(m.pic);
-        cap.textContent = [m.text, [b.name, b.at ? day(b.at) : ''].filter(Boolean).join('・')].filter(Boolean).join('　');
+        cap.textContent = [m.text || m.vid && m.picCap, [b.name, b.at ? day(b.at) : ''].filter(Boolean).join('・')].filter(Boolean).join('　');
         cap.hidden = !cap.textContent; save.hidden = true;
         var vn = el.querySelector('.pk-vn'); if (vn) vn.textContent = (idx + 1) + '／' + n;
         stage.innerHTML = '<span class="xp-pv-spin" role="status" aria-label="讀取中"></span>';
