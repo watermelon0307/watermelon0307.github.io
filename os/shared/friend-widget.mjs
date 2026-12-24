@@ -44,7 +44,10 @@ export function items(kind, d, now) {
 export function now(kind, who, u = uid()) {
   const p = read(u); if (!p) return { k: 'st', t: [NAME[kind], why.code === 'MISSING' ? '這個版本還沒有' : why.code ? '連上網路就看得到' : '讀取中…'] };
   const t = Date.now(), all = items(kind, p.d, t), L = who ? all.filter((x) => x.key === who) : all;
-  return L.length ? { k: kind, L, now: t } : { k: 'st', none: true, t: NONE[kind] };
+  if (L.length) return { k: kind, L, now: t };
+  // 指定的那一位（那一間）已經不在清單上：不是好友了、離開了，不能再叫人去新增
+  const here = !who || (p.d.rooms || []).some((r) => (kind === 'day' ? r.peer : r.id) === who);
+  return { k: 'st', none: true, t: here ? NONE[kind] : [NAME[kind], '目前沒有內容'] };
 }
 
 /** el('b.cut', '字', 節點, { 屬性 })：字一律變成文字節點 */
