@@ -529,7 +529,9 @@ begin
   if not coalesce(public.warmth_link__list_open(me, l, p_code), false) then raise exception 'LINK_NOT_FOUND: 找不到這張清單，可能已經收起來了'; end if;
   mine_ := l.user_id = me; near := public.warmth_link__library_open(me, l.user_id);
   return jsonb_build_object('list', public.warmth_link__list_json(l, me, 0), 'mine', mine_, 'owner', public.warmth_link__pj(l.user_id), 'liked', exists (select from public.warmth_link_list_likes where list = l.id and user_id = me),
-    'from', (select jsonb_build_object('id', s.id, 'title', s.title, 'name', public.warmth_link__name(s.user_id)) from public.warmth_link_lists s where s.id = l.from_list and public.warmth_link__list_open(me, s)),
+    -- 收別人的來改：原本那張現在打不開（用代碼收的、後來不公開）就只寫是誰的，不給標題和連結
+    'from', (select jsonb_build_object('name', public.warmth_link__name(s.user_id)) || case when public.warmth_link__list_open(me, s) then jsonb_build_object('id', s.id, 'title', s.title) else '{}'::jsonb end
+      from public.warmth_link_lists s where s.id = l.from_list and s.gone_at is null and s.hidden_at is null and not public.warmth_link__is_blocked(me, s.user_id)),
     'items', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', i.id, 'work', case when mine_ or near then w.id end, 'title', coalesce(w.title, i.title), 'alt', nullif(coalesce(w.alt, i.alt), ''), 'kind', coalesce(w.kind, i.kind), 'year', coalesce(w.year, i.year), 'creator', nullif(coalesce(w.creator, i.creator), ''),
         'cover', coalesce(w.cover, i.cover), 'art', nullif(coalesce(w.art, i.art), 0), 'line', nullif(i.line, ''), 'hid', nullif(coalesce(w.private, i.hid), false),
         'theirs', case when not mine_ and near and w.id is not null then public.warmth_link__work_brief(w) - 'title' - 'cover' - 'art' - 'creator' - 'year' end,

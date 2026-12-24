@@ -73,7 +73,7 @@ export async function openList(stage, params = {}) {
     v.draw(() => {
       if (!d) return !error ? waiting() : /NOT_FOUND/.test(error.code || '') ? empty({ icon: 'list', title: '找不到這張清單', text: '可能已經收起來，或只給一部分的人看。' }) : broken(error, load);
       const l = d.list, list = d.items.map((x, i) => [x, i]).filter(([x]) => !only || !x.have);
-      return h('div.dl-prog', { key: 'prog' }, h('div.dl-prog-l', { key: 'l' }, top(), l.intro && h('p.dl-intro', l.intro), d.mine && l.hidden ? h('p.dl-hid', icon('lock', 14), '這張清單暫時收起來了，只有你看得到') : d.mine && secret() ? h('p.dl-hid', icon('lock', 14), '有 ' + secret() + ' 部只有你看得到') : null, d.from && h('p.dl-from', '改自' + d.from.name + '的', h('button', { onclick: () => open(d.from.id) }, d.from.title)), shared()),
+      return h('div.dl-prog', { key: 'prog' }, h('div.dl-prog-l', { key: 'l' }, top(), l.intro && h('p.dl-intro', l.intro), d.mine && l.hidden ? h('p.dl-hid', icon('lock', 14), '這張清單暫時收起來了，只有你看得到') : d.mine && secret() ? h('p.dl-hid', icon('lock', 14), '有 ' + secret() + ' 部只有你看得到') : null, d.from && h('p.dl-from', '改自' + d.from.name + '的', d.from.id ? h('button', { onclick: () => open(d.from.id) }, d.from.title) : '清單'), shared()),
         h('div.dl-prog-r', { key: 'r' }, d.items.length ? win.set(list.map(([x, i]) => ({ key: x.id, type: 'item', draw: () => item(x, i) }))) : d.mine ? h('button.dl-none-b', { key: 'none', onclick: addWorks }, h('span', '一部都還沒有'), h('small', '從坑單挑，排好順序，每部寫一句')) : h('p.dl-none', { key: 'none' }, '這張清單還沒有作品')));
     });
     bar(); foot(); load(); v.on(watch(['home'], () => (d?.mine ? load() : null), { poll: 90000 }).stop); v.on(store.on(() => v.alive && d?.mine && v.redraw())); v.onShow(() => { load(); });
