@@ -16,7 +16,7 @@ const ids = put(b, [a, c], 33); f = await go(b, 'gifts', '.gf-item'); assert.equ
 
 // ---------- 最上面那一層 ----------
 await f.locator('.so-row', { hasText: '最上面那一層' }).click(); await f.locator('.gf-goods').waitFor(); await sleep(400); const tick = last(f, '[role=checkbox]'), want = []; for (const i of [4, 0, 2]) { want.push((await names(tick))[i]); await tick.nth(i).click(); }
-for (const i of [6, 8]) await tick.nth(i).click(); await tick.nth(10).click(); await f.locator('.so-toast.on', { hasText: '最多五件' }).waitFor(); await look(b, '排最上面那一層'); for (const i of [6, 8]) await tick.nth(i).click(); assert.deepEqual(await names(last(f, '.gf-ledge .gf-item')), want);
+for (const i of [6, 8]) await tick.nth(i).click(); await tick.nth(10).click(); await f.locator('.so-toast.on', { hasText: '最多五件' }).waitFor(); await look(b, '排最上面那一層'); for (const i of [6, 8]) await tick.nth(i).click(); for (let t = 0; t < 40 && (await names(last(f, '.gf-ledge .gf-item'))).length !== want.length; t++) await sleep(100); assert.deepEqual(await names(last(f, '.gf-ledge .gf-item')), want);
 await last(f, '.so-foot button').click(); const top = f.locator('.gf-shelf.top .gf-item'); await until(async () => await top.count() === 3, '擺上去了'); assert.deepEqual(await names(top), want); assert.equal(await f.locator('.gf-item').count(), 40); ok('四十件都在；自己挑的照順序擺在最上面，最多五件');
 
 // ---------- 收起來、放回去 ----------
