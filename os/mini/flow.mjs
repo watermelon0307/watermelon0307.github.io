@@ -2,7 +2,7 @@
 // 只有管理者（兩個人的聊天是雙方）能改；其他人看得到有哪些規則、做過什麼。
 import { h, icon, btn, iconBtn, row, list, section, empty, field, area, input, chips, segmented, stepper, switchRow, toggle, time, css, clone } from '../social/kit.mjs';
 import { locked, lockBar, oops } from './parts.mjs';
-import { WHEN, THEN, WEEK, STARTS, groupOnly, zone, whenText, thenText, brief, plain, slots } from './flow-core.mjs';
+import { WHEN, THEN, WEEK, STARTS, groupOnly, zone, whenText, thenText, brief, plain, shown, codes, slots } from './flow-core.mjs';
 await css(import.meta.url, './flow.css');
 
 const MOST = 20;
@@ -27,15 +27,15 @@ export default {
         lead() ? toggle(on, async (next) => { if (next && !d.when) { edit(x); throw new Error('先把規則寫完'); } await s.save(x.id, { state: next ? '' : 'off' }); }, (d.then?.text || x.title) + '：開關') : h('em', on ? '開啟' : '關閉')); };
       const look = (x) => app.stage.sheet({ title: '規則', body: () => [say(x.data), h('p.so-note', { style: { margin: '16px 0 0' } }, app.room.nameOf(x.author) + '建立・' + (x.state === 'off' ? '已關閉' : '開啟中'))] });
       function edit(x, from) {
-        const d = clone(x?.data.when ? x.data : from ? { when: from.when, then: from.then } : { when: { t: 'word', w: '' }, then: { t: 'say', text: '' } }), direct = app.room.direct, old = JSON.stringify(d); d.when.at ||= '20:00'; let ta = null, days = d.when.days || [1, 2, 3, 4, 5, 6, 7], date = d.when.date || '', due = d.then.t === 'todo' ? d.then.days ?? null : 1, gap = d.then.t === 'event' ? d.then.days : 7, at = d.then.at || '19:00';
-        const pack = () => { const w = d.when.t === 'word' ? { t: 'word', w: d.when.w || '' } : d.when.t === 'time' ? { t: 'time', at: d.when.at, tz: zone(), ...(date ? { date } : { days }) } : { t: d.when.t }, k = d.then.t, t = { t: k, text: d.then.text || '', ...(k === 'say' ? { loud: !!d.then.loud } : k === 'todo' ? (due == null ? {} : { days: due }) : k === 'event' ? { days: gap, at } : {}) }; return { when: w, then: t, tz: zone() }; };
+        const d = clone(x?.data.when ? x.data : from ? { when: from.when, then: from.then } : { when: { t: 'word', w: '' }, then: { t: 'say', text: '' } }), direct = app.room.direct; d.when.at ||= '20:00'; d.then.text = shown(d.then.text); let ta = null, days = d.when.days || [1, 2, 3, 4, 5, 6, 7], date = d.when.date || '', due = d.then.t === 'todo' ? d.then.days ?? null : 1, gap = d.then.t === 'event' ? d.then.days : 7, at = d.then.at || '19:00';
+        const pack = () => { const w = d.when.t === 'word' ? { t: 'word', w: d.when.w || '' } : d.when.t === 'time' ? { t: 'time', at: d.when.at, tz: zone(), ...(date ? { date } : { days }) } : { t: d.when.t }, k = d.then.t, t = { t: k, text: codes(d.then.text), ...(k === 'say' ? { loud: !!d.then.loud } : k === 'todo' ? (due == null ? {} : { days: due }) : k === 'event' ? { days: gap, at } : {}) }; return { when: w, then: t, tz: zone() }; }, first = JSON.stringify(pack());
         app.push((e) => {
           e.title(x ? '編輯規則' : '新增規則'); if (x) e.right(iconBtn('trash', '刪除', app.run(async () => { if (!await app.stage.confirm({ title: '刪除規則', text: '不會再執行，紀錄會留著。', ok: '刪除', danger: true })) return; e.ask = null; await s.drop(x.id); e.close(); })));
           const kind = (map, cur, set) => h('div.mf-kinds', { role: 'radiogroup' }, Object.entries(map).filter(([k]) => !(direct && groupOnly.has(k))).map(([k, [label, ic]]) => h('button', { key: k, role: 'radio', 'aria-checked': cur === k, onclick: () => { set(k); e.redraw(); } }, icon(ic, 21), h('span', label))));
           const put = (t) => { const i = ta.selectionStart ?? ta.value.length, n = ta.value.slice(0, i) + t + ta.value.slice(ta.selectionEnd ?? i); ta.value = n.slice(0, 120); d.then.text = ta.value; ta.focus(); ta.setSelectionRange(i + t.length, i + t.length); e.redraw(); };
           e.draw(() => {
-            const w = d.when, t = d.then, p = pack(), ready = p.then.text.trim() && (w.t !== 'word' || (w.w || '').trim().length >= 2) && (w.t !== 'time' || date || days.length), dirty = JSON.stringify({ ...d, when: p.when, then: p.then }) !== old && (x || p.then.text);
-            e.ask = dirty && !x ? () => app.stage.confirm({ title: '放棄編輯', text: '這條規則不會保留。', ok: '放棄', danger: true }) : null;
+            const w = d.when, t = d.then, p = pack(), ready = p.then.text.trim() && (w.t !== 'word' || (w.w || '').trim().length >= 2) && (w.t !== 'time' || date || days.length), dirty = JSON.stringify(p) !== first && (x || p.then.text);
+            e.ask = dirty ? () => app.stage.confirm({ title: '放棄編輯', text: x ? '改過的地方不會保留。' : '這條規則不會保留。', ok: '放棄', danger: true }) : null;
             e.foot(btn(x ? '儲存' : '開啟', app.run(async () => { const patch = { title: p.then.text.trim().slice(0, 40), data: pack(), state: '' }; if (x) await s.save(x.id, patch); else await s.add('rule', { ...patch, pos: s.after(s.list('rule')) }); e.ask = null; e.close(); app.toast(x ? '已儲存' : '規則已開啟'); }), { kind: 'main', block: true, disabled: !ready }));
             return [h('div.mf-say', { key: 'say' }, say(p)),
               section('當', { key: 'when' }, kind(WHEN, w.t, (k) => { w.t = k; }),
@@ -45,7 +45,7 @@ export default {
                   field('時間', input({ type: 'time', value: w.at, onchange: (q) => { w.at = q || w.at; e.redraw(); } }), { key: 'at' }))),
               section('就', { key: 'then' }, kind(THEN, t.t, (k) => { t.t = k; }),
                 field(t.t === 'say' ? '提醒內容' : t.t === 'todo' ? '待辦內容' : t.t === 'event' ? '活動名稱' : '公告內容', area({ value: t.text, max: 120, rows: 2, placeholder: '想說的話', oninput: (q) => { t.text = q; e.redraw(); } }), { key: 'text' }),
-                slots(w.t).length ? h('div.mf-slots', { key: 'slots' }, slots(w.t).map((q) => h('button.so-chip', { key: q, onmousedown: (z) => z.preventDefault(), onclick: (z) => { ta = z.currentTarget.closest('.so-sec').querySelector('textarea'); put(q); } }, icon('plus'), q === '{誰}' ? '名字' : '內容'))) : null,
+                slots(w.t).length ? h('div.mf-slots', { key: 'slots' }, slots(w.t).map((q) => h('button.so-chip', { key: q, onmousedown: (z) => z.preventDefault(), onclick: (z) => { ta = z.currentTarget.closest('.so-sec').querySelector('textarea'); put(shown(q)); } }, icon('plus'), q === '{誰}' ? '名字' : '內容'))) : null,
                 t.t === 'say' && h('div.so-list', { key: 'loud' }, switchRow({ title: '同時傳通知', on: !!t.loud, onchange: (on) => { t.loud = on; e.redraw(); } })),
                 t.t === 'todo' && h('div.so-fld', { key: 'due' }, h('div.lb', '期限'), chips([[null, '不設'], [0, '當天'], [1, '隔天'], [3, '3 天'], [7, '一週']], due, (k) => { due = k; e.redraw(); })),
                 t.t === 'event' && h('div.mf-pair', { key: 'ev' }, h('div.so-fld', h('div.lb', '幾天後'), stepper(gap, (n) => { gap = n; e.redraw(); }, { min: 1, max: 60, label: '幾天後' })), field('時間', input({ type: 'time', value: at, onchange: (q) => { at = q || at; e.redraw(); } }))))

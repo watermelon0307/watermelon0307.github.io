@@ -10,5 +10,5 @@
 .cb-veil > i { display: none; } .cb-veil > span { flex: 1; min-width: 0; } .cb-veil > button { min-width: 56px; min-height: 44px; text-align: center; font-weight: 600; color: var(--sel); }
 /* 選作品的那一格（還沒選、選好了） */
 .cb-work { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 14px; border-radius: 16px; text-align: left; background: var(--well); box-shadow: var(--inset); } .cb-work b { flex: 1; min-width: 0; font: 600 17px/1.4 var(--serif); overflow-wrap: anywhere; } .cb-work > .so-i { color: var(--ink3); } .cb-work.none b { font: 400 16px/1.4 var(--sans); color: var(--ink2); }
-.cb-work + .so-fld, .cb-work + .pc-line { margin-top: 20px; }
+.cb-work + .so-fld, .cb-work + .pc-num { margin-top: 20px; }
 .cb-line { margin: 0 var(--pad) 6px; }   /* 一行橫著捲的標籤：外面包一層，左邊才會跟內容對齊 */
