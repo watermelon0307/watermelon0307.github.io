@@ -671,7 +671,7 @@
         lookKey = ck;
         if (LQ) LQ.off();
         Object.keys(panes).map(function (k) { return panes[k]; }).concat([nav, floor, sheet]).forEach(function (el) { el.classList.remove('wx-themed', 'wx-wxt', 'lt'); WXV.forEach(function (v) { el.style.removeProperty(v); }); });
-        var qi0 = panes.inbox.querySelector('#wx-q'); if (qi0) qi0.placeholder = CS.t(CS.style().line ? 'find' : 'search');
+        var qi0 = panes.inbox.querySelector('#wx-q'); if (qi0) qi0.placeholder = CS.t(CS.style().line || CS.style().menu ? 'find' : 'search');
         try { localStorage.setItem('warmth.wx.tone', document.documentElement.classList.contains('wk-night') ? 'dk' : 'lt'); } catch (e) { /* 略過 */ }
         return;
       }
@@ -727,7 +727,7 @@
       sc.innerHTML = '<div class="wx-ihead"></div><div class="wx-sbox"><label class="wx-search">' + svg('M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20') +
         '<span class="sr">搜尋角色、聊天記錄</span><input id="wx-q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="搜尋角色、聊天記錄"><button type="button" class="x" data-wx="q-clear" aria-label="清除搜尋" hidden>' + svg('M6 6l12 12M18 6L6 18') + '</button></label><button type="button" class="cs-scan" data-wx="friends" data-f="code" aria-label="掃描好友碼">' + svg('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16') + '</button></div><div class="wx-ibody"></div>';
       var inp = sc.querySelector('#wx-q'), comp = false;
-      try { if (CS && canon()) inp.placeholder = CS.t(CS.style().line ? 'find' : 'search'); } catch (e) { /* 略過 */ }   // 第一次 tone() 跑的時候搜尋列還沒建好，這裡補上目前語言的提示字
+      try { if (CS && canon()) inp.placeholder = CS.t(CS.style().line || CS.style().menu ? 'find' : 'search'); } catch (e) { /* 略過 */ }   // 第一次 tone() 跑的時候搜尋列還沒建好，這裡補上目前語言的提示字
       function onQ() {
         q = inp.value; sc.querySelector('.wx-search .x').hidden = !q;
         clearTimeout(qT);
@@ -990,7 +990,9 @@
     tone();
     syncChatTheme(false);
     window.addEventListener('storage', function (e) { if (e.key === 'warmth.wx.lq') { lookKey = ''; tone(); paint(true); return; } if (e.key === (X && X.KEY) || e.key === 'warmth.intro.settings') { lookKey = ''; syncChatTheme(false); setTimeout(function () { tone(); paint(true); }, 60); } else setTimeout(tone, 80); });
-    setTab('inbox');
+    W.chatTab = function (k) { if (panes[k]) setTab(k); };   // 朋友圈（疊在上面的那一頁）的分頁列要切回聊天的某個分頁
+    var want = ''; try { want = sessionStorage.getItem('warmth.chat.tab') || ''; sessionStorage.removeItem('warmth.chat.tab'); } catch (e) { want = ''; }
+    setTab(panes[want] ? want : 'inbox');
     playIntro();
   });
 })();
