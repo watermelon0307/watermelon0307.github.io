@@ -4,7 +4,8 @@
 //   r → { ok:true, value:2, logs:[], ms }　或　{ ok:false, error:{ message, line, column, kind }, logs, ms }（不會丟錯）
 //
 // code 是函式的內容：可以用 await、return，看得到 input、api、console。api 給的函式在裡面變成 await api.名稱(參數)。
-const FRAME = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src 'none'">`;
+// 用獨立的一頁（sandbox.html）而不是 srcdoc：srcdoc 會繼承這個網頁的安全規則，裡面的程式就跑不了。
+const PAGE = new URL('./sandbox.html', import.meta.url).href;
 const HEAD = 'self.__main = async (input, api, console) => {\n', TAIL = '\n};';
 
 export async function runSandboxed(code, { input = null, timeout = 10000, memoryNote = '', api = {} } = {}) {
@@ -17,14 +18,13 @@ export async function runSandboxed(code, { input = null, timeout = 10000, memory
       if (m.t === 'log') { if (logs.length < 500) logs.push({ level: m.level, text: m.text }); } else if (m.t === 'done') end({ ok: true, value: m.value }); else if (m.t === 'error') end({ ok: false, error: m.error });
       else if (m.t === 'call') { let r; try { if (!Object.prototype.hasOwnProperty.call(api, m.name)) throw new Error(`沒有 api.${m.name} 這個功能`); r = { value: await api[m.name](...m.args) }; } catch (e) { r = { error: e.message }; } port.postMessage({ t: 'reply', id: m.id, ...r }); }
     };
-    port.postMessage({ t: 'run', code: HEAD + code + TAIL, input, names: Object.keys(api) });
+    port.postMessage({ t: 'run', code: HEAD + code + TAIL + `\n;(${worker})();`, input, names: Object.keys(api) });
   });
 }
 function openFrame() {
-  const boot = `const work=${worker.toString()};addEventListener('message',(e)=>{const p=e.ports[0];p.onmessage=({data:m})=>{const w=new Worker(URL.createObjectURL(new Blob([m.code+'\\n;('+work+')();'],{type:'text/javascript'})));w.onmessage=(x)=>p.postMessage(x.data);w.onerror=(x)=>{x.preventDefault();p.postMessage({t:'error',error:{message:x.message,line:x.lineno?x.lineno-1:null,column:x.colno||null,kind:'syntax'}})};w.postMessage(m);p.onmessage=(x)=>w.postMessage(x.data)}},{once:true});parent.postMessage('cz-sandbox','*')`;
   return new Promise((ok, no) => {
-    const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts'); f.hidden = true; f.srcdoc = FRAME + '<script>' + boot + '<' + '/script>';
-    const timer = setTimeout(() => { stop(); f.remove(); no(new Error('隔離環境沒有打開，請重新整理再試一次。')); }, 5000), hear = (e) => { if (e.source !== f.contentWindow) return; stop(); const c = new MessageChannel(); f.contentWindow.postMessage(1, '*', [c.port2]); ok({ port: c.port1, close: () => { c.port1.close(); f.remove(); } }); }, stop = () => { clearTimeout(timer); removeEventListener('message', hear); };
+    const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts'); f.hidden = true; f.src = PAGE;
+    const timer = setTimeout(() => { stop(); f.remove(); no(new Error('隔離環境沒有打開，請重新整理再試一次。')); }, 5000), hear = (e) => { if (e.source !== f.contentWindow || e.data !== 'cz-sandbox') return; stop(); const c = new MessageChannel(); f.contentWindow.postMessage(1, '*', [c.port2]); ok({ port: c.port1, close: () => { c.port1.close(); f.remove(); } }); }, stop = () => { clearTimeout(timer); removeEventListener('message', hear); };
     addEventListener('message', hear); document.body.append(f);
   });
 }

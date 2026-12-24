@@ -8,7 +8,7 @@ import { checkpoint } from '../../core/checkpoint.mjs';
 import { zip, unzip, listZip } from '../../fmt/zip.mjs';
 import { keyFrom, lock, unlock, isLocked } from './pack.mjs';
 
-const enc = new TextEncoder(), J = (v) => enc.encode(JSON.stringify(v)), P = (b) => JSON.parse(new TextDecoder().decode(b)), NOT = /^(log\.|sync\.|push\.|backup\.|remind\.(last|hush)$|space(\.|$)|focus\.now$|tab(s?)$|split|persist$|samples\.at$|ai\.(draft|usage)$)/;
+const enc = new TextEncoder(), J = (v) => enc.encode(JSON.stringify(v)), P = (b) => JSON.parse(new TextDecoder().decode(b)), NOT = /^(plugin\.ok$|log\.|sync\.|push\.|backup\.|remind\.(last|hush)$|space(\.|$)|focus\.now$|tab(s?)$|split|persist$|samples\.at$|ai\.(draft|usage)$)/;
 export const prefs = () => Object.fromEntries(Object.entries(settings.dump()).filter(([k]) => !NOT.test(k)));
 export async function makeBackup({ files = true, pass = '', versions = true } = {}) {
   await store.flush(); const objects = await db.all('objects'), used = blobIdsIn(objects), list = files ? (await blobs.all()).filter((b) => used.has(b.id)) : [], out = [], T = nowISO();

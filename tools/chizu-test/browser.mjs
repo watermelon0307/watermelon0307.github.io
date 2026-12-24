@@ -42,7 +42,7 @@ export async function withBrowser(fn, { args = [] } = {}) {
       const page = await ctx.newPage();
       page.setDefaultTimeout(15000);
       page.errors = [];
-      page.on('pageerror', (e) => page.errors.push('例外 ' + (e.stack || e.message).slice(0, 600)));
+      page.on('pageerror', (e) => /Service worker is disabled because the context is sandboxed/.test(e.message) || page.errors.push('例外 ' + (e.stack || e.message).slice(0, 600)));
       // 本站的檔案載不到，瀏覽器的訊息沒有寫是哪一個，由下面的 response 記
       page.on('console', (m) => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && m.location().url?.startsWith(site.url))) page.errors.push('console ' + m.text().slice(0, 400)); });
       page.on('response', (r) => { const u = r.url().slice(site.url.length); if (r.status() >= 400 && r.url().startsWith(site.url) && !LATER.test(u)) page.errors.push(r.status() + ' ' + u); });
