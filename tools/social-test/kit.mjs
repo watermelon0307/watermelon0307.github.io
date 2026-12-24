@@ -60,7 +60,9 @@ export async function open(a, { width = 390, height = 844, scale = 1, seed, redu
   a.nav = async (page, params) => { await p.evaluate(([x, y]) => WarmthOS.nav(x, y || {}), [page, params]); await sleep(700); };
   a.frame = (part) => p.frames().filter((f) => f.url().includes(part)).at(-1);
   /** 換色調：'mist' 霧、'night' 夜、'sakura' 粉、'mint' 薄荷、'deep'、'graphite' */
-  a.tone = async (t) => { await p.evaluate((t) => { const old = localStorage.getItem('warmth.ui.tone'); if (t === 'mist') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', t); window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone', oldValue: old, newValue: t })); }, t); await sleep(260); };
+  /** 等看得到的畫面淡完：換色調、剛打開的時候，底色還在變，量出來的對比不是真的 */
+  a.still = async (ms = 2500) => { await Promise.all(p.frames().map((f) => Promise.race([f.evaluate((ms) => Promise.race([Promise.allSettled(document.getAnimations().filter((x) => x instanceof CSSTransition && x.playState === 'running').map((x) => x.finished)), new Promise((ok) => setTimeout(ok, ms))]).then(() => {}), ms), sleep(ms + 500)]).catch(() => {}))); await sleep(60); };
+  a.tone = async (t) => { await p.evaluate((t) => { const old = localStorage.getItem('warmth.ui.tone'); if (t === 'mist') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', t); window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone', oldValue: old, newValue: t })); }, t); await sleep(260); await a.still(); };
   a.size = async (w, hh) => { await p.setViewportSize({ width: w, height: hh }); await sleep(500); };
   /** 同一個畫面在幾種色調下的樣子，拼成一張 <name>.png；看完回到霧 */
   a.tones = async (name, list = ['mist', 'night', 'sakura', 'mint']) => { const fs = []; for (const t of list) { await a.tone(t); fs.push(await a.shot(name + '~' + t)); } await a.tone('mist'); const out = await sheet(fs, SHOTS + '/' + name + '.png'); const { unlinkSync } = await import('node:fs'); fs.forEach((f) => unlinkSync(f)); return out; };

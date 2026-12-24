@@ -72,7 +72,7 @@ html.wos-wide .so-view.dl-wide > .so-foot { padding-left: max(28px, calc((100% -
 .dl-words button[aria-checked="true"] sup { color: var(--ink2); }
 .dl-lab { margin: 20px 0 10px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
 .dl-lab:first-child { margin-top: 0; }
-:is(.dl-now, .dl-form-m, .dl-seg) .so-seg > button { min-height: 44px; padding: 0 4px; color: var(--ink2); color: color-mix(in srgb, var(--ink) 55%, var(--ink2)); }
+:is(.dl-now, .dl-form-m, .dl-seg) .so-seg > button { min-width: 44px; min-height: 44px; padding: 0 4px; color: var(--ink2); color: color-mix(in srgb, var(--ink) 55%, var(--ink2)); }
 :is(.dl-now, .dl-form-m, .dl-seg) .so-seg > button[aria-selected="true"] { color: var(--ink); }
 
 /* ── 正在看的 ── */
@@ -407,7 +407,7 @@ html.wos-wide .dl-prog-r { margin-top: 6px; } html.wos-wide .dl-prog-r > .dl-win
 .dl-ar-0 > .w { max-width: 9em; font: 500 15px/1.5 var(--serif); letter-spacing: .06em; }
 .dl-ar-0 > .f { position: relative; width: 236px; height: 288px; margin-top: 58px; } .dl-ar-0 > .f > span { position: absolute; left: calc(var(--k) * 27px); bottom: calc(var(--k) * 25px); width: calc(132px - var(--k) * 7px); } .dl-ar .dl-cv { box-shadow: 0 0 0 .5px var(--dl-rim), 6px 5px 14px -5px var(--dl-drop); }
 .dl-ar-0.long > .f > span { left: calc(var(--k) * 17px); width: calc(116px - var(--k) * 6px); }
-.dl-ar-0 > .s { display: block; width: 100%; margin-top: 34px; font: 500 19px/1.85 var(--serif); letter-spacing: .02em; text-align: left; white-space: pre-line; overflow-wrap: anywhere; } .dl-ar-0 > .s > i { display: inline-block; margin-left: 8px; color: var(--i2); vertical-align: -1px; }
+.dl-ar-0 > .s { display: block; width: 100%; min-height: 44px; margin-top: 30px; padding: 4px 0; font: 500 19px/1.85 var(--serif); letter-spacing: .02em; text-align: left; white-space: pre-line; overflow-wrap: anywhere; } .dl-ar-0 > .s > i { display: inline-block; margin-left: 8px; color: var(--i2); vertical-align: -1px; }
 .dl-pg { display: grid; grid-template-columns: minmax(0, 1fr) 24px; gap: 0 22px; margin: 0 26px; padding: 40px 0 44px; border-top: 1px solid var(--l2); }
 .dl-pg > h2 { grid-column: 2; grid-row: 1; font: 700 19px/1 var(--serif); } .dl-pg > h2 i { height: 1.36em; line-height: 1.36em; } .dl-pg > div { grid-column: 1; grid-row: 1; min-width: 0; }
 .dl-pg-t { font: 500 20px/54px var(--serif); } .dl-pg-t > span { white-space: nowrap; } .dl-pg-t + .dl-pg-t { margin-top: 14px; } .dl-pg-t b { margin: 0 1px; font: 500 46px/54px var(--latin); font-variant-numeric: lining-nums; letter-spacing: -.02em; }

@@ -10,6 +10,7 @@ const tab = (x) => F(x).locator('#mroot .mo-sw [aria-selected="true"]').innerTex
 const face0 = (x) => F(x).evaluate(() => [...document.querySelectorAll('#mroot *')].filter((n) => !n.closest('.mo-sw')).map((n) => { const c = getComputedStyle(n), r = n.getBoundingClientRect(); return [n.tagName, c.display, c.color, c.backgroundColor, c.fontSize, c.padding, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(); }));
 
 await start(a); const got = []; a.p.on('request', (r) => got.push(new URL(r.url()).pathname)); await page(a); assert.equal(await tab(a), '角色'); assert.ok(await F(a).locator('#mroot .hdr').first().isVisible()); assert.equal(got.filter((u) => /os\/(moments\/(feed|entry|compose)|link\/cards)\.mjs|moments\.css/.test(u)).length, 0, '還沒切過去就載了好友的程式');
+await F(a).evaluate(() => Promise.race([Promise.allSettled(document.getAnimations().filter((x) => x instanceof CSSTransition).map((x) => x.finished)), new Promise((ok) => setTimeout(ok, 1500))])); await sleep(300);   // 底色還在淡入的時候不算
 const was = await face0(a); assert.ok(was.length > 40); ok('打開是角色那一頁，好友的畫面都還沒載');
 
 // ---------- 沒切過去的人：小圓點、連結 ----------

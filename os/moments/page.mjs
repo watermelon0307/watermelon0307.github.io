@@ -17,7 +17,10 @@ function bar(here) {
 function mark(el) { const b = el.lastElementChild; b.querySelector('i')?.remove(); if (dot) { b.append(document.createElement('i')); b.setAttribute('aria-label', '好友，有新的'); } else b.removeAttribute('aria-label'); }
 const lit = (on) => { if (on !== dot) { dot = on; document.querySelectorAll('#mroot .mo-sw').forEach(mark); } };
 /** 角色那一頁重畫、從沉浸模式回來時，標題列是新的：補回去 */
-const place = () => { const s = document.querySelector('#mroot .hdr > .stat'); if (s && !s.querySelector('.mo-sw')) s.append(bar('roles')); };
+const place = () => {
+  const wx = document.querySelector('#mroot .wxm-bar:not(.wxm-page > *)'), s = wx || document.querySelector('#mroot .hdr > .stat');   // 微信排版有自己的頂列（../moments-wechat.js），原本那條收起來
+  if (!s) return; for (const el of document.querySelectorAll('#mroot .mo-sw')) if (el.parentNode !== s) el.remove(); if (!s.querySelector('.mo-sw')) s.append(bar('roles'));
+};
 
 // ---------- 載入 ----------
 const once = (tag, props) => new Promise((ok, no) => { const el = Object.assign(document.createElement(tag), props); el.onload = ok; el.onerror = () => { el.remove(); no(Object.assign(new Error('offline'), { code: 'NET' })); }; document.head.append(el); });
@@ -59,7 +62,7 @@ const link = () => { const m = /^#m=([0-9a-f-]{36})$/i.exec(location.hash); if (
 
 // ---------- 開始 ----------
 function start(shown) {
-  let ear = null, t = 0; place(); new MutationObserver(place).observe(document.getElementById('mroot'), { childList: true });
+  let ear = null, t = 0; place(); addEventListener('wcs:change', () => requestAnimationFrame(() => requestAnimationFrame(place))); new MutationObserver(place).observe(document.getElementById('mroot'), { childList: true });
   const back = W.handleBack; W.handleBack = () => (side === 'friends' && stage?.back(true)) || (back ? back.call(W) : false);
   addEventListener('hashchange', () => { if (link()) turn('friends'); });
   W.onVisibility((on) => {

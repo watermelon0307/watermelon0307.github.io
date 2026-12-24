@@ -173,7 +173,8 @@ export async function openReview(stage, o = {}) {
   return stage.push((v) => {
     let y = +o?.year || now.getFullYear() - (now.getMonth() ? 0 : 1), d = null, miss = null, book = null, cur = 0;
     v.el.classList.add('yr-view'); v.title('年度回顧'); const line = h('div.yr-line', { 'aria-hidden': 'true' }, h('i'));
-    const wide = () => book.firstChild.offsetWidth || 1, turn = (i) => { if (i >= 0 && i < d.pages.length) book.scrollTo({ left: i * wide(), behavior: calm() ? 'auto' : 'smooth' }); };
+    const wide = () => book.firstChild.offsetWidth || 1, turn = (i) => { if (i >= 0 && i < d.pages.length) { aim = i; clearTimeout(aimT); aimT = setTimeout(() => { aim = -1; }, 700); book.scrollTo({ left: i * wide(), behavior: calm() ? 'auto' : 'smooth' }); } }, step = (k) => turn((aim < 0 ? cur : aim) + k);   // 還在翻的時候再按一下，從要去的那一頁算，不會少翻
+    let aim = -1, aimT = 0;
     /** 翻到哪裡：標題列的顏色、底下的線、讀屏要念的那句；露出一點的那頁也先開始動 */
     const look = () => {
       const w = wide(), x = book.scrollLeft / w, two = Math.round(book.clientWidth / w), n = d.pages.length, i = Math.max(0, Math.min(n - 1, Math.round(x))); [...book.children].forEach((s, k) => { if (k > x - .7 && k < x + two - .3) s.classList.add('on'); });
@@ -181,10 +182,10 @@ export async function openReview(stage, o = {}) {
     };
     const pick = stage.run(async () => { const c = await stage.choose({ title: '看哪一年', value: y, items: d.years.map((x) => ({ id: x, title: x + ' 年' })) }); if (!c || c === y || !v.alive) return; y = c; d = book = null; v.right(); delete v.el.dataset.on; delete v.el.dataset.end; v.redraw.now(); await load(); });
     const bind = () => {
-      const o = { next: () => turn(cur + 1), pick }; cur = 0;
+      const o = { next: () => step(1), pick }; cur = 0;
       book = h('div.yr-book', { key: 'book' + y, tabindex: '0', role: 'group', onscroll: () => requestAnimationFrame(() => v.alive && book && look()),
-        onkeydown: (e) => { const k = { ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1 }[e.key]; if (k) { e.preventDefault(); turn(cur + k); } },
-        onclick: (e) => { if (e.target.closest('button')) return; const r = book.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; if (x > .64) turn(cur + 1); else if (x < .3) turn(cur - 1); } }, d.pages.map((_, i) => page(d, i, o)));
+        onkeydown: (e) => { const k = { ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1 }[e.key]; if (k) { e.preventDefault(); step(k); } },
+        onclick: (e) => { if (e.target.closest('button')) return; const r = book.getBoundingClientRect(), x = (e.clientX - r.left) / r.width; if (x > .64) step(1); else if (x < .3) step(-1); } }, d.pages.map((_, i) => page(d, i, o)));
     };
     const load = async () => { const want = y; try { const got = await ready(want); if (!v.alive || want !== y) return; d = got; miss = null; bind(); } catch (e) { if (!v.alive || want !== y) return; miss = e; } v.redraw.now(); if (d) { v.right(iconBtn('share', '分享這一頁', () => share(stage, d, cur))); look(); } };
     const size = new ResizeObserver(() => { if (book?.isConnected) { book.scrollTo({ left: cur * wide(), behavior: 'instant' }); look(); } }); size.observe(v.el); v.on(() => size.disconnect());   // 轉向的時候留在同一頁

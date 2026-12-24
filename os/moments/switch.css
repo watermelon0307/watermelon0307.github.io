@@ -6,6 +6,12 @@
 .mo-sw > button[aria-selected="true"] { font-weight: 700; color: var(--ink); }
 .mo-sw > button[aria-selected="true"]::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 16px; height: 2px; margin-left: -8px; border-radius: 1px; background: var(--acc); }
 .mo-sw > button > i { position: absolute; right: 8px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+/* 微信排版：在封面照片上是白字，捲下去以後跟著頂列換色；原本置中的標題讓給它 */
+.wxm .wxm-bar:has(> .mo-sw) > b { visibility: hidden; }
+.wxm .wxm-bar > .mo-sw > button { width: 68px; flex: 1 1 68px; display: block; filter: none; font-family: inherit; letter-spacing: 0; text-indent: 0; font-weight: 400; color: #fff; opacity: .86; text-shadow: 0 0 3px rgba(0, 0, 0, .55); }
+.wxm .wxm-bar > .mo-sw > button[aria-selected="true"] { font-weight: 600; opacity: 1; }
+.wxm .wxm-bar > .mo-sw > button[aria-selected="true"]::after { background: currentColor; }
+.wxm .wxm-bar.solid > .mo-sw > button { color: inherit; opacity: 1; text-shadow: none; }
 /* 好友那一層的畫布：跟角色那一頁疊在一起，大小由 bridge.css 接管 */
 .mo-layer { position: absolute; z-index: 200; left: 0; top: 0; width: 390px; height: 844px; overflow: hidden; visibility: hidden; opacity: 0; transition: opacity .2s linear, visibility 0s .2s; }
 .mo-layer.on { visibility: visible; opacity: 1; transition: opacity .2s linear; }

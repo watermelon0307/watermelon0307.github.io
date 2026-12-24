@@ -112,7 +112,7 @@ html.wos-wide .mt-solo { padding: 20px calc((100% - 420px) / 2) 0; }
 /* ---------- 寫自己的那一張：直接在紙上填 ---------- */
 .mt-desk { display: flex; flex-direction: column; align-items: center; padding: 12px 0 0; }
 .so .mt-z { display: block; width: 100%; min-height: 44px; padding: 4px 9px; margin: 0; border: 1px dashed rgba(38, 35, 30, .42); border-radius: 2px; color: inherit; text-align: left; }   /* lint-ok 內容美術 */
-.mt-z .ask { color: rgba(38, 35, 30, .66); font-weight: 500; }   /* lint-ok 內容美術 */
+.mt-z .ask { color: rgba(38, 35, 30, .74); font-weight: 500; }   /* lint-ok 內容美術 */
 .so .mt-z.mt-want { font: inherit; } .so .mt-z.mt-line { font: 400 1.03em/1.7 var(--serif); }
 .so .mt-l0 .mt-z.mt-hero { display: flex; width: auto; min-width: 5.2em; padding: 8px 6px; }
 .so :is(.mt-l0, .mt-l1) .mt-z.mt-line { margin: .5em 0 .9em; } .so .mt-l1 .mt-top .mt-z.mt-line { margin: .5em 0 0; } .so .mt-l1 .mt-z.mt-hero { margin: .9em 0 .5em; } .so .mt-l2 .mt-z.mt-hero { width: auto; margin: 0 .6em .5em; }

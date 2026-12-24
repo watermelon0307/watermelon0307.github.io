@@ -26,7 +26,8 @@ const D = await a.rpc('year_mine', { p_year: Y }); assert.ok(D.talk.n > 300 && D
 
 // ---------- 十頁，一頁一頁翻 ----------
 const E = () => V(a, '.yr-book').evaluate((b) => ({ at: Math.round(b.scrollLeft / b.firstChild.offsetWidth), n: b.children.length, two: Math.round(b.clientWidth / b.firstChild.offsetWidth) })), at = (i) => until(async () => (await E()).at === i, '第 ' + (i + 1) + ' 頁'), S = (i) => V(a, '.yr-s').nth(i), key = (k) => V(a, '.yr-book').press(k);
-const look = async (name, tones) => { const files = [], n = (await E()).n, two = (await E()).two; await key('ArrowRight'); await key('ArrowLeft'); await at(0); for (let i = 0; i < n; i += two) { if (i) { for (let k = 0; k < two; k++) await key('ArrowRight'); await until(async () => (await E()).at >= Math.min(i, n - two), name + ' 第 ' + (i + 1) + ' 頁'); } await sleep(260);
+const home = async () => { for (let i = 0; i < 10; i++) await key('ArrowLeft'); await at(0); };   // 連按也不會少翻
+const look = async (name, tones) => { const files = [], n = (await E()).n, two = (await E()).two; await home(); for (let i = 0; i < n; i += two) { if (i) { for (let k = 0; k < two; k++) await key('ArrowRight'); await until(async () => (await E()).at >= Math.min(i, n - two), name + ' 第 ' + (i + 1) + ' 頁'); } await sleep(260);
   for (const t of tones) { await a.tone(t); assert.deepEqual(await a.audit('Social.html'), [], name + ' 第 ' + (i + 1) + ' 頁，' + t); } files.push(await a.shot(name + '-' + i)); } await sheet(files, SHOTS + '/' + name + '.png', { cols: 5 }); await a.tone('mist'); };
 await a.nav('Social.html#review=' + Y); await V(a, '.yr-book').waitFor(); assert.deepEqual(await V(a, '.yr-p').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), ['年度回顧', '好友', '說過的話', '一起做過的事', '動態', '坑單', '禮物', '日子', '最熱鬧的月份', '版權頁']);
 await V(a, '.yr-key button', '翻開').click(); await at(1); await key('ArrowLeft'); await at(0); const box = await V(a, '.yr-book').boundingBox(); await a.p.mouse.click(box.x + box.width * .9, box.y + box.height * .5); await at(1); await a.p.mouse.click(box.x + box.width * .1, box.y + box.height * .5); await at(0); ok('按「翻開」、方向鍵、點左右兩邊都能翻');
@@ -37,7 +38,7 @@ await says(5, '12', '部看完了'); await says(6, '5', '份收到的禮物', '�
 const all = await V(a, '.yr-book').innerText(); for (const x of [...names, '對方', '匿名的字', '我的回答', '我放的']) assert.ok(!all.includes(x), '不該出現「' + x + '」'); ok('數字跟資料庫一樣，沒有別人的名字，也沒有別人寫的字');
 
 // ---------- 單獨一頁：存成圖片、發成動態 ----------
-for (let i = 0; i < 4; i++) await key('ArrowRight'); await at(4); await V(a, '.so-bar button[aria-label="分享這一頁"]').click(); await L(a, '.yr-pick').waitFor(); await sleep(500); await clean(a, '分享這一頁'); await L(a, 'button[aria-label="下一頁"]').click(); await L(a, 'h2', '坑單').waitFor(); await a.shot('anon-year-share');
+await home(); for (let i = 0; i < 4; i++) await key('ArrowRight'); await at(4); await V(a, '.so-bar button[aria-label="分享這一頁"]').click(); await L(a, '.yr-pick').waitFor(); await sleep(500); await clean(a, '分享這一頁'); await L(a, 'button[aria-label="下一頁"]').click(); await L(a, 'h2', '坑單').waitFor(); await a.shot('anon-year-share');
 const png = await saved(a, () => L(a, 'button', '存成圖片').click()); assert.equal(png.name, Y + ' 坑單.png'); assert.deepEqual(pngSize(png.data), [1080, 1920]); assert.ok(png.data.length > 40000); (await import('node:fs')).writeFileSync(SHOTS + '/anon-year-export.png', png.data);
 await L(a, 'button', '發成動態').click(); await V(a, '.mo-shots img').waitFor({ timeout: 15000 }); await V(a, '.mo-send .so-btn').click(); await V(a, '.yr-book').waitFor({ timeout: 15000 }); await at(4); const post = (await a.rpc('moments')).posts[0]; assert.deepEqual([post.photos.length, post.photos[0].h > post.photos[0].w], [1, true]); ok('一頁存成 1080 × 1920，也能發成動態，回來還在同一頁');
 

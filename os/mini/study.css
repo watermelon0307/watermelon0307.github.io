@@ -89,7 +89,7 @@ html.wos-wide .study-main { position: sticky; top: 0; padding: 12px 12px 0 16px;
 .study-stack { display: block; fill: color-mix(in srgb, var(--tone, #7F9CC4) 78%, var(--ink)); } /* lint-ok 內容美術 */
 
 /* ── 單字卡：鐵環穿起來的一疊 ── */
-.study-first { display: flex; align-items: center; gap: 20px; padding: 4px 0 4px 8px; } .study-first p { font-size: 14px; line-height: 1.7; color: var(--ink2); } .study-first .so-btn { margin-top: 10px; } .study-first > .study-pack { width: 112px; } .study-first .study-pack .top > b { font-family: var(--latin); font-size: 22px; font-weight: 400; }
+.study-first { display: flex; align-items: center; gap: 20px; padding: 4px 0 4px 8px; } .study-first > div { min-width: 0; } .study-first p { font-size: 14px; line-height: 1.7; color: var(--ink2); } .study-first .so-btn { margin-top: 10px; } .study-first > .study-pack { width: 112px; } .study-first .study-pack .top > b { font-family: var(--latin); font-size: 22px; font-weight: 400; }
 .study-decks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; padding-left: 8px; }
 .study-deck { display: block; min-width: 0; } .study-deck > small { display: block; margin: 8px 0 0 12px; font-size: 12.5px; color: var(--ink2); } .study-deck > small.on { color: var(--sel); font-weight: 600; }
 .study-pack { position: relative; display: block; aspect-ratio: 16 / 9.4; }
