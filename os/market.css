@@ -1,4 +1,4 @@
-/* 應用市場（os/Market.html）的版面。顏色、圓角、陰影都用 os/skin/kit.css 的 --wk-* 變數；這裡只管排版。 */
+/* 應用中心（os/Market.html）的版面。顏色、圓角、陰影都用 os/skin/kit.css 的 --wk-* 變數；這裡只管排版。 */
 #mk {
   width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box;
   color: var(--wk-ink, #27313D); background: var(--wk-bg, #F4F7FA);
@@ -183,3 +183,8 @@
 .mk-modules span {font:700 10px/1.35 system-ui,sans-serif;letter-spacing:.16em;color:var(--wk-ink-2,inherit)}
 .mk-modules b {font:600 15px var(--wk-serif,serif)}
 .mk-modules i {font-size:18px;margin-left:auto;font-style:normal}
+
+/* 建立、我的（os/applab.js）：借用 applab.css，外框由這一頁給 */
+#mk #al { position: static; width: auto; height: auto; overflow: visible; background: none; }
+#mk #al .al-scroll { padding: 6px 16px 56px; }
+.mk-tabs .wk-seg > button { padding-left: 0; padding-right: 0; }

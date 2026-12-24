@@ -19,7 +19,7 @@
     photo: { t: '相簿', one: '照片', none: '相簿裡還沒有可以放的照片', d: '私密相冊、影片和最近刪除的不會列在這裡。', go: 'Album.html', open: '在相簿打開' },
     paint: { t: '畫室', one: '畫作', none: '畫室裡還沒有作品', d: '到流光畫室畫一張，存好就會出現在這裡。', go: 'Paint.html', open: '在畫室打開' },
     note: { t: '筆記', one: '筆記', none: '沒有可以放的筆記', d: '上鎖和私密的筆記不會列在這裡。', go: 'Notes.dc.html', open: '在筆記打開' },
-    app: { t: '我的 App', one: '小程式', none: '還沒有自己做的 App', d: '到 APP 工坊做一個，做好就會出現在這裡。', go: 'AppLab.html', open: '打開這個 App' }
+    app: { t: '我的 App', one: '小程式', none: '還沒有自己做的 App', d: '到應用中心做一個，做好就會出現在這裡。', go: 'Market.html#make', open: '打開這個 App' }
   };
   var ORDER = ['photo', 'paint', 'note', 'app'], PAGE = 60;
   var VIS_WHO = { private: '只有你自己看得到。', friends: '和你互相追蹤的帳號看得到。', public: '每個 ANGEL.NET 帳號都看得到。' };
@@ -279,7 +279,7 @@
       if (!body.isConnected) return;
       list = l.filter(function (x) { return !x.shut; });
       if (!list.length) {
-        body.innerHTML = AN.empty(K.none, K.d, W.go ? '<button type="button" class="an-btn ghost sm an-sp-b" data-goto>去' + (k === 'app' ? ' APP 工坊' : K.t) + '</button>' : '');
+        body.innerHTML = AN.empty(K.none, K.d, W.go ? '<button type="button" class="an-btn ghost sm an-sp-b" data-goto>去' + (k === 'app' ? '應用中心' : K.t) + '</button>' : '');
         var g = body.querySelector('[data-goto]'); if (g) g.addEventListener('click', function () { W.go(K.go); });
         return;
       }

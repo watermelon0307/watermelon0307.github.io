@@ -1,4 +1,4 @@
-/* 應用市場（os/Market.html）的畫面：探索（官方精選＋玩家分享）、已安裝、我的上傳，以及詳情、上傳、檢舉、狀態欄編輯的底部面板。
+/* 應用中心（os/Market.html）的畫面：探索（官方精選＋玩家分享）、已安裝、我的上傳，以及詳情、上傳、檢舉、狀態欄編輯的底部面板。
  * 資料：官方精選 window.YWMarketPicks（離線）、玩家分享 window.WarmthMarket（連網）；安裝與套用 window.YWMarket（os/market-kit.js）。
  * 從別的畫面帶東西來上傳：Market.html#upload=app:<App id>、#upload（讀 YWMarket.takeHandoff()）、#sb（打開狀態欄編輯）。 */
 (function () {
@@ -188,8 +188,8 @@
     $('mk-picks').innerHTML = a.length ? a.map(card).join('') : '<p class="mk-state mk-empty">官方精選裡沒有符合的作品，換個關鍵字試試。</p>';
   }
   function cloudState(e) {
-    var c = e && e.code, t = c === 'nocloud' ? ['這個版本沒有連上餘溫雲端', '官方精選還是可以直接安裝。'] : c === 'offline' ? ['現在連不上應用市場', '檢查網路後再試一次；官方精選不用網路也能裝。'] :
-      c === 'not_ready' ? ['玩家分享還沒開通', '伺服器還沒有應用市場的功能（營運要先更新後端）。官方精選可以先用。'] : ['讀不到玩家分享', (e && e.message) || ''];
+    var c = e && e.code, t = c === 'nocloud' ? ['這個版本沒有連上餘溫雲端', '官方精選還是可以直接安裝。'] : c === 'offline' ? ['現在連不上應用中心', '檢查網路後再試一次；官方精選不用網路也能裝。'] :
+      c === 'not_ready' ? ['玩家分享還沒開通', '伺服器還沒有應用中心的功能（營運要先更新後端）。官方精選可以先用。'] : ['讀不到玩家分享', (e && e.message) || ''];
     return '<div class="mk-state"><b>' + esc(t[0]) + '</b>' + esc(t[1]) + (c === 'nocloud' || c === 'not_ready' ? '' : '<br><button type="button" class="wk-btn-ghost" data-m="retry">再試一次</button>') + '</div>';
   }
   function drawCloud() {
@@ -293,13 +293,17 @@
 
   function tab(v) {
     if (v !== 'mine') cancelRead('mine');
+    var lab = v === 'make' || v === 'apps';   // 建立、我的：os/applab.js
     S.tab = v;
     Array.prototype.forEach.call($('mk-tab').children, function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-v') === v)); });
     $('mk-explore').hidden = v !== 'explore'; $('mk-installed').hidden = v !== 'installed'; $('mk-mine').hidden = v !== 'mine';
+    $('mk-scroll').hidden = lab; $('al').hidden = !lab; $('al-make').hidden = v !== 'make'; $('al-mine').hidden = v !== 'apps';
+    $('mk-up').hidden = lab; $('al-imp').hidden = !lab;
     if (v === 'installed') drawInstalled();
     if (v === 'mine') loadMine();
     if (v === 'explore') { drawPicks(); drawCloud(); }
-    $('mk-scroll').scrollTop = 0;
+    $('mk-scroll').scrollTop = 0; $('al-scroll').scrollTop = 0;
+    if (lab) window.dispatchEvent(new CustomEvent('yw-center', { detail: { tab: v } }));
   }
 
   // ---------- 底部面板 ----------
@@ -533,8 +537,8 @@
     if (UP.previousId) h += '<p class="mk-check">這會建立新作品，原版本 v' + esc(UP.previousVersion) + ' 和審核紀錄將保留。請選擇更新後的內容並填寫新版本號。</p>';
     h += '<label class="mk-lbl">要分享哪一個</label>';
     h += opts.length ? '<div class="mk-opts" role="radiogroup" aria-label="來源">' + opts.map(function (o) { return '<button type="button" class="mk-opt" role="radio" data-us="' + esc(o.id) + '" aria-checked="' + (UP.src === o.id) + '"><span>' + esc(o.n) + '<small>' + esc(o.s || '') + '</small></span></button>'; }).join('') + '</div>'
-      : '<div class="mk-state">' + (UP.kind === 'app' ? '還沒有做好的 App。先到 APP 工坊做一個，存成我的 App 再回來。' : UP.kind === 'statusbar' ? '還沒有自己的狀態欄。' : '現在沒有可以分享的設定。') + '</div>';
-    if (UP.kind === 'app') h += '<div class="mk-acts" style="margin-top:8px"><button type="button" data-m="toapplab">打開 APP 工坊</button></div>';
+      : '<div class="mk-state">' + (UP.kind === 'app' ? '還沒有做好的 App。先到「建立」做一個，存好再回來。' : UP.kind === 'statusbar' ? '還沒有自己的狀態欄。' : '現在沒有可以分享的設定。') + '</div>';
+    if (UP.kind === 'app') h += '<div class="mk-acts" style="margin-top:8px"><button type="button" data-m="toapplab">去建立</button></div>';
     if (UP.kind === 'statusbar') h += '<div class="mk-acts" style="margin-top:8px"><button type="button" data-m="sbnew">自己做一個狀態欄</button></div>';
     if (UP.kind === 'wallpaper') h += '<input type="file" id="mk-upfile" accept="image/*" hidden>';
     if (c && c.content) h += '<label class="mk-lbl">預覽</label>' + art({ kind: UP.kind, content: c.content, preview: UP.preview }, 'big');
@@ -684,7 +688,7 @@
     if (m === 'sbsave') { if (sbStore()) { toast('存好了，在「已安裝」的狀態欄'); close(); } return; }
     if (m === 'sbapply') { var id = sbStore(); if (id) { K.apply('statusbar', { schema: 'warmth.statusbar', style: SE.style }, { ref: id, title: SE.name }); toast('套用了，回主畫面看看'); close(); } return; }
     if (m === 'sbup') { sbStore(); openUpload({ kind: 'statusbar', content: { schema: 'warmth.statusbar', schemaVersion: 1, name: SE.name, style: SE.style }, title: SE.name }); return; }
-    if (m === 'toapplab') { close(); go('AppLab.html'); return; }
+    if (m === 'toapplab') { close(); tab('make'); return; }
     if (m === 'resume' || m === 'replace') {
       if (!draftChoice || draftChoice.owner !== API.owner()) { changeOwner(); return; }
       if (m === 'replace' && !b.dataset.sure) { b.dataset.sure='1'; b.textContent='確定取代舊草稿？'; return; }
@@ -813,8 +817,11 @@
     if (m && APPS) { var ex = APPS.exportObj(m[1]), mt = APPS.meta(m[1]); if (ex && !mt?.sdk) { openUpload({ kind: 'app', content: ex, title: mt.name, version: String(mt.ver || 1), desc: mt.desc || '' }); return; } }
     if (/^upload/.test(h)) { var o = K.takeHandoff(); if (o && o.kind && K.KINDS.indexOf(o.kind) >= 0) openUpload({ kind: o.kind, content: o.content, title: o.title || '' }); else openUpload({}); return; }
     if (h === 'sb') { tab('installed'); openSb(K.sbCurrent() && K.sbCurrent().on ? K.sbCurrent() : null); return; }
-    if (h === 'installed') tab('installed');
+    if (/^(explore|installed|make|apps|mine)$/.test(h)) { if (S.sheet) close(); tab(h); return; }
+    // 修改一個已存的 App（os/myapp.js、舊的 AppLab.html#edit=）：applab.js 還沒載入時先留著，它開始時自己拿
+    if (/^edit=[a-z0-9]{4,24}$/i.test(h)) { window.YWCenter.edit = h.slice(5); if (S.sheet) close(); tab('make'); }
   }
+  window.YWCenter = { tab: tab, edit: '' };
   if (SBR) SBR.css(document);   // 狀態欄預覽要用的樣式
   drawKinds(); drawSort(); tab('explore'); loadCloud(false); fromHash();
   function dispose() {

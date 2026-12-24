@@ -1,4 +1,4 @@
-/* 餘溫 WARMTH OS · 應用市場的資料層（連網）：window.WarmthMarket
+/* 餘溫 WARMTH OS · 應用中心的資料層（連網）：window.WarmthMarket
  *
  * 後端：Supabase Edge Function「llm」的 /market/*（supabase/functions/llm/index.ts），資料表在 supabase/migrations/20261230_warmth_market.sql。
  *   沒登入：看得到已上架的作品、可以下載安裝；登入之後才能上傳、按讚、檢舉、刪自己的、看「我的上傳」。
@@ -48,11 +48,11 @@
     var stopped = new Promise(function (_, reject) { end = reject; });
     function abort() {
       ctl.abort();
-      end(fail(timedOut ? 'timeout' : 'cancelled', timedOut ? '應用市場回應逾時，請稍後再試' : '已取消等候'));
+      end(fail(timedOut ? 'timeout' : 'cancelled', timedOut ? '應用中心回應逾時，請稍後再試' : '已取消等候'));
     }
     function check() {
       if (owner() !== expect) throw fail('account', '帳號已切換，請重新載入');
-      if (ctl.signal.aborted) throw fail(timedOut ? 'timeout' : 'cancelled', timedOut ? '應用市場回應逾時，請稍後再試' : '已取消等候');
+      if (ctl.signal.aborted) throw fail(timedOut ? 'timeout' : 'cancelled', timedOut ? '應用中心回應逾時，請稍後再試' : '已取消等候');
     }
     var timer = setTimeout(function () { timedOut = true; abort(); }, /\/(?:upload|submit)$/.test(path) ? 45000 : 12000);
     if (signal) signal.addEventListener('abort', abort, { once:true });
@@ -82,7 +82,7 @@
         if (r.status === 403) throw fail('forbidden', msg || '這個帳號沒有使用權限');
         if (r.status === 400 && !code && path.startsWith('/market/sdk/')) throw fail('not_ready','發行服務尚未開放');
         if (r.status === 404 && !code) throw fail('not_ready', '伺服器還沒有這項市場功能，請先更新後端');
-        if (r.status === 503) throw fail('not_ready', msg || '應用市場暫時無法使用');
+        if (r.status === 503) throw fail('not_ready', msg || '應用中心暫時無法使用');
         if (r.status === 413) throw fail('bad', msg || '內容太大了');
         if (r.status === 429) throw fail('rate', msg || '太頻繁了，等一下再試');
         throw fail('error', msg || ('後端出錯了（HTTP ' + r.status + '）'));
@@ -90,7 +90,7 @@
     } catch (err) {
       check();
       if (err && typeof err.code === 'string') throw err;
-      throw fail('offline','連不上應用市場，檢查網路後再試一次');
+      throw fail('offline','連不上應用中心，檢查網路後再試一次');
     } finally {
       clearTimeout(timer);
       if (signal) signal.removeEventListener('abort',abort);

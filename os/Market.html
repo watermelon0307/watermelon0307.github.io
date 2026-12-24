@@ -5,22 +5,27 @@
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="frame-src 'none'; child-src 'none'"><!-- 試玩的小 App 不能把自己導到外面的網址（沙盒 iframe 是 srcdoc，不受影響） -->
-<title>應用市場</title>
+<title>應用中心</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Market"></script>
-<link rel="stylesheet" href="market.css?v=20261218m">
+<link rel="stylesheet" href="applab.css">
+<link rel="stylesheet" href="lab-run.css">
+<link rel="stylesheet" href="market.css">
 </head>
 <body>
-<!-- 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示包、聊天氣泡的倉庫。
+<!-- 應用中心（os/Market.html）：探索、已安裝、建立、我的、分享。舊的 os/AppLab.html（應用中心）併在這裡：nav() 會轉過來。
+     探索／已安裝／分享：App、主題、狀態欄、桌布、圖示包、聊天氣泡（os/market.js）。建立／我的：描述 → AI 寫成單檔小 App → 沙盒預覽 → 存起來（os/applab.js，id 都是 al- 開頭）。
      「官方精選」跟著 App 一起下載（os/market-picks.js），沒網路也能裝；「玩家分享」連到雲端（os/market-api.js → llm 的 /market/*）。
      白名單、安裝、套用在 os/market-kit.js；狀態欄的畫法在 os/statusbar.js；App 一律在 os/myapps.js 的沙盒裡跑。 -->
 <div id="mk" data-wos-root>
   <header class="mk-top">
     <button type="button" class="wk-round" data-m="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
-    <div class="mk-head"><span class="wk-kicker" data-no-hans>MARKET</span><h1>應用市場</h1></div>
-    <button type="button" class="wk-round" data-m="upload" aria-label="上傳作品到市場"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M5 19.5h14"/></svg></button>
+    <div class="mk-head"><span class="wk-kicker" data-no-hans>APP CENTER</span><h1>應用中心</h1></div>
+    <button type="button" class="wk-round" id="mk-up" data-m="upload" aria-label="分享作品"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M5 19.5h14"/></svg></button>
+    <button type="button" class="wk-round" id="al-imp" hidden aria-label="匯入 App 檔或網頁檔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
+    <input type="file" id="al-impf" accept=".json,.html,.htm,application/json,text/html" hidden>
   </header>
-  <div class="mk-tabs"><div class="wk-seg" id="mk-tab" role="tablist" aria-label="分頁"><button type="button" role="tab" data-v="explore">探索</button><button type="button" role="tab" data-v="installed">已安裝</button><button type="button" role="tab" data-v="mine">我的上傳</button></div></div>
+  <div class="mk-tabs"><div class="wk-seg" id="mk-tab" role="tablist" aria-label="分頁"><button type="button" role="tab" data-v="explore">探索</button><button type="button" role="tab" data-v="installed">已安裝</button><button type="button" role="tab" data-v="make">建立</button><button type="button" role="tab" data-v="apps">我的</button><button type="button" role="tab" data-v="mine">分享</button></div></div>
   <main class="mk-scroll" id="mk-scroll">
     <section id="mk-explore">
       <label class="mk-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20"/></svg><input id="mk-q" type="search" maxlength="40" placeholder="搜尋名字、標籤、作者" aria-label="搜尋"></label>
@@ -37,6 +42,67 @@
     <section id="mk-installed" hidden></section>
     <section id="mk-mine" hidden></section>
   </main>
+  <div id="al" hidden>
+    <div class="al-scroll" id="al-scroll">
+      <section id="al-make">
+        <div class="al-mode" id="al-mode" role="status"></div>
+        <label class="al-lbl" for="al-q" id="al-qlbl">想要什麼小 App？</label>
+        <textarea id="al-q" class="al-ta" rows="3" maxlength="400" placeholder="例如：喝水紀錄，一天八杯，每喝一杯點一下，晚上會顯示今天喝了幾杯"></textarea>
+        <div class="al-chips" id="al-chips"></div>
+        <p class="al-cost" id="al-cost" hidden></p>
+        <button type="button" class="wk-btn al-go" id="al-go"><span class="al-spin" aria-hidden="true"></span><span id="al-gol">請 AI 做出來</span></button>
+        <div class="lr-in"><span>已經有網頁檔？</span><button type="button" id="lr-file">打開 .html</button><button type="button" id="lr-paste">貼上程式碼</button></div>
+        <p class="al-err" id="al-err" role="alert" hidden></p>
+
+        <div class="al-pv" id="al-pv" hidden>
+          <div class="al-pvbar">
+            <span class="al-pvic" id="al-pvic" aria-hidden="true"></span>
+            <b id="al-pvn">預覽</b>
+            <span class="al-tag" id="al-pvtag"></span>
+            <span class="al-sp"></span>
+            <button type="button" class="al-mini" id="al-reload" aria-label="重新開始預覽"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg></button>
+          </div>
+          <div class="al-stage" id="al-stage"></div>
+          <div class="lr-bar" id="lr-bar">
+            <button type="button" id="lr-log" aria-expanded="false" aria-controls="lr-logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5 9.5 12 5 16.5M12.5 17H19"/></svg><span>執行記錄</span><b id="lr-n" hidden></b></button>
+            <button type="button" id="lr-shot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3.2"/></svg><span>截圖</span></button>
+            <button type="button" id="lr-send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z"/></svg><span>給 TA 看</span></button>
+          </div>
+          <div class="lr-logs" id="lr-logs" hidden></div>
+          <p class="al-warn" id="al-bug" hidden><span id="al-bugt"></span><button type="button" id="al-fix">請 AI 修好</button></p>
+          <p class="al-note">預覽在沙盒裡跑：不能連網、不能打開別的頁面；預覽裡存的資料只是暫時的。</p>
+
+          <label class="al-lbl" for="al-mod">想改哪裡？</label>
+          <div class="al-modrow"><textarea id="al-mod" class="al-ta" rows="2" maxlength="300" placeholder="例如：按鈕改成圓的、加一個每週統計"></textarea></div>
+          <div class="al-row"><button type="button" class="wk-btn-ghost al-half" id="al-undo" disabled>退回上一版</button><button type="button" class="wk-btn al-half" id="al-modgo">請 AI 修改</button></div>
+
+          <details class="al-code"><summary>看程式碼／自己改</summary><textarea id="al-src" class="al-ta al-mono" rows="10" spellcheck="false" aria-label="程式碼"></textarea><button type="button" class="wk-btn-ghost al-full" id="al-srcgo">用這份程式碼更新預覽</button></details>
+
+          <div class="al-card">
+            <div class="al-ident">
+              <span class="al-icon" id="al-icon" aria-hidden="true"></span>
+              <div class="al-idf">
+                <label class="al-lbl" for="al-name">名稱</label>
+                <input id="al-name" class="wk-input al-in" maxlength="16" placeholder="App 名稱">
+              </div>
+            </div>
+            <div class="al-lbl">圖示</div>
+            <div class="al-emojis" id="al-emojis" role="radiogroup" aria-label="圖示"></div>
+            <div class="al-colors" id="al-colors" role="radiogroup" aria-label="顏色"></div>
+            <button type="button" class="wk-btn al-full" id="al-save">存成我的 App</button>
+            <div class="al-row" id="al-after" hidden><button type="button" class="wk-btn-ghost al-half" id="al-home">放到主畫面</button><button type="button" class="wk-btn-ghost al-half" id="al-open">打開</button></div>
+            <button type="button" class="al-link" id="al-new">清掉，重新做一個</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="al-mine" hidden>
+        <p class="al-note al-top-note">存在這台裝置，雲端存檔會一起備份。</p>
+        <ul class="al-list" id="al-list"></ul>
+        <button type="button" class="wk-btn-ghost al-full" id="al-developer">開發者控制台</button>
+      </section>
+    </div>
+  </div>
   <div class="mk-scrim" id="mk-scrim" hidden></div>
   <div class="mk-sheet" id="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="mk-sht" hidden>
     <div class="mk-grab" aria-hidden="true"></div>
@@ -45,18 +111,22 @@
   </div>
   <div class="mk-toast" id="mk-toast" role="status" aria-live="polite"></div>
 </div>
+<script src="ai-maker.js"></script>
+<script src="../yw-sdk.js"></script>
 <script src="myapps.js"></script>
 <script src="applab-tpl.js"></script>
 <script src="wall-lib.js"></script>
 <script src="icons.js"></script>
 <script src="wx-themes.js"></script>
 <script src="statusbar.js"></script>
-<script src="market-builtin.js?v=20261210a"></script>
+<script src="market-builtin.js"></script>
 <script src="preferences.js"></script>
 <script src="look-kit.js"></script>
-<script src="market-kit.js?v=20261230a"></script>
-<script src="market-picks.js?v=20261230b"></script>
-<script src="market-api.js?v=20261220d"></script>
-<script src="market.js?v=20261220d"></script>
+<script src="market-kit.js"></script>
+<script src="market-picks.js"></script>
+<script src="market-api.js"></script>
+<script src="market.js"></script>
+<script src="lab-run.js"></script>
+<script src="applab.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-/* 應用市場的「官方精選」：跟著 App 一起下載，沒網路也能裝。window.YWMarketPicks
+/* 應用中心的「官方精選」：跟著 App 一起下載，沒網路也能裝。window.YWMarketPicks
  * 每一件的格式跟雲端的作品一樣：{ id, kind, title, desc, tags, version, author, content }；content 照 os/market-kit.js 的白名單。
- * App 範本：APP 工坊的離線範本（os/applab-tpl.js）＋這裡的呼吸練習；全部是單檔 HTML，只用 localStorage，不連網、不用外部檔案。
+ * App 範本：應用中心的離線範本（os/applab-tpl.js）＋這裡的呼吸練習；全部是單檔 HTML，只用 localStorage，不連網、不用外部檔案。
  * 2026-12 起「官方推薦的番茄鐘」換成內建的時光研究所（os/market-builtin.js 的 feat，畫在 market.js 的 drawFeat），這裡不再放單檔番茄鐘。 */
 (function () {
   'use strict';
@@ -81,7 +81,7 @@
     bubble('p-bb-archive', '拍立得檔案', '便條紙氣泡、復古紙紋', ['復古'], { theme: 'archive', style: 'warmth' }),
     bubble('p-bb-green', '微信排版', '照微信版面做的聊天介面（不帶插畫主題）', ['排版'], { theme: '', style: 'green', mono: true })
   ];
-  // APP 工坊的離線範本也放進來（喝水、倒數日、抽籤、計數器）
+  // 應用中心的離線範本也放進來（喝水、倒數日、抽籤、計數器）
   try {
     (window.YWAppTpl && window.YWAppTpl.list || []).forEach(function (t, i) {
       list.splice(1 + i, 0, app('p-tpl-' + i, t.n, t.e, t.c, t.h, t.d, ['範本']));

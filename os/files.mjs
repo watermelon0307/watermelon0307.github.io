@@ -421,7 +421,7 @@ async function action(key,id) {
     if (!check(epoch))return;
     sessionStorage.setItem('warmth.applab.open',JSON.stringify({name:current.title,code,at:Date.now()}));
     if (!discard())return;
-    clear(); W.go('AppLab.html');
+    clear(); W.go('Market.html#make');
   }
   else if (key==='as') {
     const text=$('textarea').value,K=await kit(),D=await K.writer();

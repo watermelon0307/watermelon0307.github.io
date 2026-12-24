@@ -132,7 +132,7 @@
       "id": "ch13", "n": 13, "title": "應用商店", "en": "MARKET", "icon": "phone",
       "sum": "安裝別人做的小 App，或自己做一個。",
       "steps": [
-        { "step_id": "market", "title": "應用市場", "text": "逛逛別人做的小工具和小遊戲，點「取得」就會放到桌面。教學裡只看不買。", "action": { "go": "Market.html" }, "page": "Market", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
+        { "step_id": "market", "title": "應用中心", "text": "逛逛別人做的小工具和小遊戲，點「取得」就會放到桌面。教學裡只看不買。", "action": { "go": "Market.html" }, "page": "Market", "trigger": "tap", "completion_event": "next", "skippable": true, "sandbox": true }
       ]
     },
     {

@@ -196,7 +196,7 @@
     root.appendChild(pane);
 
     function tile(id) {
-      var a = app(id); if (!a || !a.href || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用市場取得的）不列出來
+      var a = app(id); if (!a || !a.href || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用中心取得的）不列出來
       var col = solid(a.glow);
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }

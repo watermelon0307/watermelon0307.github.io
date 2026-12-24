@@ -1,4 +1,4 @@
-/* APP 工坊（os/AppLab.html）
+/* 應用中心的「建立」「我的」（os/Market.html 的 #al；分頁由 os/market.js 切換）
  * 流程：描述 → AI 寫成單檔 HTML（或離線範本）→ 沙盒預覽 → 再描述一次修改（可以退回上一版）→ 存成我的 App → 放到主畫面／打開。
  * 草稿存在 warmth.applab.draft（換頁回來還在）；存好的 App 見 os/myapps.js。 */
 (function () {
@@ -30,7 +30,7 @@
     var el = $('al-mode');
     if (!M || !M.live) { el.dataset.k = 'kw'; el.innerHTML = '<b>離線範本版</b>不在餘溫主畫面裡打開，只能用內建的範本（喝水紀錄、倒數日、抽籤、計數器）。'; }
     else if (!inf) { el.dataset.k = ''; el.innerHTML = '<b>正在確認 AI 設定…</b>馬上好。'; }
-    else if (!ready()) { el.dataset.k = 'kw'; el.innerHTML = '<b>離線範本版（還沒設定 AI）</b>現在只能用內建的範本：喝水紀錄、倒數日、抽籤、計數器。到「AI 服務」設定好之後，就能描述任何小 App 請 AI 寫。<button type="button" data-go="ai">去設定 AI</button>'; }
+    else if (!ready()) { el.dataset.k = 'kw'; el.innerHTML = '<b>還沒設定 AI</b>先用內建範本；設定好就能描述任何小 App。<br><button type="button" data-go="ai">去設定 AI</button>'; }
     else el.innerHTML = '<b>用「' + esc(inf.official ? '餘溫官方' : inf.name || 'AI') + '」寫 App' + (inf.model ? '（' + esc(inf.model) + '）' : '') + '</b>描述越具體越好：要記什麼、按鈕有哪些、畫面長怎樣。做出來的 App 在沙盒裡跑，不能連網、也碰不到你其他的資料。', el.dataset.k = 'ai';
     $('al-gol').textContent = busy ? 'AI 正在寫…' : ready() ? (D && D.html ? '照這段描述重新做' : '請 AI 做出來') : '用範本做出來';
     $('al-go').setAttribute('aria-busy', String(busy));
@@ -163,10 +163,10 @@
   // ---------- 我的 App ----------
   function drawList() {
     var a = A.list(), el = $('al-list');
-    if (!a.length) { el.innerHTML = '<li class="al-empty">還沒有存任何 App。到「做一個」描述你想要的小 App 吧。</li>'; return; }
+    if (!a.length) { el.innerHTML = '<li class="al-empty">還沒有存任何 App。到「建立」描述你想要的小 App 吧。</li>'; return; }
     el.innerHTML = a.map(function (m) {
       return '<li class="al-li" data-id="' + esc(m.id) + '"><div class="al-li-h"><span class="al-li-ic" style="background-image:url(' + m.icon + ')"></span><span class="al-li-t"><b>' + esc(m.name) + '</b><small>第 ' + (m.ver || 1) + ' 版 · ' + ago(m.at) + (m.home ? ' · 在主畫面' : '') + '</small></span></div>' +
-        '<div class="al-li-a"><button type="button" data-a="open">打開</button><button type="button" data-a="edit">' + (m.sdk?'開發者控制台':'修改') + '</button><button type="button" data-a="home" class="' + (m.home ? 'on' : '') + '" aria-pressed="' + !!m.home + '">' + (m.home ? '在主畫面' : '放到主畫面') + '</button><button type="button" data-a="exp">匯出</button>' + (m.sdk?'':'<button type="button" data-a="mk">上傳到市場</button><button type="button" data-a="del" class="bad">刪除</button>') + '</div></li>';
+        '<div class="al-li-a"><button type="button" data-a="open">打開</button><button type="button" data-a="edit">' + (m.sdk?'開發者控制台':'修改') + '</button><button type="button" data-a="home" class="' + (m.home ? 'on' : '') + '" aria-pressed="' + !!m.home + '">' + (m.home ? '在主畫面' : '放到主畫面') + '</button><button type="button" data-a="exp">匯出</button>' + (m.sdk?'':'<button type="button" data-a="mk">分享</button><button type="button" data-a="del" class="bad">刪除</button>') + '</div></li>';
     }).join('');
   }
   var delArm = '';
@@ -178,9 +178,9 @@
     else if (app.sdk && app.seal && a==='exp')go('Developer.html#'+id);
     else if (app.sdk && ['edit','del','mk'].includes(a))go('Developer.html#'+id);
     else if (a === 'home') toggleHome(id);
-    else if (a === 'mk') go('Market.html#upload=app:' + id);   // 應用市場的上傳面板會把這個 App 帶進去（os/market.js 的 fromHash）
+    else if (a === 'mk') location.hash = 'upload=app:' + id;   // 上傳面板會把這個 App 帶進去（os/market.js 的 fromHash）
     else if (a === 'exp') { download((app.name || 'app').replace(/[\\/:*?"<>|\s]+/g, '-') + '.warmth-app.json', A.exportText(id)); toast('已匯出 App 檔'); }
-    else if (a === 'edit') { D = { id: id, name: app.name, emoji: app.emoji, color: app.color, html: app.html, q: app.q || '', prev: (app.hist || []).map(function (h) { return h.html; }), src: 'ai' }; saveDraft(); tab('make'); showDraft(true); }
+    else if (a === 'edit') { tab('make'); editApp(id); }
     else if (a === 'del') {
       if (delArm !== id) { delArm = id; b.textContent = '再按一次刪除'; setTimeout(function () { if (delArm === id) { delArm = ''; drawList(); } }, 3000); return; }
       delArm = ''; A.remove(id); if (D && D.id === id) { D.id = ''; saveDraft(); drawIdent(); }
@@ -189,17 +189,22 @@
   });
 
   // ---------- 分頁 ----------
-  function tab(v) {
-    Array.prototype.forEach.call($('al-tab').querySelectorAll('button'), function (b) { b.setAttribute('aria-selected', String(b.dataset.v === v)); });
-    $('al-make').hidden = v !== 'make'; $('al-mine').hidden = v !== 'mine';
-    if (v === 'mine') drawList();
-    $('al-scroll').scrollTop = 0;
+  function tab(v) { window.YWCenter.tab(v === 'mine' ? 'apps' : 'make'); }
+  function editApp(id) {
+    var ea = A.get(id);
+    if (ea && ea.sdk) { go('Developer.html#' + id); return; }
+    if (!ea) return toast('找不到這個 App，可能已經刪掉了');
+    D = { id: id, name: ea.name, emoji: ea.emoji, color: ea.color, html: ea.html, q: ea.q || '', prev: (ea.hist || []).map(function (h) { return h.html; }), src: 'ai' };
+    saveDraft(); $('al-q').value = D.q; showDraft(false);
   }
-  $('al-mine').addEventListener('click', function (e) { if (e.target.closest('[data-go-market]')) { e.preventDefault(); go('Market.html'); } });
-  $('al-tab').addEventListener('click', function (e) { var b = e.target.closest('button[data-v]'); if (b) tab(b.dataset.v); });
+  function entered(v) {
+    if (v === 'apps') drawList();
+    var id = window.YWCenter.edit; if (id) { window.YWCenter.edit = ''; editApp(id); }
+    if (R) R.pick();   // 從檔案或聊天按「執行」帶過來的網頁
+  }
+  window.addEventListener('yw-center', function (e) { entered(e.detail.tab); });
 
   // ---------- 事件 ----------
-  $('al-back').addEventListener('click', function () { if (W.back) W.back(); else history.back(); });
   $('al-mode').addEventListener('click', function (e) { if (e.target.closest('[data-go="ai"]')) { try { W.go('AI.html'); } catch (x) { /* 略過 */ } } });
   $('al-chips').innerHTML = CHIPS.map(function (c) { return '<button type="button">' + esc(c) + '</button>'; }).join('');
   $('al-chips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; $('al-q').value = b.textContent; if (!ready()) make(); else $('al-q').focus(); });
@@ -247,15 +252,8 @@
   });
 
   // ---------- 開始 ----------
-  if (/^#edit=/.test(location.hash)) {
-    var eid = decodeURIComponent(location.hash.slice(6)), ea = A.get(eid);
-    if(ea?.sdk){go('Developer.html#'+eid);return;}
-    if (ea) D = { id: eid, name: ea.name, emoji: ea.emoji, color: ea.color, html: ea.html, q: ea.q || '', prev: (ea.hist || []).map(function (h) { return h.html; }), src: 'ai' };
-    saveDraft();
-  }
-  tab(location.hash === '#mine' ? 'mine' : 'make');
   if (D) { $('al-q').value = D.q || ''; showDraft(false); }
   drawMode();
-  if (R) R.pick();   // 從檔案或聊天按「執行」帶過來的網頁
+  if (!$('al').hidden) entered($('al-mine').hidden ? 'make' : 'apps');
   if (M && M.live) M.info().then(function (i) { inf = i; drawMode(); });
 })();

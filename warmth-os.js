@@ -79,10 +79,10 @@
   NAMES.MemFile = "記憶檔案";   // 記憶檔案（os/MemFile.html）：使用者寫給角色看的檔案，也在這裡把過去的聊天整理成記憶；後端 /api/memfile（yw-memfile.js）
   NAMES.LifeFile = "生命檔案";   // 角色生命檔案（os/LifeFile.html）：人生故事、成長、經歷、興趣與目標、夢；從聊天室資料卡、角色搜尋、記憶館進來；後端 GET /api/characters/:id/life（只讀）
   NAMES.Alts = "TA 的小號";   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
-  NAMES.AppLab = "APP 工坊"; NAMES.MyApp = "我的 App";   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
+  NAMES.MyApp = "我的 App";   // 應用中心（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
   NAMES.Dream = "夢境";   // 夢境（os/Dream.html）：和角色進入 IF 線／AU 的互動劇情；存在 localStorage 的 warmth.dream.v1（os/dream-store.js），後端 /api/theater/gate＋/api/ai/design
   NAMES.Shadow = "病嬌模式";   // 病嬌模式 V2 WARMTH SHADOW（os/Shadow.html）：自己選擇進入的虛構心理驚悚劇情；資料與提示詞 yw-shadow.js（localStorage warmth.shadow.v1）
-  NAMES.TimeLab = "時光研究所";   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用市場取得
+  NAMES.TimeLab = "時光研究所";   // 時光研究所 TIME LAB（os/TimeLab.html）：專注計時、任務、音境工作室、花園、挑戰、手帳；資料 yw-timelab.js（localStorage warmth.timelab.v1），從應用中心取得
   NAMES.CardClub = "卡牌俱樂部";   // 卡牌俱樂部 WARMTH CARD CLUB（os/CardClub.html）：C01 虹色失序；規則 os/chroma-engine.js、AI os/chroma-ai.js，存檔 localStorage warmth.cardclub.*
   NAMES.CatPanic = "失控貓咪";   // 卡牌俱樂部 C05 失控貓咪 CAT PANIC!（os/CatPanic.html）：規則 os/panic-engine.js、AI os/panic-ai.js，存檔 localStorage warmth.catpanic.*
   NAMES.Farm = "小小田園";   // 小小田園 PIXEL FARM（os/Farm.html）：像素農場。規則 os/farm-sim.js、畫面 os/farm-game.js（Phaser）、AI 居民 os/farm-ai.js，存檔 localStorage warmth.farm.v1.*
@@ -92,9 +92,9 @@
   NAMES.Quill = "雙人創作室";
   NAMES.Festival = "公開展演";
   NAMES.Travel = "旅行";   // 旅行（os/Travel.html）：地球儀、TA 自己去或一起去的旅行與遊記、只存這台裝置的行跡；模組在 os/travel/
-  NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用市場取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
+  NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用中心取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
   NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
-  NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從應用市場取得）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
+  NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從應用中心取得）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
   NAMES.Air = "群組電台"; // ANGEL FM
   NAMES.Modules = "模組商城";
   NAMES.Table = "好友戰役"; // WARMTH TABLE
@@ -103,7 +103,7 @@
   NAMES.Persona = "人格調配";   // PERSONA STUDIO（os/Persona.html）：性格包混合、人格存檔；資料與提示詞 yw-persona.js（localStorage warmth.persona.v1）
   NAMES.Avatar = "形象";   // 形象（os/Avatar.html）：視訊通話時角色用內建、我自己導入的 Live2D 或 VRM；資料 os/avatar-store.js（IndexedDB），通話套用 yw-call-avatar.js
   NAMES.PetMaker = "桌寵捏人";   // 桌寵捏人（os/PetMaker.html）：把精靈捏成 Q 版小人（臉、髮、服裝、上傳圖片、AI 照角色捏）；造型存在 localStorage 的 warmth.pet2.looks，畫法 os/pet-look.js
-  NAMES.Market = "應用市場";   // 應用市場（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
+  NAMES.Market = "應用中心";   // 應用中心（os/Market.html）：App、主題、狀態欄、桌布、圖示、聊天氣泡的倉庫（官方精選離線可裝＋玩家分享連 llm 的 /market/*）
   NAMES.Academy = "語伴學院";   // 語伴學院（os/Academy.html）：語言學習；題庫 os/academy/<語言>.json（tools/academy/convert.py 轉出），進度在 localStorage 的 warmth.academy.v1；買斷 sku academy-full
   NAMES.Mystery = "迷霧劇場";   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
   NAMES.Scripts = "劇本庫";
@@ -3086,18 +3086,19 @@
   // 併掉的畫面：舊頁名 → [現在的頁名, 沒帶 #分頁 時開哪一頁]（舊頁只剩轉址；這裡直接開新的，免得同一個 App 開成兩個視窗）
   // 2026-12：MCP 控制中心併進萬物互聯（#分頁 照帶）；外賣 App 收掉，外賣改在萬物互聯的「外賣」分頁
   // 2026-12：新霓市改成像素版（os/NeonEntry.html）。文字版 NeonCity.dc.html 的檔案還在，但所有入口（主畫面、短信、朋友圈、聊天選單…）都開像素版
-  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
+  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""], AppLab: ["Market", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile" || page === "Voice") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
       u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));
+      if (page === "AppLab") u.hash = u.hash === "#mine" ? "#apps" : u.hash || "#make";   // 應用中心併進應用中心
       if (hash) { u.search = ""; u.hash = hash; }   // 外賣頁原本的 #分頁、?查詢 在這裡沒有意義
       url = u.href; page = to; into = u.hash;
     }

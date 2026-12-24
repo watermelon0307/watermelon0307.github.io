@@ -1773,7 +1773,7 @@ class Component extends DCLogic {
     moodrec: ['心情記錄', 'life', 'grd', 'mood', 'L', '選一個顏色記下今天的心情', [], { log: {} }],
     water: ['喝水提醒', 'life', 'gen', 'water', 'S', '記錄今天喝了幾杯水', [], { goal: 8, log: {} }],
     focus: ['專注計時器', 'life', 'gen', 'focus', 'S', '自訂專注與休息時間，結束時提醒', [], { f: 25, r: 5, done: {} }],
-    timelab: ['時光研究所', 'life', 'gen', 'timelab', 'M', '和時光研究所 App 同一個計時：開始、暫停、跳過、今日任務與等級（要先在應用市場取得）', [], {}],
+    timelab: ['時光研究所', 'life', 'gen', 'timelab', 'M', '和時光研究所 App 同一個計時：開始、暫停、跳過、今日任務與等級（要先在應用中心取得）', [], {}],
     words: ['單字卡', 'life', 'card', 'words', 'M', '日文、英文與自訂詞庫，輕觸翻面', [], { deck: 'ja', i: 0, known: {}, mine: [] }],
     polaroid: ['拍立得', 'life', 'img', 'polaroid', 'T', '放一張照片，寫下手寫文字', [], { img: '', cap: '那天的雲' }],
     habit: ['習慣日曆', 'life', 'grd', 'habit', 'M', '最多三個習慣，輕觸今天打卡', [], { habits: [{ n: '喝水', m: {} }, { n: '散步', m: {} }] }],
@@ -2435,7 +2435,7 @@ class Component extends DCLogic {
     G.btns = [{ cls: 'ic', t: '少一杯', ico: this.CSICO.minus, go: () => this.csWater(it.id, -1) }, { cls: 'pri', t: '喝了一杯', ico: this.CSICO.plus, go: () => this.csWater(it.id, 1) }];
     if (o.sz === 'xs') G.btns = G.btns.slice(1);
   }
-  // 時光研究所（2026-12）：和 os/TimeLab.html 共用 ../yw-timelab.js 的同一個計時、任務與等級；要先在應用市場取得（warmth.market.builtin 裡有 timelab）
+  // 時光研究所（2026-12）：和 os/TimeLab.html 共用 ../yw-timelab.js 的同一個計時、任務與等級；要先在應用中心取得（warmth.market.builtin 裡有 timelab）
   csTl() {
     const T = window.YWTimeLab; if (!T) return null;
     if (!this._tlOn) this._tlOn = T.on((s, ev) => { this._tlS = s; if (ev && ev.length) this.csTlEv(ev); this.setState({ csTl: Date.now() }); });
@@ -2444,7 +2444,7 @@ class Component extends DCLogic {
   csTlS(T) { if (!this._tlS) this._tlS = T.load(); return this._tlS; }
   csTlAct(name, arg) {
     const T = this.csTl(); if (!T) return;
-    if (!T.installed()) { this.csToast('先到應用市場取得時光研究所'); return; }
+    if (!T.installed()) { this.csToast('先到應用中心取得時光研究所'); return; }
     T.act(name, arg);
   }
   csTlEv(ev) {
@@ -2462,7 +2462,7 @@ class Component extends DCLogic {
   csG_timelab(it, v, o, G) {
     const T = this.csTl(); G.t = '時光研究所';
     if (!T) { this.csEmp(G, '時光研究所還沒載入'); return; }
-    if (!o.demo && !T.installed()) { this.csEmp(G, '到應用市場取得時光研究所，就能在這裡開始專注', '去應用市場', this.csGoBtn('Market.html')); return; }
+    if (!o.demo && !T.installed()) { this.csEmp(G, '到應用中心取得時光研究所，就能在這裡開始專注', '去應用中心', this.csGoBtn('Market.html')); return; }
     const s = this.csTlS(T), t = s.t, now = o.now, run = T.running(t), paused = !!t && !run && t.acc > 0, ph = t ? t.ph : 'focus', up = !!(t && t.up);
     const ms = !t ? T.phaseMin(s, 'focus') * 60000 : up ? T.elapsed(t, now) : T.remain(t, now);
     const frac = !t ? 0 : up ? (T.elapsed(t, now) % 3600000) / 3600000 : t.dur ? T.elapsed(t, now) / t.dur : 0;
@@ -3007,7 +3007,7 @@ class Component extends DCLogic {
   csHostToast(t) { this.setState({ toast: { t: String(t), at: Date.now() } }); clearTimeout(this._tt); this._tt = this.later(() => this.setState({ toast: null }), 2300); }
   toast(t) { this.csHostToast(t); }
   csHostGo(href) {
-    if (this.CSAPP.every((a) => a[0] !== href) && href !== 'Arrival.dc.html' && href !== 'Market.html' && href !== 'TimeLab.html') return;   // 應用市場、時光研究所：時光研究所小組件會用到
+    if (this.CSAPP.every((a) => a[0] !== href) && href !== 'Arrival.dc.html' && href !== 'Market.html' && href !== 'TimeLab.html') return;   // 應用中心、時光研究所：時光研究所小組件會用到
     if (this.state.csTry) this.endTry(true);
     this.setState({ go: href }); this.later(() => { const a = document.getElementById('csgo'); if (a && a.click) a.click(); }, 60);
   }

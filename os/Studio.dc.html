@@ -587,7 +587,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <button sc-camel-on-click="{{openExport}}" class="gbtn" style="flex: 1; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"></path></svg>匯出 JSON</button>
     <button sc-camel-on-click="{{openImport}}" class="gbtn" style="flex: 1; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14"></path></svg>匯入</button>
   </div>
-  <button sc-camel-on-click="{{toMarket}}" class="pbtn" style="width: 100%; height: 44px; margin-top: 10px; border-radius: 12px; font-size: 13.5px; font-weight: 600">上傳到應用市場</button><!-- 應用市場（os/Market.html）：把目前的主題交給市場的上傳面板 -->
+  <button sc-camel-on-click="{{toMarket}}" class="pbtn" style="width: 100%; height: 44px; margin-top: 10px; border-radius: 12px; font-size: 13.5px; font-weight: 600">上傳到應用中心</button><!-- 應用中心（os/Market.html）：把目前的主題交給市場的上傳面板 -->
   <div class="fine"><button type="button" class="fine-h" sc-camel-on-click="{{fn.trace.go}}" aria-expanded="{{fn.trace.on}}"><b>細調</b><small>現在的外觀是哪幾層疊出來的</small><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
   <sc-if value="{{fn.trace.op}}" hint-placeholder-val="{{false}}"><div class="fine-b in">
   <div class="gc" style="padding: 6px 14px; border-radius: 14px">
@@ -2223,7 +2223,7 @@ class Component extends DCLogic {
       assets, store, openAsset: () => this.openSheet('asset', { up: null, asLic: false }),
       schemes, noSchemes: !s.schemes.length, openSave: () => this.openSheet('save', { svName: '我的方案 ' + (s.schemes.length + 1) }), trace, chatBinds, lab: { t: s.labWait ? '打開中…' : '氣泡實驗室', go: () => this.labOpen() },
       openExport: () => this.openSheet('export', { copied: false }), openImport: () => this.openSheet('import'),
-      toMarket: () => { try { this.ls().setItem('warmth.market.handoff', JSON.stringify({ at: Date.now(), kind: 'theme', title: this.tplOf(this.state.tok.tpl).n, content: ((o) => Object.assign(o, { base: this.LK.shareTok({ tpl: o.base }).tpl, tokens: this.LK.shareTok(o.tokens) }))(this.exportObj()) })); } catch (e) {} try { window.WOS.go('Market.html#upload'); } catch (e) { location.href = 'Market.html#upload'; } },   // 應用市場：交給上傳面板（os/market.js 讀 warmth.market.handoff）
+      toMarket: () => { try { this.ls().setItem('warmth.market.handoff', JSON.stringify({ at: Date.now(), kind: 'theme', title: this.tplOf(this.state.tok.tpl).n, content: ((o) => Object.assign(o, { base: this.LK.shareTok({ tpl: o.base }).tpl, tokens: this.LK.shareTok(o.tokens) }))(this.exportObj()) })); } catch (e) {} try { window.WOS.go('Market.html#upload'); } catch (e) { location.href = 'Market.html#upload'; } },   // 應用中心：交給上傳面板（os/market.js 讀 warmth.market.handoff）
       ex, imp, as, asTypes, asLic, sv
     };
   }

@@ -140,7 +140,7 @@ async function library(n) {
       <p>${t('試寫一個小工具，把選定的文字帶到檔案或行事曆。')}</p>
       <div class="flex">${buttons('sample','打開範例','white')}${buttons('import','匯入套件','glass')}</div>
     </section>
-    <div class="flex"><h2>${t('此身分的應用')} · ${list.length}</h2>${buttons('lab','APP 工坊','quiet')}</div>
+    <div class="flex"><h2>${t('此身分的應用')} · ${list.length}</h2>${buttons('lab','應用中心','quiet')}</div>
     <small>${t('開啟雲端存檔後，程式會隨存檔同步。啟用決定只留在這台裝置。')}</small>
     ${list.length?h`<small class="flex" id="runtime-state" role="status" hidden></small>`:''}
     <div class="grid">${list.length?list.map(card):h`<div class="sheet empty">
@@ -339,7 +339,7 @@ async function access(app,enabled) {
 async function action(k,b,n) {
   if(nav.some(([tab])=>tab===k))return show(k);
   if(k==='back')return W.back();
-  if(k==='lab')return W.go('AppLab.html#mine');
+  if(k==='lab')return W.go('Market.html#apps');
   if(k==='close')return close();
   if(k==='dismiss')return;
   if(k==='refresh'){runtime=null;return show(page);}

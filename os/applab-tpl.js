@@ -1,4 +1,4 @@
-/* APP 工坊的離線範本（沒設定 AI 時用；也是 AI 生成的參考樣子）：window.YWAppTpl
+/* 應用中心的離線範本（沒設定 AI 時用；也是 AI 生成的參考樣子）：window.YWAppTpl
  * 每個範本都是單檔 HTML，只用 localStorage 存資料，不連網、不用外部檔案。 */
 (function () {
   'use strict';

@@ -1,4 +1,4 @@
-/* 我的 App 的執行頁（os/MyApp.html#<id>）：讀出 APP 工坊存的 HTML，放進沙盒執行。存放與沙盒見 os/myapps.js。 */
+/* 我的 App 的執行頁（os/MyApp.html#<id>）：讀出 應用中心存的 HTML，放進沙盒執行。存放與沙盒見 os/myapps.js。 */
 (function () {
   'use strict';
   var W = window.WOS || {}, A = window.YWApps, $ = function (id) { return document.getElementById(id); };
@@ -33,7 +33,7 @@
     }
     runner = A.run($('ma-stage'), app.html, {
       id: id, title: app.name,
-      onError: function (m) { $('ma-bugt').textContent = '這個 App 出錯了：' + m + '。可以到 APP 工坊請 AI 修好。'; $('ma-bug').hidden = false; },
+      onError: function (m) { $('ma-bugt').textContent = '這個 App 出錯了：' + m + '。可以到應用中心請 AI 修好。'; $('ma-bug').hidden = false; },
       onBlocked: function (u) { $('ma-bugt').textContent = '這個 App 想連網（' + (u || '外部網址') + '），已經擋掉了。'; $('ma-bug').hidden = false; }
     });
   }
@@ -43,7 +43,7 @@
   $('ma-menu').addEventListener('click', function (e) {
     var b = e.target.closest('[data-m]'); if (!b || !cur) return;
     var m = b.getAttribute('data-m'), app = A.meta(cur);
-    if (m === 'edit') { menu(false); go('AppLab.html#edit=' + encodeURIComponent(cur)); }
+    if (m === 'edit') { menu(false); go('Market.html#edit=' + encodeURIComponent(cur)); }
     else if (m === 'home' && app) { A.patch(cur, { home: !app.home }); toast(app.home ? '已從主畫面拿掉' : '已放到主畫面'); b.textContent = app.home ? '放到主畫面' : '從主畫面拿掉'; menu(false); }
     else if (m === 'reload' && runner) { menu(false); runner.reload(); }
     else if (m === 'reset' && runner) {
@@ -52,7 +52,7 @@
     }
   });
   $('ma-bugx').addEventListener('click', function () { $('ma-bug').hidden = true; });
-  $('ma-lab').addEventListener('click', function () { go('AppLab.html#mine'); });
+  $('ma-lab').addEventListener('click', function () { go('Market.html#apps'); });
   window.addEventListener('hashchange', load);
   window.addEventListener('pagehide', function () { revision++; if (runner) runner.stop(); });
   window.addEventListener('pageshow',function(e){if(e.persisted)load();});

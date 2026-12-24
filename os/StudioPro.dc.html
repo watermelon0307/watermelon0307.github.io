@@ -491,7 +491,7 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-we
         <sc-for list="{{pub.diag}}" as="d" hint-placeholder-count="2"><div style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; background: {{d.bg}}; font-size: 12.5px; line-height: 19px; color: {{d.c}}"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 2px"><path sc-camel-d="{{d.d}}"></path></svg><span style="flex: 1">{{d.t}}</span><sc-if value="{{d.fixOn}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{d.fix}}" class="gbtn" style="height: 28px; padding: 0 10px; flex: none; border-radius: 14px; font-size: 11.5px; font-weight: 800">{{d.fixN}}</button></sc-if></div></sc-for>
       </div>
       <button sc-camel-on-click="{{pub.apply}}" disabled="{{pub.dis}}" class="pbtn" style="width: 100%; height: 46px; margin-top: 14px; border-radius: 23px; font-size: 14px; font-weight: 700">套用到餘溫</button>
-      <button sc-camel-on-click="{{pub.market}}" disabled="{{pub.dis}}" class="gbtn" style="width: 100%; height: 40px; margin-top: 8px; border-radius: 20px; font-size: 12.5px; font-weight: 800">上傳到應用市場</button><!-- 應用市場（os/Market.html）：只帶全域顏色（跟「套用到餘溫」同一份），頁面和圖層不會上傳 -->
+      <button sc-camel-on-click="{{pub.market}}" disabled="{{pub.dis}}" class="gbtn" style="width: 100%; height: 40px; margin-top: 8px; border-radius: 20px; font-size: 12.5px; font-weight: 800">上傳到應用中心</button><!-- 應用中心（os/Market.html）：只帶全域顏色（跟「套用到餘溫」同一份），頁面和圖層不會上傳 -->
       <div style="display: flex; gap: 8px; margin-top: 8px">
         <a href="{{pub.proHref}}" download="{{pub.proFile}}" class="gbtn tap" style="flex: 1; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800">下載 PRO 專案檔</a>
         <a href="{{pub.v2Href}}" download="{{pub.v2File}}" class="gbtn tap" style="flex: 1; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 800">下載相容主題檔</a>
@@ -1755,7 +1755,7 @@ class Component extends DCLogic {
     this.edit((d) => { d.versions = [{ id: this.uid('v'), n: '發布 · ' + new Date(Date.now()).toLocaleDateString('zh-TW'), at: Date.now(), auto: false, snap: this.snap(d) }].concat(d.versions || []).slice(0, 12); });
     this.toastMsg('已套用「' + doc.name + '」：字體、聊天室背景和氣泡都換好了' + (fx.notes.length ? '（' + fx.notes.join('、') + '跟底色太接近，已自動調整）' : ''));
   }
-  // 上傳到應用市場：做成跟「套用到餘溫」一樣的全域顏色，交給市場的上傳面板（os/market.js 讀 warmth.market.handoff）
+  // 上傳到應用中心：做成跟「套用到餘溫」一樣的全域顏色，交給市場的上傳面板（os/market.js 讀 warmth.market.handoff）
   toMarket() {
     const doc = this.state.doc, T = this.tc(doc.tok);
     if (this.validate(doc).some((d) => d.lv === 'err')) { this.toastMsg('還有需要修正的項目，先處理再上傳'); return; }

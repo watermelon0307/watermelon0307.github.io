@@ -1,4 +1,4 @@
-/* 我的 App（APP 工坊做出來的小程式）：存放、匯出格式、沙盒執行。window.YWApps
+/* 我的 App（應用中心做出來的小程式）：存放、匯出格式、沙盒執行。window.YWApps
  * 存在這台裝置的 localStorage（鍵都以 warmth. 開頭，雲端存檔 yw-cloud-save.js 會一起帶走）：
  *   warmth.myapps             清單 { v:1, list:[{ id, name, emoji, color, icon(PNG data URL), ver, author, desc, home, at, made }] }
  *   warmth.myapp.<id>          程式本體 { html, q(最後一次的描述), hist:[{ html, q, at }]（前幾版，最多 3 份） }
@@ -6,7 +6,7 @@
  * 執行：一律放進 sandbox="allow-scripts" 的 iframe（沒有同源、不能開新視窗、不能送表單、不能跳走外層），
  *   而且在文件最前面加 CSP：不能連網（connect-src、img-src、font-src… 都只允許內嵌的 data:）。
  *   App 用 localStorage 時其實是外層代存；外層只認自己開的那個 iframe 送來的訊息。
- * 匯出格式（給之後的「應用市場」）：{ schema:'warmth.app', schemaVersion:1, name, icon:{ emoji, color, png }, version, html, author, description, createdAt, updatedAt } */
+ * 匯出格式（給之後的「應用中心」）：{ schema:'warmth.app', schemaVersion:1, name, icon:{ emoji, color, png }, version, html, author, description, createdAt, updatedAt } */
 (function () {
   'use strict';
   if (window.YWApps) return;
@@ -171,7 +171,7 @@
     } catch (e) { return ''; }
   }
 
-  // ---------- 匯出／匯入（應用市場預留） ----------
+  // ---------- 匯出／匯入（應用中心預留） ----------
   function exportObj(id) {
     var a = get(id);
     if (!a) return null;

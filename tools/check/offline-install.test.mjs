@@ -33,10 +33,12 @@ const courseFiles=[academy,'os/academy.js','os/academy-index.js','os/academy-dat
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/academy/questions.js','os/academy/exam.mjs',
   'os/academy/exam.css','os/academy/attempts.mjs','os/academy/core.mjs'];
 const lessons=['ja','ko','en','zh','fr','de','it','pt','ru','vi','id','th','es'].map(id=>'os/academy/'+id+'.json');
-const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
+const sdkEntries=['os/Developer.html','os/MyApp.html'];
+const center='os/Market.html',centerFiles=[center,'os/market.css','os/skin/Market.css','os/market.js','os/market-api.js','os/market-builtin.js','os/market-kit.js','os/market-picks.js',
+  'os/applab.js','os/applab.css','os/lab-run.js','os/lab-run.css','os/applab-tpl.js','os/ai-maker.js','os/myapps.js'];
 const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/editions.mjs','os/developer/keys.mjs','os/developer/handoff.mjs',
-  'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
-  'os/myapps.js','os/myapp.js','os/applab.js','os/lab-run.js','os/lab-run.css','os/applab.css','os/applab-tpl.js',
+  'os/shared/markup.mjs','os/skin/MyApp.css',
+  'os/myapps.js','os/myapp.js','os/applab.css',
   ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];
 const stageCues=['cues.mjs','showcase.mjs','cues.css','ambience.mjs','strings.mjs','figures.mjs','backdrop.mjs'].map(k=>'os/stage/'+k);
 const quill='os/Quill.html';
@@ -100,7 +102,7 @@ const retained={
   widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
   school:[academy],course:[academy,lessons[0]],'school-outage':[academy],
   'course-outage':[academy,lessons[0]],'course-wrong':[academy,lessons[0]],'course-html':[academy,lessons[0]],
-  sdk:[sdkEntries[0]],'sdk-lab':[sdkEntries[2]],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[2]],'sdk-core-outage':[],
+  sdk:[sdkEntries[0]],'sdk-lab':[center],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[0]],'sdk-core-outage':[],
   quill:[quill],'quill-workshop':[quill,festival,stage,documents],'quill-outage':[quill],'quill-shot-outage':[quill],'quill-cut-outage':[quill],'quill-live-outage':[quill],
   festival:[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],'festival-css-outage':[festival],
   'rill-outage':[festival],'rill-player-outage':[festival],'rill-audio-outage':[festival],
@@ -381,7 +383,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,quill,festival,trips,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,quill,festival,trips,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -416,6 +418,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     assert.ok(REOPEN.includes(scope+'yw-widgets.js'));
     for(const name of ['yw-sdk.js','yw-extensions.js'])assert.ok(REOPEN.includes(scope+name));
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===center)),[...centerFiles,'os/wx-themes.js','os/look-kit.js','os/statusbar.js','os/wall-lib.js','os/preferences.js','os/icons.js']);
     for(const path of sdkEntries)assert.deepEqual(
       Array.from(APP_REOPEN.find(b=>b[0]===path)).sort(),[...sdkAssets].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===quill)),quillFiles);
@@ -432,7 +435,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...courseFiles,...lessons,...sdkAssets,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       if(path!==pickerHelper)assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
@@ -750,12 +753,15 @@ async function testStartup(){
     const keys=Array.from(STARTUP_COPIES,row=>row[0]);
     const excluded=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...PUBLIC_COPIES.map(([p])=>scope+p)]);
     // The boot programs are optional until their user-facing entries were opened.
-    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/ja-reading.js','os/vn.js','theme-studio/bootstrap.mjs','yw-voice-out.js']);
+    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js','os/vn.js']){
       assert.ok(!REOPEN.includes(scope+path));
       assert.ok(APP_REOPEN.find(b=>b[0]===groups).includes(path));
       excluded.delete(scope+path);
     }
+    assert.ok(!REOPEN.includes(scope+'os/wx-themes.js'));
+    assert.ok(APP_REOPEN.find(b=>b[0]==='os/Market.html').includes('os/wx-themes.js'));
+    excluded.delete(scope+'os/wx-themes.js');
     assert.ok(!REOPEN.includes(scope+'theme-studio/bootstrap.mjs'));
     excluded.delete(scope+'theme-studio/bootstrap.mjs');
     assert.ok(!REOPEN.includes(scope+'yw-voice-out.js'));

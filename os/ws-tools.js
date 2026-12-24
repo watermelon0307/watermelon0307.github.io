@@ -157,7 +157,7 @@
       return kit().then(function (K) { return K.writer(); }).then(function (D) { return { text: D.safeCSV(t, old), cut: !!r.truncated }; });   // CSV 存成文字：公式開頭的格子先擋掉，預覽看到的就是存進去的
     });
   }
-  // 會用到多少：和 APP 工坊同一個算法（主畫面的 yw-len.js 價格表）
+  // 會用到多少：和 應用中心同一個算法（主畫面的 yw-len.js 價格表）
   function cost() {
     return call('/api/providers').then(function (p) {
       var act = (p && p.active) || {}, cur = ((p && p.providers) || []).filter(function (x) { return x && x.id === p.defaultId; })[0], O = window.YWOfficial, L = window.YWLen;

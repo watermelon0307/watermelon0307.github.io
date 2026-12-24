@@ -1,4 +1,4 @@
-/* 內建工作助手的 AI 接頭（window.YWMaker）：介面工作室 PRO 的「AI 設計師」和「APP 工坊」共用。
+/* 內建工作助手的 AI 接頭（window.YWMaker）：介面工作室 PRO 的「AI 設計師」和「應用中心」共用。
  * - 用使用者目前選的 AI（/api/providers 的預設服務商）；呼叫 POST /api/ai/design（index.app.js 的頁內後端），不放任何金鑰。
  * - 沒設定 AI（mock）時 ready＝false，呼叫的頁面要改用自己的離線做法，並在畫面上標示。
  * - 官方 AI（餘溫官方）會用額度／虹幣：cost(字數, 有沒有附圖) 用主畫面 yw-len.js 的價格表（window.YWLen）估算，不寫死數字。

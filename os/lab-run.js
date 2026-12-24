@@ -1,4 +1,4 @@
-/* APP 工坊 · 打開網頁檔、執行記錄、截圖、傳給 TA（window.YWLabRun；掛在 os/AppLab.html，由 os/applab.js 呼叫 mount）
+/* 應用中心 · 打開網頁檔、執行記錄、截圖、傳給 TA（window.YWLabRun；掛在 os/AppLab.html，由 os/applab.js 呼叫 mount）
    沙盒完全照 os/myapps.js：不透明來源的 iframe（sandbox="allow-scripts"）、CSP 不能連網，這裡沒有放寬任何一項。
    probe 在沙盒裡跑：轉述 console 與錯誤；離開這一頁時讓網頁的動畫、計時器和聲音先停（回來接著跑）；收到「截圖」要求時把畫面畫成 PNG 傳出來。只有使用者按下「截圖」才會要。
    沙盒裡的程式也可能冒充 probe 說話，所以外面收到的東西一律當不可信的資料：文字只用 textContent 顯示、限長限量；

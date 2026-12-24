@@ -1,11 +1,11 @@
-/* 主畫面最上面的「狀態欄」（美化用；應用市場可以下載、套用、自己做）：window.YWStatusBar
+/* 主畫面最上面的「狀態欄」（美化用；應用中心可以下載、套用、自己做）：window.YWStatusBar
  * 設定存在 localStorage「warmth.home.statusbar」：{ v:1, on, id, name, style }；我的狀態欄清單在「warmth.home.statusbars」（都屬於桌面外觀，跟著身分走）。
  * style 只收這些欄位（跟 os/market-kit.js 的 SB 白名單一樣）：
  *   layout split|center|left、bg none|glass|solid|gradient、bgColor／bgColor2／color（#RRGGBB）、font sans|serif|mono|round|pixel、
  *   size 0.85～1.25、weight 400|600|800、radius 0～20、time 24|12|off、seconds、date off|md|week|full、
  *   battery bar|num|heart|pill|off、signal bars|dots|off、wifi、text（16 字）、emoji（4 字）
  * 畫面上的字一律用 textContent／跳脫過的字串，顏色一律檢查過是 #RRGGBB，不會把設定當成 HTML 或 CSS 塞進去。
- * 用法：主畫面載入這支檔案（<script src="statusbar.js" data-mount>）就會自己掛上去；應用市場用 YWStatusBar.html(style) 畫預覽。
+ * 用法：主畫面載入這支檔案（<script src="statusbar.js" data-mount>）就會自己掛上去；應用中心用 YWStatusBar.html(style) 畫預覽。
  * 通知中心入口（2026-12-17，os/notify-center.js 的 top.WarmthNotify）：掛在外殼裡的主畫面時，
  *   最上面正中間一顆小膠囊（左半＝通知中心，有新通知時寫則數；右半＝控制中心），觸控範圍 44px；
  *   從主畫面頂端（狀態欄那一條）往下拉也能打開：左邊 60%＝通知、右邊＝控制中心，面板跟著手指下來。

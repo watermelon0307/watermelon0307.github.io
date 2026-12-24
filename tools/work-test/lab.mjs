@@ -5,7 +5,7 @@ export async function run({ p, nav, get, until, sleep, shot, ok, assert, conv, r
   if (!await f.locator('.document').filter({ hasText: '喝水.html' }).count()) await f.locator('.document').filter({ hasText: '旅行計畫' }).click();
   await f.locator('.document').filter({ hasText: '喝水.html' }).click();
   await f.locator('[data-op=play]').click();
-  const lab = p.frameLocator('iframe[src*="AppLab.html"]').last(), frame = lab.locator('.yw-app-frame'), page = lab.frameLocator('.yw-app-frame');
+  const lab = p.frameLocator('iframe[src*="Market.html"]').last(), frame = lab.locator('.yw-app-frame'), page = lab.frameLocator('.yw-app-frame');
   await page.locator('h1').filter({ hasText: '今天幾杯水' }).waitFor();
   assert.equal(await lab.locator('#al-pvn').innerText(), '喝水');
 

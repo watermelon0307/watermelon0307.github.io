@@ -17,7 +17,7 @@
   var APPS = {
     // The Home adapter resolves these optional titles before loading the saved layout.
     developer: { n: '開發者控制台', c: ['#759FDB', '#242A57'], d: 'M9 7L3 12l6 5m6-10 6 5-6 5M14 3l-4 18',
-      market: 'Developer.html', g: 'gForum', k: 'WARMTH Developer 開發者 SDK 應用套件 APP 工坊' },
+      market: 'Developer.html', g: 'gForum', k: 'WARMTH Developer 開發者 SDK 應用套件' },
     quill: { n: '雙人創作室', c: ['#779FD0', '#243E77'], d: 'M5 18c1-8 6-14 16-15l-2 6-5 2h4c-3 5-8 7-13 7zM3 21l11-12M11 21h10',
       market: 'Quill.html', g: 'gForum', k: 'ANGEL Studio 劇本 分鏡 共筆 合作 雙人創作' },
     festival: { n: '公開展演', c: ['#E1A06D', '#722C59'], d: 'M3 5h18v14H3zM4 6q6 4 1 10v3M20 6q-6 4-1 10v3M12 7.5l1.4 3.1 3.1.3-2.3 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.3-2.2 3.1-.3Z',

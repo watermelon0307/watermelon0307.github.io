@@ -74,18 +74,21 @@ const SHARED_REVIEW = "os/shared/private-model.mjs";
 // the static shell and the private, on-device source picker.
 const SDK_BUNDLE=["os/Developer.html","yw-release.js","os/market-api.js","os/developer/editions.mjs","os/developer/keys.mjs","os/developer/handoff.mjs",
   "os/developer/app.mjs","os/developer/player.mjs","os/developer/example.mjs",
-  "os/developer/strings.mjs","os/developer/styles.css","os/myapps.js","os/MyApp.html","os/myapp.js","os/applab.css","os/skin/MyApp.css",
-  "os/AppLab.html","os/applab.js","os/lab-run.js","os/lab-run.css","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
+  "os/developer/strings.mjs","os/developer/styles.css","os/myapps.js","os/MyApp.html","os/myapp.js","os/applab.css","os/skin/MyApp.css"];
+// 應用中心（os/Market.html）：探索、已安裝、建立、我的、分享；打開過才整組留著
+const MARKET_BUNDLE=["os/Market.html","os/market.css","os/skin/Market.css","os/market.js","os/market-api.js","os/market-builtin.js","os/market-kit.js","os/market-picks.js",
+  "os/applab.js","os/applab.css","os/lab-run.js","os/lab-run.css","os/applab-tpl.js","os/ai-maker.js","os/myapps.js"];
+const MARKET_SHARED=["os/wx-themes.js","os/look-kit.js","os/statusbar.js","os/wall-lib.js","os/preferences.js","os/icons.js"];
 const SDK_PLAYER_COPIES = [
-  ["os/MyApp.html",2463,"0b3201168a749c0aaa87012c0d03f0194954a360a7e53b87b6ee7acaa6b0453b"],
-  ["os/myapp.js",3937,"396ede74cf2e082c4bd26d0a43723dfd655beb3278084d881f4cbfe6ae98f420"],
-  ["os/myapps.js",21870,"af93a52dbbf572ef1129519ad99906f781544d010b0ec9a7c5c423b06d7e73b7"],
+  ["os/MyApp.html",2465,"5cd81202e9f7ee9802e1a57d382eec92cf1c1731fabee15a9367736b777c602f"],
+  ["os/myapp.js",3940,"59799bb29d9d835626f3f9e52a7e193caca7c46eb4d5e2a4efa01104e947dc4d"],
+  ["os/myapps.js",21872,"69c9b9aa7363a094ab9b8c812202dd1c7eccabf3eb2e1b0c26367bb32a37be5e"],
   ["os/applab.css",9006,"ef9143fb02744e0d078fdc228262f61f204c05163d64277e70dd59a684d2aac1"],
   ["os/skin/MyApp.css",293,"0127a76e56713f4a6a6d6e560bd09615666946572b5a0e6502cc8a3e24eb1a2f"],
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
-  ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
+  ["os/market-api.js",11213,"44f4af6712c88703ed59e0c8d5c254a1aacd69a615ae5de8ba86dc5e7a17b2d9"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",136345,"bab891b16c3ba7ca553e7994b7b1155e6947eb171ad72c999d626b41d02bafe6"],
+  ["os/bridge.js",136294,"60bbf169e3fff03504200c8751250375deb54d79cdda0068df2e0bf5db49b701"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -94,12 +97,12 @@ const SDK_PLAYER_COPIES = [
   ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
-  ["os/developer/app.mjs",23664,"84dd59ad8b4138c81c5d430c93d6386fbca0071b06d6e8c99d0c92637a01fa0b"],
+  ["os/developer/app.mjs",23666,"fc83c23929ab88f6ea7f8076532197124a2e0410af1312308d23977a988387a3"],
   ["os/developer/example.mjs",2832,"519c1365693666ce2297f92c187975f4e79ba811b0246e79b3fc246192ad1983"],
   ["os/developer/editions.mjs",10718,"16740e474e07bace6f1a647400b8c9a4a85506c50ea5919cc957916a195afd1e"],
   ["os/developer/handoff.mjs",8519,"cfbf325138a62f62299ee9d7dfff3abd0ed2d1c77a7ef63ced5ad9df6bfac0c1"],
   ["os/developer/keys.mjs",3594,"bd10b04d94fa3cd2cc222e43191ba8af464858ee517ee7db340ff33de9b7f4e8"],
-  ["os/developer/strings.mjs",43806,"f5e5c513b6877f131977dd10c62fdea22753112e0d917c955239f6c60f29221d"],
+  ["os/developer/strings.mjs",43824,"ae39ee7c89860eb9d594b24dcf67d9d824d574c3ea1d1c246214dbf87139fc67"],
   ["os/developer/styles.css",8552,"99b443c4c38d3e610b08baf8ef4bdbfca353eef6cc2da51d268f7a7f972d5403"],
   ["os/developer/player.mjs",9459,"cd9b1ef485da059d479cdfc6a30f8c4ca998e0d1cb845325a60d61aa11ef0647"]
 ]; // sdk player copies
@@ -268,7 +271,7 @@ const APP_REOPEN = [
   [...GITHUB_BUNDLE, ...FILES_BUNDLE, "os/mcp-vault.js"],
   [...WIDGET_BUNDLE, "os/shared/markup.mjs"], LOCK_BUNDLE,
   [...QUILL_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_ROOM, ...STAGE_CUES],
-  ...["os/Developer.html","os/MyApp.html","os/AppLab.html"].map(entry=>[entry,...SDK_BUNDLE.filter(p=>p!==entry),"os/shared/markup.mjs"]),
+  ...["os/Developer.html","os/MyApp.html"].map(entry=>[entry,...SDK_BUNDLE.filter(p=>p!==entry),"os/shared/markup.mjs"]), [...MARKET_BUNDLE,...MARKET_SHARED],
   [...FESTIVAL_BUNDLE, ...SHARED_UI, SHARED_LIVE, "os/air/music.mjs","os/air/program.mjs","os/air/session.mjs",
     "os/stage/cast.mjs","os/stage/media.mjs",...STAGE_CUES],
   [...TRAVEL_BUNDLE, "os/shared/markup.mjs", "os/album-store.js"],
@@ -462,7 +465,7 @@ const SHELL_LIST = [
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
   SHARED_ROOM, SHARED_REVIEW,
-  ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...TRAVEL_BUNDLE,
+  ...SDK_BUNDLE, ...MARKET_BUNDLE.filter(p=>!SDK_BUNDLE.includes(p)), ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...TRAVEL_BUNDLE,
   ...WIDGET_BUNDLE, ...LOCK_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...GITHUB_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
   ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
@@ -488,7 +491,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (FLOW_BUNDLE.includes(path) || DREAM_SKINS.includes(path)) return false;
   if (NOTE_REVIEW.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
-  if (SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || CITY_TABLE.includes(path)) return false;
+  if (SDK_BUNDLE.includes(path) || MARKET_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || CITY_TABLE.includes(path)) return false;
   if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
   if (ISLAND_SKINS.includes(path)) return false;
@@ -607,7 +610,7 @@ const STARTUP_COPIES = [
   ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
   ["os/fx.js",23175,"a5819ad65650423dd9f813121e047ca8d4d0076c3528718cd96a5ecb866b8a1a"],
   ["os/vn.css",65414,"643c58712a458e549fae87cef0fa7dffbe28232e937ed83426bca9ae62032dce"],
-  ["os/tutorial.json",25151,"c19db31998013408098ae2b854674678b008043e34fb9f2322fca7e7530c85bd"],
+  ["os/tutorial.json",25151,"8e72d3972ea0c78199870e4fdd9f100602915a53d472b39c522f7cea92713f94"],
   ["yw-hans.js",39742,"5318418f518b794878608bd3405f349839b18882d1575752e62444e2404e489d"],
   ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
@@ -1402,7 +1405,7 @@ async function pairedAsset(key) {
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
 const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,NOCTURNE_BUNDLE,READ_BUNDLE,SCHEDULE_BUNDLE,GIFTS_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,GROUPCALL_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  ACADEMY_BUNDLE,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,TRAVEL_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+  ACADEMY_BUNDLE,SDK_BUNDLE,MARKET_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,TRAVEL_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {

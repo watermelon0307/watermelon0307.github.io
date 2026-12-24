@@ -8,8 +8,8 @@ import demo from '../../os/developer/example.mjs';
 const code='<h1 id="legacy">舊 App</h1><script>document.getElementById("legacy").textContent=window.appStorage.getItem("entry")</script>';
 const text='留在原始應用 · PRIVATE_075';
 const files=['os/Developer.html','yw-release.js','os/market-api.js',...['editions.mjs','keys.mjs','handoff.mjs','app.mjs','example.mjs','player.mjs','strings.mjs','styles.css'].map(n=>'os/developer/'+n),
-  'os/myapps.js','os/MyApp.html','os/myapp.js','os/applab.css','os/skin/MyApp.css','os/AppLab.html','os/applab.js','os/lab-run.js','os/lab-run.css',
-  'os/applab-tpl.js','os/ai-maker.js','os/skin/AppLab.css','yw-sdk.js','yw-extensions.js','os/shared/markup.mjs'];
+  'os/myapps.js','os/MyApp.html','os/myapp.js','os/applab.css','os/skin/MyApp.css','os/Market.html','os/applab.js','os/lab-run.js','os/lab-run.css',
+  'os/applab-tpl.js','os/ai-maker.js','yw-sdk.js','yw-extensions.js','os/shared/markup.mjs'];
 let aid;
 async function visit(page,name,hash=''){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
@@ -21,18 +21,18 @@ async function visit(page,name,hash=''){
   return f;
 }
 export async function prepare(page,old) {
-  const lab=await visit(page,'AppLab','#mine');
+  const lab=await visit(page,'Market','#apps');
   aid=await lab.locator('#al-list').evaluate((el,{code,text})=>{
     const app=YWApps.save({html:code,name:'舊程式'});
     if(!app.ok||!YWApps.setData(app.id,{entry:text}))throw Error('legacy save');
     return app.id;
   },{code,text});
-  await page.waitForFunction(async old=>!!await caches.match('/os/AppLab.html',{cacheName:'yw-pages-'+old})||
-    !!await caches.match('/os/AppLab.html',{cacheName:'yw-shell-'+old}),old);
+  await page.waitForFunction(async old=>!!await caches.match('/os/Market.html',{cacheName:'yw-pages-'+old})||
+    !!await caches.match('/os/Market.html',{cacheName:'yw-shell-'+old}),old);
   await page.evaluate(()=>__yuwenLocal.flush());
 }
 export async function rollback(page) {
-  const lab=await visit(page,'AppLab','#mine');
+  const lab=await visit(page,'Market','#apps');
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
   const state=await lab.locator('#al-list').evaluate((_,id)=>[YWApps.get(id)?.html,YWApps.data(id).entry],aid);
   assert.deepEqual(state,[code,text]);

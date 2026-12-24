@@ -136,7 +136,7 @@ const rows=`
 打開範例|打开示例|サンプルを開く|예제 열기|Open example
 匯入套件|导入程序包|パッケージを読み込む|패키지 가져오기|Import package
 此身分的應用|此身份的应用|このプロフィールのアプリ|이 프로필의 앱|Apps for this profile
-APP 工坊|APP 工坊|APP 工房|앱 공방|App Lab
+應用中心|应用中心|アプリセンター|앱 센터|App center
 開啟雲端存檔後，程式會隨存檔同步。啟用決定只留在這台裝置。|开启云存档后，代码会随存档同步。启用决定仅保存在这台设备。|クラウド保存時はコードも同期されます。有効化はこの端末のみです。|클라우드 저장 시 코드는 동기화되며 활성화는 이 기기에만 적용됩니다.|Cloud saves can sync code. Enabling an app applies only to this device.
 尚未安裝 SDK 應用|还没有安装 SDK 应用|SDK アプリは未インストールです|설치한 SDK 앱이 없습니다|No SDK apps installed
 先預覽範例，再回到編輯頁檢查程式。|先预览示例，再回到编辑页检查代码。|サンプルを試してエディターでコードを確認できます。|예제를 미리 본 후 편집기에서 코드를 확인하세요.|Preview the example and inspect its code in the editor.

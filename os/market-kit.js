@@ -1,4 +1,4 @@
-/* 應用市場的工具箱（不連網）：白名單整理、App 安全檢查、安裝、套用、已安裝清單。window.YWMarket
+/* 應用中心的工具箱（不連網）：白名單整理、App 安全檢查、安裝、套用、已安裝清單。window.YWMarket
  *
  * 種類：app（我的 App）、theme（主題）、statusbar（狀態欄）、wallpaper（桌布）、icons（圖示包）、bubble（聊天氣泡）。
  * 白名單 SPEC 跟 supabase/functions/llm/index.ts 的 MARKET_SPEC、20261230_warmth_market.sql 的 warmth_market__shape 同一份：改一邊要改另外兩邊。

@@ -620,7 +620,7 @@
     right('timelab', s && got ? go('TimeLab.html', '打開') : '');
     if (bad) { set('timelab', empty('讀不懂時光研究所的資料', '打開時光研究所一次，讓它自己整理。', go('TimeLab.html', '打開時光研究所', 'wk-btn-ghost ws-act'))); return; }
     if (!s || !Array.isArray(s.tasks)) {
-      set('timelab', empty('還沒用過時光研究所', got ? '專注計時、任務、習慣打卡都在時光研究所；這裡只讀今天的任務。' : '時光研究所要先在應用市場取得；取得後這裡會列出今天的任務。', got ? go('TimeLab.html', '打開時光研究所', 'wk-btn-ghost ws-act') : go('Market.html', '到應用市場', 'wk-btn-ghost ws-act')));
+      set('timelab', empty('還沒用過時光研究所', got ? '專注計時、任務、習慣打卡都在時光研究所；這裡只讀今天的任務。' : '時光研究所要先在應用中心取得；取得後這裡會列出今天的任務。', got ? go('TimeLab.html', '打開時光研究所', 'wk-btn-ghost ws-act') : go('Market.html', '到應用中心', 'wk-btn-ghost ws-act')));
       return;
     }
     const k = ymdOf(new Date()), wk = ymdOf(addDays(today(), -((new Date().getDay() + 6) % 7)));

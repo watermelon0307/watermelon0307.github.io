@@ -1,5 +1,5 @@
 /* 聊天裡的檔案卡：TA 做好或改好的檔案（訊息的 meta.action.type = 'docfile'，由 os/ws-tools.js 存工作區後送出）
-   點開 → 看內容、下載、到虛擬檔案打開；.html 可以到 APP 工坊的沙盒裡執行。畫面沿用 chat-files.css 的檔案卡，預覽用 os/work-files.js（用到才載入）。 */
+   點開 → 看內容、下載、到虛擬檔案打開；.html 可以到 應用中心的沙盒裡執行。畫面沿用 chat-files.css 的檔案卡，預覽用 os/work-files.js（用到才載入）。 */
 (function () {
   'use strict';
   if (window.YWChatDocs) return;
@@ -50,7 +50,7 @@
         '<div class="xm-row"><button type="button" class="xm-btn" data-xm="xd-go">到檔案打開</button><button type="button" class="xm-btn p" data-xm="xd-save" disabled>下載</button></div></div>', '檔案：' + (cd.name || ''), function (k, b) {
           if (k === 'xd-go') { try { sessionStorage.setItem('warmth.files.open', JSON.stringify({ id: cd.id, owner: W.draftOwner ? W.draftOwner() : '', at: Date.now() })); } catch (e) { /* 只打開檔案頁 */ } X.closeSheet(); W.go('Files.html', b); return; }
           if (!row) return;
-          if (k === 'xd-run') { try { sessionStorage.setItem('warmth.applab.open', JSON.stringify({ name: row.title, code: view.text, at: Date.now() })); } catch (e) { flash('這份檔案太大，沒辦法帶過去'); return; } X.closeSheet(); W.go('AppLab.html', b); return; }
+          if (k === 'xd-run') { try { sessionStorage.setItem('warmth.applab.open', JSON.stringify({ name: row.title, code: view.text, at: Date.now() })); } catch (e) { flash('這份檔案太大，沒辦法帶過去'); return; } X.closeSheet(); W.go('Market.html#make', b); return; }
           if (k === 'xd-save') { b.disabled = true; kit().then(function (K) { return K.blob(row, get).then(function (x) { K.save(row.title, x); }); }).catch(function (e) { flash('沒有下載：' + ((e && e.message) || '請再試一次')); }).then(function () { b.disabled = false; }); }
         });
       var body = el.querySelector('.xf-body');

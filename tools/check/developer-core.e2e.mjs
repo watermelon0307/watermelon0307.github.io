@@ -6,8 +6,8 @@ import sdk from '../../yw-sdk.js';
 const demo=sdk.parse(await readFile('tools/warmth-sdk/ink.warmth-app.json','utf8'));
 const expected=await sdk.digest(demo);
 await withAngel(async page=>{
-  await page.evaluate(()=>WarmthOS.nav('AppLab.html#mine'));
-  const lab=page.frameLocator('iframe[src*="AppLab.html"]').last();
+  await page.evaluate(()=>WarmthOS.nav('Market.html#apps'));
+  const lab=page.frameLocator('iframe[src*="Market.html"]').last();
   const marker=lab.locator('#al-developer');
   await marker.waitFor({timeout:12000});
   const id=await marker.evaluate(async(_,pkg)=>{

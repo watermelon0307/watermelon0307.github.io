@@ -1,6 +1,6 @@
 /* 餘溫的外觀工具箱：主題的資料表、顏色計算、氣泡樣式，以及「把一套主題真的套到整支手機」。window.YWLook
  *
- * 介面工作室（Studio.dc.html）、應用市場（market-kit.js）、專業工作室（StudioPro）、外觀方案與美化碼（look-slots.js）、
+ * 介面工作室（Studio.dc.html）、應用中心（market-kit.js）、專業工作室（StudioPro）、外觀方案與美化碼（look-slots.js）、
  * 氣泡實驗室（bubble-lab.js）、聊天室（chat-look.js）都用這一份，套用的結果才會一樣。
  *
  * 套用一套主題會寫進：
