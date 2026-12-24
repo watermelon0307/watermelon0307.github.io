@@ -56,6 +56,8 @@ export function defineCoreKinds() {
     // 影音：blobId 或 url、mediaType audio|video|image、transcript[{t,end,text,who}]、chapters[{t,title}]、marks[{t,text}]、subtitles[{lang,items}]
     { kind: 'media', name: '影音', icon: 'film-strip', color: 'sea', route: (o) => '#/media/' + o.id, text: (o) => [o.title, o.note, ...(o.transcript || []).map((l) => l.text)].filter(Boolean).join('\n'), defaults: { blobId: null, url: null, mediaType: 'video', duration: 0, transcript: [], chapters: [], marks: [], subtitles: [], note: '' } },
     // 記憶卡：deck 卡組、due 下次複習日、fsrs 排程狀態
+    // 檔案：內容在 blobs，這裡記名稱與放在哪；圖片、錄音這類夾在別的內容裡的不用另外建
+    { kind: 'file', name: '檔案', icon: 'file', color: 'sea', route: (o) => '#/files/' + o.id, text: (o) => [o.title, o.note].filter(Boolean).join('\n'), defaults: { blobId: null, mime: '', size: 0, folder: null, note: '' } },
     { kind: 'deck', name: '卡組', icon: 'cards-three', color: 'taro', route: (o) => '#/cards/' + o.id, defaults: { desc: '', perDay: 20 } },
     { kind: 'card', name: '記憶卡', icon: 'cards', color: 'taro', linkable: false, route: (o) => `#/cards/${o.deckId}/${o.id}`, text: (o) => [o.front, o.back].join('\n'), defaults: { deckId: null, front: '', back: '', hint: '', due: null, srs: null, noteId: null } },
     { kind: 'journal', name: '手帳', icon: 'notebook', color: 'strawberry', route: (o) => '#/journal/' + (o.date || o.id), when: (o) => o.date, text: (o) => [o.title, ...(o.elements || []).map((e) => e.text || '')].filter(Boolean).join('\n'), defaults: { date: null, layout: 'plain', paper: 'plain', elements: [], mood: null } },

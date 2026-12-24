@@ -134,9 +134,12 @@ const remember = (entry) => (line = line.catch(() => {}).then(async () => {
 export async function write(label, fn) {
   let got = null; const off = store.on((e) => { if (e.type === 'change') got = e; }); let value;
   try { value = store.tx(label, fn, { source: 'flow' }); } finally { off(); }
-  if (!got) return { value, undoId: null };
-  const changes = got.changes.map(({ id, before, after }) => (!before ? { id, made: true } : { id, keys: changedKeys(before, after || {}), before: pickKeys(before, changedKeys(before, after || {})), after: pickKeys(after || {}, changedKeys(before, after || {})) }));
-  const undoId = 'fu_' + shortId(10); await remember({ id: undoId, label, at: nowISO(), size: JSON.stringify(changes).length, changes }); return { value, undoId };
+  return { value, undoId: got ? await keepUndo(got) : null };
+}
+/** 把一次已經發生的變動留下來，之後（重新整理過也可以）用 undoWrite 還原。entry 是 store 的 change 事件 */
+export async function keepUndo({ label, changes: list }) {
+  const changes = list.map(({ id, before, after }) => (!before ? { id, made: true } : { id, keys: changedKeys(before, after || {}), before: pickKeys(before, changedKeys(before, after || {})), after: pickKeys(after || {}, changedKeys(before, after || {})) }));
+  const undoId = 'fu_' + shortId(10); await remember({ id: undoId, label, at: nowISO(), size: JSON.stringify(changes).length, changes }); return undoId;
 }
 /** 還原一次寫入：新建的移到垃圾桶，改過的欄位改回去；之後又被你改過的欄位不碰。回傳還原了幾個。 */
 export async function undoWrite(undoId) {

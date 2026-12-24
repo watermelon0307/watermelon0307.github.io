@@ -123,7 +123,6 @@ function compute(src, scope) {
 }
 
 // ---------- 變成文字 ----------
-const two = (n) => String(n).padStart(2, '0');
 const clock = (iso) => (typeof iso === 'string' ? /T(\d{2}:\d{2})/.exec(iso)?.[1] : null);
 /** 清單裡的一項變成一行字：日程帶時間、待辦帶期限，其他用標題。 */
 export function itemText(o) {
@@ -188,14 +187,14 @@ const COERCE = {
   text: (v) => (v === null || v === undefined ? '' : typeof v === 'string' ? v : toText(v).replace(/\n/g, '、')), longtext: (v) => (v === null || v === undefined ? '' : toText(v)),
   list: (v, f) => { if (typeof v === 'string' && /^\s*\[/.test(v)) { try { return JSON.parse(v); } catch { return badType(f, '一份清單', v); } } return toList(v); },
   tags: (v) => (Array.isArray(v) ? v.map(toText) : toText(v).split(/[,，、\n#]+/)).map((s) => s.trim().replace(/^#/, '')).filter(Boolean),
-  json: (v, f) => { if (typeof v !== 'string' || !v.trim()) return v; try { return JSON.parse(v); } catch { return badType(f, ' JSON', v); } }
+  json: (v, f, raw) => { if (typeof v !== 'string' || !v.trim()) return v; try { return JSON.parse(v); } catch { return refsIn(raw).length ? v : badType(f, ' JSON', v); } }   // 用變數帶進來的普通文字就照原樣給
 };
 /** 把一個節點的全部參數換成真的值，並照欄位型別轉好。出錯會指出是哪個欄位、哪個變數。 */
 export function resolveParams(params = {}, fields = [], scope = {}) {
   const out = {}, byId = new Map(fields.map((f) => [f.id, f]));
   for (const [k, raw] of Object.entries(params)) {
     const f = byId.get(k); if (f && RAW.has(f.type)) { out[k] = raw; continue; }
-    try { const v = deep(raw, scope); out[k] = f && COERCE[f.type] && v !== undefined ? COERCE[f.type](v, f) : v; } catch (e) { if (e instanceof ExprError) { e.field ||= k; if (f && !e.message.startsWith('「' + (f.label || k))) e.message = `「${f.label || k}」裡面${e.message}`; } throw e; }
+    try { const v = deep(raw, scope); out[k] = f && COERCE[f.type] && v !== undefined ? COERCE[f.type](v, f, raw) : v; } catch (e) { if (e instanceof ExprError) { e.field ||= k; if (f && !e.message.startsWith('「' + (f.label || k))) e.message = `「${f.label || k}」裡面${e.message}`; } throw e; }
   }
   for (const f of fields) if (out[f.id] === undefined && f.default !== undefined) out[f.id] = structuredClone(f.default);
   return out;

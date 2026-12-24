@@ -38,6 +38,12 @@ function plan() { clearTimeout(timer); const n = upcoming.peek()[0]; timer = set
 function saveFired() { const old = Date.now() - 8 * 86400000; for (const [k, t] of fired) if (t < old) fired.delete(k); db.kvSet('remind.fired', [...fired]); }
 // 兩個柔和的音，不用音檔
 function chime() { try { const C = new (window.AudioContext || window.webkitAudioContext)(), t = C.currentTime; [659, 880].forEach((f, i) => { const o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * 0.16); g.gain.linearRampToValueAtTime(0.09, t + i * 0.16 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.7); o.connect(g).connect(C.destination); o.start(t + i * 0.16); o.stop(t + i * 0.16 + 0.75); }); setTimeout(() => C.close(), 1400); } catch { /* 瀏覽器還不讓出聲 */ } }
+// 不是排好的提醒、而是現在就要說的事（流程的通知、外掛）：安靜時段只放卡片，不出聲、不跳系統通知
+export function announce(r) {
+  const item = { t: Date.now(), icon: 'bell', ...r, key: r.key || 'say' + Date.now() }, loud = r.urgent || !inQuiet(); put([item]);
+  if (loud && (r.system || document.hidden) && r.system !== false) show({ title: item.title, body: item.body, tag: tagOf(item.key), url: item.open, actions: item.actions, keep: item.urgent });
+  if (loud && settings.peek('remind.sound', true) && !document.hidden) chime(); return loud;
+}
 export async function startReminders() {
   await ready; fired = new Map((await db.kvGet('remind.fired')) || []); if (settings.peek('remind.last') === undefined) settings.set('remind.last', Date.now());
   const run = () => { leader = true; check(); return new Promise(() => {}); };

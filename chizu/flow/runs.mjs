@@ -8,9 +8,16 @@ import { toISO, ymd, toDate } from '../core/time.mjs';
 export const runsSig = signal(0);                                                   // 有變動就加一
 const bump = () => { runsSig.value = runsSig.peek() + 1; };
 const since = (days) => toISO(new Date(Date.now() - days * 86400000));
-export const keepDays = () => settings.get('flow.keepDays', 90);
+export const keepDays = () => settings.peek('flow.keepDays', 90);
 
-export async function saveRun(run) { await db.write('runs', [secrets.redact(run)]); bump(); }
+const BIG = 400000, sizeOf = (v) => { try { return JSON.stringify(v)?.length || 0; } catch { return Infinity; } };
+// 太大的輸出不存（cut：之後要接著跑時得重做）；不留日誌的流程只留每一步的結果狀態
+export function slimRun(run) {
+  const quiet = run.flow?.logging?.enabled === false && run.endedAt, nodes = Object.fromEntries(Object.entries(run.nodes || {}).map(([k, n]) => { if (quiet) return [k, { status: n.status, startedAt: n.startedAt, ms: n.ms, cost: n.cost, undoId: n.undoId, error: n.error, port: n.port }]; return [k, sizeOf(n.output) > BIG ? { ...n, cut: true, output: { $cut: true, text: String(n.output?.text ?? '').slice(0, 4000) } } : n]; }));
+  return { ...run, nodes, ...(quiet ? { log: run.log.filter((l) => l.level !== 'info') } : {}) };
+}
+export async function saveRun(run) { await db.write('runs', [secrets.redact(slimRun(run))]); bump(); }
+export async function dropOld() { const limit = Date.now() - keepDays() * 86400000, old = (await db.runs({ before: '\uffff', limit: 100000, keep: (r) => Date.parse(r.startedAt) < limit && r.endedAt })).map((r) => r.id); if (old.length) await dropRuns(old); return old.length; }
 export const getRun = async (id) => (await db.get('runs', id)) || null;
 /** 由新到舊。status 可以是一個或一串；before 是上一頁最後一筆的 startedAt */
 export const listRuns = ({ flowId, status, days, limit = 50, before } = {}) => {

@@ -8,11 +8,11 @@
 const PAGE = new URL('./sandbox.html', import.meta.url).href;
 const HEAD = 'self.__main = async (input, api, console) => {\n', TAIL = '\n};';
 
-export async function runSandboxed(code, { input = null, timeout = 10000, memoryNote = '', api = {} } = {}) {
-  void memoryNote; const t0 = performance.now(), { src, port, close } = await openFrame();
-  void src;
+export async function runSandboxed(code, { input = null, timeout = 10000, api = {}, signal } = {}) {
+  const t0 = performance.now(), { port, close } = await openFrame();
   return new Promise((ok) => {
     const logs = [], end = (r) => { clearTimeout(timer); close(); ok({ logs, ms: Math.round(performance.now() - t0), ...r }); };
+    signal?.addEventListener('abort', () => end({ ok: false, error: { message: '已停止', line: null, kind: 'stopped' } }), { once: true });
     const timer = setTimeout(() => end({ ok: false, error: { message: `程式跑超過 ${Math.round(timeout / 1000)} 秒還沒結束，已經停下來。檢查有沒有停不下來的迴圈。`, line: null, kind: 'timeout' } }), timeout);
     port.onmessage = async ({ data: m }) => {
       if (m.t === 'log') { if (logs.length < 500) logs.push({ level: m.level, text: m.text }); } else if (m.t === 'done') end({ ok: true, value: m.value }); else if (m.t === 'error') end({ ok: false, error: m.error });

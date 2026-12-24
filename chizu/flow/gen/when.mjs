@@ -82,7 +82,6 @@ const ONCE = G`(?:在|於)?\s*((?:今天|今晚|明天|明早|明晚|後天|大�
 const ONCE_DAY = G`((?:明天|明早|明晚|今晚|後天|下?個?${WEEK}${WD}|\d{1,2}\s*\/\s*\d{1,2})(?:${PART})?)的?(?=[^，。]{0,3}(?:提醒|通知|叫)我)`;
 const BARE = G`(?:^|[，。,；;\s])(?:在)?(${CLOCK})(?=\s*(?:提醒|通知|叫|幫|自動|整理|備份|把|告訴|跟|寄|傳|產生|生成|執行|跑|就|，|,|$))`;
 
-const hhmm = (h, m = 0) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 const split = (t) => t.split(':').map(Number);
 const uniq = (l) => [...new Set(l)];
 // 讀一個時刻。「七點半」沒說早晚時 half 會有兩個候選
