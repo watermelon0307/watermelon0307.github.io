@@ -9,7 +9,7 @@ import { rpc, minor, watch } from '../social/net.mjs';
 import { go } from '../social/go.mjs';
 import { den } from './store.mjs';
 import { spine } from './covers.mjs';
-import { STEPS, NOTE, blank, buddyName, gameText, talkText, sigil, worksIn, SHOW, BUDDY } from './match-kit.mjs';
+import { STEPS, NOTE, blank, buddyName, gameText, talkText, sigil, worksIn, opened, BUDDY } from './match-kit.mjs';
 await Promise.all([css(import.meta.url, './den.css'), css(import.meta.url, './match.css')]);
 
 const PARTS = [['works', '共同作品'], ['types', '興趣類型'], ['game', '遊戲偏好'], ['talk', '交流習慣']];
@@ -50,7 +50,7 @@ export function openMatch(stage) {
     // ---------- 還沒加入 ----------
     const intro = () => [
       h('div.mt-intro', { key: 'i' }, overlap(), h('h2', '找看過同一批作品的人'), h('p', '雙方都加入才看得到彼此，隨時可以離開。')),
-      h('dl.mt-facts', { key: 'f' }, h('div', h('dt', '拿去比的'), h('dd', '你選的坑單、公開名片的興趣、交友偏好')), h('div', h('dt', '對方看得到'), h('dd', '你們都有的作品、相似度，以及你打開的欄位')), h('div', h('dt', '不會提供'), h('dd', '位置、手機、Email、虹信號、UID'))),
+      h('dl.mt-facts', { key: 'f' }, h('div', h('dt', '拿去比的'), h('dd', '你選的坑單、公開名片的興趣、交友偏好')), h('div', h('dt', '對方看得到'), h('dd', '你們都有的作品、相似度，以及你打開的欄位')), h('div', h('dt', '不會提供'), h('dd', '精確位置、手機、Email、虹信號、UID'))),
       S.was && list(row({ key: 'edit', title: '匹配設定', value: S.seat.kinds.length + ' 種搭子', onclick: settings }))
     ];
     // ---------- 今天還沒翻、翻完了 ----------
@@ -76,7 +76,8 @@ function face(d, v, own) {
     s && [has.length > 0 && h('dl.mt-four', has.map(([k, t]) => h('div', { key: k }, h('dt', t), h('dd', h('i', { style: { '--v': s[k] / 100 } }), h('b', s[k] + '%'))))), has.length < 4 && h('p.mt-lack', has.length ? PARTS.filter(([k]) => s[k] == null).map((x) => x[1]).join('、') + '：資料不夠' : '資料不夠，還算不出相似度')],
     same.length > 0 && h('div.both', h('h3', '共同入坑作品', s.same_n > same.length && h('small', '共 ' + s.same_n + ' 部')), h('span.dn-shelf', same.slice(0, fit(same, v)).map((x, i) => spine({ id: 's' + i, title: x.title, cat: x.cat }, { h: 116 }))), h('span.dn-plank')),
     !own && h('div.mt-note', h('p', NOTE), h('button', { onclick: () => how(v.stage) }, '怎麼算的')),
-    (d.topics || plays.length > 0 || says.length > 0) && h('dl.mt-more', d.topics && h('div', h('dt', '常看題材'), h('dd', d.topics.join('、'))), plays.length > 0 && h('div', h('dt', '遊戲偏好'), h('dd', plays.join('、'))), says.length > 0 && h('div', h('dt', '交流習慣'), h('dd', says.map((x) => x[1]).join('、'))))
+    (d.topics || plays.length > 0 || says.length > 0 || d.area || d.link) && h('dl.mt-more', d.topics && h('div', h('dt', '常看題材'), h('dd', d.topics.join('、'))), plays.length > 0 && h('div', h('dt', '遊戲偏好'), h('dd', plays.join('、'))), says.length > 0 && h('div', h('dt', '交流習慣'), h('dd', says.map((x) => x[1]).join('、'))),
+      [['地區', d.area], ['社交帳號', d.link]].map(([t, x]) => x && h('div', { key: t }, h('dt', t), h('dd', { 'data-no-hans': '' }, x))))
   ];
 }
 // 書架放得下幾本：書背 25–37 寬
@@ -131,7 +132,7 @@ function prefs(stage, now, take) {
     v.draw(() => { const S = now(), f = S.seat; if (!f) return empty({ title: '設定已經清除' });
       const edit = (k) => () => one(stage, k, f, got);
       return [list(row({ key: 'k', title: '想找的搭子', value: f.kinds.length > 2 ? f.kinds.length + ' 種' : names(f.kinds, BUDDY).join('、'), onclick: edit('kinds') }), row({ key: 'f', title: '拿什麼去比', value: (f.lists.length ? f.n + ' 部作品' : '沒有選坑單') + (f.card ? '、名片' : ''), onclick: edit('from') }),
-          row({ key: 't', title: '交友偏好', value: f.game.length + Object.keys(f.talk).length ? '已填 ' + (f.game.length + Object.keys(f.talk).length) + ' 項' : '未填', onclick: edit('taste') }), row({ key: 's', title: '給對方看的', value: f.show.length ? f.show.length > 2 ? '已公開 ' + f.show.length + ' 項' : names(f.show, SHOW).join('、') : '都沒公開', onclick: edit('show') })),
+          row({ key: 't', title: '交友偏好', value: f.game.length + Object.keys(f.talk).length ? '已填 ' + (f.game.length + Object.keys(f.talk).length) + ' 項' : '未填', onclick: edit('taste') }), row({ key: 's', title: '給對方看的', value: opened(f).length > 2 ? '已公開 ' + opened(f).length + ' 項' : opened(f).join('、') || '都沒公開', onclick: edit('show') })),
         S.me && section('對方看到的你', { key: 'me' }, h('div.mt-card.own', face({ ...S.me, token: 'me' }, v, true))),
         section('', { key: 'out', note: '離開後，立刻從所有人的名片裡消失。' }, list(S.on && row({ key: 'leave', title: '離開匹配', chevron: false, onclick: stage.run(async () => { take(await rpc('match_leave')); stage.toast('已離開匹配'); v.close(); }) }),
           row({ key: 'wipe', title: '清除匹配資料', bad: true, onclick: async () => { if (!(await stage.confirm({ title: '清除匹配資料？', text: '會離開匹配，並刪除這裡的全部設定與紀錄，無法復原。坑單與名片不受影響。', ok: '清除', danger: true }))) return; try { take(await rpc('match_leave', { p_wipe: true })); stage.toast('已清除'); v.close(); } catch (e) { stage.fail(e); } } })))];

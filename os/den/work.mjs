@@ -1,7 +1,7 @@
 // 一部作品。改了就存，沒有儲存鈕。自己的用 { id }；看別人的用 { item, list }（唯讀，可以加進自己的想看）。
 import { h, icon, iconBtn, btn, chips, field, input, area, stepper, toggle, section, list as rowsBox, row, empty, time, css } from '../social/kit.mjs';
 import { den } from './store.mjs';
-import { CATS, STATE_ROWS, UNITS, catName, subsOf, statesOf, stateName, kindOf, lineOf, unitOf, ownCats } from './kinds.mjs';
+import { CATS, STATE_ROWS, UNITS, catName, subsOf, statesOf, stateName, kindOf, lineOf, unitOf, ownCats, groupOf } from './kinds.mjs';
 import { face } from './covers.mjs';
 import { star, rating, stateChip } from './bits.mjs';
 import { kin, find, seriesName } from './works.mjs';
@@ -54,7 +54,7 @@ export function openWork(stage, { id, item, list } = {}) {
       const val = (k) => (k in draft ? draft[k] : it[k]);
       return [
         h('header.dn-top', { key: 'top' }, h('button.cov', { onclick: picture, 'aria-label': '換封面' }, face(it), !it.cover && h('i', icon('image-plus', 15))), h('div', h('button.t', { onclick: rename, 'aria-label': '改名稱' }, h('h2', { 'data-no-hans': '' }, it.title)),
-          h('button.k', { onclick: kindSheet }, [lineOf(it) || '填分類', it.year && String(it.year)].filter(Boolean).join('・'), icon('chevron-right', 14)), it.hide && h('span.so-tag.quiet', icon('eye-off'), '不公開'))),
+          h('button.k', { onclick: kindSheet }, [lineOf(it) || (ownCats(l.kind) && groupOf(it, l.kind)) || '填分類', it.year && String(it.year)].filter(Boolean).join('・'), icon('chevron-right', 14)), it.hide && h('span.so-tag.quiet', icon('eye-off'), '不公開'))),
         it.state === 'wait' ? h('p.dn-ask', { key: 'ask' }, '還沒確認。選一個狀態就會加入坑單。') : null,
         h('div.dn-states', { key: 'st', role: 'radiogroup', 'aria-label': '狀態' }, K.only ? pills(K.only, it, l, state) : STATE_ROWS.map(([, set1]) => pills(set1.filter((s) => allowed.has(s)), it, l, state))),
         l.rate !== 'off' ? h('div.dn-rate', { key: 'rate' }, stars(it.score, l.rate, (n) => set({ score: n }))) : null,

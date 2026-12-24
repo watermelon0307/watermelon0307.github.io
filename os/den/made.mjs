@@ -89,7 +89,7 @@ const single = (t) => /^[\x20-\x7e]+$/.test(t);
 /** 名字排成的一張牌：應援色的水彩底、直排宋體、一點手寫的筆畫。o.flat＝小尺寸只留名字的頭一兩個字 */
 export function nameplate(name, color, o = {}) {
   const n = [...String(name || '')], s = seed(name), latin = single(name), c = hue(color) || COLORS[s % COLORS.length];
-  return h('span.md-np', { key: 'np', class: ['v' + (s % 3), latin && 'latin', o.flat ? 'flat' : n.length > 9 ? 'long' : n.length > 4 ? 'mid' : 'few'], style: { '--c': c, '--k': inkOn(mix(c, '#FFFFFF', s % 3 === 1 ? .08 : .58)) } }, h('b', { 'data-no-hans': '' }, o.flat ? (latin ? n.slice(0, 2).join('') : n[0] || '？') : name), !o.flat && scribble(s >>> 4), !o.flat && o.sub && h('small', { 'data-no-hans': '' }, o.sub));
+  return h('span.md-np', { key: 'np', class: ['v' + (s % 3), latin && 'latin', o.flat ? 'flat' : n.length > 16 ? 'long xl' : n.length > 9 ? 'long' : n.length > 4 ? 'mid' : 'few'], style: { '--c': c, '--k': inkOn(mix(c, '#FFFFFF', s % 3 === 1 ? .08 : .58)) } }, h('b', { 'data-no-hans': '' }, o.flat ? (latin ? n.slice(0, 2).join('') : n[0] || '？') : name), !o.flat && scribble(s >>> 4), !o.flat && o.sub && h('small', { 'data-no-hans': '' }, o.sub));
 }
 /** 一位推角的圖。團推沒有圖就把成員拼在一起，CP 沒有圖就是兩張半邊 */
 export function plate(p, o = {}) {
@@ -119,8 +119,8 @@ async function fromLib(stage, lib, { multi, max }) {
   const r = await s.done; return Array.isArray(r) ? (multi ? r : r[0]) : multi ? [] : null;
 }
 
-/** 這一頁內容的寬：扣掉左右留白（平板的留白比較寬） */
-export const inner = (v, max = 720) => Math.min(max, (v.body.clientWidth || innerWidth) - 2 * (parseFloat(getComputedStyle(v.body).getPropertyValue('--pad')) || 20));
+/** 這一頁內容的寬：扣掉左右留白（平板的留白比較寬，內容欄還會置中，所以量裡面那一層） */
+export const inner = (v, max = 720) => Math.min(max, (v.inner?.clientWidth || v.body.clientWidth || innerWidth) - 2 * (parseFloat(getComputedStyle(v.body).getPropertyValue('--pad')) || 20));
 
 // ---------- 小裝飾 ----------
 /** 細線畫的空位圖：沒有東西時不留白 */
@@ -149,12 +149,21 @@ export async function sendPicture(stage, blob) {
 }
 /** 好友看不看得到這一件 */
 export const shown = (id) => { const i = den.item(id), l = i && den.list(i.list); return !!i && !i.hide && !!l && l.see !== 'me'; };
+/** 佈置過的主頁不一定有「收藏」那一格：把這一件真的擺上去。'draft'＝有還沒發布的草稿，先放進草稿；'full'＝挑滿六件了；'me'＝主頁或那一格本來就只給自己看 */
+async function seat(id, again = 1) {
+  const { rpc } = await import('../social/net.mjs'), now = await rpc('home', {}), box = (now.doc?.mods || []).find((m) => m.t === 'vault'); if (now.see === 'me' || box?.see === 'me') return 'me'; if (!now.set || box?.x?.l?.some((x) => x.id === id)) return '';
+  const r = await rpc('home', { p_draft: true }), mods = r.doc.mods.map(({ x, ...m }) => m), v = mods.find((m) => m.t === 'vault'), l = v?.d?.l; if (v && !l) return r.dirty ? 'draft' : ''; if (l?.includes(id)) return r.dirty ? 'draft' : ''; if (l?.length >= 6) return 'full';
+  if (v) v.d = { ...v.d, l: [...l, id] }; else mods.push({ i: 'v' + Date.now().toString(36).slice(-6), t: 'vault', w: 'f', see: 'all', d: {} });
+  const x = await rpc('home_save', { p_doc: { ...r.doc, mods }, p_publish: !r.dirty, p_rev: r.rev }); if (x.newer) return again ? seat(id, 0) : 'bad'; return r.dirty ? 'draft' : '';   // 別的裝置剛好也在改主頁：重讀一次再放
+}
 export async function setShown(stage, id, on) {
   const i = den.item(id), l = den.list(i.list);
   if (!on) { await den.put({ id, hide: true }); den.sync(); stage.toast('已收回，僅自己可見'); return false; }
   if (!den.signedIn || den.state === 'local') { stage.toast(den.signedIn ? '伺服器更新後才能公開' : '先登入 WARMTH 帳號，才能給好友看'); return false; }
   if (l.see === 'me') { if (!(await stage.confirm({ title: '放到主頁', text: '好友看得到這一件，其他收藏仍然僅自己可見。', ok: '放上去' }))) return false; }
-  await den.put({ id, hide: false }); await den.sync(); if (l.see === 'me') await den.share(l.id, { see: 'friends' }); stage.toast('已放到主頁，好友可見'); return true;
+  await den.put({ id, hide: false }); await den.sync(); if (l.see === 'me') await den.share(l.id, { see: 'friends' }); if (den.state !== 'ok') { stage.toast('連上網路後，好友就看得到'); return true; }
+  const how = await seat(id).catch((e) => { console.warn('[den] 放到主頁', e?.code || '', e?.message || e); return 'bad'; }), look = { label: '去看看', run: async () => (await import('../social/go.mjs')).go(stage, ['draft', 'full', 'bad'].includes(how) ? 'homeedit' : 'home') };
+  stage.toast(how === 'bad' ? '好友看得到這一件了，主頁沒有更新' : how === 'draft' ? '已放進主頁草稿，發布後好友看得到' : how === 'full' ? '主頁的收藏已選滿 6 件' : how === 'me' ? '已放到主頁，目前僅自己可見' : '已放到主頁，好友可見', { action: look }); return true;
 }
 /** 分享面板。make() 回傳 Blob；給 id 才有「放到主頁」 */
 export async function ship(stage, { make, name = '收藏', id, title = '分享' }) {

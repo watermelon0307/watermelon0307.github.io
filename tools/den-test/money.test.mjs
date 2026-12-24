@@ -1,7 +1,7 @@
 // 周邊記帳的算法：小數、多幣別、數量、運費、退款、願望清單不算、沒填價格不當零元。
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { tally, into, spent, readMoney, show, used, mainOf, rateOf, owing, partBook, ledger, total } from '../../os/den/money.mjs';
+import { rebase, tally, into, spent, readMoney, show, used, mainOf, rateOf, owing, partBook, ledger, total } from '../../os/den/money.mjs';
 import { csv, parseCSV } from '../../os/den/formats.mjs';
 
 const g = (o) => ({ state: 'done', cur: 'TWD', since: '2026-12-01', ...o });
@@ -38,6 +38,11 @@ test('歲序簿：外幣沒匯率不猜；匯率後來改了不算變；換了�
   assert.equal(owing(g({ cost: 1100, cur: 'JPY' }), 'TWD'), null); assert.equal(owing(g({ cost: 1100, cur: 'JPY' }), 'TWD', { JPY: .21 }), 23100);
   const j = { cost: 1100, cur: 'JPY', book: { a: 110000, c: 'JPY', m: 23100, u: 'TWD' } }; assert.equal(owing(g(j), 'TWD', { JPY: .3 }), 0); assert.equal(owing(g({ ...j, back: 100 }), 'TWD', { JPY: .21 }), -2100); assert.equal(owing(g({ ...j, back: 100 }), 'JPY'), -10000);
   assert.equal(owing(g({ cost: 300, book: { t: 'a', n: 1, a: 30000 } }), 'TWD'), 0); assert.equal(owing(g({ cost: 250, book: { t: 'a', n: 1, a: 30000 } }), 'TWD'), -5000);   // 舊的記法只有原幣
+});
+test('換主要幣別：填過的匯率跟著換算，不知道的清空，不會拿舊數字當新的', () => {
+  const r = { JPY: .2, USD: 32 }, l = tally([g({ cost: 1000, cur: 'JPY' }), g({ cost: 10, cur: 'USD' }), g({ cost: 480 })]); assert.deepEqual(rebase(r, 'TWD', 'JPY'), { USD: 160, TWD: 5 });
+  assert.equal(into(l, 'TWD', r).sum, 1000); assert.equal(into(l, 'JPY', rebase(r, 'TWD', 'JPY')).sum, 5000);   // 同一批東西，換了幣別還是同樣的錢
+  assert.deepEqual(rebase(r, 'TWD', 'EUR'), {}); assert.deepEqual(rebase(r, 'TWD', 'TWD'), r); assert.deepEqual(rebase({}, 'TWD', 'JPY'), {}); assert.deepEqual(rebase({ JPY: 'x', USD: 32 }, 'TWD', 'JPY'), {});
 });
 test('只退其中幾件：兩筆加起來還是原本那一筆，只差退回來的錢', () => {
   const x = g({ cost: 180, num: 5, ship: 60, book: { t: 'a', n: 7, a: 96000, c: 'TWD', m: 96000, u: 'TWD' } }), [left, took] = partBook(x, 2), a = { ...x, num: 3, book: left }, b = { ...x, num: 2, ship: null, state: 'out', ret: true, back: 360, book: took };

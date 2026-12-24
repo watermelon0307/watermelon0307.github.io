@@ -86,7 +86,7 @@
 .dn-wall > button > b { display: block; margin: 8px 0 1px; font: 600 13.5px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dn-wall .dn-st { font-size: 12px; }
 .dn-line > section { margin-top: 18px; } .dn-line > section:first-child { margin-top: 6px; }
 .dn-line h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 var(--pad) 2px; font: 700 26px/1.3 var(--serif); font-variant-numeric: tabular-nums; } .dn-line h3 > i { font: 500 13px/1 var(--sans); font-style: normal; color: var(--ink2); }
-.dn-line.cats h3 { font-size: 20px; }
+.dn-line.cats h3, .dn-line > .no h3 { font-size: 20px; }
 .dn-start { padding: 26px 0 0; text-align: center; } .dn-start > .dn-thing { margin: 0 auto; } .dn-start > h2 { margin: 18px 0 22px; font: 700 21px/1.4 var(--serif); letter-spacing: .04em; } .dn-start > .so-list { margin: 0 var(--pad); }
 
 /* ── 一部作品 ── */

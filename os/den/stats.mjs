@@ -1,7 +1,7 @@
 // 坑單統計：都從資料算。一種顏色的長條＋直接寫數字；點年份或評分的柱子看那一格是多少。
 import { h, section, empty, waiting, segmented, css } from '../social/kit.mjs';
 import { den, count } from './store.mjs';
-import { CATS, STATES, stateName, kindOf, ownCats, groupOf } from './kinds.mjs';
+import { withOne, CATS, STATES, stateName, kindOf, ownCats, groupOf } from './kinds.mjs';
 await css(import.meta.url, './den.css');
 
 const pct = (x) => Math.round(x * 100) + '%';
@@ -11,7 +11,7 @@ export function openStats(stage, { id, data } = {}) {
     v.title('統計', { sub: id ? den.list(id)?.title : data?.list.title });
     v.draw(() => {
       const l = id ? den.list(id) : data.list; if (!l) return waiting(); const items = id ? den.items(id) : data.items, s = count(items, l.kind), K = kindOf(l.kind);
-      if (!s.n) return empty({ icon: 'chart', title: '還沒有可以算的' + K.one });
+      if (!s.n) return empty({ icon: 'chart', title: withOne('還沒有可以算的', K) });
       const states = STATES.map(([k]) => [stateName(k, { kind: l.kind }), s.states[k] || 0]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), own = {}; if (ownCats(l.kind)) for (const i of items) { const g = i.state !== 'wait' && groupOf(i, l.kind); if (g) own[g] = (own[g] || 0) + 1; }
       const cats = (ownCats(l.kind) ? Object.entries(own) : CATS.map((c) => [c[1], s.cats[c[0]] || 0])).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 13);
       const five = l.rate !== 'ten', scores = five ? [0, 1, 2, 3, 4].map((i) => [i + 1 + ' 星', s.scores[i * 2] + s.scores[i * 2 + 1], String(i + 1)]) : s.scores.map((n, i) => [i + 1 + ' 分', n, String(i + 1)]);
@@ -26,8 +26,8 @@ export function openStats(stage, { id, data } = {}) {
       ];
     });
     const bars = (rows, all) => { const top = rows[0]?.[1] || 1; return h('div.dn-bars', rows.map(([t, n]) => h('div', { key: t }, h('span', t), h('i', h('u', { style: { width: Math.max(1.5, n / top * 100) + '%' } })), h('b', String(n)), h('small', pct(n / all))))); };
-    const cols = (rows, key) => { const top = Math.max(1, ...rows.map((r) => r[1])), best = rows.findIndex((r) => r[1] === top), cur = on[key] ?? best, few = rows.length <= 12, step = rows.length > 16 ? Math.ceil(rows.length / 6) : 1;
-      return h('div.dn-cols', { key: key + by, class: rows.length > 20 && 'thin' }, h('p', h('b', rows[cur][0]), ' ' + rows[cur][1]), h('div', rows.map(([t, n, tick], i) => h('button', { key: tick, class: i === cur && 'on', onclick: () => { on[key] = i; v.redraw(); }, 'aria-label': t + '，' + n }, h('span', h('u', { style: { height: n ? Math.max(3, n / top * 100) + '%' : 0 } })), h('small', few || i % step === 0 ? (few || rows.length <= 7 ? tick : "'" + tick.slice(2)) : ' '))))); };
+    const cols = (rows, key) => { const top = Math.max(1, ...rows.map((r) => r[1])), best = rows.findIndex((r) => r[1] === top), cur = on[key] ?? best, few = rows.length <= 12, step = rows.length > 16 ? Math.ceil(rows.length / 6) : rows.length > 8 && String(rows[0][2]).length > 3 ? 2 : 1;
+      return h('div.dn-cols', { key: key + by, class: rows.length > 20 && 'thin' }, h('p', h('b', rows[cur][0]), ' ' + rows[cur][1]), h('div', rows.map(([t, n, tick], i) => h('button', { key: tick, class: i === cur && 'on', onclick: () => { on[key] = i; v.redraw(); }, 'aria-label': t + '，' + n }, h('span', h('u', { style: { height: n ? Math.max(3, n / top * 100) + '%' : 0 } })), h('small', i % step === 0 ? (few ? tick : "'" + tick.slice(2)) : ' '))))); };
     v.on(id ? den.on(() => v.redraw()) : null);
   });
 }

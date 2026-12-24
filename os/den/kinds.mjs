@@ -34,6 +34,8 @@ const HEAR = { done: '聽完', doing: '循環中', want: '想聽', again: '重�
 const MAKE = { done: '已完成', doing: '製作中', want: '想出', again: '再出一次', hold: '暫停', drop: '放棄' };
 const HAVE = { done: '已收藏', doing: '待到貨', want: '想要', hold: '預購中', out: '已轉讓', drop: '不收了' };
 const K = (id, name, one, unit, o) => ({ id, name, one, unit, cats: [], fields: [], say: {}, three: null, ...o });
+/** 「新增作品」「還沒有 Vtuber」：接在中文後面的英文前面空一格 */
+export const withOne = (say, k) => say + (/^[a-z]/i.test(k.one) ? ' ' : '') + k.one;
 /** 二十一種：one＝一筆叫什麼（部、張、位…），name 是新增時的名字 */
 export const KINDS = [
   K('anime', '動漫', '作品', '部', { cats: ['anime', 'film', 'project', 'vocaloid', 'game', 'manga', 'novel'], prog: '集' }),

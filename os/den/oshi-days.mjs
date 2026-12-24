@@ -29,7 +29,7 @@ export const leftSay = (n) => (n === 0 ? '今天' : n === 1 ? '明天' : '還有
 
 // ---------- 行事曆 ----------
 const api = (path, o) => window.WOS.api('/api/life/days' + path, o);
-const titleOf = (d) => [...(cpName(d.p) + ' ' + d.t)].slice(0, 30).join('');
+const titleOf = (d) => [...(cpName(d.p) + (d.kind === 'birthday' ? '' : ' ' + d.t))].slice(0, 30).join('');   // 生日只寫是誰：行事曆自己會加「的生日」
 /** 寫進行事曆；寫過的就更新。回傳寫了幾筆 */
 export async function toCalendar(list) {
   let n = 0;

@@ -55,6 +55,13 @@ export const mainOf = (bud, list) => (isCur(bud?.cur) ? bud.cur : tally(list)[0]
 export const total = (rows, main, rates) => { const one = into(rows, main, rates || {}); return [one.sum && show(one.sum, main), ...rows.filter((r) => one.miss.includes(r.cur)).map((r) => show(r.all, r.cur))].filter(Boolean).join('＋'); };
 /** 一單位這種幣別等於幾個主要幣別；沒填匯率是 0 */
 export const rateOf = (cur, main, rates) => (cur === main ? 1 : Number(rates?.[cur]) || 0);
+/** 主要幣別換了，填過的匯率跟著換算：原本「1 美元＝32 新臺幣、1 日圓＝0.2 新臺幣」，改用日圓就是「1 美元＝160 日圓、1 新臺幣＝5 日圓」。
+ *  不知道新舊兩種之間的匯率就清空重填——舊數字留著會被當成新幣別，整頁的合計都錯 */
+export function rebase(rates, from, to) {
+  if (from === to) return { ...rates }; const k = rateOf(to, from, rates), out = {}; if (!k) return out;
+  for (const c in rates) if (c !== to && c !== from && Number(rates[c]) > 0) out[c] = Number((Number(rates[c]) / k).toPrecision(6));
+  out[from] = Number((1 / k).toPrecision(6)); return out;
+}
 /** 歲序簿還差多少（主要幣別的分）。沒有匯率、又有東西要記就回 null。
  *  沒記過＝整筆（轉讓賺了就是負的）；記過以後改了價錢、退了款＝只有差額；沒變＝0。匯率後來改了不算變。
  *  記過的 g.book＝{ t 哪一筆, n 第幾筆, a 當時的原幣（分）, c 當時的幣別, m 記進去多少（分）, u 記的是哪一種主要幣別 } */

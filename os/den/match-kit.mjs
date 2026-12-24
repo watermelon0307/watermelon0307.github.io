@@ -18,6 +18,9 @@ export const gameText = (a) => a.map((x) => GAMES.get(x)).filter(Boolean);
 export const talkText = (o) => TALK.map(([k, t]) => o[k] && o[k] !== 'any' && [t, TALKS.get(k + o[k])]).filter((x) => x?.[1]);   // 「都可以」單獨寫出來看不懂在說哪一題，不列
 /** 可以自己決定公開的欄位 */
 export const SHOW = [['nick', '暱稱'], ['avatar', '頭像'], ['sign', '個性簽名'], ['topics', '常看題材'], ['game', '遊戲偏好'], ['talk', '交流習慣']];
+/** 預設沒有、自己填了才公開的（跟一句話存在一起：lines.area、lines.link）：[代碼, 名稱, 提示字, 字數] */
+export const OWN = [['area', '地區', '縣市就好', 12], ['link', '社交帳號', '如：IG 帳號', 40]];
+export const opened = (f) => [...SHOW.filter((x) => f.show.includes(x[0])), ...OWN.filter((x) => String(f.lines?.[x[0]] || '').trim())].map((x) => x[1]);
 export const NOTE = '興趣相似度不代表真實的人際關係契合程度';
 export const blank = () => ({ kinds: [], lines: {}, lists: [], card: false, game: [], talk: {}, show: [] });
 
@@ -53,8 +56,9 @@ export const STEPS = {
   ] },
   show: { title: '給對方看的', ok: () => '', body: (f, redraw) => [
     section('自己決定公開', { key: 's' }, list(SHOW.map(([k, t]) => switchRow({ key: k, title: t, on: f.show.includes(k), onchange: (on) => { f.show = on ? [...f.show, k] : f.show.filter((x) => x !== k); redraw(); } })))),
+    section('填了才公開', { key: 'o' }, h('div.mt-lines', OWN.map(([k, t, hint, max]) => h('label', { key: k }, h('span', t), input({ value: f.lines[k] || '', max, placeholder: hint, label: t, oninput: (x) => { f.lines = { ...f.lines, [k]: x }; } }))))),
     section('對方一定看得到', { key: 'a' }, h('p.mt-plain', '搭子類型、你寫的一句話、你們都有的作品、相似度。')),
-    section('對方不會看到', { key: 'n' }, h('p.mt-plain', '位置、手機、Email、虹信號、UID，以及你獨有的作品。'))
+    section('對方不會看到', { key: 'n' }, h('p.mt-plain', '精確位置、手機、Email、虹信號、UID，以及你獨有的作品。'))
   ] }
 };
 export const ready = (redraw) => den.ready().then(redraw, redraw);

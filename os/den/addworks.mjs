@@ -3,7 +3,7 @@
 import { h, icon, iconBtn, btn, chips, row, list as rowsBox, section, finder, css } from '../social/kit.mjs';
 import { prefs } from '../social/net.mjs';
 import { den } from './store.mjs';
-import { CATS, kindOf, statesOf, stateName, lineOf } from './kinds.mjs';
+import { withOne, CATS, kindOf, statesOf, stateName, lineOf } from './kinds.mjs';
 import { suggest, find, works, keyOf, norm } from './works.mjs';
 import { face } from './covers.mjs';
 await css(import.meta.url, './den.css');
@@ -16,7 +16,7 @@ export function openAddWorks(stage, { list: id, q = '', browse = false } = {}) {
     const l = den.list(id), K = kindOf(l.kind), S = statesOf(l.kind), known = K.cats.length > 0;
     let state = prefs.peek('den:state:' + l.kind) || (l.kind === 'anime' ? 'done' : S[0][0]), added = [], cat = '', n = 40, all = browse;
     if (!S.some(([s]) => s === state)) state = S[0][0];
-    v.title('新增' + K.one, { sub: l.title });
+    v.title(withOne('新增', K), { sub: l.title });
     v.right(iconBtn('clipboard-list', '貼上清單', () => import('./io.mjs').then((m) => m.openPaste(stage, { list: id }))));
     const box = () => v.el.querySelector('.so-find input'), have = () => new Map(den.items(id).map((i) => [i.key + '|' + norm(i.title), i]));
     const add = async (p) => {

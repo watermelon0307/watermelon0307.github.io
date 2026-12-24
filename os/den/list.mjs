@@ -3,7 +3,7 @@
 import { h, icon, iconBtn, btn, chips, segmented, finder, empty, waiting, broken, avatar, name, nameOf, section, list as rowsBox, row, time, css } from '../social/kit.mjs';
 import { go } from '../social/go.mjs';
 import { den, sift, count } from './store.mjs';
-import { CATS, catName, statesOf, stateName, threeOf, trio, kindOf, GROUPS, ownCats, groupOf, whenOf } from './kinds.mjs';
+import { withOne, CATS, catName, statesOf, stateName, threeOf, trio, kindOf, GROUPS, ownCats, groupOf, whenOf } from './kinds.mjs';
 import { face, thing, toneOf } from './covers.mjs';
 import { itemRow, stateChip } from './bits.mjs';
 import { baseKey } from './works.mjs';
@@ -44,7 +44,7 @@ export function openList(stage, { id, code, state = '' } = {}) {
         const none = !picking.size; v.foot(btn('刪除', () => batchDrop(), { kind: 'bad', disabled: none }), btn('移到', () => batchMove(), { disabled: none }), btn('改狀態', () => batchState(), { kind: 'main', disabled: none })); return;
       }
       v.title(l.title); v.right(iconBtn('search', '搜尋作品', () => { finding = !finding; q = ''; v.redraw.now(); if (finding) v.el.querySelector('.so-find input')?.focus(); }, { on: finding }), iconBtn('more', '更多', (e) => menu(e.currentTarget)));
-      v.foot(my() ? btn('新增' + kindOf(l.kind).one, () => add(), { kind: 'main', icon: 'plus' }) : null);
+      v.foot(my() ? btn(withOne('新增', kindOf(l.kind)), () => add(), { kind: 'main', icon: 'plus' }) : null);
     };
     const add = (o) => import('./addworks.mjs').then((m) => m.openAddWorks(stage, { list: data.list.id, ...o }));
     const menu = (at) => {
@@ -67,7 +67,7 @@ export function openList(stage, { id, code, state = '' } = {}) {
         finding ? finder({ value: q, placeholder: '搜尋作品', oninput: (t) => { q = t; reset(); v.redraw(); } }) : null,
         h('div.dn-bar', { key: 'bar' }, chips(quick, quick.some(([x]) => same(f.state, x)) ? quick.find(([x]) => same(f.state, x))[0] : null, (x) => { f.state = x; reset(); v.redraw(); }, { line: true, label: '狀態' }), iconBtn('sliders', '篩選與版面', () => sheet(), { on: filtered })),
         filtered ? h('div.dn-tags', { key: 'tags' }, [f.cat && ['cat', groupName(f.cat)], f.year && ['year', f.year === 'none' ? '年份不明' : f.year + ' 年'], f.tag && ['tag', '#' + f.tag], f.score && ['score', scoreName(f.score, l.rate) + '以上'], f.state && !quick.some(([x]) => same(f.state, x)) && ['state', f.state.split(',').map((x) => stateName(x, { kind: l.kind })).join('、')], ...picks().map(([k, x]) => ['own.' + k, x === true ? l.fields.find((c) => c.id === k)?.name || '' : x])].filter(Boolean).map(([k, t]) => h('button.so-chip.on', { key: k, onclick: () => { if (k.startsWith('own.')) delete f.own[k.slice(4)]; else f[k] = blank()[k]; reset(); v.redraw(); }, 'aria-label': '取消篩選 ' + t }, t, icon('x', 14)))) : null,
-        !hits.length ? empty({ small: true, title: '沒有符合的' + kindOf(l.kind).one, action: { label: '清除篩選', onclick: () => { Object.assign(f, blank()); q = ''; finding = false; reset(); bar(); v.redraw(); } } })
+        !hits.length ? empty({ small: true, title: withOne('沒有符合的', kindOf(l.kind)), action: { label: '清除篩選', onclick: () => { Object.assign(f, blank()); q = ''; finding = false; reset(); bar(); v.redraw(); } } })
           : (look.layout === 'wall' && !picking ? wall : look.layout === 'line' && !picking ? line : look.layout === 'cats' && !picking ? cats : plain)(page, l, hits),
         hits.length > shown ? more(shown, () => { shown += PAGE * 2; v.redraw(); }) : null,
         f.state === 'wait' && my() && hits.length && !picking ? h('p.so-note.dn-wait', { key: 'wn' }, '待確認的不算進統計，也不公開。') : null
@@ -78,7 +78,7 @@ export function openList(stage, { id, code, state = '' } = {}) {
     const rowOf = (i, l) => itemRow(i, l, { onclick: () => openItem(i), checked: picking ? picking.has(i.id) : undefined, also: have?.has(baseKey(i.key)), hold: my() && !picking ? () => { picking = new Set([i.id]); bar(); v.redraw(); } : null });
     const plain = (page, l) => h('div.dn-items', { key: 'plain' }, page.map((i) => rowOf(i, l)));
     const wall = (page, l) => h('div.dn-wall', { key: 'wall' }, page.map((i) => h('button', { key: i.id, onclick: () => openItem(i), 'aria-label': i.title + '，' + stateName(i.state, { kind: l.kind, cat: i.cat }) }, face(i), h('b', { 'data-no-hans': '' }, i.title), have?.has(baseKey(i.key)) ? h('span.dn-also', '你也有') : stateChip(i, l.kind))));
-    const line = (page, l) => { const by = groupBy(page, (i) => whenOf(i, l.kind).slice(0, 4)); return h('div.dn-line', { key: 'line' }, by.map(([y, all]) => h('section', { key: y || 'no' }, h('h3', y || '未填日期'), h('div.dn-items', all.map((i) => rowOf(i, l)))))); };
+    const line = (page, l) => { const by = groupBy(page, (i) => whenOf(i, l.kind).slice(0, 4)); return h('div.dn-line', { key: 'line' }, by.map(([y, all]) => h('section', { key: y || 'no', class: !y && 'no' }, h('h3', y || '未填日期'), h('div.dn-items', all.map((i) => rowOf(i, l)))))); };
     const cats = (page, l, hits) => { const n = {}; hits.forEach((i) => { n[group(i)] = (n[group(i)] || 0) + 1; }); const by = groupBy(page, group); return h('div.dn-line.cats', { key: 'cats' }, by.map(([c, all]) => h('section', { key: c || 'no' }, h('h3', groupName(c) || '未分類', h('i', String(n[c]))), h('div.dn-items', all.map((i) => rowOf(i, l)))))); };
 
     // ---- 篩選、排序、版面 ----
@@ -107,7 +107,7 @@ export function openList(stage, { id, code, state = '' } = {}) {
     v.guard(() => { if (!picking) return true; picking = null; bar(); v.redraw(); return false; });
 
     // ---- 空的：三條路 ----
-    const start = (l) => { const K = kindOf(l.kind); return h('div.dn-start', { key: 'start' }, thing(l.kind, { tone: toneOf(l), size: 132, img: l.cover?.img }), h('h2', '還沒有' + K.one), rowsBox(
+    const start = (l) => { const K = kindOf(l.kind); return h('div.dn-start', { key: 'start' }, thing(l.kind, { tone: toneOf(l), size: 132, img: l.cover?.img }), h('h2', withOne('還沒有', K)), rowsBox(
       row({ icon: 'pencil', title: '一部一部加'.replace(/部/g, K.unit), onclick: () => add() }), row({ icon: 'clipboard-list', title: '貼上清單', sub: '每行一' + K.unit, onclick: () => import('./io.mjs').then((m) => m.openPaste(stage, { list: l.id })) }),
       K.cats.length ? row({ icon: 'layers', title: '從常見作品挑', onclick: () => add({ browse: true }) }) : null)); };
     const owner = (l) => l.owner && h('button.dn-owner', { key: 'own', onclick: () => go(stage, 'person', { person: l.owner, id: l.owner.id }) }, avatar(l.owner, 28), h('span', name(nameOf(l.owner))), icon('chevron-right', 14));
