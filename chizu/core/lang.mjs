@@ -60,7 +60,7 @@ const cut = (x, end) => (end === '。' ? exact.get(x.trim() + end)?.replace(/[.�
 function parts(t) {
   for (const [sep, loose] of [[/([・\n　])/, true], [/([。；])/, false], [/([：，])/, false], [/(、)/, false]]) {
     const l = t.split(sep); if (l.length < 3) continue; let hit = 0, miss = 0;
-    const out = l.map((x, i) => { if (i % 2) return PUNCT[x] ?? x; if (!HAN.test(x)) return x; const r = whole(x.trim()) ?? cut(x, l[i + 1]); if (r === null) { miss++; return x; } hit++; return r; });
+    const out = l.map((x, i) => { if (i % 2) return PUNCT[x] ?? x; if (!HAN.test(x)) return x; const r = cut(x, l[i + 1]) ?? whole(x.trim()); if (r === null) { miss++; return x; } hit++; return r; });
     if (hit && (loose || !miss)) return out.join('').replace(/([.,;]) $/, '$1');
   }
   return null;

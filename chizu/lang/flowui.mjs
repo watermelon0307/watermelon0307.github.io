@@ -760,7 +760,7 @@ QR Code 載入失敗，請改用連結|QR code failed. Use the link|QR コード
 首頁|Home|ホーム|홈
 工作流|Workflows|フロー|워크플로
 模板|Templates|テンプレート|템플릿
-紀錄|Runs|履歴|기록
+紀錄|Log|記録|기록
 應用連接|Connections|アプリ連携|앱 연결
 MCP 工具|MCP tools|MCP ツール|MCP 도구
 技能|Skills|スキル|스킬
