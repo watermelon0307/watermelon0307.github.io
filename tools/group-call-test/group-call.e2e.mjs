@@ -187,8 +187,8 @@ try{
   f=await openIn('g_all'); await f.locator('[data-c="start"]').waitFor(); assert.equal(await f.locator('[data-c="back"]').count(),0,'已經掛斷的不會又要你回去'); step('換群打電話、群聊裡掛斷');
 
   // ── 重新整理：找得回那一通 ──
-  await ev(()=>{localStorage.setItem('warmth.gcall.open',JSON.stringify({conv:'g_two',id:'gc_left_behind1',seconds:75,video:false,held:true,at:Date.now(),tab:'x'}));sessionStorage.setItem('warmth.group.open','g_two');}); await nav('Group.html'); g=await frame('Group.html');
-  await ev(()=>{for(const f of document.querySelectorAll('iframe[src*="Group.html"]'))f.contentWindow.location.reload();}); await page.waitForTimeout(800); g=await frame('Group.html'); await g.locator('.g-callbar').waitFor(); await g.locator('.g-callbar .bad').click(); await until(()=>ev(()=>T.rows('g_two').some(m=>/1 分 15 秒/.test(m.content))),'補上掛斷'); step('重新整理後能補掛斷');
+  await ev(()=>{localStorage.setItem('warmth.gcall.open',JSON.stringify({conv:'g_two',id:'gc_left_behind1',seconds:75,video:false,held:true,at:Date.now(),tab:'x'}));sessionStorage.setItem('warmth.group.open','g_two');}); await nav('Group.html'); g=await frame('Group.html'); await g.locator('.g-roombar',{hasText:'兩個人'}).waitFor();
+  await ev(()=>{sessionStorage.setItem('warmth.group.open','g_two');for(const f of document.querySelectorAll('iframe[src*="Group.html"]'))f.contentWindow.location.reload();}); await page.waitForTimeout(800); g=await frame('Group.html'); await g.locator('.g-callbar').waitFor(); await g.locator('.g-callbar .bad').click(); await until(()=>ev(()=>T.rows('g_two').some(m=>/1 分 15 秒/.test(m.content))),'補上掛斷'); step('重新整理後能補掛斷');
 
   // ── 整個 App 關掉重開：通話的句子和卡都還在，沒掛斷的那一通接得回來 ──
   await ev(()=>{T.secs=.6;T.cloud=new Set(['a','b']);sessionStorage.setItem('warmth.gcall.conv','g_two');}); await nav('GroupCall.html'); f=await frame('GroupCall.html'); await until(async()=>/兩個人/.test(await f.locator('.gc-hero h1').innerText()),'輪流的群'); await f.locator('[data-c="start"]').click(); await until(()=>ev(()=>!!T.mic),'麥克風');
