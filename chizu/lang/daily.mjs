@@ -139,7 +139,7 @@ export default `
 過期的自動改到今天|Move overdue to today automatically|期限切れを自動で今日に|기한 지난 일 자동으로 오늘로
 每天第一次打開時，把昨天以前沒做完的移過來。關掉的話會列在「過期了」。|Moves unfinished tasks over on the first open each day. When off, they stay under “Overdue”.|毎日最初に開いたとき未完了を移動。オフの場合は「期限切れ」に表示。|매일 처음 열 때 못 끝낸 일을 옮깁니다. 끄면 ‘기한 지남’에 표시됩니다.
 清單下面顯示做完的|Show completed below the list|リスト下に完了分を表示|목록 아래 완료 항목 표시
-沒排日期|No date|日付なし|날짜 없음
+未排期|No date|日付なし|날짜 없음
 看待辦|View tasks|タスクを見る|할 일 보기
 七天內|Within 7 days|7日以内|7일 이내
 修改「{0}」|Edit “{0}”|「{0}」を編集|‘{0}’ 수정
@@ -160,7 +160,7 @@ export default `
 改成自己排的順序了|Now using your own order|自分の順序に変更しました|내 순서로 변경됨
 放進日程了|Added to calendar|予定に追加しました|일정에 추가됨
 加到{0}了|Added to {0}|{0}に追加しました|{0}에 추가됨
-加到「沒排日期」了|Added to “No date”|「日付なし」に追加しました|‘날짜 없음’에 추가됨
+加到「未排期」了|Added to “No date”|「日付なし」に追加しました|‘날짜 없음’에 추가됨
 {0}截止|Due {0}|{0}が期限|{0} 마감
 排列|Sort|並べ替え|정렬
 顯示做完的|Show completed|完了分を表示|완료 항목 표시
@@ -173,7 +173,7 @@ export default `
 可以用|available|使えます|사용 가능
 日程已經排滿了|Your day is full|予定がいっぱいです|일정이 가득 참
 挑幾件改天做|Move some to another day|一部を別の日に変更|일부를 다른 날로
-沒有還沒排日期的事|Everything has a date|日付なしのタスクはありません|날짜 없는 일 없음
+沒有還未排期的事|Everything has a date|日付なしのタスクはありません|날짜 없는 일 없음
 這個專案還沒有待辦|No tasks in this project|このプロジェクトのタスクなし|이 프로젝트에 할 일 없음
 這個標籤底下沒有待辦|No tasks with this tag|このタグのタスクなし|이 태그의 할 일 없음
 想到什麼就在上面加，或從「接下來」挑一件提早做。|Add something above, or pull one from “Upcoming”.|上から追加、または「今後」から選べます。|위에서 추가하거나 ‘예정’에서 고르세요.

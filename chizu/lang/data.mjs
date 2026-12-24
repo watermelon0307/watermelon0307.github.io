@@ -46,7 +46,7 @@ export default `
 {0} 日那週|Week of {0}|{0}日の週|{0}일 주
 排上日期|Set date|日付を入れる|날짜 넣기
 改期間|Change dates|期間を変更|기간 변경
-沒排日期 {0}|No date {0}|日付なし {0}|날짜 없음 {0}
+未排期 {0}|No date {0}|日付なし {0}|날짜 없음 {0}
 上一週|Previous week|前の週|이전 주
 下一週|Next week|次の週|다음 주
 拖到某一天就排上去|Drag to a day to schedule|日付へドラッグで配置|날짜로 드래그해 배치
@@ -426,7 +426,7 @@ Z 到 A|Z to A|降順|역순
 一起往後|Shift together|まとめて後ろへ|함께 미루기
 後面的一起往後|Shift the following ones|後続もまとめて後ろへ|뒤의 것도 함께 미루기
 這樣會互相等，接不起來|They'd wait for each other; can't link|互いに待つためつなげません|서로 기다리게 되어 연결 불가
-{0} 筆沒排日期|{0} items have no date|日付なし {0} 件|날짜 없음 {0}개
+{0} 筆未排期|{0} items have no date|日付なし {0} 件|날짜 없음 {0}개
 看一{0}|View one {0}|1{0}表示|한 {0} 보기
 新增一項|Add item|項目を追加|항목 추가
 點一下排上日期|Tap to set a date|タップで日付を入れる|눌러서 날짜 넣기

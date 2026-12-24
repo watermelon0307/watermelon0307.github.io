@@ -11,6 +11,8 @@ export const SIZES = {
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
   small: { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true },
   tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true },
+  land: { viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true },            // 平板橫放
+  pro: { viewport: { width: 1366, height: 1024 }, isMobile: true, hasTouch: true },            // 大平板橫放
   desktop: { viewport: { width: 1440, height: 900 } }
 };
 const LATER = /^\/chizu\/(modules\/flow\/float|flow\/(nodes\/index|generate|templates\/index))\.mjs/;   // Flow 還沒做的檔案，做好就刪掉這行

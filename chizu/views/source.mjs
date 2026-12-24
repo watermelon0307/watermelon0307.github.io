@@ -81,12 +81,12 @@ export const live = (s) => (s?.fresh ? s.fresh() : s?.collection ? collectionSou
 // ── 共用物件 ──
 const oneKind = (k) => !Array.isArray(k) && k !== '*';
 /** kind 可以是一種、好幾種 ['note','task']、或 '*' 全部。fields(預設欄位) → 欄位　create(values) → 物件 */
-export function kindSource(kind, { id, name, filter, fields: shape, create, key = '', archived = false, readonly } = {}) {
+export function kindSource(kind, { id, name, filter, fields: shape, create, defaults, key = '', archived = false, readonly } = {}) {
   const all = oneKind(kind) ? store.all(kind, { archived }) : kind === '*' ? store.everything().filter((o) => archived || !o.archived) : kind.flatMap((k) => store.all(k, { archived })), info = oneKind(kind) ? kindInfo(kind) : { name: '全部', icon: 'stack' }, deps = kind === 'project' ? [store.all('task')] : [];
   const make = () => {
     const items = filter ? all.filter(filter) : all, base = fieldsOf(kind), fields = shape ? shape(base) : base;
     return build({ id: id || 'kind:' + kind, name: name || info.name, icon: info.icon, kind, items, fields, readonly, read: (o, f) => (f.read ? f.read(o) : READ[f.id === TITLE ? TITLE : f.type]?.(o) ?? o[f.id]), write: (k, f, v) => { const o = store.peek(k); if (f.save) return f.save(k, v, o); store.update(k, f.write ? f.write(v, o) : { [f.id]: v ?? (f.type === 'tags' ? [] : f.id === TITLE ? '' : null) }); },
-      create: create === false || !oneKind(kind) ? undefined : (values = {}, opts) => { if (create) return create(values, opts); return store.tx(`新增${info.name}`, () => { let o = store.create(kind, {}, opts); for (const f of fields) { const v = values[f.id] ?? (f.default === undefined ? undefined : null); if (v == null || !editable(f)) continue; store.update(o.id, f.write ? f.write(v, store.peek(o.id)) : { [f.id]: v }); } return store.peek(o.id); }, opts); },
+      create: create === false || !oneKind(kind) ? undefined : (values = {}, opts) => { if (create) return create(values, opts); return store.tx(`新增${info.name}`, () => { let o = store.create(kind, { ...defaults }, opts); for (const f of fields) { const v = values[f.id] ?? (f.default === undefined ? undefined : null); if (v == null || !editable(f)) continue; store.update(o.id, f.write ? f.write(v, store.peek(o.id)) : { [f.id]: v }); } return store.peek(o.id); }, opts); },
       remove: (ids) => store.remove(ids, { label: [].concat(ids).length > 1 ? `刪除 ${[].concat(ids).length} 項` : `刪除${info.name}` }), move: oneKind(kind) ? (k, at) => place([...items].sort(byOrder), k, at) : undefined, open: openObject, menu: (o, x) => objectMenu(o, x) });
   };
   if (filter && !key) return make(); return keep('k:' + kind + key + archived + (name || ''), [all, today(), ...deps], make);       // 有自己的篩選時，要給 key 才留得住

@@ -11,7 +11,7 @@ Source = { id, name, icon, kind, items:[…], fields:[Field], field(id), get(ite
   set?(ids, fieldId, value|fn(item), { label, merge }), update(ids, values), create?(values)→item, remove?(ids), move?(id, { before|after }),
   open(item, 'split'|'tab'), menu?(item, { extra, hide })→選單項目, saveFields?(fields, { label }), addOption?(fieldId, 名稱)→選項, readonly? }
 collectionSource(collectionId, { archived })                     // kind:'collection'＋它的 record
-kindSource('task'|'event'|'note'|…|['note','task']|'*', { id, name, filter, create, fields(原本的)→欄位, key, archived, readonly })   // 內建欄位在 kind-fields.mjs
+kindSource('task'|'event'|'note'|…|['note','task']|'*', { id, name, filter, create, defaults（新增時先帶的欄位）, fields(原本的)→欄位, key, archived, readonly })   // 內建欄位在 kind-fields.mjs
 listSource({ id, name, items, fields, onChange })                // 不進資料庫的一批東西（匯入預覽、查詢結果）
   // 前兩個是讀 signal 的：在 render 裡直接呼叫，每次都要叫到，不要包進 useMemo
 Field = { id, name, type, icon?, options?:[{ id, name, color, done? }], readonly?, width?, desc?, required?, unique?, formula?, result?, relation?:{ collectionId|kind, many, back }, rollup?:{ relation, field, fn }, currency?, max?, format?:{ unit, digits } }

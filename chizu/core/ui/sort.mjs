@@ -10,6 +10,7 @@ import { useLatest, cx, holdOn, claimHold } from './hooks.mjs';
 import { Icon } from './base.mjs';
 
 export const dragging = signal(null);                                              // { data, x, y, title, icon }
+export const carrying = signal(null);                                              // useSort 給了 data 的項目正被拿著；要在這時候才出現的放置區看這個
 const drops = new Set();
 const zoneAt = (x, y, data) => { let best = null; for (const t of drops) { const r = t.el.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && t.o.current.accept?.(data) !== false && (!best || best.el.contains(t.el))) best = t; } return best; };
 const spotIn = (t, x, y) => { const r = t.el.getBoundingClientRect(); return { x: x - r.left + t.el.scrollLeft, y: y - r.top + t.el.scrollTop, clientX: x, clientY: y }; };
@@ -66,16 +67,16 @@ export function useSort(ref, opts) {
         g.start = [...list.querySelectorAll('[data-id]')].filter((x) => x.closest('[data-list]') === list).indexOf(it); g.index = g.start;
         for (const l of lists()) items(l).forEach((i) => g.rect.set(i, i.getBoundingClientRect()));
         const c = g.ghost = it.cloneNode(true); c.classList.add('cz-ghost'); c.style.cssText += `;width:${r.width}px;height:${r.height}px;left:0;top:0;transform:translate(${r.left}px,${r.top}px)`; document.body.append(c);
-        g.data = o.current.data?.(it.dataset.id) || null; g.zone = null; it.classList.add('is-hole'); return true;
+        g.data = o.current.data?.(it.dataset.id) || null; g.zone = null; it.classList.add('is-hole'); if (g.data) carrying.value = g.data; return true;
       },
       move(e) { g.ghost.style.transform = `translate(${e.clientX - g.dx}px,${e.clientY - g.dy}px) rotate(1.2deg)`; g.x = e.clientX; g.y = e.clientY; cancelAnimationFrame(raf); const tick = () => { if (!g) return; autoScroll(g.x, g.y); g.zone = g.data ? hover(g.zone, zoneAt(g.x, g.y, g.data)) : null; if (g.zone) { g.list = g.home; g.index = g.start; clear(); g.zone.o.current.onOver?.(g.data, spotIn(g.zone, g.x, g.y)); } else place(g.x, g.y); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); },
       end(e, s, cancel) {
-        cancelAnimationFrame(raf); const q = g; g = null; if (!q) return; const z = q.zone; hover(z, null); clearAll(q); if (z) { if (!cancel) z.o.current.onDrop(q.data, spotIn(z, q.x, q.y)); return; } const to = q.list.dataset.list, from = q.home.dataset.list;
+        cancelAnimationFrame(raf); const q = g; g = null; if (!q) return; carrying.value = null; const z = q.zone; hover(z, null); clearAll(q); if (z) { if (!cancel) z.o.current.onDrop(q.data, spotIn(z, q.x, q.y)); return; } const to = q.list.dataset.list, from = q.home.dataset.list;
         if (!cancel && (to !== from || q.index !== q.start)) o.current.onSort({ id: q.item.dataset.id, from, to, index: q.index });
         function clearAll(z) { for (const l of lists()) { l.classList.remove('is-over'); l.querySelectorAll('[data-id]').forEach((i) => { i.style.transition = 'none'; i.style.transform = ''; requestAnimationFrame(() => { i.style.transition = ''; }); }); } z.item.classList.remove('is-hole'); z.ghost.classList.add('is-end'); setTimeout(() => z.ghost.remove(), 160); }
       }
     });
-    return () => { off(); cancelAnimationFrame(raf); if (g) { g.ghost.remove(); clear(); } };
+    return () => { off(); cancelAnimationFrame(raf); if (g) { g.ghost.remove(); clear(); carrying.value = null; } };
   }, []);
 }
 // 把陣列照拖曳結果重排（同一個清單裡）
