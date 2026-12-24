@@ -305,11 +305,13 @@
   }
 
   // ---------- 畫面切換 ----------
+  /** 網址跟著現在開的聊天室走：外殼把收起來的視窗留著重用，是照網址認裡面是誰的聊天 */
+  function address(id) { const h=id?'#room='+id:''; try { if (location.hash!==h) history.replaceState(null,'',h||location.pathname+location.search); } catch { /* 改不了就照原本的 */ } }
   function go(v) { S.nav.push(v); render(true); }
   function back() {
     if (S.nav.length <= 1 || (directRoute && S.nav.length === 2)) return false;
     var t = S.nav.pop();
-    if (t.v === 'chat') { stopChat(); if (S.listW) S.listW.now(); }
+    if (t.v === 'chat') { stopChat(); address(); if (S.listW) S.listW.now(); }
     render(); return true;
   }
   function render(fwd) {
@@ -504,7 +506,7 @@
   }
   /** 離開這個聊天室。從聊天列表直接點進來的，這一頁馬上就收掉了：要說的話（已封鎖、被移出、沒打開）由外殼在下一頁說 */
   function leaveToHome(say) {
-    const on = !!S.chat; stopChat(); closeViewer(); closeSheet(); S.nav = [{ v: 'home' }];   // 先收乾淨：外殼的返回會先問這一頁還有沒有疊著的東西，有的話只退一步
+    const on = !!S.chat; stopChat(); address(); closeViewer(); closeSheet(); S.nav = [{ v: 'home' }];   // 先收乾淨：外殼的返回會先問這一頁還有沒有疊著的東西，有的話只退一步
     if (directRoute && W?.back && ['wos-parked', 'wos-covered'].some(x=>document.documentElement.classList.contains(x))) return;   // 人已經在看別的頁（還在打開時就離開了）：外殼的返回收的是最上面那一頁，不能動它；回到這裡時再重新打開
     if (directRoute && W?.back) { if (on) W.back(); if (say) setTimeout(() => { TOPW?.WarmthOS.toast?.(say); }, 480); return; }   // on：自己按了退出、伺服器也剛好說你不在了，只退一次
     render(); if (S.listW) S.listW.now(); if (say) toast(say);
@@ -589,7 +591,7 @@
       }
       else sessionStorage.removeItem(draftKey(C)+'.seat');
     } catch { /* A tab may have storage disabled. */ }
-    S.nav.push({ v: 'chat', id: id }); render(true);
+    address(id); S.nav.push({ v: 'chat', id: id }); render(true);
     // 上次看到的先畫出來（等擴充載入完，卡片才不會閃成一行字）；連不上就留在這一份，連上再換成伺服器的
     C.kept = lastly(x=>x.room(id)).then(async old=>{
       if (old) await extDone;
@@ -1130,7 +1132,7 @@
           closeSheet();toast('原提問或授權已變更，請重新選擇');return;
         }
         C.reply=to.ref.id;
-        selectDirect(C,to);paintReply(C);closeSheet();setPanel('');C.dom.inp.focus();
+        selectDirect(C,to);paintReply(C);closeSheet();ext.over?.close(true);setPanel('');C.dom.inp.focus();
       },e=>{
         if (!current()) return;
         if (/^LINK_/.test(e.code||'')) {closeSheet();fail(e);return;}
@@ -1150,7 +1152,7 @@
     paintDirect(C);
   }
   function paintDirect(C) {
-    const chip=C.dom?.direct,to=C.toGuest;
+    const chip=C.dom?.direct,to=C.editing?null:C.toGuest;   // 正在改別的句子：先收著，改完再出現
     if(!chip) return;
     chip.hidden=!to;
     clear(chip);
@@ -1161,7 +1163,7 @@
     chip.setAttribute('aria-label','取消點名 · '+directName(to));
     add(chip,[el('span',null,[el('strong',{text:title+' · '+to.name}),
       el('small',{text:(to.owner===uid()?'你':memName(to.owner))+'帶來 · 全群可見'})]),
-      el('b',{'aria-hidden':'true',text:'×'})]);
+      svg('x')]);
   }
   function questionSeats(C) {
     if (!C || S.chat !== C || C.info?.kind !== 'group') return [];
@@ -1252,7 +1254,7 @@
   function sendText() {
     var C = S.chat; if (!C || !C.dom) return; var v = C.dom.inp.value.trim(); if (!v) return;
     const to=C.toGuest;
-    if (to&&!directReady(C,to)) {
+    if (to&&!C.editing&&!directReady(C,to)) {
       paintDirect(C);scope(C).catch(()=>{});
       return toast('點名尚未確認，請檢查授權或重新選擇角色');
     }
@@ -2834,8 +2836,9 @@
     each(ext.menus,{C,m,push,items,valid,resolveTarget});
     if (!['text','voice','asset','image','sticker','bot','card'].includes(m.kind)) return;
     const to=followTarget(C,m);
-    if (to) push('問同一位角色',()=>askSame(C,to,valid),{id:'ask-same',icon:'spark'});
-    if (m.room===C.id) push('引用',()=>{
+    if (to) push('問同一位角色',()=>askSame(C,to,valid),{id:'ask-same',icon:'circle-help'});
+    if (m.room===C.id) push('引用',async()=>{
+      if (!await uncover(C,m)) return;
       C.reply=m.id;
       if (C.toGuest) selectDirect(C,{...C.toGuest,ref:null});
       emit('quote',C);
@@ -2851,6 +2854,12 @@
       await manage(m.id,'pin'); await scope(C);
     },{id:'pin',icon:'pin'});
   }
+  /** 訊息串最上面那一則：引用、編輯、多選都在下面那一間做。先把蓋著的收起來；很久以前的那一則再找回來 */
+  async function uncover(C,m) {
+    ext.over?.close(true);
+    if (!C.msgs.includes(m)) await locate(m.id);
+    return S.chat===C;
+  }
   /** 這一則變了（表情、編輯、書籤…）：只重做它 */
   function touch(m) { const C=S.chat; if (!C) return; delete C.nodes['m'+m.id]; paintList(); emit('changed',m); }
   async function saved() {
@@ -2865,6 +2874,7 @@
   function paintReply(C) {
     if (C.editing?.recalled) ext.edit?.stop(C);
     shOpen?.checkSource?.();
+    paintDirect(C);
     const e=C.editing, to=e?null:C.toGuest, bar=C.dom?.reply;
     const m=e || (to?.ref?directSource(C,to):C.msgs.find(m=>m.id===C.reply && !m.recalled));
     if (to?.ref && !m) {   // 點名那一句對不上了：留著說明，不悄悄變成沒有引用
@@ -3168,7 +3178,7 @@
     on:(name,fn)=>{(ext.subs[name] ||= []).push(fn);}, emit, each,
     el,add,clear,svg,av,groupAv,iconBtn,topbar,kv,sw,rowBtn,action,toggle,section,gateView,
     toast,fail,run,openSheet,closeSheet,confirmSheet,editSheet,pickSheet,copyText,ls,uid,top,go,back,render,
-    openRoom,leaveToHome,dropFrom,refreshInfo,patchRoom,loadFriends,setPanel,setInfo,memName,chatTitle,roomName,isMine,summary,reference,jumpTo,manage,findMsg,touch,locate,toLatest,sendText,buildMsg,dressed,sepNode,report,
+    openRoom,leaveToHome,dropFrom,refreshInfo,patchRoom,loadFriends,setPanel,setInfo,memName,chatTitle,roomName,isMine,summary,reference,jumpTo,manage,findMsg,touch,locate,uncover,toLatest,sendText,buildMsg,dressed,sepNode,report,
     queue,deliver,onIncoming,paintList,paintHead,paintReply,markRead,grow,draft,draftKey,scope,formatted,messageActions,media,together,calls,
     payLoad,payTx,money,pkDone,dayLabel,ago,hm,stickerChar,sendImage,openViewer,
     /** 訊息外觀變了：全部重做一次 */

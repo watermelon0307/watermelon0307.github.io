@@ -120,7 +120,7 @@ export function openFriend(stage, { id, ask } = {}) {
           row({ key: 'bg', title: '聊天背景', value: wall || '預設', onclick: stage.run(async () => { await setBackground(stage, await room()); await paper(true); }) }),
           row({ key: 'find', title: '查找聊天記錄', onclick: stage.run(async () => { const I = meAs(); await go(stage, 'search', { room: await room(), people: [{ id: I.id, name: I.nickname, avatar: I.avatar, me: true }, { id, name: nameOf(f), avatar: f.avatar }] }); }) }))),
 
-        section('權限', { key: 'may' }, list(!old && switchRow({ key: 'a', title: '允許查看動態', on: f.see_me, onchange: (on) => set({ see_me: on }) }), f.data !== undefined && switchRow({ key: 'e', title: '允許查看資料', sub: '個人空間、名片、坑單與狀態', on: f.data, onchange: (on) => set({ data: on }) }), !old && switchRow({ key: 'b', title: '查看對方動態', on: f.see_them, onchange: (on) => set({ see_them: on }) }),
+        section('權限', { key: 'may' }, list(!old && switchRow({ key: 'a', title: '允許查看動態', on: f.see_me, onchange: (on) => set({ see_me: on }) }), f.data !== undefined && switchRow({ key: 'e', title: '允許查看資料', sub: f.data ? '個人空間、名片、坑單與狀態' : '只看得到公開的內容', on: f.data, onchange: (on) => set({ data: on }) }), !old && switchRow({ key: 'b', title: '查看對方動態', on: f.see_them, onchange: (on) => set({ see_them: on }) }),
           switchRow({ key: 'c', title: '允許傳訊息', on: f.messages, onchange: (on) => set({ messages: on }) }), switchRow({ key: 'd', title: '允許邀請入群', on: f.invites, onchange: (on) => set({ invites: on }) }))),
 
         !old && section(null, { key: 'share' }, list(row({ title: '推薦給朋友', value: f.card === false ? '對方未開放' : '', disabled: f.card === false, onclick: () => shareCard(stage, { t: 'person', id }, '', { title: '推薦給' }) }))),

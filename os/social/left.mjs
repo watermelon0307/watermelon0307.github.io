@@ -22,10 +22,11 @@ async function wipe({ at, id }) {
   for (const k of [at, ...alts.map((a) => 'idn:' + a + ':')].map((p) => p + BELL)) {
     const o = json(k); if (Array.isArray(o?.list) && o.list.some((e) => e?.kind === 'friend')) localStorage[k] = JSON.stringify({ ...o, list: o.list.filter((e) => e?.kind !== 'friend') });
   }
-  for (const s of [at ? '~acct-' + at.slice(5, -1) : '', ...alts.map((a) => '~' + a)]) { await empty('warmth-social' + s, id); await empty('warmth-files' + s); }
+  for (const s of [at ? '~acct-' + at.slice(5, -1) : '', ...alts.map((a) => '~' + a)]) { await empty('warmth-social' + s, id); await empty('warmth-files' + s); await empty('warmth-dav' + s); }
 }
 
-/** 資料庫的樣子見 media.mjs；檔案庫下載過的檔案（warmth-files，見 mini/files-store.mjs）整份清掉，伺服器都有 */
+/** 資料庫的樣子見 media.mjs；檔案庫下載過的檔案（warmth-files，見 mini/files-store.mjs）整份清掉，伺服器都有。
+    筆記的 WebDAV（warmth-dav，見 mini/notes-dav.mjs）只清同步紀錄：裡面有朋友寫的頁名。網址和帳密是自己的，留著 */
 async function empty(name, id) {
   const db = await new Promise((ok) => {
     const r = window.__ywIdbRaw.open.call(indexedDB, name); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
@@ -36,6 +37,7 @@ async function empty(name, id) {
     await new Promise((ok, no) => {
       const t = db.transaction([...db.objectStoreNames], 'readwrite'); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error);
       if (db.objectStoreNames.contains('f')) { t.objectStore('f').clear(); return; }
+      if (db.objectStoreNames.contains('d')) { t.objectStore('d').openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { c.update({ ...c.value, was: {}, pics: {} }); c.continue(); } }; return; }
       const kv = t.objectStore('kv');
       for (const p of ['last:' + id, 'mini:' + id, 'room:' + id, 'faces:' + id, 'th:', 'forge:']) kv.delete(IDBKeyRange.bound(p, p + '\uffff'));
       t.objectStore('blob').clear(); t.objectStore('face').clear();

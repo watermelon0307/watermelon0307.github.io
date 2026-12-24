@@ -3739,7 +3739,13 @@
     // 靈動島用：正在看哪段聊天（不重複跳提示）、點提示直接打開那段聊天
     inst.__viewingConv = function () { var c = inst.state.view === 'chat' && convOf[inst.state.who]; return c ? c.id : null; };
     // 已經開著同一段聊天就不再開一次（再開會把你正在打的字清掉；從角色設定回聊天時，晚到的「打開這段聊天」常會撞上）
-    inst.__openConv = function (id) { var k = keyOfConv[id]; if (!k) return false; if (!(inst.state.view === 'chat' && inst.state.who === k)) inst.openChat(k); return true; };
+    inst.__openConv = function (id) { var k = keyOfConv[id];
+      if (!k) {   // 不是一對一：AI 群聊在自己的那一頁（點群裡訊息的橫幅、通知中心）
+        if (!inst.__inboxGroups?.some(function (g) { return g.id === id; })) return false;
+        try { sessionStorage.setItem('warmth.group.open', id); } catch (e) { return false; }
+        W.go('Group.html'); return true;
+      }
+      if (!(inst.state.view === 'chat' && inst.state.who === k)) inst.openChat(k); return true; };
     // 微信風格（wx.js）用：真的對話、角色與對應表
     inst.__live = { convOf: convOf, charOf: charOf, keyOfConv: keyOfConv, reload: function () { return load(); } };
     // 親情線的角色（data.familyLock，例如大肥魚）：聊天室頂端好感度的等級名稱用親情版；原本那組的「心動／摯愛」是戀愛向

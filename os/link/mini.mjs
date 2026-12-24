@@ -14,7 +14,11 @@ export default function (X) {
     const { MiniHost } = await import('../mini/host.mjs'); if (X.S.chat !== C) return null;
     await style();
     // 頻道裡的小程式屬於整個群組
-    return (stage) => (host && host.stage === stage ? host : (host = new MiniHost({ stage, room: C.id, info: C.info, chat: { sent: () => C.watcher?.now(), jump: (msg, room) => { X.over.close(true); if (room !== C.id) { X.openRoom(room); X.S.chat.want = { msg }; } else X.locate(msg).catch(X.fail); } } })));
+    return (stage) => (host && host.stage === stage ? host : (host = new MiniHost({ stage, room: C.id, info: C.info, chat: { sent: () => C.watcher?.now(), jump: (msg, room) => { X.over.close(true); if (room !== C.id) { X.openRoom(room); X.S.chat.want = { msg }; } else X.locate(msg).catch(X.fail); },
+      // 聊天室的 AI：paused 還有人沒同意（讀不到、不會回）· say 帶一段話回到輸入框，要不要送出由使用者決定 · invite 沒有 AI 的時候先邀請
+      paused: () => !!C.scope && !C.scope.enabled,
+      say: (text) => { X.over.close(true); const i = X.S.chat === C && C.dom?.inp; if (!i) return; i.value = (i.value.trim() ? i.value.replace(/\s*$/, '\n') : '') + text; X.draft(C, i.value); X.setPanel(''); X.grow(); i.focus(); },
+      invite: () => { X.over.close(true); X.call('guest-new'); } } })));
   };
   /** 聊天裡直接用的那一份資料：開一次，之後都是同一個；離開聊天室就關掉 */
   X.miniLive = (key) => {
