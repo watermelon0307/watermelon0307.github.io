@@ -12,7 +12,7 @@ const CASES = ['第七封潮信', '消失的首映', '玻璃花房的雪'];
 // 圖示、人數、多久、一句玩法。only：direct 只在兩個人的聊天、group 只在群組
 const GAMES = [
   { id: 'draw', name: '你畫我猜', icon: 'brush', tone: 't3', who: '2–16 人', long: '15 分鐘', line: '一個人畫，其他人搶答。', pick: (d) => ['玩法', [['guess', '經典'], ['quick', '35 秒快畫'], ...(d ? [] : [['classic', '傳話接力']])]], hint: { classic: '傳話接力要 4 個人以上。' } },
-  { id: 'kitchen', name: '雙人廚房', icon: 'chef-hat', tone: 't1', who: '2 人', long: '10 分鐘', line: '各煮一道菜，一起裝滿港邊的便當。', only: 'direct', pick: () => ['關卡', PLAY.kitchen[1].map((t, i) => [i, t])] },
+  { id: 'kitchen', name: '雙人廚房', icon: 'chef-hat', tone: 't1', who: '2 人', long: '10 分鐘', line: '潮汐食堂：各煮一道菜，一起裝滿港邊的便當。', only: 'direct', pick: () => ['關卡', PLAY.kitchen[1].map((t, i) => [i, t])] },
   { id: 'farm', name: '晴田小舖', icon: 'store', tone: 't2', who: '2 人', long: '10 分鐘', line: '一起種菜，把訂單出完。', only: 'direct' },
   { id: 'bake', name: '月台烘焙屋', icon: 'cake', tone: 't5', who: '2 人', long: '10 分鐘', line: '輪流備料，趕在列車開走前出爐。', only: 'direct' },
   { id: 'canal', name: '引水花園', icon: 'droplets', tone: 't0', who: '2 人', long: '10 分鐘', line: '一起轉動水道，讓花園都喝到水。', only: 'direct' },

@@ -22,7 +22,7 @@ export function openBinders(stage) {
 export function openBinder(stage, { id } = {}) {
   return stage.push((v) => {
     const src = id && piece(id); if (id && !src) { v.draw(() => empty({ title: '這本卡冊已經刪掉了' })); return; } const d = src ? { ...src.d } : { c: '#5F7FB0' }; let name = src?.title || '卡冊', cards = (src?.x.c || []).map((x) => [...x]), at = 0;
-    const f = draft(stage, v, { id, t: 'card', title: () => name, d, more: () => ({ c: cards.length ? cards : null }) }), changed = () => { f.touch(); v.redraw(); }; if (!src) { f.dirty = true; f.touch(); }
+    const f = draft(stage, v, { id, t: 'card', title: () => name, d, more: () => ({ c: cards.length ? cards : null }) }), changed = () => { f.touch(); v.redraw(); };   // 新的一本放了東西、改了名稱或顏色才存，只是打開看看不會留下空卡冊
     v.title(h('button.bg-name', { onclick: async () => { const t = await stage.ask({ title: '名稱', value: name, max: 20, allowEmpty: false }); if (t) { name = t; f.touch(); v.el.querySelector('.bg-name span').textContent = t; } } }, h('span', { 'data-no-hans': '' }, name)));
     v.right(iconBtn('share', '分享', async () => { f.dirty = true; const pid = await f.save(); ship(stage, { id: pid, name, make: () => shoot(h('div.sf-shot', sheet(cards, at)), { bg: true }) }); }), iconBtn('more', '更多', (e) => stage.menu(e.currentTarget, [{ icon: 'palette', label: '封面顏色', run: () => { const s = stage.sheet({ title: '封面顏色', body: () => swatches(d.c, (c) => { d.c = c; f.touch(); s.redraw(); }) }); } }, { icon: 'trash', label: '刪除卡冊', bad: true, run: () => f.drop() }])));
     const imgs = () => new Set(cards.flatMap((x) => [x[0], x[1]]).filter(Boolean)).size;

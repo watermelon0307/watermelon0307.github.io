@@ -10,7 +10,7 @@ test('單價乘數量，加運費，減退款', () => { assert.deepEqual(spent(g
 test('退得比花得多：是負的，不會變成零', () => { const [t] = tally([g({ state: 'out', cost: 500, back: 800 })]); assert.equal(t.all, -300); assert.equal(show(t.all), '−NT$ 300'); });
 test('幣別各算各的，沒填匯率就說缺哪一種', () => {
   const r = tally([g({ cost: 300 }), g({ cost: 1100, cur: 'JPY' }), g({ cost: 9.9, cur: 'USD' })]); assert.deepEqual(r.map((x) => [x.cur, x.all]).sort(), [['JPY', 1100], ['TWD', 300], ['USD', 9.9]]);
-  assert.deepEqual(into(r, 'TWD', { JPY: .21 }), { sum: 531, miss: ['USD'] }); assert.deepEqual(into(r, 'TWD', { JPY: .21, USD: 32.5 }), { sum: 852.75, miss: [] });
+  assert.deepEqual(into(r, 'TWD', { JPY: .21 }), { sum: 531, miss: ['USD'] }); assert.deepEqual(into(r, 'TWD', { JPY: .21, USD: 32.5 }), { sum: 853, miss: [] });
 });
 test('願望、不收了、待確認不算；預購與待到貨已經付錢，算', () => assert.equal(tally([g({ cost: 1, state: 'want' }), g({ cost: 2, state: 'drop' }), g({ cost: 4, state: 'wait' }), g({ cost: 8, state: 'hold' }), g({ cost: 16, state: 'doing' })])[0].all, 24));
 test('這個月、今年；沒寫日期的不混進去，另外數', () => {
@@ -22,7 +22,7 @@ test('打進來的字', () => { assert.equal(readMoney('NT$ 1,280'), 1280); asse
 test('預算', () => { assert.equal(used(150, 100), 1.5); assert.equal(used(10, 0), null); });
 test('件數和筆數分開；外幣各寫各的，填了匯率就合在一起', () => {
   const l = [g({ cost: 100, num: 3 }), g({ cost: 1100, num: 2, cur: 'JPY' }), g({ cost: 9.9, cur: 'USD' })], r = tally(l); assert.deepEqual(r.map((x) => [x.cur, x.n, x.num]).sort(), [['JPY', 1, 2], ['TWD', 1, 3], ['USD', 1, 1]]);
-  assert.equal(total(r, 'TWD', { JPY: .21, USD: 32 }), 'NT$ 1,078.8'); assert.equal(total(r, 'TWD', { JPY: .21 }), 'NT$ 762＋US$ 9.9'); assert.equal(total(tally([g({ cost: 5, cur: 'JPY' })]), 'TWD'), '¥ 5'); assert.equal(total([], 'TWD'), '');
+  assert.equal(total(r, 'TWD', { JPY: .21, USD: 32 }), 'NT$ 1,079'); assert.equal(total(r, 'TWD', { JPY: .21 }), 'NT$ 762＋US$ 9.9'); assert.equal(total(tally([g({ cost: 5, cur: 'JPY' })]), 'TWD'), '¥ 5'); assert.equal(total([], 'TWD'), '');
 });
 test('主要幣別：自己選的優先，沒選就用最常買的那一種，不認得的幣別不當真', () => {
   const l = [g({ cost: 9000 }), g({ cost: 1, cur: 'JPY' }), g({ cost: 1, cur: 'JPY' })]; assert.equal(mainOf(null, l), 'JPY'); assert.equal(mainOf({ cur: 'TWD' }, l), 'TWD'); assert.equal(mainOf({ cur: 'XXX' }, l), 'JPY'); assert.equal(mainOf({}, []), 'TWD'); assert.equal(rateOf('JPY', 'TWD', { JPY: '0.21' }), .21); assert.equal(rateOf('JPY', 'TWD'), 0);

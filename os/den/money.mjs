@@ -45,8 +45,8 @@ export function tally(list, span = '') {
 }
 /** 換成同一種幣別。rates＝{ JPY: 0.21 }：一日圓等於幾個 main。回傳 { sum, miss:[沒填匯率的幣別] } */
 export function into(rows, main, rates = {}) {
-  let sum = 0; const miss = [];
-  for (const r of rows) { const k = rateOf(r.cur, main, rates); if (k) sum += Math.round(r.all * k * 100); else miss.push(r.cur); }
+  let sum = 0; const miss = [], unit = 10 ** (2 - (MONEY[main]?.[2] ?? 2));   // 換算出來的照那種幣別的習慣：新臺幣、日圓沒有小數；本來就是這種幣別的照填的算
+  for (const r of rows) { const k = rateOf(r.cur, main, rates); if (k) sum += r.cur === main ? Math.round(r.all * 100) : Math.round(r.all * k * 100 / unit) * unit; else miss.push(r.cur); }
   return { sum: sum / 100, miss };
 }
 /** 哪一種幣別當主要的：自己選過的；沒選就是筆數最多的那一種。每一頁都問這裡，不會一頁寫新臺幣、另一頁寫日圓 */
