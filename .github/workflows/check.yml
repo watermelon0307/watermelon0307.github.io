@@ -187,6 +187,8 @@ jobs:
           # 快捷中心：備註、簽名、換主題、手勢、指令、快捷鍵、工作流、虹幣浮球
           node tools/quick-test/quick.test.mjs
           node tools/quick-test/quick.e2e.mjs
+          node tools/quick-test/ta-world.e2e.mjs
+          VIEW=pad node tools/quick-test/ta-world.e2e.mjs
           node --check os/chat-cover.js
           node tools/check/chat-cover.e2e.mjs
           node --check os/chat-prose.js

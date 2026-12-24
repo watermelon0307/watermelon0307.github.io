@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-24-v1721-one-coin";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-24-v1722-ta-world";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -335,7 +335,7 @@ const CHAT_REOPEN = [
   ["os/chat-files.js", "os/chat-files.css", "os/chat-docs.js"],
   ["os/chat-forms.js", "os/chat-forms.css"],
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
-  ["os/quick-chat.js", "os/quick-chat.css", "os/quick-list.js", "yw-quick-core.js", "yw-quick.css"],
+  ["os/quick-chat.js", "os/quick-chat.css", "os/quick-list.js", "yw-quick-core.js", "yw-quick.css", "os/ta-world.js", "os/ta-world.css"],
   ["os/chat-call.js", "os/chat-call.css"],
   ["os/chat-gift.js", "os/chat-gift.css"],
   ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css", VOICE_OUTPUT],
@@ -462,7 +462,7 @@ const SHELL_LIST = [
   "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-chapters.css", "os/chat-chapters.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
-  "yw-quick-core.js", "yw-quick.css", "yw-quick.js", "os/quick-chat.js", "os/quick-chat.css", "os/quick-list.js",
+  "yw-quick-core.js", "yw-quick.css", "yw-quick.js", "os/quick-chat.js", "os/quick-chat.css", "os/quick-list.js", "os/ta-world.js", "os/ta-world.css",
   "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-clip.js", "yw-pay-ask.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
   "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
@@ -639,9 +639,9 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-24-v1721-one-coin";
+const STARTUP_VERSION = "2026-12-24-v1722-ta-world";
 const STARTUP_COPIES = [
-  ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
+  ["os/char-plus.js",16397,"db575c87c1c222d24be8a6540efccf41eb5169a2d7570315235114331ac38221"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
   ["os/shop-chat.js",3511,"991ad0da895b49e194fe3755432199419452e017a824135106c820d1d298661f"],
   ["os/snoop-chat.js",3772,"3e610349a4d94bd1f5ba8c202e4bc7ca70b245d2f021ca18b0a6cd149e964ced"],

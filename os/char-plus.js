@@ -1,5 +1,6 @@
 /* 角色加強（WARMTH OS · 聊天）
-   - 資料卡（點聊天室上面的頭像）多一個「養成模式」開關：關掉＝通話、視訊、紅包、看手機都不用等親密度解鎖（TA 把手機設成要先問過的話，還是要先問）
+   - 資料卡（點聊天室上面的頭像）的「TA 的世界」按鈕：角色的功能分類收在 os/ta-world.js 那張面板裡，動作和副標由這裡的 v.grow 給
+   - 「養成模式」開關：關掉＝通話、視訊、紅包、看手機都不用等親密度解鎖（TA 把手機設成要先問過的話，還是要先問）
    - 「新角色」按鈕打開角色創建（Create.html）
    - 角色創建完成後：自動打開跟 TA 的聊天室（共用 WOS.conversationIntent）
    需要 adapters.js 的真資料（inst.__live）。 */
@@ -76,6 +77,14 @@
       W.go('Create.html');
     }
 
+    // ---------- TA 的世界 ----------
+    function openWorld() {
+      (W.taWorld ? Promise.resolve() : W.loadScript('ta-world.js')).then(function () {
+        if (!W.taWorld) throw new Error('「TA 的世界」沒有載入成功，請再按一次');
+        return W.taWorld.open(inst);
+      }).catch(function (e) { flash((e && e.message) || '打不開，請再按一次'); });
+    }
+
     var orig = inst.renderVals;
     inst.renderVals = function () {
       var v = orig.apply(this, arguments);
@@ -122,6 +131,8 @@
         v.grow.ledBg = led ? '#34C759' : 'rgba(255,255,255,.18)';
         v.grow.ledKx = led ? 'translateX(20px)' : 'none';
         v.grow.ledToggle = function () { if (!ch || !LA) { flash('要從餘溫主畫面打開才能用'); return; } var on = !LA.perm(ch.id); LA.setPerm(ch.id, on); refresh(); flash(on ? '好，之後你說花了多少，' + (ch.name || 'TA') + ' 會幫你記' : '關了：' + (ch.name || 'TA') + ' 不會幫你記帳'); };
+        // TA 的世界（os/ta-world.js，按了才載）：上面這些入口和開關都收在那張分類面板裡，資料卡只留這一顆
+        v.world = { has: !!ch, sub: '形象、劇情、生活和權限，都在這裡', go: openWorld };
         v.newChar = openCreate;
       } catch (e) { /* 原型模式沒有真資料 */ }
       return v;

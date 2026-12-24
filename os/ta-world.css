@@ -1,0 +1,35 @@
+/* TA 的世界（os/ta-world.js）。底、顏色、按鈕共用快捷面板的 yw-quick.css，這裡只管分類版面。 */
+.yq.tw .yq-card { max-height: min(86%, 780px); }
+.tw-top { flex: none; padding: 8px 0 0; }
+.tw-h { padding: 0 60px 0 22px; }
+.tw-h b { display: block; font-size: 20px; line-height: 28px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-h span { display: block; font-size: 12.5px; line-height: 18px; color: var(--q-ink2); }
+.tw-h i { margin-left: 4px; font-style: normal; color: var(--q-ink3); }
+.tw-tabs { position: relative; display: flex; gap: 8px; padding: 14px 18px 12px; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--q-line); }
+.tw-tabs::-webkit-scrollbar { display: none; }
+.yq.tw .yq-body { position: relative; padding-top: 0; }
+.tw-sec { padding-top: 18px; }
+.tw-sec h3 { margin: 0 4px 10px; font-size: 14px; line-height: 20px; font-weight: 650; color: var(--q-ink2); }
+.tw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.yq .tw-it { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 64px; padding: 10px 12px; border-radius: 18px; background: var(--q-fill); transition: background .16s; }
+.tw-it > svg { width: 23px; height: 23px; color: var(--q-acc); }
+.tw-it > span { min-width: 0; }
+.tw-it b { display: block; font-size: 14.5px; line-height: 20px; font-weight: 600; }
+.tw-it small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--q-ink2); overflow-wrap: anywhere; }
+.tw-perm { padding: 2px 14px; border-radius: 20px; background: var(--q-fill); }
+.tw-perm .yq-tg small { color: var(--q-ink2); }
+.tw-perm .chev { width: 16px; height: 16px; color: var(--q-ink3); }
+@media (hover: hover) { .yq .tw-it:hover { background: var(--q-fill2); } }
+.yq .tw-it:active { background: var(--q-fill2); }
+/* 平板、電腦：不是靠右的窄條，放寬置中，一列三格 */
+@media (min-width: 700px) {
+  .yq-s.tw:not(.yq-strip) .yq-dim { background: var(--q-dim); }
+  .yq-s.tw:not(.yq-strip) .yq-card { left: 24px; right: 24px; top: auto; bottom: 24px; width: auto; max-width: 740px; max-height: min(86%, 820px); margin: 0 auto; transform: translateY(calc(100% + 40px)); }
+  .yq-s.tw:not(.yq-strip).in .yq-card { transform: none; }
+  .tw-h { padding-left: 28px; }
+  .tw-tabs { padding-left: 24px; padding-right: 24px; }
+  .yq.tw .yq-body { padding-left: 24px; padding-right: 24px; }
+  .tw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+}
+/* 很窄（小手機、字放大）：一列一格，字不擠 */
+@media (max-width: 339px) { .tw-grid { grid-template-columns: minmax(0, 1fr); } }

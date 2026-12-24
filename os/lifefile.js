@@ -403,7 +403,7 @@
   function relCard() {
     const r = S.d.growth && S.d.growth.relationship;
     if (!r || (S.d.engine || {}).npc) return '';
-    if (!r.enabled) return card('和你的關係', 'record', empty({ t: '關係成長關著', p: '這位角色的「關係成長」關著：你們的關係不會一階一階往前走。要打開，到聊天室點 TA 的頭像，在資料卡裡打開「關係成長」。', a: ['chat', '回到和 TA 的聊天'] }));
+    if (!r.enabled) return card('和你的關係', 'record', empty({ t: '關係成長關著', p: '這位角色的「關係成長」關著：你們的關係不會一階一階往前走。要打開，到聊天室點 TA 的頭像，在「TA 的世界」打開「養成模式」。', a: ['chat', '回到和 TA 的聊天'] }));
     if (!r.started) return card('和你的關係', 'record', empty({ t: '你們還沒開始累積', p: '在私聊說過話之後，這裡會記下你們的關係走到哪一步。', a: A_CHAT }));
     const names = r.stageNames || [], cur = Math.max(0, Math.min(names.length - 1, +r.stage || 0));
     let h = '<ol class="lf-steps" aria-label="關係的階段">' + names.map((n, i) => '<li class="' + (i < cur ? 'done' : i === cur ? 'on' : '') + '"' + (i === cur ? ' aria-current="step"' : '') + '><i aria-hidden="true"></i><span>' + esc(n) + '</span></li>').join('') + '</ol>';

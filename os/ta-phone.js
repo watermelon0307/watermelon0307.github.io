@@ -185,8 +185,13 @@
     receive(api(cpath()), function (c) { ch = c; paint(); }, function () { /* 只用來看養成模式，拿不到就算了 */ });
     receive(api(cpath('/phone')), function (r) {
       P = seen(r); paint();
-      if (r && r.privacy && !r.privacy.locked) loadExtras();
+      if (r && r.privacy && !r.privacy.locked) { loadExtras(); openWanted(); }
     }, function (e) { err = (e && e.status === 404) ? '找不到這位角色' : ((e && e.message) || '打不開'); paint(); });
+  }
+  // 聊天室「TA 的世界 → 角色日記」：sessionStorage「warmth.taphone.app」＝要直接翻開的 App，用過就拿掉；鎖著的照那個 App 自己的規則說明
+  function openWanted() {
+    var id = ''; try { id = sessionStorage.getItem('warmth.taphone.app') || ''; sessionStorage.removeItem('warmth.taphone.app'); } catch (e) { id = ''; }
+    if (id && id !== app) openApp(id);
   }
   function loadExtras() {
     if (xBusy) return;
@@ -1490,7 +1495,7 @@
     var locked = (P.apps || []).some(function (a) { return a.state === 'locked'; });
     var notes = [];
     if (P.privacy.enabled) notes.push(esc(name()) + ' 把手機設成要先問過才能看。');
-    if (locked && growOn()) notes.push('有些 App 要你們更親近才打得開（點一下看還差什麼）。在聊天室的資料卡關掉「養成模式」，這些 App 就不用等關係解鎖；不過 TA 設了「要先問過」的話，還是要先問 TA。');
+    if (locked && growOn()) notes.push('有些 App 要你們更親近才打得開（點一下看還差什麼）。在聊天室點 TA 的頭像，到「TA 的世界」關掉「養成模式」，這些 App 就不用等關係解鎖；不過 TA 設了「要先問過」的話，還是要先問 TA。');
     notes.push('這是 ' + esc(name()) + ' 在餘溫裡的手機，不是任何人真實的手機：標「AI 生成」的是 AI 依 TA 的設定和今天的行程寫的；標「依資料整理」的是你們真的聊過、真的發生的紀錄' + (app === 'calendar' ? '；標「作者設定」的是角色設定裡寫的（像 TA 的生日）' : '') + '。');
     return '<div class="tp-below">' + out + notes.map(function (t) { return '<p>' + t + '</p>'; }).join('') + '</div>';
   }
@@ -1574,7 +1579,7 @@
     receive(api(cpath('/phone')), function (r) {
       if (r.privacy.locked) discard();
       P = seen(r); paint();
-      if (!r.privacy.locked) loadExtras();
+      if (!r.privacy.locked) { loadExtras(); openWanted(); }
     }, function () { discard(); err = '無法確認查看權限，請重試。'; paint(); });
   }
   function coolTick() {
@@ -1691,6 +1696,7 @@
         if (app === 'calendar' && CAL) refreshCalendar();
         if (app === 'feed' && FD) openFeed(FD.tab);
         if (app === 'directory') openDirectory(directory && directory.mode);
+        openWanted();
       }
     }, function () { discard(); err = '無法確認查看權限，請重試。'; paint(); });
   }

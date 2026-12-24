@@ -248,12 +248,12 @@ async function run(w, h, full) {
   await mf.evaluate(() => WOS.instance().setState({ prof: true }));
   const card = mf.locator('[role="dialog"][aria-label$=" 的資料卡"]');
   await card.waitFor({ timeout: 10000 });
-  const btn = card.locator('button[aria-label^="生命檔案"]');
+  await sleep(600); await card.locator('button[aria-label^="TA 的世界"]').click();
+  const btn = mf.locator('.yq-s.tw.in [data-q="it"][data-v="life"]');
   await btn.scrollIntoViewIfNeeded();
   await sleep(400);
-  ok(await btn.isVisible(), '聊天室資料卡有「生命檔案」（記憶館下面）');
-  const order = await mf.evaluate(() => { const d = document.querySelector('[role="dialog"][aria-label$=" 的資料卡"]'); const bs = [...d.querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label').split('：')[0]); return bs.indexOf('生命檔案') - bs.indexOf('記憶館'); });
-  eq(order, 1, '「生命檔案」緊接在「記憶館」後面');
+  ok(await btn.isVisible(), '聊天室資料卡 → TA 的世界，有「角色檔案」');
+  ok(/生命檔案/.test(await btn.innerText()), '副標寫著「生命檔案」，找得到原本的名字');
   if (full) await shot(p, tag + '-profile-card');
   // 從這裡開始記：外殼收到的 /api 請求、模型的每一次呼叫（/life 只會讀 llm.get().name 判斷有沒有接上模型，那不算呼叫）
   await p.evaluate(() => {

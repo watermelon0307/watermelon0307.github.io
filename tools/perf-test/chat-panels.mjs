@@ -60,9 +60,11 @@ export async function verifyPanels(frame,baseline) {
       const offset=scroll?.scrollTop||0;
       await close();
       const second=await open();
-      const preserved=panel.firstElementChild===firstChild && (scroll?.scrollTop||0)===offset;
+      const top=scroll?.scrollTop||0;
+      const preserved=panel.firstElementChild===firstChild && top===offset;
       await close();
-      rows.push({name,children,content,first,second,preserved,offset});
+      rows.push({name,children,content,first,second,preserved,offset,
+        ...(preserved?{}:{same:panel.firstElementChild===firstChild,top,height:scroll?.scrollHeight})});   // 沒保留時寫出是重畫了還是捲動位置變了
     }
     // Switch both avatars in the already rendered rows. Verify that the
     // SVG really paints and that resetting a decoration removes its paths.

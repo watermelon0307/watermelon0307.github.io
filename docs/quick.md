@@ -9,6 +9,7 @@
 | `yw-quick-core.js`／`yw-quick.css` | 共用的資料、規則、面板元件（`window.YWQuick`）。外殼和聊天頁各載一份，讀同一份 localStorage |
 | `yw-quick.js` | 外殼（`window.YWQuickHub`）：快捷中心、全域搜尋、快捷鍵、工作流、記事本、剪貼簿、最近操作、小錢包、Rainbow Float |
 | `os/quick-chat.js`／`.css` | 聊天頁（`window.YWQuickChat`）：頂端簽名、工具列、八項快捷面板、名片、主題長條、切換角色、「變成…」 |
+| `os/ta-world.js`／`.css` | 聊天室點頭像 →「TA 的世界」：角色功能的分類面板，按了才載（見下面） |
 | `os/quick-list.js` | 消息列表的手勢、批量管理、分組（`window.YWQL`） |
 
 ## 存在哪裡
@@ -32,9 +33,19 @@
 - **工作流**會動設定的步驟直接換上並記住原值；會打開別的頁面、會花錢的只列出來，由使用者自己按。
 - **快捷鍵**在聊天以外的頁面只接管「全域搜尋」和「記事本」。Ctrl+T／N／W 在瀏覽器分頁裡會被瀏覽器拿走，加到主畫面後才有用。
 
+## TA 的世界（WORLD SPACE）
+
+資料卡（點聊天室上面的頭像）原本一長排的功能，收成一顆「TA 的世界」。資料卡只留它、角色設定、聊天設定和最下面的快捷鈕；**新功能不要再加回資料卡**，在 `os/ta-world.js` 的 `ITEMS` 加一列，或從別的檔案呼叫：
+
+`WOS.taWorld.add({ id, cat, n, sub, icon, go })`，`cat` 是 `me` 角色管理、`story` 劇情與探索、`life` 生活與社交、`perm` 功能管理與隱私權限。要開關就再給 `on(ctx)`。
+
+- 這支不存資料。動作、副標、開關照舊由 `char-plus.js`（`v.grow`）、`snoop-chat.js`、`shop-chat.js`、`mcp-chat.js` 給。
+- 名字照使用者定的分類，副標留原本的名字：角色檔案＝生命檔案、記憶海圖＝記憶館、特殊劇情＝病嬌模式、平行世界＝聊天頻道與分支、共享手機＝把手機給 TA 看。
+- 直接帶到這位角色的一次性鍵（sessionStorage，用過就拿掉）：`warmth.closet.char`（衣櫃）、`warmth.album.char`（相簿）、`warmth.taphone.app`＝`diary`（TA 的手機直接翻到日記；手機鎖著照舊要先問 TA）。
+
 ## 測試
 
-`node tools/quick-test/quick.test.mjs`（邏輯）、`node tools/quick-test/quick.e2e.mjs`（真的點按拖曳；CI 都會跑）。
+`node tools/quick-test/quick.test.mjs`（邏輯）、`node tools/quick-test/quick.e2e.mjs`（真的點按拖曳）、`node tools/quick-test/ta-world.e2e.mjs`（TA 的世界，`VIEW=pad` 是平板；CI 都會跑）。
 
 ## 還沒做、驗不到
 

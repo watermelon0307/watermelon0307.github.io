@@ -395,9 +395,14 @@
         if (s.tr && s.tr.who && s.tr.who !== 'me' && !keys[s.tr.who]) st.tr = Object.assign({}, s.tr, { who: 'me' });
         inst.setState(st);
         if (st.db && typeof inst.persist === 'function') setTimeout(function () { inst.persist(); }, 0);
+        // 聊天室「TA 的世界 → 角色裝扮」：sessionStorage「warmth.closet.char」＝角色 id，直接換到幫這位換裝；用過就拿掉
+        var want = ''; try { want = sessionStorage.getItem('warmth.closet.char') || ''; if (want) sessionStorage.removeItem('warmth.closet.char'); } catch (e) { want = ''; }
+        var one = want && list.filter(function (ch) { return String(ch.id) === want; })[0];
+        if (one && keys[keyOf(one)] && typeof inst.rmWho === 'function') { inst.setState({ pg: '', stack: [], sheet: '', tab: 'home' }); inst.rmWho(keyOf(one)); }
       });
     }
     apply(); refreshOn(apply);
+    document.addEventListener('wos:shown', function () { try { if (sessionStorage.getItem('warmth.closet.char')) apply(); } catch (e) { /* 略過 */ } });
   });
 
   // ============================================================
