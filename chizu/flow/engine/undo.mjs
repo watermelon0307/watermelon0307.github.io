@@ -65,7 +65,8 @@ function revert(entry, kept) { let n = 0; store.tx(`撤銷：${entry.label}`, ()
 /** 把一次執行改過的東西改回去 → { undone, kept:[說明], keys:[還原過的步驟] }。kept 是收不回來、或你改過所以沒動的 */
 export async function undoRun(record, { ctx } = {}) {
   await undoSaved(record.id); const log = await readUndo(record.id), outs = await readOuts(record.id), kept = [], keys = []; let undone = 0;
-  const steps = Object.entries(record.nodes || {}).filter(([, s]) => !s.undone && (s.status === 'done' || s.status === 'failed' || s.status === 'unknown')).sort((a, b) => String(b[1].startedAt || '').localeCompare(String(a[1].startedAt || '')));
+  // 從最後做的往回退。時間只記到秒，同一秒做的照開始的順序倒過來
+  const steps = Object.entries(record.nodes || {}).reverse().filter(([, s]) => !s.undone && (s.status === 'done' || s.status === 'failed' || s.status === 'unknown')).sort((a, b) => (Date.parse(b[1].startedAt) || 0) - (Date.parse(a[1].startedAt) || 0));
   for (const [key, state] of steps) {
     const node = record.flow?.nodes?.find((n) => n.id === parseKey(key).id), def = node && nodeType(node.type), mine = log.filter((e) => e.key === key).reverse(); let n = 0;
     if (state.child) { const child = await db.get('runs', state.child), r = child && (await undoRun(child, { ctx })); if (r) { undone += r.undone; kept.push(...r.kept); if (r.undone) keys.push(key); } continue; }   // 子流程改的東西記在它自己名下

@@ -35,12 +35,15 @@ const hasPlan = (t) => !!(t.look && t.preview);
 async function planOf(p, args) { if (!hasPlan(p.tool)) return null; try { const [v, ui] = await Promise.all([p.tool.preview(args, { card: true }), import('../core/ui/preview.mjs')]); Preview = ui.ToolPreview; return tidyPreview(v); } catch { return null; } }
 const Told = ({ p, view }) => (view ? html`<${Preview} value=${view} max=${8} />` : view === undefined && hasPlan(p.tool) ? null : html`<small>${p.tool.brief?.(p.args) || p.tool.title}</small>`);
 
+// 「不想活了」這種話：先把關心的卡片放出來，沒有就是 null
+async function careFor(t) { if (!t.trim()) return null; const kind = (await import('../text/care.mjs')).needsCare(t); return kind && { kind, Card: (await import('../modules/mood/reach.mjs')).CareCard }; }
+
 function Capture({ close, text0, as0, files0, date }) {
   const [text, set] = useState(text0 || settings.peek('cap.draft', '')), [as, setAs] = useState(as0), [plans, setPlans] = useState([]), [picks, setPicks] = useState({}), [views, setViews] = useState({ of: null, list: [] }), [files, setFiles] = useState([]), [busy, setBusy] = useState(false), ta = useRef(), box = useRef(), n = useRef(0), talk = useTalk({ value: text, set, who: 'capture' }), mic = talk.on;
   useEffect(() => { const t = setTimeout(() => { const el = ta.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 60); if (files0.length) add(files0); return () => clearTimeout(t); }, []);
   useLayoutEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, innerHeight * 0.4) + 'px'; } }, [text]);
   const plansOf = async (t) => { if (!t.trim()) return []; const { plan } = await import('../ai/rules.mjs'); return (await plan(t, date ? { date } : {})).filter((p) => p.tool.perm === 'create' && p.score >= 0.6); };
-  const think = useDebounced(async (t) => { const me = ++n.current, r = await plansOf(t); if (me === n.current) { setPlans(r); setPicks({}); } }, 160);
+  const [care, setCare] = useState(null), think = useDebounced(async (t) => { const me = ++n.current, [r, c] = await Promise.all([plansOf(t), careFor(t)]); if (me === n.current) { setPlans(r); setPicks({}); setCare(c); } }, 160);
   useEffect(() => { settings.set('cap.draft', text || undefined); think(text); }, [text]);
   useEffect(() => { let on = true; Promise.all(plans.map((p, i) => planOf(p, filled(p, i, picks)))).then((list) => on && setViews({ of: plans, list })); return () => { on = false; }; }, [plans, picks]);
   const add = async (list) => { for (const f of list) { const id = await blobs.put(f, { name: f.name }); setFiles((l) => [...l, { id, name: f.name, mime: f.type, size: f.size }]); } };
@@ -59,6 +62,7 @@ function Capture({ close, text0, as0, files0, date }) {
   };
   const key = (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && (isMac ? e.metaKey : e.ctrlKey)) { e.preventDefault(); save(); } };
   return html`<div class="sh-cap" ref=${box} onKeyDown=${key}><textarea ref=${ta} rows="2" value=${text} placeholder="告訴芝芝你想記下什麼……" aria-label="想記下的內容" onInput=${(e) => set(e.target.value)} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />
+    ${care && html`<${care.Card} kind=${care.kind} class="sh-cap-care" />`}
     ${files.length > 0 && html`<div class="sh-cap-fs">${files.map((f) => html`<span key=${f.id}>${f.mime?.startsWith('image/') ? html`<${Img} id=${f.id} />` : html`<${Icon} n="file" />`}<small>${f.name}</small><${IconBtn} n="x" size="s" label="移除" onClick=${() => { setFiles((l) => l.filter((x) => x.id !== f.id)); blobs.remove(f.id); }} /></span>`)}</div>`}
     ${auto && html`<div class="sh-cap-p">${plans.map((p, i) => html`<div key=${i} class="sh-plan"><span class="cz-row-ic t-cheese"><${Icon} n=${toolIcon(p.tool)} /></span><div><b>${p.args.title || p.text}</b><${Told} p=${p} view=${views.of === plans ? views.list[i] : undefined} />${(p.ask || []).map((q) => html`<${Question} key=${q.field} q=${q} value=${picks[i + q.field]} onPick=${(v) => setPicks((m) => ({ ...m, [i + q.field]: v }))} onDone=${() => !missing && save()} />`)}</div></div>`)}</div>`}
     <div class="sh-cap-as" role="radiogroup" aria-label="存成">${AS.filter(([k]) => k === 'auto' || (tools.has(TOOL[k]) && isOn(tools.get(TOOL[k]).module))).map(([k, l, ic]) => html`<button type="button" role="radio" key=${k} aria-checked=${as === k} class=${cx(as === k && 'is-on')} onClick=${() => { setAs(k); ta.current?.focus(); }}><${Icon} n=${ic} />${l}</button>`)}</div>

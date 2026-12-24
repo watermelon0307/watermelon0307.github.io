@@ -1,10 +1,12 @@
 // 把應用跑起來的外殼：主題、導覽、頁、對話框。尺寸看自己有多寬，不看螢幕，所以放在預覽框裡也對。
+//   only：只放一部分，給筆記用。'page' 是 page 那一頁（沒有導覽和標題），元件的編號就只有那個元件、跟著內容高
 //   <AppRunner app={物件、id 或規格} page params onNavigate />　memory 用假資料　design 編輯中（不觸發事件）　size、mode 指定尺寸與日夜　bar { left, right } 放在標題列兩邊
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../core/lib.mjs';
 import { store } from '../core/store.mjs';
 import { themeNow, isDark } from '../core/theme.mjs';
 import { Icon, IconBtn, Btn, Empty, Guard, menu, cx, useSize, loadCSS } from '../core/ui.mjs';
 import { normalizeApp } from './normalize.mjs';
+import { findNode } from './spec.mjs';
 import { specOf } from './install.mjs';
 import { Runtime } from './runtime.mjs';
 import { browserUI } from './ui.mjs';
@@ -17,7 +19,7 @@ loadCSS(new URL('./runner.css', import.meta.url).href); loadCSS(new URL('./kit.c
 const sizeOf = (w) => (w < 600 ? 'narrow' : w < 960 ? 'mid' : 'wide');
 const plainSpec = (app) => { try { return normalizeApp(app).spec; } catch { return null; } };
 
-export function AppRunner({ app, page, params, onNavigate, memory, design, rows, size: given, mode, lang, offline, slow, bar, apiRef, screen, class: c, still, hint }) {
+export function AppRunner({ app, page, params, onNavigate, memory, design, rows, size: given, mode, lang, offline, slow, bar, apiRef, screen, class: c, still, hint, only }) {
   const obj = typeof app === 'string' ? store.get(app) : app?.kind === 'app' ? store.get(app.id) || app : null, loose = useMemo(() => (obj || typeof app === 'string' ? null : plainSpec(app)), [obj ? null : app]), spec = obj ? specOf(obj) : loose, root = useRef(), dim = useSize(root), size = given || sizeOf(dim?.w || 390);
   const rt = useMemo(() => (spec ? new Runtime({ spec, app: obj, memory: memory || !obj, rows, ui: browserUI({ root }) }) : null), [obj?.id, !!spec, !!memory, rows]);
   if (rt) { rt.app = obj || rt.app; rt.onNavigate = onNavigate || null; } if (apiRef) apiRef.current = rt;
@@ -29,16 +31,16 @@ export function AppRunner({ app, page, params, onNavigate, memory, design, rows,
   useLayoutEffect(() => { if (!rt || !design || !screen) return; const isDialog = rt.sig.peek().dialogs.some((d) => d.id === screen); rt.dialogs.value = isDialog ? [{ key: 'edit-' + screen, id: screen, params: {} }] : []; if (!isDialog) rt.show(screen, {}, { replace: true }); }, [rt, design, screen, spec]);
   const theme = themeAttrs(spec?.theme, { outer: themeNow.value, dark: isDark.value, force: mode });
   const [asking, setAsking] = useState(false), [hello, setHello] = useState(false);
-  useEffect(() => { if (!spec?.splash?.on || design || still) return; setHello(true); const t = setTimeout(() => setHello(false), 900); return () => clearTimeout(t); }, [rt, design, !!spec?.splash?.on]);
+  useEffect(() => { if (!spec?.splash?.on || design || still || only) return; setHello(true); const t = setTimeout(() => setHello(false), 900); return () => clearTimeout(t); }, [rt, design, !!spec?.splash?.on]);
   useKeys(rt, spec, root, design);
   if (!rt) return html`<div class=${cx('gn', c)} ref=${root}><${Empty} icon="app-window" title="打不開這個應用" text="它可能被刪掉了，或是內容不完整。" /></div>`;
-  const now = rt.page.value, def = spec.pages.find((x) => x.id === now.id) || spec.pages[0], items = navItems(spec), nav = items.length > 1 ? spec.nav?.type || 'bottom' : 'none', side = (nav === 'side' && size !== 'narrow') || (nav === 'bottom' && size !== 'narrow'), low = nav === 'bottom' && size === 'narrow', isRoot = items.some((x) => x.page === def.id) || def.id === rt.first;
+  const now = rt.page.value, def = spec.pages.find((x) => x.id === now.id) || spec.pages[0], items = navItems(spec), nav = items.length > 1 && !only ? spec.nav?.type || 'bottom' : 'none', side = (nav === 'side' && size !== 'narrow') || (nav === 'bottom' && size !== 'narrow'), low = nav === 'bottom' && size === 'narrow', isRoot = only ? def.id === (page || rt.first) : items.some((x) => x.page === def.id) || def.id === rt.first, one = only && only !== 'page' && isRoot ? findNode(spec, only)?.node : null;
   const go = (id) => rt.go(id, {}, { replace: true }); rt.assist = () => setAsking(true);
-  return html`<div class=${cx('gn', 's-' + size, 'nav-' + nav, side && 'has-side', low && 'has-low', design && 'is-design', still && 'is-still', spec.theme?.dense && 'is-dense', c)} ref=${root} ...${theme.attrs} style=${theme.style} lang=${lang}>
+  return html`<div class=${cx('gn', 's-' + size, 'nav-' + nav, side && 'has-side', low && 'has-low', design && 'is-design', still && 'is-still', only && only !== 'page' && 'is-part', only && rt.dialogs.value.length > 0 && 'has-dlg', spec.theme?.dense && 'is-dense', c)} ref=${root} ...${theme.attrs} style=${theme.style} lang=${lang}>
     ${side && html`<nav class=${cx('gn-side', size === 'mid' && 'is-slim')} aria-label="頁面"><div class="gn-brand"><span class=${'t-' + (spec.color || 'cheese')}><${Icon} n=${spec.icon || 'app-window'} /></span><b>${spec.name}</b></div>${items.map((x) => html`<${NavItem} key=${x.page} x=${x} on=${x.page === def.id} go=${go} />`)}</nav>`}
-    <div class="gn-main"><${Head} rt=${rt} def=${def} now=${now} isRoot=${isRoot} nav=${nav} size=${size} items=${items} bar=${bar} spec=${spec} go=${go} design=${design} />
+    <div class="gn-main">${only && isRoot ? null : html`<${Head} rt=${rt} def=${def} now=${now} isRoot=${isRoot} nav=${nav} size=${size} items=${items} bar=${bar} spec=${spec} go=${go} design=${design} />`}
       ${rt.offline.value && html`<p class="gn-net" role="status"><${Icon} n="wifi-off" />沒有網路。資料照樣可以看和改，要連網的先等等。</p>`}
-      <div class="gn-body" key=${'b' + now.key + def.id}><${Guard} name=${def.title}><${PageView} rt=${rt} def=${def} now=${now} design=${design} isRoot=${isRoot} bar=${bar} low=${low} hint=${hint} /></${Guard}></div>
+      <div class="gn-body" key=${'b' + now.key + def.id}><${Guard} name=${def.title}><${PageView} rt=${rt} def=${one ? { ...def, children: [one] } : def} now=${now} design=${design} isRoot=${isRoot} bar=${bar} low=${low} hint=${hint} /></${Guard}></div>
       ${low && html`<nav class="gn-low" aria-label="頁面">${items.slice(0, items.length > 5 ? 4 : 5).map((x) => html`<${NavItem} key=${x.page} x=${x} on=${x.page === def.id} go=${go} />`)}${items.length > 5 && html`<button type="button" class="gn-ni" onClick=${(e) => menu(e.currentTarget, items.slice(4).map((x) => ({ label: x.label, icon: x.icon, run: () => go(x.page), checked: x.page === def.id })), { title: '更多' })}><${Icon} n="ellipsis" /><span>更多</span></button>`}</nav>`}
     </div>
     ${rt.dialogs.value.map((d) => html`<${Dialog} key=${d.key} rt=${rt} d=${d} spec=${spec} design=${design} hint=${hint} top=${d === rt.dialogs.value.at(-1)} />`)}${asking && spec.assistant && html`<${Helper} rt=${rt} a=${spec.assistant} onClose=${() => setAsking(false)} />`}${hello && html`<div class="gn-hello" aria-hidden="true"><span class=${'t-' + (spec.color || 'cheese')}><${Icon} n=${spec.icon || 'app-window'} size=${34} /></span><b>${spec.name}</b>${spec.splash.text && html`<p>${spec.splash.text}</p>`}</div>`}</div>`;

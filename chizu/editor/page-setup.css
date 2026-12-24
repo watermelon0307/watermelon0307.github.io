@@ -1,0 +1,9 @@
+/* 頁面設定：左邊一張縮小的紙，右邊是欄位；窄的時候只留欄位 */
+.ed-pg { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 24px; align-items: start; container: ed-pg / inline-size; }
+.ed-pg-f { display: grid; gap: 14px; min-width: 0; } .ed-pg-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ed-pg-f .cz-field-c { display: grid; gap: 8px; } .ed-pg-f .is-row .cz-field-c { display: flex; }
+.ed-pg-no { font-size: var(--fs-s); line-height: 1.6; color: var(--ink-3); }
+.ed-pg-v { position: sticky; top: 0; display: grid; place-items: center; height: 182px; border-radius: var(--r-m); background: var(--fill); }
+.ed-pg-v > i { position: relative; display: block; box-sizing: border-box; background: #fff; border: 1px solid var(--line-2); font-style: normal; transition: width var(--t), height var(--t), padding var(--t); }
+.ed-pg-v b { display: block; height: 100%; background: repeating-linear-gradient(#d9d3c8 0 1px, transparent 1px 7px); }
+.ed-pg-v small { position: absolute; left: 6px; right: 6px; display: flex; justify-content: center; gap: 6px; overflow: hidden; font-size: 6px; line-height: 1; color: #6a5f54; white-space: nowrap; } .ed-pg-v small.is-head { top: 4px; } .ed-pg-v small.is-foot { bottom: 4px; } .ed-pg-v small.is-foot > :nth-child(2) { margin-left: auto; }
+@media (max-width: 599px) { .ed-pg { grid-template-columns: minmax(0, 1fr); } .ed-pg-v { display: none; } }

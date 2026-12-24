@@ -8,6 +8,7 @@ import { dayNote } from '../layers.mjs';
 import { useSwipe, Track } from '../drag.mjs';
 import { weekLayout, reachOf, clamp } from './lay.mjs';
 import { byDay, Chip } from './parts.mjs';
+import { RoadHint } from './road-hint.mjs';
 import { useDateGrab, dayPop } from './month.mjs';
 
 loadCSS(new URL('../style.css', import.meta.url).href);
@@ -57,7 +58,7 @@ export function YearWall({ ctx, bar }) {
   const draft = useDateGrab(box, { ctx, dateAt, find: (key) => itemsOf(y).find((i) => i.key === key), cellOf: (d) => cur()?.querySelector(`[data-date="${d}"]`), turn: flip });
   const page = (key, on) => html`<${YearPage} ctx=${ctx} y=${key} list=${itemsOf(key)} tall=${tall} size=${{ rh, lanes, cw, h }} draft=${on ? draft : null} />`;
   return html`<div class=${cx('cv-w cv-yw is-dense', ctx.bare && 'is-bare')} data-cal role="grid" aria-label=${`${y} 年`}>${bar}${!tall && html`<${Heads} first=${ctx.first} />`}
-    <div class="cv-yw-b" ref=${box}>${h > 0 && html`<${Track} keys=${[y - 1, y, y + 1].map(String)} render=${page} />`}</div></div>`;
+    <div class="cv-yw-b" ref=${box}>${h > 0 && html`<${Track} keys=${[y - 1, y, y + 1].map(String)} render=${page} />`}</div><${RoadHint} item=${draft?.item} days=${draft?.days} /></div>`;
 }
 function YearPage({ ctx, y, list, tall, size, draft }) {
   const map = useMemo(() => byDay(list, daysOf(`${y}-01-01`, `${y}-12-31`)), [list, y]), shown = draft?.mode === 'edge' ? list.map((i) => (i.key === draft.key ? { ...i, from: draft.from, to: draft.to } : i)) : list;

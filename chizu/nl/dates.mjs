@@ -97,6 +97,7 @@ function readAfter(s, i, env) {
   if (!m || ORDINAL.test(s[i - 1] ?? '') || inNumber(s, i) || !(m[6] || OVER.test(m[0]) || R_PASSED.test(m[0]))) return null;
   let end = i + m[0].length;
   const n = num(m[2]);
+  if (m[4] === '月' && !m[1] && !m[3] && !m[5] && m[6] && n >= 1 && n <= 12 && !/兩|两/.test(m[2])) return null;      // 「六月以前」「三月後」說的是月份；幾個月會說「三個月後」
   if (n === null) return token('someday', i, end, {});
   if (n > 400) return null;
   const amount = n + (m[3]?.length === 2 || m[5] ? 0.5 : 0);
@@ -114,7 +115,7 @@ const readSomeday = (s, i) => { const m = at(SOMEDAY, s, i); if (!m || (/^有空
 const FULL = Y`(\d{4})\s?[-/.年]\s?(${N})\s?[-/.月]\s?(${N})[日號]?(?!\d)`, FULL_HAN = Y`([一二][〇零一二三四五六七八九]{3})年(${N})月(${N})[日號]?`;
 const ROC = Y`(?:民國\s?(\d{2,3})\s?年|(1[0-4]\d)年)(${N})月(${N})[日號]?|(1[0-4]\d)[/.](\d{1,2})[/.](\d{1,2})(?!\d)`, PACKED = Y`(20\d\d)(0[1-9]|1[0-2])([0-3]\d)(?!\d)`;
 const MONTH_DAY = Y`(?:([今明後去前])年的?\s?)?(${N})\s?月\s?(${N})(?:\s?([日號]))?`;
-const SLASH = Y`(?:([今明後去前])年的?\s?)?(\d{1,2})/(\d{1,2})(?![\d/]|\.\d|\s?(?:杯|匙|茶匙|大匙|小匙|碗|份|量|磅|匹|拍|顆|條|片|塊|圈|頁|決賽|強))`;
+const SLASH = Y`(?:([今明後去前])年的?\s?)?(\d{1,2})/(\d{1,2})(?![\d/]|\.\d|\s?(?:杯|匙|茶匙|大匙|小匙|碗|份|量|磅|匹|拍|顆|條|片|塊|圈|頁|冊|章|瓶|罐|包|盒|桶|盤|鍋|個(?!人)|本(?![人週周月季日校公店部班系院地台])|決賽|強))`, HALF_OF = R`(?:[讀看寫吃喝用做念背跑走剩聽畫塗刷倒花](?:完|掉|了|到)|[只還](?:剩下?|有)|剩下?|佔了?|超過|不到|少了|多了)\s?$`;
 const DASHED = Y`(0[1-9]|1[0-2])[-.](0[1-9]|[12]\d|3[01])(?=\s|$|\(|[上下早晚中一二三四五六七八九十])`;
 const SEPARATED = /[\s,(【:]/, MONTH_BAD_BEFORE = R`[\d第每]`;
 
@@ -147,6 +148,7 @@ function readMonthDay(s, i, env) {
   m = at(SLASH, s, i);
   // 「訂位：12/26」的冒號是標籤，「10:12/26」的不是
   const free = before === ':' ? !/\d/.test(s[i - 2] ?? '') : !/[\d/.$a-z]/.test(before);
+  if (m && !m[1] && +m[2] < +m[3] && +m[3] <= 10 && HALF_OF.test(behind(s, i, 4))) return null;                       // 「讀完 1/2」「吃掉 1/3 了」是幾分之幾
   if (m && free && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return dated(i, m, thisOrNextYear(+m[2], +m[3], env, m[1]));
   m = at(DASHED, s, i);
   // 12-24 也可能是範圍或編號：只在一句話的開頭才當日期

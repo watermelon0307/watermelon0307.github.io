@@ -17,7 +17,7 @@ export const openBody = (id) => { sig.value; return open.get(id)?.body || null; 
 export const isOpenNow = (id) => open.has(id);
 
 const bodyOf = (n) => Object.fromEntries(PARTS.filter((k) => n[k] !== undefined).map((k) => [k, n[k]]));
-async function dropOld(id) { const list = await db.versionsOf(id); if (list.length) await db.delVersions(list.map((v) => v.key)); }
+async function dropOld(id) { const list = await db.versionsOf(id); if (list.length) await db.delVersions(list.map((v) => v.key)); await (await import('../brain/page-snaps.mjs')).stripSnaps(id); }
 const rest = (id) => { const o = open.get(id); if (!o) return; clearTimeout(o.timer); o.timer = setTimeout(() => closeNote(id), IDLE); };
 
 /** 上鎖。鎖起來之前的版本是明文，一起清掉 */

@@ -63,6 +63,7 @@ export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types,
   const turn = sealed ? [] : [
     isOn('slides') && { label: '簡報', icon: 'presentation', run: () => pane.go('#/slides/new?note=' + id) },
     isOn('story') && { label: '分鏡', icon: 'clapperboard', run: () => import('../../story/note-in.mjs').then((m) => m.openFromNote(id, pane), () => toast('分鏡沒有載入成功，檢查一下網路再試一次。', { tone: 'warn' })) },
+    isOn('genesis') && { label: '小應用', icon: 'app-window', hint: '測驗、清單、資料庫、計算', run: () => import('../../genesis/home/from-note.mjs').then((m) => m.fromNote(id), () => toast('造物沒有載入成功，檢查一下網路再試一次。', { tone: 'warn' })) },
     isOn('memories') && { label: '時光膠囊', icon: 'package', run: () => pane.go('#/memories/capsule/new?note=' + id) }
   ].filter(Boolean);
   const quick = !sealed && canShareWithAI(note) ? (ai.quick || []).slice(0, 4).map((q) => ({ label: q.label, icon: q.icon, run: () => q.run({ id, api }) })) : [];
@@ -77,6 +78,8 @@ export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types,
     share && { label: '分享', icon: 'share-2', run: () => share([id]) },
     !sealed && { label: '匯出', icon: 'download', run: () => askExport(at, [id]) },
     !sealed && { label: '複製成 Markdown', icon: 'copy', run: async () => { const { markdownOf } = await import('../files.mjs'); if (await copyText(await markdownOf(id))) toast('已複製'); } },
+    !sealed && isOn('brain') && { label: '留一份快照', icon: 'camera', hint: '連同待辦、日程、附件', run: () => import('../../brain/pages.mjs').then((m) => m.keepPage(id), () => toast('快照沒有載入成功，檢查一下網路再試一次。', { tone: 'warn' })) },
+    isOn('brain') && store.all('pagesnap').some((s) => s.noteId === id) && { label: '看之前的快照', icon: 'file-clock', run: () => pane.go('#/brain/pages?note=' + id) },
     !sealed && { label: '版本紀錄', icon: 'history', run: () => import('../../history/index.mjs').then((m) => m.openHistory(id), () => toast('版本紀錄沒有載入成功，檢查一下網路再試一次。', { tone: 'warn' })) }, '-',
     sealed ? { label: '拿掉鎖', icon: 'lock-open', run: async () => { if (await confirm({ title: '拿掉鎖？', text: '內容會變回一般的筆記，搜尋得到，也不用再輸入密碼。', ok: '拿掉鎖' })) { await (await import('../lock.mjs')).removeLock(id); toast('鎖拿掉了', { icon: 'lock-open' }); } } } : { label: '上鎖', icon: 'lock', run: () => askLock(id) },
     { label: note.archived ? '取消封存' : '封存', icon: 'archive', run: () => { doArchive(id); if (!note.archived) leave(); } },

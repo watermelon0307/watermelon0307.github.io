@@ -1,5 +1,5 @@
 // 正在做的這一個應用：從一句話到做好。離開頁面、重新整理都還在，一次只做一個。
-//   start({ said, mode, look, images, pick, sketch }) → 開始（sketch 是從圖上讀出來的草稿，見 sketch.mjs）；job（signal）是現在的樣子，null 表示沒有
+//   start({ said, mode, look, images, pick, sketch, note }) → 開始（sketch 是現成的草稿：從圖上讀出來的見 sketch.mjs，從筆記整理的見 from-note.mjs；note 是材料用哪一則筆記）；job（signal）是現在的樣子，null 表示沒有
 //   approve 點頭、pause 做完這一步就停、stop 馬上停、run 接著做、redo(id, 要改的話) 重做一步、create 放進我的應用
 import { signal, batch } from '../../../core/lib.mjs';
 import { db } from '../../../core/db.mjs';
@@ -30,9 +30,9 @@ export async function loadJob() {
 }
 export const discard = () => { stop(); job.value = null; saveNow(); };
 
-export async function start({ said = '', mode = 'smart', look = null, images = [], pick = null, provider = null, by, sketch = null, device = null }) {
+export async function start({ said = '', mode = 'smart', look = null, images = [], pick = null, provider = null, by, sketch = null, device = null, note = null }) {
   stop(); const text = said.trim(), p = by === 'skeleton' || sketch || pick || (mode === 'quick' && !images.length) ? null : modelFor(provider, { images: images.length > 0 }), draft = sketch || composeDraft(text, { pick, look, device });
-  job.value = { id: shortId(8), said: text, mode, look: look || draft.look, device: draft.device || device, images, by: p ? 'model' : 'skeleton', provider: p?.id || null, phase: 'plan', status: p ? 'run' : 'wait', draft, cut: { pages: [], fields: {} }, extra: [], name: '', icon: '', color: '', samples: false, plan: null, note: '', parts: { data: null, pages: {}, logic: null }, steps: p ? [planStep()] : [], log: [], use: { in: 0, out: 0, coins: 0, calls: 0 }, error: null, at: nowISO() };
+  job.value = { id: shortId(8), said: text, origin: note, mode, look: look || draft.look, device: draft.device || device, images, by: p ? 'model' : 'skeleton', provider: p?.id || null, phase: 'plan', status: p ? 'run' : 'wait', draft, cut: { pages: [], fields: {} }, extra: [], name: '', icon: '', color: '', samples: !!note, plan: null, note: '', parts: { data: null, pages: {}, logic: null }, steps: p ? [planStep()] : [], log: [], use: { in: 0, out: 0, coins: 0, calls: 0 }, error: null, at: nowISO() };
   save(); if (p) run(); return job.peek();
 }
 
@@ -49,7 +49,7 @@ export function specOfJob(j, { samples = true } = {}) {
 async function doStep(s, mine) {
   const t0 = Date.now(), here = () => job.peek()?.id === mine, provider = modelFor(job.peek().provider, { images: job.peek().images.length > 0 }); ctl = new AbortController(); const { signal: sig } = ctl; setStep(s.id, { state: 'run', at: t0, error: null }); live.value = { n: 0, at: t0 };
   const onUse = ({ coins, usage }) => here() && batch(() => { const add = (u = {}) => ({ in: (u.in || 0) + (usage?.in || 0), out: (u.out || 0) + (usage?.out || 0), coins: (u.coins || 0) + (coins || 0), calls: (u.calls || 0) + 1 }); setStep(s.id, (x) => ({ use: add(x.use) })); patch((j) => ({ use: add(j.use) })); });
-  const c = { job: () => job.peek(), say: (text) => here() && log(text, { step: s.id }), ask: async (o) => { if (!provider) throw Object.assign(new Error('現在沒有可以用的模型。'), { code: 'none' }); return askJSON(o, { provider, signal: sig, onUse, onText: (full) => { live.value = { n: full.length, at: t0 }; } }); } };
+  const c = { job: () => job.peek(), say: (text) => here() && log(text, { step: s.id }), ask: async (o) => { if (!provider) throw Object.assign(new Error('現在沒有可以用的模型。'), { code: 'none' }); const n = job.peek().origin, more = n && ['plan', 'data'].includes(s.kind) ? '\n\n' + (await import('./from-note.mjs')).materialOf(n) : ''; return askJSON(more ? { ...o, prompt: o.prompt + more } : o, { provider, signal: sig, onUse, onText: (full) => { live.value = { n: full.length, at: t0 }; } }); } };
   try {
     const r = await STAGES[s.kind](c, s); if (!here() || sig.aborted) throw Object.assign(new Error('停了'), { name: 'AbortError' }); const cur = job.peek(), past = s.redo ? cur.parts : null;
     batch(() => { patch(r.patch); setStep(s.id, { state: r.dropped?.length ? 'part' : 'ok', note: r.note || '', dropped: [...new Set(r.dropped || [])], ms: Date.now() - t0, redo: false, ask: '', past }); log(`${s.title}：${r.note || '好了'}`, { step: s.id, ms: Date.now() - t0 }); for (const d of r.dropped || []) log(d, { step: s.id, warn: true }); }); return true;
@@ -77,7 +77,7 @@ export const useModel = (id) => { patch({ provider: id }); };
 /** 剩下的頁用簡單的版面補上，不再花錢 */
 export async function fillRest() { stop(); await going; const j = job.peek(); if (!j?.plan) return; const parts = fillPages(j), rules = j.plan.rules?.length > 0; patch({ parts, error: null, plan: { ...j.plan, rules: [] }, noRules: rules, steps: j.steps.map((s) => (['todo', 'bad'].includes(s.state) && s.kind === 'page' ? { ...s, state: 'part', note: '簡單的版面', dropped: ['這一頁用簡單的版面補上，之後可以再改'] } : s.kind === 'data' && s.state !== 'ok' && s.state !== 'part' ? { ...s, state: 'part', note: '照計畫的欄位', dropped: ['資料照計畫的欄位，沒有範例'] } : s)) }); return run(); }
 /** 改用現成骨架／改請模型設計 */
-export const switchTo = (by) => { const j = job.peek(), read = j.draft.read; if (read && by === 'model' && !canSee(modelFor(null, { images: true }))) return start({ said: `${j.said}\n照這張草圖做（從圖上讀到的字和框）：\n${read.outline}`.trim(), mode: j.mode === 'quick' ? 'smart' : j.mode, look: j.look, device: j.device }); return start({ said: j.said, mode: j.mode === 'quick' && by === 'model' ? 'smart' : j.mode, look: j.look, device: j.device, images: j.images, by: by === 'model' ? undefined : 'skeleton' }); };
+export const switchTo = (by) => { const j = job.peek(), read = j.draft.read; if (j.origin) return import('./from-note.mjs').then((m) => (by === 'model' ? m.askModel(j.origin) : m.startNote(j.origin))); if (read && by === 'model' && !canSee(modelFor(null, { images: true }))) return start({ said: `${j.said}\n照這張草圖做（從圖上讀到的字和框）：\n${read.outline}`.trim(), mode: j.mode === 'quick' ? 'smart' : j.mode, look: j.look, device: j.device }); return start({ said: j.said, mode: j.mode === 'quick' && by === 'model' ? 'smart' : j.mode, look: j.look, device: j.device, images: j.images, by: by === 'model' ? undefined : 'skeleton' }); };
 
 // ---------- 點頭之前的修改 ----------
 const flip = (l, id) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);

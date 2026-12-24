@@ -6,7 +6,7 @@
 // metaOf(t, { list }) → 標題下面那行小字　dueText(t) → { text, tone }　moveTo／finish／patchAll 都是一步可以復原
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { tasksOn, byUrgency, isLate, isTaskOpen, setTaskDone } from '../../core/agenda.mjs';
+import { openTasks, byUrgency, isLate, isTaskOpen, setTaskDone } from '../../core/agenda.mjs';
 import { today, addDays, diffDays, diffMinutes, addMinutes, fmtRelDay, fmtShort, fmtDate, ymd, hm, toDate, dateOf, timeOf, nowISO, atISO, WEEK } from '../../core/time.mjs';
 import { describe } from '../../cal/recur.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -68,7 +68,7 @@ export function listInfo(key) {
 export function tasksIn(key, all = live()) {
   const T = today(), info = listInfo(key) || LISTS[0], open = all.filter(isOpen);
   switch (info.key) {
-    case 'today': { const t = tasksOn(T); return [...t.late, ...t.due, ...t.plan, ...t.doing].filter((x) => !x.someday); }
+    case 'today': return openTasks(T);
     case 'week': return open.filter((t) => { const d = dayOf(t); return (d && d <= addDays(T, 6)) || (t.due && t.due <= addDays(T, 6)); });
     case 'waiting': return open.filter(isWaiting);
     case 'loose': return open.filter(isLoose);
@@ -83,8 +83,8 @@ export function tasksIn(key, all = live()) {
   if (info.filter) return kept.filter((t) => matchFilter(t, info.filter.q, T));
   return roots(kept);
 }
-// 「今天」只數今天該做的；正在做、但期限還沒到的另外列一組，不算進數字
-export const countOf = (key, all) => { if (key !== 'today') return tasksIn(key, all).length; const t = tasksOn(today()); return [...t.late, ...t.due, ...t.plan].filter((x) => !x.someday).length; };
+// 數字就是點進去看到的件數；「今天」含正在做的，和今日頁、側欄同一個算法
+export const countOf = (key, all) => tasksIn(key, all).length;
 
 // 做完的，一次算一筆（每天重複的待辦，每做一次都有一筆）
 export function doneEntries({ from, key = 'all', text } = {}) {

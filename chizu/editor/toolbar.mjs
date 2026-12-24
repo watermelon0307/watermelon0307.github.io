@@ -11,7 +11,7 @@ import { toggleMark, markNow, clearFormat } from './format.mjs';
 import { turn, indent, move, duplicate } from './keys.mjs';
 import { removePicked, typeText } from './input.mjs';
 import { openPopup, watchTyping } from './popups.mjs';
-import { colorPanel, linkPanel, mathPanel, turnItems, openBlockMenu, aside, remark } from './panels.mjs';
+import { stylePanel, alignNow, linkPanel, mathPanel, turnItems, openBlockMenu, aside, remark } from './panels.mjs';
 import { toTasks } from './tasks.mjs';
 import { askItems } from './ask.mjs';
 import { pasteFiles } from './clipboard.mjs';
@@ -23,6 +23,13 @@ function B({ n, label, on, keys, run, text, disabled, cls }) {
 }
 const BASIC = [['bold', 'bold', '粗體', 'mod+b'], ['italic', 'italic', '斜體', 'mod+i'], ['underline', 'underline', '底線', 'mod+u'], ['strike', 'strikethrough', '刪除線', 'mod+shift+x'], ['mark', 'highlighter', '螢光', 'mod+shift+h']];
 const mark = (s, key, n, label, keys) => html`<${B} key=${key} n=${n} label=${label} keys=${keys} on=${!!s.sel && !!markNow(s, key)} run=${() => toggleMark(s, key)} />`;
+// 大小、字體、顏色、對齊：桌面一種一顆，按了只出現那一種的選項
+const ALIGN_ICON = { center: 'align-center', right: 'align-right' };
+const styleKeys = (s, need = (fn) => fn) => {
+  const on = (...keys) => !!s.sel && keys.some((k) => markNow(s, k)), open = (...rows) => need((e) => stylePanel(s, e.currentTarget, { rows })), side = s.sel ? alignNow(s) : '';
+  return html`<${B} n="a-large-small" label="字的大小" on=${on('size')} run=${open('size')} /><${B} n="type" label="字體" on=${on('font')} run=${open('font')} /><${B} n="palette" label="顏色" on=${on('color', 'bg')} run=${open('color', 'bg')} />
+    ${!s.opts.single && html`<${B} n=${ALIGN_ICON[side] || 'align-left'} label="對齊" on=${side === 'center' || side === 'right'} disabled=${side === null} run=${open('align')} />`}`;
+};
 const kindNow = (s) => { const ids = s.targets(), b = s.block(ids[0]); return b && ids.every((id) => blockName(s.block(id)) === blockName(b)) ? blockName(b) : '多種'; };
 const isNow = (s, type, level) => { const b = s.sel && s.block(s.sel.focus.id); return b?.type === type && (!level || b.level === level); };
 // 從按鈕打開選單；手機上不用列快捷鍵
@@ -56,9 +63,9 @@ export function FloatBar({ s }) {
   const tasks = { label: '轉成待辦', icon: 'circle-check-big', run: () => toTasks(s, s.targets()) };
   return html`<${Pop} rect=${rect} within=${s.root} side="above" align="center" cls="ed-bar" role="toolbar" aria-label="文字格式">
     ${!single && html`<${B} text=${kindNow(s)} n="chevron-down" cls="is-kind" label="轉換成別種" run=${(e) => turnMenu(s, e)} /><i />`}
-    ${BASIC.map((x) => mark(s, ...x))}
-    <${B} n="palette" label="顏色" on=${!!(markNow(s, 'color') || markNow(s, 'bg'))} run=${(e) => colorPanel(s, e.currentTarget)} />
-    <${B} n="link" label="連結" keys="mod+k" on=${!!markNow(s, 'link')} run=${(e) => linkPanel(s, e.currentTarget)} /><i />
+    ${BASIC.map((x) => mark(s, ...x))}<i />
+    ${styleKeys(s)}<i />
+    <${B} n="link" label="連結" keys="mod+k" on=${!!markNow(s, 'link')} run=${(e) => linkPanel(s, e.currentTarget)} />
     ${!single && s.hook('onNote') && html`<${B} n="message-square-plus" label="批註" run=${() => remark(s)} />`}
     ${!single && html`<${B} n="sparkles" label="請芝芝" run=${(e) => more(s, e, askItems(s))} />`}
     <${B} n="ellipsis" label="更多" run=${(e) => more(s, e, single ? extras(s) : [...extras(s), '-', tasks])} /></${Pop}>`;
@@ -81,8 +88,8 @@ export function TopBar({ s }) {
     <${B} n="undo-2" label="復原" keys="mod+z" disabled=${!s.history.canUndo} run=${() => s.undo()} />
     <${B} n="redo-2" label="重做" keys="mod+shift+z" disabled=${!s.history.canRedo} run=${() => s.redo()} /><i />
     <${B} text=${none ? '文字' : kindNow(s)} n="chevron-down" cls="is-kind" label="轉換成別種" run=${need((e) => turnMenu(s, e))} /><i />
-    ${BASIC.map(([key, n, label, keys]) => html`<${B} key=${key} n=${n} label=${label} keys=${keys} on=${!none && !!markNow(s, key)} run=${need(() => toggleMark(s, key))} />`)}
-    <${B} n="palette" label="顏色" run=${need((e) => colorPanel(s, e.currentTarget))} />
+    ${BASIC.map(([key, n, label, keys]) => html`<${B} key=${key} n=${n} label=${label} keys=${keys} on=${!none && !!markNow(s, key)} run=${need(() => toggleMark(s, key))} />`)}<i />
+    ${styleKeys(s, need)}<i />
     <${B} n="link" label="連結" keys="mod+k" run=${need((e) => linkPanel(s, e.currentTarget))} /><i />
     ${list('bullet', 'list', '項目清單')}${list('numbered', 'list-ordered', '編號清單')}${list('checkbox', 'square-check', '核取清單')}<i />
     <${B} n="plus" text="插入" cls="is-kind" label="插入" run=${need(() => insertHere(s))} />
@@ -143,7 +150,7 @@ function formatKeys(s, some, back) {
   const single = s.opts.single;
   return html`${back && html`<${B} n="chevron-left" label="回到上一層" run=${back} />`}
     ${BASIC.map((x) => mark(s, ...x))}${mark(s, 'code', 'code', '程式碼')}
-    <${B} n="palette" label="顏色" run=${() => colorPanel(s)} />
+    <${B} n="a-large-small" label="文字樣式" on=${!!s.sel && ['size', 'font', 'color', 'bg'].some((k) => markNow(s, k))} run=${() => stylePanel(s)} />
     <${B} n="link" label="連結" run=${() => linkPanel(s)} />
     ${!single && html`<i />${[1, 2, 3].map((level) => html`<${B} key=${level} n=${'heading-' + level} label=${blockName({ type: 'heading', level })} on=${isNow(s, 'heading', level)} run=${() => turn(s, 'heading', { level })} />`)}
       <${B} n="text-quote" label="引用" on=${isNow(s, 'quote')} run=${() => turn(s, 'quote')} />`}

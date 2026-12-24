@@ -33,7 +33,14 @@ export function runTable(cfg, r) {
   const g = groupRows(rows, { x: 'x', ...(agg !== 'count' && { y: 'y' }), agg, ...(isDate(fx) ? { bucket: r.bucket } : { limit: 8, sort: cfg.chart === 'line' ? undefined : 'desc' }) }), total = agg === 'count' ? rows.length : rows.reduce((s, x) => s + (x.y || 0), 0) / (agg === 'avg' ? Math.max(1, rows.filter((x) => Number.isFinite(x.y)).length) : 1), money = fy?.type === 'currency' || fy?.money, unit = agg === 'count' ? '筆' : fy?.unit || '';
   return { total, say: [money && agg !== 'count' ? `NT$ ${Math.round(total).toLocaleString('en-US')}` : `${(+total.toFixed(1)).toLocaleString('en-US')} ${unit}`, agg === 'avg' ? '平均' : agg === 'sum' ? '合計' : `一共${cfg.when ? '，在這段時間裡' : ''}`], chart: { type: cfg.chart === 'donut' ? 'donut' : cfg.chart === 'line' || isDate(fx) ? 'line' : 'bar', props: { ...g, unit, ...(money && agg !== 'count' && { format: 'money' }), legend: false, ...(cfg.chart !== 'line' && cfg.chart !== 'donut' && !isDate(fx) && { direction: 'horizontal', valueLabels: 'all' }) } }, blank: !rows.length };
 }
-export const titleOf = (b, d, r) => b.title?.trim() || (b.metric === 'table' ? askOf(b.cfg || {}, store.get(b.cfg?.collectionId)) : metricOf(b.metric)?.ask(b.cfg, d, r) || '這一塊'), result = (b, r, d) => (b.metric === 'table' ? runTable(b.cfg || {}, r) : metricOf(b.metric) ? metricOf(b.metric).run({ r, d, cfg: b.cfg }) : { gone: true });
+// 同一份數字換一種畫法：各占多少的（錢花在哪裡）可以畫成圓環，照日子走的可以畫成折線；換了會看不懂的就不給換
+const SHAPES = { bar: { v: 'bar', label: '長條' }, donut: { v: 'donut', label: '圓環' }, line: { v: 'line', label: '折線' } };
+export function shapesOf(x) { const { type, props: p = {} } = x?.chart || {}; return type !== 'bar' || p.y !== 'value' || p.stacked || p.format === 'percent' ? [] : [SHAPES.bar, p.direction === 'horizontal' ? SHAPES.donut : SHAPES.line]; }
+function reshape(x, want) {
+  if (!want || !shapesOf(x).some((s) => s.v === want && want !== 'bar')) return x; const { data, format, unit, note } = x.chart.props;
+  return { ...x, chart: { type: want, props: { data, x: 'name', y: 'value', format, unit, note, ...(want === 'line' && { xType: 'category', legend: false }) } } };
+}
+export const titleOf = (b, d, r) => b.title?.trim() || (b.metric === 'table' ? askOf(b.cfg || {}, store.get(b.cfg?.collectionId)) : metricOf(b.metric)?.ask(b.cfg, d, r) || '這一塊'), result = (b, r, d) => (b.metric === 'table' ? runTable(b.cfg || {}, r) : metricOf(b.metric) ? reshape(metricOf(b.metric).run({ r, d, cfg: b.cfg }), b.cfg?.chart) : { gone: true });
 export const block = (metric, cfg, size) => ({ id: 'b' + shortId(5), metric, size: size || (metricOf(metric)?.wide ? 'l' : 'm'), ...(cfg && { cfg }) });
 export const createBoard = (t, d = {}) => { const tpl = TEMPLATES.find((x) => x.id === t); return store.create('dashboard', { title: tpl?.name || '新的儀表板', range: tpl?.range || 'week', custom: null, blocks: (tpl?.blocks || []).map((b) => (Array.isArray(b) ? block(...b) : block(b))), ...d }, { label: `新增儀表板「${d.title || tpl?.name || ''}」` }); };
 export const boards = () => store.all('dashboard', { archived: false }).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));

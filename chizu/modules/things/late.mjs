@@ -10,5 +10,6 @@ export const tools = [
   T('return_thing', '東西還了', 'update', 'check', '借出或借來的東西已經還了。', P({ name: S('什麼東西') }, ['name']), { keywords: '還我了 還回來', match: say('back'), brief: (a) => a.name, preview: run('seeReturn'), run: run('returned') }),
   T('lent_things', '看借出的東西', 'read', 'hand-heart', '現在有哪些東西借給別人，或跟別人借的。', P({}), { keywords: '借出 誰借走', match: say('lentList'), run: run('lentList') }),
   T('add_warranty', '記保固', 'create', 'shield-check', '記一樣東西的保固。until 給到期日，或給 months 從買的那天算。', P({ name: S('什麼東西'), until: S('保固到 YYYY-MM-DD'), months: N('保固幾個月'), bought: S('買的日期 YYYY-MM-DD'), price: N('價格'), shop: S('哪裡買的') }, ['name']), { keywords: '保固書 保證書 購買證明', match: say('addWarranty'), inbox: inbox('addWarranty', '記成保固', 'shield-check'), brief: (a) => a.name, run: run('addWarranty') }),
+  T('something_broke', '東西壞了', 'read', 'wrench', '使用者說一樣東西壞了、不動了：有記保固、設備或收據就帶到那一筆，說保固還有多久、維修打給誰；沒有就問要加一件修它的待辦還是先記下來。', P({ name: S('什麼東西壞了'), said: S('使用者的原話') }, ['name']), { keywords: '壞了 不能用 不動了 故障 維修 保固', match: say('broke'), brief: (a) => a.name, run: run('broke') }),
   T('warranty_left', '查保固', 'read', 'shield-check', '某樣東西的保固還有多久，或列出還在保固的東西。', P({ name: S('只查這一樣') }), { keywords: '保固到什麼時候 快到期', match: say('warranty'), run: run('warranty') })
 ];

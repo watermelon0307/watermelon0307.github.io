@@ -112,7 +112,7 @@ export class MdWriter {
       if (k.t === 'image' && /^chizu:/.test(k.src || '')) return [{ t: 'text', text: `（圖片${k.title ? '：' + k.title : ''}）` }];
       if (!k.children) return [k];
       const inner = this.forPeople(k.children);
-      return ['color', 'bg', 'underline', 'html'].includes(k.t) || (k.t === 'link' && /^(?:#|chizu:)/.test(k.href || '')) ? inner : [{ ...k, children: inner }];
+      return ['color', 'bg', 'size', 'font', 'underline', 'html'].includes(k.t) || (k.t === 'link' && /^(?:#|chizu:)/.test(k.href || '')) ? inner : [{ ...k, children: inner }];
     });
   }
   forObsidian(tokens) {

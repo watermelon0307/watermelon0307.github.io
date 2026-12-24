@@ -1,0 +1,5 @@
+/* 放在筆記裡的小應用：一條標題、下面就是應用本身 */
+.ge-in { border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); overflow: hidden; }
+.ge-in-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line-2); text-align: left; } .ge-in-h b { font-weight: var(--w-m); } .ge-in-h b, .ge-in-h small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ge-in-h small { flex: 1; color: var(--ink-3); } .ge-in-h > .ic:last-child { flex: none; margin-left: auto; color: var(--ink-3); }
+.ge-in-b .gn { background: none; }
+@media (hover: hover) { .ge-in-h:hover { background: var(--hover); } }

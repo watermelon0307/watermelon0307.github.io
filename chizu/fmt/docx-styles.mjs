@@ -1,4 +1,5 @@
 // 讀 .docx 的樣式表與編號表：段落是標題、引用還是程式碼，清單是圓點、數字還是「一、」。
+import { faceOfWord } from './letters.mjs';
 import { child, children } from './xml.mjs';
 import { colorName } from './palette.mjs';
 
@@ -87,7 +88,8 @@ export function runFlags(pr) {
   if (hl !== undefined) { const c = HIGHLIGHT[hl]; o.mark = c === 'mark'; if (c && c !== 'mark') o.bg = c; }
   if (color !== undefined) o.color = color === 'auto' ? null : colorName('#' + color);
   if (shd && !/^auto$/i.test(shd)) o.bg ??= colorName('#' + shd);
-  if (font?.['w:ascii'] || font?.['w:hAnsi']) o.code = MONO_FONT.test(font['w:ascii'] || font['w:hAnsi']);
+  const face = faceOfWord(font);
+  if (face) o.font = face; else if (font?.['w:ascii'] || font?.['w:hAnsi']) o.code = MONO_FONT.test(font['w:ascii'] || font['w:hAnsi']);
   return o;
 }
 

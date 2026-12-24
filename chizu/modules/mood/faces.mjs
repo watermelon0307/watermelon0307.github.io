@@ -1,7 +1,7 @@
 // 五個表情。形狀和顏色都不一樣，看不出顏色的人也分得開。
 import { html } from '../../core/lib.mjs';
 import { cx } from '../../core/ui.mjs';
-import { levelOf } from './data.mjs';
+import { levelOf, LEVELS } from './data.mjs';
 
 const line = 'fill="none" stroke="var(--ti)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"';
 const SHAPES = {
@@ -12,3 +12,4 @@ const SHAPES = {
   5: `<path d="M32 5c5 0 6.500 5 10.500 6.300C47 12.700 51.500 10.500 54 14c2.600 3.700-.600 7.600.5 12 1 3.800 5.500 5.500 5.500 10s-4.500 6-5.700 10c-1.200 4.300 1 8.500-2.500 11-3.600 2.500-7.300-.700-11.500.4-3.900 1-5 3.600-8.300 3.600s-4.400-2.600-8.300-3.600c-4.200-1.100-7.900 2.100-11.500-.4-3.500-2.500-1.300-6.700-2.500-11C8.500 42 4 40.500 4 36s4.500-6.200 5.500-10c1.100-4.400-2.100-8.300.5-12 2.500-3.500 7-1.300 11.500-2.700C25.500 10 27 5 32 5z" fill="var(--tc)"/><path d="M20 30.500c1.600-3 5-3 6.600 0M37.400 30.500c1.600-3 5-3 6.600 0" ${line}/><path d="M22.500 38.500h19c-.800 6-4.500 9-9.500 9s-8.700-3-9.500-9z" fill="var(--ti)"/>`
 };
 export const Face = ({ v, size, class: c }) => html`<svg class=${cx('mo-face', 't-' + levelOf(v).tone, c)} viewBox="0 0 64 64" width=${size} height=${size} aria-hidden="true" dangerouslySetInnerHTML=${{ __html: SHAPES[levelOf(v).v].replace(/(\d*\.\d*?[1-9])0+(?=\D)/g, '$1') }} />`;
+export const Faces = ({ value, onPick, small }) => html`<div class=${cx('mo-faces', small && 'is-s')} role="group" aria-label="心情">${LEVELS.map((l) => html`<button type="button" key=${l.v} class=${cx(value === l.v && 'is-on', value && value !== l.v && 'is-off')} aria-pressed=${value === l.v} onClick=${() => onPick(l.v)}><${Face} v=${l.v} /><span>${l.name}</span></button>`)}</div>`;

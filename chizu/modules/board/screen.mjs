@@ -16,6 +16,7 @@ import { Loupe } from './loupe.mjs';
 import { Measure } from './measure.mjs';
 import { boardMenu, pictureMenu, blankMenu } from './menus.mjs';
 import { tuneMark } from './marking.mjs';
+import { pageKeys } from '../../canvas/page.mjs';
 
 const REST = 2600, EDGE = { top: 60, bottom: 84, left: 12, right: 12 };
 
@@ -123,7 +124,7 @@ export function Screen({ id, at, start, onBorn }) {
   useLayoutEffect(() => {
     const now = new BoardSession(id);
     now.mount(host.current, {
-      insets: EDGE,
+      insets: EDGE, page: pageKeys(host.current),
       onContext: (e) => {
         if (now.trial.peek()) return;
         const some = e.ids?.length || e.edges?.length;

@@ -1,0 +1,49 @@
+// 拼圖：把照片切成 3×3 到 6×6。拖過去、點兩塊交換都可以；鍵盤用方向鍵、Enter，要轉方向時按 R。
+import { html, useEffect, useMemo, useRef, useState } from '../../../core/lib.mjs';
+import { useBlobUrl } from '../../../core/blobs.mjs';
+import { fmtClock } from '../../../core/time.mjs';
+import { Icon, Btn, IconBtn, Seg, cx, loadCSS, pickFiles, toast } from '../../../core/ui.mjs';
+import { srcOf } from '../parts.mjs';
+import { lim, rand, shuffle, useSeconds } from './chance.mjs';
+
+export const css = loadCSS(new URL('./puzzle.css', import.meta.url).href);
+const SIZES = [3, 4, 5, 6];
+// 沒有照片時用的圖：每一塊都不一樣，才拼得起來
+const tree = (x, y, s, c) => `<path d="M${x} ${y - 70 * s}l${26 * s} ${44 * s}h${-14 * s}l${20 * s} ${36 * s}h${-64 * s}l${20 * s} ${-36 * s}h${-14 * s}z" fill="${c}"/><rect x="${x - 4 * s}" y="${y + 10 * s}" width="${8 * s}" height="${16 * s}" fill="#7a5a3c"/>`;
+const cloud = (x, y, s) => `<g fill="#fff" opacity=".85"><ellipse cx="${x}" cy="${y}" rx="${46 * s}" ry="${16 * s}"/><ellipse cx="${x - 16 * s}" cy="${y - 12 * s}" rx="${22 * s}" ry="${17 * s}"/><ellipse cx="${x + 16 * s}" cy="${y - 9 * s}" rx="${18 * s}" ry="${13 * s}"/></g>`;
+const CAT = '<g transform="translate(150 470)"><path d="M58 60q52-6 44-56-3-16-15-12t-6 20q4 22-24 26z" fill="#e39a35"/><path d="M-48 84q-8-86 48-92 56 6 48 92z" fill="#f2b04a"/><path d="M-24 84q-2-50 24-52 26 2 24 52z" fill="#fff1d6"/><path d="M-46-34l-6-46 32 20h40l32-20-6 46q-2 40-46 42-44-2-46-42z" fill="#f2b04a"/><path d="M-46-60l-2-12 14 8zM46-60l2-12-14 8z" fill="#f6c9a6"/><circle cx="-18" cy="-32" r="5" fill="#3b2c20"/><circle cx="18" cy="-32" r="5" fill="#3b2c20"/><path d="M-6-20h12l-6 6z" fill="#d9776a"/><path d="M0-14q-8 10-14 2M0-14q8 10 14 2" fill="none" stroke="#3b2c20" stroke-width="2.4" stroke-linecap="round"/></g>';
+const SCENE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#8ec5e6"/><stop offset=".7" stop-color="#fdeccb"/></linearGradient><linearGradient id="l" x2="0" y2="1"><stop stop-color="#bfe3ea"/><stop offset="1" stop-color="#7fb9cf"/></linearGradient></defs><rect width="600" height="600" fill="url(#s)"/><circle cx="440" cy="128" r="52" fill="#fff4cf"/>${cloud(140, 96, 1.2)}${cloud(316, 60, 0.8)}${cloud(528, 214, 0.9)}<path d="M0 330L110 190l70 78 96-142 120 160 74-84 130 150v100H0z" fill="#8fb1c6"/><path d="M276 126l-34 50 22 14 16-12 20 16 14-10z" fill="#fff"/><path d="M0 360q150-90 300-30t300-40v120H0z" fill="#86ad72"/><path d="M0 402q300-60 600 0v66H0z" fill="url(#l)"/><path d="M340 424h90M390 440h120M210 432h60" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/><path d="M0 452q220-40 600 12v136H0z" fill="#5f9157"/><path d="M330 600q40-90 270-110v110z" fill="#4c7d4a"/>${tree(456, 372, 0.8, '#3f7350')}${tree(516, 384, 1, '#4a8259')}${tree(566, 372, 0.7, '#3f7350')}${tree(54, 372, 0.9, '#4a8259')}<g fill="#fff"><circle cx="300" cy="536" r="7"/><circle cx="352" cy="566" r="7"/><circle cx="262" cy="574" r="7"/></g><g fill="#f29a8e"><circle cx="420" cy="544" r="8"/><circle cx="478" cy="574" r="8"/><circle cx="546" cy="548" r="8"/></g><g fill="#ffd76a"><circle cx="388" cy="526" r="6"/><circle cx="520" cy="520" r="6"/><circle cx="60" cy="560" r="7"/></g>${CAT}</svg>`;
+const PICTURE = 'data:image/svg+xml,' + encodeURIComponent(SCENE);
+
+const solved = (board) => board.every((x, i) => x.id === i && !x.turn);
+/** 打散：一定不是拼好的樣子，要轉方向時每一塊也轉一轉 */
+export function deal(size, rotate) { let b; do b = shuffle(Array.from({ length: size * size }, (_, id) => id)).map((id) => ({ id, turn: rotate ? rand(4) : 0 })); while (solved(b)); return b; }
+const swap = (board, a, b) => board.map((x, i) => (i === a ? board[b] : i === b ? board[a] : x));
+const spin = (board, a) => board.map((x, i) => (i === a ? { ...x, turn: (x.turn + 1) % 4 } : x));
+
+function Puzzle(v) {
+  const { p, design, fire, set, label } = v, start = SIZES.includes(+p.size) ? +p.size : 3, rotate = !!p.rotate, [size, setSize] = useState(start), [mine, setMine] = useState(null), [board, setBoard] = useState(() => deal(start, rotate)), [held, setHeld] = useState(-1), [focus, setFocus] = useState(0), [drag, setDrag] = useState(null), [moves, setMoves] = useState(0), [since, setSince] = useState(0), [won, setWon] = useState(null), [peek, setPeek] = useState(false), box = useRef(), live = useRef({}), url = useBlobUrl(srcOf(mine || p.image)), src = url || PICTURE, seconds = useSeconds(since, !won);
+  const again = (n = size) => { setSize(n); setBoard(deal(n, rotate)); setMoves(0); setSince(0); setWon(null); setHeld(-1); setFocus(0); setPeek(false); };
+  useEffect(() => { again(start); }, [start, rotate]);
+  const play = (next) => {
+    const t0 = since || Date.now(), count = moves + 1; if (!since) { setSince(t0); fire('start'); } setBoard(next); setMoves(count); setHeld(-1);
+    if (solved(next)) { const sec = Math.max(1, Math.round((Date.now() - t0) / 1000)); setWon({ sec, count }); set(sec); fire('done', { value: sec, moves: count, size }); }
+  };
+  const tap = (i) => { if (design || won) return; setFocus(i); if (held < 0) return setHeld(i); if (held === i) return rotate ? play(spin(board, i)) : setHeld(-1); play(swap(board, held, i)); };
+  live.current = { board, size, play, won, tap };
+  // 拖著一塊走，放開時和底下那一塊交換；沒有拖遠就當成點一下
+  const cellAt = (x, y) => { const r = box.current.getBoundingClientRect(), c = Math.floor(((x - r.left) / r.width) * size), w = Math.floor(((y - r.top) / r.height) * size); return c < 0 || w < 0 || c >= size || w >= size ? -1 : w * size + c; };
+  const down = (i) => (e) => { if (design || won || e.button) return; const el = e.currentTarget, from = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); let far = false;
+    const move = (ev) => { const x = ev.clientX - from.x, y = ev.clientY - from.y; if (far || Math.hypot(x, y) > 8) { far = true; setDrag({ i, x, y, over: cellAt(ev.clientX, ev.clientY) }); } }, up = (ev) => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); setDrag(null); if (!far) return ev.type === 'pointerup' && live.current.tap(i); const to = cellAt(ev.clientX, ev.clientY); if (ev.type === 'pointerup' && to >= 0 && to !== i) live.current.play(swap(live.current.board, i, to)); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); };
+  const key = (e) => { const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -size, ArrowDown: size }[e.key]; if (step) { e.preventDefault(); const c = focus % size, to = e.key === 'ArrowLeft' && !c ? focus : e.key === 'ArrowRight' && c === size - 1 ? focus : lim(focus + step, focus % size, size * size - size + c); setFocus(to); box.current.querySelectorAll('button')[to]?.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tap(focus); } else if ((e.key === 'r' || e.key === 'R') && rotate && !won && !design) { e.preventDefault(); play(spin(board, focus)); } else if (e.key === 'Escape' && held >= 0) { e.stopPropagation(); setHeld(-1); } };
+  const choose = async () => { const [f] = await pickFiles({ accept: 'image/*' }); if (!f) return; if (!/^image\//.test(f.type)) return toast('要選照片或圖片', { tone: 'warn' }); setMine(URL.createObjectURL(f)); again(); };
+  useEffect(() => () => { if (mine) URL.revokeObjectURL(mine); }, [mine]);
+  const right = useMemo(() => board.filter((x, i) => x.id === i && !x.turn).length, [board]);
+  return html`<div class=${cx('gk-puz', won && 'is-won')} role="group" aria-label=${label || '拼圖'}>
+    <header><span class="num" role="timer" aria-label="用了多久"><${Icon} n="timer" />${fmtClock(won ? won.sec : seconds)}</span><span class="num"><${Icon} n="move" />${moves} 步</span><span class="sp" />${rotate && held >= 0 && !won && html`<${Btn} size="s" icon="rotate-cw" onClick=${() => play(spin(board, held))}>轉一下</${Btn}>`}${p.peek !== false && !won && html`<${IconBtn} n="eye" size="s" label=${peek ? '收起原圖' : '看原圖'} on=${peek} onClick=${() => setPeek(!peek)} />`}${p.own !== false && html`<${IconBtn} n="image-plus" size="s" label="換成自己的照片" onClick=${() => !design && choose()} />`}</header>
+    <div class="gk-puz-b" ref=${box} style=${{ '--n': size }} role="grid" aria-label=${`${size} 乘 ${size} 的拼圖，放對 ${right} 塊`} onKeyDown=${key}>${board.map((x, i) => { const at = drag?.i === i, col = x.id % size, row = Math.floor(x.id / size); return html`<button type="button" role="gridcell" key=${x.id} tabindex=${i === focus ? 0 : -1} data-piece=${x.id} aria-label=${`第 ${Math.floor(i / size) + 1} 排第 ${(i % size) + 1} 格，第 ${x.id + 1} 塊${x.id === i && !x.turn ? '，放對了' : ''}${x.turn ? `，轉了 ${x.turn * 90} 度` : ''}`} aria-selected=${held === i} class=${cx(held === i && 'is-held', at && 'is-drag', drag && !at && drag.over === i && 'is-over', x.id === i && !x.turn && 'is-ok')} style=${{ gridArea: `${Math.floor(i / size) + 1} / ${(i % size) + 1}`, transform: at ? `translate(${drag.x}px, ${drag.y}px) scale(1.04)` : undefined }} onPointerDown=${down(i)} onFocus=${() => setFocus(i)}><span style=${{ transform: x.turn ? `rotate(${x.turn * 90}deg)` : undefined }}><img src=${src} alt="" draggable=${false} style=${{ left: `${-col * 100}%`, top: `${-row * 100}%` }} /></span></button>`; })}${peek && html`<img class="gk-puz-o" src=${src} alt="原圖" />`}</div>
+    <footer>${won ? html`<p role="status"><b>拼好了</b>用了 ${fmtClock(won.sec)}，${won.count} 步</p><${Btn} icon="shuffle" onClick=${() => again()}>再玩一次</${Btn}>` : html`${p.levels !== false && html`<${Seg} size="s" value=${size} options=${SIZES.map((n) => ({ v: n, label: `${n}×${n}` }))} label="切成幾塊" onChange=${(n) => !design && again(n)} />`}<${Btn} size="s" kind="plain" icon="shuffle" onClick=${() => !design && again()}>重新打散</${Btn}>`}</footer>
+    ${!won && !since && html`<p class="gk-puz-h">拖過去就會交換，或點一塊再點另一塊${rotate ? '；同一塊再點一次會轉方向' : ''}。</p>`}</div>`;
+}
+export default { puzzle: Puzzle };

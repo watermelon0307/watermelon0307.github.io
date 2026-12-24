@@ -121,7 +121,7 @@ trig({ type: 'event.done', name: '日程標記完成', desc: '在日程上按「
 export const FILE_TYPES = [{ v: 'image', label: '圖片' }, { v: 'audio', label: '聲音' }, { v: 'video', label: '影片' }, { v: 'pdf', label: 'PDF' }, { v: 'doc', label: '文件' }, { v: 'other', label: '其他' }];
 trig({
   type: 'file.added', name: '新增檔案', desc: '存進新的檔案時', icon: 'file-plus', keywords: '檔案 上傳 圖片 附件 匯入',
-  fields: [{ id: 'types', label: '檔案種類', type: 'multi', default: [], options: FILE_TYPES, hint: '不選就是全部。' }],
+  fields: [{ id: 'types', label: '檔案種類', type: 'multi', default: [], options: FILE_TYPES, hint: '不選就是全部。' }, { id: 'catchUp', label: '停用期間的也要處理', type: 'toggle', default: false, hint: '重新啟用時，把停用期間放進來的檔案一起補做。關著就從啟用那一刻算起。' }],
   outputs: [{ id: 'file', name: '檔案', type: 'file', sample: { id: 'blob_sample', name: '企劃書.pdf', mime: 'application/pdf', size: 482113 } }, { id: 'fileId', name: '檔案編號', type: 'text', sample: 'blob_sample' }, { id: 'name', name: '檔名', type: 'text', sample: '企劃書.pdf' }, { id: 'size', name: '大小（位元組）', type: 'number', sample: 482113 }, AT],
   describe: (t) => `新增${t.types?.length ? t.types.map((v) => FILE_TYPES.find((f) => f.v === v)?.label).filter(Boolean).join('、') : '檔案'}時`
 });

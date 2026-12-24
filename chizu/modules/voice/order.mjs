@@ -30,6 +30,7 @@ export async function obey(said) {
   const text = plainOrder(said), id = shortId(); if (!text) return null; const old = waiting(); if (old) { const yes = /^(?:好|對|是|可以|確定|沒錯|做吧|要)/.test(text), no = /^(?:不|取消|算了|停)/.test(text); if (old.state === 'confirm' && (yes || no)) { reply(old.id, yes); return old.id; } if (old.state === 'ask') { reply(old.id, text); return old.id; } reply(old.id, null); }
   history.value = [{ id, text, state: 'think', at: Date.now() }, ...history.peek()].slice(0, 30);
   try {
+    if ((await import('../../text/care.mjs')).needsCare(text)) { put(id, { state: 'done', message: '芝芝在旁邊回你了' }); (await import('../../shell/ai.mjs')).ask(text); return id; }
     await turn(id); const { plan, readAnswer } = await import('../../ai/rules.mjs'), p = pageFor(text) || (await plan(text))[0]; if (!p) { put(id, { state: 'none' }); return id; }
     const args = argsOf(p); for (const q of p.ask || []) { let v = await wait(id, { state: 'ask', q, tool: p.tool.title }); v = v == null ? null : await readAnswer(q, v); if (v == null) { put(id, { state: 'no', q: null }); return id; } setPath(args, q.field, v); q.apply?.(args, v); }
     const brief = p.tool.brief?.(args) || p.tool.title; put(id, { brief, icon: p.tool.icon, q: null });

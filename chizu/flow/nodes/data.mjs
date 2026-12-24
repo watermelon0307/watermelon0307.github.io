@@ -8,7 +8,7 @@ import { today, addDays, daysOf, dateOf, timeOf, toISO, fmtDuration, startOfWeek
 import { defineNode } from '../registry.mjs';
 import { testConditions, compare } from '../expr.mjs';
 import { eventRow, eventLine, taskRow, taskLine, noteRow, noteMarkdown, recordRow, fieldBy } from './shape.mjs';
-import { RANGES, rangeName, daySpan, dayTitle, bullets, clampNum, oneLine, clip, show, fail, asList, joinParts, hasVar } from './util.mjs';
+import { RANGES, rangeName, daySpan, dayTitle, bullets, clampNum, msOf, oneLine, clip, show, fail, asList, joinParts, hasVar } from './util.mjs';
 import { fieldOptions } from './triggers.mjs';
 
 const RANGE = { id: 'range', label: '哪幾天', type: 'select', default: 'today', options: RANGES }, CUSTOM = (p) => p.range === 'custom';
@@ -106,7 +106,7 @@ defineNode({
     const limit = clampNum(p.limit, 20, 1, 500), since = Number(p.days) > 0 ? addDays(today(), 1 - Number(p.days)) : null, tags = asList(p.tags).map((t) => String(t).replace(/^#/, '').toLowerCase()), home = p.folderId ? folderTree(p.folderId) : null;
     const ok = (n) => readable(n) && (!since || dateOf(n.updatedAt) >= since) && (!tags.length || (n.tags || []).some((t) => tags.includes(String(t).toLowerCase()))) && (!home || home.has(n.folderId)) && (!p.orphan || !store.linksOf(n.id).length);
     let list; const q = String(p.query || '').trim();
-    if (q) { const { search } = await import('../../core/search.mjs'); list = (await search(q, { kinds: ['note'], limit: 500, filter: ok })).map((r) => r.object); } else list = store.all('note', { archived: false }).filter(ok).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+    if (q) { const { search } = await import('../../core/search.mjs'); list = (await search(q, { kinds: ['note'], limit: 500, filter: ok })).map((r) => r.object); } else list = store.all('note', { archived: false }).filter(ok).sort((a, b) => msOf(b.updatedAt) - msOf(a.updatedAt));
     const rows = await Promise.all(list.slice(0, limit).map(async (n) => noteRow(n, await noteMarkdown(n)))); return { notes: rows, count: list.length, text: notesText(rows, p.detail) };
   }
 });
@@ -133,7 +133,7 @@ defineNode({
     const c = store.peek(p.collectionId); if (!c || c.kind !== 'collection' || c.deletedAt) throw fail(p.collectionId ? '找不到這個資料庫，它可能已經刪掉了。請重新選一次。' : '還沒選資料庫。', 'notfound'); if (c.secret || kindInfo(c.system || '').private) throw fail(`「${clip(c.title, 20)}」是私密的資料，自動化不會讀。`, 'denied');
     const fields = c.fields || [], sort = String(p.sort || ''), key = sort.replace(/^-/, ''), f = fieldBy(fields, key), get = (r) => (key === 'title' ? r.title : f ? r[f.name] : r[key]);
     // 條件可以用欄位名稱，也可以用欄位代號（改了欄位名稱也不會斷）
-    let rows = store.all('record', { archived: false }).filter((r) => r.collectionId === c.id && !r.secret).sort((a, b) => (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt)).filter((r) => eachPass(p.conditions, { ...(r.props || {}), ...recordRow(r, fields) }, scope)).map((r) => recordRow(r, fields));
+    let rows = store.all('record', { archived: false }).filter((r) => r.collectionId === c.id && !r.secret).sort((a, b) => (a.order || 0) - (b.order || 0) || msOf(a.createdAt) - msOf(b.createdAt)).filter((r) => eachPass(p.conditions, { ...(r.props || {}), ...recordRow(r, fields) }, scope)).map((r) => recordRow(r, fields));
     if (key) { const rank = (r) => { const v = get(r), i = f?.options?.findIndex((o) => o.name === v) ?? -1; return i >= 0 ? i : v; }; rows = [...rows].sort((a, b) => sortBy(rank(a), rank(b), sort[0] === '-')); }
     const count = rows.length; rows = rows.slice(0, clampNum(p.limit, 100, 1, 500)); return { rows, count, text: rowsText(rows, count) };
   }

@@ -29,18 +29,19 @@ export class Space {
 
   // ---------- 資料與位置 ----------
   set(nodes, edges, options) {
-    const old = this.scene, oldP = this.p, chosen = old.nodes[this.select]?.id, focus = this.options.focus, had = old.nodes.length > 0; this.options = options;
+    // laid：現在這份位置是替哪一批節點排的。上一批還在排的時候又來一批，位置和節點的數目會對不上
+    const old = this.scene, oldP = this.p, laid = this.laid, chosen = old.nodes[this.select]?.id, focus = this.options.focus, had = old.nodes.length > 0; this.options = options;
     const scene = this.scene = buildScene(nodes, edges, options, old), withGroups = options.cluster > 0, key = fingerprint(scene, withGroups), n = scene.nodes.length;
-    const spots = had && oldP.length ? Object.fromEntries(old.nodes.map((o, i) => [o.id, [oldP[i * 3], oldP[i * 3 + 1], oldP[i * 3 + 2]]])) : null;
+    const spots = laid?.nodes.length && oldP.length === laid.nodes.length * 3 ? Object.fromEntries(laid.nodes.map((o, i) => [o.id, [oldP[i * 3], oldP[i * 3 + 1], oldP[i * 3 + 2]]])) : null;
     this.alloc(n); this.big.set(scene.r.map((r) => r * BIG)); this.paints = makePaints(this.theme, scene); this.select = scene.at.get(chosen) ?? -1; this.hover = -1; if (chosen !== undefined && this.select < 0) this.on.select?.(null);
     if (focus !== options.focus) this.auto = true; if (key === this.key && oldP.length === n * 3) { this.dress(); return this.show(oldP); }
-    this.key = key; this.ready = this.ready && had; this.waiting = true; const p = new Float32Array(n * 3), fresh = []; scene.nodes.forEach((o, i) => { const s = spots?.[o.id]; if (s) p.set(s, i * 3); else fresh.push(i); });
+    this.key = key; this.slide = null; this.ready = this.ready && had; this.waiting = true; const p = new Float32Array(n * 3), fresh = []; scene.nodes.forEach((o, i) => { const s = spots?.[o.id]; if (s) p.set(s, i * 3); else fresh.push(i); });
     const got = kept.get(key), graph = { ids: scene.nodes.map((o) => String(o.id)), from: scene.edges.map((e) => e.a), to: scene.edges.map((e) => e.b), weight: scene.edges.map((e) => e.weight), group: withGroups ? [...scene.cluster.of] : [] }, begin = performance.now();
     const done = (to) => { if (this.dead || this.key !== key) return; this.waiting = false; this.stats.layout = performance.now() - begin; keep(key, to); this.dress(); const slide = fresh.length < n * 0.5 && !this.theme.calm; for (const i of fresh) for (let c = 0; c < 3; c++) p[i * 3 + c] = to[i * 3 + c]; if (slide) { this.show(p.slice()); this.slide = { from: p, to, t: 0 }; } else { if (!this.theme.calm) this.grow = 0; this.show(to); } };
     if (got) return done(got); if (n <= SOON) return done(layout3(graph, spots)); return void solidLayout(graph, spots).then(done, (e) => { console.warn(e); done(layout3(graph, spots)); });
   }
   dress() { this.dots.load(this.scene); this.dots.paint(this.scene, this.paints, this.theme); this.dots.put('big', (a) => a.set(this.big)); }
-  show(p) { this.p = p; this.dots.move(this.scene, p); if (!this.ready) { this.ready = true; this.on.ready?.(); } if (this.auto) this.fit(null, 0); this.hold(this.markIds); if (this.query) this.hits = findNodes(this.scene, this.query, 400); this.aim(); }
+  show(p) { this.p = p; this.laid = this.scene; this.dots.move(this.scene, p); if (!this.ready) { this.ready = true; this.on.ready?.(); } if (this.auto) this.fit(null, 0); this.hold(this.markIds); if (this.query) this.hits = findNodes(this.scene, this.query, 400); this.aim(); }
   retheme() { this.theme = readTheme(this.root); this.paints = makePaints(this.theme, this.scene); if (this.theme.calm) this.drift = false; this.dots.paint(this.scene, this.paints, this.theme); this.on.dressed?.(); this.redraw(); }
   resize() {
     const w = this.root.clientWidth, h = this.root.clientHeight; if (!w || !h) return; const dpr = Math.min(2, devicePixelRatio || 1); if (w === this.w && h === this.h && dpr === this.dpr) return;

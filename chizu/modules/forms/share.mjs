@@ -8,6 +8,7 @@ import { connectionsFor } from '../../connect/index.mjs';
 import { isInput, isPick } from './fill/logic.mjs';
 import { loadQR, QR, QR_MAX } from './fill/qr.mjs';
 import { linkOf, fileOf } from './send.mjs';
+import { titleOf } from '../../core/registry.mjs';
 import { formTitle, isClosed } from './model.mjs';
 import { startKiosk } from './kiosk.mjs';
 import { openBox, boxes, copyOut } from './receive.mjs';
@@ -57,10 +58,15 @@ function Extra({ form }) {
     <${Field} label="每收到一份，把結果存到" hint=${last?.error ? '上次沒有存成功：' + last.error : last?.at ? `上次存好是${fmtAgo(last.at)}` : drives.length ? '存成 CSV，放在「表單」資料夾' : '先到連接服務連一個雲端硬碟或 WebDAV'}><${Select} value=${form.copy?.conn || ''} label="存到哪裡" options=${[{ v: '', label: '只留在芝芝' }, ...drives.map((c) => ({ v: c.id, label: c.name }))]} onChange=${(conn) => { save(form.id, { copy: conn ? { conn } : null }, '改存放的地方'); if (conn) copyOut(form.id); }} /></${Field}></div>
     ${!drives.length && html`<a class="cz-link" href="#/flow/connect">去連接服務</a>`}<button type="button" class="cz-link" onClick=${() => import('./flow.mjs').then((m) => m.openFlow(form))}>收到回覆時自動做別的事</button></section>`;
 }
+/** 開給既有資料庫的表單：說清楚回覆會去哪裡 */
+function Into({ form }) {
+  const db = store.get(form.collectionId); if (!db || db.deletedAt) return html`<${Note} tone="warn">原本要寫進去的資料庫刪掉了。收到的回覆會另外存成一份，不會不見。</${Note}>`;
+  return html`<p class="fz-into"><${Icon} n="database" /><span>填好送回來的，會直接加進「<a href=${'#/database/' + db.id}>${titleOf(db)}</a>」。</span></p>`;
+}
 export function Share({ form, pane }) {
   const [way, setWay] = useState(() => settings.peek('forms.way', 'link')), lack = missing(form), ready = form.questions.some(isInput), W = { kiosk: Kiosk, link: Link, file: File }[way];
   if (!ready) return html`<div class="fz-share"><p class="fz-lead">先加幾題，才能給人填。</p><${Btn} onClick=${() => pane.go('#/forms/' + form.id)}>去加題目</${Btn}></div>`;
-  return html`<div class="fz-share">${isClosed(form) && html`<${Note} tone="warn" action=${html`<${Btn} size="s" onClick=${() => save(form.id, { status: 'open', until: null }, '重新開放')}>重新開放</${Btn}>`}>這份表單已經不收回覆了。</${Note}>`}${lack.length > 0 && html`<${Note} tone="warn" action=${html`<${Btn} size="s" onClick=${() => pane.go('#/forms/' + form.id)}>去改</${Btn}>`}>${lack.join('；')}。</${Note}>`}
+  return html`<div class="fz-share">${isClosed(form) && html`<${Note} tone="warn" action=${html`<${Btn} size="s" onClick=${() => save(form.id, { status: 'open', until: null }, '重新開放')}>重新開放</${Btn}>`}>這份表單已經不收回覆了。</${Note}>`}${lack.length > 0 && html`<${Note} tone="warn" action=${html`<${Btn} size="s" onClick=${() => pane.go('#/forms/' + form.id)}>去改</${Btn}>`}>${lack.join('；')}。</${Note}>`}${form.into && html`<${Into} form=${form} />`}
     <${Options} label="怎麼給人填" value=${way} onChange=${(w) => { setWay(w); settings.set('forms.way', w); }} options=${[{ v: 'link', label: '傳連結', icon: 'link' }, { v: 'kiosk', label: '用這台填', icon: 'tablet' }, { v: 'file', label: '傳檔案', icon: 'file-code' }]} />
     <section class=${cx('fz-way', 'is-' + way)}><${W} form=${form} /></section>${way !== 'kiosk' && html`<${Back} form=${form} />`}<${Extra} form=${form} /></div>`;
 }

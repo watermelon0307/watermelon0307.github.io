@@ -1,5 +1,5 @@
 // 小隊：幾位助手照順序接力，或由協調的人決定下一步交給誰。AI 中心的「小隊」和 Flow 的 ai.team 節點用的是同一份設定。
-//   team = { title, desc, icon, mode:'order' 照順序｜'lead' 由協調決定, perms:['read','create'] 整隊最多能做到哪幾類,
+//   team = { title, desc, icon, example 交代的例句, mode:'order' 照順序｜'lead' 由協調決定, perms:['read','create'] 整隊最多能做到哪幾類,
 //            limits:{ calls 模型呼叫次數, minutes, coins 虹幣, rounds 審查可以退回幾次, steps 協調最多派幾次 },
 //            roles:[{ id, role:'planner'|…, persona 由哪位助手擔任（空的用預設）, prompt 額外交代, provider 指定連線, off }] }
 //   runTeam(team｜小隊 id｜角色陣列, { goal, input, signal, maxCost, spaceId, source, ask, confirm, onStep }) → { ok, text, steps, used, stopped, error }
@@ -30,7 +30,7 @@ export const roleOf = (id) => ROLES.find((r) => r.id === id) || ROLES[0];
 export const DEFAULT_LIMITS = { calls: 20, minutes: 10, coins: 500, rounds: 1, steps: 8 };
 export const DEFAULT_PERMS = ['read', 'create'];
 export const makeRole = (id, more) => ({ id: 'r' + shortId(6), role: id, persona: '', prompt: '', provider: null, off: false, ...more });
-const team = (id, icon, title, desc, sample, roles, more) => ({ id, icon, title, desc, sample, mode: 'order', perms: DEFAULT_PERMS, limits: {}, roles, ...more });
+const team = (id, icon, title, desc, example, roles, more) => ({ id, icon, title, desc, example, mode: 'order', perms: DEFAULT_PERMS, limits: {}, roles, ...more });
 export const TEAM_TEMPLATES = [
   team('report', 'file-text', '研究報告', '找資料、寫成報告，再檢查每一句有沒有根據', '整理我最近關於室內植物的筆記，寫一份新手指南', ['guardian', 'planner', 'researcher', 'writer', 'reviewer']),
   team('library', 'library', '整理知識庫', '看過一批筆記，提出分類與標籤的建議，你同意才動手', '把還沒分類的筆記分成幾個主題，並加上標籤', ['guardian', 'researcher', 'planner', 'executor', 'reviewer'], { perms: ['read', 'create', 'update'] }),
@@ -38,7 +38,9 @@ export const TEAM_TEMPLATES = [
   team('project', 'chart-column', '專案進度檢查', '讀專案的待辦與日程，找出落後和風險，寫成一頁說明', '檢查目前進行中的專案，哪些事可能來不及', ['guardian', 'researcher', 'writer', 'reviewer'], { perms: ['read'] }),
   team('doc', 'notebook-text', '製作文件', '協調的人看情況派工，直到文件完成', '把產品想法寫成一份給朋友看的說明文件', ['guardian', 'coordinator', 'researcher', 'writer', 'reviewer', 'memory'], { mode: 'lead' })
 ];
-export const fromTemplate = (t) => ({ title: t.title, desc: t.desc, icon: t.icon, mode: t.mode, perms: [...t.perms], limits: { ...DEFAULT_LIMITS, ...t.limits }, roles: t.roles.map((r) => makeRole(r)), sample: t.sample });
+export const fromTemplate = (t) => ({ title: t.title, desc: t.desc, icon: t.icon, mode: t.mode, perms: [...t.perms], limits: { ...DEFAULT_LIMITS, ...t.limits }, roles: t.roles.map((r) => makeRole(r)), example: t.example });
+// 例句以前放在 sample，和「這是範例資料」的記號撞名，自己組的小隊會被當成範例清掉；舊的小隊還讀得回來
+export const exampleOf = (t) => t?.example || (typeof t?.sample === 'string' ? t.sample : '');
 // 小隊 id、範本 id、角色陣列（['planner', …] 或完整的角色物件）都收
 export function resolveTeam(t) {
   if (typeof t === 'string') { const o = store.peek(t), tpl = TEAM_TEMPLATES.find((x) => x.id === t); if (o?.kind === 'team' && !o.deletedAt) t = o; else if (tpl) t = fromTemplate(tpl); else throw new Error('找不到這個小隊，可能已經刪掉了'); }

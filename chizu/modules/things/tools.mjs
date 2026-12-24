@@ -1,6 +1,7 @@
 // 收納盒的工具：東西在哪、收好、借出、還了、保固。
 import { go } from '../../core/router.mjs';
 import { addDays, addMonths, isDate, today } from '../../core/time.mjs';
+import { store } from '../../core/store.mjs';
 import { daysTo, leftText, shortDate } from '../home/life/kit.mjs';
 import { covered, ensurePlace, findPlace, findThings, giveBack, lend, lent, moveThings, oneThing, pathText, placeIcon, places, putText, qtyText, things, thingsIn } from './data.mjs';
 import { readThings } from './words.mjs';
@@ -32,6 +33,16 @@ export function addWarranty({ name, until, bought, months, price, shop }) {
   const from = isDate(bought) ? bought : null, end = isDate(until) ? until : months > 0 && months <= 360 ? addMonths(from || today(), months) : null; if (!end) throw new Error('保固到什麼時候？給日期，或說保固幾年。');
   const old = sameThing(name), d = { until: end, ...(from && { bought: from }), ...(price && { price }), ...(shop && { shop }) }, x = old ? things.save(old.id, d, { label: `「${old.title}」的保固` }) : things.add({ title: name, qty: 1, ...d });
   return { message: `「${x.title}」保固到 ${shortDate(end)}，${end < today() ? '已經過了' : '到期前 30 天和 7 天會提醒你'}。`, ids: [x.id], open: '#/things/' + x.id, undo: true };
+}
+/** 「電腦壞了」：記過保固、設備、收據的就帶過去；都沒有才問要怎麼做，不自己決定 */
+export async function broke({ name, said }, ctx) {
+  const [{ oneGear }, { runTool }, { go }] = await Promise.all([import('../home/data.mjs'), import('../../core/registry.mjs'), import('../../core/router.mjs')]), t = oneThing(name), g = oneGear(name), low = name.toLowerCase(), r = store.all('receipt').find((x) => x.warrantyUntil && (x.items || []).some((i) => String(i.name || i.title || '').toLowerCase().includes(low)));
+  const until = (d) => (d ? `保固${d >= today() ? `到 ${shortDate(d)}，${leftText(daysTo(d), { left: '還有' })}` : `${shortDate(d)} 就過了`}` : '沒有記保固'), show = (open, message, id) => { if (ctx?.said) go(open); return { message, ids: [id], open }; };
+  if (t?.until) return show('#/things/' + t.id, `「${t.title}」${until(t.until)}。`, t.id);
+  if (g) return show('#/home/gear/' + g.id, `「${g.title}」${g.bought ? `${shortDate(g.bought)} 買的` : '有記在家裡的設備'}${g.phone || g.service ? `，維修找${[g.service, g.phone].filter(Boolean).join(' ')}` : ''}。修好之後說「${g.title}修好了」就會記下來。`, g.id);
+  if (r) return show('#/receipts/' + r.id, `這張收據上有「${name}」，${until(r.warrantyUntil)}。`, r.id);
+  const fix = `加一件「修${name}」`, none = `沒有記過「${name}」的保固或維修電話。`, v = await ctx?.ask?.(`${none}要怎麼做？`, [fix, '先記下來', '不用']), pick = v?.label ?? v;
+  if (pick === fix) return runTool('create_task', { title: `修${name}`, parsed: true }, ctx); if (pick === '先記下來') return runTool('add_inbox', { text: said || `${name}壞了` }, ctx); return { message: v == null ? `${none}說「${name}保固到 2028/3/5」就會記下來。` : '好。' };
 }
 export function warranty({ name } = {}) {
   if (name && !oneThing(name)) return { message: `收納盒裡沒有記「${name}」的保固。說「${name}保固到 2028/3/5」就會記下來，到期前也會提醒。`, open: '#/things/warranty' };

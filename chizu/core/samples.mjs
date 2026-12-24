@@ -7,7 +7,7 @@ import { today, addDays, atISO, weekday, addMinutes, nowISO } from './time.mjs';
 import { blockId } from './id.mjs';
 
 const b = (type, content, more) => ({ id: blockId(), type, content, ...more });
-export const samplesOf = () => store.everything().filter((o) => o.sample);
+export const samplesOf = () => store.everything().filter((o) => o.sample === true);   // 只認記號本身：別的東西剛好有個叫 sample 的欄位，不能一起清掉
 export const hasSamples = () => samplesOf().length > 0;
 
 function core({ create, day, at, ids }) {

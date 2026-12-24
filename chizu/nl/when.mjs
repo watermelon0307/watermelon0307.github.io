@@ -5,7 +5,7 @@ import { readTime, dayKind } from './clock.mjs';
 import { readRepeat, readTimes, makeRule, festivalRule } from './repeat.mjs';
 import { N, num } from './number.mjs';
 import { addDays, weekday, ymd } from './env.mjs';
-import { GUARD, startsAction, EVENT_WORD } from './lexicon.mjs';
+import { GUARD, SPEAKER, startsAction, EVENT_WORD } from './lexicon.mjs';
 
 // 掃描用的記號：HIDE＝看起來像時間其實是內容，USED＝已經被別的規則認走
 export const HIDE = '\ue000', USED = '\ue001';
@@ -20,6 +20,27 @@ export function hideContent(s) {
     // 2025-07-11 裡的「7-11」不是便利商店
     for (let m; (m = re.exec(out)); ) if (/^\d/.test(m[0]) && /[\d/.-]/.test(out[m.index - 1] ?? '')) re.lastIndex = m.index + 1; else if (m[0].length < s.trim().length || re === GUARD) out = cover(out, m.index, m.index + m[0].length, HIDE); else if (!m[0].length) re.lastIndex++;
   }
+  return out;
+}
+
+// ---- 說給別人聽的話 ----
+// 「跟媽媽說我晚上不回家」「問老師下週考試範圍」「叫弟弟晚上倒垃圾」：後面那一段是要講的內容，裡面的時間、地點不是這件事的，一個字都不能少
+const TELL_WORD = '(?:說(?!明(?![天年早晚日])|話|法|故事|笑|謊|書|唱|服|不定|不準)|講(?!話|法|故事|課|座|稿|義|笑|廳|堂|師|者|題|習|評|價|解|究|[台臺]))(?!好|定|妥|清楚|完|到)(?:一下|一聲)?', SOME_TIME = '(?:今|明[天早晚日年]|後天|大後天|早上|晚上|[上中下]午|晚點|等一下|[這下本][週個星禮]|週[一二三四五六日末]|星期|禮拜|\\d{1,2}[/月:點]|[一二三四五六七八九十]{1,3}[點月])';
+const WHOM = `(?:${SPEAKER}|大家|各位|全[班家]|他們?|她們?|對方|同學們?|家長|客戶|住戶|孩子們?|小孩|[小阿老](?!心|聲|時|實)[\\u4e00-\\u9fff])`;
+const TELLS = [
+  G`(跟|和|對|向|同|給|回)(?!我(?:說|講))[^\s,。;、!?\ue000\ue001]{0,9}?[^\s,。;、!?\ue000\ue001小傳據演解遊聽勸胡難別沒不播主宣開]${TELL_WORD}`, G`(?:訊息|簡訊|信|電話|留言|字條|line|email)${TELL_WORD}`,
+  G`(?:告訴|轉告|轉達|告知|知會|詢問|請教|問(?!題|卷|候|答|世|號|路|診|津))(?:一下|一聲|看看)?(?!我(?!媽|爸|哥|姊|姐|弟|妹|老|家|們的|朋|同|的)|自己|[\s,。;、!?]|$)`,
+  G`(?:提醒|通知|叫|吩咐|交代|叮嚀|催)(?=${WHOM}.)`, G`(?:提醒|通知)(?=(?!我|你|妳|自己|${SOME_TIME})([\u4e00-\u9fff]{2,3}?)${SOME_TIME})`
+];
+const ASKING_WORD = R`[學訪疑請顧反慰提發審追質拷]$`, TELL_END = /[,。;!?\n]|$/, AT_HEAD = R`(?:^|[\s,。;、!?:\ue001]|[我們要得去再先來並也還]|記得|別忘|順便|[請幫]我|天|[早晚]上|[上中下]午|[點分半後前])$`;
+/** 要講的那些內容從哪裡到哪裡：[[from, to]]，不含「跟誰說」。 */
+export function tellings(s) {
+  const out = [];
+  TELLS.forEach((re, k) => { for (const m of s.matchAll(re)) {
+    const from = m.index + m[0].length, to = from + s.slice(from).search(TELL_END), head = behind(s, m.index, 4);
+    if (to - from < 2 || (k === 2 && ASKING_WORD.test(head)) || ((k >= 2 || (k === 0 && !/[跟给]/.test(m[1]))) && !AT_HEAD.test(head)) || (k === 4 && (startsAction(m[1]) || EVENT_WORD.test(m[1])))) continue;
+    if (!out.some(([a, b]) => from < b && to > a)) out.push([from, to]);
+  } });
   return out;
 }
 
@@ -53,9 +74,10 @@ function isDaysOnly(w, s) {
 }
 // 「三分鐘熱度」「兩分鐘法則筆記」：只說了多久、後面又不是要做的事，是內容
 const DOING = R`^\s*(?:的)?(?:就|左右|以?內|之內|吧|了|而已|喔|哦|[\u4e00-\u9fff]{0,4}(?:複習|練習|時間|訓練|課程?|運動|作業|討論|會議?|測驗|考試))`;
+const DONE_WITH = R`[上讀看聽寫做開跑走補考打忙練修](?:完|過|了)$`;
 function isLengthName(w, s) {
   if (w.toks.length !== 1 || !w.length || w.half || w.deadline || w.approx || !/^[\u4e00-\u9fff]/.test(s[w.to] ?? '')) return false;
-  const rest = s.slice(w.to, w.to + 10);
+  const rest = s.slice(w.to, w.to + 10); if (DONE_WITH.test(s.slice(Math.max(0, w.from - 4), w.from)) && /^的[^\s,。]/.test(rest)) return true;
   return !startsAction(rest) && EVENT_WORD.exec(rest)?.index !== 0 && !DOING.test(rest);
 }
 // 「完成每日筆記」「整理每週報告」：前面是在做、後面是東西，說的是哪一種筆記，不是每天都要做一次
@@ -66,7 +88,18 @@ function isKindName(w, s) {
   const rest = s.slice(tok.to); if (s[tok.to - 1] === '天' && !rest.startsWith('的')) return false;      // 「完成每天的筆記」才是；「寫日記每天」不是
   return A_THING.test(rest) || (!NOT_A_THING.test(rest.replace(/^的/, '')) && !startsAction(rest.replace(/^的/, '')));
 }
+// 「整理昨天拍的照片」「回覆早上收到的信」「準備明天要用的投影片」：時間是在說哪一樣東西，字留在標題裡；
+// 只有還沒到、而且說了「要」的（要交、要用）才順便當作期限
+const TAKES = R`(?:${MAKING.source.slice(0, -1)}|討論|預習|聽|買|改|研究|處理|[談聊想查拍剪吃喝洗丟拿帶退換修存刪收用試找搬送熱倒領挑選貼掛曬燙摺折裝拆賣租借抄校審批接講還回把將]|[吃喝用]完|回覆|歸還|打掃|清理?|佈置|布置|分享)$`;
+const WHICH = Y`(?!的)[^\s,。;、!?\ue000\ue001的]{1,10}的(?=[\u4e00-\u9fffa-z0-9《「])(?!時候|時間|那)`, WHICH_SHORT = Y`(?:(?:要|得|該|需要|必須)[^\s,。;、的]{1,5}|[穿買拍收寫做借學教吃喝點訂拿看聽錄畫說講談給寄送領撿貼印改存載](?:[到過好完了]|下來)?|沒[^\s,。;、的]{1,4})的(?=[\u4e00-\u9fffa-z0-9《「])(?!時候|時間|那)`;
+const NEEDED = R`^(?:就?要|得|該|必須|需要|會)`, HAND_IN = R`^(?:就?要|得|該|必須|需要)?(?:交(?!通|流|友|換)|繳|付|還(?!沒|有|要)|截止|到期|送出|寄出)`;
+function whichOne(w, s) {
+  if (w.repeat || w.except || w.deadline || w.only || w.length || w.endClock || w.days || w.date?.endDate) return null;
+  const before = s.slice(s.slice(0, w.from).search(/[^,。;\n]*$/), w.from).trim(), m = before ? TAKES.test(before) && at(WHICH, s, w.to) : !w.clock && at(WHICH_SHORT, s, w.to);
+  return m ? (HAND_IN.test(m[0]) ? 'due' : NEEDED.test(m[0]) ? 'need' : 'said') : null;
+}
 function inContent(w, s) {
+  if ((w.which = whichOne(w, s))) return true;
   if (isDaysOnly(w, s) || isLengthName(w, s) || isKindName(w, s)) return true;
   if (w.clock || w.repeat || w.moment || w.except || w.length || w.deadline || !(w.date || w.span)) return false;
   const before = s.slice(Math.max(0, w.from - 4), w.from), about = ABOUT.test(before) || HANDLE.test(before), unit = w.span?.unit;
@@ -145,9 +178,9 @@ const LEADS = [
 ];
 const NOT_BEFORE_WORD = '往|天|男|女|輩|台|面|後|端|置|言|線|鎮|妻|夫|任|提(?!交|出|供|醒|報|送)|途|方|進|[一二兩三四五六七八九十\\d]+(?:天|晚|週|小時|分)|半';
 const TAILS = [
-  ['except', Y`\s*(?:(?:都|就)?(?:不要(?=$|[\s,。;、]|安排|排|約|有|上|去)(?:安排|排|約|有)?|不行|不能|不可以|不安排|不排|沒空|沒辦法|停課|例外|除外|(?:以|之)外|外(?=$|[,。;、都每])))`],
+  ['except', Y`\s*(?:(?:都|就)?(?:不要(?=$|[\s,。;、]|安排|排|約|有|上|去)(?:安排|排|約|有)?|不行|不能|不可以|不安排|不排|沒空|沒辦法|例外|除外|(?:以|之)外|外(?=$|[,。;、都每])))`],
   ['beforeEnd', Y`\s*(?:以|之)?前(?:要|就)?(?:結束|收工|做完|弄完)`], ['before', Y`\s*(?:(?:以|之)?前(?!${NOT_BEFORE_WORD})|截止|到期|deadline\b)`], ['after', Y`\s*(?:(?:以|之)後|過後|後)(?!天|悔|續|面|台|輩|端|勤|製|製|記)`],
-  ['before', Y`\s*(?:之|以)?內(?=$|[\s,。;、]|[要得交寄回給把將完做寫])`], ['between', Y`\s*(?:之間|間(?=$|[\s,。]|會|有|要|都|可以))`], ['start', Y`\s*(?:開始|起(?=$|[\s,每連]))`], ['end', Y`\s*(?:結束|為止|收工|散場)`], ['approx', Y`\s*(?:左右|前後|上下)`]
+  ['before', Y`\s*(?:之|以)?內(?=$|[\s,。;、]|[要得交寄回給把將完做寫付繳還退買辦訂報處解弄搞看讀讓找換修先就都])`], ['between', Y`\s*(?:之間|間(?=$|[\s,。]|會|有|要|都|可以))`], ['start', Y`\s*(?:開始|起(?=$|[\s,每連]))`], ['end', Y`\s*(?:結束|為止|收工|散場)`], ['approx', Y`\s*(?:左右|前後|上下)`]
 ];
 // 「約三點」「約 30 分鐘」的約是大概；「約明天」的約是約人
 const ABOUT_FITS = new Set(['clock', 'clocks', 'length', 'days']);
@@ -166,7 +199,7 @@ function annotate(tok, s, prevStop) {
   for (const [name, re] of TAILS) {
     const m = at(re, s, tok.to);
     if (!m) continue;
-    out.tail = name; out.stop = tok.to + m[0].length;
+    out.tail = name; out.stop = tok.to + m[0].length; if (name === 'before' && /前$/.test(m[0])) out.ahead = true;
     break;
   }
   return out;
@@ -326,6 +359,7 @@ const ADD = {
 
 function noteRelation(w, tok) {
   if (tok.lead === 'before' || tok.tail === 'before' || tok.within) w.deadline = true;
+  if (tok.ahead && tok.t === 'span') w.ahead = true;
   if (tok.lead === 'after' || tok.tail === 'after') w.after = tok.t === 'date' || tok.t === 'span' ? 'date' : 'clock';
   if (tok.tail === 'beforeEnd') w.endBy = true;
   if (tok.lead === 'approx' || tok.tail === 'approx') w.approx = true;

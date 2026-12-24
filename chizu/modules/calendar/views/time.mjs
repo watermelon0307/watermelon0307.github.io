@@ -12,6 +12,7 @@ import { useGrab, useSwipe, Track } from '../drag.mjs';
 import { PhoneMonth } from '../mini.mjs';
 import { dayWords } from '../layers.mjs';
 import { byDay, Chip, Line, DayNote, Tick, press, toneClass, canMove, isTask, byTouch, itemMenu, dropObjects, planTask, moveAllDay, moveDays, isoAt, hhmm, nowIn, weekName, dayTitle, relDay } from './parts.mjs';
+import { RoadHint } from './road-hint.mjs';
 import { moveEvent } from '../open.mjs';
 import { tightRoads, openRoad } from '../plan/road.mjs';
 
@@ -22,7 +23,8 @@ export const secondZone = () => { const t = settings.get('cal.travel'), z = t?.o
 const onTop = (i) => i.wide || i.type === 'habit' || (i.type === 'due' && i.s == null);
 const inGrid = (i) => !onTop(i) && i.type !== 'due';
 const endsOf = (i) => ({ a: absOf(BASE, i.from, i.s), z: absOf(BASE, i.to, i.e) });
-const moveTo = (item, a, z) => { const s = fromAbs(BASE, a), e = fromAbs(BASE, z); return moveEvent(item.occ, { startAt: isoAt(s.date, s.min), endAt: isoAt(e.date, e.min), allDay: false }); };
+const timesOf = (a, z) => { const s = fromAbs(BASE, a), e = fromAbs(BASE, z); return { startAt: isoAt(s.date, s.min), endAt: isoAt(e.date, e.min), allDay: false }; };
+const moveTo = (item, a, z) => moveEvent(item.occ, timesOf(a, z));
 
 // ---------- 一天 ----------
 const topOf = (min, hh) => (min / 60) * hh + 'px', tallOf = (min, hh, least = 19) => Math.max(least, (min / 60) * hh - 2);
@@ -199,7 +201,7 @@ function Grid({ ctx, bare }) {
     <div class=${cx('cv-t-h', bare && 'is-bare', !rows && 'no-all')}><div class="cv-gut">${tz2 && html`<span class="cv-tz"><small>${zoneName(tz2)}</small><small>${zoneName(calTz())}</small></span>`}${rows > 0 && html`<span class="cv-gut-a">${more}</span>`}</div>
       <div class="cv-clip"><${Track} keys=${[prev, start, next]} render=${head} /></div></div>
     <div class="cv-t-s" ref=${scroll} onScroll=${() => tap && setTap(null)}><div class="cv-t-b"><${Hours} hh=${hh} tz2=${tz2} date=${days[0]} now=${hereNow ? now.min : null} /><div class="cv-clip"><${Track} keys=${[prev, start, next]} render=${body} /></div></div></div>
-    <p class="sr" aria-live="polite">${say}</p></div>`;
+    <${RoadHint} item=${draft?.item} to=${draft?.item && !draft.top ? timesOf(draft.a, draft.z) : null} /><p class="sr" aria-live="polite">${say}</p></div>`;
 }
 /** 左邊的時刻。離現在太近的那一格不寫，才不會和現在的時間疊在一起 */
 function Hours({ hh, tz2, date, now }) {

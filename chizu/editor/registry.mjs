@@ -8,6 +8,7 @@
 //                                               text:false 畫整個區塊；text:true 只畫文字左邊那一小塊（圖示、角色名），文字本身由編輯器畫
 //     toText(block) → 純文字,                    搜尋、字數、轉換成文字時用
 //     menu(block, api) → 選單項目,               放進區塊選單最上面
+//     still(block, blocks) → 一般區塊的陣列,     連到別的東西的區塊（試算表、小應用）離開芝芝時變成什麼；匯出、分享、快照用，見 still.mjs
 //     turnInto: [type…],                        可以轉換成哪些種類（文字類彼此之間不用寫）
 //     from(block) → 欄位,                        從別種區塊轉過來時怎麼接內容（沒給就用純文字放進 content）
 //     variants: [{ id, name, icon, keywords, fields }],   同一種區塊在選單裡分成好幾項（標題 1、2、3）

@@ -93,7 +93,7 @@ export function insertText(blocks, sel, text, marks) {
 // ── Enter、Backspace ──
 const PLAIN = { paragraph: true };
 // 接著往下的新一塊帶哪些欄位：清單接同一種；勾選狀態、期限、連到的待辦不帶過去
-const nextBlock = (b, runs, over = {}) => { const type = CONTINUES.has(b.type) ? b.type : 'paragraph'; return withRuns(createBlock(type, { indent: b.indent, ...(b.color ? { color: b.color } : {}), ...over }), runs); };
+const nextBlock = (b, runs, over = {}) => { const type = CONTINUES.has(b.type) ? b.type : 'paragraph'; return withRuns(createBlock(type, { indent: b.indent, ...(b.color ? { color: b.color } : {}), ...(b.type === 'paragraph' && b.align ? { align: b.align } : {}), ...over }), runs); };
 
 export function splitBlock(blocks, sel) {
   const cut = deleteRange(blocks, sel);

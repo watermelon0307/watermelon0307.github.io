@@ -10,6 +10,7 @@ import { WallSession } from './session.mjs';
 import { notesOn } from './data.mjs';
 import { TopBar, BottomBar } from './bars.mjs';
 import { noteMenu, blankMenu } from './menus.mjs';
+import { pageKeys } from '../../canvas/page.mjs';
 
 /** 空的牆：一張還沒寫的紙，點下去就寫 */
 function First({ s }) { s.rev.value; s.editing.value; const empty = !s.surface.getDoc().nodes.length; return empty && !s.editing.value ? html`<button type="button" class="sw-first cv-ui" onClick=${() => s.write(s.centre())}><${Icon} n="plus" size=${26} /><b>寫第一張</b><span>之後在牆上點兩下就能寫</span></button>` : null; }
@@ -17,12 +18,12 @@ export function Wall({ id, at, fresh }) {
   const pane = usePane(), small = pane.size === 'narrow', wall = store.get(id), host = useRef(), wrap = useRef(), [s, set] = useState(null);
   useLayoutEffect(() => {
     const now = new WallSession(id); now.lookNow = wall.look; now.insets = { top: 62, bottom: 92, left: 12, right: 12 };
-    now.mount(host.current, { insets: now.insets, onContext: (e) => { if (now.trial.peek()) return; const at = { x: e.clientX, y: e.clientY }; menu(at, e.ids?.length || e.edges?.length ? noteMenu(now) : blankMenu(now, { x: e.x, y: e.y })); } }); set(now); window.__wall = now;     // 測試用
+    now.mount(host.current, { insets: now.insets, page: pageKeys(host.current), onContext: (e) => { if (now.trial.peek()) return; const at = { x: e.clientX, y: e.clientY }; menu(at, e.ids?.length || e.edges?.length ? noteMenu(now) : blankMenu(now, { x: e.x, y: e.y })); } }); set(now); window.__wall = now;     // 測試用
     return () => { set(null); now.destroy(); };
   }, [id]);
   useBare(small && pane.id === 'main'); usePlace({ title: titleOf(wall), ids: [id], text: () => notesOn(wall).slice(0, 80).map((o) => `- ${titleOf(o)}`).join('\n') });
-  // 網址指到某一張：走過去。外面（日曆、搜尋、筆記）連進來都走這裡
-  useEffect(() => { if (!s) return; if (at && s.surface.node(at)) s.show(at); if (fresh) { s.write(); pane.go('#/sticky/' + id, { replace: true }); } }, [s, at, fresh]);
+  // 網址指到某一張：走過去。外面（日曆、搜尋、筆記）連進來都走這裡。at=all 是剛整理完，要看得到全部
+  useEffect(() => { if (!s) return; if (at === 'all') s.surface.fit(undefined, { maxZoom: 1 }); else if (at && s.surface.node(at)) s.show(at); if (fresh) { s.write(); pane.go('#/sticky/' + id, { replace: true }); } }, [s, at, fresh]);
   useEffect(() => { if (!s || !settings.get('sticky.map', true) || pane.size !== 'wide') return undefined; const m = s.surface.minimap({ corner: 'bottom-right', width: 156, height: 104 }); return () => m.destroy(); }, [s, pane.size, settings.get('sticky.map', true)]);
   useDrop(wrap, { accept: (d) => !!s && d?.type === 'object' && !(d.ids || []).every((i) => store.peek(i)?.kind === 'wall'), onDrop: (d, p) => takeIn(s, d.ids || [], s.surface.clientToWorld(p.clientX, p.clientY)) });
   useHotkey('mod+f', (e) => { if (!s) return; e.preventDefault(); s.panel.value = 'search'; });

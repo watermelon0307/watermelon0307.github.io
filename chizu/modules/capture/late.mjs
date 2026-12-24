@@ -64,23 +64,27 @@ export const tools = [
         quality: N('畫質 10–100', { minimum: 10, maximum: 100, default: 80 }),
         max_side: N('最長邊最多幾點，0 是不縮', { minimum: 0 }),
         max_kb: N('最多幾 KB，有給就自動找剛好的畫質', { minimum: 0 }),
+        pick: { type: 'boolean', description: '打開轉檔的畫面，讓使用者自己選圖（一次可以很多張）' },
       },
     },
-    brief: (a) => `壓成 ${String(a.format || 'webp').toUpperCase()}${a.max_kb ? `，不超過 ${a.max_kb} KB` : ''}`,
+    brief: (a) => (a.pick ? '選要壓小的圖片' : `壓成 ${String(a.format || 'webp').toUpperCase()}${a.max_kb ? `，不超過 ${a.max_kb} KB` : ''}`),
+    dry: (a) => !!a.pick, // 只是打開畫面
     match: (t) => {
-      const m = /(?:壓縮|壓小|縮小).{0,8}(?:圖|照片)|(?:圖|照片).{0,10}(?:壓縮|壓小|壓到)/.exec(t);
-      if (!m) return null;
+      const m = /(?:壓縮|壓小|縮小|變小).{0,8}(?:圖|照片|相片)|(?:圖|照片|相片).{0,10}(?:壓縮|壓小|壓到|變小|縮小|弄小|太大)/.exec(t);
+      if (!m || /地圖|心智圖|流程圖|圖表|圖案|圖書|視窗|字體/.test(t)) return null;
       const k = /(\d+)\s*(k|kb|m|mb)/i.exec(t),
         f = /webp|jpe?g|png/i.exec(t)?.[0].toLowerCase();
       return {
         args: {
           ...(k && { max_kb: +k[1] * (/^m/i.test(k[2]) ? 1024 : 1) }),
           ...(f && { format: f === 'jpeg' ? 'jpg' : f }),
+          // 說的是「這張、剛剛的截圖」才有對象；光說「壓縮照片」是要自己選
+          ...(!/[這那]張|截圖|剛剛|剛才|最近一張/.test(t) && { pick: true }),
         },
-        score: 0.82,
+        score: /[這那]張|截圖|剛剛|剛才|最近一張/.test(t) ? 0.82 : 0.93,
       };
     },
-    run: async (a) => (await T()).compressImage(a),
+    run: async (a, ctx) => (await T()).compressImage(a, ctx),
   },
   {
     name: 'pick_color',

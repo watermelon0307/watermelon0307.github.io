@@ -6,6 +6,7 @@ import { useSize, Seg, cx, loadCSS } from '../../../core/ui.mjs';
 import { WeekHead, monthOf, landing } from '../mini.mjs';
 import { weekLayout, clamp } from './lay.mjs';
 import { Chip, DayNote } from './parts.mjs';
+import { RoadHint } from './road-hint.mjs';
 import { useDateGrab, dayPop, oneCell, cellKeys } from './month.mjs';
 import { YearWall } from './wall-year.mjs';
 
@@ -64,5 +65,5 @@ function Endless({ ctx, bar }) {
   const shown = draft?.mode === 'edge' ? one.map((i) => (i.key === draft.key ? { ...i, from: draft.from, to: draft.to } : i)) : one, rows = top == null ? [] : Array.from({ length: z - a }, (_, k) => a + k);
   return html`<div class=${cx('cv-w', dense && 'is-dense', ctx.bare && 'is-bare')} data-cal>${bar}<div style=${{ paddingLeft: gut + 'px' }}><${WeekHead} first=${ctx.first} long=${!narrow} /></div>
     <div class="cv-w-b" ref=${box} onScroll=${onScroll}><div ref=${inner} class="cv-w-i" style=${{ height: total * rh + 'px' }}>${rows.map((i) => html`<div key=${i} class="cv-w-p" style=${{ transform: `translateY(${i * rh}px)` }}>
-      <${Row} ctx=${ctx} days=${daysOf(at(i), addDays(at(i), 6))} list=${shown} rh=${rh} dense=${dense} gut=${gut} draft=${draft} notes=${notes} /></div>`)}</div></div></div>`;
+      <${Row} ctx=${ctx} days=${daysOf(at(i), addDays(at(i), 6))} list=${shown} rh=${rh} dense=${dense} gut=${gut} draft=${draft} notes=${notes} /></div>`)}</div></div><${RoadHint} item=${draft?.item} days=${draft?.days} /></div>`;
 }

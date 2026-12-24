@@ -13,7 +13,7 @@
 //   options（全部可省略，會跟使用者在面板上的調整合併）：
 //     colorBy 'auto'（種類，節點有 color 就用它）|'tag'|'group'|'none'　　sizeBy 'links'|'weight'|'same'　　layout 'force'|'tree'|'radial'|'layered'|'circle'|'concentric'|'grid'
 //     focus 節點 id：只看它附近（局部圖）　depth 1–3　　orphans、ghosts：false 就不顯示孤立的、還沒建立的　　filter(node)
-//     labels、showRel、arrows、hulls（分群底色）、pins：true／false　　labelScale 越大越早出現名稱　　kindNames、groupNames：{ 代號: 顯示名稱 }
+//     labels、showRel、arrows、hulls（分群底色）、pins：true／false　　labelScale 越大越早出現名稱　　kindNames、groupNames：{ 代號: 顯示名稱 }　　節點的 cat：{ key, name, color, at }＝自己分好的類，圖例照這個列
 //     spacing 鬆緊 0.5–2　cluster 群聚 0–1　seed　positions　dragPins 拖過就固定（不開的話按住 Shift 拖也會固定）
 //     tools：false 或 ['search','options','zoom','legend','time','card','depth']　　embed 嵌在長頁面裡：滾輪與直向滑動留給頁面　　open 'double'|'single'　　wheel 'zoom'|'pan'
 //   handle（useRef() 或函式）拿到的方法見下面 makeApi。

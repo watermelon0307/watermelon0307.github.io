@@ -210,15 +210,17 @@ export const OPS = [
 const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && /^\s*[-+]?[\d,]*\.?\d+\s*%?\s*$/.test(v) ? Number(v.replace(/[,%\s]/g, '')) : typeof v === 'boolean' ? +v : NaN);
 const measure = (v) => (Array.isArray(v) ? v.length : num(v));                       // 清單拿來比大小時，比的是筆數
 const instant = (v) => { if (typeof v === 'number') return v; const t = toText(v).trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return Date.parse(t + 'T00:00:00'); return Date.parse(t); };
+// 兩邊都是有時刻的時間：時差可能不同（+08:00、Z），要比的是同一條時間線上的先後，不是字
+const moments = (a, b) => { const at = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? Date.parse(v) : NaN), x = at(a), y = at(b); return Number.isNaN(x) || Number.isNaN(y) ? null : x - y; };
 export function compare(a, b) {
   if (blank(a) || blank(b)) return blank(a) && blank(b) ? 0 : blank(a) ? 1 : -1;      // 沒有值的排最後
-  const x = num(a), y = num(b); if (!Number.isNaN(x) && !Number.isNaN(y)) return x - y;
+  const x = num(a), y = num(b); if (!Number.isNaN(x) && !Number.isNaN(y)) return x - y; const gap = moments(a, b); if (gap !== null) return gap;
   return String(toText(a)).localeCompare(String(toText(b)), 'zh-Hant-TW', { numeric: true, sensitivity: 'base' });
 }
 function same(a, b) {
   if (blank(a) || blank(b)) return blank(a) && blank(b);
   if (typeof a === 'boolean' || typeof b === 'boolean') return truth(a) === truth(b);
-  const x = measure(a), y = measure(b); if (!Number.isNaN(x) && !Number.isNaN(y)) return x === y;
+  const x = measure(a), y = measure(b); if (!Number.isNaN(x) && !Number.isNaN(y)) return x === y; const gap = moments(a, b); if (gap !== null) return gap === 0;
   return toText(a).trim().toLowerCase() === toText(b).trim().toLowerCase();
 }
 const truth = (v) => (typeof v === 'string' ? /^(true|是|1|yes|on|有|會)$/i.test(v.trim()) : Array.isArray(v) ? v.length > 0 : !!v);

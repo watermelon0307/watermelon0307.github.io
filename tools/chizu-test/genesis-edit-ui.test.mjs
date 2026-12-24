@@ -32,6 +32,9 @@ await withBrowser(async ({ open }) => {
   });
   await test('OC 管理器：頭像、圖庫分開，也放得進聲音和 3D 模型', async () => {
     const app = await install('oc', true), a = await now(app), kinds = Object.values(a.fields).map((f) => [f.type, f.accept || '']); assert.ok(kinds.some(([t]) => t === 'image')); assert.ok(kinds.some(([, x]) => /audio/.test(x))); assert.ok(kinds.some(([, x]) => /glb/.test(x))); await at('#/genesis/app/' + app); await page.waitForSelector('.gn'); await page.waitForTimeout(300); await page.click(`.gn :text("${a.rows[0].title}") >> nth=0`); await has('圖庫'); await page.waitForTimeout(350); await look('oc'); await page.click('.gn :text("聲音與 3D"):visible >> nth=0'); await page.waitForTimeout(350); await look('oc-voice');
+    // 真的放一個聲音檔和一個 3D 檔進去：只收那一種，放好就能聽、能轉
+    const put = async (button, file) => { const [c] = await Promise.all([page.waitForEvent('filechooser'), press(button)]), accept = await c.element().getAttribute('accept'); await c.setFiles(file); return accept; }, wav = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0xc4, 0x0f, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x40, 0x1f, 0, 0, 0x40, 0x1f, 0, 0, 1, 0, 8, 0]), Buffer.from('data'), Buffer.from([0xa0, 0x0f, 0, 0]), Buffer.alloc(4000, 128)]);
+    assert.match(await put('放語音', { name: '第一句台詞.wav', mimeType: 'audio/wav', buffer: wav }), /audio/); await page.waitForFunction(() => document.querySelector('.gn audio, .gn [class*="audio"]')); assert.match(await put('放 3D 模型', { name: '小屋.obj', mimeType: 'text/plain', buffer: Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 3 4\n') }), /glb/); await page.waitForFunction(() => document.querySelector('.gn canvas')); await page.waitForTimeout(600); await look('oc-files');
   });
   await test('每一頁都沒有左右捲動，也沒有錯誤', () => assert.deepEqual([wide, page.errors.filter((e) => !/open-meteo|ERR_/.test(e))], [[], []]));
 });

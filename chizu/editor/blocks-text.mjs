@@ -35,3 +35,5 @@ defineBlock({ type: 'toggle', name: '摺疊清單', group: 'list', icon: 'list-c
 export const CONTINUES = new Set(['bullet', 'numbered', 'checkbox', 'toggle']);
 // 按 Enter 是在同一塊裡換行，空的一行再按才離開
 export const MULTILINE = new Set(['quote', 'callout']);
+// 可以置中、靠右的。清單的符號固定在左邊，只把字置中反而看不懂
+export const ALIGNABLE = new Set(['paragraph', 'heading', 'quote', 'callout']);

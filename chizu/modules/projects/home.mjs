@@ -4,7 +4,7 @@ import { Page, Icon, IconBtn, Btn, Empty, Seg, menu, cx } from '../../core/ui.mj
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf, iconOf } from '../../core/registry.mjs';
-import { usePane } from '../../core/router.mjs';
+import { go, usePane } from '../../core/router.mjs';
 import { today, fmtRelDay } from '../../core/time.mjs';
 import { tasksByProject, statsOf, healthOf, needsLook, leftText } from './data.mjs';
 import { Track, Health, stateItems } from './parts.mjs';
@@ -19,7 +19,7 @@ export default function Home() {
   const all = store.all('project'), shelves = SHELVES.map((s) => ({ ...s, list: all.filter(s.has) })), used = shelves.filter((s) => s.list.length || s.v === 'active'), [pick, setPick] = useState('active'), now = used.find((s) => s.v === pick) || used[0], sort = settings.get('projects.sort', 'care'), narrow = usePane().size === 'narrow', T = today(), tasks = tasksByProject();
   const rows = now.list.map((p) => { const s = statsOf(p, tasks.get(p.id) || [], T); return { p, s, h: healthOf(p, s) }; }).sort((a, b) => (b.p.pinned ? 1 : 0) - (a.p.pinned ? 1 : 0) || (ORDER[sort] || ORDER.care)(a, b));
   const care = sort === 'care' && now.v === 'active' ? rows.filter((r) => needsLook(r.h)) : [], rest = care.length ? rows.filter((r) => !needsLook(r.h)) : rows, sortMenu = (e) => menu(e.currentTarget, SORTS.map(([v, label]) => ({ label, checked: sort === v, run: () => settings.set('projects.sort', v) })), { title: '排序' });
-  return html`<${Page} title="專案" class="pj-home" actions=${html`${rows.length > 1 && html`<${IconBtn} n="arrow-up-narrow-wide" label="排序" onClick=${sortMenu} />`}${narrow ? html`<${IconBtn} n="plus" label="建立專案" onClick=${() => openCreate()} />` : html`<${Btn} kind="primary" icon="plus" onClick=${() => openCreate()}>建立專案</${Btn}>`}`}
+  return html`<${Page} title="專案" class="pj-home" actions=${html`${rows.length > 1 && html`<${IconBtn} n="chart-gantt" label="甘特圖" onClick=${() => go('#/projects/gantt')} />`}${rows.length > 1 && html`<${IconBtn} n="arrow-up-narrow-wide" label="排序" onClick=${sortMenu} />`}${narrow ? html`<${IconBtn} n="plus" label="建立專案" onClick=${() => openCreate()} />` : html`<${Btn} kind="primary" icon="plus" onClick=${() => openCreate()}>建立專案</${Btn}>`}`}
     tabs=${used.length > 1 && html`<${Seg} value=${now.v} onChange=${setPick} label="哪些專案" options=${used.map((s) => ({ v: s.v, label: s.label, count: s.list.length }))} />`}>
     ${!all.length ? html`<${Start} />` : !rows.length ? html`<${Empty} icon="kanban" title="沒有進行中的專案" action=${html`<${Btn} onClick=${() => openCreate()}>建立專案</${Btn}>`} />` : html`${care.length > 0 && html`<${Group} title="需要看一下" rows=${care} />`}${rest.length > 0 && html`<${Group} title=${care.length ? '其他' : ''} rows=${rest} />`}`}</${Page}>`;
 }

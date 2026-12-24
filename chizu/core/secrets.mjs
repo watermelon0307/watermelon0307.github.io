@@ -3,6 +3,7 @@
 import { signal } from './lib.mjs';
 import { db } from './db.mjs';
 import { nowISO } from './time.mjs';
+import { hide } from './redact.mjs';
 
 const K = 'secrets.v1', live = new Map();                                          // name → 明文（只在記憶體，用過的才有；給遮蔽日誌用）
 export const secretsSig = signal(0);
@@ -41,11 +42,6 @@ export const secrets = {
   async remove(name) { await change((all) => { delete all[name]; }); live.delete(name); secretsSig.value++; },
   // 把字串裡的 {{secret:名稱}} 換成真的值（只在送出請求時呼叫）
   async fill(text, host) { let out = String(text); for (const m of new Set(out.match(/\{\{\s*secret:[^}]+\}\}/g) || [])) out = out.split(m).join(await secrets.use(m.replace(/^\{\{\s*secret:|\s*\}\}$/g, '').trim(), host)); return out; },
-  // 日誌用：把已知的機密和看起來像金鑰的字串蓋掉
-  redact(v) {
-    if (v == null || typeof v === 'number' || typeof v === 'boolean') return v;
-    if (typeof v === 'string') { let s = v; for (const x of live.values()) if (x.length > 5) s = s.split(x).join('••••'); return s.replace(/\b(sk|pk|ghp|gho|github_pat|xox[abp]|AIza|ya29|glpat|ntn|secret)[-_A-Za-z0-9.]{12,}/g, '$1••••').replace(/(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi, '$1 ••••'); }
-    if (Array.isArray(v)) return v.map(secrets.redact);
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /pass(word)?|token|secret|api[-_]?key|authorization|cookie/i.test(k) && typeof x === 'string' ? '••••' : secrets.redact(x)]));
-  }
+  // 紀錄、匯出、錯誤訊息用：把用過的機密、網址裡的金鑰和看起來像金鑰的字串蓋掉（規則在 redact.mjs）
+  redact: (v) => hide(v, [...live.values()])
 };

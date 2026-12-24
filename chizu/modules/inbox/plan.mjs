@@ -4,6 +4,7 @@ import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, dateOf, timeOf, hasTime, atISO, addMinutes, fmtRelDay, startOfWeek } from '../../core/time.mjs';
 import { calTz } from '../../core/agenda.mjs';
+import { shortId } from '../../core/id.mjs';
 import { describe } from '../../cal/recur.mjs';
 import { Options, Field, Input, Chip, TagField, DateField, TimeField, Select, ColorDots, Check, Btn, Icon, pickObject, pickDate, remindText, DOTS } from '../../core/ui.mjs';
 
@@ -13,8 +14,15 @@ export function start(item, s) { return { to: s.to, title: s.title || '', tags: 
 export const ready = (p) => (p.to === 'event' ? !!p.drafts[0]?.data.startAt && !!(p.drafts[0].data.title || p.title) : p.to === 'append' ? !!p.noteId : p.to === 'later' ? !!p.until : p.to === 'split' ? p.drafts.some((d) => !d.off) : true);
 
 const data = (p) => p.drafts[0]?.data || {}, put = (p, kind, d) => ({ drafts: [{ ...(p.drafts[0]?.kind === kind ? p.drafts[0] : {}), kind, data: d }] });
-// 換一種時，把已經知道的日期、時間帶過去
-function turn(p, to) {
+export const dayIn = ({ kind, data: d }) => (kind === 'event' ? d.startAt && dateOf(d.startAt) : d.due || d.start) || null;
+// 好幾件事收成一件待辦：每一件是一個小步驟，期限用最早的那天
+function asOne(p, drafts) { const days = drafts.map(dayIn).filter(Boolean).sort(); return { title: p.title || drafts[0].data.title, due: days[0] || null, dueTime: null, start: null, checklist: drafts.map((d) => ({ id: shortId(6), title: d.data.title + whenOf(d).replace('・', '，'), completed: false })), reminders: [], repeat: null }; }
+/** 換一種時，把已經知道的名稱、日期、時間帶過去。base 是一開始的建議，拆好的幾件要從那裡拿回來 */
+export function turn(p, to, base) {
+  const all = base?.drafts || p.drafts || [], many = all.length > 1;
+  if (to === 'split') return { to, drafts: all };
+  if (to === 'task' && many) return p.to === 'task' ? { to } : { to, drafts: [{ kind: 'task', data: asOne(p, all) }] };
+  if (to === 'event' && many) { const e = all.find((d) => d.kind === 'event') || all.find(dayIn) || all[0]; return p.to === 'event' ? { to } : e.kind === 'event' ? { to, drafts: [e] } : turn({ ...p, drafts: [e] }, 'event'); }
   const d = data(p); if (to === 'task') { if (p.drafts[0]?.kind === 'task') return { to }; const day = d.startAt && dateOf(d.startAt); return { to, ...put(p, 'task', { title: d.title || p.title, due: null, dueTime: null, start: day || null, category: d.category, checklist: d.checklist || [], reminders: d.reminders || [], repeat: d.recurrence || null }) }; }
   if (to === 'event') { if (p.drafts[0]?.kind === 'event') return { to }; const day = d.due || d.start, t = d.dueTime || (d.plannedAt && timeOf(d.plannedAt)); return { to, ...put(p, 'event', when({ title: d.title || p.title, category: d.category, checklist: d.checklist || [], reminders: d.reminders || [], recurrence: d.repeat || null, timezone: calTz() }, day, t)) }; }
   return { to };
@@ -23,7 +31,7 @@ function when(d, day, t, end) { if (!day) return { ...d, startAt: null, endAt: n
 
 export function Plan({ plan, base, onChange, why, action, compact }) {
   const tiles = [base?.drafts?.length > 1 && ['split', '拆開', 'arrows-out'], base?.extra && ['tool:' + base.extra.tool.name, base.extra.tool.inbox.label, base.extra.tool.inbox.icon || base.extra.tool.icon], ...KINDS].filter(Boolean);
-  return html`<section class=${`ib-to${tiles.length === 7 ? ' is-lead' : ''}`}><h3>變成什麼${why && html`<small>${why}</small>`}${action}</h3><${Options} label="變成什麼" cols=${tiles.length > 7 ? 4 : 3} value=${plan.to} onChange=${(to) => onChange(turn(plan, to))} options=${tiles.map(([v, label, icon]) => ({ v, label, icon }))} />${!compact && html`<div class="ib-f">${fields(plan, onChange, base)}</div>`}</section>`;
+  return html`<section class=${`ib-to${tiles.length === 7 ? ' is-lead' : ''}`}><h3>變成什麼${why && html`<small>${why}</small>`}${action}</h3><${Options} label="變成什麼" cols=${tiles.length > 7 ? 4 : 3} value=${plan.to} onChange=${(to) => onChange(turn(plan, to, base))} options=${tiles.map(([v, label, icon]) => ({ v, label, icon }))} />${!compact && html`<div class="ib-f">${fields(plan, onChange, base)}</div>`}</section>`;
 }
 const Title = ({ plan, onChange, kind }) => { const d = data(plan), v = kind ? d.title ?? plan.title : plan.title; return html`<${Field} label="標題"><${Input} value=${v} placeholder="沒有標題" onInput=${(title) => onChange(kind ? put(plan, kind, { ...d, title }) : { title })} /></${Field}>`; };
 const Tags = ({ plan, onChange }) => html`<${Field} label="標籤"><${TagField} value=${plan.tags} suggest=${(plan.suggest || []).slice(0, 4)} onChange=${(tags) => onChange({ tags })} /></${Field}>`;

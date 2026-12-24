@@ -2,9 +2,10 @@
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { useBare, go, link } from '../../core/router.mjs';
 import { today } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, cx } from '../../core/ui.mjs';
 import { CalendarBody } from '../calendar/view.mjs';
-import { viewOf, titleFor, stepName } from '../calendar/views/index.mjs';
+import { Heading, useFit } from '../calendar/head.mjs';
+import { viewOf } from '../calendar/views/index.mjs';
 import { WallZoom } from '../calendar/views/wall.mjs';
 import { jumpMonth, landing } from '../calendar/mini.mjs';
 import { openLayers } from '../calendar/layers.mjs';
@@ -31,13 +32,12 @@ function useFull() {
 }
 
 export default function WallPage({ pane }) {
-  const [date, setDate] = useState(today()), [show, start, stop] = useFull(), narrow = pane.size === 'narrow', roomy = pane.width >= 820, t = today(), v = viewOf('wall'), title = titleFor(v, date), byYear = v.unit === '年';
+  const [date, setDate] = useState(today()), [show, start, stop] = useFull(), narrow = pane.size === 'narrow', t = today(), v = viewOf('wall'), byYear = v.unit === '年';
+  const [head, fit] = useFit(narrow ? 1 : 3), roomy = !narrow && fit > 2, lean = narrow || fit < 2;   // 放不下時，先把範圍切換移到下一行，再把列印收進「更多」
   const print = () => import('../calendar/views/print.mjs').then((m) => m.openPrint({ date, kind: 'wall' })), inCalendar = (kind, d) => go(link('calendar', [d], { v: kind }));
-  const more = () => [{ label: '圖層', icon: 'layers-2', run: () => openLayers(null) }, { label: '在日程裡打開', icon: 'arrow-up-right', run: () => inCalendar('wall', date) }, narrow && { label: '列印', icon: 'printer', run: print }].filter(Boolean);
+  const more = () => [{ label: '圖層', icon: 'layers-2', run: () => openLayers(null) }, { label: '在日程裡打開', icon: 'arrow-up-right', run: () => inCalendar('wall', date) }, lean && { label: '列印', icon: 'printer', run: print }].filter(Boolean);
   const jump = (e) => jumpMonth(e.currentTarget, date, (m) => setDate(byYear ? m.slice(0, 4) + date.slice(4) : landing(m)), { years: byYear });
-  const head = html`<h1 class=${cx('cv-h1', narrow && 'is-tight')}><button type="button" aria-label=${`${title}，跳到別的月份`} onClick=${jump}>${title}<${Icon} n="chevron-down" /></button></h1>
-    ${!narrow && html`<div class="cv-step"><${IconBtn} n="chevron-left" label=${stepName(v, -1)} onClick=${() => setDate(v.step(date, -1))} /><${Btn} size="s" disabled=${date === t} onClick=${() => setDate(t)}>今天</${Btn}><${IconBtn} n="chevron-right" label=${stepName(v, 1)} onClick=${() => setDate(v.step(date, 1))} /></div>`}`;
-  const actions = show ? html`<${Btn} size="s" icon="minimize" onClick=${stop}>離開全螢幕</${Btn}>` : html`${roomy && html`<${WallZoom} />`}${!narrow && html`<${IconBtn} n="printer" label="列印" onClick=${print} />`}${narrow && date !== t && html`<${Btn} size="s" kind="plain" onClick=${() => setDate(t)}>今天</${Btn}>`}<${IconBtn} n="maximize" label="全螢幕" onClick=${start} />`;
-  return html`<${Page} class=${cx('cv-page wc-page', show && 'is-show')} flush wide more=${show ? null : more} tabs=${!roomy && !show && html`<${WallZoom} block=${narrow} />`} title=${head} actions=${actions}>
+  const actions = show ? html`<${Btn} size="s" icon="minimize" onClick=${stop}>離開全螢幕</${Btn}>` : html`${roomy && html`<${WallZoom} />`}${!lean && html`<${IconBtn} n="printer" label="列印" onClick=${print} />`}${narrow && date !== t && html`<${Btn} size="s" kind="plain" onClick=${() => setDate(t)}>今天</${Btn}>`}<${IconBtn} n="maximize" label="全螢幕" onClick=${start} />`;
+  return html`<${Page} class=${cx('cv-page wc-page', show && 'is-show')} flush wide more=${show ? null : more} tabs=${!roomy && !show && html`<${WallZoom} block=${narrow} />`} actions=${actions} title=${html`<${Heading} box=${head} v=${v} date=${date} narrow=${narrow} tight=${lean} still=${date === t} pick=${jump} step=${(n) => setDate(v.step(date, n))} home=${() => setDate(t)} />`}>
     <${CalendarBody} kind="wall" date=${date} onDate=${setDate} onOpen=${inCalendar} bare /></${Page}>`;
 }

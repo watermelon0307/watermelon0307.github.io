@@ -2,6 +2,7 @@
 import { html, useEffect, useRef, useState } from '../../../core/lib.mjs';
 import { Btn, IconBtn, menu, toast, download, cx } from '../../../core/ui.mjs';
 import { settings } from '../../../core/settings.mjs';
+import { readTheme, themeNow, themeOf } from '../../../core/theme.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
 import { smoothInput, simplify, strokeOutline, outlinePath, toPoints, toFlat, cutStroke, brushOf } from '../../../canvas/ink.mjs';
 import { Strokes, inkSvg } from '../../../editor/blocks/ink.mjs';
@@ -67,7 +68,8 @@ function Paper({ b, pen, readOnly, onDraw, onPen, children }) {
   return html`<article class=${cx('ntty-page', b.paper && 'p-' + b.paper)} data-id=${b.id}><svg ref=${svg} tabindex="0" viewBox=${`0 0 ${W} ${rows}`} role="img" aria-label=${b.strokes?.length ? `手寫，${b.strokes.length} 筆` : '空白的紙，直接寫'} style=${{ touchAction: readOnly || !pen.finger ? 'pan-y pinch-zoom' : 'none' }}><g><${Strokes} list=${b.strokes || []} /></g><path ref=${wet} /><circle ref=${ring} r="16" class="ntty-ring" style="display:none" /></svg>${children}</article>`;
 }
 async function savePage(b, name) {
-  const { w, h, body } = inkSvg(b), css = getComputedStyle(document.documentElement), src = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 1.6}" height="${h * 1.6}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#fff"/>${body.replace(/var\((--[\w-]+)\)/g, (_, v) => css.getPropertyValue(v).trim() || '#222')}</svg>`;
+  // 圖片的底是白紙：夜晚的墨水是淺色的，照抄會看不見，一律用白天那一套
+  const { w, h, body } = inkSvg(b), css = readTheme(themeOf(themeNow.peek()), 'light'), src = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 1.6}" height="${h * 1.6}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#fff"/>${body.replace(/var\((--[\w-]+)\)/g, (_, v) => css(v) || '#222')}</svg>`;
   const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
   try { await img.decode(); const c = document.createElement('canvas'); c.width = w * 1.6; c.height = h * 1.6; c.getContext('2d').drawImage(img, 0, 0); download(await new Promise((ok) => c.toBlob(ok, 'image/png')), name + '.png'); } catch { toast('圖片沒有存成功，再試一次', { tone: 'bad' }); }
 }

@@ -18,6 +18,7 @@ import { snapshot } from '../../core/versions.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { occurrenceByKey, nextOf, editEvent, dropEvent, setEventStatus, calTz } from '../../core/agenda.mjs';
 import { today, diffMinutes, addMinutes, addDays, diffDays, dateOf } from '../../core/time.mjs';
+import { parseHash, HOME } from '../../core/router.mjs';
 import { Icon, IconBtn, Btn, dialog, toast, loadCSS, useDebounced, useTalk, cx } from '../../core/ui.mjs';
 import { sayDay, sayWhen, sayStart, saySpan, sayRepeat, localDay } from './create/words.mjs';
 
@@ -37,7 +38,9 @@ export function occOf(x) {
 // ---------- 打開面板 ----------
 export const openCreate = (init = {}, anchor) => import('./create/panel.mjs').then((m) => m.openPanel(init, anchor));
 export const openEdit = (o, opts) => import('./create/panel.mjs').then((m) => m.openEditor(occOf(o), opts));
-export const openEvent = (o, anchor) => import('./detail.mjs').then((m) => m.openDetail(typeof o === 'string' ? occOf(o) || o : occOf(o), anchor));
+// 詳細第一次打開要載入一下，這段時間裡已經換到別的頁面，就不要在那裡跳出來
+const pageNow = () => parseHash(location.hash || HOME).id;
+export const openEvent = (o, anchor) => { const from = pageNow(); return import('./detail.mjs').then((m) => (pageNow() === from ? m.openDetail(typeof o === 'string' ? occOf(o) || o : occOf(o), anchor) : undefined)); };
 export const openPlan = (kind = 'free', args = {}) => import('./plan/index.mjs').then((m) => m.openPlan(kind, args));
 export const openExtra = (kind, args = {}) => import('./extras/index.mjs').then((m) => m.openExtra(kind, args));
 
@@ -66,9 +69,11 @@ export async function moveEvent(o, to, { scope, quiet = false, label } = {}) {
     const { askConflict } = await import('./plan/clash.mjs'), pick = await askConflict({ ...occ.event, ...next, recurrence: scope === 'one' ? null : occ.event.recurrence }, { exclude: occ.key });
     if (!pick) return null; if (pick.startAt) next = { startAt: pick.startAt, endAt: pick.endAt, allDay: false };
   }
+  // 前後那件在別的地方、路上來不及：照樣放，只是說一聲
+  const late = next.allDay || !occ.event.location ? [] : (await import('./plan/check.mjs')).roadsAt(occ.event, next, occ.key);
   await snapshot(occ.event.id, '改時間之前');
   const done = editEvent(occ, next, { scope, label: label || `移動「${titleOf(occ.event)}」` }); if (!done) { toast('這一次已經不在了，重新打開看看。', { tone: 'bad' }); return null; }
-  toast(`「${titleOf(occ.event)}」移到 ${sayStart(next.startAt)}`, { undo: true, icon: 'calendar-check' });
+  toast([`「${titleOf(occ.event)}」移到 ${sayStart(next.startAt)}`, ...late].join('。'), { undo: true, icon: late.length ? 'route' : 'calendar-check' });
   if (occ.event.dependsOn || store.where('event', (e) => e.dependsOn?.some((d) => (d.id || d) === occ.event.id)).length) import('./extras/chain.mjs').then((m) => m.followMove(occ, next));
   return done;
 }

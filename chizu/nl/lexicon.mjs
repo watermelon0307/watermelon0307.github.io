@@ -30,7 +30,7 @@ export const TASK_WORD = R`^(?:把|將|要把|完成|喝水|(?:做|寫|讀|看|�
 export const SOFT_TASK_WORD = R`^(?:帶|拿|去(?:買|拿|領|寄|繳|辦|拿)|送|弄|搞定|記得|要|想|找|問|看完|聽|叫|約|存|補|搬|把)`;
 // 整個名稱就是「誰的生日」；「生日派對」「生日要買蛋糕」不是
 export const BIRTHDAY = R`^(.{0,12}?)\s?(?:的)?(?:生日|誕辰|birthday)(?:\s+is)?$`;
-export const ALL_DAY_WORD = R`生日|紀念日|請假|休假|放假|特休|補假|年假|連假|出差|出國|旅行|旅遊|出遊|去玩|露營|停[水電]|公休|店休|補班|忌日|假期|假日|birthday|day off|vacation|holiday|on leave`;
+export const ALL_DAY_WORD = R`生日|紀念日|請假|休假|放假|特休|補假|年假|連假|出差|出國|旅行|旅遊|出遊|去玩|露營|停[水電課班]|不用上[課班學]|不必上[課班學]|沒有?課|公休|店休|補班|忌日|假期|假日|birthday|day off|vacation|holiday|on leave`;
 
 // ---- 沒說早晚的時刻，靠活動猜 ----
 export const MORNING_WORD = R`起床|晨|早餐|早會|早自習|早課|上學|開盤|升旗|打卡|送小孩|到校|上班|breakfast|wake up|get up|morning`;

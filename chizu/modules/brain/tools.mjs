@@ -55,6 +55,10 @@ function zettelOf(t) {
   const m = ONE_CARD.exec(s); return m && !/[=＝｜|→]/.test(m[2]) ? { args: { text: m[2] }, score: /寫|記/.test(m[1]) || /(?:知識|想法|點子|靈感)卡/.test(s) ? 0.93 : 0.87 } : null;
 }
 
+// 「回放我這一年的知識圖譜」「看知識圖譜怎麼長大的」；只說「看知識圖譜」就是打開
+const MAP = '(?:知識(?:圖譜|地圖|網路?)|筆記(?:的)?(?:圖譜|關[係聯]圖)|第二大腦的?圖譜)', GROW = '(?:成長|長大|變化|演變|長出來|變成這樣)', REPLAY = new RegExp(`^(?:回放|重播|播放|放).{0,14}${MAP}|${MAP}.{0,8}${GROW}|^看.{0,6}${GROW}.{0,4}${MAP}`), SHOW = new RegExp(`^(?:打開|開|看看?|顯示|給我看|叫出|畫出?)(?:一下|一張)?(?:我的|整個)?(?:的)?${MAP}$`), ALONE = /孤兒的?筆記|(?:孤立|落單)的?筆記|(?:沒有?|還沒有?|沒被|未)(?:被)?(?:連結|連起來|連到|連著|關聯).{0,8}筆記|筆記.{0,4}(?:沒有?|還沒有?|沒被|未)(?:被)?(?:連結|連起來|連到|關聯)/;
+const graphOf = (t) => { const s = t.trim().replace(/^(?:請|麻煩|幫我|我想要?)+/, '').replace(/[。！!~～？?]+$/, ''); return REPLAY.test(s) ? { args: { play: true }, score: 0.95 } : SHOW.test(s) ? { args: {}, score: 0.9 } : null; };
+
 export const list = [
   T('ask_knowledge', '問我的筆記', 'read', 'message-circle-question', '從使用者自己的筆記、收藏、附件內文找出能回答問題的段落，每一段都有編號與來源。回答時只能用這些段落，每一句都要標出是哪一段；沒有就說筆記裡沒寫。', P({ question: S('問題'), scope: S('只看哪個資料夾、標籤或空間'), limit: N('最多幾段', { minimum: 1, maximum: 16 }) }, ['question']), {
     keywords: '筆記 知識庫 之前寫過 記過 有沒有寫 出處', brief: (a) => `查筆記：${a.question}`,
@@ -100,7 +104,13 @@ export const list = [
   T('recall_notes', '今天要重溫的筆記', 'read', 'sprout', '列出好久沒看、但很重要的筆記，今天可以再看一眼。', P({}), {
     keywords: '重溫 忘記 複習 舊筆記', match: (t) => (/(?:有什麼|哪些|有沒有).{0,8}(?:重溫|再看一次|再看一眼|好久沒看)|好久沒看的筆記|^(?:今天)?(?:要|可以|該)?重溫(?:什麼|哪些|哪幾則)(?:筆記)?[?？。]?$/.test(t) ? { args: {}, score: 0.9 } : null),
     async run(_, ctx) { const l = (await import('./recall.mjs')).todayRecall().filter((x) => may(x.o, ctx)); return { message: l.length ? `今天可以再看：\n${rows(l.map((x) => `${titleOf(x.o)}（${x.days} 天沒動）`))}` : '今天沒有要重溫的。', ids: l.map((x) => x.o.id), data: l.map((x) => ({ id: x.o.id, 標題: titleOf(x.o), 內容: excerptOf(x.o.blocks || []) })), open: '#/brain/recall' }; } }),
+  T('knowledge_graph', '看知識圖譜', 'read', 'network', '打開知識地圖。play 設成 true 就從一年前開始，一則一則長出來，回放筆記是怎麼連起來的。', P({ play: { type: 'boolean', title: '回放這一年' } }), {
+    keywords: '知識地圖 圖譜 回放 成長', match: (t) => graphOf(t),
+    async run({ play }, ctx) { const g = mapOf(), mine = g.nodes.filter((n) => !n.ghost && may(store.peek(n.id), ctx)).length; if (!mine) throw new Error('還沒有筆記。寫幾則、互相連起來，圖譜就會長出來'); return { message: play ? `從一年前開始，回放這 ${mine} 則是怎麼連起來的` : `知識地圖上有 ${mine} 則、${g.edges.length} 條連結`, open: play ? '#/brain?play=1' : '#/brain' }; } }),
+  T('orphan_notes', '看沒連結的筆記', 'read', 'unlink', '列出還沒有和任何東西連在一起的筆記（孤兒筆記）。', P({}), {
+    keywords: '孤兒筆記 沒有連結 落單', match: (t) => (ALONE.test(t) && !/建議|幫我連|連起來吧|應該|可以/.test(t) ? { args: {}, score: 0.93 } : null),
+    async run(_, ctx) { const l = (await import('../notes/list/scope.mjs')).notesIn('orphan').filter((o) => may(o, ctx)); return { message: l.length ? `還沒和別的連起來的有 ${l.length} 則：${l.slice(0, 5).map(q).join('、')}${l.length > 5 ? '…' : ''}` : '每一則都有連起來。', ids: l.slice(0, 20).map((o) => o.id), data: l.slice(0, 40).map((o) => ({ id: o.id, 標題: titleOf(o) })), open: '#/notes/smart/orphan' }; } }),
   T('knowledge_snapshot', '留一份知識庫快照', 'create', 'camera', '把現在的內容和主題留一份，之後可以比較或回到那時候。', P({ label: S('叫什麼名字') }), {
-    keywords: '快照 備份 還原點', match: (t) => (/(?:留|存|拍|做).{0,5}(?:知識庫|筆記).{0,4}快照|^(?:幫我)?備份(?:一下)?(?:我的)?(?:知識庫|第二大腦)$/.test(t) ? { args: {}, score: 0.92 } : null),
+    keywords: '快照 備份 還原點', match: (t) => (!/(?:這|那)一?[則篇頁份張]|[「『]/.test(t) && /(?:留|存|拍|做).{0,5}(?:知識庫|筆記).{0,4}快照|^(?:幫我)?備份(?:一下)?(?:我的)?(?:知識庫|第二大腦)$/.test(t) ? { args: {}, score: 0.92 } : null),
     async run({ label }) { const s = await (await import('./snaps.mjs')).take(label || ''); return { message: `留好了：${s.shape.notes} 則、${s.shape.links} 條連結`, open: '#/brain/time' }; } })
 ];

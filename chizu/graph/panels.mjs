@@ -47,14 +47,14 @@ function Dot({ scene, paints, i }) {
 
 // ---------- 圖例：點一下只亮那一種 ----------
 export function Legend({ scene, theme: paints, marked, onMark, raised, onSize }) {
-  const [open, setOpen] = useState(false), list = scene.cat.legend.filter((c) => c.slot >= 0), rest = scene.cat.legend.filter((c) => c.slot < 0), ghosts = scene.ghost.reduce((a, v) => a + v, 0);
+  const [open, setOpen] = useState(false), list = scene.cat.legend.filter((c) => c.slot >= 0 || c.color), rest = scene.cat.legend.filter((c) => c.slot < 0 && !c.color), ghosts = scene.ghost.reduce((a, v) => a + v, 0);
   useLayoutEffect(() => { onSize?.(); }, [open, scene]);
   if (list.length + rest.length < 2 && !ghosts) return null;
-  const more = rest.reduce((a, c) => a + c.count, 0), swatch = (slot) => { const t = paints.list[slot >= 0 ? slot : 8]; return `--c:${t.fill[7]};--e:${t.rim[7]}`; };
+  const more = rest.reduce((a, c) => a + c.count, 0), swatch = ({ slot, color }) => { const t = (color && paints.tone(color)) || paints.list[slot >= 0 ? slot : 8]; return `--c:${t.fill[7]};--e:${t.rim[7]}`; };
   return html`<div class=${cls('gx-legend', open && 'is-open', raised && 'is-up')}>
-    <button type="button" class="gx-legend-b" aria-expanded=${String(open)} onClick=${() => setOpen(!open)}><span class="gx-dots">${list.slice(0, 4).map((c) => html`<i class="gx-dot" key=${c.key} style=${swatch(c.slot)}></i>`)}</span>圖例<${Icon} name=${open ? 'caret-down' : 'caret-up'} /></button>
-    <ul>${list.map((c) => html`<li key=${c.key}><button type="button" aria-pressed=${String(marked === c.key)} class=${marked === c.key ? 'is-on' : ''} title=${marked === c.key ? '全部顯示' : `只看${c.name}`} onClick=${() => onMark(c.key)}><i class="gx-dot" style=${swatch(c.slot)}></i><span>${c.name}</span><small>${c.count}</small></button></li>`)}
-      ${more > 0 && html`<li><p><i class="gx-dot" style=${swatch(-1)}></i><span>${rest.length === 1 ? rest[0].name : `其他 ${rest.length} 種`}</span><small>${more}</small></p></li>`}
+    <button type="button" class="gx-legend-b" aria-expanded=${String(open)} onClick=${() => setOpen(!open)}><span class="gx-dots">${list.slice(0, 4).map((c) => html`<i class="gx-dot" key=${c.key} style=${swatch(c)}></i>`)}</span>圖例<${Icon} name=${open ? 'caret-down' : 'caret-up'} /></button>
+    <ul>${list.map((c) => html`<li key=${c.key}><button type="button" aria-pressed=${String(marked === c.key)} class=${marked === c.key ? 'is-on' : ''} title=${marked === c.key ? '全部顯示' : `只看${c.name}`} onClick=${() => onMark(c.key)}><i class="gx-dot" style=${swatch(c)}></i><span>${c.name}</span><small>${c.count}</small></button></li>`)}
+      ${more > 0 && html`<li><p><i class="gx-dot" style=${swatch({ slot: -1 })}></i><span>${rest.length === 1 ? rest[0].name : `其他 ${rest.length} 種`}</span><small>${more}</small></p></li>`}
       ${ghosts > 0 && html`<li><p><i class="gx-dot is-ghost"></i><span>還沒建立</span><small>${ghosts}</small></p></li>`}</ul>
   </div>`;
 }

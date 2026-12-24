@@ -7,7 +7,7 @@ import { go } from '../../core/router.mjs';
 import { Btn, Icon, Seg, Select, Input, Field, DateField, Empty, sheet, confirm, cx, loadCSS } from '../../core/ui.mjs';
 import { RANGES, rangeOf } from './range.mjs';
 import { METRICS, TEMPLATES, AGG, askOf, metricOf } from './metrics.mjs';
-import { gather, healthOn, setHealth, block, createBoard, titleOf, isDate, isNum, canSplit } from './data.mjs';
+import { gather, healthOn, setHealth, block, createBoard, titleOf, shapesOf, isDate, isNum, canSplit } from './data.mjs';
 import { Block, SIZES, put, spanText, answer } from './board.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
@@ -34,8 +34,8 @@ export const openAdd = (id) => sheet(({ close }) => html`<${Add} id=${id} close=
 
 /* ---------- 改一塊 ---------- */
 function Edit({ id, blockId, close }) {
-  const b = store.get(id), x = b.blocks.find((o) => o.id === blockId); if (!x) return null; const [r, d] = nowOf(b), m = metricOf(x.metric), set = (p, label = '改這一塊') => store.update(id, { blocks: b.blocks.map((o) => (o.id === blockId ? { ...o, ...p } : o)) }, { label, merge: 'da:' + blockId }), cfg = x.cfg || {}, only = cfg.category ? 'c:' + cfg.category : cfg.projectId ? 'p:' + cfg.projectId : '';
-  return html`<div class="cz-form"><${Field} label="問題"><${Input} value=${x.title || ''} maxlength="60" placeholder=${titleOf({ ...x, title: '' }, d, r)} onInput=${(title) => set({ title })} /></${Field}>${m?.filter && html`<${Field} label="只看"><${Select} label="只看" value=${only} options=${[{ v: '', label: '全部' }, ...CATEGORIES.map((c) => ({ v: 'c:' + c.id, label: c.name })), ...store.all('project', { archived: false }).map((p) => ({ v: 'p:' + p.id, label: p.title || '沒有名稱' }))]} onChange=${(v) => set({ cfg: !v ? undefined : v[0] === 'c' ? { category: v.slice(2) } : { projectId: v.slice(2) } })} /></${Field}>`}<${Field} label="大小"><${Seg} block value=${x.size || 'm'} options=${SIZES} onChange=${(size) => set({ size })} /></${Field}><${Btn} block onClick=${close}>好了</${Btn}></div>`;
+  const b = store.get(id), x = b.blocks.find((o) => o.id === blockId); if (!x) return null; const [r, d] = nowOf(b), m = metricOf(x.metric), set = (p, label = '改這一塊') => store.update(id, { blocks: b.blocks.map((o) => (o.id === blockId ? { ...o, ...p } : o)) }, { label, merge: 'da:' + blockId }), cfg = x.cfg || {}, shapes = shapesOf(answer({ ...x, cfg: { ...cfg, chart: undefined } }, r, d)), keep = cfg.chart && { chart: cfg.chart }, only = cfg.category ? 'c:' + cfg.category : cfg.projectId ? 'p:' + cfg.projectId : '';
+  return html`<div class="cz-form"><${Field} label="問題"><${Input} value=${x.title || ''} maxlength="60" placeholder=${titleOf({ ...x, title: '' }, d, r)} onInput=${(title) => set({ title })} /></${Field}>${m?.filter && html`<${Field} label="只看"><${Select} label="只看" value=${only} options=${[{ v: '', label: '全部' }, ...CATEGORIES.map((c) => ({ v: 'c:' + c.id, label: c.name })), ...store.all('project', { archived: false }).map((p) => ({ v: 'p:' + p.id, label: p.title || '沒有名稱' }))]} onChange=${(v) => set({ cfg: !v ? keep || undefined : { ...keep, ...(v[0] === 'c' ? { category: v.slice(2) } : { projectId: v.slice(2) }) } })} /></${Field}>`}${shapes.length > 0 && html`<${Field} label="畫成"><${Seg} block label="畫成" value=${cfg.chart || 'bar'} options=${shapes} onChange=${(chart) => set({ cfg: { ...cfg, chart } })} /></${Field}>`}<${Field} label="大小"><${Seg} block value=${x.size || 'm'} options=${SIZES} onChange=${(size) => set({ size })} /></${Field}><${Btn} block onClick=${close}>好了</${Btn}></div>`;
 }
 export const openEdit = (id, x) => (x.metric === 'table' ? openTable(id, x) : sheet(({ close }) => html`<${Edit} id=${id} blockId=${x.id} close=${close} />`, { title: '改這一塊', size: 's' }));
 

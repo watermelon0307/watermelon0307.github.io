@@ -1,7 +1,7 @@
 // 每天都會說的，還有稽核時發現選錯過的
 export default [
   ['買牛奶', 'create_task|add_to_shopping'], ['繳電話費', 'create_task'], ['整理房間', 'create_task'], ['寫信給房東', 'create_task'], ['看牙醫', 'create_task'], ['複習日文筆記', 'create_task'],
-  ['每天早上八點提醒我吃藥', 'create_task', { title: '吃藥', repeat: { freq: 'daily' } }], ['每週三晚上七點提醒我倒垃圾', 'create_task', { title: '倒垃圾', repeat: { freq: 'weekly', byWeekday: [3] } }], ['每週五下午三點提醒我交週報', 'create_task', { title: '交週報' }], ['每天早上七點叫我起床', 'create_task|create_event', { title: '起床' }],
+  ['每天早上八點提醒我吃藥', 'create_task', { title: '吃藥', repeat: { freq: 'daily' } }], ['每週三晚上七點提醒我倒垃圾', 'create_task', { title: '倒垃圾', repeat: { freq: 'weekly', byWeekday: [3] } }], ['每週五下午三點提醒我交週報', 'create_task', { title: '交週報' }], ['每天早上七點叫我起床', 'set_alarm|create_task|create_event', { title: '起床' }],
   ['明天下午三點和小安開會', 'create_event'], ['後天前交報告', 'create_task', { title: '交報告' }], ['每週三晚上八點複習日文', 'create_event'],
   ['記一下：主城的鐘每天只準兩次', 'create_note|add_inbox|jot'], ['整理畫布', 'organize_canvas'], ['把這兩份 PDF 合併', 'merge_pdf|use_feature:合併 PDF'], ['合併 PDF', 'merge_pdf|use_feature:合併 PDF'],
   ['開始錄音', 'start_recording|use_feature:開始錄音'], ['管理外掛', 'use_feature:管理外掛'], ['找重複的檔案', 'find_duplicates|use_feature:找重複的檔案'], ['單位換算', 'use_feature:單位換算'],

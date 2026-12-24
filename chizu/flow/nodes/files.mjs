@@ -6,7 +6,7 @@ import { has } from '../../core/find.mjs';
 import { defineNode } from '../registry.mjs';
 import { fileRow, kindOfFile, FILE_KIND } from './shape.mjs';
 import { FILE_TYPES } from './triggers.mjs';
-import { bullets, clampNum, clip, show, fail, sizeText, toText, hasVar, asList, num, inputText } from './util.mjs';
+import { bullets, clampNum, clip, msOf, show, fail, sizeText, toText, hasVar, asList, num, inputText } from './util.mjs';
 
 export const FILE = { id: 'blob_sample', name: '企劃書.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 482113 };
 const box = () => import('../../core/blobs.mjs').then((m) => m.blobs);
@@ -17,7 +17,7 @@ export async function fileOf(v, label = '檔案') {
   const x = Array.isArray(v) ? v[0] : v; if (x === null || x === undefined || x === '') throw fail(`還沒選${label}。`); if (x instanceof Blob) return { id: null, name: x.name || label, mime: x.type, size: x.size, blob: x };
   const blobs = await box(), text = typeof x === 'string' ? x.trim() : '';
   if (/^data:/.test(text)) { const m = /^data:([^;,]*)(;base64)?,/.exec(text), raw = m?.[2] ? Uint8Array.from(atob(text.slice(m[0].length)), (c) => c.charCodeAt(0)) : new TextEncoder().encode(decodeURIComponent(text.slice(m ? m[0].length : 5))), blob = new Blob([raw], { type: m?.[1] || 'text/plain' }); return { id: null, name: label, mime: blob.type, size: blob.size, blob }; }
-  const id = typeof x === 'object' ? x.blobId || x.fileId || x.id : text, own = store.peek(id), b = await blobs.get(own?.blobId || id) || (text && (await blobs.all()).filter((r) => r.name === text).sort((a, c) => (a.at < c.at ? 1 : -1))[0]);
+  const id = typeof x === 'object' ? x.blobId || x.fileId || x.id : text, own = store.peek(id), b = await blobs.get(own?.blobId || id) || (text && (await blobs.all()).filter((r) => r.name === text).sort((a, c) => msOf(c.at) - msOf(a.at))[0]);
   if (own && !own.blobId && !b) { const { blobIdsIn } = await import('../../core/blobs.mjs'), first = [...blobIdsIn(own)][0]; if (first) return fileOf(first, label); throw fail(`「${clip(titleOf(own), 20)}」裡面沒有檔案。`, 'notfound'); }
   if (!b?.blob) throw fail(`找不到這個檔案${typeof x === 'object' && x.name ? `「${clip(x.name, 24)}」` : ''}，可能已經刪掉，或存在另一台裝置上。`, 'notfound'); return { ...fileRow(b), blob: b.blob };
 }
@@ -58,7 +58,7 @@ defineNode({
   outputs: [{ id: 'files', name: '檔案清單', type: 'list', sample: [{ title: FILE.name, ...FILE, kind: 'doc' }] }, { id: 'text', name: '排好的文字', type: 'longtext', sample: '有 1 個檔案\n- 企劃書.docx（文件・471 KB）' }, { id: 'count', name: '幾個', type: 'number', sample: 1 }],
   perm: 'files.read', summary: (p) => [p.query && `「${show(p.query)}」`, p.types?.length && p.types.map((t) => FILE_KIND[t]).filter(Boolean).join('、'), p.days && `最近 ${show(p.days)} 天`].filter(Boolean).join('・') || '全部檔案',
   run: async ({ params: p }) => {
-    const q = String(p.query || '').trim(), types = asList(p.types), since = num(p.days) > 0 ? addDays(today(), 1 - num(p.days)) : null, all = (await (await box()).all()).map(fileRow).filter((f) => (!q || has(f.name, q)) && (!types.length || types.includes(f.kind)) && (!since || (f.at && dateOf(f.at) >= since))).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))), files = all.slice(0, clampNum(p.limit, 50, 1, 500)).map((f) => ({ title: f.name, ...f }));
+    const q = String(p.query || '').trim(), types = asList(p.types), since = num(p.days) > 0 ? addDays(today(), 1 - num(p.days)) : null, all = (await (await box()).all()).map(fileRow).filter((f) => (!q || has(f.name, q)) && (!types.length || types.includes(f.kind)) && (!since || (f.at && dateOf(f.at) >= since))).sort((a, b) => msOf(b.at) - msOf(a.at)), files = all.slice(0, clampNum(p.limit, 50, 1, 500)).map((f) => ({ title: f.name, ...f }));
     return { files, count: all.length, text: all.length ? `有 ${all.length} 個檔案，共 ${sizeText(all.reduce((s, f) => s + f.size, 0))}\n${bullets(files.map((f) => `${f.name}（${FILE_KIND[f.kind]}・${sizeText(f.size)}）`))}` : '沒有符合的檔案。' };
   }
 });

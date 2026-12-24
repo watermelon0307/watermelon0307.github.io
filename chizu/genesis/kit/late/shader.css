@@ -1,0 +1,5 @@
+/* 自訂繪圖（WebGL）：主題的顏色從這裡送進著色器 */
+.gk-gl { --gl-a: var(--accent); --gl-b: var(--accent-2, var(--accent-ink)); --gl-c: color-mix(in srgb, var(--accent) 35%, #fff); --gl-bg: var(--surface); position: relative; overflow: hidden; border-radius: var(--r-l); background: linear-gradient(160deg, var(--surface), var(--accent-soft)); }
+.gk-gl.is-tone { --gl-a: var(--tc); --gl-b: var(--ti); --gl-c: color-mix(in srgb, var(--tc) 35%, #fff); background: linear-gradient(160deg, var(--surface), var(--ts)); } .gk-gl[role="button"] { cursor: pointer; }
+.gk-gl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gk-gl p { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--ink-2); text-align: center; line-height: 1.6; } .gk-gl p b { margin-inline-end: 8px; color: var(--bad); font-weight: var(--w-m); } .gk-gl code { max-width: 100%; padding: 4px 8px; overflow: hidden; border-radius: var(--r-s); background: var(--fill); font: var(--fs-s) var(--f-mono); text-overflow: ellipsis; white-space: nowrap; }

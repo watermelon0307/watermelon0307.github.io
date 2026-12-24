@@ -22,6 +22,7 @@
 //         blockref（target）image（src, title?, w?, h?）footnote（target 或 inline＋children）comment（raw）
 import { isSpace, isPunct, isCJK, isWord, isDigit, isAsciiWord, isAsciiPunct, charBefore, charAfter, isSafeHref, isSafeSrc } from './chars.mjs';
 import { colorName, isColorName } from './palette.mjs';
+import { isSize, isFace, lettersOf } from './letters.mjs';
 import { decodeEntities } from './entities.mjs';
 
 const SPECIAL = new Uint8Array(128);
@@ -560,7 +561,7 @@ const imageToken = (dest, text) => {
 const unlink = (tokens) => tokens.flatMap((k) => (k.t === 'link' ? k.children : k.children ? [{ ...k, children: unlink(k.children) }] : [k]))
   .reduce((out, k) => { const last = out[out.length - 1]; if (k.t === 'text' && last?.t === 'text' && last.to === k.from) { out[out.length - 1] = { ...last, text: last.text + k.text, ...(k.to !== undefined ? { to: k.to } : {}) }; } else out.push(k); return out; }, []);
 
-// {u c=taro bg=matcha} → 由外到內的容器；有任何一個不認得就整個當文字
+// {u c=taro bg=matcha size=l font=kai} → 由外到內的容器；有任何一個不認得就整個當文字
 export function parseSpan(str) {
   const out = [], seen = new Set();
   for (const part of str.trim().split(/\s+/)) {
@@ -570,9 +571,13 @@ export function parseSpan(str) {
     if (k === 'u' && v === undefined) out.push({ t: 'underline' });
     else if (k === 'c' && isColorName(v)) out.push({ t: 'color', color: v });
     else if (k === 'bg' && isColorName(v)) out.push({ t: 'bg', color: v });
+    else if (k === 'size' && isSize(v)) out.push({ t: 'size', size: v });
+    else if (k === 'font' && isFace(v)) out.push({ t: 'font', font: v });
     else return null;
   }
-  return out.length ? out : null;
+  // 大小、字體放在最外層：底色和底線才會跟著字的高度
+  const outer = (k) => k.t === 'size' || k.t === 'font';
+  return out.length ? [...out.filter(outer), ...out.filter((k) => !outer(k))] : null;
 }
 
 export function tagAttrs(src) {
@@ -594,6 +599,9 @@ function htmlToken(op, close, children, text) {
   if (/underline/i.test(css('text-decoration'))) inner = [{ t: 'underline', text, children: inner }];
   if (bg) inner = [{ t: 'bg', color: bg, text, children: inner }];
   if (fg) inner = [{ t: 'color', color: fg, text, children: inner }];
+  const letter = lettersOf(css('font-size'), css('font-family'));
+  if (letter.size) inner = [{ t: 'size', size: letter.size, text, children: inner }];
+  if (letter.font) inner = [{ t: 'font', font: letter.font, text, children: inner }];
   return inner !== children ? { ...inner[0], ...raw } : { t: 'html', tag: op.name, text, children, ...raw };
 }
 

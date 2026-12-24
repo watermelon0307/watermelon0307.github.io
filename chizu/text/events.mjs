@@ -8,6 +8,7 @@ import { parseLines, plain } from './lines.mjs';
 import { epoch, findDates, localDate, readClock } from './when.mjs';
 import { looksLikeTitle } from './keywords.mjs';
 import { suggestTitle } from './title.mjs';
+import { needsCare } from './care.mjs';
 
 let loading = null; // 只試一次；沒有 nl/ 的環境不要每次都重新要一遍檔案
 const loadParser = () => (loading ||= import('../nl/index.mjs').then((m) => m.parseSchedule || null, () => null));
@@ -37,6 +38,7 @@ export async function extractEvents(text, ctx = {}) {
   if (!parse || !ctx.now) return [];
   const { parseSchedule, every, ...rest } = ctx, src = String(text ?? ''), out = [];
   for (const c of candidates(src, ctx.now, !!every)) {
+    if (needsCare(c.text)) continue;
     let items;
     try { items = (await parse(c.text, rest))?.items || []; } catch { continue; } // 一句話解析不了，不影響其他句
     const d = pickOne(items.map(asEvent));

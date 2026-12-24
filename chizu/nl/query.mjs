@@ -157,10 +157,14 @@ function aboutWhat(s, m) {
 }
 const tail = (s) => s.replace(R`(?:嗎|呢|啊|呀|沒做|還沒做|要做|[\s?。!~])+$`, '').length, ASKING = R`什麼|哪些|啥|嗎|呢|\?`, HAS_CLAUSE = R`[要想得]|會(?!議|$|[\s?嗎])|可以`, KNOWN_COUNT = R`會議?|行程|待辦|任務|課|約|活動|日程|事|提醒|meeting|event|task`, NOT_YES_NO = R`好嗎|可以嗎|行嗎|幫我|提醒我|安排(?!嗎|\?)`;
 
+const FIND_ON = /^(?:(?:請|麻煩|幫我|替我|芝芝)[，,\s]*)*(?:我(?:想要?|要))?(?:找找看?|找一?下|找出來?|找|搜尋一?下?|搜一下)(?=.{2,14}的.{0,8}(?:會議?|日程|行程|活動|課|約會|聚餐)$)/;
+
 export function parseQuery(text, ctx) {
   // 「請問明天幾點開會」的「請問」是客氣話，不是要找的東西
   const env = makeEnv(ctx), src = String(text ?? '').trim().replace(/[\s。.!！~～]+$/, '').replace(/^(?:請問|想請問|想問|問)(?:你|您|一下)*[，,\s]*(?=.{2})/, '');
   if (!src || src.length > 80) return null;
+  // 「找上週三的會議」：找的是行事曆上已經有的。沒說時間的不算（「找有趣的活動」是要去做的事）
+  const found = src.replace(FIND_ON, ''); if (found !== src && analyse(tighten(found).text, env).groups.length) return parseQuery(found, ctx);
   const tight = tighten(src), input = analyse(tight.text, env), asked = readType(input);
   if (!asked) return null;
   for (const k of ['query', 'participant']) if (asked.filters[k]) asked.filters[k] = tight.restore(asked.filters[k]);

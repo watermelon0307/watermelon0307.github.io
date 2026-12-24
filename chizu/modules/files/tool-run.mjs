@@ -21,8 +21,11 @@ function choose(rows, { files, query, type, folder, from, to, shots, newest, eve
 }
 /** 使用者說的用途、狀態要對得上現成的選項；空的是拿掉 → [['state', '待處理']] */
 const labelsIn = (a) => Object.keys(LABELS).filter((f) => a[f] !== undefined && a[f] !== null).map((f) => { const v = String(a[f]).trim(); if (!v || /^(?:無|沒有|不標)$/.test(v)) return [f, '']; return [f, labelNamed(v, f)?.v || fail(`${LABELS[f].name}沒有「${v}」。現在有${optionsOf(f).join('、')}；要加新的，打開檔案的「標籤…」就能加。`)]; });
-export async function find_files({ query = '', type = '', tag, folder, days, limit = 30, ...more }, ctx) {
-  let l = filterRows(await list(ctx), { q: query, type }); const labels = labelsIn(more).filter(([, v]) => v); for (const [f, v] of labels) l = l.filter((r) => r[f] === v); if (tag) l = l.filter((r) => r.tags.includes(tag)); if (folder) { const b = boxBy(folder); l = b ? inBox(b, l) : fail(`沒有「${folder}」這個資料夾`); } if (days !== undefined) { const from = addDays(today(), -days); l = l.filter((r) => r.at && dateOf(r.at) >= from); }
+// 使用者自己說要看，就把畫面換過去；從流程、模型叫的只給連結
+const show = async (to, ctx) => { if (ctx?.said) (await import('../../core/router.mjs')).go(to); return to; };
+export async function find_files({ query = '', type = '', tag, folder, days, from: since, to: until, show: openIt, limit = 30, ...more }, ctx) {
+  let l = filterRows(await list(ctx), { q: query, type }); const labels = labelsIn(more).filter(([, v]) => v); for (const [f, v] of labels) l = l.filter((r) => r[f] === v); if (tag) l = l.filter((r) => r.tags.includes(tag)); if (folder) { const b = boxBy(folder); l = b ? inBox(b, l) : fail(`沒有「${folder}」這個資料夾`); } if (days !== undefined) { const from = addDays(today(), -days); l = l.filter((r) => r.at && dateOf(r.at) >= from); } if (since || until) l = l.filter((r) => r.at && (!since || dateOf(r.at) >= since) && (!until || dateOf(r.at) <= until));
+  if (openIt && l.length === 1) return { message: `打開了「${l[0].name}」`, data: l.map(short), ids: [l[0].obj?.id].filter(Boolean), open: await show('#/files/all?f=' + l[0].id, ctx) }; if (openIt && !l.length) return { message: `檔案櫃裡沒有「${query}」`, data: [], ids: [] };
   const some = l.slice(0, limit); const what = labels.map(([, v]) => v).join('、'); return { message: l.length ? `${what ? `${what}的` : ''}找到 ${l.length} 個${l.length > some.length ? `，先列 ${some.length} 個` : ''}` : what ? `沒有標成「${what}」的檔案` : '沒有符合的檔案', data: some.map(short), ids: some.map((r) => r.obj?.id).filter(Boolean), open: some.length === 1 ? '#/files/all?f=' + some[0].id : labels.length === 1 && some.length ? `#/files/${labels[0][0]}/${encodeURIComponent(labels[0][1])}` : undefined };
 }
 function names(rows, { pattern, find, replace = '', names: given, digits, start }) {
@@ -58,6 +61,11 @@ async function proposal(args, ctx) {
 /** 真的放進去：同名的資料夾沿用，沒有的才建 */
 export function applyTidy(items, label) { return store.tx(label || `整理 ${items.length} 個檔案`, () => { const at = new Map(boxes().filter((b) => !b.rule).map((b) => [b.title, b.id])); for (const { id, folder } of items) { if (!at.has(folder)) at.set(folder, newBox(folder).id); putIn([id], at.get(folder)); } return at.size; }); }
 export async function organize_files(args, ctx) { const l = await proposal(args, ctx); if (!l.length) return { message: '沒有需要整理的檔案，都放好了。' }; applyTidy(l.map((x) => ({ id: x.r.id, folder: x.folder }))); return { message: `${l.length} 個檔案放進 ${new Set(l.map((x) => x.folder)).size} 個資料夾`, data: l.slice(0, 60).map((x) => `${x.r.name} → ${x.folder}`), open: '#/files', ids: l.map((x) => rowOf(x.r.id)?.obj?.id).filter(Boolean) }; }
+/** 開資料夾：放在筆記，或放在檔案櫃 */
+export async function new_folder({ name = '', where }) {
+  const title = String(name).trim(); if (!title) fail('要說資料夾叫什麼'); if (where !== 'notes') return new_file_folder({ name: title });
+  const { folders, ensureFolder, folderPath } = await import('../notes/data.mjs'), had = folders().find((f) => f.title === title), id = had?.id || ensureFolder(title); if (!id) fail('這個名字留給收件箱了，換一個'); return { message: had ? `筆記裡本來就有「${folderPath(id)}」了` : `在筆記開好「${title}」了`, ids: [id], open: '#/notes/folder/' + id };
+}
 /** 開資料夾。同一筆只開一個；有同名、還沒有主人的就連過去，不另外開。檔案一個都不會動 */
 export function new_file_folder({ name = '', from }) {
   const owner = from ? store.peek(from) : null; if (from && (!owner || owner.deletedAt)) fail('要連的那一筆已經不在了，資料夾先不開'); const title = String(name).trim() || (owner ? titleOf(owner) : ''); if (!title) fail('要說資料夾叫什麼');
@@ -67,7 +75,7 @@ export function new_file_folder({ name = '', from }) {
 }
 export async function find_duplicates({ similar }, ctx) {
   const rows = await list(ctx), { scanSame, scanLike } = await import('./scan.mjs'), same = await scanSame(rows), like = similar ? await scanLike(rows) : [], save = same.reduce((n, g) => n + g.slice(1).reduce((s, r) => s + r.size, 0), 0);
-  return { message: same.length || like.length ? [same.length && `${same.length} 組完全一樣，可以省 ${sizeText(save)}`, like.length && `${like.length} 組很像的圖`].filter(Boolean).join('，') : '沒有重複的檔案', data: { 一樣: same.slice(0, 20).map((g) => g.map((r) => r.name)), 很像: like.slice(0, 20).map((g) => g.map((r) => r.name)) }, open: '#/files/same' };
+  return { message: same.length || like.length ? [same.length && `${same.length} 組完全一樣，可以省 ${sizeText(save)}`, like.length && `${like.length} 組很像的圖`].filter(Boolean).join('，') : '沒有重複的檔案', data: { 一樣: same.slice(0, 20).map((g) => g.map((r) => r.name)), 很像: like.slice(0, 20).map((g) => g.map((r) => r.name)) }, open: same.length || like.length ? await show('#/files/same' + (same.length ? '' : '?tab=like'), ctx) : '#/files/same' };
 }
 export async function files_space(_, ctx) {
   const rows = await list(ctx), by = new Map(); for (const r of rows) by.set(r.type, (by.get(r.type) || 0) + r.size); const total = rows.reduce((n, r) => n + r.size, 0), l = [...by].sort((a, b) => b[1] - a[1]), big = [...rows].sort((a, b) => b.size - a.size).slice(0, 5), left = (await leftovers()).rows, free = left.reduce((n, r) => n + r.size, 0);

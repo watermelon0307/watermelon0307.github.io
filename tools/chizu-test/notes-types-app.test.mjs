@@ -13,6 +13,17 @@ await withBrowser(async ({ open }) => {
       const sig = await phone.evaluate(() => [...new Set([...document.querySelectorAll('.nt-page [class*="ntty-"]')].flatMap((e) => [...e.classList]).filter((c) => c.startsWith('ntty-')))].sort().join(' ')); assert.ok(sig || t === 'block_document', t + ' 沒有自己的版面'); assert.ok(!looks.has(sig), `${t} 和 ${looks.get(sig)} 一樣`); looks.set(sig, t); assert.deepEqual(await overflow(phone), [], t + ' 超出畫面');
     }
   });
+  await test('Markdown：640 以上左右對照，窄的用「編輯／預覽」切換；捲到哪一節，另一邊也在那一節', async () => {
+    const md = Array.from({ length: 30 }, (_, i) => `## 第 ${i + 1} 節\n\n${i % 3 ? '這一節的內文。'.repeat(12) : '| 欄 | 值 |\n| --- | --- |\n' + Array.from({ length: 9 }, (_, k) => `| ${k} | ${i} |`).join('\n')}`).join('\n\n');
+    // 兩邊各自最靠近上緣的那一節
+    const top = (p, sel, item) => p.evaluate(([s, it]) => { const b = document.querySelector(s), y = b.getBoundingClientRect(), at = b.scrollTop / Math.max(1, b.scrollHeight - b.clientHeight) * b.clientHeight + y.top; return +([...b.querySelectorAll(it)].filter((e) => /第 \d+ 節/.test(e.textContent) && e.getBoundingClientRect().top <= at + 30).pop()?.textContent.match(/\d+/)[0] || 0); }, [sel, item]), src = (p) => top(p, '.ntty-md-s', '.eb-l'), out = (p) => top(p, '.ntty-md-v', '.is-heading');
+    for (const [p, wide] of [[desk, true], [phone, false]]) {
+      const id = await p.fresh('markdown', '對照', ''); await p.evaluate(([i, m]) => import('/chizu/fmt/md.mjs').then((f) => S.update(i, { markdown: m, blocks: f.mdToBlocks(m, { keepTitle: true }).blocks })), [id, md]); await p.nav('#/notes/' + id); await p.waitForSelector('.ntty-md textarea'); await p.waitForTimeout(400); assert.equal(await p.locator('.ntty-md-b.is-split').count(), wide ? 1 : 0); assert.equal(await p.getByRole('radio', { name: '預覽' }).or(p.getByRole('tab', { name: '預覽' })).or(p.getByRole('button', { name: '預覽', exact: true })).count(), wide ? 0 : 1);
+      const roll = async (sel, n, it) => { await p.locator(sel).dispatchEvent('wheel'); await p.evaluate(([s, i, t]) => { const b = document.querySelector(s), e = [...b.querySelectorAll(t)].find((x) => x.textContent.includes(`第 ${i} 節`)); b.scrollTop += e.getBoundingClientRect().top - b.getBoundingClientRect().top - 40; }, [sel, n, it]); await p.waitForTimeout(250); };
+      const flip = (name) => p.locator('.ntty-md > header').getByText(name, { exact: true }).click(); await roll('.ntty-md-s', 14, '.eb-l'); if (!wide) { await flip('預覽'); await p.waitForTimeout(250); } assert.ok(Math.abs((await src(p)) - (await out(p))) <= 1, `${await src(p)} 對 ${await out(p)}`); assert.ok((await out(p)) >= 13);
+      await roll('.ntty-md-v', 24, '.is-heading'); if (!wide) { await flip('編輯'); await p.waitForTimeout(250); } else assert.ok(Math.abs((await src(p)) - (await out(p))) <= 1); assert.ok(Math.abs((await src(p)) - 24) <= 2, '切回來停在同一節：' + (await src(p))); assert.deepEqual(await overflow(p), []);
+    }
+  });
   await test('換成別種再換回來：先問、留版本、內容原樣', async () => {
     const id = await desk.add('官網改版', '首頁太擠。\n\n## 決定\n\n- 流程縮成三步'), was = (await desk.get(id)).blocks; await desk.nav('#/notes/' + id); await desk.waitForSelector('.nt-in');
     const turn = async (name, ok) => { await desk.evaluate(([i, n]) => { window.turned = import('/chizu/modules/notes/types/index.mjs').then((m) => m.convertNote(i, D.TYPES.find((t) => t.full === n || t.name === n).id)); }, [id, name]); const b = desk.getByRole('button', { name: ok, exact: true }).last(); await b.waitFor(); return b; }, gone = () => desk.waitForFunction(() => !document.querySelector('.cz-ask'));

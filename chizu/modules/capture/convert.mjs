@@ -67,7 +67,8 @@ export default function Convert({ query }) {
     box = useRef(),
     [list, setList] = useState([]),
     [at, setAt] = useState(0),
-    [o, setO] = useState({ ...LOOK, ...settings.peek('capture.convert', {}) }),
+    // 「把照片壓到 500 KB」帶著大小進來：先照那個大小做，不改他平常的設定
+    [o, setO] = useState({ ...LOOK, ...settings.peek('capture.convert', {}), ...(+query.kb > 0 && { by: 'size', kb: +query.kb }) }),
     [out, setOut] = useState({}),
     [busy, setBusy] = useState(false),
     turn = useRef(0),
@@ -159,7 +160,7 @@ export default function Convert({ query }) {
         { v: 'quality', label: '看畫質' },
         { v: 'size', label: '看大小' },
       ]} onChange=${(by) => put({ by })} /></${Field}>
-      ${o.by === 'size' ? html`<${Field} label="每張不超過"><${Seg} block label="每張不超過" value=${o.kb} options=${[200, 500, 1024, 2048].map((v) => ({ v, label: v < 1024 ? `${v} KB` : `${v / 1024} MB` }))} onChange=${(kb) => put({ kb })} /></${Field}>` : o.type !== 'image/png' && html`<${Field} label="畫質"><${Slider} label="畫質" min=${30} max=${100} value=${Math.round(o.quality * 100)} format=${(v) => v + '%'} onChange=${(v) => put({ quality: v / 100 })} /></${Field}>`}
+      ${o.by === 'size' ? html`<${Field} label="每張不超過"><${Seg} block label="每張不超過" value=${o.kb} options=${[...new Set([200, 500, 1024, 2048, o.kb])].sort((a, b) => a - b).map((v) => ({ v, label: v < 1024 ? `${v} KB` : `${+(v / 1024).toFixed(1)} MB` }))} onChange=${(kb) => put({ kb })} /></${Field}>` : o.type !== 'image/png' && html`<${Field} label="畫質"><${Slider} label="畫質" min=${30} max=${100} value=${Math.round(o.quality * 100)} format=${(v) => v + '%'} onChange=${(v) => put({ quality: v / 100 })} /></${Field}>`}
       <${Field} label="最長邊"><${Select} label="最長邊" value=${o.max} onChange=${(max) => put({ max })} options=${[
         { v: 0, label: '不縮小' },
         { v: 2560, label: '2560 點' },

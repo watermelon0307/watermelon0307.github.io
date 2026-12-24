@@ -8,6 +8,7 @@ import { store } from '../../core/store.mjs';
 import { newId } from '../../core/id.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { settings } from '../../core/settings.mjs';
+import { wantsHans } from '../../core/lang.mjs';
 import { nameOfId } from '../../core/registry.mjs';
 import { previewWords } from '../../core/preview.mjs';
 import { nowISO, localTz, fmtDuration } from '../../core/time.mjs';
@@ -190,7 +191,7 @@ export class FlowRun {
   base() {
     if (this.basis) return this.basis; const { flow } = this, main = {}, names = {}, quiet = settings.peek('remind.quiet', null);
     for (const n of flow.nodes) { const d = nodeType(n.type), outs = typeof d?.outputs === 'function' ? d.outputs(n.params || {}) : d?.outputs || []; if (outs[0]) main[n.id] = outs[0].id; names[n.id] = n.name; }
-    return (this.basis = { trigger: this.data, vars: Object.fromEntries((flow.variables || []).map((v) => [v.name, v.value])), user: { preferred_language: 'zh-TW', notification_channel: settings.peek('flow.notify', {})?.ok || 'app', quiet_hours: quiet?.on ? `${quiet.from}–${quiet.to}` : '', max_execution_cost: flow.limits.maxCostRainbowCoins }, user_timezone: flow.timezone || localTz(), workspace_id: 'main', execution_id: this.id, $main: main, $names: names });
+    return (this.basis = { trigger: this.data, vars: Object.fromEntries((flow.variables || []).map((v) => [v.name, v.value])), user: { preferred_language: wantsHans() ? 'zh-CN' : 'zh-TW', notification_channel: settings.peek('flow.notify', {})?.ok || 'app', quiet_hours: quiet?.on ? `${quiet.from}–${quiet.to}` : '', max_execution_cost: flow.limits.maxCostRainbowCoins }, user_timezone: flow.timezone || localTz(), workspace_id: 'main', execution_id: this.id, $main: main, $names: names });
   }
   /** 把欄位裡的變數換成真的值。迴圈裡面的步驟不能從外面直接拿，先說清楚 */
   fill(box, node = box.node, def = box.def) {
@@ -208,7 +209,7 @@ export class FlowRun {
         const err = readError(e), once = isOnce(def, box.params || node.params); if (box.signal.aborted) throw reasonOf(box.signal);
         if (box.sent && once && isUnsure(err)) throw { ...err, unsure: true };
         if (err.code === 'offline' && !once) { await this.waitOnline(box); n--; continue; }
-        if (n < tries && canRetry(err)) { const wait = backoff(err, n, node.onError.waitSeconds ?? 5), at = Date.now() + wait * 1000; this.log(`${err.message.replace(/。$/, '')}，${seconds(Math.ceil(wait))}後再試一次（第 ${n + 1} 次，最多 ${tries} 次）`, 'warn', box.key); await this.park(box, { status: 'retrying', until: new Date(at).toISOString(), attempt: n, error: errorRecord(err) }, () => sleepUntil(at, box.signal)); continue; }
+        if (n < tries && canRetry(err)) { const wait = backoff(err, n, node.onError.waitSeconds ?? 5), at = Date.now() + wait * 1000; this.log(`${err.message.replace(/。$/, '')}，${seconds(Math.ceil(wait))}後重試（第 ${n} 次，最多 ${tries - 1} 次）`, 'warn', box.key); await this.park(box, { status: 'retrying', until: new Date(at).toISOString(), attempt: n, error: errorRecord(err) }, () => sleepUntil(at, box.signal)); continue; }
         if (node.onError.fallback?.type && err.code !== 'stopped' && err.code !== 'denied') return this.useSpare(box, err);
         throw err;
       }

@@ -99,6 +99,8 @@ export const madeKinds = () => MADE.filter((k) => kinds.has(k));
 export const notesOf = (id) => { const ids = new Set(store.linksOf(id).map((l) => l.id)); return store.all('note', { archived: false }).filter((n) => ids.has(n.id) || n.projectId === id).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)); };
 export const milestonesOf = (list) => list.filter((t) => t.milestone).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 export const shortDay = (d) => (d ? fmtShort(d) : '');
+/** 還在進行的專案，期限近的在前 */
+export const activeProjects = () => store.all('project', { archived: false }).filter((p) => !['paused', 'done'].includes(p.status)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || titleOf(a).localeCompare(titleOf(b), 'zh-Hant'));
 /** 用名字或編號找專案；找不到或太像時丟出看得懂的說明 */
 export function findProject(q, { quiet } = {}) {
   const s = String(q || '').trim(), byId = s && store.peek(s); if (byId?.kind === 'project' && !byId.deletedAt) return byId; const low = s.replace(/(?:這個|这个)?(?:專案|专案)$/, ''), all = store.all('project', { archived: false }), same = all.filter((p) => alike(titleOf(p), low)), like = low ? all.filter((p) => has(titleOf(p), low) || (titleOf(p).length > 1 && foldText(low).includes(foldText(titleOf(p))))) : [];

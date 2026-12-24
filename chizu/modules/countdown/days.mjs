@@ -5,8 +5,9 @@ import { fromLunar, lunarText, nextFestival, toLunar } from '../../cal/lunar.mjs
 const yearOf = (date) => +date.slice(0, 4);
 const isLeapYear = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
-// 農曆某月某日在那一年是國曆哪天：那年沒有這個閏月就過平月，那個月沒有三十就過廿九
-export const lunarIn = (year, { month, day, leap }) => (leap && fromLunar({ year, month, day, leap: true })) || fromLunar({ year, month, day, leap: false }) || fromLunar({ year, month, day: day - 1, leap: false });
+// 農曆某月某日在那一年是國曆哪天：那年沒有這個閏月就過平月，那個月沒有三十就過廿九（閏月也一樣，不會跑到前一個月去）
+const lunarOn = (year, month, day, leap) => fromLunar({ year, month, day, leap }) || fromLunar({ year, month, day: day - 1, leap });
+export const lunarIn = (year, { month, day, leap }) => (leap && lunarOn(year, month, day, true)) || lunarOn(year, month, day, false);
 // 2 月 29 日生的，平年過 2 月 28 日
 const solarIn = (year, date) => (date.slice(5) === '02-29' && !isLeapYear(year) ? `${year}-02-28` : `${String(year).padStart(4, '0')}-${date.slice(5)}`);
 

@@ -20,11 +20,11 @@ const PART_OF = dict({
   凌晨: 'dawn', 清晨: 'early', 清早: 'early', 大清早: 'early', 一大早: 'early', 大早: 'early', 晨間: 'early', 早晨: 'morning', 早上: 'morning', 上午: 'morning', 一早: 'morning', 早: 'morning',
   中午: 'noon', 正午: 'noon', 午間: 'noon', 午休: 'noon', 午休時間: 'noon', 下午: 'afternoon', 午後: 'afternoon', 傍晚: 'dusk', 黃昏: 'dusk', 晚上: 'evening', 晚間: 'evening', 夜晚: 'evening', 夜間: 'evening', 入夜: 'evening', 晚: 'evening',
   深夜: 'late', 半夜: 'late', 大半夜: 'late', 午夜: 'late', 夜裡: 'late', 睡前: 'bedtime', 睡覺前: 'bedtime', 上班前: 'beforeWork', 下班: 'afterWork', 下課: 'afterSchool', 放學: 'afterSchool', 早餐: 'afterBreakfast', 午餐: 'afterLunch', 午飯: 'afterLunch',
-  晚餐: 'afterDinner', 晚飯: 'afterDinner', 飯: 'afterDinner', 吃飽: 'afterDinner', 吃飽飯: 'afterDinner',
+  晚餐: 'afterDinner', 晚飯: 'afterDinner', 飯: 'afterDinner', 吃飽: 'afterDinner', 吃飽飯: 'afterDinner', 吃飯: 'afterDinner', 吃完飯: 'afterDinner', 吃過飯: 'afterDinner',
   morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'evening', tonight: 'evening', noon: 'noon', lunchtime: 'noon', midnight: 'late', am: 'morning', pm: 'afternoon'
 });
 // 單一個「早」「晚」很容易是別的詞（早退、晚餐），前面是日子、或後面緊接幾點才算
-const PART = Y`凌晨|大清早|清早|清晨|一大早|大早|一早(?!就)|晨間|早晨|早上|上午|中午|正午|午間|午休(?:時間)?|下午(?!茶)|午後|傍晚|黃昏|晚上|晚間|夜晚|夜間|深夜|大半夜|半夜|午夜(?=\s|$|[,。、\d一二三四五六七八九十前後到要去])|夜裡|入夜|(下班|下課|放學|晚餐|晚飯|午餐|午飯|早餐|吃飽飯?|飯)(?:以|之)?後(?!天)|(下班|放學)(?=順路|順便|[去買接])|睡覺?前|上班前|早(?![睡起退到點餐會操教療安日就])|晚(?![睡點餐會宴安霞報婚回到飯])`;
+const PART = Y`凌晨|大清早|清早|清晨|一大早|大早|一早(?!就)|晨間|早晨|早上|上午|中午|正午|午間|午休(?:時間)?|下午(?!茶)|午後|傍晚|黃昏|晚上|晚間|夜晚|夜間|深夜|大半夜|半夜|午夜(?=\s|$|[,。、\d一二三四五六七八九十前後到要去])|夜裡|入夜|(下班|下課|放學|晚餐|晚飯|午餐|午飯|早餐|吃飽飯?|吃[完過]?飯|飯)(?:以|之)?後(?!天)|(下班|放學)(?=順路|順便|[去買接])|睡覺?前|上班前|早(?![睡起退到點餐會操教療安日就])|晚(?![睡點餐會宴安霞報婚回到飯])`;
 const CLAUSE_START = R`(?:^|[\s,。;、我們\ue001]|今天|明天|後天)$`, PART_EN = /(?:in the |at )?(morning|afternoon|evening|tonight|night|noon|midnight|lunchtime)\b/y;
 // movie night、date night 的 night 是內容；前面是日子、時刻或停頓才是時段
 const EN_PART_OK = /(?:^|[^a-z\s])\s*$|\b(?:[a-z]*day|tomorrow|tmr|tonight|this|every|each|on|late|early|or|and|am|pm|mon|tue|wed|thu|fri|sat|sun)\s+$/;
@@ -33,6 +33,7 @@ const NOT_EARLY = R`[提最及趁還愈越]`, DAY_BEFORE = R`[今明昨每天日
 // 「下班前」「晚餐前」是有點鐘的：算成那個時刻，後面的「前」由關係詞處理
 const DAILY_POINT = Y`(下班|放學|午休|午餐|午飯|晚餐|晚飯)(?=(?:以|之)?前(?!菜))|(正午)|(?:at )?(noon|midnight)\b`, EARLY_CLASS = Y`早([七八九十])(?![\d點時:個人天號月分一二三四五六七八九十])`, POINT_HOUR = dict({ 下班: 18, 放學: 16, 午休: 12, 午餐: 12, 午飯: 12, 晚餐: 18, 晚飯: 18, 正午: 12, noon: 12, midnight: 24 });
 
+const TOLD_WHEN = R`(?:早上|上午|中午|下午|傍晚|晚上|今晚|明晚|[\d一二兩三四五六七八九十][點:])`;
 function readPart(s, i) {
   const point = at(DAILY_POINT, s, i);
   if (point && !/[a-z]/.test(s[i - 1] ?? '')) return token('clock', i, i + point[0].length, { h: POINT_HOUR[point[1] ?? point[2] ?? point[3]], m: 0, part: null, exact: true });
@@ -43,6 +44,10 @@ function readPart(s, i) {
   if (m) return (m[1] === 'tonight' && !/[a-z]/.test(s[i - 1] ?? '')) || EN_PART_OK.test(behind(s, i)) ? token('part', i, i + m[0].length, { part: PART_OF[m[1]] }) : null;
   m = at(PART, s, i);
   if (!m) return null;
+  // 「明天晚上在餐廳吃飯後集合」：已經說了什麼時候，「吃飯後」是內容
+  if ((/^吃[完过]?饭/.test(m[0]) || (/^饭/.test(m[0]) && /吃[完过]?$/.test(behind(s, i, 2)))) && TOLD_WHEN.test(s.slice(0, i).split(/[,。;\n]/).pop())) return null;
+  // 「加入夜曲」「放入夜燈」：入是前面那個字的
+  if (m[0] === '入夜' && /[加放列纳投进输收陷混带纳并编归汇]$/.test(behind(s, i, 1))) return null;
   // 「下班去買菜」是下班後；「接小孩放學順便買晚餐」的放學是內容
   if (m[2] && !CLAUSE_START.test(behind(s, i))) return null;
   const end = i + m[0].length;

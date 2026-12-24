@@ -22,7 +22,8 @@ export async function plan(text, extra = {}) {
   const ctx = { ...nlContext(), ...extra }, lines = String(text).split(/\n+/).map((s) => s.trim()).filter(Boolean), out = [], list = toolList().filter((t) => t.match);
   const table = /\t|^\s*\|.*\|/m.test(text) && lines.length > 1;                    // 貼上的表格要整段一起看，拆開就讀不懂了
   for (const line of lines.length <= 8 && !table ? lines : [text]) {                // 收件箱什麼都收：同分時讓給別的工具
-    let best = null; const u = await understood(line), aim = aimOf(u.text);          // 打簡體就換成繁體去比對，內容再換回來
+    let best = null; const u = await understood(line); let aim = aimOf(u.text);       // 打簡體就換成繁體去比對，內容再換回來
+    if (aim?.kind === 'care') { if (!extra.plain) continue; aim = null; }            // 「不想活了」：先關心人，什麼工具都不接；他說不是這個意思才照平常處理
     for (const t of list) { if (aim && LOOSE.has(t.name)) continue; let m = null; try { m = await t.match(u.text, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && (m.score > (best?.score || 0) || (m.score === best?.score && best.tool.name === 'add_inbox'))) best = { tool: t, args: u.back(m.args || {}, t.params), score: m.score, ask: asksOf(m, t), text: line }; }
     if (aim && best && best.score < 0.6) best = null;                                  // 已經看得出用意時，沒什麼把握的猜測不算
     if (!best || best.score < 0.45 || (LOOSE.has(best.tool.name) && best.score < 0.8 && !best.ask)) best = byName(u.text, line) || best;   // 沒有人接、或只是勉強當成待辦：看看是不是在說某個功能

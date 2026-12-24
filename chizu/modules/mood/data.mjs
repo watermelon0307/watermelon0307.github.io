@@ -2,6 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { aimOf } from '../../ai/aim.mjs';
+import { helpHere, needsCare } from '../../text/care.mjs';
 import { addDays, at, dateOf, nowISO, timeOf, toISO, today } from '../../core/time.mjs';
 
 export const LEVELS = [{ v: 1, name: '很低落', tone: 'taro' }, { v: 2, name: '不太好', tone: 'sea' }, { v: 3, name: '普通', tone: 'gray' }, { v: 4, name: '不錯', tone: 'matcha' }, { v: 5, name: '很好', tone: 'cheese' }];
@@ -22,8 +23,11 @@ export function lowDays(list, T = today()) {
 // 連續三天低落才問一次；按過「先不用」就安靜七天
 export const shouldAsk = (list, T = today()) => lowDays(list, T) >= 3 && (settings.peek('mood.quiet', '') || '') <= T;
 export const stayQuiet = () => settings.set('mood.quiet', addDays(today(), 7));
-export const HOTLINE = { id: 'tw-1925', name: '安心專線', tel: '1925', note: '24 小時，免付費' };
-export const contacts = () => settings.get('mood.contacts', [HOTLINE]);
+// 專線照所在的地方給，不認得的地方就不放
+export const hotline = () => helpHere()?.life[0] || null;
+export const contacts = () => settings.get('mood.contacts', null) || [hotline()].filter(Boolean);
+// 這兩天寫的話裡有讓人擔心的
+export const worried = (list, T = today()) => list.filter((o) => o.note && o.date >= addDays(T, -1)).map((o) => needsCare(o.note)).find(Boolean) || null;
 export const timeText = (o) => (o.at && dateOf(o.at) === o.date ? timeOf(o.at) : '');
 
 export function fromTool({ value, note = '' }) { const o = addMood(value, { note: String(note).slice(0, 500) }); return { message: `記到心情盒了：${LEVELS.find((l) => l.v === o.value)?.name || ''}`.replace(/：$/, ''), open: '#/mood', undo: () => store.remove(o.id, { undo: false }) }; }

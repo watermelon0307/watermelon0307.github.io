@@ -9,8 +9,8 @@ import { fmtAgo, fmtRelDay, dateOf, today, addDays, atISO, startOfWeek, timeOf, 
 import { aiReady } from '../../ai/providers.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { Page, Duo, Btn, IconBtn, Icon, Seg, Empty, Img, ObjChip, menu, toast, confirm, lightbox, sheet, pickFiles, useTalk, useAsync, useNow, useDebounced, useFileDrop, usePress, useHotkey, copyText, download, cx, isPhone } from '../../core/ui.mjs';
-import { waiting, later, sorted, headOf, textOf, hostOf, suggest, briefOf, duplicatesOf, mergeItems, putBack, drop, convert, FROM } from './sort.mjs';
-import { Plan, start, ready } from './plan.mjs';
+import { waiting, later, sorted, headOf, textOf, hostOf, suggest, briefOf, duplicatesOf, mergeItems, sameGroups, mergeGroups, putBack, drop, convert, FROM } from './sort.mjs';
+import { Plan, start, ready, turn } from './plan.mjs';
 
 const GLYPH = { text: 'note', link: 'link', image: 'image', voice: 'microphone', file: 'file', mail: 'envelope-simple', chat: 'chat-circle', qr: 'qr-code' };
 export const audioOf = (f) => f.mime?.startsWith('audio/'), imageOf = (f) => f.mime?.startsWith('image/'), videoOf = (f) => f.mime?.startsWith('video/');
@@ -74,7 +74,7 @@ function Desk({ item, dups, onNext, wrap }) {
   // 先在這台裝置上讀，圖不會離開裝置；按「請芝芝再看一次」才會交給模型
   const read = async (mode = 'local') => {
     setBusy('read'); setStep(''); const pics = item.files.filter(imageOf).slice(0, 4), got = []; let bad = null;
-    try { const { readText } = await import('../../ocr/index.mjs'); for (const [i, f] of pics.entries()) try { const r = await readText(f.id, { mode, onProgress: (k, say) => setStep(`${pics.length > 1 ? `第 ${i + 1} 張：` : ''}${say || '讀字'}`) }); if (r.text) got.push(r.text); } catch (e) { bad = e; } } catch (e) { bad = e; }
+    try { const [{ readText }, { unwrap }] = await Promise.all([import('../../ocr/index.mjs'), import('../capture/unwrap.mjs')]); for (const [i, f] of pics.entries()) try { const r = await readText(f.id, { mode, onProgress: (k, say) => setStep(`${pics.length > 1 ? `第 ${i + 1} 張：` : ''}${say || '讀字'}`) }); if (r.text) got.push(unwrap(r.text, r.lines)); } catch (e) { bad = e; } } catch (e) { bad = e; }
     if (got.length) { mine.current = false; store.update(item.id, { ocr: got.join('\n\n') }, { label: '讀出圖片文字' }); setAgain(mode === 'local'); } else toast(bad?.message || '圖裡沒有讀到文字', { tone: bad ? 'bad' : undefined });
     setBusy(false); setStep('');
   };
@@ -105,10 +105,10 @@ export default function Inbox({ path, query }) {
   const open = id && store.get(id), cur = open && !open.deletedAt ? open : !narrow && !picks ? list[0] : null, [briefs] = useAsync(async () => new Map(await Promise.all(wait.slice(0, 40).map(async (o) => [o.id, briefOf(await suggest(o))]))), [wait.map((o) => o.id + o.version).join()]);
   const url = (o, t = tab) => '#/inbox' + (o ? '/' + o.id : '') + (t !== 'wait' ? '?t=' + t : '');
   const next = (_, step) => { const i = list.findIndex((o) => o.id === cur?.id), rest = list.filter((o) => o.id !== cur?.id), o = step ? list[(i + step + list.length) % list.length] : rest[Math.min(Math.max(i, 0), rest.length - 1)]; if (step && list.length < 2) return pane.go('#/inbox', { replace: true }); pane.go(url(o), { replace: true }); };
-  const batch = async (to) => { const items = list.filter((o) => picks.has(o.id)); if (!items.length) return; const { applyAll } = await import('./sort.mjs'); const rows = await Promise.all(items.map(async (item) => { const s = await suggest(item); return { item, plan: to === 'auto' ? s : to === 'drop' ? { to } : { ...start(item, s), to, drafts: to === 'task' ? (s.to === 'task' ? s.drafts : []) : [] } }; })); const r = await applyAll(rows); setPicks(null); toast(r.message, { undo: r.undo, icon: 'check-circle' }); };
+  const batch = async (to) => { const items = list.filter((o) => picks.has(o.id)); if (!items.length) return; const { applyAll } = await import('./sort.mjs'); const rows = await Promise.all(items.map(async (item) => { const s = await suggest(item); return { item, plan: to === 'auto' ? s : to === 'drop' ? { to } : { ...start(item, s), ...turn(start(item, s), to, s) } }; })); const r = await applyAll(rows); setPicks(null); toast(r.message, { undo: r.undo, icon: 'check-circle' }); };
   const tabs = html`<${Seg} label="收件箱" value=${tab} onChange=${(t) => { setPicks(null); pane.go(url(null, t), { replace: true }); }} options=${[{ v: 'wait', label: '待整理', count: wait.length || undefined }, { v: 'later', label: '晚點再看', count: soon.length || undefined }, { v: 'done', label: '整理過' }]} />`;
   const more = () => [
-    { label: '選好幾則', icon: 'check-square', run: () => setPicks(new Set()), disabled: !list.length }, wait.length > 1 && { label: '合併重複的', icon: 'copy', disabled: !dups?.size, run: () => { const seen = new Set(); let n = 0; store.tx('合併重複的內容', () => { for (const [a, l] of dups) if (!seen.has(a)) { [a, ...l].forEach((x) => seen.add(x)); mergeItems([a, ...l]); n++; } }); toast(`合併了 ${n} 組`, { undo: true }); } }, '-',
+    { label: '選好幾則', icon: 'check-square', run: () => setPicks(new Set()), disabled: !list.length }, wait.length > 1 && { label: '合併重複的', icon: 'copy', disabled: !dups?.size, run: async () => toast(`合併了 ${mergeGroups(await sameGroups())} 組`, { undo: true }) }, '-',
     { label: '收集的方法', icon: 'question', run: () => sheet(() => html`<${Lazy} of="Ways" />`, { title: '怎麼丟進來', size: 'm' }) },
     tab === 'done' && old.length > 0 && { label: '清掉整理過的', icon: 'broom', run: async () => { if (await confirm({ title: `清掉 ${old.length} 則整理過的？`, text: '變成的待辦、日程和筆記都會留著，只清掉這裡的原稿。', ok: '清掉' })) toast('清掉了', { undo: drop(old.map((o) => o.id)) }); } }
   ].filter(Boolean);

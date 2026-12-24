@@ -10,7 +10,9 @@ const FIELD = obj({ name: S('欄位名稱'), type: S('型別', { description: 't
 // ---------- 離線比對 ----------
 const list = () => store.all('collection').filter((c) => !c.system), low = (s) => String(s || '').toLowerCase(), short = (t) => t.replace(/(資料庫|資料表|管理器|清單|紀錄|記錄|（.*）)$/, '').trim();
 /** 句子裡提到哪一個資料庫：名稱最長的優先；「書單」也對得到「我的書單資料庫」。 */
-export function mentioned(text) { const t = low(text); let best = null; for (const c of list()) for (const n of new Set([titleOf(c), short(titleOf(c))])) if (n.length > 1 && t.includes(low(n)) && n.length > (best?.name.length || 0)) best = { c, name: n }; return best; }
+export function mentioned(text) { const t = low(text); let best = null; for (const c of list()) for (const n of new Set([titleOf(c), short(titleOf(c))])) if (n.length > 1 && t.includes(low(n)) && n.length > (best?.name.length || 0) && !(n !== titleOf(c) && partOfOther(t, n))) best = { c, name: n }; return best; }
+// 省掉「資料庫」三個字的簡稱，剛好是別的專案名字的一部分（「遊戲開發」↔「遊戲開發計畫」）：說的是那個專案
+const partOfOther = (t, n) => store.all('project').some((p) => { const x = low(titleOf(p)); return x.length > n.length && x.includes(low(n)) && t.includes(x); });
 const without = (text, name) => { const i = low(text).indexOf(low(name)); return i < 0 ? text : text.slice(0, i) + ' ' + text.slice(i + name.length); };
 const VERB = /(?:再)?(?:加|新增|記|放|補)(?:上|進去|進|到|入)?(?:一筆|一個|一本|一部|一項|一條|資料)?(?:新的)?(?:資料)?/, trim = (s) => s.replace(/^[\s，,：:、「『《的裡中上內]+|[\s，,。」』》]+$/g, '').trim();
 /** 「在書單加一筆 小王子，作者 聖修伯里」→ { database, records:[{…}] } */

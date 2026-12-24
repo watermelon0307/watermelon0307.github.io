@@ -4,7 +4,8 @@
 //     images   圖片內容：{ blobId 或網址或區塊 id: { bytes, mime } }、Map，或 docxToBlocks 回傳的那種陣列
 //              圖表、手寫、心智圖也可以先畫成 PNG，用「區塊 id」當鍵放進來；沒放就改成文字或表格
 //              可以多給 width（放在紙上幾像素寬，沒給就和版心一樣寬）和 alt（替代文字）
-//     page     'A4'（預設）｜'Letter'　　font { latin, cjk }　　now：寫進檔案資訊的時間（ISO 或毫秒）
+//     page     'A4'（預設）｜'A5'｜'B5'｜'Letter'｜[寬, 高] 毫米　　landscape 橫的　　margin 同 print.mjs，不給是 2.54 公分
+//     footer   { text 頁尾的字, num 要不要頁碼 }，不給就是置中的頁碼　　font { latin, cjk }　　now：寫進檔案資訊的時間（ISO 或毫秒）
 //   docxAssets(note) → [{ key, type:'image'|'render', block }]　匯出前要先準備哪些圖
 //   docxImageOk(mime)　Word 收不收這種圖（WebP、SVG、AVIF 不收，要先轉成 PNG）
 import { childEnd, listNumbers, walk, LIST_TYPES } from './blocks.mjs';
@@ -12,14 +13,15 @@ import { inlineTokens, inlineText } from './inline.mjs';
 import { inlineRuns } from './inline-write.mjs';
 import { escapeXml, isCJK, isSafeHref } from './chars.mjs';
 import { PALETTE } from './palette.mjs';
+import { SIZES, isSize, isFace, faceXml, sizeStyle } from './letters.mjs';
+import { sizeOf, marginOf } from './paper.mjs';
 import { extOfMime, imageSize, sniffImage } from './media.mjs';
 import { plainBlocks, hostOf } from './simple.mjs';
 import { texToOmml } from './tex-out.mjs';
 import { zip } from './zip.mjs';
-import { NS, HEAD, STEP, stylesXml, numberingXml, settingsXml, footnotesXml, footerXml, relsXml, rootRels, typesXml, coreXml, appXml } from './docx-parts.mjs';
+import { NS, HEAD, STEP, TEXT_SIZE, HEAD_SIZES, stylesXml, numberingXml, settingsXml, footnotesXml, footerXml, relsXml, rootRels, typesXml, coreXml, appXml } from './docx-parts.mjs';
 
-const PAGES = { A4: [11906, 16838], Letter: [12240, 15840] };
-const MARGIN = 1440, EMU = 635;                       // 1 twip = 635 EMU
+const MARGIN = 1440, EMU = 635, twips = (mm) => Math.round(mm * 1440 / 25.4);                       // 1 twip = 635 EMU
 const PICTURES = new Set(['chart', 'mindmap', 'diagram', 'ink', 'model3d', 'poll', 'dataview', 'form', 'embed', 'math']);
 export const docxImageOk = (mime) => /^image\/(?:png|jpeg|gif|bmp|tiff|x-emf|x-wmf)$/.test(mime || '');
 
@@ -35,15 +37,15 @@ export function docxAssets(note) {
 
 export function blocksToDocx(note, opts = {}) {
   const blocks = Array.isArray(note) ? note : note?.blocks || [], title = Array.isArray(note) ? '' : String(note?.title ?? '').trim();
-  const w = new DocxWriter(opts, blocks), [pw, ph] = PAGES[opts.page] || PAGES.A4;
+  const w = new DocxWriter(opts, blocks), paper = sizeOf(opts.page).map(twips), [pw, ph] = opts.landscape ? paper.reverse() : paper, [mt, mr, mb, ml] = opts.margin === undefined ? [MARGIN, MARGIN, MARGIN, MARGIN] : marginOf(opts.margin).map(twips);
   w.collect(blocks);
-  w.width = pw - MARGIN * 2; w.height = ph - MARGIN * 2;
+  w.width = pw - ml - mr; w.height = ph - mt - mb;
   const body = (title && opts.title !== false ? w.p('Title', w.runs([{ t: 'text', text: title }])) : '') + w.run(blocks), notes = w.finishNotes();
-  const document = `${HEAD}<w:document ${NS}><w:body>${body}${/<\/w:tbl>$/.test(body) || !body ? '<w:p/>' : ''}<w:sectPr><w:footerReference w:type="default" r:id="rId5"/><w:pgSz w:w="${pw}" w:h="${ph}"/><w:pgMar w:top="${MARGIN}" w:right="${MARGIN}" w:bottom="${MARGIN}" w:left="${MARGIN}" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const document = `${HEAD}<w:document ${NS}><w:body>${body}${/<\/w:tbl>$/.test(body) || !body ? '<w:p/>' : ''}<w:sectPr><w:footerReference w:type="default" r:id="rId5"/><w:pgSz w:w="${pw}" w:h="${ph}"${opts.landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${mt}" w:right="${mr}" w:bottom="${mb}" w:left="${ml}" w:header="${Math.min(720, mt >> 1)}" w:footer="${Math.min(720, mb >> 1)}" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const font = { latin: opts.font?.latin || 'Calibri', cjk: opts.font?.cjk || 'Microsoft JhengHei' };
   return zip({
     '[Content_Types].xml': typesXml(w.exts), '_rels/.rels': rootRels(), 'docProps/core.xml': coreXml({ title, author: opts.author, tags: Array.isArray(note) ? [] : note?.tags, now: opts.now }), 'docProps/app.xml': appXml(),
-    'word/document.xml': document, 'word/_rels/document.xml.rels': relsXml(w.rels), 'word/styles.xml': stylesXml(font), 'word/numbering.xml': numberingXml(w.lists), 'word/settings.xml': settingsXml(), 'word/footer1.xml': footerXml(),
+    'word/document.xml': document, 'word/_rels/document.xml.rels': relsXml(w.rels), 'word/styles.xml': stylesXml(font), 'word/numbering.xml': numberingXml(w.lists), 'word/settings.xml': settingsXml(), 'word/footer1.xml': footerXml({ ...opts.footer, width: w.width }),
     'word/footnotes.xml': footnotesXml(notes), 'word/_rels/footnotes.xml.rels': relsXml(w.noteRels), ...w.media
   }, { now: opts.now });
 }
@@ -143,7 +145,7 @@ class DocxWriter {
     if (PICTURES.has(b.type)) { const { width, alt } = this.images(b.id) || {}, pic = this.picture(b.id, { ...(width ? { w: width * 15 } : { percent: 100 }), alt: alt || b.title || '' }); if (pic) return this.p('', pic, { align: 'center' }); }
     switch (b.type) {
       case 'paragraph': return this.p('', this.inline(b.content, base), { left, align });
-      case 'heading': return this.p('Heading' + b.level, this.inline(b.content, { ...base, bold: true }), { align });
+      case 'heading': return this.p('Heading' + b.level, this.inline(b.content, { ...base, bold: true, big: HEAD_SIZES[b.level - 1] }), { align });
       case 'bullet': return this.p('ListParagraph', this.inline(b.content, base), { num: { id: 1, level: Math.min(8, depth) }, last: this.last });
       case 'numbered': return this.p('ListParagraph', this.inline(b.content, base), { num: this.number(b, depth), last: this.last });
       case 'checkbox': return this.p('ListParagraph', box(b.checked) + '<w:r><w:tab/></w:r>' + this.inline(b.content, b.checked ? { ...base, tint: tint || '746859' } : base) + (b.due ? textRuns(`　${b.due}`, () => runProps(new Map(), { style: 'ChizuDue' })) : ''), { left: left + STEP, hanging: STEP, last: this.last });
@@ -201,9 +203,9 @@ const visual = (s) => { let n = 0; for (const c of s) n += isCJK(c) ? 2 : 1; ret
 const lines = (s) => String(s ?? '').split('\n').map((l) => (l ? textRuns(l, () => '') : '')).join('<w:r><w:br/></w:r>');
 const box = (on) => `<w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="${on ? 1 : 0}"/><w14:checkedState w14:val="2612" w14:font="MS Gothic"/><w14:uncheckedState w14:val="2610" w14:font="MS Gothic"/></w14:checkbox></w:sdtPr><w:sdtContent><w:r><w:rPr><w:rFonts w:ascii="MS Gothic" w:eastAsia="MS Gothic" w:hAnsi="MS Gothic" w:hint="eastAsia"/></w:rPr><w:t>${on ? '☒' : '☐'}</w:t></w:r></w:sdtContent></w:sdt>`;
 // 樣式 → w:rPr。順序是 Word 規定的，排錯它會說檔案有問題
-function runProps(marks, { style, tint, fill, bold, link, cjk } = {}) {
-  const color = marks.has('color') ? PALETTE[marks.get('color')]?.text.slice(1) : link ? '' : tint, bg = marks.has('bg') ? PALETTE[marks.get('bg')]?.bg.slice(1) : fill, on = (k) => marks.has(k), kbd = on('kbd');
-  const s = [style || kbd || link ? `<w:rStyle w:val="${style || (kbd ? 'ChizuKey' : 'Hyperlink')}"/>` : '', cjk ? '<w:rFonts w:hint="eastAsia"/>' : '', on('bold') && !bold ? '<w:b/><w:bCs/>' : '', on('italic') ? '<w:i/><w:iCs/>' : '', on('strike') ? '<w:strike/>' : '', color ? `<w:color w:val="${color.toUpperCase()}"/>` : '', on('mark') ? '<w:highlight w:val="yellow"/>' : '', on('underline') ? '<w:u w:val="single"/>' : '', bg && !on('mark') ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg.toUpperCase()}"/>` : '', on('sup') ? '<w:vertAlign w:val="superscript"/>' : on('sub') ? '<w:vertAlign w:val="subscript"/>' : ''].join('');
+function runProps(marks, { style, tint, fill, bold, link, cjk, big = TEXT_SIZE } = {}) {
+  const color = marks.has('color') ? PALETTE[marks.get('color')]?.text.slice(1) : link ? '' : tint, bg = marks.has('bg') ? PALETTE[marks.get('bg')]?.bg.slice(1) : fill, on = (k) => marks.has(k), kbd = on('kbd'), size = !kbd && isSize(marks.get('size')) && marks.get('size'), face = !kbd && isFace(marks.get('font')) && marks.get('font'), sz = size && Math.round(big * SIZES[size]);
+  const s = [style || kbd || link || size ? `<w:rStyle w:val="${style || (kbd ? 'ChizuKey' : link ? 'Hyperlink' : sizeStyle(size))}"/>` : '', face ? faceXml(face, cjk ? ' w:hint="eastAsia"' : '') : cjk ? '<w:rFonts w:hint="eastAsia"/>' : '', on('bold') && !bold ? '<w:b/><w:bCs/>' : '', on('italic') ? '<w:i/><w:iCs/>' : '', on('strike') ? '<w:strike/>' : '', color ? `<w:color w:val="${color.toUpperCase()}"/>` : '', sz ? `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>` : '', on('mark') ? '<w:highlight w:val="yellow"/>' : '', on('underline') ? '<w:u w:val="single"/>' : '', bg && !on('mark') ? `<w:shd w:val="clear" w:color="auto" w:fill="${bg.toUpperCase()}"/>` : '', on('sup') ? '<w:vertAlign w:val="superscript"/>' : on('sub') ? '<w:vertAlign w:val="subscript"/>' : ''].join('');
   return s ? `<w:rPr>${s}</w:rPr>` : '';
 }
 // 中文裡的 “ ” … — 要用中文字型，否則會變成窄窄的英文標點

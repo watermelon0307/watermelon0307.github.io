@@ -24,12 +24,15 @@ function namedThing(w, loose) {
   if (w.length < 2) return []; const all = store.everything().filter((o) => findable(o) && o.kind !== 'chat' && o.kind !== 'inbox' && (loose || PLACES.has(o.kind)) && routeOf(o)), hit = all.filter((o) => same(titleOf(o), w)); if (hit.length || !loose) return hit;
   const s = foldText(w); return all.filter((o) => foldText(titleOf(o)).includes(s));
 }
+// 同一本書可能有好幾筆：書架上的那一筆、「它放在哪個箱子」的那一筆。要打開的是書；真的分不出來才問，並說得出各是哪裡的
+const homeOf = (o) => (o.kind === 'record' ? store.peek(o.collectionId) : null), stored = (o) => homeOf(o)?.system === 'things', whereOf = (o) => (homeOf(o) ? titleOf(homeOf(o)) : kindInfo(o.kind).name);
+function preferWorks(list, w) { const top = list.filter((o) => same(titleOf(o), w)), works = top.filter((o) => !stored(o)); return works.length && works.length < top.length ? [...works, ...list.filter((o) => !top.includes(o))] : list; }
 function matchOpen(text) {
   const bare = moduleNamed(text.trim().replace(/[。.！!]$/, '')); if (bare) return { args: { page: bare.id }, score: 0.93 };      // 只說了功能的名稱：「行事曆」「AI 中心」
-  const m = /^(?:請|幫我|麻煩|芝芝)*(打開|開啟|切到|切換到|帶我去|顯示|看看|看一下|看|開|去|到)\s*[「『《]?(.+?)[」』》]?(?:頁面|畫面|功能|這一?頁)?[。.！!]?$/.exec(text.trim()); if (!m) return null;
-  const w = m[2].trim(), sure = m[1].length > 1 && !m[1].startsWith('看'), page = !m[1].startsWith('看') && moduleNamed(w, { strict: !sure }); if (page) return { args: { page: page.id }, score: 0.97 }; if (/^[去到]$/.test(m[1])) return null;
-  const list = namedThing(w, sure).slice(0, 6), one = list.length === 1 || (list[0] && same(titleOf(list[0]), w) && !(list[1] && same(titleOf(list[1]), w))); if (!list.length) return null;
-  return one ? { args: { id: list[0].id }, score: 0.95 } : { args: {}, score: 0.9, ask: [{ field: 'id', text: '要打開哪一個？', options: list.map((o) => ({ label: `${titleOf(o)}（${kindInfo(o.kind).name}）`, value: o.id })) }] };
+  const m = /^(?:請|幫我|麻煩|芝芝)*(打開|開啟|切到|切換到|帶我去|顯示|回到|看看|看一下|看|開|去|到|回)\s*[「『《]?(.+?)[」』》]?(?:頁面|畫面|功能|這一?頁)?[。.！!]?$/.exec(text.trim()); if (!m) return null;
+  const w = m[2].trim(), sure = m[1].length > 1 && !/^[看回]/.test(m[1]), page = !m[1].startsWith('看') && moduleNamed(w, { strict: m[1].length < 2 }); if (page) return { args: { page: page.id }, score: 0.97 }; if (/^[去到回]$/.test(m[1])) return null;
+  const list = preferWorks(namedThing(w, sure), w).slice(0, 6), one = list.length === 1 || (list[0] && same(titleOf(list[0]), w) && !(list[1] && same(titleOf(list[1]), w))); if (!list.length) return null;
+  return one ? { args: { id: list[0].id }, score: 0.95 } : { args: {}, score: 0.9, ask: [{ field: 'id', text: '要打開哪一個？', options: list.map((o) => ({ label: `${titleOf(o)}（${whereOf(o)}）`, value: o.id })) }] };
 }
 
 export const chatTools = [
@@ -53,6 +56,8 @@ export const chatTools = [
   { name: 'remember', title: '記住一件事', perm: 'create', keywords: '記得 記住 以後都', desc: '使用者明確請你記住關於他的偏好或事實時使用。只記他說的，不記推測，也不記密碼、健康、證件資料。', params: obj({ text: S('要記住的內容') }, ['text']),
     match: async (t) => { const a = (await import('../../ai/aim.mjs')).aimOf(t); return a?.kind === 'keep' && a.what.length > 1 ? { args: { text: a.what }, score: 0.94 } : null; },
     run({ text }) { if (/(?:密碼|卡號|身分證|護照|金鑰|驗證碼|api\s*key|token|pin\s*碼?)/i.test(text) && /[0-9a-z]{4,}/i.test(text)) throw new Error('密碼、卡號和證件號碼不記在這裡，放進密碼箱比較安全'); settings.set('ai.memory', (l = []) => (l.some((m) => m.text === text) ? l : [...l, { id: shortId(), text: text.slice(0, 300), at: nowISO() }].slice(-80))); return { message: '記住了，可以在芝芝設定裡查看或刪除' }; } },
+  { name: 'chat_to_note', title: '對話存成筆記', perm: 'create', icon: 'note-pencil', keywords: '聊天 整理 匯出 重點', desc: '把和使用者的這段對話存成一篇乾淨的問答筆記：整段，或最近幾則問答。summary 只在使用者說要重點、摘要時才用。', params: obj({ count: { type: 'integer', minimum: 1, maximum: 200, title: '最近幾則', description: '最近幾則問答（一問一答算一則），不給就是整段' }, ids: { type: 'array', items: { type: 'string' }, title: '選到的訊息' }, title: S('筆記的標題（不給就用第一個問題）'), summary: { type: 'boolean', title: '整理重點' } }), brief: (a) => (a.count ? `最近 ${a.count} 則問答存成筆記` : '這段對話存成筆記'),
+    match: async (t) => (await import('./say.mjs')).saveChat(t), run: async (a, ctx) => (await import('./to-note.mjs')).toNote(a, ctx) },
   { name: 'undo_last', title: '復原上一步', perm: 'update', keywords: '復原 還原 取消剛剛 不要了 undo', desc: '復原最近一次的資料變更。', params: obj({}), preview: () => `會復原：${store.history()[0]?.label || '（沒有可以復原的步驟）'}`, run() { const l = store.undo(); if (!l) throw new Error('沒有可以復原的步驟'); return { message: `已復原「${l}」` }; },
     match: (t) => (/^(?:請|幫我)?(?:復原|還原|撤銷|undo|取消|收回)(?:一下)?(?:我?(?:剛剛|剛才|上一步|最後一?步|前一?步)(?:那|的)?(?:一?步|個|操作|動作|修改|變更|刪除|刪掉的.{0,8})?)?[。.]?$|^(?:剛剛|剛才)那?一?(?:步|個)?(?:不要|不算|取消)了?[。.]?$/i.test(t.trim()) && !/^(?:取消|收回)$/.test(t.trim()) ? { args: {}, score: 0.95 } : null) },
   { name: 'ask_agent', title: '請其他助手幫忙', perm: 'read', desc: '把一件可以獨立完成的子任務交給專門的助手，拿回他的結果。persona 可以是：' + PERSONAS.slice(1).map((p) => `${p.id}（${p.role}）`).join('、') + '。task 要寫清楚目標與需要的背景。', params: obj({ persona: S('助手代號'), task: S('任務') }, ['persona', 'task']),

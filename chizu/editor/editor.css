@@ -52,6 +52,8 @@ button.ed-mk { cursor: pointer; }
 /* 行內樣式 */
 .ed-txt code { padding: .12em .36em; border-radius: 5px; background: color-mix(in srgb, var(--ink) 7%, transparent); font: .88em/1.5 var(--f-mono); }
 .ed-txt mark, .ed-bg { padding: .06em .08em; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; } .ed-bg { background: var(--ts); } .ed-c { color: var(--ti); }
+/* 選起來的字換大小、字體。倍數和 fmt/letters.mjs 一樣，匯出才會同一個樣子 */
+.ed-s.s-s { font-size: .85em; } .ed-s.s-l { font-size: 1.25em; line-height: 1.6; } .ed-s.s-xl { font-size: 1.6em; line-height: 1.45; } .ed-f.f-ming { font-family: var(--f-serif); } .ed-f.f-kai { font-family: 'Kaiti TC', 'BiauKaiTC', 'BiauKai', 'DFKai-SB', var(--f-hand); } .ed-f.f-mono { font-family: var(--f-mono); }
 .ed-txt kbd { padding: .08em .4em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; font: .82em/1.5 var(--f-mono); } .ed-txt sub, .ed-txt sup { font-size: .75em; line-height: 0; }
 .ed-a { cursor: pointer; text-decoration: underline; text-decoration-color: var(--accent-2); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .ed-tag { color: var(--caramel-ink); font-weight: var(--w-m); }
@@ -97,7 +99,8 @@ button.ed-mk { cursor: pointer; }
 
 /* 面板 */
 .ed-panel { display: grid; gap: 12px; padding: 14px; } .ed-panel footer { display: flex; align-items: center; gap: 8px; } .ed-panel footer > i { flex: 1; } .ed-panel > .ed-list { margin: -4px -6px; padding: 0; } .ed-hint { font-size: var(--fs-s); color: var(--ink-3); }
-.ed-cl { display: grid; gap: 7px; } .ed-cl > b { font-size: var(--fs-x); font-weight: var(--w-m); color: var(--ink-3); } .ed-cl > div { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.ed-ch { display: grid; gap: 7px; } .ed-ch > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; } .ed-ch button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border: 1px solid var(--line-2); border-radius: var(--r-s); font-size: var(--fs-s); color: var(--ink); --ic: 17px; } .ed-ch button.is-on { border-color: var(--accent); background: var(--accent-soft); } .is-bottom .ed-ch button { height: 46px; font-size: var(--fs-b); }
+.ed-cl { display: grid; gap: 7px; } .ed-ch > b, .ed-cl > b { font-size: var(--fs-x); font-weight: var(--w-m); color: var(--ink-3); } .ed-cl > div { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .ed-cl button { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--line-2); font-size: .95rem; font-weight: var(--w-t); color: var(--ti, var(--ink)); } .ed-cl button.is-bg { background: var(--ts); } .ed-cl button.is-none.is-bg { background: linear-gradient(135deg, transparent 47%, var(--ink-3) 48% 52%, transparent 53%); } .ed-cl button.is-on { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--accent); }
 .ed-mf-v { display: grid; place-items: center; min-height: 64px; overflow: auto; font-size: 1.15rem; }
 .is-bottom .ed-panel { padding: 6px 20px 20px; } .is-bottom .ed-panel .ed-it { min-height: 46px; }

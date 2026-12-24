@@ -3,6 +3,9 @@
 
 /* ── 縮圖 ── */
 .cnv-th { display: block; width: 100%; aspect-ratio: 1.6; border-radius: var(--r-m); overflow: hidden; background: var(--canvas, var(--surface-2)); --cn-paper: var(--canvas, var(--surface-2)); }
+/* 縮圖只有巴掌大，夜晚的淡底色擠在一起就是一片黑：紙亮一階，線和色塊濃一點。畫布本體不變 */
+[data-mode=dark] .cnv-th:not([data-mode=light] *) { --canvas: color-mix(in srgb, var(--surface-2) 78%, var(--bg)); --cn-paper: var(--canvas); --surface: color-mix(in srgb, var(--surface-2), var(--ink) 15%); --line: color-mix(in srgb, var(--ink) 46%, transparent); --line-2: color-mix(in srgb, var(--ink) 30%, transparent); --ink-3: var(--ink-2);
+  --cheese-soft: color-mix(in srgb, var(--cheese-ink) 48%, var(--bg)); --caramel-soft: color-mix(in srgb, var(--caramel-ink) 48%, var(--bg)); --taro-soft: color-mix(in srgb, var(--taro-ink) 48%, var(--bg)); --matcha-soft: color-mix(in srgb, var(--matcha-ink) 48%, var(--bg)); --strawberry-soft: color-mix(in srgb, var(--strawberry-ink) 48%, var(--bg)); --sea-soft: color-mix(in srgb, var(--sea-ink) 48%, var(--bg)); --accent-soft: color-mix(in srgb, var(--accent) 42%, var(--bg)); }
 .cnv-th > svg:not(.ic) { display: block; width: 100%; height: 100%; }
 .cnv-th text { font-family: var(--f-ui); }
 .cnv-th-img { width: 100%; height: 100%; object-fit: cover; display: block; }

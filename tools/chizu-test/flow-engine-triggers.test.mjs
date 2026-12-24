@@ -30,7 +30,8 @@ test('錯過的：每條只列一筆、補做只做一次、略過；設定成�
     await F.skipMissed(); out.skip = [F.missed.peek().length, await count(b), (await db.kvGet('flow.late')).length]; return out;
   }, ids);
   assert.equal(r.list[0], 5); assert.equal(r.list[1], true); assert.equal(r.list[2], 0, '先問，不會自己跑'); assert.deepEqual(r.run, [1, 1, 1, true], '錯過五次也只補一次'); assert.deepEqual(r.skip, [0, 0, 0]);
-  const go = async (how) => { await page.evaluate(async (how) => { settings.set('flow.missed', how); await db.kvSet('flow.clock', new Date(Date.now() - 3 * 86400000).toISOString()); for (const f of store.all('flow')) store.update(f.id, { lastRun: null }); await store.flush(); await wait(300); }, how); await again(); await page.evaluate(helpers); return page.evaluate(async ({ id }) => { const before = await count(id); await F.startFlows(); await wait(1500); return [(await count(id)) - before, F.missed.peek().length]; }, ids); };
+  // 當作這一次從來沒做過（做過的不會再補一遍），看三種設定各會怎樣
+  const go = async (how) => { await page.evaluate(async (how) => { settings.set('flow.missed', how); await db.kvSet('flow.clock', new Date(Date.now() - 3 * 86400000).toISOString()); for (const f of store.all('flow')) { store.update(f.id, { lastRun: null }); await db.kvDel('flow.fired:' + f.id); } await store.flush(); await wait(300); }, how); await again(); await page.evaluate(helpers); return page.evaluate(async ({ id }) => { const before = await count(id); await F.startFlows(); await wait(1500); return [(await count(id)) - before, F.missed.peek().length]; }, ids); };
   assert.deepEqual(await go('run'), [1, 0], '自動補一次'); assert.deepEqual(await go('skip'), [0, 0]);
 }));
 

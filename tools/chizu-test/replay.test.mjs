@@ -26,7 +26,8 @@ test('工作回放', { timeout: 200000 }, async (t) => {
       assert.deepEqual(got.filter((r) => ['add', 'edit', 'gone'].includes(r[0])).map((r) => r[2]), ['主城設定', '不給看的日記草稿', '新增 6 筆記憶卡', '舊的分鏡']); assert.deepEqual(got.map((r) => r[1]).slice(1), got.map((r) => r[1]).slice(1).sort(), '照時間');
       assert.equal(await p.locator('.hs-sum').innerText(), '2 個日程、專注 50 分鐘、另外記了 40 分鐘、做完 3 件、動過 9 筆'); assert.deepEqual(await overflow(p), []);
       await p.locator('.hs-tl [aria-expanded]').click(); assert.equal(await p.locator('.hs-in > li').count(), 6);
-      await p.locator('.hs-tl [data-what=event] button', { hasText: '專案週會' }).click(); await p.waitForFunction(() => !location.hash.startsWith('#/history')); await p.evaluate(() => import('/chizu/core/router.mjs').then((m) => m.goBack())); await p.waitForSelector('.hs-tl');
+      await p.locator('.hs-tl [data-what=event] button', { hasText: '專案週會' }).click(); await p.waitForFunction(() => !location.hash.startsWith('#/history')); await p.waitForSelector('.cz-sheet'); await p.keyboard.press('Escape'); await p.waitForSelector('.cz-sheet', { state: 'detached' });   // 手機上日程的明細是從下面升起的面板，要先收掉才退得回來
+      await p.evaluate(() => import('/chizu/core/router.mjs').then((m) => m.goBack())); await p.waitForSelector('.hs-tl');
     });
 
     await t.test('往前一天、往後一天；看一週是每天一句，點了就到那一天', async () => {

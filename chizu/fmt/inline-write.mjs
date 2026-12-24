@@ -6,11 +6,12 @@
 import { inlineTokens, mathAt, flank, tagCanStart, isTagName, parseSize, TAG_CHAR } from './inline.mjs';
 import { isAsciiPunct, isAsciiWord, isDigit, isWord, charBefore, charAfter } from './chars.mjs';
 import { PALETTE } from './palette.mjs';
+import { letterCss } from './letters.mjs';
 
 const DELIM = { bold: '**', italic: '*', strike: '~~', mark: '==' };
 const TAGS = { bold: 'b', italic: 'i', strike: 's', mark: 'mark', underline: 'u', sub: 'sub', sup: 'sup', kbd: 'kbd' };
-const SPAN_ORDER = ['underline', 'color', 'bg'];                 // 寫在 [文字]{…} 裡的樣式
-const RANK = ['link', 'bg', 'color', 'underline', 'html', 'mark', 'strike', 'bold', 'italic', 'sub', 'sup', 'kbd'];
+const SPAN_ORDER = ['underline', 'color', 'bg', 'size', 'font'];                 // 寫在 [文字]{…} 裡的樣式
+const RANK = ['link', 'size', 'font', 'bg', 'color', 'underline', 'html', 'mark', 'strike', 'bold', 'italic', 'sub', 'sup', 'kbd'];
 const NEEDS_CHECK = /[\\`*~=$[\]<#(!%^@&_:\n]|www\./i;
 
 // ── 攤平 ──
@@ -22,10 +23,11 @@ export function inlineRuns(tokens, marks = new Map(), out = []) {
     if (typeof k === 'string') { pushText(out, k, marks); continue; }
     if (k.t === 'footnote' && k.inline) { out.push({ t: 'footnote', inline: true, children: k.children || [{ t: 'text', text: k.text || '' }], marks }); continue; }
     if (k.t === 'text') { pushText(out, k.text, marks); continue; }
-    if (!k.children && !TAGS[k.t] && !['color', 'bg', 'link', 'html'].includes(k.t)) { out.push({ ...k, marks }); continue; }
+    if (!k.children && !TAGS[k.t] && !['color', 'bg', 'size', 'font', 'link', 'html'].includes(k.t)) { out.push({ ...k, marks }); continue; }
     const next = new Map(marks);
     if (k.t === 'link') next.set('link', { href: k.href, ...(k.title ? { title: k.title } : {}), ...(k.auto ? { auto: true } : {}) });
     else if (k.t === 'color' || k.t === 'bg') next.set(k.t, k.color);
+    else if (k.t === 'size' || k.t === 'font') next.set(k.t, k[k.t]);
     else if (k.t === 'html') next.set('html', [...(marks.get('html') || []), { open: k.open, close: k.close, tag: k.tag }]);
     else next.set(k.t, true);
     inlineRuns(k.children || [{ t: 'text', text: k.text || '' }], next, out);
@@ -260,15 +262,17 @@ function openText(m, cfg) {
 }
 function closeText(m, cfg) {
   if (m.type === 'link') return m.auto === 'bare' ? '' : m.auto === 'angle' ? '>' : ']' + linkTarget(m.value.href, m.value.title);
-  if (m.type === 'span') return cfg.spans === 'html' ? spanHtml(m).close : ']{' + m.parts.map((p) => ({ underline: 'u', color: 'c=' + p.value, bg: 'bg=' + p.value }[p.type])).join(' ') + '}';
+  if (m.type === 'span') return cfg.spans === 'html' ? spanHtml(m).close : ']{' + m.parts.map((p) => ({ underline: 'u', color: 'c=' + p.value }[p.type] || p.type + '=' + p.value)).join(' ') + '}';
   if (m.type === 'html') return [...m.value].reverse().map((h) => h.close ?? '</' + h.tag + '>').join('');
   return DELIM[m.type] && !m.tagged ? DELIM[m.type] : '</' + TAGS[m.type] + '>';
 }
-// 顏色寫成 HTML：別的軟體不認得 {c=taro}，但都會畫 span
+// 顏色、大小、字體寫成 HTML：別的軟體不認得 {c=taro}，但都會畫 span
 function spanHtml(m) {
   const css = [], part = (t) => m.parts.find((p) => p.type === t), u = part('underline');
   if (part('color')) css.push('color:' + PALETTE[part('color').value].text);
   if (part('bg')) css.push('background-color:' + PALETTE[part('bg').value].bg);
+  const letter = letterCss({ size: part('size')?.value, font: part('font')?.value });
+  if (letter) css.push(letter);
   const span = css.length ? '<span style="' + css.join(';') + '">' : '';
   return { open: (u ? '<u>' : '') + span, close: (span ? '</span>' : '') + (u ? '</u>' : '') };
 }

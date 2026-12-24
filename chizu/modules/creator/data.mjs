@@ -26,7 +26,7 @@ export const inWork = (list, id) => (id ? list.filter((x) => x.work?.[0] === id)
 
 // ---------- 角色 ----------
 export const ROLES = [{ id: 'lead', name: '主角', color: 'cheese' }, { id: 'ally', name: '夥伴', color: 'matcha' }, { id: 'rival', name: '對手', color: 'strawberry' }, { id: 'family', name: '家人', color: 'caramel' }, { id: 'side', name: '配角', color: 'taro' }, { id: 'extra', name: '路人', color: 'gray' }];
-export const STATES = [{ id: 'draft', name: '草稿', color: 'gray' }, { id: 'talk', name: '討論中', color: 'sea' }, { id: 'final', name: '定案', color: 'matcha' }];
+export const STATES = [{ id: 'draft', name: '草稿', color: 'gray' }, { id: 'talk', name: '討論中', color: 'sea' }, { id: 'final', name: '定稿', color: 'matcha' }];
 export const roleName = (id) => ROLES.find((r) => r.id === id)?.name || '';
 export const people = defineBook({
   system: 'creator', part: 'character', title: '角色', icon: 'user-round', color: 'strawberry', home: '#/creator/who',
@@ -76,11 +76,13 @@ export const dropBond = (b) => { const p = store.peek(b.from); return p && store
 
 // ---------- 世界設定 ----------
 export const LORE_TYPES = [
-  { id: 'place', name: '地點', icon: 'map-pin', color: 'matcha', ask: '那裡第一眼看到什麼、聞到什麼' }, { id: 'group', name: '組織', icon: 'landmark', color: 'taro', ask: '他們要什麼、怎麼認出自己人' },
+  { id: 'place', name: '地點', icon: 'map-pin', color: 'matcha', ask: '那裡第一眼看到什麼、聞到什麼' }, { id: 'nation', name: '國家', icon: 'flag', color: 'strawberry', ask: '誰在統治、人民最驕傲和最不滿的是什麼' },
+  { id: 'civ', name: '文明', icon: 'castle', color: 'caramel', ask: '他們留下了什麼、為什麼興起或消失' }, { id: 'race', name: '種族', icon: 'dna', color: 'sea', ask: '和別人哪裡不一樣、活多久、住在哪裡' },
+  { id: 'group', name: '組織', icon: 'landmark', color: 'taro', ask: '他們要什麼、怎麼認出自己人' },
   { id: 'event', name: '歷史', icon: 'hourglass', color: 'caramel', ask: '發生了什麼、誰因此改變' }, { id: 'item', name: '物品', icon: 'gem', color: 'cheese', ask: '做什麼用、代價是什麼' },
   { id: 'rule', name: '規則', icon: 'scale', color: 'sea', ask: '做得到什麼、做不到什麼、違反會怎樣' }, { id: 'tongue', name: '語言', icon: 'languages', color: 'strawberry', ask: '誰在用、打招呼怎麼說' }, { id: 'term', name: '名詞', icon: 'book-a', color: 'gray', ask: '一句話說給第一次聽到的人' }
 ];
-export const loreType = (id) => LORE_TYPES.find((t) => t.id === id) || LORE_TYPES[6];
+export const loreType = (id) => LORE_TYPES.find((t) => t.id === id) || LORE_TYPES.at(-1);
 export const lore = defineBook({
   system: 'creator', part: 'lore', title: '世界設定', icon: 'globe', color: 'matcha', home: '#/creator/lore',
   fields: [F('type', '種類', 'select', { options: options(LORE_TYPES) }), WORK, F('brief', '一句話', 'text'), F('aliases', '別名', 'tags'), F('when', '時間', 'text'), F('year', '哪一年', 'number'), F('until', '到哪一年', 'number'), F('photo', '圖片', 'image'), F('people', '有誰', 'relation', { relation: { kind: 'record', many: true } }), F('parent', '屬於', 'relation', { relation: { kind: 'record', many: false } }), F('state', '進度', 'select', { options: options(STATES) })]

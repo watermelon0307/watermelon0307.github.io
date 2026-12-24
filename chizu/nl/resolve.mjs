@@ -61,9 +61,11 @@ const SPAN_ASK = { week: '這一週的哪一天？', weekend: '週六還是週�
 const daysIn = (a, b, env) => { const from = a < env.today ? env.today : a, out = []; for (let d = from; d <= b && out.length < 7; d = addDays(d, 1)) out.push(d); return out; };
 const dayChoices = (list, env) => list.map((d) => choice(d, dateLabel(d, env)));
 
-function fromSpan(span, env, kind) {
+function fromSpan(span, env, kind, ahead) {
   const days = daysIn(span.a, span.b, env), ask = { field: 'date', text: SPAN_ASK[span.unit], options: dayChoices(days, env) };
   // 待辦要有期限才排得進去：一週的事算到週五，一個月的事算到月底
+  // 「六月以前」「下週前」：那段時間開始以前就要好
+  if (kind === 'task' && ahead && addDays(span.a, -1) >= env.today) return { date: addDays(span.a, -1), asks: [ask] };
   if (kind === 'task') { const d = DUE_IN_SPAN[span.unit]?.(span.a, env.today) ?? span.b; return { date: d < env.today ? span.b : d, asks: [ask] }; }
   return { date: span.unit === 'weekend' ? span.date : null, asks: [ask] };
 }
@@ -155,7 +157,7 @@ const isPast = (w, env) => w.part && partSoonest(w.part, env) <= env.now;
 
 function chooseDate(w, env, { kind, prev }, clockMin) {
   if (w.date) return { ...fromToken(w.date, env, prev?.date), explicit: true };
-  if (w.span) return { ...fromSpan(w.span, env, kind), explicit: true };
+  if (w.span) return { ...fromSpan(w.span, env, kind, w.ahead), explicit: true };
   const timed = clockMin !== null || w.part || w.soon;
   if (prev?.date) {
     // 前一件沒說日期（今天晚上十點），這一件的時刻比較早，就是隔天

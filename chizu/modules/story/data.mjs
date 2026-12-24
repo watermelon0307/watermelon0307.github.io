@@ -4,12 +4,11 @@ import { shortId } from '../../core/id.mjs';
 import { applyPatches } from '../../canvas/model.mjs';
 import { people, inWork } from '../creator/data.mjs';
 import { emptyDoc } from './model.mjs';
+import { stageName } from './stage.mjs';
 
 export const uid = () => shortId(8);
 export const KINDS = { story: { name: '分支劇情', part: 's', icon: 'split' }, shots: { name: '分鏡', part: 'b', icon: 'clapperboard' }, motion: { name: '動畫', part: 'm', icon: 'film' } };
 export const urlOf = (o, more = '') => `#/story/${KINDS[o.kind]?.part || 's'}/${o.id}${more}`;
-/** 這一格畫到哪了 */
-export const SHOT_STATES = [['', '草圖'], ['key', '原畫'], ['color', '上色'], ['done', '完成']];
 export const newShot = (d = {}) => ({ id: uid(), scene: '', pic: null, ink: null, size: '中景', move: '固定', act: '', who: '', line: '', sound: '', sec: 3, ...d });
 export const newLayer = (d = {}) => ({ id: uid(), name: '圖層', type: 'pic', pic: null, color: null, shape: 'circle', w: 320, h: 320, keys: [], ...d });
 const START = { story: () => ({ vars: [], doc: emptyDoc(), seen: [] }), shots: () => ({ ratio: '16:9', shots: [newShot()] }), motion: () => ({ w: 1280, h: 720, fps: 24, length: 3, bg: '#ffffff', layers: [] }) };
@@ -23,5 +22,9 @@ export const saveDoc = (id, patches, label) => { const o = store.peek(id); if (o
 export const castFor = (o) => inWork(people.all(), o?.workId);
 export const castMap = (o) => new Map(people.all().filter((p) => !o?.workId || p.work?.[0] === o.workId || used(o).has(p.id)).map((p) => [p.id, p]));
 const used = (o) => new Set((o?.doc?.nodes || []).flatMap((n) => (n.data?.lines || []).map((l) => l.who)));
+/** 標鏡頭做到哪。ids 是分鏡的哪幾格，不給就是整份；動畫整支算一個鏡頭 */
+export const setStage = (o, stage, ids) => save(o.id, o.kind === 'motion' ? { stage } : { shots: (store.peek(o.id).shots || []).map((s) => (!ids || ids.includes(s.id) ? { ...s, state: stage } : s)) }, `標成${stageName(stage)}`);
+/** 換掉的縮圖：舊版本還用得到就留著，不然回到那一版會看不到畫面 */
+export async function dropOld(id, blobId) { if (!blobId) return; const [{ versionsOf }, { blobs }] = await Promise.all([import('../../core/versions.mjs'), import('../../core/blobs.mjs')]); if (!(await versionsOf(id)).some((v) => JSON.stringify(v.data).includes(blobId))) await blobs.remove(blobId); }
 export const secondsOf = (b) => (b?.shots || []).reduce((n, s) => n + (+s.sec || 0), 0);
 export const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;

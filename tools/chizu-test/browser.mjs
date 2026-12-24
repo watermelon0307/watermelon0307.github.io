@@ -1,6 +1,6 @@
 // 起司測試共用：開瀏覽器（全機最多同時 5 個，多的排隊）、標準螢幕尺寸、收錯誤。
 import { createRequire } from 'node:module';
-import { mkdirSync, openSync, writeSync, closeSync, readFileSync, unlinkSync } from 'node:fs';
+import { mkdirSync, openSync, writeSync, writeFileSync, closeSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from './serve.mjs';
@@ -15,16 +15,20 @@ export const SIZES = {
 };
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
+// 位子滿了就排隊，先來的先進去。以前是大家一起搶，忙的時候有的測試會一直搶不到
+let asked = 0;
 async function slot() {
   mkdirSync(LOCKS, { recursive: true });
-  for (;;) {
-    for (let i = 0; i < SLOTS; i++) {
-      const f = join(LOCKS, 'slot-' + i);
-      try { const fd = openSync(f, 'wx'); writeSync(fd, String(process.pid)); closeSync(fd); return () => { try { unlinkSync(f); } catch { /* 已經清掉 */ } }; }
-      catch { try { const pid = +readFileSync(f, 'utf8'); if (pid && !alive(pid)) unlinkSync(f); } catch { /* 剛好被釋放 */ } }
+  const mine = `wait-${String(Date.now()).padStart(15, '0')}-${process.pid}-${asked++}`, drop = (f) => { try { unlinkSync(join(LOCKS, f)); } catch { /* 已經清掉 */ } };
+  writeFileSync(join(LOCKS, mine), '');
+  try {
+    for (;;) {
+      const names = readdirSync(LOCKS), line = names.filter((f) => { if (!f.startsWith('wait-')) return false; if (alive(+f.split('-')[2])) return true; drop(f); return false; }).sort(), free = [];
+      for (let i = 0; i < SLOTS; i++) { const f = 'slot-' + i; if (!names.includes(f)) free.push(f); else try { const pid = +readFileSync(join(LOCKS, f), 'utf8'); if (pid && !alive(pid)) { drop(f); free.push(f); } } catch { /* 剛好被釋放 */ } }
+      if (line.indexOf(mine) < free.length) for (const f of free) try { const fd = openSync(join(LOCKS, f), 'wx'); writeSync(fd, String(process.pid)); closeSync(fd); return () => drop(f); } catch { /* 被別人先拿走了 */ }
+      await new Promise((r) => setTimeout(r, 300));
     }
-    await new Promise((r) => setTimeout(r, 400));
-  }
+  } finally { drop(mine); }
 }
 
 // 測試的人不會半夜用芝芝：台灣時間 0～8 點跑的時候，把畫面裡的時鐘往回撥十小時（變成前一天 14～22 點）。

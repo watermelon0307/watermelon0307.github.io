@@ -15,7 +15,7 @@ export default [
   ['這週哪天最忙', 'schedule_capacity'], ['下週哪一天比較空', 'schedule_capacity|find_free_slots'],
   ['突然要開會，幫我重新安排今天', 'rearrange_schedule'], ['臨時有事，下午兩點到四點不在，幫我重新安排', 'rearrange_schedule'], ['重新安排書架', 'create_task|null'],
   // 換算時間、拆成卡片，都不是新的日程
-  ['把下週三下午三點的會議換算成紐約時間', 'convert_unit', { city: 'America/New_York', time: '15:00' }], ['下週三下午三點和紐約同事開會', 'create_event'], ['把會議筆記拆成卡片', 'split_to_cards'], ['幫我把這些資料畫成長條圖：一月 120、二月 90、三月 150', null],
+  ['把下週三下午三點的會議換算成紐約時間', 'convert_unit', { city: 'America/New_York', time: '15:00' }], ['下週三下午三點和紐約同事開會', 'create_event'], ['把會議筆記拆成卡片', 'split_to_cards'], ['幫我把這些資料畫成長條圖：一月 120、二月 90、三月 150', 'create_sheet'],
   // 生日：聯絡人有的記在聯絡人，沒有的記在倒數，每年都過
   ['爸爸生日是 9 月 15 日', 'add_countdown', { title: '爸爸生日', mode: 'yearly' }], ['外婆農曆八月初三生日', 'add_countdown', { title: '外婆生日', mode: 'yearly', lunar: { month: 8, day: 3 } }], ['每年 9 月 15 日是爸爸生日', 'add_countdown', { title: '爸爸生日' }], ['小安的生日是 3 月 5 日', 'update_contact', { birthday: '--03-05' }], ['小安媽媽的生日是 3/5', 'add_countdown', { title: '小安媽媽生日' }],
   ['9/15 晚上七點爸爸生日派對', 'create_event'], ['每個月 5 號繳房租 12000', 'add_bill', { title: '房租', amount: 12000 }], ['我們在一起是 2020/5/20', 'add_anniversary', { title: '在一起', date: '2020-05-20' }],

@@ -8,7 +8,7 @@ import { blocksToMd } from '../../../fmt/md.mjs';
 import { homeOfBlock } from '../links.mjs';
 import { maskNote } from './check.mjs';
 
-export async function ready(id, { mask } = {}) { const n = store.peek(id); if (!n || n.sealed) return null; const full = { ...n, title: nameOf(n), blocks: clean(await blocksOf(n)) }; return mask ? maskNote(full) : full; }
+export async function ready(id, { mask } = {}) { const n = store.peek(id); if (!n || n.sealed) return null; const full = { ...n, title: nameOf(n), blocks: clean(await (await import('../../../editor/still.mjs')).stillBlocks(await blocksOf(n))) }; return mask ? maskNote(full) : full; }
 // 空的段落、播放器用的時間連結（在外面點不動）不用帶出去
 const clean = (blocks) => { const l = blocks.map((b) => (typeof b.content === 'string' && b.content.includes('](#t=') ? { ...b, content: b.content.replace(/\[([\d:]+)\]\(#t=[^)]*\)/g, '$1') } : b)); let end = l.length; while (end && l[end - 1].type === 'paragraph' && !(l[end - 1].content || '').trim()) end--; return l.slice(0, end); };
 /** 貼給別人看的字：沒有程式用的記號、代號、標籤設定，只有芝芝看得懂的連結換成字。上鎖那則的內容不會跟著引用跑出去 */

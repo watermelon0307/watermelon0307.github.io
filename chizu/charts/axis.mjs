@@ -69,11 +69,12 @@ export function bandLabels(ctx, labels, at, step, { ts, grain, thin = false } = 
   const room = thin && n > 1 ? Math.min(step - 6, ((step + side - 6) * 2) / 3) : step - 6;
   if (ts) return timeBands(ctx, ts, grain, at, step);
   if (labels.every((l) => W(l) <= room)) return { lines: 1, items: labels.map((l, i) => ({ i, x: at(i), lines: [l] })) };
-  if (step >= ctx.fs * 2.4) {
+  const digits = labels.every((l) => /^[\d\s/.:%-]+$/.test(l));                 // 「12/1」切成「1…」等於沒寫：放不下就隔幾個寫一個
+  if (!digits && step >= ctx.fs * 2.4) {
     const two = labels.map((l) => wrapText(l, room, W, 2));
     if (two.every((l) => l.length)) return { lines: Math.max(...two.map((l) => l.length)), items: two.map((l, i) => ({ i, x: at(i), lines: l })), cut: two.some((l) => l[l.length - 1].endsWith('…')) };
   }
-  if (!thin && step >= ctx.fs * 2) { const cut = labels.map((l) => fitText(l, room, W)); if (cut.every(Boolean)) return { lines: 1, items: cut.map((l, i) => ({ i, x: at(i), lines: [l] })), cut: true }; }
+  if (!digits && !thin && step >= ctx.fs * 2) { const cut = labels.map((l) => fitText(l, room, W)); if (cut.every(Boolean)) return { lines: 1, items: cut.map((l, i) => ({ i, x: at(i), lines: [l] })), cut: true }; }
   const short = labels.map((l) => fitText(l, Math.min(ctx.fs * 9, ctx.W * 0.4), W)), widest = Math.max(...short.map(W)), every = Math.max(1, Math.ceil((widest + 12) / step), Math.ceil((widest * 1.5 + 6 - side) / step));
   return { lines: 1, skipped: true, items: short.map((l, i) => ({ i, x: at(i), lines: [l] })).filter((k) => k.i % every === 0 && k.i < n) };
 }

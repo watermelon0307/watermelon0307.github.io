@@ -17,9 +17,11 @@ export const NEEDS = {
   number: { types: ['number', 'currency', 'percent', 'progress', 'rating', 'vote', 'duration'], name: '數字欄位', make: 'number', set: 'y' }
 };
 
-const V = (type, name, icon, desc, file, needs) => defineView({ type, name, icon, desc, needs, load: () => import(`./${file || type}.mjs`) });
+// solo：一次只有一筆，搜尋、篩選、排序都用不上，工具列就不放
+const V = (type, name, icon, desc, file, needs, more) => defineView({ type, name, icon, desc, needs, ...more, load: () => import(`./${file || type}.mjs`) });
 V('table', '表格', 'table', '像試算表，一次看很多欄位');
 V('list', '清單', 'list', '一行一筆，掃得快');
+V('form', '表單', 'clipboard-list', '一次填一筆，也能給別人填', 'entry', [], { solo: true });
 V('board', '看板', 'kanban', '照狀態分欄，拖過去就換', null, ['option']);
 V('gallery', '圖庫', 'layout-grid', '看圖找東西');
 V('masonry', '瀑布流', 'gallery-vertical-end', '圖片照原本的比例排', 'gallery');

@@ -45,9 +45,9 @@ export const copyUndo = async (from, to) => { const list = await readUndo(from);
 export async function cleanKept() {
   const now = Date.now(), ids = new Map();
   for (const k of [...(await keysWith(OUT)), ...(await keysWith(UNDO))]) { const id = k.split(':')[1]; if (!ids.has(id)) ids.set(id, []); ids.get(id).push(k); }
-  for (const k of await keysWith('flow.fired:')) if (!store.peek(k.slice(11))) await db.kvDel(k);                 // 流程永久刪掉了，它的次數紀錄也不用留
+  for (const own of ['flow.fired:', 'flow.files:']) for (const k of await keysWith(own)) if (!store.peek(k.slice(own.length))) await db.kvDel(k);   // 流程永久刪掉了，它的次數、看到哪個檔案也不用留
   const open = new Set((await keysWith(OPEN)).map((k) => k.slice(OPEN.length))), seen = new Set(); let n = 0;
-  const runs = (await db.getMany('runs', [...ids.keys()])).map((r, i) => r || { id: [...ids.keys()][i], gone: true }).sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')));
+  const runs = (await db.getMany('runs', [...ids.keys()])).map((r, i) => r || { id: [...ids.keys()][i], gone: true }).sort((a, b) => (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0));
   for (const r of runs) {
     if (open.has(r.id)) continue;
     const age = r.gone ? Infinity : now - Date.parse(r.startedAt), latest = r.status === 'completed' && !seen.has(r.flowId); if (latest) seen.add(r.flowId);

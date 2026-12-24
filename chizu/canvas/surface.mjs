@@ -51,7 +51,7 @@ export { applyPatches, invert, newId, SHORTCUTS, MIME, SHAPES, BRUSHES, HEADS, i
  *  nodeTypes: { 名稱: { label, title(node), w, h, minW, minH, resize:'both'|'x'|'none', ratio, rotate, container, accept(容器, 節點), connect, obstacle, editable, zoomAware,
  *                       ports(node), render(node, el, ctx), draw(node, painter, ctx), lod(node), scale(node, k), hollow(node), shapeOf(node) } }    '*' 是其他全部
  *  ports(node) → [{ id, side:'left'|'right'|'top'|'bottom', at:0–1, kind:'in'|'out', label?, color? }]    有給接點的節點只能從接點拉線
- *  readOnly　hotkeys（單鍵工具快捷鍵，預設開）　wheel:'pan'|'zoom'　blankDrag:'select'|'pan'（滑鼠在空白處拖）　penOnly:'auto'|true|false（用過觸控筆後，手指改成平移）
+ *  readOnly　hotkeys（單鍵工具快捷鍵，預設開）　page：()=>boolean（整頁就是這張畫布時給，焦點還沒進來也收按鍵；用 page.mjs 的 pageKeys(host)）　wheel:'pan'|'zoom'　blankDrag:'select'|'pan'（滑鼠在空白處拖）　penOnly:'auto'|true|false（用過觸控筆後，手指改成平移）
  *  grid:{ type:'dots'|'lines', size }|null　　snap:{ objects, gaps, grid, px }|false　　minZoom maxZoom（預設 0.01–8）　limit:{ x, y, w, h } 畫面中心不能離開的範圍
  *  insets:{ top, right, bottom, left }  被工具列蓋住的邊，「看全部」與置中會避開　　theme:{ '--accent-2':'…' } 只影響這張畫布的變數　　history:true 引擎自己記復原
  *  edgeDefaults:{ kind, arrow, color, width, dash }　connect:false 不出現拉線的圓點　loops:true 可以自己連自己　freeEdges 線頭可以停在空白處（沒有 ports 時預設可以）

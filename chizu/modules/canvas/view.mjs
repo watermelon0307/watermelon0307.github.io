@@ -1,4 +1,4 @@
-// #/canvas 清單　#/canvas/<id> 打開一張（?at=物件 直接看到那個物件）　#/canvas/new?start=flow 用某種起點開一張新的
+// #/canvas 清單　#/canvas/<id> 打開一張（?at=物件 直接看到那個物件，at=all 看全部）　#/canvas/new?start=flow 用某種起點開一張新的
 import { html, useEffect } from '../../core/lib.mjs';
 import { Page, Empty, Btn } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
@@ -12,7 +12,7 @@ function New({ query }) {
   useEffect(() => { const st = startOf(query.start), o = createCanvas({ title: query.title || st?.name || '', ...(st ? { doc: st.make(), mode: st.mode || 'free' } : {}) }); go('#/canvas/' + o.id, { replace: true }); }, []);
   return null;
 }
-function At({ s, id }) { useEffect(() => { if (id && s.surface.node(id)) { s.surface.select([id]); s.surface.fit([id], { maxZoom: 1.2 }); } }, [id]); return null; }
+function At({ s, id }) { useEffect(() => { if (id === 'all') s.surface.fit(undefined, { maxZoom: 1.2 }); else if (id && s.surface.node(id)) { s.surface.select([id]); s.surface.fit([id], { maxZoom: 1.2 }); } }, [id]); return null; }
 export default function CanvasView({ path = [], query = {} }) {
   const pane = usePane(), [id] = path, o = id && id !== 'new' ? store.get(id) : null;
   if (!id) return html`<${CanvasList} />`;

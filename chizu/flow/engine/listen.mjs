@@ -84,6 +84,8 @@ export async function newFiles(trigger, after) {
   const list = (await db.getMany('blobs', ids.slice(-50))).filter(Boolean).filter((b) => !trigger?.types?.length || trigger.types.includes(kindOfFile(b.mime, b.name)));
   return { last: ids.at(-1), files: list.map((b) => { const file = fileRow(b); return { file, fileId: b.id, name: file.name, size: file.size, at: nowISO() }; }) };
 }
+/** 那個時刻的記號：之後才放進來的檔案，編號都比它大（編號前十碼是時間） */
+export function markAt(time) { let t = '', n = time; for (let i = 0; i < 10; i++) { t = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[n % 32] + t; n = Math.floor(n / 32); } return `blob_${t}${'0'.repeat(16)}`; }
 export const lastFile = async () => (await db.keys('blobs')).filter((id) => /^blob_[0-9A-Z]{26}$/.test(id)).sort().at(-1) || 'blob_';
 
 // ---------- 流程跑完 ----------
@@ -117,13 +119,14 @@ async function pollOnce(trigger, flow, signal) {
   }
 }
 
+const ms = (iso) => Date.parse(iso) || 0;
 /** 手動執行、試跑時代替觸發的真資料：最近的那一個 → { data, name }，沒有就是 null */
 export async function recentData(trigger = {}) {
-  const type = trigger.type || '', byTime = (k) => (a, b) => String(b[k] || '').localeCompare(String(a[k] || '')), pick = async (o, name, more) => (o ? { data: await dataOf(trigger, o.id, more), name } : null);
+  const type = trigger.type || '', byTime = (k) => (a, b) => ms(b[k]) - ms(a[k]), pick = async (o, name, more) => (o ? { data: await dataOf(trigger, o.id, more), name } : null);
   if (type.startsWith('note.')) { const o = trigger.noteId ? store.peek(trigger.noteId) : store.all('note').filter((n) => hasText(n) && wantsNote(trigger, n)).sort(byTime('updatedAt'))[0]; return pick(o, `筆記「${titleOf(o || {})}」`); }
   if (type.startsWith('task.')) { const done = type === 'task.done', o = store.all('task').filter((t) => (done ? t.status === 'done' : isTaskOpen(t)) && (!trigger.projectId || t.projectId === trigger.projectId)).sort(byTime(done ? 'doneAt' : 'createdAt'))[0]; return pick(o, `待辦「${titleOf(o || {})}」`); }
-  if (type === 'event.done') { const o = occurrences(addDays(today(), -90), today(), { all: true }).filter((x) => x.event.status === 'done' && fitsEvent(trigger, x.event)).sort((a, b) => String(b.event.doneAt || '').localeCompare(String(a.event.doneAt || '')))[0]; return o ? { data: await dataOf(trigger, o.event.id, { occurrence: o }), name: `日程「${titleOf(o.event)}」` } : null; }
-  if (type.startsWith('event.')) { const now = nowISO(), o = occurrences(today(), addDays(today(), 14)).filter((x) => (x.endAt || x.startAt) > now && fitsEvent(trigger, x.event || x))[0]; return o ? { data: await dataOf(trigger, (o.event || o).id, { occurrence: o }), name: `日程「${titleOf(o.event || o)}」` } : null; }
+  if (type === 'event.done') { const o = occurrences(addDays(today(), -90), today(), { all: true }).filter((x) => x.event.status === 'done' && fitsEvent(trigger, x.event)).sort((a, b) => ms(b.event.doneAt) - ms(a.event.doneAt))[0]; return o ? { data: await dataOf(trigger, o.event.id, { occurrence: o }), name: `日程「${titleOf(o.event)}」` } : null; }
+  if (type.startsWith('event.')) { const o = occurrences(today(), addDays(today(), 14)).filter((x) => ms(x.endAt || x.startAt) > Date.now() && fitsEvent(trigger, x.event || x))[0]; return o ? { data: await dataOf(trigger, (o.event || o).id, { occurrence: o }), name: `日程「${titleOf(o.event || o)}」` } : null; }
   if (type === 'record.changed') { const o = store.all('record').filter((r) => r.collectionId === trigger.collectionId).sort(byTime('updatedAt'))[0]; return pick(o, `資料「${titleOf(o || {})}」`, { what: 'update' }); }
   if (type === 'file.added') { const { files } = await newFiles(trigger, 'blob_'); return files.length ? { data: files.at(-1), name: `檔案「${files.at(-1).name}」` } : null; }
   if (type === 'flow.done') { const [r] = await db.runs({ limit: 1, keep: (x) => wantsRun(trigger, x) }); return r ? { data: doneData(r), name: `「${r.name}」最近一次的結果` } : null; }

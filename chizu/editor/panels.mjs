@@ -1,4 +1,4 @@
-// 會把焦點拿走的小面板：區塊選單、顏色、連結、公式。關掉之後游標回到原來的地方。
+// 會把焦點拿走的小面板：區塊選單、文字樣式、連結、公式。關掉之後游標回到原來的地方。
 import { html, useState, useRef, useEffect, useMemo } from '../core/lib.mjs';
 import { cx, copyText } from '../core/ui/hooks.mjs';
 import { Icon, Btn, IconBtn } from '../core/ui/base.mjs';
@@ -8,8 +8,8 @@ import { titleOf } from '../core/registry.mjs';
 import { texToMathML } from '../fmt/tex-out.mjs';
 import * as M from './model.mjs';
 import { blockType, blockName, blockGroups, isTextType } from './registry.mjs';
-import { parseInline, spliceRuns, lenOf } from './inline.mjs';
-import { toggleMark, setMark, linkHere, setLink, normalHref, markNow, spansOf } from './format.mjs';
+import { parseInline, spliceRuns, lenOf, markRange, rangeMark } from './inline.mjs';
+import { toggleMark, setMark, linkHere, setLink, normalHref, markNow, spansOf, MARK_NAME } from './format.mjs';
 import { turn, move, duplicate } from './keys.mjs';
 import { removePicked } from './input.mjs';
 import { linkRuns, swapAtom, openHref } from './open.mjs';
@@ -17,7 +17,7 @@ import { askItems } from './ask.mjs';
 import { toTasks } from './tasks.mjs';
 import { copyPicked } from './clipboard.mjs';
 import { rectOf } from './popups.mjs';
-import { TONE_LIST } from './blocks-text.mjs';
+import { TONE_LIST, ALIGNABLE } from './blocks-text.mjs';
 
 export const COLORS = [['cheese', '起司'], ['caramel', '焦糖'], ['taro', '芋頭'], ['matcha', '抹茶'], ['strawberry', '草莓'], ['sea', '海鹽'], ['cocoa', '可可']];
 
@@ -66,7 +66,7 @@ export function openBlockMenu(s, anchor) {
   return aside(s, menu(at, [
     ...own, own.length && '-',
     canTurn && { label: '轉換成', icon: 'repeat-2', sub: turnItems(s, ids) },
-    !locked && { label: '顏色', icon: 'palette', run: () => colorPanel(s, at, { block: true }) },
+    !locked && (ids.some((id) => isTextType(s.block(id).type)) ? { label: '文字樣式', icon: 'a-large-small', run: () => stylePanel(s, at, { block: true }) } : { label: '顏色', icon: 'palette', run: () => stylePanel(s, at, { block: true, rows: ['color', 'bg'] }) }),
     !locked && open && { label: '轉成待辦', icon: 'circle-check-big', run: () => toTasks(s, ids) },
     !locked && text && { label: '請芝芝', icon: 'sparkles', sub: askItems(s) },
     one && s.hook('onNote') && { label: '批註', icon: 'message-square-plus', run: () => remark(s) },
@@ -91,21 +91,42 @@ async function copyLink(s, b) {
   url.hash = `#/notes/${s.opts.noteId}?b=${b.id}`;
   toast((await copyText(url.href)) === false ? '複製不了，請手動複製網址' : '已複製這一塊的連結', { icon: 'link' });
 }
-// ── 顏色 ──
-export function colorPanel(s, anchor, { block } = {}) {
-  const whole = block || !!s.picked.peek(), ids = s.targets(), one = s.block(ids[0]), rect = anchor?.getBoundingClientRect?.() || anchorOf(s);
-  const now = whole ? { color: one?.color, bg: one?.bg } : { color: markNow(s, 'color'), bg: markNow(s, 'bg') };
-  const form = ({ close }) => html`<div class="ed-panel"><${Dots} name="文字" k="color" now=${now.color} close=${close} /><${Dots} name="底色" k="bg" now=${now.bg} close=${close} /></div>`;
-  return aside(s, popover(anchored(rect), form, { width: 292 })).then((v) => {
+// ── 文字樣式：大小、字體、顏色、底色、對齊 ──
+// 桌面的工具列一種一顆，手機收成一顆「文字樣式」，打開的是同一份，差在列出哪幾種。
+const COLOR_ROW = [['', '不上色'], ...COLORS], ROWS = {
+  size: ['大小', [['s', '小'], ['', '一般'], ['l', '大'], ['xl', '特大']]],
+  font: ['字體', [['', '內文'], ['ming', '明體'], ['kai', '楷體'], ['mono', '等寬']]],
+  color: ['文字顏色', COLOR_ROW], bg: ['底色', COLOR_ROW],
+  align: ['對齊', [['', '靠左', 'align-left'], ['center', '置中', 'align-center'], ['right', '靠右', 'align-right']]]
+};
+const alignIds = (s) => s.targets().filter((id) => ALIGNABLE.has(s.block(id)?.type));
+/** 選到的段落靠哪一邊：''（左）、'center'、'right'；不一樣時是 '?'，沒有能對齊的段落是 null */
+export function alignNow(s) { const v = alignIds(s).map((id) => s.block(id).align || ''); return v.length ? (v.every((x) => x === v[0]) ? v[0] : '?') : null; }
+export function setAlign(s, v) {
+  if (s.readOnly || s.refuseLocked()) return;
+  const set = new Set(alignIds(s)), at = s.picked.peek() ? { pick: s.picked.peek() } : { sel: s.sel };
+  if (set.size) s.apply(s.doc.map((b) => (set.has(b.id) ? M.patchBlock(b, { align: v || undefined }) : b)), { ...at, label: '改對齊' });
+}
+export function stylePanel(s, anchor, { block, rows = Object.keys(ROWS) } = {}) {
+  const ids = s.targets(), whole = block || !!s.picked.peek(), texts = ids.map((id) => s.block(id)).filter((b) => isTextType(b.type)), first = s.block(ids[0]), rect = anchor?.getBoundingClientRect?.() || anchorOf(s);
+  const inText = (k) => k === 'size' || k === 'font', now = (k) => (k === 'align' ? alignNow(s) : !whole ? markNow(s, k) : inText(k) ? texts[0] && rangeMark(M.runsOf(texts[0]), 0, M.sizeOf(texts[0]), k) : first?.[k]) || '';
+  const shown = rows.filter((k) => (k === 'align' ? !s.opts.single && alignNow(s) !== null : !inText(k) || !whole || texts.length));
+  const form = ({ close }) => html`<div class="ed-panel">${shown.map((k) => html`<${StyleRow} key=${k} k=${k} now=${now(k)} pick=${(id) => close({ k, id })} />`)}</div>`;
+  return aside(s, popover(anchored(rect), form, { width: 292, ...(shown.length > 2 && { title: '文字樣式' }) })).then((v) => {
     if (!v) return;
-    if (whole) setAll(s, ids, { [v.k]: v.id || undefined }, '換顏色'); else setMark(s, v.k, v.id || false);
+    if (v.k === 'align') setAlign(s, v.id); else if (!whole) setMark(s, v.k, v.id || false); else if (inText(v.k)) markAll(s, ids, v.k, v.id || false); else setAll(s, ids, { [v.k]: v.id || undefined }, '換顏色');
   });
 }
-
-function Dots({ name, k, now = '', close }) {
+function markAll(s, ids, k, value) {
+  const set = new Set(ids);
+  s.apply(s.doc.map((b) => (set.has(b.id) && isTextType(b.type) ? M.withRuns(b, markRange(M.runsOf(b), 0, M.sizeOf(b), k, value)) : b)), { pick: ids, label: '換' + MARK_NAME[k] });
+}
+function StyleRow({ k, now, pick }) {
+  const [name, list] = ROWS[k], dots = k === 'color' || k === 'bg';
   const dot = ([id, label]) => html`<button type="button" key=${id} title=${label} aria-label=${label} aria-pressed=${now === id}
-    class=${cx(id ? 't-' + id : 'is-none', k === 'bg' && 'is-bg', now === id && 'is-on')} onClick=${() => close({ k, id })}>${k === 'color' ? 'A' : ''}</button>`;
-  return html`<section class="ed-cl"><b>${name}</b><div role="group" aria-label=${name}>${[['', '不上色'], ...COLORS].map(dot)}</div></section>`;
+    class=${cx(id ? 't-' + id : 'is-none', k === 'bg' && 'is-bg', now === id && 'is-on')} onClick=${() => pick(id)}>${k === 'color' ? 'A' : ''}</button>`;
+  const word = ([id, label, icon]) => html`<button type="button" key=${id} aria-pressed=${now === id} class=${cx(now === id && 'is-on')} onClick=${() => pick(id)}>${icon && html`<${Icon} n=${icon} />`}<span class=${id && !icon ? `ed-${k === 'size' ? 's s' : 'f f'}-${id}` : ''}>${label}</span></button>`;
+  return html`<section class=${dots ? 'ed-cl' : 'ed-ch'}><b>${name}</b><div role="group" aria-label=${name}>${list.map(dots ? dot : word)}</div></section>`;
 }
 
 // ── 連結：貼網址，或找一篇筆記 ──

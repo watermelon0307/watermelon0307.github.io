@@ -58,8 +58,9 @@ function Elsewhere() {
     <${Line} id="lock" title="鎖定畫面" sub="網頁放不上鎖定畫面。日程加進手機的行事曆以後，用它的小工具就看得到。" /></${Group}>`;
 }
 function Next() {
-  const list = upcoming.value.slice(0, 4); if (!list.length) return null;
-  return html`<${Group} title="接下來會提醒">${list.map((r) => html`<${Line} key=${r.key} title=${r.title}><em>${ymd(new Date(r.t)) === today() ? '' : fmtRelDay(ymd(new Date(r.t))) + ' '}${hm(new Date(r.t))}</em></${Line}>`)}</${Group}>`;
+  const list = upcoming.value.slice(0, 4);
+  return html`<${Group} title="接下來會提醒">${list.map((r) => html`<${Line} key=${r.key} title=${r.title}><em>${ymd(new Date(r.t)) === today() ? '' : fmtRelDay(ymd(new Date(r.t))) + ' '}${hm(new Date(r.t))}</em></${Line}>`)}
+    <${Jump} title="提醒中心" sub="鬧鐘，還有這七天的每一個提醒" onClick=${() => go('#/remind')} /></${Group}>`;
 }
 export default function Remind() {
   const q = settings.get('remind.quiet', { on: true, from: '23:00', to: '07:30' }), put = (p) => settings.set('remind.quiet', { ...q, ...p });

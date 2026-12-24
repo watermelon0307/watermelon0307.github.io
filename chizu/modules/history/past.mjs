@@ -19,11 +19,12 @@ export function stateAt(o, versions, t) {
 export async function statesOn(id, day) { const o = store.peek(id); if (!o) return null; const vs = await db.versionsOf(id); return { before: stateAt(o, vs, start(day) - 1), after: stateAt(o, vs, start(addDays(day, 1)) - 1) }; }
 
 const OWN = new Set(['id', 'kind', 'version', 'rev', 'createdAt', 'updatedAt', 'syncStatus', 'comments']);      // 批註和留言是後來寫下的話，回到舊的內容也留著
-// 整個換回當時的樣子（後來才加的欄位也拿掉）；換之前先留一份現在的
+/** 把 now 整個換回 data 的樣子要改哪些欄位；後來才加的欄位也拿掉 */
+export function patchBack(now, data) { const patch = {}; for (const k of Object.keys(now)) if (!OWN.has(k) && !(k in data)) patch[k] = undefined; for (const [k, v] of Object.entries(data)) if (!OWN.has(k)) patch[k] = v; return patch; }
+// 整個換回當時的樣子；換之前先留一份現在的
 export async function bringBack(id, data, label = '回到之前的樣子') {
   const now = store.peek(id); if (!now) throw new Error('這一個已經永久刪除，沒辦法還原。可以另存成新的一份。'); if (keepable(now)) await snapshot(id, '還原前', { force: true });
-  const patch = {}; for (const k of Object.keys(now)) if (!OWN.has(k) && !(k in data)) patch[k] = undefined; for (const [k, v] of Object.entries(data)) if (!OWN.has(k)) patch[k] = v;
-  return store.update(id, patch, { label });
+  return store.update(id, patchBack(now, data), { label });
 }
 // 只放回一段：改過的換回那時候的字；刪掉的插回去，放在它原本前面那一段的後面
 export async function takeBlock(id, data, row) {

@@ -17,7 +17,7 @@ const RENAME = [re(`(?:把|將)?${HOME}(?:版面)?的?${LAY}(?:的)?(?:這個)?(
 const DROP = [re(`(?:把|將)?${HOME}?${LAY}(?:的)?(?:這個)?(?:首頁)?(?:版面|模式)(?:刪掉|刪除|移除|拿掉|不要了)`), re(`(?:刪掉|刪除|移除|拿掉)${HOME}?${LAY}(?:的)?(?:這個)?(?:首頁)?版面`)];
 const WITH = '(?:[，,]?\\s*(?:裡面)?(?:要|只)?(?:放|有|包含)(?<list>.+))?';
 const MAKE = [re(`(?:在)?${HOME}(?:新增|建立|加|多|做|弄|存)(?:一?[個套])?新?的?版面(?:叫做?|名叫|名字[叫是]|[：:])?${NAME}${WITH}`), re(`(?:新增|建立|加|做|弄|多|另存|存)(?:成)?(?:一?[個套])?新?的?(?:叫做?|名叫)?${NAME}(?:的)?首頁(?:的)?版面${WITH}`), re(`(?:新增|建立|加|做|弄|多|另存|存)(?:成)?(?:一?[個套])?新?的?首頁(?:的)?版面(?:叫做?|名叫|名字[叫是]|[：:])${NAME}${WITH}`)], MAKE_ANY = re(`(?:在)?${HOME}?(?:新增|建立|加|多|做|弄)(?:一?[個套])?新?的?(?:首頁)?(?:的)?版面`);
-const GO = '(?:換成|換到|切換到|切換成|切到|切成|切換|改成|改用|變成|用)', SWITCH = [re(`(?:把|將)?${HOME}(?:版面)?${GO}${LAY}${SET}?${END}`), re(`${GO}${LAY}(?:的)?(?:首頁版面|首頁|版面)${END}`), re(`${LAY}(?:的)?(?:首頁版面|版面)`)];
+const GO = '(?:換成|換到|換回到?|切換到|切換成|切換回|切到|切成|切回|切換|改成|改用|改回|變成|變回|回到|用)', SWITCH = [re(`(?:把|將)?${HOME}(?:版面)?${GO}${LAY}${SET}?${END}`), re(`${GO}${LAY}(?:的)?(?:首頁版面|首頁|版面)${END}`), re(`${LAY}(?:的)?(?:首頁版面|版面)`)];
 
 // ---------- 小工具 ----------
 const X = '(?<x>[^，,。：:？?]{1,24}?)', AT = `(?<to>${SPOT})?`;
@@ -31,7 +31,7 @@ const WAY = '(?<to>(?:往|向)[上下前後](?:移|挪|搬)?(?:一?[格個位點
 const ASK_LAYOUT = [re(`${HOME}(?:有|可以換|能換)(?:成)?(?:哪些|什麼|幾[種個套])${SET}?`)], ASK_MORE = [re(`${HOME}(?:還|另外)?(?:可以|能)(?:再)?(?:放|加|擺)(?:上去)?(?:哪些|什麼|啥)(?:小工具|東西)?`), re('(?:有|還有)(?:哪些|什麼)小工具(?:可以|能)?(?:放|加|擺|選|挑)?(?:在|到)?(?:首頁)?(?:上)?'), re('(?:還)?(?:可以|能)(?:放|加)(?:哪些|什麼)小工具(?:在|到)?(?:首頁)?')], ASK_NOW = [re(`(?:看|看看|看一下|列出)?${HOME}(?:現在|目前)?(?:有|放了|擺了|顯示)(?:哪些|什麼|幾個)(?:小工具|東西|卡片)?`), re(`${HOME}(?:現在|目前)?長(?:什麼|怎)樣子?`), re(`(?:看|看看|看一下|列出)${HOME}小工具`)];
 const ASK_FOR = [re(`(?:有沒有|有)(?<x>[^，,。]{1,8}?)(?:的)?小工具`), re(`${HOME}(?:可以|能|有沒有辦法)(?:放|加|顯示|看到?)(?<x>(?!哪些|什麼|啥)[^，,。]{1,8}?)`)];
 
-const known = (x, pool) => String(x).split(/[、，,]|跟|和|還有|以及/).filter(Boolean).every((w) => findWidgets(w, pool).length);
+const names = (x) => String(x).split(/[、，,]|跟|和|還有|以及/).filter(Boolean), known = (x, pool) => names(x).every((w) => findWidgets(w, pool).length);
 const split = (x) => String(x).split(/[、，,]|(?:跟|和|還有|以及)(?=.)/).map((s) => s.trim()).filter(Boolean);
 const hit = (args, score = 0.96, ask) => ({ args, score, ...(ask && { ask }) });
 const on = (t) => /首頁|主頁|今[日天]頁/.test(t);
@@ -53,7 +53,7 @@ function hear(said) {
   if ((g = first(t, MOVE))) { if (known(g.x, board)) return ['change_home', hit({ do: 'move', widgets: split(g.x), to: g.to })]; if (on(t) && findWidgets(g.x).length) return ['add_home_widget', hit({ widgets: split(g.x), to: g.to })]; }
   if ((g = first(t, TAKE)) && !/^(?:有|多|加|放)/.test(g.x) && (known(g.x, board) || on(t))) return ['change_home', hit({ do: 'remove', widgets: split(g.x) }, known(g.x, board) ? 0.96 : short(g.x) ? 0.82 : 0.5)];
   if ((g = first(t, ASK_FOR)) && (/小工具/.test(t) || findWidgets(g.x).length)) return ['home_widgets', hit({ find: g.x }, 0.92)];
-  if ((g = first(t, ADD))) { const k = known(g.x); if (k ? on(t) || /小工具/.test(t) : (on(t) && short(g.x)) || (/小工具/.test(t) && on(t))) return ['add_home_widget', hit({ widgets: split(g.x), ...(g.size && { size: { 大: 'l', 中: 'm', 小: 's' }[g.size] }), ...(g.to && { to: g.to }) }, k ? 0.96 : 0.82)]; }
+  if ((g = first(t, ADD))) { const k = known(g.x) || (on(t) && names(g.x).some((w) => findWidgets(w).length)); if (k ? on(t) || /小工具/.test(t) : (on(t) && short(g.x)) || (/小工具/.test(t) && on(t))) return ['add_home_widget', hit({ widgets: split(g.x), ...(g.size && { size: { 大: 'l', 中: 'm', 小: 's' }[g.size] }), ...(g.to && { to: g.to }) }, on(t) || k ? 0.96 : 0.82)]; }   // 說了首頁就是在排首頁，「首頁加喝水」不是喝了一杯
   return null;
 }
 const last = { t: null, r: null };

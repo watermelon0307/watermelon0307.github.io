@@ -14,7 +14,7 @@ import { Start, openNew } from './new.mjs';
 import { openInbox } from './inbox.mjs';
 
 /** 複製一份：題目、外觀都一樣，回覆不帶過去 */
-export function copyForm(f) { const { id, kind, createdAt, updatedAt, collectionId, lastAnswerAt, back, sample, version, ...rest } = structuredClone(f); return createForm({ ...rest, title: formTitle(f) + '（副本）', back: { way: back?.way === 'mail' ? 'mail' : 'code', ...(back?.email && { email: back.email }) }, status: 'open', until: null }); }
+export function copyForm(f) { const { id, kind, createdAt, updatedAt, collectionId, lastAnswerAt, back, sample, version, ...rest } = structuredClone(f); return createForm({ ...rest, ...(rest.into && { collectionId }), title: formTitle(f) + '（副本）', back: { way: back?.way === 'mail' ? 'mail' : 'code', ...(back?.email && { email: back.email }) }, status: 'open', until: null }); }
 export const formMenu = (f, pane) => objectMenu(f, { extra: [{ label: '給人填', icon: 'send', run: () => pane.go(`#/forms/${f.id}/share`) }, { label: '看回覆', icon: 'chart-column', run: () => pane.go(`#/forms/${f.id}/answers`) }, { label: '再做一份一樣的', icon: 'copy', run: () => { const n = copyForm(f); toast('複製好了，回覆沒有帶過來', { undo: true }); pane.go('#/forms/' + n.id); } }, { label: isClosed(f) ? '重新開放填寫' : '不再收回覆', icon: isClosed(f) ? 'lock-open' : 'lock', run: () => store.update(f.id, isClosed(f) ? { status: 'open', until: null } : { status: 'closed' }, { label: isClosed(f) ? '重新開放' : '關閉表單' }) }] });
 function Card({ f, pane }) {
   const rows = rowsOf(f), seen = settings.get('forms.seen', {})[f.id] || '', fresh = rows.filter((r) => r.at > seen).length, press = usePress((at) => menu(at, formMenu(f, pane), { title: titleOf(f) })), n = f.questions.filter(isInput).length;

@@ -18,7 +18,7 @@ export const getRun = async (id) => (id && (await db.get('runs', id))) || null;
 /** 由新到舊。status 可以是一個或一串；before 是上一頁最後一筆的 startedAt */
 export const listRuns = ({ flowId, status, days, limit = 50, before } = {}) => {
   const want = status ? new Set([].concat(status)) : null, from = days ? since(days) : '';
-  return db.runs({ before: before || '\uffff', limit, keep: (r) => (!flowId || r.flowId === flowId) && (!want || want.has(r.status)) && Date.parse(r.startedAt) >= (from ? Date.parse(from) : 0) });
+  return db.runs({ before: before || '\uffff', limit, keep: (r) => (!flowId || r.flowId === flowId) && (!want || want.has(r.status)) && Date.parse(r.startedAt) >= (from ? Date.parse(from) : 0) }).then((l) => l.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)));   // 換過時區的裝置，存的順序不一定是真的先後
 };
 /** 刪掉紀錄，連同留著接著跑、撤銷用的內容 */
 export async function dropRuns(ids) {

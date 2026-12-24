@@ -23,3 +23,9 @@
 /* 要你點頭的 */
 .ch-step.is-ask { border: 1px solid var(--accent-line); border-radius: var(--r-l); background: var(--surface); overflow: hidden; } .ch-step.is-ask.p-delete { border-color: color-mix(in srgb, var(--bad) 50%, transparent); } .ch-step.is-ask .ch-step-h { padding: 10px 8px 4px 16px; } .ch-step.is-ask .ch-step-h i:first-child { display: none; } .ch-step.is-ask .ch-step-h b { max-width: none; font-size: .9375rem; font-weight: var(--w-t); } .ch-step.is-ask .ch-step-b { padding: 2px 16px 12px; } .ch-step > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line-2); }
 .ch-ask { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); } .ch-ask > b { line-height: 1.5; } .ch-ask form { display: flex; gap: 6px; align-items: center; } .ch-ask.is-done > span { color: var(--ink-2); }
+
+/* 整頁對話的最下面是輸入列，提示停在它上面 */
+body:has(.ch.is-full) .cz-toasts { bottom: calc(var(--dock-h, 0px) + var(--safe-b) + 78px); }
+/* 選好幾則，一起存成筆記 */
+.ch-pick { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: start; margin: -8px; padding: 8px; border-radius: var(--r-m); cursor: pointer; } .ch-pick > i { display: grid; place-items: center; width: 22px; height: 22px; margin-top: 3px; border: 1.5px solid var(--line); border-radius: 50%; --ic: 13px; color: var(--accent-ink); } .ch-pick.is-on { background: var(--fill); } .ch-pick.is-on .ch-u > p { background: var(--raised); } .ch-pick.is-on > i { border-color: transparent; background: var(--accent); } .ch-pick > div { display: flex; flex-direction: column; } .ch-pick .ch-act { display: none; }
+.ch-picks { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-2); } .ch-picks > b { font-size: .9rem; font-weight: var(--w-m); white-space: nowrap; }

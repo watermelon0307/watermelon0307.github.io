@@ -11,15 +11,16 @@ import { PropsBar, menuItems } from './props.mjs';
 import { Side } from './side.mjs';
 import { docText } from './doc.mjs';
 import { pair } from './live.mjs';
+import { pageKeys } from '../../canvas/page.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
 /** 開一張畫布並裝到 host 上。元件拿掉時會存檔、關掉引擎 */
-export function useSession(id, { readOnly, ...mount } = {}) {
+export function useSession(id, { readOnly, whole, ...mount } = {}) {
   const host = useRef(), [s, set] = useState(null), opts = useRef(mount); opts.current = mount;
   useLayoutEffect(() => {
     if (!store.peek(id)) return undefined;
     const now = new Session(id, { readOnly }), pick = (e) => { const at = { x: e.x, y: e.y }; menu({ x: e.clientX, y: e.clientY }, menuItems(now, { x: e.clientX, y: e.clientY }, at)); };
-    now.mount(host.current, { onContext: pick, ...opts.current }); set(now);
+    now.mount(host.current, { onContext: pick, ...opts.current, page: whole ? pageKeys(host.current) : undefined }); set(now);
     if (typeof window !== 'undefined') window.__canvas = now;                      // 測試用
     return () => { set(null); now.destroy(); };
   }, [id, readOnly]);
@@ -43,7 +44,7 @@ function Hint({ s }) { s.rev.value; const doc = s.surface.getDoc(); return doc.n
 
 /** tools：只放哪幾樣（false＝不要工具列）　extra／extraItems：上面那條、「更多」裡多放的　tight：這一格比較窄　embed：放在別的畫面裡 */
 export function Board({ id, back, tools, extra, extraItems, tight, children, embed, readOnly }) {
-  const pane = usePane(), small = pane.size === 'narrow', o = store.get(id), [host, s] = useSession(id, { readOnly, insets: { top: embed ? 12 : 66, bottom: 96, left: 10, right: 10 } }), wrap = useRef();
+  const pane = usePane(), small = pane.size === 'narrow', o = store.get(id), [host, s] = useSession(id, { readOnly, whole: !embed, insets: { top: embed ? 12 : 66, bottom: 96, left: 10, right: 10 } }), wrap = useRef();
   useBare(small && pane.id === 'main' && !embed);
   usePlace(embed || !o ? null : { title: titleOf(o), ids: [id], text: () => docText(store.peek(id)?.doc).slice(0, 6000) });
   useDrop(wrap, { accept: (d) => !!s && !s.readOnly && d?.type === 'object' && !d.ids?.includes(id), onDrop: (d, p) => { const at = s.surface.clientToWorld(p.clientX, p.clientY); (d.ids || []).map((v) => store.peek(v)).filter(Boolean).slice(0, 40).forEach((t, i) => s.putRef(t, { x: at.x + (i % 4) * 300, y: at.y + Math.floor(i / 4) * 150 })); } });

@@ -6,6 +6,7 @@ import { weekLayout, clamp } from './lay.mjs';
 import { useGrab, ghostOf, useSwipe, Track } from '../drag.mjs';
 import { WeekHead, monthOf, shiftMonth, landing, focusDay, PhoneMonth } from '../mini.mjs';
 import { Chip, DayNote, DayList, canMove, moveDays, moveAllDay, itemMenu, dropObjects } from './parts.mjs';
+import { RoadHint } from './road-hint.mjs';
 
 loadCSS(new URL('../style.css', import.meta.url).href);
 const HEAD = 34, LANE = 24, LOW = 86;                                               // 日期那一行、一條日程、一列最矮多高
@@ -57,7 +58,7 @@ export function useDateGrab(ref, { ctx, dateAt, find, cellOf, turn }) {
     move(g, x, y) {
       const d = dateAt(x, y), i = g.item; g.ghost?.move(x, y); if (!d) return; g.n = diffDays(g.date, d);
       if (g.mode === 'new') show(g, { mode: 'new', from: least(g.date, d), to: most(g.date, d) });
-      else if (g.mode === 'move') show(g, { mode: 'move', key: i.key, from: addDays(i.from, g.n), to: addDays(i.to, g.n) });
+      else if (g.mode === 'move') show(g, { mode: 'move', key: i.key, from: addDays(i.from, g.n), to: addDays(i.to, g.n), item: i, days: g.n });
       else show(g, g.mode === 'end' ? { mode: 'edge', key: i.key, from: i.from, to: most(i.from, d) } : { mode: 'edge', key: i.key, from: least(i.to, d), to: i.to });
     },
     async drop(g) {
@@ -86,7 +87,7 @@ export function MonthGrid({ ctx }) {
   const draft = useDateGrab(body, { ctx, dateAt, find: (key) => ctx.items(days[0], days.at(-1)).find((i) => i.key === key), cellOf: (d) => cur()?.querySelector(`.cv-cell[data-date="${d}"]`), turn: flip });
   useSwipe(body, month, { prev, next, go: flip });
   const page = (m, on) => html`<${Panel} ctx=${ctx} month=${m} h=${h} w=${w} draft=${on ? draft : null} />`;
-  return html`<div class="cv-m" data-cal role="grid" aria-label=${`${+month.slice(0, 4)} 年 ${+month.slice(5)} 月`}><${WeekHead} first=${ctx.first} long=${ctx.size !== 'narrow'} /><div class="cv-m-b" ref=${body}>${h > 0 && html`<${Track} keys=${[prev, month, next]} render=${page} />`}</div></div>`;
+  return html`<div class="cv-m" data-cal role="grid" aria-label=${`${+month.slice(0, 4)} 年 ${+month.slice(5)} 月`}><${WeekHead} first=${ctx.first} long=${ctx.size !== 'narrow'} /><div class="cv-m-b" ref=${body}>${h > 0 && html`<${Track} keys=${[prev, month, next]} render=${page} />`}</div><${RoadHint} item=${draft?.item} days=${draft?.days} /></div>`;
 }
 
 export function MonthView({ ctx }) {

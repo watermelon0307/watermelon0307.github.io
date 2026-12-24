@@ -10,7 +10,7 @@ import { drawAll, dataUrl } from './pictures.mjs';
 
 export const FORMATS = [
   { id: 'md', name: 'Markdown', ext: 'md', icon: 'hash', desc: '別的筆記軟體都打得開' },
-  { id: 'pdf', name: 'PDF', ext: 'pdf', icon: 'file-type', desc: '用列印視窗存成 PDF' },
+  { id: 'pdf', name: 'PDF', ext: 'pdf', icon: 'file-type', desc: '先選紙張、邊界和頁碼' },
   { id: 'docx', name: 'Word', ext: 'docx', icon: 'file-text', desc: '可以繼續編輯的文件' },
   { id: 'html', name: '網頁', ext: 'html', icon: 'globe', desc: '一個檔案，瀏覽器直接看' },
   { id: 'json', name: 'JSON', ext: 'json', icon: 'braces', desc: '完整的資料，可以再匯回來' }
@@ -18,11 +18,13 @@ export const FORMATS = [
 const MIME = { md: 'text/markdown', html: 'text/html', json: 'application/json', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 export const fileNameOf = (s) => (String(s || '').replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || '筆記').replace(/^\.+|\.+$/g, '');
 
-async function full(id) {
+// raw：JSON 要能原樣匯回來，連著別處的區塊（試算表、小應用）不換掉；其他格式換成當下的內容，才不會是空白
+async function full(id, { raw } = {}) {
   const note = store.peek(id);
   if (!note) throw new Error('找不到這則筆記，可能已經刪掉了。');
   if (isSealed(note)) throw new Error(`「${nameOf(note)}」上了鎖，先打開並拿掉鎖才能匯出。`);
-  return { ...note, title: nameOf(note), blocks: await blocksOf(note) };
+  const blocks = await blocksOf(note);
+  return { ...note, title: nameOf(note), blocks: raw ? blocks : await (await import('../../editor/still.mjs')).stillBlocks(blocks) };
 }
 async function filesOf(note) {
   const out = new Map();
@@ -69,7 +71,7 @@ const asJson = (note) => { const { version: _v, ...o } = note; return JSON.strin
 
 /** 匯出一則或好幾則。好幾則（或帶附件的 Markdown）會包成一個 zip。回傳檔名 */
 export async function exportNotes(ids, format) {
-  const notes = []; for (const id of [].concat(ids)) notes.push(await full(id));
+  const notes = []; for (const id of [].concat(ids)) notes.push(await full(id, { raw: format === 'json' }));
   if (format === 'pdf') return printNotes(notes);
   const f = FORMATS.find((x) => x.id === format), files = {}, used = new Set();
   for (const n of notes) {
@@ -85,9 +87,9 @@ export async function exportNotes(ids, format) {
   return name;
 }
 export async function printNotes(notes) {
-  const { printHTML } = await import('../../fmt/print.mjs'), parts = [];
+  const [{ printHTML }, { savedPage, printOptions }] = await Promise.all([import('../../fmt/print.mjs'), import('../../editor/page-setup.mjs')]), parts = [];
   for (const n of notes) parts.push(await asHtml(n, { standalone: false, print: true }));
-  await printHTML(parts.join('<div style="break-before:page"></div>'), notes.length > 1 ? `${notes.length} 則筆記` : notes[0].title);
+  await printHTML(parts.join('<div style="break-before:page"></div>'), notes.length > 1 ? `${notes.length} 則筆記` : notes[0].title, printOptions(savedPage()));
   return null;
 }
 export async function markdownOf(id) { const n = await full(id); return (await import('../../fmt/md.mjs')).blocksToMd(n, helpers); }

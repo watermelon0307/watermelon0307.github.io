@@ -6,6 +6,7 @@ import { nowISO, today, toDate, dateOf, isDate, isTime } from '../../core/time.m
 import { fromDraft } from '../../core/agenda.mjs';
 import { allTags } from '../../core/ui/pickers.mjs';
 import { nlContext } from '../../ai/rules.mjs';
+import { aimOf } from '../../ai/aim.mjs';
 import { complete } from '../../ai/agent.mjs';
 import { wrapData } from '../../ai/context.mjs';
 import { convert, undoAll, tally } from './make.mjs';
@@ -79,7 +80,8 @@ async function think(item) {
   if (out.extra?.drafts) { out.drafts = out.extra.drafts; delete out.extra; } else if (picture && item.ocr) { const r = await readNotice(item.ocr); out.drafts = r.drafts; if (r.late) out.why = '上面的日期都過了'; }
   if (picture) { if (out.drafts.length) Object.assign(out, asPlan(out.drafts, '圖裡')); }
   else if (said && !item.url && !(item.files.length && !item.content)) await fromWords(said, T, out);
-  if (out.extra) { out.to = 'tool:' + out.extra.tool.name; out.why = out.extra.why || ''; }
+  // 圖裡已經看出要做的事：別的功能要很有把握（收據、名片）才蓋過去，不然公告上寫「費用 500 元」會被當成記帳
+  if (out.extra && !(picture && out.drafts.length && out.extra.score < 0.9)) { out.to = 'tool:' + out.extra.tool.name; out.why = out.extra.why || ''; }
   if (out.to === 'note') { out.why ||= item.url ? '是一個網址' : item.type === 'image' ? (item.ocr ? '沒有看到要做的事' : '是圖片') : item.type === 'voice' ? '是錄音' : text.length > 40 ? '像一段想法' : '像一個想法'; out.folderId = await folderFor(text, T); }
   return out;
 }
@@ -88,7 +90,9 @@ async function fromWords(text, T, out) {
   const ctx = nlContext();
   if (text.length < 600) {
     const [{ parseSchedule }, L, { fold }] = await Promise.all([import('../../nl/index.mjs'), import('../../nl/lexicon.mjs'), import('../../nl/fold.mjs')]);
-    const r = parseSchedule(text, ctx), sure = asWork(text, r, T.extractTasks(text, ctx), today(), (t) => { const k = fold(t); return L.startsAction(k) || L.EVENT_WORD.test(k); }), ask = (d) => r.questions.filter((q) => { const x = r.items[q.item ?? 0]; return x && x.title === d.title && x.date === d.date; });
+    const r = parseSchedule(text, ctx), list = asWork(text, r, T.extractTasks(text, ctx), today(), (t) => { const k = fold(t); return L.startsAction(k) || L.EVENT_WORD.test(k); }), ask = (d) => r.questions.filter((q) => { const x = r.items[q.item ?? 0]; return x && x.title === d.title && x.date === d.date; });
+    // 「主城的鐘每天只準兩次」是在講一件事實，不是每天要做的事
+    const fact = aimOf(text), sure = fact?.kind === 'care' ? [] : fact?.kind === 'note' && fact.what === text && list.every((d) => d.recurrence) ? [] : list;
     out.drafts = sure.map((d) => ({ ...fromDraft(d), ask: ask(d) }));
     if (sure.length === 1 || (sure.length > 1 && sure.length >= rowsIn(text) * 0.6)) Object.assign(out, asPlan(out.drafts, '裡面'));
   }
@@ -121,6 +125,11 @@ export function mergeItems(ids) {
   store.tx(`合併 ${list.length} 則重複的內容`, () => { const lines = new Set((keep.content || '').split('\n').map((l) => l.trim())), more = rest.flatMap((o) => (o.content || '').split('\n')).filter((l) => l.trim() && !lines.has(l.trim()) && lines.add(l.trim())); store.update(keep.id, { content: [keep.content, ...more].filter(Boolean).join('\n'), tags: [...new Set(list.flatMap((o) => o.tags || []))], files: list.flatMap((o) => o.files || []), url: keep.url || rest.find((o) => o.url)?.url || null }); store.remove(rest.map((o) => o.id)); });
   return keep.id;
 }
+
+/** 重複的一組一組列出來（每組最早的在前） */
+export async function sameGroups(list = all()) { const m = await duplicatesOf(list), seen = new Set(), out = []; for (const [id, others] of m) { if (seen.has(id)) continue; const ids = [id, ...others]; ids.forEach((x) => seen.add(x)); out.push(ids.map((x) => store.peek(x)).filter(Boolean).sort((a, b) => a.createdAt.localeCompare(b.createdAt))); } return out.filter((g) => g.length > 1); }
+/** 每一組各合成一則 → 合了幾組。一步可以全部復原 */
+export function mergeGroups(groups) { store.tx('合併重複的內容', () => groups.forEach((g) => mergeItems(g.map((o) => o.id)))); return groups.length; }
 
 // ---------- 整批整理 ----------
 // → { by:'ai'|'rules', rows:[{ item, plan }] }。只提案，不動資料；使用者看過才套用

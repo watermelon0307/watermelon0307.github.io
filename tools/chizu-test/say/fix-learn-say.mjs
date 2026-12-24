@@ -52,7 +52,7 @@ export default [
   ['唸書兩小時', 'create_task'], ['唸給小孩聽故事', 'create_task'], ['唸英文單字 10 分鐘', 'create_task'], ['我要用說的寫筆記', 'dictate_note'],
 
   // 筆記：匯出、模板、上一版、相關、改名、整理
-  ['把今天的筆記匯出成 PDF', 'export_note', { format: 'pdf' }], ['把番茄鐘的做法匯出成 Word', 'export_note', { id: NOTE, format: 'docx' }], ['列印番茄鐘的做法', 'export_note'], ['把簡報匯出成 PDF', '?do'],
+  ['把今天的筆記匯出成 PDF', 'export_note', { format: 'pdf' }], ['把番茄鐘的做法匯出成 Word', 'export_note', { id: NOTE, format: 'docx' }], ['列印番茄鐘的做法', 'export_note'], ['把簡報匯出成 PDF', 'export_slides'],
   ['把這篇筆記變成模板', 'save_template'], ['把這則存成模板，叫讀書心得', 'save_template', { title: '讀書心得' }], ['把這份簡報存成模板', '?do'], ['恢復上一版', 'restore_version'], ['回到上一版', 'restore_version'], ['把番茄鐘的做法還原到上一版', 'restore_object_version|restore_version'],
   ['推薦跟這則有關的舊筆記', 'find_related'], ['跟番茄鐘有關的筆記', 'find_related'],
   ['把番茄鐘的做法改名成專注工作法', 'update_note', { id: NOTE, title: '專注工作法' }], ['幫番茄鐘的做法加上標籤 效率', 'update_note', { add_tags: ['效率'] }], ['取消釘選番茄鐘的做法', 'update_note', { pinned: false }], ['把番茄鐘的做法移到工作資料夾', 'update_note', { folder: '工作' }], ['把客廳改名成書房', 'create_task'], ['幫小安加上標籤 同事', 'create_task'],

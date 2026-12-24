@@ -1,10 +1,10 @@
 // 芝芝（和指令列、自動化）用的工具。改之前先留一份版本；畫面上正開著的那張會即時跟著變。
 import { store } from '../../core/store.mjs';
-import { route } from '../../core/router.mjs';
 import { titleOf, routeOf, canShareWithAI } from '../../core/registry.mjs';
 import { snapshot } from '../../core/versions.mjs';
 import { download } from '../../core/ui.mjs';
 import { applyPatches, newId } from '../../canvas/surface.mjs';
+import { CANVAS, whichOne } from '../../canvas/which.mjs';
 import { startOf, STARTS } from './starts.mjs';
 import { boundsOf, fresh } from './make.mjs';
 import { diffDocs, fitPatches } from './doc.mjs';
@@ -14,18 +14,14 @@ import { outline } from './import.mjs';
 import { settleGrid, settleTypes, settleRows } from './tidy.mjs';
 
 const say = (text) => { throw new Error(text); }, NOTE = 180, GAP = 20, TONES = ['cheese-soft', 'strawberry-soft', 'matcha-soft', 'sea-soft', 'taro-soft'];
-/** 沒說哪一張就是現在打開的；沒有打開的就請對方說清楚，不要亂猜 */
-function pick(id, ctx) { const o = find(id); if (ctx?.source === 'ai' && !canShareWithAI(o)) say('這張畫布設成不給芝芝看'); return o; }
-function find(id) {
-  const now = route.peek(), at = id || (['canvas', 'flowroom'].includes(now.id) && now.path?.[0]), o = at && store.peek(at); if (o && !o.deletedAt && o.kind === 'canvas') return o;
-  const named = id && store.all('canvas').find((x) => titleOf(x) === id); return named || say(id ? '找不到這張畫布' : '要放在哪一張畫布？先打開一張，或告訴我名字');
-}
+/** 沒說哪一張就是現在打開的，沒有打開就是最近用的；回話裡都會說出是哪一張 */
+async function pick(id, ctx) { const o = await whichOne(CANVAS, id); if (ctx?.source === 'ai' && !canShareWithAI(o)) say('這張畫布設成不給芝芝看'); return o; }
 const stickies = (texts, at = { x: 0, y: 0 }) => { const cols = Math.min(5, Math.ceil(Math.sqrt(texts.length))); return texts.map((text, i) => ({ id: newId('n'), type: 'sticky', x: at.x + (i % cols) * (NOTE + GAP), y: at.y + Math.floor(i / cols) * (NOTE + GAP), w: NOTE, h: NOTE, z: i + 1, data: { text: String(text).slice(0, 2000) }, style: { fill: TONES[i % TONES.length] } })); };
 const create = (title, doc, more = {}) => store.create('canvas', { title, doc, count: doc.nodes.length, mode: 'free', ...more }, { label: '新增畫布' });
 /** 存回去並附上復原：只把這次改的倒回去，之後手動加的不會跟著不見 */
-async function write(o, doc, label, message, more = {}) {
+async function write(o, doc, label, message, { at, ...more } = {}) {
   await snapshot(o.id, '芝芝修改前', { force: true }); const before = store.peek(o.id).doc; store.update(o.id, { doc: { ...before, ...doc }, count: doc.nodes.length }, { label, undo: false }); const back = diffDocs(doc, before);
-  return { message, ids: [o.id], open: routeOf(o), undo: () => { const now = store.peek(o.id)?.doc; if (!now) return; const next = applyPatches({ nodes: now.nodes, edges: now.edges }, fitPatches(back, { node: (id) => now.nodes.find((n) => n.id === id), edge: (id) => now.edges.find((e) => e.id === id) })); store.update(o.id, { doc: { ...now, ...next }, count: next.nodes.length }, { undo: false, label: '復原' }); }, ...more };
+  return { message, ids: [o.id], open: routeOf(o) + (at ? `?at=${at}` : ''), undo: () => { const now = store.peek(o.id)?.doc; if (!now) return; const next = applyPatches({ nodes: now.nodes, edges: now.edges }, fitPatches(back, { node: (id) => now.nodes.find((n) => n.id === id), edge: (id) => now.edges.find((e) => e.id === id) })); store.update(o.id, { doc: { ...now, ...next }, count: next.nodes.length }, { undo: false, label: '復原' }); }, ...more };
 }
 const summary = (doc) => ({ 物件: doc.nodes.filter((n) => n.type !== 'group').length, 連線: doc.edges.length });
 
@@ -37,7 +33,7 @@ export async function create_canvas({ title = '', start = '', items = [], outlin
   return { message: `開好了「${titleOf(o)}」`, data: { id: o.id, 名稱: titleOf(o), ...summary(doc) }, ids: [o.id], open: routeOf(o) };
 }
 export async function add_to_canvas({ canvas, notes = [], objects = [], diagram = '' }, ctx = {}) {
-  const o = pick(canvas, ctx); if (o.locked) say('這張畫布鎖定了，要先解除鎖定');
+  const o = await pick(canvas, ctx); if (o.locked) say('這張畫布鎖定了，要先解除鎖定');
   const doc = { nodes: o.doc.nodes.slice(), edges: o.doc.edges.slice() }, box = doc.nodes.length ? boundsOf(doc) : { x: 0, y: 0, w: 0, h: -60 }, top = Math.max(0, ...doc.nodes.map((n) => n.z || 0)), lost = []; let x = box.x; const y = box.y + box.h + 60, count = doc.nodes.length;
   const put = (nodes, edges = []) => { if (!nodes.length) return; const b = boundsOf({ nodes, edges }), dx = x - b.x, dy = y - b.y; doc.nodes.push(...nodes.map((n) => ({ ...n, x: n.x + dx, y: n.y + dy, z: top + (n.z || 1), born: Date.now() }))); doc.edges.push(...edges.map((e) => ({ ...e, from: e.from.node ? e.from : { x: e.from.x + dx, y: e.from.y + dy }, to: e.to.node ? e.to : { x: e.to.x + dx, y: e.to.y + dy }, born: Date.now() }))); x += b.w + 60; };
   put(stickies(notes.filter((v) => String(v).trim()).slice(0, 200)));
@@ -45,7 +41,7 @@ export async function add_to_canvas({ canvas, notes = [], objects = [], diagram 
   if (diagram.trim()) { const d = readText(diagram); if (isEmptyDiagram(d)) say('看不出這段文字的步驟，用箭頭把它們連起來'); const made = fresh(toDoc(d), newId, null); put(made.nodes, made.edges); }
   if (doc.nodes.length === count) say(lost.length ? '找不到要放上去的資料' : '沒有說要放什麼');
   refs.forEach((t) => { try { store.link(o.id, t.id, '相關'); } catch { /* 已經連過了 */ } });
-  return write(o, doc, '放到畫布上', `放了 ${doc.nodes.filter((n) => n.type !== 'group').length - o.doc.nodes.filter((n) => n.type !== 'group').length} 樣東西到「${titleOf(o)}」`, { data: { id: o.id, ...summary(doc), ...(lost.length ? { 找不到: lost } : {}) } });
+  const first = doc.nodes[count]; return write(o, doc, '放到畫布上', `放了 ${doc.nodes.filter((n) => n.type !== 'group').length - o.doc.nodes.filter((n) => n.type !== 'group').length} 樣東西到「${titleOf(o)}」`, { at: first?.id, data: { id: o.id, ...summary(doc), ...(lost.length ? { 找不到: lost } : {}) } });
 }
 // 步驟陣列 → 圖。{ text, next:[{ label, to }] } 的 to 是另一步的名字；沒寫 next 就接下一個
 function fromSteps(steps, dir) {
@@ -67,14 +63,14 @@ function plan(o, how) {
   return { way, patches, next: applyPatches(doc, patches) };
 }
 const WAY = { flow: '照連線排好', grid: '排成格子', type: '同一種放在一起', rows: '拉直成一列一列' };
-export async function organize_preview({ canvas, how }, ctx) { const o = pick(canvas, ctx), p = plan(o, how), a = boundsOf(o.doc), b = boundsOf(p.next), size = (v) => `${Math.round(v.w)} × ${Math.round(v.h)}`; return p.patches.length ? [{ title: titleOf(o), before: `${o.doc.nodes.length} 個物件，範圍 ${size(a)}`, after: `${WAY[p.way]}：移動 ${p.patches.length} 個，範圍 ${size(b)}。只改位置，內容不變` }] : `「${titleOf(o)}」已經很整齊了，不會有變動`; }
+export async function organize_preview({ canvas, how }, ctx) { const o = await pick(canvas, ctx), p = plan(o, how), a = boundsOf(o.doc), b = boundsOf(p.next), size = (v) => `${Math.round(v.w)} × ${Math.round(v.h)}`; return p.patches.length ? [{ title: titleOf(o), before: `${o.doc.nodes.length} 個物件，範圍 ${size(a)}`, after: `${WAY[p.way]}：移動 ${p.patches.length} 個，範圍 ${size(b)}。只改位置，內容不變` }] : `「${titleOf(o)}」已經很整齊了，不會有變動`; }
 export async function organize_canvas({ canvas, how }, ctx) {
-  const o = pick(canvas, ctx); if (o.locked) say('這張畫布鎖定了，要先解除鎖定'); if (!o.doc.nodes.length) say('這張畫布還是空的');
+  const o = await pick(canvas, ctx); if (o.locked) say('這張畫布鎖定了，要先解除鎖定'); if (!o.doc.nodes.length) say('這張畫布還是空的');
   const p = plan(o, how); if (!p.patches.length) return { message: `「${titleOf(o)}」已經很整齊了`, ids: [o.id], open: routeOf(o) };
-  return write(o, p.next, '整理畫布', `「${titleOf(o)}」${WAY[p.way]}了，移動了 ${p.patches.length} 個`, { data: { id: o.id, 移動: p.patches.length } });
+  return write(o, p.next, '整理畫布', `「${titleOf(o)}」${WAY[p.way]}了，移動了 ${p.patches.length} 個`, { data: { id: o.id, 移動: p.patches.length }, at: 'all' });
 }
 export async function export_canvas({ canvas, format = 'png', transparent = false, scale = 2 }, ctx = {}) {
-  const o = pick(canvas, ctx); if (!o.doc.nodes.length && !o.doc.edges.length) say('這張畫布還是空的，沒有東西可以匯出');
+  const o = await pick(canvas, ctx); if (!o.doc.nodes.length && !o.doc.edges.length) say('這張畫布還是空的，沒有東西可以匯出');
   const { withCanvas, makeExport, mermaidOf, projectFile } = await import('./export.mjs');
   if (format === 'mermaid') { const text = mermaidOf(o, o.doc, { ai: ctx.source === 'ai' }); if (ctx.source !== 'ai') download(new Blob([text], { type: 'text/plain' }), titleOf(o) + '.mmd'); return { message: '轉成 Mermaid 了', data: { text }, ids: [o.id] }; }
   const r = format === 'json' ? { blob: new Blob([JSON.stringify(await projectFile(o))], { type: 'application/json' }), name: titleOf(o) + '.chizu.json', warnings: [] } : await withCanvas(o.id, (s) => makeExport(s, { format, transparent, scale: Math.max(1, Math.min(4, scale)), pages: 'frames' }));

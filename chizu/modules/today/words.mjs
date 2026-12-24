@@ -15,7 +15,7 @@ export function findLayout(said) {
 
 // 首頁自己的小工具，平常還會怎麼叫
 const ALSO = {
-  'today.tasks': '待辦 任務 待辦事項 待辦清單', 'today.schedule': '日程 行程 日曆 行事曆 今日行程', 'today.week': '週曆 本週 這週 日曆 行事曆', 'today.month': '日曆 行事曆', 'today.tomorrow': '明日 明天的安排', 'today.notes': '筆記',
+  'today.tasks': '待辦 任務 待辦事項 待辦清單', 'today.schedule': '日程 行程 日曆 行事曆 今日行程', 'today.week': '週曆 本週 這週 日曆 行事曆', 'today.month': '日曆 月曆 行事曆', 'today.tomorrow': '明日 明天的安排', 'today.notes': '筆記',
   'today.inbox': '靈感 收集箱', 'today.projects': '專案', 'today.habits': '打卡 習慣打卡', 'today.focus': '番茄鐘 專注計時 計時器', 'today.done': '完成 做完的', 'today.pins': '釘選 常用'
 };
 const short = (s) => String(s).replace(/^(?:今天|今日|最近|我)的(?=.)/, ''), long = (s) => [...s].length > 1;

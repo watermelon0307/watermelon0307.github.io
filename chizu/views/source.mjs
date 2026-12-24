@@ -17,7 +17,7 @@ import { rollupLook, computeField, isStable } from './compute.mjs';
 import { viewInfo, NEEDS } from './registry.mjs';
 import { schemaApi } from './schema.mjs';
 import { KINDS, genericFields } from './kinds.mjs';
-import { sameKey, inRange, canRange, problemsOf, say } from './rules.mjs';
+import { sameKey, inRange, canRange, canAsk, problemsOf, say } from './rules.mjs';
 
 const many = (v) => (v === null || v === undefined || v === '' ? [] : Array.isArray(v) ? v : [v]);
 const alive = (id) => { const o = store.peek(id); return o && !o.deletedAt ? o : null; };
@@ -177,7 +177,8 @@ export function defaultView(source, type = 'table', patch = {}) {
   // 待辦有「打算哪天做」和「期限」：從開始排到期限；「完成時間」不能改，不能拿來當結束
   if (['calendar', 'timeline', 'gantt'].includes(type)) { const free = (id) => { const f = source.field(id); return f?.type === 'date' && !f.readonly; }; v.date = pick(['daterange', 'date', 'created']); if (source.field(v.date)?.type !== 'date') v.end = null; else if (free('start') && free('due')) { v.date = 'start'; v.end = 'due'; } else { const dates = source.fields.filter((f) => f.type === 'date' && !f.readonly), ends = (f) => !!f?.due || /結束|截止|期限|完成|到/.test(f?.name || ''); v.end = dates.find((f) => f.id !== v.date && ends(f))?.id || null; if (!v.end && ends(source.field(v.date))) { const from = dates.find((f) => f.id !== v.date && /開始|起|start/i.test(f.name)); if (from) { v.end = v.date; v.date = from.id; } } } }
   if (type === 'map') v.place = pick(['location']);
-  if (source.show) v.show = source.show.filter((x) => source.field(x) && x !== v.group); else if (type !== 'table') v.show = plain.filter((f) => f.id !== v.group && f.id !== v.cover).slice(0, type === 'list' ? 4 : 3).map((f) => f.id);
+  if (type === 'form') v.show = (source.show ? source.show.map((x) => source.field(x)) : source.fields).filter((f) => f && canAsk(f)).map((f) => f.id);
+  else if (source.show) v.show = source.show.filter((x) => source.field(x) && x !== v.group); else if (type !== 'table') v.show = plain.filter((f) => f.id !== v.group && f.id !== v.cover).slice(0, type === 'list' ? 4 : 3).map((f) => f.id);
   return { ...v, ...patch };
 }
 /** 這個視圖要顯示的欄位（照順序，不含標題）。沒有指定就是全部。 */

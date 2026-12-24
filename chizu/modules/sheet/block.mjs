@@ -13,5 +13,6 @@ function SheetBlock(props) {
 }
 defineBlock({
   type: 'sheet', name: '試算表', group: 'data', icon: 'file-spreadsheet', keywords: 'excel spreadsheet sheet csv 表格 公式 記帳', View: SheetBlock,
-  make: () => ({ to: '', tab: '', chart: '', h: 0 }), toText: (b) => { const o = b.to && store.peek(b.to); return o && !o.deletedAt ? titleOf(o) : ''; }
+  make: () => ({ to: '', tab: '', chart: '', h: 0 }), toText: (b) => { const o = b.to && store.peek(b.to); return o && !o.deletedAt ? titleOf(o) : ''; },
+  still: async (b) => { const { stillSheet } = await import('./still.mjs'); return stillSheet(b); }
 });

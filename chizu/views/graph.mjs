@@ -5,7 +5,6 @@ import { store } from '../core/store.mjs';
 import { titleOf, iconOf, kindInfo } from '../core/registry.mjs';
 import { GraphView } from '../graph/view.mjs';
 import { viewState, toggleIn } from './parts.mjs';
-import { toneProps } from './cell.mjs';
 import { NONE, nameOf, colorField, colorOf, paintOf, ColorPick, setPanel, itemMenu, pointAt } from './more-parts.mjs';
 
 const linked = (source) => source.fields.filter((f) => ['relation', 'person'].includes(f.type) && !f.hidden);
@@ -14,7 +13,10 @@ setPanel('graph', ({ source, view, opt }) => { const list = linked(source), off 
 /** 點和線。自己這份資料用選項的顏色，連出去的東西照種類上色 */
 export function network(source, items, { off = NONE, paint } = {}) {
   const nodes = new Map(), edges = new Map(), own = new Set(items.map((o) => o.id)), fields = linked(source).filter((f) => !off.includes(f.id));
-  const put = (o) => { if (!nodes.has(o.id)) nodes.set(o.id, own.has(o.id) ? { id: o.id, title: nameOf(source, o), kind: source.kind, icon: o.icon, color: paint && colorOf(source, paint, o) ? paintOf(colorOf(source, paint, o)) : undefined, time: o.createdAt } : { id: o.id, title: titleOf(o), kind: o.kind, icon: iconOf(o), time: o.createdAt }); };
+  // 分了顏色的，圖例就列那個欄位的選項，不然只看得到「任務 12」，不知道哪個顏色是什麼
+  const catOf = (o) => { const v = paint && [].concat(source.get(o, paint.id) ?? NONE)[0], at = paint?.options ? paint.options.findIndex((x) => x.id === v) : -1; return at < 0 ? undefined : { key: `${paint.id}:${v}`, name: paint.options[at].name, color: paintOf(paint.options[at].color), at }; };
+  const mineOf = (o) => { const cat = catOf(o), color = paint && colorOf(source, paint, o); return { id: o.id, title: nameOf(source, o), kind: source.kind, icon: o.icon, color: cat?.color || (color ? paintOf(color) : undefined), cat, time: o.createdAt }; };
+  const put = (o) => { if (!nodes.has(o.id)) nodes.set(o.id, own.has(o.id) ? mineOf(o) : { id: o.id, title: titleOf(o), kind: o.kind, icon: iconOf(o), time: o.createdAt }); };
   const line = (from, to, rel) => { const key = [from, to].sort().join('|'); if (from !== to && !edges.has(key)) edges.set(key, { from, to, rel, directed: true }); };
   items.forEach(put);
   for (const o of items) {
@@ -25,17 +27,15 @@ export function network(source, items, { off = NONE, paint } = {}) {
 }
 
 export default function GraphOfView(p) {
-  const { source, view, items, patch, open, readonly, narrow, auto } = p, opts = view.opts || {}, paint = colorField(source, view), handle = useRef(), spots = useRef(opts.spots);
+  const { source, view, items, patch, open, readonly, auto } = p, opts = view.opts || {}, paint = colorField(source, view), handle = useRef(), spots = useRef(opts.spots);
   const { nodes, edges } = useMemo(() => network(source, items, { off: opts.off, paint }), [items, source, opts.off, paint?.id]), kinds = useMemo(() => Object.fromEntries([...new Set(nodes.map((n) => n.kind))].map((k) => [k, k === source.kind ? source.name : kindInfo(k).name])), [nodes]);
-  const options = useMemo(() => ({ colorBy: paint ? 'auto' : 'none', orphans: opts.alone !== false, showRel: !!opts.rel, kindNames: kinds, positions: spots.current, embed: auto, tools: narrow ? ['zoom', 'card', 'search'] : ['search', 'zoom', 'legend', 'card'] }), [paint?.id, opts.alone, opts.rel, kinds, auto, narrow]);
+  const options = useMemo(() => ({ colorBy: paint ? 'auto' : 'none', orphans: opts.alone !== false, showRel: !!opts.rel, kindNames: kinds, positions: spots.current, embed: auto, tools: ['search', 'zoom', 'legend', 'card'] }), [paint?.id, opts.alone, opts.rel, kinds, auto]);
   const show = (n) => { const o = source.item(n.id); if (o) open(o); else if (store.peek(n.id)) openObject(store.peek(n.id)); };
   const context = ({ node, x, y }) => {
     if (!node) return; const at = pointAt(x, y), o = source.item(node.id), link = { label: '連到別的東西', icon: 'link', run: () => addLink(node.id).catch((e) => toast(e.message, { tone: 'warn' })) };
     if (o) itemMenu(at, p, o, readonly ? NONE : [link]); else { const other = store.peek(node.id); if (other) menu(at, [{ label: '打開', icon: 'arrow-square-out', run: () => show(node) }, link, ...objectMenu(other)], { title: titleOf(other) }); }
   };
-  const marks = useMemo(() => { const seen = new Set(items.flatMap((o) => source.get(o, paint?.id) ?? NONE)); return (paint?.options || NONE).filter((o) => seen.has(o.id)); }, [items, paint]);
   if (!items.length) return p.empty;
   return html`<div class=${cx('mv-gf', auto && 'is-auto')}><${GraphView} nodes=${nodes} edges=${edges} options=${options} onOpen=${show} onContext=${context} onLayout=${(pos) => { spots.current = pos; if (!readonly && nodes.length < 400) patch({ opts: { ...opts, spots: pos } }, viewState); }} handle=${handle} label=${`${source.name}的關係圖`} />
-    ${marks.length > 0 && html`<ul class="mv-lg" aria-label=${paint.name}>${marks.map((o) => { const t = toneProps(o.color); return html`<li key=${o.id}><i class=${cx('mv-dot', t.class)} style=${t.style} />${o.name}</li>`; })}</ul>`}
     ${!edges.length && html`<div class="mv-tipbar"><span>還沒有連線。在一筆資料裡加上關聯，線就會出現。</span>${items[0] && !readonly && html`<${Btn} size="s" onClick=${() => addLink(items[0].id)}>連第一條</${Btn}>`}</div>`}</div>`;
 }

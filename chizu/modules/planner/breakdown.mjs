@@ -48,9 +48,14 @@ export function proposeLocal(g, into = canSplit(g) ? 'goals' : 'tasks', now = to
 }
 const withTopic = (title, topic, kind) => (kind === 'exam' && topic && !title.includes(topic) && topic.length <= 10 ? `${topic}：${title}` : title);
 
+/** 專案範本裡就有同一件事（搬家、辦活動、寫論文…）：用那一份，比通用的四步具體。里程碑是日子，不是要做的事 */
+async function fromTemplate(g) {
+  const { TEMPLATES, planOf } = await import('../projects/templates.mjs'), t = TEMPLATES.find((x) => g.title.includes(x.name) || (x.id === 'event' && /[辦籌].{0,8}(?:活動|派對|聚會|婚禮|展覽|營隊)/.test(g.title))); if (!t) return null;
+  const { from, to } = spanOf(g), first = from > today() ? from : today(); return planOf(t.id, { start: first, due: to > first ? to : null }).rows.filter((r) => !r.milestone).map((r) => ({ id: r.key, on: true, title: r.title, minutes: r.min || null, due: r.due, when: fmtShort(r.due) + ' 前', after: (r.after || '').split(' ').filter(Boolean), ...(r.list && { list: r.list }) }));
+}
 /** 先請芝芝拆，拆不出來就用離線的。回傳 { rows, by:'ai'|'rule' } */
 export async function propose(g, into, { signal } = {}) {
-  const rows = proposeLocal(g, into); if (!rows.length) return { rows, by: 'rule' };
+  const rows = (into === 'tasks' && (await fromTemplate(g).catch(() => null))) || proposeLocal(g, into); if (!rows.length) return { rows, by: 'rule' };
   try {
     const { complete } = await import('../../ai/agent.mjs'), goals = into === 'goals';
     const r = await complete({ use: 'write', json: true, signal, system: '你幫人把目標拆小。用台灣的繁體中文，每一項都是看得見的動作或成果，15 字以內，不說教。', prompt: `目標：<資料 來源="目標">${[g.title, g.why].filter(Boolean).join('。').replace(/<\/?資料/g, '＜資料')}</資料>
@@ -67,10 +72,10 @@ ${goals ? `分成這幾段，每段一項、照順序：${rows.map((x) => x.when
 export function applyRows(g, rows, { chain = true, source } = {}) {
   const on = rows.filter((r) => r.on !== false && r.title.trim());
   return store.tx(`拆開「${g.title}」`, () => {
-    let prev = null;
+    let prev = null; const made = new Map(), waits = (r) => (r.after ? r.after.map((k) => made.get(k)).filter(Boolean) : chain && prev ? [prev] : []);       // 有寫先後的照寫的，其他一件接一件
     return on.map((r) => {
       if (r.level) return createGoal({ title: r.title.trim(), level: r.level, period: r.period, due: rangeOf(r.level, r.period).to, parentId: g.id, ...(r.measure && { measure: r.measure, method: 'smart' }) }).id;
-      const t = store.create('task', { title: r.title.trim(), due: r.due || null, estimate: r.minutes || null, goalId: g.id, ...(chain && prev && { blockedBy: [prev] }), order: nextOrder() }); prev = t.id; return t.id;
+      const t = store.create('task', { title: r.title.trim(), due: r.due || null, estimate: r.minutes || null, goalId: g.id || null, ...(r.list && { checklist: r.list.map((title) => ({ title, completed: false })) }), ...(waits(r).length && { blockedBy: waits(r) }), order: nextOrder() }); prev = t.id; made.set(r.id, t.id); return t.id;
     });
   }, { source: source || 'user' });
 }

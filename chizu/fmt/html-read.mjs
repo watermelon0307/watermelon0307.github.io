@@ -10,6 +10,7 @@ import { tokensText, parseWiki } from './inline.mjs';
 import { parseHtml, find, findAll, textOf, styleOf, hasClass, walkTree } from './html-parse.mjs';
 import { isCJK, isSafeSrc } from './chars.mjs';
 import { colorName, isColorName } from './palette.mjs';
+import { isSize, isFace, lettersOf } from './letters.mjs';
 import { safeUrl } from './sanitize.mjs';
 import { mathToTex } from './mathml.mjs';
 import { fileName, mediaKind } from './media.mjs';
@@ -105,8 +106,10 @@ export class HtmlReader {
 
   marks(node, m) {
     const css = styleOf(node), a = node.attrs, next = { ...m }, tag = node.tag;
-    const own = MARK_TAGS[tag], mine = tag === 'span' && /(?:^|\s)(c|bg)-([a-z]+)(?:\s|$)/.exec(a.class || '');
-    if (mine && isColorName(mine[2])) next[mine[1] === 'c' ? 'color' : 'bg'] = mine[2];         // blocksToHtml 匯出的顏色
+    const own = MARK_TAGS[tag], mine = tag === 'span' && /(?:^|\s)(c|bg|s|f)-([a-z]+)(?:\s|$)/.exec(a.class || '');
+    if (mine) { const [, k, v] = mine; if (k === 's') { if (isSize(v)) next.size = v; } else if (k === 'f') { if (isFace(v)) next.font = v; } else if (isColorName(v)) next[k === 'c' ? 'color' : 'bg'] = v; }         // blocksToHtml 匯出的顏色、大小、字體
+    const letter = lettersOf(css['font-size'], css['font-family']);
+    Object.assign(next, letter);
     if (own && !(own === 'underline' && m.link)) next[own] = true;
     const weight = css['font-weight'];
     if (weight) { const n = /^(?:bold|bolder)$/i.test(weight) ? 700 : /^(?:normal|lighter)$/i.test(weight) ? 400 : +weight; if (n) next.bold = n >= 600; }
@@ -123,7 +126,7 @@ export class HtmlReader {
     }
     const bg = css['background-color'] || (/^[#a-z\d(),.%\s]+$/i.test(css.background || '') ? css.background : '');
     if (bg && !blockish(node)) { const c = colorName(bg); if (c) { next.bg = c; if (tag === 'mark') next.mark = m.mark; } }
-    if (css['font-family'] && MONO.test(css['font-family']) && !blockish(node)) next.code = true;
+    if (css['font-family'] && !letter.font && MONO.test(css['font-family']) && !blockish(node)) next.code = true;
     return next;
   }
 
@@ -457,6 +460,8 @@ export function wrap(leaf, m) {
     for (const t of ['kbd', 'sup', 'sub', 'italic', 'bold', 'strike', 'mark', 'underline']) if (m[t]) k = { t, children: [k] };
     if (m.color) k = { t: 'color', color: m.color, children: [k] };
     if (m.bg) k = { t: 'bg', color: m.bg, children: [k] };
+    if (m.font) k = { t: 'font', font: m.font, children: [k] };
+    if (m.size) k = { t: 'size', size: m.size, children: [k] };
   }
   return m.link && leaf.t !== 'footnote' ? { t: 'link', ...m.link, children: [k] } : k;
 }

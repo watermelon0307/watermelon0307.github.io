@@ -7,6 +7,7 @@ import { findDates, readClock, addDays, addMonths, endOfMonth, localDate, weekda
 import { findPeople, looksLikeName } from './people.mjs';
 import { looksLikeTitle } from './keywords.mjs';
 import { isJotting } from './jotting.mjs';
+import { needsCare } from './care.mjs';
 
 const width = (s) => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.5 : 1), 0);
 // 以下正規表示式都在「折疊後」（簡體、半形、小寫）的文字上比對，所以只寫一種寫法。
@@ -210,7 +211,7 @@ export function extractTasks(text, ctx = {}) {
   const listedLines = readSections(lines, env);
   fromTables(lines, env);
   for (const s of env.sentences) {
-    if (listedLines.has(s.line) || ['heading', 'table', 'code', 'meta', 'quote'].includes(s.kind)) continue;
+    if (listedLines.has(s.line) || ['heading', 'table', 'code', 'meta', 'quote'].includes(s.kind) || needsCare(s.text)) continue;   // 「不想活了」不是要做的事
     fromSentence(s, lines[s.line], env, listedLines);
   }
   return out.sort((a, b) => a.span[0] - b.span[0]);

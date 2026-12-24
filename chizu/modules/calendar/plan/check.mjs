@@ -1,7 +1,8 @@
 // 檢查會不會撞到、撞到時還能放哪裡、那天滿不滿。新增、拖曳、工具都用這一份。只算，不改資料。
 //
-// clashOf(form 或日程, { exclude }) → { hits:[{ title, date, minutes, text, event }], maybe, road, soft, checked }　重複的會看接下來八週的每一次
-//   maybe＝疊到的暫定日程（不算撞到）　road＝和前後那件之間路上來不及（見 road.mjs）　soft＝這件自己是暫定或有空，不跟別人比
+// clashOf(form 或日程, { exclude }) → { hits:[{ title, date, minutes, text, event }], maybe, road, roads, soft, checked }　重複的會看接下來八週的每一次
+//   maybe＝疊到的暫定日程（不算撞到）　roads＝和前後那件之間路上來不及的每一段，road 是第一段（見 road.mjs）　soft＝這件自己是暫定或有空，不跟別人比
+// roadsAt(日程, { startAt, endAt, allDay }, exclude) → 放在這個時間的話，前後哪一段路來不及，一段一句；都來得及就是 []
 // placesFor(form, { limit, exclude }) → [{ date, start, end, startAt, endAt, why }]　三個替代時間，同一天的排前面
 // settle(form) → { form, moved:[{ date, from, to }], failed:[日期] }　照「撞到時」的設定決定最後的時間；form 是 null 表示跳過不建立
 // anyClash(forms)　fullness(date, 要加幾分鐘) → 太滿時的一句話，或空字串
@@ -12,7 +13,7 @@ import { conflictsWith, freeSlots, expandAll, repeatSlots } from '../../../cal/i
 import { isTentative } from '../../../cal/busy.mjs';
 import { toEvent, lengthOf } from '../create/draft.mjs';
 import { localDay, localTime, saySpan } from '../create/words.mjs';
-import { roadOf } from './road.mjs';
+import { roadOf, roadsOf } from './road.mjs';
 
 const WEEKS = 56;
 const asItem = (x) => (x.startAt ? x : toEvent(x));
@@ -20,13 +21,14 @@ const asItem = (x) => (x.startAt ? x : toEvent(x));
 export function busyList(from, to, exclude) { const not = [].concat(exclude || []); return [...occurrences(from, to), ...taskBlocks(from, to).filter((b) => isTaskOpen(b.event))].filter((o) => !not.includes(o.key) && !not.includes(o.event.id)); }
 
 export function clashOf(x, { exclude, buffer } = {}) {
-  const none = { hits: [], maybe: [], road: null, soft: false, checked: 0 }; if (!x.startAt && (!x.date || x.allDay || !x.start)) return none;
+  const none = { hits: [], maybe: [], road: null, roads: [], soft: false, checked: 0 }; if (!x.startAt && (!x.date || x.allDay || !x.start)) return none;
   const it = { ...asItem(x), id: x.id || 'draft' }; if (it.allDay) return none; if (it.busy === 'free' || isTentative(it)) return { ...none, soft: true };
   const from = localDay(it.startAt), to = it.recurrence ? addDays(from, WEEKS) : localDay(it.endAt), own = expandAll([it], { from, to, tz: calTz() }), list = busyList(from, to, [].concat(exclude || [], x.id || []));
   const seen = new Set(), found = own.flatMap((o) => conflictsWith(o, list, { buffer: buffer ?? 0, tz: calTz() }).map((c) => ({ title: c.with.event?.title || c.with.title || '未命名', date: o.date, minutes: c.minutes, kind: c.kind, other: c.with, event: c.with.event || c.with, span: saySpan(c.with.startAt, c.with.endAt) }))).filter((h) => { const k = h.date + (h.other.key || h.title); return !seen.has(k) && seen.add(k); });
-  const first = own[0] || it; return { hits: found.filter((h) => !isTentative(h.event)), maybe: found.filter((h) => isTentative(h.event) && h.minutes > 0), road: roadOf({ ...it, startAt: first.startAt, endAt: first.endAt }, sameDay(list, first)), soft: false, checked: own.length };
+  const first = own[0] || it, roads = roadsOf({ ...it, startAt: first.startAt, endAt: first.endAt }, sameDay(list, first)); return { hits: found.filter((h) => !isTentative(h.event)), maybe: found.filter((h) => isTentative(h.event) && h.minutes > 0), road: roads[0] || null, roads, soft: false, checked: own.length };
 }
 const sameDay = (list, o) => { const d = localDay(o.startAt); return list.filter((x) => !x.allDay && localDay(x.startAt) === d); };
+export function roadsAt(ev, { startAt, endAt, allDay }, exclude) { if (allDay || !ev?.location) return []; const d = localDay(startAt); return roadsOf({ ...ev, startAt, endAt, allDay: false }, sameDay(busyList(d, d, exclude), { startAt })).map((r) => r.say); }
 export const anyClash = (forms) => forms.some((f) => f.conflict !== 'keep' && clashOf(f).hits.length > 0);
 
 const slot = (s, why) => ({ date: localDay(s.startAt), start: localTime(s.startAt), end: localTime(s.endAt), startAt: s.startAt, endAt: s.endAt, why });

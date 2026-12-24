@@ -73,7 +73,7 @@ const spec = {
       ] }
     ] },
     { id: 'work', title: '{{record.title}}', of: 'works', nav: false, width: 'narrow', children: [
-      { id: 'w_state', type: 'segment', bind: 'record.status', props: { label: '看到哪裡了' }, on: { change: [{ do: 'if', if: '{{event.value == "已看完"}}', then: [{ do: 'update', table: 'works', id: '{{record.id}}', values: { finished: '{{today}}', seen: '{{record.total}}' } }] }] } },
+      { id: 'w_state', type: 'segment', bind: 'record.status', props: { label: '看到哪裡了' }, on: { change: [{ do: 'if', if: '{{event.value == "已看完"}}', then: [{ do: 'update', table: 'works', id: '{{record.id}}', values: { seen: '{{record.total}}' } }] }] } },
       { id: 'w_score', type: 'rating', bind: 'record.score', props: { label: '評分', max: 5 } },
       { id: 'w_info', type: 'detail', props: { table: 'works', record: '{{params.id}}', fields: ['title', 'type', 'cover', 'seen', 'total', 'tags', 'finished'], edit: true, title: false } },
       { id: 'w_note', type: 'textarea', bind: 'record.note', props: { label: '心得', placeholder: '看完想說的話', rows: 4 } },
@@ -82,7 +82,7 @@ const spec = {
   ],
   dialogs: [{ id: 'add', title: '新增作品', size: 'm', children: [{ id: 'add_form', type: 'form', props: { table: 'works', fields: ['title', 'type', 'status', 'cover'], submit: '加入收藏' }, on: { done: [{ do: 'close' }, { do: 'notify', text: '已加入「{{event.item.title}}」' }] } }] }],
   actions: [{ id: 'finish', name: '標成看完', args: ['id'], steps: [
-    { do: 'update', table: 'works', id: '{{args.id}}', values: { status: '已看完', finished: '{{today}}' }, as: 'work' }, { do: 'update', table: 'works', id: '{{args.id}}', if: '{{work.total > 0}}', values: { seen: '{{work.total}}' } }, { do: 'sound', name: 'done' }, { do: 'notify', text: '「{{work.title}}」看完了' }
+    { do: 'update', table: 'works', id: '{{args.id}}', values: { status: '已看完' }, as: 'work' }, { do: 'update', table: 'works', id: '{{args.id}}', if: '{{work.total > 0}}', values: { seen: '{{work.total}}' } }, { do: 'sound', name: 'done' }, { do: 'notify', text: '「{{work.title}}」看完了' }
   ] }],
   automations: [{ id: 'weekly', name: '每週收藏整理', desc: '星期日晚上告訴你這週看了什麼', flow: {
     trigger: { type: 'repeat', every: 'week', days: [7], time: '20:30' },

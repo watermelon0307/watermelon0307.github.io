@@ -18,6 +18,11 @@ export const SHOWN_3D = ['glb', 'gltf', 'obj', 'stl', 'vrm'];
 export function guessKind(name, mime = '') { const ext = extFor(name, mime); for (const [k, list] of Object.entries(EXT)) if (list.includes(ext)) return k; const t = typeOf(name, mime); return t === 'image' || t === 'design' ? 'pic' : t === 'audio' ? 'sound' : t === 'video' ? 'video' : 'other'; }
 export const fileOf = (a) => a?.files?.[0] || null;
 export const extOf = (a) => { const f = fileOf(a); return f ? extFor(f.name, f.mime) : ''; };
+/** 拿來分類的格式：同一種東西的兩種寫法算一種 */
+const SAME = { jpeg: 'jpg', tif: 'tiff', mpeg: 'mpg', htm: 'html' };
+export const formatOf = (a) => { const e = extOf(a).toLowerCase(); return SAME[e] || e; };
+/** 真的有的格式，多的排前面 → [[ext, 幾個]] */
+export function formatsIn(list) { const n = new Map(); for (const a of list) { const e = formatOf(a); if (e) n.set(e, (n.get(e) || 0) + 1); } return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
 /** GIMP 色票檔（.gpl）→ [{ hex, name }]；Adobe .ase 也讀得懂 */
 export function readGpl(text) { return String(text).split('\n').map((l) => /^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*(.*)$/.exec(l)).filter(Boolean).map((m) => ({ hex: '#' + [1, 2, 3].map((i) => Math.min(255, +m[i]).toString(16).padStart(2, '0')).join(''), name: m[4].trim() })); }
 export function readAse(buf) {

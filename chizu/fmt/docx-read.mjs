@@ -12,6 +12,7 @@ import { find, findAll } from './html-parse.mjs';
 import { unzip, toBytes, ZipError } from './zip.mjs';
 import { parseXml, xmlText, child, children, joinPath, fileFinder } from './xml.mjs';
 import { Styles, Numbering, val, runFlags, indentOf } from './docx-styles.mjs';
+import { sizeOfStyle } from './letters.mjs';
 import { ommlToTex } from './omml.mjs';
 import { safeUrl } from './sanitize.mjs';
 import { sniffImage, mimeOf, imageSize, fileName } from './media.mjs';
@@ -193,7 +194,9 @@ class DocxReader {
   }
   run(r, m) {
     const pr = child(r, 'w:rPr'), cs = val(pr, 'w:rStyle'), st = cs ? this.styles.char(cs) : {}, own = runFlags(pr), f = this.fields[this.fields.length - 1], link = m.link || f?.link, marks = { ...m, link };
-    for (const k of ['bold', 'italic', 'strike', 'underline', 'sup', 'sub', 'mark', 'bg', 'color', 'code', 'kbd']) { const v = own[k] ?? st[k] ?? this.whole?.[k]; if (v) marks[k] = v; }
+    for (const k of ['bold', 'italic', 'strike', 'underline', 'sup', 'sub', 'mark', 'bg', 'color', 'font', 'code', 'kbd']) { const v = own[k] ?? st[k] ?? this.whole?.[k]; if (v) marks[k] = v; }
+    const size = sizeOfStyle(cs);
+    if (size) marks.size = size;
     if (link || st.link) { delete marks.underline; delete marks.color; }
     if (own.hidden ?? st.hidden) return;
     if (marks.kbd) delete marks.code;

@@ -106,6 +106,7 @@ export async function runTool(name, args = {}, ctx = {}) {
   if (perm === 'ask') {
     if (!ctx.confirm) throw new Denied(`「${t.title}」需要你確認才能執行`);
     let preview = null; try { preview = await t.preview?.(args, ctx); } catch (e) { console.warn(`「${t.title}」的預覽做不出來，改成列出參數`, e); }
+    if (preview?.none) { writeLog({ ...base, ok: true, message: preview.none, ms: Math.round(performance.now() - started) }); return { ok: true, undoId: null, message: preview.none, data: { changed: false } }; }   // 沒有東西要改：直接說，不要人確認一件不會發生的事
     const ans = await ctx.confirm({ tool: t, args, preview });
     if (!ans) { writeLog({ ...base, ok: false, error: '你選擇不執行' }); throw new Denied('你選擇不執行'); }
     if (typeof ans === 'object') args = ans;

@@ -43,12 +43,12 @@ function Rules({ t }) {
 
 // ---------- 交代一件事 ----------
 function Brief({ t, goal, setGoal, base }) {
-  const [refs, setRefs] = useState([]), ok = t.roles.some((r) => !r.off && r.role !== 'guardian');
+  const [refs, setRefs] = useState([]), ok = t.roles.some((r) => !r.off && r.role !== 'guardian'), example = exampleOf(t);
   const start = () => { const input = refs.map((id) => store.peek(id)).filter(Boolean).map((o) => `# ${titleOf(o)}\n${kindInfo(o.kind).text?.(o) || ''}`).join('\n\n'); startTeam(t.id, goal.trim(), input).then((ok) => ok && setGoal('')); };
   const attach = async (e) => { const o = await pickObject(e.currentTarget, { kinds: ['note', 'doc', 'project', 'inbox'], not: refs, title: '給他們看哪一篇' }); if (o) setRefs((l) => [...l, o.id || o]); };
-  return html`<section class="ag-card ag-brief"><${Area} rows=${3} value=${goal} onInput=${setGoal} placeholder=${t.sample ? `例如：${t.sample}` : '要他們完成什麼？寫清楚要交出什麼樣子'} aria-label="要完成什麼" />
+  return html`<section class="ag-card ag-brief"><${Area} rows=${3} value=${goal} onInput=${setGoal} placeholder=${example ? `例如：${example}` : '要他們完成什麼？寫清楚要交出什麼樣子'} aria-label="要完成什麼" />
     ${refs.length > 0 && html`<div class="cz-chips">${refs.map((id) => html`<${Chip} key=${id} icon="notebook-text" onRemove=${() => setRefs(refs.filter((x) => x !== id))}>${store.peek(id)?.title || '沒有標題'}</${Chip}>`)}</div>`}
-    <footer><${Btn} size="s" kind="plain" icon="paperclip" onClick=${attach}>附上筆記</${Btn}>${!goal.trim() && t.sample && html`<${Btn} size="s" kind="plain" onClick=${() => setGoal(t.sample)}>用這個例子</${Btn}>`}<span class="sp" /><${Btn} kind="primary" icon="play" disabled=${!goal.trim() || !ok || !aiReady('chat')} onClick=${start}>開始</${Btn}></footer></section><${NeedModel} base=${base} what="小隊" />`;
+    <footer><${Btn} size="s" kind="plain" icon="paperclip" onClick=${attach}>附上筆記</${Btn}>${!goal.trim() && example && html`<${Btn} size="s" kind="plain" onClick=${() => setGoal(example)}>用這個例子</${Btn}>`}<span class="sp" /><${Btn} kind="primary" icon="play" disabled=${!goal.trim() || !ok || !aiReady('chat')} onClick=${start}>開始</${Btn}></footer></section><${NeedModel} base=${base} what="小隊" />`;
 }
 function Work({ t, base }) {
   const L = liveOf(t.id), now = L.run.value, wait = L.wait.value, runs = t.runs || [], [goal, setGoal] = useState(''), [at, setAt] = useState(''), seen = now ? null : runs.find((r) => r.id === at) || runs[0];
@@ -60,11 +60,11 @@ function Work({ t, base }) {
 export default function TeamPage({ route, base = '#/agents' }) {
   const id = route.path[1], pane = usePane(), t = store.get(id), [tab, setTab] = useState('work'), wide = pane.size === 'wide';
   if (!t || t.deletedAt || t.kind !== 'team') return html`<${Frame} base=${base} title="小隊"><${Empty} icon="users-three" title="找不到這支小隊" text="可能已經刪掉了，垃圾桶裡 30 天內找得到。" action=${html`<${Btn} onClick=${() => pane.go('#/agents')}>回 AI 中心</${Btn}>`} /></${Frame}>`;
-  const copy = () => { const { title, desc, icon, mode, perms, limits, roles, sample } = structuredClone(t); return { title, desc, icon, mode, perms, limits, roles, sample }; };
+  const copy = () => { const { title, desc, icon, mode, perms, limits, roles } = structuredClone(t); return { title, desc, icon, mode, perms, limits, roles, example: exampleOf(t) }; };
   const flow = async () => {
     try {
       const [{ blankFlow, addNode }] = await Promise.all([import('../../flow/index.mjs'), import('../../flow/nodes/index.mjs')]);
-      const r = addNode(blankFlow({ title: t.title, icon: t.icon || 'users-three' }), 'ai.team', { name: `交給「${t.title}」`, params: { goal: t.sample || '', teamId: id, maxCost: t.limits?.coins ?? 500 } });
+      const r = addNode(blankFlow({ title: t.title, icon: t.icon || 'users-three' }), 'ai.team', { name: `交給「${t.title}」`, params: { goal: exampleOf(t), teamId: id, maxCost: t.limits?.coins ?? 500 } });
       const o = store.create('flow', r.flow, { label: `用「${t.title}」做自動化` }); pane.go('#/flow/edit/' + o.id); toast('做成自動化了，設定什麼時候開始就能用', { undo: true });
     } catch (e) { fail(e); }
   };

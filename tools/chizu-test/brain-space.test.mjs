@@ -27,8 +27,8 @@ test('很多則時用分格的算法，結果一樣散得開', () => { const g =
 const mount = (page, n, m) => page.evaluate(async ([n, m]) => {
   const { html, render } = await import('/chizu/core/lib.mjs'), { MapBox } = await import('/chizu/modules/brain/map-box.mjs'); let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, W = window;
   const nodes = Array.from({ length: n }, (_, i) => ({ id: 'n' + i, title: `第 ${i} 則筆記`, kind: ['note', 'task', 'event', 'project'][i % 4], group: 'g' + (i % 6) })), edges = Array.from({ length: m }, () => ({ from: 'n' + Math.floor(R() * n), to: 'n' + Math.floor(R() * R() * n) }));
-  const box = Object.assign(document.createElement('div'), { id: 'lab' }); box.style.cssText = 'position:fixed;inset:0;z-index:999;background:var(--bg)'; document.body.append(box); W.api = { current: null }; W.opened = []; W.space = true;
-  W.draw = () => render(html`<${MapBox} space=${W.space} onSpace=${(v) => { W.space = v; W.draw(); }} nodes=${nodes} edges=${edges} handle=${W.api} options=${{ colorBy: 'auto', cluster: 0.35 }} onOpen=${(x) => W.opened.push(x.id)} label="測試" />`, box); W.draw();
+  const box = Object.assign(document.createElement('div'), { id: 'lab' }); box.style.cssText = 'position:fixed;inset:0;z-index:999;background:var(--bg)'; document.body.append(box); W.api = { current: null }; W.opened = []; W.space = true; Object.assign(W, { nodes, edges });
+  W.draw = () => render(html`<${MapBox} space=${W.space} onSpace=${(v) => { W.space = v; W.draw(); }} nodes=${W.nodes} edges=${W.edges} handle=${W.api} options=${{ colorBy: 'auto', cluster: 0.35 }} onOpen=${(x) => W.opened.push(x.id)} label="測試" />`, box); W.draw();
 }, [n, m]);
 const stats = (page) => page.evaluate(() => window.api.current.stats()), ready = (page) => page.waitForFunction(() => window.api.current?.stats?.().space && window.api.current.stats().frames > 2, null, { timeout: 40000 });
 
@@ -56,4 +56,10 @@ test('一千個節點：手機大小也跟得上；捲出畫面就停', { timeou
 test('瀏覽器沒有 3D 繪圖：留在平面，說一句原因', { timeout: 60000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'phone', path: '/chizu/#/today', init: () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : get.call(this, kind, ...a); }; } });
   await page.waitForSelector('html[data-ready]'); await mount(page, 20, 24); await page.waitForSelector('.br-flat p'); assert.match(await page.locator('.br-flat p').innerText(), /3D 繪圖.*平面/); assert.equal(await page.locator('.br-flat .is-on').innerText(), '平面'); await page.waitForFunction(() => window.api.current?.stats().nodes === 20); assert.deepEqual(page.errors, []);
+}));
+test('還在排的時候又多了一批（剛同步、剛匯入）：每一則都有位置，不會整張空白', { timeout: 90000 }, () => withBrowser(async ({ open }) => {
+  const page = await open({ size: 'desktop', path: '/chizu/#/today' }); await page.waitForSelector('html[data-ready]'); await mount(page, 5, 4); await ready(page);
+  await page.evaluate(async () => { for (const n of [6, 700, 760, 820]) { window.nodes = Array.from({ length: n }, (_, i) => ({ id: 'n' + i, title: `第 ${i} 則筆記`, kind: 'note' })); window.edges = Array.from({ length: n }, (_, i) => ({ from: 'n' + i, to: 'n' + ((i * 7) % n) })); window.draw(); await new Promise((r) => setTimeout(r, 12)); } });
+  await page.waitForFunction(() => Object.keys(window.api.current.positions()).length === 820 && Object.values(window.api.current.positions()).some((p) => p.some((x) => x)), null, { timeout: 40000 }); await page.waitForTimeout(900);
+  assert.equal(await page.evaluate(() => Object.values(window.api.current.positions()).flat().filter((x) => !Number.isFinite(x)).length), 0); assert.deepEqual(page.errors, []);
 }));

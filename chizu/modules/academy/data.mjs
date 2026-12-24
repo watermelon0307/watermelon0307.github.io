@@ -99,13 +99,14 @@ export const saveExam = (id, patch, label) => store.update(id, (e) => { e.exam =
 export const planOf = (examId) => store.where('task', (t) => t.examId === examId).slice().sort((a, b) => (a.plannedAt || '9') < (b.plannedAt || '9') ? -1 : 1);
 /** 排讀書時段：避開日程、已經排好時間的待辦和不想被打擾的時段。只算，不寫 */
 export function previewPlan(exam, { perDay, days, part, scope }) {
-  const from = today(), date = examDate(exam), list = [...occurrences(from, date), ...taskBlocks(from, date).filter((b) => isTaskOpen(b.event) && b.event.examId !== exam.id)], o = scheduleOpts();
+  const from = today(), date = examDate(exam), list = [...occurrences(from, date), ...taskBlocks(from, date).filter((b) => isTaskOpen(b.event) && (!exam.id || b.event.examId !== exam.id))], o = scheduleOpts();
   return planStudy({ title: exam.title, date, scope: scope || scopeOf(exam).filter((s) => !s.done).map((s) => s.title), perDay, days, part }, list, { from, now: nowISO(), tz: o.tz, protect: o.protect, buffer: o.buffer });
 }
 export function savePlan(exam, blocks) {
   return store.tx(`排好「${exam.title}」的 ${blocks.length} 段讀書時間`, () => {
-    const old = planOf(exam.id).filter(isTaskOpen); if (old.length) store.remove(old.map((t) => t.id));
-    return blocks.map((b, i) => store.create('task', { title: b.title, examId: exam.id, courseId: exam.courseId || null, category: 'study', plannedAt: b.startAt, start: dateOf(b.startAt), estimate: b.minutes, order: i }));
+    const old = exam.id ? planOf(exam.id).filter(isTaskOpen) : []; if (old.length)   // 只說了科目、沒有考試：是新的一份，不換掉別的
+      store.remove(old.map((t) => t.id));
+    return blocks.map((b, i) => store.create('task', { title: b.title, examId: exam.id || null, courseId: exam.courseId || null, category: 'study', plannedAt: b.startAt, start: dateOf(b.startAt), estimate: b.minutes, order: i }));
   });
 }
 

@@ -17,6 +17,7 @@ import { PALETTE } from './palette.mjs';
 import { sanitize } from './sanitize.mjs';
 import { texToMathML } from './tex-out.mjs';
 import { PAGE_STYLE, TONE_ICON } from './html-style.mjs';
+import { letterCss } from './letters.mjs';
 import { mediaKind } from './media.mjs';
 import { clock, hostOf, plainBlocks } from './simple.mjs';
 
@@ -42,6 +43,7 @@ class HtmlWriter {
       case 'br': return '<br>';
       case 'code': return `<code${this.page ? '' : ' style="font-family:Consolas,Menlo,monospace"'}>${escapeText(k.text)}</code>`;
       case 'color': case 'bg': return this.colored(k.t, k.color, kids());
+      case 'size': case 'font': { const css = letterCss(k); return css ? `<span ${this.page ? `class="${k.t[0]}-${k[k.t]}"` : `style="${css}"`}>${kids()}</span>` : kids(); }
       case 'link': return this.anchor(k.href, kids(), k.title);
       case 'math': return this.mathHtml(k.text, !!k.display);
       case 'tag': return `<span class="tag">#${escapeText(k.target)}</span>`;

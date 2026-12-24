@@ -4,10 +4,17 @@ import assert from 'node:assert/strict';
 import { mdToBlocks } from '../../chizu/fmt/md.mjs';
 import { convertFields, canRestore, restoreFields, outlineBlocks } from '../../chizu/modules/notes/types/convert.mjs';
 import * as G from '../../chizu/modules/notes/types/grid.mjs';
+import { tiesOf, marksOf, across, keepSame } from '../../chizu/modules/notes/types/pair.mjs';
 import { readSubs, writeSrt, lineAt } from '../../chizu/modules/notes/types/subs.mjs';
 test.after(() => setTimeout(() => process.exit(process.exitCode || 0), 50));
 const note = (md, type = 'block_document', x = {}) => ({ title: '官網改版', type, blocks: mdToBlocks(md, { keepTitle: true }).blocks, ...x }), text = (n) => n.blocks.map((b) => b.content), MD = '首頁太擠。\n\n## 決定\n\n- 流程縮成三步\n- **英文版**先保留\n\n| 頁面 | 天數 |\n| --- | --- |\n| 首頁 | 3 |';
 
+test('Markdown 兩邊對齊：每一段對到自己那一塊，捲到頭捲到底都一起到；沒改到的段落沿用原本的區塊', () => {
+  const src = '---\ntags: [a]\n---\n# 甲\n\n一段\n\n- 一\n- 二\n- 三\n\n![圖](blob:x)\n\n最後', read = (t, was) => keepSame(mdToBlocks(t, { keepTitle: true, segments: true }), was), doc = read(src), rows = src.split('\n'), of = new Map(doc.blocks.map((b) => [b.id, b]));
+  assert.deepEqual(tiesOf(doc, src).map((t) => [rows[t.line], of.get(t.id).type]), [['# 甲', 'heading'], ['一段', 'paragraph'], ['- 一', 'bullet'], ['- 二', 'bullet'], ['- 三', 'bullet'], ['![圖](blob:x)', 'image'], ['最後', 'paragraph']]);
+  const marks = marksOf([{ line: 1, id: 'a' }, { line: 2, id: 'b' }, { line: 3, id: 'gone' }], (n) => n * 100, (id) => ({ a: 50, b: 900 })[id], [400, 1200]); assert.deepEqual(marks, [[0, 0], [100, 50], [200, 900], [400, 1200]]); assert.equal(across(marks, 150, 0), 475); assert.equal(across(marks, 475, 1), 150); assert.equal(across(marks, 0, 0), 0); assert.equal(across(marks, 400, 0), 1200);
+  const next = read(src.replace('一段', '一段改過'), doc); assert.equal(next.blocks.find((b) => b.type === 'image'), doc.blocks.find((b) => b.type === 'image')); assert.equal(next.blocks[1].content, '一段改過');
+});
 test('換成任何一種再換回來，一個字都不少', () => {
   for (const to of ['list', 'markdown', 'mindmap', 'sheet', 'code', 'lesson', 'canvas', 'ink', 'sticky', 'meeting', 'journal', 'reading', 'voice', 'image', 'video', 'creative', 'smart']) {
     const a = note(MD), b = { ...a, ...convertFields(a, to) }; assert.equal(b.type, to); assert.ok(b.blocks.length, to + ' 不能是空的'); const c = { ...b, ...convertFields(b, 'block_document') }; assert.deepEqual(c.blocks, a.blocks, to + ' 換回來要是原樣'); assert.equal(c.back, true);

@@ -2,6 +2,7 @@
 // 樣式都寫在標籤與 data- 屬性上，瀏覽器自己複製、切開節點之後仍然讀得回來。
 import { ZW, stripZW, marksOf, withMark, NONE, piecesOf, joinRuns, okHref } from './inline.mjs';
 import { SPRITE } from '../core/ui/base.mjs';
+import { ensureFont } from '../core/fonts.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
 export function make(tag, cls, attrs) {
@@ -21,13 +22,15 @@ export function iconEl(name) {
 // ── 樣式 ↔ 標籤 ──
 const TAGS = { bold: 'strong', italic: 'em', strike: 's', underline: 'u', mark: 'mark', code: 'code', sub: 'sub', sup: 'sup', kbd: 'kbd' };
 const BY_TAG = { STRONG: 'bold', B: 'bold', EM: 'italic', I: 'italic', S: 'strike', DEL: 'strike', STRIKE: 'strike', U: 'underline', MARK: 'mark', CODE: 'code', SUB: 'sub', SUP: 'sup', KBD: 'kbd' };
-const ORDER = ['link', 'html', 'bg', 'color', 'mark', 'underline', 'strike', 'bold', 'italic', 'sup', 'sub', 'kbd', 'code', 'lit'];       // 外層到內層
+const ORDER = ['link', 'html', 'size', 'font', 'bg', 'color', 'mark', 'underline', 'strike', 'bold', 'italic', 'sup', 'sub', 'kbd', 'code', 'lit'];       // 外層到內層
 const anchor = (href, attrs) => make('a', 'ed-a', { href: okHref(href) || null, rel: 'noopener noreferrer', target: '_blank', ...attrs });
 function wrapper(key, v) {
   switch (key) {
     case 'link': return anchor(v.href, { 'data-href': v.href, title: v.title });
     case 'color': return make('span', 'ed-c t-' + v, { 'data-c': v });
     case 'bg': return make('span', 'ed-bg t-' + v, { 'data-bg': v });
+    case 'size': return make('span', 'ed-s s-' + v, { 'data-s': v });
+    case 'font': if (v === 'kai') ensureFont('hand'); return make('span', 'ed-f f-' + v, { 'data-f': v });         // 裝置上沒有楷體時用站上的那一套
     case 'html': return make('span', 'ed-ht', { 'data-html': JSON.stringify(v) });
     case 'lit': return make('span', '', { 'data-lit': '' });
     default: return make(TAGS[key]);
@@ -44,6 +47,8 @@ function marksFrom(el, marks) {
   if (d.href !== undefined) return withMark(marks, 'link', { href: d.href, ...(el.title ? { title: el.title } : {}) });
   if (d.c) return withMark(marks, 'color', d.c);
   if (d.bg) return withMark(marks, 'bg', d.bg);
+  if (d.s) return withMark(marks, 'size', d.s);
+  if (d.f) return withMark(marks, 'font', d.f);
   if (d.html) return withMark(marks, 'html', JSON.parse(d.html));
   if (d.lit !== undefined) return withMark(marks, 'lit', true);
   return marks;

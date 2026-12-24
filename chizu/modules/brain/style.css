@@ -71,7 +71,7 @@
 
 /* 重溫 */
 .br-recall { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; } .br-recall > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; } .br-recall .cz-seg:not(.is-block) { justify-self: start; } .br-rec { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr)); gap: 16px; } .br-rec li { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); } .br-rec a { flex: 1; padding: 16px 18px 10px; } .br-rec b { display: block; margin-bottom: 4px; font-weight: var(--w-t); line-height: 1.5; overflow-wrap: anywhere; } .br-rec p { margin-top: 6px; font-size: var(--fs-s); line-height: 1.8; color: var(--ink-2); overflow-wrap: anywhere; } .br-rec small { display: block; margin-top: 10px; font-size: var(--fs-x); color: var(--ink-3); } .br-rec footer { display: flex; align-items: center; gap: 8px; padding: 0 10px 12px 18px; }
-.br-recall .br-rows li > a { color: inherit; } .br-recall .br-rows .cz-i { flex: none; color: var(--ink-3); }
+.br-recall .br-rows li > a { color: inherit; } .br-recall .br-rows .ic { flex: none; color: var(--ink-3); }
 
 /* 怎麼長出來的 */
 .br-time { display: grid; gap: 40px; } .br-time section > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; } .br-months { display: flex; } .br-months li { flex: 1; min-width: 0; text-align: center; } .br-months button { display: flex; align-items: flex-end; width: 100%; height: 112px; padding: 0 14%; border-bottom: 1px solid var(--line); } .br-months i { display: block; width: 100%; max-width: 34px; margin: 0 auto; border-radius: 4px 4px 0 0; background: var(--fill-2); } .br-months .is-on i { background: var(--accent-line); } .br-months span { display: block; padding-top: 4px; font: 400 var(--fs-x)/1.6 var(--f-num); color: var(--ink-3); }
@@ -84,3 +84,8 @@
 
 /* 首頁小工具 */
 .br-wl li + li { border-top: 1px solid var(--line-2); } .br-wl a { display: block; padding: 8px 0; min-width: 0; } .br-wl b { display: flex; align-items: center; gap: 6px; font-weight: var(--w-m); line-height: 1.5; overflow-wrap: anywhere; } .br-wl .cz-i { flex: none; color: var(--ink-3); } .br-wl small { display: block; font-size: var(--fs-x); line-height: 1.6; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .br-wl.is-words a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+/* 頁面快照 */
+.br-snap .cz-seg { margin: 14px 0 20px; } .br-then { display: grid; gap: 24px; } .br-then article { padding: 24px 28px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); } .br-then article > h2 { margin-bottom: 12px; font-size: 1.5rem; font-weight: var(--w-t); line-height: 1.4; } .br-all { margin-top: 16px; }
+.br-compare .br-rows li { flex-wrap: wrap; } .br-compare .br-rows li > div:first-child { flex: 1 1 200px; } .br-compare .br-rows .ic { flex: none; color: var(--ink-3); } .br-compare .br-rows li > div:first-child > .ic { margin: 0 9px; } .br-compare .br-rows .br-what { display: block; flex: 1 1 100%; min-height: 0; padding: 4px 0 16px; } .br-compare .br-foot { position: static; margin-top: 16px; background: none; } .br-compare .br-foot p { padding-top: 8px; text-align: center; }
+@container pane (max-width: 599px) { .br-then article { padding: 18px 16px; } }

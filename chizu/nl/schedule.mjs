@@ -3,7 +3,7 @@ import { fold, R } from './fold.mjs';
 import { tighten } from './space.mjs';
 import { makeEnv, clockText, toMin, timeLabel, diffDays, dateLabel } from './env.mjs';
 import { pullMods } from './mods.mjs';
-import { hideContent, scanTokens, groupTokens, expandAlts, cover, fitRule } from './when.mjs';
+import { hideContent, tellings, scanTokens, groupTokens, expandAlts, cover, fitRule, HIDE } from './when.mjs';
 import { makeRule } from './repeat.mjs';
 import { readLines, inlineNumbers, splitItems, splitActions, listRanges, isShopping } from './split.mjs';
 import { findPeople, findPlace, wholePlace } from './who.mjs';
@@ -28,6 +28,7 @@ export function analyse(src, env) {
   let start = key;
   for (const l of lines) for (const r of [l.bullet, l.label && [l.label.from, l.label.to]]) if (r) start = cover(start, r[0], r[1]);
   for (const [a, b] of numbers) start = cover(start, a, b);
+  for (const [a, b] of tellings(start)) start = cover(start, a, b, HIDE);
   const { work, mods } = pullMods(src, start, env), scanned = hideContent(work), groups = groupTokens(scanTokens(scanned, env), scanned);
   let plain = work, body = scanned;
   for (const g of groups) if (!g.soft) { plain = cover(plain, g.from, g.to); body = cover(body, g.from, g.to); }
@@ -153,6 +154,8 @@ function decideKind(item, w, content, input) {
   if (asks && w.deadline) return 'task';
   if (asks || ALARM.test(content.title.key)) return 'reminder';
   if (item.context.kind) return item.context.kind;
+  // 「跟媽媽說…」「複習今天學的單字」：是要去做的事，沒說幾點就不是日程
+  if (!w.clock && !w.deadline && (w.which || tellings(content.title.key).length)) return 'task';
   if (w.clock && !w.deadline && first && REMEMBER_ONLY.test(input.key.slice(first.from, first.to))) return 'reminder';
   if (item.w?.span && !w.clock && !w.part && item.w.span.unit === 'month' && startsAction(content.title.key) && !EVENT_WORD.test(content.title.key)) return 'task';
   return guessKind(content.title.key, w);
@@ -165,7 +168,7 @@ function isTrailingAsk(item, content) {
 function confidenceOf(draft, content, item, asks) {
   const { key } = content.title, timed = draft.start || draft.dueTime, asked = item.mods.some((m) => m.kind !== 'url' && !m.soft) || item.context.kind;
   let c = 0.3 + (timed ? 0.3 : draft.fuzzy.length ? 0.2 : 0) + (draft.date ? 0.2 : 0) + (draft.recurrence ? 0.1 : 0) + (asked ? 0.1 : 0) + (draft.allDay ? 0.1 : 0);
-  if (TASK_WORD.test(key) || startsAction(key) || ASK_SOMEONE.test(key)) c += 0.3; else if (EVENT_WORD.test(key)) c += 0.15;
+  if (TASK_WORD.test(key) || startsAction(key) || ASK_SOMEONE.test(key) || tellings(key).length) c += 0.3; else if (EVENT_WORD.test(key)) c += 0.15;
   if (!key) c -= 0.15;
   return Math.round(Math.min(0.98, Math.max(0.2, c - asks.filter((q) => q.field !== 'start' && q.field !== 'date').length * 0.05 - (draft.start && asks.length ? 0.1 : 0))) * 100) / 100;
 }
@@ -173,8 +176,9 @@ function confidenceOf(draft, content, item, asks) {
 // ---- 一件事 → 草稿 ----
 function whenOf(item, prev, env) {
   let w = item.w ?? null;
-  const soft = !w || (!w.date && !w.span && !w.repeat) ? item.soft.find((g) => g.date?.date >= env.today) : null;
-  if (soft) w = { ...(w ?? NO_WHEN), date: soft.date, marks: [...(w?.marks ?? []), ...soft.marks], fromTitle: !w };
+  // 「晚上八點準備明天的簡報」：時刻說了，就是今天晚上，明天是簡報的事
+  const soft = !w || (!w.date && !w.span && !w.repeat && !w.clock && !w.part) ? item.soft.find((g) => (g.which === 'due' || (g.which === 'need' && !g.span) ? !g.date || g.date.date >= env.today : g.date?.date >= env.today)) : null;
+  if (soft) w = { ...(w ?? NO_WHEN), ...(soft.which === 'due' && { deadline: true, span: soft.span }), date: soft.date ?? (soft.span ? undefined : { t: 'date', date: env.today, say: 'day' }), marks: [...(w?.marks ?? []), ...soft.marks], fromTitle: !w, which: soft.which };
   if (!w) return null;
   // 「每天早上六點跑步，晚上十點背單字」：重複也往後帶
   const timeOnly = (w.clock || w.part) && !w.date && !w.span && !w.repeat && !w.weekdays && !w.streak;

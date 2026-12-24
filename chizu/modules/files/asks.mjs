@@ -1,7 +1,9 @@
 // 聽懂一句話：在說哪些檔案、要加標籤還是改名、要不要看圖。只管認字，真的做事在 tool-run.mjs。
 import { store } from '../../core/store.mjs';
 import { blobIdsIn } from '../../core/blobs.mjs';
+import { foldText } from '../../core/find.mjs';
 import { addDays, addMonths, dateOf, startOfWeek, today } from '../../core/time.mjs';
+import { route } from '../../core/router.mjs';
 import { place } from '../../ai/context.mjs';
 import { typeOf } from './types.mjs';
 import { labelNamed } from './labels.mjs';
@@ -9,16 +11,22 @@ import { labelNamed } from './labels.mjs';
 // 「找上個月的照片」這種話裡，最後那個詞說的是哪一種檔案
 const WORD = [[/照片|圖片|相片|截圖|快照|圖檔|插圖|圖$/, 'image'], [/影片|錄影/, 'video'], [/錄音檔?|音檔|音樂檔?/, 'audio'], [/pdf/i, 'pdf'], [/word 檔?|文件檔/i, 'doc'], [/excel 檔?|試算表檔?|csv/i, 'sheet'], [/簡報檔?|ppt/i, 'slide'], [/壓縮檔|zip/i, 'archive'], [/設計檔|psd/i, 'design'], [/3d 模型檔?|模型檔/i, 'model'], [/字型檔/, 'font'], [/檔案|附件/, '']];
 const SOME = '照片|圖片|相片|圖檔|影片檔?|錄音檔|音檔|pdf|word ?檔|excel ?檔|試算表檔|簡報檔|壓縮檔|zip ?檔?|設計檔|psd|模型檔|字型檔|檔案|附件', NOUN = `(${SOME})`, WIDE = `(螢幕截圖|截圖|螢幕快照|插圖|${SOME}|圖)`;
-const typeIn = (w) => WORD.find(([re]) => re.test(w))?.[1] || '', DAYS = [[/今天/, 0], [/昨天|這兩天/, 1], [/這(?:一)?(?:週|周|星期|禮拜)|最近/, 7], [/這個月|上週|上周/, 30], [/上個月/, 60], [/今年/, 365]];
+const typeIn = (w) => WORD.find(([re]) => re.test(w))?.[1] || '';
 const LEAD = /^(?:請|麻煩|可以|能不能|能|你|芝芝|幫我|幫忙|再|順便)+/, TAIL = /(?:好嗎|好不好|可以嗎|嗎|一下|吧|喔|啦|謝謝)$/;
 const clean = (t) => t.trim().replace(/[。．.！!？?～~\s]+$/, '').replace(LEAD, '').replace(TAIL, '').trim(), bare = (s) => s.trim().replace(/^[「『"“'\s]+|[」』"”'\s]+$/g, '');
 const several = (s) => s.split(/[、,，]|\s*(?:和|跟|還有)\s*(?=[「『"“])/).map(bare).filter(Boolean);
 
-export function findAsk(text) {
-  const t = clean(text), had = new RegExp(`^(?:找出|找|列出|看|有)?(?:哪些)?(.{2,6}?)的\\s*${NOUN}(?:有哪些|有什麼|在哪(?:裡|兒)?)?$`, 'i').exec(t) || new RegExp(`^(?:哪些|有哪些)${NOUN}(?:是|還)?(.{2,6}?)的?$`, 'i').exec(t), l = had && [had[1], had[2]].map((x) => labelNamed(x)).find(Boolean);
+// 說得出整個檔名：「打開 report.pdf」「合約.docx 在哪」。副檔名是名字的一部分，不能拆成「report.」和 pdf。網址不算
+const FILE_NAME = /^(打開|開啟|找出|找一下|找|搜尋|查|看看|看一下|看|列出)?\s*[「『"“]?([^「『"“”」』，。;；:：/]{1,80}?\.(?:pdf|docx?|xlsx?|pptx?|csv|tsv|txt|rtf|md|epub|jpe?g|png|gif|webp|avif|hei[cf]|bmp|svg|psd|mp3|m4a|wav|ogg|flac|mp4|mov|mkv|webm|zip|rar|7z|srt|vtt|ass|ttf|otf|woff2?|glb|stl))[」』"”]?\s*(?:這個檔案?|這份文件|這張照片)?\s*(在哪裡?|放在?哪裡?|在哪兒)?$/i;
+const named = (t) => { const m = FILE_NAME.exec(t); return m && (m[1] || m[3]) && !/^www\./i.test(m[2].trim()) ? { args: { query: bare(m[2]), ...(/^(?:打開|開啟|看)/.test(m[1] || '') && { show: true }) }, score: 0.96 } : null; };
+const CAME = '(?:下載|存|加入?|放|拍|錄|上傳|匯入|收到|傳來)(?:進來|下來|到)?';
+
+export function findAsk(text, ctx) {
+  const t = clean(text), name = named(t); if (name) return name; const now = ctx?.now ? dateOf(ctx.now) : today(), had = new RegExp(`^(?:找出|找|列出|看|有)?(?:哪些)?(.{2,6}?)的\\s*${NOUN}(?:有哪些|有什麼|在哪(?:裡|兒)?)?$`, 'i').exec(t) || new RegExp(`^(?:哪些|有哪些)${NOUN}(?:是|還)?(.{2,6}?)的?$`, 'i').exec(t), l = had && [had[1], had[2]].map((x) => labelNamed(x)).find(Boolean);
   if (l) { const kind = typeIn([had[1], had[2]].find((x) => typeIn(x) || /檔案|附件/.test(x)) || ''); return { args: { [l.f]: l.v, ...(kind && { type: kind }) }, score: 0.9 }; }
-  const m = new RegExp(`^(?:請|幫我|芝芝)*(?:找|搜尋|查|列出|打開)(?:一下|出)?(?:我的|所有的?|全部的?)?(.{0,24}?)(?:的)?\\s*${NOUN}(?:在哪(?:裡|兒)?)?$`, 'i').exec(text.trim().replace(/[。？?！!]+$/, '')); if (!m) return null;
-  let q = m[1].trim(); const day = DAYS.find(([re]) => re.test(q)); if (day) q = q.replace(day[0], '').replace(/^的|的$/g, '').trim(); q = q.replace(/^(?:有|叫|名字有|關於|跟|和)/, '').replace(/(?:有關|相關)$/, '').trim(); return { args: { ...(q && { query: q }), ...(typeIn(m[2]) && { type: typeIn(m[2]) }), ...(day && { days: day[1] }) }, score: q || day || typeIn(m[2]) ? 0.8 : 0.5 };
+  const said = text.trim().replace(/[。？?！!]+$/, ''), m = new RegExp(`^(?:請|幫我|芝芝)*(?:找|搜尋|查|列出|打開)(?:一下|出)?(?:我的|所有的?|全部的?)?(.{0,24}?)(?:的)?\\s*${NOUN}(?:在哪(?:裡|兒)?)?$`, 'i').exec(said)
+    || new RegExp(`^(?:我)?((?:今天|昨天|這兩天|最近|這個月|本月|上個月|今年|[這上]一?(?:週|周|星期|禮拜))(?:我)?${CAME})的\\s*${NOUN}(?:有哪些|在哪裡?)?$`, 'i').exec(said); if (!m) return null;   // 「上個月下載的 pdf」沒說找，也是在找
+  let q = m[1].trim(); const day = during(q, now); if (day) q = day.rest.replace(new RegExp(`^(?:我)?(?:${CAME})?的?|的$`, 'g'), '').trim(); q = q.replace(/^(?:有|叫|名字有|關於|跟|和)/, '').replace(/(?:有關|相關)$/, '').trim(); return { args: { ...(q && { query: q }), ...(typeIn(m[2]) && { type: typeIn(m[2]) }), ...(day && { from: day.from, ...(day.to !== now && { to: day.to }) }) }, score: q || day || typeIn(m[2]) ? 0.8 : 0.5 };
 }
 
 // ── 哪些檔案 ──
@@ -48,6 +56,12 @@ export function whichFiles(text, ctx, every = false) {
 }
 const give = (w, more, score = 0.9) => w && { args: { ...w.args, ...more }, score, ...(w.ask && { ask: w.ask }) };
 
+/** 「把合約標成已完成」：沒說是檔案，但檔案櫃裡有叫這個名字的。名字一模一樣才直接用，只是像就問 */
+function calledSo(name, more) {
+  const n = foldText(bare(name)), base = (o) => foldText(String(o.fileName || o.title || '').replace(/\.[a-z0-9]{2,5}$/i, '')); if (n.length < 2 || n.length > 40) return null; const l = store.all('media').filter((o) => o.blobId && (base(o).includes(n) || foldText(o.title || '').includes(n))), own = l.filter((o) => base(o) === n);
+  if (own.length === 1) return { args: { files: [own[0].id], ...more }, score: 0.9 }; return l.length ? { args: more, score: 0.85, ask: [{ field: 'files', text: '說的是哪一個檔案？', options: l.slice(0, 5).map((o) => ({ label: o.fileName || o.title, value: o.id })), apply: (a, v) => ({ ...a, files: [].concat(v) }) }] } : null;
+}
+
 // ── 標籤、用途、狀態 ──
 const ALL = '(都|全部|全都|通通|統統)?';
 export function tagAsk(text, ctx) {
@@ -57,7 +71,16 @@ export function tagAsk(text, ctx) {
   if ((m = new RegExp(`^(?:把|將)(.+?)的?(用途|狀態)${ALL}(?:改成|改為|設成|設為|標成|標為|換成)(.+)$`).exec(t))) { const f = m[2] === '用途' ? 'use' : 'state', v = bare(m[4]); return give(whichFiles(m[1], ctx, !!m[3]), { [f]: labelNamed(v, f)?.v || v }); }
   if ((m = new RegExp(`^(?:把|將)(.+?)的(.+?)標籤${ALL}(?:拿掉|刪掉|移除|去掉|刪除)$`).exec(t))) return give(whichFiles(m[1], ctx, !!m[3]), { remove: several(m[2]) });
   if (!(m = new RegExp(`^(?:把|將)(.+?)${ALL}(標|設|歸|列|改|當)(?:記|註)?(?:成|為)(.+)$`).exec(t))) return null;
-  const v = bare(m[4].replace(/的?(?:標籤|狀態|用途)$/, '')), l = labelNamed(v); if (l) return give(at(m), { [l.f]: l.v }); if (m[3] !== '標' || /色$|最愛|星號|星標|重要/.test(v)) return null; return give(at(m), { add: several(v) }, 0.8);
+  const v = bare(m[4].replace(/的?(?:標籤|狀態|用途)$/, '')), l = labelNamed(v); if (l) return give(at(m), { [l.f]: l.v }) || calledSo(m[1], { [l.f]: l.v }); if (m[3] !== '標' || /色$|最愛|星號|星標|重要/.test(v)) return null; return give(at(m), { add: several(v) }, 0.8);
+}
+
+// ── 開資料夾 ──
+const OPEN = '(?:新增|建立|新建|創建|建|開|加|做|弄)(?:一個|個)?(?:新的?)?', SIDE = '(筆記本?|檔案櫃|檔案|照片|圖片|文件)', CALLED = '(?:叫做?|名叫|名字(?:叫|是)|名稱(?:叫|是)|取名叫?|[：:，,\\s])';
+/** 「新增一個資料夾叫合約」「建立筆記資料夾：旅行」：說了筆記或檔案就建在那裡，沒說就問 */
+export function folderAsk(text) {
+  const t = clean(text), m = new RegExp(`^(?:在${SIDE}(?:裡面?|那邊|上)?)?${OPEN}${SIDE}?(?:用)?的?資料夾${CALLED}*(.{1,30})?$`).exec(t) || new RegExp(`^(?:在${SIDE}(?:裡面?|那邊|上)?)?${OPEN}${SIDE}?(?:叫做?|名叫)?\\s*[「『]?([^「」『』]{1,30}?)[」』]?\\s*的?資料夾$`).exec(t); if (!m) return null;
+  const side = m[1] || m[2] || '', where = /筆記/.test(side) ? 'notes' : side ? 'files' : '', name = bare(m[3] || '').replace(/^(?:叫做?|名叫)/, '').trim();
+  return { args: { ...(name && { name }), ...(where && { where }) }, score: 0.94, ask: [!name && { field: 'name', text: '資料夾要叫什麼？' }, !where && { field: 'where', text: '放在哪一邊？', options: [{ label: '筆記', value: 'notes' }, { label: '檔案櫃', value: 'files' }] }].filter(Boolean) };
 }
 
 // ── 改名 ──
@@ -70,6 +93,8 @@ function patternOf(raw, one) {
   if ((m = /^(.*?)(\d{1,4})\s*(?:開始|起|(?:到|至|[-~～])\s*\d+)?$/.exec(s)) && (!/^(?:19|20)\d\d$/.test(m[2]) || /(?:開始|起)$/.test(s))) return num(m[1], m[2]);
   return { pattern: `${base(s)} {編號}` };
 }
+// 正在看檔案櫃時說「批次改名」，指的就是這裡的檔案；在別的地方說，是工具箱那一個
+const inFiles = () => route.peek().id === 'files';
 export function renameAsk(text, ctx) {
   const t = clean(text), IN = '(?:檔名|檔案名稱|檔案名字)'; let m;
   if ((m = new RegExp(`^(?:把|將)(?:所有|全部)?(?:(.+?)的?)?${IN}(?:裡面?|中|上)(?:的|有)?(.+?)${ALL}(?:換成|改成|取代成|變成|換為|改為)(.+)$`).exec(t)) || (m = new RegExp(`^(?:把|將)(?:所有|全部)?(?:(.+?)的?)?${IN}(?:裡面?|中|上)(?:的|有)?(.+?)${ALL}(?:拿掉|刪掉|去掉|移除|刪除)$`).exec(t))) { const find = bare(m[2]), w = m[1] ? whichFiles(m[1], ctx, true) : { args: { query: find } }; return give(w, { find, replace: bare(m[4] || '') }); }
@@ -78,7 +103,7 @@ export function renameAsk(text, ctx) {
     if (/^改[成為叫]/.test(m[4]) && !m[2]) return null; const w = whichFiles(m[1] || '檔案', ctx, !!m[3]); return give(w, w && patternOf(m[5], w.args.files?.length === 1));
   }
   // 只說要改名，沒說改成什麼：一個檔案就問新名字，一批就打開批次改名的畫面
-  if (!(m = /^(?:把|將|幫|替|給)?(.*?)(?:的)?(?:都|全部)?(?:批次|一次)?(改名字?|重新命名|改檔名|換檔名|改個檔名|改個名字?|更名)$/.exec(t)) || (!m[1] && !/檔/.test(m[2]))) return null;
+  if (!(m = /^(?:把|將|幫|替|給)?(.*?)(?:的)?(?:都|全部)?(?:批次|一次)?(改名字?|重新命名|改檔名|換檔名|改個檔名|改個名字?|更名)$/.exec(t)) || (!m[1] && !/檔/.test(m[2]) && !(inFiles() && /批次|一次|都|全部/.test(t)))) return null;
   const w = m[1] ? whichFiles(m[1], ctx, true) : { args: {} }; if (!w) return null; if (w.args.files || w.ask) return { args: w.args, score: 0.9, ask: [...(w.ask || []), { field: 'pattern', text: '要改成什麼名字？' }] }; return { args: w.args, score: 0.88 };
 }
 

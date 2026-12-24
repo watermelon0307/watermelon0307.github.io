@@ -6,11 +6,11 @@ import { addMonths, fmtDate, monthGrid, startOfMonth, today, WEEK, toDate } from
 import { canShareWithAI } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { Page, Btn, IconBtn, Icon, Input, Area, Chip, Field, Row, List, sheet, toast, pickObject, useNow, useDebounced, cx } from '../../core/ui.mjs';
-import { addMood, allMoods, byDay, contacts, HOTLINE, levelOf, LEVELS, shouldAsk, stayQuiet, timeText, WHY } from './data.mjs';
-import { Face } from './faces.mjs';
+import { Page, Btn, IconBtn, Icon, Input, Chip, sheet, toast, useNow, useDebounced, cx } from '../../core/ui.mjs';
+import { addMood, allMoods, byDay, levelOf, shouldAsk, stayQuiet, timeText, worried, WHY } from './data.mjs';
+import { Face, Faces } from './faces.mjs';
+import { CareCard, openContacts, openWrite } from './reach.mjs';
 
-export const Faces = ({ value, onPick, small }) => html`<div class=${cx('mo-faces', small && 'is-s')} role="group" aria-label="心情">${LEVELS.map((l) => html`<button type="button" key=${l.v} class=${cx(value === l.v && 'is-on', value && value !== l.v && 'is-off')} aria-pressed=${value === l.v} onClick=${() => onPick(l.v)}><${Face} v=${l.v} /><span>${l.name}</span></button>`)}</div>`;
 
 // 記下去以後才問原因和一句話，兩個都可以不理
 function Detail({ o, onDone }) {
@@ -44,25 +44,8 @@ const weekHead = () => { const first = toDate(monthGrid(startOfMonth(today())).f
 
 // 只問，不判斷：連續幾天低落時，問要不要寫下來或找人說話
 function Gentle({ list }) {
-  settings.get('mood.quiet', ''); if (!shouldAsk(list)) return null;
+  settings.get('mood.quiet', ''); const w = worried(list); if (w) return html`<${CareCard} kind=${w} write=${false} />`; if (!shouldAsk(list)) return null;
   return html`<section class="mo-ask"><p>這幾天好像比較辛苦。想寫下來，或找個人說說話嗎？</p><div class="cz-line"><${Btn} size="s" icon="pen-line" onClick=${openWrite}>寫下來</${Btn}><${Btn} size="s" icon="phone" onClick=${openContacts}>找人說話</${Btn}><${Btn} size="s" kind="plain" onClick=${stayQuiet}>先不用</${Btn}></div></section>`;
-}
-// 寫在心情紀錄裡，不寫進筆記，這樣芝芝和搜尋一樣看不到
-function openWrite() {
-  sheet(({ close }) => {
-    const now = allMoods().filter((o) => o.date === today()).at(-1), [v, setV] = useState(now?.value || null), [text, setText] = useState(now?.note || '');
-    const save = () => { if (now) store.update(now.id, { value: v, note: text }, { label: '寫下來' }); else addMood(v, { note: text }); toast('收在盒子裡了', { undo: true }); close(); };
-    return html`<div class="cz-form"><${Area} value=${text} onInput=${setText} rows=${8} placeholder="想寫什麼都可以" auto /><${Faces} small value=${v} onPick=${setV} /><${Btn} kind="primary" size="l" block disabled=${!v} onClick=${save}>${v ? '收起來' : '選一個最像現在的'}</${Btn}></div>`;
-  }, { title: '寫下來', icon: 'pen-line' });
-}
-const digits = (s) => String(s || '').replace(/[^\d+#*,]/g, '');
-function openContacts() { sheet(() => html`<${Contacts} />`, { title: '可以找的人', icon: 'phone', size: 's' }); }
-function Contacts() {
-  const list = contacts(), [add, setAdd] = useState(null), save = (x) => settings.set('mood.contacts', x);
-  const fromPeople = async (e) => { const p = await pickObject(e.currentTarget, { kinds: ['person'], title: '從人物裡挑' }); if (p) setAdd({ name: p.title || p.name || '', tel: p.phones?.[0]?.value || p.phones?.[0]?.number || (typeof p.phones?.[0] === 'string' ? p.phones[0] : '') }); };
-  return html`<div class="mo-who">${list.length > 0 && html`<${List}>${list.map((c) => html`<${Row} key=${c.id} icon="phone" title=${c.name} sub=${[c.tel, c.note].filter(Boolean).join('・')} end=${html`<a class="cz-btn is-soft is-s" href=${'tel:' + digits(c.tel)}><span>打電話</span></a>${/^09\d{8}$|^\+/.test(digits(c.tel)) && html`<a class="cz-btn is-soft is-s" href=${'sms:' + digits(c.tel)}><span>傳訊息</span></a>`}<${IconBtn} n="x" size="s" label=${'拿掉' + c.name} onClick=${() => save(list.filter((x) => x !== c))} />`} />`)}</${List}>`}
-    ${add ? html`<form class="cz-form" onSubmit=${(e) => { e.preventDefault(); if (!add.name.trim() || !digits(add.tel)) return toast('寫上名字和電話', { tone: 'warn' }); save([{ id: 'c' + Date.now().toString(36), name: add.name.trim(), tel: add.tel.trim(), note: '' }, ...list]); setAdd(null); }}><div class="cz-form-2"><${Field} label="名字"><${Input} value=${add.name} onInput=${(name) => setAdd({ ...add, name })} auto /></${Field}><${Field} label="電話"><${Input} type="tel" value=${add.tel} onInput=${(tel) => setAdd({ ...add, tel })} /></${Field}></div><${Btn} kind="primary" block type="submit">加進來</${Btn}></form>`
-    : html`<div class="cz-line"><${Btn} icon="user-plus" onClick=${() => setAdd({ name: '', tel: '' })}>加一個信任的人</${Btn}><${Btn} kind="plain" onClick=${fromPeople}>從人物裡挑</${Btn}>${!list.some((c) => c.id === HOTLINE.id) && html`<${Btn} kind="plain" onClick=${() => save([...list, HOTLINE])}>放回安心專線</${Btn}>`}</div>`}</div>`;
 }
 export default function Mood() {
   useNow(60000); const list = allMoods(), hidden = !canShareWithAI({ kind: 'health' }); usePlace({ title: '心情盒', ids: [] });

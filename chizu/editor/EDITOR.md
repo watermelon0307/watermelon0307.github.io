@@ -22,7 +22,8 @@ import { BlockEditor, BlockView, RichText, defineBlock, reviewEdit, reviewText }
 <RichText value onChange={(value, info)=>…} placeholder singleLine readOnly onEnter onEscape onLeave />   // 只有一段行內文字
 <Inline content />                          // 唯讀顯示一段行內 Markdown；整張卡片可以點時加 plain，裡面的連結就不搶
 outlineOf(blocks)→大綱　statsOf(blocks)→{ words, chars, blocks, tasks, done, minutes }
-defineBlock({ type, name, group, icon, keywords, text, make()→欄位, View({ block, update, api, readOnly, selected }), toText(block), menu?, turnInto?, from?, variants?, when? })    // 其他模組可以加自己的區塊；完整說明在 registry.mjs 開頭
+defineBlock({ type, name, group, icon, keywords, text, make()→欄位, View({ block, update, api, readOnly, selected }), toText(block), menu?, turnInto?, from?, variants?, when?, still? })    // 其他模組可以加自己的區塊；完整說明在 registry.mjs 開頭
+// still(block, 整則的區塊) → 一般區塊的陣列：連到別的東西的「活的」區塊（試算表、簡報、小應用）離開芝芝時要變成什麼；沒寫的，匯出就是空白。匯出、分享、列印、快照都先過 editor/still.mjs 的 stillBlocks(blocks)
 reviewEdit({ title, before, after })→Promise<blocks|null>     reviewText({ title, before, after })→Promise<string|null>          // 芝芝改內容：差異預覽，逐段接受或拒絕
 ```
 - 打字要像一般編輯器一樣順：輸入法（注音、倉頡、拼音組字中不可以被打斷）、貼上（純文字、HTML、Markdown、圖片、檔案、網址）、跨區塊選取與刪除、Enter／Backspace／Tab 的合併與縮排、方向鍵跨區塊移動、復原。

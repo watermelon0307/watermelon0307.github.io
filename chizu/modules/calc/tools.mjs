@@ -17,13 +17,16 @@ async function solve(text) {
   if (last?.kind === 'value') return { text: `${text.includes('\n') ? '' : text.trim() + ' ＝ '}${last.display}`, value: last.value?.n ?? last.value ?? null, rows: rows.map((r) => r.display || r.error) };
   throw new Error(last?.error || (sum.error && !sum.error.startsWith('看不懂') ? sum.error : '') || '看不懂這條算式。可以寫成「1200 * 3」「1200 打 85 折」「300 是 1200 的幾 %」。');
 }
-const place = (word) => findCity(word) || (/^[A-Z][A-Za-z_]+\/[A-Za-z_/]+$/.test(word || '') ? { tz: word } : null);
+function place(word) {
+  const found = findCity(word) || (/^[A-Z][A-Za-z_]+\/[A-Za-z_/]+$/.test(word || '') ? { tz: word } : null); if (!found) throw new Error(`不認得「${word}」是哪個城市，換附近的大城市試試，例如東京、倫敦、紐約。`);
+  return found;
+}
 
 function zoneAnswer({ from, to, time, date }) {
-  const a = from ? place(from) : { tz: localTz() }, b = place(to); if (!b) throw new Error(`不認得「${to}」是哪個城市，換附近的大城市試試，例如東京、倫敦、紐約。`);
+  const a = from ? place(from) : { tz: localTz() }, b = place(to);
   const clock = time ? readClock(time) || (/^\d\d:\d\d$/.test(time) ? time : null) : hm(new Date()), day = date || today(); if (!clock) throw new Error('看不懂時間，寫成「15:00」或「下午三點」。');
-  const r = shiftZone(day, clock, a.tz, b.tz), there = `${r.days ? (r.days > 0 ? '隔天 ' : '前一天 ') : ''}${r.time}`, on = date && date !== today() ? `${+date.slice(5, 7)}/${+date.slice(8, 10)} ` : '', name = cityOf(b.tz).name, here = cityOf(a.tz).name;
-  return { message: time ? `${on}${here} ${clock} 的時候，${name}是${there}（比${here}${offsetText(r.diff)}）。` : `${name}現在是${there}，比${here}${offsetText(r.diff)}。`, data: { from: a.tz, to: b.tz, time: r.time, date: r.date } };
+  const r = shiftZone(day, clock, a.tz, b.tz), there = `${r.days ? (r.days > 0 ? '隔天' : '前一天') : ''} ${r.time}`, on = date && date !== today() ? `${+date.slice(5, 7)}/${+date.slice(8, 10)} ` : '', name = cityOf(b.tz).name, here = cityOf(a.tz).name, gap = `${r.diff ? '比' : '和'}${here}${offsetText(r.diff)}`;
+  return { message: time ? `${on}${here} ${clock} 的時候，${name}是${there}（${gap}）。` : `${name}現在是${there}，${gap}。`, data: { from: a.tz, to: b.tz, time: r.time, date: r.date } };
 }
 
 // 「美金換台幣」「日圓匯率多少」：沒說數字就當 1

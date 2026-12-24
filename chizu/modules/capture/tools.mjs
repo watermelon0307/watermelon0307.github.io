@@ -107,7 +107,12 @@ export async function suggest(item, text) {
     brief: l.map((x) => [x.data.title, x.when].filter(Boolean).join('，')).join('；'),
   };
 }
-export async function compressImage({ file, format = 'webp', quality = 80, max_side = 0, max_kb = 0 }) {
+export async function compressImage({ file, format = 'webp', quality = 80, max_side = 0, max_kb = 0, pick }, ctx) {
+  if (pick && !file) {
+    const open = '#/capture/convert' + (max_kb ? `?kb=${max_kb}` : '');
+    if (ctx?.said) (await import('../../core/router.mjs')).go(open);
+    return { message: '選要壓小的圖片，可以一次很多張。圖不會離開這台裝置。', open };
+  }
   const { squeeze, EXT } = await import('./convert.mjs'),
     { readImage, freeImage } = await import('../toolbox/logic/canvas.mjs'),
     { addShot } = await import('./data.mjs'),

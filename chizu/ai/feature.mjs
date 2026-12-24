@@ -31,14 +31,16 @@ const PLAIN = '整理 新增 建立 打開 開始 檢查 記下 記一 放進 �
 // 「掃 QR、條碼」「換背景與桌布」也有人只說前半
 const namesOf = (f) => [f.title, ...(/[、與和或]/.test(f.title) && size(f.title.split(/[、與和或]/)[0]) > 2 ? [f.title.split(/[、與和或]/)[0]] : [])];
 
+// 「寫年度報告」「交年度報告」：只在功能的名字前面加一個動詞、又沒有請芝芝幫忙，是自己要做的事；「看、打開」才是要用那個功能
+const OWN = /^(?:我?(?:要|得|該|想)?(?:去|來|先)?)(寫|做|交|趕|補|改|印|送|弄|準備|完成|檢查|搞定)(?!一|好|出)/, ASKED = /^(?:芝芝|請|幫|麻煩|拜託|可以|能)/;
 /** 就是在說這個功能 → { kind:'command'｜'tool', id, title, icon, it }｜null。打得出畫面的指令優先，同樣符合時挑名稱最長的 */
 export function featureOf(text) {
-  const s = core(text) || tidy(text).trim(), whole = tidy(text).replace(/\s+/g, ''), open = /^(?:請|幫我)?(?:打開|開啟|切到|叫出)/.test(text.trim()); if (size(whole) < 2 || size(s) > 14) return null; let best = null;
+  const s = core(text) || tidy(text).trim(), whole = tidy(text).replace(/\s+/g, ''), open = /^(?:請|幫我)?(?:打開|開啟|切到|叫出)/.test(text.trim()), own = !ASKED.test(text.trim()) && foldText(OWN.exec(text.trim())?.[1] || ''); if (size(whole) < 2 || size(s) > 14) return null; let best = null;
   const take = (f, p) => { if (!best || p > best.p) best = { ...f, p }; };
   for (const f of all()) {
     if (tidy(f.title).replace(/\s+/g, '') === whole) { take(f, 1000 + (f.kind === 'command' ? 1 : 0)); continue; }          // 一字不差
     if (open && f.kind === 'command' && tidy(f.keywords).split(/\s+/).some((k) => size(k) > 1 && k === s)) take(f, 15);        // 「打開聚光燈」：說的是別名
-    for (const name of namesOf(f)) { const c = cover(name, text); if (c.hit < 2 || c.miss > 0 || c.extra > (c.hit >= 4 ? 1 : 0)) continue; take(f, c.hit * 10 - c.extra * 6 + (f.kind === 'command' ? 1 : 0)); }
+    for (const name of namesOf(f)) { const c = cover(name, text); if (c.hit < 2 || c.miss > 0 || c.extra > (c.hit >= 4 ? 1 : 0) || (own && c.extra && !c.got.some((g) => g.includes(own)))) continue; take(f, c.hit * 10 - c.extra * 6 + (f.kind === 'command' ? 1 : 0)); }
   }
   return best;
 }

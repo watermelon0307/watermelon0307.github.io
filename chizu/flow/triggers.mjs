@@ -15,7 +15,8 @@ const duty = () => import('./engine/duty.mjs');
 
 /** 接下來什麼時候會執行 → [ISO]。until：只看幾天內。跟著日程、待辦走的也算得出來；其他事件類是空的 */
 export function nextRuns(flow, { count = 5, from = nowISO(), until } = {}) {
-  return timesOf(flow, { from, count, until: until ? toISO(new Date(Date.parse(from) + until * 86400000)) : null });
+  const list = timesOf(flow, { from, count, until: until ? toISO(new Date(Date.parse(from) + until * 86400000)) : null });
+  return list.map((at) => toISO(new Date(at)));                                       // 流程可以各用各的時區；給出去的一律是這台裝置的時差，才能放在一起排
 }
 
 const WEEK = ['', '一', '二', '三', '四', '五', '六', '日'], NAMES = { manual: '你按的時候', voice: '說出口令時', hotkey: '按快捷鍵時', 'note.created': '新增筆記時', 'note.updated': '筆記更新時', 'task.created': '新增待辦時', 'task.done': '完成待辦時', 'task.due': '待辦快到期時', 'event.start': '日程開始前', 'event.end': '日程結束時', 'event.done': '日程標記完成時', 'file.added': '新增檔案時', 'record.changed': '資料庫變動時', mail: '收到新信時', webhook: '收到外部資料時', rss: '有新文章時', github: 'GitHub 有動態時', location: '到達或離開某個地方時', nfc: '靠近 NFC 標籤時', device: '裝置狀態改變時', 'app.open': '打開芝芝時', 'flow.done': '另一條流程跑完時' };
@@ -38,6 +39,7 @@ export async function setEnabled(flowId, on) {
     if (flow.trigger.type === 'once' && Date.parse(flow.trigger.at) <= Date.now()) throw Object.assign(new Error(`設定的時間已經過了（現在是 ${hm()}），請換一個之後的時間。`), { code: 'invalid', problems: [{ level: 'error', node: 'trigger', field: 'at', text: '時間已經過了' }] });
     const perms = neededPermissions(flow).filter((p) => !(flow.granted || []).includes(p)); if (perms.length) throw Object.assign(new Error(`還有 ${perms.length} 項權限要你允許，才能啟用。`), { code: 'permission', perms });
   }
+  if (on && flow.trigger.type === 'file.added') await (await duty()).filesFromNow(flow);
   const next = store.update(flowId, { enabled: !!on, enabledAt: on ? nowISO() : null }, { label: on ? `啟用「${flow.title}」` : `暫停「${flow.title}」` });
   if (!on && missed.peek().some((m) => m.flowId === flowId)) await skipMissed([{ flowId }]); return next;
 }
@@ -45,11 +47,13 @@ export async function setEnabled(flowId, on) {
 /** 開機呼叫一次：好幾個分頁只有一頁會負責排程；沒跑完的也在這時候接著跑 */
 export async function startFlows() { await ready; await (await duty()).startDuty(); }
 
-/** 補做錯過的：每一條最多補最近那一次 → 每一次執行的把手 */
+// 從清單上拿走這幾條 → 拿走的那幾筆。已經不在清單上的（連按兩下、別頁先按了）就沒有
+const takeLate = (list, setMissed) => { const ids = new Set([].concat(list).map((m) => m.flowId)), mine = missed.peek().filter((m) => ids.has(m.flowId)); if (mine.length) setMissed(missed.peek().filter((m) => !ids.has(m.flowId))); return mine; };
+/** 補做錯過的：每一條最多補最近那一次，而且同一次只會做一遍 → 每一次執行的把手 */
 export async function runMissed(list = missed.peek()) {
-  const { fire, setMissed } = await duty(), ids = [...new Set([].concat(list).map((m) => m.flowId))], mine = ids.map((id) => missed.peek().find((m) => m.flowId === id) || [].concat(list).findLast?.((m) => m.flowId === id) || { flowId: id, at: nowISO() });
-  setMissed(missed.peek().filter((m) => !ids.includes(m.flowId))); const got = await Promise.all(mine.map((m) => fire(m.flowId, { source: 'schedule', data: { ...m.data, at: m.at, late: true }, key: null, at: m.at, force: true }))); return got.filter(Boolean);
+  const { fire, setMissed, lateKey } = await duty(), mine = takeLate(list, setMissed);
+  const got = await Promise.all(mine.map((m) => fire(m.flowId, { source: 'schedule', data: { ...m.data, at: m.at, late: true }, key: lateKey(m), at: m.at, force: true }))); return got.filter(Boolean);
 }
-/** 這幾條不用補了 */
-export async function skipMissed(list = missed.peek()) { const { setMissed } = await duty(), ids = new Set([].concat(list).map((m) => m.flowId)); setMissed(missed.peek().filter((m) => !ids.has(m.flowId))); }
+/** 這幾條不用補了，之後也不會再拿出來問 */
+export async function skipMissed(list = missed.peek()) { const { setMissed, letGo } = await duty(); await Promise.all(takeLate(list, setMissed).map(letGo)); }
 link({ blankFlow, nextRuns, describeTrigger });                                      // 物件清單上的「每天 07:00」從這裡來

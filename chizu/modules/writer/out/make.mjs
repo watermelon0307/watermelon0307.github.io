@@ -26,7 +26,7 @@ export const partsFor = (book, partId, opt) => sectionsOf(book, partsOf(book.id)
 export async function makeFile(book, format, { partId, pics, ...o } = {}) {
   const opt = { ...defaultsFor(book), ...o }, sections = partsFor(book, partId, opt), title = bookName(book), named = { ...book, title }, name = fileName(partId && sections[0]?.title ? `${title} ${sections[0].title}` : title) + '.' + (FORMATS.find((f) => f.id === format)?.ext || format), pic = pics || (['docx', 'epub', 'html'].includes(format) ? await loadPictures(book, sections) : null); let data;
   if (!sections.some((s) => s.blocks.some((b) => (b.content || '').trim() || b.blobId || b.rows)) && format !== 'json') throw new Error('還沒有內容可以匯出。');
-  if (format === 'docx') { const { bookDocx } = await import('./docx.mjs'); data = bookDocx(named, sections, { ...opt, images: Object.fromEntries(pic.files) }); }
+  if (format === 'docx') { const { bookDocx } = await import('./docx.mjs'); data = bookDocx(named, sections, { ...opt, ...opt.sheet, images: Object.fromEntries(pic.files) }); }
   else if (format === 'epub') { const { bookEpub } = await import('./epub.mjs'); data = bookEpub(named, sections, { author: opt.author, vertical: opt.vertical, cover: pic.files.get(book.cover) || await paintCover(named), images: pic.files }); }
   else if (format === 'txt') { const { toPlain, cutPosts, WAYS } = await import('./text.mjs'), way = WAYS.find((w) => w.id === opt.way) || WAYS[0], t = toPlain(sections, way.opts); data = way.opts.cut ? cutPosts(t, opt.chars || way.opts.cut).join('\n\n──────\n\n') : t; }
   else if (format === 'md') { const { blocksToMd } = await import('../../../fmt/md.mjs'); data = blocksToMd({ title, blocks: joined(sections) }); }

@@ -84,3 +84,6 @@
 .ge-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; } .ge-two .cz-sel { width: 100%; } .ge-voice { display: flex; align-items: center; gap: 8px; } .ge-voice > :first-child { flex: 1; min-width: 0; } .ge-set .cz-sec > :not(header) + :is(.cz-field:not(.is-row), .ge-two) { margin-top: 16px; } .ge-set .cz-opts + .ge-hmm, .ge-set .ge-two + .ge-hmm, .ge-info .cz-field + .ge-hmm { margin-top: 8px; }
 /* 有圖片時，按鈕下面說清楚圖會不會送出去 */
 .ge-look { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 10px 4px 0; font-size: var(--fs-s); color: var(--ink-2); } .ge-look p { display: flex; align-items: center; gap: 8px; line-height: 1.6; } .ge-look .cz-link { min-height: 40px; display: inline-flex; align-items: center; }
+.ge-doors button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* 從筆記開始：挑要做成什麼 */
+.ge-from form { display: flex; gap: 8px; margin-top: 12px; } .ge-from form > :first-child { flex: 1; min-width: 0; } .ge-from > p { margin-top: 14px; color: var(--ink-3); font-size: var(--fs-s); }

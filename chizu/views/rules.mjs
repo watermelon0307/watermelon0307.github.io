@@ -6,6 +6,7 @@ import { isEmpty, isReadonly, toText } from './fields.mjs';
 
 const RANGED = ['number', 'currency', 'percent', 'duration'], KEYED = ['text', 'number', 'url', 'email', 'phone', 'currency', 'date', 'location'];
 export const canRange = (f) => RANGED.includes(f.type), canUnique = (f) => KEYED.includes(f.type);
+export const canAsk = (f) => !f.main && !f.hidden && !isReadonly(f) && !['vote', 'json'].includes(f.type);      // 人填得了的：票數從零開始，JSON 不是給人用手填的
 const bound = (v) => (v === '' || v === null || v === undefined || Number.isNaN(+v) ? null : +v);
 export const hasRange = (f) => canRange(f) && (bound(f.min) !== null || bound(f.max) !== null);
 export const inRange = (f, v) => !canRange(f) || typeof v !== 'number' || ((bound(f.min) === null || v >= bound(f.min)) && (bound(f.max) === null || v <= bound(f.max)));

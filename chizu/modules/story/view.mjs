@@ -7,10 +7,13 @@ import { Chizu } from '../../mascot/index.mjs';
 import { Gone, Lazy } from '../home/life/kit.mjs';
 import { KINDS, clock, create, get, list, secondsOf, urlOf } from './data.mjs';
 import { ShotThumb, StoryMap, stats } from './thumb.mjs';
+import { Line } from './progress.mjs';
+import { finalText, isFinal } from './state.mjs';
+import { stageName } from './stage.mjs';
 
 const work = (o) => (o.workId ? store.get(o.workId)?.title : '') || '';
-const sub = (o) => { if (o.kind === 'story') { const n = stats(o); return `${n.parts} 段・${n.ends} 個結局`; } return o.kind === 'shots' ? `${(o.shots || []).length} 格・${clock(secondsOf(o))}` : `${(o.layers || []).length} 個圖層・${o.length} 秒`; };
-function Card({ o }) { return html`<a class="ju-card" href=${urlOf(o)}><span class=${'ju-card-p k-' + o.kind}>${o.kind === 'story' ? html`<${StoryMap} s=${o} />` : o.kind === 'shots' ? (o.shots || []).slice(0, 4).map((x) => html`<${ShotThumb} key=${x.id} shot=${x} ratio="16:9" />`) : o.thumb ? html`<${ShotThumb} shot=${o} ratio=${`${o.w}:${o.h}`} />` : html`<${Icon} n="film" size=${30} />`}</span><b>${o.title}</b><small>${[work(o), sub(o)].filter(Boolean).join('・')}</small></a>`; }
+const sub = (o) => { if (o.kind === 'story') { const n = stats(o); return `${n.parts} 段・${n.ends} 個結局`; } return o.kind === 'shots' ? `${(o.shots || []).length} 格・${clock(secondsOf(o))}` : `${(o.layers || []).length} 個圖層・${o.length} 秒${o.stage ? `・${stageName(o.stage)}` : ''}`; };
+function Card({ o }) { return html`<a class="ju-card" href=${urlOf(o)}><span class=${'ju-card-p k-' + o.kind}>${o.kind === 'story' ? html`<${StoryMap} s=${o} />` : o.kind === 'shots' ? (o.shots || []).slice(0, 4).map((x) => html`<${ShotThumb} key=${x.id} shot=${x} ratio="16:9" />`) : o.thumb ? html`<${ShotThumb} shot=${o} ratio=${`${o.w}:${o.h}`} />` : html`<${Icon} n="film" size=${30} />`}<${Line} o=${o} /></span><b>${o.title}</b><small>${[isFinal(o) && finalText(o), work(o), sub(o)].filter(Boolean).join('・')}</small></a>`; }
 function Home() {
   const pane = usePane(), make = (kind) => pane.go(urlOf(create(kind))), [only, setOnly] = useState(''), groups = [['story', '劇情'], ['shots', '分鏡'], ['motion', '動畫']].map(([k, name]) => [k, name, list(k)]).filter(([, , l]) => l.length), any = groups.length > 0, all = groups.flatMap(([, , l]) => l).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), shown = groups.some(([k]) => k === only) ? all.filter((o) => o.kind === only) : all;
   const add = (e) => menu(e.currentTarget, [...Object.entries(KINDS).map(([k, i]) => ({ label: i.name, icon: i.icon, run: () => make(k) })), '-', { label: '匯入 Twine 的 Twee 檔', icon: 'file-up', run: async () => (await import('./editor.mjs')).importTwee(null, (o) => pane.go(urlOf(o))) }, { label: '貼上劇本，拆成分鏡', icon: 'text-cursor-input', run: async () => { const o = await (await import('./script-in.mjs')).pasteScript(); if (o) pane.go(urlOf(o)); } }]);

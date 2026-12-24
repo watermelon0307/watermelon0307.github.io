@@ -6,7 +6,7 @@ import { sheet, loadCSS, toast } from '../../../core/ui.mjs';
 import { nameOf } from '../data.mjs';
 loadCSS(new URL('./style.css', import.meta.url).href);
 
-/** 打開分享。way 可以直接到某一種：image、qr */
+/** 打開分享。way 可以直接到某一種：image、qr、pdf */
 export async function openShare(ids, way = null) {
   const list = [].concat(ids).filter((id) => store.peek(id)); if (!list.length) { toast('先選一則筆記再分享'); return null; }
   try { const { Share } = await import('./sheet.mjs'); return sheet(({ close }) => html`<${Share} ids=${list} start=${way} close=${close} />`, { title: '分享', sub: list.length > 1 ? `${list.length} 則筆記` : nameOf(store.peek(list[0])), size: 'm' }); } catch (e) { console.error(e); toast('分享沒有載入成功，檢查一下網路再試。', { tone: 'bad' }); return null; }

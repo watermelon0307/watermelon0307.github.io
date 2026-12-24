@@ -75,7 +75,7 @@ export function tasksOn(date = today()) {
   }
   for (const k of ['late', 'due', 'plan', 'doing']) out[k].sort(byUrgency); return out;
 }
-export const openTasks = (date) => { const t = tasksOn(date); return [...t.late, ...t.due, ...t.plan, ...t.doing]; };
+export const openTasks = (date) => { const t = tasksOn(date); return [...t.late, ...t.due, ...t.plan, ...t.doing].filter((x) => !x.someday); };   // 「將來也許」的不算在今天
 export const isLate = (t, d = today()) => open(t) && !!t.due && t.due < d;
 export const childrenOf = (id) => store.all('task').filter((t) => t.parentId === id).sort((a, b) => (a.order || 0) - (b.order || 0));
 

@@ -80,7 +80,7 @@ function Split({ id, picked, levels, close }) {
 // ---------- 匯出、匯入 ----------
 export async function askExport(anchor, ids) {
   const { FORMATS, exportNotes } = await import('./files.mjs');
-  const run = async (f) => { const stop = toast('正在準備檔案…', { ms: 60000 }); try { const name = await exportNotes(ids, f.id); stop(); if (name) toast(`存成「${name}」了`); } catch (e) { stop(); fail(e); } };
+  const run = async (f) => { if (f.id === 'pdf') return (await import('./share/index.mjs')).openShare(ids, 'pdf'); const stop = toast('正在準備檔案…', { ms: 60000 }); try { const name = await exportNotes(ids, f.id); stop(); if (name) toast(`存成「${name}」了`); } catch (e) { stop(); fail(e); } };
   return menu(anchor, FORMATS.map((f) => ({ label: f.name, hint: f.desc, icon: f.icon, run: () => run(f) })), { title: '匯出成' });
 }
 export async function importHere(files, where = {}) {
@@ -132,7 +132,7 @@ function LockForm({ id, close }) {
   return html`<form class="cz-form nt-lockf" onSubmit=${run}><p>鎖著的時候，搜尋和芝芝都看不到內容。標題還是看得到；裡面的圖片和檔案不會加密。</p>
     <${Field} label="密碼"><${Input} type="password" auto autocomplete="new-password" value=${a} onInput=${(v) => { setA(v); setErr(''); }} /></${Field}>
     <${Field} label="再輸入一次" error=${err}><${Input} type="password" autocomplete="new-password" value=${b} onInput=${(v) => { setB(v); setErr(''); }} /></${Field}>
-    <p class="nt-warn"><${Icon} n="triangle-alert" />密碼忘記就打不開了，沒有人能幫你救回來。之前的版本紀錄也會清掉。</p>
+    <p class="nt-warn"><${Icon} n="triangle-alert" />密碼忘記就打不開了，沒有人能幫你救回來。之前的版本紀錄和快照也會清掉。</p>
     <footer><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" type="submit" busy=${busy}>上鎖</${Btn}></footer></form>`;
 }
 

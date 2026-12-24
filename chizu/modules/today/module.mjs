@@ -2,7 +2,7 @@ import { defineModule } from '../../core/registry.mjs';
 
 const W = (id, title, desc, icon, sizes, more) => ({ id: 'today.' + id, title, desc, icon, sizes, load: () => import('./widgets.mjs').then((m) => m[id]), ...more });
 export default defineModule({
-  id: 'today', name: '今日', en: 'Today', icon: 'sun', tint: 'cheese', group: 'core', order: 1, required: true, base: import.meta.url, desc: '一眼看完今天：待辦、日程和你排的小工具', keywords: '首頁 主頁 簡報 小工具 widget',
+  id: 'today', name: '今日', alias: ['首頁', '主頁', '今日頁'], en: 'Today', icon: 'sun', tint: 'cheese', group: 'core', order: 1, required: true, base: import.meta.url, desc: '一眼看完今天：待辦、日程和你排的小工具', keywords: '首頁 主頁 簡報 小工具 widget',
   widgets: [
     W('tasks', '今天的待辦', '今天到期、過期和正在做的', 'check-circle', ['s', 'm', 'l']),
     W('schedule', '今天的日程', '時間、地點和中間的空檔', 'calendar-blank', ['s', 'm', 'l']),

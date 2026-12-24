@@ -27,7 +27,7 @@ export function WorldMap({ w }) {
   return html`<${Board} key=${map.id} w=${w} map=${map} maps=${maps} pick=${setId} add=${add} blank=${blank} />`;
 }
 function Board({ w, map, maps, pick, add, blank }) {
-  const pane = usePane(), host = useRef(), s = useRef(), scale = useRef(1), list = loreOf(w.id).filter((l) => ['place', 'group', 'event', 'item'].includes(l.type)), now = useRef(list), [sel, setSel] = useState(null), cur = sel && lore.get(sel); now.current = list;
+  const pane = usePane(), host = useRef(), s = useRef(), scale = useRef(1), list = loreOf(w.id).filter((l) => ['place', 'nation', 'civ', 'group', 'event', 'item'].includes(l.type)), now = useRef(list), [sel, setSel] = useState(null), cur = sel && lore.get(sel); now.current = list;
   useEffect(() => {
     const x = s.current = createSurface(host.current, {
       doc: docOf(map, now.current), label: `${map.name}的地圖`, hotkeys: false, grid: null, snap: false, minZoom: 0.15, maxZoom: 4, blankDrag: 'pan', connect: false, insets: { top: 16, right: 16, bottom: 90, left: 16 }, loadImage: (n) => (n.data.blobId ? blobs.blob(n.data.blobId) : n.data.src),

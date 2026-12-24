@@ -27,13 +27,14 @@ export const relDay = (d) => { const n = diffDays(today(), d); return n === 0 ? 
 export function byDay(list, days) { const m = new Map(days.map((d) => [d, []])); for (const i of list) for (const d of days) if (d >= i.from && d <= i.to) m.get(d).push(i); return m; }
 
 // ---------- 點開與選單 ----------
+const WORK_AT = { project: '#/creator/w/', record: '#/creator/deals/' };              // 作品在創作工坊有自己的頁；委託打開那一筆，不是資料庫的表格
 export function openItem(item, el) {
   if (justDragged() || justSwiped()) return;
   if (item.type === 'event' || item.type === 'block') openEvent(item.occ, el);
   else if (item.type === 'due') menu(el, dueMenu(item.task), { title: item.title });
   else if (item.type === 'stack') openStack(item, el);
-  else if (item.type === 'birthday' || item.type === 'mark') openObject(item.person || item.mark);
-  else if (item.type === 'work') item.work.kind === 'project' ? go('#/creator/w/' + item.work.id) : openObject(item.work);
+  else if (item.type === 'birthday' || item.type === 'mark') openObject(item.page || item.person || item.mark);
+  else if (item.type === 'work') WORK_AT[item.work.kind] ? go(WORK_AT[item.work.kind] + item.work.id) : openObject(item.work);
   else go('#/habits');
 }
 /** 疊在一起的那一格：先列出裡面幾件，點了再看詳細 */
@@ -57,12 +58,13 @@ export function itemMenu(item, at) {
 // ---------- 搬移 ----------
 export const canMove = (i) => !!i && !i.locked && ['event', 'block', 'due'].includes(i.type);
 const saved = (text) => toast(text, { undo: true, icon: 'calendar-check' });
-/** 移到別天，時刻不變 */
-export async function moveDays(item, n) {
-  if (!n) return null; if (item.type === 'due') return moveDue(item.task, n);
-  const o = item.occ, tz = calTz(), shift = (iso) => { const z = isoToZoned(iso, tz); return zonedToISO(addDays(z.date, n), z.time, tz); };
-  return moveEvent(o, o.allDay ? { startAt: addDays(o.startAt, n), endAt: addDays(o.endAt, n), allDay: true } : { startAt: shift(o.startAt), endAt: shift(o.endAt), allDay: false });
+/** 這一次往後 n 天、時刻不變，是什麼時候 */
+export function daysLater(o, n) {
+  if (o.allDay) return { startAt: addDays(o.startAt, n), endAt: addDays(o.endAt, n), allDay: true };
+  const tz = calTz(), shift = (iso) => { const z = isoToZoned(iso, tz); return zonedToISO(addDays(z.date, n), z.time, tz); }; return { startAt: shift(o.startAt), endAt: shift(o.endAt), allDay: false };
 }
+/** 移到別天，時刻不變 */
+export async function moveDays(item, n) { return !n ? null : item.type === 'due' ? moveDue(item.task, n) : moveEvent(item.occ, daysLater(item.occ, n)); }
 function moveDue(t, n) {
   const k = t.due ? 'due' : 'start', day = addDays(t[k], n), next = store.update(t.id, { [k]: day }, { label: '改待辦的日期' });
   saved(`「${titleOf(t)}」改到 ${fmtRelDay(day)}`); return next;

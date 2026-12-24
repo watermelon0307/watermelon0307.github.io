@@ -3,7 +3,7 @@ import { store } from '../../core/store.mjs';
 import { today } from '../../core/time.mjs';
 import { loadCSS, toast } from '../../core/ui.mjs';
 import { addMood, allMoods } from './data.mjs';
-import { Faces } from './view.mjs';
+import { Faces } from './faces.mjs';
 loadCSS(new URL('./style.css', import.meta.url).href);
 export function Tap() {
   const last = allMoods().filter((o) => o.date === today()).at(-1), [id, setId] = useState(last?.id), o = id && store.get(id), live = o && !o.deletedAt ? o : null;

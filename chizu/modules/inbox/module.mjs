@@ -7,15 +7,19 @@ import { go } from '../../core/router.mjs';
 
 const fresh = () => store.where('inbox', (o) => o.state === 'new' && !(o.remindAt && Date.parse(o.remindAt) > Date.now()), { archived: false });
 
+// 選過一次字，才需要手機上那顆「收進收件箱」
+const picked = () => new Promise((ok) => { const see = () => { if (getSelection()?.isCollapsed !== false) return; document.removeEventListener('selectionchange', see); ok(); }; document.addEventListener('selectionchange', see); });
+
 export default defineModule({
   id: 'inbox', name: '收件箱', en: 'Inbox', icon: 'tray', tint: 'caramel', group: 'core', order: 2, base: import.meta.url, desc: '想到什麼先丟進來，晚一點再整理', keywords: '收集 腦袋清空 靈感',
   badge: () => fresh().length || null,
   commands: [
     { id: 'inbox.dump', title: '腦袋清空', icon: 'brain', keywords: '倒出來 整理思緒 brain dump', run: () => go('#/inbox/dump') },
     { id: 'inbox.all', title: '一次整理收件箱', icon: 'magic-wand', when: () => fresh().length > 0, run: () => go('#/inbox/all') },
-    { id: 'inbox.grab', title: '收藏選取的文字', icon: 'text-cursor', keys: 'alt+s', keywords: '採集 選取', async run() { const { toast } = await import('../../core/ui.mjs'), t = String(getSelection?.() || '').trim(); if (!t) return toast('先選一段文字，再按 Alt+S'); const { runTool } = await import('../../core/registry.mjs'), r = await runTool('add_inbox', { text: t, from: 'capture' }, { source: 'user' }); toast(r.message, { undo: r.undoId, icon: 'tray' }); } }
+    { id: 'inbox.grab', title: '收藏選取的文字', icon: 'text-cursor', keys: 'alt+s', keywords: '採集 選取', async run() { const { toast } = await import('../../core/ui.mjs'), t = String(getSelection?.() || '').trim(); if (!t) return toast('先選一段文字，再按 Alt+S'); return (await import('./grab.mjs')).grab(t); } }
   ],
   tools: () => import('./late.mjs').then((m) => m.tools),
+  slots: { overlay: { load: () => picked().then(() => import('./grab.mjs')) } },
   settings: [{ id: 'inbox', title: '收件箱', icon: 'tray', order: 14, load: () => import('./settings.mjs') }],
   samples({ create }) {
     create('inbox', { type: 'text', content: '週五前把素材整理好寄給小安', from: 'manual' }); create('inbox', { type: 'text', content: '紫色光從腳底往上亮，像水面的反光。可以用在主城晚上的傳送點。', from: 'voice', title: '' });

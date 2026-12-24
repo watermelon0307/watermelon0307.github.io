@@ -64,6 +64,7 @@ export class Keys {
     // Tab 走到最後一個節點時，先把焦點放到這裡，瀏覽器接著就會走到畫布外面的下一個元件
     this.end = document.createElement('span');
     this.end.tabIndex = -1; this.end.className = 'cv-end'; root.append(this.end);
+    if (s.opts.page) on(document, 'keydown', this.fromPage, { capture: true });
     on(root, 'keydown', this.down); on(root, 'keyup', this.up); on(root, 'pointerdown', () => { this.walking = false; this.settle(); }, { capture: true });
     // 複製貼上要聽 document：沒有選到文字時，各家瀏覽器把事件發在不同的元素上
     for (const name of ['copy', 'cut', 'paste']) on(document, name, this[name]);
@@ -73,6 +74,20 @@ export class Keys {
 
   // 現在鍵盤是不是歸畫布管
   mine() { const a = document.activeElement, { root, edit } = this.s; return !edit && !!a && root.contains(a) && !a.closest('.cv-ui') && !a.closest(TYPING); }
+
+  // 整頁就是這張畫布（opts.page）而焦點還沒進來：把按鍵轉給畫布。Tab 留給瀏覽器，才走得到標題和側欄
+  fromPage = (e) => {
+    const { s } = this, { root } = s, at = e.target, combo = comboOf(e);
+    if (e.defaultPrevented || e.isComposing || s.edit || !this.loose(at, combo) || /^(Tab|Control|Shift|Alt|Meta|CapsLock|F\d+)$/.test(e.key) || !s.opts.page()) return;
+    if (/^mod\+[cx]$/.test(combo) && String(getSelection())) return;                                   // 選了頁面上的字，是要複製那些字
+    const back = combo === 'mod+z', again = combo === 'mod+shift+z' || combo === 'mod+y'; if ((back || again) && !s.history?.[back ? 'canUndo' : 'canRedo']) return; // 畫布自己沒有可以復原的，交給整個 App
+    root.focus({ preventScroll: true, focusVisible: false }); const copy = new KeyboardEvent('keydown', e); root.dispatchEvent(copy); if (copy.defaultPrevented) { e.preventDefault(); e.stopPropagation(); }
+  };
+  // 焦點沒有落在任何東西上；或剛按過這一頁工具列的按鈕，按的又是按鈕用不到的鍵
+  loose(at, combo) {
+    const { root } = this.s; if (at === document.body || at === document.documentElement || (at.contains(root) && at !== root)) return true;
+    return !!at.closest('button') && !!at.closest('[role=toolbar]')?.parentElement?.closest('.sh-cell, body')?.contains(root) && !!root.closest('.sh-cell, body') && /^(mod\+.+|Delete|Backspace)$/.test(combo);
+  }
 
   down = (e) => {
     const { s } = this;

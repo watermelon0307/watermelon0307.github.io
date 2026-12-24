@@ -1,5 +1,5 @@
 // 執行前先給人看的預覽。工具的 preview() 可以回：
-//   文字；[{ title, before, after }]；{ text, changes（或 rows）, items:[物件 id 或 { title, sub, icon }] }
+//   文字；[{ title, before, after }]；{ text, changes（或 rows）, items:[物件 id 或 { title, sub, icon }] }；{ none:'這段時間沒有排事情，不用動。' }＝算過了，沒有東西要改（runTool 會直接說這句，不問也不執行）
 // 不管回哪一種，這裡都整理成 { text, changes:[{ title, field, from, to, note }], items }，聊天、語音、按鈕、小隊、自動化看到的才會一樣。
 
 /** 參數的名字：title，或說明的第一句（不含格式） */
@@ -11,7 +11,7 @@ export const words = (v, name) => (v === null || v === undefined ? '' : typeof v
 const line = (c) => (c !== null && typeof c === 'object' ? { title: words(c.title ?? c.name ?? c.label), field: words(c.field), from: words(c.from ?? c.before), to: words(c.to ?? c.after), note: words(c.note ?? c.sub ?? c.hint) } : { title: words(c), field: '', from: '', to: '', note: '' });
 export function tidyPreview(p) {
   if (p === null || p === undefined || p === '') return null; if (typeof p !== 'object') return { text: String(p), changes: [], items: [] };
-  const v = Array.isArray(p) ? { changes: p } : p, changes = (v.changes || v.rows || []).map(line).filter((c) => c.title || c.field || c.from || c.to), items = v.items || [], known = ['text', 'message', 'changes', 'rows', 'items'].some((k) => k in v), text = words(v.text ?? v.message) || (known ? '' : words(v));
+  const v = Array.isArray(p) ? { changes: p } : p, changes = (v.changes || v.rows || []).map(line).filter((c) => c.title || c.field || c.from || c.to), items = v.items || [], known = ['text', 'message', 'none', 'changes', 'rows', 'items'].some((k) => k in v), text = words(v.text ?? v.message ?? v.none) || (known ? '' : words(v));
   return text || changes.length || items.length ? { text, changes, items } : null;
 }
 /** 只能放文字的地方（自動化的核准卡、通知、試跑結果）：「買牛奶：今天 → 明天」一行一項 */

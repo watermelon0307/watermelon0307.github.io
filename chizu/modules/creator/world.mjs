@@ -17,13 +17,14 @@ import { mentioned, nameList } from './names.mjs';
 import { birthOf, checkWorld } from './check.mjs';
 import { WorkPage, editWork } from './work.mjs';
 
-const TIMED = new Set(['event', 'group', 'item']);
+const TIMED = new Set(['event', 'group', 'item', 'nation', 'civ']), LASTS = new Set(['event', 'group', 'nation', 'civ']), INSIDE = new Set(['place', 'group', 'nation', 'civ']);              // 有開始的、有結束的、可以包住別人的
+const OVER = { group: '解散', nation: '滅亡', civ: '消失' };
 const fields = (type) => [
   { id: 'title', label: '名稱', auto: true, required: `${loreType(type).name}要有名字` }, { id: 'brief', label: '一句話', type: 'area', placeholder: loreType(type).ask }, { id: 'when', label: type === 'event' ? '什麼時候' : '從什麼時候開始', placeholder: '潮曆 398 年秋', half: type !== 'event', when: () => TIMED.has(type) },
-  { id: 'until', label: '到哪一年結束', type: 'number', half: true, when: () => type === 'group' || type === 'event', more: type === 'event' }, { id: 'aliases', label: '別名', type: 'tags', more: true }, { id: 'photo', label: '圖片', type: 'photo', ratio: '4/3', more: true }
+  { id: 'until', label: '到哪一年結束', type: 'number', half: true, when: () => LASTS.has(type), more: type === 'event' }, { id: 'aliases', label: '別名', type: 'tags', more: true }, { id: 'photo', label: '圖片', type: 'photo', ratio: '4/3', more: true }
 ];
 export const newLore = (workId, type = 'place', start = {}) => openForm({ title: `新${loreType(type).name}`, size: 's', value: start, ok: '建立', fields: fields(type), save: (d) => addLore({ ...start, ...d, type, work: [workId] }) });
-const editLore = (l) => openForm({ title: '編輯', value: { ...l, parent: l.parent?.[0] || null, when: l.when || (Number.isFinite(l.year) ? `${l.year} 年` : '') }, fields: [{ id: 'type', label: '種類', type: 'opts', cols: 4, options: LORE_TYPES.map((t) => ({ v: t.id, label: t.name, icon: t.icon })) }, ...fields(l.type).map((f) => ({ ...f, auto: false, more: false })), { id: 'people', label: '有誰', type: 'multi', options: castOf(l.work?.[0]).map((p) => ({ v: p.id, label: p.title })) }, { id: 'parent', label: '屬於', type: 'pick', options: loreOf(l.work?.[0]).filter((x) => x.id !== l.id && ['place', 'group'].includes(x.type)).map((x) => ({ v: x.id, label: x.title })), value: null }, { id: 'state', label: '進度', type: 'seg', options: STATES.map((s) => ({ v: s.id, label: s.name })) }],
+const editLore = (l) => openForm({ title: '編輯', value: { ...l, parent: l.parent?.[0] || null, when: l.when || (Number.isFinite(l.year) ? `${l.year} 年` : '') }, fields: [{ id: 'type', label: '種類', type: 'opts', cols: 4, options: LORE_TYPES.map((t) => ({ v: t.id, label: t.name, icon: t.icon })) }, ...fields(l.type).map((f) => ({ ...f, auto: false, more: false })), { id: 'people', label: '有誰', type: 'multi', options: castOf(l.work?.[0]).map((p) => ({ v: p.id, label: p.title })) }, { id: 'parent', label: '屬於', type: 'pick', options: loreOf(l.work?.[0]).filter((x) => x.id !== l.id && INSIDE.has(x.type)).map((x) => ({ v: x.id, label: x.title })), value: null }, { id: 'state', label: '進度', type: 'seg', options: STATES.map((s) => ({ v: s.id, label: s.name })) }],
   save: ({ parent, ...d }) => { const keep = {}; for (const k of ['type', 'title', 'brief', 'when', 'until', 'aliases', 'photo', 'people', 'state']) if (k in d) keep[k] = d[k]; return lore.save(l.id, { ...keep, year: yearIn(d.when), parent: parent ? [].concat(parent) : [] }); } });
 
 const loadMap = () => import('./worldmap.mjs').then((m) => m.WorldMap);
@@ -44,7 +45,7 @@ function Dictionary({ list }) {
 
 // ---------- 年表 ----------
 export function yearRows(w, list) {
-  const now = w.work.now, out = []; for (const l of list) { if (Number.isFinite(l.year)) out.push({ y: l.year, id: l.id, icon: loreType(l.type).icon, text: l.title, sub: l.brief, big: l.type === 'event', href: '#/creator/lore/' + l.id }); if (Number.isFinite(l.until) && l.until !== l.year) out.push({ y: l.until, id: l.id + 'x', icon: loreType(l.type).icon, text: `${l.title}${l.type === 'group' ? '解散' : '結束'}`, href: '#/creator/lore/' + l.id }); }
+  const now = w.work.now, out = []; for (const l of list) { if (Number.isFinite(l.year)) out.push({ y: l.year, id: l.id, icon: loreType(l.type).icon, text: l.title, sub: l.brief, big: l.type === 'event', href: '#/creator/lore/' + l.id }); if (Number.isFinite(l.until) && l.until !== l.year) out.push({ y: l.until, id: l.id + 'x', icon: loreType(l.type).icon, text: `${l.title}${OVER[l.type] || '結束'}`, href: '#/creator/lore/' + l.id }); }
   for (const p of castOf(w.id)) { const born = birthOf(p, now), href = '#/creator/who/' + p.id; if (born !== null) out.push({ y: born, id: p.id + 'b', icon: 'baby', text: `${p.title}出生`, who: true, href }); if (Number.isFinite(p.died?.year)) out.push({ y: p.died.year, id: p.id + 'd', icon: 'flower-2', text: `${p.title}過世`, who: true, href }); for (const s of p.story || []) { const y = Number.isFinite(s.year) ? s.year : Number.isFinite(s.age) && born !== null ? born + s.age : null; if (y !== null) out.push({ y, id: p.id + s.id, icon: 'user-round', text: s.text, sub: p.title, who: true, href }); } }
   return out.sort((a, b) => a.y - b.y || (b.big ? 1 : 0) - (a.big ? 1 : 0));
 }

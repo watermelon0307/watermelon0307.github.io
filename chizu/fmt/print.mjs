@@ -7,7 +7,7 @@
 //
 //   html   一段內容或整份網頁。筆記請用 blocksToHtml(note, { standalone:true, theme:'light', print:true, asset })
 //   title  「另存為 PDF」的預設檔名，也是頁首頁尾 {title} 的內容
-//   opts.paper      'A4'（預設）| 'Letter' | 'A5' | [寬, 高] 毫米（投影片這種不是標準紙張的）
+//   opts.paper      'A4'（預設）| 'A5' | 'B5' | 'Letter' | [寬, 高] 毫米（自己量的、投影片這種不是標準紙張的）
 //   opts.landscape  true：橫式
 //   opts.margin     'normal'（預設）| 'narrow' | 'wide' | 毫米數 | [上, 右, 下, 左] 毫米
 //   opts.header     false（預設）| '文字'（置中）| { left, center, right }；第一頁有大標題，預設不印頁首，要印給 firstHeader:true
@@ -16,11 +16,11 @@
 //   opts.urls       true：連結後面印出網址（印成紙本才需要）
 import { PAGE_STYLE } from './html-style.mjs';
 import { escapeText } from './chars.mjs';
+import { PAPERS, sizeOf, marginOf } from './paper.mjs';
 
 export class PrintError extends Error { constructor(message) { super(message); this.name = 'PrintError'; } }
 
-export const PAPERS = { A4: [210, 297], Letter: [215.9, 279.4], A5: [148, 210] };      // 毫米：寬、高
-const MARGINS = { narrow: [11, 11, 14, 11], normal: [18, 17, 20, 17], wide: [25, 30, 27, 30] };
+export { PAPERS };
 const FONT = '-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 
 // ── 組出要列印的網頁 ──
@@ -36,7 +36,7 @@ export function printDocument(html, title = '', opts = {}) {
 }
 
 function printStyle(title, { paper, landscape, margin, header = false, footer = '{page} / {pages}', firstHeader = false, urls = false } = {}) {
-  const [w, h] = Array.isArray(paper) ? paper : PAPERS[Object.keys(PAPERS).find((k) => k.toLowerCase() === String(paper || '').toLowerCase()) || 'A4'], head = slots(header), foot = slots(footer), m = marginOf(margin);
+  const [w, h] = sizeOf(paper), head = slots(header), foot = slots(footer), m = marginOf(margin);
   // 有頁首頁尾時，留白至少要放得下一行小字
   if (head) m[0] = Math.max(m[0], 14);
   if (foot) m[2] = Math.max(m[2], 14);
@@ -47,10 +47,6 @@ function printStyle(title, { paper, landscape, margin, header = false, footer = 
     + `@media print{body{margin:0}h1,h2,h3,h4,h5,h6{break-after:avoid}img,svg,video,canvas{max-width:100%}p,li{orphans:2;widows:2}thead{display:table-header-group}tr{break-inside:avoid}${urls ? 'a[href^="http"]::after{content:" （" attr(href) "）";font-size:.85em;overflow-wrap:anywhere}' : ''}}`
     + REPEAT_STYLE;
 }
-const marginOf = (v) => {
-  const n = (x, d) => (Number.isFinite(+x) && x !== null && x !== '' ? Math.min(60, Math.max(0, +x)) : d), base = MARGINS[v] || MARGINS.normal;
-  return Array.isArray(v) ? base.map((d, i) => n(v[i], d)) : Number.isFinite(v) ? base.map(() => n(v, 0)) : [...base];
-};
 // 頁首頁尾 → { left?, center?, right? }；什麼都沒有回 null
 function slots(v) {
   const all = typeof v === 'string' ? { center: v } : v && typeof v === 'object' ? { left: v.left, center: v.center, right: v.right } : {};
@@ -96,7 +92,7 @@ async function run(html, title, opts) {
   const agent = navigator.userAgent;
   if (IN_APP.test(agent)) throw new PrintError('這個 App 裡的瀏覽器不能列印。請從右上角選單選「用瀏覽器開啟」，再列印一次');
   if (typeof window.print !== 'function') throw new PrintError('這個瀏覽器沒有列印功能，請改用 Chrome、Safari 或 Firefox');
-  const page = printDocument(html, title, opts);
+  const page = withKai(printDocument(html, title, opts));
   if (/Android.*Firefox\//.test(agent)) return openTab(page);                        // 這個瀏覽器印不了 iframe
   const box = await load(page), win = box.contentWindow, doc = box.contentDocument;
   if (!win || !doc?.body) throw new PrintError('列印的內容沒有準備好，請再試一次');
@@ -108,6 +104,13 @@ async function run(html, title, opts) {
   if (name) document.title = name;
   try { win.focus(); win.print(); } catch { throw new PrintError('列印視窗打不開，請再試一次'); }
   finally { setTimeout(() => { if (document.title === name) document.title = was; }, 3000); }         // 手機上 print() 不會等人按完就回來，太早換回去檔名會不對
+}
+// 裝置上沒有楷體時用站上自己的那一套，印出來才和畫面上一樣
+const KAI = /\bf-kai\b|DFKai-SB/;
+export function withKai(page, css = new URL('../fonts/iansui.css', import.meta.url).href) {
+  if (!KAI.test(page)) return page;
+  const from = new URL(css).origin, link = `<link rel="stylesheet" href="${css}">`, open = page.replace(/style-src 'unsafe-inline'; font-src data:/, () => `style-src 'unsafe-inline' ${from}; font-src data: ${from}`);
+  return /<\/head\s*>/i.test(open) ? open.replace(/<\/head\s*>/i, (end) => link + end) : link + open;
 }
 // iframe 不能馬上拿掉：手機會等使用者看完預覽才開始讀內容。留到下一次列印再換掉
 function load(page) {
@@ -128,7 +131,7 @@ async function settle(doc) {
   const images = [...doc.images], end = performance.now() + WAIT_IMAGES;
   for (const img of images) if (img.loading === 'lazy') img.loading = 'eager';       // 看不見的 iframe 不會載入 lazy 的圖
   while (images.some((img) => img.getAttribute('src') && !img.complete) && performance.now() < end) await new Promise((r) => setTimeout(r, 60));
-  await Promise.race([doc.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
+  await Promise.race([doc.fonts?.ready, new Promise((r) => setTimeout(r, doc.querySelector('link[rel=stylesheet]') ? 6000 : 1500))]);
 }
 function openTab(page) {
   const url = URL.createObjectURL(new Blob([page], { type: 'text/html' }));

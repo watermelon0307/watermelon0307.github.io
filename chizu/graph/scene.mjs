@@ -59,17 +59,19 @@ function sizes(list, deg, o) {
 // ---------- 顏色分格 ----------
 const tagOf = (n) => String((Array.isArray(n.tags) ? n.tags[0] : n.tag) ?? '').replace(/^#/, '').trim();
 function categories(list, cluster, o, old) {
-  const by = o.colorBy || 'auto', names = new Map();
+  const by = o.colorBy || 'auto', names = new Map(), own = new Map();
   if (by === 'none') return { key: list.map(() => ''), slot: new Map([['', 0]]), legend: [] };
   const key = list.map((n, i) => {
     if (by === 'tag') { const t = tagOf(n); names.set(t, t ? '#' + t : '沒有標籤'); return t; }
     if (by === 'group') { const c = cluster.of[i], g = c < 0 ? null : cluster.list[c]; names.set(g ? g.key : '', g ? g.name : '沒有分群'); return g ? g.key : ''; }
+    if (n.cat) { own.set(n.cat.key, { color: n.cat.color, at: n.cat.at ?? 0 }); names.set(n.cat.key, n.cat.name); return n.cat.key; }
     const k = String(n.kind ?? ''); names.set(k, o.kindNames?.[k] ?? KIND_NAME[k] ?? (k || '其他')); return k;
   });
   const count = new Map();
   key.forEach((k, i) => { if (!list[i].ghost) count.set(k, (count.get(k) || 0) + 1); });
-  const order = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || byText(a, b)), slot = assign(order, by, old?.by === by ? old.slot : null);
-  return { by, key, slot, legend: order.map((k) => ({ key: k, name: names.get(k), count: count.get(k), slot: slot.get(k) })) };
+  // 資料自己分好類的（n.cat）用自己的顏色、照自己的順序排在前面，不佔八個配色的位子
+  const order = [...count.keys()].filter((k) => !own.has(k)).sort((a, b) => count.get(b) - count.get(a) || byText(a, b)), slot = assign(order, by, old?.by === by ? old.slot : null), mine = [...own.keys()].filter((k) => count.has(k)).sort((a, b) => own.get(a).at - own.get(b).at);
+  return { by, key, slot, legend: [...mine.map((k) => ({ key: k, name: names.get(k), count: count.get(k), slot: CUSTOM, color: own.get(k).color })), ...order.map((k) => ({ key: k, name: names.get(k), count: count.get(k), slot: slot.get(k) }))] };
 }
 // 顏色跟著項目走，不跟著名次走：上次用哪一格就沿用，換了篩選條件也不會變色。超過八種的歸到「其他」
 function assign(order, by, was) {

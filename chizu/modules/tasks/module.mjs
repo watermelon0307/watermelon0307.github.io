@@ -1,14 +1,14 @@
 import { defineModule } from '../../core/registry.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { tasksOn, setTaskDone, calTz } from '../../core/agenda.mjs';
+import { openTasks, setTaskDone, calTz } from '../../core/agenda.mjs';
 import { addReminders } from '../../core/remind.mjs';
-import { today, toISO, addMinutes } from '../../core/time.mjs';
+import { toISO, addMinutes } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
 
 export default defineModule({
   id: 'tasks', name: '待辦', en: 'Tasks', icon: 'check-circle', tint: 'cheese', group: 'core', order: 4, base: import.meta.url, desc: '待辦清單、四象限、1-3-5、小步驟', keywords: '任務 清單 todo GTD 行動模式 拖延 下一步 估時',
-  badge: () => { const t = tasksOn(today()); return [...t.late, ...t.due, ...t.plan].filter((x) => !x.someday).length || null; },
+  badge: () => openTasks().length || null,
   commands: () => import('./late.mjs').then((m) => m.commands),
   tools: () => import('./late.mjs').then((m) => m.tools),
   widgets: [

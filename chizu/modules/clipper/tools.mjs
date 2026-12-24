@@ -41,12 +41,31 @@ export function hearTabs(t) {
 /** 「打開網頁 <網址>」「幫我開 <網址>」：除了網址，只剩下打開的意思 */
 export function hearOpen(t) {
   // 「打開 example.com」沒有寫 https 也算；「打開 report.pdf」是檔案，不是網站
-  const site = /(?:打開|開啟|開|瀏覽|逛|連到|前往)\s*(?:網頁|網站|網址)?\s*((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?)/i.exec(t)?.[1] || '', host = /^[^/]+/.exec(site)?.[0] || '', bare = site && !/\.(?:pdf|docx?|xlsx?|pptx?|md|txt|csv|tsv|png|jpe?g|gif|webp|svg|heic|mp[34]|mov|wav|m4a|zip|rar|json|html?|epub|srt|py|js|mjs|ts|css)$/i.test(host) ? cleanUrl(site) : '';
+  const site = /(?:打開|開啟|開|瀏覽|逛|連到|前往|看看|看一下|看)\s*(?:網頁|網站|網址)?\s*((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?)/i.exec(t)?.[1] || '', host = /^[^/]+/.exec(site)?.[0] || '', bare = site && !/\.(?:pdf|docx?|xlsx?|pptx?|md|txt|csv|tsv|png|jpe?g|gif|webp|svg|heic|mp[34]|mov|wav|m4a|zip|rar|json|html?|epub|srt|py|js|mjs|ts|css)$/i.test(host) ? cleanUrl(site) : '';
   const u = onlyUrl(t) || (bare && !urlsIn(t).length ? { url: bare, bare: true } : null); if (!u || (!u.bare && urlsIn(t).length !== 1)) return /^(?:請|幫我|我要|我想)*(?:打開|開啟|開)(?:一個)?(?:網頁|瀏覽器)$/.test(t.trim()) ? { args: {}, score: 0.96 } : null;
-  return /^(?:請|幫我|麻煩|我要|我想|可以)*\s*(?:打開|開啟|開|去|瀏覽|逛|連到|前往|open|go\s?to)\s*(?:一下)?\s*(?:這個)?\s*(?:網頁|網站|網址|連結|頁面)?\s*[:：]?\s*\S+\s*(?:(?:這個)?(?:網頁|網站)|吧|好嗎|看看|來看)?$/i.test(t.trim()) ? { args: { url: u.url }, score: 0.97 } : null;
+  return /^(?:請|幫我|麻煩|我要|我想|可以)*\s*(?:打開|開啟|開|去|瀏覽|逛|連到|前往|看看|看一下|看|open|go\s?to)\s*(?:一下)?\s*(?:這個)?\s*(?:網頁|網站|網址|連結|頁面)?\s*[:：]?\s*\S+\s*(?:(?:這個)?(?:網頁|網站)|吧|好嗎|看看|來看)?$/i.test(t.trim()) ? { args: { url: u.url }, score: 0.97 } : null;
+}
+/** 「打開 <網址> 的筆記」：要的是從那一頁存下來的東西，不是那個網頁 */
+const SAVED = /^(?:打開|開啟|開|看看|看一下|看|找出|找一下|找|有沒有)?(?:我)?(?:從|在)?(?:這個)?(?:網頁|網站|文章)?(?:這一?頁|那一?頁)?(?:裡)?(?:的|存(?:下來)?的|記(?:下來)?的|寫的|剪(?:下來)?的|來的)*(?:筆記|剪藏|剪報|畫線|重點|摘錄)(?:在哪裡?|有哪些|呢)?$/;
+export function hearSaved(t) {
+  const u = urlsIn(t); if (u.length !== 1) return null; const rest = t.replace(LINK, '').replace(/^(?:請|幫我|麻煩|我要|我想|可以)+|[\s。！!？?]/g, '');
+  return SAVED.test(rest) ? { args: { url: u[0].url }, score: 0.98 } : null;
+}
+/** 從這個網址來的東西：剪藏、寫著這個來源的筆記、剪藏做成的筆記、書籤 */
+export function savedFrom(url) {
+  const own = clips().filter((c) => sameUrl(c.url, url)), ids = new Set(own.map((c) => c.id)), from = (n) => sameUrl(n.sourceUrl || n.source?.url, url) || (n.links || []).some((l) => ids.has(l.to));
+  return [...store.all('note').filter(from), ...own, ...store.all('bookmark').filter((b) => sameUrl(b.url, url))];
 }
 
 export const tools = [
+  { name: 'open_saved_page', title: '找從網頁存下來的', icon: 'bookmark', perm: 'read', keywords: '網址 筆記 剪藏 來源', desc: '用網址找從那一頁存下來的筆記、剪藏和書籤：只有一筆就直接打開，好幾筆就列出來。不會連線。', params: P({ url: S('網址') }, ['url']), brief: (a) => `從 ${hostOf(a.url) || a.url} 存下來的`, match: hearSaved,
+    async run({ url: raw }, ctx) {
+      const url = cleanUrl(raw); if (!url) throw new Error('這不是一個網址，看看是不是少貼了一段。'); const list = savedFrom(url), { go } = await import('../../core/router.mjs'), { routeOf } = await import('../../core/registry.mjs');
+      if (list.length === 1) { const open = routeOf(list[0]); if (ctx?.source !== 'user') go(open); return { message: `打開了「${titleOf(list[0])}」`, ids: [list[0].id], open }; }
+      if (list.length) return { message: `從這一頁存下來的有 ${list.length} 筆：${list.slice(0, 5).map((o) => `「${titleOf(o)}」`).join('、')}`, ids: list.slice(0, 6).map((o) => o.id), data: list.map((o) => ({ id: o.id, title: titleOf(o) })) };
+      const none = `沒有從 ${hostOf(url)} 這一頁存下來的筆記或剪藏。`, open = '#/clipper/open?url=' + encodeURIComponent(url), yes = '打開網頁', v = await ctx?.ask?.(`${none}要打開網頁嗎？`, [yes, '不用']);
+      if ((v?.label ?? v) !== yes) return { message: v == null ? none : '好，先不打開。', open: v == null ? open : undefined }; go(open); return { message: `網址填好了，按「打開」就會連到 ${hostOf(url)}。`, open };
+    } },
   { name: 'open_webpage', title: '開網頁', icon: 'globe', perm: 'read', keywords: '瀏覽器 上網 打開網址 網站', desc: '在芝芝裡打開「開網頁」並填好網址。不會自己連出去：使用者在那一頁按了「打開」才會連到那個網站。讀不到網頁的內容；要內容用 clip_page。', params: P({ url: S('網址，不知道就不要填') }), brief: (a) => (a.url ? `打開 ${hostOf(a.url) || a.url}` : '開網頁'), match: hearOpen,
     async run({ url: raw = '' } = {}) { const url = raw ? cleanUrl(raw) : ''; if (raw && !url) throw new Error('這不是一個網址，看看是不是少貼了一段。'); const { go } = await import('../../core/router.mjs'), open = ownHash(url) || '#/clipper/open' + (url ? '?url=' + encodeURIComponent(url) : ''); go(open); return { message: !url ? '「開網頁」打開了，貼上網址就能看。' : ownHash(url) ? '打開了。' : `網址填好了，按「打開」就會連到 ${hostOf(url)}。看不到內容的話，那一頁也有「在新分頁打開」和「讀乾淨的版本」。`, open }; } },
   { name: 'clip_page', title: '剪下網頁', icon: 'scissors', perm: 'external', keywords: '剪藏 存文章 網頁 網址', desc: '把一個網頁剪進剪藏。只給 url 時會連到那個網站抓內容；網站不讓抓，或沒有設定轉接時，只會存下網址並照實說。已經有內容就放在 text（Markdown 或純文字）或 html，不會連線。',

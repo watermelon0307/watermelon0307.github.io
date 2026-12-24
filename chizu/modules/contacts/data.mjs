@@ -7,7 +7,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, diffDays, dateOf, fmtDate, nowISO } from '../../core/time.mjs';
 import { toLunar, LUNAR_DAYS, LUNAR_MONTHS } from '../../cal/index.mjs';
 import { shortId } from '../../core/id.mjs';
-import { birthdayIn } from '../calendar/layers.mjs';
+import { birthdaysIn } from '../calendar/layers.mjs';
 import { mergePlan } from '../objects/merge.mjs';
 import { toVCard } from './vcard.mjs';
 
@@ -46,7 +46,7 @@ export function logContact(id, { how = '見面', note = '', at = nowISO(), next 
 export function saveGift(id, g) { const p = store.peek(id), rest = (p.gifts || []).filter((x) => x.id !== g.id); return store.update(id, { gifts: [...rest, { ...g, id: g.id || shortId(8) }].sort((a, b) => ((a.date || '') < (b.date || '') ? 1 : -1)) }, { label: '禮物紀錄' }); }
 
 // ---------- 生日 ----------
-export function nextBirthday(p, from = today()) { const y = +from.slice(0, 4); for (const k of [y, y + 1, y + 2]) { let b = null; try { b = birthdayIn(p, k); } catch { return null; } if (b && b.date >= from) return { ...b, days: diffDays(from, b.date) }; } return null; }
+export function nextBirthday(p, from = today()) { const y = +from.slice(0, 4); for (const k of [y, y + 1, y + 2]) { let b = null; try { b = birthdaysIn(p, k).find((x) => x.date >= from); } catch { return null; } if (b) return { ...b, days: diffDays(from, b.date) }; } return null; }
 /** 生日讀起來的樣子：國曆寫年月日，農曆另外寫出這次是哪一天 */
 export function birthdayLine(p) {
   const m = /^(?:(\d{4})|-)-(\d\d)-(\d\d)$/.exec(p.birthday || ''); if (!m) return null; const b = nextBirthday(p), born = +m[1] > 1 ? m[1] : '', count = b && (b.days === 0 ? '就是今天' : b.days <= 60 ? `還有 ${b.days} 天` : ''), turn = b?.age > 0 && (b.days === 0 ? `${b.age} 歲` : `下次 ${b.age} 歲`);

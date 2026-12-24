@@ -118,7 +118,7 @@ export function createSession(id) {
   const states = computed(() => (run.value ? statesOf(run.value) : {}));
   const active = computed(() => !!run.value && !ended(run.value));
   /** 這一步最近一次的結果：剛剛單獨測的優先，再來是現在看著的那次執行 */
-  const resultOf = (x) => { const t = tests.value.get(x), r = states.value[x]; return t && (!r || !run.value || t.at >= (run.value.startedAt || '')) ? t : r?.status && r.status !== 'idle' ? { ...r, runId: run.value.id } : t || null; };
+  const resultOf = (x) => { const t = tests.value.get(x), r = states.value[x]; return t && (!r || !run.value || Date.parse(t.at) >= (Date.parse(run.value.startedAt) || 0)) ? t : r?.status && r.status !== 'idle' ? { ...r, runId: run.value.id } : t || null; };
   const watch = (x) => { runId.value = x; if (x && !live.peek().has(x)) getRun(x).then((r) => { if (runId.peek() === x) kept.value = r; }, () => {}); };
   const reload = () => listRuns({ flowId: id, limit: 30 }).then((l) => { runs.value = l.filter((r) => r.mode !== 'test'); }, () => {});
   async function test(x) {

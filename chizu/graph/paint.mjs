@@ -22,7 +22,7 @@ export function makePaints(theme, scene) {
   const busy = clamp((scene.edges.length - 400) / 2600, 0, 1), wires = [mix(bg, ink, (dark ? 0.31 : 0.29) - 0.12 * busy)], wireOf = new Map();
   const wire = Int16Array.from(scene.edges, (e) => { if (!e.color) return 0; if (!wireOf.has(e.color)) { const c = theme.of(e.color); wireOf.set(e.color, c ? wires.push(c) - 1 : 0); } return wireOf.get(e.color); });
   const lit = dark ? mix(theme.accent2, ink, 0.15) : shift(theme.accent2, 1.15, -0.1);
-  return { index, wire, list: colors.map((c) => tints(c, theme)), wires: wires.map((c, i) => wireSteps(c, i ? shift(c, 1.1, dark ? 0.04 : -0.06) : lit, bg)), lit: css(lit) };
+  return { index, wire, list: colors.map((c) => tints(c, theme)), tone: (value) => { const c = theme.of(value); return c && tints(c, theme); }, wires: wires.map((c, i) => wireSteps(c, i ? shift(c, 1.1, dark ? 0.04 : -0.06) : lit, bg)), lit: css(lit) };
 }
 function tints(c, { bg, dark, ink3 }) {
   const rim = shift(c, 1.12, dark ? -0.2 : -0.17), face = mix(c, CREAM, 0.36), dim = dark ? 0.2 : 0.15, at = (to, k) => css(mix(bg, to, dim + (1 - dim) * k)), steps = Array.from({ length: FADE }, (_, i) => i / (FADE - 1));

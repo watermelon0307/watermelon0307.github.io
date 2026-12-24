@@ -1,7 +1,7 @@
 // 日曆上疊哪些東西：行事曆、節日、農曆、待辦、習慣、生日。月、週、清單、列印都從 itemsIn() 拿同一份，看到的才會一樣。
 //
 // itemsIn(from, to) → [{ key, type, title, from, to, s, e, wide, cls, own, done, tentative, locked, occ, … }]
-//   type：event 日程｜block 排進日曆的待辦｜due 待辦的期限｜birthday 生日｜mark 紀念日（倒數裡的日子）｜work 作品交稿、影片發布｜habit 習慣｜stack 疊在一起的一組（items）
+//   type：event 日程｜block 排進日曆的待辦｜due 待辦的期限｜birthday 生日｜mark 紀念日（倒數、紀念冊裡的日子）｜work 作品和委託的交稿、影片發布、直播｜habit 習慣｜stack 疊在一起的一組（items）
 //   cls 放在元素的 class（分類顏色 c-*，或 cv-own＋own 自己的顏色）
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
@@ -12,18 +12,20 @@ import { today, addDays, mins, daysOf, dateOf, diffMinutes } from '../../core/ti
 import { Icon, IconBtn, Btn, Toggle, Check, Field, Seg, sheet, popover, menu, prompt, confirm, pickColor, toast, isPhone, cx, loadCSS } from '../../core/ui.mjs';
 import { isoToZoned } from '../../cal/tz.mjs';
 import { isTentative } from '../../cal/busy.mjs';
-import { toLunar, fromLunar, festivals, solarTerm } from '../../cal/lunar.mjs';
+import { toLunar, festivals, solarTerm } from '../../cal/lunar.mjs';
 import { dueOn, doneOn } from '../habits/logic.mjs';
-import { nextDate, look, isBirthday } from '../countdown/days.mjs';
+import { nextDate, look, isBirthday, lunarIn } from '../countdown/days.mjs';
+import { nextOf, toneOf, typeOf } from '../keepsake/data.mjs';
 import { orderItems } from './views/lay.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
 // ---------- 開關 ----------
 export const lunarOn = () => settings.get('cal.lunar', true);
 export const festOn = () => settings.get('cal.festivals', settings.get('cal.lunar', true));
-/** 作品的交稿日、影片企劃的發布日要不要標出來；關掉創作工坊就沒有 */
+/** 作品和委託的交稿日、影片的發布日、直播要不要標出來；關掉創作工坊就沒有 */
 export const worksOn = () => isOn('creator') && settings.get('cal.showWorks', true);
-const flags = () => ({ tasks: settings.get('cal.showTasks', true), birthdays: settings.get('cal.showBirthdays', true), habits: settings.get('cal.showHabits', false), works: worksOn(), byCal: settings.get('cal.paint', 'category') === 'calendar' });
+const daysShown = () => settings.get('cal.showBirthdays', true);
+const flags = () => ({ tasks: settings.get('cal.showTasks', true), birthdays: daysShown(), keeps: isOn('keepsake') && daysShown(), habits: settings.get('cal.showHabits', false), works: worksOn(), byCal: settings.get('cal.paint', 'category') === 'calendar' });
 
 // ---------- 日期旁邊的小字 ----------
 // 政府放假的節日用紅字，和牆上的月曆一樣
@@ -77,35 +79,46 @@ function dueItems(tasks, from, to, tz) {
   return out;
 }
 const pad = (n) => String(n).padStart(2, '0');
-/** 生日在某一年是哪天。只有月日的農曆生日照農曆的月日算；有完整日期的先換成農曆再算 */
-export function birthdayIn(person, year) {
-  const b = person.birthday, m = /^(?:(\d{4})-|--)?(\d{1,2})-(\d{1,2})$/.exec(typeof b === 'string' ? b : ''); if (!m) return null;
+/** 生日在某一年是哪幾天，照日期排。只有月日的農曆生日照農曆的月日算；有完整日期的先換成農曆再算。
+ *  農曆年底的生日在國曆會跨年：有的年年初、年底各一次，有的年一次也沒有，所以回傳清單 */
+export function birthdaysIn(person, year) {
+  const b = person.birthday, m = /^(?:(\d{4})-|--)?(\d{1,2})-(\d{1,2})$/.exec(typeof b === 'string' ? b : ''); if (!m) return [];
   const born = +m[1] > 1 ? +m[1] : null, mo = +m[2], d = +m[3];
-  if (!person.birthdayLunar) { const last = new Date(year, mo, 0).getDate(); return { date: `${year}-${pad(mo)}-${pad(Math.min(d, last))}`, age: born ? year - born : null }; }
-  const l = born ? toLunar(b) : { month: mo, day: d }; if (!l) return null;
-  // 農曆年底的生日會落在隔年一、二月，所以兩個農曆年都看；小月沒有三十就過二十九
-  for (const y of [year, year - 1]) {
-    const day = fromLunar({ year: y, month: l.month, day: l.day }) || fromLunar({ year: y, month: l.month, day: l.day - 1 });
-    if (day?.startsWith(String(year))) return { date: day, age: born ? y - (l.year || born) : null, lunar: true };
-  }
-  return null;
+  if (!person.birthdayLunar) { const last = new Date(year, mo, 0).getDate(); return [{ date: `${year}-${pad(mo)}-${pad(Math.min(d, last))}`, age: born ? year - born : null }]; }
+  const l = born ? toLunar(b) : { month: mo, day: d }; if (!l) return [];
+  return [year - 1, year].map((y) => ({ date: lunarIn(y, l), age: born ? y - (l.year || born) : null, lunar: true })).filter((x) => x.date?.startsWith(`${year}-`));
 }
-function birthdayItems(people, from, to) {
+// pages：在紀念冊裡另外做了一頁的人，點了打開那一頁
+function birthdayItems(people, pages, from, to) {
   const out = [];
-  for (const p of people) if (p.birthday) for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) {
-    const b = birthdayIn(p, y); if (!b || b.date < from || b.date > to || b.age < 0) continue;
+  for (const p of people) if (p.birthday) for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++) for (const b of birthdaysIn(p, y)) {
+    if (b.date < from || b.date > to || b.age < 0) continue;
     const note = [b.age > 0 && `${b.age} 歲`, b.lunar && '農曆'].filter(Boolean).join('・');
-    out.push({ key: `p${p.id}@${b.date}`, type: 'birthday', person: p, title: `${titleOf(p)}生日`, note, icon: 'cake', cls: 'c-fun', own: null, rank: 1, locked: true, ...wholeDay(b.date) });
+    out.push({ key: `p${p.id}@${b.date}`, type: 'birthday', person: p, page: pages.get(p.id), title: `${titleOf(p)}生日`, note, icon: 'cake', cls: 'c-fun', own: null, rank: 1, locked: true, ...wholeDay(b.date) });
   }
   return out;
 }
 const markItem = (c, d, years) => ({ key: `c${c.id}@${d}`, type: 'mark', mark: c, title: titleOf(c), note: years > 0 ? `${years} ${isBirthday(c) ? '歲' : '週年'}` : '', icon: isBirthday(c) ? 'cake' : 'hourglass', cls: c.color ? 'cv-own' : 'c-fun', own: c.color || null, rank: 1, locked: true, ...wholeDay(d) });
-// 倒數裡的考試、週年。節日本來就會標；從日程、待辦、人物帶過去的，原本那一筆已經在日曆上，都不重複放
+// 倒數裡的考試、週年。節日本來就會標；從日程、待辦、人物、紀念冊帶過去的，原本那一筆已經在日曆上，都不重複放
 function markItems(list, from, to) {
-  const out = [], copied = (c) => (c.links || []).some((l) => ['event', 'task', 'person'].includes(store.peek(l.to)?.kind));
+  const out = [], copied = (c) => (c.links || []).some((l) => ['event', 'task', 'person', 'anniversary'].includes(store.peek(l.to)?.kind));
   for (const c of list) {
     if (c.mode === 'since' || c.festival || !c.date || copied(c)) continue; const yearly = c.mode === 'yearly';
-    for (let d = nextDate(c, from), last = ''; d >= from && d <= to && d > last; d = yearly ? nextDate(c, addDays(d, 1)) : '') { last = d; out.push(markItem(c, d, (yearly && !c.lunar && look(c, d).years) || 0)); }
+    for (let d = nextDate(c, from), last = ''; d >= from && d <= to && d > last; d = yearly ? nextDate(c, addDays(d, 1)) : '') { last = d; out.push(markItem(c, d, (yearly && look(c, d).years) || 0)); }
+  }
+  return out;
+}
+const isPage = (a) => a.type === 'birthday' && a.personId, same = (i) => `${i.title}@${i.from}`;
+function keepItem(a, d) {
+  const n = nextOf(a, d).years, note = [n > 0 && `${n} ${a.type === 'birthday' ? '歲' : '週年'}`, a.lunar && '農曆'].filter(Boolean).join('・');
+  return { key: `k${a.id}@${d}`, type: 'mark', mark: a, title: titleOf(a), note, icon: typeOf(a).icon, cls: a.color ? 'cv-own' : 'c-fun', own: a.color ? toneOf(a) : null, rank: 1, locked: true, ...wholeDay(d) };
+}
+// 紀念冊的日子，每年那一天都標；第一次的那天不寫週年，更早的還沒發生，不出現。同一天已經有同名的（倒數、日程、聯絡人的生日）就不重複放
+function keepItems(list, people, others, from, to) {
+  const out = [], taken = new Set(others.filter((i) => i.wide).map(same)), known = new Set(people.filter((p) => p.birthday).map((p) => p.id));
+  for (const a of list) {
+    if (!a.date || (isPage(a) && known.has(a.personId))) continue; const c = { mode: 'yearly', date: a.date, lunar: a.lunar || undefined };
+    for (let d = nextDate(c, a.date > from ? a.date : from), last = ''; d >= from && d <= to && d > last; d = nextDate(c, addDays(d, 1))) { last = d; const i = keepItem(a, d); if (!taken.has(same(i))) out.push(i); }
   }
   return out;
 }
@@ -116,6 +129,20 @@ function workItem(o) {
   return { key: `w${o.id}@${day}`, type: 'work', work: o, title: after(titleOf(o), film ? '發布' : '交稿'), note: film ? '影片' : '作品', icon: o.icon || (film ? 'clapperboard' : 'palette'), cls: o.color ? 'cv-own' : 'c-create', own: o.color || null, rank: 1, done: film ? o.step === 'done' : o.status === 'done', locked: true, ...wholeDay(day) };
 }
 const workItems = (list, from, to) => list.filter((o) => o.due && (o.work || o.kind === 'vidplan') && o.status !== 'cancelled' && dateOf(o.due) >= from && dateOf(o.due) <= to).map(workItem);
+/** 委託的交稿日。委託是一筆紀錄，放在創作工坊自己的那個資料庫裡；取消的不標 */
+function dealItems(records, books, from, to) {
+  const book = books.find((c) => c.system === 'creator' && c.part === 'deal')?.id; if (!book) return [];
+  return records.filter((r) => r.collectionId === book && r.props?.due && r.props.state !== 'off' && r.props.due >= from && r.props.due <= to).map((r) => ({
+    key: `q${r.id}@${r.props.due}`, type: 'work', work: r, title: after(titleOf(r), '交稿'), note: r.props.dir === 'out' ? '委託別人' : '委託', icon: 'handshake', cls: 'c-create', own: null, rank: 1, done: r.props.state === 'done', locked: true, ...wholeDay(r.props.due)
+  }));
+}
+/** 直播：有開始的時間就畫在那個時段，長度照流程加起來。已經另外放進日程的不重複 */
+function streamItem(o) {
+  const base = { key: `v${o.id}@${o.date}`, type: 'work', work: o, title: titleOf(o), note: '直播', icon: 'radio', cls: 'c-create', own: null, rank: 1, locked: true }; if (!o.time) return { ...base, ...wholeDay(o.date) };
+  const s = mins(o.time), e = s + Math.max(15, (o.rundown || []).reduce((n, r) => n + (+r.min || 0), 0) || 60);
+  return { ...base, from: o.date, to: e > 1440 ? addDays(o.date, 1) : o.date, s, e: e > 1440 ? e - 1440 : e, wide: false };
+}
+const streamItems = (list, from, to) => list.filter((o) => o.date && o.date >= addDays(from, -1) && o.date <= to && !(o.eventId && store.peek(o.eventId)?.deletedAt === null)).map(streamItem);
 export const habitsOn = dueOn, habitDone = doneOn;
 function habitItem(d) {
   const all = habitsOn(d), n = all.filter((h) => habitDone(h, d)).length; if (!all.length) return null;
@@ -139,13 +166,15 @@ export function itemsIn(from, to = from) {
   const tz = calTz(), on = flags(), key = [from, to, tz, today(), JSON.stringify(on)].join('|'), hit = cache.get(key);
   const deps = [
     occurrences(from, to), on.tasks ? taskBlocks(from, to) : NONE, on.tasks ? store.all('task', LIVE) : NONE, on.birthdays ? store.all('person', LIVE) : NONE, on.birthdays ? store.all('countdown', LIVE) : NONE,
-    on.habits ? store.all('habit', LIVE) : NONE, store.all('calendar'), on.works ? store.all('project', LIVE) : NONE, on.works ? store.all('vidplan', LIVE) : NONE
+    on.habits ? store.all('habit', LIVE) : NONE, store.all('calendar'), on.works ? store.all('project', LIVE) : NONE, on.works ? store.all('vidplan', LIVE) : NONE,
+    on.works ? store.all('stream', LIVE) : NONE, on.works ? store.all('record', LIVE) : NONE, on.works ? store.all('collection') : NONE, on.keeps ? store.all('anniversary', LIVE) : NONE
   ];
   if (hit && deps.every((d, i) => d === hit.deps[i])) return hit.list;
-  const [events, blocks, tasks, people, marks, , , projects, films] = deps, all = [
-    ...events.map((o) => eventItem(o, tz, on.byCal)), ...blocks.map((o) => blockItem(o, tz)), ...dueItems(tasks, from, to, tz),
-    ...birthdayItems(people, from, to), ...markItems(marks, from, to), ...workItems([...projects, ...films], from, to), ...(on.habits ? habitItems(from, to) : [])
+  const [events, blocks, tasks, people, marks, , , projects, films, streams, records, books, keeps] = deps, pages = new Map(keeps.filter(isPage).map((a) => [a.personId, a])), all = [
+    ...events.map((o) => eventItem(o, tz, on.byCal)), ...blocks.map((o) => blockItem(o, tz)), ...dueItems(tasks, from, to, tz), ...birthdayItems(people, pages, from, to), ...markItems(marks, from, to),
+    ...workItems([...projects, ...films], from, to), ...dealItems(records, books, from, to), ...streamItems(streams, from, to), ...(on.habits ? habitItems(from, to) : [])
   ];
+  all.push(...keepItems(keeps, people, all, from, to));
   const list = stackUp(all).filter((i) => i.to >= from && i.from <= to).sort(orderItems);
   if (cache.size > 80) cache.clear(); cache.set(key, { deps, list }); return list;
 }
@@ -190,7 +219,7 @@ function CalRow({ c }) {
 // on：還沒動過開關時要不要顯示
 const EXTRAS = [
   { k: 'cal.showTasks', on: () => true, icon: 'list-checks', label: '待辦' }, { k: 'cal.showBirthdays', on: () => true, icon: 'cake', label: '生日與紀念日' }, { k: 'cal.showHabits', on: () => false, icon: 'sprout', label: '習慣' },
-  { k: 'cal.showWorks', on: () => true, icon: 'palette', label: '作品交稿與影片發布', need: 'creator' },
+  { k: 'cal.showWorks', on: () => true, icon: 'palette', label: '交稿、發布與直播', need: 'creator' },
   { k: 'cal.festivals', on: lunarOn, icon: 'party-popper', label: '節日與節氣' }, { k: 'cal.lunar', on: () => true, icon: 'moon', label: '農曆' }, { k: 'cal.showProtect', on: () => true, icon: 'coffee', label: '留給自己的時間' }
 ];
 const Extra = ({ k, on, icon, label }) => html`<label class="cv-lay-s"><${Icon} n=${icon} /><span>${label}</span><${Toggle} on=${settings.get(k, on())} label=${label} onChange=${(v) => settings.set(k, v)} /></label>`;

@@ -49,3 +49,23 @@ export async function importAnswers({ text }) { const { receiveText, summary } =
 export async function shareLink({ form }) { const f = findForm(form); if (!f.questions.some(isInput)) throw new Error('這份表單還沒有題目，先加幾題再傳。'); const { linkOf } = await import('./send.mjs'), r = await linkOf(f); return { message: r.url ? `《${formTitle(f)}》的連結做好了` : r.why, ids: [f.id], open: `#/forms/${f.id}/share`, data: r.url ? { 連結: r.url } : { 說明: r.why } }; }
 export const answerText = (f, r) => f.questions.filter(isInput).map((q) => `${q.title}：${textOf(q, r.answers[q.id]) || '沒有回答'}`).join('\n');
 export { titleOf };
+
+// ---------- 已經有的資料庫 → 填資料的那一頁 ----------
+// 「幫『書單』做一張表單」：資料庫已經在了，要的是輸入頁，不是一份新的問卷。拿掉名稱和連接的話還剩別的內容，就不是在說這件事
+const PAGE = /表單|填寫頁|輸入頁|填資料的(?:頁面?|畫面)/, GLUE = /用表單|幫我|幫忙|幫|替|請|麻煩|給|把|將|用|拿|從|在|我要|我想要?|打開|開啟|開|做|加|弄|建立?|新增|設計|變|改|輸入|填寫|填|登記|資料庫|資料|可以|能|讓|別人|大家|同事|客人|朋友|同學|家人|分享|傳|成|進|到|來|一|個|張|份|頁面?|畫面|的|這|那|新|表單|[\s，,。！!？?「」『』《》]/g;
+const TIED = /(?:^|[^我])(?:幫|替|給|把|將|從|在|打開|開啟|用表單(?:來)?(?:填|輸入|新增|登記))(?:我的)?[「『《]?$|[「『《]$/, OWN = /^[」』》]?(?:這個)?(?:資料庫)?的?(?:填寫|輸入)?(?:表單|填寫頁|輸入頁)/;
+export async function matchEntry(t) {
+  const text = t.trim(); if (!PAGE.test(text) || text.length > 60) return null; const { databases } = await import('../database/build.mjs');
+  const hit = databases().map((c) => ({ c, name: titleOf(c) })).filter((x) => [...x.name].length > 1 && text.includes(x.name)).sort((a, b) => b.name.length - a.name.length)[0]; if (!hit) return null;
+  const i = text.indexOf(hit.name), before = text.slice(0, i).replace(/幫我|幫忙|請|麻煩/g, ''), after = text.slice(i + hit.name.length); if (!(TIED.test(before) || (/^(?:打開|開啟?|看|用)?$/.test(before) && OWN.test(after)) || /資料庫/.test(text)) || (before + after).replace(GLUE, '')) return null;
+  return { args: { database: hit.c.id, ...(/給(?:別人|大家|同事|客人|朋友|同學|家人)|分享|傳/.test(text) && { share: true }) }, score: 0.94 };
+}
+export async function entryForm({ database, fields, required, title, desc, share }, ctx) {
+  const [{ findDb }, { fieldBy }, { defaultView }, { canAsk }] = await Promise.all([import('../database/work.mjs'), import('../database/build.mjs'), import('../../views/source.mjs'), import('../../views/rules.mjs')]), source = findDb(database, ctx);
+  const pick = (names) => (names || []).map((n) => { const f = fieldBy(source, n); if (!f) throw new Error(`「${source.name}」沒有「${n}」這個欄位。有的欄位：${source.fields.map((x) => x.name).join('、')}`); if (!f.main && !canAsk(f)) throw new Error(`「${f.name}」會自己算出來，不用填。`); return f.main ? 'title' : f.id; });
+  const need = pick(required), show = fields?.length ? [...new Set([...pick(fields), ...need])].filter((id) => id !== 'title') : null, had = source.views?.length ? source.views : [defaultView(source, 'table')], old = had.find((v) => v.type === 'form'), base = old || defaultView(source, 'form'), edit = !old || show || need.length || title || desc;
+  const view = { ...base, ...(show && { show }), opts: { ...base.opts, ...(title && { title }), ...(desc && { desc }), ...(need.length && { ask: { ...base.opts?.ask, ...Object.fromEntries(need.map((id) => [id, { ...base.opts?.ask?.[id], need: true }])) } }) } };
+  if (edit) source.setViews(old ? had.map((v) => (v.id === old.id ? view : v)) : [...had, view], { undo: true, label: `「${source.name}」的表單` });
+  if (share) { const f = (await import('./into.mjs')).makeShared(source.again?.() || source, view, { renew: !!edit }); return { message: `《${formTitle(f)}》可以分享了，別人填好的會直接加進「${source.name}」`, ids: [f.id], open: `#/forms/${f.id}/share`, undo: true }; }
+  return { message: old && !edit ? `「${source.name}」的表單在這裡，一次填一筆` : `「${source.name}」的表單好了，一次填一筆`, ids: [source.id], open: `#/database/${source.id}?v=${view.id}`, ...(edit && { undo: true }) };
+}

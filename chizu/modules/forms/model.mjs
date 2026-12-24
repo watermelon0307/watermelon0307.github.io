@@ -44,21 +44,29 @@ const FIELD = {
   short: (q) => ({ type: ['email', 'phone', 'url'].includes(q.format) ? q.format : 'text' }), long: () => ({ type: 'longtext' }), number: numeric, slider: numeric, scale: () => ({ type: 'number' }), calc: (q) => (q.words ? { type: 'text' } : numeric(q)),
   rating: (q) => ({ type: 'rating', max: q.max || 5 }), rank: (q) => ({ type: 'multi', options: chips(q.options) }), date: (q) => (q.want === 'time' ? { type: 'time' } : { type: 'date', time: q.want === 'datetime' }), file: (q) => ({ type: q.accept === 'image' ? 'image' : 'file' }), sign: () => ({ type: 'image' })
 };
+// 開給既有資料庫的表單（form.into，見 into.mjs）：id 是 title 的那一題就是那一筆的名稱，不另外長欄位
 export function fieldsOf(form) {
   const names = [], add = (id, name, f) => { const n = uniqueName([...(name || '沒有題目')].slice(0, 60).join(''), names); names.push(n); return { id, name: n, ...f }; };
-  return [add('f_at', '填寫時間', { type: 'date', time: true, format: 'abs' }), ...(form.questions || []).filter(isInput).flatMap((q) => {
+  return [add('f_at', '填寫時間', { type: 'date', time: true, format: 'abs' }), ...(form.questions || []).filter((q) => isInput(q) && q.id !== 'title').flatMap((q) => {
     if (q.type === 'matrix') return (q.rows || []).map((r) => add(`${q.id}_${r.id}`, `${q.title ? q.title + '：' : ''}${r.name}`, { type: q.many ? 'multi' : 'select', options: chips(q.cols) }));
     if (isPick(q)) { const extra = q.other && q.type !== 'picture'; return [add(q.id, q.title, { type: isMany(q) ? 'multi' : 'select', options: chips(q.options, extra && (q.otherName || '其他')) }), ...(extra ? [add(q.id + '_other', `${q.title}（其他）`, { type: 'text' })] : [])]; }
     return [add(q.id, q.title, FIELD[q.type](q))];
   })];
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** 寫進既有資料庫的表單：只補還沒有的欄位和選項，資料庫原本的名稱、欄位設定都不動 */
+function growCollection(form, col) {
+  const want = fieldsOf(form).filter((f) => f.id !== 'f_at'), fields = col.fields.map((f) => { const more = f.options ? (want.find((x) => x.id === f.id)?.options || []).filter((o) => !f.options.some((x) => x.id === o.id)) : []; return more.length ? { ...f, options: [...f.options, ...more] } : f; });
+  for (const f of want) if (!fields.some((x) => x.id === f.id)) fields.push({ ...f, name: uniqueName(f.name, fields.map((x) => x.name)) });
+  if (!same(fields, col.fields)) store.update(col.id, { fields }, { undo: false, keepTime: true }); return store.peek(col.id);
+}
 /** 讓回覆的資料庫跟上題目：新題目加欄位；刪掉的題目如果已經有人答過，欄位留著 */
 export function syncCollection(form) {
   const want = fieldsOf(form), col = form.collectionId ? store.peek(form.collectionId) : null, title = `${form.title || '未命名表單'} 的回覆`;
+  if (form.into && col && !col.deletedAt) return growCollection(form, col);
   if (!col || col.deletedAt) {
     const c = store.create('collection', { title, icon: 'clipboard-list', system: 'forms', home: `#/forms/${form.id}/answers`, titleName: '誰填的', fields: want, views: [] }, { undo: false });
-    store.update(c.id, { views: [{ ...defaultView(collectionSource(c.id), 'table'), sort: [{ field: 'f_at', dir: 'desc' }] }] }, { undo: false, keepTime: true }); store.update(form.id, { collectionId: c.id }, { undo: false, keepTime: true }); return store.peek(c.id);
+    store.update(c.id, { views: [{ ...defaultView(collectionSource(c.id), 'table'), sort: [{ field: 'f_at', dir: 'desc' }] }] }, { undo: false, keepTime: true }); store.update(form.id, { collectionId: c.id, into: null }, { undo: false, keepTime: true }); return store.peek(c.id);
   }
   const mine = new Set(want.map((f) => f.id)), rows = store.all('record').filter((r) => r.collectionId === col.id), rest = (col.fields || []).filter((f) => !mine.has(f.id)).filter((f) => !f.id.startsWith('q') || rows.some((r) => r.props?.[f.id] !== undefined)).map((f) => (f.id.startsWith('q') && !f.name.endsWith('（已刪）') ? { ...f, name: f.name + '（已刪）' } : f));
   const fields = [...want.map((f) => { const old = col.fields.find((x) => x.id === f.id); return old && old.type === f.type ? { ...old, ...f } : f; }), ...rest];
@@ -69,6 +77,8 @@ export function syncCollection(form) {
 const keep = async (file, name) => ({ blobId: await blobs.put(file, { name }), name, size: file.size, mime: file.type });
 const pngOf = async (svg, w, h) => { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode(); const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); return new Promise((ok) => c.toBlob(ok, 'image/png')); };
 const toBlob = async (dataURL) => (await fetch(dataURL)).blob();
+// 對方填的 ↔ 資料庫存的樣子
+const AS = { check: (v) => v === 'yes', tags: (v) => String(v).split(/[、,，;；\n]+/).map((x) => x.trim()).filter(Boolean), place: (v) => ({ name: String(v).trim() }) }, BACK = { check: (v) => (v ? 'yes' : 'no'), tags: (v) => [].concat(v).join('、'), place: (v) => v?.name || '' };
 async function propsOf(form, answers) {
   const out = {};
   for (const q of form.questions || []) {
@@ -79,6 +89,7 @@ async function propsOf(form, answers) {
     else if (q.type === 'file') out[q.id] = await Promise.all(v.map(async (f) => (f.blobId ? f : keep(await toBlob(f.data), f.name))));
     else if (q.type === 'sign') out[q.id] = [await keep(await pngOf(v.typed ? typedSign(v.typed) : signSVG(v), v.w || 480, v.h || 168), v.typed ? `簽名 ${v.typed}.png` : '簽名.png')];
     else out[q.id] = v;
+    if (AS[q.as]) out[q.id] = AS[q.as](out[q.id]);
   }
   return out;
 }
@@ -89,7 +100,7 @@ export function answersOf(form, props = {}) {
   for (const q of form.questions || []) {
     if (!isInput(q)) continue;
     if (q.type === 'matrix') { const m = {}; for (const r of q.rows || []) { const v = props[`${q.id}_${r.id}`]; if (!isBlank(v)) m[r.id] = v; } if (Object.keys(m).length) out[q.id] = m; continue; }
-    const v = props[q.id]; if (isBlank(v)) continue;
+    const kept = props[q.id], v = BACK[q.as] && kept !== undefined && kept !== null ? BACK[q.as](kept) : kept; if (isBlank(v)) continue;
     if (isPick(q)) { const x = (id) => (id === 'other' ? { other: props[q.id + '_other'] || '' } : id); out[q.id] = isMany(q) ? [].concat(v).map(x) : x([].concat(v)[0]); }
     else if (q.type === 'date' && q.want === 'datetime') out[q.id] = `${dateOf(v)}T${timeOf(v)}`; else if (q.type === 'sign') out[q.id] = { lines: [], images: v, typed: v[0]?.name?.match(/^簽名 (.+)\.png$/)?.[1] || '手寫' }; else out[q.id] = v;
   }
@@ -102,7 +113,7 @@ const cache = new WeakMap();
 /** 一份表單的全部回覆，新的在前面：[{ id, title, at, via, ms, answers, record }] */
 export function rowsOf(form) {
   const all = store.all('record', { archived: false }), hit = cache.get(form); if (hit?.all === all) return hit.rows;
-  const rows = form.collectionId ? all.filter((r) => r.collectionId === form.collectionId).map((record) => ({ id: record.id, title: record.title, at: record.props?.f_at || record.createdAt, via: record.answer?.via || 'hand', ms: record.answer?.ms || 0, rid: record.answer?.rid, answers: answersOf(form, record.props), record })).sort((a, b) => (a.at < b.at ? 1 : -1)) : [];
+  const rows = form.collectionId ? all.filter((r) => r.collectionId === form.collectionId && (!form.into || r.answer?.form === form.id)).map((record) => ({ id: record.id, title: record.title, at: record.props?.f_at || record.answer?.at || record.createdAt, via: record.answer?.via || 'hand', ms: record.answer?.ms || 0, rid: record.answer?.rid, answers: answersOf(form, { ...record.props, title: record.title }), record })).sort((a, b) => (a.at < b.at ? 1 : -1)) : [];
   cache.set(form, { all, rows }); return rows;
 }
 export function nameQuestion(form) { const s = (form.questions || []).filter((q) => q.type === 'short'); return s.find((q) => /姓名|名字|稱呼|你是誰|暱稱|綽號/.test(q.title || '')) || s.find((q) => q.format !== 'email' && q.format !== 'phone' && q.format !== 'url') || null; }
@@ -110,11 +121,11 @@ export const nameOf = (form, answers) => { const q = nameQuestion(form); return 
 /** 收下一份回覆。同一份（rid 相同）再來一次不會多一筆，回傳 null。 */
 export async function take(formId, { a, at, ms, r }, { via = 'kiosk', more, undo = false } = {}) {
   const form = store.peek(formId); if (!form || form.deletedAt) throw new Error('找不到這份表單，可能已經刪掉了。');
-  const props = await propsOf(form, a), rows = rowsOf(store.peek(formId)); if (r && rows.some((x) => x.rid === r)) return null;
-  return store.tx(`《${form.title || '表單'}》收到一份回覆`, () => { const col = syncCollection(store.peek(formId)), src = collectionSource(col.id), rec = src.create({ title: nameOf(form, a) || `第 ${rows.length + 1} 份`, f_at: at || nowISO(), ...props }, { undo, more: { answer: { form: formId, rid: r || null, via, ms: ms || 0 }, ...more } }); store.update(formId, { lastAnswerAt: at || nowISO() }, { undo: false, keepTime: true }); return rec; }, { undo });
+  const { title, ...props } = await propsOf(form, a), rows = rowsOf(store.peek(formId)), when = at || nowISO(); if (r && rows.some((x) => x.rid === r)) return null;
+  return store.tx(`《${form.title || '表單'}》收到一份回覆`, () => { const col = syncCollection(store.peek(formId)), into = store.peek(formId).into, src = collectionSource(col.id), rec = src.create({ title: title || nameOf(form, a) || `第 ${rows.length + 1} 份`, ...(!into && { f_at: when }), ...props }, { undo, more: { answer: { form: formId, rid: r || null, via, ms: ms || 0, ...(into && { at: when }) }, ...more } }); store.update(formId, { lastAnswerAt: when }, { undo: false, keepTime: true }); return rec; }, { undo });
 }
 /** 修改一份已經收到的回覆 */
-export async function retake(form, recordId, a) { const props = await propsOf(form, a), rec = store.peek(recordId), own = new Set(fieldsOf(form).map((f) => f.id)), rest = Object.fromEntries(Object.entries(rec.props || {}).filter(([k]) => !own.has(k) || k === 'f_at')); return store.update(recordId, { title: nameOf(form, a) || rec.title, props: { ...rest, ...props } }, { label: `修改「${rec.title}」的回覆` }); }
+export async function retake(form, recordId, a) { const { title, ...props } = await propsOf(form, a), rec = store.peek(recordId), own = new Set(fieldsOf(form).map((f) => f.id)), rest = Object.fromEntries(Object.entries(rec.props || {}).filter(([k]) => !own.has(k) || k === 'f_at')); return store.update(recordId, { title: title || nameOf(form, a) || rec.title, props: { ...rest, ...props } }, { label: `修改「${rec.title}」的回覆` }); }
 
 export const formTitle = (f) => (f?.title || '').trim() || '未命名表單';
 export const isClosed = (f) => f.status === 'closed' || (!!f.until && nowISO() > f.until);

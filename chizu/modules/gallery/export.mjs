@@ -2,7 +2,7 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), lines = (s) => esc(s).replace(/\n/g, '<br>');
 /** 選好要公開的欄位；沒勾的在這一步就拿掉 */
 export function publicOf(show, { text = true, date = false, place = false } = {}) {
-  const one = (w) => { const own = w.it.title, title = own != null ? own : w.kind === 'photo' ? w.own || (place ? w.place : '') : w.kind === 'words' ? w.title : w.title, day = date && w.date ? `${+w.date.slice(0, 4)}.${+w.date.slice(5, 7)}.${+w.date.slice(8, 10)}` : ''; return { id: w.id, kind: w.kind, size: w.size, ratio: w.ratio, title, meta: w.kind === 'cover' ? w.meta : [place && w.place !== title && w.place, day].filter(Boolean).join('・'), text: text ? w.it.text ?? (w.review || w.text) : '', quote: w.quote || '' }; };
+  const one = (w) => { const own = w.it.title, title = own != null ? own : w.kind === 'photo' ? w.own || (place ? w.place : '') : w.kind === 'words' ? w.title : w.title, day = date && w.date ? `${+w.date.slice(0, 4)}.${+w.date.slice(5, 7)}.${+w.date.slice(8, 10)}` : ''; return { id: w.id, kind: w.kind, size: w.size, ratio: w.ratio, title, meta: w.kind === 'cover' ? w.meta : [w.byline, place && w.place !== title && w.place, day].filter(Boolean).join('・'), text: text ? w.it.text ?? (w.review || w.text) : '', quote: w.quote || '' }; };
   return { title: show.title, sub: show.sub, intro: show.intro, hall: show.hall.v, sections: show.sections.map((s) => ({ title: s.title, text: s.text, works: s.works.map(one) })).filter((s) => s.works.length) };
 }
 const TALL = { s: 26, m: 36, l: 46, xl: 56 };

@@ -13,6 +13,7 @@ import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
 import { plan, lookup, aim, readAnswer } from './rules.mjs';
+import { needsCare } from '../text/care.mjs';
 
 const MAX_STEPS = 12, META = ['find_tools', 'use_tool', 'ask_user', 'search_all', 'get_object', 'open_page'];
 const grams = (s) => { const t = String(s).toLowerCase(), out = new Set(t.match(/[a-z0-9]{2,}/g) || []); const h = t.replace(/[^\u3400-\u9fff\u3040-\u30ff]/g, ' '); for (const w of h.split(/\s+/)) for (let i = 0; i < w.length - 1; i++) out.add(w.slice(i, i + 2)); return out; };
@@ -46,6 +47,8 @@ export class Session {
     const u = { id: 'm' + shortId(8), role: 'user', text, images, refs, at: nowISO() }; this.messages.value = [...this.messages.peek(), u]; return this.#answer(u);
   }
   async retry() { if (this.busy.peek()) return; const l = this.messages.peek(), i = l.map((m) => m.role).lastIndexOf('user'); if (i < 0) return; this.messages.value = l.slice(0, i + 1); return this.#answer(l[i]); }
+  // 「不是在說這個」：同一句照平常處理，不再跳出關心的卡片
+  async plain(aiId) { if (this.busy.peek()) return; const l = this.messages.peek(), i = l.findIndex((m) => m.id === aiId), k = l.slice(0, i).map((m) => m.role).lastIndexOf('user'); if (i < 0 || k < 0) return; const u = { ...l[k], plain: true }; this.messages.value = [...l.slice(0, k), u]; return this.#answer(u); }
   stop() { this.ctl?.abort(); for (const [, r] of this.wait) r(null); this.wait.clear(); }
   // 手上還有事時又說了一句：先停下來，停好了再接這句（直接送會被「忙碌中」擋掉，那句話就不見了）
   async interrupt(text, opts) { const turn = (this.turn = (this.turn || 0) + 1); if (this.busy.peek()) { this.stop(); await new Promise((r) => { const off = this.busy.subscribe((b) => { if (!b) { r(); queueMicrotask(() => off()); } }); }); } return turn === this.turn ? this.send(text, opts) : null; }   // 等的時候又說了別的：以最後一句為準
@@ -57,7 +60,9 @@ export class Session {
     const ai = 'm' + shortId(8); this.ctl = new AbortController(); this.busy.value = true;
     this.messages.value = [...this.messages.peek(), { id: ai, role: 'ai', who: this.persona.peek(), parts: [], at: nowISO(), state: 'run', via: null }]; this.#store();
     try {
-      const simple = this.over?.tools?.mode !== 'none' && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text, { last: this.#last() }) : [];
+      // 說到不想活、被傷害：先關心人。接了模型的話，下面照樣讓它回話
+      const care = u.plain ? null : needsCare(u.text); if (care) { this.#push(ai, { t: 'care', id: shortId(6), kind: care }); if (!aiReady(this.use)) { this.#patch(ai, (m) => ({ ...m, state: 'done' })); return this.messages.peek().find((m) => m.id === ai); } }
+      const simple = !care && this.over?.tools?.mode !== 'none' && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text, { last: this.#last(), plain: u.plain }) : [];
       if (quick.length && quick.every((p) => p.score >= 0.92 && !p.ask?.length)) await this.#rules(ai, u, quick);
       else if (aiReady(this.use)) await this.#model(ai, u);
       else await this.#rules(ai, u, quick.length ? quick : null);
@@ -124,7 +129,7 @@ export class Session {
 
   // ---- 離線規則 ----
   async #rules(ai, u, plans) {
-    this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text, { last: this.#last() }); const persona = { ...personaOf(this.persona.peek()), ...this.over };
+    this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text, { last: this.#last(), plain: u.plain }); const persona = { ...personaOf(this.persona.peek()), ...this.over };
     for (const p of plans) {
       const args = structuredClone(p.args); let quit = false;
       for (const q of p.ask || []) { let v = await this.askUser(ai, q.text, q.options), val = v == null ? null : await readAnswer(q, v); if (v != null && val == null) { v = await this.askUser(ai, `看不懂「${v.label ?? v}」，換個說法？${q.text}`, q.options); val = v == null ? null : await readAnswer(q, v); } if (val == null) { quit = true; break; } const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }
@@ -149,6 +154,8 @@ export class Session {
     // 要解釋、要點子、要比較的：這裡答不了，照實說；真的存過有關的東西才列出來
     if (kind === 'ask') { this.#say(ai, hits.length ? '這題要接上模型才能好好回答。你存過的內容裡，可能有關的是：' : '這題要接上模型才能回答。'); if (hits.length) show(hits.slice(0, 3)); this.#push(ai, { t: 'help', id: shortId(6), need: 'model' }); return; }
     if (hits.length) { this.#say(ai, edits ? '是不是這個？沒有模型時，這一種我還不會直接改，點進去就能改：' : `找到 ${hits.length} 筆可能有關的內容：`); show(hits); return; }
+    // 「找會議室」可能是要去找一間：存過的東西裡沒有，就問要不要變成一件事
+    if (kind === 'find' && /^找(?![出回到一])[^的\s]{2,10}$/.test(u.text.trim()) && registry.has('create_task')) { this.#say(ai, `沒有找到「${what}」。`); const v = await this.askUser(ai, `「${u.text.trim()}」是要去做的事嗎？`, ['加成待辦', '不用']); if ((v?.label ?? v) === '加成待辦') await this.#call(ai, { id: 'c' + shortId(8), name: 'create_task', args: { title: u.text.trim(), parsed: true } }, persona); return; }
     this.#say(ai, kind === 'find' ? `沒有找到「${what}」。換個說法，或少打幾個字再試試。` : '我現在用的是離線規則，聽得懂的事比較有限。'); if (kind !== 'find' && !(await this.#like(ai, u.text))) this.#push(ai, { t: 'help', id: shortId(6) });
   }
   // 聽不懂的時候：有像的功能就列出來，按一下就用

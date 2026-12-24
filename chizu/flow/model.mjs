@@ -26,7 +26,7 @@ export const STATES = [
   { id: 'rolled_back', name: '已撤銷', en: 'Rolled Back', tone: 'gray', icon: 'undo-2', desc: '可以撤銷的都還原了', end: true }
 ];
 export const stateInfo = (id) => STATES.find((s) => s.id === id) || STATES[0];
-export const LIMITS = { timeoutSeconds: 300, maxRetries: 2, maxParallelNodes: 3, maxCostRainbowCoins: 300, maxCostPerDay: 1000, maxCostPerMonth: 10000 };
+export const LIMITS = { timeoutSeconds: 300, maxRetries: 5, maxParallelNodes: 3, maxCostRainbowCoins: 300, maxCostPerDay: 1000, maxCostPerMonth: 10000 };
 export const TRIGGER = 'trigger', NODE_W = 224, NODE_H = 68, GAP_X = 72, GAP_Y = 28;
 const HARD = { timeoutSeconds: 3600 * 24, maxRetries: 5, maxParallelNodes: 8, maxCostRainbowCoins: 100000, maxCostPerDay: 1000000, maxCostPerMonth: 10000000 };
 const ID = /^[a-z][a-z0-9_]*$/;
@@ -42,6 +42,11 @@ const bodyOf = (flow, id) => flow.nodes.filter((n) => (n.parent || null) === (id
 export function blankFlow(data = {}) {
   return normalize({ title: '未命名的自動化', desc: '', icon: 'workflow', version: '1.0.0', enabled: false, executionMode: 'approval', trigger: { type: 'manual' }, nodes: [], variables: [], permissions: [], granted: [], ...data });
 }
+// 重試的上限以前固定寫 2、畫面上又改不到，步驟設 5 次也只做 2 次；所以沒有 retriesSet（使用者自己改過）的 2 當作沒設
+function limitsOf(own) {
+  const l = { ...LIMITS, ...own }; if (own?.maxRetries === 2 && !own.retriesSet) l.maxRetries = LIMITS.maxRetries;
+  for (const k of Object.keys(HARD)) l[k] = Math.max(0, Math.min(HARD[k], Number(l[k]) || 0)); l.maxParallelNodes = Math.max(1, l.maxParallelNodes); l.timeoutSeconds = Math.max(5, l.timeoutSeconds); return l;
+}
 export function normalize(f) {
   const seen = new Set([TRIGGER]), nodes = (f.nodes || []).filter((n) => n && n.type).map((n) => {
     let id = ID.test(n.id || '') ? n.id : idBase(n.type); while (seen.has(id)) id = next(id); seen.add(id);
@@ -49,7 +54,7 @@ export function normalize(f) {
   });
   const has = new Set(nodes.map((n) => n.id));
   for (const n of nodes) { n.dependsOn = [...new Set((n.dependsOn || []).map((d) => { const { id, port } = parseDep(d); return depStr(id, port); }))].filter((d) => { const id = parseDep(d).id; return has.has(id) && id !== n.id; }); if (n.parent && !has.has(n.parent)) n.parent = null; }
-  const limits = { ...LIMITS, ...f.limits }; for (const k of Object.keys(limits)) if (HARD[k] !== undefined) limits[k] = Math.max(0, Math.min(HARD[k], Number(limits[k]) || 0)); limits.maxParallelNodes = Math.max(1, limits.maxParallelNodes); limits.timeoutSeconds = Math.max(5, limits.timeoutSeconds);
+  const limits = limitsOf(f.limits);
   return {
     ...f, title: f.title ?? f.name ?? '未命名的自動化', desc: f.desc || '', version: f.version || '1.0.0', enabled: !!f.enabled, executionMode: MODES.some((m) => m.id === f.executionMode) ? f.executionMode : 'approval',
     trigger: { type: 'manual', x: null, y: null, ...f.trigger, guard: { from: null, until: null, exceptDates: [], minGapMinutes: 0, perDay: 0, dedupe: true, ...f.trigger?.guard } },
@@ -269,7 +274,7 @@ export function diffFlows(a, b) {
   for (const [id, n] of B) if (!A.has(id)) out.push({ what: 'add', node: id, text: `新增「${n.name}」` });
   for (const [id, n] of A) if (!B.has(id)) out.push({ what: 'remove', node: id, text: `拿掉「${n.name}」` });
   for (const [id, n] of B) { const o = A.get(id); if (!o) continue; const parts = []; if (o.name !== n.name) parts.push('名稱'); for (const f of nodeType(n.type)?.fields || Object.keys({ ...o.params, ...n.params }).map((k) => ({ id: k, label: k }))) if (!same(o.params[f.id], n.params[f.id])) parts.push(f.label); if (!same(o.dependsOn, n.dependsOn)) parts.push('接線'); if (o.off !== n.off) parts.push(n.off ? '停用' : '啟用'); if (!same(o.onError, n.onError)) parts.push('出錯時的處理'); if (parts.length) out.push({ what: 'edit', node: id, text: `「${n.name}」改了${parts.join('、')}` }); }
-  if (!same(a.limits, b.limits)) out.push({ what: 'limits', text: '改了上限' });
+  if (!same(limitsOf(a.limits), limitsOf(b.limits))) out.push({ what: 'limits', text: '改了上限' });
   if (!same(a.variables, b.variables)) out.push({ what: 'variables', text: '改了變數' });
   return out;
 }

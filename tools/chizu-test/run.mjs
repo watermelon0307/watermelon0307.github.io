@@ -14,10 +14,14 @@ const LIMIT = +process.env.CHIZU_LIMIT || 240000;      // 一個檔案最多跑�
 const all = readdirSync(dir).filter((f) => f.endsWith('.test.mjs') && (!words.length || words.some((w) => f.includes(w)))).map((f) => ({ f, size: statSync(join(dir, f)).size })).sort((a, b) => b.size - a.size || (a.f < b.f ? -1 : 1)).filter((x, i) => i % of === no - 1).map((x) => x.f);
 if (list) { console.log(all.join('\n')); process.exit(0); }
 
+// node --test 底下還有一個真正在跑的行程，加上瀏覽器。只停外面那個，裡面的會一直占著瀏覽器的位子，所以整組一起停
+const live = new Set(), group = (pid, sig) => { try { process.kill(-pid, sig); } catch { /* 已經結束了 */ } };
+process.on('exit', () => { for (const pid of live) group(pid, 'SIGTERM'); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(s, () => process.exit(1));
 const run = (f) => new Promise((done) => {
-  const t = Date.now(), p = spawn(process.execPath, ['--test', '--test-reporter=tap', join(dir, f)], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
-  const stop = setTimeout(() => { p.kill('SIGKILL'); out += `\n(超過 ${LIMIT / 60000} 分鐘，停掉了)`; }, LIMIT);
-  p.on('close', (code) => { clearTimeout(stop); done({ f, ok: code === 0, out, s: Math.round((Date.now() - t) / 1000), n: +(out.match(/^# pass (\d+)/m)?.[1] || 0) }); });
+  const t = Date.now(), p = spawn(process.execPath, ['--test', '--test-reporter=tap', join(dir, f)], { stdio: ['ignore', 'pipe', 'pipe'], detached: true }); live.add(p.pid); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
+  const stop = setTimeout(() => { group(p.pid, 'SIGTERM'); setTimeout(() => group(p.pid, 'SIGKILL'), 3000).unref(); out += `\n(超過 ${LIMIT / 60000} 分鐘，停掉了)`; }, LIMIT);
+  p.on('close', (code) => { clearTimeout(stop); live.delete(p.pid); done({ f, ok: code === 0, out, s: Math.round((Date.now() - t) / 1000), n: +(out.match(/^# pass (\d+)/m)?.[1] || 0) }); });
 });
 const why = (out) => { const l = out.split('\n'), keep = []; for (let i = 0; i < l.length; i++) if (/^\s*not ok/.test(l[i])) { keep.push(l[i].trim()); const e = l.slice(i, i + 40).findIndex((x) => /error:/.test(x)); if (e > 0) keep.push(...l.slice(i + e, i + e + 9).map((x) => '    ' + x.trim())); } return (keep.length ? keep.slice(0, 60) : l.slice(-25)).join('\n'); };
 

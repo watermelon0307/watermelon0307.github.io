@@ -5,7 +5,7 @@ import { addDays, dateOf, today } from '../../core/time.mjs';
 import { defineNode } from '../registry.mjs';
 import { findNote } from './data.mjs';
 import { noteRow, taskRow } from './shape.mjs';
-import { PAST, bullets, clampNum, clip, daySpan, dayTitle, dedupeKey, fail, hasVar, joinParts, materialList, oneLine, plainText, show, stamp, toText, undoOf, uniq, write } from './util.mjs';
+import { PAST, bullets, clampNum, clip, daySpan, dayTitle, dedupeKey, fail, hasVar, joinParts, materialList, msOf, oneLine, plainText, show, stamp, toText, undoOf, uniq, write } from './util.mjs';
 
 // ---------- 做完的待辦 ----------
 // 重複的待辦每次完成都記在 doneLog，要一次一次算
@@ -17,7 +17,7 @@ defineNode({
   outputs: [{ id: 'done', name: '做完的待辦', type: 'list', sample: DONE }, { id: 'count', name: '做完幾件', type: 'number', sample: 1 }, { id: 'text', name: '排好的文字', type: 'longtext', sample: '完成了 1 件\n\n昨天\n- 整理素材資料夾（創作企劃）' }],
   perm: 'tasks.read', summary: (p) => joinParts([PAST.find((r) => r.v === (p.range || 'week'))?.label, p.projectId && clip(store.peek(p.projectId)?.title || '已刪掉的專案', 12)], '・'),
   run: async ({ params: p }) => {
-    const [from, to] = daySpan(p.range || 'week'), rows = store.all('task').filter((t) => !p.projectId || t.projectId === p.projectId).flatMap((t) => doneTimes(t).filter((at) => dateOf(at) >= from && dateOf(at) <= to).map((at) => ({ ...taskRow(t), doneAt: at }))).sort((a, b) => b.doneAt.localeCompare(a.doneAt)), list = rows.slice(0, clampNum(p.limit, 100, 1, 500)), days = uniq(list.map((r) => dateOf(r.doneAt)));
+    const [from, to] = daySpan(p.range || 'week'), rows = store.all('task').filter((t) => !p.projectId || t.projectId === p.projectId).flatMap((t) => doneTimes(t).filter((at) => dateOf(at) >= from && dateOf(at) <= to).map((at) => ({ ...taskRow(t), doneAt: at }))).sort((a, b) => msOf(b.doneAt) - msOf(a.doneAt)), list = rows.slice(0, clampNum(p.limit, 100, 1, 500)), days = uniq(list.map((r) => dateOf(r.doneAt)));
     const text = rows.length ? joinParts([`完成了 ${rows.length} 件`, ...days.map((d) => `${dayTitle(d)}\n${bullets(list.filter((r) => dateOf(r.doneAt) === d).map((r) => `${r.title}${r.project ? `（${r.project}）` : ''}`))}`), rows.length > list.length && `……另外還有 ${rows.length - list.length} 件`]) : '這段時間沒有完成的待辦。';
     return { done: list, count: rows.length, text };
   }
@@ -71,7 +71,7 @@ defineNode({
   perm: 'inbox.read', summary: (p) => joinParts([p.type ? BOX[p.type] : '還沒整理的', p.days && `最近 ${show(p.days)} 天`], '・'),
   run: async ({ params: p }) => {
     const since = p.days ? addDays(today(), 1 - Math.round(clampNum(p.days, 7, 1, 3650))) : '', later = (o) => o.remindAt && Date.parse(o.remindAt) > Date.now();                    // 說好「之後再看」的先不算
-    const all = store.all('inbox', { archived: false }).filter((o) => o.state !== 'done' && !later(o) && (!p.type || o.type === p.type) && (!since || dateOf(o.createdAt) >= since)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), items = all.slice(0, clampNum(p.limit, 50, 1, 500)).map((o) => ({ id: o.id, title: titleOf(o), text: clip(joinParts([o.content, o.url, o.ocr], '\n'), 4000), url: o.url || '', type: o.type, from: o.from || '', at: o.createdAt }));
+    const all = store.all('inbox', { archived: false }).filter((o) => o.state !== 'done' && !later(o) && (!p.type || o.type === p.type) && (!since || dateOf(o.createdAt) >= since)).sort((a, b) => msOf(b.createdAt) - msOf(a.createdAt)), items = all.slice(0, clampNum(p.limit, 50, 1, 500)).map((o) => ({ id: o.id, title: titleOf(o), text: clip(joinParts([o.content, o.url, o.ocr], '\n'), 4000), url: o.url || '', type: o.type, from: o.from || '', at: o.createdAt }));
     return { items, count: all.length, text: all.length ? `收件箱有 ${all.length} 筆還沒整理\n${bullets(items.map((x) => `${oneLine(x.title, 60)}（${BOX[x.type] || '其他'}）`))}${all.length > items.length ? `\n\n另外還有 ${all.length - items.length} 筆。` : ''}` : '收件箱都整理好了。' };
   }
 });

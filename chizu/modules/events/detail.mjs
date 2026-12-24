@@ -20,12 +20,13 @@ export const PARTS = [
   { id: 'cost', name: '花費', icon: 'wallet', View: Cost, sub: (g) => { const m = moneyOf(g), me = m.net.get('me') || 0; return !m.total ? '誰付了什麼、怎麼分' : `共 ${money(m.total)}${me > 0 ? `，還要收 ${money(me)}` : me < 0 ? `，還要付 ${money(-me)}` : '，你的付清了'}`; } },
   { id: 'plan', name: '流程', icon: 'list-ordered', View: Plan, sub: (g) => (g.agenda?.length ? `${g.agenda.length} 項，${g.agenda.map((a) => a.time).filter(Boolean).sort()[0] || ''} 開始` : '幾點做什麼') }, { id: 'photos', name: '照片與回顧', icon: 'images', View: Photos, sub: (g) => (g.photos?.length ? `${g.photos.length} 張` : g.recap ? g.recap.slice(0, 24) : '結束後放這裡') }
 ];
+// [字, 圖示, 做什麼, 那件事在哪一頁]。右邊已經開著那一頁，左邊就不再放一個一樣的按鈕
 function mainAction(g, stage, go) {
-  if (stage === 'plan') return g.slots?.length ? ['傳投票給大家', 'send', () => openShare(g.id, 'poll')] : ['挑時間', 'calendar-plus', () => go('time')]; if (stage === 'soon') return ['傳邀請卡', 'mail-open', () => openCard(g.id)];
-  if (stage === 'now') return ['點名', 'user-check', () => go('people')]; if (stage === 'after') return g.photos?.length ? ['做回顧卡', 'image', () => openCard(g.id, 'photo')] : ['放照片', 'image-plus', () => go('photos')]; return null;
+  if (stage === 'plan') return g.slots?.length ? ['傳投票給大家', 'send', () => openShare(g.id, 'poll'), 'time'] : ['挑時間', 'calendar-plus', () => go('time'), 'time']; if (stage === 'soon') return ['傳邀請卡', 'mail-open', () => openCard(g.id)];
+  if (stage === 'now') return ['點名', 'user-check', () => go('people'), 'people']; if (stage === 'after') return g.photos?.length ? ['做回顧卡', 'image', () => openCard(g.id, 'photo')] : ['放照片', 'image-plus', () => go('photos'), 'photos']; return null;
 }
 function Overview({ g, go, part, narrow }) {
-  const w = whenOf(g), stage = stageOf(g, w), place = placeOf(g), act = mainAction(g, stage, go), photo = stage === 'after' && g.photos?.[0], list = stage === 'after' ? [PARTS[5], PARTS[3], PARTS[1], PARTS[0], PARTS[2], PARTS[4]] : PARTS;
+  const w = whenOf(g), stage = stageOf(g, w), place = placeOf(g), todo = mainAction(g, stage, go), act = !narrow && todo?.[3] === part ? null : todo, photo = stage === 'after' && g.photos?.[0], list = stage === 'after' ? [PARTS[5], PARTS[3], PARTS[1], PARTS[0], PARTS[2], PARTS[4]] : PARTS;
   return html`<div class="ev-over"><div class="ev-cover" style=${photo ? undefined : coverOf(g)}>${photo && html`<${Img} id=${photo} alt="" />`}</div><p class="ev-count">${countdown(g, w)}</p><h2>${w ? whenText(w) : titleFor(g)}</h2>
     ${place && html`<a class="ev-place" href=${`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} target="_blank" rel="noopener"><${Icon} n="map-pin" size=${16} />${place}</a>`}${g.desc && html`<p class="ev-desc">${g.desc}</p>`}${act && html`<${Btn} kind="primary" block icon=${act[1]} onClick=${act[2]}>${act[0]}</${Btn}>`}
     <${List}>${list.map((p) => html`<${Row} key=${p.id} icon=${p.icon} title=${p.name} sub=${p.sub(g, w)} on=${!narrow && part === p.id} onClick=${() => go(p.id)} end=${narrow && html`<${Icon} n="caret-right" size=${16} />`} />`)}</${List}></div>`;

@@ -13,16 +13,18 @@ import { Icon, IconBtn, Btn, Chip, Img, ObjChip, Row, menu, sheet, toast, pickFi
 import { Face } from '../../core/ui/face.mjs';
 import { current, session, newChat, openChat, setPersona, keepId } from './session.mjs';
 import { Message } from './message.mjs';
+import { PickBar, saveNote, noteChoices } from './pick.mjs';
 
 export function ChatPanel({ onClose, full, dock }) {
-  current.value; const s = session(), msgs = s.messages.value, busy = s.busy.value, asked = busy ? msgs.at(-1)?.parts?.find((p) => p.t === 'ask' && !p.done) : null, who = personaOf(s.persona.value), box = useRef(), stick = useRef(true), drop = useRef(), comp = useRef();
-  useEffect(() => { keepId(); }, [msgs.length]);
+  current.value; const s = session(), msgs = s.messages.value, busy = s.busy.value, asked = busy ? msgs.at(-1)?.parts?.find((p) => p.t === 'ask' && !p.done) : null, who = personaOf(s.persona.value), box = useRef(), stick = useRef(true), drop = useRef(), comp = useRef(), [picks, setPicks] = useState(null);
+  useEffect(() => { keepId(); }, [msgs.length]); useEffect(() => { setPicks(null); }, [s]);
+  const flip = (id) => setPicks((l) => { const n = new Set(l); if (!n.delete(id)) n.add(id); return n; }), more = (e) => menu(e, [{ label: '選取訊息', icon: 'check-square', run: () => setPicks(new Set()) }, ...noteChoices(() => s.messages.peek(), { chatId: s.id }, '整段')]);
   useLayoutEffect(() => { const el = box.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [msgs]);
   useFileDrop(drop, ({ files }) => files.length && comp.current?.add(files));
   const via = pickProvider('chat'), at = place.value;
-  return html`<section class=${cx('ch', full && 'is-full', dock && 'is-dock')} ref=${drop} aria-label="和芝芝對話"><header class="ch-h"><button type="button" class="ch-who" onClick=${(e) => whoMenu(e, s)}><${Face} mood=${busy ? 'work' : 'idle'} size=${34} persona=${who} /><span><b>${who.title}<${Icon} n="caret-down" /></b><small>${via ? (localOnly() ? '純本機・' : '') + via.name : '離線規則'}</small></span></button><span class="sp" /><${IconBtn} n="clock-counter-clockwise" label="之前的對話" onClick=${(e) => history(e)} /><${IconBtn} n="note-pencil" label="開新對話" onClick=${() => newChat()} />${onClose && html`<${IconBtn} n="x" label="關閉" onClick=${onClose} />`}</header>
-    <div class="ch-b cz-scroll" ref=${box} onScroll=${(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }} aria-live="polite" aria-busy=${busy}>${msgs.length ? msgs.map((m, i) => html`<${Message} key=${m.id} m=${m} s=${s} last=${i === msgs.length - 1} />`) : html`<${Hello} who=${who} s=${s} at=${at} via=${via} />`}</div>
-    <${Composer} s=${s} busy=${busy} asked=${asked} api=${comp} at=${at} onSend=${() => { stick.current = true; }} /></section>`;
+  return html`<section class=${cx('ch', full && 'is-full', dock && 'is-dock')} ref=${drop} aria-label="和芝芝對話"><header class="ch-h"><button type="button" class="ch-who" onClick=${(e) => whoMenu(e, s)}><${Face} mood=${busy ? 'work' : 'idle'} size=${34} persona=${who} /><span><b>${who.title}<${Icon} n="caret-down" /></b><small>${via ? (localOnly() ? '純本機・' : '') + via.name : '離線規則'}</small></span></button><span class="sp" /><${IconBtn} n="clock-counter-clockwise" label="之前的對話" onClick=${(e) => history(e)} /><${IconBtn} n="note-pencil" label="開新對話" onClick=${() => newChat()} />${msgs.length > 0 && !busy && html`<${IconBtn} n="dots-three" label="更多" onClick=${more} />`}${onClose && html`<${IconBtn} n="x" label="關閉" onClick=${onClose} />`}</header>
+    <div class="ch-b cz-scroll" ref=${box} onScroll=${(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }} aria-live="polite" aria-busy=${busy}>${msgs.length ? msgs.map((m, i) => html`<${Message} key=${m.id} m=${m} s=${s} last=${i === msgs.length - 1} onPick=${(id) => setPicks(new Set([id]))} pick=${picks && { on: picks.has(m.id), flip }} />`) : html`<${Hello} who=${who} s=${s} at=${at} via=${via} />`}</div>
+    ${picks ? html`<${PickBar} msgs=${msgs} picks=${picks} onPicks=${setPicks} chatId=${s.id} />` : html`<${Composer} s=${s} busy=${busy} asked=${asked} api=${comp} at=${at} onSend=${() => { stick.current = true; }} />`}</section>`;
 }
 function Hello({ who, s, at, via }) {
   const here = (at?.ids || []).map((i) => store.get(i)).filter(Boolean)[0];

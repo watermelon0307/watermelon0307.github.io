@@ -20,7 +20,7 @@ export function ClashLine({ form: f, set, exclude }) {
   const r = useMemo(() => { if (!f.date || !f.start || f.allDay) return null; const c = clashOf(f, { exclude }); if (!c.hits.length) return { ...c, full: fullness(f.date, lengthOf(f) || 0) }; return { ...c, places: f.recurrence ? placesForSeries(f, { exclude }) : placesFor(f, { exclude }), settled: f.conflict === 'find_free' || f.conflict === 'skip' ? settle(f) : null }; }, [sign]);
   if (!r) return null; const pick = (p) => set({ date: p.series ? f.date : p.date, start: p.start, end: p.end, conflict: 'ask' });
   if (r.soft) return html`<p class="cm-ok is-soft"><${Icon} n="circle-dashed" />${f.busy === 'free' && f.flexibility !== 'tentative' ? '標成有空，不算撞期' : '還沒確定，先不擋別的安排'}</p>`;
-  if (!r.hits.length && r.road) return html`<${RoadLine} r=${r.road} form=${f} set=${set} />`;
+  if (!r.hits.length && r.roads.length) return html`<${RoadLine} list=${r.roads} form=${f} set=${set} />`;
   const maybe = r.maybe[0]?.title, open = r.checked > 1 ? `接下來 ${r.checked} 次都有空` : '這段時間是空的';
   if (!r.hits.length) return html`<p class=${cx('cm-ok', r.full && 'is-full')}><${Icon} n=${r.full ? 'gauge' : 'circle-check'} />${r.full || (maybe ? `可以排，只疊到還沒確定的「${maybe}」` : open)}</p>`;
   const m = r.settled?.moved || [], h = r.hits[0];
@@ -34,11 +34,11 @@ export function ClashLine({ form: f, set, exclude }) {
     ${ways.length > 0 && html`<footer>${ways.map(([conflict, label]) => html`<${Chip} key=${conflict} onClick=${() => set({ conflict })}>${label}</${Chip}>`)}</footer>`}</section>`;
 }
 
-// 前後兩件在不同地點、來不及過去：挪一下、提早出發，或說這件不用算
-function RoadLine({ r, form: f, set }) {
-  const before = r.side === 'before', at = r.move.startAt, bell = f.reminders?.some((x) => x.offsetMinutes === r.need);
-  return html`<section class="cm-clash" aria-live="polite"><p><${Icon} n="route" /><span><b>${r.text}</b><small>${before ? `從「${r.other}」（${r.fromPlace}）過來` : `接著要去「${r.other}」（${r.toPlace}）`}</small></span></p>
-    <footer><${Chip} onClick=${() => set({ date: localDay(at), start: localTime(at), end: localTime(r.move.endAt) })}>改到 ${saySpan(at, r.move.endAt)}</${Chip}>${before && !bell && html`<${Chip} onClick=${() => set({ reminders: leaveBell(f.reminders, r) })}>提早 ${r.need} 分提醒我出發</${Chip}>`}${before && html`<${Chip} onClick=${() => set({ travelMinutes: 0 })}>這件不用算</${Chip}>`}</footer></section>`;
+// 前後兩件在不同地點、來不及過去：挪一下、提早出發，或說這件不用算。兩邊都來不及時，往哪邊挪都沒用，就只說清楚
+function RoadLine({ list, form: f, set }) {
+  const r = list[0], before = r.side === 'before', at = r.move.startAt, bell = f.reminders?.some((x) => x.offsetMinutes === r.need), from = (x) => (x.side === 'before' ? `從「${x.other}」（${x.fromPlace}）過來` : `接著要去「${x.other}」（${x.toPlace}）`);
+  return html`<section class="cm-clash" aria-live="polite"><p><${Icon} n="route" /><span>${list.map((x) => html`<b key=${x.side}>${x.text}</b><small>${from(x)}</small>`)}</span></p>
+    <footer>${list.length < 2 && html`<${Chip} onClick=${() => set({ date: localDay(at), start: localTime(at), end: localTime(r.move.endAt) })}>改到 ${saySpan(at, r.move.endAt)}</${Chip}>`}${before && !bell && html`<${Chip} onClick=${() => set({ reminders: leaveBell(f.reminders, r) })}>提早 ${r.need} 分提醒我出發</${Chip}>`}${before && html`<${Chip} onClick=${() => set({ travelMinutes: 0 })}>這件不用算</${Chip}>`}</footer></section>`;
 }
 
 // 拖到有事的時間：先問要放哪裡。沒撞到就直接回 {}；null＝放回原位

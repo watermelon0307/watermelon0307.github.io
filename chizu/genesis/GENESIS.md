@@ -29,7 +29,7 @@ guide({ part:'components'|'steps'|'all', brief }) → 文字    // 給模型看�
 
 const rt = runApp(app, { memory:true, rows })    // 不用畫面也能跑（工具、助手、測試）。memory：資料只放在記憶體
 await rt.run('動作 id', { 參數 })　await rt.fire('節點 id', 'click', { item })　rt.vars.get('q')　rt.vars.set('q', '貓')　rt.table('movies').create({ title:'…' })　rt.log.value　rt.stop()
-html`<${AppRunner} app=${app 或 id 或 spec} page="home" params=${{}} onNavigate=${(page, params) => …} />`       // 外層要有高度
+html`<${AppRunner} app=${app 或 id 或 spec} page="home" params=${{}} onNavigate=${(page, params) => …} />`       // 外層要有高度；only='page' 只要那一頁（不要選單），only=元件編號 只要那一塊（筆記裡的小應用就是這樣放的）
 html`<${AppScreen} id=${appId} path=${path} query=${query} />`       // 整頁執行，網址 #/genesis/app/<id>/<頁>，返回鍵會一頁一頁退
 ```
 

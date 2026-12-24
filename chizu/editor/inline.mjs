@@ -119,6 +119,7 @@ function wrap(token, marks) {
   for (const [k, v] of Object.entries(marks)) {
     if (k === 'code' || k === 'lit') continue;
     if (k === 'color' || k === 'bg') out = { t: k, color: v, children: [out] };
+    else if (k === 'size' || k === 'font') out = { t: k, [k]: v, children: [out] };
     else if (k === 'link') out = { t: 'link', ...v, children: [out] };
     else if (k === 'html') for (const h of [...v].reverse()) out = { t: 'html', ...h, children: [out] };
     else out = { t: k, children: [out] };

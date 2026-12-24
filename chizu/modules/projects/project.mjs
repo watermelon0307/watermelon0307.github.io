@@ -1,6 +1,6 @@
 // 一個專案：上面是名字、做到哪裡、還有幾天；下面主要是任務（十二種視圖），其他分頁放里程碑、筆記與檔案、分析、紀錄。
 import { html, useState, useEffect, useMemo } from '../../core/lib.mjs';
-import { Page, Icon, IconBtn, Btn, EditText, Empty, Seg, pickIcon, cx } from '../../core/ui.mjs';
+import { Page, Icon, IconBtn, Btn, EditText, Empty, Seg, pickIcon, cx, useAsync } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePlace } from '../../ai/context.mjs';
@@ -31,8 +31,10 @@ export function ProjectPage({ p, tab, query }) {
   const more = () => [{ label: '專案資訊', icon: 'pencil-simple', run: () => openInfo(p) }, { label: '看板的欄', icon: 'columns', run: () => openColumns(p.id) }, { label: '套用範本', icon: 'copy', run: () => openTemplates(p) }, { label: '進度報告', icon: 'file-text', run: () => openReport(p) }, isOn('calendar') && { label: '算算哪天做得完', icon: 'hourglass', run: () => import('../calendar/open.mjs').then((m) => m.openExtra('deadline', { project: p.id })) }, p.work && isOn('creator') && { label: '到創作工坊', icon: 'palette', run: () => go('#/creator/w/' + p.id) }, isOn('sticky') && { label: '便利貼牆', icon: 'sticker', run: () => openWall(p) }, '-', ...stateItems(p, { after: () => go('#/projects') })];
   return html`<${Page} class=${cx('pj-page', beside && open && 'has-panel')} wide flush=${!Tab} title=${title} sub=${sub} back=${() => go('#/projects')} more=${more} actions=${!Tab && (narrow ? html`<${IconBtn} n="plus" label="新增任務" onClick=${() => openAdd(p)} />` : html`<${Btn} kind="primary" size="s" icon="plus" onClick=${() => openAdd(p)}>新增任務</${Btn}>`)}
     tabs=${html`<${Seg} size="s" block=${narrow} label="專案分頁" value=${TABS.some((t) => t[0] === tab) ? tab : ''} onChange=${(v) => go('#/projects/' + p.id + (v ? '/' + v : ''), { replace: true })} options=${TABS.map(([v, label]) => ({ v, label }))} />`}>
-    ${Tab ? html`<div class="pj-body"><${Tab} p=${p} list=${list} s=${s} /></div>` : html`<div class="pj-work"><${Work} p=${p} v=${query.v} empty=${!list.length} />${beside && open && html`<${TaskPanel} projectId=${p.id} id=${open} onOpen=${setOpen} onClose=${() => setOpen(null)} />`}</div>`}</${Page}>`;
+    ${Tab ? html`<div class="pj-body"><${Tab} p=${p} list=${list} s=${s} /></div>` : html`${p.work && isOn('creator') && html`<${Drawn} p=${p} />`}<div class="pj-work"><${Work} p=${p} v=${query.v} empty=${!list.length} />${beside && open && html`<${TaskPanel} projectId=${p.id} id=${open} onOpen=${setOpen} onClose=${() => setOpen(null)} />`}</div>`}</${Page}>`;
 }
+/** 這個專案是創作工坊的作品：分鏡和動畫總共做到哪，也在這裡看得到 */
+function Drawn({ p }) { const [m] = useAsync(() => import('../story/progress.mjs'), []); return m ? html`<${m.Making} workId=${p.id} />` : null; }
 function Work({ p, v, empty }) {
   const source = projectSource(p.id), views = useMemo(() => viewsOf(p, source), [p.views, p.columns, p.id]), last = settings.get('projects.views', {})[p.id], active = views.some((x) => x.id === v) ? v : views.some((x) => x.id === last) ? last : views[0].id;
   const pick = (id) => { settings.set('projects.views', { ...settings.peek('projects.views', {}), [p.id]: id }); if (v) go('#/projects/' + p.id, { replace: true }); };

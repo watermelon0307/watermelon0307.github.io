@@ -1,11 +1,14 @@
 // 單檔網頁的樣式。獨立打開也要好看：不連外部字型、不用程式，深淺色跟著系統，列印時變成白底黑字。
 import { PALETTE } from './palette.mjs';
+import { SIZES, FACES, letterCss } from './letters.mjs';
 
 const each = (fn) => Object.entries(PALETTE).map(([name, p]) => fn(name, p)).join('');
 const LIGHT = `--bg:#fff9ed;--card:#ffffff;--soft:#f8f3e9;--ink:#443b32;--ink2:#6a5f54;--line:rgba(68,59,50,.19);--accent:#e9af63;--link:#72510e;--mark:#ffe9ae;--note:#326581;--tip:#4c7034;--warn:#8a560c;--idea:#5b4a86;--quote:#5d5046;${each((n, p) => `--c-${n}:${p.text};--b-${n}:${p.bg};`)}`;
 const DARK = `--bg:#0f0e0d;--card:#1b1a18;--soft:#262421;--ink:#f7f2e9;--ink2:#bdb5aa;--line:rgba(255,250,240,.19);--accent:#e9af63;--link:#ffdf8f;--mark:#5a4a22;--note:#9fc8e0;--tip:#b0cf8d;--warn:#f0bf6c;--idea:#d3c6ee;--quote:#d8ccbf;${each((n, p) => `--c-${n}:${p.textDark};--b-${n}:${p.dark};`)}`;
 
 export const COLOR_CLASSES = each((n) => `.c-${n}{color:var(--c-${n})}.bg-${n}{background:var(--b-${n});border-radius:4px;padding:0 .15em}`);
+
+const LETTER_CLASSES = [...Object.keys(SIZES).map((size) => `.s-${size}{${letterCss({ size })}}`), ...Object.keys(FACES).map((font) => `.f-${font}{${letterCss({ font })}}`)].join('');
 
 export const PAGE_STYLE = (theme) => `
 :root{color-scheme:light;${LIGHT}}
@@ -61,7 +64,7 @@ figcaption{margin-top:.55em;color:var(--ink2);font-size:.875rem;line-height:1.6}
 .toc{margin:-.8em 0 2.4em;font-size:.92em}.toc ul{list-style:none;padding:0;margin:0}.toc li{margin:0}.toc a{display:block;padding:.18em 0;color:var(--ink2);text-decoration:none}.toc a:hover{color:var(--ink);text-decoration:underline}.toc .l2{padding-left:1em}.toc .l3{padding-left:2em}
 .footnotes{margin-top:3em;padding-top:1em;border-top:1px solid var(--line);font-size:.9em;color:var(--ink2)}
 sup a{text-decoration:none;padding:0 .15em}
-${COLOR_CLASSES}
+${COLOR_CLASSES}${LETTER_CLASSES}
 @media screen and (min-width:1180px){.has-toc .page{max-width:66rem;display:grid;grid-template-columns:15rem minmax(0,1fr);column-gap:3.5rem}.has-toc .page>*{grid-column:2}.has-toc .toc{grid-column:1;grid-row:1/span 3;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;margin:0;padding:.7em 0 40px}.has-toc .toc details{border:0;background:none;padding:0}}
 @media (max-width:560px){body{font-size:16px}pre{border-radius:10px;padding:.85em .95em}}
 @media print{:root{--bg:#fff;--card:#fff;--soft:#f8f3e9;--ink:#1d1a17;--ink2:#5a5148;--line:#d8cfbf}body{font-size:11pt;line-height:1.7;background:#fff}.page{max-width:none;padding:0}.toc{display:none}a{color:inherit}pre,code{white-space:pre-wrap;overflow-wrap:anywhere}pre.terminal{background:#f8f3e9;color:#1d1a17;border-color:#d8cfbf}h1,h2,h3,h4,h5,h6{break-after:avoid}figure,.callout,.card,tr,.gallery figure{break-inside:avoid}pre{break-inside:auto}.tbl{overflow:visible}img{max-height:22cm}thead{display:table-header-group}audio,video{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

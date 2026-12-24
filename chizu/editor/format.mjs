@@ -3,7 +3,9 @@ import * as M from './model.mjs';
 import { isTextType } from './registry.mjs';
 import { markRange, rangeMark, withMark, clearMarks, spanOf, spliceRuns, lenOf, textRun, okHref, NONE } from './inline.mjs';
 
-export const MARK_NAME = { bold: '粗體', italic: '斜體', underline: '底線', strike: '刪除線', code: '程式碼', mark: '螢光', sup: '上標', sub: '下標', color: '文字顏色', bg: '底色', link: '連結' };
+export const MARK_NAME = { bold: '粗體', italic: '斜體', underline: '底線', strike: '刪除線', code: '程式碼', mark: '螢光', sup: '上標', sub: '下標', color: '文字顏色', bg: '底色', size: '字的大小', font: '字體', link: '連結' };
+
+const SWAPS = new Set(['size', 'font']);                       // 這幾種是換一個，不是加上去
 
 // 選取範圍裡每一塊文字的 [id, 起, 迄]；整塊選取時就是整塊
 export function spansOf(s) {
@@ -29,7 +31,7 @@ export function setMark(s, key, value) {
   s.refresh();
   if (!s.sel || s.readOnly || s.refuseLocked()) return;
   if (!s.picked.peek() && M.isCaret(s.sel)) { if (isTextType(s.block(s.sel.focus.id).type)) s.setPending(withMark(s.typingMarks(), key, value)); return; }
-  change(s, (runs, a, z) => markRange(runs, a, z, key, value), (value ? '加上' : '拿掉') + (MARK_NAME[key] || '格式'));
+  change(s, (runs, a, z) => markRange(runs, a, z, key, value), (SWAPS.has(key) ? '換' : value ? '加上' : '拿掉') + (MARK_NAME[key] || '格式'));
 }
 export const clearFormat = (s) => change(s, clearMarks, '清除格式');
 function change(s, fn, label) {

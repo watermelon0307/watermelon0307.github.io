@@ -23,9 +23,11 @@ const ref = (p) => (findAll(titleOf(p)).length === 1 ? titleOf(p) : p.id), open 
 
 // ---------- 找人 ----------
 const ASKS = /電話|手機|號碼|信箱|e-?mail|地址|住址|住哪|生日|喜歡什麼|喜好|哪(?:間|家)公司|在哪(?:裡)?(?:上班|工作)|\bline\b|\big\b|聯絡方式|怎麼聯絡|上次.{0,6}(?:聯絡|見|聊)|多久沒|下次.{0,4}聊什麼/i;
+// 「寫一張生日卡片給小安」「打電話給小安」有一樣的字，但那是要做的事
+const TO_DO = /^(?:記得|要|想|得|該|去|再|先|等等|晚點|明天|今天|週末)*(?:寫|買|送|準備|訂|做|畫|挑|選|寄|辦|包|打(?!聽)|撥|回|傳|約|幫|替|陪|帶|還|拿|交|借|辦|慶祝|安排|規劃|錄|拍|烤|印|(?:跟|和)(?=.+(?:拿|要|借|說|講|討論|約)))(?!過|了)/;
 export function matchFind(text) {
-  const t = clean(text), hit = personIn(t); if (!hit || phones(t).length || emails(t).length || /改成|換成|加上|新增|提醒/.test(t)) return null; const rest = t.replace(hit.name, '');
-  if (ASKS.test(rest) && (rest.length < 12 || /[?？嗎]$|什麼時候|幾號|多少|哪/.test(rest))) return { args: { name: ref(hit.p) }, score: 0.94 }; return /^(?:找|查|看)(?:一下)?$/.test(rest.trim()) ? { args: { name: ref(hit.p) }, score: 0.86 } : null;
+  const t = clean(text), hit = personIn(t); if (!hit || phones(t).length || emails(t).length || /改成|換成|加上|新增|提醒/.test(t) || TO_DO.test(t)) return null; const rest = t.replace(hit.name, '');
+  if (/^(?:你知道|記得|請問|這個|那個)*(?:是|到底是)?(?:誰|哪位|什麼人)(?:啊|呀)?[?？]?$/.test(rest) || (ASKS.test(rest) && (rest.length < 12 || /[?？嗎]$|什麼時候|幾號|多少|哪/.test(rest)))) return { args: { name: ref(hit.p) }, score: 0.94 }; return /^(?:找|查|看)(?:一下)?$/.test(rest.trim()) ? { args: { name: ref(hit.p) }, score: 0.86 } : null;
 }
 export function find({ name }) {
   const p = one(name), b = birthdayLine(p), last = lastOf(p.id), next = nextOf(p.id), tel = listOf(p.phones).map((x) => showPhone(val(x))), mail = listOf(p.emails).map(val);

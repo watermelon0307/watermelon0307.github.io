@@ -11,6 +11,7 @@ import { calendars } from '../layers.mjs';
 import { useGrab } from '../drag.mjs';
 import { absOf, fromAbs, snapTo, clamp } from './lay.mjs';
 import { press, toneClass, canMove, isTask, Tick, itemMenu, planTask, byTouch, hhmm, nowIn, weekName, isoAt, md } from './parts.mjs';
+import { RoadHint } from './road-hint.mjs';
 import { moveEvent } from '../open.mjs';
 
 loadCSS(new URL('../style.css', import.meta.url).href);
@@ -52,7 +53,8 @@ export function TimelineView({ ctx }) {
     return { i, x0, end: x1, x1: out ? x0 + (i.e == null && !i.wide ? 0 : x1 - x0) + label : x1, out };
   };
   const find = (key) => list.find((i) => i.key === key), minAt = (x) => clamp(((x - inner.current.getBoundingClientRect().left) / px) * 60, 0, DAY * span.v), grid = (v) => snapTo(v, step, [], 0);
-  const save = (i, d) => { const s = fromAbs(base, d.a), e = fromAbs(base, d.z); return i.type === 'due' ? planTask(i.task, s.date, s.min) : moveEvent(i.occ, { startAt: isoAt(s.date, s.min), endAt: isoAt(e.date, e.min), allDay: false }); };
+  const timesOf = (d) => { const s = fromAbs(base, d.a), e = fromAbs(base, d.z); return { startAt: isoAt(s.date, s.min), endAt: isoAt(e.date, e.min), allDay: false }; };
+  const save = (i, d) => { const s = fromAbs(base, d.a); return i.type === 'due' ? planTask(i.task, s.date, s.min) : moveEvent(i.occ, timesOf(d)); };
   useGrab(inner, {
     pick(el, { x }) {
       const chip = el.closest('[data-key]'), i = chip && find(chip.dataset.key); run.current++; if (!canMove(i) || i.wide || i.s == null) return null;
@@ -74,5 +76,5 @@ export function TimelineView({ ctx }) {
   return html`<div class="cv-tl"><div class="cv-bar1"><${Seg} size="s" label="看多久" value=${span.v} options=${SPANS} onChange=${(v) => settings.set('cal.tlSpan', v)} /><${Seg} size="s" label="怎麼分列" value=${by} options=${BY} onChange=${(v) => settings.set('cal.tlBy', v)} /></div>
     <div class="cv-tl-s" ref=${box} data-noswipe><div class="cv-tl-i" ref=${inner} style=${{ width: width + 'px', '--px': px + 'px', '--every': span.every }}><${Ruler} days=${days} px=${px} every=${span.every} brief=${span.v === 7} />
       ${days.map((d, k) => k > 0 && html`<i key=${'d' + d} class="cv-tl-d" style=${{ left: k * 24 * px + 'px' }} />`)}${groups.map(row)}${nowX != null && html`<i class="cv-tl-n" style=${{ left: nowX + 'px' }} />`}</div></div>
-    ${!groups.length && html`<p class="cv-tl-e cv-none is-mid">${span.v === 1 ? '這天還沒有安排' : '這幾天還沒有安排'}</p>`}</div>`;
+    ${!groups.length && html`<p class="cv-tl-e cv-none is-mid">${span.v === 1 ? '這天還沒有安排' : '這幾天還沒有安排'}</p>`}<${RoadHint} item=${draft?.item} to=${draft ? timesOf(draft) : null} /></div>`;
 }

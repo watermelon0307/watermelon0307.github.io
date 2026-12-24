@@ -14,6 +14,8 @@ export const stopped = (signal) => { if (signal?.aborted) throw Object.assign(ne
 
 // ---------- 文字 ----------
 export const clip = (s, n = 60) => { const t = [...String(s ?? '').trim()]; return t.length > n ? t.slice(0, n).join('') + '…' : t.join(''); };
+/** 時間 → 毫秒，看不懂的是 0。時差與寫法不一定相同，比先後要用這個，不能直接比字 */
+export const msOf = (iso) => Date.parse(iso) || 0;
 export const oneLine = (s, n = 60) => clip(String(s ?? '').replace(/\s+/g, ' '), n);
 export const bullets = (lines) => lines.filter(Boolean).map((l) => '- ' + l).join('\n');
 export const joinParts = (parts, sep = '\n\n') => parts.filter((p) => p && String(p).trim()).join(sep);       // 條件不成立的 false、0 也要拿掉

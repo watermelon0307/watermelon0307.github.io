@@ -17,7 +17,7 @@ export async function askOpen(reason = '') { await safe.boot(); if (safe.state.p
 const bodyOf = (note) => Object.fromEntries(PARTS.filter((k) => note[k] !== undefined).map((k) => [k, note[k]]));
 const pack = async (id, body) => rowToText(await safe.sealFor('note', id, body));
 // 舊版本是明文，要一起清掉
-async function dropOld(id) { const list = await db.versionsOf(id); if (list.length) await db.delVersions(list.map((v) => v.key)); }
+async function dropOld(id) { const list = await db.versionsOf(id); if (list.length) await db.delVersions(list.map((v) => v.key)); await (await import('../brain/page-snaps.mjs')).stripSnaps(id); }
 
 export async function hideNote(id, { title = '私密筆記' } = {}) {
   const note = store.get(id); if (!note || isHidden(note)) return !!note; if (!(await askOpen('鎖住這篇筆記'))) return false;

@@ -5,17 +5,21 @@ import { html, useEffect, useRef, useState, useMemo, Component } from '../../cor
 import { settings } from '../../core/settings.mjs';
 import { link, usePane } from '../../core/router.mjs';
 import { today, isDate } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, Seg, Skeleton, Note, menu, sheet, loadCSS, useSize, useLatest, inField, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Seg, Skeleton, Note, menu, sheet, toast, loadCSS, useSize, useLatest, inField, cx } from '../../core/ui.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { openCreate, openEvent, calendarMenu, QuickBar } from './open.mjs';
 import { itemsIn, openLayers } from './layers.mjs';
 import { MiniMonth, jumpMonth, landing, monthOf } from './mini.mjs';
+import { Heading, useFit } from './head.mjs';
 import { DayList, Backlog, dayTitle, sayItem, unplanned } from './views/parts.mjs';
-import { VIEWS, viewOf, isView, titleFor, stepName } from './views/index.mjs';
+import { VIEWS, viewOf, isView, titleFor } from './views/index.mjs';
 import { MonthView } from './views/month.mjs';
 import { TimeView } from './views/time.mjs';
 
-if (typeof document !== 'undefined') await loadCSS(new URL('./style.css', import.meta.url).href);   // 嵌在別的頁面時，沒有人會幫忙載入樣式
+if (typeof document !== 'undefined') {
+  if (/^#\/calendar\/[\d-]+\/./.test(location.hash)) import('./detail.mjs').catch(() => {});       // 網址指著某個日程：明細和日曆一起載入，不要等日曆畫好才開始
+  await loadCSS(new URL('./style.css', import.meta.url).href);                                    // 嵌在別的頁面時，沒有人會幫忙載入樣式
+}
 
 // ---------- 檢視：最常用的直接帶著，其他第一次打開才載入 ----------
 const ready = new Map([['day', TimeView], ['three', TimeView], ['week', TimeView], ['month', MonthView]]);
@@ -71,12 +75,6 @@ function Switch({ kind, open, block }) {
   const more = () => menu(box.current.querySelector('.cz-seg > button:last-child'), REST.map((v) => ({ label: v.name, icon: v.icon, checked: v.id === kind, run: () => open(v.id) })), { title: '其他檢視' });
   return html`<div class=${cx('cv-sw', block && 'is-block')} ref=${box}><${Seg} label="檢視" block=${block} value=${kind} options=${[...MAIN.map((v) => ({ v: v.id, label: v.name })), last]} onChange=${(v) => (v === last.v ? more() : open(v))} /></div>`;
 }
-/** 頁首左邊：月份（點了跳月）、前後、今天 */
-function Heading({ v, date, narrow, tight, pick, step, home }) {
-  const other = date.slice(0, 4) !== today().slice(0, 4), brief = narrow && !v.title, title = titleFor(v, date), long = narrow && (v.id === 'classes' || (brief && other));
-  return html`<h1 class=${cx('cv-h1', tight && 'is-tight', long && 'is-long')}><button type="button" onClick=${pick} aria-label=${`${title}，跳到別的月份`}>${brief ? html`${+date.slice(5, 7)}月${other && html`<small>${date.slice(0, 4)}</small>`}` : title}<${Icon} n="chevron-down" /></button></h1>
-    ${!narrow && html`<div class="cv-step"><${IconBtn} n="chevron-left" label=${stepName(v, -1)} onClick=${() => step(-1)} /><${Btn} size="s" onClick=${home}>今天</${Btn}><${IconBtn} n="chevron-right" label=${stepName(v, 1)} onClick=${() => step(1)} /></div>`}`;
-}
 function Search(p) {
   const [View, set] = useState(null); useEffect(() => { import('./views/search.mjs').then((m) => set(() => m.SearchView)); }, []);
   return View ? html`<${View} ...${p} />` : null;
@@ -100,7 +98,8 @@ const openLoose = () => sheet(() => html`<div class="cv-bk-s"><${Backlog} max=${
 export default function CalendarPage({ path, query, pane }) {
   const date = isDate(path[0]) ? path[0] : today(), saved = settings.get('cal.view', 'month'), kind = [query.v, saved, 'month'].find(isView), v = viewOf(kind);
   const [find, setFind] = useState(null), [seen, setSeen] = useState(null), [home, setHome] = useState(0);   // 正在找的字｜清單捲到哪天｜按了幾次「今天」
-  const narrow = pane.size === 'narrow', tight = pane.width < 720, roomy = pane.width >= 920, side = settings.get('cal.side', true), beside = !!v.side && roomFor(v, pane.size, pane.width, (pane.height || innerHeight) - 70);
+  // 頁首寬的時候什麼都放得下（4）；放不下就依序把檢視切換移到下一行（3）、圖層收進「更多」（2）、找日程也收進去（1）
+  const narrow = pane.size === 'narrow', [head, fit] = useFit(narrow ? 2 : 4, find == null), tight = narrow || fit < 3, roomy = !narrow && fit > 3, side = settings.get('cal.side', true), beside = !!v.side && roomFor(v, pane.size, pane.width, (pane.height || innerHeight) - 70);
   const url = (d, k = kind) => link('calendar', [d], query.v || k !== saved ? { v: k } : {});
   const go = (d) => { if (d !== date || path.length !== 1) pane.go(url(d), { replace: true }); };
   const open = (k, d = date) => { settings.set('cal.view', k); if (k !== kind || d !== date) pane.go(link('calendar', [d], { v: k })); };
@@ -109,10 +108,14 @@ export default function CalendarPage({ path, query, pane }) {
 
   useEffect(() => { if (query.v && isView(query.v) && query.v !== saved) settings.set('cal.view', query.v); }, [query.v]);
   useEffect(() => { setFind(null); setSeen(null); }, [path.join('/'), query.v]);
-  // 從通知、連結、桌面捷徑進來：直接打開那一個日程，或開始新增
+  // 從通知、連結、桌面捷徑進來：直接打開那一個日程，或開始新增。
+  // 面板要載入一下，這段時間裡離開這一頁或翻到別天，就不再打開，不會在別的頁面跳出來
+  const at = useRef(null); at.current = date;
+  useEffect(() => { const t = setTimeout(() => import('./detail.mjs').catch(() => {}), 600); return () => { at.current = null; clearTimeout(t); }; }, []);
   useEffect(() => {
-    if (path[1]) openEvent(`${path[1]}@${date}`); else if (query.new) add(null, query.title ? { title: query.title } : null); else return;
+    const id = path[1], fresh = query.new && { title: query.title || undefined }; if (!id && !fresh) return;
     pane.go(url(date), { replace: true });
+    (id ? import('./detail.mjs') : import('./create/panel.mjs')).then(() => { if (at.current === date) id ? openEvent(`${id}@${date}`) : add(null, fresh); }, () => toast('沒有載入成功。檢查網路後再點一次。', { tone: 'bad' }));
   }, [path[1], query.new]);
   useKeys({
     t: toToday, d: () => open('day'), w: () => open('week'), m: () => open('month'), l: () => open('list'), y: () => open('year'), n: () => add(null), '/': () => setFind(''),
@@ -125,7 +128,7 @@ export default function CalendarPage({ path, query, pane }) {
   const byYear = v.unit === '年', pick = (e) => jumpMonth(e.currentTarget, seen || date, (m) => go(byYear ? m.slice(0, 4) + date.slice(4) : landing(m)), { years: byYear });
   const more = () => [
     beside && { label: side ? '收起旁邊' : '打開旁邊', icon: 'panel-right', run: () => settings.set('cal.side', !side) },
-    tight && { label: '圖層', icon: 'layers-2', run: () => openLayers(null) },
+    fit < 2 && { label: '找日程', icon: 'search', run: () => setFind('') }, tight && { label: '圖層', icon: 'layers-2', run: () => openLayers(null) },
     !(beside && side) && settings.peek('cal.showTasks', true) && { label: '還沒排的待辦', icon: 'list-checks', run: openLoose },
     { label: '列印或存成圖片', icon: 'printer', run: () => openPrint(date, kind) },
     ['day', 'three', 'week'].includes(kind) && { label: '時間格', icon: 'clock', run: openGrid },
@@ -134,9 +137,9 @@ export default function CalendarPage({ path, query, pane }) {
   if (find != null) return html`<${Page} class="cv-page" flush wide headless><${Search} q=${find} onQ=${setFind} close=${() => setFind(null)} date=${date} open=${(d) => { setFind(null); pane.go(url(d), { replace: true }); }} /></${Page}>`;
 
   const away = date !== today() || (seen && monthOf(seen) !== monthOf(date)), views = html`<${Switch} kind=${kind} open=${open} block=${narrow} />`;
-  const actions = html`${roomy && views}${narrow && away && html`<${Btn} size="s" kind="plain" onClick=${toToday}>今天</${Btn}>`}<${IconBtn} n="search" label="找日程" onClick=${() => setFind('')} />
+  const actions = html`${roomy && views}${narrow && away && html`<${Btn} size="s" kind="plain" onClick=${toToday}>今天</${Btn}>`}${fit > 1 && html`<${IconBtn} n="search" label="找日程" onClick=${() => setFind('')} />`}
     ${!tight && html`<${IconBtn} n="layers-2" label="圖層" onClick=${(e) => openLayers(e.currentTarget)} />`}
     ${tight ? html`<${IconBtn} n="plus" label="新增日程" onClick=${(e) => add(e.currentTarget)} />` : html`<${Btn} kind="primary" icon="plus" onClick=${(e) => add(e.currentTarget)}>新增</${Btn}>`}`;
-  return html`<${Page} class="cv-page" flush wide more=${more} tabs=${!roomy && views} actions=${actions} title=${html`<${Heading} v=${v} date=${seen || date} narrow=${narrow} tight=${tight} pick=${pick} step=${step} home=${toToday} />`}>
+  return html`<${Page} class="cv-page" flush wide more=${more} tabs=${!roomy && views} actions=${actions} title=${html`<${Heading} box=${head} v=${v} date=${seen || date} narrow=${narrow} tight=${tight} pick=${pick} step=${step} home=${toToday} />`}>
     <${CalendarBody} kind=${kind} date=${date} onDate=${go} onOpen=${open} onLook=${setSeen} side=${side} home=${home} /></${Page}>`;
 }

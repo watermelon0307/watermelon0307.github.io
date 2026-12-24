@@ -21,7 +21,7 @@ import { Shelf, addMenu, matches, openCredits } from './shelf.mjs';
 
 loadCSS(new URL('../files/style.css', import.meta.url).href);
 export default function Assets({ path = [], query = {} }) {
-  const pane = usePane(), all = assets.all(), a = path[0] ? assets.get(path[0]) : null, start = { work: query.work || '', right: query.right || '', kind: query.kind || '' }; if (path[0] && !a) return html`<${Gone} what="這個素材" home="#/assets" />`;
+  const pane = usePane(), all = assets.all(), a = path[0] ? assets.get(path[0]) : null, start = { work: query.work || '', right: query.right || '', kind: query.kind || '', ext: (query.format || '').toLowerCase(), q: query.q || '' }; if (path[0] && !a) return html`<${Gone} what="這個素材" home="#/assets" />`;
   usePlace(a ? { title: `素材「${a.title}」`, ids: [a.id], text: () => `${kindOf(a.kind).name}　${creditLine(a)}　${rightsOf(a).license?.name || '沒寫授權'}　${a.note || ''}` } : { title: '素材箱', ids: [], text: () => all.slice(0, 60).map((x) => `${x.title}（${kindOf(x.kind).name}，${rightsOf(x).license?.name || '沒寫授權'}）`).join('、') });
   if (a && pane.size !== 'wide') return html`<${Page} title=${a.title} back=${() => pane.go('#/assets', { replace: true })} more=${() => menuOf(a, pane)} actions=${html`<${IconBtn} n="pencil-line" label="編輯" onClick=${() => editAsset(a)} />`} class="az-page"><${Detail} a=${a} /></${Page}>`;
   const shown = all.filter((x) => matches(x, start));
