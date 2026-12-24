@@ -246,7 +246,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | 函式 | 參數 | 說明 |
 |---|---|---|
 | `warmth_link_rooms` | `p_known jsonb default '{}'::jsonb` | 頻道不自己占一列：最新的一則、未讀都算在主群那一列上。單獨關掉通知的頻道不算。p_known：{編號: 頭像的短碼 face}，手上有的頭像不再傳。這一支每 20 秒、每來一則訊息就問一次，幾百位好友的頭像一次是十幾 MB |
-| `warmth_link_room` | `p_room uuid` |  |
+| `warmth_link_room` | `p_room uuid, p_known jsonb default '{}'::jsonb` |  |
 | `warmth_link_group_create` | `p_name text, p_ids uuid[]` |  |
 | `warmth_link_trio` | `p_user uuid, p_name text, p_avatar text default null, p_key text default ''` | 三人小群：我、一位好友、我帶的一個角色。新開一個群，原本的私聊不動；角色要等兩個人都同意 AI 讀這個小群才會開口 |
 | `warmth_link_room_update` | `p_room uuid, p_patch jsonb` | 改聊天室：群名、頭像要「管理頻道與權限」，公告要「公告」；我的群暱稱、免打擾、置頂是自己的 |
@@ -262,7 +262,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_chan_save` | `p_room uuid, p_id uuid default null, p_patch jsonb default '{}'::jsonb` |  |
 | `warmth_link_chan_drop` | `p_room uuid, p_id uuid` |  |
 | `warmth_link_chan_sort` | `p_room uuid, p_ids uuid[]` |  |
-| `warmth_link_group_get` | `p_room uuid` | 群資料頁要的全部：聊天室資訊，加上設定。管理者才拿得到的（邀請問題、管家、身分組的權限、頻道覆寫）沒有權限就不回 |
+| `warmth_link_group_get` | `p_room uuid, p_known jsonb default '{}'::jsonb` |  |
 | `warmth_link_group_set` | `p_room uuid, p_patch jsonb` |  |
 | `warmth_link_rules_ok` | `p_room uuid` |  |
 | `warmth_link_notices` | `p_room uuid, p_before timestamptz default null` |  |
@@ -290,7 +290,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_room_voice` | `p_room uuid, p_action text, p_session uuid, p_after bigint default 0, p_to uuid default null, p_body jsonb default '{}'::jsonb` | 跟 os/shared/voice.mjs 的 VoiceChannel 說同一套話（enter／sync／signal／leave）。這裡只交換連線信號，聲音是成員之間直接傳的。互相封鎖的兩個人在同一個頻道裡也不會連在一起 |
 | `warmth_link_voice_route` | `p_kind text,p_room uuid,p_session uuid default null` | 通話中繼的短期憑證：跟 0125 的那一支一樣，多認得群組的語音頻道（p_kind＝'room'）。改那邊的規則時，這裡要一起改。之後由 20270429 改寫 |
 
-內部函式 47 個。
+內部函式 48 個。
 
 ## [20270414_warmth_link_outfit.sql](../../supabase/migrations/20270414_warmth_link_outfit.sql)
 
@@ -300,7 +300,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 |---|---|---|
 | `warmth_link_outfit` | 無 | 裝扮頁要的全部 |
 | `warmth_link_wear` | `p_patch jsonb, p_tz text default null` | 穿上：p_patch 只放要改的；null＝脫掉那一項。穿了之後「白天晚上自動換」會關掉，不然馬上又被換走 |
-| `warmth_link_worn` | `p_ids uuid[], p_room uuid default null` | 別人（與我）現在的樣子。看不到的人不會出現在結果裡，不說為什麼；同一個聊天室裡封鎖的給空的，跟沒打扮的人一樣 |
+| `warmth_link_worn` | `p_ids uuid[], p_room uuid default null` | 別人（與我）現在的樣子：好友、同一個聊天室的人，還有剛找到、還沒加的人（名片上要看得到頭像框與名片色）。看不到的人不會出現在結果裡，不說為什麼；同一個聊天室裡封鎖的給空的，跟沒打扮的人一樣 |
 | `warmth_link_wear_room` | `p_room uuid, p_what text, p_bg jsonb default null, p_set uuid default null` | 這個聊天室的背景（p_bg）與綁哪一套（p_set）。p_what：'bg' 或 'set'；給 null＝拿掉 |
 | `warmth_link_backdrop` | `p_id uuid, p_yes boolean default null` | p_yes 不給＝只問現在怎麼樣 |
 | `warmth_link_fest_claim` | `p_fest text` |  |
@@ -320,7 +320,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_theme_drop` | `p_id uuid` |  |
 | `warmth_link_theme_mark` | `p_id uuid, p_do text, p_on boolean default true` | p_do：like（p_on）、use（套用過，一個人只算一次） |
 
-內部函式 38 個。
+內部函式 40 個。
 
 ## [20270415_warmth_link_ties.sql](../../supabase/migrations/20270415_warmth_link_ties.sql)
 
@@ -615,7 +615,7 @@ ANGEL CLUB：共同坑單、作品討論室、年度榜單、交換片單、問�
 | `warmth_link_export` | `p_part text default null` | 不帶 p_part：開始一次匯出，回傳有哪些部分；之後六小時內一份一份拿 |
 | `warmth_link_export_read` | `p_what text, p jsonb` | 匯出時讀聊天與檔案：看得到什麼完全照原本的函式，差別只有好友功能停用時也讀得到自己的 |
 
-內部函式 38 個。
+內部函式 39 個。
 
 ## [20270506_warmth_account_closing.sql](../../supabase/migrations/20270506_warmth_account_closing.sql)
 
