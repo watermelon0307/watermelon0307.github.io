@@ -201,7 +201,7 @@
   function sync() {
     if (off) return;
     cur = get(); live = !empty(kinds(cur)); dress(H, cur); radius();
-    if (cur.rad && !ro && window.MutationObserver) { ro = new MutationObserver(radius); ro.observe(H, { attributes: true, attributeFilter: ['class', 'data-wos-tone', 'data-dmat'] }); }
+    if (cur.rad && !ro && window.MutationObserver) { ro = new MutationObserver(radius); ro.observe(H, { attributes: true, attributeFilter: ['class', 'data-wos-tone', 'data-dmat'] }); }   // data-dmat：開場主題的材質晚一點才到，圓角的基準會跟著換
     else if (!cur.rad && ro) { ro.disconnect(); ro = null; }
     if (live) {
       css(); flag(H, 'data-ywp-page', PAGE_NAME || null);

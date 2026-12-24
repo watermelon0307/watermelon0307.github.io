@@ -854,7 +854,8 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
   - 空狀態照 `engine.why` 照實說原因並給真的動作：沒在私聊說過話 →「去跟 TA 聊天」（打開那位角色的聊天室）；情緒引擎關著 →「打開情緒引擎」（`PUT data.emotion` 的 `off: false`）；「主動找你」擋下了（照 `lifeWhy` 說是哪一種）→ 打開 `os/Proactive.html`；沒接上真的模型 →「去 AI 設定」（`os/AI.html`）；劇情角色（NPC）說明沒有自己的生活。
   - 會寫資料的只有使用者按下去的：「這不像 TA」／「復原」（`POST …/self/:version/veto`，重新整理後還在）、打開情緒引擎、「存成我的版本」。
   - **請 AI 依背景整理成時間軸**（第 9 點）：沒有人生時間軸、有背景故事、你能改的角色（自訂、紀念、內建）才出現這顆按鈕；**按了才叫** `POST /api/ai/design`（系統提示只准把背景故事裡已經寫的事照時間排，不准加新的事；連按兩下只叫一次），結果標「AI 生成的草稿」，跟背景故事對不太上的那段標「這段有些字在背景故事裡找不到，存之前看一下」，有「存成我的版本」「不要這份草稿」。按「存成我的版本」**先問一次**（「把這 N 段存成「名字」的人生時間軸？只會加上人生時間軸，背景故事一個字都不改」），按「確定存」才存（連按兩下只存一次），「再想想」回到草稿。存之前先重新讀角色，時間軸已經有了或背景故事被改過就不存（請使用者重新整理）。**只寫 `data.timeline`**（`PUT /api/characters/:id`，官方角色也是這支，存的是你這台的版本），**背景故事不改**；之後在角色設定存檔時 `os/create.js` 才會照它的規則在背景故事後面接一段「人生時間軸：」（給聊天提示詞讀）。
-  - **入口**：聊天室的角色資料卡在「記憶館」下面一列「生命檔案」（`os/Main.dc.html`，值在 `os/char-plus.js` 的 `v.grow.life`）；角色搜尋的角色頁（`os/hub-views.js`：自己的角色和已經加過的角色，社群角色沒有）；記憶館「TA 眼中的自己」下面「看完整成長 ›」（`os/memory-eyes.js`，直接開「成長」）；網址 `os/LifeFile.html?c=角色編號`（可加 `&tab=growth` 等）。進來時看 `sessionStorage` 的 `warmth.life.char`（＋`warmth.life.tab`）→ 網址 `?c=` → 上次看的（`localStorage warmth.life.last`；那位已經不在角色清單裡就看第一位）。右上角「換一位角色」換人時留在同一個分頁。
+  - （2026-12-24 起，資料卡上那一長排功能都收進「TA 的世界」分類面板 `os/ta-world.js`，見 `docs/quick.md`；新功能不要加回資料卡。）
+  - **入口**：聊天室的角色資料卡 →「TA 的世界」→「角色檔案」（`os/Main.dc.html`，值在 `os/char-plus.js` 的 `v.grow.life`）；角色搜尋的角色頁（`os/hub-views.js`：自己的角色和已經加過的角色，社群角色沒有）；記憶館「TA 眼中的自己」下面「看完整成長 ›」（`os/memory-eyes.js`，直接開「成長」）；網址 `os/LifeFile.html?c=角色編號`（可加 `&tab=growth` 等）。進來時看 `sessionStorage` 的 `warmth.life.char`（＋`warmth.life.tab`）→ 網址 `?c=` → 上次看的（`localStorage warmth.life.last`；那位已經不在角色清單裡就看第一位）。右上角「換一位角色」換人時留在同一個分頁。
   - 資料庫：第二部分**沒有遷移**。回滾：退掉這次提交就好（拿掉 `os/LifeFile.html`、`os/lifefile.*`、`os/skin/LifeFile.css`、`tools/lifefile-test/lifefile.e2e.mjs`，還原 `os/Main.dc.html`、`os/char-plus.js`、`os/hub-views.js`、`os/memory-eyes.js`、`os/bridge.js`、`warmth-os.js`、`sw.js`、`.github/workflows/check.yml`，再跑一次 `node tools/check/architecture.mjs --write-routes`）。使用者按「存成我的版本」存進去的時間軸是一般角色資料，退版後角色設定照樣讀得到。
   - 測試：`node tools/lifefile-test/lifefile.e2e.mjs`（CI 會跑，181 項），真的瀏覽器，手機 390×844 與 iPad 820×1180：從資料卡進來、五個分頁的內容與出處章、**打開頁面看遍五個分頁不叫模型**（外殼記下所有 `/api` 請求：沒有 `/api/ai/*`、`/inner`；模型的任何方法都沒被呼叫）、固定句不顯示、經歷 60 筆＋捲到底載入全部不重複＋種類篩選、夢不混進經歷、「這不像 TA」重新整理後還在再復原、沒聊過的角色照實說並能去聊天、情緒引擎關著照實說且「打開情緒引擎」真的打開、AI 草稿沒按不叫模型／先問一次／「再想想」不存／「確定存」連按兩下只存一次且背景故事不變、三個入口與 `?c=`（含 `&tab=`）、上次看的角色不在了；每個分頁檢查沒有左右捲動、按鈕至少 44px、字至少 11px、沒有「他／她」。`LIFEFILE_SHOTS=資料夾` 存截圖（手機另有夜間主題一張）。
 
@@ -1281,7 +1282,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
   - 不顯示（`show:false`，`why` 是原因）：`npc`、`never`（還沒在私聊傳過訊息）、`short`（離開不到 3 小時）、`off`（「誰可以主動找你」不讓 TA 主動，含總開關「全部都不要」與一鍵暫停：`ywInitOf`，`offWhy`）、`rel`（拉黑、TA 拉黑你、暫停互動、刪除好友、限制主動：`ywRelOf().proactive`）、`share`（角色設定關了「分享生活」，`autoOff.share`）、`empty`。
   - 同一段期間只出現一次：一段期間＝角色＋你最後一次傳訊息的時間（`since`）。卡片出現就記在 `localStorage warmth.away.seen`＝`{v:1, m:{角色id: since}}`（經過 `yw-idn.js`，每個身分各自一份；每位角色只留最新一段）；這次打開聊天頁也記在記憶體裡。離開聊天室或換人，卡片就收起來不再出現；你又傳了訊息、又離開 3 小時以上才是新的一段。最多記 300 位角色：滿了不刪別人的紀錄，卡片上照實說「沒辦法再記，下次打開可能會再出現一次」；存不了（私密瀏覽、空間不足）也照實說。讀寫都包 try/catch。
   - 「目前是示範回覆」那條提示（`os/chat-menu.js` 的 `.xm-banner`，疊在聊天室上面）出現時，卡片往下讓開，✕ 按得到。
-  - 可以收起來（2026-12-24）：卡片右上「收起／展開」，收起後只剩標題和筆數一條；記在 `localStorage warmth.away.fold`（`1`＝收著，沒有＝展開），之後新的一段也先收著。虹幣小籤（`os/chat-plus.js` 的 `placeCoin`）停在卡片下面：卡片插進來時發 `yw-away-card`，小籤跟著它的尺寸重新定位，不蓋住「收起」和「×」。
+  - 可以收起來（2026-12-24）：卡片右上「收起／展開」，收起後只剩標題和筆數一條；記在 `localStorage warmth.away.fold`（`1`＝收著，沒有＝展開），之後新的一段也先收著。聊天室右上角原本的虹幣小籤（`.xp-coinchip`）已拿掉（使用者要求，不要加回來）：餘額只留快捷中心的虹幣浮球和小錢包（`yw-quick.js`）；`warmth.chat.coinDock.*` 不再讀寫，舊值不主動刪（刪了雲端存檔會以為這台改過）。
 - **檔案**：`index.app.js`（`CyA`／`nZ`、`ywNowSched`／`ywNowSchedSafe`／`ywNowSim`、`ywSchedView` 的 `sim`、`ywAwayRecords` 與 `/away` 路由的 `records=1`）、`os/state-engine.js`、`os/memory-eyes.js`、`os/gallery-parallel.js`、`os/chat-real.js`、`os/adapters.js`。**規格清單以外**：`os/Home.dc.html`（`lifeRow` 一行組字＋`.str .wsub` 兩行，H1 的近況字是在這裡組的）。`os/gallery.js` 的單張大圖說明照舊寫「· 正在…」，沒改。
 - **測試**：
   - `node tools/check/schedule-gate.test.mjs`（加進 CI）：後半段切出真的 `ywSchedView`／`ywNowSched`／`ywNowSim`／`CyA` 在 vm 裡跑：`/inner` 的 `schedule`＝`/schedule` 的 `now` 那一段；內心生活沒開也一樣；關係還沒到三個地方都沒有；沒有行程是 `null`、peek 不排；「此刻」10 分鐘前算的有、超過 2 小時沒有、讀不懂被補成新的沒有、NPC 沒有。
@@ -1410,7 +1411,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 ## 7ba. WARMTH QUICK 快捷中心（2026-12-23）
 
 - 說明、檔案、規則、還沒做的都在 [docs/quick.md](docs/quick.md)。外殼 `yw-quick.js`，聊天頁 `os/quick-chat.js`、`os/quick-list.js`，共用 `yw-quick-core.js`。
-- 聊天右上角的魔杖改成**點一下開主題長條**，長按才是原本的「快速美化」。列表左滑預設是置頂／免打擾／封存，刪除移到長按選單（手勢可以在快捷中心改）。
+- 聊天右上角的魔法棒是**快捷面板**（v1724 起；點一下展開、長按自訂，見 `docs/quick.md`）。主題長條是裡面的「主題」。聊天室上方的「TA 的日常」預設收合，來源與內文只在「紀錄詳情」。列表左滑預設是置頂／免打擾／封存，刪除移到長按選單（手勢可以在快捷中心改）。
 - 備註、簽名、標籤都**和人設分開存**；要在別的地方顯示角色名字，用 `YWQuick.nameOf(id, 原名)`、`YWQuick.sigLine(id, 原簽名)`。
 - 測試：`node tools/quick-test/quick.test.mjs`、`quick.e2e.mjs`。
 

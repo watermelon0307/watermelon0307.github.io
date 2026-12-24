@@ -115,7 +115,7 @@ const cardOf = (mf) => mf.evaluate(() => {
   const r = c.getBoundingClientRect(), vw = innerWidth;
   return {
     text: c.innerText, chip: (c.querySelector('.ywa-chip') || {}).textContent || '', aria: c.getAttribute('aria-label'),
-    rows: [...c.querySelectorAll('.ywa-li')].map((b) => ({ t: b.querySelector('.ywa-tx b').textContent, d: (b.querySelector('.ywa-tx span') || {}).textContent || '', src: b.querySelector('.ywa-mt i').textContent })),
+    rows: [...c.querySelectorAll('.ywa-li')].map((b) => ({ t: b.querySelector('b').textContent, at: b.querySelector('span').textContent })), exp: c.querySelector('.ywa-f').getAttribute('aria-expanded'),
     go: (c.querySelector('.ywa-go') || {}).textContent || '',
     beforeList: c.nextElementSibling && (c.nextElementSibling.id === 'msglist' || !!c.parentNode.querySelector('#msglist')),
     over: r.right > vw + 1 || r.left < -1 || document.documentElement.scrollWidth > vw + 1,
@@ -213,21 +213,21 @@ async function run(w, h, full) {
 
   // ---- 1. 聊天：看得到卡片 ----
   let { mf } = await chatOf(p, '林知夏');
-  await until(() => cardOf(mf), '林知夏的聊天室出現「你不在的時候」', 20000);
+  await until(() => cardOf(mf), '林知夏的聊天室出現「TA 的日常」', 20000);
   let card = await cardOf(mf);
-  eq(card.chip, '模擬生活紀錄', '卡片標「模擬生活紀錄」');
-  ok(/你不在的時候/.test(card.text) && /你離開了 5 小時/.test(card.text) && card.text.indexOf('記下 ' + ra.total + ' 筆') >= 0, '卡片寫離開多久、這段時間記下幾筆', card.text);
-  ok(/不是 TA 傳給你的訊息/.test(card.text), '說清楚這不是 TA 傳的訊息');
-  ok(card.rows.length === Math.min(3, ra.total), '最多列 3 筆', card.rows);
-  ok(card.rows.length && card.rows[0].t === ra.items[0].title, '最新的在最上面');
-  const tr = card.rows.find((r) => r.t === '煮咖啡');
-  if (tr) ok(tr.d === '' && tr.src === 'AI 沒有寫成，只有紀錄' && card.text.indexOf('固定句的內文') < 0, '固定句：不顯示內文，標「AI 沒有寫成，只有紀錄」', tr);
-  const ar = card.rows.find((r) => /清晨的港口/.test(r.t));
-  ok(ar && ar.src === 'AI 生成' && /港口還沒醒/.test(ar.d), 'AI 寫的那筆標「AI 生成」、顯示一行內文', ar);
-  const gr = card.rows.find((r) => /完成了目標/.test(r.t));
-  ok(gr && gr.src === '依資料整理', '成長紀錄標「依資料整理」', gr);
+  ok(card.exp === 'false' && /TA 的日常/.test(card.text) && card.text.indexOf('離開 5 小時 · ' + ra.total + ' 則新紀錄') >= 0 && !/清晨的港口/.test(card.text), '預設收合：只有一條，寫離開多久、幾則新紀錄', card.text);
+  await mf.click('#yw-away .ywa-f'); await sleep(300); card = await cardOf(mf);
+  eq(card.chip, '生活紀錄', '展開後標「生活紀錄」');
+  ok(card.rows.length === Math.min(3, ra.total) && card.rows.every((r) => /\d\d:\d\d$/.test(r.at)), '最多列 3 則，每則只有標題和時間', card.rows);
+  ok(card.rows.some((r) => /^寫了短文《清晨的港口》$/.test(r.t)) && card.rows.some((r) => /^完成目標：/.test(r.t)), '標題用精簡的寫法', card.rows);
+  ok(!/AI 生成|依資料整理|AI 沒有寫成|固定句的內文|港口還沒醒/.test(card.text), '來源和內文不在卡片上');
   ok(card.text.indexOf('更早的散步') < 0 && card.text.indexOf('主動找你聊天') < 0, '更早的、訊息類的不在卡片上');
-  ok(ra.total > 3 ? card.go.indexOf('還有 ' + (ra.total - 3) + ' 筆') >= 0 : /生命檔案/.test(card.go), '底下一顆到生命檔案看全部經歷', card.go);
+  // 紀錄詳情：來源、完整內容、不是 TA 傳的訊息
+  const detail = async (re) => { const i = card.rows.findIndex((r) => re.test(r.t)); if (i < 0) return null; await mf.locator('#yw-away .ywa-li').nth(i).click(); await sleep(450); const t = await mf.evaluate(() => (document.querySelector('.ywa-dt .yq-body') || {}).innerText || ''); await mf.evaluate(() => YWQuick.sheets().forEach((x) => x.close())); await sleep(350); return t; };
+  const dA = await detail(/清晨的港口/); ok(/AI 生成/.test(dA) && /港口還沒醒/.test(dA) && /不是 TA 傳給你的訊息/.test(dA), '詳情：AI 寫的標「AI 生成」、有完整內容、說清楚不是訊息', dA);
+  const dG = await detail(/完成目標/); ok(/依資料整理/.test(dG), '詳情：成長紀錄標「依資料整理」', dG);
+  const dT = await detail(/煮/); if (dT !== null) ok(/AI 沒有寫成，只有紀錄/.test(dT) && dT.indexOf('固定句的內文') < 0, '詳情：固定句不顯示內文，標「AI 沒有寫成，只有紀錄」', dT);
+  eq(card.go, '查看全部 ' + ra.total + ' 則', '底下一顆看全部');
   ok(card.beforeList, '卡片在訊息列表上方');
   ok(!card.over, '卡片沒有左右捲動、沒有跑出畫面');
   eq(card.small, [], '卡片上的按鈕至少 44×44');
@@ -236,12 +236,12 @@ async function run(w, h, full) {
   ok(seen && seen.v === 1 && seen.m[A.id] === ra.since, '記下這段期間看過了（localStorage warmth.away.seen：角色＋你最後一次傳訊息的時間）', seen);
   await shot(p, tag + '-away-card');
 
-  // 收起來：只剩一條，記得住；虹幣小籤不蓋住收起和關掉
+  // 收起來：只剩一條，記得住；聊天室右上角沒有虹幣小籤，收起和關掉都按得到
   const foldOf = () => mf.evaluate(() => {
     const c = document.getElementById('yw-away'), f = c.querySelector('.ywa-f'), x = c.querySelector('.ywa-x'), chip = document.querySelector('.xp-coinchip');
     const hit = (b) => { const r = b.getBoundingClientRect(); return [[.5, .5], [.1, .5], [.9, .5], [.5, .1], [.5, .9]].every(([u, v]) => b.contains(document.elementFromPoint(r.left + r.width * u, r.top + r.height * v))); };
-    return { h: c.offsetHeight, text: c.innerText.replace(/\s+/g, ' ').trim(), exp: f.getAttribute('aria-expanded'), name: f.getAttribute('aria-label'), saved: localStorage.getItem('warmth.away.fold'),
-      rows: [...c.querySelectorAll('.ywa-li')].filter((b) => b.getClientRects().length).length, coin: !!chip && !chip.hidden && chip.getClientRects().length > 0, hitFold: hit(f), hitClose: hit(x), over: c.scrollWidth > c.clientWidth + 1 };
+    return { h: c.offsetHeight, text: c.innerText.replace(/\s+/g, ' ').trim(), exp: f.getAttribute('aria-expanded'), 
+      rows: [...c.querySelectorAll('.ywa-li')].filter((b) => b.getClientRects().length).length, coin: !!chip, hitFold: hit(f), hitClose: hit(x), over: c.scrollWidth > c.clientWidth + 1 };
   });
   await p.evaluate(() => { window.YWOfficial = { ...window.YWOfficial, signedIn: true, wallet: async () => ({ coins: 5380, tx: [] }) }; });
   await toInbox(mf);
@@ -251,27 +251,18 @@ async function run(w, h, full) {
   await until(() => cardOf(mf), '重新打開後卡片在（清掉看過了的紀錄）', 20000);
   await sleep(600);
   let fo = await foldOf();
-  ok(fo.exp === 'true' && fo.rows === 3 && !fo.over, '預設展開，有「收起」', fo);
-  ok(fo.coin && fo.hitFold && fo.hitClose, '虹幣小籤出現時，收起和關掉都按得到', fo);
+  ok(fo.exp === 'false' && fo.rows === 0 && fo.h <= 46 && !fo.over, '每次打開都是收合的一條', fo);
+  ok(!fo.coin && fo.hitFold && fo.hitClose, '沒有虹幣小籤，收起和關掉都按得到', fo);
   await shot(p, tag + '-away-coin');
-  await mf.click('#yw-away .ywa-f'); await sleep(400);
-  fo = await foldOf();
-  ok(fo.exp === 'false' && fo.rows === 0 && fo.h <= 46 && /模擬紀錄 \d+ 筆/.test(fo.text) && fo.saved === '1' && !fo.over, '按收起：只剩一條，寫幾筆', fo);
-  ok(fo.coin && fo.hitFold && fo.hitClose, '收起後，展開和關掉也都按得到', fo);
-  await shot(p, tag + '-away-fold');
-  await mf.evaluate(() => localStorage.removeItem('warmth.away.seen'));
-  ({ mf } = await chatOf(p, '林知夏', true));
-  await until(() => cardOf(mf), '重新打開，卡片在', 20000);
-  ok((await foldOf()).exp === 'false', '重新打開聊天頁：記得收著');
   await mf.click('#yw-away .ywa-f'); await sleep(300);
   fo = await foldOf();
-  ok(fo.exp === 'true' && fo.rows === 3 && fo.saved === null, '按展開：回到完整的卡片', fo);
+  ok(fo.exp === 'true' && fo.rows === 3 && !fo.over && fo.hitFold && fo.hitClose, '點一下展開，收合和關掉都按得到', fo);
 
-  // 點一筆 → 生命檔案的「經歷」
-  await mf.click('#yw-away .ywa-li');
+  // 查看全部 → 生命檔案的「經歷」
+  await mf.click('#yw-away .ywa-go');
   const lf = await waitFrame(p, 'LifeFile.html');
   await until(() => lf.evaluate((n) => { const h = document.querySelector('.lf-cv-n h2'), t = document.getElementById('lf-t-exp'); return !!(h && h.textContent === n && t && t.getAttribute('aria-selected') === 'true'); }, '林知夏'), '生命檔案打開林知夏的「經歷」', 20000);
-  ok(true, '點卡片上的一筆：打開生命檔案的「經歷」（同一位角色）');
+  ok(true, '按查看全部：打開生命檔案的「經歷」（同一位角色）');
   if (full) await shot(p, tag + '-lifefile-exp');
 
   // 關掉 → 重新打開聊天頁，同一段期間不再出現

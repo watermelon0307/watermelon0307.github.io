@@ -38,7 +38,7 @@
   // 聊天排版（data-chat-style／data-chat-kit）替房間畫的東西，碰到「有角色固定主題的房間」就讓開：
   // 在那些規則最後一個對象補上 :not(:where(…))。權重是 0，其他房間的結果完全不變。
   const LAYOUT = /data-chat-(?:style|kit)/, PART = /\.(?:c[rt]-|x[a-z]{1,3}[-.\s:,)]|y(?:vp|sg)|emo|stk|tpbtn|pk-|mcard|kc-|xch|vk-|hint|d[123]\b|gls|pbtn|gbtn|sf\b)/;
-  const AWAY = ':not(:where(.ct-active,.ct-active *,html[data-ct] :is(.cr-sheet,.xm-sheet,.xm-pinbar,.xm-banner,.xp-stopgen,.xp-coinchip,.yw-newmsg),html[data-ct] :is(.cr-sheet,.xm-sheet,.xm-pinbar,.xm-banner,.xp-stopgen,.xp-coinchip,.yw-newmsg) *))';
+  const AWAY = ':not(:where(.ct-active,.ct-active *,html[data-ct] :is(.cr-sheet,.xm-sheet,.xm-pinbar,.xm-banner,.xp-stopgen,.yw-newmsg),html[data-ct] :is(.cr-sheet,.xm-sheet,.xm-pinbar,.xm-banner,.xp-stopgen,.yw-newmsg) *))';
   const done = new WeakSet();
   let shielding = false;
   function split(text) {

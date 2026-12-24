@@ -1248,6 +1248,14 @@
     openViewer([id], 0);
   }
   window.addEventListener('hashchange', function () { if (S.ready) openLinked(); });
+  // 聊天室「TA 的世界 → 回憶相冊」：sessionStorage「warmth.album.char」＝角色 id，直接翻到這位的相冊；用過就拿掉
+  function openChar() {
+    var id = ''; try { id = sessionStorage.getItem('warmth.album.char') || ''; if (id) sessionStorage.removeItem('warmth.album.char'); } catch (e) { id = ''; }
+    if (!id || !charOf(id)) return;
+    if (V) closeViewer();
+    if (!stack.length || stack[stack.length - 1].key !== 'char:' + id) push('char:' + id);
+  }
+  document.addEventListener('wos:shown', function () { if (S.ready) openChar(); });
   function closeViewer() {
     if (!V) return;
     var el = V.el; fxStop(); el.classList.remove('on'); V = null;
@@ -2453,7 +2461,7 @@
     if (CL) { CL.onChange(function () { cloudPaint(); }); CL.auto(); }
     setTimeout(function () { autoRun(true); }, 1200);
     // 照片頁只讀照片本身的標記。角色清單晚到時，保留圖片、按鈕和鍵盤焦點。
-    loadChars().then(function () { if (S.CH.length && S.tab !== 'photos') renderTab(S.tab); });
+    loadChars().then(function () { if (S.CH.length && S.tab !== 'photos') renderTab(S.tab); openChar(); });
     // 網址帶 #ai／#import／#album=… 直接打開
     var h = location.hash.slice(1);
     if (h === 'ai') aiSheet(); else if (h === 'import') importPick(); else if (/^album=/.test(h)) push('album:' + h.slice(6));

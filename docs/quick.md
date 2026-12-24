@@ -8,7 +8,8 @@
 |---|---|
 | `yw-quick-core.js`／`yw-quick.css` | 共用的資料、規則、面板元件（`window.YWQuick`）。外殼和聊天頁各載一份，讀同一份 localStorage |
 | `yw-quick.js` | 外殼（`window.YWQuickHub`）：快捷中心、全域搜尋、快捷鍵、工作流、記事本、剪貼簿、最近操作、小錢包、Rainbow Float |
-| `os/quick-chat.js`／`.css` | 聊天頁（`window.YWQuickChat`）：頂端簽名、工具列、八項快捷面板、名片、主題長條、切換角色、「變成…」 |
+| `os/quick-chat.js`／`.css` | 聊天頁（`window.YWQuickChat`）：頂端簽名、**快捷面板**（魔法棒）、八項角色快捷、名片、主題長條、切換角色、「變成…」 |
+| `os/ta-world.js`／`.css` | 聊天室點頭像 →「TA 的世界」：角色功能的分類面板，按了才載（見下面） |
 | `os/quick-list.js` | 消息列表的手勢、批量管理、分組（`window.YWQL`） |
 
 ## 存在哪裡
@@ -16,7 +17,7 @@
 | 鍵 | 內容 |
 |---|---|
 | `warmth.quick.chars` | 每位角色的備註、別名、標籤、分組、簽名、狀態、名片。**和人設分開**，這裡不寫 `character.data` 的人設欄位 |
-| `warmth.quick.cfg` | 工具列、工具箱、手勢、快捷鍵、工作流、浮球設定、主題組合、單字卡 |
+| `warmth.quick.cfg` | 快捷面板（`bar`：`items` 順序、`hide` 隱藏、`pins` 釘選）、工具箱、手勢、快捷鍵、工作流、浮球設定、主題組合、單字卡 |
 | `warmth.local.quick` | 只留在這台裝置：最近開過、讀到哪、剪貼簿、記事本、浮球位置、最近操作（給撤銷用） |
 
 聊天主題照舊存在 `warmth.chat.look`，角色專屬那一份多了 `yq` 開頭的欄位（字體、導覽列、輸入框…）；舊版不認得就略過。
@@ -24,7 +25,9 @@
 
 ## 規則
 
-- **LINE、微信、Discord 那九款排版**（`data-chat-kit="app"`）照原本的 App 排，工具列與簽名那兩排預設收起來，簽名接在名字下面；要顯示就開「聊天工具列」的「通訊軟體排版也顯示」（`cfg.bar.app`）。
+- **聊天室頂端只有一行**：簽名接在名字下面（`狀態 · 簽名`），以前的簽名列和八顆工具列拿掉了，不要再加常駐的列。
+- **快捷面板**：右上角魔法棒單擊展開、長按（或長按面板裡的圖示、按「編輯」）自訂；手機在底部，700px 以上貼在魔法棒下面、不推擠聊天。每一款排版的私聊都要看得到魔法棒，`tools/quick-test/quick-panel.e2e.mjs` 會走一遍。群聊那顆是搜尋，不動。
+- 「快速美化」在快捷面板的「加進來」、聊天設定的「聊天主題」。
 - **簽名先後**：這條世界線的 → 有期限的 → 節日 → 時段 → 平常那一句 → 角色資料原本的簽名。鎖定時 AI 不能改。
 - **AI 更新簽名**預設關。要同時符合：模式是「自動」、沒有鎖、過了設定的間隔、今天花的沒到上限。上限 0 就是不更新。AI 寫的都標「AI 生成 · 虛構內容」。
 - **主題預覽**只改畫面，按「套用」才存；關掉就回原樣，套用後可以在「最近操作」撤銷。
@@ -32,9 +35,19 @@
 - **工作流**會動設定的步驟直接換上並記住原值；會打開別的頁面、會花錢的只列出來，由使用者自己按。
 - **快捷鍵**在聊天以外的頁面只接管「全域搜尋」和「記事本」。Ctrl+T／N／W 在瀏覽器分頁裡會被瀏覽器拿走，加到主畫面後才有用。
 
+## TA 的世界（WORLD SPACE）
+
+資料卡（點聊天室上面的頭像）原本一長排的功能，收成一顆「TA 的世界」。資料卡照使用者給的圖排，由上到下：相識紀念卡（相識天數、紀念日、好感度，按好感度開「心情與好感」）、語音／一起聽／朋友圈／寫信、TA 的世界、角色設定、聊天設定、更多管理（`WOS.taWorld.more`：權限、刪除好友、拉黑、刪除角色）；**新功能不要再加回資料卡**，在 `os/ta-world.js` 的 `ITEMS` 加一列，或從別的檔案呼叫：
+
+`WOS.taWorld.add({ id, cat, n, sub, icon, go })`，`cat` 是 `me` 角色管理、`story` 劇情與探索、`life` 生活與社交、`perm` 功能管理與隱私權限。要開關就再給 `on(ctx)`。
+
+- 這支不存資料。動作、副標、開關照舊由 `char-plus.js`（`v.grow`）、`snoop-chat.js`、`shop-chat.js`、`mcp-chat.js` 給。
+- 名字照使用者定的分類，副標留原本的名字：角色檔案＝生命檔案、記憶海圖＝記憶館、特殊劇情＝病嬌模式、平行世界＝聊天頻道與分支、共享手機＝把手機給 TA 看。
+- 直接帶到這位角色的一次性鍵（sessionStorage，用過就拿掉）：`warmth.closet.char`（衣櫃）、`warmth.album.char`（相簿）、`warmth.taphone.app`＝`diary`（TA 的手機直接翻到日記；手機鎖著照舊要先問 TA）。
+
 ## 測試
 
-`node tools/quick-test/quick.test.mjs`（邏輯）、`node tools/quick-test/quick.e2e.mjs`（真的點按拖曳；CI 都會跑）。
+`node tools/quick-test/quick.test.mjs`（邏輯）、`node tools/quick-test/quick.e2e.mjs`（真的點按拖曳）、`node tools/quick-test/ta-world.e2e.mjs`（TA 的世界，`VIEW=pad` 是平板；CI 都會跑）。
 
 ## 還沒做、驗不到
 

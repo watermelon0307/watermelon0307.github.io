@@ -60,9 +60,34 @@ export async function verifyPanels(frame,baseline) {
       const offset=scroll?.scrollTop||0;
       await close();
       const second=await open();
-      const preserved=panel.firstElementChild===firstChild && (scroll?.scrollTop||0)===offset;
+      const top=scroll?.scrollTop||0;
+      const preserved=panel.firstElementChild===firstChild && top===offset;
       await close();
-      rows.push({name,children,content,first,second,preserved,offset});
+      rows.push({name,children,content,first,second,preserved,offset,
+        ...(preserved?{}:{same:panel.firstElementChild===firstChild,top,height:scroll?.scrollHeight})});   // 沒保留時寫出是重畫了還是捲動位置變了
+    }
+    // 造型圖庫在進場動畫的不同時間點才畫出來，捲動位置都要留著（慢的裝置第一次打開就是這樣）
+    const late=[];
+    if (typeof inst.shapeMount==='function') {
+      const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)), look=root.querySelector('[role=dialog][aria-label="快速美化"]');
+      inst.setState({lkOn:true});
+      await until('interactive look',()=>hittable(look));
+      for (const ms of [0,20,40,70,110]) {
+        inst.setState({lkTab:'th'});
+        await until('other tab',()=>!look.querySelector('#lk-shapes'));
+        inst.shapeMount=()=>{};
+        inst.setState({lkTab:'bub'});
+        await until('gallery slot',()=>look.querySelector('#lk-shapes'));
+        const box=look.querySelector('.ns'), before=box.scrollHeight;
+        box.scrollTop=24;
+        await wait(ms);
+        delete inst.shapeMount;
+        inst.shapeMount();
+        await wait(420);
+        late.push({ms,grew:box.scrollHeight>before,top:box.scrollTop});
+      }
+      inst.setState({lkOn:false});
+      await until('hidden look',()=>getComputedStyle(look).visibility==='hidden');
     }
     // Switch both avatars in the already rendered rows. Verify that the
     // SVG really paints and that resetting a decoration removes its paths.
@@ -82,7 +107,7 @@ export async function verifyPanels(frame,baseline) {
     inst.setState({look:saved});
     await until('restored',()=>inst.state.look.deco.me.d==='none' &&
       (clean ? empty() : !painted('mine',a.L[0][0]) && !painted('their',b.L[0][0])));
-    return {startNodes,endNodes:count(),rows,clean,draft:document.querySelector('#draft').value,room:inst.__viewingConv()};
+    return {startNodes,endNodes:count(),rows,late,clean,draft:document.querySelector('#draft').value,room:inst.__viewingConv()};
   });
   if (!baseline) assert.ok(run.clean,'no decoration paths before selection');
   assert.equal(run.room,'room_1');
@@ -93,6 +118,7 @@ export async function verifyPanels(frame,baseline) {
     if (!baseline) assert.equal(row.children,0,row.name);
     assert.ok(row.content>0 && row.preserved,JSON.stringify(row));
   }
+  if (!baseline) assert.ok(run.late.length===5 && run.late.every(x=>x.grew && x.top===24),'late gallery keeps the reading position '+JSON.stringify(run.late));
   assert.ok(run.rows.some(row=>row.offset>0),'must exercise an actual scroll container');
   console.log('Panels first/reopen (ms)',JSON.stringify(run));
   return run;

@@ -368,8 +368,12 @@ div:has(> .cr-room) { background: var(--c-solid) !important; }
 .cr-room:not(.cs-dark) .cr-dot { animation: none !important; box-shadow: 0 0 0 2px var(--c-nav-solid) !important; }
 .cr-room:not(.cs-dark) .cr-top { gap: 2px !important; }
 .cr-room:not(.cs-dark) .cr-who { margin-right: 4px; }
-.cr-room:not(.cs-dark) .cr-aff { height: 30px !important; padding: 0 8px !important; background: var(--c-fill) !important; box-shadow: none !important; font-weight: 600 !important; font-size: 12.5px !important; }
+.cr-room:not(.cs-dark) .cr-aff { height: 30px !important; padding: 0 6px !important; background: transparent !important; box-shadow: none !important; font-weight: 600 !important; font-size: 12.5px !important; }
 .cr-room:not(.cs-dark) .cr-top .cr-look { color: var(--cr-ink-3) !important; width: 36px !important; }
+/* 快捷面板的魔法棒：淡藍圓角底，愛心不加底（各款主題自己的按鈕底照舊） */
+:where(html:not([data-chat-kit])) .cr-room:not(.cs-dark) .cr-top .cr-look { position: relative; width: 38px !important; height: 38px !important; margin: 0 4px !important; border-radius: 12px !important; background: color-mix(in srgb, #6E9BD6 21%, transparent) !important; color: color-mix(in srgb, #5F82B4 78%, var(--cr-ink)) !important; }
+:where(html:not([data-chat-kit])) .cr-room:not(.cs-dark) .cr-top .cr-look::after { content: ""; position: absolute; inset: -4px -3px; }
+@media (max-width: 430px) { :where(html[data-chat-style="warmth"]) .cr-room:not(.cs-dark) .cr-top .cr-look.cr-look { margin: 0 1px !important; } :where(html[data-chat-style="warmth"]) .cr-room:not(.cs-dark) .cr-top .cr-call.cr-call, :where(html[data-chat-style="warmth"]) .cr-room:not(.cs-dark) .cr-top .cr-video.cr-video { width: 38px !important; } }
 .cr-room:not(.cs-dark) .cr-lb { background: var(--c-sheet) !important; color: var(--c-ink) !important; box-shadow: 0 0 0 1px var(--cr-line), var(--c-shadow) !important; }
 .cr-room:not(.cs-dark) .cr-lb :is(span, a, button) { color: var(--c-ink-2) !important; }
 .cr-room:not(.cs-dark) .cr-lb b { color: var(--c-ink) !important; font-family: var(--c-sans); }

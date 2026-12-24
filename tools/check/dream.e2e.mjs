@@ -371,7 +371,8 @@ async function worldLines(w, h) {
   await mf.evaluate(() => WOS.instance().setState({ prof: true }));
   const card = mf.locator('[role="dialog"][aria-label$=" 的資料卡"]');
   await card.waitFor({ timeout: 10000 });
-  const btn = card.locator('button[aria-label^="進入夢境"]');
+  await sleep(600); await card.locator('button[aria-label^="TA 的世界"]').click();
+  const btn = mf.locator('.yq-s.tw.in [data-v="dream"]');
   await btn.scrollIntoViewIfNeeded(); await sleep(400);
   const sub = await btn.innerText();
   ok(/4 條世界線/.test(sub) && /上次在「社團博覽會」/.test(sub), '資料卡「進入夢境」：寫真的世界線數和上次在哪一條', sub);

@@ -1,5 +1,5 @@
 /* WARMTH QUICK｜餘溫快捷中心 · 聊天頁（os/Main.dc.html）
-   點聊天室頂端的簽名就改簽名、長按頭像開快捷面板、長按名字改備註、調色盤開主題長條。
+   頂端只有一行：簽名接在名字下面（點它就改）、長按頭像開角色快捷、長按名字改備註；魔法棒點一下開快捷面板、長按編輯。
    資料與規則在 ../yw-quick-core.js（window.YWQuick）；這裡只改「顯示」：不寫回角色人設、不清聊天和記憶、不重新載入聊天室。
    會花虹幣的只有 AI 生成、翻譯、續寫、重新生成，都走原本的功能、原本的價錢與確認。說明：docs/quick.md */
 (function () {
@@ -29,14 +29,13 @@
     ['frame', '頭像框'],
     ['top', '頂部導航', [['', '跟主題'], ['clear', '全透明'], ['line', '細線'], ['solid', '霧白實底']]],
     ['inp', '輸入框', [['', '跟主題'], ['clear', '全透明'], ['line', '細線'], ['solid', '霧白實底']]],
-    ['tool', '工具列', [['', '圖示＋字'], ['icon', '只有圖示'], ['text', '只有字'], ['none', '收起來']]],
     ['fx', '訊息特效', [['', '無'], ['rise', '浮起'], ['ink', '墨暈'], ['pop', '輕彈']]],
     ['live', '動態背景', [['', '無'], ['star', '星光'], ['rain', '雨'], ['bub', '泡泡'], ['snow', '雪'], ['petal', '花瓣']]],
     ['snd', '提示音', [['', '無'], ['drop', '水滴'], ['bell', '風鈴'], ['tick', '輕敲'], ['paper', '翻紙']]],
     ['bgm', '背景音樂'],
     ['pend', '聊天掛件', [['', '無'], ['clock', '小時鐘'], ['note', '便利貼'], ['cat', '像素貓']]]
   ];
-  var XKEYS = ['font', 'top', 'inp', 'tool', 'fx', 'live', 'snd', 'pend'];
+  var XKEYS = ['font', 'top', 'inp', 'fx', 'live', 'snd', 'pend'];
 
   W.adapt('Main', function (inst) {
     if (!W.live || !inst || inst.__quick || typeof inst.renderVals !== 'function') return;
@@ -50,9 +49,6 @@
     function nm(who) { var c = chOf(who); return Q.nameOf(c && c.id, c ? c.name : (inst.CH && inst.CH[who] && inst.CH[who].name) || 'TA'); }
     function convId(who) { var c = convOf(who); return c ? c.id : ''; }
     function sig(who) { return Q.sigOf(idOf(who), origSig(who), { conv: convId(who) }); }
-    // LINE、微信那九款照原本的 App 排：工具列與簽名那兩排預設收起來，簽名接在名字下面；快捷中心「聊天工具列」可以打開
-    // 角色有自己固定的主題時照主題的樣子，不收
-    function plain() { return H.getAttribute('data-chat-kit') === 'app' && !H.dataset.ct && Q.cfg().bar.app !== true; }
     function inChat() { return S().view === 'chat' && !!idOf(S().who); }
     function api(p, o) { return W.api(p, o); }
     function redraw() { try { inst.setState({}); } catch (e) { /* 略過 */ } }
@@ -78,13 +74,13 @@
           var cut = line.indexOf(' · '), pres = cut >= 0 ? line.slice(0, cut) : '';
           // 正在輸入、一起聽……這幾種臨時的字照原本的
           if (pres || line === o) {
-            // 頂端那一小格放不下整句：狀態留在名字下面，簽名自己一行（paintSig）
+            // 狀態和簽名都在名字下面這一行，放不下就用「…」收尾；點它看全文、改簽名
             var t = s.show ? (s.deco ? s.deco + ' ' : '') + s.t.replace(/\s*\n+\s*/g, ' ') : '';
             n.line = (st ? (st.e ? st.e + ' ' : '') + st.t : pres) || t || '寫一句簽名';
-            if (plain() && t && n.line !== t) n.line += ' · ' + t;
+            if (t && n.line !== t) n.line += ' · ' + t;
           }
           if (n.sig !== undefined) n.sig = s.show ? (s.deco ? s.deco + ' ' : '') + s.t : '';
-          v.npc = n;
+          v.npc = n; v.lkAria = '快捷面板';
           if ((c.rk || c.nick) && /^傳訊息給 .+…$/.test(v.ph || '')) v.ph = '傳訊息給 ' + name + '…';
           if ((c.rk || c.nick) && /@/.test(v.ph || '') && H.getAttribute('data-chat-style') === 'night') v.ph = v.ph.replace(/@[\s\S]*$/, '@' + name);
         }
@@ -96,47 +92,23 @@
     window.addEventListener('wcs:change', function () { redraw(); });
     function later() { if (!sched) sched = requestAnimationFrame(function () { sched = 0; sync(); }); }
 
-    // ================= 聊天室：工具列、特效、掛件、長文摺疊 =================
-    var lastWho = '', lastView = '', barKey = '', bar = null;
+    // ================= 聊天室：特效、掛件、長文摺疊 =================
+    var lastWho = '', lastView = '';
     function extras(who) { return Object.assign({}, obj(Q.cfg().th), obj(Q.char(idOf(who)).th), TH && TH.who === who ? TH.d : null); }
     function sync() {
       var s = S(), room = document.querySelector('.cr-room'), on = inChat() && room;
       if (s.view !== lastView || s.who !== lastWho) {
         var was = lastWho, wasV = lastView; lastView = s.view; lastWho = s.who;
         if (wasV === 'chat' && TH && (was !== s.who || s.view !== 'chat')) themeCancel();
+        if (QP) QP.close();
         if (on) entered(s.who, wasV === 'chat' ? was : '');
       }
       var x = on ? extras(s.who) : {};
       XKEYS.forEach(function (k) { var a = 'data-yq-' + k, val = on && /^[a-z]{1,8}$/.test(x[k] || '') ? x[k] : ''; if (val) { if (H.getAttribute(a) !== val) H.setAttribute(a, val); } else if (H.hasAttribute(a)) H.removeAttribute(a); });
       if (!on) return;
-      paintSig(room); paintBar(room, x);
-      // 疊在頂端的「示範回覆」「置頂訊息」讓到這兩排下面
-      var hh = (sigEl ? 28 : 0) + (bar ? 44 : 0) + 'px'; if (H.style.getPropertyValue('--yq-h') !== hh) H.style.setProperty('--yq-h', hh);
+      var g = sig(s.who), sub = room.querySelector('.cr-who-s'), fx = g.show && /^[a-z]+$/.test(g.fx || '') ? g.fx : ''; if (sub && (sub.getAttribute('data-yq-fx') || '') !== fx) { if (fx) sub.setAttribute('data-yq-fx', fx); else sub.removeAttribute('data-yq-fx'); }
       paintLive(room, x.live || ''); paintPend(room, x.pend || ''); fold();
     }
-    // 簽名自己一行，貼在頂端下面；點一下就改
-    var sigEl = null, sigK = '';
-    function paintSig(room) {
-      var g = sig(S().who), t = g.show && !plain() ? g.t.replace(/\s*\n+\s*/g, ' ') : '', key = [t, g.deco, g.fx].join('|');
-      if (!t) { if (sigEl) { sigEl.remove(); sigEl = null; } return; }
-      if (!sigEl) { sigEl = document.createElement('button'); sigEl.type = 'button'; sigEl.className = 'yq yqs'; sigEl.onclick = function () { openSig(S().who); }; sigK = ''; }
-      if (key !== sigK) { sigK = key; sigEl.setAttribute('aria-label', '個人簽名：' + t + '。點一下修改'); sigEl.innerHTML = '<span class="' + (g.fx ? 'yq-fx-' + g.fx : '') + '" style="--n:' + Math.min(40, Q.len(t) + 2) + '">' + (g.deco ? g.deco + ' ' : '') + esc(t) + '</span>'; }
-      if (sigEl.parentNode !== room) { var top = room.querySelector('.cr-top'); if (top) room.insertBefore(sigEl, top.nextSibling); }
-    }
-    function paintBar(room, x) {
-      var c = Q.cfg().bar, list = document.getElementById('msglist'), show = c.on !== false && x.tool !== 'none' && !plain();
-      if (!show) { if (bar) { bar.remove(); bar = null; barKey = ''; } return; }
-      if (!list || list.parentNode !== room) return;
-      if (!bar) { bar = document.createElement('div'); bar.className = 'yq yqb'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '快捷工具列'); barKey = ''; }
-      var items = c.items.filter(function (k) { return Q.TOOLS[k] && c.hide.indexOf(k) < 0; }), key = items.join();
-      if (items.indexOf('more') < 0) items.push('more');
-      if (key !== barKey) {
-        barKey = key;
-        bar.innerHTML = items.map(function (k) { var t = Q.TOOLS[k]; return '<button type="button" data-t="' + k + '" aria-label="' + esc(t.n) + '">' + svg(t.p) + '<span>' + esc(t.sh || t.n) + '</span></button>'; }).join('');
-      }
-      if (bar.parentNode !== room) { var top = sigEl && sigEl.parentNode === room ? sigEl : room.querySelector('.cr-top'); room.insertBefore(bar, top && top.nextSibling ? top.nextSibling : list); }
-    }
-    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.yqb [data-t]'); if (b) run(b.getAttribute('data-t')); });
     var liveEl = null, liveK = '';
     function paintLive(room, k) {
       if (k === liveK && (!k || (liveEl && liveEl.isConnected))) return;
@@ -251,7 +223,27 @@
       }, function (e) { flash('沒有改成功：' + e.message); });
     }
 
-    // ================= 快捷面板：八項就地展開 =================
+    // ================= 快捷面板：頂端的魔法棒 =================
+    // 手機從底部出來，700px 以上貼在魔法棒下面、浮在聊天上（不推擠聊天）。內容與順序是 cfg.bar，編輯在外殼（yw-quick.js 的 barEdit）
+    var QP = null, HUE = { theme: '#C77FA0', look: '#C77FA0', memory: '#C46F7C', model: '#6C86C4', note: '#B98A3C', sig: '#B98A3C', voice: '#4F9B86', world: '#8878C6', search: '#5F87AD', fav: '#C1884A' };
+    function editQuick(back) { return host('bar', back ? function () { if (inChat()) quick(); } : ''); }
+    function quick() {
+      if (QP) { QP.close(); return; }
+      if (!inChat()) { switcher(); return; }
+      var b = Q.cfg().bar, l = arr(b.items).filter(function (k, i, a) { return Q.TOOLS[k] && k !== 'more' && arr(b.hide).indexOf(k) < 0 && a.indexOf(k) === i; }), pins = l.filter(function (k) { return arr(b.pins).indexOf(k) >= 0; }), rest = l.filter(function (k) { return pins.indexOf(k) < 0; });
+      function grid(x) { return '<div class="qp-g">' + x.map(function (k) { var t = Q.TOOLS[k]; return '<button type="button" class="qp-t" data-q="t" data-v="' + k + '"' + (k === l[0] ? ' data-first' : '') + ' aria-label="' + esc(t.n) + '"><span style="--h:' + (HUE[k] || '#6F86A6') + '">' + svg(t.p) + '</span>' + esc(t.sh || t.n) + '</button>'; }).join('') + '</div>'; }
+      var wand = document.querySelector('.cr-room .cr-look'), r = wand && wand.getBoundingClientRect();
+      QP = Q.sheet({ cls: 'qp', label: '快捷面板', html: '<div class="yq-h qp-h"><b>快捷面板</b><button type="button" data-q="edit">編輯</button></div>' +
+        (pins.length ? '<div class="yq-sec">已釘選</div>' + grid(pins) + (rest.length ? '<div class="yq-sec">其他</div>' : '') : '') + (rest.length ? grid(rest) : '') + (l.length ? '' : '<p class="yq-none">這裡是空的，按「編輯」把常用的加進來</p>') +
+        '<button type="button" class="qp-more" data-q="hub"><span>更多功能與設定</span>' + svg('M9 6l6 6-6 6') + '</button>',
+        act: function (k, n) { var v = n.getAttribute('data-v'); QP.close(); if (k === 'edit') editQuick(true); else if (k === 'hub') host('hub'); else run(v); },
+        onClose: function () { QP = null; H.removeAttribute('data-yq-qp'); window.removeEventListener('resize', shutQuick); } });
+      if (r && r.width) { QP.el.style.setProperty('--qp-t', Math.round(r.bottom + 10) + 'px'); QP.el.style.setProperty('--qp-r', Math.max(12, Math.round(innerWidth - r.right - 60)) + 'px'); }
+      H.setAttribute('data-yq-qp', ''); window.addEventListener('resize', shutQuick);
+    }
+    function shutQuick() { if (QP) QP.close(); }
+
+    // ================= 角色快捷：八項就地展開 =================
     var P = null;
     function row(k, ic, n, val) { var on = P.ex === k; return '<div class="yq-op"><button type="button" data-q="ex" data-k="' + k + '" data-fk="ex-' + k + '" aria-expanded="' + on + '">' + svg(Q.P[ic]) + '<b>' + n + '</b><em>' + esc(val || '') + '</em>' + svg('M9 6l6 6-6 6', 'chev') + '</button>' + (on ? '<div class="yq-ex">' + EX[k]() + '</div>' : '') + '</div>'; }
     function chips(k, list, cur, sc) { return '<div class="yq-chips' + (sc ? ' sc' : '') + '" role="group">' + list.map(function (x) { return '<button type="button" class="yq-chip" data-q="' + k + '" data-v="' + esc(x[0]) + '" aria-pressed="' + (Array.isArray(cur) ? cur.indexOf(x[0]) >= 0 : x[0] === cur) + '">' + (x[2] ? '<i class="c" style="--c:' + x[2] + '"></i>' : '') + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
@@ -291,7 +283,7 @@
       who = who || S().who; var id = idOf(who); if (!id) { flash('這段聊天還沒有接上'); return; }
       if (P) P.ctl.close();
       var c = Q.char(id); P = { who: who, id: id, ex: ex || '', grp: c.grp || '', src: c.src || '' }; if (ex === 'sig') sigInit(P);
-      P.ctl = Q.sheet({ label: nm(who) + ' 的快捷面板', html: panelHtml(), act: panelAct, input: panelInput, change: panelChange, onClose: function () { P = null; } });
+      P.ctl = Q.sheet({ label: nm(who) + ' 的角色快捷', html: panelHtml(), act: panelAct, input: panelInput, change: panelChange, onClose: function () { P = null; } });
       wire();
       if (ex) setTimeout(function () { var n = P && P.ctl.body.querySelector('.yq-ex .yq-in'); if (n) { n.scrollIntoView({ block: 'nearest' }); if (ex === 'name') n.focus({ preventScroll: true }); } }, 320);
     }
@@ -652,7 +644,7 @@
       var T = Q.TOOLS[k]; if (!T) return false;
       if (T.w === 'chat' && !inChat() && k !== 'swit' && k !== 'draft' && k !== 'tabs' && k !== 'more') { switcher(); flash('先選一段聊天'); return false; }
       var who = S().who, X = inst.__xops, m, V = {
-        theme: function () { strip(who); }, note: function () { panel(who, 'name'); }, sig: function () { openSig(who); }, panel: function () { panel(who); }, more: function () { host('hub'); }, swit: switcher, tabs: function () { swT = 'tabs'; switcher(); }, tpl: templates, draft: drafts, ghost: ghost,
+        theme: function () { strip(who); }, look: function () { inst.setState({ prof: false }); inst.lkOpen(); }, note: function () { panel(who, 'name'); }, sig: function () { openSig(who); }, panel: function () { panel(who); }, more: function () { host('hub'); }, swit: switcher, tabs: function () { swT = 'tabs'; switcher(); }, tpl: templates, draft: drafts, ghost: ghost,
         memory: function () { inst.__openMemory ? inst.__openMemory(who) : W.go('Memory.html'); }, model: function () { inst.__chatSettings ? inst.__chatSettings(who) : W.go('AI.html'); },
         voice: function () { W.go('Voice.html#c=' + encodeURIComponent(idOf(who))); }, world: function () { inst.__xch ? inst.__xch.list(who) : menuRun('branches'); }, search: function () { inst.__xmSearch ? inst.__xmSearch(a || '', who) : flash('搜尋還在載入'); },
         save: function () { save(a); }, branch: function () { m = lastSid(who); m ? menuRun('branch', m) : flash('還沒有對話可以分支'); }, translate: function () { var t = a || String(S().draft || '').trim(); if (!t) { flash('先在輸入框寫要翻譯的字'); return; } window.ywTranslateDraft(t); },
@@ -693,13 +685,16 @@
     inst.__xmExt = (inst.__xmExt || []).concat([{ key: 'yqto', icon: Q.P.short, label: function (c) { return c.txt ? '變成…' : ''; }, run: convert }]);
 
     // ================= 手勢（聊天室頂端） =================
+    var held = false;   // 剛剛是長按：放開那一下不要再當成點
+    document.addEventListener('pointerdown', function () { held = false; }, true);
     document.addEventListener('click', function (e) {
       var t = e.target; if (!t.closest || !inChat()) return;
       if (t.closest('.cr-who-s') && Q.cfg().ges.sig !== 'off') { e.preventDefault(); e.stopPropagation(); openSig(S().who); return; }
-      if (t.closest('.cr-look') && e.isTrusted !== undefined) { e.preventDefault(); e.stopPropagation(); strip(S().who); }
+      if (t.closest('.cr-room .cr-look')) { e.preventDefault(); e.stopPropagation(); if (!held) quick(); }
     }, true);
-    Q.hold(document, '.cr-who-av, .cr-who-n, .cr-look, .yqb', function (n) {
-      if (n.classList.contains('cr-who-av')) panel(S().who); else if (n.classList.contains('cr-who-n')) panel(S().who, 'name'); else if (n.classList.contains('cr-look')) inst.lkOpen(); else host('bar');
+    Q.hold(document, '.cr-who-av, .cr-who-n, .cr-room .cr-look, .qp-t', function (n) {
+      if (!inChat()) return; held = true;
+      if (n.classList.contains('cr-who-av')) panel(S().who); else if (n.classList.contains('cr-who-n')) panel(S().who, 'name'); else { shutQuick(); editQuick(true); }
     });
 
     // ================= 斜線指令 =================
@@ -712,12 +707,12 @@
 
     Q.on(function (k, why) {
       if (k === 'warmth.chat.look' && why === 'undo') { try { var L = JSON.parse(localStorage.getItem('warmth.chat.look')); if (L) inst.setState({ look: L }); } catch (e) { /* 略過 */ } }
-      barKey = ''; pendK = ''; redraw();
+      pendK = ''; redraw();
     });
     // 所有聊天一起找：回列表，把字放進上面的搜尋框
     function findAll(q) { inst.setState({ view: 'inbox' }); setTimeout(function () { var i = document.getElementById('wx-q'); if (!i) { flash('搜尋還在載入'); return; } i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); }, 320); }
     function fs(v) { var was = (S().look && S().look.fs) || 'm'; if (v && v !== was) inst.lookSet(function (L) { L.fs = v; return L; }, { one: true }); return was; }
-    window.YWQuickChat = { run: run, find: findAll, fs: fs, panel: panel, sig: openSig, strip: strip, card: card, tab: tab, switcher: switcher, setMute: setMute, setPin: setPin, nm: nm, sigText: function (k) { return Q.sigLine(idOf(k), origSig(k), { conv: convId(k) }); },
+    window.YWQuickChat = { run: run, quick: quick, find: findAll, fs: fs, panel: panel, sig: openSig, strip: strip, card: card, tab: tab, switcher: switcher, setMute: setMute, setPin: setPin, nm: nm, sigText: function (k) { return Q.sigLine(idOf(k), origSig(k), { conv: convId(k) }); },
       who: function () { return inChat() ? { key: S().who, id: idOf(S().who), name: nm(S().who), conv: convId(S().who) } : null; }, people: function () { return keys().map(function (k) { return { k: k, id: idOf(k), name: nm(k), orig: chOf(k).name, sig: sig(k).t }; }); }, open: function (k) { inst.openChat(k); },
       ids: { idOf: idOf, convId: convId, keys: keys, av: av, relOf: function (k) { return relOf(chOf(k)); }, pinned: pinned }, get previewing() { return !!TH; } };
     try { document.dispatchEvent(new CustomEvent('yq:ready')); } catch (e) { /* 略過 */ }

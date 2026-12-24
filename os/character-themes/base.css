@@ -6,7 +6,7 @@
 
 /* ---------- 變數對應 ---------- */
 html body .cr-room.ct-active:not(#ct),
-html[data-ct] body :is(.cr-sheet, .xm-sheet, .xm-pinbar, .xm-banner, .xp-stopgen, .xp-coinchip):not(#ct):not(.cs-dark *) {
+html[data-ct] body :is(.cr-sheet, .xm-sheet, .xm-pinbar, .xm-banner, .xp-stopgen):not(#ct):not(.cs-dark *) {
   --ct-ink-2: color-mix(in srgb, var(--ct-ink) 84%, var(--ct-paper)); --ct-ink-3: color-mix(in srgb, var(--ct-ink) 74%, var(--ct-paper));
   --c-ink: var(--ct-ink); --c-ink-2: var(--ct-ink-2); --c-ink-3: var(--ct-ink-3);
   --c-acc: var(--ct-acc); --c-acc-ink: var(--ct-acc); --c-acc-soft: color-mix(in srgb, var(--ct-acc) 13%, var(--ct-paper)); --c-on-acc: var(--ct-on-acc);
@@ -150,7 +150,7 @@ html[data-ct] body .cr-sheet:not(#ct) > div:nth-child(2) { font-family: var(--ct
 html[data-ct] body .cr-sheet:not(#ct) .cr-tool { color: var(--ct-ink) !important; }
 html[data-ct] body .cr-sheet:not(#ct) .cr-tool-ic { color: var(--ct-ink) !important; background: var(--ct-tool, var(--ct-own)) !important; border-radius: var(--ct-tool-r, 16px) !important; box-shadow: var(--ct-tool-sh, inset 0 0 0 1px var(--ct-edge)) !important; }
 html[data-ct] body .cr-sheet:not(#ct) .cr-tool:nth-child(3n+1) .cr-tool-ic { background: var(--ct-tool-2, var(--ct-tool, var(--ct-own))) !important; }
-html[data-ct] body :is(.xm-pinbar, .xm-banner, .xp-stopgen, .xp-coinchip):not(#ct):not(.cs-dark *) { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-chip-r, 10px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge), 0 10px 22px -14px rgba(0, 0, 0, .5) !important; }
+html[data-ct] body :is(.xm-pinbar, .xm-banner, .xp-stopgen):not(#ct):not(.cs-dark *) { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-chip-r, 10px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge), 0 10px 22px -14px rgba(0, 0, 0, .5) !important; }
 html[data-ct] body .xp-stopgen:not(#ct) i { background: var(--ct-acc); border-radius: 2px; box-shadow: none; }
 html[data-ct] body .xm-sheet:not(#ct) .xm-card { color: var(--ct-ink); background: var(--ct-sheet, var(--ct-paper)) !important; border: 1px solid var(--ct-edge); border-radius: var(--ct-sheet-r, 20px 20px 0 0) !important; font-family: var(--ct-font); }
 html[data-ct] body .xm-sheet:not(#ct) :is(.xm-act, .ct-close) { border-radius: var(--ct-chip-r, 10px) !important; background: var(--c-fill) !important; box-shadow: inset 0 0 0 1px var(--c-line); }

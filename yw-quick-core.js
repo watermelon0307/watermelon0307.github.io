@@ -152,7 +152,7 @@
 
   // ---------- 介面設定 ----------
   var DEF = {
-    bar: { on: true, items: ['theme', 'memory', 'model', 'note', 'voice', 'world', 'search', 'fav', 'more'], hide: [] },
+    bar: { items: ['theme', 'memory', 'model', 'note', 'voice', 'world', 'search', 'fav'], hide: [], pins: [] },
     box: ['theme', 'memory', 'model', 'save', 'translate', 'newnote'],
     ges: { swipeL: ['pin', 'mute', 'archive'], swipeR: 'read', dbl: 'card', name: 'remark', blank: 'batch', pull: 'search', sig: 'sig', hold: 'menu' },
     keys: { spot: 'Mod+K', theme: 'Mod+T', memory: 'Mod+M', save: 'Mod+Shift+S', find: 'Mod+Shift+F', tab: 'Mod+1', panel: 'Mod+J', note: 'Mod+Shift+N' },
@@ -263,7 +263,8 @@
     world: T('世界線', '話題頻道與分支', 'world', { w: 'chat', sh: '世界線', a: '世界線 頻道 分支' }),
     search: T('搜尋記錄', '找這段聊天裡的話', 'search', { w: 'chat', sh: '搜尋', a: '搜尋記錄 search' }),
     fav: T('聊天收藏', '收藏過的訊息', 'fav', { w: 'any', sh: '收藏', a: '收藏 favorites' }),
-    more: T('自訂工具列', '排序、隱藏', 'more', { w: 'chat', sh: '自訂', hub: 1 }),
+    more: T('快捷中心', '全部功能與設定', 'more', { w: 'chat', sh: '更多', hub: 1 }),
+    look: T('快速美化', '背景、氣泡、頭像框一項一項調', 'theme', { w: 'chat', sh: '美化', a: '快速美化 美化 氣泡 背景' }),
     save: T('聊天存檔', '把現在這一刻存起來，之後可以回來', 'save', { w: 'chat', sh: '存檔', a: '建立存檔 存檔 save' }),
     branch: T('劇情分支', '從最新一則開一條新的線', 'branch', { w: 'chat', sh: '分支', a: '分支 branch' }),
     translate: T('翻譯', '翻譯輸入框裡的草稿', 'translate', { w: 'chat', sh: '翻譯', cost: 1, a: '翻譯 translate' }),
@@ -274,7 +275,7 @@
     game: T('聯機遊戲', '和朋友或 TA 一起玩', 'game', { w: 'any', sh: '遊戲', a: '聯機遊戲 game' }),
     closet: T('角色衣櫃', '換衣服', 'closet', { w: 'any', sh: '衣櫃', a: '衣櫃 換裝' }),
     album: T('角色相冊', '照片與回憶', 'album', { w: 'any', sh: '相冊', a: '相冊 相簿' }),
-    panel: T('快捷面板', '備註、簽名、主題，一張卡改完', 'panel', { w: 'chat', sh: '快捷', a: '快捷面板 資料' }),
+    panel: T('角色快捷', '備註、簽名、頭像、標籤，一張卡改完', 'panel', { w: 'chat', sh: '角色', a: '角色快捷 資料' }),
     swit: T('切換角色', '最近、置頂、分組、已封存', 'swit', { w: 'chat', sh: '切換', a: '切換角色' }),
     tpl: T('快速回覆', '常用的句子', 'tpl', { w: 'chat', sh: '回覆', a: '快速回覆 模板' }),
     draft: T('草稿箱', '還沒送出的話', 'draft', { w: 'chat', sh: '草稿', a: '草稿箱' }),
@@ -303,16 +304,16 @@
   // ---------- 工作流 ----------
   // 每一步只做現有的開關，會記住原本的值，按「還原」就回去；付費功能照原本的價錢與確認
   var STEPS = {
-    dark: '介面換成深色', quiet: '打開深夜勿擾', nonotify: '關閉訊息通知', volume: '音樂音量降到 30%', big: '聊天字體放大', nobar: '隱藏聊天工具列', bar: '顯示聊天工具列', short: '回覆長度設成精簡', long: '回覆長度設成長篇',
+    dark: '介面換成深色', quiet: '打開深夜勿擾', nonotify: '關閉訊息通知', volume: '音樂音量降到 30%', big: '聊天字體放大', short: '回覆長度設成精簡', long: '回覆長度設成長篇',
     limit: '打開消耗上限', model: '打開模型切換', save: '打開聊天存檔', trans: '打開單字與語言頁', notes: '打開備忘錄', card: '打開角色資料', voice: '打開音色', trpg: '打開跑團', focus: '打開專注計時'
   };
   var FLOWS = [
     { id: 'night', n: '深夜模式', e: '🌙', c: '#8E9BE0', s: ['dark', 'volume', 'quiet'] },
     { id: 'study', n: '學習模式', e: '📖', c: '#E3C68C', s: ['nonotify', 'trans', 'notes'] },
     { id: 'write', n: '創作模式', e: '🖋️', c: '#D9A5C0', s: ['long', 'save', 'card'] },
-    { id: 'trpg', n: '跑團模式', e: '🗝️', c: '#A99BD8', s: ['bar', 'trpg'] },
+    { id: 'trpg', n: '跑團模式', e: '🗝️', c: '#A99BD8', s: ['trpg'] },
     { id: 'thrift', n: '省虹幣模式', e: '🪙', c: '#9CC9B0', s: ['short', 'model', 'limit'] },
-    { id: 'read', n: '沉浸閱讀', e: '🕯️', c: '#D8B48F', s: ['nobar', 'big'] },
+    { id: 'read', n: '沉浸閱讀', e: '🕯️', c: '#D8B48F', s: ['big'] },
     { id: 'voice', n: '語音模式', e: '🎧', c: '#8FCBE0', s: ['voice'] },
     { id: 'focus', n: '專注模式', e: '🫧', c: '#B4C3D6', s: ['nonotify', 'focus'] }
   ];

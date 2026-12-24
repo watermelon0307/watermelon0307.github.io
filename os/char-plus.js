@@ -1,5 +1,6 @@
 /* 角色加強（WARMTH OS · 聊天）
-   - 資料卡（點聊天室上面的頭像）多一個「養成模式」開關：關掉＝通話、視訊、紅包、看手機都不用等親密度解鎖（TA 把手機設成要先問過的話，還是要先問）
+   - 資料卡（點聊天室上面的頭像）的「TA 的世界」按鈕：角色的功能分類收在 os/ta-world.js 那張面板裡，動作和副標由這裡的 v.grow 給
+   - 「養成模式」開關：關掉＝通話、視訊、紅包、看手機都不用等親密度解鎖（TA 把手機設成要先問過的話，還是要先問）
    - 「新角色」按鈕打開角色創建（Create.html）
    - 角色創建完成後：自動打開跟 TA 的聊天室（共用 WOS.conversationIntent）
    需要 adapters.js 的真資料（inst.__live）。 */
@@ -121,6 +122,14 @@
       W.go('Create.html');
     }
 
+    // ---------- TA 的世界 ----------
+    function openWorld(what) {   // what＝'more' 開「更多管理」
+      (W.taWorld ? Promise.resolve() : W.loadScript('ta-world.js')).then(function () {
+        if (!W.taWorld) throw new Error('「TA 的世界」沒有載入成功，請再按一次');
+        return what === 'more' ? W.taWorld.more(inst) : W.taWorld.open(inst);
+      }).catch(function (e) { flash((e && e.message) || '打不開，請再按一次'); });
+    }
+
     var orig = inst.renderVals;
     inst.renderVals = function () {
       var v = orig.apply(this, arguments);
@@ -151,15 +160,17 @@
           // 進入夢境（os/Dream.html）：帶這位角色過去開一場 IF 線／AU（os/dream.js 讀 sessionStorage「warmth.dream.char」）
           dream: function () { if (!ch) return; try { sessionStorage.setItem('warmth.dream.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Dream.html'); },
           dreamSub: dreamSub(ch),
-          chatSub: inst.__chatSub ? inst.__chatSub(who) : 'TA 用哪個模型、回覆風格、記得多少對話',
+          chatSub: '模型、記憶、主題',
           charSet: function () { if (!ch) return; inst.setState({ prof: false }); openCharSet(ch.id); },
-          charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '改名字、頭像、人設、說話方式' : '看設定、複製成自己的角色'
+          charSub: ch && (ch.kind === 'custom' || ch.kind === 'memorial') ? '形象、人設、音色' : '看設定、複製成自己的角色'
         };
         // TA 的一天：點聊天室上面的 TA，資料卡最上面直接看；整頁（安排、固定作息）在 os/Schedule.html
         v.day = dayView(ch, inst.state.prof, function () { if (!ch) return; try { sessionStorage.setItem('warmth.schedule.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Schedule.html'); });
         // 生命檔案（os/LifeFile.html）：讀 GET /api/characters/:id/life（只讀，不會叫模型）；os/lifefile.js 讀 sessionStorage「warmth.life.char」
         v.grow.life = function () { if (!ch) return; try { sessionStorage.setItem('warmth.life.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('LifeFile.html'); };
         v.grow.lifeSub = 'TA 的人生故事、成長、經歷、興趣和夢';
+        // TA 的世界（os/ta-world.js，按了才載）：上面這些入口和開關都收在那張分類面板裡，資料卡只留這一顆
+        v.world = { has: !!ch, sub: '探索角色的生活與故事', go: function () { openWorld(); }, more: function () { openWorld('more'); } };
         v.newChar = openCreate;
       } catch (e) { /* 原型模式沒有真資料 */ }
       return v;

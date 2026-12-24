@@ -17,31 +17,31 @@ try {
 
   /* ---- 簽名：點頂端就改 ---- */
   await tap(m, '.cr-who-s'); await m.fill('[data-f="sigt"]', '今天的咖啡有點苦。'); await tap(m, '[data-q="sigd"][data-v="🌙"]'); await tap(m, '[data-q="sig1"]');
-  assert.equal(await txt('.yqs'), '🌙 今天的咖啡有點苦。'); assert.equal(await m.locator('.yq-s.in').count(), 0, '存好就收起來');
-  await tap(m, '.yqs'); await m.fill('[data-f="sigt"]', '長'.repeat(201)); await tap(m, '[data-q="sig1"]'); assert.equal(await txt('.yqs'), '🌙 今天的咖啡有點苦。', '超過 200 字不存');
+  assert.match(await txt('.cr-who-s'), /🌙 今天的咖啡有點苦。$/); assert.equal(await m.locator('.yq-s.in').count(), 0, '存好就收起來');
+  await tap(m, '.cr-who-s'); await m.fill('[data-f="sigt"]', '長'.repeat(201)); await tap(m, '[data-q="sig1"]'); assert.match(await txt('.cr-who-s'), /🌙 今天的咖啡有點苦。$/, '超過 200 字不存');
   assert.match(await txt('[data-cnt]'), /201 \/ 200/);
   /* AI 生成：先說會花錢，寫好只放進編輯框 */
   LLM.reply = () => '「窗外的雨停了。」'; await tap(m, '[data-q="sigai"]'); assert.match(await txt('[data-q="sigai"]'), /再按一次/); await tap(m, '[data-q="sigai"]');
-  await until(() => m.evaluate(() => document.querySelector('[data-f="sigt"]').value === '窗外的雨停了。'), 'AI 簽名'); assert.equal(await txt('.yqs'), '🌙 今天的咖啡有點苦。', '還沒按儲存就不換');
+  await until(() => m.evaluate(() => document.querySelector('[data-f="sigt"]').value === '窗外的雨停了。'), 'AI 簽名'); assert.match(await txt('.cr-who-s'), /🌙 今天的咖啡有點苦。$/, '還沒按儲存就不換');
   assert.match(await txt('.yq-sigpv'), /虛構/ ); await shut(m); LLM.reply = () => '嗯，我在。';
   ok('簽名：點頂端直接改、200 字上限、AI 寫的要確認才換上');
 
-  /* ---- 快捷面板：備註、狀態、標籤、置頂、免打擾 ---- */
+  /* ---- 角色快捷：備註、狀態、標籤、置頂、免打擾 ---- */
   await m.evaluate(() => YWQuickChat.panel()); await sleep(300);
   await tap(m, '[data-k="name"]'); await m.fill('[data-f="rk"]', '雪雪'); await tap(m, '[data-q="rk1"]'); assert.equal(await txt('.cr-who-n'), '雪雪');
-  await tap(m, '[data-k="st"]'); await tap(m, '[data-q="st"]'); await tap(m, '[data-q="st1"]'); assert.equal(await txt('.cr-who-s'), '🎧 戴著耳機');
+  await tap(m, '[data-k="st"]'); await tap(m, '[data-q="st"]'); await tap(m, '[data-q="st1"]'); assert.match(await txt('.cr-who-s'), /^🎧 戴著耳機 · /);
   await tap(m, '[data-k="tag"]'); await tap(m, '[data-q="tag"][data-v="貓系"]'); assert.deepEqual((await J(m, 'warmth.quick.chars'))[A.id].tags[0][0], '貓系');
   await tap(m, '[data-k="pin"]'); await tap(m, '[data-q="pin"]'); await until(async () => m.evaluate((k) => WOS.instance().__live.convOf[k].pinned, A.key), '置頂');
   await tap(m, '[data-k="mute"]'); await tap(m, '[data-q="mu"][data-v="3600000"]'); await until(async () => m.evaluate((id) => YWQuick.muteLeft(id) > 3.5e6, A.id), '免打擾一小時');
   await shut(m); await m.evaluate((id) => YWQuick.setChar(id, { mu: Date.now() - 1 }), A.id); await until(() => m.evaluate((k) => !WOS.instance().__live.charOf[k].data.rel?.mute, A.key), '到期自動恢復');
   assert.equal(await persona(), before, '角色人設一個字都沒動');
-  ok('快捷面板：備註、狀態、標籤、置頂、定時免打擾；人設不變');
+  ok('角色快捷：備註、狀態、標籤、置頂、定時免打擾；人設不變');
 
   /* ---- 主題：預覽可以反悔、套用不清聊天、能撤銷 ---- */
   const look0 = JSON.stringify(await J(m, 'warmth.chat.look')), n0 = await m.locator('#msglist .xp-bub').count(), wall = () => m.evaluate(() => JSON.stringify(WOS.instance().state.look.wall));
-  const w0 = await wall(); await tap(m, '.cr-look'); await tap(m, '[data-q="cat"][data-v="core"]'); await tap(m, '[data-q="th"][data-v="wxt_vapor"]'); assert.notEqual(await wall(), w0, '馬上看到預覽'); assert.equal(JSON.stringify(await J(m, 'warmth.chat.look')), look0, '預覽不存');
+  const w0 = await wall(); await tap(m, '.cr-look'); await tap(m, '.qp-t[data-v="theme"]'); await tap(m, '[data-q="cat"][data-v="core"]'); await tap(m, '[data-q="th"][data-v="wxt_vapor"]'); assert.notEqual(await wall(), w0, '馬上看到預覽'); assert.equal(JSON.stringify(await J(m, 'warmth.chat.look')), look0, '預覽不存');
   await m.keyboard?.press?.('Escape'); await shut(m); assert.equal(await wall(), w0, '關掉就回原樣');
-  await tap(m, '.cr-look'); await tap(m, '[data-q="fav"]'); await tap(m, '[data-q="cat"][data-v="jp"]'); await tap(m, '[data-q="th"][data-v="wxt_sakura"]'); await tap(m, '[data-q="part"][data-v="font"]'); await tap(m, '[data-q="pt"][data-v="serif"]'); await tap(m, '[data-q="ok"]');
+  await tap(m, '.cr-look'); await tap(m, '.qp-t[data-v="theme"]'); await tap(m, '[data-q="fav"]'); await tap(m, '[data-q="cat"][data-v="jp"]'); await tap(m, '[data-q="th"][data-v="wxt_sakura"]'); await tap(m, '[data-q="part"][data-v="font"]'); await tap(m, '[data-q="pt"][data-v="serif"]'); await tap(m, '[data-q="ok"]');
   assert.equal(await m.evaluate(() => document.documentElement.getAttribute('data-yq-font')), 'serif'); assert.ok((await J(m, 'warmth.chat.look')).wall[A.key], '只換這一段'); assert.equal(await m.locator('#msglist .xp-bub').count(), n0, '聊天都在');
   m = await r.chatWith(1); await sleep(500); assert.equal(await m.evaluate(() => document.documentElement.getAttribute('data-yq-font')), null, '別的聊天不受影響'); m = await r.chatWith(0); await sleep(500);
   await m.evaluate(() => { const o = YWQuick.ops().find((x) => /^換成/.test(x.t)); YWQuick.undo(o.i); }); await sleep(300); assert.equal(await wall(), w0, '最近操作可以撤銷');
@@ -50,7 +50,7 @@ try {
   /* ---- 斜線指令、存檔、不記憶、長文 ---- */
   const say = async (t) => { await m.evaluate((t) => { WOS.instance().setState({ draft: t }); }, t); await sleep(120); await m.evaluate(() => WOS.instance().send()); await sleep(420); };
   const cnt = () => m.evaluate((k) => WOS.instance().state.threads[k].length, A.key), c0 = await cnt();
-  await say('/備註 小雪花'); assert.equal(await txt('.cr-who-n'), '小雪花'); await say('/sign 下雪了'); assert.match(await txt('.yqs'), /下雪了/); await say('/theme'); assert.equal(await m.locator('.yq-strip').count(), 1); await shut(m); await say('/mute 8'); await until(() => m.evaluate((id) => YWQuick.muteLeft(id) > 2.8e7, A.id), '/mute 8');
+  await say('/備註 小雪花'); assert.equal(await txt('.cr-who-n'), '小雪花'); await say('/sign 下雪了'); assert.match(await txt('.cr-who-s'), /下雪了/); await say('/theme'); assert.equal(await m.locator('.yq-strip').count(), 1); await shut(m); await say('/mute 8'); await until(() => m.evaluate((id) => YWQuick.muteLeft(id) > 2.8e7, A.id), '/mute 8');
   await say('/tools'); await until(() => page.evaluate(() => YWQuick.sheets().length), '快捷中心'); await shut(page); assert.equal(await cnt(), c0, '指令不會變成訊息');
   await say('/save 初雪'); await until(async () => m.evaluate(() => Object.values(WOS.instance().__live.convOf).some((c) => c.title === '初雪' && c.settings?.branchOf)), '存檔'); assert.equal(await m.evaluate(() => WOS.instance().state.who), A.key, '人還在原本的對話');
   await m.evaluate(() => YWQuickChat.run('ghost')); await sleep(300); await tap(m, '[data-q="s"][data-v="on"]'); await until(() => m.evaluate((k) => WOS.instance().__live.convOf[k].settings.quiet === true, A.key), '本次不記憶');
@@ -97,7 +97,7 @@ try {
   ok('Rainbow Float：餘額同步、三種狀態、貼邊、雙擊錢包、打字避讓、拖到底關掉');
 
   /* ---- 重開之後都還在；分頁互不影響 ---- */
-  await r.boot(); await r.nav('Main.dc.html', 2000); m = await r.chatWith(0); await m.waitForFunction(() => window.YWQuickChat); await sleep(500); assert.equal(await txt('.cr-who-n'), '小雪花'); assert.match(await txt('.yqs'), /下雪了/);
+  await r.boot(); await r.nav('Main.dc.html', 2000); m = await r.chatWith(0); await m.waitForFunction(() => window.YWQuickChat); await sleep(500); assert.equal(await txt('.cr-who-n'), '小雪花'); assert.match(await txt('.cr-who-s'), /下雪了/);
   ok('重新打開 App：備註和簽名都還在');
   assert.deepEqual(r.errs, []); console.log('快捷中心：全部通過');
 } catch (e) { await page.screenshot({ path: process.env.SHOT || '/tmp/quick-fail.png' }).catch(() => {}); throw e; } finally { await r.close(); }
