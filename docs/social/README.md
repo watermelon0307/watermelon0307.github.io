@@ -42,6 +42,29 @@
 
 在 `os/social/go.mjs` 登記名稱、檔案、函式與是否需要登入，然後別處一律 `go(stage, '名稱', 參數)`。不要直接匯入別組的檔案。
 
+## 資料放在哪張表
+
+需求裡寫的 17 種資料，實際的表是這些（都在 `public`，前端碰不到，只能走函式）：
+
+| 需求 | 實際的表 | 說明 |
+|---|---|---|
+| users | `auth.users` | 登入服務管的帳號 |
+| user_profiles | `warmth_link_profiles`、`warmth_link_cards` | 個人資料一人一列；名片一人可以有很多張 |
+| friend_requests | `warmth_link_requests`、`warmth_link_request_notes` | 申請、驗證問題的回答、來回的幾句話 |
+| friendships | `warmth_link_friends` | 一個方向一列，兩列都在才是好友 |
+| friend_settings | `warmth_link_friends` 的欄位、`warmth_link_pairs` | 個人備註、分組、星標、鈴聲、看得到什麼；共同暱稱在 `warmth_link_pairs` |
+| friend_tags、friend_tag_members | `warmth_link_tags`、`warmth_link_tag_members` | |
+| blocked_users | `warmth_link_blocks` | |
+| conversations | `warmth_link_rooms` | 兩個人、群組、群組裡的頻道都是 |
+| conversation_members | `warmth_link_members` | 靜音、置頂、清空到哪裡 |
+| messages | `warmth_link_messages` | |
+| message_receipts | `warmth_link_members` 的 `delivered_id`、`last_read_id` | 每個人在每個聊天室記到第幾則，不是一則一列 |
+| user_privacy_settings | `warmth_link_profiles.privacy`、`warmth_link_prefs` | |
+| friend_invites | `warmth_link_invites` | |
+| shared_memories | `warmth_mini_items`（`app = 'memory'`） | |
+| shared_spaces | `warmth_mini_rooms`、`warmth_mini_items`（`app = 'nest'`） | |
+| user_reports | `warmth_link_reports` | 連同檢舉當時的內容一起留 |
+
 ## 一定要守的規則
 
 1. **沒接受就不是好友**。四種加法（申請、邀請連結、面對面、群成員）最後都要雙方同意；四位數配對只比對數字，不用定位。
