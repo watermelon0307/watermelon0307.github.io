@@ -17,7 +17,10 @@ const box = cache('requests', 900000);
 const read = async () => { const r = await rpc('requests'); return box.set({ ...r, incoming: r.incoming || [], outgoing: r.outgoing || [], strangers: r.strangers || [] }); };
 const respond = (id, opts) => rpc('respond', { p_id: id, p_accept: true, p_opts: opts }).catch((e) => { if (e.code !== 'MISSING') throw e; return rpc('respond', { p_id: id, p_accept: true }); });
 const seen = () => maybe(rpc('request_seen'), null).catch(() => {});   // 已經看到了：還沒送出的推播就不用送
-const friend = async (stage, v, id) => { try { const m = await import('./friend.mjs'); if ((await m.openFriend(stage, { id })) && v.alive) stage.pop(v); } catch (e) { console.warn('[social] 好友頁打不開', e); if (v.alive) v.close(); } };
+/** 換成好友頁。等檔案的時候已經離開了就不打開 */
+const friend = async (stage, v, id) => { try { const m = await import('./friend.mjs'); if (v.alive && (await m.openFriend(stage, { id })) && v.alive) stage.pop(v); } catch (e) { console.warn('[social] 好友頁打不開', e); if (v.alive) v.close(); } };
+/** 我自己正在處理這一頁（按了接受、加好友）：伺服器的通知先不動它，不然會先收掉再換頁、或疊出兩頁好友；處理完還留著就再對一次 */
+const hold = (v, fn, after) => async (...a) => { v.going = true; try { return await fn(...a); } finally { v.going = false; if (v.alive) after(); } };
 
 /** 接受：備註、標籤、分組、權限可以現在填，也可以不填。成為好友回傳 { state, room } */
 export async function accept(stage, q) {
@@ -63,7 +66,7 @@ function draw(v, q, reload) {
   } else {
     v.right(iconBtn('more', '更多', (e) => stage.menu(e.currentTarget, [{ icon: 'ban', label: '封鎖並檢舉', bad: true, run: stage.run(async () => { if (await report(stage, q)) v.close(); }) }])));
     v.foot(btn('婉拒', stage.run(async () => { if (await decline(stage, q)) v.close(); }), { class: 'fit' }),
-      btn('接受', stage.run(async () => { const r = await accept(stage, q); if (r?.state === 'friend') await friend(stage, v, p.id); else if (r) v.close(); }), { kind: 'main' }));
+      btn('接受', stage.run(hold(v, async () => { const r = await accept(stage, q); if (r?.state === 'friend') await friend(stage, v, p.id); else if (r) v.close(); }, reload)), { kind: 'main' }));
   }
   if (p.mutual > 0 && !v.mutuals) maybe(rpc('mutuals', { p_user: p.id }), null).then((r) => { if (r && v.alive) { v.mutuals = r; v.redraw(); } }, () => {});
   const talk = live && !minor() && (!mine || answered(q));   // 對方還沒回之前，申請的人用原本那句就好
@@ -81,9 +84,9 @@ function draw(v, q, reload) {
 }
 /** 讓這一頁跟著伺服器走：對方撤回就離開、對方通過了就換成好友頁 */
 const follow = (v, find) => async () => {
-  const q = find(await read()); if (!v.alive) return;
+  if (v.going) return; const q = find(await read()); if (!v.alive || v.going) return;
   if (!q) { v.stage.toast('申請已結束'); v.close(); return; }
-  if (q.to && q.status === 'accepted') { v.stage.toast('對方通過了申請'); await friend(v.stage, v, q.to.id); return; }
+  if (q.to && q.status === 'accepted') { v.going = true; v.stage.toast('對方通過了申請'); await friend(v.stage, v, q.to.id); return; }
   draw(v, q, follow(v, find));
 };
 export async function showRequest(v, id, brief) {
@@ -142,17 +145,17 @@ function openTalk(stage, q) {
     v.title(name(p().nickname), { sub: '還不是好友' });
     let turned = null;   // 正在看的時候對方改成好友申請：同一頁換成申請，打到一半的字留著
     const load = async () => {
-      if (turned) return turned();
-      const r = await read(), next = r[side].find((x) => x.id === q.id), asked = !mine && r.incoming.find((x) => x.id === q.id); if (!v.alive) return;
+      if (turned) return turned(); if (v.going) return;
+      const r = await read(), next = r[side].find((x) => x.id === q.id), asked = !mine && r.incoming.find((x) => x.id === q.id); if (!v.alive || v.going || turned) return;
       if (asked) { v.say = f; turned = follow(v, (x) => x.incoming.find((y) => y.id === q.id)); draw(v, asked, turned); stage.toast('對方想加你為好友'); seen(); return; }
       if (!next || next.status === 'accepted') { stage.toast(next || r.outgoing.some((x) => x.to.id === p().id && x.status === 'accepted') ? '你們是好友了' : '這段對話已結束'); v.close(); return; }
       const more = words(next).length !== words(q).length; q = next; redraw(); if (more) down();
     };
     const send = stage.run(async () => { const t = f.text.trim(); if (!t) return; await rpc('request_note', { p_id: q.id, p_body: t }); f.text = ''; await load(); });
-    const add = stage.run(async () => {
+    const add = stage.run(hold(v, async () => {
       const r = await apply(stage, p()); if (!r) return;
       if (r.state === 'friend') { befriended(stage, r.room); await friend(stage, v, p().id); } else stage.toast(r.state === 'not_found' ? '對方暫不接受申請' : '申請已送出');
-    });
+    }, load));
     const bad = stage.run(async () => { if (await report(stage, q)) v.close(); });
     v.right(iconBtn('user-plus', '加好友', add), iconBtn('more', '更多', (e) => stage.menu(e.currentTarget, mine
       ? [{ icon: 'undo', label: '撤回訊息', run: stage.run(async () => { await rpc('request_cancel', { p_id: q.id }); v.close(); }) }]

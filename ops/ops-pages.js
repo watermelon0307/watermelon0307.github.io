@@ -567,7 +567,7 @@
     if (!alive('voices') || !window.YWVoiceLib) return;
     var all = window.YWVoiceLib.list || [], m = function (v) { return VO.f === 'all' || (VO.f === 'en' ? /^en-/.test(v.l) : v.l === VO.f); }, l = all.filter(m);
     fill('pgvo', '<div class="op-chips" role="group" aria-label="語言">' + VF.map(function (f) { var n = all.filter(function (v) { return f[0] === 'all' || (f[0] === 'en' ? /^en-/.test(v.l) : v.l === f[0]); }).length; return '<button type="button" data-o="pg-vf" data-k="' + f[0] + '" aria-pressed="' + (VO.f === f[0]) + '">' + f[1] + '<i>' + n + '</i></button>'; }).join('') + '</div>' +
-      '<p class="op-fine">共 ' + all.length + ' 個（清單版本 ' + esc(window.YWVoiceLib.rev || '') + '）。試聽用供應商公開的試聽檔，不花額度。另外有 ' + (window.YWVoiceLib.cloud || []).length + ' 個聲音（硅基流動、阿里雲百煉）不列在這裡：玩家連上自己的金鑰才會出現，沒有試聽檔。</p>' +
+      '<p class="op-fine">共 ' + all.length + ' 個（清單版本 ' + esc(window.YWVoiceLib.rev || '') + '）。試聽用供應商公開的試聽檔，不花額度。另外有 ' + (window.YWVoiceLib.cloud || []).length + ' 個 SiliconFlow 的聲音不列在這裡：玩家的「AI 服務」有它的金鑰才會出現，沒有試聽檔。</p>' +
       tbl(['名字', '語言', '聲音', '音色', '供應商與代碼', '試聽'], l.map(function (v) {
         var i = all.indexOf(v);
         return ['<b>' + esc(v.n) + '</b>' + (v.o ? ' <span class="op-tag plan">原創</span>' : '') + '<br><small>' + esc(v.d || '') + '</small>', esc(LANG[v.l] || v.l), esc((G[v.g] || '') + ' · ' + (AGE[v.a] || '')), esc((v.t || []).join('、')),

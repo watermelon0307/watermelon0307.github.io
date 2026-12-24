@@ -718,7 +718,7 @@ begin
       || case when m.edited_at is null then '{}'::jsonb else jsonb_build_object('edited', m.edited_at, 'body', m.body) end
       || coalesce((select jsonb_build_object('thread', t) from public.warmth_link__thread(m.id) t where t is not null), '{}'::jsonb)), '{}')
     from public.warmth_link_messages m where m.room_id = p_room and m.id = any (p_ids[1:100]) and m.id > a.cleared_before_id
-      and m.recalled_at is null and not exists (select from public.warmth_link_blocks where user_id = me and blocked_id = m.sender_id));
+      and m.recalled_at is null and (m.kind = 'system' or not exists (select from public.warmth_link_blocks where user_id = me and blocked_id = m.sender_id)));   -- 跟 messages() 給的一致：少給的那一則，畫面會當成收回
 end $$;
 
 -- 清空聊天記錄：只影響自己。訊息串的編號可能比聊天室最後一則新，一起清

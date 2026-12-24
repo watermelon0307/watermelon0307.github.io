@@ -7,9 +7,10 @@ import { rpc, gist } from '../social/net.mjs';
 export default function (X) {
   const { L, S } = X, person = (C, id) => ({ id, nickname: X.memName(id), avatar: C.mem[id]?.avatar });
   X.menu(({ C, m, push }) => { if (m.room === C.id && !m.pending) push(m.thread ? '看訊息串' : '訊息串', () => X.openThread({ msg: m.id }), { id: 'thread', icon: 'messages' }); });
-  X.salt((m) => (m.thread ? m.thread.n + '.' + m.thread.at : ''));
+  const fresh = (C, t) => !!C.mine?.threads.find((x) => x.id === t.id)?.unread;
+  X.salt((m, C) => (m.thread ? m.thread.n + '.' + m.thread.at + (fresh(C, m.thread) ? 'u' : '') : ''));
   X.look((node, m, C) => {
-    const t = m.thread, col = t && m.room === C.id && node.querySelector('.lk-col'); if (!col) return; const un = C.mine?.threads.find((x) => x.id === t.id)?.unread;
+    const t = m.thread, col = t && m.room === C.id && node.querySelector('.lk-col'); if (!col) return; const un = fresh(C, t);
     const chip = h('button.lkc-thread', { 'data-a': 'thread', 'data-id': m.id, class: un && 'new' }, avatars(t.who.map((id) => person(C, id)), 20, 3), h('span', t.n + ' 則回覆'), icon('chevron-right', 14)), st = col.querySelector(':scope > .lk-st');
     if (st) st.before(chip); else col.append(chip);
   });
@@ -31,12 +32,12 @@ export default function (X) {
       const go = h('button.lk-send', { 'aria-label': '送出', 'aria-disabled': 'true', onclick: () => send() }, icon('arrow-up', 21));
       const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, Math.max(44, inp.scrollHeight)) + 'px'; if (inp.value.trim()) go.removeAttribute('aria-disabled'); else go.setAttribute('aria-disabled', 'true'); };
       v.el.append(h('div.lk-comp.lkc-comp', inp, go)); v.inner.className = 'lk-msgs lkc-thin'; look(v); const body = v.body, low = () => body.scrollHeight - body.scrollTop - body.clientHeight < 90;
-      const node = (m) => { const key = m.id ? 'm' + m.id : 'p' + m.cid, ver = [m.state || '', m.err || '', C.nameVer, m.edited || '', JSON.stringify(m.reactions || []), C.voiceOpen[key] ? 1 : 0, ...X.each(X.ext.salts, m, C)].join('|'); const c = nodes.get(key); if (c?.ver === ver) return c.n; const n = X.buildMsg(m, '', key); X.each(X.ext.looks, n, m, C); nodes.set(key, { ver, n }); return n; };
+      const node = (m) => { const key = m.id ? 'm' + m.id : 'p' + m.cid, ver = [m.state || '', m.err || '', C.nameVer, m.edited || '', JSON.stringify(m.reactions || []), C.voiceOpen[key] ? 1 : 0, ...X.each(X.ext.salts, m, C)].join('|'); let c = nodes.get(key); if (c?.ver !== ver) { c = { ver, node: X.buildMsg(m, '', key) }; X.each(X.ext.looks, c.node, m, C); nodes.set(key, c); } return c; };
       const count = () => msgs.filter((m) => !m.recalled && m.kind !== 'system').length;   // rest＝更早、還沒載入的有幾則
       const paint = (down) => {
         const stick = down || low(), live = msgs.filter((m) => !m.recalled), n = count() + (older ? rest : 0); let last = 0;
         v.title('訊息串', { sub: n ? n + ' 則回覆' : '' });
-        v.inner.replaceChildren(...X.dressed([T.root ? [T.root, node(T.root)] : h('p.lkc-gone', '原訊息已收回'), h('div.lk-sep.lkc-rule', { class: window.YWRoomLook && 'cr-div' }, h('span', n ? n + ' 則回覆' : '還沒有回覆')),
+        X.reconcileRows(v.inner, X.dressed([T.root ? [T.root, node(T.root)] : h('p.lkc-gone', '原訊息已收回'), h('div.lk-sep.lkc-rule', { class: window.YWRoomLook && 'cr-div' }, h('span', n ? n + ' 則回覆' : '還沒有回覆')),
           ...(older ? [h('button.lkc-older', { onclick: up }, '更早的回覆')] : []),
           ...live.concat(pend).flatMap((m) => { const t = new Date(m.at).getTime(), sep = last && t - last > 36e5; last = t; return [sep && X.sepNode(t, true), [m, node(m)]].filter(Boolean); })]));
         if (stick) body.scrollTop = body.scrollHeight;

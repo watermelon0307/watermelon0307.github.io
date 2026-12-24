@@ -661,7 +661,7 @@
   var AN = window.AN;
   if (!AN || !AN.room || !AN.room.hook) return;
   var esc = AN.esc, svg = AN.svg;
-  var VOICE_MAX = 12, PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', siliconflow: '硅基流動', bailian: '阿里雲百煉', openai: 'OpenAI', minimax: 'MiniMax', azure: 'Azure' };
+  var VOICE_MAX = 12, PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', siliconflow: 'AI 服務', openai: 'AI 服務', minimax: 'MiniMax', azure: 'Azure' };
   var I = {
     voice: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
     face: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c1-3.7 3.8-5.6 7.2-5.6s6.2 1.9 7.2 5.6"/>'
@@ -771,7 +771,7 @@
     var c = S.c;
     if (!c || !S.hi || !S.hi.voice) return;
     if (S.voice) { S.voice = false; S.pending = false; stopVoice(); repaintChips(); AN.toast('不念了'); return; }
-    var vo = S.hi.voice, cloud = vo.provider && vo.provider !== 'browser', nm = S.hi.name || (c.room.host && c.room.host.name) || 'TA';
+    var vo = S.hi.voice, cloud = vo.provider && vo.provider !== 'browser' && vo.provider !== 'bailian', nm = S.hi.name || (c.room.host && c.room.host.name) || 'TA';
     AN.panel({ title: '用 ' + nm + ' 的聲音念', key: 'live-voice', body:
       '<div class="an-card an-lv-capnote">' + (cloud
         ? '<p><b>費用：</b>' + esc(nm) + ' 的聲音是雲端語音（' + esc(PROV[vo.provider] || vo.provider) + '）。每念一段算一句語音：用餘溫官方語音時每句扣 250 虹幣（官方預設，以錢包明細為準）；用你自己填的金鑰時，由那家服務商照它的價格計費。</p>'

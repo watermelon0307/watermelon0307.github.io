@@ -19,9 +19,19 @@ const weekApp=process.env.OFFLINE_WEEK==='1';
 const direct=process.env.OFFLINE_DIRECT==='1';
 const roomScripts=direct||process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
 const linkPage=new URL('https://offline.invalid/os/Link.html');
-const directFiles=direct?['os/Link.html',...[...(await readFile(resolve(root,'os/Link.html'),'utf8')).matchAll(/(?:src|href)="([^"]+)"/g)]
-  .map(m=>new URL(m[1],linkPage).pathname.slice(1))]:[];
+// Inspect the dependencies of each installed page in that checkout.
+// A new theme script must be available after the switch. It cannot be
+// required of the old cache while exercising an interrupted update.
+async function linkFiles(folder) {
+  if(!direct)return [];
+  const html=await readFile(resolve(folder,'os/Link.html'),'utf8');
+  return ['os/Link.html',...[...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map(m=>new URL(m[1],linkPage).pathname.slice(1))];
+}
+const directFiles=await linkFiles(root);
+const previousDirect=previous===root?directFiles:await linkFiles(previous);
 const roomFiles=[...new Set([...roomScripts,...directFiles])];
+const previousRoom=[...new Set([...roomScripts,...previousDirect])];
 const trialFiles=direct?['os/link-questions.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','os/link-agenda.mjs','os/link-agenda-panel.mjs','os/link-plans.mjs','os/link-plans-panel.mjs','os/link-practice.mjs','os/link-practice-panel.mjs','os/shared/private-model.mjs']:[];
 // Use the public entry point. No credentials, contact data or message
 // bodies may be needed to render the offline gate on either release.
@@ -157,7 +167,7 @@ async function boot(expected) {
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
   if(offline && roomScripts.length){
-    const files=expected===build?[...roomFiles,...trialFiles]:roomFiles;
+    const files=expected===build?[...roomFiles,...trialFiles]:previousRoom;
     const verified=await page.evaluate(async({expected,files})=>{
       const cache=await caches.open('yw-shell-'+expected);
       const result={};
@@ -700,7 +710,18 @@ async function checkChat(expected) {
       pass('社團共同空檔離線比對與取消授權，發起及改期後立即重開仍只有第二版');
     }
     if(phoneClocks) {
+      const holding=expected===build && process.env.OFFLINE_PHONE_HOLD==='1';
+      if(holding)assert.equal(await page.evaluate(async build=>
+        !!(await (await caches.open('yw-shell-'+build)).match('/os/agenda-holds.mjs'))?.ok,build),true);
       await phoneClocks.verify(page,expected===build);
+      if(holding){
+        const records=()=>page.evaluate(()=>YWVecMemApp.db.all("SELECT * FROM todos WHERE id LIKE 'td_note_meet_%'"));
+        const rows=await records();
+        assert.equal(rows.length,1);
+        await boot(build);
+        assert.deepEqual(await records(),rows);
+        pass('離線預留時間後冷啟動，私人待辦仍為同一筆');
+      }
       if(expected===build)pass('離線更新後保留原行程與上鎖狀態，角色時差含 45 分鐘、前一天及再次開啟時關閉對照');
     }
     if (roleApps && expected===build) {
@@ -1081,7 +1102,7 @@ try {
   }
   if(direct)await visitLink();
   if(layouts)await layouts.prepare(page);
-  await warmCache(old,[...complete,...directFiles,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  await warmCache(old,[...complete,...previousDirect,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
@@ -1195,7 +1216,9 @@ try {
   }
   await page.goto(base+'/check.html');
   if(phoneClocks){
-    for(drop of ['yw-taphone.js','os/ta-phone.js','os/ta-phone.css']){
+    const phoneFiles=['yw-taphone.js','os/ta-phone.js','os/ta-phone.css'];
+    if(process.env.OFFLINE_PHONE_HOLD==='1')phoneFiles.push('os/agenda-holds.mjs');
+    for(drop of phoneFiles){
       assert.equal(await update(),'redundant','missing '+drop);
       assert.equal((await shell(build)).files,0);
       assert.deepEqual((await shell(old)).missing,[]);
@@ -1546,7 +1569,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、代答核對、更正和揪團檔案');
+    pass('角色、模型與群聊更新分別中斷，舊版 '+previousRoom.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、代答核對、更正和揪團檔案');
   }
   if(process.env.OFFLINE_PICKER==='1'){
     for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-library.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-boards.mjs','yw-cloud-board-view.mjs','os/shared/widget-labels.mjs',...(checkNotes?noteTools:[])]){

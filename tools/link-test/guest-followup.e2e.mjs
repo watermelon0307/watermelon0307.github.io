@@ -395,6 +395,11 @@ async function run(lab){
         assert.doesNotMatch(rows[0].body,/17:20|18:10|21:00|文仔/)
         assert(!rows[0].body.includes(user===a?'阿文':'文姐'))
       }
+      if(narrow){
+        assert(prompt.includes('對方先說「'))
+        assert(!prompt.includes(user===a?'阿文':'文姐'))
+        assert.doesNotMatch(prompt,/是AI，由|文仔|私人備註/)
+      }
       console.log('Meeting prompt characters',Array.from(prompt).length,live?rows[0].body:'')
     }
     if(burst){

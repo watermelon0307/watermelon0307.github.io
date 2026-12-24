@@ -115,7 +115,7 @@ export default function (X) {
     const m = C.editing; if (!m) return;
     if (out.text === m.body) { stopEdit(C); return false; }
     if (C.saving) return false; C.saving = true;
-    X.manage(m.id, 'edit', out.text).then((next) => { if (S.chat !== C) return; Object.assign(m, next); X.touch(m); stopEdit(C); }, X.fail).finally(() => { C.saving = false; });
+    X.manage(m.id, 'edit', out.text).then((next) => { X.edited(C, m, next); if (S.chat === C) stopEdit(C); }, X.fail).finally(() => { C.saving = false; });
     return false;
   });
 

@@ -21,8 +21,10 @@ export default function (X) {
     if (r?.same) return X.toast('原文就是' + label(to));
     if (r?.wait) { if (await stage.confirm({ title: '對方尚未同意雲端翻譯', text: '雲端只翻譯已同意成員的訊息。', ok: '邀請同意', cancel: '取消' })) { await rpc('send', { p_room: C.id, p_kind: 'card', p_body: '', p_meta: { card: { t: 'consent', feature: 'translate' } }, p_client_id: uuid() }); X.toast('已發到聊天'); } return; }
     if (!r?.text || S.chat !== C || m.body !== text || m.recalled) return;
-    (C.tr ||= new Map()).set(m.id, r.text); (C.trTo ||= new Map()).set(m.id, to); C.trLast = to; C.trShut?.delete(m.id); X.touch(m);
+    (C.tr ||= new Map()).set(m.id, r.text); (C.trTo ||= new Map()).set(m.id, to); C.trLast = to; C.trShut?.delete(m.id); (C.trOf ||= new Map()).set(m.id, text); X.touch(m);
   }
+  // 原文改過了：舊的譯文收掉
+  X.on('changed', (m) => { const C = S.chat, was = C?.trOf?.get(m.id); if (was === undefined || was === m.body) return; for (const k of ['tr', 'trTo', 'trOf']) C[k].delete(m.id); X.paintList(); });
   const act = (C, m, to) => show(C, m, to).catch(X.fail);
   X.menu(({ C, m, push }) => { if (['text', 'bot'].includes(m.kind) && m.body && !X.isMine(m)) push(shown(C, m) ? '收起譯文' : '翻譯', () => (shown(C, m) ? shut(C, m) : act(C, m)), { id: 'translate', icon: 'languages' }); });
 

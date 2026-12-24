@@ -46,7 +46,7 @@
   var cardOff = false, aliveT = 0, lastTok = '';
   var away = newSession();
   function newSession() {
-    return { off: false, cards: new Map(), info: new Map(), asked: new Map(), direct: new Map(), directRetryAt:0,
+    return { off: false, cards: new Map(), info: new Map(), asked: new Map(), direct: new Map(), directRetryAt:0, callRetryAt:0,
       removed:new Map(), delivery:new Map(), verifying:new Set(),
       typing: Object.create(null), told: new Map(), timers: new Set(), pending: new Set() };
   }
@@ -899,7 +899,7 @@
     if (through) cache(state.removed,room,Math.max(state.removed.get(room)||0,id),1024);
     else cache(state.removed,room+':'+id,id,1024);
     for (const [ctrl,r] of state.delivery) {
-      if (r.room===room&&withdrawn(state,room,r.id)) ctrl.abort();
+      if (r.room===room && (withdrawn(state,room,r.id) || r.source && withdrawn(state,room,r.source))) ctrl.abort();
     }
   }
   // A shared card can be enabled, replaced or withdrawn during the normal
@@ -928,19 +928,49 @@
     batch.push({id,sender:m.sender,owner:g.owner,key:g.key,name:g.name,at:Date.now(),
       get recalled(){ return withdrawn(state,room,id); }});
   }
-  async function verifyDirected(state,room,batch) {
+  // Ordinary group text and quotes have no to_guest metadata. Recheck
+  // the sender's receipt once, even if the discovery cache was empty.
+  // Never retain the quoted text or let a quote inherit another seat.
+  function checkCalls(state,room,m,hint) {
+    const {id,sender,reply}=m,ref=room+':'+id;
+    if (m.kind!=='text' || m.edited || !Number.isSafeInteger(id) || id<=0 ||
+        typeof sender!=='string' || !sender || withdrawn(state,room,id) ||
+        state.verifying.has(ref) || !Array.isArray(hint.calls) ||
+        !hint.calls.length || hint.calls.length>50) return;
+    const text=String(m.body||'').toLowerCase(),owners=new Set();
+    for (const x of hint.calls) {
+      if (!x || !['owner','key','name'].every(k=>typeof x[k]==='string' && x[k]) ||
+          x.owner===sender || owners.has(x.owner)) return;
+      if (x.source===null ? !text.includes(x.name.toLowerCase()) :
+          !Number.isSafeInteger(x.source) || x.source<1 || x.source>=id ||
+          x.source!==reply || x.owner!==hint.replyOwner || x.key!==hint.replyKey) return;
+      owners.add(x.owner);
+    }
+    const at=Date.now();
+    const batch=lineup(hint.calls,m).list.map(({owner,key,name,source},rank)=>({
+      id,sender,owner,key,name,source,rank,at,
+      get recalled(){return withdrawn(state,room,id) || !!source && withdrawn(state,room,source);}
+    })).filter(r=>!r.recalled && !state.asked.has(room+':'+r.owner+':'+id));
+    if (!batch.length) return;
+    state.verifying.add(ref);
+    verifyDirected(state,room,batch,true).catch(noop).finally(()=>state.verifying.delete(ref));
+  }
+  async function verifyDirected(state,room,batch,plain=false) {
     const ctrl=new AbortController();
     state.pending.add(ctrl);
     const timeout=laterFor(state,()=>ctrl.abort(),15000);
     const valid=()=>current(state)&&!state.off&&!ctrl.signal.aborted;
     try {
-      let matches,legacy=Date.now()<state.directRetryAt;
+      const retry=plain?'callRetryAt':'directRetryAt';
+      if (plain) state.delivery.set(ctrl,{room,id:batch[0].id,source:batch.length===1?batch[0].source:null});
+      let matches,legacy=Date.now()<state[retry];
       if (!legacy) {
         try {
-          matches=await L.rpc('direct_checks',{p_room:room,p_ids:batch.map(x=>x.id)},ctrl.signal);
+          matches=plain ? await L.rpc('call_checks',{p_room:room,p_id:batch[0].id},ctrl.signal)
+            : await L.rpc('direct_checks',{p_room:room,p_ids:batch.map(x=>x.id)},ctrl.signal);
         } catch(e) {
-          if (!valid()||e?.code!=='DIRECT_CHECK_MISSING') return;
-          state.directRetryAt=Date.now()+120000;
+          if (!valid()||e?.code!==(plain?'CALL_CHECK_MISSING':'DIRECT_CHECK_MISSING')) return;
+          state[retry]=Date.now()+120000;
           legacy=true;
         }
       }
@@ -952,21 +982,26 @@
           L.rpc('guest_cards',{p_room:room},ctrl.signal),L.room(room),L.ready()
         ]);
         if (!valid()||!Array.isArray(cards)||!Array.isArray(info?.guests)||identity?.state!=='ok'||!identity.me?.id) return;
+        if (plain && info.kind!=='group') return;
         matches=batch.filter(x=>x.sender===identity.me.id&&
           cards.some(c=>!c.mine&&c.owner===x.owner&&c.key===x.key)&&
           info.guests.some(g=>g.owner===x.owner&&g.key===x.key&&g.name===x.name));
       }
       if (!valid()||!Array.isArray(matches)||matches.length>batch.length||
-          new Set(matches.map(x=>x?.id)).size!==matches.length) return;
+          new Set(matches.map(x=>plain?x?.owner:x?.id)).size!==matches.length) return;
       const rows=matches.map(r=>batch.find(x=>x.id===r?.id&&x.sender===r.sender&&x.owner===r.owner&&
-        x.key===r.key&&x.name===r.name));
+        x.key===r.key&&x.name===r.name&&(!plain||x.source===r.source)));
       if (!rows.every(Boolean)) return;
       // The server still checks actual presence, full consent, turn
       // ownership and delivery under the room lock. No model runs here.
-      for (const r of rows) awayAsk(state,room,r,r,Math.max(0,BOT_START-(Date.now()-r.at)),0);
+      for (const r of rows) {
+        const delay=BOT_START+(plain?r.rank*BOT_TURN:0);
+        awayAsk(state,room,r,r,Math.max(0,delay-(Date.now()-r.at)),0);
+      }
     } finally {
       clearFor(state,timeout);
       state.pending.delete(ctrl);
+      if (plain) state.delivery.delete(ctrl);
     }
   }
   /** 我剛說的話（或我帶來的角色剛說的話）叫到了別人帶來的角色：主人不在的，請官方模型代 TA 接（扣我的額度） */
@@ -978,6 +1013,7 @@
     if (a !== acct) { sync().then(function () { if (acct === a && current(away)) awayCheck(room, m, hint); }); return; }
     if (state.off) return;
     if (m.meta?.to_guest != null) return checkDirected(state,room,m);
+    if (hint?.calls!=null) return checkCalls(state,room,m,hint);
     var R = rooms[room];
     if (m.kind === 'bot' && R && !R.dead && botRun(R) >= BOT_RUN) return;   // 角色已經連著聊好幾句了（伺服器也會擋）
     cardsOf(room).then(function (cards) {
@@ -1011,7 +1047,7 @@
       if (state.off || gone()) return;
       var ctrl = new AbortController(), shown = false;
       state.pending.add(ctrl);
-      state.delivery.set(ctrl,{room,id:m.id});
+      state.delivery.set(ctrl,{room,id:m.id,source:m.source});
       var timeout = laterFor(state, () => ctrl.abort(), 150000);
       var viable = () => current(state) && !ctrl.signal.aborted && !gone();
       var st = laterFor(state, function () {

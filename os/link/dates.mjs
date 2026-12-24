@@ -31,7 +31,7 @@ export default function (X) {
   /** 今天、明天直接說，其他寫日期（短一點，一行放得下） */
   const say = (r) => { const d = Math.round((new Date(r.at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? '今天' : d === 1 ? '明天' : dateShort(r.at).replace(/^(\d+)月(\d+)日/, '$1/$2')) + (r.allDay ? '' : clock(r.at)); };
 
-  X.salt((m, C) => { const t = m.kind === 'text' ? hint(m, C) : null; if (!t) return ''; wake(C); return t.x ? 'cx' + t.x.state + t.x.due : 'cr'; });
+  X.salt((m, C) => { const t = m.kind === 'text' ? hint(m, C) : null; if (!t) return ''; wake(C); return t.x ? 'cx' + t.x.state + t.x.due + (t.x.data.allDay ? 'a' : '') : 'cr'; });
   X.look((node, m, C) => {
     const t = m.kind === 'text' ? hint(m, C) : null, col = t && node.querySelector('.lk-col'), bub = col?.querySelector(':scope > .lk-bub'); if (!bub) return;
     const line = t.x ? h('button.mcal-hint.set', { onclick: () => X.mini('calendar', t.x.id) }, icon(t.x.state === 'ask' ? 'hourglass' : 'calendar-check'), h('span', (t.x.state === 'ask' ? '等確認' : '已在共同日程') + ' · ' + say({ at: t.x.due, allDay: t.x.data.allDay })))

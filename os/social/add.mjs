@@ -5,7 +5,7 @@
 //   myCode(stage)             我的二維碼
 //   openMe(stage)             我的資料：頭像、暱稱、虹信號、個性簽名（別人在名片、聊天、通訊錄看到的那一份）
 // 一定要成立的事：不邊打字邊查（查找一起算，每十分鐘 40 次）；二維碼永遠是白底深色。
-import { h, icon, btn, iconBtn, avatar, row, list, field, input, finder, name, qr, copy, time, css } from './kit.mjs';
+import { h, icon, btn, iconBtn, avatar, row, list, field, input, finder, name, qr, copy, time, explain, css } from './kit.mjs';
 import { rpc, me, minor, watch, cache } from './net.mjs';
 import { openPerson, seek } from './person.mjs';
 await css(import.meta.url, './add.css');
@@ -68,7 +68,8 @@ function changeHandle(stage, done) {
   const save = stage.run(async () => {
     t = t.trim(); if (t === p.handle) { s.close(); return; }
     if (!/^[A-Za-z][A-Za-z0-9_]{3,19}$/.test(t)) { err = '英文字母開頭，4–20 個英文、數字或底線'; s.redraw(); return; }
-    const r = await window.WarmthLink.setHandle(t); if (r.taken) { err = '已有人使用'; s.redraw(); return; }
+    const r = await window.WarmthLink.setHandle(t).catch((e) => { if (e.code !== 'LINK_BAD') throw e; return { bad: explain(e) }; });   // 保留給系統用的字：寫在欄位旁邊
+    if (r.taken || r.bad) { err = r.bad || '已有人使用'; s.redraw(); return; }
     s.close(); stage.toast('虹信號已更新'); done();
   });
   const s = stage.sheet({ title: '虹信號', focus: true, body: () => field(null, input({ value: t, max: 20, raw: true, label: '虹信號', oninput: (x) => { t = x; if (err) { err = ''; s.redraw(); } }, onenter: save }), { hint: '30 天可更換一次', error: err }), foot: btn('儲存', save, { kind: 'main', block: true }) });

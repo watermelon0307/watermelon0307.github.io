@@ -61,7 +61,9 @@ await f.locator('.so-sheet .so-sf .main').click(); await sleep(700); assert.ok((
 const hello = await account('小雀'), knock = async (note, o) => hello.rpc('apply', { p_user: A.me.id, p_note: note, p_opts: o }); await hello.rpc('lookup', { p_by: 'auto', p_key: A.me.handle }); await knock('請問你也看冰菓嗎', { talk: true });
 await f.locator('.so-row', { hasText: '新的朋友' }).click(); await f.locator('.so-row', { hasText: '陌生訊息' }).click(); await f.locator('.so-row', { hasText: '小雀' }).click(); await f.waitForSelector('.rq-pick'); await f.locator('.rq-say input').fill('看過兩次');
 await knock('想跟你聊冰菓', {}); await f.waitForSelector('.rq-letter:has-text("請問你也看冰菓嗎")', { timeout: 20000 }); assert.match(await text('.rq-lines'), /想跟你聊冰菓/); assert.equal(await f.locator('.rq-say input').last().inputValue(), '看過兩次');
-await f.locator('.so-foot .main', { hasText: '接受' }).last().click(); await f.locator('.so-sheet .so-sf .main').click(); await sleep(700); assert.ok((await A.rpc('contacts')).friends.some((x) => x.id === hello.me.id)); await back(); await back(); await back();
+await f.evaluate(() => { window.said = []; new MutationObserver(() => { const s = document.querySelector('.so-toast')?.innerText; if (s) window.said.push(s); }).observe(document.querySelector('.so-toast'), { childList: true, subtree: true, characterData: true }); });
+await f.locator('.so-foot .main', { hasText: '接受' }).last().click(); await f.locator('.so-sheet .so-sf .main').click(); await f.waitForSelector('.so-view:not([inert])[aria-label="小雀"]'); assert.ok((await A.rpc('contacts')).friends.some((x) => x.id === hello.me.id));
+await sleep(1500); assert.equal(await f.locator('.so-view[aria-label="小雀"]').count(), 1, '只有一頁好友'); assert.ok(!(await f.evaluate(() => window.said.join())).includes('申請已結束'), '自己按的接受，不會說申請已結束'); await back(); await f.waitForSelector('.so-view:not([inert])[aria-label="陌生訊息"]'); await back(); await back();
 // 5 群聊
 await f.locator('.so-row', { hasText: '群聊好友' }).click(); await f.locator('.so-row', { hasText: '週末看片會' }).click(); await f.locator('.so-row', { hasText: '遙' }).click(); await f.waitForSelector('.ps-hero');
 // 打招呼：再按一次是接著同一段說（不能說「已傳送」卻沒送到）；之後才申請，說過的都還在

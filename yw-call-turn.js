@@ -101,7 +101,7 @@
       var keep = [];
       t = t.replace(MM_TAG, function (m) { keep.push(m.trim()); return '\u0001' + (keep.length - 1) + '\u0002'; }).replace(STAGE, '').replace(/\u0001(\d+)\u0002/g, function (_, i) { return keep[+i] + ' '; });
     } else t = t.replace(MM_PAUSE, '').replace(STAGE, '');
-    // 硅基流動的 CosyVoice2 只認得這兩個聲音標記（yw-vfx.js 換好的），其他的照樣拿掉
+    // CosyVoice2 只認得這兩個聲音標記（yw-vfx.js 換好的），其他的照樣拿掉
     if (st !== 'eleven') t = t.replace(EL_TAG, voice && voice.provider === 'siliconflow' ? function (m) { return /^\[(?:laughter|breath)\]/i.test(m) ? m : ''; } : '');
     t = t.replace(/\*\*([^*\n]{1,80})\*\*/g, '$1').replace(ACT, ' ').replace(ASIDE, ' ');
     t = t.replace(EMOJI, '').replace(/[~～]+/g, '～').replace(/\s+/g, ' ').replace(PRE_PUNCT, '$1').trim();

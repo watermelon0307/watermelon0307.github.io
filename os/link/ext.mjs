@@ -4,13 +4,14 @@
 //     X.act('poll-new', (按鈕) => …);                     // <button data-a="poll-new"> 被點
 //     X.card('card:person', (m, C) => 節點);              // kind 'card' 看 meta.card.t；kind 'activity' 看 meta.type（鍵不加 card:）
 //     X.menu(({ C, m, push }) => push('書籤', () => …));  // 長按一則訊息
-//     X.info((info, C) => ({ at: 'main', node }));        // 聊天資訊；at：head（最上面）main（成員下面）tail（清空、退出的上面）
+//     X.info((info, C) => ({ at: 'main', node }));        // 聊天資訊；at：head（最上面）main（成員下面）tail（清空、退出的上面）。node 是 div.lk-list 時，同一處的會收成一張卡
 //     X.head((C, info) => 節點 或 null);                  // 頂列下面的一條
 //     X.before((C, out) => { out.text = …; out.o.via = (p) => X.L.rpc(…); });  // 送出文字之前；回傳 false＝我接手了
-//     X.salt((m, C) => 字串); X.look((節點, m, C) => …);  // 在訊息上加東西；salt 變了那一則才會重做
+//     X.salt((m, C) => 字串); X.look((節點, m, C) => …);  // 在訊息上加東西；每一列會重用，salt 變了那一則才會重做
 //     X.format((m, C) => 節點陣列 或 null);               // 內文排版（Markdown、翻譯）
 //     X.view('threads', (t) => …);  X.go({ v: 'threads', id });  // Link 自己的一整頁（畫在 X.main）
-//     X.on('open', (C) => …);                             // open close info added(訊息們) composer input(C, 文字) panel(C, 名字) ready
+//     X.on('open', (C) => …);                             // open close info added(訊息們) changed(改過的那一則) composer input(C, 文字) panel(C, 名字) ready
+//     X.wipe(C)                                           // 清空這個聊天室（只有自己這邊）
 //     X.onBack((look) => …);                              // 返回鍵：我有東西可以收就收起來並回傳 true；look 是 true 時只回答「有沒有」，不要真的收（左緣右滑在問）
 //     X.ext.panel / X.ext.member                          // ＋面板、點成員頭像：各只有一個主人（tools.mjs、person.mjs）
 //   }

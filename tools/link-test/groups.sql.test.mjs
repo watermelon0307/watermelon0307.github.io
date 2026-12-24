@@ -181,6 +181,12 @@ await withRoomDatabase('20270413_warmth_link_groups.sql', async ({ db, person, l
   // ---------- 匯出 ----------
   const ex = await one('select public.warmth_link__export_groups($1) v', a.id); assert.ok(ex.groups.length && ex.news.length && ex.topics.length && !J(ex).includes('我猜是姊姊'))
 
+  // ---------- 封鎖群裡的人：看得到哪幾則，核對變動時給的也是那幾則（少給一則，畫面會當成他收回了） ----------
+  { const k = (await a.call('group_create', '封鎖的對照', [b.id, c.id])).room; await say(b, k, '早'); await say(a, k, '晚上要不要一起看'); await a.call('room_update', k, J({ name: '改過的群名' }))
+    const both = async () => { const seen = (await b.call('messages', k)).messages.map((m) => m.id), all = (await db.query('select id from warmth_link_messages where room_id=$1', [k])).rows.map((x) => Number(x.id)); return [seen, Object.keys(await b.call('changes', k, all)).map(Number).sort((x, y) => x - y), all.length] }
+    let [seen, got, all] = await both(); assert.deepEqual(got, seen); assert.equal(seen.length, all)
+    await b.call('block', a.id); [seen, got, all] = await both(); assert.deepEqual(got, seen); assert.equal(seen.length, all - 1, '只少他說的那一句；改群名那一行還在'); }
+
   // ---------- 群主離開、解散 ----------
   await a.call('leave', g); info = await b.call('room', g); assert.equal(info.owner, b.id, '管理員先接'); assert.equal((await b.call('room', open_)).owner, b.id)
   await db.query('delete from public.warmth_link_profiles where id=$1', [b.id]); info = await c.call('room', g); assert.equal(info.owner, d.id, '沒有管理員就給最早加入的'); await d.call('leave', g); await c.call('leave', g)

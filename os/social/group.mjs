@@ -68,7 +68,9 @@ export function openGroup(stage, { room, inChat } = {}) {
         (X || run) && list(
           X && row({ key: 'look', title: '聊天設定', sub: '背景・氣泡・AI 授權', onclick: () => { X.over.close(); X.go({ v: 'info', slim: true }); } }),
           run && row({ key: 'run', title: '群管理', value: ENTER[G.enter], onclick: () => openManage(stage, { room: G.id }) })),
-        list(row({ key: 'out', title: '退出群聊', bad: true, onclick: stage.run(() => leave(stage, G, v)) }))
+        list(
+          X?.S.chat?.opened && row({ key: 'wipe', title: '清空聊天記錄', bad: true, onclick: stage.run(() => wipe(stage, G, X)) }),
+          row({ key: 'out', title: '退出群聊', bad: true, onclick: stage.run(() => leave(stage, G, v)) }))
       ];
     });
   }, { room });
@@ -78,6 +80,12 @@ async function face(stage, G, done) { const [p] = await pickPhotos({ multi: fals
 async function invite(stage, G, done) {
   const inside = new Set(G.members.map((m) => m.id)), ids = await pickFriends(stage, { title: '邀請好友', ok: '邀請', only: (f) => !inside.has(f.id) }); if (!ids?.length) return;
   const r = await rpc('invite', { p_room: G.id, p_ids: ids }); stage.toast(r.waiting ? '已送出，等管理者同意' : '已邀請 ' + r.added + ' 位'); done();
+}
+/** 清空現在打開的這一間（有頻道的群，頻道各清各的） */
+async function wipe(stage, G, X) {
+  const C = X.S.chat, where = G.chans.length ? '「' + name(C.id === G.id ? '大廳' : C.info?.name) + '」' : '';
+  if (!(await stage.confirm({ title: '清空' + where + '聊天記錄', text: '只清空你這邊，其他人不受影響。無法復原。', ok: '清空', danger: true }))) return;
+  if (X.S.chat === C && await X.wipe(C)) stage.toast('已清空');
 }
 async function leave(stage, G, v) {
   const alone = G.members.length === 1, next = G.me.owner && !alone;

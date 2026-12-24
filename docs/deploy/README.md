@@ -79,7 +79,7 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 | 步驟 | 做什麼 | 怎麼知道成功 |
 | --- | --- | --- |
-| 1 | 後端部署：`functions` 填 `none`，`migrations` 選 **dry-run** | 清單是 `20270403` 到 `20270506` 這 32 支，沒有別的（2026-12-24 核對過：正式站停在 `20270309`） |
+| 1 | 後端部署：`functions` 填 `none`，`migrations` 選 **dry-run** | 清單是 `20270403` 到 `20270506` 這 32 支，沒有別的（2026-12-24 核對過：正式站停在 `20270310`） |
 | 2 | 同上，`migrations` 改 **apply** | 最後一支是 `20270506_warmth_account_closing` |
 | 3 | SQL Editor 再執行一次 [`supabase/sql/push.sql`](../../supabase/sql/push.sql)（可以重複執行；這次多一個欄位，登出別台裝置時那一台才會跟著停止通知）。然後後端部署：`functions` 填 `account,llm,push,inbox,studio,moss-live,voice-route`，`migrations` 選 skip | 每一支都有回應 |
 | 4 | SQL Editor 執行 [`supabase/sql/account-closing.sql`](../../supabase/sql/account-closing.sql) | 列出 `warmth-account-sweep` 這一列 |

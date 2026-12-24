@@ -42,7 +42,7 @@ export const last = {
     const x = await read('room:' + id); if (!x) return null;
     const l = (await last.rooms())?.find((r) => r.id === id)?.last; return { ...x, behind: !!l && !l.chan && l.id > (x.msgs.at(-1)?.id || 0) };
   },
-  keepRoom: (id, { info, msgs, seen, delivered, cut = 0 }) => turn(async () => {
+  keepRoom: (id, { info, msgs, seen, delivered, cleared: cut = 0 }) => turn(async () => {
     const some = []; let size = 0;
     for (const m of msgs.slice(-LINES).reverse()) { size += JSON.stringify(m).length; if (size > SIZE) break; some.unshift(m); }
     await write('room:' + id, { info, msgs: some, seen, delivered });

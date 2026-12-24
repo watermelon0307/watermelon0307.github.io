@@ -7,7 +7,7 @@
    　　　　#mic　　　　　麥克風與聽寫：狀態、測試、辨識方式、雲端服務、辨識語言、辨識時帶上名字
    　　　　#ring　　　　 鈴聲：回鈴／來電、十種系統鈴聲、自訂鈴聲、響鈴方式、角色專屬鈴聲（外殼的 yw-ring.js）
    　　　　#sing　　　　 唱歌：請 TA 唱一首（每位角色的唱法寫在頭像下面）、一起聽的歌單與播放器、AI 作曲、唱歌實驗（試唱實驗、家裡的錄音室）
-   　　　　#services　　 聲音服務：ElevenLabs、Fish Audio、硅基流動、阿里雲百煉的金鑰（後兩家沒填就沿用「AI 服務」裡同一家的）、OpenAI 的狀態
+   　　　　#services　　 聲音服務：ElevenLabs、Fish Audio 的金鑰（其他家不列在這裡，使用者 2026-12-24 的決定）；以前另外填過別家的，只留一列「移除」
 
    規則：任何識別碼都不進畫面
    ・聲音代碼（data.voice.voiceId／voiceIdJa）、模型代號（data.voice.model）、供應商的內部代號只留在 JS 變數裡，
@@ -48,8 +48,8 @@
   var LANGS = [['zh-TW', '中文（台灣）'], ['cmn-Hans-CN', '普通話（簡體）'], ['yue-Hant-HK', '粵語'], ['en-US', 'English'], ['ja-JP', '日本語'], ['ko-KR', '한국어']];
   var VLANGS = [['zh-TW', '中文（台灣）'], ['zh-CN', '中文（中國大陸）'], ['zh-HK', '粵語（香港）'], ['en-US', 'English'], ['ja-JP', '日本語'], ['ko-KR', '한국어']];
   var BYES = [['7', '7 分鐘'], ['', '10 分鐘'], ['15', '15 分鐘'], ['30', '30 分鐘'], ['off', '不要自動掛斷']];
-  var PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', siliconflow: '硅基流動', bailian: '阿里雲百煉', openai: 'OpenAI' };
-  var HOME = { siliconflow: 1, bailian: 1 };   // 在國內可以直接連的兩家：沒有另外填金鑰時，沿用「AI 服務」裡同一家的那一把
+  // 用「AI 服務」金鑰的聲音不提是哪一家；bailian 已經拿掉（見 os/voice-pick.js 的 gone）
+  var PROV = { elevenlabs: 'ElevenLabs', fish: 'Fish Audio', siliconflow: 'AI 服務', openai: 'AI 服務' };
   var OPENAI_VOICES = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'];
   var NAME_IDEAS = ['清冷青年', '溫柔姐姐', '元氣少年', '沉穩低音'];
   // 說話方式（ElevenLabs 的自然／反應快／有表情）與其他調聲：在 os/voice-pick.js
@@ -101,9 +101,9 @@
       state.stt = r[1];
       var k = r[2] || {}, env = k.env || {};
       state.shared = k.shared || {};
-      state.own = { elevenlabs: !!k.elevenlabsKey, fish: !!k.fishKey, siliconflow: !!k.siliconflowKey, bailian: !!k.bailianKey };
-      state.keys = { elevenlabs: !!(k.elevenlabsKey || env.elevenlabs), fish: !!(k.fishKey || env.fish), openai: !!(r[1] && r[1].openai),
-        siliconflow: !!(k.siliconflowKey || state.shared.siliconflow), bailian: !!(k.bailianKey || state.shared.bailian) };
+      state.own = { elevenlabs: !!k.elevenlabsKey, fish: !!k.fishKey };
+      state.oldKeys = !!k.old;
+      state.keys = { elevenlabs: !!(k.elevenlabsKey || env.elevenlabs), fish: !!(k.fishKey || env.fish), openai: !!(r[1] && r[1].openai), siliconflow: !!(k.siliconflowKey || state.shared.siliconflow) };
       var all = (Array.isArray(r[3]) ? r[3] : []).filter(function (c) { return c && c.id; });
       // 編輯中的那一位：保留畫面上正在改的那一份
       if (ed) all = all.map(function (c) { return c.id === ed.c.id ? ed.c : c; });
@@ -151,7 +151,7 @@
     var p = v.provider || 'browser';
     if (v.voiceName) return String(v.voiceName);
     if (p === 'browser') return v.browserVoice ? deviceName(v.browserVoice) : '這台裝置的聲音';
-    if (p === 'openai') { var id = String(v.voiceId || OPENAI_VOICES[0]).toLowerCase(); return OPENAI_VOICES.indexOf(id) >= 0 ? cap(id) : 'OpenAI 的聲音'; }
+    if (p === 'openai') { var id = String(v.voiceId || OPENAI_VOICES[0]).toLowerCase(); return OPENAI_VOICES.indexOf(id) >= 0 ? cap(id) : '雲端聲音'; }
     if (!v.voiceId) return '還沒挑聲音';
     var d = shortDesc(v.desc);
     if (isBuiltin(c, v)) return d || '內建聲音';
@@ -164,8 +164,9 @@
     if (p === 'browser') return '這台裝置';
     if (p !== 'openai' && !v.voiceId) return '';
     if (isBuiltin(c, v)) return '內建聲音';
-    if (libOf(v) && !HOME[p]) return '精選聲音庫';
-    return PROV[p] || '雲端';
+    if (goneV(v)) return '已停用';
+    if (libOf(v)) return '精選';
+    return p === 'openai' ? '雲端聲音' : PROV[p] || '雲端聲音';
   }
   /** 第一層每位角色的副標：「聲音特色・來源」（兩個一樣就只寫一個） */
   function castLine(c, v) {
@@ -181,15 +182,18 @@
     if (isBuiltin(c, v)) return (voiceLabel(c, v) === '內建聲音' ? '' : '內建聲音・') + '專門替' + c.name + '準備的';
     if (v.clonedLabel && !v.voiceName) return '用你上傳的錄音做的';
     var e = libOf(v);
-    if (e) return (HOME[p] ? '' : '精選聲音庫・') + (PROV[p] || '雲端') + (e.t && e.t.length ? '・' + e.t.slice(0, 3).join('、') : '');
-    return '來自 ' + (PROV[p] || '雲端');
+    if (goneV(v)) return '已停用';
+    if (e) return VPK().short(e) + '・' + VPK().entryLine(e);
+    return p === 'openai' ? '雲端聲音' : PROV[p] || '雲端聲音';
   }
   /** 這個聲音在精選聲音庫裡：回傳那一筆（只在程式裡用，代碼不進畫面） */
   function libOf(v) { var P = window.YWVoicePick; return P && v && v.provider !== 'browser' ? P.entryOf(v) : null; }
-  /** 設了雲端聲音，可是現在說不出來（服務沒連上／還沒挑）：實際上會用裝置的聲音 */
+  function goneV(v) { var P = VPK(); return !!(P && P.gone && P.gone(v)); }
+  /** 設了雲端聲音，可是現在說不出來（服務沒連上／還沒挑／那個聲音已經拿掉）：實際上會用裝置的聲音 */
   function fallbackWhy(v) {
     var p = v.provider || 'browser';
     if (p === 'browser') return '';
+    if (goneV(v)) return 'gone';
     if (!state.keys[p]) return 'nokey';
     if (p !== 'openai' && !v.voiceId) return 'novoice';
     return '';
@@ -400,22 +404,25 @@
   function castRow(c, i) {
     var v = voiceOf(c), why = fallbackWhy(v), bad = state.bad[c.id];
     var own = (v.provider || 'browser') !== 'browser' && !why;   // 有自己的（雲端）聲音：名字前面一個小聲波，一眼分得出來
-    var line = bad ? '找不到這個聲音' : why === 'nokey' ? voiceLabel(c, v) + '・連上服務後才會用到' : castLine(c, v);
+    var line = bad ? '找不到這個聲音' : why === 'nokey' ? voiceLabel(c, v) + '・還沒連接' : castLine(c, v);
     var sub = bad ? '<small class="warn">' + I.alert + '<span>' + esc(line) + '</span></small>'
       : '<small' + (own ? ' class="own"' : '') + '>' + (own ? I.wave : '') + '<span>' + esc(line) + '</span></small>';
     return '<div class="vc" data-speak="hub:' + i + '"><button type="button" class="vc-main" data-act="char" data-i="' + i + '" aria-label="' + esc(c.name) + '的聲音：' + esc(line) + '">' + avatar(c, '', 'hub:' + i) +
       '<span class="t"><b>' + esc(c.name) + '</b>' + sub + '</span></button>' + playBtn('hub:' + i, '試聽' + c.name + '的聲音') + '</div>';
   }
+  function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+  /** 去連接：只缺「AI 服務」的就帶去那裡 */
+  function connectBtn(miss, cls) { var ai = miss.every(function (k) { return PROV[k] === 'AI 服務'; }); return '<button type="button" class="' + cls + '" data-act="' + (ai ? 'go-ai' : 'go-services') + '">去連接</button>'; }
   function hubStatus() {
     var st = RG() ? RG().settings() : null;
     var route = sttRoute(), perm = permState();
-    var conn = SVCS.filter(function (k) { return state.keys[k]; }).map(function (k) { return PROV[k]; });
+    var conn = SVCS.concat('siliconflow').filter(function (k) { return state.keys[k]; }).map(function (k) { return PROV[k]; });
     return {
       call: lsGet('yw_call_fast') === 'off' ? '完整音色' + (lsGet('yw_call_barge') === 'off' ? '' : '，可以插話') : '回得快' + (lsGet('yw_call_barge') === 'off' ? '' : '，可以插話'),
       mic: perm.bad ? esc(perm.label) : route.bad ? esc(route.label) : esc(perm.label + '，' + route.label),
       ring: st && RG() ? '來電：' + esc(RG().toneName(st.inTone)) : '回鈴與來電鈴聲',
       sing: '請 TA 唱一首，或聽唱過的歌',
-      services: conn.length ? '<i class="vdot ok"></i>' + esc(conn.join('、')) + ' 已連接' : '還沒連接，目前用裝置的聲音'
+      services: conn.length ? '<i class="vdot ok"></i>' + esc(conn.join('、')) + ' 已連接' : '還沒連接'
     };
   }
   function renderHub() {
@@ -424,8 +431,7 @@
     var LIMIT = 8, list = state.chars, shown = state.showAll || list.length <= LIMIT ? list : list.slice(0, LIMIT - 1);
     // 問題只有一個（聲音服務沒連上）：最上面說一次、給一顆按鈕，不在每一列各警告一次
     var miss = [], waiting = list.filter(function (c) { var v = voiceOf(c), p = v.provider || 'browser'; if (fallbackWhy(v) !== 'nokey') return false; if (miss.indexOf(p) < 0) miss.push(p); return true; }).length;
-    var anyKey = SVCS.some(function (k) { return state.keys[k]; });   // 一家都沒連：說「聲音服務」；連了一部分：說出是哪一家
-    if (waiting) h += '<div class="gc vnotice"><span class="vtile">' + I.cloud + '</span><p>還沒連上' + (anyKey ? ' ' + esc(miss.map(function (k) { return PROV[k]; }).join('、')) + '，' : '聲音服務，') + waiting + ' 位先用這台裝置的聲音說話。</p><button type="button" class="btn" data-act="go-services">連接聲音服務</button></div>';
+    if (waiting) h += '<div class="gc vnotice"><span class="vtile">' + I.cloud + '</span><p>' + waiting + ' 位的聲音還沒連接（' + esc(uniq(miss.map(function (k) { return PROV[k] || '雲端聲音'; })).join('、')) + '），先用裝置的聲音。</p>' + connectBtn(miss, 'btn') + '</div>';
     h += sec('角色的聲音');
     if (!list.length) {
       h += '<div class="gc vempty"><span class="vtile">' + I.wave + '</span><b>還沒有角色</b><p>建立角色之後，就能在這裡替 TA 挑聲音、試聽。</p><button type="button" class="btn p" data-act="create">建立角色</button></div>';
@@ -550,16 +556,14 @@
   function nm(k, start) { var s = pad(PROV[k] || '聲音服務'); return start ? s.replace(/^ /, '') : s; }
   /** 後端的錯誤原文不能給人看（裡面常有代碼）：只取狀態碼，換成人話 */
   function ttsMessage(kind, prov, who) {
-    var name = nm(prov, true);
-    if (kind === 402) return name + '的額度用完了。到它的網站儲值，就能繼續說話。';
-    if (kind === 451) return '這句話' + nm(prov) + '不肯唸，換個說法試試。';
-    if (kind === 403 && HOME[prov]) return name + '說這把金鑰還不能用語音：可能要先在它的網站完成實名認證，或把語音模型打開。';
-    if (kind === 401 || kind === 403) return name + '不接受這把金鑰。到「聲音服務」重新連接一次。';
-    if (HOME[prov] && (kind === 404 || kind === 400 || kind === 422)) return name + '現在唸不出這個聲音，換一個試試。';
-    if (kind === 404 || kind === 400 || kind === 422) return who ? who + '的聲音找不到了，可能已經被刪掉。替 TA 換一個吧。' : '找不到這個聲音，可能已經被刪掉了。換一個試試。';
-    if (kind === 429) return name + '這會兒太忙，或這個月的額度用完了。等一下再試。';
-    if (kind === 'empty') return '這個聲音現在唸不出來。檢查一下「聲音服務」有沒有連上。';
-    if (kind === 'network') return '連不上聲音服務。確認網路之後再試一次。';
+    var name = nm(prov, true), ai = PROV[prov] === 'AI 服務';
+    if (kind === 402) return name + '的額度用完了，儲值後就能繼續。';
+    if (kind === 403 && ai) return 'AI 服務的金鑰還不能用語音，可能要先完成實名認證。';
+    if (kind === 401 || kind === 403) return name + '不接受這把金鑰，重新連接一次。';
+    if (kind === 404 || kind === 400 || kind === 422) return who && !ai ? who + '的聲音找不到了，換一個吧。' : '找不到這個聲音，換一個試試。';
+    if (kind === 429) return name + '太忙或額度用完了，等一下再試。';
+    if (kind === 'empty') return '這個聲音現在唸不出來，看看「聲音服務」有沒有連上。';
+    if (kind === 'network') return '連不上，檢查網路後再試。';
     return '這次沒有唸成功，再試一次。';
   }
   function playBlob(me, blob) {
@@ -580,7 +584,7 @@
     text = String(text || '').trim() || sampleFor(v.language);
     var p = v.provider || 'browser', why = fallbackWhy(v);
     if (p === 'browser') { deviceSay(key, text, v); return; }
-    if (why) { toast(why === 'nokey' ? PROV[p] + ' 還沒連上，先用這台裝置的聲音唸給你聽。' : '還沒替 TA 挑聲音，先用這台裝置的聲音唸給你聽。'); deviceSay(key, text, v); return; }
+    if (why) { toast((why === 'gone' ? '這個聲音停用了' : why === 'nokey' ? PROV[p] + ' 還沒連接' : '還沒挑聲音') + '，先用裝置的聲音。'); deviceSay(key, text, v); return; }
     var me = playing = { key: key, st: 'load', dur: Math.max(1.5, Array.from(text).length * .2) };
     paintPlay();
     me.controller = new AbortController();
@@ -598,7 +602,7 @@
     }).catch(function (e) {
       if (playing !== me) return;
       stopPlay();
-      var k = e && e.kind, gone = !HOME[p] && (k === 404 || k === 400 || k === 422), mineSaved = key.slice(0, 5) !== 'pick:' && sameSaved(c, v);
+      var k = e && e.kind, gone = p !== 'siliconflow' && (k === 404 || k === 400 || k === 422), mineSaved = key.slice(0, 5) !== 'pick:' && sameSaved(c, v);
       // 存好的聲音找不到了：那一列留著標記，直到換掉為止（吐司幾秒就不見了）
       if (gone && mineSaved) { state.bad[c.id] = 1; if (!stack.length) renderHub(); }
       toast(ttsMessage(k, p, mineSaved ? c.name : ''));
@@ -849,8 +853,8 @@
     h += '<div class="gc"><button type="button" class="vrow" data-act="pick"><span class="vtile">' + I.wave + '</span><span class="t"><b>' + esc(voiceLabel(c, v)) + '</b><small>' +
       (voiceChanged() ? '<span class="vunsaved">換過了，還沒儲存</span>' : esc(sourceLabel(c, v))) + '</small></span><span class="val act">換一個</span>' + I.chev + '</button>';
     if ((p === 'elevenlabs' || p === 'fish') && v.voiceId) h += valRow('rename', '聲音的名字', v.voiceName ? String(v.voiceName) : '取一個');
-    if (why) h += '<div class="vwarn">' + I.alert + '<span>' + (why === 'nokey' ? esc(nm(p, true)) + '還沒連上，TA 現在先用這台裝置的聲音說話。<button type="button" class="vtext" data-act="go-services">連接聲音服務</button>' : '還沒替 TA 挑聲音，現在先用這台裝置的聲音說話。') + '</span></div>';
-    else if (state.bad[c.id] && sameSaved(c, v)) h += '<div class="vwarn">' + I.alert + '<span>試聽時找不到這個聲音，可能已經被刪掉了。按上面的「換一個」替 TA 挑一個新的。</span></div>';
+    if (why) h += '<div class="vwarn">' + I.alert + '<span>' + (why === 'gone' ? '這個聲音停用了，先用裝置的聲音。按上面「換一個」。' : why === 'nokey' ? esc(nm(p, true)) + '還沒連接，先用裝置的聲音。' + connectBtn([p], 'vtext') : '還沒挑聲音，先用裝置的聲音。') + '</span></div>';
+    else if (state.bad[c.id] && sameSaved(c, v)) h += '<div class="vwarn">' + I.alert + '<span>找不到這個聲音了，按上面「換一個」。</span></div>';
     h += '</div>';
 
     h += sec('說話的樣子');
@@ -882,9 +886,9 @@
     var F = VF(), v = ed.v; if (!F) return '';
     var real = fallbackWhy(v) ? { provider: 'browser' } : v, n = F.moodNote(real, moodStyle(real), state.oaIns === false ? 'tts-1' : undefined), near = {};
     n.near.forEach(function (x) { near[x[0]] = 1; });
-    return sec('情緒語氣') + '<div class="gc"><div class="vblock"><p class="hint" style="margin:0 0 10px">' + esc(ed.c.name) + '傳語音、講電話時，語氣會跟著這一句的情緒走。' + esc(n.text) + '點一個聽聽看' + (real.provider === 'browser' || !real.provider ? '。' : '，會用一點額度。') + '</p>' +
+    return sec('情緒語氣') + '<div class="gc"><div class="vblock"><p class="hint" style="margin:0 0 10px">' + esc(n.text) + '點一個試聽' + (real.provider === 'browser' || !real.provider ? '。' : '，會用一點額度。') + '</p>' +
       '<div class="vchips vmoods">' + F.MOODS.map(function (m) { return '<button type="button" class="vchip' + (near[m[0]] ? ' near' : '') + '" data-mood="' + esc(m[0]) + '" data-play="mood:' + esc(m[0]) + '" data-act="mood" aria-label="用「' + esc(m[0]) + '」唸這一句' + (near[m[0]] ? '（這個聲音只能用接近的）' : '') + '" title="' + esc(m[1]) + '">' + esc(m[0]) + '</button>'; }).join('') + '</div>' +
-      (n.near.length && n.full.length ? '<p class="hint" style="margin:10px 0 0">虛線框的是用接近的代替。</p>' : '') + '</div></div>';
+      (n.near.length && n.full.length ? '<p class="hint" style="margin:10px 0 0">虛線框＝用接近的代替</p>' : '') + '</div></div>';
   }
   function moodHear(name) {
     var F = VF(); if (!F || !ed) return;
@@ -1104,7 +1108,7 @@
   }
   function modeHint(mode) {
     if (mode === 'browser') return 'Chrome 會把聲音送到 Google 辨識，Safari 用 Siri 聽寫；不用金鑰。';
-    if (mode === 'cloud') return cloudStt() ? '用你連上的聲音服務辨識，比較準，會算在你的額度裡。' : '還沒連上 ElevenLabs 或 OpenAI，現在選雲端會沒辦法聽寫。';
+    if (mode === 'cloud') return cloudStt() ? '用你連上的聲音服務辨識，比較準，會算在你的額度裡。' : '還沒連接 ElevenLabs，選雲端會沒辦法聽寫。';
     return 'iPhone、iPad，或瀏覽器沒有內建聽寫時，連了聲音服務就用雲端；其他時候用瀏覽器內建的。';
   }
   function micHTML() {
@@ -1118,11 +1122,11 @@
       '<button type="button" class="btn p" data-act="test" id="testBtn">測試麥克風</button></div>';
     h += sec('聽寫方式') + '<div class="gc">' +
       '<div class="vblock"><div class="lab"><span>用哪一種</span></div>' + seg('mode', [['auto', '自動'], ['browser', '瀏覽器', !SR], ['cloud', '雲端']], mode) + '<p class="hint" id="modeHint">' + esc(modeHint(mode)) + '</p></div>' +
-      (state.stt && state.stt.elevenlabs && state.stt.openai ? '<div class="vblock"><div class="lab"><span>雲端用哪一家</span></div>' + seg('prov', [['', '自動'], ['el', 'ElevenLabs'], ['oa', 'OpenAI']], { elevenlabs: 'el', openai: 'oa' }[lsGet('yw_asr_provider')] || '') + '</div>' : '') +
+      (state.stt && state.stt.elevenlabs && state.stt.openai ? '<div class="vblock"><div class="lab"><span>雲端用哪一家</span></div>' + seg('prov', [['', '自動'], ['el', 'ElevenLabs'], ['oa', 'AI 服務']], { elevenlabs: 'el', openai: 'oa' }[lsGet('yw_asr_provider')] || '') + '</div>' : '') +
       valRow('asrlang', '我說的語言', nameIn(LANGS, lsGet('yw_asr_lang') || 'zh-TW', '中文（台灣）')) +
       (state.stt && state.stt.elevenlabs ? swRow('kt', '聽寫時帶上名字', '角色的名字和你的暱稱比較不會聽錯；ElevenLabs 會另外計費', lsGet('yw_asr_keyterms') === 'on') : '') +
       '</div>';
-    if (!cloudOk) h += '<div class="gc" style="margin-top:12px">' + navRow('go-services', I.cloud, '連接聲音服務', '雲端聽寫需要 ElevenLabs 或 OpenAI') + '</div>';
+    if (!cloudOk) h += '<div class="gc" style="margin-top:12px">' + navRow('go-services', I.cloud, '連接聲音服務', '雲端聽寫要用 ElevenLabs') + '</div>';
     return h;
   }
 
@@ -1168,32 +1172,24 @@
   // ============================================================
   // 聲音服務
   // ============================================================
-  var SVCS = ['elevenlabs', 'fish', 'siliconflow', 'bailian', 'openai'];
-  var svc = null;   // 開著的那一家：{ k, busy, msg, confirm }
+  var SVCS = ['elevenlabs', 'fish'];
+  var svc = null;   // 開著的那一家：{ k, busy, msg, confirm }；k＝'old' 是以前另外填過的別家金鑰，只能移除
   function servicesHTML() {
-    var does = { elevenlabs: '聲音、聽寫、作曲', fish: '聲音', siliconflow: '聲音・在國內可以直接連', bailian: '聲音・在國內可以直接連', openai: '聲音、聽寫' };
-    // 沒有另外填、沿用「AI 服務」那一把的，照實寫
-    SVCS.forEach(function (k) { if (HOME[k] && state.keys[k] && !state.own[k]) does[k] = '聲音・用「AI 服務」裡的那把金鑰'; });
-    return '<p class="vlead">連上之後，角色可以用更像真人的聲音說話，聽寫也更準。沒有連也能用：TA 會用這台裝置的聲音。</p><div class="gc">' + SVCS.map(function (k, i) {
+    var does = { elevenlabs: '聲音、聽寫、作曲', fish: '聲音' };
+    return '<p class="vlead">連接後，TA 的聲音更像真人。</p><div class="gc">' + SVCS.map(function (k, i) {
       return '<button type="button" class="vrow" data-act="svc" data-i="' + i + '"><span class="t"><b>' + PROV[k] + '</b><small>' + does[k] + '</small></span><span class="val">' + (state.keys[k] ? '<i class="vdot ok"></i>已連接' : '未連接') + '</span>' + I.chev + '</button>';
-    }).join('') + '</div><p class="vnote">金鑰會加密保存；存好之後，畫面上不會再顯示它。</p>';
+    }).join('') + '</div>' + (state.oldKeys ? '<div class="gc" style="margin-top:12px"><button type="button" class="vrow" data-act="svc-old"><span class="t"><b>以前存的其他金鑰</b></span><span class="val act">移除</span>' + I.chev + '</button></div>' : '') + '<p class="vnote">金鑰加密保存，不會再顯示。</p>';
   }
   function svcSheet() {
     if (!svc) return;
-    var k = svc.k, n = PROV[k], on = state.keys[k], own = !!state.own[k];
-    if (k === 'openai') {
-      sheet('svc', 'OpenAI', '<p>OpenAI 的聲音和聽寫，用的是「AI 服務」裡 OpenAI 的那一把金鑰，不用在這裡另外填。</p><div class="vres ' + (on ? 'ok' : 'warn') + '">' + (on ? I.ok : I.alert) + '<span>' + (on ? '已連接。' : '還沒有在 AI 服務接上 OpenAI。') + '</span></div>',
-        '<div class="vstack"><button type="button" class="btn p" data-act="go-ai">到 AI 服務</button></div>');
-      return;
-    }
+    var k = svc.k, n = PROV[k], on = state.keys[k], own = !!state.own[k], old = k === 'old';
     if (svc.confirm) {
-      sheet('svc', '移除' + nm(k) + '的金鑰？', '<p>' + (state.shared[k] ? '移除之後，改用「AI 服務」裡' + n + '的那一把。角色的設定不會動。' : '移除之後，用這家聲音的角色會改用這台裝置的聲音。角色的設定不會動，重新連接就恢復。') + '</p>', '<div class="vstack"><button type="button" class="btn bad" data-act="key-remove-ok">移除金鑰</button><button type="button" class="btn" data-act="key-remove-no">留著</button></div>');
+      sheet('svc', old ? '移除以前存的金鑰？' : '移除' + nm(k) + '的金鑰？', '<p>移除後，用到它的角色會改用裝置的聲音，設定不會動。</p>', '<div class="vstack"><button type="button" class="btn bad" data-act="key-remove-ok">移除金鑰</button><button type="button" class="btn" data-act="' + (old ? 'sheet-close' : 'key-remove-no') + '">留著</button></div>');
       return;
     }
     var m = svc.msg;
     sheet('svc', on ? n : ('連接' + nm(k)).trim(),
-      '<p>' + (on ? (own ? '已經連接。要換一把金鑰，直接貼上新的。' : HOME[k] ? '正在用「AI 服務」裡' + n + '的那把金鑰。想分開用，貼上另一把就好。' : '這個版本已經內建一把金鑰。貼上你自己的，就會改用你的。') : '到' + nm(k) + '的網站建立一把金鑰，複製後貼在這裡。') +
-        (HOME[k] ? '</p><p class="hint">說話時照字數計費，花的是你在' + n + '的額度。國內站和國際站的金鑰都可以，會自動分辨。' : '') + '</p>' +
+      '<p>' + (on ? (own ? '已連接。要換，直接貼上新的。' : '已內建一把，貼上自己的就會改用你的。') : '到' + nm(k) + '的網站建立金鑰，貼在這裡。') + '</p>' +
       '<label class="vfld"><span>金鑰</span><div class="vfldrow"><div class="inp has-eye"><input type="password" id="keyIn" placeholder="' + (on ? '貼上新的金鑰' : '貼上金鑰') + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-act="key-eye" aria-label="顯示或遮住金鑰">' + I.eye + '</button></div><button type="button" class="btn" data-act="key-paste">貼上</button></div></label>' +
       (m ? '<div class="vres ' + m.k + '" role="status">' + (m.k === 'ok' ? I.ok : I.alert) + '<span>' + esc(m.t) + '</span></div>' : ''),
       '<div class="vstack"><button type="button" class="btn p" data-act="key-save" disabled>' + (svc.busy ? '連接中…' : on ? '更換金鑰' : '連接') + '</button>' + (own ? '<button type="button" class="vtext bad" style="width:100%;margin-top:6px" data-act="key-remove">移除金鑰</button>' : '') + '</div>');
@@ -1215,18 +1211,12 @@
     var body = {}; body[k + 'Key'] = val;
     var store = function () { return W.api('/api/settings/voice', { method: 'PUT', body: body }); };
     W.api('/api/voices/check', { body: { provider: k, key: val } }).then(function (r) { return r || { ok: false, reason: 'network' }; }, function (e) { return { ok: false, reason: e && e.status === 404 ? 'old' : 'network' }; }).then(function (r) {
-      if (!r.ok && r.reason === 'denied') return { k: 'bad', t: '這把金鑰沒有被接受。回' + nm(k) + '再複製一次，注意前後不要多出空格。', keep: true };
-      if (HOME[k] && r.ok) body[k + 'Region'] = r.region === 'intl' ? 'intl' : 'cn';
+      if (!r.ok && r.reason === 'denied') return { k: 'bad', t: '這把金鑰沒有被接受，回' + nm(k) + '再複製一次。', keep: true };
       return store().then(function () {
-        if (HOME[k]) {
-          var P = VPK(), more = P ? (P.lib.cloud || []).filter(function (e) { return e.p === k; }).length : 0;
-          if (r.ok) return { k: 'ok', t: '已連接' + (r.region === 'intl' ? '（國際站）' : '') + '。' + (more ? '挑聲音的「精選」裡多了 ' + more + ' 個聲音。' : '') };
-          if (r.reason === 'noperm') return { k: 'warn', t: '金鑰存好了，但它可能還不能用語音：先在' + nm(k) + '的網站完成實名認證，或把語音模型打開。' };
-        }
         if (r.ok) return { k: 'ok', t: '已連接' + (typeof r.count === 'number' ? '，帳號裡有 ' + r.count + ' 個聲音。' : '。') };
-        if (r.reason === 'noperm') return { k: 'warn', t: '已連接。這把金鑰讀不到聲音清單，TA 還是可以說話；想用名字挑聲音，到' + nm(k) + '把金鑰的「聲音」讀取權限打開。' };
+        if (r.reason === 'noperm') return { k: 'warn', t: '已連接，但讀不到聲音清單。想用名字挑，到' + nm(k) + '打開「聲音」讀取權限。' };
         if (r.reason === 'old') return { k: 'ok', t: '金鑰存好了。' };
-        return { k: 'warn', t: '金鑰存好了，但現在連不上' + nm(k).replace(/ $/, '') + '，沒辦法確認它對不對。' };
+        return { k: 'warn', t: '金鑰存好了，但連不上' + nm(k).replace(/ $/, '') + '，還沒確認對不對。' };
       }, function () { return { k: 'bad', t: '金鑰沒有存成功，再試一次。', keep: true }; });
     }).then(function (msg) {
       mine.busy = false; mine.msg = { k: msg.k, t: msg.t };
@@ -1236,10 +1226,10 @@
   }
   function keyRemove() {
     if (!svc) return;
-    var k = svc.k, body = {}; body[k + 'Key'] = '';
+    var k = svc.k, body = {}; body[k === 'old' ? 'old' : k + 'Key'] = '';
     W.api('/api/settings/voice', { method: 'PUT', body: body }).then(function () {
       closeSheetEl(); svc = null;
-      return afterKeys().then(function () { toast('已移除' + nm(k) + '的金鑰'); });
+      return afterKeys().then(function () { toast(k === 'old' ? '已移除金鑰' : '已移除' + nm(k) + '的金鑰'); });
     }, function () { toast('沒有移除成功，再試一次。'); });
   }
   function pasteInto(sel) {
@@ -1465,6 +1455,7 @@
     if (a === 'compose-who') { var c2 = state.chars[Number(t.getAttribute('data-i'))]; closeSheetEl(); if (c2) openAudio('compose', c2.id); return; }
 
     // ---- 聲音服務 ----
+    if (a === 'svc-old') { svc = { k: 'old', confirm: true }; svcSheet(); return; }
     if (a === 'svc') { svc = { k: SVCS[Number(t.getAttribute('data-i'))], busy: false, msg: null, confirm: false }; svcSheet(); return; }
     if (a === 'key-eye') { var ki = $('#keyIn'); if (ki) ki.type = ki.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'key-paste') { pasteInto('#keyIn'); return; }
