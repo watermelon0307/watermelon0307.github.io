@@ -15,6 +15,7 @@ const STANDARD = {
 };
 const OWN = {
   followUp: map, checklist: maps, links: maps, linkedNotes: loose, linkedTasks: loose, linkedProjects: loose, props: map, icon: text, color: text, cover: text, pinned: flag, locked: flag, calendarId: text, spaceId: text, folderId: text, constraints: map, dependsOn: loose, startedAt: text,
+  visibility: (v) => ['private', 'people', 'shared'].includes(v), travelMinutes: number, flows: maps,
   important: flag, urgent: flag, matrix: map, estimate: number, estimateMinutes: number, spentMinutes: number, plannedAt: text, firstStep: text, blockedBy: loose, projectId: text, parentId: text, columnId: text, order: number, energy: text, assignee: (v) => text(v) || isMap(v), doneLog: maps
 };
 

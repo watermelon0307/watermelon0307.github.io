@@ -13,6 +13,7 @@ export function fieldNames(text) {
 }
 /** 「我要做一個 OC 管理器，…」→ OC 管理器 */
 export function nameOf(text) {
+  const said = /(?:資料庫|資料表|表格)[，,\s]*(?:叫做?|名為|名稱(?:是|叫)?|取名)\s*[：:]?\s*[「『]?([^，,。」』\n]{1,24})/.exec(text); if (said) return clean(said[1]).slice(0, 24);
   const first = text.split(/[，,。！!？?；;\n]/)[0].replace(/^(?:請|幫我|幫忙|麻煩|我們|我|想要|想|要|可以|需要)+/, ''), m = /(?:做|建立|建|新增|開|弄|設計)?(?:一個|個|一份|一張)?\s*(.+?)(?:的)?(資料庫|資料表|表格|管理器|管理系統|系統|清單|紀錄表|記錄表|追蹤表|紀錄|記錄|表)(?:來|，|,|。|$)/.exec(first + '，'), keep = { 管理器: 1, 清單: 1, 紀錄: 1, 記錄: 1 };
   if (m) return clean(m[1] + (keep[m[2]] ? (/[a-z0-9]$/i.test(m[1]) ? ' ' : '') + m[2] : '')).slice(0, 24); const n = /(?:管理|整理|記錄|紀錄|追蹤|收集|記)(?:一下)?(?:我的|我們的|我|家裡的|所有的?|所有)?\s*(.+)$/.exec(first); return clean(n ? n[1] : first).replace(/^(?:一個|一些|所有)/, '').slice(0, 24) || '新的資料庫';
 }

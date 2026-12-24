@@ -51,4 +51,12 @@ export async function toNote(o) {
   const note = await createNote({ title: o.title, type: 'voice', blocks: [audio, ...(md.length ? mdToBlocks(md.join('\n\n')).blocks : [])], tags: o.tags || [], source: { type: 'media', id: o.id } }, { label: '錄音變成筆記' });
   store.link(note.id, o.id); store.update(o.id, { noteId: note.id }, { undo: false, keepTime: true }); return note;
 }
+/** 變成一張心智圖。整理過重點就用重點當分支，沒有就照說話的順序分；都在這台裝置上做，不送出去 */
+export async function toMap(o) {
+  const d = o.digest, lines = o.transcript || []; if (!lines.length && !d?.points?.length) throw Object.assign(new Error(`「${o.title}」還沒有文字，畫不出心智圖。先打開它按「變成文字」，好了再試一次。`), { open: '#/recorder/' + o.id });
+  const [{ createNote }, { newBlock }, { byRules }] = await Promise.all([import('../notes/data.mjs'), import('../../fmt/blocks.mjs'), import('../voice/outline.mjs')]);
+  const branch = (name, l) => (l?.length ? [`  - ${name}`, ...l.map((x) => `    - ${String(x).replace(/\s+/g, ' ').trim()}`)] : []);
+  const content = d?.points?.length ? [`- ${o.title}`, ...branch('重點', d.points.map((p) => p.text)), ...branch('決定', d.decisions?.map((x) => x.text)), ...branch('待辦', d.tasks?.map((x) => x.title))].join('\n') : byRules(lines.map((l) => l.text).join('。')).outline.replace(/^- .*/, `- ${o.title}`);
+  const note = await createNote({ title: o.title, type: 'mindmap', blocks: [newBlock('mindmap', { content })], tags: o.tags || [], source: { type: 'media', id: o.id } }, { label: '錄音變成心智圖' }); store.link(note.id, o.id); return note;
+}
 export const isToday = (o) => dateOf(when(o)) === dateOf(nowISO());

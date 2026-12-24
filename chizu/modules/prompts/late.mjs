@@ -4,6 +4,10 @@ const S = (title, extra) => ({ type: 'string', title, ...extra }), L = () => imp
 const unquote = (t) => String(t || '').trim().replace(/^[「『"“]|[」』"”]$/g, '').trim();
 const brief = async (p) => { const { holes, catOf } = await L(); return { id: p.id, 名稱: p.title, 說明: p.desc || undefined, 分類: catOf(p.cat).name, 空格: holes(p.body, p.neg || '', p.params || '').map((h) => h.name), 收藏: p.fav || undefined }; };
 
+// 「存一個提示詞：…」：標點後面整段照抄。可以順便說名稱和分類：「新增一個叫「海邊」的圖像提示詞：…」
+const KINDS = { 畫圖: '圖像', 繪圖: '圖像', 圖片: '圖像' }, NEW_PROMPT = /^(?:請|麻煩)?(?:幫我)?(?:把這[段個句份])?(?:(?:存|記|收|寫|新增|加|建立|保存|收藏)(?:成|起來|下來?|住|進|到)?(?:一?[個份段則組]|一)?(?:新的?)?)?(?:(?:叫做?|名稱是|標題是)?[「『"“]([^「」『』"“”]{1,30})[」』"”]的?)?(圖像|畫圖|繪圖|圖片|影片|寫作|程式|學習|整理)?的?提示詞庫?(?:(?:叫做?|名稱是|標題是)\s*[「『"“]?([^「」『』"“”：:，,\n]{1,30})[」』"”]?)?\s*[：:，,\n]\s*([\s\S]{4,})$/;
+function promptIn(text) { const m = NEW_PROMPT.exec(text.trim()); if (!m) return null; const [, a, kind, b, body] = m, title = (a || b || '').trim(); return { args: { body: body.trim(), ...(title && { title }), ...(kind && { category: KINDS[kind] || kind }) }, score: 0.93 }; }
+
 export const tools = [
   { name: 'search_prompts', title: '找提示詞', perm: 'read', icon: 'quotes', keywords: 'prompt 範本 咒語', desc: '在使用者的提示詞庫裡找。不填關鍵字就列出最近用的。找到之後用 use_prompt 填好空格來用。', params: { type: 'object', properties: { query: S('關鍵字'), category: S('分類', { description: '寫作、整理、學習、程式、圖像、影片、模型設定、其他，或使用者自己的分類' }), limit: { type: 'integer', title: '幾份', minimum: 1, maximum: 50, default: 10 } } },
     match: (t) => { const s = t.trim(), a = /^(?:幫我)?(?:找|搜尋|查)(?:一下)?(?:有沒有)?(.{1,20}?)的?提示詞[？?。]?$/.exec(s); if (a) return { args: { query: unquote(a[1]).replace(/^(?:關於|有關)/, '') }, score: 0.86 }; return /^(?:看|打開|列出)?(?:我的)?提示詞(?:庫)?(?:裡?有(?:什麼|哪些))?[？?。]?$/.test(s) ? { args: {}, score: 0.8 } : null; },
@@ -12,7 +16,7 @@ export const tools = [
     match: (t) => { const m = /^(?:用|套用|叫出)提示詞[：: ]?(.{1,40})$/.exec(t.trim()); return m ? { args: { prompt: unquote(m[1]) }, score: 0.9 } : null; },
     async run({ prompt, values = {} }) { const { holes, finalText, used } = await L(), p = await find(prompt), need = holes(p.body, p.neg || '', p.params || '').filter((h) => !values[h.name] && !h.value).map((h) => h.name); used(p.id); return { message: need.length ? `「${p.title}」還要填：${need.join('、')}` : `已填好「${p.title}」`, ids: [p.id], open: '#/prompts/' + p.id, data: { 文字: finalText(p, values), 還沒填: need } }; } },
   { name: 'save_prompt', title: '存成提示詞', perm: 'create', icon: 'quotes', keywords: '新增 prompt 範本', desc: '把一段好用的提示詞存進提示詞庫。會變的地方寫成 {{名稱}}，可以選的寫 {{語氣|輕鬆、正式}}。', params: { type: 'object', required: ['body'], properties: { title: S('名稱'), body: S('內容'), desc: S('一句說明'), category: S('分類'), tags: { type: 'array', items: { type: 'string' }, title: '標籤' }, negative: S('不要出現的（圖像、影片）') } }, brief: (a) => a.title || String(a.body || '').slice(0, 40),
-    match: (t) => { const m = /^(?:幫我)?(?:把這段)?(?:存成|記成|新增|加一份)提示詞[：:]\s*([\s\S]{4,})$/.exec(t.trim()); return m ? { args: { body: m[1].trim() }, score: 0.92 } : null; },
+    match: promptIn,
     async run(a) { const { createPrompt, cats, addCat } = await L(), cat = a.category ? cats().find((c) => c.name === a.category || c.id === a.category)?.id || addCat(a.category) : 'other', o = createPrompt({ title: a.title, body: a.body, desc: a.desc || '', cat, tags: a.tags || [], neg: a.negative || '' }); return { message: `存成提示詞「${o.title}」`, ids: [o.id], open: '#/prompts/' + o.id }; } },
   { name: 'update_prompt', title: '改提示詞', perm: 'update', icon: 'quotes', desc: '修改一份提示詞，舊的內容會留在版本紀錄。', params: { type: 'object', required: ['prompt', 'body'], properties: { prompt: S('提示詞的編號或名稱'), body: S('新的內容'), title: S('新的名稱'), note: S('這次改了什麼') } },
     async preview({ prompt, body, title }) { const p = await find(prompt); return { changes: [...(title && title !== p.title ? [{ title: p.title, field: '名稱', from: p.title, to: title }] : []), { title: p.title, field: '內容', from: p.body, to: body }] }; },

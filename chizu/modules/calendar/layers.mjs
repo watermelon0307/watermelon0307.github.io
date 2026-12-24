@@ -11,6 +11,7 @@ import { occurrences, taskBlocks, calTz } from '../../core/agenda.mjs';
 import { today, addDays, mins, daysOf, diffMinutes } from '../../core/time.mjs';
 import { Icon, IconBtn, Btn, Toggle, Check, Field, Seg, sheet, popover, menu, prompt, confirm, pickColor, toast, isPhone, cx, loadCSS } from '../../core/ui.mjs';
 import { isoToZoned } from '../../cal/tz.mjs';
+import { isTentative } from '../../cal/busy.mjs';
 import { toLunar, fromLunar, festivals, solarTerm } from '../../cal/lunar.mjs';
 import { dueOn, doneOn } from '../habits/logic.mjs';
 import { nextDate } from '../countdown/days.mjs';
@@ -51,7 +52,7 @@ const wholeDay = (from, to = from) => ({ from, to, s: null, e: null, wide: true,
 function eventItem(o, tz, byCal) {
   const ev = o.event, base = {
     key: o.key, type: 'event', occ: o, title: titleOf(ev), ...paintOf(ev, byCal), icon: ev.icon || null, rank: 0, place: ev.location || '',
-    done: ev.status === 'done', started: ev.status === 'started', tentative: ev.flexibility === 'tentative', locked: !!(ev.locked || ev.readonly || calendarOf(ev)?.readonly)
+    done: ev.status === 'done', started: ev.status === 'started', tentative: isTentative(ev), locked: !!(ev.locked || ev.readonly || calendarOf(ev)?.readonly)
   };
   if (o.allDay) return { ...base, ...wholeDay(o.startAt.slice(0, 10), o.endAt.slice(0, 10)) };
   const a = isoToZoned(o.startAt, tz), b = isoToZoned(o.endAt, tz), midnight = b.time === '00:00' && b.date > a.date;

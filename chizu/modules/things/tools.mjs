@@ -26,10 +26,12 @@ export function lendOut({ name, who, due, borrowed }) {
 }
 export function returned({ name }) { const t = lent().find((x) => x.title === name) || lent().find((x) => x.title.includes(name) || name.includes(x.title)); if (!t) throw new Error(`「${name}」現在沒有借出去。`); giveBack(t.id); return { message: `「${t.title}」還了，借還紀錄也記好了。`, ids: [t.id], open: '#/things/' + t.id, undo: true }; }
 export function lentList() { const l = lent(); return { message: l.length ? l.map((t) => `「${t.title}」${whereOf(t)}`).join('；') + '。' : '現在沒有借出去或借來的東西。', data: l.map((t) => ({ ...plain(t), borrowed: t.lentWay === 'in', due: t.lentDue || null })), ids: l.map((t) => t.id), open: '#/things/lent' }; }
+/** 名稱一樣的，或只有一樣東西以這個名稱結尾（「冷氣」＝「客廳冷氣」），就是更新它；不然記新的一樣 */
+const sameThing = (name) => { const old = oneThing(name); if (old?.title === name) return old; const l = things.all().filter((t) => name.length > 1 && t.title.endsWith(name)); return l.length === 1 ? l[0] : null; };
 export function addWarranty({ name, until, bought, months, price, shop }) {
-  const from = isDate(bought) ? bought : null, end = isDate(until) ? until : months ? addMonths(from || today(), months) : null; if (!end) throw new Error('保固到什麼時候？給日期，或說保固幾年。');
-  const old = oneThing(name), d = { until: end, ...(from && { bought: from }), ...(price && { price }), ...(shop && { shop }) }, x = old && old.title === name ? things.save(old.id, d, { label: `「${name}」的保固` }) : things.add({ title: name, qty: 1, ...d });
-  return { message: `「${x.title}」保固到 ${shortDate(end)}，到期前 30 天和 7 天會提醒你。`, ids: [x.id], open: '#/things/' + x.id, undo: true };
+  const from = isDate(bought) ? bought : null, end = isDate(until) ? until : months > 0 && months <= 360 ? addMonths(from || today(), months) : null; if (!end) throw new Error('保固到什麼時候？給日期，或說保固幾年。');
+  const old = sameThing(name), d = { until: end, ...(from && { bought: from }), ...(price && { price }), ...(shop && { shop }) }, x = old ? things.save(old.id, d, { label: `「${old.title}」的保固` }) : things.add({ title: name, qty: 1, ...d });
+  return { message: `「${x.title}」保固到 ${shortDate(end)}，${end < today() ? '已經過了' : '到期前 30 天和 7 天會提醒你'}。`, ids: [x.id], open: '#/things/' + x.id, undo: true };
 }
 export function warranty({ name } = {}) {
   if (name) { const t = need(name); return { message: t.until ? `「${t.title}」的保固${leftText(daysTo(t.until), { done: '已經過了', left: '還有' })}（${shortDate(t.until)}）。` : `「${t.title}」沒有記保固。`, data: [plain(t)], ids: [t.id], open: '#/things/' + t.id }; }

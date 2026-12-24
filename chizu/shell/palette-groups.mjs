@@ -47,7 +47,7 @@ export function idleGroups({ kind, search }) {
 const pick = (l, f, n) => l.map((x) => [f(x), x]).filter((x) => x[0] > 0.3).sort((a, b) => b[0] - a[0]).slice(0, n);
 export function commandGroups(term, { only = false, heard = () => 0 } = {}) {
   if (only && !term) return [{ title: '指令', items: commandList().map(cmdItem) }];
-  const mods = only ? [] : pick(moduleList(), (m) => Math.max(match(term, m.name, m.en, m.id, ...(m.alias || [])), heard(m.name)), 5), cmds = pick(commandList(), (c) => Math.max(match(term, c.title), match(term, c.keywords) * 0.8, heard(c.title)), only ? 40 : 5);
+  const mods = only ? [] : pick(moduleList(), (m) => Math.max(match(term, m.name, m.en, m.id, ...(m.alias || []), ...(m.also || [])), heard(m.name)), 5), cmds = pick(commandList(), (c) => Math.max(match(term, c.title), match(term, c.keywords) * 0.8, heard(c.title)), only ? 40 : 5);
   return [{ title: '功能', items: mods.map((x) => modItem(x[1])) }, { title: '指令', items: cmds.map((x) => cmdItem(x[1])) }].filter((g) => g.items.length);
 }
 

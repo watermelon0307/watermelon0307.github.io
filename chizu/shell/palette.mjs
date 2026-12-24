@@ -36,6 +36,8 @@ function useLook(q, kind, off) {
     await moreReady(); const list = await Promise.all([...finders.values()].filter((f) => !f.module || isOn(f.module)).map(async (f) => { try { return { f, r: ((await f.run(text, { signal })) || []).slice(0, 5) }; } catch { return null; } })); put({ extra: list.filter((x) => x?.r.length) });
   }, 140);
   useEffect(() => { const me = ++run.current; ctl.current?.abort(); if (idle) { setRes(NOTHING); setMore({ extra: [], plans: [] }); setBusy(false); return; } setBusy(true); near(me); if (kind) setMore({ extra: [], plans: [] }); else far(me); }, [text, kind, ids.join()]);
+  // 剛打開時內容還沒整理完，先列出找得到的；整理好了再找一次，後來才進來的也要看得到
+  const whole = searchSig.value.ready; useEffect(() => { if (whole && !idle) near(run.current); }, [whole]);
   return { res, busy, ...more };
 }
 

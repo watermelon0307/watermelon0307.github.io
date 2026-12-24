@@ -1,6 +1,6 @@
 // 「告訴芝芝你想記下什麼……」：一句話進來，規則很有把握就直接做（可以復原），少了時間就先問，其他交給芝芝。
 import { html, useState } from '../core/lib.mjs';
-import { runTool, tools } from '../core/registry.mjs';
+import { runTool, tools, isTick } from '../core/registry.mjs';
 import { go } from '../core/router.mjs';
 import { IconBtn } from '../core/ui/base.mjs';
 import { Face } from '../core/ui/face.mjs';
@@ -14,7 +14,7 @@ import { openCapture } from './capture.mjs';
 
 export async function hear(text) {
   const t = text.trim(); if (!t) return;
-  const [{ plan, aim }, { plainTodo }] = await Promise.all([import('../ai/rules.mjs'), import('../ai/aim.mjs')]), ps = await plan(t), lines = t.split(/\n+/).filter((s) => s.trim()).length, all = ps.length === lines, adds = all && ps.every((p) => p.tool.perm === 'create');
+  const [{ plan, aim }, { plainTodo }] = await Promise.all([import('../ai/rules.mjs'), import('../ai/aim.mjs')]), ps = await plan(t), lines = t.split(/\n+/).filter((s) => s.trim()).length, all = ps.length === lines, tick = (p) => isTick(p.tool, p.args) && p.score >= 0.9 && !p.ask?.length, adds = all && ps.every((p) => (p.tool.perm === 'create' && !p.tool.always) || tick(p));   // tick：「寫完週報了」打勾就好；always：每次都要先看過再做的（剪影片這類），交給芝芝去問
   const model = !!pickProvider('chat'), sure = model && !plainTodo(t) ? 0.75 : 0.6;                    // 接了模型：看不太出來的句子交給它，不要急著當成待辦
   if (adds && ps.every((p) => p.score >= sure && !p.ask?.length)) { let r; for (const p of ps) r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(ps.length > 1 ? `已建立 ${ps.length} 項` : r.message, { undo: r.undoId, icon: 'check-circle' }); return; }
   if (adds && ps.some((p) => p.ask?.length) && ps.every((p) => p.score >= sure)) return void openCapture({ text: t });

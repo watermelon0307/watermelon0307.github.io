@@ -1,6 +1,7 @@
 // 廚房聽得懂的話：一句話 → 用哪個工具、帶什麼參數。規則用繁體寫，簡體會先換好。
 import { today } from '../../core/time.mjs';
-import { foodInfo, isKnown, numberOf, parseFoods } from './foods.mjs';
+import { dateIn, foodInfo, foodText, isKnown, numberOf, parseFoods, readFoods } from './foods.mjs';
+import { parseWhen } from '../../nl/index.mjs';
 import { recipes, shelf, wants, wantsNamed } from './data.mjs';
 import { supplyNamed } from '../pets/data.mjs';
 import { readRecipe, sameFood } from './recipe-text.mjs';
@@ -9,11 +10,20 @@ const eats = (t) => parseFoods(t, today()).some((x) => foodInfo(x.name).aisle !=
 const known = (t) => { const l = parseFoods(t, today()); return l.length ? l.filter((x) => isKnown(x.name)).length / l.length : 0; };
 const tidy = (s) => s.replace(/^[：:，,\s]+|[。．！!？?\s]+$/g, '').replace(/(?:了|吧|喔|哦|啦)$/, '').trim();
 
-export function addFood(t) {
-  let m = /^(?:請|幫我)?(?:把)?(.+?)(?:都)?(?:放|加|丟|收|存)(?:進|到|在|入)?(?:了)?(?:冰箱|冷凍庫?|冷藏)(?:裡|去)?(?:了)?$/.exec(t.trim()); if (m) return { args: { text: tidy(m[1]) + (/冷凍/.test(t) ? ' 冷凍' : '') }, score: 0.92 };
-  m = /^(?:冰箱|冷凍庫?)(?:裡)?(?:新增|加|放|多了|記)(?:了|入|進)?[:：\s]*(.+)$/.exec(t.trim()); if (m) return { args: { text: tidy(m[1]) }, score: 0.92 };
-  m = /^(?:我)?(?:剛剛?|今天)?買了(.+)$/.exec(t.trim()); if (m && known(m[1]) >= 0.6 && eats(m[1]) && !/元|塊|\$|花了/.test(t)) return { args: { text: tidy(m[1]) }, score: 0.78 };
-  return /到期|過期|保存期限/.test(t) && known(t) >= 0.6 && !/[嗎？?]|什麼|哪些/.test(t) ? { args: { text: tidy(t) }, score: 0.8 } : null;
+const PUT = /(?:放|丟|收|存|冰|塞|加)(?:進|到|在|入)?(?:了)?\s*(?:冰箱|冷凍庫?|冷藏室?|冰庫)(?!上|旁|門|下|後|外)/;
+/** 到期日也可以說「下週三」「月底」「28 號」：先換成日期，後面才讀得懂 */
+function withDate(s, now) {
+  const m = /[^，,。；;]*(?:到期|過期|期限|前(?:要)?(?:吃|喝|用)完)[^，,。；;]*/.exec(s); if (!m || dateIn(m[0], today())) return s;
+  const w = parseWhen(m[0], { now, prefs: {} }); return w?.date ? s.replace(m[0], m[0].slice(0, w.span[0]) + ' ' + w.date + ' ' + m[0].slice(w.span[1])) : s;
+}
+const NOT_FOOD = /鑰匙|手機|錢包|遙控|眼鏡|保養品|面膜|文件|磁鐵|便條|藥/;
+export function addFood(t, ctx) {
+  const by = /到期|過期|期限|前(?:要)?(?:吃|喝|用)完/.test(t), s = withDate(t.trim().replace(/[。！!]+$/, ''), ctx?.now), hit = (text, score) => { const l = readFoods(text, today()); return l.length ? { args: { text: foodText(l) }, score } : null; };
+  if (/[嗎？?]|什麼|哪些|提醒|記得|要不要|可以放|不要|別|還沒|忘了|忘記|明天要|多少/.test(s) || NOT_FOOD.test(s)) return null;
+  const into = /^(?:冰箱|冷凍庫?)(?:裡)?(?:新增|加|放|多了|記)(?:了|入|進)?[:：\s]*(.+)$/.exec(s); if (into) return hit((/^冷凍/.test(s) ? '冷凍 ' : '') + into[1], 0.92);
+  if (PUT.test(s) && eats(s)) return hit(s, 0.92);
+  const got = /^(?:我)?(?:剛剛?|剛才|今天|昨天)*(?:[在去]\S{1,6}?)?買了(.+)$/.exec(s); if (got && known(got[1]) >= 0.6 && eats(got[1]) && !/元|塊|\$|花了/.test(s)) return hit(got[1], by ? 0.9 : 0.78);
+  return by && known(s) >= 0.6 ? hit(s, 0.8) : null;
 }
 export function useFood(t) {
   if (/(?:快|差不多|要)(?:用|喝|吃|沒)/.test(t)) return null;                                     // 「牛奶快沒了」還沒用完，是要補貨
@@ -44,7 +54,12 @@ export function bought(t) {
   const m = /^(?:我)?(?:今天|剛剛?|剛才|已經)*(?:[在去]\S{1,8}?)?買(?:好|到|完)?了?(?!菜單)(.{1,40})$/.exec(s), n = /^(.{1,40}?)(?:都|已經)*買(?:好|到|完|齊)?(?:了)?$/.exec(s), what = (/了/.test(t) && ((m && m[1]) || (n && n[1]))) || ''; if (!what) return null;
   return wantsNamed(what).some((w) => !w.done) ? { args: { items: what }, score: 0.93 } : null;
 }
-export function recipe(t) { if (t.length < 24 || !/材料|食材|作法|做法|步驟/.test(t)) return null; const r = readRecipe(t); return r.items.length > 1 && r.steps.length ? { args: { text: t }, score: r.found ? 0.93 : 0.7 } : null; }
+export function recipe(t) {
+  // 「收藏一道食譜：番茄炒蛋」「把滷肉飯的食譜存起來」：先收菜名，材料步驟之後再補
+  const s = t.trim().replace(/[。！!]+$/, ''), m = /^(?:請|幫我|麻煩|我想?|把)*(?:收藏|收|存|記|加|新增)(?:下|起來|一下)?(?:一)?(?:[道個份則篇])?(?:新的?)?食譜\s*[:：，,\s]*(.{2,24})$/.exec(s) || /^(?:請|幫我|麻煩|我想?|把)*(?:收藏|收|存|記|加|新增)(?:下|一下)?(.{2,16}?)的?(?:食譜|作法|做法)$/.exec(s) || /^(?:把)?(.{2,16}?)的?(?:食譜|作法|做法)(?:收藏?|存|記)(?:下|起)來?$/.exec(s);
+  const name = m && m[1].replace(/^[《「『]|[》」』]$/g, '').trim(); if (name && !/[嗎？?]|https?:|什麼|哪|冰箱|清單/.test(s)) return { args: { title: name }, score: 0.94 };
+  if (t.length < 24 || !/材料|食材|作法|做法|步驟/.test(t)) return null; const r = readRecipe(t); return r.items.length > 1 && r.steps.length ? { args: { text: t }, score: r.found ? 0.93 : 0.7 } : null;
+}
 export function meal(t, ctx) {
   const m = /(早餐|午餐|中午|晚餐|晚上|今晚).{0,2}(?:要)?(?:吃|煮|做|改成)(?!什麼|啥|掉|完)(.+)$/.exec(t.trim()); if (!m) return null; const title = tidy(m[2]), own = recipes.all().find((r) => r.title === title || (title.length > 1 && r.title.includes(title)));
   if (!title || title.length > 16) return null; const date = ctx?.date || whenIn(t);

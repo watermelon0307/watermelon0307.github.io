@@ -1,4 +1,4 @@
-// 要貼給別人看的文字：我什麼時候有空、這個行程的時間地點。
+// 要給別人看的：我什麼時候有空、這個行程的時間地點，還有「誰看得到」的規則。
 // 別人會看到，所以空檔只寫時間，不提那段時間為什麼沒空；行程也不帶參加的人與備註，除非呼叫的人明講要放。
 import { dayNum, dayStr, fromMin, isDate, asList } from './day.mjs';
 import { zone, toMs, isoToZoned, tzLabel, homeTz } from './tz.mjs';
@@ -35,6 +35,34 @@ export function availability(occurrences, { minMinutes = 60, title = '我這幾�
   return [`${title}（${tzLabel(tz)}）`, ...lines, `每段至少 ${minutesText(minMinutes)}。`].join('\n');
 }
 
+// ── 誰看得到 ─────────────────────────────────────────────
+// 每一條給別人看的出口（分享卡、連結、QR、文字、投票、行事曆檔）都從 forOthers 拿內容，規則只有這一份：
+//   private 只有我　　一律只剩時間和「忙碌」
+//   people  指定的人　單獨傳這一件時有內容，整批給出去時（many）寫成「忙碌」
+//   shared  可以分享　都有內容
+
+export const BUSY_TITLE = '忙碌';
+const hides = (visibility, many) => visibility === 'private' || (!!many && visibility === 'people');
+/** 這一筆（日程或展開後的某一次）給別人看時要不要遮起來。many＝和別的日程一起整批給出去。 */
+export const isHidden = (item, { many = false } = {}) => hides((item?.event ?? item)?.visibility, many);
+
+const only = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
+// 只留算得出「什麼時候沒空」的。uid 不留：別處匯入的會寫著來源，例如診所或學校的網域
+const TIME = ['startAt', 'endAt', 'allDay', 'status', 'busy'], WHEN = ['id', 'kind', ...TIME, 'timezone', 'flexibility', 'visibility', 'recurrence', 'exceptionDates', 'extraDates', 'createdAt', 'updatedAt', 'version'];
+const BLANK = { title: BUSY_TITLE, description: '', location: null, url: null, category: 'other', tags: [], participants: [], checklist: [], reminders: [], attachments: [] };
+const masked = (e) => ({ ...only(e, WHEN), title: BUSY_TITLE, ...(e.overrides && { overrides: Object.fromEntries(Object.entries(e.overrides).map(([d, p]) => [d, only(p, TIME)])) }) });
+// 整串可以分享，但其中幾次自己改成「只有我」：那幾次要遮起來
+function maskOnes(e, many) {
+  const own = Object.entries(e.overrides ?? {}).filter(([, p]) => p?.visibility && hides(p.visibility, many));
+  return own.length ? { ...e, overrides: { ...e.overrides, ...Object.fromEntries(own.map(([d, p]) => [d, { ...only(p, TIME), ...BLANK }])) } } : e;
+}
+/** 給別人看的版本：不用遮的原樣回傳，要遮的只剩時間和「忙碌」。原本的資料不會動到。 */
+export function forOthers(item, { many = false } = {}) {
+  const e = item?.event ?? item; if (!e) return item;
+  const safe = isHidden(e, { many }) ? masked(e) : maskOnes(e, many);
+  return safe === e ? item : item.event ? { ...item, event: safe } : safe;
+}
+
 // 結尾要不要寫年份：「12 月 31 日到 1 月 1 日」不會看錯，開頭有寫年份或隔很久才需要
 const endDay = (first, last, year) => longDay(last, { year: first.slice(0, 4) !== last.slice(0, 4) && (year || dayNum(last) - dayNum(first) > 180) });
 
@@ -58,12 +86,12 @@ function whenLines(item, event, { tz, now }) {
 }
 
 /**
- * 一個行程（或展開後的某一次）的分享文字：名稱、時間、重複、地點、連結，一行一項。
+ * 一個行程（或展開後的某一次）的分享文字：名稱、時間、重複、地點、連結，一行一項。設成「只有我」的只寫時間和「忙碌」。
  * 選項：now（同一年就不寫年份）、tz（看的人的時區；和行程不同時兩邊的時間都寫）、note（自己加的一句話）、
  *   include:['description', 'participants', 'checklist']（預設都不放，避免不小心把備註傳出去）。
  */
-export function eventCardText(event, options = {}) {
-  const item = event?.event ? event : { ...event }, e = event?.event ?? event;
+export function eventCardText(source, options = {}) {
+  const event = forOthers(source), item = event?.event ? event : { ...event }, e = event?.event ?? event;
   if (!e?.startAt) return '';
   const include = new Set(options.include ?? []), people = asList(e.participants).map((p) => textOf(p.name ?? p)).filter(Boolean), todo = asList(e.checklist).map((c) => textOf(c.title)).filter(Boolean).map((t) => `・${t}`);
   const place = textOf(e.location), link = textOf(e.url), about = textOf(e.description);

@@ -1,4 +1,5 @@
-// .ics 匯入與匯出。匯入先看清單、認得出已經有的；匯出帶鬧鐘，加進手機的行事曆後，網頁關著也會響。
+// .ics 匯入與匯出。匯入先看清單、認得出已經有的。
+// 匯出有兩種用途：給別人看的（預設）照「誰看得到」寫、不帶提醒和參加的人；給自己用的寫完整內容、帶鬧鐘，加進手機後網頁關著也會響。
 import { html, useState, useMemo, useRef } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
@@ -7,8 +8,10 @@ import { calTz, occurrences } from '../../../core/agenda.mjs';
 import { today, addDays } from '../../../core/time.mjs';
 import { filesOf, connections, serviceOf } from '../../../connect/index.mjs';
 import { parseICS, toICS, uidOf } from '../../../cal/ics.mjs';
+import { forOthers, isHidden } from '../../../cal/share.mjs';
 import { sheet, Btn, Check, Chip, Field, Area, Seg, Select, Toggle, Icon, IconBtn, DateField, Note, pickFiles, download, toast, useFileDrop, loadCSS } from '../../../core/ui.mjs';
 import { sayWhen, sayRepeat } from '../create/words.mjs';
+import { hiddenLine, HiddenNote, liveOf } from '../extras/who.mjs';
 import { sigOf, FIELDS } from './run.mjs';
 
 loadCSS(new URL('../make.css', import.meta.url).href);
@@ -26,11 +29,15 @@ export function addRows(rows, { calendarId, tasks = [], source = 'user', label }
 
 // ---------- 寫 ----------
 const safe = (s) => (s.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 60) || '日程') + '.ics';
-export function buildICS({ from, to, id, event, calendars, tasks = false, alarms = true, past = true } = {}) {
-  let list; if (event || id) list = [event || store.peek(id)].filter(Boolean);
+// full＝給自己用的完整內容。回傳的 hidden 是要跟使用者說的那一句：有幾個寫成「忙碌」
+export function buildICS({ from, to, id, event, calendars, tasks = false, alarms = true, past = true, full = false } = {}) {
+  const one = !!(event || id); let list;
+  if (one) list = [event || store.peek(id)].filter(Boolean);
   else { list = from || !past ? [...new Map(occurrences(from || today(), to || addDays(from || today(), 730)).map((o) => [o.event.id, o.event])).values()] : store.all('event').filter((e) => e.status !== 'cancelled'); if (calendars) list = list.filter((e) => calendars.includes(e.calendarId || 'main')); }
-  if (tasks) list = [...list, ...store.all('task').filter((t) => t.due && t.status !== 'done')]; if (!alarms) list = list.map((e) => (e.event ? { ...e, event: { ...e.event, reminders: [] } } : { ...e, reminders: [] }));
-  const one = list.length === 1 && list[0], title = one ? titleOf(one.event || one) : '日程'; return { list, count: list.length, name: safe(title), text: list.length ? toICS(list, { name: title, tz: calTz() }) : '' };
+  const hidden = full ? '' : !one ? hiddenLine(list) : isHidden(list[0]) ? '這件設成「只有我」，只寫時間和「忙碌」' : '';
+  if (!full) list = list.map((e) => forOthers(e, { many: !one }));
+  else { if (tasks) list = [...list, ...store.all('task').filter((t) => t.due && t.status !== 'done')]; if (!alarms) list = list.map((e) => (e.event ? { ...e, event: { ...e.event, reminders: [] } } : { ...e, reminders: [] })); }
+  const title = list.length === 1 ? titleOf(list[0].event || list[0]) : '日程'; return { list, count: list.length, hidden, name: safe(title), text: list.length ? toICS(list, { name: title, tz: calTz(), share: !full }) : '' };
 }
 export function saveICS(o) { const r = buildICS(o); if (r.count) download(new Blob([r.text], { type: 'text/calendar;charset=utf-8' }), r.name); return r; }
 
@@ -57,15 +64,17 @@ function ImportICS({ args, close }) {
 const mobile = () => /iphone|ipad|android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function exportICS(args = {}) { return sheet(({ close }) => html`<${ExportICS} args=${args} close=${close} />`, { title: args.event ? '加進手機行事曆' : '匯出日程', sub: args.event ? titleOf(args.event.event) : '手機、Google、Apple、Outlook 都能讀', size: 's' }).done; }
 function ExportICS({ args, close }) {
-  const o = args.event, [span, setSpan] = useState('next'), [from, setFrom] = useState(today()), [to, setTo] = useState(addDays(today(), 30)), [alarms, setAlarms] = useState(true), [tasks, setTasks] = useState(false), all = calendarList(), [cals, setCals] = useState(all.map((c) => c.v)), [all1, setAll1] = useState(true), [note, setNote] = useState(null);
-  const series = !!o?.event.recurrence, r = useMemo(() => buildICS(o ? { event: series && all1 ? o.event : o, alarms } : { from: span === 'all' ? undefined : span === 'next' ? today() : from, to: span === 'pick' ? to : undefined, past: span === 'all', calendars: cals, tasks, alarms }), [span, from, to, alarms, tasks, cals, all1]);
+  const o = args.event && liveOf(args.event), [full, setFull] = useState(!!args.full), [span, setSpan] = useState('next'), [from, setFrom] = useState(today()), [to, setTo] = useState(addDays(today(), 30)), [alarms, setAlarms] = useState(true), [tasks, setTasks] = useState(false), all = calendarList(), [cals, setCals] = useState(all.map((c) => c.v)), [all1, setAll1] = useState(true), [note, setNote] = useState(null);
+  const series = !!o?.event.recurrence, r = useMemo(() => buildICS(o ? { event: series && all1 ? o.event : o, alarms, full } : { full, from: span === 'all' ? undefined : span === 'next' ? today() : from, to: span === 'pick' ? to : undefined, past: span === 'all', calendars: cals, tasks, alarms }), [span, from, to, alarms, tasks, cals, all1, full, o]);
   const bells = (o ? [o.event] : r.list).filter((e) => e.reminders?.length).length, file = () => new File([r.text], r.name, { type: 'text/calendar' }), can = (() => { try { return !!navigator.canShare?.({ files: [new File(['x'], 'a.ics', { type: 'text/calendar' })] }); } catch { return false; } })(), places = connections.value.filter((c) => serviceOf(c.service)?.files && c.allow?.includes('update'));
   const share = async () => { try { await navigator.share({ files: [file()], title: r.name }); close(true); } catch (e) { if (e.name !== 'AbortError') { save(); } } }, save = () => { download(file(), r.name); setNote('下載好了。打開這個檔案，選「加入行事曆」就完成。'); };
   const put = async (c) => { try { await filesOf(c.id).put(`芝芝/${r.name}`, file(), { overwrite: true }); toast(`已存到「${c.name}」`, { icon: 'circle-check' }); close(true); } catch (e) { setNote(e.message); } };
   return html`<div class="cm-panel">${!o && html`<${Seg} block label="哪段時間" value=${span} onChange=${setSpan} options=${[{ v: 'next', label: '今天起' }, { v: 'all', label: '全部' }, { v: 'pick', label: '選日期' }]} />${span === 'pick' && html`<div class="cm-three is-2"><${DateField} value=${from} clear=${false} label="從" onChange=${setFrom} /><${DateField} value=${to} min=${from} clear=${false} label="到" onChange=${setTo} /></div>`}
-      ${all.length > 1 && html`<${Field} label="哪些行事曆"><div class="cz-chips">${all.map((c) => html`<${Chip} key=${c.v} on=${cals.includes(c.v)} onClick=${() => setCals(cals.includes(c.v) ? cals.filter((x) => x !== c.v) : [...cals, c.v])}>${c.label}</${Chip}>`)}</div></${Field}>`}<${Field} row label="有期限的待辦也放進去"><${Toggle} on=${tasks} label="有期限的待辦也放進去" onChange=${setTasks} /></${Field}>`}
+      ${all.length > 1 && html`<${Field} label="哪些行事曆"><div class="cz-chips">${all.map((c) => html`<${Chip} key=${c.v} on=${cals.includes(c.v)} onClick=${() => setCals(cals.includes(c.v) ? cals.filter((x) => x !== c.v) : [...cals, c.v])}>${c.label}</${Chip}>`)}</div></${Field}>`}`}
     ${series && html`<${Seg} block label="要加入哪幾次" value=${all1 ? 'all' : 'one'} onChange=${(v) => setAll1(v === 'all')} options=${[{ v: 'all', label: '每一次' }, { v: 'one', label: '只有這次' }]} />`}
-    <${Field} row label="帶著鬧鐘" hint=${alarms && !bells && o ? '這個日程還沒有設提醒' : '加進手機行事曆後，芝芝關著也會響'}><${Toggle} on=${alarms} label="帶著鬧鐘" onChange=${setAlarms} /></${Field}>
+    <${Field} row label="給我自己用，寫完整內容" hint=${full ? '備註、提醒、參加的人都會寫進去，不要傳給別人。' : '關著是給別人看的：不帶提醒和參加的人。'}><${Toggle} on=${full} label="給我自己用，寫完整內容" onChange=${setFull} /></${Field}>
+    ${full && html`<${Field} row label="帶著鬧鐘" hint=${alarms && !bells && o ? '這個日程還沒有設提醒' : '加進手機行事曆後，芝芝關著也會響'}><${Toggle} on=${alarms} label="帶著鬧鐘" onChange=${setAlarms} /></${Field}>${!o && html`<${Field} row label="有期限的待辦也放進去"><${Toggle} on=${tasks} label="有期限的待辦也放進去" onChange=${setTasks} /></${Field}>`}`}
+    ${!full && o && html`<${HiddenNote} o=${o} />`}${!o && r.hidden && html`<p class="cm-ok is-full"><${Icon} n="lock" />${r.hidden}</p>`}
     ${note && html`<${Note}>${note}</${Note}>`}${!note && mobile() && html`<p class="cm-tip">在下一個畫面選「行事曆」，或存成檔案再點開。</p>`}
     <footer class="cm-foot">${can && mobile() ? html`<${IconBtn} n="download" label="存成檔案" disabled=${!r.count} onClick=${save} /><${Btn} kind="primary" size="l" block disabled=${!r.count} onClick=${share}>${o ? '加進行事曆' : `傳出 ${r.count} 個`}</${Btn}>` : html`<${Btn} kind="primary" size="l" block icon="download" disabled=${!r.count} onClick=${save}>${!r.count ? '這段時間沒有日程' : o ? '下載 .ics 檔' : `下載 ${r.count} 個日程`}</${Btn}>`}</footer>
     ${!o && places.length > 0 && html`<div class="cz-chips">${places.map((c) => html`<${Chip} key=${c.id} class="is-ghost" icon="cloud-upload" onClick=${() => put(c)}>存到${c.name}</${Chip}>`)}</div>`}</div>`;

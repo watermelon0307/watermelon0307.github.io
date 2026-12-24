@@ -177,7 +177,7 @@ function readEvent(c, ctx) {
   if (span.backwards) ctx.warn(`${quote(title)}的結束時間比開始早，先當成只有開始時間`);
   const { startAt, endAt, allDay, timezone } = span, start = toMs(startAt, timezone), length = allDay ? (dayNum(endAt) + 1 - dayNum(startAt)) * 1440 : (toMs(endAt, timezone) - start) / MIN, place = textOf(c, 'LOCATION');
   const busy = readBusy(c, allDay), event = {
-    kind: 'event', ...readCommon(c, ctx), startAt, endAt, timezone, allDay, status: status === 'CANCELLED' ? 'cancelled' : 'scheduled', flexibility: status === 'TENTATIVE' || busy === 'tentative' ? 'tentative' : 'fixed', busy,
+    kind: 'event', ...readCommon(c, ctx), startAt, endAt, timezone, allDay, status: status === 'CANCELLED' ? 'cancelled' : 'scheduled', flexibility: status === 'TENTATIVE' || busy === 'tentative' ? 'tentative' : 'fixed', busy, ...(/^(?:PRIVATE|CONFIDENTIAL)$/i.test(textOf(c, 'CLASS')) ? { visibility: 'private' } : null),
     recurrence: null, exceptionDates: [], overrides: {}, extraDates: [], location: place || propOf(c, 'X-APPLE-STRUCTURED-LOCATION')?.params['X-TITLE'] || roomOf(c) || null, participants: readPeople(c), ...readAlarms(c, { start, length, allDay, tz: timezone })
   };
   const id = propOf(c, 'RECURRENCE-ID');

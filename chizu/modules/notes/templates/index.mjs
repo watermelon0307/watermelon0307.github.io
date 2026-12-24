@@ -50,9 +50,11 @@ export async function dailyBlocks(date) {
 }
 
 // ---------- 把筆記存成模板 ----------
+/** 一則讀好的筆記 → 放進我的模板。表單和芝芝都走這裡。keep：'all' 整篇照抄、'frame' 只留架構 */
+export const keepAsTemplate = ({ note, title, blocks }, { name = '', desc = '', icon = '', keep = 'all' } = {}) => addTemplate({ ...templateFrom({ ...note, title: note.title, blocks }, { clear: keep === 'frame', today: note.daily || today() }), title: name.trim() || title, desc: desc.trim(), icon: icon || note.icon || 'stamp', from: note.id }, '存成模板');
 function SaveForm({ note, title, blocks, close }) {
   const [name, setName] = useState(title), [desc, setDesc] = useState(''), [icon, setIcon] = useState(note.icon || 'stamp'), [keep, setKeep] = useState('all');
-  const save = () => { const t = templateFrom({ ...note, title: note.title, blocks }, { clear: keep === 'frame', today: note.daily || today() }); close(addTemplate({ ...t, title: name.trim(), desc: desc.trim(), icon, from: note.id }, '存成模板')); };
+  const save = () => close(keepAsTemplate({ note, title, blocks }, { name, desc, icon, keep }));
   return html`<div class="nttp-save"><div class="nttp-save-n"><${IconField} value=${icon} onChange=${setIcon} size=${46} /><${Input} value=${name} onInput=${setName} placeholder="模板名稱" aria-label="模板名稱" auto onEnter=${() => name.trim() && save()} /></div>
     <${Field} label="留下什麼"><${Options} cols=${2} row value=${keep} onChange=${setKeep} options=${[{ v: 'all', label: '整篇照抄', icon: 'file-text', sub: '勾過的會清掉' }, { v: 'frame', label: '只留架構', icon: 'list-tree', sub: '標題與表格欄位' }]} /></${Field}>
     <${Field} label="說明"><${Input} value=${desc} onInput=${setDesc} placeholder="什麼時候用這一份" /></${Field}>

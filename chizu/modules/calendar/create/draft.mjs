@@ -15,10 +15,11 @@ import { today, addDays, diffDays, weekday, startOfWeek, mins, minsToTime, hm } 
 import { toast } from '../../../core/ui/overlay.mjs';
 import { nlContext } from '../../../ai/rules.mjs';
 import { parseSchedule } from '../../../nl/index.mjs';
+import { isDayOff } from '../../../nl/holiday.mjs';
 import { zonedToISO } from '../../../cal/tz.mjs';
 import { expandAll, alignStart } from '../../../cal/recur.mjs';
-import { festivals } from '../../../cal/lunar.mjs';
-import { localDay, localTime, sayWhen, sayRepeat } from './words.mjs';
+import { moveRange } from '../../../cal/busy.mjs';
+import { localDay, localTime, sayWhen, sayRule } from './words.mjs';
 
 export const CATS = [
   { v: 'study', label: '學習', icon: 'book-open' }, { v: 'work', label: '工作', icon: 'briefcase' }, { v: 'life', label: '生活', icon: 'coffee' },
@@ -45,11 +46,11 @@ export function blankForm(init = {}) {
     title: '', date, endDate: init.endDate || date, start, end: null, allDay, timezone: null, category: 'other', priority: 'normal', flexibility: 'fixed', busy: allDay ? 'free' : 'busy', locked: false,
     recurrence: null, exceptionDates: [], skipHolidays: false, reminders: defaultReminders(allDay), followUp: { ...FOLLOW, enabled: settings.peek('cal.follow', false) }, quiet: null, location: '', url: '',
     participants: [], checklist: [], description: '', color: null, icon: null, calendarId: init.calendarId || settings.peek('cal.main', 'main'), visibility: 'private', tags: [], attachments: [],
-    links: [], dependsOn: [], workspace: [], template: null, props: {}, conflict: 'ask', constraints: null, fuzzy: [], choices: [], ...pickKnown(init)
+    links: [], dependsOn: [], workspace: [], template: null, props: {}, conflict: 'ask', constraints: null, travelMinutes: null, fuzzy: [], choices: [], ...pickKnown(init)
   };
   return allDay ? f : init.end ? { ...f, end: init.end, endDate: init.endDate || (mins(init.end) <= mins(start) ? addDays(date, 1) : date) } : withLength(f, init.length || defaultLength());
 }
-const KNOWN = ['title', 'timezone', 'category', 'priority', 'flexibility', 'busy', 'recurrence', 'exceptionDates', 'reminders', 'followUp', 'location', 'url', 'participants', 'checklist', 'description', 'color', 'icon', 'links', 'dependsOn', 'workspace', 'template', 'props', 'tags', 'attachments', 'visibility', 'conflict', 'constraints'];
+const KNOWN = ['title', 'timezone', 'category', 'priority', 'flexibility', 'busy', 'recurrence', 'exceptionDates', 'skipHolidays', 'reminders', 'followUp', 'location', 'url', 'participants', 'checklist', 'description', 'color', 'icon', 'links', 'dependsOn', 'workspace', 'template', 'props', 'tags', 'attachments', 'visibility', 'conflict', 'constraints', 'travelMinutes'];
 const pickKnown = (o) => Object.fromEntries(KNOWN.filter((k) => o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));
 
 // ---------- 改欄位 ----------
@@ -86,7 +87,7 @@ export function fromDraft(d, base = {}, questions = []) {
   const stay = base.date && base.date !== today() && !saidDay(d), date = (stay ? base.date : d.date || d.due || base.date) || null, endDate = stay && d.endDate && d.date ? addDays(date, diffDays(d.date, d.endDate)) : d.endDate, said = d.start || d.dueTime || null, start = d.allDay ? null : said || (d.date && d.date !== base.date ? null : base.start) || null, allDay = !!d.allDay || (!said && !!base.allDay);
   const f = blankForm({
     title: d.title, date: date || today(), start: start || '09:00', end: said ? d.end : base.start ? base.end : null, endDate, allDay, length: d.durationMin || undefined, calendarId: base.calendarId, links: base.links, timezone: d.timezone && d.timezone !== calTz() ? d.timezone : null,
-    category: d.category, priority: d.priority, flexibility: d.flexibility, recurrence: d.recurrence, exceptionDates: d.exceptionDates, location: d.location || '', url: d.url || '', participants: d.participants, checklist: d.checklist, description: d.note || '', conflict: d.conflict, constraints: d.constraints
+    category: d.category, priority: d.priority, flexibility: d.flexibility, recurrence: d.recurrence, exceptionDates: d.exceptionDates, skipHolidays: d.skipHolidays, location: d.location || '', url: d.url || '', participants: d.participants, checklist: d.checklist, description: d.note || '', conflict: d.conflict, constraints: d.constraints
   });
   const reminders = saidRemind(d) || d.reminders?.length ? d.reminders.map((x) => remindAt(x.offsetMinutes)) : defaultReminders(allDay);
   const out = { ...f, reminders, length: d.durationMin || null, fuzzy: start || allDay ? [] : d.fuzzy || [], choices: questions.filter((q) => (q.field === 'date' && d.date) || (q.field === 'start' && d.start)).map(({ field, text, options }) => ({ field, text, options })), sure: d.confidence ?? 1 };
@@ -107,8 +108,8 @@ export function problems(f) {
 }
 
 // ---------- form ⇄ 日程 ----------
-const HOLIDAYS = /^(元旦|除夕|春節|初[二三]|和平紀念日|兒童節|清明(節)?|勞動節|端午節|中秋節|教師節|國慶(日)?|台灣光復節|光復節|行憲紀念日)$/;
-export const isHoliday = (d) => festivals(d).some((n) => HOLIDAYS.test(n));
+// 國定假日和補假。和「元旦連假」是同一份算法，兩邊說的才會一樣
+export const isHoliday = isDayOff;
 // 「假日跳過」：把接下來兩年遇到國定假日的那幾次列進例外日期，匯出到別家也看得懂
 function holidayDates(ev, tz) { return expandAll([{ ...ev, id: 'x', exceptionDates: [] }], { from: localDay(ev.startAt), to: addDays(localDay(ev.startAt), 730), tz }).map((o) => o.originalDate).filter(isHoliday); }
 const cleanUrl = (u) => (u = String(u || '').trim()) && (/^[a-z][\w+.-]*:/i.test(u) ? u : 'https://' + u);
@@ -123,10 +124,16 @@ export function toEvent(f) {
     title: f.title.trim(), description: f.description || '', calendarId: f.calendarId || 'main', startAt: allDay ? f.date : zonedToISO(f.date, f.start, tz), endAt: allDay ? endDate : zonedToISO(endDate, f.end || plusTime(f.start, defaultLength()).time, tz),
     timezone: tz, allDay, category: f.category, color: f.color || null, icon: f.icon || null, priority: f.priority, flexibility: f.flexibility, busy: f.busy, locked: !!f.locked, recurrence: f.recurrence || null, exceptionDates: [...(f.exceptionDates || [])],
     skipHolidays: !!f.skipHolidays, location: f.location?.trim() || null, url: cleanUrl(f.url) || null, participants: people, reminders: f.reminders, followUp: f.followUp, quiet: f.quiet || null, checklist: f.checklist.filter((c) => c.title?.trim()),
-    links, linkedNotes: byKind(links, 'note'), linkedTasks: byKind(links, 'task'), linkedProjects: byKind(links, 'project'), attachments: f.attachments, visibility: f.visibility, tags: f.tags || [], dependsOn: f.dependsOn || [], workspace: f.workspace || [], template: f.template || null, props: f.props || {}
+    links, linkedNotes: byKind(links, 'note'), linkedTasks: byKind(links, 'task'), linkedProjects: byKind(links, 'project'), attachments: f.attachments, visibility: f.visibility, tags: f.tags || [], dependsOn: f.dependsOn || [], workspace: f.workspace || [], template: f.template || null, props: f.props || {},
+    constraints: f.flexibility === 'fixed' ? null : moveRange(f.constraints), travelMinutes: f.travelMinutes ?? null
   };
   if (f.overrides) ev.overrides = f.overrides; if (!ev.recurrence) return ev;
-  const aligned = alignStart(ev, { tz }) || ev; if (f.skipHolidays) aligned.exceptionDates = [...new Set([...aligned.exceptionDates, ...holidayDates(aligned, tz)])].sort(); return aligned;
+  const aligned = { ...(alignStart(ev, { tz }) || ev) }; if (f.skipHolidays) aligned.exceptionDates = [...new Set([...aligned.exceptionDates, ...holidayDates(aligned, tz)])].sort(); return fromFirst(aligned, tz);
+}
+// 第一次剛好是不要的那天（假日、例外）：從真的會有的那次開始，日曆上才不會看起來像在那天
+function fromFirst(ev, tz) {
+  const day = localDay(ev.startAt, tz); if (!ev.exceptionDates.includes(day)) return ev;
+  const o = expandAll([{ ...ev, id: 'x' }], { from: day, to: addDays(day, 1100), tz })[0]; return o ? { ...ev, startAt: o.startAt, endAt: o.endAt, exceptionDates: ev.exceptionDates.filter((d) => d > o.originalDate) } : ev;
 }
 export function fromEvent(o) {
   const ev = o.event || o, tz = ev.timezone || calTz(), a = o.startAt, b = o.endAt, allDay = !!(o.allDay ?? ev.allDay), extra = [['note', ev.linkedNotes], ['task', ev.linkedTasks], ['project', ev.linkedProjects]].flatMap(([, ids]) => (ids || []).map((to) => ({ to, rel: '相關' })));
@@ -143,7 +150,7 @@ export async function createForms(forms, { quiet = false, label, extra = {}, sou
   const list = store.tx(label || `新增${nameList(ready.map((r) => r.form))}`, () => ready.map((r) => store.create('event', { ...toEvent(r.form), ...extra })), { source });
   if (!quiet) toast(createdText(list, ready), { undo: true, icon: 'calendar-check' }); return list.map((e) => e.id);
 }
-const createdText = (list, ready) => { if (list.length > 1) return `已建立 ${list.length} 個日程`; const ev = list[0], moved = ready[0].moved; return `已加入「${titleOf(ev)}」${ev.recurrence ? sayRepeat(ev.recurrence) + '・' : ''}${sayWhen(ev)}${moved.length ? '（避開了撞到的）' : ''}`; };
+const createdText = (list, ready) => { if (list.length > 1) return `已建立 ${list.length} 個日程`; const ev = list[0], moved = ready[0].moved; return `已加入「${titleOf(ev)}」${ev.recurrence ? sayRule(ev) + '・' : ''}${sayWhen(ev)}${moved.length ? '（避開了撞到的）' : ''}`; };
 // 只寫真的改過的欄位：改標題不會動到別次自己改過的時間
 export function changesOf(o, form) { const a = toEvent(fromEvent(o)), b = toEvent(form), out = {}; for (const k of Object.keys(b)) if (!same(a[k], b[k])) out[k] = b[k]; if (out.startAt || out.endAt || 'allDay' in out) Object.assign(out, { startAt: b.startAt, endAt: b.endAt, allDay: b.allDay }); return out; }
 export async function saveEdit(o, form, { scope } = {}) {

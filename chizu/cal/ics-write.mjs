@@ -10,6 +10,7 @@ import { parseComponents, escapeText, paramValue, fold } from './ics-text.mjs';
 import { zoneId, zoneLines } from './ics-zones.mjs';
 import { extrasFor } from './ics-extra.mjs';
 import { readCalendar, CATEGORY_NAMES, PRODID } from './ics-read.mjs';
+import { forOthers } from './share.mjs';
 
 const LISTED_YEARS = 30; // 寫不成標準規則的重複，改成一次一次列出來：從現在起列三十年，不知道現在是哪年就列到 2100
 // 多數行事曆不認得農曆；標準也不准「每週」搭配「幾號」，嚴格的程式會整筆拒收
@@ -104,7 +105,7 @@ function eventBlock(event, head, ctx, series = false) {
   const allDay = isAllDay(event), busy = BUSY[event.busy] ?? (allDay ? 'FREE' : 'BUSY');
   return [
     'BEGIN:VEVENT', ...commonLines(event, ctx), ...spanLines(event, ctx, series), ...head, ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
-    `STATUS:${event.status === 'cancelled' ? 'CANCELLED' : event.flexibility === 'tentative' ? 'TENTATIVE' : 'CONFIRMED'}`, `TRANSP:${busy === 'FREE' ? 'TRANSPARENT' : 'OPAQUE'}`, `X-MICROSOFT-CDO-BUSYSTATUS:${busy}`,
+    ...(event.visibility === 'private' && !ctx.share ? ['CLASS:PRIVATE'] : []), `STATUS:${event.status === 'cancelled' ? 'CANCELLED' : event.flexibility === 'tentative' ? 'TENTATIVE' : 'CONFIRMED'}`, `TRANSP:${busy === 'FREE' ? 'TRANSPARENT' : 'OPAQUE'}`, `X-MICROSOFT-CDO-BUSYSTATUS:${busy}`,
     ...(ctx.share ? [] : [...peopleLines(event), ...alarmLines(event, allDay)]), 'END:VEVENT'
   ];
 }
@@ -176,11 +177,11 @@ function withExtras(item, lines, ctx) {
  *   name、color、description  這份行事曆的名稱、顏色（#RRGGBB）、說明
  *   tz     寫給別家看的行事曆時區，預設第一筆日程的時區
  *   now    ISO；沒有修改時間的日程用它當時間戳記，農曆重複也從這時候起再列三十年
- *   share  true＝要給別人的：不含提醒、參加的人、標籤、附件和只有自己看得懂的欄位
+ *   share  true＝要給別人的：不含提醒、參加的人、標籤、附件和只有自己看得懂的欄位；設成「只有我」的只剩時間和「忙碌」（見 share.mjs）
  * 已刪除的、沒有開始時間的會略過。農曆重複寫成一次一次的日期（最多五百次），因為多數行事曆不認得農曆規則。
  */
 export function toICS(events, options = {}) {
-  const items = [].concat(events ?? []).map(single).filter(isWritable), local = isTz(options.tz) ? options.tz : tzOf(items), head = [`PRODID:${PRODID}`, `X-WR-TIMEZONE:${zoneId(local)}`];
+  const items = [].concat(events ?? []).map((x) => single(options.share ? forOthers(x) : x)).filter(isWritable), local = isTz(options.tz) ? options.tz : tzOf(items), head = [`PRODID:${PRODID}`, `X-WR-TIMEZONE:${zoneId(local)}`];
   const latest = [options.now, ...items.map((x) => x.updatedAt)].filter((v) => typeof v === 'string').sort().pop(), today = isoToZoned(latest, local)?.date ?? '';
   const ctx = { local, now: options.now, today, share: !!options.share, zones: new Map(), byId: new Map(items.filter((x) => x.id).map((x) => [x.id, x])), props: parseComponents(head).root.props };
   const body = items.flatMap((x) => { const lines = x.kind === 'task' ? taskLines(x, ctx) : eventLines(x, ctx); return ctx.share ? lines : withExtras(x, lines, ctx); });

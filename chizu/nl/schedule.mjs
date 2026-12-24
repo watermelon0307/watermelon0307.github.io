@@ -185,7 +185,9 @@ const PRIORITY_ORDER = ['critical', 'high', 'low'], URGENT_TITLE = R`^(?:緊急(
 function build(item, input, env, prev, shared) {
   const { tight } = input, content = readContent(item, input), base = whenOf(item, prev, env);
   if (content.times > 1) base.repeat = { ...base.repeat, need: 'weekday', times: content.times };
-  const w = base ? { ...base, excepts: item.excepts.flatMap((g) => g.except) } : { ...NO_WHEN, excepts: item.excepts.flatMap((g) => g.except) };
+  // 「每天跑步，假日休息」：週末也不要
+  const off = base?.repeat?.rule?.freq === 'daily' && item.mods.some((m) => m.kind === 'skipHolidays' && m.value === 'weekend') ? [{ t: 'weekdays', days: [6, 7] }] : [];
+  const w = { ...(base ?? NO_WHEN), excepts: [...item.excepts.flatMap((g) => g.except), ...off] };
   const trailing = isTrailingAsk(item, content) || (!!w.deadline && item.mods.some((m) => m.kind === 'remindMe')), kind = decideKind(trailing ? { ...item, mods: item.mods.filter((m) => m.kind !== 'remindMe') } : item, w, content, input);
   const carry = prev && (!item.line || item.w || item.context.header) ? prev : null;
   const r = resolve(w, env, { kind, title: content.title.key, phrase: w.phrase ? tight.raw(...w.phrase).trim() : '', prev: carry });
@@ -199,6 +201,7 @@ function build(item, input, env, prev, shared) {
   draft.category = own === 'other' && topic ? guessCategory(fold(topic)) : own;
   draft.priority = PRIORITY_ORDER.find((p) => pick('priority').some((m) => m.value === p)) ?? (URGENT_TITLE.test(content.title.key) ? 'critical' : IMPORTANT_TITLE.test(content.title.key) ? 'high' : 'normal');
   draft.flexibility = pick('flexibility').some((m) => m.value === 'tentative') ? 'tentative' : pick('flexibility').length || w.approx ? 'flexible' : 'fixed';
+  draft.skipHolidays = kind === 'event' && !!r.recurrence && pick('skipHolidays').length > 0;
   draft.conflict = pick('conflict')[0]?.value ?? (w.someday?.find ? 'find_free' : 'ask');
   draft.constraints = readConstraints(item, r);
   const { list, guests, name } = readChecklist(item, content, input); if (name) draft.title = name;
@@ -206,7 +209,7 @@ function build(item, input, env, prev, shared) {
   for (const g of guests) draft.participants.push({ name: tight.raw(g.from, g.to) });
   draft.reminders = item.mods.some((m) => m.kind === 'noRemind') ? [] : readReminders(item, draft, draft.dueTime ? toMin(draft.dueTime) : r.startMin, env, shared);
   if (trailing && !draft.reminders.length) draft.reminders = [{ offsetMinutes: 0, channel: CHANNEL }];
-  const notes = [...item.notes, ...pick('note').map((m) => [m.from, m.to])].map(([a, b]) => tight.raw(a, b)).map((x) => x.replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '')).filter(Boolean);
+  const notes = [...item.notes, ...pick('note').map((m) => [m.from, m.to]), ...(draft.skipHolidays ? [] : pick('skipHolidays').map((m) => [m.from, m.to]))].map(([a, b]) => tight.raw(a, b)).map((x) => x.replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '')).filter(Boolean);
   draft.note = [...(topic ? [tight.restore(topic)] : []), ...notes].join('\n');
   const asks = questionsFor(draft, r.asks, item, env, trailing);
   draft.confidence = confidenceOf(draft, content, item, asks);
@@ -214,7 +217,7 @@ function build(item, input, env, prev, shared) {
   return { draft, asks, state: { date: draft.date, startMin: r.startMin, explicit: r.explicit || !!(carry?.explicit && !item.w?.date), w } };
 }
 const blankDraft = (kind, env) => ({
-  kind, title: '', date: null, endDate: null, start: null, end: null, durationMin: null, allDay: false, timezone: env.tz, recurrence: null, exceptionDates: [], reminders: [], category: 'other', priority: 'normal', flexibility: 'fixed', conflict: 'ask',
+  kind, title: '', date: null, endDate: null, start: null, end: null, durationMin: null, allDay: false, timezone: env.tz, recurrence: null, exceptionDates: [], skipHolidays: false, reminders: [], category: 'other', priority: 'normal', flexibility: 'fixed', conflict: 'ask',
   constraints: { avoidWeekdays: [], notBefore: null, notAfter: null }, location: null, url: null, participants: [], checklist: [], note: '', due: null, dueTime: null, fuzzy: [], confidence: 0.3, spans: []
 });
 
@@ -232,7 +235,7 @@ function chooseOne(list, env, title) {
   return starts.length > 1 ? { field: 'start', text: '要選哪個時間？', options: starts.map((t) => ({ label: timeLabel(t), value: t })) } : null;
 }
 
-const MOD_FIELD = { url: 'url', zone: 'timezone', conflict: 'conflict', remind: 'reminders', remindAt: 'reminders', noRemind: 'reminders', remindMe: 'reminders', used: 'reminders', priority: 'priority', flexibility: 'flexibility', note: 'note' };
+const MOD_FIELD = { skipHolidays: 'skipHolidays', url: 'url', zone: 'timezone', conflict: 'conflict', remind: 'reminders', remindAt: 'reminders', noRemind: 'reminders', remindMe: 'reminders', used: 'reminders', priority: 'priority', flexibility: 'flexibility', note: 'note' };
 function spansOf(item, w, content, list, { text: src, tight }) {
   const out = [];
   for (const m of w.marks) pushSpan(out, src, m.field, m.from, m.to);

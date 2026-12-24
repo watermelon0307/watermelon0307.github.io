@@ -1,5 +1,5 @@
 // 附加條件：網址、時區、衝突處理、提醒、優先級、彈性。認到就把那幾個字蓋掉，剩下的才拿去找時間和標題。
-import { Y, G, R, at, behind } from './fold.mjs';
+import { Y, G, R, at, behind, fold } from './fold.mjs';
 import { QTY, num } from './number.mjs';
 import { readTime } from './clock.mjs';
 import { cover } from './when.mjs';
@@ -34,6 +34,20 @@ function pullZones(state) {
     const from = m.index + m[1].length, offset = m[3] && `${m[3][0]}${m[3].slice(1).padStart(2, '0')}:${m[4] ?? '00'}`;
     state.take('zone', from, m.index + m[0].length, offset ?? ZONE_OF.get(m[2]));
   }
+}
+
+// ---- 國定假日不用（有重複才算，「國定假日不用上班」只是在說一件事） ----
+const HOLI = '(?:國定假[日期]|國定節[日慶]|法定假日|例假日|放假日|休假日|放假|連假|假日|節日|紅字)(?:的?時候|時|那[天次]|當[天日]|的?話|期間|通通|全部)*';
+const HOLI_OFF = '(?:就|則|都|也|會|要|請|自動|一律)*(?:不(?:用|要|必|需要|去|算|排|安排|上|開|辦|做|跑|練)|免|除外|例外|跳過|略過|排除|扣除|休息|停止|暫停|取消|停|休)(?:了|一次|那[次天]|去|上|課|跑步?|做|練|排|安排|開會?)*';
+const HOLI_IN = '(?:不過|但是?|然後|而且)?(?:如果|若是?|要是|假如|只要)?(?:剛好|正好)?(?:遇到|遇上|碰到|碰上|逢|撞到|卡到|適逢)?';
+const SKIP_HOLI = [G`${HOLI_IN}${HOLI}${HOLI_OFF}(?=$|[\s,。;、!)\ue001])`, G`(?:除了|扣掉|扣除|排除|跳過|略過|避開|不含|不包含|不包括|不算)(?:遇到)?${HOLI}(?:以外|之外|外)?(?=$|[\s,。;、!)\ue001都每])`];
+const REPEATS = R`每|隔[一二兩三四\d]?[天日週周月]|平日|工作日|固定|天天|週週|(?:週|星期|禮拜)[一二三四五六日天](?:[一二三四五六日天]|到|至|、)`, WEEKEND_TOO = R`(?:^|[^定])假日`;
+/** 這句話是不是在說「國定假日不用」。 */
+export const skipsHolidays = (text) => { const s = fold(text); return SKIP_HOLI.some((re) => { re.lastIndex = 0; return re.test(s); }); };
+function pullHolidays(state) {
+  if (!REPEATS.test(state.work)) return;
+  // 「每天跑步，假日休息」的假日連週末一起算；「國定假日」「放假日」不算
+  for (const re of SKIP_HOLI) for (const m of state.work.matchAll(re)) state.take('skipHolidays', m.index, m.index + m[0].length, WEEKEND_TOO.test(m[0].replace(R`放假日|休假日`, '')) ? 'weekend' : 'holiday');
 }
 
 // ---- 撞到其他行程怎麼辦 ----
@@ -130,7 +144,7 @@ function pullTags(state) {
 
 /**
  * 認出所有附加條件。回 { work, mods }：work 是蓋掉已認字的文字，mods 依位置排好。
- * mods：{ kind:'url'|'zone'|'conflict'|'remind'|'noRemind'|'remindMe'|'priority'|'flexibility'|'note', from, to, value, all? }
+ * mods：{ kind:'url'|'zone'|'conflict'|'remind'|'noRemind'|'remindMe'|'priority'|'flexibility'|'skipHolidays'|'note', from, to, value, all? }
  */
 export function pullMods(text, folded, env) {
   const state = {
@@ -141,7 +155,7 @@ export function pullMods(text, folded, env) {
       state.work = cover(state.work, from, to);
     }
   };
-  pullUrls(state); pullCodes(state); pullZones(state); pullConflict(state); pullReminders(state, env); pullTags(state);
+  pullUrls(state); pullCodes(state); pullZones(state); pullHolidays(state); pullConflict(state); pullReminders(state, env); pullTags(state);
   state.mods.sort((a, b) => a.from - b.from);
   return { work: state.work, mods: state.mods };
 }

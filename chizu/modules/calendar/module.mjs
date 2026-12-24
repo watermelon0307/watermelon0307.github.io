@@ -12,7 +12,7 @@ const REMIND = list('提醒', { type: 'object', properties: { offsetMinutes: n('
 const EVENT = {
   title: s('名稱'), startAt: s(`開始。${AT}`), endAt: s(`結束。${AT}；整天的寫最後一天`), timezone: s('IANA 時區，例如 Asia/Taipei；不寫就用使用者的'), allDay: { type: 'boolean', description: '是不是整天' }, description: s('備註'),
   category: s('分類', { enum: ['study', 'work', 'life', 'create', 'fun', 'other'] }), priority: s('優先', { enum: ['low', 'normal', 'high', 'critical'] }), flexibility: s('fixed 固定、flexible 可以挪、tentative 還沒確定', { enum: ['fixed', 'flexible', 'tentative'] }),
-  recurrence: { type: 'object', description: '重複規則，例如 {"freq":"weekly","interval":1,"byWeekday":[3]}（1 是週一、7 是週日）；freq 可以是 daily、weekly、monthly、yearly，可加 until 或 count' }, exceptionDates: list(`重複裡不要的日期 ${DAY}`),
+  recurrence: { type: 'object', description: '重複規則，例如 {"freq":"weekly","interval":1,"byWeekday":[3]}（1 是週一、7 是週日）；freq 可以是 daily、weekly、monthly、yearly，可加 until 或 count' }, exceptionDates: list(`重複裡不要的日期 ${DAY}`), skipHolidays: { type: 'boolean', description: '重複遇到國定假日（含補假）就跳過' },
   location: s('地點'), url: s('會議連結'), participants: list('參加的人的名字'), reminders: REMIND, followUp: { type: 'object', description: '追蹤：{"enabled":true,"intervalMinutes":30,"maxAttempts":2}' }, checklist: list('要準備的東西'),
   linkedNotes: list('關聯的筆記 id'), linkedTasks: list('關聯的待辦 id'), linkedProjects: list('關聯的專案 id'), calendarId: s('行事曆 id'), visibility: s('誰看得到', { enum: ['private', 'people', 'shared'] }), locked: { type: 'boolean', description: '鎖住時間不讓別的安排移動它' }
 };
@@ -45,7 +45,7 @@ const tools = [
   tool('copy_events', '複製日程', 'create', '把一個日程、一天或一整週複製到別天。', obj({ id: s('只複製這一個'), from: s(`從哪天（${DAY}）`), days: n('複製幾天，一週是 7'), to: s(`貼到哪天開始（${DAY}）`) }, ['to']), { look: true, bulk: (a) => (a.days > 1 ? 6 : 1) }),
   tool('review_schedule', '日程回顧', 'read', '看一段時間完成了多少、時間花在哪。', obj({ from: s(`從哪天（${DAY}）`), to: s(`到哪天（${DAY}）`) })),
   tool('schedule_capacity', '看每天多滿', 'read', '看接下來每天排了多少、還剩多少時間。', obj({ from: s(`從哪天（${DAY}）`), days: n('看幾天，預設 7') })),
-  tool('export_calendar', '匯出日程', 'read', '匯出成 .ics 檔，手機、Google、Outlook 都能加入，含鬧鐘。', obj({ from: s(`從哪天（${DAY}）`), to: s(`到哪天（${DAY}）`), id: s('只匯出這一個') })),
+  tool('export_calendar', '匯出日程', 'read', '匯出成 .ics 檔，手機、Google、Outlook 都能加入。預設是給別人看的：設成「只有我」的只寫時間和「忙碌」，不帶提醒。', obj({ from: s(`從哪天（${DAY}）`), to: s(`到哪天（${DAY}）`), id: s('只匯出這一個'), full: { type: 'boolean', description: '使用者說是自己要用的才開：寫完整內容、帶鬧鐘' } })),
   tool('import_calendar', '匯入日程', 'create', '匯入 .ics 的內容。重複的會略過。', obj({ ics: s('.ics 檔的文字內容') }, ['ics']), { look: true, bulk: (a) => (String(a.ics || '').match(/BEGIN:VEVENT/g) || []).length }),
   tool('travel_mode', '旅行模式', 'update', '切換到旅行當地的時區看日程，或切回來。', obj({ timezone: s('當地的 IANA 時區；不寫就是結束旅行') }), { brief: (a) => (a.timezone ? '開始旅行模式' : '結束旅行模式') })
 ];

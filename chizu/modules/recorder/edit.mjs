@@ -50,8 +50,9 @@ export async function join(list, { title, onProgress, signal } = {}) {
 export async function sample(o, { noise, level, at = 0, seconds = 12, signal } = {}) {
   const f = await fileOf(o), from = Math.max(0, Math.min(at, (o.duration || 0) - seconds)), to = from + seconds; const [before, after] = [await process([f], { as: 'wav', from, to, signal }), await process([f], { as: 'wav', from, to, noise, level, signal })]; return { from, before, after };
 }
-export async function clean(o, { noise, level, onProgress, signal } = {}) {
-  if (!noise && !level) throw oops('先選要怎麼變清楚。', 'input'); const blob = await process([await fileOf(o)], { noise, level, total: o.duration, onProgress, signal }), f = await fieldsFor(o.title, blob, o.duration);
+export async function clean(o, { noise, level, copy = false, onProgress, signal } = {}) {
+  if (!noise && !level) throw oops('先選要怎麼變清楚。', 'input'); const blob = await process([await fileOf(o)], { noise, level, total: o.duration, onProgress, signal }), title = copy ? `${o.title}（變清楚）` : o.title, f = await fieldsFor(title, blob, o.duration);
+  if (copy) { const n = store.create('media', { ...basics(o), title, ...f, marks: o.marks || [], transcript: o.transcript || [] }, { label: '另存一段' }); wavesOf(n.id).catch(() => {}); return n; }
   store.update(o.id, { ...f, original: keptAs(o) }, { label: '變清楚' }); wavesOf(o.id).catch(() => {}); return store.peek(o.id);
 }
 /** 回到最初錄下來的樣子 */

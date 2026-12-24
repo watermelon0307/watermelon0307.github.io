@@ -14,11 +14,12 @@ export function waiting(x, today) {
 }
 /** 過期的 next 往後推到今天以後，過掉的留在 wait。沒有要改的回 null */
 export function rolled(x, today) {
-  if (!x.next || x.off || x.next >= today) return null;
+  if (!x.next || x.off || x.next >= today || x.cycle === 'once') return null; // 只有一次的沒有下一次可以推，過了就一直等你確認
   return { next: nextFrom(anchor(x.start, x.cycle, x.next), x.cycle, today), start: anchor(x.start, x.cycle, x.next), wait: waiting(x, addDays(today, -1)) };
 }
 /** 某一次處理好了（記下或跳過）之後的欄位 */
 export function handled(x, date, today) {
+  if (x.cycle === 'once') return { archived: true, wait: [] };
   const start = anchor(x.start, x.cycle, x.next);
   if (x.next > date) return { wait: (x.wait || []).filter((d) => d !== date) };
   return {

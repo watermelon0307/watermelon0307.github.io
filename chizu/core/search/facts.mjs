@@ -4,7 +4,7 @@ import { store } from '../store.mjs';
 import { dateOf, today } from '../time.mjs';
 import { fold } from '../../text/hans.mjs';
 import { aboutOf } from '../../modules/files/about.mjs';
-import { docOf, filesOf } from './gather.mjs';
+import { docOf, fileNamesOf, filesOf } from './gather.mjs';
 import { COLORS } from './sense.mjs';
 import { tintsOf } from './tint.mjs';
 
@@ -14,10 +14,11 @@ const TYPE = [['mindmap', /mind/], ['sheet', /sheet|table|database/], ['slide', 
 const HAS = { table: 'table', dataview: 'table', database: 'table', chart: 'chart', diagram: 'chart', mindmap: 'mindmap', image: 'image', gallery: 'image', checkbox: 'list', todo: 'list', code: 'code', terminal: 'code', json: 'code', audio: 'audio', video: 'video', math: 'math', ink: 'ink', file: 'file', pdf: 'file', embed: 'link', bookmark: 'link', link: 'link' };
 const TONE = { cheese: 'yellow', caramel: 'brown', taro: 'purple', matcha: 'green', strawberry: 'pink', sea: 'blue', cocoa: 'brown', cream: 'cream', red: 'red', gray: 'gray', purple: 'purple', blue: 'blue', green: 'green', yellow: 'yellow', orange: 'orange', pink: 'pink' };
 
-const extOf = (o) => /\.([a-z0-9]{1,8})$/i.exec(o.fileName || o.name || o.title || '')?.[1] || '';
+const extIn = (name) => /\.([a-z0-9]{1,8})$/i.exec(name || '')?.[1] || '', extOf = (o) => extIn(o.fileName || o.name || o.title);
 function kindsOf(o) {
   const out = new Set([o.kind, ...(KIND[o.kind] || [])]), ext = extOf(o), type = String(o.assetType || o.mediaType || o.type || o.format || '').toLowerCase();
   if (o.kind === 'media' || o.kind === 'asset' || o.blobId || o.fileName) { out.add('file'); if (['image', 'audio', 'video'].includes(o.mediaType)) out.add(o.mediaType); for (const [id, re] of EXT) if (re.test(ext)) out.add(id); }
+  if (o.kind === 'record') for (const n of fileNamesOf(o)) { out.add('file'); const e = extIn(n); for (const [id, re] of EXT) if (re.test(e)) out.add(id); }
   if (type && o.kind !== 'media') for (const [id, re] of TYPE) if (re.test(type)) out.add(id);
   if (o.kind === 'inbox' && o.files?.length) out.add('file');
   return out;
@@ -26,7 +27,7 @@ const kidsOf = (b) => [...(Array.isArray(b.children) ? b.children : []), ...(Arr
 function hasOf(o) {
   const out = new Set(), see = (list, deep = 0) => { for (const b of list || []) { if (!b || typeof b !== 'object') continue; if (HAS[b.type]) out.add(HAS[b.type]); if (/https?:\/\//.test(b.content || '') || b.url) out.add('link'); if (deep < 6) see(kidsOf(b), deep + 1); } };
   if (Array.isArray(o.blocks)) see(o.blocks);
-  if (o.checklist?.length) out.add('list'); if (o.reminders?.length) out.add('remind'); if (o.attachments?.length || o.files?.length) out.add('file'); if (o.url) out.add('link');
+  if (o.checklist?.length) out.add('list'); if (o.reminders?.length) out.add('remind'); if (o.attachments?.length || o.files?.length || fileNamesOf(o).length) out.add('file'); if (o.url) out.add('link');
   if (o.kind === 'media') out.add(o.mediaType); if (o.elements?.some?.((e) => e?.type === 'ink' || e?.strokes)) out.add('ink');
   return out;
 }

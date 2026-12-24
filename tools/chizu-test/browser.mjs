@@ -34,6 +34,23 @@ function shiftClock(off) {
   const D = Date, now = D.now.bind(D); if (D.__shifted) return;
   globalThis.Date = new Proxy(D, { construct: (T, a, N) => (a.length ? Reflect.construct(T, a, N === globalThis.Date ? T : N) : new T(now() + off)), apply: () => new D(now() + off).toString(), get: (T, k) => (k === 'now' ? () => now() + off : k === '__shifted' ? true : Reflect.get(T, k)) });
 }
+// Playwright 的 waitForFunction 碰到回傳 Promise 的條件，會當場算成立（Promise 這個東西本身就不是空的），等於沒有等、也沒有檢查。
+// 補成真的等到答案是「是」；一直不是就逾時
+let mended = false;
+function mendWait(page) {
+  if (mended) return; mended = true;
+  const F = Object.getPrototypeOf(page.mainFrame()), was = F.waitForFunction;
+  F.waitForFunction = async function (fn, arg, o = {}) {
+    const limit = o?.timeout ?? this._page?._timeoutSettings?.timeout?.(o || {}) ?? 30000, end = limit ? Date.now() + limit : Infinity;
+    for (;;) {
+      const h = await was.call(this, fn, arg, { ...o, timeout: limit ? Math.max(1, end - Date.now()) : 0 });
+      if (await h.evaluate((v) => !!v)) return h;
+      await h.dispose();
+      if (Date.now() >= end) throw Object.assign(new Error(`waitForFunction: Timeout ${limit}ms exceeded.\n條件一直沒有成立：${String(fn).slice(0, 300)}`), { name: 'TimeoutError' });
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+}
 // CHIZU_BUSY='clipper|reader'：別人正在寫的模組先不算錯。只在邊寫邊測時用，上線前的檢查不設。
 const BUSY = process.env.CHIZU_BUSY ? new RegExp(process.env.CHIZU_BUSY) : null;
 // fn({ browser, url, open })；open({size, dark, path, reduced, dsf, init, realClock}) → page（page.errors 收集錯誤）
@@ -44,7 +61,7 @@ export async function withBrowser(fn, { args = [] } = {}) {
   for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { done(); process.exit(1); });
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ args, env: { ...process.env, LC_ALL: 'C.UTF-8' } });          // 系統語系不是 UTF-8 時，Chromium 會把中文檔名換成 download
-  const plain = browser.newContext.bind(browser), night = hourIn(new Date(), 'Asia/Taipei') < 8;       // 同一個測試裡開的每一頁、每一台都要一樣
+  const make = browser.newContext.bind(browser), plain = async (o) => { const c = await make(o), n = c.newPage.bind(c); c.on('page', mendWait); c.newPage = async () => { const p = await n(); mendWait(p); return p; }; return c; }, night = hourIn(new Date(), 'Asia/Taipei') < 8;       // 同一個測試裡開的每一頁、每一台都要一樣
   browser.newContext = async (o) => { const c = await plain(o); if (night) await c.addInitScript(shiftClock, -36e6); return c; };
   try {
     const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [], realClock = false } = {}) => {

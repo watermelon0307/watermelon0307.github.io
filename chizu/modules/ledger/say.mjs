@@ -3,7 +3,8 @@
 //   ctx = { now, tz, accounts:[{ id, title, type }], learn:(文字, 收支) => 分類｜null, cats, base }
 //   account／toAccount 是帳戶的 id，或還沒有帳戶時的種類代號（cash card bank epay transit）
 import { chineseNumber, parseWhen } from '../../nl/index.mjs';
-import { addDays, addMonths, dateOf, today as todayOf } from '../../core/time.mjs';
+import { addDays, addMonths, dateOf, today } from '../../core/time.mjs';
+const todayOf = (now) => (now ? dateOf(now) : today());
 import { guessCategory, shopIn } from './cats.mjs';
 import { round, work } from './money.mjs';
 
@@ -110,7 +111,7 @@ function lastOne(d, t, said) {
 /** 日期（含位置）。帳多半是過去的事：「12/20」今年還沒到就是去年的，「星期一」是剛過去的那個 */
 export function whenIn(src, { now, tz } = {}) {
   const s = fold(src).replace(NAMES, (m) => (DAY.test(m) && !/^7-11$/.test(m) ? m : HOLE.repeat(m.length))),
-    t = todayOf(tz, now),
+    t = todayOf(now),
     w = parseWhen(s, { now, tz, prefs: {} });
   let d = w?.date || w?.range?.start || w?.range?.from || null;
   if (!w?.span) {
@@ -385,7 +386,7 @@ export function sayExpense(text, ctx = {}) {
     const after = when && !day && (/都(?:是)?\s*$/.test(s.slice(0, when.from)) || (b === src.length && when.from >= (price?.to ?? 0) && !s.slice(when.to).trim()));
     if (after) items.forEach((x) => (x.date = when.date));
     if (when) day = when.date;
-    if (price) items.push({ ...readPiece(s, price, when, joined, c), date: day || todayOf(ctx.tz, ctx.now), at: [a, b] });
+    if (price) items.push({ ...readPiece(s, price, when, joined, c), date: day || todayOf(ctx.now), at: [a, b] });
   }
   for (const it of items) it.title ||= it.shop || (it.type === 'transfer' ? '轉帳' : it.category) || '';
   return { items, score: sureness(src, items) };

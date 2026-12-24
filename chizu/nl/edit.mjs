@@ -122,7 +122,7 @@ function reminderValue(src, from, to, env) {
 
 // ---- 有指名欄位：「標題改成…」「地點換成…」「提醒改成…」 ----
 const TO = '(?:改成|改為|改到|改在|換成|換到|換為|變成|變更為|更改為|更新為|設成|設為|設定為|調成|調到|調整為|提前到|提早到|延後到|延到|訂為|改|換|是|為|:|to\\b)', FIELDS = [
-  ['title', '(?:標題|名稱|名字|主題|題目|title|name)'], ['location', '(?:地點|位置|場地|地址|location|place)'], ['reminders', '(?:提醒(?:時間)?|通知|reminder)'], ['note', '(?:備註|註記|附註|說明|note)'], ['priority', '(?:優先(?:級|順序|權|度)?|重要(?:性|程度)|priority)'],
+  ['title', '(?:標題|名稱|名字|主題|題目|title|name)'], ['location', '(?:地點|位置|場地|地址|教室|會議室|location|place)'], ['reminders', '(?:提醒(?:時間)?|通知|reminder)'], ['note', '(?:備註|註記|附註|說明|note)'], ['priority', '(?:優先(?:級|順序|權|度)?|重要(?:性|程度)|priority)'],
   ['category', '(?:分類|類別|類型|category)'], ['end', '(?:結束時間|結束|end time|end)'], ['length', '(?:長度|時長|時間長度|duration)'], ['when', '(?:開始時間|開始|時間|日期|time|date)'], ['recurrence', '(?:重複|頻率|週期)'], ['participants', '(?:參加者|參與者|與會者|人員)']
 ].map(([name, words]) => [name, R`^(.*?)(?:的)?${words}\s*(?:也|都|就|再|請|幫我|直接|\s)*${TO}\s*`]);
 function namedField(c) {
@@ -259,9 +259,9 @@ function shiftEdit(c) {
 const isDoing = (s) => R`(?:下班|上班|起床|睡|出門|到)$`.test(s.trim());
 
 // ---- 改到…、改成… ----
-const CHANGE = '(?:更改|變更|調整|改|換|挪|移|調|搬|排)', MOVE_TO = R`^(.*?)(?:(?:先|都|就|再|也|直接|\s)*)(?:往前|往後|提前|提早|延後|順延|推遲|延長|縮短|拉長|延|拖|${CHANGE})+(?:到|成|為|至|在|去|作)\s*`, MOVE_BARE = R`^(.*?)(?:都|就|先|也)?(?:改|換)(?:約|訂|排|在)?\s*(?=線上|今|明|後|大後|下|這|本|週|星期|禮拜|早|晚|上午|中午|\d|[一兩二三四五六七八九十]+[點月])`;
+const CHANGE = '(?:更改|變更|調整|改|換|挪|移|調|搬|排)', MOVE_TO = R`^(.*?)(?:(?:先|都|就|再|也|直接|\s)*)(?:往前|往後|提前|提早|延後|順延|推遲|延長|縮短|拉長|延|拖|${CHANGE})+(?:到|成|為|至|在|去|作)\s*`, MOVE_BARE = R`^(.*?)(?:都|就|先|也)?(?:改|換|(?:調|移|挪)(?=回))(?:約|訂|排|在|回)?\s*(?=線上|今|明|後|大後|下|這|本|週|星期|禮拜|早|晚|上午|中午|\d|[一兩二三四五六七八九十]+[點月])`;
 const NOT_PLACE_MOVE = R`^\s*(?:搬|排|拖)`;
-const MOVE_EN = /^(?:please )?(?:move|reschedule|shift|change|push|switch)\s+(.*?)\s*\b(?:to|until|for)\s+/, MAKE_EN = /^(?:please )?make it\s+/, RENAME = R`^(.*?)(?:重新命名|改名|更名|改名字|rename\s)(?:為|成|叫)?\s*`;
+const MOVE_EN = /^(?:please )?(?:move|reschedule|shift|change|push|switch)\s+(.*?)\s*\b(?:to|until|for)\s+/, MAKE_EN = /^(?:please )?make it\s+/, RENAME = R`^(.*?)(?:重新命名|改名字?|更名|改叫|rename\s)(?:為|成|叫|做)?\s*`;
 const RENAME_EN = /^(?:please )?rename\s+(.*?)\s*\bto\s+(.+)$/;
 function moveEdit(c) {
   const en = RENAME_EN.exec(c.s), renamed = en && clean(c.src.slice(c.to - en[2].length, c.to));

@@ -39,9 +39,10 @@ export const tools = [
     title: '看訂閱',
     perm: 'read',
     icon: 'repeat',
-    keywords: '有哪些訂閱 一個月多少',
-    desc: '現在有哪些訂閱、平均一個月與一年花多少、下次什麼時候扣。',
-    params: P({}),
+    keywords: '有哪些訂閱 一個月多少 什麼時候扣款 怎麼取消',
+    desc: '現在有哪些訂閱、平均一個月與一年花多少、下次什麼時候扣。只問一個時填 title，會一起說怎麼取消。',
+    params: P({ title: S('只看這一個服務') }),
+    brief: (a) => a.title || '',
     match: say('listSubs'),
     run: run('list')
   },

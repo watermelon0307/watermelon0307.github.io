@@ -2,7 +2,7 @@
 // 只回「建議」，不改資料；使用者按下套用時，用 movePatch 換成要寫回去的欄位。共用選項見 schedule.mjs 開頭。
 import { dayNum, dayStr, addDays, fromMin, weekdayOf } from './day.mjs';
 import { zone } from './tz.mjs';
-import { Board, MIN, DEFAULTS, clip, moment, toBlocks, tzOf } from './busy.mjs';
+import { Board, MIN, DEFAULTS, clip, moment, toBlocks, tzOf, takesTime } from './busy.mjs';
 import { judge, isMovable, whyNot } from './judge.mjs';
 import { planOptions, dueOf } from './plan.mjs';
 import { prerequisites, inOrder, push } from './order.mjs';
@@ -173,7 +173,7 @@ function newSpan(z, b, { startAt, endAt, delayMinutes }) {
 function followSpot(board, b, required) {
   if (!b.whole) { const spot = nearest(board, { ...unitOf(b, [], required, board), after: required }); return spot && { ...spot, to: { startAt: board.iso(spot.lo), endAt: board.iso(spot.hi) } }; }
   const { z } = board, at = z.local(required), day = at.day + (at.min || at.sec ? 1 : 0), span = Math.max(0, dayNum(b.item.endAt) - dayNum(b.item.startAt)) || 0, hi = z.toMs(day + span + 1, 0);
-  return hi > dueOf(b.event, board) ? null : { lo: z.toMs(day, 0), hi, to: { startAt: dayStr(day), endAt: addDays(dayStr(day), span) }, reasons: [] };
+  return hi > dueOf(b.event, board) || dayStr(day + span) > (b.event.constraints?.to || '9999') ? null : { lo: z.toMs(day, 0), hi, to: { startAt: dayStr(day), endAt: addDays(dayStr(day), span) }, reasons: [] };
 }
 
 // 這一次改動會影響到誰：從 root 順著「誰在等它」往後走，排成前面的先算。loops＝繞成一圈、沒有先後可言的
@@ -251,17 +251,17 @@ function shiftFix(blocks, z, a, b, short) {
 
 /**
  * 同一天裡，前後兩個在不同地點的行程中間要留交通時間的建議。線上會議、同一棟樓、沒寫地點的不算。
- * 選項：tz、travel(fromPlace, toPlace, a, b) → 分鐘（有地圖資料時給；回 null 就用預設）、defaultMinutes（預設 30）、margin（提早幾分鐘到，預設 5）。
+ * 選項：tz、tentative（'free'＝暫定的不算）、travel(fromPlace, toPlace, a, b) → 分鐘（有地圖資料時給；回 null 就用預設）、defaultMinutes（預設 30）、margin（提早幾分鐘到，預設 5）。
  * 回傳 [{ a, b, from, to, gapMinutes, needMinutes, estimated, enough, shortBy, block, fix, text }]：
  *   a、b＝前後兩筆；estimated＝分鐘數是預設值不是查來的；block:{ title, startAt, endAt, location } 可以直接新增成日程（時間不夠時是 null）；
  *   fix＝時間不夠時的調整建議（形狀同 moves 的一筆，另有 text），沒有好辦法是 null。
  */
-export function travelBuffer(list, { travel, defaultMinutes = 30, margin = 5, ...options } = {}) {
-  const z = zone(tzOf(list, options.tz)), blocks = toBlocks(list, { ...options, tz: z.name }).filter((b) => b.state && isTimed(b)), there = blocks.filter((b) => { const p = textOf(b.event.location); return p && !ONLINE.test(p); }), out = [];
+export function travelBuffer(list, { travel, defaultMinutes = 30, margin = 5, tentative, ...options } = {}) {
+  const z = zone(tzOf(list, options.tz)), blocks = toBlocks(list, { ...options, tz: z.name }).filter((b) => takesTime(b.state, tentative) && isTimed(b)), there = blocks.filter((b) => { const p = textOf(b.event.location); return p && !ONLINE.test(p); }), out = [];
   for (let i = 1; i < there.length; i++) {
     const a = there[i - 1], b = there[i], from = textOf(a.event.location), to = textOf(b.event.location);
     if (b.lo < a.hi || z.local(a.hi).day !== z.local(b.lo).day || samePlace(from, to)) continue;
-    const known = travel?.(from, to, a.item, b.item), estimated = !(known >= 0), need = estimated ? defaultMinutes : Math.ceil(known);
+    const known = travel?.(from, to, a.item, b.item), estimated = !(Number.isFinite(known) && known >= 0), need = estimated ? defaultMinutes : Math.ceil(known);
     if (!need) continue;
     // 中間可能還夾著線上會議，真正能走路的只有最後那一段空檔
     const lastEnd = Math.max(a.hi, ...blocks.filter((x) => x !== b && x.lo < b.lo && x.hi <= b.lo).map((x) => x.hi)), gap = Math.round((b.lo - lastEnd) / MIN), enough = gap >= need, slack = Math.min(margin, gap - need);

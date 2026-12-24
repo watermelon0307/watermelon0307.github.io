@@ -2,6 +2,7 @@
 import { dateOf, timeOf, fmtRelDay, fmtDuration, diffMinutes, diffDays, addDays, weekday, today, WEEK, toDate } from '../../../core/time.mjs';
 import { isoToZoned } from '../../../cal/tz.mjs';
 import { describe } from '../../../cal/recur.mjs';
+import { isDayOff } from '../../../nl/holiday.mjs';
 import { calTz } from '../../../core/agenda.mjs';
 
 // 日程存的是它自己時區的時間；畫面一律換成現在看的時區再說
@@ -26,6 +27,11 @@ export function saySpan(a, b, tz = calTz()) {
 export const sayWhen = (o, tz) => `${sayDay(localDay(o.startAt, tz))} ${saySpan(o.startAt, o.endAt, tz)}`;
 export const sayStart = (iso, tz) => { const t = localTime(iso, tz); return sayDay(localDay(iso, tz)) + (t ? ' ' + t : ''); };
 export const sayLength = (o) => (String(o.startAt).length === 10 ? '' : fmtDuration(diffMinutes(o.startAt, o.endAt)));
+// 自己挑的例外；「國定假日跳過」算出來的那些不用一天一天念
+export const skippedDays = (f) => (f.exceptionDates || []).filter((d) => !f.skipHolidays || !isDayOff(d));
+export const sayExcept = (f) => { const l = skippedDays(f); return [f.skipHolidays && '國定假日跳過', l.length > 2 ? `有 ${l.length} 天不用` : l.length && `${l.map(md).join('、')} 不用`].filter(Boolean).join('，'); };
+/** 重複的完整說法：「每個平日，國定假日跳過」。 */
+export const sayRule = (f) => (f.recurrence ? [sayRepeat(f.recurrence), sayExcept(f)].filter(Boolean).join('，') : '');
 export const sayRepeat = (rule) => { if (!rule) return ''; try { return describe(rule); } catch { return '重複'; } };
 export const sayRemind = (m) => (m === 0 ? '開始時' : m < 0 ? `開始後 ${fmtDuration(-m)}` : m % 1440 === 0 ? `提前 ${m / 1440} 天` : m % 60 === 0 ? `提前 ${m / 60} 小時` : `提前 ${m} 分鐘`);
 export const isWorkday = (d) => weekday(d) < 6;

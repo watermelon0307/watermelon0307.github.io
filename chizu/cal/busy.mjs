@@ -1,6 +1,6 @@
 // 把日程換成「哪段時間有事」，再從可以排的時間扣掉保護時段、已有行程與緩衝，剩下的就是空檔。
 // 找空檔、自動安排、忙碌程度、分享空檔都用這一份，結果才不會互相矛盾。
-import { dayNum, dayStr, toMin, weekdayOf, isDate } from './day.mjs';
+import { dayNum, dayStr, toMin, weekdayOf, isDate, asList } from './day.mjs';
 import { zone, toMs, homeTz, isoToZoned } from './tz.mjs';
 import { expand } from './recur.mjs';
 
@@ -89,7 +89,23 @@ const DAY = 1440 * MIN;
 function occupancy(event, whole, length, allDay) {
   if (event.status === 'cancelled' || event.deletedAt || event.busy === 'free' || length <= 0) return null;
   if (whole && (allDay === 'ignore' || (allDay === 'auto' && (event.busy !== 'busy' || length <= DAY * 1.1)))) return null;
-  return event.busy === 'tentative' || event.flexibility === 'tentative' ? 'tentative' : 'busy';
+  return isTentative(event) ? 'tentative' : 'busy';
+}
+/** 還沒確定的（性質或忙碌狀態是暫定）。 */
+export const isTentative = (event) => event?.busy === 'tentative' || event?.flexibility === 'tentative';
+/** 這一段擋不擋別的安排：選項 tentative 是 'free' 時，暫定的不擋。 */
+export const takesTime = (state, tentative) => state === 'busy' || (state === 'tentative' && tentative !== 'free');
+
+/**
+ * 「可以挪動的範圍」整理成排程看得懂的樣子：{ from, to（哪天到哪天）, notBefore, notAfter（幾點到幾點）, avoidWeekdays（避開星期幾，1＝週一） }。
+ * 什麼都沒寫回 null。
+ */
+export function moveRange(c) {
+  const out = {}, days = [...new Set(asList(c?.avoidWeekdays))].filter((n) => n >= 1 && n <= 7).sort(), [from, to] = isDate(c?.from) && isDate(c?.to) ? [c.from, c.to].sort() : [c?.from, c?.to];
+  if (isDate(from)) out.from = from; if (isDate(to)) out.to = to;
+  for (const k of ['notBefore', 'notAfter']) if (toMin(c?.[k]) >= 0) out[k] = c[k];
+  if (days.length && days.length < 7) out.avoidWeekdays = days;
+  return Object.keys(out).length ? out : null;
 }
 
 /**
@@ -148,7 +164,7 @@ export class Board {
     return Object.assign(b, this, { blocks: [...this.blocks], cache: new Map() });
   }
 
-  occupies(b) { return b.state === 'busy' || (b.state === 'tentative' && this.opts.tentative !== 'free'); }
+  occupies(b) { return takesTime(b.state, this.opts.tentative); }
   /** 放一段進去，回傳放進去的那一塊（之後可以交給 remove 拿掉）。先前拿出來的原封不動放回去，才認得出是同一塊。 */
   add(block) {
     const b = block.state === undefined ? { state: 'busy', whole: false, rank: 1, ...block } : block;
@@ -160,6 +176,7 @@ export class Board {
 
   /** 這一天可以排事情的時段（已扣掉保護時段，還沒扣行程）；limit 是這件事自己的條件。 */
   windows(d, limit, need) {
+    if ((limit?.from && d.date < limit.from) || (limit?.to && d.date > limit.to)) return [];
     if (limit?.avoidWeekdays?.includes(d.weekday) || (limit?.weekdays?.length && !limit.weekdays.includes(d.weekday))) return [];
     let spans = spansOn(this.opts.workHours, d.weekday);
     if (!spans.length && limit?.anyDay) spans = spansOn(DEFAULTS.workHours, d.weekday); // 明講了那一天，就算平常不排也要找

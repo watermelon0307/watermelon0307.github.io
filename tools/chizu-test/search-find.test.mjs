@@ -33,8 +33,19 @@ test('搜尋列', { timeout: 280000 }, async (t) => withBrowser(async ({ open })
     const r = await page.evaluate(async (id) => { const { find, touchSearch } = await import('/chizu/core/search.mjs'), { store } = await import('/chizu/core/store.mjs'), { keepText, loadTexts } = await import('/chizu/modules/files/about.mjs'), g = await import('/chizu/core/search/gather.mjs'); await loadTexts(); keepText(store.peek(id.sea).blobId, '入口在二樓 請走樓梯'); touchSearch([id.sea]); await new Promise((x) => setTimeout(x, 1800)); const v = await find('壓暗背景'), w = await find('走樓梯'); return [g.locate(store.peek(id.video), '壓暗').hash, v.best.concat(v.near).map((x) => x.id), w.best.concat(w.near).map((x) => x.id)]; }, ids);
     assert.match(r[0], /t=34/); assert.ok(r[1].includes(ids.video)); assert.ok(r[2].includes(ids.sea)); });
   await t.test('圖片的顏色在背景慢慢記，之後「紫色的照片」找得到沒有名字的圖', async () => { const ok = await page.evaluate(async (id) => { const { startQuiet } = await import('/chizu/core/search/quiet.mjs'), { aboutOf } = await import('/chizu/modules/files/about.mjs'), { store } = await import('/chizu/core/store.mjs'); startQuiet(); for (let i = 0; i < 100; i++) { if (aboutOf(store.peek(id).blobId).tint?.length) return true; await new Promise((r) => setTimeout(r, 200)); } return false; }, ids.purple); assert.ok(ok, '算出主色'); assert.equal((await titles(page, '紫色的照片'))[0], 'IMG_2041'); });
+  await t.test('素材箱裡的檔案看得出是哪一種：.glb 就是 3D 模型', async () => {
+    const got = await page.evaluate(async () => { const { assets } = await import('/chizu/modules/assets/data.mjs'), { blobs } = await import('/chizu/core/blobs.mjs'), { find } = await import('/chizu/core/search.mjs'), id = await blobs.put(new File(['glTF'], 'yuzu.glb', { type: 'model/gltf-binary' }), { name: 'yuzu.glb' }); assets.add({ title: '柚子 角色', kind: 'model', files: [{ blobId: id, name: 'yuzu.glb', mime: 'model/gltf-binary' }] }); const r = await find('柚子的3D模型'); return [r.best[0]?.object.title, r.near.map((x) => x.miss)]; });
+    assert.equal(got[0], '柚子 角色', JSON.stringify(got)); });
   await t.test('私密的不會出現', async () => { assert.deepEqual(await titles(page, '秘密花園'), []); assert.deepEqual(await titles(page, '紫藤密語'), []); });
   assert.deepEqual(page.errors, []);
+}));
+
+test('剛打開就找：內容還沒整理完，整理好了自己補上', { timeout: 200000 }, async () => withBrowser(async ({ open }) => {
+  const page = await open({ size: 'desktop', path: '/chizu/#/notes' });
+  await page.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'); store.tx('放', () => { for (let i = 0; i < 900; i++) store.create('note', { title: `第 ${i} 則 紫色特效的筆記`, blocks: [] }); }); const o = store.create('inbox', { title: '紫色特效的角色模型', text: '紫色特效的角色模型' }, { undo: false }), was = '2020-01-01T00:00:00+08:00'; store.importRaw([{ ...store.peek(o.id), createdAt: was, updatedAt: was }], { overwrite: true }); await store.flush?.(); });
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); await page.reload(); await page.waitForSelector('.sh', { state: 'attached' });
+  for (let i = 0; i < 40 && !(await page.locator('.sh-find-in input').count()); i++) { await page.keyboard.press('Control+K'); await page.waitForTimeout(250); }
+  await page.fill('.sh-find-in input', '之前那個紫色特效的角色模型'); await page.waitForFunction(() => document.querySelector('.sh-find-l [role=option] b')?.textContent === '紫色特效的角色模型', null, { timeout: 60000 });
 }));
 
 test('一萬個物件：第一批結果 100 毫秒內出來', { timeout: 280000 }, async () => withBrowser(async ({ open }) => {

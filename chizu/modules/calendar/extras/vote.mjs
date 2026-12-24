@@ -7,6 +7,7 @@ import { calTz, scheduleOpts } from '../../../core/agenda.mjs';
 import { today, addDays, addMinutes, diffMinutes, nowISO } from '../../../core/time.mjs';
 import { freeSlots } from '../../../cal/index.mjs';
 import { zonedToISO } from '../../../cal/tz.mjs';
+import { isHidden } from '../../../cal/share.mjs';
 import { sheet, Btn, IconBtn, Icon, Field, Input, Seg, DateField, TimeField, Stepper, Note, copyText, toast, confirm, cx } from '../../../core/ui.mjs';
 import { openCreate, openEvent } from '../open.mjs';
 import { busyList } from '../plan/check.mjs';
@@ -27,11 +28,12 @@ function Polls({ event, date, first, close }) {
 }
 const Back = ({ onClick }) => (onClick ? html`<button type="button" class="cm-back" onClick=${onClick}><${Icon} n="chevron-left" />返回</button>` : null);
 function NewPoll({ event: o, date, back, done }) {
-  const [title, setTitle] = useState(o ? titleOf(o.event) : ''), [place, setPlace] = useState(o?.event.location || ''), [len, setLen] = useState(o && !o.allDay ? diffMinutes(o.startAt, o.endAt) : 60), [opts, setOpts] = useState(o ? [{ startAt: o.startAt, endAt: o.endAt }] : []), [d, setD] = useState(date || addDays(today(), 1)), [t, setT] = useState('19:00');
+  // 投票連結是給別人看的：設成「只有我」的，名稱和地點不先帶進來
+  const show = o && !isHidden(o), [title, setTitle] = useState(show ? titleOf(o.event) : ''), [place, setPlace] = useState((show && o.event.location) || ''), [len, setLen] = useState(o && !o.allDay ? diffMinutes(o.startAt, o.endAt) : 60), [opts, setOpts] = useState(o ? [{ startAt: o.startAt, endAt: o.endAt }] : []), [d, setD] = useState(date || addDays(today(), 1)), [t, setT] = useState('19:00');
   const put = (l) => setOpts([...opts, ...l].filter((x, i, a) => a.findIndex((y) => y.startAt === x.startAt) === i).sort((a, b) => a.startAt.localeCompare(b.startAt)).slice(0, 12)), add = () => { const s = zonedToISO(d, t, calTz()); put([{ startAt: s, endAt: addMinutes(s, len) }]); };
   const free = () => { const a = addDays(today(), 1), b = addDays(today(), 10), l = freeSlots(busyList(a, b), scheduleOpts({ now: nowISO(), from: a, to: b, durationMin: len, limit: 5 })); if (l.length) put(l.map(({ startAt, endAt }) => ({ startAt, endAt }))); else toast('接下來十天沒有這麼長的空檔，縮短一點試試。', { tone: 'warn' }); };
   const save = () => done(store.create('calpoll', { title: title.trim(), place: place.trim(), options: opts.map((x, i) => ({ id: String.fromCharCode(97 + i), ...x })) }, { label: '建立投票' }).id);
-  return html`<div class="cm-panel"><${Back} onClick=${back} /><${Field} label="什麼事"><${Input} auto=${!title} value=${title} placeholder="例如：讀書會" onInput=${setTitle} /></${Field}><${Field} label="在哪裡"><${Input} value=${place} placeholder="可以不寫" onInput=${setPlace} /></${Field}><${Field} row label="大概多久"><${Stepper} label="大概多久" value=${len} min=${15} max=${720} step=${15} unit="分" onChange=${setLen} /></${Field}>
+  return html`<div class="cm-panel"><${Back} onClick=${back} /><${Field} label="什麼事" hint=${o && !show ? '這件設成「只有我」，名稱和地點沒有帶過來。' : ''}><${Input} auto=${!title} value=${title} placeholder="例如：讀書會" onInput=${setTitle} /></${Field}><${Field} label="在哪裡"><${Input} value=${place} placeholder="可以不寫" onInput=${setPlace} /></${Field}><${Field} row label="大概多久"><${Stepper} label="大概多久" value=${len} min=${15} max=${720} step=${15} unit="分" onChange=${setLen} /></${Field}>
     <${Field} label="給大家選的時間">${opts.length > 0 && html`<div class="cm-list">${opts.map((x) => html`<div key=${x.startAt}><${Icon} n="calendar-blank" /><span class="sp">${optWhen(x)}</span><${IconBtn} n="x" size="s" label=${`拿掉 ${optWhen(x)}`} onClick=${() => setOpts(opts.filter((y) => y !== x))} /></div>`)}</div>`}<div class="cm-add"><${DateField} value=${d} clear=${false} min=${today()} onChange=${setD} /><${TimeField} value=${t} clear=${false} onChange=${setT} /><${Btn} icon="plus" onClick=${add}>加入</${Btn}></div><button type="button" class="cm-mini" onClick=${free}><${Icon} n="calendar-search" />放進我有空的時間</button></${Field}>
     <footer class="cm-foot"><${Btn} kind="primary" size="l" block disabled=${!title.trim() || opts.length < 2} onClick=${save}>${opts.length < 2 ? '至少放兩個時間' : '做好投票'}</${Btn}></footer></div>`;
 }

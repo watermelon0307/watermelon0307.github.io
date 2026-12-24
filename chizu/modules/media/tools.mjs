@@ -2,6 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { place } from '../../ai/context.mjs';
 import { foldText } from '../../core/find.mjs';
+import { mediaArg, mediaName } from './which.mjs';
 
 const all = () => store.all('media', { archived: false }).filter((o) => ['audio', 'video'].includes(o.mediaType) || o.site);
 /** 說的是哪一支：編號、標題、畫面上正在看的，都沒有就用最近加入的 */
@@ -35,8 +36,9 @@ const URLS = /https?:\/\/[^\s"'<>，。]+/,
   VIDEO =
     /(?:youtu\.?be|vimeo\.com|bilibili\.com|ted\.com\/talks|soundcloud\.com|open\.spotify\.com\/(?:episode|show)|podcasts\.apple\.com|\.(?:mp4|webm|mov|m4v|mp3|m4a|wav)(?:[?#]|$))/i,
   NOUN = '(?:影片|影音|錄音|音檔|播客|podcast|課程|演講|這支|這段|這一段)';
-const said = (text) => /[「『"]([^」』"]{2,60})[」』"]/.exec(text)?.[1] || undefined,
-  ask = (re, score) => (text) => (re.test(text) ? { args: { ...(said(text) && { media: said(text) }) }, score } : null);
+// 哪一個在聽懂句子的時候就認出來，要不要做的那張卡片才寫得出檔名
+const ask = (re, score) => (text, ctx) => (re.test(text) ? { args: mediaArg(text, ctx), score } : null),
+  TO_TEXT = '(?:轉|變|打|寫|做|弄|整理|產生|生)(?:成|出|為)?(?:一份)?\\s*(?:逐字稿|文字稿|文字檔|文字)|聽打|聽寫';
 const undo = (id, before) => () => store.update(id, before, { undo: false }),
   done = (o, message, data, tab, before) => ({
     message,
@@ -111,13 +113,13 @@ export const TOOLS = [
       type: 'object',
       properties: { media: WHICH, lang: { type: 'string', enum: ['', 'zh', 'en', 'ja', 'ko', 'yue'], description: '說的是什麼語言，不填自動判斷' } }
     },
-    brief: (a) => `轉成文字：${a.media || '這支影音'}`,
+    brief: (a) => `轉成文字：${mediaName(a.media)}`,
     async preview(a) {
       const o = pickMedia(a.media),
         { plan } = await import('./jobs.mjs');
       return `「${o.title}」：${(await plan(o)).text}${o.transcript?.length ? '。現在的逐字稿會換掉' : ''}`;
     },
-    match: ask(new RegExp(`${NOUN}.{0,14}(?:轉成?文字|轉逐字稿|變成文字|做逐字稿|聽寫)|(?:轉成?文字|轉逐字稿|做逐字稿).{0,10}${NOUN}`), 0.82),
+    match: ask(new RegExp(`${NOUN}[^文字]{0,14}(?:${TO_TEXT})|(?:${TO_TEXT}).{0,4}${NOUN}|幫${NOUN}.{0,6}逐字稿`), 0.93),
     async run(a) {
       const o = pickMedia(a.media),
         J = await import('./jobs.mjs'),
@@ -150,7 +152,7 @@ export const TOOLS = [
     icon: 'sparkles',
     perm: 'update',
     params: { type: 'object', properties: { media: WHICH } },
-    brief: (a) => `整理重點：${a.media || '這支影音'}`,
+    brief: (a) => `整理重點：${mediaName(a.media)}`,
     async preview(a) {
       const o = pickMedia(a.media);
       return `會替「${o.title}」寫一份摘要和重點${o.digest ? '，換掉現在的' : ''}。`;
@@ -177,7 +179,7 @@ export const TOOLS = [
     icon: 'list-video',
     perm: 'update',
     params: { type: 'object', properties: { media: WHICH } },
-    brief: (a) => `分章：${a.media || '這支影音'}`,
+    brief: (a) => `分章：${mediaName(a.media)}`,
     async preview(a) {
       const o = pickMedia(a.media);
       return `會替「${o.title}」分章節${o.chapters?.length ? `，換掉現在的 ${o.chapters.length} 章` : ''}。`;
@@ -262,12 +264,12 @@ export const TOOLS = [
       }
     },
     brief: (a) => `截下 ${a.at} 的畫面`,
-    match(text) {
+    match(text, ctx) {
       const m = /(\d+(?::\d{1,2}){1,2}|\d+\s*分(?:\s*\d+\s*秒)?|\d+\s*秒)/.exec(text);
       if (!m || !/截圖|截下|擷取|抓.{0,4}畫面|存.{0,4}畫面/.test(text)) return null;
       const z = /(\d+)\s*分(?:\s*(\d+)\s*秒)?/.exec(m[1]);
       return {
-        args: { at: z ? `${z[1]}:${String(z[2] || 0).padStart(2, '0')}` : m[1].replace(/\s*秒/, ''), ...(said(text) && { media: said(text) }) },
+        args: { at: z ? `${z[1]}:${String(z[2] || 0).padStart(2, '0')}` : m[1].replace(/\s*秒/, ''), ...mediaArg(text, ctx, { type: 'video' }) },
         score: 0.84
       };
     },

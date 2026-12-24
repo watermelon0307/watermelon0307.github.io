@@ -1,10 +1,11 @@
 // 學院的工具：芝芝、自動化、指令列呼叫的都是這裡。畫面上能做的事，用一句話也要做得到。
 import { store } from '../../core/store.mjs';
-import { addDays, dateOf, diffMinutes, fmtDate, fmtDuration, fmtRelDay, mins, minsToTime, timeOf, today } from '../../core/time.mjs';
+import { addDays, dateOf, diffMinutes, fmtDate, fmtDuration, fmtRelDay, mins, minsToTime, timeOf, today, weekday } from '../../core/time.mjs';
 import { aiReady, complete } from '../../ai/agent.mjs';
 import { wrapData } from '../../ai/context.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import { parseWhen } from '../../nl/index.mjs';
+import { QTY, num } from '../../nl/number.mjs';
 import { LANGS, SKILLS, TESTABLE } from './bank/index.mjs';
 import { addAssignment, addClass, addCourse, addExam, addGrade, assignments, cancelClass, cardsDue, classesOn, courseOf, courses, daysTo, examDate, exams, findCourse, goals, gradeOf, isOff, mistakes, moveClass, nextUp, previewPlan, savePlan, weekReport } from './data.mjs';
 import { checkExplain, explainPrompt, language, makeLookup, offline, wordList } from './explain.mjs';
@@ -65,21 +66,41 @@ const RUN = {
 export async function run(name, args = {}, ctx = {}) { return RUN[name](args || {}, ctx); }
 
 // ---------- 不用模型也聽得懂的說法 ----------
-const langIn = (t) => (/日文|日語|日檢|JLPT|\bN[1-5]\b/i.test(t) ? 'ja' : /韓文|韓語|韓檢|TOPIK/i.test(t) ? 'ko' : /英文|英語/.test(t) ? 'en' : null), levelIn = (t) => t.match(/N[1-5]/i)?.[0].toUpperCase() || t.match(/([1-6])\s*級/)?.[1] || t.match(/\b(A2|B1|B2|C1)\b/i)?.[1].toUpperCase();
-const skillIn = (t) => Object.keys(SKILLS).find((k) => TESTABLE.includes(k) && t.includes(SKILLS[k].name)), courseIn = (t) => courses().find((c) => t.includes(c.title)) || courses().find((c) => c.title.length > 2 && t.includes(c.title.slice(0, 2))) || null;
-const DATE = /\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}\s*[日號]?|(?:下下|下|這|本)?(?:個)?(?:週|星期|禮拜)[一二三四五六日天]|\d{1,2}\s*[/月]\s*\d{1,2}\s*[日號]?|大後天|今天|明天|後天|(?:上午|下午|早上|晚上|中午)?\s*(?:\d{1,2}|[一二兩三四五六七八九十]{1,3})\s*(?:點半?|:\d{2})(?:\d{1,2}分)?/g, bare = (t, more) => t.replace(DATE, '').replace(more, '').replace(/^[的要有，,、\s]+|[的，,、。\s]+$/g, '').trim();
+const langIn = (t) => (/日文|日語|日檢|JLPT|\bN[1-5]\b/i.test(t) ? 'ja' : /韓文|韓語|韓檢|TOPIK/i.test(t) ? 'ko' : /英文|英語/.test(t) ? 'en' : null), levelIn = (t) => t.match(/N[1-5]/i)?.[0].toUpperCase() || t.match(/([1-6])\s*級/)?.[1] || (t.match(/([一二三四五六])\s*級/) && String(num(t.match(/([一二三四五六])\s*級/)[1]))) || t.match(/TOPIK\s*([1-6])/i)?.[1] || t.match(/\b(A2|B1|B2|C1)\b/i)?.[1].toUpperCase();
+/** 「十題」「5 題」「二十道題」→ 幾題；「第三題」不是數量 */
+const countIn = (t) => { const m = new RegExp(`(?:^|[^第\\d一二兩三四五六七八九十])(${QTY})\\s*[道個]?\\s*題`).exec(t); return m ? num(m[1]) : 0; };
+const SKILL_WORDS = { vocab: /單字|詞彙|字彙|生字|語彙/, grammar: /文法|語法|句型/, reading: /閱讀|讀解/, listening: /聽力|聽解/ };
+const skillIn = (t) => TESTABLE.find((k) => SKILL_WORDS[k]?.test(t) || t.includes(SKILLS[k].name)), courseIn = (t) => courses().find((c) => t.includes(c.title)) || courses().find((c) => c.title.length > 2 && t.includes(c.title.slice(0, 2))) || null;
+const DATE = /\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}\s*[日號]?|(?:下下|下|這|本)?(?:個)?(?:週|星期|禮拜)[一二三四五六日天]|\d{1,2}\s*[/月]\s*\d{1,2}\s*[日號]?|大後天|今天|明天|後天|(?:上午|下午|早上|晚上|中午)?\s*(?:\d{1,2}|[一二兩三四五六七八九十]{1,3})\s*(?:點半?|:\d{2})(?:\d{1,2}分)?/g, bare = (t, more) => t.replace(DATE, '').replace(more, '').replace(/^[的要有，,、：:\s]+|[的，,、。：:\s]+$/g, '').trim();
 const found = (t) => { const w = parseWhen(t, nlContext()); return w?.date && !w.recurrence ? w : null; }, asks = (t) => /[嗎呢？?]$|什麼|幾天|幾點|哪|怎麼|為什麼/.test(t);
+
+// 「新增一門課：線性代數，每週二第 3-4 節，教室 A101」：名稱、星期、節次、教室、老師一次讀進來
+const NEW_COURSE = /^(?:請|麻煩|幫我|我要)*(?:新增|加入|加|建立|開)(?:上)?(?:一?[門個堂])?(?:新的?)?(?:科目|課程|課)\s*[：:，,\s]\s*/, HAN = '[一二三四五六七八九十]{1,2}', PERIOD = '(?:\\d{1,2}|[A-Z]|' + HAN + ')', DAYS = /((?:週|周|星期|禮拜)[一二三四五六日天])((?:\s*[、,和跟及]?\s*(?:週|周|星期|禮拜)?[一二三四五六日天](?![節\d]))+)/;
+/** 換成課表那一套讀得懂的寫法：節次用數字，拿掉「每」「教室」「老師是」這些提示字 */
+const plainLine = (s) => s.replace(/每(?=週|周|星期|禮拜)/g, '').replace(/上課(?:時間)?[是在：:]?/g, '')
+  .replace(new RegExp(`第?\\s*(${PERIOD})\\s*(?:節)?\\s*(?:[-–—~～至到、,和]\\s*第?\\s*(${PERIOD}))?\\s*節(?:課)?`), (_, a, b) => { const n = (x) => (/^[一二三四五六七八九十]+$/.test(x) ? num(x) : x), two = !b && /^[一二三四五六七八九]{2}$/.test(a); return two ? `第${num(a[0])}-${num(a[1])}節 ` : `第${n(a)}${b ? '-' + n(b) : ''}節 `; })
+  .replace(/(?:老師|教授|講師)\s*(?:是|：|:)?\s*([\u4e00-\u9fff]{2,4})(?=$|[\s，,。])/, ' $1老師 ').replace(/(?:在|上課)?(?:教室|地點)\s*(?:是|在|：|:)?\s*(?=[A-Za-z]{0,4}[- ]?\d)/g, ' ').replace(/(\s|，|,)在(?=[A-Za-z]{1,4}[- ]?\d)/g, '$1');
+/** 沒有寫節次、寫的是幾點：「每週二下午兩點到四點」 */
+function byClock(s) { const w = parseWhen(s, nlContext()), days = w?.recurrence?.byWeekday || (w?.date && [weekday(w.date)]); if (!w?.time || !days?.length || !/週|周|星期|禮拜/.test(s)) return []; const to = w.end || minsToTime(Math.min(1439, mins(w.time) + 60)); return days.map((day) => ({ day, from: w.time, to, parity: 'every' })); }
+function courseSaid(t) {
+  if (asks(t) || t.length > 90) return null; const lead = NEW_COURSE.exec(t)?.[0] || '', body = plainLine(t.slice(lead.length)), days = DAYS.exec(body);
+  const lines = days ? [days[1], ...[...days[2].matchAll(/[一二三四五六日天]/g)].map((x) => '週' + x[0])].map((d) => body.replace(days[0], d)) : [body], read = lines.map((l) => readLine(l)).filter(Boolean), one = read[0];
+  if (one?.title && (lead || /節/.test(body))) return { args: { title: one.title, ...(one.teacher && { teacher: one.teacher.replace(/^(.{2,})老師$/, '$1') }), ...(one.room && { room: one.room }), classes: read.map((s) => ({ day: s.day, from: s.from, to: s.to, parity: s.parity || 'every', room: s.room || '' })) }, score: 0.95 };
+  if (!lead) return null; const [name, ...rest] = body.split(/[，,。\n]/).map((x) => x.trim()).filter(Boolean); if (!name || name.length > 30) return null;
+  const more = ' ' + rest.join(' ') + ' ', room = /\s([A-Za-z]{1,4}[- ]?\d{2,4}[A-Za-z]?|[\u4e00-\u9fff]{1,6}(?:教室|大樓|樓|館|廳)\s?[A-Z]?\d{0,4})\s/.exec(more)?.[1], teacher = /([\u4e00-\u9fff]{1,4})\s?(?:老師|教授|講師)/.exec(more)?.[1], classes = byClock(rest.join('，'));
+  return { args: { title: name, ...(teacher && { teacher }), ...(room && { room }), ...(classes.length && { classes: classes.map((c) => ({ ...c, room: room || '' })) }) }, score: 0.94 };
+}
 const MATCH = {
   today_study: (t) => (/(?:要|該)(?:讀|念|唸)什麼|(?:今天|明天|後天|(?:下?週|星期|禮拜)[一二三四五六日])(?:有|的)?(?:什麼|哪些|幾堂)?課(?:表)?[嗎？?]?$|接下來(?:要|該)?讀/.test(t) && t.length < 24 ? { args: found(t) ? { date: found(t).date } : {}, score: 0.94 } : null),
   study_report: (t) => (/(?:這|本|上)(?:一?週|個?禮拜|個?星期).{0,8}(?:讀|學|念|唸)了?(?:什麼|多少|多久|幾)|學習(?:週報|檔案|紀錄)/.test(t) ? { args: /上(?:一?週|個?禮拜|個?星期)/.test(t) ? { date: addDays(today(), -7) } : {}, score: 0.94 } : null),
-  start_exam(t) { if (!/模擬考|模考/.test(t) || !/^(?:我要|幫我|來|開始|做|考|給我|打開)/.test(t) || found(t)) return null; const lang = langIn(t) || goals()[0]?.lang; return { args: { ...(lang && { lang }), ...(levelIn(t) && { level: levelIn(t) }), ...(t.match(/(\d+)\s*題/) && { count: +t.match(/(\d+)\s*題/)[1] }) }, score: 0.93, ask: lang ? [] : [{ field: 'lang', text: '考哪一種語言？', options: Object.values(LANGS).map((l) => ({ value: l.id, label: l.name })) }] }; },
-  make_quiz(t) { const m = t.match(/(\d+)\s*題/), lang = langIn(t), go = /^(?:我要|幫我|來|給我|出|做|練|考我)/.test(t); if (!go || !(m || /出題|練習題/.test(t))) return null; const o = !lang && [...store.all('note'), ...store.all('textbook')].find((x) => x.title?.length > 1 && t.includes(x.title)); return lang || o ? { args: { ...(lang ? { lang } : { from: o.title }), ...(levelIn(t) && lang && { level: levelIn(t) }), ...(skillIn(t) && lang && { skill: skillIn(t) }), ...(m && { count: +m[1] }) }, score: 0.93 } : null; },
+  start_exam(t) { if (!/模擬考|模考/.test(t) || !/^(?:我要|幫我|來|開始|做|考|給我|打開)/.test(t) || found(t)) return null; const lang = langIn(t) || goals()[0]?.lang; return { args: { ...(lang && { lang }), ...(levelIn(t) && { level: levelIn(t) }), ...(countIn(t) && { count: countIn(t) }) }, score: 0.93, ask: lang ? [] : [{ field: 'lang', text: '考哪一種語言？', options: Object.values(LANGS).map((l) => ({ value: l.id, label: l.name })) }] }; },
+  make_quiz(t) { const n = countIn(t), lang = langIn(t), go = /^(?:請|麻煩|我要|我想|幫我|再|來|給我|隨機|出|做|練|考我)/.test(t); if (!go || !(n || /出題|練習題/.test(t))) return null; const o = !lang && [...store.all('note'), ...store.all('textbook')].find((x) => x.title?.length > 1 && t.includes(x.title)); return lang || o ? { args: { ...(lang ? { lang } : { from: o.title }), ...(levelIn(t) && lang && { level: levelIn(t) }), ...(skillIn(t) && lang && { skill: skillIn(t) }), ...(n && { count: n }) }, score: 0.93 } : null; },
   study_plan(t) { if (!/(?:排|安排|規劃|做).{0,16}(?:讀書計畫|讀書計劃|複習計畫|複習計劃|讀書時間|複習時間)/.test(t)) return null; const l = exams(), e = l.find((x) => t.includes(x.title)) || (l.length === 1 ? l[0] : null), m = t.match(/(?:一天|每天)\s*(\d+)\s*(分鐘|分|小時)/); return { args: { ...(e && { exam: e.title }), ...(m && { minutesPerDay: +m[1] * (m[2] === '小時' ? 60 : 1) }), ...(/晚上/.test(t) && { part: 'eve' }) }, score: 0.94, ask: e ? [] : [{ field: 'exam', text: l.length ? '哪一場考試？' : '是哪一場考試？先用「12/30 統計期末考」這種說法記下來', options: l.slice(0, 6).map((x) => ({ value: x.title, label: x.title })) }] }; },
-  add_exam(t) { if (asks(t) || t.length > 60 || !/考試|期中考|期末考|段考|小考|月考|週考|模擬考|檢定|會考|學測|口試|JLPT|TOPIK|多益|托福|雅思/.test(t)) return null; const w = found(t); if (!w) return null; const title = bare(t, /^(?:幫我|請|我)\s*|新增|記下|倒數/g).replace(/^考(?!試|古|前|卷)/, '') || '考試', c = courseIn(t); return { args: { title, date: w.date, ...(w.time && { time: w.time }), ...(c && { course: c.title }) }, score: 0.935 }; },
-  add_assignment(t) { if (asks(t) || t.length > 80 || !/作業|功課|習題/.test(t) || !/交|截止|期限|前|新增|記下/.test(t)) return null; const w = found(t), c = courseIn(t), title = bare(t, /^(?:新增|記下)(?:作業)?|(?:之?前|以前|要|得)?(?:交|繳)(?:出去)?|截止|期限/g) || '作業'; return { args: { title, ...(w && { due: w.date, ...(w.time && { dueTime: w.time }) }), ...(c && { course: c.title }) }, score: w || c ? 0.935 : 0.72 }; },
+  add_exam(t) { if (asks(t) || t.length > 60 || !/考試|期中考|期末考|段考|小考|月考|週考|模擬考|檢定|會考|學測|口試|JLPT|TOPIK|多益|托福|雅思/.test(t)) return null; const w = found(t); if (!w) return null; const title = bare(t, /^(?:幫我|請|我)*\s*(?:新增|記下|加)(?:一?[場個])?(?:考試)?\s*[：:]|^(?:幫我|請|我)\s*|新增|記下|倒數/g).replace(/^考(?!試|古|前|卷)/, '') || '考試', c = courseIn(t); return { args: { title, date: w.date, ...(w.time && { time: w.time }), ...(c && { course: c.title }) }, score: 0.935 }; },
+  add_assignment(t) { if (asks(t) || t.length > 80 || !/作業|功課|習題/.test(t) || !/交|截止|期限|前|新增|記下/.test(t)) return null; const w = found(t), c = courseIn(t), title = bare(t, /^(?:請|幫我)*(?:新增|記下|加|記)(?:一?[份個項])?(?:新的?)?(?:作業|功課)?(?=[：:\s])|^(?:請|幫我)*(?:新增|記下)(?:作業)?|(?:之?前|以前|要|得)?(?:交|繳)(?:出去)?|截止|期限/g) || '作業'; return { args: { title, ...(w && { due: w.date, ...(w.time && { dueTime: w.time }) }), ...(c && { course: c.title }) }, score: w || c ? 0.935 : 0.72 }; },
   change_class(t) { const c = courseIn(t); if (!c || asks(t) || !/停課|不用上|調課|改到|移到/.test(t)) return null; const [a, b] = t.split(/改到|移到|調到|調課到?/), w = found(a) || (/停課|不用上/.test(t) && found(t)); if (!w) return null; if (/停課|不用上/.test(t)) return { args: { course: c.title, date: w.date, cancel: true }, score: 0.94 }; const n = b && found(b); return n ? { args: { course: c.title, date: w.date, newDate: n.date, ...(n.time && { from: n.time }) }, score: 0.94 } : null; },
   log_grade(t) { const m = t.match(/(?:考|得|拿)了?\s*(\d{1,3}(?:\.\d)?)\s*分/), c = m && courseIn(t); return c ? { args: { course: c.title, title: t.match(/期中考|期末考|段考|小考|作業|報告/)?.[0] || '成績', score: +m[1] }, score: 0.94 } : null; },
   explain_text(t) { const m = t.match(/^(?:講解|解釋|說明)(?:一下)?(?:這段|這句|這篇)?(?:話|課文|文字|文章)?[：:\s]+([\s\S]{4,})$/); return m && language(m[1]) !== 'zh' ? { args: { text: m[1].trim() }, score: 0.94 } : null; },
-  add_course(t) { const m = t.match(/^(?:新增|加)(?:一門|一個)?(?:科目|課程|課)[：:\s]+(.{1,30})$/); if (m) return { args: { title: m[1].trim() }, score: 0.94 }; if (!/第?\s*\d+.{0,4}節/.test(t) || t.length > 60 || asks(t)) return null; const s = readLine(t.replace(/^每/, '')), one = Array.isArray(s) ? s[0] : s; return one?.title ? { args: { title: one.title, ...(one.room && { room: one.room }), classes: [{ day: one.day, from: one.from, to: one.to, parity: one.parity || 'every', room: one.room || '' }] }, score: 0.95 } : null; }
+  add_course: courseSaid
 };
 export function match(name, text) { const t = String(text || '').trim(); try { return t && MATCH[name] ? MATCH[name](t) : null; } catch { return null; } }

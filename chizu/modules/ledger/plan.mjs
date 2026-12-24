@@ -15,14 +15,19 @@ export const pending = (t = today()) => toConfirm(sources(t), t);
 /** 接下來幾天要付的（今天到期的固定收支在 pending） */
 export const ahead = (days = 30, t = today()) => upcoming(sources(t), t, addDays(t, days)).filter((d) => d.what === 'card' || d.date > t);
 
+/** 「電費繳了」說的是哪一筆：等著確認的、這兩個月要付的；只付一次的，再久也算 */
+export const toPay = (t = today()) => [...pending(t), ...ahead(60, t), ...upcoming({ bills: bills().filter((b) => b.cycle === 'once') }, addDays(t, 61), addDays(t, 1100))];
+
 const mark = (d) => {
   const x = d.what === 'sub' ? subs().find((s) => s.id === d.id) : store.peek(d.id);
   if (!x) return;
   const p = handled(x, d.date, today());
   return d.what === 'sub' ? patchSub(d.id, p) : store.update(d.id, p);
 };
+// 固定扣款照那一天記；自己去繳的帳單，按下去的今天才是付錢的日子
+const paidOn = (d) => (d.item?.cycle === 'once' ? today() : d.date);
 /** 付了：記成一筆帳，並把下一次往後推。別台裝置已經記過同一次就只推日期 */
-export function pay(d, { amount = d.amount, date = d.date, account } = {}) {
+export function pay(d, { amount = d.amount, date = paidOn(d), account } = {}) {
   if (!(amount > 0)) throw new Error('這次多少錢？填了金額才記得下來');
   return store.tx(`記下「${d.title}」`, () => {
     const x = d.item;

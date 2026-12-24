@@ -6,7 +6,7 @@ import { withBrowser, overflow } from './browser.mjs';
 const DAY = 86400000, ago = (n, h = 0) => new Date(Date.now() - n * DAY - h * 3600000).toISOString(), ymd = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date(iso));
 const p = (id, content) => ({ id, type: 'paragraph', content }), raw = (id, kind, title, made, edited, more = {}) => ({ id, kind, title, tags: [], links: [], props: {}, version: 1, createdAt: ago(made), updatedAt: ago(edited), deletedAt: null, pinned: false, archived: false, ...more });
 await withBrowser(async ({ open }) => {
-  const page = await open({ size: 'phone', path: '/chizu/#/history' }); await page.waitForSelector('.hs-strip', { timeout: 30000 });
+  const page = await open({ size: 'phone', path: '/chizu/#/history', realClock: true }); await page.waitForSelector('.hs-strip', { timeout: 30000 });   // 日期在 Node 這邊算，兩邊要用同一個時鐘
   const seed = (list) => page.evaluate(async (l) => { const { store } = await import('/chizu/core/store.mjs'); await store.destroy([...store.everything(), ...store.everything({ trash: true })].map((o) => o.id)); store.importRaw(l, { overwrite: true }); }, list);
   const update = (id, patch) => page.evaluate(async ([i, d]) => { (await import('/chizu/core/store.mjs')).store.update(i, d); return (await import('/chizu/modules/history/keep.mjs')).flushKeep(); }, [id, patch]);
   const kept = (id) => page.evaluate(async (i) => (await (await import('/chizu/core/db.mjs')).db.versionsOf(i)).filter((v) => v.reason === '每天').map((v) => v.data.title), id);

@@ -2,6 +2,7 @@
 import { go } from '../../core/router.mjs';
 import { addDays, isDate, today } from '../../core/time.mjs';
 import { settings } from '../../core/settings.mjs';
+import { store } from '../../core/store.mjs';
 import { daysTo, leftText, shortDate } from '../home/life/kit.mjs';
 import { stockLeft, stockText, runsOut } from '../home/life/stock.mjs';
 import { KINDS, RECORDS, SUPPLIES, ageText, birthdayIn, kindOf, nextDays, weightNote, weightsOf } from './facts.mjs';
@@ -9,10 +10,11 @@ import { addRecord, addSupply, boughtSupply, countSupply, dueFor, family, onePet
 
 const need = (name) => { const p = onePet(name); if (!p) throw new Error(!family().length ? '還沒有寵物的護照，先加一隻。' : name ? `沒有叫「${name}」的寵物。` : `是哪一隻？${family().map((x) => x.title).join('、')}`); return p; };
 export function addPet({ name, kind, breed, born }) { const k = KINDS.find((x) => x.v === kind || x.label === kind)?.v || 'cat', p = pets.add({ title: name, kind: k, breed: breed || '', born: isDate(born) ? born : null, sex: '', daily: [], order: family().length }); return { message: `${p.title}的護照做好了，照片和生日可以之後再補。`, ids: [p.id], open: '#/pets/' + p.id, undo: true }; }
-export function addPetRecord({ pet, kind, title, date, next, weight, note, clinic, cost }) {
-  const p = need(pet), k = RECORDS[kind] ? kind : weight ? 'weight' : 'note', at = isDate(date) ? date : today(), gap = nextDays(k, title || ''), due = isDate(next) ? next : ['vaccine', 'deworm'].includes(k) && gap ? addDays(at, gap) : null;
-  if (k === 'weight' && !(weight > 0)) throw new Error('幾公斤？'); const r = addRecord(p.id, { kind: k, title: title || '', date: at, next: due, note: note || '', clinic: clinic || '', ...(weight > 0 && { weight }), ...(cost > 0 && { cost }) }), w = k === 'weight' && weightNote(weightsOf(recordsOf(p.id)));
-  return { message: `${p.title}的${k === 'weight' ? `體重 ${weight} 公斤` : `「${r.title}」`}記好了${w ? `，${w.text}` : ''}${due ? `，下次大約 ${shortDate(due)}` : ''}。`, ids: [r.id], open: '#/pets/' + p.id, undo: true };
+export async function addPetRecord({ pet, kind, title, date, next, weight, note, clinic, cost, book }) {
+  const p = need(pet), k = RECORDS[kind] ? kind : weight ? 'weight' : 'note', at = isDate(date) ? date : today(), gap = nextDays(k, title || ''), due = isDate(next) ? next : ['vaccine', 'deworm'].includes(k) && gap ? addDays(at, gap) : null, pay = book && cost > 0 ? await import('../ledger/data.mjs') : null;
+  if (k === 'weight' && !(weight > 0)) throw new Error('幾公斤？');
+  const r = store.tx(`記${p.title}的紀錄`, () => { const x = addRecord(p.id, { kind: k, title: title || '', date: at, next: due, note: note || '', clinic: clinic || '', ...(weight > 0 && { weight }), ...(cost > 0 && { cost }) }); pay?.record({ title: `${p.title} ${x.title}`, amount: cost, category: '寵物', date: at, shop: clinic || '' }); return x; }), w = k === 'weight' && weightNote(weightsOf(recordsOf(p.id)));
+  return { message: `${p.title}的${k === 'weight' ? `體重：${weight} 公斤` : `「${r.title}」記好了`}${at === today() ? '' : `（${shortDate(at)}）`}${w ? `，${w.text}` : ''}${pay ? `，${cost.toLocaleString('en-US')} 元也記進帳本了` : ''}${due ? `，下次大約 ${shortDate(due)}` : ''}。`, ids: [r.id], open: '#/pets/' + p.id, undo: true };
 }
 export function petInfo({ pet } = {}) {
   const list = pet ? [need(pet)] : family(); if (!list.length) return { message: '還沒有寵物的護照。', open: '#/pets' };

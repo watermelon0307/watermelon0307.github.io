@@ -6,15 +6,24 @@ import { numberOf } from '../kitchen/foods.mjs';
 
 const who = (t) => family().find((p) => t.includes(p.title)) || null, day = (t) => (/昨天/.test(t) ? addDays(today(), -1) : /前天/.test(t) ? addDays(today(), -2) : undefined);
 const animal = (t) => /貓|狗|兔|毛孩|寵物/.test(t);
+const PLAN = /要|該|明天|後天|下週|下禮拜|下個月|預約|記得|提醒|打算|準備|還沒|沒有?打/, SHOT = /狂犬|([三四五六七八九十]合一)|(萊姆病|兔瘟|貓白血病)/;
+/** 花了多少：有寫元，或說「花了 1200」「看醫生 1200」。3 公斤、2 包這種不是錢 */
+function costIn(s) { const m = /(?:nt\$|\$)\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:元|塊)|(?:花了?|付了?|共|總共)\s*(\d[\d,]*)(?!\s*(?:公斤|kg|包|罐|次|天))|\s(\d{2,6})$/i.exec(s), n = m && Number((m[1] || m[2] || m[3] || m[4]).replace(/,/g, '')); return n > 0 ? n : null; }
 export function record(t) {
-  const s = t.trim(), p = who(s) || (animal(s) ? onePet('') : null); if (!p || /[嗎？?]|什麼時候|多久|幾/.test(s)) return null; const date = day(s), base = { pet: p.title, ...(date && { date }) };
-  const kg = /(\d+(?:\.\d+)?)\s*(?:公斤|kg|kilo)/i.exec(s); if (kg) return { args: { ...base, kind: 'weight', weight: +kg[1] }, score: 0.95 };
-  const shot = /(狂犬病|三合一|五合一|八合一|十合一|萊姆病)/.exec(s); if (shot || /打(?:了)?疫苗|打預防針/.test(s)) return /要|明天|後天|下週|預約/.test(s) ? null : { args: { ...base, kind: 'vaccine', title: shot?.[1] || '疫苗' }, score: 0.93 };
-  if (/驅蟲|除蚤|滴劑/.test(s) && !/要|明天|後天|下週/.test(s)) return { args: { ...base, kind: 'deworm', title: /體內|吃/.test(s) ? '體內驅蟲' : '體外驅蟲' }, score: 0.92 };
-  if (/看(?:了)?(?:醫生|獸醫|診)/.test(s) && !/要|明天|後天|下週|預約/.test(s)) return { args: { ...base, kind: 'visit', title: '看診', note: s }, score: 0.88 };
-  if (/洗(?:了|過|完)?澡|剪(?:了|過|完)?(?:指甲|毛)|美容/.test(s) && !/要|明天|後天|下週/.test(s)) return { args: { ...base, kind: 'groom', title: /指甲/.test(s) ? '剪指甲' : /剪/.test(s) ? '剪毛' : '洗澡' }, score: 0.88 };
-  return /吐|拉肚子|沒精神|不吃|咳|抓癢|跛/.test(s) ? { args: { ...base, kind: 'note', title: '觀察', note: s }, score: 0.84 } : null;
+  const s = t.trim(), named = who(s), p = named || (animal(s) ? onePet('') : null); if (!p) return stranger(s); if (/[嗎？?]|什麼時候|多久|幾/.test(s)) return null;
+  // 叫得出名字的一定是牠的事，要排在健康、記帳前面
+  const date = day(s), cost = costIn(s), sure = (n) => (named ? 0.97 : n), base = { pet: p.title, ...(date && { date }), ...(cost && { cost, book: true }) }, hit = (args, n) => ({ args: { ...base, ...args }, score: sure(n) });
+  const kg = THING.test(s) || /(?:胖|瘦|重|輕|少|多)了\s*\d/.test(s) ? null : /(\d+(?:\.\d+)?)\s*(公斤|kg|kilo|公克|克|g(?![a-z]))/i.exec(s) || /(?:體重|重)\D{0,4}?(\d+(?:\.\d+)?)\s*$/.exec(s);
+  if (kg && !PLAN.test(s)) { const { cost: _, book, ...rest } = base; return { args: { ...rest, kind: 'weight', weight: /^(?:公克|克|g)$/i.test(kg[2] || '') ? +kg[1] / 1000 : +kg[1] }, score: sure(0.95) }; }
+  if (PLAN.test(s)) return null;                                                        // 還沒做的事排進日程、待辦
+  const shot = SHOT.exec(s); if (shot || /打(?:了|完|過)?(?:疫苗|預防針)/.test(s)) return hit({ kind: 'vaccine', title: !shot ? '疫苗' : shot[1] || shot[2] || '狂犬病' }, 0.93);
+  if (/驅蟲|除蚤|滴劑/.test(s)) return hit({ kind: 'deworm', title: /體內|吃/.test(s) ? '體內驅蟲' : '體外驅蟲' }, 0.92);
+  if (/看(?:了|過|完)?(?:醫生|獸醫|診)|回診/.test(s)) return hit({ kind: 'visit', title: '看診', note: s }, 0.88);
+  if (/洗(?:了|過|完)?澡|剪(?:了|過|完)?(?:指甲|毛)|美容/.test(s)) return hit({ kind: 'groom', title: /指甲/.test(s) ? '剪指甲' : /剪/.test(s) ? '剪毛' : '洗澡' }, 0.88);
+  return /吐|拉肚子|軟便|沒精神|不吃|咳|抓癢|跛|喝很多水|(?:胖|瘦|重|輕)了/.test(s) && !cost ? { args: { ...base, kind: 'note', title: '觀察', note: s }, score: named ? 0.9 : 0.84 } : null;
 }
+/** 「幫咪咪記體重 4.2 公斤」但還沒有咪咪的護照：說清楚缺什麼，不要當成待辦。家人、我自己不算 */
+function stranger(s) { const m = /^(?:請|麻煩)?(?:幫|替)(?!我|忙|爸|媽|爺|奶|阿|外|老|兒|女|小孩|孩子|寶|弟|妹|哥|姊|姐|他|她)(.{1,6}?)(?:記錄?|紀錄|量|秤)(?:一下)?體重\D{0,4}?(\d+(?:\.\d+)?)\s*(?:公斤|kg)?$/i.exec(s); return m ? { args: { pet: m[1], kind: 'weight', weight: +m[2] }, score: 0.8 } : null; }
 export function done(t) { const s = t.trim(), p = who(s) || onePet(''); if (!p || !/(?:餵|吃|散步|遛|清貓砂|吃藥).{0,8}(?:了|過|好)$/.test(s) || !(who(s) || animal(s))) return null; const x = todayFor(p).find((y) => s.includes(y.name) || (/餵|吃過|吃飯/.test(s) && /餐|餵|飯/.test(y.name) && !y.done) || (/遛|散步/.test(s) && /散步|遛/.test(y.name)) || (/藥/.test(s) && y.med && !y.done)); return x ? { args: { pet: p.title, what: x.name }, score: 0.9 } : null; }
 export function info(t) { const s = t.trim(), p = who(s) || (animal(s) ? onePet('') : null); return p && /(?:幾歲|多大|多重|體重|下次|什麼時候|疫苗|驅蟲|吃什麼|不能吃|怕什麼|獸醫|電話).{0,8}[？?]?$/.test(s) && /[嗎呢？?]|幾|多|什麼|下次|哪/.test(s) ? { args: { pet: p.title }, score: 0.92 } : null; }
 export function add(t) { const m = /^(?:家裡|我家|我們)?(?:新)?(?:來了|領養了?|養了?|帶回)(?:一?[隻條個])?(貓|狗|兔子|鳥|魚|烏?龜|倉鼠|天竺鼠)?.{0,4}?(?:叫|名字(?:是|叫))\s*(.{1,8}?)[。！!]?$/.exec(t.trim()); return m ? { args: { name: m[2], ...(m[1] && { kind: { 貓: 'cat', 狗: 'dog', 兔子: 'rabbit', 鳥: 'bird', 魚: 'fish', 烏龜: 'turtle', 龜: 'turtle' }[m[1]] || 'mouse' }) }, score: 0.9 } : null; }

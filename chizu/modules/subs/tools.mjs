@@ -39,7 +39,18 @@ export function add(a) {
     open: '#/subs/' + o.id
   };
 }
-export function list() {
+/** 只問一個：多少錢、哪天扣、怎麼取消。訂閱簿裡沒有的，也告訴他去哪裡取消 */
+function one(title) {
+  const q = foldText(String(title).trim()),
+    s = subs().find((x) => foldText(x.title).includes(q) || q.includes(foldText(x.title))),
+    help = quitHelp(title),
+    how = s?.url || help.url ? `要取消的話到這裡：${s?.url || help.url}` : `要取消的話：${s?.steps || help.steps}`;
+  if (!s) return { message: `訂閱簿裡沒有「${title}」。${how}`, open: '#/subs' };
+  const when = s.off ? '已經停了' : s.state === 'trial' && s.trial ? `試用到 ${fmtRelDay(s.trial)}` : `下次扣款 ${fmtRelDay(s.next)}`;
+  return { message: `「${s.title}」${cycleOf(s.cycle).label}${s.amount != null ? ` ${money(s.amount, s.currency)}` : ''}，${when}。${s.off ? '' : how}`, data: { title: s.title, amount: s.amount, currency: s.currency, cycle: s.cycle, next: s.next, trial: s.trial, cancel_url: s.url || help.url }, ids: [s.id], open: '#/subs/' + s.id };
+}
+export function list({ title } = {}) {
+  if (title) return one(title);
   const l = subs().filter((s) => !s.off),
     t = totals(l);
   return {
@@ -78,6 +89,7 @@ const NAME = { amount: '金額', cycle: '週期', next: '下次扣款', trial: '
   show = (k, v) => (k === 'cycle' ? cycleOf(v).label : k === 'state' ? stateName(v) : k === 'quit' ? (v ? '是' : '否') : (v ?? '沒有'));
 export const preview = (a) => {
   const s = find(a.title);
+  if (a.wants_out) return `把「${s.title}」標成想取消，扣款前會提醒你，並給你取消的網址。真的取消要自己去那個網站按。`;
   return Object.entries(patchOf(a)).map(([k, v]) => diff(`${s.title}・${NAME[k]}`, String(show(k, s[k])), String(show(k, v))));
 };
 export function update(a) {

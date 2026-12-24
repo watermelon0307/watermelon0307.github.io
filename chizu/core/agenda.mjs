@@ -118,7 +118,8 @@ export const protects = () => settings.get('cal.protect', DEFAULT_PROTECT);
 export const workHours = () => settings.get('cal.hours', { start: '08:00', end: '21:00' });
 // 某一天留給自己的時段（不含睡覺）：[{ id, label, startAt, endAt, minutes }]
 export function restOn(date) { const wd = ((toDate(date).getDay() + 6) % 7) + 1; return protects().filter((p) => p.id !== 'sleep' && p.end > p.start && (!p.weekdays?.length || p.weekdays.includes(wd))).map((p) => ({ ...p, startAt: atISO(date, p.start), endAt: atISO(date, p.end), minutes: (Date.parse(atISO(date, p.end)) - Date.parse(atISO(date, p.start))) / 60000 })); }
-export const scheduleOpts = (o = {}) => ({ tz: calTz(), workHours: workHours(), protect: protects(), buffer: settings.get('cal.buffer', 0), step: settings.get('cal.step', 15), ...o });
+// 暫定的還不一定會去，不擋別的安排
+export const scheduleOpts = (o = {}) => ({ tz: calTz(), workHours: workHours(), protect: protects(), buffer: settings.get('cal.buffer', 0), step: settings.get('cal.step', 15), tentative: 'free', ...o });
 export const gapsOn = (date, { min = 45 } = {}) => freeGaps([...occurrencesOn(date), ...taskBlocks(date).filter((b) => open(b.event))], scheduleOpts({ from: date, to: date, minMinutes: min }));
 export const loadOn = (from, to = from) => capacity(occurrences(from, to), scheduleOpts({ from, to, now: nowISO(), tasks: store.all('task') }));
 

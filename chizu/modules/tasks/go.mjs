@@ -24,14 +24,14 @@ export default function Go({ id, query = {} }) {
   if (!loaded.value) return html`<div class="tk-go"><div class="tk-go-m"><${Skeleton} rows=${3} /></div></div>`;
   if (!id) return html`<${Pick} query=${query} leave=${leave} />`;
   if (!t || t.deletedAt) return html`<div class="tk-go"><${Bar} onClose=${leave} /><div class="tk-go-m"><${Empty} icon="footprints" title="找不到這件事" text="可能已經刪掉了。" action=${html`<${Btn} onClick=${() => pane.go('#/tasks/go', { replace: true })}>挑另一件</${Btn}>`} /></div></div>`;
-  return html`<${Run} key=${id} id=${id} leave=${leave} />`;
+  return html`<${Run} key=${id} id=${id} query=${query} leave=${leave} />`;
 }
 const Bar = ({ onClose, title, onTitle, more }) => html`<header class="tk-go-h"><${IconBtn} n="x" label="先停在這裡" onClick=${onClose} />${title ? html`<button type="button" class="tk-go-n" onClick=${onTitle} title="看詳細">${title}</button>` : html`<span class="tk-go-n" />`}${more ? html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, more())} />` : html`<span style=${{ width: '36px' }} />`}</header>`;
 
 // ---------- 挑一件 ----------
 function Pick({ query, leave }) {
   const pane = usePane(), g = currentGo(), was = g && store.get(g.taskId), [other, setOther] = useState(!!query.new), list = upNext().filter((t) => t.id !== was?.id).slice(0, 5), [text, setText] = useState(query.text || ''), [pick, setPick] = useState(null), [mode, setMode] = useState(MODES.some((m) => m.v === query.mode) ? query.mode : g?.mode || 'steps'), [err, setErr] = useState(''), box = useRef(), cur = text.trim() ? null : pick || list[0]?.id;
-  if (was && !other) return html`<div class="tk-go"><${Bar} onClose=${leave} /><${Again} t=${was} at=${g.at} onGo=${() => pane.go('#/tasks/go/' + was.id)}><${Btn} kind="plain" onClick=${() => setOther(true)}>換一件做</${Btn}></${Again}></div>`;
+  if (was && !other) return html`<div class="tk-go"><${Bar} onClose=${leave} /><${Again} t=${was} at=${g.at} onGo=${() => { touch(); pane.go('#/tasks/go/' + was.id); }}><${Btn} kind="plain" onClick=${() => setOther(true)}>換一件做</${Btn}></${Again}></div>`;
   const start = () => { let id = cur; if (text.trim()) { const p = parseLine(text); [id] = saveTasks([{ title: p.title || text.trim(), data: { ...p.data, start: p.data.start || (p.data.due ? null : today()) } }]); } if (!id) { setErr('先寫一件想完成的事，再小都可以。'); box.current?.focus(); return; } startGo(id, { mode }); pane.go('#/tasks/go/' + id); };
   return html`<div class="tk-go"><${Bar} onClose=${leave} /><div class="tk-go-m"><div class="tk-go-c tk-go-p"><h1>今天想完成什麼？</h1>
     <div><${Input} value=${text} onInput=${(v) => { setText(v); setErr(''); }} onEnter=${start} inputRef=${box} placeholder="例如：完成一份遊戲策劃案" aria-label="今天想完成什麼" enterkeyhint="go" clear />${err && html`<p class="tk-err" role="alert">${err}</p>`}</div>
@@ -45,12 +45,12 @@ function Again({ t, at, onGo, children }) {
 }
 
 // ---------- 正在做 ----------
-function Run({ id, leave }) {
-  const pane = usePane(), t = store.get(id), g = currentGo(), mode = g?.taskId === id ? g.mode : 'steps', [again, setAgain] = useState(() => { const x = currentGo({ peek: true }); return x?.taskId === id && x.started && paused(x) ? x.at : null; });
-  const [busy, setBusy] = useState(null), [stuck, setStuck] = useState(false), [fin, setFin] = useState(null), ctl = useRef(), s = S.stepOf(t), steps = t.steps || [], n = steps.findIndex((x) => x.id === s?.id) + 1, by = t.stepsBy;
+function Run({ id, leave, query = {} }) {
+  const pane = usePane(), t = store.get(id), g = currentGo(), mode = g?.taskId === id ? g.mode : 'steps', [again, setAgain] = useState(() => { const x = currentGo({ peek: true }); return x?.taskId === id && x.started && paused(x) && !query.stuck ? x.at : null; });
+  const [busy, setBusy] = useState(null), [stuck, setStuck] = useState(!!query.stuck), [fin, setFin] = useState(null), ctl = useRef(), s = S.stepOf(t), steps = t.steps || [], n = steps.findIndex((x) => x.id === s?.id) + 1, by = t.stepsBy;
   const make = async (o = {}) => { ctl.current?.abort(); const c = (ctl.current = new AbortController()); setBusy(c); try { const r = await S.makeSteps(store.peek(id), { signal: c.signal, ...o }); if (c.signal.aborted) return; S.saveSteps(id, o.more ? [...(store.peek(id).steps || []), ...r.steps] : r.steps, r.by); } catch {} finally { if (ctl.current === c) { ctl.current = null; setBusy(null); } } };
   useEffect(() => { if (again || fin) return; startGo(id, { mode }); if (!(store.peek(id).steps || []).length) make(); return () => { closeStretch(); }; }, [again, !!fin]);
-  useEffect(() => () => ctl.current?.abort(), []);
+  useEffect(() => () => ctl.current?.abort(), []); useEffect(() => { if (query.stuck) setStuck(true); }, [query.stuck]);
   // 選「先做五分鐘」進來，步驟一準備好就開始數
   useEffect(() => { const x = currentGo({ peek: true }); if (mode === 'five' && s && !again && !fin && x?.taskId === id && !x.five) startFive(); }, [mode, !!s, again]);
   usePlace({ title: `行動模式・${t.title}`, ids: [id], text: () => (s ? `正在做「${t.title}」，眼前這一步是「${s.title}」` : '') });

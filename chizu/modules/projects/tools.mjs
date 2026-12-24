@@ -43,7 +43,7 @@ export const preview = {
 const cut = (s) => s.trim().replace(/[。.!！~～?？]+$/, ''), named = (s) => live().filter((p) => titleOf(p).length > 1 && s.includes(titleOf(p))).sort((a, b) => titleOf(b).length - titleOf(a).length)[0], split = (s) => s.split(/[、,，;；\n]|(?:\s*(?:和|跟|還有)\s*)/).map((x) => x.replace(/[「」]/g, '').trim()).filter(Boolean);
 export const match = {
   create_project(text) {
-    const s = cut(text), m = /^(?:請|幫我|麻煩)*(?:建立|新增|開|建|做)(?:一?個)?(?:新的)?(.{0,30}?)(?:的)?專案(?:[，,：:\s]*(?:叫做?|名稱是?|名字是?)?[：:\s]*「?(.{1,60}?)」?)?$/.exec(s); if (!m) return null; const t = TEMPLATES.find((x) => (m[1] + (m[2] || '')).includes(x.name)), title = (m[2] || m[1] || '').replace(/^叫做?/, '').trim();
+    const s = cut(text), m = /^(?:請|幫我|麻煩)*(?:建立|新增|開|建|做)(?:一?個)?(?:新的)?(.{0,30}?)(?:的)?專案(?:[，,：:\s]*(?:叫做?|名稱是?|名字是?)?[：:\s]*「?(.{1,60}?)」?)?$/.exec(s); if (!m || /^開始/.test(s) || /(?:會議|開會|的會)$|^(?:一?[場個次])?會議?(?:[，,：:\s]|叫|名稱)/.test(m[1])) return null; const t = TEMPLATES.find((x) => (m[1] + (m[2] || '')).includes(x.name)), title = (m[2] || m[1] || '').replace(/^叫做?/, '').trim();
     return title ? { args: { title, ...(t && { template: t.name }) }, score: 0.9 } : { args: {}, score: 0.86, ask: [{ field: 'title', text: '專案叫什麼名字？' }] };
   },
   add_project_tasks(text) { const p = named(text), m = p && /(?:加入?|新增|放)(?:上|進)?(?:[一二兩三四五\d]*[件個項])?(?:任務|待辦)?[：:\s]*(.{2,})$/.exec(cut(text).split(titleOf(p)).at(-1)); return m ? { args: { project: p.id, tasks: split(m[1]).map((title) => ({ title })) }, score: 0.88 } : null; },

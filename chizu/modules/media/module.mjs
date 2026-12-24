@@ -16,7 +16,7 @@ defineModule({
   base: import.meta.url,
   desc: '影片與音檔：逐字稿、章節、字幕、重點',
   keywords: '影片 字幕 解析 MP4 MP3 錄音 錄影 逐字稿 音樂 專輯 歌詞 播客 Podcast YouTube 截圖 剪輯 GIF 降噪',
-  tools: () => import('./tools.mjs').then((m) => m.TOOLS),
+  tools: () => Promise.all([import('./tools.mjs'), import('./edit-tools.mjs')]).then(([a, b]) => [...a.TOOLS, ...b.EDIT_TOOLS]),
   commands: [
     { id: 'media.open', title: '影音庫', icon: 'video', keywords: '影片 播客 課程 錄音', run: () => go('#/media') },
     {

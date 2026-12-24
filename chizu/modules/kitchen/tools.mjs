@@ -13,7 +13,8 @@ export function addFood({ text, place, expire }) {
   const all = parseFoods(text, today()), eat = all.filter((x) => foodInfo(x.name).aisle !== 'home'), out = eat.length ? all.filter((x) => !eat.includes(x)) : [];           // 一起買的日用品不跟著進冰箱
   const list = (eat.length ? eat : all).map((x) => ({ ...x, ...(place && { place, ...(x.guess && { expire: undefined }) }), ...(expire && { expire, guess: false }) }));
   const rows = list.length ? putIn(list) : putText(text);
-  return { message: `${names(rows.map((r) => r.title))}放進冰箱了${rows.length === 1 && rows[0].expire ? `，${rows[0].guess ? '大概' : ''} ${shortDate(rows[0].expire)} 到期` : ''}。${out.length ? `${names(out.map((x) => x.name))}是日用品，沒有放進去。` : ''}`, ids: rows.map((r) => r.id), open: '#/kitchen', undo: true };
+  const where = rows.every((r) => r.place === 'frozen') ? '放進冷凍庫了' : rows.every((r) => r.place === 'dry') ? '記在常溫那一格了' : '放進冰箱了';
+  return { message: `${names(rows.map((r) => r.title))}${where}${rows.length === 1 && rows[0].expire ? `，${rows[0].guess ? '大概' : ''} ${shortDate(rows[0].expire)} 到期` : ''}。${out.length ? `${names(out.map((x) => x.name))}是日用品，沒有放進去。` : ''}`, ids: rows.map((r) => r.id), open: '#/kitchen', undo: true };
 }
 export function useFood({ name, qty = 1 }) {
   const f = findFood(name); if (!f) throw new Error(`冰箱裡沒有「${name}」。`); const r = takeOne(f.id, qty);
@@ -44,8 +45,9 @@ export function shoppingDone(a) {
   return { message: `${names(l.map((w) => w.title))}買好了${put.length ? `，${put.length === l.length ? '' : names(put.map((x) => x.name))}放進冰箱了` : ''}。`, open: '#/kitchen/shop', undo: true };
 }
 export const seeDone = (a) => boughtNow(a).map((w) => ({ title: w.title, before: '要買', after: asFood(w).fresh ? '買好了，放進冰箱' : '買好了' }));
-export function addRecipe({ text, title }) {
-  const r = readRecipe(text); if (!r.items.length && !r.steps.length) throw new Error('這段文字看不出材料和步驟。每行寫一樣材料、一個步驟就可以。');
+export function addRecipe({ text = '', title }) {
+  const r = readRecipe(text); if (!text.trim() && title?.trim()) { const old = recipes.all().find((x) => x.title === title.trim()), x = old || recipes.add({ title: title.trim(), serves: 2, items: [], steps: [] }); return { message: old ? `「${x.title}」本來就在食譜裡。` : `收了「${x.title}」的食譜，材料和步驟還空著，點進去就能補。`, ids: [x.id], open: '#/kitchen/recipe/' + x.id, undo: !old }; }
+  if (!r.items.length && !r.steps.length) throw new Error('這段文字看不出材料和步驟。每行寫一樣材料、一個步驟就可以。');
   const x = recipes.add({ title: title || r.title || '新食譜', serves: r.serves || 2, minutes: r.minutes, items: r.items, steps: r.steps }); return { message: `收了「${x.title}」，${x.items.length} 樣材料、${x.steps.length} 個步驟。`, ids: [x.id], open: '#/kitchen/recipe/' + x.id, undo: true };
 }
 export function mealPlan({ title, date, meal }) {

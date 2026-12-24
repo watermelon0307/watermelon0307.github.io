@@ -9,13 +9,13 @@ import { occurrences, editEvent, dropEvent, scheduleOpts, calTz, loadOn } from '
 import { today, addDays, addMinutes, diffDays, diffMinutes, nowISO, fmtDuration } from '../../core/time.mjs';
 import { conflicts, freeSlots } from '../../cal/index.mjs';
 import { zonedToISO, isoToZoned, isTz } from '../../cal/tz.mjs';
-import { readText, blankForm, put, asksOf, fromEvent, createForms, defaultLength, defaultReminders, CATS } from './create/draft.mjs';
+import { readText, blankForm, put, asksOf, fromEvent, toEvent, createForms, defaultLength, defaultReminders, CATS } from './create/draft.mjs';
 import { findNear, nearest, uniq } from './create/match.mjs';
 import { whenOf } from './create/many.mjs';
 import { busyList, clashOf, placesFor } from './plan/check.mjs';
 import { timeChoices } from './plan/choices.mjs';
 import { occOf, isSeries, askScope, openCreate, openPlan, openExtra, moveEvent } from './open.mjs';
-import { sayDay, sayStart, sayWhen, saySpan, sayRemind, localDay, localTime, STATUS } from './create/words.mjs';
+import { sayDay, sayStart, sayWhen, saySpan, sayRemind, sayRepeat, sayRule, skippedDays, localDay, localTime, STATUS } from './create/words.mjs';
 import * as act from './extras/act.mjs';
 
 const byUser = (ctx) => !ctx?.source || ctx.source === 'user', fail = (m) => { throw new Error(m); };
@@ -58,11 +58,16 @@ function spanOf(x, old) {
 }
 const asList = (l, old = []) => l.map((c) => { const title = typeof c === 'string' ? c : c.title; return { ...(old.find((x) => x.title === title) || { completed: false }), ...(typeof c === 'object' ? c : null), title }; });
 const asPeople = (l, old = []) => l.map((p) => { const n = typeof p === 'string' ? p : p.name; return { ...(old.find((x) => x.name === n) || null), ...(typeof p === 'object' ? p : null), name: n }; });
-const KEYS = ['title', 'description', 'category', 'priority', 'flexibility', 'recurrence', 'exceptionDates', 'location', 'url', 'reminders', 'followUp', 'calendarId', 'visibility', 'locked', 'linkedNotes', 'linkedTasks', 'linkedProjects'];
+const KEYS = ['title', 'description', 'category', 'priority', 'flexibility', 'recurrence', 'exceptionDates', 'skipHolidays', 'location', 'url', 'reminders', 'followUp', 'calendarId', 'visibility', 'locked', 'linkedNotes', 'linkedTasks', 'linkedProjects'];
 function fieldsOf(x, o) {
   const ev = o?.event, out = Object.fromEntries(KEYS.filter((k) => x[k] !== undefined).map((k) => [k, x[k]])); if (x.checklist) out.checklist = asList(x.checklist, ev?.checklist); if (x.participants) out.participants = asPeople(x.participants, ev?.participants);
   if (out.calendarId && !store.peek(out.calendarId)) fail('沒有這個行事曆。'); if ('title' in out && !String(out.title).trim()) fail('名稱不能是空的。'); if (out.followUp) out.followUp = { enabled: false, intervalMinutes: 30, maxAttempts: 2, ...ev?.followUp, ...out.followUp };
   if (x.startAt || x.endAt || x.allDay !== undefined || x.timezone) Object.assign(out, spanOf(x, o)); return out;
+}
+// 國定假日跳過是哪幾天由日期算出來，開或關都要把例外日期一起換掉
+function withHolidays(c, o) {
+  if (c.skipHolidays === undefined || !(c.recurrence || o.event.recurrence)) return c;
+  const f = { ...fromEvent(o.event), ...c }; return { ...c, exceptionDates: toEvent({ ...f, exceptionDates: skippedDays({ skipHolidays: true, exceptionDates: f.exceptionDates }) }).exceptionDates };
 }
 function formOf(x) { const s = spanOf(x); return { ...fromEvent({ calendarId: settings.peek('cal.main', 'main'), reminders: defaultReminders(s.allDay), followUp: { enabled: settings.peek('cal.follow', false) }, ...fieldsOf(x), ...s }), conflict: 'ask' }; }
 
@@ -98,9 +103,8 @@ async function create_event(args, ctx) {
   const ids = await createForms(forms, { quiet: true, ...src(ctx) }), made = ids.map((id) => store.peek(id)); if (!made.length) return { message: '那段時間已經有事了，照你說的先跳過。', data: { created: false } };
   if (args.linkedNotes || args.linkedTasks || args.linkedProjects) made.slice(0, 1).forEach((e) => [...(args.linkedNotes || []), ...(args.linkedTasks || []), ...(args.linkedProjects || [])].forEach((to) => store.peek(to) && !store.peek(e.id).links?.some((l) => l.to === to) && store.link(e.id, to, '相關')));
   const was = forms[0], now = made[0], moved = was.start && !now.recurrence && localTime(now.startAt) !== was.start, off = Object.keys(now.overrides || {}).length;
-  return { message: made.length > 1 ? `已新增 ${made.length} 個日程：\n${lines(made.map((e) => `${titleOf(e)}　${sayWhen(e)}`))}` : `已新增${name(now)}，${sayWhen(now)}${now.recurrence ? `（${sayRepeatOf(now)}）` : ''}${moved ? '，避開了原本撞到的時間' : off ? `，其中 ${off} 次撞到，另外找了空檔` : ''}`, ids, data: made.map(({ id, title, startAt, endAt }) => ({ id, title, startAt, endAt })), open: `#/calendar/${localDay(now.startAt)}` };
+  return { message: made.length > 1 ? `已新增 ${made.length} 個日程：\n${lines(made.map((e) => `${titleOf(e)}　${sayWhen(e)}`))}` : `已新增${name(now)}，${sayWhen(now)}${now.recurrence ? `（${sayRule(now)}）` : ''}${moved ? '，避開了原本撞到的時間' : off ? `，其中 ${off} 次撞到，另外找了空檔` : ''}`, ids, data: made.map(({ id, title, startAt, endAt }) => ({ id, title, startAt, endAt })), open: `#/calendar/${localDay(now.startAt)}` };
 }
-const sayRepeatOf = (e) => whenOf(fromEvent(e)).split('・').pop();
 const batchForms = (args) => (args.events?.length ? args.events.map((e) => ({ ...formOf(e), conflict: 'keep' })) : readText(args.text || fail('要給日程清單或一段文字。'), {}).forms.filter((f) => f.title && f.date && (f.allDay || f.start)).map((f) => ({ ...f, conflict: 'keep' })));
 async function create_batch_events(args, ctx) {
   const forms = batchForms(args); if (!forms.length) fail('沒有找到可以新增的日程。每一筆要有名稱、日期和時間。');
@@ -140,9 +144,17 @@ async function suggest_schedule({ items, text, from, days = 7, maxBlock }, ctx) 
 }
 
 // ---------- 改 ----------
+// 新的時間撞到別的：有得問就問；沒得問就先不動，把空檔列出來。{ to } 可以改到這裡；{ out } 停下來，要回的話
+async function settleMove(o, to, { scope, onConflict = 'ask' }, ctx) {
+  const { hits } = to.allDay || onConflict === 'keep' ? { hits: [] } : clashOf({ ...o.event, ...to, recurrence: scope === 'one' ? null : to.recurrence ?? o.event.recurrence }, { exclude: o.key }); if (!hits.length) return { to };
+  const places = placesFor({ ...o.event, ...to, recurrence: null }, { exclude: o.key }), about = `${sayStart(to.startAt)} 和「${hits[0].title}」撞到了。`; if (onConflict === 'find_free' && places.length) return { to: { ...places[0], allDay: false } };
+  if (!ctx?.ask) return { out: { message: `${about}還沒改。${places.length ? `可以改到：${placeText(places)}` : ''}`, data: { changed: false, suggestions: places.map(({ startAt: a, endAt: b, why }) => ({ startAt: a, endAt: b, why })) } } };
+  const v = val(await ctx.ask(`${about}要怎麼排？`, [...places.map((p) => ({ label: `改到 ${sayStart(p.startAt)}`, value: p.startAt })), { label: '還是改到這裡', value: 'keep' }, { label: '先不要', value: 'no' }])), p = places.find((x) => x.startAt === v); return p ? { to: { ...p, allDay: false } } : v === 'keep' ? { to } : { out: stop() };
+}
 const edited = (o, changes, scope, title, ctx) => editEvent(o, changes, { scope, label: title, ...src(ctx) }) || fail('這一次已經不在了。');
 async function update_event({ changes, scope, ...w }, ctx) {
-  const o = await which(w, ctx), c = fieldsOf(changes || {}, o); if (!Object.keys(c).length) fail('沒有說要改什麼。'); const s = await scopeOf(o, scope, ctx, 'recurrence' in c || 'exceptionDates' in c ? 'all' : null); if (!s) return stop();
+  const o = await which(w, ctx), c = withHolidays(fieldsOf(changes || {}, o), o); if (!Object.keys(c).length) fail('沒有說要改什麼。'); const s = await scopeOf(o, scope, ctx, 'recurrence' in c || 'exceptionDates' in c ? 'all' : null); if (!s) return stop();
+  if (c.startAt && ctx?.ask && (c.startAt !== o.startAt || c.endAt !== o.endAt)) { const r = await settleMove(o, c, { scope: s }, ctx); if (r.out) return r.out; Object.assign(c, { startAt: r.to.startAt, endAt: r.to.endAt }); }
   await snapshot(o.event.id, '修改之前'); const r = edited(o, c, s, `修改${name(o)}`, ctx), t = c.startAt ? `，改到 ${sayWhen({ ...c })}` : ''; return { message: `已修改${name(o)}${t}`, ids: [r.id], open: `#/calendar/${localDay(c.startAt || o.startAt)}/${r.id}` };
 }
 async function delete_event({ scope, ...w }, ctx) {
@@ -154,12 +166,7 @@ function newTime(o, { startAt, endAt }) { if (startAt || endAt) return spanOf({ 
 async function reschedule_event({ startAt, endAt, scope, onConflict = 'ask', ...w }, ctx) {
   const o = await which(w, ctx); if (o.event.locked) fail(`${name(o)}鎖住了，要先解鎖才能改時間。`); let to = newTime(o, { startAt, endAt }); if (!to) fail('接下來七天都找不到合適的空檔，直接說要改到什麼時候。');
   if (byUser(ctx) && !ctx?.quiet) { const r = await moveEvent(o, to, { scope }); return { message: '', ids: r ? [r.id] : [], data: { changed: !!r } }; } const s = await scopeOf(o, scope, ctx); if (!s) return stop();
-  const { hits } = to.allDay || !startAt || onConflict === 'keep' ? { hits: [] } : clashOf({ ...o.event, ...to, recurrence: s === 'one' ? null : o.event.recurrence }, { exclude: o.key });
-  if (hits.length) {
-    const places = placesFor({ ...o.event, ...to, recurrence: null }, { exclude: o.key }), about = `${sayStart(to.startAt)} 和「${hits[0].title}」撞到了。`; if (onConflict === 'find_free' && places.length) to = { ...places[0], allDay: false };
-    else if (ctx?.ask) { const v = val(await ctx.ask(`${about}要怎麼排？`, [...places.map((p) => ({ label: `改到 ${sayStart(p.startAt)}`, value: p.startAt })), { label: '還是改到這裡', value: 'keep' }, { label: '先不要', value: 'no' }])), p = places.find((x) => x.startAt === v); if (p) to = { ...p, allDay: false }; else if (v !== 'keep') return stop(); }
-    else return { message: `${about}還沒改。${places.length ? `可以改到：${placeText(places)}` : ''}`, data: { changed: false, suggestions: places.map(({ startAt: a, endAt: b, why }) => ({ startAt: a, endAt: b, why })) } };
-  }
+  if (startAt) { const r = await settleMove(o, to, { scope: s, onConflict }, ctx); if (r.out) return r.out; to = r.to; }
   await snapshot(o.event.id, '改時間之前'); const r = edited(o, { startAt: to.startAt, endAt: to.endAt, allDay: !!to.allDay }, s, `移動${name(o)}`, ctx); return { message: `${name(o)}改到 ${sayWhen(to)}${to.why ? `（${to.why}）` : ''}`, ids: [r.id], open: `#/calendar/${localDay(to.startAt)}` };
 }
 async function set_reminders({ reminders, scope, ...w }, ctx) { const o = await which(w, ctx), l = (reminders || []).map((r) => ({ channel: 'notification', ...r, offsetMinutes: Math.round(r.offsetMinutes ?? 15) })), r = edited(o, { reminders: l }, scope || (isSeries(o.event) ? 'all' : 'one'), `改${name(o)}的提醒`, ctx); return { message: l.length ? `${name(o)}會在${l.map((x) => sayRemind(x.offsetMinutes)).join('、')}提醒` : `${name(o)}不提醒`, ids: [r.id] }; }
@@ -196,7 +203,11 @@ async function shift_events(args, ctx) {
 async function copy_events({ id, from = today(), days = 1, to }, ctx) { const { copyOne, copyRange } = await import('./extras/copy.mjs'), ids = id ? await copyOne(candidates({ id })[0], [to], src(ctx)) : await copyRange({ from, days, to }, src(ctx)); if (!ids.length) fail('那幾天沒有日程可以複製。'); return { message: `已複製 ${ids.length} 個日程到 ${sayDay(to)}`, ids, open: `#/calendar/${to}` }; }
 async function review_schedule({ from = addDays(today(), -6), to = today() }) { const { statsOf } = await import('./extras/review.mjs'), r = statsOf(from, to); return { message: r.text, data: r }; }
 function schedule_capacity({ from = today(), days = 7 }) { const l = loadOn(from, addDays(from, Math.min(60, Math.max(1, days)) - 1)); return { message: lines(l.map((d) => `${sayDay(d.date)}　${d.busyMinutes ? `排了 ${fmtDuration(d.busyMinutes)}，${d.level}` : '沒有排事情'}`), 31), data: l.map(({ date, busyMinutes, freeMinutes, level, count }) => ({ date, busyMinutes, freeMinutes, level, count })) }; }
-async function export_calendar(args) { const { saveICS } = await import('./sync/ics.mjs'), r = saveICS(args); return { message: r.count ? `已匯出 ${r.count} 個日程：${r.name}` : fail('這段時間沒有日程可以匯出。'), data: { count: r.count, name: r.name } }; }
+async function export_calendar(args) {
+  const { saveICS } = await import('./sync/ics.mjs'), r = saveICS(args); if (!r.count) fail('這段時間沒有日程可以匯出。');
+  const more = args.full ? '。裡面是完整內容，給你自己用的，不要傳給別人' : r.hidden ? `。${r.hidden}。要給自己用的完整版，說「匯出完整的行事曆給我自己用」` : '';
+  return { message: `已匯出 ${r.count} 個日程：${r.name}${more}`, data: { count: r.count, name: r.name } };
+}
 async function import_calendar({ ics }, ctx) { const m = await import('./sync/ics.mjs'), r = m.readICS(ics); if (!r.rows.length) fail('裡面沒有日程。'); const fresh = r.rows.filter((x) => x.kind !== 'same'), ids = m.addRows(fresh, src(ctx)); return { message: `已匯入 ${ids.length} 個日程${r.rows.length > fresh.length ? `，略過 ${r.rows.length - fresh.length} 個一樣的` : ''}`, ids }; }
 async function travel_mode({ timezone }) { const m = await import('./extras/travel.mjs'); if (!timezone) { m.endTravel(); return { message: '旅行模式結束，回到平常的時區。' }; } if (!isTz(timezone)) fail(`沒有「${timezone}」這個時區。`); m.startTravel(timezone); return { message: `旅行模式開始，日程改用${m.placeName(timezone)}的時間。` }; }
 
@@ -207,8 +218,8 @@ export const run = {
 };
 
 // ---------- 執行前先看 ----------
-const NAMES = { title: '名稱', startAt: '時間', description: '備註', category: '分類', priority: '優先', flexibility: '彈性', recurrence: '重複', exceptionDates: '跳過的日期', location: '地點', url: '連結', participants: '參加的人', reminders: '提醒', followUp: '追蹤', checklist: '準備', calendarId: '行事曆', visibility: '誰看得到', locked: '鎖定', linkedNotes: '筆記', linkedTasks: '待辦', linkedProjects: '專案' };
-const show = (k, x) => { const v = x[k]; if (k === 'startAt') return sayWhen(x); if (v === null || v === undefined || v === '' || v.length === 0) return '沒有'; if (k === 'recurrence') return sayRepeatOf({ ...x, recurrence: v }); if (k === 'category') return CATS.find((c) => c.v === v)?.label || v; if (k === 'reminders') return v.map((r) => sayRemind(r.offsetMinutes)).join('、'); if (k === 'calendarId') return titleOf(store.peek(v)); if (k === 'followUp' || k === 'locked') return (v.enabled ?? v) ? '開' : '關'; if (Array.isArray(v)) return v.map((i) => i.title || i.name || titleOf(store.peek(i)) || i).join('、'); return String(v); };
+const NAMES = { title: '名稱', startAt: '時間', description: '備註', category: '分類', priority: '優先', flexibility: '彈性', recurrence: '重複', exceptionDates: '跳過的日期', skipHolidays: '國定假日跳過', location: '地點', url: '連結', participants: '參加的人', reminders: '提醒', followUp: '追蹤', checklist: '準備', calendarId: '行事曆', visibility: '誰看得到', locked: '鎖定', linkedNotes: '筆記', linkedTasks: '待辦', linkedProjects: '專案' };
+const show = (k, x) => { const v = x[k]; if (k === 'startAt') return sayWhen(x); if (v === null || v === undefined || v === '' || v.length === 0) return '沒有'; if (k === 'recurrence') return sayRepeat(v); if (k === 'category') return CATS.find((c) => c.v === v)?.label || v; if (k === 'reminders') return v.map((r) => sayRemind(r.offsetMinutes)).join('、'); if (k === 'calendarId') return titleOf(store.peek(v)); if (k === 'exceptionDates') return skippedDays(x).map((d) => sayDay(d, { plain: true })).join('、') || '沒有'; if (k === 'followUp' || k === 'locked' || k === 'skipHolidays') return (v.enabled ?? v) ? '開' : '關'; if (Array.isArray(v)) return v.map((i) => i.title || i.name || titleOf(store.peek(i)) || i).join('、'); return String(v); };
 const one = (fn) => async (args) => { const l = candidates(args); return l.length > 1 ? `有 ${l.length} 個符合，執行時會先問是哪一個。\n${lines(l.map(label), 6)}` : fn(l[0], args); }, times = (o, scope) => (isSeries(o.event) ? { one: `（只有 ${sayDay(o.originalDate)}）`, following: `（${sayDay(o.originalDate)} 起）`, all: '（全部）' }[scope] || '（重複的，會先問動哪幾次）' : '');
 const state = (to) => one((o) => [{ title: titleOf(o.event), before: STATUS[o.event.status] || '還沒開始', after: to }]);
 const moves = (l) => l.map((m) => ({ title: m.title, before: sayWhen(m.from), after: sayWhen(m.to) }));

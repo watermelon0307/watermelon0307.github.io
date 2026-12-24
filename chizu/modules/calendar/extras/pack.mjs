@@ -9,6 +9,7 @@ import { sheet, Btn, IconBtn, Row, List, Field, toast, openObject, copyText } fr
 import { sayWhen } from '../create/words.mjs';
 import { Checklist } from '../create/form.mjs';
 import { keyOf } from '../open.mjs';
+import { isHidden } from '../../../cal/share.mjs';
 
 const USEFUL = new Set(['note', 'project', 'collection', 'canvas', 'deck', 'record', 'media', 'database', 'card']);
 // 從名稱找可能用得到的：標題對得上的才算，不拿內文裡碰巧出現的字來湊
@@ -27,5 +28,5 @@ function Pack({ k, close }) {
   return html`<div class="cm-panel"><${Field} label="要帶、要準備的"><${Checklist} value=${ev.checklist || []} onChange=${(checklist) => editEvent(o, { checklist }, { scope: 'one', label: '改準備事項', merge: 'pack' + k })} /></${Field}>
     <${Field} label="用得到的資料">${links.length ? html`<${List}>${links.map((x) => html`<${Row} key=${x.id} icon=${iconOf(x)} title=${titleOf(x)} meta=${kindInfo(x.kind).name} onClick=${() => { close(); openObject(x); }} end=${html`<${IconBtn} n="x" size="s" label=${`拿掉 ${titleOf(x)}`} onClick=${() => { store.unlink(ev.id, x.id); toast('拿掉了，原本的資料還在', { undo: true }); }} />`} />`)}</${List}>` : html`<p class="cm-tip">還沒有放資料。</p>`}</${Field}>
     ${more?.length > 0 && html`<${Field} label="可能用得到"><${List}>${more.map((x) => html`<${Row} key=${x.id} icon=${iconOf(x)} title=${titleOf(x)} meta=${kindInfo(x.kind).name} onClick=${() => link(x)} end=${html`<${IconBtn} n="plus" size="s" label=${`放進準備包：${titleOf(x)}`} onClick=${() => link(x)} />`} />`)}</${List}></${Field}>`}
-    <footer class="cm-foot"><${Btn} icon="clipboard" onClick=${async () => { await copyText(text()); toast('已複製，貼給一起去的人就好'); }}>複製清單</${Btn}><${Btn} kind="primary" size="l" block disabled=${!links.length} onClick=${openAll}>${links.length > 1 ? '一次打開' : '打開資料'}</${Btn}></footer></div>`;
+    <footer class="cm-foot"><${Btn} icon="clipboard" onClick=${async () => { if (await copyText(text())) toast(isHidden(o) ? '已複製。這件設成「只有我」，要貼給別人前先看一下' : '已複製，貼給一起去的人就好'); }}>複製清單</${Btn}><${Btn} kind="primary" size="l" block disabled=${!links.length} onClick=${openAll}>${links.length > 1 ? '一次打開' : '打開資料'}</${Btn}></footer></div>`;
 }

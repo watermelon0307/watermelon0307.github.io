@@ -8,8 +8,10 @@ import { parseSchedule, parseEdit, parseQuery } from '../../../nl/index.mjs';
 import { readText, asksOf, problems } from './draft.mjs';
 import { timeChoices } from '../plan/choices.mjs';
 import { sayDay, localDay, localTime } from './words.mjs';
+import { changesOf, followSkip, followUpdate, followDrop } from './follow.mjs';
 
-const ctxOf = (c) => ({ ...c, tz: calTz() });
+// last 是剛剛做出來的東西的編號，只有「接著上一句改」用得到（follow.mjs）；別的句子不能因為它而多幾分把握
+const ctxOf = (c) => ({ ...c, tz: calTz(), last: null });
 // 「下午茶 120 元」是一筆花費，不是下午的行程
 const MONEY = /\d\s*(?:元|塊錢?|圓|円|台幣|日圓|美金|港幣|人民幣)|[$＄¥￥]\s*\d/, CLOCK = /[點:：]\s*(?:\d|半|整|鐘|到|開|去|見|和|跟|$)|\d\s*點|[一二兩三四五六七八九十]點/;
 // 問日曆的句子，至少會提到時間、行程或約好的事
@@ -17,9 +19,11 @@ const CAL = /[今明昨後前]天|今晚|週|周|星期|禮拜|月|[號日]|早�
 const TASKY = /(?:待辦|代辦|任務|todo|to-do|買|繳|記得(?!帶)|別忘了|提醒我(?!開會|上課)|截止)/i, LOOK = /(?:有什麼|有哪些|幾點|什麼時候|有沒有|排了|多少|幾個|在哪|[嗎?？]\s*$)/;
 
 // ---------- 新增 ----------
+// 「改成十點」是在改剛剛那個，不能多出一個叫「改成」的日程
+const EDITING = /^(?:[再也就先都還是]|那|啊|不對)*(?:改|換|延|挪|移|調)(?:成|到|為|回|至|在|後|去|約)?$/;
 function create(text, c) {
   const x = ctxOf(c); if (LOOK.test(text) && !/安排|加|排一|約/.test(text)) return null; if (MONEY.test(text) && !CLOCK.test(text)) return null; const items = parseSchedule(text, x).items; if (!items.length || items.every((d) => d.kind !== 'event')) return null;
-  const { forms } = readText(text, {}), f = forms[0]; if (!f?.title) return null; const said = items[0].confidence ?? 0.6, verb = /(?:日程|行程|行事曆|日曆|安排|約|開會|上課|會議)/.test(text); if (!f.date && !f.start && !verb) return null;   // 「看醫生」沒說哪天，先當待辦
+  const { forms } = readText(text, {}), f = forms[0]; if (!f?.title || EDITING.test(f.title)) return null; const said = items[0].confidence ?? 0.6, verb = /(?:日程|行程|行事曆|日曆|安排|約|開會|上課|會議)/.test(text); if (!f.date && !f.start && !verb) return null;   // 「看醫生」沒說哪天，先當待辦
   const score = Math.min(0.97, Math.max(0.6, said) + (verb ? 0.08 : 0) - (TASKY.test(text) && !f.start ? 0.35 : 0));
   const args = { text }, qs = forms.length === 1 ? asksOf(f) : []; if (!qs.length) return { args, score };
   // 「明天下午」只給建議，讓使用者選；連哪一天都沒說的，選了日子再選時刻，也可以是整天
@@ -41,6 +45,8 @@ function target(query, date, build, score, { past, near } = {}) {
   const some = l.slice(0, 5); return { args: {}, score, ask: [{ field: 'query', text: '哪一個？', options: some.map((o) => ({ label: `${titleOf(o.event)}（${sayDay(dateOf(o.startAt))}${o.allDay ? '' : ' ' + localTime(o.startAt)}）`, value: o.key })), apply: (a, v) => { const o = some.find((x) => x.key === v); if (o) Object.assign(a, fill(o)); } }] };
 }
 const edit = (build) => (text, c) => { const e = parseEdit(text, ctxOf(c)); if (!e || (e.confidence ?? 0) < 0.5 || (!e.target?.query && !e.target?.date)) return null; const make = build(e); return make && target(e.target.query, e.target.date, make, Math.min(0.96, e.confidence)); };
+// 「把讀書會改成兩小時」「讀書會加上小安」：說了名字、改的不只是開始時間
+const named = (text, c) => { const e = parseEdit(text, ctxOf(c)); if (!e?.target?.query || !Object.keys(e.changes || {}).length || !(e.op === 'update' || (e.op === 'move' && e.changes.end)) || (e.confidence ?? 0) < 0.5) return null; return target(e.target.query, e.target.date, (o) => ({ changes: changesOf(o, e, c), ...(isSeries(o.event) && e.scope && e.scope !== 'one' ? { scope: e.scope } : null) }), Math.min(0.9, e.confidence)); };
 const mark = (re) => (text) => { const q = re.exec(text.trim())?.groups?.q?.replace(/^(?:把|將|我)|(?:的)?(?:日程|行程)$/g, '').trim(); return q && findNear(q).length ? target(q, null, () => ({}), 0.86, { past: true }) : null; };
 // 新的日期、時刻、位移 → 新的開始和結束
 const moveTo = (e) => { const x = e.changes || {}; if (e.op !== 'move' || !(x.date || x.start || x.shift || x.durationMin)) return null; return (o) => { const shift = x.shift ? (x.shift.days || 0) * 1440 + (x.shift.minutes || 0) : 0, len = x.durationMin || (o.allDay ? 60 : diffMinutes(o.startAt, o.endAt)), day = x.date || localDay(o.startAt), scope = isSeries(o.event) && e.scope && e.scope !== 'one' ? { scope: e.scope } : null; if (shift) return { ...by(o, shift), ...scope }; if (o.allDay && !x.start) return { startAt: day, endAt: addDays(day, diffDays(o.startAt, o.endAt)), ...scope }; const startAt = zonedToISO(day, x.start || localTime(o.startAt), calTz()); return { startAt, endAt: x.end ? zonedToISO(x.end <= x.start ? addDays(day, 1) : day, x.end, calTz()) : addMinutes(startAt, len), ...scope }; }; };
@@ -58,7 +64,7 @@ const bells = (v, c) => { const l = parseSchedule(`今天九點開會，${v}${/�
 
 export const match = {
   get_event: said(/^(?:看看?|看一下|打開)?(?<q>.{1,20}?)(?:的(?:內容|詳細|細節)|(?:是|要)?(?:在哪裡?|幾點|什麼時候|帶什麼|準備什麼|跟誰))[?？嗎]*$/, () => ({}), { near: true }),
-  update_event: said(/^(?<q>.{1,20}?)的(?<f>地點|名稱|標題|備註|連結)(?:改成|改為|換成|設成|寫)(?<v>.+)$/, (g) => ({ changes: { [FIELD[g.f]]: bare(g.v) } })),
+  update_event: (text, c) => said(/^(?<q>.{1,20}?)的(?<f>地點|名稱|標題|備註|連結)(?:改成|改為|換成|設成|寫)(?<v>.+)$/, (g) => ({ changes: { [FIELD[g.f]]: bare(g.v) } }))(text, c) || named(text, c) || followSkip(text, c) || followUpdate(text, c),
   set_reminders: (text, c) => said(/^(?<q>.{1,20}?)的?(?:不用|不要|取消|關掉)提醒了?$/, () => ({ reminders: [] }))(text, c) || said(/^(?<q>.{1,20}?)的?提醒(?:時間)?(?:改成|改為|設成|設為|換成|改)(?<v>.+)$/, (g) => bells(g.v, c))(text, c),
   link_event_object: said(/^(?<q>.{1,20}?)(?:連到|連結到|關聯到|關聯)(?:筆記|待辦|專案)?(?<v>.+)$/, (g) => ({ objectQuery: bare(g.v) })),
   create_event: create,
@@ -69,8 +75,8 @@ export const match = {
   suggest_schedule: (text, c) => { if (!/(?:排進|拆進|拆成|分配|時間塊|規劃時間|排程方案)/.test(text) || /拆成.{0,4}(?:待辦|步驟|任務|小事|清單)/.test(text)) return null; const d = parseSchedule(text, ctxOf(c)).items.filter((x) => x.title); return d.length ? { args: { text }, score: 0.8 } : null; },
   reschedule_event: (text, c) => edit(moveTo)(text, c) || later(text),
   // 「刪掉、移除」是真的不要了；「取消」留著紀錄，只標成取消
-  delete_event: (text, c) => (GONE.test(text) ? edit((e) => (e.op === 'cancel' ? (o) => (isSeries(o.event) && e.scope && e.scope !== 'one' ? { scope: e.scope } : {}) : null))(text, c) : null),
-  cancel_event: (text, c) => (GONE.test(text) ? null : edit((e) => (e.op === 'cancel' ? () => ({}) : null))(text, c)),
+  delete_event: (text, c) => (GONE.test(text) ? edit((e) => (e.op === 'cancel' ? (o) => (isSeries(o.event) && e.scope && e.scope !== 'one' ? { scope: e.scope } : {}) : null))(text, c) : null) || followDrop(text, c, true),
+  cancel_event: (text, c) => (GONE.test(text) ? null : edit((e) => (e.op === 'cancel' ? () => ({}) : null))(text, c)) || followDrop(text, c, false),
   complete_event: mark(/^(?<q>.{1,30}?)(?:已經)?(?:做完|完成|結束|上完|開完)了?[。.!！]?$/), start_event: mark(/^(?:開始|現在開始)(?<q>.{1,30})$/),
   snooze_event: (text) => { const m = /(?<q>.{0,20}?)(?:延後|晚)\s*(?<n>\d{1,3})\s*分/.exec(text), q = m?.groups.q.replace(/^(?:把|將)/, '').trim(); return q ? target(q, null, () => ({ minutes: +m.groups.n }), 0.93) : null; },
   sync_calendar: (text) => (/同步/.test(text) && /(?:日曆|行事曆|日程|google|行程)/i.test(text) ? { args: {}, score: 0.9 } : null),
@@ -78,5 +84,5 @@ export const match = {
   rearrange_schedule: (text, c) => { if (!/(?:臨時有事|臨時要|突然有事|沒空了|重新安排今天|重排今天)/.test(text)) return null; const d = parseSchedule(text, ctxOf(c)).items[0], day = d?.date || today(); return { args: { from: `${day}T${d?.start || (day === today() ? new Date().toTimeString().slice(0, 5) : '08:00')}`, until: `${day}T${d?.start && d?.end ? d.end : '23:45'}` }, score: 0.82 }; },
   schedule_capacity: (text) => (/(?:會不會太滿|多滿|太滿|多忙|忙不忙|容量)/.test(text) ? { args: { from: today(), days: 7 }, score: 0.84 } : null),
   review_schedule: (text) => (/(?:回顧|時間花在哪|完成了多少)/.test(text) && !/日記|專案/.test(text) ? { args: { from: addDays(today(), -6), to: today() }, score: 0.72 } : null),
-  export_calendar: (text) => (/匯出/.test(text) && /(?:日曆|行事曆|日程|ics)/i.test(text) ? { args: {}, score: 0.88 } : null)
+  export_calendar: (text) => (/匯出/.test(text) && /(?:日曆|行事曆|日程|ics)/i.test(text) ? { args: /(?:自己|我)(?:要)?[用看]|完整|(?:加|放|匯出|存)[進到]?我的?(?:手機|平板|電腦)/.test(text) ? { full: true } : {}, score: 0.88 } : null)
 };

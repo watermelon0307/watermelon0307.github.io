@@ -104,7 +104,7 @@ export class Session {
   }
 
   // ---- 執行一個工具呼叫 ----
-  async #call(ai, c, persona) {
+  async #call(ai, c, persona, { said } = {}) {
     let { name, args } = c; if (name === 'use_tool') { name = args?.name; args = args?.args ?? {}; if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = null; } } }
     const t = registry.get(name), id = c.id, quiet = t?.quiet;
     if (!quiet) this.#push(ai, { t: 'step', id, name, title: t?.title || name || '不知道的工具', perm: t?.perm, args: secrets.redact(args), status: 'run' });
@@ -113,7 +113,7 @@ export class Session {
     if (!t) return fail('沒有這個工具，先用 find_tools 查有哪些'); if (args === null) return fail('參數不完整，請重新整理後再呼叫一次');
     if (!allowedTools(persona, [t]).length) return fail(`「${persona.title}」沒有使用這個工具的權限`);
     try {
-      const r = await runTool(name, args, { source: 'ai', who: persona.title, signal: this.ctl.signal, spaceId: this.spaceId, session: this, always: persona.tools?.ask, ask: (q, o) => this.askUser(ai, q, o), confirm: (info) => { this.#step(ai, id, { status: 'ask', preview: info.preview, args: info.args }); return this.#wait(id).then((v) => { this.#step(ai, id, { status: v ? 'run' : 'no' }); return v; }); } });
+      const r = await runTool(name, args, { source: 'ai', said, who: persona.title, signal: this.ctl.signal, spaceId: this.spaceId, session: this, always: persona.tools?.ask, ask: (q, o) => this.askUser(ai, q, o), confirm: (info) => { this.#step(ai, id, { status: 'ask', preview: info.preview, args: info.args }); return this.#wait(id).then((v) => { this.#step(ai, id, { status: v ? 'run' : 'no' }); return v; }); } });
       if (!quiet) this.#step(ai, id, { status: 'ok', message: r.message || '', undoId: r.undoId || null, ids: r.ids || [], open: r.open || null, show: r.show || null });
       if (r.sources) this.#patch(ai, (m) => ({ ...m, sources: [...(m.sources || []), ...r.sources.filter((s) => !(m.sources || []).some((x) => x.id === s.id))] }));
       const body = clip({ ok: true, message: r.message, ids: r.ids, data: r.data }); return { content: r.external || t.perm === 'read' ? wrapData(t.title, body) : body };
@@ -129,13 +129,15 @@ export class Session {
       const args = structuredClone(p.args); let quit = false;
       for (const q of p.ask || []) { let v = await this.askUser(ai, q.text, q.options), val = v == null ? null : await readAnswer(q, v); if (v != null && val == null) { v = await this.askUser(ai, `看不懂「${v.label ?? v}」，換個說法？${q.text}`, q.options); val = v == null ? null : await readAnswer(q, v); } if (val == null) { quit = true; break; } const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }
       if (quit) { this.#say(ai, '好，先不處理。'); continue; }
-      const id = 'c' + shortId(8), r = await this.#call(ai, { id, name: p.tool.name, args }, persona); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
+      const id = 'c' + shortId(8), r = await this.#call(ai, { id, name: p.tool.name, args }, persona, { said: p.score >= 0.9 && !p.ask?.length }); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
       if (r.error && j.error) { this.#step(ai, id, { message: '' }); this.#say(ai, j.error); } else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);
     }
     if (plans.length) return;
     const { kind, what, body } = (await aim(u.text)) || {}, edits = ['change', 'drop', 'do'].includes(kind), { recall, named } = await import('./recall.mjs'), seen = !kind || kind === 'find' ? await recall(what || u.text) : null, show = (l) => this.#push(ai, { t: 'objects', id: shortId(6), ids: l.map((o) => o.id) });
     if (seen) { this.#say(ai, seen.total ? `${seen.title}有 ${seen.total} 筆${seen.total > seen.list.length ? `，先列出 ${seen.list.length} 筆` : ''}：` : `${seen.title}：一筆都沒有。`); if (seen.total) show(seen.list); return; }
     if (edits && !what) return void this.#say(ai, '要改哪一個？把名字也說出來，例如「把開會改到十點」。');
+    // 說的是心情、天氣：不是要找東西，也不是要做的事
+    if (kind === 'feel') { this.#say(ai, '嗯，我聽到了。'); const v = await this.askUser(ai, '要把這句話記下來嗎？', ['放進收件箱', '加成待辦', '不用']), use = { 放進收件箱: ['add_inbox', { text: u.text }], 加成待辦: ['create_task', { title: u.text, parsed: true }] }[v?.label ?? v]; if (use && registry.has(use[0])) await this.#call(ai, { id: 'c' + shortId(8), name: use[0], args: use[1] }, persona); else if (typeof v === 'string' && v.trim() && v !== '不用') return this.#rules(ai, { ...u, text: v.trim() }); return; }
     const hits = kind === 'write' ? [] : await (edits ? named(what) : lookup(what || u.text)).catch(() => []);
     // 要改、要刪的東西找不到，或是要寫東西卻沒有模型：照實說，再問要不要先記下來
     if (!hits.length && (edits || kind === 'write') && registry.has('create_task')) {

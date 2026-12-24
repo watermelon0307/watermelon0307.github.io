@@ -1,6 +1,7 @@
 // 心情的資料。和健康模組共用同一種紀錄，所以私密的規則也一樣。
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
+import { aimOf } from '../../ai/aim.mjs';
 import { addDays, at, dateOf, nowISO, timeOf, toISO, today } from '../../core/time.mjs';
 
 export const LEVELS = [{ v: 1, name: '很低落', tone: 'taro' }, { v: 2, name: '不太好', tone: 'sea' }, { v: 3, name: '普通', tone: 'gray' }, { v: 4, name: '不錯', tone: 'matcha' }, { v: 5, name: '很好', tone: 'cheese' }];
@@ -25,9 +26,12 @@ export const HOTLINE = { id: 'tw-1925', name: '安心專線', tel: '1925', note:
 export const contacts = () => settings.get('mood.contacts', [HOTLINE]);
 export const timeText = (o) => (o.at && dateOf(o.at) === o.date ? timeOf(o.at) : '');
 
-export function fromTool({ value, note = '' }) { const o = addMood(value, { note: String(note).slice(0, 500) }); return { message: '記下來了', open: '#/mood', undo: () => store.remove(o.id, { undo: false }) }; }
-const WORDS = [[1, /很低落|超難過|很難過|崩潰|撐不住|非常糟|很糟/], [2, /不太好|不好|低落|難過|煩|累|沮喪|焦慮|生氣|悶|糟/], [5, /很好|超開心|很開心|超好|非常開心|太棒/], [4, /不錯|開心|還好好|愉快|輕鬆|平靜/], [3, /普通|還好|一般|沒什麼/]];
+export function fromTool({ value, note = '' }) { const o = addMood(value, { note: String(note).slice(0, 500) }); return { message: `記到心情盒了：${LEVELS.find((l) => l.v === o.value)?.name || ''}`.replace(/：$/, ''), open: '#/mood', undo: () => store.remove(o.id, { undo: false }) }; }
+const WORDS = [[1, /很低落|超難過|很難過|崩潰|撐不住|受不了|想哭|非常糟|很糟/], [2, /不太好|不好|低落|難過|煩|累|沮喪|焦慮|生氣|悶|糟|壓力|緊張|害怕|擔心|孤單|寂寞|無聊|空虛/], [5, /很好|超開心|很開心|超好|非常開心|太棒/], [4, /不錯|開心|高興|快樂|幸福|感動|興奮|還好好|愉快|輕鬆|平靜/], [3, /普通|還好|一般|沒什麼/]];
+// 「好煩喔」「我壓力好大」：沒有說要記，但就是在講心情。分數低一點，接了模型時讓芝芝先聽你說
+const PLAIN = /煩|難過|傷心|低落|沮喪|想哭|焦慮|緊張|害怕|擔心|生氣|孤單|寂寞|無聊|空虛|開心|高興|快樂|興奮|幸福|感動|壓力|崩潰|撐不住|受不了/;
 export function matchMood(text) {
+  const t = text.trim(); if (!/心情/.test(t) && PLAIN.test(t) && aimOf(t)?.kind === 'feel') { const v = /不(?:太)?(?:開心|高興|快樂)/.test(t) ? 2 : WORDS.find(([, re]) => re.test(t))?.[0]; return v ? { args: { value: v, note: t }, score: 0.7 } : null; }
   const m = /^(?:請|幫我)?(?:記(?:一下|錄)?|今天|現在)*(?:的)?心情[：:是]?\s*(.+)$/.exec(text.trim()); if (!m || /(怎麼樣|如何|多少|紀錄|\?|？|嗎)/.test(m[1])) return null;
   const n = /^[1-5](?=$|[\s，,分])/.exec(m[1]), hit = WORDS.find(([, re]) => re.test(m[1])), value = n ? +n[0] : hit?.[0]; if (!value) return null;
   const note = m[1].replace(/^[1-5]分?[\s，,]*/, '').trim(); return { args: { value, ...(note.length > 4 && { note }) }, score: 0.93 };

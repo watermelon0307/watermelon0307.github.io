@@ -2,6 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { search } from '../../core/search.mjs';
 import { canShareWithAI } from '../../core/registry.mjs';
+import { place } from '../../ai/context.mjs';
 import { snapshot, versionsOf, restoreVersion } from '../../core/versions.mjs';
 import { addDays, today, fmtAgo } from '../../core/time.mjs';
 import { mdToBlocks, blocksToMd } from '../../fmt/md.mjs';
@@ -9,6 +10,7 @@ import { diffBlocks, summarizeDiff, blockText } from '../../text/diff.mjs';
 import { createNote, noteFrom, putNote, noteFields, findNote, readNote, nameOf, folderPath, homeOf, ensureFolder, insideOf, cleanTags, typeOf, isSealed, plain, INBOX } from './data.mjs';
 import { backlinksOf, outlinksOf } from './links.mjs';
 import * as ops from './ops.mjs';
+import { askNote, noteArg, notesIn, saysHere } from './which.mjs';
 
 const short = (t, n = 24) => { const s = [...String(t || '')]; return s.length > n ? s.slice(0, n).join('') + '…' : s.join(''); };
 const say = (n) => `「${short(nameOf(n))}」`, open = (n) => '#/notes/' + n.id;
@@ -92,7 +94,7 @@ export const preview = {
   split_note: async (a) => { const { note, blocks } = await readNote(a.id); if (a.blocks?.length) return { text: `會把 ${a.blocks.length} 塊從${say(note)}拆成新的一則` }; const c = ops.splitChoices(blocks), pick = c.find((x) => x.level === a.level) || c[0]; return pick ? { text: `會把${say(note)}拆成 ${pick.titles.length} 則：`, items: pick.titles.map((title) => ({ title })) } : { text: `${say(note)}沒有標題可以照著拆` }; },
   archive_note: async (a) => listed(a.archived === false ? '取消封存' : a.deep ? '深度封存' : '封存')(a),
   delete_note: listed('刪除（移到垃圾桶，30 天內可以放回來）'),
-  restore_version: async (a) => { const note = findNote(a.id), v = (await versionsOf(note.id))[(a.version || 1) - 1]; if (!v) return { text: `${say(note)}沒有更早的版本` }; return { text: `會讓${say(note)}回到 ${fmtAgo(v.at)}的版本`, changes: changesOf({ note, before: note.blocks || [], patch: { title: v.data.title, blocks: v.data.blocks || [] } }) }; }
+  restore_version: async (a) => { const note = findNote(a.id), { v } = await olderOf(note, a.version); if (!v) return { text: `${say(note)}沒有更早的版本` }; return { text: `會讓${say(note)}回到${fmtAgo(v.at)}的版本。現在的內容會先留一份`, changes: changesOf({ note, before: note.blocks || [], patch: { title: v.data.title, blocks: v.data.blocks || [] } }) }; }
 };
 
 export const run = {
@@ -131,22 +133,45 @@ export const run = {
     if (a.deep && a.archived !== false) { await (await import('./pack.mjs')).deepArchive(l.map((n) => n.id)); return { message: `深度封存了 ${l.length} 則`, ids: l.map((n) => n.id) }; }
     if (a.archived === false) { const { wakeUp } = await import('./pack.mjs'); for (const n of l) if (n.packed) await wakeUp(n.id); }
     ops.archive(l.map((n) => n.id), a.archived !== false);
-    return { message: `${a.archived === false ? '取消封存' : '封存'}了 ${l.length === 1 ? say(l[0]) : `${l.length} 則筆記`}`, ids: l.map((n) => n.id) };
+    return { message: `${a.archived === false ? '取消封存' : '封存'}了${l.length === 1 ? say(l[0]) : ` ${l.length} 則筆記`}`, ids: l.map((n) => n.id) };
   },
   async restore_version(a) {
-    const note = findNote(a.id), list = await versionsOf(note.id), v = list[(a.version || 1) - 1];
-    if (!v) throw new Error(list.length ? `只有 ${list.length} 個舊版本。` : `${say(note)}還沒有舊的版本。`);
+    const note = findNote(a.id), { list, v } = await olderOf(note, a.version);
+    if (!v) throw new Error(!list.length ? `${say(note)}還沒有舊的版本。` : a.version ? `只有 ${list.length} 個舊版本。` : `${say(note)}現在和之前的版本一樣，沒有東西要改回去。`);
     await restoreVersion(note.id, v.key);
-    return { message: `${say(note)}回到 ${fmtAgo(v.at)}的版本了`, ids: [note.id], open: open(note), data: list.slice(0, 20).map((x, i) => ({ version: i + 1, at: x.at, reason: x.label || x.reason })) };
+    return { message: `${say(note)}回到${fmtAgo(v.at)}的版本了`, ids: [note.id], open: open(note), data: list.slice(0, 20).map((x, i) => ({ version: i + 1, at: x.at, reason: x.label || x.reason })) };
   },
   async delete_note(a) { const l = refs(a); ops.trash(l.map((n) => n.id)); return { message: `${l.length === 1 ? say(l[0]) : `${l.length} 則筆記`}移到垃圾桶了`, ids: l.map((n) => n.id) }; }
 };
 function folderId(name) { const f = store.peek(name) || store.all('folder').find((x) => x.title === String(name).split(/[/／]/).pop().trim()); if (!f) throw new Error(`沒有叫「${name}」的資料夾。`); return f.id; }
 
+/** 要回到哪一版。最近一份常常是剛打開時留的、內容一模一樣，所以沒指定第幾個時，找第一份真的不一樣的 */
+async function olderOf(note, nth) {
+  const list = await versionsOf(note.id), of = (n) => JSON.stringify([n.title || '', n.blocks || []]), now = of(note); return { list, v: nth ? list[nth - 1] : list.find((x) => of(x.data) !== now) };
+}
+
 // ---------- 沒有模型時，從句子認出要做什麼 ----------
 const QUOTED = '[「『"]?(.+?)[」』"]?';
 const known = (name) => { try { return findNote(name.trim()); } catch { return null; } };
 const one = (m, score, more) => { const n = m && known(m[1]); return n ? { args: { id: n.id, ...more }, score } : null; };
+const FORMAT = { pdf: 'pdf', word: 'docx', docx: 'docx', markdown: 'md', md: 'md', 網頁: 'html', html: 'html', json: 'json' }, KIND = '(PDF|Word|docx|Markdown|md|網頁|HTML|JSON)(?:檔案?|格式)?', PLEASE = /^(?:請|麻煩|幫我|我要|我想)+/;
+const EXPORTS = [new RegExp(`^(?:把|將)?(.{0,40}?)(?:匯出|輸出|另存|存|轉|印|下載)(?:成|為|出)?\\s*(?:一份)?${KIND}$`, 'i'), new RegExp(`^(?:匯出|輸出|列印|印出來?|下載)(?:一下)?(.{1,40}?)(?:(?:成|為|的)\\s*${KIND})?$`, 'i'), /^(?:把|將)(.{1,40}?)(?:匯出|輸出|列印|印)(?:出來)?$/];
+/** 「把今天的筆記匯出成 PDF」「匯出這則筆記」：要說得出是筆記才接，簡報、試算表的匯出不是這一支 */
+async function exportIn(t, ctx) {
+  const s = t.trim().replace(PLEASE, '').replace(/[。！!]$/, ''), m = EXPORTS.map((r) => r.exec(s)).find(Boolean); if (!m) return null;
+  const raw = m[1].trim(), format = FORMAT[m[2]?.toLowerCase()] || (/印/.test(s) ? 'pdf' : ''), often = await notesIn(raw), more = { ...(format && { format }) }, askFormat = !format && { field: 'format', text: '要存成哪一種？', options: [['pdf', 'PDF'], ['docx', 'Word'], ['md', 'Markdown'], ['html', '網頁']].map(([value, label]) => ({ value, label })) }, done = (got, first) => ({ args: { ...got, ...more }, score: 0.93, ask: [first, askFormat].filter(Boolean) });
+  if (often) return often.ids.length ? done({ ids: often.ids }) : ((q) => q && done({}, { ...q, text: `${often.when}還沒有寫筆記，要匯出哪一則？` }))(askNote('id', {}, '匯出'));
+  if (!/筆記/.test(raw) && !saysHere(raw)) { const n = known(raw.replace(/^[「『]|[」』]$/g, '')); return n ? done({ id: n.id }) : null; }
+  const got = await noteArg(raw, 'id', ctx, '匯出'); return !got || (got.ask && !/筆記|[這那]一?[則篇]/.test(raw)) ? null : done(got.args, got.ask?.[0]);
+}
+const BACK = /^(?:把|將)?(.{0,40}?)(?:恢復|還原|回復|回到|退回|改回|變回)(?:到|成|為)?\s*(?:(上上|上|前)(?:一)?個?版本?|之前的(?:版本|樣子|內容)|(?:修改|改)(?:之)?前(?:的(?:版本|樣子))?)(?:的(?:樣子|內容))?$/;
+/** 「恢復上一版」：打開的是筆記就先給看差別，沒打開就問是哪一則。說了名稱的由時光機那一支接，它什麼東西都找得到 */
+async function backIn(t, ctx) {
+  const m = BACK.exec(t.trim().replace(PLEASE, '').replace(/[。！!]$/, '')); if (!m || !(saysHere(m[1]) || /筆記/.test(m[1])) || (!m[1].trim() && otherOpen())) return null;
+  const got = await noteArg(m[1], 'id', ctx, '改回去'); return got && { ...got, args: { ...got.args, ...(m[2] === '上上' && { version: 2 }) }, score: 0.94 };
+}
+/** 眼前打開的是別種東西（文件、畫布…），「上一版」說的就不是筆記 */
+const otherOpen = () => { const o = store.peek(place.peek()?.ids?.[0]); return !!o && o.kind !== 'note'; };
 export const match = {
   create_note: (t) => { const m = /^(?:請|麻煩)?(?:你)?(?:幫我)?(?:記下來|記下|記一下|寫下來?|(?:新增|新建|建立|記|寫|開|做|加)(?:一?[則篇個]|下)?新?的?筆記|新筆記|筆記)[：:，,\s]+([\s\S]+)$/.exec(t); return m ? { args: { text: m[1].trim() }, score: 0.86 } : null; },
   search_notes: (t) => { const m = /^(?:請|幫我)?(?:找|搜尋|搜|查)(?:一下|看看)?(?:我的|有沒有)?(?:筆記(?:裡|中)?(?:的|有)?[：:\s]*(.+)|(?:關於|提到|寫到|有)?(.+?)的筆記)$/.exec(t); return m ? { args: { query: (m[1] || m[2]).trim() }, score: 0.84 } : null; },
@@ -154,5 +179,6 @@ export const match = {
   append_block: (t) => { const m = new RegExp(`^(?:在|幫我在)${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?(?:筆記)?(?:的)?(?:最)?(?:後面|後|裡面|裡)(?:再)?(?:加上|加|補上|補|寫上|寫)[：:，,\\s]*([\\s\\S]+)$`).exec(t), n = m && known(m[1]); return n ? { args: { id: n.id, markdown: m[2].trim() }, score: 0.88 } : null; },
   archive_note: (t) => one(new RegExp(`^(?:把)?(?:封存)?${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記(?:封存(?:起來)?)$`).exec(t) || new RegExp(`^封存${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記$`).exec(t), 0.86),
   delete_note: (t) => one(new RegExp(`^(?:把)?(?:刪掉|刪除)${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記$`).exec(t) || new RegExp(`^把${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記(?:刪掉|刪除)$`).exec(t), 0.86),
-  export_note: (t) => { const m = new RegExp(`^(?:把)?(?:匯出)?${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記(?:匯出|存成|轉成)(?:成)?\\s*(PDF|Word|Markdown|網頁|HTML|JSON)`, 'i').exec(t), n = m && known(m[1]), f = { pdf: 'pdf', word: 'docx', markdown: 'md', 網頁: 'html', html: 'html', json: 'json' }[m?.[2]?.toLowerCase()]; return n && f ? { args: { id: n.id, format: f }, score: 0.88 } : null; }
+  export_note: exportIn,
+  restore_version: backIn
 };

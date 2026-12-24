@@ -13,6 +13,7 @@ const MIN = (t) => { const m = /(\d+|半)\s*(?:個)?\s*(分鐘|分|小時|鐘頭
 // 「放雨聲」「來點咖啡店的聲音，三十分鐘後停」。只說「下雨」不算，要有播放的意思，或本來就是在講聲音
 export function matchPlay(text) {
   const ask = /(播放?|放(?!假|棄|到|在|進|入|鬆|心|學|寒|暑)|來點|來一點|來首|想聽|打開|開啟|開)/.test(text), about = /(白噪音|環境音|背景音|噪音|雨聲|海浪聲|的聲音)/.test(text); if (/停|關掉|關閉|不要/.test(text) && !/(後|之後)(停|關)/.test(text)) return null;
+  if (!about && /(?:窗戶|窗簾|開窗|門|電扇|風扇|冷氣|暖氣|燈|電視|除濕機)/.test(text)) return null;          // 「打開窗戶通風」是真的要去開窗
   const f = findMix(text.replace(/白噪音(?!機)/, (s) => (/(播|放|開)\s*白噪音/.test(text) && text.replace(/[播放開啟打來點\s請幫我一下]/g, '').length <= 3 ? '' : s)), mine()); if (!about && !(ask && f && text.length <= 16)) return null; if (!ask && !/^.{0,4}(白噪音|雨聲|海浪聲)/.test(text)) return null;
   return { args: { ...(f && { sound: f.name }), ...(MIN(text) && { minutes: MIN(text) }) }, score: about ? 0.86 : 0.66 };
 }

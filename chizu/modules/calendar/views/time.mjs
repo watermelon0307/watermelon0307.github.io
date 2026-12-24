@@ -13,6 +13,7 @@ import { PhoneMonth } from '../mini.mjs';
 import { dayWords } from '../layers.mjs';
 import { byDay, Chip, Line, DayNote, Tick, press, toneClass, canMove, isTask, byTouch, itemMenu, dropObjects, planTask, moveAllDay, moveDays, isoAt, hhmm, nowIn, weekName, dayTitle, relDay } from './parts.mjs';
 import { moveEvent } from '../open.mjs';
+import { tightRoads, openRoad } from '../plan/road.mjs';
 
 loadCSS(new URL('../style.css', import.meta.url).href);
 const BASE = '2020-01-01', COUNT = { day: 1, three: 3, week: 7 }, LANES = 3;
@@ -45,6 +46,12 @@ function Shadow({ draft, date, hh }) {
   return html`<div class=${cx('cv-pc cv-draft', i ? toneClass(i) : 'c-new', !seg.head && 'no-head', !seg.tail && 'no-tail')} style=${{ '--own': i?.own || undefined, top: topOf(seg.s, hh), height: tallOf(seg.e - seg.s, hh) + 'px' }}>
     <span><b>${i?.title || draft.title || '新日程'}</b><small>${hhmm(d.s)}–${hhmm(d.e)}</small></span></div>`;
 }
+/** 前後兩件在不同地點又來不及：兩件中間一小條，按一下可以往後挪或提早出發。欄太窄就只寫差多少 */
+function Road({ r, hh, colW }) {
+  const at = (iso) => mins(isoToZoned(iso, calTz()).time), tap = (e) => { e.stopPropagation(); openRoad(e.currentTarget, r); };
+  return html`<button type="button" class=${cx('cv-road', colW < 200 && 'is-slim')} style=${{ top: topOf((at(r.b.startAt) - r.gap + at(r.b.startAt)) / 2, hh) }} title=${r.text} aria-label=${`${r.fromPlace}到${r.toPlace}，${r.text}`} onClick=${tap}><${Icon} n="route" />${colW > 90 && html`<span>${colW < 200 ? `差 ${r.short} 分` : r.text}</span>`}</button>`;
+}
+const roadsIn = (list, date) => tightRoads(list.filter((i) => (i.type === 'event' || i.type === 'block') && i.s != null && !i.wide && i.from === date && i.occ).map((i) => i.occ));
 function Column({ ctx, date, list, hh, colW, draft, tap, now, onTap }) {
   const work = workHours(), low = (22 / hh) * 60, t = tap?.date === date ? tap : null, hole = (i) => draft?.item?.key === i.key;
   const dues = list.filter((i) => i.type === 'due' && i.s != null && i.from === date).map((i) => { const s = Math.min(i.s, 1440 - low); return { item: i, s, e: s + low, due: true }; });
@@ -56,7 +63,7 @@ function Column({ ctx, date, list, hh, colW, draft, tap, now, onTap }) {
   return html`<div class=${cx('cv-col', date === today() && 'is-today', weekday(date) > 5 && 'is-we')} data-date=${date} onClick=${(e) => onTap(e, date)}>
     <${Band} hh=${hh} from=${0} to=${mins(work.start)} c="cv-off" /><${Band} hh=${hh} from=${mins(work.end)} to=${1440} c="cv-off" />
     ${rest.map((r) => html`<${Band} key=${r.id} hh=${hh} from=${mins(r.start)} to=${mins(r.end)} c="cv-rest" text=${covered(r) ? '' : r.label} />`)}
-    ${pieces.map((p) => (p.due ? due(p) : piece(p)))}${now != null && html`<i class="cv-now" style=${{ top: topOf(now, hh) }} />`}<${Shadow} draft=${draft} date=${date} hh=${hh} />
+    ${pieces.map((p) => (p.due ? due(p) : piece(p)))}${!draft && roadsIn(list, date).map((r) => html`<${Road} key=${'road' + r.b.key} r=${r} hh=${hh} colW=${colW} />`)}${now != null && html`<i class="cv-now" style=${{ top: topOf(now, hh) }} />`}<${Shadow} draft=${draft} date=${date} hh=${hh} />
     ${t && html`<button type="button" class="cv-pc cv-draft cv-tap" style=${{ top: topOf(t.min, hh), height: hh - 2 + 'px' }} onClick=${(e) => { e.stopPropagation(); t.add(e.currentTarget); }}><span><b><${Icon} n="plus" />${hhmm(t.min)}</b></span></button>`}</div>`;
 }
 function Head({ ctx, date, one }) {

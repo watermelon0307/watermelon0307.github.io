@@ -40,6 +40,8 @@ export function defineModule(m) {
   (m.captures || []).forEach((c) => defineCapture({ module: m.id, ...c }));
   bump(); return m;
 }
+/** 名字或別名說的是哪個功能；strict：只認正式名稱（「開發票」不是要打開收據箱） */
+export const moduleNamed = (w, { strict = false } = {}) => { const s = String(w || '').trim(); return s ? [...modules.values()].find((m) => !m.hidden && (m.name === s || m.id === s.toLowerCase() || m.alias?.includes(s) || (!strict && m.also?.includes(s)))) || null : null; };
 // 精簡模式只留 core；使用者可以逐一開關（關掉只是收起來，資料都還在）
 export const isOn = (id) => { const m = modules.get(id); if (!m) return false; if (m.required) return true; const v = settings.get('modules.off', []); return !v.includes(id); };
 export const setOn = (id, on) => settings.set('modules.off', (v = []) => (on ? v.filter((x) => x !== id) : [...new Set([...v, id])]));
@@ -66,10 +68,11 @@ export const nameOfId = (id) => { const o = store.peek(id); return o ? titleOf(o
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };
 export const PERM_DEFAULT = { read: 'allow', create: 'allow', update: 'ask', delete: 'ask', share: 'ask', external: 'ask' };
 // { name, title, desc, perm, params(JSON Schema), run(args, ctx)→{ message, data?, ids?, open? }, preview?(args)→文字或變更清單, bulk?(args)→筆數,
-//   over?:'模組'（功能包含那個模組的同名工具，由這一支接手），always?:true（付款、寄信這類：就算設成允許也每次都問）, dry?(args)→這一次只是看看、不會改東西（照「讀取」的權限走）,
+//   over?:'模組'（功能包含那個模組的同名工具，由這一支接手），always?:true（付款、寄信這類：就算設成允許也每次都問）, tick?:true 或 (args)→真假（打勾這種小事：「寫完週報了」是使用者自己說的，照做就好，附復原）, dry?(args)→這一次只是看看、不會改東西（照「讀取」的權限走）,
 //   rich?:['repeat']（這幾個參數也收得下一整組資料，見 schema.mjs）, offline?:true（只給離線規則用，不列給模型）, match?(text, ctx)→null|{ args, score } }
 export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); const had = tools.get(t.name); if (had && had.over === t.module) return; if (had && had.module !== t.module && t.over !== had.module) console.error(`工具 ${t.name} 有兩個模組在用：${had.module}、${t.module}`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
 export const toolList = () => { regSig.value; return [...tools.values()].filter((t) => !t.module || isOn(t.module)); };
+export const isTick = (t, args) => !t.always && (typeof t.tick === 'function' ? !!t.tick(args) : !!t.tick) && (t.bulk?.(args) || 1) <= 5;
 export function permFor(tool, ctx = {}) {
   const t = typeof tool === 'string' ? tools.get(tool) : tool; if (!t) return 'deny';
   if (!ctx.source || ctx.source === 'user') return 'allow';                        // 使用者自己按的按鈕
@@ -96,6 +99,7 @@ export async function runTool(name, args = {}, ctx = {}) {
   const base = { id: shortId(8), tool: name, title: t.title, perm: t.perm, source: ctx.source || 'user', who: ctx.who || null, at: nowISO(), args };
   const dry = !!t.dry?.(args); let perm = permFor(dry ? { ...t, perm: 'read', always: false } : t, ctx);
   if (perm === 'allow' && ctx.source && ctx.source !== 'user' && t.perm !== 'read' && !dry && (t.bulk?.(args) || 1) > 5) perm = 'ask';   // 一次動很多筆，一律先問
+  if (perm === 'ask' && ctx.said && isTick(t, args)) perm = 'allow';           // 使用者自己說做完了：打勾就好，不用再問一次
   if (perm === 'deny') { writeLog({ ...base, ok: false, error: '沒有權限' }); throw new Denied(`「${t.title}」目前不允許自動執行，可以到權限設定打開`); }
   if (perm === 'ask') {
     if (!ctx.confirm) throw new Denied(`「${t.title}」需要你確認才能執行`);

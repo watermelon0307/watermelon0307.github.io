@@ -1,17 +1,19 @@
 // 沒有連上 AI 時，從一句話看出使用者要記帳、查帳還是設預算。
 import { chineseNumber } from '../../nl/index.mjs';
-import { addDays, addMonths, dateOf, endOfMonth, startOfMonth, startOfWeek, today } from '../../core/time.mjs';
+import { addDays, addMonths, dateOf, endOfMonth, nowISO, startOfMonth, startOfWeek, today } from '../../core/time.mjs';
 import { foldText, has } from '../../core/find.mjs';
 import { bills, cats, entries, latest, nameOf, say } from './data.mjs';
-import { ahead, pending } from './plan.mjs';
+import { toPay } from './plan.mjs';
 import { balances } from './sums.mjs';
 import { subs } from '../subs/data.mjs';
 import { serviceOf } from '../subs/services.mjs';
+import { isBill, notYet, readBill, readSub } from './say-due.mjs';
 
 const trim = (t) =>
-  String(t || '')
-    .trim()
-    .replace(/[。！!]+$/, '');
+    String(t || '')
+      .trim()
+      .replace(/[。！!]+$/, ''),
+  nowOf = (ctx) => ctx?.now || nowISO();
 const RANGE = [
   [/今天|今日/, (t) => [t, t]],
   [/昨天|昨日/, (t) => [addDays(t, -1), addDays(t, -1)]],
@@ -71,7 +73,8 @@ function unpriced(t) {
   const { title, category, date, shop } = it;
   return { args: { items: [{ title, date, type: 'out', ...(category && { category }), ...(shop && { shop }) }] }, score: 0.7, ask: [{ field: 'items.0.amount', type: 'number', text: `「${title}」花了多少？` }] };
 }
-export function log(text) {
+export function log(text, ctx) {
+  if (notYet(trim(text)) || /下一?次.{0,8}扣|續訂|試用/.test(text)) return null; // 錢還沒出去：帳單、訂閱、待辦會接
   const t = trim(text),
     r = say(t.replace(/^(?:請|幫我|麻煩)*(?:記帳|記一筆|記下|記一下)[：:，,\s]*/, '')),
     score = /^(?:請|幫我|麻煩)*(?:記帳|記一筆)/.test(t) && r.items.length ? 0.96 : r.score;
@@ -116,21 +119,42 @@ export function left(text) {
 }
 export function due(text) {
   const s = trim(text);
-  return /(?:接下來|這個?月|下個?月|最近|快|這週|下週).{0,8}(?:扣款|扣錢|要繳|要付|該繳|繳什麼|帳單)|(?:繳|付)(?:了|過)?(?:嗎|沒有?)$|有(?:什麼|哪些)(?:要繳|要付|帳單|扣款)|(?:什麼|哪些).{0,4}(?:快|要)扣款/.test(
-    s
-  )
-    ? { args: { days: /這週|下週/.test(s) ? 14 : 30 }, score: 0.92 }
-    : null;
+  if (readBill(s, nowISO())) return null; // 「瓦斯費 800 下週五前要繳」是在說一張帳單，不是在問
+  const list =
+      /(?:接下來|這個?月|下個?月|最近|快|這週|下週).{0,8}(?:扣款|扣錢|要繳|要付|該繳|繳什麼|帳單)|(?:繳|付)(?:了|過)?(?:嗎|沒有?)$|有(?:什麼|哪些)(?:要繳|要付|帳單|扣款)|(?:什麼|哪些).{0,4}(?:快|要)扣款/,
+    when = /(?:什麼時候|哪[一]?天|幾號|何時).{0,6}(?:要?繳|要付|該付|扣款|到期)|(?:繳|扣款|繳費期限).{0,4}(?:什麼時候|哪[一]?天|幾號|何時)|(?:要|該)(?:繳|付)多少|多少.{0,3}要[繳付]/;
+  return list.test(s) || (when.test(s) && isBill(s)) ? { args: { days: /這週|下週/.test(s) ? 14 : 30 }, score: 0.92 } : null;
 }
-/** 「房租繳了」「電話費付了 499」：真的有這一筆在等才接，不然就是在說別的事 */
+/** 「電費 1,250 元，1/5 前要繳」「水費還沒繳」「電話費帳單來了」：錢還沒出去，記成有期限的帳單 */
+export function unpaid(text, ctx) {
+  const r = readBill(trim(text), nowOf(ctx));
+  if (!r) return null;
+  const card = /信用卡|^卡費$/,
+    items = r.items.map((i) => ({ title: i.title, ...(i.amount && { amount: i.amount }) })),
+    one = items.length === 1,
+    [{ title }] = items;
+  if (one && title && serviceOf(title)?.url) return null; // 線上服務是訂閱
+  const ask = [
+    ...(one && !title ? [{ field: 'title', text: '是什麼的帳單？' }] : []),
+    ...(r.next ? [] : [{ field: 'next', type: 'date', text: `${one ? (title ? `「${title}」` : '這張帳單') : '這幾筆'}最晚哪天要付？` }])
+  ];
+  return {
+    args: { ...(one ? { ...(title && { title }), ...(items[0].amount && { amount: items[0].amount }), ...(card.test(title) && { type: 'transfer' }) } : { items }), cycle: 'once', ...(r.next && { next: r.next }) },
+    score: 0.955,
+    ...(ask.length && { ask })
+  };
+}
+/** 「房租繳了」「電話費付了 499」「剛繳完電費」：真的有這一筆在等才接，不然就是在說別的事 */
 export function paid(text) {
   const s = trim(text),
     price = /([\d,]+(?:\.\d+)?)\s*(?:元|塊)?(?!\s*[\d,.月日號期])/.exec(s),
-    m = /^(?:我|已經|把)*(.{1,20}?)\s*(?:已經)?(?:[繳付扣匯領](?:掉|完|好|過|清|到)?了|(?:入帳|進帳)了?)$/.exec((price ? s.replace(price[0], ' ') : s).trim());
+    said = (price ? s.replace(price[0], ' ') : s).replace(/[，,\s]+/g, ' ').trim(),
+    m =
+      /^(?:我|已經|把|剛剛?|今天)*(.{1,20}?)\s*(?:已經)?(?:[繳付扣匯領](?:掉|完|好|過|清|到)?了|已[繳付]清?|(?:入帳|進帳)了?)$/.exec(said) || /^(?:我|已經|剛剛?|剛才|今天)*[繳付匯](?:掉|完|好|清)?了?\s*(\S{2,16}?)了?$/.exec(/了|完|剛|已經/.test(said) ? said : '');
   if (!m) return null;
   const name = m[1].trim(),
-    hit = [...pending(), ...ahead(60)].find((d) => d.title.includes(name) || name.includes(d.title));
-  return hit ? { args: { title: hit.title, ...(price && { amount: amountIn(price[1]) }) }, score: 0.96 } : null;
+    hit = toPay().find((d) => d.title.includes(name) || name.includes(d.title));
+  return hit ? { args: { title: hit.title, ...(price && { amount: amountIn(price[1]) }) }, score: 0.96, ...(!price && !hit.amount && { ask: [{ field: 'amount', type: 'number', text: `「${hit.title}」這次多少錢？` }] }) } : null;
 }
 /** 說的是哪一筆：「昨天的全聯」「剛剛那筆」。真的記過才算，不然是在講別的事 */
 function recall(said) {
@@ -201,45 +225,62 @@ const nameLeft = (s) =>
     .replace(/[，,\s]+/g, ' ')
     .replace(/^(?:\s|都?要|固定|我|繳|付)+(?=\S{2})|(?:\s|都?要|固定|繳|付|是)+$/g, '')
     .trim();
-export function subscribe(text) {
-  const s = trim(text),
-    known = EVERY.test(s) && serviceOf(nameLeft(s)) && ['', s], // 「Netflix 每個月 390」沒說訂閱也知道
-    m =
-      /^(?:請|幫我|我)*(?:新增|加入?|記下|記一個)?(?:一個)?訂閱(?:了)?[：:，,\s]*(.+)$/.exec(s) || /^(.+?)(?:的)?訂閱[，,\s]*((?:每|一個?月|月|年).*\d.*)$/.exec(s) || known;
-  if (!m || /什麼|哪些|多少|取消|清單|改成|漲/.test(s)) return null;
-  const rest = [m[1], m[2]].filter(Boolean).join(' '),
-    amount = amountIn(rest),
-    cycle = cycleIn(rest),
-    title = nameLeft(rest);
-  return title && amount
-    ? { args: { title, amount, ...(cycle && { cycle }) }, score: 0.94 }
-    : title && title.length < 30
-      ? { args: { title }, score: 0.7, ask: [{ field: 'amount', text: `「${title}」一次扣多少錢？` }] }
-      : null;
+const NOT_SUB = /[?？]|嗎$|什麼|哪些|多少|怎麼|取消|退訂|清單|改成|[漲降]|電子報|行事曆|日曆|頻道|rss|podcast|https?:/i;
+/** 「訂閱 Netflix 390 每月 5 號扣款」「Disney+ 試用到 1/10」「Notion 每年 3/1 續訂」 */
+export function subscribe(text, ctx) {
+  const s = trim(text);
+  if (NOT_SUB.test(s) || /(?:扣|扣款|續訂)了/.test(s)) return null;
+  const x = readSub(s, nowOf(ctx)),
+    timed = /扣款|續訂|續約|試用|每次扣/.test(s) || !!x.cycle;
+  if (!x.title || x.title.length > 30) return null;
+  const said = /訂閱/.test(s) || (/訂了/.test(s) && !!x.cycle) || (timed && !!serviceOf(x.title)) || (/下一?次.{0,8}扣|續訂|試用/.test(s) && !isBill(x.title) && (!!x.amount || !!x.trial_until));
+  if (!said) return null;
+  return x.amount ? { args: x, score: 0.94 } : { args: x, score: /試用|扣款|續訂/.test(s) ? 0.9 : 0.7, ask: [{ field: 'amount', type: 'number', text: `「${x.title}」${x.trial_until ? '試用完' : ''}一次扣多少錢？` }] };
 }
+const QUIT = '取消|退訂|退掉|停掉|停止|停訂';
+/** 想退掉：「取消 Netflix 訂閱」「退訂 Netflix」「把 Netflix 停掉」「Netflix 不續訂了」。已經退掉的在 resub */
 export function quit(text) {
+  const s = trim(text).replace(/^(?:請|麻煩|幫我|我|想要?|要|打算|準備)+/, ''),
+    m =
+      new RegExp(`^(?:${QUIT}|不要再?)(?:訂閱)?\\s*(.+?)(?:的)?(?:訂閱|會員|自動續訂|續訂)?$`).exec(s) ||
+      new RegExp(`^(?:把|將)?(.+?)(?:的)?(?:訂閱|會員)?\\s*(?:不(?:想|要|打算)?(?:再|繼續)?(?:訂閱?|續訂|續約|續)了?|(?:我)?(?:想要?|要)?(?:${QUIT})(?:訂閱)?)$`).exec(s);
+  if (!m || /^了|了$/.test(m[1])) return null;
+  const hit = subOf(m[1]);
+  return hit ? { args: { title: hit.title, wants_out: true }, score: 0.95 } : null;
+}
+/** 訂閱簿裡沒有的服務說要退訂，或是問某一個：給得出價錢、扣款日、怎麼取消 */
+export function oneSub(text) {
   const s = trim(text),
-    m = /^(?:我)?想(?:要)?(?:取消|退掉|停掉)(?:訂閱)?\s*(.+?)(?:的?訂閱|了)?$/.exec(s) || /^(?:我)?(.+?)(?:不(?:想)?(?:再)?(?:訂|續訂)了?|想取消(?:訂閱)?)$/.exec(s);
-  const hit = m && subOf(m[1]);
-  return hit ? { args: { title: hit.title, wants_out: true }, score: 0.94 } : null;
+    m = /^(?:請問|我的|我)?(.{2,24}?)(?:的)?(?:訂閱|會員)?\s*(?:是|要|會|在|的|下一?次)*(?:什麼時候|哪天|幾號|何時)(?:要|會)?(?:扣款?|續訂|到期)|^(?:請問|我)?(?:要)?(?:怎麼|如何)(?:取消|退訂|退掉)(?:訂閱)?\s*(.{2,24}?)(?:的)?(?:訂閱|會員)?$|^(.{2,24}?)(?:的)?(?:訂閱|會員)?(?:要)?(?:怎麼|如何)(?:取消|退訂|退掉)$|^(?:取消|退訂|停掉)(?:訂閱)?\s*(.{2,24}?)(?:的)?(?:訂閱|會員)?$/.exec(s.replace(/[?？]$/, '')),
+    name = m && (m[1] || m[2] || m[3] || m[4]).trim();
+  if (!name) return null;
+  const hit = subOf(name) || (serviceOf(name)?.url && /訂|會員|取消|退/.test(s) ? { title: name } : null);
+  return hit ? { args: { title: hit.title }, score: 0.93 } : null;
 }
 function subOf(said) {
   const q = foldText(said.trim());
   return q && subs().find((x) => !x.off && (foldText(x.title).includes(q) || q.includes(foldText(x.title))));
 }
-/** 一個訂閱變了：想取消、已經取消、價錢變了。說「那筆、昨天的」是在改舊帳，不是改訂閱 */
-export function resub(text) {
+/** 一個訂閱變了：想取消、已經取消、價錢變了、扣款日換了。說「那筆、昨天的」是在改舊帳，不是改訂閱 */
+export function resub(text, ctx) {
   const s = trim(text),
     out = quit(text);
-  if (out || /那[一]?筆|剛剛|昨天|前天|今天/.test(s)) return out;
-  const gone = /^(.+?)(?:的?訂閱)?(?:已經)?(?:取消|停掉|退掉|退訂)了$/.exec(s),
+  if (out || /那[一]?筆|剛剛|昨天|前天|今天/.test(s) || /[?？]|嗎$|什麼|哪天|幾號|多少/.test(s)) return out;
+  const gone = /^(?:我)?(.+?)(?:的?訂閱)?(?:已經)?(?:取消|停掉|退掉|退訂)了$/.exec(s) || /^我?(?:已經)?(?:取消|退訂|停掉|退掉)了\s*(.+?)(?:的?訂閱)?(?:了)?$/.exec(s),
     price = /^(?:把|將)?(.+?)(?:的?訂閱|的?月費|的?年費)?\s*(?:(?:漲價?|降價?|改|變)(?:到|成|為)\s*(?:每個?月|一個月|每年|一年)?|每個?月|一個月|每年|一年)\s*([\d,.]+)\s*(?:元|塊)?$/.exec(s),
     hit = subOf((gone || price)?.[1] || '');
-  if (!hit || (price && !gone && amountIn(price[2]) === hit.amount)) return null;
+  if (!hit) return gone || price ? null : moved(s, ctx);
+  if (price && !gone && amountIn(price[2]) === hit.amount) return null;
   return { args: { title: hit.title, ...(gone ? { state: 'off' } : { amount: amountIn(price[2]) }) }, score: 0.96 };
 }
+/** 「Netflix 改成每月 5 號扣款」「Netflix 下次 12/28 扣款」：已經在訂閱簿裡的，就是改它的日子 */
+function moved(s, ctx) {
+  if (!/扣款|續訂|試用/.test(s) || /了$/.test(s)) return null;
+  const x = readSub(s.replace(/改成|改到|改為/, ' '), nowOf(ctx)),
+    hit = x.title && subOf(x.title),
+    patch = hit && Object.fromEntries(['next', 'cycle', 'amount', 'trial_until'].filter((k) => x[k] && x[k] !== hit[k === 'trial_until' ? 'trial' : k]).map((k) => [k, x[k]]));
+  return patch && Object.keys(patch).length ? { args: { title: hit.title, ...patch }, score: 0.96 } : null;
+}
 export function listSubs(text) {
-  return /(?:有|訂了|訂閱了)(?:哪些|什麼).{0,4}(?:訂閱|會員)?$|訂閱(?:清單|有哪些|花多少|一個月多少|總共多少)|(?:哪些|什麼)訂閱/.test(trim(text)) && /訂/.test(text)
-    ? { args: {}, score: 0.92 }
-    : null;
+  return /(?:有|訂了|訂閱了)(?:哪些|什麼).{0,4}(?:訂閱|會員)?$|訂閱(?:清單|有哪些|花多少|一個月多少|總共多少)|(?:哪些|什麼)訂閱/.test(trim(text)) && /訂/.test(text) ? { args: {}, score: 0.92 } : oneSub(text);
 }

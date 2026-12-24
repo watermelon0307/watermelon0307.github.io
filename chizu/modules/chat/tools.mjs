@@ -1,8 +1,9 @@
 // 芝芝自己用的工具：找工具、問使用者、全站搜尋、讀內容、開畫面、記住事情、請其他助手幫忙、復原。
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { tools, toolList, commandList, runTool, kinds, kindInfo, titleOf, routeOf, canShareWithAI, PERMS, modules } from '../../core/registry.mjs';
-import { find } from '../../core/search.mjs';
+import { tools, toolList, commandList, runTool, kinds, kindInfo, titleOf, routeOf, canShareWithAI, PERMS, modules, moduleNamed } from '../../core/registry.mjs';
+import { find, findable } from '../../core/search.mjs';
+import { foldText, same } from '../../core/find.mjs';
 import { go } from '../../core/router.mjs';
 import { shortId } from '../../core/id.mjs';
 import { nowISO } from '../../core/time.mjs';
@@ -17,6 +18,19 @@ const S = (title, extra) => ({ type: 'string', title, ...extra }), obj = (proper
 const talker = (ctx) => { const p = ctx.session && personaRaw(ctx.session.persona.peek()); return p && scoped(p) ? p : null; };
 const brief = (o) => ({ id: o.id, 種類: kindInfo(o.kind).name, 標題: titleOf(o), 時間: kindInfo(o.kind).when?.(o) || undefined, 標籤: o.tags?.length ? o.tags : undefined, 更新: o.updatedAt?.slice(0, 16) });
 
+// 「打開遊戲開發計畫」：名字一樣的優先，再來是名字裡有這幾個字的。說「看、開」這種平常也會說的，要一字不差、而且是一打開就看的東西（「看沙丘」是要去看電影）
+const PLACES = new Set(['project', 'note', 'collection', 'canvas', 'wall', 'board', 'space', 'sheet', 'slides', 'deck', 'dashboard', 'flow', 'app', 'manuscript', 'story', 'calendar', 'folder', 'filebox', 'form', 'site', 'research']);
+function namedThing(w, loose) {
+  if (w.length < 2) return []; const all = store.everything().filter((o) => findable(o) && o.kind !== 'chat' && o.kind !== 'inbox' && (loose || PLACES.has(o.kind)) && routeOf(o)), hit = all.filter((o) => same(titleOf(o), w)); if (hit.length || !loose) return hit;
+  const s = foldText(w); return all.filter((o) => foldText(titleOf(o)).includes(s));
+}
+function matchOpen(text) {
+  const m = /^(?:請|幫我|麻煩|芝芝)*(打開|開啟|切到|切換到|帶我去|顯示|看看|看一下|看|開|去|到)\s*[「『《]?(.+?)[」』》]?(?:頁面|畫面|功能|這一?頁)?[。.！!]?$/.exec(text.trim()); if (!m) return null;
+  const w = m[2].trim(), sure = m[1].length > 1 && !m[1].startsWith('看'), page = !m[1].startsWith('看') && moduleNamed(w, { strict: !sure }); if (page) return { args: { page: page.id }, score: 0.97 }; if (/^[去到]$/.test(m[1])) return null;
+  const list = namedThing(w, sure).slice(0, 6), one = list.length === 1 || (list[0] && same(titleOf(list[0]), w) && !(list[1] && same(titleOf(list[1]), w))); if (!list.length) return null;
+  return one ? { args: { id: list[0].id }, score: 0.95 } : { args: {}, score: 0.9, ask: [{ field: 'id', text: '要打開哪一個？', options: list.map((o) => ({ label: `${titleOf(o)}（${kindInfo(o.kind).name}）`, value: o.id })) }] };
+}
+
 export const chatTools = [
   { name: 'find_tools', title: '找工具', quiet: true, perm: 'read', desc: '現有工具做不到時，用一句話描述想做的事，找出其他可以用的工具與它們的參數。找到後用 use_tool 執行。', params: obj({ need: S('想做的事') }, ['need']),
     run: ({ need }, ctx) => { const list = rankTools(need, toolList().filter((t) => t.name !== 'find_tools' && t.name !== 'use_tool')).slice(0, 8); return { message: list.length ? `找到 ${list.length} 個工具` : '沒有找到合適的工具', data: list.map((t) => ({ name: t.name, 用途: `${t.title}：${t.desc}`, 權限: PERMS[t.perm], params: t.params })) }; } },
@@ -30,7 +44,7 @@ export const chatTools = [
     run({ id }, ctx) { const o = store.peek(id); if (!o || o.deletedAt) throw new Error('找不到這一筆'); if (ctx.source !== 'user' && !canShareWithAI(o)) throw new Error('這一筆設了密碼或屬於私密資料，沒有開放給 AI'); const who = talker(ctx); if (who && !inScope(who, o)) throw new Error(`這一筆不在「${who.title}」的知識範圍裡`); return { message: titleOf(o), ids: [id], sources: [{ id, title: titleOf(o) }], data: objectText(o, 12000) }; } },
   { name: 'open_page', title: '打開畫面', core: true, perm: 'read', keywords: '打開 開啟 切到 帶我去 顯示', desc: '打開某個功能的畫面，或打開某一筆內容。page 填功能代號，id 填內容編號，二選一。', params: obj({ page: S('功能代號'), id: S('內容編號') }),
     run({ page, id }) { const o = id && store.peek(id), h = o ? routeOf(o) : page && modules.has(page.split('/')[0]) ? '#/' + page : null; if (!h) throw new Error(`沒有這個畫面。可用的有：${[...modules.values()].filter((m) => !m.hidden).map((m) => `${m.id}（${m.name}）`).join('、')}`); go(h); return { message: `已打開${o ? `「${titleOf(o)}」` : modules.get(page.split('/')[0]).name}`, open: h }; },
-    match(text) { const m = /^(?:請|幫我)?(?:打開|開啟|開|切到|切換到|去|到|帶我去|顯示)\s*(.+?)(?:頁面|畫面|功能)?[。.！!]?$/.exec(text.trim()); if (!m) return null; const w = m[1].trim(), hit = [...modules.values()].find((x) => !x.hidden && (x.name === w || x.id === w.toLowerCase() || x.alias?.includes(w))); return hit ? { args: { page: hit.id }, score: 0.97 } : null; } },
+    brief: (a) => (a.id ? `打開「${titleOf(store.peek(a.id) || {})}」` : `打開${modules.get(String(a.page || '').split('/')[0])?.name || '畫面'}`), match: matchOpen },
   { name: 'use_feature', title: '打開功能', perm: 'read', offline: true, desc: '打開一個功能的畫面或小視窗（指令）。', params: obj({ id: S('指令代號'), title: S('功能名稱') }, ['id']), brief: (a) => a.title || '打開一個功能',
     async run({ id }) { const c = commandList().find((x) => x.id === id); if (!c) throw new Error('這個功能現在沒有打開，到應用中心開啟就能用。'); await c.run(); return { message: `打開了「${c.title}」` }; } },
   { name: 'use_skill', title: '讀技能', perm: 'read', desc: '讀取一個技能的完整做法，然後照著做。', params: obj({ name: S('技能名稱'), file: S('附檔名稱（要讀附檔才填）') }, ['name']), run({ name, file }) { const r = readSkill(name, file); return { message: `已讀「${r.skill.title}」${file ? '的附檔' : ''}`, data: r.text }; },

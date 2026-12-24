@@ -162,26 +162,28 @@ export const tools = [
   },
   {
     name: 'add_bill',
-    title: '新增固定收支',
+    title: '新增固定收支與帳單',
     perm: 'create',
     icon: 'repeat',
-    keywords: '房租 水電 電話費 薪水 每個月 固定',
-    desc: '每隔一段時間固定要付或會收到的錢，例如房租、電話費、薪水。到了那天會請使用者確認，不會自動記帳。軟體或影音的會員用 add_subscription。',
-    params: P(
-      {
-        title: S('名稱'),
-        amount: N('金額；每次不一樣就不填', { minimum: 0 }),
-        type: S('out 支出、in 收入', { enum: ['out', 'in'] }),
-        cycle: S('多久一次', { enum: ['week', 'week2', 'month', 'month2', 'quarter', 'half', 'year'] }),
-        next: D('下一次'),
-        category: S('分類'),
-        account: S('帳戶'),
-        remind_days: N('提前幾天提醒', { minimum: 0, maximum: 30 })
-      },
-      ['title']
-    ),
-    brief: (a) => [a.title, a.amount].filter(Boolean).join(' '),
-    match: say('recurring'),
+    keywords: '房租 水電 電話費 薪水 每個月 固定 還沒繳 要繳 帳單來了 期限',
+    desc: '還沒付、之後要付的錢：每隔一段時間固定的（房租、電話費、薪水），或只有這一次的帳單（「電費 1250 元 1/5 前要繳」用 cycle=once，next 填最晚哪天）。到期前會提醒，到了那天請使用者確認，不會自動記帳。已經付掉的用 log_expense；軟體或影音的會員用 add_subscription。',
+    params: P({
+      title: S('名稱'),
+      amount: N('金額；每次不一樣或還不知道就不填', { minimum: 0 }),
+      type: S('out 支出、in 收入、transfer 轉帳（繳信用卡）', { enum: ['out', 'in', 'transfer'] }),
+      cycle: S('多久一次；once 是只有這一次', { enum: ['once', 'week', 'week2', 'month', 'month2', 'quarter', 'half', 'year'] }),
+      next: D('下一次；只有一次的就是最晚哪天'),
+      category: S('分類'),
+      account: S('帳戶'),
+      remind_days: N('提前幾天提醒', { minimum: 0, maximum: 30 }),
+      items: L('同一天要付的好幾筆', P({ title: S('名稱'), amount: N('金額', { minimum: 0 }) }, ['title']))
+    }),
+    brief: (a) => (a.items?.length ? a.items.map((i) => [i.title, i.amount].filter(Boolean).join(' ')).join('、') : [a.title, a.amount].filter(Boolean).join(' ')),
+    bulk: (a) => a.items?.length || 1,
+    match: async (t, ctx) => {
+      const m = await import('./match.mjs');
+      return m.recurring(t, ctx) || m.unpaid(t, ctx);
+    },
     run: run('addBill')
   },
   {

@@ -223,10 +223,12 @@ function readStart(w, env, { title, prev, kind }, out) {
 function applyRule(out, rule, w, env, time, { kind, title }) {
   const loose = w.excepts?.length ? applyExcept(rule, w.excepts, env.today, env) : { rule, skipped: [] };
   const unknown = w.repeat?.need === 'date';
-  const first = unknown ? null : firstTime(loose.rule, w, env, time ? time.min % DAY : isPast(w, env) ? 0 : null);
+  let first = unknown ? null : firstTime(loose.rule, w, env, time ? time.min % DAY : isPast(w, env) ? 0 : null);
+  const gone = w.excepts?.length && first ? applyExcept(rule, w.excepts, first, env).skipped : [];
+  if (gone.includes(first)) first = datesBetween(loose.rule, first, first, addMonths(first, 36), env).find((d) => !gone.includes(d)) ?? first; // 第一次剛好是不要的那天，就從真的會有的那次開始
   out.recurrence = limitRule(loose.rule, w, first ?? env.today, env);
   out.date = first && time && time.min >= DAY ? addDays(first, 1) : first;
-  out.exceptionDates = w.excepts?.length && first ? applyExcept(rule, w.excepts, first, env).skipped : [];
+  out.exceptionDates = gone.filter((d) => d > first);
   const ask = repeatAsk({ ...w, weekend: first && addDays(first, 7 - weekday(first)) }, out.recurrence);
   if (ask) out.asks.push(ask);
   if (unknown) out.asks.push({ field: 'date', text: '是哪一天？', options: [] });

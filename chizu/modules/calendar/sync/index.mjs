@@ -21,7 +21,7 @@ function Page({ args, close }) {
   const out = (kind) => () => { close(); openExtra(kind); };
   return html`<div class="cm-panel">${list.length > 0 && html`<div class="cm-links">${list.map((l) => html`<${LinkRow} key=${l.id} link=${l} />`)}</div>`}
     <section class="cm-sec"><h4>加入日曆</h4><${List}><${Row} icon="rss" title="訂閱網址" sub="對方公開的日曆，有更新會跟著變" onClick=${() => setView('feed')} /><${Row} icon="calendar-sync" title="Google 日曆、CalDAV" sub="兩邊互相更新，也能接 iCloud" onClick=${() => setView('account')} /><${Row} icon="file-up" title="匯入 .ics 檔" sub="加進來一次，之後不會跟著變" onClick=${out('import')} /></${List}></section>
-    <section class="cm-sec"><h4>帶出去</h4><${List}><${Row} icon="file-down" title="匯出 .ics 檔" sub="加進手機行事曆，芝芝關著也會響" onClick=${out('export')} /></${List}></section></div>`;
+    <section class="cm-sec"><h4>帶出去</h4><${List}><${Row} icon="file-down" title="匯出 .ics 檔" sub="傳給別人，或加進自己手機的行事曆" onClick=${out('export')} /></${List}></section></div>`;
 }
 
 function LinkRow({ link: l }) {

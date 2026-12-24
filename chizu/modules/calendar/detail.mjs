@@ -4,7 +4,7 @@ import { store } from '../../core/store.mjs';
 import { titleOf, iconOf } from '../../core/registry.mjs';
 import { calTz, occurrenceByKey, editEvent, setTaskDone, isTaskOpen } from '../../core/agenda.mjs';
 import { today, diffDays, addDays, addMinutes, diffMinutes, startOfWeek, fmtDuration } from '../../core/time.mjs';
-import { Icon, IconBtn, Btn, Chip, Cat, Check, Note, Clamp, MonthCal, Relations, addLink, openObject, popover, dialog, menu, toast, lightbox, download, copyText, useNow, useAsync, isPhone, cx } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Chip, Cat, Check, Note, Clamp, MonthCal, Relations, addLink, openObject, popover, dialog, menu, toast, lightbox, download, useNow, useAsync, isPhone, cx } from '../../core/ui.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { zonedToISO } from '../../cal/tz.mjs';
 import { openEdit, openPlan, openExtra, moveEvent, removeEvent, occOf, keyOf, isSeries } from './open.mjs';
@@ -13,6 +13,8 @@ import { CATS } from './create/draft.mjs';
 import { factsOf, templateOf } from './create/templates.mjs';
 import { zoneName } from './create/zones.mjs';
 import { sayDay, sayRepeat, sayRemind, sayStart, saySpan, localDay, localTime, STATUS } from './create/words.mjs';
+import { roadWord } from './plan/road.mjs';
+import { sayRange } from './plan/range.mjs';
 
 export function openDetail(o, anchor) {
   if (!o || typeof o === 'string') { toast('這個日程已經不在了。', { tone: 'warn' }); return Promise.resolve(); }
@@ -48,10 +50,11 @@ function Card({ k, close }) {
     ${(s === 'done' || s === 'cancelled') && !locked && html`<div class="cm-over"><${Icon} n=${s === 'done' ? 'circle-check' : 'calendar-x'} /><span>${s === 'done' ? '這件做完了' : '這一次取消了'}</span><${Btn} size="s" onClick=${() => reopen(o)}>${s === 'done' ? '還沒完成' : '恢復'}</${Btn}></div>`}
     ${locked && html`<${Note}>這是訂閱來的日程，不能直接改。要改的話，先用「更多」複製一份。</${Note}>`}
     <div class="cm-facts">
-      ${ev.location && html`<${Fact} icon="map-pin" end=${html`<a class="cm-go" href=${mapURL(ev.location)} target="_blank" rel="noopener noreferrer">地圖</a>`}>${ev.location}</${Fact}>`}
+      ${ev.location && html`<${Fact} icon="map-pin" end=${html`<a class="cm-go" href=${mapURL(ev.location)} target="_blank" rel="noopener noreferrer">地圖</a>`} sub=${ev.travelMinutes ? roadWord(ev.travelMinutes) : ''}>${ev.location}</${Fact}>`}
       ${ev.url && html`<${Fact} icon="video" end=${html`<a class="cm-go" href=${ev.url} target="_blank" rel="noopener noreferrer">加入</a>`}><span class="cm-cut">${ev.url.replace(/^https?:\/\//, '')}</span></${Fact}>`}
       ${ev.participants?.length > 0 && html`<${Fact} icon="users">${ev.participants.map((p) => p.name + ({ yes: '（會來）', no: '（不能來）', maybe: '（不一定）' }[p.reply] || '')).join('、')}</${Fact}>`}
       ${facts.length > 0 && html`<${Fact} icon=${templateOf(ev.template)?.icon || 'list'}><dl class="cm-dl">${facts.map((f) => html`<div key=${f.id}><dt>${f.label}</dt><dd>${f.value}</dd></div>`)}</dl></${Fact}>`}
+      ${ev.flexibility !== 'fixed' && sayRange(ev.constraints) && s !== 'done' && html`<${Fact} icon="move">可以挪到 ${sayRange(ev.constraints)}</${Fact}>`}
       ${ev.reminders?.length > 0 && s !== 'done' && html`<${Fact} icon="bell">${ev.reminders.map((r) => sayRemind(r.offsetMinutes) + (r.text ? `「${r.text}」` : '')).join('、')}</${Fact}>`}
       ${ev.description && html`<${Fact} icon="notepad-text"><${Clamp} lines=${5}>${ev.description}</${Clamp}></${Fact}>`}
       ${ev.dependsOn?.length > 0 && html`<${Waiting} ev=${ev} />`}
@@ -82,7 +85,7 @@ function moreMenu(o, { close, locked, moved }) {
   const ev = o.event, out = (fn) => () => { close(); fn(); }, x = (kind, args) => out(() => openExtra(kind, { event: o, ...args })), next = nextInChain(ev);
   return [
     !locked && { label: '移到別天', icon: 'calendar-arrow-down', run: async () => moved(await moveDay(o)) }, { label: '複製', icon: 'copy', run: x('copy') },
-    { label: '加進手機行事曆', icon: 'smartphone', hint: '芝芝關著也會響', run: x('export') }, { label: '分享', icon: 'share-2', sub: [{ label: '分享卡', icon: 'image', run: x('card') }, { label: 'QR 圖', icon: 'qr-code', run: x('qr') }, { label: '複製文字', icon: 'clipboard', run: async () => { const { eventCardText } = await import('../../cal/index.mjs'); await copyText(eventCardText(ev, {})); toast('已複製'); } }, { label: '投票選時間', icon: 'vote', run: x('vote') }] },
+    { label: '加進手機行事曆', icon: 'smartphone', hint: '芝芝關著也會響', run: x('export', { full: true }) }, { label: '分享', icon: 'share-2', sub: [{ label: '分享卡', icon: 'image', run: x('card') }, { label: 'QR 圖', icon: 'qr-code', run: x('qr') }, { label: '複製文字', icon: 'clipboard', run: async () => (await import('./extras/who.mjs')).copyShare(o) }, { label: '投票選時間', icon: 'vote', run: x('vote') }] },
     !locked && { label: '準備與安排', icon: 'package', sub: [{ label: '準備包', icon: 'package', hint: '把用得到的收在一起', run: x('pack') }, { label: '疊在一起', icon: 'layers', hint: '順路或同時做的事收成一疊', run: x('stack') }, ev.flexibility === 'tentative' && { label: '確定下來', icon: 'calendar-check', run: () => { editEvent(o, { flexibility: 'fixed', busy: 'busy' }, { scope: 'all', label: '確定日程' }); toast('已確定，會擋住這段時間', { undo: true }); } }, { label: '轉成待辦', icon: 'list-checks', run: () => { const t = store.create('task', { title: titleOf(ev), plannedAt: o.allDay ? null : o.startAt, due: localDay(o.startAt), estimate: o.allDay ? null : diffMinutes(o.startAt, o.endAt), links: [{ to: ev.id, rel: '來源' }] }, { label: '轉成待辦' }); toast(`已加到待辦「${titleOf(t)}」`, { undo: true }); } }].filter(Boolean) },
     next && { label: `接著：${titleOf(next.event)}`, icon: 'git-branch', run: out(() => openDetail(next)) }, !locked && { label: '歷史', icon: 'history', hint: '看改過什麼、回到以前', run: x('history') }, '-',
     !locked && { label: isSeries(ev) ? '刪除…' : '刪除', icon: 'trash-2', danger: true, run: async () => { if (await removeEvent(o)) close(); } }

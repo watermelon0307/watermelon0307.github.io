@@ -27,6 +27,8 @@ function offDays(year) {
   years.set(year, off);
   return off;
 }
+/** 國定假日或補假（不含一般週末）。 */
+export const isDayOff = (date) => offDays(+date.slice(0, 4)).has(date);
 /** 這個假日前後連在一起的休假 → { from, to }；沒有連著就是當天。 */
 export function longHoliday(date) {
   const isOff = (d) => isWeekend(d) || offDays(+d.slice(0, 4)).has(d);

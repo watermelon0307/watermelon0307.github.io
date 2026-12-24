@@ -1,6 +1,6 @@
 // 芝芝用的記帳工具。每一個都回一句白話，說記了什麼、記到哪裡。
 import { store } from '../../core/store.mjs';
-import { dateOf, endOfMonth, fmtRelDay, fmtShort, isDate, today } from '../../core/time.mjs';
+import { dateOf, diffDays, endOfMonth, fmtRelDay, fmtShort, isDate, today } from '../../core/time.mjs';
 import { has } from '../../core/find.mjs';
 import {
   accountName,
@@ -26,7 +26,7 @@ import { catName } from './cats.mjs';
 import { cycleOf } from './cycles.mjs';
 import { dueIn } from './due.mjs';
 import { CODES, money, num } from './money.mjs';
-import { ahead, pay, pending, skip } from './plan.mjs';
+import { ahead, pay, pending, skip, toPay } from './plan.mjs';
 import { evenly } from './say.mjs';
 import { balanceOf, balances, budgetState, monthKey, sumUp, versus } from './sums.mjs';
 
@@ -267,37 +267,52 @@ export function deleteExpense(a) {
   store.remove([e.id], { label: `刪掉「${nameOf(e)}」` });
   return { message: `刪掉了：${line(e)}`, open: '#/ledger/month/' + monthKey(e.date) };
 }
+/** 這張帳單以前有沒有記過：固定收支看名稱；只有一次的，期限差很多就是另外一張 */
+const sameBill = (a) =>
+  bills().find((b) => b.title === a.title?.trim() && (a.type === undefined || (b.type || 'out') === a.type) && (b.cycle !== 'once' || !a.next || Math.abs(diffDays(b.next, a.next)) < 20));
 export function addBill(a) {
-  // 同一個名稱已經有了就是改那一筆，不然房租漲一次就多一筆
-  const old = bills().find((b) => b.title === a.title?.trim() && (b.type || 'out') === (a.type || b.type || 'out')),
+  if (a.items?.length) {
+    const { items, ...rest } = a,
+      l = store.tx(`記下 ${items.length} 張帳單`, () => items.map((i) => addBill({ ...rest, ...i })));
+    return { message: l.map((r) => r.message.split('。')[0]).join('；') + '。到期前會提醒你', ids: l.flatMap((r) => r.ids), open: '#/ledger/bills' };
+  }
+  if (!a.title?.trim()) throw new Error('是什麼的帳單？說一下名稱，例如「電費」');
+  // 同一個名稱已經有了就是改那一筆，不然房租漲一次就多一筆。固定收支這次的帳單來了：週期不變，只改這次的金額和日子
+  const old = sameBill(a),
+    cycle = a.cycle === 'once' && old ? old.cycle : a.cycle || old?.cycle || 'month',
+    type = a.type || old?.type || 'out',
     b = saveBill(
       {
         title: a.title,
-        type: a.type || old?.type || 'out',
+        type,
         amount: a.amount ?? old?.amount ?? null,
-        category: a.category || old?.category || say(`${a.title} 100`).items[0]?.category || null,
-        cycle: a.cycle || old?.cycle || 'month',
+        category: type === 'transfer' ? null : a.category || old?.category || say(`${a.title} 100`).items[0]?.category || null,
+        cycle,
         next: day(a.next) || old?.next || today(),
         account: a.account || old?.account || null,
-        toAccount: old?.toAccount || null,
+        toAccount: old?.toAccount || (type === 'transfer' ? 'card' : null),
         remind: a.remind_days ?? old?.remind ?? 1
       },
       old?.id
-    );
+    ),
+    cost = b.amount ? ` ${money(b.amount, b.currency)}` : '';
   return {
-    message: `${old ? '改好了：' : ''}「${b.title}」${cycleOf(b.cycle).label}${b.amount ? ` ${money(b.amount, b.currency)}` : ''}，下一次 ${fmtRelDay(b.next)}。到了會問你，不會自己記`,
+    message:
+      b.cycle === 'once'
+        ? `「${b.title}」${cost}，${fmtRelDay(b.next)}${b.next < today() ? '就到期了，還沒付的話記得去繳' : '前要付。到期前會提醒你'}。付了說「${b.title}繳了」就會記帳`
+        : `${old ? '改好了：' : ''}「${b.title}」${cycleOf(b.cycle).label}${cost}，下一次 ${fmtRelDay(b.next)}。到了會問你，不會自己記`,
     ids: [b.id],
     open: '#/ledger/bills'
   };
 }
 export function confirmBill({ title, amount, skip: pass }) {
-  const d = pending().find((x) => x.title.includes(title)) || ahead(60).find((x) => x.title.includes(title));
+  const d = toPay().find((x) => x.title.includes(title));
   if (!d) throw new Error(`沒有等著確認的「${title}」`);
   if (pass) {
     skip(d);
     return { message: `這次的「${d.title}」跳過了`, open: '#/ledger/bills' };
   }
-  const e = pay(d, { amount: amount ?? d.amount, date: d.date > today() ? today() : d.date });
+  const e = pay(d, { amount: amount ?? d.amount, ...(d.date > today() && { date: today() }) });
   return { message: `記下了：${line(e)}`, ids: [e.id], open: '#/ledger/' + e.id };
 }
 export function whoOwes({ person }) {

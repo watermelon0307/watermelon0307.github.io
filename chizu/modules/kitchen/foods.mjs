@@ -134,7 +134,7 @@ function placeIn(w) {
   for (const [re, place] of PLACE_WORD) { const m = re.exec(w); if (m) return { place, rest: foodInfo(w).name.startsWith('冷凍') ? w : cut(w, [m.index, m.index + m[0].length]).trim() }; }
   return null;
 }
-const NOISE = /(?:有效期限|保存期限|效期|到期日?|過期|期限|前吃完|以前|之前)[：:]?/g;
+const NOISE = /(?:有效期限|保存期限|效期|到期日?|過期|期限|前?(?:要|得)(?:吃|喝|用)完|前(?:吃|喝|用)完|以前|之前)(?:是|到)?[：:]?/g;
 
 /** 一個詞裡的名稱、數量、大小：「雞蛋10顆」「2瓶牛奶」「雞胸肉600g」「牛奶x2」 */
 export function readOne(word) {
@@ -145,10 +145,15 @@ export function readOne(word) {
 }
 const onlyQty = (w) => new RegExp(`^(?:[x×*]?\\s*${NUM}\\s*(?:${COUNT}|${WEIGHT})?|${COUNT}|${WEIGHT})$`, 'i').test(w);
 
-const VERB = /^\s*(?:我)?(?:剛剛?|又|再)?(?:買了|買|(?:放|加|補)(?:了|進|入|上|\s)|新增)(?:冰箱)?\s*/;
+const VERB = /^\s*(?:請|幫我|麻煩|我|把|將)*(?:今天|昨天|前天|剛剛?|剛才|早上|下午|晚上|又|再)*(?:[在去]\S{1,6}?)?(?:買(?:了|回來的?|的)?|(?:放|加|補)(?:了|進|入|上|\s)|新增|收到)(?:冰箱)?\s*|^\s*(?:請|幫我|麻煩|我|把|將)+/;
+// 「放冰箱」「收進冷凍庫了」說的是放哪裡，不是東西的名字；「冷凍」留下來，後面會認成放哪一格
+const PUT_IN = /(?:都|已經|先|全部)*(?:放|丟|收|存|冰|塞)(?:進|到|在|入)?(?:了)?\s*(?:冰箱(?:的)?)?(冰箱|冷凍庫?|冷藏室?|冷藏庫|冰庫|冷凍室)?(?:裡面?|去)?(?:了|吧|喔)?(?=[\s，,、。；;]|$)/g;
+const placed = (text) => text.replace(PUT_IN, (m, where) => (/冰箱|冷|冰庫/.test(m) ? (/冷凍|冰庫/.test(where || m) ? ' 冷凍 ' : ' ') : m));
 /** 一整串 → [{ name, qty, unit, size, place, expire, guess }]。today 是今天的日期 */
-export function parseFoods(text, today) {
-  const out = [], parts = String(text || '').replace(/\u3000/g, ' ').replace(VERB, '').replace(/(\S)(?:和|跟|還有|以及)(?=\S)/g, '$1、').split(/[，,、;；\n]+/);
+export const parseFoods = (text, today) => readFoods(text, today).map((x) => fillIn(x, today));
+/** 只有句子裡說了的，沒說的留空（place、expire 是 null） */
+export function readFoods(text, today) {
+  const out = [], parts = placed(String(text || '').replace(/\u3000/g, ' ')).replace(VERB, '').replace(/(\S)(?:和|跟|還有|以及)(?=\S)/g, '$1、').split(/[，,、;；\n]+/);
   for (const part of parts) {
     let lead = null; const first = out.length;
     for (const raw of part.trim().split(/\s+/).filter(Boolean)) {
@@ -166,8 +171,10 @@ export function parseFoods(text, today) {
       const one = readOne(w); if (one.name) out.push({ ...one, place: place || lead, expire });
     }
   }
-  return out.map((x) => fillIn(x, today));
+  return out;
 }
+/** 寫回一行：「牛奶 2 瓶 12/28 到期」。工具的卡片上看到的就是這個 */
+export const foodText = (list) => list.map((x) => [x.place === 'frozen' ? '冷凍' : x.place === 'dry' ? '常溫' : '', x.name, x.size, x.qty ? `${x.qty}${x.unit ? ' ' + x.unit : ''}` : x.unit, x.expire && `${x.expire.slice(0, 4) === new Date().toLocaleDateString('sv').slice(0, 4) ? '' : x.expire.slice(0, 4) + '/'}${+x.expire.slice(5, 7)}/${+x.expire.slice(8)} 到期`].filter(Boolean).join(' ')).join('、');
 /** 沒寫的用常識補上：放哪一格、大概幾天（guess＝估的） */
 export function fillIn(x, today) {
   const info = foodInfo(x.name), place = x.place || info.place, days = info.days[place]; const guess = !x.expire && !!days;

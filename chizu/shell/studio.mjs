@@ -5,10 +5,12 @@
 //   在工作室的每一頁外框裡呼叫 useStudio(STUDIO)；rail:true 時桌面側欄先收成窄條（畫布這種需要寬度的頁面）。
 import { html, signal, useEffect, useRef } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
-import { route, go, usePane, HOME } from '../core/router.mjs';
+import { route, go as goAny, usePane, HOME } from '../core/router.mjs';
 import { Icon, IconBtn } from '../core/ui/base.mjs';
 import { cx } from '../core/ui/hooks.mjs';
-import { wide } from './state.mjs';
+import { wide, navTight } from './state.mjs';
+
+const go = (hash) => goAny(hash, { pane: 'main' });                               // 這裡的選單是主畫面那一格的，分割時也只換那一格
 
 export const studio = signal(null);                                                // { ...def, rail }
 export function useStudio(def, { rail = false } = {}) {
@@ -25,7 +27,7 @@ export const noteBefore = (h) => { if (!isStudio(h)) before = h; };
 const leave = () => go(before || HOME);
 
 export function StudioNav({ foot }) {
-  const s = studio.value, r = route.value, key = `studio.${s.id}.full`, full = wide.value && !(s.rail && settings.get(key + '.rail', false) !== true) && settings.get(key, true), list = useRef();
+  const s = studio.value, r = route.value, key = `studio.${s.id}.full`, full = wide.value && !navTight.value && !(s.rail && settings.get(key + '.rail', false) !== true) && settings.get(key, true), list = useRef();
   const flip = () => (s.rail ? settings.set(key + '.rail', !full) : settings.set(key, !full));
   return html`<nav class=${cx('sh-nav is-studio', full ? 'is-full' : 'is-rail')} aria-label=${s.name}>
     <header class="sh-brand"><button type="button" class="sh-logo" onClick=${() => go(s.home)} aria-label=${s.name + '首頁'}><span class="sh-st"><${Icon} n=${s.icon} /></span>${full && html`<span><b>${s.name}</b><small>${s.sub}</small></span>`}</button>${wide.value && html`<${IconBtn} n="sidebar-simple" label=${full ? '收合側欄' : '展開側欄'} onClick=${flip} />`}</header>

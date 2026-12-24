@@ -5,7 +5,7 @@ import { store } from '../../core/store.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { sizeOf } from './engine/audio.mjs';
 import { canBurn, recordFormat, soundGate } from './engine/record.mjs';
-import { addFile, fileOf } from './data.mjs';
+import { isMediaFile, keepFile, makeFile } from './make-file.mjs';
 import { clock, spanText } from './logic.mjs';
 import { Stage, useMedia } from './player.mjs';
 import { JOBS, KINDS } from './outputs.mjs';
@@ -55,8 +55,7 @@ function Inner({ o, query }) {
     stop.current = new AbortController();
     setRun({ k: 0 });
     try {
-      const f = await fileOf(o),
-        r = await job.run({ o, f, from: span[0], to, opt, gate, signal: stop.current.signal, onProgress: (k, left) => setRun({ k, left }) });
+      const r = await makeFile(o, kind, { from: span[0], to, opt, gate, signal: stop.current.signal, onProgress: (k, left) => setRun({ k, left }) });
       setOut((l) => [{ ...r, id: Date.now(), kind, url: URL.createObjectURL(r.blob) }, ...l]);
     } catch (e) {
       if (e.name !== 'AbortError') setBad(e.message || '沒有做成功，再試一次。');
@@ -150,17 +149,16 @@ function Result({ r, o, onDrop }) {
   const box = useRef(),
     [kept, setKept] = useState(false),
     type = r.blob.type,
-    media = /^(video|audio)\//.test(type),
+    where = isMediaFile(type) ? '影音庫' : '檔案櫃',
     keep = async () => {
       try {
-        const x = await addFile(new File([r.blob], r.name, { type }), { tags: o.tags || [], from: o.id });
-        store.link(x.id, o.id);
+        const x = await keepFile(o, r);
         setKept(true);
-        toast('收進影音庫了', { action: { label: '打開', run: () => go('#/media/' + x.id) } });
+        toast(`收進${x.where}了`, { action: { label: '打開', run: () => go(x.open) } });
       } catch (e) {
         toast(e.message, { tone: 'bad' });
       }
     };
   useEffect(() => box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), []);
-  return html`<div class="mda-out" ref=${box}>${/^image\//.test(type) ? html`<img src=${r.url} alt=${r.name} />` : /^video\//.test(type) ? html`<video src=${r.url} controls playsinline preload="metadata" />` : /^audio\//.test(type) ? html`<audio src=${r.url} controls />` : html`<span class="mda-out-i"><${Icon} n="file-archive" /></span>`}<div><b>${r.name}</b><small>${sizeOf(r.blob.size)}${r.was ? `（原本 ${sizeOf(r.was)}）` : ''}　${r.text}</small><p><${Btn} size="s" icon="download" onClick=${() => download(r.blob, r.name, type)}>下載</${Btn}>${media && html`<${Btn} size="s" kind="plain" disabled=${kept} onClick=${keep}>${kept ? '已收進影音庫' : '收進影音庫'}</${Btn}>`}<${IconBtn} n="x" size="s" label="不要這個" onClick=${onDrop} /></p></div></div>`;
+  return html`<div class="mda-out" ref=${box}>${/^image\//.test(type) ? html`<img src=${r.url} alt=${r.name} />` : /^video\//.test(type) ? html`<video src=${r.url} controls playsinline preload="metadata" />` : /^audio\//.test(type) ? html`<audio src=${r.url} controls />` : html`<span class="mda-out-i"><${Icon} n="file-archive" /></span>`}<div><b>${r.name}</b><small>${sizeOf(r.blob.size)}${r.was ? `（原本 ${sizeOf(r.was)}）` : ''}　${r.text}</small><p><${Btn} size="s" icon="download" onClick=${() => download(r.blob, r.name, type)}>下載</${Btn}><${Btn} size="s" kind="plain" disabled=${kept} onClick=${keep}>${kept ? '已' : ''}收進${where}</${Btn}><${IconBtn} n="x" size="s" label="不要這個" onClick=${onDrop} /></p></div></div>`;
 }

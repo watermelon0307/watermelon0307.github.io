@@ -1,9 +1,10 @@
 // 導覽：桌面側欄（可收成窄條）、手機底欄、分頁列。放哪些功能由使用者決定（釘選）。
 import { html, useState, useRef } from '../core/lib.mjs';
-import { modules, moduleList, isOn, GROUPS, titleOf, iconOf, slotList, regSig } from '../core/registry.mjs';
+import { modules, moduleList, isOn, GROUPS, slotList, regSig } from '../core/registry.mjs';
 import { settings } from '../core/settings.mjs';
 import { store, saveState } from '../core/store.mjs';
-import { route, go, link, tabs, activeTab, switchTab, closeTab, openSplit, closeSplit, split, parseHash, HOME } from '../core/router.mjs';
+import { route, here, go, link, tabs, activeTab, switchTab, closeTab, openSplit, spotFor, split, HOME } from '../core/router.mjs';
+import { splitMenu, pageInfo } from './split.mjs';
 import { me, coins, readCoins, openWarmth, inShell, leave } from '../core/account.mjs';
 import { Icon, IconBtn, Kbd, Avatar, Dot } from '../core/ui/base.mjs';
 import { menu, toast } from '../core/ui/overlay.mjs';
@@ -21,9 +22,11 @@ const PINS = ['today', 'inbox', 'tasks', 'calendar', 'notes', 'projects', 'journ
 export const pins = () => settings.get('nav.pins', PINS).filter((id) => modules.has(id) && isOn(id));
 export const isPinned = (id) => settings.get('nav.pins', PINS).includes(id);
 export const togglePin = (id) => settings.set('nav.pins', (v = PINS) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
-const itemMenu = (id) => (at) => { const m = modules.get(id); return menu(at, [{ label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openSplit(link(id)) }, { label: '在新分頁打開', icon: 'tabs', run: () => go(link(id), { tab: true }) }, '-', { label: isPinned(id) ? '從側欄移除' : '釘在側欄', icon: 'push-pin', run: () => togglePin(id) }], { title: m?.name }); };
+// 還沒分割、高度也夠的時候，多給一個「在下面打開」
+const below = (hash) => (!split.peek() && spotFor('bottom') ? [{ label: '在下面並排打開', icon: 'rows-2', run: () => openSplit(hash, 'bottom') }] : []);
+const itemMenu = (id) => (at) => { const m = modules.get(id); return menu(at, [{ label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openSplit(link(id)) }, ...below(link(id)), { label: '在新分頁打開', icon: 'tabs', run: () => go(link(id), { tab: true }) }, '-', { label: isPinned(id) ? '從側欄移除' : '釘在側欄', icon: 'push-pin', run: () => togglePin(id) }], { title: m?.name }); };
 function Item({ id, full, badge }) {
-  const m = modules.get(id), on = route.value.id === id, press = usePress(itemMenu(id));
+  const m = modules.get(id), on = here.value.id === id, press = usePress(itemMenu(id));
   return html`<a href=${link(id)} class=${cx('sh-it', on && 'is-on')} data-id=${id} aria-current=${on ? 'page' : undefined} title=${full ? undefined : m.name} style=${m.tint ? { '--mt': `var(--${m.tint})`, '--mts': `var(--${m.tint}-soft)` } : undefined} ...${press} onClick=${(e) => { if (e.metaKey || e.ctrlKey || e.button) return; press.onClick(e); if (e.defaultPrevented) return; e.preventDefault(); go(link(id)); }}><${Icon} n=${m.icon} /><span>${m.name}</span>${badge ? html`<b>${badge > 99 ? '99+' : badge}</b>` : null}</a>`;
 }
 const badgeOf = (id) => { const f = modules.get(id)?.badge; try { return f ? f() : 0; } catch { return 0; } };
@@ -42,8 +45,8 @@ export function Sidebar() {
     <div class="sh-list cz-scroll">
       <div class="sh-pins" ref=${sort} data-list="pins">${list.map((id) => html`<${Item} key=${id} id=${id} full=${full} badge=${badgeOf(id)} />`)}</div>
       <${Slot} at="pins" full=${full} />
-      ${full && groups.map(([g, name, l]) => { const on = open.includes(g) || l.some((m) => m.id === route.value.id); return html`<div class=${cx('sh-group', on && 'is-open')} key=${g}><button type="button" aria-expanded=${on} onClick=${() => settings.set('nav.groups', (v = []) => (v.includes(g) ? v.filter((x) => x !== g) : [...v, g]))}><${Icon} n="caret-right" />${name}<small>${l.length}</small></button>${on && html`<div>${l.map((m) => html`<${Item} key=${m.id} id=${m.id} full=${full} badge=${badgeOf(m.id)} />`)}</div>`}</div>`; })}
-      <a href="#/apps" class=${cx('sh-it is-all', route.value.id === 'apps' && 'is-on')} title="全部功能" onClick=${(e) => { e.preventDefault(); go('#/apps'); }}><${Icon} n="squares-four" /><span>全部功能</span></a>
+      ${full && groups.map(([g, name, l]) => { const on = open.includes(g) || l.some((m) => m.id === here.value.id); return html`<div class=${cx('sh-group', on && 'is-open')} key=${g}><button type="button" aria-expanded=${on} onClick=${() => settings.set('nav.groups', (v = []) => (v.includes(g) ? v.filter((x) => x !== g) : [...v, g]))}><${Icon} n="caret-right" />${name}<small>${l.length}</small></button>${on && html`<div>${l.map((m) => html`<${Item} key=${m.id} id=${m.id} full=${full} badge=${badgeOf(m.id)} />`)}</div>`}</div>`; })}
+      <a href="#/apps" class=${cx('sh-it is-all', here.value.id === 'apps' && 'is-on')} title="全部功能" onClick=${(e) => { e.preventDefault(); go('#/apps'); }}><${Icon} n="squares-four" /><span>全部功能</span></a>
     </div>
     <${NavFoot} full=${full} />
   </nav>`;
@@ -66,10 +69,9 @@ export function BottomBar({ asking }) {
 }
 
 // 分頁列（桌面）
-const tabInfo = (hash) => { const r = parseHash(hash), m = modules.get(r.id), o = r.path.map((p) => store.peek(p)).find(Boolean); return { icon: o ? iconOf(o) : m?.icon || 'cat', title: o ? titleOf(o) : m?.name || '芝芝' }; };
 export function TopBar() {
   regSig.value; store.count('note'); const l = tabs.value, sort = useRef(); useSort(sort, { onSort: ({ id, index }) => { tabs.value = moveIn(tabs.peek(), id, index); settings.set('tabs', tabs.peek()); } });
-  return html`<div class="sh-top"><div class="sh-tabs" role="tablist" ref=${sort} data-list="tabs" data-axis="x">${l.map((t) => { const on = t.id === activeTab.value, i = tabInfo(t.hash); return html`<div key=${t.id} data-id=${t.id} class=${cx('sh-tab', on && 'is-on')} onAuxClick=${(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } }}><button type="button" role="tab" aria-selected=${on} title=${i.title} onClick=${() => switchTab(t.id)} onContextMenu=${(e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openSplit(t.hash) }, { label: '再開一個相同的分頁', icon: 'copy', run: () => go(t.hash, { tab: true }) }, '-', { label: '關閉其他分頁', icon: 'x', disabled: l.length < 2, run: () => { switchTab(t.id); l.filter((x) => x.id !== t.id).forEach((x) => closeTab(x.id)); } }]); }}><${Icon} n=${i.icon} /><span>${i.title}</span></button>${l.length > 1 && html`<button type="button" class="sh-tab-x" aria-label=${`關閉「${i.title}」`} onClick=${() => closeTab(t.id)}><${Icon} n="x" /></button>`}</div>`; })}<${IconBtn} n="plus" label="新分頁" size="s" onClick=${() => go(HOME, { tab: true })} /></div>
+  return html`<div class="sh-top"><div class="sh-tabs" role="tablist" ref=${sort} data-list="tabs" data-axis="x">${l.map((t) => { const on = t.id === activeTab.value, i = pageInfo(t.hash); return html`<div key=${t.id} data-id=${t.id} class=${cx('sh-tab', on && 'is-on')} onAuxClick=${(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } }}><button type="button" role="tab" aria-selected=${on} title=${i.title} onClick=${() => switchTab(t.id)} onContextMenu=${(e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openSplit(t.hash) }, ...below(t.hash), { label: '再開一個相同的分頁', icon: 'copy', run: () => go(t.hash, { tab: true }) }, '-', { label: '關閉其他分頁', icon: 'x', disabled: l.length < 2, run: () => { switchTab(t.id); l.filter((x) => x.id !== t.id).forEach((x) => closeTab(x.id)); } }]); }}><${Icon} n=${i.icon} /><span>${i.title}</span></button>${l.length > 1 && html`<button type="button" class="sh-tab-x" aria-label=${`關閉「${i.title}」`} onClick=${() => closeTab(t.id)}><${Icon} n="x" /></button>`}</div>`; })}<${IconBtn} n="plus" label="新分頁" size="s" onClick=${() => go(HOME, { tab: true })} /></div>
     <${Slot} at="status" />
-    <div class="sh-top-a"><${IconBtn} n="plus-circle" label=${`記下新的東西（${showKey('mod+shift+n')}）`} onClick=${() => openCapture()} /><${IconBtn} n="square-split-horizontal" label=${split.value ? '關閉並排' : '左右並排'} on=${!!split.value} onClick=${() => (split.peek() ? closeSplit() : openSplit(route.peek().hash))} /><${IconBtn} n="cat" label="芝芝" on=${aiHere.value} onClick=${() => showAI()} /></div></div>`;
+    <div class="sh-top-a"><${IconBtn} n="plus-circle" label=${`記下新的東西（${showKey('mod+shift+n')}）`} onClick=${() => openCapture()} /><${IconBtn} n="square-split-horizontal" label="分割畫面" aria-haspopup="menu" on=${!!split.value} onClick=${(e) => menu(e.currentTarget, splitMenu(), { title: '分割畫面' })} /><${IconBtn} n="cat" label="芝芝" on=${aiHere.value} onClick=${() => showAI()} /></div></div>`;
 }

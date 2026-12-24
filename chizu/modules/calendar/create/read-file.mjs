@@ -8,7 +8,7 @@ import { today, isDate, isTime, addDays, weekday, startOfWeek, WEEK, toDate, dat
 import { nlContext } from '../../../ai/rules.mjs';
 import { extractEvents } from '../../../text/index.mjs';
 import { blankForm, fromDraft, readText, put, fromEvent } from './draft.mjs';
-import { localTime } from './words.mjs';
+import { localTime, PRIO } from './words.mjs';
 
 const oops = (message, more) => Object.assign(new Error(message), more);
 const LIB = new URL('../../../../vendor/pdfjs/', import.meta.url).href;
@@ -50,10 +50,12 @@ const keep = (b) => ({ calendarId: b.calendarId, links: b.links });
 const cells = (text) => { const l = text.split(/\r?\n/).filter((x) => x.trim()), sep = l.some((x) => x.includes('\t')) ? '\t' : ','; return l.map((x) => x.split(sep).map((c) => c.replace(/^"|"$/g, '').trim())); };
 
 // ---------- 文字 ----------
-const ctxOf = (now) => ({ ...nlContext(), tz: calTz(), ...(now ? { now } : null) });
+const ctxOf = (now) => ({ ...nlContext(), tz: calTz(), every: true, ...(now ? { now } : null) });
+// 讀不出名稱的那幾件，把原文帶著，讓人自己對
+const withSource = (f, d, text) => (d.unnamed ? { ...f, unnamed: true, said: text.slice(...d.span).replace(/\s+/g, ' ').trim().slice(0, 120) } : f);
 export async function readPassage(text, base = {}, { name = '貼上的文字', now } = {}) {
   text = String(text || '').trim(); if (!text) return { name, forms: [], text }; const grid = fromGrid(cells(text), base); if (grid.length) return { name, forms: grid, text };
-  const found = await extractEvents(text, ctxOf(now)); let forms = found.map((d) => fromDraft(d, keep(base)));
+  const found = await extractEvents(text, ctxOf(now)); let forms = found.map((d) => withSource(fromDraft(d, keep(base)), d, text));
   if (!forms.length && text.length < 160) forms = readText(text, base).forms.filter((f) => f.date);
   // 公告裡只寫日期的（繳交、截止、放假）當成整天，不替它猜時刻
   return { name, text, forms: forms.map((f) => (f.start || f.allDay || !f.date ? f : put(f, { allDay: true }))) };
@@ -98,9 +100,14 @@ export async function readMail(input, base = {}, name = '信件') {
 }
 
 // ---------- 芝芝裡的內容 ----------
+// 待辦寫好的都照帶：還沒做的清單、備註、優先、分類、標籤、附件
+function fromTask(o, base) {
+  const at = o.plannedAt || (o.due && (o.dueTime ? `${o.due}T${o.dueTime}` : o.due)), start = at && hasTime(at) ? (o.plannedAt ? localTime(at) : o.dueTime) : base.start;
+  return blankForm({ ...base, title: titleOf(o), date: at ? dateOf(at) : base.date, start, length: o.estimate || undefined, description: o.note || '', priority: PRIO[o.priority] ? o.priority : 'normal', category: o.category, tags: o.tags, attachments: o.attachments, checklist: (o.checklist || []).filter((c) => c.title && !c.completed).map((c) => ({ title: c.title, completed: false })) });
+}
 export async function fromObject(o, base = {}) {
   const link = [{ to: o.id, rel: '相關' }], b = { ...base, links: [...(base.links || []), ...link] };
-  if (o.kind === 'task') { const at = o.plannedAt || (o.due && (o.dueTime ? `${o.due}T${o.dueTime}` : o.due)), date = at ? dateOf(at) : base.date; return { name: titleOf(o), forms: [blankForm({ ...b, title: titleOf(o), date, start: at && hasTime(at) ? (o.plannedAt ? localTime(at) : o.dueTime) : base.start, length: o.estimate || undefined, checklist: (o.subtasks || []).filter((s) => !s.done).map((s) => ({ title: s.title, completed: false })), priority: { high: 'high', urgent: 'critical' }[o.priority] || 'normal' })] }; }
+  if (o.kind === 'task') return { name: titleOf(o), forms: [fromTask(o, b)] };
   const text = kindInfo(o.kind).text(o) || '', r = await readPassage(text, b, { name: titleOf(o) }); return r.forms.length ? r : { name: titleOf(o), forms: [blankForm({ ...b, title: titleOf(o) })] };
 }
 

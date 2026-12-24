@@ -1,5 +1,7 @@
 // 收納盒讀字與計算的純函式：一串東西怎麼拆、放在哪裡怎麼認、保固多久、現在大概值多少。Node 也能跑。
-import { addMonths, diffDays, isDate } from '../../core/time.mjs';
+import { addMonths, dateOf, diffDays, endOfMonth, isDate } from '../../core/time.mjs';
+import { chineseNumber, parseWhen } from '../../nl/index.mjs';
+import { N, num } from '../../nl/number.mjs';
 
 const UNIT = '個|顆|捲|支|枝|條|包|盒|件|本|片|張|把|瓶|組|雙|台|臺|卷|對|袋|罐|箱|串|副|套|只|隻|份';
 const DIGIT = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -52,10 +54,43 @@ export function readPut(text) {
   return m && strip(m[1]) && strip(m[2]) ? { what: strip(m[1]), where: strip(m[2]) } : null;
 }
 
-/** 「保固 2 年」「兩年保固」「保固 24 個月」→ 幾個月；沒寫回 null */
+// ---------- 保固：多久，還是到哪一天 ----------
+const LONG = '(\\d+(?:\\.\\d+)?|[一二兩三四五六七八九十]+|半)\\s*(年|個月)(半)?', LONGEST = 30 * 12;
+/** 「保固 2 年」「一年半的保固」「保固 24 個月」→ 幾個月；沒寫回 null。「保固 2028 年」的 2028 是年份，長得不合理的也不猜 */
 export function monthsIn(text) {
-  const s = String(text || ''), m = /保固(?:期限?|期間)?[^\d一二兩三四五六七八九十]{0,6}(\d+|[一二兩三四五六七八九十]+)\s*(年|個月)/.exec(s) || /(\d+|[一二兩三四五六七八九十]+)\s*(年|個月)[^，。,\n]{0,4}保固/.exec(s);
-  return m ? numberOf(m[1]) * (m[2] === '年' ? 12 : 1) : null;
+  const s = String(text || ''), m = new RegExp(`保固(?:期限?|期間)?[^\\d一二兩三四五六七八九十半]{0,6}${LONG}(?![\\s的]*\\d*\\s*[月日])`).exec(s) || new RegExp(`${LONG}[^，。,\\n]{0,4}保固`).exec(s); if (!m) return null;
+  const n = m[1] === '半' ? 0.5 : chineseNumber(m[1]), months = Math.round((n + (m[3] ? 0.5 : 0)) * (m[2] === '年' ? 12 : 1)); return months > 0 && months <= LONGEST ? months : null;
+}
+const cutSpan = (s, w) => (w ? `${s.slice(0, w.span[0])} ${s.slice(w.span[1])}` : s);
+/** 一段話裡的日子。只說到月份的：last 給那個月最後一天，不然給第一天；一整年、好幾年的不猜 */
+function oneDay(s, now, last) {
+  const w = parseWhen(s, { now, prefs: {} }), r = w?.range; if (w?.date) return { date: w.date, w }; if (r && diffDays(r.from, r.to) < 32) return { date: last ? r.to : r.from, w };
+  // 「2028 年 3 月」「去年十月」：只說到月份，又不是今年明年的
+  const m = new RegExp(`(20\\d{2}|前年|去年|今年|後年)\\s*年?的?\\s*(${N})\\s*月(?!\\s*\\d|份?的?\\d)`).exec(s), month = m && num(m[2]); if (!(month >= 1 && month <= 12)) return null;
+  const year = +m[1] || +now.slice(0, 4) + { 前年: -2, 去年: -1, 今年: 0, 後年: 2 }[m[1]], first = `${year}-${String(month).padStart(2, '0')}-01`; return { date: last ? endOfMonth(first) : first, w: { span: [m.index, m.index + m[0].length] } };
+}
+/** 一句話說的保固 → { name, until?, months?, bought?, price?, ask? }；不是在說保固、或是在問問題，回 null */
+export function sayWarranty(text, now) {
+  const s = String(text || '').trim().replace(/[。．！!\s]+$/, ''), day = dateOf(now);
+  if (!/保固|過保/.test(s) || /[嗎呢？?]|什麼時候|何時|多久|幾[天年個]|哪[天些]|剩|過了沒|怎麼|如何|清單|快(?:要)?(?:到|過)/.test(s)) return null;
+  // 哪天買的：帳是過去的事，「3/1 買的」今年還沒到就是去年
+  const got = /^(.*?)(?:買的?|購入|購買|入手|開始(?:保固|算))/.exec(s), from = got && oneDay(got[1], now), bought = from ? (from.date > day ? addMonths(from.date, -12) : from.date) : /剛買|新買|今天買/.test(s) ? day : null;
+  const rest = got && from ? s.slice(got[0].length) : s, to = /(?:保固|過保).*?(?:到|至)(?!期)\s*(.+)$/.exec(rest), due = /^(.*?)(?:保固)?(?:就|才|會|要)*(?:到期|過保|過期|結束)/.exec(rest);
+  const end = (to && oneDay(to[1], now, true)) || (due && oneDay(due[1].replace(/保固(?:到|至)?/, ' '), now, true)), months = end ? null : monthsIn(rest), price = /(\d[\d,]*)\s*(?:元|塊)/.exec(s)?.[1], name = warrantyName(s, now); if (!name) return null;
+  const out = { name, ...(end ? { until: end.date } : months && { months }), ...(bought && { bought }), ...(price && { price: +price.replace(/,/g, '') }) };
+  // 「保固 2028 年」只說了年份、「保固 99 年」不合理：問一聲，不要自己猜
+  return end || months ? out : /\d|年|月|到/.test(rest.replace(/^.*?(?:保固|過保)/, '')) ? { ...out, ask: true } : null;
+}
+const LEAD = /^(?:請|麻煩|幫我|幫忙|我|記錄?一下|記錄?|紀錄|記下|新增|登記|加上?|剛剛?|今天|新|買了?的?|購入的?|入手的?|家裡的?|那|這|一?[台臺支個件組部把隻張](?=\S)|的|\s|[：:，,])+/;
+/** 保固說的是哪一樣：拿掉日子、多久、買的、花了多少，剩下的才是名稱 */
+function warrantyName(s, now) {
+  const after = /^(?:有)?保固[^，,]{1,14}?的(.{1,20})$/.exec(s)?.[1]; if (after) return after.replace(LEAD, '').trim();
+  for (const part of s.split(/[，,；;。]/)) {
+    let x = part.replace(/(?:的)?(?:原廠|官方|全機|延長|加購|享有?|還?有|提供|附)*(?:\s*[\d一二兩三四五六七八九十半]+\s*(?:年半?|個月)的?)?(?:原廠|全機)?(?:保固|過保).*$/, ' ').replace(/(?:花了?|共)?\s*\d[\d,]*\s*(?:元|塊)/, ' ');
+    for (let i = 0; i < 2; i++) x = cutSpan(x, oneDay(x, now)?.w || parseWhen(x, { now, prefs: {} }));
+    x = x.replace(LEAD, '').replace(/(?:\s|買的?|購入|入手|的|有|是|在|會|就|，)+$/, '').trim(); if (x && x.length < 24 && !/^[\d\s./年月日號]+$/.test(x)) return x;
+  }
+  return '';
 }
 const datesIn = (s) => [...String(s || '').matchAll(/(20\d{2})\s*[./年-]\s*(\d{1,2})\s*[./月-]\s*(\d{1,2})/g)].map((m) => ({ at: m.index, date: `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` })).filter((x) => isDate(x.date));
 /** 保固書、購買證明的文字 → { title, bought, until, price }，認不出保固就回 null */

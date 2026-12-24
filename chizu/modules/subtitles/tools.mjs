@@ -1,6 +1,7 @@
 // 芝芝與自動化用的字幕工具。
 import { store } from '../../core/store.mjs';
 import { pickMedia } from '../media/tools.mjs';
+import { mediaArg, mediaName } from '../media/which.mjs';
 const WHICH = { type: 'string', description: '哪一支影音：標題或編號。不填就是正在看的，或最近加入的那一支' },
   LANG = {
     中文: 'zh-Hant',
@@ -17,7 +18,8 @@ const WHICH = { type: 'string', description: '哪一支影音：標題或編號�
     越南文: 'vi',
     印尼文: 'id'
   },
-  named = (t) => /[「『"]([^」』"]{2,60})[」』"]/.exec(t)?.[1];
+  // 「字幕」是要翻的東西，不是要翻的那兩個字
+  TRANSLATE = /字幕.{0,10}(?:翻譯?|譯|換|轉|變)(?:成|為|到)|(?:翻譯?|譯).{0,14}字幕|雙語字幕|字幕.{0,6}雙語/;
 /** 有字幕就用，沒有就從逐字稿做一份 */
 async function trackFor(o) {
   const M = await import('./model.mjs');
@@ -38,10 +40,10 @@ export const TOOLS = [
     icon: 'subtitles',
     perm: 'create',
     params: { type: 'object', properties: { media: WHICH } },
-    brief: (a) => `做字幕：${a.media || '這支影片'}`,
-    match: (t) =>
+    brief: (a) => `做字幕：${mediaName(a.media, '這支影片')}`,
+    match: (t, ctx) =>
       /(?:做|產生|生成|加上|上)\s*(?:一份)?字幕/.test(t) && !/翻|譯|雙語/.test(t)
-        ? { args: { ...(named(t) && { media: named(t) }) }, score: 0.84 }
+        ? { args: mediaArg(t, ctx), score: 0.84 }
         : null,
     async run(a) {
       const o = pickMedia(a.media);
@@ -73,16 +75,16 @@ export const TOOLS = [
         to: { type: 'string', enum: ['zh-Hant', 'zh-Hans', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'th', 'vi', 'id'], description: '翻成什麼語言' }
       }
     },
-    brief: (a) => `翻譯字幕：${a.media || '這支影片'}`,
+    brief: (a) => `翻譯字幕：${mediaName(a.media, '這支影片')}`,
     async preview(a) {
       const o = pickMedia(a.media),
         n = o.subtitles?.[0]?.items.length || o.transcript?.length || 0;
       return `會翻譯「${o.title}」的 ${n} 句字幕，時間不變。`;
     },
-    match(t) {
-      if (!/字幕/.test(t) || !/翻|譯|雙語/.test(t)) return null;
-      const to = Object.keys(LANG).find((k) => t.includes(k));
-      return { args: { ...(named(t) && { media: named(t) }), ...(to && { to: LANG[to] }) }, score: 0.88 };
+    match(t, ctx) {
+      if (!TRANSLATE.test(t) || /^翻譯.{0,8}[：:]|[「『]字幕[」』]|字幕(?:這|兩)個?字|即時字幕|怎麼/.test(t)) return null;
+      const to = Object.keys(LANG).find((k) => t.includes(k) || t.includes(k.replace(/文$/, '語')));
+      return { args: { ...mediaArg(t, ctx), ...(to && { to: LANG[to] }) }, score: 0.99 };
     },
     async run(a, ctx) {
       const o = pickMedia(a.media),

@@ -3,7 +3,7 @@
 import { dayNum, dayStr, isDate, weekdayOf } from './day.mjs';
 import { isoToZoned, homeTz } from './tz.mjs';
 import { expand } from './recur.mjs';
-import { Board, MIN, toBlocks, tzOf, spansOfDay, subtract, totalMinutes, union, clip, leftOf } from './busy.mjs';
+import { Board, MIN, toBlocks, tzOf, spansOfDay, subtract, totalMinutes, union, clip, leftOf, takesTime } from './busy.mjs';
 import { judge, isMovable } from './judge.mjs';
 import { minutesText, quote, shortDay } from './words.mjs';
 
@@ -24,12 +24,12 @@ function clash(a, b) {
 
 /**
  * 互相重疊（或間隔不到 buffer 分鐘）的日程。list 是展開後的每一次（expandAll 的結果）或不重複的日程；
- * 有沒展開的重複日程時要給 from、to。取消、有空、已完成的不算；全天的預設不算，要算給 allDay:'block'。
+ * 有沒展開的重複日程時要給 from、to。取消、有空、已完成的不算；全天的預設不算，要算給 allDay:'block'；暫定的預設算，不算給 tentative:'free'。
  * 回傳 [{ a, b, minutes, gap, kind:'overlap'|'tight', move:'a'|'b'|null, text }]，a、b 是傳進來的那兩筆，a 先開始。
  * minutes＝重疊幾分鐘（只是太近時是 0，看 gap）；move＝建議移動哪一邊，null 表示兩邊都固定。
  */
-export function conflicts(list, { buffer = 0, allDay = 'ignore', ...options } = {}) {
-  const blocks = toBlocks(list, { ...options, tz: tzOf(list, options.tz), allDay }).filter((b) => b.state && b.event.status !== 'done'), out = [];
+export function conflicts(list, { buffer = 0, allDay = 'ignore', tentative, ...options } = {}) {
+  const blocks = toBlocks(list, { ...options, tz: tzOf(list, options.tz), allDay }).filter((b) => takesTime(b.state, tentative) && b.event.status !== 'done'), out = [];
   let open = [];
   for (const b of blocks) {
     open = open.filter((a) => a.hi + buffer * MIN > b.lo);
@@ -65,7 +65,7 @@ export function freeGaps(list, { minMinutes = 30, constraints, ...options } = {}
 /**
  * 找適合的時段，最好的在前：[{ date, startAt, endAt, score, reasons:[] }]，彼此不重疊。
  * 除了共用選項還有：durationMin（預設 60）、limit（最多幾個，預設 10）、prefer:['14:00']（想要的時刻）、
- * focus:{ start, end }（專注時段）、constraints:{ avoidWeekdays, notBefore, notAfter }（自然語言草稿的同名欄位直接丟進來）。
+ * focus:{ start, end }（專注時段）、constraints:{ from, to, avoidWeekdays, notBefore, notAfter }（自然語言草稿、日程的「可以挪動的範圍」直接丟進來）。
  * minFreeRatio 有給時，排進去會超過留白上限的那天不列。
  */
 export function freeSlots(list, options = {}) {

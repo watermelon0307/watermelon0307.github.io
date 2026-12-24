@@ -13,9 +13,13 @@ export const CYCLES = [
   M('year', '每年', 12),
   M('year2', '每兩年', 24)
 ];
-export const cycleOf = (v) => CYCLES.find((c) => c.v === v || c.label === v) || CYCLES[2];
+// 只有這一次的帳單（「電費 1/5 前要繳」）：沒有下一次，付了就收起來。不放進 CYCLES，訂閱不會有這一種
+export const ONCE = { v: 'once', label: '只有這次', unit: 'once', n: 1, year: 0 };
+const NEVER = '9999-12-31';
+export const cycleOf = (v) => (v === 'once' ? ONCE : CYCLES.find((c) => c.v === v || c.label === v) || CYCLES[2]);
 export const dateAt = (start, cycle, i) => {
   const c = cycleOf(cycle);
+  if (c === ONCE) return i ? NEVER : start;
   return c.unit === 'day' ? addDays(start, c.n * i) : addMonths(start, c.n * i);
 };
 
@@ -23,6 +27,7 @@ export const dateAt = (start, cycle, i) => {
 function near(start, cycle, date) {
   const c = cycleOf(cycle),
     days = diffDays(start, date);
+  if (c === ONCE) return 0;
   return Math.max(0, Math.floor(c.unit === 'day' ? days / c.n : days / 31 / c.n) - 1);
 }
 /** from（含）之後的第一次 */

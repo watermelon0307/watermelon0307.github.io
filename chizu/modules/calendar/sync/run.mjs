@@ -26,6 +26,8 @@ export function sigOf(e) {
   return JSON.stringify([e.title || '', at(e.startAt), at(e.endAt), !!e.allDay, (e.description || '').trim(), e.location || '', rule, [...(e.exceptionDates || [])].sort(), over]);
 }
 export const FIELDS = ['title', 'startAt', 'endAt', 'timezone', 'allDay', 'description', 'location', 'url', 'recurrence', 'exceptionDates', 'overrides'];
+// 對方沒說是私人的就不要當成「只有我」：改了送回去時，才不會把人家的日程變成私人
+const FRESH = { reminders: [], visibility: 'people' };
 const fields = (e) => Object.fromEntries(FIELDS.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]));
 
 export function addLink({ service, connId = null, remote, url = null, name, color = '#A9CBE0', twoWay = false }) {
@@ -54,9 +56,9 @@ async function exchange(link, force) {
       const m = byRid.get(r.rid), local = m && store.peek(m.id), alive = local && !local.deletedAt, edited = alive && sigOf(local) !== m.sig;
       if (r.deleted) { if (!m) continue; if (edited && link.twoWay) { out.conflicts.push({ rid: r.rid, id: m.id, deleted: true }); continue; } if (alive) { store.remove(m.id); out.removed++; } byRid.delete(r.rid); continue; }
       const sig = sigOf(r.event);
-      if (!m) { const twin = [...mine.values()].find((e) => !known.has(e.id) && (uidOf(e) === uidOf(r.event) || sigOf(e) === sig)); if (twin) { known.add(twin.id); byRid.set(r.rid, { id: twin.id, etag: r.etag, sig }); if (sigOf(twin) !== sig) store.update(twin.id, fields(r.event)); continue; } const e = store.create('event', { reminders: [], ...plain(r.event), calendarId: link.calendarId, source: link.service }); known.add(e.id); byRid.set(r.rid, { id: e.id, etag: r.etag, sig }); out.added++; continue; }
+      if (!m) { const twin = [...mine.values()].find((e) => !known.has(e.id) && (uidOf(e) === uidOf(r.event) || sigOf(e) === sig)); if (twin) { known.add(twin.id); byRid.set(r.rid, { id: twin.id, etag: r.etag, sig }); if (sigOf(twin) !== sig) store.update(twin.id, fields(r.event)); continue; } const e = store.create('event', { ...FRESH, ...plain(r.event), calendarId: link.calendarId, source: link.service }); known.add(e.id); byRid.set(r.rid, { id: e.id, etag: r.etag, sig }); out.added++; continue; }
       if (sig === m.sig) { byRid.set(r.rid, { ...m, etag: r.etag }); continue; }
-      if (!alive) { if (link.twoWay) { byRid.set(r.rid, { ...m, etag: r.etag }); continue; } const e = store.create('event', { reminders: [], ...plain(r.event), calendarId: link.calendarId, source: link.service }); byRid.set(r.rid, { id: e.id, etag: r.etag, sig }); out.added++; continue; }
+      if (!alive) { if (link.twoWay) { byRid.set(r.rid, { ...m, etag: r.etag }); continue; } const e = store.create('event', { ...FRESH, ...plain(r.event), calendarId: link.calendarId, source: link.service }); byRid.set(r.rid, { id: e.id, etag: r.etag, sig }); out.added++; continue; }
       if (edited && link.twoWay && sigOf(local) !== sig) { out.conflicts.push({ rid: r.rid, id: m.id, etag: r.etag, event: fields(r.event), sig }); continue; }
       store.update(m.id, fields(r.event)); byRid.set(r.rid, { ...m, etag: r.etag, sig }); out.changed++;
     }

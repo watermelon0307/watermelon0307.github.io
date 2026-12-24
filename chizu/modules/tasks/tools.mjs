@@ -3,7 +3,7 @@ import { store } from '../../core/store.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
 import { today, addDays, fmtRelDay, fmtDate, fmtDuration, dateOf, timeOf, atISO } from '../../core/time.mjs';
 import { has as found, same } from '../../core/find.mjs';
-import { parseWhen, parseEdit, parseSchedule, parseQuery } from '../../nl/index.mjs';
+import { parseWhen, parseEdit, applyEdit, parseSchedule, parseQuery } from '../../nl/index.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import * as L from './logic.mjs';
 import { parseLine, parseMany } from './quick.mjs';
@@ -93,6 +93,12 @@ export const run = {
     if (!stepOf(t)) { const { steps, by } = await makeSteps(t, { model: false }); saveSteps(t.id, steps, by); } const n = stepOf(store.peek(t.id)), last = lastDone(store.peek(t.id));
     return { message: `「${short(t.title)}」的下一步：${n.title}（大約 ${n.minutes} 分鐘）${last ? `。上次做到「${short(last.title)}」` : ''}`, ids: [t.id], open: '#/tasks/go/' + t.id, data: { id: t.id, 待辦: t.title, 下一步: n.title, 分鐘: n.minutes } };
   },
+  async unstick(a, ctx) {
+    const { currentGo } = await import('./state.mjs'), g = currentGo(), t = a.id || a.title ? oneTask(a) : (g && store.peek(g.taskId)) || P.upNext()[0]; if (!t || !L.isOpen(t)) return { message: '現在沒有正在做的事。先把卡住的那件加進待辦，我再陪你拆。', open: '#/tasks/go' };
+    if (!stepOf(t)) { const { steps, by } = await makeSteps(t, { model: false }); saveSteps(t.id, steps, by); } const n = stepOf(store.peek(t.id));
+    const to = `#/tasks/go/${t.id}?stuck=1`; if (ctx?.said) (await import('../../core/router.mjs')).go(to);      // 自己說「我卡住了」：直接帶過去
+    return { message: `「${short(t.title)}」卡在「${short(n.title)}」。選一個最像的，我換個做法給你`, ids: [t.id], open: to, data: { id: t.id, 待辦: t.title, 卡在: n.title } };
+  },
   async reschedule_overdue({ to = 'spread' }) { const rows = P.overduePlan(DATE.test(to) || to === 'today' || to === 'spread' ? to : readDate(to).date); if (!rows.length) return { message: '沒有過期的待辦' }; P.applyMoves(rows, '重新排過期的待辦'); return { message: to === 'spread' ? `${rows.length} 件過期的排到這幾天了` : `${rows.length} 件過期的改到${fmtRelDay(rows[0].to)}了`, ids: rows.slice(0, 6).map((r) => r.t.id), open: '#/tasks', data: rows.map((r) => ({ 標題: r.t.title, 改到: r.to })) }; },
   async lighten_today() { const rows = P.lightPlan(), keep = rows.filter((r) => r.keep), move = rows.filter((r) => !r.keep); if (!move.length) return { message: keep.length ? `今天只剩 ${keep.length} 件，都是必要的` : '今天沒有排事情，好好休息', open: '#/tasks' }; P.applyLight(rows); return { message: `今天只留 ${keep.length} 件：${keep.map((r) => short(r.t.title, 14)).join('、')}。其他 ${move.length} 件換到之後`, ids: keep.map((r) => r.t.id), open: '#/tasks', data: move.map((r) => ({ 標題: r.t.title, 改到: r.to })) }; },
   async estimate_task(a) { const t = lookup(a.id || a.title)[0] || { title: a.title || '' }; if (!t.title) throw new Error('要估哪一件？'); const e = estimateFor(t); if (a.save && t.id) store.update(t.id, { estimate: e.minutes }, { label: '填上預估' }); return { message: `「${short(t.title)}」大約 ${fmtDuration(e.minutes)}。${e.text}`, ids: t.id ? [t.id] : [], open: t.id ? '#/tasks/' + t.id : undefined, data: { 分鐘: e.minutes, 範圍: [e.low, e.high], 依據: e.from === 'history' ? e.samples.map((s) => `${s.title}：${s.minutes} 分`) : '一般抓法' } }; }
@@ -129,6 +135,15 @@ function renameIn(s, ctx) { const m = /^(?:把|將)?\s*[「『"]?(.{1,40}?)[」�
 const DID = /^(?:我)?(?:今天|昨天|剛剛?|剛才|已經|終於)*(買|寄|繳|付|交|洗|倒|領|拿|還|修|換|丟|餵|剪|收|送|看|讀|寫|做|弄|回|辦|打掃|整理|處理)(?:(?:完|好|到|掉|過)?了(.{2,30})|(?:完|好|到|掉)(.{2,30}?)了)$/;
 const didIn = (s) => { const m = DID.exec(s), what = m && (m[2] || m[3]).replace(/^(?:\d+|[一二兩三四五六七八九十幾])[^\s\d]/, ''); return what ? lookup(m[1] + what).concat(lookup(what).filter((t) => t.title.includes(m[1]))).filter((t, i, l) => t.title.includes(m[1][0]) && l.indexOf(t) === i) : []; };
 
+// 「改成十點」「提前一小時提醒我」沒有說是哪一件，而剛剛說到的第一筆就是待辦：改的是它
+function followUp(s, ctx) {
+  const t = s.length < 60 && store.peek([].concat(ctx?.last || [])[0]); if (t?.kind !== 'task' || t.deletedAt) return null;
+  const old = t.plannedAt ? { ...t, due: dateOf(t.plannedAt), dueTime: timeOf(t.plannedAt) } : t, e = parseEdit(s, { ...ctx, last: { title: t.title, date: old.due, start: old.dueTime } }); if (!['move', 'update'].includes(e?.op) || !e.target?.last || e.target.date || e.target.start) return null;
+  const n = applyEdit(old, e, ctx), a = { id: t.id }, moved = n.due !== old.due || n.dueTime !== old.dueTime, day = n.due || today(); if (moved && t.plannedAt) a.plannedAt = `${day}T${n.dueTime || old.dueTime}`; else if (moved) Object.assign(a, { due: day, ...(n.dueTime && { dueTime: n.dueTime }) });
+  if (n.title !== t.title) a.new_title = n.title; if (n.priority !== t.priority) a.priority = n.priority; if (n.note !== (t.note || '') && e.changes.note !== undefined) a.note = n.note; if (e.changes.reminders || e.changes.addReminders) a.remind = n.reminders.map((r) => r.offsetMinutes); if ('recurrence' in e.changes) a.repeat = n.repeat || '';
+  return Object.keys(a).length > 1 ? { args: a, score: 0.95 } : null;
+}
+
 export const match = {
   create_task(text, ctx) {
     const s = cut(text), m = /^(?:(?:請|麻煩|幫我|再|也)*)(提醒我?|要記得|記得|別忘了|不要忘記|待辦|todo|加(?:入|上)?一?[個件項]?待辦|新增一?[個件項]?待辦|建立一?[個件項]?待辦)[：:，,\s]*(?!.{0,4}(?:什麼|哪|幾|嗎|有沒有))(.+)$/i.exec(s), said = m && !/^(?:提醒|記得)/.test(m[1]);
@@ -142,11 +157,16 @@ export const match = {
   },
   create_tasks(text, ctx) { const many = text.includes('\n') ? parseMany(text, { ctx }) : null; if (many) return many.length > 1 && many.every((p) => p.title.length < 60) ? { args: { items: many.map((p) => clean(p, ctx)) }, score: 0.7 } : null; if (/[?？嗎呢]\s*$/.test(text) || text.length > 90) return null; const p = parseLine(cut(text), { ctx }); return p.split && p.split.every((x) => !x.data.plannedAt) && nlSure(text, ctx) ? { args: { items: p.split.map((x) => clean(x, ctx)) }, score: 0.79 } : null; },
   complete_task(text) { const m = /^(?:我)?(?:已經)?(?:把)?(.{2,40}?)(?:已經)?(?:(?:標|設|改|記|勾)(?:記)?(?:成|為|做)?(?:已經?)?完成|做完|完成|寫完|弄完|看完|讀完|搞定|打勾|處理完|(?:做|弄|寫|買|處理|整理|繳|寄|訂|辦|洗|收)好|(?:寄|交|送)出去?)(?:了|啦)?$/.exec(cut(text)) || /^(?:我)?(.{2,40}?)(?:已經)?(?:繳|寄|交|買|倒|洗|訂|做)了$/.exec(cut(text)) || /^(?:完成|勾掉|打勾|做完了?)[：:\s]*(.{2,40})$/.exec(cut(text)), l = (m && lookup(m[1])) || []; if (!l.length) l.push(...didIn(cut(text))); return l.length ? { args: { id: l[0].id }, score: l.length === 1 ? 0.92 : 0.8, ask: pickAsk(l) } : null; },
-  update_task(text, ctx) { const n = renameIn(cut(text), ctx || nlContext()), hit = n ? lookup(n.from) : []; if (hit.length) return { args: { id: hit[0].id, new_title: n.to }, score: hit.length === 1 ? 0.88 : 0.78, ask: pickAsk(hit) }; const e = parseEdit(cut(text), ctx); if (!e || !['move', 'update'].includes(e.op) || !e.target?.query) return null; const l = lookup(e.target.query), c = e.changes || {}; if (!l.length) return null; const a = { id: l[0].id, ...(c.date && { date: c.date }), ...(c.start && c.date && l[0].plannedAt && { plannedAt: `${c.date}T${c.start}` }), ...(c.start && !l[0].plannedAt && { due: c.date || l[0].due || today(), dueTime: c.start }), ...(c.priority && { priority: c.priority }), ...(c.title && { new_title: c.title }) }; if (a.dueTime) delete a.date; return Object.keys(a).length > 1 ? { args: a, score: l.length === 1 ? 0.88 : 0.78, ask: pickAsk(l) } : null; },
+  update_task(text, ctx) { const last = followUp(cut(text), ctx); if (last) return last; const n = renameIn(cut(text), ctx || nlContext()), hit = n ? lookup(n.from) : []; if (hit.length) return { args: { id: hit[0].id, new_title: n.to }, score: hit.length === 1 ? 0.88 : 0.78, ask: pickAsk(hit) }; const e = parseEdit(cut(text), { ...ctx, last: null }); if (!e || !['move', 'update'].includes(e.op) || !e.target?.query) return null; const l = lookup(e.target.query), c = e.changes || {}; if (!l.length) return null; const a = { id: l[0].id, ...(c.date && { date: c.date }), ...(c.start && c.date && l[0].plannedAt && { plannedAt: `${c.date}T${c.start}` }), ...(c.start && !l[0].plannedAt && { due: c.date || l[0].due || today(), dueTime: c.start }), ...(c.priority && { priority: c.priority }), ...(c.title && { new_title: c.title }) }; if (a.dueTime) delete a.date; return Object.keys(a).length > 1 ? { args: a, score: l.length === 1 ? 0.88 : 0.78, ask: pickAsk(l) } : null; },
   delete_task(text) { const m = /^(?:把)?(?:待辦)?(.{2,40}?)(?:這件|這個)?(?:刪掉|刪除|不用做了|不做了)$/.exec(cut(text)) || /^(?:刪掉|刪除|移除)(?:待辦)?[：:「\s]*(.{2,40}?)」?$/.exec(cut(text)); if (!m) return null; const l = lookup(m[1], { done: true }); return l.length ? { args: { id: l[0].id }, score: 0.86, ask: pickAsk(l) } : null; },
   list_tasks(text, ctx) { const s = cut(text).replace(/[?？]$/, ''); if (!/(?:待辦|要做的?事?|沒做|任務|該做|要做什麼|做完了?什麼|完成了?(?:什麼|哪些))/.test(s) || !/(?:什麼|哪些|幾件|列出|看|清單|有沒有|還有|還剩|多少)/.test(s)) return null; const p = L.projects().find((x) => titleOf(x).length > 1 && s.includes(titleOf(x))), w = /過期|遲/.test(s) ? 'late' : null, list = p ? 'p:' + p.id : /等別人|等人/.test(s) ? 'waiting' : /完成了|做完了|做了/.test(s) ? 'done' : /這週|本週|這禮拜|七天|7\s*天/.test(s) ? 'week' : /全部|所有/.test(s) ? 'all' : /沒整理|沒日期/.test(s) ? 'loose' : 'today'; const span = !p && !w && (list === 'today' || list === 'week') && spanIn(s, ctx); if (span) return { args: span, score: 0.86 }; const d = !p && !w && parseWhen(s, ctx)?.date; return { args: p ? { project: p.id } : d && d !== today() && list === 'today' ? { date: d } : { list: w ? 'today' : list }, score: 0.84 }; },
   plan_today(text) { return /(?:排|安排|規劃|計畫).{0,3}今天(?!.*(?:日程|行程))|今天(?:該|要)?(?:先|怎麼)(?:做|排)|1\s*-\s*3\s*-\s*5|一三五計畫/.test(text) ? { args: {}, score: 0.86 } : null; },
   split_task(text) { const s = cut(text), m = /^(?:幫我|請)?(?:把|將)?(.{2,40}?)(?:拆成|拆解成?|切成|分成)(?:幾個)?(?:小|細)?(?:步驟|步|小事|子任務|任務)?$/.exec(s) || /^(?:幫我|請)?(?:拆解?|拆開|分解)(?:一下)?[：:「\s]*(.{2,40}?)」?$/.exec(s); if (!m) return null; const l = lookup(m[1]); return l.length ? { args: { id: l[0].id, ...(/子任務/.test(s) && { as: 'subtasks' }) }, score: 0.92, ask: pickAsk(l) } : null; },
+  // 「我卡住了」「報告寫不下去」：說得出是哪一件就用那一件，說不出來就是正在做的
+  unstick(text) {
+    const t = text.trim().replace(/[。！!～~⋯…]+$/, ''), m = /^(?:我|今天|現在|剛剛|好像|覺得|感覺|真的|又|完全|一直|有點)*(.{0,24}?)(?:我|好像|又|完全|一直|有點|真的)*(?:卡住|卡關|卡在這|遇到瓶頸|沒有?進度|(?:做|寫|讀|念|畫|弄|想)不(?:下去|出來|完了))(?:了|很久)*(?:[，,\s]*(?:不知道|不曉得)?(?:要|該)?(?:怎麼辦|怎麼做|如何是好|幫幫?我|救命))?[？?]?$/.exec(t); if (!m || /門|鑰匙|拉鍊|電梯|車|紙|印表機|機器|程式|電腦|手機|網頁|畫面/.test(m[1])) return null;
+    const what = m[1].replace(/^(?:這件事?|這個|這裡|那個|在)$|^(?:這件|這份|這個|那份|那個|我的)|(?:的?(?:時候|地方)|這件事)$/g, ''), hit = what.length > 1 ? lookup(what)[0] : null; return { args: hit ? { id: hit.id } : {}, score: 0.93 };
+  },
   next_step(text) { return /下一步(?:是什麼|該做什麼|要做什麼)?[？?]?$|(?:開始|踏出)第一步|不知道(?:要|該)?(?:從哪|怎麼)(?:裡)?開始|現在(?:該|要)?(?:先)?做什麼|我做到哪/.test(text.trim()) ? { args: {}, score: 0.88 } : null; },
   reschedule_overdue(text) { if (!/過期|逾期|遲到的待辦|沒做完的/.test(text) || !/改到|排|延|挪|移/.test(text)) return null; return { args: { to: /今天/.test(text) ? 'today' : /明天/.test(text) ? addDays(today(), 1) : 'spread' }, score: 0.93 }; },
   lighten_today(text) { return /今天.{0,4}(?:好累|很累|太累|沒力|不舒服|撐不住|狀態不好)|(?:減量|低負擔|少做一點)/.test(text) && text.length < 40 ? { args: {}, score: 0.87 } : null; },

@@ -13,7 +13,11 @@ const tidy = (s) => String(s || '').replace(/blob_[0-9A-Z]{26}/g, ' ');
 export const openInside = () => Promise.all([loadAbout(), loadTexts()]).catch(() => {});
 
 /** 這件東西用到的檔案（自己的、貼在內文裡的） */
-export const filesOf = (o) => (o.blobId ? [o.blobId] : o.files?.length || o.blocks?.length || o.attachments?.length || o.elements?.length ? [...blobIdsIn([o.files, o.blocks, o.attachments, o.elements])] : []);
+export const filesOf = (o) => (o.blobId ? [o.blobId] : o.kind === 'record' ? [...blobIdsIn(boxed(o))] : o.files?.length || o.blocks?.length || o.attachments?.length || o.elements?.length ? [...blobIdsIn([o.files, o.blocks, o.attachments, o.elements])] : []);
+// 資料庫的一筆（素材、收據、食譜…）把檔案放在欄位裡：[{ blobId, name, mime }]
+const boxed = (o) => [...Object.values(o.props || {}), ...Object.values(o.more || {})].filter((v) => Array.isArray(v) ? v[0]?.blobId : v?.blobId).flat();
+/** 這件東西附的檔案叫什麼，用副檔名就知道是不是 3D 模型、PDF… */
+export const fileNamesOf = (o) => (o.kind === 'record' ? boxed(o) : [...(Array.isArray(o.files) ? o.files : []), ...(Array.isArray(o.attachments) ? o.attachments : [])]).map((f) => f?.name).filter((n) => typeof n === 'string' && n);
 export const insideOf = (o) => filesOf(o).map((id) => ({ id, text: textOf(id) })).filter((x) => x.text);
 
 const kindText = (o) => { try { return kindInfo(o.kind).text?.(o) || ''; } catch { return ''; } };   // 壞掉的物件不影響其他

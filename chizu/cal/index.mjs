@@ -12,5 +12,5 @@ export {
 } from './schedule.mjs';
 export { due, reminders, remindersFor, inQuiet, ALL_DAY_AT, FOLLOW_UP } from './remind.mjs';
 export { parseICS, toICS, uidOf, CATEGORY_NAMES } from './ics.mjs';
-export { availability, eventCardText } from './share.mjs';
+export { availability, eventCardText, forOthers, isHidden, BUSY_TITLE } from './share.mjs';
 export { shortDay, longDay, minutesText, dayName } from './words.mjs';
