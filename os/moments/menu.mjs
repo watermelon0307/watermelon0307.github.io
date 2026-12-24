@@ -19,13 +19,17 @@ export async function momentMenu(s, m, o = {}) {
   if (k === 'send') await sendMoment(s, m);
   if (k === 'views') (await import('./story.mjs')).openViews(s, m);
   if (k === 'keep') { await D.keepIt(m.id, !m.kept); s.toast(m.kept ? '已取消收藏' : '已收藏'); }
-  if (k === 'hide') { await D.hide(m.id); o.gone?.(); s.toast('不再顯示這則', { action: { label: '復原', run: () => D.hide(m.id, false).catch((e) => s.fail(e)) } }); await wait(s); }
+  if (k === 'hide') { await D.hide(m.id); o.gone?.(); await undoable(s, '不再顯示這則', () => D.hide(m.id, false)); }
   if (k === 'report') { if (await reportMoment(s, m)) o.gone?.(); }
-  if (k === 'drop' && await s.confirm({ title: '刪除這則動態？', text: '讚與留言會一起刪除，幾秒內可以復原。', ok: '刪除', danger: true })) { await D.drop(m.id); o.local?.(); o.gone?.(); s.toast('已刪除', { action: { label: '復原', run: () => D.drop(m.id, true).catch((e) => s.fail(e)) } }); await wait(s); }
+  if (k === 'drop' && await s.confirm({ title: '刪除這則動態？', text: '讚與留言會一起刪除，幾秒內可以復原。', ok: '刪除', danger: true })) { await D.drop(m.id); o.local?.(); o.gone?.(); await undoable(s, '已刪除', () => D.drop(m.id, true)); }
   return k;
 }
 const wait0 = (s) => (s.views.length ? null : new Promise((r) => setTimeout(r, 2000)));
-const wait = (s) => (s.views.length ? null : new Promise((r) => setTimeout(r, 5000)));   // 沒有整頁墊著的時候，提示要留到按得到「復原」
+/** 帶「復原」的提示。沒有整頁墊著的時候，這一層留到提示收起、復原也做完（復原失敗要說得出來） */
+async function undoable(s, text, run) {
+  let job = null; s.toast(text, { action: { label: '復原', run: () => { job = run().catch((e) => s.fail(e)); } } });
+  while (!s.views.length && (job || s.toastEl.isConnected && s.toastEl.classList.contains('on'))) { const j = job; await (j || new Promise((r) => setTimeout(r, 250))); if (job === j) job = null; }
+}
 export async function seeText(m) { if (m.type === 'joint') return '每位作者都開放的好友'; if (m.see === 'private' || m.see === 'public') return D.SEE[m.see]; const c = await D.circle().catch(() => null); if (!c) return D.SEE[m.see]; const n = D.reach(m, c).see.length; return n ? n + ' 位好友' : '還沒有人看得到'; }
 /** 只有公開的、或自己的，能傳到聊天（伺服器也會擋） */
 export async function sendMoment(s, m) {

@@ -35,10 +35,16 @@ export async function install(inst, W, openOld) {
   const shut = (r) => { if (!stage) return; if (r?.id && r?.type && r?.by) inst.flash(r.held ? '審核後顯示' : r.edited ? '已儲存' : '已發布'); const b = box, s = stage; stage = box = null; b.classList.add('out'); b.inert = true; setTimeout(() => { s.destroy(); b.remove(); }, 240); };
   const over = (fn) => { if (!stage) { fence(); box = h('div.mvx-over'); root().append(box); try { document.activeElement?.blur?.(); } catch { /* 沒有焦點 */ } stage = new Stage(box, { embedded: true, exit: shut }); } fn(stage); return stage; };
   /** 只有面板、沒有整頁的時候（選單、確認）：關掉面板就把這一層收走 */
-  const brief = async (fn) => { const fresh = !stage; let s = stage; if (fresh) { over(() => {}); s = stage; box.classList.add('bare'); } try { return await fn(s); } catch (e) { s.fail(e); if (fresh) await new Promise((r) => setTimeout(r, 2400)); } finally { if (fresh && stage === s && !s.views.length && !s.layers.length) shut(); else box?.classList.remove('bare'); } };
+  const brief = async (fn) => {
+    if (!stage) { over(() => {}); box.classList.add('bare'); }
+    const s = stage; s.busy = (s.busy || 0) + 1;   // 提示還在的時候可以再開別的選單：最後一個做完才收
+    try { return await fn(s); } catch (e) { s.fail(e); if (!s.views.length) await new Promise((r) => setTimeout(r, 2400)); }
+    finally { s.busy--; if (stage === s) { if (s.views.length) box.classList.remove('bare'); else if (!s.busy && !s.layers.length) shut(); } }
+  };
+  const covers = () => stage && (stage.views.length || stage.layers.length);   // 只剩一句提示時不算蓋著：點擊、返回都照常
   const prevBack = W.handleBack;
-  W.handleBack = function () { if (stage) { stage.back(); return true; } return prevBack ? prevBack.apply(W, arguments) : false; };
-  const prevDrag = W.nestDrag; W.nestDrag = function () { return stage ? stage.drag() : prevDrag ? prevDrag.apply(W, arguments) : null; };   // 左緣往右拖：先拉這一層
+  W.handleBack = function () { if (covers()) { stage.back(); return true; } return prevBack ? prevBack.apply(W, arguments) : false; };
+  const prevDrag = W.nestDrag; W.nestDrag = function () { return covers() ? stage.drag() : prevDrag ? prevDrag.apply(W, arguments) : null; };   // 左緣往右拖：先拉這一層
   const open = (k, p) => over((s) => { box.classList.remove('bare'); go(s, k, p); });
   const person = (id) => (id === pid() ? inst.setState({ page: 'me', ptab: 'posts' }) : open('person', { id }));
   const view = (list, i) => over((s) => { if (!s.views.length) box.classList.add('bare'); const l = s.viewer(list, i); l.done.then(() => { if (stage === s && !s.views.length) shut(); }); });
