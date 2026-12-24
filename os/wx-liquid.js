@@ -263,14 +263,14 @@
         L.className = 'lq-cap lq-capL'; R.className = 'lq-cap lq-capR';
         ['inbox', 'contacts', 'discover'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) L.appendChild(b); });
         var mb = nav.querySelector('[data-wx-tab="me"]');
-        if (mb) { R.appendChild(mb); var av = document.createElement('span'); av.className = 'lq-meav'; av.innerHTML = x.avatar(x.me.name, x.me.av, 'xs'); R.appendChild(av); }
+        if (mb) { R.appendChild(mb); var av = document.createElement('span'); av.className = 'lq-meav'; av.innerHTML = x.myFace('xs'); R.appendChild(av); }
         nav.appendChild(L); nav.appendChild(R); nav.classList.add('lq-nav');
       } else if (!want && has) {
         ['inbox', 'contacts', 'discover', 'me'].forEach(function (k) { var b = nav.querySelector('[data-wx-tab="' + k + '"]'); if (b) nav.appendChild(b); });
         Array.prototype.forEach.call(nav.querySelectorAll('.lq-cap'), function (c) { c.remove(); });
         nav.classList.remove('lq-nav');
       }
-      if (want) { var a = nav.querySelector('.lq-meav'); if (a) a.innerHTML = x.avatar(x.me.name, x.me.av, 'xs'); }
+      if (want) { var a = nav.querySelector('.lq-meav'); if (a) a.innerHTML = x.myFace('xs'); }
     }
 
     // ---------- 消息頁 ----------
@@ -281,8 +281,8 @@
     }
     function head() {
       return '<div class="lq-top"><button type="button" class="lq-ib lq-home lq-glass" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button>' +
-        '<button type="button" class="lq-acct lq-glass" data-wx="tab" data-t="me" aria-label="我：' + esc(x.me.name) + '">' + x.avatar(x.me.name, x.me.av, 'xs') +
-        '<b>' + esc(x.me.name) + '</b><svg class="lq-vf" viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="' + IC.verified + '"/><path class="t" d="' + IC.tick + '"/></svg></button>' +
+        '<button type="button" class="lq-acct lq-glass" data-wx="tab" data-t="me" aria-label="我：' + esc(x.mine().name) + '">' + x.myFace('xs') +
+        '<b>' + esc(x.mine().name) + '</b><svg class="lq-vf" viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="' + IC.verified + '"/><path class="t" d="' + IC.tick + '"/></svg></button>' +
         '<span class="sp"></span><button type="button" class="lq-ib" data-wx="lq-search" aria-label="搜尋角色、聊天記錄">' + svg('M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20') + '</button>' +
         '<button type="button" class="lq-ib" data-wx="themes" aria-label="Liquid UI 與聊天主題">' + svg(IC.brush) + '</button>' +
         '<button type="button" class="lq-ib" data-wx="tab" data-t="me" aria-label="我">' + svg(IC.user) + '</button></div>';
@@ -312,7 +312,7 @@
       var c = get(), list = x.inboxConvs?.() || x.convs(), unread = list.filter(function (v) { return v.unread; }), st = stars();
       var groups = list.filter(function (v) { return v.isGroup; }), friends = list.filter(function (v) { return v.remote && !v.isGroup; }), starred = list.filter(function (v) { return st.indexOf(v.key) >= 0; });
       var gr = greet(), h = '';
-      h += '<div class="lq-hero lq-d"><span class="ring">' + x.avatar(x.me.name, x.me.av, 'xl') + '</span><b class="lq-title">' + esc(c.title || 'WeChat') + '</b>' +
+      h += '<div class="lq-hero lq-d"><span class="ring">' + x.myFace('xl') + '</span><b class="lq-title">' + esc(c.title || 'WeChat') + '</b>' +
         '<span class="lq-icons"><button type="button" data-wx="lq-jump" aria-label="聊天列表">' + svg(IC.chat) + '</button><button type="button" data-wx="lq-call" aria-label="打電話">' + svg(IC.phone) + '</button>' +
         '<button type="button" data-wx="lq-video" aria-label="視訊">' + svg(IC.video) + '</button><button type="button" data-wx="go" data-p="Letters" aria-label="信箱">' + svg(IC.mail) + '</button></span></div>';
       h += music();

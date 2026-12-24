@@ -5,7 +5,7 @@ const a = await account('Haru'), b = await account('藍瀨'), room = await befri
 // 使用者自己的 AI 是假的（不連外）：window.__r 決定它怎麼回，window.__ai 記下送出去的每一次
 await a.p.addInitScript(() => { if (window === window.top || window.__ai) return; window.__ai = []; window.__r = { info: { ready: false } }; window.YWMaker = { info: async () => ({ ready: true, official: false, vision: true, name: '我的 AI', ...window.__r.info }), cost: () => ({ pts: 2, rc: 30 }), costText: () => '用你自己接的「我的 AI」：費用照你跟服務商的方案算，餘溫不收虹幣。', json: (t) => JSON.parse(t.slice(t.indexOf('{'))), ask: async (o) => { window.__ai.push(o); const r = window.__r; if (r.code) throw Object.assign(new Error('x'), { code: r.code }); return { text: r.text || '（沒有字）', noImage: !!r.blind }; } }; });
 await a.nav('Profile.html#recognise');
-let f = a.frame('Profile.html'); const top = (x, o) => f.locator('.so-view').last().locator(x, o), sh = (x, o) => f.locator('.so-sheet').last().locator(x, o);
+let f = a.frame('Profile.html'); const top = (x, o) => f.locator('.so-view').last().locator(x, o), sh = (x, o) => f.locator('.so-sheet:not(.out)').last().locator(x, o);
 const mine = () => f.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); await den.ready(); return { lists: den.lists().length, items: den.items(null).map((i) => [i.title, i.state, i.cat]) }; });
 const read = async (t) => { await top('.rc-pad textarea').fill(t); await top('.so-foot .main').click(); await top('.rc-say').waitFor(); await sleep(250); };
 const plus = async () => { await f.locator('.so-menu').waitFor({ state: 'detached' }); await top('.rc-plus').click(); };   // 上一個選單收完再開

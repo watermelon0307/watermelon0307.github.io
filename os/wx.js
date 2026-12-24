@@ -33,10 +33,11 @@
     var NEXT = 'M3 6.2v11.6a.8.8 0 0 0 1.24.66L12 13v4.8a.8.8 0 0 0 1.24.66l8.3-5.8a.8.8 0 0 0 0-1.32l-8.3-5.8A.8.8 0 0 0 12 6.2V11L4.24 5.54A.8.8 0 0 0 3 6.2z';
     var PREV = 'M21 6.2v11.6a.8.8 0 0 1-1.24.66L12 13v4.8a.8.8 0 0 1-1.24.66l-8.3-5.8a.8.8 0 0 1 0-1.32l8.3-5.8A.8.8 0 0 1 12 6.2V11l7.76-5.46A.8.8 0 0 1 21 6.2z';
     var faceOf = Object.create(null);   // 「小雪 · 旅行」這種頻道的名稱 → 角色本人的名字（頭像的字、頭像框都看本人）
-    function avatar(name, src, cls) {
+    // first＝自己登入後的名片：跟好友系統一樣用名字的第一個字（角色照舊用最後一個字）
+    function avatar(name, src, cls, first) {
       var s = okImg(src);
       name = faceOf[name] || name;
-      return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s ? ' data-fws="' + esc(s) + '"' : '') + '>' + (s ? '<img loading="lazy" alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
+      return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s ? ' data-fws="' + esc(s) + '"' : '') + '>' + (s ? '<img loading="lazy" alt="" src="' + esc(s) + '">' : esc((first && Array.from(name || '').find(function (c) { return /[^\p{Cc}\p{Cf}\p{M}\p{Z}]/u.test(c); })) || Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
     }
     /** 列表裡一個對話的頭像：真人走 friends.js 的（不比對名字），角色照舊 */
     function convFace(c, cls) { return c.remote && friends ? friends.face(c, cls) : avatar(c.name, c.avatar, cls); }
@@ -324,7 +325,7 @@
       if (canon()) return CS.head('inbox');
       if (LQ && LQ.on()) return LQ.head();
       return '<div class="wx-top"><button type="button" class="wx-ib wx-glass" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button>' +
-        '<button type="button" class="wx-me" data-wx="tab" data-t="me">' + avatar(me.name, me.av) + '<span style="min-width:0"><b>' + esc(me.name) + '</b>' + (me.status ? '<small>' + esc(me.status) + '</small>' : '') + '</span></button>' +
+        '<button type="button" class="wx-me" data-wx="tab" data-t="me">' + myFace() + '<span style="min-width:0"><b>' + esc(mine().name) + '</b>' + (me.status ? '<small>' + esc(me.status) + '</small>' : '') + '</span></button>' +
         '<button type="button" class="wx-ib wx-glass" data-wx="themes" aria-label="聊天主題（消息、聊天室、朋友圈）">' + svg(I.brush) + '</button></div>';
     }
     function quickHtml() {
@@ -523,6 +524,8 @@
       var m = friends && friends.me() || {}, on = !!(friends && friends.ready());
       return { on: on, name: m.nickname || me.name, av: okImg(m.avatar) || me.av, id: m.handle || shortId(), mood: on ? friends.moodText(m.mood) : me.status, own: !m.nickname || m.nickname === me.name };
     }
+    /** 自己的頭像：導覽列、我的、限時動態都用這一張，換了大頭貼就一起換 */
+    function myFace(cls) { var m = mine(); return avatar(m.own ? me.name : m.name, m.av, cls, m.on); }
     function statHtml(cls) {
       var m = mine();
       if (m.on) return '<button type="button" class="' + cls + '" data-wx="go" data-p="Social#mood" data-no-hans>' + esc(m.mood || word('status')) + '</button>';
@@ -532,7 +535,7 @@
     function meHtml() {
       var m = mine();
       return '<div class="wx-top"><button type="button" class="wx-ib wx-glass" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button><span style="flex:1"></span><button type="button" class="wx-ib wx-glass" data-wx="go" data-p="Social#code" aria-label="' + word('myQr') + '">' + svg(I.qr) + '</button></div>' +
-        '<div class="wx-prof"><button type="button" class="wx-pcard" data-wx="go" data-p="' + (m.on ? 'Social#me' : 'Profile') + '" aria-label="' + word(m.on ? 'myInfo' : 'myHome') + '">' + avatar(m.own ? me.name : m.name, m.av, 'md') + '<div class="nm">' + esc(m.name) + '</div><div class="id" data-no-hans>' + esc(m.id) + '</div></button>' +
+        '<div class="wx-prof"><button type="button" class="wx-pcard" data-wx="go" data-p="' + (m.on ? 'Social#me' : 'Profile') + '" aria-label="' + word(m.on ? 'myInfo' : 'myHome') + '">' + myFace('md') + '<div class="nm">' + esc(m.name) + '</div><div class="id" data-no-hans>' + esc(m.id) + '</div></button>' +
         (statusEdit && !m.on ? '<div class="wx-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="' + word('statusPh') + '" aria-label="' + word('yourNote') + '"><button type="button" data-wx="st-save">' + (me.status ? word('save') : word('done')) + '</button></div>' : statHtml('wx-stat')) + '</div>' + menuHtml('me');
     }
     // 帳號 ID 很長（UUID），只顯示前 8 碼
@@ -1036,7 +1039,7 @@
     if (WCS) {
       CS = WCS.attach({
         inst: inst, W: W, host: host, layer: layer, panes: panes, sheet: sheet, me: me, I: I, esc: esc, svg: svg, avatar: avatar,
-        friends, inboxConvs, label, marks, hush, face: convFace, getFilter: () => filter, convs: convs, preview: preview, musicState: musicState, musicHtml: musicHtml, menu: menu, menuLabel: menuLabel, menuAt: menuAt, mine: mine, statHtml: statHtml, counts: counts,
+        friends, inboxConvs, label, marks, hush, face: convFace, getFilter: () => filter, convs: convs, preview: preview, musicState: musicState, musicHtml: musicHtml, menu: menu, menuLabel: menuLabel, menuAt: menuAt, mine: mine, myFace: myFace, statHtml: statHtml, counts: counts,
         statusEdit: function () { return statusEdit; }, setTab: function (k) { setTab(k); }
       });
       // 排版或語言換了（這一頁按的、別的分頁改的、系統切淺色／夜）：整個重畫，聊天室也重畫一次

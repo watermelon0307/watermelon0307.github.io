@@ -12,7 +12,7 @@ try {
   const items = async (w, app) => (await w.rpc('mini', { p_room: room, p_app: app, p_since: 0 })).items;
   const put = async (w, app, kind, item) => { const id = randomUUID(); await w.rpc('mini_put', { p_room: room, p_app: app, p_kind: kind, p_id: id, p_item: item, p_ver: null }); return id; };
   const go = async (w, app, item = '') => { await w.nav('Mini.html#room=' + room + '&app=' + app + (item && '&item=' + item) + '&n=' + Math.random()); await sleep(700); return until(async () => w.frame('Mini.html'), 'Mini.html'); };
-  const top = (f) => f.locator('.so-view:not(.out)').last(), text = (f) => top(f).innerText(), html = (f) => f.locator('body').innerHTML(), main = (f) => top(f).locator('.so-foot .so-btn.main'), sheet = (f) => f.locator('.so-sheet').last();
+  const top = (f) => f.locator('.so-view:not(.out)').last(), text = (f) => top(f).innerText(), html = (f) => f.locator('body').innerHTML(), main = (f) => top(f).locator('.so-foot .so-btn.main'), sheet = (f) => f.locator('.so-sheet:not(.out)').last();
   const mark = (x, kind, p) => x?.marks?.find((m) => m.k === kind && m.p === p)?.v;
   await open(a); await open(b);
 

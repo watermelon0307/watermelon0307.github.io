@@ -407,7 +407,7 @@
   function attach(x) {
     var esc = x.esc, svg = x.svg, I = x.I, av = x.avatar;
     function st() { return BY[get()] || BY.warmth; }
-    function icon(k) { return k === '@me' ? av(x.me.name, x.me.av, 'cs-navav') : svg(IC[k] || I[k] || I.dot); }
+    function icon(k) { return k === '@me' ? x.myFace('cs-navav') : svg(IC[k] || I[k] || I.dot); }
     function ib(act, ic, label, extra, cls) { return '<button type="button" class="cs-ib' + (cls ? ' ' + cls : '') + '" data-wx="' + act + '"' + (extra || '') + ' aria-label="' + esc(label) + '">' + svg(ic) + '</button>'; }
     function empty(title, sub) { return '<div class="cs-empty">' + (title ? '<b>' + esc(title) + '</b>' : '') + '<p>' + esc(sub) + '</p></div>'; }
 
@@ -419,9 +419,9 @@
       else if (k === 'discover') right = ib('quick', IC.plus, t('quick'), '', 'cs-add');
       else right = ib('go', I.qr, t('myQr'), ' data-p="Social#code"') + ib('go', I.gear, t('settings'), ' data-p="Settings"');
       var n = k === 'inbox' ? x.counts().inbox : 0, my = x.mine();
-      var title = k === 'inbox' && s.head === 'user' ? x.me.name : t(s.title[k]);
+      var title = k === 'inbox' && s.head === 'user' ? my.name : t(s.title[k]);
       return '<div class="cs-top" data-k="' + k + '" data-head="' + s.head + '"><button type="button" class="cs-ib cs-home" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button>' +
-        '<button type="button" class="cs-meb" data-wx="tab" data-t="me" aria-label="' + esc(t('me')) + '">' + av(x.me.name, x.me.av, 'cs-av-s') + '<span><b>' + esc(x.me.name) + '</b>' + (my.mood ? '<small data-no-hans>' + esc(my.mood) + '</small>' : '') + '</span></button>' +
+        '<button type="button" class="cs-meb" data-wx="tab" data-t="me" aria-label="' + esc(t('me')) + '">' + x.myFace('cs-av-s') + '<span><b>' + esc(my.name) + '</b>' + (my.mood ? '<small data-no-hans>' + esc(my.mood) + '</small>' : '') + '</span></button>' +
         '<h1 class="cs-title"><span>' + esc(title) + '</span>' + (n ? '<small>' + esc(t('nUnread', n)) + '</small>' : '') + '</h1><span class="cs-acts">' + right + '</span></div>';
     }
     // 訊息狀態（只用在自己傳的最後一則）：沒送出／傳送中／已送達
@@ -440,7 +440,7 @@
     }
     function chip(f, label, on, n) { return '<button type="button" class="cs-chip" data-wx="filter" data-f="' + f + '" aria-pressed="' + on + '">' + esc(label) + (n ? '<em>' + n + '</em>' : '') + '</button>'; }
     function stories(list) {
-      var h = '<div class="cs-stories ns"><button type="button" class="cs-story me" data-wx="tab" data-t="me">' + (x.mine().mood ? '<em data-no-hans>' + esc(x.mine().mood) + '</em>' : '<em class="add">' + esc(t('status')) + '</em>') + av(x.me.name, x.me.av, 'cs-av-l') + '<span>' + esc(t('yourNote')) + '</span></button>';
+      var h = '<div class="cs-stories ns"><button type="button" class="cs-story me" data-wx="tab" data-t="me">' + (x.mine().mood ? '<em data-no-hans>' + esc(x.mine().mood) + '</em>' : '<em class="add">' + esc(t('status')) + '</em>') + x.myFace('cs-av-l') + '<span>' + esc(t('yourNote')) + '</span></button>';
       list.slice(0, 12).forEach(function (c) {
         h += '<button type="button" class="cs-story' + (c.unread ? ' un' : '') + '" data-wx="open" data-k="' + esc(c.key) + '">' + (c.sig ? '<em>' + esc(c.sig) + '</em>' : '') + av(c.name, c.avatar, 'cs-av-l') + '<span>' + esc(c.name) + '</span></button>';
       });
@@ -472,7 +472,7 @@
       var m = x.mine(), me = x.me;
       var edit = x.statusEdit() && !m.on ? '<span class="cs-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="' + esc(t('statusPh')) + '" aria-label="' + esc(t('yourNote')) + '"><button type="button" data-wx="st-save">' + esc(me.status ? t('save') : t('done')) + '</button></span>' : x.statHtml('cs-stat');
       var to = ' data-wx="go" data-p="' + (m.on ? 'Social#me' : 'Profile') + '"';   // 頭像、名字、虹信號：點了就改
-      return head('me') + '<div class="cs-prof"><button type="button" class="cs-pcard"' + to + ' aria-label="' + esc(t(m.on ? 'myInfo' : 'myHome')) + '">' + av(m.own ? me.name : m.name, m.av, 'cs-av-xl') + '</button><div class="cs-pn"><button type="button" class="cs-pgo"' + to + '><b data-no-hans>' + esc(m.name) + '</b>' + (m.id ? '<small data-no-hans>' + esc(m.id) + '</small>' : '') + '</button>' + edit + '</div></div>' +
+      return head('me') + '<div class="cs-prof"><button type="button" class="cs-pcard"' + to + ' aria-label="' + esc(t(m.on ? 'myInfo' : 'myHome')) + '">' + x.myFace('cs-av-xl') + '</button><div class="cs-pn"><button type="button" class="cs-pgo"' + to + '><b data-no-hans>' + esc(m.name) + '</b>' + (m.id ? '<small data-no-hans>' + esc(m.id) + '</small>' : '') + '</button>' + edit + '</div></div>' +
         x.menu('me').map(function (g, i) { return fnGroup(g, i === 0 ? 'cs-apps' : ''); }).join('');
     }
     function pane(k) { return k === 'discover' ? discover() : mePane(); }
@@ -484,7 +484,7 @@
     x.layer.appendChild(nav);
     var navKey = '';
     function navBuild(tab) {
-      var s = st(), key = s.id + '|' + lang() + '|' + x.me.name + '|' + x.me.av;
+      var s = st(), my = x.mine(), key = s.id + '|' + lang() + '|' + my.name + '|' + my.av + '|' + my.on;
       if (key !== navKey) {
         navKey = key;
         var tabs = s.nav.tabs.map(function (tb) { return '<button type="button" data-wx-tab="' + tb[0] + '" aria-label="' + esc(t(tb[1])) + '"><span class="ic">' + icon(tb[2]) + '</span><span class="lb">' + esc(t(tb[1])) + '</span></button>'; }).join('');
