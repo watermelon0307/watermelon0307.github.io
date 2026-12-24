@@ -13,7 +13,7 @@
       上下滑（影片開始播以後 iframe 會吃掉手勢，所以改滑兩側、下方資訊區，或按右邊的上下鍵、方向鍵、滾輪）。
    3. 讓 TA 跟著看：停在一支影片超過 DWELL_MS，就把「現在在看哪一支」交給 TA（同一個 mcp_tool 動作的導演提示），TA 的回覆浮在播放器下方；
       兩次之間至少隔 NUDGE_GAP_MS，可以在播放器右上角關掉。你在播放器裡打的字就是一般的聊天訊息。
-      TA 拿得到文字（標題、作者、讚數），外加這支影片的封面：模型看得懂圖就直接看那張圖，看不懂而你開了圖片文字辨識就給封面上的字（look）。
+      TA 拿得到文字（標題、作者、讚數），外加這支影片的封面：模型看得懂圖就直接看那張圖（look）。
       只有封面一格、沒有聲音，不是整支影片——提示裡寫明不要假裝知道沒給的細節。
       聊天時系統提示也會帶一行「你們正在一起看哪一支」（note，由 mcp-agent.js 的 note 帶進去）。
    4. 一直刷：快看完（前面剩不到三支）就自己向那台抖音服務要下一批（推薦流、或同一個搜尋詞的下一頁），不經過 TA。
@@ -441,22 +441,10 @@
     S.waitT = setTimeout(function () { if (S === my && my.el.querySelector(".ywd-say").getAttribute("data-st") === "wait") say("", "idle"); }, 45000);
   }
 
-  /* ---------- 讓 TA 看得到：封面圖（給看得懂圖的模型）＋封面上的字（OCR，給看不懂圖的模型） ----------
+  /* ---------- 讓 TA 看得到：封面圖（給看得懂圖的模型） ----------
      抖音的封面圖可以跨站讀（Access-Control-Allow-Origin: *）。抓下來傳到 /api/upload，主程式在那一次回覆暫時把它當成一張圖給模型看，回完就刪（跟「一起玩遊戲」的畫面同一種做法）。
-     OCR 用餘溫自己的 os/ocr.js，而且只在你把「圖片文字辨識」設成「需要時」或「每張都讀」時才讀（WarmthOCR.ready('novision')）。
      只有封面這一格，不是整支影片，也沒有聲音。整個過程最多等 LOOK_MS，等不到就只給文字。 */
-  var LOOK_MS = 7000, ocrLoad = null;
-  function ocrLib() {
-    if (window.WarmthOCR) return Promise.resolve(window.WarmthOCR);
-    if (!ocrLoad) ocrLoad = new Promise(function (res) {
-      var s = document.createElement("script");
-      s.src = "./os/ocr.js"; s.async = true;
-      s.onload = function () { res(window.WarmthOCR || null); };
-      s.onerror = function () { ocrLoad = null; res(null); };
-      document.head.appendChild(s);
-    });
-    return ocrLoad;
-  }
+  var LOOK_MS = 7000;
   function coverBlob(v) {
     if (!S || !v || !v.cv) return Promise.resolve(null);
     if (S.blobs[v.id]) return S.blobs[v.id];
@@ -473,17 +461,13 @@
   }
   /** 沒用到的暫存圖：請主程式刪掉（只帶 frame、沒有文字的 mcp_tool 動作就是刪） */
   function dropFrame(url) { if (url && S && S.convId) postJSON("/api/conversations/" + encodeURIComponent(S.convId) + "/action", { type: "mcp_tool", frame: url }).catch(function () { /* 略過 */ }); }
-  /** → Promise<{ frame: "/uploads/…" 或 "", ocr: "封面上的字" 或 "" }>，不會 reject */
+  /** → Promise<{ frame: "/uploads/…" 或 "" }>，不會 reject */
   function look(v) {
-    var my = S, none = { frame: "", ocr: "" };
+    var my = S, none = { frame: "" };
     if (!my || !v || !v.cv) return Promise.resolve(none);
     var work = coverBlob(v).then(function (b) {
       if (!b) return none;
-      var readP = ocrLib().then(function (O) {
-        if (!O || !O.ready || !O.ready("novision")) return "";
-        return O.read(b, { kind: "photo", noLocal: true }).then(function (r) { return clipS(r && r.text, 300); });
-      }).catch(function () { return ""; });
-      return Promise.all([upload(b), readP]).then(function (a) { return { frame: a[0] || "", ocr: a[1] || "" }; });
+      return upload(b).then(function (u) { return { frame: u || "" }; });
     }).catch(function () { return none; });
     var late = false;
     return Promise.race([work, new Promise(function (res) { setTimeout(function () { late = true; res(none); }, LOOK_MS); })]).then(function (x) {
@@ -513,7 +497,7 @@
     var my0 = S;
     look(v).then(function (eye) {
       if (S !== my0) { dropFrame(eye.frame); return null; }
-      return postJSON("/api/conversations/" + encodeURIComponent(my0.convId) + "/action", { type: "mcp_tool", system: "你們一起看了「" + (clipS(v.d, 30) || "一支抖音影片") + "」" + (v.a ? "（" + v.a + "）" : ""), text: text, frame: eye.frame || undefined, ocr: eye.ocr || undefined });
+      return postJSON("/api/conversations/" + encodeURIComponent(my0.convId) + "/action", { type: "mcp_tool", system: "你們一起看了「" + (clipS(v.d, 30) || "一支抖音影片") + "」" + (v.a ? "（" + v.a + "）" : ""), text: text, frame: eye.frame || undefined });
     }).catch(function () { if (S) say("", "idle"); });
   }
   /** 系統提示的一行：你們正在（或剛剛）一起看哪支（mcp-agent.js 的 note 會帶上） */
@@ -691,7 +675,7 @@
     var my1 = S;
     look(v).then(function (eye) {
       if (S !== my1) { dropFrame(eye.frame); return null; }
-      return postJSON("/api/conversations/" + encodeURIComponent(my1.convId) + "/action", { type: "mcp_tool", system: "你請 " + my1.name + " 評論「" + (clipS(v.d, 30) || "一支抖音影片") + "」", text: text, frame: eye.frame || undefined, ocr: eye.ocr || undefined });
+      return postJSON("/api/conversations/" + encodeURIComponent(my1.convId) + "/action", { type: "mcp_tool", system: "你請 " + my1.name + " 評論「" + (clipS(v.d, 30) || "一支抖音影片") + "」", text: text, frame: eye.frame || undefined });
     })
       .catch(function () { if (S) { S.cmtWait = ""; paintTa(v); say("", "idle"); toast("沒有送出去"); } });
   }

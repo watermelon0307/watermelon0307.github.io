@@ -81,7 +81,18 @@ try {
       const count=writes,forced=raw.flush();
       const drained=writes-count;
       await Promise.all([old,forced]);
-      return {clean,shared,rejected,dirty,recovered,...retry,successive,staged,drained};
+      // 新的快照匯不出來時，已經匯好、還沒寫的舊快照不能跟著丟掉。
+      db.setSetting('large','舊'.repeat(400000));
+      const kept=raw.flush(true), before=writes, counted=raw.db.export;
+      db.setSetting('large','latest');
+      raw.db.export=()=>{ throw new Error('export'); };
+      let failed=false;
+      try { await raw.flush(); } catch { failed=true; }
+      raw.db.export=counted;
+      await kept;
+      const fallback={failed,writes:writes-before,changed:raw.changed};
+      await raw.flush();
+      return {clean,shared,rejected,dirty,recovered,...retry,successive,staged,drained,fallback};
     } finally { proto.put=put; raw.db.export=dump; raw.close(); }
   },probePath);
   console.log('SQLite flush',JSON.stringify(saves));
@@ -93,7 +104,10 @@ try {
   assert.equal(saves.exports,3);
   assert.deepEqual(saves.successive,{writes:2,exports:2});
   assert.ok(saves.staged);
-  assert.equal(saves.drained,2);
+  // 強制存檔的當下（同一個工作）就寫好最新的一份。它已經包含還沒送出的舊快照，
+  // 舊的不再先寫一次：離開頁面時，排在後面的那一筆會來不及。
+  assert.equal(saves.drained,1);
+  assert.deepEqual(saves.fallback,{failed:true,writes:1,changed:true});
   await page.evaluate(async () => {
     const local = window.__yuwenLocal;
     await local.put('/uploads/original', Uint8Array.of(17));

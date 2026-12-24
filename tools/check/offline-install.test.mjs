@@ -92,6 +92,7 @@ const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspa
 const routine='os/Schedule.html',life='os/LifeFile.html',memfile='os/MemFile.html',groupCall='os/GroupCall.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html',nocturne='os/Nocturne.html',read='os/Read.html';
 const chatFiles=[
   ['os/chat-tidy.js','os/chat-tidy.css'],
+  ['os/chat-chapters.js','os/chat-chapters.css'],
   ['os/chat-travel.js','os/travel-steps.js'],
   ['os/chat-more.js','os/chat-more.css'],
   ['os/chat-files.js','os/chat-files.css','os/chat-docs.js'],
@@ -157,7 +158,7 @@ const retained={
   'album-outage':[album,world],'world-outage':[world,settings],'settings-outage':[settings,notes],
   'privacy-outage':[], 'device-outage':[notes], 'collector-outage':[], 'locate-outage':[],
   'guest-outage':[], 'link-outage':[], 'subscription-outage':[], 'agent-outage':[], 'ring-outage':[], 'taphone-outage':[], 'soul-outage':[],
-  'vault-outage':[], 'mcp-outage':[], 'ocr-outage':[],
+  'vault-outage':[], 'mcp-outage':[],
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
@@ -219,7 +220,7 @@ const outage={
   'privacy-outage':'os/proactive.js?v=20261217b','device-outage':'os/device-page.js',
   'collector-outage':'yw-percept-collect.js','locate-outage':'yw-locate.js',
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
-  'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
+  'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
 const successful=['museum','groups','link','school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','company','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
@@ -518,11 +519,11 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     const angelReceipt=APP_REOPEN.find(b=>b[0]===angel);
     for(const path of [...dedicated,'os/album-store.js','os/mood-store.js'])
       assert.ok(angelReceipt.includes(path),'offline social receipt needs '+path);
-    for(const path of ['os/todo-core.js','os/todo-editor.css','yw-todo.js','os/agenda-sheet.mjs','os/agenda-export.mjs','os/agenda-availability.mjs','os/agenda-browser.mjs','os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs','os/flow/calendar-file.mjs'])assert.ok(REOPEN.includes(scope+path),path);
+    for(const path of ['os/todo-core.js','os/todo-editor.css','yw-todo.js','os/agenda-sheet.mjs','os/agenda-export.mjs','os/agenda-availability.mjs','os/agenda-holds.mjs','os/agenda-browser.mjs','os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs','os/flow/calendar-file.mjs'])assert.ok(REOPEN.includes(scope+path),path);
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/soul-day.js','os/soul-day.css'];
     for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
-      'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
+      'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
       'yw-device-iphone.js','yw-device-web.js','os/island.js','os/island-skins.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);
       assert.ok(WARM_LIST.includes(scope+asset),asset);
@@ -668,8 +669,11 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
   const names=rows.filter(r=>r[3]==='weather').map(r=>r[0]);
   assert.equal(names.length,4);
   assert.equal(names.at(-1),w3);
-  assert.equal(rows.length,27);
-  assert.ok(rows.reduce((sum,r)=>sum+r[1],0)<2097152);
+  const walls=rows.filter(r=>r[0].startsWith('os/art/themes/')),rest=rows.filter(r=>!walls.includes(r));
+  assert.equal(rest.length,27);
+  assert.ok(rest.reduce((sum,r)=>sum+r[1],0)<2097152);
+  assert.equal(walls.length,64);                    // 十六套 × 日夜 × 直橫：只沿用這台用過的
+  assert.ok(walls.every(r=>r[1]<=120*1024));
   for(const [i,path] of names.entries()){
     if(path===w3&&scenario==='entry missing'||i===1&&scenario==='dependency missing')continue;
     const data=bytesOf(path);

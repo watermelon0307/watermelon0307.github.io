@@ -3,6 +3,19 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { open } from '../../os/link-practice.mjs'
 import { formatBook } from '../../os/link-book.mjs'
+import { keptDetails } from '../../os/link-practice-panel.mjs'
+
+test('Local checks protect exact original details only, without fabricating a match', () => {
+  const full='手作社的阿澄，摺一艘藍紙船，在帆上畫一顆星。🌟'
+  const short='藍紙船，帆上一顆星。🌟'
+  const run = (s, next=short) => keptDetails(full, next, s)
+  assert.deepEqual(run(''),{parts:[]})
+  assert.deepEqual(run('  藍紙船\n一顆星 \n一顆星\n🌟'),{parts:['藍紙船','一顆星','🌟']})
+  assert.match(run('一顆星','畫三顆星').error,/缺少「一顆星」/)
+  assert.match(run('手作社\r\n阿澄').error,/缺少「手作社」、「阿澄」/)
+  for(const key of ['<b>','另一段','三顆星','\u200b','\ud83c','一\n顆\n星\n畫\n帆','星'.repeat(241)])
+    assert.ok(run(key).error)
+})
 
 const own = {
   me: true,
@@ -203,6 +216,73 @@ test('Only humans can compare, no foreign handle, result injection or extra mode
   const ticket = await review(b)
   await assert.rejects(submit(ticket, draft), /approval_ended/)
   assert.equal(h.sends.length, 2)
+})
+
+test('Two short bios, one speaker. A fresh approval sends only the second bio and no transcript', async () => {
+  for(const mine of [false,true]){
+    const {h,draft,review,submit}=setup()
+    const a={...(mine?asOwner(draft):draft),brief:'喜歡摺紙船。',includeBook:true}
+    h.action=()=> '第一版只在畫面'
+    const {comparison}=await submit(await review(a),a)
+    assert.deepEqual(Object.keys(comparison).sort(),['id','until'])
+    const b={...a,against:comparison.id,variant:'brief',brief:'熱衷畫水彩。'}
+    const preview=await review(b)
+    assert.equal(preview.persona,b.brief)
+    assert.equal(preview.target,a.targetLabel)
+    assert.equal(preview.book,'BOOK_TEXT')
+    assert.equal(h.sends.length,1)
+    await assert.rejects(submit(preview,{...b,brief:'其他'}),/approval_ended/)
+    h.action=()=> '第二版'
+    const replay=await review(b)
+    const result=await submit(await review(b),b)
+    assert.equal(result.line,'第二版')
+    assert.equal(result.compared,true)
+    assert.equal(result.comparison,undefined)
+    const call=JSON.stringify(h.sends[1])
+    assert.match(call,/熱衷畫水彩/)
+    assert.match(call,/BOOK_TEXT/)
+    assert.doesNotMatch(call,/第一版|摺紙船|做手工紙|PRIVATE_|OWNER_ID|ROOM_ID|PEER_ID/)
+    assert(!call.includes(comparison.id))
+    await assert.rejects(submit(replay,b),/comparison_ended/)
+    assert.equal(h.sends.length,2)
+  }
+})
+test('A version comparison never doubles as a speaker switch or as full-profile disclosure',async()=>{
+  const {h,draft,review,submit}=setup()
+  const one={...draft,brief:'版本甲'}
+  const first=await submit(await review(one),one)
+  const b={...one,brief:'版本乙',against:first.comparison.id,variant:'brief'}
+  const {variant,...without}=b
+  for(const wrong of [without,asOwner(b),{...b,tie:'改名'}, {...b,style:'長句'}, {...b,message:'換題'},
+    {...b,brief:' 版本甲 '}, {...b,includeBook:true}, {...b,targetKey:other.key,targetLabel:other.label}]){
+    await assert.rejects(review(wrong),/comparison_ended/)
+  }
+  for(const bad of [{...b,variant:'speaker'},{...b,variant:false},{...b,brief:''},
+    {...b,against:null}, {...b,previous:'舊答覆'}, {...one,variant:'brief'}]){
+    await assert.rejects(async()=>review(bad),/bad_input/)
+  }
+  const withFull=await submit(await review())
+  await assert.rejects(review({...b,against:withFull.comparison.id}),/comparison_ended/)
+  assert.equal(h.sends.length,2)
+})
+test('Changing a roster, consent, source, or timer stops a second version, including during inference',async()=>{
+  for(const kind of ['expired','clock','member','cancel','role','revoke','book','during']){
+    const {h,draft,review,submit,gate}=setup()
+    const one={...draft,brief:'第一版',includeBook:true}
+    const {comparison}=await submit(await review(one),one)
+    const next={...one,brief:'第二版',against:comparison.id,variant:'brief'}
+    const ok=await review(next)
+    if(kind==='expired')h.at+=180000
+    if(kind==='clock')h.at--
+    if(kind==='member')h.info.members.push({key:'new',label:'新成員'})
+    if(kind==='cancel')await gate.request({op:'forget',id:comparison.id})
+    if(kind==='role')h.who.persona='changed'
+    if(kind==='revoke')h.scope.consent=false
+    if(kind==='book')h.scope.book='changed'
+    if(kind==='during')h.action=()=>{h.at+=180001;return '過期結果'}
+    await assert.rejects(submit(ok,next),/comparison_ended|approval_ended|consent_changed|role_changed/)
+    assert.equal(h.sends.length,kind==='during'?2:1,kind)
+  }
 })
 
 test('A short bio replaces the original for this rehearsal only. The approval binds both.', async () => {

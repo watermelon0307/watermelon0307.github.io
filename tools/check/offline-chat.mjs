@@ -12,7 +12,7 @@ const scripts=Object.keys(features).map(name=>'os/'+name+'.js');
 const styles=['chat-call','chat-gift','chat-voice','voice-skin','chat-more','chat-forms','chat-tidy'].map(name=>'os/'+name+'.css');
 const library='os/topics-data.js';
 const topics=process.env.OFFLINE_CHAT==='topics';
-const support=['os/mood-store.js','os/state-engine.js','os/voice-skin.js'];
+const support=['os/mood-store.js','os/state-engine.js','os/voice-skin.js','os/chat-scroll.js'];
 export const interrupted=['os/chat-tidy.js','os/chat-voice.css',...(topics?[library]:[])];
 export const ensure=scripts;
 export const files=[...scripts,...styles,...support,...(topics?[library,'yw-hans.js']:[])];
@@ -69,14 +69,16 @@ export async function inspect(chat,old){
   const flags=Object.values(features);
   await chat.waitForFunction(names=>{
     const item=window.WOS?.instance?.();
-    return item && names.every(name=>item[name]) && !!item.__topics?.open && !!item.__xzMemorize;
+    return item && names.every(name=>item[name]) && !!item.__topics?.open && !!item.__xzMemorize &&
+      !!window.WOS?.chatScroll?.state && !!document.getElementById('msglist');
   },flags,{timeout:15000});
   const state=await chat.evaluate(names=>{
     const i=WOS.instance();
     return {online:navigator.onLine,previous:!!window.__previousTidy,
       ready:names.filter(key=>i[key]).length,room:i.__live?.convOf?.[i.state.who]?.id};
   },flags);
-  assert.deepEqual(state,{online:false,previous:old,ready:8,room:'offline_room'});
+  assert.equal(new Set(flags).size,9,'exercise all distinct chat extensions');
+  assert.deepEqual(state,{online:false,previous:old,ready:flags.length,room:'offline_room'});
   if(topics){
     await chat.evaluate(()=>WOS.instance().__topics.open());
     try {

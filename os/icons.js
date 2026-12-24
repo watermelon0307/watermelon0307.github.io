@@ -494,14 +494,16 @@
         glyph(app, P.scale * 0.92, 'fill="none" stroke="' + thread + '" stroke-width=".7" stroke-dasharray="1.2 1.2" stroke-linecap="round" stroke-linejoin="round" opacity=".7"');
       return { defs: defs, body: body };
     },
+    // 蠟筆：先用淡色斜斜塗一層，再用深色把線描一次。顆粒只留在邊緣，線要一眼看得清楚
     crayon: function (app, P, H, shape) {
-      var h = H[0], col = hsl(h, 80, 50), sd = shape || shapeD('blob', 12);
-      var defs = '<filter id="cr" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" result="d"/><feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="9" result="t"/><feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.4 1.2" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>' +
-        '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><path d="M0 3H6" stroke="' + hsl(h, 80, 70) + '" stroke-width="1.6"/></pattern>';
-      var body = '<path d="' + sd + '" fill="#FFFDF6"/><path d="' + sd + '" fill="url(#hatch)" opacity=".55" filter="url(#cr)"/>' +
-        '<path d="' + sd + '" fill="none" stroke="' + hsl(h, 45, 45) + '" stroke-width="2.4" filter="url(#cr)"/>' +
-        '<g filter="url(#cr)">' + glyph(app, P.scale, 'fill="none" stroke="' + col + '" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"') +
-        glyphCenter(app, P.scale, 'fill="none" stroke="' + hsl(h, 70, 28) + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"', 0.8, -0.6) + '</g>';
+      var h = H[0], soft = hsl(h, 60, 71), ink = hsl(h, 46, 27), sd = shape || shapeD('blob', 12);
+      var rough = function (id, freq, amp, cut, seed) { return '<filter id="' + id + '" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="' + freq + '" numOctaves="2" seed="' + seed + '" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="' + amp + '" result="d"/><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="9" result="t"/><feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 ' + cut + '" result="m"/><feComposite in="d" in2="m" operator="in"/></filter>'; };
+      var defs = rough('cr', '.35', 2.6, 2.35, 4) + rough('ci', '.5', 1.6, 2.7, 7) +
+        '<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><path d="M0 3.5H7" stroke="' + hsl(h, 52, 80) + '" stroke-width="2.6"/></pattern>';
+      var body = '<path d="' + sd + '" fill="#FFFDF6"/><path d="' + sd + '" fill="url(#hatch)" opacity=".5" filter="url(#cr)"/>' +
+        '<path d="' + sd + '" fill="none" stroke="' + hsl(h, 36, 52) + '" stroke-width="2.2" stroke-linejoin="round" filter="url(#ci)"/>' +
+        '<g filter="url(#cr)">' + glyphCenter(app, P.scale, 'fill="none" stroke="' + soft + '" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"', 2.6, 2.4) + '</g>' +
+        '<g filter="url(#ci)">' + glyph(app, P.scale, 'fill="none" stroke="' + ink + '" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"') + '</g>';
       return { defs: defs, body: body };
     },
     jirai: function (app, P, H, shape) {

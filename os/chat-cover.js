@@ -28,7 +28,7 @@
     var el = null, list = null, last = null, key = '', open = null, raf = 0, ro = null, pad = 0, wasEnd = null;
 
     function room() { return document.querySelector('.cr-room'); }
-    function wanted(r) { return !!r && R.getAttribute('data-chat-style') === 'tide' && !r.matches('.cs-dark, .ts-on'); }
+    function wanted(r) { return !!r && R.getAttribute('data-chat-style') === 'tide' && !r.matches('.cs-dark, .ts-on, .ct-active'); }
     function q(s) { return el.querySelector(s); }
     function build(r) {
       el = document.createElement('div'); el.className = 'tc';

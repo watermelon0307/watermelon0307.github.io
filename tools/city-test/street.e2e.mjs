@@ -17,7 +17,13 @@ try{
     const canvas=document.querySelector('canvas');
     const context=canvas.getContext('webgl2',{antialias:true,alpha:false});
     if(!context)throw Error('geometry tests require WebGL2');
-    let batches=0,instances=0;
+    let batches=0,instances=0,colours=0;
+    const {InstancedMesh}=await import('/vendor/three/three.min.js');
+    const paint=InstancedMesh.prototype.setColorAt;
+    InstancedMesh.prototype.setColorAt=function(...args){
+      colours++;
+      return paint.apply(this,args);
+    };
     for(const name of ['drawArraysInstanced','drawElementsInstanced']){
       const original=context[name].bind(context);
       context[name]=(...args)=>{batches++;instances+=args.at(-1);return original(...args);};
@@ -29,16 +35,19 @@ try{
       city.at=pins[id].at;city.clock=time;
       const {x,z}=pins[id];
       city.face[10]=faced;
-      batches=instances=0;
+      batches=instances=colours=0;
       camera.paint({city,x,z,angle,zoom,heading:angle,stride:0,trail:[],ride:null});
       const p=camera.project(x+3,z+2,0),to=camera.tap(p.x,p.y);
-      return {batches,instances,match:to?.x===x+3&&to?.z===z+2};
+      return {batches,instances,colours,match:to?.x===x+3&&to?.z===z+2};
     };
-    window.crowd=(size,angle)=>{
+    window.crowd=(size,angle,change='')=>{
       city.peers=Array.from({length:size},(_,i)=>{
-        const face=initial().face;face[0]=i%6;face[2]=i;face[8]=i%4;face[9]=i;face[10]=i%4;
-        return {face,x:99+(i%4-1.5)*1.86,z:33+(i<4?-1.4:2.6),gesture:i%2?2:undefined};
+        const face=initial().face;face[0]=i%6;face[2]=i%8;face[8]=i%4;face[9]=i%8;face[10]=i%4;
+        return {face,x:99+(i%4-1.5)*1.86,z:33+(Math.floor(i/4)-1.5)*1.86,gesture:i%2?2:undefined};
       });
+      if(change==='move')city.peers.at(-1).x+=1;
+      if(change==='look')city.peers[0].face[10]=3;
+      if(change==='hello')city.peers[0].gesture=1;
       return window.renderDistrict(0,400,angle,1.5,2);
     };
     window.flat=()=>{
@@ -59,14 +68,32 @@ try{
     assert.equal(r.match,true);assert.ok(r.batches>0&&r.batches<80);assert.ok(r.instances<9000);
     if(dir)await page.screenshot({path:dir+'/'+name+'.png'});
   }
-  const count=async(size,angle=-.47)=>page.evaluate(args=>crowd(...args),[size,angle]);
+  const count=async(size,angle=-.47,change)=>page.evaluate(args=>crowd(...args),[size,angle,change]);
   const solo=await count(0),group=await count(7),spin=await count(7,-.81);
   console.log('solo, eight, orbit',JSON.stringify([solo,group,spin]));
   if(dir)await page.screenshot({path:dir+'/team.png'});
   assert(group.instances>solo.instances+280&&group.match&&spin.match);
   assert.ok(group.batches<=solo.batches+6&&spin.batches<=solo.batches+6,'peer silhouettes must share draw calls');
   assert.equal(group.instances,spin.instances);
-  assert.deepEqual(await count(0),solo,'all peer instances disappear on revocation');
+  const full=await count(15),orbit=await count(15,-.81),move=await count(15,-.81,'move');
+  const look=await count(15,-.81,'look'),wave=await count(15,-.81,'hello'),rest=await count(15,-.81);
+  console.log('sixteen, orbit, walking, hat, wave, rest',JSON.stringify([full,orbit,move,look,wave,rest]));
+  assert(full.instances>group.instances+320&&full.batches<=solo.batches+6);
+  for(const step of [orbit,move,rest]){
+    assert.equal(step.instances,full.instances);
+    assert.equal(step.batches,full.batches);
+    assert(step.match);
+  }
+  assert.equal(full.colours,full.instances-solo.instances);
+  assert(look.instances>full.instances&&look.colours>0);
+  assert(wave.colours>0&&rest.colours>0);
+  const empty=await count(0);
+  assert.equal(empty.instances,solo.instances,'all peer instances disappear on revocation');
+  assert.equal(empty.batches,solo.batches);
+  assert(empty.match);
+  assert.equal(spin.colours,0,'rotating around seven visitors reuses their outfits');
+  assert.equal(orbit.colours,0,'rotating around fifteen visitors reuses their outfits');
+  assert.equal(move.colours,0,'walking requires no colour writes');
   assert.deepEqual(await page.evaluate(()=>window.flat()),{x:103,z:28});
   if(dir)await page.screenshot({path:dir+'/chart.png'});
   assert.deepEqual(errors,[]);

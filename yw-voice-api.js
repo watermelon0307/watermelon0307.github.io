@@ -1,7 +1,7 @@
 /* 餘溫聲音 API installer：掛進頁內的 Hono，給「設定 → 聲音與通話」用。
    目的：讓人用「名字」挑聲音，不用看、也不用貼任何聲音代碼。
 
-   GET  /api/voices?provider=elevenlabs|fish
+   GET  /api/voices?provider=elevenlabs|fish|siliconflow
         → { ok:true, voices:[{ id, name, desc, preview, mine }] }
         → { ok:false, reason:"nokey"|"denied"|"noperm"|"busy"|"network"|"unsupported" }
    POST /api/voices/resolve  { provider, voiceId }
@@ -15,7 +15,7 @@
    POST /api/characters/:id/voice-reset
         → 更新後的角色；不是官方角色、或角色庫裡沒有它 → 404
    GET  /api/voices/caps
-        → { ok:true, keys:{ elevenlabs, fish, openai }, openaiInstruct }　哪幾家連上了、OpenAI 的聲音模型能不能吃「說話的樣子」
+        → { ok:true, keys:{ elevenlabs, fish, openai, siliconflow }, openaiInstruct }　哪幾家連上了、OpenAI 的聲音模型能不能吃「說話的樣子」
    GET  /api/voices/search?provider=elevenlabs|fish&q=&gender=f|m|n&age=teen|young|adult&lang=zh-TW|zh-CN|zh-HK|ja-JP|en-US|ko-KR&page=0
         → { ok:true, voices:[{ id, name, desc, preview, g, a }], more }　供應商的公開聲音庫（要先連上那一家；清單本身不花額度）
    POST /api/voices/design  { description, text, lang }
@@ -26,6 +26,12 @@
    POST /api/voices/clone  multipart { file, provider, consent:"true", name }
         → { ok:true, provider, voiceId }　用錄音做聲音（沿用外殼的 clone()，還沒有角色也能用，例如建立角色時）
    新路由失敗時一樣只回 reason：nokey／denied／noperm／plan（方案不支援）／quota（額度用完）／busy／baddesc／badaudio／consent／expired／network
+
+   另外給 index.app.js 的語音合成用（不是路由）：
+   YWVoiceAPI.speak(provider, opt)　用「AI 服務」那把金鑰的雲端聲音（SiliconFlow）唸一句，回 { res, ext, mime }
+   YWVoiceAPI.cloudKeys(saved, decrypt, providers)　用哪一把金鑰、哪一站
+   YWVoiceAPI.cloudStatus(status, code, text)　上游的錯誤 → 我們的狀態碼（402＝額度用完）
+   YWVoiceAPI.acts(voice)　這個聲音聽不聽得懂「說話的樣子」
 
    上游出問題一律回 200＋ok:false＋reason（頁面拿得到原因，自己換成人話）。
    回應裡絕不夾帶上游的錯誤原文：那段文字常常含有聲音代碼、模型代號，甚至金鑰片段。
@@ -46,14 +52,16 @@
     try { saved = ctx.db.getSetting("voice_keys", {}) || {}; } catch (e) { saved = {}; }
     const dec = (v) => { try { return ctx.box.decrypt(v) || ""; } catch (e) { return ""; } };
     const env = (ctx.cfg && ctx.cfg.tts) || {};
-    return { elevenlabs: dec(saved.elevenlabsKey) || env.elevenlabsKey || "", fish: dec(saved.fishKey) || env.fishKey || "" };
+    let providers = [];
+    try { providers = (ctx.llm && ctx.llm.configs && ctx.llm.configs()) || []; } catch (e) { providers = []; }
+    return { elevenlabs: dec(saved.elevenlabsKey) || env.elevenlabsKey || "", fish: dec(saved.fishKey) || env.fishKey || "", cloud: cloudKeys(saved, dec, providers) };
   }
 
-  async function get(url, headers) {
+  async function get(url, headers, via) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const res = await fetch(url, { method: "GET", headers, signal: controller.signal });
+      const res = await (via || fetch)(url, { method: "GET", headers, signal: controller.signal });
       let body = null;
       try { body = await res.json(); } catch (e) { body = null; }
       return { status: res.status, ok: res.ok, body };
@@ -75,6 +83,88 @@
     if (r.status === 429) return "busy";
     if (single && (r.status === 404 || r.status === 400 || r.status === 422)) return "notfound";
     return "network";
+  }
+
+  // ============================================================
+  // 用「AI 服務」那把金鑰的雲端聲音：SiliconFlow（CosyVoice2）
+  // ============================================================
+  /* 畫面上不提是哪一家（使用者 2026-12-24 的決定）：「AI 服務」裡有它的金鑰，那 8 個聲音就會出現在「精選」。
+     允許瀏覽器跨網域呼叫，從這台裝置直接連過去，字和金鑰不經過餘溫的伺服器
+     （如果連不到、之前已經確認要走 relay，就跟聊天模型走同一條路）。
+     以前在「聲音服務」另外填過金鑰的人，照樣優先用那一把。國內站和國際站的金鑰不通用，所以要記住是哪一站。 */
+  const CLOUD = {
+    siliconflow: { cn: "https://api.siliconflow.cn", intl: "https://api.siliconflow.com", from: /^https?:\/\/api\.siliconflow\.(?:cn|com)(?:[/:]|$)/i, abroad: /siliconflow\.com/i }
+  };
+  function cloudKeys(saved, dec, providers) {
+    const out = {};
+    saved = saved || {};
+    for (const id of Object.keys(CLOUD)) {
+      const m = CLOUD[id], own = dec(saved[id + "Key"]) || "";
+      const ai = (providers || []).find((p) => p && p.apiKey && m.from.test(String(p.baseUrl || "")));
+      out[id] = own ? { key: own, region: saved[id + "Region"] === "intl" ? "intl" : "cn", own: true, shared: !!ai }
+        : { key: ai ? ai.apiKey : "", region: ai && m.abroad.test(ai.baseUrl) ? "intl" : "cn", own: false, shared: !!ai };
+    }
+    return out;
+  }
+  const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return ""; } };
+  /** 跟聊天模型用同一個網域：查清單沿用同一套連線（連不到才走 relay）；唸語音只送一次，已確認要走 relay 才走 */
+  const viaGet = () => (typeof globalThis.ywFx === "function" ? globalThis.ywFx : fetch);
+  const viaPost = (url) => { const F = globalThis.ywFx; return typeof F === "function" && F.need && F.need[hostOf(url)] ? F : fetch; };
+
+  /** 上游的錯誤 → 我們的狀態碼。餘額不足各家回的碼不一樣（SiliconFlow 403、ElevenLabs 401），統一成 402 */
+  function cloudStatus(status, code, text) {
+    const t = (String(code || "") + " " + String(text || "")).toLowerCase();
+    if (/^300(?:01|11)$/.test(String(code || ""))) return 402;   // SiliconFlow：餘額不足、這個模型要用儲值的錢
+    if (/requests rate limit/.test(t)) return 429;
+    if (/balance is insufficient|insufficient balance|insufficient_quota|quota_exceeded|余额不足|欠费/.test(t)) return 402;
+    if (/invalidapikey|invalid api-?key|incorrect api key|api key is invalid|invalid token/.test(t)) return 401;
+    return Number(status) || 0;
+  }
+  const failed = (status) => Object.assign(new Error("語音服務錯誤 " + status), { status });
+  async function refused(res) {
+    const raw = await res.text().catch(() => "");
+    let b = null;
+    try { b = JSON.parse(raw); } catch (e) { b = null; }
+    return cloudStatus(res.status, b && typeof b === "object" ? b.code : "", b && typeof b === "object" ? b.message : raw.slice(0, 300));
+  }
+
+  /** 聽得懂「說話的樣子」的雲端聲音 */
+  const acts = (v) => !!v && v.provider === "siliconflow";
+
+  const num = (n, a, b, d) => { n = Number(n); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
+  const isYue = (v) => /^(zh-HK|yue)/i.test(String((v && v.language) || ""));
+  /** 這家的模型幾乎只學過簡體，送繁體常常唸錯：只換字形，不換用語；日文、韓文不動 */
+  function hans(s, lang) {
+    if (/^(ja|ko)/i.test(String(lang || ""))) return s;
+    try { return (globalThis.YWHans && globalThis.YWHans.say && globalThis.YWHans.say(s)) || s; } catch (e) { return s; }
+  }
+  const noMark = (s) => String(s == null ? "" : s).replace(/<\|[^|<>]{0,40}\|>/g, "").replace(/\s+/g, " ").trim();
+  /** 「說話的樣子」整理成一句給模型看的話。使用者寫的是形容（輕聲、帶點笑意），前面補「用这样的语气说」 */
+  function manner(v) {
+    const s = hans(noMark(v && v.instruct), "").slice(0, 200);
+    return !s ? "" : /^(?:用|请|像|以|模仿|speak|say|read|use|in )/i.test(s) ? s : "用这样的语气说：" + s;
+  }
+
+  const COSY = "FunAudioLLM/CosyVoice2-0.5B";
+  /** CosyVoice2：說話的樣子寫在正文前面，用 <|endofprompt|> 隔開，不會被唸出來 */
+  function cosyInput(text, v) {
+    const lead = [isYue(v) ? "用粤语说这句话" : "", manner(v)].filter(Boolean).join("，");
+    return (lead ? lead + "<|endofprompt|>" : "") + hans(noMark(text), v && v.language);
+  }
+  async function speakCosy(o) {
+    const v = o.voice || {}, url = CLOUD.siliconflow[o.region === "intl" ? "intl" : "cn"] + "/v1/audio/speech", id = String(v.voiceId || "");
+    const res = await viaPost(url)(url, {
+      method: "POST", signal: o.signal, headers: { authorization: "Bearer " + o.key, "content-type": "application/json" },
+      body: JSON.stringify({ model: COSY, input: cosyInput(o.text, v), voice: /^speech:/.test(id) ? id : COSY + ":" + id, response_format: "mp3", stream: !!o.stream, speed: num(v.rate, 0.5, 2, 1), gain: num(v.volume, -10, 10, 0) })
+    });
+    if (!res.ok) throw failed(await refused(res));
+    return { res, ext: "mp3", mime: "audio/mpeg" };
+  }
+
+  /** 唸一句。o＝{ key, region, text, voice, stream, signal }。失敗丟「語音服務錯誤 <狀態碼>」，不帶上游的原文 */
+  function speak(provider, o) {
+    if (provider === "siliconflow") return speakCosy(o);
+    return Promise.reject(failed(404));
   }
 
   const clip = (s, n) => { const t = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
@@ -119,6 +209,15 @@
       if (!r.ok) return { ok: false, reason: reasonOf(r, false) };
       const arr = r.body && Array.isArray(r.body.items) ? r.body.items : [];
       return { ok: true, voices: arr.map(mapFish).filter(Boolean) };
+    }
+    // 內建的聲音在 os/voice-lib.js；這裡只有使用者自己在 SiliconFlow 做的
+    if (provider === "siliconflow") {
+      const c = k.cloud[provider];
+      if (!c.key) return { ok: false, reason: "nokey" };
+      const r = await get(CLOUD.siliconflow[c.region] + "/v1/audio/voice/list", { authorization: "Bearer " + c.key, accept: "application/json" }, viaGet());
+      if (!r.ok) return { ok: false, reason: reasonOf(r, false) };
+      const arr = r.body && (Array.isArray(r.body.result) ? r.body.result : Array.isArray(r.body.results) ? r.body.results : []) || [];
+      return { ok: true, voices: arr.filter((x) => x && /^speech:/.test(String(x.uri || "")) && (!x.model || /cosyvoice/i.test(x.model))).map((x) => ({ id: String(x.uri), name: clip(x.customName || "", 40) || "沒有名字的聲音", desc: "你做的聲音", preview: "", mine: true })) };
     }
     return { ok: false, reason: "unsupported" };
   }
@@ -310,6 +409,7 @@
       if (!key || key.length > 400) return c.json({ ok: false, reason: "denied" });
       try {
         const probe = Object.create(ctx);
+        probe.llm = null;
         probe.db = { getSetting: () => ({}) };
         probe.box = { decrypt: () => "" };
         probe.cfg = { tts: provider === "fish" ? { fishKey: key } : { elevenlabsKey: key } };
@@ -323,7 +423,7 @@
       try { if (d.tts && d.tts.available) av = d.tts.available(); } catch (e) { /* 略過 */ }
       try { model = String((d.tts && d.tts.keys && d.tts.keys().openaiTtsModel) || (ctx.cfg && ctx.cfg.tts && ctx.cfg.tts.openaiTtsModel) || ""); } catch (e) { model = ""; }
       const k = keys(ctx);
-      return c.json({ ok: true, keys: { elevenlabs: !!(av.elevenlabs || k.elevenlabs), fish: !!(av.fish || k.fish), openai: !!av.openai }, openaiInstruct: /gpt-4o|mini-tts/i.test(model) });
+      return c.json({ ok: true, keys: { elevenlabs: !!(av.elevenlabs || k.elevenlabs), fish: !!(av.fish || k.fish), openai: !!av.openai, siliconflow: !!k.cloud.siliconflow.key }, openaiInstruct: /gpt-4o|mini-tts/i.test(model) });
     });
 
     app.get("/api/voices/search", async (c) => {
@@ -380,5 +480,5 @@
     });
   }
 
-  return { install, _test: { describe, mapEleven, mapFish, reasonOf, reasonOf2, isCloud, padText, search, design, designSave } };
+  return { install, speak, acts, cloudKeys, cloudStatus, _test: { cosyInput, manner, list, describe, mapEleven, mapFish, reasonOf, reasonOf2, isCloud, padText, search, design, designSave } };
 });

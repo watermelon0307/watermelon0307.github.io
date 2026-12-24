@@ -274,7 +274,7 @@ async function checkPrivacyAndRecovery(p,cid,room) {
       await MM.reload();
       await new Promise(r=>requestAnimationFrame(r));
       const preserved=!!JSON.parse(localStorage.getItem(key)).exp[due]&&!MM.byId(due)?.retracted;
-      WOS.api=(path,options)=>path.endsWith('/memories?all=1')?Promise.reject(new Error('測試讀取中斷')):real(path,options);
+      WOS.api=(path,options)=>path.endsWith('/memories?all=1&view=hall')?Promise.reject(new Error('測試讀取中斷')):real(path,options);
       await MM.reload();
       const canRetry=!!document.querySelector('[data-m=retry-load]');
       return {preserved,canRetry};

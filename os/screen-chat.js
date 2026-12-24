@@ -1,6 +1,6 @@
 /* 聊天 × 螢幕感知（WARMTH OS · 聊天）
    在聊天室的加號面板加一格「給 TA 看畫面」：按下去由外殼的 YWScreen（yw-screen.js）打開面板——
-   App 版開始讓 TA 看你的螢幕、網頁版選一張截圖——辨識畫面上的字，再用原本的圖片訊息＋文字辨識流程傳給這位 TA。
+   App 版開始讓 TA 看你的螢幕、網頁版選一張截圖——辨識畫面上的字，再用原本的圖片訊息流程傳給這位 TA。
    畫面與傳送都在外殼（top）處理，這裡只負責入口；外殼沒有 YWNative（單獨打開設計稿）時不加入口。
    由 adapters.js 在聊天頁按需載入（跟 chat-plus.js 一樣包一層 renderVals，先後順序不影響）。 */
 (function () {
@@ -40,7 +40,7 @@
         if (v && Array.isArray(v.tools) && chOf(who) && !v.tools.some(function (o) { return o && o.__scr; })) {
           var item = { __scr: true, n: '給 TA 看畫面', icon: ICON, bg: 'rgba(127,227,189,.16)', ic: '#7FE3BD', run: function () { open(who); }, btn: true, link: false, href: '' };
           var at = -1;
-          v.tools.forEach(function (o, i) { if (o && (o.n === '讀圖片文字' || o.n === '拍照' || o.n === '照片')) at = Math.max(at, i); });
+          v.tools.forEach(function (o, i) { if (o && (o.n === '拍照' || o.n === '照片')) at = Math.max(at, i); });
           v.tools = v.tools.slice();
           v.tools.splice(at >= 0 ? at + 1 : v.tools.length, 0, item);
         }

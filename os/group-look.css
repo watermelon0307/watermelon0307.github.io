@@ -56,6 +56,10 @@
 :where(.gkr) :where(.cr-input) { flex: 1; min-width: 0; resize: none; min-height: 40px; max-height: 120px; border: 0; outline: 0; background: transparent; font-size: 16px; line-height: 24px; padding: 8px 6px; }
 html:not([data-chat-style="pocket"]) .gkr.gkr.cr-room textarea.cr-input.cr-input { padding-block: 8px !important; line-height: 24px; overflow-y: auto; scrollbar-width: none; }   /* 高度由 group.js／link.js 依內容寫在行內 */
 .gkr :is(.cr-top > button:not(.cr-who), .cr-inbar > button) { min-width: 40px; min-height: 40px; }
+/* 剪貼、液態把表情那幾顆收在輸入框裡，框往右伸多少是照私聊三顆算的；這裡只有一顆，照一顆的寬度收，不然會蓋住送出 */
+html:is([data-chat-kit="scrap"], [data-chat-style="liquid"]) .gkr.gkr.cr-room textarea.cr-input.cr-input { margin-right: -50px !important; padding-right: 48px !important; }
+html:is([data-chat-kit="scrap"], [data-chat-style="liquid"]) #lkroot .gkr.cr-room textarea.cr-input.cr-input { margin-right: -54px !important; padding-right: 52px !important; }
+html:is([data-chat-kit="scrap"], [data-chat-style="liquid"]) .gkr.cr-room .cr-inbar > .cr-send { position: relative; margin-left: 5px; }
 html:not([data-chat-style="sky"]) .gkr.cr-room .gk-qt.gk-qt { display: none !important; }   /* 晴藍的輸入框下面是一整排工具：照片、群紅包直接放在那裡 */
 .gkr .cr-send:active, .gkr .cr-plus:active { opacity: .78; }
 .gkr .cr-plus svg { transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
@@ -89,7 +93,7 @@ html:is([data-chat-style="onyx"], [data-chat-kit="scene"]) .gkr.cr-room .cr-list
 html:is([data-chat-style="onyx"], [data-chat-kit="scene"]) .gkr.cr-room .cr-list .cr-their.g-first > .cr-col > .cr-hd:not(.gk-dm) { display: block; min-height: 24px; padding: 0 4px 0 32px; line-height: 24px; }
 .gkr .cr-row.flash > .cr-col > :is(.xp-bub, .gk-media) { outline: 2.5px solid var(--c-acc) !important; outline-offset: 3px !important; }
 .gkr .xp-bub { font-family: inherit; }   /* 字體照主題，不被 chat-locale.css 的預設蓋掉 */
-.gkr .cr-video svg { stroke-width: 2.8 !important; }   /* 更多（三個點）：筆畫粗一點才看得到 */
+.gkr .cr-video svg { stroke-width: 2.8 !important; stroke-linecap: round !important; }   /* 更多（三個點）：筆畫粗一點才看得到 */
 .gkr .g-bub { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .gkr .g-bub.pressing { transform: scale(.97); }
 
@@ -113,6 +117,8 @@ html[data-chat-style="pocket"] .gkr.cr-room .cr-their.g-first > .cr-col:has(:is(
 
 html:is([data-chat-style="pocket"], [data-chat-style="pixel"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="crystal"], [data-chat-kit="scrap"]) #lkroot .gkr.cr-room .cr-top .cr-back::before,
 html[data-chat-style="pixel"] #lkroot .gkr.cr-room .cr-top .cr-video::before { display: block; }
+html:is([data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-kit="scrap"]) #lkroot .gkr.cr-room .cr-top .cr-back::before { position: static; }   /* 圓鈕的 ::before 本來拿去撐大點擊範圍：畫了圖示就要回到正中間 */
+html.wk .gkr .lk-ib { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }   /* 圓鈕自己的白底收掉，主題有畫鈕的照主題 */
 /* 掌機：輸入中、圖片、紅包沒有對話框可以放名牌，名牌放在上面一行 */
 html[data-chat-style="pocket"] .gkr.cr-room .cr-row.g-first:is(.cr-typing, :not(:has(> .cr-col > .xp-bub))) > .cr-av { left: 3px; top: 1px; }
 html[data-chat-style="pocket"] .gkr.cr-room .cr-row.g-first:is(.cr-typing, :not(:has(> .cr-col > .xp-bub))) > .cr-col > .cr-hd { position: static; width: max-content; max-width: calc(100% - 8px); padding: 0 9px 0 34px; }
@@ -229,6 +235,24 @@ html[data-chat-style="soda"] :is(#groot, #lkroot).gk { --gk-r: 16px; --gk-br: 12
 html:is([data-chat-style="green"], [data-chat-style="night"], [data-chat-style="mint"]) :is(#groot, #lkroot).gk { --gk-r: 8px; --gk-br: 6px; }
 html[data-chat-style="butter"] :is(#groot, #lkroot).gk { --gk-r: 10px; --gk-br: 7px; }
 /* 群資訊、建群、抽屜裡的卡片：有稜有角的幾款不用大圓角 */
+html[data-chat-style="sprout"] :is(#groot, #lkroot).gk { --gk-r: 17px 14px 18px 13px; --gk-br: 12px 10px 13px 9px; --gk-ln: var(--s-pill); --gk-cr: 22px 19px 24px 18px; --gk-cln: var(--s-pill); }
+html[data-chat-style="doodle"] :is(#groot, #lkroot).gk { --gk-r: 13px 8px 15px 7px / 8px 14px 7px 13px; --gk-br: 8px 5px 9px 6px / 6px 9px 5px 8px; --gk-ln: inset 0 0 0 1.5px var(--c-ink); --gk-cr: 18px 12px 20px 11px / 12px 19px 11px 17px; --gk-cln: var(--gk-ln); }
+html[data-chat-style="tears"] :is(#groot, #lkroot).gk { --gk-r: 17px 21px 16px 22px / 19px 16px 21px 17px; --gk-br: 12px 14px 11px 15px; --gk-ln: inset 0 0 0 1.5px var(--c-line-2); --gk-cr: 22px 26px 21px 27px / 24px 21px 26px 22px; --gk-cln: var(--gk-ln); }
+html[data-chat-style="dialup"] :is(#groot, #lkroot).gk { --gk-bar: var(--xk); --gk-r: 0px; --gk-br: 0px; --gk-ln: var(--d-up); }
+html[data-chat-style="skywin"] :is(#groot, #lkroot).gk { --gk-r: 5px; --gk-br: 4px; --gk-ln: inset 0 0 0 1px var(--s-ln), inset 0 0 0 2px var(--s-hi); }
+html[data-chat-style="candywin"] :is(#groot, #lkroot).gk { --gk-r: 0px; --gk-br: 0px; --gk-ln: inset 0 0 0 1.5px var(--p-ln), inset 3px 3px 0 var(--p-hi); }
+html[data-chat-style="capsule"] :is(#groot, #lkroot).gk { --gk-r: 16px; --gk-br: 12px; --gk-ln: var(--xu); }
+html[data-chat-style="scrapdot"] :is(#groot, #lkroot).gk { --gk-r: 4px; --gk-br: 3px; --gk-ln: var(--k-n); }
+html[data-chat-style="scrapbow"] :is(#groot, #lkroot).gk { --gk-r: 13px; --gk-br: 9px; --gk-ln: var(--k-n); --gk-cln: var(--k-n); }
+html[data-chat-style="crystal"] :is(#groot, #lkroot).gk { --gk-bar: color-mix(in srgb, var(--c-sheet) 88%, transparent); --gk-r: 0px; --gk-br: 0px; --gk-ln: var(--x-ln); }
+html[data-chat-style="bluefly"] :is(#groot, #lkroot).gk { --gk-r: 0px; --gk-br: 0px; --gk-ln: inset 0 1.5px 0 var(--f-r), inset 0 -1px 0 var(--f-r2); }
+html[data-chat-style="jadedesk"] :is(#groot, #lkroot).gk { --gk-r: 3px; --gk-br: 2px; --gk-ln: inset 0 0 0 1px var(--j-ln2), inset 0 0 0 3px var(--c-sheet), inset 0 0 0 3.5px var(--j-ln2); }
+html[data-chat-style="liquid"] :is(#groot, #lkroot).gk { --gk-bar: var(--l-solid); --gk-r: 20px; --gk-br: 15px; --gk-ln: var(--l-in); --gk-cln: var(--l-in); }
+html:is([data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="candywin"], [data-chat-style="scrapdot"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"]) :is(#groot, #lkroot).gk { --gk-cr: var(--gk-r); --gk-cln: var(--gk-ln); --gk-pr: var(--gk-br); --gk-ir: var(--gk-br); --gk-sr: var(--gk-r); }
+html:is([data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="candywin"], [data-chat-style="scrapdot"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"]) .gkr .cr-name :is(.g-role, .g-title-b) { border-radius: var(--gk-br); }
+html[data-chat-style="dialup"] #groot#groot.gk .gk-list .g-new { color: var(--xi); background: var(--xk); box-shadow: var(--d-up); }   /* 「發起」跟旁邊的返回一樣是凸起來的按鈕 */
+html[data-chat-style="skywin"] #groot#groot.gk .gk-list .g-new { color: var(--xi); background: var(--xk); box-shadow: var(--xu); }
+html[data-chat-style="dialup"]:not(.wk-night) .gkr .cr-their .cr-hd .cr-name { color: #FFF; }   /* 名字直接寫在藍綠桌面上，像桌面圖示的字 */
 html:is([data-chat-style="letter"], [data-chat-style="pixel"], [data-chat-style="mono"], [data-chat-style="riso"], [data-chat-style="chapel"], [data-chat-style="pocket"]) :is(#groot, #lkroot).gk { --gk-cr: var(--gk-r); --gk-cln: var(--gk-ln); --gk-pr: var(--gk-br); --gk-ir: var(--gk-br); --gk-sr: var(--gk-r); }
 html[data-chat-kit="syrup"] :is(#groot, #lkroot).gk { --gk-cr: 14px; --gk-cln: var(--gk-ln); --gk-ir: 12px; }
 html[data-chat-style="custard"] :is(#groot, #lkroot).gk { --gk-cr: 4px 20px 20px 20px; --gk-ir: 4px 16px 16px 16px; }
@@ -282,6 +306,7 @@ html:is([data-chat-style="green"], [data-chat-style="night"], [data-chat-style="
 .gk-list .cs-name { flex: 0 1 auto; }
 html[data-chat-style] .gk-list .cs-top > .cs-title { display: flex !important; }   /* 有的主題消息頁頂上寫的是使用者的名字，這裡沒有，標題要在 */
 .gk-list .cs-top .cs-ib { min-width: 40px; min-height: 40px; }
+html:is([data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"]) .gk-list .cs-ib.cs-add { --i: 50% 33.33%; }   /* 這三款的圖示是一張小圖依位置放：「發起」用同一個加號，沒給位置會變成一塊實心方塊 */
 html[data-chat-style] .gk-list.gk-list .cs-top > .cs-home { display: flex !important; align-items: center; justify-content: center; }   /* 夜談的返回在左邊那一欄分頁列上；這裡沒有分頁列，返回鈕自己要在 */
 html[data-chat-style="night"] .gk-list.gk-list .wx-scroll { left: 0; }
 html[data-chat-style="night"] .gk-list.gk-list .cs-top { padding-left: 6px; }
@@ -330,6 +355,11 @@ html.wos-wide #lkroot .lk-main.cr-room :is(.lk-notice, .lk-direct, .lk-panel > *
 #lkroot .gkr :is(.lk-notice, .lk-quote, .lk-directed) { color: var(--c-ink); background: var(--c-sheet); }
 html[data-chat-kit="syrup"] #lkroot .gkr #lk-chead > .cr-top ~ :is(.lk-notice, .lk-guests, .lk-direct) { position: relative; z-index: 9; }   /* 公告壓在滴下來的糖漿上，不是被蓋住 */
 html[data-chat-style="lace"] #lkroot .gkr #lk-chead > .cr-top + * { margin-top: 22px; }
+/* 藍窗的頂欄下面有一條工具列，好友聊天只有「聊天資訊」一顆：放回名字右邊，不空一整條 */
+html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top { flex-wrap: nowrap; background: var(--s-ttl) 0 0 / 100% 10px no-repeat, var(--s-cap) !important; }
+html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top .cr-who { flex: 1 1 0 !important; }
+html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top .cr-video { flex: 0 0 44px !important; margin: 6px 0 8px; border-radius: 6px !important; background: var(--xk) !important; box-shadow: var(--xu) !important; }
+html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top .cr-video::after { content: none; }
 #lkroot .gkr .lk-notice { border-radius: var(--gk-r); box-shadow: var(--gk-ln); }
 #lkroot .gkr .lk-quote { border-radius: 8px; }
 #lkroot .gkr .lk-guest { background: var(--c-sheet); box-shadow: inset 0 0 0 1px var(--c-line-2); }

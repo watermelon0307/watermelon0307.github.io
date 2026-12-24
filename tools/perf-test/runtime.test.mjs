@@ -17,12 +17,12 @@ class Database {
   close(){}
 }
 const ctx=vm.createContext({
-  window:{setTimeout(fn){
+  window:Object.assign(new EventTarget(),{setTimeout(fn){
     // A fired timeout removes itself from the browser's timer queue.
     const fire=()=>{ if(timers.delete(fire)) fn(); };
     timers.add(fire);
     return fire;
-  }},
+  }}),
   clearTimeout:fn=>timers.delete(fn),
   performance,AbortController,DOMException,zs:new Map(),
   nm:new Map(),ywSessionOwner:()=>'storage-fixture',
@@ -42,12 +42,15 @@ vm.runInContext(section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
 const {FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}=ctx.runtime;
 NIA({Database});
 const db=new FIA('chat');
+const exitListeners=()=>getEventListeners(ctx.window,'beforeunload').length;
+assert.equal(exitListeners(),0,'clean pages stay eligible for the back cache');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 for (version=1;version<=10000;version++) {
   db.dirty();
   ywAutoSave();
 }
 assert.equal(writes.length,1);
+assert.equal(exitListeners(),1,'the pending edits share a single navigation listener');
 assert.equal(timers.size,0);
 version=10000;
 writes[0].resolve(true);
@@ -58,6 +61,7 @@ const explicit=bD();
 writes[1].resolve(true);
 await explicit;
 assert.equal(db.pendingSave,null);
+assert.equal(exitListeners(),0,'committed pages release the listener');
 for(let i=0;i<10;++i) {
   const idle=bD();
   assert.equal(writes.length,2,'confirmed clean copies are not written again');
@@ -80,6 +84,7 @@ writes.at(-1).resolve(false);
 await assert.rejects(failed,/本機存檔/);
 assert.equal(db.changed,true);
 assert.equal(warnings.length,1);
+assert.equal(exitListeners(),1,'a failed write still has unsaved data');
 assert.match(warnings[0],/本機存檔失敗/);
 assert.equal(liveNotice.id,'yw-write-failure');
 assert.deepEqual(Array.from(liveNotice.actions,row=>row[0]),['匯出備份','重試儲存']);
@@ -89,6 +94,7 @@ writes.at(-1).resolve(true);
 await retry;
 assert.equal(db.changed,false);
 assert.equal(db.saveFailed,false);
+assert.equal(exitListeners(),0,'an acknowledged retry ends the watch');
 assert.equal(liveNotice,null,'only a successful retry clears the warning');
 const restored=ctx.zs.get(db.key);
 assert.equal(restored,writes.at(-1).bytes);
@@ -141,6 +147,23 @@ writes.at(-1).resolve(true);
 await confirmed;
 assert.equal(liveNotice,null);
 assert.equal(writes.length,14);
+// Leaving during a slow automatic write must submit the newer snapshot
+// immediately, without requesting a confirmation or blocking navigation.
+db.dirty();ywAutoSave();
+version++;db.dirty();ywAutoSave();
+assert.equal(writes.length,15);
+const leave=new Event('beforeunload',{cancelable:true});
+assert.equal(ctx.window.dispatchEvent(leave),true);
+assert.equal(leave.defaultPrevented,false);
+assert.equal(writes.length,16);
+assert.equal(writes.at(-1).bytes[0],version%256);
+writes.at(-2).resolve(true);
+await tick();
+assert.equal(exitListeners(),1,'an older commit cannot detach the newer listener');
+writes.at(-1).resolve(true);
+await tick();
+assert.equal(exitListeners(),0);
+assert.equal(timers.size,0);
 // Run the real restore pause. Older async work must no longer have
 // permission to commit, even if it predates a pending SQLite snapshot.
 let mediaCancelled=0, clientStopped=0;
@@ -151,7 +174,12 @@ ctx.runtime.ywMediaWrites.add(()=>mediaCancelled++);
 const epoch=ctx.runtime.epoch();
 assert.equal(probe.current(),true);
 assert.equal(getEventListeners(connection.signal,'abort').length,1);
-db.dirty();ywAutoSave();db.dirty();bz();
+db.dirty();ywAutoSave();db.dirty();
+assert.equal(exitListeners(),1);
+bz();
+assert.equal(exitListeners(),0,'restore stops the navigation writer');
+ctx.window.dispatchEvent(new Event('beforeunload'));
+assert.equal(writes.length,17,'leaving cannot submit an obsolete copy during restore');
 assert.equal(ctx.runtime.epoch(),epoch+1);
 assert.equal(mediaCancelled,1);
 assert.equal(clientStopped,1);
@@ -162,8 +190,9 @@ probe.done();
 assert.equal(getEventListeners(connection.signal,'abort').length,0);
 writes.at(-1).resolve(true);
 await tick();
-assert.equal(writes.length,15);
+assert.equal(writes.length,17);
 assert.equal(timers.size,0);
+assert.equal(exitListeners(),0);
 const parent=new AbortController();
 const active=['first','second',undefined,'first'].map(id=>ywReg(parent.signal,id));
 assert.equal(ywStopConversation(undefined),0);
@@ -175,7 +204,7 @@ assert.equal(getEventListeners(parent.signal,'abort').length,0);
 assert.equal(ctx.__ywGen.size,0);
 parent.abort();
 assert.equal(active[1].signal.aborted,false);
-console.log('✓ 10,000 次寫入合併、強制提交、失敗重試、還原停寫、附件和連線中止、對話取消與事件釋放');
+console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制提交、失敗重試、還原停寫、附件和連線中止、對話取消與事件釋放');
 
 {
   let mode="daily";

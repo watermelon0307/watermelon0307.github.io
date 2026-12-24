@@ -364,8 +364,14 @@
   function valid(e){
     return e&&e.store===root.YWDreamDB&&e.owner===scope()&&Date.now()>=e.at&&Date.now()-e.at<=120000;
   }
+  function stationOwner(){
+    try{
+      const id=root.YowenID?.session()?.id;
+      return typeof id==='string'?id:'';
+    }catch{return ''}
+  }
   function offer(){
-    if(!valid(token))token=null;
+    if(!valid(token)||(token?.stationOwner&&token.stationOwner!==stationOwner()))token=null;
     return token?{...token.value}:null;
   }
   function consume(id){
@@ -396,6 +402,19 @@
       return true;
     }catch{token=null;return false}
   }
+  // A shared station visit can propose one of the existing six district
+  // cards. The foreground map checks the current server projection before
+  // this hand-off. Do not keep a session, name, stamp list or world record.
+  function fromStation(w,district){
+    try{
+      const owner=stationOwner();
+      if(!owner||!route(w,'Voyage')||!cities.includes(district)||offer()||
+        !w.document.querySelector('#coast[data-shared="inside"]:not([hidden])'))return false;
+      token=wrap({code:'city-'+district,token:root.crypto.randomUUID()});
+      token.stationOwner=owner;
+      return true;
+    }catch{return false}
+  }
   function transfer(w,line,code=''){
     try{
       const fromDream=route(w,'Dream');
@@ -423,5 +442,5 @@
     queued=null;
     return r;
   }
-  root.YWVoyage=Object.freeze({open,catalog,offer,consume,present,transfer,pending});
+  root.YWVoyage=Object.freeze({open,catalog,offer,consume,present,fromStation,transfer,pending});
 })(globalThis);

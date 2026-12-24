@@ -109,6 +109,7 @@
       (!W.draftOwner || W.draftOwner() === phoneOwner)));
   }
   function discard() {
+    dropHours();
     revision++; chatRevision++;
     requests.abort();
     requests = new AbortController();
@@ -231,6 +232,8 @@
     // Keep keyboard focus on the active switch, never a different control.
     var keepClock = app === 'calendar' && document.activeElement === $('#tpbody [data-a=czone]');
     view.innerHTML = html;
+    var search=app==='directory' && $('#tpbody [data-dir-find]');
+    if(search)search.value=directory.query||'';
     var nextClock = keepClock && $('#tpbody [data-a=czone]');
     if (nextClock) nextClock.focus({preventScroll:true});
     var nb = $('#tpbody');
@@ -640,12 +643,14 @@
   // 你在「綁定」選的在一起那天（os/bond.js；只存在這台裝置），行事曆的「在一起第 N 天」從那天算
   function together() { var v = ''; try { v = localStorage.getItem('warmth.together.' + cid) || ''; } catch (e) { v = ''; } return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }
   function openCalendar() {
+    dropHours();
     var t = /^\d{4}-\d{2}-\d{2}$/.test(String(P && P.date)) ? P.date : ymdNow();
     CAL = { m: {}, busy: {}, err: {}, view: 'week', sel: t, mon: t.slice(0, 7), today: t, conv: null, diary: null, gate: null, share: null, closed: {}, more: false };
     calNeed();
   }
   function refreshCalendar(){
     if (app !== 'calendar' || !CAL) return;
+    dropHours();
     // New object invalidates every in-flight month request. Preserve the
     // selected date and view, never another profile's results.
     CAL = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today, compare:!!CAL.compare,
@@ -666,18 +671,19 @@
       if (c.m[k] || c.busy[k] || !calOk(k)) return;
       c.busy[k] = 1; c.err[k] = '';
       var tg = together();
-      receive(api(cpath('/phone/calendar?month=' + k + (c.compare ? '&clock=role' : '') + (tg ? '&together=' + tg : ''))), function (r) {
+      receive(api(cpath('/phone/calendar?month=' + k + '&hours=1' + (c.compare ? '&clock=role' : '') + (tg ? '&together=' + tg : ''))), function (r) {
         if (CAL !== c) return;
         delete c.busy[k];
         if (r && r.locked) { CAL = null; app = ''; sub = null; reloadPhone(); return; }
-        if (r && r.gate) { c.gate = r.gate; paint(); return; }
+        if (r && r.gate) { dropHours(); c.gate = r.gate; paint(); return; }
         if (c.compare && (!r || r.clock !== 'role')) {
           c.err[k] = '還不能核對兩地時間，請重新讀取或先關閉對照。';
           paint();
           return;
         }
         seen(r); r = r || {};
-        c.m[k] = { items: Array.isArray(r.items) ? r.items : [], days: r.days || {} };
+        c.m[k] = { items: Array.isArray(r.items) ? r.items : [], days: r.days || {},
+          hoursKey:/^[a-f0-9]{64}$/.test(r.hoursKey || '') ? r.hoursKey : null };
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(r.today))) c.today = r.today;
         c.conv = r.conversationId || c.conv; c.diary = r.diary || c.diary;
         // A week can span two requests. The first expiring grant wins
@@ -693,6 +699,271 @@
     var r = CAL && CAL.m[d.slice(0, 7)];
     return r ? { items: r.items.filter(function (x) { return x.date === d; }), sched: r.days[d] || null } : null;
   }
+  // This optional comparison lives only in the visible calendar. No
+  // selected duration, personal preference or slot is saved into P.
+  function dropHours() {
+    const x=CAL?.hours;
+    if (!x) return;
+    CAL.hours=null;
+    clearTimeout(x.recheck);clearTimeout(x.deadline);clearTimeout(x.timeout);
+    x.ctrl?.abort();
+    if (x.review && !x.saving) cancelReview(x.review.ticket,x.who);
+  }
+  function hoursLabel(times) {
+    const [a,b]=times;
+    const z=v=>'UTC'+(v<0?'−':'+')+p2(Math.floor(Math.abs(v)/60))+':'+p2(Math.abs(v)%60);
+    return mdOf(a.date)+' '+a.time+(a.offset!==b.offset?' '+z(a.offset):'')+
+      ' – '+(a.date!==b.date?mdOf(b.date)+' ':'')+b.time+' '+z(b.offset);
+  }
+  const timesPerPage=x=>x.offer?2:3;
+  function scrollHours(target) {
+    // Only scroll the phone's own pane. Keep the start of the time list
+    // below its sticky calendar header, including with larger system text.
+    const area=$('#tpbody'),head=$('#tpbody .tp-ah'),section=$('#tpbody '+target);
+    if (!area || !head || !section) return;
+    area.scrollTop+=section.getBoundingClientRect().top-head.getBoundingClientRect().bottom-8;
+  }
+  function hoursBody() {
+    const x=CAL.hours;
+    const key=CAL.m[CAL.sel.slice(0,7)]?.hoursKey;
+    if (!key) return '';
+    const toggle='<button type="button" class="tp-chours" data-a="chours" aria-expanded="'+!!x+
+      '"><b>一起找時間</b><span>'+(x?'收起':'未來 24 小時')+'</span></button>';
+    if (!x) return toggle;
+    if (x.hold) return toggle+'<section class="tp-hours" aria-label="預留時間">'+holdBody(x)+'</section>';
+    const options=[30,60,90,120].map(n=>'<button type="button" data-a="chlength" data-n="'+n+
+      '" class="'+(n===x.minutes?'on':'')+'" aria-pressed="'+(n===x.minutes)+'">'+n+' 分</button>').join('');
+    const prefix=toggle+'<section class="tp-hours" aria-label="一起找時間">'+
+      '<p>從下一個整點或半點起，查 24 小時內的空檔。</p>'+
+      '<div class="tp-tabs" role="group" aria-label="時長">'+options+'</div>'+
+      '<button type="button" data-a="chpersonal" role="switch" class="tp-clocks" aria-checked="'+x.personal+'">'+
+      '<b>比對我的餘溫行事曆</b><i aria-hidden="true"></i></button>'+
+      '<p>只在本機核對，不會告訴角色、建立活動或傳送邀請。</p>';
+    const answer=x.answer;
+    let middle='';
+    if (x.busy) middle='<p role="status">正在比對時間…</p>';
+    else if (x.error) middle='<p role="alert">'+esc(x.error)+'</p>';
+    else if (answer) {
+      const {slots,club,world}=answer;
+      const scope=['角色作息與約定',club&&'社團',world&&'世界活動',x.personal&&'我的行事曆'].filter(Boolean);
+      middle='<div class="tp-hours-result" tabindex="-1"><p role="status">'+
+        (slots.length?'找到 '+slots.length+' 個可選的開始時間':'這段期間沒有完整的可選時段')+'</p>'+
+        '<p>已比對'+scope.join('、')+'。'+(!x.personal?'未查你的個人行程。':'')+'</p>';
+      const step=timesPerPage(x),offset=x.page*step;
+      if (slots.length) {
+        middle+='<ol start="'+(offset+1)+'">'+slots.slice(offset,offset+step).map((s,i)=>{
+          const role=hoursLabel(s.role),device=hoursLabel(s.device);
+          return '<li><strong>'+(role===device?'兩地 ':'TA ')+esc(role)+'</strong>'+
+            (role===device?'':'<span>你 '+esc(device)+'</span>')+
+            '<small>'+(s.basis==='saved'?'依當天行程':'依平常作息推估')+(s.allDay?' · 當天另有整日事項':'')+'</small>'+
+            (x.offer?'<button type="button" class="tp-hold-pick" data-a="chhold" data-i="'+(offset+i)+
+              '" aria-label="預留 '+esc(device)+'，查看私人待辦">預留這段時間</button>':'')+'</li>';
+        }).join('')+'</ol>';
+        if (slots.length>step) middle+='<div class="tp-hour-nav">'+
+          '<button type="button" data-a="chprev"'+(!offset?' disabled':'')+'>上一頁</button>'+
+          '<span>'+(x.page+1)+' / '+Math.ceil(slots.length/step)+'</span>'+
+          '<button type="button" data-a="chnext"'+(offset+step>=slots.length?' disabled':'')+'>下一頁</button></div>';
+      }
+      middle+='</div>';
+    }
+    return prefix+middle+'<button type="button" data-a="chcheck" class="tp-pbtn pri wide"'+
+      (x.busy?' disabled':'')+'>'+(x.busy?'核對中…':x.error||answer?'再查一次':x.personal?'找雙方的空檔':'查看 TA 的空檔')+
+      '</button></section>';
+  }
+  function holdBody(x) {
+    const h=x.review;
+    if (!h) return '<p role="status">正在重新核對兩份行程…</p>'+
+      '<button type="button" data-a="chcancel" class="tp-pbtn wide">取消</button>';
+    const slot=h.slot,role=hoursLabel(slot.role),device=hoursLabel(slot.device);
+    const lines='<p><strong>你 '+esc(device)+'</strong></p>'+
+      (role===device?'':'<p>TA '+esc(role)+'</p>');
+    return '<div class="tp-hold" tabindex="-1"><h3>加入私人待辦？</h3>'+lines+
+      '<p>標題「預留時間」，共 '+x.minutes+' 分鐘。只記在你的餘溫待辦，不會通知角色或修改對方行程。</p>'+
+      (slot.allDay?'<p>當天另有整日事項。</p>':'')+
+      (slot.basis==='routine'?'<p>角色時段依平常作息推估。</p>':'')+
+      (h.state==='removed'?'<p>這筆待辦曾經刪除。確認後會重新加入。</p>':'')+
+      '<button type="button" data-a="chsave" class="tp-pbtn pri wide"'+(x.saving?' disabled':'')+'>'+
+      (x.saving?'正在儲存…':h.state==='removed'?'確認重新加入':'確認加入私人待辦')+'</button>'+
+      '<button type="button" data-a="chcancel" class="tp-pbtn wide"'+(x.saving?' disabled':'')+'>取消</button></div>';
+  }
+  function cancelReview(ticket,who) {
+    if (ticket && ownerCurrent() && who===cid) {
+      api(cpath('/phone/hold'),{body:{action:'cancel',ticket}}).catch(()=>{ /* short-lived local ticket */ });
+    }
+  }
+  function endHold(x,error) {
+    if (!x || CAL?.hours!==x) return;
+    dropHours();
+    CAL.hours={minutes:x.minutes,page:0,personal:true,error};
+    showHours('chcheck');
+    scrollHours('.tp-chours');
+  }
+  async function reviewHold(c,old,index) {
+    if (!old.personal || !old.offer || !old.answer?.slots[index] || old.hold) return;
+    const again='時間或可見範圍已變更，請重新查詢。';
+    if (old.until<=Date.now()) return endHold(old,again);
+    const who=cid, expected=JSON.stringify(old.answer.slots[index]);
+    dropHours();
+    const x=c.hours={hold:true,personal:true,minutes:old.minutes,page:0,ctrl:new AbortController()};
+    const active=()=>c===CAL && c.hours===x && who===cid && watching && !document.hidden &&
+      ownerCurrent() && !expired() && app==='calendar' && !x.ctrl.signal.aborted;
+    const sent=Date.now();
+    x.timeout=setTimeout(()=>endHold(x,'核對逾時，請重新查詢。'),12000);
+    showHours('chcancel');
+    scrollHours('.tp-chours');
+    try {
+      const h=await api(cpath('/phone/hold'),{body:{action:'review',offer:old.offer,index},signal:x.ctrl.signal});
+      clearTimeout(x.timeout);
+      if (!active()) {cancelReview(h?.ticket,who);return;}
+      if (h?.title!=='預留時間' || h.minutes!==x.minutes || typeof h.ticket!=='string' ||
+          !['ready','removed'].includes(h.state) || !Number.isSafeInteger(h.validFor) || h.validFor<1 ||
+          h.validFor>60000 || JSON.stringify(h.slot)!==expected) {
+        cancelReview(h?.ticket,who);
+        return endHold(x,again);
+      }
+      x.review=h;x.who=who;x.until=Math.min(old.until,sent+h.validFor);
+      if (x.until<=Date.now()) return endHold(x,again);
+      x.deadline=setTimeout(()=>endHold(x,'確認已到期，請重新查詢。'),x.until-Date.now());
+      showHours();
+      $('#tpbody .tp-hold')?.focus({preventScroll:true});
+      scrollHours('.tp-chours');
+    } catch(e) {
+      if (active()) endHold(x,e?.status===409?e.message:'暫時無法核對待辦，請重試。');
+    }
+  }
+  async function saveHold(x) {
+    if (!x?.review || x.saving || x.who!==cid || !ownerCurrent() || expired()) return;
+    if (x.until<=Date.now()) return endHold(x,'確認已到期，請重新查詢。');
+    const who=cid, rev=revision;
+    const active=()=>who===cid && rev===revision && ownerCurrent() && watching && !document.hidden &&
+      app==='calendar' && !expired();
+    x.saving=true;
+    clearTimeout(x.deadline);
+    showHours();
+    const uncertain='請先檢查餘溫待辦，確認是否已經加入。';
+    // A successful local transaction may have already refreshed the
+    // calendar before its reply arrives. Give the user a way to check
+    // without suggesting a second write or reopening a dismissed panel.
+    const report=message=>{
+      if (!active()) return;
+      if (CAL?.hours===x) endHold(x,message);
+      else toast(uncertain);
+    };
+    x.timeout=setTimeout(()=>report(uncertain),12000);
+    try {
+      const r=await api(cpath('/phone/hold'),{body:{action:'save',ticket:x.review.ticket,confirm:true},
+        signal:x.ctrl.signal});
+      if (!active()) return;
+      if (r?.saved!==true) return report(uncertain);
+      if (CAL?.hours===x) refreshCalendar();
+      toast('已加入私人待辦「預留時間」');
+    } catch(e) {
+      report(e?.status===409?e.message:uncertain);
+    }
+  }
+  function showHours(target) {
+    paint();
+    if (target) $('#tpbody [data-a="'+target+'"]:not(:disabled)')?.focus({preventScroll:true});
+  }
+  function changeHours(action,b) {
+    if (!watching || document.hidden || app!=='calendar' || !CAL || CAL.gate) return;
+    const key=CAL.m[CAL.sel.slice(0,7)]?.hoursKey;
+    if (!key) return;
+    const x=CAL.hours;
+    if (x?.saving) return;
+    if (action==='chours') {
+      if (x) dropHours();
+      else CAL.hours={minutes:60,personal:false,page:0};
+      showHours(action);
+      if (CAL.hours) scrollHours('.tp-chours');
+      return;
+    }
+    if (!x) return;
+    if (action==='chcancel' && x.hold) return endHold(x);
+    if (action==='chsave' && x.hold) return saveHold(x);
+    if (x.hold) return;
+    if (action==='chhold') return reviewHold(CAL,x,Number(b.dataset.i));
+    if (action==='chlength'||action==='chpersonal') {
+      const length=action==='chlength'?Number(b.dataset.n):x.minutes;
+      if (![30,60,90,120].includes(length)) return;
+      dropHours();
+      CAL.hours={minutes:length,personal:action==='chpersonal'?!x.personal:x.personal,page:0};
+      paint();
+      scrollHours('.tp-chours');
+      $(action==='chpersonal'?'[data-a=chpersonal]':'[data-a=chlength][aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
+    if ((action==='chprev'||action==='chnext') && x.answer) {
+      if (Date.now()>=x.until) {dropHours();return showHours('chours');}
+      const n=x.page+(action==='chnext'?1:-1);
+      if (n>=0 && n*timesPerPage(x)<x.answer.slots.length) {
+        x.page=n;
+        showHours(action);
+        if (!$('#tpbody [data-a="'+action+'"]:not(:disabled)'))
+          $('#tpbody .tp-hours-result')?.focus({preventScroll:true});
+        scrollHours('.tp-hours-result');
+      }
+      return;
+    }
+    if (action!=='chcheck'||x.busy) return;
+    dropHours();
+    const state=CAL.hours={minutes:x.minutes,personal:x.personal,busy:true,page:0,ctrl:new AbortController()};
+    paint();
+    checkHours(CAL,state,key);
+  }
+  async function checkHours(c,x,key) {
+    const current=()=>CAL===c && c.hours===x && watching && !document.hidden &&
+      app==='calendar' && !expired() && !x.ctrl.signal.aborted;
+    const stop=error=>{
+      if (CAL!==c || c.hours!==x) return;
+      dropHours();
+      CAL.hours={minutes:x.minutes,personal:x.personal,page:0,error};
+      showHours('chcheck');
+      scrollHours('.tp-chours');
+    };
+    const changed='可見範圍或作息已變更，請重新核對。';
+    const wait='比對中斷，請檢查行事曆或稍後再試。';
+    const body={key,minutes:x.minutes,personal:x.personal,...(x.personal?{hold:true}:{})};
+    const lookup=async()=>{
+      x.timeout=setTimeout(()=>stop(wait),12000);
+      const sent=Date.now();
+      const data=await api(cpath('/phone/hours'),{body,signal:x.ctrl.signal});
+      clearTimeout(x.timeout);
+      if (!current()) return null;
+      if (data?.minutes!==x.minutes || data.personal!==x.personal || !Array.isArray(data.slots) ||
+          data.slots.length>48 || !Number.isSafeInteger(data.validFor) || data.validFor<1 || data.validFor>120000)
+        throw Error('incomplete');
+      const {validFor,offer,...answer}=data;
+      x.offer=x.personal && typeof offer==='string' && offer.length<=64 ? offer : null;
+      x.until=Math.min(x.until||Infinity,sent+validFor);
+      if (Date.now()>=x.until) throw Error('expired');
+      return answer;
+    };
+    try {
+      const answer=await lookup();
+      if (!answer || !current()) return;
+      const stamp=JSON.stringify(answer);
+      const verify=async()=>{
+        if (!current()) return;
+        try {
+          const fresh=await lookup();
+          if (!current()) return;
+          if (!fresh || JSON.stringify(fresh)!==stamp) return stop(changed);
+          if (x.busy) {
+            x.answer=fresh;x.busy=false;
+            showHours();
+            $('#tpbody .tp-hours-result')?.focus({preventScroll:true});
+            scrollHours('.tp-hours-result');
+          }
+          clearTimeout(x.deadline);
+          x.deadline=setTimeout(()=>stop('空檔預覽已到期，請重新查詢。'),Math.max(0,x.until-Date.now()));
+          x.recheck=setTimeout(verify,15000);
+        } catch(e) { if (current()) stop(e?.status===409?changed:wait); }
+      };
+      // A held response must not flash a withdrawn result onto the screen.
+      await verify();
+    } catch(e) { if (current()) stop(e?.status===409?changed:wait); }
+  }
   function calendarBody() {
     if (!CAL) return empty('讀取中…');
     if (CAL.gate) return empty(CAL.gate.hint || '現在還看不到。');
@@ -704,7 +975,7 @@
       !!CAL.compare + '" data-a="czone"><b>兩地時間</b><span>' +
       (CAL.compare ? '按 TA 當地日期排列' : '對照 TA 和你的裝置') +
       '</span><i aria-hidden="true"></i></button>';
-    return h + clocks + (CAL.view === 'week' ? calWeek() : calMonth()) + calAgenda() + calFoot();
+    return h + clocks + hoursBody() + (CAL.view === 'week' ? calWeek() : calMonth()) + calAgenda() + calFoot();
   }
   function calNav() {
     var wk = CAL.view === 'week', t;
@@ -800,6 +1071,7 @@
   }
   function calMove(n) {
     if (!CAL || !n) return;
+    dropHours();
     if (CAL.view === 'week') {
       var s = dayShift(CAL.sel, 7 * n);
       if (!calOk(s.slice(0, 7))) return;
@@ -813,6 +1085,7 @@
   }
   function calPick(d) {
     if (!CAL || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+    dropHours();
     CAL.sel = d;
     if (CAL.view === 'month') CAL.mon = d.slice(0, 7);
     calNeed(); paint();
@@ -826,6 +1099,7 @@
     // Navigation back must not restore a cached permission snapshot.
     // Keep just the view so pending month reads cannot refill it either.
     var selection = { view:CAL.view, sel:CAL.sel, mon:CAL.mon, today:CAL.today, compare:!!CAL.compare };
+    dropHours();
     CAL = null;
     app = 'diary'; sub = null; openDiary(); D.calendar = selection; openDay(d);
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
@@ -1035,32 +1309,100 @@
       '<p>開啟後，打開手機時可能使用目前的 AI 服務。每位角色每天至多一段，雙方都要允許主動活動。重試另計。</p>' +
       '<button class="tp-pbtn" type="button" data-a="link-policy">調整總開關</button></div>';
     if (!data.links.length) return html + empty('沒有符合條件的角色。只有已設定關係、確認好友，或同場出席活動的角色會出現在這裡。') + '</div>';
-    var labels = { friend:'已確認的好友', relation:'已設定角色關係', meeting:'曾在活動中相遇' };
     html += '<p class="tp-link-hint">相遇只適用這一次活動。更換或撤下活動時，這次允許會失效。下方列出近 30 天仍能查看的對話次數。</p>';
-    return html + data.links.map(function (item,i) {
-      var enabled = item.enabled, confirm = directory.confirm === item.token;
-      var action = enabled ? '停止來往' : '允許來往';
-      var detail = enabled ? '之後不再生成，過去的雙人對話會隱藏。重新允許也不會重開舊紀錄。' :
-        '雙方的人設、興趣、說話方式與關係會送到目前的模型。只用相遇作依據時，不傳活動名稱。現在不會生成。';
-      var status = !enabled ? '未允許' : !data.on || !item.active ? '暫停中' : '已允許';
-      var controls = '';
-      if (confirm) {
-        controls = '<section class="tp-confirm" role="group" aria-label="確認來往設定"><b>' + esc(name()) + ' 和 ' + esc(item.name) + '</b>' +
-          '<p>' + detail + '</p><div><button class="tp-pbtn" data-a="link-cancel" type="button"' + (directory.saving?' disabled':'') + '>取消</button>' +
-          '<button class="tp-pbtn pri" type="button" data-a="link-save" data-i="' + i + '"' + (directory.saving?' disabled':'') + '>' +
-          (directory.saving?'儲存中…':'確認' + action) + '</button></div></section>';
-      } else if (enabled || data.on && item.active) {
-        controls = '<button class="tp-pbtn" type="button" data-a="link-confirm" data-i="' + i + '"' +
-          (directory.saving?' disabled':'') + ' aria-label="' + esc(action + ' · ' + item.name) + '">' + action + '</button>';
-      }
-      return '<article class="tp-link"><div><b>' + esc(item.name) + '</b><span>' + status + '</span></div>' +
-        '<p>' + esc(labels[item.source]) + '</p>' + (item.last ? '<p>共 ' + item.count + ' 段 · 最近 ' + md(item.last) + ' ' + hm(item.last) + '</p>' : '') +
-        (!item.active ? '<p>請先核對雙方的主動聯繫與分享權限。</p>' : '') + controls + '</article>';
-    }).join('') + '</div>';
+    return html+peopleBook(data.links)+'</div>';
   }
+  function linkRow(item,i) {
+    var labels = { friend:'已確認的好友', relation:'已設定角色關係', meeting:'曾在活動中相遇' };
+    var enabled = item.enabled, confirm = directory.confirm === item.token;
+    var action = enabled ? '停止來往' : '允許來往';
+    var detail = enabled ? '之後不再生成，過去的雙人對話會隱藏。重新允許也不會重開舊紀錄。' :
+      '雙方的人設、興趣、說話方式與關係會送到目前的模型。只用相遇作依據時，不傳活動名稱。現在不會生成。';
+    var status=linkState(item);
+    var controls = '';
+    if (confirm) {
+      controls = '<section class="tp-confirm" role="group" aria-label="確認來往設定"><b>' + esc(name()) + ' 和 ' + esc(item.name) + '</b>' +
+        '<p>' + detail + '</p><div><button class="tp-pbtn" data-a="link-cancel" type="button"' + (directory.saving?' disabled':'') + '>取消</button>' +
+        '<button class="tp-pbtn pri" type="button" data-a="link-save" data-i="' + i + '"' + (directory.saving?' disabled':'') + '>' +
+        (directory.saving?'儲存中…':'確認' + action) + '</button></div></section>';
+    } else if (enabled || directory.result.on && item.active) {
+      controls = '<button class="tp-pbtn" type="button" data-a="link-confirm" data-i="' + i + '"' +
+        (directory.saving?' disabled':'') + ' aria-label="' + esc(action + ' · ' + item.name) + '">' + action + '</button>';
+    }
+    return '<article class="tp-link"><div><b>' + esc(item.name) + '</b><span>' + status + '</span></div>' +
+      '<p>' + esc(labels[item.source]) + '</p>' + (item.last ? '<p>共 ' + item.count + ' 段 · 最近 ' + md(item.last) + ' ' + hm(item.last) + '</p>' : '') +
+      (!item.active ? '<p>請先核對雙方的主動聯繫與分享權限。</p>' : '') + controls + '</article>';
+  }
+
+  // Keep the current approved list intact. A result retains its original
+  // index and one-time token even after narrowing a list of namesakes.
+  function linkState(item) {
+    return !item.enabled?'未允許':!directory.result.on||!item.active?'暫停中':'已允許';
+  }
+  function findKey(value) {
+    return String(value||'').normalize('NFKC').toLowerCase().replace(/\s+/gu,'');
+  }
+  function directoryResults(items) {
+    var list='',count=0, query=findKey(directory.query);
+    var labels={friend:'已確認的好友',relation:'角色關係',meeting:'曾在活動中相遇'};
+    var links=directory.mode==='links';
+    items.forEach(function(item,i){
+      if(directory.source && directory.source!==item.source ||
+          links && directory.status && directory.status!==linkState(item) ||
+          query && !findKey(item.name).includes(query))return;
+      count++;
+      list+=links ? linkRow(item,i) :
+        '<article><b>'+esc(item.name)+'</b><p>'+esc(labels[item.source])+'</p></article>';
+    });
+    return {list:list,count:count?'顯示 '+count+' / '+items.length+' 位':'找不到符合條件的角色。'};
+  }
+  function peopleBook(items) {
+    var links=directory.mode==='links', hits=directoryResults(items), lock=directory.saving?' disabled':'';
+    function select(label,key,values){
+      return '<select aria-label="'+label+'" data-dir-select="'+key+'"'+lock+'>'+
+        values.map(function(entry){
+          return '<option value="'+entry[0]+'"'+(entry[0]===directory[key]?' selected':'')+'>'+entry[1]+'</option>';
+        }).join('')+'</select>';
+    }
+    return '<div class="tp-find" role="search" aria-label="'+(links?'篩選角色來往':'尋找聯絡人')+'">'+
+      '<input data-dir-find type="search" maxlength="100" autocomplete="off" spellcheck="false" autocorrect="off" '+
+        'autocapitalize="off" aria-label="搜尋名稱或短碼" placeholder="搜尋名稱或短碼"'+lock+'>'+
+      '<button type="button" data-a="dir-clear"'+lock+'>清除條件</button>'+
+      '<div>'+select('關係來源','source',[['','全部來源'],['friend','好友'],['relation','角色關係'],['meeting','活動相遇']])+
+        (links?select('來往狀態','status',[['','全部狀態'],['已允許','只看已允許'],['未允許','只看未允許'],['暫停中','只看暫停中']]):'')+
+      '</div><p role="status" aria-live="polite" data-dir-count>'+hits.count+'</p></div>'+
+      '<div data-dir-rows class="'+(links?'tp-link-list':'tp-memos')+'">'+hits.list+'</div>';
+  }
+  function filterDirectory(control,reset) {
+    if(app!=='directory'||!directory?.result||!watching||directory.saving||
+       !view.contains(control)||!control.closest('.tp-find')||expired())return;
+    var panel=control.closest('.tp-find'), field=$('[data-dir-find]',panel);
+    if(reset)field.value='';
+    directory.query=field.value;
+    panel.querySelectorAll('[data-dir-select]').forEach(function(menu){
+      if(reset)menu.value='';
+      const key=menu.dataset.dirSelect;
+      if(key==='source'||key==='status')directory[key]=menu.value;
+    });
+    directory.confirm='';
+    var hits=directoryResults(directory.result[directory.mode]);
+    // Don't replace the input or steal IME focus on each keystroke.
+    $('[data-dir-rows]',view).innerHTML=hits.list;
+    $('[data-dir-count]',panel).textContent=hits.count;
+    if(reset)field.focus({preventScroll:true});
+  }
+  view.addEventListener('input',function(e){
+    if(e.target.matches('[data-dir-find]')&&!e.isComposing)filterDirectory(e.target);
+  });
+  view.addEventListener('compositionend',function(e){
+    if(e.target.matches('[data-dir-find]'))filterDirectory(e.target);
+  });
+  view.addEventListener('change',function(e){
+    if(e.target.matches('[data-dir-select]'))filterDirectory(e.target);
+  });
   function linkAction(action,button) {
     var request=directory;
-    if (!watching || app!=='directory' || request?.mode!=='links' || !request.result || request.saving) return;
+    if (!watching || app!=='directory' || request?.mode!=='links' || !request.result || request.saving || !view.contains(button)) return;
     if (action==='link-cancel') { request.confirm=''; paint(); return; }
     var item=request.result.links[Number(button.getAttribute('data-i'))];
     if (!item) return;
@@ -1116,12 +1458,8 @@
     if (data.gate) return h + empty(data.gate.hint || '現在還看不到。');
     if (mode === 'links') return h + linkBook(data);
     if (mode === 'contacts') {
-      var labels = { friend:'已確認的好友', relation:'角色關係', meeting:'曾在活動中相遇' };
       if (!data.contacts.length) return h + empty('目前沒有可顯示的聯絡人。');
-      return h + srcLine('sys', '好友、角色關係與可查看的活動相遇，最多列出 32 位。') +
-        '<div class="tp-memos">' + data.contacts.map(function (contact) {
-          return '<article><b>' + esc(contact.name) + '</b><p>' + esc(labels[contact.source] || '') + '</p></article>';
-        }).join('') + '</div>';
+      return h + srcLine('sys', '只搜尋這支手機可見的聯絡人，最多 32 位。同名時用短碼區分。') + peopleBook(data.contacts);
     }
     var names = { angel:'ANGEL.NET · 公開發文', moments:'朋友圈 · 發布動態', music:'音樂 · 一起聽' };
     h += srcLine('sys', '最近 7 天的發文和一起聽紀錄，最多 32 筆。只記錄餘溫內的活動。');
@@ -1176,7 +1514,7 @@
     paint();
     var b = $('#tpbody'); if (b) b.scrollTop = 0;
   }
-  function home() { stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; directory = null; paint(); }
+  function home() { dropHours(); stopSong(); app = ''; sub = null; D = null; AL = null; MU = null; CAL = null; FD = null; directory = null; paint(); }
   function up() {
     // 從行事曆翻開的日記：「返回」回到行事曆（同一週、同一天）
     if (app === 'diary' && D && D.calendar) {
@@ -1273,6 +1611,7 @@
     else if (a === 'home') home();
     else if (a === 'up') up();
     else if (a === 'directory') openDirectory(b.getAttribute('data-t'));
+    else if (a === 'dir-clear') filterDirectory(b,true);
     else if (a === 'chat-reload') syncChatlog();
     else if (a === 'link-policy') goPage('Proactive.html','從設定進入「誰可以主動找你」');
     else if (['link-confirm','link-cancel','link-save'].includes(a)) linkAction(a,b);
@@ -1294,10 +1633,11 @@
     else if (a === 'take') { if (AL) { AL.tk = null; sub = 'take'; paint(); var tb = $('#tpbody'); if (tb) tb.scrollTop = 0; } }
     else if (a === 'scene') { if (AL && AL.tk && !AL.tk.busy) { AL.tk.pick = b.getAttribute('data-v') || ''; AL.tk.want = ''; paint(); } }
     else if (a === 'tochat') toChat(b.getAttribute('data-c') || '');
+    else if (['chours','chpersonal','chlength','chcheck','chprev','chnext','chhold','chsave','chcancel'].includes(a)) changeHours(a,b);
     else if (a === 'czone') {
       if (CAL && !CAL.gate) { CAL.compare = !CAL.compare; refreshCalendar(); }
     }
-    else if (a === 'cview') { if (CAL) { var v = b.getAttribute('data-v') === 'month' ? 'month' : 'week'; if (v !== CAL.view) { CAL.view = v; CAL.mon = CAL.sel.slice(0, 7); calNeed(); paint(); } } }
+    else if (a === 'cview') { if (CAL) { var v = b.getAttribute('data-v') === 'month' ? 'month' : 'week'; if (v !== CAL.view) { dropHours(); CAL.view = v; CAL.mon = CAL.sel.slice(0, 7); calNeed(); paint(); } } }
     else if (a === 'cmove') calMove(Number(b.getAttribute('data-n')) || 0);
     else if (a === 'ctoday') { if (CAL) calPick(CAL.today); }
     else if (a === 'cday') calPick(b.getAttribute('data-d') || '');
@@ -1320,7 +1660,9 @@
     else if (f.getAttribute('data-f') === 'take') takeGo(String((f.elements.w && f.elements.w.value) || ''));
   });
   // 看不見的時候（外殼蓋住、收到背景）試聽停掉
-  document.addEventListener('visibilitychange', function () { if (document.hidden && song.audio) { stopSong(); paint(); } });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && CAL?.hours) {dropHours();paint();}
+    if (document.hidden && song.audio) { stopSong(); paint(); } });
   document.addEventListener('wos:covered', function () { if (song.audio) { stopSong(); paint(); } });
   // 從聊天室再點一次（換了一位角色）：重新讀
   // 關掉後很快又打開（外殼把這一頁留著），或從蓋在上面的畫面（聊天、朋友圈、ANGEL.NET、黑名單、AI 設定）返回：
@@ -1365,7 +1707,7 @@
   });
   if (W && W.on) W.on(function (event) {
     if (event?.type !== 'refresh' || !ownerCurrent()) return;
-    if (app==='calendar' && /^(?:an:|all$|characters|social|feed|life:calendar|life:share|privacy|pause|proactive)/.test(event.scope||'')) refreshCalendar();
+    if (app==='calendar' && /^(?:an:|all$|characters|relationship:|social|feed|life:calendar|life:share|privacy|pause|proactive)/.test(event.scope||'')) refreshCalendar();
     if (['an:contacts','an:events','an:world','life:outings','all','characters','social','feed','privacy','pause','proactive'].includes(event.scope)) {
       syncChatlog();
       if (app === 'directory' && watching) openDirectory(directory && directory.mode);

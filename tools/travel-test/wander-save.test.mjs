@@ -2,7 +2,7 @@
 // Album decode and the storage quota can fail independently of one another.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keep} from '../../os/travel/from-wander.mjs';
+import {keep,tripId} from '../../os/travel/from-wander.mjs';
 import {KEY,read,change} from '../../os/travel/store.mjs';
 
 const city={id:'harbour',name:'岸邊',en:'Harbour',country:'日本',lat:33,lng:132};
@@ -19,6 +19,11 @@ function setup(t){
   const WarmthAlbum={
     async all(){return [...photos.values()];},
     byId:id=>photos.get(id),
+    async travelLinks(ids){
+      scene.reads=(scene.reads||0)+1;
+      if(scene.verify)await scene.verify();
+      return new Set(ids.filter(id=>{const p=photos.get(id);return p?.src==='travel'&&!p.del&&!p.priv;}));
+    },
     async add(blob,meta,source,allowed){
       assert.equal(blob.type,'image/jpeg');
       assert.equal(source,undefined);
@@ -90,6 +95,40 @@ test('Full album keeps text and reports a missing photo. Never request a remote 
   const network=t.mock.method(globalThis,'fetch',()=>{throw Error('external');});
   assert.deepEqual(await keep(city,date+86400000,party('https://invalid.example/img')),{added:1,missed:1});
   assert.equal(network.mock.callCount(),0);
+});
+test('Only one authoritative album read for multiple pictures. A late change of profile cancels the trip.',async t=>{
+  const f=setup(t);
+  const guests=party();
+  guests[0].events.push({...guests[0].events[0],h:14});
+  f.verify=async()=>{f.live=false;};
+  await assert.rejects(keep(city,date,guests,f.allowed),/profile_changed/);
+  assert.equal(f.reads,1);
+  assert.equal(f.photos.size,2);
+  assert.equal(f.values.size,0);
+  f.verify=undefined;
+  f.live=true;
+  assert.deepEqual(await keep(city,date,guests,f.allowed),{added:1,missed:0});
+  assert.equal(f.reads,2);
+  assert.equal(f.photos.size,2);
+  assert.equal(new Set(read().trips[0].stops.map(s=>s.photo.id)).size,2);
+});
+test('Do not report missed images for a trip already saved in the other window',async t=>{
+  const f=setup(t);
+  f.verify=async()=>{
+    change(s=>s.trips.push({id:tripId(city.id,date,'one'),city,stops:[{text:'別的分頁'}]}));
+    throw Error('no album access');
+  };
+  assert.deepEqual(await keep(city,date,party()),{added:0,missed:0});
+  assert.equal(read().trips.length,1);
+  assert.equal(read().trips[0].stops[0].text,'別的分頁');
+});
+test('Keep text alone on a failed final read, even if the image was just saved',async t=>{
+  const f=setup(t);
+  f.verify=async()=>{throw Error('unavailable');};
+  assert.deepEqual(await keep(city,date,party()),{added:1,missed:1});
+  assert.equal(f.photos.size,1);
+  assert.equal(read().trips[0].stops[0].photo,undefined);
+  assert.equal(read().trips[0].stops[0].text,'看到了船。');
 });
 test('Malformed or newer storage is never rewritten. Known records keep extra fields.',async t=>{
   const f=setup(t);

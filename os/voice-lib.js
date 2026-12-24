@@ -12,6 +12,13 @@
      d   一句話描述（我們寫的）
      o   1＝餘溫原創（作者自己在 ElevenLabs 做的聲音；清單裡排最前面、加「原創」標記）
      pv  供應商公開的試聽檔網址（不用金鑰、不花額度；網址裡帶著代碼，所以只用 new Audio() 播，不放進 DOM）
+     w   口音／方言（有寫才有；畫面上蓋過 l 的語言名稱，自動匹配時會往後排）
+
+   cloud（另一份清單，格式一樣、沒有 pv）
+     SiliconFlow（CosyVoice2）的 8 個內建聲音。「AI 服務」裡有它的金鑰才出現在「精選」裡（os/voice-pick.js 的 pool）；
+     畫面上不提是哪一家。沒有現成的試聽檔，點一下會用使用者自己的額度唸一句。
+     s   一句短特色（列表和推薦用；沒寫就用 t）。描述、音色標籤是我們照官方說明寫的，沒有逐一試聽過。
+     阿里雲百煉的 36 個在 2026-12-24 拿掉了（使用者的決定）；已經選過的角色改用這台裝置的聲音，畫面會請他換一個。
 
    怎麼挑出來的（2026-12-05）
    ・ElevenLabs：只用免費的清單端點 GET /v1/shared-voices（language=zh／ja／en，accent=cantonese，gender、age 篩選，
@@ -136,5 +143,16 @@
   ];
   // 舊的六個預設（只調瀏覽器的語速、音高）→ 聲音庫裡最像的那一個
   var PRESETS = { cool: 'steven', soft: 'evan', bright: 'yu', sweet: 'stacy', calm: 'haoran', clear: 'adriansun' };
-  root.YWVoiceLib = { rev: '2026-12-06b', TAGS: TAGS, list: LIST, presets: PRESETS };
+  // 用「AI 服務」那把金鑰的 8 個（有金鑰才出現）
+  var CLOUD = [
+    {"k": "sf-alex", "n": "Alex", "p": "siliconflow", "id": "alex", "g": "m", "a": "adult", "l": "zh-CN", "t": ["低沉", "成熟"], "s": "沉穩・不急不徐", "d": "沉穩的男聲，說話不急不徐。"},
+    {"k": "sf-benjamin", "n": "Benjamin", "p": "siliconflow", "id": "benjamin", "g": "m", "a": "adult", "l": "zh-CN", "t": ["低沉", "磁性"], "s": "低沉磁性・適合深夜", "d": "低沉的男聲，適合深夜慢慢聊。"},
+    {"k": "sf-charles", "n": "Charles", "p": "siliconflow", "id": "charles", "g": "m", "a": "adult", "l": "zh-CN", "t": ["磁性", "成熟"], "s": "磁性成熟・咬字從容", "d": "有磁性的男聲，咬字從容。"},
+    {"k": "sf-david", "n": "David", "p": "siliconflow", "id": "david", "g": "m", "a": "young", "l": "zh-CN", "t": ["元氣", "清亮"], "s": "元氣清亮・像朋友", "d": "輕快的男聲，像心情很好的朋友。"},
+    {"k": "sf-anna", "n": "Anna", "p": "siliconflow", "id": "anna", "g": "f", "a": "adult", "l": "zh-CN", "t": ["知性", "成熟"], "s": "知性成熟・有條理", "d": "沉穩的女聲，說話有條理。"},
+    {"k": "sf-bella", "n": "Bella", "p": "siliconflow", "id": "bella", "g": "f", "a": "young", "l": "zh-CN", "t": ["元氣", "清亮"], "s": "元氣清亮・情感飽滿", "d": "情緒飽滿的女聲，很有感染力。"},
+    {"k": "sf-claire", "n": "Claire", "p": "siliconflow", "id": "claire", "g": "f", "a": "young", "l": "zh-CN", "t": ["溫柔"], "s": "溫柔", "d": "溫柔的女聲，輕聲細語。"},
+    {"k": "sf-diana", "n": "Diana", "p": "siliconflow", "id": "diana", "g": "f", "a": "young", "l": "zh-CN", "t": ["元氣", "甜"], "s": "元氣甜美・適合撒嬌", "d": "開朗的女聲，聽起來在笑。"}
+  ];
+  root.YWVoiceLib = { rev: '2026-12-24', TAGS: TAGS, list: LIST, cloud: CLOUD, presets: PRESETS };
 })(typeof window !== 'undefined' ? window : globalThis);

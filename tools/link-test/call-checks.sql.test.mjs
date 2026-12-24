@@ -1,0 +1,142 @@
+// Read-only group routing from the actual Link migrations. Exercise roles,
+// not a duplicate data model or the service's response generator.
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {withRoomDatabase} from './rooms-postgres.mjs'
+
+await withRoomDatabase('20270310_warmth_link_call_checks.sql',async({db,person,session,connect,one,load})=>{
+  const host=await person('小文'),a=await person('小文'),b=await person('小文'),visitor=await person('小文')
+  const key='paper',name='阿青'
+  for(const user of [a,b]){
+    await host.call('request',user.code)
+    const {incoming}=await user.call('requests')
+    await user.call('respond',incoming[0].id,true)
+  }
+  const {room}=await host.call('group_create','閱讀分享',[a.id,b.id])
+  for(const user of [a,b])await user.call('guest_set',room,name,null,key)
+  let {epoch}=await host.call('ai',room)
+  const consent=async()=>{
+    epoch=(await host.call('ai',room)).epoch
+    for(const user of [host,a,b])await user.call('ai',room,true,null,false,epoch)
+  }
+  await consent()
+  const card=(u,op='read',v=null,t=null,all=null)=>u.call('guest_review',room,key,u.id,op,v,t,all)
+  const share=async u=>card(u,'share',(await card(u)).version,'PRIVATE_PERSONA，負責整理閱讀清單。',false)
+  const send=(u,body,reply)=>u.call('send',room,'text',body,reply?{reply:reply.id}:{},randomUUID())
+  const direct=u=>host.call('direct_guest',room,u.id,key,epoch,'你讀到哪裡？',randomUUID())
+  const answer=async u=>{
+    const m=await direct(u)
+    const turn=await u.call('begin_turn',room,key,epoch,m.id,m.id)
+    const bot=await u.call('send_checked',room,key,'剛好翻到第三章。',epoch,m.id,m.id,m.id,randomUUID(),turn.stamp)
+    assert.equal(bot.kind,'bot')
+    return bot
+  }
+  const check=(m,u=host,r=room)=>u.call('call_checks',r,m?.id??m)
+  const match=(m,u,q=null)=>({id:m.id,sender:m.sender,owner:u.id,key,name,source:q?.id??null})
+  const order=rows=>rows.sort((x,y)=>x.owner.localeCompare(y.owner))
+  const original=await answer(a), twin=await answer(b)
+  const q=await send(host,'那明天呢？',original)
+  const service=await connect()
+  await service.query('set role service_role')
+  const claim=(m,target=a)=>one(service,'select public.warmth_link__away_claim($1,$2,$3,$4,true) v',
+    room,target.id,m.id,host.uid)
+  const claimFn='public.warmth_link__away_claim(uuid,uuid,bigint,uuid,boolean)'
+  const before=await one(db,'select prosrc v from pg_proc where oid=$1::regprocedure',claimFn)
+  await load()
+  await load()
+  const after=await one(db,'select prosrc v from pg_proc where oid=$1::regprocedure',claimFn)
+  assert.match(after,/warmth_link_private\.call_targets\(p_room,t\.id,me,cutoff,p_owner\)/)
+  assert.equal(after.replace(/  -- A regular group reply[^]*?  end if;\n/,''),before,
+    'only the eligibility guard was added to the existing server claim')
+  const audience='warmth_link_private.call_targets(uuid,bigint,uuid,bigint,uuid)'
+  for(const role of ['authenticated','anon','service_role']){
+    for(const func of [audience,claimFn]){
+      assert.equal(await one(db,"select has_function_privilege($1,$2,'execute') v",role,func),
+        func===claimFn&&role==='service_role')
+    }
+  }
+  const proc='public.warmth_link_call_checks(uuid,bigint)'
+  for(const role of ['authenticated','anon','service_role'])
+    assert.equal(await one(db,"select has_function_privilege($1,$2,'execute') v",role,proc),role==='authenticated')
+  await assert.rejects(check(q,visitor),/LINK_FORBIDDEN/)
+  await assert.rejects(check(q,host,randomUUID()),/LINK_/)
+  for(const id of [null,-1,0,'9007199254740992'])await assert.rejects(check(id),/LINK_BAD/)
+  assert.deepEqual(await check(q),[])
+  await share(b)
+  assert.deepEqual(await check(q),[],'a different owner using the same key cannot take the quote')
+  await share(a)
+  const second=await session(host)
+  const snapshot=()=>one(db,'select jsonb_agg(to_jsonb(c) order by owner_id) v from public.warmth_friend_cards c where room_id=$1',room)
+  const initial=await snapshot()
+  for(const rows of await Promise.all([check(q),check(q,second)]))assert.deepEqual(rows,[match(q,a,original)])
+  assert.deepEqual(await snapshot(),initial)
+  assert.deepEqual(await check(q,a),[])
+  assert.deepEqual(await check(q,b),[])
+  assert.deepEqual(await check(original,a),[])
+  const q2=await send(host,'下一章呢？',twin)
+  assert.deepEqual(await check(q2),[match(q2,b,twin)])
+  const greeting=await send(host,'阿青，今天讀什麼？')
+  assert.deepEqual(order(await check(greeting)),order([match(greeting,a),match(greeting,b)]))
+  const both=await send(host,'阿青，今天讀什麼？',twin)
+  assert.deepEqual(order(await check(both)),order([match(both,a),match(both,b,twin)]))
+  assert.deepEqual(await check(await direct(b)),[],'explicit invitations use direct_checks')
+  assert.deepEqual(await check(await send(host,'一起讀。')),[])
+  assert.deepEqual(await check(await send(a,'接下來呢？',original),a),[],'own role stays local')
+  assert.deepEqual(await check(await send(host,'接下來呢？',greeting)),[])
+  console.log('✓ Matched actual owner and quoted row across identical names and keys. Reads leave both cards unchanged.')
+  const edit=await send(host,'你呢？',original)
+  assert.deepEqual(await check(edit),[match(edit,a,original)])
+  await host.call('manage',edit.id,'edit','阿青，後來呢？')
+  assert.deepEqual(await check(edit),[])
+  assert.deepEqual(await claim(edit),{skip:'call'},'an edit after lookup cannot start a new generation')
+  await host.call('recall',q.id)
+  assert.deepEqual(await check(q),[])
+  const still=await send(host,'接下來呢？',original)
+  assert.deepEqual(await check(still),[match(still,a,original)])
+  await a.call('recall',original.id)
+  assert.deepEqual(await check(still),[])
+  assert.deepEqual(await claim(still),{skip:'call'})
+  await card(b,'stop')
+  assert.deepEqual(await check(q2),[])
+  await share(b)
+  assert.deepEqual(await check(q2),[match(q2,b,twin)])
+  await b.call('block',host.id)
+  assert.deepEqual(await check(q2),[])
+  await b.call('unblock',host.id)
+  assert.deepEqual(await check(q2),[match(q2,b,twin)])
+  await db.query('update public.warmth_friend_cards set done_id=$1 where room_id=$2 and owner_id=$3',[q2.id,room,b.id])
+  assert.deepEqual(await check(q2),[])
+  const q3=await send(host,'有插畫嗎？',twin)
+  assert.deepEqual(await check(q3),[match(q3,b,twin)])
+  await b.call('clear',room)
+  assert.deepEqual(await check(q3),[])
+  const q4=await send(host,'有插畫嗎？',twin)
+  assert.deepEqual(await check(q4),[],'a cleared source stays unavailable after a later message')
+  const named=await send(host,'阿青，週末一起讀嗎？')
+  assert.equal((await check(named)).length,2)
+  await host.call('clear',room)
+  assert.deepEqual(await check(named),[])
+  const later=await send(host,'阿青，一起看目錄嗎？')
+  assert.equal((await check(later)).length,2)
+  await host.call('ai',room,false,null,false,epoch)
+  assert.deepEqual(await check(later),[])
+  await consent()
+  assert.deepEqual(await check(later),[])
+  console.log('✓ Both kinds of recall, edits, ongoing consent, card changes, block and both clear barriers checked.')
+  const recent=await send(host,'阿青，都準備好了嗎？')
+  assert.equal((await check(recent)).length,2)
+  for(let i=0;i<19;i++)await send(i%2?a:b,'閱讀筆記 '+i)
+  assert.equal((await check(recent)).length,2)
+  await send(b,'今天先到這裡。')
+  assert.deepEqual(await check(recent),[])
+  const last=await send(host,'阿青，下一次繼續？')
+  assert.deepEqual(await claim(recent),{skip:'call'},'expired receipts cannot be reused')
+  assert.equal((await check(last)).length,2)
+  await card(b,'stop')
+  const refused=await one(service,'select public.warmth_link__away_claim($1,$2,$3,$4,true) v',
+    room,b.id,last.id,host.uid)
+  assert.equal(refused.skip,'card')
+  await a.call('guest_set',room,name,null,'replacement')
+  assert.deepEqual(await check(last),[])
+  console.log('✓ Replacing a role, moving beyond 20 authorised lines or revoking after lookup cannot reuse the permission.')
+})

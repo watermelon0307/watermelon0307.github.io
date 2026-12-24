@@ -1,7 +1,8 @@
 /* 聊天室：整理對話（WARMTH OS · 一對一聊天，2026-12-13）
    - 封檔線：長按一則 →「封檔到這裡」。這一則和它以上的對話照樣看得到、搜得到，只是不再送給 TA（省用量，也適合換個話題重新開始）。
-     長期記憶、摘要不受影響。一段聊天只有一條線：再封一次是把線移過去，點線可以解除。
-     後端：POST /api/messages/:id/seal、POST /api/conversations/:id/unseal（index.app.js 的 ywSeal／ywSealCut）；線是一則 meta.seal 的系統訊息。
+     可以封成一章（留一段提要，TA 每一輪帶著）或只封檔；那段聊天記下的長期記憶 TA 還想不想得起來，用開關決定（對話的 settings.sealMem）。
+     章節的線會一條一條留著，最新的那條才是封檔線。選擇、寫提要、章節清單在 chat-chapters.js（第一次用到才載入）。
+     後端：POST /api/messages/:id/seal、POST /api/conversations/:id/unseal（index.app.js 的 ywSeal／ywSealCut）、/api/conversations/:id/chapters（yw-chapters.js）；線是一則 meta.seal／meta.chap 的系統訊息。
    - 內心獨白：TA 沒說出口的那一句（後端 meta.os，本來就在寫，以前畫面沒有顯示）。泡泡下方一條折起來的「心裡的話」，點一下才展開。
      聊天設定可以關掉（對話的 settings.os＝false）。
    - 補記一則：長按 →「在這後面補一則」，或 ＋ 面板的「補記一則」。選是誰說的（TA／你）、寫內容、要放在哪個時間。
@@ -19,6 +20,7 @@
 
   var IC = {
     seal: 'M5 8.5h14v11H5zM8.5 8.5V5h7v3.5M10 13h4',
+    chap: 'M7 4.5h10v15l-5-3.6-5 3.6z',
     add: 'M5 5h14v10H9l-4 4zM12 7.5v5M9.5 10h5',
     cal: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01',
     pic: 'M4.5 6h15v12h-15zM4.5 15.5l4-4 3.5 3.5 2.5-2.5 5 4.5M15.5 9.2h.01'
@@ -52,7 +54,7 @@
     function closeTools() { try { inst.setState({ sheet: '' }); } catch (e) { /* 略過 */ } }
 
     var MK = { stale: '過時了', miss: '跟這句無關' };
-    // ---------- 畫面欄位：封檔線、內心獨白、「補記」的小字、＋ 面板的兩格 ----------
+    // ---------- 畫面欄位：封檔線、內心獨白、「補記」的小字、＋ 面板的三格 ----------
     var osOpen = {};
     var orig = inst.renderVals;
     inst.renderVals = function () {
@@ -63,6 +65,7 @@
         if (v && Array.isArray(v.tools) && conv && !v.tools.some(function (o) { return o && o.__xz; })) {
           v.tools = v.tools.concat([
             { __xz: true, n: '聊天日曆', icon: IC.cal, bg: 'rgba(143,184,255,.18)', ic: '#8FB8FF', run: function () { closeTools(); openCalendar(who); }, btn: true, link: false, href: '' },
+            { __xz: true, n: '封一章', icon: IC.chap, bg: 'rgba(127,205,227,.18)', ic: '#7FCDE3', run: function () { closeTools(); chapters('list', who); }, btn: true, link: false, href: '' },
             { __xz: true, n: '補記一則', icon: IC.add, bg: 'rgba(205,181,138,.2)', ic: '#CDB58A', run: function () { closeTools(); openInsert(who, null); }, btn: true, link: false, href: '' }
           ]);
         }
@@ -82,9 +85,10 @@
             });
           }
           if (m.xk === 'seal') {
-            var n = (m.seal && m.seal.n) || 0;
-            Object.assign(vm, { isSys: false, xSeal: true, xid: String(m.id), xzLabel: '以上已封檔', xzSub: (n ? n + ' 則 · ' : '') + nm + ' 不再讀取',
-              xzAria: '封檔線：以上' + (n ? ' ' + n + ' 則' : '') + '對話不再送給' + nm + '。點一下可以解除' });
+            var n = (m.seal && m.seal.n) || 0, c = m.seal && m.seal.chap, t = c ? '第 ' + c.no + ' 章' + (c.title ? ' · ' + c.title : '') : '以上已封檔';
+            Object.assign(vm, { isSys: false, xSeal: true, xid: String(m.id), xzCls: c ? 'xz-chap' : '', xzIc: c ? IC.chap : IC.seal, xzLabel: t,
+              xzSub: (n ? n + ' 則 · ' : '') + (c ? (c.on ? nm + ' 帶著提要' : '提要沒帶') : nm + ' 不再讀取'),
+              xzAria: c ? t + '，到這裡' + (n ? '一共 ' + n + ' 則' : '') + '。點一下看提要' : '封檔線：以上' + (n ? ' ' + n + ' 則' : '') + '對話不再送給' + nm + '。點一下可以解除' });
             return;
           }
           if (m.from === 'npc' && m.os && showOs && !m.recalled) {
@@ -119,7 +123,9 @@
         refresh();
       } else if (k === 'seal') {
         e.preventDefault(); e.stopPropagation();
-        sealSheet(who);
+        var lid = b.closest('[data-xmid]').getAttribute('data-xmid'), lm = null;
+        thread(who).forEach(function (x) { if (String(x.id) === lid) lm = x; });
+        if (lm && lm.seal && lm.seal.chap) chapters('card', who, lm.seal.chap.id); else chapters('plain', who, lm);
       } else if (k === 'mem') {
         e.preventDefault(); e.stopPropagation();
         var tid = b.getAttribute('data-xid'), tm = null;
@@ -129,40 +135,36 @@
       }
     });
 
-    // ---------- 封檔線 ----------
-    function sealOf(who) { var hit = null; thread(who).forEach(function (m) { if (m.xk === 'seal') hit = m; }); return hit; }
+    // ---------- 封檔線、章節（畫面在 chat-chapters.js） ----------
     function sealedAt(who) { var c = convOf(who); return Number(c && c.settings && c.settings.sealAt) || 0; }
     function doSeal(who, m) {
-      var x = X(), sid = realSid(m), conv = convOf(who);
-      if (!x || !conv) return;
+      var sid = realSid(m);
       if (!sid) { flash('這則還在送出中，等一下再試'); return; }
-      var moving = sealedAt(who) > 0;
-      x.confirmSheet(moving ? '把封檔線移到這裡？' : '封檔到這裡？',
-        '這一則和它以上的對話，' + nameOf(who) + ' 之後不會再讀到——省用量，也適合換個話題重新開始。聊天畫面照樣看得到、搜得到，長期記憶不受影響，隨時可以解除。',
-        moving ? '移過來' : '封檔', false, function () {
-          W.api('/api/messages/' + encodeURIComponent(sid) + '/seal', { body: {} }).then(function (r) {
-            if (r && r.settings) conv.settings = r.settings;
-            flash('已封檔' + (r && r.count ? '：以上 ' + r.count + ' 則' : '') + '，' + nameOf(who) + ' 不再讀取');
-            if (r && r.message) jump(who, r.message.id, true);
-          }, function (er) { flash('沒有封成功：' + er.message); });
-        });
+      chapters('choose', who, sid);
     }
     function unseal(who) {
       var conv = convOf(who); if (!conv) return;
       W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/unseal', { body: {} }).then(function (r) {
         if (r && r.settings) conv.settings = r.settings; else if (conv.settings) delete conv.settings.sealAt;
-        flash('已解除封檔：' + nameOf(who) + ' 又讀得到之前的對話了');
+        flash(sealedAt(who) ? '解開了，退回上一章的線' : '已解除封檔：' + nameOf(who) + ' 又讀得到之前的對話了');
         refresh();
       }, function (er) { flash('沒有解除成功：' + er.message); });
     }
-    function sealSheet(who) {
-      var x = X(), m = sealOf(who); if (!x) return;
-      var n = (m && m.seal && m.seal.n) || 0, by = m && m.seal && m.seal.by ? new Date(m.seal.by) : null;
-      x.openSheet('<div class="xm-peek"><b>封檔線</b><p>這條線以上' + (n ? '的 ' + n + ' 則' : '的') + '對話，' + esc(nameOf(who)) + ' 不再讀取。你照樣看得到、搜得到，長期記憶也還在。</p>' +
-        (by ? '<p class="xm-sub">' + esc(by.getFullYear() + '/' + (by.getMonth() + 1) + '/' + by.getDate() + ' ' + pad(by.getHours()) + ':' + pad(by.getMinutes())) + ' 封的。想把線移到別的地方：長按那一則 →「封檔到這裡」。</p>' : '') + '</div>' +
-        '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>留著</button><button type="button" class="xm-btn p" data-xm="un">解除封檔</button></div>',
-        '封檔線', function (k) { if (k === 'un') { x.closeSheet(); unseal(who); } });
+    var chap = null;
+    function chapters(what, who, arg) {
+      if (!X() || !convOf(who)) { flash('這段聊天還沒有接上'); return; }
+      if (chap) { chap[what](who, arg); return; }
+      var css = document.querySelector('link[data-xzc]'), style = css ? Promise.resolve() : new Promise(function (done) {
+        css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'chat-chapters.css'; css.setAttribute('data-xzc', '');
+        css.onload = done; css.onerror = function () { css.remove(); done(); }; setTimeout(done, 2500); document.head.appendChild(css);
+      });
+      Promise.all([W.loadScript('chat-chapters.js'), style]).then(function () {
+        if (!window.WarmthChapters) { var t = document.querySelector('script[data-wos-src="chat-chapters.js"]'); if (t) t.remove(); throw new Error('沒有載入成功，再試一次'); }
+        chap = chap || window.WarmthChapters.mount(inst, { X: X, convOf: convOf, nameOf: nameOf, flash: flash, refresh: refresh, esc: esc, jump: jump, unseal: unseal });
+        if (inst.state.who === who) chap[what](who, arg);
+      }).catch(function (er) { flash('沒有打開：' + (er && er.message || '再試一次')); });
     }
+    inst.__chapters = function (who) { chapters('list', who); };
 
     // ---------- 補記一則 ----------
     function localInput(ts) { var d = new Date(ts); return ymd(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
