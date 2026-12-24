@@ -20,5 +20,5 @@ const optional = (path) => import(path).catch((e) => { console.warn('Flow 有一
 await optional('./nodes/index.mjs');
 const [maker, shelf] = await Promise.all([optional('./generate.mjs'), optional('./templates/index.mjs')]);
 const missing = (what) => () => { throw new Error(`${what}沒有載入成功，請重新整理再試一次。`); };
-export const generateFlow = maker?.generateFlow || missing('自動化生成器'), editFlow = maker?.editFlow || missing('自動化生成器'), explainFlow = maker?.explainFlow || missing('自動化生成器');
-export const TEMPLATES = shelf?.TEMPLATES || [];
+export const generateFlow = maker?.generateFlow || missing('自動化生成器'), editFlow = maker?.editFlow || missing('自動化生成器'), explainFlow = maker?.explainFlow || missing('自動化生成器'), canAskAI = maker?.canAskAI || (async () => false);
+export const TEMPLATES = shelf?.TEMPLATES || [], SHELVES = shelf?.SHELVES || [], templateOf = (id) => TEMPLATES.find((t) => t.id === id) || null;
