@@ -48,6 +48,8 @@ export async function withBrowser(fn, { args = [] } = {}) {
       page.on('response', (r) => { const u = r.url().slice(site.url.length); if (r.status() >= 400 && r.url().startsWith(site.url) && !LATER.test(u)) page.errors.push(r.status() + ' ' + u); });
       // clock：'09:00' 表示頁面以為現在是今天早上九點，之後照常走（結果會隨時刻變的測試用）
       if (clock) await page.clock.install({ time: new Date(`${new Date().toLocaleDateString('sv', { timeZone: 'Asia/Taipei' })}T${clock}:00+08:00`) });
+      // 無畫面的 Chromium 一問「能不能離線辨識語音」整頁就當掉，測試裡拿掉這個問法
+      await page.addInitScript(() => { for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) if (window[k]?.available) Object.defineProperty(window[k], 'available', { value: undefined }); });
       if (init) await page.addInitScript(init);
       await page.goto(site.url + path, { waitUntil: 'load' });
       return page;

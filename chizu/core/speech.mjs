@@ -35,7 +35,7 @@ export async function speak(text, { id = 'x', lang, rate = settings.peek('voice.
   const all = await voices(), only = settings.peek('ai.localOnly', false), run = (speaking.value = { id, at: 0 });
   for (const p of parts) {
     if (speaking.peek()?.id !== id || speaking.peek()?.stop) break; const l = lang || langOf(p.text), u = new SpeechSynthesisUtterance(p.text.trim()); u.lang = l; u.rate = rate; u.pitch = pitch;
-    const pool = all.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(l.slice(0, 2)) && (!only || v.localService)); u.voice = (voice && all.find((v) => v.voiceURI === voice)) || pool.find((v) => v.lang.replace('_', '-') === l) || pool[0] || null;
+    const pool = all.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(l.slice(0, 2)) && (!only || v.localService)); const own = voice || settings.peek('voice.name', {})[LANGS.find(([k]) => k.slice(0, 2) === l.slice(0, 2) && settings.peek('voice.name', {})[k])?.[0]]; u.voice = (own && all.find((v) => v.voiceURI === own && (!only || v.localService))) || pool.find((v) => v.lang.replace('_', '-') === l) || pool[0] || null;
     if (only && !u.voice) { speaking.value = null; throw new Error('純本機模式下，這台裝置沒有這個語言的離線聲音。'); }
     onPart?.(p); speaking.value = { id, at: p.at, len: p.text.length }; await new Promise((ok) => { u.onend = ok; u.onerror = ok; speechSynthesis.speak(u); });
   }
