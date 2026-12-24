@@ -23,5 +23,7 @@ if (root && document.getElementById('profile')) {
   const stage = new Stage(root, { exit: () => window.WOS.back() }), open = () => { const r = parse(location.hash); return go(stage, r.key, r.params); };
   // 坑單以這台裝置為主：沒登入、離線都打得開，不用先等伺服器
   if (['library', 'list', 'oshi', 'goods', 'vault', 'arcade'].includes(parse(location.hash).key)) open(); else enter(stage, parse(location.hash).title, open);
-  addEventListener('hashchange', () => { stage.reset(); open(); });
+  let at = 0;   // 網址說的那一頁在第幾層
+  addEventListener('hashchange', () => { stage.reset(); at = stage.views.length; open(); });
+  addEventListener('wos:again', () => { if (!stage.again(at)) open(); });
 }
