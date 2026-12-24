@@ -17,10 +17,11 @@
     on = true; emb.show(true); box.style.display = ''; box.classList.toggle('now', straight); void box.offsetWidth; box.classList.add('on');
     try { document.activeElement && document.activeElement.blur(); fr.contentWindow.focus(); } catch (e) { /* 還沒載好 */ }
   }
-  function hide(quick) {
+  /** 網址要在收起來的當下就對：外殼照現在的網址認這個視窗，下次才知道能不能重用。用 #nest 開的留著（下次直接進小窩，點「朋友圈」會另開）；在朋友圈裡臨時開的要清掉；外殼已經在收（parked）就不能再改 */
+  function hide(quick, parked) {
     if (!on) return; on = false; straight = false; emb.show(false); box.classList.toggle('now', !!quick); box.classList.remove('on'); var b = box;
     setTimeout(function () { if (!on && b) b.style.display = 'none'; }, quick ? 0 : 260);
-    if (/^#nest/.test(location.hash)) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* 略過 */ } }
+    if (!born && !parked && /^#nest/.test(location.hash)) { try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* 略過 */ } }
     idle = setTimeout(function () { if (!on && box) { emb.drop(); box.remove(); box = fr = emb = null; } }, 90000);   // 一分半沒回來就放掉，省記憶體
   }
   /** 小窩裡的返回鍵按到底 */
@@ -51,9 +52,7 @@
     var draw = inst.renderVals.bind(inst);
     inst.renderVals = function () { var v = draw(); if (v && v.dock && v.dock.modes) v.dock.modes = v.dock.modes.concat([{ n: '小窩', ic: 'M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z', on: 'false', go: function () { open('dock'); } }]); return v; };
     try { inst.setState({}); } catch (e) { /* 還沒掛上去，等它自己畫 */ }
-    addEventListener('wos:park', function () {   // 離開朋友圈就收起來。外殼照網址重用視窗：這個視窗是用 #nest 開的，就把 #nest 放回去，下次照樣直接進小窩
-      if (on) hide(true); if (born && !location.hash) { try { history.replaceState(history.state, '', '#nest'); } catch (e) { /* 略過 */ } }
-    });
+    addEventListener('wos:park', function () { hide(true, true); });   // 離開朋友圈就收起來
     addEventListener('hashchange', route); document.addEventListener('wos:shown', route); setTimeout(route, 0);
   });
 })();
