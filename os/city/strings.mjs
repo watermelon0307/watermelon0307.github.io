@@ -1,5 +1,11 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+帶回手帳|带回手帐|旅の手帳へ|여행 수첩으로|Take to journal
+離場並選世界線|离场并选世界线|退出して世界線を選ぶ|나가서 세계선 선택|Leave and choose a timeline
+離場後，兩分鐘內選一條世界線，再確認收藏地區章。|离场后，两分钟内选一条世界线，再确认收藏地区章。|退出後、2分以内に世界線を選び、地区スタンプの保存を確定してください。|나간 후 2분 안에 세계선을 선택하고 지역 스탬프 저장을 확인하세요.|After leaving, choose a timeline and confirm the district stamp within two minutes.
+只帶回這個地區，不含群名、成員或會合紀錄。原有印章和短記不會被覆蓋。|只带回这个地区，不含群名、成员或会合记录。原有印章和短记不会被覆盖。|移すのは地区名だけです。グループ名、メンバー、合流の記録は含みません。以前のスタンプやメモはそのままです。|지역 이름만 가져옵니다. 그룹 이름, 멤버, 만남 기록은 제외하며 기존 스탬프와 메모는 그대로 유지됩니다.|Only the district is carried over. Group names, members and meetup records stay private. Existing stamps and notes stay intact.
+離場會收回邀請和訊號。回到本場需重新入場。|离场会收回邀请和信号。回到本场需重新入场。|退出すると招待と合図は取り消されます。戻るにはもう一度入場してください。|나가면 초대와 신호가 취소됩니다. 돌아오려면 다시 입장하세요.|Leaving withdraws invitations and signals. You can rejoin while the session is open.
+無法帶回。請先回到手帳確認身分或處理待收藏的印章。|无法带回。请先回到手帐确认身份或处理待收藏的印章。|手帳に戻り、プロフィールと受け取り待ちのスタンプを確認してください。|수첩으로 돌아가 프로필과 보류 중인 스탬프를 확인하세요.|Return to the journal to check your profile or a pending stamp.
 月臺花園|月台花园|ホームの花園|승강장 정원|Platform garden
 我種的花|我种的花|自分の花|내가 심은 꽃|My flowers
 曙光鈴|曙光铃|朝の鈴|새벽종|Dawn bell

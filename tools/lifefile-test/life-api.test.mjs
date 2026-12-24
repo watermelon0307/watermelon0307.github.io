@@ -104,7 +104,7 @@ const SERVER = [
   'ji', 'no', 'au', 'Om', 'YC', 'ywSrcN', line('const ywIntHistMax = '), 'ywIntHistN', 'ywIntSnap', 'y0A', 'LS',
   'ywGoalFp', 'sAA', 'gAA', 'NS', 'Dl', 'RJ', 'z0A', 'pwA', 'dwA', 'QwA', line('const EwA = '), line('const U$ = 36e5'),
   'st', '_m', 'Hm', 'P$', 'ywRelStripInner', 'ywRelReset', 'hAA', 'GJ', 'ywSoulView', 'ywLifeView',
-  line('const ywLifeHideMax = '), 'ywLifeHidden', 'ywLifeMemLinks', 'ywLifeSource', 'ywLifeHide', 'ywLifeUnhide', 'ywLifeHiddenView', 'ec'
+  line('const ywLifeHideMax = '), 'ywLifeHidden', 'ywLifeMemLinks', 'ywLifeSource', 'ywLifeHide', 'ywLifeUnhide', 'ywLifeHiddenView', 'ywScopeList', 'ec'
 ].map((x) => x.startsWith('const ') ? x : fn(x)).join('\n');
 const STUBS = `
 let zeN = 0;
@@ -489,6 +489,8 @@ try {
     mem('m1', '週三練琴', at - 4, { sup: 'm1b', ret: at + DAY, fixed: at + DAY });
     mem('m1b', '週四練琴', at + DAY, { sup: 'm1c', ret: at + 2 * DAY, fixed: at + 2 * DAY });
     mem('m1c', '週五練琴', at + 2 * DAY);
+    const grant={id:'c2',roleStamp:{v:1,profile:'profile-c2',born:T0,revision:'second-life'}};
+    db.run("UPDATE memories SET scope='some',scope_to=? WHERE id='m1c'",J({v:1,ids:['c2'],roles:[grant]}));
     mem('m2', '喜歡烏龍茶', at - 2, { ret: at + 3 * DAY });
     mem('m3', '還沒同意的', at - 1, { state: '待你同意', ret: at - 1 });
     mem('m4', '夢到海', at - 1, { kind: 'dream' });
@@ -509,6 +511,8 @@ try {
     const mItem = v.experiences.items.find((x) => x.id === 'fp_mem');
     eq([mItem.mem, v.experiences.items.find((x) => x.id === 'fp_sea').mem, v.experiences.hidden], [{ n: 2, changed: true }, undefined, 0], '經歷：記憶足跡帶「幾則、後來有沒有改過」，其他足跡不帶；還沒有拿掉的');
     const so = F.ywLifeSource(E(), ch, 'fp_mem');
+    ok(so.memories.every(m=>!('scopeTo' in m || 'scopeRoles' in m)) && !J(so).includes('profile-c2'),
+      '查看來源不附上記憶收件人或身分標記');
     eq(so.memories.map((m) => [m.id, m.content, m.was, m.retracted, m.locked]), [['m1c', '週五練琴', '週三練琴', false, false], ['m2', '喜歡烏龍茶', null, true, false]], '查看來源：記憶的現在版本、原本記成什麼、刪掉了沒');
     eq([so.footprint.id, so.footprint.kind, so.footprint.src, so.hidden, so.longTerm], ['fp_mem', 'memory', 'record', null, true], '查看來源：這筆足跡本身、誰寫的、還沒拿掉、長期記憶開著');
     eq([F.ywLifeSource(E(), ch, 'fp_x'), F.ywLifeSource(E(), ch, ''), F.ywLifeSource(E(), ch, null)], [null, null, null], '別的角色的足跡、空的編號：找不到（路由回 404）');
@@ -593,13 +597,27 @@ try {
     const remove=vm.runInNewContext([
       line('let ywUpTimer = '),fn('ywUpSweep'),
       line('function ywWeekKey('),line('function ywOncePrefix('),line('const ywTpLinkPrefix='),
-      ...['st','Ze','ywDayRevision','ywDreamRoleKey','ywTpForget','IMA','ywForgetRoleSettings','CMA'].map(name=>fn(name)),
+      ...['st','Ze','ywDayRevision','ywDreamRoleKey','ywTpForget','IMA','ywForgetRoleSettings',
+          'ywScopeList','ywPackScope','ywRetireRecipient','CMA'].map(name=>fn(name)),
       'CMA'
     ].join('\n'),uploadEnv);
     const own='life:hidden:c1', keep=['life:hidden:c1:other','life:hidden:other:c1','custom:life:hidden:c1'];
     const local=mkDb();
     for(const id of ['c1','c1:other','other:c1'])seed(local,'characters',{id});
-    const env={db:local,cfg:{dataDir:'test'}};
+    const notifications=[];
+    const env={db:local,cfg:{dataDir:'test'},bus:{publish:event=>notifications.push(event)}};
+    // 同一次刪除要處理舊式名單、指定過新身分的名單和更正前的版本。
+    const other={id:'c1:other',roleStamp:{v:1,profile:'c1:other',born:T0,revision:'keep'}};
+    const retired={id:'c1',roleStamp:{v:1,profile:'profile-c1',born:T0,revision:'retired'}};
+    const grants=J({v:1,ids:['c1','c1:other'],roles:[retired,other]});
+    const seedGrant=(id,scope_to,extra={})=>seed(local,'memories',{
+      id,character_id:'other:c1',content:'讀書會',created_at:T0,scope:'some',scope_to,...extra
+    });
+    seedGrant('named',grants);
+    seedGrant('prior',J(['c1','c1:other']),{retracted_at:T0+1});
+    seedGrant('only',J(['c1']));
+    const scopes=()=>local.all("SELECT id,scope,scope_to FROM memories WHERE character_id='other:c1' ORDER BY id");
+    const originalGrants=scopes();
     for (const [id,role,docs] of [['drop','c1',['only','shared']],['branch','other:c1',['shared']]]) {
       seed(local,'conversations',{id,type:'direct',members:J([role]),created_at:T0});
       const meta={files:docs.map(name=>({url:'/uploads/fd_'+name+'.txt'}))};
@@ -612,11 +630,21 @@ try {
     try { remove(env,'c1'); } catch(err) { aborted=/test rollback/.test(err.message); }
     ok(aborted && local.getSetting(own)?.[0]?.id==='fp_sea','刪除中斷時保留原先的隱藏清單');
     ok(sweep===null && files.size===5 && local.get("SELECT id FROM messages WHERE id='m_drop'"),'刪除回滾不清附件、不排清理任務');
+    eq(scopes(),originalGrants,'刪除回滾還原目前與舊版的記憶授權');
+    eq(notifications,[],'回滾不通知其他角色');
     local.raw.exec('DROP TRIGGER cut_life');
     remove(env,'c1');
     ok(!local.get('SELECT id FROM characters WHERE id=?','c1') && !local.get('SELECT key FROM settings WHERE key=?',own),
       '刪掉角色時連拿掉的清單一起刪');
     ok(keep.every(k=>local.getSetting(k)?.[0]?.id==='fp_sea'),'保留同前綴與同後綴角色的隱藏清單及自訂設定');
+    eq(scopes(),[
+      {id:'named',scope:'some',scope_to:J({v:1,ids:['c1:other'],roles:[other]})},
+      {id:'only',scope:null,scope_to:null},
+      {id:'prior',scope:'some',scope_to:J(['c1:other'])}
+    ],'移除指向已刪角色的授權，保留其餘收件人的身分標記');
+    eq(local.get("SELECT content,retracted_at FROM memories WHERE id='prior'"),
+      {content:'讀書會',retracted_at:T0+1},'清理授權不更動原文或復原已收回的記憶');
+    eq(notifications,[{type:'memory_change',characterId:'other:c1'}],'同一位記憶擁有者只收到一次通知');
     ok(typeof sweep==='function' && files.size===5,'交易成功後排程核對附件');
     sweep();
     eq([...files].sort(),['cover.png','fd_shared.txt','va_retry.webm'],'只清失去引用的文件和原聲，分支共用、待重送及其他檔案都留下');

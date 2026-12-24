@@ -86,7 +86,45 @@ export function library(T){
         inst.instanceMatrix.needsUpdate=true;
       }
     }
-    return {group,put};
+    // One block per visitor in neutral, local coordinates. Keep put's
+    // existing draw batches and map each instance back to its block.
+    function turnable(blocks){
+      put(blocks);
+      const byShape=new Map();
+      for(const [key,mesh] of buffers)if(mesh.count){
+        byShape.set(key,{mesh,base:mesh.instanceMatrix.array.slice(0,16*mesh.count),
+          slots:new Uint16Array(mesh.count),next:0});
+      }
+      for(let slot=0;slot<blocks.length;slot++)for(const row of blocks[slot]){
+        const batch=byShape.get(row[0]);
+        batch.slots[batch.next++]=slot;
+      }
+      const batches=[...byShape.values()];
+      return (positions,angle)=>{
+        // Apply yaw to the saved pose, never to the last frame. Left
+        // multiplying by Y rotation preserves the YXZ limb tilts, scale
+        // and height. Only the final column needs world translation.
+        const c=Math.cos(angle),s=Math.sin(angle);
+        for(let k=0;k<batches.length;k++){
+          const {mesh,base,slots}=batches[k],out=mesh.instanceMatrix.array;
+          for(let i=0,j=0;i<slots.length;i++,j+=16){
+            for(let col=j;col<j+12;col+=4){
+              out[col]=base[col]*c+base[col+2]*s;
+              out[col+2]=base[col+2]*c-base[col]*s;
+            }
+            const pos=positions[slots[i]];
+            out[j+12]=pos.x+base[j+12]*c+base[j+14]*s;
+            out[j+14]=pos.z-base[j+12]*s+base[j+14]*c;
+          }
+          mesh.instanceMatrix.needsUpdate=true;
+        }
+      };
+    }
+    function clear(){
+      for(const mesh of buffers.values()){group.remove(mesh);mesh.dispose();}
+      buffers.clear();
+    }
+    return {group,put,turnable,clear};
   }
   function dispose(){
     for(const map of holders)for(const value of map.values())value.dispose();

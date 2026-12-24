@@ -6,7 +6,7 @@ import { h, icon } from '../social/kit.mjs';
 export const FACES = ['👍', '❤️', '😂', '😮', '😢', '🙏'];   // 伺服器只收這六個
 const TALK = ['text', 'voice', 'asset', 'image', 'sticker', 'bot', 'card'];
 // 排前面的先出現；一則訊息沒有的就跳過，前六個放第一頁
-const RANK = ['quote', 'copy', 'forward', 'favorite', 'stk-keep', 'pick', 'recall', 'translate', 'totext', 'edit', 'remind', 'bookmark', 'thread', 'pin', 'correct'];
+const RANK = ['quote', 'ask-same', 'copy', 'forward', 'favorite', 'stk-keep', 'pick', 'recall', 'translate', 'totext', 'edit', 'remind', 'bookmark', 'thread', 'pin', 'correct'];
 const rank = (x) => { const i = RANK.indexOf(x.id); return x.id === 'report' ? 99 : i < 0 ? 50 : i; };
 const FIRST = 6, FACE_H = 48, GAP = 12;
 
@@ -97,6 +97,7 @@ export default function (X) {
   // ---------- 編輯：在輸入框裡改，不另外開面板 ----------
   function stopEdit(C) {
     if (!C.editing) return; const keep = C.beforeEdit || ''; C.editing = null; C.beforeEdit = '';
+    if (C.toGuest?.ref) C.reply = C.toGuest.ref.id;   // 點名追問到一半去改別的句子：改完接回原本引用的那一句
     if (C.dom) { C.dom.inp.value = keep; X.draft(C, keep); X.grow(); } X.paintReply(C);
   }
   X.ext.edit = { stop: stopEdit };

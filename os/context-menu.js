@@ -213,8 +213,11 @@ function cancel(){clearTimeout(held?.timer);held=null}
 document.addEventListener('contextmenu',e=>{
   const target=targetFor(e)
   if(!target||e.defaultPrevented)return
+  const press=held
   e.preventDefault();cancel()
   if(suppress?.node===target.node&&performance.now()<suppress.until)return
+  // Some browsers deliver the native touch menu before the hold timer.
+  if(press?.node===target.node && press.type!=='mouse')remember(press)
   if(!active?.open)show(target,e.clientX,e.clientY)
 })
 document.addEventListener('keydown',e=>{
@@ -226,16 +229,32 @@ document.addEventListener('keydown',e=>{
   const r=target.node.getBoundingClientRect()
   show(target,r.left,r.bottom)
 })
+// On release a browser can hit-test again, sending the compatibility
+// click to the newly opened dialog or to an action under the finger.
+// Bind suppression to this press, not to the lifetime of the dialog.
+function remember({node,id,x,y}){
+  suppress={node,id,x,y,until:performance.now()+850}
+}
+document.addEventListener('pointerdown',e=>{
+  if(e.isPrimary)suppress=null
+},true)
+document.addEventListener('pointerup',e=>{
+  if(suppress && e.pointerId===suppress.id){
+    // Keep working when the user holds the finger down for several seconds.
+    remember({node:suppress.node,id:e.pointerId,x:e.clientX,y:e.clientY})
+  }
+},true)
 document.addEventListener('pointerdown',e=>{
   cancel()
   if(!e.isPrimary||e.button!==0)return
   const target=targetFor(e)
   if(!target || target.options?.longPress?.(target.node,e)===false)return
   const {clientX:x,clientY:y}=e
-  held={x,y,id:e.pointerId,timer:setTimeout(()=>{
+  const press={x,y,id:e.pointerId,type:e.pointerType,node:target.node}
+  held={...press,timer:setTimeout(()=>{
     cancel()
     if(!target.node.isConnected)return
-    suppress={node:target.node,until:performance.now()+850}
+    remember(press)
     show(target,x,y)
   },520)}
 })
@@ -247,8 +266,22 @@ document.addEventListener('visibilitychange',()=>{cancel();if(document.hidden)ac
 document.addEventListener('wos:hidden',cancel)
 window.addEventListener('pagehide',()=>{cancel();active?.close()})
 for(const type of ['pointerup','pointercancel','scroll'])document.addEventListener(type,cancel,true)
+function overPress(e){
+  return (suppress.node.contains(e.target)||active?.contains(e.target)) &&
+    Math.hypot(e.clientX-suppress.x,e.clientY-suppress.y)<=12
+}
+// The compatibility mousedown can also steal focus from the selected item.
+document.addEventListener('mousedown',e=>{
+  if(suppress && performance.now()<suppress.until && e.button===0 && overPress(e))e.preventDefault()
+},true)
 document.addEventListener('click',e=>{
-  if(suppress&&performance.now()<suppress.until&&suppress.node.contains(e.target)){
-    e.preventDefault();e.stopImmediatePropagation();suppress=null
-  }
+  if(!suppress||e.detail===0||performance.now()>=suppress.until)return
+  // Keyboard and programmatic activation use detail=0. WebKit may give
+  // us a MouseEvent without a pointer id, so also support a local hit
+  // test in the absence of an intervening primary press.
+  const same=e.pointerId>0 && suppress.id>0
+    ? e.pointerId===suppress.id
+    : overPress(e)
+  if(!same)return
+  e.preventDefault();e.stopImmediatePropagation();suppress=null
 },true)

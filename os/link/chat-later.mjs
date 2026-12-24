@@ -27,7 +27,7 @@ export default function (X) {
     strip(C); fromCloud(C);
   });
   function menu(C, b) {
-    const txt = C.dom.inp.value.trim(), ok = txt && !C.editing;
+    const txt = C.dom.inp.value.trim(), ok = txt && !C.editing && !C.toGuest;   // 點名角色要在送出的當下核對授權，不能排時間
     X.sheets().menu(b, [ok && { icon: 'clock', label: '定時傳送', run: () => schedule(C) }, ok && { icon: 'bell-off', label: '靜音傳送', run: () => { C.silent = true; X.sendText(); C.silent = false; } },
       !C.toGuest && { icon: 'zap', label: '常用回覆', run: () => quick(C) }, { icon: 'timer', label: '定時訊息', sub: C.mine?.later.n ? C.mine.later.n + ' 則' : '', run: () => X.over.open((stage) => openLater(stage, C)) }]);
   }

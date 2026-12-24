@@ -626,6 +626,7 @@
   }
   function finish(R, job) {
     if (R.job !== job) return;
+    R.receipt?.close();
     R.job = 0; R.origin = 0; R.posting = null; R.timing = null; R.draft=null;
     if (R.reader) { R.reader.abort(); R.reader = null; }
     if (R.pending) { clearTimeout(R.pending.t); R.pending = null; }
@@ -658,6 +659,55 @@
     if (!authorized(R, P.job) || fresher(R, P.seen)) return null;
     return L.send(R.id, 'bot', P.text, { epoch: P.epoch }, cid);
   }
+  // A room notification is only a wake-up. The shell's authenticated
+  // messages read can prove a checked post committed before its POST
+  // response arrives. Never accept an iframe event or a matching name.
+  async function postOrReceipt(R, P, cid) {
+    if (!P.stamp || !cid || !R.watcher) return postTurn(R, P, cid);
+    let settle, timer, wakeTimer, woken = false;
+    const received = new Promise(resolve => { settle = resolve; });
+    const receipt = R.receipt = {
+      close(row) {
+        if (R.receipt !== receipt) return;
+        R.receipt = null;
+        clearTimeout(timer);
+        clearTimeout(wakeTimer);
+        settle(row);
+      },
+      observe(list, res) {
+        if (R.receipt !== receipt || R.posting !== cid || R.checking || R.skip || document.hidden ||
+            !authorized(R, P.job) || R.mine?.owner !== me?.id || !R.key || R.key !== R.mine?.key ||
+            !res?.rev || res.rev !== R.info?.rev || res.more !== false || res.cleared >= R.origin ||
+            !Array.isArray(list) || res.messages !== list) return;
+        const match = m => m && Number.isSafeInteger(m.id) && m.id > P.seen && m.room === R.id &&
+          m.sender === me.id && m.kind === 'bot' && m.meta?.key === R.key && m.cid === cid &&
+          m.body === P.text && m.recalled === false;
+        const row = list.find(match);
+        // Process recalls and other writes in the entire batch first.
+        if (row && R.msgs.some(m => m.id === row.id && match(m))) receipt.close(row);
+      }
+    };
+    // A lost Realtime notification need not hold the next invitation
+    // until the full HTTP timeout. Use the existing reader at most once.
+    function wake() {
+      if (woken || R.receipt !== receipt || R.posting !== cid || R.checking || R.skip ||
+          document.hidden || !authorized(R, P.job)) return;
+      woken = true;
+      R.watcher.now();
+    }
+    wakeTimer = setTimeout(wake, 1800);
+    try {
+      return await Promise.race([received, postTurn(R, P, cid).catch(e => {
+        if (R.receipt !== receipt || !authorized(R, P.job) || document.hidden || R.checking ||
+            (e?.code !== 'NET' && e?.code !== 'HTTP')) throw e;
+        // Lost response, unknown outcome. Give one ordinary read a short
+        // chance to find the original row. Do not submit the draft again.
+        timer = setTimeout(() => receipt.close(), 1500);
+        wake();
+        return received;
+      })]);
+    } finally { receipt.close(); }
+  }
   /** LINK_RATE 只重試一次，沿用同一個 client id。 */
   function send(R, P, cid, tries) {
     if (!authorized(R, P.job) || fresher(R, P.seen)) return Promise.resolve();
@@ -674,8 +724,11 @@
       });
     }
     const startedPost = Date.now();
-    return postTurn(R, P, cid).then(async function (m) {
-      if (!authorized(R, P.job)) return;
+    return postOrReceipt(R, P, cid).then(async function (m) {
+      // The original HTTP response may race the room revision notice.
+      // Wait for the existing permission read, never revive a retired job.
+      if (R.checking && R.job === P.job) await R.refresh;
+      if (R.checking || !authorized(R, P.job)) return;
       R.timing.post += Math.max(0,Date.now()-startedPost);
       if (P.stamp && Number.isSafeInteger(m?.retryMs) && m.retryMs > 0 && m.retryMs <= BOT_GAP) return retry(m.retryMs);
       if (m?.stale && P.stamp && !P.revised) {
@@ -687,7 +740,10 @@
           return true;
         }
       }
-      if (!m?.id || m.recalled) { R.watcher?.now(); return; }
+      if (!m?.id || m.recalled || R.msgs.some(x => x.id === m.id && x.recalled)) {
+        if (m !== undefined) R.watcher?.now();
+        return;
+      }
       R.at = Date.now();
       const {start,queue,model,prepare,post}=R.timing;
       const total=R.at-start, wait=total-queue-model-prepare-post;
@@ -1003,7 +1059,10 @@
       cardSync(R);
       if (!aliveT) aliveSoon(ALIVE_EVERY);
       R.watcher = L.watchRoom(id, { after: lastId(R), rev: r[0].rev, cleared: r[1].cleared, first: 1500,
-        onMessages: function (list, res) { incoming(R, list, res); },
+        onMessages: function (list, res) {
+          incoming(R, list, res);
+          R.receipt?.observe(list, res);
+        },
         onRev: function () { loadScope(R, true); },
         onClear: function (upto) { cleared(R, upto); },
         onGone: function () { if (active(R)) forget(R); } });
@@ -1021,7 +1080,10 @@
     forget(R);                                                  // 角色被請出去了，或在別的地方換了一個：這台裝置的設定用不上了
     return false;
   }
-  async function loadScope(R, updateRoom = false) {
+  function loadScope(R, updateRoom = false) {
+    return R.refresh = readScope(R, updateRoom);
+  }
+  async function readScope(R, updateRoom) {
     if (!active(R)) return;
     const sequence = ++R.scopeId;
     const valid = () => active(R) && sequence === R.scopeId;

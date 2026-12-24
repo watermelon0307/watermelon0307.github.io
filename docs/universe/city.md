@@ -12,6 +12,8 @@
 
 單人旅行與[群組同行](company.md)共用地圖、電車和造型。兩種玩法分開存檔。真人群組也能在渡星群島共同點燈。大型多人連續城市、頭戴裝置實測及與原有市民存檔的雙向進度切換開發中。
 
+[從會合帶回地區章](../warmth-station-book.html) · [世界線與授權](../warmth-v1.7.0-release.md)
+
 [月臺花園](../warmth-station-garden.html) · [誰能看見你種的花](../warmth-v1.6.74-release.md)
 
 [六站會合](../warmth-station-meet.html) · [同行站章的保留範圍](../warmth-v1.6.72-release.md)
