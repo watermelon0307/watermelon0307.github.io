@@ -63,13 +63,13 @@ export function missingPerms(flow) {
   return neededPermissions(flow).filter((p) => !(flow.granted || []).includes(p)).map((id) => ({ ...permInfo(id), steps: flow.nodes.filter((n) => !n.off && permOf(n).includes(id)).map((n) => n.name) }));
 }
 const RISK = { read: 0, create: 1, update: 2, share: 3, external: 3, delete: 4 };
-const PermAsk = ({ flow, list, close, ok }) => html`<div class="fs-perm"><p>${`「${flow.title}」會用到下面這些。只在這條流程裡有效，之後可以在「權限」收回。`}</p>
+const PermAsk = ({ flow, list, close, ok }) => html`<div class="fs-perm"><p>${`「${flow.title}」需要以下權限，僅限此流程，可隨時收回`}</p>
   <ul>${list.slice().sort((a, b) => RISK[b.level] - RISK[a.level]).map((p) => html`<li key=${p.id}><${Icon} n=${p.icon} /><span><b>${p.name}</b><small>${p.desc}${p.steps.length ? `（${p.steps.join('、')}）` : ''}</small></span><em class=${cx('fs-lv', RISK[p.level] > 2 && 'is-out')}>${p.levelName}</em></li>`)}</ul>
-  <footer><${Btn} onClick=${() => close(false)}>先不要</${Btn}><${Btn} kind="primary" onClick=${() => close(true)}>${ok}</${Btn}></footer></div>`;
+  <footer><${Btn} onClick=${() => close(false)}>取消</${Btn}><${Btn} kind="primary" onClick=${() => close(true)}>${ok}</${Btn}></footer></div>`;
 // only：只問某一步要用的（試一步的時候）
 export async function askPerms(flow, ok = '允許', only = null) {
   const list = missingPerms(only ? { ...flow, nodes: flow.nodes.filter((n) => n.id === only) } : flow); if (!list.length) return true;
-  const yes = await dialog(({ close }) => html`<${PermAsk} flow=${flow} list=${list} close=${close} ok=${ok} />`, { title: '需要你的允許', icon: 'shield-check' }).done;
+  const yes = await dialog(({ close }) => html`<${PermAsk} flow=${flow} list=${list} close=${close} ok=${ok} />`, { title: '權限確認', icon: 'shield-check' }).done;
   if (!yes) return false;
   store.update(flow.id, { granted: [...new Set([...(flow.granted || []), ...list.map((p) => p.id)])], permissions: neededPermissions(flow) }, { label: `允許「${flow.title}」的權限` });
   return true;
@@ -113,10 +113,10 @@ export function copyFlow(flow) {
 }
 export async function dropFlows(list) {
   const one = list.length === 1, on = list.filter((f) => f.enabled).length;
-  if (!(await confirm({ title: one ? `刪除「${list[0].title}」？` : `刪除 ${list.length} 條流程？`, text: `會移到垃圾桶，30 天內可以放回來${on ? '；放回來之後要重新啟用' : ''}。執行紀錄會留著。`, ok: '刪除', danger: true, icon: 'trash-2' }))) return false;
+  if (!(await confirm({ title: one ? `刪除「${list[0].title}」？` : `刪除 ${list.length} 條流程？`, text: `30 天內可還原，紀錄保留${on ? '；還原後需重新啟用' : ''}`, ok: '刪除', danger: true, icon: 'trash-2' }))) return false;
   for (const f of list) if (f.enabled) await setEnabled(f.id, false).catch(() => {});
   store.remove(list.map((f) => f.id), { label: one ? `刪除「${list[0].title}」` : `刪除 ${list.length} 條流程` });
-  toast(one ? `「${list[0].title}」已移到垃圾桶` : `${list.length} 條流程已移到垃圾桶`, { undo: true });
+  toast(one ? `「${list[0].title}」已移到垃圾桶` : `已刪除 ${list.length} 條流程`, { undo: true });
   return true;
 }
 export const quickIds = () => settings.get('flow.quick.list', null);
@@ -126,14 +126,14 @@ export function setQuick(id, on) {
 }
 export const flowMenu = (flow, pane) => [
   { label: '立即執行', icon: 'play', run: () => launch(flow, pane) },
-  { label: '執行預覽', icon: 'eye', hint: '不會動到任何資料', run: () => launch(flow, pane, { mode: 'draft' }) }, '-',
+  { label: '執行預覽', icon: 'eye', hint: '不變更資料', run: () => launch(flow, pane, { mode: 'draft' }) }, '-',
   { label: '編輯', icon: 'workflow', run: () => pane.go('#/flow/edit/' + flow.id) },
   { label: '執行紀錄', icon: 'history', run: () => pane.go('#/flow/runs?flow=' + flow.id) },
-  { label: '版本歷史', icon: 'git-branch', run: () => pane.go('#/flow/versions/' + flow.id) },
+  { label: '版本紀錄', icon: 'git-branch', run: () => pane.go('#/flow/versions/' + flow.id) },
   { label: '分享', icon: 'share-2', run: () => pane.go('#/flow/share/' + flow.id) }, '-',
   { label: '改名', icon: 'pencil', run: async () => { const n = await prompt({ title: '改名', value: flow.title }); if (n?.trim()) store.update(flow.id, { title: n.trim() }, { label: '改名' }); } },
   (settings.peek('flow.quick.list', null) || []).includes(flow.id) ? { label: '從快捷面板拿掉', icon: 'pin', run: () => setQuick(flow.id, false) } : { label: '放進快捷面板', icon: 'pin', run: () => setQuick(flow.id, true) },
-  { label: '複製一份', icon: 'copy', run: () => { const n = copyFlow(flow); toast(`已複製成「${n.title}」，先停用著`, { undo: true }); } },
+  { label: '複製一份', icon: 'copy', run: () => { const n = copyFlow(flow); toast(`已複製成「${n.title}」，預設停用`, { undo: true }); } },
   { label: '刪除', icon: 'trash-2', danger: true, run: () => dropFlows([flow]) }
 ];
 export const openMenu = (e, flow, pane) => menu(e, flowMenu(flow, pane), { title: flow.title });

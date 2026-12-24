@@ -11,8 +11,8 @@ import { nodeInfo } from './editor/words.mjs';
 loadCSS(new URL('./node-card.css', import.meta.url).href);
 
 export const NODE_STATES = {
-  running: { icon: 'loader', text: '執行中', tone: 'info' }, retrying: { icon: 'rotate-cw', text: '重試中', tone: 'warn' }, waiting: { icon: 'hourglass', text: '等待中', tone: 'warn' }, approval: { icon: 'shield-check', text: '等你確認', tone: 'cocoa' },
-  done: { icon: 'circle-check', text: '完成', tone: 'ok' }, skipped: { icon: 'circle-slash', text: '略過', tone: 'gray' }, failed: { icon: 'circle-alert', text: '失敗', tone: 'bad' }, unknown: { icon: 'circle-question-mark', text: '不確定有沒有完成', tone: 'warn' }
+  running: { icon: 'loader', text: '執行中', tone: 'info' }, retrying: { icon: 'rotate-cw', text: '重試中', tone: 'warn' }, waiting: { icon: 'hourglass', text: '等待中', tone: 'warn' }, approval: { icon: 'shield-check', text: '待確認', tone: 'cocoa' },
+  done: { icon: 'circle-check', text: '完成', tone: 'ok' }, skipped: { icon: 'circle-slash', text: '略過', tone: 'gray' }, failed: { icon: 'circle-alert', text: '失敗', tone: 'bad' }, unknown: { icon: 'circle-question-mark', text: '結果待確認', tone: 'warn' }
 };
 const WEIGHT = ['idle', 'skipped', 'done', 'waiting', 'retrying', 'running', 'approval', 'unknown', 'failed'];
 

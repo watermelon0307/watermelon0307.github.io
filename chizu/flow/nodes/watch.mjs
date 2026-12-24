@@ -18,7 +18,7 @@ function poll({ flow, trigger, signal, fire, report }, min, look, dataOf) {
   const every = Math.max(min, Number(trigger.everyMinutes) || min) * 60000;
   const go = async () => {
     clearTimeout(timer); if (signal.aborted) return; let wait = every;
-    if (navigator.onLine === false) { report({ ok: false, text: '現在沒有網路，連上之後會繼續看。' }); timer = setTimeout(go, 60000); return; }
+    if (navigator.onLine === false) { report({ ok: false, text: '離線中，連線後繼續' }); timer = setTimeout(go, 60000); return; }
     try {
       ac = new AbortController(); const list = await look(ac.signal), old = await db.kvGet(key), same = old?.sign === sign, seen = new Set(same ? old.ids : []); if (signal.aborted) return;
       const fresh = same ? list.filter((x) => !seen.has(x.id)).slice(0, 10).reverse() : []; await db.kvSet(key, { sign, ids: [...new Set([...list.map((x) => x.id), ...seen])].slice(0, 600), at: Date.now() });
@@ -52,18 +52,18 @@ export function readGithub(e, repo) {
 }
 export const github = (o) => poll(o, 5, async (signal) => {
   const repo = repoOf(o.trigger.repo), url = `https://api.github.com/repos/${repo}/events?per_page=60`, want = o.trigger.events?.length ? o.trigger.events : null;
-  const r = o.trigger.connection ? await requestWith(o.trigger.connection, { url, signal }) : await request(url, { signal, name: 'GitHub', headers: { Accept: 'application/vnd.github+json' }, hints: { 404: '找不到這個專案；如果是私人的，要先連接 GitHub' } }); return (r.data || []).map((e) => readGithub(e, repo)).filter((e) => e && (!want || want.includes(e.type)));
+  const r = o.trigger.connection ? await requestWith(o.trigger.connection, { url, signal }) : await request(url, { signal, name: 'GitHub', headers: { Accept: 'application/vnd.github+json' }, hints: { 404: '找不到專案，私人專案需連接 GitHub' } }); return (r.data || []).map((e) => readGithub(e, repo)).filter((e) => e && (!want || want.includes(e.type)));
 }, (e) => ({ event: e, title: e.title, text: e.text, url: e.url, link: e.url }));
 
 // ntfy：訂閱一個主題，別的服務往那裡送，這裡就收到
 export function webhook({ flow, trigger, signal, fire, report }) {
-  if (!trigger.agree) { report({ ok: false, text: '先確認內容會經過 ntfy 伺服器，才會開始聽。' }); return () => {}; }
+  if (!trigger.agree) { report({ ok: false, text: '請先同意內容經由 ntfy 伺服器' }); return () => {}; }
   const key = `flow:hook:${flow.id}`, base = `${String(trigger.server || 'https://ntfy.sh').replace(/\/+$/, '').replace(/^http/, 'ws')}/${encodeURIComponent(trigger.topic)}/ws`; let ws = null, timer, fails = 0, over = false;
   const open = async () => {
-    const last = await db.kvGet(key); if (over) return; report({ ok: true, text: '正在連線' }); try { ws = new WebSocket(`${base}?since=${last || Math.floor(Date.now() / 1000)}`); } catch (e) { report({ ok: false, text: '伺服器網址不對，要用 https:// 開頭。' }); return; }
+    const last = await db.kvGet(key); if (over) return; report({ ok: true, text: '正在連線' }); try { ws = new WebSocket(`${base}?since=${last || Math.floor(Date.now() / 1000)}`); } catch (e) { report({ ok: false, text: '網址須以 https:// 開頭' }); return; }
     ws.onopen = () => { fails = 0; report({ ok: true, text: '正在聽' }); };
     ws.onmessage = async ({ data }) => { let m; try { m = JSON.parse(data); } catch { return; } if (m.event !== 'message') return; await db.kvSet(key, m.id); const text = m.message || ''; let body = null; try { body = JSON.parse(text); } catch { /* 就是一般文字 */ } fire({ data: body ?? text, text, title: m.title || '' }, { key: '|' + m.id }); };
-    ws.onclose = () => { if (over) return; fails++; report({ ok: false, text: '和伺服器的連線斷了，會自己再連。' }); timer = setTimeout(open, Math.min(300000, 2000 * 2 ** fails)); };
+    ws.onclose = () => { if (over) return; fails++; report({ ok: false, text: '連線中斷，自動重連中' }); timer = setTimeout(open, Math.min(300000, 2000 * 2 ** fails)); };
   };
   signal.addEventListener('abort', () => { over = true; }, { once: true }); open(); return () => { over = true; clearTimeout(timer); ws?.close(); };
 }
@@ -72,7 +72,7 @@ export function webhook({ flow, trigger, signal, fire, report }) {
 const plain = (s) => String(s || '').toLowerCase().replace(/[\s,，。.!！?？、：:「」]/g, '');
 export function voice({ trigger, signal, fire, report }) {
   const phrase = plain(trigger.phrase); let h = null, over = false, timer = 0, heard = '';
-  if (!canListen()) { report({ ok: false, text: '這個瀏覽器沒有語音辨識，聽不到口令。' }); return () => {}; }
+  if (!canListen()) { report({ ok: false, text: '瀏覽器不支援語音辨識' }); return () => {}; }
   const start = async () => {
     if (over || h) return; if (listening.peek() || speaking.peek()) { timer = setTimeout(start, 4000); return; }            // 別人在用麥克風、或芝芝自己在說話，先讓開
     try { h = await hearVoice({ continuous: true, who: 'flow', onText: (t, final) => { const now = plain(t).slice(heard.length); if (now.includes(phrase)) { heard = plain(t); fire({ text: t.trim().slice(-120) }); } else if (final && heard.length > 4000) heard = ''; } }); report({ ok: true, text: '正在聽' }); h.done.catch((e) => { report(e.code === 'not-allowed' ? { ok: false, text: '還沒有允許麥克風。', need: { label: '允許麥克風', run: start } } : { ok: false, text: e.message }); }).finally(() => { h = null; heard = ''; if (!over) timer = setTimeout(start, 30000); }); } catch (e) { h = null; report({ ok: false, text: e.message, need: { label: '開始聽', run: start } }); }
@@ -86,18 +86,18 @@ export function hotkey({ trigger, fire, report }) {
 const meters = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371000; };
 export function location({ trigger, fire, report }) {
   const at = pointOf(trigger), leave = trigger.on === 'leave', r = Number(trigger.radius) || 200; let inside = null; if (!navigator.geolocation || !at) { report({ ok: false, text: at ? '這個瀏覽器不提供位置。' : '還沒選地點。' }); return () => {}; }
-  const id = navigator.geolocation.watchPosition(({ coords: c }) => { const d = meters(at, { lat: c.latitude, lng: c.longitude }), now = d <= r ? true : d > r * 1.3 ? false : inside; report({ ok: true, text: now ? '在範圍裡' : '不在範圍裡' }); if (inside !== null && now !== inside && now === !leave) fire({ on: leave ? 'leave' : 'arrive', place: at.name, distance: Math.round(d) }); inside = now; }, (e) => report({ ok: false, text: e.code === 1 ? '還沒有允許使用位置，到瀏覽器的網站設定打開。' : '暫時抓不到位置。' }), { enableHighAccuracy: false, maximumAge: 60000 });
+  const id = navigator.geolocation.watchPosition(({ coords: c }) => { const d = meters(at, { lat: c.latitude, lng: c.longitude }), now = d <= r ? true : d > r * 1.3 ? false : inside; report({ ok: true, text: now ? '在範圍裡' : '不在範圍裡' }); if (inside !== null && now !== inside && now === !leave) fire({ on: leave ? 'leave' : 'arrive', place: at.name, distance: Math.round(d) }); inside = now; }, (e) => report({ ok: false, text: e.code === 1 ? '請至瀏覽器授權定位' : '暫時抓不到位置。' }), { enableHighAccuracy: false, maximumAge: 60000 });
   return () => navigator.geolocation.clearWatch(id);
 }
 export function nfc({ trigger, signal, fire, report }) {
-  if (!('NDEFReader' in globalThis)) { report({ ok: false, text: '這個瀏覽器讀不到 NFC。目前只有 Android 上的 Chrome 可以。' }); return () => {}; }
-  const start = async () => { try { const r = new globalThis.NDEFReader(); await r.scan({ signal }); r.onreading = (e) => { if (trigger.serial && e.serialNumber.toLowerCase() !== trigger.serial.trim().toLowerCase()) return; const t = [...e.message.records].find((x) => x.recordType === 'text'); fire({ serial: e.serialNumber, text: t ? new TextDecoder(t.encoding || 'utf-8').decode(t.data) : '' }); }; report({ ok: true, text: '靠近標籤就會執行' }); } catch (e) { report({ ok: false, text: '要先按一下，才能開始讀標籤。', need: { label: '開始讀', run: start } }); } };
+  if (!('NDEFReader' in globalThis)) { report({ ok: false, text: '不支援 NFC，請使用 Android Chrome' }); return () => {}; }
+  const start = async () => { try { const r = new globalThis.NDEFReader(); await r.scan({ signal }); r.onreading = (e) => { if (trigger.serial && e.serialNumber.toLowerCase() !== trigger.serial.trim().toLowerCase()) return; const t = [...e.message.records].find((x) => x.recordType === 'text'); fire({ serial: e.serialNumber, text: t ? new TextDecoder(t.encoding || 'utf-8').decode(t.data) : '' }); }; report({ ok: true, text: '靠近標籤就會執行' }); } catch (e) { report({ ok: false, text: '請點選以開始讀取', need: { label: '開始讀', run: start } }); } };
   start(); return () => {};
 }
 export function device({ trigger, fire, report }) {
   const what = trigger.what || 'online', off = [], on = (t, ev, fn) => { t.addEventListener(ev, fn); off.push(() => t.removeEventListener(ev, fn)); }, stop = () => off.forEach((f) => f()); report({ ok: true, text: '' });
   if (what === 'online' || what === 'offline') on(window, what, () => fire({ what, level: null })); else if (what === 'visible') { let away = 0; on(document, 'visibilitychange', () => { if (document.hidden) away = Date.now(); else if (away && Date.now() - away > 5000) fire({ what, level: null }); }); }
-  else if (!navigator.getBattery) report({ ok: false, text: '這個瀏覽器不讓網頁看電量。' });
+  else if (!navigator.getBattery) report({ ok: false, text: '瀏覽器不支援電量偵測' });
   else navigator.getBattery().then((b) => { let low = b.level * 100 < (Number(trigger.below) || 20); if (what === 'charging') on(b, 'chargingchange', () => { if (b.charging) fire({ what, level: Math.round(b.level * 100) }); }); else on(b, 'levelchange', () => { const now = b.level * 100 < (Number(trigger.below) || 20); if (now && !low && !b.charging) fire({ what, level: Math.round(b.level * 100) }); low = now; }); });
   return stop;
 }

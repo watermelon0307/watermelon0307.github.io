@@ -43,7 +43,7 @@ const placed = (f) => { try { return layout(f); } catch { return f; } };
 /** 用規則排。covered＝整句都聽懂了 */
 export function byRules(text, answers = {}) {
   const ctx = ctxOf(); let when = readWhen(text, ctx), questions = []; const notes = [...(when?.notes || [])];
-  if (when) { const r = askWhen(when, answers); questions = r.out; when = { ...when, trigger: r.trigger }; } else { const v = startOf[answers.start] ? answers.start : 'manual'; questions.push({ id: 'start', text: '什麼時候開始？', options: STARTS, value: v }); }
+  if (when) { const r = askWhen(when, answers); questions = r.out; when = { ...when, trigger: r.trigger }; } else { const v = startOf[answers.start] ? answers.start : 'manual'; questions.push({ id: 'start', text: '觸發方式？', options: STARTS, value: v }); }
   const w = when || (answers.start ? { trigger: startOf[answers.start] || { type: 'manual' }, cut: [0, 0], said: '' } : null), r = build(text, w, { ...ctx, url: /^https?:/.test(answers.url || '') ? answers.url : undefined }); let f = r.flow; notes.push(...r.notes);
   if (r.asks.includes('backup')) { const l = places(), v = l.some((x) => x.value === answers.target) ? answers.target : l.length === 1 ? 'device' : ''; f = setNode(f, 'backup', { params: { ...f.nodes.find((n) => n.id === 'backup').params, target: v } }); questions.push({ id: 'target', text: '備份到哪裡？', options: l, value: v }); }
   if (f.nodes.some((n) => n.type === 'rss.read' && !n.params.url) || (f.trigger.type === 'rss' && !f.trigger.url)) questions.push({ id: 'url', text: '讀哪個網站的訂閱？', options: [], value: '', input: 'url' });
@@ -79,7 +79,7 @@ export const canAskAI = async () => { try { return (await import('../ai/provider
  * by：'auto'（聽得懂就用規則，聽不懂再請 AI）｜'rules'｜'ai'。flow 還沒存進資料庫
  */
 export async function generateFlow(text, { answers = {}, onStep, by = 'auto', signal } = {}) {
-  const say = String(text || '').trim(); if (!say) throw new Error('先說一句想自動完成的事。'); onStep?.({ text: '看你說的時間和步驟' }); const r = byRules(say, answers), done = { ...r, by: 'rules' };
+  const say = String(text || '').trim(); if (!say) throw new Error('先說一句想自動完成的事。'); onStep?.({ text: '解析時間與步驟' }); const r = byRules(say, answers), done = { ...r, by: 'rules' };
   if (by === 'rules' || (by === 'auto' && r.covered)) return done; if (!(await canAskAI())) { if (by === 'ai') throw Object.assign(new Error('現在沒有可以用的 AI 模型。'), { code: 'none' }); return { ...done, notes: [...r.notes, ...(r.left.length && r.flow.nodes.length ? [`這幾段沒有聽懂，先略過：${r.left.map((x) => `「${x}」`).join('、')}`] : [])] }; }
   try {
     onStep?.({ text: '請 AI 排步驟' }); const said = Object.entries(answers).map(([k, v]) => `${k}＝${v}`).join('，'), j = await askAI(`使用者說：「${say}」${said ? `\n使用者選了：${said}` : ''}\n現在時間：${nowISO()}`, { signal, onStep }), c = clean(j); if (r.flow.trigger.type !== 'manual') c.flow = { ...c.flow, trigger: { ...c.flow.trigger, ...r.flow.trigger, x: c.flow.trigger.x, y: c.flow.trigger.y } };
@@ -87,7 +87,7 @@ export async function generateFlow(text, { answers = {}, onStep, by = 'auto', si
   } catch (e) { if (signal?.aborted || by === 'ai' || !r.flow.nodes.length) throw e; return { ...done, notes: [`AI 這次沒有排成功（${e.message}），先用規則排。`, ...r.notes] }; }
 }
 
-// ---------- 用說的修改 ----------
+// ---------- 智慧修改 ----------
 const nodeSaid = (flow, s) => { const t = s.replace(/[「」]/g, ''), hit = flow.nodes.find((n) => t.includes(n.name)); if (hit) return hit; const by = [[R`通知|提醒`, 'notification.send'], [R`筆記`, 'note.create'], [R`確認`, 'user.approval'], [R`天氣`, 'weather.forecast'], [R`待辦`, 'tasks.get_pending'], [R`行程|日曆`, 'calendar.get_events'], [R`備份`, 'backup.run'], [R`AI|ai|整理|摘要`, 'ai.generate'], [R`寄信|信`, 'mail.send']].find(([re, type]) => re.test(fold(s)) && flow.nodes.some((n) => n.type === type)); return by ? flow.nodes.find((n) => n.type === by[1]) : null; };
 function editByRules(flow, text) {
   let f = structuredClone(flow), left = []; const ctx = ctxOf();
@@ -95,7 +95,7 @@ function editByRules(flow, text) {
     const s = sheet(part).s, name = find(sheet(part), G`(?:名稱|名字|標題)?(?:改名|叫做?|改成|取名)(?:為|成)?\s*${NAME}`);
     if (name && R`名|叫`.test(s)) { f = { ...f, title: name.raw(1) }; continue; }
     if (R`^(?:把|將)?.{0,14}(?:拿掉|刪掉|刪除|移除|去掉)|不要|不用`.test(s)) { const n = nodeSaid(f, part); if (n) { f = removeNodes(f, [n.id], { heal: true }); continue; } }
-    if (R`(?:先)?(?:給|讓)我(?:看|確認)|確認後|問過我`.test(s) && !f.nodes.some((n) => n.type === 'user.approval')) { const first = order(f).map((id) => f.nodes.find((n) => n.id === id)).find((n) => n && !n.parent && nodeType(n.type)?.level !== 'read' && nodeType(n.type)?.group === 'action'); if (first) { const src = first.dependsOn.map((d) => parseDep(d).id)[0], r = addNode(f, 'user.approval', { id: 'check', name: '請我確認', params: { title: '這樣可以嗎？', show: src && f.nodes.find((n) => n.id === src)?.type.startsWith('ai.') ? `{{${src}}}` : '' } }); f = setNode(r.flow, r.id, { dependsOn: first.dependsOn }); f = setNode(f, first.id, { dependsOn: [r.id + ':approved'] }); continue; } }
+    if (R`(?:先)?(?:給|讓)我(?:看|確認)|確認後|問過我`.test(s) && !f.nodes.some((n) => n.type === 'user.approval')) { const first = order(f).map((id) => f.nodes.find((n) => n.id === id)).find((n) => n && !n.parent && nodeType(n.type)?.level !== 'read' && nodeType(n.type)?.group === 'action'); if (first) { const src = first.dependsOn.map((d) => parseDep(d).id)[0], r = addNode(f, 'user.approval', { id: 'check', name: '請我確認', params: { title: '請確認內容', show: src && f.nodes.find((n) => n.id === src)?.type.startsWith('ai.') ? `{{${src}}}` : '' } }); f = setNode(r.flow, r.id, { dependsOn: first.dependsOn }); f = setNode(f, first.id, { dependsOn: [r.id + ':approved'] }); continue; } }
     const clock = !R`每|天後|之後`.test(s) && ['repeat', 'schedule', 'once'].includes(f.trigger.type) ? readWhen('每天' + part.replace(/^.*?(?:改成|改到|換成|改為|延到|提早到)/, ''), ctx) : null; if (R`改成|改到|換成|改為|延到|提早到`.test(s) && clock?.trigger.time) { f = { ...f, trigger: { ...setTime(f.trigger, clock.trigger.time) } }; continue; }
     if (R`改成|改到|換成|改為|觸發|什麼時候|每`.test(s)) { const w = readWhen(part.replace(/^.*?(?:改成|改到|換成|改為)/, ''), ctx); if (w && (w.trigger.type !== 'manual' || R`手動`.test(s))) { const t = askWhen(w, f.trigger.time ? { time: f.trigger.time } : {}).trigger; f = { ...f, trigger: { guard: f.trigger.guard, x: f.trigger.x, y: f.trigger.y, ...t } }; continue; } }
     const more = extend(f, part.replace(/^(?:最後|再|也|還要|加上?|多加?|順便|另外)+/, ''), ctx); if (more.flow.nodes.length > f.nodes.length) f = more.flow; else left.push(part);
@@ -116,5 +116,5 @@ export function explainFlow(flow) {
   const f = normalize(structuredClone(flow)), list = order(f).map((id) => f.nodes.find((n) => n.id === id)).filter((n) => n && !n.off && !n.parent), when = describeTrigger(f.trigger); if (!list.length) return `${when}開始，還沒有步驟。`;
   const depth = new Map(), of = (n) => { if (depth.has(n.id)) return depth.get(n.id); depth.set(n.id, 0); const v = Math.max(-1, ...n.dependsOn.map((d) => parseDep(d).id).map((id) => { const x = f.nodes.find((k) => k.id === id); return x ? of(x) : -1; })) + 1; depth.set(n.id, v); return v; }, rows = []; for (const n of list) (rows[of(n)] ||= []).push(n);
   const out = []; rows.filter(Boolean).forEach((row, i) => { const said = row.map((n) => { const p = parseDep(n.dependsOn[0] || TRIGGER), up = f.nodes.find((x) => x.id === p.id), pre = up?.type === 'logic.if' ? (p.port === 'false' ? '不是的話就' : '是的話就') : up?.type === 'user.approval' ? (p.port === 'rejected' ? '不同意就' : '你同意後') : ''; if (n.type === 'logic.if') return `${pre}看看是不是${describeConditions(n.params.conditions, f)}`; if (n.type === 'user.approval') return `${pre}停下來請你確認`; if (n.type === 'logic.foreach') return `${pre}清單裡每一筆都${f.nodes.filter((x) => x.parent === n.id).map((x) => x.name).join('、') || '做一次'}`; return pre + lead(n, f); }); out.push((rows.length === 1 ? '' : i === 0 ? '先' : i === rows.length - 1 ? '最後' : '再') + (said.length > 1 ? '同時' : '') + said.join('、')); });
-  const act = list.some((n) => nodeType(n.type)?.level !== 'read'), end = f.executionMode === 'draft' ? '只預覽，不會真的動手。' : f.executionMode === 'approval' && act ? '動手之前會先列出來給你看。' : ''; return `${/時$|後$|的時候$/.test(when) ? when : when + ' '}，${out.join('，')}。${end}`.replace(' ，', '，');
+  const act = list.some((n) => nodeType(n.type)?.level !== 'read'), end = f.executionMode === 'draft' ? '僅預覽，不實際執行。' : f.executionMode === 'approval' && act ? '執行前需確認。' : ''; return `${/時$|後$|的時候$/.test(when) ? when : when + ' '}，${out.join('，')}。${end}`.replace(' ，', '，');
 }

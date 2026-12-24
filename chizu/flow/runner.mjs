@@ -22,7 +22,7 @@ const put = (id, s) => { live.value = new Map(live.peek()).set(id, s); };
 const stamp = () => { const s = nowISO(), ms = String(Date.now() % 1000).padStart(3, '0'); return s.replace(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)/, `$1.${ms}`); };   // 同一秒開始好幾次也排得出先後
 const busy = () => [...mine.values()].filter((r) => r.going && ['running', 'retrying'].includes(r.run.peek().status) && !r.depth);
 
-const flowOf = (t) => { const f = typeof t === 'string' ? store.peek(t) : t; if (!f || f.deletedAt) throw new Error('找不到這條流程，它可能已經刪掉了。'); return normalize(structuredClone(f)); };
+const flowOf = (t) => { const f = typeof t === 'string' ? store.peek(t) : t; if (!f || f.deletedAt) throw new Error('找不到流程，可能已刪除'); return normalize(structuredClone(f)); };
 /** 開始執行。mode：live 真的做、draft 只預覽、test 只試一步。回傳 { id, run, done, pause, resume, cancel } */
 export function runFlow(target, { mode, source = 'manual', data = {}, only = null, outputs = null, real = false, depth = 0, scope = null } = {}) {
   const flow = flowOf(target), id = newId('run'), T = stamp(); mode ||= flow.executionMode === 'draft' ? 'draft' : 'live';
@@ -48,17 +48,17 @@ function finish(r, x) {
     if (x.flowId && store.has(x.flowId)) store.update(x.flowId, { lastRun: { id: x.id, status: x.status, at: x.endedAt, ms: x.ms } }, { undo: false, keepTime: true });
     const flow = x.flow, bad = ['failed', 'timed_out', 'rolled_back'].includes(x.status);
     if (bad && !['manual', 'ai', 'retry', 'subflow'].includes(x.source)) announce({ key: 'flow-bad-' + x.id, title: `「${x.name}」沒有成功`, body: x.error?.message || '', icon: 'triangle-alert', open: '#/flow/doctor/' + x.id });
-    if (bad && flow.errorFlowId && flow.errorFlowId !== x.flowId && r.depth < DEPTH && store.has(flow.errorFlowId)) { try { runFlow(flow.errorFlowId, { source: 'event', depth: r.depth + 1, data: { flowId: x.flowId, name: x.name, runId: x.id, status: x.status, error: x.error?.message || '' } }); } catch (e) { console.warn('錯誤處理的流程沒有開始', e); } }
+    if (bad && flow.errorFlowId && flow.errorFlowId !== x.flowId && r.depth < DEPTH && store.has(flow.errorFlowId)) { try { runFlow(flow.errorFlowId, { source: 'event', depth: r.depth + 1, data: { flowId: x.flowId, name: x.name, runId: x.id, status: x.status, error: x.error?.message || '' } }); } catch (e) { console.warn('錯誤處理流程未啟動', e); } }
     emit('flow.done', { flowId: x.flowId, name: x.name, status: ['completed', 'partial'].includes(x.status) ? 'completed' : x.status === 'cancelled' ? 'cancelled' : 'failed', runId: x.id, error: x.error?.message || '', at: x.endedAt }, { depth: r.depth });
   }
   r.unlock?.(); mine.delete(r.id); pump();
 }
 // 停下來等你的時候提醒一次；人已經在看那一頁就不用
-function asked(run) { const here = typeof location !== 'undefined' && (location.hash.includes(run.id) || (run.flowId && location.hash.startsWith('#/flow/edit/' + run.flowId))); if (!here || document.hidden) announce({ key: 'flow-ask-' + run.id, title: `「${run.name}」等你確認`, body: '看過之後才會繼續', icon: 'shield-check', open: '#/flow/run/' + run.id }); }
+function asked(run) { const here = typeof location !== 'undefined' && (location.hash.includes(run.id) || (run.flowId && location.hash.startsWith('#/flow/edit/' + run.flowId))); if (!here || document.hidden) announce({ key: 'flow-ask-' + run.id, title: `「${run.name}」待確認`, body: '看過之後才會繼續', icon: 'shield-check', open: '#/flow/run/' + run.id }); }
 
 /** 子流程：等它做完就回傳最後的結果 */
 async function sub(flowId, data, { wait = true, depth, signal: sig } = {}) {
-  if (depth > DEPTH) throw Object.assign(new Error('流程一層叫一層，已經超過六層，先停下來。'), { code: 'subflow' }); const r = runFlow(flowId, { source: 'subflow', data, depth }); if (!wait) return { id: r.id, status: 'running', output: null };
+  if (depth > DEPTH) throw Object.assign(new Error('已達六層呼叫上限，自動停止'), { code: 'subflow' }); const r = runFlow(flowId, { source: 'subflow', data, depth }); if (!wait) return { id: r.id, status: 'running', output: null };
   const stop = () => r.cancel(); sig?.addEventListener('abort', stop, { once: true }); const x = await r.done; sig?.removeEventListener('abort', stop); const f = x.flow, used = new Set(f.nodes.flatMap((n) => n.dependsOn.map((d) => d.split(':')[0]))), last = f.nodes.filter((n) => !n.parent && !used.has(n.id) && x.nodes[n.id]?.status === 'done').map((n) => x.nodes[n.id].output?.[outputsOf(n)[0]?.id]).filter((v) => v !== undefined && v !== null);
   return { id: x.id, status: x.status, failed: !['completed', 'partial'].includes(x.status), error: x.error?.message, output: last.length > 1 ? last : last[0] ?? null };
 }
@@ -86,17 +86,17 @@ export function stopAll() { batch(() => { for (const [id, s] of live.peek()) if 
 /** 暫停中的就繼續；已經結束的，從失敗的地方（或指定的步驟）開一次新的，做完的不重做 */
 export async function resumeRun(id, { from = 'failed', confirmUnknown = false, fresh = true } = {}) {
   if (mine.get(id)?.paused || (live.peek().get(id) && !ended(live.peek().get(id).peek()))) return call(id, 'resume');
-  const old = await getRun(id); if (!old) throw new Error('這次的執行紀錄已經清掉了。'); if (confirmUnknown === 'done') for (const n of Object.values(old.nodes)) if (n.unknown || n.status === 'unknown') Object.assign(n, { status: 'done', unknown: undefined, error: undefined, output: n.output || {} }); const now = old.flowId && store.peek(old.flowId), flow = normalize(structuredClone(fresh && now && !now.deletedAt ? now : old.flow)), nodes = {}, known = new Set(flow.nodes.map((n) => n.id));
+  const old = await getRun(id); if (!old) throw new Error('執行紀錄已清除'); if (confirmUnknown === 'done') for (const n of Object.values(old.nodes)) if (n.unknown || n.status === 'unknown') Object.assign(n, { status: 'done', unknown: undefined, error: undefined, output: n.output || {} }); const now = old.flowId && store.peek(old.flowId), flow = normalize(structuredClone(fresh && now && !now.deletedAt ? now : old.flow)), nodes = {}, known = new Set(flow.nodes.map((n) => n.id));
   const start = from === 'failed' ? Object.entries(old.nodes).filter(([, n]) => ['failed', 'running', 'retrying', 'waiting', 'approval', 'unknown'].includes(n.status) || n.cut).map(([k]) => k.split('.')[0].replace(/\[\d+\]$/, '')) : [from], redo = new Set(start.flatMap((k) => [...andAfter(flow, k)]));
-  const shaky = Object.entries(old.nodes).filter(([, n]) => n.unknown || n.status === 'unknown'); if (shaky.length && !confirmUnknown) throw Object.assign(new Error(`「${shaky.map(([k]) => flow.nodes.find((n) => n.id === k.split('.').pop())?.name || k).join('、')}」已經送出去，但不確定有沒有成功。先看過對方那邊再決定。`), { code: 'unknown', keys: shaky.map(([k]) => k) });
+  const shaky = Object.entries(old.nodes).filter(([, n]) => n.unknown || n.status === 'unknown'); if (shaky.length && !confirmUnknown) throw Object.assign(new Error(`「${shaky.map(([k]) => flow.nodes.find((n) => n.id === k.split('.').pop())?.name || k).join('、')}」已送出但結果不明，請先確認`), { code: 'unknown', keys: shaky.map(([k]) => k) });
   for (const [k, n] of Object.entries(old.nodes)) { const root = k.split('.')[0].replace(/\[\d+\]$/, ''), last = k.split('.').pop(); if (!known.has(last) || !known.has(root) || n.status !== 'done' || n.cut) continue; if (!redo.has(root) || (k !== root && from === 'failed')) nodes[k] = { ...n }; }
   for (const n of flow.nodes) nodes[n.id] ||= { status: 'idle' };
-  return launch({ ...old, id: newId('run'), flow, nodes, version: flow.ver, status: 'queued', source: 'retry', startedAt: stamp(), endedAt: null, ms: 0, cost: 0, log: [{ at: nowISO(), level: 'info', node: null, text: '接著上次沒做完的地方執行，做好的不重做。' }], error: null, resumeOf: old.resumeOf || old.id });
+  return launch({ ...old, id: newId('run'), flow, nodes, version: flow.ver, status: 'queued', source: 'retry', startedAt: stamp(), endedAt: null, ms: 0, cost: 0, log: [{ at: nowISO(), level: 'info', node: null, text: '從未完成的步驟繼續' }], error: null, resumeOf: old.resumeOf || old.id });
 }
 /** 撤銷一次已經結束的執行 */
 export async function rollback(id) {
-  const old = await getRun(id); if (!old) throw new Error('這次的執行紀錄已經清掉了。'); const nodes = { ...old.nodes }, r = await undoRun(old, (k) => { nodes[k] = { ...nodes[k], undone: true }; });
-  if (r.undone) { const next = { ...old, nodes, status: r.kept.length ? old.status : 'rolled_back', log: [...old.log, { at: nowISO(), level: 'info', node: null, text: `你撤銷了這次的變更，改回 ${r.undone} 處。` }] }; await saveRun(next); const s = live.peek().get(id); if (s) s.value = next; } return r;
+  const old = await getRun(id); if (!old) throw new Error('執行紀錄已清除'); const nodes = { ...old.nodes }, r = await undoRun(old, (k) => { nodes[k] = { ...nodes[k], undone: true }; });
+  if (r.undone) { const next = { ...old, nodes, status: r.kept.length ? old.status : 'rolled_back', log: [...old.log, { at: nowISO(), level: 'info', node: null, text: `已撤銷 ${r.undone} 處變更` }] }; await saveRun(next); const s = live.peek().get(id); if (s) s.value = next; } return r;
 }
 
 // ---------- 關掉再打開 ----------
@@ -109,7 +109,7 @@ export async function revive() {
   for (const old of list) {
     if (mine.has(old.id) || !(await free(old.id))) continue; const cut = Object.entries(old.nodes).filter(([, n]) => n.status === 'running' || n.status === 'retrying').filter(([k]) => !['logic.foreach', 'logic.loop', 'logic.wait', 'logic.subflow'].includes(old.flow.nodes.find((n) => n.id === k.split('.').pop())?.type)), sent = cut.filter(([k, n]) => n.sending || nodeType(old.flow.nodes.find((x) => x.id === k.split('.').pop())?.type)?.once === true);
     const nodes = Object.fromEntries(Object.entries(old.nodes).map(([k, n]) => [k, n.status === 'waiting' || n.status === 'approval' ? { status: 'idle', until: n.until } : n.status === 'running' || n.status === 'retrying' ? { status: 'idle' } : n]));
-    if (cut.length && old.mode !== 'draft') { for (const [k, n] of cut) nodes[k] = { ...n, status: 'failed', passed: null, unknown: sent.some(([x]) => x === k) || undefined, error: { message: sent.some(([x]) => x === k) ? '送到一半時芝芝被關掉了，不確定有沒有送出去。' : '做到一半時芝芝被關掉了。', code: 'closed' } }; await saveRun({ ...old, nodes, status: 'failed', endedAt: nowISO(), error: { node: cut[0][0], ...nodes[cut[0][0]].error } }); continue; }
+    if (cut.length && old.mode !== 'draft') { for (const [k, n] of cut) nodes[k] = { ...n, status: 'failed', passed: null, unknown: sent.some(([x]) => x === k) || undefined, error: { message: sent.some(([x]) => x === k) ? '傳送中斷，結果不明' : '執行中斷', code: 'closed' } }; await saveRun({ ...old, nodes, status: 'failed', endedAt: nowISO(), error: { node: cut[0][0], ...nodes[cut[0][0]].error } }); continue; }
     if (old.mode !== 'live') { await saveRun({ ...old, nodes, status: 'cancelled', endedAt: nowISO() }); continue; }
     launch({ ...old, nodes, status: 'queued' }, { before: old.ms || 0 });
   }

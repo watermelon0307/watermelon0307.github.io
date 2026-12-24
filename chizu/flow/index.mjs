@@ -19,6 +19,6 @@ export * from './versions.mjs';
 const optional = (path) => import(path).catch((e) => { console.warn('Flow 有一部分沒有載入：' + path, e); return null; });
 await optional('./nodes/index.mjs');
 const [maker, shelf] = await Promise.all([optional('./generate.mjs'), optional('./templates/index.mjs')]);
-const missing = (what) => () => { throw new Error(`${what}沒有載入成功，請重新整理再試一次。`); };
+const missing = (what) => () => { throw new Error(`${what}載入失敗，請重新整理`); };
 export const generateFlow = maker?.generateFlow || missing('自動化生成器'), editFlow = maker?.editFlow || missing('自動化生成器'), explainFlow = maker?.explainFlow || missing('自動化生成器'), canAskAI = maker?.canAskAI || (async () => false);
 export const TEMPLATES = shelf?.TEMPLATES || [], SHELVES = shelf?.SHELVES || [], templateOf = (id) => TEMPLATES.find((t) => t.id === id) || null;

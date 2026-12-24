@@ -29,7 +29,7 @@ function Ask({ q, value, onPick }) {
 }
 // 必填但還空著的欄位，直接在這裡補
 function Fill({ flow, onChange }) {
-  const gaps = validate(flow).filter((x) => x.level === 'error' && x.field), at = (id) => (id === 'trigger' ? { def: triggerType(flow.trigger.type), val: flow.trigger, name: '什麼時候開始' } : { def: nodeType(flow.nodes.find((n) => n.id === id)?.type), val: flow.nodes.find((n) => n.id === id)?.params, name: flow.nodes.find((n) => n.id === id)?.name });
+  const gaps = validate(flow).filter((x) => x.level === 'error' && x.field), at = (id) => (id === 'trigger' ? { def: triggerType(flow.trigger.type), val: flow.trigger, name: '觸發方式' } : { def: nodeType(flow.nodes.find((n) => n.id === id)?.type), val: flow.nodes.find((n) => n.id === id)?.params, name: flow.nodes.find((n) => n.id === id)?.name });
   const [open, set] = useState([]), keys = [...new Set([...open, ...gaps.map((g) => g.node + '|' + g.field)])];
   useEffect(() => { if (keys.length !== open.length) set(keys); });                 // 填好了也先留在畫面上，不會打到一半消失
   if (!keys.length) return null;
@@ -42,22 +42,22 @@ export default function Create({ route }) {
   const busy = !!step, narrow = pane.size === 'narrow';
   usePlace({ title: '建立自動化', ids: [], text: () => (flow ? explainFlow(flow) : text) });
   async function run(t = text, answers = {}) {
-    t = t.trim(); if (!t) return; stop.current?.abort(); const c = (stop.current = new AbortController()); setErr(null); setStep('看你說的時間和步驟'); if (t !== said.current) { setFlow(null); setGot(null); }
+    t = t.trim(); if (!t) return; stop.current?.abort(); const c = (stop.current = new AbortController()); setErr(null); setStep('解析時間與步驟'); if (t !== said.current) { setFlow(null); setGot(null); }
     try { const r = await generateFlow(t, { answers, signal: c.signal, onStep: (s) => !c.signal.aborted && setStep(s.text) }); if (c.signal.aborted) return; said.current = t; setGot(r); setFlow(r.flow); if (narrow) setTimeout(() => out.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); } catch (e) { if (!c.signal.aborted) setErr(e); }
     if (!c.signal.aborted) setStep('');
   }
   useEffect(() => { if (first) run(first); return () => stop.current?.abort(); }, []);
   const answer = (id, v) => { const next = { ...ans, [id]: v }; setAns(next); run(said.current, next); };
-  const change = async () => { const t = more.trim(); if (!t) return; setStep('照你說的修改'); try { const r = await editFlow(flow, t); if (r.changes.length) { setFlow(r.flow); setMore(''); toast(r.changes.map((c) => c.text).slice(0, 2).join('；')); } else toast(r.left?.length ? `沒聽懂「${r.left[0]}」，換個說法試試` : '看起來和原本一樣，沒有改動', { tone: 'warn' }); } catch (e) { toast(e.message, { tone: 'bad' }); } setStep(''); };
+  const change = async () => { const t = more.trim(); if (!t) return; setStep('智慧修改'); try { const r = await editFlow(flow, t); if (r.changes.length) { setFlow(r.flow); setMore(''); toast(r.changes.map((c) => c.text).slice(0, 2).join('；')); } else toast(r.left?.length ? `無法辨識「${r.left[0]}」` : '看起來和原本一樣，沒有改動', { tone: 'warn' }); } catch (e) { toast(e.message, { tone: 'bad' }); } setStep(''); };
   const keep = () => { const { id, ...data } = flow; return store.create('flow', data, { label: `建立「${flow.title}」` }); };
-  const save = async () => { const f = keep(); const ok = f.trigger.type === 'manual' ? (toast(`已建立「${f.title}」，想用的時候按一下`, { tone: 'ok' }), true) : await turn(f, true, pane); pane.go(ok ? '#/flow' : '#/flow/edit/' + f.id); };
+  const save = async () => { const f = keep(); const ok = f.trigger.type === 'manual' ? (toast(`已建立「${f.title}」，可手動執行`, { tone: 'ok' }), true) : await turn(f, true, pane); pane.go(ok ? '#/flow' : '#/flow/edit/' + f.id); };
   const bad = flow ? validate(flow).filter((x) => x.level === 'error') : [], perms = flow ? neededPermissions(flow).map(permInfo) : [], outside = perms.filter((p) => ['external', 'share', 'delete'].includes(p.level));
   const qs = got?.questions?.filter((q) => q.options.length || q.input) || [];
   return html`<${Page} class="fs-new" wide title=${html`<${Title}>建立自動化</${Title}>`} actions=${html`<${Btn} kind="plain" onClick=${() => newBlank(pane)}>從空白開始</${Btn}>`}>
     <div class=${cx('fs-new-in', flow && 'has-flow')}>
-      <div class="fs-new-l"><form class="fs-say" onSubmit=${(e) => { e.preventDefault(); setAns({}); run(); }}><label for="fs-new-t">想讓什麼自動完成？</label>
-        <${Area} id="fs-new-t" rows=${flow ? 2 : 3} auto=${!first} value=${text} onInput=${setText} onEnter=${() => { setAns({}); run(); }} placeholder="說時間、要看什麼、做成什麼，例如：每天早上七點整理今天的行程和待辦，寫成一份簡報" />
-        <footer><${Speak} onText=${(t) => setText(t)} /><span class="sp" /><${Btn} kind=${flow && text.trim() === said.current ? undefined : 'primary'} type="submit" icon="sparkles" disabled=${!text.trim()} busy=${busy && !flow}>${flow ? '重新安排' : '讓芝芝安排'}</${Btn}></footer></form>
+      <div class="fs-new-l"><form class="fs-say" onSubmit=${(e) => { e.preventDefault(); setAns({}); run(); }}><label for="fs-new-t">想自動完成什麼？</label>
+        <${Area} id="fs-new-t" rows=${flow ? 2 : 3} auto=${!first} value=${text} onInput=${setText} onEnter=${() => { setAns({}); run(); }} placeholder="例如：每天 7 點整理行程和待辦，寫成簡報" />
+        <footer><${Speak} onText=${(t) => setText(t)} /><span class="sp" /><${Btn} kind=${flow && text.trim() === said.current ? undefined : 'primary'} type="submit" icon="sparkles" disabled=${!text.trim()} busy=${busy && !flow}>${flow ? '重新生成' : '智慧生成'}</${Btn}></footer></form>
         ${busy && html`<p class="fs-think" role="status"><i /><i /><i />${step}</p>`}
         ${err && html`<${Note} tone="bad">${err.message}</${Note}>`}
         ${!flow && !busy && html`<div class="fs-ideas is-list" role="group" aria-label="試試這些">${IDEAS.map((t) => html`<button type="button" key=${t} onClick=${() => { setText(t); setAns({}); run(t); }}>${t}<${Icon} n="arrow-right" /></button>`)}</div>`}
@@ -66,10 +66,10 @@ export default function Create({ route }) {
           ${qs.length > 0 && html`<section class="fs-asks"><h2>這樣對嗎</h2>${qs.map((q) => html`<${Ask} key=${q.id} q=${q} value=${ans[q.id]} onPick=${(v) => answer(q.id, v)} />`)}</section>`}
           <${Fill} key=${said.current} flow=${flow} onChange=${setFlow} />
           <section class="fs-how"><h2>執行方式</h2><${Seg} block label="執行方式" value=${flow.executionMode} options=${MODES.filter((m) => ['auto', 'approval', 'draft'].includes(m.id)).map((m) => ({ v: m.id, label: m.name }))} onChange=${(v) => setFlow({ ...flow, executionMode: v })} /><small>${MODES.find((m) => m.id === flow.executionMode)?.desc}</small></section>
-          <form class="fs-more" onSubmit=${(e) => { e.preventDefault(); change(); }}><${Icon} n="sparkles" /><input value=${more} onInput=${(e) => setMore(e.currentTarget.value)} placeholder="想改什麼，例如：改成晚上八點" aria-label="用說的修改" enterkeyhint="done" /><${Btn} size="s" type="submit" disabled=${!more.trim()}>修改</${Btn}></form>`}
+          <form class="fs-more" onSubmit=${(e) => { e.preventDefault(); change(); }}><${Icon} n="sparkles" /><input value=${more} onInput=${(e) => setMore(e.currentTarget.value)} placeholder="例如：改成晚上八點" aria-label="智慧修改" enterkeyhint="done" /><${Btn} size="s" type="submit" disabled=${!more.trim()}>修改</${Btn}></form>`}
       </div>
       ${flow && html`<div class="fs-new-r" ref=${out}><header><b>${flow.title}</b><span>${describeTrigger(flow.trigger)}</span></header><div class="fs-stage"><${Mini} flow=${flow} reveal /></div>
-        <dl><div><dt>費用</dt><dd>${costText(flow)}</dd></div><div><dt>會用到</dt><dd>${perms.map((p) => p.name).join('、') || '不用權限'}</dd></div>${outside.length > 0 && html`<div><dt>會送到外面</dt><dd>${outside.map((p) => p.name).join('、')}</dd></div>`}</dl>
+        <dl><div><dt>費用</dt><dd>${costText(flow)}</dd></div><div><dt>會用到</dt><dd>${perms.map((p) => p.name).join('、') || '不用權限'}</dd></div>${outside.length > 0 && html`<div><dt>對外傳送</dt><dd>${outside.map((p) => p.name).join('、')}</dd></div>`}</dl>
         <footer><${Btn} kind="plain" icon="workflow" onClick=${() => pane.go('#/flow/edit/' + keep().id)}>調整步驟</${Btn}><span class="sp" /><${Btn} icon="eye" disabled=${bad.length > 0} onClick=${() => { const f = keep(); launch(f, pane, { mode: 'draft' }); }}>先試跑</${Btn}><${Btn} kind="primary" disabled=${bad.length > 0} onClick=${save}>${flow.trigger.type === 'manual' ? '儲存' : '儲存並啟用'}</${Btn}></footer></div>`}
     </div></${Page}>`;
 }

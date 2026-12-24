@@ -63,7 +63,7 @@ export class Doc {
   remove(ids = this.sel.peek()) { const list = ids.filter((x) => x !== TRIGGER); if (!list.length) return 0; const f = removeNodes(this.f, list); this.set(this.free ? f : layout(f), { sel: [] }); return this.f.nodes ? list.length : 0; }
   copy(ids = this.sel.peek()) { const list = ids.filter((x) => x !== TRIGGER); if (!list.length) return; const r = duplicateNodes(this.f, list), first = r.flow.nodes.find((n) => n.id === list[0]); let f = r.flow; for (const id of r.ids) { const n = f.nodes.find((x) => x.id === id); if (!n.dependsOn.length && !n.parent) f = setNode(f, id, { dependsOn: first.dependsOn.slice() }); } this.set(this.free ? f : layout(f), { sel: r.ids, fresh: r.ids }); }
   link(from, port, to) { const why = whyNot(this.f, from, port, to); if (why) return why; const f = connect(this.f, from, port, to); this.set(this.free ? f : layout(f)); return ''; }
-  unlink(e) { if (e.from === TRIGGER || e.port === 'body') return '每一步都要接在某個東西後面。想拿掉就刪掉這一步，或改接到別的步驟。'; const f = disconnect(this.f, e.from, e.port, e.to); this.set(this.free ? f : layout(f)); return ''; }
+  unlink(e) { if (e.from === TRIGGER || e.port === 'body') return '步驟需有上一步，請刪除或改接'; const f = disconnect(this.f, e.from, e.port, e.to); this.set(this.free ? f : layout(f)); return ''; }
   // 搬進迴圈（parent 是迴圈代號）或搬出來（null，接在迴圈後面）
   home(id, parent) {
     const n = this.f.nodes.find((x) => x.id === id); if (!n || (n.parent || null) === (parent || null) || id === parent) return; if (parent && isContainer(n) && this.f.nodes.some((x) => x.id === parent && x.parent === id)) return;

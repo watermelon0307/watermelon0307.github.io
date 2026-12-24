@@ -14,8 +14,8 @@ const PAGES = {
   runs: { name: '執行紀錄', load: () => import('./runs.mjs') },
   doctor: { name: '錯誤診斷', load: () => import('./doctor.mjs') },
   market: { name: '模板市場', load: () => import('./market.mjs') },
-  budget: { name: '費用與預算', load: () => import('./budget.mjs') },
-  versions: { name: '版本歷史', load: () => import('./versions.mjs') },
+  budget: { name: '用量與預算', load: () => import('./budget.mjs') },
+  versions: { name: '版本紀錄', load: () => import('./versions.mjs') },
   share: { name: '分享與發布', load: () => import('./share.mjs') },
   quick: { name: '快捷面板', load: () => import('./quick.mjs') },
   settings: { name: '自動化設定', load: () => import('./settings.mjs').then((m) => m.SettingsPage) },
@@ -31,8 +31,8 @@ const got = new Map();
 async function loadPage(id) { if (!got.has(id)) { const m = await PAGES[id].load(); got.set(id, m.default || m); } return got.get(id); }
 
 const Wait = () => html`<div class="cz-page fs-wait"><${Skeleton} lines=${5} /></div>`;
-const Missing = ({ name, again }) => html`<div class="cz-page"><${Empty} icon="cloud-slash" title=${`「${name}」沒有載入成功`} text=${navigator.onLine ? '可能是網路中斷了一下，再試一次看看。' : '現在離線，而這一頁還沒有下載過。連上網路後打開一次，之後離線也能用。'} action=${html`<${Btn} icon="refresh-cw" onClick=${again}>再試一次</${Btn}>`} /></div>`;
-const Lost = () => { const pane = usePane(); return html`<div class="cz-page"><${Empty} icon="compass" title="工作室裡沒有這一頁" text="網址可能打錯，或這條流程已經不在了。" action=${html`<${Btn} onClick=${() => pane.go('#/flow')}>回自動化首頁</${Btn}>`} /></div>`; };
+const Missing = ({ name, again }) => html`<div class="cz-page"><${Empty} icon="cloud-slash" title=${`「${name}」沒有載入成功`} text=${navigator.onLine ? '請檢查網路後重試' : '目前離線，連線後開啟一次即可離線使用'} action=${html`<${Btn} icon="refresh-cw" onClick=${again}>再試一次</${Btn}>`} /></div>`;
+const Lost = () => { const pane = usePane(); return html`<div class="cz-page"><${Empty} icon="compass" title="找不到頁面" text="網址有誤或流程已刪除" action=${html`<${Btn} onClick=${() => pane.go('#/flow')}>回自動化首頁</${Btn}>`} /></div>`; };
 
 export default function FlowView({ path = [], query = {}, hash = '' }) {
   const id = path[0] || '', page = PAGES[id], [View, setView] = useState(() => got.get(id) || null), [shown, setShown] = useState(id), [err, setErr] = useState(null), [tries, again] = useState(0);

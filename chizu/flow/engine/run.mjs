@@ -71,16 +71,16 @@ export class Runner {
   async end(status, error) {
     const left = this.run.peek().nodes, nodes = Object.fromEntries(Object.entries(left).map(([k, n]) => [k, ['running', 'retrying', 'waiting', 'approval'].includes(n.status) ? { ...n, status: n.sending ? 'unknown' : 'idle', progress: undefined, ask: undefined, until: undefined } : n]));
     this.run.value = { ...this.run.peek(), nodes };
-    if (status === 'failed' && this.flow.errorPolicy === 'rollback' && this.run.peek().mode === 'live') { const r = await this.rollback(); this.log(`已經把改過的 ${r.undone} 處改回去${r.kept.length ? `；收不回來的有：${r.kept.join('、')}` : ''}`, 'warn'); if (!r.kept.length) status = 'rolled_back'; }
+    if (status === 'failed' && this.flow.errorPolicy === 'rollback' && this.run.peek().mode === 'live') { const r = await this.rollback(); this.log(`已還原 ${r.undone} 處變更${r.kept.length ? `；無法還原：${r.kept.join('、')}` : ''}`, 'warn'); if (!r.kept.length) status = 'rolled_back'; }
     this.set({ status, error, endedAt: nowISO(), ms: Math.round(performance.now() - this.t0) + (this.before || 0) }); await this.save(true); await this.onEnd?.(this.run.peek());
   }
-  // 等你確認、等時間的時候不算進時間上限
+  // 待確認、等時間的時候不算進時間上限
   tick() {
     const n = Object.entries(this.run.peek().nodes).filter(([k, x]) => (x.status === 'running' || x.status === 'retrying') && !this.holds.has(k)).length; if (!n || this.paused) return; this.busyMs += 1000;
-    if (this.busyMs > this.flow.limits.timeoutSeconds * 1000) this.stop('timed_out', { node: Object.keys(this.run.peek().nodes).find((k) => this.state(k).status === 'running') || null, message: `執行超過 ${this.flow.limits.timeoutSeconds} 秒的上限，先停下來。`, code: 'timeout' });
+    if (this.busyMs > this.flow.limits.timeoutSeconds * 1000) this.stop('timed_out', { node: Object.keys(this.run.peek().nodes).find((k) => this.state(k).status === 'running') || null, message: `執行逾時（${this.flow.limits.timeoutSeconds} 秒），已停止`, code: 'timeout' });
   }
   stop(status, error = null) { if (this.halt || ended(this.run.peek())) return; this.halt = { status, error }; this.ctl.abort(); for (const d of this.doors.values()) d({ ok: false, stopped: true }); this.wake?.(); }
-  pause() { if (ended(this.run.peek()) || this.paused) return false; this.paused = true; this.gate = new Promise((ok) => { this.open = ok; }); this.log('你按了暫停；正在做的那一步做完就停。'); this.derive(); return true; }
+  pause() { if (ended(this.run.peek()) || this.paused) return false; this.paused = true; this.gate = new Promise((ok) => { this.open = ok; }); this.log('已暫停，完成目前步驟後停止'); this.derive(); return true; }
   resume() { if (!this.paused) return false; this.paused = false; this.open?.(); this.log('接著執行。'); this.derive(); return true; }
   answer(key, a) { const d = this.doors.get(key); if (!d) return false; this.doors.delete(key); d(a); return true; }
 
@@ -110,27 +110,27 @@ export class Runner {
   async runNode(n, key, scope) {
     const def = nodeType(n.type), big = !!def && (isContainer(n) || def.pause || n.type === 'logic.wait' || n.type === 'logic.subflow'), leave = await this.room(big); if (big) this.holds.add(key);
     try {
-      if (this.paused) { await Promise.race([this.gate, new Promise((ok) => this.ctl.signal.addEventListener('abort', ok, { once: true }))]); } if (this.ctl.signal.aborted) throw aborted(); if (++this.count > MAX_STEPS) throw err(`這次已經做了 ${MAX_STEPS} 步，可能停不下來，先停住。`, 'budget');
+      if (this.paused) { await Promise.race([this.gate, new Promise((ok) => this.ctl.signal.addEventListener('abort', ok, { once: true }))]); } if (this.ctl.signal.aborted) throw aborted(); if (++this.count > MAX_STEPS) throw err(`已達 ${MAX_STEPS} 步上限，自動停止`, 'budget');
       const max = def && onceOf(def, n.params) ? 0 : Math.min(n.onError.retries || 0, this.flow.limits.maxRetries); let e;
       for (let i = 0; i <= max; i++) {
         try { await this.attempt(n, def, key, scope, i + 1); return true; } catch (x) { if (x.name === 'AbortError' && this.ctl.signal.aborted) throw x; e = x; }
         if (FINAL.has(e.code) || i === max) break; const wait = Math.min(600, (e.retryAfter || (n.onError.waitSeconds || 5) * 2 ** i)); this.step(key, { status: 'retrying', error: clean(e) }); this.log(`沒有成功：${e.message}。${wait} 秒後再試第 ${i + 2} 次。`, 'warn', key); await this.sleep(wait * 1000);
       }
-      const fb = n.onError.fallback; if (fb?.type && nodeType(fb.type) && !['permission', 'budget'].includes(e.code)) { this.log(`沒有成功：${e.message}。改用備用的作法。`, 'warn', key); try { await this.attempt({ ...n, type: fb.type, params: fb.params || {} }, nodeType(fb.type), key, scope, max + 2); return true; } catch (x) { if (this.ctl.signal.aborted) throw x; e = x; } }
+      const fb = n.onError.fallback; if (fb?.type && nodeType(fb.type) && !['permission', 'budget'].includes(e.code)) { this.log(`失敗：${e.message}，改用備用步驟`, 'warn', key); try { await this.attempt({ ...n, type: fb.type, params: fb.params || {} }, nodeType(fb.type), key, scope, max + 2); return true; } catch (x) { if (this.ctl.signal.aborted) throw x; e = x; } }
       const mode = n.onError.mode, passed = mode === 'skip' ? portsOf(n)[0].id : mode === 'branch' ? 'error' : null; this.step(key, { status: this.state(key).sending && ['timeout', 'net', 'offline', 'unreachable', 'abort'].includes(e.code) ? 'unknown' : 'failed', error: clean(e), passed, sending: undefined, progress: undefined, ms: Math.round(performance.now() - (this.began?.get(key) || performance.now())) });
-      if (this.state(key).status === 'unknown') { this.step(key, { status: 'failed', unknown: true }); this.log('送出去之後沒有收到結果，不確定有沒有成功。先看過對方那邊，再決定要不要重做。', 'error', key); } this.log(e.message, 'error', key); scope[n.id] = null; return false;
+      if (this.state(key).status === 'unknown') { this.step(key, { status: 'failed', unknown: true }); this.log('已送出但結果不明，請確認後再重做', 'error', key); } this.log(e.message, 'error', key); scope[n.id] = null; return false;
     } finally { leave(); this.holds.delete(key); }
   }
   sleep(ms) { return new Promise((ok, no) => { const end = Date.now() + ms, stop = () => { clearTimeout(t); no(aborted()); }; let t; const go = () => { const left = end - Date.now(); if (left <= 0) { this.ctl.signal.removeEventListener('abort', stop); ok(); } else t = setTimeout(go, Math.min(left, 60000)); }; if (this.ctl.signal.aborted) return no(aborted()); this.ctl.signal.addEventListener('abort', stop, { once: true }); go(); }); }
 
   async attempt(n, def, key, scope, tries) {
     const f = this.flow, mode = this.run.peek().mode, live = mode === 'live'; (this.began ||= new Map()).set(key, performance.now());
-    if (!def) throw err(`這個步驟（${n.type}）需要的功能沒有安裝或被關掉了。`, 'missing');
+    if (!def) throw err(`步驟（${n.type}）所需功能未安裝或已停用。`, 'missing');
     this.step(key, { status: 'running', startedAt: nowISO(), tries, error: undefined, passed: undefined, unknown: undefined, output: undefined, input: undefined, port: undefined });
     const params = resolveParams(n.params, def.fields, scope), miss = (def.fields || []).find((x) => x.required && (!x.when || x.when(params)) && (params[x.id] === null || params[x.id] === undefined || (typeof params[x.id] === 'string' && !params[x.id].trim()) || (Array.isArray(params[x.id]) && !params[x.id].length && x.type !== 'list')));
-    if (miss) throw err(n.params?.[miss.id] ? `「${miss.label}」用到的內容是空的，前面的步驟沒有給。` : `還沒填「${miss.label}」。`, 'input', { field: miss.id });
+    if (miss) throw err(n.params?.[miss.id] ? `「${miss.label}」內容為空，前一步未提供` : `還沒填「${miss.label}」。`, 'input', { field: miss.id });
     this.step(key, { input: slimInput(params) });
-    const lack = permOf({ ...n, params }).filter((p) => !isGranted(f.granted, p)); if (lack.length && mode !== 'draft' && !this.free) throw err(`這一步需要你先允許：${lack.map((p) => permInfo(p).name).join('、')}`, 'permission', { perms: lack });
+    const lack = permOf({ ...n, params }).filter((p) => !isGranted(f.granted, p)); if (lack.length && mode !== 'draft' && !this.free) throw err(`此步驟需授權：${lack.map((p) => permInfo(p).name).join('、')}`, 'permission', { perms: lack });
     const changes = def.level !== 'read', ctx = this.context(n, def, key, params, scope);
     if (changes && (mode === 'draft' || (mode === 'test' && !this.real))) { const text = await Promise.resolve(def.preview?.(ctx)).catch((e) => `還看不出會做什麼：${e.message}`); return this.settle(n, key, scope, { ...Object.fromEntries(outputsOf(n).map((o) => [o.id, structuredClone(o.sample ?? null)])), $draft: true, $preview: text || `會執行「${n.name}」` }); }
     if (changes && live && f.executionMode === 'approval' && (!this.agreed || def.always)) await this.consent(n, def, key, ctx, scope);
@@ -148,10 +148,10 @@ export class Runner {
   // 「確認後執行」：動手之前，把後面會改東西的步驟一次列給你看
   async consent(n, def, key, ctx, scope) {
     if (this.asking && !def.always) { await this.asking; if (this.agreed) return; throw aborted(); }
-    const first = !this.agreed, one = async (x, d, c) => { try { return (await d.preview?.(c)) || `會執行「${x.name}」`; } catch { return `會執行「${x.name}」，內容要等前面做完才知道。`; } };
+    const first = !this.agreed, one = async (x, d, c) => { try { return (await d.preview?.(c)) || `會執行「${x.name}」`; } catch { return `將執行「${x.name}」，內容待前一步完成`; } };
     const job = (async () => {
       const list = [{ id: n.id, name: n.name, icon: def.icon, text: await one(n, def, ctx) }];
-      if (first) for (const x of this.flow.nodes) { const d = nodeType(x.type); if (x.id === n.id || x.off || !d || d.level === 'read' || this.state(x.id) && SETTLED.has(this.state(x.id).status)) continue; const ready = x.dependsOn.every((dep) => this.state(parseDep(dep).id)?.status === 'done'); let text = `會執行「${x.name}」，內容要等前面做完才知道。`; if (ready && !x.parent) { try { const params = resolveParams(x.params, d.fields, scope); text = await one(x, d, { ...this.context(x, d, x.id, params, scope) }); } catch { /* 內容還沒齊 */ } } list.push({ id: x.id, name: x.name, icon: d.icon, text, always: !!d.always }); }
+      if (first) for (const x of this.flow.nodes) { const d = nodeType(x.type); if (x.id === n.id || x.off || !d || d.level === 'read' || this.state(x.id) && SETTLED.has(this.state(x.id).status)) continue; const ready = x.dependsOn.every((dep) => this.state(parseDep(dep).id)?.status === 'done'); let text = `將執行「${x.name}」，內容待前一步完成`; if (ready && !x.parent) { try { const params = resolveParams(x.params, d.fields, scope); text = await one(x, d, { ...this.context(x, d, x.id, params, scope) }); } catch { /* 內容還沒齊 */ } } list.push({ id: x.id, name: x.name, icon: d.icon, text, always: !!d.always }); }
       const r = await ctx.approve({ kind: 'plan', title: first ? `「${this.flow.title}」要開始動手了` : n.name, list }); if (!r.ok) { this.stop('cancelled'); throw aborted(); } this.agreed = true;
     })();
     this.asking = job.catch(() => {}); try { await job; } finally { this.asking = null; }
@@ -161,7 +161,7 @@ export class Runner {
   context(n, def, key, params, scope) {
     const me = this, f = this.flow, index = scope.index, item = scope.item;
     const spend = (coins, own) => { if (!(coins > 0)) return; me.step(key, { cost: (me.state(key).cost || 0) + coins }); me.set({ cost: me.run.peek().cost + coins }); addSpent(f.id || 'draft', coins); void own; };
-    const allow = (max) => { const left = limitsLeft(f), used = me.run.peek().cost, mine = me.state(key).cost || 0; if (used >= f.limits.maxCostRainbowCoins) throw err(`這次已經花了 ${used} 虹幣，到了單次上限。`, 'budget'); if (max > 0 && mine >= max) throw err(`這一步已經花了 ${mine} 虹幣，到了你訂的上限。`, 'budget'); if (left.day <= 0) throw err('今天的虹幣上限已經用完，明天再繼續，或到「費用與預算」調高。', 'budget'); if (left.month <= 0) throw err('這個月的虹幣上限已經用完，可以到「費用與預算」調高。', 'budget'); };
+    const allow = (max) => { const left = limitsLeft(f), used = me.run.peek().cost, mine = me.state(key).cost || 0; if (used >= f.limits.maxCostRainbowCoins) throw err(`本次已用 ${used} 虹幣，達到單次上限`, 'budget'); if (max > 0 && mine >= max) throw err(`此步驟已用 ${mine} 虹幣，達到上限`, 'budget'); if (left.day <= 0) throw err('已達每日上限，可至「用量與預算」調整', 'budget'); if (left.month <= 0) throw err('已達每月上限，可至「用量與預算」調整', 'budget'); };
     const model = async (id) => { if (!id) return undefined; const { providers, usable } = await import('../../ai/providers.mjs'), p = providers().find((x) => x.id === id); if (!usable(p)) { me.log(`${p ? `「${p.name}」現在不能用` : '指定的模型已經不在了'}，改用別的。`, 'warn', key); return undefined; } return p; };
     const ctx = {
       params, node: n, key, flow: f, run: this.run.peek(), item, index, signal: this.ctl.signal, mode: this.run.peek().mode, scope,
@@ -171,7 +171,7 @@ export class Runner {
       fill: (text, host) => secrets.fill(text, host), stop: (status, message) => { if (message) me.log(message, 'info', key); queueMicrotask(() => setTimeout(() => me.stop(status, status === 'failed' ? { node: key, message: message || '流程自己停下來了。', code: 'stopped' } : null), 0)); },
       rollback: () => me.rollback(),
       tool: async (name, args) => {
-        const t = tools.get(name), perm = 'tool.' + name; if (!t) throw err(`「${name}」這個工具沒有安裝或被關掉了。`, 'missing'); if (!me.free && !isGranted(f.granted, perm)) throw err(`這條流程還沒有允許使用「${t.title}」。`, 'permission', { perms: [perm] }); if (permFor(t, { source: 'flow' }) === 'deny') throw err(`你在權限設定裡關掉了「${t.title}」。`, 'denied');
+        const t = tools.get(name), perm = 'tool.' + name; if (!t) throw err(`工具「${name}」未安裝或已停用`, 'missing'); if (!me.free && !isGranted(f.granted, perm)) throw err(`此流程未授權使用「${t.title}」`, 'permission', { perms: [perm] }); if (permFor(t, { source: 'flow' }) === 'deny') throw err(`你在權限設定裡關掉了「${t.title}」。`, 'denied');
         const seen = [], off = store.on((e) => { if (e.type === 'change') seen.push(e); }); let r; try { r = await runTool(name, args, { source: 'flow', who: f.title, signal: ctx.signal, confirm: async () => true }); } finally { off(); } const hit = r.undoId && seen.find((e) => e.id === r.undoId); return { ...r, undoId: hit ? await keepUndo(hit) : r.undoId };
       },
       complete: async ({ provider, maxCost, ...o }) => { allow(maxCost); const { complete } = await import('../../ai/agent.mjs'); return complete({ signal: ctx.signal, ...o, provider: await model(provider), onUse: (r) => { spend(r.coins || 0); allow(maxCost); } }); },

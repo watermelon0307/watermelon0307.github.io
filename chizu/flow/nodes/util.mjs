@@ -51,7 +51,7 @@ export const clampNum = (v, def, min, max) => { const n = num(v); return Math.mi
 export const uniq = (l) => [...new Set(l)];
 
 // ---------- 時間 ----------
-export const RANGES = [{ v: 'today', label: '今天' }, { v: 'tomorrow', label: '明天' }, { v: 'week', label: '這週' }, { v: 'next7', label: '接下來 7 天' }, { v: 'month', label: '這個月' }, { v: 'custom', label: '自己選日期' }];
+export const RANGES = [{ v: 'today', label: '今天' }, { v: 'tomorrow', label: '明天' }, { v: 'week', label: '這週' }, { v: 'next7', label: '接下來 7 天' }, { v: 'month', label: '這個月' }, { v: 'custom', label: '自訂日期' }];
 export const rangeName = (p) => (p.range === 'custom' ? `${show(p.from, '？')} 到 ${show(p.to, '？')}` : RANGES.find((r) => r.v === (p.range || 'today'))?.label || '今天');
 // 往前看的統計用
 export const PAST = [{ v: 'today', label: '今天' }, { v: 'yesterday', label: '昨天' }, { v: 'week', label: '這週' }, { v: 'last7', label: '過去 7 天' }, { v: 'month', label: '這個月' }, { v: 'lastMonth', label: '上個月' }, { v: 'year', label: '今年' }];
@@ -66,7 +66,7 @@ export function daySpan(range = 'today', { from, to } = {}) {
     case 'month': return [startOfMonth(t), endOfMonth(t)];
     case 'lastMonth': { const m = addMonths(startOfMonth(t), -1); return [m, endOfMonth(m)]; }
     case 'year': return [t.slice(0, 5) + '01-01', t.slice(0, 5) + '12-31'];
-    case 'custom': { const a = whenOf(from)?.date, b = whenOf(to)?.date || a; if (!a) throw fail('還沒選日期，請選開始和結束的日期。'); return a <= b ? [a, b] : [b, a]; }
+    case 'custom': { const a = whenOf(from)?.date, b = whenOf(to)?.date || a; if (!a) throw fail('請選擇起訖日期'); return a <= b ? [a, b] : [b, a]; }
     default: return [t, t];
   }
 }
@@ -86,7 +86,7 @@ export async function readWhen(v, label = '時間') {
   const w = whenOf(v); if (w) return w; const s = String(v ?? '').trim(); if (!s) return null;
   const rel = /^\+?\s*(\d+)\s*(分鐘|小時|天|週|個月)後?$/.exec(s); if (rel) { const n = +rel[1], u = rel[2]; if (u === '天' || u === '週') return { date: addDays(today(), n * (u === '週' ? 7 : 1)), time: null }; if (u === '個月') return { date: addMonths(today(), n), time: null }; const d = new Date(Date.now() + n * (u === '小時' ? 3600000 : 60000)); return { date: ymd(d), time: timeOf(d) }; }
   const [{ parseWhen }, { nlContext }] = await Promise.all([import('../../nl/index.mjs'), import('../../ai/rules.mjs')]), r = parseWhen(s, nlContext());
-  if (!r?.date && !r?.time) throw fail(`「${clip(s, 20)}」看不出是什麼${label}，可以寫「明天下午三點」「三天後」或 2026-12-24。`);
+  if (!r?.date && !r?.time) throw fail(`「${clip(s, 20)}」不是有效的${label}，例如「明天下午三點」`);
   return { date: r.date || today(), time: r.time || null, end: r.end || null, minutes: r.durationMin || null };
 }
 export const dayTitle = (d) => { const t = today(), rel = d === t ? '今天' : d === addDays(t, 1) ? '明天' : d === addDays(t, -1) ? '昨天' : ''; const [y, m, day] = d.split('-').map(Number); return `${y === new Date().getFullYear() ? '' : y + ' 年 '}${m}月${day}日・星期${WEEK[weekday(d) % 7]}${rel ? `・${rel}` : ''}`; };
@@ -158,8 +158,8 @@ export const undoOf = async (out) => undoWrite(out?.undoId);
 
 // ---------- 不要重複建立 ----------
 const hash = (s) => { let a = 5381, b = 52711; for (const ch of String(s)) { const c = ch.codePointAt(0); a = ((a * 33) ^ c) >>> 0; b = ((b * 31) ^ c) >>> 0; } return a.toString(36) + b.toString(36); };
-export const DEDUPE = [{ v: 'day', label: '同一天同樣的內容只留一份' }, { v: 'run', label: '只有補跑時不重複' }, { v: 'off', label: '每次都新增一份' }];
-export const dedupeField = (def = 'day') => ({ id: 'dedupe', label: '重複執行時', type: 'select', default: def, options: DEDUPE, advanced: true, hint: '同一天再執行一次，會更新原本那一份，不會多出一樣的；你自己改過的不會被蓋掉。' });
+export const DEDUPE = [{ v: 'day', label: '避免當日重複' }, { v: 'run', label: '僅補跑時去重' }, { v: 'off', label: '每次新增' }];
+export const dedupeField = (def = 'day') => ({ id: 'dedupe', label: '重複處理', type: 'select', default: def, options: DEDUPE, advanced: true, hint: '同日重複執行時更新原內容，不覆寫手動修改' });
 const runId = (ctx) => (ctx.run?.peek?.() || ctx.run)?.id || '';
 const rootRun = (ctx) => { const r = ctx.run?.peek?.() || ctx.run; return r?.resumeOf || r?.id || ''; };
 /** 流程＋步驟＋日期＋內容。how：'day' | 'run' | 'off' */

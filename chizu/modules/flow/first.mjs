@@ -14,9 +14,9 @@ export function newBlank(pane) {
 }
 export function FirstTime() {
   const pane = usePane(), [text, set] = useState(''), begin = (t) => pane.go('#/flow/new' + (t.trim() ? '?text=' + encodeURIComponent(t.trim()) : '')), picks = TEMPLATES.slice(0, 3);
-  return html`<section class="fs-first"><form class="fs-say" onSubmit=${(e) => { e.preventDefault(); begin(text); }}><label for="fs-want">想讓什麼自動完成？</label>
-      <${Area} id="fs-want" rows=${2} value=${text} onInput=${set} onEnter=${() => begin(text)} placeholder="例如：每天早上七點整理今天的行程和待辦，寫成一份簡報" /><footer><${Btn} kind="plain" icon="workflow" onClick=${() => newBlank(pane)}>自己從空白開始</${Btn}><span class="sp" /><${Btn} kind="primary" type="submit" icon="sparkles">讓芝芝安排</${Btn}></footer></form>
+  return html`<section class="fs-first"><form class="fs-say" onSubmit=${(e) => { e.preventDefault(); begin(text); }}><label for="fs-want">想自動完成什麼？</label>
+      <${Area} id="fs-want" rows=${2} value=${text} onInput=${set} onEnter=${() => begin(text)} placeholder="例如：每天 7 點整理行程和待辦" /><footer><${Btn} kind="plain" icon="workflow" onClick=${() => newBlank(pane)}>空白流程</${Btn}><span class="sp" /><${Btn} kind="primary" type="submit" icon="sparkles">智慧生成</${Btn}></footer></form>
     <div class="fs-ideas" role="group" aria-label="試試這些">${IDEAS.map((t) => html`<button type="button" key=${t} onClick=${() => begin(t)}>${t}<${Icon} n="arrow-right" /></button>`)}</div>
-    ${picks.length > 0 && html`<header><h2>或是拿一個現成的</h2><${Btn} kind="plain" size="s" iconEnd="caret-right" onClick=${() => pane.go('#/flow/market')}>看全部 ${TEMPLATES.length} 個</${Btn}></header>
+    ${picks.length > 0 && html`<header><h2>推薦模板</h2><${Btn} kind="plain" size="s" iconEnd="caret-right" onClick=${() => pane.go('#/flow/market')}>全部 ${TEMPLATES.length} 個</${Btn}></header>
       <div class="fs-picks">${picks.map((t) => html`<button type="button" key=${t.id} onClick=${() => pane.go('#/flow/market/' + t.id)}><${Mini} flow=${make(t)} height=${116} /><b>${t.title}</b><small>${t.desc}</small></button>`)}</div>`}</section>`;
 }

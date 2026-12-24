@@ -2,7 +2,7 @@
 const note = (title, content, tags) => ({ id: 'note', type: 'note.create', name: '建立筆記', params: { title, content, tags } });
 const daily = (cron) => ({ type: 'schedule', cron });
 const SAMPLES = [
-  { title: '每日晨間簡報', icon: 'sun', tags: ['生活管理'], desc: '把今天的行程和待辦整理成一頁，寫進筆記再提醒你', executionMode: 'approval', trigger: daily('0 7 * * *'), nodes: [
+  { title: '晨間簡報', icon: 'sun', tags: ['生活管理'], desc: '把今天的行程和待辦整理成一頁，寫進筆記再提醒你', executionMode: 'approval', trigger: daily('0 7 * * *'), nodes: [
     { id: 'calendar', type: 'calendar.get_events', name: '讀取今日行程', params: { range: 'today' } },
     { id: 'tasks', type: 'tasks.get_pending', name: '讀取待辦', params: { scope: 'today' } },
     { id: 'summary', type: 'ai.generate', name: '芝芝 AI', dependsOn: ['calendar', 'tasks'], params: { prompt: '整理今日行程與待辦事項，快到期的放最前面，三段以內。', input: '今天的行程：\n{{calendar.text}}\n\n待辦：\n{{tasks.text}}', format: 'markdown', maxCost: 300, fallback: 'offline' } },
@@ -23,7 +23,7 @@ const SAMPLES = [
     { id: 'summary', type: 'ai.summarize', name: '整理重點', dependsOn: ['words'], params: { input: '{{words.text}}', length: 'points' } },
     { ...note('{{trigger.file.name}} 的重點', '{{summary.text}}\n\n## 逐字稿\n\n{{words.text}}', ['影片']), dependsOn: ['summary'] }
   ] },
-  { title: '每日單字複習', icon: 'graduation-cap', tags: ['學習計畫'], desc: '到期的卡片超過一張，就提醒你複習', executionMode: 'auto', trigger: daily('0 18 * * *'), nodes: [
+  { title: '單字複習', icon: 'graduation-cap', tags: ['學習計畫'], desc: '到期的卡片超過一張，就提醒你複習', executionMode: 'auto', trigger: daily('0 18 * * *'), nodes: [
     { id: 'cards', type: 'cards.due', name: '看今天有幾張', params: { limit: 50 } },
     { id: 'any', type: 'logic.if', name: '有要複習的嗎', dependsOn: ['cards'], params: { conditions: { op: 'and', rules: [{ left: '{{cards.count}}', op: 'gt', right: 0 }] } } },
     { id: 'notify', type: 'notification.send', name: '提醒我複習', dependsOn: ['any:true'], params: { title: '今天有 {{cards.count}} 張卡片要複習', body: '十分鐘就好，做到哪算到哪。', channel: 'app', open: '#/cards' } }

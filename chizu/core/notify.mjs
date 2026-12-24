@@ -8,7 +8,7 @@ import { shortId } from './id.mjs';
 const has = typeof Notification !== 'undefined', sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
 export const permission = signal(has ? Notification.permission : 'unsupported');   // default | granted | denied | unsupported
 const ios = typeof navigator !== 'undefined' && /iPhone|iPad/.test(navigator.userAgent), standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-export const whyNot = () => (!has ? (ios && !standalone() ? 'iPhone 要先把芝芝加到主畫面，從主畫面打開，才能收到通知。' : '這個瀏覽器不支援通知。') : permission.value === 'denied' ? '通知被關掉了，要到瀏覽器的網站設定重新打開。' : '');
+export const whyNot = () => (!has ? (ios && !standalone() ? '請先將芝芝加入主畫面再開啟' : '瀏覽器不支援通知') : permission.value === 'denied' ? '請至瀏覽器啟用通知' : '');
 // 要在使用者按下按鈕時呼叫
 export async function askPermission() { if (!has) return 'unsupported'; const p = await Notification.requestPermission(); permission.value = p; return p; }
 const reg = async () => (sw ? navigator.serviceWorker.getRegistration() : null);

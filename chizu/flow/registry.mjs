@@ -1,7 +1,7 @@
 // 節點與觸發器的登錄處。引擎、編輯器、生成器、模板看到的是同一份。
 // 純資料，不碰畫面；Node 也能跑（測試用）。芝芝的工具（core/registry.mjs）用 linkTools() 接進來，每個工具自動就是一個節點。
 export const GROUPS = [
-  { id: 'trigger', name: '觸發器', tone: 'cheese', icon: 'zap', desc: '什麼時候開始' },
+  { id: 'trigger', name: '觸發器', tone: 'cheese', icon: 'zap', desc: '觸發方式' },
   { id: 'data', name: '資料', tone: 'sea', icon: 'database', desc: '讀取、篩選、整理' },
   { id: 'ai', name: '芝芝 AI', tone: 'taro', icon: 'sparkles', desc: '摘要、分類、寫作' },
   { id: 'action', name: '動作', tone: 'matcha', icon: 'circle-play', desc: '建立、通知、備份' },
@@ -51,7 +51,7 @@ function fromTool(t) {
   const d = {
     type: 'tool.' + t.name, name: t.title, desc: t.desc, icon: t.icon || 'wrench', group: PERM_GROUP[t.perm] || 'action', keywords: `${t.name} ${t.keywords || ''}`, tool: t.name, module: t.module, perm: 'tool.' + t.name, level: t.perm, once: t.perm === 'external' || !!t.always,
     fields: Object.entries(props).map(([id, p]) => fieldFrom(id, p, need.includes(id))),
-    outputs: [{ id: 'data', name: '結果', type: 'json' }, { id: 'message', name: '結果說明', type: 'text' }, { id: 'ids', name: '動到的東西', type: 'list' }],
+    outputs: [{ id: 'data', name: '結果', type: 'json' }, { id: 'message', name: '結果說明', type: 'text' }, { id: 'ids', name: '變更項目', type: 'list' }],
     run: async (ctx) => { const r = await ctx.tool(t.name, ctx.params); return { data: r.data ?? null, message: r.message || '', ids: r.ids || [], $undo: r.undoId }; }
   };
   cache.set(t, d); return d;

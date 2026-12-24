@@ -134,7 +134,7 @@ function readRepeat(sh, ctx) {
   if (t.type === 'repeat' && t.every === 'month' && t.monthDay == null) ask = { kind: 'day', unit: 'month', part, time: t.time || null };
   return { trigger: t, cut: [h.at, h.end], also: loose ? [loose.at, loose.end] : null, said: /^每個?$/.test(h.m[1]) ? '每天' : h.raw(1), ask, notes };
 }
-// 「每日晨間簡報 07:00」：時刻寫在後面。只認寫成 07:00 的，「每天提醒我三點開會」的三點是內容
+// 「晨間簡報 07:00」：時刻寫在後面。只認寫成 07:00 的，「每天提醒我三點開會」的三點是內容
 const LOOSE = G`^[^，。；;]{0,12}?[\s，,]((?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)`;
 function looseClock(sh, from) { const m = LOOSE.exec(sh.s.slice(from)); LOOSE.lastIndex = 0; return m ? { m, at: from + m.indices[1][0], end: from + m.indices[1][1] } : null; }
 const PARTS = [[R`起床|出門`, 'wake'], [R`清晨|早|上午|上班前`, 'morning'], [R`中午|正午|午休`, 'noon'], [R`傍晚|下班|放學`, 'dusk'], [R`下午`, 'afternoon'], [R`睡|就寢`, 'bed'], [R`凌晨|半夜|午夜|深夜`, 'night'], [R`晚`, 'evening']];

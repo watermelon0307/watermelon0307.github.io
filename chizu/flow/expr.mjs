@@ -92,7 +92,7 @@ function step(v, key) {
 }
 function unknownText(scope, name) {
   const names = Object.keys(scope).filter((k) => !k.startsWith('$')), near = closest(name, names);
-  return `找不到「${name}」這個變數${near ? `，是不是「${near}」？` : '。它可能已經改名或被刪掉了，請重新選一次。'}`;
+  return `找不到「${name}」這個變數${near ? `，是不是「${near}」？` : '。可能已更名或刪除，請重新選擇'}`;
 }
 function closest(name, list) { let best = null, min = 3; for (const x of list) { const d = distance(name.toLowerCase(), x.toLowerCase()); if (d < min) { min = d; best = x; } } return best; }
 function distance(a, b) { let row = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; } return row[b.length]; }
@@ -107,7 +107,7 @@ function formula(src) {
 const NAMED = { true: true, false: false, null: null };
 /** 算一段算式（不含大括號，可以接 | 處理）。算不出來丟 ExprError，會指出是哪個變數。 */
 export function evaluate(expr, scope = {}) {
-  const { body, pipes } = parsePipes(String(expr)); if (!body) throw new ExprError('大括號裡面是空的，請選一個變數。', { expr });
+  const { body, pipes } = parsePipes(String(expr)); if (!body) throw new ExprError('變數不可空白', { expr });
   let v = own(NAMED, body) ? NAMED[body] : PATH.test(body) ? softPath(body, scope, pipes) : compute(body, scope);
   for (const p of pipes) v = applyPipe(p, v, scope, expr);
   return v === undefined ? null : v;
@@ -224,7 +224,7 @@ const contains = (a, b) => { const s = toText(b).trim().toLowerCase(); if (!s) r
 const TEST = {
   eq: same, ne: (a, b) => !same(a, b), gt: (a, b) => measure(a) > measure(b), gte: (a, b) => measure(a) >= measure(b), lt: (a, b) => measure(a) < measure(b), lte: (a, b) => measure(a) <= measure(b),
   has: contains, lacks: (a, b) => !contains(a, b), empty: (a) => blank(a) || (typeof a === 'string' && !a.trim()), filled: (a) => !(blank(a) || (typeof a === 'string' && !a.trim())),
-  before: (a, b) => instant(a) < instant(b), after: (a, b) => instant(a) > instant(b), matches: (a, b) => { let re; try { const m = /^\/([\s\S]+)\/([a-z]*)$/.exec(b); re = m ? new RegExp(m[1], m[2].replace(/[^imsu]/g, '')) : new RegExp(b, 'i'); } catch { throw new ExprError(`「${b}」不是看得懂的規則寫法（正規表示式）。`, { expr: b }); } return re.test(toText(a).slice(0, 20000)); }
+  before: (a, b) => instant(a) < instant(b), after: (a, b) => instant(a) > instant(b), matches: (a, b) => { let re; try { const m = /^\/([\s\S]+)\/([a-z]*)$/.exec(b); re = m ? new RegExp(m[1], m[2].replace(/[^imsu]/g, '')) : new RegExp(b, 'i'); } catch { throw new ExprError(`「${b}」不是有效的正規表示式`, { expr: b }); } return re.test(toText(a).slice(0, 20000)); }
 };
 /** 一條規則成不成立：{ left, op, right }。left、right 可以放 {{變數}}。 */
 export function testRule(rule, scope = {}) {

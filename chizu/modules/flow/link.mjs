@@ -23,7 +23,7 @@ const fromUrl = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '
 export async function pack(json) { const f = await zip(); return 'a' + toUrl(f.deflateSync(enc.encode(JSON.stringify(slim(json))), { level: 9, dictionary: enc.encode(WORDS.a) })); }
 /** 解不開就丟白話錯誤：連結常常在貼上時少了尾巴 */
 export async function unpack(code) {
-  const words = WORDS[code?.[0]], broken = () => new Error('這個連結不完整，可能貼上時少了一段。請對方再傳一次，或改用檔案。');
+  const words = WORDS[code?.[0]], broken = () => new Error('連結不完整，請重新取得或改用檔案');
   if (!words) throw broken();
   const f = await zip();
   try { return JSON.parse(dec.decode(f.inflateSync(fromUrl(code.slice(1)), { dictionary: enc.encode(words), out: new Uint8Array(FILE_MAX) }))); } catch { throw broken(); }   // 給固定大小的空間：故意做得很會膨脹的內容只會被截斷
