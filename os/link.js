@@ -245,6 +245,7 @@
       if (location.hash === '#friends') S.tab='friends';
       if (location.hash === '#requests' && top().v === 'home') S.nav.push({v:'reqs'});
       render();
+      if (location.hash === '#qr' && S.me) qrCard();
       var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') openRoom(m[1]);
     });
   }

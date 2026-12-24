@@ -124,7 +124,7 @@
       open(key,view) {
         const r = rooms.find(c=>c.key===key);
         if (r) W.openNested('Link','#room='+r.id);
-        else if (!key) W.openNested('Link',view==='requests'?'#requests':'#friends');
+        else if (!key) W.openNested('Link',view==='requests'?'#requests':view==='code'?'#qr':'#friends');
         else return false;
         return true;
       }
