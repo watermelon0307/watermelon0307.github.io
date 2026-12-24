@@ -75,7 +75,7 @@
 
 /* ---------- 疊在朋友圈上面的一層 ---------- */
 .mvx-over { position: absolute; inset: 0; z-index: 120; animation: mvx-in .3s var(--wk-ease) both; } .mvx-over.out { animation: mvx-out .22s var(--wk-ease) both; pointer-events: none; }
-.mvx-over.bare { background: none !important; animation: none; } @keyframes mvx-in { from { opacity: 0; transform: translate3d(0, 24px, 0); } } @keyframes mvx-out { to { opacity: 0; transform: translate3d(0, 24px, 0); } }
+.mvx-over.bare { background: none !important; animation: none; pointer-events: none; } .mvx-over.bare > :not(.so-toast) { pointer-events: auto; } @keyframes mvx-in { from { opacity: 0; transform: translate3d(0, 24px, 0); } } @keyframes mvx-out { to { opacity: 0; transform: translate3d(0, 24px, 0); } }
 
 /* ---------- 單則 ---------- */
 .mvx-post { padding: 4px var(--pad) 24px; } .mvx-by { display: flex; align-items: center; gap: 12px; } .mvx-by .mvx-av, .mvx-likes button, .mvx-com .mvx-av { flex: none; border-radius: 50%; } .mvx-by b { display: block; font: 600 16px/1.4 var(--sans); } .mvx-by small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }

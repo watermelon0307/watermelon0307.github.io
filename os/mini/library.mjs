@@ -1,12 +1,12 @@
 // 共同坑單：每個人自願從自己的坑單挑作品放進來，隨時收回。這裡是首頁；其他頁面：
 //   library-share 挑要分享的 · library-pages 作品清單與一部作品 · library-venn 比對 · library-pitch 互相安利 · library-plan 一起補番與紀念冊 · library-core 算法
 // 分享、收回一律走 warmth_link_club_share；作品本身不屬於誰，最後一個人收回就整筆消失。
-import { h, icon, btn, section, list, row, css } from '../social/kit.mjs';
+import { h, icon, btn, section, list, row, name, css } from '../social/kit.mjs';
 import { rpc } from '../social/net.mjs';
 import { den } from '../den/store.mjs';
 import { spine } from '../den/covers.mjs';
 import { locked, lockBar } from './parts.mjs';
-import { shelf, gems, drift, val, SHOWS } from './library-core.mjs';
+import { shelf, gems, drift, val, askAI, SHOWS } from './library-core.mjs';
 import { cover, denItems, namer, who } from './club-kit.mjs';
 import { venn, openPair } from './library-venn.mjs';
 import { openList, openWork, openReverse } from './library-pages.mjs';
@@ -53,9 +53,18 @@ function home(app) {
         want.length ? section(S.want.length ? '都想看' : '最多人想看', { key: 'want', more: want.length > 3 ? { label: '全部 ' + want.length, onclick: () => all('都想看', want) } : null }, h('div.lb-faces', want.slice(0, 12).map((w) => h('button', { key: w.id, onclick: () => openWork(app, w.id) }, cover(w), h('b.so-clip', { 'data-no-hans': '' }, w.title))))) : null,
         S.cold.length ? cold(app, S, all) : null,
         done.length ? section('紀念冊', { key: 'done' }, h('div.lb-books', done.map((x) => memoryBook(app, x)))) : null,
-        works.length || pitches ? section('', { key: 'more' }, list(works.length ? row({ key: 'all', title: '全部作品', value: String(S.all.length), onclick: () => all('全部作品', S.all, { find: true }) }) : null, rev ? row({ key: 'rev', title: '反向安利', sub: direct ? '對方還沒碰過的' : '別人還沒碰過的', value: rev + ' 部', onclick: () => openReverse(app) }) : null, pitches ? row({ key: 'pitch', title: '安利', value: String(pitches), onclick: () => openPitches(app) }) : null, !lock && S.sharers.length > 1 ? row({ key: 'club', title: '每週觀影會', sub: '投票選一部一起看', onclick: () => app.open('poll', { club: [...new Set([...S.want, ...S.wants])].filter(SHOWS).slice(0, 6).map((w) => w.title) }) }) : null, mine ? row({ key: 'mine', title: '我分享的', value: works.filter((w) => val(w, app.me)).length + ' 部', onclick: () => openShare(app) }) : null)) : null];
+        works.length || pitches ? section('', { key: 'more' }, list(works.length ? row({ key: 'all', title: '全部作品', value: String(S.all.length), onclick: () => all('全部作品', S.all, { find: true }) }) : null, rev ? row({ key: 'rev', title: '反向安利', sub: direct ? '對方還沒碰過的' : '別人還沒碰過的', value: rev + ' 部', onclick: () => openReverse(app) }) : null, pitches ? row({ key: 'pitch', title: '安利', value: String(pitches), onclick: () => openPitches(app) }) : null, !lock && S.sharers.length > 1 ? row({ key: 'club', title: '每週觀影會', sub: '投票選一部一起看', onclick: () => app.open('poll', { club: [...new Set([...S.want, ...S.wants])].filter(SHOWS).slice(0, 6).map((w) => w.title) }) }) : null, !lock && app.host.chat?.say && works.length ? row({ key: 'ai', title: '和 AI 聊坑單', sub: '推薦・聊作品・出題', value: aiHere(app), onclick: app.run(() => talkAI(app, S)) }) : null, mine ? row({ key: 'mine', title: '我分享的', value: works.filter((w) => val(w, app.me)).length + ' 部', onclick: () => openShare(app) }) : null)) : null];
     });
   });
+}
+
+/** 聊天室裡的 AI（多人共享的那一位）：挑一件事，把大家的坑單寫成一段話放進聊天的輸入框。按送出的是使用者自己，AI 只讀得到送出去的字 */
+const ais = (app) => app.room.info.guests || [], aiHere = (app) => { const l = ais(app); return l.length > 1 ? l.length + ' 位' : l.length ? name(l[0].name) : '邀請'; };
+async function talkAI(app, S) {
+  const l = ais(app), chat = app.host.chat; if (!l.length) return chat.invite();
+  const i = l.length > 1 ? await app.stage.choose({ title: '問哪一位', items: l.map((g, n) => ({ id: String(n), title: g.name, sub: g.mine ? '你帶來的' : '由 ' + app.room.nameOf(g.owner) + ' 帶來' })) }) : '0', who = l[i]; if (!who) return;
+  const kind = await app.stage.choose({ title: '和 AI 聊坑單', text: chat.paused?.() ? '全員同意後，AI 才會回' : null, items: [{ id: 'next', icon: 'sparkles', title: '推薦下一部' }, { id: 'talk', icon: 'message-circle', title: '聊聊作品' }, { id: 'quiz', icon: 'lightbulb', title: '出題猜番' }] });
+  if (kind) chat.say(askAI(kind, S, who.name));
 }
 
 /** 群組的首頁：大家都入坑的站在書架上，底下是分享的人 */

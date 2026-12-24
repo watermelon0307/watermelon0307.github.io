@@ -28,6 +28,9 @@ for (const s of list) {
 }
 assert.deepEqual(readdirSync(ROOT + 'os/chat-styles').filter((x) => x !== 'img').sort(), files.map((x) => x[0] + '.css').sort(), 'os/chat-styles/ 的檔案要跟登記表一致');
 
+/* 別頁借這裡的字（例：AI 群聊那一頁的標題）：這裡拿掉一個字，那一頁就會露出英文代號 */
+for (const f of readdirSync(ROOT + 'os').filter((x) => /\.(js|html)$/.test(x) && x !== 'chat-styles.js')) for (const m of read('os/' + f).matchAll(/\b(?:WCS|W3)\.t\('(\w+)'|\bword\('(\w+)'\)/g)) assert.notEqual(w.WCS.t(m[1] || m[2]), m[1] || m[2], `os/${f} 用的字「${m[1] || m[2]}」不在 os/chat-styles.js`);
+
 /* 把樣式檔拆成一條一條的規則（會進 @media／@supports 裡面） */
 function rules(css) {
   const out = []; css = css.replace(/\/\*[\s\S]*?\*\//g, '');

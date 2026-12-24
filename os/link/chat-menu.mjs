@@ -103,7 +103,8 @@ export default function (X) {
   X.ext.edit = { stop: stopEdit };
   X.menu(({ C, m, push, valid }) => {
     if (m.kind !== 'text' || !X.isMine(m) || m.room !== C.id || m.meta?.to_guest) return;
-    push('編輯', () => {
+    push('編輯', async () => {
+      if (!await X.uncover(C, m)) return;
       if (!C.editing) C.beforeEdit = C.dom.inp.value;
       C.editing = m; C.reply = null; C.dom.inp.value = m.body; X.grow(); X.paintReply(C);
       C.dom.inp.focus(); try { C.dom.inp.setSelectionRange(m.body.length, m.body.length); } catch { /* 有些瀏覽器不給 */ }

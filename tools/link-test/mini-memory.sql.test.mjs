@@ -165,10 +165,23 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   const before = (await b.rpc('mini', { p_room: ab, p_app: 'capsule', p_since: 0 })).rev
   assert.equal((await run('select public.warmth_link__capsule_ring() n'))[0].n, 1); assert.equal((await run('select public.warmth_link__capsule_ring() n'))[0].n, 0, '只通知一次')
   q = await pushes(); assert.deepEqual(q.map((x) => x.user_id).sort(), [a.uid, b.uid].sort(), '到了那天兩個人都通知'); assert.ok(!JSON.stringify(q).match(/埋起來|給一年後/))
+  // 沒開通知的人：聊天裡也有一張卡片，只有一張、只寫信封上的字
+  const cards = (item) => run("select room_id, sender_id, kind, body, meta from public.warmth_link_messages where client_id = 'capsule:' || $1::text", item)
+  const [card] = await cards(cap.id); assert.equal((await cards(cap.id)).length, 1); assert.deepEqual([card.room_id, card.sender_id, card.kind, card.body, card.meta.app, card.meta.item], [ab, a.id, 'activity', '可以打開了：給一年後的我們', 'capsule', cap.id])
+  assert.ok(!JSON.stringify(card).match(/埋起來|標題/)); assert.equal((await b.call('rooms')).rooms.find((x) => x.id === ab).last.text, '可以打開了：給一年後的我們', '聊天列表也看得到')
   assert.equal((await b.rpc('mini', { p_room: ab, p_app: 'capsule', p_since: before })).items[0].body, '埋起來的話'); assert.equal((await b.rpc('mini_blob', { p_id: pic })).data, img)
   await b.mark(cap.id, 'seen'); await fails(b.drop(cap.id), 'LINK_FORBIDDEN')
   await fails(a.put(ab, 'capsule', 'capsule', { body: '改寫歷史' }, { id: cap.id, ver: 1 }), 'LINK_TOO_LATE')
-  ok('時間膠囊：到期前連寫的人也拿不到內容、照片、匯出；到了那天通知一次，兩個人一起打開；打開後也不能改')
+  // 卡片放不進去的時候，信照樣準時打開：對方不收訊息、寫的人離開了、一次很多封
+  const due = async (room, who, n = 1) => { const l = []; for (let k = 0; k < n; k++) l.push((await who.put(room, 'capsule', 'capsule', { title: '信 ' + k, body: '嗨', opens: new Date(Date.now() + 864e5).toISOString() })).id); await db.query("update warmth_mini_items set opens = now() - interval '1 second' where id = any ($1)", [l]); return l }
+  const opened = async (l) => (await run('select state from public.warmth_mini_items where id = any ($1)', l)).every((x) => x.state === 'open')
+  await db.query('update public.warmth_link_friends set messages_on = false where user_id = $1 and friend_id = $2', [b.id, a.id])
+  const hush = await due(ab, a); await run('select public.warmth_link__capsule_ring()'); assert.ok(await opened(hush)); assert.equal((await cards(hush[0])).length, 0, '對方不收訊息：不放卡片')
+  await db.query('update public.warmth_link_friends set messages_on = true where user_id = $1 and friend_id = $2', [b.id, a.id])
+  const trio = (await a.call('group_create', '膠囊群', [b.id, c.id])).room, gone_ = await due(trio, c), many = await due(trio, b, 5); await c.call('leave', trio)
+  await run('select public.warmth_link__capsule_ring()'); assert.ok(await opened([...gone_, ...many])); assert.equal((await cards(gone_[0])).length, 0, '寫的人離開了')
+  assert.equal((await Promise.all(many.map(cards))).flat().length, 3, '同一個人一次最多三張'); await pushes()
+  ok('時間膠囊：到期前連寫的人也拿不到內容、照片、匯出；到了那天通知一次、聊天裡一張卡片，兩個人一起打開；打開後也不能改')
 
   // ---------- 足跡 ----------
   const w1 = await a.put(ab, 'wish', 'wish', { title: '一起看日出' }), w2 = await b.put(ab, 'wish', 'wish', { title: '還沒做到的' })

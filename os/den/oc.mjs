@@ -28,7 +28,7 @@ export function openOc(stage, { user, id } = {}) {
   return stage.push((v) => {
     let ready = false, err = null; v.title('OC', { big: true }); v.right(iconBtn('plus', '新增 OC', () => edit().then((m) => m.openEdit(stage))));
     const load = () => den.ready().then(() => { ready = true; err = null; if (v.alive) { v.redraw(); if (id && oc(id)) { openOne(stage, { id }); id = null; } } }, (e) => { err = e; if (v.alive) v.redraw(); });
-    v.draw(() => { if (!ready) return err ? broken(err, load) : waiting(); const all = ocs(); return all.length ? book(all, (o) => openOne(stage, { id: o.id })) : nothing({ art: bare(), title: '把第一位帶進來', action: { label: '新增 OC', onclick: () => edit().then((m) => m.openEdit(stage)) } }); });
+    v.draw(() => { if (!ready || den.fresh) return err ? broken(err, load) : waiting(); const all = ocs(); return all.length ? book(all, (o) => openOne(stage, { id: o.id })) : nothing({ art: bare(), title: '把第一位帶進來', action: { label: '新增 OC', onclick: () => edit().then((m) => m.openEdit(stage)) } }); });
     v.on(den.on(() => v.redraw())); load();
   });
 }

@@ -15,7 +15,8 @@
 | 新增好友、新的朋友、好友頁、群組設定、隱私 | `os/Social.html#…`，畫面登記在 `os/social/go.mjs` |
 | 真人聊天室 | `os/Link.html#room=<聊天室>`（`os/link.js`），附加功能走 `os/link/ext.mjs` |
 | 聊天室小程式 | `os/Mini.html#room=<聊天室>&app=<小程式>`，或在聊天室裡蓋一層（`X.mini`） |
-| 名片、工坊、裝扮、主頁、坑單、推角、周邊 | `os/Profile.html#…` |
+| 我的資料：頭像、暱稱、虹信號、簽名（全系統同一份） | `os/Social.html#me` |
+| 名片、工坊、裝扮、主頁、坑單、推角、周邊 | `os/Profile.html#…`；`Profile.html` 是我的主頁，`Profile.html#u=<編號>` 是別人的 |
 | 朋友圈 | `os/Moments.dc.html`；真人動態由 `os/moments/boot.js` 接上 |
 
 對外連結：`index.html?add=好友碼`、`?card=名片碼`、`?group=群邀請`、`?ask=匿名箱`。`index.html` 先把它記在 `yowen_invite`，登入之後由 `yw-device-web.js` 打開對的畫面。推播連結是 `/link/room/…`、`/link/social/…`、`/link/moment/…`、`/link/mini/…`。
@@ -26,11 +27,12 @@
 - **資料走資料庫函式**　瀏覽器碰不到任何一張表，全部呼叫 `warmth_link_*`（`os/social/net.mjs` 的 `rpc`）。錯誤是 `LINK_代碼: 中文說明`；`MISSING` 表示後端還沒更新。
 - **即時**　Realtime 只送「哪一類有變」（`warmth_friend_pulse`），內容再用函式拿。斷線時退回定時查詢。
 - **小程式引擎**（`20270407`）　每種資料登記一列規則（`warmth_mini_kinds`：誰能新增、修改、刪除、有沒有歷史版本、需不需要大家同意），小程式只寫畫面。離線時先記在這台裝置，連上再送。
+- **照名字接上的函式**　新功能不用改共用的檔案，把函式取對名字就會被叫到：`warmth_link__card_<種類>`（聊天卡片的內容，伺服器現查）、`warmth_link__export_<功能>`（「匯出資料」裡的一份）、`warmth_link__reported_<種類>` 與 `warmth_link__hush_<種類>`（檢舉時留下的證據、被檢舉後先收起來）。
 - **坑單先存在裝置**　IndexedDB `warmth-den`，登入後同步到帳號，沒登入也能用。
 
 ### 新增一個小程式
 
-1. `os/mini/apps.mjs` 登記（名稱、圖示、適合的聊天室），`os/mini/<名稱>.mjs` 匯出畫面。沒有伺服器資料的寫 `local: true`（例：共同小組件 `widget.mjs`）。
+1. `os/mini/apps.mjs` 登記（名稱、圖示、適合的聊天室），`os/mini/<名稱>.mjs` 匯出畫面。沒有伺服器資料的寫 `local: true`（例：共同小組件 `widget.mjs`）。同一個小程式要在抽屜裡多幾個入口就寫 `also`（例：投票的「每週觀影會」）。
 2. 新的 migration 在 `warmth_mini_kinds` 登記資料種類與限制；需要特別檢查的內容，用觸發器在伺服器擋。
 3. 資料庫測試放 `tools/link-test/mini-<名稱>.sql.test.mjs`，兩個帳號的瀏覽器測試放 `tools/social-test/mini-<名稱>.e2e.mjs`。CI 會自己找到。
 4. `node tools/check/social-files.mjs --write` 更新離線清單。
@@ -60,6 +62,18 @@
 17. **沒有逐筆通知就消失的東西，要讓手機整個重新拿**：有人註銷（`warmth_mini_rooms.wiped`）、我封鎖或解除了誰（`mini()` 回的 `veil`）。退群之後，小程式留在這台的那一份由 `os/social/last.mjs` 的 `sweep` 刪掉。
 18. **別人存的資料，畫面只能當文字用**。該是字的地方可能被塞成 `{ onclick:…, style:… }`，直接交給 `h()` 就會變成屬性、在看的人那裡執行。伺服器回來的物件都有記號（`os/link-api.js`、`os/social/dom.mjs` 的 `asContent`），`h()` 看到就不當屬性；複製要用 `clone()`，不要用 `structuredClone` 或 `JSON.parse(JSON.stringify(…))`，記號會不見。從快取、即時連線自己拿出來的，要再標一次。`content.test.mjs` 會檢查。
 19. **畫面先變、伺服器後存**。`store.save()` 一按下去畫面就是新的；接著要跟伺服器拿結果的（揭曉、結算），先看那一筆的 `busy`（`store.get(編號).busy`），存好了再問，不然網路慢的時候會拿到舊的。
+20. **用過的編號別人不能接手**。圖片、貼圖包、主題、小程式的檔案刪掉之後，編號留在 `warmth_link_gone_ids`，只有原主能再用；不然別人拿舊編號放上自己的東西，以前的聊天就會換掉內容。新增一種「大家記得編號」的東西，要加進 `20270505` 的觸發器清單。
+21. **看別人的資料一律問 `warmth_link__lets(主人, 我)`**（是好友，而且他開著「允許查看資料」），不要只看是不是好友：狀態、在線、坑單、名片、主頁都是。關掉之後那個人只剩公開的看得到，也不會知道是被關的。
+22. **別台裝置把這一台登出之後**，下一次叫資料庫函式會得到 `LINK_AUTH`，前端就向登入服務再問一次（`YowenID.dropped()`），確定失效才回登入頁並說明原因。推播訂閱記著是哪一次登入的（`session_id`），登出那一台，它的通知就跟著停。
+
+### 註銷帳號
+
+提出後等 10 天才刪（`20270506`、`supabase/functions/account`、`os/social/closing.mjs`）。
+
+- 這 10 天照常使用、隨時可以取消；一天最多提出 3 次。還有款項沒處理完不能提出。好友的聊天室會出現一則系統訊息寫明哪一天，讓對方有時間保存。
+- 到期由 `warmth-account-sweep` 執行：先刪檔案，再刪帳號。自己開的群交給管理員，沒有管理員就交給最早進來的人（`warmth_link__room_pass`）；別人一起改過的共同內容留下、不留名字。
+- 信箱、手機、裝置、付款人只留算不回去的雜湊，400 天，用來判斷「新帳號是不是領過新用戶的免費額度」。
+- 新功能存了個人資料，就要決定註銷時刪掉、交給別人還是留下不記名，並同時改三個地方：資料庫（外鍵或 `warmth_link_profiles` 的刪除觸發器）、`closing.mjs` 的 `facts()`、`legal/privacy.html`。三處說法要一致。
 
 ## 容量
 
@@ -114,6 +128,7 @@ select user_id, pg_size_pretty(sum(n)) from public.warmth_link_rate where what =
 ```bash
 node tools/check/social-files.mjs                                       # 離線清單有沒有漏
 node tools/check/social-docs.mjs                                        # 兩份對照表是不是最新
+node --test tools/social-test/*.test.mjs tools/den-test/*.test.mjs      # 不用開瀏覽器的：登出刪乾淨、怪資料、文字規則、合併、推薦…
 PG_BIN="$(pg_config --bindir)" node tools/link-test/sql.mjs             # 資料庫規則（可以接檔名開頭只跑幾支）
 PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs           # 兩三個帳號真的走一遍（1/3、2/3、3/3 可以分開跑）
 ```

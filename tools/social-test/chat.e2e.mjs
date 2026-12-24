@@ -49,6 +49,10 @@ await say(B, '**記得帶** 雨傘'); await sees(f, '雨傘'); await press(f, '�
 await press(f, '老地方'); await act(f, '訊息串'); await f.locator('.lkc-th .lk-in').fill('我坐捷運過去'); await f.locator('.lkc-th .lk-send').click(); await f.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); await shut();
 await g.locator('.lkc-thread', { hasText: '1 則回覆' }).waitFor(); await g.locator('.lkc-note', { hasText: '1 則新回覆' }).click(); await g.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); assert.ok(!(await last(A)).some((m) => m.body === '我坐捷運過去')); assert.equal(await g.locator('.lkc-th.cr-room .lk-msg.cr-row .xp-bub').count(), 2, '訊息串跟聊天室同一套氣泡');
 await g.evaluate(() => window.WarmthLinkExt.over.close(true));
+// 串裡最上面那一則屬於主聊天室：在那裡引用、多選，先回到聊天室，看得到輸入列上的引用、上面的「已選 1 則」
+for (const [label, look, off] of [['引用', '[data-a="cancel-reply"]', '[data-a="cancel-reply"]'], ['多選', '.lkc-pickhead', '.lkc-pickhead button']]) {
+  await f.locator('.lkc-thread').first().click(); await f.locator('.lkc-th .lk-msg', { hasText: '捷運' }).waitFor(); await press(f, '老地方'); await act(f, label); await f.locator('.lkc-th').waitFor({ state: 'detached' }); await f.locator(look, { hasText: label === '引用' ? '老地方' : '1 則' }).waitFor(); await f.click(off);
+}
 
 // 靜音傳送、定時傳送、送不出去說原因
 const hold = async () => { await f.locator('.so-menu').waitFor({ state: 'detached' }); await f.locator('#lkmain .lk-send').click({ button: 'right' }); await f.waitForSelector('.so-menu'); };
@@ -90,6 +94,8 @@ await B.rpc('unblock', { p_user: A.me.id }); await befriend(A, B); await h.evalu
 // 還在打開時就離開、去看別的頁：之後才失敗，不能把正在看的那一頁關掉；再點進來照樣打得開
 const late = (await A.rpc('group_create', { p_name: '晚點到', p_ids: [B.me.id] })).room, slow = async (r) => { await sleep(2500); await r.abort('failed').catch(() => {}); }, at = () => B.p.evaluate(() => window.WarmthOS.current); await B.p.route(/rpc\/warmth_link_messages$/, slow);
 await B.nav('Link.html#room=' + late); await sleep(700); await B.p.evaluate(() => window.WarmthOS.home()); await sleep(500); await B.nav('Diary.dc.html'); await until(async () => await at() === 'Diary', '看別的頁'); await sleep(3500); assert.equal(await at(), 'Diary'); await B.p.unroute(/rpc\/warmth_link_messages$/, slow); await B.p.evaluate(() => window.WarmthOS.home()); await sleep(500); await again(B, late);
+// 外殼把收起來的聊天留著重用：裡面換過人（點了別人的橫幅、在聊天裡換過去），再點原本那一個，出來的要是原本那一個
+for (const swap of [() => again(B, room), () => B.frame('Link.html').evaluate((r) => window.WarmthLinkExt.openRoom(r), room)]) { await swap(); await sleep(400); await B.p.evaluate(() => window.WarmthOS.home()); await sleep(900); await again(B, late); }
 const club = (await A.rpc('group_create', { p_name: '讀書會', p_ids: [B.me.id] })).room; await again(B, club); await A.rpc('remove', { p_room: club, p_user: B.me.id }); await told(B, '你已不在「讀書會」'); await A.rpc('invite', { p_room: club, p_ids: [B.me.id] }); const w = await again(B, club);
 // 在群裡把一位成員加入黑名單：他說過的話馬上收起來（這台留著的那份也是），之後說的也看不到；群還開著
 const put = (t) => A.rpc('send', { p_room: club, p_kind: 'text', p_body: t, p_meta: {}, p_client_id: 'club-' + t }), kept = () => w.evaluate(async (id) => JSON.stringify((await (await import('./social/last.mjs')).last.room(id))?.msgs || null), club); await put('下週見'); await sees(w, '下週見'); await until(async () => (await kept()).includes('下週見'), '這台留了一份');

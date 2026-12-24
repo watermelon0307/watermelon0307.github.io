@@ -25,4 +25,17 @@ const id = await f.evaluate(async () => { const { den } = await import('/os/den/
 assert.equal(await g.evaluate(async (id) => { const { den } = await import('/os/den/store.mjs'); return den.open({ id }).catch((e) => e.code); }, id), null); console.log('✓ 收回之後對方打不開');
 await a.ctx.setOffline(true); await top(f, '.dn-row', { hasText: '自己打的作品' }).click(); await sleep(350); await top(f, '.dn-states button', { hasText: '已看完' }).click(); await sleep(250); await back(); assert.deepEqual(await three(f), [3, 0, 0]); await a.ctx.setOffline(false);
 assert.equal(await f.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); for (let n = 0; n < 30 && (den.state !== 'ok' || den.waiting); n++) await new Promise((r) => setTimeout(r, 400)); return den.state; }), 'ok'); console.log('✓ 離線改的，連上線補同步');
-assert.deepEqual([a.errors, b.errors], [[], []]); await done();
+
+// 全新的裝置（同一個帳號）：連不上的時候先加了兩部、開了周邊，連上之後和帳號裡本來的合成一份，兩邊的東西都在
+const ok = (fr) => fr.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); den.sync(); for (let n = 0; n < 60 && (den.state !== 'ok' || den.waiting); n++) await new Promise((r) => setTimeout(r, 300)); return den.state; });
+const sum = (fr) => fr.evaluate(async () => { const { den } = await import('/os/den/store.mjs'); return { lists: den.lists().map((l) => l.title + ' ' + l.n).sort(), who: Object.fromEntries(den.items(null).map((i) => [i.title, i.state])) }; });
+await f.evaluate(async () => { const { den, home } = await import('/os/den/made.mjs'), g = await home('goods'); await den.put({ list: g.id, title: '舊徽章', state: 'done' }); await den.putList({ kind: 'goods', title: '周邊收藏 2' }); await den.put({ list: den.main().id, title: '葬送的芙莉蓮', cat: 'anime', state: 'want', note: '朋友推薦' }); }); assert.equal(await ok(f), 'ok'); const had = await f.evaluate(async () => (await import('/os/den/store.mjs')).den.main().n);
+const p = { ...a, nick: 'Haru 的平板' }; await open(p, { seed }); p.cut(true); await p.nav('Profile.html#library'); const t = p.frame('Profile.html'); await t.locator('.dn-first').click({ timeout: 15000 }); await sleep(500);
+const add = async (x) => { await top(t, '.so-find input').fill(x); await top(t, '.dn-plus').first().click(); await sleep(250); }; await add('鬼滅之刃'); await add('葬送的芙莉蓮');
+const old = await t.evaluate(async () => { const { den, home } = await import('/os/den/made.mjs'), g = await home('goods'); await den.put({ list: g.id, title: '離線買的', state: 'done' }); return [den.main().id, g.id]; });
+p.cut(false); await t.evaluate(() => dispatchEvent(new Event('online'))); await sleep(400); assert.equal(await ok(t), 'ok'); await top(t, '.so-find input').fill('孤獨搖滾！'); await top(t, '.dn-st', { hasText: '已看完' }).waitFor(); await add('命運石之門');   // 新增那一頁一直開著：認得帳號裡本來有的，也能繼續加
+let s = await sum(t); assert.deepEqual(s.lists, ['周邊收藏 2', '周邊收藏 2 0', '我的二次元坑單 ' + (had + 2)].sort(), JSON.stringify(s.lists));
+assert.equal(s.who['鬼滅之刃'], 'done'); assert.equal(s.who['命運石之門'], 'done'); assert.equal(s.who['葬送的芙莉蓮'], 'done'); assert.ok(s.who['舊徽章'] && s.who['離線買的']);
+await a.rpc('den_push', { p_lists: [], p_items: [{ id: crypto.randomUUID(), list: old[1], key: '', kt: 1000, born: 1000, v: { title: '晚到的', state: 'done' }, t: { title: 1000, state: 1000, list: 1000 } }] });   // 別台併掉之後才送進舊的那一份
+await ok(t); assert.ok((await sum(t)).who['晚到的']); await ok(t); await ok(f); s = await sum(t); assert.deepEqual(await sum(f), s); console.log('✓ 新裝置離線先寫的：連上之後合成一份，兩邊的都在，開著的那一頁繼續用');
+assert.deepEqual([a.errors, b.errors, p.errors], [[], [], []]); await done();

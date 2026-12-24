@@ -52,14 +52,46 @@ export const waits = (row) => { for (const _ in row.d) return true; return false
 export const isGone = (row) => { if (row.v.gone !== true) return false; const at = row.t.gone || 0; for (const k in row.t) if (k !== 'gone' && row.t[k] > at) return false; return true; };
 /** 全部欄位重新送（伺服器沒有這一列了） */
 export const resend = (row) => ({ ...row, no: undefined, d: Object.fromEntries(Object.keys(row.t).map((k) => [k, 1])) });
-/** 兩份「動漫作品坑單」要合成一份（沒登入時先寫了一份，帳號裡本來就有一份）：把 from 的搬進 to。
-    同一部作品留舊的那一列、空的欄位用另一列補上。回傳 { move:[要改 list 的], fill:[[列, 補的欄位]], drop:[多出來的] } */
-export function join(to, from) {
-  const have = new Map(to.filter((x) => x.key).map((x) => [x.key + '|' + (x.v.title || ''), x])), move = [], fill = [], drop = [];
-  for (const x of from) {
-    const y = x.key && have.get(x.key + '|' + (x.v.title || '')); if (!y) { move.push(x); continue; }
-    const p = {}; for (const [k, val] of Object.entries(x.v)) if (y.v[k] == null && k !== 'gone') p[k] = val;
-    if (Object.keys(p).length) fill.push([y, p]); drop.push(x);
+/** 加作品時自動帶進來的資料：本來那一列有的就不動 */
+const LEAVE = new Set(['title', 'cat', 'sub', 'topic', 'series', 'year', 'ord']);
+/** 同一部作品有兩列（兩台裝置各記了一次）：y 留下，要補哪些欄位。自己選的（狀態、評分、日期…）後改的算數，寫的字、標籤、版本兩邊都留；
+    待確認不會蓋掉選過的狀態，只要有一邊不公開就是不公開 */
+export function blend(y, x) {
+  const p = {}, late = (k) => (x.t[k] || 0) > (y.t[k] || 0), more = (k, all) => { if (all.length > y.v[k].length) p[k] = all; };
+  for (const [k, val] of Object.entries(x.v)) {
+    const old = y.v[k]; if (k === 'gone' || same(old, val)) continue;
+    if (old == null) p[k] = val; else if (LEAVE.has(k)) continue;
+    else if (k === 'hide') { if (val) p[k] = true; } else if (k === 'times') { if (val > old) p[k] = val; }
+    else if (k === 'tags' || k === 'alt') more(k, [...new Set([...old, ...val])].slice(0, 16));
+    else if (k === 'vers') more(k, [...old, ...val.filter((a) => !old.some((b) => (a.name || '') === (b.name || '') && a.cat === b.cat))].slice(0, 24));
+    else if (k === 'note') { if (!old.includes(val)) p[k] = val.includes(old) ? val : [...old + '\n' + val].slice(0, 1000).join(''); }
+    else if (k === 'state' ? val !== 'wait' && (old === 'wait' || late(k)) : late(k)) p[k] = val;
   }
-  return { move, fill, drop };
+  return p;
+}
+const workOf = (x) => x.key && x.key + '|' + (x.v.title || '');
+/** 兩份坑單要合成一份（全新的裝置或還沒登入時先寫了一份，帳號裡本來就有一份）：把 from 的搬進 to。
+    keyOf 說哪兩列是同一個（預設同一部作品），回空字串就是不比對、整批搬過去。
+    回傳 { move:[要改 list 的], fill:[[列, 補的欄位]], drop:[多出來的], as:多出來的編號 → 留下的編號 } */
+export function join(to, from, keyOf = workOf) {
+  const have = new Map(to.filter(keyOf).map((x) => [keyOf(x), x])), move = [], fill = [], drop = [], as = new Map();
+  for (const x of from) {
+    const y = keyOf(x) && have.get(keyOf(x)); if (!y) { move.push(x); continue; }
+    const p = blend(y, x); if (Object.keys(p).length) fill.push([y, p]); drop.push(x); as.set(x.id, y.id);
+  }
+  return { move, fill, drop, as };
+}
+const IDS = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
+/** 這一列裡提到的編號換成新的（圖片補傳之後、同一筆合起來之後）。回傳要改的欄位 */
+export function relink(row, as) {
+  const p = {}; for (const [k, val] of Object.entries(row.v)) { if (val == null || typeof val !== 'object' && typeof val !== 'string') continue; const s = JSON.stringify(val), n = s.replace(IDS, (id) => as.get(id) || id); if (n !== s) p[k] = JSON.parse(n); }
+  return p;
+}
+const OWN = new Set(['x.home', 'x.into', 'x.shut']);   // 跟著那一份走的記號，不搬
+/** 多出來的那一份坑單自己的設定（說明、預算、匯率、自己加的欄位…）也不能跟著不見。留下的那一份已經給別人看的話，搬過來的欄位先不公開 */
+export function joinList(to, from) {
+  const p = {}, had = new Set((to.v.fields || []).map((f) => f.id)), more = (from.v.fields || []).filter((f) => !had.has(f.id)), shut = new Set(from.v.priv || []), open = (to.see && to.see !== 'me') || to.code;
+  for (const [k, val] of Object.entries(from.v)) if (!OWN.has(k) && (k === 'note' || k === 'cover' || k.startsWith('x.')) && !same(to.v[k], val) && (to.v[k] == null || (from.t[k] || 0) > (to.t[k] || 0))) p[k] = val;
+  if (more.length) { p.fields = [...(to.v.fields || []), ...more].slice(0, 30); const priv = more.map((f) => 'f.' + f.id).filter((k) => open || shut.has(k)); if (priv.length) p.priv = [...new Set([...(to.v.priv || []), ...priv])]; }
+  return p;
 }

@@ -114,7 +114,7 @@ export function openNest(stage, o = {}) {
     };
     const ADD = { now: () => den.needMain().then((l) => go(stage, 'list', { id: l.id })), shelf: () => import('./addworks.mjs').then(async (m) => m.openAddWorks(stage, { list: (await den.needMain()).id })), oshi: () => import('./oshi-edit.mjs').then((m) => m.openEdit(stage, { state: 'in' })), cabinet: () => import('./goods.mjs').then((m) => m.openEdit(stage)), ticket: act.tickets, oc: () => import('./oc-edit.mjs').then((m) => m.openEdit(stage)), music: act.music, notice: act.notice, mates: act.mates };
     v.draw(() => {
-      if (!ready) return err ? broken(err, load) : waiting();
+      if (!ready || den.fresh) return err ? broken(err, load) : waiting();
       const r = room(), W = inner(v), main = den.main(), works = main ? den.items(main.id, { sort: 'at' }).filter((i) => i.state !== 'wait') : [], who = me();
       const d = { now: works.filter((i) => READING.includes(i.state)), books: works.filter((i) => i.state !== 'want'), count: works.length, oshi: people().filter((p) => !['out', 'fade'].includes(p.state)), goods: goods().filter((g) => !gone(g) && g.state === 'done'), tickets: pieces('ticket').sort((a, b) => b.at - a.at), ocs: ocs(), mates: notes.length, friends };
       if (!d.books.length) d.books = works; const parts = r.parts.filter((p) => !p.off), none = parts.filter((p) => !WALL[p.t].say(d, p) && !(p.t === 'now' && !works.length));

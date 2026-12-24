@@ -30,7 +30,7 @@ function home(app) {
     const failed = oops(app, () => v.redraw());
     v.right(app.more(() => [{ icon: 'mail-open', label: '開信動畫', sub: prefs.peek(MOTION) === 'off' ? '已關閉' : '已開啟', run: () => { prefs.set(MOTION, prefs.peek(MOTION) === 'off' ? null : 'off'); app.toast(prefs.peek(MOTION) === 'off' ? '開信動畫已關閉' : '開信動畫已開啟'); } }]));
     const info = (x) => { const mine = x.author === app.me && !locked(app), l = app.stage.sheet({ title: x.title || '給以後的我們', body: h('dl.ca-info', h('div', h('dt', '寫信的人'), h('dd', name(who(app, x.author)))), h('div', h('dt', '封好'), h('dd.mk-num', dots(x.made))), h('div', h('dt', '打開'), h('dd.mk-num', dots(x.opens)))),
-      foot: mine ? [btn('刪除這封信', async () => { l.close(); if (!await app.stage.confirm({ title: '刪除這封信？', text: '沒有人看過裡面寫了什麼。30 天內可以復原。', ok: '刪除', danger: true })) return; try { await s.drop(x.id); app.toast('已刪除', { action: { label: '復原', run: () => s.restore(x.id).catch(failed) } }); } catch (e) { failed(e); } }, { kind: 'bad' })] : null }); };
+      foot: locked(app) ? null : [mine && btn('刪除這封信', async () => { l.close(); if (!await app.stage.confirm({ title: '刪除這封信？', text: '沒有人看過裡面寫了什麼。30 天內可以復原。', ok: '刪除', danger: true })) return; try { await s.drop(x.id); app.toast('已刪除', { action: { label: '復原', run: () => s.restore(x.id).catch(failed) } }); } catch (e) { failed(e); } }, { kind: 'bad' }), btn('發到聊天', () => { l.close(); app.share(x).catch(failed); })].filter(Boolean) }); };
     v.draw(() => {
       v.title('時間膠囊', { sub: away(app) ? '離線' : app.room.title });
       const all = s.list('capsule'), wait = all.filter(shut).sort((a, b) => a.opens - b.opens), here = all.filter((x) => !shut(x) && !myMark(x, 'seen')).sort((a, b) => a.opens - b.opens), read = all.filter((x) => !shut(x) && myMark(x, 'seen')).sort((a, b) => b.opens - a.opens), off = locked(app);
@@ -72,7 +72,7 @@ async function compose(app) {
           const pics = await shots.up(app.room.id); if (rec && !rec.id) { const { putBlob } = await import('../social/media.mjs'); rec.id = await putBlob(app.room.id, rec.data, '錄音'); }
           const p = app.store.add('capsule', { title: f.title.trim() || '給以後的我們', body: f.body.trim(), opens, data: { wax: f.wax, pics: pics.length ? pics : null, voice: rec ? { id: rec.id, secs: rec.secs, wave: rec.wave } : null } }); await p;
           for (const id of [...pics, rec?.id]) if (id) vault.del('blob', id);   // 這台裝置也不留
-          sent = true; box.set(null); v.close(); letterView.close(); app.toast('封好了');
+          sent = true; box.set(null); v.close(); letterView.close(); app.toast('封好了', { action: { label: '發到聊天', run: () => app.share(app.store.get(p.id) || { id: p.id }).catch(oops(app)) } });
         } catch (e) { oops(app, () => v.redraw())(e); }
       });
       v.foot(btn('封起來', go, { kind: 'main' }));

@@ -42,6 +42,15 @@ export function pair(works, a, b) {
   o.gap.sort((p, q) => q.d - p.d); o.close.sort((p, q) => q.x + q.y - p.x - p.y); return o;
 }
 
+/** 帶去聊天問 AI 的一段話：先說要什麼，再列作品名。AI 一則最多讀 300 字，放不下的作品就不列 */
+export function askAI(kind, S, name) {
+  const both = S.both.length ? ['都入坑', S.both] : ['最多人入坑', S.most], want = S.want.length ? ['都想看', S.want] : ['最多人想看', S.wants], rest = ['坑單上有', S.all];   // 跟畫面上的說法一樣
+  const lists = kind === 'next' ? (both[1].length + want[1].length ? [both, want] : [rest]) : [both[1].length ? both : rest];
+  let out = '@' + name + ' ' + { next: '推薦下一部適合我們一起看的，說一下為什麼。', talk: '挑一部跟我們聊聊，先不要劇透。', quiz: '挑一部出一題猜番，給三個線索，先別說答案。' }[kind];
+  lists.forEach(([label, l], i) => { const room = Math.floor((300 - out.length) / (lists.length - i)); let part = '\n' + label + '：', n = 0; for (const w of l) { const t = '《' + w.title + '》'; if (part.length + t.length > room) break; part += t; n++; } if (n) out += part; });
+  return out;
+}
+
 /** 我坑單裡的一筆 → 分享出去的樣子。評分只有打開「附上評分」才給 */
 export const packItem = (i, rated) => ({ k: i.key, t: i.title, c: i.cat || undefined, s: i.state, ...(i.progress?.n || i.progress?.of ? { n: i.progress.n || 0, ...(i.progress.of ? { of: i.progress.of } : {}) } : {}), ...(rated && i.score != null ? { r: i.score } : {}) });
 /** 已經分享的跟坑單現在的差在哪：{ put:[…], off:[鍵…] }。坑單裡刪掉、收起來的就一起收回 */

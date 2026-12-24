@@ -13,6 +13,7 @@
 //   app.share(item, title)  發一張卡片到聊天    app.more(items) 右上角的「⋯」
 //   app.config / app.setConfig(patch)  這個聊天室對這個小程式的設定（管理者才能改）
 //   app.on(off) 關掉小程式時要停的東西
+//   app.host.chat  從聊天室開的才有（獨立頁沒有）：say(一段話) 放進輸入框給使用者自己送 · paused() 還有人沒同意 AI 讀 · invite() 邀請 AI
 import { h, icon, btn, iconBtn, row, list, section, empty, waiting, broken, avatars, time, name } from '../social/kit.mjs';
 import { rpc, uid, pid, uuid, cache } from '../social/net.mjs';
 import { vault } from '../social/media.mjs';

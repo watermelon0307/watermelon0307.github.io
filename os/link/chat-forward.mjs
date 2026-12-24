@@ -26,7 +26,7 @@ export default function (X) {
   X.menu(({ C, m, push }) => {
     if (!CAN.includes(m.kind)) return;
     push('轉發', () => forward([m]), { id: 'forward', icon: 'forward' });
-    if (m.room === C.id) push('多選', () => start(C, m), { id: 'pick', icon: 'list-checks' });
+    if (m.room === C.id) push('多選', async () => { if (await X.uncover(C, m)) start(C, m); }, { id: 'pick', icon: 'list-checks' });
   });
 
   // ---------- 多選 ----------

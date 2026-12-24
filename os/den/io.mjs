@@ -5,7 +5,7 @@ import { waiting, css } from '../social/kit.mjs';
 import { save, shrink } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
 import { den } from './store.mjs';
-import { catName, kindOf, stateName } from './kinds.mjs';
+import { catName, stateName } from './kinds.mjs';
 import { seriesName } from './works.mjs';
 import { csv, MORE } from './formats.mjs';
 await css(import.meta.url, './den.css');
@@ -44,9 +44,9 @@ async function anima() {
 const ask = (db, s, k) => new Promise((ok) => { try { const q = db.transaction(s).objectStore(s).get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } });
 export async function oldGoods() { try { const db = await anima(); if (!db) return []; let x = await ask(db, 'kv', 'items'); db.close(); if (typeof x === 'string') x = JSON.parse(x); const had = new Set(den.items(null).map((i) => i.x.src).filter(Boolean)); return (Array.isArray(x) ? x : []).filter((g) => g?.name && !had.has('anima:' + g.id)); } catch { return []; } }
 export async function bring(stage, old, v) {
-  const s = stage.sheet({ title: '帶入中', body: () => waiting('0 / ' + old.length) }), K = kindOf('goods'), db = await anima(); let n = 0;
+  const s = stage.sheet({ title: '帶入中', body: () => waiting('0 / ' + old.length) }), db = await anima(); let n = 0;
   try {
-    const l = den.lists({ kind: 'goods' })[0] || await den.putList({ kind: 'goods', title: K.name, fields: K.fields }), ST = { 已收藏: 'done', 願望清單: 'want', 預購中: 'hold', 待到貨: 'doing', 已交換: 'out', 已轉讓: 'out' }, TY = { 吧唧: '徽章' };
+    const l = await (await import('./made.mjs')).home('goods'), ST = { 已收藏: 'done', 願望清單: 'want', 預購中: 'hold', 待到貨: 'doing', 已交換: 'out', 已轉讓: 'out' }, TY = { 吧唧: '徽章' };
     const add = [];
     for (const g of old) {
       let cover = null; const raw = g.imgs?.[0] && db ? await ask(db, 'img', g.imgs[0]) : null; if (raw) { try { cover = await den.saveImage((await shrink(raw, { side: 900, bytes: 260000 })).data); } catch { /* 這張圖帶不過來，其他照樣 */ } }

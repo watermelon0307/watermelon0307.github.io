@@ -97,7 +97,7 @@ end $$;
 
 /* ---------- 次數與份量 ---------- */
 -- 跟 20270109 的一樣，差別是記法：一分鐘 900 次以前是 900 列，一個帳號光是計次一天就能寫幾百 MB。現在上限大的，同一小段時間（期限的二十分之一）
--- 併成一列、n 是次數；上限小的還是一次一列。過期的在下次用到時清掉，再也沒用到的由每天的 __base_sweep 清
+-- 併成一列、n 是次數；上限小的還是一次一列。過了期限的在下次用到時清掉，再也沒用到的由每天的 __base_sweep 清
 alter table public.warmth_link_rate add column if not exists n bigint not null default 1;
 create or replace function public.warmth_link__hit(p_me uuid, p_what text, p_max integer, p_span interval, p_msg text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
@@ -110,7 +110,7 @@ begin
     update public.warmth_link_rate set n = n + 1 where ctid = (select r.ctid from public.warmth_link_rate r where r.user_id = p_me and r.what = p_what and r.at > t - p_span / 20 order by r.at desc limit 1);
     if found then return; end if;
   end if;
-  delete from public.warmth_link_rate where user_id = p_me and what = p_what and at < t - greatest(p_span, interval '2 days');
+  delete from public.warmth_link_rate where user_id = p_me and what = p_what and at <= t - p_span;   -- 每種次數只有一種期限（space-abuse 會檢查）。以前留兩天：同一件事整天每幾秒做一次，光是計次就幾百 MB
   insert into public.warmth_link_rate(user_id, what, at) values (p_me, p_what, t);
 end $$;
 
@@ -133,6 +133,7 @@ begin
       kept := octet_length(new::text) - octet_length(old::text);
       if tg_nargs > 0 then if old.gone is null and new.gone is not null then kept := kept - 100; end if; end if;   -- 坑單的刪除是在同一列記一筆「刪掉了」
       kept := greatest(kept, 0); wrote := greatest(size / 2, kept);
+    elsif tg_argv[0] = 'over' then kept := 0; wrote := size / 2;   -- 每次都蓋掉同一列（草稿）：留下來的永遠只有一份
     end if;
   end if;
   a := floor(wrote / 8192.0 + r); b := floor(kept / 8192.0 + r);
@@ -294,7 +295,8 @@ declare good uuid[];
 begin
   select coalesce(array_agg(f.id), '{}') into good from public.warmth_link_media f where f.id = any (coalesce(p_ids, '{}')) and f.owner = p_me and f.have = f.parts;
   delete from public.warmth_link_media_uses where ref = p_ref and not media = any (good);
-  insert into public.warmth_link_media_uses(media, ref) select x, p_ref from unnest(good) x on conflict do nothing;
+  insert into public.warmth_link_media_uses(media, ref) select x, p_ref from unnest(good) x
+    where not exists (select from public.warmth_link_media_uses u where u.media = x and u.ref = p_ref) on conflict do nothing;   -- 登記過的不再寫一次：每一列都要秤重（20270505）
   return good;
 end $$;
 

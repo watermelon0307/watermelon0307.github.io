@@ -60,7 +60,7 @@ export default {
         const night = toneOf(data(), n) === 'night'; v.el.classList.toggle('edit', edit); v.el.classList.toggle('dark', night); setTimeout(() => { scene.draw(); faces(); });
         if (!r) {
           v.title('共享空間'); v.right(app.more([], { share: null, home: true })); v.foot(!lk && btn('住進這一間', app.run(async () => { await s.add('room', { title: LOOKS[pickLook].name, data: LOOKS[pickLook].data }); }), { kind: 'main', block: true }));
-          return [scene.el, h('div.mnt-pane', { key: 'first' }, lockBar(app), lk ? h('div.mpt-now', h('h2', '還沒有人住進來')) : [h('div.mpt-now', h('h2', '選一間當起點'), h('p', '家具之後都能搬')), h('div.mnt-looks', LOOKS.map((l, i) => lookCard(l.name, l.data, () => { pickLook = i; scene.reset(); v.redraw(); }, i === pickLook)))])];
+          return [scene.el, h('div.mnt-pane', { key: 'first' }, lockBar(app), lk ? h('div.mpt-now', h('h2', '還沒有布置過')) : [h('div.mpt-now', h('h2', '選一間當起點'), h('p', '家具之後都能搬')), h('div.mnt-looks', LOOKS.map((l, i) => lookCard(l.name, l.data, () => { pickLook = i; scene.reset(); v.redraw(); }, i === pickLook)))])];
         }
         if (edit) { v.title(r.title || '共享空間', {}); v.right([iconBtn('undo', '復原', () => { const p = undo.pop(); if (p) { put(p, true); sel = null; v.redraw(); } }, { disabled: !undo.length }), btn('完成', () => { edit = false; sel = null; tint = false; undo = []; live?.say(null); v.redraw(); }, { small: true, kind: 'soft' })]); v.foot(null); return [scene.el, h('div.mnt-tray', { key: 'tray' }, tray())]; }
         const l = people(), seen = s.list('visit', { where: (x) => x.slot === 'step' && x.author !== me, sort: (a, b) => b.changed - a.changed })[0], notes = s.list('visit', { where: (x) => x.slot === 'note', sort: (a, b) => b.made - a.made });

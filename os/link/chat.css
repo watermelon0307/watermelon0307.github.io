@@ -61,8 +61,15 @@
 .lkc-note > .so-i { flex: none; margin-right: 12px; color: var(--ink3); } .lkc-note > .so-ib { color: var(--ink2); }
 #lkroot .lk-strip { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 16px 2px; text-align: left; background: var(--solid); box-shadow: inset 0 1px 0 var(--line); }
 .lk-strip > span { flex: 1; min-width: 0; padding-left: 11px; border-left: 2.5px solid var(--acc-fill); } .lk-strip b { display: block; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--sel); } .lk-strip small { display: block; font-size: 13px; line-height: 1.45; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#lkroot .lk-strip svg { width: 18px; height: 18px; color: var(--ink3); }
+#lkroot :is(.lk-strip, .lk-direct) svg { width: 18px; height: 18px; color: var(--ink3); }
 .lk-strip:not([hidden]) ~ .lk-comp { box-shadow: none; }
+/* 點名角色那一列跟引用那一列是同一種：貼著輸入列、同一個底色，疊在一起像一塊 */
+#lkroot .lk-direct { width: 100%; min-height: 50px; margin: 0; padding: 6px 16px 2px; gap: 12px; border-radius: 0; background: var(--solid); box-shadow: inset 0 1px 0 var(--line); }
+#lkroot .lk-direct > span { padding-left: 13.5px; } #lkroot .lk-direct strong { font-size: 12px; line-height: 1.5; color: var(--sel); } #lkroot .lk-direct small { font-size: 13px; }
+#lkroot .lk-direct.invalid { outline: none; } #lkroot .lk-direct.invalid strong { color: var(--bad, #b3363f); }
+.lk-strip:not([hidden]) + .lk-direct { box-shadow: none !important; padding-top: 2px !important; }
+html.wos-wide #lkroot :is(.lk-strip, .lk-direct) { max-width: none; margin-inline: 0; padding-inline: max(16px, calc((100% - 720px) / 2 + 16px)); }
+#lkroot small.lk-directed { border-radius: 10px; padding: 6px 10px; font-size: 12.5px; background: var(--surface2); }
 #lkroot .lkc-later { flex: none; align-self: center; display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; font-size: 13px; color: var(--ink2); } .lkc-later .so-i { color: var(--ink3); } #lkroot .lkc-later.bad, .lkc-later.bad .so-i { color: var(--bad); }
 .lkc-inbox { position: relative; min-width: 0; }
 #lkroot .lkc-inbox > .lkc-quick { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; place-items: center; color: var(--ink3); }

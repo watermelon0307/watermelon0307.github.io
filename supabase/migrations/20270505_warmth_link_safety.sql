@@ -543,7 +543,7 @@ do $$ declare r record; begin
   for r in select * from (values
     ('warmth_link_messages', 'insert or update of body, meta', $w$new.kind <> 'system' and new.recalled_at is null$w$),
     ('warmth_link_thumbs', 'insert', ''), ('warmth_friend_assets', 'insert', ''), ('warmth_link_copies', 'insert', ''), ('warmth_link_bundle_rows', 'insert', ''), ('warmth_link_later', 'insert', ''),
-    ('warmth_link_media_parts', 'insert', ''), ('warmth_link_prefs', 'insert or update of value', ''), ('warmth_link_guests', 'insert', ''),
+    ('warmth_link_media_parts', 'insert', ''), ('warmth_link_media_uses', 'insert', ''), ('warmth_link_prefs', 'insert or update of value', ''), ('warmth_link_guests', 'insert', ''),
     ('warmth_link_profiles', 'update of avatar', 'new.avatar is distinct from old.avatar'), ('warmth_link_rooms', 'insert or update of avatar, was', 'new.avatar is not null or pg_column_size(new.was) > 4000'),
     ('warmth_link_moments', 'insert or update of body, data', ''), ('warmth_link_moment_comments', 'insert', ''), ('warmth_link_yearbooks', 'insert', ''), ('warmth_link_asks', 'insert', ''),
     ('warmth_link_joints', 'insert or update of body', ''), ('warmth_link_joint_people', 'update of body, media', ''),
@@ -556,10 +556,16 @@ do $$ declare r record; begin
     ('warmth_mini_items', 'insert or update of title, body, data, vault', 'not new.gone'), ('warmth_mini_past', 'insert', ''), ('warmth_mini_marks', 'insert or update of value', ''), ('warmth_mini_apps', 'insert or update of config', ''),
     ('warmth_mini_blobs', 'insert', ''), ('warmth_mini_thumbs', 'insert', ''), ('warmth_mini_file_parts', 'insert', ''), ('warmth_mini_programs', 'insert', ''),
     ('warmth_draw_ink', 'insert', ''), ('warmth_draw_here', 'insert or update of live', 'new.live is not null'), ('warmth_study_tries', 'insert', ''),
-    ('warmth_link_homes', 'insert or update of draft, pub', ''), ('warmth_link_works', 'insert or update of body, prog, src', ''), ('warmth_link_home_notes', 'insert', '')
-  ) x(t, ev, cond) where to_regclass('public.' || x.t) is not null loop
-    execute format('drop trigger if exists warmth_weigh on public.%I', r.t);
-    execute format('create trigger warmth_weigh before %s on public.%I for each row %s execute function public.warmth_link__weigh(%s)', r.ev, r.t, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, case when r.t like '%\_den\_%' then '''gone''' else '' end);
+    ('warmth_link_homes', 'insert or update of draft, pub', ''), ('warmth_link_works', 'insert or update of body, prog, src', ''), ('warmth_link_home_notes', 'insert', ''),
+    -- 一起玩（20270117）：一個人就能開五個房間、請角色坐滿、每一頁都自己交，一個房間幾百 MB，不到一小時就塞滿。時間到自動補交的（auto）、系統的話不算：那是誰的畫面剛好先問到，就由誰寫進去
+    ('warmth_link_party_pages', 'insert', 'not new.auto'), ('warmth_link_party_drafts', 'insert', ''), ('warmth_link_party_ops', 'insert', ''), ('warmth_link_party_fx', 'insert', ''),
+    ('warmth_link_party_chat', 'insert', $w$new.kind in ('chat', 'guess', 'known', 'line')$w$), ('warmth_link_party_seats', 'insert or update of ai', 'new.ai is not null'), ('warmth_link_party_rooms', 'insert or update of cfg', ''),
+    -- 早就上線的跑團、電台、雙人小遊戲、共同創作（202701xx）：每一步都留一份、從來不清。跑團的存檔點一份可以到 70 KB、一分鐘 90 份，一個人不到一個半小時就塞滿
+    ('warmth_table_private.saves', 'insert', ''), ('warmth_table_private.ledger', 'insert', ''), ('warmth_table_private.games', 'insert', ''), ('warmth_table_private.notes', 'insert or update of body', ''), ('warmth_table_private.editions', 'insert', ''),
+    ('warmth_air_private.entries', 'insert', ''), ('warmth_air_private.productions', 'insert', ''), ('warmth_play_private.actions', 'insert', ''), ('warmth_studio_private.projects', 'insert', ''), ('warmth_studio_private.edits', 'insert', ''), ('warmth_studio_private.takes', 'insert', '')
+  ) x(t, ev, cond) cross join lateral to_regclass(case when x.t like '%.%' then x.t else 'public.' || x.t end) tab where tab is not null loop
+    execute format('drop trigger if exists warmth_weigh on %s', r.tab);
+    execute format('create trigger warmth_weigh before %s on %s for each row %s execute function public.warmth_link__weigh(%s)', r.ev, r.tab, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, case when r.t like '%\_den\_%' then '''gone''' when r.t like '%\_drafts' then '''over''' else '' end);
   end loop;
   -- 刪一整張表格、改讀到哪裡，一次會重寫好幾千列
   drop trigger if exists warmth_weigh_row on public.warmth_mini_items;

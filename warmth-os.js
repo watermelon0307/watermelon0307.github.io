@@ -1348,11 +1348,21 @@
   }
   function hideWin(w) { if (!w.el.classList.contains("warm")) setCover(w, true); w.el.classList.add("hid"); w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; if (w === wins[0]) syncDream(); }
   function resetWin(w) { stopAnims(w.el); stopAnims(w.shade); if (w.body) { stopAnims(w.body); w.body.style.transform = ""; } w.el.style.transform = ""; w.el.style.clipPath = ""; w.el.style.opacity = ""; w.el.style.borderRadius = ""; w.el.style.willChange = ""; w.shade.style.opacity = ""; }
+  // 這幾頁的 # 後面寫著是誰、哪個聊天室。裡面會換人：收起來留著重用、之後重新載入，都要認現在這一個，拿剛打開時的網址來比會開成別人的聊天
+  const WHO = new Set(["Link", "Social", "Profile", "Mini", "Moments"]);
+  function keepUrl(w) {
+    if (!WHO.has(w.page) || w.unloaded) return;
+    try {
+      const at = w.frame.contentWindow.location, u = new URL(w.url, OS_BASE);
+      if (at.pathname === u.pathname) { u.hash = at.hash; w.url = u.href; }
+    } catch { /* 讀不到就照原本的 */ }
+  }
   function discardFrame(w) {
     clearTimeout(w.loadT);
     clearTimeout(w.warmT);
     w.waiters.splice(0).forEach(done => done());
     if (w.unloaded) return;
+    keepUrl(w);
     w.unloaded=true;
     try {
       const frame=w.frame.contentWindow;
@@ -1393,6 +1403,7 @@
   const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
   function park(w) {
     if (!w || w === wins[0]) return;
+    keepUrl(w);
     if (NO_WARM.has(w.page) || !w.ready || w.unloaded) { removeWin(w); return; }
     const old = warm.get(w.page);
     if (old && old !== w) { warm.delete(w.page); removeWin(old); }
@@ -1420,6 +1431,7 @@
   // Preserve both lifecycle events so audio, drafts and callbacks still settle.
   const closing = new Map();
   function parkAfterTransition(w) {
+    keepUrl(w);
     const finish = (resume = false) => {
       clearTimeout(timer);
       closing.delete(w);
@@ -3092,7 +3104,7 @@
     if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile" || page === "Voice") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
-    if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp" || page === "Link" || page === "Social" || page === "Profile" || page === "Mini" || page === "Moments") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
+    if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp" || WHO.has(page)) into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
       u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));

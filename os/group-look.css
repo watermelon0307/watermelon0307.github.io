@@ -33,6 +33,7 @@
 :where(.gkr) :where(.cr-col) { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 :where(.gkr) :where(.cr-mine > .cr-col) { align-items: flex-end; }
 :where(.gkr) :where(.cr-av) { position: relative; width: 30px; height: 30px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; color: var(--c-ink-2); background: var(--c-fill-3); }
+:where(#groot .gkr) button:where(.cr-av) { font-size: 12.5px; font-weight: 700; color: var(--c-ink-2); background: var(--c-fill-3); }   /* 群聊的頭像是按鈕，group.css 的 button 歸零會蓋過上面那條：沒有頭像圖的人只剩一個字、沒有圓底 */
 :where(.gkr) :where(.cr-av > span:first-child) { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
 :where(.gkr) :where(.cr-their:not(.g-last) > .cr-av) { opacity: 0; }
 .gkr .cr-av:focus-visible { opacity: 1 !important; }
@@ -349,7 +350,7 @@ html.wos-wide #lkroot .lk-main.cr-room :is(.lk-notice, .lk-direct, .lk-panel > *
 #lkroot .gkr :is(.cr-top > button, .cr-inbar > button) { min-width: 44px; min-height: 44px; }
 #lkroot .gkr .cr-who h1 { margin: 0; padding: 0; }
 html[data-chat-style="onyx"] #lkroot .gkr .cr-who h1 { padding: 3px 24px 3px 14px; }   /* 這款的名字是一顆膠囊，壓在頭像下緣 */
-#lkroot .gkr .gk-gav .sf { display: grid; place-items: center; background: var(--c-fill-3); color: var(--c-ink); }
+#lkroot .gkr .gk-gav .sf { display: grid; place-items: center; background: linear-gradient(var(--c-fill-3), var(--c-fill-3)) var(--c-sheet); color: var(--c-ink); }   /* 底下墊一層不透明的紙：深色頂列（隨身機、紫晶）上的群組圖示才看得到 */
 #lkroot .gkr .cr-mine .cr-meav > .lk-av { font-weight: 700; }
 #lkroot .gkr :is(.gk-gav .sf, .cr-av) > :is(.lk-av, .lk-av img) { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; font-size: inherit; }
 :where(.gkr) :where(.cr-mine:not(.g-last) > .cr-meav) { opacity: 0; }
@@ -360,6 +361,13 @@ html[data-chat-style="onyx"] #lkroot .gkr .cr-who h1 { padding: 3px 24px 3px 14p
 #lkroot .gkr :is(.lk-notice, .lk-quote, .lk-directed) { color: var(--c-ink); background: var(--c-sheet); }
 html[data-chat-kit="syrup"] #lkroot .gkr #lk-chead > .cr-top ~ :is(.lk-notice, .lk-guests, .lk-direct) { position: relative; z-index: 9; }   /* 公告壓在滴下來的糖漿上，不是被蓋住 */
 html[data-chat-style="lace"] #lkroot .gkr #lk-chead > .cr-top + * { margin-top: 22px; }
+/* 名字很長時不要壓到框。液態：右邊只有一顆鈕，膠囊跟著名字變寬；淚滴的手畫圈上面比較窄 */
+html[data-chat-style="liquid"] #lkroot .gkr.cr-room .cr-top .cr-who > span:last-child { position: relative; min-width: 100px; max-width: 168px; }
+html[data-chat-style="liquid"] #lkroot .gkr.cr-room .cr-top .cr-who > span:last-child::before { left: -12px; right: -12px; top: -33px; width: auto; margin: 0; }
+html[data-chat-style="tears"] #lkroot .gkr.cr-room .cr-who > span:last-child { padding-inline: 47px 49px; }
+/* 這幾款的輸入框自己沒有底，框是外面那一條畫的：打字時不要再套一個直角的方框（私聊也沒有），底線加粗就好 */
+html:is([data-chat-style="letter"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="sprout"], [data-chat-style="tears"]) #lkroot .gkr textarea.cr-input:focus-visible { outline: 0; }
+html:is([data-chat-style="letter"], [data-chat-style="crystal"], [data-chat-style="bluefly"]) #lkroot .gkr textarea.cr-input:focus-visible { box-shadow: inset 0 -2px 0 var(--c-acc); }
 /* 藍窗的頂欄下面有一條工具列，好友聊天只有「聊天資訊」一顆：放回名字右邊，不空一整條 */
 html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top { flex-wrap: nowrap; background: var(--s-ttl) 0 0 / 100% 10px no-repeat, var(--s-cap) !important; }
 html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top .cr-who { flex: 1 1 0 !important; }
@@ -367,7 +375,7 @@ html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top .cr-video { 
 html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top .cr-video::after { content: none; }
 #lkroot .gkr .lk-notice { border-radius: var(--gk-r); box-shadow: var(--gk-ln); }
 #lkroot .gkr .lk-quote { border-radius: 8px; }
-#lkroot .gkr .lk-guest { background: var(--c-sheet); box-shadow: inset 0 0 0 1px var(--c-line-2); }
+#lkroot .gkr .lk-guest { border-radius: var(--gk-r); background: var(--c-sheet); box-shadow: var(--gk-ln); }   /* 帶進來的角色：跟旁邊那一條同樣的角與框，像素主題不會多出一顆圓的 */
 #lkroot .gkr .lk-who > span { font-size: 10.5px; color: inherit; opacity: .86; }
 #lkroot .gkr .lk-st.cr-meta { display: flex !important; flex-direction: row; align-items: center; gap: 4px; }
 #lkroot .gkr .lk-st.bad.cr-meta { display: flex !important; color: var(--c-bad); background: var(--c-sheet); border-radius: 12px; padding: 0 4px 0 10px; }

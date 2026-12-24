@@ -72,6 +72,9 @@ const whole = () => p.evaluate(async () => {
 const files = () => p.evaluate(async () => { const R = window.__ywIdbRaw; let n = 0; for (const { name } of await R.dbs.call(indexedDB)) if (name.startsWith('warmth-files')) { const db = await new Promise((ok, no) => { const r = R.open.call(indexedDB, name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); n += await new Promise((ok) => { const q = db.transaction('f').objectStore('f').count(); q.onsuccess = () => ok(q.result); }); db.close(); } return n; });
 const fid = crypto.randomUUID(); await B.rpc('mini_file_put', { p_room: ab, p_id: fid, p_part: 0, p_data: Buffer.from('她寫的稿子').toString('base64'), p_info: { name: '稿子.txt', mime: 'text/plain', size: 15, of: 1 } });
 assert.equal(await p.evaluate(async (id) => (await (await import('/os/mini/files-store.mjs')).fileBlob(id)).text(), fid), '她寫的稿子'); await until(async () => (await files()) === 1, '看過的檔案留在這台');
+// 筆記的 WebDAV：同步紀錄裡有朋友寫的頁名，登出要清掉；網址和帳密是自己的，留著（warmth-dav）
+const dav = () => p.evaluate(async () => { const R = window.__ywIdbRaw, out = []; for (const { name } of await R.dbs.call(indexedDB)) if (name.startsWith('warmth-dav')) { const db = await new Promise((ok, no) => { const r = R.open.call(indexedDB, name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); out.push(...await new Promise((ok) => { const q = db.transaction('d').objectStore('d').getAll(); q.onsuccess = () => ok(q.result); })); db.close(); } return out; });
+await p.evaluate(async (room) => (await import('/os/mini/notes-dav.mjs')).setting.set(room, { url: 'https://dav.example/', user: '我', pass: '密', was: { x: { path: '她寫的頁名.md' } }, pics: { '她的圖.jpg|1': 'x' } }), ab);
 await p.evaluate(async ({ me, ALT }) => {   // 平常要用很久才會有的：看過的名片、轉成文字的語音、草稿、通知、小號的資料庫
   const put = (k, v) => localStorage.setItem('warmth.acct.social.' + k, JSON.stringify({ u: me, t: 1, v })); put('cardseen', { cards: [{ id: 'x' }] }); put('heard', { 9: '她說的話' }); put('diary.draft.x.new', '我寫到一半'); put('outbox', []); localStorage.setItem('warmth.acct.link.plans', JSON.stringify({ v: 1, u: me, t: 1, d: { rooms: [{ id: 'x', name: '藍瀨' }] }, rows: [] }));
   WarmthNotify.timer(); await new Promise((r) => setTimeout(r, 400));
@@ -87,6 +90,6 @@ let after; await until(async () => !(after = await whole()).mark, '登入頁把�
 assert.deepEqual(Object.values(after.kv).flat().filter((k) => /^kv (last|mini|room|faces|th|forge):|^(blob|face) /.test(k)), [], '資料庫'); assert.ok('warmth-social~' + ALT in after.kv);
 assert.deepEqual(after.box.filter((k) => /^(me|contacts|moments|bonds|cardseen|heard|looks|home\..*|badge)$/.test(k)), [], '小快取'); assert.ok(after.box.includes('outbox') && after.box.includes('diary.draft.x.new'), '自己寫的還在：' + after.box); assert.ok(!after.plans, '好友約定與寵物的那一份');
 assert.ok(!after.bell.includes('friend') && after.bell.includes('timer'), '通知中心：' + after.bell);
-assert.equal(await files(), 0, '對方傳的檔案也刪了');
+assert.equal(await files(), 0, '對方傳的檔案也刪了'); assert.deepEqual(await dav(), [{ url: 'https://dav.example/', user: '我', pass: '密', was: {}, pics: {} }], 'WebDAV 只留自己的網址和帳密');
 ok('登出之後不留好友的聊天、名片與通知；自己寫的還在');
 assert.deepEqual(A.errors, []); await done(); console.log('離線看聊天：通過');

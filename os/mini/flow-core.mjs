@@ -19,6 +19,9 @@ export function thenText(t) { return t ? { say: '在聊天提醒', todo: '新增
 export const brief = (d) => whenText(d.when) + '，' + (d.then?.t === 'event' ? '提議 ' + (d.then.days || 7) + ' 天後的活動' : thenText(d.then));
 /** 句子裡的 {誰} {什麼} 換成看得懂的字 */
 export const plain = (s) => String(s || '').replace(/ ?\{誰\} ?/g, '（名字）').replace(/ ?\{什麼\} ?/g, '（內容）');
+/** 寫的時候欄位裡看到的是（名字）（內容），存進去才換成 {誰} {什麼} */
+const SLOTS = [['{誰}', '（名字）'], ['{什麼}', '（內容）']], turn = (s, from, to) => SLOTS.reduce((t, p) => t.replaceAll(p[from], p[to]), String(s || ''));
+export const shown = (s) => turn(s, 0, 1), codes = (s) => turn(s, 1, 0);
 /** 這個時機有沒有人、有沒有事情的名字可以放進句子 */
 export const slots = (w) => ({ word: ['{誰}'], join: ['{誰}'], done: ['{誰}', '{什麼}'], event: ['{誰}', '{什麼}'] })[w] || [];
 export const STARTS = [

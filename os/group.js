@@ -1513,7 +1513,23 @@
     const token=pending||W.findIntent?.take();
     pending=null;
     if(token)visitResult(token);
+    else {const id=asked();if(id)visitGroup(id);}
   });
+  // 從聊天列表、訊息橫幅點了某一個群：這一頁可能還留在背景，停在上一次看的那個群
+  function asked(){
+    try{const id=sessionStorage.getItem('warmth.group.open');sessionStorage.removeItem('warmth.group.open');return id;}
+    catch{return null;}
+  }
+  async function visitGroup(id){
+    const owner=W.draftOwner(),seq=++findSeq,has=()=>S.groups.some(g=>g.id===id);
+    if(S.view==='room'&&active(id))return;
+    if(!has())await loadAll().catch(()=>{});
+    if(!visible||seq!==findSeq||W.draftOwner()!==owner||!has())return;
+    closeSheet(true);
+    openGroup(id);
+  }
+  // 外殼（os/island.js）問：正看著哪個群，就不再跳那個群的橫幅
+  window.__wosViewingConv=()=>S.view==='room'&&S.conv?S.conv.id:null;
   W.onOwnerChange(()=>{
     ++findSeq;
     pending=null;
@@ -1527,7 +1543,7 @@
   });
   loadAll().then(function () {
     if(S.view==='retired')return;
-    var want = null; try { want = sessionStorage.getItem('warmth.group.open'); sessionStorage.removeItem('warmth.group.open'); } catch (e) { want = null; }
+    var want = asked();
     var pre = null; try { pre = sessionStorage.getItem('warmth.group.new'); sessionStorage.removeItem('warmth.group.new'); } catch (e) { pre = null; }
     const token=W.findIntent?.take();
     if(token){

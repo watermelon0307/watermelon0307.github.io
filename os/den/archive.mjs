@@ -39,11 +39,11 @@ export function openArchive(stage, { user } = {}) {
         let l = f.lists.filter((x) => x.n); if (!l.length) l = f.lists; let k = f.kinds[0];
         if (l.length > 1) { const id = await stage.choose({ title: f.name, items: l.map((x) => ({ id: x.id, title: x.title, sub: x.n + ' ' + kindOf(x.kind).unit })) }); if (!id) return; return go(stage, 'list', { id }); }
         if (!l.length && f.kinds.length > 1) { k = await stage.choose({ title: f.name, items: f.kinds.map((x) => ({ id: x, title: kindOf(x).name })) }); if (!k) return; }
-        const x = l[0] || (k === 'anime' ? await den.needMain() : await den.putList({ kind: k, title: kindOf(k).name, fields: kindOf(k).fields })); return go(stage, 'list', { id: x.id });
+        const x = l[0] || (k === 'anime' ? await den.needMain() : await den.one(k, { title: kindOf(k).name, fields: kindOf(k).fields })); return go(stage, 'list', { id: x.id });
       } catch (e) { stage.fail(e); }
     };
     v.draw(() => {
-      if (!ready) return err ? broken(err, load) : waiting();
+      if (!ready || den.fresh) return err ? broken(err, load) : waiting();
       const all = sort([...den.lists(), ...den.lists({ kind: 'oc' })], (l) => den.items(l.id, { sort: 'at' }).filter((i) => i.state !== 'wait').slice(0, 3).map((i) => i.title)), on = all.filter((f) => f.n), off = all.filter((f) => !f.n);
       return [on.length > 0 && h('div.ar-cab', { key: 'on' }, on.map((f) => drawer(f, tap))), off.length > 0 && h('section.ar-off', { key: 'off', class: !on.length && 'all' }, h('h2', on.length ? '還沒打開的' : '從一格開始'), h('div', off.map((f) => shut(f, tap)))),
         h('div.ar-more', { key: 'v' }, list(row({ icon: 'gem', title: '虛擬收藏', value: (() => { const n = den.lists({ kind: 'vault' }).reduce((a, l) => a + l.n, 0); return n ? n + ' 件' : '還沒有'; })(), onclick: () => go(stage, 'vault') })))];

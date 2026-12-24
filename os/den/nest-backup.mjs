@@ -40,7 +40,7 @@ export async function restoreAll(text) {
   const swap = async (o) => { let s = JSON.stringify(o); for (const id of new Set([...s.matchAll(UUID)].map((m) => m[1]))) if (/^data:image\//.test(pics[id] || '')) { const n = await pic(id); if (n !== id) s = s.replaceAll(id, n); } return JSON.parse(s); };
   const ids = new Map(), later = [];
   for (const l of lists) {
-    const now = every(), hit = now.find((x) => x.id === l.id) || (ONE.has(l.kind) && now.find((x) => x.kind === l.kind)) || (l.main && den.main()) || now.find((x) => x.kind === l.kind && x.title === l.title) || await den.putList({ kind: l.kind, ...await swap(thin(l, LIST.filter((k) => k !== 'main' || !den.main()))) }); if (!now.some((x) => x.id === hit.id)) out.lists++;
+    const now = every(), hit = now.find((x) => x.id === l.id) || (ONE.has(l.kind) && now.find((x) => x.kind === l.kind)) || (l.main && den.main()) || now.find((x) => x.kind === l.kind && x.title === l.title) || await den.putList({ kind: l.kind, ...(ONE.has(l.kind) ? { 'x.home': 1 } : {}), ...await swap(thin(l, LIST.filter((k) => k !== 'main' || !den.main()))) }); if (!now.some((x) => x.id === hit.id)) out.lists++;
     if (l.kind === 'nest') { const by = room().by; for (const i of arr(l.items)) if (i.x?.t) { const x = await swap(i.x), { t, off, ...rest } = x; delete rest.bk; if (t !== 'look' || !by.has('look')) await setPart(t, { ...rest, off: !!off, ord: i.ord, hide: !!i.hide }); } continue; }
     const have = new Set(den.items(hit.id).flatMap((i) => [i.id, i.x.bk, i.x.src]).filter(Boolean)); for (const i of arr(l.items)) if (i?.title && !have.has(i.id) && !(i.x?.src && have.has(i.x.src))) later.push([hit.id, i]);
   }

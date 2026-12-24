@@ -148,7 +148,7 @@ export function openAdd(stage, code) {
     v.draw(() => {
       const p = me(), ways = guesses(q);
       return [
-        finder({ value: q, placeholder: '虹信號 / UID / 手機號', oninput: (t) => { q = t; miss = null; v.redraw(); }, onenter: () => (ways.length === 1 || ways[0]?.kind === 'uid') && find(ways[0]) }),   // 手機號有好幾個國家可能時，讓人自己選
+        finder({ value: q, placeholder: '虹信號 / UID / 手機號', oninput: (t) => { q = t; miss = null; v.redraw(); }, onenter: (t) => { const g = guesses(t); if (g.length === 1 || g[0]?.kind === 'uid') find(g[0]); } }),   // 照框裡現在的字找，不看上一次畫的；手機號有好幾個國家可能時，讓人自己選
         miss ? h('div.ad-miss', { key: 'miss', role: 'status' }, h('h2', miss.title), h('p', miss.text), miss.invite && btn('改用邀請連結', go(WAYS[3][5]), { small: true, icon: 'link' }))
           : ways.length ? list(ways.map((g) => row({ key: g.key, icon: g.kind === 'link' ? 'link' : 'search', tone: 't0', title: g.title, sub: g.sub, value: busy === g.key ? '搜尋中…' : '', chevron: busy !== g.key, onclick: () => find(g) }))) : [
             p && h('div.ad-mine', { key: 'mine' }, h('button.ad-id', { 'aria-label': '複製我的虹信號', onclick: async () => stage.toast((await copy(p.handle || p.code)) ? '已複製虹信號' : '複製不了，請長按選取') }, h('span.so-clip', '我的虹信號：', h('b', name(p.handle || p.code))), icon('copy')), iconBtn('qr', '我的二維碼', () => myCode(stage))),
