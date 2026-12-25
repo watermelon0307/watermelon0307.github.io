@@ -1,4 +1,6 @@
-# 後端部署（Supabase）：只有手動按「Run workflow」才會跑，不會因為推程式就自動部署。
+# 後端部署（Supabase）
+#   自動：推到 main、而且改到 supabase/functions 時，先跑後端測試，再只部署改到的那幾支函式。不碰資料庫遷移、不寫付費內容。
+#   手動：按「Run workflow」，可以選函式、遷移（遷移只有手動才會套用，先 dry-run 看過再 apply）。
 #
 # 第一次用之前，要在 GitHub 這個倉庫 → Settings → Secrets and variables → Actions 加兩個 secret：
 #   SUPABASE_ACCESS_TOKEN  Supabase 的個人存取權杖（supabase.com/dashboard/account/tokens）
@@ -10,6 +12,9 @@
 name: 後端部署（Supabase）
 
 on:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/**"]
   workflow_dispatch:
     inputs:
       functions:
@@ -47,12 +52,41 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'lsgxrixqabdtlabjqyuz' }}
-      FNS: ${{ inputs.functions }}
-      MIG: ${{ inputs.migrations }}
+      ALL_FNS: llm relay mcp bili b23 moss-live ocr push inbox studio account sms-hook
+      FNS: ${{ github.event_name == 'push' && 'none' || inputs.functions }}
+      MIG: ${{ github.event_name == 'push' && 'skip' || inputs.migrations }}
       PAID: ${{ inputs.paid_content || 'skip' }}
       LOGS: ${{ inputs.logs || 'skip' }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'push'
+        with:
+          node-version: 24
+
+      - name: 這次改到哪幾支函式
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          list="$RUNNER_TEMP/changed.txt"
+          if git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null; then
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" > "$list"
+          else
+            echo "::error::找不到上一次上線的版本，不猜要部署哪些；請手動按 Run workflow"; exit 1
+          fi
+          fns=$(node .github/scripts/changed-functions.mjs "$list" "$ALL_FNS")
+          echo "FNS=$fns" >> "$GITHUB_ENV"
+          echo "### 自動部署：$fns" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 後端測試（沒過就不部署）
+        if: github.event_name == 'push' && env.FNS != 'none'
+        run: |
+          node tools/deploy/changed-functions.test.mjs
+          for f in $(printf '%s' "$FNS" | tr ',' ' '); do
+            for t in supabase/functions/$f/*_test.ts; do [ -f "$t" ] || continue; echo "→ $t"; node "$t"; done
+          done
 
       - name: 檢查有沒有設定 GitHub secret
         run: |
@@ -95,8 +129,8 @@ jobs:
             if [ "$miss" = 1 ]; then echo "⚠️ 官方對話服務的模型設定還沒齊（WARMTH_LLM_BASE／WARMTH_LLM_KEY／WARMTH_MODEL_BASIC），內測者要自己填 API 金鑰才能聊天。"; else echo "✓ 官方對話服務的模型設定都有了。"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 資料庫遷移（${{ inputs.migrations }}）
-        if: inputs.migrations != 'skip'
+      - name: 資料庫遷移（${{ inputs.migrations || 'skip' }}）
+        if: env.MIG != 'skip'
         shell: bash
         run: |
           set -o pipefail
@@ -180,17 +214,16 @@ jobs:
           { echo "### 付費劇本內容"; echo '```'; echo "$res"; echo '```'; echo "✓ C008 白兔游乐园的內容已寫進資料庫（買了才能下載）"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 部署函式
-        if: inputs.functions != 'none'
+        if: env.FNS != 'none'
         run: |
           # 每支函式要不要讓 Supabase 閘道先檢查登入（JWT）：
           #   mcp 要（只有登入的人能用轉送；函式裡也會再驗一次）；其他的函式自己檢查登入或公開金鑰（瀏覽器的 WebSocket、公開金鑰帶不了 JWT）
           #   relay 在函式裡驗證登入（第 2 版起），閘道不檢查：這樣登入過期時才回得出看得懂的錯誤
           # 共用的程式在 supabase/functions/_shared/（不是函式），部署時會一起打包進用到它的函式
           #   sms-hook 由 Supabase Auth 呼叫，帶的是 Standard Webhooks 簽名（不是使用者的 JWT），所以也不讓閘道檢查
-          ALL="llm relay mcp bili b23 moss-live ocr push inbox studio account sms-hook"
           VERIFY=" mcp "
-          # 在 GitHub 上跑沒辦法回答「確定要部署嗎」，所以加 --yes（這個工作流程本來就是你手動按下去才會跑）
-          if [ "$FNS" = "all" ]; then list="$ALL"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
+          # 在 GitHub 上跑沒辦法回答「確定要部署嗎」，所以加 --yes
+          if [ "$FNS" = "all" ]; then list="$ALL_FNS"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
           echo "### 函式部署" >> "$GITHUB_STEP_SUMMARY"
           for f in $list; do
             if [ ! -f "supabase/functions/$f/index.ts" ]; then echo "::error::沒有這支函式：$f"; exit 1; fi
@@ -201,10 +234,10 @@ jobs:
           done
 
       - name: 部署後確認（每支函式打一次 GET）
-        if: inputs.functions != 'none'
+        if: env.FNS != 'none'
         run: |
           base="https://$PROJECT_REF.supabase.co/functions/v1"
-          if [ "$FNS" = "all" ]; then list="llm relay mcp bili b23 moss-live ocr push inbox studio account sms-hook"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
+          if [ "$FNS" = "all" ]; then list="$ALL_FNS"; else list=$(printf '%s' "$FNS" | tr ',' ' '); fi
           echo "### 部署後確認" >> "$GITHUB_STEP_SUMMARY"
           bad=0
           for f in $list; do

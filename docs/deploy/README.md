@@ -45,6 +45,8 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 ## 4. 跑「後端部署」
 
+平常不用手動跑：推到 `main` 而且改到 `supabase/functions` 時，會先跑後端測試，再自動部署改到的那幾支函式。**資料庫遷移不會自動套用**，新增遷移時照下面的步驟手動跑。第一次設定、或要全部重新部署時：
+
 倉庫 → **Actions → 後端部署（Supabase）→ Run workflow**：
 
 1. 第一次：`functions` 填 `all`，`migrations` 選 **dry-run**。
@@ -53,7 +55,7 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 社群角色庫（`20261215_warmth_community_library.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`），營運後台的「角色庫審核」才讀得到；說明見 [`docs/community-library.md`](../community-library.md)。
 
-社群劇本庫（`20261232_warmth_script_library.sql`）的前端已經移除（2026-12-25），資料表與營運後台的「劇本審核」留著；說明見 [`docs/script-library.md`](../script-library.md)。付費劇本停售要重新部署 `llm`（`functions` 填 `llm`）才會生效。
+社群劇本庫（`20261232_warmth_script_library.sql`）的前端已經移除（2026-12-25），資料表與營運後台的「劇本審核」留著；說明見 [`docs/script-library.md`](../script-library.md)。付費劇本停售跟著 `llm` 部署生效。
 
 兌換碼（`20270101_warmth_redeem_codes.sql`）套用後，`llm` 也要重新部署一次（`functions` 填 `llm`）：營運後台「營銷中心 → 兌換碼」才能產生碼，App 錢包的「兌換碼」才兌換得到紅利。沒套用之前，錢包輸入兌換碼會說還沒開放。
 
