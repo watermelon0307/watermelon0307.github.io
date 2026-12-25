@@ -55,7 +55,7 @@
   // 主畫面在最前面、上面沒有蓋著別的 App 或外殼的卡片：從外殼看聊天圖示那一點，點到的就是主畫面這個 iframe
   function front(a) {
     try {
-      if (document.hidden || document.querySelector('.hl-pane.on')) return false;
+      if (document.hidden || document.querySelector('.hl-pane.on, .dk-snack')) return false;   // 「復原」還在的時候不蓋上去
       var T = window.top, fe = window.frameElement;
       if (!T || T === window || !fe) return true;
       if (T.document.querySelector('.wos-beta, .wos-inst-wrap, #ywn, .yid-gate, #ywlock, .wos-opening.front')) return false;

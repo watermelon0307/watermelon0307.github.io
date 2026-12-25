@@ -76,6 +76,8 @@ export async function verifySettings(page, chat, baseline) {
     assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT content FROM messages WHERE id='read_1_150'").content),'第 1 間 · 150 號訊息');
   }
   await home();
+  // 寬螢幕左右並排、沒有「回到首頁」這一層；這裡量的是手機的單欄
+  await page.setViewportSize({width:390,height:844});
   const s=await nav('Settings.dc.html');
   await s.locator('#sthub .sh-cat[data-cat="account"]').click();
   await s.locator('[data-wos="lang"]').click();

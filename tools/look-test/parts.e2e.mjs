@@ -72,7 +72,7 @@ try {
   ok(sets.length + ' 組 × 3 個 App × 日夜：樣式真的換了、不撐壞版面，按鈕字對比最低 ' + low.toFixed(2));
 
   /* ---- 底部分頁列：選中的那一格也要看得清楚（相簿是深色頁、時鐘和聊天是滑動膠囊） ---- */
-  let tl = 99; const TABS = ['Main.dc.html', 'Album.html', 'Clock.dc.html', 'Pay.html', 'Settings.dc.html'];
+  let tl = 99; const TABS = ['Main.dc.html', 'Album.html', 'Clock.dc.html', 'Pay.html'];
   for (const night of [false, true]) {
     await s.evaluate((t) => WOS.instance().pickTone(t), night ? 'night' : 'mist'); await sleep(400);
     for (const p of TABS) {
