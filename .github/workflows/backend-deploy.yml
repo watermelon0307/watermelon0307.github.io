@@ -107,9 +107,10 @@ jobs:
             exit 1
           fi
 
+      # 固定版本：寫 latest 要先問 GitHub 最新是哪一版，那個查詢有次數限制，自動部署會偶爾失敗
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
 
       - name: 後端設定檢查（只看名稱，不會印出值）
         run: |
