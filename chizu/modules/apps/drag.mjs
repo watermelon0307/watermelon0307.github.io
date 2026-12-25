@@ -1,4 +1,4 @@
-// 應用中心的拖曳：拖到兩個中間＝換位置，拖到圖示正中央＝放進同一個資料夾。滑鼠直接拖，觸控按住再拖（core/ui/sort.mjs 的 press）。
+// 磚塊的拖曳（應用中心、便利貼）：拖到兩個中間＝換位置，拖到圖示正中央＝放進同一個資料夾（沒給 onInto 就只換位置）。滑鼠直接拖，觸控按住再拖（core/ui/sort.mjs 的 press）。
 import { useEffect } from '../../core/lib.mjs';
 import { useLatest } from '../../core/ui/hooks.mjs';
 import { press, autoScroll } from '../../core/ui/sort.mjs';
@@ -11,7 +11,7 @@ export function useTiles(ref, opts) {
     const look = (x, y) => {
       let list = null, d = Infinity; for (const l of root.querySelectorAll('[data-sec]')) { const r = l.getBoundingClientRect(), k = Math.max(r.top - y, 0, y - r.bottom) + Math.max(r.left - x, 0, x - r.right); if (k < d) { d = k; list = l; } }
       if (!list) return null; const its = [...list.querySelectorAll('[data-app]')].filter((e) => e !== g.el);
-      if (!g.folder) for (const e of its) { const r = (e.querySelector('i') || e).getBoundingClientRect(), m = r.width * 0.2; if (x > r.left + m && x < r.right - m && y > r.top + m && y < r.bottom - m) return { sec: list, el: e, into: e.dataset.app }; }
+      if (!g.folder && o.current.onInto) for (const e of its) { const r = (e.querySelector('i') || e).getBoundingClientRect(), m = r.width * 0.2; if (x > r.left + m && x < r.right - m && y > r.top + m && y < r.bottom - m) return { sec: list, el: e, into: e.dataset.app }; }
       const rows = list.dataset.axis === 'y'; for (const e of its) { const r = e.getBoundingClientRect(); if (y < r.top || (y < r.bottom && (rows ? y < r.top + r.height / 2 : x < r.left + r.width / 2))) return { sec: list, el: e, before: e.dataset.app }; }
       return { sec: list, el: its.at(-1) };
     };

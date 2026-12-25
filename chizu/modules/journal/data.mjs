@@ -1,5 +1,6 @@
 // 手帳：一天一頁。頁面是固定的 480×680，元件記的都是這張紙上的位置，畫面多大就整張一起縮放。
 // 元件：{ id, type:'text'|'photo'|'sticker'|'tape'|'ink'|'live', x, y, w, h, r 角度, … }，陣列越後面的疊在越上面。
+import { shrink } from '../../core/image.mjs';
 import { computed } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -38,7 +39,6 @@ export const snap = (y) => Math.max(TOP, TOP + Math.ceil((y - TOP - 6) / LINE) *
 export const textEl = (p = {}) => make('text', { x: PAD, y: TOP, w: W - PAD * 2, h: LINE, text: '', size: 21, font: 'hand', color: null, ...p });
 
 // ── 照片 ──
-export async function shrink(file) { try { const b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1600 / Math.max(b.width, b.height)), size = { w: b.width, h: b.height }; if (k === 1 && file.size < 1.2e6) return { blob: file, ...size }; const c = Object.assign(document.createElement('canvas'), { width: Math.round(b.width * k), height: Math.round(b.height * k) }); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return { blob: (await new Promise((ok) => c.toBlob(ok, file.type === 'image/png' ? 'image/webp' : 'image/jpeg', 0.86))) || file, ...size }; } catch { throw new Error('這張圖打不開，換 JPG 或 PNG 試試'); } }
 export const savePhoto = async (f) => { const r = await shrink(f); return { blobId: await blobs.put(r.blob, { name: f.name }), ratio: r.w / r.h }; };
 /** 好幾張照片自動排成拼貼：先補滿空相框，剩下的一列一列排 */
 export async function addPhotos(d, files) {
