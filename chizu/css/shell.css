@@ -1,7 +1,7 @@
-/* 外殼。手機：底部一列分頁；平板：左側窄欄；桌面：側欄＋右邊的芝芝面板。
+/* 外殼。手機：底部一列＋抽屜；平板：側欄只有圖示；桌面：側欄＋右邊的芝芝面板；小視窗：只有內容。
    主畫面是一格一格的 .sh-pane，每一格都是容器查詢的容器（@container pane），旁邊多開東西時會重新排版，不會被壓扁。 */
 .sh { --dock-h: 0px; position: relative; display: flex; height: 100%; min-width: 0; }
-.sh.is-phone:not(.is-solo):not(.is-bare) { --dock-h: 60px; } .sh.is-phone.has-ask:not(.is-bare) { --dock-h: 118px; } .sh:not(.is-phone).has-ask { --dock-h: 84px; }
+.sh.has-ask { --dock-h: 84px; } .sh.has-bar:not(.is-bare) { --dock-h: 60px; } .sh.has-bar.has-ask:not(.is-bare) { --dock-h: 118px; }
 .sh.is-sizing { cursor: col-resize; user-select: none; -webkit-user-select: none; } .sh.is-sizing :is(iframe, canvas) { pointer-events: none; }
 .sh-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .sh-panes { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); } .sh-panes.is-split { grid-template-columns: calc(var(--sr) * (100% - 9px)) 9px minmax(0, 1fr); }
@@ -16,7 +16,7 @@
 .sh-sz.is-ai { width: 9px; flex: none; margin: 0 -5px 0 -4px; }
 .sh-second { position: relative; min-width: 0; min-height: 0; } .sh-second-a { position: absolute; z-index: 8; right: 10px; top: 19px; display: flex; gap: 1px; } .sh-second .cz-ph-a { margin-right: 58px; }
 
-/* ── 側邊欄：224；只有圖示時 72 ── */
+/* ── 側邊欄：桌面 224、橫的平板 196、只有圖示時 72 ── */
 .sh-nav { position: relative; z-index: 14; flex: none; width: 224px; display: flex; flex-direction: column; min-height: 0; padding: calc(14px + var(--safe-t)) 0 calc(8px + var(--safe-b)) var(--safe-l); background: var(--side); border-right: 1px solid var(--line-2); }
 .sh-leave { display: flex; align-items: center; gap: 4px; min-height: 40px; margin: 0 12px 6px; padding: 0 8px; border-radius: var(--r-m); color: var(--ink-2); font-size: var(--fs-s); --ic: 18px; } .sh-leave:hover { background: var(--surface-2); color: var(--ink); } .is-rail .sh-leave { justify-content: center; }
 .sh-brand { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 10px 0 12px; margin-bottom: 14px; min-height: 40px; } .sh-logo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; text-align: left; border-radius: var(--r-b); } .sh-logo > span:last-child:not(.cz-face, .sh-mk) { min-width: 0; } .sh-logo b { display: flex; align-items: baseline; gap: 6px; font-size: 1.0625rem; line-height: 1.35; } .sh-logo i { font-style: normal; font-weight: var(--w-m); font-size: var(--fs-x); letter-spacing: .06em; color: var(--ink-3); } .sh-logo small { display: block; font-size: var(--fs-x); line-height: 1.4; color: var(--ink-3); white-space: nowrap; } .sh-mk { display: grid; }
@@ -36,8 +36,13 @@
 /* 只有圖示：下面一行很小的短名，不用猜圖示是什麼 */
 .sh-nav.is-rail { width: 72px; } .is-rail .sh-brand { flex-direction: column; gap: 6px; padding: 0; justify-content: center; margin-bottom: 10px; } .is-rail .sh-logo { flex: none; } .is-rail .sh-do { flex-direction: column; padding: 0; gap: 8px; } .is-rail .sh-find { flex: none; width: 40px; height: 40px; padding: 0; align-content: center; justify-content: center; --ic: 18px; } .is-rail .sh-plus { width: 40px; height: 40px; --ic: 20px; }
 .is-rail .sh-list { padding: 0 6px 14px; scrollbar-width: none; } .is-rail .sh-list::-webkit-scrollbar { display: none; } .is-rail .sh-sec + .sh-sec { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-2); } .is-rail .sh-it { position: relative; flex-direction: column; justify-content: center; gap: 4px; height: 52px; padding: 0; font-size: .72rem; line-height: 1.2; --ic: 21px; } .is-rail .sh-it > span { flex: none; max-width: 58px; } .is-rail .sh-it > b { position: absolute; right: 7px; top: 4px; font-size: .68rem; padding: 2px 5px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--line-2); color: var(--ink-2); } .is-rail .sh-foot { flex-direction: column; padding: 8px 6px 0; } .is-rail .sh-new { justify-content: center; }
-/* 平板：完整的側邊欄從左邊拉出來，點旁邊就收回去 */
-.sh-over { position: absolute; z-index: 38; inset: 0; background: var(--scrim); animation: sh-dim var(--t) var(--ease); } .sh-over > .sh-nav { height: 100%; width: 248px; animation: sh-pull var(--t-slow) var(--ease); box-shadow: var(--sh-3); } @keyframes sh-dim { from { opacity: 0; } } @keyframes sh-pull { from { transform: translateX(-100%); } }
+/* 拉出來的側邊欄。drawer：蓋著暗色，點旁邊或往左推就收回去；peek：沉浸時滑鼠靠到左邊，浮在內容上面 */
+.sh-over { position: absolute; z-index: 45; inset: 0; } .sh-over > .sh-nav { height: 100%; width: 248px; animation: sh-pull var(--t-slow) var(--ease); box-shadow: var(--sh-3); transition: transform var(--t) var(--ease); } .sh-over.is-drawer { background: var(--scrim); animation: sh-dim var(--t) var(--ease); touch-action: pan-y; } .is-phone > .sh-over > .sh-nav { width: min(296px, 84vw); } .is-phone > .sh-over .sh-it { height: 42px; }
+.sh-over.is-peek { pointer-events: none; padding: 8px 0 8px 8px; } .sh-over.is-peek > .sh-nav { pointer-events: auto; width: 224px; border: 1px solid var(--line); border-radius: var(--r-l); } .sh-edge { position: absolute; z-index: 13; left: 0; top: 0; bottom: 0; width: 10px; } .cz-ph-nav { margin: 0 2px 0 -10px; } .cz-ph-nav + .cz-ph-side { margin: 0 2px 0 -4px; }
+@media (max-width: 1279px) { .sh-nav { width: 196px; } .sh-nav:not(.is-drawer, .is-peek) .sh-logo small { display: none; } }
+/* 小視窗：標題縮成一行，其他留給內容 */
+.is-tiny .cz-ph { padding: calc(6px + var(--safe-t)) var(--px) 4px; } .is-tiny .cz-ph-t h1 { font-size: 1.125rem; } .is-tiny :is(.cz-ph-t p, .cz-ph-s, .cz-ph-t > .cz-side) { display: none; } .is-tiny .cz-ph-tabs { padding-bottom: 6px; } .is-tiny .cz-pb { padding-top: 4px; } .is-tiny .td-h { align-items: center; } .is-tiny .td-h p { display: none; } .is-tiny .td-h h1 { font-size: 1.125rem; } .is-tiny .sh-ask { height: 44px; padding-left: 14px; }
+@keyframes sh-dim { from { opacity: 0; } } @keyframes sh-pull { from { transform: translateX(-100%); } }
 
 /* 自訂側邊欄（ne-） */
 .ne { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .ne-top { display: flex; align-items: center; justify-content: space-between; min-height: 40px; } .ne section > header { display: flex; align-items: center; gap: 2px; min-height: 40px; } .ne section > header > :is(b, input) { flex: 1; min-width: 0; font-size: var(--fs-s); font-weight: var(--w-t); } .ne section > header > input { height: 34px; padding: 0 8px; margin-left: -8px; border: 1px solid transparent; border-radius: var(--r-s); background: none; color: inherit; font-size: max(16px, var(--fs-s)); } @media (hover: hover) { .ne section > header > input { font-size: var(--fs-s); } .ne section > header > input:hover { border-color: var(--line-2); } } .ne section > header > input:focus { border-color: var(--accent-line); outline: 0; background: var(--field); }

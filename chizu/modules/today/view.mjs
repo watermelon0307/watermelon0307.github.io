@@ -5,12 +5,13 @@ import { settings } from '../../core/settings.mjs';
 import { today, fmtDate } from '../../core/time.mjs';
 import { usePane } from '../../core/router.mjs';
 import { addSamples, removeSamples, hasSamples } from '../../core/samples.mjs';
-import { Btn, IconBtn, menu, confirm, toast, useNow, cx, Card, headEnd, leave, LeaveBtn, isPhone } from '../../core/ui.mjs';
-import { booting } from '../../shell/state.mjs';
+import { Btn, IconBtn, menu, confirm, toast, useNow, cx, Card, headEnd, Start, leave, LeaveBtn, isPhone } from '../../core/ui.mjs';
+import { booting, tiny } from '../../shell/state.mjs';
+import { AskLine } from '../../shell/ask.mjs';
 import { aiReady } from '../../ai/providers.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { briefText, briefLine, counts, saved, rewrite, readAloud } from './brief.mjs';
-import { layouts, currentLayout, useLayout } from './layout.mjs';
+import { layouts, currentLayout, miniLayout, useLayout } from './layout.mjs';
 import { Board } from './board.mjs';
 import { EditPanel, addLayout, openClock } from './edit.mjs';
 import { AskCard } from './ask.mjs';
@@ -28,7 +29,7 @@ function Welcome() {
 const clear = async () => { if (await confirm({ title: '清掉範例資料？', text: '你自己建立的都不會動。範例會移到垃圾桶，30 天內還能放回來。', ok: '清掉' })) { removeSamples(); toast('範例資料已清掉', { undo: true }); } };
 
 export default function Today({ query }) {
-  const pane = usePane(), [edit, setEdit] = useState(!!query?.edit), [busy, setBusy] = useState(false), hour = new Date(useNow(60000)).getHours(), L = currentLayout(), show = settings.get('today.show', {}), text = show.brief === false || booting.value ? '' : saved()?.text || briefLine();
+  const pane = usePane(), [edit, setEdit] = useState(!!query?.edit), [busy, setBusy] = useState(false), hour = new Date(useNow(60000)).getHours(), small = tiny.value, L = small ? miniLayout() : currentLayout(), show = settings.get('today.show', {}), text = show.brief === false || booting.value ? '' : saved()?.text || briefLine();
   usePlace({ title: '我的今日', ids: [], text: () => `今天是 ${today()}。${briefText()}` });
   useEffect(() => { const k = (e) => { if (e.key === 'Escape' && edit && !e.defaultPrevented) setEdit(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [edit]);
   useEffect(() => { if (query?.edit) { setEdit(true); pane.go('#/today', { replace: true }); } }, [query?.edit]);
@@ -40,10 +41,11 @@ export default function Today({ query }) {
     hasSamples() && '-', hasSamples() && { label: '清掉範例資料', icon: 'broom', run: clear }
   ].filter(Boolean));
   return html`<div class=${cx('cz-page td', edit && 'has-foot')}><div class="cz-pb cz-scroll"><div class="td-in">
-    <header class="td-h">${leave.value && pane.id === 'main' && isPhone.value && html`<${LeaveBtn} />`}<div><p>${fmtDate(today())}</p><h1>我的今日</h1></div>${!edit && html`<span class="td-h-a">${pane.size !== 'narrow' && html`<${Btn} size="s" kind="plain" icon=${L.icon} iconEnd="caret-down" onClick=${(e) => menu(e.currentTarget, pick(), { title: '佈局' })}>${L.name}</${Btn}>`}<${Btn} size="s" onClick=${() => setEdit(true)}>編輯佈局</${Btn}><${IconBtn} n="dots-three" label="首頁的更多" onClick=${more} />${show.ask === false && headEnd.value && html`<${headEnd.value} />`}</span>`}</header>
+    <header class="td-h">${leave.value && pane.id === 'main' && isPhone.value ? html`<${LeaveBtn} />` : html`<${Start} />`}<div><p>${fmtDate(today())}</p><h1>我的今日</h1></div>${small ? headEnd.value && html`<${headEnd.value} />` : !edit && html`<span class="td-h-a">${pane.size !== 'narrow' && html`<${Btn} size="s" kind="plain" icon=${L.icon} iconEnd="caret-down" onClick=${(e) => menu(e.currentTarget, pick(), { title: '佈局' })}>${L.name}</${Btn}>`}<${Btn} size="s" onClick=${() => setEdit(true)}>編輯佈局</${Btn}><${IconBtn} n="dots-three" label="首頁的更多" onClick=${more} />${show.ask === false && headEnd.value && html`<${headEnd.value} />`}</span>`}</header>
     ${edit && html`<${EditPanel} layout=${L} />`}
-    ${!edit && show.ask !== false && html`<${AskCard} text=${text} busy=${busy} hour=${hour} />`}
-    ${!edit && show.nums && html`<${Counters} />`}
+    ${small && !edit && html`<${AskLine} bare />`}
+    ${!small && !edit && show.ask !== false && html`<${AskCard} text=${text} busy=${busy} hour=${hour} />`}
+    ${!small && !edit && show.nums && html`<${Counters} />`}
     ${!edit && html`<${Welcome} />`}
     <${Board} layout=${L} edit=${edit} />
     ${!edit && hasSamples() && html`<footer class="td-f"><${Btn} kind="plain" size="s" icon="broom" onClick=${clear}>清掉範例資料</${Btn}></footer>`}

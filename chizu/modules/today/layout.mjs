@@ -32,6 +32,8 @@ export function byClock(d = new Date(), plan = clockPlan(), have = layouts()) {
 }
 export const currentLayout = () => { const l = layouts(), id = (settings.get('today.auto', false) && byClock()) || settings.get('today.layout', 'day'); return l.find((x) => x.id === id) || l[0]; };
 
+export const miniLayout = () => layouts().find((l) => l.id === 'min') || PRESETS.find((l) => l.id === 'min');   // 小視窗只放得下這一套
+
 // ── 排格子 ── 每一列一定排滿：剩下的寬度大家分，不留洞
 export const WIDTHS = [{ v: 2, label: '三分之一' }, { v: 3, label: '一半' }, { v: 4, label: '三分之二' }, { v: 6, label: '整列' }], NAMES = { x: '一行', s: '少', m: '中', l: '多' };
 export const widthOf = (it) => (it.size === 'x' ? 6 : it.w || { s: 2, m: 3, l: 6 }[it.size] || 3);

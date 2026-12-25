@@ -36,7 +36,7 @@ await withBrowser(async ({ open }) => {
     }),
     test('還沒做好的功能不會出現在清單、搜尋與助手的說明裡', async () => {
       const p = await start('phone', 'connect'); await p.getByText('還沒有連接服務').waitFor(); const r = await p.S(({ R }) => { const off = [...R.modules.values()].filter((m) => m.hidden); return [off.length, off.filter((m) => R.isOn(m.id) || R.moduleList().includes(m)).length, off.filter((m) => m.tools || m.commands || m.widgets).length]; }); assert.deepEqual(r.slice(1), [0, 0]);
-      await p.evaluate(() => { location.hash = '#/apps'; }); await p.waitForTimeout(600); assert.equal(await p.getByText('記帳', { exact: true }).count(), r[0] ? 0 : 1); assert.deepEqual(p.errors, []);
+      await p.evaluate(() => { location.hash = '#/apps'; }); await p.waitForTimeout(600); const off = await p.S(({ R }) => [...R.modules.values()].filter((m) => m.hidden).map((m) => m.name)); for (const n of off) assert.equal(await p.getByText(n, { exact: true }).count(), 0, n); assert.ok(await p.getByText('收支管理', { exact: true }).count(), '做好的都在'); assert.deepEqual(p.errors, []);
     })
   ]);
 });

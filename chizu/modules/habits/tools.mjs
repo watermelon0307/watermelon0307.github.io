@@ -1,6 +1,6 @@
 // 習慣的工具。開機只載入定義，規則用到才載。
 import { store } from '../../core/store.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { titleOf, tools } from '../../core/registry.mjs';
 import { today, addDays, daysOf, fmtRelDay } from '../../core/time.mjs';
 
 const M = () => import('./data.mjs'), S = (title, more) => ({ type: 'string', title, ...more }), I = (title, more) => ({ type: 'integer', title, ...more });
@@ -24,7 +24,7 @@ export const habitTools = [
     async match(t) {
       const s = t.trim().replace(/[。.！!]$/, ''); if (s.length > 40 || /[？?]|提醒|新增|習慣[:：]/.test(s)) return null; const m = await M(), h = said(s), d = dayOf(s), at = d !== today() ? { date: d } : {}, n = /(?:\+|加|喝了|看了|讀了|背了|做了|走了|跑了|寫了|練了|了)\s*(\d+|[一二兩三四五六七八九十]{1,3})\s*(\S)?/.exec(s);
       if (h) { if (n && m.goalOf(h) > 1 && (!n[2] || (h.unit || '').startsWith(n[2]))) return { args: { id: h.id, amount: m.readNum(n[1]), ...at }, score: 0.94 }; if (/打卡|記一次|做到了|做了|做完了?|完成了?|有做|\+1|過了|了$/.test(s.replace(titleOf(h), ''))) return { args: { id: h.id, ...at }, score: 0.93 }; return null; }
-      if (n?.[2]) { const l = list().filter((x) => !x.paused && m.goalOf(x) > 1 && (x.unit || '').startsWith(n[2])); if (l.length === 1 && [...titleOf(l[0])].some((c) => s.includes(c))) return { args: { id: l[0].id, amount: m.readNum(n[1]), ...at }, score: 0.93 }; } return null;
+      if (n?.[2]) { const l = list().filter((x) => !x.paused && m.goalOf(x) > 1 && (x.unit || '').startsWith(n[2])); if (l.length === 1 && [...titleOf(l[0])].some((c) => s.includes(c))) { const w = await tools.get('log_health')?.match(s); return { args: { id: l[0].id, amount: m.readNum(n[1]), ...at }, score: 0.95, ...(w && { also: [{ tool: 'log_health', ...w }] }) }; } } return null;   // 養了「喝水」的人說喝了兩杯：習慣和健康都記
     },
     async run(a) { const m = await M(), h = findOne(a), d = a.date || today(); if (!/^\d{4}-\d\d-\d\d$/.test(d)) throw new Error('日期要寫成 YYYY-MM-DD'); if (d > today()) throw new Error('還沒到的日子不能先記'); const g = m.goalOf(h), v = a.set != null ? a.set : a.amount != null ? m.valOn(h, d) + a.amount : Math.max(g, m.valOn(h, d)); m.setOn(h.id, d, v); const n = store.peek(h.id), s = m.streakOf(n), ok = m.doneOn(n, d); return { message: `「${titleOf(h)}」${d === today() ? '今天' : fmtRelDay(d)}${g > 1 ? ` ${m.valOn(n, d)}/${g} ${h.unit}${ok ? '，做到了' : ''}` : ok ? '做到了' : '改成沒做'}${ok && s.n > 1 ? `，連續 ${s.n} ${s.unit}` : ''}`, ids: [h.id], open: '#/habits/' + h.id, data: brief(n, m) }; } },
   { name: 'list_habits', title: '看習慣', core: true, perm: 'read', keywords: '習慣 今天還沒做 連續幾天', desc: '列出習慣、今天做到哪、連續多久。', params: { type: 'object', properties: { left: { type: 'boolean', title: '只看今天還沒做的' } } },

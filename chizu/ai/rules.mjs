@@ -1,6 +1,6 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
-import { toolList, tools } from '../core/registry.mjs';
+import { toolList, tools, isOn } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
 import { settings } from '../core/settings.mjs';
 import { nowISO, localTz } from '../core/time.mjs';
@@ -12,7 +12,7 @@ export async function plan(text, extra = {}) {
   for (const [n, line] of (lines.length <= 8 ? lines : [text]).entries()) {
     let best = null;
     for (const t of list) { let m = null; try { m = await t.match(line, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line, line: n, also: m.also }; }
-    if (best && best.score >= 0.45) { const { also, ...one } = best; out.push(one, ...(also || []).filter((x) => tools.has(x.tool)).map((x) => ({ tool: tools.get(x.tool), args: x.args, score: x.score, ask: x.ask || null, text: line, line: n }))); }
+    if (best && best.score >= 0.45) { const { also, ...one } = best; out.push(one, ...(also || []).filter((x) => tools.has(x.tool) && isOn(tools.get(x.tool).module)).map((x) => ({ tool: tools.get(x.tool), args: x.args, score: x.score, ask: x.ask || null, text: line, line: n }))); }
   }
   return out;
 }

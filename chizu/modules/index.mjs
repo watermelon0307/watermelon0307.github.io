@@ -10,7 +10,7 @@ export const LIST = [
   'chat', 'agents', 'flow', 'media', 'voice', 'meeting', 'mail',
   'files', 'database', 'forms', 'pdf', 'clipboard', 'capture', 'scan', 'translate', 'calc', 'toolbox', 'vault', 'datalab', 'time', 'site', 'objects',
   'countdown', 'post', 'memo', 'album', 'fonts', 'assets', 'prompts', 'recorder', 'subtitles', 'lamp', 'bookmarks', 'contacts', 'events', 'idcards', 'receipts', 'subs', 'wishes', 'keepsake', 'wallcal', 'bottle', 'mood', 'decide', 'noise', 'dashboards', 'thinking', 'lexicon', 'flowroom',
-  'apps', 'settings', 'themes', 'sync', 'history', 'trash', 'store', 'templates', 'mascot', 'dev'
+  'apps', 'me', 'settings', 'themes', 'sync', 'history', 'trash', 'store', 'templates', 'mascot', 'dev'
 ];
 export async function loadModules(list = LIST) {
   const bad = []; await Promise.all(list.map((id) => import(`./${id}/module.mjs`).catch((e) => { console.error(`模組「${id}」沒有載入`, e); bad.push(id); })));

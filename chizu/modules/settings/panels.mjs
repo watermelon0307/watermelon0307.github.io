@@ -11,10 +11,11 @@ import { me } from '../../core/account.mjs';
 import { permission, askPermission, whyNot, push, enablePush, disablePush, show } from '../../core/notify.mjs';
 import { LANGS, voices, speak, stopSpeak, speaking, canSpeak, canListen, localReady } from '../../core/speech.mjs';
 import { addSamples, hasSamples, removeSamples, samplesOf } from '../../core/samples.mjs';
-import { barItems } from '../../shell/nav.mjs';
+import { barItems, setBar } from '../../shell/nav.mjs';
+import { NAV_MODES, navKept, setNav, wide } from '../../shell/state.mjs';
 import { NavEditor } from '../../shell/nav-edit.mjs';
 import { entries } from '../../core/entries.mjs';
-import { Section, List, Field, Row, Select, Slider, Toggle, Btn, Icon, Note, Progress, TimeField, ReminderField, menu, toast, useAsync, isPhone } from '../../core/ui.mjs';
+import { Section, List, Field, Row, Select, Slider, Toggle, Btn, Icon, Note, Progress, TimeField, ReminderField, menu, toast, useAsync, isPhone, cx } from '../../core/ui.mjs';
 
 const S = (k, d) => settings.get(k, d), set = (k, d) => (v) => settings.set(k, v === d ? undefined : v);
 const size = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB` : `${(n / 1073741824).toFixed(1)} GB`);
@@ -26,9 +27,14 @@ export function Home() {
   return html`<${Section} title="首頁"><${List}><${Field} row label="佈局"><${Select} size="s" label="佈局" value=${M.currentLayout().id} disabled=${auto} options=${M.layouts().map((l) => ({ v: l.id, label: l.name }))} onChange=${M.useLayout} /></${Field}><${Field} row label="依時段切換" hint="早上、工作、晚上各用一套"><${Toggle} on=${auto} label="依時段切換" onChange=${set('today.auto', false)} /></${Field}><${Row} icon="pencil-simple" title="編輯佈局" sub="加入、移除、調整小工具" onClick=${() => go('#/today?edit=1')} end=${html`<${Icon} n="caret-right" />`} /></${List}></${Section}>`;
 }
 
+// 三種樣子各畫一張小圖，選了馬上換
+const Look = ({ v }) => html`<span class=${cx('se-nm-p', 'is-' + v)} aria-hidden="true"><i>${[0, 1, 2, 3].map((k) => html`<b key=${k} />`)}</i><em /></span>`;
+export function NavModes() {
+  const at = navKept.value; return html`<div class="se-nm" role="radiogroup" aria-label="側邊欄的樣子">${NAV_MODES.map((m) => html`<button type="button" key=${m.v} role="radio" aria-checked=${at === m.v} class=${cx(at === m.v && 'is-on')} onClick=${() => setNav(m.v)}><${Look} v=${m.v} /><span>${m.label}</span></button>`)}</div>`;
+}
 export function Nav() {
-  const bar = barItems(), swap = (e, i) => menu(e.currentTarget, entries().map((x) => ({ label: x.name, icon: x.icon, checked: bar[i].id === x.id, run: () => { const n = bar.map((b) => b.id), had = n.indexOf(x.id); if (had >= 0) n[had] = n[i]; n[i] = x.id; settings.set('nav.bar', n); } })), { title: '這一格放什麼' });
-  const side = html`<${Section} key="s" title="側邊欄" note="電腦和平板"><${NavEditor} /></${Section}>`, foot = html`<${Section} key="b" title="底欄" note="手機，按一格就能換"><div class="se-bar">${bar.map((x, i) => html`${i === 2 && html`<i key="plus"><${Icon} n="plus" /></i>`}<button type="button" key=${x.id} aria-label=${`底欄第 ${i + 1} 格：${x.name}，換一個`} onClick=${(e) => swap(e, i)}><${Icon} n=${x.icon} /><span>${x.short}</span></button>`)}</div></${Section}>`;
+  const bar = barItems(), swap = (e, i) => menu(e.currentTarget, entries().map((x) => ({ label: x.name, icon: x.icon, checked: bar[i].id === x.id, run: () => setBar(i, x.id) })), { title: '這一格放什麼' });
+  const side = html`<${Section} key="s" title="側邊欄" note=${isPhone.value ? '電腦和平板；手機在抽屜裡' : wide.value ? '' : '平板分開記'}>${!isPhone.value && html`<${NavModes} />`}<${NavEditor} /></${Section}>`, foot = html`<${Section} key="b" title="底部導覽" note="手機，按一格就能換" action=${settings.get('nav.bar') && html`<${Btn} size="s" kind="plain" onClick=${() => settings.set('nav.bar', undefined)}>恢復預設</${Btn}>`}><div class="se-bar">${bar.map((x, i) => html`${i === 2 && html`<i key="plus"><${Icon} n="plus" /></i>`}<button type="button" key=${x.id} aria-label=${`底欄第 ${i + 1} 格：${x.name}，換一個`} onClick=${(e) => swap(e, i)}><${Icon} n=${x.icon} /><span>${x.short}</span></button>`)}</div></${Section}>`;
   return isPhone.value ? [foot, side] : [side, foot];
 }
 

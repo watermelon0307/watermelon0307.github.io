@@ -11,7 +11,7 @@ export default defineModule({
     { id: 'you', cat: 'jar', title: '個人資料', icon: 'user', order: 1, words: '自我介紹 稱呼 名字 認識', load: p('You', 'jar') },
     { id: 'memory', cat: 'jar', title: '記憶', icon: 'brain', order: 2, words: '記得 記住 忘掉', load: p('Memory', 'jar') },
     { id: 'reply', cat: 'jar', title: '回覆偏好', icon: 'chat-circle', order: 3, words: '說話 語氣 長短 助手', load: p('Reply', 'jar') },
-    { id: 'nav', cat: 'ui', page: true, title: '側邊欄', note: '排序、分類、隱藏、底欄', icon: 'panel-left', order: 1, words: '選單 釘選 導覽 常用 功能 順序 底欄 側欄', load: p('Nav') },
+    { id: 'nav', cat: 'ui', page: true, title: '側邊欄與底欄', note: '樣子、排序、分類、隱藏', icon: 'panel-left', order: 1, words: '選單 釘選 導覽 常用 功能 順序 底欄 側欄', load: p('Nav') },
     { id: 'keys', cat: 'ui', page: true, title: '快捷鍵', note: '查看與修改按鍵', icon: 'keyboard', order: 2, words: '鍵盤 shortcut hotkey 熱鍵', load: () => import('./keys.mjs') },
     { id: 'home', cat: 'ui', title: '首頁', icon: 'house', order: 3, words: '今日 版面 小工具 卡片', load: p('Home') },
     { id: 'lang', cat: 'ui', title: '語言', icon: 'translate', order: 4, words: '繁體 簡體 英文 日文 韓文 language', load: p('Lang') },

@@ -10,18 +10,18 @@ import { listen, canListen } from '../../core/speech.mjs';
 import { providers, pickProvider, localOnly } from '../../ai/providers.mjs';
 import { personaList, personaOf } from '../../ai/personas.mjs';
 import { place } from '../../ai/context.mjs';
-import { Icon, IconBtn, Btn, Chip, Img, ObjChip, Row, menu, sheet, toast, pickFiles, pickObject, useFileDrop, cx, isPhone, isTouch, leave, LeaveBtn } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Chip, Img, ObjChip, Row, menu, sheet, toast, pickFiles, pickObject, useFileDrop, cx, isPhone, isTouch, Start } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { current, session, newChat, openChat, setPersona, keepId, ask } from './session.mjs';
 import { Message } from './message.mjs';
 
-export function ChatPanel({ onClose, full, dock }) {
+export function ChatPanel({ onClose, full, dock, start }) {
   current.value; const s = session(), msgs = s.messages.value, busy = s.busy.value, who = personaOf(s.persona.value), box = useRef(), stick = useRef(true), drop = useRef(), comp = useRef();
   useEffect(() => { keepId(); }, [msgs.length]);
   useLayoutEffect(() => { const el = box.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [msgs]);
   useFileDrop(drop, ({ files }) => files.length && comp.current?.add(files));
   const via = pickProvider('chat'), at = place.value;
-  return html`<section class=${cx('ch', full && 'is-full', dock && 'is-dock')} ref=${drop} aria-label="和芝芝對話"><header class="ch-h">${full && leave.value && isPhone.value && html`<${LeaveBtn} />`}<button type="button" class="ch-who" onClick=${(e) => whoMenu(e, s)}><${Face} mood=${busy ? 'work' : 'idle'} size=${34} persona=${who} /><span><b>${who.title}<${Icon} n="caret-down" /></b><small>${via ? (localOnly() ? '純本機・' : '') + via.name : '離線規則'}</small></span></button><span class="sp" /><${IconBtn} n="clock-counter-clockwise" label="之前的對話" onClick=${(e) => history(e)} /><${IconBtn} n="note-pencil" label="開新對話" onClick=${() => newChat()} />${onClose && html`<${IconBtn} n="x" label="關閉" onClick=${onClose} />`}</header>
+  return html`<section class=${cx('ch', full && 'is-full', dock && 'is-dock')} ref=${drop} aria-label="和芝芝對話"><header class="ch-h">${start && html`<${Start} />`}<button type="button" class="ch-who" onClick=${(e) => whoMenu(e, s)}><${Face} mood=${busy ? 'work' : 'idle'} size=${34} persona=${who} /><span><b>${who.title}<${Icon} n="caret-down" /></b><small>${via ? (localOnly() ? '純本機・' : '') + via.name : '離線規則'}</small></span></button><span class="sp" /><${IconBtn} n="clock-counter-clockwise" label="之前的對話" onClick=${(e) => history(e)} /><${IconBtn} n="note-pencil" label="開新對話" onClick=${() => newChat()} />${onClose && html`<${IconBtn} n="x" label="關閉" onClick=${onClose} />`}</header>
     <div class="ch-b cz-scroll" ref=${box} onScroll=${(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }} aria-live="polite" aria-busy=${busy}>${msgs.length ? msgs.map((m, i) => html`<${Message} key=${m.id} m=${m} s=${s} last=${i === msgs.length - 1} />`) : html`<${Hello} who=${who} s=${s} at=${at} via=${via} />`}</div>
     <${Composer} s=${s} busy=${busy} api=${comp} at=${at} onSend=${() => { stick.current = true; }} /></section>`;
 }
