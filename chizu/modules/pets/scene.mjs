@@ -17,9 +17,9 @@ export function dressed(p, on = today()) { const l = { ...p.look, species: p.spe
 
 const CROP = { mammal: [8, 7, 32], egg: [6, 17, 36], bird: [7, 14, 34], lizard: [2, 20, 26], turtle: [2, 18, 30], fish: [4, 12, 34] };
 /** 大頭 */
-export function PetFace({ pet, look = pet && dressed(pet), size = 44, class: c }) {
+export function PetFace({ pet, look = pet && dressed(pet), size = 44, class: c, whole }) {
   const r = useRef(), k = keyOf(look), px = Math.round(size * dpr());
-  useEffect(() => { const x = r.current.getContext('2d'), L = full(look), [a, b, n] = CROP[L.plan] || CROP.mammal, s = Math.max(1, Math.ceil(px / n)), off = Math.round((n * s - px) / 2); x.imageSmoothingEnabled = false; x.clearRect(0, 0, px, px); x.drawImage(frame(look, 'idle', 0), -a * s - off, -b * s - off, SIZE * s, SIZE * s); }, [k, px]);
+  useEffect(() => { const x = r.current.getContext('2d'), L = full(look), [a, b, n] = whole ? [0, 0, SIZE] : CROP[L.plan] || CROP.mammal, s = Math.max(1, Math.round(px / n)), off = Math.round((n * s - px) / 2); x.imageSmoothingEnabled = false; x.clearRect(0, 0, px, px); x.drawImage(frame(look, 'idle', 0), -a * s - off, -b * s - off, SIZE * s, SIZE * s); }, [k, px, whole]);
   return html`<canvas ref=${r} class=${c} width=${px} height=${px} style=${{ width: size + 'px', height: size + 'px' }} aria-hidden="true" />`;
 }
 /** 全身，會動 */

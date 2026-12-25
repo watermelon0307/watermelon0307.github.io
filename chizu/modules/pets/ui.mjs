@@ -2,7 +2,8 @@
 import { html } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { today, fmtDate, fmtRelDay, diffDays } from '../../core/time.mjs';
+import { today, fmtRelDay, diffDays } from '../../core/time.mjs';
+import { fmtDate } from './day.mjs';
 import { Page, Icon, IconBtn, Btn, Empty, menu, cx } from '../../core/ui.mjs';
 import { useStudio, StudioBack } from '../../shell/studio.mjs';
 import { usePlace } from '../../ai/context.mjs';

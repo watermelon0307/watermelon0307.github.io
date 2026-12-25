@@ -1,6 +1,6 @@
-// AI 能讀、能改哪些資料。分七類，讀取和修改分開設定；工具、搜尋、對話背景、外掛都只問這裡，不各自判斷。
+// AI 能讀、能改哪些資料。分八類，讀取和修改分開設定；工具、搜尋、對話背景、外掛都只問這裡，不各自判斷。
 //   off 關閉｜ask 先問：讀取是每段對話問一次，修改是每次先給你看差別｜allow 允許
-// 敏感的（健康、財務）預設關閉，打開也只到「先問」。上鎖的內容沒有開關，一律不讀。
+// 敏感的（健康、寵物、財務）預設關閉，打開也只到「先問」。上鎖的內容沒有開關，一律不讀。
 import { settings } from './settings.mjs';
 
 export const AREAS = [
@@ -8,6 +8,7 @@ export const AREAS = [
   { id: 'know', name: '筆記與知識庫', icon: 'library', read: 'ask', write: 'ask', kinds: [], mods: ['notes', 'inbox', 'journal', 'trash', 'spaces', 'database', 'board', 'sticky', 'files', 'media', 'cards', 'bookmarks', 'clipper', 'reader', 'brain', 'research', 'memo', 'contacts', 'writer', 'mail', 'meeting'] },
   { id: 'mind', name: '個人記憶', icon: 'brain', read: 'allow', write: 'allow', each: true, kinds: [], mods: [], tools: ['remember'] },
   { id: 'health', name: '健康紀錄', icon: 'heart-pulse', read: 'off', write: 'off', secret: true, kinds: ['health', 'med', 'mood', 'cycle'], mods: ['health', 'mood'] },
+  { id: 'pets', name: '寵物紀錄', icon: 'paw-print', read: 'off', write: 'off', secret: true, kinds: ['pet', 'petlog', 'petplan', 'petfood', 'petreport', 'petmoment', 'petdevice'], mods: ['pets'] },
   { id: 'money', name: '財務紀錄', icon: 'wallet', read: 'off', write: 'off', secret: true, kinds: ['expense', 'account', 'budget', 'sub', 'receipt'], mods: ['ledger', 'subs', 'receipts'] }
 ];
 const BY = new Map(AREAS.map((a) => [a.id, a])), KIND = new Map(AREAS.flatMap((a) => a.kinds.map((k) => [k, a]))), MOD = new Map(AREAS.flatMap((a) => a.mods.map((m) => [m, a]))), TOOL = new Map(AREAS.flatMap((a) => (a.tools || []).map((t) => [t, a])));

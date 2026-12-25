@@ -1,7 +1,8 @@
 // Mofutopia 的面板：記一筆、排照護、完成確認、食品櫃。
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { today, addDays, hm, fmtDate, diffDays } from '../../core/time.mjs';
+import { today, addDays, hm, diffDays } from '../../core/time.mjs';
+import { fmtDate } from './day.mjs';
 import { saveImage } from '../../core/image.mjs';
 import { Btn, IconBtn, Icon, Img, Input, Area, Field, Seg, Select, Stepper, DateField, TimeField, Toggle, sheet, confirm, toast, pickFiles, cx, isPhone } from '../../core/ui.mjs';
 import * as D from './data.mjs';
@@ -41,7 +42,7 @@ function RecordForm({ pet: p, type, o, date0, back, close }) {
   };
   const drop = () => { D.dropLog(o.id); toast('刪掉了', { undo: true, icon: 'trash' }); close(); };
   return html`<form class="mf-form" onSubmit=${(e) => { e.preventDefault(); save(); }}><header class="mf-form-h">${back && html`<${IconBtn} n="caret-left" label="換一種" onClick=${back} />`}<${TypeIc} type=${type} size=${40} /><b>${t.name}</b></header>
-    ${type === 'feed' && html`<${Field} label="吃什麼">${foods.length > 0 && html`<div class="cz-chips">${foods.slice(0, 8).map((f) => html`<button type="button" class=${cx('cz-chip', v.foodId === f.id && 'is-on')} aria-pressed=${v.foodId === f.id} key=${f.id} onClick=${() => up(v.foodId === f.id ? { foodId: null, what: '' } : { foodId: f.id, what: f.title, food: f.kind || v.food })}>${f.title}</button>`)}</div>`}<div class="mf-line"><${Select} value=${v.food} options=${D.FOODS.map((x) => ({ v: x, label: x }))} label="種類" onChange=${(food) => up({ food })} /><${Input} value=${v.what} placeholder="品名，可以不填" aria-label="品名" maxlength="60" onInput=${(what) => up({ what, foodId: null })} /></div></${Field}><${Field} label="份量" hint="照獸醫或包裝建議，這裡只負責記下來。"><${Num} inputRef=${r} value=${v.value} unit="g" label="份量" onInput=${(value) => up({ value })} /></${Field}>`}
+    ${type === 'feed' && html`<${Field} label="吃什麼">${foods.length > 0 && html`<div class="cz-chips">${foods.slice(0, 8).map((f) => html`<button type="button" class=${cx('cz-chip', v.foodId === f.id && 'is-on')} aria-pressed=${v.foodId === f.id} key=${f.id} onClick=${() => up(v.foodId === f.id ? { foodId: null, what: '' } : { foodId: f.id, what: f.title, food: f.form || v.food })}>${f.title}</button>`)}</div>`}<div class="mf-line"><${Select} value=${v.food} options=${D.FOODS.map((x) => ({ v: x, label: x }))} label="種類" onChange=${(food) => up({ food })} /><${Input} value=${v.what} placeholder="品名，可以不填" aria-label="品名" maxlength="60" onInput=${(what) => up({ what, foodId: null })} /></div></${Field}><${Field} label="份量" hint="照獸醫或包裝建議，這裡只負責記下來。"><${Num} inputRef=${r} value=${v.value} unit="g" label="份量" onInput=${(value) => up({ value })} /></${Field}>`}
     ${type === 'weight' && html`<${Field} label="體重" hint=${last ? `上次 ${wNum(p, last.value)} ${g ? 'g' : 'kg'}・${fmtDate(last.date)}` : ''}><${Num} inputRef=${r} value=${v.value} unit=${g ? 'g' : 'kg'} label="體重" onInput=${(value) => up({ value })} /></${Field}>`}
     ${type === 'water' && html`<${Field} label="喝了多少" hint="只是換水就留白。"><${Num} inputRef=${r} value=${v.value} unit="ml" label="喝了多少" onInput=${(value) => up({ value })} /></${Field}>`}
     ${type === 'temp' && html`<${Field} label="量到多少" hint="正常範圍因物種而異，有疑問請問獸醫。"><${Num} inputRef=${r} value=${v.value} unit="°C" label="體溫" onInput=${(value) => up({ value })} /></${Field}>`}

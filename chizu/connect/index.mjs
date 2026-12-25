@@ -2,6 +2,7 @@
 import './services/folder.mjs';
 import './services/webdav.mjs';
 import './services/s3.mjs';
+import './services/homeassistant.mjs';
 export * from './registry.mjs';
 export * from './connections.mjs';
 export { ConnectError, canRetry } from './errors.mjs';

@@ -1,4 +1,4 @@
-// AI 資料權限：七類，讀取和修改分開。設定的「隱私與安全」和 AI 中心的「權限」是同一張。
+// AI 資料權限：八類，讀取和修改分開。設定的「隱私與安全」和 AI 中心的「權限」是同一張。
 import { html } from '../../core/lib.mjs';
 import { kinds, modules, isOn, toolList } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';

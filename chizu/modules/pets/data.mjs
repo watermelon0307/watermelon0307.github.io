@@ -7,6 +7,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, addDays, addMonths, diffDays, hm, mins, weekday, daysOf } from '../../core/time.mjs';
+import { earn, takeBack } from '../../core/leaf.mjs';
 import { SPECIES } from '../../pixel/kinds.mjs';
 
 export { SPECIES };
@@ -94,10 +95,10 @@ export function finish({ plan, date, time }, o = {}) {
   const had = logOf(plan, date, time); if (had) return { log: had, had: true }; const T0 = today();
   const l = store.tx(o.skip ? `這次不做「${plan.title}」` : `完成「${plan.title}」`, () => {
     const on = o.date || (daily(plan) ? date : T0), x = log(plan.petId, plan.type, { value: plan.value ?? null, what: plan.type === 'feed' ? plan.food || plan.title : ['med', 'vaccine', 'wormin', 'wormout'].includes(plan.type) ? [plan.title, plan.dose].filter(Boolean).join(' ') : plan.title === TYPE[plan.type]?.name ? '' : plan.title, foodId: plan.foodId || null, ...o, date: on, time: on === T0 ? hm() : time || null, planId: plan.id, slot: slotOf(date, time) });
-    if (!daily(plan)) store.update(plan.id, { next: addEvery(on, plan.every) }); return x;
+    if (!daily(plan)) store.update(plan.id, { next: addEvery(on, plan.every) }); if (!o.skip) earn(`pet:${plan.id}:${slotOf(date, time)}`, 1, plan.title, 'pets'); return x;
   }); return { log: l };
 }
-export function unfinish({ plan, date, log: l }) { if (!l) return; store.tx('取消完成', () => { dropLog(l.id); if (!daily(plan)) store.update(plan.id, { next: date }); }); }
+export function unfinish({ plan, date, time, log: l }) { if (!l) return; store.tx('取消完成', () => { dropLog(l.id); takeBack(`pet:${plan.id}:${slotOf(date, time)}`); if (!daily(plan)) store.update(plan.id, { next: date }); }); }
 export const savePlan = (id, v, petId) => { const p = v.title ? v : { ...v, title: TYPE[v.type].name }; return id ? store.update(id, p, { label: `改「${p.title}」` }) : store.create('petplan', { ...p, petId }, { label: `排「${p.title}」` }); };
 
 // ── 體重 ──

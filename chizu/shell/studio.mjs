@@ -12,7 +12,7 @@ import { wide } from './state.mjs';
 export const studio = signal(null);                                                // { ...def, rail }
 export function useStudio(def, { rail = false } = {}) {
   const main = usePane().id === 'main';                                            // 並排的那一格不換側欄
-  useEffect(() => { if (!main) return; const v = { ...def, rail }; studio.value = v; return () => { setTimeout(() => { if (studio.peek() === v) studio.value = null; }); }; }, [main, def, rail]);
+  useEffect(() => { if (!main) return; const v = { ...def, rail }, el = document.documentElement; studio.value = v; el.dataset.studio = def.id; return () => { setTimeout(() => { if (studio.peek() !== v) return; studio.value = null; delete el.dataset.studio; }); }; }, [main, def, rail]);
   return main;
 }
 const isOn = (it, r) => (it.on ? it.on(r) : r.hash.split('?')[0] === it.href);

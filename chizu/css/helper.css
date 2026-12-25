@@ -1,6 +1,7 @@
 /* 芝芝懸浮助手：按鈕、迷你對話、快捷指令；還有右側的小工具面板。
    外面那一層框（-w）是可以走的範圍，本身點不到；位置用 --x / --y（0–1）在框裡算。 */
 .sh-main { overflow-x: clip; } .sh.has-fab .sh-main { --fab-h: 52px; } .cz-sheet { --fab-h: 0px; }
+.sh.is-phone.has-fab .cz-pf { padding-right: calc(var(--px) + 58px); }
 .sh-fab-w, .sh-mini-w { position: absolute; z-index: 38; inset: calc(64px + var(--safe-t)) calc(12px + var(--safe-r)) calc(var(--dock-h) + 12px + var(--safe-b)) calc(12px + var(--safe-l)); pointer-events: none; }
 .sh:not(.is-phone) .sh-fab-w { inset: 72px 20px 20px; }
 .sh-fab { position: absolute; left: calc(var(--x) * (100% - 54px)); top: calc(var(--y) * (100% - 54px)); width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 1px var(--line-2), var(--sh-2); pointer-events: auto; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; animation: sh-fab var(--t) var(--ease); transition: transform var(--t) var(--ease), opacity var(--t) var(--ease), box-shadow var(--t-fast); }
