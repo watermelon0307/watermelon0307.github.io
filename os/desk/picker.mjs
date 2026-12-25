@@ -92,6 +92,7 @@ export const count = (add, del) => T('n', { n: add.length }) + (del.length ? T('
 export function snack(text, label, run) {
   css()
   document.querySelector('.dk-snack')?.remove()
+  document.dispatchEvent(new Event('wos:library'))   // 主畫面的「聊天在這裡」會蓋住「復原」，先收起來
   const s = el('div', 'dk-snack'), bye = () => { s.classList.add('out'); setTimeout(() => s.remove(), 200) }
   s.setAttribute('role', 'status')
   s.append(el('span', '', text))
