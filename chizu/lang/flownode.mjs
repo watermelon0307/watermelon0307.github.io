@@ -948,7 +948,7 @@ Cron 排程|Cron schedule|Cron スケジュール|Cron 일정
 聽到的話|Heard text|聞き取った内容|들은 내용
 說「{0}」的時候|When you say “{0}”|「{0}」と言ったとき|‘{0}’라고 말할 때
 還沒設定口令|Phrase not set|合言葉未設定|명령어 미설정
-快捷鍵|Shortcut|ショートカット|단축키
+快捷鍵|Shortcuts|ショートカット|단축키
 按下組合鍵就執行|Run with a key combination|キー操作で実行|키 조합으로 실행
 按鍵|Keys|キー|키
 僅在芝芝內有效，不可用瀏覽器快捷鍵|Works only in Chizu; avoid browser shortcuts|チーズー内のみ有効、ブラウザーのキーは不可|치즈 안에서만 작동, 브라우저 단축키 불가

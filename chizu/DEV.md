@@ -319,6 +319,40 @@ export default defineModule({
 - 設定：`settings.get('模組.鍵', 預設)`（元件裡會自動更新）、`settings.peek`、`settings.set`。金鑰、密碼、Token 只用 `secrets`。
 - 提醒：`addReminders(id, async ({ from, to }) => [{ key, at, title, body, icon, open, actions }])`，`key` 要固定；同一件事不要一直催。
 
+## 7½. 入口、首頁與懸浮助手（2026-12-25 改版後的樣子）
+
+**入口合併、功能不合併。** 側欄、底欄、應用中心、搜尋擺的都是「入口」，只從 `core/entries.mjs` 拿：模組 id、`PARTS`（模組裡的某一頁）、`HUBS`（合併起來的一組，在標題同一行切換）、`o:<物件 id>`（使用者釘的東西、自訂應用）。`entry(id)` 對關掉或還沒做好的回傳 null，畫面自己跳過。
+
+- 每一頁一個 `<Page title="…">`：屬於某一組的頁面標題會自動變成那一組的切換，不要自己再做一排；右邊的「問芝芝」、左邊打開側欄的按鈕也由它放。自己排標題的整頁模組用 `<HubTabs>`、`<Start />`、`headEnd`。
+- 次側欄用 `<Cols rail railOpen railSheet>`：平常收著，標題旁的按鈕打開；平板一律預設收合。切換少的頁面不用次側欄，改用標題下的分頁。
+- 畫面寬度看 `usePane()`：`size`（narrow／mid／wide）；側欄有完整、精簡、沉浸三種（`settings nav`，平板分開記），主視窗很小時整個外殼是 `is-tiny`（畫中畫、分割最窄那格），小工具要能只剩一行。
+- 會蓋到畫面下方的東西（手機底欄、懸浮按鈕）用 `--dock-h`、`--fab-h` 留位置，`Page` 已經加在內容底部；自己做固定在底部的列要一起加。
+
+**應用中心** 四個分類、資料夾、順序在 `modules/apps/tree.mjs`（只記位置）；新模組會自己出現在它那一類最後面。
+
+**介面模式**（學生、工作、健康、生活、創作、極簡、自由）在 `modules/today/modes.mjs`：只換首頁佈局、側欄、底欄、快捷鍵，**不動資料、不關功能**。
+
+**快速建立**：模組寫 `quick: [{ id, title, act:'加待辦', icon, tint, order, tool 或 run, hint, args, verb }]`，＋ 面板、首頁快捷鍵、一句話建立都會有。`act` 是按鈕上的動作字，2～4 字。
+
+**首頁小工具**：`widgets: [{ …, sizes, full }]`，元件收到 `{ size, cfg, setCfg, edit, title }`；另外在元件上掛 `Comp.line = () => ({ text, to, blank, act:{ label, run } })`＝收成一行的樣子，`blank` 代表還沒有內容，首頁會自動收起來。同一批小工具也用在右側面板。寬度以一列六格算（`modules/today/layout.mjs`）。
+
+**懸浮助手**（`shell/helper.mjs`、`shell/cmd.mjs`、`ai/acts.mjs`）：迷你對話、側邊助手、完整對話、快捷指令四種，一律 `callAI(方式)` 打開。每一頁給的建議動作寫在模組自己的 `acts: (ctx) => [動作…]`（格式見 `ai/acts.mjs`），搭配 `usePlace()`。
+
+**AI 能讀、能改什麼** 只問 `core/privacy.mjs`（七類，讀和改分開；健康、財務預設關閉；上鎖的永遠不讀）。模組標 `area`，頁面上用 `<AreaLock area="health" />` 告訴使用者現在 AI 看不看得到。
+
+**資料庫與自訂應用**：
+- 設計用欄位**名稱**寫（`modules/database/design.mjs` 開頭有格式），`createDB`、`createMany` 變成真的；同一批裡的關聯會自動接好。
+- 別的模組要用資料庫的表格與整頁：`TableBody({ c, go })`、`One({ c, id, base })`；首頁卡片 `views/dashboard.mjs` 的 `CardBody`。
+- 自訂應用（`modules/genesis/plan.mjs`）：一句話 → `plan` → 使用者看過、改過 → `build`。沒按「做出來」之前不動任何資料。模型寫的、檔案匯入的都先過 `clean()`。
+
+**便利貼牆、參考板** 用 `canvas/pane.mjs` 的 `<CanvasPane>`，只給自己的節點和選取時的按鈕。圖片進站一律走 `core/image.mjs`（轉正、縮到夠用）。
+
+**提示** `toast(字, { undo, action, scene })` 可以同時有「復原」和另一顆按鈕。
+
+**顏色陷阱**：`--accent-ink` 只能放在實心 `--accent` 上；淡底（`--accent-soft`）、卡片上的字用 `--ink` 或 `--cheese-ink`，不然夜間看不到。
+
+**介面語言**：原文是繁體；簡體由主站 `yw-hans.js` 轉；英、日、韓查 `lang/`，一行一句 `繁中|English|日本語|한국어`，`{n}` 是數字、`{0}` 是任何字。新增介面文字時要一起補四欄（`tools/chizu-test/lang.test.mjs` 會檢查格式）。英文比中文長：按鈕列、標題要能換行或左右滑，不要寫死寬度。
+
 ## 8. 元件與常用作法
 
 全部從 `core/ui.mjs`（元件）與 `core/lib.mjs`（`html`、hooks、signals）拿，**先看有沒有現成的再自己寫**：

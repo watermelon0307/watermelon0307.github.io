@@ -331,13 +331,13 @@ JSON，例如 {"名稱":"內容"}|JSON, e.g. {"name":"value"}|JSON 例 {"name":"
 資料夾|Folder|フォルダ|폴더
 專案|Projects|プロジェクト|프로젝트
 待處理|To review|未処理|처리 대기
-目標|Goal|目標|목표
-習慣|Habit|習慣|습관
+目標|Goals|目標|목표
+習慣|Habits|習慣|습관
 專注紀錄|Focus log|集中記録|집중 기록
 房間|Space|部屋|공간
 資料庫|Databases|データベース|데이터베이스
 資料|Data|データ|데이터
-便利貼|Sticky note|付箋|스티커 메모
+便利貼|Sticky notes|付箋|스티커 메모
 人物|Person|人物|인물
 地點|Place|場所|장소
 影音|Media|メディア|미디어
@@ -345,7 +345,7 @@ JSON，例如 {"名稱":"內容"}|JSON, e.g. {"name":"value"}|JSON 例 {"name":"
 記憶卡|Card|暗記カード|암기 카드
 手帳|Journal|手帳|다이어리
 健康紀錄|Health record|健康記録|건강 기록
-收支|Transaction|収支|수입·지출
+收支|Money|収支|수입·지출
 智能|AI|AI|AI
 工具|Tools|ツール|도구
 小應用|Mini apps|ミニアプリ|미니 앱

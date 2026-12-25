@@ -51,7 +51,7 @@ function find(t) {
   const e = exact.get(t); if (e) return e;
   for (const [re, fn] of DATES) { const m = re.exec(t); if (m) { const r = fn(...m); if (r) return r; } }
   const m = /^([\s\S]+?)([。：？！…]+)$/.exec(t), base = m && exact.get(m[1]); if (base) return base + [...m[2]].map((c) => END[c] || c).join('');
-  for (const r of rules) if ((r.firm || t.length < 25) && t.includes(r.key)) { const x = r.re.exec(t); if (x) return fill(r, x); }
+  for (const r of rules) if ((r.firm || (t.length < 25 && !(t.includes('、') && !r.key.includes('、')))) && t.includes(r.key)) { const x = r.re.exec(t); if (x) return fill(r, x); }
   return null;
 }
 // 對照表裡連著句號的句子

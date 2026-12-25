@@ -10,5 +10,11 @@ import system from './system.mjs';
 import flowui from './flowui.mjs';
 import flownode from './flownode.mjs';
 import flowtpl from './flowtpl.mjs';
+import hub from './hub.mjs';
+import desk from './desk.mjs';
+import life from './life.mjs';
+import tables from './tables.mjs';
+import extra from './extra.mjs';
+import talk from './talk.mjs';
 
-export default [flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];
+export default [talk, extra, tables, life, desk, hub, flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];

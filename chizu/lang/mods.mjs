@@ -10,7 +10,7 @@ AI 中心|AI Center|AI センター|AI 센터
 所有功能的入口，用不到的可以收起來|Every feature; hide what you don't use|全機能の入口。不要なものは非表示に|모든 기능의 입구, 안 쓰는 건 숨기기
 素材箱|Assets|素材箱|소재함
 圖像、材質、3D 模型與授權|Images, materials, 3D models, licenses|画像・マテリアル・3D・ライセンス|이미지, 재질, 3D 모델, 라이선스
-參考板|Reference board|リファレンスボード|레퍼런스 보드
+參考板|Boards|リファレンスボード|레퍼런스 보드
 把參考圖攤開來看，取色、翻轉、批註|Lay out references, pick colors, annotate|参考画像を並べて採色・注釈|참고 이미지 배치, 색 추출, 주석
 書籤|Bookmarks|ブックマーク|북마크
 網址收藏、分類與失效檢查|Save, sort and check links|URL の保存・分類・確認|링크 저장, 분류, 점검

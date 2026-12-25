@@ -2,12 +2,13 @@
 import { html } from '../../core/lib.mjs';
 import { kinds, modules, isOn, toolList } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
+import { active } from '../../core/lang.mjs';
 import { AREAS, areaOfKind, readState, writeState, setRead, setWrite, kindOff, setKind } from '../../core/privacy.mjs';
 import { go } from '../../core/router.mjs';
 import { Icon, Select, Btn, menu, confirm, cx, loadCSS } from '../../core/ui.mjs';
 loadCSS(new URL('./style.css', import.meta.url).href);   // AI 中心也用這一張
 
-const NAMES = { off: '關閉', ask: '先問我', allow: '允許' };
+const NAMES = { off: active ? '不開放' : '關閉', ask: '先問我', allow: '允許' };
 const opts = (l) => l.map((v) => ({ v, label: NAMES[v] }));
 // 這一類包含哪些：做好、開著的功能才列
 const seen = (k) => !k.module || isOn(k.module), HOME = { health: 'health', expense: 'ledger', collection: 'database', record: 'database', sticky: 'sticky', person: 'contacts', place: 'objects', media: 'media', file: 'files', deck: 'cards', card: 'cards' };
