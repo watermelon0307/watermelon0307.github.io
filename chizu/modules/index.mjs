@@ -6,7 +6,7 @@ export const LIST = [
   'today', 'inbox', 'calendar', 'tasks', 'notes', 'projects', 'planner', 'habits', 'focus', 'journal', 'spaces',
   'canvas', 'sticky', 'board', 'ink', 'sheet', 'slides', 'writer', 'snippets', 'creator', 'story', 'genesis', 'gallery',
   'academy', 'cards', 'brain', 'research', 'reader', 'clipper',
-  'ledger', 'health', 'kitchen', 'wardrobe', 'things', 'garden', 'pets', 'home', 'travel', 'collection', 'memories',
+  'ledger', 'health', 'eat', 'kitchen', 'wardrobe', 'things', 'garden', 'pets', 'home', 'travel', 'collection', 'memories',
   'chat', 'agents', 'flow', 'media', 'voice', 'meeting', 'mail',
   'files', 'database', 'forms', 'pdf', 'clipboard', 'capture', 'scan', 'translate', 'calc', 'toolbox', 'vault', 'datalab', 'time', 'site', 'objects',
   'countdown', 'post', 'memo', 'album', 'fonts', 'assets', 'prompts', 'recorder', 'subtitles', 'lamp', 'bookmarks', 'contacts', 'events', 'idcards', 'receipts', 'subs', 'wishes', 'keepsake', 'wallcal', 'bottle', 'mood', 'decide', 'noise', 'dashboards', 'thinking', 'lexicon', 'flowroom',
