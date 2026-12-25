@@ -13,7 +13,7 @@ import { AIPanel } from './ai.mjs';
 
 const SPOT = { x: 1, y: 1 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 桌寵出來走的時候由牠當入口，不放兩隻
-export const fabOn = computed(() => settings.get('ai.fab', true) && !settings.get('pet.on', false) && !solo && !tiny.value);
+export const fabOn = computed(() => settings.get('ai.fab', true) && !(settings.get('pet.on', false) && settings.get('mascot.show', true)) && !solo && !tiny.value);
 // 已經開著、這一頁自己就有芝芝、整頁對話、畫布和沉浸畫面：先收起來
 const fabSeen = computed(() => fabOn.value && !helper.value && !(aiHere.value && wide.value) && !ownCat.value && route.value.id !== 'chat' && !bare.value && !studio.value?.rail);
 effect(() => { if (route.value.id === 'chat' && helper.value === 'mini') helper.value = ''; });

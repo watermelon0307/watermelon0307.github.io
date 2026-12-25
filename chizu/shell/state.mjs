@@ -1,5 +1,5 @@
 // 外殼自己的狀態：側欄、芝芝面板、離線與更新。
-import { signal, computed } from '../core/lib.mjs';
+import { signal, computed, effect } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
 import { modules, regSig } from '../core/registry.mjs';
 import { route, split, bare, go } from '../core/router.mjs';
@@ -17,9 +17,11 @@ export const solo = typeof document === 'undefined' ? '' : document.documentElem
 // 右邊那一欄：芝芝或小工具，一次放一種。桌面停在旁邊（會記住開關）；平板的側邊助手是浮層
 export const aiOpen = signal(!!settings.peek('ai.open', false) && wide.peek()), kitOpen = signal(!!settings.peek('side.kit', false));
 export function showAI(on = !aiOpen.peek()) { if (on) { helper.value = ''; if (wide.peek()) showKit(false); } aiOpen.value = on; if (wide.peek()) settings.set('ai.open', on || undefined); }
+// 換風格或在別的分頁改了：右邊的小工具跟著開關
+effect(() => { const on = !!settings.get('side.kit', false); if (on === kitOpen.peek()) return; if (on && aiOpen.peek()) showAI(false); kitOpen.value = on; });
 export function showKit(on = !kitOpen.peek()) { if (on && aiOpen.peek()) showAI(false); kitOpen.value = on; settings.set('side.kit', on || undefined); }
 export const aiHere = computed(() => aiOpen.value && !(route.value.id === 'chat'));   // 已經在芝芝的全頁對話時，不再開一份
-export const kitHere = computed(() => kitOpen.value && wide.value && !aiHere.value && !solo && !tiny.value);
+export const kitHere = computed(() => kitOpen.value && wide.value && !aiHere.value && !solo && !tiny.value && route.value.id !== 'today');   // 首頁本來就有這些小工具，不重複放
 
 // 叫芝芝的四種方式。點一下用預設的那一種，長按換別的；手機只有一欄，不列側邊助手
 export const WAYS = [

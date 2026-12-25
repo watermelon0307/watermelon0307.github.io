@@ -48,7 +48,7 @@
 .ib-fin { display: grid; justify-items: center; gap: 10px; padding: 16vh 0 40px; text-align: center; } .ib-fin h2 { margin-top: 8px; font-size: var(--fs-h); font-weight: var(--w-t); } .ib-fin p { color: var(--ink-2); } .ib-fin > div { display: flex; gap: 8px; margin-top: 16px; }
 
 /* 照建議整理 */
-.ib-bt > ul { margin: 0 -10px; } .ib-bt li { display: flex; align-items: center; gap: 4px; min-height: 52px; border-bottom: 1px solid var(--line-2); } .ib-bt li:last-child { border-bottom: 0; } .ib-bt li > span:not(.cz-spin) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ib-bt li.is-off > span:not(.cz-spin) { color: var(--ink-3); } .ib-bt .ib-go { max-width: 56%; padding-right: 9px; } .ib-bt .ib-go > .ic:last-child { flex: none; color: var(--ink-3); }
+.ib-bt > ul { margin: 0 -10px; } .ib-bt li { display: flex; align-items: center; gap: 4px; min-height: calc(52px + var(--dy, 0px)); border-bottom: 1px solid var(--line-2); } .ib-bt li:last-child { border-bottom: 0; } .ib-bt li > span:not(.cz-spin) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ib-bt li.is-off > span:not(.cz-spin) { color: var(--ink-3); } .ib-bt .ib-go { max-width: 56%; padding-right: 9px; } .ib-bt .ib-go > .ic:last-child { flex: none; color: var(--ink-3); }
 .is-center .ib-bt > footer { border-radius: 0 0 var(--r-xl) var(--r-xl); } .ib-bt > footer { position: sticky; bottom: -24px; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 8px -24px -24px; padding: 12px 24px 20px; background: var(--sheet, var(--surface)); box-shadow: 0 -1px 0 var(--line-2); } .ib-ask { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-s); color: var(--ink-3); }
 
 /* 首頁小工具 */

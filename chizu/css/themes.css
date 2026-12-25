@@ -1,19 +1,21 @@
-/* 其他十一套主題：每個只給六個主色，其餘由下面的公式推算（自訂主題、外掛主題也走同一套）。
+/* 其他十三套主題：每個只給六個主色，其餘由下面的公式推算（自訂主題、外掛主題也走同一套）。
    --k-paper 頁面　--k-cream 次層　--k-main 主色　--k-rind 主色的深色（外框、焦點）　--k-ink 字　--k-night 夜晚的底 */
-[data-theme=berry]   { --k-paper: #fff7f6; --k-cream: #fbeaea; --k-main: #f7b4bb; --k-rind: #b9525f; --k-ink: #42302f; --k-night: #151011; }
-[data-theme=matcha]  { --k-paper: #f9faf1; --k-cream: #edf1df; --k-main: #c5d98c; --k-rind: #5f7a35; --k-ink: #343b29; --k-night: #0f120c; }
-[data-theme=taro]    { --k-paper: #fbf9fe; --k-cream: #f0ebf8; --k-main: #c8b8ec; --k-rind: #6f5aa8; --k-ink: #3a3346; --k-night: #110f16; }
-[data-theme=sea]     { --k-paper: #f6fafc; --k-cream: #e8f0f4; --k-main: #a9d3e6; --k-rind: #3d7391; --k-ink: #2c3a43; --k-night: #0d1114; }
-[data-theme=sugar]   { --k-paper: #faf5ee; --k-cream: #f0e6d9; --k-main: #d9a86c; --k-rind: #875430; --k-ink: #3a2c23; --k-night: #14100d; }
-[data-theme=caramel] { --k-paper: #fdf7ef; --k-cream: #f8ead8; --k-main: #f0b46a; --k-rind: #9f5a22; --k-ink: #40301f; --k-night: #14100c; }
-[data-theme=mint]    { --k-paper: #f5fbf8; --k-cream: #e5f3ec; --k-main: #a6dcc4; --k-rind: #2f7a5f; --k-ink: #27392f; --k-night: #0c1210; }
-[data-theme=star]    { --k-paper: #f7f7fd; --k-cream: #eaeaf8; --k-main: #ffd98a; --k-rind: #5560ad; --k-ink: #292c45; --k-night: #0b0e1d; }
-[data-theme=glass]   { --k-paper: #eff2f8; --k-cream: #e6eaf3; --k-main: #ffd56f; --k-rind: #6b6fae; --k-ink: #2f3140; --k-night: #0c0d14; }
-[data-theme=plain]   { --k-paper: #ffffff; --k-cream: #f4f4f3; --k-main: #1d1c1b; --k-rind: #1d1c1b; --k-ink: #1d1c1b; --k-night: #0b0b0b; }
-[data-theme=cyber]   { --k-paper: #f2f5fa; --k-cream: #e4e9f3; --k-main: #ffe04d; --k-rind: #0b7388; --k-ink: #1b2136; --k-night: #070a12; }
+[data-theme=plain]   { --k-paper: #ffffff; --k-cream: #f4f4f3; --k-main: #1d1c1b; --k-rind: #1d1c1b; --k-ink: #1d1c1b; --k-night: #161616; }
+[data-theme=berry]   { --k-paper: #fbf6f4; --k-cream: #f7ecea; --k-main: #eeb3b6; --k-rind: #a85160; --k-ink: #443131; --k-night: #20191a; }
+[data-theme=pine]    { --k-paper: #f6f8f2; --k-cream: #ebf0e6; --k-main: #9cc2a3; --k-rind: #3f6b4e; --k-ink: #2e3b32; --k-night: #141b17; }
+[data-theme=midnight] { --k-paper: #f3f5fb; --k-cream: #e4e8f5; --k-main: #ffd46a; --k-rind: #5d6bab; --k-ink: #262b40; --k-night: #151927; }   /* 只有深色 */
+[data-theme=matcha]  { --k-paper: #f9faf1; --k-cream: #edf1df; --k-main: #c5d98c; --k-rind: #5f7a35; --k-ink: #343b29; --k-night: #181c14; }
+[data-theme=taro]    { --k-paper: #fbf9fe; --k-cream: #f0ebf8; --k-main: #c8b8ec; --k-rind: #6f5aa8; --k-ink: #3a3346; --k-night: #1a1722; }
+[data-theme=sea]     { --k-paper: #f6fafc; --k-cream: #e8f0f4; --k-main: #a9d3e6; --k-rind: #3d7391; --k-ink: #2c3a43; --k-night: #141b20; }
+[data-theme=sugar]   { --k-paper: #faf5ee; --k-cream: #f0e6d9; --k-main: #d9a86c; --k-rind: #875430; --k-ink: #3a2c23; --k-night: #1f1812; }
+[data-theme=caramel] { --k-paper: #fdf7ef; --k-cream: #f8ead8; --k-main: #f0b46a; --k-rind: #9f5a22; --k-ink: #40301f; --k-night: #201911; }
+[data-theme=mint]    { --k-paper: #f5fbf8; --k-cream: #e5f3ec; --k-main: #a6dcc4; --k-rind: #2f7a5f; --k-ink: #27392f; --k-night: #131c18; }
+[data-theme=star]    { --k-paper: #f7f7fd; --k-cream: #eaeaf8; --k-main: #ffd98a; --k-rind: #5560ad; --k-ink: #292c45; --k-night: #0f1328; }
+[data-theme=glass]   { --k-paper: #eff2f8; --k-cream: #e6eaf3; --k-main: #ffd56f; --k-rind: #6b6fae; --k-ink: #2f3140; --k-night: #12141d; }
+[data-theme=cyber]   { --k-paper: #f2f5fa; --k-cream: #e4e9f3; --k-main: #ffe04d; --k-rind: #0b7388; --k-ink: #1b2136; --k-night: #0a0f1c; }
 
 :where([data-theme]:not([data-theme=origin])) {
-  --k-paper: #fcf7ea; --k-cream: #f5ecd9; --k-main: #ffd46a; --k-rind: #a56b1f; --k-ink: #554b3e; --k-night: #0f0e0d;   /* 自訂主題沒給的，用原味的 */
+  --k-paper: #fcf7ea; --k-cream: #f5ecd9; --k-main: #ffd46a; --k-rind: #a56b1f; --k-ink: #554b3e; --k-night: #1f1a16;   /* 自訂主題沒給的，用原味的 */
   --bg: var(--k-paper);
   --side: color-mix(in srgb, var(--k-cream) 72%, var(--k-paper));
   --canvas: color-mix(in srgb, var(--k-ink) 4%, var(--k-cream));
@@ -72,7 +74,7 @@
   --bg-img: radial-gradient(60% 50% at 8% 0%, #ffe9ac, #ffe9ac00), radial-gradient(55% 55% at 100% 12%, #d8cdf6, #d8cdf600), radial-gradient(70% 60% at 70% 100%, #bfe0f3, #bfe0f300);
   --side: rgba(255, 255, 255, .34); --surface: rgba(255, 255, 255, .62); --surface-2: rgba(255, 255, 255, .55); --field: rgba(255, 255, 255, .66); --raised: rgba(255, 255, 255, .86); --glass: rgba(255, 255, 255, .5);
   --line: rgba(47, 49, 64, .17); --line-2: rgba(47, 49, 64, .085); --sh-1: inset 0 1px 0 rgba(255, 255, 255, .8), 0 6px 20px -14px rgba(47, 49, 64, .3);
-  --r-l: 20px; --r-xl: 26px; --r-b: 12px; --r-m: 14px;
+  --r: 20px;
 }
 [data-theme=glass][data-mode=dark] {
   --bg-img: radial-gradient(60% 50% at 8% 0%, #4a3b1a, #4a3b1a00), radial-gradient(55% 55% at 100% 12%, #362d5c, #362d5c00), radial-gradient(70% 60% at 70% 100%, #17384d, #17384d00);
@@ -83,10 +85,10 @@ html[data-theme=glass]:not([data-glass=off]) { --blur: blur(24px) saturate(1.7);
 html[data-theme=glass][data-glass=off] { --side: #f4f6fa; --surface: #fff; --surface-2: #f2f4f9; --field: #fff; --raised: #fff; --line-2: rgba(47, 49, 64, .1); --bg-img: none; }
 html[data-theme=glass][data-mode=dark][data-glass=off] { --side: #12131b; --surface: #191a23; --surface-2: #23242e; --field: transparent; --raised: #20212b; --line-2: rgba(255, 255, 255, .1); --accent-soft: #3a3323; }
 
-/* 瑞士極簡：黑白、方正、沒有影子，選到的用墨色 */
-[data-theme=plain] { --accent-ink: #fff; --accent-2: #6e6b67; --accent-soft: #ececea; --accent-line: #1d1c1b; --focus: #1d1c1b; --cheese-ink: #1d1c1b; --r-s: 3px; --r-b: 4px; --r-m: 5px; --r-l: 6px; --r-xl: 8px; --r-full: 4px; --sh-1: none; --sh-2: none; --line: rgba(29, 28, 27, .28); --line-2: rgba(29, 28, 27, .14); --w-t: 700; }
-[data-theme=plain][data-mode=dark] { --accent: #f3f2ef; --accent-ink: #161615; --accent-2: #a5a29d; --accent-soft: #2d2c2b; --accent-line: #d9d7d3; --focus: #f3f2ef; --cheese: #f3f2ef; --cheese-ink: #f3f2ef; --cheese-soft: #2d2c2b; --line: rgba(255, 255, 255, .28); --line-2: rgba(255, 255, 255, .15); }
+/* 純白：黑白灰，沒有影子，選到的用墨色 */
+[data-theme=plain] { --accent-ink: #fff; --accent-2: #6e6b67; --accent-soft: #ececea; --accent-line: #1d1c1b; --focus: #1d1c1b; --cheese-ink: #1d1c1b; --sh-1: none; --line: rgba(29, 28, 27, .24); --line-2: rgba(29, 28, 27, .115); }
+[data-theme=plain][data-mode=dark] { --accent: #f3f2ef; --accent-ink: #161615; --accent-2: #a5a29d; --accent-soft: #2d2c2b; --accent-line: #d9d7d3; --focus: #f3f2ef; --cheese: #f3f2ef; --cheese-ink: #f3f2ef; --cheese-soft: #2d2c2b; --line: rgba(255, 255, 255, .24); --line-2: rgba(255, 255, 255, .125); }
 
 /* 賽博芝芝：夜裡是霓虹黃配青色細線，標題用等寬字 */
-[data-theme=cyber] { --f-title: 'JetBrains Mono', 'Noto Sans TC', -apple-system, 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', monospace; --r-s: 4px; --r-b: 6px; --r-m: 8px; --r-l: 10px; --r-xl: 12px; --accent-line: #0b7388; --accent-soft: #fff6c4; --ai: #a98bf0; }
+[data-theme=cyber] { --f-title: 'JetBrains Mono', 'Noto Sans TC', -apple-system, 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', monospace; --r: 10px; --accent-line: #0b7388; --accent-soft: #fff6c4; --ai: #a98bf0; }
 [data-theme=cyber][data-mode=dark] { --line: rgba(98, 232, 255, .26); --line-2: rgba(98, 232, 255, .13); --accent-line: #5fe3fb; --accent-soft: #10252f; --focus: #5fe3fb; --cheese-ink: #ffe975; --cheese-soft: #2b2a14; --sh-2: 0 0 0 1px rgba(98, 232, 255, .16), 0 10px 30px -14px rgba(0, 210, 255, .35); --ai: #c39bff; --ai-soft: #251c3d; --ai-ink: #dcc6ff; }

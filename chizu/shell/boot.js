@@ -6,11 +6,13 @@
   var night = function () { try { if (window.top !== window) return localStorage.getItem('warmth.ui.tone') === 'night'; } catch (e) { /* 跨網域嵌入 */ } return matchMedia('(prefers-color-scheme: dark)').matches; };
   var mode = s['theme.mode'] || 'auto', dark = mode === 'dark' || (mode === 'auto' && night());
   var id = (dark && s['theme.night']) || s['theme.id'] || 'origin', mine = (s['theme.mine'] || []).filter(function (t) { return t.id === id; })[0];
+  if (id === 'midnight') dark = true;                                         // 午夜只有深色
   d.dataset.theme = id; d.dataset.mode = dark ? 'dark' : 'light';
   if (mine) for (var c in mine.k) d.style.setProperty('--k-' + c, mine.k[c]);
-  ['icons', 'paper', 'turn', 'live'].forEach(function (k) { if (s['theme.' + k]) d.dataset[k] = s['theme.' + k]; });
+  ['icons', 'paper', 'turn', 'live', 'style', 'density', 'head'].forEach(function (k) { if (s['theme.' + k]) d.dataset[k] = s['theme.' + k]; });
   if (s['theme.motion'] === 'off') d.dataset.motion = 'off';
-  if (s['theme.glass'] === false) d.dataset.glass = 'off'; if (s['theme.round']) d.dataset.round = s['theme.round']; if (s['theme.dense']) d.dataset.dense = 'on';
+  if (s['theme.glass'] === false) d.dataset.glass = 'off'; if (s['theme.contrast']) d.dataset.contrast = 'more'; if (s['theme.dense']) d.dataset.density = 'compact';
+  var r = s['theme.r'] != null ? s['theme.r'] : { sharp: 6, soft: 22 }[s['theme.round']]; if (r != null) d.style.setProperty('--r', r + 'px');
   if (s['theme.scale']) d.style.setProperty('--scale', s['theme.scale']);
   // 簡體：用餘溫共用的轉換，畫面上的字跟著換（語言和餘溫同一個設定）
   var l = ''; try { l = localStorage.getItem('warmth.lang') || ''; } catch (e) { /* 讀不到就看瀏覽器 */ }

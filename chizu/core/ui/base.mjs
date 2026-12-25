@@ -1,4 +1,5 @@
 // 基本元件。圖示是 Lucide 線條（名稱見 icons/names.json；沿用舊名稱也認得）；顏色 tone：cheese caramel taro matcha strawberry sea cocoa red gray ai（或 ok warn bad info）
+import { Art } from './face.mjs';
 import { html, Component, useState, useRef, useLayoutEffect } from '../lib.mjs';
 import { cx } from './hooks.mjs';
 import { useBlobUrl } from '../blobs.mjs';
@@ -42,7 +43,7 @@ export function Row({ icon, lead, title, sub, meta, end, onClick, href, on, tone
 export const List = ({ children, class: c, ...p }) => html`<div class=${cx('cz-list', c)} ...${p}>${children}</div>`;
 export const Section = ({ title, note, action, children, class: c, ...p }) => html`<section class=${cx('cz-sec', c)} ...${p}>${(title || action) && html`<header><h2>${title}</h2>${note && html`<span class="cz-side">${note}</span>`}<span class="sp" />${action}</header>`}${children}</section>`;
 // 空狀態：說明現在是空的、下一步能做什麼。art 可以放 <Chizu> 或小插圖
-export const Empty = ({ art, icon, title, text, action, small }) => html`<div class=${cx('cz-empty', small && 'is-small')}>${art || (icon && html`<span class="cz-empty-ic"><${Icon} n=${icon} size=${small ? 24 : 32} /></span>`)}<b>${title}</b>${text && html`<p>${text}</p>`}${action && html`<div class="cz-empty-act">${action}</div>`}</div>`;
+export const Empty = ({ art, icon, scene, title, text, action, small }) => html`<div class=${cx('cz-empty', small && 'is-small')}>${art || (small && !scene ? icon && html`<span class="cz-empty-ic"><${Icon} n=${icon} size=${24} /></span>` : (icon || scene) && html`<${Art} scene=${scene} icon=${icon} size=${small ? 88 : 120} />`)}<b>${title}</b>${text && html`<p>${text}</p>`}${action && html`<div class="cz-empty-act">${action}</div>`}</div>`;
 export const Progress = ({ value = 0, max = 1, tone, label, class: c }) => { const v = Math.max(0, Math.min(1, max ? value / max : 0)); return html`<div class=${cx('cz-prog', tone && 't-' + tone, c)} role="progressbar" aria-valuenow=${Math.round(v * 100)} aria-valuemin="0" aria-valuemax="100" aria-label=${label} style=${{ '--p': v }}><i /></div>`; };
 export const Ring = ({ value = 0, max = 1, size = 44, width = 5, tone, children }) => { const v = Math.max(0, Math.min(1, max ? value / max : 0)), r = (size - width) / 2, len = 2 * Math.PI * r; return html`<span class=${cx('cz-ring', tone && 't-' + tone)} style=${{ width: size + 'px', height: size + 'px' }}><svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="bg" cx=${size / 2} cy=${size / 2} r=${r} stroke-width=${width} /><circle class="fg" cx=${size / 2} cy=${size / 2} r=${r} stroke-width=${width} stroke-dasharray=${len} stroke-dashoffset=${len * (1 - v)} transform="rotate(-90 ${size / 2} ${size / 2})" /></svg>${children && html`<span>${children}</span>`}</span>`; };
 export const Skeleton = ({ lines = 3 }) => html`<div class="cz-skel" aria-hidden="true">${Array.from({ length: lines }, (_, i) => html`<i key=${i} style=${{ width: [92, 78, 85, 60][i % 4] + '%' }} />`)}</div>`;

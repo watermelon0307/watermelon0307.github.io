@@ -3,6 +3,7 @@ import { html, useState, useEffect } from '../../core/lib.mjs';
 import { store, loaded } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, fmtDate } from '../../core/time.mjs';
+import { look } from '../../core/theme.mjs';
 import { usePane } from '../../core/router.mjs';
 import { addSamples, removeSamples, hasSamples } from '../../core/samples.mjs';
 import { Btn, IconBtn, menu, confirm, toast, useNow, cx, Card, headEnd, Start, leave, LeaveBtn, isPhone } from '../../core/ui.mjs';
@@ -15,6 +16,7 @@ import { layouts, currentLayout, miniLayout, useLayout } from './layout.mjs';
 import { Board } from './board.mjs';
 import { EditPanel, addLayout, openClock } from './edit.mjs';
 import { AskCard } from './ask.mjs';
+import { Stuck } from './stuck.mjs';
 
 function Counters() {
   const c = counts(), pane = usePane();
@@ -41,7 +43,7 @@ export default function Today({ query }) {
     hasSamples() && '-', hasSamples() && { label: '清掉範例資料', icon: 'broom', run: clear }
   ].filter(Boolean));
   return html`<div class=${cx('cz-page td', edit && 'has-foot')}><div class="cz-pb cz-scroll"><div class="td-in">
-    <header class="td-h">${leave.value && pane.id === 'main' && isPhone.value ? html`<${LeaveBtn} />` : html`<${Start} />`}<div><p>${fmtDate(today())}</p><h1>我的今日</h1></div>${small ? headEnd.value && html`<${headEnd.value} />` : !edit && html`<span class="td-h-a">${pane.size !== 'narrow' && html`<${Btn} size="s" kind="plain" icon=${L.icon} iconEnd="caret-down" onClick=${(e) => menu(e.currentTarget, pick(), { title: '佈局' })}>${L.name}</${Btn}>`}<${Btn} size="s" onClick=${() => setEdit(true)}>編輯佈局</${Btn}><${IconBtn} n="dots-three" label="首頁的更多" onClick=${more} />${show.ask === false && headEnd.value && html`<${headEnd.value} />`}</span>`}</header>
+    <header class="td-h">${leave.value && pane.id === 'main' && isPhone.value ? html`<${LeaveBtn} />` : html`<${Start} />`}<div><p>${fmtDate(today())}</p><h1>我的今日</h1></div>${!small && !edit && look('style') === 'journal' && html`<${Stuck} hour=${hour} />`}${small ? headEnd.value && html`<${headEnd.value} />` : !edit && html`<span class="td-h-a">${pane.size !== 'narrow' && html`<${Btn} size="s" kind="plain" icon=${L.icon} iconEnd="caret-down" onClick=${(e) => menu(e.currentTarget, pick(), { title: '佈局' })}>${L.name}</${Btn}>`}<${Btn} size="s" onClick=${() => setEdit(true)}>編輯佈局</${Btn}><${IconBtn} n="dots-three" label="首頁的更多" onClick=${more} />${show.ask === false && headEnd.value && html`<${headEnd.value} />`}</span>`}</header>
     ${edit && html`<${EditPanel} layout=${L} />`}
     ${small && !edit && html`<${AskLine} bare />`}
     ${!small && !edit && show.ask !== false && html`<${AskCard} text=${text} busy=${busy} hour=${hour} />`}

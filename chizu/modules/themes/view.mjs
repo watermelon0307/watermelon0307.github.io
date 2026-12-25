@@ -7,7 +7,7 @@ import { FONTS, userFonts, ensureFont } from '../../core/fonts.mjs';
 import { CURSORS } from '../../core/cursor.mjs';
 import { PACKS, play } from '../../core/sound.mjs';
 import { Live, LIVES } from '../../core/live.mjs';
-import { ThemeGrid, ModeSeg, Mini } from '../../core/ui/look.mjs';
+import { ThemeGrid, ModeSeg, Mini, DensitySeg, RoundSlider, TextSlider } from '../../core/ui/look.mjs';
 import { Page, Btn, IconBtn, Icon, Field, Seg, Toggle, Slider, Options, Card, Note, Img, isTouch, menu, sheet, toast, confirm, prompt, pickFiles, download, useFileDrop, reduced, cx } from '../../core/ui.mjs';
 import { mine, packLook, readPack, applyPack, goesOutside, saveTheme } from './tools.mjs';
 import { openMaker, dropMine } from './mine.mjs';
@@ -29,7 +29,7 @@ function Themes() {
   const pick = (id) => (two ? setLook(at === 'night' ? { night: id } : { id }) : pickTheme(id));
   // 分開選的時候，正在選哪一邊就讓整個介面變成那一邊，離開這頁再變回來
   useEffect(() => { if (!two) return; tryTheme(themeOf(value), at === 'night' ? 'dark' : 'light'); }, [two, at, value]); useEffect(() => () => tryTheme(null), []); useEffect(() => { if (!two) tryTheme(null); }, [two]);
-  return html`<div class="tm-mode"><${ModeSeg} /><${Field} label="夜晚用另一套" row><${Toggle} label="夜晚用另一套主題" on=${two} onChange=${(v) => { setLook({ night: v ? (['star', 'cyber'].includes(look('id')) ? look('id') : 'star') : null }); setSlot(v ? 'night' : 'day'); }} /></${Field}></div>
+  return html`<div class="tm-mode"><${ModeSeg} /><${Field} label="夜晚用另一套" row><${Toggle} label="夜晚用另一套主題" on=${two} onChange=${(v) => { setLook({ night: v ? 'midnight' : null }); setSlot(v ? 'night' : 'day'); }} /></${Field}></div>
     ${two && html`<div class="tm-two"><${Seg} block label="正在選哪一套" value=${slot} onChange=${setSlot} options=${[{ v: 'day', label: `白天・${themeOf(look('id')).name}`, icon: 'sun' }, { v: 'night', label: `夜晚・${themeOf(look('night')).name}`, icon: 'moon' }]} /></div>`}
     <${ThemeGrid} desc list=${BUILTIN} value=${value} onPick=${pick} /><${Own} value=${value} onPick=${pick} />`;
 }
@@ -40,14 +40,14 @@ function Look() {
   const fonts = [...FONTS, ...userFonts.value]; useEffect(() => { fonts.forEach((f) => ensureFont(f.id)); }, [fonts.length]);
   const sound = settings.get('sound.on', false), pack = settings.get('sound.pack', 'soft');
   return html`<div class="tm-cols"><${Card}><h3>形狀</h3>
-      <${Field} label="圓角" row><${Seg} size="s" label="圓角" value=${look('round')} onChange=${(round) => setLook({ round })} options=${[{ v: 'sharp', label: '方' }, { v: 'normal', label: '標準' }, { v: 'soft', label: '圓' }]} /></${Field}>
-      <${Field} label="疏密" row><${Seg} size="s" label="疏密" value=${look('dense') ? 'on' : 'off'} onChange=${(v) => setLook({ dense: v === 'on' })} options=${[{ v: 'off', label: '寬鬆' }, { v: 'on', label: '緊湊' }]} /></${Field}>
+      <${Field} label="資訊密度" row><${DensitySeg} /></${Field}>
+      <${Field} label="卡片圓角" row><${RoundSlider} /></${Field}>
       <${Field} label="毛玻璃" hint="選單與浮動列後面透出一點顏色" row><${Toggle} label="毛玻璃" on=${look('glass')} onChange=${(glass) => setLook({ glass })} /></${Field}>
       ${look('glass') && html`<${Field} label="模糊程度" row><${Slider} label="模糊程度" min=${6} max=${40} step=${2} value=${look('blur')} onChange=${(v) => settings.set('theme.blur', v)} format=${(v) => v + 'px'} /></${Field}>`}</${Card}>
     <${Card}><h3>圖示</h3><${Options} cols=${2} label="圖示樣式" value=${look('icons')} onChange=${(icons) => setLook({ icons })} options=${[{ v: 'line', label: '線條' }, { v: 'tint', label: '淡彩' }].map((o) => ({ ...o, node: html`<span class="tm-ics" data-icons=${o.v}>${SHOW.map((n) => html`<${Icon} key=${n} n=${n} />`)}</span>` }))} />
       <${Field} label="線條粗細" row><${Seg} size="s" label="線條粗細" value=${String(look('sw'))} onChange=${(v) => setLook({ sw: +v })} options=${[{ v: '1.5', label: '細' }, { v: '1.75', label: '標準' }, { v: '2.25', label: '粗' }]} /></${Field}></${Card}>
     <${Card} class="tm-span"><h3>文字</h3><div class="tm-fonts" role="radiogroup" aria-label="字體">${fonts.map((f) => html`<button type="button" key=${f.id} role="radio" aria-checked=${look('font') === f.id} class=${look('font') === f.id ? 'is-on' : ''} onClick=${() => setLook({ font: f.id })}><span style=${{ fontFamily: f.stack || `Inter, 'Noto Sans TC', sans-serif` }}>早安，Aa 123</span><b>${f.name}</b><small>${f.desc || '你加入的字體'}</small></button>`)}</div>
-      <${Field} label="字的大小" row><${Slider} label="字的大小" min=${0.85} max=${1.35} step=${0.05} value=${look('scale')} onChange=${(v) => settings.set('theme.scale', v === 1 ? undefined : v)} format=${(v) => Math.round(v * 100) + '%'} /></${Field}></${Card}>
+      <${Field} label="文字大小" row><${TextSlider} /></${Field}></${Card}>
     <${Card}><h3>動作</h3><${Field} label="動畫" hint=${reduced.value ? '你的裝置設定了減少動態效果，所以現在是停用的' : ''} row><${Toggle} label="動畫" on=${look('motion') !== 'off'} onChange=${(v) => setLook({ motion: v ? 'on' : 'off' })} /></${Field}>
       ${look('motion') !== 'off' && html`<${Field} label="換頁" row><${Seg} size="s" label="換頁的樣子" value=${look('turn')} onChange=${(turn) => setLook({ turn })} options=${[{ v: 'slide', label: '滑動' }, { v: 'fade', label: '淡入' }, { v: 'rise', label: '浮起' }, { v: 'none', label: '不要' }]} /></${Field}>`}
       ${!isTouch.value && html`<${Field} label="游標" row><${Seg} size="s" label="游標" value=${look('cursor')} onChange=${(cursor) => setLook({ cursor })} options=${CURSORS.map(([v, label]) => ({ v, label }))} /></${Field}>`}</${Card}>
@@ -56,7 +56,7 @@ function Look() {
 }
 
 // ── 背景 ──
-const PAPERS = [['none', '素色'], ['grid', '方格'], ['dots', '點點'], ['lines', '橫線'], ['wash', '漸層']];
+const PAPERS = [['none', '素色'], ['grid', '方格'], ['dots', '點點'], ['lines', '橫線'], ['wash', '漸層'], ['fiber', '紙張']];
 const Tiles = ({ label, list, value, onPick, draw }) => html`<div class="tm-tiles" role="radiogroup" aria-label=${label}>${list.map(([v, name]) => html`<button type="button" key=${v} role="radio" aria-checked=${value === v} class=${value === v ? 'is-on' : ''} onClick=${() => onPick(v)}>${draw(v)}<b>${value === v && html`<${Icon} n="check" />`}${name}</b></button>`)}</div>`;
 function Back() {
   const wall = look('wall'), live = look('live'), any = wall || live !== 'none' || look('paper') !== 'none', box = useRef();

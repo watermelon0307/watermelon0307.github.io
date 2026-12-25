@@ -9,3 +9,4 @@ export * from './ui/pickers.mjs';
 export { Md, WikiLink, byTitle, inline as mdInline } from './ui/md.mjs';
 export * from './ui/object.mjs';
 export { AreaLock } from './ui/lock.mjs';
+export { Face, Art, mascotOn } from './ui/face.mjs';

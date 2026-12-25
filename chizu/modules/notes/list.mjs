@@ -97,7 +97,7 @@ export function ListPage({ scope, id, open, add, addMenu, tabs, end, side }) {
 function None({ scope, q, found, add }) {
   if (found && q) return html`<${Empty} small icon="magnifying-glass" title="沒有符合的筆記" text=${`「${q}」不在標題和內文裡。`} action=${html`<${Btn} icon="plus" onClick=${() => add({ title: q })}>寫一篇「${q}」</${Btn}>`} />`;
   const [icon, title, text] = { daily: ['calendar-days', '還沒有每日筆記', '一天一篇，寫幾句也好。'], pinned: ['pin', '還沒有釘選的筆記', '常常要看的，在它的選單裡按「釘選」。'], loose: ['note', '沒有散在外面的筆記'], secret: ['lock', '沒有上鎖的筆記'], archived: ['archive', '沒有封存的筆記'] }[scope.key] || ['note', scope.key.startsWith('f:') ? '這個資料夾是空的' : scope.key.startsWith('t:') ? '沒有用這個標籤的筆記' : '還沒有筆記', scope.key === 'all' ? '想到什麼就寫，之後再整理。' : undefined];
-  return html`<${Empty} small icon=${icon} title=${title} text=${text} action=${!['archived', 'secret', 'pinned', 'loose'].includes(scope.key) && html`<${Btn} icon=${scope.key === 'daily' ? 'pen-line' : 'plus'} onClick=${() => add()}>${scope.key === 'daily' ? '寫今天的' : '寫一篇'}</${Btn}>`} />`;
+  return html`<${Empty} small icon=${icon} scene=${icon === 'note' ? 'blank' : icon === 'lock' || icon === 'archive' ? 'boxed' : 'hold'} title=${title} text=${text} action=${!['archived', 'secret', 'pinned', 'loose'].includes(scope.key) && html`<${Btn} icon=${scope.key === 'daily' ? 'pen-line' : 'plus'} onClick=${() => add()}>${scope.key === 'daily' ? '寫今天的' : '寫一篇'}</${Btn}>`} />`;
 }
 // 每日筆記的月曆：有寫的那天有點，點哪天就打開哪天
 function Days({ open, id }) { const m = dailies.value, cur = id && store.peek(id)?.date; return html`<div class="nt-days"><${MonthCal} value=${cur || undefined} marks=${(d) => m.has(d)} onPick=${(d) => open(daily(d, { create: true }))} /></div>`; }

@@ -4,8 +4,7 @@ import { store } from '../../core/store.mjs';
 import { kindInfo, titleOf, iconOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, Chip, Field, Input, DateField, List, Row, Empty, Search, cx, sheet, menu, toast, prompt, download, pickFiles, pickIcon, pickObject, usePress } from '../../core/ui.mjs';
-import { Chizu } from '../../mascot/index.mjs';
+import { Art, Page, Btn, IconBtn, Icon, Chip, Field, Input, DateField, List, Row, Empty, Search, cx, sheet, menu, toast, prompt, download, pickFiles, pickIcon, pickObject, usePress } from '../../core/ui.mjs';
 import { blocksToText } from '../../fmt/blocks.mjs';
 import { CAN, canMake, inside, blanks, saveAs, use, nameIn, sumOf, AUTO, siblings, mine, goOf, packOf, readPack, addPack } from './data.mjs';
 import { ready, build } from './packs.mjs';
@@ -30,7 +29,7 @@ export default function Templates({ query }) {
   const open = (t) => openUse(t, pane), bring = async () => { const f = (await pickFiles({ accept: '.json,application/json' }))?.[0]; if (!f) return; try { const l = readPack(await f.text()); if (!l.length) throw new Error('裡面沒有可以用的模板。'); addPack(l); toast(`加進了 ${l.length} 個模板`, { undo: true }); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   const make = async () => { const o = await pickObject([...CAN], { title: '把什麼存成模板' }); if (o) openSave(store.peek(o.id)); };
   return html`<${Page} title="模板工廠" actions=${html`<${Btn} icon="plus" onClick=${make}>做一個</${Btn}>`} more=${() => [{ label: '從檔案加進來', icon: 'upload', run: bring }, my.length > 0 && { label: '全部存成檔案', icon: 'export', run: () => download(packOf(my), '芝芝模板.chizu-template.json', 'application/json') }]} tabs=${my.length + list.length > 12 && html`<${Search} placeholder="找模板" value=${q} onInput=${setQ} />`}>
-    ${(my.length > 0 || !q) && html`<section class="tp-sec"><h2>自己的</h2>${mineShown.length ? html`<div class="tp-grid">${mineShown.map((t) => html`<${Card} key=${t.id} t=${t} open=${open} />`)}</div>` : q ? html`<p class="cz-dim">沒有找到。</p>` : html`<div class="tp-none"><${Chizu} pose="carry" size=${96} /><p>常常重做的筆記、專案、資料夾，存一次，之後拿來就用。<br />在任何東西的「⋯」裡選「存成模板」。</p></div>`}</section>`}
+    ${(my.length > 0 || !q) && html`<section class="tp-sec"><h2>自己的</h2>${mineShown.length ? html`<div class="tp-grid">${mineShown.map((t) => html`<${Card} key=${t.id} t=${t} open=${open} />`)}</div>` : q ? html`<p class="cz-dim">沒有找到。</p>` : html`<div class="tp-none"><${Art} icon="stamp" size=${96} /><p>常常重做的筆記、專案、資料夾，存一次，之後拿來就用。<br />在任何東西的「⋯」裡選「存成模板」。</p></div>`}</section>`}
     <section class="tp-sec"><h2>現成的</h2><div class="cz-chips tp-chips">${[null, ...gs].map((x) => html`<${Chip} key=${x || 'all'} on=${g === x} onClick=${() => setG(x)}>${x || '全部'}</${Chip}>`)}</div>${shown.length ? html`<div class="tp-grid">${shown.map((t) => html`<${Card} key=${t.id} t=${t} open=${open} />`)}</div>` : html`<${Empty} icon="stamp" title=${`沒有「${q}」的模板`} action=${html`<${Btn} onClick=${() => { setQ(''); setG(null); }}>看全部</${Btn}>`} />`}</section></${Page}>`;
 }
 

@@ -108,4 +108,4 @@ const l = await Promise.all(ids.map((id) => api.fetch(at + 'item/' + id + '.json
 return { list: l.filter(Boolean).map((x) => ({ title: x.title, sub: x.score + ' 分', open: x.url && x.url.startsWith('https:') ? x.url : 'https://news.ycombinator.com/item?id=' + x.id })) };` }] }
 ];
 // 主題：六個主色從一個顏色推出來，加進來以後在主題工坊可以再改
-export const THEMES = [['earl', '伯爵茶', '奶茶與舊書', '#c9a27c'], ['hydrangea', '繡球花', '下過雨的藍紫', '#a3b1ee'], ['pine', '松林', '深一點的綠', '#7fb08f'], ['bean', '豆沙', '帶灰的紅', '#e0a39b'], ['dusk', '夕燒', '傍晚的橘粉', '#f6a57c'], ['lavender', '薰衣草', '淡淡的紫', '#c3b0ec'], ['cement', '清水模', '沒有顏色的灰', '#b9bcc0'], ['lake', '湖水', '偏綠的藍', '#8fd0cc']];
+export const THEMES = [['earl', '伯爵茶', '奶茶與舊書', '#c9a27c'], ['hydrangea', '繡球花', '下過雨的藍紫', '#a3b1ee'], ['moss', '苔蘚', '雨後的石頭路', '#8aab6e'], ['bean', '豆沙', '帶灰的紅', '#e0a39b'], ['dusk', '夕燒', '傍晚的橘粉', '#f6a57c'], ['lavender', '薰衣草', '淡淡的紫', '#c3b0ec'], ['cement', '清水模', '沒有顏色的灰', '#b9bcc0'], ['lake', '湖水', '偏綠的藍', '#8fd0cc']];

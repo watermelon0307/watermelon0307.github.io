@@ -9,7 +9,7 @@ import { Chizu } from '../../mascot/index.mjs';
 import { callAI } from '../../shell/state.mjs';
 import { mood, say } from './life.mjs';
 
-export default function Float() { return settings.get('pet.on', false) ? html`<${Walker} />` : null; }
+export default function Float() { return settings.get('pet.on', false) && settings.get('mascot.show', true) ? html`<${Walker} />` : null; }
 function Walker() {
   loadCSS(new URL('./style.css', import.meta.url).href);
   const el = useRef(), S = settings.get('pet.size', 72), stay = settings.get('pet.stay', false), [x, setX] = useState(() => settings.peek('pet.x', 0.86)), [way, setWay] = useState(null), [act, setAct] = useState(null), [talk, setTalk] = useState(null), drag = useRef(null), timers = useRef([]), xr = useRef(x); xr.current = x;

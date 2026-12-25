@@ -4,6 +4,7 @@
 //   menu(按鈕元素或{x,y}, [{ label, icon, run, danger, checked, hint, keys, disabled, sub:[…] }, { head:'小標' }, '-'])
 //   const s = sheet(({ close }) => html`…`, { title, sub:'標題下的小字', icon:'標題左邊的圖示', size:'s'|'m'|'l'|'full', side:true, clear:true（背後不變暗） })
 //   toast('已移到垃圾桶', { undo:true })
+import { Art, mascotOn } from './face.mjs';
 import { html, signal, useState, useRef, useEffect, useLayoutEffect } from '../lib.mjs';
 import { cx, isPhone, showKey, inField } from './hooks.mjs';
 import { popStart, popDone, goBack } from '../router.mjs';
@@ -49,10 +50,10 @@ export function menu(anchor, items, { title, width } = {}) { const list = items.
 export function popover(anchor, render, { width = 300, cls } = {}) { const l = openLayer(isPhone.peek() ? { type: 'sheet', bare: true, cls, render } : { type: 'menu-pop', rect: rectOf(anchor?.currentTarget || anchor), width, render, cls }); return { close: l.close, done: l.done }; }
 
 // 提示：undo:true 會在右邊放「復原」，復原剛剛那一步
-export function toast(text, { tone, icon, action, undo, ms = undo || action ? 6000 : 2600 } = {}) {
+export function toast(text, { tone, icon, scene = tone === 'bad' ? 'oops' : undefined, action, undo, ms = undo || action ? 6000 : tone === 'bad' ? 4200 : 2600 } = {}) {
   const id = shortId(), step = undo ? (typeof undo === 'string' ? undo : store.lastTx) : null;
   const act = step ? { label: '復原', run: () => { const l = store.undoStep(step); if (l) toast('已復原：' + l); } } : action;
-  toasts.value = [...toasts.peek().slice(-2), { id, at: performance.now(), text, tone, icon, act }]; const drop = () => { toasts.value = toasts.peek().map((t) => (t.id === id ? { ...t, out: true } : t)); setTimeout(() => { toasts.value = toasts.peek().filter((t) => t.id !== id); }, 220); };
+  toasts.value = [...toasts.peek().slice(-2), { id, at: performance.now(), text, tone, icon, scene, act }]; const drop = () => { toasts.value = toasts.peek().map((t) => (t.id === id ? { ...t, out: true } : t)); setTimeout(() => { toasts.value = toasts.peek().filter((t) => t.id !== id); }, 220); };
   setTimeout(drop, ms); return drop;
 }
 
@@ -93,7 +94,7 @@ export function Overlays() {
   // 手機開著底部面板：之前的提示先收起來（那是上一件事），新的提示換到上面，都不擋住面板的按鈕
   const low = isPhone.value ? stack.value.findLast((l) => l.type === 'sheet' && !l.closing) : null;
   return html`<div class="cz-over">${list.map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} /></div>` : html`<${Sheet} key=${l.id} l=${l} />`))}</div>
-  <div class=${cx('cz-toasts', low && 'is-top')} role="status" aria-live="polite">${toasts.value.filter((t) => !low || t.at > low.at).map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${t.act && html`<button type="button" onClick=${() => { t.act.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${t.act.label}</button>`}</div>`)}</div>`;
+  <div class=${cx('cz-toasts', low && 'is-top')} role="status" aria-live="polite">${toasts.value.filter((t) => !low || t.at > low.at).map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out', t.scene && mascotOn() && 'has-art')}>${t.scene && mascotOn() ? html`<${Art} scene=${t.scene} size=${44} />` : (t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${t.act && html`<button type="button" onClick=${() => { t.act.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${t.act.label}</button>`}</div>`)}</div>`;
 }
 // 全螢幕看圖：可左右換張、雙指縮放
 export function lightbox(items, start = 0) { return sheet(({ close }) => html`<${Light} items=${items} start=${start} close=${close} />`, { bare: true, size: 'full', cls: 'is-light', title: '看圖' }); }

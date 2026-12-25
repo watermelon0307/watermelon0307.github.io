@@ -2,10 +2,10 @@
 // 帽子是一塊乾淨的三角起司，不畫洞（使用者定的）。
 import { html } from '../core/lib.mjs';
 
-const L = 'var(--mz-line)', F = 'var(--mz-fur)', P = 'var(--mz-pink)', W = 'var(--mz-white)';
+export const L = 'var(--mz-line)', F = 'var(--mz-fur)', P = 'var(--mz-pink)', W = 'var(--mz-white)';
 const line = { stroke: L, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
-const body = { ...line, 'stroke-width': 3.1 };
-const thin = { fill: 'none', stroke: L, 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+export const body = { ...line, 'stroke-width': 3.1 };
+export const thin = { fill: 'none', stroke: L, 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
 
 // ---------- 眼睛、嘴巴：表情 ----------
 const open = (x, y = 28.6, rx = 1.95, ry = 2.45) => html`<g class="mz-eye"><ellipse cx=${x} cy=${y} rx=${rx} ry=${ry} fill=${L} /><circle cx=${x + 0.7} cy=${y - 0.9} r="0.72" fill="#fff" /></g>`;
@@ -74,13 +74,13 @@ export const NECKS = {
 
 // ---------- 身體 ----------
 // 手腳與尾巴是「粗線」：先畫一條深色的，再疊一條毛色的
-const limb = (d, w = 9, cls) => html`<g class=${cls}><path d=${d} fill="none" stroke=${L} stroke-width=${w + 6.2} stroke-linecap="round" stroke-linejoin="round" /><path d=${d} fill="none" stroke=${F} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round" /></g>`;
-const paw = (x, y) => html`<g><ellipse cx=${x} cy=${y} rx="8" ry="5" fill=${F} ...${body} /><path d=${`M${x - 2.4} ${y + 1.2}v2M${x + 2.4} ${y + 1.2}v2`} ...${thin} stroke-width="2.1" /></g>`;
+export const limb = (d, w = 9, cls) => html`<g class=${cls}><path d=${d} fill="none" stroke=${L} stroke-width=${w + 6.2} stroke-linecap="round" stroke-linejoin="round" /><path d=${d} fill="none" stroke=${F} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round" /></g>`;
+export const paw = (x, y) => html`<g><ellipse cx=${x} cy=${y} rx="8" ry="5" fill=${F} ...${body} /><path d=${`M${x - 2.4} ${y + 1.2}v2M${x + 2.4} ${y + 1.2}v2`} ...${thin} stroke-width="2.1" /></g>`;
 const TORSO = 'M41 66C35 80 32.6 96 35.6 105C36.8 109 40.6 111 45.4 111H74.6C79.4 111 83.2 109 84.4 105C87.4 96 85 80 79 66Z';
-const torso = html`<path d=${TORSO} fill=${F} ...${body} /><path d="M50 78C47 90 47.4 102 51 108H69C72.6 102 73 90 70 78C64 82 56 82 50 78Z" fill="var(--mz-belly)" />`;
-const tail = html`${limb('M82 104C96 107 105 97 99 85', 7.5, 'mz-tail')}`;
-const head = (p, x = 21.6, y = -1.4, s = 1.6, rot = 0) => html`<g transform=${`translate(${x} ${y}) scale(${s})${rot ? ` rotate(${rot} 24 40)` : ''}`}><${Head} ...${p} /></g>`;
-const neck = (p) => (NECKS[p.wear?.neck] || NECKS.none).draw();
+export const torso = html`<path d=${TORSO} fill=${F} ...${body} /><path d="M50 78C47 90 47.4 102 51 108H69C72.6 102 73 90 70 78C64 82 56 82 50 78Z" fill="var(--mz-belly)" />`;
+export const tail = html`${limb('M82 104C96 107 105 97 99 85', 7.5, 'mz-tail')}`;
+export const head = (p, x = 21.6, y = -1.4, s = 1.6, rot = 0) => html`<g transform=${`translate(${x} ${y}) scale(${s})${rot ? ` rotate(${rot} 24 40)` : ''}`}><${Head} ...${p} /></g>`;
+export const neck = (p) => (NECKS[p.wear?.neck] || NECKS.none).draw();
 export const POSE = {
   sit: { name: '坐著', draw: (p) => html`${tail}${torso}${paw(51.5, 108)}${paw(68.5, 108)}${neck(p)}${head(p)}` },
   wave: { name: '揮手', draw: (p) => html`${tail}${limb('M78 84C89 80 96 71 97 60', 8.5, 'mz-wave')}${torso}${paw(51.5, 108)}${paw(68.5, 108)}${neck(p)}${head(p)}` },

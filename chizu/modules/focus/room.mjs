@@ -5,6 +5,7 @@ import { useBare } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { Btn, IconBtn, cx, popover, hasLayer } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
+import { Art, mascotOn } from '../../core/ui/face.mjs';
 import { now, tick, clock, isRunning, passed, nameOf } from './clock.mjs';
 import { Controls, Over, Aside, Sounds } from './parts.mjs';
 import { playing } from './sound.mjs';
@@ -34,5 +35,5 @@ export default function Room({ close }) {
   return html`<div class=${cx('fo-room', 'is-' + sky, idle && run && r.from && 'is-idle')} ref=${box} role="region" aria-label="自習室">${scene}
     <header><${IconBtn} n="x" label="離開自習室" onClick=${close} /><span class="sp" /><${IconBtn} n=${playing.value ? 'volume-2' : 'volume-x'} label="環境音" on=${playing.value} onClick=${(e) => popover(e.currentTarget, () => html`<${Sounds} />`, { width: 300 })} /></header>
     <div class="fo-in">${!r ? html`<div class="fo-over"><h2>準備好就開始</h2><div class="fo-acts"><${Btn} kind="primary" size="l" onClick=${close}>選要做什麼</${Btn}></div></div>` : !run ? html`<${Over} r=${r} />` : html`<b class="fo-time" role="timer">${clock(r)}</b><p>${brk ? '休息一下，站起來走走' : t ? titleOf(t) : nameOf(r) || '專注中'}${!r.from ? '（暫停中）' : ''}</p>${r.minutes > 0 && html`<i class="fo-bar"><i style=${{ width: Math.min(100, (passed(r) / (r.minutes * 60000)) * 100) + '%' }} /></i>`}<div class="fo-hide"><${Controls} r=${r} /><${Aside} dark=${sky === 'night'} /></div>`}</div>
-    <div class="fo-chizu"><${Chizu} pose=${!run || brk ? (brk ? 'sleep' : 'sit') : 'read'} size=${170} still=${!r?.from} /></div></div>`;
+    ${mascotOn() && html`<div class="fo-chizu">${run && !brk ? html`<${Art} scene="focus" size=${170} />` : html`<${Chizu} pose=${brk ? 'sleep' : 'sit'} size=${170} still=${!r?.from} />`}</div>`}</div>`;
 }

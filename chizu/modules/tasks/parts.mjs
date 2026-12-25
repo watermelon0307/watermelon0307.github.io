@@ -31,7 +31,7 @@ export function taskMenu(t, { extra = [], onSelect } = {}) {
     { label: '放進專案', icon: 'kanban', run: () => pickProject(null, t.id) }, open && { label: '開始專注', icon: 'timer', run: () => go('#/focus?task=' + t.id) }, onSelect && { label: '選取多個', icon: 'checks', run: onSelect }
   ].filter(Boolean) });
 }
-export function finish(t, on = true) { setTaskDone(t.id, on); const n = store.peek(t.id); if (on) toast(n.status === 'done' ? `完成「${titleOf(t)}」` : `這次完成了，下一次是${fmtRelDay(n.due)}`, { undo: true, icon: 'check-circle' }); }
+export function finish(t, on = true) { setTaskDone(t.id, on); const n = store.peek(t.id); if (on) toast(n.status === 'done' ? `完成「${titleOf(t)}」` : `這次完成了，下一次是${fmtRelDay(n.due)}`, { scene: 'done', undo: true, icon: 'check-circle' }); }
 
 // ── 一列 ──
 // hide：這個清單已經說過的事不用再說（例如今天的清單不必每列寫「今天」）

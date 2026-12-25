@@ -1,0 +1,41 @@
+/* 四種介面風格：奶油起司（預設，不用寫）、日系極簡 zen、生活手帳 journal、沉浸工作台 desk。
+   只改變數、間距和共用元件的樣子，不替任何一頁另外做版面。選擇器一律掛在 html[data-style] 底下。 */
+
+/* 密度與圓角的數字和 core/theme.mjs 的 roundOf 一致 */
+html[data-style=zen] { --r: 6px; } html[data-style=journal] { --r: 18px; } html[data-style=desk] { --r: 10px; }
+
+/* ── 日系極簡：沒有填色的卡片，只靠細線和留白分開 ── */
+html[data-style=zen] { --r-full: 6px; --sh-1: none; --sh-2: none; --w-t: 500; }
+html[data-style=zen][data-theme] { --side: var(--bg); --fill-2: color-mix(in srgb, var(--ink) 6%, transparent); }
+html[data-style=zen] :is(.cz-page, .td) h1 { letter-spacing: .02em; }
+html[data-style=zen] .sh-it { border-radius: 0; } html[data-style=zen] .sh-it.is-on, html[data-style=zen] .sh-it.is-on:hover { background: none; font-weight: 600; box-shadow: inset 2px 0 0 var(--ink); }
+html[data-style=zen] .is-rail .sh-it.is-on { box-shadow: inset 0 -2px 0 var(--ink); }
+html[data-style=zen] .sh-bar .is-on i, html[data-style=zen] .sh-bar a.is-on > .ic { background: none; }
+html[data-style=zen] :is(.cz-sec > header h2, .td-b h3, .cz-card > h3) { font-size: var(--fs-s); font-weight: 500; letter-spacing: .04em; color: var(--ink-2); }
+html[data-style=zen] :is(.cz-card:not([class*=" t-"]), .he-card, .le-card, .le-sum, .pr-card, .hi-tile, .nt-card, .fs-box, .fs-panel, .sp-card, .se-d .cz-list, .se-ar, .se-d .cz-looks) { background: transparent; box-shadow: none; }
+html[data-style=zen] .td-board { gap: 0; border: solid var(--line-2); border-width: 1px 0 0 1px; } html[data-style=zen] .td-c { border-width: 0 1px 1px 0; border-radius: 0; background: transparent; }
+html[data-style=zen] .td-ask { padding: 4px 0 18px; border-width: 0 0 1px; border-color: var(--line-2); border-radius: 0; background: none; } html[data-style=zen] .td-key { padding: 0 12px 0 9px; background: none; border: 1px solid var(--line-2); }
+html[data-style=zen] .td-nums { border-width: 1px 0; border-radius: 0; background: none; } html[data-style=zen] .td-nums b { font-weight: 400; }
+html[data-style=zen] .cz-tile:not(.is-main) { background: none; border: 1px solid var(--line-2); color: var(--ink-2); }
+
+/* ── 生活手帳：紙的底、手寫標題、紙膠帶貼住卡片 ── */
+html[data-style=journal] { --sh-1: 0 1px 1px rgba(var(--shadow-ink), .05), 0 12px 20px -18px rgba(var(--shadow-ink), .5); }
+html[data-style=journal][data-mode=dark] { --sh-1: 0 12px 22px -16px rgba(0, 0, 0, .7); }
+html[data-style=journal][data-head=hand] :is(.cz-ph-t h1, .td-h h1) { font-size: calc(var(--fs-h) * 1.16); font-weight: 400; letter-spacing: .03em; }
+html[data-style=journal][data-head=hand] :is(.cz-sec > header h2, .td-b h3, .cz-card > h3, .td-ask h2, .cz-sheet-h h3, .cz-empty b) { font-weight: 400; font-size: 1.1875rem; letter-spacing: .02em; }
+html[data-style=journal] :is(.cz-sec > header h2, .td-b h3 a) { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--accent) 42%, transparent) 62% 94%, transparent 94%); }
+html[data-style=journal] :is(.cz-list > .cz-row + .cz-row, .se-d .cz-list > * + *)::after { border-top-style: dashed; } html[data-style=journal] :is(.tk + .tk, .td-list + .tk-add, .hb + .hb, .pj + .pj)::before { border-top-style: dashed; }
+html[data-style=journal] :is(.td-c, .he-card, .le-card, .le-sum, .pr-card, .hi-tile, .nt-card) { box-shadow: var(--sh-1); }
+html[data-style=journal] .td-board { row-gap: calc(var(--gap) + 8px); padding-top: 6px; }
+html[data-style=journal] .td-w:not(.is-x) > .td-c::before { content: ""; flex: none; position: absolute; z-index: 1; left: 20px; top: -8px; width: 58px; height: 15px; transform: rotate(-3deg); pointer-events: none; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .42) 0 5px, transparent 5px 11px) color-mix(in srgb, var(--tape, var(--strawberry)) 82%, transparent); clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%); }
+html[data-style=journal] .td-w:nth-child(4n + 2) { --tape: var(--matcha); } html[data-style=journal] .td-w:nth-child(4n + 3) { --tape: var(--cheese); } html[data-style=journal] .td-w:nth-child(4n + 4) { --tape: var(--sea); } html[data-style=journal] .td-w:nth-child(even) > .td-c::before { left: auto; right: 26px; transform: rotate(2.4deg); }
+.td-stk { display: inline-flex; align-items: center; margin: 0 2px -6px; } .td-stk > span { display: block; width: 34px; height: 34px; filter: drop-shadow(0 1px 1px rgba(var(--shadow-ink), .22)); } .td-stk > span + span { margin-left: -5px; } .td-stk > span:nth-child(1) { transform: rotate(-9deg); } .td-stk > span:nth-child(2) { transform: rotate(6deg) translateY(-4px); } .td-stk > span:nth-child(3) { transform: rotate(-3deg) translateY(2px); } .td-stk svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* ── 沉浸工作台：一塊一塊的視窗，標題列壓低，間距收緊 ── */
+html[data-style=desk] { --gap: 8px; } html[data-style=desk][data-theme] { --side: color-mix(in srgb, var(--bg) 88%, #000); }
+html[data-style=desk] .cz-page { --pw: 1180px; } html[data-style=desk] .cz-page.is-wide { --pw: 100000px; } html[data-style=desk] .se-d { --pw: 760px; } html[data-style=desk] .td-in { max-width: 1480px; gap: 10px; }
+html[data-style=desk] .td-b > header { min-height: 34px; margin: calc(2px - var(--pad)) calc(-1 * var(--pad)) 8px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line-2); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--surface-2); } html[data-style=desk] .td-b > header :is(.cz-ib, .cz-btn) { --s: 28px; --h: 28px; margin-right: -4px; } html[data-style=desk] :is(.td-b h3, .cz-sec > header h2) { font-size: var(--fs-s); letter-spacing: .02em; }
+html[data-style=desk] .td-b { padding-bottom: 10px; } html[data-style=desk] :is(.td-c, .cz-card) { border-color: var(--line); }
+html[data-style=desk] .td-ask { padding: 12px 14px 12px; } html[data-style=desk] .td-ask h2 { font-size: var(--fs-t); } html[data-style=desk] .td-cat { width: 74px; height: 50px; } html[data-style=desk] .td-cat svg { left: -7px; top: -34px; width: 88px !important; height: 95px !important; } html[data-style=desk] .td-ask-t { padding: 0 0 8px; } html[data-style=desk] .td-ask .sh-ask { height: 44px; }
+html[data-style=desk] .sh-it { height: 32px; } html[data-style=desk] .is-rail .sh-it { height: 48px; }
+@container pane (max-width: 599px) { .td-stk { display: none !important; } }

@@ -21,7 +21,7 @@ const MAX = { s: 4, m: 5, l: 12 };
 // ── 待辦 ──
 export function TaskLine({ t, done, meta = true }) {
   const press = usePress((at) => menu(at, objectMenu(t), { title: titleOf(t) })), late = !done && isLate(t);
-  return html`<div class=${cx('tk', done && 'is-done')} ...${press}><${Check} on=${!!done} label=${`完成「${titleOf(t)}」`} onChange=${(v) => { setTaskDone(t.id, v); if (v) toast(`完成「${titleOf(t)}」`, { undo: true, tone: 'ok' }); }} /><${Go} to=${routeOf(t)}>${titleOf(t)}</${Go}>${meta && html`<span class="tk-m">${late ? html`<span class="is-late">${fmtRelDay(t.due)}</span>` : t.dueTime && html`<span>${t.dueTime}</span>`}${t.category && html`<${Cat} id=${t.category}>${catName(t.category)}</${Cat}>`}</span>`}</div>`;
+  return html`<div class=${cx('tk', done && 'is-done')} ...${press}><${Check} on=${!!done} label=${`完成「${titleOf(t)}」`} onChange=${(v) => { setTaskDone(t.id, v); if (v) toast(`完成「${titleOf(t)}」`, { scene: 'done', undo: true, tone: 'ok' }); }} /><${Go} to=${routeOf(t)}>${titleOf(t)}</${Go}>${meta && html`<span class="tk-m">${late ? html`<span class="is-late">${fmtRelDay(t.due)}</span>` : t.dueTime && html`<span>${t.dueTime}</span>`}${t.category && html`<${Cat} id=${t.category}>${catName(t.category)}</${Cat}>`}</span>`}</div>`;
 }
 function AddTask({ due = today() }) {
   const [v, set] = useState(''), add = async (e) => { e.preventDefault(); const t = v.trim(); if (!t) return; set(''); if (tools.has('create_task')) await runTool('create_task', { title: t, due }, { source: 'user' }); else store.create('task', { title: t, due }, { label: '新增待辦' }); };

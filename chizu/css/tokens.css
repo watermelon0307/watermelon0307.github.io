@@ -67,12 +67,12 @@
   --bad: #b0413a;   --bad-soft: #fcebe9;
   --info: #326581;  --info-soft: #e8f2f8;
 
-  /* 圓角：小按鈕 8、按鈕與輸入 10、節點與清單 12、卡片 16、面板 20 */
-  --r-s: 8px;
-  --r-b: 10px;
-  --r-m: 12px;
-  --r-l: 16px;
-  --r-xl: 20px;
+  /* 圓角：全部從卡片的 --r（預設 14）推算。小按鈕 8、按鈕與輸入 10、節點與清單 12、卡片 14、面板 18 */
+  --r-s: calc(var(--r) * .57);
+  --r-b: calc(var(--r) * .715);
+  --r-m: calc(var(--r) * .86);
+  --r-l: var(--r);
+  --r-xl: calc(var(--r) * 1.3);
   --r-full: 999px;
 
   /* 陰影：平面為主，只有浮起來的東西才有影子 */
@@ -100,42 +100,43 @@
 :where([data-mode=dark]) {
   color-scheme: dark;
 
-  --bg: #0f0e0d;
-  --side: #151413;
-  --canvas: #131211;
-  --surface: #1b1a18;
-  --surface-2: #262421;
-  --raised: #232120;
+  /* 夜晚是可可色，不是純黑 */
+  --bg: #1f1a16;
+  --side: #1a1612;
+  --canvas: #1c1814;
+  --surface: #2a241f;
+  --surface-2: #372f28;
+  --raised: #342c26;
   --field: transparent;
-  --glass: rgba(35, 33, 31, .86);
-  --fill: rgba(255, 250, 240, .06);
-  --fill-2: rgba(255, 250, 240, .105);
+  --glass: rgba(52, 44, 38, .88);
+  --fill: rgba(255, 244, 226, .055);
+  --fill-2: rgba(255, 244, 226, .1);
 
-  --ink: #f7f2e9;
-  --ink-2: #bdb5aa;
-  --ink-3: #9a9186;
+  --ink: #f6eee1;
+  --ink-2: #cdc1b1;
+  --ink-3: #ab9d8b;
 
-  --line: rgba(255, 250, 240, .19);
-  --line-2: rgba(255, 250, 240, .1);
+  --line: rgba(255, 240, 216, .19);
+  --line-2: rgba(255, 240, 216, .105);
 
   --accent: #ffd46a;
   --accent-ink: #3a322a;
   --accent-2: #e9af63;
-  --accent-soft: #3a3323;
-  --accent-line: #c9a64d;
+  --accent-soft: #4a3a22;                /* 焦糖底，不發綠 */
+  --accent-line: #c99f48;
   --focus: #ffd46a;
 
-  --ai: #b8a7d9;  --ai-soft: #2f2a3d;  --ai-ink: #d3c6ee;
+  --ai: #b8a7d9;  --ai-soft: #38303f;  --ai-ink: #d3c6ee;
 
-  --cheese-soft: #3a3323;      --cheese-ink: #ffdf8f;
-  --caramel-soft: #3d3022;     --caramel-ink: #f3c691;
-  --taro-soft: #2f2a3d;        --taro-ink: #d3c6ee;
-  --matcha: #a9c288;           --matcha-soft: #2c3524;      --matcha-ink: #c8dcaf;
-  --strawberry: #e59aa1;       --strawberry-soft: #40292b;  --strawberry-ink: #f5bcc1;
-  --sea: #92bad2;              --sea-soft: #243541;         --sea-ink: #b9d9ea;
-  --cocoa: #a8988a;            --cocoa-soft: #322d28;       --cocoa-ink: #d8ccbf;
-  --red: #dd8077;              --red-soft: #432a28;         --red-ink: #f5b3ac;
-  --gray: #8f8a83;             --gray-soft: #2c2a27;        --gray-ink: #cdc7be;
+  --cheese-soft: #4a3a22;      --cheese-ink: #ffdf8f;
+  --caramel-soft: #463423;     --caramel-ink: #f3c691;
+  --taro-soft: #3a3242;        --taro-ink: #d3c6ee;
+  --matcha: #a9c288;           --matcha-soft: #353a26;      --matcha-ink: #c8dcaf;
+  --strawberry: #e59aa1;       --strawberry-soft: #492e2d;  --strawberry-ink: #f5bcc1;
+  --sea: #92bad2;              --sea-soft: #2c3a41;         --sea-ink: #b9d9ea;
+  --cocoa: #a8988a;            --cocoa-soft: #3b332b;       --cocoa-ink: #d8ccbf;
+  --red: #dd8077;              --red-soft: #4b2d28;         --red-ink: #f5b3ac;
+  --gray: #8f8a83;             --gray-soft: #36302a;        --gray-ink: #cdc7be;
 
   --cat-study: #3d3757;   --cat-study-ink: #ddd3f8;
   --cat-work: #2a3e4b;    --cat-work-ink: #c8e1f0;
@@ -144,10 +145,10 @@
   --cat-fun: #4d3032;     --cat-fun-ink: #f9c9cb;
   --cat-other: #37322d;   --cat-other-ink: #ddd2c5;
 
-  --ok: #b0cf8d;    --ok-soft: #2c3524;
-  --warn: #f0bf6c;  --warn-soft: #3d3221;
-  --bad: #f2a199;   --bad-soft: #432a28;
-  --info: #9fc8e0;  --info-soft: #243541;
+  --ok: #b0cf8d;    --ok-soft: #353a26;
+  --warn: #f0bf6c;  --warn-soft: #473823;
+  --bad: #f2a199;   --bad-soft: #4b2d28;
+  --info: #9fc8e0;  --info-soft: #2c3a41;
 
   --sh-1: none;
   --sh-2: 0 10px 28px -12px rgba(0, 0, 0, .6);
@@ -155,8 +156,8 @@
   --shadow-ink: 0, 0, 0;
 
   --scrim: rgba(0, 0, 0, .58);
-  --pop: #35322e;
-  --pop-ink: #f8f4ec;
+  --pop: #43382f;
+  --pop-ink: #faf3e8;
 }
 
 :root {
@@ -179,9 +180,13 @@
   --fs-x: .75rem;
   --scale: 1;
 
-  /* 疏密：緊湊模式會改小 */
+  --r: 14px;                             /* 卡片圓角：可以在外觀裡調 4–24 */
+
+  /* 密度：一列的高、卡片內距、卡片間距、各頁自己的列高再加減多少 */
   --row: 50px;
   --pad: 16px;
+  --gap: 14px;
+  --dy: 0px;
 
   --sw: 1.75;                            /* 圖示線條粗細 */
 
@@ -193,17 +198,25 @@
 }
 @media (min-width: 760px) { :root { --fs-h: 1.75rem; } }
 
-/* 底紋：很淡的方格、點點、橫線、漸層，也給主題工坊的縮圖用（.cz-paper） */
+/* 高對比：小字和線都加深，選到的有明顯外框。系統開了「增加對比」也會套用 */
+html[data-theme][data-mode][data-contrast=more] { --ink-2: color-mix(in srgb, var(--ink) 92%, var(--bg)); --ink-3: color-mix(in srgb, var(--ink) 84%, var(--bg)); --line: color-mix(in srgb, var(--ink) 58%, transparent); --line-2: color-mix(in srgb, var(--ink) 38%, transparent); --accent-line: var(--ink); --focus: var(--ink); }
+html[data-mode=light][data-contrast=more] { --ink: color-mix(in srgb, #000 62%, var(--k-ink, #554b3e)) !important; }
+@media (prefers-contrast: more) { html[data-theme][data-mode] { --ink-2: color-mix(in srgb, var(--ink) 92%, var(--bg)); --ink-3: color-mix(in srgb, var(--ink) 84%, var(--bg)); --line: color-mix(in srgb, var(--ink) 58%, transparent); --line-2: color-mix(in srgb, var(--ink) 38%, transparent); } }
+
+/* 底紋：很淡的方格、點點、橫線、漸層、紙纖維，也給主題工坊的縮圖用（.cz-paper） */
 :is(html[data-theme][data-mode], .cz-paper)[data-paper=grid] { --bg-img: linear-gradient(var(--line-2) 1px, transparent 1px), linear-gradient(90deg, var(--line-2) 1px, transparent 1px); --bg-size: 24px 24px; }
 :is(html[data-theme][data-mode], .cz-paper)[data-paper=dots] { --bg-img: radial-gradient(circle at 1.5px 1.5px, var(--line) 1.1px, transparent 1.6px); --bg-size: 20px 20px; }
 :is(html[data-theme][data-mode], .cz-paper)[data-paper=lines] { --bg-img: linear-gradient(transparent calc(100% - 1px), var(--line-2) 0); --bg-size: 100% 32px; }
 :is(html[data-theme][data-mode], .cz-paper)[data-paper=wash] { --bg-img: radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent), radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--ai) 26%, transparent), transparent); --bg-size: auto; }
+:is(html[data-theme][data-mode], .cz-paper)[data-paper=fiber] { --bg-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .62' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .28 0 0 0 .9 -.42'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)' opacity='.2'/%3E%3C/svg%3E"); --bg-size: 240px 240px; }
+:is(html[data-theme][data-mode=dark], .cz-paper[data-mode=dark])[data-paper=fiber] { --bg-img: none; }
 html[data-icons=tint] { --ict: color-mix(in srgb, var(--accent) 46%, transparent); }
 
-html[data-dense=on] { --row: 40px; --pad: 12px; --fs-h: 1.5rem; --fs-b: .875rem; }
+html[data-density=compact] { --row: 42px; --pad: 12px; --gap: 10px; --dy: -8px; --fs-h: 1.5rem; --fs-t: 1rem; --fs-b: .875rem; }
+html[data-density=loose] { --row: 58px; --pad: 20px; --gap: 18px; --dy: 8px; }
+@media (pointer: coarse) { html[data-density=compact] { --row: 44px; --dy: -4px; } }   /* 手指要點得到：一列不低於 44 */
+html[data-head=hand] { --f-title: var(--f-hand); }
 html[data-theme][data-mode][data-glass=off] { --blur: none; --blur-pane: none; --glass: var(--raised); }
-html[data-theme][data-mode][data-round=sharp] { --r-s: 4px; --r-b: 6px; --r-m: 7px; --r-l: 9px; --r-xl: 12px; }
-html[data-theme][data-mode][data-round=soft] { --r-s: 12px; --r-b: 16px; --r-m: 18px; --r-l: 24px; --r-xl: 28px; }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --t-fast: 1ms; --t: 1ms; --t-slow: 1ms; }

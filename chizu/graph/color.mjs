@@ -8,10 +8,10 @@ export const TONES = ['taro', 'matcha', 'strawberry', 'sea', 'caramel', 'mint', 
 export const TONE_NAME = { cheese: '起司黃', taro: '芋泥紫', matcha: '抹茶綠', strawberry: '草莓粉', sea: '海鹽藍', caramel: '焦糖橘', cocoa: '可可棕', mint: '薄荷青' };
 // [原色變數, 彩度倍數, 明度增減, 色相旋轉]
 const RECIPE = {
-  light: { taro: ['taro', 1.2, -0.04, -4], matcha: ['matcha', 1.75, -0.04, 6], strawberry: ['strawberry', 1.2, 0.02, 0], sea: ['sea', 1.3, 0.04, 0], caramel: ['caramel', 1.2, -0.1, 0], mint: ['matcha', 1.1, -0.16, 56], cocoa: ['caramel', 0.9, -0.24, -28], cheese: ['cheese', 1, 0, 0] },
+  light: { taro: ['taro', 1.2, -0.04, -4], matcha: ['matcha', 1.75, -0.04, 6], strawberry: ['strawberry', 1.2, 0.02, 0], sea: ['sea', 1.3, 0.04, 0], caramel: ['caramel', 1.2, -0.1, 0], mint: ['matcha', 1.1, -0.16, 56], cocoa: ['caramel', 0.9, -0.24, -28], cheese: ['cheese', 1.05, 0.006, 0] },
   dark: { taro: ['taro', 1.1, 0.02, -2], matcha: ['matcha', 1.4, -0.14, -6], strawberry: ['strawberry', 1.5, -0.06, 0], sea: ['sea', 1.6, -0.12, 5], caramel: ['caramel', 1.2, -0.02, 0], mint: ['matcha', 1.1, 0.02, 40], cocoa: ['caramel', 0.9, -0.24, -22], cheese: ['cheese', 1, 0.04, 0] }
 };
-export const BRAND = { cheese: '#ffd66b', caramel: '#e9af63', taro: '#b8a7d9', matcha: '#b4cb95', strawberry: '#eeaab0', sea: '#a3c8de' };
+export const BRAND = { cheese: '#ffd46a', caramel: '#e9af63', taro: '#b8a7d9', matcha: '#b4cb95', strawberry: '#eeaab0', sea: '#a3c8de' };
 export const BRAND_NIGHT = { ...BRAND, matcha: '#a9c288', strawberry: '#e59aa1', sea: '#92bad2' };        // 晚上的原味（和 css/tokens.css 一致）
 
 const unit = (v) => Math.max(0, Math.min(1, v));

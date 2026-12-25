@@ -21,10 +21,18 @@
 .mz-z path { animation: mz-z 3.4s ease-in-out infinite; } .mz-z path + path { animation-delay: .7s; } @keyframes mz-z { 0%, 100% { opacity: 0; transform: translateY(5px); } 40%, 70% { opacity: .8; transform: none; } }
 .mz-pen { transform-origin: 82px 86px; animation: mz-pen .7s ease-in-out infinite alternate; } @keyframes mz-pen { from { transform: translate(-6px, .6px); } to { transform: translate(5px, -.4px); } }
 .mz-peek { animation: mz-peek .5s var(--ease) both; } @keyframes mz-peek { from { transform: translateY(40px); } }
+/* 情境（scenes.mjs） */
+.mz-tw { transform-box: fill-box !important; transform-origin: center; animation: mz-tw 1.8s ease-in-out infinite; } .mz-tw + .mz-tw { animation-delay: .6s; } @keyframes mz-tw { 0%, 100% { transform: scale(.55); opacity: .5; } 45% { transform: none; opacity: 1; } }
+.mz-lift { transform-origin: 80px 86px; animation: mz-lift .9s var(--ease) infinite alternate; } @keyframes mz-lift { from { transform: rotate(5deg); } to { transform: rotate(-5deg); } }
+.mz-bob { animation: mz-bob 2.6s ease-in-out infinite alternate; } @keyframes mz-bob { to { transform: translateY(-1.6px); } }
+.mz-drop { animation: mz-drop 2.4s var(--ease) infinite; } @keyframes mz-drop { 0% { transform: translateY(-14px); opacity: 0; } 25%, 55% { transform: none; opacity: 1; } 85%, 100% { transform: translateY(16px); opacity: 1; } }
+.mz-push { animation: mz-push 1.6s ease-in-out infinite alternate; } @keyframes mz-push { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+.mz-page { transform-origin: 60px 100px; animation: mz-page 1.5s ease-in-out infinite; } @keyframes mz-page { 0%, 25% { transform: none; } 75%, 100% { transform: scaleX(-1); } }
+.mz-sweat { animation: mz-sweat 1.9s ease-in-out infinite; } @keyframes mz-sweat { 0%, 100% { transform: none; opacity: 1; } 60% { transform: translateY(5px); } }
 .mz.is-still, .mz.is-still * { animation: none !important; }
 
 .mz-stamp { display: inline-grid; justify-items: center; gap: 4px; font-size: var(--fs-s); color: var(--ink-2); animation: mz-stamp .24s cubic-bezier(.2, 1.4, .4, 1) both; }
 .mz-stamp svg { fill: var(--accent-soft); stroke: var(--accent-line); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .mz-stamp svg path + path { fill: none; stroke: var(--ink); stroke-dasharray: 20; animation: mz-check .3s .16s var(--ease) both; }
 @keyframes mz-stamp { from { opacity: 0; transform: scale(1.5) rotate(-6deg); } } @keyframes mz-check { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
-:root[data-motion=off] :is(.mz, .mz *, .mz-stamp, .mz-stamp *) { animation: none !important; }
+:root:is([data-motion=off], [data-mascot=still]) :is(.mz, .mz *) { animation: none !important; } :root[data-motion=off] :is(.mz-stamp, .mz-stamp *) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .mz, .mz *, .mz-stamp, .mz-stamp * { animation: none !important; } }

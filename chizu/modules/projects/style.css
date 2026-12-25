@@ -4,9 +4,9 @@
 button.pr-ic { transition: box-shadow var(--t-fast); } @media (hover: hover) { button.pr-ic:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); } }
 
 /* 清單頁 */
-.pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr)); gap: 16px; }
+.pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr)); gap: var(--gap); }
 .pr-none { padding: 12px 0 4px; }
-.pr-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.pr-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
 .pr-card > header { display: flex; align-items: center; gap: 12px; min-width: 0; } .pr-card > header > div { flex: 1; min-width: 0; } .pr-card > header > .ic { --ic: 15px; color: var(--ink-3); }
 .pr-card h3 { font-size: var(--fs-b); font-weight: var(--w-t); line-height: 1.4; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .pr-card header small { font-size: var(--fs-s); color: var(--ink-2); }
 .pr-card > header > .cz-ib { margin: -4px -6px -4px -8px; color: var(--ink-3); }
@@ -20,7 +20,7 @@ button.pr-ic { transition: box-shadow var(--t-fast); } @media (hover: hover) { b
 .pr-first { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink-3); --ic: 18px; } .pr-first input { flex: 1; min-width: 0; height: 36px; border: 0; background: none; color: var(--ink); font: inherit; font-size: .9375rem; outline: none; } .pr-first input::placeholder { color: var(--ink-3); }
 .pr-sec { margin-top: 32px; } .pr-sec > header { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 8px; } .pr-sec h3 { font-size: var(--fs-b); font-weight: var(--w-t); } .pr-sec > header small { font-size: var(--fs-s); color: var(--ink-3); } .pr-sec > header small.is-late { color: var(--bad); }
 .pr-lines { border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); overflow: hidden; }
-.pr-line { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; min-height: 52px; cursor: pointer; } .pr-line + .pr-line { border-top: 1px solid var(--line); } .pr-line b { flex: 1; min-width: 0; font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pr-line small { flex: none; font-size: var(--fs-s); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pr-line { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; min-height: calc(52px + var(--dy, 0px)); cursor: pointer; } .pr-line + .pr-line { border-top: 1px solid var(--line); } .pr-line b { flex: 1; min-width: 0; font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pr-line small { flex: none; font-size: var(--fs-s); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .pr-line:hover { background: var(--fill); } }
 .pr-more { display: inline-flex; align-items: center; gap: 6px; --ic: 16px; min-height: 36px; padding: 0 10px; margin-left: -10px; border-radius: var(--r-b); font-size: var(--fs-s); color: var(--ink-2); } @media (hover: hover) { .pr-more:hover { background: var(--fill); color: var(--ink); } }
 
