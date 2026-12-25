@@ -1,5 +1,4 @@
 /* 健康管理（前綴 he-）。每一塊長成它記的東西：杯子、一條夜晚、天氣、藥單、數字列 */
-.he-lock { display: inline-flex; align-items: center; gap: 5px; margin: 0 -6px; padding: 2px 6px; border-radius: var(--r-s); font-size: var(--fs-s); line-height: 1.6; color: var(--ink-3); --ic: 13px; } @media (hover: hover) { .he-lock:hover { background: var(--fill); color: var(--ink-2); } }
 .he-quiet { color: var(--ink-3); font-size: .9rem; line-height: 1.7; } .he-fine { font-size: var(--fs-x); line-height: 1.6; color: var(--ink-3); } .he-foot { display: flex; justify-content: center; padding-top: 16px; color: var(--ink-3); }
 
 /* 一週的天氣 */

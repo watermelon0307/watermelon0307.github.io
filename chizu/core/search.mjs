@@ -8,7 +8,8 @@ let index = null, building = null;
 const dirty = new Set();
 export const searchSig = signal({ ready: false, done: 0, total: 0 });
 const idle = () => new Promise((r) => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 300 }) : setTimeout(r, 16)));
-const docOf = (o) => { const k = kindInfo(o.kind); let text = ''; try { text = k.text(o) || ''; } catch { /* 壞掉的物件不影響其他 */ } return { title: o.title || '', text: text + (o.ocr ? '\n' + o.ocr : ''), tags: o.tags || [], kind: o.kind, time: o.updatedAt }; };
+// 標題自己有一欄：內文開頭那一行一樣的標題不重複放，搜尋結果下面那行才不會又寫一次標題
+const docOf = (o) => { const k = kindInfo(o.kind); let text = ''; try { text = k.text(o) || ''; } catch { /* 壞掉的物件不影響其他 */ } if (o.title && (text + '\n').startsWith(o.title + '\n')) text = text.slice(o.title.length + 1); return { title: o.title || '', text: text + (o.ocr ? '\n' + o.ocr : ''), tags: o.tags || [], kind: o.kind, time: o.updatedAt }; };
 const skip = (o) => !o || o.deletedAt || o.secret || !kinds.has(o.kind) || kindInfo(o.kind).noSearch;
 
 export async function openSearch() {

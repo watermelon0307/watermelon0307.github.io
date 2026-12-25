@@ -1,7 +1,6 @@
 // 外面的資料與其他功能的統計：天氣、網路請求、訂閱來源、檔案、記憶卡、習慣、專注、收支、空間、生日、訂閱。
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { settings } from '../../core/settings.mjs';
 import { blobs, blobIdsIn } from '../../core/blobs.mjs';
 import { db } from '../../core/db.mjs';
 import { today, addDays, dateOf, diffDays, fmtRelDay, fmtDuration } from '../../core/time.mjs';
@@ -154,7 +153,7 @@ defineNode({
   fields: [{ ...PASTDAYS, default: 'month' }],
   outputs: [{ id: 'total', name: '支出總額', type: 'number', sample: 8420 }, { id: 'income', name: '收入總額', type: 'number', sample: 32000 }, { id: 'groups', name: '依分類', type: 'list', sample: [{ name: '吃飯', amount: 3200, count: 18 }] }, TEXT('這個月支出 NT$8,420\n- 吃飯：NT$3,200')],
   perm: 'ledger.read', summary: (p) => pastName({ range: p.range || 'month' }),
-  run: async ({ params: p }) => { const range = p.range || 'month', [from, to] = daySpan(range), cur = settings.peek('ledger.currency', 'TWD'), list = store.all('expense').filter((e) => e.date && e.date >= from && e.date <= to), mine = list.filter((e) => (e.currency || 'TWD') === cur), others = list.length - mine.length, by = new Map(), sum = (t) => mine.filter((e) => (e.type || 'out') === t).reduce((n, e) => n + (+e.amount || 0), 0); for (const e of mine) if ((e.type || 'out') === 'out') { const n = store.peek(e.category) ? titleOf(store.peek(e.category)) : e.category || '沒有分類', g = by.get(n) || { name: n, amount: 0, count: 0 }; g.amount += +e.amount || 0; g.count++; by.set(n, g); } const groups = [...by.values()].sort((a, b) => b.amount - a.amount), total = sum('out'), income = sum('in'), name = pastName({ range }); return { total, income, groups, text: list.length ? `${name}支出 ${money(total, cur)}${income ? `，收入 ${money(income, cur)}` : ''}${others ? `（另有 ${others} 筆其他幣別沒有算進來）` : ''}\n${bullets(groups.slice(0, 12).map((g) => `${g.name}：${money(g.amount, cur)}`))}`.trim() : `${name}沒有記帳。` }; }
+  run: async ({ params: p }) => { const M = await import('../../modules/ledger/data.mjs'), range = p.range || 'month', [from, to] = daySpan(range), cur = M.base(), list = M.pick({ from, to }), t = M.total(list), groups = M.byCat(list).map((g) => ({ name: g.cat.name, amount: M.round(g.amount), count: g.n })), total = M.round(t.out), income = M.round(t.in), name = pastName({ range }); return { total, income, groups, text: list.length ? `${name}支出 ${money(total, cur)}${income ? `，收入 ${money(income, cur)}` : ''}${t.miss ? `（另有 ${t.miss} 筆外幣沒有匯率，沒有算進來）` : ''}\n${bullets(groups.slice(0, 12).map((g) => `${g.name}：${money(g.amount, cur)}`))}`.trim() : `${name}沒有記帳。` }; }
 });
 // 下一次生日：國曆或農曆；2/29 平年算 2/28；只寫月日也可以
 async function nextBirthday(o, from) {
@@ -170,9 +169,9 @@ defineNode({
   run: async ({ params: p }) => { const T = today(), n = clampNum(p.days, 14, 0, 366), out = []; for (const o of store.all('person', { archived: false })) { const b = await nextBirthday(o, T); if (!b) continue; const left = diffDays(T, b.date); if (left <= n) out.push({ id: o.id, title: titleOf(o), date: b.date, days: left, age: b.age }); } out.sort((a, b) => a.days - b.days); return { people: out, count: out.length, text: out.length ? bullets(out.map((x) => `${x.title}：${dayTitle(x.date).split('・')[0]}，${x.days ? `還有 ${x.days} 天` : '就是今天'}`)) : `${n} 天內沒有人生日。` }; }
 });
 defineNode({
-  type: 'subs.renewals', name: '即將扣款', desc: '即將扣款的訂閱', icon: 'repeat', group: 'data', keywords: '訂閱 會員 扣款 續訂 帳單',
+  type: 'subs.renewals', name: '即將扣款', desc: '固定支出與訂閱', icon: 'repeat', group: 'data', keywords: '訂閱 會員 扣款 續訂 帳單 固定支出 房租 分期',
   fields: [{ id: 'days', label: '天數範圍', type: 'number', default: 7, min: 0, max: 366 }],
   outputs: [{ id: 'items', name: '訂閱清單', type: 'list', sample: [{ id: 'record_sample', title: '音樂', amount: 149, currency: 'TWD', next: '2026-12-28', days: 4 }] }, COUNT('幾個', 1), TEXT('- 音樂：NT$149，還有 4 天')],
   perm: 'subs.read', summary: (p) => `${p.days ?? 7} 天內`,
-  run: async ({ params: p }) => { const T = today(), n = clampNum(p.days, 7, 0, 366), home = new Set(store.all('collection').filter((c) => c.system === 'subs').map((c) => c.id)), items = store.all('record', { archived: false }).filter((r) => home.has(r.collectionId) && r.props?.next && r.props.next >= T && r.props.next <= addDays(T, n) && !r.props.paused).map((r) => ({ id: r.id, title: titleOf(r), amount: +r.props.amount || 0, currency: r.props.currency || 'TWD', next: r.props.next, days: diffDays(T, r.props.next) })).sort((a, b) => a.days - b.days); return { items, count: items.length, text: items.length ? bullets(items.map((x) => `${x.title}：${money(x.amount, x.currency)}，${x.days ? `還有 ${x.days} 天` : '就是今天'}`)) : `${n} 天內沒有要扣款的訂閱。` }; }
+  run: async ({ params: p }) => { const M = await import('../../modules/ledger/data.mjs'), T = today(), n = clampNum(p.days, 7, 0, 366), end = addDays(T, n), home = new Set(store.all('collection').filter((c) => c.system === 'subs').map((c) => c.id)), old = store.all('record', { archived: false }).filter((r) => home.has(r.collectionId) && r.props?.next && r.props.next >= T && r.props.next <= end && !r.props.paused).map((r) => ({ id: r.id, title: titleOf(r), amount: +r.props.amount || 0, currency: r.props.currency || 'TWD', next: r.props.next, days: diffDays(T, r.props.next) })), fixed = M.ahead(T, end).filter((x) => x.sub.type === 'out').map(({ sub: s, date }) => ({ id: s.id, title: M.nameOf(s), amount: s.amount, currency: s.currency || M.base(), next: date, days: diffDays(T, date) })), items = [...fixed, ...old].sort((a, b) => a.days - b.days); return { items, count: items.length, text: items.length ? bullets(items.map((x) => `${x.title}：${money(x.amount, x.currency)}，${x.days ? `還有 ${x.days} 天` : '就是今天'}`)) : `${n} 天內沒有要扣款的。` }; }
 });

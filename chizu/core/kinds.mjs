@@ -61,7 +61,7 @@ export function defineCoreKinds() {
     { kind: 'deck', name: '卡組', icon: 'cards-three', color: 'taro', route: (o) => '#/cards/' + o.id, defaults: { desc: '', perDay: 20 } },
     { kind: 'card', name: '記憶卡', icon: 'cards', color: 'taro', linkable: false, route: (o) => `#/cards/${o.deckId}/${o.id}`, text: (o) => [o.front, o.back].join('\n'), defaults: { deckId: null, front: '', back: '', hint: '', due: null, srs: null, noteId: null } },
     { kind: 'journal', name: '手帳', icon: 'notebook', color: 'strawberry', route: (o) => '#/journal/' + (o.date || o.id), when: (o) => o.date, text: (o) => [o.title, ...(o.elements || []).map((e) => e.text || '')].filter(Boolean).join('\n'), defaults: { date: null, layout: 'plain', paper: 'plain', elements: [], mood: null } },
-    { kind: 'expense', name: '收支', icon: 'receipt', color: 'matcha', route: (o) => '#/ledger/' + o.id, when: (o) => o.date, text: (o) => [o.title, o.shop, o.note, o.category].filter(Boolean).join('\n'), defaults: { type: 'out', amount: 0, currency: 'TWD', category: null, account: null, date: null, shop: '', note: '', receipt: null, projectId: null } }
+    { kind: 'expense', name: '收支', icon: 'receipt', color: 'matcha', route: (o) => '#/ledger/' + o.id, when: (o) => o.date, text: (o) => [o.title, o.shop, o.note].filter(Boolean).join('\n'), sub: (o) => [o.type === 'move' ? '轉帳' : o.type === 'in' ? '收入' : '支出', `${o.currency === 'TWD' ? '$' : o.currency + ' '}${(+o.amount || 0).toLocaleString('en-US')}`, o.date && fmtRelDay(o.date)].filter(Boolean).join('・'), defaults: { type: 'out', amount: 0, currency: 'TWD', category: null, account: null, date: null, shop: '', note: '', receipt: null, projectId: null } }
   ].forEach((k) => defineKind({ shared: true, ...k }));
 }
 defineCoreKinds();

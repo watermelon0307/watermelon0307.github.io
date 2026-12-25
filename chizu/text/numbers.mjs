@@ -23,6 +23,7 @@ const LOOSE = new RegExp(`(?:花了?|付了?|共|总计|合计|价格|费用|房
 const SCALE = { 千: 1e3, 万: 1e4, 亿: 1e8 };
 
 // 「三百五十」350、「兩千五」2500、「一萬兩千」12000、「半」0.5
+export const cnAmount = (s) => chineseAmount(fold(String(s)));
 function chineseAmount(s) {
   const [high, low] = s.includes('万') ? s.split('万') : ['', s], tail = /([十百千])([一二两三四五六七八九])$/.exec(low);
   const part = (x) => { if (!x) return 0; const m = /^(.*[百千])([一二两三四五六七八九])$/.exec(x); return m ? toNumber(m[1]) + toNumber(m[2]) * (m[1].endsWith('千') ? 100 : 10) : toNumber(x); };
