@@ -8,7 +8,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Home"></script>
-<script src="icons.js"></script>
+<script src="icons.js"></script><script src="desk.js"></script><!-- 桌面目錄：可以放上桌面的 App 與捷徑、預設排列 -->
 <script src="../yw-timelab.js"></script><!-- 時光研究所的計時與任務（主畫面的時光研究所小組件和 TimeLab.html 共用） -->
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
@@ -84,6 +84,8 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 .pbtn{background:var(--wk-btn);color:var(--wk-btn-ink);box-shadow:none}
 .tile>.tpic{position:absolute;inset:0;border-radius:inherit;background:center/cover no-repeat;pointer-events:none}.tile.wos-cu-on>.tpic{visibility:hidden}.fmini i>.tpic{display:block;width:100%;height:100%;border-radius:inherit;background:center/cover no-repeat}
 .tile{position:relative;width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;background-color:var(--htile);box-shadow:var(--hw-edge),0 8px 20px -12px var(--htsh,rgba(30,44,62,.4))}
+:root{--dk-b:calc(162px*var(--wos-s,1))}
+.addt .tile{background:none;box-shadow:none;border:1.5px dashed color-mix(in srgb,var(--hink) 34%,transparent);box-sizing:border-box;color:color-mix(in srgb,var(--hink) 72%,transparent)}.icin{animation:icin .42s cubic-bezier(.3,1.5,.5,1) both}@keyframes icin{from{transform:scale(.3);opacity:0}}
 .app{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:500;letter-spacing:.02em;min-height:44px;color:var(--hink);text-shadow:var(--hsh)}
 .bdg{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:var(--wk-acc);color:var(--wk-surface-solid);font-size:11.5px;font-weight:600;line-height:20px;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1.5px var(--wk-surface-solid);text-shadow:none}
 .kick{font-size:13px!important;line-height:18px;font-weight:500;letter-spacing:0;color:var(--wk-ink-2)}
@@ -332,11 +334,6 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
 .wplc{display:flex;gap:6px;overflow-x:auto;margin:0 -18px;padding:2px 18px 10px}.wplc button{flex:none;height:30px;padding:0 12px;border-radius:15px;font-size:13px;font-weight:500;background:var(--wk-surface-2);color:var(--wk-ink-2);box-shadow:none;transition:background .2s,color .2s}.wplc button[aria-selected="true"]{background:var(--wk-acc-soft);color:var(--sel-ink);font-weight:600}.wplg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.wplt{aspect-ratio:108/234;border-radius:14px;background:#141c3a url("assets/091567c1466a5ee1e974.jpg") 0 0/1000% 900% no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);transition:transform .2s,box-shadow .25s}.wplt[aria-pressed="true"]{box-shadow:0 0 0 2px var(--wk-surface-solid),0 0 0 3.5px var(--wk-acc)}
 .wpu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:var(--wk-ink-2);background:var(--wk-surface-2)}.wpu span{position:static;text-shadow:none;color:var(--wk-ink-2)}.wpu input{position:absolute;inset:0;opacity:0}
 .hint2{font-size:13px;color:var(--wk-ink-2);margin-top:12px;line-height:1.45}
-.wlib{display:flex;flex-direction:column;gap:0;border-radius:14px;background:var(--wk-surface-2);overflow:hidden}
-.wli{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:0;background:none;box-shadow:none}.wli+.wli{box-shadow:inset 0 1px 0 var(--wk-line)}
-.wlic{width:40px;height:40px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line)}
-.wlt{flex:1;min-width:0;display:flex;flex-direction:column}.wlt b{font-size:15px;font-weight:500}.wlt small{font-size:12px;color:var(--wk-ink-2)}.wlt em{font-style:normal;font-size:12px;color:var(--wk-ok);margin-top:1px}
-.wlsz{display:flex;gap:6px}.wlsz button::after{content:"";position:absolute;inset:-6px -3px}.wlsz button{position:relative;width:34px;height:32px;border-radius:8px;font-size:13px;font-weight:600;background:var(--wk-surface-solid);color:var(--wk-ink);box-shadow:inset 0 0 0 1px var(--wk-line-2)}
 /* light wallpaper */
 .lt .tm{background:none!important;color:var(--hink)!important;-webkit-text-fill-color:var(--hink)!important}
 .lt .dl{color:var(--hsub)!important}
@@ -1107,6 +1104,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       <sc-for list="{{dots}}" as="d" hint-placeholder-count="2">
         <button class="pgd" sc-camel-on-click="{{d.go}}" aria-label="第 {{d.n}} 頁" aria-current="{{d.cur}}" style="width: 18px; height: 24px; display: flex; align-items: center; justify-content: center"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{d.bg}}; transform: {{d.t}}; transition: background .3s, transform .3s"></span></button>
       </sc-for>
+      <sc-if value="{{plus.dot}}" hint-placeholder-val="{{false}}"><button class="pgd" sc-camel-on-click="{{openLib}}" aria-label="新增捷徑" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: var(--hink)"><svg aria-hidden="true" width="13" height="13" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></sc-if>
     </div>
 
     <sc-for list="{{iconLayers}}" as="layer" hint-placeholder-count="2">
@@ -1139,6 +1137,9 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
         </div>
       </div>
     </sc-for>
+    <sc-if value="{{layer.add}}" hint-placeholder-val="{{false}}"><div style="position: absolute; left: 0; top: 0; width: 88px; height: 90px; transform: translate({{plus.x}}px, {{plus.y}}px); transition: transform .46s cubic-bezier(.2,.9,.2,1), opacity .3s; opacity: {{plus.op}}; pointer-events: {{plus.pe}}">
+      <button class="app addt" sc-camel-on-click="{{openLib}}" aria-label="新增捷徑" style="width: 100%"><span class="tile"><svg aria-hidden="true" width="26" height="26" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"></path></svg></span><span class="alb" style="opacity: {{plus.lop}}">新增</span></button>
+    </div></sc-if>
 
     </div>
     </sc-for>
@@ -1176,66 +1177,6 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
   </div>
 
   <sc-if value="{{np.on}}" hint-placeholder-val="{{false}}"><a href="Music.dc.html" class="gls" aria-label="{{np.lbl}}" style="position: absolute; left: 50%; top: 6px; z-index: 6; height: 36px; max-width: 250px; padding: 0 14px 0 6px; box-sizing: border-box; border-radius: 19px; display: flex; align-items: center; gap: 9px; transform: translateX(-50%); color: var(--wk-ink); text-decoration: none; animation: npIn .55s cubic-bezier(.3,1.4,.5,1) both"><span aria-hidden="true" style="position: relative; width: 28px; height: 28px; flex: none; border-radius: 14px; background: repeating-radial-gradient(circle, #1A1726 0 1.4px, #2A2540 1.4px 2.8px); box-shadow: 0 0 0 1.5px rgba(255,255,255,.12), 0 4px 10px rgba(0,0,0,.4); animation: npSpin 3.6s linear infinite; animation-play-state: {{np.ps}}"><i style="position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 5px; background: {{np.c}}; box-shadow: inset 0 0 0 3px rgba(255,255,255,.18)"></i><i style="position: absolute; left: 7px; top: 5px; width: 7px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.22); transform: rotate(-30deg)"></i></span><span style="min-width: 0; display: flex; flex-direction: column; line-height: 15px"><b style="font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.t}}</b><span style="font-size: 10.5px; font-weight: 600; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{np.a}}</span></span><span aria-hidden="true" style="display: flex; align-items: flex-end; gap: 2.5px; height: 14px; flex: none"><i class="npb" style="animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .25s; animation-play-state: {{np.ps}}"></i><i class="npb" style="animation-delay: .5s; animation-play-state: {{np.ps}}"></i></span></a></sc-if>
-  <button aria-label="關閉新增面板" sc-camel-on-click="{{closeLib}}" style="position: absolute; inset: 0; background: var(--wk-scrim); opacity: {{lib.scrim}}; pointer-events: {{lib.pe}}; visibility: {{lib.vis}}; transition: opacity .35s, visibility .35s"></button>
-  <div class="gls ns" role="dialog" aria-label="新增到主畫面" style="background: var(--wk-bg1); position: absolute; left: 0; right: 0; bottom: 0; max-height: 640px; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 32px 32px 0 0; overflow-y: auto; transform: {{lib.t}}; visibility: {{lib.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s">
-    <div style="width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--wk-line-2)"></div>
-    <div style="display: flex; align-items: center; margin-top: 10px">
-      <span style="flex: 1; font: 700 20px/1.3 var(--wk-serif); letter-spacing: .02em">新增到主畫面</span>
-      <button aria-label="關閉" sc-camel-on-click="{{closeLib}}" class="gbtn yw-hit" style="width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
-    </div>
-    <div class="kick" style="font-size: 10px; margin: 16px 2px 10px">小組件：選尺寸就會放到主畫面</div>
-    <div class="wlib"><sc-for list="{{wlib}}" as="q" hint-placeholder-count="6"><div class="wli"><span class="wlic" style="color: {{q.c}}"><svg aria-hidden="true" width="21" height="21" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{q.ic}}"></path></svg></span><span class="wlt"><b>{{q.n}}</b><small>{{q.d}}</small><sc-if value="{{q.has}}" hint-placeholder-val="{{false}}"><em>{{q.cnt}}</em></sc-if></span><span class="wlsz"><sc-for list="{{q.sizes}}" as="z" hint-placeholder-count="2"><button sc-camel-on-click="{{z.go}}" aria-label="加入{{z.n}}尺寸的{{q.n}}">{{z.n}}</button></sc-for></span></div></sc-for></div>
-    <div class="kick" style="font-size: 10px; margin: 18px 2px 12px">已移除的 App</div>
-    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 14px">
-      <sc-for list="{{lib.apps}}" as="a" hint-placeholder-count="2">
-        <button class="app" sc-camel-on-click="{{a.add}}" aria-label="把 {{a.n}} 加回主畫面"><span class="tile" style="background: var(--htile)"><sc-if value="{{a.noArt}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="28" height="28" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{a.g}})" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{a.d}}"></path></svg></sc-if><sc-if value="{{a.pic}}" hint-placeholder-val="{{false}}"><i class="tpic" aria-hidden="true" style="background-image: {{a.bgi}}"></i></sc-if><sc-if value="{{a.art}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 48 48" fill="none" style="display: block; flex: none; filter: drop-shadow(0 3px 6px rgba(60,20,80,.35))"><circle cx="22.5" cy="23" r="17" fill="url(#hcyGlow)"></circle><g><circle cx="24" cy="24" r="20.6" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="1.64" stroke-linecap="round" stroke-dasharray="0 4.62" transform="rotate(-90 24 24)"></circle><circle cx="24" cy="24" r="20.6" stroke="url(#hcyArc)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="19.42 129.43" transform="rotate(-96 24 24)"></circle></g><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyMoon)"></path><path d="M19.5 10.09A12.6 12.6 0 1 0 32.78 27.08A10.9 10.9 0 0 1 19.5 10.09Z" fill="url(#hcyShade)"></path><path d="M10.57 18.8A11.1 11.1 0 0 1 19.46 11.61" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.09" stroke-linecap="round"></path><g><path d="M29.6 17C27.23 22.38 25.3 24.74 25.3 28.82A4.3 4.3 0 0 0 33.9 28.82C33.9 24.74 31.97 22.38 29.6 17Z" fill="url(#hcyDrop)"></path><path d="M27.7 26.6q-.1-2 1.3-4" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="1.2" stroke-linecap="round"></path></g><g clip-path="url(#hcySea)"><g><path d="M2.4 37.6q1.4 -2 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-width="1.85" stroke-linecap="round"></path><path d="M-0.4 41.4q1.4 -1.6 2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0 t2.8 0" stroke="url(#hcyTide)" stroke-opacity=".45" stroke-width="1.53" stroke-linecap="round"></path></g></g><path d="M37 8.4Q37.62 10.88 40.1 11.5Q37.62 12.12 37 14.6Q36.38 12.12 33.9 11.5Q36.38 10.88 37 8.4Z" fill="#FFFFFF"></path><circle cx="32.6" cy="7.6" r=".85" fill="#FFFFFF" fill-opacity=".85"></circle><circle cx="41.2" cy="18.6" r=".7" fill="#FFFFFF" fill-opacity=".7"></circle></svg></sc-if><span style="position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 11px; background: var(--wk-ok); color: var(--wk-surface-solid); box-shadow: 0 0 0 2px var(--wk-bg1); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span></span>{{a.n}}</button>
-      </sc-for>
-    </div>
-    <sc-if value="{{lib.none}}" hint-placeholder-val="{{false}}"><div style="padding: 2px 2px 4px; font-size: 13px; line-height: 20px; color: var(--wk-ink-2)">所有 App 都在主畫面上。編輯時點圖示左上角的「−」就能先收起來。</div></sc-if>
-  </div>
-
-  <div role="dialog" aria-label="{{ap.n}}" style="position: absolute; inset: 0; overflow: hidden; background: var(--wk-bg); transform-origin: {{ap.ox}}px {{ap.oy}}px; transform: {{ap.t}}; opacity: {{ap.op}}; visibility: {{ap.vis}}; border-radius: {{ap.r}}; transition: transform .52s cubic-bezier(.2,.9,.2,1), opacity .3s, border-radius .52s, visibility .52s">
-    <button aria-label="回主畫面" sc-camel-on-click="{{closeApp}}" class="gls" style="position: absolute; left: 16px; top: 14px; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
-    <sc-if value="{{ap.isPh}}" hint-placeholder-val="{{true}}">
-      <div style="position: absolute; left: 0; right: 0; top: 250px; display: flex; flex-direction: column; align-items: center; text-align: center">
-        <span class="tile" style="width: 96px; height: 96px; border-radius: 30px; background: var(--htile)"><svg aria-hidden="true" width="46" height="46" sc-camel-view-box="0 0 24 24" fill="none" stroke="url(#{{ap.g}})" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{ap.d}}"></path></svg></span>
-        <div style="font-size: 21px; line-height: 28px; font-weight: 600; letter-spacing: .04em; margin-top: 18px">{{ap.n}}</div>
-        <div style="font-size: 13px; color: var(--wk-ink-2); margin-top: 4px">這個 App 正在準備中</div>
-        <button sc-camel-on-click="{{closeApp}}" class="gbtn" style="margin-top: 22px; height: 44px; padding: 0 20px; border-radius: 22px; font-size: 14px; font-weight: 700">回主畫面</button>
-      </div>
-    </sc-if>
-    <sc-if value="{{ap.isSet}}" hint-placeholder-val="{{false}}">
-      <div class="ns" style="position: absolute; left: 0; right: 0; top: 70px; bottom: 30px; overflow-y: auto; padding: 0 16px 20px">
-        <h1 class="gt" style="margin: 6px 4px 20px; font-size: 28px; line-height: 36px">設定</h1>
-        <div class="kick" style="font-size: 10px; margin: 0 4px 10px">桌布</div>
-        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
-          <sc-for list="{{wps}}" as="v" hint-placeholder-count="3">
-            <button sc-camel-on-click="{{v.pick}}" aria-pressed="{{v.on}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: {{v.ink}}">
-              <span style="position: relative; display: block; width: 100%; height: 150px; border-radius: 18px; overflow: hidden; background: {{v.bg}}; box-shadow: {{v.ring}}">
-                <span style="position: absolute; left: 35%; top: -18%; width: 90%; height: 55%; border-radius: 50%; background: radial-gradient(closest-side, {{v.o1}}, rgba(0,0,0,0))"></span>
-                <span style="position: absolute; left: -35%; top: 32%; width: 100%; height: 55%; border-radius: 50%; background: radial-gradient(closest-side, {{v.o2}}, rgba(0,0,0,0))"></span>
-                <span style="position: absolute; left: 45%; top: 64%; width: 80%; height: 50%; border-radius: 50%; background: radial-gradient(closest-side, {{v.o3}}, rgba(0,0,0,0))"></span>
-                <span style="position: absolute; left: 0; right: 0; top: 18px; text-align: center; font-size: 22px; font-weight: 300; color: rgba(255,255,255,.92)">{{time}}</span>
-              </span>{{v.n}}
-            </button>
-          </sc-for>
-        </div>
-        <div class="kick" style="font-size: 10px; margin: 22px 4px 10px">主畫面</div>
-        <div class="gls" style="border-radius: 22px; overflow: hidden">
-          <sc-for list="{{sets}}" as="o" hint-placeholder-count="3">
-            <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; box-shadow: inset 0 -1px 0 var(--wk-line)">
-              <span style="flex: 1; font-size: 15px; font-weight: 600">{{o.n}}</span>
-              <button role="switch" aria-checked="{{o.on}}" aria-label="{{o.n}}" sc-camel-on-click="{{o.tog}}" class="sw" style="background: {{o.bg}}"><i style="transform: {{o.t}}"></i></button>
-            </div>
-          </sc-for>
-          <button sc-camel-on-click="{{editFromSet}}" style="width: 100%; min-height: 54px; padding: 0 14px; display: flex; align-items: center; gap: 12px; text-align: left; box-shadow: inset 0 -1px 0 var(--wk-line)"><span style="flex: 1; font-size: 15px; font-weight: 500; color: var(--wk-acc)">編輯主畫面</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
-          <button sc-camel-on-click="{{resetHome}}" style="width: 100%; min-height: 54px; padding: 0 14px; display: flex; align-items: center; text-align: left"><span style="flex: 1; font-size: 15px; font-weight: 500; color: var(--wk-bad)">重設主畫面配置</span></button>
-        </div>
-        <div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-2); margin: 10px 4px 0">在主畫面長按任一處就能進入編輯，拖曳圖示到其他位置、Dock 或螢幕邊緣換頁。</div>
-      </div>
-    </sc-if>
-    <button aria-label="回主畫面" sc-camel-on-click="{{closeApp}}" style="position: absolute; left: 50%; bottom: 4px; width: 170px; height: 30px; margin-left: -85px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; box-sizing: border-box"><span style="width: 134px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--wk-ink) 40%, transparent)"></span></button>
-  </div>
 
   <div style="position: absolute; inset: 0; overflow: hidden; background: var(--wk-bg); transform-origin: {{ph.ox}}px {{ph.oy}}px; transform: {{ph.t}}; opacity: {{ph.op}}; visibility: {{ph.vis}}; pointer-events: {{ph.pe}}; border-radius: {{ph.r}}; transition: transform .52s cubic-bezier(.2,.9,.2,1), opacity .3s, border-radius .52s, visibility .52s">
     <div style="position: absolute; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; justify-content: space-between">
@@ -1633,7 +1574,7 @@ class Component extends DCLogic {
     forum: { n: 'ANGEL TALK', href: 'Forum.dc.html', g: 'gForum', glow: 'rgba(220,150,255,.3)', d: 'M12 3.4c3.2 0 5.8.7 5.8 1.6S15.2 6.6 12 6.6 6.2 5.9 6.2 5 8.8 3.4 12 3.4zM4.5 9.6h15v8.2h-8.4l-4.1 3v-3H4.5zM8.4 13.7h7.2' },
     closet: { n: '衣間', href: 'Closet.dc.html', g: 'gCloset', glow: 'rgba(255,190,170,.28)', d: 'M12 8.2a2.2 2.2 0 1 1 2.2-2.2M12 8.2v1.9l8.6 5.7a1.3 1.3 0 0 1-.7 2.4H4.1a1.3 1.3 0 0 1-.7-2.4L12 10.1' },
     mood: { n: '心情日曆', href: 'Mood.dc.html', g: 'gMood', glow: 'rgba(255,200,110,.28)', d: 'M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v10.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 5 6.5zM3.5 11h17M8.5 4v4.5M15.5 4v4.5M12 13.6c1.4 0 2.4 1 2.4 2.2s-1 2.2-2.4 2.2-2.4-1-2.4-2.2 1-2.2 2.4-2.2z' },
-    me: { n: '我的', href: 'Me.dc.html', g: 'gMe', glow: 'rgba(120,220,200,.26)', d: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0' },
+    me: { n: '我的', k: '設定 設置 個人 帳號 身分 切換 會員 外觀 通知 隱私 備份 連線 模型 API', href: 'Me.dc.html', g: 'gMe', glow: 'rgba(120,220,200,.26)', d: 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5a7.5 7.5 0 0 1 15 0' },
     chat: { n: '聊天', href: 'Main.dc.html', g: 'gChat', glow: 'rgba(110,160,255,.32)', d: 'M4 12a8 8 0 1 1 14 5.3L19 21l-4.2-1A8 8 0 0 1 4 12z' },
     moments: { n: '朋友圈', href: 'Moments.dc.html', g: 'gMoment', glow: 'rgba(255,200,170,.26)', d: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z' },
     phone: { n: '電話', g: 'gPhone', glow: 'rgba(80,230,170,.28)', d: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z' },
@@ -1677,11 +1618,10 @@ class Component extends DCLogic {
     dream: { n: '夢境', k: 'IF線 AU 平行世界 角色扮演 互動劇情 如果 夢', href: 'Dream.html', g: 'gForum', glow: 'rgba(184,174,255,.32)', d: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5zM16.8 3.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6zM13.2 8.8l.35.85.85.35-.85.35-.35.85-.35-.85-.85-.35.85-.35z' },   // 夢境（os/Dream.html）：和角色進入平行世界的互動劇情
     // ANGEL.NET 2（os/Angel.html）：角色社群——帳號、動態、留言、限時動態、主題社群、公共事件；除了你每個帳號都標 AI；後端 /api/an/*（yw-angel.js）
     angel: { n: 'ANGEL.NET', k: '角色社群 動態 貼文 留言 限時動態 社群 事件 追蹤 AI 城市新聞', href: 'Angel.html', g: 'gForum', glow: 'rgba(196,176,255,.32)', d: 'M8 4.3c0-.9 1.8-1.6 4-1.6s4 .7 4 1.6-1.8 1.6-4 1.6-4-.7-4-1.6zM5 8.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 5 8.5zM7.5 12.5h5M7.5 15.8h3.5M16 16.6s-2.2-1.3-2.2-2.8a1.1 1.1 0 0 1 2.2-.4 1.1 1.1 0 0 1 2.2.4c0 1.5-2.2 2.8-2.2 2.8z' },
-    buddy: { n: '遊戲搭子', href: 'Buddy.html', g: 'gForum', glow: 'rgba(185,165,255,.32)', d: 'M7 9.5h10a3.5 3.5 0 0 1 3.4 4.3l-.7 2.9a2 2 0 0 1-3.4.9L15 16H9l-1.3 1.6a2 2 0 0 1-3.4-.9l-.7-2.9A3.5 3.5 0 0 1 7 9.5zM8.5 11.8v2.4M7.3 13h2.4M15.5 12.6h.01M12 7.4c-.8-1.5-2.8-1-2.8 0 0 .8 1.3 1.4 2.8 2.1 1.5-.7 2.8-1.3 2.8-2.1 0-1-2-1.5-2.8 0z' },
-    identity: { n: '身分中心', href: 'Identity.html', g: 'gMe', glow: 'rgba(201,184,255,.3)', d: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.3M18.5 14.2a6.5 6.5 0 0 1 3 5.8' },
-    settings: { n: '設定', href: 'Settings.dc.html', g: 'gMe', glow: 'rgba(140,220,220,.24)', d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 0 1-2 1.2L14.8 21h-4l-.3-2a7.6 7.6 0 0 1-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.4 7.4 0 0 1 0-2.4L4.6 10.3l2-3.4 1.9.7a7.6 7.6 0 0 1 2-1.2l.3-2h4l.3 2a7.6 7.6 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7.4 7.4 0 0 1 0 2.4z' }
+    buddy: { n: '遊戲搭子', href: 'Buddy.html', g: 'gForum', glow: 'rgba(185,165,255,.32)', d: 'M7 9.5h10a3.5 3.5 0 0 1 3.4 4.3l-.7 2.9a2 2 0 0 1-3.4.9L15 16H9l-1.3 1.6a2 2 0 0 1-3.4-.9l-.7-2.9A3.5 3.5 0 0 1 7 9.5zM8.5 11.8v2.4M7.3 13h2.4M15.5 12.6h.01M12 7.4c-.8-1.5-2.8-1-2.8 0 0 .8 1.3 1.4 2.8 2.1 1.5-.7 2.8-1.3 2.8-2.1 0-1-2-1.5-2.8 0z' }
   };
-  DEF = { pages: [['forum', 'closet', 'mood', 'me'], ['space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'clock', 'settings', 'sms', 'diary', 'anima', 'memory', 'gallery', 'debate', 'werewolf'], ['angel', 'couple', 'tycoon', 'games', 'gifts', 'store', 'chizu', 'dream', 'persona', 'shadow', 'market', 'academy', 'weather', 'farm', 'travel']], dock: ['chat', 'moments', 'phone', 'mail'] };
+  // 預設桌面＝核心應用（清單在 os/desk.js）；其他功能從「＋」自己加
+  DEF = window.WarmthDesk ? JSON.parse(JSON.stringify(window.WarmthDesk.CORE)) : { pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'camera', 'music', 'clock', 'notes', 'angel', 'neon', 'travel', 'games', 'chizu', 'market']], dock: ['chat', 'moments', 'phone', 'mail'] };
   // 霧（預設，淺色系統配色）：霧藍水彩暈＋紙紋（紙紋在 .wmist，用 CSS 類別畫，色相配色才會跟著換色）
   WPM = { id: 'mist', n: '霧', f: 'cool', bg: 'radial-gradient(130% 62% at 12% -6%, var(--mw-a), transparent 64%), radial-gradient(80% 42% at 104% 34%, var(--mw-b), transparent 72%), radial-gradient(120% 48% at 40% 104%, rgba(255,255,255,.95), rgba(255,255,255,0) 72%), linear-gradient(180deg, var(--mw-0) 0%, var(--mw-1) 34%, var(--mw-2) 66%, var(--mw-3) 100%)', o1: 'rgba(255,255,255,.55)', o2: 'var(--mw-o, rgba(150,180,215,.3))', o3: 'rgba(255,255,255,.6)', light: true, tex: 'wmist' };
   WPS = [
@@ -2481,7 +2421,7 @@ class Component extends DCLogic {
       now, wxv: null, wxBusy: false, phone: false, tab: 'recent', rf: 'all', contact: null, dial: '',
       call: null, secs: 0, mute: false, spk: false, vid: false, pip: 1, pipD: null, qm: false, qtext: '', sent: null,
       missed: 1, seq: 10, outN: 0, toast: { text: '', on: false },
-      page: 0, edit: false, dr: null, L: lay.L, F: lay.F, fseq: lay.fseq, fo: null, foN: '', foEd: false, foFresh: false, lib: lay.lib, wl: lay.wl, wseq: lay.wseq, wed: null, wpOn: false, wdr: null, wNew: null, tnew: '', ext: {}, wall: this.wallInit(), labels: true, wp: 0, aid: null, aon: false, libOn: false,
+      page: 0, edit: false, dr: null, L: lay.L, F: lay.F, fseq: lay.fseq, fo: null, foN: '', foEd: false, foFresh: false, lib: lay.lib, wl: lay.wl, wseq: lay.wseq, wed: null, wpOn: false, wdr: null, wNew: null, tnew: '', ext: {}, wall: this.wallInit(), labels: true, wp: 0, libOn: false, nu: [],
       rec: [
         { id: 1, k: 'yan', dir: 'in', dur: 188, at: now - 11 * H, note: '起床電話' },
         { id: 2, k: 'zhou', dir: 'missed', dur: 0, at: now - 26 * H },
@@ -2566,8 +2506,8 @@ class Component extends DCLogic {
   // Home commits include the new state, so no 300 ms polling is needed.
   overlayMode() {
     const s = this.state;
-    if (s.phone || s.aon || s.fo != null || s.call) return 'covered';
-    return s.edit || s.page ? 'secondary' : 'primary';
+    if (s.phone || s.fo != null || s.call) return 'covered';
+    return s.edit ? 'edit' : s.page ? 'secondary' : 'primary';
   }
   watchHomeOverlays(sync) {
     if (!this._overlays) {
@@ -2921,24 +2861,29 @@ class Component extends DCLogic {
     this.edgeT = setTimeout(() => this.flipEdge(dir), 950);
   }
 
-  CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', notes: 't', clock: 't', settings: 't', map: 't', wallet: 't', neon: 'p' };
+  CATS = { forum: 's', chat: 's', moments: 's', phone: 's', mail: 's', me: 's', photos: 'm', music: 'm', camera: 'm', closet: 'l', mood: 'l', cycle: 'l', weather: 'l', diary: 'l', gifts: 'l', farm: 'p', games: 'p', travel: 'p', space: 'p', notes: 't', clock: 't', map: 't', wallet: 't', market: 't', academy: 't', neon: 'p', sms: 's', angel: 's', couple: 's' };
   FN = { s: '社交', m: '影音', l: '生活', t: '工具', p: '娛樂' };
   loadLay() {
     this.myAppsMerge();
+    const D = window.WarmthDesk;
     const W = this.wLoad(), fit = (L0) => { const mp = W.wl.reduce((m, w) => Math.max(m, w.p), 0); while (L0.pages.length <= mp) L0.pages.push([]); return this.trimW(this.norm(L0, W.wl), W.wl); };
     let o = null;
     try { o = JSON.parse(window.localStorage.getItem('warmth.home.layout') || 'null'); } catch (e) { o = null; }
+    if (D && o && o.L) D.ids(o).forEach((id) => { const a = !this.A[id] && D.app(id); if (a) this.A[id] = a; });   // 捷徑（sc_）只有擺在桌面上的才進 A 表
     W.wl = this.wDuoOnce(W.wl, W.wseq, o && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.pages[0]) ? o.L.pages[0].length : this.DEF.pages[0].length);
     const r0 = fit(this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))))), out = { L: r0.L, F: {}, lib: [], fseq: 0, wl: r0.wl, wseq: W.wseq };
     if (!o || o.v !== 1 || !o.L || !Array.isArray(o.L.pages) || !Array.isArray(o.L.dock)) return out;
+    const old = !o.sc;   // 「核心應用＋捷徑」之前存的排版
     this.migRetired(o);   // 收掉的 App（mcp、eats）換成接手的 App
-    const seen = this.offHome(), F = {}, okF = {};   // 不放主畫面的 App（錢包、沒從應用中心安裝的內建 App）一開始就當成「看過了」，舊排版裡的會被拿掉
+    const seen = this.offHome(old), F = {}, okF = {};   // 不放主畫面的 App（錢包、沒從應用中心安裝的內建 App）一開始就當成「看過了」，舊排版裡的會被拿掉
     Object.keys(o.F || {}).forEach((k) => { const f = o.F[k]; if (!f || !Array.isArray(f.apps)) return; const apps = f.apps.filter((x) => this.A[x] && !seen[x] && (seen[x] = 1)); if (apps.length >= 2) { F[k] = { n: String(f.n || '資料夾').slice(0, 12), apps }; okF[k] = 1; } else apps.forEach((x) => { delete seen[x]; }); });
     const keep = (x) => (okF[x] ? true : this.A[x] && !seen[x] && (seen[x] = 1));
     const L = { pages: o.L.pages.map((p) => (Array.isArray(p) ? p.filter(keep) : [])), dock: o.L.dock.filter(keep).slice(0, 4) };
     Object.keys(okF).forEach((k) => { if (!L.pages.some((p) => p.indexOf(k) >= 0) && L.dock.indexOf(k) < 0) { if (!L.pages.length) L.pages.push([]); L.pages[L.pages.length - 1].push(k); } });
     const lib = (o.lib || []).filter((x) => this.A[x] && !seen[x] && (seen[x] = 1));
-    Object.keys(this.A).forEach((x) => { if (!seen[x]) { seen[x] = 1; if (!L.pages.length) L.pages.push([]); L.pages[L.pages.length - 1].push(x); } });
+    // 排版裡沒記到的 App：自己加的（我的 App、應用中心取得的）直接放上桌面；舊排版第一次升級時，原本看得到的也照舊補上。其他的都在「＋」裡，不自動佔位置
+    const mine = this.mktIds(), was = old && D ? D.WAS : [];
+    Object.keys(this.A).forEach((x) => { if (seen[x]) return; seen[x] = 1; if (!D || x.indexOf('my_') === 0 || mine.indexOf(x) >= 0 || was.indexOf(x) >= 0) { if (!L.pages.length) L.pages.push([]); L.pages[L.pages.length - 1].push(x); } else if (x.indexOf('sc_') !== 0) lib.push(x); });
     if (!L.pages.length) L.pages.push([]);
     const r1 = fit(L);
     return { L: r1.L, F, lib, fseq: Math.max(0, +o.fseq || 0), wl: r1.wl, wseq: W.wseq };
@@ -2963,8 +2908,10 @@ class Component extends DCLogic {
     try { a = JSON.parse(window.localStorage.getItem('warmth.market.builtin') || '[]'); } catch (e) { a = []; }
     return this.mktIds().filter((x) => Array.isArray(a) && a.indexOf(x) >= 0);
   }
-  offHome() {
-    const o = { wallet: 1, library: 1, identity: 1 }, got = this.mktGot();   // 2026-12-13 起不放主畫面：角色搜尋（library）＝聊天的「角色」分頁；身分中心（identity）併進「我的」
+  // 不能放上桌面的：還沒從應用中心取得的。old＝舊排版第一次升級：夢境、人格調配、病嬌模式等先收起來，之後可以自己從「＋」加
+  offHome(old) {
+    const o = {}, got = this.mktGot();
+    if (old && window.WarmthDesk) window.WarmthDesk.OFF.forEach((x) => { o[x] = 1; });
     this.mktIds().forEach((x) => { if (got.indexOf(x) < 0) o[x] = 1; });
     return o;
   }
@@ -2972,6 +2919,12 @@ class Component extends DCLogic {
   myAppsDef(L) { Object.keys(this.A).forEach((k) => { if (k.indexOf('my_') === 0) L.pages[L.pages.length - 1].push(k); }); return L; }
   // 應用中心改了清單（別的畫面寫 localStorage 會收到 storage 事件）：重新排一次
   myAppsSync(e) {
+    if (e && e.key !== null && /(^|:)warmth\.home\.layout$/.test(String(e.key))) {   // 「我的 → 桌面與捷徑」套用、或還原存檔：照新的排版重畫
+      if (this.state.dr) return;
+      const lay = this.loadLay();
+      this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, fo: null, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
+      return;
+    }
     if (e && e.key !== null && /(^|:)warmth\.market\.builtin$/.test(String(e.key))) {   // 應用中心裝了／移除了內建 App：重新排一次
       const lay = this.loadLay();
       this.setState({ L: lay.L, F: lay.F, lib: lay.lib, fseq: lay.fseq, wl: lay.wl, page: Math.min(this.state.page || 0, lay.L.pages.length - 1) });
@@ -2991,7 +2944,7 @@ class Component extends DCLogic {
   // （不留空格、不會出現兩個一樣的圖示；資料夾剩一個 App 時照原本的規則解散）
   // （寫在函式裡：這一段的 class 欄位不會變成 this 上的屬性）
   migRetired(o) {
-    const RETIRED = { connect: 'chizu', workspace: 'chizu', developer: 'chizu', mcp: 'chizu', eats: 'chizu', applab: 'market', wander: 'travel', gamecreator: 'games', boardclub: 'games', mystery: 'games' };
+    const RETIRED = { connect: 'chizu', workspace: 'chizu', developer: 'chizu', mcp: 'chizu', eats: 'chizu', settings: 'me', identity: 'me', applab: 'market', wander: 'travel', gamecreator: 'games', boardclub: 'games', mystery: 'games' };
     const arr = (a) => (Array.isArray(a) ? a : []);
     Object.keys(RETIRED).forEach((old) => {
       const has = (id) => o.L.pages.some((p) => arr(p).indexOf(id) >= 0) || arr(o.L.dock).indexOf(id) >= 0 || Object.keys(o.F || {}).some((k) => o.F[k] && arr(o.F[k].apps).indexOf(id) >= 0);
@@ -3020,10 +2973,10 @@ class Component extends DCLogic {
   }
   saveLay(L, F, lib, fseq) {
     const s = this.state;
-    try { window.localStorage.setItem('warmth.home.layout', JSON.stringify({ v: 1, L: L || s.L, F: F || s.F, lib: lib || s.lib, fseq: fseq === undefined ? s.fseq : fseq })); } catch (e) {}
+    try { window.localStorage.setItem('warmth.home.layout', JSON.stringify({ v: 1, sc: 1, L: L || s.L, F: F || s.F, lib: lib || s.lib, fseq: fseq === undefined ? s.fseq : fseq })); } catch (e) {}
   }
   isF(id) { return !!(id && this.state.F[id]); }
-  folderName(target) { return this.FN[this.CATS[target]] || '資料夾'; }
+  folderName(target) { return this.FN[this.CATS[target]] || (/^(chizu|sc_)/.test(target) ? '芝芝' : '資料夾'); }
   hitIcon(cx, cy, id) {
     const s = this.state, Ld = s.dr ? this.preview(s.L, s.dr.id, s.dr.tg) : s.L;
     let best = null, bd = 1e9;
@@ -3093,30 +3046,52 @@ class Component extends DCLogic {
   }
   tapApp(id) {
     if (this.isF(id)) { this.openFolder(id); return; }
-    if (this.state.edit) return;
-    if (id === 'phone') { this.setState({ phone: true, missed: 0 }); return; }
-    this.setState({ aid: id, aon: true });
+    if (!this.state.edit && id === 'phone') this.setState({ phone: true, missed: 0 });
   }
   removeApp(id) {
-    const s = this.state;
+    const s = this.state, lib = id.indexOf('sc_') === 0 ? s.lib : s.lib.concat([id]), was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page };
     const L = this.trim({ pages: s.L.pages.map((p) => p.filter((x) => x !== id)), dock: s.L.dock.filter((x) => x !== id) });
-    this.setState({ L, lib: s.lib.concat([id]), page: Math.min(s.page, L.pages.length - 1) });
-    this.saveLay(L, null, s.lib.concat([id]));
-    this.flash('已收起「' + this.A[id].n + '」，按「新增」可以加回來');
+    this.setState({ L, lib, page: Math.min(s.page, L.pages.length - 1) });
+    this.saveLay(L, null, lib);
+    if (this.removed) this.removed(this.A[id].n, was);   // 底下一行「已移除」＋復原（home-library.js）
   }
-  addApp(id) {
-    const s = this.state, pages = s.L.pages.map((p) => p.slice());
-    let p = s.page;
-    if ((pages[p] || []).length >= this.cap(p)) {
-      p = pages.findIndex((x, i) => x.length < this.cap(i));
-      if (p < 0) { pages.push([]); p = pages.length - 1; }
-    }
-    pages[p].push(id);
-    this.setState({ L: { pages, dock: s.L.dock }, lib: s.lib.filter((x) => x !== id), page: p, libOn: false });
-    this.saveLay({ pages, dock: s.L.dock }, null, s.lib.filter((x) => x !== id));
-    this.flash('已把「' + this.A[id].n + '」放回主畫面');
+  // 「＋」面板按套用：一次加、一次移除。只動圖示，功能和資料都在。先放目前這一頁，放不下往後找，都滿了開新的一頁。回傳套用前的排版（給「復原」）
+  deskApply(add, del) {
+    const D = window.WarmthDesk, s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page };
+    add.forEach((id) => { const a = !this.A[id] && D.app(id); if (a) this.A[id] = a; });
+    add = add.filter((id) => this.A[id]);
+    let r = D.change({ L: s.L, F: s.F, lib: s.lib }, [], del);
+    add.forEach((id) => {
+      const n = r.L.pages.length, room = (i) => i < n && r.L.pages[i].length < this.cap(i);
+      let p = -1;
+      for (let k = 0; k < n && p < 0; k++) { const i = (Math.min(s.page, n - 1) + k) % n; if (room(i)) p = i; }
+      if (p < 0) { r.L.pages.push([]); p = n; }
+      r = D.change(r, [id], [], p);
+    });
+    const L = this.trim(this.norm(r.L)), at = add.length ? this.where(L, add[0]) : null;
+    this.setState({ L, F: r.F, lib: r.lib, nu: add, page: at && at.z === 'grid' ? at.p : Math.min(s.page, L.pages.length - 1) });
+    this.saveLay(L, r.F, r.lib);
+    return was;
   }
-  togWidget(k) { const s = this.state; if (s.wl.some((x) => x.k === k)) this.wCommit(s.wl.filter((x) => x.k !== k), {}, '已移除「' + this.WT[k][0] + '」'); else this.wAdd(k, 's'); }
+  // 長按選單「移到上一頁／下一頁」：放到那一頁的最後，滿了就換掉最後一格（後面的往後移）；沒有下一頁就開新的
+  toPage(id, p) {
+    const s = this.state, pages = s.L.pages.map((x) => x.filter((y) => y !== id));
+    if (p >= pages.length) pages.push([]);
+    pages[p].splice(Math.max(0, Math.min(pages[p].length, this.cap(p) - 1)), 0, id);
+    const L = this.trim(this.norm({ pages, dock: s.L.dock })), at = this.where(L, id);
+    this.setState({ L, page: at && at.z === 'grid' ? at.p : s.page });
+    this.saveLay(L);
+  }
+  deskUndo(w) { this.setState({ L: w.L, F: w.F, lib: w.lib, fseq: w.fseq, nu: [], page: Math.min(w.page, w.L.pages.length - 1) }); this.saveLay(w.L, w.F, w.lib, w.fseq); }
+  // 恢復預設排列：圖示回到核心應用；小組件、改過的名字和圖示都不動
+  deskReset() {
+    const s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page }, L0 = this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF)))), mp = s.wl.reduce((m, w) => Math.max(m, w.p), 0);
+    while (L0.pages.length <= mp) L0.pages.push([]);
+    const L = this.trim(this.norm(L0)), on = L.pages.concat([L.dock]).reduce((a, p) => a.concat(p), []), lib = Object.keys(this.A).filter((x) => x.indexOf('sc_') !== 0 && on.indexOf(x) < 0);
+    this.setState({ L, F: {}, lib, nu: [], edit: false, fo: null, page: 0 });
+    this.saveLay(L, {}, lib);
+    return was;
+  }
   wallInit() { let raw = null, o = null; try { raw = window.localStorage.getItem('warmth.wallpaper'); o = JSON.parse(raw || 'null'); } catch (e) { o = null; } this._wallRaw = raw; this._wallNight = this.wallKey(); return this.wallParse(o); }
   originOf(id) {
     const L = this.state.L, at = id ? this.where(L, id) : null;
@@ -3183,8 +3158,9 @@ class Component extends DCLogic {
     const L = s.dr ? this.preview(s.L, s.dr.id, s.dr.tg) : s.L;
     // 桌面用整排座標，Dock 和手上的圖示用視窗座標。用 xid 保留整理時其他圖示的身分。
     const stripX = -s.page * 390;
-    const grid = { id: 'hmgrid', offset: stripX, transform: 'translateX(' + stripX + 'px)', icons: [], fold: [] };
-    const dock = { id: 'hmdock', offset: 0, transform: 'none', icons: [], fold: [] };
+    const grid = { id: 'hmgrid', add: true, offset: stripX, transform: 'translateX(' + stripX + 'px)', icons: [], fold: [] };
+    const dock = { id: 'hmdock', add: false, offset: 0, transform: 'none', icons: [], fold: [] };
+    const drawn = this._drawn || (this._drawn = {});
     Object.keys(A).forEach((id, k) => {
       const a = A[id], at = this.where(L, id), drag = !!s.dr && s.dr.id === id, tgt = !!(s.dr && s.dr.tg && s.dr.tg.merge === id), sink = drag && !!(s.dr.tg && s.dr.tg.merge);
       let q;
@@ -3193,13 +3169,14 @@ class Component extends DCLogic {
       else q = this.lastPos[id] || { x: 151, y: 380 };
       if (at && !drag) this.lastPos[id] = q;
       const badge = id === 'phone' ? s.missed : (a.badge || 0), shown = !!at || drag;
+      if (shown) drawn[id] = 1; else if (!drawn[id]) return;   // 從來沒擺上桌面的不畫（剛收起來的要留著，才有縮小的動畫）
       const layer = drag || s.L.dock.includes(id) ? dock : grid;
       layer.icons.push({
         xid: id, id, n: a.n, d: a.d, g: a.g, glow: a.glow, art: id === 'cycle', noArt: id !== 'cycle' && !a.img, pic: !!a.img, bgi: a.img ? 'url(' + a.img + ')' : '', href: a.href || '', isLink: !!a.href, isBtn: !a.href,
         x: (q.x - layer.offset).toFixed(1), y: q.y.toFixed(1), s: sink ? 0.86 : drag ? 1.12 : tgt ? 1.08 : (shown ? 1 : 0.3), op: shown ? 1 : 0, mgO: tgt ? 1 : 0, mgS: tgt ? 1 : 0.6, pe: shown ? 'auto' : 'none', z: drag ? 60 : (shown ? 2 : 1),
         sh: drag ? 'drop-shadow(0 16px 18px rgba(0,0,0,.45))' : 'none',
         tr: drag ? 'none' : 'transform .46s cubic-bezier(.2,.9,.2,1), opacity .3s',
-        jig: s.edit && !drag ? (k % 2 ? 'jig2' : 'jig') : '', dl: '-' + ((k * 0.07) % 0.3).toFixed(2) + 's',
+        jig: s.edit && !drag ? (k % 2 ? 'jig2' : 'jig') : s.nu && s.nu.indexOf(id) >= 0 ? 'icin' : '', dl: '-' + ((k * 0.07) % 0.3).toFixed(2) + 's',
         ape: s.edit ? 'none' : 'auto', ti: s.edit ? '-1' : '0', isEd: s.edit && !drag && !!at, lop: !s.labels || drag ? 0 : 1,
         hasBadge: id === 'phone' || !!a.badge, badge, bT: badge > 0 ? 'scale(1)' : 'scale(0)',
         aria: a.n + (badge > 0 ? '，' + badge + ' 則通知' : ''),
@@ -3219,6 +3196,10 @@ class Component extends DCLogic {
         jig: s.edit && !drag ? (k % 2 ? 'jig' : 'jig2') : '', dl: '-' + ((k * 0.11) % 0.3).toFixed(2) + 's', ti: '0', lop: !s.labels || drag ? 0 : 1, ring: tgt ? 4 : 0,
         glow: g0 ? g0.glow : 'rgba(150,180,255,.25)', mini: f.apps.slice(0, 9).map((x) => ({ d: A[x].d, g: A[x].g, pic: !!A[x].img, noPic: !A[x].img, bgi: A[x].img ? 'url(' + A[x].img + ')' : '' })), aria: '資料夾「' + f.n + '」，' + f.apps.length + ' 個 App', tap: () => this.openFolder(fid) });
     });
+    // 「＋」：接在最後一個有空位的頁面後面；每一頁都滿了就改放在頁點旁邊
+    let pl = -1; for (let i = L.pages.length - 1; i >= 0 && pl < 0; i--) if (L.pages[i].length < this.cap(i)) pl = i;
+    const pq = pl < 0 ? { x: stripX + 151, y: 580 } : this.xy({ z: 'grid', p: pl, i: L.pages[pl].length }, L), plOn = pl >= 0 && !s.dr;
+    const plus = { x: (pq.x - stripX).toFixed(1), y: pq.y.toFixed(1), op: plOn ? 1 : 0, pe: plOn ? 'auto' : 'none', lop: s.labels ? 1 : 0, dot: pl < 0 };
     const foF = s.fo ? s.F[s.fo] : null, foOn = !!foF, foAt = foOn ? this.where(s.L, s.fo) : null, foQ = foAt ? this.xy(foAt, s.L) : { x: 151, y: 380 };
     const foRows = foOn ? Math.ceil(foF.apps.length / 3) : 1, foH = 28 + foRows * 104, foPy = Math.round(420 - foH / 2), foDx = (foQ.x + 44 - 195).toFixed(1), foDy = (foQ.y + 31 - (foPy + foH / 2)).toFixed(1);
     const fo = {
@@ -3230,13 +3211,8 @@ class Component extends DCLogic {
       close: () => this.closeFolder(), edit: () => this.setState({ foEd: !s.foEd }), edOn: s.foEd ? 'true' : 'false', edT: s.foEd ? '完成排列' : '移出 App',
       apps: (foF ? foF.apps : []).map((id, k) => { const a = A[id]; return { id, n: a.n, d: a.d, g: a.g, glow: a.glow, pic: !!a.img, noPic: !a.img, bgi: a.img ? 'url(' + a.img + ')' : '', href: a.href || '', isLink: !!a.href && !s.foEd, isBtn: !a.href || s.foEd, pe: s.foEd ? 'none' : 'auto', ed: s.foEd, jig: s.foEd ? (k % 2 ? 'jig2' : 'jig') : '', dl: '-' + ((k * 0.07) % 0.3).toFixed(2) + 's', tap: () => { this.setState({ fo: null }); this.tapApp(id); }, out: () => this.moveOut(id) }; })
     };
-    const aid = s.aid, aa = A[aid || 'settings'], org = this.originOf(aid), po = this.originOf('phone');
+    const po = this.originOf('phone');
     const wpv = this.WPS[s.wp];
-    const hasW = (k) => s.wl.some((x) => x.k === k);
-    // Keep the panel's outer layer for the slide transition. Create its
-    // buttons on first open, then preserve focus and the scroll position.
-    if (s.libOn) this.libraryMounted=true;
-    const sw = (on) => ({ bg: on ? 'var(--wk-acc)' : 'var(--wk-line-2)', t: on ? 'translateX(20px)' : 'none', on: on ? 'true' : 'false' });
     return {
       stars: this.STARS, wp: wpv, par: (stripX * 0.06).toFixed(1),
       time: this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()),
@@ -3245,28 +3221,11 @@ class Component extends DCLogic {
       hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost,
       csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX,
-      wgs: this.wgsVals(), wlib: this.libraryMounted ? this.wlibVals() : [], we: s.wed ? this.weVals() : {on:false}, wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
+      wgs: this.wgsVals(), we: s.wed ? this.weVals() : {on:false}, wpp: this.wppVals(), wall: this.wallVals(), lift: this.liftVals(), openWp: () => this.setState({ wpOn: true, libOn: false }),
       dots: L.pages.map((p, i) => ({ n: i + 1, cur: i === s.page ? 'page' : 'false', bg: i === s.page ? 'var(--hink)' : 'color-mix(in srgb, var(--hink) 30%, transparent)', t: i === s.page ? 'scale(1.1)' : 'none', go: () => this.setState({ page: i }) })).concat(this.csHomeDots()),
       iconLayers: [grid, dock], fo,
       eb: { op: s.edit ? 1 : 0, t: s.edit ? 'none' : 'translateY(-14px)', vis: s.edit ? 'visible' : 'hidden', hint: s.dr ? (s.dr.tg && s.dr.tg.merge ? (s.F[s.dr.tg.merge] ? '放開就會放進資料夾' : '放開就會建立資料夾') : '停在另一個 App 上可以建立資料夾') : s.wdr ? '拖到邊緣可以換頁' : '點小組件可以改樣式' },
-      openLib: () => this.setState({ libOn: true }), closeLib: () => this.setState({ libOn: false }), doneEdit: () => this.setState({ edit: false, libOn: false, wed: null }),
-      lib: {
-        scrim: s.libOn ? 1 : 0, pe: s.libOn ? 'auto' : 'none', vis: s.libOn ? 'visible' : 'hidden', t: s.libOn ? 'none' : 'translateY(105%)',
-        wxOn: hasW('wx') ? 'true' : 'false', wxTxt: hasW('wx') ? '已在主畫面，點一下收起' : '點一下加到主畫面', wxC: hasW('wx') ? 'var(--wk-ok)' : 'var(--wk-ink-2)',
-        mailOn: hasW('mail') ? 'true' : 'false', mailTxt: hasW('mail') ? '已在主畫面，點一下收起' : '點一下加到主畫面', mailC: hasW('mail') ? 'var(--wk-ok)' : 'var(--wk-ink-2)',
-        togWx: () => this.togWidget('wx'), togMail: () => this.togWidget('mail'),
-        apps: (this.libraryMounted ? s.lib : []).map((id) => ({ n: A[id].n, d: A[id].d, g: A[id].g, glow: A[id].glow, art: id === 'cycle', noArt: id !== 'cycle' && !A[id].img, pic: !!A[id].img, bgi: A[id].img ? 'url(' + A[id].img + ')' : '', add: () => this.addApp(id) })), none: s.lib.length === 0
-      },
-      ap: { t: s.aon ? 'none' : 'scale(.16)', op: s.aon ? 1 : 0, vis: s.aon ? 'visible' : 'hidden', r: s.aon ? '0px' : '60px', ox: org.x, oy: org.y, n: aa.n, d: aa.d, g: aa.g, glow: aa.glow, isSet: aid === 'settings', isPh: aid !== 'settings' },
-      closeApp: () => this.setState({ aon: false }),
-      wps: this.WPS.map((v, i) => ({ n: v.n, bg: v.bg, o1: v.o1, o2: v.o2, o3: v.o3, on: s.wall.id === 'wp' + i ? 'true' : 'false', ink: s.wall.id === 'wp' + i ? 'var(--wk-ink)' : 'var(--wk-ink-2)', ring: s.wall.id === 'wp' + i ? '0 0 0 2px var(--wk-surface-solid), 0 0 0 3.5px var(--wk-acc)' : 'inset 0 0 0 1px var(--wk-line-2)', pick: () => this.wallSet(this.wallPreset('wp' + i)) })),
-      sets: [
-        Object.assign({ n: '顯示 App 名稱', tog: () => this.setState({ labels: !s.labels }) }, sw(s.labels)),
-        Object.assign({ n: '天氣小組件', tog: () => this.togWidget('wx') }, sw(hasW('wx'))),
-        Object.assign({ n: '信箱小組件', tog: () => this.togWidget('mail') }, sw(hasW('mail')))
-      ],
-      editFromSet: () => { this.setState({ aon: false, page: 0 }); this.later(460, () => this.setState({ edit: true })); },
-      resetHome: () => { const wl = this.wDefault(), r = this.trimW(this.norm(this.mktDef(JSON.parse(JSON.stringify(this.DEF))), wl), wl); this.setState({ L: r.L, lib: [], wl: r.wl, wseq: 4, labels: true, edit: false, page: 0, wed: null }); this.wSave(r.wl, 3); this.saveLay(r.L, null, []); this.wSyncOut(r.wl); this.flash('主畫面已恢復成預設配置'); },
+      openLib: () => { if (this.openDesk) this.openDesk('sc'); }, plus, doneEdit: () => this.setState({ edit: false, libOn: false, wed: null }),
       missed: s.missed, missT: s.missed > 0 ? 'scale(1)' : 'scale(0)',
       openPhone: () => this.setState({ phone: true, missed: 0 }),
       closePhone: () => this.setState({ phone: false, contact: null }),

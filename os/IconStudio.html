@@ -9,7 +9,7 @@
 <script src="bridge.js" data-page="IconStudio"></script>
 <script>/* 嵌在介面工作室的「圖示」分頁裡（Studio.dc.html#icons → IconStudio.html?embed=1）：外框交給工作室，這裡只留預覽、分頁與內容。直接打開這一頁不受影響 */
 try { if (/[?&]embed=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add("is-embed"); } catch (e) {}</script>
-<script src="icons.js"></script>
+<script src="icons.js"></script><script src="desk.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap');
 body { margin: 0; }
@@ -362,7 +362,10 @@ html.is-embed .toast { top: 14px; }
       '<p class="note">「設計稿原版」不受材質參數影響；其他風格都會即時套用這裡的形狀、配色、光澤、厚度與陰影。</p>';
   }
   function paneApps() {
-    var ids = Object.keys(I.APPS);
+    // 只列用得到的：能放上桌面的 App、桌面上的捷徑，加上已經改過的
+    var D = window.WarmthDesk, lay = D && D.stored(), on = lay ? D.ids(lay) : [], can = {};
+    if (D) D.groups().forEach(function (g) { g[2].forEach(function (id) { can[id] = 1; }); });
+    var ids = Object.keys(I.APPS).filter(function (id) { return !D || cfg.apps[id] || (D.isShortcut(id) ? on.indexOf(id) >= 0 : can[id]); });
     return '<div class="sec">點一個 App 來換風格或導入圖片<small>' + Object.keys(cfg.apps).length + ' 個已自訂</small></div><div class="agrid">' + ids.map(function (id) {
       var p = cfg.apps[id], mk = p ? (p.mode === 'image' ? '圖片' : '自訂') : '';
       return '<button data-app="' + id + '" aria-label="編輯 ' + esc(I.APPS[id].n) + ' 的圖示">' + (mk ? '<span class="mk">' + mk + '</span>' : '') + iconHtml(id) + '<span>' + esc(I.APPS[id].n) + '</span></button>';

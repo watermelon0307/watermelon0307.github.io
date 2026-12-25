@@ -28,7 +28,7 @@ await withAngel(async (page,base)=>{
   try{
     const home=os('Home.dc');
     await home.locator('.hl-btn[aria-label*="App"]').click();
-    await home.locator('.hl-app[data-id=agent]').click();
+    await home.locator('.hl-app[data-id=sc_agent]').click();
     await open('library');
     const first=await flow.locator('body').evaluate(()=>window.performance.timeOrigin);
     await page.evaluate(()=>WarmthOS.nav('Flow.html#tasks'));

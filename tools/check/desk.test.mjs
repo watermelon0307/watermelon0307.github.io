@@ -1,0 +1,52 @@
+// 桌面目錄（os/desk.js）：分類、排版的加入與移除、改名、應用中心的 App、自己做的 App。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const code = readFileSync(new URL('../../os/desk.js', import.meta.url), 'utf8');
+const APPS = { dream: 'M1 1', diary: 'M2 2', chat: 'M3 3', notes: 'M4 4', mood: 'M5 5', store: 'M6 6', hop: 'M7 7' };
+function desk(store = {}) {
+  const icons = { APPS: Object.fromEntries(Object.entries(APPS).map(([k, d]) => [k, { n: k + '名', c: ['#ffffff', '#000000'], d }])), NAME2ID: {} };
+  const ctx = { window: { WarmthIcons: icons }, localStorage: { getItem: (k) => store[k] ?? null } };
+  vm.runInNewContext(code, ctx);
+  return ctx.window;
+}
+const plain = (v) => JSON.parse(JSON.stringify(v));
+{
+  const w = desk(), D = w.WarmthDesk;
+  // 每個捷徑都有名字、網址、線稿，也登記成圖示引擎認得的 App
+  for (const id of Object.keys(D.SC)) {
+    assert.match(id, /^sc_[a-z]{2,20}$/);
+    const own = !D.SC[id].of || APPS[D.SC[id].of];
+    if (own) { const a = D.app(id); assert.ok(a.n && a.d && a.g && /^rgba\(/.test(a.glow)); assert.match(a.href, /^[A-Za-z]+(\.dc)?\.html(#\S+)?$/); assert.equal(w.WarmthIcons.APPS[id].d, a.d); }
+  }
+  assert.equal(D.app('chat'), null);
+  assert.equal(D.app('sc_focus').href, 'Chizu.html#/focus');
+  // 使用者點名的捷徑都在第一類
+  assert.deepEqual(plain(D.groups()[0][2]), ['dream', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'diary']);
+  // 沒取得的應用中心 App 不列
+  assert.ok(!D.groups().some((g) => g[2].includes('hop')));
+}
+{
+  const D = desk({ 'warmth.market.builtin': '["hop"]', 'warmth.home.labels.v1': '{"sc_focus":" 番茄 ","dream":""}', 'warmth.myapps': JSON.stringify({ list: [{ id: 'abcd', name: '我的小工具', home: true }, { id: 'zzzz', name: '沒放', home: false }, { id: '../x', name: '壞', home: true }] }) }).WarmthDesk;
+  assert.ok(D.groups().some((g) => g[2].includes('hop')));
+  assert.deepEqual(plain(D.groups().at(-1)), ['mine', '我的 App', ['my_abcd']]);
+  assert.equal(D.item('sc_focus').n, '番茄'); assert.equal(D.item('sc_focus').n0, '專注番茄鐘'); assert.equal(D.app('sc_focus').n, '番茄');
+  assert.equal(D.item('dream').n, 'dream名'); assert.equal(D.item('my_zzzz'), null);
+}
+{
+  const D = desk().WarmthDesk, lay = { L: { pages: [['chat', 'f1'], ['notes']], dock: ['mood'] }, F: { f1: { n: '資料夾', apps: ['dream', 'diary'] } }, lib: ['store'] }, was = JSON.stringify(lay);
+  assert.deepEqual(plain(D.ids(lay)), ['chat', 'dream', 'diary', 'notes', 'mood']);
+  assert.ok(D.has(lay, 'diary')); assert.ok(!D.has(lay, 'store'));
+  // 加：放到指定頁最後；已經在桌面上的不會變兩個；從「已移除」拿掉
+  let r = D.change(lay, ['sc_focus', 'store', 'chat'], [], 0);
+  assert.deepEqual(plain(r.L), { pages: [['chat', 'f1', 'sc_focus', 'store'], ['notes']], dock: ['mood'] }); assert.deepEqual(plain(r.lib), []);
+  // 移除：資料夾剩一個就解散、放回原位；捷徑不進「已移除」（目錄裡永遠找得到）
+  r = D.change(r, [], ['dream', 'sc_focus', 'mood']);
+  assert.deepEqual(plain(r), { L: { pages: [['chat', 'diary', 'store'], ['notes']], dock: [] }, F: {}, lib: ['dream', 'mood'] });
+  assert.equal(JSON.stringify(lay), was, '不改到傳進來的排版');
+}
+{
+  assert.equal(desk({ 'warmth.home.layout': '{"v":1,"L":{"pages":[]}}' }).WarmthDesk.stored(), null);
+  assert.ok(desk({ 'warmth.home.layout': '{"v":1,"L":{"pages":[],"dock":[]}}' }).WarmthDesk.stored());
+}
+console.log('✓ 桌面目錄');

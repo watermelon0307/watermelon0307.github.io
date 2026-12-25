@@ -1,19 +1,12 @@
 /* WARMTH OS 主畫面：App 資料庫（os/home-library.js，在 adapters.js 之後載入）
-   主畫面右上角的放大鏡 → 整頁玻璃面板：搜尋＋依用途分好類的所有 App（聊天與社交、生活、世界與遊戲、創作與回憶、系統）。
+   主畫面右上角的放大鏡 → 整頁玻璃面板：搜尋＋依用途分好類的所有 App（分類與桌面「＋」同一份：os/desk.js）。
    主畫面原本的排列（頁面、資料夾、自己拖過的位置）完全不動；這裡只是「找得到」的另一個入口。
-   圖示用主畫面同一份 App 清單（inst.A）的名字、連結與圖形。 */
+   圖示用主畫面同一份 App 清單（inst.A）與桌面目錄的名字、連結與圖形。「＋」面板（desk/panel.mjs）也從這裡打開。 */
 (function () {
   'use strict';
   var W = window.WOS;
-  if (!W || typeof W.adapt !== 'function') return;
-  // 2026-12-13：角色搜尋（library）＝聊天的「角色」分頁、身分中心（identity）併進「我的」，兩個都不再單獨列出
-  var GROUPS = [
-    ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'couple', 'buddy']],
-    ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'wallet', 'gifts', 'store', 'closet', 'weather', 'academy', 'timelab', 'widgets']],
-    ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'travel', 'space', 'roundtable', 'debate', 'werewolf', 'games', 'cardclub', 'drawparty', 'hop', 'tycoon']],
-    ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'anima', 'dream', 'quill', 'festival']],
-    ['system', '系統', ['settings', 'chizu', 'agent']]
-  ];
+  var D = window.WarmthDesk;   // 桌面目錄：可以放上桌面的 App 與捷徑
+  if (!W || !D || typeof W.adapt !== 'function') return;
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function solid(c) { var m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return c || '#CFE0FF'; var p = m[1].split(','); return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; }
 
@@ -21,6 +14,9 @@
     var root = W.root();
     if (!root || !inst || !inst.A || root.__hl) return;
     root.__hl = true;
+    inst.openDesk = function (tab) { import('./desk/panel.mjs').then(function (m) { m.open(inst, W, tab); }).catch(function () { W.toast('現在打不開，請稍後再試'); }); };
+    // 拿掉一個圖示：底下說一聲，可以復原
+    inst.removed = function (n, was) { import('./desk/picker.mjs').then(function (m) { m.snack(m.T('gone', { n: n }), m.T('undo'), function () { inst.deskUndo(was); }); }).catch(function () { /* 只是少一行提示 */ }); };
     // 平板、電腦的虛擬桌面可以放哪些 App：就是這份 A 表裡有自己頁面的那些（不帶 #、? 的入口），交給外殼；
     // 外殼再扣掉遊戲、3D 這類不留在背景的頁面。舊外殼沒有 setAppCatalog 時，桌面照舊只放常用的五個。
     try {
@@ -45,6 +41,8 @@
       };
       const labels=read();
       let changed=false;
+      const names={};   // 原本的名字：改名時留空就用回它
+      for(const id of Object.keys(inst.A))names[id]=inst.A[id].n;
       for(const [id,name] of Object.entries(labels)){
         if(Object.hasOwn(inst.A,id)&&typeof name==='string'&&name.trim()&&inst.A[id].n!==name.slice(0,20)){
           inst.A[id].n=name.slice(0,20);
@@ -87,24 +85,30 @@
           inst.setState({L:layout});
           inst.saveLay(layout);
         }
+        const last=at.z==='dock'?-1:inst.state.L.pages.length-1;
         return [
           {label:'開啟',icon:'↗',run:()=>app.href?W.go(app.href,node):inst.tapApp(id)},
           {label:'重新命名',icon:'✎',run:()=>{
-            const name=prompt('圖示名稱（最多 20 字）',app.n)?.trim();
-            if(!name)return;
+            const name=prompt('圖示名稱（最多 20 字，留空＝原本的名稱）',app.n)?.trim();
+            if(name===undefined)return;
             if(name.length>20)return inst.flash('名稱請限制在 20 字以內');
-            try{localStorage.setItem(key,JSON.stringify({...read(),[id]:name}));}
+            const all=read();
+            if(name)all[id]=name;else delete all[id];
+            try{localStorage.setItem(key,JSON.stringify(all));}
             catch{return inst.flash('無法保存名稱');}
-            app.n=name;
+            app.n=name||D.item(id)?.n0||names[id]||app.n;
             inst.setState({});
             publish();
           }},
+          {label:'更換圖示',icon:'◇',hidden:!window.WarmthIcons?.APPS[id],run:()=>W.go('IconStudio.html?app='+id,node)},
           {label:'移動',children:[
             {label:'往前一格',disabled:at.i===0?'已在最前面':'',run:()=>move(-1)},
             {label:'往後一格',disabled:at.i===group.length-1?'已在最後面':'',run:()=>move(1)},
+            {label:'移到上一頁',hidden:last<0,disabled:at.p===0?'已在第一頁':'',run:()=>inst.toPage(id,at.p-1)},
+            {label:'移到下一頁',hidden:last<0,disabled:at.p===last&&(last>=4||group.length<2)?'沒有下一頁':'',run:()=>inst.toPage(id,at.p+1)},
             {label:'進入拖曳編輯',run:()=>inst.setState({edit:true})}
           ]},
-          {label:'從桌面移除',confirm:'收起「'+app.n+'」？應用資料會保留，可從「新增」加回。',run:()=>{
+          {label:'從桌面移除',confirm:'移除「'+app.n+'」？只拿掉圖示，功能與資料都會保留。',run:()=>{
             if(inst.where(inst.state.L,id))inst.removeApp(id);
           }}
         ];
@@ -139,17 +143,8 @@
       root.dataset.iconMenus='ready';
     }).catch(()=>{ /* 舊離線快取仍使用原本的桌面手勢 */ });
     css();
-    // 地圖是額外的入口，不改使用者桌面上 App 的排列。
-    var manor = { n: '餘溫宅邸', k: '3D 房間 地圖 初雪公寓 藍潮水庭 雨夜書閣 晴海花房 星月樂廳 音樂廳', href: 'Manor.html', glow: '#FFE5AD',
-      d: 'M3 21V8l3-5 3 5v3h6V8l3-5 3 5v13H3ZM10 21v-4a2 2 0 0 1 4 0v4M3 8h6m6 0h6M12 2v5m-2-2h4' };
-    var atlas = { n: '主題地圖', k: '3D 滑動 房間 樓層 開場 深海夢遊 蒸氣夢境 蒸汽夢境 聖誕雪屋 巧克力信屋 薔薇夜宴', href: 'Atlas.html', glow: '#8EBBEA',
-      d: 'M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21' };
-    var worldbook = { n:'世界書', k:'World Book Studio 世界觀 詞條 創作', href:'WorldBook.html', glow:'#C5B9E8', d:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20' };
-    var widgets={n:window.WarmthI18n?.t('widget.title')||'小組件',k:'小組件 小组件 桌面 Widgets ウィジェット 위젯',href:'Widgets.html',
-      glow:'#6CA6A4',d:'M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z'};
-    var agent={n:'WARMTH Agent',k:'任務中心 任务中心 代理 核准 Agent Flow Task Center 작업 タスク',href:'Flow.html#tasks',
-      glow:'#728EDF',d:'M12 2L20 5V12Q20 18 12 22Q4 18 4 12V5ZM8 12L11 15L16 9'};
-    function app(id) { return id === 'agent' ? agent : id === 'widgets' ? widgets : id === 'worldbook' ? worldbook : id === 'atlas' ? atlas : id === 'manor' ? manor : inst.A[id]; }
+    var manor = D.SC.sc_manor, atlas = D.SC.sc_atlas, widgets = D.SC.sc_widgets;
+    function app(id) { return inst.A[id] || D.app(id); }
     var map = document.createElement('button');
     map.type = 'button'; map.className = 'hl-btn hl-manor'; map.setAttribute('aria-label', '餘溫宅邸地圖');
     map.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="' + manor.d + '"/></svg>宅邸';
@@ -169,9 +164,15 @@
     // tasks, titles or any private source, even while the app is unlocked.
     var shortcut=document.createElement('button');
     shortcut.type='button';shortcut.className='hl-btn hl-widgets';
-    shortcut.hidden=true;shortcut.setAttribute('aria-label',widgets.n);
+    shortcut.hidden=true;shortcut.setAttribute('aria-label',window.WarmthI18n?.t('widget.title')||widgets.n);
     shortcut.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="'+widgets.d+'"/></svg>';
     shortcut.addEventListener('click',function(){ W.go(widgets.href,shortcut); });
+    // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面；整理桌面時上方是編輯列，也先收起來。
+    // 宅邸、主題地圖可以在「我的 → 桌面與捷徑」關掉（warmth.home.top：{ manor: 0, atlas: 0 }），關掉後照樣能從「＋」加成捷徑
+    var tops = {};
+    function readTops() { try { tops = JSON.parse(localStorage.getItem('warmth.home.top')) || {}; } catch (e) { tops = {}; } }
+    readTops();
+    window.addEventListener('storage', function (e) { if (!e.key || e.key === 'warmth.home.top') { readTops(); sync(); } });
     var pinned=false;
     function pin(){
       try{
@@ -186,8 +187,11 @@
     document.addEventListener('wos:shown',pin);document.addEventListener('wos:uncovered',pin);
     window.addEventListener('storage',function(e){if(!e.key||e.key.includes('warmth.local.widget-view.')||e.key.includes('warmth.vdesk.'))pin();});
     pin();
-    // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
-    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = themes.hidden = hide; var off=!pinned||hide||!!st.edit||!!st.page; if(shortcut.hidden!==off)shortcut.hidden=off; }
+    function sync() {
+      var st = inst.state || {}, hide = !!(st.phone || st.fo != null || st.call || st.edit);
+      function set(b, off) { if (b.hidden !== off) b.hidden = off; }
+      set(btn, hide); set(map, hide || tops.manor === 0); set(themes, hide || tops.atlas === 0); set(shortcut, !pinned || hide || !!st.page);
+    }
     if (typeof inst.watchHomeOverlays === 'function') inst.watchHomeOverlays(sync);
     else setInterval(sync, 300); // An older cached Home can load a newer adapter.
 
@@ -204,7 +208,8 @@
     function build() {
       off = inst.offHome ? inst.offHome() : {};
       var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" aria-label="搜尋 App" spellcheck="false" autocorrect="off" autocapitalize="none" maxlength="96" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
-      GROUPS.forEach(function (g) {
+      D.groups().forEach(function (g) {
+        if (g[0] === 'pick') return;   // 「常加的」是給「＋」用的，這裡照用途分就好
         var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');
         if (t) html += '<section class="hl-g" data-g="' + g[0] + '"><h4>' + g[1] + '</h4><div class="hl-grid">' + t + '</div></section>';
       });

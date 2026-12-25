@@ -219,7 +219,7 @@
       note.__show = show; sync();
     }
     // 打開電話、App、資料夾或來電時不要浮在上面
-    function sync() { var st = inst.state || {}, hide = !note.__show || !!(st.phone || st.aon || st.fo != null || st.call); if (note.hidden !== hide) note.hidden = hide; }
+    function sync() { var st = inst.state || {}, hide = !note.__show || !!(st.phone || st.fo != null || st.call); if (note.hidden !== hide) note.hidden = hide; }
     if (typeof inst.watchHomeOverlays === 'function') inst.watchHomeOverlays(sync);
     else setInterval(sync, 300); // An older cached Home can load a newer adapter.
 

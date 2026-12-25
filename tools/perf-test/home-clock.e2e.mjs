@@ -259,17 +259,17 @@ try {
     clearInterval(i.tick);
     return {flags,renders,updates,duration:Math.round(performance.now()-started),
       scripts:[...document.querySelectorAll('script[data-wos-src]')].map(s=>s.dataset.wosSrc),
-      nodes:document.querySelectorAll('#dc-root *').length,items:document.querySelectorAll('#dc-root .wli').length};
+      nodes:document.querySelectorAll('#dc-root *').length,items:document.querySelectorAll('.dk-w').length};
   });
   console.log(JSON.stringify(result));
   if (!baseline) {
     assert.ok(result.updates.length<=1);
     assert.equal(result.items,0);
     assert.ok(!result.scripts.includes('duo-cfg.js'));
-    await frame.evaluate(()=>WOS.instance().setState({libOn:true}));
+    await frame.evaluate(()=>WOS.instance().openDesk('w'));
     const library=frame.getByRole('dialog',{name:'新增到主畫面'});
     await library.waitFor();
-    assert.ok(await library.locator('.wli').count()>10);
+    assert.ok(await library.locator('.dk-w').count()>10);
     await library.getByRole('button',{name:'關閉',exact:true}).click();
     await wait(()=>!WOS.instance().state.libOn);
     result.tick=await frame.evaluate(async()=>{

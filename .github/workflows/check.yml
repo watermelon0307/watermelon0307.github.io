@@ -231,6 +231,9 @@ jobs:
           node --check os/workspace.js
           node --check os/todo-core.js
           node tools/perf-test/workspace.e2e.mjs
+          # 主畫面的「＋」：捷徑多選與套用、復原、換頁、恢復預設、舊桌面整理、小組件（手機）
+          node tools/check/desk.test.mjs
+          node tools/check/desk.e2e.mjs
           node tools/perf-test/home-clock.e2e.mjs
           node tools/perf-test/mood.e2e.mjs
           node tools/perf-test/state-history.e2e.mjs

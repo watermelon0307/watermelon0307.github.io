@@ -199,7 +199,7 @@ try {
   await settle(0);
   await home.locator('.hl-btn:not(.hl-manor)').click();
   await home.locator('.hl-q input').fill('初雪公寓');
-  await home.locator('[data-id="manor"]').click();
+  await home.locator('[data-id="sc_manor"]').click();
   await settle(1);
   await room.locator('#manor[data-room="hall"]').waitFor();
   assert.equal(await page.locator('iframe[src*="Manor.html"]').count(),1);
