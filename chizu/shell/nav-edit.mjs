@@ -5,7 +5,7 @@ import { regSig } from '../core/registry.mjs';
 import { go, openSplit } from '../core/router.mjs';
 import { entry, entries, navTree, navItems, inNav, pinNav, dropNav, moveNav, moveSection, addSection, nameSection, dropSection, resetNav } from '../core/entries.mjs';
 import { Icon, IconBtn, Btn } from '../core/ui/base.mjs';
-import { menu, sheet, toast, prompt } from '../core/ui/overlay.mjs';
+import { menu, sheet, dialog, toast, prompt } from '../core/ui/overlay.mjs';
 import { pickIcon } from '../core/ui/pickers.mjs';
 import { useSort } from '../core/ui/sort.mjs';
 import { cx, isTouch, isPhone } from '../core/ui/hooks.mjs';
@@ -14,17 +14,26 @@ import { cx, isTouch, isPhone } from '../core/ui/hooks.mjs';
 export const canMini = () => !isTouch.peek() && !isPhone.peek();
 export function openMini(href) { const w = window.open(`${location.pathname}?mini${href}`, 'chizu-mini', `popup,width=380,height=600,left=${Math.max(0, screenX + outerWidth - 420)},top=${screenY + 80}`); if (!w) toast('瀏覽器擋住了新視窗，允許彈出視窗後再試', { tone: 'warn' }); }
 const setIcon = (id, v) => settings.set('apps.icon', (o = {}) => { const n = { ...o }; if (v) n[id] = { ...n[id], icon: v }; else delete n[id]; return Object.keys(n).length ? n : undefined; });
-export async function changeIcon(at, e) { const v = await pickIcon(at, settings.peek('apps.icon', {})[e.id]?.icon); if (v !== undefined) setIcon(e.id, v); }
+// 自訂圖示：換圖案、換底色。側邊欄、應用中心、手機底欄用的是同一份
+const TINTS = [['cheese', '起司黃'], ['caramel', '焦糖橘'], ['strawberry', '草莓粉'], ['taro', '芋泥紫'], ['sea', '海鹽藍'], ['matcha', '抹茶綠'], ['cocoa', '可可棕'], ['gray', '石灰']];
+const patchIcon = (id, p) => settings.set('apps.icon', (o = {}) => { const v = { ...o[id], ...p }, n = { ...o }; for (const k of Object.keys(v)) if (!v[k]) delete v[k]; if (Object.keys(v).length) n[id] = v; else delete n[id]; return Object.keys(n).length ? n : undefined; });
+function IconEdit({ id }) {
+  const e = entry(id), own = settings.get('apps.icon', {})[id]; if (!e) return null;
+  return html`<div class="sh-ie"><span class="sh-ie-i" style=${{ '--mts': `var(--${e.tint || 'gray'}-soft)`, '--mti': `var(--${e.tint || 'gray'}-ink)` }}><${Icon} n=${e.icon} /></span><${Btn} size="s" icon="shapes" onClick=${async (ev) => { const v = await pickIcon(ev.currentTarget, own?.icon); if (v !== undefined) patchIcon(id, { icon: v }); }}>選圖案</${Btn}>
+    <div class="sh-ie-c" role="radiogroup" aria-label="底色">${TINTS.map(([t, n]) => html`<button type="button" role="radio" key=${t} aria-checked=${e.tint === t} aria-label=${n} title=${n} class=${e.tint === t ? 'is-on' : ''} style=${{ '--mts': `var(--${t})` }} onClick=${() => patchIcon(id, { tint: t })} />`)}</div>${own && html`<${Btn} size="s" kind="plain" onClick=${() => setIcon(id, null)}>恢復原本的</${Btn}>`}</div>`;
+}
+export const changeIcon = (at, e) => dialog(() => html`<${IconEdit} id=${e.id} />`, { title: `「${e.name}」的圖示` });
 export function hide(e) { const old = settings.peek('nav.tree'); dropNav(e.id); toast(`「${e.name}」已從側邊欄隱藏`, { action: { label: '復原', run: () => settings.set('nav.tree', old) } }); }
 export function pin(e) { pinNav(e.id); toast(`「${e.name}」已釘到側邊欄`, { icon: 'push-pin', action: { label: '復原', run: () => dropNav(e.id) } }); }
 const newSection = async () => { const t = await prompt({ title: '新增分類', placeholder: '例如：學校、工作', ok: '新增' }); return t?.trim() ? addSection(t) : null; };
 // 一個入口能做的事：側邊欄、應用中心、手機底欄共用
-export const itemMenu = (at, e) => menu(at, [
+export const itemMenu = (at, e, { extra = [] } = {}) => menu(at, [
+  extra.length && e.desc && { head: e.desc },
   ...(e.parts?.length > 1 ? [...e.hub.parts.map(([p, label]) => { const x = e.parts.find((y) => y.id === p); return x && { label, icon: x.icon, run: () => go(x.href) }; }), '-'] : []),
   { label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openSplit(e.href) }, { label: '在新分頁打開', icon: 'tabs', run: () => go(e.href, { tab: true }) }, canMini() && { label: '用小視窗打開', icon: 'picture-in-picture-2', run: () => openMini(e.href) }, '-',
-  inNav(e.id) && { label: '移到分類', icon: 'folder-input', sub: [...navTree().map((s) => ({ label: s.name || '最上面', checked: s.items.includes(e.id), run: () => pinNav(e.id, s.id) })), { label: '新增分類', icon: 'plus', run: async () => { const id = await newSection(); if (id) pinNav(e.id, id); } }] },
+  inNav(e.id) && !extra.length && { label: '移到分類', icon: 'folder-input', sub: [...navTree().map((s) => ({ label: s.name || '最上面', checked: s.items.includes(e.id), run: () => pinNav(e.id, s.id) })), { label: '新增分類', icon: 'plus', run: async () => { const id = await newSection(); if (id) pinNav(e.id, id); } }] },
   { label: '更換圖示', icon: 'shapes', run: () => changeIcon(at, e) },
-  inNav(e.id) ? { label: '從側邊欄隱藏', icon: 'eye-slash', run: () => hide(e) } : { label: '釘到側邊欄', icon: 'push-pin', run: () => pin(e) }
+  inNav(e.id) ? { label: '從側邊欄隱藏', icon: 'eye-slash', run: () => hide(e) } : { label: '釘到側邊欄', icon: 'push-pin', run: () => pin(e) }, ...extra
 ], { title: e.name });
 
 // 底欄的一格：換成別的功能

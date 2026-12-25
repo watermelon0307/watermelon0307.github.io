@@ -101,3 +101,5 @@
 
 /* 在餘溫裡打開：讓開最下面的手勢條 */
 :root[data-shell] { --safe-b: max(env(safe-area-inset-bottom, 0px), 20px); }
+/* 自訂圖示（nav-edit.mjs 的 IconEdit）：側邊欄、應用中心、底欄共用 */
+.sh-ie { display: grid; justify-items: center; gap: 16px; padding: 4px 0 6px; } .sh-ie-i { display: grid; place-items: center; width: 76px; height: 76px; border-radius: calc(var(--r) * 1.5); color: var(--mti); background: var(--mts); --ic: 36px; } .sh-ie-c { display: grid; grid-template-columns: repeat(4, 44px); gap: 4px 10px; } .sh-ie-c > button { display: grid; place-items: center; width: 44px; height: 44px; } .sh-ie-c > button::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--mts); } .sh-ie-c > .is-on::before { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--accent-line); }
