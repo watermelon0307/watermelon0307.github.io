@@ -20,7 +20,7 @@ async function main() {
   const wait = waiting();
   if (wait?.state === params.state) {                                              // 整頁過去再回來的：沒有另一個視窗在等
     sessionStorage.setItem(BACK, JSON.stringify(params));
-    location.replace('./' + (wait.hash || '#/flow/connect')); return;
+    location.replace('./' + (wait.hash || '#/agents/connect')); return;
   }
   if (!await deliver()) { show('bad', '芝芝那一頁已經關掉了', '這次的授權沒有存下來。回到芝芝，再按一次連接。'); return; }
   if (params.error) show('bad', '沒有完成授權', '可以關掉這個視窗，回到芝芝看怎麼處理。'); else show('ok', '授權完成', '可以關掉這個視窗，回到芝芝。');

@@ -108,7 +108,7 @@ defineNode({
 });
 
 // 自訂節點工坊做的：存成 kind 'flownode'，改了就重新登錄。程式同樣在隔離環境裡，碰不到資料
-defineKind({ kind: 'flownode', name: '自訂步驟', icon: 'blocks', color: 'gray', linkable: false, shared: true, route: (o) => '#/flow/nodes/' + o.id, sub: (o) => o.desc || '', text: (o) => [o.title, o.desc].filter(Boolean).join('\n'), defaults: { desc: '', fields: [], outputs: [{ id: 'result', name: '結果', type: 'json' }], code: CODE, timeoutSeconds: 10, on: true } });
+defineKind({ kind: 'flownode', name: '自訂步驟', icon: 'blocks', color: 'gray', linkable: false, shared: true, sub: (o) => o.desc || '', text: (o) => [o.title, o.desc].filter(Boolean).join('\n'), defaults: { desc: '', fields: [], outputs: [{ id: 'result', name: '結果', type: 'json' }], code: CODE, timeoutSeconds: 10, on: true } });
 const own = new Set();
 effect(() => {
   const list = store.all('flownode').filter((o) => o.on !== false), now = new Set(list.map((o) => 'custom.' + o.id)); for (const t of own) if (!now.has(t)) { dropNode(t); own.delete(t); }

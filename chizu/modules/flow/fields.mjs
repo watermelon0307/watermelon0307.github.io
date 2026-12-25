@@ -67,12 +67,12 @@ function Place({ value, onChange, label, placeholder }) {
   return html`<div class="fv-place"><${Input} label=${label} aria-label=${label} value=${name} placeholder=${placeholder || '台北'} icon="map-pin" onInput=${(v) => onChange(v || undefined)} onChange=${find} /><${Btn} size="s" busy=${busy} onClick=${here}>用目前位置</${Btn}></div>`;
 }
 function Connection({ f, value, onChange, label }) {
-  const pane = usePane(), list = f.service || f.can ? connectionsFor({ service: f.service, can: f.can }) : connections.value, more = html`<${Btn} size="s" kind="plain" icon="plus" onClick=${() => pane.go('#/flow/connect' + (f.service ? '/' + f.service : ''))}>加入連線</${Btn}>`;
+  const pane = usePane(), list = f.service || f.can ? connectionsFor({ service: f.service, can: f.can }) : connections.value, more = html`<${Btn} size="s" kind="plain" icon="plus" onClick=${() => pane.go('#/agents/connect' + (f.service ? '/' + f.service : ''))}>加入連線</${Btn}>`;
   return list.length ? html`<div class="fv-conn"><${Select} label=${label} value=${value || ''} placeholder="選一個" options=${list.map((c) => ({ v: c.id, label: c.name || c.title || c.service }))} onChange=${onChange} />${more}</div>` : html`<div class="fv-conn is-none"><span>尚無可用連線</span>${more}</div>`;
 }
 function Secret({ value, onChange, label }) {
   const pane = usePane(), n = secretsSig.value, [list, set] = useState([]); useEffect(() => { let on = true; secrets.list().then((l) => on && set(l)); return () => { on = false; }; }, [n]);
-  const cur = String(value || '').replace(/^\{\{\s*secret:|\s*\}\}$/g, ''); return html`<div class="fv-conn"><${Select} label=${label} value=${cur} placeholder="選擇金鑰" options=${[{ v: '', label: '不使用' }, ...list.map((s) => ({ v: s.name, label: s.name + (s.tail ? `（尾碼 ${s.tail}）` : '') }))]} onChange=${(v) => onChange(v ? `{{secret:${v}}}` : undefined)} /><${Btn} size="s" kind="plain" icon="plus" onClick=${() => pane.go('#/flow/keys')}>新增金鑰</${Btn}></div>`;
+  const cur = String(value || '').replace(/^\{\{\s*secret:|\s*\}\}$/g, ''); return html`<div class="fv-conn"><${Select} label=${label} value=${cur} placeholder="選擇金鑰" options=${[{ v: '', label: '不使用' }, ...list.map((s) => ({ v: s.name, label: s.name + (s.tail ? `（尾碼 ${s.tail}）` : '') }))]} onChange=${(v) => onChange(v ? `{{secret:${v}}}` : undefined)} /><${Btn} size="s" kind="plain" icon="plus" onClick=${() => pane.go('#/agents/models')}>新增金鑰</${Btn}></div>`;
 }
 function Keys({ value, onChange, label }) {
   const [on, set] = useState(false);

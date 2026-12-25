@@ -18,15 +18,10 @@ const PAGES = {
   versions: { name: '版本紀錄', load: () => import('./versions.mjs') },
   share: { name: '分享與發布', load: () => import('./share.mjs') },
   quick: { name: '快捷面板', load: () => import('./quick.mjs') },
-  settings: { name: '自動化設定', load: () => import('./settings.mjs').then((m) => m.SettingsPage) },
-  connect: { name: '應用連接', load: () => import('../agents/connect.mjs') },
-  mcp: { name: 'MCP 工具', load: () => import('../agents/mcp.mjs') },
-  skills: { name: '技能', load: () => import('../agents/skills.mjs') },
-  keys: { name: '憑證', load: () => import('../agents/keys.mjs') },
-  models: { name: '模型', load: () => import('../agents/models.mjs') },
-  perms: { name: '權限', load: () => import('../agents/perms.mjs') },
-  nodes: { name: '自訂節點', load: () => import('../agents/custom-node.mjs') }
+  settings: { name: '自動化設定', load: () => import('./settings.mjs').then((m) => m.SettingsPage) }
 };
+// 模型、連接、技能、權限都在 AI 中心；舊網址轉過去
+const MOVED = { connect: 'connect', mcp: 'connect', skills: 'skills', models: 'models', keys: 'models', perms: 'perms' };
 const got = new Map();
 async function loadPage(id) { if (!got.has(id)) { const m = await PAGES[id].load(); got.set(id, m.default || m); } return got.get(id); }
 
@@ -38,6 +33,7 @@ export default function FlowView({ path = [], query = {}, hash = '' }) {
   const id = path[0] || '', page = PAGES[id], [View, setView] = useState(() => got.get(id) || null), [shown, setShown] = useState(id), [err, setErr] = useState(null), [tries, again] = useState(0);
   // 打開工作室就啟動排程；啟動不了不影響看畫面，各頁自己會說明
   useEffect(() => { start().catch(() => {}); }, []);
+  const pane = usePane(); useEffect(() => { if (MOVED[id]) pane.go('#/agents/' + MOVED[id], { replace: true }); }, [id]);
   useEffect(() => {
     if (!page) return;
     let live = true; setErr(null);
@@ -45,6 +41,6 @@ export default function FlowView({ path = [], query = {}, hash = '' }) {
     return () => { live = false; };
   }, [id, tries]);
   const route = { id: 'flow', path, query, hash }, ready = View && shown === id;
-  const body = !page ? html`<${Lost} />` : err ? html`<${Missing} name=${page.name} again=${() => again((n) => n + 1)} />` : ready ? html`<${Guard} key=${id} name=${page.name}><${View} route=${route} base="#/flow" /></${Guard}>` : html`<${Wait} />`;
+  const body = MOVED[id] ? html`<${Wait} />` : !page ? html`<${Lost} />` : err ? html`<${Missing} name=${page.name} again=${() => again((n) => n + 1)} />` : ready ? html`<${Guard} key=${id} name=${page.name}><${View} route=${route} base="#/flow" /></${Guard}>` : html`<${Wait} />`;
   return html`<${Studio} path=${path} rail=${!!page?.rail} bare=${!!page?.bare}>${body}</${Studio}>`;
 }

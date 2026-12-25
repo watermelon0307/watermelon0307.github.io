@@ -22,7 +22,7 @@ function Card({ t, pane, used }) {
 }
 // 還缺什麼：連線沒加、模型沒設定才說
 function needs(t) {
-  return t.needs.map((n) => { let ok = true, to = null; if (n.kind === 'conn') { ok = n.id === 'files' ? connectionsFor({ can: 'files' }).length > 0 : connectionsFor({ service: n.id }).length > 0 || connectionsFor({ can: n.id }).length > 0; to = '#/flow/connect'; } else if (n.kind === 'ai') { ok = !!aiReady(n.id); to = '#/flow/models'; } else if (n.kind === 'data') { ok = null; } else ok = null; return { ...n, ok, to }; });
+  return t.needs.map((n) => { let ok = true, to = null; if (n.kind === 'conn') { ok = n.id === 'files' ? connectionsFor({ can: 'files' }).length > 0 : connectionsFor({ service: n.id }).length > 0 || connectionsFor({ can: n.id }).length > 0; to = '#/agents/connect'; } else if (n.kind === 'ai') { ok = !!aiReady(n.id); to = '#/agents/models'; } else if (n.kind === 'data') { ok = null; } else ok = null; return { ...n, ok, to }; });
 }
 function Detail({ t }) {
   const pane = usePane(), [vars, setVars] = useState(() => Object.fromEntries(t.vars.map((v) => [v.id, v.default]))), [tried, setTried] = useState(false), def = useMemo(() => ({ fields: t.vars.map((v) => (v.options === null ? { ...v, options: () => connectionsFor({ can: 'files' }).map((c) => ({ v: c.id, label: c.name })) } : v)) }), [t]);

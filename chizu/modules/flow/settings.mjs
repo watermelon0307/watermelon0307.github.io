@@ -27,7 +27,7 @@ export function Panel() {
       <${Field} label="浮動面板" hint="執行或待確認時顯示" row><${Toggle} on=${settings.get('flow.float', true)} label="浮動面板" onChange=${(v) => settings.set('flow.float', v)} /></${Field}>
       <${Pick} k="flow.keepDays" def=${90} label="紀錄保留" hint="到期清除，不影響執行成果" options=${[7, 30, 90, 180, 365].map((v) => ({ v, label: `${v} 天` }))} />
     </div></${Section}>
-    <${Section} title="其他"><${List}><${Row} icon="layout-grid" title="快捷面板" sub="常用流程，一鍵執行" onClick=${() => pane.go('#/flow/quick')} /><${Row} icon="coins" title="用量與預算" sub="查看用量，設定上限" onClick=${() => pane.go('#/flow/budget')} /><${Row} icon="shield-check" title="權限" sub="查看與收回授權" onClick=${() => pane.go('#/flow/perms')} /></${List}>
+    <${Section} title="其他"><${List}><${Row} icon="layout-grid" title="快捷面板" sub="常用流程，一鍵執行" onClick=${() => pane.go('#/flow/quick')} /><${Row} icon="coins" title="用量與預算" sub="查看用量，設定上限" onClick=${() => pane.go('#/flow/budget')} /><${Row} icon="shield-check" title="權限" sub="查看與收回授權" onClick=${() => pane.go('#/agents/perms')} /></${List}>
       <div class="fs-stop"><${Btn} icon="octagon-x" onClick=${async () => { const n = working.peek(); await stopAll(); toast(n ? `已停止 ${n} 個執行` : '目前沒有執行中的流程'); }}>全部停止</${Btn}></div></${Section}>`;
 }
 export default Panel;
