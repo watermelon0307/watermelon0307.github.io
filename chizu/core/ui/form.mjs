@@ -1,10 +1,12 @@
 // 表單元件。值都是受控的：給 value／on，變動時呼叫 onChange(新值)。
-import { html, useState, useRef, useLayoutEffect, useEffect, useId } from '../lib.mjs';
+import { html, useState, useRef, useLayoutEffect, useEffect, useId, createContext, useContext } from '../lib.mjs';
 import { cx, isPhone } from './hooks.mjs';
 import { Icon, IconBtn } from './base.mjs';
 import { menu } from './overlay.mjs';
 
 export const Toggle = ({ on, onChange, label, disabled, size }) => html`<button type="button" role="switch" class=${cx('cz-tg', on && 'is-on', size && 'sz-' + size)} aria-checked=${!!on} aria-label=${label} disabled=${disabled} onClick=${(e) => { e.stopPropagation(); onChange?.(!on); }}><i /></button>`;
+// <Field label> 裡面的輸入框沒有自己的名稱時，報讀就念欄位名稱
+const Named = createContext(null), named = (p, by) => (p['aria-label'] || p['aria-labelledby'] || !by ? p : { ...p, 'aria-labelledby': by });
 // 勾選。half：部分完成
 export const Check = ({ on, half, onChange, label, tone, size, disabled, class: c }) => html`<button type="button" role="checkbox" class=${cx('cz-ck', on && 'is-on', half && 'is-half', tone && 't-' + tone, size && 'sz-' + size, c)} aria-checked=${half ? 'mixed' : !!on} aria-label=${label || (on ? '取消完成' : '完成')} disabled=${disabled} onClick=${(e) => { e.stopPropagation(); onChange?.(!on); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.6l3.6 3.5 7.4-8" /></svg></button>`;
 // 選項格：options [{ v, label, icon, sub, disabled }]；圖示在上、名稱在下；row＝橫排一列一個；multi＝可多選（value 是陣列）
@@ -18,14 +20,14 @@ export function Seg({ value, options, onChange, size, label, block, class: c }) 
 export function Slider({ value, min = 0, max = 100, step = 1, onChange, onDone, label, format }) { const p = ((value - min) / (max - min)) * 100; return html`<label class="cz-sl"><input type="range" min=${min} max=${max} step=${step} value=${value} aria-label=${label} style=${{ '--p': p + '%' }} onInput=${(e) => onChange(+e.target.value)} onChange=${(e) => onDone?.(+e.target.value)} />${format && html`<output>${format(value)}</output>`}</label>`; }
 export const Stepper = ({ value = 0, min = -Infinity, max = Infinity, step = 1, onChange, label, unit }) => html`<span class="cz-step" role="group" aria-label=${label}><${IconBtn} n="minus" label="減少" size="s" disabled=${value <= min} onClick=${() => onChange(Math.max(min, +(value - step).toFixed(6)))} /><b>${value}${unit && html`<small>${unit}</small>`}</b><${IconBtn} n="plus" label="增加" size="s" disabled=${value >= max} onClick=${() => onChange(Math.min(max, +(value + step).toFixed(6)))} /></span>`;
 
-export function Input({ value = '', onInput, onChange, onEnter, icon, clear, end, class: c, inputRef, auto, ...p }) {
-  const r = useRef(), ref = inputRef || r; useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); }, []);
+export function Input({ value = '', onInput, onChange, onEnter, icon, clear, end, class: c, inputRef, auto, ...rest }) {
+  const p = named(rest, useContext(Named)), r = useRef(), ref = inputRef || r; useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); }, []);
   return html`<span class=${cx('cz-in', p.disabled && 'is-off', c)}>${icon && html`<${Icon} n=${icon} />`}<input ref=${ref} value=${value} onInput=${(e) => onInput?.(e.target.value)} onChange=${(e) => onChange?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing && onEnter) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />${clear && value ? html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { onInput?.(''); ref.current?.focus(); }} />` : null}${end}</span>`;
 }
 export const Search = ({ placeholder = '搜尋', ...p }) => html`<${Input} type="search" enterkeyhint="search" icon="magnifying-glass" clear placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" ...${p} />`;
 // 自動長高的多行輸入
-export function Area({ value = '', onInput, onEnter, rows = 2, max = 320, class: c, areaRef, auto, ...p }) {
-  const r = useRef(), ref = areaRef || r;
+export function Area({ value = '', onInput, onEnter, rows = 2, max = 320, class: c, areaRef, auto, ...rest }) {
+  const p = named(rest, useContext(Named)), r = useRef(), ref = areaRef || r;
   useLayoutEffect(() => { const el = ref.current; if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(max, el.scrollHeight) + 'px'; el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden'; }, [value]);
   useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); }, []);
   return html`<textarea ref=${ref} class=${cx('cz-area', c)} rows=${rows} value=${value} onInput=${(e) => onInput?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && onEnter && !isPhone.value) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />`;
@@ -35,7 +37,7 @@ export function Select({ value, options, onChange, placeholder = '選擇', label
   const list = options.map((o) => (typeof o === 'object' && o !== null ? o : { v: o, label: String(o) })), cur = list.find((o) => o.v === value);
   return html`<button type="button" class=${cx('cz-sel', size && 'sz-' + size, !cur && 'is-empty', c)} aria-label=${label} aria-haspopup="listbox" disabled=${disabled} onClick=${(e) => menu(e.currentTarget, list.map((o) => ({ label: o.label, icon: o.icon, color: o.color, hint: o.sub, checked: o.v === value, run: () => onChange(o.v) })), { title: label })}>${cur?.color && html`<i class="cz-dot" style=${{ background: cur.color }} />`}${cur?.icon && html`<${Icon} n=${cur.icon} />`}<span>${cur ? cur.label : placeholder}</span><${Icon} n="caret-down" class="cz-sel-c" /></button>`;
 }
-export function Field({ label, hint, error, row, children, end }) { const id = useId(); return html`<div class=${cx('cz-field', row && 'is-row', error && 'is-bad')} role="group" aria-labelledby=${label ? id : undefined}>${label && html`<span class="cz-field-l" id=${id}>${label}${end}</span>`}<div class="cz-field-c">${children}</div>${(error || hint) && html`<small>${error || hint}</small>`}</div>`; }
+export function Field({ label, hint, error, row, children, end }) { const id = useId(); return html`<div class=${cx('cz-field', row && 'is-row', error && 'is-bad')} role="group" aria-labelledby=${label ? id : undefined}>${label && html`<span class="cz-field-l" id=${id}>${label}${end}</span>`}<div class="cz-field-c"><${Named.Provider} value=${label ? id : null}>${children}</${Named.Provider}></div>${(error || hint) && html`<small>${error || hint}</small>`}</div>`; }
 // 就地改名：點一下變輸入框
 export function EditText({ value, onSave, placeholder = '未命名', class: c, tag = 'span', multiline }) {
   const [ed, set] = useState(false), [v, setV] = useState(value), done = () => { set(false); const t = v.trim(); if (t !== (value || '').trim()) onSave(t); };

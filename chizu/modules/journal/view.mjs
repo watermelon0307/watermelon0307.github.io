@@ -1,7 +1,7 @@
 // 手帳。寬的畫面攤開兩頁，窄的一次一頁；也可以看整個月貼了什麼。
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { runTool } from '../../core/registry.mjs';
+import { runTool, isOn } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, addDays, addMonths, startOfMonth, monthGrid, toDate, fmtDate, fmtRelDay, diffDays, WEEK } from '../../core/time.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -10,6 +10,7 @@ import { ChizuFace } from '../../mascot/index.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { PROMPTS } from '../notes/types.mjs';
 import { W, H, MOODS, byDate, pageOf, pairOf, setMood, isBlank, wordsOf } from './data.mjs';
+import { lastMood, moodOf } from '../health/data.mjs';
 import { Desk } from './desk.mjs';
 import { Paper } from './page.mjs';
 import { MainBar, SelBar, PenBar, fillPhoto } from './bars.mjs';
@@ -30,7 +31,8 @@ function Book({ date }) {
   useEffect(() => { setOn(date); }, [date]); useEffect(() => { if (ui.fill && ui.sel) fillPhoto(ui.sel.date, ui.sel.id); }, [ui.fill]); useEffect(() => { if (ui.sel && !sel) setUi(NONE); }, [ui.sel, sel]);
   useEffect(() => { const f = (e) => { if (ui.sel || ui.pen || e.target.closest?.('input,textarea,[role=dialog],[role=menu]') || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'ArrowLeft') flip(-1); else if (e.key === 'ArrowRight') flip(1); }; addEventListener('keydown', f); return () => removeEventListener('keydown', f); });
   usePlace({ title: `手帳 ${date}`, ids: pageOf(act) ? [pageOf(act).id] : [], text: () => wordsOf(pageOf(act)) });
-  const mood = (d) => { const m = pageOf(d)?.mood; return html`<button type="button" data-skip class=${cx('jr-mood', !m && 'is-none')} aria-label=${m ? `心情：${MOODS.find((x) => x.id === m)?.name}，換一個` : '記下心情'} onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<div class="cz-pick"><div class="jr-moods" role="radiogroup" aria-label="心情">${MOODS.map((x) => html`<button type="button" key=${x.id} role="radio" aria-checked=${m === x.id} class=${m === x.id ? 'is-on' : ''} onClick=${() => { setMood(d, m === x.id ? null : x.id); close(); }}><${ChizuFace} mood=${x.id} size=${44} still wear=${{}} /><span>${x.name}</span></button>`)}</div></div>`, { width: 300 })}>${m ? html`<${ChizuFace} mood=${m} size=${54} still wear=${{}} />` : html`<${Icon} n="smile-plus" />`}</button>`; };
+  // 這一頁沒有貼心情的臉，就把健康紀錄裡那天的天氣畫在同一個位置
+  const mood = (d) => { const m = pageOf(d)?.mood, sky = !m && isOn('health') && moodOf(lastMood(d)?.value); return html`<button type="button" data-skip class=${cx('jr-mood', !m && (sky ? 'is-sky t-' + sky.tint : 'is-none'))} aria-label=${m ? `心情：${MOODS.find((x) => x.id === m)?.name}，換一個` : sky ? `心情：${sky.say}，貼一張臉` : '記下心情'} onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<div class="cz-pick"><div class="jr-moods" role="radiogroup" aria-label="心情">${MOODS.map((x) => html`<button type="button" key=${x.id} role="radio" aria-checked=${m === x.id} class=${m === x.id ? 'is-on' : ''} onClick=${() => { setMood(d, m === x.id ? null : x.id); close(); }}><${ChizuFace} mood=${x.id} size=${44} still wear=${{}} /><span>${x.name}</span></button>`)}</div></div>`, { width: 300 })}>${m ? html`<${ChizuFace} mood=${m} size=${54} still wear=${{}} />` : html`<${Icon} n=${sky ? sky.icon : 'smile-plus'} />`}</button>`; };
   const save = async () => { const close = toast('正在畫成圖片'); try { const m = await import('./export.mjs'), b = await m.toPNG(act, pageOf(act)); close?.(); download(b, `手帳 ${act}.png`); } catch (e) { close?.(); toast(e.message, { tone: 'bad' }); } }, wipe = async () => { const j = pageOf(act); if (!j) return; if (await confirm({ title: `清空${fmtRelDay(act)}這一頁？`, text: '會移到垃圾桶，隨時找得回來。', ok: '清空', danger: true })) { store.remove([j.id], { label: '清空一頁手帳' }); toast('清空了', { undo: true, icon: 'trash' }); } };
   const more = () => [{ label: '翻到哪一天', icon: 'calendar', run: async () => { const d = await pickDate(null, date, { clear: false }); if (d) go(d); } }, !isBlank(pageOf(act)) && { label: `把${fmtRelDay(act)}存成圖片`, icon: 'download-simple', run: save }, { label: '那天的每日筆記', icon: 'note', run: async () => { const r = await runTool('open_daily_note', { date: act }, { source: 'user' }); pane.go(r.open); } }, !isBlank(pageOf(act)) && '-', !isBlank(pageOf(act)) && { label: '清空這一頁', icon: 'trash', danger: true, run: wipe }].filter(Boolean);
   return html`<${Page} class="jr jr-b" wide flush title="手帳" actions=${html`<div class="jr-nav"><${IconBtn} n="caret-left" label="往前翻" onClick=${() => flip(-1)} /><${Btn} size="s" kind="plain" disabled=${pair.includes(T)} onClick=${() => go(T)}>今天</${Btn}><${IconBtn} n="caret-right" label="往後翻" onClick=${() => flip(1)} /></div><${IconBtn} n="calendar-days" label="看整個月" onClick=${() => pane.go('#/journal/' + date.slice(0, 7))} />`} more=${more}>

@@ -1,0 +1,30 @@
+// 首頁的健康小工具。寫的是健康管理裡的同一筆，不另外存。
+import { html } from '../../core/lib.mjs';
+import { today, hm, fmtDuration } from '../../core/time.mjs';
+import { usePane } from '../../core/router.mjs';
+import { Btn, Icon, IconBtn, Check, cx } from '../../core/ui.mjs';
+import { Box, Go } from '../today/widgets.mjs';
+import * as H from './data.mjs';
+import { Glass, GlassDef, MoodRow, MoodNote, Night } from './parts.mjs';
+import { openLog } from './forms.mjs';
+
+const Line = ({ id, name, say, off, children }) => { const x = H.ITEM[id]; return html`<div class=${cx('he-line-w', 't-' + x.tint, off && 'is-off')}><${Icon} n=${x.icon} /><${Go} to="#/health"><b>${name || x.name}</b><small>${say}</small></${Go}>${children}</div>`; };
+export function day({ size }) {
+  const T = today(), on = H.tracked(), ml = H.waterOn(T), z = H.one('sleep', T), wait = H.waitingDoses(T), next = wait[0], c = on.includes('cycle') && H.cycleNow(T), v = H.nextVisit(), max = { s: 3, m: 4, l: 7 }[size], rows = [];
+  if (on.includes('water')) rows.push(html`<${Line} key="w" id="water" say=${ml ? `${ml.toLocaleString('en-US')}／${H.goalOf('water').toLocaleString('en-US')} ml` : '今天還沒喝'} off=${!ml}><${Btn} size="s" onClick=${() => H.drink(H.cup())}>記一杯</${Btn}></${Line}>`);
+  if (on.includes('sleep')) rows.push(html`<${Line} key="z" id="sleep" say=${z ? fmtDuration(z.value) : '待記錄'} off=${!z}>${!z && html`<${Btn} size="s" onClick=${() => openLog({ type: 'sleep' })}>記錄</${Btn}>`}</${Line}>`);
+  if (on.includes('med') && H.meds().length) rows.push(html`<${Line} key="m" id="med" say=${next ? `${next.time} ${next.med.title}　待確認` : '今天都確認了'} off=${!next}>${next && html`<${Check} label=${`吃了「${next.med.title}」`} on=${false} onChange=${() => H.take(next.med.id, T, next.time, hm())} />`}</${Line}>`);
+  if (c) rows.push(html`<${Line} key="c" id="cycle" say=${`第 ${c.day} 天`} />`);
+  for (const id of H.BODY) if (on.includes(id) && (size === 'l' || H.on(id, T).length)) { const o = H.on(id, T).at(-1) || H.lastOf(id); if (o || size === 'l') rows.push(html`<${Line} key=${id} id=${id} say=${o ? `${H.show(id, o)} ${H.unitOf(id)}` : '還沒記過'} off=${!o}><${IconBtn} n="plus" size="s" label=${`記${H.ITEM[id].name}`} onClick=${() => openLog({ type: id })} /></${Line}>`); }
+  if (v && size !== 's') rows.push(html`<div class="he-line-w t-sea" key="v"><${Icon} n="stethoscope" /><${Go} to="#/health/visits"><b>${v.title || '看診'}</b><small>${+v.date.slice(5, 7)}月${+v.date.slice(8)}日 ${v.time || ''}</small></${Go}></div>`);
+  return html`<${Box} title="健康紀錄" to="#/health" action=${html`<${IconBtn} n="plus" size="s" label="記一筆健康紀錄" onClick=${() => openLog()} />`}>${rows.length ? html`<div>${rows.slice(0, max)}</div>` : html`<p class="td-quiet">還沒有要追蹤的項目。</p>`}</${Box}>`;
+}
+export function mood() { const o = H.lastMood(today()); return html`<${Box} title="今日心情" to="#/health"><div class="he-w-mood"><${MoodRow} size=${26} />${o && html`<${MoodNote} o=${o} />`}</div></${Box}>`; }
+export function water({ size }) {
+  const T = today(), ml = H.waterOn(T), one = H.cup(), n = Math.min(size === 's' ? 6 : 12, Math.max(H.cupsWanted(), Math.ceil(ml / one)));
+  return html`<${Box} title="飲水" to="#/health" note=${ml ? `${ml.toLocaleString('en-US')} ml` : ''} action=${html`<${IconBtn} n="plus" size="s" label="喝了一杯" onClick=${() => H.drink(one)} />`}><${GlassDef} /><div class="he-cups" style=${{ '--n': n }}>${Array.from({ length: n }, (_, i) => { const p = ml / one - i; return html`<button type="button" key=${i} aria-label=${`喝到第 ${i + 1} 杯`} aria-pressed=${p >= 1} onClick=${() => H.setWater(p >= 1 && p < 2 ? i * one : (i + 1) * one)}><${Glass} p=${p} /></button>`; })}</div></${Box}>`;
+}
+export function sleep() {
+  const T = today(), o = H.one('sleep', T), u = H.usualSleep(), pane = usePane(), g = o?.start ? o : u;
+  return html`<${Box} title="睡眠" to="#/health" note=${o ? fmtDuration(o.value) : '昨晚還沒記'}><div class="t-taro">${(!o || o.start) && html`<${Night} start=${g.start} end=${g.end} ghost=${!o} onDone=${(v) => H.setSleep(T, v)} />`}</div>${!o && html`<${Btn} size="s" onClick=${() => H.setSleep(T, u)}>就是這樣</${Btn}>`}${o && !o.start && html`<p class="td-quiet">只記了時間長度。</p><${Btn} size="s" onClick=${() => pane.go('#/health')}>看紀錄</${Btn}>`}</${Box}>`;
+}

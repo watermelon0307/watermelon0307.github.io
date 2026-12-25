@@ -2,7 +2,7 @@
 import { html, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { widgets, widgetList, modules, moduleList, regSig, GROUPS } from '../../core/registry.mjs';
-import { Btn, IconBtn, Icon, Guard, Skeleton, Row, List, Search, Seg, Empty, sheet, useSort, moveIn, useAsync, cx, toast } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Guard, Skeleton, Row, List, Search, Seg, Empty, sheet, useSort, moveIn, useAsync, cx, toast, loadCSS } from '../../core/ui.mjs';
 import { shortId } from '../../core/id.mjs';
 import { useState } from '../../core/lib.mjs';
 
@@ -31,7 +31,7 @@ export function arrange(items, size) {
 
 const loaded = new Map();
 function Widget({ it, edit, layout }) {
-  const w = widgets.get(it.id), [V, err, again] = useAsync(async () => { if (!w) return null; if (!loaded.has(it.id)) { const m = await w.load(); loaded.set(it.id, m.default || m); } return { V: loaded.get(it.id) }; }, [it.id, !!w]);
+  const w = widgets.get(it.id), [V, err, again] = useAsync(async () => { if (!w) return null; if (!loaded.has(it.id)) { const mod = modules.get(w.module), [m] = await Promise.all([w.load(), mod?.base && !mod.noStyle && mod.id !== 'today' && loadCSS(new URL('./style.css', mod.base).href)]); loaded.set(it.id, m.default || m); } return { V: loaded.get(it.id) }; }, [it.id, !!w]);
   const C = loaded.get(it.id) || V?.V, up = (patch) => saveLayout(layout.id, (l) => ({ items: l.items.map((x) => (x.id === it.id ? { ...x, ...patch } : x)) }));
   if (!w) return edit ? html`<div class="td-w is-gone"><p class="cz-dim">這個小工具目前關著。</p>${edit && html`<${Tools} it=${it} layout=${layout} up=${up} />`}</div>` : null;
   return html`<div class="td-w" data-id=${it.id} style=${{ '--span': it.span }}><div class="td-c" inert=${edit ? true : undefined}>${err ? html`<${Empty} small icon="warning-circle" title="這一塊沒有載入成功" action=${html`<${Btn} size="s" onClick=${again}>再試一次</${Btn}>`} />` : C ? html`<${Guard} name=${w.title}><${C} size=${it.size} cfg=${it.cfg || {}} setCfg=${(cfg) => up({ cfg: { ...it.cfg, ...cfg } })} edit=${edit} title=${w.title} /></${Guard}>` : html`<div class="td-b"><${Skeleton} lines=${3} /></div>`}</div>${edit && html`<${Tools} it=${it} w=${w} layout=${layout} up=${up} />`}</div>`;
