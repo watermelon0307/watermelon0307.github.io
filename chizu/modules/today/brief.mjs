@@ -11,6 +11,13 @@ export function counts(date = today()) {
   const occ = occurrencesOn(date);
   return { tasks: openTasks(date).length, events: occ.filter((o) => o.event.status !== 'done').length, notes: store.all('note', { archived: false }).length, inbox: store.where('inbox', (o) => o.state === 'new', { archived: false }).length, focus: minutesOn(date), late: tasksOn(date).late.length, done: tasksOn(date).done.length, occ };
 }
+// 首頁輸入卡裡的那一兩句：有幾件事、下一件是什麼。沒有安排就回空字串
+export function briefLine(date = today()) {
+  const c = counts(date), h = new Date().getHours(), late = h >= 21, d = late ? addDays(date, 1) : date, n = late ? { tasks: openTasks(d).length, occ: occurrencesOn(d) } : c, ev = late ? n.occ.length : c.events, a = [n.tasks && `${n.tasks} 項待辦`, ev && `${ev} 個日程`].filter(Boolean).join('、');
+  const next = n.occ.find((o) => !o.allDay && o.event.status === 'scheduled' && (late || Date.parse(o.startAt) > Date.now())), out = [];
+  if (late) out.push(c.done ? `今天完成了 ${c.done} 件事。` : '', a ? `明天有 ${a}。` : ''); else out.push(a ? `今天有 ${a}。` : c.done ? `今天的 ${c.done} 件事都做完了。` : '');
+  if (next && a) out.push(`${late ? '第一個' : '接下來'}是 ${timeOf(next.startAt)}「${next.event.title}」。`); if (!late && c.late) out.push(`有 ${c.late} 項過了期限。`); return out.filter(Boolean).slice(0, 2).join('');
+}
 // 白天說今天有什麼、下一件是什麼；晚上說做了什麼、明天有什麼
 export function briefText(date = today()) {
   const c = counts(date), now = nowISO(), h = new Date().getHours(), out = [];

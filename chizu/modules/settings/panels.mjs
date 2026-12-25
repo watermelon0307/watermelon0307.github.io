@@ -22,8 +22,8 @@ const size = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)
 export const Lang = () => html`<${Section} title="語言"><${List}><${Field} row label="介面語言" hint="與餘溫同步"><${Select} label="介面語言" value=${lang} options=${UI_LANGS} onChange=${setLang} /></${Field}></${List}></${Section}>`;
 
 export function Home() {
-  const [M] = useAsync(() => import('../today/board.mjs'), []), auto = S('today.auto', false); if (!M) return null;
-  return html`<${Section} title="首頁"><${List}><${Field} row label="版面"><${Select} size="s" label="版面" value=${M.currentLayout().id} disabled=${auto} options=${M.layouts().map((l) => ({ v: l.id, label: l.name }))} onChange=${(v) => settings.set('today.layout', v)} /></${Field}><${Field} row label="依時間切換" hint="早上、工作、晚上各用一種"><${Toggle} on=${auto} label="依時間切換" onChange=${set('today.auto', false)} /></${Field}><${Row} icon="pencil-simple" title="自訂首頁" sub="加入、移除、調整卡片" onClick=${() => go('#/today?edit=1')} end=${html`<${Icon} n="caret-right" />`} /></${List}></${Section}>`;
+  const [M] = useAsync(() => import('../today/layout.mjs'), []), auto = S('today.auto', false); if (!M) return null;
+  return html`<${Section} title="首頁"><${List}><${Field} row label="佈局"><${Select} size="s" label="佈局" value=${M.currentLayout().id} disabled=${auto} options=${M.layouts().map((l) => ({ v: l.id, label: l.name }))} onChange=${M.useLayout} /></${Field}><${Field} row label="依時段切換" hint="早上、工作、晚上各用一套"><${Toggle} on=${auto} label="依時段切換" onChange=${set('today.auto', false)} /></${Field}><${Row} icon="pencil-simple" title="編輯佈局" sub="加入、移除、調整小工具" onClick=${() => go('#/today?edit=1')} end=${html`<${Icon} n="caret-right" />`} /></${List}></${Section}>`;
 }
 
 export function Nav() {

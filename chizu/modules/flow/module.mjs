@@ -17,7 +17,7 @@ export default defineModule({
     { id: 'flow.today', title: '今日自動化', icon: 'history', keywords: '自動化 紀錄 執行', run: () => go('#/flow/runs?days=1') },
     { id: 'flow.stop', title: '全部停止自動化', icon: 'octagon-x', keywords: '取消 停掉 中止', run: async () => { const [m, { toast }] = await Promise.all([engine(), import('../../core/ui.mjs')]), n = (await import('./live.mjs')).working.peek(); await m.stopAll(); toast(n ? `已停止 ${n} 個執行` : '目前沒有執行中的流程', { icon: 'octagon-x' }); } }
   ],
-  quick: [{ id: 'flow', title: '自動化', icon: 'workflow', tint: 'caramel', order: 9, run: ({ text }) => go('#/flow/new' + (text ? '?text=' + encodeURIComponent(text) : '')) }],
+  quick: [{ id: 'flow', title: '自動化', act: '建自動化', icon: 'workflow', tint: 'caramel', order: 9, run: ({ text }) => go('#/flow/new' + (text ? '?text=' + encodeURIComponent(text) : '')) }],
   widgets: [
     { id: 'flow.status', title: '自動化狀態', desc: '今日執行與排程', icon: 'workflow', sizes: ['s', 'm', 'l'], load: () => import('./widgets.mjs').then((m) => m.status) },
     { id: 'flow.buttons', title: '快速執行', desc: '一鍵執行常用流程', icon: 'layout-grid', sizes: ['s', 'm', 'l'], load: () => import('./widgets.mjs').then((m) => m.buttons) }

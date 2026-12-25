@@ -21,7 +21,7 @@ export default defineModule({
     { id: 'tasks.board', title: '待辦看板', icon: 'kanban', keywords: '狀態 進行中 kanban', run: () => go('#/tasks?view=all&as=board') },
     { id: 'tasks.done', title: '完成的紀錄', icon: 'checks', keywords: '做完 歷史 回顧', run: () => go('#/tasks?view=done') }
   ],
-  quick: [{ id: 'task', title: '待辦', icon: 'check-circle', tint: 'cheese', order: 1, tool: 'create_task', hint: '例如：明天下午三點繳房租', args: async (t, ctx) => (await import('../calendar/draft.mjs')).readAs('task', t, ctx) }],
+  quick: [{ id: 'task', title: '待辦', act: '加待辦', icon: 'check-circle', tint: 'cheese', order: 1, tool: 'create_task', hint: '例如：明天下午三點繳房租', args: async (t, ctx) => (await import('../calendar/draft.mjs')).readAs('task', t, ctx) }],
   settings: [{ id: 'tasks', cat: 'ui', page: true, title: '待辦', note: '起始頁、過期與已完成', icon: 'check-circle', order: 21, load: () => import('./settings.mjs') }],
   badge: () => openTasks().length || null,
   // 打開了「過期的自動改到今天」時，每天第一次開啟搬一次；原本就說好幾點的不搬，那是真的錯過了

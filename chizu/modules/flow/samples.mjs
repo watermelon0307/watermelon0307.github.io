@@ -29,4 +29,4 @@ const SAMPLES = [
     { id: 'notify', type: 'notification.send', name: '提醒我複習', dependsOn: ['any:true'], params: { title: '今天有 {{cards.count}} 張卡片要複習', body: '十分鐘就好，做到哪算到哪。', channel: 'app', open: '#/cards' } }
   ] }
 ];
-export const addFlowSamples = ({ create }) => { for (const f of SAMPLES) create('flow', { ...structuredClone(f), enabled: false }); };
+export const addFlowSamples = ({ create }) => { for (const { nodes, ...f } of SAMPLES) create('flow', { ...structuredClone(f), nodes: nodes.map((n) => ({ dependsOn: [], ...structuredClone(n) })), enabled: false }); };

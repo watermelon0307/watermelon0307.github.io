@@ -19,12 +19,18 @@ export function day({ size }) {
   if (v && size !== 's') rows.push(html`<div class="he-line-w t-sea" key="v"><${Icon} n="stethoscope" /><${Go} to="#/health/visits"><b>${v.title || '看診'}</b><small>${+v.date.slice(5, 7)}月${+v.date.slice(8)}日 ${v.time || ''}</small></${Go}></div>`);
   return html`<${Box} title="健康紀錄" to="#/health" action=${html`<${IconBtn} n="plus" size="s" label="記一筆健康紀錄" onClick=${() => openLog()} />`}>${rows.length ? html`<div>${rows.slice(0, max)}</div>` : html`<p class="td-quiet">還沒有要追蹤的項目。</p>`}</${Box}>`;
 }
-export function mood() { const o = H.lastMood(today()); return html`<${Box} title="今日心情" to="#/health"><div class="he-w-mood"><${MoodRow} size=${26} />${o && html`<${MoodNote} o=${o} />`}</div></${Box}>`; }
+export function mood({ half }) { const o = H.lastMood(today()); return html`<${Box} title="今日心情" to="#/health"><div class=${cx('he-w-mood', half && 'is-half')}><${MoodRow} size=${26} />${half ? html`<p>${H.moodOf(o?.value)?.say || '現在是什麼天氣？'}</p>` : o && html`<${MoodNote} o=${o} />`}</div></${Box}>`; }
 export function water({ size }) {
   const T = today(), ml = H.waterOn(T), one = H.cup(), n = Math.min(size === 's' ? 6 : 12, Math.max(H.cupsWanted(), Math.ceil(ml / one)));
   return html`<${Box} title="飲水" to="#/health" note=${ml ? `${ml.toLocaleString('en-US')} ml` : ''} action=${html`<${IconBtn} n="plus" size="s" label="喝了一杯" onClick=${() => H.drink(one)} />`}><${GlassDef} /><div class="he-cups" style=${{ '--n': n }}>${Array.from({ length: n }, (_, i) => { const p = ml / one - i; return html`<button type="button" key=${i} aria-label=${`喝到第 ${i + 1} 杯`} aria-pressed=${p >= 1} onClick=${() => H.setWater(p >= 1 && p < 2 ? i * one : (i + 1) * one)}><${Glass} p=${p} /></button>`; })}</div></${Box}>`;
 }
 export function sleep() {
   const T = today(), o = H.one('sleep', T), u = H.usualSleep(), pane = usePane(), g = o?.start ? o : u;
-  return html`<${Box} title="睡眠" to="#/health" note=${o ? fmtDuration(o.value) : '昨晚還沒記'}><div class="t-taro">${(!o || o.start) && html`<${Night} start=${g.start} end=${g.end} ghost=${!o} onDone=${(v) => H.setSleep(T, v)} />`}</div>${!o && html`<${Btn} size="s" onClick=${() => H.setSleep(T, u)}>就是這樣</${Btn}>`}${o && !o.start && html`<p class="td-quiet">只記了時間長度。</p><${Btn} size="s" onClick=${() => pane.go('#/health')}>看紀錄</${Btn}>`}</${Box}>`;
+  return html`<${Box} title="睡眠" to="#/health" note=${o ? fmtDuration(o.value) : '昨晚還沒記'}><div class="t-taro">${(!o || o.start) && html`<${Night} start=${g.start} end=${g.end} ghost=${!o} onDone=${(v) => H.setSleep(T, v)} />`}</div><div class="he-w-go">${!o && html`<${Btn} size="s" onClick=${() => H.setSleep(T, u)}>記下來</${Btn}>`}${o && !o.start && html`<p class="td-quiet">只記了時間長度。</p><${Btn} size="s" onClick=${() => pane.go('#/health')}>看紀錄</${Btn}>`}</div></${Box}>`;
 }
+// 收成一行的樣子
+const water1 = () => { const ml = H.waterOn(today()); return ml ? `喝了 ${ml.toLocaleString('en-US')} ml` : ''; }, sleep1 = () => { const o = H.one('sleep', today()); return o ? `睡了 ${fmtDuration(o.value)}` : ''; }, more = (text, type) => ({ text, to: '#/health', act: { label: '記錄', run: () => openLog({ type }) } });
+day.line = () => { const n = H.waitingDoses(today()).length; return more([water1(), sleep1(), n && `${n} 次用藥待確認`].filter(Boolean).join('・') || '今天還沒記'); };
+mood.line = () => { const m = H.moodOf(H.lastMood(today())?.value); return more(m?.say || '記錄現在的感受', 'mood'); };
+water.line = () => ({ text: water1() || '今天還沒喝', to: '#/health', act: { label: '記一杯', run: () => H.drink(H.cup()) } });
+sleep.line = () => more(sleep1() || '昨晚還沒記', 'sleep');

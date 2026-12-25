@@ -174,6 +174,7 @@ const refs = (v, out = new Set()) => { if (typeof v === 'string') for (const m o
 export const refsOf = (value) => [...refs(value)];
 const GLOBALS = ['trigger', 'vars', 'item', 'index', 'user', 'env', 'current_date', 'current_time', 'user_timezone', 'workspace_id', 'execution_id', 'secret', 'true', 'false', 'null', 'and', 'or', 'not', 'count', 'first', 'last', 'list', 'join', 'date', 'json', 'limit', 'default', 'text', 'time', 'number', 'upper', 'lower', 'trim', 'sum', 'sort', 'unique', 'reverse'];
 export function validate(flow) {
+  if (flow.nodes?.some((n) => !n.dependsOn || !n.onError || !n.params)) flow = normalize(flow);   // 範例和舊的流程沒有寫齊每個欄位
   const out = [], add = (level, node, text, more) => out.push({ level, node, text, ...more }), t = triggerType(flow.trigger.type);
   if (!t) add('error', TRIGGER, `沒有「${flow.trigger.type}」這種觸發器`);
   else for (const f of t.fields || []) if (f.required && (!f.when || f.when(flow.trigger)) && isEmpty(flow.trigger[f.id])) add('error', TRIGGER, `還沒設定「${f.label}」`, { field: f.id });

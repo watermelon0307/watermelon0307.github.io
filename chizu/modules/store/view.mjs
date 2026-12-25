@@ -10,7 +10,7 @@ import { Page, Btn, IconBtn, Icon, Seg, Search, Toggle, Note, Empty, Tile, Secti
 import { Mini } from '../../core/ui/look.mjs';
 import { SchemaForm } from '../../core/ui/toolform.mjs';
 import { PERM, installed, live, specOf, install, uninstall, approve, setPluginOn, readSpec, packSpec, perform, needBuilt, built } from '../../core/plugins.mjs';
-import { currentLayout, saveLayout } from '../today/board.mjs';
+import { currentLayout, saveLayout } from '../today/layout.mjs';
 import { saveTheme, readPack as readLook, applyPack } from '../themes/tools.mjs';
 import { readPack as readTpl, addPack } from '../templates/data.mjs';
 import { THEMES } from './catalog.mjs';
