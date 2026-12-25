@@ -66,7 +66,7 @@
     const now = sight();
     if (now === "blind" && !C.blindTold) {
       C.blindTold = true;
-      tip("TA 用的 AI 模型看不了圖片，所以看不到你的畫面。到「設定 → AI 模型」換一個看得懂圖片的模型就可以", 6000); return;
+      tip("TA 用的 AI 模型看不了圖片，所以看不到你的畫面。到「我的 → 連線與服務 → AI 設定」換一個看得懂圖片的模型就可以", 6000); return;
     }
     const on = !opt.see(); C.blindTold = false;
     put("yw_call_see", on ? null : "off"); window.ywSeeOff = !on && ls("yw_call_see") !== "off"; paint();   // 空間滿了存不下：這次先記在記憶體，關了就一定不傳

@@ -1,4 +1,4 @@
-/* 餘溫聲音 API installer：掛進頁內的 Hono，給「設定 → 聲音與通話」用。
+/* 餘溫聲音 API installer：掛進頁內的 Hono，給「我的 → 通知與聲音 → 聲音與通話」用。
    目的：讓人用「名字」挑聲音，不用看、也不用貼任何聲音代碼。
 
    GET  /api/voices?provider=elevenlabs|fish|siliconflow

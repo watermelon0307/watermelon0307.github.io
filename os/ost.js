@@ -1,6 +1,6 @@
 /* WARMTH OS · App 配樂（OST）
    - 每個 App 有自己的配樂：最上層的畫面一換，音樂就交叉淡入淡出換過去；兩個 App 用同一首就接著播，不會重來
-   - 設定 → App 配樂（OST.html）：總開關、音量、一直循環或播一次、回到 App 時接著播或從頭、每個 App 用哪一首（可以試聽）、恢復預設
+   - 我的 → 通知與聲音 → App 配樂（OST.html）：總開關、音量、一直循環或播一次、回到 App 時接著播或從頭、每個 App 用哪一首（可以試聽）、恢復預設
    - 會自己讓開：開場動畫、來電與系統畫面、音樂 App 在放歌、TA 的語音訊息（壓低）、按住說話與麥克風（停下）、分頁切到背景
    - iPhone：瀏覽器規定第一次碰畫面才開始播；音量走 Web Audio，淡入淡出和音量滑桿在 iPhone 上也有效
      iPhone 的 Web Audio 預設會被「靜音模式」消音：把頁面的音訊類型設成 playback（跟音樂 App 一樣，靜音模式也會出聲）；
@@ -9,7 +9,7 @@
      兩台播放器都要在「真的點擊」裡被啟動過，之後換 App 才能自己播：哪一台還沒成功，每次點畫面就再試一次
    - 有自己背景音樂的畫面（新霓市入境）收到 wos-ost 事件後，配樂接手時會把自己的音樂關掉
    設定存在 localStorage「warmth.ost」，每首播到哪裡存在 sessionStorage「warmth.ost.pos」。
-   - 自己的音樂：設定 → App 配樂 → 曲庫最下面「匯入自己的音樂」（mp3、m4a、ogg、wav、flac）。音檔只存在這台裝置的
+   - 自己的音樂：我的 → 通知與聲音 → App 配樂 → 曲庫最下面「匯入自己的音樂」（mp3、m4a、ogg、wav、flac）。音檔只存在這台裝置的
      IndexedDB「warmth-ost-local」，不上傳、不放進公開網站，可以刪；匯入後跟內建的歌一樣可以指定給任何 App（代號 u-…）。 */
 (function () {
   'use strict';
@@ -87,7 +87,7 @@
   };
   const APPS = [
     ['Home', '主畫面', 'sys', I.home, '#C9B8FF', '#8FBEFF', 'pastel-desktop'],
-    ['Settings', '設定', 'sys', I.settings, '#A8F0DC', '#6FB4FF', 'pastel-desktop'],
+    ['Settings', '我的', 'sys', I.settings, '#A8F0DC', '#6FB4FF', 'pastel-desktop'],
     ['Clock', '時鐘', 'sys', I.clock, '#8FD3FF', '#A68FFF', 'clockwork-waltz'],
     ['Wallet', '虹幣錢包', 'sys', I.wallet, '#FFE0B0', '#FFAFC6', 'cool-blue'],
     ['Notes', '備忘錄', 'sys', I.notes, '#FFEC9E', '#FFB46B', 'afternoon-tea'],
@@ -100,7 +100,6 @@
     ['Moments', '朋友圈', 'chat', I.moments, '#FFE9A8', '#FF9FCF', 'iridescent-glass'],
     ['Forum', 'ANGEL TALK', 'chat', I.forum, '#C9B8FF', '#FF9AD5', 'cool-blue'],
     ['Letters', '信箱', 'chat', I.mail, '#E4EEFF', '#8FBEFF', 'dusty-memory'],
-    ['Me', '我的', 'chat', I.me, '#A8F0DC', '#6FB4FF', 'pastel-whimsy'],
     ['Create', '角色創建', 'chat', I.me, '#C9B8FF', '#FF9FCF', 'iridescent-glass'],
     ['Diary', '手帳', 'life', I.diary, '#FFC2D4', '#B59CFF', 'dusty-memory'],
     ['Mood', '心情日曆', 'life', I.mood, '#FFEC9E', '#FFB46B', 'pastel-whimsy'],

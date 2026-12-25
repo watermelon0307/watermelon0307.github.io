@@ -41,8 +41,8 @@ try{
   await page.evaluate(()=>{localStorage.setItem('warmth.notes','{"keep":"MY_NOTE"}');});
   console.log('✓ 預設關閉，一個檔案都不多載');
 
-  // 設定 → 這台裝置與資料 → 鎖屏
-  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#device',{}));
+  // 我的 → 帳號與安全 → 鎖屏
+  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#account',{}));
   let f=await frame('Settings');
   await f.locator('[data-wos="screenlock"]').click({timeout:20000});
   f=await frame('LockScreen');

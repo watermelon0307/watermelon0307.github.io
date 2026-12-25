@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
-  const ctx = await browser.newContext({serviceWorkers:'block'});
+  const ctx = await browser.newContext({serviceWorkers:'block',locale:'zh-TW'});
   const errors = [];
   ctx.on('page', p => p.on('pageerror', e=>errors.push(e.message)));
   await ctx.route('**/*', async route => {

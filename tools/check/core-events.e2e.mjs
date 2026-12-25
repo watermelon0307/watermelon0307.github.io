@@ -10,7 +10,7 @@ await withAngel(async (page,base)=>{
   page.setDefaultTimeout(16000);
   const warnings=[];
   page.on('console',m=>{if(/^\[core\]/.test(m.text()))warnings.push(m.text());});
-  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#device'));
+  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#account'));
   const settings=page.frameLocator('iframe[src*="Settings.dc.html"]').last();
   await settings.locator('[data-wos=corehub]').click();
   const frame=page.frameLocator('iframe[src*="Universe.html"]').last();

@@ -22,7 +22,7 @@
      YWPCStudio.setCloudFallback(fn)    雲端翻唱做好後接這裡：畫面才會出現「改用雲端」（沒設就只有「去試唱實驗」）
      YWPCStudio.covers()                → Promise<[{ id, title, characterName, seconds, size, createdAt, mode }]>（不含音檔）
    事件（document）：yw-pcstudio-cloud（cancelable；detail.reason）——按「改用雲端／去試唱實驗」時先發，有人 preventDefault 就不開試唱實驗。
-   入口：設定 → 語音 → 最下面「家裡的錄音室」；試唱實驗的頂列；或網址 ?pcstudio、#pcstudio（外殼準備好就打開）。
+   入口：我的 → 通知與聲音 → 聲音與通話 → 最下面「家裡的錄音室」；試唱實驗的頂列；或網址 ?pcstudio、#pcstudio（外殼準備好就打開）。
    關掉再打開（例如去試唱實驗再回來），剛剛選的歌和設定還在（只在這次開著的頁面裡，不存檔）。 */
 (function () {
   'use strict';
@@ -557,7 +557,7 @@
     S.refBusy = true; S.refErr = ''; render();
     var id = c.id;
     window.fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: REF_TEXT, characterId: id }) }).then(function (r) {
-      if (r.status === 204 || r.status === 404) throw new Error('TA 現在沒有雲端聲音（或這台裝置還沒填 ElevenLabs 金鑰）。到「設定 → 語音」補上再試。');
+      if (r.status === 204 || r.status === 404) throw new Error('TA 現在沒有雲端聲音（或這台裝置還沒填 ElevenLabs 金鑰）。到「我的 → 通知與聲音 → 聲音與通話」補上再試。');
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error('ElevenLabs 這次沒有念成功' + (j && j.error ? '：' + String(j.error).slice(0, 80) : '。')); });
       var ct = r.headers.get('content-type') || '';
       if (/json/.test(ct)) throw new Error('語音服務回的不是音檔。');
@@ -1038,7 +1038,7 @@
     } else if (S.chars === null) {
       out += '<p class="ypc-p">讀取角色…</p>';
     } else if (!S.chars.length) {
-      out += '<div class="ypc-note">還沒有角色設定雲端聲音。到「設定 → 語音」幫 TA 選一個 ElevenLabs 聲音，就能用 TA 的聲音唱。</div>';
+      out += '<div class="ypc-note">還沒有角色設定雲端聲音。到「我的 → 通知與聲音 → 聲音與通話」幫 TA 選一個 ElevenLabs 聲音，就能用 TA 的聲音唱。</div>';
     } else {
       out += '<div class="ypc-cast" role="group" aria-label="選角色">' + S.chars.map(function (x) {
         var n = esc(String(x.name || '?').slice(0, 1));

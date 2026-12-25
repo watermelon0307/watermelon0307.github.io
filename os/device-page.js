@@ -1,4 +1,4 @@
-/* 「這台手機」頁（設定 › 這台手機）
+/* 「這台手機」頁（我的 › 帳號與安全 › 這台手機）
    資料都來自外殼：top.YWDevice（能力表、隱私開關、TA 讀過什麼）、top.YWPushSched（關著也收得到的排程、預覽、測試）、top.YWInbox（交給 TA）。
    這一頁照實寫：這台做得到什麼、要妳先開什麼、哪些做不到與替代做法；網頁控制不了手機本身。
    一張表：每一項能力自己帶開關（要先給系統權限的，開關換成「去打開」）；「全部暫停」單獨放在表的上面。
@@ -180,7 +180,7 @@
       return h;
     }
     h += '<div class="dv-swbox">';
-    h += '<label class="dv-sw"><span><b>餘溫關著時跳通知</b><small>勿擾時段照「設定 › 通知與聲音 › 深夜勿擾」；叫醒電話照響</small></span><input type="checkbox" class="sw" data-push-on' + (on ? ' checked' : '') + '></label>';
+    h += '<label class="dv-sw"><span><b>餘溫關著時跳通知</b><small>勿擾時段照「我的 › 通知與聲音 › 深夜勿擾」；叫醒電話照響</small></span><input type="checkbox" class="sw" data-push-on' + (on ? ' checked' : '') + '></label>';
     h += '<label class="dv-sw"><span><b>通知顯示預覽</b><small>只有妳自己設的提醒會帶上提醒的字；TA 的訊息一律只寫「傳了一則訊息」</small></span><input type="checkbox" class="sw" data-push-preview' + (preview ? ' checked' : '') + '></label>';
     h += '</div>';
     if (on) {
@@ -253,7 +253,7 @@
     if (androidOK && !info.native) apps += '<div class="dv-app">' + ICON.android + '<div><b>Android App 版</b><span>比網頁版多：幫妳打開別的 App、看妳勾的 App 的通知幫妳想回覆、截圖給 TA、一起看時 TA 的小泡泡浮在抖音上、用過頭提醒妳放下手機。' + (info.brand === 'huawei' ? '華為鴻蒙 4 以前裝得了（先把「純淨模式」關掉）。' : '') + '</span><a href="' + GUIDE_ANDROID + '" target="_blank" rel="noopener">Android 版怎麼裝</a></div></div>';
     if (info.os === 'harmony') apps += '<div class="dv-app">' + ICON.android + '<div><b>沒有 App 版</b><span>純鴻蒙（HarmonyOS NEXT）不能安裝 Android 的 APK，請用網頁版（添加到桌面）。</span></div></div>';
     if ((info.os === 'ios' || info.os === 'desktop') && !info.native) apps += '<div class="dv-app">' + ICON.apple + '<div><b>iPhone App 版</b><span>比網頁版多：分享選單裡的「給 TA 看」、「捷徑」裡的「問 TA」、螢幕廣播一起看、桌面小工具。iPhone 現在用免費的 SideStore／AltStore（每 7 天要重新簽一次）或 Mac 的 Xcode 安裝；TestFlight（Apple 開發者帳號一年 US$99）要等妳加入後我們一起接好。還沒決定之前，主畫面版就有大部分功能。</span><a href="' + GUIDE_IOS + '" target="_blank" rel="noopener">iPhone 版怎麼裝</a></div></div>';
-    apps += '<div class="dv-app">' + ICON.globe + '<div><b>資料各存各的</b><span>App 版、主畫面版、瀏覽器版的角色和聊天不會自動同步。要搬：到「設定 → 備份到檔案」，再到另一邊「從備份還原」。</span></div></div>';
+    apps += '<div class="dv-app">' + ICON.globe + '<div><b>資料各存各的</b><span>App 版、主畫面版、瀏覽器版的角色和聊天不會自動同步。要搬：到「我的 → 資料與儲存 → 備份到檔案」，再到另一邊「從備份還原」。</span></div></div>';
     return h + '<div class="dv-apps">' + apps + '</div>';
   }
 

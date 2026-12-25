@@ -140,7 +140,7 @@
   function acts() {
     var list = st(g()).activities || [], now = Date.now();
     G.sheet(G.sheetHead('群活動', '發起後 TA 們會在群裡討論、表態') + '<div class="g-sbody"><button type="button" class="g-btn p g-wide" data-sx="new">' + ico(I.plus) + ' 發起新活動</button>' +
-      '<p class="g-hint">有開始時間的活動會出現在「設定 › 待辦與行事曆」。TA 們要不要來，看群聊裡的回覆。</p><div class="g-acts-list">' +
+      '<p class="g-hint">有開始時間的活動會出現在「我的 › 聊天與 AI › 待辦與行事曆」。TA 們要不要來，看群聊裡的回覆。</p><div class="g-acts-list">' +
       (list.length ? list.map(function (a) {
         var has = a.startsAt != null && isFinite(a.startsAt), past = has && a.startsAt <= now, owe = has && (a.ver || 1) > 1 && (a.told || 1) < (a.ver || 1);
         var blk = 'display:block;margin-top:2px';   // 每一行各自換行（.g-actc small 預設是行內）
@@ -283,7 +283,7 @@
   }
   const distilling=new Set();
   async function distill() {
-    if (S.mock) { G.toast('整理群組記憶要用 AI，先到「設定 → AI 服務」設定'); return; }
+    if (S.mock) { G.toast('整理群組記憶要用 AI，先到「我的 → 連線與服務 → AI 設定」設定'); return; }
     const c=g();
     if (!c || distilling.has(c.id)) return;
     let audience=c;

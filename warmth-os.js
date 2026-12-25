@@ -10,6 +10,18 @@
    iframe 與 App 同源，畫面透過 window.parent.WarmthOS 取得：
      fetch(path, init) / subscribe(fn) / nav(url, opts) / back() / home() / openApp(route) / classic() / show()
    ------------------------------------------------------------ */
+/* 震動總開關（我的 → 通知與聲音）：關掉後所有畫面的震動都不送；vibrate(0) 是停止，照常放行 */
+(function () {
+  var N = typeof navigator !== 'undefined' && navigator, raw = N && N.vibrate;
+  if (typeof raw !== 'function' || raw.__wos) return;
+  function vibrate(p) {
+    var off = false;
+    try { off = (JSON.parse(localStorage.getItem('warmth.settings')) || {}).vibe === false; } catch (e) { off = false; }
+    return off && p !== 0 ? false : raw.call(N, p);
+  }
+  vibrate.__wos = true;
+  try { Object.defineProperty(N, 'vibrate', { value: vibrate, configurable: true }); } catch (e) { /* 這個瀏覽器不給改：照原本的 */ }
+})();
 (() => {
   "use strict";
   if (window.WarmthOS) return;
@@ -40,7 +52,7 @@
   const NAMES = {
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
-    Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
+    Clock: "時鐘", Settings: "我的", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
@@ -54,7 +66,7 @@
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗";
   NAMES.WorldBook = "世界書";
-  NAMES.LockScreen = "鎖屏";   // 設定 › 這台裝置與資料 › 鎖屏（os/LockScreen.html）
+  NAMES.LockScreen = "鎖屏";   // 我的 › 帳號與安全 › 鎖屏（os/LockScreen.html）
   NAMES.Atlas = "主題地圖";
   NAMES.Manor = "餘溫宅邸";
   NAMES.Wander = "平行漫遊";   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
@@ -185,7 +197,7 @@
     setTimeout(() => el.remove(), 520);
   }
 
-  // ---------- 鎖屏（os/lock-screen.js；在設定 › 這台裝置與資料 › 鎖屏打開） ----------
+  // ---------- 鎖屏（os/lock-screen.js；在我的 › 帳號與安全 › 鎖屏打開） ----------
   // 預設關閉：沒開的人這裡只讀一次 localStorage，不載任何檔案。開著時先蓋住畫面（html.wos-locked，樣式在 warmth-os.css）再載鎖屏；
   // 只有「剛剛還開著的這一頁重新整理」（換身分、更新版本也是）而且沒超過離開時間才不鎖
   const screenLock = (() => {
@@ -403,7 +415,7 @@
       `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-inst-h">加入主畫面</h2><p>${env.standalone ? "你已經在用主畫面版本" : "從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到"}</p></div>` +
       `<button type="button" class="wos-inst-x" data-i="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
       stepsHTML(env) +
-      (env.ios || env.standalone ? `<div class="wos-inst-data"><b>資料怎麼帶過去</b><span>${env.standalone ? "原本在瀏覽器裡玩的進度不會自動過來：在瀏覽器版到「設定 → 備份到檔案」，再到這裡「設定 → 從備份還原」。" : "iPhone、iPad 的主畫面版會從新的空間開始。想帶著現在的角色和聊天：先到「設定 → 備份到檔案」，從主畫面打開後再「設定 → 從備份還原」。"}</span><button type="button" class="wos-inst-link" data-i="settings">打開設定</button></div>` : "") +
+      (env.ios || env.standalone ? `<div class="wos-inst-data"><b>資料怎麼帶過去</b><span>${env.standalone ? "原本在瀏覽器裡玩的進度不會自動過來：在瀏覽器版到「我的 → 資料與儲存 → 備份到檔案」，再到這裡「我的 → 資料與儲存 → 從備份還原」。" : "iPhone、iPad 的主畫面版會從新的空間開始。想帶著現在的角色和聊天：先到「我的 → 資料與儲存 → 備份到檔案」，從主畫面打開後再「我的 → 資料與儲存 → 從備份還原」。"}</span><button type="button" class="wos-inst-link" data-i="settings">打開設定</button></div>` : "") +
       `<button type="button" class="wos-inst-done" data-i="close">知道了</button></section>`;
     el.addEventListener("click", onInstClick);
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") closeInstall(); });
@@ -510,7 +522,7 @@
       `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
       `<ol class="wos-inst-steps"><li><b>1</b><span>聊天、通話、一起聽、小遊戲，餘溫有哪些功能。</span></li>` +
       `<li><b>2</b><span>虹幣怎麼拿、聊一句要多少、怎麼儲值與開會員。</span></li>` +
-      `<li><b>3</b><span>遇到問題怎麼求助。隨時可以跳過，之後在「設定 › 幫助與關於」再看。</span></li></ol>` +
+      `<li><b>3</b><span>遇到問題怎麼求助。隨時可以跳過，之後在「我的 › 幫助與關於」再看。</span></li></ol>` +
       `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="chat">先去聊天</button><button type="button" class="wos-inst-btn p" data-b="tour">開始新手引導</button></div>` +   // 「先去聊天」：新手最常找不到的入口，直接帶過去
       `<button type="button" class="wos-beta-skip" data-b="close">先逛逛，晚點再看</button></section>` : `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
@@ -884,7 +896,7 @@
   function wallTooSlow() {
     try { localStorage.setItem(LIVE_AUTO, "off"); } catch { /* 略過 */ }
     syncDream();   // liveWall() 變成 false：收掉場景，主畫面回到靜態桌布
-    toast("這台裝置跑動態桌布會卡，已改用靜態桌布。想再打開：設定 → 動效、靈動島與開場 → 動態桌布");
+    toast("這台裝置跑動態桌布會卡，已改用靜態桌布。想再打開：我的 → 外觀與主題 → 動效與靈動島 → 動態桌布");
   }
   window.addEventListener("warmth:fluid", () => { if (booted && !dreamFront) syncDream(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && booted && !dreamFront) syncDream(); });   // 回到這個分頁：接著量
@@ -992,7 +1004,7 @@
     }
     html.classList.remove("wos-dreaming");
     syncDream();
-    if (why === "slow") setTimeout(() => toast("這台裝置播開場動畫會卡，已經直接進主畫面，之後不再自動播放。想再看：設定 → 動效、靈動島與開場"), 900);
+    if (why === "slow") setTimeout(() => toast("這台裝置播開場動畫會卡，已經直接進主畫面，之後不再自動播放。想再看：我的 → 外觀與主題 → 動效與靈動島"), 900);
   }
   // 開場播到穿越結束：開場層退到後面，手機主畫面從下方浮上來（手機的動態桌布：開場層就留下來當桌布）
   function reveal() {
@@ -3087,7 +3099,7 @@
   // 併掉的畫面：舊頁名 → [現在的頁名, 沒帶 #分頁 時開哪一頁]（舊頁只剩轉址；這裡直接開新的，免得同一個 App 開成兩個視窗）
   // 2026-12：MCP 控制中心併進萬物互聯（#分頁 照帶）；外賣 App 收掉，外賣改在萬物互聯的「外賣」分頁
   // 2026-12：新霓市改成像素版（os/NeonEntry.html）。文字版 NeonCity.dc.html 的檔案還在，但所有入口（主畫面、短信、朋友圈、聊天選單…）都開像素版
-  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""], AppLab: ["Market", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
+  const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""], AppLab: ["Market", ""], Me: ["Settings", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
   // 移除的功能：舊通知、舊訊息裡的連結還可能指過來。檔案已經不在，打開只會是一片白
   const GONE = new Set(["Theater", "Scripts", "World", "Casebook", "Isles", "Knowledge", "Ledger", "Play", "Voyage"]);
   function nav(url, opts = {}) {
@@ -3097,7 +3109,7 @@
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice" || page === "Games" || page === "Chizu") into = new URL(url, OS_BASE).hash;
-    if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
+    if (page === "Store" && /#(?:usage|wallet-chat-bill|member|topup|code|mine)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
@@ -4118,13 +4130,13 @@
     const LIVE = { active: 1, suspended: 1 };
     // 五種語言（繁中、簡中、日、韓、英）；簡中另外有 yw-hans.js 自動轉
     const S = {
-      title: ["切換身分", "切换身分", "IDを切り替え", "프로필 전환", "Switch identity"],
-      sub: ["每個身分的聊天、記憶、桌面都各自分開", "每个身分的聊天、记忆、桌面都各自分开", "IDごとにチャット・記憶・ホーム画面は別々です", "프로필마다 채팅·기억·홈 화면이 따로 저장돼요", "Each identity keeps its own chats, memories and home screen"],
+      title: ["切換身份", "切换身份", "IDを切り替え", "프로필 전환", "Switch identity"],
+      sub: ["每個身份的聊天、記憶、桌面都各自分開", "每个身份的聊天、记忆、桌面都各自分开", "IDごとにチャット・記憶・ホーム画面は別々です", "프로필마다 채팅·기억·홈 화면이 따로 저장돼요", "Each identity keeps its own chats, memories and home screen"],
       inuse: ["使用中", "使用中", "使用中", "사용 중", "In use"],
       paused: ["已暫停", "已暂停", "一時停止中", "일시 중지됨", "Paused"],
       locked: ["需要 PIN", "需要 PIN", "PINが必要", "PIN 필요", "PIN required"],
-      create: ["建立新身分", "建立新身分", "新しいIDを作成", "새 프로필 만들기", "Create new identity"],
-      manage: ["管理所有身分", "管理所有身分", "すべてのIDを管理", "모든 프로필 관리", "Manage all identities"],
+      create: ["建立新身份", "建立新身份", "新しいIDを作成", "새 프로필 만들기", "Create new identity"],
+      manage: ["管理所有身份", "管理所有身份", "すべてのIDを管理", "모든 프로필 관리", "Manage all identities"],
       offline: ["登入雲端帳號後可以建立小號", "登录云端账号后可以建立小号", "クラウドアカウントにログインするとサブIDを作れます", "클라우드 계정에 로그인하면 부캐 프로필을 만들 수 있어요", "Sign in to your cloud account to create alt identities"],
       mainAcct: ["主帳號", "主账号", "メインアカウント", "메인 계정", "Main account"],
       me: ["我", "我", "わたし", "나", "Me"],
@@ -4136,13 +4148,17 @@
       errPinFmt: ["PIN 是 4 到 8 位數字", "PIN 是 4 到 8 位数字", "PINは4〜8桁の数字です", "PIN은 4~8자리 숫자예요", "The PIN is 4 to 8 digits"],
       errLocked: ["錯太多次了，15 分鐘後再試", "错太多次了，15 分钟后再试", "間違いが多すぎます。15分後にお試しください", "너무 많이 틀렸어요. 15분 후에 다시 시도해 주세요", "Too many tries. Try again in 15 minutes"],
       errNet: ["連不上伺服器，請檢查網路後再試", "连不上服务器，请检查网络后再试", "サーバーに接続できません。ネットワークを確認してください", "서버에 연결할 수 없어요. 네트워크를 확인해 주세요", "Can't reach the server. Check your connection"],
-      errMissing: ["身分功能還沒準備好，請稍後再試", "身分功能还没准备好，请稍后再试", "ID機能はまだ準備中です。しばらくしてからお試しください", "프로필 기능이 아직 준비 중이에요. 잠시 후 다시 시도해 주세요", "Identities aren't ready yet. Try again later"],
-      errStatus: ["這個身分現在不能切換", "这个身分现在不能切换", "このIDには今は切り替えられません", "지금은 이 프로필로 전환할 수 없어요", "This identity can't be switched to right now"],
+      errMissing: ["身份功能還沒準備好，請稍後再試", "身份功能还没准备好，请稍后再试", "ID機能はまだ準備中です。しばらくしてからお試しください", "프로필 기능이 아직 준비 중이에요. 잠시 후 다시 시도해 주세요", "Identities aren't ready yet. Try again later"],
+      errStatus: ["這個身份現在不能切換", "这个身份现在不能切换", "このIDには今は切り替えられません", "지금은 이 프로필로 전환할 수 없어요", "This identity can't be switched to right now"],
       errAuth: ["登入過期了，請重新登入雲端帳號", "登录过期了，请重新登录云端账号", "ログインの有効期限が切れました。もう一度ログインしてください", "로그인이 만료됐어요. 다시 로그인해 주세요", "Your sign-in expired. Please sign in again"],
       errOther: ["沒有切換成功：{0}", "没有切换成功：{0}", "切り替えできませんでした：{0}", "전환하지 못했어요: {0}", "Couldn't switch: {0}"],
-      noPrev: ["沒有上一個身分可以切回去", "没有上一个身分可以切回去", "戻れる前のIDがありません", "돌아갈 이전 프로필이 없어요", "No previous identity to switch back to"],
+      stOn: ["在線", "在线", "オンライン", "온라인", "Online"],
+      stOnS: ["角色可以主動找你", "角色可以主动找你", "キャラから連絡が来ます", "캐릭터가 먼저 연락할 수 있어요", "Characters can reach out"],
+      stOffS: ["隱身中，角色不會主動找你", "隐身中，角色不会主动找你", "ステルス中は連絡が来ません", "숨김 상태라 먼저 연락하지 않아요", "Invisible, no one reaches out"],
+      stBad: ["沒有存成，請再試一次", "没有保存，请再试一次", "保存できませんでした", "저장하지 못했어요", "Couldn't save, try again"],
+      noPrev: ["沒有上一個身份可以切回去", "没有上一个身份可以切回去", "戻れる前のIDがありません", "돌아갈 이전 프로필이 없어요", "No previous identity to switch back to"],
       busy: ["正在切換…", "正在切换…", "切り替え中…", "전환 중…", "Switching…"],
-      t_main: ["主身分", "主身分", "メイン", "메인", "Main"],
+      t_main: ["主身份", "主身份", "メイン", "메인", "Main"],
       t_daily: ["日常", "日常", "日常", "일상", "Everyday"],
       t_oc: ["OC", "OC", "OC", "OC", "OC"],
       t_dream: ["夢向", "梦向", "夢", "드림", "Dream"],
@@ -4174,7 +4190,7 @@
       L.sort((x, y) => (a && x.identity_id === a.identity_id ? -1 : a && y.identity_id === a.identity_id ? 1 : 0) || ((y.pinned ? 1 : 0) - (x.pinned ? 1 : 0)) || ((+x.sort || 0) - (+y.sort || 0)));
       return L;
     }
-    function sessNick() { try { const s = JSON.parse(localStorage.getItem("yowen_session") || "null"); return (s && s.nick) || ""; } catch { return ""; } }
+    function sessNick() { try { const p = JSON.parse(localStorage.getItem("warmth.profile") || "null"), s = JSON.parse(localStorage.getItem("yowen_session") || "null"); return (p && p.name) || (s && s.nick) || ""; } catch { return ""; } }
     // 頭像：圖片用 <img>（data:image／https），沒有圖就用暱稱第一個字
     function avatar(d, size) {
       const u = d && typeof d.avatar === "string" ? d.avatar.trim() : "";
@@ -4193,7 +4209,7 @@
       const s = document.createElement("style");
       s.id = "wos-idn-css";
       s.textContent = [
-        ".wos-idn .wos-inst-sheet{background:var(--wk-bg1)}",
+        ".wos-idn .wos-inst-sheet{background:var(--wk-bg1);width:100%;max-width:calc(var(--u)*560px);margin-inline:auto}",
         ".wos-idn .wos-inst-scrim{background:var(--wk-scrim)}",
         ".wos-idn-list{display:block;margin:0;padding:0;list-style:none;border-radius:calc(var(--u)*20px);background:var(--wk-surface-solid);box-shadow:var(--wk-edge),var(--wk-shadow);overflow:hidden}",
         ".wos-idn-list li+li{box-shadow:inset 0 1px 0 var(--wk-line)}",
@@ -4209,6 +4225,11 @@
         ".wos-idn-tag{flex:none;display:inline-flex;align-items:center;gap:4px;height:calc(var(--u)*24px);padding:0 calc(var(--u)*10px);border-radius:0;font-size:calc(var(--u)*13px);font-weight:500;color:var(--wk-acc);background:none}",
         ".wos-idn-tag.dim{color:var(--wk-ink-3);background:none}",
         ".wos-idn-tag svg{width:calc(var(--u)*12px);height:calc(var(--u)*12px)}",
+        ".wos-idn-on{display:flex;align-items:center;gap:calc(var(--u)*12px);margin-top:calc(var(--u)*12px);padding:calc(var(--u)*12px) calc(var(--u)*16px);border-radius:calc(var(--u)*20px);background:var(--wk-surface-solid);box-shadow:var(--wk-edge),var(--wk-shadow)}",
+        ".wos-idn-on span{flex:1;min-width:0}.wos-idn-on b{display:block;font-size:calc(var(--u)*15px);font-weight:500;line-height:1.4}.wos-idn-on small{display:block;font-size:calc(var(--u)*13px);line-height:1.4;color:var(--wk-ink-2)}",
+        ".wos-idn-on button{position:relative;flex:none;width:calc(var(--u)*52px);height:calc(var(--u)*32px);padding:0;border:0;border-radius:calc(var(--u)*16px);background:var(--wk-line-2);cursor:pointer;transition:background .2s}.wos-idn-on button::after{content:'';position:absolute;inset:-6px}",
+        ".wos-idn-on button i{position:absolute;left:calc(var(--u)*3px);top:calc(var(--u)*3px);width:calc(var(--u)*26px);height:calc(var(--u)*26px);border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .2s}",
+        ".wos-idn-on button[aria-checked=true]{background:var(--wk-acc-fill)}.wos-idn-on button[aria-checked=true] i{transform:translateX(calc(var(--u)*20px))}.wos-idn-on button:focus-visible{outline:2px solid var(--wk-acc);outline-offset:2px}",
         ".wos-idn-acts{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*8px);margin-top:calc(var(--u)*16px)}",
         ".wos-idn-acts button{height:calc(var(--u)*48px);border:0;border-radius:max(calc(var(--u)*16px),var(--wk-btn-r,0px));font:inherit;font-size:calc(var(--u)*15px);font-weight:600;color:var(--wk-ink);cursor:pointer;background:var(--wk-surface-solid);box-shadow:inset 0 0 0 1px var(--wk-line-2);display:flex;align-items:center;justify-content:center;gap:6px}",
         ".wos-idn-acts button.p{color:var(--wk-btn-ink);background:var(--wk-btn);box-shadow:var(--wk-btn-shadow)}",
@@ -4263,7 +4284,8 @@
       const acts = on
         ? `<div class="wos-idn-acts"><button type="button" class="p" data-x="create">${PLUS_I}${esc(t("create"))}</button><button type="button" data-x="manage">${GEAR_I}${esc(t("manage"))}</button></div>`
         : `<p class="wos-idn-note">${esc(t("offline"))}</p>`;
-      return `<ul class="wos-idn-list">${list}</ul>${pin}<p class="wos-idn-err" role="status">${esc(note || "")}</p>${acts}`;
+      const live = mode && !pinFor ? `<div class="wos-idn-on"><span><b>${esc(t("stOn"))}</b><small>${esc(t(mode === "none" ? "stOffS" : "stOnS"))}</small></span><button type="button" role="switch" data-x="online" aria-label="${esc(t("stOn"))}" aria-checked="${mode !== "none"}"><i></i></button></div>` : "";
+      return `<ul class="wos-idn-list">${list}</ul>${pin}${live}<p class="wos-idn-err" role="status">${esc(note || "")}</p>${acts}`;
     }
     function render(note) {
       if (!wrap) return;
@@ -4287,6 +4309,28 @@
         say(errText(e));
       });
     }
+    // 在線／隱身＝「誰可以主動找你」的總開關（/api/proactive 的 mode；和 os/preferences.js 的 online 同一套，隱身前的選擇記在 onlinePrev）
+    let mode = "";
+    const conf = () => { try { return JSON.parse(localStorage.getItem("warmth.settings")) || {}; } catch { return {}; } };
+    async function presence(next) {
+      const r = await window.fetch("/api/proactive", next ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: next }) } : {});
+      const d = r.ok ? await r.json() : null;
+      if (!d || !d.mode || (next && d.mode !== next)) throw Error();
+      mode = d.mode;
+    }
+    async function flip() {
+      const b = wrap.querySelector('[data-x="online"]');
+      if (b.disabled) return;
+      b.disabled = true;
+      let note = "";
+      try {
+        const was = conf().onlinePrev;
+        if (mode !== "none") { localStorage.setItem("warmth.settings", JSON.stringify({ ...conf(), onlinePrev: mode })); await presence("none"); }
+        else await presence(was === "chatted" ? was : "all");
+      } catch { note = t("stBad"); }
+      if (wrap) { render(note); wrap.querySelector('[data-x="online"]')?.focus({ preventScroll: true }); }
+      for (const f of document.querySelectorAll("iframe")) if (/\/Settings\.dc\.html/.test(f.src)) try { f.contentWindow.document.dispatchEvent(new f.contentWindow.Event("wos:uncovered")); } catch { /* 下次打開會重讀 */ }
+    }
     function onClick(e) {
       const x = e.target.closest("[data-x]");
       if (x) {
@@ -4295,6 +4339,7 @@
         else if (k === "create") openPage("#create");
         else if (k === "manage") openPage("#manage");
         else if (k === "pincancel") { pinFor = ""; render(); }
+        else if (k === "online") flip();
         return;
       }
       const r = e.target.closest("button[data-idn]");
@@ -4341,6 +4386,7 @@
       render();
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
       setTimeout(() => { try { const sh = el.querySelector(".wos-inst-sheet"); sh.setAttribute("tabindex", "-1"); if (!pinFor) sh.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 380);
+      presence().then(() => { if (wrap === el && !pinFor) render(); }, () => { /* 讀不到就不放這個開關 */ });
       // 底板開著時順便跟伺服器對一次清單（別的裝置剛建立或刪掉的身分）
       if (online() && Y().refresh && (!st() || Date.now() - (+st().at || 0) > 30000)) {
         Y().refresh().then(() => { if (wrap === el) render(); }, (e) => { if (wrap === el && !st()) render(e && e.code === "IDN_MISSING" ? t("errMissing") : ""); });

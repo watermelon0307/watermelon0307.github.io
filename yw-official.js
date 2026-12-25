@@ -36,7 +36,7 @@
   var authWarnAt = 0;
   window.addEventListener('yw-official-auth', function () {
     if (Date.now() - authWarnAt < 120000) return; authWarnAt = Date.now();
-    try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast('這台裝置的登入過期了：到「設定 → 帳號與身分」重新登入一次就好，虹幣都還在'); } catch (e) { /* 略過 */ }
+    try { if (window.WarmthOS && window.WarmthOS.toast) window.WarmthOS.toast('這台裝置的登入過期了：到「我的 → 帳號與安全」重新登入一次就好，虹幣都還在'); } catch (e) { /* 略過 */ }
   });
   var pendingRefresh = new Map();
   function refreshToken(rejected) {

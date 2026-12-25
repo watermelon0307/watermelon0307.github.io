@@ -530,7 +530,7 @@
           : '<button type="button" class="wx-stat" data-wx="st-edit">' + (me.status ? esc(me.status) : '＋ 狀態') + '</button>') +
         '<div class="wx-seg"><button type="button" data-wx="go" data-p="Pay">錢包</button><button type="button" data-wx="go" data-p="Wallet" data-center="1">充值中心</button><button type="button" data-wx="go" data-p="Photos">相簿</button><button type="button" data-wx="go" data-p="Moments">朋友圈</button></div>' +
         '<div class="wx-more"><h3>更多</h3><div class="list">' +
-          li('快捷中心', 'yq-hub', '') + li('新增角色', 'go', 'Create.html') + li('表情', 'stickers', '') + li('聊天室外觀', 'look', '') + li('個人資料', 'go', 'Me') + li('介面工作室', 'go', 'Studio') + li('頭像框工坊', 'go', 'Frames.html') + li('設定', 'go', 'Settings') +
+          li('快捷中心', 'yq-hub', '') + li('新增角色', 'go', 'Create.html') + li('表情', 'stickers', '') + li('聊天室外觀', 'look', '') + li('個人資料', 'go', 'Settings.dc.html#profile') + li('介面工作室', 'go', 'Studio') + li('頭像框工坊', 'go', 'Frames.html') + li('我的', 'go', 'Settings') +
         '</div></div></div>';
       return h;
     }
@@ -541,7 +541,7 @@
       var g = function (act, p, d, label) { return '<button type="button" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '>' + svg(d) + label + '</button>'; };
       return '<div class="card" role="dialog" aria-modal="true" aria-label="快捷面板"><div class="hd">' + avatar(me.name, me.av, 'md') + '<span><b>' + esc(me.name) + '</b>' + ((me.status || shortId()) ? '<small>' + esc(me.status || shortId()) + '</small>' : '') + '</span></div><div class="wx-grid">' +
         g('yq-hub', '', I.bolt, '快捷中心') + g('go', 'Create.html', I.addc, '新增角色') + g('go', 'Moments', I.moments, '朋友圈') + g('readall', '', I.check, '一鍵已讀') + g('stickers', '', I.smile, '表情') + g('look', '', I.brush, '聊天室外觀') +
-        g('go', 'Pay', I.wallet, '錢包') + g('go', 'Wallet', I.wallet, '充值中心') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Settings', I.gear, '設定') + '</div></div>';
+        g('go', 'Pay', I.wallet, '錢包') + g('go', 'Wallet', I.wallet, '充值中心') + g('go', 'Letters', I.mail, '信箱') + g('go', 'Settings', I.gear, '我的') + '</div></div>';
     }
 
     // ---------- 掛上去 ----------
@@ -549,7 +549,7 @@
     css.textContent = '.wx-on > .wos-chatnav:not(.wx-nav), .wx-on > .wos-pane:not(.wx-pane){visibility:hidden!important;pointer-events:none!important}';
     document.head.appendChild(css);
     layer.classList.add('wx-on');
-    // ---------- 動效（設定 → 動效與靈動島 → 聊天動效與開場；系統「減少動態」時不播） ----------
+    // ---------- 動效（我的 → 外觀與主題 → 動效與靈動島 → 聊天動效與開場；系統「減少動態」時不播） ----------
     var MOVE = (!W.fxFlag || W.fxFlag('chatfx')) && !(function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } })();
     if (MOVE) layer.classList.add('wx-fx');
     // 一頁的內容由上往下依序浮現

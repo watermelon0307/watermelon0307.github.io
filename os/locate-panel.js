@@ -1,4 +1,4 @@
-/* 自動定位的面板（window.YWLocatePanel）：天氣選城市的最上面、設定 → 感知、主畫面的底部面板，三處是同一份。
+/* 自動定位的面板（window.YWLocatePanel）：天氣選城市的最上面、我的 → 帳號與安全 → 感知、主畫面的底部面板，三處是同一份。
    開關與資料都在外層的 yw-locate.js；「讓 TA 知道」用感知（yw-percept.js）的「換了城市」和同一份分享名單，不另存一套。
    顏色、開關、按鈕沿用 os/skin/kit.css。 */
 (function () {

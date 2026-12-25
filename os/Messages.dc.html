@@ -871,7 +871,7 @@ class Component extends DCLogic {
   componentWillUnmount() { window.removeEventListener('storage', this._onSys); ['wos:shown', 'wos:uncovered'].forEach((ev) => document.removeEventListener(ev, this._onSys)); clearInterval(this._eng); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); clearTimeout(this._svT); }
   // ---------- 通知與勿擾、流暢優先：跟「設定」同一份 ----------
   //   warmth.settings：notify（訊息通知）、preview（'full' 顯示內容｜'name' 只顯示名字）、dnd／dndFrom／dndTo（深夜勿擾；yw-ring.js 的來電也看這份）
-  //   warmth.lowpower === '1'：流暢優先（設定 › 外觀與主題）
+  //   warmth.lowpower === '1'：流暢優先（我的 › 外觀與主題）
   nset() { return window.YWPreferences.notifications(); }
   inQuiet(n) { return window.YWPreferences.quiet(n); }
   sysRead() {
@@ -962,7 +962,7 @@ class Component extends DCLogic {
   }
   npcMsg(id, text, reply, o) {
     const s = this.state, d = s.data, c = d.convs[id]; if (!c || c.block) return;
-    const N = this.nset(), quiet = this.inQuiet(N);   // 深夜勿擾時段（設定 › 通知與聲音）：照樣送達，只是不跳通知
+    const N = this.nset(), quiet = this.inQuiet(N);   // 深夜勿擾時段（我的 › 通知與聲音）：照樣送達，只是不跳通知
     const m = this.addMsg(id, Object.assign({ from: 'them', text, q: quiet && !reply }, o || {}));
     const here = s.view === 'chat' && s.cur === id;
     if (here) this.later(() => this.scrollEnd(true), 40);

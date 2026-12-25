@@ -77,18 +77,18 @@ export async function verifySettings(page, chat, baseline) {
   }
   await home();
   const s=await nav('Settings.dc.html');
-  await s.locator('#stmain.sh-mode-hub .sh-cat[data-cat="account"]').click();
+  await s.locator('#sthub .sh-cat[data-cat="account"]').click();
   await s.locator('[data-wos="lang"]').click();
   const dialog=s.getByRole('dialog').filter({has:s.locator('select')});
   assert.equal(await dialog.locator('select').first().inputValue(),'zh-Hans');
   await dialog.getByRole('button').last().click();
   await dialog.waitFor({state:'detached'});
   const stored=await s.evaluate(()=>localStorage.getItem('warmth.lang'));
-  const input=s.locator('.sh-hub input');
+  const input=s.locator('#sthub input');
   await input.fill('語');
   const old=await s.evaluate(()=>{
     window.__returnMarker=true;
-    const p=document.querySelector('#stmain');
+    const p=document.querySelector('#sthub');
     p.scrollTop=140;
     return p.scrollTop;
   });
@@ -102,9 +102,9 @@ export async function verifySettings(page, chat, baseline) {
   });
   const again=await nav('Settings.dc.html');
   const returned=await again.evaluate(()=>{
-    const el=document.querySelector('#stmain');
-    return {same:!!window.__returnMarker,home:el.classList.contains('sh-mode-hub'),
-      top:el.scrollTop,query:document.querySelector('.sh-hub input').value,
+    const el=document.querySelector('#sthub');
+    return {same:!!window.__returnMarker,home:document.querySelector('#stmain').classList.contains('sh-mode-hub'),
+      top:el.scrollTop,query:document.querySelector('#sthub input').value,
       theme:WOS.instance().state.themeId, notify:WOS.instance().state.notify,
       autoplay:document.querySelector('[data-wos="vautoplay"] .rs')?.textContent?.slice(0,4)};
   });
@@ -116,7 +116,7 @@ export async function verifySettings(page, chat, baseline) {
     assert.equal(returned.notify,false);
     assert.match(returned.autoplay,/开|開/);
     const gap=await again.evaluate(()=>{
-      const sc=document.querySelector('#stmain');
+      const sc=document.querySelector('#sthub');
       sc.scrollTop=135;
       return sc.scrollTop;
     });
@@ -124,7 +124,7 @@ export async function verifySettings(page, chat, baseline) {
     await home();
     await again.waitForFunction(()=>document.documentElement.classList.contains('wos-parked'));
     const homeSettings=await nav('Settings.dc.html');
-    assert.equal(await homeSettings.locator('#stmain').evaluate(el=>el.scrollTop),0);
+    assert.equal(await homeSettings.locator('#sthub').evaluate(el=>el.scrollTop),0);
     assert.equal(await homeSettings.evaluate(()=>WOS.instance().state.low),true);
     await homeSettings.locator('.sh-cat[data-cat="account"]').click();
     await homeSettings.evaluate(()=>document.dispatchEvent(new CustomEvent('wos:uncovered')));
@@ -147,7 +147,7 @@ export async function verifySettings(page, chat, baseline) {
       const reload=page.waitForEvent('framenavigated',{predicate:f=>f===linked,timeout:20000});
       await chooser.getByRole('button').last().click();
       await reload;
-      await linked.waitForFunction(lang=>window.WarmthI18n?.lang()===lang && !!document.querySelector('.sh-grid'),code);
+      await linked.waitForFunction(lang=>window.WarmthI18n?.lang()===lang && !!document.querySelector('#sthub .sh-cat'),code);
       await page.waitForFunction(hans=>window.YWHans.on===hans,code==='zh-Hans');
       assert.ok(await page.evaluate(()=>window.keepOS && window.keepOS===window.WarmthOS));
       const needle=code==='zh-Hans'?'第 1 间':'第 1 間';

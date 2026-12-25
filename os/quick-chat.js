@@ -414,7 +414,7 @@
       var paid = 0, host = window, on = function (e) { paid += Number(e && e.detail && e.detail.rc) || 0; }, off = W.listenHost ? W.listenHost('yw-len-paid', on) : null;
       return api('/api/ai/design', { body: sigPrompt(who, ty) }).then(function (r) {
         if (typeof off === 'function') off();
-        if (r && r.route && r.route.mode === 'demo') throw new Error('還沒有接上 AI。到「設定 → AI 服務」接好就能用');
+        if (r && r.route && r.route.mode === 'demo') throw new Error('還沒有接上 AI。到「我的 → 連線與服務 → AI 設定」接好就能用');
         var t = Q.cut(String((r && r.text) || '').replace(/^["「『\s]+|["」』\s]+$/g, '').trim(), Q.SIG_MAX); if (!t) throw new Error('這次沒有寫出來，再試一次');
         return { t: t, rc: paid };
       }, function (e) { if (typeof off === 'function') off(); throw e; });

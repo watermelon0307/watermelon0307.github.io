@@ -1,4 +1,4 @@
-/* 聲音與通話（WARMTH OS：設定 → 陪伴 → 聲音與通話）
+/* 聲音與通話（WARMTH OS：我的 → 通知與聲音 → 聲音與通話）
 
    一頁兩層：
    第一層　角色的聲音（每位角色現在用什麼聲音、可以直接試聽）＋通話／麥克風與聽寫／鈴聲／唱歌／聲音服務 五個入口
@@ -659,7 +659,7 @@
   function ringHTML() {
     var R = RG();
     var h = '';
-    if (!R) return '<div class="gc vempty"><b>鈴聲要在 WARMTH OS 裡設定</b><p>從餘溫的「設定 → 聲音與通話」進來，就能換鈴聲。</p></div>';
+    if (!R) return '<div class="gc vempty"><b>鈴聲要在 WARMTH OS 裡設定</b><p>從餘溫的「我的 → 通知與聲音 → 聲音與通話」進來，就能換鈴聲。</p></div>';
     var st = R.settings(), cur = ring.target === 'out' ? st.outTone : st.inTone;
     if (st.dndSilent && R.inDnd()) h += '<p class="rdnd" role="status">現在是勿擾時段，TA 打來時不會響鈴（叫你起床的電話照響）。</p>';
     h += '<div class="gc rslots" role="radiogroup" aria-label="要換哪一個鈴聲">' +
@@ -689,7 +689,7 @@
       sw('outOn', '打給 TA 時播回鈴', '接通前會響 3 到 6 秒', st.outOn) +
       sw('inOn', 'TA 打來時響鈴', '', st.inOn) +
       sw('vibrate', '來電震動', '有震動馬達的手機才會震（iPhone 的網頁不支援）', st.vibrate) +
-      sw('dndSilent', '勿擾時段不響', '照「設定 › 通知與聲音 › 深夜勿擾」的時段；叫你起床的電話照響', st.dndSilent) +
+      sw('dndSilent', '勿擾時段不響', '照「我的 › 通知與聲音 › 深夜勿擾」的時段；叫你起床的電話照響', st.dndSilent) +
       '<div class="rvol"><span>音量</span><input type="range" min="0" max="100" step="5" data-rvol value="' + Math.round(st.volume * 100) + '" aria-label="鈴聲音量"><output>' + Math.round(st.volume * 100) + '</output></div></div>';
 
     // 角色專屬
@@ -1632,11 +1632,11 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) { stopTest(); stopPlay(); } else refresh(); });
   ['wos:shown', 'wos:uncovered'].forEach(function (type) { document.addEventListener(type, refresh); });
 
-  if (!W || !W.api) { $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>請從 WARMTH OS 打開</b><p>這一頁要從餘溫的「設定 → 聲音與通話」進來。</p></div>'; return; }
+  if (!W || !W.api) { $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>請從 WARMTH OS 打開</b><p>這一頁要從餘溫的「我的 → 通知與聲音 → 聲音與通話」進來。</p></div>'; return; }
   loadCustom();
   load().then(function () {
     renderHub();
     var r = routeOfHash();
     if (r) push(r, { instant: true });
-  }).catch(function () { $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>讀不到設定</b><p>關掉這一頁再打開一次。還是不行的話，從餘溫的「設定 → 聲音與通話」重新進來。</p></div>'; });
+  }).catch(function () { $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>讀不到設定</b><p>關掉這一頁再打開一次。還是不行的話，從餘溫的「我的 → 通知與聲音 → 聲音與通話」重新進來。</p></div>'; });
 })();

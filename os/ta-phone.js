@@ -1181,7 +1181,7 @@
     var busy = !!FD.busy[src];
     return '<button type="button" class="tp-more" data-a="fmore"' + (busy ? ' disabled' : '') + '>' + (busy ? '讀取中…' : '載入更早的貼文') + '</button>';
   }
-  // 朋友圈看不到 TA：照實說是哪一種（拉黑、被封鎖、刪除好友、取消關注、隱藏），帶到黑名單（設定 → 隱私與安全）
+  // 朋友圈看不到 TA：照實說是哪一種（拉黑、被封鎖、刪除好友、取消關注、隱藏），帶到黑名單（我的 → 好友與關係 → 黑名單）
   function feedOff(o) {
     var n = esc(name()), why = o && o.why, t, fix;
     if (why === 'blocked') { t = '你把 ' + n + ' 拉黑了，也勾了「同時隱藏動態與推薦」，所以朋友圈看不到 TA 的貼文。'; fix = '到黑名單可以解除拉黑。'; }
@@ -1190,7 +1190,7 @@
     else if (why === 'unfollow') { t = '你取消關注了 ' + n + '，所以朋友圈看不到 TA 的貼文。'; fix = '到黑名單可以恢復。'; }
     else if (why === 'hidden') { t = '你隱藏了 ' + n + ' 的動態，所以朋友圈看不到 TA 的貼文。'; fix = '到黑名單可以取消隱藏。'; }
     else { t = '朋友圈現在看不到 ' + n + ' 的貼文。'; fix = '到黑名單看看是哪一種限制。'; }
-    return '<div class="tp-noai tp-off" role="status"><b>朋友圈看不到 TA</b><p class="why">' + t + '</p><div class="acts"><button type="button" class="tp-pbtn" data-a="fblock">打開黑名單</button></div><p class="left">' + fix + '（設定 → 隱私與安全 → 黑名單）</p></div>';
+    return '<div class="tp-noai tp-off" role="status"><b>朋友圈看不到 TA</b><p class="why">' + t + '</p><div class="acts"><button type="button" class="tp-pbtn" data-a="fblock">打開黑名單</button></div><p class="left">' + fix + '（我的 → 好友與關係 → 黑名單）</p></div>';
   }
   function momentsBody(r) {
     var go = '<div class="tp-fact"><button type="button" class="tp-pbtn pri wide" data-a="fmoments">在朋友圈打開</button></div>';
@@ -1531,7 +1531,7 @@
     sub = null; paint();
   }
   function goAI(hash) {
-    try { W.go('AI.html' + (hash || '')); } catch (er) { toast(hash ? '到「設定 → AI 服務」的「TA 傳的照片」設定' : '到「設定 → AI 服務」設定'); }
+    try { W.go('AI.html' + (hash || '')); } catch (er) { toast(hash ? '到「我的 → 連線與服務 → AI 設定」的「TA 傳的照片」設定' : '到「我的 → 連線與服務 → AI 設定」設定'); }
   }
   // 「重試」：後端只重寫還是範本的那一塊（AI 寫好的不會被蓋掉），每位角色每天 3 次；寫好就重新讀那一塊
   function regen(block, date) {
@@ -1648,14 +1648,14 @@
     else if (a === 'cday') calPick(b.getAttribute('data-d') || '');
     else if (a === 'creload') { if (CAL) { CAL.err = {}; calNeed(); paint(); } }
     else if (a === 'cdiary') calDiary(b.getAttribute('data-d') || '');
-    else if (a === 'cshare') goPage('Settings.dc.html', '到「設定 → 待辦與行事曆」打開「讓 TA 知道你的行程」');
+    else if (a === 'cshare') goPage('Settings.dc.html', '到「我的 → 聊天與 AI → 待辦與行事曆」打開「讓 TA 知道你的行程」');
     else if (a === 'ftab') { if (FD) { FD.tab = b.getAttribute('data-t') === 'angel' ? 'angel' : 'moments'; if (!FD.d[FD.tab]) feedLoad(FD.tab, false); paint(); } }
     else if (a === 'fmore') { if (FD) feedLoad(FD.tab, true); }
     else if (a === 'freload') { if (FD) { feedLoad(FD.tab, false); paint(); } }
     else if (a === 'fmoments') goPage('Moments.dc.html', '從主畫面打開朋友圈');
     else if (a === 'fangel') openAngel(b.getAttribute('data-id') || '');
     else if (a === 'fpost') openAngel(b.getAttribute('data-id') || '', b.getAttribute('data-p') || '');
-    else if (a === 'fblock') goPage('Blocklist.html', '到「設定 → 隱私與安全 → 黑名單」');
+    else if (a === 'fblock') goPage('Blocklist.html', '到「我的 → 好友與關係 → 黑名單」');
   });
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-f]');

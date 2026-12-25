@@ -1460,6 +1460,18 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - **版面存檔** `warmth.home.layout` 多了 `sc:1`（已經是新桌面）。沒有這個記號的舊存檔第一次打開時整理一次：收起 `OFF`，已移除的功能換成接手的那個，使用者自己排的位置不動。
 - 測試：`node tools/check/desk.test.mjs`、`node tools/check/desk.e2e.mjs`。
 
+## 7bq. 「我的」＝「設定」同一頁（2026-12-25）
+
+- **只有一頁**：`os/Settings.dc.html`（畫面上叫「我的」）。`os/Me.dc.html` 只剩轉址，外殼 `MERGED.Me` 也指過去；舊的 `#分類` 連結照樣認得（`settings-hub.js` 的 `ALIAS`）。
+- **每一類放哪些列**：只看 `os/settings-hub.js` 的 `LAYOUT`。`#st…` 是 React 畫的卡片，`@…` 是 `os/me/*.mjs` 用到才載入的分頁（個人主頁、錢包、好友與關係、桌面與捷徑），其他是列的 `data-wos`。加一列：用 `WarmthMe.line()` 做好、`WarmthMe.place()` 放進去，再把代號寫進 `LAYOUT`。
+- **首頁那幾塊** `os/me/hub.js`：讀真的資料，讀不到顯示「—」。沒登入時名字存在 `warmth.profile`。
+- **字**在 `os/me/text.js`（五種語言，只有這一頁載入）；同一個 key 會蓋過 `os/i18n.js`，長說明的短版寫在這裡。
+- **在線／隱身**收進切換身份的底板（`warmth-os.js` 的 `IDN`），就是 `/api/proactive` 的 `mode`。
+- **震動**：`warmth.settings.vibe === false` 時，`os/bridge.js` 和 `warmth-os.js` 開頭的 `navigator.vibrate` 包裝會擋掉；頁面照常呼叫就好。
+- **畫面裡的指路**一律寫「我的 → 分類 → 項目」，不再寫「設定 → …」（手機系統的設定、ANGEL.NET 自己的設定除外）。
+- 錢包連到商店用 `Store.html#member／#topup／#code／#mine`。
+- 測試：`node tools/check/me-page.e2e.mjs`（可加 390、820、1180 只跑一種大小）。
+
 ## 8. localStorage 一覽
 
 `warmth.quick.chars`、`warmth.quick.cfg`、`warmth.local.quick`（快捷中心：每位角色的備註與簽名、設定、只留在這台的最近操作與浮球位置；見 7ba）

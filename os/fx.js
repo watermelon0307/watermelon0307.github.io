@@ -1,6 +1,6 @@
 /* WARMTH OS 動效庫（每個畫面都會載入）
    漸進模糊景深、邊緣漸進模糊、卡片立體透視、點擊光效、液態玻璃底欄、Cover Flow、專輯取色、共享元素飛行。
-   開關存在 localStorage 的 warmth.fx：朋友圈（moments）、音樂（musicfx）兩個總開關在「設定 → 動效、靈動島與主畫面」，
+   開關存在 localStorage 的 warmth.fx：朋友圈（moments）、音樂（musicfx）兩個總開關在「我的 → 外觀與主題 → 動效與靈動島」，
    個別效果（depth、edge、tilt、light、liquid、coverflow、tint、lyric）預設都開；
    系統「減少動態」或 WARMTH 的省電模式開著時，會動的效果一律不跑，只留靜態的樣子。
    效果只改 translate／scale／filter 這些設計稿沒用到的屬性，或畫在自己的覆蓋層上，不會蓋掉畫面原本的樣式。 */

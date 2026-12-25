@@ -1,4 +1,4 @@
-/* 帳號與安全（os/Account.dc.html；設定 › 帳號與錢包 › 帳號與安全）
+/* 帳號與安全（os/Account.dc.html；我的 › 帳號與安全 › 帳號資料與登入）
    * 帳號名片：名字、遮住的郵箱或手機號（可以按「顯示」）、帳號 ID 前 8 碼、建立日期。
    * 登入方式：郵箱（更換，等待確認的狀態）、手機號（加上、更換、移除；移除前要還有郵箱可以登入）、密碼（設定或更改，規則當場打勾；
      太久沒登入時 Supabase 會要求先收一組驗證碼）、Google（yowen-auth-config.js 有開才出現）。
@@ -302,7 +302,7 @@
   }
 
   function logoutHere() {
-    if (!window.confirm('要退出登入嗎？\n\n這台裝置上的聊天、角色和設定會留在這台；下次用同一個帳號登入就接得上。\n如果這是別人的裝置或共用裝置，建議先到「設定 › 這台裝置與資料 › 清除全部資料」清掉這台的資料。')) return;
+    if (!window.confirm('要退出登入嗎？\n\n這台裝置上的聊天、角色和設定會留在這台；下次用同一個帳號登入就接得上。\n如果這是別人的裝置或共用裝置，建議先到「我的 › 資料與儲存 › 清除全部資料」清掉這台的資料。')) return;
     var done = function () { try { TOP.location.reload(); } catch (e) { /* 略過 */ } };
     if (ID && ID.logout) Promise.resolve(ID.logout()).then(done, done); else done();
   }
@@ -313,12 +313,12 @@
   function openBackups() {
     var L = null; try { L = TOP.__yuwenLocal || null; } catch (e) { L = null; }
     if (L && L.openBackups) { try { L.openBackups(); } catch (er) { toast('打不開備份：' + msgOf(er)); } return; }
-    toast('請從餘溫主畫面打開這一頁（設定 › 這台裝置與資料）');
+    toast('請從餘溫主畫面打開這一頁（我的 › 資料與儲存）');
   }
   function exportData() {
     var L = null; try { L = TOP.__yuwenLocal || null; } catch (e) { L = null; }
     if (L && L.backup) { try { Promise.resolve(L.backup()).catch(function (er) { toast('備份沒有成功：' + msgOf(er)); }); } catch (er) { toast('備份沒有成功：' + msgOf(er)); } return; }
-    toast('請從餘溫主畫面打開這一頁再匯出（設定 › 這台裝置與資料 › 備份到檔案）');
+    toast('請從餘溫主畫面打開這一頁再匯出（我的 › 資料與儲存 › 備份到檔案）');
   }
 
   // ---------- 刪除帳號 ----------
@@ -440,7 +440,7 @@
   function start() {
     var mode = ID && ID.mode;
     if (!ID || typeof ID.provider !== 'function') {
-      stateOnly('請從餘溫裡打開', '帳號與安全要在登入後，從「設定 › 帳號與錢包」打開。');
+      stateOnly('請從餘溫裡打開', '帳號與安全要在登入後，從「我的 › 帳號與安全」打開。');
       return;
     }
     if (mode && mode !== 'supabase') {

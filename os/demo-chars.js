@@ -201,7 +201,7 @@
         inst.npcMsg(id, clip(t.replace(new RegExp('^' + ch.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[：:]\\s*'), ''), 120), true);
       }, function (e) {
         inst.setState(function (s) { return { typing: s.typing === id ? '' : s.typing }; });
-        inst.toastMsg(/設定|provider|模型/.test(String(e && e.message)) ? '要先到「設定 → AI 設定」選好模型，' + ch.name + ' 才會回簡訊' : ch.name + ' 現在沒辦法回簡訊：' + (e && e.message || '連線失敗'));
+        inst.toastMsg(/設定|provider|模型/.test(String(e && e.message)) ? '要先到「我的 → 連線與服務 → AI 設定」選好模型，' + ch.name + ' 才會回簡訊' : ch.name + ' 現在沒辦法回簡訊：' + (e && e.message || '連線失敗'));
       });
     };
     apply(); refreshOn(apply);
@@ -210,38 +210,15 @@
   // ============================================================
   // 我：好友／黑名單＝App 裡的角色；加入、移出黑名單是真的拉黑（保留聊天紀錄）
   // ============================================================
-  W.adapt('Me', function (inst) {
-    if (!W.live || !inst || !inst.state || !Array.isArray(inst.state.people) || inst.__demoChars) return;
-    inst.__demoChars = true;
-    var idOf = {};
-    function apply() {
-      chars().then(function (list) {
-        // 讀不到：名單不動（之前讀到的保留），沒有讀到過就說讀不到
-        if (!list) { if (inst.state.peopleSt !== 'ok') inst.setState({ peopleSt: 'err' }); return; }
-        idOf = {};
-        inst.setState({ peopleSt: 'ok', people: list.map(function (ch, i) {
-          var c = colorsOf(ch), T = { yan: ['#6E6A8A', '#F4F1FA'], bai: ['#F0A868', '#3A2410'], zhou: ['#7FA59B', '#0E2420'] }[keyOf(ch)];
-          idOf[i + 1] = ch.id;
-          return { id: i + 1, cid: ch.id, name: ch.name, mark: lastChar(ch.name), color: T ? T[0] : c.bg, ink: T ? T[1] : c.ink, blocked: !!(ch.data && ch.data.blocked) };
-        }) });
-      });
+  // 名單讀不到回 null（跟「一位都沒有」分開）；block 是真的拉黑／解除，聊天紀錄保留
+  window.WarmthChars = {
+    list: chars, key: keyOf, mark: lastChar, on: refreshOn,
+    color: function (ch) { var c = colorsOf(ch); return { yan: ['#6E6A8A', '#F4F1FA'], bai: ['#F0A868', '#3A2410'], zhou: ['#7FA59B', '#0E2420'] }[keyOf(ch)] || [c.bg, c.ink]; },
+    block: function (ch, on) {
+      return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/block', { body: { on: !!on, keepHistory: true, mode: 'restore' } })
+        .then(function (r) { cache = null; return r; }, function (e) { cache = null; throw e; });
     }
-    // 名單上的按鈕：原本只改畫面，這裡同時真的拉黑／解除
-    var origSet = inst.setState.bind(inst);
-    inst.setState = function (u, cb) {
-      if (u && typeof u === 'object' && Array.isArray(u.people) && Array.isArray(inst.state.people) && u.people.length === inst.state.people.length) {
-        u.people.forEach(function (p, i) {
-          var was = inst.state.people[i];
-          if (was && p.id === was.id && p.blocked !== was.blocked && p.cid) {
-            W.api('/api/characters/' + encodeURIComponent(p.cid) + '/block', { body: { on: !!p.blocked, keepHistory: true, mode: 'restore' } })
-              .then(function () { W.toast && W.toast(p.blocked ? '已把 ' + p.name + ' 加入黑名單' : '已把 ' + p.name + ' 移出黑名單'); }, function (e) { W.toast && W.toast('沒有改成：' + (e && e.message || '連線失敗')); cache = null; apply(); });
-          }
-        });
-      }
-      return origSet(u, cb);
-    };
-    apply(); refreshOn(apply);
-  });
+  };
 
   // ============================================================
   // 時鐘：叫你起床的人＝App 裡的角色；指向已經不在的角色的鬧鐘改成一般鈴聲

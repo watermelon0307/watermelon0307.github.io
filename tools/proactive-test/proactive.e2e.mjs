@@ -319,11 +319,11 @@ async function partUI() {
   const B = await mkChar(p, '夜嵐', '話不多的夜班護理師。', { proactiveDailyCap: 2 });
   const D = await mkChar(p, '<b>粗體</b>小米', '測試名字。', { proactiveCallOff: false });
   await say(p, A, '嗨');
-  // 設定 → 陪伴與聊天 → 誰可以主動找你
+  // 我的 → 聊天與 AI → 誰可以主動找你
   const sf = await page(p, 'Settings.dc.html');
   await sf.click('.sh-cat[data-cat="companion"]'); await sleep(600);
-  const rowTxt = await sf.evaluate(() => { const r = document.querySelector('[data-wos="initpolicy"]'); return r && r.classList.contains('sh-on') ? r.innerText.replace(/\s+/g, ' ') : ''; });
-  ok(/誰可以主動找你/.test(rowTxt) && /都可以/.test(rowTxt) && /3 位角色/.test(rowTxt), '設定 → 陪伴與聊天 有「誰可以主動找你」，寫著現在的選擇和幾位角色', rowTxt);
+  const rowTxt = await sf.evaluate(() => { const r = document.querySelector('[data-wos="initpolicy"]'); return r && r.offsetParent ? r.innerText.replace(/\s+/g, ' ') : ''; });
+  ok(/誰可以主動找你/.test(rowTxt) && /都可以/.test(rowTxt) && /3 位角色/.test(rowTxt), '我的 → 聊天與 AI 有「誰可以主動找你」，寫著現在的選擇和幾位角色', rowTxt);
   await shot(p, 'settings-row');
   await sf.click('[data-wos="initpolicy"]');
   const fr = await waitFrame(p, 'Proactive.html'); await sleep(1500);

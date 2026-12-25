@@ -56,11 +56,11 @@ const startup=[
   'os/fonts/cormorant-garamond-300.woff2', 'os/fonts/cormorant-garamond-400.woff2', 'os/fonts/jost-300.woff2', 'os/fonts/jost-400.woff2',
   'os/fonts/jost-500.woff2',
 
-  'os/badge.js', 'os/bond.js', 'os/char-alts.js', 'os/char-gone.js',
+  'os/bond.js', 'os/char-alts.js', 'os/char-gone.js',
   'os/chat-vfx.js', 'os/chat-visit.css', 'os/chat-visit.js',
   'os/douyin-together.js', 'os/emoji-art.js', 'os/emoji.js', 'os/friends.js',
   'os/ja-reading.js', 'os/lumina/lumina-icon-256.webp',
-  'os/me-avatar.js', 'os/meituan-agent.js', 'os/pet.js', 'os/pinch-view.js',
+  'os/meituan-agent.js', 'os/pet.js', 'os/pinch-view.js',
   'os/screen-chat.js', 'os/shop-agent.js', 'os/snoop.js', 'os/stk-plus.js',
   'os/together.js', 'os/vn.js', 'os/write-style.css', 'os/write-style.js',
   'os/wx-liquid.css', 'os/wx-liquid.js', 'os/wx-manage.js', 'os/wx-themes.js',

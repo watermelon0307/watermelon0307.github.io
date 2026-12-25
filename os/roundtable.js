@@ -301,7 +301,7 @@
   /** 大廳用的一行小膠囊：不搶主視覺，點了看說明 */
   function demoPill() { return '<button type="button" class="rt-demo-pill" data-a="demo-info"><i aria-hidden="true"></i>示範模式<span>' + (S.live ? '設定 AI' : '了解更多') + '</span>' + ic('arrow') + '</button>'; }
   function demoSheet() {
-    openSheet(sheetHead('示範模式', 'DEMO MODE') + '<div class="rt-sh-b"><p class="rt-sh-p">還沒有設定 AI，所以會議照一段原創的示範腳本進行：主題固定為「' + esc(D.DEMO.topic) + '」，形式是哲學沙龍；發言者是你邀請的角色，觀點圖與會議成果也都會完整生成。</p><p class="rt-sh-p sm">到「設定 → AI 與語音」接上自己的模型之後，就能自由出題、選擇形式，每位角色也會用自己的人設即時發言。</p>' +
+    openSheet(sheetHead('示範模式', 'DEMO MODE') + '<div class="rt-sh-b"><p class="rt-sh-p">還沒有設定 AI，所以會議照一段原創的示範腳本進行：主題固定為「' + esc(D.DEMO.topic) + '」，形式是哲學沙龍；發言者是你邀請的角色，觀點圖與會議成果也都會完整生成。</p><p class="rt-sh-p sm">到「我的 → 連線與服務 → AI 設定」接上自己的模型之後，就能自由出題、選擇形式，每位角色也會用自己的人設即時發言。</p>' +
       '<div class="rt-sh-row"><button type="button" class="rt-btn" data-a="sheet-close">知道了</button>' + (S.live ? '<button type="button" class="rt-btn p" data-a="go-ai">去設定 AI</button>' : '') + '</div></div>');
   }
   function emptyTranscript(msg) { return '<div class="rt-txempty"><p>' + esc(msg || '發言會一則一則記在這裡。') + '</p><i aria-hidden="true"></i></div>'; }

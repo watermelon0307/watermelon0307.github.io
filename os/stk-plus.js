@@ -700,7 +700,7 @@
         '<label class="xp-field"><span class="sr">搜尋</span><input data-q placeholder="搜尋名字或用途" autocomplete="off"></label>' +
         '<div class="sp-grid" data-grid></div>' +
         '<div class="sp-selbar" data-selbar hidden><span data-seln></span><button type="button" class="xp-b2" data-x="selall">全選</button><button type="button" class="xp-go" data-x="moveto">移到分類…</button></div>' +
-        '<p class="xp-note">存在這台裝置的聊天資料庫（瀏覽器），會跟聊天記錄一起寫進「設定 → 備份到檔案」，換手機時用備份還原。<span data-keep></span></p></div>', '我的表情包');
+        '<p class="xp-note">存在這台裝置的聊天資料庫（瀏覽器），會跟聊天記錄一起寫進「我的 → 資料與儲存 → 備份到檔案」，換手機時用備份還原。<span data-keep></span></p></div>', '我的表情包');
       mgr.addEventListener('click', function (e) {
         var b = e.target.closest('[data-x],[data-id]');
         if (!b) return;

@@ -2163,7 +2163,7 @@ class Component extends DCLogic {
     if (r) this.taAsk(r.mode, Object.assign({}, r.opt, { auto: false }));
     else this.liveComment(true);
   }
-  aiFix() { try { window.WOS.go('AI.html'); } catch (e) { this.flash('到「設定 → AI 設定」選一個模型'); } }
+  aiFix() { try { window.WOS.go('AI.html'); } catch (e) { this.flash('到「我的 → 連線與服務 → AI 設定」選一個模型'); } }
   // 給 TA 挑的候選：曲庫裡真的有、放得出來、不是正在放的
   liveCands(ids, n) {
     const s = this.state, out = [];

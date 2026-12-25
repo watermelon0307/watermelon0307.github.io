@@ -857,7 +857,7 @@
     }
     if (!rom) {
       var rt = rateFor(c);
-      h += '<p class="dr-note">' + (rt.minor ? esc(c.name) + '未滿 18 歲：夢裡只寫友情、冒險和陪伴。' : rt.could ? '戀愛向的 AU（契約戀人、久別重逢）要先確認你已滿 18（設定 › 18+ 模式）。' : rt.userMinor ? '夢裡只寫友情、冒險和陪伴。' : '') + '</p>';
+      h += '<p class="dr-note">' + (rt.minor ? esc(c.name) + '未滿 18 歲：夢裡只寫友情、冒險和陪伴。' : rt.could ? '戀愛向的 AU（契約戀人、久別重逢）要先確認你已滿 18（我的 › 聊天與 AI › 18+ 模式）。' : rt.userMinor ? '夢裡只寫友情、冒險和陪伴。' : '') + '</p>';
     }
     return h;
   }
@@ -915,7 +915,7 @@
     var rt = rateFor(c), t;
     if (rt.level === 'adult') t = '<b>18+ 模式</b>開著：這場夢照你的用詞與描寫設定寫（只限成年人之間）。';
     else if (rt.level === 'romance') t = '<b>戀愛向</b>：可以有心動和戀人之間的相處，親密場景轉場帶過。';
-    else t = '<b>一般向</b>：夢裡寫友情、冒險、陪伴與信任。' + (rt.could ? '想做戀愛向的夢，要先確認你已滿 18（設定 › 18+ 模式）。' : '');
+    else t = '<b>一般向</b>：夢裡寫友情、冒險、陪伴與信任。' + (rt.could ? '想做戀愛向的夢，要先確認你已滿 18（我的 › 聊天與 AI › 18+ 模式）。' : '');
     if (rt.minor) t += esc(c.name) + '未滿 18 歲：不寫任何戀愛或親密內容。';
     return '<div class="dr-info"><h3>' + ic + '內容分級</h3><p>' + t + '</p></div>';
   }

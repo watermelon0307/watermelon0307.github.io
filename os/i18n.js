@@ -13,6 +13,7 @@
  */
 (function (root) {
   'use strict';
+  if (root && root.document && root.WarmthI18n) return;   // 模組也會載這支：留著第一份，頁面自己補的字才不會不見
   var KEY = 'warmth.lang';
   var LANGS = [
     { code: 'zh-Hans', label: '简体中文' },
@@ -699,9 +700,9 @@
     'common.back':        { 'zh-Hant': '返回', 'zh-Hans': '返回', ja: '戻る', ko: '뒤로', en: 'Back' },
     'nav.home':           { 'zh-Hant': '首頁', 'zh-Hans': '首页', ja: 'ホーム', ko: '홈', en: 'Home' },
     'nav.chat':           { 'zh-Hant': '聊天', 'zh-Hans': '聊天', ja: 'チャット', ko: '채팅', en: 'Chat' },
-    'nav.settings':       { 'zh-Hant': '設定', 'zh-Hans': '设置', ja: '設定', ko: '설정', en: 'Settings' },
+    'nav.settings':       { 'zh-Hant': '我的', 'zh-Hans': '我的', ja: 'マイ', ko: '나', en: 'Me' },
     'nav.me':             { 'zh-Hant': '我的', 'zh-Hans': '我的', ja: 'マイ', ko: '나', en: 'Me' },
-    // 系統配色（設定 → 外觀與主題；os/settings-hub.js）
+    // 系統配色（我的 → 外觀與主題；os/settings-hub.js）
     'tone.title':         { 'zh-Hant': '系統配色', 'zh-Hans': '系统配色', ja: 'システムカラー', ko: '시스템 색상', en: 'System colors' },
     'tone.sub':           { 'zh-Hant': '整個 App 一起換；照片、頭像、封面維持原色', 'zh-Hans': '整个 App 一起换；照片、头像、封面保持原色', ja: 'アプリ全体の配色が変わります。写真・アイコン・カバーはそのまま', ko: '앱 전체 색상이 바뀝니다. 사진·프로필·커버는 그대로', en: 'Changes the whole app; photos, avatars and covers keep their colors' },
     'tone.animeglass': {"zh-Hant":"Anime Glass","zh-Hans":"Anime Glass","ja":"Anime Glass","ko":"Anime Glass","en":"Anime Glass"},
@@ -829,13 +830,13 @@
     'set.cat.look.s':     { 'zh-Hant': '介面工作室、系統配色、裝扮、動效', 'zh-Hans': '界面工作室、系统配色、装扮、动效', ja: '工房、システムカラー、着せ替え、動き', ko: '스튜디오, 시스템 색상, 꾸미기, 모션', en: 'Studio, colors, dress-up, motion' },
     'set.cat.notify':     { 'zh-Hant': '通知與聲音', 'zh-Hans': '通知与声音', ja: '通知とサウンド', ko: '알림과 소리', en: 'Notifications & Sound' },
     'set.cat.notify.s':   { 'zh-Hant': '訊息通知、通知預覽、深夜勿擾、鈴聲', 'zh-Hans': '消息通知、通知预览、深夜勿扰、铃声', ja: 'メッセージ通知、おやすみ、着信音', ko: '메시지 알림, 방해 금지, 벨소리', en: 'Alerts, quiet hours, ringtone' },
-    'set.cat.companion':  { 'zh-Hant': '陪伴與聊天', 'zh-Hans': '陪伴与聊天', ja: 'つながりとチャット', ko: '함께하기와 채팅', en: 'Companions & Chat' },
+    'set.cat.companion': { 'zh-Hant': '聊天與 AI', 'zh-Hans': '聊天与 AI', ja: 'チャットと AI', ko: '채팅과 AI', en: 'Chat & AI' },
     'set.cat.companion.s': { 'zh-Hant': '誰可以主動找你、回覆長度、用語、黑名單', 'zh-Hans': '谁可以主动找你、回复长度、用语、黑名单', ja: '自分から連絡してくる相手、返信の長さ、言葉づかい、ブロック', ko: '먼저 연락할 수 있는 캐릭터, 답장 길이, 말투, 차단 목록', en: 'Who can reach out, reply length, wording, blocklist' },
-    'set.cat.account':    { 'zh-Hant': '帳號與錢包', 'zh-Hans': '账号与钱包', ja: 'アカウントとウォレット', ko: '계정과 지갑', en: 'Account & Wallet' },
+    'set.cat.account': { 'zh-Hant': '帳號與安全', 'zh-Hans': '账号与安全', ja: 'アカウントと安全', ko: '계정과 보안', en: 'Account & security' },
     'set.cat.account.s':  { 'zh-Hant': '帳號與身分、雲端存檔、會員、語言', 'zh-Hans': '账号与身分、云端存档、会员、语言', ja: 'ID、クラウドセーブ、会員、言語', ko: '프로필, 클라우드 저장, 언어', en: 'Identities, cloud save, language' },
     'set.cat.service':    { 'zh-Hant': '連線與服務', 'zh-Hans': '连线与服务', ja: '接続とサービス', ko: '연결과 서비스', en: 'Connections & Services' },
     'set.cat.service.s':  { 'zh-Hant': 'AI 服務、外部服務、網易雲、診斷', 'zh-Hans': 'AI 服务、外部服务、网易云、诊断', ja: 'AI、外部サービス、NetEase、診断', ko: 'AI, 외부 서비스, 넷이즈, 진단', en: 'AI, external services, diagnostics' },
-    'set.cat.device':     { 'zh-Hant': '這台裝置與資料', 'zh-Hans': '这台设备与数据', ja: 'この端末とデータ', ko: '이 기기와 데이터', en: 'This Device & Data' },
+    'set.cat.device': { 'zh-Hant': '資料與儲存', 'zh-Hans': '数据与存储', ja: 'データと保存', ko: '데이터와 저장', en: 'Data & storage' },
     'set.cat.device.s':   { 'zh-Hant': '加入主畫面、這台手機、備份與還原', 'zh-Hans': '添加到主屏幕、这台手机、备份与还原', ja: 'ホーム画面、この端末、バックアップ', ko: '홈 화면, 이 기기, 백업과 복원', en: 'Home Screen, device, backup' },
     'set.cat.help':       { 'zh-Hant': '幫助與關於', 'zh-Hans': '帮助与关于', ja: 'ヘルプと情報', ko: '도움말과 정보', en: 'Help & About' },
     'set.cat.help.s':     { 'zh-Hant': '問題回報、公告與更新、關於與安全', 'zh-Hans': '问题反馈、公告与更新、关于与安全', ja: '不具合の報告、お知らせ、情報', ko: '문제 신고, 공지, 정보와 보안', en: 'Report a problem, news, about' },

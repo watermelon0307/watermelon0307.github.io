@@ -194,7 +194,7 @@
   function costLine() {
     var c = $('.bl-cost'); if (!c) return;
     if (S.inf && S.inf.ready) c.textContent = '由你目前的 AI 配色。' + window.YWMaker.costText(300, false, S.inf);
-    else c.textContent = '還沒接上 AI，現在用關鍵字配色：認得常見的顏色、玻璃、漸變，也認得郵票、撕紙、雲朵這些造型。到「設定 › 連線與服務」接上後，就能照整句話來配。';
+    else c.textContent = '還沒接上 AI，現在用關鍵字配色：認得常見的顏色、玻璃、漸變，也認得郵票、撕紙、雲朵這些造型。到「我的 › 連線與服務」接上後，就能照整句話來配。';
   }
   function apply() {
     var rec = { b: S.b, s: S.s, n: S.n || '我的氣泡' }, ok = false;

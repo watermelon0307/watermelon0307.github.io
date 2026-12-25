@@ -548,7 +548,7 @@
     var h = '', c = S.cond, nC = condCount(c);
     if (nC) h += '<div class="hb-conds">' + condChips(c, true) + '<button class="hb-clear" data-a="cond-clear">全部清除</button><button class="hb-clear" data-a="save-search">' + ic('star') + ' 存成我的理想角色</button></div>';
     if (S.ai) h += '<div class="hb-aiexp">' + ic('spark') + ' <b>我理解成：</b>' + esc(S.ai.exp || '') + '<span class="src">' + (S.ai.src === 'ai' ? '由你設定的 AI 模型解析' : '本機解析（AI 沒有回應，改用關鍵字理解）') + '・可以在下面繼續說，例如「這些都太冷淡了」</span></div>';
-    if (c.blocked && c.blocked.length) h += '<div class="hb-warn">「' + esc(c.blocked.join('、')) + '」是戀愛向的關係，要成年才能搜尋。' + (S.gateOk ? '在「設定 → 個人資料」確認年齡後就能用。' : '') + '</div>';
+    if (c.blocked && c.blocked.length) h += '<div class="hb-warn">「' + esc(c.blocked.join('、')) + '」是戀愛向的關係，要成年才能搜尋。' + (S.gateOk ? '在「我的 → 帳號與安全」確認年齡後就能用。' : '') + '</div>';
     if (loading()) return h + loader('正在找…') + skel(6);
     var groups = workGroups(S.cat);
     if (groups && groups.size) {

@@ -944,7 +944,7 @@ html.calm .tbrand .tb-line, html.calm .tbrand .tb-tag span { filter: none !impor
      沒登入：播完開場顯示登入（郵箱驗證碼或密碼，和主程式同一個 Supabase 帳號，登入後主程式直接認得）→ 名字與頭像 → WARMTH OS。
      正式模式只有真的能用的登入方式：郵箱驗證碼、密碼（忘記密碼用郵箱驗證碼重設）；手機號、微信、QQ 標示「即將開放」，不會假裝登入。
      名字與頭像填好（按「完成」）就淡進 WARMTH OS：歡迎卡、「進入餘溫」與穿越動畫在 OS 的開場層接著播，穿越結束手機主畫面浮上來。
-     AI 在 WARMTH OS 的「設定 › AI 與語音」設定，這裡不重複問。
+     AI 在 WARMTH OS 的「我的 › 連線與服務 › AI 設定」設定，這裡不重複問。
      ?demo＝看原型完整的流程（本機示範登入、AI 連結與桌面）；?settings＝打開開場設定；?next＝進入後回到哪一頁（只接受站內路徑）。 -->
 <script src="../yowen-auth-config.js"></script>
 <script src="../yw-visit.js" defer></script>
@@ -1256,7 +1256,7 @@ html:not(.phone-on) #auth .auth-mseg [data-am="phone"] { display: none; }
             <p class="error" id="pwError" role="alert"></p>
             <button class="cta" id="pwGo" type="submit"><span class="cta-label">登入</span><i class="spin" aria-hidden="true"></i></button>
             <p class="resend-row"><button type="button" class="link" id="forgotLink">忘記密碼？</button></p>
-            <p class="auth-hint">還沒設定過密碼？先用郵箱驗證碼登入，之後在「設定 › 帳號與錢包 › 帳號與安全」設定。</p>
+            <p class="auth-hint">還沒設定過密碼？先用郵箱驗證碼登入，之後在「我的 › 帳號與安全 › 帳號資料與登入」設定。</p>
           </form>
           <form class="pane pw-only" id="pane-forgot" data-pane="forgot" aria-label="忘記密碼" novalidate>
             <p class="pane-title">重設密碼</p>

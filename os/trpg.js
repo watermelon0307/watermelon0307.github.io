@@ -33,13 +33,13 @@
   function fmtTime(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
   // ═════════════════════ AI 連線狀態 ═════════════════════
-  // AI 主持人要兩件事都成立才會真的用 AI 寫：從餘溫裡打開（W.live），而且「設定 → AI 設定」選了真的模型（不是示範模式）。
+  // AI 主持人要兩件事都成立才會真的用 AI 寫：從餘溫裡打開（W.live），而且「我的 → 連線與服務 → AI 設定」選了真的模型（不是示範模式）。
   // 和桌遊俱樂部、論壇一樣先問 /api/providers；沒連上就明白說出來，不偷偷改成書本模式。
   // state：unknown 確認中｜ai 已連上｜demo 還沒設定 AI｜offline 單獨打開的頁面｜err 確認不到
   var AIE = { state: W.live ? 'unknown' : 'offline', model: '', job: null };
   var AI_MSG = {
     offline: '現在是單獨打開的頁面，連不上 AI。要從餘溫主畫面打開跑團大廳，AI 主持人才能用。',
-    demo: '還沒設定 AI（示範模式）。到「設定 → AI 設定」選一個模型，主持人才會用 AI 寫。',
+    demo: '還沒設定 AI（示範模式）。到「我的 → 連線與服務 → AI 設定」選一個模型，主持人才會用 AI 寫。',
     err: '確認不到你的 AI 設定，等一下再試一次。',
     unknown: '正在確認 AI 設定……'
   };

@@ -54,8 +54,8 @@
   var bumpT = 0, bumpFn = null;
   function bump() { if (bumpT || !bumpFn) return; bumpT = setTimeout(function () { bumpT = 0; try { bumpFn(); } catch (e) { /* 略過 */ } }, 50); }
   var WHY = {
-    novoice: 'TA 的聲音不是 ElevenLabs 的聲音，唱不出來。到「設定 → 聲音與通話」幫 TA 換一個 ElevenLabs 的聲音就能唱',
-    nokey: '還沒有 ElevenLabs 金鑰，唱不出來。到「設定 → 聲音與通話 → 聲音服務」連接 ElevenLabs 就能唱',
+    novoice: 'TA 的聲音不是 ElevenLabs 的聲音，唱不出來。到「我的 → 通知與聲音 → 聲音與通話」幫 TA 換一個 ElevenLabs 的聲音就能唱',
+    nokey: '還沒有 ElevenLabs 金鑰，唱不出來。到「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」連接 ElevenLabs 就能唱',
     model: '你的 ElevenLabs 帳號不能用 eleven_v3（清唱要用它）',
     quota: 'ElevenLabs 的額度不夠了',
     auth: 'ElevenLabs 金鑰不對或過期了',

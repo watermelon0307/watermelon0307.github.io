@@ -7,14 +7,14 @@
    - TA 打來的電話（call 事件）：打開時向 /api/calls/:id 確認，接了、拒接的拿掉，沒接的寫「未接來電」。
    - TA 在聊天裡幫你加的待辦（關閉預覽不儲存標題、時間，完成或刪除後移除。後端 refresh todos 事件 → POST /api/todos/query，只算 TA 建的、這台裝置開始記錄之後的）。
    - 計時器時間到（靈動島的計時器，時鐘不在畫面上時）。
-   「訊息通知」關掉時不記訊息、來電、待辦（設定 › 通知與聲音）。
+   「訊息通知」關掉時不記訊息、來電、待辦（我的 › 通知與聲音）。
    存在 localStorage「warmth.local.notify.v1」＝{ v:1, list:[…], dropped, todoAt }：
    yw-idn.js 會依身分自動分開；warmth.local.* 不進雲端存檔（只屬於這台裝置）。最多 100 則，滿了拿掉最舊的並在畫面上說拿掉幾則
    （訊息本身還在聊天裡）；存不進去（空間滿了）也照實說。讀不懂的舊資料先另存 .bak。
 
    控制中心只放真的有作用、顯示真實狀態的開關：
    - 暫停所有自主活動：跟「誰可以主動找你」同一支 GET／PUT /api/autonomy/pause（後端存 yw:pauseAll），不是另一份。
-   - 深夜勿擾：warmth.settings 的 dnd（YWPreferences，跟設定 › 通知與聲音、來電鈴聲、推播排程同一份）。
+   - 深夜勿擾：warmth.settings 的 dnd（YWPreferences，跟我的 › 通知與聲音、來電鈴聲、推播排程同一份）。
    - 主題：WarmthOS.setTheme（跟「動效、靈動島與開場」同一份）。
 
    打開：主畫面最上面的通知小膠囊（os/statusbar.js）、從主畫面頂端往下拉（左邊＝通知、右邊＝控制中心）、靈動島往下滑。

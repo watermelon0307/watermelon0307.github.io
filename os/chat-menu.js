@@ -770,7 +770,7 @@
         if (sub && target === 'zh-Hant') { result = String(sub); me.querySelector('.xm-tr').textContent = result; return; }   // 已經有中文字幕：不用再花一次翻譯
         noAI().then(function (mock) {
           if (!active()) return;
-          if (mock) { me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
+          if (mock) { me.querySelector('.xm-tr').innerHTML = '<span class="xm-wait">翻譯要用 AI。目前還沒設定 AI，到「我的 → 連線與服務 → AI 設定」設好就能翻譯。</span>'; return; }
           return api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣、表情符號與口語感。只輸出譯文，不要解釋，不要加引號。', prompt: Array.from(txt).slice(0, 2000).join(''), maxTokens: 900 } }).then(function (r) {
             if (!active()) return;
             result = String(r && r.text || '').trim();
@@ -800,7 +800,7 @@
     var bannerOff = false; try { bannerOff = sessionStorage.getItem('xm.banner.off') === '1'; } catch (e) { bannerOff = false; }
     banner.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ban]'); if (!b) return;
-      if (b.getAttribute('data-ban') === 'go') { try { W.go('AI.html'); } catch (er) { flash('到「設定 → AI 服務」設定'); } }
+      if (b.getAttribute('data-ban') === 'go') { try { W.go('AI.html'); } catch (er) { flash('到「我的 → 連線與服務 → AI 設定」設定'); } }
       else { bannerOff = true; banner.hidden = true; try { sessionStorage.setItem('xm.banner.off', '1'); } catch (er) { /* 略過 */ } }
     });
     function checkBanner() {
@@ -896,7 +896,7 @@
             (window.YWWriteStyle ? '<div class="xm-sec">文風<em>' + esc(styleLine(who, draft.mode)) + '</em></div><div class="xm-row"><button type="button" class="xm-btn" data-xm="style">文風設定…</button></div>' : '') +
             '<div class="xm-sec">TA 用哪個模型</div>' +
             (list.length ? '<label class="xm-fld"><select data-in="prov">' + [['', '跟著預設（' + ((list.filter(function (x) { return x.id === pr.defaultId; })[0] || {}).name || '預設') + '）']].concat(unavailable, list.map(function (x) { return [x.id, (x.name || 'AI') + ' · ' + (x.model || '')]; })).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === draft.prov ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'
-              : '<p class="xm-wait">還沒有設定任何 AI。到「設定 → AI 服務」新增後就能讓 TA 用指定的模型。</p>') +
+              : '<p class="xm-wait">還沒有設定任何 AI。到「我的 → 連線與服務 → AI 設定」新增後就能讓 TA 用指定的模型。</p>') +
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">長對話節錄<em>閒聊時保留最近十段，較早文字超過八千字才節錄長文首尾。原始紀錄不變。</em></div>' + chips('compact', [['off','完整'],['on','節錄']], draft.compact) +
             '<div class="xm-sec">連發<em>' + (draft.burst === 'manual' ? '你傳完幾則按「說完了」，TA 才一起回' : draft.burst === 'off' ? '你每傳一則 TA 就回一則' : 'TA 看你最後一句像不像說完了、還在不在打字，自動決定等多久再一起回') + '</em></div>' + chips('burst', [['auto', '自動判斷'], ['manual', '按「說完了」才回'], ['off', '每則都回']], draft.burst) +
@@ -907,7 +907,7 @@
             '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去。你說「記住這件事」會先出一張卡問你' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來。你說「記住這件事」會先出一張卡問你' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
             '<div class="xm-row"><button type="button" class="xm-btn" data-xm="memfile">記憶檔案</button><button type="button" class="xm-btn" data-xm="memsum">整理過去的聊天</button></div>' +
             (inst.__chapters ? '<div class="xm-sec">章節<em>聊得很長時把前面收成一章：TA 不再重讀原文，改成每一輪帶著一段提要</em></div><div class="xm-row"><button type="button" class="xm-btn" data-xm="chapters">看章節、封一章</button></div>' : '') +
-            '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
+            '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「我的 → 聊天與 AI」。</em></div>' +
             chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
             (inst.__voiceKeep ? '<div class="xm-sec">你傳的語音<em>' + (draft.vkeep === 'on' ? '錄音留在這台裝置，點一下就能重聽。給 TA 的還是文字' : '送出後只留文字，不存錄音') + '。所有聊天共用這個設定</em></div>' + chips('vkeep', [['on', '保留原聲'], ['off', '只留文字']], draft.vkeep) : '') +
             '<div class="xm-sec">聊天主題<em>這間聊天室的背景、氣泡和配色</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="look">打開快速美化 ›</button></div>' +
@@ -1046,7 +1046,7 @@
     inst.__unfriendChar = function (who) {
       var c = chOf(who); if (!c) { flash('這段聊天還沒有接上'); return; }
       if (relOf(c).unfriend) { relPost(c, { unfriend: false }).then(function (res) { merge(who, c, res); flash('把 ' + c.name + ' 加回好友了'); }, function (e) { flash('沒有成功：' + e.message); }); return; }
-      confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你、不會回你的訊息，消息列表裡也看不到 TA；聊天紀錄和記憶都留著。想再聊天，到「設定 → 黑名單管理」或 TA 的資料卡「更多管理」按「加回好友」。', '刪除好友', true, function () {
+      confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你、不會回你的訊息，消息列表裡也看不到 TA；聊天紀錄和記憶都留著。想再聊天，到「我的 → 好友與關係 → 黑名單」或 TA 的資料卡「更多管理」按「加回好友」。', '刪除好友', true, function () {
         relPost(c, { unfriend: true }).then(function (res) { merge(who, c, res); flash('已刪除好友'); try { inst.setState({ view: 'inbox', prof: false }); } catch (e) { /* 略過 */ } }, function (e) { flash('沒有成功：' + e.message); });
       });
     };
@@ -1066,7 +1066,7 @@
           '<div class="xm-sec">限制互動<em>關掉的項目 TA 就做不到</em></div>' +
           tg('r_dm', '私聊', '關掉：你傳的訊息 TA 不回', rs.dm !== false) + tg('r_voice', '通話', '關掉：不接聽、也不會打給你', rs.voice !== false) +
           tg('r_group', '群組', '關掉：TA 不在群組裡發言', rs.group !== false) + tg('r_proactive', '主動訊息', '關掉：TA 不會主動來找你', rs.proactive !== false) +
-          '<div class="xm-sec">動態與名單</div>' + tg('unfollow', '取消關注', '看不到 TA 的朋友圈動態', r.unfollow) + tg('hidden', '隱藏角色', '從聊天列表和推薦裡藏起來（到「設定 → 黑名單管理」可以找回）', r.hidden) +
+          '<div class="xm-sec">動態與名單</div>' + tg('unfollow', '取消關注', '看不到 TA 的朋友圈動態', r.unfollow) + tg('hidden', '隱藏角色', '從聊天列表和推薦裡藏起來（到「我的 → 好友與關係 → 黑名單」可以找回）', r.hidden) +
           '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="unfriend">刪除好友</button><button type="button" class="xm-btn" data-xm="reset">重置關係</button></div>' +
           '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="wipe">刪除聊天</button><button type="button" class="xm-btn bad" data-xm="blk">' + (blk ? '解除拉黑' : '拉黑 TA') + '</button></div>' +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">完成</button></div>';

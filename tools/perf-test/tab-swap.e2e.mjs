@@ -60,9 +60,9 @@ async function run(width) {
     const frame=async name=>(await page.locator('.wos-win[data-page="'+name+'"] iframe').elementHandle()).contentFrame();
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.WarmthOS?.homeReady);
-    await page.evaluate(()=>WarmthOS.nav('Me.dc.html'));
-    await active('Me');
-    const me=await frame('Me');
+    await page.evaluate(()=>WarmthOS.nav('Settings.dc.html'));
+    await active('Settings');
+    const me=await frame('Settings');
     const anchor=me.locator('[href="Forum.dc.html"]');
     await anchor.evaluate(a=>a.addEventListener('click',event=>{
       if (!event.isTrusted) return;
@@ -92,8 +92,8 @@ async function run(width) {
     await forum.locator('#athome button[aria-label="搜尋"]').click();
     await forum.waitForFunction(()=>document.activeElement?.id==='atq');
     // Both directions must preserve the actual documents when already warm.
-    await swap('Me.dc.html');await active('Me');
-    assert.equal(await frame('Me'),me);
+    await swap('Settings.dc.html');await active('Settings');
+    assert.equal(await frame('Settings'),me);
     await swap('Forum.dc.html');await active('Forum');
     assert.equal(await frame('Forum'),forum);
     // Hold a real read, cancel this swap, then deliver a stale signal.

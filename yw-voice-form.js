@@ -123,7 +123,7 @@
 
   window.__ywVoiceForm = { get dirty() { return { ...dirty }; }, ensure };
   // 這張補充卡只屬於舊版的角色編輯頁（#/character/new、#/character/:id/edit）。WARMTH OS 不再開那一頁
-  //（聲音都在「設定 → 聲音與通話」設定），所以不在那一頁時什麼都不做：不包 fetch、不掃畫面。
+  //（聲音都在「我的 → 通知與聲音 → 聲音與通話」設定），所以不在那一頁時什麼都不做：不包 fetch、不掃畫面。
   const tick = () => { if (!isEditorPage()) return; wrapFetch(); ensure(); };
   const mo = new MutationObserver(tick);
   mo.observe(document.documentElement, { childList: true, subtree: true });

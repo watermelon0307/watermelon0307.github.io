@@ -41,7 +41,7 @@
   var HOW = '（在服務那台電腦執行 sudo warmth-sing url 可以看到要填的網址）';
   function bad(msg, code) { var e = new Error(msg); e.code = code || 'bad'; return e; }
   function urlProblem(u) {
-    if (!u) return '還沒填唱歌服務的網址：到「設定 → 連線與服務 → 唱歌服務」填。';
+    if (!u) return '還沒填唱歌服務的網址：到「我的 → 連線與服務 → 唱歌服務」填。';
     var p; try { p = new URL(u); } catch (e) { return '網址的格式不對，應該像 https://你的電腦.xxxx.ts.net/sing' + HOW; }
     if (!/^https?:$/.test(p.protocol)) return '網址要是 https:// 開頭' + HOW;
     var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(p.hostname);
@@ -53,7 +53,7 @@
   }
   function fromStatus(st, data, path) {
     var m = data && typeof data === 'object' && typeof data.error === 'string' ? data.error : '';
-    if (st === 401) return bad('服務密碼不對：到「設定 → 連線與服務 → 唱歌服務」重新填。忘了的話，在服務那台電腦執行 sudo warmth-sing password --show 看。', 'auth');
+    if (st === 401) return bad('服務密碼不對：到「我的 → 連線與服務 → 唱歌服務」重新填。忘了的話，在服務那台電腦執行 sudo warmth-sing password --show 看。', 'auth');
     if (m) return bad(m, st === 404 ? 'notfound' : st === 409 ? 'busy' : 'srv');
     if (st === 404) return bad(/^\/health/.test(path) ? '這個網址有回應，但不是唱歌服務。網址最後應該是 /sing' + HOW : '唱歌服務找不到這個東西（可能已經被刪掉了）。', 'notfound');
     if (st === 502 || st === 503 || st === 504) return bad('連到那台電腦了，但唱歌服務沒有在跑：在那台電腦執行 sudo warmth-sing start（或 sudo warmth-sing status 看看）。', 'down');
@@ -67,7 +67,7 @@
     o = o || {};
     var c = o.cfg || cfg(), prob = urlProblem(c.url);
     if (prob) return Promise.reject(bad(prob, 'url'));
-    if (!c.token) return Promise.reject(bad('還沒填服務密碼：到「設定 → 連線與服務 → 唱歌服務」填。', 'auth'));
+    if (!c.token) return Promise.reject(bad('還沒填服務密碼：到「我的 → 連線與服務 → 唱歌服務」填。', 'auth'));
     return new Promise(function (res, rej) {
       var x = new XMLHttpRequest(), done = false;
       function fin(f, v) { if (done) return; done = true; if (o.signal) o.signal.removeEventListener('abort', ab); f(v); }

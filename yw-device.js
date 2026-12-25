@@ -637,7 +637,7 @@
     }
     function nativeCall(name, fn, args) {
       var p = nativePlugin(name);
-      if (!p || typeof p[fn] !== "function") return Promise.resolve(fail("unsupported", "這一版 App 還沒有這個功能，請更新 App（「設定 → 這台手機」有怎麼更新）"));
+      if (!p || typeof p[fn] !== "function") return Promise.resolve(fail("unsupported", "這一版 App 還沒有這個功能，請更新 App（「我的 → 帳號與安全 → 這台手機」有怎麼更新）"));
       return Promise.resolve().then(function () { return p[fn](args || {}); }).then(function (r) {
         r = r && typeof r === "object" ? r : {};
         if (r.ok === undefined) r.ok = true;
@@ -693,7 +693,7 @@
       });
     }
     var stopping = null;
-    var NO_SCREEN = "這一版 App 沒有螢幕感知，請更新 App（「設定 → 這台手機」有怎麼更新）";
+    var NO_SCREEN = "這一版 App 沒有螢幕感知，請更新 App（「我的 → 帳號與安全 → 這台手機」有怎麼更新）";
     var screenSense = {
       get available() { return !!screenRuntime(); },
       /** 有沒有面板可以開（網頁版也有） */

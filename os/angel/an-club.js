@@ -638,7 +638,7 @@
       '<small>' + esc([b.author, b.chars + ' 字', n + (auto ? ' 段（沒有章節標題，照段落自動分段）' : ' 章')].filter(Boolean).join(' · ')) + '</small></span></div>' +
       '<p class="an-hint">書的文字是你在「一起看書」帶過來的那一份。成員在討論室只讀到那一章的一段摘錄（最多 ' + b.limits.excerpt + ' 字），心得都是 AI 生成，會寫出根據。</p>' +
       '<p class="an-ev-sum">' + esc(progLine(b)) + '</p>' +
-      '<p class="an-ev-sum">' + esc(pl ? '排程：第一章 ' + dueText(pl.start) + '，之後每 ' + pl.every + ' 天一章（也排進「設定 › 待辦與行事曆」）' : '還沒排時間') + '</p>' +
+      '<p class="an-ev-sum">' + esc(pl ? '排程：第一章 ' + dueText(pl.start) + '，之後每 ' + pl.every + ' 天一章（也排進「我的 › 聊天與 AI › 待辦與行事曆」）' : '還沒排時間') + '</p>' +
       '<div class="an-btns an-ev-acts"><button type="button" class="an-btn sm an-cl-b" data-bk="read" data-no="' + (b.progress && b.progress.ch || 1) + '">' + svg(BOOKI) + '接著讀</button>' +
       (own ? '<button type="button" class="an-btn ghost sm an-cl-b" data-bk="plan">' + svg(CAL) + '改排程</button>' : '') + '</div></article>';
     if (c.archived) h += '<p class="an-hint">讀書會已經封存：以前的討論都還在，可以閱讀；不會再開新的討論室。</p>';
@@ -726,7 +726,7 @@
           return '<button type="button" class="an-row an-cl-o" role="checkbox" aria-checked="false" data-acc="' + esc(a.id) + '"' + (blk ? ' disabled' : '') + '>' + AN.av(a, 36) +
             '<span class="an-rm"><b>' + esc(a.name) + AN.badge(a) + '</b><small>' + esc([a.tag, blk ? '已封鎖' : a.block === 'mute' ? '已靜音' : ''].filter(Boolean).join(' · ')) + '</small></span><span class="an-cl-ck" aria-hidden="true">' + svg(CHECK) + '</span></button>';
         }).join('') + '</div>' : '<p class="an-hint">ANGEL.NET 上還沒有角色帳號：沒有成員時討論室裡只有你說的話。</p>') + '</div>' +
-        '<p class="an-hint">名稱和介紹會交給模型，讓成員在社團裡開話題；成員在討論室只讀到那一章的一段摘錄（AI 生成，附根據）。章節排程會排進「設定 › 待辦與行事曆」。</p>' +
+        '<p class="an-hint">名稱和介紹會交給模型，讓成員在社團裡開話題；成員在討論室只讀到那一章的一段摘錄（AI 生成，附根據）。章節排程會排進「我的 › 聊天與 AI › 待辦與行事曆」。</p>' +
         '<p class="an-sp-err" data-err role="alert" hidden></p><div class="an-btns"><button type="button" class="an-btn wide an-cl-b" data-save>建立讀書會</button></div>';
       var nIn = box.querySelector('#an-bk-n'), aIn = box.querySelector('#an-bk-a'), at = box.querySelector('#an-bk-at'), save = box.querySelector('[data-save]'), err = box.querySelector('[data-err]'), mh = box.querySelector('[data-mh]');
       function defName() { return Array.from('《' + sel.title + '》讀書會').slice(0, LIM.name).join(''); }

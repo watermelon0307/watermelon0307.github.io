@@ -470,7 +470,7 @@
       layer.classList.add('on', 'done', 'free'); hole.style.cssText = 'left:50%;top:50%;width:0;height:0'; ring.style.display = 'none';
       tip.classList.remove('ok');
       tip.innerHTML = '<div class="ywt-hd"><span class="ywt-step">CHAPTER ' + ('0' + ch.n).slice(-2) + '</span><span class="ywt-ch">' + esc(ch.title) + '</span></div>' +
-        '<h3>這一章完成了</h3><p>這章做了 ' + p.real + '／' + p.total + ' 步' + (p.done > p.real ? '（跳過 ' + (p.done - p.real) + ' 步）' : '') + '。全部教學進度 ' + all.pct + '%。其他章節在「設定 › 使用指南與幫助」，想學再點。</p>' +
+        '<h3>這一章完成了</h3><p>這章做了 ' + p.real + '／' + p.total + ' 步' + (p.done > p.real ? '（跳過 ' + (p.done - p.real) + ' 步）' : '') + '。全部教學進度 ' + all.pct + '%。其他章節在「我的 › 幫助與關於 › 使用指南與幫助」，想學再點。</p>' +
         (ch.reward && st.rewards[rKey(ch.reward)] ? '<p class="ywt-badge">獲得：' + esc(ch.reward.label) + '</p>' : '') +
         '<div class="ywt-acts"><button type="button" class="ywt-b p" data-t2="close">好</button></div>';
       tip.style.top = Math.max(12, window.innerHeight - (tip.offsetHeight || 220) - 24) + 'px';

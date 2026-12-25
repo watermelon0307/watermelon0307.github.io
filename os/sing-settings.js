@@ -1,7 +1,7 @@
-/* 設定 › 連線與服務 › 唱歌服務（WARMTH OS · 2026-12-12）
+/* 我的 › 連線與服務 › 唱歌服務（WARMTH OS · 2026-12-12）
    在「網易雲播放器」那一列下面加一列，點了打開 Sing.html（填網址、服務密碼、測試連線）。
    這一列只讀這台裝置的 warmth.sing.server 看「有沒有填好」，不連網路、不碰密碼內容。
-   分類（連線與服務）在 settings-hub.js 的 BY_ID：sing → service。 */
+   擺在哪一張卡片看 settings-hub.js 的 LAYOUT。 */
 (function () {
   'use strict';
   var W = window.WOS;
@@ -33,18 +33,7 @@
     var root = W.root(), sc = root && (root.querySelector('#stmain') || root.querySelector('.ns'));
     if (!sc || sc.__sing) return;
     sc.__sing = true;
-    var tries = 0;
-    (function put() {
-      if (sc.querySelector('button.row[data-wos="sing"]')) return;
-      // 接在「網易雲播放器」後面（adapters.js 加的那張卡片）；沒有的話接在「系統」卡片（AI 服務、萬物互聯那張）最後
-      var at = sc.querySelector('button.row[data-wos="music"]'), card = at ? at.parentNode : null;
-      if (!card) { var m = sc.querySelector('button.row[data-wos="mcp"]'); card = m ? m.parentNode : null; at = null; }
-      if (!card) { if (++tries < 20) setTimeout(put, 150); return; }
-      var dv = document.createElement('div'); dv.className = 'dv';
-      var r = make();
-      if (at) { card.insertBefore(dv, at.nextSibling); card.insertBefore(r, dv.nextSibling); }
-      else { card.appendChild(dv); card.appendChild(r); }
-    })();
+    window.WarmthMe.place(make());
     // 從 Sing.html 回來時更新「已設定」
     window.addEventListener('pageshow', function () { var r = sc.querySelector('button.row[data-wos="sing"] .rs'); if (r) r.textContent = sub(); });
     document.addEventListener('visibilitychange', function () { var r = sc.querySelector('button.row[data-wos="sing"] .rs'); if (r && !document.hidden) r.textContent = sub(); });

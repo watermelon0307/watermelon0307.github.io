@@ -332,7 +332,7 @@
   function voiceWho(d) { return { gender: d.gender }; }
   function voiceSummary(d, embedded) {
     var P = VP();
-    if (!P) return '<p class="cr-hint">建好之後可以到「設定 → 聲音與通話」替 TA 挑聲音。</p>';
+    if (!P) return '<p class="cr-hint">建好之後可以到「我的 → 通知與聲音 → 聲音與通話」替 TA 挑聲音。</p>';
     var v = draftVoice(d), L = P.label(v), e = L.entry, auto = isAutoVoice(d), ready = P.hasPersona(personaOfDraft(d));
     var p = v.provider || 'browser', keyed = p === 'browser' || !!(S.vcaps && S.vcaps[p]), tuned = d.vt && Object.keys(d.vt).length;
     // 沒有試聽檔、花的是使用者自己的額度，自動配到時先講清楚
@@ -1177,7 +1177,7 @@
       (sh.rows ? '<div class="cr-names" style="margin-top:12px">' + sh.rows.map(function (r, i) {
         var tk = !!taken[String(r[1]).toLowerCase()];
         return '<button type="button" class="cr-name' + (tk ? ' taken' : '') + '" data-act="nuse" data-i="' + i + '"' + (tk ? ' aria-disabled="true"' : '') + '><b>' + esc(r[0]) + '</b><small>@' + esc(r[1]) + (r[2] ? ' · ' + esc(r[2]) : '') + '</small><em>' + (tk ? '已被用' : '用這個') + '</em></button>';
-      }).join('') + '</div>' + (sh.local ? '<p class="cr-hint">還沒有設定 AI 模型，先從命名素材庫挑；在「設定 → AI 服務」設定好就能照角色量身訂做。</p>' : '') : ''));
+      }).join('') + '</div>' + (sh.local ? '<p class="cr-hint">還沒有設定 AI 模型，先從命名素材庫挑；在「我的 → 連線與服務 → AI 設定」設定好就能照角色量身訂做。</p>' : '') : ''));
   }
   function genNames() {
     var sh = S.sheet;

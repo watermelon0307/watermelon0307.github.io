@@ -1,6 +1,6 @@
 /* 徽章（目前只有新人見面禮送的「新人紀念徽章」badge-hello）
    - 擁有：後端 warmth_entitlements 的 sku（商城「我的」讀訂單時存到 localStorage 的 warmth.owned）。
-   - 顯示：商城「我的 → 已擁有」按「顯示在個人頁」，存在 warmth.badge.show；個人頁（Me）名字旁邊會出現這枚徽章。
+   - 顯示：商城「我的 → 已擁有」按「顯示在個人頁」，存在 warmth.badge.show；「我的」名字旁邊會出現這枚徽章。
    - window.WarmthBadge：get(sku)、svg(sku, size)、owned(sku)、shown()、show(sku|null) */
 (function () {
   'use strict';
@@ -57,25 +57,4 @@
   }
   window.WarmthBadge = { list: LIST, get: get, svg: svg, owned: owned, shown: shown, show: show };
 
-  // 個人頁（Me）：名字旁邊放顯示中的徽章（畫面會重繪，所以一直看著）
-  var page = (document.currentScript && document.currentScript.getAttribute('data-page')) || '';
-  if (page !== 'Me') return;
-  function place() {
-    var sku = shown(), name = document.querySelector('[style*="700 20px/26px"]');
-    var cur = document.querySelector('.wb-on-name');
-    if (!sku || !name) { if (cur) cur.remove(); return; }
-    if (cur && cur.parentNode === name && cur.getAttribute('data-sku') === sku) return;
-    if (cur) cur.remove();
-    var el = document.createElement('span');
-    el.className = 'wb-on-name'; el.setAttribute('data-sku', sku); el.title = get(sku).name;
-    el.style.cssText = 'display:inline-block;vertical-align:-4px;margin-left:6px;line-height:0';
-    el.innerHTML = svg(sku, 22);
-    name.appendChild(el);
-  }
-  var t = 0;
-  function soon() { clearTimeout(t); t = setTimeout(place, 60); }
-  function start() { place(); try { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* 略過 */ } }
-  window.addEventListener('warmth-badge', soon);
-  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.owned') soon(); });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

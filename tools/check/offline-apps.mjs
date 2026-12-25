@@ -12,7 +12,7 @@ const files=[
   'os/connect-mobile.js?v=20261216-mobile1','os/connect-rest.js','os/rest-tools.mjs','os/connect.js?v=20261216-mobile1',
   'os/Identity.html','os/identity.css?v=20261207b','os/identity.js?v=20261208a',
   'os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
-  'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/fluid-panel.js','os/fluid-panel.css',
+  'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/me/me.css','os/me/text.js','os/me/hub.js','os/me/profile.mjs','os/me/friends.mjs','os/me/desk.mjs','os/me/wallet.mjs','os/fluid-panel.js','os/fluid-panel.css',
   'os/Device.html','os/device-page.js','os/Percept.html','os/Proactive.html','os/proactive.js?v=20261217b',
   'yw-percept.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device.js','yw-device-iphone.js','yw-device-web.js',
   'yw-device-android.js','yw-device-ios.js','os/island.js','os/island-skins.js','os/call-pill.js',
@@ -37,16 +37,16 @@ async function enter(page,id,name){
   return frame;
 }
 async function settings(page){
-  const frame=await enter(page,'settings','Settings');
+  const frame=await enter(page,'me','Settings');
   const query=frame.locator('.sh-search input');
   await query.fill('動畫');
   assert.equal(await query.inputValue(),'動畫');
 }
 async function openControl(page,id,name){
-  const settings=await enter(page,'settings','Settings');
+  const settings=await enter(page,'me','Settings');
   const terms={initpolicy:'主動找你',percept:'感知',device:'這台手機'};
   await settings.locator('.sh-search input').fill(terms[id]);
-  await settings.locator('[data-wos="'+id+'"]').click();
+  await settings.locator('[data-hit="'+id+'"]').click();
   const doc=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');
   const frame=await (await doc.elementHandle({timeout:12000})).contentFrame();
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
@@ -88,7 +88,7 @@ export async function revokeOffline(page,restart){
 }
 export async function prepareApps(page,previousKey){
   await settings(page);
-  const world=await enter(page,'worldbook','WorldBook');
+  const world=await enter(page,'sc_book','WorldBook');
   await world.locator('button[data-action="create"]').click();
   await world.locator('input[data-field="title"][data-owner="book"]').fill(title);
   await world.waitForFunction(()=>document.querySelector('#status')?.textContent==='已儲存');
@@ -128,7 +128,7 @@ export async function prepareApps(page,previousKey){
 }
 export async function checkApps(page,activeKey,verifyCode){
   await settings(page);
-  const world=await enter(page,'worldbook','WorldBook');
+  const world=await enter(page,'sc_book','WorldBook');
   await world.locator('#query').fill(title);
   const result=world.locator('button[data-action="open"]').filter({hasText:title});
   await result.waitFor();

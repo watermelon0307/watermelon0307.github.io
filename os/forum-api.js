@@ -43,7 +43,7 @@
     var c = cfg();
     if (!c.url) return Promise.reject(fail('nocloud', '這個版本沒有連上餘溫雲端，玩家論壇要連上雲端才看得到'));
     return (opt.noTk ? Promise.resolve('') : token()).then(function (tk) {
-      if (opt.auth === 'need' && !tk) throw fail('login', '要登入餘溫帳號才能這樣做（設定 → 帳號與身分）');
+      if (opt.auth === 'need' && !tk) throw fail('login', '要登入餘溫帳號才能這樣做（我的 → 帳號與安全）');
       var h = { 'Content-Type': 'application/json' };
       if (tk) h.Authorization = 'Bearer ' + tk;
       return fetch(c.url + '/functions/v1/llm' + path, { method: opt.method || 'GET', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body), cache: 'no-store' })
@@ -56,7 +56,7 @@
             if (r.status === 401 && tk && opt.auth !== 'need' && (opt.method || 'GET') === 'GET') return req(path, Object.assign({}, opt, { noTk: true }));
             // 舊版後端（還沒有論壇）把不認得的路徑當成要登入：回 401 但沒有 FORUM_AUTH
             if (r.status === 401 && code !== 'FORUM_AUTH') throw fail('not_ready', '玩家論壇還沒開通：伺服器還沒有論壇的功能（要先更新後端）');
-            if (r.status === 401) throw fail('login', '要登入餘溫帳號才能這樣做（設定 → 帳號與身分）');
+            if (r.status === 401) throw fail('login', '要登入餘溫帳號才能這樣做（我的 → 帳號與安全）');
             if (code && CODE[code]) throw fail(CODE[code], msg || '後端回了錯誤');
             if (r.status === 404 && !code) throw fail('not_ready', '玩家論壇還沒開通：伺服器還沒有論壇的功能（要先更新後端）');
             if (r.status === 503) throw fail('not_ready', msg || '玩家論壇還沒開通');

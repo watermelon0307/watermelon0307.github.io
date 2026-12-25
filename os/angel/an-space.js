@@ -636,7 +636,7 @@
       }).finally(function () { uploading = false; if (body.isConnected) paint(); });
     });
     body.querySelector('[data-me]').addEventListener('click', function () {
-      try { if (W.go) { W.go('Me.dc.html'); return; } } catch (e) { /* 改用提示 */ }
+      try { if (W.go) { W.go('Settings.dc.html#profile'); return; } } catch (e) { /* 改用提示 */ }
       AN.toast('從餘溫主畫面打開「我的」就能改名字和頭像');
     });
     save.addEventListener('click', function () {

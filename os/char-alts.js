@@ -217,7 +217,7 @@
   function ready(signal) {
     return api('/api/providers',signal ? {signal} : undefined).then(function (r) {
       var a = r && r.active;
-      if (!a || !a.provider || a.provider === 'mock') throw new Error('還沒設定 AI：先到「設定 → AI 設定」選一個模型');
+      if (!a || !a.provider || a.provider === 'mock') throw new Error('還沒設定 AI：先到「我的 → 連線與服務 → AI 設定」選一個模型');
     });
   }
   var chars = null, charsAt = 0, ctxCache = {};

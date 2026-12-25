@@ -929,7 +929,7 @@ class Component extends DCLogic {
     if (!W || !W.live || !W.api) return Promise.reject(new Error('要從餘溫主畫面打開論壇，才能用你的 AI 讓角色發文'));
     return W.api('/api/providers').then((r) => {
       const a = r && r.active;
-      if (!a || !a.provider || a.provider === 'mock') throw new Error('還沒設定 AI：先到「設定 → AI 設定」選一個模型');
+      if (!a || !a.provider || a.provider === 'mock') throw new Error('還沒設定 AI：先到「我的 → 連線與服務 → AI 設定」選一個模型');
     });
   }
   snap(c) {

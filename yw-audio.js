@@ -1,5 +1,5 @@
 /* 餘溫：一起聽（播放、歌單、AI 作曲）、通話聲波、音訊解鎖。
-   角色的聲音、金鑰、通話與唱歌的設定都在「設定 → 聲音與通話」（os/Voice.html）；這裡不放任何聲音設定，
+   角色的聲音、金鑰、通話與唱歌的設定都在「我的 → 通知與聲音 → 聲音與通話」（os/Voice.html）；這裡不放任何聲音設定，
    通話畫面也只加聲波，不加任何設定入口。 */
 (() => {
   "use strict";
@@ -127,13 +127,13 @@
 
   /* ---------- 全螢場面板 ---------- */
   const inOS=()=>!!window.WarmthOS;
-  /** 聲音設定搬到「設定 → 聲音與通話」：舊的「音色」分頁沒有了，要去的人帶到新的地方 */
+  /** 聲音設定搬到「我的 → 通知與聲音 → 聲音與通話」：舊的「音色」分頁沒有了，要去的人帶到新的地方 */
   function goVoiceSettings(hash){
     if(S.open){S.open=false;S.chatOpen=false;if(S.current||audio.src){settings.mini=true;S.mini=true;}persist();render();}
     // 那一頁已經開著（例如從「唱歌」進來這個面板）時，外殼不會重新載入它：直接請它換到要去的畫面
     try{if(hash)for(const f of document.querySelectorAll("iframe")){const w=f.contentWindow;if(w&&/\/Voice\.html$/.test(w.location.pathname)&&w.location.hash!==hash)w.location.replace(w.location.pathname+w.location.search+hash);/* replace：不多一筆瀏覽紀錄，外殼退回時才不會把它退掉 */}}catch{}
     try{if(window.WarmthOS&&window.WarmthOS.nav){window.WarmthOS.nav("Voice.html"+(hash||""));return;}}catch{}
-    toast("聲音的設定在「設定 → 聲音與通話」");
+    toast("聲音的設定在「我的 → 通知與聲音 → 聲音與通話」");
   }
   function open(tab="now",opts) {
     if(tab==="voice")return goVoiceSettings("");
@@ -188,7 +188,7 @@
     if(!c){const list=S.composeChoices;return `<div class="ywm-page"><div class="ywm-section-title">AI 音樂創作</div>${list&&list.length?`<p class="ywm-compose-lead">請誰替這首作品點題？</p><div class="ywm-compose-examples">${list.map(x=>`<button data-compose-who="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div>`:`<div class="ywm-empty">${list?"還沒有角色。建立一位角色之後，就能請 TA 替作品點題。":"讀取角色…"}</div>`}</div>`;}
     return `<div class="ywm-page ywm-compose"><div class="ywm-section-title">AI 音樂創作<span>${esc(c.name)} 點題</span></div>
       <p class="ywm-compose-lead">描述此刻想聽的聲音。作品會使用你的 ElevenLabs 額度生成，完成後自動收進這台裝置的私人歌單。</p>
-      ${!S.hasKey?`<div class="ywm-compose-key"><b>還沒連上 ElevenLabs</b><p>作曲用的是 ElevenLabs。到「設定 → 聲音與通話 → 聲音服務」連接之後，回來就能生成。</p><button class="ywm-btn" data-voice-settings="#services">前往連接</button></div>`:""}
+      ${!S.hasKey?`<div class="ywm-compose-key"><b>還沒連上 ElevenLabs</b><p>作曲用的是 ElevenLabs。到「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」連接之後，回來就能生成。</p><button class="ywm-btn" data-voice-settings="#services">前往連接</button></div>`:""}
       <div class="ywm-compose-examples">${MUSIC_EXAMPLES.map((x,i)=>`<button data-music-example="${i}" ${S.composing?"disabled":""}>${esc(x.title)}</button>`).join("")}</div>
       <div class="ywm-field"><span>作品名稱<em>選填</em></span><input id="ywmComposeTitle" maxlength="80" value="${esc(v.title)}" placeholder="例如：雨停之前的晚安" ${S.composing?"disabled":""}></div>
       <div class="ywm-field"><span>音樂提示<b id="ywmPromptCount">${[...v.prompt].length}／2000</b></span><textarea id="ywmComposePrompt" maxlength="2000" placeholder="描述情緒、曲風、節奏、樂器，以及是否想聽人聲…" ${S.composing?"disabled":""}>${esc(v.prompt)}</textarea></div>
@@ -197,7 +197,7 @@
       <button class="ywm-btn red ywm-compose-submit" data-compose-music ${!S.hasKey||S.composing||[...v.prompt].length<4?"disabled":""}>${S.composing?"Eleven Music 生成中…":"生成並存入私人歌單"}</button>
       ${S.composeStatus?`<div class="ywm-status ${S.composeStatus.kind}" role="status" aria-live="polite">${esc(S.composeStatus.text)}</div>`:""}
       ${result?`<div class="ywm-generated"><span class="ywm-generated-index">NEW</span><div class="ywm-generated-info"><b>${esc(result.name)}</b><small>${Math.round(result.duration)} 秒・${result.instrumental?"純音樂":"含人聲設定"}</small></div><button class="ywm-btn red" data-play-generated="${result.id}">播放</button><button class="ywm-btn" data-tab="list">收藏</button></div>`:""}
-      <p class="ywm-note">Eleven Music 生成的是新音樂作品，不保證使用「${esc(c.name)}」的角色聲線，也不是聲音克隆。想聽 TA 用自己的聲音唱，到「設定 → 聲音與通話 → 唱歌」請 TA 唱一首。生成歌曲可播放、刪除或分享給 TA；沒有授權歌詞時不會自動編造歌詞。</p></div>`;
+      <p class="ywm-note">Eleven Music 生成的是新音樂作品，不保證使用「${esc(c.name)}」的角色聲線，也不是聲音克隆。想聽 TA 用自己的聲音唱，到「我的 → 通知與聲音 → 聲音與通話 → 唱歌」請 TA 唱一首。生成歌曲可播放、刪除或分享給 TA；沒有授權歌詞時不會自動編造歌詞。</p></div>`;
   }
   function syncComposeForm(){
     if(!$("#ywAudioRoot")||S.tab!=="compose")return;
@@ -344,7 +344,7 @@
   // 以前在 pointerdown 解鎖而且只試一次，但 iPhone 不把「按下去」算成使用者手勢，等於沒解鎖。
   (function(){ try{ if(!window.__ywCallAud)window.__ywCallAud=new Audio(); }catch{} })();
 
-  /* ---------- 聊天室入口與通話聲波（通話畫面只加聲波：設定都在「設定 → 聲音與通話」） ---------- */
+  /* ---------- 聊天室入口與通話聲波（通話畫面只加聲波：設定都在「我的 → 通知與聲音 → 聲音與通話」） ---------- */
   function ensureChatButton(){const cid=location.hash.match(/#\/chat\/([^/?&#]+)/);if(!cid)return;settings.lastChatId=decodeURIComponent(cid[1]);persist();const composer=$(".composer.glass")||$(".composer");if(!composer||$(".ywa-chat-btn",composer))return;const b=document.createElement("button");b.type="button";b.className="ywa-chat-btn";b.title="一起聽";b.textContent="🎧";b.onclick=()=>open("now");const plus=$(".cbtn.plus",composer);composer.insertBefore(b,plus||composer.firstChild);}
   function ensureCallViz(){const call=$(".call");if(!call||$(".ywa-callviz",call))return;const top=$(".top",call);if(!top)return;const box=document.createElement("div");box.className="ywa-callviz";box.innerHTML=`<canvas width="600" height="80" role="img" aria-label="聲波"></canvas>`;top.appendChild(box);}
   /* 通話中的語音辨識不再顯示狀態文字（聆聽、收到語音、暫時性的錯誤都不打擾）；

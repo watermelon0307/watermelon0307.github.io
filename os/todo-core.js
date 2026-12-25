@@ -1,5 +1,5 @@
 /* 待辦的共用邏輯（window.YWTodoCore，2026-12-17）
-   設定 › 待辦與行事曆（os/Settings.dc.html）和工作空間（os/Workspace.html）用同一份：讀寫 /api/todos、時間怎麼寫、
+   我的 › 聊天與 AI › 待辦與行事曆（os/Settings.dc.html）和工作空間（os/Workspace.html）用同一份：讀寫 /api/todos、時間怎麼寫、
    「TA（名字）幫你加的」怎麼寫、TA 的名字怎麼查。畫面各自畫，資料和說法只有這一份，不另外存第二份待辦。
      YWTodoCore.list(W)                    → Promise<待辦陣列>（GET /api/todos 的 todos）
      YWTodoCore.add(W, {title, due})       → POST /api/todos（due 是 ISO 字串，可省略）

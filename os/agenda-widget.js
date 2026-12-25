@@ -2,7 +2,7 @@
    主畫面只多三樣東西：WT 多一行「agenda」、版面多一個空的 <div class="wag">、載入這支檔案的一行。
    內容讀 GET /api/core/widgets 的 agenda（未來七天的計畫、提醒、紀念日、已參加的活動；待辦另有權限，不混進來）。
    授權沿用小組件看板那一套（yw-widgets.js）：每台裝置、每個桌面、使用者自己按過同意才讀得到內容，
-   沒同意時這裡只有「允許顯示行程」；同意後隨時能在編輯這個小組件的面板，或 設定 › 小組件 的盾牌關掉。
+   沒同意時這裡只有「允許顯示行程」；同意後隨時能在編輯這個小組件的面板，或 我的 › 桌面與捷徑 › 桌面小組件 的盾牌關掉。
    主畫面沒有放這個小組件時，一次都不讀。 */
 (function () {
   'use strict';
@@ -100,7 +100,7 @@
   }
   function later() { clearTimeout(t); t = setTimeout(function () { t = 0; if (mounts().length) { css(); boot(); if (model) draw(); else { draw(); read(); } } else { clearTimeout(beat); model = null; } }, 80); }
   function hide() { turn++; clearTimeout(beat); if (model) model.data = {}; draw(); }   // 離開主畫面：行程文字不留在畫面裡
-  var WHY = { board_changed: '小組件剛在別的視窗改過，再按一次。', profile_changed: '帳號已切換，請重新整理。', desk_changed: '桌面剛剛切換了，再按一次。', storage_failed: '這台裝置存不了設定（可能是無痕模式或空間滿了）。', board_capacity: '桌面布局數量到上限了，先到「設定 › 小組件」整理。', unsupported_board: '看不懂目前的小組件布局，資料沒有動；請先更新餘溫。' };
+  var WHY = { board_changed: '小組件剛在別的視窗改過，再按一次。', profile_changed: '帳號已切換，請重新整理。', desk_changed: '桌面剛剛切換了，再按一次。', storage_failed: '這台裝置存不了設定（可能是無痕模式或空間滿了）。', board_capacity: '桌面布局數量到上限了，先到「我的 › 桌面與捷徑 › 桌面小組件」整理。', unsupported_board: '看不懂目前的小組件布局，資料沒有動；請先更新餘溫。' };
   function why(e) { var c = (e && e.data && e.data.error) || (e && e.message); return WHY[c] || '沒有完成，請再試一次。'; }
   /* 使用者按了同意才走到這裡：看板裡沒有「七天行程」這張卡就一起加，再打開這台裝置這個桌面的權限 */
   function grant() {

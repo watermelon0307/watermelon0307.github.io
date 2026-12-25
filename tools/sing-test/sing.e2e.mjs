@@ -151,9 +151,9 @@ async function main() {
     const { ctx, p, errs, reqs } = await open();
     console.log('\n一、設定唱歌服務');
     let sf = await page(p, 'Settings.dc.html');
-    await sf.evaluate(() => { const b = document.querySelector('.sh-cat[data-cat="service"]'); if (b) b.click(); }); await sleep(600);
-    const row = await sf.evaluate(() => { const b = document.querySelector('button.row[data-wos="sing"]'); return b ? { t: b.innerText.replace(/\s+/g, ' '), on: b.classList.contains('sh-on') && b.offsetParent !== null } : null; });
-    ok(row && /唱歌服務/.test(row.t) && row.on, '設定 › 連線與服務 裡有「唱歌服務」', row);
+    await sf.click('.sh-cat[data-cat="service"]'); await sleep(600);
+    const row = await sf.evaluate(() => { const b = document.querySelector('button.row[data-wos="sing"]'); return b ? { t: b.innerText.replace(/\s+/g, ' '), on: b.offsetParent !== null } : null; });
+    ok(row && /唱歌服務/.test(row.t) && row.on, '我的 › 連線與服務 裡有「唱歌服務」', row);
     await shot(p, 'settings-row');
     await sf.click('button.row[data-wos="sing"]');
     let gf = await waitFrame(p, 'Sing.html'); await sleep(900);

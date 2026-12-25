@@ -27,7 +27,7 @@ async function check(memory,capacity) {
     await page.clock.install();
     const parked=()=>page.evaluate(()=>[...document.querySelectorAll('.wos-win.warm')].map(el=>el.dataset.page).sort());
     const notes='Notes.dc.html';
-    const others=['Album.html','WorldBook.html','Clock.dc.html','Settings.dc.html','Memory.html','Me.dc.html','Forum.dc.html'];
+    const others=['Album.html','WorldBook.html','Clock.dc.html','Settings.dc.html','Memory.html','Closet.html','Forum.dc.html'];
     await page.route('**/os/Notes.dc.html',async route=>{
       // Hold the HTML response for more than two 150 ms budgets.
       await page.waitForFunction(()=>performance.now()-window.launched>320);

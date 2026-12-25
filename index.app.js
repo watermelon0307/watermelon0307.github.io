@@ -23603,7 +23603,7 @@ function kdA(e, A = {}) {
   // 546（WORKER_RESOURCE_LIMIT）：是餘溫後端（Supabase Edge Function）這一次用完了運算資源，不是服務商、也不是金鑰
   if ((e?.status ?? 0) === 546 || /WORKER_RESOURCE_LIMIT|not having enough compute resources/i.test(String(e?.message ?? e))) return { code: "HTTP 546・伺服器資源", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「餘溫的伺服器」，不是服務商、也不是你的金鑰：處理這次請求的後端一時用完了運算資源（常見於剛更新後端、或同時很多人用的時候）。等十幾秒再按一次；一直這樣請用「錯誤回報」告訴我們。", cause: "server", causeLabel: "餘溫的伺服器" };
   // 餘溫官方回「要先登入」：是登入過期或沒登入，不是金鑰的問題（官方不用填金鑰）
-  if (/要先登入餘溫|要先登入余温/.test(String(e?.message ?? e))) return { code: "HTTP 401・登入", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「登入」。這台裝置的登入過期了（或還沒登入），跟虹幣、金鑰都沒關係：到「設定 → 帳號與身分」登出再登入一次就好。", cause: "login", causeLabel: "登入" };
+  if (/要先登入餘溫|要先登入余温/.test(String(e?.message ?? e))) return { code: "HTTP 401・登入", message: String(e?.message ?? e).slice(0, 300), hint: "問題在「登入」。這台裝置的登入過期了（或還沒登入），跟虹幣、金鑰都沒關係：到「我的 → 帳號與安全」登出再登入一次就好。", cause: "login", causeLabel: "登入" };
   const t = vdA(e), i = e, n = i.status ?? (e instanceof GC ? e.status : void 0), s = MdA({ status: n, net: i.cause?.code ?? i.code, raw: String(i.message ?? e), modelGiven: A.modelGiven }), a = DdA[s], r = NdA[s], g = r ? `問題在「${a}」。${t.code.includes("網頁") ? t.hint : r}` : t.hint;
   return { ...t, hint: g, cause: s, causeLabel: a };
 }
@@ -25302,7 +25302,7 @@ function ywRelOf(e, ch) {
     dm: !off && rs.dm !== false, voice: !off && rs.voice !== false, group: !(blocked || blockedMe || gone) && rs.group !== false, proactive: !off && rs.proactive !== false && rs.dm !== false };
 }
 function ywRelOff(e, ch, what) { return !ywRelOf(e, ch)[what]; }
-/* ── 誰可以主動找你（os/Proactive.html，設定 → 陪伴與聊天）──────────────────────
+/* ── 誰可以主動找你（os/Proactive.html，我的 → 聊天與 AI）──────────────────────
    總開關 yw:initMode（資料庫設定，跟著雲端存檔走）：all＝都可以（預設，跟以前一樣）｜chatted＝只有你主動聊過的｜none＝全部都不要。
    每位角色自己的開關沿用 data.proactiveOff（角色設定、聊天設定、舊版設定頁都是同一個欄位）。
    「你主動聊過」＝你自己在 TA 的一對一聊天裡傳過至少一則訊息：角色先傳的、系統訊息、戳一戳這類動作、匯入的聊天記錄、已經刪掉（清空）的都不算。
@@ -41542,7 +41542,7 @@ function ZvA(e) {
   return ywLifeCalIcs(e);
 }
 // ===== 共用的行事曆：GET /api/life/calendar?from&to&char（2026-12-17）=====
-// 回答「某天有哪些事」：TA 的手機、設定›待辦與行程、工作空間、社團活動、生命檔案的計畫都可以讀這一支。唯讀：不寫資料庫、
+// 回答「某天有哪些事」：TA 的手機、我的›聊天與 AI›待辦與行事曆、工作空間、社團活動、生命檔案的計畫都可以讀這一支。唯讀：不寫資料庫、
 // 不叫模型、不替 TA 排行程（行程跟主畫面 ?peek=1 一樣，只讀已經排好的那幾天）。不新增資料表。
 // 參數（都可省略）：from、to＝'YYYY-MM-DD'（這台裝置的日期，含兩端；預設今天起 7 天；最多 366 天）、char＝只看跟這位角色有關的、
 //   src＝逗號分隔的來源（見 ywLifeCalSrcs）、open=1＝只要還沒做完、還沒到的、limit（預設 200，最多 500）、after＝上一頁的 next。
@@ -53212,7 +53212,8 @@ function ywAnApp(e) {
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
   // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
-  t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D))));
+  // 還沒打開過 ANGEL.NET 就沒有「我」這個帳號：先整理一次，「我的 › 個人主頁」才讀得到
+  t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D) || (D.db.tx(() => N.sync(D)), N.spaceView(D)))));
   // 訪客預覽（唯讀）：?as=public｜friends｜帳號 id。和角色按讚、留言、聊天時帶的近況同一套可見規則（yw-angel.js 的 spacePreview）
   t.get("/api/an/space/preview", wrap((c, N, D) => out(c, N.spacePreview(D, { as: c.req.query("as") || "" }))));
   t.post("/api/an/space", wrap(async (c, N, D) => {
@@ -56824,7 +56825,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         if (!/^(ElevenLabs|OpenAI)( (400|401|403|404|422|429)\b| 的語音辨識模型不能用)/.test(e10.message)) break;
       }
     }
-    return c.json({ error: er ? er.message : "還沒有設定語音辨識：到「設定 → 聲音與通話 → 聲音服務」連接 ElevenLabs，或在 AI 服務接上 OpenAI" }, er ? 502 : 400);
+    return c.json({ error: er ? er.message : "還沒有設定語音辨識：到「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」連接 ElevenLabs，或在 AI 服務接上 OpenAI" }, er ? 502 : 400);
   }), i.post("/api/tts", async (c) => {
     const E = await c.req.json(), ywVo = E.voice && typeof E.voice === "object" && !Array.isArray(E.voice) ? E.voice : null, d = E.characterId ? zA(A.db, E.characterId) : null;
     if (!d && !ywVo) return c.body(null, 404);

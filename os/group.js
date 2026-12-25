@@ -1153,7 +1153,7 @@
       var name = (TL.find(function (l) { return l[0] === to; }) || TL[0])[1];
       box.lang = to;
       box.previousElementSibling.textContent = '譯文 · ' + name;
-      if (S.mock) { box.innerHTML = '<span class="g-hint">翻譯要用 AI。到「設定 → AI 服務」設好就能翻譯。</span>'; return; }
+      if (S.mock) { box.innerHTML = '<span class="g-hint">翻譯要用 AI。到「我的 → 連線與服務 → AI 設定」設好就能翻譯。</span>'; return; }
       box.innerHTML = '<span class="g-hint">翻譯中…</span>';
       api('/api/ai/design', { body: { system: '你是專業翻譯。把使用者給的聊天訊息翻譯成' + name + '，保留語氣與表情符號。只輸出譯文。', prompt: Array.from(txt).slice(0, 2000).join(''), maxTokens: 900 } }).then(function (r) {
         if (request !== sequence || box !== $('.g-trres')) return;

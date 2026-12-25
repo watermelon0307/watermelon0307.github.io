@@ -267,7 +267,7 @@ async function voice(ctx0) {
   const sr2 = await mf2.evaluate((id) => { const b = document.querySelector('.xp-voice[data-xmid="' + id + '"]'), row = b && b.closest('.xp-vrow') && b.closest('.xp-vrow').nextElementSibling; return row && row.classList.contains('xp-vsing') ? { t: row.innerText, redo: !!row.querySelector('.xp-vredo') } : null; }, v2.id);
   const said2 = await mf2.evaluate(() => window.__said);
   ok(said2.length && /月亮慢慢睡了/.test(said2.join('')) && !/[〔〕\[\]]/.test(said2.join('')), '唱不出來時：整段（歌詞也是）用念的，標記不唸出來', said2);
-  ok(sr2 && /還沒有 ElevenLabs 金鑰/.test(sr2.t) && /設定 → 聲音與通話/.test(sr2.t) && !sr2.redo, '沒有 ElevenLabs 金鑰：寫清楚唱不出來、去哪裡設定，先用念的（沒有重唱）', sr2);
+  ok(sr2 && /還沒有 ElevenLabs 金鑰/.test(sr2.t) && /我的 → 通知與聲音 → 聲音與通話/.test(sr2.t) && !sr2.redo, '沒有 ElevenLabs 金鑰：寫清楚唱不出來、去哪裡設定，先用念的（沒有重唱）', sr2);
   await scrollTo(mf2, v2.id);
   await shot(p, 'voice-sing-nokey');
   ok(errs.filter((e) => !/AbortError|aborted/i.test(e)).length === 0, '語音這段沒有程式錯誤', errs);

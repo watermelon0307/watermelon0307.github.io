@@ -41,14 +41,14 @@ try{
   await page.evaluate(async()=>{ await fetch('/api/an/tick',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}); const s=(await(await fetch('/api/an/space')).json()).space;
     await fetch('/api/an/space',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rev:s.rev,bio:'喜歡河堤、舊相機和下雨天。',handle:'rainy_walk',interests:['攝影','散步','爵士樂'],cover:{kind:'color',i:2}})}); });
 
-  // 名片：最上面、讀同一份
-  await page.evaluate(()=>WarmthOS.nav('Me.dc.html',{}));
-  let m=await frame('Me');
-  await m.locator('.mecard-id').getByText('rainy_walk').waitFor({timeout:20000});
-  const first=await m.evaluate(()=>{const c=document.querySelector('.mecard'),b=c.getBoundingClientRect();return {next:c.nextElementSibling?.querySelector('[role=switch]')!=null,h:b.height,w:b.width,text:c.innerText,over:document.documentElement.scrollWidth>innerWidth};});
-  assert.ok(first.next&&first.h>=120&&!first.over,'名片在個人資料上面 '+JSON.stringify(first));assert.match(first.text,/河堤/);assert.match(first.text,/攝影/);
+  // 名片：個人主頁最上面、讀同一份
+  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#profile',{}));
+  let m=await frame('Settings');
+  await m.locator('.me-pf').getByText('rainy_walk').waitFor({timeout:20000});
+  const first=await m.evaluate(()=>{const c=document.querySelector('.me-pf'),b=c.getBoundingClientRect();return {next:c.getBoundingClientRect().top<document.querySelector('.me-pane[data-pane=profile] .row').getBoundingClientRect().top,h:b.height,w:b.width,text:c.innerText,likes:document.querySelector('.me-pane[data-pane=profile] .row [class=rs]')&&document.querySelector('.me-pane[data-pane=profile]').innerText,over:document.documentElement.scrollWidth>innerWidth};});
+  assert.ok(first.next&&first.h>=120&&!first.over,'名片在個人資料上面 '+JSON.stringify(first));assert.match(first.text,/河堤/);assert.match(first.likes,/攝影/);
   await shot('card');
-  await m.locator('.mecard').click();
+  await m.locator('.me-pf').getByRole('button').click();
   let f=await frame('Angel');
   await f.locator('[data-blk="works"] [data-op="works"]').waitFor({timeout:20000});
   assert.match(await f.locator('[data-blk="works"]').innerText(),/預設只有你自己看得到/);
@@ -116,8 +116,8 @@ try{
   const al=await frame('Album');await al.locator('.vw img[data-vi="ph1"]').waitFor({timeout:20000});
   console.log('✓ 原件上鎖、刪掉照實說；點回相簿直接看那一張');
   // 名片的件數跟著同一份
-  await page.evaluate(()=>WarmthOS.nav('Me.dc.html',{}));
-  m=await frame('Me');await m.waitForFunction(()=>/6 件作品/.test(document.querySelector('.mecard-f')?.innerText||''),null,{timeout:8000});await shot('card-works');
+  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#profile',{}));
+  m=await frame('Settings');await m.waitForFunction(()=>/6 件作品/.test(document.querySelector('.me-pf')?.innerText||''),null,{timeout:8000});await shot('card-works');
   console.log('✓ 名片讀同一份');
   assert.deepEqual(errors,[]);
   console.log('PASS portfolio '+width+(tone?' '+tone:''));

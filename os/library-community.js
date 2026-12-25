@@ -343,20 +343,20 @@
   }
   function likeRow(btn) {
     var r = C.cur; if (!r) return;
-    if (C.signed === false) { toast('登入餘溫帳號才能按喜歡（設定 → 帳號與身分）'); return; }
+    if (C.signed === false) { toast('登入餘溫帳號才能按喜歡（我的 → 帳號與安全）'); return; }
     var on = !C.liked[r.id];
     btn.disabled = true;
     L().like(r.id, on).then(function (x) {
       C.liked[r.id] = !!(x && x.liked);
       if (x && typeof x.likes === 'number') { r.likes = x.likes; C.items.forEach(function (it) { if (it.id === r.id) it.likes = x.likes; }); }
       refreshFoot(); paint();
-    }, function (e) { btn.disabled = false; if (e.code === 'login') C.signed = false; toast(e.code === 'login' ? '登入餘溫帳號才能按喜歡（設定 → 帳號與身分）' : e.message); });
+    }, function (e) { btn.disabled = false; if (e.code === 'login') C.signed = false; toast(e.code === 'login' ? '登入餘溫帳號才能按喜歡（我的 → 帳號與安全）' : e.message); });
   }
 
   // ---------- 檢舉 ----------
   function openReport() {
     var r = C.cur; if (!r) return;
-    if (C.signed === false) { toast('登入餘溫帳號才能檢舉（設定 → 帳號與身分）'); return; }
+    if (C.signed === false) { toast('登入餘溫帳號才能檢舉（我的 → 帳號與安全）'); return; }
     var kinds = (K() && K().REPORTS) || [['other', '其他']];
     var h = '<div class="lc-form lc-pad"><h3 class="lc-h">檢舉「' + esc(r.name) + '」</h3><p class="lc-p">選一個最接近的原因。營運會看過角色的內容再決定。</p>' +
       '<div class="lc-radios" role="radiogroup">' + kinds.map(function (x, i) { return '<label class="lc-radio"><input type="radio" name="lcrk" value="' + esc(x[0]) + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(x[1]) + '</span></label>'; }).join('') + '</div>' +
@@ -374,7 +374,7 @@
     }, function (e) {
       btn.disabled = false;
       if (e.code === 'dup') { LB().close(); toast(e.message); return; }
-      toast(e.code === 'login' ? '登入餘溫帳號才能檢舉（設定 → 帳號與身分）' : e.code === 'denied' ? '這個角色現在不能檢舉（可能是你自己的，或已經下架）' : e.message);
+      toast(e.code === 'login' ? '登入餘溫帳號才能檢舉（我的 → 帳號與安全）' : e.code === 'denied' ? '這個角色現在不能檢舉（可能是你自己的，或已經下架）' : e.message);
     });
   }
 
@@ -394,7 +394,7 @@
   }
   function mineHtml() {
     var h = '<section class="lb-hero lc-hero sm"><p>你上傳的角色都在這裡。一般的角色送出就上架；戀愛向、像未成年、二創的要等營運看過，審核中的只有你看得到。</p></section>';
-    if (C.signed === false || C.mineSt === 'login') return h + note('要登入餘溫帳號', '登入雲端帳號之後才能上傳角色、看自己的上傳（設定 → 帳號與身分）。瀏覽社群角色不用登入。', '');
+    if (C.signed === false || C.mineSt === 'login') return h + note('要登入餘溫帳號', '登入雲端帳號之後才能上傳角色、看自己的上傳（我的 → 帳號與安全）。瀏覽社群角色不用登入。', '');
     if (C.mineSt === 'not_ready' || C.st === 'not_ready') return h + note('社群角色庫還沒開通', '伺服器上還沒建好社群角色庫需要的資料表，開通之後才能上傳。官方角色照常可以認識。', '');
     if (C.mineSt === 'loading' || C.mineSt === 'idle' || !C.mine) {
       if (C.mineSt !== 'loading' && C.mineSt !== 'idle') return h + note('讀不到你的上傳', C.mineMsg || '等一下再試。', '<button class="lb-btn" data-a="lc-mine-retry">再試一次</button>');
@@ -558,7 +558,7 @@
   }
   function uploadHtml() {
     var U = C.up; if (!U) return '';
-    if (U.st === 'login') return note('要登入餘溫帳號才能上傳', '登入雲端帳號之後才能把角色分享到社群（設定 → 帳號與身分）。瀏覽、認識社群角色不用登入。', '');
+    if (U.st === 'login') return note('要登入餘溫帳號才能上傳', '登入雲端帳號之後才能把角色分享到社群（我的 → 帳號與安全）。瀏覽、認識社群角色不用登入。', '');
     if (U.st === 'not_ready') return note('社群角色庫還沒開通', '伺服器上還沒建好社群角色庫需要的資料表，開通之後才能上傳。', '');
     if (U.st === 'offline' || U.st === 'error') return note('現在沒辦法上傳', U.msg || '等一下再試。', '');
     if (U.st === 'loading' || !U.list) return '<p class="lb-empty">讀取你的角色…</p>';

@@ -684,7 +684,7 @@
       '<label class="st-field"><span>付款的微信暱稱或付款時間（選填，方便對帳）</span><input id="stpayer" maxlength="40" autocomplete="off" placeholder="例如：小晴、23:45"></label>' +
       '<button type="button" class="st-btn pri wxg" data-s="claim" data-v="' + c + '">我付好了</button>' +
       '<button type="button" class="st-btn" data-s="cancel" data-v="' + c + '">還沒付，取消這筆</button>' +
-      '<p class="st-note">這是營運方的微信個人收款碼，付完<b>不會自動到帳</b>，要等營運方確認；沒核對到款項不會開通，也請不要重複付款。有問題到「設定 → 錯誤回報與建議」選「付款問題」。</p>', '微信掃碼付款');
+      '<p class="st-note">這是營運方的微信個人收款碼，付完<b>不會自動到帳</b>，要等營運方確認；沒核對到款項不會開通，也請不要重複付款。有問題到「我的 → 幫助與關於 → 錯誤回報與建議」選「付款問題」。</p>', '微信掃碼付款');
   }
   function tipSheet(o, which, name) {
     var nm = which === 'wechat' ? '微信' : '支付寶';
@@ -697,7 +697,7 @@
       '<label class="st-field"><span>付款人名字或帳號末四碼（選填，方便對帳）</span><input id="stpayer" maxlength="40" autocomplete="off" placeholder="例如：王*明、1234"></label>' +
       '<button type="button" class="st-btn pri" data-s="claim" data-v="' + esc(o.code) + '">我付好了</button>' +
       '<button type="button" class="st-btn" data-s="cancel" data-v="' + esc(o.code) + '">還沒付，取消這筆</button>' +
-      '<p class="st-note">打賞是付到營運方的個人收款碼，不是線上付款；沒核對到款項不會開通，也請不要重複付款。有問題到「設定 → 錯誤回報與建議」選「付款問題」。</p>', nm + '打賞');
+      '<p class="st-note">打賞是付到營運方的個人收款碼，不是線上付款；沒核對到款項不會開通，也請不要重複付款。有問題到「我的 → 幫助與關於 → 錯誤回報與建議」選「付款問題」。</p>', nm + '打賞');
     OF.tip().then(function (t) { var el = document.getElementById('sttipimg'); if (el && t && t[which]) el.innerHTML = '<img src="' + t[which] + '" alt="' + nm + '收款碼">'; else if (el) el.innerHTML = '<span>收款碼讀不到</span>'; }, function () { var el = document.getElementById('sttipimg'); if (el) el.innerHTML = '<span>收款碼讀不到</span>'; });
   }
   function claim(code, btn) {
@@ -1538,7 +1538,7 @@
   loadName();
   var itemHash = /item=([\w-]+)/.exec(location.hash || '');
   // 商城和虹幣錢包合成一個「錢包」App（會員、素材、錢包、我的四個分頁），標題不再跟著分頁換
-  setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : /usage/.test(location.hash) ? 'me' : 'member');
+  setTab(itemHash ? 'shop' : /topup|wallet/.test(location.hash) || ret ? 'topup' : /usage|mine/.test(location.hash) ? 'me' : 'member');
   // 錢包「兌換碼」的直接連結：Store.html#code 或 #code=XXXXX-XXXXX（活動貼文用）
   var codeHash = /(?:^|[#&])code(?:=([A-Za-z0-9-]{0,28}))?/.exec(location.hash || '');
   if (codeHash) { if (S.tab !== 'topup') setTab('topup'); setTimeout(function () { codeSheet(codeHash[1] || ''); }, 260); }
@@ -1553,6 +1553,15 @@
       if (['1','chat','ledger','usage'].includes(target)) sessionStorage.removeItem('warmth.store.center');
     } catch { /* 仍可用網址指定 */ }
     if (W.isCurrentProfile?.() === false) return;
+    // 「我的」連過來的：錢包已經開著（收在背景）時也要換到那一頁
+    const spot = !target && { '#member':'member', '#topup':'topup', '#code':'topup', '#mine':'me' }[location.hash];
+    if (spot) {
+      if (!sheetWrap.hidden) closeSheet();
+      if (S.tab !== spot) setTab(spot);
+      view.scrollTop = 0;
+      if (location.hash === '#code' && opened) setTimeout(() => codeSheet(''), 260);
+      return;
+    }
     if (target === 'usage' || (!target && location.hash === '#usage')) {
       if (!sheetWrap.hidden) closeSheet();
       if (S.tab !== 'me') setTab('me');
@@ -1569,7 +1578,9 @@
     if (t) view.scrollTop = t.offsetTop - 10;
     if (bill && W.isCurrentProfile?.() !== false) txSheet('chat', true);
   }
+  let opened = false;   // 第一次載入的 #code 上面已經開過
   toCenter();
+  opened = true;
   window.addEventListener('hashchange', toCenter);
   window.addEventListener('storage', function (e) {
     if (e.key && /warmth\.store\.center$/.test(e.key) && ['1','chat','ledger','usage'].includes(e.newValue)) toCenter();

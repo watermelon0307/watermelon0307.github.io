@@ -265,7 +265,7 @@
   // ---------- 我的上傳 ----------
   function drawMine() {
     var el = $('mk-mine');
-    if (S.mineErr) { el.innerHTML = S.mineErr.code === 'login' ? '<div class="mk-state"><b>要登入才看得到</b>登入餘溫帳號（設定 → 帳號與身分）之後，就能上傳作品、看審核進度。</div>' : cloudState(S.mineErr); return; }
+    if (S.mineErr) { el.innerHTML = S.mineErr.code === 'login' ? '<div class="mk-state"><b>要登入才看得到</b>登入餘溫帳號（我的 → 帳號與安全）之後，就能上傳作品、看審核進度。</div>' : cloudState(S.mineErr); return; }
     if (!S.mine) { el.innerHTML = '<div class="mk-state">讀取中…</div>'; return; }
     var h = '<div class="mk-bar"><div><b>分享你的作品</b><small>每件都要營運看過才會上架；一天最多 5 件。</small></div><button type="button" class="mk-mini p" data-m="upload">上傳</button></div>';
     h += S.mine.length ? '<div class="mk-list">' + S.mine.map(function (it) {
@@ -556,7 +556,7 @@
       '<option value="">請選擇作品的分享權利</option>' +
       '<option value="original"' + (UP.rights === 'original' ? ' selected' : '') + '>我創作了這件作品，並同意在市場分享</option>' +
       '<option value="licensed"' + (UP.rights === 'licensed' ? ' selected' : '') + '>我已取得在市場分享這件作品的授權</option></select>';
-    h += '<p class="mk-check" id="mk-uplogin" hidden>要先登入餘溫帳號（設定 → 帳號與身分）才能上傳。</p>';
+    h += '<p class="mk-check" id="mk-uplogin" hidden>要先登入餘溫帳號（我的 → 帳號與安全）才能上傳。</p>';
     h += '<p class="mk-fine" role="status" id="mk-draft-state"></p><div class="mk-btns">' +
       '<button type="button" class="wk-btn" data-m="send"' + (!c || !c.ok ? ' disabled' : '') + '>' + (UP.operationId ? '用同一編號重試' : '送出審核') + '</button>' +
       (UP.operationId ? '<button type="button" class="wk-btn-ghost" data-m="revise">另編新稿</button>' : '') +

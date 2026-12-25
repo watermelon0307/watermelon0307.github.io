@@ -27,6 +27,18 @@
     return ins.apply(this, arguments);
   };
 })();
+/* 震動總開關（我的 → 通知與聲音）：關掉後所有畫面的震動都不送；vibrate(0) 是停止，照常放行 */
+(function () {
+  var N = typeof navigator !== 'undefined' && navigator, raw = N && N.vibrate;
+  if (typeof raw !== 'function' || raw.__wos) return;
+  function vibrate(p) {
+    var off = false;
+    try { off = (JSON.parse(localStorage.getItem('warmth.settings')) || {}).vibe === false; } catch (e) { off = false; }
+    return off && p !== 0 ? false : raw.call(N, p);
+  }
+  vibrate.__wos = true;
+  try { Object.defineProperty(N, 'vibrate', { value: vibrate, configurable: true }); } catch (e) { /* 這個瀏覽器不給改：照原本的 */ }
+})();
 (function () {
   'use strict';
   // 開著鎖屏、卻直接打開單一頁面（沒有外殼蓋著）：回到外殼，從鎖屏進來。只看「有沒有開」，讀不懂的設定當作沒開（同 os/lock-screen.js）
@@ -170,7 +182,7 @@
       'a.os[aria-label]::after,a[aria-label="回到主畫面"]:not(.gls)::after,.yw-hit::after{content:"";position:absolute;inset:-12px -8px}';
     (document.head || document.documentElement).appendChild(hit);
   } catch (e) { /* 略過 */ }
-  // 系統配色（設定 → 外觀與主題 → 系統配色，localStorage warmth.ui.tone）。warmth-os.css 的 :root[data-wos-tone] 與這裡要一致：
+  // 系統配色（我的 → 外觀與主題 → 系統配色，localStorage warmth.ui.tone）。warmth-os.css 的 :root[data-wos-tone] 與這裡要一致：
   //   沒設／mist（舊的 pearl 也當成這個）＝霧，淺色預設；night＝夜：<html> 加 wk-night，kit.css 換成深色的同一組變數；auto＝跟著裝置的淺色／深色；
   //   violet…ocean＝在霧的淺色上只換底色、主色、淡填色和細線這幾個變數（<html data-wos-tone>）。
   // 不用 filter：整頁或整個視窗套濾鏡在 iPhone 上每一格捲動都要重畫，會卡。照片、封面、3D 本來就不受影響。
@@ -977,6 +989,7 @@
   var DIR = location.pathname.replace(/[^/]*$/, '');
   function topRect(el) {
     var r = el.getBoundingClientRect(), f = { left: 0, top: 0 };
+    if (!r.width || !r.height) return null;   // 從搜尋結果代點的列本身是藏著的：沒有位置可以放大，用一般轉場
     try { if (window.frameElement) f = window.frameElement.getBoundingClientRect(); } catch (e) {}
     return { x: f.left + r.left, y: f.top + r.top, w: r.width, h: r.height };
   }
@@ -1796,7 +1809,7 @@
             sessionStorage.removeItem(k);
             sessionStorage.removeItem(tabStamp(k));
           }
-          if (first) toast(value ? '草稿有不同版本，請至設定的「最近復原」核對' : '其他分頁已有修改，保留本機版本');
+          if (first) toast(value ? '草稿有不同版本，請到「我的 → 資料與儲存 → 復原與草稿衝突」核對' : '其他分頁已有修改，保留本機版本');
           return;
         }
         // 訊息送出或清空時連同舊版一併移除。任務進度不能回退，以免重做。

@@ -110,9 +110,9 @@ async function shot(page,name,frame) {
   await page.waitForTimeout(500);
 }
 async function openMe(page,frame) {
-  await frame.evaluate(()=>WOS.go('Me'));
-  await page.waitForFunction(()=>[...document.querySelectorAll('iframe')].some(f=>/Me\.dc\.html/.test(f.src) && f.contentWindow?.WOS?.instance?.()),null,{timeout:20000});
-  const me=page.frames().find(f=>f.url().includes('/Me.dc.html'));
+  await frame.evaluate(()=>WOS.go('Settings'));
+  await page.waitForFunction(()=>[...document.querySelectorAll('iframe')].some(f=>/Settings\.dc\.html/.test(f.src) && f.contentWindow?.WOS?.instance?.()),null,{timeout:20000});
+  const me=page.frames().find(f=>f.url().includes('/Settings.dc.html'));
   await me.waitForFunction(()=>!!WOS.instance(),null,{timeout:15000});
   return me;
 }
@@ -140,10 +140,11 @@ const result={};
     assert.match(await text('w6'),/還沒有文字/);
     await shot(page,'home-empty-390',frame);
     const me=await openMe(page,frame);
-    await me.waitForFunction(()=>WOS.instance().state.olMode==='chatted' && WOS.instance().state.peopleSt!=='load');
+    await me.locator('.sh-cat[data-cat="friends"]').click();
+    await me.waitForFunction(()=>document.querySelector('[data-pane=friends] .me-empty, [data-pane=friends] .me-frow'));
     const meText=await me.locator('#dc-root').innerText();
     for (const demo of ['沈硯','江逾白','顧聞舟','陌生帳號']) assert.ok(!meText.includes(demo),'「我的」不放示範名單：'+demo);
-    if (!roles) assert.match(meText,/還沒有角色/);
+    if (!roles) assert.match(meText,/還沒有好友/);
     await shot(page,'me-empty-390');
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); srv.close(); }
@@ -228,30 +229,32 @@ const result={};
     assert.deepEqual(await frame.evaluate(()=>[WOS.instance().A.chat.badge,WOS.instance().A.mail.badge]),[3,2]);
     await page.evaluate(()=>{ window.badgeMode=''; });
     await shot(page,'home-seeded-390',frame);
-    // 「我的」：在線狀態跟著 /api/proactive 的 mode
-    const me=await openMe(page,frame);
-    const sw=me.getByRole('switch',{name:/^在線狀態/});
-    await me.waitForFunction(()=>WOS.instance().state.olMode==='chatted' && WOS.instance().state.peopleSt==='ok');
-    assert.equal(await sw.getAttribute('aria-checked'),'true');
-    const meText=await me.locator('#dc-root').innerText();
-    assert.match(meText,/在線/); assert.match(meText,/只有你主動聊過的角色會主動找你/);
-    for (const n of ['林知夏','周未眠','許星河']) assert.ok(meText.includes(n));
-    assert.ok(!meText.includes('陌生帳號'));
+    // 「我的」：在線狀態跟著 /api/proactive 的 mode，好友是真的名單
+    const me=await openMe(page,frame),idn=me.locator('.me-idn');
+    const says=re=>me.waitForFunction(r=>new RegExp(r).test(document.querySelector('.me-idn')?.innerText||''),re);
     const mode=()=>page.evaluate(()=>YWVecMemApp.db.getSetting('yw:initMode','all'));
-    await sw.click();
-    await me.waitForFunction(()=>WOS.instance().state.olMode==='none' && !WOS.instance().state.olBusy).catch(async e=>{
-      console.log(await me.evaluate(()=>JSON.stringify({s:WOS.instance().state,d:typeof WOS.draftOwner,p:!!window.YWPreferences})),await page.evaluate(()=>seen.slice(-8)),errors);throw e;});
+    await says('在線');
+    await idn.getByText('切換身份').click();
+    const sw=page.locator('.wos-idn [data-x=online]');
+    const set=v=>page.waitForFunction(v=>{const b=document.querySelector('.wos-idn [data-x=online]');return b?.getAttribute('aria-checked')===v && !b.disabled;},v);
+    await set('true');
+    await sw.click(); await set('false');
     assert.equal(await mode(),'none');
-    assert.equal(await sw.getAttribute('aria-checked'),'false');
-    assert.match(await me.locator('#dc-root').innerText(),/隱身/);
+    await says('隱身');
     await shot(page,'me-hidden-390');
-    await sw.click();
-    await me.waitForFunction(()=>WOS.instance().state.olMode==='chatted' && !WOS.instance().state.olBusy);
+    await sw.click(); await set('true');
     assert.equal(await mode(),'chatted','回到在線時還原隱身前的選擇');
+    await says('在線');
+    await page.locator('.wos-idn .wos-inst-x').click();
+    await page.waitForFunction(()=>!document.querySelector('.wos-idn'));
     // 別的地方改了（例如「誰可以主動找你」頁）：回來時照後端
     await page.evaluate(async()=>{ await fetch('/api/proactive',{method:'PUT',headers:{'content-type':'application/json'},body:'{"mode":"none"}'}); });
-    await me.waitForFunction(()=>WOS.instance().state.olMode==='none');
-    assert.equal(await sw.getAttribute('aria-checked'),'false');
+    await says('隱身');
+    await me.locator('.sh-cat[data-cat="friends"]').click();
+    await me.waitForFunction(()=>document.querySelectorAll('[data-pane=friends] .me-frow').length>=3);
+    const names=await me.locator('[data-pane=friends]').innerText();
+    for (const n of ['林知夏','周未眠','許星河']) assert.ok(names.includes(n),n);
+    assert.ok(!names.includes('陌生帳號'));
     await shot(page,'me-seeded-390');
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); srv.close(); }

@@ -46,7 +46,7 @@
     explore: ['探索', '探索', 'さがす', '탐색', 'Explore'],
     me: ['我', '我', '自分', '나', 'Me'],
     more: ['更多', '更多', 'その他', '더보기', 'More'],
-    settings: ['設定', '设置', '設定', '설정', 'Settings'],
+    settings: ['我的', '我的', 'マイ', '나', 'Me'],
     you: ['你', '你', 'あなた', '나', 'You'],
     search: ['搜尋角色、聊天記錄', '搜索角色、聊天记录', 'キャラ・トークを検索', '캐릭터·대화 검색', 'Search people and messages'],
     all: ['全部', '全部', 'すべて', '전체', 'All'],
@@ -585,7 +585,7 @@
     // 主頁最上面：頭像、名字、狀態、正在聽的歌、Keep；右邊鈴鐺（未讀）、加好友、設定
     function lineTop() {
       var me = x.me, m = x.musicState && x.musicState(), song = m && m.st && m.st.song;
-      return '<div class="cs-top cs-ltop" data-k="contacts"><button type="button" class="cs-lav" data-wx="go" data-p="Me" aria-label="' + esc(t('profile')) + '">' + av(me.name, me.av, 'cs-av') + '</button><div class="cs-lme"><b>' + esc(me.name) + '</b>' + statHtml() +
+      return '<div class="cs-top cs-ltop" data-k="contacts"><button type="button" class="cs-lav" data-wx="go" data-p="Settings.dc.html#profile" aria-label="' + esc(t('profile')) + '">' + av(me.name, me.av, 'cs-av') + '</button><div class="cs-lme"><b>' + esc(me.name) + '</b>' + statHtml() +
         '<span class="cs-lpill"><button type="button" data-wx="m-open">' + svg(IC.lnote) + '<span>' + esc(song ? song.name || t('music') : t('music')) + '</span></button><button type="button" data-wx="go" data-p="Favorites.html">' + esc(t('keep')) + '</button></span></div>' +
         '<span class="cs-acts">' + ib('filter', IC.lbell, t('bell'), ' data-f="unread" data-cs-bell') + ib('friends', IC.ladd, t('addF')) + ib('go', IC.lgear, t('settings'), ' data-p="Settings"') + '</span></div>';
     }
@@ -711,7 +711,7 @@
     }
     function meLists() {
       return '<div class="cs-group cs-fn">' + fn('go', 'Create.html', I.addc, t('newChar'), '') + fn('stickers', '', I.smile, t('stickers'), '') + fn('look', '', I.brush, t('roomLook'), '') + fn('themes', '', I.all, t('uiPick'), '') + '</div>' +
-        '<div class="cs-group cs-fn">' + fn('go', 'Me', I.me, t('profile'), '') + fn('go', 'Studio', I.studio, t('studio'), '') + fn('go', 'Frames.html', I.star, t('frames'), '') + fn('go', 'Settings', I.gear, t('settings'), '') + '</div>';
+        '<div class="cs-group cs-fn">' + fn('go', 'Settings.dc.html#profile', I.me, t('profile'), '') + fn('go', 'Studio', I.studio, t('studio'), '') + fn('go', 'Frames.html', I.star, t('frames'), '') + fn('go', 'Settings', I.gear, t('settings'), '') + '</div>';
     }
     function mePane() {
       var me = x.me, sid = x.shortId();

@@ -52,9 +52,9 @@ try {
   };
   const hash=()=>page.evaluate(()=>document.querySelector('.wos-win.top iframe').contentWindow.location.hash);
   for (let attempt=0;attempt<2;attempt++) {
-    await go('Settings.dc.html#device','Settings',1);
+    await go('Settings.dc.html#account','Settings',1);
     await joint(1,1);
-    assert.equal(await hash(),'#device');
+    assert.equal(await hash(),'#account');
     await page.evaluate(()=>{
       window.originDoc=document.querySelector('.wos-win.top iframe').contentDocument;
       window.discards=0;
@@ -71,10 +71,10 @@ try {
       await go('Universe.html','Universe',2);
       await page.evaluate(()=>history.back());
       await settle('Settings',1);
-      assert.equal(await hash(),'#device');
+      assert.equal(await hash(),'#account');
     } else {
-      await go('Settings.dc.html#device','Settings',1);
-      assert.equal(await hash(),'#device');
+      await go('Settings.dc.html#account','Settings',1);
+      assert.equal(await hash(),'#account');
     }
     await joint(1,3);
     await page.frameLocator('.wos-win.top iframe').locator('[data-wos=corehub]').waitFor();

@@ -22443,7 +22443,7 @@ window.NC3D = new NC();
   const GM = (() => {
     /* ---------- 設定 ---------- */
     const CFG_KEY = 'nnc.cfg.v1', CNO_KEY = 'nnc.cno.v1';
-    // 手機的 App 配樂（設定 → App 配樂）負責這個畫面的背景音樂時，自己的配樂關掉、音效照常
+    // 手機的 App 配樂（我的 → 通知與聲音 → App 配樂）負責這個畫面的背景音樂時，自己的配樂關掉、音效照常
     function ostOwns() { try { const O = window.parent !== window && window.parent.WarmthOST; return !!(O && O.owns('NeonEntry')); } catch (e) { return false; } }
     window.addEventListener('wos-ost', () => { try { NAUDIO.setMusic(CFG.music && !ostOwns()); } catch (e) { /* 略過 */ } });
     const CFG = Object.assign({ vol: 0.7, music: true, sfx: true, subs: true, motion: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {}; } catch (e) { return {}; } })());

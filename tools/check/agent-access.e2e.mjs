@@ -39,7 +39,7 @@ await withAngel(async (page,base)=>{
     await flow.locator('#saved',{hasText:'已儲存'}).waitFor();
     assert(await flow.locator('header').evaluate(h=>h.scrollWidth<=h.clientWidth+1));
     await shot('agent-editor');
-    await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#device'));
+    await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#companion'));
     const settings=os('Settings.dc');
     const row=settings.locator('[data-wos=agenthub]');
     await row.scrollIntoViewIfNeeded();

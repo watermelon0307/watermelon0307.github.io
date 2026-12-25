@@ -585,7 +585,7 @@
   // 舞台
   // ============================================================
   var V = null;   // 目前開著的舞台
-  // App 配樂：舞台開著時換成「視覺小說模式」那一首（設定 › App 配樂可以指定，也可以用自己匯入的歌）
+  // App 配樂：舞台開著時換成「視覺小說模式」那一首（我的 › 通知與聲音 › App 配樂可以指定，也可以用自己匯入的歌）
   function ostSub(on) { try { var O = window.top.WarmthOST; if (O && O.sub && O.app && O.app('VN')) O.sub(on ? 'VN' : null); } catch (e) { /* 略過 */ } }
 
   function open(src, opts) {
@@ -2327,7 +2327,7 @@
       var f = box.querySelector('.vn-ch'); if (f && FINE) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
     }).catch(function (e) {
       if (V !== v || v.optSeq !== seq) return;
-      box.innerHTML = '<button type="button" class="vn-ch wait" disabled>' + (e && e.message === 'mock' ? '給選項要用 AI。現在是示範回覆，到「設定 → AI 與語音」設好就能用' : '沒有想出選項：' + esc((e && e.message) || '連線失敗')) + '</button><button type="button" class="vn-ch ghost" data-a="optx">知道了</button>';
+      box.innerHTML = '<button type="button" class="vn-ch wait" disabled>' + (e && e.message === 'mock' ? '給選項要用 AI。現在是示範回覆，到「我的 → 連線與服務 → AI 設定」設好就能用' : '沒有想出選項：' + esc((e && e.message) || '連線失敗')) + '</button><button type="button" class="vn-ch ghost" data-a="optx">知道了</button>';
       fitChoices();
     });
   }
@@ -3102,7 +3102,7 @@
     switch (a) {
       case 'exit': exitMode(); break;
       case 'bare': setBare(!v.bare); break;
-      case 'mock': confirmDlg('現在是示範回覆', '還沒有設定 AI，TA 的回覆是固定的。到「設定 → AI 與語音」接上模型，故事就會真的接下去。', '去設定', function () { try { W.go('AI.html'); } catch (er) { /* 略過 */ } }); break;
+      case 'mock': confirmDlg('現在是示範回覆', '還沒有設定 AI，TA 的回覆是固定的。到「我的 → 連線與服務 → AI 設定」接上模型，故事就會真的接下去。', '去設定', function () { try { W.go('AI.html'); } catch (er) { /* 略過 */ } }); break;
       case 'now': endReview(false); break;
       case 'more': openMore(); break;
       case 'log': openLog(); break;

@@ -151,7 +151,7 @@
     if (kindK === 'chat' && t && TL.running(t) && t.ph === 'focus') { App.toast('專注中先不聊天，休息的時候再說'); return; }
     if ((kindK === 'ask' || kindK === 'note') && !String(text || '').trim()) { App.toast(kindK === 'ask' ? '先把問題貼上來' : '先把筆記貼上來'); return; }
     aiReady().then(function (ok) {
-      if (!ok) { C.out = '這個功能要用 AI。你現在沒有接上 AI（示範模式），到「設定 › AI 設定」選餘溫官方或填自己的模型之後就能用；陪讀的動作和台詞不受影響。'; C.outK = 'err'; App.paintSheet(); return; }
+      if (!ok) { C.out = '這個功能要用 AI。你現在沒有接上 AI（示範模式），到「我的 › 連線與服務 › AI 設定」選餘溫官方或填自己的模型之後就能用；陪讀的動作和台詞不受影響。'; C.outK = 'err'; App.paintSheet(); return; }
       var sys, prompt, max;
       if (kindK === 'chat') { sys = persona() + '\n你正在陪使用者自習，現在是休息時間。像傳訊息一樣說一到三句，關心或鼓勵對方；不要說教，不要連續問問題。'; prompt = today() + (text ? '\n使用者對你說：' + String(text).slice(0, 300) : '\n主動跟對方說句話。'); max = 200; }
       else if (kindK === 'ask') { sys = persona() + '\n現在你是耐心的家教。先用一句話說重點，再分步驟講解；有公式或文法就舉一個例子；最後給一題類似的小練習（附答案）。不要編造不確定的事實，不確定就直說。全部控制在 350 字以內。'; prompt = '使用者的問題：\n' + String(text).slice(0, 2000); max = 900; }

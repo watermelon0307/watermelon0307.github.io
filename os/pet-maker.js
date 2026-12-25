@@ -354,7 +354,7 @@
     try { return new URL(a, TOP ? TOP.location.href : location.href).href; } catch (e) { return ''; }
   }
   function aiSheet() {
-    if (st.ai === false) { sheet('<h2>照角色捏</h2><p>這個功能要用 AI 看角色的頭像和設定，再建議一組捏人參數。你現在是示範模式（沒有接 AI），所以先收起來了。</p><p>到「設定 › AI 設定」選餘溫官方，或填自己的模型之後，回來就能用。</p><div class="pm-row" style="justify-content:flex-end"><button type="button" class="pm-btn pri" data-a="close">知道了</button></div>'); return; }
+    if (st.ai === false) { sheet('<h2>照角色捏</h2><p>這個功能要用 AI 看角色的頭像和設定，再建議一組捏人參數。你現在是示範模式（沒有接 AI），所以先收起來了。</p><p>到「我的 › 連線與服務 › AI 設定」選餘溫官方，或填自己的模型之後，回來就能用。</p><div class="pm-row" style="justify-content:flex-end"><button type="button" class="pm-btn pri" data-a="close">知道了</button></div>'); return; }
     if (st.ai == null) { toast('正在確認 AI 設定，等一下再試'); checkAI(); return; }
     sheet('<h2>照誰的樣子捏？</h2><p>挑一位角色：AI 會看頭像（模型看得懂圖片的話）和外貌設定，建議一組參數。不喜歡可以按復原。</p><div class="pm-chars" id="pmchars"><div class="pm-busy" style="grid-column:1/-1"><i></i>讀取角色中…</div></div>');
     var go = function (list) {

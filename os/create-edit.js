@@ -341,7 +341,7 @@
     }).catch(function () { /* 讀不到就照「不確定」說 */ }).then(function () { if (S.view === 'cset' && S.cs === cs) C.render(); });
   }
 
-  // ---------- 主動找你：跟「設定 → 陪伴與聊天 → 誰可以主動找你」（os/Proactive.html）同一個開關（data.proactiveOff），後端 GET／PUT /api/proactive ----------
+  // ---------- 主動找你：跟「我的 → 聊天與 AI → 誰可以主動找你」（os/Proactive.html）同一個開關（data.proactiveOff），後端 GET／PUT /api/proactive ----------
   var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要主動找我' };
   var INIT_REL = { blocked: '你把 TA 拉黑了', blockedMe: 'TA 現在把你拉黑了', paused: '你們正在暫停互動', unfriend: '你刪除了 TA 的好友', restrict: '你在「關係管理」限制了 TA 主動找你' };
   function initOf(id) { var v = S.ini; if (!v || !Array.isArray(v.chars)) return null; return v.chars.filter(function (c) { return c.id === id; })[0] || null; }
@@ -534,7 +534,7 @@
 
   // ---------- 表單（詳細創建那十四節）在「角色設定」裡不一樣的地方 ----------
   function stateText(E) {
-    if (E.damaged) return '角色草稿校驗失敗，請至設定的「最近復原」下載副本及處理';
+    if (E.damaged) return '角色草稿校驗失敗，請到「我的 → 資料與儲存 → 復原與草稿衝突」下載副本及處理';
     if (E.wipConflict) return '另一個視窗已有修改。請先下載表單草稿，再重新開啟角色';
     if (E.wipFailed) return '本機草稿更新失敗，請保留此頁並檢查儲存空間';
     if (!E.dirty) return '已儲存，沒有新的修改';
@@ -548,7 +548,7 @@
       backup: '<button type="button" class="cr-btn ce-b" data-act="draft-download">下載表單草稿</button>',
       pill: '<button type="button" class="cr-pill p ce-pill" data-act="esave"' + (busy ? ' disabled' : '') + '>' + (busy ? '儲存中…' : '儲存') + '</button>',
       after: function (k) {
-        if (k === 'auto') return '<p class="cr-hint ce-left">「關閉主動訊息」跟角色設定頁的「讓 TA 主動找你」、設定 → 陪伴與聊天 →「誰可以主動找你」是同一個開關；那一頁還可以選「只有我主動聊過的角色」才會主動找你。「主動打電話」跟那一頁每位角色的「允許來電」也是同一個。按「儲存修改」之後才生效。</p>';
+        if (k === 'auto') return '<p class="cr-hint ce-left">「關閉主動訊息」跟角色設定頁的「讓 TA 主動找你」、我的 → 聊天與 AI →「誰可以主動找你」是同一個開關；那一頁還可以選「只有我主動聊過的角色」才會主動找你。「主動打電話」跟那一頁每位角色的「允許來電」也是同一個。按「儲存修改」之後才生效。</p>';
         if (k !== 'ooc' || S.d.xMode !== 'delta' || !(String(S.d.xKeep || '').trim() || String(E.base.xKeep || '').trim())) return '';
         return '<div class="cr-card"><label class="cr-f"><span>原本的補充設定（原文）</span><textarea class="cr-in" data-f="xKeep" rows="6" maxlength="12000">' + esc(S.d.xKeep || '') + '</textarea>' +
           '<p class="cr-hint">這是 TA 建立時就帶著的一段設定，沒辦法拆回上面的欄位，所以整段放在這裡。TA 聊天時會照著演；你在其他欄位新填的內容會接在它後面，兩邊不一樣時以新填的為準。</p></label></div>';

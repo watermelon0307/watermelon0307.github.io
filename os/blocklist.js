@@ -1,4 +1,4 @@
-/* 黑名單管理（os/Blocklist.html，設定 → 隱私與安全）
+/* 黑名單管理（os/Blocklist.html，我的 → 好友與關係 → 黑名單）
  * - 你拉黑的角色（data.blocked）：解除拉黑時選一種方式（恢復原本關係／保留距離／重新成為朋友／全新開始），POST /api/characters/:id/block { on:false, mode }
  * - 把你拉黑的角色（data.blockedMe）：還剩多久、送朋友驗證（POST /api/characters/:id/verify）
  * 拉黑與解除都由你決定：免費、不限次數、不用 AI；角色不能替你改這份名單。拉黑期間沒收到的訊息不會補發。 */

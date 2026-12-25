@@ -1,726 +1,485 @@
-/* WARMTH OS 設定：分類總覽（os/settings-hub.js，在 adapters.js 之後載入）
-   原本設定是一長串三十多列。現在第一頁只有：搜尋、介面工作室、七個分類；點分類才看到那一類的項目，搜尋可以直接找到任何一列。
-     外觀與主題｜通知與聲音｜陪伴與聊天｜帳號與錢包｜連線與服務｜這台裝置與資料｜幫助與關於
-   做法：不搬動 React 的列，只依分類把不屬於這一類的藏起來，分隔線重新排。adapters.js 加的列（不是 React 的）可以搬：頭像框、轉場、動效接到外觀的卡片後面。
-   外觀與主題＝介面工作室（#sthero，配色、桌布、字體、圖示、鍵盤、聊天室都在裡面）＋系統配色（一列，連到工作室的配色分頁：Studio.dc.html#tone）＋裝扮＋動效，外觀的東西不放在別的地方。
-   多語：分類、搜尋、這裡加的列都走 os/i18n.js（T）；列的分類看 data-wos／卡片的 data-sh，不看中文字（日文、英文介面也分得對）。
-   直接開到某一類：Settings.dc.html#notify（look｜notify｜companion｜account｜service｜device｜help）；設定已經開著時，寫 localStorage['warmth.settings.open']='notify' 再切過來。
-   帳號與錢包的「雲端存檔」：top.YWCloud 有的時候才出現（status()／open()，狀態變了會收到 yw-cloud-change）。
-   內測期間（top.YWDiag.channel＝'beta'，yw-diag.js）：第一頁最上面一列「內測版 · 網頁版本」＋「回報問題」；幫助與關於多一列「內測說明」；
-   關於與安全的版本換成真的網頁版本（App 裡再加 App 第幾版）。「回報問題」打開 Feedback.html#bug&from=你剛剛在的畫面。 */
+/* 「我的」：每一類有哪些列、怎麼切換（os/settings-hub.js，在 adapters.js、me/hub.js 之後載入）
+   首頁在 me/hub.js，樣式在 me/me.css，需要自己畫內容的分類（個人主頁、錢包、好友、桌面）在 me/*.mjs，點到才載。
+   LAYOUT 決定每一類由上到下的卡片與列。React 畫的卡片（#st…）不拆，只在前後接上別的列；adapters.js 的列先放在 #stpool，這裡搬過來。
+   直接開到某一類：Settings.dc.html#notify（分類代號或 ALIAS 的舊名字，後面可以加 /小分頁：#friends/black）；
+   「我的」已經開著時，寫 localStorage['warmth.settings.open']='notify' 再切過來。舊的 Me.dc.html 會轉到這一頁。
+   橫向平板左右兩欄（#stroot.me-wide）：右邊一定有內容，沒選就是個人主頁。 */
 (function () {
   'use strict';
-  var W = window.WOS;
-  if (!W || typeof W.adapt !== 'function') return;
+  const W = window.WOS, H = window.WarmthMe;
+  if (!W || !H || typeof W.adapt !== 'function') return;
+  const { esc, icon, line, say } = H;
+  const t = H.T, T = (k, zh) => (window.WarmthI18n ? window.WarmthI18n.t(k, zh) : zh);
 
-  var CATS = [
-    { k: 'look', n: '外觀與主題', s: '介面工作室、系統配色、裝扮、動效', c: ['#C9A7FF', '#7B6BFF'], d: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01' },
-    { k: 'notify', n: '通知與聲音', s: '訊息通知、通知預覽、深夜勿擾、鈴聲', c: ['#FFC15E', '#FF7A59'], d: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4' },
-    { k: 'companion', n: '陪伴與聊天', s: '誰可以主動找你、回覆長度、用語、黑名單', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
-    { k: 'account', n: '帳號與錢包', s: '帳號與身分、雲端存檔、會員、語言', c: ['#F6EBD0', '#B8955A'], d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0' },
-    { k: 'service', n: '連線與服務', s: 'AI 服務、外部服務、網易雲、診斷', c: ['#8FD3FF', '#4F7BFF'], d: 'M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5' },
-    { k: 'device', n: '這台裝置與資料', s: '加入主畫面、這台手機、備份與還原', c: ['#A8E6D8', '#3F9C8C'], d: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2' },
-    { k: 'help', n: '幫助與關於', s: '問題回報、公告與更新、關於與安全', c: ['#C9F2E6', '#4FA88C'], d: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6M12 17h.01' }
+  const LAYOUT = {
+    profile: [['@profile']],
+    wallet: [['@wallet']],
+    friends: [['@friends'], ['#stblock']],
+    collect: [['fav', 'owned', 'themes'], ['#stdress', 'frames', 'pet'], ['read']],
+    desk: [['@desk'], ['arrange', '#stdesk', 'widgetperm', 'sticky', 'install'], ['reset']],
+    look: [['#sthero'], ['tonelink', 'artboards'], ['#stmotion', 'trans', 'fx', 'fluid']],
+    notify: [['#stnotify', 'vibe'], ['#stsound', 'vautoplay']],
+    companion: [['initpolicy', '#sttalk', 'length', 'tone'], ['chars', 'memory', 'memfile'], ['voicebars', 'sendkey', 'chathud'], ['toolperm', 'chattools', 'agenthub'], ['#stplan']],
+    account: [['agechk'], ['security', 'identity', 'lang'], ['device', 'screenlock', 'percept', 'corehub'], ['logout']],
+    service: [['#stserv'], ['music', 'sing', 'meituan', 'phone']],
+    device: [['cloud', 'localdraft', 'recovery'], ['#stfile', 'cache'], ['#stdanger']],
+    help: [['guide', 'beta', 'feedback', 'notice'], ['#stabout', 'terms', 'privacy', 'perf']]
+  };
+  const ALIAS = { notifications: 'notify', notification: 'notify', dnd: 'notify', sound: 'notify', appearance: 'look', theme: 'look', ui: 'look', chat: 'companion', link: 'service', cloud: 'device', data: 'device', about: 'help', black: 'friends/black', visitors: 'profile/visits' };
+  // 首頁與子功能沒有自己的一列，搜尋時另外補上：[id, 名字, 分類, 小分頁, 其他說法]
+  const MORE = [
+    ['s-member', 'me.member', '', 'Store.html#member', '會員 方案 訂閱 續費 vip plan membership'],
+    ['s-top', 'me.w.top', '', 'Store.html#topup', '充值 儲值 虹幣 買 recharge coin'],
+    ['s-code', 'me.w.code', '', 'Store.html#code', '序號 禮包 redeem code'],
+    ['s-bill', 'me.w.bill', '', 'Store.html#wallet-chat-bill', '帳單 明細 花費 bill'],
+    ['s-avatar', 'me.p.avatar', 'profile', '', '大頭照 照片 avatar photo'],
+    ['s-name', 'me.p.name', 'profile', '', '名字 改名 nickname'],
+    ['s-bio', 'me.p.bio', 'profile', '', '自我介紹 個性簽名 bio'],
+    ['s-cover', 'me.p.bg', 'profile', '', '封面 背景 名片 cover'],
+    ['s-visits', 'me.v', 'profile', 'visits', '訪客 誰看過我 visitor'],
+    ['s-group', 'me.f.group', 'friends', 'group', '分組 群組 group'],
+    ['s-sc', 'me.d.pick', 'desk', '', '捷徑 圖示 主畫面 桌面 新增 應用 shortcut'],
+    ['s-color', 'set.st.color', '', 'Studio.dc.html#color', '顏色 配色 color'],
+    ['s-wall', 'set.st.wall', '', 'Studio.dc.html#wall', '壁紙 桌布 背景 wallpaper'],
+    ['s-font', 'set.st.font', '', 'Studio.dc.html#font', '字型 字體 大小 font'],
+    ['s-icon', 'set.st.icons', '', 'Studio.dc.html#icons', '圖示 icon'],
+    ['s-kbd', 'set.st.kbd', '', 'Studio.dc.html#keyboard', '輸入法 鍵盤 keyboard'],
+    ['s-bubble', 'set.st.chat', '', 'Studio.dc.html#chat', '氣泡 聊天背景 bubble']
   ];
-  function catN(c) { return T('set.cat.' + c.k, c.n); }
-  function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
-  var BY_ID = { fluid:'look', frames: 'look', trans: 'look', vautoplay: 'notify', fx: 'look', tonelink: 'look', artboards: 'look', widgets: 'look',
-    length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
-    widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
-    identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    corehub: 'device', install: 'device', device: 'device', screenlock: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
-  var BY_TEXT = [
-    [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
-    [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
-    [/私下聊天|用語風格|用语风格|待辦|待办|桌面小組件|桌面小组件/, 'companion'],
-    [/AI 服務|AI 服务|外部服務|外部服务|連線診斷|连线诊断|連接診斷/, 'service'],
-    [/備份到檔案|备份到档案|备份到文件|從備份還原|从备份还原/, 'device'],
-    [/關於與安全|关于与安全/, 'help']
-  ];
-  // 系統配色：選色調的卡片在介面工作室的配色分頁（Studio.dc.html#tone）；這裡只放一列連過去，顯示目前用的是哪一個。值存在 warmth.ui.tone（霧＝不存）
-  var TONE_ZH = { mist: '霧', night: '夜', deep: '深夜', graphite: '灰', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍', aero: '晴空水境', lagoon: '暮光潟湖',
+  const TONE = { mist: '霧', night: '夜', deep: '深夜', graphite: '灰', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍', aero: '晴空水境', lagoon: '暮光潟湖',
     animeglass: 'Anime Glass', y2ksilver: 'Y2K Silver', darkroom: 'Darkroom', purewhite: 'Pure White', deardiary: 'Dear Diary', pixel: '像素機', magazine: '雜誌', capsule: '膠囊', snow: '淨白' };
-  var TONE_KEYS = '配色 顏色 颜色 色調 主題 主题 系統配色 系统配色 深色 淺色 tone color colour theme dark light';
-  function T(k, zh) { try { return window.WarmthI18n && window.WarmthI18n.t ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
-  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function icon(d) { return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>'; }
-  var CHEV = '<svg class="sh-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
-  function diagApi() { try { var D = window.top.YWDiag; return D && typeof D.snapshot === 'function' ? D : null; } catch (e) { return null; } }
-  function curTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return Object.prototype.hasOwnProperty.call(TONE_ZH,k) ? k : 'mist'; }
-  function toneName(k) { return T('tone.' + k, TONE_ZH[k]); }
+  const toneName = (k) => T('tone.' + k, TONE[k]);
+  const topOf = (k) => { try { return window.top[k] || null; } catch (e) { return null; } };
+  const count = (k, ok) => { const a = H.json(k); return Array.isArray(a) ? a.filter(ok || Boolean).length : 0; };
+
+  const mine = () => !W.isCurrentProfile || W.isCurrentProfile() !== false;
 
   W.adapt('Settings', function () {
-    var root = W.root(), sc = root && root.querySelector('#stmain');
+    const root = W.root(), sc = root && root.querySelector('#stmain');
     if (!sc || sc.__hub) return;
     sc.__hub = true;
-    css();
-    var mode = 'hub', cat = '', q = '';
-    var hero = sc.querySelector('#sthero') || sc.querySelector('a[href="Studio.dc.html"].tap');
-    if (hero) hero.classList.add('sh-hero');
+    const bar = sc.querySelector('.sh-bar'), rows = {}, cards = [], paint = [];
+    let cat = '', wide = false, hub = null;
 
-    // 系統配色：一列，接在「外觀」卡片（#stdress）最上面，點了開到介面工作室的配色分頁（工作室已經開著時，靠 warmth.studio.open 這張字條切過去）
-    var toneRow = document.createElement('button');
-    toneRow.type = 'button'; toneRow.className = 'row'; toneRow.setAttribute('data-wos', 'tonelink');
-    toneRow.innerHTML = '<span class="tile">' + icon('M12 3.5s-6 6.4-6 10.5a6 6 0 0 0 12 0c0-4.1-6-10.5-6-10.5z') + '</span>' +
-      '<span style="flex:1;min-width:0"><span class="rt"></span><span class="rs"></span></span>' + CHEV;
-    function paintTone() {
-      var k = curTone(), rt = toneRow.querySelector('.rt'), rs = toneRow.querySelector('.rs');
-      rt.textContent = T('tone.title', '系統配色');
-      rs.textContent = T('tone.link.sub', '使用中：{n}').replace('{n}', toneName(k));
-      // 搜尋用的字：配色、主題…，加上每個色調在目前語言的名字
-      toneRow.setAttribute('data-sh-keys', TONE_KEYS + ' ' + Object.keys(TONE_ZH).map(function (x) { return toneName(x) + ' ' + TONE_ZH[x]; }).join(' '));
-    }
-    paintTone();
-    var artRow = toneRow.cloneNode(true);
-    artRow.dataset.wos = 'artboards';
-    artRow.dataset.shKeys = '主題 主題工作室 畫板 动态壁纸 桌布 動態桌布 動畫 桌面 桌布工坊 motion wallpaper theme studio 壁紙 배경화면';
-    artRow.querySelector('.tile').innerHTML = icon('M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 16L9 10L14 15L17 12L21 16M15 9H15.1');
-    artRow.querySelector('.rt').textContent = T('artwork.title','動態桌布工坊');
-    artRow.querySelector('.rs').textContent = T('artwork.sub','畫板、圖層、動態影格與配色');
-    artRow.addEventListener('click',function(){W.openApp('#/studio?art=1');});
-    var widgetsRow=artRow.cloneNode(true);
-    widgetsRow.dataset.wos='widgets';
-    widgetsRow.dataset.shKeys='widgets 桌面 小組件 小组件 ウィジェット 위젯';
-    widgetsRow.querySelector('.tile').innerHTML=icon('M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z');
-    widgetsRow.querySelector('.rt').textContent=T('widget.title','小組件');
-    widgetsRow.querySelector('.rs').textContent=T('widget.sub','依桌面排列，管理本機顯示權限');
-    widgetsRow.addEventListener('click',function(){W.go('Widgets.html',widgetsRow);});
-    toneRow.addEventListener('click', function () {
-      try { localStorage.setItem('warmth.studio.open', 'quick:tone'); } catch (er) { /* 存不了就只靠網址 */ }
-      W.go('Studio.dc.html#tone', toneRow);
+    // ============================================================
+    // 列：adapters.js、React 以外的都在這裡做出來
+    // ============================================================
+    const add = (row) => { rows[row.dataset.wos] = row; return row; };
+
+    // 系統配色：值存在 warmth.ui.tone（霧＝不存）；選色調的卡片在介面工作室，工作室已經開著時靠 warmth.studio.open 切過去
+    const studio = (part) => { try { localStorage.setItem('warmth.studio.open', 'quick:' + part); } catch (e) { /* 只靠網址 */ } };
+    add(line('tonelink', 'M12 3.5s-6 6.4-6 10.5a6 6 0 0 0 12 0c0-4.1-6-10.5-6-10.5z', T('tone.title', '系統配色'), '', (b) => { studio('tone'); W.go('Studio.dc.html#tone', b); }));
+    paint.push(() => {
+      let k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
+      say(rows.tonelink, T('tone.link.sub', '使用中：{n}').replace('{n}', toneName(Object.hasOwn(TONE, k) ? k : 'mist')));
+      rows.tonelink.dataset.shKeys = '配色 顏色 色調 主題 深色 淺色 tone color theme dark light ' + Object.keys(TONE).map((x) => toneName(x) + ' ' + TONE[x]).join(' ');
     });
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone') paintTone(); });
+    add(line('artboards', 'M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 16L9 10L14 15L17 12L21 16M15 9H15.1', T('artwork.title', '動態桌布工坊'), T('artwork.sub', '畫板、圖層、動態影格與配色'), () => W.openApp('#/studio?art=1'), { keys: '主題工作室 畫板 動態桌布 動畫 桌布工坊 motion wallpaper theme studio' }));
+    if (window.WarmthFluid) add(line('fluid', 'M3 18a10 10 0 1 1 18 0M12 14l5-6M5 18h14', T('fluid.title', '性能與流暢度'), T('fluid.hint', '性能模式、目標幀率、即時診斷'), async (b) => {
+      if (b.getAttribute('aria-busy') === 'true') return;
+      b.setAttribute('aria-busy', 'true');
+      try { const m = await import('./fluid-panel.js'); if (b.isConnected) m.openPanel(); } catch (e) { W.toast(T('fluid.error', '無法載入，請再試一次')); } finally { b.removeAttribute('aria-busy'); }
+    }, { popup: 1, keys: '效能 性能 流暢度 動畫 省電 玻璃 預載 fps hz performance monitor' }));
 
-    // 總覽：搜尋＋分類
-    var hub = document.createElement('div');
-    hub.className = 'sh-hub';
-    hub.innerHTML = '<label class="sh-search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-      '<input type="search" placeholder="' + esc(T('set.search.ph', '搜尋設定，例如：勿擾、鍵盤、備份')) + '" aria-label="' + esc(T('set.search.ph', '搜尋設定，例如：勿擾、鍵盤、備份')) + '" enterkeyhint="search" autocomplete="off"><button type="button" class="sh-x" aria-label="' + esc(T('set.search.clear', '清除搜尋')) + '"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>';
-    var grid = document.createElement('div');
-    grid.className = 'sh-grid';
-    grid.innerHTML = CATS.map(function (c) {
-      return '<button type="button" class="sh-cat" data-cat="' + c.k + '"><span class="tile">' + icon(c.d) + '</span>' +
-        '<span class="sh-tx"><b>' + esc(catN(c)) + '</b><small>' + esc(catS(c)) + '</small></span>' + CHEV + '</button>';
-    }).join('');
-    var bar = document.createElement('div');
-    bar.className = 'sh-bar';
-    bar.innerHTML = '<button type="button" class="sh-back"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>' + esc(T('set.all', '全部設定')) + '</button><b></b>';
-    var none = document.createElement('p');
-    none.className = 'sh-none';
-    none.textContent = T('set.none', '找不到符合的設定，換個說法試試看');
+    // 收藏與裝扮
+    add(line('owned', 'M4.5 8.5h15l-1.2 11.5H5.7zM8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5M9.5 13.5l2 2 3.5-3.7', t('me.r.owned'), '', (b) => W.go('Store.html#mine', b), { keys: '已購買 已擁有 訂單 素材 購買紀錄 order purchase' }));
+    add(line('themes', 'M12 20s-7-4.2-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.8 12 20 12 20z', t('me.r.themes'), '', (b) => { studio('scheme'); W.go('Studio.dc.html#scheme', b); }, { keys: '主題 收藏 配色 方案 scheme theme' }));
+    paint.push(() => {
+      const own = count('warmth.owned'), th = count('warmth.schemes', (x) => x && x.tok && x.n), fav = H.json('warmth.favorites.v1');
+      say(rows.owned, own ? t('me.r.owned.n', { n: own }) : t('me.r.owned.s'));
+      say(rows.themes, th ? t('me.r.themes.n', { n: th }) : t('me.r.themes.s'));
+      if (Array.isArray(fav) && fav.length) say(rows.fav, t('me.r.fav.n', { n: fav.length }));
+    });
 
-    // 順序：標題 → 搜尋 → （分類頁的返回列）→ 介面工作室 → 分類列表｜各張卡片。介面工作室是 React 的元素，不搬它，其他的插在它前後
-    var anchor = hero ? hero.nextSibling : sc.children[3] || null;
-    sc.insertBefore(hub, hero || anchor);
-    sc.insertBefore(bar, hero || anchor);
-    sc.insertBefore(grid, anchor);
-    var secs = Array.prototype.filter.call(sc.children, function (e) { return e.classList.contains('sec'); });
-    var dangerSec = secs.filter(function (e) { return /危險區|危险区/.test(e.textContent); })[0];   // 區段標題不翻譯（分類模式下都藏著），只拿來定位
-    var danger = dangerSec ? dangerSec.nextElementSibling : null;
-    if (danger) danger.setAttribute('data-sh', 'device');
-    var footer = sc.lastElementChild;
-    sc.insertBefore(none, footer);
+    // 桌面與捷徑
+    const desk = (fn) => async (b) => { try { (await import('./me/desk.mjs'))[fn](ctx, b); } catch (e) { W.toast(T('fluid.error', '無法載入，請再試一次')); } };
+    add(line('arrange', 'M5 9l-3 3 3 3M19 9l3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3M2 12h20M12 2v20', t('me.d.arrange'), t('me.d.arrange.s'), desk('arrange'), { keys: '拖曳 移動 改名 圖示 排列 編輯桌面 跨頁 arrange move rename' }));
+    add(line('widgetperm', 'M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6zM12 9v3.5M12 15.5h.01', t('me.d.wp'), t('me.d.wp.s'), (b) => W.go('Widgets.html', b), { keys: 'widgets 小組件 權限 ウィジェット 위젯' }));
+    add(line('reset', 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4 4.5v4h4', t('me.d.reset'), t('me.d.reset.s'), desk('reset'), { end: '', keys: '恢復 預設 重設 還原桌面 reset' }));
 
-    // ---------- 內測：最上面一列（只在第一頁）、幫助與關於的「內測說明」、關於與安全的版本 ----------
-    var D = diagApi(), beta = !!(D && D.channel === 'beta'), verTxt = { web: '', app: '' };
-    var betaBar = null, betaRow = null, betaDv = null;
-    if (beta) {
-      betaBar = document.createElement('div');
-      betaBar.className = 'sh-beta';
-      betaBar.innerHTML = '<button type="button" class="sh-beta-g" data-sb="guide"><span class="sh-beta-chip">' + esc(T('beta.badge', '內測版')) + '</span>' +
-        '<span class="sh-beta-tx"><b>' + esc(T('beta.guide', '內測說明')) + '</b><small></small></span></button>' +
-        '<button type="button" class="sh-beta-r" data-sb="report">' + icon('M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 9v9M4 12h4M16 12h4M5 7l3 2M19 7l-3 2M5 18l3-2M19 18l-3-2') + esc(T('beta.report', '回報問題')) + '</button>';
-      sc.insertBefore(betaBar, hub);
-      betaBar.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-sb]'); if (!b) return;
-        if (b.getAttribute('data-sb') === 'report') report(); else W.go('Beta.html', b);
-      });
-    }
-    function report() {
-      var from = '';
-      try { var D2 = diagApi(); from = D2 && D2.lastPage ? D2.lastPage(['Settings', 'Beta', 'Feedback']) : ''; } catch (e) { from = ''; }
-      W.go('Feedback.html#bug' + (from ? '&from=' + encodeURIComponent(from) : ''));
-    }
-    function betaSub() { return T('beta.badge', '內測版') + (verTxt.web ? ' · ' + verTxt.web : '') + (verTxt.app ? ' · ' + verTxt.app : ''); }
-    // 幫助與關於：「新手引導」（所有版本都有），接在「錯誤回報與建議」前面
-    var guideRow = null, guideDv = null;
-    function guideRowPut() {
-      var fb = sc.querySelector('button.row[data-wos="feedback"]');
-      if (!fb || !fb.parentNode) return;
-      if (!guideRow) {
-        guideRow = document.createElement('button');
-        guideRow.type = 'button'; guideRow.className = 'row'; guideRow.setAttribute('data-wos', 'guide');
-        guideRow.setAttribute('data-sh-keys', '新手 引導 教學 教程 說明 怎麼用 入門 幫助 使用指南 小幫手 搜尋功能 獎勵 guide tutorial help 虹幣 儲值 會員');
-        guideRow.innerHTML = '<span class="tile">' + icon('M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10z') + '</span>' +
-          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('help.title', '使用指南與幫助')) + '</span><span class="rs">' + esc(T('help.sub', '新手教學、功能搜尋、小幫手、獎勵紀錄')) + '</span></span>' + CHEV;
-        guideRow.addEventListener('click', function () { W.go('Help.html', guideRow); });   // 使用指南與幫助（os/Help.html）；圖文版新手引導（Guide.html）在裡面
-      }
-      if (!guideDv) { guideDv = document.createElement('div'); guideDv.className = 'dv'; }
-      var anchor = beta && betaRow && betaRow.parentNode === fb.parentNode ? betaRow : fb;   // 內測版：排在「內測說明」前面，兩個列才不會互相擠來擠去
-      if (guideRow.nextElementSibling !== guideDv || guideDv.nextElementSibling !== anchor) {
-        fb.parentNode.insertBefore(guideRow, anchor);
-        fb.parentNode.insertBefore(guideDv, anchor);
-      }
-    }
-    function betaRowPut() {   // 幫助與關於：接在「錯誤回報與建議」前面
-      guideRowPut();
-      if (!beta) return;
-      var fb = sc.querySelector('button.row[data-wos="feedback"]');
-      if (!fb || !fb.parentNode) return;
-      if (!betaRow) {
-        betaRow = document.createElement('button');
-        betaRow.type = 'button'; betaRow.className = 'row'; betaRow.setAttribute('data-wos', 'beta');
-        betaRow.setAttribute('data-sh-keys', '內測 内测 測試 测试 實驗功能中心 实验功能中心 beta 版本 version 已知問題 已知问题 回報 回报');
-        betaRow.innerHTML = '<span class="tile">' + icon('M9 3.5h6M10 3.5v5.2L4.8 18a1.8 1.8 0 0 0 1.6 2.5h11.2a1.8 1.8 0 0 0 1.6-2.5L14 8.7V3.5M7.5 14h9') + '</span>' +
-          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('beta.guide', '內測說明')) + '</span><span class="rs"></span></span>' + CHEV;
-        betaRow.addEventListener('click', function () { W.go('Beta.html', betaRow); });
-      }
-      if (!betaDv) { betaDv = document.createElement('div'); betaDv.className = 'dv'; }
-      if (betaRow.nextElementSibling !== betaDv || betaDv.nextElementSibling !== fb) {   // 還沒放、或被別的東西擠開：放回「錯誤回報與建議」正前面
-        fb.parentNode.insertBefore(betaRow, fb);
-        fb.parentNode.insertBefore(betaDv, fb);
-      }
-      var rs = betaRow.querySelector('.rs'); if (rs) rs.textContent = betaSub();
-    }
-    // 關於與安全：原本寫死的「版本 1.0.0（1127） · 原型」藏起來，換成真的版本（React 的元素不動，只在旁邊加一個）
-    function aboutVer() {
-      var bs = root.querySelectorAll('b'), hit = null;
-      for (var i = 0; i < bs.length; i++) {
-        var nx = bs[i].nextElementSibling;
-        if (nx && nx.tagName === 'SPAN' && /1\.0\.0（1127）/.test(nx.textContent || '')) { hit = nx; break; }
-      }
-      if (!hit) return false;
-      var box = hit.nextElementSibling && hit.nextElementSibling.classList.contains('sh-ver') ? hit.nextElementSibling : null;
-      if (!box) {
-        hit.style.display = 'none';
-        box = document.createElement('span'); box.className = 'sh-ver';
-        hit.parentNode.insertBefore(box, hit.nextSibling);
-      }
-      box.innerHTML = (beta ? '<span class="sh-beta-chip">' + esc(T('beta.badge', '內測版')) + '</span>' : '') +
-        '<span>' + esc(verTxt.web || T('set.version', '版本')) + '</span>' + (verTxt.app ? '<span>' + esc(verTxt.app) + '</span>' : '');
-      monPut(hit);
-      return true;
-    }
-    // 關於與安全：「營運人員可能查看對話」那段說明（文字在最上層 yw-chat-sync.js）。
-    // 只有 yowen-auth-config.js 的 chatMonitorNotice 是 true 才顯示（2026-12-09 起打開；內測期間曾經關著，見 docs/ops-monitor.md）
-    function monPut(hit) {
-      var cs = null; try { cs = window.top.YWChatSync; } catch (e) { cs = null; }
-      var gc = hit.parentNode && hit.parentNode.nextElementSibling;
-      if (!gc || !gc.parentNode) return;
-      var old = gc.parentNode.querySelector('.sh-mon');
-      if (!cs || !cs.noticeOn || !cs.noticeOn() || !cs.notice) { if (old) old.remove(); return; }
-      if (old && old.previousElementSibling === gc) return;
-      if (old) old.remove();
-      var el = document.createElement('div'); el.className = 'gc sh-mon'; el.setAttribute('data-sh-mon', '1');
-      el.innerHTML = '<b>' + esc(cs.notice.title) + '</b><p>' + esc(cs.notice.body) + '</p>';
-      gc.parentNode.insertBefore(el, gc.nextSibling);
-    }
-    // 設定最底下那一行「餘溫 WARMTH 版本 1.0.0（1127）」也是寫死的：一樣藏起來，換成真的版本
-    var footVer = null;
-    function footPut() {   // 簡體時範本會把這一行重畫一次（換成新的元素），所以 adopt() 每次都再對一次
-      if (!verTxt.web) return;
-      var ft = Array.prototype.filter.call(sc.children, function (e) { return !e.querySelector('div, p, button') && /WARMTH/.test(e.textContent || '') && /1\.0\.0（1127）/.test(e.textContent || ''); })[0];   // 「版本」兩個字是範本插進來的 <span>，所以只排除區塊類的子元素
-      if (!ft) return;
-      ft.style.display = 'none';
-      if (!footVer) { footVer = document.createElement('div'); footVer.className = 'sh-foot'; }
-      if (footVer.previousElementSibling !== ft) sc.insertBefore(footVer, ft.nextSibling);
-      footVer.textContent = '餘溫 WARMTH' + (verTxt.web ? ' · ' + verTxt.web : '') + (verTxt.app ? ' · ' + verTxt.app : '') + (beta ? ' · ' + T('beta.badge', '內測版') : '');
-    }
-    function aboutSoon() { var n = 0; (function tick() { if (aboutVer() || ++n > 20) return; setTimeout(tick, 100); })(); }
-    sc.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button.row[data-wos="about"]')) aboutSoon(); });
-    if (D && typeof D.build === 'function') {
-      D.build().then(function (b) {
-        var a = b && b.app, pn = a ? ({ android: 'Android', ios: 'iPhone' }[a.platform] || a.platform || '') : '';
-        verTxt = { web: b && b.web ? T('beta.ver.web', '網頁版本 {v}').replace('{v}', b.web) : '', app: a ? (a.build ? T('beta.ver.app', 'App 第 {n} 版（{p}）').replace('{n}', a.build).replace('{p}', pn) : pn + ' App') : '' };
-        var sm = betaBar && betaBar.querySelector('.sh-beta-tx small');
-        if (sm) sm.textContent = [verTxt.web, verTxt.app].filter(Boolean).join(' · ');
-        betaRowPut(); aboutVer(); footPut();
-      }, function () { /* 讀不到版本就照舊 */ });
+    // 震動總開關（warmth.settings 的 vibe，真正擋下來的地方在 bridge.js 與 warmth-os.js）
+    const canVibe = typeof navigator.vibrate === 'function';
+    add(line('vibe', 'M8.5 5h7v14h-7zM5 9v6M2.5 10.5v3M19 9v6M21.5 10.5v3', t('me.r.vibe'), '', null, { box: 1, end: '', keys: '震動 振動 觸感 haptic vibrate' }));
+    const vibe = H.knob(t('me.r.vibe'), true, (on) => { if (!window.YWPreferences.save({ vibe: on })) return false; refresh(); if (on) navigator.vibrate(18); });
+    if (canVibe) rows.vibe.append(vibe);
+    paint.push(() => { const on = window.YWPreferences.read().vibe !== false; vibe.set(on); say(rows.vibe, t(!canVibe ? 'me.r.vibe.no' : on ? 'me.r.vibe.on' : 'me.r.vibe.off')); });
+
+    // 聊天與 AI
+    add(line('chars', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0', t('me.r.chars'), t('me.r.chars.s'), () => open('friends'), { keys: '角色 人設 稱呼 作息 個性 character persona' }));
+    add(line('memory', 'M9 4.5a3 3 0 0 0-3 3 3 3 0 0 0-1.5 5.2A3.2 3.2 0 0 0 7 18a2.6 2.6 0 0 0 5 .5V6.8A2.6 2.6 0 0 0 9 4.5zM15 4.5a3 3 0 0 1 3 3 3 3 0 0 1 1.5 5.2A3.2 3.2 0 0 1 17 18a2.6 2.6 0 0 1-5 .5', t('me.r.memory'), t('me.r.memory.s'), (b) => W.go('Memory.html', b), { keys: '記憶 回憶 記得 memory' }));
+    add(line('memfile', 'M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6', t('me.r.about'), t('me.r.about.s'), (b) => W.go('MemFile.html', b), { keys: '記憶檔案 關於我 個人資訊 匯入聊天 memory file' }));
+    add(line('toolperm', 'M14.5 6.5a4 4 0 0 0-5.3 5.2L4 17v3h3l5.3-5.2a4 4 0 0 0 5.2-5.3l-2.4 2.4-2.5-.6-.5-2.4z', t('me.r.perm'), t('me.r.perm.s'), (b) => W.go('Connect.html#perm', b), { keys: '工具 權限 mcp 允許 tool permission' }));
+    makeInit(); makeVoice(); makeSend(); makeDraft();
+    if (W.openRecovery) add(line('recovery', 'M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4 4.5v4h4M12 8v4.5l3 2', t('me.r.recover'), t('me.r.recover.s'), W.openRecovery, { popup: 1, keys: '草稿 恢復 復原 版本 衝突 書籤 匯入 私聊 群聊' }));
+    if (topOf('WarmthChatHUD')) add(line('chathud', 'M3 5h18v14H3zM10 10h8v6h-8z', t('me.r.hud'), t('me.r.hud.s'), () => { if (mine()) topOf('WarmthChatHUD').settings(); }, { popup: 1, keys: '對話浮窗 懸浮窗 AI HUD 工具進度' }));
+    if (topOf('WarmthToolbox')) add(line('chattools', 'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM17 14v7m-3.5-3.5h7', t('me.r.tools'), t('me.r.tools.s'), () => { if (mine()) topOf('WarmthToolbox').open(); }, { popup: 1, keys: '擴充工具 系統鎖定 自動鎖定 休息 解鎖申請 表情包 貼圖 主動喚醒 想念 世界窗 鷹眼 禁詞 搜尋 視覺 bilibili' }));
+    add(line('agenthub', 'M6 3h12v15l-6 3-6-3zM9 11l2 2 4-5', 'WARMTH Agent', T('agent.sub', '任務中心、逐步核准與用量紀錄'), (b) => W.go('Flow.html#tasks', b), { keys: '代理 任務 任務中心 核准 審計 工作流 Flow Studio Agent Task Center タスク 작업' }));
+    add(line('corehub', 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h4', T('core.title', '事件簿與權限'), T('core.sub', '設定事件紀錄，查看重試與取消'), (b) => W.go('Universe.html', b), { keys: '事件 事件簿 權限 重試 隱私 WARMTH CORE' }));
+
+    // 幫助與關於
+    const D = topOf('YWDiag'), beta = !!(D && D.channel === 'beta'), ver = { web: '', app: '' };
+    const versions = () => [ver.web, ver.app].filter(Boolean).join(' · ');
+    add(line('guide', 'M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10z', T('help.title', '使用指南與幫助'), T('help.sub', '新手教學、功能搜尋、小幫手、獎勵紀錄'), (b) => W.go('Help.html', b), { keys: '新手 引導 教學 說明 怎麼用 入門 幫助 使用指南 小幫手 搜尋功能 獎勵 guide tutorial help 虹幣 儲值 會員' }));
+    if (beta) add(line('beta', 'M9 3.5h6M10 3.5v5.2L4.8 18a1.8 1.8 0 0 0 1.6 2.5h11.2a1.8 1.8 0 0 0 1.6-2.5L14 8.7V3.5M7.5 14h9', T('beta.guide', '內測說明'), '', (b) => W.go('Beta.html', b), { keys: '內測 測試 實驗功能中心 beta 版本 version 已知問題 回報' }));
+    const legal = (f) => { try { return new URL('../legal/' + f, document.baseURI).href; } catch (e) { return 'https://watermelon0307.github.io/legal/' + f; } };
+    add(line('terms', 'M6 3.5h12v17H6zM9 8h6M9 11.5h6M9 15h3.5', t('me.r.terms'), t('me.r.terms.s'), null, { href: legal('terms.html'), keys: '條款 使用條款 terms' }));
+    add(line('privacy', 'M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6zM9.5 12l2 2 3.5-3.8', t('me.r.priv'), t('me.r.terms.s'), null, { href: legal('privacy.html'), keys: '隱私 個資 政策 privacy' }));
+
+    // 清理快取：只清看過的頁面與歌曲封面，不碰角色、聊天、設定；離線時清掉會打不開頁面，所以先不清
+    add(line('cache', 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5', t('me.r.cache'), t('me.r.cache.s'), async (b) => {
+      if (!navigator.onLine) { W.toast(t('me.r.cache.off')); return; }
+      if (b.getAttribute('aria-busy') === 'true') return;
+      b.setAttribute('aria-busy', 'true');
+      let n = 0;
+      try { for (const k of await caches.keys()) if (/^yw-(?:pages-|covers-v1$)/.test(k) && await caches.delete(k)) n++; } catch (e) { n = 0; }
+      b.removeAttribute('aria-busy');
+      W.toast(t(n ? 'me.r.cache.ok' : 'me.r.cache.none'));
+      cacheSize();
+    }, { end: '', keys: '快取 暫存 容量 空間 儲存空間 cache storage' }));
+    async function cacheSize() {
+      try {
+        const u = (await navigator.storage.estimate()).usage;
+        if (u > 0) say(rows.cache, t('me.r.cache.n', { n: u > 1073741824 ? (u / 1073741824).toFixed(1) + ' GB' : Math.max(1, Math.round(u / 1048576)) + ' MB' }));
+      } catch (e) { /* 這個瀏覽器不提供用量 */ }
     }
 
-    function catOf(row) {
-      var id = row.getAttribute('data-wos');
-      if (id && BY_ID[id]) return BY_ID[id];
-      var t = row.textContent || '';
-      for (var i = 0; i < BY_TEXT.length; i++) if (BY_TEXT[i][0].test(t)) return BY_TEXT[i][1];
-      return 'device';
+    // 主動訊息：副標寫現在選的是哪一種、幾位角色可以主動找你；首頁的在線／隱身也是看這個
+    function makeInit() {
+      const row = add(line('initpolicy', 'M12 4.5a5.5 5.5 0 0 0-5.5 5.5v3.2L5 16h14l-1.5-2.8V10A5.5 5.5 0 0 0 12 4.5zM10 19a2 2 0 0 0 4 0', t('me.r.init'), t('me.r.init.s'), (b) => W.go('Proactive.html', b), { keys: '主動 主動訊息 誰可以主動找你 省額度 用量 API 禁止 角色主動 打電話 動態 在線 隱身 proactive' }));
+      row.load = () => {
+        if (!W.live) return;
+        window.YWPreferences.proactive().then((r) => {
+          if (r.stale || !r.data) return;
+          const d = r.data, n = (d.chars || []).filter((c) => c.ok).length;
+          say(row, t('me.r.init.now', { m: t('me.r.init.' + (/^(chatted|none)$/.test(d.mode) ? d.mode : 'all')), n }));
+          hub.online(d.mode || 'all');
+          const I = W.instance();   // 「私下聊天」存在這一頁的 localStorage，跟真正的開關對齊
+          if (I && I.state && typeof d.aiChats === 'boolean' && I.state.priv !== d.aiChats) I.setState({ priv: d.aiChats });
+        }, () => { /* 讀不到就照原本的說明 */ });
+      };
     }
-    function rowText(el) {   // 這一列加上它下面的展開區（例如「來電鈴聲」「勿擾時段」）
-      var t = (el.textContent || '') + ' ' + (el.getAttribute('data-sh-keys') || ''), n = el.nextElementSibling;
-      while (n && !n.classList.contains('row')) { if (!n.classList.contains('dv')) t += ' ' + (n.textContent || ''); n = n.nextElementSibling; }
-      return t;
-    }
-    // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
-    // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
-    var sendRow, sendDv, draftRow, draftDv, recoverRow, recoverDv;
-    var voiceRow, voiceDv, loadVoice, hudRow, hudDv, toolsRow, toolsDv;
-    function makeVoiceRow(template) {
-      voiceRow = template.cloneNode(true);
-      voiceDv = initDv.cloneNode(false);
-      voiceRow.dataset.wos = 'voicebars';
-      voiceRow.dataset.shKeys = '語音條 语音条 語音訊息 语音消息 文字回覆 文字回复 禁止 角色 voice';
-      voiceRow.querySelector('.tile').innerHTML = icon('M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4');
-      const title = voiceRow.querySelector('.rt'), hint = voiceRow.querySelector('.rs');
-      const toggle = voiceRow.querySelector('[role="switch"]');
-      title.id = 'sh-voice-title';
-      title.textContent = '允許角色發語音條';
-      hint.id = 'sh-voice-hint';
-      hint.setAttribute('aria-live','polite');
-      toggle.type = 'button';
-      toggle.removeAttribute('aria-label');
-      toggle.setAttribute('aria-labelledby',title.id);
-      toggle.setAttribute('aria-describedby',hint.id);
+    // 語音條：PUT 時帶上一次讀到的值，別的裝置改過就重讀，不覆蓋
+    function makeVoice() {
+      const row = add(line('voicebars', 'M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4', t('me.r.voice'), '', () => load(enabled !== null), { box: 1, end: '<button type="button" class="wk-switch" role="switch" aria-checked="false"></button>', keys: '語音條 語音訊息 文字回覆 禁止 角色 voice' }));
+      const sw = row.querySelector('[role="switch"]'), title = row.querySelector('.rt'), hint = row.querySelector('.rs');
+      title.id = 'sh-voice-title'; hint.id = 'sh-voice-hint'; hint.setAttribute('aria-live', 'polite');
+      sw.setAttribute('aria-labelledby', title.id); sw.setAttribute('aria-describedby', hint.id);
       let enabled = null, busy = false;
-      const paint = () => {
-        toggle.setAttribute('aria-checked',String(enabled === true));
-        toggle.style.background = enabled ? 'var(--wk-acc-fill)' : 'var(--wk-well)';
-        toggle.firstElementChild.style.transform = 'translateX(' + (enabled ? 20 : 0) + 'px)';
-        toggle.firstElementChild.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'transform 160ms ease-out';
-        hint.textContent = enabled ? '已開啟 · 可在個別聊天設定中禁止' : '已關閉 · 私聊和群聊改用文字回覆，舊語音和通話不受影響';
-      };
-      loadVoice = async (save=false) => {
-        if (busy || W.isCurrentProfile?.() === false) return;
-        const owner = W.draftOwner();
-        const current = () => owner === W.draftOwner() && W.isCurrentProfile?.() !== false;
-        busy = true;
-        toggle.disabled = true;
-        toggle.setAttribute('aria-busy','true');
-        if (enabled === null) toggle.style.opacity = '.45';
-        hint.textContent = save ? '正在儲存…' : '正在讀取…';
+      async function load(save) {
+        if (busy || !W.live || !mine()) return;
+        const owner = W.draftOwner(), same = () => owner === W.draftOwner() && mine();
+        busy = sw.disabled = true;
+        sw.setAttribute('aria-busy', 'true');
+        hint.textContent = t(save ? 'me.r.voice.save' : 'me.load');
         try {
-          const opts = save ? {method:'PUT',body:{enabled:!enabled,previous:enabled}} : {};
-          const data = await W.api('/api/settings/voice-messages',opts);
-          if (!current()) return;
-          if (typeof data?.enabled !== 'boolean' || (save && data.enabled === enabled)) throw Error();
-          enabled = data.enabled;
-          paint();
-        } catch (error) {
-          if (!current()) return;
+          const d = await W.api('/api/settings/voice-messages', save ? { method: 'PUT', body: { enabled: !enabled, previous: enabled } } : {});
+          if (!same()) return;
+          if (!d || typeof d.enabled !== 'boolean' || (save && d.enabled === enabled)) throw Error();
+          enabled = d.enabled;
+          sw.setAttribute('aria-checked', String(enabled));
+          hint.textContent = t(enabled ? 'me.r.voice.on' : 'me.r.voice.off');
+        } catch (e) {
+          if (!same()) return;
           enabled = null;
-          hint.textContent = (error.status === 409 ? '設定已變更' : '無法確認設定') + '，請點一下重新讀取';
-        } finally {
-          busy = false;
-          toggle.removeAttribute('aria-busy');
-          toggle.style.opacity = enabled === null ? '.45' : '';
-          toggle.disabled = !current();
+          hint.textContent = t(e && e.status === 409 ? 'me.r.voice.old' : 'me.r.voice.bad');
+        } finally { busy = false; sw.removeAttribute('aria-busy'); sw.disabled = !same(); }
+      }
+      row.load = () => load(false);
+    }
+    function makeSend() {
+      const chat = window.YWPreferences.chat;
+      const row = add(line('sendkey', 'M19 5v6a4 4 0 0 1-4 4H5M9 11l-4 4 4 4', t('me.r.send'), '', () => { if (chat.setModifier(!chat.modifier())) draw(); else say(row, t('me.r.nosave')); }, { end: '', keys: '快捷鍵 鍵盤 Enter Ctrl Command 換行 傳送' }));
+      const draw = () => { const mod = chat.modifier(); row.setAttribute('aria-pressed', String(mod)); say(row, t(mod ? 'me.r.send.mod' : 'me.r.send.ent')); };
+      draw();
+      window.addEventListener('storage', (e) => { if (!e.key || e.key.endsWith(chat.keys.send)) draw(); });
+    }
+    // 聊天草稿留在這台裝置：明文，所以開啟、關閉都先說清楚再做
+    function makeDraft() {
+      const row = add(line('localdraft', 'M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3', t('me.r.draft'), '', () => draw(true), { end: '', keys: '聊天 草稿 恢復 本機 保存 draft' }));
+      function draw(toggle) {
+        try {
+          let on = W.localDrafts(), old = on === false && W.dormantDrafts && W.dormantDrafts();
+          if (toggle && old) { if (W.openRecovery) W.openRecovery(); return; }
+          if (toggle && on !== null) {
+            const owner = W.draftOwner();
+            if (!confirm(on ? '關閉並清除此帳號的本機草稿、待存書籤與匯入進度？目前分頁的文字仍保留。' : '之後編輯的私聊與群聊草稿（含上一版）、送出結果待核對的文字、待存的劇情書籤與角色卡、DeepSeek 匯入進度會以明文保留在此瀏覽器，登出後仍保留。匯入進度不含角色卡或聊天原文。共用裝置請勿開啟。')) return;
+            if (owner !== W.draftOwner() || on !== W.localDrafts()) { draw(false); return; }
+            on = W.localDrafts(!on);
+            old = on === false && W.dormantDrafts && W.dormantDrafts();
+          }
+          row.setAttribute('aria-pressed', String(!!on));
+          say(row, on === null ? t('me.r.draft.out') : on ? t('me.r.draft.on') : old ? t('me.r.draft.old', { n: old.count }) : t('me.r.draft.off'));
+          return !!old;
+        } catch (e) {
+          // 開關已經關掉、但舊紀錄沒清完：照實際狀態重畫一次，讓剩下的紀錄找得到
+          if (toggle && draw(false)) return;
+          if (!toggle) row.removeAttribute('aria-pressed');
+          say(row, t('me.r.nosave'));
         }
-      };
-      voiceRow.onclick = () => loadVoice(enabled !== null);
-      loadVoice();
-    }
-    var coreRow, coreDv, agentRow, agentDv;
-    var initRow = null, initDv = null, initSub = '';
-    var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
-    function initPaint() {
-      if (!initRow) return;
-      var rs = initRow.querySelector('.rs'); if (rs) rs.textContent = initSub || '可以禁止角色主動傳訊息、打電話、發動態，省 AI 額度';
-    }
-    function initLoad() {
-      if (!W.api) return;
-      window.YWPreferences.proactive().then(function (result) {
-        if (result.stale) return;
-        var r = result.data;
-        var n = (r && r.chars || []).filter(function (c) { return c.ok; }).length;
-        initSub = (INIT_MODE[r && r.mode] || INIT_MODE.all) + '・現在 ' + n + ' 位角色可以主動找你';
-        // 私下聊天那一列（存在這一頁的 localStorage）跟真正的開關對齊
-        var I = W.instance && W.instance();
-        if (I && I.state && typeof r.aiChats === 'boolean' && I.state.priv !== r.aiChats) I.setState({ priv: r.aiChats });
-        initPaint();
-      }, function () { /* 舊版後端：照預設的說明 */ });
-    }
-    function initRowPut() {
-      var pv = sc.querySelector('[data-wos="priv"]');
-      if (!pv || !pv.parentNode) return;
-      if (!initRow) {
-        initRow = document.createElement('button');
-        initRow.type = 'button'; initRow.className = 'row'; initRow.setAttribute('data-wos', 'initpolicy');
-        initRow.setAttribute('data-sh-keys', '主動 主動訊息 主动 主动消息 誰可以主動找你 省額度 省额度 額度 用量 API 禁止 角色主動 打電話 動態 串門 proactive');
-        initRow.innerHTML = '<span class="tile">' + icon('M12 4.5a5.5 5.5 0 0 0-5.5 5.5v3.2L5 16h14l-1.5-2.8V10A5.5 5.5 0 0 0 12 4.5zM10 19a2 2 0 0 0 4 0M4 4l16 16') + '</span>' +
-          '<span style="flex:1;min-width:0"><span class="rt">誰可以主動找你</span><span class="rs"></span></span>' + CHEV;
-        initRow.addEventListener('click', function () { W.go('Proactive.html', initRow); });
-        initPaint(); initLoad();
       }
-      if (!initDv) { initDv = document.createElement('div'); initDv.className = 'dv'; }
-      if (initRow.nextElementSibling !== initDv || initDv.nextElementSibling !== pv) {
-        pv.parentNode.insertBefore(initRow, pv);
-        pv.parentNode.insertBefore(initDv, pv);
-      }
-      if (!sendRow) {
-        sendDv = initDv.cloneNode(false);
-        sendRow = document.createElement('button');
-        sendRow.type = 'button';
-        sendRow.className = 'row';
-        sendRow.dataset.wos = 'sendkey';
-        sendRow.dataset.shKeys = '快捷鍵 鍵盤 Enter Ctrl Command 換行 傳送';
-        sendRow.innerHTML = '<span class="tile">↵</span><span style="flex:1;min-width:0"><span class="rt">聊天送出快捷鍵</span><span class="rs"></span></span>';
-        const hint = sendRow.querySelector('.rs');
-        const paint = mod => {
-          sendRow.setAttribute('aria-pressed', String(mod));
-          hint.textContent = mod ? 'Ctrl 或 ⌘ + Enter 送出，Enter 換行' : 'Enter 送出，Shift + Enter 換行';
-        };
-        const chat=window.YWPreferences.chat;
-        const refresh=()=>paint(chat.modifier());
-        refresh();
-        window.addEventListener('storage',e=>{if(!e.key || e.key.endsWith(chat.keys.send))refresh();});
-        sendRow.onclick = () => {
-          if (chat.setModifier(!chat.modifier())) refresh();
-          else hint.textContent = '無法儲存，請檢查瀏覽器儲存權限';
-        };
-      }
-      if (!draftRow) {
-        draftRow = sendRow.cloneNode(true);
-        draftDv = sendDv.cloneNode(false);
-        draftRow.dataset.wos = 'localdraft';
-        draftRow.dataset.shKeys = '聊天 草稿 恢復 本機 保存';
-        draftRow.querySelector('.tile').textContent = '✎';
-        draftRow.querySelector('.rt').textContent = '跨分頁保留聊天草稿與復原進度';
-        const paintDraft = toggle => {
-          const hint = draftRow.querySelector('.rs');
-          try {
-            let enabled = W.localDrafts();
-            let dormant = enabled === false && W.dormantDrafts?.();
-            if (toggle && dormant) {
-              W.openRecovery?.();
-              return;
-            }
-            if (toggle && enabled !== null) {
-              const owner = W.draftOwner();
-              if (!confirm(enabled ? '關閉並清除此帳號的本機草稿、待存書籤與匯入進度？目前分頁的文字仍保留。' : '之後編輯的私聊與群聊草稿（含上一版）、送出結果待核對的文字、待存的劇情書籤與角色卡、DeepSeek 匯入進度會以明文保留在此瀏覽器，登出後仍保留。匯入進度不含角色卡或聊天原文。共用裝置請勿開啟。')) return;
-              if (owner !== W.draftOwner() || enabled !== W.localDrafts()) return paintDraft(false);
-              enabled = W.localDrafts(!enabled);
-              dormant = enabled === false && W.dormantDrafts?.();
-            }
-            draftRow.setAttribute('aria-pressed', String(!!enabled));
-            hint.textContent = enabled === null ? '登入後可啟用' : enabled ? '已開啟 · 僅本機，不同步至雲端' :
-              dormant ? '已關閉 · 有 ' + dormant.count + ' 筆舊紀錄，點此核對' : '已關閉 · 只保留在目前分頁';
-            return !!dormant;
-          } catch {
-            // Removing the flag may succeed before clearing all records.
-            // Reflect the actual permission and make the remaining keys discoverable.
-            if (toggle && paintDraft(false)) return;
-            if (!toggle) draftRow.removeAttribute('aria-pressed');
-            hint.textContent = '無法更新，請檢查瀏覽器儲存權限';
-          }
-        };
-        draftRow.onclick = () => paintDraft(true);
-        let queued = false;
-        window.addEventListener('storage', e => {
-          if (!e.key || e.key === 'yowen_session' || (e.key.startsWith('yw.localDraft.') && e.key.endsWith('.enabled'))) {
-            paintDraft(false);
-          } else if (!queued && e.key.startsWith('yw.localDraft.') && draftRow.getAttribute('aria-pressed') === 'false') {
-            // A peer may be clearing many keys after revoking permission.
-            queued = true;
-            requestAnimationFrame(() => { queued = false; paintDraft(false); });
-          }
-        });
-        document.addEventListener('wos:draftchange', () => paintDraft(false));
-        document.addEventListener('wos:shown', () => paintDraft(false));
-        paintDraft(false);
-      }
-      if (!recoverRow && W.openRecovery) {
-        recoverRow = sendRow.cloneNode(true);
-        recoverDv = sendDv.cloneNode(false);
-        recoverRow.removeAttribute('aria-pressed');
-        recoverRow.setAttribute('aria-haspopup', 'dialog');
-        recoverRow.dataset.wos = 'recovery';
-        recoverRow.dataset.shKeys = '草稿 恢復 復原 版本 衝突 書籤 匯入 私聊 群聊';
-        recoverRow.querySelector('.tile').textContent = '↺';
-        recoverRow.querySelector('.rt').textContent = '最近復原與草稿衝突';
-        recoverRow.querySelector('.rs').textContent = '比對草稿，查看書籤與匯入進度';
-        recoverRow.onclick = W.openRecovery;
-      }
-      if (!voiceRow) makeVoiceRow(pv);
-      if (!hudRow && window.top.WarmthChatHUD) {
-        hudRow = sendRow.cloneNode(true);
-        hudDv = initDv.cloneNode(false);
-        hudRow.removeAttribute('aria-pressed');
-        hudRow.setAttribute('aria-haspopup','dialog');
-        hudRow.dataset.wos = 'chathud';
-        hudRow.dataset.shKeys = '對話浮窗 对话浮窗 懸浮窗 悬浮窗 AI HUD 工具進度';
-        hudRow.querySelector('.tile').innerHTML = icon('M3 5h18v14H3zM10 10h8v6h-8z');
-        hudRow.querySelector('.rt').textContent = '對話浮窗';
-        hudRow.querySelector('.rs').textContent = '查看 AI 回覆進度與工具步驟';
-        hudRow.onclick = () => { if (W.isCurrentProfile?.() !== false) window.top.WarmthChatHUD.settings(); };
-      }
-      if (!toolsRow && window.top.WarmthToolbox) {
-        toolsRow = sendRow.cloneNode(true);
-        toolsDv = initDv.cloneNode(false);
-        toolsRow.removeAttribute('aria-pressed');
-        toolsRow.setAttribute('aria-haspopup','dialog');
-        toolsRow.dataset.wos = 'chattools';
-        toolsRow.dataset.shKeys = '擴充工具 扩充工具 系統鎖定 系统锁定 自動鎖定 休息 解鎖申請 表情包 貼圖 主動喚醒 想念 世界窗 鷹眼 禁詞 搜尋 視覺 bilibili';
-        toolsRow.querySelector('.tile').innerHTML = icon('M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM17 14v7m-3.5-3.5h7');
-        toolsRow.querySelector('.rt').textContent = '擴充工具';
-        toolsRow.querySelector('.rs').textContent = '角色問候、表情包、世界窗與搜尋';
-        toolsRow.onclick = () => { if (W.isCurrentProfile?.() !== false) window.top.WarmthToolbox.open(); };
-      }
-      if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
-        initRow.before(sendRow, sendDv);
-      }
-      if (draftRow.nextElementSibling !== draftDv || draftDv.nextElementSibling !== sendRow) sendRow.before(draftRow, draftDv);
-      if (recoverRow && (recoverRow.nextElementSibling !== recoverDv || recoverDv.nextElementSibling !== draftRow)) draftRow.before(recoverRow, recoverDv);
-      if (!coreRow) {
-        coreRow=initRow.cloneNode(true); coreDv=initDv.cloneNode(false);
-        coreRow.dataset.wos='corehub';
-        coreRow.dataset.shKeys='事件 事件簿 權限 权限 重試 重试 隱私 隐私 WARMTH CORE';
-        coreRow.querySelector('.tile').innerHTML=icon('M5 4h14v16H5zM8 8h8M8 12h8M8 16h4');
-        coreRow.querySelector('.rt').textContent=T('core.title','事件簿與權限');
-        coreRow.querySelector('.rs').textContent=T('core.sub','設定事件紀錄，查看重試與取消');
-        coreRow.onclick=()=>W.go('Universe.html',coreRow);
-      }
-      if (!agentRow) {
-        agentRow=initRow.cloneNode(true); agentDv=initDv.cloneNode(false);
-        agentRow.dataset.wos='agenthub';
-        agentRow.dataset.shKeys='代理 任務 任務中心 任务中心 核准 核对 審計 工作流 Flow Studio WARMTH Agent Task Center タスク 작업';
-        agentRow.querySelector('.tile').innerHTML=icon('M6 3h12v15l-6 3-6-3zM9 11l2 2 4-5');
-        agentRow.querySelector('.rt').textContent='WARMTH Agent';
-        agentRow.querySelector('.rs').textContent=T('agent.sub','任務中心、逐步核准與用量紀錄');
-        agentRow.onclick=()=>W.go('Flow.html#tasks',agentRow);
-      }
-      const afterAgent=recoverRow || draftRow;
-      if (agentRow.nextElementSibling!==agentDv || agentDv.nextElementSibling!==afterAgent) afterAgent.before(agentRow,agentDv);
-      const afterCore=agentRow;
-      if (coreRow.nextElementSibling!==coreDv || coreDv.nextElementSibling!==afterCore) afterCore.before(coreRow,coreDv);
-      const first = coreRow;
-      if (voiceRow.nextElementSibling !== voiceDv || voiceDv.nextElementSibling !== first) first.before(voiceRow, voiceDv);
-      if (hudRow && (hudRow.nextElementSibling !== hudDv || hudDv.nextElementSibling !== voiceRow)) voiceRow.before(hudRow,hudDv);
-      if (toolsRow && hudRow && (toolsRow.nextElementSibling !== toolsDv || toolsDv.nextElementSibling !== hudRow)) hudRow.before(toolsRow,toolsDv);
-    }
-    ['wos:shown', 'wos:uncovered'].forEach(function (ev) { document.addEventListener(ev, function () { if (initRow) initLoad(); if (loadVoice) loadVoice(); }); });
-    function adopt() {
-      betaRowPut(); footPut(); initRowPut();
-      var dress = sc.querySelector('#stdress'), motion = sc.querySelector('#stmotion');
-      if (dress && toneRow.parentNode !== dress) {
-        var tdv = document.createElement('div'); tdv.className = 'dv';
-        dress.insertBefore(tdv, dress.firstChild); dress.insertBefore(toneRow, tdv);
-      }
-      if (dress && artRow.parentNode !== dress) {
-        var adv = document.createElement('div'); adv.className = 'dv';
-        dress.insertBefore(artRow, toneRow); dress.insertBefore(adv, toneRow);
-      }
-      if (dress && widgetsRow.parentNode!==dress) {
-        var wdv=document.createElement('div');wdv.className='dv';
-        dress.insertBefore(widgetsRow,toneRow);dress.insertBefore(wdv,toneRow);
-      }
-      function move(id, card) {
-        var r = sc.querySelector('button.row[data-wos="' + id + '"]');
-        if (!r || !card || r.parentNode === card) return;
-        var dv = document.createElement('div'); dv.className = 'dv';
-        card.appendChild(dv); card.appendChild(r);
-      }
-      move('frames', dress); move('trans', motion); move('fx', motion);
-      if (motion && window.WarmthFluid && !motion.querySelector('[data-wos="fluid"]')) {
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'row';
-        row.dataset.wos = 'fluid';
-        row.dataset.shKeys = '效能 性能 流暢度 動畫 省電 玻璃 預載 fps hz performance monitor';
-        row.setAttribute('aria-haspopup','dialog');
-        row.innerHTML = '<span class="tile" style="background:linear-gradient(135deg,#786bdb,#4d96d8);color:white">'+
-          icon('M3 18a10 10 0 1 1 18 0M12 14l5-6M5 18h14')+'</span><span style="flex:1;min-width:0"><span class="rt">'+
-          esc(T('fluid.title','性能與流暢度'))+'</span><span class="rs">'+esc(T('fluid.hint','性能模式、目標幀率、即時診斷'))+'</span></span>';
-        row.onclick = async () => {
-          if (row.getAttribute('aria-busy') === 'true') return;
-          row.setAttribute('aria-busy','true');
-          try {
-            const {openPanel} = await import('./fluid-panel.js');
-            if (row.isConnected) openPanel();
-          } catch { W.toast(T('fluid.error','無法載入，請再試一次')); }
-          finally { row.removeAttribute('aria-busy'); }
-        };
-        const dv=document.createElement('div'); dv.className='dv';
-        motion.append(dv,row);
-      }
-    }
-    var HERO_KEYS = /工作室|外觀|外观|主題|主题|配色|顏色|颜色|桌布|壁紙|壁纸|字體|字体|字型|圖示|图标|icon|鍵盤|键盘|keyboard|聊天室|氣泡|气泡|材質|材质|玻璃|studio|theme/;
-    function apply() {
-      adopt();
-      cloudRow();
-      var filt = mode !== 'hub', ql = q.trim().toLowerCase(), counts = {}, shown = 0;
-      sc.classList.toggle('sh-mode-hub', !filt);
-      sc.classList.toggle('sh-mode-f', filt);
-      sc.classList.toggle('sh-mode-look', mode === 'cat' && cat === 'look');
-      sc.classList.toggle('sh-mode-q', mode === 'q');
-      Array.prototype.forEach.call(sc.querySelectorAll(':scope > .gc'), function (card) {
-        var any = false, last = null;
-        Array.prototype.forEach.call(card.children, function (el) {
-          if (el.classList.contains('dv')) { el.classList.remove('sh-on'); return; }
-          var isRow = el.classList.contains('row');
-          var owner = isRow ? el : last;              // 跟在某一列下面的展開區（例如勿擾、鈴聲）跟著那一列
-          if (isRow) {
-            var c = card.getAttribute('data-sh') || catOf(el);
-            counts[c] = (counts[c] || 0) + 1;
-            var on = mode === 'cat' ? c === cat : mode === 'q' ? rowText(el).toLowerCase().indexOf(ql) >= 0 : true;
-            el.classList.toggle('sh-on', on);
-            if (on) { if (any) { var p = el.previousElementSibling; while (p && !p.classList.contains('dv')) p = p.previousElementSibling; if (p) p.classList.add('sh-on'); } any = true; shown++; }
-            last = el;
-          } else if (owner) el.classList.toggle('sh-on', owner.classList.contains('sh-on'));
-          else el.classList.add('sh-on');
-        });
-        card.classList.toggle('sh-empty', !any);
+      let queued = false;
+      window.addEventListener('storage', (e) => {
+        if (!e.key || e.key === 'yowen_session' || (e.key.startsWith('yw.localDraft.') && e.key.endsWith('.enabled'))) draw(false);
+        else if (!queued && e.key.startsWith('yw.localDraft.') && row.getAttribute('aria-pressed') === 'false') {
+          queued = true;   // 別的分頁可能一次清很多筆
+          requestAnimationFrame(() => { queued = false; draw(false); });
+        }
       });
-      if (danger) {
-        var dOn = mode === 'cat' ? cat === 'device' : mode === 'q' ? /清除|刪除|删除|危險|危险|重置/.test(ql) : false;
-        danger.classList.toggle('sh-on', dOn); counts.device = (counts.device || 0) + 1;
-        if (dOn) shown++;
-      }
-      if (hero) {   // 介面工作室：外觀分類裡一定在；搜尋外觀相關的字（鍵盤、圖示、桌布…）也找得到
-        var hOn = mode === 'cat' ? cat === 'look' : mode === 'q' ? (hero.textContent || '').toLowerCase().indexOf(ql) >= 0 || HERO_KEYS.test(ql) : true;
-        hero.classList.toggle('sh-on', hOn);
-        if (filt && hOn) shown++;
-      }
-      var c0 = CATS.filter(function (x) { return x.k === cat; })[0];
-      bar.querySelector('b').textContent = mode === 'cat' && c0 ? catN(c0) : mode === 'q' ? T('set.search.q', '搜尋「{q}」').replace('{q}', q.trim()) : '';
-      none.classList.toggle('on', filt && shown === 0);
+      for (const n of ['wos:draftchange', 'wos:shown']) document.addEventListener(n, () => draw(false));
+      draw(false);
     }
-    function setMode(m, c) {
-      mode = m; cat = c || '';
-      if (m !== 'q') { q = ''; hub.querySelector('input').value = ''; }
-      apply();
-      if (m !== 'q') sc.scrollTop = 0;
-    }
-    grid.addEventListener('click', function (e) { var b = e.target.closest('.sh-cat'); if (b) setMode('cat', b.getAttribute('data-cat')); });
-    hub.addEventListener('click', function (e) { if (e.target.closest('.sh-x')) setMode('hub'); });
-    hub.querySelector('input').addEventListener('input', function (e) { q = e.target.value; if (q.trim()) { mode = 'q'; apply(); } else setMode('hub'); });
-    bar.querySelector('.sh-back').addEventListener('click', function () { setMode('hub'); });
-    // 有些列晚一點才加進來（例如「年齡需要重新確認」）：重新分類
-    var busy = false;
-    new MutationObserver(function () { if (busy) return; busy = true; setTimeout(function () { busy = false; apply(); }, 60); }).observe(sc, { childList: true });
-    Array.prototype.forEach.call(sc.querySelectorAll(':scope > .gc'), function (g) { new MutationObserver(function () { if (busy) return; busy = true; setTimeout(function () { busy = false; apply(); }, 60); }).observe(g, { childList: true }); });
 
-    // ---------- 雲端存檔（帳號與錢包）：top.YWCloud 有才出現；沒有就整列不放 ----------
-    function cloudApi() { try { var C = window.top.YWCloud; return C && typeof C.status === 'function' ? C : null; } catch (e) { return null; } }
-    function cloudAt(ms) {
-      var d = new Date(Number(ms)); if (!ms || isNaN(d.getTime())) return '';
-      var p = function (n) { return String(n).padStart(2, '0'); }, hm = p(d.getHours()) + ':' + p(d.getMinutes()), n = new Date();
-      return d.toDateString() === n.toDateString() ? hm : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm;
-    }
+    // 雲端存檔：top.YWCloud 有才放這一列；先看狀態再看開關（沒登入時要說「需要登入」，不是「未開啟」）
+    const cloudApi = () => { const C = topOf('YWCloud'); return C && typeof C.status === 'function' ? C : null; };
     function cloudSub(C) {
-      var st = null; try { st = C.status(); } catch (e) { st = null; }
+      let st = null; try { st = C.status(); } catch (e) { st = null; }
       if (!st) return T('set.cloud.off', '未開啟');
-      // 先看狀態再看開關：沒登入時 on 一定是 false，但該說的是「需要登入」（跟雲端存檔自己的面板一致）
       if (st.state === 'syncing') return T('set.cloud.syncing', '同步中…');
       if (st.state === 'signedout') return T('set.cloud.signedout', '需要登入');
       if (st.state === 'error') return T('set.cloud.error', '同步失敗');
-      // 雲端模組自己的其他狀態（還沒開通、等你選用哪一份…）：照它給的說法，不自己編
-      if (st.state && st.state !== 'idle' && st.state !== 'off' && typeof st.label === 'string' && st.label) return st.label;
+      if (st.state && st.state !== 'idle' && st.state !== 'off' && typeof st.label === 'string' && st.label) return st.label;   // 雲端模組自己的其他狀態：照它的說法
       if (!st.on || st.state === 'off') return T('set.cloud.off', '未開啟');
-      var at = cloudAt(st.at);
-      return at ? T('set.cloud.synced', '已同步 · {t}').replace('{t}', at) : T('set.cloud.on', '已開啟 · 還沒同步過');
+      const d = new Date(Number(st.at)), p = (n) => String(n).padStart(2, '0');
+      if (!st.at || isNaN(d.getTime())) return T('set.cloud.on', '已開啟 · 還沒同步過');
+      return T('set.cloud.synced', '已同步 · {t}').replace('{t}', (d.toDateString() === new Date().toDateString() ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + p(d.getHours()) + ':' + p(d.getMinutes()));
     }
-    var cloudEl = null;
-    function cloudRow() {
-      var C = cloudApi();
-      if (!C) { if (cloudEl) { var pv = cloudEl.previousElementSibling; if (pv && pv.classList.contains('dv') && pv.__shCloud) pv.remove(); cloudEl.remove(); cloudEl = null; } return; }
-      if (!cloudEl) {
-        var idn = sc.querySelector('button.row[data-wos="identity"]');
-        if (!idn || !idn.parentNode) return;   // 帳號那張卡片還沒好，下一次再放
-        cloudEl = document.createElement('button');
-        cloudEl.type = 'button'; cloudEl.className = 'row'; cloudEl.setAttribute('data-wos', 'cloud');
-        cloudEl.innerHTML = '<span class="tile">' + icon('M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a4 4 0 0 1 .5 7.97zM12 16.5v-5M9.8 13.6L12 11.4l2.2 2.2') + '</span>' +
-          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('set.cloud', '雲端存檔')) + '</span><span class="rs"></span></span>' + CHEV;
-        cloudEl.addEventListener('click', function () { var A = cloudApi(); if (A && typeof A.open === 'function') try { A.open(); } catch (e) { /* 略過 */ } });
-        var dv = document.createElement('div'); dv.className = 'dv'; dv.__shCloud = true;
-        idn.parentNode.insertBefore(dv, idn.nextSibling);
-        idn.parentNode.insertBefore(cloudEl, dv.nextSibling);
+    paint.push(() => {
+      const C = cloudApi();
+      if (!C) { drop('cloud'); return; }
+      if (!rows.cloud) place(line('cloud', 'M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a4 4 0 0 1 .5 7.97zM12 16.5v-5M9.8 13.6L12 11.4l2.2 2.2', T('set.cloud', '雲端存檔'), '', () => { const A = cloudApi(); if (A && A.open) A.open(); }, { keys: '雲端 同步 存檔 cloud sync' }));
+      say(rows.cloud, cloudSub(C));
+    });
+    try { W.listenHost('yw-cloud-change', () => refresh()); } catch (e) { /* 單獨開這一頁：沒有雲端存檔 */ }
+
+    // ============================================================
+    // 卡片：照 LAYOUT 把列放好
+    // ============================================================
+    for (const el of sc.querySelectorAll('.row[data-wos]')) if (el.closest('#stpool')) rows[el.dataset.wos] = el;
+    for (const k of Object.keys(LAYOUT)) for (const ids of LAYOUT[k]) {
+      const own = ids.find((x) => /^[#@]/.test(x)) || '';
+      let el = own[0] === '#' ? sc.querySelector(own) : null;
+      if (!el) { el = document.createElement('div'); el.className = own[0] === '@' ? 'me-pane' : 'gc'; if (own[0] === '@') el.dataset.pane = own.slice(1); sc.append(el); }
+      el.dataset.sh = k;
+      el.style.order = cards.length + 1;
+      cards.push({ cat: k, ids, el, own });
+    }
+    /** 一列放進它的卡片；同一張卡片裡照 LAYOUT 的順序 */
+    function place(row) {
+      const id = row.dataset.wos, c = cards.find((x) => x.ids.includes(id));
+      rows[id] = row;
+      if (!c) return;
+      const at = c.ids.indexOf(id), mark = c.ids.findIndex((x) => x[0] === '#');
+      let next = null;
+      for (let i = at + 1; i < c.ids.length && !next; i++) {
+        if (i === mark) next = c.el.querySelector('.row[data-wos="' + REACT(c.el) + '"]');
+        else if (rows[c.ids[i]] && rows[c.ids[i]].parentNode === c.el) next = rows[c.ids[i]];
       }
-      var sub = cloudSub(C), el = cloudEl.querySelector('.rs');
-      if (el && el.textContent !== sub) el.textContent = sub;
+      if (row.parentNode !== c.el || row.nextElementSibling !== next) c.el.insertBefore(row, next);
+      show();
     }
-    var offCloud, onCloud = function () {
-      if (!sc.isConnected) { try { offCloud?.(); } catch (e) { /* 略過 */ } return; }
-      apply();
+    // React 自己的第一列（後來接上去的列不算）
+    function REACT(el) { const r = [...el.querySelectorAll(':scope > .row')].find((x) => rows[x.dataset.wos] !== x); return r ? r.dataset.wos : ''; }
+    function drop(id) { if (!rows[id]) return; rows[id].remove(); delete rows[id]; show(); }
+    H.place = place; H.drop = drop;
+
+    // ============================================================
+    // 切換：首頁 ⇄ 分類
+    // ============================================================
+    const mods = {}, loading = {}, LOAD = { profile: () => import('./me/profile.mjs'), wallet: () => import('./me/wallet.mjs'), friends: () => import('./me/friends.mjs'), desk: () => import('./me/desk.mjs') };
+    const ctx = { W, H, T: t, open, home, hub: () => hub, row: (id) => rows[id], refresh: () => refresh(), wide: () => wide,
+      // 角色的頭像與顯示的名字（備註優先），好友和訪客共用
+      face: (el, c) => { const who = { img: '', c: window.WarmthChars.color(c), mark: window.WarmthChars.mark(ctx.nameOf(c)) }; H.face(el, who); if (c.avatar) window.WarmthAvatar.src(c.avatar).then((s) => { if (s && el.isConnected) H.face(el, Object.assign(who, { img: s })); }); },
+      nameOf: (c) => { const Q = topOf('YWQuick'); return (Q && Q.nameOf(c.id, c.name)) || c.name; },
+      snack: (text, label, run) => import('./desk/picker.mjs').then((m) => m.snack(text, label, run)) };
+    async function pane(k, part) {
+      const el = sc.querySelector('.me-pane[data-pane="' + k + '"]');
+      if (!el) return;
+      let m = mods[k];
+      if (!m) {
+        // 載入中又點一次：等同一份，不要畫兩次
+        if (!loading[k]) loading[k] = LOAD[k]().then((x) => (mods[k] = x.mount(el, ctx)));
+        try { m = await loading[k]; } catch (e) { loading[k] = null; console.error('[我的]', e); el.textContent = ''; W.toast(T('fluid.error', '無法載入，請再試一次')); return; }
+      }
+      if (now() === k && m.show) m.show(part || '');
+    }
+    const now = () => cat || (wide ? 'profile' : '');
+    function show() {
+      const c = now();
+      sc.classList.toggle('sh-mode-hub', !c); sc.classList.toggle('sh-mode-f', !!c);
+      for (const x of cards) x.el.classList.toggle('sh-on', x.cat === c && (!!x.own || !!x.el.querySelector(':scope > .row')));
+      bar.querySelector('b').textContent = c ? H.name(c) : '';
+      if (hub) hub.select(wide ? c : '');
+      const cover = !!c && !wide;
+      for (const id of ['#sthub', '#stnav']) root.querySelector(id).inert = cover;
+    }
+    function open(k, part, keep) {
+      if (!LAYOUT[k]) return;
+      const from = document.activeElement, was = cat;
+      cat = k;
+      show();
+      if (!keep || was !== k) sc.scrollTop = 0;
+      if (LOAD[k]) pane(k, part);
+      if (k === 'device') cacheSize();
+      if (!wide && from && from.closest && from.closest('#sthub')) bar.querySelector('.sh-back').focus({ preventScroll: true });
+    }
+    function home(fresh) {
+      const was = cat;
+      cat = '';
+      show();
+      if (wide) { sc.scrollTop = 0; pane('profile'); }
+      if (fresh) { hub.reset(); hubEl.scrollTop = 0; }
+      else if (was && !wide) { const c = hubEl.querySelector('.sh-cat[data-cat="' + was + '"]'); if (c) c.focus({ preventScroll: true }); }
+    }
+    bar.querySelector('.sh-back').addEventListener('click', () => home());
+
+    // 搜尋：標題、說明、其他說法、展開區的字都找；能直接開的就開，開關類的帶到那一列
+    const fold = (s) => { const S = topOf('WarmthSearch'); return S && S.fold ? S.fold(String(s)) : String(s).normalize('NFKC').toLowerCase(); };
+    function words(el) {
+      let s = (el.textContent || '') + ' ' + (el.dataset.shKeys || ''), n = el.nextElementSibling;
+      while (n && !n.classList.contains('row')) { s += ' ' + (n.textContent || ''); n = n.nextElementSibling; }
+      return s;
+    }
+    const inPlace = (el) => el.tagName === 'DIV' || el.hasAttribute('aria-pressed') || /^(speech|trans|vautoplay)$/.test(el.dataset.wos);
+    function flash(el) { el.scrollIntoView({ block: 'center' }); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 1700); }
+    function query(q) {
+      const key = fold(q), out = [], hit = (s) => fold(s).includes(key);
+      for (const c of H.CATS) if (hit(H.name(c.k))) out.push({ id: 'c-' + c.k, icon: icon(c.d), title: H.name(c.k), sub: t('set.cat.' + c.k + '.s') === 'set.cat.' + c.k + '.s' ? '' : t('set.cat.' + c.k + '.s'), run: () => open(c.k) });
+      for (const c of cards) for (const el of c.el.querySelectorAll(':scope > .row')) if (hit(words(el))) {
+        out.push({ id: el.dataset.wos, icon: (el.querySelector('.tile') || {}).innerHTML || '', title: (el.querySelector('.rt') || {}).textContent || '', sub: H.name(c.cat), run: () => { if (inPlace(el)) { open(c.cat); flash(el); } else el.click(); } });
+      }
+      for (const [id, k, c, to, keys] of MORE) {
+        const n = T(k, '');
+        if (!n || !hit(n + ' ' + keys)) continue;
+        out.push({ id, icon: icon((H.CATS.find((x) => x.k === (c || (/^Studio/.test(to) ? 'look' : 'wallet'))) || {}).d || ''), title: n, sub: c ? H.name(c) : /^Studio/.test(to) ? T('set.st.title', '介面工作室') : t('me.wallet'), run: (b) => (c ? open(c, to) : (/^Studio/.test(to) && studio(to.split('#')[1]), W.go(to, b))) });
+      }
+      return out;
+    }
+
+    // ============================================================
+    // 身份、在線、首頁
+    // ============================================================
+    const hubEl = root.querySelector('#sthub');
+    const shell = (fn) => { try { if (W.host && W.host[fn]) { W.host[fn](); return; } } catch (e) { /* 單獨開這一頁 */ } W.toast(t('me.shell')); };
+    hub = H.build({ hub: hubEl, nav: root.querySelector('#stnav'), open, home: () => home(true), query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev') });
+
+    function refresh() { for (const f of paint) try { f(); } catch (e) { console.error('[我的]', e); } }
+    function reload() { refresh(); hub.load(); for (const id of ['initpolicy', 'voicebars']) rows[id].load(); const m = mods[now()]; if (m && m.show) m.show(null); }
+
+    // 版本：App 裡是真的網頁版本＋App 第幾版（yw-diag.js）
+    function report() {
+      hub.foot('餘溫 WARMTH' + (beta ? ' · ' + T('beta.badge', '內測版') : ''));
+      if (rows.beta) say(rows.beta, versions() || T('beta.badge', '內測版'));
+      foot.textContent = ['餘溫 WARMTH', versions()].filter(Boolean).join(' · ');
+      aboutVer();
+    }
+    const foot = document.createElement('p');
+    foot.className = 'sh-foot';
+    cards.push({ cat: 'help', ids: [], el: foot, own: '@foot' });
+    foot.style.order = 999;
+    sc.append(foot);
+    // 關於頁裡寫死的示範版本藏起來，旁邊放真的（React 的元素不動）
+    function aboutVer() {
+      const hit = [...root.querySelectorAll('#stpage b')].map((b) => b.nextElementSibling).find((n) => n && n.tagName === 'SPAN' && /1\.0\.0（1127）/.test(n.textContent || ''));
+      if (!hit) return false;
+      let box = hit.nextElementSibling;
+      if (!box || !box.classList.contains('sh-ver')) { hit.style.display = 'none'; box = document.createElement('span'); box.className = 'sh-ver'; hit.after(box); }
+      box.innerHTML = (beta ? '<span class="sh-chip">' + esc(T('beta.badge', '內測版')) + '</span>' : '') + '<span>' + esc(ver.web || T('set.version', '版本')) + '</span>' + (ver.app ? '<span>' + esc(ver.app) + '</span>' : '');
+      monitor(hit);
+      return true;
+    }
+    // 「營運人員可能查看對話」的說明（文字在最上層 yw-chat-sync.js，開關是 yowen-auth-config.js 的 chatMonitorNotice；見 docs/ops-monitor.md）
+    function monitor(hit) {
+      const cs = topOf('YWChatSync'), gc = hit.parentNode && hit.parentNode.nextElementSibling;
+      if (!gc || !gc.parentNode) return;
+      const old = gc.parentNode.querySelector('.sh-mon'), on = cs && cs.noticeOn && cs.noticeOn() && cs.notice;
+      if (old && (!on || old.previousElementSibling !== gc)) old.remove(); else if (old) return;
+      if (!on) return;
+      const el = document.createElement('div');
+      el.className = 'gc sh-mon';
+      el.innerHTML = '<b>' + esc(cs.notice.title) + '</b><p>' + esc(cs.notice.body) + '</p>';
+      gc.after(el);
+    }
+    sc.addEventListener('click', (e) => { if (e.target.closest('[data-wos="about"]')) { let n = 0; (function tick() { if (aboutVer() || ++n > 20) return; setTimeout(tick, 100); })(); } });
+    report();
+    if (D && typeof D.build === 'function') D.build().then((b) => {
+      const a = b && b.app, pn = a ? ({ android: 'Android', ios: 'iPhone' }[a.platform] || a.platform || '') : '';
+      ver.web = b && b.web ? T('beta.ver.web', '網頁版本 {v}').replace('{v}', b.web) : '';
+      ver.app = a ? (a.build ? T('beta.ver.app', 'App 第 {n} 版（{p}）').replace('{n}', a.build).replace('{p}', pn) : pn + ' App') : '';
+      report();
+    }, () => { /* 讀不到版本就照舊 */ });
+
+    // ============================================================
+    // 從外面直接開到某一類、返回、回到這一頁
+    // ============================================================
+    function link(v) {
+      v = String(v || '').replace(/^#/, '').trim().toLowerCase();
+      if (!v) return false;
+      const [k, part] = (ALIAS[v] || v).split('/');
+      if (k === 'todo') { open('companion'); const I = W.instance(); if (I && I.push) I.push('todo'); return true; }   // 工作空間、桌面小工具的「全部待辦」
+      if (k === 'identity') { home(); shell('identitySheet'); return true; }
+      if (!LAYOUT[k]) return false;
+      open(k, part);
+      return true;
+    }
+    const intent = () => { let v = ''; try { v = localStorage.getItem('warmth.settings.open') || ''; if (v) localStorage.removeItem('warmth.settings.open'); } catch (e) { v = ''; } return v; };
+    window.addEventListener('hashchange', () => link(location.hash));
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'warmth.settings.open' && !document.documentElement.classList.contains('wos-parked')) link(intent());
+      else if (!e.key || /(?:^|:)warmth\.(?:ui\.tone|owned|schemes|favorites\.v1|settings)$/.test(e.key)) refresh();
+    });
+    // 從主畫面重新打開（同一個 iframe 會重複使用）：回到首頁最上面；有指定分類的話以指定的為準。
+    // 網址用 iframe 當初的 src 判斷，免得吃到之前在頁內切換留下的 #。
+    document.addEventListener('wos:shown', () => {
+      let entry = '';
+      try { entry = new URL(window.frameElement ? window.frameElement.src : location.href).hash; } catch (e) { entry = ''; }
+      hub.input.blur();
+      const I = W.instance();
+      if (I && I.state && I.state.page) I.setState({ page: null });
+      home(true);
+      if (!link(intent())) link(entry);
+      reload();
+    });
+    // 別的地方改了主動找你或角色名單：這一頁開著也跟著換
+    try { if (W.on) W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || ev.scope === 'all' || ev.scope === 'characters')) { rows.initpolicy.load(); hub.load(); } }); } catch (e) { /* 略過 */ }
+    document.addEventListener('wos:uncovered', () => { link(intent()); reload(); });   // 從子頁回來不算重新打開，留在原本那一類
+
+    const back0 = W.handleBack;
+    W.handleBack = function () {
+      if (back0 && back0.apply(this, arguments)) return true;
+      const m = mods[now()], I = W.instance(), s = I && I.state;
+      if (m && m.back && m.back()) return true;
+      if (s && s.sheet) { if (!(s.sheet === 'backup' && !s.bk.done) && !(s.sheet === 'restore' && s.rs.step === 2)) I.setState({ sheet: '' }); return true; }
+      if (s && s.menu) { I.setState({ menu: false }); return true; }
+      if (s && s.aw && s.aw.step) { I.awBack(); return true; }
+      if (s && s.page) { I.setState({ page: null }); return true; }
+      if (cat && !wide) { home(); return true; }
+      if (hub.input.value) { hub.reset(); return true; }
+      return false;
     };
-    try { offCloud=W.listenHost('yw-cloud-change', onCloud); } catch (e) { /* 不同源：沒有雲端存檔 */ }
 
-    // ---------- 直接開到某一類（Settings.dc.html#notify；或 warmth.settings.open） ----------
-    var ALIAS = { notifications: 'notify', notification: 'notify', dnd: 'notify', sound: 'notify', appearance: 'look', theme: 'look', ui: 'look', cloud: 'account', wallet: 'account', data: 'device', about: 'help' };
-    function openLink(v) {
-      v = String(v || '').replace(/^#/, '').trim().toLowerCase(); if (!v) return false;
-      v = ALIAS[v] || v;
-      // Settings.dc.html#todo：直接打開「待辦與行事曆」那一頁（工作空間的「全部待辦」用；2026-12-17）
-      if (v === 'todo') { setMode('cat', 'companion'); try { var I = W.instance(); if (I && I.push) I.push('todo'); } catch (e) { /* 留在陪伴與聊天 */ } return true; }
-      if (!CATS.some(function (x) { return x.k === v; })) return false;
-      setMode('cat', v); return true;
+    // 版面：夠寬就左右兩欄
+    function measure() {
+      const w = root.offsetWidth >= 740;
+      if (w === wide && root.classList.contains('me-wide') === w) return;
+      wide = w;
+      root.classList.toggle('me-wide', w);
+      show();
+      if (w && !cat) pane('profile');
     }
-    function takeIntent() { var v = ''; try { v = localStorage.getItem('warmth.settings.open') || ''; if (v) localStorage.removeItem('warmth.settings.open'); } catch (e) { v = ''; } return v; }
-    function onIntent() { openLink(takeIntent()); paintTone(); cloudRow(); }
-    window.addEventListener('hashchange', function () { openLink(location.hash); });
-    window.addEventListener('storage', function (e) {
-      if (e.key === 'warmth.settings.open' && !document.documentElement.classList.contains('wos-parked')) onIntent();
-    });
-    document.addEventListener('wos:shown', function () {
-      // A new launch reuses the parked iframe. Clear only navigation state.
-      // A direct shortcut still wins. The original src distinguishes a
-      // shortcut from a hash left over from an earlier in-place navigation.
-      var entry = '';
-      try { entry = new URL(window.frameElement?.src || location.href).hash; } catch (e) {}
-      hub.querySelector('input').blur();
-      paintTone();
-      if (!openLink(takeIntent()) && !openLink(entry)) setMode('hub');
-    });
-    // Coming back from a child, e.g. Theme Studio, is not a fresh launch.
-    document.addEventListener('wos:uncovered', onIntent);
-    apply();
-    if (!openLink(takeIntent())) openLink(location.hash);
-  });
+    new ResizeObserver(measure).observe(root);
+    // 簡體介面時樣板可能把卡片整張換掉：掉出來的列放回去
+    const tidy = () => {
+      for (const c of cards) if (c.own[0] === '#' && !c.el.isConnected) { const el = sc.querySelector(c.own); if (el) { el.dataset.sh = c.cat; el.style.order = c.el.style.order; c.el = el; } }
+      for (const c of cards) for (const id of c.ids) if (rows[id] && !rows[id].isConnected) place(rows[id]);
+      show();
+    };
+    for (const id of Object.keys(rows)) place(rows[id]);
+    new MutationObserver(() => { if (cards.some((c) => !c.el.isConnected)) tidy(); }).observe(sc, { childList: true });
 
-  function css() {
-    if (document.getElementById('sh-css')) return;
-    var s = document.createElement('style');
-    s.id = 'sh-css';
-    s.textContent = [
-      '#stmain.sh-mode-hub > .sec, #stmain.sh-mode-hub > .gc, #stmain.sh-mode-hub > [data-sh="device"]:not(.gc) { display: none !important; }',
-      '#stmain.sh-mode-f > .sec, #stmain.sh-mode-f > .sh-grid { display: none !important; }',
-      '#stmain.sh-mode-f > .sh-hero:not(.sh-on) { display: none !important; }',
-      '#stmain.sh-mode-f > .sh-hero { margin-top: 12px !important; }',
-      '#stmain.sh-mode-hub > .sh-hero { margin-top: 16px !important; }',
-      '#stmain.sh-mode-hub #stherolinks { display: none !important; }',          // 第一頁保持安靜：捷徑只在「外觀與主題」裡出現
-      '#stmain.sh-mode-hub #sthero > a { padding-bottom: 22px !important; }',
-      '#stmain.sh-mode-f > .gc { margin-top: 12px; }',
-      '#stmain.sh-mode-f > .gc.sh-empty { display: none !important; }',
-      '#stmain.sh-mode-f > .gc > :not(.sh-on) { display: none !important; }',
-      '#stmain.sh-mode-f > [data-sh="device"]:not(.gc):not(.sh-on) { display: none !important; }',
-      '#stmain.sh-mode-f > [data-sh="device"]:not(.gc) { margin-top: 16px; }',
-      '#stmain .sh-bar { display: none; }',
-      '#stmain.sh-mode-f .sh-bar { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; }',
-      '.sh-bar b { min-width: 0; font: 700 19px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }',   // 英文、日文的分類名比較長：折成兩行，不截掉
-      '.sh-back { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 12px 0 8px; border: 0; border-radius: 17px; font: 500 14px/1 inherit; color: var(--wk-acc); background: var(--wk-acc-soft); cursor: pointer; }',
-      '.sh-hub { margin-top: 20px; }',
-      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px 0 16px; border-radius: 23px; color: var(--wk-ink-3); background: var(--wk-well); box-shadow: var(--wk-inset); }',
-      '.sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--wk-ink); font: 400 16px/1 inherit; -webkit-appearance: none; appearance: none; }',
-      '.sh-search input::placeholder { color: var(--wk-ink-3); opacity: 1; }',
-      '.sh-search input::-webkit-search-cancel-button { display: none; }',
-      '.sh-x { display: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: var(--wk-surface-2); color: var(--wk-ink-2); cursor: pointer; }',
-      '#stmain.sh-mode-q .sh-x { display: flex; }',                              // 有打字才出現；分類頁已經有「全部設定」可以回去
-      '.sh-grid { display: block; margin-top: 16px; border-radius: 24px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); overflow: hidden; }',
-      '.sh-cat { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px 12px 18px; border: 0; border-radius: 0; text-align: left; color: var(--wk-ink); cursor: pointer; background: none; box-shadow: none; transition: background .18s; box-sizing: border-box; }',
-      '.sh-cat + .sh-cat::before { content: ""; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--wk-line); }',
-      '.sh-cat:active { background: var(--wk-surface-2); }',
-      '.sh-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }',
-      '.sh-cat b { font-size: 16px; line-height: 22px; font-weight: 500; }',
-      '.sh-cat small { font-size: 13px; line-height: 18px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-      '.sh-chev { flex: none; color: var(--wk-ink-3); }',
-      '.sh-none { display: none; margin: 40px 20px 10px; text-align: left; font-size: 15px; color: var(--wk-ink-2); }',
-      '.sh-none.on { display: block; }',
-      // 內測：第一頁最上面一列（分類、搜尋裡不出現；那裡有「幫助與關於 › 內測說明」）
-      '.sh-beta { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 6px 6px 6px 8px; border-radius: 22px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); }',
-      '#stmain.sh-mode-f > .sh-beta { display: none !important; }',
-      '.sh-beta-g { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 16px; background: none; color: var(--wk-ink); text-align: left; cursor: pointer; }',
-      '.sh-beta-chip { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .04em; color: var(--wk-sel-ink); background: var(--wk-acc-soft); }',
-      '.sh-beta-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }',
-      '.sh-beta-tx b { font-size: 14.5px; line-height: 20px; font-weight: 500; }',
-      '.sh-beta-tx small { font-size: 12px; line-height: 16px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }',
-      '.sh-beta-tx small:empty { display: none; }',
-      '.sh-beta-r { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 12px; border: 0; border-radius: max(20px, var(--wk-btn-r, 0px)); font: 600 14px/1 inherit; color: var(--wk-btn-ink); background: var(--wk-btn); box-shadow: var(--wk-btn-shadow); cursor: pointer; }',
-      '.sh-beta-r svg { width: 17px; height: 17px; }',
-      '.sh-ver { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; line-height: 1.5; color: var(--wk-ink-2); text-align: center; font-variant-numeric: tabular-nums; }',
-      '.sh-ver .sh-beta-chip { margin-bottom: 2px; }',
-      '.sh-mon { margin-top: 12px; padding: 14px 16px; border-radius: 22px; }',
-      '.sh-mon b { display: block; font-size: 14px; }',
-      '.sh-mon p { margin: 4px 0 0; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2); }',
-      '.sh-foot { margin-top: 24px; text-align: center; font-size: 12px; line-height: 1.5; color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }'
-    ].join('\n');
-    document.head.appendChild(s);
-  }
+    measure();
+    refresh();
+    hub.load();
+    rows.initpolicy.load(); rows.voicebars.load();
+    if (!link(intent()) && !link(location.hash)) home();
+  });
 })();

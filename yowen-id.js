@@ -376,7 +376,7 @@
     if (G.method === "password") {
       body = accountInput() +
         '<label class="yid-field"><span>密碼</span><input data-f="pass" type="password" placeholder="密碼" autocomplete="current-password" maxlength="128" /></label>' +
-        (supabase ? '<p class="yid-field-hint">忘記密碼？<button type="button" class="yid-inline" data-method="code">改用驗證碼登入</button>，之後在「設定 › 帳號與錢包 › 帳號與安全」重設。</p>' : '');
+        (supabase ? '<p class="yid-field-hint">忘記密碼？<button type="button" class="yid-inline" data-method="code">改用驗證碼登入</button>，之後在「我的 › 帳號與安全 › 帳號資料與登入」重設。</p>' : '');
     } else if (G.method === "code") {
       body = accountInput("用來接收驗證碼") +
         '<label class="yid-field"><span>驗證碼</span><div class="yid-code-row"><input data-f="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="6 位數字" /><button type="button" data-send>發送驗證碼</button></div></label>' +

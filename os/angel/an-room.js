@@ -121,7 +121,7 @@
     }).catch(function (e) { if (box.isConnected) box.innerHTML = AN.fail(e); });
   }
   AN.on('lv-cap', openCap);
-  AN.on('lv-pause', function () { try { if (W.go) { W.go('Proactive.html'); return; } } catch (e) { /* 改用提示 */ } AN.toast('到「設定 → 陪伴與聊天 → 誰可以主動找你」恢復'); });
+  AN.on('lv-pause', function () { try { if (W.go) { W.go('Proactive.html'); return; } } catch (e) { /* 改用提示 */ } AN.toast('到「我的 → 聊天與 AI → 誰可以主動找你」恢復'); });
 
   // ---------- 開直播 ----------
   AN.on('lv-new', function () { openNew(); });

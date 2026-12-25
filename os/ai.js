@@ -6,7 +6,7 @@
    模型名稱也換成那邊的寫法（Ollama 標籤或 Hugging Face 名稱）。VL2 Ollama 沒有收錄，只能自架。
    豆包：火山方舟（中國大陸）與 BytePlus ModelArk（國際站，台灣可以註冊），也可以填自己建立的接入點 ID（ep-…）。
    圖示是原創的（不是各家的官方 logo）；每一家都可以換成自己的圖片，存在這台裝置的 localStorage warmth.ai.icons。
-   另外一區：TA 傳的照片（OpenAI Images 相容服務）。聲音的金鑰在「設定 → 聲音與通話 → 聲音服務」（Voice.html#services），這裡只留一列連過去。
+   另外一區：TA 傳的照片（OpenAI Images 相容服務）。聲音的金鑰在「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」（Voice.html#services），這裡只留一列連過去。
    自己填模型名稱的服務（中轉站、開源與聚合）：有「看得懂圖片」開關。先照模型名稱猜，測試連線成功後用兩張純色圖實測
    （/api/providers/test-vision：兩種顏色都答對才算看得懂；很多中轉站收了圖回 200 但把圖丟掉，所以不看有沒有回 200）。 */
 (function () {
@@ -319,7 +319,7 @@
           : field('cl-key', '智譜 API Key', '', '', 'text', true) + '<div class="row"><button type="button" class="btn p" data-act="cl-save">連接</button></div>') +
         '<div id="cl-res" aria-live="polite"></div></div>';
     }
-    // 聲音：金鑰搬到「設定 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
+    // 聲音：金鑰搬到「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」（那裡可以連接、更換、移除，也能用名字挑聲音）；這裡只留一條路過去
     h += sec('聲音');
     h += '<div class="gc list"><button type="button" class="prow" data-act="go-voice"><span class="t"><b>聲音服務</b><span class="s">在「聲音與通話」連接 ElevenLabs、Fish Audio</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>';
     m.innerHTML = h;

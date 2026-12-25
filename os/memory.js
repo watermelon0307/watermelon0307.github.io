@@ -534,7 +534,7 @@
     h += '<div class="mm-secthead"><h2>最近收進來的</h2></div>';
     h += recent.length ? '<div class="mm-list">' + recent.map(card).join('') + '</div>' : emptyBox();
     h += (window.MMShore ? window.MMShore.recalls() : '<template id="mm-wait-recalls"></template>') + carry();
-    if (S.mock) h += '<p class="mm-note">現在沒有設定 AI 模型，TA 只能用簡單的規則記下「我喜歡…」這類句子。到「設定 → AI」接上模型，記憶會更完整。</p>';
+    if (S.mock) h += '<p class="mm-note">現在沒有設定 AI 模型，TA 只能用簡單的規則記下「我喜歡…」這類句子。到「我的 → 連線與服務 → AI 設定」接上模型，記憶會更完整。</p>';
     return h;
   };
   VIEWS.coreAfter = function () { mount3D('core'); if (window.MMShore) window.MMShore.mount(); };

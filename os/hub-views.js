@@ -333,14 +333,14 @@
   function cmLike(c, btn) {
     var CMx = cmStart(), lib = CL(); if (!CMx || !lib) return;
     var st = CMx.state;
-    if (st.signed === false) { toast('登入餘溫帳號才能按喜歡（設定 → 帳號與身分）'); return; }
+    if (st.signed === false) { toast('登入餘溫帳號才能按喜歡（我的 → 帳號與安全）'); return; }
     var on = !st.liked[c.rid]; btn.disabled = true;
     lib.like(c.rid, on).then(function (x) {
       st.liked[c.rid] = !!(x && x.liked);
       if (x && typeof x.likes === 'number') { c.likes = x.likes; if (S.raw[c.id]) S.raw[c.id].likes = x.likes; }
       toast(st.liked[c.rid] ? '喜歡了 ' + c.name : '取消喜歡');
       H.paintPage();
-    }, function (e) { btn.disabled = false; if (e.code === 'login') st.signed = false; toast(e.code === 'login' ? '登入餘溫帳號才能按喜歡（設定 → 帳號與身分）' : e.message); });
+    }, function (e) { btn.disabled = false; if (e.code === 'login') st.signed = false; toast(e.code === 'login' ? '登入餘溫帳號才能按喜歡（我的 → 帳號與安全）' : e.message); });
   }
 
   // ---------- 比較 ----------

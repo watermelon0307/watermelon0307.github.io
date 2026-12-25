@@ -60,7 +60,7 @@
       if (signal && signal.aborted) throw fail('cancelled', '已取消等候');
       var tk = await Promise.race([token(), stopped]), method = opt.method || 'GET';
       check();
-      if (opt.auth === 'need' && !tk) throw fail('login', '要登入餘溫帳號才能這樣做（設定 → 帳號與身分）');
+      if (opt.auth === 'need' && !tk) throw fail('login', '要登入餘溫帳號才能這樣做（我的 → 帳號與安全）');
       for (;;) {
         var h = { 'Content-Type': 'application/json' };
         if (tk) h.Authorization = 'Bearer ' + tk;

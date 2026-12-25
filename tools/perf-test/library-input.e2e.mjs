@@ -62,9 +62,9 @@ async function verify(touch) {
       await focused();
       await open.press('Space');
       await search.fill('設定');
-      assert.equal(await item('settings').isVisible(),true);
+      assert.equal(await item('me').isVisible(),true);
       assert.equal(await item('notes').isVisible(),false);
-      await item('settings').press('Enter');
+      await item('me').press('Enter');
       await opened('Settings');
       await focused();
     }
@@ -92,7 +92,7 @@ async function verify(touch) {
     await activate(open);
     await activate(item('notes'));
     await opened('Notes');
-    const expected=(touch?['notes']:['settings','notes']).map(id=>({id,origin:true}));
+    const expected=(touch?['notes']:['me','notes']).map(id=>({id,origin:true}));
     assert.deepEqual(await home.evaluate(()=>window.calls),expected);
     assert.deepEqual(errors,[]);
     console.log(viewport.width,'px, immediate single dispatch, origin, close and re-entry passed');

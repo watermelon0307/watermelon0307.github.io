@@ -896,7 +896,7 @@
     }
     // 按住說話自己的說明：通話用的雲端辨識文案（「這通電話先用打字」「先幫你切到打字」）在聊天裡不成立
     var CHAT_ERR = {
-      'cloud-key': '雲端辨識的金鑰不能用：到「設定 → AI 與語音」重新貼一次金鑰，這次先打字。',
+      'cloud-key': '雲端辨識的金鑰不能用：到「我的 → 連線與服務 → AI 設定」重新貼一次金鑰，這次先打字。',
       'cloud-quota': '雲端辨識的額度用完或用得太密集：等一下再按住說，或先打字。',
       'cloud-fail': '這段沒有辨識成功：網路好一點再說一次，或先打字。'
     };
@@ -1019,7 +1019,7 @@
       var Y = cloudSTT(), H = sttHost();
       if (!window.isSecureContext) { flash(hintText('insecure')); return; }
       var only = !Y && !canHear(H) && canClip(H);
-      if (!SR && !Y && !only) { flash(hintText('unsupported') + ' 也可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。'); return; }
+      if (!SR && !Y && !only) { flash(hintText('unsupported') + ' 也可以到「我的 → 通知與聲音 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。'); return; }
       try { var TT = window.top; if (TT && TT.YWAudioUnlock) TT.YWAudioUnlock(); } catch (er) { /* 略過 */ }
       var who = inst.state.who;
       if (!convOf(who)) { flash('這段聊天還沒有接上'); return; }
