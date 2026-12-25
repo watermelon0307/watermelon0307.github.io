@@ -139,6 +139,7 @@ jobs:
       - name: MCP 橋接、權限、工具市集與 Spotify
         run: |
           node supabase/functions/mcp/mcp_test.ts
+          node tools/deploy/changed-functions.test.mjs
           for test in tools/mcp-bridge/*.test.mjs; do node "$test"; done
       - name: 官方服務健康狀態、商城額度、登入換證與重試
         run: |

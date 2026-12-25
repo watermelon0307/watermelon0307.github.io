@@ -97,7 +97,7 @@ try {
     };
   });
   async function clickApp(route) {
-    const id=['chat','notes','me','photos','worldbook'][routes.indexOf(route)];
+    const id=['chat','notes','me','photos','sc_book'][routes.indexOf(route)];
     const home=page.frameLocator('.wos-win.top.ready iframe');
     const activate=el=>touch?el.tap():el.click();
     await activate(home.locator('.hl-btn:not(.hl-manor)'));
