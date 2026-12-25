@@ -5,13 +5,14 @@ import { store } from '../core/store.mjs';
 import { aiLang } from '../core/lang.mjs';
 import { settings } from '../core/settings.mjs';
 import { kindInfo, titleOf, canShareWithAI, canLeave, modules } from '../core/registry.mjs';
-import { areaOf, readState } from '../core/privacy.mjs';
+import { areaOf, areaOfPage, readState, ok } from '../core/privacy.mjs';
 import { blobs } from '../core/blobs.mjs';
 import { route } from '../core/router.mjs';
 import { nowISO, localTz, fmtDate, today, fmtRelDay, dateOf, timeOf, hasTime } from '../core/time.mjs';
 import { skillsFor } from './skills.mjs';
 
-// 模組告訴芝芝「使用者正在看什麼、選了什麼」：place.value = { title, ids:[…], text:'選取的文字', apply(newText) }
+// 模組告訴芝芝「使用者正在看什麼、選了什麼」：place.value = { title, ids:[…], text, apply(newText) }
+// text 是字串＝使用者自己反白的；是函式＝這一頁的內容，那一類開放了才會附上
 export const place = signal(null);
 // 元件裡用這個就好：離開畫面會自己收掉。apply 每次都拿最新的
 export function usePlace(p) { const r = useRef(p); r.current = p; useEffect(() => { if (!p) return; const v = { ...p, apply: p.apply && ((t) => r.current?.apply?.(t)) }; place.value = v; return () => { if (place.peek() === v) place.value = null; }; }, [p?.title, p?.text, (p?.ids || []).join(), !!p?.apply]); }
@@ -29,7 +30,7 @@ export const wrapData = (label, text) => `<資料 來源="${String(label).replac
 // grants：這段對話同意讀的類別。畫面上打開的內容要同意過才附上，沒同意的只說有這一筆，要讀再用工具去問
 export function systemPrompt(persona, { spaceId, grants } = {}) {
   const on = [...modules.values()].filter((m) => !m.hidden).map((m) => m.name), about = settings.peek('ai.about', ''), call = settings.peek('ai.call', ''), mem = readState(areaOf('mind')) === 'off' ? [] : settings.peek('ai.memory', []).filter((m) => !m.off), tone = settings.peek('ai.tone', ''), sk = skillsFor(persona), space = spaceId && store.peek(spaceId);
-  const at = place.peek(), where = modules.get(route.peek().id)?.name || route.peek().id, open = (at?.ids || []).map((i) => store.peek(i)).filter(canLeave), sel = open.filter((o) => canShareWithAI(o, grants)), shut = open.filter((o) => !sel.includes(o)).slice(0, 5), named = (at?.ids || []).length === sel.length;
+  const at = place.peek(), where = modules.get(route.peek().id)?.name || route.peek().id, open = (at?.ids || []).map((i) => store.peek(i)).filter(canLeave), sel = open.filter((o) => canShareWithAI(o, grants)), shut = open.filter((o) => !sel.includes(o)).slice(0, 5), area = areaOfPage(route.peek().id), page = typeof at?.text === 'function' && (!area || ok(readState(area), area, grants)) && !sel.length ? String(at.text() || '') : '', named = (at?.ids || []).length === sel.length;
   return [
     `你是${persona.id === 'chizu' ? '芝芝（CHIZU）' : `「${persona.title}」`}，住在「芝芝」這個 App 裡的助手，是一隻戴著起司帽的奶油小貓。你可以操作這個 App 裡的所有功能。`,
     persona.prompt,
@@ -49,7 +50,7 @@ export function systemPrompt(persona, { spaceId, grants } = {}) {
     sk.length && `可以用的技能（需要時用 use_skill 讀全文）：\n${sk.map((s) => `- ${s.title}：${s.desc}`).join('\n')}`,
     sel.length && `使用者目前選取或打開的：\n${sel.slice(0, 5).map((o) => wrapData(titleOf(o), objectText(o, 3000))).join('\n')}`,
     shut.length && `使用者正打開的內容還沒有同意給你看，需要時用 get_object 讀，App 會先問他：${shut.map((o) => `${kindInfo(o.kind).name} ${o.id}`).join('、')}`,
-    at?.text && wrapData('使用者反白的文字', at.text.slice(0, 6000)),
+    page && wrapData('畫面上的內容', page.slice(0, 6000)), typeof at?.text === 'string' && at.text && wrapData('使用者反白的文字', at.text.slice(0, 6000)),
     ...(persona.refs || []).map((i) => store.peek(i)).filter(canLeave).slice(0, 8).map((o) => wrapData('知識庫：' + titleOf(o), objectText(o, 4000)))
   ].filter(Boolean).join('\n\n');
 }

@@ -14,6 +14,7 @@ export default defineModule({
     { kind: 'sub', name: '固定收支', icon: 'repeat', color: 'matcha', private: true, noSearch: true, linkable: false, route: (o) => '#/ledger/' + o.id, when: (o) => o.next, defaults: { type: 'out', amount: 0, currency: 'TWD', category: null, account: null, every: { unit: 'month', n: 1 }, start: null, next: null, end: null, times: null, auto: true, remind: 1, paused: false } }
   ],
   tools: ledgerTools,
+  acts: () => [{ label: '這個月花了多少', icon: 'wallet', tool: 'list_expenses', args: { range: 'month' } }, { label: '上個月花在哪', icon: 'history', tool: 'list_expenses', args: { range: 'last' } }],
   quick: [{ id: 'ledger', title: '收支紀錄', act: '記收支', icon: 'wallet', tint: 'matcha', order: 8, tool: 'create_expense', verb: '記下來', hint: '午餐 120、昨天計程車 230 用信用卡、收到薪水 45000', args: async (text) => { const r = (await import('./read.mjs')).read(text); if (!r) return { text }; const { sure, ...a } = r; return a; }, run: ({ date } = {}) => add({ ...(date && { date }) }) }],
   commands: [
     { id: 'ledger.add', title: '記一筆', icon: 'wallet', keywords: '記帳 花錢 支出', run: () => add() },

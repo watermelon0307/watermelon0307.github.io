@@ -4,6 +4,7 @@ import { go } from '../../core/router.mjs';
 const W = (id, title, desc, icon, sizes, more) => ({ id: 'today.' + id, title, desc, icon, sizes, load: () => import('./widgets.mjs').then((m) => m[id]), ...more });
 export default defineModule({
   id: 'today', name: '今日', en: 'Today', icon: 'sun', tint: 'cheese', group: 'core', order: 1, required: true, base: import.meta.url, desc: '待辦、行程和自己排的小工具', keywords: '首頁 主頁 我的今日 簡報 小工具 佈局 widget',
+  acts: () => [{ label: '今天有什麼事', icon: 'sun', tool: 'list_events', args: {} }, { label: '先做哪一件', icon: 'list-checks', tool: 'plan_day', args: {} }, { label: '明天有什麼事', icon: 'calendar-days', tool: 'list_events', args: { from: '明天' } }],
   widgets: [
     W('schedule', '今日行程', '時間、地點和中間的空檔', 'calendar-blank', ['s', 'm', 'l'], { tint: 'sea' }),
     W('tasks', '今日待辦', '今天到期、過期和正在做的', 'check-circle', ['s', 'm', 'l']),

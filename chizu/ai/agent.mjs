@@ -15,6 +15,7 @@ import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
 import { plan, lookup } from './rules.mjs';
+import { working, unread, watching } from './status.mjs';
 
 const MAX_STEPS = 12, META = ['find_tools', 'use_tool', 'ask_user', 'search_all', 'get_object', 'open_page'];
 const grams = (s) => { const t = String(s).toLowerCase(), out = new Set(t.match(/[a-z0-9]{2,}/g) || []); const h = t.replace(/[^\u3400-\u9fff\u3040-\u30ff]/g, ' '); for (const w of h.split(/\s+/)) for (let i = 0; i < w.length - 1; i++) out.add(w.slice(i, i + 2)); return out; };
@@ -46,6 +47,8 @@ export class Session {
     text = String(text || '').trim(); if (this.busy.peek() || (!text && !images.length && !refs.length)) return null;
     const u = { id: 'm' + shortId(8), role: 'user', text, images, refs, at: nowISO() }; this.messages.value = [...this.messages.peek(), u]; return this.#answer(u);
   }
+  // 畫面上給的快速操作：直接交給工具，一樣經過權限、一樣先看再做。calls：[{ tool, args }]
+  async act(text, calls) { if (this.busy.peek()) return null; const u = { id: 'm' + shortId(8), role: 'user', text, images: [], refs: [], calls, at: nowISO() }; this.messages.value = [...this.messages.peek(), u]; return this.#answer(u); }
   async retry() { if (this.busy.peek()) return; const l = this.messages.peek(), i = l.map((m) => m.role).lastIndexOf('user'); if (i < 0) return; this.messages.value = l.slice(0, i + 1); return this.#answer(l[i]); }
   stop() { this.ctl?.abort(); for (const [, r] of this.wait) r(null); this.wait.clear(); }
   // 使用者在確認卡、選項卡上的回覆
@@ -54,10 +57,11 @@ export class Session {
 
   async #answer(u) {
     const ai = 'm' + shortId(8); this.ctl = new AbortController(); this.busy.value = true; this.refused = new Set(); this.line = null;
-    this.messages.value = [...this.messages.peek(), { id: ai, role: 'ai', who: this.persona.peek(), parts: [], at: nowISO(), state: 'run', via: null }]; this.#store();
+    this.messages.value = [...this.messages.peek(), { id: ai, role: 'ai', who: this.persona.peek(), parts: [], at: nowISO(), state: 'run', via: null }]; this.#store(); const shown = this.save && !this.sub; if (shown) working.value++;
     try {
-      const simple = !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
-      if (quick.length && quick.every((p) => p.score >= 0.92 && !p.ask?.length)) await this.#rules(ai, u, quick);
+      const simple = !u.calls && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
+      if (u.calls) await this.#rules(ai, u, u.calls.map((c) => ({ tool: registry.get(c.tool), args: c.args || {} })).filter((c) => c.tool));
+      else if (quick.length && quick.every((p) => p.score >= 0.92 && !p.ask?.length)) await this.#rules(ai, u, quick);
       else if (aiReady(this.use)) await this.#model(ai, u);
       else await this.#rules(ai, u, quick.length ? quick : null);
       this.#patch(ai, (m) => ({ ...m, state: this.ctl.signal.aborted ? 'stopped' : 'done' }));
@@ -65,7 +69,7 @@ export class Session {
       const stopped = e.name === 'AbortError' || this.ctl.signal.aborted;
       this.#patch(ai, (m) => ({ ...m, state: stopped ? 'stopped' : 'error', error: stopped ? null : { message: e.message || '出了點狀況', code: e.code || '', detail: e.detail || null }, parts: m.parts.map((p) => (p.live ? { ...p, live: false } : p.status === 'run' || p.status === 'ask' ? { ...p, status: 'stop' } : p)) }));
       if (!stopped && !(e instanceof AIError)) console.warn(e);
-    } finally { this.busy.value = false; this.#store(); }
+    } finally { this.busy.value = false; if (shown) { working.value--; if (!watching.peek()) unread.value = true; } this.#store(); }
     return this.messages.peek().find((m) => m.id === ai);
   }
 
@@ -102,7 +106,7 @@ export class Session {
     let { name, args } = c; if (name === 'use_tool') { name = args?.name; args = args?.args ?? {}; if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = null; } } }
     const t = registry.get(name), id = c.id, quiet = t?.quiet;
     if (!quiet) this.#push(ai, { t: 'step', id, name, title: t?.title || name || '不知道的工具', perm: t?.perm, args: secrets.redact(args), status: 'run' });
-    const fail = (message, status = 'bad') => { if (!quiet) this.#step(ai, id, { status, message }); return { content: JSON.stringify({ ok: false, error: message }), error: true }; };
+    const fail = (message, status = 'bad') => { if (!quiet) this.#step(ai, id, { status, message }); return { content: JSON.stringify({ ok: false, error: message }), error: true, no: status === 'no' }; };
     if (!t) return fail('沒有這個工具，先用 find_tools 查有哪些'); if (args === null) return fail('參數不完整，請重新整理後再呼叫一次');
     if (!allowedTools(persona, [t]).length) return fail(`「${persona.title}」沒有使用這個工具的權限`);
     try {
@@ -125,13 +129,13 @@ export class Session {
 
   // ---- 離線規則 ----
   async #rules(ai, u, plans) {
-    this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text); const persona = personaOf(this.persona.peek());
+    this.#patch(ai, (m) => ({ ...m, via: u.calls ? { id: 'act', name: '快速操作' } : { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text); const persona = personaOf(this.persona.peek());
     for (const p of plans) {
       const args = structuredClone(p.args); let quit = false;
       for (const q of p.ask || []) { const v = await this.askUser(ai, q.text, q.options); if (v == null) { quit = true; break; } const val = v.value ?? v; const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }
       if (quit) { this.#say(ai, '好，先不處理。'); continue; }
       const r = await this.#call(ai, { id: 'c' + shortId(8), name: p.tool.name, args }, persona, true); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
-      if (r.error && j.error) this.#say(ai, j.error); else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);
+      if (r.error && j.error) { if (!r.no) this.#say(ai, j.error); } else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);
     }
     if (plans.length) return;
     const hits = await lookup(u.text).catch(() => []);

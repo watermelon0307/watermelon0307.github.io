@@ -6,7 +6,7 @@ import { go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { cx, loadCSS, menu } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { showAI } from '../../shell/state.mjs';
+import { callAI } from '../../shell/state.mjs';
 import { mood, say } from './life.mjs';
 
 export default function Float() { return settings.get('pet.on', false) ? html`<${Walker} />` : null; }
@@ -25,6 +25,6 @@ function Walker() {
   const tap = () => { if (el.current.dataset.skip) return; if (talk?.ask) { setTalk(null); return; } const s = say(); setTalk({ ...s, ask: true }); play({ pose: 'wave', mood: 'happy' }, 1800); }, opt = (e) => { e.preventDefault(); menu(el.current, [{ label: '去牠的房間', icon: 'door-open', run: () => go('#/mascot') }, { label: stay ? '可以到處走' : '待在原地', icon: 'footprints', run: () => settings.set('pet.stay', !stay || undefined) }, { label: '回去休息', icon: 'moon', run: () => settings.set('pet.on', undefined) }], { title: '芝芝' }); };
   const m = act || (way ? { pose: 'walk', mood: 'happy' } : mood());
   return html`<div class="mt-pet" style=${{ '--s': S + 'px', left: `clamp(0px, calc(${x * 100}% - ${S / 2}px), calc(100% - ${S}px))`, transition: way ? `left ${way.ms}ms linear` : 'none' }}>
-    ${talk && html`<div class=${cx('mt-bub', x > 0.7 && 'is-r', x < 0.3 && 'is-l')} role="status"><p>${talk.text}</p>${talk.ask && html`<div><button type="button" onClick=${() => { setTalk(null); go(talk.go); }}>去看看</button><button type="button" onClick=${() => { setTalk(null); showAI(true); }}>聊聊</button><button type="button" onClick=${() => settings.set('pet.on', undefined)}>回去休息</button></div>`}</div>`}
+    ${talk && html`<div class=${cx('mt-bub', x > 0.7 && 'is-r', x < 0.3 && 'is-l')} role="status"><p>${talk.text}</p>${talk.ask && html`<div><button type="button" onClick=${() => { setTalk(null); go(talk.go); }}>去看看</button><button type="button" onClick=${() => { setTalk(null); callAI(); }}>聊聊</button><button type="button" onClick=${() => settings.set('pet.on', undefined)}>回去休息</button></div>`}</div>`}
     <button type="button" ref=${el} aria-label="芝芝，按一下說話" onPointerDown=${down} onPointerMove=${move} onPointerUp=${upp} onPointerCancel=${upp} onClick=${tap} onContextMenu=${opt} onKeyDown=${(e) => { const d = { ArrowLeft: -0.04, ArrowRight: 0.04 }[e.key]; if (d) { e.preventDefault(); const n = Math.min(0.97, Math.max(0.03, x + d)); setX(n); settings.set('pet.x', n); } }}><${Chizu} pose=${m.pose} mood=${m.mood} flip=${way?.flip} size=${S} /></button></div>`;
 }

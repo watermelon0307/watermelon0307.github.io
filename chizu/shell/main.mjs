@@ -12,7 +12,7 @@ import { inShell } from '../core/account.mjs';
 import { loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
 import { loadLang } from '../core/lang.mjs';
-import { booting, update, flipNav, navOver, setNav, NAV_MODES } from './state.mjs';
+import { booting, update, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
 import { openPalette } from './palette.mjs';
 import { openCapture, quickKeys } from './capture.mjs';
 import { openLook, allThemes } from '../core/ui/look.mjs';
@@ -25,6 +25,8 @@ defineCommand({ id: 'capture-task', title: '快速待辦', icon: 'check-circle',
 defineCommand({ id: 'split', title: '左右並排', icon: 'square-split-horizontal', keys: 'mod+\\', run: () => (split.peek() ? closeSplit() : openSplit(route.peek().hash)) });
 defineCommand({ id: 'nav', title: '收合或展開側邊欄', icon: 'sidebar-simple', keys: 'alt+b', tip: true, run: flipNav });
 for (const m of NAV_MODES) defineCommand({ id: 'nav-' + m.v, title: `側邊欄：${m.label}`, icon: m.icon, keywords: '選單 收合 隱藏 專心', run: () => setNav(m.v) });
+for (const w of WAYS) defineCommand({ id: 'ai-' + w.v, title: `芝芝：${w.label}`, icon: w.icon, keys: w.v === 'cmd' ? 'mod+shift+j' : undefined, anywhere: true, keywords: `ai 助手 懸浮 ${w.hint}`, run: () => callAI(w.v) });
+defineCommand({ id: 'kit', title: '右側小工具', icon: 'panel-right', keys: 'alt+r', keywords: '工具面板 側欄 行事曆 番茄鐘', when: () => wide.value && !solo, run: () => showKit(!kitOpen.peek()) });
 defineCommand({ id: 'new-tab', title: '開新分頁', icon: 'tabs', keys: 'alt+w', run: () => go('#/today', { tab: true }) });
 defineCommand({ id: 'dark', title: '切換日夜', icon: 'moon-stars', keywords: '深色 暗色 夜間 主題', tip: true, run: () => setLook({ mode: document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark' }) });
 defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u', tip: true, keywords: 'UI 介面 主題 佈景 顏色 毛玻璃 圓角 字體', anywhere: true, run: openLook });
@@ -56,7 +58,7 @@ if ('launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?
 // 餘溫外殼按返回鍵時，先關芝芝自己的浮層或退一頁
 // 回到進來的那一頁就交還給餘溫；餘溫要換到別頁時用 open，不多留一格返回紀錄
 const page = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'today'; let entry = page();
-window.WOS = { ...(window.WOS || {}), handleBack: () => { if (navOver.peek()) { navOver.value = ''; return true; } if (history.state?.ov || page() !== entry) { history.back(); return true; } return false; }, atEntry: () => !history.state?.ov && page() === entry, open: (hash) => { closeAll(); if (hash) go(hash, { replace: true }); entry = page(); } };
+window.WOS = { ...(window.WOS || {}), handleBack: () => { if (navOver.peek()) { navOver.value = ''; return true; } if (helper.peek() && !history.state?.ov) { helper.value = ''; return true; } if (history.state?.ov || page() !== entry) { history.back(); return true; } return false; }, atEntry: () => !history.state?.ov && page() === entry, open: (hash) => { closeAll(); if (hash) go(hash, { replace: true }); entry = page(); } };
 
 // 離線與更新（本機開發時不裝，避免一直看到舊的）
 if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostname) || q.has('sw'))) {

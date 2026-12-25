@@ -25,6 +25,7 @@ const snoozed = ({ from, to }) => settings.peek('cal.snooze', []).filter((s) => 
 export default defineModule({
   id: 'calendar', name: '日程', en: 'Calendar', icon: 'calendar-dots', tint: 'sea', group: 'core', order: 3, base: import.meta.url, desc: '行事曆、提醒、找空檔、農曆節氣', keywords: '行事曆 日曆 起司日曆 schedule',
   tools: calendarTools,
+  acts: () => { const open = (fn) => async () => (await import('./sheets.mjs'))[fn](); return [{ label: '找空檔', icon: 'calendar-search', run: open('openFree') }, { label: '待辦排進空檔', icon: 'calendar-clock', run: open('openArrange') }, { label: '重排今天', icon: 'refresh-cw', run: open('openRearrange') }, { label: '從截止日往回排', icon: 'flag', run: open('openBackplan') }, { label: '明天有什麼事', icon: 'sun', tool: 'list_events', args: { from: '明天' } }]; },
   commands: [
     { id: 'calendar.new', title: '新增日程', icon: 'calendar-plus', keys: 'alt+e', keywords: '行程 約 開會 上課', run: async () => (await editor()).openEditor(null) },
     { id: 'calendar.free', title: '找空檔', icon: 'magnifying-glass', keywords: '有空 約時間 空閒 時段', run: async () => (await import('./sheets.mjs')).openFree() },

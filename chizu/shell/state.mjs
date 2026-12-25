@@ -2,7 +2,7 @@
 import { signal, computed } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
 import { modules, regSig } from '../core/registry.mjs';
-import { route, split, bare } from '../core/router.mjs';
+import { route, split, bare, go } from '../core/router.mjs';
 
 const mq = (q) => { const s = signal(false); if (typeof matchMedia === 'function') { const m = matchMedia(q); s.value = m.matches; m.addEventListener('change', () => { s.value = m.matches; }); } return s; };
 export const wide = mq('(min-width: 1100px)'), mid = mq('(min-width: 700px)');        // 桌面、平板以上
@@ -14,10 +14,31 @@ export const syncNote = signal(null);                                           
 export const booting = signal(true);
 export const solo = typeof document === 'undefined' ? '' : document.documentElement.dataset.solo || '';   // 單獨加到主畫面的小 App（日曆、健康）只留自己的畫面
 
-// 芝芝面板：桌面停在右邊（會記住開關），其他尺寸是浮層
-export const aiOpen = signal(!!settings.peek('ai.open', false) && wide.peek());
-export function showAI(on = !aiOpen.peek()) { aiOpen.value = on; if (wide.peek()) settings.set('ai.open', on); }
+// 右邊那一欄：芝芝或小工具，一次放一種。桌面停在旁邊（會記住開關）；平板的側邊助手是浮層
+export const aiOpen = signal(!!settings.peek('ai.open', false) && wide.peek()), kitOpen = signal(!!settings.peek('side.kit', false));
+export function showAI(on = !aiOpen.peek()) { if (on) { helper.value = ''; if (wide.peek()) showKit(false); } aiOpen.value = on; if (wide.peek()) settings.set('ai.open', on || undefined); }
+export function showKit(on = !kitOpen.peek()) { if (on && aiOpen.peek()) showAI(false); kitOpen.value = on; settings.set('side.kit', on || undefined); }
 export const aiHere = computed(() => aiOpen.value && !(route.value.id === 'chat'));   // 已經在芝芝的全頁對話時，不再開一份
+export const kitHere = computed(() => kitOpen.value && wide.value && !aiHere.value && !solo && !tiny.value);
+
+// 叫芝芝的四種方式。點一下用預設的那一種，長按換別的；手機只有一欄，不列側邊助手
+export const WAYS = [
+  { v: 'mini', label: '迷你對話', icon: 'picture-in-picture-2', hint: '小浮窗，不離開這一頁' },
+  { v: 'side', label: '側邊助手', icon: 'panel-right', hint: '一邊做事，一邊問' },
+  { v: 'full', label: '完整對話', icon: 'maximize-2', hint: '長篇討論、文件與任務' },
+  { v: 'cmd', label: '快捷指令', icon: 'terminal', hint: '輸入一句，先看再做' }
+];
+export const waysHere = () => WAYS.filter((w) => w.v !== 'side' || mid.value);
+export const aiWay = () => { const v = settings.get('ai.way', 'mini'); return waysHere().some((w) => w.v === v) ? v : 'mini'; };
+export const setWay = (v) => settings.set('ai.way', v === 'mini' ? undefined : v);
+export const helper = signal('');                                                  // 浮在畫面上的：'mini' 迷你對話、'cmd' 快捷指令
+export const helperText = signal('');                                              // 帶進快捷指令的一句話
+export const ownCat = signal(0);                                                   // 這一頁自己就有芝芝，而且看得到（首頁的輸入卡）：懸浮的先不出來
+export function callAI(way = aiWay()) {
+  const full = route.peek().id === 'chat'; if (way === 'cmd') { helper.value = 'cmd'; return; } if (full) return;
+  if (way === 'full') { hushAI(); go('#/chat'); } else if (way === 'side') showAI(true); else { if (aiOpen.peek()) showAI(false); helper.value = 'mini'; }
+}
+export const hushAI = () => { helper.value = ''; if (aiOpen.peek()) showAI(false); };
 // 一句話輸入列：開著芝芝面板時面板裡就有輸入框，不重複放
 export const askOn = computed(() => !!modules.get(route.value.id)?.ask && !bare.value && !(wide.value && aiHere.value) && (regSig.value, true));
 // 小視窗：很窄、很矮，或從「小視窗打開」開出來的那一種，只留內容。打字時鍵盤會把畫面壓矮，等打完字再換，不然游標會跑掉

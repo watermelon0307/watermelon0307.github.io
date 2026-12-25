@@ -74,9 +74,6 @@
 .sh-bar > .sh-ask { margin: 8px 8px 0; } .sh-bar-r { display: flex; align-items: center; height: 60px; } html[data-kb] .has-ask .sh-bar-r { display: none; } html[data-kb] .has-ask .sh-bar { padding-bottom: 8px; }
 .sh-bar-r > a { flex: 1; min-width: 0; height: 50px; display: grid; justify-items: center; align-content: center; gap: 3px; border-radius: var(--r-m); font-size: .6875rem; line-height: 1.2; color: var(--ink-3); --ic: 22px; -webkit-touch-callout: none; transition: color var(--t-fast); } .sh-bar-r > a > i { display: grid; place-items: center; width: 52px; height: 28px; border-radius: 14px; transition: background-color var(--t) var(--ease); } .sh-bar-r > a.is-on { color: var(--ink); font-weight: var(--w-t); } .sh-bar-r > a.is-on > i { background: var(--accent-soft); }
 .sh-bar .sh-plus { width: 44px; height: 44px; margin: 0 8px; border-radius: var(--r-m); --ic: 22px; }
-/* 芝芝：預設放在每一頁的右上角；想要右下角浮動圓鈕的人可以在設定打開 */
-.sh-fab { position: absolute; z-index: 39; right: calc(16px + var(--safe-r)); bottom: calc(var(--dock-h) + 14px + var(--safe-b)); width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; transition: transform var(--t-fast) var(--ease); } .sh-fab:active { transform: scale(.95); }
-.sh:not(.is-phone) .sh-fab { right: 22px; bottom: calc(22px + var(--safe-b)); }
 .is-bare .sh-bar { display: none; }
 .sh-slot-dock { position: relative; z-index: 22; flex: none; } .is-phone .sh-slot-dock { position: absolute; left: 10px; right: 10px; bottom: calc(var(--dock-h) + var(--safe-b) + 6px); }
 .sh-slot-overlay { position: absolute; z-index: 60; inset: 0; pointer-events: none; } .sh-slot-overlay > * { pointer-events: auto; }

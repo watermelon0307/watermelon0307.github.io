@@ -45,6 +45,7 @@ const JOBS = {
     const r = mdToBlocks(md), n = makeNote({ title: r.title || `${nameOf(o)}（${lang}）`, blocks: r.blocks, folderId: o.folderId, tags: o.tags, links: [{ to: o.id, rel: '翻譯自' }] }); go('#/notes/' + n.id); toast('放在新的一篇', { undo: true });
   }
 };
+export const thinkJobs = JOBS;
 const LANGS = ['英文', '日文', '韓文', '簡體中文', '法文', '西班牙文'];
 /** 選單。editor：編輯器的控制中心（改內文用） */
 export function askMenu(o, { editor, at }) {

@@ -9,6 +9,7 @@ import { fmtAgo, fmtRelDay, dateOf, timeOf, addDays, today } from '../../core/ti
 import { listen, canListen } from '../../core/speech.mjs';
 import { Page, Cols, Seg, Icon, IconBtn, Btn, Check, Img, Swipe, Empty, cx, menu, toast, confirm, prompt, pickFiles, copyText, useFileDrop, useMore, useLatest, usePress, isTouch, inField, hasLayer, matchKey } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
+import { usePlace } from '../../ai/context.mjs';
 import { fresh, later, kept, done, FROM, drop, linesOf, guess, faceOf, whenOf, wordsOf, linkOf, hostOf, pathOf, headOf, isPic, isSound, send, keep, toss, back, snooze, laterItems, merge, split } from './data.mjs';
 import { Content, Decide } from './sorter.mjs';
 import { Focus } from './focus.mjs';
@@ -86,6 +87,7 @@ export default function Inbox({ path, query }) {
   const to = (t, i) => link('inbox', i ? [i] : [], t === 'new' ? {} : { view: t }), open = (i) => pane.go(to(tab, i), { replace: !!id && pane.size !== 'narrow' }), shut = () => pane.go(to(tab), { replace: true });
   // 處理完一則就接著下一則；手機上回到清單
   const order = useRef([]); const list = TABS[tab][1].value.map((x) => x.id); if (!id || list.includes(id)) order.current = list; const next = (from) => { if (pane.size === 'narrow') return pane.back(); const l = order.current, i = l.indexOf(from), n = l.slice(i + 1).concat(l.slice(0, Math.max(0, i)).reverse()).find((x) => x !== from && TABS[tab][1].peek().some((k) => k.id === x)); n ? pane.go(to(tab, n), { replace: true }) : shut(); };
+  usePlace({ title: o ? `收件箱「${titleOf(o)}」` : '收件箱', ids: o ? [id] : [] });
   if (head === 'sort') return html`<${Focus} close=${() => (history.length > 1 ? pane.back() : pane.go('#/inbox', { replace: true }))} />`;
   const tabs = html`<${Seg} class="ib-tabs" block value=${tab} label="哪一疊" options=${Object.entries(TABS).map(([v, [label, s]]) => ({ v, label: v !== 'done' && s.value.length ? `${label} ${s.value.length}` : label }))} onChange=${(v) => pane.go(to(v), { replace: true })} />`;
   return html`<${Cols} id="inbox" detail=${id && html`<${Detail} key=${id} id=${id} close=${shut} next=${next} back=${() => (history.length > 1 ? pane.back() : shut())} />`}>${(side) => html`<${List} tab=${tab} id=${id} side=${side || (!!id && pane.size !== 'narrow')} open=${open} tabs=${tabs} start=${() => pane.go('#/inbox/sort')} />`}</${Cols}>`;

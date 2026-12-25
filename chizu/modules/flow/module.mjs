@@ -11,6 +11,7 @@ const runOne = async () => (await import('./quick.mjs')).openQuick();
 export default defineModule({
   id: 'flow', name: '自動化', en: 'Flow', icon: 'workflow', tint: 'caramel', group: 'ai', order: 3, base: import.meta.url, desc: '排程、觸發、節點編輯、執行紀錄', keywords: '工作流 workflow 排程 自動',
   tools: flowTools,
+  acts: ({ one }) => (one?.kind === 'flow' ? [{ label: '這條在做什麼', icon: 'workflow', tool: 'get_workflow', args: { workflow: one.id } }, { label: '執行紀錄', icon: 'history', tool: 'get_workflow_runs', args: { workflow: one.id } }] : [{ label: '有哪些自動化', icon: 'workflow', tool: 'list_workflows', args: {} }, { label: '最近的執行', icon: 'history', tool: 'get_workflow_runs', args: {} }]),
   commands: [
     { id: 'flow.new', title: '新增自動化', icon: 'workflow', keywords: '工作流 建立 排程 自動', run: () => go('#/flow/new') },
     { id: 'flow.quick', title: '執行某條自動化', icon: 'play', keywords: '工作流 快捷 跑 手動', run: runOne },

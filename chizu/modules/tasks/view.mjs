@@ -7,6 +7,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { usePane, link } from '../../core/router.mjs';
 import { today, fmtRelDay } from '../../core/time.mjs';
 import { isTaskOpen } from '../../core/agenda.mjs';
+import { usePlace } from '../../ai/context.mjs';
 import { Page, Cols, Seg, IconBtn, Icon, cx, menu, toast, copyText, useDrop } from '../../core/ui.mjs';
 import { AddLine, dateItems } from './parts.mjs';
 import { TaskPane } from './detail.mjs';
@@ -19,6 +20,7 @@ export default function Tasks({ path, query }) {
   const pane = usePane(), id = path[0], keep = useRef(null), own = query.view || query.as || query.project || query.tag, s = own || !id || !keep.current ? readQuery(query) : keep.current; keep.current = s;
   const narrow = pane.size === 'narrow', to = (p) => { const n = { ...s, ...p }; if (p.look) settings.set('tasks.look', p.look); pane.go(link('tasks', [], toQuery(n))); };
   const open = (t) => pane.go(link('tasks', [t.id], toQuery(s)), { replace: !!id }), shut = () => pane.go(link('tasks', [], toQuery(s)), { replace: true }), back = () => (narrow && history.length > 1 ? pane.back() : shut());
+  const now = id && store.get(id); usePlace({ title: now ? `待辦「${titleOf(now)}」` : '待辦', ids: now ? [id] : [] });
   const detail = id && html`<${TaskPane} key=${id} id=${id} close=${narrow ? null : shut} back=${narrow ? back : null} open=${open} />`;
   return html`<${Cols} id="tasks" detail=${detail}>${() => html`<${Main} s=${s} id=${id} to=${to} open=${open} end=${!detail || narrow} />`}</${Cols}>`;
 }

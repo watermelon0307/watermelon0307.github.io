@@ -14,6 +14,8 @@ async function lateToToday() {
 export default defineModule({
   id: 'tasks', name: '待辦', en: 'Tasks', icon: 'check-circle', tint: 'cheese', group: 'core', order: 4, base: import.meta.url, desc: '待辦清單、四象限、1-3-5、小步驟', keywords: '任務 清單 todo GTD',
   tools: taskTools,
+  acts: ({ one }) => (one?.kind === 'task' ? [{ label: '拆成小步驟', icon: 'list-tree', tool: 'split_task', args: { id: one.id } }, { label: '開始專注', icon: 'timer', tool: 'start_focus', args: { taskId: one.id } }, { label: '改到明天', icon: 'calendar-arrow-down', tool: 'update_task', args: { id: one.id, due: '明天' } }]
+    : [{ label: '先做哪一件', icon: 'list-checks', tool: 'plan_day', args: {} }, { label: '排進空檔', icon: 'calendar-clock', run: async () => (await import('../calendar/sheets.mjs')).openArrange() }, { label: '過期的有哪些', icon: 'history', tool: 'list_tasks', args: { when: 'late' } }, { label: '這週要做什麼', icon: 'calendar-days', tool: 'list_tasks', args: { when: 'week' } }]),
   commands: [
     { id: 'tasks.135', title: '排今天的 1-3-5', icon: 'list-checks', keywords: '一件大事 三件 五件 優先 今天做什麼', run: () => go('#/tasks?view=today&as=135') },
     { id: 'tasks.matrix', title: '四象限', icon: 'squares-four', keywords: '重要 緊急 艾森豪 矩陣', run: () => go('#/tasks?view=all&as=matrix') },

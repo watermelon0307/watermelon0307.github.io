@@ -1,7 +1,7 @@
 // 待辦的工具。這裡只有定義（開機就載入），用到語言引擎的部分在 run、match 裡才載入。
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { today, addDays, fmtDuration, nowISO } from '../../core/time.mjs';
+import { today, addDays, fmtDuration, fmtRelDay, fmtShort, nowISO } from '../../core/time.mjs';
 import { tasksOn, setTaskDone, isTaskOpen, byUrgency, childrenOf } from '../../core/agenda.mjs';
 import { PRIORITIES, TASK_STATUS, catName } from '../../core/kinds.mjs';
 
@@ -25,7 +25,8 @@ async function patchOf(t, a) {
   if (a.status) { out.doneAt = a.status === 'done' ? nowISO() : null; } return out;
 }
 const NAMES = { title: '標題', due: '期限', dueTime: '時刻', start: '打算哪天做', estimate: '預估', priority: '重要度', category: '分類', note: '備註', projectId: '專案', repeat: '重複', status: '狀態', assignee: '負責人', tags: '標籤', checklist: '小步驟', reminders: '提醒', energy: '精力', firstStep: '第一步' };
-const show = (k, v) => (v == null || v === '' ? '沒有' : k === 'priority' ? PRIORITIES.find((p) => p.id === v)?.name : k === 'category' ? catName(v) : k === 'status' ? TASK_STATUS.find((s) => s.id === v)?.name : k === 'estimate' ? fmtDuration(v) : k === 'projectId' ? titleOf(store.peek(v)) : Array.isArray(v) ? (v.length ? v.map((x) => x.title || x.offsetMinutes || x).join('、') : '沒有') : typeof v === 'object' ? '有設定' : String(v));
+const dayText = (v) => { const r = fmtRelDay(v); return /[月/]/.test(r) ? r : `${r}（${fmtShort(v)}）`; };
+const show = (k, v) => (v == null || v === '' ? '沒有' : k === 'priority' ? PRIORITIES.find((p) => p.id === v)?.name : k === 'category' ? catName(v) : k === 'status' ? TASK_STATUS.find((s) => s.id === v)?.name : k === 'estimate' ? fmtDuration(v) : k === 'due' || k === 'start' ? dayText(v) : k === 'projectId' ? titleOf(store.peek(v)) : Array.isArray(v) ? (v.length ? v.map((x) => x.title || x.offsetMinutes || x).join('、') : '沒有') : typeof v === 'object' ? '有設定' : String(v));
 const pick = { id: S('待辦編號'), query: S('名稱（沒有編號時用名稱找）') };
 // 用規則把一件事拆成幾步：看是哪一類的事，套上實際會做的步驟
 const STEPS = [

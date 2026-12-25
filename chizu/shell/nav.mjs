@@ -10,7 +10,7 @@ import { Icon, IconBtn, Kbd, Avatar } from '../core/ui/base.mjs';
 import { menu, toast } from '../core/ui/overlay.mjs';
 import { useSort, moveIn } from '../core/ui/sort.mjs';
 import { cx, showKey, usePress } from '../core/ui/hooks.mjs';
-import { navFull, navOver, navMode, navKept, setNav, flipNav, NAV_MODES, phone, tiny, solo, aiHere, showAI, online, syncNote, update } from './state.mjs';
+import { navFull, navOver, navMode, navKept, setNav, flipNav, NAV_MODES, phone, tiny, solo, aiHere, callAI, online, syncNote, update } from './state.mjs';
 import { openPalette } from './palette.mjs';
 import { openCapture, quickKeys } from './capture.mjs';
 import { itemMenu, sectionMenu, openNavEdit, barMenu } from './nav-edit.mjs';
@@ -18,6 +18,7 @@ import { studio } from './studio.mjs';
 import { Slot } from './slot.mjs';
 import { leave, headStart } from '../core/ui/layout.mjs';
 import { AskLine } from './ask.mjs';
+import { toggleAI } from './ai.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { openLook, lookName } from '../core/ui/look.mjs';
 
@@ -76,7 +77,7 @@ function Cell({ e, i, on }) {
   return html`<a href=${e.href} class=${cx(on && 'is-on')} aria-current=${on ? 'page' : undefined} ...${press}><i><${Icon} n=${e.icon} /></i><span>${e.short}</span></a>`;
 }
 export function BottomBar({ asking }) {
-  regSig.value; const l = barItems(), at = lit(l, route.value), cell = (e, i) => html`<${Cell} key=${e.id} e=${e} i=${i} on=${e.id === at} />`, plus = usePress(() => showAI(true), () => openCapture());
+  regSig.value; const l = barItems(), at = lit(l, route.value), cell = (e, i) => html`<${Cell} key=${e.id} e=${e} i=${i} on=${e.id === at} />`, plus = usePress(() => callAI(), () => openCapture());
   return html`<nav class="sh-bar cz-glass" aria-label="主選單">${asking && html`<${AskLine} />`}<div class="sh-bar-r">${l.slice(0, 2).map(cell)}<button type="button" class="sh-plus" aria-label="快速建立" ...${plus}><${Icon} n="plus" /></button>${l.slice(2).map((e, i) => cell(e, i + 2))}</div></nav>`;
 }
 
@@ -86,5 +87,5 @@ export function TopBar() {
   regSig.value; store.count('note'); const l = tabs.value, sort = useRef(); useSort(sort, { onSort: ({ id, index }) => { tabs.value = moveIn(tabs.peek(), id, index); settings.set('tabs', tabs.peek()); } });
   return html`<div class="sh-top"><div class="sh-tabs" role="tablist" ref=${sort} data-list="tabs" data-axis="x">${l.map((t) => { const on = t.id === activeTab.value, i = tabInfo(t.hash); return html`<div key=${t.id} data-id=${t.id} class=${cx('sh-tab', on && 'is-on')} onAuxClick=${(e) => { if (e.button === 1) { e.preventDefault(); closeTab(t.id); } }}><button type="button" role="tab" aria-selected=${on} title=${i.title} onClick=${() => switchTab(t.id)} onContextMenu=${(e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, [{ label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openSplit(t.hash) }, { label: '再開一個相同的分頁', icon: 'copy', run: () => go(t.hash, { tab: true }) }, '-', { label: '關閉其他分頁', icon: 'x', disabled: l.length < 2, run: () => { switchTab(t.id); l.filter((x) => x.id !== t.id).forEach((x) => closeTab(x.id)); } }]); }}><${Icon} n=${i.icon} /><span>${i.title}</span></button>${l.length > 1 && html`<button type="button" class="sh-tab-x" aria-label=${`關閉「${i.title}」`} onClick=${() => closeTab(t.id)}><${Icon} n="x" /></button>`}</div>`; })}<${IconBtn} n="plus" label="新分頁" size="s" onClick=${() => go(HOME, { tab: true })} /></div>
     <${Slot} at="status" />
-    <div class="sh-top-a"><${IconBtn} n="plus-circle" label=${`快速建立（${showKey(quickKeys[0])}）`} onClick=${() => openCapture()} /><${IconBtn} n="square-split-horizontal" label=${split.value ? '關閉並排' : '左右並排'} on=${!!split.value} onClick=${() => (split.peek() ? closeSplit() : openSplit(route.peek().hash))} /><${IconBtn} n="cat" label="芝芝" on=${aiHere.value} onClick=${() => showAI()} /></div></div>`;
+    <div class="sh-top-a"><${IconBtn} n="plus-circle" label=${`快速建立（${showKey(quickKeys[0])}）`} onClick=${() => openCapture()} /><${IconBtn} n="square-split-horizontal" label=${split.value ? '關閉並排' : '左右並排'} on=${!!split.value} onClick=${() => (split.peek() ? closeSplit() : openSplit(route.peek().hash))} /><${IconBtn} n="cat" label="芝芝" on=${aiHere.value} onClick=${() => toggleAI()} /></div></div>`;
 }

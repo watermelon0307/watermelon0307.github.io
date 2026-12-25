@@ -51,7 +51,7 @@ function Capture({ close, text0, as0, files0, date }) {
     try {
       const r = await read(t, as, { date, files }), w = quicks.get(r.at); if (lacks(r.plans)) { n.current++; setGot(r); return; }
       if (!r.plans.length) return void leave(() => w.run({ text: t, files, date }));
-      let last; for (const [i, p] of r.plans.entries()) { const a = structuredClone(p.args); for (const k of p.ask || []) { const v = picks[i + k.field], path = String(k.field).split('.'); let o = a; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = v; k.apply?.(a, v); } last = await runTool(p.tool.name, a, { source: 'user' }); }
+      const { fillPlan } = await import('../ai/rules.mjs'); let last; for (const [i, p] of r.plans.entries()) last = await runTool(p.tool.name, fillPlan(p, (k) => picks[i + k.field]), { source: 'user' });
       leave(() => { toast(r.plans.length > 1 ? `已建立 ${r.plans.length} 項` : last.message, { undo: last.undoId, icon: 'check-circle' }); if (w?.open && last.open) go(last.open); });
     } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setBusy(false); }
   };

@@ -12,7 +12,7 @@ import { permission, askPermission, whyNot, push, enablePush, disablePush, show 
 import { LANGS, voices, speak, stopSpeak, speaking, canSpeak, canListen, localReady } from '../../core/speech.mjs';
 import { addSamples, hasSamples, removeSamples, samplesOf } from '../../core/samples.mjs';
 import { barItems, setBar } from '../../shell/nav.mjs';
-import { NAV_MODES, navKept, setNav, wide } from '../../shell/state.mjs';
+import { NAV_MODES, navKept, setNav, wide, waysHere, aiWay, setWay, kitOpen, showKit } from '../../shell/state.mjs';
 import { NavEditor } from '../../shell/nav-edit.mjs';
 import { entries } from '../../core/entries.mjs';
 import { Section, List, Field, Row, Select, Slider, Toggle, Btn, Icon, Note, Progress, TimeField, ReminderField, menu, toast, useAsync, isPhone, cx } from '../../core/ui.mjs';
@@ -36,6 +36,14 @@ export function Nav() {
   const bar = barItems(), swap = (e, i) => menu(e.currentTarget, entries().map((x) => ({ label: x.name, icon: x.icon, checked: bar[i].id === x.id, run: () => setBar(i, x.id) })), { title: '這一格放什麼' });
   const side = html`<${Section} key="s" title="側邊欄" note=${isPhone.value ? '電腦和平板；手機在抽屜裡' : wide.value ? '' : '平板分開記'}>${!isPhone.value && html`<${NavModes} />`}<${NavEditor} /></${Section}>`, foot = html`<${Section} key="b" title="底部導覽" note="手機，按一格就能換" action=${settings.get('nav.bar') && html`<${Btn} size="s" kind="plain" onClick=${() => settings.set('nav.bar', undefined)}>恢復預設</${Btn}>`}><div class="se-bar">${bar.map((x, i) => html`${i === 2 && html`<i key="plus"><${Icon} n="plus" /></i>`}<button type="button" key=${x.id} aria-label=${`底欄第 ${i + 1} 格：${x.name}，換一個`} onClick=${(e) => swap(e, i)}><${Icon} n=${x.icon} /><span>${x.short}</span></button>`)}</div></${Section}>`;
   return isPhone.value ? [foot, side] : [side, foot];
+}
+
+// 懸浮助手：要不要那顆按鈕，按一下打開哪一種
+const Way = ({ v }) => html`<span class=${cx('se-nm-p is-way', 'is-' + v)} aria-hidden="true"><em /><u /></span>`;
+export function Helper() {
+  const on = S('ai.fab', true), pet = S('pet.on', false), at = aiWay(), l = waysHere(), hint = l.find((w) => w.v === at)?.hint;
+  return html`<${Section} title="懸浮助手"><${List}><${Field} row label="顯示懸浮按鈕" hint=${pet ? '桌寵出來時由牠代替' : on ? '可以拖到兩側，長按換方式' : '關閉後從標題右側打開'}><${Toggle} on=${on} disabled=${pet} label="顯示懸浮按鈕" onChange=${set('ai.fab', true)} /></${Field}>${!isPhone.value && wide.value && html`<${Field} row label="右側小工具" hint="行程、待辦、番茄鐘放在旁邊"><${Toggle} on=${kitOpen.value} label="右側小工具" onChange=${showKit} /></${Field}>`}</${List}>
+    <div class="se-nm is-ways" role="radiogroup" aria-label="點一下時打開">${l.map((w) => html`<button type="button" key=${w.v} role="radio" aria-checked=${at === w.v} class=${cx(at === w.v && 'is-on')} onClick=${() => setWay(w.v)}><${Way} v=${w.v} /><span>${w.label}</span></button>`)}</div><p class="cz-dim">${hint}</p></${Section}>`;
 }
 
 export function Alerts() {

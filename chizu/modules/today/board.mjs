@@ -10,10 +10,13 @@ import { openGallery } from './edit.mjs';
 
 // ── 載入 ── 整套佈局的小工具都到齊了再一起畫，才不會先撐開又縮回去
 const got = new Map(), bad = new Map();
-async function load(id) {
+export async function load(id) {
   const w = widgets.get(id); if (!w || got.has(id)) return; const mod = modules.get(w.module);
   try { const [m] = await Promise.all([w.load(), mod?.base && !mod.noStyle && mod.id !== 'today' && loadCSS(new URL('./style.css', mod.base).href)]); got.set(id, m.default || m); bad.delete(id); } catch (e) { console.error(e); bad.set(id, e); }
 }
+export const ready = (id) => got.has(id) || bad.has(id);
+// 單獨畫一個小工具（右側面板用）：放「少」的那一種
+export function Body({ id }) { const w = widgets.get(id), C = got.get(id), cfg = settings.get('kit.cfg', {})[id] || {}; return C ? html`<${Guard} name=${w.title}><${C} size=${(w.sizes || ['m'])[0]} half cfg=${cfg} setCfg=${(c) => settings.set('kit.cfg', (v = {}) => ({ ...v, [id]: { ...v[id], ...c } }))} title=${w.title} /></${Guard}>` : html`<p class="cz-dim">「${w.title}」沒有載入成功。</p>`; }
 // 一行版：小工具自己給 line()→{ text, to, blank, act:{ label, run } }；blank 是「還沒有東西」
 const lineOf = (id) => { const w = widgets.get(id); try { return got.get(id)?.line?.() || { text: w.desc }; } catch { return { text: w.desc }; } };
 

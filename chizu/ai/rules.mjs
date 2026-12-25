@@ -16,5 +16,7 @@ export async function plan(text, extra = {}) {
   }
   return out;
 }
+// 把使用者補選的答案填回去（缺的時間、項目）；pick(k) 給這一題的答案
+export function fillPlan(p, pick) { const a = structuredClone(p.args); for (const k of p.ask || []) { const v = pick(k), path = String(k.field).split('.'); let o = a; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = v; k.apply?.(a, v); } return a; }
 // 沒有對應的動作時，把它當成找資料
 export async function lookup(text, limit = 5) { const q = text.replace(/^(請|幫我|麻煩)?(找一下|找找|找|搜尋|查一下|查|看看|有沒有)/, '').replace(/(在哪裡|在哪|是什麼|的筆記|嗎)?[？?。]*$/, '').trim() || text; return search(q, { limit }); }

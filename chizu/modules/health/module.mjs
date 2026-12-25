@@ -16,6 +16,7 @@ export default defineModule({
     { kind: 'cycle', name: '經期', icon: 'flower-2', color: 'strawberry', private: true, noSearch: true, linkable: false, route: () => '#/health', defaults: { start: null, end: null } }
   ],
   tools: healthTools,
+  acts: () => [{ label: '這七天怎麼樣', icon: 'heart-pulse', tool: 'read_health', args: { days: 7 } }, { label: '最近睡得怎樣', icon: 'moon', tool: 'read_health', args: { type: 'sleep', days: 14 } }, { label: '藥有沒有吃', icon: 'pill', tool: 'read_health', args: { type: 'med', days: 7 } }],
   quick: [{ id: 'health', title: '健康紀錄', act: '記健康', icon: 'heart-pulse', tint: 'strawberry', order: 7, tool: 'log_health', verb: '記下來', hint: '喝了兩杯水、體重 52.3、昨晚 12 點睡到 7 點', args: async (text) => { const r = (await import('./read.mjs')).read(text); if (!r) return { text }; const { ml, q, ...a } = r; return { ...a, ...(ml && { value: ml }), ...(q && { quality: q }) }; }, run: ({ date } = {}) => log('', date) }],
   commands: [
     { id: 'health.log', title: '記健康', icon: 'heart-pulse', keywords: '喝水 睡眠 心情 體重 血壓', run: () => log('') },

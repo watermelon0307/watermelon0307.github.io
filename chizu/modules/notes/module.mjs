@@ -1,4 +1,4 @@
-import { defineModule } from '../../core/registry.mjs';
+import { defineModule, titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { noteTools } from './tools.mjs';
 import { daily, makeNote, keepFresh } from './data.mjs';
@@ -7,6 +7,10 @@ const W = (id, title, desc, icon, sizes) => ({ id: 'notes.' + id, title, desc, i
 export default defineModule({
   id: 'notes', name: '筆記', en: 'Notes', icon: 'note', tint: 'taro', group: 'core', order: 5, base: import.meta.url, desc: '十八種筆記、雙向連結、模板', keywords: '文件 文檔 markdown',
   tools: noteTools,
+  acts: ({ one }) => (one?.kind === 'note' ? [
+    { label: '摘要', icon: 'text-quote', tool: 'summarize_note', args: { id: one.id } }, { label: '排版', icon: 'align-left', tool: 'tidy_note', args: { id: one.id } }, { label: '整理', icon: 'folder-input', tool: 'file_note', args: { id: one.id } },
+    { label: '找出待辦', icon: 'list-checks', run: async () => (await import('./think.mjs')).thinkJobs.todos(one) }, { label: '改得更順', icon: 'wand-sparkles', say: `把「${titleOf(one)}」改得更順一點`, model: true }
+  ] : [{ label: '最近寫了什麼', icon: 'history', tool: 'list_notes', args: { days: 7 } }, { label: '整理沒歸類的', icon: 'folder-input', tool: 'file_note', args: { loose: true } }, { label: '寫今天的筆記', icon: 'calendar-days', run: () => go('#/notes/' + daily(undefined, { create: true }).id) }]),
   commands: [
     { id: 'notes.new', title: '寫一篇筆記', icon: 'pen-line', keywords: '新筆記 空白 note', keys: 'alt+shift+n', run: () => go('#/notes/' + keepFresh(makeNote()).id) },
     { id: 'notes.today', title: '今天的每日筆記', icon: 'calendar-days', keywords: '日記 日誌 daily', keys: 'alt+d', run: () => go('#/notes/' + daily(undefined, { create: true }).id) },

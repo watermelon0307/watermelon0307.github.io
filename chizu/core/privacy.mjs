@@ -17,6 +17,9 @@ export const areaOfKind = (kind, info) => KIND.get(kind) || BY.get(info?.area) |
 // 工具碰到哪一類資料。改外觀、開功能這種不碰內容的回傳 null
 export const areaOfTool = (t, mod) => (t ? BY.get(t.area) || TOOL.get(t.name) || BY.get(mod?.area) || MOD.get(t.module) || null : null);
 
+// 一整頁的內容算哪一類（待辦頁算待辦與日程）；設定、應用中心這種沒有內容的回傳 null
+export const areaOfPage = (id) => MOD.get(id) || null;
+
 // 「動作」裡把修改整個設成不行的，每一類都跟著不行
 const def = (key, a) => (key === 'ai.read' ? a.read : settings.get('perm.class', {}).update === 'deny' ? 'off' : a.write);
 const get = (key, a) => { const v = settings.get(key, {})[a.id]; return a.secret && v === 'allow' ? 'ask' : v || def(key, a); };
