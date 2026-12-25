@@ -9,9 +9,9 @@ export const PRESETS = [
   { id: 'day', name: '平日', icon: 'sun', items: L('schedule m', 'tasks m', 'health.day s', 'focus s', 'health.mood s', 'week l', 'habits m', 'notes m') },
   { id: 'morning', name: '晨間', icon: 'sun-horizon', items: L('schedule m', 'tasks m', 'health.sleep m', 'habits m', 'week l') },
   { id: 'work', name: '工作', icon: 'briefcase', items: L('tasks m', 'schedule m', 'projects m', 'inbox m', 'focus m', 'notes m') },
-  { id: 'study', name: '學生', icon: 'student', items: L('schedule m', 'tasks m', 'focus s', 'month s', 'notes s', 'habits l') },
-  { id: 'health', name: '健康', icon: 'heart-pulse', items: L('health.day l 3', 'health.sleep m', 'health.water m', 'health.mood m', 'habits l') },
-  { id: 'life', name: '生活', icon: 'home', items: L('journal.page m', 'health.mood m', 'ledger.month m', 'habits m', 'tasks m', 'week l') },
+  { id: 'study', name: '學生', icon: 'graduation-cap', items: L('timetable m 4', 'exam s', 'homework m', 'notes m', 'tasks m', 'focus m') },
+  { id: 'health', name: '健康', icon: 'heart-pulse', items: L('health.med m', 'health.sleep m', 'health.water m', 'health.mood m', 'health.cycle m', 'habits m') },
+  { id: 'life', name: '生活', icon: 'home', items: L('journal.page m', 'habits m', 'ledger.month m', 'health.mood m', 'tasks m', 'week l') },
   { id: 'make', name: '創作', icon: 'palette', items: L('inbox m', 'projects m', 'notes l 6', 'focus m', 'tasks m') },
   { id: 'min', name: '極簡', icon: 'minus', items: L('schedule x', 'tasks x', 'life x') },
   { id: 'night', name: '睡前', icon: 'moon', items: L('done m', 'tomorrow m', 'health.mood m', 'habits m') }

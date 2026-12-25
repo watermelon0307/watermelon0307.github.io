@@ -39,7 +39,7 @@ await withBrowser(async ({ open }) => {
       assert.equal(bad, 0);
     }),
     T('多套佈局：切換、新增、改名、刪除可以復原、恢復預設', async () => {
-      const p = await start('desktop'); await btn(p, '平日').click(); await wait(p); await p.getByRole('menuitemradio', { name: '健康' }).click(); await wait(p, 500); assert.equal((await p.cards())[0], 'health.day'); assert.ok((await p.cards()).includes('health.water'));
+      const p = await start('desktop'); await btn(p, '平日').click(); await wait(p); await p.getByRole('menuitemradio', { name: '健康' }).click(); await wait(p, 500); assert.equal((await p.cards())[0], 'health.sleep', '還沒有用藥，收成一行'); assert.ok((await p.cards()).includes('health.water'));
       await edit(p); await p.getByRole('tab', { name: '佈局' }).click(); await wait(p); assert.equal(await p.locator('.td-ths .td-th').count(), 10); await btn(p, '新增', { exact: true }).click(); await wait(p, 400); await p.getByRole('dialog').getByRole('textbox').fill('週末'); await btn(p, '建立', { exact: true }).click(); await wait(p, 400); assert.equal(await p.S(({ L }) => L.currentLayout().name), '週末');
       await btn(p, '「週末」的更多').click(); await wait(p); await p.getByRole('menuitem', { name: '刪除' }).click(); await wait(p, 400); assert.equal(await p.S(({ L }) => L.layouts().length), 9); await btn(p, '復原').click(); await wait(p); assert.equal(await p.S(({ L }) => L.currentLayout().name), '週末');
       await p.S(({ L }) => { L.useLayout('day'); L.saveLayout('day', { items: [] }); }); await wait(p, 400); assert.match(await p.locator('.td-none').textContent(), /還沒有小工具/); await btn(p, '「平日」的更多').click(); await wait(p); await p.getByRole('menuitem', { name: '恢復預設' }).click(); await wait(p, 400); assert.equal((await p.items()).length, 8); assert.deepEqual(p.errors, []);

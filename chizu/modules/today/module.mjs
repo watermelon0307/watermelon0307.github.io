@@ -1,7 +1,11 @@
 import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
+import { MODES, modeNow, modeOf, pickMode, matchMode } from './modes.mjs';
 
 const W = (id, title, desc, icon, sizes, more) => ({ id: 'today.' + id, title, desc, icon, sizes, load: () => import('./widgets.mjs').then((m) => m[id]), ...more });
+const S = (id, title, desc, icon, sizes, more) => ({ id: 'today.' + id, title, desc, icon, sizes, load: () => { loadCSS(new URL('./school.css', import.meta.url).href); return import('./school.mjs').then((m) => m[id]); }, ...more });
+const useMode = (id) => import('./mode-pick.mjs').then((m) => m.useMode(id));
 export default defineModule({
   id: 'today', name: '今日', en: 'Today', icon: 'sun', tint: 'cheese', group: 'core', order: 1, required: true, base: import.meta.url, desc: '待辦、行程和自己排的小工具', keywords: '首頁 主頁 我的今日 簡報 小工具 佈局 widget',
   acts: () => [{ label: '今天有什麼事', icon: 'sun', tool: 'list_events', args: {} }, { label: '先做哪一件', icon: 'list-checks', tool: 'plan_day', args: {} }, { label: '明天有什麼事', icon: 'calendar-days', tool: 'list_events', args: { from: '明天' } }],
@@ -18,7 +22,13 @@ export default defineModule({
     W('inbox', '收件箱', '還沒整理的靈感', 'tray', ['s', 'm'], { tint: 'caramel' }),
     W('projects', '專案進度', '進行中的專案做到哪裡', 'kanban', ['s', 'm', 'l'], { tint: 'caramel' }),
     W('done', '今天完成的', '回頭看看做了哪些', 'checks', ['s', 'm'], { tint: 'matcha' }),
-    W('pins', '捷徑', '釘選的內容和常用功能', 'push-pin', ['s', 'm', 'l'])
+    W('pins', '捷徑', '釘選的內容和常用功能', 'push-pin', ['s', 'm', 'l']),
+    S('timetable', '課表', '每週固定的課和下一堂', 'graduation-cap', ['s', 'm'], { tint: 'sea', full: true }),
+    S('homework', '作業', '還沒交的，照期限排', 'notebook', ['s', 'm', 'l'], { tint: 'matcha' }),
+    S('exam', '考試', '離下一場還有幾天', 'clipboard-list', ['s', 'm', 'l'], { tint: 'strawberry' })
   ],
-  commands: [{ id: 'today.edit', title: '編輯首頁佈局', icon: 'squares-four', keywords: '小工具 版面 自訂首頁', run: () => go('#/today?edit=1') }, { id: 'today.brief', title: '唸今天的簡報', icon: 'speaker-high', keywords: '朗讀 早報 晨報', run: () => import('./brief.mjs').then((m) => m.readAloud()) }]
+  tools: [{ name: 'change_mode', title: '切換介面模式', icon: 'layout-template', perm: 'update', keywords: '學生 工作 健康 生活 創作 極簡 自由 介面 版面', desc: '換一套首頁、導航和快捷工具。只換畫面，資料不動。', params: { type: 'object', required: ['mode'], properties: { mode: { type: 'string', enum: MODES.map((m) => m.id), description: MODES.map((m) => `${m.id} ${m.name}（${m.desc}）`).join('、') } } }, brief: (a) => modeOf(a.mode).name + '模式', match: matchMode,
+    run(a) { if (!MODES.some((m) => m.id === a.mode)) throw new Error('沒有這個模式'); const was = modeOf(modeNow()).name, undo = pickMode(a.mode); return { message: undo ? `已換成${modeOf(a.mode).name}模式` : `現在就是${was}模式`, ...(undo && { undo }) }; } }],
+  settings: [{ id: 'mode', cat: 'ui', title: '介面模式', icon: 'layout-template', order: 0.5, words: MODES.map((m) => m.name).join(' ') + ' 情境 版面', load: () => import('./mode-pick.mjs') }],
+  commands: [...MODES.map((m) => ({ id: 'mode.' + m.id, title: `介面模式：${m.name}`, icon: m.icon, keywords: '切換 版面 情境 ' + m.desc, run: () => useMode(m.id) })), { id: 'today.edit', title: '編輯首頁佈局', icon: 'squares-four', keywords: '小工具 版面 自訂首頁', run: () => go('#/today?edit=1') }, { id: 'today.brief', title: '唸今天的簡報', icon: 'speaker-high', keywords: '朗讀 早報 晨報', run: () => import('./brief.mjs').then((m) => m.readAloud()) }]
 });
