@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef } from '../core/lib.mjs';
 import { store } from '../core/store.mjs';
 import { go } from '../core/router.mjs';
-import { kindInfo, iconOf, titleOf } from '../core/registry.mjs';
+import { kindInfo, iconOf, titleOf, routeOf } from '../core/registry.mjs';
 import { Icon, IconBtn, sheet, menu, pickIcon, Relations, objectMenu, Img } from '../core/ui.mjs';
 import { collectionSource, kindSource } from './source.mjs';
 import { FieldForm } from './form.mjs';
@@ -17,6 +17,6 @@ export function Record({ id, close, compact = true, page, body = true }) {
     <${FieldForm} source=${source} item=${o} />${body && html`<${Body} o=${o} compact=${compact} />`}<${Relations} id=${id} /></div>`;
 }
 export function peek(id) {
-  const o = store.peek(id); if (!o) return null; const src = o.kind === 'record' ? collectionSource(o.collectionId, { archived: true }) : null, href = `#/database/${o.collectionId}/${id}`;
+  const o = store.peek(id); if (!o) return null; const src = o.kind === 'record' ? collectionSource(o.collectionId, { archived: true }) : null, href = routeOf(o);
   return sheet(({ close }) => html`<${Record} id=${id} close=${close} />`, { side: true, size: 'l', title: src?.name || kindInfo(o.kind).name, cls: 'vw-pk-s', actions: ({ close }) => html`${o.kind === 'record' && html`<${IconBtn} n="maximize-2" label="在整頁打開" onClick=${() => { close(); setTimeout(() => go(href), 60); }} />`}<${IconBtn} n="ellipsis" label="更多" onClick=${(e) => { const x = store.peek(id); if (x) menu(e.currentTarget, objectMenu(x, { hide: ['open', 'split', 'tab', 'rename'] }).map((m) => (m?.danger ? { ...m, run: () => { close(); m.run(); } } : m)), { title: titleOf(x) }); }} />` });
 }

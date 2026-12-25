@@ -35,16 +35,23 @@ function Shelf({ gone }) {
 // ── 一個資料庫 ──
 export const saveViews = (id, l, label) => store.update(id, { views: l }, { label: label || '改視圖', merge: 'dv' + id, keepTime: true });
 function Table({ c }) {
-  const pane = usePane(), V = useViews(), id = c.id, s = V?.collectionSource(id), n = D.rows(id).length, go = (r) => pane.go('#/database/' + id + '/' + r); useEffect(() => D.see(id), []);
+  const pane = usePane(), id = c.id, go = (r) => pane.go('#/database/' + id + '/' + r); useEffect(() => D.see(id), []);
   usePlace({ title: `資料庫「${titleOf(c)}」`, ids: [id], text: () => [`欄位：${c.fields.map((f) => f.name).join('、')}`, ...D.rows(id).slice(0, 60).map((r) => '- ' + Object.entries(D.plain(id, r)).map(([k, v]) => `${k}：${v}`).join('；'))].join('\n') });
   const more = () => [{ label: '改名', icon: 'pencil', run: async () => { const t = await prompt({ title: '改名', value: c.title }); if (t?.trim()) store.update(id, { title: t.trim() }, { label: '改名' }); } }, { label: '欄位', icon: 'columns-3', run: async () => (await import('./new.mjs')).openFields(id) }, { label: '匯入表格', icon: 'upload', hint: 'CSV、Excel、JSON', run: async () => (await import('./new.mjs')).importInto(id) }, { label: c.locked ? '解除鎖定' : '鎖定，只能看', icon: c.locked ? 'lock-open' : 'lock', run: () => store.update(id, { locked: !c.locked }, { label: '鎖定' }) }, '-', ...objectMenu(c, { hide: ['open', 'rename'] })];
   const title = html`<span class=${'db-t t-' + (c.color || 'sea')}><button type="button" aria-label="換圖示" onClick=${async (e) => { const i = await pickIcon(e.currentTarget, c.icon); if (i !== undefined) store.update(id, { icon: i }, { label: '換圖示' }); }}><${Icon} n=${iconOf(c)} /></button><h1>${titleOf(c)}</h1></span>`;
-  return html`<${Page} class="db db-one" wide title=${title} back=${() => pane.go('#/database')} more=${more}>${!V || !s ? html`<${Skeleton} lines=${6} />` : html`<${V.ViewHost} source=${s} views=${c.views} activeId=${D.viewOf(id)} onActive=${(v) => D.setView(id, v)} onViews=${(l, label) => saveViews(id, l, label)} onOpen=${(o) => (pane.size === 'narrow' ? go(o.id) : s.open(o))} empty=${html`<${Empty} small icon=${iconOf(c)} title=${n ? '沒有符合條件的' : '還沒有資料'} action=${!n && !c.locked && html`<${Btn} kind="primary" size="s" icon="plus" onClick=${() => { const o = s.create({}); if (pane.size === 'narrow') go(o.id); else s.open(o); }}>新增第一筆</${Btn}>`} />`} />`}</${Page}>`;
+  return html`<${Page} class="db db-one" wide title=${title} back=${() => pane.go('#/database')} more=${more}><${TableBody} c=${c} go=${go} /></${Page}>`;
+}
+
+/** 一個資料庫的視圖（沒有頁首）：自訂應用的分頁也用這個。go(id)：窄的時候整頁打開 */
+export function TableBody({ c, go }) {
+  const pane = usePane(), V = useViews(), id = c.id, s = V?.collectionSource(id), n = D.rows(id).length, open = (o) => (pane.size === 'narrow' ? go(o.id) : import('../../views/peek.mjs').then((m) => m.peek(o.id)));
+  return html`${!V || !s ? html`<${Skeleton} lines=${6} />` : html`<${V.ViewHost} source=${s} views=${c.views} activeId=${D.viewOf(id)} onActive=${(v) => D.setView(id, v)} onViews=${(l, label) => saveViews(id, l, label)} onOpen=${open} empty=${html`<${Empty} small icon=${iconOf(c)} title=${n ? '沒有符合條件的' : '還沒有資料'} action=${!n && !c.locked && html`<${Btn} kind="primary" size="s" icon="plus" onClick=${() => open(s.create({}))}>新增第一筆</${Btn}>`} />`} />`}`;
 }
 
 // ── 整頁看一筆 ──
-function One({ c, id }) {
-  const pane = usePane(), [R, set] = useState(null), o = store.get(id), l = D.rows(c.id), i = l.findIndex((x) => x.id === id), to = (k) => pane.go(`#/database/${c.id}/${l[k].id}`, { replace: true }); useEffect(() => { import('../../views/peek.mjs').then((m) => set(() => m.Record)); }, []);
+/** 整頁看一筆；base 是這個資料庫的網址，自訂應用裡會不一樣 */
+export function One({ c, id, base = '#/database/' + c.id }) {
+  const pane = usePane(), [R, set] = useState(null), o = store.get(id), l = D.rows(c.id), i = l.findIndex((x) => x.id === id), to = (k) => pane.go(`${base}/${l[k].id}`, { replace: true }); useEffect(() => { import('../../views/peek.mjs').then((m) => set(() => m.Record)); }, []);
   usePlace({ title: `「${titleOf(o)}」（${titleOf(c)}）`, ids: [id], text: () => Object.entries(D.plain(c.id, store.peek(id))).map(([k, v]) => `${k}：${v}`).join('\n') });
-  return html`<${Page} class="db db-rec" back=${() => pane.go('#/database/' + c.id)} title=${html`<a class="db-up" href=${'#/database/' + c.id} onClick=${(e) => { e.preventDefault(); pane.go('#/database/' + c.id); }}>${titleOf(c)}</a>`} actions=${l.length > 1 && html`<${IconBtn} n="chevron-up" label="上一筆" disabled=${i <= 0} onClick=${() => to(i - 1)} /><${IconBtn} n="chevron-down" label="下一筆" disabled=${i < 0 || i >= l.length - 1} onClick=${() => to(i + 1)} />`} more=${() => objectMenu(o, { hide: ['open'] })}>${R ? html`<${R} id=${id} page compact=${false} />` : html`<${Skeleton} lines=${5} />`}</${Page}>`;
+  return html`<${Page} class="db db-rec" back=${() => pane.go(base)} title=${html`<a class="db-up" href=${base} onClick=${(e) => { e.preventDefault(); pane.go(base); }}>${titleOf(c)}</a>`} actions=${l.length > 1 && html`<${IconBtn} n="chevron-up" label="上一筆" disabled=${i <= 0} onClick=${() => to(i - 1)} /><${IconBtn} n="chevron-down" label="下一筆" disabled=${i < 0 || i >= l.length - 1} onClick=${() => to(i + 1)} />`} more=${() => objectMenu(o, { hide: ['open'] })}>${R ? html`<${R} id=${id} page compact=${false} />` : html`<${Skeleton} lines=${5} />`}</${Page}>`;
 }

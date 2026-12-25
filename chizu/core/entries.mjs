@@ -30,15 +30,15 @@ export const hubOf = (part) => OF.get(part) || null;
 // { id, name, short, icon, tint, href, desc, words, module?, hub?, object? }；沒有、關掉、還沒做好的回傳 null
 export function entry(id) {
   if (!id) return null; let e = null;
-  if (id.startsWith('o:')) { const o = store.get(id.slice(2)), href = o && !o.deletedAt && routeOf(o); if (href) e = { name: titleOf(o), icon: iconOf(o), href, object: o }; }
+  if (id.startsWith('o:')) { const o = store.get(id.slice(2)), href = o && !o.deletedAt && routeOf(o); if (href) e = { name: titleOf(o), icon: iconOf(o), href, object: o, ...(o.kind === 'capp' && { tint: o.color, desc: o.note }) }; }
   else if (HUB.has(id)) { const h = HUB.get(id), l = h.parts.map(([p]) => entry(p)).filter(Boolean), last = settings.get('hub.last', {})[id]; if (l.length) e = { name: h.name, icon: h.icon, tint: h.tint, desc: h.desc, href: (l.find((p) => p.id === last) || l[0]).href, hub: h, parts: l }; }
   else if (PARTS[id]) { if (isOn(PARTS[id].module)) e = PARTS[id]; }
   else { const m = modules.get(id); if (m && isOn(id)) e = { name: m.name, short: m.short, icon: m.icon, tint: m.tint, href: link(id), desc: m.desc, words: [m.en, m.keywords].filter(Boolean).join(' '), module: id }; }
   if (!e) return null; const own = settings.get('apps.icon', {})[id];
   return { ...e, id, short: e.short || e.name, icon: own?.icon || e.icon, tint: own?.tint || e.tint };
 }
-// 所有可以放的入口：合併的在前，後面是每一個功能
-export const entries = () => { regSig.value; return [...HUBS.map((h) => h.id), ...modules.keys(), ...Object.keys(PARTS)].map(entry).filter(Boolean); };
+// 所有可以放的入口：合併的在前，接著是每一個功能，最後是自己做的應用
+export const entries = () => { regSig.value; return [...HUBS.map((h) => h.id), ...modules.keys(), ...Object.keys(PARTS), ...store.all('capp').map((o) => 'o:' + o.id)].map(entry).filter(Boolean); };
 export const hitEntry = (e, q) => !q || [e.name, e.short, e.desc, e.words].some((t) => t && t.toLowerCase().includes(q));
 
 // 現在這一頁屬於哪一組：{ hub, part }。筆記翻到資料夾、模板之類的子頁時不算在最上面
