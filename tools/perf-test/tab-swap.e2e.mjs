@@ -63,6 +63,9 @@ async function run(width) {
     await page.evaluate(()=>WarmthOS.nav('Settings.dc.html'));
     await active('Settings');
     const me=await frame('Settings');
+    // 「我的」不再有底部導覽，分頁列原地切換改用這條測試用的連結量
+    await me.evaluate(()=>{const nav=document.createElement('div');nav.style.cssText='position:absolute;z-index:9;left:0;right:0;bottom:0;height:64px;display:flex';
+      nav.innerHTML='<a href="Home.dc.html">1</a><a href="Moments.dc.html">2</a><a href="Forum.dc.html" style="flex:1">3</a><a href="Closet.dc.html">4</a>';document.querySelector('#stlayer').append(nav);});
     const anchor=me.locator('[href="Forum.dc.html"]');
     await anchor.evaluate(a=>a.addEventListener('click',event=>{
       if (!event.isTrusted) return;

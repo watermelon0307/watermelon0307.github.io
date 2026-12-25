@@ -25,7 +25,11 @@ for(const [w,h] of SIZES){
   await f.waitForSelector('#sthub .sh-cat[data-cat="help"]');
   assert.equal(await f.locator('#sthub h1').innerText(),'我的');
   assert.deepEqual(await f.locator('#sthub .sh-cat').evaluateAll(a=>a.map(x=>x.dataset.cat)),['friends','collect','desk','look','notify','companion','account','service','device','help']);
-  assert.equal(await f.locator('#stnav a').count(),5);
+  assert.equal(await f.locator('#stlayer nav').count(),0,'沒有底部導覽');
+  assert.ok(await f.locator('.me-exit').isVisible(),'左上角回得去');
+  assert.equal(await p.locator('.wos-win.top .wos-crumb').isVisible(),false,'不重複放返回鍵');
+  await f.locator('.me-exit').click(); await p.waitForFunction(()=>document.querySelector('.wos-win.top')?.dataset.page!=='Settings');
+  await p.evaluate(()=>WarmthOS.nav('Settings.dc.html')); await p.waitForSelector('.wos-win.top.ready[data-page="Settings"]');
   await f.waitForFunction(()=>/2\s*好友/.test(document.querySelector('#sthub').innerText));
   await shot('hub');
   const open=async k=>{if(!wide&&await f.locator('.sh-back').isVisible())await f.locator('.sh-back').click();await f.locator('.sh-cat[data-cat="'+k+'"]').click();};

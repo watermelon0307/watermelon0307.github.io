@@ -1,9 +1,9 @@
-/* 「我的」（os/Settings.dc.html）的外框：#sthub 首頁、#stmain 各分類、#stnav 底部導航。
+/* 「我的」（os/Settings.dc.html）的外框：#sthub 首頁、#stmain 各分類。
    手機與直向平板：分類從右邊推進來蓋住首頁。橫向平板（#stroot.me-wide）：左邊清單、右邊內容。
    顏色一律用 kit.css 的變數，明暗與每種配色都成立。 */
 #stlayer { isolation: isolate; }
 #sthub, #stmain { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden auto; }
-#sthub { padding: 20px 16px 104px; }
+#sthub { padding: 20px 16px 40px; }
 #stmain { z-index: 3; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 44px; background: var(--wk-bg); transition: transform .28s var(--wk-ease-sheet), visibility .28s; }
 #stmain:not(.sh-mode-f) { transform: translateX(100%); visibility: hidden; }
 #stmain > * { flex: none; }
@@ -85,12 +85,6 @@
 .sh-chev { flex: none; color: var(--wk-ink-3); }
 .me-foot, .sh-foot { margin: 22px 0 0; text-align: center; font-size: 12px; line-height: 1.5; color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
 
-/* 底部導航（和動態、論壇、衣間同一個位置與大小） */
-#stnav { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 0 16px 14px; pointer-events: none; }
-#stnav nav { pointer-events: auto; position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; padding: 6px; box-sizing: border-box; border-radius: 32px; background: var(--wk-glass); box-shadow: var(--wk-edge), var(--wk-float-shadow); -webkit-backdrop-filter: var(--wk-glass-blur); backdrop-filter: var(--wk-glass-blur); font-size: 11px; }
-#stnav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 26px; color: var(--wk-ink-2); }
-#stnav a[aria-current] { color: var(--sel-ink); font-weight: 600; }
-
 /* 關於：真的版本、營運說明 */
 .sh-ver { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; line-height: 1.5; color: var(--wk-ink-2); text-align: center; font-variant-numeric: tabular-nums; }
 .sh-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .04em; color: var(--wk-sel-ink); background: var(--wk-acc-soft); }
@@ -103,14 +97,13 @@
 .me-wide #stlayer { transform: none !important; }
 .me-wide #stdim { display: none; }
 .me-wide #sthub { right: auto; width: var(--me-l); padding-right: 10px; }
-.me-wide #stmain { left: var(--me-l); padding: 0 16px 104px 10px; background: none; transition: none; }
+.me-wide #stmain { left: var(--me-l); padding: 0 16px 40px 10px; background: none; transition: none; }
 .me-wide #stlayer[data-sub="1"] #stmain { visibility: hidden; }
 .me-wide .sh-bar { position: static; min-height: 38px; margin: 0; padding: 20px 4px 2px; background: none; }
 .me-wide .sh-bar b { margin: 0; text-align: left; font-size: 22px; line-height: 38px; letter-spacing: .02em; }
 .me-wide .sh-back { display: none; }
-.me-wide #stnav { z-index: 4; }
 .me-wide .sh-cat[aria-current="true"] { background: var(--wk-acc-soft); }
-.me-wide #stsub { left: var(--me-l) !important; right: 0 !important; bottom: 84px !important; transform: none !important; background: none !important; box-shadow: none !important; transition: none !important; }
+.me-wide #stsub { left: var(--me-l) !important; right: 0 !important; bottom: 20px !important; transform: none !important; background: none !important; box-shadow: none !important; transition: none !important; }
 .me-wide #stsub > div:first-child { background: none !important; }
 
 /* 各分類自己的內容（me/*.mjs） */

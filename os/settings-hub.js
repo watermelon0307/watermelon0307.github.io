@@ -310,7 +310,7 @@
       bar.querySelector('b').textContent = c ? H.name(c) : '';
       if (hub) hub.select(wide ? c : '');
       const cover = !!c && !wide;
-      for (const id of ['#sthub', '#stnav']) root.querySelector(id).inert = cover;
+      root.querySelector('#sthub').inert = cover;
     }
     function open(k, part, keep) {
       if (!LAYOUT[k]) return;
@@ -360,7 +360,7 @@
     // ============================================================
     const hubEl = root.querySelector('#sthub');
     const shell = (fn) => { try { if (W.host && W.host[fn]) { W.host[fn](); return; } } catch (e) { /* 單獨開這一頁 */ } W.toast(t('me.shell')); };
-    hub = H.build({ hub: hubEl, nav: root.querySelector('#stnav'), open, home: () => home(true), query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev') });
+    hub = H.build({ hub: hubEl, open, query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev') });
 
     function refresh() { for (const f of paint) try { f(); } catch (e) { console.error('[我的]', e); } }
     function reload() { refresh(); hub.load(); for (const id of ['initpolicy', 'voicebars']) rows[id].load(); const m = mods[now()]; if (m && m.show) m.show(null); }

@@ -1,4 +1,4 @@
-/* 「我的」首頁與底部導航（window.WarmthMe，畫在 os/Settings.dc.html 的 #sthub、#stnav）
+/* 「我的」首頁（window.WarmthMe，畫在 os/Settings.dc.html 的 #sthub）
    由上到下：標題 → 搜尋 → 個人資料與四個數字 → 會員｜錢包 → 目前身份 → 十個分類 → 頁尾。
    這裡只管首頁長什麼樣子和資料從哪裡讀；分類裡有哪些列、怎麼切換在 os/settings-hub.js。
    數字都是真的：好友＝沒有封鎖的角色，動態＝朋友圈裡你發的，訪客＝看過、按讚、留言過你動態的角色，收藏＝收藏夾；讀不到就顯示「—」。 */
@@ -21,13 +21,6 @@
     { k: 'help', g: 2, d: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6M12 17h.01' },
     { k: 'profile', g: -1, d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0' },
     { k: 'wallet', g: -1, d: 'M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3M4 7.5A2.5 2.5 0 0 0 6.5 10H20v9H6.5A2.5 2.5 0 0 1 4 16.5zM16.5 14.5h.01' }
-  ];
-  const NAV = [
-    ['Home.dc.html', 'home', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'],
-    ['Moments.dc.html', 'moments', 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z'],
-    ['Forum.dc.html', 'forum', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5'],
-    ['Closet.dc.html', 'closet', 'M12 8a2 2 0 112-2M12 8v2l9 6v2H3v-2l9-6'],
-    ['Settings.dc.html', '', 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21a8 8 0 0 1 16 0']
   ];
 
   const T = (k, vars) => { const s = window.WarmthI18n ? window.WarmthI18n.t(k) : k; return vars ? String(s).replace(/\{(\w)\}/g, (_, x) => vars[x]) : s; };
@@ -114,10 +107,10 @@
     return v == null || !Number.isFinite(+v) ? null : Math.max(0, Math.round(+v));
   }
 
-  /** 畫出首頁。o：{ hub, nav, open(分類), home(), query(字)→結果列, idn(), prev() } */
+  /** 畫出首頁。o：{ hub, open(分類), query(字)→結果列, idn(), prev() } */
   function build(o) {
-    const { hub, nav } = o, group = (g) => CATS.filter((c) => c.g === g);
-    hub.innerHTML = '<header class="me-top"><button type="button" class="me-exit" aria-label="' + esc(T('me.back')) + '" hidden>' + icon('M15 6l-6 6 6 6', 19, 2) + '</button><h1>' + esc(T('nav.settings')) + '</h1></header>' +
+    const { hub } = o, group = (g) => CATS.filter((c) => c.g === g);
+    hub.innerHTML = '<header class="me-top"><button type="button" class="me-exit" aria-label="' + esc(T('me.back')) + '">' + icon('M15 6l-6 6 6 6', 19, 2) + '</button><h1>' + esc(T('nav.settings')) + '</h1></header>' +
       '<label class="sh-search sh-hub">' + icon('M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4 4', 17, 2) + '<input type="search" enterkeyhint="search" autocomplete="off" placeholder="' + esc(T('me.search')) + '" aria-label="' + esc(T('me.search')) + '">' +
       '<button type="button" class="sh-x" aria-label="' + esc(T('set.search.clear')) + '" hidden>' + icon('M7 7l10 10M17 7L7 17', 14, 2.2) + '</button></label>' +
       '<div class="me-hits" role="status" hidden></div><div class="me-body">' +
@@ -130,7 +123,6 @@
       '<span class="me-idn-b"><span class="me-face"></span><span><b></b><small><i></i><span></span></small></span></span></button>' +
       [0, 1, 2].map((g) => '<div class="sh-grid">' + group(g).map((c) => '<button type="button" class="sh-cat" data-cat="' + c.k + '"><span class="tile">' + icon(c.d) + '</span><span class="sh-tx"><b>' + esc(c.k === 'collect' ? T('set.cat.collect.l') : name(c.k)) + '</b><small>' + esc(T('set.cat.' + c.k + '.s')) + '</small></span>' + CHEV + '</button>').join('') + '</div>').join('') +
       '<p class="me-foot"></p></div>';
-    nav.innerHTML = '<nav class="wk-cap-soft" data-wk-capsule="me-nav">' + NAV.map((n) => '<a href="' + n[0] + '"' + (n[1] ? '' : ' aria-current="page"') + '>' + icon(n[2], 22, 1.8) + esc(n[1] ? T('me.t.' + n[1]) : T('nav.settings')) + '</a>').join('') + '</nav>';
 
     const $ = (s) => hub.querySelector(s), body = $('.me-body'), hits = $('.me-hits'), input = $('input'), clear = $('.sh-x'), av = $('.me-av');
     let mode = '', friends = null, known = null, space = null, photo = '', turn = 0;
@@ -152,8 +144,6 @@
       put($('.me-idn-b small span'), me.role + (mode ? T('me.sep') + T(mode === 'none' ? 'me.off' : 'me.on') : ''));
       $('.me-idn-b small i').hidden = !mode;
       $('.me-idn-b small i').className = mode && mode !== 'none' ? 'on' : '';
-      let deep = 0; try { deep = (W.host && W.host.depth) || 0; } catch (e) { deep = 0; }
-      $('.me-exit').hidden = deep < 2;
     }
     // 名字、帳號名稱、頭像、好友數要問後端；換身份或中途又問一次時，舊的回覆不算
     function load() {
@@ -226,7 +216,6 @@
       else if (a === 'member') W.go('Store.html#member', b);
       else if (a === 'idn') o.idn();
     });
-    nav.addEventListener('click', (e) => { const a = e.target.closest('a[aria-current]'); if (a) { e.preventDefault(); o.home(); } });
 
     window.addEventListener('storage', (e) => { if (!e.key || /(?:^|:)(?:yw\.idn|yowen_session|warmth\.(?:moments|favorites\.v1|coins|owned|badge\.show|local\.meav\.at))$/.test(e.key)) (/meav/.test(e.key || '') ? load : paint)(); });
     window.addEventListener('warmth-badge', paint);

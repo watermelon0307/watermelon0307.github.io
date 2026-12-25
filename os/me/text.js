@@ -7,10 +7,6 @@
     // 首頁
     ['nav.settings', '我的|我的|マイ|나|Me'],
     ['me.search', '搜尋設定與功能|搜索设置与功能|設定と機能を検索|설정과 기능 검색|Search settings & features'],
-    ['me.t.home', '主畫面|主屏幕|ホーム|홈|Home'],
-    ['me.t.moments', '動態|动态|タイムライン|소식|Moments'],
-    ['me.t.forum', '論壇|论坛|フォーラム|포럼|Forum'],
-    ['me.t.closet', '衣間|衣间|着せ替え|옷장|Closet'],
     ['me.back', '返回|返回|戻る|뒤로|Back'],
     ['me.edit', '編輯個人資料與主頁|编辑个人资料与主页|プロフィールを編集|프로필과 홈 편집|Edit profile & page'],
     ['me.n.friends', '好友|好友|友だち|친구|Friends'],

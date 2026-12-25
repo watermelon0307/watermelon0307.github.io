@@ -117,10 +117,9 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 </style>
 </helmet>
 <div data-wos-root="Settings" id="stroot" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--wk-ink); background: var(--wk-bg)">
-  <!-- 三層：#sthub＝「我的」首頁（me/hub.js 畫），#stmain＝各分類的項目（一張卡片只屬於一類，看 data-sh；順序和 JS 加的列在 settings-hub.js 的 LAYOUT），#stnav＝底部導航 -->
+  <!-- 三層：#sthub＝「我的」首頁（me/hub.js 畫），#stmain＝各分類的項目（一張卡片只屬於一類，看 data-sh；順序和 JS 加的列在 settings-hub.js 的 LAYOUT） -->
   <div id="stlayer" data-sub="{{pg.open}}" style="position: absolute; inset: 0; transform: {{mn.t}}; transition: transform .48s cubic-bezier(.2,.9,.2,1)">
     <div id="sthub" class="ns"></div>
-    <div id="stnav"></div>
     <div id="stmain" class="ns">
       <div class="sh-bar"><button type="button" class="sh-back" aria-label="{{L.back}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button><b></b><span class="sh-saved" role="status">{{saved}}</span></div>
       <!-- 外觀與主題：介面工作室一列＋六個直接開到那個分頁的捷徑（Studio.dc.html#color／#wall／#font／#icons／#keyboard／#chat） -->
