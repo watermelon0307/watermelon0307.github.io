@@ -219,7 +219,6 @@
   const SRC = {
     mode: { n: '誰可以主動找你', v: (x) => MODE_NAME[x] || x },
     angel: { n: 'ANGEL.NET 自己發文', v: (x) => ({ off: '暫停', low: '少', normal: '一般', high: '多' })[x] || x },
-    world: { n: '世界頻道', v: (x) => (x ? '暫停' : '開著') },
     legacy: { n: '舊版動態廣場的世界回合', v: (x) => (x ? '開著' : '關著') }
   };
   // TA 幫你設的鬧鐘在外殼（os/phone-agent.js，這台裝置）：還沒到、沒關掉的
@@ -237,7 +236,6 @@
   const PAUSE_STOP = [
     ['每位角色主動找你的事', '主動訊息、來電、發動態和留言、串門、角色之間私下聊天、寫信、留紙條、每天的生活紀錄（同下面「禁止之後，這些會停」），排好的也一起取消'],
     ['ANGEL.NET', '帳號們不再自己發文、按讚、更新限時動態'],
-    ['世界頻道', '整個停下來，暫停時你也不能在那裡說話'],
     ['TA 幫你設的鬧鐘', '到點不響，恢復之後也不補響'],
     ['TA 自己點歌、操作手機', '音樂陪伴不會自己推薦歌；TA 回覆裡的手機動作一律先問你']
   ];
@@ -251,7 +249,7 @@
       '<div class="pv-pz-top"><span class="pv-pz-ic" aria-hidden="true">' +
       (P.paused ? '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M10 9v6M14 9v6"/></svg>') +
       '</span><span class="pv-tx"><b id="pv-pz-h">' + (P.paused ? '所有自主活動已暫停' : '暫停所有自主活動') + '</b><small>' +
-      (P.paused ? esc('從 ' + when(P.at) + ' 起 · 暫停期間的不會補發') : 'TA 們先停下來，不自己傳訊息、打電話、發動態、寫生活紀錄；ANGEL.NET、世界頻道也停。你傳訊息，TA 照常回。') +
+      (P.paused ? esc('從 ' + when(P.at) + ' 起 · 暫停期間的不會補發') : 'TA 們先停下來，不自己傳訊息、打電話、發動態、寫生活紀錄；ANGEL.NET 也停。你傳訊息，TA 照常回。') +
       '</small></span></div>';
     if (P.paused) {
       h += '<ul class="pv-pz-list">' + held.map((x) => {
@@ -434,7 +432,6 @@
       '<div class="pv-row ok"><div class="pv-rh"><span class="pv-tx"><b>角色之間會私下聊天</b><small>兩支手機都已開放、允許主動聯繫且彼此有關係，打開手機才可能生成。會把兩位角色的人設、興趣、語氣與關係傳給目前的 AI 服務並可能使用額度。每天每位最多一段，另計手動重試。可在角色手機的「角色來往」個別停用。</small></span>' + sw(v.aiChats, 'data-b="ai"', '角色之間會私下聊天') + '</div></div>' +
       '<button type="button" class="pv-link" data-b="go" data-v="Percept.html"><span class="pv-tx"><b>感知</b><small>你的生活有動靜時叫醒 TA（每一項預設關）；被禁止的角色不會被叫醒</small></span>' + svg('M9 6l6 6-6 6') + '</button>' +
       '<div class="pv-link nolink"><span class="pv-tx"><b>串門多常自己去</b><small>在每位角色的「角色設定 → 可以去找的朋友」；被禁止的角色那裡設什麼都不會自己去</small></span></div>' +
-      '<button type="button" class="pv-link" data-b="go" data-v="World.html"><span class="pv-tx"><b>世界頻道</b><small>只在你打開世界頻道時才往前走；那一頁可以暫停或關掉 AI 寫句子</small></span>' + svg('M9 6l6 6-6 6') + '</button>' +
       '</div></section>';
     const focused=document.activeElement;
     const restore=view.contains(focused) && focused.matches('[data-b], [data-time]') ? focused.dataset : null;

@@ -1,6 +1,6 @@
 /* 迷霧劇場 WARMTH MYSTERY THEATRE —— 介面核心（os/mystery.js）
  *
- * 一座可以進去玩的 AI 劇本殺館。底部分頁：大廳／劇本庫／房間／成就／我的；館內十個區域（接待大廳、劇本陳列室、放映廳、更衣室、
+ * 一座可以進去玩的 AI 劇本殺館。底部分頁：大廳／劇本／房間／成就／我的；館內十個區域（接待大廳、劇本陳列室、放映廳、更衣室、
  * 推理包廂、私密談話室、證物收藏室、復盤劇院、榮譽展覽館、創作者工作室）。
  * 這個檔案：共用工具（window.MYS）、大廳與各分頁、劇本詳情、建立推理包廂、設定與形象、3D 模組載入、聲音。
  *   遊戲本體 mystery-play.js；推理面板與線索卡 mystery-board.js；創作者工作室 mystery-studio.js；
@@ -266,7 +266,7 @@
     ['honor', '榮譽展覽館', 'HALL OF HONOR', 'medal', '結局收藏卡與成就'],
     ['studio', '創作者工作室', 'CREATOR STUDIO', 'pen', '導入或從空白寫劇本']
   ];
-  var TABS = [['hall', '大廳', 'door'], ['shelf', '劇本庫', 'book'], ['rooms', '房間', 'table'], ['honor', '成就', 'medal'], ['me', '我的', 'user']];
+  var TABS = [['hall', '大廳', 'door'], ['shelf', '劇本', 'book'], ['rooms', '房間', 'table'], ['honor', '成就', 'medal'], ['me', '我的', 'user']];
   function tierOf(s) { return LIB.TIERS[s.tier] || LIB.TIERS.starter; }
   function catName(c) { return (LIB.CATS.filter(function (x) { return x[0] === c; })[0] || [c, c])[1]; }
   function aiLine() {

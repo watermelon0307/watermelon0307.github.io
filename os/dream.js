@@ -1,6 +1,5 @@
 /* 夢境（os/Dream.html）：和角色一起進入 IF 線／AU（平行世界）的可互動劇情。
- * 跟「小劇場」的分別：小劇場是 AI 一次寫好一篇番外給你讀；夢境是你和 TA 一句一句演出來的平行世界聊天。
- * 兩邊互相連結：夢境可以「轉成番外」帶去小劇場（sessionStorage「warmth.theater.dream」）；小劇場有入口到這裡。
+ * 你和 TA 一句一句演出來；整場夢可以「存成文字」（.txt，含醒來後的小記）。
  *
  * - 角色：GET /api/characters（一位）；分級：GET /api/theater/gate（後端既有的 ywToneOk／ywMinorOn）＋ os/rating.js ＋ 外殼的 ywTone
  *   戀愛／親密 AU（契約戀人、久別重逢、「心動」基調）只在「你確認滿 18」而且「角色本來就能談戀愛、也是成年人」時出現；未成年一律不寫
@@ -8,7 +7,7 @@
  *   模板的文字是 App 附的「範例」（夢的開頭照實標：範例／作者設定＝你寫或改過的／AI 生成），不是 TA 說的話
  * - 世界線：每個夢就是那位角色的一條世界線。「我的夢」上方一排角色，點一位看「TA 的世界線」（D.lines：依最近的活動排、分支接在原本那條下面、
  *   標「上次在這裡」）；夢裡可以「換一條世界線」（只記 seen，不改任何一句），每條線各自存自己的對話。
- *   從聊天資料卡、小劇場進來（sessionStorage「warmth.dream.char」）：TA 已經有世界線就打開 TA 的清單，沒有就直接選世界；
+ *   從聊天資料卡進來（sessionStorage「warmth.dream.char」）：TA 已經有世界線就打開 TA 的清單，沒有就直接選世界；
  *   從生命檔案點一條（sessionStorage「warmth.dream.open」＝{ id, cid }）直接打開那一條
  * - 每一句回覆：POST /api/ai/design，帶 characterId＝這場夢的角色：用 TA 在聊天用的同一個模型（角色設定裡綁定的模型；沒綁定就是預設的 AI）。
  *   帶 len＝聊天長度：用餘溫官方時跟一般一對一聊天一樣算（每日聊天額度／虹幣），價格從外殼的 YWLen 讀，不在這裡寫死；沒接 AI 就是示範模式（內建的幾句）
@@ -658,7 +657,7 @@
       (hl === 'read' ? '瀏覽器擋住了網站資料（例如無痕模式或關掉了網站資料），所以這裡看起來是空的；你的夢沒有被刪。這時做的新夢存不起來。'
         : hl === 'newer' ? '請更新餘溫（重新整理或重新打開 App）再看；為了不蓋掉它，這個版本不會寫進去。'
         : '可能是存檔損壞，所以這裡看起來是空的。下次存檔前，原本的內容會先原樣備份到另一個位置，不會被蓋掉。') + '</p></div>' + (arch || storeBox() ? keepBox(arch) : '');
-    if (!all.length) return intro + '<p class="dr-note">想看 TA 寫好的一篇番外？到<button type="button" class="dr-inl" data-t="theater">小劇場</button>。夢境是你們一起演的互動版本。</p>' + (arch || storeBox() ? keepBox(arch) : '');
+    if (!all.length) return intro + (arch || storeBox() ? keepBox(arch) : '');
     return intro + overBox(all) + castRow('', all) + '<div class="dr-h"><b>我的夢</b><span>點一下繼續</span></div><div class="dr-list">' + all.map(function (d) { return card(d); }).join('') + '</div>' + keepBox(arch);
   }
   // 有世界線的角色：「全部」＋每一位（點一位看 TA 的世界線）；太多時橫向滑
@@ -1013,7 +1012,7 @@
     if (!d || !D.linked(d)) return '';
     if (d.woke) return '<div class="dr-acts">' +
       '<button type="button" class="dr-ghost" data-t="resume">' + svg(IC.moon) + '回到夢裡</button>' +
-      '<button type="button" class="dr-btn" data-t="totheater">' + svg(IC.book) + '轉成番外</button></div>';
+      '<button type="button" class="dr-btn" data-t="text">' + svg(IC.down) + '存成文字</button></div>';
     return '<form class="dr-input" id="drform"><textarea id="drmsg" rows="1" maxlength="800" placeholder="在夢裡說點什麼，動作寫在（）裡"></textarea>' +
       '<button type="submit" class="dr-send" aria-label="送出">' + svg(IC.send) + '</button></form>';
   }
@@ -1353,7 +1352,7 @@
     var c = charFor(d), all = db().dreams, kids = all.filter(function (x) { return x.from && x.from.id === d.id; }), parent = d.from ? all.filter(function (x) { return x.id === d.from.id; })[0] : null;
     var h = '<h2>' + esc(d.world.name || '平行世界') + '</h2><p>和' + esc(c.name) + '・' + d.msgs.length + ' 句・' + (d.woke ? '已經醒了' : '還在夢裡') + '</p>' +
       (!d.woke ? '<button type="button" class="dr-row" data-s="wake">' + svg(IC.sun) + '<span><b>醒來</b><small>結束這場夢，寫一段醒來後的小記</small></span></button>' : '') +
-      '<button type="button" class="dr-row" data-s="theater">' + svg(IC.book) + '<span><b>轉成小劇場番外</b><small>把這場夢帶去小劇場，寫成一篇可以讀的番外</small></span></button>' +
+      '<button type="button" class="dr-row" data-s="text">' + svg(IC.down) + '<span><b>存成文字</b><small>整場夢的對話，含醒來後的小記</small></span></button>' +
       '<button type="button" class="dr-row" data-s="memo">' + svg(IC.mark) + '<span><b>這條線記得的事</b><small>經歷、你們在這條線的關係、TA 用哪個人格：只在這條線，不進主線的記憶</small></span></button>' +
       sharingLink('data-s') +
       '<button type="button" class="dr-row" data-s="wb">' + svg(IC.book) + '<span><b>世界書（這條線）</b><small>' + ((S.wbi[d.id] || {}).bound ? '綁了 ' + S.wbi[d.id].bound + ' 條；' : '') + '只帶綁了這條線的設定，主線聊天和別條線不會帶</small></span></button>' +
@@ -1371,7 +1370,7 @@
       else if (a === 'memo') memoSheet();
       else if (a === 'wb') wbSheet();
       else if (a === 'wake') wake();
-      else if (a === 'theater') { closeSheet(); toTheater(); }
+      else if (a === 'text') { closeSheet(); saveText(); }
       else if (a === 'len') { var i = LENS.indexOf(lenOf(d.len)), nl = LENS[(i + 1) % LENS.length]; edit(d.id, function (x) { x.len = nl.id; }); menu(); toast('之後 TA 每次回「' + nl.n + '」：' + nl.d); }
       else if (a === 'parent') { closeSheet(); switchTo(parent.id); }
       else if (a === 'kid') { closeSheet(); switchTo(b.getAttribute('data-id')); }
@@ -1775,9 +1774,9 @@
     try { text = JSON.stringify(D.exportData(pend), null, 1); } catch (e) { toast('匯出沒有成功：' + String(e && e.message || e).slice(0, 60), 3600); return; }
     download(name, text);
   }
-  function download(name, text) {
+  function download(name, text, type) {
     try {
-      var url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
+      var url = URL.createObjectURL(new Blob([text], { type: type || 'application/json' })), a = document.createElement('a');
       a.href = url; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       toast('已匯出 ' + name, 2600);
@@ -1819,15 +1818,16 @@
       render(false); toast('拿回來了：在「我的夢」裡', 2600);
     });
   }
-  // 轉成小劇場番外：把夢的內容帶過去（os/theater.js 讀 sessionStorage「warmth.theater.dream」）
-  function toTheater() {
+  // 整場夢存成文字檔：給人看的（要備份、搬家用「匯出 JSON」）
+  function saveText() {
     var d = dreamOf(S.cur); if (!d) return;
-    if (d.msgs.length < 2) { toast('夢還太短，多演幾句再轉成番外吧'); return; }
-    var c = charFor(d), w = d.world;
-    var payload = { id: d.id, cid: d.cid, t: Date.now(), name: w.name, desc: w.desc, me: w.me, ta: w.ta, open: w.open,
-      text: transcript(d, c).slice(-9000), woke: d.woke ? d.woke.text.slice(0, 400) : '' };
-    try { sessionStorage.setItem('warmth.theater.dream', JSON.stringify(payload)); } catch (e) { toast('這台裝置不讓暫存，沒辦法帶過去'); return; }
-    W.go('Theater.html');
+    if (!d.msgs.length) { toast('夢裡還沒有內容'); return; }
+    var c = charFor(d), w = d.world || {}, out = [w.name || '平行世界', '和' + c.name + '・' + fmt(d.at)];
+    if (w.desc) out.push('', w.desc);
+    out.push('', '────', '');
+    d.msgs.forEach(function (m) { out.push(tline(m, c), ''); });
+    if (d.woke) out.push('────', '', d.woke.title || '醒來後的小記', '', d.woke.text);
+    download('warmth-dream-' + stamp() + '.txt', out.join('\n'), 'text/plain;charset=utf-8');
   }
 
   // ---------- 事件 ----------
@@ -1859,7 +1859,6 @@
     else if (a === 'pver') { readForm(); f.pver = b.getAttribute('data-id'); render(); }
     else if (a === 'pmix') { readForm(); f.pmix = b.getAttribute('data-id'); render(); }
     else if (a === 'ai') W.go('AI.html');
-    else if (a === 'theater') W.go('Theater.html');
     else if (a === 'start') start();
     else if (a === 'open') { var oid = b.getAttribute('data-id'), od = enter(oid); if (!od) { toast('找不到這個夢了'); render(false); return; } go('chat'); if(!D.linked(od))return; toBottom(); loadRoute(od.cid).then(function () { if (S.view === 'chat' && S.cur === oid && !busy) render(false); }); }
     else if (a === 'msg') { if (!busy) msgMenu(+b.getAttribute('data-i')); }
@@ -1867,7 +1866,7 @@
     else if (a === 'regen') regen();
     else if (a === 'resume') resume();
     else if (a === 'keep') toggleKeep(b);
-    else if (a === 'totheater') toTheater();
+    else if (a === 'text') saveText();
     else if (a === 'export') exportFile();
     else if (a === 'import') importFile();
     else if (a === 'droplocal') dropLocalSheet();

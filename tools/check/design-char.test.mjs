@@ -81,7 +81,7 @@ vm.runInContext([
 // 路由：index.app.js 裡 GET／POST /api/ai/design 兩段原文
 const routes = {};
 const fakeApp = { get(p, h) { routes['GET ' + p] = h; return fakeApp; }, post(p, h) { routes['POST ' + p] = h; return fakeApp; } };
-const routeSrc = section('i.get("/api/ai/design"', '  }), /* 小劇場（os/Theater.html）') + '  });';
+const routeSrc = section('i.get("/api/ai/design"', '  }), /* 內容分級：') + '  });';
 ok(routeSrc.indexOf('i.post("/api/ai/design"') > 0, '原文裡 GET 和 POST 兩段都在');
 const box = { encrypt: (x) => x, decrypt: (x) => x };
 const cfg = { llm: { provider: 'anthropic', anthropicModel: 'a-def', openaiModel: 'o-def', openaiBaseUrl: 'https://o.invalid/v1', effortChat: 'low', effortTask: 'medium' } };

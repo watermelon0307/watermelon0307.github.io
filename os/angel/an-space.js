@@ -148,7 +148,7 @@
     if (all.length) body = '<div class="an-rows">' + all.slice(0, 3).map(ROW[id]).join('') + '</div>';
     else if (id === 'favs') body = blockEmpty('還沒有收藏', '在貼文按星號收藏，會出現在這裡；只有你看得到。');
     else if (id === 'comms') body = blockEmpty('還沒加入社群', '主題社群是大家依興趣自己成立的；加入後會出現在這裡。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="gotab" data-tab="comm">去「社群」看看</button>');
-    else if (id === 'events') body = blockEmpty('還沒有活動', '你發起的活動，和世界頻道裡有你一起的事件，會出現在這裡。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="newevent">發起活動</button>');
+    else if (id === 'events') body = blockEmpty('還沒有活動', '你發起或參加的活動，會出現在這裡。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="newevent">發起活動</button>');
     else if (r.recent.paused) body = blockEmpty('生成暫停中', 'ANGEL.NET 的生成現在是「暫停」，角色不會來按讚或留言，所以這裡是空的。', '<button type="button" class="an-btn ghost sm an-sp-b" data-op="settings">打開設定</button>');
     else body = blockEmpty('還沒有角色來互動', '發一則公開或熟人可見的動態，和你熟的角色可能會來按讚' + (r.recent.ai ? '或留言' : '；關掉了 AI 寫內容，所以不會有留言') + '。');
     return '<section class="an-sp-blk" data-blk="' + id + '" aria-labelledby="an-sp-bh-' + n + '"><div class="an-sec"><h2 id="an-sp-bh-' + n + '">' + esc(b.t) + '</h2>' + (b.s ? '<small>' + esc(b.s) + '</small>' : '') +

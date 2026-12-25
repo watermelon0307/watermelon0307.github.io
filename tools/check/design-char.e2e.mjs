@@ -1,10 +1,9 @@
-/* 夢境和小劇場用 TA 綁定的模型，真的瀏覽器、真的外殼和頁內後端（手機 390×844、iPad 820×1180）：node tools/check/design-char.e2e.mjs
+/* 夢境用 TA 綁定的模型，真的瀏覽器、真的外殼和頁內後端（手機 390×844、iPad 820×1180）：node tools/check/design-char.e2e.mjs
    DESIGN_SHOTS=資料夾 存截圖。後端的服務商連線換成假的（不連外），記下每個請求落在哪個服務、哪個模型、帶了哪些計價標記。
    - 兩個服務商（預設、角色服務）；沈硯綁定「角色服務・m-bound」、林見沒綁定、阿默綁定的服務後來刪掉了
    - 夢境：沈硯的夢每一句都落在角色服務、帶 characterId、計價標記跟聊天一樣；設定頁寫「用 TA 綁定的模型」；林見的夢落在預設服務
    - 綁定的服務刪掉了：設定頁和夢的開頭照實寫「綁定的模型沒用上」，請求落在預設服務
-   - 角色刪掉了：舊的夢只供回看，保留原文，不送模型請求。小劇場的番外可重新生成
-   - 小劇場：一位角色用 TA 綁定的模型；兩位一起寫用預設，畫面寫明
+   - 角色刪掉了：舊的夢只供回看，保留原文，不送模型請求
    - 每個畫面：沒有左右捲動、按鈕至少 44px、字至少 11px、新的字沒有「他／她」 */
 import { createServer } from 'node:http';
 import { createReadStream, mkdirSync, mkdtempSync, statSync } from 'node:fs';
@@ -96,13 +95,6 @@ const layout = (fr, rootId, viewId, sel, small) => fr.evaluate(([rootId, viewId,
 }, [rootId, viewId, sel, small]);
 async function checkDream(fr, label) {
   const L = await layout(fr, 'drroot', 'drview', '.dr-route .dr-link, .dr-btn, .dr-link', '.dr-route, .dr-route *, .dr-info p, .dr-info h3');
-  ok(!L.over, label + '：沒有左右捲動', L);
-  ok(!L.small.length, label + '：按鈕至少 44px', L.small);
-  ok(!L.tiny.length, label + '：字至少 11px', L.tiny);
-  ok(!L.heShe, label + '：新的說明沒有「他／她」');
-}
-async function checkTheater(fr, label) {
-  const L = await layout(fr, 'throot', 'thview', '.th-route .th-link, .th-go .th-btn', '.th-route, .th-route *, .th-info p, .th-info h3');
   ok(!L.over, label + '：沒有左右捲動', L);
   ok(!L.small.length, label + '：按鈕至少 44px', L.small);
   ok(!L.tiny.length, label + '：字至少 11px', L.tiny);
@@ -204,77 +196,9 @@ async function run(w, h) {
   await shot(p, tag + '-dream-fallback-chat');
   const dreamId = await fr.evaluate(() => JSON.parse(YWDream.storage().getItem('warmth.dream.v1')).dreams.find((d) => d.world.name === '校園' && d.cname === '阿默').id);
 
-  // ---------- 小劇場：一位（沈硯）→ 角色服務；兩位 → 預設 ----------
-  await p.evaluate(() => WarmthOS.nav('Theater.html', {}));
-  const tf = await until(() => frameOf(p, 'Theater.html'), '打開小劇場');
-  await tf.waitForFunction(() => document.querySelector('#thview [data-t=pick]'), null, { timeout: 20000 });
-  await sleep(500);
-  await tap(tf, `[data-t=pick][data-id="${bound.id}"]`);
-  await until(() => tf.evaluate(() => /用你自己的 AI（角色服務・m-bound）/.test(document.getElementById('thview').innerText)), '小劇場一位：寫用角色服務');
-  ok(/跟聊天一樣，用沈硯綁定的模型/.test(await text(tf, '#thview')), '小劇場一位：寫「跟聊天一樣，用沈硯綁定的模型」');
-  await tap(tf, '[data-t=src][data-k=chat]');   // 不讀聊天（測試角色沒有聊天），寫一句點子
-  await tf.locator('#thidea').fill('下雨天一起被困在便利商店');
-  n0 = (await calls(p)).length;
-  await tap(tf, '[data-t=write]');
-  await until(async () => (await calls(p)).length > n0, '小劇場一位：送出');
-  c = (await calls(p)).slice(-1)[0]; b = (await bodies(p)).slice(-1)[0];
-  ok(c.pid === pv.p2 && c.model === 'm-bound' && b.characterId === bound.id && c.ywK === 'chat' && c.ywLen === 'detailed', '小劇場一位：落在角色服務・m-bound，帶 characterId，計價照聊天長度', { c, cid: b.characterId });
-  await until(() => tf.evaluate(() => document.querySelector('#thbusy') && document.querySelector('#thbusy').hidden), '寫好了', 10000);
-  await tap(tf, '[data-t=side]');   // 我的作品
-  await tap(tf, '[data-t=side]');   // 寫新的
-  if (!(await tf.locator('[data-t=pick]').count())) await tap(tf, '[data-t=new]');
-  const sel = await tf.evaluate(() => [...document.querySelectorAll('[data-t=pick][aria-pressed=true]')].map((x) => x.getAttribute('data-id')));
-  if (sel.indexOf(bound.id) < 0) await tap(tf, `[data-t=pick][data-id="${bound.id}"]`);
-  await tap(tf, `[data-t=pick][data-id="${plain.id}"]`);
-  await until(() => tf.evaluate(() => !!document.querySelector('.th-info.th-route')), '兩位：寫明用預設');
-  const tn = await text(tf, '.th-info.th-route');
-  ok(/幾位角色一起寫：用預設的 AI/.test(tn) && /沈硯綁定的模型只在單獨寫/.test(tn) && /預設服務/.test(tn), '小劇場兩位：寫明綁定的模型這篇不用、用預設服務', tn);
-  await checkTheater(tf, '小劇場兩位');
-  await tf.evaluate(() => { const i = document.querySelector('.th-info.th-route'); if (i) i.scrollIntoView({ block: 'center' }); });
-  await shot(p, tag + '-theater-multi');
-  n0 = (await calls(p)).length;
-  await tap(tf, '[data-t=write]');
-  await until(async () => (await calls(p)).length > n0, '小劇場兩位：送出');
-  c = (await calls(p)).slice(-1)[0]; b = (await bodies(p)).slice(-1)[0];
-  ok(c.pid === pv.p1 && !b.characterId && c.ywK === 'chat', '小劇場兩位：落在預設服務、不帶 characterId', { c, cid: b.characterId });
-  await until(() => tf.evaluate(() => document.querySelector('#thbusy').hidden), '寫好了', 10000);
-  // 阿默一位的番外（綁定的服務刪了）：設定頁照實寫
-  await tap(tf, '[data-t=side]'); await tap(tf, '[data-t=side]');
-  if (!(await tf.locator('[data-t=pick]').count())) await tap(tf, '[data-t=new]');
-  for (const id of await tf.evaluate(() => [...document.querySelectorAll('[data-t=pick][aria-pressed=true]')].map((x) => x.getAttribute('data-id')))) await tap(tf, `[data-t=pick][data-id="${id}"]`);
-  await tap(tf, `[data-t=pick][data-id="${gone.id}"]`);
-  await until(() => tf.evaluate(() => /阿默綁定的模型沒用上/.test((document.querySelector('.th-info.th-route') || {}).innerText || '')), '小劇場：阿默綁定的沒用上');
-  await checkTheater(tf, '小劇場一位（綁定的服務刪了）');
-  await tf.evaluate(() => { const i = document.querySelector('.th-info.th-route'); if (i) i.scrollIntoView({ block: 'center' }); });
-  await shot(p, tag + '-theater-fallback');
-  if (await tf.evaluate(() => { const b = document.querySelector('[data-t=src][data-k=chat]'); return b && b.getAttribute('aria-pressed') === 'true'; })) await tap(tf, '[data-t=src][data-k=chat]');
-  await tf.locator('#thidea').fill('一起等末班車');
-  n0 = (await calls(p)).length;
-  await tap(tf, '[data-t=write]');
-  await until(async () => (await calls(p)).length > n0, '阿默的番外送出');
-  await until(() => tf.evaluate(() => document.querySelector('#thbusy').hidden), '寫好了', 10000);
-  const itemId = await tf.evaluate((cid) => JSON.parse(localStorage.getItem('warmth.theater.v1')).items.find((x) => x.cids.length === 1 && x.cids[0] === cid).id, gone.id);
-
-  // ---------- 阿默刪掉了：番外用預設服務。原來的夢只供回看 ----------
+  // ---------- 阿默刪掉了：原來的夢只供回看 ----------
   const del = await api(p, '/api/characters/' + gone.id, { method: 'DELETE' });
   ok(del.status === 200, '刪掉阿默', del.status);
-  await p.evaluate(() => WarmthOS.nav('Theater.html', {}));
-  await sleep(1200);
-  await tf.evaluate(() => document.dispatchEvent(new Event('wos:shown')));
-  await sleep(900);
-  await tap(tf, '[data-t=side]');
-  if (!(await tf.locator(`[data-t=open][data-id="${itemId}"]`).count())) await tap(tf, '[data-t=side]');
-  await tap(tf, `[data-t=open][data-id="${itemId}"]`);
-  await tap(tf, '[data-t=regen]');
-  n0 = (await calls(p)).length;
-  await tap(tf, '#thsheet [data-s=ok]');
-  await until(async () => (await calls(p)).length > n0, '刪掉的角色：番外重新生成送出');
-  c = (await calls(p)).slice(-1)[0]; b = (await bodies(p)).slice(-1)[0];
-  ok(c.pid === pv.p1 && b.characterId === gone.id, '刪掉的角色：番外重新生成用預設服務（id 照帶，後端當成沒帶）', c);
-  await until(() => tf.evaluate(() => document.querySelector('#thbusy').hidden), '重新寫好了', 10000);
-  ok(await until(() => tf.evaluate(() => /已經沒有這位角色/.test(document.getElementById('thtoast').textContent)), '小劇場提醒找不到這位角色', 9000), '刪掉的角色：小劇場重新寫好，並提醒「找不到這位角色，改用預設」');
-  ok(await tf.evaluate((id) => { const it = JSON.parse(localStorage.getItem('warmth.theater.v1')).items.find((x) => x.id === id); return !!(it && it.old && it.text); }, itemId), '刪掉的角色：新的一版存好了，舊的一版留著');
-
   await p.evaluate(() => WarmthOS.nav('Dream.html', {}));
   await sleep(1200);
   await fr.evaluate(() => document.dispatchEvent(new Event('wos:shown')));

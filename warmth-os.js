@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Quill","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -68,11 +68,9 @@
   NAMES.Workspace = "工作空間";   // 個人工作空間（os/Workspace.html）：今天、待辦、TA 的提醒、日記、心情、釘選、檔案索引、布局，都讀既有資料
   NAMES.Guide = "新手引導";   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
   NAMES.Beta = "內測說明";   // 內測說明（os/Beta.html）：這次內測要試什麼、怎麼回報、已知問題；設定最上面與第一次登入的歡迎卡會連過去
-  NAMES.World = "世界頻道";   // 世界頻道（os/World.html）：角色們聊天、組隊探索、交朋友；後端 /api/social/*
   NAMES.Couple = "情侶空間";   // 情侶空間（os/Couple.html）：戀人邀請你一起存回憶、布置房間、換情頭；後端 /api/couple…
   NAMES.Weather = "天氣瓶";   // 天氣瓶 WEATHER BOTTLE（os/Weather.html）：跟著真實天氣走的玻璃小世界；瓶子本身在 os/weather-bottle/
   NAMES.Schedule = "TA 的一天";   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
-  NAMES.Theater = "小劇場";   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
   NAMES.TaPhone = "TA 的手機";   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
   NAMES.Nocturne = "琴譜";   // 琴譜（os/Nocturne.html）：TA 寫的鋼琴小品；譜與琴聲 os/nocturne.js、五線譜 os/nocturne-staff.js，收藏在 localStorage 的 warmth.nocturnes.v1
   NAMES.GroupCall = "群通話";   // 群通話（os/GroupCall.html）：從群聊右上角進來；話輪 os/group-call.mjs，台詞留在同一份群聊紀錄
@@ -108,8 +106,7 @@
   NAMES.Chizu = "芝芝 AI";   // 芝芝 AI（os/Chizu.html）：芝芝（chizu/）的入口，加上工作空間、開發者控制台、萬物互聯；Chizu.html#/tasks 直接打開芝芝那一頁
   NAMES.Games = "遊戲";   // 遊戲（os/Games.html）：遊戲工坊、桌遊俱樂部、迷霧劇場併成一個大廳；大廳、跑團、解謎、多人、創作，封面在 os/games/covers/
   NAMES.Mystery = "迷霧劇場";   // 迷霧劇場（os/Mystery.html）：AI 劇本殺館（原創劇本、AI 主持與 AI 玩家、搜證投票多結局、創作者工作室）；3D 場景 os/mystery-3d.js 沒有時用 2.5D／純文字；存檔 localStorage warmth.mystery.*
-  NAMES.Scripts = "劇本庫";
-  NAMES.Album = "相簿";   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
+  NAMES.Album = "相簿";   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）
   NAMES.Blocklist = "黑名單"; NAMES.ChessClub = "西洋棋"; NAMES.XiangqiClub = "象棋";
   NAMES.Proactive = "誰可以主動找你"; NAMES.Sing = "唱歌服務"; NAMES.Pay = "餘溫錢包"; NAMES.LiarManor = "謊言公館";
   NAMES.Angel = "ANGEL.NET";
@@ -3091,9 +3088,12 @@
   // 2026-12：MCP 控制中心併進萬物互聯（#分頁 照帶）；外賣 App 收掉，外賣改在萬物互聯的「外賣」分頁
   // 2026-12：新霓市改成像素版（os/NeonEntry.html）。文字版 NeonCity.dc.html 的檔案還在，但所有入口（主畫面、短信、朋友圈、聊天選單…）都開像素版
   const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""], AppLab: ["Market", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
+  // 移除的功能：舊通知、舊訊息裡的連結還可能指過來。檔案已經不在，打開只會是一片白
+  const GONE = new Set(["Theater", "Scripts", "World", "Casebook", "Isles", "Knowledge", "Ledger", "Play", "Voyage"]);
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
+    if (GONE.has(page)) { toast("這個功能已移除"); return false; }
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice" || page === "Games" || page === "Chizu") into = new URL(url, OS_BASE).hash;

@@ -368,7 +368,7 @@
     return { base: base, max: base + (o.mode === 'watch' ? 0 : 8), ai: a };
   }
 
-  // ═════════════════════ 呼叫 AI（照劇本庫的方式：POST /api/ai/design，用使用者自己的 AI 設定與額度） ═════════════════════
+  // ═════════════════════ 呼叫 AI（POST /api/ai/design，用使用者自己的 AI 設定與額度） ═════════════════════
   var STATE = { s: 'unknown', model: '', job: null };
   function W() { return root.WOS || null; }
   function check(force) {

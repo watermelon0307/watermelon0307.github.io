@@ -169,7 +169,7 @@
 
   // ---------- 給主號聊天的提示（外殼的 Vi.actionNote 每次回覆前呼叫） ----------
   function ago(t) { var m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' 分鐘前' : m < 1440 ? Math.round(m / 60) + ' 小時前' : Math.round(m / 1440) + ' 天前'; }
-  var WHERE = { moments: '朋友圈', forum: '論壇', cmt: '在對方的朋友圈留言', fcmt: '論壇留言', world: '世界頻道' };
+  var WHERE = { moments: '朋友圈', forum: '論壇', cmt: '在對方的朋友圈留言', fcmt: '論壇留言' };
   function note(character) {
     var id = character && (character.id || character);
     if (!id || typeof id !== 'string') return '';
@@ -393,21 +393,12 @@
     ].filter(Boolean).join('\n');
   }
 
-  /** 小號在世界頻道（os/World.html）說一句 → 文字 */
-  function writeWorld(a) {
-    return ctx(a.cid).then(function (cx) {
-      return ask(sys(a, cx) + '\n\n你用這個小號在「世界頻道」（很多角色一起聊天的公開頻道）隨口說一句話（8 到 50 字）：可以是近況、吐槽、找人聊天、問問題。全年齡，不提戀愛或親密的事。只輸出那一句。',
-        '用「' + a.nick + '」的口吻在世界頻道說一句。', 300);
-    }).then(function (t) { t = bare(t, a).replace(/\s+/g, ' '); if (!t) throw new Error('AI 沒有寫出內容'); return t.slice(0, 120); });
-  }
-
-  // ---------- 背景發文（外殼與世界頻道頁都會跑）：有節制 ----------
-  // 每個小號每天朋友圈最多 2 則、世界頻道最多 2 句；全部加起來每天最多 6 次 AI；兩次之間至少 20 分鐘；
+  // ---------- 背景發文：有節制 ----------
+  // 每個小號每天朋友圈最多 2 則；全部加起來每天最多 6 次 AI；兩次之間至少 20 分鐘；
   // 沒設定 AI（示範模式）不發；AI 出錯（例如官方額度用完）就停 2 小時。朋友圈的動態先排進 queue，下次打開朋友圈就貼上。
   var BG = { DAY_ALT: 2, DAY_ALL: 6, GAP: 20 * 60000, busy: false, back: 0 };
   function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function dayStart() { var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
-  function worldList() { var w = load().world; return Array.isArray(w) ? w : []; }
   function bgDue(db) {
     var now = Date.now(), t0 = dayStart(), gap = [10, 5, 2.5], out = [];
     db.alts.forEach(function (a) {
@@ -417,11 +408,6 @@
           .concat(db.queue.filter(function (q) { return q.alt === a.id; }).map(function (q) { return q.at; }));
         var last = ms.length ? Math.max.apply(null, ms) : 0, n = ms.filter(function (t) { return t >= t0; }).length;
         if (n < BG.DAY_ALT && (last ? now - last > gap[a.freq || 0] * 3600000 : now - (a.at || 0) > 10 * 60000) && canPost(a)) out.push({ a: a, k: 'moments' });
-      }
-      if (w.world !== false) {
-        var ws = (Array.isArray(db.world) ? db.world : []).filter(function (x) { return x.alt === a.id; }).map(function (x) { return x.at; });
-        var lw = ws.length ? Math.max.apply(null, ws) : 0, nw = ws.filter(function (t) { return t >= t0; }).length;
-        if (nw < BG.DAY_ALT && now - lw > (gap[a.freq || 0] + 2) * 3600000 && Math.random() < 0.5) out.push({ a: a, k: 'world' });
       }
     });
     return out;
@@ -438,13 +424,10 @@
     edit(function (x) { x.bg = { day: st.day, n: st.n + 1, last: Date.now() }; });
     return loadChars().then(function () {
       check(guard);
-      return pick.k === 'world' ? writeWorld(a) : writePost(a,undefined,guard);
+      return writePost(a,undefined,guard);
     }).then(function (t) {
       if (!get(a.id) || (guard && !guard.allowed())) return null;
-      if (pick.k === 'world') {
-        edit(function (x) { x.world = (Array.isArray(x.world) ? x.world : []).concat([{ id: 'aw_' + newId(), alt: a.id, text: t, at: Date.now() }]).slice(-30); });
-        log(a.id, 'world', t);
-      } else if (!enqueue(a.id,t,a.cid)) return null;
+      if (!enqueue(a.id,t,a.cid)) return null;
       return { k: pick.k, alt: a.id, text: t };
     }).catch(function (error) {
       if (error?.name!=='AbortError' && (!guard || guard.allowed())) BG.back = Date.now()+2*3600000;
@@ -467,6 +450,6 @@
     styleOf: styleOf, voiceOf: voiceOf, face: face, tint: tint, fromFile: fromFile, clip: clip,
     note: note,
     canPost:canPost, automaticPost:automaticPost,
-    ready: ready, loadChars: loadChars, charOf: charOf, ctx: ctx, sys: sys, ask: ask, writePost: writePost, writeWorld: writeWorld, worldList: worldList, bgTick: bgTick, BG: BG, writeComment: writeComment, invent: invent, forumSys: forumSys
+    ready: ready, loadChars: loadChars, charOf: charOf, ctx: ctx, sys: sys, ask: ask, writePost: writePost, bgTick: bgTick, BG: BG, writeComment: writeComment, invent: invent, forumSys: forumSys
   };
 })(window);

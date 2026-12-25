@@ -8,10 +8,10 @@
   if (!W || typeof W.adapt !== 'function') return;
   // 2026-12-13：角色搜尋（library）＝聊天的「角色」分頁、身分中心（identity）併進「我的」，兩個都不再單獨列出
   var GROUPS = [
-    ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'buddy']],
+    ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'couple', 'buddy']],
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'wallet', 'gifts', 'store', 'closet', 'weather', 'academy', 'timelab', 'widgets']],
-    ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'travel', 'space', 'roundtable', 'debate', 'werewolf', 'games', 'cardclub', 'drawparty', 'hop', 'tycoon', 'scripts']],
-    ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream', 'quill', 'festival']],
+    ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'travel', 'space', 'roundtable', 'debate', 'werewolf', 'games', 'cardclub', 'drawparty', 'hop', 'tycoon']],
+    ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'anima', 'dream', 'quill', 'festival']],
     ['system', '系統', ['settings', 'chizu', 'agent']]
   ];
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

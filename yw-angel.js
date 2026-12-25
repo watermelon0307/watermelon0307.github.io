@@ -6,7 +6,7 @@
  * 原則
  * - 每個帳號都標明身分：除了使用者自己（me），全部是 AI 角色帳號（ai=1），畫面上一律顯示「AI」；系統整理的內容（gen='sys'）
  *   標「依資料整理」，模型寫的（gen='ai'）標「AI 生成」，並附上它根據的事實（basis）。不冒充真實使用者。
- * - 內容只從真的資料長出來：角色的作息快取、世界頻道的組隊結果與好友、使用者發的貼文和活動、帳號之間的關係。
+ * - 內容只從真的資料長出來：角色的作息快取、使用者發的貼文和活動、帳號之間的關係，還有以前「世界頻道」（已移除）留下的好友與組隊結果。
  *   沒有事實就不發；沒有模型時只出「依資料整理」的城市新聞與作息動態，不用範本句假裝角色說話。
  * - 按讚、留言都是某個帳號真的做的事（有紀錄、有理由：關係夠熟、醒著），沒有亂數灌的數字。
  * - 角色不提沒發生過的、和使用者的共同經歷；不談戀愛、親密、性；家人角色只有親情（內容過濾由 D.bad 把關）。
@@ -370,7 +370,7 @@
       if (sp && cur) db.run('UPDATE an_accounts SET handle = ? WHERE id = ?', sp.handle || handleOf(ME), ME);
     };
     up({ id: ME, kind: 'me', tag: '你', name: me.name || '我', avatar: me.avatar || null });
-    up({ id: NEWS, kind: 'news', tag: '系統帳號', name: '新霓市城市新聞', job: '把世界頻道、活動和大家的動態整理成新聞', persona: '只報導真的發生過的事' });
+    up({ id: NEWS, kind: 'news', tag: '系統帳號', name: '新霓市城市新聞', job: '把活動和大家的動態整理成新聞', persona: '只報導真的發生過的事' });
     cast.forEach(function (a) { if (a && a.id && a.id !== ME && a.id !== NEWS && a.name) up(a); });
     // 不在名單裡的帳號只是停用（資料留著，角色回來就恢復）
     db.all('SELECT id FROM an_accounts WHERE active = 1').forEach(function (r) { if (!seen[r.id]) db.run('UPDATE an_accounts SET active = 0, updated_at = ? WHERE id = ?', now, r.id); });
@@ -2649,7 +2649,7 @@
     var r = qg(db, 'SELECT MAX(created_at) t FROM an_posts WHERE author = ? AND kind IN (' + kinds.map(function () { return '?'; }).join(',') + ')', [id].concat(kinds));
     return r && r.t ? Number(r.t) : 0;
   }
-  function harvestWorld(D, s) {   // 世界頻道的組隊結果 → 公共事件
+  function harvestWorld(D, s) {   // 以前世界頻道的組隊結果（表還在，不會再增加）→ 公共事件
     var db = D.db, acc = accounts(db), n = 0, since = s.worldAt || D.now() - 2 * DAY;
     (D.worldTeams(since) || []).forEach(function (t) {
       var id = 'ev_w_' + t.id;

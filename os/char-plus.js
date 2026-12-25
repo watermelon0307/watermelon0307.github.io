@@ -143,8 +143,6 @@
           chatSet: function () { if (inst.__chatSettings) inst.__chatSettings(who); },
           toGroup: function () { if (!ch) return; try { sessionStorage.setItem('warmth.group.new', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Group.html'); },
           memory: function () { inst.setState({ prof: false }); if (inst.__openMemory) inst.__openMemory(who); else if (ch) { try { sessionStorage.setItem('warmth.memory.char', ch.id); } catch (er) { /* 略過 */ } W.go('Memory.html'); } },
-          // 小劇場：帶這位角色過去寫一篇番外（os/theater.js 讀 sessionStorage「warmth.theater.char」）
-          theater: function () { if (!ch) return; try { sessionStorage.setItem('warmth.theater.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Theater.html'); },
           // TA 的小號：帶這位角色過去（os/alts.js 讀 sessionStorage「warmth.alts.char」；小號資料在 os/char-alts.js）
           alts: function () { if (!ch) return; try { sessionStorage.setItem('warmth.alts.char', ch.id); } catch (er) { /* 略過 */ } inst.setState({ prof: false }); W.go('Alts.html'); },
           altSub: altSub(ch),

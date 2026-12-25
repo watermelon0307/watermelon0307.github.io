@@ -36,8 +36,7 @@ const VIEW={
   riddle() {
     const l=saves.cases();
     return h`${now(l,5)}<div class="gm-doors">
-      ${door('Mystery','迷霧劇場','搜證、對質、投票、多重結局')}
-      ${door('Scripts','劇本庫','自由行動的互動故事')}</div>
+      ${door('Mystery','迷霧劇場','搜證、對質、投票、多重結局')}</div>
       ${head('同桌推理')}<div class="gm-grid">${['Werewolf','EternalNight','Undercover'].map(p=>tile(game(p)))}</div>`;
   },
   party() {
@@ -52,8 +51,7 @@ const VIEW={
       ${door('GameCreator','遊戲工坊','描述想法，做出能玩的小遊戲')}
       ${door('BoardWorkshop','桌遊工坊','設計棋盤、卡牌與規則')}
       ${door('Mystery','劇本殺工作室','寫角色、線索與結局','Mystery.html#studio')}
-      ${door('Modules','跑團模組','編寫場景、人物與分支','Table.html#workshop')}
-      ${door('Scripts','互動劇本','寫一個能自由行動的故事','Scripts.html#new')}</div>
+      ${door('Modules','跑團模組','編寫場景、人物與分支','Table.html#workshop')}</div>
       <section id="gm-mine"></section>`;
   },
 };

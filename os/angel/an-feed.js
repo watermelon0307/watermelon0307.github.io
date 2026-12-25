@@ -250,7 +250,7 @@
     var who = a.id === 'me' ? '這是你自己寫的。' : a.sys ? '這是系統帳號「' + esc(a.name) + '」依照真的發生過的事整理的，沒有用模型自由發揮。' : '這是 AI 角色帳號「' + esc(a.name) + '」的內容，不是真人。';
     return '<p class="an-bio">' + who + '</p>' +
       (p.genLabel ? '<div class="an-card"><b>' + esc(p.genLabel) + '</b>' + (p.basis ? '<p class="an-bio" style="margin-top:6px">' + esc(p.basis) + '</p>' : '') + '</div>' : '') +
-      '<p class="an-hint">ANGEL.NET 的角色只會根據他們的作息、彼此的關係、世界頻道和你發的內容來寫；不會編造你們沒有一起做過的事。覺得太多，可以到設定把生成頻率調低或暫停。</p>';
+      '<p class="an-hint">ANGEL.NET 的角色只會根據他們的作息、彼此的關係和你發的內容來寫；不會編造你們沒有一起做過的事。覺得太多，可以到設定把生成頻率調低或暫停。</p>';
   }
 
   // ---------- 封鎖／靜音（個人頁也用） ----------

@@ -1135,10 +1135,12 @@ export const ITEMS: { sku: string; cat: string; name: string; en?: string; price
   { sku: "motion-basic", cat: "motion", name: "動畫工作室素材包", en: "Motion Kit", price: 30, desc: "粒子、動作模板、骨骼預設、轉場、運鏡、物理參數" },
   // 語伴學院（os/Academy.html）：內測價 ¥58；換到首發 ¥68、正式 ¥88 時，這裡和 os/academy-data.js 的 PRICE.stage、os/store.js 的 FALLBACK 一起改
   { sku: "academy-full", cat: "app", name: "語伴學院", en: "Language Academy", price: 58, desc: "多種語言課程・永久買斷（內測價）" },
-  // 官方劇本：買斷後在劇本庫（os/Scripts.html）可以開始玩；內容在 os/script-card.js 的 SAMPLES（C008 劇本用簡體字，名稱也用簡體）
+  // 官方劇本：劇本庫 2026-12-25 移除，停售（見 OFF_SALE）；留著這一筆，買過的人才拿得到 /content、訂單與退款也查得到名稱
   { sku: "script-whiterabbit", cat: "script", name: "白兔游乐园", en: "White Rabbit Park", price: 28, desc: "C008・暗黑童话・规则怪谈・32 章" },
 ];
 const ITEM = Object.fromEntries(ITEMS.map((i) => [i.sku, i]));
+// 停售的分類：商城不列、下單回 410；已經買的權益不動
+const OFF_SALE = new Set(["script"]);
 
 // ---------- 扣點規則 ----------
 // 一句 1 次；附圖 +1。（2026-12-05 起不再照「你這句」的長度加扣，改成照回覆長度扣，見 lenPoints／settlePoints）
@@ -2617,6 +2619,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (isChatTheme(sku)) return { error: CHAT_FREE_MSG, status: 410 };
       const it = ITEM[sku];
       if (!it) return { error: "沒有這個商品", status: 400 };
+      if (OFF_SALE.has(it.cat)) return { error: "「" + it.name + "」已經停售", status: 410 };
       const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
       if (own && own.length) return { error: "你已經擁有這個素材了", status: 409 };
       return { amount: it.price, title: it.name };
@@ -4223,7 +4226,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const ready = llmReady();
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, ready, voice: !!get("WARMTH_ELEVEN_KEY") && voicePrice()>0, voiceReceipts: true, voiceRc: voicePrice(), adv: !!(await llmConf()).adv, cores: coreList(), v: VERSION });
-      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP, items: ITEMS, rate: RATE, packs: PACKS, flowBilling: 1, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
+      if (req.method === "GET" && path === "/plans") { const pay = await payInfo().catch(() => ({ alipay: aliOn(), wechat: wxOn(), stripe: stripeOn() })); return json(req, 200, { plans: PLANS, cats: CATS, shop: SHOP.filter((s) => !OFF_SALE.has(s.id)), items: ITEMS.filter((i) => !OFF_SALE.has(i.cat)), rate: RATE, packs: PACKS, flowBilling: 1, lens: LENS, lenCost: LEN_COST, coinPerReply: COIN_PER_REPLY, callRc: CALL_RC_PER_MIN, callRates: CALL_RC, qpacks: QPACKS, monthDays: MONTH_DAYS, freeThemes: FREE_THEMES, bundles: BUNDLES, welcome: welcomeAmount(), welcomeGift: welcomeGift(), firstMode: firstMode(), minor: MINOR, online: stripeOn() || aliOn() || wxOn(), pay, adv: !!get("WARMTH_MODEL_ADV") }); }
       if (req.method === "GET" && path === "/v1/models") return json(req, 200, { object: "list", data: [{ id: "warmth-basic", name: "餘溫模型", object: "model", owned_by: "warmth" }, ...coreList().map((k) => ({ id: k, name: CORES[k].name, object: "model", owned_by: "warmth" })), ...((await llmConf()).adv ? [{ id: "warmth-advanced", name: "餘溫模型（進階）", object: "model", owned_by: "warmth" }] : [])] });
 
       if (req.method === "POST" && path === "/stripe-webhook") return await stripeHook(req);

@@ -10,9 +10,8 @@ await withAngel(async page=>{
     angelAdd('speaker-a',{persona:'秘密人設'});
     angelAdd('speaker-b');angelAdd('speaker-x',{blocked:{at:1}});
     YWVecMemApp.db.run("UPDATE characters SET name='同名' WHERE id LIKE 'speaker-%'");
-    WarmthOS.nav('Theater.html',{});
+    WarmthOS.nav('Stage.html',{});
   });
-  await page.frameLocator('iframe[src*="Theater.html"]').last().locator('[data-t=stage]').first().click();
   const f=page.frameLocator('iframe[src*="Stage.html"]').last();
   const find=op=>f.locator('[data-op="'+op+'"]');
   const field=(key,i=0)=>f.locator('[data-key="'+key+'"]').nth(i);

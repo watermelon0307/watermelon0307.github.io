@@ -1,4 +1,4 @@
-// Upgrade from the old Avatar and Theater pages. Open a genuine VRM
+// Upgrade from the old Avatar page. Open a genuine VRM
 // through the production viewer before upgrading. Its bytes stay in IDB.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -6,10 +6,10 @@ import {readFile} from 'node:fs/promises';
 import {robot} from './stage-model.mjs';
 
 const viewer='vendor/three-vrm/three-vrm.bundle.min.js';
-const files=['os/Avatar.html','os/Theater.html','os/Stage.html','os/avatar-stage.html',
+const files=['os/Avatar.html','os/Stage.html','os/avatar-stage.html',
   'os/avatar.js?v=20261221looks','os/avatar.css?v=20261221looks','os/avatar-store.js?v=20261221looks',
   'os/avatar-stage.js?v=20261221role','os/l2d-emotion.js','os/wardrobe.js?v=20261221looks',
-  'os/theater.js?v=20261218b','os/theater.css?v=20261207a','yw-stage.js','yw-files.js','os/Files.html',
+  'yw-stage.js','yw-files.js','os/Files.html',
   'os/shared/markup.mjs','os/shared/uuid.mjs','os/album-store.js',
   ...['app.mjs','views.mjs','backdrop.mjs','media.mjs','cast.mjs','strings.mjs','stage.css',
     'cues.mjs','cues.css','story.mjs','story.css','ambience.mjs','picture.mjs','direction.mjs','routes.mjs','sample.mjs','figures.mjs'].map(x=>'os/stage/'+x)];
@@ -25,8 +25,6 @@ async function app(page,name){
   return frame(page,name);
 }
 export async function prepare(page,old){
-  const theater=await app(page,'Theater');
-  await theater.locator('#thview').waitFor();
   const av=await app(page,'Avatar');
   await av.locator('[data-t=pick][data-id=offline_char]').waitFor();
   const data=await av.evaluate(async encoded=>{
@@ -44,7 +42,7 @@ export async function prepare(page,old){
     const c=await caches.open('yw-shell-'+old);
     const p=await caches.open('yw-pages-'+old);
     return (await Promise.all(paths.map(async path=>!!(await c.match('/'+path)||await p.match('/'+path))))).every(Boolean);
-  },{paths:['os/Theater.html','os/Avatar.html',...(data.gl?[viewer]:[])],old},{timeout:18000});
+  },{paths:['os/Avatar.html',...(data.gl?[viewer]:[])],old},{timeout:18000});
   return data;
 }
 export async function verify(page,build,data,restart){
@@ -73,11 +71,7 @@ export async function verify(page,build,data,restart){
     return {model:b.model,scale:b.scale,look:next.items[0].id,previous:!!next.items[0].previousAt};
   });
   assert.deepEqual(details,{model:data.id,scale:1.1,look:data.look,previous:true});
-  const enter=async()=>{
-    const th=await app(page,'Theater');
-    await th.locator('[data-t=stage]').click();
-    return frame(page,'Stage');
-  };
+  const enter=()=>app(page,'Stage');
   const t=await enter();
   await t.locator('[data-op=new]').click();
   await t.locator('[data-key=project]').fill('車站');

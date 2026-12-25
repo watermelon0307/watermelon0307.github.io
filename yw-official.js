@@ -73,7 +73,7 @@
     if (!init || typeof init.body !== 'string' || init.body.indexOf('"warmth"') < 0) return init;
     try {
       var j = JSON.parse(init.body); if (!j.warmth || typeof j.warmth !== 'object') return init;
-      var L = window.YWLen; if (L && j.warmth.k === 'chat') { j.warmth.len = j.warmth.len || L.get();   // 小劇場（/api/ai/design 帶 len）自己決定長度；一般聊天照聊天長度設定
+      var L = window.YWLen; if (L && j.warmth.k === 'chat') { j.warmth.len = j.warmth.len || L.get();   // 夢境（/api/ai/design 帶 len）自己決定長度；一般聊天照聊天長度設定
       var m = pay || L.modeFor(); if (m) j.warmth.pay = m; else delete j.warmth.pay; }
       return Object.assign({}, init, { body: JSON.stringify(j) });
     } catch (e) { return init; }

@@ -14,7 +14,7 @@ const ordinary='yw-pages-older';
 const notes='os/Notes.dc.html',world='os/WorldBook.html',album='os/Album.html',settings='os/Settings.dc.html';
 const connect='os/Connect.html', identity='os/Identity.html';
 const workspace='os/Workspace.html',angel='os/Angel.html';
-const stage='os/Stage.html',theater='os/Theater.html',avatar='os/Avatar.html',viewer='os/avatar-stage.html';
+const stage='os/Stage.html',avatar='os/Avatar.html',viewer='os/avatar-stage.html';
 const render2D=['vendor/live2d/live2dcubismcore.min.js','vendor/live2d/pixi.min.js','vendor/live2d/cubism4.min.js'];
 const render3D=['vendor/three-vrm/three-vrm.bundle.min.js'];
 const skin='theme-studio/runtime-bridge.mjs', art='theme-studio/desktop.mjs', designer='theme-studio/studio.mjs';
@@ -98,8 +98,8 @@ const retained={
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
   'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
   angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
-  stage:[stage],theater:[theater],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer,theater],
-  'story-outage':[stage],'stage-outage':[theater],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
+  stage:[stage],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer],
+  'story-outage':[stage],'stage-outage':[avatar],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
   flow:[flow],runner:[runner],'flow-worker':[flow,runner,connect],'flow-outage':[flow],'runner-outage':[runner],
   widgets:[widgets],'widgets-office':[workspace,widgets],'widgets-outage':[widgets],'widgets-core-outage':[],
   school:[academy],course:[academy,lessons[0]],'school-outage':[academy],
@@ -186,7 +186,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['museum','groups','link','school','course','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['museum','groups','link','school','course','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -333,8 +333,8 @@ function fixture(mode,crypto,source=src){
       if(entries.has(flow))entries.add(runner);
       if(entries.has(designer)){entries.add(art);entries.add(skin);}
       if(entries.has(table)||entries.has(trpg)){entries.add(table);entries.add(trpg);entries.add(documents);}
-      if(entries.has(stage)||entries.has(theater)||entries.has(avatar)) {
-        for (const name of [stage,theater,avatar,viewer,documents])entries.add(name);
+      if(entries.has(stage)||entries.has(avatar)) {
+        for (const name of [stage,avatar,viewer,documents])entries.add(name);
       }
       if(entries.has(workspace)||entries.has(documents)){entries.add(workspace);entries.add(documents);}
       if(entries.has(github))entries.add(documents);   // 看完改動會到虛擬檔案，工作空間不必一起裝
@@ -385,7 +385,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,quill,festival,trips,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,quill,festival,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -441,13 +441,13 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...gameFiles,...hubFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,theater,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...gameFiles,...hubFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...quillFiles,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       if(path!==pickerHelper)assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }
-    for(const entry of [stage,avatar,theater]) {
+    for(const entry of [stage,avatar]) {
       const group=APP_REOPEN.find(b=>b[0]===entry);
-      for (const path of [viewer,stage,avatar,theater,documents,'os/wardrobe.js?v=20261221looks','os/stage/app.mjs','os/stage/views.mjs',
+      for (const path of [viewer,stage,avatar,documents,'os/wardrobe.js?v=20261221looks','os/stage/app.mjs','os/stage/views.mjs',
         'os/stage/stage.css','os/stage/strings.mjs','os/stage/media.mjs','os/stage/cast.mjs','os/stage/backdrop.mjs',
         'os/album-store.js','os/stage/story.mjs','os/stage/story.css','os/stage/ambience.mjs','os/stage/picture.mjs',
         'os/stage/direction.mjs','os/stage/routes.mjs','os/stage/sample.mjs','os/stage/figures.mjs'])

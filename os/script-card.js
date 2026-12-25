@@ -10,8 +10,8 @@
  * 官方範例（SAMPLES）可以多帶：code（劇本編號，例如 C008）、sku＋price（付費劇本：商城商品編號與人民幣價格，永久解鎖；價格以後端 llm 的 ITEMS 為準）、
  *   secret（只給說書人看的幕後設定：真相、角色的隱藏身分。劇本詳情頁不顯示；norm 不處理，只有官方劇本有）。
  *   pack: true（付費劇本）：secret、rules、opening、first、結局條件不放在這裡（公開網站會放出整個倉庫，沒買的人也讀得到），
- *   放在後端的 warmth_paid_content，買了才由 llm 的 GET /content 下載（os/scripts.js 的 loadPack）。這裡只留詳情頁要顯示的封面、簡介、世界觀、角色、狀態欄、結局名稱。
- * 分級規則（docs/script-library.md）：劇本庫的公開文字是全年齡的（露骨字詞不能上傳）；戀愛向和成人向（adult）的劇本，登場角色都要填 18 歲以上、沒有看起來像未成年的。
+ *   放在後端的 warmth_paid_content，買了才由 llm 的 GET /content 下載。這裡只留詳情頁要顯示的封面、簡介、世界觀、角色、狀態欄、結局名稱。
+ * 分級規則（docs/script-library.md）：公開文字是全年齡的（露骨字詞不能上傳）；戀愛向和成人向（adult）的劇本，登場角色都要填 18 歲以上、沒有看起來像未成年的。
  * 成人向只改變說書人能寫什麼（給確認滿 18 的玩家）；強迫、下藥這類非自願的情慾情境，任何劇本都不能寫。
  */
 (function (root) {

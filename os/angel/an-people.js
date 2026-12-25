@@ -155,7 +155,7 @@
           stats: [[a.posts, '貼文'], [a.followers, '追蹤者', 'data-followers'], [a.following, '追蹤中']],
           actions: acts, after: after,
           tabs: [
-            { id: 'posts', label: '貼文', count: a.posts, html: blocked ? '<p class="an-hint">封鎖中，不顯示貼文。</p>' : a.feed.length ? AN.listHTML(a.feed) + AN.pageBtn('author', a.id, a, '載入更早的貼文') : AN.empty('還沒有貼文', a.sys ? '世界頻道有事件時，城市新聞會在這裡報導。' : 'TA 發的動態會出現在這裡。') },
+            { id: 'posts', label: '貼文', count: a.posts, html: blocked ? '<p class="an-hint">封鎖中，不顯示貼文。</p>' : a.feed.length ? AN.listHTML(a.feed) + AN.pageBtn('author', a.id, a, '載入更早的貼文') : AN.empty('還沒有貼文', a.sys ? '有活動或世界事件時，城市新聞會在這裡報導。' : 'TA 發的動態會出現在這裡。') },
             { id: 'ties', label: me ? '關係' : 'TA 的關係', count: (a.ties || []).length, html: a.ties && a.ties.length ? AN.tiesHTML(a.ties) : AN.empty('還沒有關係紀錄', '在這裡互動、或在餘溫的設定裡有關係的帳號，會列在這裡。') },
             { id: 'log', label: '最近', html: a.log && a.log.length ? AN.logHTML(a.log) : AN.empty('還沒有動作紀錄', '追蹤、加入社群、發文之後會記在這裡。') }
           ]
@@ -435,8 +435,8 @@
   AN.renderEvents = function (el) {
     return AN.api('/api/an/events').then(function (r) {
       var list = r.events || [];
-      var head = '<div class="an-sec"><h2>公共事件</h2><small>世界事件、世界頻道與你發起的活動</small><button type="button" class="an-link" data-a="newevent">發起活動</button></div>';
-      if (!list.length) { el.innerHTML = head + AN.empty('還沒有事件', '世界頻道組隊回來、或你發起活動時，事件會出現在這裡，城市新聞會報導，相關的角色會在動態裡提起。', '<button type="button" class="an-btn sm" data-a="newevent">發起活動</button>'); return; }
+      var head = '<div class="an-sec"><h2>公共事件</h2><small>世界事件與你發起的活動</small><button type="button" class="an-link" data-a="newevent">發起活動</button></div>';
+      if (!list.length) { el.innerHTML = head + AN.empty('還沒有事件', '你發起活動時，事件會出現在這裡，城市新聞會報導，相關的角色會在動態裡提起。', '<button type="button" class="an-btn sm" data-a="newevent">發起活動</button>'); return; }
       el.innerHTML = head + '<div class="an-list">' + list.map(function (e) {
         return '<article class="an-post"'+worldData(e)+'><div class="an-who"><b>' + esc(e.title) + '</b><time datetime="' + new Date(e.at).toISOString() + '">' + AN.when(e.at) + '</time></div>' +
           '<div class="an-sub">' + esc(e.srcLabel) + '</div>' + (e.body ? '<div class="an-txt">' + esc(e.body) + '</div>' : '') +

@@ -26,7 +26,6 @@
     crack: 'M12 20s-7.500-4.600-7.500-10.200A4.200 4.200 0 0 1 12 7.200a4.200 4.200 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20zM12 7.200l-1.800 3.300 3.300 2-1.800 3',
     split: 'M6 20.500V15c0-4 6-4 6-8V3.500M18 20.500V15c0-4-6-4-6-8M9 6l3-3 3 3',
     diary: 'M6.500 3.500H18v17H6.500A1.500 1.500 0 0 1 5 19V5a1.500 1.500 0 0 1 1.500-1.500zM8.500 3.500v17M11.500 8h3.500M11.500 11.500h3.500',
-    stage: 'M4 5h16v9.500a8 5 0 0 1-16 0zM8.500 10h.01M15.500 10h.01M9 14c1.800 1.500 4.200 1.500 6 0',
     phone: 'M8 3.500h8a1.800 1.800 0 0 1 1.800 1.800v13.400a1.800 1.800 0 0 1-1.800 1.800H8a1.800 1.800 0 0 1-1.800-1.800V5.300A1.800 1.800 0 0 1 8 3.500zM10.500 17.500h3',
     give: 'M7 20.500h7a1.800 1.800 0 0 0 1.800-1.800V13M15.800 6.500V5.300A1.800 1.800 0 0 0 14 3.500H7a1.800 1.800 0 0 0-1.800 1.800v13.400A1.800 1.800 0 0 0 7 20.500M10 9.800h10.500M17.500 6.800l3 3-3 3',
     mask: 'M3.500 8c3-1.500 5.500-1 8.500.5C15 7 17.500 6.500 20.500 8c.3 5-1.700 8.500-5 8.500-1.800 0-2.500-1.500-3.500-1.500s-1.700 1.500-3.500 1.500c-3.300 0-5.300-3.500-5-8.500zM7.500 11.500h2M14.500 11.500h2',
@@ -53,7 +52,6 @@
     { id: 'shadow', cat: 'story', n: '特殊劇情', sub: function (c) { var t = String(c.v.grow.shadowSub || ''); return /^(劇情進行中|已退出)/.test(t) ? '病嬌模式・' + t : '病嬌模式'; }, icon: IC.crack, go: call('grow', 'shadow') },
     { id: 'lines', cat: 'story', n: '平行世界', sub: '聊天頻道與分支', icon: IC.split, has: function (c) { return !!c.inst.__xch; }, go: function (c) { c.inst.setState({ prof: false }); c.inst.__xch.list(c.who); } },
     { id: 'diary', cat: 'story', n: '角色日記', sub: '日記：TA 寫下的', icon: IC.diary, has: has('snoop'), go: function (c) { try { sessionStorage.setItem('warmth.taphone.app', 'diary'); } catch (e) { /* 略過 */ } c.v.snoop.peek(); } },
-    { id: 'theater', cat: 'story', n: '小劇場', sub: '寫一篇 TA 的番外', icon: IC.stage, go: call('grow', 'theater') },
 
     { id: 'peek', cat: 'life', n: 'TA 的手機', sub: '照你們的關係解鎖', icon: IC.phone, has: has('snoop'), go: function (c) { try { sessionStorage.removeItem('warmth.taphone.app'); } catch (e) { /* 略過 */ } c.v.snoop.peek(); } },
     { id: 'give', cat: 'life', n: '共享手機', sub: '把手機給 TA 看', icon: IC.give, has: has('snoop'), go: call('snoop', 'give') },

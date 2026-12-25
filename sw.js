@@ -88,7 +88,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"44f4af6712c88703ed59e0c8d5c254a1aacd69a615ae5de8ba86dc5e7a17b2d9"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",136310,"cb152d4b4473542e9ce6a51143b2c4ebc9b66be33d8a63769654329d59829a72"],
+  ["os/bridge.js",136217,"813d708c9115aeefb88573eb0a5bda553b0578e0d13363ca9d4e2ec7b09d1658"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -144,17 +144,16 @@ const SHARED_UI = ["os/shared/markup.mjs", "os/shared/uuid.mjs"];
 const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", "os/work-files.js", "os/work-files.css", ...SHARED_UI];
 // 用過 GitHub 頁的人離線也打得開（看得到帶進來的倉庫與改動數）；GitHub 的回應從不進快取。
 const GITHUB_BUNDLE = ["os/GitHub.html", "os/github.mjs", "os/github-api.js", "os/github-files.mjs", "os/github.css"];
-// Retain the editor and file paths for a previously visited dressing room
-// or theater. Only a prior renderer download opts into its heavy runtime.
+// Retain the editor and file paths for a previously visited dressing room.
+// Only a prior renderer download opts into its heavy runtime.
 const STAGE_BUNDLE=["os/Stage.html","os/stage/app.mjs","os/stage/cast.mjs","os/stage/media.mjs",
   "os/stage/views.mjs","os/stage/backdrop.mjs","os/stage/strings.mjs","os/stage/stage.css",
   "os/stage/cues.mjs","os/stage/cues.css","os/stage/story.mjs","os/stage/story.css","os/stage/ambience.mjs","os/stage/picture.mjs",
   "os/stage/direction.mjs","os/stage/routes.mjs","os/stage/sample.mjs","os/stage/figures.mjs"];
-const THEATER_BUNDLE=["os/Theater.html","os/theater.css?v=20261207a","os/theater.js?v=20261218b","os/skin/Theater.css"];
 const OUTFIT_BUNDLE=["os/Avatar.html","os/avatar.css?v=20261221looks","os/avatar.js?v=20261221looks",
   "os/skin/Avatar.css","os/wardrobe.js?v=20261221looks"];
 const VIEWER_BUNDLE=["os/avatar-stage.html","os/avatar-store.js?v=20261221looks","os/avatar-stage.js?v=20261221role","os/l2d-emotion.js"];
-const STUDIO_PATH=[...STAGE_BUNDLE,...THEATER_BUNDLE,...OUTFIT_BUNDLE,...VIEWER_BUNDLE];
+const STUDIO_PATH=[...STAGE_BUNDLE,...OUTFIT_BUNDLE,...VIEWER_BUNDLE];
 const STAGE_PATH=[...FILES_BUNDLE,...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js","os/rating.js"];
 const RENDER_2D=["vendor/live2d/live2dcubismcore.min.js","vendor/live2d/pixi.min.js","vendor/live2d/cubism4.min.js"];
 const RENDER_3D=["vendor/three-vrm/three-vrm.bundle.min.js"];
@@ -282,7 +281,7 @@ const APP_REOPEN = [
   [...AIR_BUNDLE, "os/air/program-file.mjs", ...SHARED_UI, SHARED_LIVE, SHARED_AUDIO, "os/stage/cast.mjs"],
   [...TRPG_BUNDLE, ...TABLE_BUNDLE, ...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   [...TABLE_BUNDLE, ...TRPG_BUNDLE, ...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
-  ...[STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE].map(([entry])=>[entry,...STUDIO_PATH.filter(p=>p!==entry),...STAGE_PATH]),
+  ...[STAGE_BUNDLE,OUTFIT_BUNDLE].map(([entry])=>[entry,...STUDIO_PATH.filter(p=>p!==entry),...STAGE_PATH]),
   VIEWER_BUNDLE,
   // Upgrading a previously opened ANGEL also keeps its receipt entry in
   // Workspace usable immediately offline, without preloading either app on first install.
@@ -607,14 +606,14 @@ const PUBLIC_COPIES = [
 // skip these optional copies as well. Never substitute stale program code.
 const STARTUP_VERSION = "2026-12-25-v1728-chizu";
 const STARTUP_COPIES = [
-  ["os/char-plus.js",18903,"9937d901ec592db57cef97b28ab3711fbeadddca678e3c568a54d00e6da33f14"],
+  ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
   ["os/shop-chat.js",3511,"991ad0da895b49e194fe3755432199419452e017a824135106c820d1d298661f"],
   ["os/snoop-chat.js",3772,"3e610349a4d94bd1f5ba8c202e4bc7ca70b245d2f021ca18b0a6cd149e964ced"],
   ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
   ["os/fx.js",23175,"a5819ad65650423dd9f813121e047ca8d4d0076c3528718cd96a5ecb866b8a1a"],
   ["os/vn.css",65414,"643c58712a458e549fae87cef0fa7dffbe28232e937ed83426bca9ae62032dce"],
-  ["os/tutorial.json",25151,"8e72d3972ea0c78199870e4fdd9f100602915a53d472b39c522f7cea92713f94"],
+  ["os/tutorial.json",24654,"709daa5e7cee7c38657b8a1609e86f011034f30e5b8c135873f8765c23bb4f7e"],
   ["yw-hans.js",39742,"5318418f518b794878608bd3405f349839b18882d1575752e62444e2404e489d"],
   ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
@@ -642,7 +641,7 @@ const STARTUP_COPIES = [
   ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
   ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
   ["os/bond.js",39573,"40c56bdf869570c368d21a8f927c4a3cc990d463db92a021c2f26702c359b023"],
-  ["os/char-alts.js",33241,"2fa9a57c4c9e7e72a2f6923abd0fd48c08422da54c5a546120f20a11731821d9"],
+  ["os/char-alts.js",31681,"9713d0f722f28b55080665591686c50ddc6a9eccdf18b85e2fd317345b7d26e6"],
   ["os/char-gone.js",11982,"46afc088f71fd6bdc9a55c63f6fd7cb5bacdea7cc23b22f2935273c0d087bc2d"],
   ["os/chat-vfx.js",12743,"49084048263ddd6b9934935eb7bc7c4d5f3d9473258d097022037aa30a31da77"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
@@ -689,7 +688,7 @@ const STARTUP_COPIES = [
   ["yw-cohab.css",43213,"39f7188af56e758aae8c7a8ec66d8faf3fb75b2497483b76c07e0c1baf710955"],
   ["yw-cohab.js",52979,"f65190e2d2b3ed49585efab66e57696ee890d1679cbe4b63b2578d9341a54317"],
   ["yw-cover-api.js",3344,"fb875dff272a1dc80a9d645974f1173aea6ecdccd16da2ed804a9ef23355e800"],
-  ["yw-diag.js",10257,"55c770b54fb058212c8b05e4bf76627f27f4708a37d352405f281f73b102443d"],
+  ["yw-diag.js",10235,"978b9a90de360b630c9ed68f6fa334d3072107fbba5e4393ed1eef9c09579003"],
   ["yw-discover.css",1202,"9513b1a83dd0f56e84b9fc2c09373752830f7ae0a22df372a678c323d38bdcbf"],
   ["yw-discover.js",3520,"8186ad90b5962b25ab5d0cb806e4ece6080e7612b5ec0e54ec63918928313a99"],
   ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],
@@ -1409,7 +1408,7 @@ async function pairedAsset(key) {
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
 const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,NOCTURNE_BUNDLE,READ_BUNDLE,SCHEDULE_BUNDLE,GIFTS_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,GROUPCALL_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  ACADEMY_BUNDLE,SDK_BUNDLE,MARKET_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,TRAVEL_BUNDLE,GAMES_BUNDLE,HUB_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+  ACADEMY_BUNDLE,SDK_BUNDLE,MARKET_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,TRAVEL_BUNDLE,GAMES_BUNDLE,HUB_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {

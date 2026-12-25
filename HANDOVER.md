@@ -971,6 +971,8 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 
 ## 7ae. 夢境和小劇場用 TA 綁定的模型（2026-12-17）
 
+> 小劇場已在 2026-12-25 移除（見 7bd），這一節只剩夢境那部分有效。
+
 - **以前**：夢境、小劇場呼叫 `/api/ai/design` 不帶角色，後端用 `A.llm.get()`（預設的 AI），角色設定裡「TA 用的模型」在夢裡、番外裡都沒用。
 - **後端 `POST /api/ai/design` 多一個選填欄位 `characterId`**（`index.app.js`，只動這條路由＋新函式 `ywDesignCid`／`ywDesignRoute`）：字串、1～64 字才收，`ywRoutingRole` 在這個身分的資料庫找得到才用 `A.llm.get({ characterId })`——跟聊天同一條路（綁定的服務和模型、會員只能用官方的 `ywOfficialPick`、新手教學角色、親情鎖的 `ywKinWrap`、國服的 `ywCnWrap`）。找不到（刪掉了、別的身分的、亂填的）就跟沒帶一樣用預設；沒帶時送給模型的選項一個字都沒變。計價不變：帶 `len` 才加 `ywK:'chat'`＋`ywLen`，所以綁定了餘溫官方就照聊天扣（每日額度／虹幣），綁定了自己的服務商就不扣，跟那位角色的聊天一樣；沒有另外的扣點。看圖（`image`）改看實際用的那個模型能不能看圖。
 - **回應多一個 `route`**（成功、502、504 都有）：`{ mode:'demo'|'official'|'own', provider, model, bound, honoured?, char?:'ok'|'gone', fallback?:{ why, provider, model } }`。`why`：`gone`（綁定的服務刪了）、`locked`（方案只能用餘溫官方）、`official`（官方自己安排模型）、`nokey`（綁定的服務沒填金鑰→示範）、`model`。`route.model` 一定是實際送出的那個。
@@ -1441,6 +1443,14 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - **語言**：繁體是原文；英、日、韓在 `chizu/lang/`。加新的介面文字要一起補。
 - **還沒做的**：收藏館、衣櫃、PDF、試算表、簡報等（`hidden: true` 的模組）；自動化「自訂節點」的編輯畫面；芝芝的提醒在 App 關掉時只能靠餘溫的推播。
 - 測試：`node --test tools/chizu-test/<名稱>.test.mjs`（一百多份，分批跑；`views` 有一項量速度，同時跑太多會慢）。
+
+## 7bd. 主畫面精簡：小劇場、劇本庫、世界頻道移除（2026-12-25）
+
+- **刪掉**：小劇場、劇本庫、世界頻道（前端頁面、樣式、`/api/social/*` 後端）。前面章節提到這三個的，都是當時的紀錄。
+- **舊連結**：外殼 `warmth-os.js` 的 `GONE` 記著已移除的頁名，打開時只提示「這個功能已移除」。以後再刪頁面，頁名要加進去。
+- **裝置裡的舊資料沒有動**：`warmth.theater.v1`、`warmth.scripts.mine.v1`、`warmth.scripts.play.v1`、資料表 `social_*`。
+- **接手的功能**：夢境的「轉成番外」改成「存成文字」（下載 `.txt`）；角色小號只在朋友圈活動；分鏡劇場 `os/Stage.html` 還在，從創作室、檔案、工作空間進去。
+- **付費劇本停售**：`llm` 的 `OFF_SALE`；要手動部署後端才生效。買過的人在 App 裡已經沒有地方可以玩，退費由使用者決定。說明見 `docs/script-library.md`。
 
 ## 8. localStorage 一覽
 

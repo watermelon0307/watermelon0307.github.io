@@ -4,7 +4,7 @@
    第五段 toggles（2026-12-17）：建角的「TA 自己會做的事」、免打擾、忙的時候晚點回，存在角色資料（autoOff／proactiveCallOff／quietOff／busyReplies），
    後端真的照著做：關掉發朋友圈＝0 個發動態請求、關掉打電話＝0 通來電、關掉分享生活／世界事件＝不挑那些話題、關掉寫日記＝不寫、
    關掉免打擾＝你睡覺的時段（跨午夜）也排得到；忙碌回覆開著＝忙的時段排一個 busy_reply，關著＝照常回。沒有這些欄位的角色照舊。
-   第四段 pause：一鍵暫停所有自主活動（GET／PUT /api/autonomy/pause）：背景 0 請求、ANGEL.NET 與世界頻道不動、TA 的生活停住、
+   第四段 pause：一鍵暫停所有自主活動（GET／PUT /api/autonomy/pause）：背景 0 請求、ANGEL.NET 不動、TA 的生活停住、
    重新整理和雲端存檔還原後還在、恢復回到暫停前存的樣子、不補發、今天的背景用量＝用量紀錄；手機與 iPad 截圖。
    後端：index.app.js 的 ywInitOf／ywInitJobOff／ywInitSweep、GET／PUT /api/proactive；畫面：os/Proactive.html、角色設定的「主動找你」、串門頁的說明、設定的那一列。
    怎麼測「背景排程沒有送出 AI 請求」：直接在資料庫插入「現在就到期」的背景工作（主動訊息、早安、發動態、留紙條、關心、節日、追問約定、留言），
@@ -411,10 +411,10 @@ async function partUI() {
 }
 
 /* ================= 第四段：一鍵暫停所有自主活動 ================= */
-const PKEYS = ['yw:initMode', 'an:cfg', 'social:cfg', 'angel:auto', 'yw:pauseAll'];
+const PKEYS = ['yw:initMode', 'an:cfg', 'angel:auto', 'yw:pauseAll'];
 const rawSettings = async (p) => Object.fromEntries((await sql(p, 'SELECT key, value FROM settings WHERE key IN (' + PKEYS.map(() => '?').join(',') + ')', ...PKEYS)).map((r) => [r.key, r.value]));
 const pauseApi = (p, on) => on === undefined ? api(p, '/api/autonomy/pause?usage=1').then((r) => r.body) : api(p, '/api/autonomy/pause', { method: 'PUT', body: { paused: on } });
-const BG_TAGS = ['proactive', 'percept', 'letter', 'post', 'comment', 'homenote', 'dream', 'life', 'artifact', 'self', 'angel', 'social'];
+const BG_TAGS = ['proactive', 'percept', 'letter', 'post', 'comment', 'homenote', 'dream', 'life', 'artifact', 'self', 'angel'];
 const bgUsage = (p, since) => sql(p, 'SELECT purpose, COUNT(*) n FROM usage WHERE at >= ? AND purpose IN (' + BG_TAGS.map(() => '?').join(',') + ') GROUP BY purpose', since, ...BG_TAGS);
 const charSets = (v) => v.chars.map((c) => [c.name, c.allow, c.cap, c.callOff]).sort();
 async function partPause() {
@@ -435,7 +435,7 @@ async function partPause() {
   const auto = await api(p, '/api/angel/auto', { method: 'PUT', body: { on: true } });
   ok(auto.status === 200 && auto.body.on === true, '（準備）舊版動態廣場的世界回合打開', auto.body);
   const raw0 = await rawSettings(p), view0 = await view(p);
-  ok(!raw0['social:cfg'] && !raw0['yw:pauseAll'], '（準備）世界頻道沒存過設定（預設開著），也還沒暫停', raw0);
+  ok(!raw0['yw:pauseAll'], '（準備）還沒暫停', raw0);
   let P = await pauseApi(p);
   ok(P && P.paused === false && P.at === null, 'GET /api/autonomy/pause：一開始沒有暫停 { paused:false, at:null }', P);
   ok(view0.pause && view0.pause.paused === false, '「誰可以主動找你」的資料也帶著暫停狀態', view0.pause);
@@ -462,11 +462,11 @@ async function partPause() {
   P = await pauseApi(p);
   ok(P.paused === true && Number.isFinite(P.at) && Math.abs(P.at - Date.now()) < 60000, '按下之後：{ paused:true, at }', { paused: P.paused, at: P.at });
   const raw1 = await rawSettings(p), rec = JSON.parse(raw1['yw:pauseAll'] || 'null');
-  ok(rec && rec.prev && rec.prev.mode.v === 'chatted' && rec.prev.angel.v === 'high' && rec.prev.world.had === false && rec.prev.legacy.v === true,
-    '設定鍵 yw:pauseAll 記下暫停前的每一項（主動聯絡、ANGEL.NET、世界頻道沒存過、舊版世界回合）', rec);
+  ok(rec && rec.prev && rec.prev.mode.v === 'chatted' && rec.prev.angel.v === 'high' && !rec.prev.world && rec.prev.legacy.v === true,
+    '設定鍵 yw:pauseAll 記下暫停前的每一項（主動聯絡、ANGEL.NET、舊版世界回合）', rec);
   let v = await view(p);
-  ok(v.mode === 'none' && JSON.parse(raw1['an:cfg']).freq === 'off' && JSON.parse(raw1['social:cfg']).paused === true && JSON.parse(raw1['angel:auto']).on === false,
-    '一次做完：主動聯絡→全部都不要、ANGEL.NET→暫停、世界頻道→暫停、舊版世界回合→關', { mode: v.mode, an: raw1['an:cfg'], w: raw1['social:cfg'], l: raw1['angel:auto'] });
+  ok(v.mode === 'none' && JSON.parse(raw1['an:cfg']).freq === 'off' && JSON.parse(raw1['angel:auto']).on === false,
+    '一次做完：主動聯絡→全部都不要、ANGEL.NET→暫停、舊版世界回合→關', { mode: v.mode, an: raw1['an:cfg'], l: raw1['angel:auto'] });
   ok(JSON.stringify(charSets(v)) === JSON.stringify(charSets(view0)), '每位角色自己的開關、每天次數、來電都沒有被改', { before: charSets(view0), after: charSets(v) });
   ok(!(await pendingInit(p)).length, '排好的主動工作都取消了（排程裡一個都不剩）', await pendingInit(p));
   ok(await p.evaluate(async () => { for (let i = 0; i < 30 && !YWPhoneAgent.paused; i++) await new Promise((r) => setTimeout(r, 100)); return YWPhoneAgent.paused; }), '外殼也知道暫停了（TA 設的鬧鐘、手機動作）');
@@ -496,11 +496,9 @@ async function partPause() {
   ok(['A', 'B', 'C'].every((k) => allInit(r.jobs[k])), '…全部在送出前取消', Object.keys(r.jobs).map((k) => k + ':' + r.jobs[k].map((j) => j.err).join(',')));
   const t0 = Date.now(), n0 = LLM.reqs.length;
   const tick = await api(p, '/api/an/tick', { body: { force: true } });
-  const wtick = await api(p, '/api/social/tick', { body: { force: true } });
   await quiet(1500);
   ok(tick.body && tick.body.paused === true && !tick.body.ai && !tick.body.made, 'ANGEL.NET 的 tick（連「再試一次」的 force）什麼都不做', tick.body);
-  ok(wtick.body && wtick.body.paused === true && !wtick.body.ai, '世界頻道的 tick 也不動', wtick.body);
-  ok(LLM.reqs.length === n0, 'ANGEL.NET、世界頻道：0 個 AI 請求', LLM.reqs.length - n0);
+  ok(LLM.reqs.length === n0, 'ANGEL.NET：0 個 AI 請求', LLM.reqs.length - n0);
   // 你傳訊息 TA 照常回；但不替 TA 記生活（時間往後撥 8 小時，聊天、打開「此刻的 TA」都不會走生活、不寫足跡、不做夢）
   const fp0 = (await sql(p, 'SELECT COUNT(*) n FROM footprints WHERE character_id = ?', A.id))[0].n;
   await p.evaluate(() => { const app = YWVecMemApp; app.__now0 = app.now; const n0 = app.now.bind(app); app.now = () => new Date(n0().getTime() + 8 * 36e5); });
@@ -514,7 +512,7 @@ async function partPause() {
   ok(fp1 === fp0, '暫停中（往後 8 小時）聊天、看「此刻的 TA」：沒有新的生活足跡', { fp0, fp1 });
   ok(life1.length && life1[0].s <= pauseAt, 'TA 的生活停在按下暫停那一刻', { steppedAt: life1[0] && life1[0].s, pauseAt });
   const bg = await bgUsage(p, pauseAt - 1000);
-  ok(!bg.length, '暫停之後，用量紀錄裡沒有任何背景功能的呼叫（主動、生活、夢、作品、ANGEL.NET、世界頻道…）', bg);
+  ok(!bg.length, '暫停之後，用量紀錄裡沒有任何背景功能的呼叫（主動、生活、夢、作品、ANGEL.NET…）', bg);
   await p.evaluate(() => { const app = YWVecMemApp; app.now = app.__now0; delete app.__now0; });
   // TA 設的鬧鐘：暫停中到點不響，也不補響
   const ta = await p.evaluate(() => { YWPhoneAgent.clock.snooze({ kind: 'ta', id: 'ta_soon', label: '喝水', by: '', name: '晴川' }, 1); const r = YWPhoneAgent.clock.claim(Date.now() + 61000); return { hit: r.hit, text: r.text, left: YWPhoneAgent.alarms().filter((a) => a.label === '喝水').length }; });
@@ -523,13 +521,13 @@ async function partPause() {
   // ---- 今天的背景 AI 用量：照用量紀錄 ----
   await run(p, 'DELETE FROM usage');
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const seedU = [['proactive', 3], ['life', 2], ['angel', 1], ['social', 1], ['chat', 4], ['neon_npc', 1]];
+  const seedU = [['proactive', 3], ['life', 2], ['angel', 1], ['visit', 1], ['chat', 4], ['neon_npc', 1]];
   let k = 0;
   for (const [tag, n] of seedU) for (let i = 0; i < n; i++) await run(p, "INSERT INTO usage(id, at, provider, model, purpose) VALUES(?,?,?,?,?)", 'u_t' + (k++), today.getTime() + 60000 + k, '測試', 'm', tag);
   for (let i = 0; i < 5; i++) await run(p, "INSERT INTO usage(id, at, provider, model, purpose) VALUES(?,?,?,?,?)", 'u_y' + i, today.getTime() - 3600000, '測試', 'm', 'proactive');
   P = await pauseApi(p);
   const byTag = (items) => JSON.stringify(items.map((x) => [x.tag, x.n]).sort());
-  ok(byTag(P.usage.items) === byTag([{ tag: 'proactive', n: 3 }, { tag: 'life', n: 2 }, { tag: 'angel', n: 1 }, { tag: 'social', n: 1 }]) && P.usage.items.every((x, i, a) => !i || a[i - 1].n >= x.n) && P.usage.total === 7 && P.usage.foreground === 5,
+  ok(byTag(P.usage.items) === byTag([{ tag: 'proactive', n: 3 }, { tag: 'life', n: 2 }, { tag: 'angel', n: 1 }, { tag: 'visit', n: 1 }]) && P.usage.items.every((x, i, a) => !i || a[i - 1].n >= x.n) && P.usage.total === 7 && P.usage.foreground === 5,
     '今天的背景用量＝用量紀錄裡今天的（昨天的、你自己開始的聊天和遊戲不算）', P.usage);
   await fr.evaluate(() => document.dispatchEvent(new Event('wos:shown'))); await sleep(1500);
   const ux = await fr.evaluate(() => { const s = document.querySelector('.pv-use'); return s ? { rows: [...s.querySelectorAll('.pv-urow')].map((r) => r.innerText.replace(/\s+/g, ' ')), txt: s.innerText.replace(/\s+/g, ' ') } : null; });
@@ -566,16 +564,15 @@ async function partPause() {
   await fr.waitForSelector('[data-b="pause"]', { timeout: 15000 }); await sleep(800);
   const raw3 = await rawSettings(p);
   v = await view(p);
-  ok(raw3['yw:initMode'] === raw0['yw:initMode'] && raw3['an:cfg'] === raw0['an:cfg'] && raw3['angel:auto'] === raw0['angel:auto'] && raw3['social:cfg'] === raw0['social:cfg'] && !raw3['yw:pauseAll'],
-    '恢復：每一項回到暫停前存的樣子（世界頻道沒存過的也不留下設定），yw:pauseAll 拿掉', { before: raw0, after: raw3 });
+  ok(raw3['yw:initMode'] === raw0['yw:initMode'] && raw3['an:cfg'] === raw0['an:cfg'] && raw3['angel:auto'] === raw0['angel:auto'] && !raw3['yw:pauseAll'],
+    '恢復：每一項回到暫停前存的樣子，yw:pauseAll 拿掉', { before: raw0, after: raw3 });
   const want = charSets(view0).map((x) => x[0] === '白榆' ? [x[0], x[1], 3, x[3]] : x);
   ok(v.mode === 'chatted' && JSON.stringify(charSets(v)) === JSON.stringify(want), '「誰可以主動找你」回到「只有我主動聊過的角色」；每位角色的設定沒被蓋回去（暫停中改的 3 次留著）', { mode: v.mode, chars: charSets(v) });
   ok((await pauseApi(p)).paused === false && await p.evaluate(async () => { for (let i = 0; i < 30 && YWPhoneAgent.paused; i++) await new Promise((r) => setTimeout(r, 100)); return !YWPhoneAgent.paused; }), '後端和外殼都回到沒暫停');
   const thaw = await sql(p, "SELECT json_extract(data,'$.life.steppedAt') s FROM inner_state WHERE character_id = ?", A.id);
   const st = JSON.parse(raw3['angel:auto'] ? (await rawSettings(p))['angel:auto'] : '{}');
   const tickSt = await p.evaluate(() => YWVecMemApp.db.getSetting('angel:tick', null));
-  const soc = await p.evaluate(() => YWVecMemApp.db.getSetting('social:state', null));
-  ok(thaw[0].s >= resumeAt - 2000 && (!tickSt || tickSt.last >= resumeAt - 2000) && soc && soc.at >= resumeAt - 2000, '不補發：TA 的生活、舊版世界回合、世界頻道都從恢復那一刻起算', { life: thaw[0].s, tick: tickSt, soc: soc && soc.at, resumeAt, st });
+  ok(thaw[0].s >= resumeAt - 2000 && (!tickSt || tickSt.last >= resumeAt - 2000), '不補發：TA 的生活、舊版世界回合都從恢復那一刻起算', { life: thaw[0].s, tick: tickSt, resumeAt, st });
   await quiet(7000);
   const due = await sql(p, "SELECT type, run_at FROM jobs WHERE status = 'pending' AND character_id IS NOT NULL AND run_at <= ? AND type IN (" + INIT.map(() => '?').join(',') + ')', Date.now(), ...INIT);
   const msgs1 = (await sql(p, "SELECT COUNT(*) n FROM messages WHERE sender NOT IN ('user','system')"))[0].n;

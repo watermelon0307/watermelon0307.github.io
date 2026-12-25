@@ -12,10 +12,7 @@ export function quests() {
   return list(get('warmth.trpg.saves')).filter(s=>s.id&&!s.ended).map(s=>({page:'TrpgClub',title:String(s.title||'冒險'),sub:'線索 '+list(s.clues?.map?.(c=>({c}))).length+' · '+(s.gm==='ai'?'AI 主持':'書本模式'),at:num(s.updated),href:'TrpgClub.html#run='+encodeURIComponent(s.id)}));
 }
 export function cases() {
-  const a=list(get('warmth.mystery.games')).filter(x=>x.id&&!x.ended).map(x=>({page:'Mystery',title:String(x.title||'迷霧劇場'),sub:num(x.act)?'第 '+num(x.act)+' 幕':'剛開場',at:num(x.updated),href:'Mystery.html#resume='+encodeURIComponent(x.id)}));
-  const p=get('warmth.scripts.play.v1');
-  const b=Object.entries(p&&typeof p==='object'&&!Array.isArray(p)?p:{}).filter(([,r])=>r?.auto&&!r.auto.ended).map(([,r])=>({page:'Scripts',title:String(r.title||'劇本'),sub:'第 '+num(r.auto.turn)+' 回合',at:num(r.at),href:'Scripts.html'}));
-  return a.concat(b).sort((x,y)=>y.at-x.at);
+  return list(get('warmth.mystery.games')).filter(x=>x.id&&!x.ended).map(x=>({page:'Mystery',title:String(x.title||'迷霧劇場'),sub:num(x.act)?'第 '+num(x.act)+' 幕':'剛開場',at:num(x.updated),href:'Mystery.html#resume='+encodeURIComponent(x.id)})).sort((x,y)=>y.at-x.at);
 }
 export function tables(now=Date.now()) {
   const out=[];
@@ -44,7 +41,6 @@ export async function rooms() {
 }
 export async function works() {
   const out=list(get('wgc_index')).filter(x=>x.id).map(x=>({page:'GameCreator',title:String(x.name||'未命名'),sub:'小遊戲',at:num(x.updated),href:'GameCreator.html'}));
-  for (const s of list(get('warmth.scripts.mine.v1'))) if (s.card) out.push({page:'Scripts',title:String(s.card.title||s.card.name||'未命名'),sub:'劇本',at:num(s.at||s.updated),href:'Scripts.html#mine'});
   for (const s of list(get('warmth.mystery.mine'))) out.push({page:'Mystery',title:String(s.title||s.name||'未命名'),sub:'劇本殺',at:num(s.updated||s.at),href:'Mystery.html#studio'});
   try {for (const p of list(await (await board()).projects.list())) out.push({page:'BoardWorkshop',title:String(p.name||p.title||'未命名'),sub:'桌遊',at:num(p.updatedAt),href:'BoardWorkshop.html'});} catch {/* 讀不到就只列其他的 */}
   return out.sort((a,b)=>b.at-a.at);

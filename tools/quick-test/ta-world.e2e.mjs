@@ -8,7 +8,7 @@ const until = async (fn, what, n = 70) => { for (let i = 0; i < n; i++) { const 
 const shot = async (n) => { if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/' + (pad ? 'pad-' : 'phone-') + n + '.png' }); };
 // 畫面正中間那一頁是不是它（不只是背景載好）
 const front = (pg) => page.evaluate((p) => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e && e.tagName === 'IFRAME' && e.contentWindow.location.pathname.endsWith('/' + p); }, pg);
-const ALL = { me: ['角色形象', '人格調配', '角色裝扮', '聲音設定', '角色檔案', '記憶海圖'], story: ['進入夢境', '特殊劇情', '平行世界', '角色日記', '小劇場'],
+const ALL = { me: ['角色形象', '人格調配', '角色裝扮', '聲音設定', '角色檔案', '記憶海圖'], story: ['進入夢境', '特殊劇情', '平行世界', '角色日記'],
   life: ['TA 的手機', '共享手機', 'TA 的小號', '生活日程', '回憶相冊', '虛擬錢包', '拉 TA 進群聊'],
   perm: ['養成模式', '允許 TA 主動要求查崗', '讓 TA 幫我代購', 'TA 的驚喜代購', '讓 TA 用萬物互聯的工具', 'TA 能用的工具'] };
 try {
@@ -79,7 +79,7 @@ try {
 
   /* ---- 每一格都到得了，而且是這位角色 ---- */
   const back = async () => { await page.evaluate(() => WarmthOS.nav('Main.dc.html', {})); await sleep(500); };
-  const PAGES = [['avatar', 'Avatar.html'], ['persona', 'Persona.html'], ['voice', 'Voice.html'], ['life', 'LifeFile.html'], ['memory', 'Memory.html'], ['dream', 'Dream.html'], ['shadow', 'Shadow.html'], ['theater', 'Theater.html'], ['alts', 'Alts.html'], ['day', 'Schedule.html'], ['group', 'Group.html'], ['tools', 'Connect.html']];
+  const PAGES = [['avatar', 'Avatar.html'], ['persona', 'Persona.html'], ['voice', 'Voice.html'], ['life', 'LifeFile.html'], ['memory', 'Memory.html'], ['dream', 'Dream.html'], ['shadow', 'Shadow.html'], ['alts', 'Alts.html'], ['day', 'Schedule.html'], ['group', 'Group.html'], ['tools', 'Connect.html']];
   for (const [id, pg] of PAGES) { await world(); await tw.locator('[data-v="' + id + '"][data-q="it"]').click(); await r.frame(pg); await until(() => front(pg), id + ' 沒有打開 ' + pg); await back(); }
   ok(PAGES.length + ' 格各自打開對的頁面');
   await world(); await tw.locator('[data-v="wear"]').click(); let f = await r.frame('Closet.dc.html'); await until(() => f.evaluate((k) => window.WOS?.instance?.()?.state?.rm?.who === k, A.key).catch(() => false), '衣櫃直接幫這位換裝'); await sleep(500); await shot('closet'); await back();

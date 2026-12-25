@@ -16,7 +16,6 @@ export const GAMES=[
   g('LiarManor','謊言公館','card','蓋牌出手，敢不敢揭穿','2–6 人'),
   g('HeartPanic','大心臟','card','喊到就拍，最慢的收牌','2–16 人'),
   g('TrpgClub','冒險者公會','quest','AI 主持，骰子說了算','1–6 人'),
-  g('Scripts','劇本庫','riddle','你決定故事往哪裡走','1 人'),
 ];
 export const game=page=>GAMES.find(x=>x.page===page)||null;
 export const KINDS=[['','全部'],['card','紙牌'],['board','棋盤'],['riddle','推理'],['party','派對']];

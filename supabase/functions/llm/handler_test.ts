@@ -58,6 +58,18 @@ for (const [auth, status] of [
   assert.equal(calls.length,0);
 }
 
+// 官方劇本停售（2026-12-25 劇本庫移除）：商城不列、下單回 410，其他商品照賣
+{
+  const { call } = setup({ tables: { warmth_entitlements: [], warmth_orders: [] } });
+  const j: any = await (await call("GET", "/plans")).json();
+  assert.equal(j.items.some((i: any) => i.cat === "script"), false);
+  assert.equal(j.shop.some((c: any) => c.id === "script"), false);
+  assert.ok(j.items.some((i: any) => i.sku === "academy-full"));
+  const off = await call("POST", "/order", { kind: "item", sku: "script-whiterabbit", channel: "manual" });
+  assert.equal(off.status, 410);
+  assert.match((await off.json() as any).error, /停售/);
+}
+
 // /plans：新的表都在
 {
   const { call } = setup();
