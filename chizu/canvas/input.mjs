@@ -82,7 +82,7 @@ export class Input {
   claim() {
     const { s } = this;
     s.finishEdit(true); s.links?.endLabel(true);
-    if (!s.root.contains(document.activeElement) || document.activeElement !== s.root) { s.focusId = null; s.root.focus({ preventScroll: true }); }
+    if (!s.root.contains(document.activeElement) || document.activeElement !== s.root) { s.focusId = null; s.root.focus({ preventScroll: true }); s.root.classList.add('is-ptr'); }
   }
 
   begin(ev, gliding) {

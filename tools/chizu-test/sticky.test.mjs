@@ -43,6 +43,11 @@ await withBrowser(async ({ open }) => {
     await run(p, ({ store }) => store.flush()); await p.reload(); await p.waitForSelector('.cv-node', { timeout: 30000 }); await wait(p, 500); assert.deepEqual([await p.locator('.cv-node').count(), await run(p, ({ D }) => D.docOf(null).nodes.length)], [2, 3], '兩張便利貼加一筆手寫'); await p.getByRole('tab', { name: '排好' }).click(); await wait(p); assert.equal((await names(p)).length, 2); await p.close();
   });
 
+  await test('匯出：存下來的真的是一張 PNG', async () => {
+    const p = await start('desktop', ['買牛奶', '寄信']); const [d] = await Promise.all([p.waitForEvent('download'), (async () => { await p.locator('.cz-ph').getByRole('button', { name: '更多' }).click(); await p.getByRole('menuitem', { name: '匯出成圖片' }).click(); })()]); assert.equal(d.suggestedFilename(), '隨手貼.png');
+    const { readFileSync } = await import('node:fs'); assert.equal(readFileSync(await d.path()).subarray(1, 4).toString(), 'PNG'); await p.close();
+  });
+
   await test('分堆：先看怎麼分才套用，同一堆同一個顏色，一步復原', async () => {
     const p = await start('desktop', ['海邊要帶防曬', '週末去海邊', '報告第二章', '報告的參考資料']); await run(p, ({ G }) => { G.openSort(null); }); const s = p.locator('.sk-sort section'); await s.first().waitFor(); assert.ok((await s.count()) >= 2); const before = await run(p, ({ store }) => store.all('sticky').map((o) => o.style).join());
     assert.equal(before, await run(p, ({ store }) => store.all('sticky').map((o) => o.style).join())); await p.getByRole('button', { name: '套用' }).click(); await wait(p); const same = await run(p, ({ store }) => { const c = (t) => store.all('sticky').filter((o) => o.content.includes(t)).map((o) => o.style); return [new Set(c('海邊')).size, new Set(c('報告')).size, new Set([...c('海邊'), ...c('報告')]).size]; }); assert.deepEqual(same, [1, 1, 2]);

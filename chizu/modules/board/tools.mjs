@@ -1,0 +1,36 @@
+// 參考板與素材的工具：開板子、放色塊文字素材、取配色、收素材、找素材。
+import { store } from '../../core/store.mjs';
+import { titleOf } from '../../core/registry.mjs';
+import { newId } from '../../canvas/model.mjs';
+
+const D = () => import('./data.mjs'), S = (title, more) => ({ type: 'string', title, ...more }), O = (properties, required) => ({ type: 'object', properties, ...(required && { required }) }), LIST = (title, description) => ({ type: 'array', title, description, items: { type: 'string' } });
+const HEX = /^#?[0-9a-f]{6}$/i, hexes = (l) => (l || []).map((c) => String(c).trim()).filter((c) => HEX.test(c)).map((c) => '#' + c.replace('#', '').toLowerCase());
+const find = async (a) => { const o = a.id && store.peek(a.id); if (o?.kind === 'refboard' && !o.deletedAt) return o; const q = String(a.board || a.id || '').trim().toLowerCase(), l = (await D()).boardsAll(), hit = q ? l.find((b) => (b.title || '').toLowerCase() === q) || l.find((b) => (b.title || '').toLowerCase().includes(q)) : l.length === 1 && l[0]; if (!hit) throw new Error(q ? `沒有叫「${q}」的參考板` : '要說是哪一塊參考板'); return hit; };
+const hunt = async ({ query, tag, type }) => { const q = String(query || '').trim().toLowerCase(), t = String(tag || '').replace(/^#/, '').trim(); return (await D()).assets().filter((a) => (!type || a.type === type) && (!t || (a.tags || []).includes(t)) && (!q || [a.title, a.url, a.hex, ...(a.tags || [])].join(' ').toLowerCase().includes(q))); };
+/** 顏色、文字、素材一起排好，接在板子現有內容的下面 */
+async function lay(b, { colors, texts, assets }) {
+  const d = await D(), near = b.nodes || [], x0 = near.length ? Math.min(...near.map((n) => n.x)) : 0; let y = near.length ? Math.max(...near.map((n) => n.y + n.h)) + 40 : 0, z = Math.max(0, ...near.map((n) => n.z || 0)); const out = [];
+  if (assets?.length) { const l = d.nodesOf(assets, { x: x0, y }, near), up = Math.min(...l.map((n) => n.y)); l.forEach((n) => { n.y += y - up; }); out.push(...l); y = Math.max(...l.map((n) => n.y + n.h)) + 24; }
+  if (colors?.length) { out.push(...d.swatches(colors, { x: x0, y })); y += 134; } (texts || []).forEach((t) => { out.push({ type: 'text', x: x0, y, w: 420, h: 34, data: { text: String(t) }, style: { fontSize: 20 } }); y += 34 * Math.max(1, Math.ceil(String(t).length / 20)) + 12; });
+  return out.map((n) => ({ ...n, id: newId('n'), rot: 0, z: ++z }));
+}
+const PARTS = { colors: LIST('顏色', '色碼，例如 #ffd46a'), texts: LIST('文字', '每一項是一段字') };
+export const boardTools = [
+  { name: 'create_board', title: '新增參考板', icon: 'images-square', perm: 'create', keywords: '參考板 情緒板 配色 靈感板', desc: '開一塊參考板。可以同時放上顏色和文字；圖片要由使用者自己放。', params: O({ title: S('名稱'), ...PARTS }),
+    match(text) { const m = /^(?:請|幫我)?(?:新增|開|建立|做)(?:一塊|一個|一張)?(?:參考板|情緒板|靈感板)\s*[：:，,]?\s*(.*)$/.exec(text.trim()); return m ? { args: { title: m[1].trim() }, score: 0.95 } : null; },
+    async run(a) { const d = await D(), nodes = await lay({}, { colors: hexes(a.colors), texts: a.texts }), b = d.addBoard(String(a.title || '').trim(), { nodes }); return { message: `開好了參考板${a.title ? `「${a.title}」` : ''}`, ids: [b.id], open: '#/board/' + b.id }; } },
+  { name: 'list_boards', title: '看參考板', icon: 'images-square', perm: 'read', keywords: '參考板 有哪些', desc: '列出參考板：名稱、幾張圖、上面的字和色碼。', params: O({ query: S('關鍵字') }),
+    async run({ query }) { const d = await D(), q = String(query || '').toLowerCase(), l = d.boardsAll().filter((b) => !q || [b.title, ...(b.nodes || []).map((n) => n.data?.text || '')].join(' ').toLowerCase().includes(q)).slice(0, 30); return { message: l.length ? l.map((b) => `- ${titleOf(b)}（${d.picsOf(b).length} 張圖）`).join('\n') : '還沒有參考板', data: l.map((b) => ({ id: b.id, title: titleOf(b), images: d.picsOf(b).length, texts: b.nodes.filter((n) => n.data?.text).map((n) => n.data.text).slice(0, 30), colors: b.nodes.filter((n) => n.type === 'swatch').map((n) => n.data.hex) })) }; } },
+  { name: 'add_to_board', title: '放進參考板', icon: 'image-plus', perm: 'update', keywords: '參考板 加顏色 加文字 加素材', desc: '在參考板最下面放上顏色、文字或素材庫裡的東西。素材用 assets 給編號（先用 find_assets 找）。', params: O({ id: S('編號'), board: S('哪一塊'), ...PARTS, assets: LIST('素材', '素材的編號') }),
+    async preview(a) { return `在「${titleOf(await find(a))}」放上 ${[a.colors?.length && `${a.colors.length} 個顏色`, a.texts?.length && `${a.texts.length} 段文字`, a.assets?.length && `${a.assets.length} 個素材`].filter(Boolean).join('、')}`; },
+    async run(a) { const b = await find(a), add = await lay(b, { colors: hexes(a.colors), texts: a.texts, assets: (a.assets || []).map((i) => store.peek(i)).filter((o) => o?.kind === 'asset' && !o.deletedAt) }); if (!add.length) throw new Error('沒有要放的東西'); store.update(b.id, { nodes: [...(b.nodes || []), ...add] }, { label: '放進參考板' }); return { message: `放了 ${add.length} 個東西到「${titleOf(b)}」`, ids: [b.id], open: '#/board/' + b.id }; } },
+  { name: 'board_palette', title: '取出配色', icon: 'pipette', perm: 'read', keywords: '配色 取色 主色 參考板', desc: '從參考板的圖片取出代表色，在這台裝置上算，不送出圖片。', params: O({ id: S('編號'), board: S('哪一塊'), count: { type: 'integer', title: '幾個', minimum: 2, maximum: 12 } }),
+    match(text) { const m = /^(?:請|幫我)?(?:從|取出|抓出|看)?\s*(?:參考板)?[「『]?(.*?)[」』]?\s*(?:的)?(?:配色|主色)(?:是什麼|有哪些)?[？?。]?$/.exec(text.trim()); return m && /參考板/.test(text) ? { args: m[1] ? { board: m[1].replace(/^參考板/, '').trim() } : {}, score: 0.9 } : null; },
+    async run(a) { const d = await D(), b = await find(a), l = d.picsOf(b).slice(0, 24); if (!l.length) throw new Error('這塊板子上沒有圖片'); const n = a.count || 6, got = (await Promise.all(l.map((p) => d.palette(p.data.blobId, l.length > 2 ? 3 : n).catch(() => [])))), out = []; for (let i = 0; out.length < n && i < 12; i++) for (const c of got) if (c[i] && !out.includes(c[i]) && out.length < n) out.push(c[i]); return { message: `「${titleOf(b)}」的配色：${out.join('、')}`, data: out }; } },
+  { name: 'add_asset', title: '收進素材', icon: 'library', perm: 'create', keywords: '素材 收藏 顏色 連結', desc: '把顏色或網址收進素材庫，之後做參考板可以用。', params: O({ hex: S('色碼'), url: S('網址'), title: S('名稱'), tags: LIST('標籤') }),
+    match(text) { const m = /^(?:請|幫我)?把?\s*(#[0-9a-f]{6}|https?:\/\/\S+)\s*(?:收進|加進|存進|放進)素材庫?$/i.exec(text.trim()); return m ? { args: m[1][0] === '#' ? { hex: m[1] } : { url: m[1] }, score: 0.95 } : null; },
+    async run(a) { const d = await D(), [hex] = hexes([a.hex]), o = hex ? d.addColor(hex, a.title) : /^https?:\/\/\S+/.test(a.url || '') ? d.addLink(a.url, a.title) : null; if (!o) throw new Error('要給色碼（#ffd46a）或完整的網址'); if (a.tags?.length) store.update(o.id, { tags: a.tags.map(String) }, { merge: 'as' + o.id }); return { message: `收進素材了：${o.title}`, ids: [o.id], open: '#/board/assets' }; } },
+  { name: 'find_assets', title: '找素材', icon: 'library', perm: 'read', keywords: '素材 找圖 找顏色', desc: '在素材庫裡找圖片、顏色、連結。', params: O({ query: S('關鍵字'), tag: S('標籤'), type: S('種類', { enum: ['image', 'color', 'link'], enumNames: ['圖片', '顏色', '連結'] }) }),
+    match(text) { const m = /^(?:請|幫我)?找(?:一下)?素材\s*[：:]?\s*(.+)$/.exec(text.trim()); return m ? { args: { query: m[1].trim() }, score: 0.9 } : null; },
+    async run(a) { const l = (await hunt(a)).slice(0, 40); return { message: l.length ? `找到 ${l.length} 個素材\n${l.map((o) => '- ' + o.title).join('\n')}` : '沒有符合的素材', data: l.map((o) => ({ id: o.id, type: o.type, title: o.title, hex: o.hex, url: o.url, tags: o.tags, colors: o.colors })), open: '#/board/assets' }; } }
+];

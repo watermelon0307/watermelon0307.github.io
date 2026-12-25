@@ -9,7 +9,7 @@ import { menuFor } from './view.mjs';
 export function Free({ wall, api, open, drop, turn, Dots }) {
   const list = D.onWall(wall), extra = D.wallOf(wall)?.extra, s = useRef(null), cam = useRef(0), doc = useMemo(() => D.docOf(wall, isPhone.peek() ? 2 : 5), [list.map((o) => o.id + o.version).join(), extra]);
   const fresh = (sf, at) => { const v = at || sf.view, l = D.PAPERS[list.length % 6][0]; sf.add({ type: 'sticky', x: v.x - D.SIZE / 2, y: v.y - D.SIZE / 2, w: D.SIZE, h: D.SIZE, data: { text: '' }, style: { fill: D.toneOf(l) + '-soft' } }, { select: true, edit: true }); };
-  useEffect(() => { api.current = { add: () => s.current && fresh(s.current), save: async (name) => { if (!s.current) return; const b = await s.current.exportPNG({ scale: 2 }); download(b, name + '.png'); toast('已存成圖片'); } }; return () => { api.current = null; }; }, [list.length]);
+  useEffect(() => { api.current = { add: () => s.current && fresh(s.current), save: async (name) => { if (!s.current) return; const { blob } = await s.current.exportPNG({ scale: 2 }); download(blob, name + '.png'); toast('已存成圖片'); } }; return () => { api.current = null; }; }, [list.length]);
   const is = (id) => store.peek(id)?.kind === 'sticky' ? store.peek(id) : null;
   const sel = (x, sf) => {
     const st = x.ids.map(is).filter(Boolean), one = x.ids.length === 1 && st[0]; if (!x.ids.length) return html`<${IconBtn} n="type" label="寫字在線上" onClick=${() => sf.editLabel(x.edges[0])} /><${IconBtn} n="arrow-left-right" label="換方向" onClick=${() => sf.reverseEdges()} /><${IconBtn} n="trash" label="刪除" onClick=${() => sf.remove()} />`;

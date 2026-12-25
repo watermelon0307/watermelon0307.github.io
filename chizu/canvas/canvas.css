@@ -10,7 +10,7 @@
 .cv-surface canvas, .cv-surface img, .cv-surface svg { max-width: none; }
 /* 從鍵盤走進畫布時，四周亮一圈 */
 .cv-surface:focus-visible { outline: 0; border-radius: 0; box-shadow: none; }
-.cv-surface:focus-visible::after { content: ""; position: absolute; inset: 2px; z-index: 9; border: 2px solid var(--focus); border-radius: var(--r-s); pointer-events: none; }
+.cv-surface:focus-visible:not(.is-ptr)::after { content: ""; position: absolute; inset: 2px; z-index: 9; border: 2px solid var(--focus); border-radius: var(--r-s); pointer-events: none; }
 .cv-surface.is-drop::after { content: ""; position: absolute; inset: 6px; z-index: 9; border: 2px dashed var(--cv-line); border-radius: var(--r-l); background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: none; }
 .cv-surface.is-space { cursor: grab; }
 .cv-surface.is-busy .cv-node { cursor: inherit; }

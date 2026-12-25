@@ -64,7 +64,7 @@ export class Keys {
     // Tab 走到最後一個節點時，先把焦點放到這裡，瀏覽器接著就會走到畫布外面的下一個元件
     this.end = document.createElement('span');
     this.end.tabIndex = -1; this.end.className = 'cv-end'; root.append(this.end);
-    on(root, 'keydown', this.down); on(root, 'keyup', this.up); on(root, 'pointerdown', () => { this.walking = false; this.settle(); }, { capture: true });
+    on(root, 'keydown', this.down); on(root, 'focusout', () => root.classList.remove('is-ptr')); on(root, 'keydown', (e) => { if (e.key === 'Tab') root.classList.remove('is-ptr'); });   // 用點的不畫焦點框，用鍵盤走才畫 on(root, 'keyup', this.up); on(root, 'pointerdown', () => { this.walking = false; this.settle(); }, { capture: true });
     // 複製貼上要聽 document：沒有選到文字時，各家瀏覽器把事件發在不同的元素上
     for (const name of ['copy', 'cut', 'paste']) on(document, name, this[name]);
     // Safari 要先攔下 before 事件，沒有選到文字時才會真的發出 copy／paste
