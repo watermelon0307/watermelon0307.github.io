@@ -10,10 +10,12 @@ import { folders, isUnder, dropFolder, tagsOf, daily, makeNote, keepFresh } from
 import { NOTE_TYPES } from './types.mjs';
 import { ListPage, moveTo } from './list.mjs';
 import { NotePage } from './page.mjs';
+import { host, memos } from './memo.mjs';
+import { MemoPage } from './memo-view.mjs';
 
-const SCOPES = { all: ['全部', 'note'], daily: ['每日筆記', 'calendar-days'], pinned: ['釘選', 'pin'], loose: ['沒放進資料夾', 'inbox'], secret: ['上鎖的', 'lock'], archived: ['封存', 'archive'] };
+const SCOPES = { all: ['全部', 'note'], daily: ['每日筆記', 'calendar-days'], pinned: ['釘選', 'pin'], loose: ['沒放進資料夾', 'inbox'], secret: ['上鎖的', 'lock'], archived: ['封存', 'archive'], ...(host() && { memo: ['備忘錄', 'notepad'] }) };
 const toQuery = (k) => (k.startsWith('f:') ? { folder: k.slice(2) } : k.startsWith('t:') ? { tag: k.slice(2) } : k === 'all' ? {} : { view: k }), ofQuery = (q) => (q.folder ? 'f:' + q.folder : q.tag ? 't:' + q.tag : SCOPES[q.view] ? q.view : null);
-const inScope = (n, k) => !n || k === 'all' || (k === 'daily' ? n.type === 'journal' : k === 'pinned' ? n.pinned : k === 'loose' ? !n.folderId : k === 'secret' ? n.secret : k === 'archived' ? n.archived : k.startsWith('t:') ? n.tags?.includes(k.slice(2)) : n.folderId && isUnder(n.folderId, k.slice(2)));
+const inScope = (n, k) => !n || k === 'all' || (k === 'daily' ? n.type === 'journal' : k === 'pinned' ? n.pinned : k === 'loose' ? !n.folderId : k === 'secret' ? n.secret : k === 'archived' ? n.archived : k === 'memo' ? false : k.startsWith('t:') ? n.tags?.includes(k.slice(2)) : n.folderId && isUnder(n.folderId, k.slice(2)));
 
 // ── 資料夾的動作 ──
 async function newFolder(parentId = null) { const t = (await prompt({ title: parentId ? `在「${titleOf(store.peek(parentId))}」裡開一個資料夾` : '新的資料夾', placeholder: '資料夾名稱', ok: '建立' }))?.trim(); if (!t) return; const f = store.create('folder', { title: t, parentId, order: Date.now() }, { label: `新增資料夾「${t}」` }); if (parentId) openFolder(parentId, true); return f; }
@@ -28,7 +30,7 @@ function railItems() {
   const all = store.all('note', { archived: false }), { list, kids } = folders.value, shut = new Set(shutSet()), hidden = new Set(); const hide = (id) => { for (const k of kids(id)) { hidden.add(k.id); hide(k.id); } }; for (const { f } of list) if (shut.has(f.id)) hide(f.id);
   const notes = (d) => d.type === 'object' && d.ids.every((i) => store.peek(i)?.kind === 'note'), sum = (id) => list.filter((x) => x.f.id === id || isUnder(x.f.id, id)).reduce((s, x) => s + x.count, 0), n = (f) => all.filter(f).length, pinned = n((x) => x.pinned), secret = n((x) => x.secret), old = store.all('note').filter((x) => x.archived).length;
   const it = (id, more) => ({ id, label: SCOPES[id][0], icon: SCOPES[id][1], ...more });
-  return [it('all', { count: all.length }), it('daily'), pinned > 0 && it('pinned', { count: pinned }), list.length > 0 && it('loose', { count: n((x) => !x.folderId && x.type !== 'journal'), drop: { accept: notes, onDrop: (d) => moveTo(d.ids, null) } }), secret > 0 && it('secret', { count: secret, sub: true }), old > 0 && it('archived', { count: old, sub: true }),
+  return [it('all', { count: all.length }), it('daily'), !!host() && it('memo', { count: memos.value.list.length || undefined }), pinned > 0 && it('pinned', { count: pinned }), list.length > 0 && it('loose', { count: n((x) => !x.folderId && x.type !== 'journal'), drop: { accept: notes, onDrop: (d) => moveTo(d.ids, null) } }), secret > 0 && it('secret', { count: secret, sub: true }), old > 0 && it('archived', { count: old, sub: true }),
     { head: '資料夾', action: html`<${IconBtn} n="plus" size="s" label="新的資料夾" onClick=${() => newFolder()} />` },
     ...list.filter((x) => !hidden.has(x.f.id)).map(({ f, depth, kids: k }) => ({ id: 'f:' + f.id, label: titleOf(f), icon: f.icon || 'folder', dot: f.color || undefined, depth, sub: true, count: sum(f.id), menu: () => folderMenu(f), ...(k ? { open: !shut.has(f.id), onOpen: (v) => openFolder(f.id, v) } : {}), drop: { accept: (d) => notes(d) || (d.type === 'object' && d.ids.length === 1 && store.peek(d.ids[0])?.kind === 'folder' && d.ids[0] !== f.id && !isUnder(f.id, d.ids[0])), onDrop: (d) => (notes(d) ? moveTo(d.ids, f.id) : store.update(d.ids[0], { parentId: f.id }, { label: '移動資料夾' })) } })),
     tagsOf.value.length > 0 && { head: '標籤' }, ...tagsOf.value.slice(0, 14).map(([t, c]) => ({ id: 't:' + t, label: t, icon: 'hash', sub: true, count: c, drop: { accept: notes, onDrop: (d) => { store.tx(`加上 #${t}`, () => d.ids.forEach((i) => store.update(i, { tags: [...new Set([...(store.peek(i).tags || []), t])] }, { keepTime: true }))); toast(`加上 #${t}`, { undo: true }); } } }))];
@@ -51,5 +53,6 @@ export default function Notes({ path, query }) {
   const f = k.startsWith('f:') && store.get(k.slice(2)), scope = { key: k, name: f ? titleOf(f) : k.startsWith('t:') ? '#' + k.slice(2) : k === 'all' ? '筆記' : SCOPES[k][0], menu: f ? () => [...folderMenu(f), '-'] : null };
   const items = railItems(), rail = html`<${Rail} items=${items} value=${k} onPick=${pick} label="筆記的分類" />`;
   const detail = id && html`<${NotePage} key="note" id=${id} query=${query} open=${open} close=${shut} back=${pane.size === 'narrow' ? back : solo ? shut : null} solo=${solo} flipSolo=${pane.size !== 'narrow' && look === 'list' ? () => { settings.set('notes.solo', !solo); redraw((x) => x + 1); } : null} />`;
+  if (k === 'memo' && !detail) return html`<${Cols} id="notes" railOpen rail=${rail}>${(side) => html`<${MemoPage} open=${open} end tabs=${!side && html`<${Rail} row items=${items} value=${k} onPick=${pick} label="筆記的分類" />`} />`}</${Cols}>`;
   return html`<${Cols} id="notes" lead=${look === 'list'} solo=${solo} railOpen rail=${rail} detail=${detail}>${(side) => html`<${ListPage} scope=${scope} id=${id} open=${open} add=${add} addMenu=${addMenu} side=${!!detail && !solo && pane.size !== 'narrow'} tabs=${!side && html`<${Rail} row items=${items} value=${k} onPick=${pick} label="筆記的分類" />`} end=${!detail || pane.size === 'narrow'} />`}</${Cols}>`;
 }

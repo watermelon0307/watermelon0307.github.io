@@ -2876,10 +2876,10 @@ class Component extends DCLogic {
     const old = !o.sc;   // 「核心應用＋捷徑」之前存的排版
     if (D) D.tidy(o);
     this.migRetired(o);   // 收掉的 App（mcp、eats）換成接手的 App
-    const seen = this.offHome(+o.sc || 0), F = {}, okF = {};   // 不放主畫面的 App（錢包、沒從應用中心安裝的內建 App）一開始就當成「看過了」，舊排版裡的會被拿掉
-    Object.keys(o.F || {}).forEach((k) => { const f = o.F[k]; if (!f || !Array.isArray(f.apps)) return; const apps = f.apps.filter((x) => this.A[x] && !seen[x] && (seen[x] = 1)); if (apps.length >= 2) { F[k] = { n: String(f.n || '資料夾').slice(0, 12), apps }; okF[k] = 1; } else apps.forEach((x) => { delete seen[x]; }); });
+    const seen = this.offHome(+o.sc || 0), F = {}, okF = {}, one = {};   // 不放主畫面的 App（錢包、沒從應用中心安裝的內建 App）一開始就當成「看過了」，舊排版裡的會被拿掉
+    Object.keys(o.F || {}).forEach((k) => { const f = o.F[k]; if (!f || !Array.isArray(f.apps)) return; const apps = f.apps.filter((x) => this.A[x] && !seen[x] && (seen[x] = 1)); if (apps.length >= 2) { F[k] = { n: String(f.n || '資料夾').slice(0, 12), apps }; okF[k] = 1; } else apps.forEach((x) => { delete seen[x]; one[k] = x; }); });   // 只剩一個：資料夾解散，那個 App 留在原位
     const keep = (x) => (okF[x] ? true : this.A[x] && !seen[x] && (seen[x] = 1));
-    const L = { pages: o.L.pages.map((p) => (Array.isArray(p) ? p.filter(keep) : [])), dock: o.L.dock.filter(keep).slice(0, 4) };
+    const L = { pages: o.L.pages.map((p) => (Array.isArray(p) ? p.map((x) => one[x] || x).filter(keep) : [])), dock: o.L.dock.map((x) => one[x] || x).filter(keep).slice(0, 4) };
     Object.keys(okF).forEach((k) => { if (!L.pages.some((p) => p.indexOf(k) >= 0) && L.dock.indexOf(k) < 0) { if (!L.pages.length) L.pages.push([]); L.pages[L.pages.length - 1].push(k); } });
     const lib = (o.lib || []).filter((x) => this.A[x] && !seen[x] && (seen[x] = 1));
     // 排版裡沒記到的 App：自己加的（我的 App、應用中心取得的）直接放上桌面；舊排版第一次升級時，原本看得到的也照舊補上。其他的都在「＋」裡，不自動佔位置
@@ -3103,7 +3103,7 @@ class Component extends DCLogic {
   deskReset() {
     const s = this.state, was = { L: s.L, F: s.F, lib: s.lib, fseq: s.fseq, page: s.page }, F = {}, num = { seq: s.fseq }, L0 = this.mktDef(this.myAppsDef(JSON.parse(JSON.stringify(this.DEF))), F, num), mp = s.wl.reduce((m, w) => Math.max(m, w.p), 0);
     while (L0.pages.length <= mp) L0.pages.push([]);
-    const L = this.trim(this.norm(L0)), on = L.pages.concat([L.dock], Object.keys(F).map((k) => F[k].apps)).reduce((a, p) => a.concat(p), []), lib = Object.keys(this.A).filter((x) => x.indexOf('sc_') !== 0 && on.indexOf(x) < 0);
+    const L = this.trim(this.norm(L0)), on = L.pages.concat([L.dock], Object.keys(F).map((k) => F[k].apps)).reduce((a, p) => a.concat(p), []), off = this.offHome(), lib = Object.keys(this.A).filter((x) => x.indexOf('sc_') !== 0 && on.indexOf(x) < 0 && !off[x]);   // 還沒取得的不記進「已移除」，之後取得了才放得上來
     this.setState({ L, F, lib, fseq: num.seq, nu: [], edit: false, fo: null, page: 0 });
     this.saveLay(L, F, lib, num.seq);
     return was;

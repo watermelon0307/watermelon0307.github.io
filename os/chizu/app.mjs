@@ -8,6 +8,7 @@ const P={
   check:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM8.8 12.2l2.2 2.2 4.4-4.6',
   day:'M5 6.5h14v13H5zM5 10.5h14M8.5 4.5v4M15.5 4.5v4',
   note:'M6 4.5h12v10l-4.5 5H6zM18 14.5h-4.5v5M9 9h6M9 12.5h3',
+  memo:'M6 5.5h12v14H6zM9 3.8v3.4M15 3.8v3.4M9 11h6M9 14.5h4',
   flow:'M4.5 5h6v5h-6zM13.5 14h6v5h-6zM7.5 10v4a2.5 2.5 0 0 0 2.5 2.5h3.5',
   all:'M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z',
   board:'M5 5h4v14H5zM10.5 5h4v9h-4zM16 5h3v11.5h-3z',
@@ -27,7 +28,7 @@ const svg=d=>h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[d]}"/></
 const QUICK=[['#/today','今日','today'],['#/tasks','待辦','check'],['#/calendar','日程','day'],['#/notes','筆記','note'],['#/flow','自動化','flow'],['#/apps','全部','all']];
 // 圖示、名稱、說明、目的地；說明後面的 id 是讀到真實狀態時要換掉的那一行
 const AREAS=[
-  ['projects','專案',[['board','專案看板','進度、任務與里程碑','#/projects'],['desk','工作空間','今天、釘選與桌面布局','Workspace.html','todo'],['files','檔案','文件、資料夾與回收站','Files.html']]],
+  ['projects','專案',[['board','專案看板','進度、任務與里程碑','#/projects'],['desk','工作空間','今天、釘選與桌面布局','Workspace.html','todo'],['files','檔案','文件、資料夾與回收站','Files.html'],['memo','備忘錄','隨手記，也能從桌面打開','#/notes?view=memo','memo']]],
   ['code','程式碼',[['git','GitHub','帶倉庫進來改，看過差異再推','GitHub.html','git'],['code','開發者控制台','編輯、預覽與發行 SDK 應用','Developer.html'],['app','我的應用','描述一句，做出小程式','Market.html#mine','apps'],['bug','開發者中心','API、Webhook 與執行紀錄','#/dev']]],
   ['connect','連接',[['chip','芝芝的模型','API Key、用途與上限','#/ai/models'],['globe','角色的模型','聊天角色使用的 AI','AI.html','ai'],['plug','MCP 服務','接上外部工具','#/ai/connect','mcp'],['all','萬物互聯','工具市集、外賣與 QQ','Connect.html']]],
   ['skills','技能',[['star','Skills','教芝芝做事的方法','#/ai/skills'],['flow','Flow Studio','工作流與背景執行','Flow.html'],['lock','權限','哪些事要先問你','#/ai/perms']]],
@@ -47,6 +48,7 @@ async function live() {
   const keys=window.WMCPVault?.keyFor||(k=>k),list=read(keys('warmth.connect.servers'),[]),on=Array.isArray(list)?list.filter(s=>s?.id&&s.on!==false):[],bad=on.filter(s=>s.err).length;
   if (on.length)say('mcp',`已接上 ${on.length-bad} 個${bad?`，${bad} 個要重連`:''}`);
   const apps=read('warmth.myapps',{})?.list?.length;if (apps)say('apps',`做了 ${apps} 個`);
+  const memos=read('warmth.notes',{})?.notes,n=Array.isArray(memos)?memos.filter(x=>x&&!x.del&&!x.arch&&typeof x.sample!=='string').length:0;if (n)say('memo',`${n} 則`);
   const links=Object.keys(read('warmth.github.links',{})||{}).length;if (links)say('git',`帶進 ${links} 個檔案`);
   try {const r=await W.api('/api/providers'),l=Array.isArray(r)?r:r?.providers||r?.items||[],a=l.find(x=>x.active||x.isDefault||x.default)||l[0];if (a)say('ai',`目前用 ${a.name}`);} catch {/* 留原本的說明 */}
 }

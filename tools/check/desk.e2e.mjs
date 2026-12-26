@@ -27,13 +27,14 @@ try {
   const lay = () => home.evaluate(() => { const s = WOS.instance().state; return { pages: s.L.pages, dock: s.L.dock, F: s.F, lib: s.lib, page: s.page }; });
   const saved = () => home.evaluate(() => JSON.parse(localStorage.getItem('warmth.home.layout')));
 
-  // 1 舊排版：設定、夢境、人格調配、病嬌模式收起來，其他位置與資料夾照舊；沒記到的舊 App 照樣看得到
+  // 1 舊排版：設定、夢境、備忘錄、時鐘等收起來，電話和信箱離開桌面，其他位置照舊；沒記到的舊 App 照樣看得到
   let s = await lay();
   assert.deepEqual(s.pages[0], ['forum', 'closet', 'mood', 'me']);
-  assert.deepEqual(s.pages[1].slice(0, 7), ['space', 'f1', 'music', 'notes', 'neon', 'weather', 'farm']);
-  assert.deepEqual(s.F.f1.apps, ['photos', 'camera']);
-  for (const id of ['dream', 'persona', 'shadow', 'settings', 'wallet', 'identity']) assert.ok(!s.pages.flat().includes(id), id);
-  for (const id of ['clock', 'games', 'angel', 'chizu', 'market', 'travel', 'memory']) assert.ok(s.pages.flat().includes(id), id);
+  assert.deepEqual(s.pages[1].slice(0, 4), ['space', 'photos', 'neon', 'farm']);
+  assert.deepEqual(s.F, {}, '資料夾剩一個就解散');
+  assert.deepEqual(s.dock, ['chat', 'moments', 'music']);
+  for (const id of ['dream', 'persona', 'shadow', 'settings', 'wallet', 'identity', 'notes', 'clock', 'camera', 'memory', 'weather', 'phone', 'mail', 'angel', 'couple', 'sms']) assert.ok(!s.pages.flat().includes(id), id);
+  for (const id of ['games', 'chizu', 'market', 'travel']) assert.ok(s.pages.flat().includes(id), id);
   assert.ok(!s.pages.flat().includes('cycle'), '自己移除過的不會跑回來');
 
   // 2 「＋」：搜尋、勾選、一次套用
@@ -44,26 +45,28 @@ try {
   assert.equal(await panel.locator('.dk-n').textContent(), '已選擇 0 個');
   const apply = panel.getByRole('button', { name: '套用桌面捷徑' });
   assert.equal(await apply.isDisabled(), true);
-  assert.deepEqual(await panel.locator('.dk-app b').allTextContents(), ['夢境', '人格調配', '病嬌模式', '專注番茄鐘', '收支管理', '習慣島', '小廚房', 'Mofutopia', '小小田園', '手帳']);
+  assert.deepEqual(await panel.locator('.dk-app b').allTextContents(), ['備忘錄', '時鐘', '相機', '記憶館', '天氣瓶', '夢境', '人格調配', '病嬌模式', '專注番茄鐘', '收支管理', '習慣島', '小廚房', 'Mofutopia', '小小田園', '手帳']);
   for (const id of ['dream', 'sc_focus']) await panel.locator(`.dk-app[data-id="${id}"]`).tap();
   await panel.locator('.dk-q input').fill('記帳');
   assert.deepEqual(await panel.locator('.dk-app').evaluateAll((a) => a.map((b) => b.dataset.id)), ['sc_ledger']);
   await panel.locator('.dk-app').tap();
-  await panel.locator('.dk-q input').fill('天氣瓶');
-  await panel.locator('.dk-app[data-id="weather"]').tap();
-  assert.equal(await panel.locator('.dk-n').textContent(), '已選擇 3 個，移除 1 個');
+  await panel.locator('.dk-q input').fill('備忘錄');
+  await panel.locator('.dk-app[data-id="notes"]').tap();
+  await panel.locator('.dk-q input').fill('旅行');
+  await panel.locator('.dk-app[data-id="travel"]').tap();
+  assert.equal(await panel.locator('.dk-n').textContent(), '已選擇 4 個，移除 1 個');
   await apply.tap();
   await panel.waitFor({ state: 'detached' });
   s = await lay();
   const flat = s.pages.flat();
-  for (const id of ['dream', 'sc_focus', 'sc_ledger']) assert.equal(flat.filter((x) => x === id).length, 1, id);
-  assert.ok(!flat.includes('weather')); assert.ok(s.lib.includes('weather'));
-  assert.equal((await saved()).sc, 1);
+  for (const id of ['dream', 'sc_focus', 'sc_ledger', 'notes']) assert.equal(flat.filter((x) => x === id).length, 1, id);
+  assert.ok(!flat.includes('travel')); assert.ok(s.lib.includes('travel'));
+  assert.equal((await saved()).sc, 2);
 
   // 3 復原再重做一次
   await home.locator('.dk-snack button').tap();
-  assert.ok((await lay()).pages.flat().includes('weather')); assert.ok(!(await lay()).pages.flat().includes('sc_focus'));
-  await home.evaluate(() => WOS.instance().deskApply(['sc_focus', 'dream', 'sc_ledger'], ['weather']));
+  assert.ok((await lay()).pages.flat().includes('travel')); assert.ok(!(await lay()).pages.flat().includes('sc_focus'));
+  await home.evaluate(() => WOS.instance().deskApply(['sc_focus', 'dream', 'sc_ledger', 'notes'], ['travel']));
 
   // 4 點捷徑直接到那一頁；已經開著芝芝時，換一個捷徑也會到對的地方
   const go = async (id, hash) => {
@@ -80,10 +83,10 @@ try {
 
   // 5 移到下一頁／上一頁、改名與還原名字、移除（功能還在目錄裡）
   const n = (await lay()).pages.length;
-  await home.evaluate(() => { const i = WOS.instance(), w = i.where(i.state.L, 'music'); i.toPage('music', w.p + 1); });
-  s = await lay(); assert.ok(s.pages[2].includes('music')); assert.equal(s.page, 2); assert.ok(s.pages.length >= n);
-  await home.evaluate(() => WOS.instance().toPage('music', 0));
-  s = await lay(); assert.ok(s.pages.flat().filter((x) => x === 'music').length === 1);
+  await home.evaluate(() => { const i = WOS.instance(), w = i.where(i.state.L, 'photos'); i.toPage('photos', w.p + 1); });
+  s = await lay(); assert.ok(s.pages[2].includes('photos')); assert.equal(s.page, 2); assert.ok(s.pages.length >= n);
+  await home.evaluate(() => WOS.instance().toPage('photos', 0));
+  s = await lay(); assert.ok(s.pages.flat().filter((x) => x === 'photos').length === 1);
   await home.evaluate(() => WOS.instance().removeApp('sc_ledger'));
   await home.locator('.dk-snack button').click();   // 移除一個也能復原
   s = await lay(); assert.ok(s.pages.flat().includes('sc_ledger'), '復原後圖示回來');
@@ -93,23 +96,58 @@ try {
   // 6 恢復預設排列：小組件與名字不動，可以復原
   const before = await home.evaluate(() => { localStorage.setItem('warmth.home.labels.v1', '{"notes":"我的備忘"}'); return JSON.stringify(WOS.instance().state.wl); });
   await home.evaluate(() => WOS.instance().openDesk('sc'));
-  await panel.locator('.dk-link').tap();
+  await panel.getByRole('button', { name: '恢復預設排列' }).tap();
   await panel.getByRole('button', { name: '恢復', exact: true }).tap();
   await panel.waitFor({ state: 'detached' });
   s = await lay();
-  assert.deepEqual(s.pages.flat(), ['forum', 'closet', 'mood', 'me', 'photos', 'camera', 'music', 'clock', 'notes', 'angel', 'neon', 'travel', 'games', 'chizu', 'market']);
+  assert.deepEqual(s.pages.flat(), ['forum', 'closet', 'mood', 'me', 'neon', 'travel', 'games', 'chizu', 'market']);
+  assert.deepEqual(s.dock, ['chat', 'moments', 'photos', 'music']);
   assert.deepEqual(s.F, {});
   assert.equal(await home.evaluate(() => JSON.stringify(WOS.instance().state.wl)), before);
   assert.equal(await home.evaluate(() => localStorage.getItem('warmth.home.labels.v1')), '{"notes":"我的備忘"}');
 
   // 7 重新打開：排版還在，不會自己多出圖示；別的分頁改了排版，主畫面跟著變
   home = await boot();
-  assert.deepEqual((await lay()).pages.flat().length, 15);
+  assert.deepEqual((await lay()).pages.flat().length, 9);
   await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('warmth.home.layout')); o.L.pages[1].push('sc_habits'); const v = JSON.stringify(o); localStorage.setItem('warmth.home.layout', v); });
   await home.waitForFunction(() => WOS.instance().state.L.pages.flat().includes('sc_habits'));
   assert.ok(await home.locator('[data-app="sc_habits"]').count());
 
-  // 8 小組件分頁還能加
+  // 8 聊天組合包：取得前「＋」裡沒有，只說在哪裡拿；取得後收成一個資料夾，裡面四個都打得開；移除就整包離開
+  await home.evaluate(() => WOS.instance().openDesk('sc'));
+  const plus = home.getByRole('dialog', { name: '新增到主畫面' });
+  await plus.locator('.dk-q input').fill('信箱');
+  assert.equal(await plus.locator('.dk-app[data-id="mail"]').count(), 0);
+  await plus.locator('.dk-q input').fill('');
+  await plus.locator('.dk-pack button').tap();
+  const market = await (await page.waitForSelector('.wos-win.top[data-page="Market"] iframe')).contentFrame();
+  const chip = market.locator('#mk-talkpack .mk-pack-a button');
+  await chip.first().waitFor();
+  assert.deepEqual(await chip.allTextContents(), ['情侶空間', 'ANGEL.NET', '信箱', '通訊']);
+  assert.ok(await chip.first().isDisabled());
+  await market.locator('#mk-talkpack [data-bi="get"]').tap();
+  await market.locator('#mk-talkpack [data-bi="del"]').waitFor();
+  assert.ok(await chip.first().isEnabled());
+  await page.evaluate(() => WarmthOS.home());
+  await home.waitForFunction(() => Object.keys(WOS.instance().state.F).length === 1);
+  s = await lay();
+  const pack = Object.keys(s.F)[0];
+  assert.deepEqual([...s.F[pack].apps].sort(), ['angel', 'couple', 'mail', 'phone']); assert.equal(s.F[pack].n, '聊天組合包');
+  assert.equal(s.pages.at(-1).at(-1), pack);
+  // 通訊：電話的三頁和短信是同一組分頁，來回都到對的那一頁
+  await home.evaluate(() => WOS.instance().setState({ phone: true, tab: 'recent' }));
+  await home.getByRole('button', { name: '短信', exact: true }).tap();
+  const sms = await (await page.waitForSelector('.wos-win.top[data-page="Messages"] iframe')).contentFrame();
+  await sms.locator('.mtabs').waitFor();
+  assert.deepEqual((await sms.locator('.mtabs > *').allTextContents()).map((t) => t.trim()), ['最近通話', '聯絡人', '撥號', '短信']);
+  await page.waitForFunction(() => !document.querySelector('.wos-moving,.wos-slash'));
+  await sms.locator('.mtabs a').nth(2).tap();
+  await home.waitForFunction(() => { const i = WOS.instance().state; return i.phone && i.tab === 'keypad' && !location.hash; });
+  await home.evaluate(() => WOS.instance().setState({ phone: false }));
+  await page.evaluate(() => localStorage.setItem('warmth.market.builtin', '[]'));
+  await home.waitForFunction(() => !Object.keys(WOS.instance().state.F).length && !WOS.instance().state.L.pages.flat().includes('phone'));
+
+  // 9 小組件分頁還能加
   await home.evaluate(() => WOS.instance().openDesk('w'));
   const again = home.getByRole('dialog', { name: '新增到主畫面' });
   await again.waitFor();

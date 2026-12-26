@@ -1,5 +1,6 @@
 /* 筆記：左邊一欄好掃的清單，右邊一張白紙。紙上只有標題和字，其他東西要用時才出現。 */
 .nt { --pw: 720px; } .cz-page.nt.is-look { --pw: 1240px; } .cz-page.nt.is-side { --pw: 100000px; --px: 12px; } .nt-list { display: grid; gap: 14px; align-content: start; min-width: 0; } .nt-list > * { min-width: 0; }
+.nt-memo { display: flex; gap: 8px; } .nt-memo > .cz-in { flex: 1; } .nt-lock { display: inline-flex; align-items: center; gap: 6px; justify-self: center; min-height: 44px; padding: 0 14px; font-size: var(--fs-s); color: var(--ink-3); --ic: 14px; }
 .nt-plus { display: inline-flex; align-items: center; } .nt-plus > .cz-ib + .cz-ib { width: 22px; margin-left: -5px; --ic: 14px; color: var(--ink-3); } @media (pointer: coarse) { .nt-plus > .cz-ib + .cz-ib { width: 34px; margin-left: -6px; } }
 .cz-page.nt.is-side > .cz-ph { padding-inline: 20px 6px; } .cz-page.nt.is-side > .cz-ph h1 { font-size: 1.1875rem; } .nt-find { width: auto; } .nt.is-side .nt-find { margin: 0 4px; }
 

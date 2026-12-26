@@ -979,4 +979,27 @@ Markdown、Word、網頁、純文字，還有 Obsidian、Notion 匯出的壓縮�
 換一篇|Change note|別のノート|다른 노트
 上鎖了，打開要輸入密碼|Locked; password needed|ロック中、パスワードが必要|잠김, 비밀번호 필요
 這一篇還沒有內容|This note is empty|このノートは空です|이 노트는 비어 있음
+備忘錄|Memos|メモ帳|메모장
+記一則備忘|Add a memo|メモを追加|메모 추가
+記一則備忘…|Jot a memo…|メモを書く…|메모 쓰기…
+記下|Save|保存|저장
+打開備忘錄|Open Memos|メモ帳を開く|메모장 열기
+在備忘錄裡找|Search memos|メモを検索|메모 검색
+沒有符合的備忘|No matching memos|一致するメモなし|맞는 메모 없음
+還沒有備忘|No memos yet|メモはまだありません|메모 없음
+想到什麼，先記一句。|Write down what comes to mind.|思いついたことをひと言。|떠오르는 걸 한 줄로 적어요.
+備忘錄要先整理一次|Memos need an update first|先にメモ帳の整理が必要|메모장 정리가 먼저 필요
+打開備忘錄後，再回來就看得到。|Open Memos once, then come back.|メモ帳を一度開くと表示されます。|메모장을 한 번 열면 보여요.
+{n} 則上鎖，到備忘錄解鎖|{n} locked. Unlock in Memos|{n} 件ロック中。メモ帳で解除|{n}개 잠김. 메모장에서 해제
+存成筆記了|Saved as a note|ノートに保存しました|노트로 저장됨
+存成筆記了，{0} 個附件留在備忘錄|Saved as a note; {0} attachment(s) stay in Memos|ノートに保存。添付 {0} 件はメモ帳に残ります|노트로 저장됨. 첨부 {0}개는 메모장에 남음
+「{0}」移到備忘錄的垃圾桶|“{0}” moved to Memos trash|「{0}」をメモ帳のゴミ箱へ|‘{0}’ 메모장 휴지통으로 이동
+空白的備忘|Empty memo|空のメモ|빈 메모
+記進備忘錄了|Saved to Memos|メモ帳に保存しました|메모장에 저장됨
+記進備忘錄|Save to Memos|メモ帳に保存|메모장에 저장
+找備忘|Find memos|メモを探す|메모 찾기
+還沒寫內容|Nothing written yet|まだ内容がありません|내용이 없음
+找不到這則備忘|Memo not found|メモが見つかりません|메모를 찾을 수 없음
+空間不夠，沒有存進備忘錄|Not saved: storage is full|容量不足で保存できません|공간 부족으로 저장 안 됨
+備忘錄的資料要先整理，請打開備忘錄一次|Open Memos once to update its data|メモ帳を一度開いて整理してください|메모장을 한 번 열어 정리해 주세요
 `;

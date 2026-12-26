@@ -1,4 +1,4 @@
-/* Stage, Quill and Festival use the same lighting and particle rules. */
+/* Stage and Festival use the same lighting and particle rules. */
 :is(#studio,.cue-stage) .light-warm .landscape {filter:sepia(.35) saturate(1.4)}
 :is(#studio,.cue-stage) .light-cyan .landscape {filter:grayscale(.18) hue-rotate(-20deg)}
 :is(#studio,.cue-stage) .light-cyan .landscape:after,:is(#studio,.cue-stage) .light-dusk .landscape:after {content:"";position:absolute;inset:0;background:#06bfba35;mix-blend-mode:color}

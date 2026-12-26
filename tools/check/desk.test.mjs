@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const code = readFileSync(new URL('../../os/desk.js', import.meta.url), 'utf8');
-const APPS = { dream: 'M1 1', diary: 'M2 2', chat: 'M3 3', notes: 'M4 4', mood: 'M5 5', store: 'M6 6', hop: 'M7 7' };
+const APPS = { dream: 'M1 1', diary: 'M2 2', chat: 'M3 3', notes: 'M4 4', mood: 'M5 5', store: 'M6 6', hop: 'M7 7', couple: 'M8 8', angel: 'M9 9', mail: 'M1 2', phone: 'M1 3' };
 function desk(store = {}) {
   const icons = { APPS: Object.fromEntries(Object.entries(APPS).map(([k, d]) => [k, { n: k + '名', c: ['#ffffff', '#000000'], d }])), NAME2ID: {} };
   const ctx = { window: { WarmthIcons: icons }, localStorage: { getItem: (k) => store[k] ?? null } };
@@ -22,7 +22,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   assert.equal(D.app('chat'), null);
   assert.equal(D.app('sc_focus').href, 'Chizu.html#/focus');
   // 使用者點名的捷徑都在第一類
-  assert.deepEqual(plain(D.groups()[0][2]), ['dream', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'diary']);
+  assert.deepEqual(plain(D.groups()[0][2]), ['notes', 'dream', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'diary']);
   // 沒取得的應用中心 App 不列
   assert.ok(!D.groups().some((g) => g[2].includes('hop')));
 }
@@ -48,5 +48,22 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 {
   assert.equal(desk({ 'warmth.home.layout': '{"v":1,"L":{"pages":[]}}' }).WarmthDesk.stored(), null);
   assert.ok(desk({ 'warmth.home.layout': '{"v":1,"L":{"pages":[],"dock":[]}}' }).WarmthDesk.stored());
+}
+{
+  // 聊天組合包：取得一次就有四個 App；沒取得就挑不到
+  let D = desk().WarmthDesk;
+  assert.deepEqual(plain(D.PACKS), { talkpack: ['couple', 'angel', 'mail', 'phone'] });
+  for (const id of D.PACKS.talkpack) { assert.ok(D.gated().includes(id), id); assert.ok(!D.groups().some((g) => g[2].includes(id)), id); }
+  D = desk({ 'warmth.market.builtin': '["talkpack"]' }).WarmthDesk;
+  assert.deepEqual(plain(D.got()).filter((id) => id !== 'talkpack').sort(), ['angel', 'couple', 'mail', 'phone']);
+  for (const id of D.PACKS.talkpack) assert.ok(D.groups().some((g) => g[2].includes(id)), id);
+  // 舊排版：組合包的 App 離開桌面；舊預設的 Dock 用相簿、音樂補滿；自己排過的 Dock 不補
+  const old = (dock) => ({ v: 1, sc: 1, L: { pages: [['forum'], ['photos', 'angel', 'music', 'games']], dock }, F: { f1: { n: '聊', apps: ['couple', 'mood'] } }, lib: ['mail', 'store'] });
+  assert.deepEqual(plain(D.tidy(old(['chat', 'moments', 'phone', 'mail']))), { v: 1, sc: 1, L: { pages: [['forum'], ['games']], dock: ['chat', 'moments', 'photos', 'music'] }, F: { f1: { n: '聊', apps: ['mood'] } }, lib: ['store'] });
+  assert.deepEqual(plain(D.tidy(old(['chat', 'phone', 'mood'])).L), { pages: [['forum'], ['photos', 'music', 'games']], dock: ['chat', 'mood'] });
+  const now = { v: 1, sc: 2, L: { pages: [['phone']], dock: ['mail'] }, F: {}, lib: [] };
+  assert.deepEqual(plain(D.tidy(structuredClone(now))), now, '新版排版不動');
+  // 主畫面不再預設放備忘錄、時鐘、相機、記憶館、天氣瓶：只有從舊版升上來那一次收起來
+  for (const id of ['notes', 'clock', 'camera', 'memory', 'weather']) { assert.ok(D.off(1).includes(id), id); assert.ok(!D.off(2).includes(id), id); }
 }
 console.log('✓ 桌面目錄');

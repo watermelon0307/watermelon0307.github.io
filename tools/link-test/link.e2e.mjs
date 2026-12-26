@@ -333,7 +333,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|雙人創作室|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');
@@ -581,7 +581,7 @@ async function run() {
   await panel(fa, 'plus');
   const groupActions=await texts(fa,'#lk-panel .lk-tool b');
   ok(groupActions.includes('群組電台') &&
-    !groupActions.includes('雙人創作室'), '群組提供電台，雙人入口留在私聊', groupActions);
+    !groupActions.includes('一起畫畫'), '群組提供電台，雙人入口留在私聊', groupActions);
   await act(fa, 'guest-new'); await sheetOpen(fa);
   await fa.waitForSelector('#lksheet .lk-list.pick [role="radio"]', { timeout: 6000 });
   // away.e2e.mjs 另驗證明確開放代說時，角色卡和雲端權限的完整生命週期。
