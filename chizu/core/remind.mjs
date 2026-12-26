@@ -17,8 +17,8 @@ export const upcoming = signal([]);                                             
 const tagOf = (k) => ('cz-' + k).replace(/[^\w-]/g, '_').slice(0, 60);
 let fired = new Map(), leader = false, timer = 0, busy = false, held = [];
 
-// remind.hush：人在要安靜的房間裡（會議、上課）
-export const inQuiet = (d = new Date()) => { if (settings.peek('remind.hush')) return true; const q = settings.peek('remind.quiet', { on: true, from: '23:00', to: '07:30' }); if (!q.on) return false; const n = mins(hm(d)), a = mins(q.from), b = mins(q.to); return a <= b ? n >= a && n < b : n >= a || n < b; };
+// remind.hush：人在要安靜的房間裡（會議、上課）；remind.focus：正在專注，而且選了「先收起提醒」
+export const inQuiet = (d = new Date()) => { if (settings.peek('remind.hush') || settings.peek('remind.focus')) return true; const q = settings.peek('remind.quiet', { on: true, from: '23:00', to: '07:30' }); if (!q.on) return false; const n = mins(hm(d)), a = mins(q.from), b = mins(q.to); return a <= b ? n >= a && n < b : n >= a || n < b; };
 async function collect(from, to) { const out = []; await Promise.all([...sources].map(async ([id, fn]) => { try { for (const r of (await fn({ from, to })) || []) out.push({ ...r, source: id, t: +r.at || Date.parse(r.at) }); } catch (e) { console.warn('提醒來源出錯', id, e); } })); return out.filter((r) => r.t >= from && r.t <= to).sort((a, b) => a.t - b.t); }
 function put(list) { if (!list.length) return; const keys = new Set(list.map((r) => r.key)); alerts.value = [...alerts.peek().filter((a) => !keys.has(a.key)), ...list].slice(-6); }
 async function check() {

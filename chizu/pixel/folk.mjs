@@ -22,7 +22,8 @@ export const FOLK = {
   bear: { name: '可可', color: '#B58F72', ears: 'round', belly: '#EBD8BF', cheek: '#E09A84', at: 'fluff', line: '口袋裡永遠有零食，分你一半。' },
   cat: { name: '麻糬', color: '#F4E4CB', ears: 'point', belly: '#FFFDF6', cheek: '#F4AFA2', tail: true, at: 'fluff', line: '只在你專心的時候靠過來。' }
 };
-export const HATS = { straw: { name: '草帽', cost: 12 }, beret: { name: '貝雷帽', cost: 14 }, knit: { name: '毛線帽', cost: 16 }, flower: { name: '花圈', cost: 14 }, crown: { name: '小皇冠', cost: 36 }, chef: { name: '廚師帽', cost: 18 }, star: { name: '星星髮夾', cost: 10 }, scarf: { name: '圍巾', cost: 12 } };
+export const HATS = { straw: { name: '草帽', cost: 12 }, beret: { name: '貝雷帽', cost: 14 }, knit: { name: '毛線帽', cost: 16 }, flower: { name: '花圈', cost: 14 }, crown: { name: '小皇冠', cost: 36 }, chef: { name: '廚師帽', cost: 18 }, star: { name: '星星髮夾', cost: 10 }, scarf: { name: '圍巾', cost: 12 },
+  phones: { name: '小耳機', only: 'focus' }, glasses: { name: '圓框眼鏡', only: 'focus' }, night: { name: '睡帽', only: 'focus' } };   // only：專注小島送的，商店不賣
 
 const LEAF = '#8DBB74';
 function top(g, L, m, cx, y, sway) {      // 耳朵畫在身體後面
@@ -56,11 +57,11 @@ export function drawFolk(look = {}, pose = 'idle', i = 0) {
   const down = ['read', 'write', 'code', 'fish'].includes(pose) ? 1 : 0, shut = pose === 'sleep' || (pose === 'idle' && k === 4) || (pose === 'sip' && k > 3), smile = pose === 'happy' || pose === 'music', ey = by + (L.ears === 'eyes' ? 1 : pose === 'sleep' ? 5 : 5) + down, gap = L.ears === 'eyes' ? 4 : 3;
   for (const s of [-1, 1]) { const x = s < 0 ? cx - gap - 2 : cx + gap; if (shut) { g.px(x, ey + 1, m.k, 0); g.px(x + 1, ey + 1, m.k, 0); } else if (smile) { const q = s < 0 ? x - 1 : x; g.px(q, ey + 1, m.k, 0); g.px(q + 1, ey, m.k, 0); g.px(q + 2, ey + 1, m.k, 0); } else { g.px(x, ey, m.k, 0); g.px(x + 1, ey, m.k, 0); g.px(x, ey + 1, m.k, 0); g.px(x + 1, ey + 1, m.k, 0); g.px(x, ey, m.s, 2); } g.px(s < 0 ? cx - 7 : cx + 6, by + 8 + down, m.p, 2); g.px(s < 0 ? cx - 6 : cx + 5, by + 8 + down, m.p, 2); }
   const my = by + 7 + down; if (L.beak) { const o = M('#EFA05C'); g.px(cx - 1, my, o, 2); g.px(cx, my, o, 2); g.px(cx - 1, my + 1, o, 1); g.px(cx, my + 1, o, 1); } else { g.px(cx - 1, my + 1, m.k, 0); g.px(cx, my + 1, m.k, 0); if (smile) g.px(cx - 1, my + 2, m.p, 1), g.px(cx, my + 2, m.p, 1); }
-  wear(g, L, cx, by, m, sway); prop(g, pose, k, cx, by, m, M);
+  wear(g, L, cx, by, m, sway, ey, gap); prop(g, pose, k, cx, by, m, M);
   return g.outline();
 }
 // 嫩芽一定在；戴帽子時從帽子上面冒出來
-function wear(g, L, cx, by, m, sway) {
+function wear(g, L, cx, by, m, sway, ey, gap) {
   const M = (c) => g.mat(c), h = L.hat; let y = by;
   if (L.scarf || h === 'scarf') { const s = M(L.scarfColor || '#DE8B7B'); g.part([[by + 10, cx - 8, cx + 7], [by + 11, cx - 8, cx + 7]], s, { light: 1, dark: 1, rim: true }); g.part(box(cx + 3, by + 11, 3, 4), s, { rim: true }); }
   if (h === 'straw') { const s = M('#E9C986'); g.part([[by + 1, cx - 9, cx + 8], [by + 2, cx - 9, cx + 8]], s, { light: 1, dark: 1, rim: true }); g.part(rows(cx, by - 3, [4, 5, 6, 6]), s); g.part(box(cx - 6, by, 12, 1), M('#D98873'), { flat: true }); y = by - 3; }
@@ -70,6 +71,9 @@ function wear(g, L, cx, by, m, sway) {
   if (h === 'crown') { const s = M('#F2C64F'); g.stamp(cx - 5, by - 4, ['s...s...s.', 's.s.s.s.s.', 'ssssssssss', 'sssrssrsss'], { s: [s, 2], r: [M('#DE7F86'), 2] }); y = by - 4; }
   if (h === 'chef') { const s = M('#FFFFFF'); g.part([...oval(cx - 4, by - 4, 3.6, 3.2), ...oval(cx + 3, by - 4, 3.6, 3.2), ...oval(cx - 0.5, by - 5, 4, 3.4)], s); g.part(box(cx - 5, by - 2, 10, 3), s, { rim: true }); y = by - 8; }
   if (h === 'star') { const s = M('#F2C64F'); g.stamp(cx + 3, by, ['..s..', 'sssss', '.sss.', '.s.s.'], { s: [s, 2] }); }
+  if (h === 'phones') { const s = M('#6E7FA0'), c = M('#E8A08C'); g.part([[by - 1, cx - 5, cx + 4], [by, cx - 7, cx - 5], [by, cx + 4, cx + 6], [by + 1, cx - 8, cx - 7], [by + 1, cx + 6, cx + 7], [by + 2, cx - 9, cx - 8], [by + 2, cx + 7, cx + 8]], s, { flat: true }); for (const x of [cx - 10, cx + 7]) g.part(pad(x, by + 3, 3, 5, 1), c, { rim: true, light: 1, dark: 1 }); y = by - 1; }
+  if (h === 'glasses') { const s = M('#C48A3F'); for (const x of [cx - gap - 4, cx + gap - 2]) for (const [a, b] of [[1, -2], [2, -2], [3, -2], [4, -2], [0, -1], [0, 0], [0, 1], [0, 2], [5, -1], [5, 0], [5, 1], [5, 2], [1, 3], [2, 3], [3, 3], [4, 3]]) g.px(x + a, ey + b, s, 1); for (let x = cx - gap + 2; x < cx + gap - 2; x++) g.px(x, ey, s, 1); }
+  if (h === 'night') { const s = M('#A9B8DE'), w = M('#FFFDF6'); g.part([[by - 5, cx + 1, cx + 5], [by - 4, cx - 2, cx + 8], [by - 3, cx - 4, cx + 9], [by - 2, cx - 5, cx + 6], [by - 1, cx - 6, cx + 6], [by, cx - 7, cx + 6]], s, { rim: true }); g.part(box(cx + 8, by - 3, 3, 5), s, { rim: true }); g.part(oval(cx + 9, by + 3, 2, 2), w, { rim: true }); g.part(box(cx - 8, by + 1, 16, 2), w, { light: 1, dark: 0, rim: true }); y = by - 4; }
   if (L.ears === 'eyes' && !h) y = by;
   if (h !== 'chef') { const l = m.leaf, a = sway ? 1 : 0; g.px(cx - 1, y - 1, l, 1); g.px(cx - 1, y - 2, l, 1); g.stamp(cx - 5 + a, y - 5, ['lll.....', 'dlll..ll', '.ddl.lld', '....d...'].map((r) => r), { l: [l, 3], d: [l, 2] }); }
 }

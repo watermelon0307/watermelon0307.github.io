@@ -90,7 +90,7 @@ export function settle() {
   if (come.length) store.tx('新的島民', () => come.forEach(([who, isle]) => store.create('folk', { id: 'folk_' + who, title: FOLK[who].name, who, isle, since: today(), bond: 0 }))); return come.filter(([k]) => k !== 'sprout').map(([k]) => store.peek('folk_' + k));
 }
 export const petFolk = (f) => { const n = f.seen === today() ? f.bond || 0 : (f.bond || 0) + 1; if (f.seen !== today()) store.update(f.id, { seen: today(), bond: n }, { label: `和${f.title}打招呼`, keepTime: true }); return n; };
-export const hatOwned = (id) => owned('folk:' + id);
+export const hatOwned = (id) => owned('folk:' + id) || countOf('folk:' + id) > 0;
 export const wear = (f, hat) => store.update(f.id, { hat: f.hat === hat ? '' : hat }, { label: `幫${f.title}換打扮` });
 export const buyHat = (id) => buy('folk:' + id, HATS[id].cost, HATS[id].name);
 const TALK = { dawn: ['早安，今天也慢慢來。', '海風有一點鹹，很好聞。'], day: ['我剛剛看到一隻寄居蟹搬家。', '休息一下也算在做事。', '你種的那株又長高了一點。'], dusk: ['夕陽把沙灘染成橘子色了。', '今天做到哪裡都好。'], night: ['星星出來了，該睡囉。', '晚安，明天島還在這裡。'] };

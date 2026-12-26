@@ -2,7 +2,7 @@
 // 佈置時可以拖每一樣東西和每一株植物；選中以後方向鍵也能移。關掉動態效果時停在一格。
 import { html, useRef, useEffect, useState } from '../../core/lib.mjs';
 import { paint, Pix, rand } from '../../pixel/grid.mjs';
-import { drawDeco, drawPlant, DECO } from '../../pixel/deco.mjs';
+import { drawDeco, drawPlant, drawSite, DECO } from '../../pixel/deco.mjs';
 import { drawFolk, ACTS, FW, FH, FEET } from '../../pixel/folk.mjs';
 import { drawIsle, drawCloud, drawMini, spot, unspot, inside, tint, TIMES, IH } from '../../pixel/isle.mjs';
 import { fx } from '../../pixel/room.mjs';
@@ -16,6 +16,7 @@ export function bake(g, night = 0, flip) { const c = document.createElement('can
 const kept = new Map(), keep = (k, make) => { let v = kept.get(k); if (!v) { if (kept.size > 1200) kept.clear(); kept.set(k, v = make()); } return v; };
 const folkPic = (f, pose, i, n) => keep(`f${f.who}${f.hat || ''}${pose}${i}/${n}`, () => bake(drawFolk({ kind: f.who, hat: f.hat }, pose, i), n));
 const decoPic = (x, o, k) => keep(`d${x.id}${o.season}${o.time === 'night'}${o.n}${k}${x.f || 0}`, () => bake(drawDeco(x.id, { season: o.season, night: o.time === 'night', k }), o.n, x.f));
+const sitePic = (x, o, k) => keep(`s${x.of}${Math.round(x.p * 40)}${o.season}${o.time === 'night'}${o.n}${k}`, () => bake(drawSite(x.of, x.p, { season: o.season, night: o.time === 'night', k }), o.n));
 const plantPic = (kind, stage, color, n, pot) => keep(`p${kind}${stage}${color}${n}${pot || ''}`, () => bake(drawPlant(kind, stage, { color, pot }), n));
 
 // ---------- 小圖 ----------
@@ -36,7 +37,7 @@ export function FolkPic({ who, hat, pose = 'idle', scale = 2, size, still, label
   return html`<canvas ref=${r} class="hi-pic" width=${FW * s} height=${FH * s} style=${{ width: (FW * s) / d + 'px', height: (FH * s) / d + 'px' }} role=${label ? 'img' : undefined} aria-label=${label} aria-hidden=${label ? undefined : 'true'} />`;
 }
 /** 夜裡有燈會亮的東西，才留兩張 */
-const ANIM = { windmill: [4, 260], campfire: [3, 180], swing: [4, 420] };
+const ANIM = { site: [2, 620], windmill: [4, 260], campfire: [3, 180], swing: [4, 420] };
 
 // ---------- 島民 ----------
 const R = Math.random, pick = (l) => l[Math.floor(R() * l.length)];
@@ -44,7 +45,7 @@ const WORK = { dawn: ['sip', 'water', 'sweep'], study: ['read', 'write', 'read']
 /** 這個時間牠會做什麼 */
 export function planNow(who, isle, h = +hm().slice(0, 2)) { const owl = who === 'bat'; if (owl ? h >= 9 && h < 18 : h >= 22 || h < 6) return ['sleep']; if (h < 9) return ['sip', 'water', 'idle', 'sit']; if (h === 12) return ['picnic', 'sit']; if (h >= 19) return ['read', 'music', 'sip', 'sit']; if (h >= 17) return ['idle', 'sit', 'water']; return WORK[isle] || WORK.dawn; }
 class Actor {
-  constructor(f, i, n, m) { this.f = f; this.isle = m.isle; this.u = n > 1 ? -0.4 + (0.8 * i) / (n - 1) : 0.05; this.v = 0.12 + (i % 2) * 0.14; this.pose = f.pose || pick(planNow(f.who, m.isle)); this.fix = f.pose; this.t = R() * 2000; this.left = 3000 + R() * 6000; this.dir = 1; this.fx = []; }
+  constructor(f, i, n, m) { this.f = f; this.isle = m.isle; this.u = n > 1 ? -0.4 + (0.8 * i) / (n - 1) : 0.05; this.v = 0.12 + (i % 2) * 0.14; if (f.u != null) { this.u = f.u; this.v = f.v; } this.pose = f.pose || pick(planNow(f.who, m.isle)); this.fix = f.pose; this.t = R() * 2000; this.left = 3000 + R() * 6000; this.dir = 1; this.fx = []; }
   set(p, ms) { this.pose = p; this.t = 0; this.left = ms; this.goal = null; }
   to(u, v, then, ms = 8000) { [u, v] = inside(u, v, 0.8); this.goal = [u, v]; this.then = [then, ms]; this.pose = 'walk'; this.t = 0; this.left = 1e9; }
   pop(kind, color) { this.fx.push({ kind, color, t: 0, dx: 8 + R() * 6 - (R() < 0.5 ? 26 : 0) }); }
@@ -56,7 +57,7 @@ class Actor {
 // ---------- 一座島 ----------
 /**
  * model：world.modelOf 或別人分享來的那一座；edit 時可以拖東西。onFolk(id)、onPlant(id)、onDrop(i, u, v)、onSel(i)
- * act：指定島民做什麼（專注小島用）；scene：另外的時間、季節、天氣
+ * act：指定島民做什麼（專注小島用）；scene：另外的時間、季節、天氣；島民帶 u、v、pose 就固定在那裡做那件事
  */
 export function IsleScene({ model: m, height = 260, edit, sel, onSel, onDrop, onFolk, onPlant, say, still, act, scene = {}, label, api, children }) {
   const box = useRef(), cv = useRef(), S = useRef({ actors: [], drag: null }), [w, setW] = useState(0), [min, setMin] = useState(timeNow());
@@ -64,14 +65,14 @@ export function IsleScene({ model: m, height = 260, edit, sel, onSel, onDrop, on
   // 整座島放得進去為止：窄螢幕寧可矮一點，也不切掉兩邊
   const d = dpr(), k0 = Math.max(1, Math.round((height * d) / IH)), k1 = Math.floor((w * d) / 240), k = w && k1 < k0 && k1 >= k0 * 0.66 ? k1 : k0, W = Math.max(150, Math.ceil((w * d) / k)), o = { season: scene.season || season(), time: scene.time || min, sky: scene.sky || sky(), n: 0 }; o.n = TIMES[o.time].night;
   const s = S.current; s.m = m; s.edit = edit; s.sel = sel; s.o = o; s.W = W; s.k = k;
-  const bk = `${m.isle}${m.size}${m.theme}${o.season}${o.time}${o.sky}${W}`, fk = m.folk.map((f) => f.who + (f.pose || '')).join() + (act || '');
+  const bk = `${m.isle}${m.size}${m.theme}${o.season}${o.time}${o.sky}${W}`, fk = m.folk.map((f) => f.who + (f.pose || '') + (f.u ?? '')).join() + (act || '');
   useEffect(() => { if (!w) return; s.bg = bake(drawIsle({ isle: m.isle, size: m.size, season: o.season, time: o.time, theme: m.theme, sky: o.sky, w: W })); s.cl = [1, 0].map((b) => bake(drawCloud(b, o.time, o.sky))); s.draw?.(); }, [bk, w > 0]);
-  useEffect(() => { const had = s.actors; s.actors = m.folk.map((f, i) => { const g = act ? { ...f, pose: act } : f, a = had.find((x) => x.f.who === f.who && x.isle === m.isle); if (!a) return new Actor(g, i, m.folk.length, m); a.f = g; if (a.fix !== g.pose) { a.fix = g.pose; a.next(m); } return a; }); s.draw?.(); }, [m.isle, fk]);
+  useEffect(() => { const had = s.actors; s.actors = m.folk.map((f, i) => { const g = act ? { ...f, pose: act } : f, a = had.find((x) => x.f.who === f.who && x.isle === m.isle); if (!a) return new Actor(g, i, m.folk.length, m); a.f = g; if (a.fix !== g.pose) { a.fix = g.pose; a.next(m); } if (g.pose && g.u != null) { a.u = g.u; a.v = g.v; } return a; }); s.draw?.(); }, [m.isle, fk]);
   useEffect(() => { for (const a of s.actors) a.f = { ...a.f, hat: m.folk.find((f) => f.who === a.f.who)?.hat }; s.draw?.(); });
   // 場上每一樣東西：腳踩在哪、圖是哪一張。畫和點都用這一份
   const things = () => {
     const { m: q, o: e, W: ww } = s, t = performance.now(), P = (u, v) => spot(q.size, ww, u, v), at = (x) => (s.drag?.i === x.i ? [s.drag.u, s.drag.v] : [x.u, x.v]);
-    const l = q.items.filter((x) => x.id === 'seed' || DECO[x.id]).map((x) => { const [a, b] = P(...at(x)), n = ANIM[x.id]; return { x, a, b, z: DECO[x.id]?.flat ? b - 40 : b, c: x.id === 'seed' ? plantPic(x.plant, x.stage, x.color, e.n) : decoPic(x, e, n && !still && !reduced.peek() ? Math.floor(t / n[1]) % n[0] : 0) }; });
+    const l = q.items.filter((x) => x.id === 'seed' || x.id === 'site' || DECO[x.id]).map((x) => { const [a, b] = P(...at(x)), n = ANIM[x.id]; return { x, a, b, z: DECO[x.id]?.flat ? b - 40 : b, c: x.id === 'seed' ? plantPic(x.plant, x.stage, x.color, e.n) : (x.id === 'site' ? sitePic : decoPic)(x, e, n && !still && !reduced.peek() ? Math.floor(t / n[1]) % n[0] : 0) }; });
     for (const x of q.plants) { const [a, b] = P(...at(x)); l.push({ x, a, b, z: b, c: plantPic(x.kind, x.stage, x.color || '#F3B2B2', e.n), plant: 1 }); }
     for (const x of s.actors) { const [a, b] = P(x.u, x.v); l.push({ who: x, a, b, z: b + 0.5, c: folkPic(x.f, x.pose, x.i, e.n) }); } return l.sort((x, y) => x.z - y.z);
   };

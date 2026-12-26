@@ -353,9 +353,9 @@ export default defineModule({
 
 **介面語言**：原文是繁體；簡體由主站 `yw-hans.js` 轉；英、日、韓查 `lang/`，一行一句 `繁中|English|日本語|한국어`，`{n}` 是數字、`{0}` 是任何字。新增介面文字時要一起補四欄（`tools/chizu-test/lang.test.mjs` 會檢查格式）。英文比中文長：按鈕列、標題要能換行或左右滑，不要寫死寬度。
 
-## 7¾. 有自己世界的模組：Mofutopia、習慣島
+## 7¾. 有自己世界的模組：Mofutopia、習慣島、專注小島
 
-外框用 `shell/studio.mjs` 的 `useStudio(WORLD)`：進去換成自己的導航與配色（`html[data-studio="…"]`），離開就回到原本的主題。像素畫在 `pixel/`，全部是純函式：`grid.mjs` 底、`pet.mjs` 寵物、`room.mjs` 寵物屋、`isle.mjs` 島、`deco.mjs` 佈置和植物、`folk.mjs` 島民。規格寫在 `grid.mjs` 開頭，加新的圖照著走；畫面只用整數倍放大。
+外框用 `shell/studio.mjs` 的 `useStudio(WORLD)`：進去換成自己的導航與配色（`html[data-studio="…"]`），離開就回到原本的主題。像素畫在 `pixel/`，全部是純函式：`grid.mjs` 底、`pet.mjs` 寵物、`room.mjs` 寵物屋、`isle.mjs` 島、`deco.mjs` 佈置和植物、`folk.mjs` 島民、`scenes.mjs` 專注場景（名稱另放 `scene-names.mjs`，啟動時不必載入畫圖的程式）。規格寫在 `grid.mjs` 開頭，加新的圖照著走；畫面只用整數倍放大。
 
 習慣島（`modules/habits/`）
 - `data.mjs` 規則、`world.mjs` 島嶼與養成、`scene.mjs` 畫面、其他檔案一頁一份。別的模組直接用 `logs[日期] >= target` 判斷「做到」，這個約定不能變。
@@ -363,6 +363,11 @@ export default defineModule({
 - 不倒退：島的大小、等級、島民記在 `isle`、`folk` 物件裡只增不減；沒做到、休息、沒登入都不扣東西。新增規則時這條最優先。
 - 葉幣在 `core/leaf.mjs`：同一個 key 只給一次，取消打勾就收回。和虹幣、真的錢分開。
 - 參觀與一起養是交換代碼（`code.mjs`），不經過伺服器。讀進來的每一欄都要過 `visit.mjs`／`together.mjs` 的檢查；代碼不放習慣名稱。
+
+專注小島（`modules/focus/`）
+- `clock.mjs` 是唯一的計時器，狀態只有 `settings` 的 `focus.now` 一份，畫面用 `useTicking` 重畫；`acts.mjs` 活動類型與十二種方式、`begin.mjs` 開始前的選擇、`pay.mjs` 葉幣與建材、`yard.mjs` 工地、`split.mjs` 沒有模型時的拆段、`synth.mjs` 即時合成的環境音，其他檔案一頁一份。
+- 提早停照實際分鐘數記錄與給建材，蓋到一半的不倒退；補記的也算，改長度就重算，刪掉就收回。
+- 自習室照時鐘算進度（`hall-time.mjs` 純函式），座位卡與邀請碼用 `FOCUSISLAND` 代碼交換。沒有伺服器，所以不顯示「幾人在線」這類說不準的話。
 
 Mofutopia（`modules/pets/`）：體重、用藥、療程只記錄和提醒，不判斷健康與否、不改劑量；沒記的顯示「未記錄」。
 

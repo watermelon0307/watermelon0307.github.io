@@ -1,5 +1,7 @@
-// 分享用的一段字：島嶼參觀、一起養。內容自己看得到、只放要給的東西；讀進來時每一欄都重新檢查。
+// 分享用的一段字：島嶼參觀、一起養、自習室。內容自己看得到、只放要給的東西；讀進來時每一欄都重新檢查。
 const enc = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), dec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
-export const toCode = (type, o) => `HABITOPIA-${type}.${enc(JSON.stringify(o))}`;
+export const toCode = (type, o, app = 'HABITOPIA') => `${app}-${type}.${enc(JSON.stringify(o))}`;
+/** 自習室用的：回傳 { type, o }，哪一種代碼讓呼叫的人自己看 */
+export function openCode(text, app) { const m = new RegExp(app + '-(\\w+)\\.([\\w-]+)').exec(String(text || '').replace(/\s+/g, '')); if (!m) throw new Error('這不是自習室的代碼'); if (m[2].length > 60000) throw new Error('代碼太長了'); try { const o = JSON.parse(dec(m[2])); if (o && typeof o === 'object') return { type: m[1], o }; } catch { /* 下面一起說 */ } throw new Error('代碼不完整，請對方再複製一次'); }
 export function fromCode(text, type) { const m = /HABITOPIA-(\w+)\.([\w-]+)/.exec(String(text || '').replace(/\s+/g, '')); if (!m) throw new Error('這不是習慣島的代碼'); if (m[1] !== type) throw new Error(m[1] === 'ISLE' ? '這是參觀用的代碼' : '這是一起養的代碼'); if (m[2].length > 60000) throw new Error('代碼太長了'); try { const o = JSON.parse(dec(m[2])); if (o && typeof o === 'object') return o; } catch { /* 下面一起說 */ } throw new Error('代碼不完整，請對方再複製一次'); }
 export const num = (v, a, b, d = 0) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d), str = (v, n = 20) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').slice(0, n), hex = (v, d = '#F3B2B2') => (/^#[0-9a-f]{6}$/i.test(v) ? v : d), date = (v) => /^\d{4}-\d\d-\d\d$/.test(v);
