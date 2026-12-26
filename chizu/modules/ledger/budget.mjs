@@ -5,6 +5,7 @@ import * as L from './data.mjs';
 import { Bar, CatIcon, budgetSay } from './parts.mjs';
 import { Pad } from './form.mjs';
 import { solve, press, pretty, tidy } from './calc.mjs';
+import { Funds } from './funds.mjs';
 
 export const openBudget = (cat) => sheet(({ close }) => html`<${Edit} cat=${cat} close=${close} />`, { title: cat === 'all' ? '整個月的預算' : `${L.catOf(cat).name}的預算`, icon: cat === 'all' ? 'wallet' : L.catOf(cat).icon, size: 's', center: true }).done;
 function Edit({ cat, close }) {
@@ -17,8 +18,8 @@ function Edit({ cat, close }) {
 }
 export function Budget({ m }) {
   const all = L.budgetOf('all', m), map = L.budgets(), list = L.cats('out').filter((c) => map.has(c.id)).map((c) => ({ c, b: L.budgetOf(c.id, m) })).sort((a, b) => b.b.used / b.b.amount - a.b.used / a.b.amount), rest = L.cats('out').filter((c) => !map.has(c.id)), given = list.reduce((n, x) => n + x.b.amount, 0), add = (e) => menu(e.currentTarget, rest.map((c) => ({ label: c.name, icon: c.icon, run: () => openBudget(c.id) })), { title: '哪一類' });
-  if (!all && !list.length) return html`<${Empty} face="empty" icon="wallet" title="還沒有設預算" text="設一個整個月的數字，芝芝幫你看還剩多少。" action=${html`<${Btn} kind="primary" onClick=${() => openBudget('all')}>設預算</${Btn}>`} />`;
+  if (!all && !list.length) return html`<div class="le-bud"><${Empty} small icon="wallet" title="還沒有設預算" text="設一個整個月的數字，芝芝幫你看還剩多少。" action=${html`<${Btn} kind="primary" onClick=${() => openBudget('all')}>設預算</${Btn}>`} /><${Funds} /></div>`;
   return html`<div class="le-bud"><button type="button" class="le-bud-all" onClick=${() => openBudget('all')}>${all ? html`<p>${all.over ? '這個月超過' : '這個月還剩'}</p><b class=${all.over ? 'is-neg' : ''}>${L.fmt(Math.abs(all.left))}</b><${Bar} b=${all} /><footer><span>用了 ${L.fmt(all.used)}</span><span>${all.day ? `一天約 ${L.fmt(Math.floor(all.day))}` : ''}</span><span>預算 ${L.fmt(all.amount)}</span></footer>` : html`<span class="le-bud-0"><${Icon} n="plus" />加整個月的預算</span>`}</button>
     ${all && given > all.amount && html`<p class="cz-dim">各類加起來 ${L.fmt(given)}，比整個月的多。</p>`}
-    <section class="le-card is-list"><header><h2>各類</h2>${rest.length > 0 && html`<${Btn} size="s" kind="plain" icon="plus" onClick=${add}>加一類</${Btn}>`}</header>${list.map(({ c, b }) => html`<button type="button" class="le-bl" key=${c.id} onClick=${() => openBudget(c.id)}><${CatIcon} c=${c} /><span><b>${c.name}</b><em class=${b.over ? 'is-neg' : ''}>${L.fmt(b.used)}<small> / ${L.fmt(b.amount)}</small></em><${Bar} b=${b} thin /><small>${budgetSay(b)}</small></span></button>`)}${!list.length && html`<p class="cz-dim">也可以替常花的幾類各設一個，例如餐飲。</p>`}</section></div>`;
+    <section class="le-card is-list"><header><h2>各類</h2>${rest.length > 0 && html`<${Btn} size="s" kind="plain" icon="plus" onClick=${add}>加一類</${Btn}>`}</header>${list.map(({ c, b }) => html`<button type="button" class="le-bl" key=${c.id} onClick=${() => openBudget(c.id)}><${CatIcon} c=${c} /><span><b>${c.name}</b><em class=${b.over ? 'is-neg' : ''}>${L.fmt(b.used)}<small> / ${L.fmt(b.amount)}</small></em><${Bar} b=${b} thin /><small>${budgetSay(b)}</small></span></button>`)}${!list.length && html`<p class="cz-dim">也可以替常花的幾類各設一個，例如餐飲。</p>`}</section><${Funds} /></div>`;
 }

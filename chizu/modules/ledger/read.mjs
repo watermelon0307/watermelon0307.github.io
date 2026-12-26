@@ -46,3 +46,19 @@ export function ask(text) {
   const range = /上個?月/.test(t) ? 'last' : /今天|今日/.test(t) ? 'today' : /昨天/.test(t) ? 'yesterday' : /(?:這|本)週|這星期/.test(t) ? 'week' : /今年|這一年/.test(t) ? 'year' : 'month', type = /收入|賺/.test(t) ? 'in' : 'out', c = [...cats(type)].sort((a, b) => b.name.length - a.name.length).find((x) => x.id !== 'other' && t.includes(x.name)) || cats(type).find((x) => x.id === guessCat(t, type));
   return { range, type, ...(c && { category: c.id }) };
 }
+// ── 一次好幾筆 ── 「早餐 65、咖啡 80，昨天計程車 230 刷卡」。記帳頁自己的輸入框用，所以比聊天裡寬鬆：有名稱有數字就算一筆
+const SHOPS = '全聯 家樂福 好市多 大潤發 愛買 美廉社 全家 萊爾富 小七 7-11 統一超商 OK超商 屈臣氏 康是美 寶雅 大創 星巴克 路易莎 cama 麥當勞 肯德基 摩斯 必勝客 達美樂 八方雲集 壽司郎 藏壽司 鼎泰豐 誠品 博客來 蝦皮 momo PChome IKEA 宜家 無印良品 UNIQLO NET 燦坤 全國電子 中油 台塑 高鐵 台鐵 foodpanda UberEats Uber'.split(' ');
+export function shopIn(t) { const low = String(t).toLowerCase(), hit = SHOPS.filter((s) => low.includes(s.toLowerCase())).sort((a, b) => b.length - a.length)[0]; if (hit) return hit; return /(?:在|去)([\u4e00-\u9fffA-Za-z0-9]{2,10}?)(?:買|吃|喝|花|付|刷|看)/.exec(t)?.[1] || ''; }
+const NUM = /(?:nt\$|\$|＄)?\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\s*(?:塊錢|塊|元|圓|日圓|日幣|美元|美金|歐元|韓元)?/gi;
+const cut = (s) => { // 「早餐 65 咖啡 80」中間沒有標點：在每個金額後面切開
+  const at = []; let m; NUM.lastIndex = 0; while ((m = NUM.exec(s))) { const end = m.index + m[0].length; if (!UNIT.test(s.slice(end)) && !/[\d/:.\-]$/.test(s.slice(0, m.index).trimEnd().slice(-1) === '$' ? '' : s.slice(0, m.index).slice(-1))) at.push(end); } if (at.length < 2) return [s]; const out = []; let i = 0; at.forEach((e, k) => { const tail = /^\s*(?:用|刷)?(?:信用卡|刷卡|付現|現金)/.exec(s.slice(e)); const end = k === at.length - 1 ? s.length : e + (tail?.[0].length || 0); out.push(s.slice(i, end)); i = end; }); return out.filter((x) => x.trim());
+};
+/** → [{ type, title, amount, currency?, category, account, to?, date, shop }]；一筆都看不出來回空陣列 */
+export function readMany(text) {
+  const parts = String(text || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').split(/[\n，,、；;。！!]+|然後|還有|另外|以及/).flatMap((x) => cut(x.trim())).map((x) => x.trim()).filter(Boolean), out = [], all = accountsIn(text); let day = null, every = null;
+  for (const p of parts) {
+    const said = DATES.some(([r]) => r.test(p)) || MD.test(p); if (said) day = dayIn(p); if (!/\d|[一二兩三四五六七八九]?[十百千萬]/.test(p)) { const a = accountsIn(p)[0]; if (a && /都|全部|用|刷/.test(p)) every = a.a.id; continue; }
+    let r = read(p); if (!r) { const s = sum(p) || (() => { const m = /(\d+(?:\.\d{1,2})?)\s*$/.exec(p); return m && !UNIT.test(p.slice(m.index + m[1].length)) ? { value: +m[1], currency: null, span: [m.index, p.length] } : null; })(); if (!s || !(s.value > 0) || s.value > 1e9 || /[？?]/.test(p)) continue; const type = GOT.test(p) || /^\s*[+＋]/.test(p) ? 'in' : 'out', title = (p.slice(0, s.span[0]) + ' ' + p.slice(s.span[1])).replace(/大前天|前天|昨天|今天|昨晚|今晚|今早|剛剛|剛才/g, ' ').replace(MD, ' ').replace(/塊錢|塊|元|\$/g, ' ').replace(/^\s*[+＋]/, '').replace(/\s+/g, ' ').trim(); r = { type, title: title.slice(0, 40), amount: s.value, ...(s.currency && s.currency !== base() && { currency: s.currency }), category: guessCat(title, type), account: accountsIn(p)[0]?.a.id || null, date: dayIn(p) }; }
+    const { sure, ...e } = r, shop = e.type === 'out' ? shopIn(p) : ''; if (!said && day) e.date = day; if (shop) { e.shop = shop; const rest = (e.title || '').replace(shop, '').replace(/^(?:在|去|買|的)+/, '').trim(); if (rest.length > 1) e.title = rest; } out.push(e);
+  } if (every) for (const e of out) if (!e.account && e.type !== 'move') e.account = every; return out.length > 1 && all.length === 1 && /都|全部/.test(text) ? out.map((e) => ({ ...e, account: e.account || all[0].a.id })) : out;
+}

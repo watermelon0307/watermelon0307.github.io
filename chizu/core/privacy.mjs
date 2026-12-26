@@ -9,7 +9,7 @@ export const AREAS = [
   { id: 'mind', name: '個人記憶', icon: 'brain', read: 'allow', write: 'allow', each: true, kinds: [], mods: [], tools: ['remember'] },
   { id: 'health', name: '健康紀錄', icon: 'heart-pulse', read: 'off', write: 'off', secret: true, kinds: ['health', 'med', 'mood', 'cycle'], mods: ['health', 'mood'] },
   { id: 'pets', name: '寵物紀錄', icon: 'paw-print', read: 'off', write: 'off', secret: true, kinds: ['pet', 'petlog', 'petplan', 'petfood', 'petreport', 'petmoment', 'petdevice'], mods: ['pets'] },
-  { id: 'money', name: '財務紀錄', icon: 'wallet', read: 'off', write: 'off', secret: true, kinds: ['expense', 'account', 'budget', 'sub', 'receipt'], mods: ['ledger', 'subs', 'receipts'] }
+  { id: 'money', name: '財務紀錄', icon: 'wallet', read: 'off', write: 'off', secret: true, kinds: ['expense', 'account', 'budget', 'sub', 'fund', 'lbook', 'receipt'], mods: ['ledger', 'subs', 'receipts'] }
 ];
 const BY = new Map(AREAS.map((a) => [a.id, a])), KIND = new Map(AREAS.flatMap((a) => a.kinds.map((k) => [k, a]))), MOD = new Map(AREAS.flatMap((a) => a.mods.map((m) => [m, a]))), TOOL = new Map(AREAS.flatMap((a) => (a.tools || []).map((t) => [t, a])));
 export const areaOf = (id) => BY.get(id) || null;

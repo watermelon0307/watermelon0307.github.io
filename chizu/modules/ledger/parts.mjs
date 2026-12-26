@@ -5,21 +5,26 @@ import { titleOf } from '../../core/registry.mjs';
 import { Icon, IconBtn, Btn, menu, popover, usePress, toast, cx } from '../../core/ui.mjs';
 import * as L from './data.mjs';
 import { openEntry } from './form.mjs';
+import { splitSay, openRefund } from './share.mjs';
+import { bookOf } from './split.mjs';
 
 export const CatIcon = ({ c, size }) => html`<span class=${cx('le-ci', 't-' + c.tint, size && 'sz-' + size)} aria-hidden="true"><${Icon} n=${c.icon} /></span>`;
 const MOVE = { icon: 'arrow-right', tint: 'gray', name: '轉帳' };
-export const iconFor = (e) => (e.type === 'move' ? MOVE : L.catOf(e.category, e.type));
-export const Amount = ({ e }) => { const cur = e.currency || L.base(), v = cur === L.base() ? null : L.inBase(e); return html`<span class=${cx('le-a', 'is-' + e.type)}><b>${e.type === 'in' ? '+' : ''}${L.fmt(e.amount, cur)}</b>${v != null ? html`<small>${L.fmt(v)}</small>` : cur !== L.base() && html`<small>沒有匯率</small>`}</span>`; };
+export const iconFor = (e) => (e.settle ? { icon: 'hand-coins', tint: 'gray', name: '還錢' } : e.adjust ? { icon: 'check-circle', tint: 'gray', name: '對帳調整' } : e.type === 'move' ? MOVE : e.refundOf ? { ...L.catOf(e.category, 'out'), icon: 'undo-2' } : L.catOf(e.category, e.type));
+// 分帳的：清單上寫自己那一份，下面小字寫整筆多少；在帳本裡看的是整筆
+export const Amount = ({ e, whole }) => { const cur = e.currency || L.base(), me = whole || !e.split ? e.amount : L.mine(e), v = cur === L.base() ? null : L.toBase(e, me), under = me !== e.amount ? `共 ${L.fmt(e.amount, cur)}` : v != null ? L.fmt(v) : cur !== L.base() && !L.isPoint(cur) ? '沒有匯率' : ''; return html`<span class=${cx('le-a', 'is-' + e.type)}><b>${e.type === 'in' ? '+' : ''}${L.fmt(me, cur)}</b>${under && html`<small>${under}</small>`}</span>`; };
 
 export const entryMenu = (e) => [
   { label: '改', icon: 'pencil-simple', run: () => openEntry({ id: e.id }) },
-  { label: '今天再記一筆', icon: 'copy', run: () => { const { type, amount, currency, rate, category, account, to, title, note, projectId } = e; L.save({ type, amount, currency, rate, category, account, to, title, note, projectId, date: today() }); toast(`再記一筆「${L.nameOf(e)}」`, { undo: true, icon: 'check-circle' }); } },
-  !e.fixId && { label: '變成固定收支', icon: 'repeat', run: () => import('./fixed.mjs').then((m) => m.openSub(null, { type: e.type, amount: e.amount, currency: e.currency, category: e.category, account: e.account, to: e.to, title: e.title, start: e.date })) },
+  !e.settle && !e.refundOf && !e.adjust && { label: '今天再記一筆', icon: 'copy', run: () => { const { type, amount, currency, rate, category, account, to, title, note, projectId, shop, tags, need, split, payer, bookId } = e; L.save({ type, amount, currency, rate, category, account, to, title, note, projectId, shop, tags, need, split, payer, bookId, date: today() }); toast(`再記一筆「${L.nameOf(e)}」`, { undo: true, icon: 'check-circle' }); } },
+  e.type === 'out' && L.refunded(e.id) < e.amount && { label: '退款', icon: 'undo-2', run: () => openRefund(e) },
+  !e.fixId && !e.settle && !e.refundOf && !e.adjust && !e.bookId && { label: '變成固定收支', icon: 'repeat', run: () => import('./fixed.mjs').then((m) => m.openSub(null, { type: e.type, amount: e.amount, currency: e.currency, category: e.category, account: e.account, to: e.to, title: e.title, start: e.date })) },
   '-', { label: '刪除', icon: 'trash', danger: true, run: () => { L.drop(e); toast(`刪除「${L.nameOf(e)}」`, { undo: true, icon: 'trash' }); } }
 ].filter(Boolean);
-export function Entry({ e, day }) {
-  const c = iconFor(e), press = usePress((at) => menu(at, entryMenu(e), { title: L.nameOf(e) }), () => openEntry({ id: e.id })), a = L.accOf(e.account), b = L.accOf(e.to), sub = [day && `${+e.date.slice(5, 7)}/${+e.date.slice(8)}`, e.type === 'move' ? [a && titleOf(a), b && titleOf(b)].filter(Boolean).join(' → ') : [e.title && c.name, a && titleOf(a)].filter(Boolean).join('・'), e.note].filter(Boolean).join('・');
-  return html`<button type="button" class="le-row" ...${press}><${CatIcon} c=${c} /><span class="le-row-t"><b>${L.nameOf(e)}</b>${sub && html`<small>${sub}</small>`}</span>${(e.receipt || e.fixId) && html`<${Icon} n=${e.receipt ? 'paperclip' : 'repeat'} />`}<${Amount} e=${e} /></button>`;
+export function Entry({ e, day, book }) {
+  if (book && book.role === 'view') return html`<div class="le-row is-still"><${CatIcon} c=${iconFor(e)} /><span class="le-row-t"><b>${L.nameOf(e)}</b><small>${[e.split && splitSay(e), e.note].filter(Boolean).join('・')}</small></span><${Amount} e=${e} whole /></div>`;
+  const c = iconFor(e), press = usePress((at) => menu(at, entryMenu(e), { title: L.nameOf(e) }), () => openEntry({ id: e.id })), a = L.accOf(e.account), b = L.accOf(e.to), sub = [day && `${+e.date.slice(5, 7)}/${+e.date.slice(8)}`, e.type === 'move' ? (a && b ? `${titleOf(a)} → ${titleOf(b)}` : a ? titleOf(a) : b ? titleOf(b) : '') : [!book && e.bookId && bookOf(e.bookId) && titleOf(bookOf(e.bookId)), e.title && c.name, e.shop, !e.split && a && titleOf(a)].filter(Boolean).join('・'), e.split && splitSay(e), ...(e.tags || []).slice(0, 3).map((x) => '#' + x), e.note].filter(Boolean).join('・'), gone = e.type === 'out' ? L.refunded(e.id) : 0;
+  return html`<button type="button" class="le-row" ...${press}><${CatIcon} c=${c} /><span class="le-row-t"><b>${L.nameOf(e)}</b>${sub && html`<small>${sub}</small>`}</span>${gone > 0 && html`<span class="le-tagb">${gone >= e.amount ? '全退' : '退一部分'}</span>`}${(e.receipt || e.invoice || e.fixId) && html`<${Icon} n=${e.receipt ? 'paperclip' : e.invoice ? 'receipt' : 'repeat'} />`}<${Amount} e=${e} whole=${!!book} /></button>`;
 }
 
 /** 月份切換：左右一個月，點名稱挑別的月份 */
