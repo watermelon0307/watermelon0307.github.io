@@ -7,7 +7,7 @@ import { fmtDate } from './day.mjs';
 import { blobs, useBlobUrl } from '../../core/blobs.mjs';
 import { saveImage } from '../../core/image.mjs';
 import { useRecorder } from '../../editor/blocks/play.mjs';
-import { Btn, IconBtn, Icon, Img, Input, Area, Field, Seg, Select, DateField, Empty, sheet, confirm, toast, pickFiles, lightbox, menu, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Img, Input, Area, Field, Seg, DateField, Empty, sheet, confirm, toast, pickFiles, lightbox, menu, cx } from '../../core/ui.mjs';
 import * as D from './data.mjs';
 import { Frame, dayText } from './ui.mjs';
 import { PetBody, dressed } from './scene.mjs';
@@ -74,4 +74,3 @@ function openInk(old) {
     return html`<div class="mf-form"><canvas ref=${r} width="1200" height="900" class="mf-pad" aria-label="手寫板" onPointerDown=${(e) => { e.currentTarget.setPointerCapture(e.pointerId); st.current.lines.push((st.current.cur = { c, p: [at(e)] })); draw(); }} onPointerMove=${(e) => { if (!st.current.cur) return; for (const y of e.getCoalescedEvents?.() || [e]) st.current.cur.p.push(at(y)); draw(); }} onPointerUp=${() => { st.current.cur = null; tick(n + 1); }} /><div class="mf-inkb">${INKS.map((x) => html`<button type="button" key=${x} aria-label="筆的顏色" aria-pressed=${c === x} class=${c === x ? 'is-on' : ''} style=${{ '--c': x }} onClick=${() => setC(x)} />`)}<span class="sp" /><${IconBtn} n="arrow-counter-clockwise" label="上一筆" disabled=${!st.current.lines.length} onClick=${() => { st.current.lines.pop(); draw(); tick(n + 1); }} /><${IconBtn} n="trash" label="清掉" onClick=${() => { st.current.lines = []; st.current.img = null; draw(); tick(n + 1); }} /></div><footer class="mf-form-f"><span class="sp" /><${Btn} kind="primary" onClick=${() => { if (!st.current.lines.length && !st.current.img) { out = null; close(); return; } r.current.toBlob(async (b) => { out = await blobs.put(b, { name: '手寫.png' }); close(); }, 'image/png'); }}>貼上</${Btn}></footer></div>`;
   }, { title: '手寫', icon: 'pen-tool', size: 'm' }).done.then(() => ok(out)); });
 }
-void Select;

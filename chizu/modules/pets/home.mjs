@@ -1,10 +1,11 @@
 // 寵物屋（Mofu Home）：小屋、三個數字、今天要做的、快到的。其他的都收進別頁，這裡保持簡單。
-import { html, useState } from '../../core/lib.mjs';
+import { html } from '../../core/lib.mjs';
+import { active } from '../../core/lang.mjs';
 import { usePane } from '../../core/router.mjs';
-import { today, fmtShort, diffDays, hm } from '../../core/time.mjs';
+import { today, fmtShort, diffDays } from '../../core/time.mjs';
 import { fmtDate } from './day.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Btn, IconBtn, Icon, Img, Toggle, toast, lightbox, menu, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Img, toast, lightbox, menu, cx } from '../../core/ui.mjs';
 import { SPECIES } from '../../pixel/kinds.mjs';
 import * as D from './data.mjs';
 import { Frame, Stat, TypeIc, wText, leftText, motto } from './ui.mjs';
@@ -44,7 +45,7 @@ export function Today({ pet: p, due = D.dueOn(p.id), title = '今日照護' }) {
     <div class="mf-fast" role="group" aria-label="快速記一筆">${['feed', 'water', 'weight', 'toilet'].map((t) => html`<button type="button" key=${t} onClick=${() => (t === 'water' ? quick(p.id, 'water') : openRecord({ petId: p.id, type: t }))}><${TypeIc} type=${t} /><span>${t === 'water' ? '換水' : D.TYPE[t].name}</span></button>`)}<button type="button" onClick=${() => openRecord({ petId: p.id })}><span class="mf-ic"><${Icon} n="dots-three" /></span><span>更多</span></button></div></section>`;
 }
 export function Due({ x, pet, who }) {
-  const { plan: a, state: s, log: l } = x, done = s === 'done', tag = { check: '待確認', skip: '這次不做', wait: '' }[s] || '', late = s === 'check' && x.date < today();
+  const { plan: a, state: s, log: l } = x, done = s === 'done', tag = { check: active ? '照護待確認' : '待確認', skip: '這次不做', wait: '' }[s] || '', late = s === 'check' && x.date < today();
   const flip = async () => { if (l) { D.unfinish(x); return; } if (['vaccine', 'wormin', 'wormout', 'visit', 'checkup', 'groom'].includes(a.type)) { const { openFinish } = await import('./forms.mjs'); return openFinish(x); } const r = D.finish(x); if (r.had) toast(`${r.log.by} ${r.log.time || ''} 已經做過了`, { icon: 'check' }); else { did(pet.id, a.type); toast(`${a.title}，記好了`, { undo: true, icon: 'check' }); } };
   return html`<li class=${cx('is-' + s)}><button type="button" role="checkbox" aria-checked=${done} aria-label=${`${a.title}${x.time ? ' ' + x.time : ''}`} class="mf-ck" onClick=${flip}><${Icon} n=${s === 'skip' ? 'minus' : 'check'} /></button><button type="button" class="mf-due-t" onClick=${() => openPlan({ id: a.id })} onContextMenu=${(e) => { e.preventDefault(); act(e, x); }}><b>${a.title}${a.dose && html`<i>${a.dose}</i>`}</b><small>${late ? leftText(x.date) : x.time || '今天'}${done && l?.time && l.time !== x.time ? `・${l.time} 完成` : ''}${done && who && l?.by ? `・${l.by}` : ''}${!done && a.who ? `・交給${a.who}` : ''}</small></button>${tag && html`<em>${tag}</em>`}<${IconBtn} n="dots-three-vertical" size="s" label="更多" onClick=${(e) => act(e, x)} /></li>`;
 }

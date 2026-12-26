@@ -1,6 +1,6 @@
 /* 我的 → 桌面與捷徑：挑捷徑（和主畫面「＋」同一個挑選格）、主畫面頂端兩顆按鈕、應用排列、恢復預設
    改排版一律交給開著的主畫面（Home 的 deskApply／deskReset），畫面和存檔才會是同一份。 */
-import { T as D, picker, count, button, el } from '../desk/picker.mjs';
+import { T as D, picker, packTip, count, button, el } from '../desk/picker.mjs';
 
 /** 主畫面一直在最底層，從外殼找得到；單獨開這一頁就沒有 */
 function home(ctx) {
@@ -53,6 +53,7 @@ export function mount(host, ctx) {
   const quiet = { W: { toast() {} }, H, T };
   const on = () => { const I = home(quiet); return M.ids(I ? I.state : M.stored() || { L: { pages: [], dock: [] }, F: {}, lib: [] }); };
   const pick = picker(card, on(), (add, del) => { note.textContent = count(add, del); go.disabled = !(add.length + del.length); });
+  packTip(pick.box);
   note.textContent = count([], []); go.disabled = true;
   foot.append(note, go); card.append(foot);
   sync = () => pick.sync(on());

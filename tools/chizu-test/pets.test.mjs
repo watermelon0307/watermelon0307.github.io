@@ -8,7 +8,12 @@ import { erase } from '../../chizu/modules/pets/cutout-core.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 T('像素：每種動物、每個動作都畫得出來，只有不透明或全透明', () => { for (const species of Object.keys(SPECIES)) for (const [pose, P] of Object.entries(POSES)) for (let i = 0; i < P.n; i++) { const g = drawPet({ species }, pose, i); assert.equal(g.w, SIZE); assert.equal(g.h, SIZE); assert.ok([...g.m].filter(Boolean).length > 60, `${species} ${pose} ${i}`); } });
-T('去背：從四邊往內擦掉相近的顏色，中間的主角留著', () => { const w = 20, h = 20, data = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) { const x = i % w, y = (i / w) | 0, on = x > 5 && x < 14 && y > 5 && y < 14; data.set(on ? [220, 150, 60, 255] : [240, 240, 240 + (x % 3), 255], i * 4); } const m = erase({ data, width: w, height: h }, 14); assert.equal(m[0], 0); assert.equal(m[10 * w + 10], 1); assert.equal(m.reduce((a, b) => a + b, 0), 64); });
+T('去背：背景有漸層和雜訊、邊緣是柔的，擦完主角還在、背景乾淨', () => {
+  const w = 240, h = 240, data = new Uint8ClampedArray(w * h * 4), on = new Uint8Array(w * h); let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, s = Math.min(Math.hypot((x - 120) / 58, (y - 175) / 70), Math.hypot((x - 120) / 38, (y - 88) / 38)), k = Math.max(0, Math.min(1, (1 - s) * 11 + 0.5)), v = (rnd() - 0.5) * 8; on[i] = s < 1 ? 1 : 0; data.set([[207, 209], [224, 138], [234, 74]].map(([a, b]) => { const c = a - (y / h) * 16; return c + (b - c) * k + v; }).concat(255), i * 4); }
+  const m = erase({ data, width: w, height: h }, 20); let both = 0, any = 0; for (let i = 0; i < m.length; i++) { both += m[i] & on[i]; any += m[i] | on[i]; }
+  assert.equal(m[0], 0); assert.equal(m[88 * w + 120], 1); assert.ok(both / any > 0.93, '和主角重疊 ' + (both / any).toFixed(3)); assert.equal(erase({ data: new Uint8ClampedArray(400).fill(200), width: 10, height: 10 }, 20).reduce((a, b) => a + b, 0), 0, '整張一樣就全部是背景');
+});
 
 const MODS = { S: 'core/store.mjs', D: 'modules/pets/data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', G: 'core/settings.mjs', X: 'modules/pets/tools.mjs', Q: 'core/search.mjs', F: 'modules/pets/family.mjs', A: 'core/agenda.mjs', V: 'core/leaf.mjs' };
 await withBrowser(async ({ open }) => {

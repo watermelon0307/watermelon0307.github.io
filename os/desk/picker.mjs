@@ -88,6 +88,18 @@ export function picker(host, on, change) {
 }
 /** 「已選擇 2 個，移除 1 個」 */
 export const count = (add, del) => T('n', { n: add.length }) + (del.length ? T('comma') + T('rm', { n: del.length }) : '')
+
+/** 組合包還沒取得：說一聲在哪裡拿（裡面的 App 這時候挑不到）。before＝離開前要先做的事 */
+export function packTip(box, before) {
+  const D = window.WarmthDesk, got = D.got()
+  for (const k of Object.keys(D.PACKS)) {
+    if (D.PACKS[k].every((id) => got.includes(id))) continue
+    const row = el('div', 'dk-tip dk-pack')
+    row.append(el('span', '', T('pack.tip')), button('dk-link', T('pack.go'), () => { before?.(); window.WOS.go('Market.html#' + k) }))
+    box.append(row)
+  }
+}
+
 /** 下方的一行提示，可以帶一顆按鈕（復原） */
 export function snack(text, label, run, ms) {
   css()

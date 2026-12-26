@@ -66,3 +66,4 @@ export function defineCoreKinds() {
     { kind: 'leaf', name: '葉子', icon: 'leaf', color: 'matcha', linkable: false, noSearch: true, when: () => null, route: () => '#/habits', defaults: { n: 0, from: '', date: null } }
   ].forEach((k) => defineKind({ shared: true, ...k }));
 }
+defineCoreKinds();

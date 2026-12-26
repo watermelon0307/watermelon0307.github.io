@@ -8,7 +8,7 @@ import { entry, entries, hubOf } from '../../core/entries.mjs';
 
 const START = [
   { id: 'daily', name: '常用工具', items: ['tasks', 'calendar', 'notes', 'projects', 'inbox', 'sticky', 'board', 'database'] },
-  { id: 'life', name: '生活與健康', items: ['health', 'journal', 'habits', 'focus', 'ledger', 'goals', 'eat', 'mascot'] },
+  { id: 'life', name: '生活與健康', items: ['health', 'journal', 'habits', 'focus', 'ledger', 'goals', 'eat', 'pets', 'mascot'] },
   { id: 'smart', name: '智能工具', items: ['h:ai', 'flow', 'genesis', 'h:shop'] },
   { id: 'system', name: '系統工具', items: ['h:look', 'h:data', 'dev', 'settings', 'spaces'] }
 ];

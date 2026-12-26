@@ -1,5 +1,6 @@
 // Mofutopia 共用的外框：自己的導航、寵物切換、紀錄圖示、體重單位。
 import { html } from '../../core/lib.mjs';
+import { unit as unitOf } from '../../core/lang.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, fmtRelDay, diffDays } from '../../core/time.mjs';
@@ -43,9 +44,9 @@ export const wText = (p, kg) => (kg == null ? '' : inGram(p) ? `${Math.round(kg 
 export const wNum = (p, kg) => (inGram(p) ? Math.round(kg * 1000) : +(+kg).toFixed(2));
 export const wKg = (p, v) => (inGram(p) ? +(v / 1000).toFixed(4) : +(+v).toFixed(3));
 
-export const leftText = (d) => { const n = diffDays(today(), d); return n < 0 ? `過了 ${-n} 天` : n === 0 ? '今天' : n === 1 ? '明天' : `還有 ${n} 天`; };
+export const leftText = (d) => { const n = diffDays(today(), d); return n < 0 ? `晚了 ${-n} 天` : n === 0 ? '今天' : n === 1 ? '明天' : `還有 ${n} 天`; };
 export const dayText = (d) => (d === today() ? '今天' : Math.abs(diffDays(d, today())) < 7 ? fmtRelDay(d) : fmtDate(d));
 export const showLeaf = () => settings.get('leaf.on', true);
 /** 一小塊數字 */
-export const Stat = ({ icon, label, value, unit, note, onClick, tint = 'sea' }) => html`<button type="button" class=${cx('mf-stat', 't-' + tint)} onClick=${onClick}><span><${Icon} n=${icon} />${label}</span><b class=${value == null ? 'is-none' : ''}>${value == null ? '未記錄' : value}${value != null && unit && html`<small>${unit}</small>`}</b>${note && html`<i>${note}</i>`}</button>`;
+export const Stat = ({ icon, label, value, unit, note, onClick, tint = 'sea' }) => html`<button type="button" class=${cx('mf-stat', 't-' + tint)} onClick=${onClick}><span><${Icon} n=${icon} />${label}</span><b class=${value == null ? 'is-none' : ''}>${value == null ? '未記錄' : value}${value != null && unit && html`<small>${unitOf(value, unit)}</small>`}</b>${note && html`<i>${note}</i>`}</button>`;
 export { IconBtn };

@@ -1,8 +1,7 @@
 // Mofutopia 的入口：照網址決定哪一頁。每一頁打開才載入，首頁保持輕。
 import { html, useState, useEffect } from '../../core/lib.mjs';
 import { loadCSS } from '../../core/ui/hooks.mjs';
-import { store } from '../../core/store.mjs';
-import * as D from './data.mjs';
+
 import { Frame, withPet } from './ui.mjs';
 import { Home } from './home.mjs';
 
@@ -14,6 +13,6 @@ const care = lazy(() => import('./care.mjs'), (m) => withPet(m.Care)), rec = laz
   wallet: lazy(() => import('./wallet.mjs'), (m) => withPet(m.Wallet)), family: lazy(() => import('./family.mjs'), (m) => m.Family), connect: lazy(() => import('./connect.mjs'), (m) => m.Connect)
 };
 export default function Pets({ path = [], query = {} }) {
-  const [a = '', b] = path, V = PG[a]; useEffect(() => { loadCSS(new URL('./style.css', import.meta.url).href); }, []); void store; void D;
+  const [a = '', b] = path, V = PG[a]; useEffect(() => { loadCSS(new URL('./style.css', import.meta.url).href); }, []);
   return V ? html`<${V} key=${a + (b || '')} tab=${a} id=${b} at=${query.at} query=${query} />` : html`<${Home} />`;
 }

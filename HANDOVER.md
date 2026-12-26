@@ -1454,10 +1454,10 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 
 ## 7bp. 主畫面＝核心應用＋自訂捷徑（2026-12-25）
 
-- **桌面上能放什麼，只有一份清單**：`os/desk.js`（`window.WarmthDesk`）。預設桌面 `CORE`、從舊桌面收起來的 `OFF`（夢境、人格調配、病嬌模式、錢包、藏書、身分）、捷徑 `SC`（`sc_*`，點了直接到那一頁，包括芝芝裡的某一頁）。要加新的捷徑：在 `SC` 加一筆，再放進 `groups()` 的一組。
+- **桌面上能放什麼，只有一份清單**：`os/desk.js`（`window.WarmthDesk`）。預設桌面 `CORE`、從舊桌面收起來的 `off(版本)`（第 1 版：夢境、人格調配、病嬌模式、錢包、藏書、身分；第 2 版見 7br）、捷徑 `SC`（`sc_*`，點了直接到那一頁，包括芝芝裡的某一頁）。要加新的捷徑：在 `SC` 加一筆，再放進 `groups()` 的一組。
 - **「＋」面板** `os/desk/panel.mjs`：捷徑（可多選、搜尋、套用）和小組件兩個分頁；選擇器 `os/desk/picker.mjs` 也給「我的 › 桌面與捷徑」用。
 - **移除捷徑只拿掉圖示**，功能和資料都在；移除、套用、恢復預設排列都能復原。長按有改名、換圖示、換頁。
-- **版面存檔** `warmth.home.layout` 多了 `sc:1`（已經是新桌面）。沒有這個記號的舊存檔第一次打開時整理一次：收起 `OFF`，已移除的功能換成接手的那個，使用者自己排的位置不動。
+- **版面存檔** `warmth.home.layout` 的 `sc` 是桌面版本（`VER`，現在是 2）。比它舊的存檔第一次打開時整理一次：收起 `off()` 列的，已移除的功能換成接手的那個，使用者自己排的位置不動。
 - 測試：`node tools/check/desk.test.mjs`、`node tools/check/desk.e2e.mjs`。
 
 ## 7bq. 「我的」＝「設定」同一頁（2026-12-25）
@@ -1471,6 +1471,17 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - **畫面裡的指路**一律寫「我的 → 分類 → 項目」，不再寫「設定 → …」（手機系統的設定、ANGEL.NET 自己的設定除外）。
 - 錢包連到商店用 `Store.html#member／#topup／#code／#mine`。
 - 測試：`node tools/check/me-page.e2e.mjs`（可加 390、820、1180 只跑一種大小）。
+
+## 7br. 聊天組合包、通訊合併、備忘錄進芝芝、桌面再精簡（2026-12-26）
+
+- **聊天組合包**（`talkpack`）：在應用中心一次取得情侶空間、ANGEL.NET、信箱、通訊，桌面上收成一個資料夾。裡面有哪些只寫在 `os/desk.js` 的 `PACKS`，應用中心那張卡在 `os/market-builtin.js`（`pack`）。沒取得時「＋」裡沒有這四個，只有一行「去取得」；聊天裡的連結、主畫面小組件照樣打得開。移除只拿掉圖示。
+- **舊桌面升級**：`tidy()` 先把這四個拿離原位，舊預設的 Dock 用相簿、音樂補滿，自己排過的 Dock 不補；第一次打開說一聲（`warmth.home.pack` 記已說過）。資料夾只剩一個 App 時解散，那個 App 留在原位。
+- **通訊**＝電話＋短信。電話還是主畫面上的那一層，底部四頁：最近通話、聯絡人、撥號、短信；短信是 `os/Messages.dc.html`，底部同一組分頁。外面要打開某一頁用 `Home.dc.html#phone/recent|contacts|keypad`（`warmth-os.js` 的 `nav()` 帶過去，`os/home-library.js` 收）。
+- **備忘錄**在芝芝的筆記裡（`#/notes?view=memo`，芝芝 AI 首頁也有一列）。資料仍然只有一份 `warmth.notes`；`chizu/modules/notes/memo.mjs` **一定經過上一層頁面讀寫**，因為身分的鍵名由那邊的 `yw-idn.js` 換。上鎖的不讀進芝芝，只說有幾則；格式讀不懂就不寫。單獨開芝芝時沒有這一類。
+- **時鐘、相機、記憶館、天氣瓶、備忘錄**不再預設放桌面，在「＋」的「常加的」；主畫面的小組件不受影響。
+- **雙人創作室、個人剪接台整個移除**：`os/Quill.html`、`os/quill/`、相關測試都刪了，舊連結顯示「這個功能已移除」。雲端資料表和 migration 沒有動，使用者裝置上的舊稿也沒清。`docs/universe/quill.md` 等四份只留作版本紀錄。
+- **`os/i18n.js` 不能超過 256 KB**（`offline-carry.mjs` 會擋）；只有一頁用到的字放那一頁自己的檔案。
+- 測試：`node tools/check/desk.test.mjs`、`node tools/check/desk.e2e.mjs`、`node tools/chizu-test/hub.e2e.mjs 2/2`（備忘錄）。
 
 ## 8. localStorage 一覽
 

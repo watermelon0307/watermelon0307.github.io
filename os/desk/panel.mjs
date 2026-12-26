@@ -1,6 +1,6 @@
 // 主畫面「＋」的面板：捷徑｜小組件。按「＋」才載入（home-library.js 的 openDesk）。
 // 捷徑一次選好再套用，套用後可以復原；移除只拿掉圖示，功能與資料都在。
-import { T, el, svg, button, css, picker, count, snack } from './picker.mjs'
+import { T, el, svg, button, css, picker, count, snack, packTip } from './picker.mjs'
 
 let live
 export function open(inst, W, tab) {
@@ -33,12 +33,7 @@ export function open(inst, W, tab) {
     snack(T('done'), T('undo'), () => inst.deskUndo(was))
   })
   const pick = picker(sc, D.ids(inst.state), (add, del) => { note.textContent = count(add, del); go.disabled = !(add.length + del.length) })
-  // 組合包還沒取得：說一聲在哪裡拿（裡面的 App 這時候挑不到）
-  const packs = Object.keys(D.PACKS).filter((k) => D.PACKS[k].some((id) => !D.got().includes(id)))
-  for (const k of packs) {
-    const row = el('p', 'dk-tip dk-pack'); row.append(el('span', '', T('pack.tip')), button('dk-link', T('pack.go'), () => { close(); W.go('Market.html#' + k) }))
-    pick.box.append(row)
-  }
+  packTip(pick.box, close)
   pick.box.append(el('p', 'dk-tip', T('keep')), button('dk-link', T('reset'), ask))
   const plain = () => { foot.classList.remove('ask'); foot.replaceChildren(note, go) }
   function ask() {

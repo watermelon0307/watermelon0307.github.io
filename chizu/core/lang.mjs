@@ -37,6 +37,7 @@ const day = (y, m, d) => (lang === 'en' ? `${M[m - 1]}${d ? ' ' + d : ''}${y ? (
 const wd = (c) => (lang === 'ja' ? dow(c) + '曜' : lang === 'ko' ? dow(c) + '요일' : dow(c));
 const DATES = [
   [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月(?: ?(\d{1,2}) ?[日號])?$/, (_, y, m, d) => day(y, +m, d)],
+  [/^((?:\d{4}年)?\d{1,2}月\d{1,2}日)( ?[–~～] ?)((?:\d{4}年)?\d{1,2}月\d{1,2}日)$/, (_, a, s, b) => one(a) + s + one(b)],
   [/^(\d{4}) ?年$/, (_, y) => ({ en: y, ja: y + '年', ko: y + '년' })[lang]],
   [/^(?:星期|週)([日一二三四五六])$/, (_, c) => wd(c)],
   [/^(下|上|這)週([日一二三四五六])$/, (_, a, c) => ({ en: { 下: 'Next ', 上: 'Last ', 這: 'This ' }, ja: { 下: '来週の', 上: '先週の', 這: '今週の' }, ko: { 下: '다음 주 ', 上: '지난주 ', 這: '이번 주 ' } })[lang][a] + wd(c)],
@@ -77,6 +78,8 @@ export function tr(s) {
   r = KANA.test(s) && !exact.has(s.trim()) ? s : one(s); if (r === s) globalThis.__czMiss?.add(s);
   if (cache.size > 6000) cache.clear(); cache.set(s, r); return r;
 }
+/** 數字和單位分開排版時的單位：英文照數量變單複數 */
+export const unit = (n, u) => (lang === 'en' && u && n != null ? tr(`${n} ${u}`).replace(/^[-+]?[\d.,]+[ ×]*/, '') : u);
 const ATTR = ['title', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'alt', 'label', 'data-ph'];
 const prim = (x) => typeof x === 'string' || typeof x === 'number';
 // 「今日 」「3」「 次」在樣板裡是三段，語序不同的語言要整句一起換：接成一句放在第一格，後面留空位，子元素的順序就不會變
