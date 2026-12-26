@@ -41,7 +41,7 @@ await withAngel(async page=>{
     const shown=await c.textContent('.nt-list');assert.ok(shown.includes('週末要買')&&shown.includes('1 則上鎖'));assert.ok(!/不能看|密語|丟掉的/.test(shown));
     await c.fill('.nt-memo input','週三看牙醫');await c.click('.nt-memo button');await c.waitForFunction(()=>document.querySelectorAll('.nt-list .nt-row').length===2);
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes);assert.deepEqual(saved.map(n=>n.title),['週三看牙醫','週末要買','不能看','丟掉的']);assert.equal(saved[2].blocks[0].v,'密語');
-    await c.click('.nt-list .nt-row:has-text("週末要買")');await until('Notes.dc.html','點一則備忘');const n=await frame('Notes.dc.html');await n.waitForFunction(()=>/貓砂/.test(document.body.innerText));
+    await c.click('.nt-list .nt-row:has-text("週末要買")');await until('Notes.dc.html','點一則備忘');const n=await frame('Notes.dc.html');await n.waitForFunction(()=>/貓砂/.test([document.body?.innerText,...[...document.querySelectorAll('textarea,input')].map(x=>x.value)].join('\n')));
     await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);for (let i=0;i<3&&await top()!=='Chizu.html';i++) {await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);}await until('Chizu.html','從備忘錄回來');
     await put([],1);await c.waitForFunction(()=>/先整理一次/.test(document.querySelector('.nt-list')?.textContent||''));assert.equal(await c.locator('.nt-memo').count(),0);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).v),1);
     await put([]);
