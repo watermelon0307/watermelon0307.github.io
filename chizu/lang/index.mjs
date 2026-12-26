@@ -17,5 +17,6 @@ import tables from './tables.mjs';
 import extra from './extra.mjs';
 import talk from './talk.mjs';
 import pets from './pets.mjs';
+import isle from './isle.mjs';
 
-export default [pets, talk, extra, tables, life, desk, hub, flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];
+export default [isle, pets, talk, extra, tables, life, desk, hub, flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];

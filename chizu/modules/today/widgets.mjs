@@ -11,6 +11,7 @@ import { catName } from '../../core/kinds.mjs';
 import { Btn, IconBtn, Icon, Check, Chip, Cat, Row, List, Progress, MonthCal, menu, objectMenu, usePress, useNow, toast, popover, cx } from '../../core/ui.mjs';
 import { openCapture, startQuick } from '../../shell/capture.mjs';
 import * as H from '../health/data.mjs';
+import * as HB from '../habits/data.mjs';
 import { clock, tick, now as running, prefs, pause, resume, start as startFocus, nameOf } from '../focus/clock.mjs';
 
 // 點連結走這一格的導覽；按住 Ctrl／⌘ 開新分頁
@@ -93,12 +94,11 @@ export function projects({ size }) {
 projects.line = () => { const l = store.all('project', { archived: false }).filter((p) => p.status !== 'done'); return { text: l.length ? `${l.length} 個進行中` : '尚未建立紀錄', to: '#/projects', blank: !l.length, ...(!l.length && { act: { label: '加專案', run: () => startQuick('project') } }) }; };
 
 // ── 習慣、專注、完成的、捷徑 ──
-const wants = (h, d) => (h.schedule?.type === 'weekdays' ? h.schedule.days?.includes(weekday(d)) : true);
-const habitsToday = (T = today()) => store.all('habit', { archived: false }).filter((h) => !h.paused && wants(h, T)).sort((a, b) => a.order - b.order), didToday = (l, T = today()) => l.filter((h) => (h.logs?.[T] || 0) >= h.target).length;
+const habitsToday = (T = today()) => HB.running().filter((h) => HB.isDue(h, T) || HB.doneOn(h, T)), didToday = (l, T = today()) => l.filter((h) => HB.doneOn(h, T)).length;
 export function habits({ size }) {
   const T = today(), all = habitsToday(T), list = all.slice(0, { s: 4, m: 5, l: 10 }[size]), last = Array.from({ length: 7 }, (_, i) => addDays(T, i - 6));
-  const hit = (h) => { const n = h.logs?.[T] || 0, full = n >= h.target; store.update(h.id, { logs: { ...h.logs, [T]: full && h.target === 1 ? 0 : n + 1 } }, { label: `記一次「${h.title}」`, merge: 'habit' + h.id }); };
-  return html`<${Box} title="習慣島" to="#/habits" note=${all.length ? `${didToday(all, T)} / ${all.length}` : ''}>${list.length ? html`<div>${list.map((h) => { const n = h.logs?.[T] || 0; return html`<div class="hb" key=${h.id} style=${{ '--tc': h.color || undefined }}><${Icon} n=${iconOf(h)} /><span><b>${titleOf(h)}</b>${h.target > 1 && html`<small>${n}/${h.target} ${h.unit}</small>`}</span><span class="hb-d" aria-hidden="true">${last.map((d) => { const v = h.logs?.[d] || 0; return html`<i key=${d} class=${v >= h.target ? 'is-on' : v ? 'is-part' : ''} />`; })}</span>${h.target > 1 ? html`<${IconBtn} n="plus" size="s" label=${`「${h.title}」加一${h.unit}`} onClick=${() => hit(h)} />` : html`<${Check} on=${n >= h.target} label=${`今天做了「${h.title}」`} onChange=${() => hit(h)} />`}</div>`; })}</div>` : html`<p class="td-quiet">還沒有想養成的習慣。</p>`}</${Box}>`;
+  const hit = (h) => (HB.howOf(h) === 'timer' && !HB.doneOn(h, T) ? import('../habits/ui.mjs').then((m) => m.startTimer(h, go)) : HB.howOf(h) === 'value' && !HB.doneOn(h, T) ? go('#/habits/' + h.id) : HB.hit(h.id));
+  return html`<${Box} title="習慣島" to="#/habits" note=${all.length ? `${didToday(all, T)} / ${all.length}` : ''}>${list.length ? html`<div>${list.map((h) => { const n = h.logs?.[T] || 0; return html`<div class="hb" key=${h.id} style=${{ '--tc': h.color || undefined }}><${Icon} n=${iconOf(h)} /><span><b>${titleOf(h)}</b>${h.target > 1 && html`<small>${n}/${h.target} ${h.unit}</small>`}</span><span class="hb-d" aria-hidden="true">${last.map((d) => { const v = h.logs?.[d] || 0; return html`<i key=${d} class=${v >= h.target ? 'is-on' : v ? 'is-part' : ''} />`; })}</span>${h.target > 1 ? html`<${IconBtn} n=${HB.howOf(h) === 'timer' ? 'play' : HB.howOf(h) === 'value' ? 'pencil-simple' : 'plus'} size="s" label=${HB.howOf(h) === 'timer' ? `「${h.title}」開始計時` : HB.howOf(h) === 'value' ? `「${h.title}」填今天的數字` : `「${h.title}」加一${h.unit}`} onClick=${() => hit(h)} />` : html`<${Check} on=${n >= h.target} label=${`今天做了「${h.title}」`} onChange=${() => hit(h)} />`}</div>`; })}</div>` : html`<p class="td-quiet">還沒有想養成的習慣。</p>`}</${Box}>`;
 }
 habits.line = () => { const l = habitsToday(); return { text: l.length ? `今天 ${didToday(l)} / ${l.length}` : '尚未建立紀錄', to: '#/habits', blank: !l.length, ...(!l.length && { act: { label: '加習慣', run: () => go('#/habits?new=') } }) }; };
 // 番茄鐘：沒在計時就是下一段的長度，按下去才開始；計時中直接看剩多久

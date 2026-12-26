@@ -18,6 +18,7 @@ const LIST = {
   'files.write': P('存檔案', 'create', '另存新檔，不變更原檔', 'file-plus'),
   'cards.read': P('讀取記憶卡', 'read', '看哪些卡片該複習', 'layers'),
   'habits.read': P('讀取習慣', 'read', '看今天的習慣做了沒', 'sprout'),
+  'habits.write': P('習慣打卡', 'update', '記錄指定的習慣，可撤銷', 'sprout'),
   'focus.read': P('讀取專注紀錄', 'read', '看專注與工時的時間', 'timer'),
   'ledger.read': P('讀取收支', 'read', '看記帳的金額與分類', 'wallet'),
   'people.read': P('讀取聯絡人', 'read', '看名字與生日', 'contact'),

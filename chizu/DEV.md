@@ -265,7 +265,7 @@ AI      --ai　--ai-soft　--ai-ink
 ```js
 import { defineModule } from '../../core/registry.mjs';
 export default defineModule({
-  id: 'habits', name: '習慣島', en: 'Habits', icon: 'sprout', tint: 'matcha', group: 'core', order: 8, base: import.meta.url,
+  id: 'habits', name: '習慣島', en: 'Habitopia', icon: 'island', tint: 'matcha', group: 'core', order: 8, base: import.meta.url,
   desc: '一句話說明', keywords: '搜尋得到的別稱',
   kinds: [ … ],        // 只有自己用的物件種類；共用的在 core/kinds.mjs（第 7 節）
   tools: [ … ],        // 芝芝、自動化、造物、外掛都叫得到（下面）
@@ -352,6 +352,19 @@ export default defineModule({
 **顏色陷阱**：`--accent-ink` 只能放在實心 `--accent` 上；淡底（`--accent-soft`）、卡片上的字用 `--ink` 或 `--cheese-ink`，不然夜間看不到。
 
 **介面語言**：原文是繁體；簡體由主站 `yw-hans.js` 轉；英、日、韓查 `lang/`，一行一句 `繁中|English|日本語|한국어`，`{n}` 是數字、`{0}` 是任何字。新增介面文字時要一起補四欄（`tools/chizu-test/lang.test.mjs` 會檢查格式）。英文比中文長：按鈕列、標題要能換行或左右滑，不要寫死寬度。
+
+## 7¾. 有自己世界的模組：Mofutopia、習慣島
+
+外框用 `shell/studio.mjs` 的 `useStudio(WORLD)`：進去換成自己的導航與配色（`html[data-studio="…"]`），離開就回到原本的主題。像素畫在 `pixel/`，全部是純函式：`grid.mjs` 底、`pet.mjs` 寵物、`room.mjs` 寵物屋、`isle.mjs` 島、`deco.mjs` 佈置和植物、`folk.mjs` 島民。規格寫在 `grid.mjs` 開頭，加新的圖照著走；畫面只用整數倍放大。
+
+習慣島（`modules/habits/`）
+- `data.mjs` 規則、`world.mjs` 島嶼與養成、`scene.mjs` 畫面、其他檔案一頁一份。別的模組直接用 `logs[日期] >= target` 判斷「做到」，這個約定不能變。
+- 十種方式都收在同一種物件：`schedule`（daily／weekdays／weekly／every）、`how`（once／count／timer／value）、`tiny` 最小的一步、`quit` 想少做、`plan` 階段、`after` 接在哪個習慣後面、`link` 自動記錄。
+- 不倒退：島的大小、等級、島民記在 `isle`、`folk` 物件裡只增不減；沒做到、休息、沒登入都不扣東西。新增規則時這條最優先。
+- 葉幣在 `core/leaf.mjs`：同一個 key 只給一次，取消打勾就收回。和虹幣、真的錢分開。
+- 參觀與一起養是交換代碼（`code.mjs`），不經過伺服器。讀進來的每一欄都要過 `visit.mjs`／`together.mjs` 的檢查；代碼不放習慣名稱。
+
+Mofutopia（`modules/pets/`）：體重、用藥、療程只記錄和提醒，不判斷健康與否、不改劑量；沒記的顯示「未記錄」。
 
 ## 8. 元件與常用作法
 

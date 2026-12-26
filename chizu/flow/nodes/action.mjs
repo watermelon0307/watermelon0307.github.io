@@ -78,6 +78,18 @@ defineNode({
   run: async ({ params: p }) => { const t = live(one(p.taskId), 'task', '件待辦'), w = p.due ? await readWhen(p.due, '期限') : null, { setTaskDone } = await import('../../core/agenda.mjs'); const { undoId } = await write(`自動化：修改「${clip(titleOf(t), 20)}」`, () => { const patch = { ...(w ? { due: w.date, dueTime: w.time || null } : {}), ...(p.priority ? { priority: p.priority } : {}), ...(p.status && p.status !== 'done' ? { status: p.status } : {}) }; if (Object.keys(patch).length) store.update(t.id, patch); if (p.status === 'done') setTaskDone(t.id, true); }); return { task: taskRow(store.peek(t.id)), undoId, $undo: undoId }; }, undo: undoOf
 });
 
+defineNode({
+  type: 'habits.log', name: '習慣打卡', desc: '幫指定的習慣記一次', icon: 'sprout', group: 'action', level: 'update', keywords: '習慣 打卡 完成 記錄 習慣島',
+  fields: [{ id: 'habitId', label: '習慣', type: 'object', kinds: ['habit'], required: true, vars: true }, T('amount', '記多少', { placeholder: '不填就記成今天做到了' })],
+  outputs: [{ id: 'habit', name: '習慣', type: 'json', sample: { id: 'habit_sample', title: '看書十分鐘', value: 10, target: 10, unit: '分鐘' } }, { id: 'done', name: '今天做到了嗎', type: 'boolean', sample: true }],
+  perm: 'habits.write', summary: (p) => (hasVar(p.habitId) ? '前面的那個' : p.habitId ? clip(titleOf(store.peek(p.habitId)) || '已刪掉的習慣', 18) : '還沒選習慣'),
+  preview: async ({ params: p }) => { const h = live(one(p.habitId), 'habit', '個習慣'); return `會幫「${titleOf(h)}」${String(p.amount ?? '').trim() ? `加上 ${p.amount} ${h.unit || '次'}` : '記成今天做到了'}`; },
+  run: async ({ params: p }) => {
+    const H = await import('../../modules/habits/data.mjs'), h = live(one(p.habitId), 'habit', '個習慣'), d = today(), n = String(p.amount ?? '').trim(), add = Number(n); if (n && !(add > 0)) throw fail('「記多少」要是大於 0 的數字。');
+    const { undoId } = await write(`自動化：「${clip(titleOf(h), 20)}」打卡`, () => (n ? H.addOn(h.id, d, add) : H.doneOn(h, d) ? null : H.setOn(h.id, d, H.goalOf(h)))); const x = store.peek(h.id); return { habit: { id: x.id, title: titleOf(x), value: H.valOn(x, d), target: H.goalOf(x), unit: x.unit || '次' }, done: H.doneOn(x, d), undoId, $undo: undoId };
+  }, undo: undoOf
+});
+
 // ---------- 日程、收件箱 ----------
 async function eventData(p) {
   const title = oneLine(p.title, 120); if (!title) throw fail('要給這個日程一個名稱。'); const a = await readWhen(p.start, '開始時間'); if (!a) throw fail('還沒填觸發方式。'); const b = p.end ? await readWhen(p.end, '結束時間') : null;

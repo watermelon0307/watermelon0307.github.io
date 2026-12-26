@@ -72,7 +72,7 @@ AI 中心|AI Center|AI センター|AI 센터
 植物照顧、澆水與生長紀錄|Plant care, watering, growth|植物の世話・水やり・成長記録|식물 관리, 물주기, 성장 기록
 造物|Maker|ものづくり|만들기
 說出想法，做出自己的小軟體|Describe an idea, get a small app|アイデアから小さなアプリを作成|아이디어로 작은 앱 만들기
-習慣島|Habit islands|習慣の島|습관 섬
+習慣島|Habitopia|習慣の島|습관 섬
 想養成的習慣，各自長成一座小島|Each habit grows its own island|習慣ごとに島が育つ|습관마다 섬이 자랍니다
 健康|Health|健康|건강
 喝水、睡眠、經期、就診，只存在這台裝置|Water, sleep, cycle, visits; on this device only|水分・睡眠・周期・通院。この端末のみ|수분, 수면, 주기, 진료. 이 기기에만 저장

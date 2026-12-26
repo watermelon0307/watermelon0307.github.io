@@ -140,6 +140,13 @@ defineNode({
   run: async () => { const h = await import('../../modules/habits/data.mjs'), d = today(), list = h.running().filter((x) => h.isDue(x, d) || h.doneOn(x, d)), row = (x) => ({ id: x.id, title: titleOf(x), value: h.valOn(x, d), target: h.goalOf(x), unit: x.unit || '次' }), done = list.filter((x) => h.doneOn(x, d)).map(row), left = list.filter((x) => !h.doneOn(x, d)).map(row); return { left, done, count: left.length, text: !list.length ? '今天沒有要做的習慣。' : left.length ? `今天做了 ${done.length} 個，還有 ${left.length} 個\n${bullets(left.map((x) => x.title + (x.target > 1 ? `（${x.value}／${x.target} ${x.unit}）` : '')))}` : `今天的 ${done.length} 個習慣都做完了。` }; }
 });
 defineNode({
+  type: 'habits.report', name: '習慣報告', desc: '完成率與最常做的習慣', icon: 'chart-column', group: 'data', keywords: '習慣 週報 月報 完成率 習慣島',
+  fields: [{ id: 'range', label: '時間範圍', type: 'select', default: 'week', options: [{ v: 'week', label: '這週' }, { v: 'month', label: '這個月' }] }],
+  outputs: [{ id: 'pct', name: '完成率', type: 'number', sample: 80 }, COUNT('做到幾次', 12), { id: 'habits', name: '各個習慣', type: 'list', sample: [{ id: 'habit_sample', title: '看書十分鐘', days: 5 }] }, TEXT('這週完成率 80%，做到 12 次\n- 看書十分鐘：5 天')],
+  perm: 'habits.read', summary: (p) => (p.range === 'month' ? '這個月' : '這週'),
+  run: async ({ params: p }) => { const R = await import('../../modules/habits/stats.mjs'), m = p.range === 'month', r = R.report(...R.spanOf(m ? 'month' : 'week')), l = r.per.map((x) => ({ id: x.h.id, title: titleOf(x.h), days: x.n })), w = m ? '這個月' : '這週'; return { pct: r.pct ?? 0, count: r.ok, habits: l, text: r.ok ? `${w}完成率 ${r.pct ?? 0}%，做到 ${r.ok} 次\n${bullets(l.map((x) => `${x.title}：${x.days} 天`))}` : `${w}還沒有習慣紀錄。` }; }
+});
+defineNode({
   type: 'focus.stats', name: '專注統計', desc: '統計專注時間與分布', icon: 'timer', group: 'data', keywords: '專注 番茄鐘 工時 時間統計',
   fields: [PASTDAYS],
   outputs: [{ id: 'minutes', name: '總分鐘數', type: 'number', sample: 320 }, { id: 'groups', name: '時間分布', type: 'list', sample: [{ name: '遊戲美術', minutes: 200 }] }, TEXT('這週專注 5 小時 20 分\n- 遊戲美術：3 小時 20 分')],
