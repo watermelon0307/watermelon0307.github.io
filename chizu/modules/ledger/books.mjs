@@ -17,7 +17,7 @@ import { openSafe, pass } from './safe.mjs';
 const listOf = (id) => L.pick({ book: id }), curOf = (b) => b.currency || L.base(), worthIn = (b) => (e, n) => L.inCur(e, n, curOf(b)), canEdit = (b) => b.role !== 'view';
 const total = (b, l) => l.reduce((s, e) => { if (e.type === 'move') return s; const v = L.inCur(e, e.amount, curOf(b)) || 0; return s + (e.refundOf || e.type === 'in' ? -v : v); }, 0);
 const netSay = (n, cur) => (Math.abs(n) < 0.5 ? '都清了' : n > 0 ? `別人要給我 ${L.fmt(n, cur)}` : `我要給別人 ${L.fmt(-n, cur)}`);
-export const settleLine = (b, x) => `${P.memberName(x.from, b)}給${P.memberName(x.to, b)}`;
+export const settleLine = (b, x) => `${P.memberName(x.from, b)}要給${P.memberName(x.to, b)}`;
 
 export function Books() {
   const pane = usePane(), l = P.books(), loose = P.loose((e, n) => L.toBase(e, n)).list, open = (id) => pane.go('#/ledger/book/' + id);

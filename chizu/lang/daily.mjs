@@ -325,7 +325,7 @@ Google 日曆|Google Calendar|Google カレンダー|Google 캘린더
 讀到|Found|読込|읽음
 個日程{0}| events{0}| 件の予定{0}|개 일정{0}
 換網址|Change URL|URL を変更|주소 변경
-訂閱|Subscribe|購読|구독
+訂閱|Subscriptions|サブスク|구독
 （半年以前的 {0} 個沒有放進來）| ({0} older than six months left out)|（半年以上前の {0} 件は除外）| (6개월 이전 {0}개 제외)
 https:// 或 webcal:// 開頭的網址|URL starting with https:// or webcal://|https:// か webcal:// で始まる URL|https:// 또는 webcal://로 시작하는 주소
 行事曆網址|Calendar URL|カレンダー URL|캘린더 주소

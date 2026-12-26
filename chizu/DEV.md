@@ -353,7 +353,7 @@ export default defineModule({
 
 **介面語言**：原文是繁體；簡體由主站 `yw-hans.js` 轉；英、日、韓查 `lang/`，一行一句 `繁中|English|日本語|한국어`，`{n}` 是數字、`{0}` 是任何字。新增介面文字時要一起補四欄（`tools/chizu-test/lang.test.mjs` 會檢查格式）。英文比中文長：按鈕列、標題要能換行或左右滑，不要寫死寬度。
 
-## 7¾. 有自己世界的模組：Mofutopia、習慣島、專注小島
+## 7¾. 比較大的模組：Mofutopia、習慣島、專注小島、收支管理
 
 外框用 `shell/studio.mjs` 的 `useStudio(WORLD)`：進去換成自己的導航與配色（`html[data-studio="…"]`），離開就回到原本的主題。像素畫在 `pixel/`，全部是純函式：`grid.mjs` 底、`pet.mjs` 寵物、`room.mjs` 寵物屋、`isle.mjs` 島、`deco.mjs` 佈置和植物、`folk.mjs` 島民、`scenes.mjs` 專注場景（名稱另放 `scene-names.mjs`，啟動時不必載入畫圖的程式）。規格寫在 `grid.mjs` 開頭，加新的圖照著走；畫面只用整數倍放大。
 
@@ -370,6 +370,16 @@ export default defineModule({
 - 自習室照時鐘算進度（`hall-time.mjs` 純函式），座位卡與邀請碼用 `FOCUSISLAND` 代碼交換。沒有伺服器，所以不顯示「幾人在線」這類說不準的話。
 
 Mofutopia（`modules/pets/`）：體重、用藥、療程只記錄和提醒，不判斷健康與否、不改劑量；沒記的顯示「未記錄」。
+
+收支管理（`modules/ledger/`）
+- **一筆**：`kind:'expense'`，`type` 是 `out`／`in`／`move`。`shop`、`tags`、`need`（必要或想要，沒寫就照分類）、`invoice`、`items`、`receipt` 都是選填。退款是 `type:'in'` 加 `refundOf`，**從原本那一類的支出扣掉，不算收入**；還錢是 `type:'move'` 加 `settle:{from,to}`，不算收支。算總額一律用 `data.total()`，不要自己加。
+- **分帳**（`split.mjs`）：`split.parts` 放份數，不放算好的錢；`sharesOf()` 保證加起來等於總額。沒有帳本時自己是 `me`、別人用名字；共同帳本（`kind:'lbook'`）用成員 id，`book.me` 是這台裝置上的使用者。
+- **共同帳本沒有伺服器**：`books.mjs` 用檔案交換，同一筆照 id 合併、比較新的留下，刪掉的也會帶過去。檔案不含帳戶、餘額、收據照片。匯入的每一欄都要過 `cleanBook()`。
+- **固定、訂閱、分期都是 `kind:'sub'`**，用 `as` 分。價格變動只有在已經扣過款之後才記；「很久沒用」只看使用者自己按的紀錄，沒按過就不說。
+- **虛擬點數**的幣別是 `pt:名稱`，`isPoint()` 的帳戶不進淨值、不進收支。
+- **金額一律用 `data.fmt()` 顯示**，遮住或上鎖時會變成圓點；匯出、提醒、分享才用 `plain()`。圖表要傳 `format=${fm}` 並關掉表格，不然軸線會露出數字。
+- **上鎖**（`lock.mjs`）只鎖畫面，PIN 存雜湊、只在這台裝置（IndexedDB `ledger.lock`），不同步也不匯出。新增的頁面、小工具、工具都要先看 `shut()`；`create_expense` 例外，鎖著也能記新的。
+- **發票 QR Code** 用 `core/qr-read.mjs` 在裝置上解，不連網。照片只有使用者按了「用 AI 讀」而且開放了財務紀錄，才會送出去。
 
 ## 8. 元件與常用作法
 

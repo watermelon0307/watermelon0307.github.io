@@ -35,7 +35,11 @@ export async function loadLang() { if (active) { const m = await import('../lang
 const D = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ja: [...'日月火水木金土'], ko: [...'일월화수목금토'] }[lang], M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], dow = (c) => D['日一二三四五六'.indexOf(c)];
 const day = (y, m, d) => (lang === 'en' ? `${M[m - 1]}${d ? ' ' + d : ''}${y ? (d ? ', ' : ' ') + y : ''}` : lang === 'ja' ? `${y ? y + '年' : ''}${m}月${d ? d + '日' : ''}` : `${y ? y + '년 ' : ''}${m}월${d ? ` ${d}일` : ''}`);
 const wd = (c) => (lang === 'ja' ? dow(c) + '曜' : lang === 'ko' ? dow(c) + '요일' : dow(c));
+const BIG = { en: null, ja: { 萬: '万', 億: '億', 兆: '兆' }, ko: { 萬: '만', 億: '억', 兆: '조' } }[lang];
 const DATES = [
+  // 圖表軸線的 2.5 萬、只寫日的 14日
+  [/^([+\-−]?[^\d\s]{0,3})([\d.,]+) ?([萬億兆])$/, (_, a, n, u) => (BIG ? `${a}${n}${BIG[u]}` : a + new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(+n.replace(/,/g, '') * { 萬: 1e4, 億: 1e8, 兆: 1e12 }[u]))],
+  [/^(\d{1,2})日$/, (_, d) => ({ en: d, ja: d + '日', ko: d + '일' })[lang]],
   [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月(?: ?(\d{1,2}) ?[日號])?$/, (_, y, m, d) => day(y, +m, d)],
   [/^((?:\d{4}年)?\d{1,2}月\d{1,2}日)( ?[–~～] ?)((?:\d{4}年)?\d{1,2}月\d{1,2}日)$/, (_, a, s, b) => one(a) + s + one(b)],
   [/^(\d{4}) ?年$/, (_, y) => ({ en: y, ja: y + '年', ko: y + '년' })[lang]],
@@ -47,7 +51,8 @@ const DATES = [
 ];
 const PUNCT = { en: { '・': ' · ', '、': ', ', '，': ', ', '。': '. ', '：': ': ', '；': '; ' }, ja: { '，': '、', '；': '。' }, ko: { '・': ' · ', '、': ', ', '，': ', ', '。': '. ', '：': ': ', '；': '; ' } }[lang] || {};
 const END = { en: { '。': '.', '：': ':', '？': '?', '！': '!' }, ja: {}, ko: { '。': '.', '：': ':', '？': '?', '！': '!' } }[lang] || {};
-const fill = (r, m) => { const v = Object.fromEntries(r.names.map((n, i) => [n, m[i + 1]])); let last = null; return r.to.replace(/\{(\w)\}|\[(\w+)\]/g, (_, n, s) => (n ? (/[n-q]/.test(n) ? (last = v[n]) : one(v[n] ?? '')) : +(last ?? v.n ?? 2) === 1 ? '' : s)); };
+const low = (s, at) => (lang === 'en' && at ? s.replace(/^(?:In (?=\d)|Today\b|Tomorrow\b|Yesterday\b)/, (x) => x.toLowerCase()) : s);   // 句子中間的「In 5 days」不用大寫
+const fill = (r, m) => { const v = Object.fromEntries(r.names.map((n, i) => [n, m[i + 1]])); let last = null; return r.to.replace(/\{(\w)\}|\[(\w+)\]/g, (_, n, s, at) => (n ? (/[n-q]/.test(n) ? (last = v[n]) : low(one(v[n] ?? ''), at)) : +(last ?? v.n ?? 2) === 1 ? '' : s)); };
 function find(t) {
   const e = exact.get(t); if (e) return e;
   for (const [re, fn] of DATES) { const m = re.exec(t); if (m) { const r = fn(...m); if (r) return r; } }

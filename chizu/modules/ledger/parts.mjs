@@ -13,7 +13,7 @@ export const CatIcon = ({ c, size }) => html`<span class=${cx('le-ci', 't-' + c.
 const MOVE = { icon: 'arrow-right', tint: 'gray', name: '轉帳' };
 export const iconFor = (e) => (e.settle ? { icon: 'hand-coins', tint: 'gray', name: '還錢' } : e.adjust ? { icon: 'check-circle', tint: 'gray', name: '對帳調整' } : e.type === 'move' ? MOVE : e.refundOf ? { ...L.catOf(e.category, 'out'), icon: 'undo-2' } : L.catOf(e.category, e.type));
 // 分帳的：清單上寫自己那一份，下面小字寫整筆多少；在帳本裡看的是整筆
-export const Amount = ({ e, whole }) => { const cur = e.currency || L.base(), me = whole || !e.split ? e.amount : L.mine(e), v = cur === L.base() ? null : L.toBase(e, me), under = me !== e.amount ? `共 ${L.fmt(e.amount, cur)}` : v != null ? L.fmt(v) : cur !== L.base() && !L.isPoint(cur) ? '沒有匯率' : ''; return html`<span class=${cx('le-a', 'is-' + e.type)}><b>${e.type === 'in' ? '+' : ''}${L.fmt(me, cur)}</b>${under && html`<small>${under}</small>`}</span>`; };
+export const Amount = ({ e, whole }) => { const cur = e.currency || L.base(), me = whole || !e.split ? e.amount : L.mine(e), v = cur === L.base() ? null : L.toBase(e, me), under = me !== e.amount ? `整筆 ${L.fmt(e.amount, cur)}` : v != null ? L.fmt(v) : cur !== L.base() && !L.isPoint(cur) ? '沒有匯率' : ''; return html`<span class=${cx('le-a', 'is-' + e.type)}><b>${e.type === 'in' ? '+' : ''}${L.fmt(me, cur)}</b>${under && html`<small>${under}</small>`}</span>`; };
 
 export const entryMenu = (e) => [
   { label: '改', icon: 'pencil-simple', run: () => openEntry({ id: e.id }) },

@@ -129,7 +129,7 @@ AI 會先問你|AI asks you first|AI が先に確認します|AI가 먼저 물�
 站在牌子旁|Standing by a sign|看板の横に立つ|팻말 옆에 서기
 從側邊欄移除|Remove from sidebar|サイドバーから外す|사이드바에서 빼기
 釘到側邊欄|Pin to sidebar|サイドバーに固定|사이드바에 고정
-必要|Required|必須|필수
+必要|Need|必須|필수
 開關功能|Turn features on or off|機能のオン・オフ|기능 켜고 끄기
 開啟 {0}／{1}，收起後資料仍保留|{0} of {1} on. Data stays when you put one away.|{0}／{1} オン。しまってもデータは残ります|{0}/{1} 켜짐. 숨겨도 데이터는 남아요
 已回到原本的樣子|Back to how it was|元に戻しました|원래대로 돌아왔어요
