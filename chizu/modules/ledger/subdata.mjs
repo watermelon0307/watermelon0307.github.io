@@ -14,6 +14,9 @@ export const GRPS = [
 ];
 export const grpOf = (s) => GRPS.find((g) => g.id === s.grp) || GRPS.at(-1), grpIn = (t) => GRPS.find((g) => g.words?.test(t))?.id || null;
 export const all = () => L.subs().filter((s) => L.asOf(s) === 'sub');
+/** 還放在「一般固定」、但名稱看起來是訂閱的（以前沒有分） */
+export const maybe = () => L.subs().filter((s) => L.asOf(s) === 'fixed' && s.type === 'out' && L.live(s) && !s.notSub && (grpIn(s.title) || /訂閱|會員|月費/.test(s.title || '')));
+export const turn = (l) => store.tx('算成訂閱', () => l.forEach((s) => store.update(s.id, { as: 'sub', grp: grpIn(s.title) || 'other' })));
 export const onTrial = (s) => !!s.trial && s.start > today() && !s.ended;
 export const lastUse = (s) => s.uses?.at(-1) || null;
 /** 很久沒用：只看你自己記的使用紀錄。沒記過就不猜 */

@@ -7,6 +7,7 @@ import * as L from './data.mjs';
 import { openEntry } from './form.mjs';
 import { splitSay, openRefund } from './share.mjs';
 import { bookOf } from './split.mjs';
+import { bookShut } from './lock.mjs';
 
 export const CatIcon = ({ c, size }) => html`<span class=${cx('le-ci', 't-' + c.tint, size && 'sz-' + size)} aria-hidden="true"><${Icon} n=${c.icon} /></span>`;
 const MOVE = { icon: 'arrow-right', tint: 'gray', name: '轉帳' };
@@ -22,6 +23,7 @@ export const entryMenu = (e) => [
   '-', { label: '刪除', icon: 'trash', danger: true, run: () => { L.drop(e); toast(`刪除「${L.nameOf(e)}」`, { undo: true, icon: 'trash' }); } }
 ].filter(Boolean);
 export function Entry({ e, day, book }) {
+  const own = !book && e.bookId && bookOf(e.bookId); if (own && bookShut(own)) return html`<div class="le-row"><button type="button" class="le-row-b" onClick=${() => { location.hash = '#/ledger/book/' + own.id; }}><${CatIcon} c=${{ icon: 'lock', tint: 'gray' }} /><span class="le-row-t"><b>「${titleOf(own)}」的一筆</b><small>${day ? fmtShort(e.date) + '・' : ''}上鎖了</small></span></button></div>`;
   if (book && book.role === 'view') return html`<div class="le-row is-still"><${CatIcon} c=${iconFor(e)} /><span class="le-row-t"><b>${L.nameOf(e)}</b><small>${[e.split && splitSay(e), e.note].filter(Boolean).join('・')}</small></span><${Amount} e=${e} whole /></div>`;
   const c = iconFor(e), press = usePress((at) => menu(at, entryMenu(e), { title: L.nameOf(e) }), () => openEntry({ id: e.id })), a = L.accOf(e.account), b = L.accOf(e.to), sub = [day && `${+e.date.slice(5, 7)}/${+e.date.slice(8)}`, e.type === 'move' ? (a && b ? `${titleOf(a)} → ${titleOf(b)}` : a ? titleOf(a) : b ? titleOf(b) : '') : [!book && e.bookId && bookOf(e.bookId) && titleOf(bookOf(e.bookId)), e.title && c.name, e.shop, !e.split && a && titleOf(a)].filter(Boolean).join('・'), e.split && splitSay(e), ...(e.tags || []).slice(0, 3).map((x) => '#' + x), e.note].filter(Boolean).join('・'), gone = e.type === 'out' ? L.refunded(e.id) : 0;
   return html`<button type="button" class="le-row" ...${press}><${CatIcon} c=${c} /><span class="le-row-t"><b>${L.nameOf(e)}</b>${sub && html`<small>${sub}</small>`}</span>${gone > 0 && html`<span class="le-tagb">${gone >= e.amount ? '全退' : '退一部分'}</span>`}${(e.receipt || e.invoice || e.fixId) && html`<${Icon} n=${e.receipt ? 'paperclip' : e.invoice ? 'receipt' : 'repeat'} />`}<${Amount} e=${e} whole=${!!book} /></button>`;
