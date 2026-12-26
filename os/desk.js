@@ -2,7 +2,7 @@
    主畫面＝核心應用＋自己加的捷徑。「哪些東西可以放上桌面、怎麼分類、預設擺哪些」只寫在這裡，
    主畫面（Home.dc.html、desk/panel.mjs）、App 資料庫（home-library.js）、「我的 → 桌面與捷徑」、圖示工坊都讀這一份。
    捷徑的鍵是 sc_<名字>，點了直接打開那個功能頁。從桌面移除只是拿掉圖示，功能和資料都不會動。
-   排版存在 warmth.home.layout { v:1, sc:1, L:{pages,dock}, F, lib, fseq }；sc:1＝已經是「核心＋捷徑」的排版。
+   排版存在 warmth.home.layout { v:1, sc:VER, L:{pages,dock}, F, lib, fseq }；sc＝這份排版整理到第幾版（見 VER）。
    在 icons.js 之後載入：捷徑也登記成圖示引擎認得的 App，換圖示風格、單獨換圖示都能用。 */
 (function () {
   'use strict';
@@ -11,15 +11,19 @@
 
   // ---------- 預設桌面：只留核心應用 ----------
   var CORE = {
-    pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'camera', 'music', 'clock', 'notes', 'angel', 'neon', 'travel', 'games', 'chizu', 'market']],
-    dock: ['chat', 'moments', 'phone', 'mail']
+    pages: [['forum', 'closet', 'mood', 'me'], ['neon', 'travel', 'games', 'chizu', 'market']],
+    dock: ['chat', 'moments', 'photos', 'music']
   };
-  // 改版以前的預設排列：舊排版第一次打開時，裡面沒記到的 App 照舊補上，不會少掉原本看得到的圖示
-  var WAS = ['forum', 'closet', 'mood', 'me', 'space', 'photos', 'music', 'cycle', 'neon', 'camera', 'map', 'notes', 'clock', 'sms', 'diary', 'anima', 'memory',
-    'angel', 'couple', 'games', 'gifts', 'chizu', 'market', 'academy', 'weather', 'farm', 'travel', 'chat', 'moments', 'phone', 'mail'];
-  // 舊排版第一次打開時從桌面收起來的（之後自己從「＋」加回來的不受影響）
-  var OFF = ['dream', 'persona', 'shadow', 'wallet', 'library', 'identity'];
-  var MARKET = ['buddy', 'roundtable', 'paint', 'timelab', 'drawparty', 'hop', 'quill', 'festival'];   // 在應用中心取得了才能放上桌面
+  // 1＝核心應用＋捷徑；2＝聊天組合包改在應用中心取得，備忘錄、時鐘、相機、記憶館、天氣瓶改成捷徑。
+  // 比 VER 舊的排版第一次打開時整理一次，之後自己從「＋」加回來的不受影響
+  var VER = 2;
+  // 第 1 版以前的預設排列：舊排版裡沒記到的 App 照舊補上，不會少掉原本看得到的圖示
+  var WAS = ['forum', 'closet', 'mood', 'me', 'space', 'photos', 'music', 'cycle', 'neon', 'map', 'diary', 'anima',
+    'games', 'gifts', 'chizu', 'market', 'academy', 'farm', 'travel', 'chat', 'moments'];
+  var OFF = { 1: ['dream', 'persona', 'shadow', 'wallet', 'library', 'identity'], 2: ['notes', 'clock', 'camera', 'memory', 'weather'] };
+  // 在應用中心取得了才能放上桌面。組合包一次取得好幾個，放上桌面時收成一個資料夾
+  var MARKET = ['buddy', 'roundtable', 'paint', 'timelab', 'drawparty', 'hop', 'festival'];
+  var PACKS = { talkpack: ['couple', 'angel', 'mail', 'phone'] };
 
   // ---------- 功能捷徑（圖示線稿：Lucide，ISC） ----------
   var SC = {
@@ -79,11 +83,11 @@
     sc_debate: { of: 'debate', href: 'Debate.html', k: '辯論 討論 題目' },
   };
   var GROUPS = [
-    ['pick', '常加的', ['dream', 'persona', 'shadow', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'farm', 'diary']],
-    ['social', '聊天與陪伴', ['chat', 'moments', 'phone', 'mail', 'sms', 'forum', 'angel', 'couple', 'gifts', 'anima', 'memory', 'library', 'sc_book', 'roundtable', 'buddy']],
+    ['pick', '常加的', ['notes', 'clock', 'camera', 'memory', 'weather', 'dream', 'persona', 'shadow', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'farm', 'diary']],
+    ['social', '聊天與陪伴', ['chat', 'moments', 'phone', 'mail', 'forum', 'angel', 'couple', 'gifts', 'anima', 'memory', 'library', 'sc_book', 'roundtable', 'buddy']],
     ['life', '生活', ['me', 'closet', 'mood', 'cycle', 'photos', 'camera', 'music', 'weather', 'notes', 'clock', 'wallet', 'sc_shop', 'timelab']],
     ['world', '探索與遊戲', ['neon', 'map', 'travel', 'space', 'sc_manor', 'sc_atlas', 'games', 'sc_werewolf', 'sc_tycoon', 'drawparty', 'hop']],
-    ['create', '創作與學習', ['sc_stage', 'quill', 'festival', 'paint', 'sc_gallery', 'sc_debate', 'academy']],
+    ['create', '創作與學習', ['sc_stage', 'festival', 'paint', 'sc_gallery', 'sc_debate', 'academy']],
     ['chizu', '芝芝', ['chizu', 'sc_ask', 'sc_today', 'sc_tasks', 'sc_calendar', 'sc_notes', 'sc_health', 'sc_sticky', 'sc_flow']],
     ['system', '系統', ['market', 'sc_studio', 'sc_look', 'sc_sound', 'sc_link', 'sc_data', 'sc_widgets', 'sc_agent']]
   ];
@@ -119,11 +123,29 @@
     var l = get(LABELS), n = l && typeof l === 'object' && typeof l[id] === 'string' && l[id].trim();
     return { id: id, n: n ? n.slice(0, 20) : a.n, n0: a.n, k: a.k || '', d: a.d, c: a.c, img: a.img || '' };
   }
-  function got() { return arr(get('warmth.market.builtin')); }
+  /** 要先在應用中心取得的 App；got()＝已經取得的（組合包拆成裡面的 App） */
+  function gated() { return Object.keys(PACKS).reduce(function (a, k) { return a.concat(PACKS[k]); }, MARKET); }
+  function got() { return arr(get('warmth.market.builtin')).reduce(function (a, id) { return a.concat(PACKS[id] || id); }, []); }
+  /** 這份舊排版要收起來的 */
+  function off(ver) { return Object.keys(OFF).reduce(function (a, v) { return +v > (+ver || 0) ? a.concat(OFF[v]) : a; }, []); }
+  /** 比第 2 版舊的排版：組合包裡的 App 先離開原位（取得後收在一個資料夾）。
+      舊預設的 Dock（聊天、朋友圈、電話、信箱）少掉的兩個，用相簿和音樂補上；自己排過 Dock 的不補 */
+  function tidy(o) {
+    if ((+o.sc || 0) >= 2 || !o.L) return o;
+    var full = arr(o.L.dock).join() === 'chat,moments,phone,mail', out = function (id) { return !Object.keys(PACKS).some(function (k) { return PACKS[k].indexOf(id) >= 0; }); };
+    o.L.pages = arr(o.L.pages).map(function (p) { return arr(p).filter(out); }); o.L.dock = arr(o.L.dock).filter(out); o.lib = arr(o.lib).filter(out);
+    Object.keys(o.F || {}).forEach(function (k) { if (o.F[k]) o.F[k].apps = arr(o.F[k].apps).filter(out); });
+    if (full) ['photos', 'music'].forEach(function (id) {
+      if (!o.L.pages.some(function (p) { return p.indexOf(id) >= 0; })) return;
+      o.L.pages = o.L.pages.map(function (p) { return p.filter(function (x) { return x !== id; }); });
+      o.L.dock.push(id);
+    });
+    return o;
+  }
   /** 這台裝置可以放上桌面的，照分類排好：[[鍵, 名稱, [id…]]…] */
   function groups() {
-    var g = got();
-    return GROUPS.map(function (x) { return [x[0], x[1], x[2].filter(function (id) { return !!item(id) && (MARKET.indexOf(id) < 0 || g.indexOf(id) >= 0); })]; })
+    var g = got(), lock = gated();
+    return GROUPS.map(function (x) { return [x[0], x[1], x[2].filter(function (id) { return !!item(id) && (lock.indexOf(id) < 0 || g.indexOf(id) >= 0); })]; })
       .concat([['mine', '我的 App', mine().map(function (m) { return m.id; })]]).filter(function (x) { return x[2].length; });
   }
 
@@ -163,7 +185,7 @@
   function stored() { var o = get(KEY); return o && o.v === 1 && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.dock) ? o : null; }
 
   window.WarmthDesk = {
-    KEY: KEY, CORE: CORE, WAS: WAS, OFF: OFF, MARKET: MARKET, SC: SC,
+    KEY: KEY, VER: VER, CORE: CORE, WAS: WAS, PACKS: PACKS, SC: SC, gated: gated, got: got, off: off, tidy: tidy,
     app: app, item: item, groups: groups, has: has, ids: ids, change: change, stored: stored, isShortcut: function (id) { return !!SC[id]; }
   };
 })();

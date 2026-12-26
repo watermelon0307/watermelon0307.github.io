@@ -324,7 +324,6 @@ const finder=process.env.OFFLINE_FIND==='1'?await import('./offline-finder.mjs')
 const stage=process.env.OFFLINE_STAGE==='1'?await import('./offline-stage.mjs'):null;
 const academy=process.env.OFFLINE_ACADEMY==='1'?await import('./offline-academy.mjs'):null;
 const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.mjs'):null;
-const quill=process.env.OFFLINE_QUILL==='1'?await import('./offline-quill.mjs'):null;
 const groups=process.env.OFFLINE_GROUP==='1'?await import('./offline-group.mjs'):null;
 const fm=process.env.OFFLINE_FM==='1'?await import('./offline-fm.mjs'):null;
 const air=process.env.OFFLINE_AIR==='1'?await import('./offline-air.mjs'):null;
@@ -587,10 +586,6 @@ async function checkChat(expected) {
     if(developer&&expected===build){
       report.developer=await developer.verify(page,build,()=>boot(build));
       pass('工坊程式與舊設定在離線更新前後一致。新裝的 SDK 應用重新開機後仍需啟用');
-    }
-    if(quill&&expected===build){
-      report.quill=await quill.verify(page,build,()=>boot(build));
-      pass('雙人創作室更新後離線預覽，檢查本機原稿、提案安全性與快取內容');
     }
     if(groups&&expected===build){
       report.groups=await groups.verify(page,build,()=>boot(build));
@@ -1092,7 +1087,6 @@ try {
   if (table) report.originalModule=await table.prepare(page,old);
   if (academy) await academy.prepare(page,old);
   if (developer) await developer.prepare(page,old);
-  if (quill) await quill.prepare(page,old);
   if (festival) await festival.prepare(page,old);
   if (groups) await groups.prepare(page,old);
   if (fm) await fm.prepare(page,old);
@@ -1239,21 +1233,6 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass(dependency+' 更新中斷時，離線舊版仍可讀工坊檔案');
-  }
-  if(quill)for(drop of ['os/stage/showcase.mjs','os/quill/reel-model.mjs','os/quill/reel-store.mjs',
-    'os/quill/reel-mix.mjs','os/quill/reel-desk.mjs','os/quill/reel-views.mjs','os/quill/reel-play.mjs','os/quill/reel-movie.mjs',
-    'os/quill/reel-compact.mjs','os/quill/reel-webm.mjs','os/quill/reel-verify.mjs',
-    'os/quill/joint-live.mjs','os/quill/joint-model.mjs','os/quill/joint-views.mjs','os/quill/joint-player.mjs','os/quill/joint-desk.mjs']){
-    const state=await update();
-    assert.equal(state,'redundant','創作室缺少檔案檢查要保留上一版');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
-    offline=true;
-    await context.setOffline(true);
-    try {await boot(old);await quill.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
-    await page.goto(base+'/check.html');
-    pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
   if(groups)for(drop of ['os/memory-eyes.js','os/chat-menu.js','os/group.js','os/group-info.js','os/finder/group.mjs','os/group.css','os/skin/Group.css']){
     const state=await update();

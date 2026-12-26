@@ -164,6 +164,15 @@
 .mk-bia { display: grid; gap: 6px; justify-items: stretch; }
 .mk-bia .mk-mini { min-width: 64px; }
 .mk-mini.bad { color: var(--wk-bad, #C2405A); }
+.mk-pack { display: grid; gap: 12px; margin-bottom: 8px; padding: 14px; border-radius: 22px; background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); }
+.mk-pack-h { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.mk-pack-h .mk-mini { min-width: 64px; }
+.mk-pack-h .mk-rb b { font: 600 17px/1.35 var(--wk-serif, serif); letter-spacing: .04em; }
+.mk-pack-a { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mk-pack-a button { display: grid; justify-items: center; gap: 6px; padding: 4px 0; border: 0; border-radius: 16px; background: none; font-size: 12px; color: var(--wk-ink); }
+.mk-pack-a button:disabled { opacity: 1; color: var(--wk-ink-2); }
+.mk-pack-a .mk-biic { width: 48px; height: 48px; border-radius: 15px; }
+.mk-pack-a .mk-biic svg { width: 25px; height: 25px; }
 .mk-biic { display: grid; place-items: center; }
 .mk-biic svg { width: 30px; height: 30px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
 

@@ -479,7 +479,6 @@ async function act(op,k,el){
     case 'new':return edit(startDoc(),true);
     case 'sample':return edit({...startDoc(),...sample()},true,'novel');
     case 'open':return open(k);
-    case 'quill': W.go('Quill.html',el);return;
     case 'festival': W.go('Festival.html',el);return;
     case 'files': W.go('Files.html',el);return;
     case 'import':$('#source').click();return;

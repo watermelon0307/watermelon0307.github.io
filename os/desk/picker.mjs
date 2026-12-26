@@ -89,7 +89,7 @@ export function picker(host, on, change) {
 /** 「已選擇 2 個，移除 1 個」 */
 export const count = (add, del) => T('n', { n: add.length }) + (del.length ? T('comma') + T('rm', { n: del.length }) : '')
 /** 下方的一行提示，可以帶一顆按鈕（復原） */
-export function snack(text, label, run) {
+export function snack(text, label, run, ms) {
   css()
   document.querySelector('.dk-snack')?.remove()
   document.dispatchEvent(new Event('wos:library'))   // 主畫面的「聊天在這裡」會蓋住「復原」，先收起來
@@ -98,5 +98,5 @@ export function snack(text, label, run) {
   s.append(el('span', '', text))
   if (label) s.append(button('', label, () => { run(); bye() }))
   document.body.append(s)
-  setTimeout(bye, label ? 6500 : 2600)
+  setTimeout(bye, ms || (label ? 6500 : 2600))
 }

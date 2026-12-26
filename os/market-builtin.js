@@ -6,11 +6,12 @@
   'use strict';
   var KEY = 'warmth.market.builtin';
   var LIST = [
+    { id: 'talkpack', n: '聊天組合包', en: 'CHAT PACK', s: '四個聊天 App 一次取得，在主畫面收成一個資料夾。', tags: ['聊天', '情侶空間', 'ANGEL.NET', '社群', '信箱', '通訊', '電話', '短信'],
+      pack: [['couple', '情侶空間', 'Couple.html'], ['angel', 'ANGEL.NET', 'Angel.html'], ['mail', '信箱', 'Letters.dc.html'], ['phone', '通訊', 'Home.dc.html#phone']] },   // 裡面有哪些也寫在 os/desk.js 的 PACKS
     { id: 'buddy', n: '遊戲搭子', href: 'Buddy.html', s: '你玩遊戲，角色坐在旁邊陪你：看得到畫面、會吐槽會安慰、卡關給提示，還能連麥聊天。', tags: ['陪玩', '連麥', '遊戲'] },
     { id: 'roundtable', n: '圓桌會議', href: 'RoundTable.html', s: '把好幾個角色請到同一張圓桌，丟一個題目，大家一起討論。', tags: ['多角色', '討論'] },
     { id: 'paint', n: '流光畫室', href: 'Paint.html', img: 'lumina/lumina-icon-256.webp', s: '筆刷、圖層與繪畫回放；畫好的作品收在自己的作品庫。', tags: ['繪畫', '圖層'] },
     { id: 'timelab', n: '時光研究所', en: 'TIME LAB', feat: 1, href: 'TimeLab.html', s: '手繪治癒系的專注研究室：十種計時模式、黑貓和白兔監督員、陪讀角色；音境工作室有 150 多種能自由混音的環境音和 3D 空間聲場；任務、時間區塊、習慣打卡。專注換時光露珠，在花園種花、養寵物、布置 3D 房間，每月還有限定生物，手帳幫你記下每一天。', tags: ['番茄鐘', '專注', '任務', '環境音', '花園', '手帳'] },
-    { id: 'quill', n: '雙人創作室', en: 'ANGEL Studio', href: 'Quill.html', s: '邀請一位真人好友一起寫作。比對段落與台詞、逐筆合併提案，另存自己的版本。', tags: ['共同創作','編劇','寫作','文字','社交','劇場','虛擬檔案','雙人'] },
     { id: 'festival', n: '公開展演', en: 'ANGEL Festival', href: 'Festival.html', s: '將多角色劇場的作品送審、預告與演出。觀眾可以投票決定下一幕，或回看已演出的故事。', tags: ['展演','文化祭','公開舞台','劇本','直播','社交','回放','投票'] },
     { id: 'drawparty', n: '傳話遊戲', en: 'DRAW PARTY', href: 'DrawParty.html', s: '日系手帳風的畫畫派對：畫畫傳話十二種玩法（經典傳話、動畫接龍、漫畫接龍、一筆到底…）和你畫我猜；AI 角色會一筆一筆畫、會看圖猜。可以和角色在這台裝置上玩，也能用房間碼和真人朋友聯機；畫冊回放、表情、留言、投票，匯出 GIF、PNG。', tags: ['派對', '畫畫', '你畫我猜', '聯機', 'AI 角色'] },
     { id: 'hop', n: '兔兔跳跳', href: 'Hop.html', s: '按住蓄力、放開就跳的療癒 3D 小遊戲：九種玩法、六個主題世界，角色會陪你跳、幫你加油；同一支手機能跟朋友輪流比，用挑戰碼還能跟好友隔空對決。', tags: ['遊戲', '休閒', '陪玩'] }

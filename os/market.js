@@ -149,10 +149,17 @@
   }
   function biRow(x, full) {
     var on = BI.has(x.id);
+    if (x.pack) return packRow(x, on);
     return '<div class="mk-bir">' + biIcon(x) + '<div class="mk-rb"><b>' + esc(x.n) + '</b><span class="mk-note">' + esc(x.s) + '</span>' +
       (full ? '<span class="mk-note">' + x.tags.map(function (t) { return '#' + esc(t); }).join(' ') + '</span>' : '') + '</div>' +
       '<div class="mk-bia">' + (on ? '<button type="button" class="mk-mini p" data-bi="open" data-id="' + x.id + '">打開</button><button type="button" class="mk-mini bad" data-bi="del" data-id="' + x.id + '" aria-label="從主畫面移除' + esc(x.n) + '">移除</button>'
         : '<button type="button" class="mk-mini p" data-bi="get" data-id="' + x.id + '" aria-label="取得' + esc(x.n) + '">取得</button>') + '</div></div>';
+  }
+  // 組合包：一次取得好幾個 App。取得後點圖示直接打開
+  function packRow(x, on) {
+    return '<div class="mk-pack" id="mk-' + x.id + '"><div class="mk-pack-h"><div class="mk-rb"><small class="mk-feat-en" data-no-hans>' + esc(x.en) + '</small><b>' + esc(x.n) + '</b><span class="mk-note">' + esc(x.s) + '</span></div>' +
+      (on ? '<button type="button" class="mk-mini bad" data-bi="del" data-id="' + x.id + '" aria-label="從主畫面移除' + esc(x.n) + '">移除</button>' : '<button type="button" class="mk-mini p" data-bi="get" data-id="' + x.id + '" aria-label="取得' + esc(x.n) + '">取得</button>') + '</div>' +
+      '<div class="mk-pack-a">' + x.pack.map(function (p) { return '<button type="button" data-bi="open" data-id="' + x.id + '" data-href="' + esc(p[2]) + '"' + (on ? '' : ' disabled') + '>' + biIcon({ id: p[0] }) + '<span>' + esc(p[1]) + '</span></button>'; }).join('') + '</div></div>';
   }
   function drawBuiltin() {
     var el = $('mk-bi'); if (!el || !BI) return;
@@ -171,10 +178,10 @@
       '<div class="mk-feat-a">' + (on ? '<button type="button" class="mk-mini p" data-bi="open" data-id="' + x.id + '">打開</button><button type="button" class="mk-mini bad" data-bi="del" data-id="' + x.id + '" aria-label="從主畫面移除' + esc(x.n) + '">移除</button><span class="mk-note">已經放在主畫面上</span>'
         : '<button type="button" class="mk-mini p" data-bi="get" data-id="' + x.id + '" aria-label="取得' + esc(x.n) + '">免費取得</button><span class="mk-note">取得後放到主畫面，還能加小組件</span>') + '</div></div>';
   }
-  function biAct(act, id) {
+  function biAct(act, id, href) {
     var x = BI && BI.get(id); if (!x) return;
-    if (act === 'open') { go(x.href); return; }
-    if (act === 'get') { if (BI.add(id)) toast('已取得「' + x.n + '」，放在主畫面最後一頁；可以拖到別的 App 上合成資料夾'); else toast('存不下來，可能是空間滿了'); }
+    if (act === 'open') { go(href || x.href); return; }
+    if (act === 'get') { if (BI.add(id)) toast(x.pack ? '已取得「' + x.n + '」，在主畫面最後一頁的資料夾裡' : '已取得「' + x.n + '」，放在主畫面最後一頁；可以拖到別的 App 上合成資料夾'); else toast('存不下來，可能是空間滿了'); }
     if (act === 'del') { BI.remove(id); toast('已從主畫面移除「' + x.n + '」；裡面的存檔還在，之後再取得就回來了'); }
     drawBuiltin(); drawFeat(); if (S.tab === 'installed') drawInstalled();
   }
@@ -673,7 +680,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var m = b.getAttribute('data-m');
-    var bia = b.getAttribute('data-bi'); if (bia) { biAct(bia, b.getAttribute('data-id')); return; }
+    var bia = b.getAttribute('data-bi'); if (bia) { biAct(bia, b.getAttribute('data-id'), b.getAttribute('data-href')); return; }
     if (m === 'back') { if (S.sheet) close(); else { try { W.back(); } catch (x) { history.back(); } } return; }
     if (m === 'close') { close(); return; }
     if (m === 'sdk') { go('Developer.html#shelf'); return; }
@@ -817,6 +824,11 @@
     if (m && APPS) { var ex = APPS.exportObj(m[1]), mt = APPS.meta(m[1]); if (ex && !mt?.sdk) { openUpload({ kind: 'app', content: ex, title: mt.name, version: String(mt.ver || 1), desc: mt.desc || '' }); return; } }
     if (/^upload/.test(h)) { var o = K.takeHandoff(); if (o && o.kind && K.KINDS.indexOf(o.kind) >= 0) openUpload({ kind: o.kind, content: o.content, title: o.title || '' }); else openUpload({}); return; }
     if (h === 'sb') { tab('installed'); openSb(K.sbCurrent() && K.sbCurrent().on ? K.sbCurrent() : null); return; }
+    if (BI && BI.get(h)) {   // #talkpack：從主畫面過來取得某一個內建 App
+      if (S.sheet) close(); S.q = ''; S.kind = ''; $('mk-q').value = ''; drawKinds(); tab('explore'); drawPicks();
+      var row = document.getElementById('mk-' + h) || $('mk-bi'); requestAnimationFrame(function () { row.scrollIntoView({ block: 'center' }); });
+      return;
+    }
     if (/^(explore|installed|make|apps|mine)$/.test(h)) { if (S.sheet) close(); tab(h); return; }
     // 修改一個已存的 App（os/myapp.js、舊的 AppLab.html#edit=）：applab.js 還沒載入時先留著，它開始時自己拿
     if (/^edit=[a-z0-9]{4,24}$/i.test(h)) { window.YWCenter.edit = h.slice(5); if (S.sheet) close(); tab('make'); }

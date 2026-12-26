@@ -66,7 +66,6 @@ const LOCK_BUNDLE = ["os/LockScreen.html", "os/lock-screen.js", "os/lock-screen.
 const WORKSPACE_BUNDLE = ["os/Workspace.html", "os/workspace.js", "os/workspace.css", "os/skin/Workspace.css"];
 // 跑團、電台與遊戲共用的模組只在 SHELL_LIST 列一次，仍按個別入口保留。
 const SHARED_LIVE = "os/shared/live.mjs";
-const SHARED_ROOM = "os/shared/link-room.mjs";
 const SHARED_REVIEW = "os/shared/private-model.mjs";
 // Reopen public artwork and case rules only. No evidence, AI output,
 // invitations or user-specific RPC responses enter this list.
@@ -108,14 +107,6 @@ const SDK_PLAYER_COPIES = [
 ]; // sdk player copies
 const STAGE_CUES=["os/stage/cues.mjs","os/stage/showcase.mjs","os/stage/cues.css","os/stage/ambience.mjs",
   "os/stage/strings.mjs","os/stage/figures.mjs","os/stage/backdrop.mjs"];
-const QUILL_BUNDLE=["os/Quill.html","os/quill/app.mjs","os/quill/views.mjs","os/quill/document.mjs",
-  "os/quill/session.mjs","os/quill/strings.mjs","os/quill/styles.css",
-  "os/quill/tape.mjs","os/quill/take-desk.mjs","os/quill/take-player.mjs","os/quill/take-source.mjs","os/quill/take-mic.mjs",
-  "os/quill/joint-live.mjs","os/quill/joint-model.mjs","os/quill/joint-views.mjs","os/quill/joint-player.mjs","os/quill/joint-desk.mjs",
-  "os/quill/reel-desk.mjs","os/quill/reel-views.mjs","os/quill/reel-model.mjs",
-  "os/quill/reel-media.mjs","os/quill/reel-store.mjs","os/quill/reel-play.mjs",
-  "os/quill/reel-movie.mjs","os/quill/reel-mix.mjs","os/quill/reel-paint.mjs",
-  "os/quill/reel-compact.mjs","os/quill/reel-webm.mjs","os/quill/reel-verify.mjs"];
 // PLAY keeps its small lobby and instructions locally only after use.
 // No credentials, private game projections or actions go into Cache Storage.
 // Only static stage assets persist. All performances, ballots and rights
@@ -273,7 +264,6 @@ const APP_REOPEN = [
   [...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   [...GITHUB_BUNDLE, ...FILES_BUNDLE, "os/mcp-vault.js"],
   [...WIDGET_BUNDLE, "os/shared/markup.mjs"], LOCK_BUNDLE,
-  [...QUILL_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_ROOM, ...STAGE_CUES],
   ...["os/Developer.html","os/MyApp.html"].map(entry=>[entry,...SDK_BUNDLE.filter(p=>p!==entry),"os/shared/markup.mjs"]), [...MARKET_BUNDLE,...MARKET_SHARED],
   [...FESTIVAL_BUNDLE, ...SHARED_UI, SHARED_LIVE, "os/air/music.mjs","os/air/program.mjs","os/air/session.mjs",
     "os/stage/cast.mjs","os/stage/media.mjs",...STAGE_CUES],
@@ -467,8 +457,8 @@ const SHELL_LIST = [
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
-  SHARED_ROOM, SHARED_REVIEW,
-  ...SDK_BUNDLE, ...MARKET_BUNDLE.filter(p=>!SDK_BUNDLE.includes(p)), ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...TRAVEL_BUNDLE, ...GAMES_BUNDLE, ...HUB_BUNDLE,
+  SHARED_REVIEW,
+  ...SDK_BUNDLE, ...MARKET_BUNDLE.filter(p=>!SDK_BUNDLE.includes(p)), ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...TRAVEL_BUNDLE, ...GAMES_BUNDLE, ...HUB_BUNDLE,
   ...WIDGET_BUNDLE, ...LOCK_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...GITHUB_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
   ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
@@ -492,9 +482,9 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (OST_BUNDLE.includes(path) || SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
   if (STUDIO_PATH.includes(path) || RENDER_2D.includes(path) || RENDER_3D.includes(path)) return false;
   if (FLOW_BUNDLE.includes(path) || DREAM_SKINS.includes(path)) return false;
-  if (NOTE_REVIEW.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW) return false;
+  if (NOTE_REVIEW.includes(path) || path===SHARED_REVIEW) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
-  if (SDK_BUNDLE.includes(path) || MARKET_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || GAMES_BUNDLE.includes(path) || HUB_BUNDLE.includes(path) || CITY_TABLE.includes(path)) return false;
+  if (SDK_BUNDLE.includes(path) || MARKET_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || GAMES_BUNDLE.includes(path) || HUB_BUNDLE.includes(path) || CITY_TABLE.includes(path)) return false;
   if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
   if (ISLAND_SKINS.includes(path)) return false;
@@ -1406,7 +1396,7 @@ async function pairedAsset(key) {
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
 const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,NOCTURNE_BUNDLE,READ_BUNDLE,SCHEDULE_BUNDLE,GIFTS_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,GROUPCALL_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  ACADEMY_BUNDLE,SDK_BUNDLE,MARKET_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,TRAVEL_BUNDLE,GAMES_BUNDLE,HUB_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+  ACADEMY_BUNDLE,SDK_BUNDLE,MARKET_BUNDLE,FESTIVAL_BUNDLE,TRAVEL_BUNDLE,GAMES_BUNDLE,HUB_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {

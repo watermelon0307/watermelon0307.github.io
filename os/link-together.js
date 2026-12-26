@@ -12,9 +12,9 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
       ]);
     }
     if(m.meta?.type==='studio'){
-      return el('button.lk-bub.lk-invite',{'data-a':'studio-room','data-id':m.meta.activity},[
+      return el('div.lk-bub.lk-invite',null,[
         el('small',{text:'ANGEL  /  STUDIO'}),el('b',{text:m.meta.kind==='stage'?'共同編劇':'共同寫作'}),
-        el('span',{text:'雙人創作室 · 查看邀請  ›'})
+        el('span',{text:'這個活動已結束'})
       ]);
     }
     if(m.meta?.type==='play'){

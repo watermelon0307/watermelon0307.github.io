@@ -52886,16 +52886,6 @@ function ywCoreApp(e) {
   }
   api.get('/api/core/stage/actors/:cid',run(c=>stageActor(c)));
   api.post('/api/core/stage/actors/:cid/review',run((c,h,b)=>stageActor(c,b||{})));
-  // The selection dialog can only enumerate live manuscripts. The shared
-  // draft is created independently via an explicit, authenticated invitation.
-  api.get('/api/core/studio/sources',run((c,h)=>ywVirtualFiles(A,h).listing({writing:true,q:c.req.query('q')||'',
-    cursor:Number(c.req.query('cursor')||0)})));
-  api.get('/api/core/studio/sources/:id',run((c,h)=>{
-    const {id,title,kind,rev,body}=ywVirtualFiles(A,h).read(c.req.param('id'));
-    if(kind==='stage')return {...ywDirector(A,h).festival(id,c.req.query('cues')==='1'),kind};
-    if(kind!=='text')throw Object.assign(new Error('missing_file'),{status:404});
-    return {id,title,kind,rev,body};
-  }));
   api.get('/api/core/stage',run((c,h)=>ywVirtualFiles(A,h).listing({stage:true,q:c.req.query('q')||'',
     cursor:Number(c.req.query('cursor')||0)})));
   api.get('/api/core/stage/:id/festival',run((c,h)=>ywDirector(A,h).festival(c.req.param('id'),c.req.query('cues')==='1')));

@@ -17,6 +17,14 @@
     inst.openDesk = function (tab) { import('./desk/panel.mjs').then(function (m) { m.open(inst, W, tab); }).catch(function () { W.toast('現在打不開，請稍後再試'); }); };
     // 拿掉一個圖示：底下說一聲，可以復原
     inst.removed = function (n, was) { import('./desk/picker.mjs').then(function (m) { m.snack(m.T('gone', { n: n }), m.T('undo'), function () { inst.deskUndo(was); }); }).catch(function () { /* 只是少一行提示 */ }); };
+    // 聊天組合包（2026-12）：原本桌面上有信箱、電話等，第一次打開時說一聲去哪裡取得，只說一次
+    try {
+      var lay = D.stored(), had = lay && (+lay.sc || 0) < 2 && D.ids(lay).some(function (id) { return D.PACKS.talkpack.indexOf(id) >= 0; });
+      if (had && D.got().indexOf('phone') < 0 && !localStorage.getItem('warmth.home.pack')) {
+        localStorage.setItem('warmth.home.pack', '1');
+        import('./desk/picker.mjs').then(function (m) { m.snack(m.T('moved'), m.T('pack.go'), function () { W.go('Market.html#talkpack'); }, 9000); }).catch(function () { /* 只是少一行提示 */ });
+      }
+    } catch (e) { /* 讀不到排版 */ }
     // 平板、電腦的虛擬桌面可以放哪些 App：就是這份 A 表裡有自己頁面的那些（不帶 #、? 的入口），交給外殼；
     // 外殼再扣掉遊戲、3D 這類不留在背景的頁面。舊外殼沒有 setAppCatalog 時，桌面照舊只放常用的五個。
     try {
@@ -27,6 +35,7 @@
         catalog.push({ page: href.replace(/(\.dc)?\.html$/, ''), file: href, name: String(a.n || ''), keys: String(a.k || '') });
       });
       catalog.push({page:'Widgets',file:'Widgets.html',name:'小組件',keys:'桌面 小組件 Widget 工作空間'});
+      catalog.push({page:'Messages',file:'Messages.dc.html',name:'短信',keys:'通訊 簡訊 短信'});
       var shell = window.parent !== window && window.parent.WarmthOS;
       if (shell && typeof shell.setAppCatalog === 'function') shell.setAppCatalog(catalog);
     } catch (e) { /* 外殼不在或不同源：略過 */ }
@@ -142,6 +151,13 @@
       });
       root.dataset.iconMenus='ready';
     }).catch(()=>{ /* 舊離線快取仍使用原本的桌面手勢 */ });
+    // 主畫面上的「通訊」：短信頁的分頁、應用中心與 App 資料庫用 Home.dc.html#phone/<分頁> 打開
+    function fromHash() {
+      var m = /^#phone(?:\/(recent|contacts|keypad))?$/.exec(location.hash); if (!m) return;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      inst.setState({ phone: true, missed: 0, contact: null, fo: null, tab: m[1] || inst.state.tab });
+    }
+    window.addEventListener('hashchange', fromHash); fromHash();
     css();
     var manor = D.SC.sc_manor, atlas = D.SC.sc_atlas, widgets = D.SC.sc_widgets;
     function app(id) { return inst.A[id] || D.app(id); }
@@ -200,7 +216,7 @@
     root.appendChild(pane);
 
     function tile(id) {
-      var a = app(id); if (!a || !a.href || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用中心取得的）不列出來
+      var a = app(id); if (!a || (!a.href && id !== 'phone') || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用中心取得的）不列出來
       var col = solid(a.glow);
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
@@ -292,7 +308,7 @@
       var a = app(b.getAttribute('data-id')); if (!a) return;
       // 讓外殼在面板收合前取得正確的圖示位置。收合動效可與開窗同時進行。
       returnFocus = e.detail === 0;
-      try { if (W.go) W.go(a.href, b); else location.href = a.href; }
+      try { if (!a.href) inst.tapApp(b.getAttribute('data-id')); else if (W.go) W.go(a.href, b); else location.href = a.href; }
       finally { close(); }
     });
     document.addEventListener('wos:uncovered', function () {

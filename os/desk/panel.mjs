@@ -33,6 +33,12 @@ export function open(inst, W, tab) {
     snack(T('done'), T('undo'), () => inst.deskUndo(was))
   })
   const pick = picker(sc, D.ids(inst.state), (add, del) => { note.textContent = count(add, del); go.disabled = !(add.length + del.length) })
+  // 組合包還沒取得：說一聲在哪裡拿（裡面的 App 這時候挑不到）
+  const packs = Object.keys(D.PACKS).filter((k) => D.PACKS[k].some((id) => !D.got().includes(id)))
+  for (const k of packs) {
+    const row = el('p', 'dk-tip dk-pack'); row.append(el('span', '', T('pack.tip')), button('dk-link', T('pack.go'), () => { close(); W.go('Market.html#' + k) }))
+    pick.box.append(row)
+  }
   pick.box.append(el('p', 'dk-tip', T('keep')), button('dk-link', T('reset'), ask))
   const plain = () => { foot.classList.remove('ask'); foot.replaceChildren(note, go) }
   function ask() {
