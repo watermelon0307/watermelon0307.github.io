@@ -2,10 +2,12 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { makePacks } from './offline-packs.mjs';
+import { startIcons } from './start-icons.mjs';
 import { join, relative } from 'node:path';
 const dir = new URL('../../chizu/', import.meta.url).pathname, out = join(dir, 'files.js'), list = {};
 const skip = (p) => /^(_proto\/|files\.js$|sw\.js$|vendor\/licenses\/|fonts\/.*\.woff2$)|\.(md|ts|map)$/.test(p);
 const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const f = join(d, e.name), p = relative(dir, f); if (e.isDirectory()) walk(f); else if (!skip(p) && !e.name.startsWith('.')) list[p] = createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10); } };
+startIcons(dir, process.argv.includes('--check'));
 walk(dir);
 // 這幾個檔案和餘溫共用。第一次進入離線模式也需要相同帳號分區、讀寫試算表和顯示 3D。
 // 有些帳單使用預先定義的 CID 字型。斷網後也要能將字碼對回中文。

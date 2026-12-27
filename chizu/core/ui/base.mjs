@@ -6,13 +6,16 @@ import { useBlobUrl } from '../blobs.mjs';
 import { BRANDS } from '../../icons/brands.mjs';
 
 export const SPRITE = new URL('../../icons/sprite.svg', import.meta.url).pathname, LOGOS = new URL('../../icons/brands.svg', import.meta.url).pathname;
+// 只引用目前文件已內嵌的圖形。其他圖示與舊版外殼仍使用完整圖庫。
+const startIcons = new Set(Array.from(globalThis.document?.getElementById?.('cz-start-icons')?.children || [], el => el.id));
 const isEmoji = (s) => typeof s === 'string' && /[^\x00-\x7F]/.test(s);
 // n：圖示名稱，或使用者自己選的表情符號　fill：填滿（評分的星星、收藏的愛心這類「有／沒有」的狀態）
 export function Icon({ n, size, class: c, title, style, fill }) {
   if (!n) return null;
   const st = size ? { ...style, '--ic': size + 'px' } : style;
   if (isEmoji(n)) return html`<span class=${cx('ic ic-emoji', c)} style=${st} role=${title ? 'img' : undefined} aria-label=${title} aria-hidden=${title ? undefined : 'true'}>${n}</span>`;
-  return html`<svg class=${cx('ic', fill && 'is-fill', c)} style=${st} role=${title ? 'img' : undefined} aria-label=${title} aria-hidden=${title ? undefined : 'true'}><use href=${SPRITE + '#' + n} /></svg>`;
+  const id = 'cz-i-' + n;
+  return html`<svg class=${cx('ic', fill && 'is-fill', c)} style=${st} role=${title ? 'img' : undefined} aria-label=${title} aria-hidden=${title ? undefined : 'true'}><use href=${startIcons.has(id) ? '#' + id : SPRITE + '#' + n} /></svg>`;
 }
 // 其他服務的標誌（連接頁用）；沒有收錄的用名字第一個字
 export const Brand = ({ id, name = '', size = 22, class: c }) => (BRANDS.has(id) ? html`<svg class=${cx('ic cz-logo', c)} style=${{ '--ic': size + 'px' }} aria-hidden="true"><use href=${LOGOS + '#' + id} /></svg>` : html`<span class=${cx('cz-logo is-text', c)} style=${{ '--ic': size + 'px' }} aria-hidden="true">${[...(name || id || '？')][0].toUpperCase()}</span>`);

@@ -17,6 +17,16 @@ await withBrowser(async({browser,url})=>{
   const gallery='**/modules/gallery/module.mjs',bank='**/modules/ledger/bank.mjs',read='**/modules/ledger/read.mjs';
   const resume=await hold(gallery),resumeBank=await hold(bank),resumeReader=await hold(read);
   const unavailable=r=>r.fulfill({status:503,contentType:'text/plain',body:'Service Unavailable'});
+  const sprite='**/icons/sprite.svg*';
+  await p.route(sprite,unavailable);
+  const checkIcons=async()=>{
+    const result=await p.locator('.le svg use').evaluateAll(els=>{
+      const shown=els.filter(el=>el.closest('svg').getBoundingClientRect().width);
+      return {count:shown.length,blank:shown.filter(el=>!el.getBBox().width).map(el=>el.getAttribute('href'))};
+    });
+    assert.ok(result.count>=20);
+    assert.deepEqual(result.blank,[]);
+  };
   await p.route('**/calc/styles.mjs',unavailable);
   await p.route('**/charts/line.mjs',unavailable);
   try{
@@ -33,6 +43,14 @@ await withBrowser(async({browser,url})=>{
     await later;
     await p.locator('.le-wallet .le-balance').waitFor();
     assert.equal(await p.locator('html[data-ready]').count(),0);
+    // 首頁的快捷、金額開關、記帳按鈕與底部導覽都不必等待完整圖庫。
+    await checkIcons();
+    await p.getByRole('button',{name:'遮住金額',exact:true}).first().click();
+    await p.getByRole('button',{name:'顯示金額',exact:true}).first().waitFor();
+    await checkIcons();
+    await p.getByRole('button',{name:'顯示金額',exact:true}).first().click();
+    assert.ok(!paths.has('/chizu/icons/sprite.svg'));
+    await p.unroute(sprite);
     for(const name of ['read','batch','safe'])assert.ok(!paths.has('/chizu/modules/ledger/'+name+'.mjs'),name);
     // 辨識檔案下載時修改草稿，舊文字不可以寫進帳本，也不應覆蓋新的輸入。
     const typing=p.waitForRequest(read),box=p.getByLabel('記一筆，用一句話',{exact:true});
@@ -50,6 +68,8 @@ await withBrowser(async({browser,url})=>{
     await box.press('Enter');
     await p.waitForFunction(async()=>(await import('/chizu/modules/ledger/data.mjs')).pick({}).length>0);
     assert.deepEqual(await expenses(),[['晚餐',240]]);
+    await p.waitForFunction(()=>document.querySelector('.le-recent .le-ci use')?.getBBox().width>0);
+    assert.ok(paths.has('/chizu/icons/sprite.svg'));
     // 不等圖鑑模組，第一筆也要寫入操作紀錄。
     const created=await p.evaluate(async()=>{
       const [L,A,S]=await Promise.all(['modules/ledger/data','modules/ledger/audit-data','core/store'].map(s=>import('/chizu/'+s+'.mjs')));
