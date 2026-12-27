@@ -177,7 +177,7 @@
 | [Avatar](../os/Avatar.html) | 4 | 6 | 51 | 21 | 8 | 3 | 1 | 1 | 0 |
 | [Beta](../os/Beta.html) | 2 | 4 | 13 | 2 | 1 | 3 | 0 | 1 | 0 |
 | [Blocklist](../os/Blocklist.html) | 2 | 5 | 20 | 3 | 4 | 1 | 1 | 1 | 0 |
-| [Bluu](../os/Bluu.html) | 2 | 3 | 6 | 1 | 1 | 0 | 0 | 1 | 0 |
+| [Bluu](../os/Bluu.html) | 3 | 3 | 6 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [BoardClub](../os/BoardClub.html) | 1 | 24 | 74 | 4 | 11 | 22 | 1 | 1 | 0 |
 | [BoardWorkshop](../os/BoardWorkshop.html) | 3 | 22 | 152 | 59 | 13 | 32 | 1 | 1 | 0 |
 | [Buddy](../os/Buddy.html) | 2 | 3 | 39 | 4 | 3 | 0 | 0 | 1 | 0 |

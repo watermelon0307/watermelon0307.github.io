@@ -66,7 +66,23 @@
    Sheet.top().onClose=()=>queueMicrotask(()=>{if(!started)done()});
    });
  }
- window.BluuShell=Object.freeze({back,route,cover,get covered(){return covered},
+ // Keep account and provider credentials entirely in the OS. A direct visit
+ // to /os/Bluu.html has the bridge script but does not have its backend.
+ const wos=(()=>{
+   try{
+     if(frameElement?.id==='bw-app'&&parent.location.origin===location.origin&&
+        /\/os\/Bluu\.html$/.test(parent.location.pathname)&&parent.WOS?.live)return parent.WOS
+   }catch{}
+ })();
+ const tripAI=wos?Object.freeze({
+   current(){return !!window.YWIdn?.isCurrent?.()&&!DB.outdated?.()},
+   route(signal){return wos.api('/api/ai/design',{signal}).then(r=>r?.route)},
+   send(expectedRoute,system,prompt,maxTokens,signal){
+     return wos.api('/api/ai/design',{body:{expectedRoute,system,prompt,maxTokens,timeoutMs:180000,long:true,distinctRoutes:true},signal})
+   },
+   settings(){wos.go('AI')}
+ }):null;
+ window.BluuShell=Object.freeze({back,route,cover,tripAI,get covered(){return covered},
    offline:window.isSecureContext&&'serviceWorker'in navigator&&/^https?:$/.test(location.protocol)?offline:null});
  if(frameElement?.id==='bw-app')frameElement.dispatchEvent(new parent.Event('bluu:ready'));
 })();

@@ -471,7 +471,7 @@ const BluuCookSet=(()=>{
    const m=G.mesh(geo);
    // The grip solver queries the actual convex support of these surfaces.
    // Do not retain an extra CPU copy of the full studio or the food atlas.
-   if(['board','bowl','basket','crock','pitcher','shot'].includes(id))
+   if(['board','bowl','basket','crock','pitcher','shot','tool:mitt','tool:mittR'].includes(id))
      m.gripPoints=new Float32Array(geo.p);
    if(parts){m.portions=parts;m.order=HarvestCuts.sequence(foodKey,parts.length)}
    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];

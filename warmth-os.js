@@ -3646,8 +3646,18 @@
     }
     const callHash = CALL_RE.test(location.hash) ? location.hash : "";
     if (!callHash) legacyHome();
-    show();
-    if(!callHash)resumeDesktop();
+    // A direct Bluu. visit can reopen the journal in its real host. Only
+    // this fixed destination is accepted. Never accept trip data or actions
+    // from a URL. A call takes precedence over a journal shortcut.
+    const entry = new URL(location.href);
+    const journal = !callHash && entry.searchParams.get("bluu") === "travel";
+    if (journal) {
+      entry.searchParams.delete("bluu");
+      history.replaceState(history.state, "", entry.href);
+    }
+    show(journal ? "Bluu.html#travel" : "");
+    if (journal) deskBoot();
+    else if (!callHash) resumeDesktop();
     warmSwitcher();
     if (callHash) {
       // 網址帶著通話：還在通話中才打開通話畫面；響鈴中交給靈動島；已經結束就回桌面

@@ -16,6 +16,7 @@ const BluuApps=window.BluuApps=(()=>{
  ['kitchen','小廚房','pot','go:kitchen',0,'食譜與餐桌','d_onigiri','吃什麼'],
  ['rest','布嚕晚安','moon','go:sleep',0,'睡眠和聲音','s_sleep','休息'],
  ['travel','旅行手帳','suitcase','go:travel',2,'行程、行李、預算與照片','','旅行'],
+ ['tripAI','AI 安排行程','spark','trNewAI',2,'旅行規劃與每日安排','s_think','排行程'],
  ['apps','全部應用','apps','go:apps',0,'搜尋所有工具','','應用'],
  ['photo','拍照記錄','camera','dynew',0,'寫一則美食手帳','g_k_diary','拍照'],
  ['ask','問問布嚕','spark','go:ask',0,'查詢與新增草稿','s_think','聊天'],
@@ -138,7 +139,7 @@ const BluuApps=window.BluuApps=(()=>{
  ACTS.apShift=(i,t)=>{const {picks:l}=Sheet.top();if(t==='x')l.splice(+i,1);else{const j=clamp(+i+(+t),0,l.length-1);[l[i],l[j]]=[l[j],l[i]]}Sheet.refresh()};
  const cards={travel:()=>{
   const p=T.list().find(x=>!x.archived&&x.end>=today());
-  return h`${head2('旅行手帳','go:travel','我的旅行')}${p?jump('go:travel:book:'+p.id,'suitcase',p.name,p.start+' — '+p.end):jump('trNew','plane','開始一趟旅行','安排景點、行李與預算')}`
+  return h`${head2('旅行手帳','go:travel','我的旅行')}${p?jump('go:travel:book:'+p.id,'suitcase',p.name,p.start+' — '+p.end):jump(BluuJournal.aiAvailable()?'trNewAI':'trNew','plane',BluuJournal.aiAvailable()?'AI 安排行程':'開始一趟旅行','安排景點、行李與預算')}`
  }};
  const App={cards,routes,presets,groups,data,add,art,nav,bar,shortcutRow,activeList,mount(){}};
  return App

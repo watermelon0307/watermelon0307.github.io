@@ -3501,6 +3501,32 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
  .trSubpack .trMode button{padding-inline:3px}
 }
 
+/* Trip planner */
+.trLaunch .btn{padding-inline:9px;gap:6px;letter-spacing:0}
+.trLaunch .btn:first-child{flex:1.13}
+.trPlanner fieldset{display:grid;min-width:0;border:none;padding:0;margin:0;gap:9px}
+.trPlanner .trAiModel>.btn{display:flex;margin-bottom:10px;text-decoration:none;align-items:center;justify-content:center}
+.trAiModel .trAssistantTitle{margin:0 0 12px}
+.trAiModel .trAssistantTitle>span{min-width:0}
+.trAiModel .trAssistantTitle .btn{flex:none}
+.trAiStatus:not(:empty){padding:10px 12px;background:#e2efff;color:#30577c;border-radius:13px;margin:6px 0 14px;font-size:.9rem}
+.trPlanner fieldset[disabled]{opacity:.65}
+.trPlanner fieldset>small{font-size:.81rem;color:var(--sub,#506984)}
+.trPlanner .trAiShare{overflow-wrap:anywhere;padding:13px 15px;margin:2px 0}
+.trPlanner .trAiShare p{margin:4px 0}
+.trPlanner .trAiShare summary{font-size:.9rem;cursor:pointer}
+.trPlanner .trAiShare small{display:block;letter-spacing:.015em}
+#modal .panel:has(.trPlanner) footer button[hidden]{display:none!important}
+#modal .panel:has(.trPlanner) footer .btn:not(.wide){flex:none}
+@media(max-width:400px){
+ .trLaunch{gap:6px}.trLaunch .btn{font-size:.92rem!important;padding-inline:5px}
+ .trLaunch .ico{width:44px}
+ .trAiModel .trAssistantTitle img{width:50px;height:50px}
+}
+@media(max-width:354px){
+ .trLaunch .btn svg{display:none}
+}
+
 /* The blue cabinet, refills, and portrait vanity share one WebGL viewport. */
 body:is([data-tab=storage],[data-tab=skin]){
  --hm-body:#6883a1;--hm-ink:#354e69;--hm-em:#4477a6;--hm-sky:#dbeaf9;--hm-op:#f4f9fe;

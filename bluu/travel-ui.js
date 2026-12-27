@@ -104,7 +104,7 @@ const BluuJournal=window.BluuJournal=(()=>{
    const n=list.filter(p=>!p.archived&&p.end>=today()).length;
    return h`<div class="trPage trLobby"><div class="trTitle"><div><small class="over">BLUU　/　TRAVEL JOURNAL</small><h1>布嚕旅行手帳</h1></div>${icoBtn('trAbout','info','手帳說明與資料來源')}</div>
     ${!list.length?h`<p class="trIntro">想去哪裡走走？</p>`:''}
-    <div class="trLaunch">${btn('trNew','新增旅行','','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
+    <div class="trLaunch">${btn('trNewAI','AI 安排行程','','spark')}${btn('trNew','新增旅行','s','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
     <div class="trHomeLinks">${[['trWish','heart','願望清單'],['trCardBook','stampMail','明信片'],['trWalk','walk','散步旅行'],['trOpenTools','apps','隨身工具']].map(([a,i,n])=>h`<button data-a="${a}"><i>${ic(i)}</i><span>${n}</span></button>`)}</div>
     ${list.length?h`<div class="trListHead"><h2>我的旅行</h2><div>${[['all','全部'],['next','將出發 '+n],['past','回憶']].map(([id,n])=>h`<button data-a="trFilter:${id}" aria-pressed="${show===id}">${n}</button>`)}</div></div>
     <div class="trTickets">${visible.map(p=>ticket(p))}</div>${visible.length?'':quiet('這一頁還沒有旅行。','book')}`:h`<section class="trInspire">${head2('收集想去的地方','trExplore','所有城市')}<div class="trCities">${['Tokyo','Kyoto','Seoul','Taipei','Osaka','Paris','Busan','London'].map(cityCard)}</div></section>`}
@@ -147,6 +147,11 @@ const BluuJournal=window.BluuJournal=(()=>{
  ACTS.trAbout=()=>Sheet.open({title:'布嚕旅行手帳',body:()=>h`
   <p>規劃旅行，也能做張明信片</p>
   ${quiet('手帳未加密，敏感文件請另存保險庫')}
+  <h3>AI 安排行程</h3>
+  <p>沿用餘溫選用的模型</p>
+  <p>確認送出前可檢查資料</p>
+  <p>每六天一段，依服務計費</p>
+  <p>採用前請核對地點與交通</p>
   <h3>地點與地圖</h3>
   <p>離線地名 ${A.count.toLocaleString()} 筆</p><p>${A.featured.size} 城市 · ${A.pinCount} 景點</p><p>座標為概略位置，連線表示順序</p>
   ${link('https://www.geonames.org/','地名與時區 © GeoNames')}${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0・合併別名及簡化座標')}

@@ -1,0 +1,171 @@
+// Real shell, local backend, AI client and Bluu. The outbound provider alone
+// is simulated. No external network, credentials, bookings or real users.
+import assert from 'node:assert/strict';
+import {localBrowser} from './browser-fixture.mjs';
+const width=Number(process.env.WIDTH)||390;
+const {page,context,browser,base,srv}=await localBrowser({width,height:width>720?1080:844},['--disable-webgl'],{timezoneId:'Asia/Taipei',mobileTouch:true});
+const calls=[],errors=[],screens=process.env.BLUU_SHOTS;
+let fr,mode='normal';
+const wait=async test=>fr.waitForFunction(test,null,{timeout:45000});
+const tap=a=>fr.locator('[data-a="'+a+'"]').first().click();
+const send=()=>fr.locator('#modal footer button.wide').click();
+const snap=async name=>{
+  const dims=await fr.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.querySelector('#modal .body')?.scrollWidth||0,document.querySelector('#modal .body')?.clientWidth||0]);
+  assert.ok(dims[0]<=dims[1]+1&&dims[2]<=dims[3]+1,'horizontal overflow '+JSON.stringify(dims));
+  if(screens)await page.screenshot({path:screens+'/'+width+'-'+name+'.png'});
+};
+const select=async model=>page.evaluate(m=>{
+ const llm=YWVecMem._app().llm;
+ const r=llm.save({kind:'openai',preset:'custom',name:'測試服務',baseUrl:'https://planner.invalid/v1',model:m,apiKey:'offline-fixture-for-planner'});
+ llm.setDefault(r.id);
+},model);
+const all=()=>fr.evaluate(()=>BluuTravel.list().map(p=>p.stops.map(s=>s.n)));
+page.setDefaultTimeout(48000);
+page.on('pageerror',e=>errors.push(e.message.slice(0,220)));
+await context.route('https://planner.invalid/**',async route=>{
+ const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
+ if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+ const q=route.request().postDataJSON();
+ calls.push(q);
+ const d=q.messages.find(x=>x.role==='user').content;
+ const s=typeof d==='string'?d:d[0].text;
+ const input=JSON.parse(s.split('\n').find(x=>x.startsWith('{"cities":')));
+ const days=input.days.map(x=>({day:x.day,stops:[
+  {time:'09:00',name:mode==='other'?'白川散步':'公園散步',kind:'自然風景',minutes:60},
+  {time:'09:20',name:'時間衝突',kind:'其他',minutes:30},
+  {time:'11:00',name:'<img onerror=bad()>',kind:'其他',minutes:5},
+  {time:'13:10',name:'https://unsafe.invalid',kind:'其他',minutes:50},
+  {time:'15:30',name:mode==='other'?'京都水族館':'上野公園',kind:'自由探索',minutes:70},
+ ]}));
+ if(mode==='hold')return;
+ const content=mode==='other'?days.flatMap(x=>x.stops.map(s=>[x.day,s.time,s.minutes,s.name,s.kind].join('|'))).join('\n'):mode==='bad'?'???':'json\n```json\n'+JSON.stringify({days})+'\n```';
+ const choice={index:0,delta:{role:'assistant',content},finish_reason:null};
+ const body=q.stream?[choice,{index:0,delta:{},finish_reason:'stop'}].map(x=>'data: '+JSON.stringify({id:'fixture',object:'chat.completion.chunk',model:q.model,choices:[x]})+'\n\n').join('')+'data: [DONE]\n\n':JSON.stringify({model:q.model,choices:[{message:{role:'assistant',content},finish_reason:'stop'}]});
+ await route.fulfill({status:200,headers,contentType:q.stream?'text/event-stream':'application/json',body});
+});
+try {
+ await page.addInitScript(()=>{
+  if(top===window){
+   for(const k of ['warmth.intro.v2','warmth.intro.seen','warmth.beta.welcome.v1','warmth.guide.offer.v1'])localStorage.setItem(k,'1');
+   localStorage.setItem('warmth.create.auto','off');
+   localStorage.setItem('warmth.tutorial',JSON.stringify({steps:{},hints:false}));
+   localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'}));
+   sessionStorage.setItem('warmth.intro.session','1');
+  }
+  Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){},configurable:false});
+ });
+ await page.goto(base+'/index.html?bluu=travel',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.__yuwenLocal&&window.WarmthOS&&window.YWVecMem?._app?.(),null,{timeout:90000});
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(f=>f.src.includes('Bluu.html')&&f.contentDocument?.getElementById('bw-app')?.contentWindow?.BluuShell?.tripAI),null,{timeout:45000});
+ fr=page.frames().find(f=>f.url().includes('/bluu/index.html'));
+ await wait(()=>window.BluuShell.tripAI.current()&&UI.tab==='travel'&&document.querySelector('[data-a=trNewAI]'));
+ console.log('OS → journal ready');
+ await select('model-one');
+ await snap('journal');
+ await tap('trNewAI');
+ const fill=async(k,v)=>fr.locator('#modal [name='+k+']').fill(v);
+ assert.equal(await fr.locator('[name=mode]').inputValue(),'online');
+ await fill('dest','東京、京都');await fill('start','2027-11-01');await fill('end','2027-11-02');
+ await fill('name','私密代號 A41');await fill('must','我的私人景點');
+ await fr.locator('details summary').filter({hasText:'出發地'}).click();
+ await fill('needs','保留備註 888');await fill('origin','私人出發城市');
+ await send();
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-one'));
+ await fill('request','想看展，傍晚散步');
+ await snap('consent');
+ assert.equal(calls.length,0);
+ await send();
+ await wait(()=>Sheet.top()?.trip?.mode==='online'||document.querySelector('.trAiStatus')?.textContent.includes('失敗'));
+ assert.equal(calls.length,1);assert.equal(calls[0].model,'model-one');
+ const data=JSON.stringify(calls[0]);
+ assert.ok(!/A41|保留備註|2027-11-01|私人出發城市|我的私人景點|offline-fixture-for-planner/.test(data));
+ assert.ok(/想看展，傍晚散步/.test(data)&&/東京/.test(data)&&/京都/.test(data));
+ assert.deepEqual(await all(),[]);
+ await snap('draft');
+ assert.ok(await fr.evaluate(()=>Sheet.top().trip.stops.every(x=>!/(時間衝突|unsafe|img onerror)/.test(x.n))));
+ await tap('trConfirm');
+ await wait(()=>UI.sub==='book');
+ assert.equal((await all()).length,1);
+ assert.ok((await all())[0].includes('上野公園')&&(await all())[0].includes('我的私人景點'));
+ console.log('Provider transport, privacy, parsed draft and explicit confirmation OK');
+ const before=await fr.evaluate(()=>{
+   const t=BluuTravel,p=BluuJournal.work(),d=p.end;
+   p.stops.push(t.slot(d,'13:30','PrivateStop',35,'其他'),t.slot(d,'19:45','PrivateBooking',45,'美食',{booking:true,auto:true}));
+   p.files.push({id:'demo',n:'privateDocument',type:'event',d,t:'19:45'});
+   BluuJournal.store(p);BluuJournal.state(p).day=1;BluuJournal.go('route',p);
+   return BluuJournal.work();
+ });
+ await tap('trPlanAI:day');
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-one'));
+ assert.equal(await fr.locator('[name=range]').inputValue(),'day');
+ await snap('day');
+ await fill('request','下午去水族館');
+ await select('model-two');
+ await send();
+ await wait(()=>document.querySelector('.trAiStatus')?.textContent.includes('更換'));
+ assert.equal(calls.length,1,'do not send after a provider change');
+ await tap('trAiRefresh');
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-two'));
+ assert.equal(await fr.locator('[name=request]').inputValue(),'下午去水族館');
+ mode='bad';
+ await send();
+ await wait(()=>document.querySelector('.trAiStatus')?.textContent.includes('格式'));
+ assert.equal(calls.length,2);
+ assert.equal(calls.at(-1).model,'model-two');
+ assert.ok(!/privateDocument|PrivateStop|PrivateBooking|我的私人景點|出發城市|2027-11/.test(JSON.stringify(calls[1])));
+ assert.deepEqual(await fr.evaluate(()=>BluuJournal.work()),before);
+ console.log('Changed model stopped before dispatch, invalid response rejected');
+ mode='hold';
+ await send();
+ await wait(()=>document.querySelector('.trAiStatus')?.textContent.includes('正在'));
+ await page.waitForTimeout(600);
+ await tap('trAiCancel');
+ await wait(()=>document.querySelector('.trAiStatus')?.textContent.includes('停止'));
+ assert.deepEqual(await fr.evaluate(()=>BluuJournal.work()),before);
+ mode='other';
+ await send();
+ await wait(()=>Sheet.top()?.kind==='plan');
+ assert.equal(await fr.evaluate(()=>Sheet.top().opt.dayCount),1);
+ assert.deepEqual(await fr.evaluate(()=>BluuJournal.work()),before);
+ await snap('compare');
+ await tap('trAdopt');
+ await wait(()=>!Sheet.top()||Sheet.top()?.title==='一起更新手帳');
+ if(await fr.evaluate(()=>!!Sheet.top()))await send();
+ await wait(()=>!Sheet.top()&&BluuJournal.work().history[0]?.n==='AI 安排前');
+ const after=await fr.evaluate(()=>BluuJournal.work());
+ assert.deepEqual(after.history[0].stops,before.stops);
+ assert.deepEqual(after.stops.filter(s=>s.d===before.start),before.stops.filter(s=>s.d===before.start));
+ assert.deepEqual(after.files,before.files);
+ assert.ok(['京都水族館','PrivateStop','PrivateBooking','我的私人景點'].every(n=>after.stops.some(x=>x.n===n)));
+ assert.ok(!after.stops.some(s=>s.d===after.end&&s.n==='上野公園'));
+ console.log('Cancel, compare, selected day, history, reservations OK');
+ await tap('trPlanAI:day');
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-two'));
+ await tap('trAiSetup');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(f=>f.src.includes('/os/AI.')&&f.contentWindow?.WOS?.live&&f.contentDocument?.getElementById('airoot')));
+ const settings=page.frames().find(f=>f.url().includes('/os/AI.'));
+ await wait(()=>window.BluuShell.covered);
+ await select('model-three');
+ await settings.locator('[data-act=back]').first().click();
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-three'));
+ await fr.evaluate(()=>Sheet.closeAll());
+ await fr.evaluate(()=>ACTS.trPlanAsk());
+ await fill('q','幫我安排京都行程');
+ await tap('sub:trTalk');
+ await wait(()=>document.querySelector('[name=request]')?.value==='幫我安排京都行程');
+ assert.deepEqual(await fr.evaluate(()=>BluuJournal.work()),after);
+ await fr.evaluate(()=>Sheet.closeAll());
+ await page.evaluate(()=>{YWVecMem._app().llm.forceMock=true});
+ const prev=calls.length;
+ await tap('trPlanAI:day');
+ await wait(()=>document.querySelector('.trAiStatus')?.textContent.includes('尚未設定'));
+ assert.ok(!(await fr.locator('#modal footer button.wide').isVisible()));
+ assert.equal(calls.length,prev);
+ assert.deepEqual(errors,[]);
+ console.log('Settings, unchanged plan and private journal prompt OK');
+} catch (e) {
+ console.error('Failure',page.frames().map(f=>f.url().replace(base,'')),calls.length,errors);
+ if(fr)console.error(await fr.evaluate(()=>[UI.tab,UI.sub,document.getElementById('modal')?.innerText?.slice(-550)]).catch(()=>[]));
+ if(screens)await page.screenshot({path:screens+'/failed.png'}).catch(()=>{});
+ throw e;
+} finally {await browser.close();srv.close()}

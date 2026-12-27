@@ -768,15 +768,28 @@ const BluuCooking=window.BluuCooking=(()=>{
    },
    hasIngredient(name){return !!(name&&Pantry.find(name))},
 
-   mittens(){
-     // Keep the glove opening coaxial with the last forearm bone. A world
-     // offset would expose the pads and hit the cuff when looking in the oven.
-     for(const side of ['L','R']){
-       const rig=W.A.rig,h=rig.at('Paw.Front.'+side);
-       const forward=V.norm(V.sub(h,rig.at('FrontLeg.'+side+'.04')));
-       const q=Q.from([0,-1,0],forward),pos=V.mad(h,forward,.041);
-       this.place(side==='L'?'tool:mitt':'tool:mittR',pos,1.025,q)
+   mittPose(side){
+     // Fit after the hand IK. Use the actual rounded tip and thumb, including
+     // the raised print, for both worktop clearance and the tray contact.
+     const rig=W.A.rig,h=rig.at('Paw.Front.'+side);
+     const forward=V.norm(V.sub(h,rig.at('FrontLeg.'+side+'.04')));
+     const q=Q.from([0,-1,0],forward),pos=V.mad(h,forward,.041);
+     const id=side==='L'?'tool:mitt':'tool:mittR',scale=1.025;
+     const v=this.mesh(id).gripPoints,m=frame(pos,q,scale);
+     let lift=0,tip=-Infinity;
+     for(let i=0;i<v.length;i+=3){
+       const x=v[i],y=v[i+1],z=v[i+2];
+       const up=m[1]*x+m[5]*y+m[9]*z+m[13];
+       const out=m[2]*x+m[6]*y+m[10]*z+m[14];
+       // Ease in before reaching the rounded rear edge of the worktop.
+       lift=max(lift,min(table+.009-up,(out-.316)*.9));
+       tip=max(tip,out)
      }
+     pos[1]+=lift;
+     return {id,pos,scale,q,tip}
+   },
+   mittens(pair=[this.mittPose('L'),this.mittPose('R')]){
+     for(const {id,pos,scale,q} of pair)this.place(id,pos,scale,q)
    },
    spoon(name,at,hand=this.l,weight=1){
      // Keep the working tip at the recipe target. Rotate the short grip
@@ -835,6 +848,15 @@ const BluuCooking=window.BluuCooking=(()=>{
        [0,stove+.073+toss*.07,stationZ];
      const zoom=1-.323*raise;
      if(oven&&k==='oven')move[1]+=.102*band(p,.051,.141,.191,.282);
+     const gloves=oven&&((!b.tool||b.tool==='mitt')&&one(k,'mitt oven open glass ring')||ovenMove>.006&&k==='golden')
+       ?[this.mittPose('L'),this.mittPose('R')]:null;
+     if(gloves&&travel<.75){
+       // The tray is level while baking. Match the nearer rim to the outer
+       // glove before lifting, with the meal attached to the same transform.
+       // Once the tray passes the hands the oven rails take over.
+       const rim=zoom*this.mesh('pan').boxMin[2];
+       move[2]=max(move[2],max(gloves[0].tip,gloves[1].tip)+.0035-rim)
+     }
      const f=frame(move,[-7*toss,(wok?-30:0)+2.7*shake*toss,6*beat*toss],zoom);
      this.place('pan',Z,1,Z,null,1,f);
      this.target('pan',V.add(move,[0,pan.h*.667,0]),[pan.r,.186,pan.r]);
@@ -931,7 +953,7 @@ const BluuCooking=window.BluuCooking=(()=>{
      if(b.sauce)this.sauce(topY);
      if(b.spice&&d.i!==19)this.scatter([0,topY+.179,.728],.187,d.i===13?'#f34b2a':k==='pepper'?['#f85340',green,gold]:ivory,.021);
      if(!oven||one(k,'open golden brush')&&ovenMove<.073)this.puff([move[0],move[1]+pan.h+.025,move[2]],k==='puff'?17:10,k==='puff'?1.312:.866,'steam',oven?.638:.874);
-     if(oven&&(!b.tool||b.tool==='mitt')&&one(k,'mitt oven open glass ring')||ovenMove>.006&&k==='golden')this.mittens();
+     if(gloves)this.mittens(gloves);
      if(b.wait&&!this.reduced)this.place('clock',[-.726,1.326+.018*shake,.089],.762,[0,0,-t*53],null,.86);
      if(k==='ring')this.puff([.837,.566,1.03],8,1.056,'star',a)
    },

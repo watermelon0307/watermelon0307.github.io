@@ -11,7 +11,7 @@
  const dated=(p,s)=>s.d>=p.start&&s.d<=p.end;
  const fix=x=>x.booking||x.file;
  const code=x=>['交通'].includes(x)?'transit':['咖啡廳','美食'].includes(x)?'pot':({休息:'rest',攝影:'camera',住宿:'lodge',動漫巡禮:'cards',集合:'pals',展覽:'pass',購物:'pantryBag'}[x]||'pin');
- const label=(x,n)=>n||(x.booking?'預約':x.keep?'保留':x.flex?'彈性':x.auto?'建議':'');
+ const label=(x,n)=>n||(x.booking?'預約':x.keep?'保留':x.flex?'彈性':x.ai&&x.auto?'AI':x.auto?'建議':'');
  const notify=p=>p.stops.filter(x=>!dated(p,x)||!x.t);
  const dist=(a,b)=>{const m=a&&A.distance(a,b);return (m||m===0)?(m<1?Math.round(m*1000)+' m':T.round(m)+' km'):''};
  const clock=x=>x.t?(x.t+'–'+(T.hm(T.minutes(x.t)+(+x.dur||0))||'隔日')):'待定';
@@ -35,6 +35,7 @@
  function section(p,d,m){
   const rows=byDay(p,d),issues=T.issues(p,d),waiting=notify(p),city=T.cityAt(p,d),hotel=p.files.find(x=>x.type==='hotel'&&x.d<=d&&(x.end||x.d)>=d);
   const pane=h`${head2(day(d)+' · '+city.name,'trDayCity','換城市')}
+    ${btn('trPlanAI:day','AI 安排行程','wide','spark')}
     ${hotel?jump('trFile:'+hotel.id,'lodge',hotel.n,hotel.address||'住宿資訊'):''}
     ${issues.length||waiting.length?jump('trConflicts','info',issues.length?'有 '+issues.length+' 項時間提醒':'有 '+waiting.length+' 項待安排',issues[0]?.msg||'查看日期或時間'):''}
     ${rows.length?h`<div class="trScrollStops">${rows.map((x,i)=>line(p,x,i,rows,m==='list'))}</div>`:empty('pin','留白的一天','加個景點，或留給當天決定。')}
@@ -50,7 +51,7 @@
  }
  function board(p,s){
   const from=Math.floor(s.day/6)*6,ds=T.dates(p),num=Math.min(from+6,ds.length);
-  return h`<div class="trBHead">${icoBtn('trDay:'+Math.max(0,from-6),'left','前六天')}<b>DAY ${pad2(from+1)} — ${pad2(num)}</b>${icoBtn('trDay:'+Math.min(ds.length-1,num),'right','後六天')}</div>
+  return h`${btn('trPlanAI','AI 安排行程','wide','spark')}<div class="trBHead">${icoBtn('trDay:'+Math.max(0,from-6),'left','前六天')}<b>DAY ${pad2(from+1)} — ${pad2(num)}</b>${icoBtn('trDay:'+Math.min(ds.length-1,num),'right','後六天')}</div>
   <div class="trBoard">${ds.slice(from,num).map((d,i)=>h`<article><button class="trBH" data-a="trSee:${from+i}"><b>${day(d)}</b><span>${areaName(p,d)}</span>${ic('right')}</button>
     ${byDay(p,d).map(s=>h`<button class="trPost" data-a="trStop:${s.id}"><span>${ic(code(s.kind))}${clock(s)}</span><b>${s.n}</b><small>${s.kind}　${label(s)}</small></button>`)}
     ${btn('trDayAdd:'+(from+i),'加入','s sm wide','plus')}</article>`)}</div>`
@@ -269,16 +270,17 @@
   const rows=opt.rows||T.generate(p,{keep:pinned,pace,rain:what==='雨天',offset:+(opt.offset||0),must});
   const issues=T.dates(p).flatMap(d=>T.issues({...p,stops:rows},d));
   const note=[...(p.stops.filter(x=>!rows.some(y=>y.id===x.id)))];
-  const dlg={title:opt.rows?'預覽歷史版本':'比較行程方案',kind:'plan',p,rows,what,pace,opt,
+  const dlg={title:opt.ai?'比較 AI 行程':opt.rows?'預覽歷史版本':'比較行程方案',kind:'plan',p,rows,what,pace,opt,
    body:()=>h`<div class="trPage">
+    ${opt.ai?quiet(opt.ai,'spark'):''}
     ${!opt.rows?h`${mode('trPlanMode',[...T.paces,'雨天'].map(n=>[n,n]),what)}
     ${row(btn('trPlanShift','換一組','s sm','swap'),active('trPlanManual','保留手動行程',opt.manual!==false))}
     ${quiet('依興趣和地區規劃，保留預約與指定站點','paw')}`:''}
-    <div class="trCompare"><section><h3>目前 · ${p.stops.length} 站</h3>${listing(p,p.stops,state(p).day)}</section><section><h3>${opt.rows?'還原後':what+'版'} · ${rows.length} 站</h3>${listing(p,rows,state(p).day)}</section></div>
+    <div class="trCompare"><section><h3>目前 · ${p.stops.length} 站</h3>${listing(p,p.stops,state(p).day)}</section><section><h3>${opt.ai?'AI 草稿':opt.rows?'還原後':what+'版'} · ${rows.length} 站</h3>${listing(p,rows,state(p).day)}</section></div>
     ${issues.map(x=>quiet(x.n+' · '+x.msg))}
     ${note.length?h`<details class="trExtra"><summary>將被替換的 ${note.length} 站</summary>${note.map(mini)}</details>`:''}
     ${quiet('只更新行程，保留票券、預約、費用與行李')}<p class="bkError" role="alert"></p>
-   </div>`,foot:()=>h`${btn('close','返回','s')}${btn('trAdopt',opt.rows?'還原行程':'採用方案','','check')}`};
+   </div>`,foot:()=>h`${btn('close','返回','s')}${btn('trAdopt',opt.ai?'採用 AI 草稿':opt.rows?'還原行程':'採用方案','','check')}`};
   Sheet.open(dlg)
  }
  ACTS.trReplan=key=>{const p=work();comparePlan(p,key==='rain'?'雨天':p.pace,{manual:true})};
@@ -293,7 +295,8 @@
   const {p,pace,rows,opt}=Sheet.top();
   action(q=>{
    if(!opt.rows)q.pace=pace;
-   T.savePlan(q,opt.rows?'還原版本之前':'再次規劃前',rows)
+   if(opt.ai){q.mode='online';q.onlineDay=opt.dayCount;q.onlineNotice=opt.ai}
+   T.savePlan(q,opt.ai?'AI 安排前':opt.rows?'還原版本之前':'再次規劃前',rows)
   },{p,all:true,link:true,go:'route',msg:'手帳已更新'})
  };
  ACTS.trHistory=()=>{

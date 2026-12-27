@@ -19,6 +19,7 @@
  ];
  const render=([n,l])=>h`<section class="trToolSection">${head2(n)}<div class="trGrid">${l.map(([a,i,m])=>h`<button data-a="${a}"><i>${ic(i)}</i>${m}</button>`)}</div></section>`;
  sub('tools','旅行工具箱','apps',p=>h`<div class="trTools">${groups(p).map(render)}</div>
+   ${jump('trPlanAI','spark','AI 安排行程','規劃整趟旅行或單日行程')}
    ${jump('trPlanAsk','paw','詢問布嚕','找行程、費用、行李與下一個地點')}
    ${jump('trGuide','book','製作旅行攻略書')}${quiet('手帳可離線用，即時查詢需連網')}`,'工具');
  ACTS.trOpenTools=()=>{

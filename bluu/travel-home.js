@@ -24,6 +24,7 @@
   return h`<div class="trColumns"><div>
    <button class="trProgress" data-a="${url('prep',p)}"><div><b>出發準備</b><strong>${summary.pct}% ${ic('right')}</strong></div>${K.progress(summary.n,summary.total,'已確認的準備項目')}<small class="trBrief"><span>已勾 ${summary.n} / ${summary.total} 項</span><span>入境資格請另查</span></small></button>
    ${tileRow(p,true)}
+   ${btn('trPlanAI','AI 安排行程','wide','spark')}
    ${row(btn('trGuide','攻略與分享','s sm','book'),btn('trPlanAsk','詢問布嚕','s sm','paw'))}
   </div><div>
    ${head2(d===today()?'今日安排':'首日行程','trFocus:'+i,'整天行程')}
@@ -38,7 +39,7 @@
   </div></div>`
  },'總覽');
  ACTS.trFocus=i=>{state(work()).day=+i;go('route')};
- ACTS.trMenu=()=>{const p=work();if(!p)return;Sheet.open({title:p.name,body:()=>h`${tileRow(p)}${jump('trGuide','book','離線攻略書')}${jump('trPlanAsk','paw','詢問布嚕')}`})};
+ ACTS.trMenu=()=>{const p=work();if(!p)return;Sheet.open({title:p.name,body:()=>h`${tileRow(p)}${jump('trPlanAI','spark','AI 安排行程')}${jump('trGuide','book','離線攻略書')}${jump('trPlanAsk','paw','詢問布嚕')}`})};
  ACTS.trMore=()=>{
   const p=work();if(!p)return;
   Sheet.open({title:'管理手帳',body:()=>h`
@@ -100,6 +101,7 @@
   const defaults=(pref.cities||[]).map(c=>c.name).join('、')||pref.dest;
   const body=()=>h`<div class="trCreate">
    <span class="over">BLUU　/　${isCopy?'REVISIT':'NEXT JOURNEY'}</span>
+   ${orig||isCopy?'':select('mode','規劃方式',[['online','AI 安排行程'],['local','布嚕本機安排'],['manual','自己規劃']],pref.mode||(J.aiAvailable()?'online':'local'))}
    ${input('dest','想去哪裡？',defaults,'text',{ph:'東京、京都',input:'trDest',req:true,maxlength:280,note:'多個城市用「、」隔開，依造訪順序填寫。'})}
    <div id="trNames"></div>
    ${group(input('start','出發日期',d0,'date',{req:true,change:'trRange'}),input('end','回程日期',isCopy?'':pref.end,'date',{req:true,change:'trRange'}))}
@@ -115,8 +117,8 @@
     ${group(select('border','是否跨境',['待核對','境內','跨境'],pref.border),select('climate','衣物建議',['依月份參考','偏冷','換季','偏熱','自行確認'],pref.climate))}
     ${area('needs','同行需求與備註',pref.needs,'例如無障礙交通、寵物同行',360,2)}
    </details>
-   ${orig?check('move','日期隨行程移動，已確認預約不變',true):isCopy?'':select('mode','行程草稿',[['local','布嚕依偏好安排 · 本機'],['manual','自己規劃每日行程'],...(AI.ok?[['online','請 AI 建議行程 · 需同意傳送']]:[])],pref.mode||'local')}
-   ${quiet(orig?'保留原景點，可到「比較方案與重排」調整':'先看草稿，不會代訂或付款')}
+   ${orig?check('move','行程移動，已確認預約不變',true):''}
+   ${quiet(orig?'保留原景點，可到「比較方案與重排」調整':'確認前不會傳送或寫入')}
   </div>`;
   return K.form(orig?'編輯旅行':isCopy?'複製旅行':'開始一趟旅行',body,async(v,f,o)=>{
    const args={...v,cities:T.split(v.dest).map(n=>o.chosen?.get(n)||pref.cities?.find(c=>c.name===n)||A.get(n)),tags:new FormData(f).getAll('theme')};
@@ -136,14 +138,18 @@
     T.apply(p,T.propose(p))
    }
    if(pref.pins){p.stops=pref.pins(p);T.apply(p,T.propose(p))}
-   if(v.mode==='online')return J.online(p,preview);
+   if(!isCopy&&v.mode==='online')return J.online(p,preview,{text:pref.aiRequest||''});
    preview(p)
   },{button:orig?'檢查變更':'預覽旅行計畫',icon:'right',after:f=>{
+   if(f.elements.mode){
+    const update=()=>{const b=$('#modal footer button.wide');if(b)b.textContent=f.elements.mode.value==='online'?'下一步 · 確認 AI 設定':'預覽旅行計畫'};
+    f.elements.mode.onchange=update;update()
+   }
    const el=f.elements.start;if(T.date(el.value)&&T.date(f.elements.end.value))ACTS.trRange(el.value,el)
   }})
  };
  J.launch=launch;
- ACTS.trNew=()=>launch();
+ ACTS.trNew=()=>launch({mode:'local'});
  ACTS.trEdit=()=>launch(work(),'edit');
  ACTS.trCopy=()=>launch(work(),'copy');
 
@@ -155,7 +161,7 @@
     <div class="trNumbers">${[[p.stops.length,'行程'],[p.pack.length,'行李'],[p.notes.length,'須知']].map(([x,n])=>h`<div><strong>${x}</strong><span>${n}</span></div>`)}</div>
     ${p.cities.map(c=>h`<p class="trCityLine">${ic('pin')}<b>${c.name}</b>${BluuAtlas.regionOf(c)||'待確認地區'}<small>${c.zone||'時區待確認'} · ${c.currency||'幣別待確認'}</small></p>`)}
     ${p.onlineNotice?quiet(p.onlineNotice):p.mode==='online'?quiet('AI 產出 '+p.onlineDay+' 天草稿，請核對地點與班次'): ''}
-    ${p.cities.some(c=>!A.pins(c).length)?quiet('部分城市未收錄景點，空檔可自行安排'):''}
+    ${p.mode!=='online'&&p.cities.some(c=>!A.pins(c).length)?quiet('部分城市未收錄景點，空檔可自行安排'):''}
     ${head2('總預算　'+T.money(allocated,p.base))}
     <p>${allocated?'每日預算 '+T.money(allocated/days,p.base):'未填預算，可以在帳本補登。'}</p>
     ${first.length?h`<h3>第一天 · ${day(p.start)}</h3>${first.map(x=>h`<p>${x.t||'待定'}　${x.n}</p>`)}<details><summary>展開所有日期</summary>

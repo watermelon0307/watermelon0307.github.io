@@ -629,6 +629,7 @@ const Ask = {
   stream(t) { const e = $$('.msg:not(.me) div').pop(); if (e && UI.tab === 'ask') { const l = $('#lastb'); if (l) l.textContent = t; else Ask.draw(); } },
   draw() { if (UI.tab !== 'ask') return; UI.render(); requestAnimationFrame(() => scrollTo({ top: document.body.scrollHeight })); },
   local(q) {
+    if(window.BluuJournal?.planIntent?.(q))return ['先選日期，再確認 AI 需求', [['AI 安排行程','trAskAI'],['已有旅行','go:travel']]];
     const find=window.BluuHomeUI?.ask?.(q);if(find)return find;
     const health=Health.ask(q);if(health)return health;
     const s = q.replace(/[。！!？?～~\s]/g, ''); let m;
