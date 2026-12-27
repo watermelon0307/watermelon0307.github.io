@@ -58,7 +58,7 @@ function OptionalReader({manage,disabled,children}){
   const size=(info.bytes/1000000).toFixed(1)+' MB';
   const busy=info.state==='busy',disconnected=!ready&&!online.value;
   return html`<div class="cz-print-choice">
-    <small class="cz-dim" role="status">${ready?'繁中與英文讀字已下載，可離線使用。':pending?'正在下載及核對讀字檔案…':
+    <small class="cz-dim" role="status">${ready?'繁中與英文可離線辨識。':pending?'正在下載及核對讀字檔案…':
       busy?'正在更新讀字檔案…':disconnected?'連線後可下載裝置讀字。':'支援繁中與英文。照片只在裝置上辨識。'}</small>
     ${!busy&&(pending?html`<${Btn} size="s" onClick=${()=>request.current?.abort()}>取消下載</${Btn}>`:
       html`<${Btn} size="s" icon=${ready?'trash':'download-simple'} disabled=${disabled||disconnected}

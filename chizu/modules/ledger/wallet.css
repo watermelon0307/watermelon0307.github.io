@@ -243,6 +243,7 @@
 .le-pixel-jar { max-width:100%;height:auto;flex:none }
 .le-photos .le-cover-data {position:absolute;bottom:4px;left:4px;right:4px;padding:4px 0;border-radius:9px;background:#161a20cb;color:white;font-size:12px}
 .le-wallet-pickup {display:grid;gap:10px}
+.le-standalone > p,.le-standalone .cz-print-choice small {text-wrap:balance}
 @media (max-width:359px),(max-height:700px) {
   .le-form.le-standalone {gap:10px}
   .le-form.le-standalone > footer {margin-top:0;flex-wrap:wrap}

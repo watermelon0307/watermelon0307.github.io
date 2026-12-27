@@ -218,14 +218,30 @@ export function walletEntry(){
   return sheet(({close})=>{
     const [prompt,set]=useState(window.czMoneyInstall||null);
     const [Printer,put]=useState(null);
+    // 面板打開後瀏覽器才決定能否安裝時，沿用 boot.js 保存的一次性提示。
+    useEffect(()=>{
+      if(!solo||installed)return;
+      const sync=()=>set(window.czMoneyInstall||null);
+      window.addEventListener('beforeinstallprompt',sync);
+      window.addEventListener('appinstalled',sync);
+      sync();
+      return ()=>{
+        window.removeEventListener('beforeinstallprompt',sync);
+        window.removeEventListener('appinstalled',sync);
+      };
+    },[]);
     useEffect(()=>{
       let active=true;
       import('../../connect/print-choice.mjs').then(({PrintChoice})=>{if(active)put(()=>PrintChoice);}).catch(()=>{});
       return ()=>{active=false;};
     },[]);
     const install=async()=>{
+      if(!prompt||prompt!==window.czMoneyInstall)return;
       set(null);delete window.czMoneyInstall;
-      try{await prompt.prompt();if((await prompt.userChoice)?.outcome==='accepted')close();}
+      try{
+        const result=await prompt.prompt();
+        if((result?.outcome||(await prompt.userChoice)?.outcome)==='accepted')close();
+      }
       catch{toast('請改用瀏覽器選單，選擇「加到主畫面」。');}
     };
     return html`<div class="le-form le-standalone">
@@ -233,7 +249,7 @@ export function walletEntry(){
         <img width="58" height="58" style="border-radius:16px" src=${new URL('../../icons/money-192.png',import.meta.url).href} alt=""/>
         <div><strong>起司錢包</strong><small>CHEESE MONEY</small></div>
       </div>
-      ${installed?html`<p>現在正使用獨立錢包。</p>`:html`<p>${solo?'從瀏覽器的選單或分享選擇「加到主畫面」或「安裝」。':'先開啟獨立頁面，再從瀏覽器選單或分享加到主畫面。'}</p>`}
+      ${installed?html`<p>現在正使用獨立錢包。</p>`:!prompt&&html`<p>${solo?'從選單或分享選「加到主畫面」或「安裝」。':'先開啟獨立頁面，再從瀏覽器選單或分享加到主畫面。'}</p>`}
       <${WalletOffline}/>
       ${Printer&&html`<${Printer} manage/>`}
       <p class="cz-dim">同一儲存空間共用芝芝帳本。換裝置或 App 前，請先做加密備份。</p>

@@ -768,7 +768,7 @@ AI 記帳|AI entry|AI 記帳|AI 입력
 安裝錢包|Install wallet|ウォレットをインストール|지갑 설치
 開啟獨立頁面|Open standalone wallet|単体版を開く|독립형 지갑 열기
 現在正使用獨立錢包。|You’re using the standalone wallet.|単体版ウォレットを使用中です。|독립형 지갑을 사용 중이에요.
-從瀏覽器的選單或分享選擇「加到主畫面」或「安裝」。|In the browser menu or Share, choose “Add to Home Screen” or “Install”.|共有かメニューから「ホーム画面に追加」または「インストール」を選びます。|브라우저의 메뉴나 공유에서 ‘홈 화면에 추가’ 또는 ‘설치’를 선택하세요.
+從選單或分享選「加到主畫面」或「安裝」。|In the browser menu or Share, choose “Add to Home Screen” or “Install”.|共有かメニューから「ホーム画面に追加」または「インストール」を選びます。|브라우저의 메뉴나 공유에서 ‘홈 화면에 추가’ 또는 ‘설치’를 선택하세요.
 先開啟獨立頁面，再從瀏覽器選單或分享加到主畫面。|Open the standalone wallet, then add it to your home screen from the browser menu or Share.|単体版を開き、共有かメニューからホーム画面に追加します。|독립형 지갑을 연 뒤 메뉴나 공유에서 홈 화면에 추가하세요.
 同一儲存空間共用芝芝帳本。換裝置或 App 前，請先做加密備份。|Chizu shares books in the same storage. Make an encrypted backup before switching apps or devices.|芝芝と同じ保存先なら帳簿は共通です。切り替え前に暗号化バックアップを作成してください。|치즈와 같은 저장소에서 장부를 공유해요. 전환 전에 암호화 백업을 만드세요.
 可離線使用|Available offline|オフラインで利用可能|오프라인 사용 가능
@@ -788,7 +788,7 @@ AI 記帳|AI entry|AI 記帳|AI 입력
 繼續下載|Resume download|ダウンロードを再開|다운로드 계속
 請連上網路再試|Connect to the internet and try again|オンラインで再試行してください|인터넷에 연결한 뒤 다시 시도하세요
 離線準備完成後，可下載裝置讀字。|Once offline setup finishes, you can download the on-device reader.|オフライン準備完了後に文字認識をダウンロードできます。|오프라인 준비가 끝나면 기기 내 문자 인식 파일을 받을 수 있어요.
-繁中與英文讀字已下載，可離線使用。|Traditional Chinese and English text recognition works offline.|繁体字中国語と英語の文字認識をオフラインで使えます。|번체 중국어와 영어 인식을 오프라인에서 사용할 수 있어요.
+繁中與英文可離線辨識。|Traditional Chinese and English text recognition works offline.|繁体字中国語と英語の文字認識をオフラインで使えます。|번체 중국어와 영어 인식을 오프라인에서 사용할 수 있어요.
 正在下載及核對讀字檔案…|Downloading and checking recognition files…|文字認識ファイルをダウンロードして確認中…|문자 인식 파일 다운로드 및 확인 중…
 正在更新讀字檔案…|Updating recognition files…|文字認識ファイルを更新中…|문자 인식 파일 업데이트 중…
 連線後可下載裝置讀字。|Go online to download the on-device reader.|オンラインで文字認識をダウンロードできます。|연결되면 기기 내 문자 인식 파일을 받을 수 있어요.

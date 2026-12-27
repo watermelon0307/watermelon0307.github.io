@@ -64,6 +64,27 @@ await withBrowser(async({browser,url,goOffline})=>{
   await p.getByRole('button',{name:/獨立錢包.*可離線使用/}).click();
   await p.locator('.le-offline').getByText('可離線使用').waitFor();
   assert.deepEqual(await overflow(p),[]);
+  // 模擬面板已開啟，瀏覽器這時才允許安裝。只在明確點擊後使用一次性提示。
+  const panel=p.locator('.le-standalone');
+  const install=panel.getByRole('button',{name:'安裝錢包',exact:true});
+  const offer=()=>p.evaluate(()=>{
+    const event=new Event('beforeinstallprompt',{cancelable:true});
+    event.prompt=async()=>{window.installAttempts=(window.installAttempts||0)+1;};
+    event.userChoice=Promise.resolve({outcome:'dismissed'});
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.ok(await offer());
+  await install.waitFor();
+  assert.equal(await p.evaluate(()=>window.installAttempts||0),0);
+  await install.click();
+  await install.waitFor({state:'detached'});
+  await panel.getByText(/加到主畫面/).waitFor();
+  assert.ok(await offer());
+  await install.waitFor();
+  await p.evaluate(()=>window.dispatchEvent(new Event('appinstalled')));
+  await install.waitFor({state:'detached'});
+  assert.equal(await p.evaluate(()=>window.installAttempts),1);
   await p.locator('.le-standalone').getByRole('button',{name:'關閉'}).click();
   await p.evaluate(async()=>{
     const [L,S]=await Promise.all(['modules/ledger/data','core/store'].map(n=>import('/chizu/'+n+'.mjs')));
