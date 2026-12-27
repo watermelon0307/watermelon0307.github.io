@@ -35,6 +35,35 @@
     // 開一張抽屜；換人、關掉之後才回來的結果不再畫
     function open(who, html, label, onClick) { var el = X().openSheet('<div class="xzc">' + html + '</div>', label, onClick); el.__who = who; return el; }
     function here(el) { var x = X(); return !!x && x.sheet() === el && inst.state.who === el.__who; }
+    // 資料寫入後，抽屜可能還在等回覆。這段時間不要讓後續操作被 busy 靜默略過。
+    function saveSwitch(b, conv, path, field, describe, saved) {
+      var el = X().sheet();
+      if (busy || !el || !here(el) || !el.contains(b)) return;
+      var panel = b.closest('.xzc'), hadFocus = document.activeElement === b;
+      var actions = panel.querySelectorAll('button[data-xm]:enabled:not([data-xm="close"])');
+      var on = b.getAttribute('aria-checked') !== 'true', body = {};
+      body[field] = on;
+      busy = true;
+      panel.setAttribute('aria-busy', 'true');
+      actions.forEach(function (a) { a.disabled = true; });
+      setTg(b, on, '正在儲存…');
+      function finish(value) {
+        busy = false;
+        if (!here(el)) return false;
+        setTg(b, value, describe(value));
+        actions.forEach(function (a) { a.disabled = false; });
+        panel.removeAttribute('aria-busy');
+        if (hadFocus && document.activeElement === document.body) b.focus({ preventScroll: true });
+        return true;
+      }
+      W.api(base(conv) + path, { method: 'PUT', body: body }).then(function (r) {
+        finish(on);
+        took(conv, r);
+        if (saved && here(el)) saved(r);
+      }, function (er) {
+        if (finish(!on)) flash('沒有改成：' + er.message);
+      });
+    }
     function load(who, path, then) {
       var conv = T.convOf(who);
       if (!X() || !conv) { flash('這段聊天還沒有接上'); return; }
@@ -185,9 +214,10 @@
               return;
             }
             if (k === 'give') {
-              if (busy) return; busy = true;
-              var on = b.getAttribute('aria-checked') !== 'true'; setTg(b, on, sub(on));
-              W.api(base(conv) + '/' + encodeURIComponent(c.id), { method: 'PUT', body: { give: on } }).then(function (n) { busy = false; took(conv, n); if (here(el)) { Object.assign(c, n.chapters.filter(function (x) { return x.id === c.id; })[0]); r = n; tip(); } }, function (er) { busy = false; setTg(b, !on, sub(!on)); flash('沒有改成：' + er.message); });
+              saveSwitch(b, conv, '/' + encodeURIComponent(c.id), 'give', sub, function (n) {
+                Object.assign(c, n.chapters.find(function (x) { return x.id === c.id; }));
+                r = n; tip();
+              });
               return;
             }
             if (k === 'un') { undo(who, conv, c, nm); return; }
@@ -235,10 +265,7 @@
       if (have && cv) show(have, cv); else load(who, '', show);
     }
     function mem(b, conv, nm) {
-      if (busy) return; busy = true;
-      var on = b.getAttribute('aria-checked') !== 'true';
-      setTg(b, on, memSub(nm, on));
-      W.api(base(conv) + '/memory', { method: 'PUT', body: { on: on } }).then(function (r) { busy = false; took(conv, r); }, function (er) { busy = false; setTg(b, !on, memSub(nm, !on)); flash('沒有改成：' + er.message); });
+      saveSwitch(b, conv, '/memory', 'on', function (on) { return memSub(nm, on); });
     }
 
     // ---------- 只封檔的那條線 ----------

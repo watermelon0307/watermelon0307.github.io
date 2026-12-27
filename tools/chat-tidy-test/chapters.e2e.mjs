@@ -103,11 +103,38 @@ try{
   step('第二章：AI 失敗說原因、自己寫、關掉再開接著寫、兩章都帶著');
 
   // ── 一章的內容：不帶、改、清單的狀態 ──
+  // 把寫入和抽屜收到回覆分開，穩定重現兩者之間按下「改提要」的時機。
+  const holdToggle=(field,fail=false)=>m.evaluate(({field,fail})=>{
+    const api=WOS.api;
+    const held=new Promise(resolve=>{window.releaseToggle=resolve;});
+    WOS.api=async function(path,options){
+      if(!path.includes('/chapters/')||options?.method!=='PUT'||typeof options.body?.[field]!=='boolean')
+        return api.apply(this,arguments);
+      WOS.api=api;
+      if(fail){await held;throw new Error('測試寫入失敗');}
+      const result=await api.apply(this,arguments);
+      await held;
+      return result;
+    };
+  },{field,fail});
+  const releaseToggle=()=>m.evaluate(()=>{window.releaseToggle();delete window.releaseToggle;});
   const lineOf=no=>m.evaluate(k=>{const e=[...document.querySelectorAll('.xz-seal-b')].find(b=>b.innerText.includes('第 '+k+' 章'));e.click();},no);
   await lineOf(1); await head('第 1 章'); await fits('一章'); await shot('card'); assert.equal(await on('give').getAttribute('aria-checked'),'true');
+  await holdToggle('give',true);
+  await on('give').click();
+  assert.equal(await sheet.locator('.xzc').getAttribute('aria-busy'),'true');
+  assert.ok(await on('give').isDisabled()&&await on('edit').isDisabled());
+  await releaseToggle();
+  await flashed('沒有改成：測試寫入失敗');
+  assert.equal(await on('give').getAttribute('aria-checked'),'true');
+  assert.ok(await on('give').isEnabled()&&await on('edit').isEnabled());
+  assert.equal(await sheet.locator('.xzc').getAttribute('aria-busy'),null);
   await on('give').click(); await until(()=>page.evaluate(()=>T.chapters('r_snow')[0][5]===false),'關掉'); await until(async()=>(await lines()).some(x=>/第 1 章 · 初雪的站台 6 則 · 提要沒帶/.test(x)),'線上寫沒帶');
   sent=await ask('圍巾呢'); assert.doesNotMatch(sent,/到現在還沒還/); assert.match(sent,/約好週末去看海/);
+  await holdToggle('give');
   await on('give').click(); await until(()=>page.evaluate(()=>T.chapters('r_snow')[0][5]===true),'再打開');
+  assert.ok(await on('edit').isDisabled());
+  await releaseToggle();
   await on('edit').click(); await head('改第 1 章'); assert.equal(await val('t'),'初雪的站台'); await sheet.locator('[data-in="t"]').fill('借圍巾'); await on('ok').click(); await flashed('改好了'); await head('第 1 章 · 借圍巾');
   await until(async()=>(await lines()).some(x=>x.startsWith('第 1 章 · 借圍巾')),'線上的章名跟著改'); await on('all').click(); await head('章節'); assert.match(await text(),/借圍巾[\s\S]*河堤/); await shot('list-2'); await night(true); await shot('list-2-night');
   await sheet.locator('.xzc-ch').nth(1).click(); await head('第 2 章'); await shot('card-night'); await night(false);
@@ -120,7 +147,10 @@ try{
   await press('m_12'); await act('封檔線移到這'); await head('封到這裡'); assert.match(await text(),/第 1 章之後到這一則，一共 6 則/); await sheet.locator('[data-v="seal"]').click(); assert.equal(await on('ok').innerText(),'封檔'); await on('mem').click(); assert.equal(await on('mem').getAttribute('aria-checked'),'false'); await shot('choose-seal');
   await on('ok').click(); await flashed('已封檔：以上 6 則，小雪 不再讀取'); await until(async()=>(await lines()).some(x=>/以上已封檔 6 則 · 小雪 不再讀取/.test(x)),'一般的封檔線'); assert.deepEqual(await page.evaluate(()=>T.recall('snow')),['c'],'關掉就先想不起來');
   await m.evaluate(()=>[...document.querySelectorAll('.xz-seal-b')].find(b=>/以上已封檔/.test(b.innerText)).click()); await head('封檔線'); assert.match(await text(),/第 1 章之後到這條線的 6 則對話，小雪 不再讀取/); await fits('封檔線'); await shot('plain');
+  await holdToggle('on');
   await on('mem').click(); await until(()=>page.evaluate(()=>T.recall('snow').join()==='a,b,c'),'打開就又想得起來');
+  assert.ok(await on('fill').isDisabled()&&await on('close').isEnabled());
+  await releaseToggle();
   await page.evaluate(()=>{T.sum=null;}); await on('fill').click(); await head('第 2 章'); await until(async()=>await val('s'),'補提要的草稿'); await on('ok').click(); await flashed('封好第 2 章'); await until(async()=>(await lines()).filter(x=>/^第 \d 章/.test(x)).length===2&&!(await lines()).some(x=>/以上已封檔/.test(x)),'封檔線變成一章');
   step('解開、只封檔、記憶開關、補一份提要');
 
