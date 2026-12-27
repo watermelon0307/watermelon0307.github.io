@@ -1,7 +1,7 @@
 import {HiddenForm} from './hidden-form.mjs';
 import {manageURL,pricedSum} from './recurring.mjs';
 import {RecordPages} from './records.mjs';
-import { DateCopy,deadline } from './handoff.mjs';
+import { DateCopy,canSchedule,deadline } from './handoff.mjs';
 import { Renewal } from './renewal.mjs';
 // 訂閱管理中心和分期。使用紀錄只看你自己按的「用了」，沒按過就不猜有沒有在用。
 import { html, useState } from '../../core/lib.mjs';
@@ -20,7 +20,7 @@ import { moneyValue } from './calc.mjs';
 const saved = (s) => (s.alt?.amount > 0 ? L.perYear(s.every, s.amount) - L.perYear({ unit: s.alt.unit, n: 1 }, s.alt.amount) : 0);
 export const subMenu = (s) => { const as = L.asOf(s), on = L.live(s); return [
   { label: '改', icon: 'pencil-simple', run: () => openSub(s.id) },
-  on&&s.next&&!L.veiled()&&{label:'加入日程',icon:'calendar-days',run:()=>deadline(s,s.next,as==='sub'?(S.onTrial(s)?'試用結束':'訂閱續費'):as==='plan'?'分期繳費':s.type==='in'?'固定收入':'固定支出')},
+  on&&canSchedule(s,s.next)&&{label:'加入日程',icon:'calendar-days',run:()=>deadline(s,s.next,as==='sub'?(S.onTrial(s)?'試用結束':'訂閱續費'):as==='plan'?'分期繳費':s.type==='in'?'固定收入':'固定支出')},
   on && { label: s.next <= today() ? '記下這一次' : '提前記這一次', icon: 'check-circle', run: () => recordDue(s) },
   on && { label: '跳過這一次', icon: 'arrow-right', run: () => { if(!canChangeSub(s))return; L.settle(s.id, { skip: true,expected:s }); toast(`跳過一次，下次 ${L.subs().find((x) => x.id === s.id)?.next ? fmtShort(store.peek(s.id).next) : '沒有了'}`, { undo: true }); } },
   as === 'sub' ? (s.ended ? { label: '恢復訂閱紀錄', icon: 'undo-2', run: () => { if(!canChangeSub(s))return; S.back(s.id); toast('已恢復訂閱紀錄', { undo: true }); } } : { label: '取消訂閱', icon: 'x', run: () => openEnd(s.id) }) : { label: s.paused ? '繼續' : '停用', icon: s.paused ? 'play' : 'pause', run: () => { if(!canChangeSub(s))return; store.update(s.id, { paused: !s.paused }, { label: `${s.paused ? '繼續' : '停用'}「${L.nameOf(s)}」` }); toast(s.paused ? '繼續了' : '停用了', { undo: true }); } },

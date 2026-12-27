@@ -32,7 +32,14 @@ export function defineModule(m) {
   bump(); return m;
 }
 // 精簡模式只留 core；使用者可以逐一開關（關掉只是收起來，資料都還在）
-export const isOn = (id) => { const m = modules.get(id); if (!m || m.hidden) return false; if (m.required) return true; const v = settings.get('modules.off', []); return !v.includes(id); };
+export const isOn = (id) => {
+  const m = modules.get(id);
+  // 錢包可能先開好。只在等待註冊時追蹤這個訊號，讓已開啟的表單也能顯示後到的入口。
+  if (!m) { regSig.value; return false; }
+  if (m.hidden) return false;
+  if (m.required) return true;
+  return !settings.get('modules.off', []).includes(id);
+};
 export const setOn = (id, on) => settings.set('modules.off', (v = []) => (on ? v.filter((x) => x !== id) : [...new Set([...v, id])]));
 export const moduleList = () => { regSig.value; return [...modules.values()].filter((m) => !m.hidden).sort((a, b) => GROUPS.findIndex((g) => g[0] === a.group) - GROUPS.findIndex((g) => g[0] === b.group) || (a.order || 99) - (b.order || 99)); };
 

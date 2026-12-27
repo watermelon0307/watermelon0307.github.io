@@ -14,14 +14,15 @@ function current(o){
   const x=store.get(o.id);
   return x?.kind===o.kind&&x.version===o.version&&allowed(x)&&L.readable(x);
 }
+export const canSchedule=(source,date)=>isOn('calendar')&&!!date&&current(source);
 export function deadline(source,date,label){
-  if(!isOn('calendar')||!date||!current(source))return null;
+  if(!canSchedule(source,date))return null;
   try{day(date);}catch{return null;}
   return sheet(({close})=>html`<${Schedule} source=${source} date=${date} label=${label} close=${close}/>`,
     {title:'加入芝芝日程',icon:'calendar-days',size:'s'}).done;
 }
 export function DateCopy({source,date,label='繳費',title='加入日程'}){
-  if(!isOn('calendar')||!date||!current(source))return null;
+  if(!canSchedule(source,date))return null;
   return html`<${Btn} size="s" kind="plain" icon="calendar-days" onClick=${()=>deadline(source,date,label)}>${title}</${Btn}>`;
 }
 function Schedule({source,date,label,close}){

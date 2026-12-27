@@ -102,6 +102,26 @@ await withBrowser(async ({ open }) => {
     assert.ok(!JSON.stringify(r.list).includes('abcdefgh')); assert.ok(!JSON.stringify(r.red).includes('abcdefgh')); assert.equal(r.red.note, '一般文字');
   });
 
+  await test('先開啟的頁面會收到後到模組的啟用狀態，保留停用設定', async () => {
+    const states = await run(async ({ lib, registry }) => {
+      const { computed } = await import(lib), { defineModule, isOn, setOn } = await import(registry);
+      const id = 'delayed', hidden = 'delayed-hidden', off = 'delayed-disabled';
+      setOn(off, false);
+      const links = computed(() => [isOn(id), isOn(hidden), isOn(off)]);
+      const before = links.value;
+      defineModule({ id });
+      defineModule({ id: hidden, hidden: true });
+      defineModule({ id: off });
+      const loaded = links.value;
+      setOn(id, false);
+      setOn(off, true);
+      const changed = links.value;
+      setOn(id, true);
+      return [before, loaded, changed];
+    }, { lib: mod('lib'), registry: mod('registry') });
+    assert.deepEqual(states, [[false, false, false], [true, false, false], [false, false, true]]);
+  });
+
   await test('工具：參數檢查、權限分級、大量操作一定先問、可復原', async () => {
     const r = await run(async (m) => {
       const { store } = await import(m.store), R = await import(m.registry), out = {};

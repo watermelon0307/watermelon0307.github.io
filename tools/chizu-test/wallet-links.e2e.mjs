@@ -2,8 +2,20 @@ import assert from 'node:assert/strict';
 import {withBrowser,overflow} from './browser.mjs';
 
 await withBrowser(async({open})=>{
-  const p=await open({path:'/chizu/#/ledger',size:'phone'});
+  const p=await open({path:'/__chizu_host.html',size:'phone'});
   p.setDefaultTimeout(60000);
+  // 小金庫可以先操作。故意讓目標模組稍後才到，留在同一張表單等入口出現。
+  const delayModule=async id=>{
+    let release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    await p.route('**/modules/'+id+'/module.mjs',async r=>{await gate;await r.continue();},{times:1});
+    return release;
+  };
+  const enable=(id,value)=>p.evaluate(async([id,value])=>{
+    (await import('/chizu/core/registry.mjs')).setOn(id,value);
+  },[id,value]);
+  const resumeCalendar=await delayModule('calendar');
+  await p.goto(new URL('/chizu/#/ledger',p.url()).href,{waitUntil:'commit'});
   await p.waitForSelector('.le-wallet');
   const button=(name,root=p)=>root.getByRole('button',{name,exact:true}).first();
   const sheet=p.locator('.cz-sheet:not(.is-closing)').last();
@@ -18,7 +30,21 @@ await withBrowser(async({open})=>{
     return {id:s.id,next,receipt,day:today()};
   });
   const objects=k=>p.evaluate(async k=>(await import('/chizu/core/store.mjs')).store.all(k),k);
+  const menuOffersCalendar=()=>p.evaluate(async id=>{
+    const [{subMenu},{store}]=await Promise.all([import('/chizu/modules/ledger/subs.mjs'),import('/chizu/core/store.mjs')]);
+    return subMenu(store.get(id)).some(item=>item.label==='加入日程');
+  },setup.id);
   await p.evaluate(async id=>{(await import('/chizu/modules/ledger/subs.mjs')).openOne(id);},setup.id);
+  await sheet.locator('.le-one').waitFor();
+  assert.equal(await button('加入日程').count(),0);
+  assert.equal(await menuOffersCalendar(),false);
+  resumeCalendar();
+  await button('加入日程').waitFor();
+  assert.equal(await menuOffersCalendar(),true);
+  await enable('calendar',false);
+  await button('加入日程').waitFor({state:'detached'});
+  assert.equal(await menuOffersCalendar(),false);
+  await enable('calendar',true);
   await button('加入日程').click();
   const input=sheet.locator('input').first();
   await button('確認加入').waitFor();
@@ -40,10 +66,18 @@ await withBrowser(async({open})=>{
   await p.getByText(/當天已有同名日程/).waitFor();
   assert.equal(await button('確認加入').isDisabled(),true);
   assert.deepEqual(await overflow(p),[]);
-  await p.reload();
+  const resumeNotes=await delayModule('notes');
+  await p.reload({waitUntil:'commit'});
   await p.waitForSelector('.le-wallet');
   await p.evaluate(day=>{location.hash='#/ledger/journal?day='+day;},setup.day);
   const preview=button('複製到筆記');
+  await p.locator('.le-jday').first().waitFor();
+  assert.equal(await preview.count(),0);
+  resumeNotes();
+  await preview.waitFor();
+  await enable('notes',false);
+  await preview.waitFor({state:'detached'});
+  await enable('notes',true);
   await preview.click();
   await button('確認建立筆記').waitFor();
   assert.doesNotMatch(await sheet.innerText(),/721|個人備註/);
