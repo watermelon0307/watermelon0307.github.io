@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>芝芝 · 連動預覽</title>
+  <script src="../yw-idn.js"></script>
+  <style>
+    *{box-sizing:border-box}
+    html{height:100%;background:#f8fafb;color:#35465c}
+    body{margin:0;display:flex;flex-direction:column;font:500 15px/1.6 system-ui,"PingFang TC",sans-serif;height:100%;padding:12px 15px;gap:10px}
+    p,small,b{margin:0;overflow-wrap:anywhere}
+    h1{font-size:18px;line-height:1.4;display:flex;align-items:center;gap:9px;margin:0}
+    h1 img{width:38px;height:38px;object-fit:contain}
+    small,p{font-size:.89rem;color:#51657a}
+    ul{margin:0;padding:0;list-style:none;overflow:auto;overscroll-behavior:contain;flex:1;min-height:45px}
+    li{border-radius:16px;background:white;padding:12px 15px;box-shadow:0 3px 18px #71829809}
+    li+li{margin-top:9px}
+    li small{display:block}
+    li:has(button){padding:0}
+    li button{background:white;color:#35465c;width:100%;text-align:left;line-height:1.5}
+    button{border:0;padding:10px 14px;border-radius:15px;font:700 15px/1.4 system-ui;cursor:pointer;touch-action:manipulation;min-height:45px;overflow-wrap:anywhere}
+    button:focus-visible{outline:3px solid #5389bd;outline-offset:-4px}
+    button:disabled{opacity:.58;cursor:default}
+    button:active{transform:scale(.98)}
+    li button:after{content:"＋";float:right;color:#4978a8}
+    li b{font-size:1rem}
+    #list [data-exists]{background:#edf0f5;color:#5c718c}
+    footer{display:flex;gap:10px}
+    #no{color:#35517a;background:#e4eef6;flex:1}
+    #yes{color:#604624;background:#ffdc8f;flex:2}
+    [hidden]{display:none!important}
+    input{font:inherit;padding:10px 14px;border:1px solid #d6e5f0;border-radius:14px;color:inherit;background:white;width:100%;min-height:40px}
+    @media(max-height:340px){body{padding:6px 10px;gap:5px}h1{display:none}p{font-size:.78rem}}
+  </style>
+</head>
+<body>
+ <h1><img src="../bluu/img/market/cheese.webp" alt=""><span id="title">芝芝連動</span></h1>
+ <p id="message" role="status">請從 Bluu. 開啟連動預覽。</p>
+ <input id="find" aria-label="搜尋想吃的餐點" placeholder="搜尋想吃的餐點" type="search" hidden>
+ <ul id="list" hidden></ul>
+ <footer><button type="button" id="no" hidden>取消</button><button type="button" id="yes" hidden>確認加入</button></footer>
+ <script type="module" src="connect/bluu/receive.mjs"></script>
+</body>
+</html>

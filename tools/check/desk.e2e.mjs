@@ -133,15 +133,16 @@ try {
   await panel.getByRole('button', { name: '恢復', exact: true }).tap();
   await panel.waitFor({ state: 'detached' });
   s = await lay();
-  assert.deepEqual(s.pages.flat(), ['forum', 'closet', 'mood', 'me', 'neon', 'travel', 'games', 'chizu', 'market']);
+  assert.deepEqual(s.pages.flat(), ['forum', 'closet', 'mood', 'me', 'neon', 'travel', 'games', 'chizu', 'bluu', 'market']);
   assert.deepEqual(s.dock, ['chat', 'moments', 'photos', 'music']);
+  assert.equal(await home.evaluate(() => WOS.instance().A.bluu.href), 'Bluu.html');
   assert.deepEqual(s.F, {});
   assert.equal(await home.evaluate(() => JSON.stringify(WOS.instance().state.wl)), before);
   assert.equal(await home.evaluate(() => localStorage.getItem('warmth.home.labels.v1')), '{"notes":"我的備忘"}');
 
   // 7 重新打開：排版還在，不會自己多出圖示；別的分頁改了排版，主畫面跟著變
   home = await boot();
-  assert.deepEqual((await lay()).pages.flat().length, 9);
+  assert.deepEqual((await lay()).pages, s.pages);
   await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('warmth.home.layout')); o.L.pages[1].push('sc_habits'); const v = JSON.stringify(o); localStorage.setItem('warmth.home.layout', v); });
   await home.waitForFunction(() => WOS.instance().state.L.pages.flat().includes('sc_habits'));
   assert.ok(await home.locator('[data-app="sc_habits"]').count());

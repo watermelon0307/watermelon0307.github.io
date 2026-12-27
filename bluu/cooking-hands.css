@@ -1,0 +1,280 @@
+/* 料理劇場 · 一起做 */
+.ctPhase .chEnter,.chTitle button,.chControls button,.chFinalActions button,.chChapters button{
+ display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;
+ font-size:14px;font-weight:750;color:#42668d;line-height:1.3
+}
+.chEnter .i,#ctTogether button>.i,.chChapters button .i{width:18px;height:18px;flex:none}
+.ctPhase .chEnter{background:#d9eaf9;border-radius:26px;padding:6px 13px;color:#2f5b82;margin-left:auto;white-space:nowrap}
+.ctPhase .chEnter:active{color:#24527d}
+.ctPhase .chEnter+#ctShots{margin-left:4px}
+#ctPanel.isTogether :is(.ctPhase,#ctWords,.ctTransport,.ctSteps,[data-a="ctTidy"],.ctNext,.ctMore),
+#ctTogether[hidden],.flat .chEnter{display:none}
+#ctPanel.isTogether:not(.isDish) .ctTools{grid-template-columns:repeat(3,1fr);margin-top:6px}
+#ctTogether{margin-top:13px;animation:chRise .25s ease-out}
+.chTitle,.chControls,.chFinalActions{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.chTitle{margin-bottom:6px}
+.chTitle button:first-child{color:#344d66}
+.chTitle button:first-child span:not(:empty){background:#fce3cb;color:#8a512d;padding:4px 10px;border-radius:12px;font-size:12px;letter-spacing:.025em}
+.chTitle button:last-child{font-size:13px;gap:3px}
+.chTitle button:last-child .i{width:14px!important;height:14px!important}
+.chSurface,.chFinish{
+ position:relative;background:linear-gradient(114deg,#fcf3df,#feecd5 75%,#fae4cb);
+ background-image:radial-gradient(ellipse at 50% 10%,#fff9ed88,transparent 95%),linear-gradient(126deg,#fbeed9,#ffebcf 80%,#fae5cc);
+ border-radius:24px;box-shadow:inset 0 1px 0 #fff8,inset 0 -1px 0 #cb9b670f;
+ padding:15px 10px 14px;overflow:hidden;color:#674b34;animation:chRise .23s ease-out;
+}
+.chWords{text-align:center}
+.chWords b{font-size:18px;line-height:1.4;display:block;letter-spacing:.018em}
+.chWords p{font-size:14px;color:#876448;line-height:1.46;margin:4px 0 3px;min-height:1.46em}
+.chPad{height:118px;position:relative;display:grid;place-items:center}
+.chPad button{outline-offset:1px}
+.chRail{position:relative;margin:5px auto 0;overflow:hidden;border-radius:8px;height:6px;background:#dbbc943d;width:89%}
+.chRail i{display:block;inset:0;height:100%;border-radius:8px;background:#cf8a48;transform-origin:left}
+.chPick,.chDots{display:flex;align-items:center;justify-content:space-evenly;gap:6px;width:100%;max-width:390px}
+.chPick button{
+ display:flex;align-items:center;justify-content:flex-end;flex-direction:column;gap:4px;flex:1;min-width:0;
+ border:2px solid transparent;border-radius:21px;padding:2px 2px 6px;height:105px;font-weight:730;color:#6b4c33;font-size:14px;line-height:1.2
+}
+.chPick button img{flex:1;max-height:66px;height:64%;min-height:0;object-fit:contain;width:100%;filter:drop-shadow(0 7px 5px #86471a1a)}
+.chPick button.isRight{background:#fff9;border-color:#8fbcde;color:#2f5b82}
+.chPick button span{border-radius:14px;padding:2px 5px;background:#fff9;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.chDots button{
+ width:clamp(49px,16vw,64px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:19px;
+ font-weight:850;color:#856449;position:relative;border:1.8px dashed #deb588;background:#fff5e8;
+ transition:background .2s,box-shadow .2s
+}
+.chDots button:only-child{width:77px}
+.chDots button.isCurrent,.chHold{background:linear-gradient(145deg,#7aaee0,#5181b1);box-shadow:0 5px 0 #3b6b9b,0 9px 12px #45619031;color:white;border-color:transparent}
+#ctTogether .chDots button>.i{width:28px;height:28px}
+#ctTogether .chDots button:only-child>.i{width:36px;height:36px}
+.chDots button>:last-child,.chDots button.isPast>:first-child{display:none}
+.chDots button.isPast>:last-child{display:block;animation:chRise .18s ease-out}
+.chDots button.isPast{background-color:#daeaf7;color:#346793;border:0}
+.chDots[data-variety=bubble] button:not(.isCurrent):not(.isPast){background:radial-gradient(circle at 31% 23%,white 6%,transparent 14%),linear-gradient(#fff7ed,#c7e6fe 93%);border:2px solid white;color:#437b9e}
+.chStroke,.chHold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.chPad .chStroke:active,.chPad .chHold:active{cursor:grabbing;transform:none;animation:none}
+.chHold{width:72px;height:72px;position:relative;border-radius:50%;display:grid;place-items:center}
+#ctTogether button.chHold>.i{width:32px;height:32px}
+.chHold svg:first-child{position:absolute;top:-16px;left:-16px;width:104px;height:104px;fill:none;stroke:#efcd9e94;stroke-width:5;transform:rotate(-90deg);stroke-linecap:round}
+.chPie{stroke:#5388ba}
+.chStroke{display:block;padding:0;width:100%;height:118px;border-radius:16px}
+.chTrace{display:block;width:100%;height:100%;overflow:visible;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.chBase{stroke:#fffcf7;stroke-width:19}
+.chGuide{stroke:#dabc96;stroke-width:3.7;stroke-dasharray:1 9}
+.chInk{stroke:#81b3dc;stroke-width:8}
+.chEnd{fill:#d99654}
+.chCursor circle{fill:#5487ba;stroke:white;stroke-width:3;filter:drop-shadow(0 3px 2px #35587d33)}
+.chPalm{color:white}
+.chArrow{stroke:#9e6534;stroke-width:3.5}
+.isSet .chCursor circle{fill:#3f8878}
+.isSet .chRail i{background:#509b8a}
+.chControls{margin:10px 0 2px}
+.chControls button{min-width:66px}
+.chControls button:nth-child(2){flex:0 1 150px;border-radius:25px;background:#e0edfc;color:#33628a}
+.chControls button:disabled{opacity:.35}
+.isSet .chControls button:nth-child(2){color:#36756b;background:#e0f2ec}
+.chFinish{display:grid;grid-template-columns:96px auto;align-items:center;gap:12px}
+.chPlate{position:relative}
+.chPlate img{width:100%;height:auto;max-height:98px;filter:drop-shadow(0 5px 6px #7a45171a);object-fit:contain}
+.chPlate svg{position:absolute;top:1px;right:-4px;color:#bc7732}
+.chFinish b{font-size:21px}
+.chFinish p{margin:6px 0;font-size:14px;line-height:1.5}
+.chFinalActions{grid-column:1/-1;justify-content:space-evenly}
+.chFinalActions button{border-radius:23px;background:#fffa;color:#755134;flex:1}
+.chChapters p{color:var(--cMid);margin:0 0 20px;line-height:1.6}
+.chChapters h3{font-size:15px;color:#885832;margin-bottom:4px}
+.chChapters button{width:100%;padding:10px 7px;gap:10px;border-radius:15px;text-align:left;justify-content:start;line-height:1.52}
+.chChapters button[aria-pressed=true]{background:#e3effc;color:#315a8b}
+@keyframes chRise{from{transform:translateY(4px);opacity:.3}to{transform:none;opacity:1}}
+@media(max-width:379px),(max-height:555px){
+ .ctPhase{gap:5px}
+ #ctStep{padding-inline:7px;font-size:11px}
+ #ctTitle{font-size:15px}
+ .ctPhase .chEnter{font-size:13px;gap:3px;min-height:36px;padding-inline:9px}
+ .ctPhase #ctShots{font-size:12px;margin-left:1px}
+ #ctTogether{margin-top:6px}
+ .chTitle{margin-bottom:4px}
+ .chSurface{padding:10px 6px}
+ .chWords b{font-size:16px}
+ .chWords p,.chControls button,.chTitle button{font-size:13px}
+ .chControls{margin-top:6px}
+ .chControls button:nth-child(2){flex-basis:111px}
+ .chPick button{font-size:13px}
+}
+@media(min-width:960px) and (min-height:760px){
+ .chSurface{padding-block:19px}
+ .chPad,.chStroke{height:136px}
+ .chWords b{font-size:19px}
+ .chPick button img{max-height:79px}
+}
+@media (prefers-reduced-motion:reduce){
+ #ctTogether,.chSurface,.chFinish,.chDots button.isPast>:last-child{animation:none}
+}
+/* Keep both the gesture pad and the character above the floating navigation. */
+@media(max-width:739px) and (orientation:portrait){
+ body[data-tab=kitchen][data-sub=theater]:has(#ctPanel.isTogether) #stage{height:clamp(212px,min(89vw,calc(100svh - 543px - env(safe-area-inset-bottom))),382px)}
+ body[data-tab=kitchen][data-sub=theater]:has(#ctPanel.isTogether) #sheet{padding-top:12px}
+ #ctPanel.isTogether .ctHeading small{font-size:9px}
+ #ctPanel.isTogether .ctHeading h1{font-size:23px}
+ #ctPanel.isTogether #ctTogether{margin-top:7px}
+ #ctPanel.isTogether .ctSafety{margin:6px 0}
+ #ctPanel.isTogether .ctIngredientsLine{margin-top:7px;padding-block:2px}
+}
+@media(max-width:739px) and (orientation:portrait) and (max-height:740px){
+ #ctPanel.isTogether .ctHeading small{display:none}
+ #ctPanel.isTogether .ctHeading h1{margin:0;font-size:21px}
+ #ctPanel.isTogether .chSurface{padding-block:8px}
+ #ctPanel.isTogether .chTitle{margin:0}
+ #ctPanel.isTogether #ctTogether{margin-top:1px}
+ #ctPanel.isTogether .chPick button{height:86px}
+ #ctPanel.isTogether .chPad,#ctPanel.isTogether .chStroke{height:95px}
+ #ctPanel.isTogether .chPad[data-kind=hold]{height:108px}
+ #ctPanel.isTogether .chControls{margin-top:4px}
+}
+@media(max-width:370px){
+ #ctPanel.isTogether .ctHeadActions .ctLike{width:34px}
+ .chPick{gap:0}
+ .chPick button{padding-inline:0}
+ .chPick button span{white-space:nowrap}
+ .ctPhase .chEnter .i{display:none}
+}
+@media(min-width:960px) and (max-height:710px){
+ .chSurface{padding-block:9px}
+ #ctTogether{margin-top:6px}
+}
+
+/* Each labelled token corresponds to the mesh that will be placed. */
+.chDots.withItems{padding-bottom:26px}
+.chDots.withItems button{background:#fff9eb;border:2px solid #f9fcff;position:relative;width:min(17vw,65px,21%)}
+.chDots.withItems button span{position:absolute;inset:4px;display:grid;place-items:center}
+.chDots.withItems button img{width:100%;height:100%;object-fit:contain;min-height:0;filter:drop-shadow(0 2px 2px #7c63491f)}
+.chDots.withItems b{position:absolute;top:-8px;left:-9px;display:grid;place-items:center;background:#fffbf4;color:#a67850;width:23px;height:23px;border-radius:50%;font-size:13px;border:1px solid #eccfa3}
+.chDots.withItems em{font-size:14px;color:#72553b;white-space:nowrap;font-style:normal;font-weight:700;position:absolute;top:calc(100% + 8px)}
+.chDots.withItems button.isCurrent{background:#fff;border-color:#73a2cc;box-shadow:0 3px 0 #5682ad,0 5px 9px #4561901a}
+.chDots.withItems button.isCurrent b{color:white;background:#4d80b1;border-color:#fff}
+.chDots.withItems button.isPast{border-color:#cfe5d7;background:#e0f2ea;box-shadow:none;color:#397466}
+.chDots.withItems button:not(.isCurrent,.isPast) span{opacity:.79}
+
+@media(max-width:739px) and (orientation:portrait) and (max-height:740px){
+ #ctPanel.isTogether{display:flex;flex-direction:column}
+ #ctPanel.isTogether .ctIngredientsLine{order:3}
+ #ctPanel.isTogether .ctHeading{order:0}
+ #ctPanel.isTogether .ctTools{order:2}
+ #ctPanel.isTogether .ctSafety{order:4}
+ body[data-tab=kitchen][data-sub=theater]:has(#ctPanel.isTogether) #stage{height:clamp(178px,calc(100svh - 426px - env(safe-area-inset-bottom)),297px)}
+}
+@media(max-width:739px) and (max-height:545px) and (orientation:landscape) and (min-width:470px){
+ body[data-tab=kitchen][data-sub=theater] #layout{
+   display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,50%);gap:10px;align-items:start;
+   padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))
+ }
+ body[data-tab=kitchen][data-sub=theater] #sheet{padding:5px 0 calc(68px + var(--safe));min-width:0}
+ body[data-tab=kitchen][data-sub=theater] #stage{
+   width:100%;margin:8px 0 0;position:sticky;top:8px;
+   height:calc(100svh - 68px - var(--safe));border-radius:21px
+ }
+ body[data-tab=kitchen][data-sub=theater] #nav{
+   height:46px;bottom:calc(4px + var(--safe));padding:3px 5px;
+   left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))
+ }
+ body[data-tab=kitchen][data-sub=theater] #nav button{height:40px;flex-direction:row;gap:6px}
+ body[data-tab=kitchen][data-sub=theater] #nav svg{width:20px;height:20px}
+ .ctTop{inset:7px 7px auto;gap:2px}
+ .ctTop button{height:33px;font-size:12px}
+ .ctTop b{display:none}
+ .ctLens{bottom:8px;left:6px}
+ .ctLens button{width:29px}
+ .ctLens button+button{display:none}
+ .ctInspect,.ctInfo{bottom:8px}
+ .ctInfo{right:6px}
+ #ctPanel{display:flex;flex-direction:column;min-width:0}
+ #ctPanel h1{font-size:20px;margin:0}
+ .ctHeading small{display:none}
+ .ctHeading,.ctHeadActions{gap:3px}
+ .ctHeadActions button{font-size:12.5px;padding:3px 8px}
+ .ctHeadActions .ctLike{width:32px}
+ #ctPanel .ctPhase{margin-top:6px;gap:4px}
+ #ctStep{font-size:10px;padding-inline:6px}
+ #ctTitle,.ctSteps button{font-size:13px}
+ .ctPhase .chEnter{padding-inline:8px;font-size:12px}
+ .ctPhase .chEnter .i,#ctShots svg,.ctSteps button i{display:none}
+ .ctPhase #ctShots{font-size:11px}
+ .ctKeys button{height:36px;width:35px}
+ .ctKeys .ctPlay{height:42px;width:42px}
+ .ctKeys #ctRate{min-width:42px;font-size:12px}
+ .ctHeading,.ctIngredientsLine{margin:3px 0}
+ #ctPanel.isTogether .ctIngredientsLine{order:3}
+ #ctPanel.isTogether .ctSafety{order:4}
+ .ctSteps{gap:5px}
+ .ctTools button,.ctSteps button{padding:7px 3px}
+ .chTitle{margin-bottom:2px}
+ .chTitle button,.chTitle button:last-child,.chControls button{min-height:36px;font-size:12px;gap:3px}
+ .chSurface{padding-block:8px}
+ .chControls{margin-top:4px}
+ .chPad,.chStroke{height:104px}
+ .chPick button{height:94px}
+ .chWords b{font-size:16px}
+ .chWords p,.chDots.withItems em{font-size:12px}
+ #ctTogether{margin-top:0}
+}
+@media(max-width:739px) and (max-height:383px) and (orientation:landscape) and (min-width:470px){
+ #ctPanel.isTogether .ctHeading{order:1;margin:12px 0}
+ #ctPanel.isTogether .ctTools{order:2}
+ #ctPanel.isTogether:not(.isDish) #ctTogether{min-height:calc(100svh - 57px - var(--safe))}
+ .chTitle{margin-bottom:0}
+ .chTitle button,.chTitle button:last-child{min-height:32px}
+ .chPad,.chStroke{height:clamp(76px,calc(100svh - 226px - var(--safe)),100px)}
+ .chHold{width:60px;height:60px}
+ .chHold svg:first-child{width:84px;height:84px;top:-12px;left:-12px}
+ .chWords p{margin:2px 0;min-height:16px}
+ .chPick button{height:90px;max-height:100%;padding-bottom:1px;gap:3px;align-self:center}
+ .chPick button img{max-height:55px}
+ .chPick button span{line-height:1.11;padding:2px}
+ .chPad{grid-template-rows:100%}
+ .chDots.withItems button{width:50px}
+ .chDots.withItems button em{top:calc(100% + 6px)}
+ .chDots button:only-child{width:65px}
+ .chSurface{padding-block:6px}
+}
+
+
+/* Keep the 40px action targets intact on the shortest portrait devices.
+   The dish controls remain accessible immediately below the activity. */
+@media(orientation:portrait) and (max-height:619px){
+ #ctPanel.isTogether .ctHeading{order:1;margin-top:8px}
+ #ctPanel.isTogether #ctTogether{margin-top:0}
+ #ctPanel.isTogether .chTitle button{min-height:36px}
+ #ctPanel.isTogether .chPad[data-kind=hold]{height:96px}
+ #ctPanel.isTogether .chHold{width:66px;height:66px}
+ #ctPanel.isTogether .chHold svg:first-child{width:90px;height:90px;top:-12px;left:-12px}
+}
+@media(orientation:portrait) and (max-height:545px){
+ body[data-tab=kitchen][data-sub=theater]:has(#ctPanel.isTogether) #stage{height:clamp(136px,calc(100svh - 361px - var(--safe)),178px)}
+ #ctPanel.isTogether .chPad,#ctPanel.isTogether .chStroke{height:86px}
+ #ctPanel.isTogether .chWords p{margin-block:1px}
+ #ctPanel.isTogether .chSurface{padding-block:5px}
+}
+
+
+/* On shallow stages keep the work surface clear, especially the bottom edge
+   where food lands. Preserve the text as the button's accessible name. */
+body[data-tab=kitchen][data-sub=theater]:has(#ctPanel.isTogether) #sceneUI{
+ container: cooking-stage / size
+}
+@container cooking-stage (max-height:360px) or (max-width:350px){
+ .ctOverlay:not(.isDish) .ctInspect{inset:auto 10px 55px auto;transform:none;width:37px;padding:0;gap:0}
+ .ctOverlay:not(.isDish) .ctInspect:active{transform:scale(.96)}
+ .ctOverlay:not(.isDish) #ctInspectLabel{position:absolute;clip-path:inset(50%);height:1px;width:1px;white-space:nowrap;overflow:hidden}
+ .ctOverlay .ctInfo{right:10px;bottom:10px}
+ .ctOverlay .ctTop{right:10px;left:10px}
+ .ctOverlay .ctLens{left:10px;bottom:10px}
+}
+@container cooking-stage (max-height:215px) or (max-width:309px){
+ .ctOverlay .ctTop{top:7px;gap:3px}
+ .ctOverlay .ctLens button+button{display:none}
+ .ctOverlay:not(.isDish) .ctInspect{bottom:50px}
+ .ctOverlay .ctLens,.ctOverlay .ctInfo{bottom:7px}
+}
+@media(orientation:portrait) and (max-height:619px){
+ #ctPanel.isTogether #ctTogether{min-height:calc(100svh - 284px - var(--safe))}
+}

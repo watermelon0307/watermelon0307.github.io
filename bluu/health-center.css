@@ -1,0 +1,110 @@
+.hcBoard{container-type:inline-size;color:var(--ink);padding-bottom:8px}
+.hcBoard button{font-family:inherit;color:inherit}
+.hcBoard .rowHead:not(.heading){margin:20px 0 11px}
+.hcControls{display:flex;gap:5px}
+.hcTop{display:grid;gap:10px;align-items:stretch}
+.hcQuick{background:linear-gradient(125deg,#dbeffc,#d5e8fb 55%,#e0e5fc);padding:13px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:11px 8px;border-radius:25px;box-shadow:inset 1px 1px 0 #fff7,0 7px 18px #4d88be09}
+.hcQuick>button{display:flex;align-items:center;gap:6px;text-align:left;min-width:0;font-weight:850;letter-spacing:.01em;font-size:1.15rem;line-height:1.35}
+.hcQuick>button img{object-fit:contain;width:clamp(45px,18cqi,85px);aspect-ratio:1;filter:drop-shadow(1px 5px 6px #6489b52e);flex-shrink:0}
+.hcQuick>button svg{width:17px;flex-shrink:0;color:#5276a1}
+.hcQuick small{display:block;font-weight:540;color:#496780;font-size:.78rem;margin-top:4px;line-height:1.35;letter-spacing:0}
+.hcQuick>button+button{border-radius:17px;min-width:0;font-size:.85rem;background:#ffffff8a;padding:8px 12px 8px 8px;gap:5px}
+.hcQuick>button+button img{width:clamp(29px,10cqi,55px);height:auto}
+.hcQuick nav{display:flex;gap:5px;flex-wrap:wrap}
+.hcQuick nav{grid-column:1/-1}
+.hcQuick nav button{text-align:center;flex:1 0 max-content;background:#ffffffaa;color:#366189;padding:8px 6px;min-height:37px;border-radius:16px;font-size:.87rem;font-weight:740}
+.hcTop .wellLink{margin:0;background:#e6ebf9;min-width:0}
+.hcTop .wellLink small{white-space:normal}
+.hcToday{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.hcToday article{display:flex;align-items:center;background:#deefff;border-radius:20px;padding:5px}
+.hcToday [data-kind=med]{background:#fbe9db}
+.hcToday [data-kind=sleep]{background:#ebe6fc}
+.hcToday [data-kind=mood]{background:#fce5ec}
+.hcToday article>button:first-child{display:flex;align-items:center;gap:7px;min-width:0;min-height:64px;text-align:left;padding:5px;flex:1}
+.hcToday img{flex:none;width:clamp(34px,12.5cqi,56px);aspect-ratio:1;object-fit:contain}
+.hcToday span{font-size:.79rem;color:#556784;font-weight:610;min-width:0}
+.hcToday b{display:block;color:#344a63;font-size:.976rem;line-height:1.45;margin-top:2px;font-weight:780;overflow-wrap:anywhere}
+.hcToday .ico{background:#ffffff84;box-shadow:none;flex:none;width:34px;height:34px;min-width:0;border-radius:50%;margin-right:4px;color:#4d6681}
+.hcToday .ico svg{width:17px}
+.hcTop .wellLink:only-child{grid-column:1/-1;display:flex;gap:9px;padding:9px 13px}
+.hcTop .wellLink:only-child img{width:43px;height:43px;margin:0}
+.hcTop .wellLink:only-child small{margin-left:auto}
+.hcBoard .hmTabs button{justify-content:center;text-align:center;min-height:39px}
+.hcKit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 5px;margin:16px 0 24px}
+.hcKit button{text-align:center;display:flex;align-items:center;flex-direction:column;font-size:.89rem;line-height:1.28;font-weight:660;gap:6px}
+.hcKit img{width:clamp(53px,15.8cqi,79px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 4px 7px #608ebc20);transition:transform .18s}
+.hcKit span svg{width:12px;height:12px;vertical-align:baseline;margin-left:2px}
+.hcKit button:hover img,.hcQuick>button:hover img{transform:translateY(-2px)}
+.hcKit .hcMissing{grid-column:1/-1;flex-direction:row;justify-content:center;padding:20px 0}
+.hcBoard>footer{display:grid;gap:1px;border-top:1px solid #7f9ab328;padding-top:9px}
+.hcBoard>footer button.jump{background:none;box-shadow:none;padding:5px;margin:0}
+.hcBoard>footer button.jump>i{background:#e7f1fb}
+@container(max-width:368px){
+ .hcQuick{padding:10px;gap:8px 5px}
+ .hcQuick>button{font-size:1.03rem;gap:3px}
+ .hcQuick>button img{width:15cqi}
+ .hcQuick>button small{font-size:.72rem}
+ .hcQuick>button+button{padding:6px 8px;font-size:.79rem}
+ .hcQuick>button+button img{width:8cqi}
+ .hcToday article>button:first-child{gap:4px;padding:2px}
+ .hcToday img{width:11cqi}
+ .hcToday b{font-size:.89rem}
+ .hcToday .ico{width:30px;height:30px;margin-right:1px}
+ .hcKit button{font-size:.82rem}
+}
+@container(max-width:330px){
+ .hcQuick>button svg{display:none}
+ .hcQuick nav button{padding:6px 4px;font-size:.8rem}
+ .hcQuick>button+button img{display:none}
+ .hcKit{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .hcToday img{width:30px}
+ .hcToday article{padding:4px}
+ .hcToday .ico{width:27px;height:34px;background:none}
+ .hcToday b{font-size:.84rem}
+}
+@container(min-width:495px){
+ .hcKit{grid-template-columns:repeat(5,minmax(0,1fr));gap:22px 8px}
+ .hcQuick{gap:14px;padding:16px}
+ .hcQuick>button{gap:10px;font-size:1.3rem}
+ .hcQuick>button+button{font-size:1rem}
+ .hcQuick small,.hcToday span{font-size:.87rem}
+ .hcToday article{padding:8px}
+ .hcToday b{font-size:1.04rem}
+ .hcBoard>footer{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .hcBoard>footer button.jump{gap:8px}
+}
+@container(min-width:665px){
+ .hcTop{grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:16px}
+ .hcTop .wellLink{background:linear-gradient(155deg,#f2eafe,#dce5fe);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;gap:0 5px;padding:14px 21px;border-radius:25px;font-size:1.13rem}
+ .hcTop .wellLink img{width:84px;height:78px;margin:0 auto 0 3px;grid-column:1/-1;filter:drop-shadow(0 6px 8px #7582b829)}
+ .hcTop .wellLink small{margin:0;grid-column:1}
+ .hcTop .wellLink svg{grid-row:2;grid-column:2}
+ .hcQuick>button{font-size:1.45rem}
+ .hcQuick>button+button{padding:9px 14px;gap:8px}
+ .hcKit{gap:22px 10px}
+ .hcKit button{font-size:.96rem}
+ .hcToday{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .hcToday article{padding:3px}
+ .hcToday article>button:first-child{gap:5px}
+ .hcToday img{width:6cqi}
+ .hcToday b{font-size:.92rem}
+ .hcToday .ico{margin-right:1px;width:31px;height:31px}
+}
+@container(min-width:820px){
+ .hcToday article{padding:9px}
+ .hcToday b{font-size:1.007rem}
+ .hcToday .ico{margin-right:5px;width:34px;height:34px}
+ .hcToday article>button:first-child{gap:8px}
+ .hcQuick{padding:20px}
+ .hcQuick>button img{width:92px}
+ .hcQuick>button+button img{width:59px}
+ .hcQuick nav{gap:8px}
+ .hcQuick nav button{font-size:.97rem;min-height:42px}
+}
+
+@container(max-width:520px){
+ .hcBoard .hmTabs{gap:3px}
+ .hcBoard .hmTabs button{padding:7px 6px;flex:1 0 max-content;font-size:.87rem}
+ .hcBoard .hmTabs button span:first-child{display:none}
+}
+@container(min-width:520.01px){.hcBoard .hmTabs button span:nth-child(2){display:none}}
