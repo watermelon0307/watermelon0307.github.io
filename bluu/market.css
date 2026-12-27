@@ -667,3 +667,10 @@ body.foodFocus #toast{z-index:209}
  .prepRail .ico{width:35px;height:35px}
  .prepSpin{padding:0 11px}
 }
+
+.foodTraits{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px}
+.foodTraits>span{display:inline-flex;line-height:1.5;border-radius:9px;padding:3px 7px;font-size:.88rem;color:#396857;background:#e2f3e9}
+.duoBlock .duoGrid .foodTraits{display:flex;line-height:1.5;margin:0}
+.duoBlock .duoGrid .foodTraits>span{display:inline-flex;margin:0;font-size:.84rem;line-height:1.45;color:#365e51}
+.duoGrid>div:nth-child(2n) .foodTraits>span{background:#fff0dc;color:#835439}
+.duoGrid>div:nth-child(3n) .foodTraits>span{background:#e9effc;color:#496691}

@@ -59,7 +59,7 @@ const BluuSafe=window.BluuSafe=(()=>{
  function valid(x){
    return x&&owner(x.id)&&cats.includes(x.cat)&&typeof x.n==='string'&&!!x.n.trim()&&x.n.length<=140&&typeof x.note==='string'&&x.note.length<=24000&&typeof x.tags==='string'&&x.tags.length<=430&&okScope(x.link)&&(!x.due||BluuTravel.date(x.due))&&Number.isFinite(x.created)&&Number.isFinite(x.updated)&&Array.isArray(x.files)&&x.files.length<=4&&x.files.every(validFile)
  }
- const requireCrypto=()=>{if(!S.available())throw Error('需要支援 Web Crypto 的安全環境。')};
+ const requireCrypto=()=>{if(!S.available())throw Error('需要安全環境與 Web Crypto')};
  let current=null,epoch=0,autolock=0,lastAt=0,queue=Promise.resolve();
  const ready=()=>!!current,all=()=>current?[...current.items.values()].sort((a,b)=>b.updated-a.updated):[],get=k=>current?.items.get(k),logs=()=>current?.events.slice()||[];
  function lock(why=''){
@@ -78,7 +78,7 @@ const BluuSafe=window.BluuSafe=(()=>{
  }
  function active(s){alive(s);awake();alive(s)}
  const put=pairs=>{
-    if(DB.invalid||DB.unavailable||DB.outdated()||!Vault.commit(pairs))throw Error('本機空間不足、資料已更新或未開放儲存。本次操作沒有寫入。')
+    if(DB.invalid||DB.unavailable||DB.outdated()||!Vault.commit(pairs))throw Error('未寫入，請檢查空間、權限和更新狀態')
  };
  async function record(s,what,doc='',prev=s.events){
    const events=[{what,at:Date.now(),doc},...prev].slice(0,96);
@@ -99,7 +99,7 @@ const BluuSafe=window.BluuSafe=(()=>{
      s.items.set(x.id,x)
    }
  }
- const checkPass=pw=>{if(typeof pw!=='string'||pw.length<8||pw.length>160||!pw.trim())throw Error('請設定 8 到 160 個字元的獨立密碼。')};
+ const checkPass=pw=>{if(typeof pw!=='string'||pw.length<8||pw.length>160||!pw.trim())throw Error('獨立密碼請用 8 至 160 字元')};
  async function enter(pw,mode='open',condition){
    requireCrypto();
    const old=root(),creating=mode==='new',now=++epoch;
@@ -108,7 +108,7 @@ const BluuSafe=window.BluuSafe=(()=>{
    const raw=creating?secret():mode==='device'?await deviceRead(old):await check(pw,old);
    const config=creating?await wrap(pw,raw,id(),5):old;
    const s={key:await dek(raw),config,items:new Map(),events:[]};
-   try{await readFiles(s)}catch{throw Error('無法核對保險庫紀錄，原始檔案未變更。請使用完整備份。')}
+   try{await readFiles(s)}catch{throw Error('原檔未變，請改用完整備份')}
    const a=await record(s,creating?'建立保險庫':mode==='device'?'裝置驗證解鎖':'密碼解鎖');
    if(now!==epoch||root()!==old||document.hidden||condition&&!condition())throw Error('已取消解鎖。');
    const changes=creating?[[rootKey,config],a.entry]:[a.entry];
@@ -195,7 +195,7 @@ const BluuSafe=window.BluuSafe=(()=>{
     const entry=DB.pref('safePRF',null);
     return entry&&entry.owner===root()?.owner&&entry.revision===root()?.key?.iv?entry:null
  };
- const noDevice=()=>Error('未啟用裝置驗證。請使用獨立密碼，並確認裝置支援通行金鑰 PRF。');
+ const noDevice=()=>Error('裝置驗證未啟用，請改用獨立密碼');
  async function prf(entry){
     const cred=await navigator.credentials.get({publicKey:{
       challenge:S.fresh(32),allowCredentials:[{type:'public-key',id:S.bytes(entry.cred)}],

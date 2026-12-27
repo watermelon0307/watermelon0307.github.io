@@ -64,7 +64,7 @@
     const mark=(d,r)=>r?.length&&k==='mood'?{label:K.uniq(r.map(x=>x.tag)).join('、'),css:'egHue'+Object.keys(M.tones).indexOf(M.tone(r[0]))}:null;
     return h`<div class="egLayout">
       <section>${C.month(s.month,days,'egDay:'+k,'egMonth:'+k,s.d,'日誌',mark)}
-      ${quiet(k==='mood'?'小圓點是當天最後一朵花的顏色。角標是已保存的筆數。':'角標是當天已保存的筆數。','cal')}</section>
+      ${quiet(k==='mood'?'圓點是當天最後一朵花，數字是筆數':'角標是當天已保存的筆數。','cal')}</section>
       <section>${head2(s.d,s.d===today()?'':'egMonth:'+k+':0','回到今天')}
       ${s.d<=today()?row(btn('egDate:'+k,'記下這一天','sm','plus'),btn('obSame:'+k+':'+s.d,'查看同期紀錄','s sm','book')):''}
       ${arr.length?collection(arr,k,s.n,true):empty('book','這天沒有日誌','點選其他日期可以回顧過去的紀錄。')}
@@ -96,7 +96,7 @@
                <small>${entries.length||'—'}</small></button>`
          })}</div>
          <div class="egTags">${[...counts].map(([n,items])=>h`<span>${k==='mood'?dot(items[0]):''}${n} · ${items.length} 筆</span>`)}</div>
-         ${quiet('只整理當時寫下的分類與筆數。沒有紀錄的日子會保留空白。','book')}
+         ${quiet('按分類計算筆數，沒記錄的日子留白','book')}
          ${row(btn('egOut:'+k,'選擇匯出內容','s sm','download'))}
         </section>
         <section>${head2('這七天的紀錄')}${collection(v,k,s.n,true)}</section></div>`:empty('book','這七天還沒有紀錄','可用左箭頭查看更早的日子。')}`

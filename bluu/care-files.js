@@ -13,14 +13,15 @@ const CareFiles={
  field(k){
    if(!this.enabled(k))return '';
    return h`<section class="careFiles">
-    <b>相片與附件</b>
+    <div class="briefFiles"><b>相片與附件</b><small>最多 4 份，每份 8 MB</small></div>
     <div id="fileQueue"></div>
-    ${k==='visit'&&window.MediaRecorder&&navigator.mediaDevices?.getUserMedia?BluuKit.check('audioConsent','錄音前，我已取得在場所有人的同意，並確認院所允許錄音。'):''}
+    ${k==='visit'&&window.MediaRecorder&&navigator.mediaDevices?.getUserMedia?BluuKit.check('audioConsent','我已取得在場每個人同意及院所錄音許可'):''}
     <div class="chips">
      <label class="chip attachLocal">${ic('photo')}加入檔案<input class="sr" type="file" accept="image/*,audio/*,application/pdf" data-c="careAttachment"></label>
      ${window.MediaRecorder&&navigator.mediaDevices?.getUserMedia?h`<button type="button" class="chip" id="voiceMemo" data-a="voiceMemo">${ic('voice')}錄語音備忘</button>`:''}
     </div>
-    <p class="note">可附相片、PDF 或音訊，每筆最多 4 個，每個上限 8 MB。${Vault.has(k)?'密碼會一併保護附件。':'未設密碼時，本機使用者也能開啟附件。'}原始檔案只存於本機，搬移時請選擇含附件的加密備份。</p>
+    <p class="note">${Vault.has(k)?'附件也受密碼保護':'附件未加密，使用本機的人也能查看'}</p>
+    <details class="briefGuide"><summary>如何備份附件？</summary><p>原檔只在本機，移轉請選含附件的加密備份</p></details>
    </section>`
  },
  refresh(){
@@ -121,7 +122,7 @@ ACTS.showAttachment=async i=>{
    Sheet.open({title:file.name,protected:true,body:()=>h`${preview}<p class="note">下載後的副本不受工具密碼保護。</p>`,
     foot:()=>h`<a class="btn wide" href="${url}" download="${file.name}">下載副本</a>`,
     onClose:()=>URL.revokeObjectURL(url)})
- }catch{toast('無法開啟，請確認這台裝置有該附件或還原含附件的備份。')}
+ }catch{toast('本機缺少附件，請復原含附件的備份')}
 };
 ACTS.voiceMemo=async()=>{
  const s=CareFiles.state(Sheet.top());
@@ -141,7 +142,7 @@ ACTS.voiceMemo=async()=>{
    };
    if(s.k==='visit')$('#modal input[name=audioConsent]').checked=false;
    rec.start(1000);s.record=rec;rec.timer=setTimeout(()=>CareFiles.stop(s,false),120000);
-   toast('已開始錄音，最長 2 分鐘。切至背景會停止。')
+   toast('錄音限 2 分鐘，切到背景即停')
  }catch{stream?.getTracks().forEach(t=>t.stop());toast('沒有麥克風權限或裝置不支援錄音')}
  finally{s.busy=false;CareFiles.refresh()}
 };

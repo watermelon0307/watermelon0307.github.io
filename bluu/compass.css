@@ -95,3 +95,40 @@
 .bkPick i img{background:#dcebf7;position:absolute;inset:-4px;width:35px;height:35px;max-width:none;object-fit:cover;border-radius:10px}
 .bkPick b{font-weight:650;flex:none}
 .bkPick em{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#56728b;font-style:normal;line-height:1.6}
+
+/* Keep the action, the optional description and values visually distinct. */
+.briefDates{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;font-variant-numeric:tabular-nums}
+.briefDates strong{color:#4c7098}
+.briefMenu{border-block-end:1px solid #a8bdd330;margin:8px 0}
+.briefMenu summary{padding:15px 4px;cursor:pointer;font-weight:650;color:var(--ink)}
+.briefMenu .chips{padding:0 0 14px}
+.myBluu .profile,.myBluu .twins{margin-top:12px;margin-bottom:13px}
+.myBluu .profile{padding-block:11px}
+.myBluu .profile img{max-height:74px;object-fit:contain}
+.myBluu .profile h2{overflow-wrap:anywhere}
+.myQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:start;margin:12px 0}
+.myQuick button{display:grid;justify-items:center;gap:8px;font-size:clamp(13px,3.4vw,16px);font-weight:650;line-height:1.45;color:var(--ink)}
+.myQuick i{display:grid;place-items:center;width:49px;height:49px;border-radius:17px;color:#547ab2;background:#deeeff}
+.myQuick button:nth-child(2) i{background:#fff0d7;color:#996239}
+.myQuick button:nth-child(3) i{background:#dff5f0;color:#407d75}
+.myQuick button:nth-child(4) i{background:#ece6ff;color:#7864a9}
+.myQuick svg.i{width:23px;height:23px}
+.briefSettings{min-height:min(390px,57dvh)}
+.briefTabs,.apCategory{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 16px;padding:4px;background:#e6f0f9;border-radius:19px}
+.briefTabs button,.apCategory button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:15px;color:#516c86;font-size:14px;font-weight:650;min-height:43px;padding:5px;transition:background .2s,color .2s,box-shadow .2s}
+.briefTabs button[aria-pressed=true],.apCategory button[aria-pressed=true]{background:#fff;color:#396a99;box-shadow:0 3px 10px #446ea316}
+.apCategory{grid-template-columns:repeat(3,minmax(0,1fr));padding:0;background:none;margin-block:20px 0;gap:7px}
+.apCategory button{background:#e5eff9de}
+.apCategory svg.i{width:17px;height:17px;stroke-width:1.85}
+.apCategory button[aria-pressed=true]{color:#fff;background:#507fad}
+.apPage .apGroup{margin-top:18px}
+.apIcons>button span{overflow-wrap:anywhere;text-wrap:balance}
+.briefSettings .riskLine button{color:#9e4f48}
+@media(max-width:350px){.apCategory button{gap:4px;font-size:13px}.apCategory svg.i{width:15px;height:15px}.myQuick button{font-size:12px}}
+@media(min-width:835px){.apCategory{grid-template-columns:repeat(6,minmax(0,1fr))}.apPage .apGroup{margin-block:25px}.apPage .apIcons{gap:26px 13px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.myQuick{max-width:640px}.myBluu .profile{padding-block:17px}}
+@media(prefers-reduced-motion:reduce){.apCategory button,.briefTabs button{transition:none}}
+.briefFiles{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px}
+.briefFiles small,.briefGuide summary{font-size:13px;color:#4c6d90}
+.briefGuide{margin:5px 0 8px;overflow-wrap:anywhere}
+.briefGuide summary{padding:10px 0;cursor:pointer;font-weight:650}
+.briefGuide p{font-size:14px;line-height:1.6;margin:4px 0 9px}

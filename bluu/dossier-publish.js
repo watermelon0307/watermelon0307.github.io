@@ -29,7 +29,7 @@
     const list=picked.map(x=>({x,...entry(x,v)})),first=list[list.length-1].x.d,last=list[0].x.d;
     const dateText=first===last?first:first+' – '+last;
     return {doc:{title:'我的就醫摘要',series:'BLUU HEALTH　/　PERSONAL NOTES',
-      sub:dateText+'　·　'+list.length+' 筆自填紀錄。內容依所選範圍整理，可能不完整，請對照原始文件。',
+      sub:dateText+'　·　'+list.length+' 筆自填紀錄，請對照原件核實',
       sections:counts(list,r=>r.x.kind).map(([k,rows])=>({title:JOURNALS[k][0],rows:rows.map(({x,...r})=>r)}))},
       csv:[['日期','時間','日誌','內容','所選補充欄位'],...list.map(({x,title,text})=>[x.d,x.t,JOURNALS[x.kind][0],title,text])]}
  }
@@ -40,7 +40,7 @@
       ${doc.sections.map(s=>details(s.title+'　'+s.rows.length+' 筆',h`<div class="hfSummary">${s.rows.map(r=>h`<article>
          <small>${r.stamp}</small><b>${r.title}</b>${r.text?h`<p>${r.text}</p>`:''}</article>`)}</div>`,a.length<12))}
       ${select('fmt','輸出格式',defaults,'pdf')}
-      ${check('ok','我已核對展示的紀錄。下載或列印的副本不受 App 密碼保護。')}`,
+      ${check('ok','我已核對內容，了解副本沒有密碼保護')}`,
       async(v,f,o)=>{
         if(!C.active(o,a[0].kind))return;
         if(!v.ok)throw Error('請先確認匯出範圍。');
@@ -52,9 +52,9 @@
  };
  const choose=(list,v)=>{
     if(!list.length)throw Error('這個範圍沒有相符的紀錄。');
-    if(list.length>500)throw Error('超過 500 筆，請縮小日期範圍或取消部分分類。');
+    if(list.length>500)throw Error('超過 500 筆，請縮小範圍');
     form('挑選要匯出的紀錄',()=>h`
-      ${quiet('每筆都會包含日期、時間、類別與標題。請先排除不想分享的資料，下一步還可以查看完整內容。')}
+      ${quiet('匯出日期、時間、類別和標題，可先預覽')}
       ${row(D.act('hfToggle:1','全選','check'),D.act('hfToggle:0','全部取消','x'))}
       <div class="hfChecks">${list.map((x,i)=>check('include',text(x.d,JOURNALS[x.kind][0],Health.label(x)),true,String(i)))}</div>`,(data,f)=>{
          const a=C.ticks(f,'include').map(i=>list[+i]).filter(Boolean);
@@ -78,7 +78,7 @@
          ${quiet('未列出已隱藏、上鎖或沒有紀錄的其他日誌。')}`}`}
      <h3>附加內容</h3>
      ${options.map(([k,n])=>check(k,n,k==='tests'&&(single||kind==='報告')))}
-     ${quiet('不匯出任何附件、密碼或保險庫文件。請檢查標題本身是否含有私人資訊。','lock')}`,(v,f)=>{
+     ${quiet('不含附件與密碼，請檢查標題中的個資','lock')}`,(v,f)=>{
       if(single)return showDraft(a,v);
       if(checkDate(v.from,true)>checkDate(v.to,true))throw Error('請核對日期順序。');
       const kinds=kind?['visit']:C.ticks(f,'source').filter(k=>sources.includes(k));
@@ -92,7 +92,7 @@
  D.subset=(k,rows)=>{
     if(!selectable.includes(k)||k==='visit'||Vault.locked(k)||!rows.length||rows.some(x=>x.kind!==k||C.find(k,x.id)!==x))return;
     form('整理'+JOURNALS[k][0]+'摘要',()=>h`
-       ${quiet('這次選取 '+rows.length+' 筆，包含日期、時間、類別和原始內容。下一步還能移除個別紀錄。檔案不包含附件。')}
+       ${quiet('這次選取 '+rows.length+' 筆，含原文。下一步可逐筆移除')}
        ${check('other','加入日誌補充欄位',false)}
        ${check('note','加入私人備註',false)}`,(v,f,o)=>{
           if(C.active(o,k))choose(rows.slice().sort(D.desc),v)
@@ -102,8 +102,8 @@
  ACTS.hfKind=kind=>guard(()=>selectScope({kind}));
  ACTS.hfLabOut=()=>guard(()=>selectScope({ids:K.uniq([state.a,state.b])}));
  ACTS.hfExport=()=>guard(()=>selectScope());
- BluuApps.add('dossier','健康檔案','careCase',route(''),3,'個人健康履歷、疫苗、院所、就醫、文件與緊急醫療卡','hf_file','檔案');
- BluuApps.add('dossierClinic','醫療聯絡簿','book',route('contact'),3,'台灣、韓國、美國、日本、中國大陸醫院、診所與聯絡電話','hf_book','聯絡簿');
+ BluuApps.add('dossier','健康檔案','careCase',route(''),3,'病歷、疫苗、院所、文件與緊急卡','hf_file','檔案');
+ BluuApps.add('dossierClinic','醫療聯絡簿','book',route('contact'),3,'台灣、韓國、美國、日本、中國大陸院所','hf_book','聯絡簿');
  BluuApps.add('dossierBill','醫療帳本','wallet',route('money'),3,'醫療費用、收據、保險與理賠','hf_purse','醫療費');
  BluuApps.add('dossierLab','檢驗比較','compare',route('lab'),3,'檢驗報告與檢驗數據庫','hf_tubes','檢驗');
  BluuApps.add('dossierEmergency','緊急醫療卡','safePin',route('card'),3,'緊急聯絡人、過敏資訊與就醫需求','hf_card','緊急卡');

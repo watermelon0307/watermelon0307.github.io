@@ -31,12 +31,12 @@
      ${b?h`<div class="hmFit ${spec.pass?'hmYes':'hmNo'}" role="status">${ic(spec.pass?'check':'info')}<b>${H.sizeCaption(spec)}</b>
        <small>${mm?'每側已預留 '+mm+' mm':'目前未扣除邊距'}</small></div>
        <div class="hmOrient">${spec.choices.map(z=>h`<button data-a="hmOrient:${z.i}" aria-pressed="${z.i===spec.i}">${ic(z.pass?'check':'compare')}${z.order}</button>`)}</div>`:
-       quiet('新增一筆空間或另一件物品的可用內徑，就能比較六種擺放方向。','hmBox')}
+       quiet('填入可用內徑，比較六種擺法','hmBox')}
      <table class="hmDim"><thead><tr><th>方向</th><th>物件</th>${b?h`<th>淨空</th><th>剩餘</th>`:''}</tr></thead><tbody>
       ${spec.inner.map((v,i)=>h`<tr><th>${lengthWord[i]}</th><td>${to(v)}</td>${b?h`<td>${to(spec.outer[i])}</td><td class="${spec.margin[i]<0?'hmNegative':''}">${to(spec.margin[i])}</td>`:''}</tr>`)}
      </tbody></table>
      ${row(btn('hmMeasure','換單位與邊距','s sm','hmRuler'),btn('hmNew:size','新增尺寸','s sm','plus'))}
-     ${quiet('以長方體估算靜態空間。把手、輪子、斜面、開口和搬入路線都要另外確認。','info')}`
+     ${quiet('以長方體估算，請另核對把手、開口與動線','info')}`
  };
  renderers.fit={summary:specForm,body:fitDesk,available:()=>!!dims().length};
  const launch=(a='')=>{
@@ -55,7 +55,7 @@
     const s=scope('fit');
     K.form('比較設定',()=>h`${select('unit','顯示單位',H.unitsOpt,s.unit||'cm')}
        ${num('mm','每側預留空間（mm）',s.mm||0,{req:true,max:10000,step:.01})}
-       ${quiet('寬、深、高各扣除兩側的預留距離，不改動原始尺寸。')}`,v=>{
+       ${quiet('預留兩側空間，原尺寸不變')}`,v=>{
         s.unit=v.unit;s.mm=K.amount(v.mm,10000);s.r=-1;
         Sheet.close();U.refresh()
     },{button:'套用'})
@@ -77,7 +77,7 @@
      ${K.filePick(x?.ph,'ph','尺寸參考照')}`,async(v,f,o)=>{
        const fields=keys.map(k=>v[k]!==''?K.amount(v[k],1e8,1e-9):null);
        const extra=values(v.extra,500);
-       if(fields.some(n=>n!=null&&H.mm(n,v.unit)<=0))throw Error('尺寸太小，請以至少 0.000001 公釐登記。');
+       if(fields.some(n=>n!=null&&H.mm(n,v.unit)<=0))throw Error('最小尺寸為 0.000001 公釐');
        if(!extra&&fields.every(y=>y==null))throw Error('請填寫至少一個尺寸或自訂規格。');
        const linkedTo=get('item',v.item);
        const data={...x,n:K.ensure(v.n),cat:v.cat,unit:v.unit,a:fields[0],b:fields[1],c:fields[2],extra,space:!!v.space,
@@ -89,7 +89,7 @@
  };
  ACTS.hmScale=()=>{
    const f=$('#modal form'),o=$('#hmEquation');if(!f||!o)return;
-   const v=Object.fromEntries(new FormData(f));o.textContent=H.solid(v)?'換算為 '+H.sizeText({...v,extra:''},v.unit==='cm'?'in':'cm'):'填滿三邊就能進入 3D 比較。未量的欄位請留空。'
+   const v=Object.fromEntries(new FormData(f));o.textContent=H.solid(v)?'換算為 '+H.sizeText({...v,extra:''},v.unit==='cm'?'in':'cm'):'填齊三邊可看 3D，未量請留空'
  };
  ACTS.hmSwapUnit=(u,el)=>{
     const f=el.form,old=f.dataset.units;
@@ -115,7 +115,7 @@
       return h`${row(btn('hmFitOpen','3D 比較台','sm','compare'),btn('hmUnit','單位換算','s sm','hmRuler'))}
       ${kinds.length?U.tabs([['','全部'],...kinds.map(n=>[n,n])],st.filter,'hmFilter'):''}
       ${head2('尺寸紀錄 · '+a.length)}
-      ${a.length?h`<div class="hmStack">${a.map(x=>entry('size',x,{pill:x.space?'淨空':x.cat}))}</div>`:allItems.length?U.filterEmpty():empty('hmRuler','先量好，之後隨時查','衣物、鞋碼可以只填規格。買家具時，也能比較物件與空間的尺寸。','hmNew:size','記下尺寸')}`
+      ${a.length?h`<div class="hmStack">${a.map(x=>entry('size',x,{pill:x.space?'淨空':x.cat}))}</div>`:allItems.length?U.filterEmpty():empty('hmRuler','先量好，之後隨時查','衣鞋可只填規格，家具可比空間大小','hmNew:size','記下尺寸')}`
    }
  };
  ACTS.hmUnit=()=>{

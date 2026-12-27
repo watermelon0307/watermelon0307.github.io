@@ -45,15 +45,15 @@ const BluuChizu=window.BluuChizu=(()=>{
    <div class="czHeading"><div><small>BLUU. × CHIZU</small><h1>芝芝連動</h1></div>
     ${hosted?h`<button class="czGold" data-a="czOpen:hub">開啟芝芝${ic('right')}</button>`:''}
    </div>
-   <section class="czSupper"><div><b>同一個小廚房</b>
-     <p>${hosted?'冰箱、食材、食譜與餐單，從兩邊開啟都用這份。':'請在餘溫裡開啟 Bluu.，使用同一個身分的芝芝與小廚房。'}</p>
-     ${hosted?h`<button data-a="czReceive">從芝芝挑一道菜${ic('right')}</button>`:K.link(home,'前往餘溫的 Bluu.')}
+   <section class="czSupper"><div><b>共用小廚房</b>
+     <p>${hosted?'冰箱、食譜和餐單兩邊都能看':'請用同一個餘溫身分開啟'}</p>
+     ${hosted?h`<button data-a="czReceive">從芝芝選菜${ic('right')}</button>`:K.link(home,'前往餘溫的 Bluu.')}
    </div><div class="czPairArt" aria-hidden="true">${img('s_wave')}${hosted?h`<img src="../os/chizu/peek.webp" alt="">`:''}</div></section>
-   ${!hosted?K.quiet('這份獨立版的本機資料與餘溫分開。開啟連結不會傳送任何紀錄。'):h`
+   ${!hosted?K.quiet('獨立版紀錄留在這裡，連結不帶資料'):h`
    <div class="czJump">${['tasks','calendar','ledger','eat'].map((key,i)=>h`<button data-a="czOpen:${key}">${ic(['list','cal','wallet','pot'][i])}${links[key][0]}</button>`)}</div>
-   <h2>交給芝芝</h2><p class="note">選好項目，預覽後再確認。只複製一次，兩邊未來的修改互不影響。</p>
+   <h2>交給芝芝</h2><p class="note">確認後複製一次，後續各自編輯</p>
    <div class="czWays">${Object.entries(ways).map(([k,[name,note,tool,icon]])=>h`<button data-a="czChoose:${k}"><i>${ic(icon)}</i><span><b>${name}</b><small>${note}</small></span><em>${tool}${ic('right')}</em></button>`)}</div>
-   ${K.quiet('只在這部裝置的同一個餘溫身分連動。私人照片、藥品、病歷、密碼、收據及備註都不會交給芝芝。','safePin')}`}
+   ${K.quiet('限同一裝置和身分，不傳病歷或附件','safePin')}`}
   </div>`
  }
  PAGES.chizu=page;
@@ -127,14 +127,14 @@ const BluuChizu=window.BluuChizu=(()=>{
   const [source,,tool,,,go]=ways[id],list=options(id);
   if(!list.length){
     Sheet.open({title:source,protected:medical(id),body:()=>K.empty(ways[id][3],'沒有可加入的項目',
-      ({shop:'清單中還沒有尚未採買的食材。',visit:'顯示今天起的預約和回診，已結束或取消的不會列出。',fees:'只列入已登記的支出。保險、理賠及待核對收據不列入。',budget:'只列未封存旅行中本人支付的支出，不包含預算、退款與還款。',travel:'只列未封存、已填時間與城市時區的有效行程。',menu:'先在本週餐單中安排一道菜。',ledger:'先新增已發生的伙食支出。'})[id],go,'前往'+source)});
+      ({shop:'沒有待買食材',visit:'只列今天起的有效預約',fees:'只列已登記支出，不含保險與理賠',budget:'只列本人支出，不含已封存旅行',travel:'請填行程時間和城市時區',menu:'先在本週餐單中安排一道菜。',ledger:'先新增已發生的伙食支出。'})[id],go,'前往'+source)});
     return
   }
-  const notes={shop:'只傳送食材名稱及數量，不會自動勾選。',visit:'只會以「個人行程」加入芝芝。請在下方核對時間，回診日期預填 09:00。',fees:'每筆以「醫療支出」加入，沒有醫院、姓名、收據或病情。',travel:'依票券或目的地時區換算。沒有時間、時區或已取消的項目不會列出。',budget:'只列本人的實際支出，不包含預算、退款與還款。',menu:'把菜名和餐別加入想吃的清單，不會登記已用餐。',ledger:'將項目、日期、台幣金額列為餐飲支出，不附收據或付款人。'};
+  const notes={shop:'只傳品名和數量，不會代勾',visit:'以個人行程新增，請核對預填時間',fees:'只傳醫療支出金額、幣別和日期',travel:'已換算時區，請核對當地時間',budget:'只列本人支出，不含退款與還款',menu:'只加到想吃清單，不記為已用餐',ledger:'只傳項目、日期與台幣金額'};
   K.form(source+' → '+tool,()=>h`${K.quiet(notes[id])}
    ${list.length>5?K.input('filter','搜尋項目','','search',{maxlength:120}):''}
    <div class="czPicks">${list.map((row,i)=>h`<div>
-    <label><input type="checkbox" name="item" value="${i}"><span><b>${row.caption}</b><small>${row.details}</small></span></label>
+    <label><input type="checkbox" name="item" value="${i}"><span><b>${row.caption}</b><small>${String(row.details||'').split(' · ').map((v,i)=>h`${i?' · ':''}<span>${v}</span>`)}</small></span></label>
     ${id==='visit'?h`<div class="czEdit">${K.input('at'+i,'開始時間',row.data.time,'time')}${K.input('mins'+i,'分鐘',30,'number',{min:1,max:1440})}</div>`:''}
    </div>`)}</div><p class="note czN" aria-live="polite">尚未選擇</p>`,
    async(v,f,o)=>{
@@ -150,9 +150,9 @@ const BluuChizu=window.BluuChizu=(()=>{
      entries[i].time=t;entries[i].minutes=m;
     });
     for(const row of entries)if(row.kind==='event'&&BluuJournal.instant(row.date,row.time,row.zone)==null)
-      throw Error('這個當地時刻不存在或有夏令時間歧義，請先核對。');
+      throw Error('夏令時間有變，請核對當地時間');
     if(!o.closed&&Sheet.top()===o)review('send',entries,id,intact)
-   },{button:'預覽要加入的項目',protected:true,icon:'right',after(f){
+   },{button:'預覽項目',protected:true,icon:'right',after(f){
      f.oninput=()=>{
        const word=f.elements.namedItem('filter')?.value.toLowerCase().trim();
        let count=0;
@@ -187,7 +187,7 @@ const BluuChizu=window.BluuChizu=(()=>{
       const frame=$('.czPanel iframe',box),notice=$('.czPanel p',box);
       active={owner,frame,intact};
       function fail(){
-        notice.textContent='這次無法開啟芝芝。請確認在相同的餘溫身分，並檢查網路後再試。';notice.hidden=false;frame.hidden=true
+        notice.textContent='無法開啟芝芝，請檢查身分與網路';notice.hidden=false;frame.hidden=true
       }
       timer=setTimeout(fail,18000);
       frame.onload=()=>{
@@ -210,7 +210,7 @@ const BluuChizu=window.BluuChizu=(()=>{
              Sheet.open({title:'芝芝連動',protected:true,body:()=>h`<div class="czSuccess">
               <img src="../os/chizu/peek.webp" alt="">
               <h2>${total?'已加入芝芝'+n+' '+total+' 筆':'芝芝已有這些項目'}</h2>
-              <p>${skipped?'保留 '+skipped+' 筆原有項目。':''}兩邊的資料可以各自編輯。</p>
+              ${skipped?h`<p>保留 ${skipped} 筆原項目</p>`:''}<p>兩邊可以各自編輯</p>
              </div>`,foot:()=>h`${btn('close','完成','s')}${btn('czOpen:'+to,'查看芝芝'+n,'','right')}`});
            }
          };
@@ -225,7 +225,7 @@ const BluuChizu=window.BluuChizu=(()=>{
  function plan(name){
   K.form('加到布嚕餐單',()=>h`<h2>${name}</h2>
    ${K.group(K.input('day','日期',today(),'date',{req:true}),K.select('meal','餐別',SLOT.filter(x=>x[0]!=='k').map(([id,n])=>[id,n]),'d'))}
-   ${K.quiet('只新增餐單，不會登記為已用餐或扣除庫存。請另行核對食材及過敏原。')}`,
+   ${K.quiet('只加餐單，不扣庫存。請核對過敏原')}`,
    async(v,f,o)=>{
     if(!fresh()||!validDate(v.day)||!TBL.some(([k])=>v.meal===k))throw Error('請核對日期與餐別。');
     const prior=DB.get('plan',v.day),before=prior?.[v.meal];

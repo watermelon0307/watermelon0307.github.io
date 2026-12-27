@@ -12,22 +12,22 @@
  const notice=c=>({
    KR:()=>h`<span>건강보험심사평가원 · HIRA</span>
       <p>출처　건강보험심사평가원_전국 병의원 및 약국 현황_20260930</p>
-      <p>取用韓國健康保險審查評價院 2026 年 9 月底的院所與診療科資料。僅選醫療機構，排除藥局。沿用原行政區標記，光州、全南另有合併分區，建議併查。中文對照由布嚕整理。</p>
+      <p>韓國健康保險審查評價院</p><p>2026.09 院所與科別，不含藥局</p><p>光州、全南請一併查合併分區</p><p>沿用原行政區，布嚕提供中譯</p>
       ${link('https://www.data.go.kr/data/15051059/fileData.do','公共資料入口 · 下載來源')}
       ${link('https://www.kogl.or.kr/info/licenseType1.do','공공누리 제1유형 · 標示出處')}`,
    JP:()=>h`<span>日本厚生勞動省 · 地方厚生局</span>
       <p>出典　厚生労働省「医療情報ネットのオープンデータ」及び地方厚生（支）局の医療機関一覧（2026年12月1日時点）を加工して作成。</p>
-      <p>電話名冊有 162,172 筆，診療科別有 143,657 筆，兩份都含醫院和診所。只有同區、牙科分類相符，且名稱、地址唯一對上的 66,824 筆才合併欄位。未配對的請分別查閱，兩份筆數不能加總為院所數。</p>
+      <p>兩份名冊均含醫院與診所</p><p>電話 162,172 筆</p><p>診療科別 143,657 筆</p><p>同區且牙科分類相符，院名地址唯一</p><p>共合併 66,824 筆</p><p>其餘請分開查，兩份筆數不可相加</p>
       ${link('https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html','醫療情報網開放資料')}
       ${Object.entries(W.bureau).map(([k,n])=>link(W.urls[k],W.sources[k]))}
       ${link('https://www.digital.go.jp/resources/open_data/public_data_license_v1.0','公共資料利用規約 PDL 1.0')}`,
    US:()=>h`<span>美國 CMS · HRSA</span>
-      <p>Centers for Medicare & Medicaid Services · Hospital General Information（2026.10.26）。5,435 筆醫院資料。</p>
+      <p>Centers for Medicare & Medicaid Services · Hospital General Information</p><p>2026.10.26 · 5,435 筆</p>
       ${link('https://data.cms.gov/provider-data/dataset/xubh-q36u','CMS · 醫院資料')}
-      <p>Health Resources and Services Administration · Health Center Program Service Delivery and Look-Alike Sites（檔案更新 2026.12.26）。選取 18,126 筆服務據點。排除非使用中、部分特殊場所與未列區域，部分服務有資格限制或只在特定時段提供。</p>
+      <p>Health Resources and Services Administration · Health Center Program Service Delivery and Look-Alike Sites</p><p>2026.12.26 · 18,126 筆</p><p>排除停用、部分特殊場所及未列區域</p><p>部分服務限時段或對象</p>
       ${link('https://data.hrsa.gov/data/download','HRSA · 健康中心資料')}`,
    CN:()=>h`<span>© Crown copyright 2026 · FCDO</span>
-      <p>英國外交、聯邦及發展事務部 · List of medical facilities in China，更新於 2026.12.21。保留有地址或機構電話的 256 筆資料。原名錄供旅行參考，未涵蓋所有院所。中英文名稱以原表為準，分類由布嚕摘錄翻譯。</p>
+      <p>英國外交、聯邦及發展事務部</p><p lang="en">List of medical facilities in China</p><p>2026.12.21 · 256 筆</p><p>只列有地址或電話的院所</p><p>原名錄供旅行參考，未涵蓋所有院所</p><p>中英文名沿用原表，布嚕編譯分類</p>
       <p lang="en">Contains public sector information licensed under the Open Government Licence v3.0.</p>
       ${link('https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/','Open Government Licence v3.0')}`
  })[c]?.();
@@ -35,11 +35,12 @@
     if(c==='TW')return ACTS.hfNotice('places');
     if(!W.cc.includes(c))return;
     Sheet.open({title:W.names[c]+' · 來源與版本',body:()=>h`<div class="hfNotice">
-        ${notice(c)}
-        ${quiet('以下為外部查詢連結。布嚕不會自動送出名冊搜尋字詞或個人資料。收錄不代表政府或院方推薦，聯絡前請核對最新門診資訊。')}
+        ${quiet(({KR:'院所與診療科資料，不含藥局',JP:'電話與科別名冊重疊，筆數不可相加',US:'醫院與健康中心，部分據點有資格限制',CN:'旅客就醫參考，並非完整名錄'})[c])}
+        <details class="briefGuide"><summary>完整出處與授權</summary>${notice(c)}</details>
+        ${quiet('前往外部網站，不傳個資或關鍵字')}
         ${consult(c)}</div>`})
  };
- const credit=(c,src='')=>h`<p class="hfCredit">${src?W.label(src):text(W.hint[c],W.date[c])}
+ const credit=(c,src='')=>h`<p class="hfCredit">${src?W.label(src):h`<span>${W.hint[c]}</span> · <span>${W.date[c]}</span>`}
     <button type="button" data-a="hfOrigin:${c}">來源與版本</button></p>`;
  const title=x=>text(W.display(x.c,x.z),x.type?W.caption(x.type,W.types):'',x.c==='TW'?x.alt.slice(3):'');
  const kind=x=>x.depts.map(k=>W.caption(k,W.depts));
@@ -58,7 +59,7 @@
        ${credit(x.c,x.src)}
        ${row(btn('hfVerify:'+x.c+':'+x.z,'當地官方查詢','s sm','globe'),btn('hfAid:'+x.c,'就醫溝通','s sm','hfVoice'))}
        ${M.contactMatches?.(x,!!callback)||''}
-       ${quiet('名冊可能缺少區碼或已變動。請向院方確認聯絡方式、服務資格與開診時間。')}
+       ${quiet('請向院方確認電話、資格與門診時間')}
        ${K.validLink(x.site)?h`<div class="hfNotice">${link(x.site,'名冊所列網站 · '+new URL(x.site).hostname)}</div>`:''}`,
        foot:()=>btn('hfTakePlace',callback?'帶入草稿':'存入聯絡簿草稿','wide','paper'),
        take:()=>{
@@ -86,7 +87,7 @@
     function matches(){
        if(err)return h`${quiet(err)}${btn('hfRetryPack','重新載入名冊','s sm','undo')}`;
        list=job?job.page(per*d.page,per):[];
-       if(!list.length)return job?.done?h`${quiet('找不到相符資料。試著減少關鍵字、清空篩選，或向當地機關查詢。')}
+       if(!list.length)return job?.done?h`${quiet('查無院所，請減少關鍵字或清除篩選')}
          ${btn('hfResetSearch','清空篩選','s sm','search')}<div class="hfNotice">${consult(d.c)}</div>`:quiet('在此裝置查詢名冊…','book');
        const a=list.map((x,i)=>jump('hfPlaceChoose:'+i,'paper',x.n,text(title(x),x.phone||'未列電話',d.dept?W.caption(d.dept,W.depts):x.c==='TW'?x.depts.slice(0,3).join('、'):'')));
        return h`<div class="hfMatches">${a}</div>${job.count>per?h`<div class="hfBottom">${d.page?btn('hfPlacePage:-1','上一頁','s sm','left'):''}${job.count>per*(d.page+1)?btn('hfPlacePage:1','下一頁','s sm','right'):''}</div>`:''}`
@@ -100,7 +101,7 @@
        rendered=performance.now()
     }
     function fail(){
-       err='這份離線名冊未能開啟。可改用其他地區或手動登記。';list=[];job=null;render()
+       err='名冊未開啟，可換地區或手動新增';list=[];job=null;render()
     }
     async function step(){
        const n=++serial;
@@ -137,8 +138,8 @@
          ${mode?h`<div class="hfSources" role="group" aria-label="日本名冊來源">
             ${[['phone','電話名冊'],['dept','診療科別']].map(([id,k])=>h`<button type="button" data-a="hfMode:${id}" aria-pressed="${d.mode===id}">${k}</button>`)}
          </div>`:''}
-         <p class="hfCredit">${text(W.hint[c],W.date[c],fmt(sizes)+' 筆')}
-         <button type="button" data-a="hfOrigin:${c}">來源與版本</button></p>
+         <div class="hfCredit hfMeta"><span>${W.hint[c]}</span><span>${W.date[c]}</span><b>${fmt(sizes)} 筆</b>
+         <button type="button" data-a="hfOrigin:${c}">來源與版本</button></div>
          ${input('org','院所、地點或電話',d.q,'search',{ph:'例如　'+W.ph[c],input:'hfFilter:q',maxlength:150})}
          ${group(select('city',W.title[c],[['','全部地區'],...areas],d.city,'hfFilter:city'),
            !phoneBook&&depts.length?select('dept','科別',[['','全部科別'],...depts],d.dept,'hfFilter:dept'):select('type','機構類別',[['','全部類別'],...tags],d.type,'hfFilter:type'))}
@@ -150,7 +151,7 @@
          <div class="hfLocalBar"><button type="button" class="hfHelpButton" data-a="hfVerify:${c}">${ic('globe')}官方院所查詢</button><button class="hfHelpButton" type="button" data-a="hfAid:${c}">${ic('hfVoice')}${W.names[c]}就醫用語</button></div>
          <div id="hfFindRows">${content()}</div>
          </div>`
-       }catch{return h`${chooseCountry('hfRegion',c)}${quiet('這份名冊暫時無法開啟，請查詢下方來源或自行輸入。')}${consult(c)}`}
+       }catch{return h`${chooseCountry('hfRegion',c)}${quiet('名冊未開啟，可查來源或手動輸入')}${consult(c)}`}
     }
     const o={title:'醫療院所名冊',protected:true,directory:true,body,province:()=>d.city,
        after:()=>{clearTimeout(timer);if(!job?.done&&!err)timer=setTimeout(step,8)},

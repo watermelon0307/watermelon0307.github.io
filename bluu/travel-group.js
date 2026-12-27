@@ -48,7 +48,7 @@
  function messages(p,meeting=false){
   const rows=(p.posts||[]).filter(x=>meeting?['集合','公告'].includes(x.kind):!['集合','公告'].includes(x.kind)).slice().sort(meeting?T.compare:(a,b)=>b.at-a.at);
   return h`${row(btn('trGroupNew:'+(meeting?'集合':'筆記'),meeting?'安排集合':'寫筆記','','plus'),btn('trGroupNew:'+(meeting?'公告':'照片'),meeting?'新增公告':'放張照片','s',meeting?'stampMail':'photo'))}
-   ${rows.length?rows.map(x=>story(p,x)):empty(meeting?'pin':'paper',meeting?'一起約個時間吧':'一起留下小片段',meeting?'先記在集合板，確認後再加入行程。':'輸入時請核對署名。只有使用手帳的裝置可以查看。')}
+   ${rows.length?rows.map(x=>story(p,x)):empty(meeting?'pin':'paper',meeting?'一起約個時間吧':'一起留下小片段',meeting?'先記在集合板，確認後再加入行程。':'請核對署名，訊息只在本機顯示')}
    ${meeting?jump('trSafety','careCase','安全與聯絡方式','只供自己查閱'):''}`
  }
  function votes(p,x,id){
@@ -65,13 +65,13 @@
  function polls(p,m){
    const list=p.ballots||[];
    return h`${head2('想去哪一站？','trBallotNew','發起投票')}
-     ${quiet('記錄 '+m.n+' 的選擇，每人一票。再次點選可收回。結果只供討論，預約另外確認。','pals')}
-     ${list.length?list.slice().reverse().map(x=>votes(p,x,m.id)):empty('pals','還沒有投票','可以列出景點、餐廳，或其他想一起決定的事。','trBallotNew','建立投票')}`
+     ${quiet('記錄 '+m.n+' 的票，每人一票，再點可收回','pals')}
+     ${list.length?list.slice().reverse().map(x=>votes(p,x,m.id)):empty('pals','還沒有投票','列出想一起選的景點或餐廳','trBallotNew','建立投票')}`
  }
  function read(p,m){
   const rows=p.notes.map(x=>({...x,yes:m.id==='m0'?x.done:!!x.readBy?.includes(m.id)}));
   return h`${head2(m.n+' 的旅行須知')}
-   ${quiet('由本人閱讀後再勾選。這份清單不會判定任何人的入境資格。')}
+   ${quiet('由本人勾選，不代表符合入境資格')}
    ${K.progress(rows.filter(x=>x.yes).length,rows.length,'已閱讀的須知')}
    ${rows.map(x=>J.checkRow(x,'trPersonRead:'+x.id,'trNote:'+x.id,x.body,'','yes'))}`
  }
@@ -80,7 +80,7 @@
   return h`<div class="trColumns"><div>
     ${head2('一起出發　'+p.size+' 人','trPeopleEdit','編輯暱稱')}
     ${people(p,id)}
-    ${quiet('這裡可以在同一台裝置輪流操作。切換暱稱會切換填寫人，無法隔離私人資料。','pals')}
+    ${quiet('同機輪流填寫，切換暱稱不會隔離資料','pals')}
     ${J.peerEntry?.(p)||''}
     ${jump(url('ledger',p),'wallet','共同帳本','多幣別支出與分帳')}
     ${jump('trEdit','edit','調整人數與旅費預算')}
@@ -99,7 +99,7 @@
  };
  ACTS.trPeopleEdit=()=>{
   const p=work();
-  form('旅伴暱稱',()=>h`${quiet('會同步更新這本手帳中的分工和帳目顯示。請勿填入身分證字號。')}
+  form('旅伴暱稱',()=>h`${quiet('分工和帳目會同步更名，請勿填證號')}
    <div class="bkFields">${p.members.map((m,i)=>input('member_'+m.id,i?'旅伴 '+i:'自己',m.n,'text',{req:true,maxlength:32}))}</div>`,v=>{
      const names=p.members.map(m=>ensure(v['member_'+m.id]));
      if(K.uniq(names).length!==p.size)throw Error('請用不同暱稱以便分辨。');
@@ -112,7 +112,7 @@
    const eligible=groups.slice(0,3);
    const a=eligible.map(([name,title])=>[name,title,p[name].filter(x=>!x.done)]);
    form('指派準備工作',()=>h`${select('who','交給誰？',J.who(p),k)}
-    ${quiet('勾選需要移交的項目。已完成的項目可到個別紀錄編輯。')}
+    ${quiet('勾選要移交的項目，已完成的請個別修改')}
     ${a.map(([name,title,list])=>list.length?h`<details class="trImportRows" ${attr('open',name==='todo')}><summary>${title} · ${list.length}</summary>
      ${list.map(x=>check('items',h`<b>${x.n}</b><small>${J.member(p,x.who)}</small>`,false,name+'/'+x.id))}</details>`:'')}`,(v,f)=>{
       const list=new FormData(f).getAll('items');if(!list.length)throw Error('請先選擇一項。');
@@ -152,7 +152,7 @@
     ${area('note','附註')}`,(v,f)=>{
       const names=K.uniq([...v.choices.split('\n'),...new FormData(f).getAll('from').map(i=>defaults[i].n)].map(s=>s.trim()));
       const id=uid('b'),n=ensure(v.n);
-      if(names.length<2||names.length>12||names.some(n=>n.length>100))throw Error('請填寫 2 到 12 個不同選項，每項 100 字以內。');
+      if(names.length<2||names.length>12||names.some(n=>n.length>100))throw Error('填 2 至 12 項，每項限 100 字');
       const r={id,n,kind:v.kind,options:names.map((n,i)=>({id:'o'+i,n})),note:v.note,picks:{},closed:false};
       edit(q=>{q.ballots=q.ballots||[];J.upsert(q,'ballots',r)},{p,all:true,go:'group',after:()=>ACTS.trTogether('poll')})
    },{button:'放上投票板'})

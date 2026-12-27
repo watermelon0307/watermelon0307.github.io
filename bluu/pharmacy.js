@@ -64,7 +64,7 @@ PAGES['health-pharmacy']=()=>{
     </article>`
  })}
  <div class="btns">${btn('medItem','登記藥品','wide','plus')}</div>
- <p class="note prompt">庫存以你盤點的數量為準，服藥紀錄不會改動庫存。藥品依藥袋或醫囑使用，有疑問請向醫師或藥師確認。</p>
+ <p class="note prompt">服藥紀錄不扣庫存，請按醫囑用藥</p>
  ${jump('reminders','bell','生活提醒與排程')}`
 };
 ACTS.medSchedules=id=>{
@@ -91,7 +91,7 @@ ACTS.medItem=(id,initial={})=>{
   ${field2('barcode','包裝條碼（選填）',item.barcode||'','text','maxlength="80" autocomplete="off"')}
   ${window.BluuHealthIndex?h`<button type="button" class="chip barcodeLabel" data-a="hfScanDrug">${ic('scan')}掃描條碼</button>`:window.BarcodeDetector?h`<label class="chip barcodeLabel">${ic('photo')} 讀取條碼照片<input type="file" accept="image/*" capture="environment" class="sr" data-c="readCode:drugForm"></label><p class="note">本機只讀取號碼，請自行核對包裝。</p>`:''}
   <label class="fld"><span>藥袋說明或醫囑備註</span><textarea class="in" name="note" maxlength="2000">${item.note||''}</textarea></label>
-  <p class="note">請核對包裝。藥品庫和提醒以明文儲存在本機。</p></form>`,foot:()=>h`${id?btn('medRemove:'+id,'刪除','s'):''}${btn('sub:drugForm','確認儲存','','check')}`})
+  <p class="note">藥品庫與提醒未加密，請核對包裝</p></form>`,foot:()=>h`${id?btn('medRemove:'+id,'刪除','s'):''}${btn('sub:drugForm','確認儲存','','check')}`})
 };
 ACTS.readCode=async(files,target)=>{
  const f=document.getElementById(target);if(!files?.[0]||!f)return;
@@ -144,7 +144,7 @@ ACTS.medBatch=slot=>{
  <p>僅勾選今天已經實際服用的項目。</p>
  ${rows.map(r=>h`<label class="pickDose"><input type="checkbox" name="${r.id}" ${selected.has(r.id)?new Raw('checked'):''}><span>${r.name}</span></label>`)}
  ${field2('actual','實際服用時間',ctx.actual||nowHM(),'time','required')}
- <p class="note">同一時間服用的項目才一起登記。未勾選的提醒會保留。</p>
+ <p class="note">只勾同時服用的藥，其餘保留提醒</p>
  </form>`,capture:()=>{
   const form=$('#batchForm');if(!form)return;
   ctx.actual=form.elements.actual.value;selected.clear();for(const r of rows)if(form.elements.namedItem(r.id)?.checked)selected.add(r.id)

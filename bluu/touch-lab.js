@@ -623,7 +623,7 @@ const BluuTouch=window.BluuTouch=(()=>{
    },
    // Use one actor and one live WebGL stage for all tabs in the lab.
    customGesture:true,
-   label(){return '摸摸布嚕，點身體各部位，拖曳空白處轉動視角'},
+   label(){return '點部位互動，拖曳背景旋轉'},
    mount(){
      this.clear();this.group=0;this.part='head';this.kind='tap';this.reply='摸摸布嚕';
      this.original={...DB.pref('wear',{})};this.localWear=null;this.trial=false;
@@ -672,7 +672,7 @@ const BluuTouch=window.BluuTouch=(()=>{
        <button id="petStyle" data-a="petStyle">${ic('shirt')}${this.trial?'還原穿搭':'試穿探險裝'}</button>
        <button class="petStop" data-a="petStop">${ic('stop')}停止</button>
       </div>
-      <p class="petTips">${ic('heart')}<span>試試長按頭頂、揉揉臉頰，或在耳尖輕輕往外拉。左右以布嚕自己的方向為準。</span></p>
+      <p class="petTips">${ic('heart')}<span>揉臉或輕拉耳尖，左右以布嚕為準</span></p>
      </section>`
    },
    display(){
@@ -765,10 +765,10 @@ const BluuTouch=window.BluuTouch=(()=>{
    },
    petHelp:()=>Sheet.open({title:'摸摸布嚕',body:()=>h`<div class="petManual">
     ${btn('openTouchBook','打開觸摸圖鑑','s sm','book')}
-    <h3>和布嚕玩一會兒</h3><p>輕點耳尖、鼻尖、臉頰或小爪，看看不同反應。也可以用部位按鈕直接試玩。</p>
-    <h3>手指怎麼動？</h3><p>長按頭頂，慢慢畫圈。輕拉耳朵、上下撫摸、快速上滑或下滑，都會有不同動作。連續點同一處，再停一會兒，布嚕就會回到原本的狀態。</p>
-    <h3>看近一點</h3><p>點「特寫」後可從下方選定一種反應。輕點倍速會在半速、四分之三速和原速間切換。暫停後可滑動轉向或定格拍照，選擇動作會繼續播放。</p>
-    <h3>換個角度</h3><p>拖曳空白處轉動鏡頭，雙指捏合、張開或旋轉。試穿只在這裡生效，離開後就換回原本的衣服。</p>
+    <h3>和布嚕玩一會兒</h3><p>點耳朵、鼻子或小爪試試</p>
+    <h3>手指怎麼動？</h3><p>長按摸頭、畫圈或上下滑動</p>
+    <h3>看近一點</h3><p>特寫可選倍速，暫停後能旋轉拍照</p>
+    <h3>換個角度</h3><p>拖曳旋轉，雙指縮放。離開後還原穿搭</p>
     ${typeof navigator.vibrate==='function'?sw('petBuzz',T.haptics,'觸覺回饋','裝置支援時提供短暫震動'):''}
    </div>`}),
    petBuzz:()=>{T.haptics=!T.haptics;DB.setPref('petBuzz',T.haptics);Sheet.refresh()}

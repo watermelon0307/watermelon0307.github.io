@@ -16,7 +16,7 @@
     if(Vault.locked('visit'))return '';
     const found=D.byTags('醫療聯絡簿').filter(y=>matches(x,y));
     if(!found.length)return '';
-    return h`<div class="hfNear">${quiet('聯絡簿有 '+found.length+' 筆相似資料，可能是同一院所的不同醫師或院區。新增不會覆蓋原紀錄。','book')}
+    return h`<div class="hfNear">${quiet('聯絡簿有 '+found.length+' 筆相似資料，新增時會保留原紀錄','book')}
        ${!fromForm?found.slice(0,3).map(y=>jump('hfItem:'+y.id,'book',y.value,BluuHome.text(y.department,y.doctor,y.address))):''}</div>`
  };
  const searchRows=(q,k='',country='')=>{
@@ -81,11 +81,11 @@
     if(!x||x.tag!=='醫療聯絡簿')return toast('請先儲存院所聯絡資料。');
     const keys=[['place','院所'],['department','科別'],['phone','電話'],['address','地址'],['country','國家或地區']].filter(([k])=>plain(x[k])&&(k!=='phone'||tel(x.phone)));
     form('下載院所聯絡名片',()=>h`
-      ${quiet('名片是未加密的 .vcf 檔。名稱必填，其餘只會寫入下方勾選的欄位。聯絡人 App 可能會同步到其他裝置。','lock')}
+      ${quiet('名片未加密，通訊錄可能跨裝置同步','lock')}
       ${input('cardTitle','名片名稱',x.place||'','text',{req:true,maxlength:220,ph:'院所或醫師名稱'})}
       <div class="hfCardPick">${keys.map(([k,l])=>check('cardKeys',l+'　'+x[k],false,k))}</div>
-      ${x.phone&&!tel(x.phone)?quiet('電話格式可能包含分機或多組號碼。避免誤撥，這次略過電話。'):''}
-      ${quiet('不包含病歷、私人聯絡名稱、筆記或附件。請確認以上資訊適合存入通訊錄。') }`,
+      ${x.phone&&!tel(x.phone)?quiet('電話含分機或多組號碼，已略過'):''}
+      ${quiet('請核對勾選欄位，不含病歷或附件') }`,
       (v,f,o)=>{
          if(Sheet.top()!==o||Vault.locked('visit')||x!==D.get(id)||document.hidden||DB.outdated())throw Error('聯絡資料有變更，請重新開啟。');
          const fields=BluuCare.ticks(f,'cardKeys').filter(k=>keys.some(e=>e[0]===k));

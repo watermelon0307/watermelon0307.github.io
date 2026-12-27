@@ -190,3 +190,8 @@ body[data-tab=dossier] #sheet{background:transparent}
 .hfCardPick label{display:flex;align-items:start;min-width:0;min-height:42px;margin:0;padding:9px 2px;line-height:1.5;overflow-wrap:anywhere}
 .hfCardPick input{flex:none;margin-top:3px}
 .hfNear{padding:0 3px 8px;border-bottom:1px solid #e1edf7}
+
+.hfDirectory .hfMeta{display:flex;gap:3px 10px;align-items:center;flex-wrap:wrap;margin:8px 1px}
+.hfMeta span:first-child{font-weight:600;color:#466481}
+.hfMeta button{margin-left:auto}
+.hfMeta b{font-weight:650;color:#48698c;font-variant-numeric:tabular-nums}

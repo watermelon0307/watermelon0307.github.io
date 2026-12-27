@@ -170,7 +170,7 @@ const FieldCards=(()=>{
      <div class="fieldPreview ${a?'transparent':''}" aria-busy="true">
        <div class="fieldBusy" role="status">${ic('paw')}<span>準備食材模型</span></div>
      </div>
-     <p class="fieldNote">${a?'保留觀看角度，自動收進完整輪廓。格紋表示透明背景。':s.kind==='spot'?'放大兩個觀察點，和原來的造型一起看。':!one?'每種食材各有三個 3D 視角。卡片只包含圖鑑資料。':s.angle[0]?'保留觀看角度，搭配另外兩個造型。':'三種立體造型合在一張卡片。'}</p>
+     <p class="fieldNote">${a?'自動收進完整輪廓，格紋代表透明背景':s.kind==='spot'?'放大兩個觀察點，和原來的造型一起看。':!one?'每種食材三個視角，僅含圖鑑資料':s.angle[0]?'保留觀看角度，搭配另外兩個造型。':'三種立體造型合在一張卡片。'}</p>
    </div>`
  }
  function foot(s){

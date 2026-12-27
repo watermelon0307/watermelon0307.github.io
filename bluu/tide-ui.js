@@ -39,8 +39,8 @@
           ${btn('tdNew:流量','記錄身體感受','wide','plus')}
           ${!st?btn('tdNew:'+start,'記開始日','s sm','cal'):''}
           ${!ed?btn('tdNew:'+end,'記結束日','s sm','cal'):''}
-       </div>`:quiet('未來日期可以先設定提醒。實際紀錄請等當天再填寫。','cal')}
-       ${a.length?list(a,true):!future?h`<p class="tdHint">這一天還沒有日誌。選擇日期可補登，點紀錄可以編輯。</p>`:''}
+       </div>`:quiet('未來日期只能先設提醒','cal')}
+       ${a.length?list(a,true):!future?h`<p class="tdHint">這天沒有日誌，點日期補登</p>`:''}
        ${row(!future?compare(d):btn('remindNew:period','安排提醒','s sm','bell'),old&&!future?btn('tdPair','補登起迄','s sm','plus'):'')}
     </section>`
  };
@@ -60,8 +60,8 @@
     return h`<section class="tdForecast">
       ${img('hf_tide')}<div><span>${name}</span>
         <strong>${f?span(f):last?stamp(last):'月汐日曆'}</strong>
-        <p>${f?f.elapsed?'這個區間已過。會依新紀錄更新，不會自行補登。':
-         '參考最近 '+s.recent.length+' 個間隔。僅供參考，不能用於診斷或避孕。':'至少記錄三個不同的開始日後，才會顯示推估。'}</p>
+        <p>${f?f.elapsed?'區間已過，會依新紀錄更新':
+         '參考最近 '+s.recent.length+' 個間隔。僅供參考，不能用於診斷或避孕。':'記下三次開始日後才會推估'}</p>
       </div>${expanded?'':icoBtn('tdTab:overview','right','推估依據與週期回顧')}
     </section>`
  };
@@ -88,20 +88,20 @@
     }
     return h`<div class="tdLayout tdOverview">
        <section>${head2('開始日之間的間隔','tdPair','補登起迄')}
-       ${latest.length?h`<div class="tdTracks">${latest.map(x=>series(x,max))}</div>`:quiet('先將其中兩次的開始日記下來，就能比較它們的間隔。','cal')}
+       ${latest.length?h`<div class="tdTracks">${latest.map(x=>series(x,max))}</div>`:quiet('記下兩次開始日即可比較間隔','cal')}
        <p class="tdHint">${s.recent.length>1?'取最近至多六個間隔中最短的 '+min+' 天及最長的 '+max+' 天，分別從最後一次開始日往後計算。':'以兩次開始日的日期差計算間隔。'}沒有記到的日期可能影響推估。</p>
        ${head2('經期天數','tdTab:log','查看紀錄')}
        ${dates.length?h`<div class="tdPeriods">${dates.slice(0,12).map(x=>h`<button data-a="tdDay:${x.a}">${span(x)}<b>${x.n} 天</b></button>`)}</div>
-           <p class="tdHint">只列出有起迄的最近 12 次，天數包含首日及末日。</p>`:quiet('只會計算起迄日期都已確認的天數。')}
+           <p class="tdHint">最近 12 次完整週期，含首尾兩天</p>`:quiet('只會計算起迄日期都已確認的天數。')}
        ${un.length||s.collisions.length?h`
          ${head2('核對起迄日期')}
-         <p class="tdHint">只有單一開始或結束日，或同一天有重複的起迄紀錄。點日期可核對或補登。</p>
+         <p class="tdHint">起迄日缺漏或重複，點日期核對</p>
          ${row(...K.uniq(s.collisions.concat(un.map(x=>x[0]))).slice(0,12).map(x=>dayButton(x,stamp(x))))}`:''}
        </section>
        <section>${head2('30 天內的感受','tdFind','搜尋紀錄')}
-         ${topics.size?row(...[...topics].map(([n,v])=>tag(n+' · '+v.size+' 天'))):quiet('有記下的感受、心情與自訂項目會顯示出現日期的天數。')}
+         ${topics.size?row(...[...topics].map(([n,v])=>tag(n+' · '+v.size+' 天'))):quiet('按項目統計有紀錄的天數')}
          ${head2('近期基礎體溫','tdNew:'+temp+':'+today(),'記下數值')}
-         ${temps.length?list(temps):quiet('保留原來的攝氏或華氏讀值，不推測排卵或其他身體狀態。')}
+         ${temps.length?list(temps):quiet('保留原始體溫，不推測排卵')}
          ${head2('看診前')}
          ${jump('tdOut','paper','整理月汐摘要','逐筆選擇，預設排除用品、附件和私人備註')}
          ${jump('go:dossier:contact','book','醫療聯絡簿','台灣、韓國、美國、日本和中國大陸')}
@@ -111,7 +111,7 @@
  const supplies=a=>{
     const groups=P.stocks(a),unknown=a.filter(x=>x.tag===supply&&!x.product);
     return h`${head2('我的用品','tdNew:用品:'+today(),'新增用品')}
-      ${quiet('顯示自己最近一次登記的存量，0 件也會保留。更換或補充之後，可再記一筆。','stack')}
+      ${quiet('顯示上次存量，補充後可再記一筆','stack')}
       <div class="tdGoods">${groups.map(g=>{
         const x=g[0],show=P.state.focus===x.id;
         return h`<section>
@@ -123,7 +123,7 @@
           ${show?list(g):''}
         </section>`
       })}</div>
-      ${!groups.length&&!unknown.length?empty('stack','這裡還沒有用品','可填寫品名、剩餘量與放置位置。資料沿用月汐隱私設定。','tdNew:用品:'+today(),'第一次盤點'):''}
+      ${!groups.length&&!unknown.length?empty('stack','這裡還沒有用品','品名、數量和位置沿用月汐隱私設定','tdNew:用品:'+today(),'第一次盤點'):''}
       ${unknown.length?h`${head2('其他用品紀錄')}${list(unknown)}`:''}
       ${jump('remindNew:period','bell','更換與補充提醒','提醒名稱另存在日程，可使用代稱')}
     `

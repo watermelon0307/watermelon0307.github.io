@@ -44,7 +44,7 @@
    return h`${list.length?h`<div class="trWordTop"><small>${list.length} 張 · 可離線顯示</small>${btn('trWordList','輸出用語卡','s sm','download')}</div>
      ${list.map(x=>h`<div class="trWordRow"><button data-a="trWord:${x.id}"><b lang="${lang(p)}">${x[lang(p)]}</b><small>${x.zh}</small></button><button aria-label="播放本機朗讀" data-a="trWordRead:${x.id}">${ic('voice')}</button>
       <button aria-pressed="${!!picked(p,x.id)}" aria-label="收藏" data-a="trWordStar:${x.id}">${ic('heart')}</button></div>`)}
-     ${quiet('語音需要裝置有對應的本機語音。就醫、過敏和重要事項請另請熟悉當地語言的人協助核對。','info')}`:empty('globe',s.wordSearch?'換個關鍵字試試':'這裡還沒有卡片','只顯示有'+names[lang(p)]+'譯文的卡片。','trWordNew','寫一張')}`
+     ${quiet('朗讀需本機語音，就醫用語請找口譯核對','info')}`:empty('globe',s.wordSearch?'換個關鍵字試試':'這裡還沒有卡片','只顯示有'+names[lang(p)]+'譯文的卡片。','trWordNew','寫一張')}`
  };
  sub('talk','隨身溝通卡','globe',section,'翻譯');
  ACTS.trLang=v=>{if(!codes[v])return;state(work()).lang=v;UI.render()};
@@ -83,7 +83,7 @@
   const a=x||base,L=lang(p);
   form(x?'編輯溝通卡':'自訂溝通卡',()=>h`${area('zh','繁體中文',a.zh,'',600,2,true)}
     ${[L,...Object.keys(codes).filter(k=>k!=='zh'&&k!==L)].map(k=>area(k,names[k],a[k],'',600,2))}
-    ${quiet('至少填寫一種譯文。請避免填入密碼、完整證件號碼或其他私人資料。')}`,v=>{
+    ${quiet('至少填一種譯文，請勿放證號或密碼')}`,v=>{
     const l=Object.keys(names).find(k=>k!=='zh'&&v[k]?.trim());if(!l)throw Error('請提供至少一種譯文。');
     const r={id:x?.id||uid('p'),kind:'自訂',zh:ensure(v.zh),ja:v.ja.trim(),en:v.en.trim(),ko:v.ko.trim()};
     edit(q=>{q.words=q.words||[];J.upsert(q,'words',r)},{p,all:true,msg:'已儲存溝通卡',after:q=>{
@@ -100,11 +100,11 @@
  ACTS.trAllergy=()=>{
   const p=work();
   form('過敏溝通卡',()=>h`${select('lang','出示語言',langList.slice(1),lang(p))}
-    ${quiet('只勾選自己已確認的過敏食物。只供當次出示，關閉後不新增健康紀錄。','careCase')}
+    ${quiet('只選已確認的過敏原，關閉後不存檔','careCase')}
     <div class="trChoices">${R.allergens.map(x=>check('allergen',x.zh,false,x.id))}</div>`,(v,f)=>{
      const keys=new FormData(f).getAll('allergen'),a=R.allergens.filter(x=>keys.includes(x.id));if(!a.length)throw Error('請勾選要出示的食物。');
      const render=l=>R.allergy[l](a.map(x=>x[l]).join(l==='en'?', ':'、'));
-     show(render(v.lang),render('zh'),v.lang,'zh',{name:'核對後再向對方出示',tip:'溝通卡無法確認食品安全。請核對包裝並向店家說明自己的需求。'})
+     show(render(v.lang),render('zh'),v.lang,'zh',{name:'核對後再向對方出示',tip:'請向店家確認成分，溝通卡無法保證安全'})
    },{button:'顯示大字卡',protected:true})
  };
  const format=(x,L)=>({title:x[L],text:x.zh,stamp:x.kind+' · '+names[L]});
@@ -129,14 +129,14 @@
    ${row(btn('trFlipLang','對調','s sm','swap'),J.scanButton('txt'),rec&&'processLocally'in rec.prototype?btn('trDictate','本機語音','s sm','voice'):'')}
    <output class="trDict" aria-live="polite"></output>
    ${select('engine','翻譯方式',[['local','內建用語、標示與食材對照'],...(native?[['device','瀏覽器翻譯 · 可能需要下載語言模型']]:[]),...(AI.ok?[['cloud','已連接的 AI · 需確認文字']]:[])],initial.engine||'local')}
-   ${quiet('內建對照不連網。相片辨識後，請先核對文字再翻譯。視裝置能力，可選其他翻譯方式。')}
+   ${quiet('內建對照可離線，辨識後請先核對原文')}
   `,async(v,f,o)=>{
    if(v.src===v.dst)throw Error('請選兩種不同語言。');
    const txt=ensure(v.txt,'請先輸入原文。'),source=v.src,target=v.dst,save=(front,back)=>{
     if(!p||![source,target].includes('zh')||Math.max(front.length,back.length)>600)return undefined;
     return ()=>custom(p,null,{[source]:back,[target]:front})
    };
-   const notice='譯文僅供溝通參考。重要文件與過敏資訊需要另行核對。';
+   const notice='譯文供參考，文件和過敏資訊請另行核對';
    const result=(a,b=txt)=>show(a,b,target,source,{tip:notice,save:save(a,b)});
    if(v.engine==='device'){
     if(!native)throw Error('裝置無法提供這個翻譯功能。');
@@ -146,14 +146,14 @@
     try{
       if(await Translator.availability(opts)==='unavailable')throw Error();
       if(o.closed)return;
-      targetEl.textContent='正在準備裝置翻譯，第一次使用可能需要下載語言包。';
+      targetEl.textContent='初次使用可能需要下載語言包';
       session=await Translator.create({...opts,signal:o.ab.signal,monitor:m=>m.addEventListener('downloadprogress',x=>{targetEl.textContent='下載中　'+Math.round(100*x.loaded)+'%'})});
       targetEl.textContent='翻譯中…';
       const text=await session.translate(txt,{signal:o.ab.signal});if(!o.closed&&Sheet.top()===o)result(text)
-    }catch{if(!o.closed)throw Error('這台裝置尚未支援這組語言，或語言包無法使用。可改為內建用語對照。')}
+    }catch{if(!o.closed)throw Error('裝置不支援這組語言，可改用內建用語')}
     finally{session?.destroy();targetEl.textContent=''}
    }else if(v.engine==='cloud'){
-    const z=form('確認交給 AI 的文字',()=>h`${quiet('只傳下方文字和語言選擇給已連接的 AI，請先移除私人內容。原圖和手帳不會一併傳送。','lock')}
+    const z=form('確認交給 AI 的文字',()=>h`${quiet('只傳文字和語言給 AI，請先移除個資','lock')}
       ${area('draft','傳送前可以編輯',txt,'',2000,6,true)}
       <output aria-live="polite"></output>`,async(o2,f2,self)=>{
       const q=ensure(o2.draft);f2.querySelector('output').textContent='翻譯中…';
@@ -175,8 +175,8 @@
       if(source==='en')return (' '+lower.replace(/[^\p{L}]+/gu,' ')+' ').includes(' '+k+' ');
       return k.length>1&&lower.includes(k)
     })])].slice(0,80);
-    if(!words.length)throw Error('沒有相符的離線用語。可以分句查詢，或在溝通卡搜尋關鍵字。');
-    Sheet.open({title:'相符的詞語',body:()=>h`${quiet('只有匹配到的詞語。請對照原文，尤其是否定句和過敏標示。')}
+    if(!words.length)throw Error('找不到用語，請分句或改查關鍵字');
+    Sheet.open({title:'相符的詞語',body:()=>h`${quiet('僅匹配部分詞語，請核對否定句與過敏標示')}
       <p class="trText">${txt}</p>${words.map(x=>jump('trPairShow:'+x.id,'globe',x[target],x[source]))}`,
      pairShow:id=>{const x=byId(p,id);if(x)result(x[target],x[source])},protected:true})
    }

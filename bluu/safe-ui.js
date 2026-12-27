@@ -58,10 +58,10 @@
     <div class="svGate">
      ${state.link?tag(labelFor(state.link),'safePin'):''}
      ${able?h`${btn(has?'svPass:open':'svPass:new',has?'輸入保險庫密碼':'設定獨立密碼','wide','lock')}
-       ${has&&V.device()&&V.possible()?btn('svDevice','使用裝置驗證','wide s','safePin'):''}`:quiet('請使用支援 Web Crypto 的安全網頁或 localhost，並允許本機儲存。')}
+       ${has&&V.device()&&V.possible()?btn('svDevice','使用裝置驗證','wide s','safePin'):''}`:quiet('請用安全連線並允許本機儲存')}
      <div class="svFacts">
-        <div>${paper('留在這台裝置','safePin')}<p>標題、文字、附件與存取日誌都會加密。這裡的內容不會交給 AI，也不會用於全域搜尋或雲端同步。</p></div>
-        <div>${paper('記得單獨備份','download')}<p>清除瀏覽器資料可能失去檔案。離開保險庫、切換到背景或閒置後，都需要重新解鎖。</p></div>
+        <div>${paper('留在這台裝置','safePin')}<p>內容與日誌在本機加密，不交給 AI</p></div>
+        <div>${paper('記得單獨備份','download')}<p>清除瀏覽資料可能遺失檔案，請先備份</p></div>
      </div>
      ${row(btn('restore','從整份備份復原','g sm','paper'),btn('svExplain','保護範圍','g sm','info'))}
     </div>`
@@ -77,7 +77,7 @@
        empty('lock','先放入第一份資料',state.link?'新增檔案後，連結只會保存在加密內容裡。':'想留給自己看的文件與日記都能放在這裡。','svEdit','新增資料')}`
  };
  const openView=()=>h`${hero(true)}
-    ${V.readonly()?quiet('本機空間不足，保險庫目前唯讀，暫時無法記下存取日誌。請先備份。','info'):''}
+    ${V.readonly()?quiet('空間不足，唯讀且無法記錄存取，請先備份','info'):''}
     ${state.link?h`<div class="svScope"><strong>${caption(state.link)}</strong>${btn('svAll','看全部','s sm','right')}</div>`:''}
     <div class="svToolbar">${!V.readonly()?btn('svEdit','新增資料','','plus'):''}${btn('svOptions','管理','s','gear')}${btn('svLog','存取日誌','s','list')}</div>
     <div class="svTools"><label class="svSearch">${ic('search')}<input autocomplete="off" autocorrect="off" spellcheck="false" aria-label="只在保險庫搜尋" value="${state.q}" placeholder="搜尋標題、標籤、文字或檔名" data-i="svQuery"></label>
@@ -89,7 +89,7 @@
  ACTS.svFilter=k=>{state.cat=k;state.limit=36;UI.render()};
  ACTS.svAll=()=>{clear();state.link='';UI.render()};
  ACTS.svReset=()=>{clear();UI.render()};ACTS.svMore=()=>{state.limit+=36;UI.render()};
- const noteError=e=>toast(/[一-龥]/.test(e?.message)?e.message:'未完成這次操作，請確認裝置空間和檔案是否可用。');
+ const noteError=e=>toast(/[一-龥]/.test(e?.message)?e.message:'操作未完成，請檢查檔案和空間');
  async function attempt(fn){try{await fn()}catch(e){noteError(e)}}
  const finish=msg=>{Sheet.closeAll(true);UI.render();if(msg)toast(msg)};
  const pass=(key,n,mode='current-password')=>h`<label class="fld bkField"><span>${n}</span><input class="in" autocomplete="${mode}" name="${key}" type="password" required minlength="8" maxlength="160" placeholder="至少 8 個字元"></label>`;
@@ -98,7 +98,7 @@
     const create=type==='new',update=type==='change';
     form(create?'建立私人保險庫':update?'變更保險庫密碼':'解鎖保險庫',()=>h`
       ${create?'':pass('current',update?'目前密碼':'保險庫密碼')}
-      ${create||update?h`${fresh()}${quiet(update?'僅變更目前的密碼，裝置驗證會停用。先前的備份仍使用原來的密碼。':'請妥善保存密碼。設定後無法由布嚕找回或重設。','lock')}`:''}
+      ${create||update?h`${fresh()}${quiet(update?'更改後停用裝置驗證，舊備份仍用原密碼':'密碼無法找回，請妥善保管','lock')}`:''}
       ${create?check('accept','我了解密碼遺失時無法復原資料'):''}`,async(v,f,o)=>{
        if(create&&!v.accept)throw Error('請確認密碼遺失時無法復原資料。');
        if((create||update)&&v.next!==v.again)throw Error('新密碼不一致，請重新輸入。');
@@ -111,10 +111,11 @@
  ACTS.svDevice=()=>attempt(async()=>{await V.enter(null,'device',()=>UI.tab==='safe');finish('')});
  ACTS.svExplain=()=>Sheet.open({title:'保護範圍',body:()=>h`
    <div class="svFacts">
-   <div>${paper('只有放進來的內容會加密','lock')}<p>保險庫採用 AES-GCM，獨立密碼經 PBKDF2 處理。備份可看出紀錄數量、附件大小及修改時間。解鎖時請留意共用裝置。</p></div>
-   <div>${paper('手帳與提醒仍保留原來的設定','bell')}<p>連到這裡的旅行、提醒、收納或就醫資料不會自動搬入或加密。請避免在一般欄位填寫證號或身分資料。</p></div>
-   <div>${paper('離開前請先儲存','clock')}<p>切換分頁、離開或閒置時會清除未儲存的編輯。資料跟著瀏覽器與這個網站保存，請定期匯出包含附件的加密備份。</p></div>
-   <div>${paper('限時展示只開放勾選的內容','eye')}<p>展示前會關閉其餘文件。結束後需再次輸入密碼或使用裝置驗證。對方仍可能另行抄寫或拍攝，匯出到其他地方的副本無法遠端收回。</p></div></div>`});
+   <div>${paper('只有放進來的內容會加密','lock')}<p>備份仍可見筆數、附件大小和修改時間</p></div>
+   <div>${paper('手帳與提醒仍保留原來的設定','bell')}<p>外部原件不會加密，請勿在一般欄位填證號</p></div>
+   <div>${paper('本機加密','safePin')}<p>AES-GCM · PBKDF2</p><p>不參與全域搜尋、AI 或雲端同步</p></div>
+   <div>${paper('離開前請先儲存','clock')}<p>切換分頁、離開或閒置會清除未存修改</p></div>
+   <div>${paper('限時展示只開放勾選的內容','eye')}<p>旁人仍可拍攝，已匯出副本無法收回</p></div></div>`});
  const linkList=x=>{
     const opts=[['','不連結']];
     const add=(scope,name)=>{if(!opts.some(a=>a[0]===scope))opts.push([scope,name])};
@@ -148,13 +149,13 @@
  });
  ACTS.svRemove=k=>{
     const x=V.get(k);if(!x)return;
-    ask2('刪除這份資料？','本機的文字和所有附件都會刪除，已匯出的副本不受影響。','確認刪除',()=>attempt(async()=>{
+    ask2('刪除這份資料？','刪除本機原文和所有附件，保留已匯出副本','確認刪除',()=>attempt(async()=>{
        const parent=Sheet.top();await V.remove(x,()=>Sheet.top()===parent);finish('已刪除')
     }))
  };
  const validateBlob=async file=>{
    const type=String(file.type).split(';')[0],ext=CareFiles.ext[type];
-   if(!ext||!Object.hasOwn(CareFiles.ext,type)||!file.size||file.size>8388608)throw Error('請選擇 8 MB 以內的 JPG、PNG、WebP、PDF 或常用音訊。');
+   if(!ext||!Object.hasOwn(CareFiles.ext,type)||!file.size||file.size>8388608)throw Error('請選 8 MB 內的圖片、PDF 或音訊');
    if(type==='application/pdf'&&await file.slice(0,5).text()!=='%PDF-')throw Error('無法確認 PDF 格式。');
    if(type.startsWith('image/')){
       let bitmap;try{bitmap=await createImageBitmap(file);if(!bitmap.width||bitmap.width*bitmap.height>40000000)throw Error()}catch{throw Error('請選擇可開啟、低於四千萬像素的影像。')}finally{bitmap?.close()}
@@ -176,7 +177,7 @@
       ${BluuReader.scanButton('note')}
       <section id="svAttach"></section>
       <label class="btn s svPick">${ic('paper')}加入附件<input type="file" class="sr" multiple data-c="svAttach" accept="${Object.keys(CareFiles.ext).join(',')}"></label>
-      ${quiet('最多 4 份，每份 8 MB 以內。原始照片可能包含位置資訊。期限只在解鎖後顯示。','safePin')}`,
+      ${quiet('限四份，每份 8 MB。原圖可能含定位','safePin')}`,
       async(v,f,o)=>{
         if(files.busy)throw Error('正在讀取附件，請稍候。');
         const n=K.ensure(v.n);
@@ -211,7 +212,7 @@
 
 
  ACTS.svLog=()=>Sheet.open({title:'加密存取日誌',protected:true,body:()=>h`
-     ${quiet('本機最近 96 筆開啟與變更，解鎖後才會顯示。刪除文件後不再顯示該文件的名稱。','lock')}
+     ${quiet('解鎖後可看最近 96 筆存取紀錄','lock')}
      <ul class="svEvents">${V.logs().map(e=>h`<li>${ic('safePin')}<div><b>${e.what}</b>
        ${e.doc?h`<p>${V.get(e.doc)?.n||'已移除文件'}</p>`:''}<time>${stamp(e.at)}</time></div></li>`)}</ul>`});
  ACTS.svOptions=()=>{
@@ -219,7 +220,7 @@
     Sheet.open({title:'保險庫管理',protected:true,body:()=>h`
        ${!disabled?h`${select('minutes','閒置上鎖',[[1,'1 分鐘'],[5,'5 分鐘'],[15,'15 分鐘']],V.root().minutes,'svMinutes')}
         ${jump('svPass:change','lock','變更保險庫密碼')}
-        ${V.device()?jump('svUnpair','safePin','停用裝置驗證'):V.possible()?jump('svPair','safePin','啟用裝置驗證','通行金鑰與本機驗證'):quiet('在支援 WebAuthn PRF 的 HTTPS 網站可啟用裝置驗證。這個環境使用獨立密碼。','safePin')}`:''}
+        ${V.device()?jump('svUnpair','safePin','停用裝置驗證'):V.possible()?jump('svPair','safePin','啟用裝置驗證','通行金鑰與本機驗證'):quiet('此環境僅支援獨立密碼','safePin')}`:''}
        ${jump('svExplain','info','保護範圍與注意事項')}
        ${jump('svLog','list','存取日誌')}
        ${head2('檔案管理')}
@@ -229,21 +230,22 @@
  };
  ACTS.svMinutes=n=>attempt(async()=>{await V.timeout(+n);UI.render();toast('已更新自動上鎖時間')});
  ACTS.svPair=()=>form('連結裝置驗證',()=>h`
-   ${quiet('會在系統建立一把通行金鑰並要求驗證。支援方式由裝置決定，包括指紋、臉部或系統 PIN。布嚕不會取得生物特徵。','safePin')}
-   ${quiet('可通過此裝置驗證的人也能解鎖。金鑰可能由系統同步，移除布嚕連結後仍需在裝置的通行金鑰管理刪除。綁定失敗時也請檢查系統。')}
+   ${quiet('將建立通行金鑰，布嚕不取得生物特徵','safePin')}
+   ${quiet('通過裝置驗證者也能開啟，金鑰可能同步')}
+   ${quiet('若要刪除金鑰，請到裝置設定操作')}
    ${pass('current','保險庫密碼')}${check('accept','這是我的私人裝置，我同意建立通行金鑰')}`,async(v,f,o)=>{
     if(!v.accept)throw Error('尚未同意，未建立金鑰。');
     await V.pair(v.current,valid(o));finish('已啟用裝置驗證')
    },{protected:true,button:'啟用',icon:'safePin'});
- ACTS.svUnpair=()=>ask2('停用裝置驗證？','下次請用獨立密碼解鎖。如果要移除通行金鑰本身，請另在系統設定操作。','停用',()=>attempt(async()=>{await V.unpair();finish('已停用裝置驗證')}));
+ ACTS.svUnpair=()=>ask2('停用裝置驗證？','改用密碼，通行金鑰請到系統設定刪除','停用',()=>attempt(async()=>{await V.unpair();finish('已停用裝置驗證')}));
  ACTS.svWipe=()=>form('清除本機保險庫',()=>h`
-    ${quiet('會移除這台裝置上的整個保險庫、日誌、密碼和裝置驗證連結。已匯出的副本與其他健康資料仍會保留。','trash')}
+    ${quiet('清除此裝置的整座保險庫、日誌和驗證連結','trash')}
     ${pass('current','再次輸入保險庫密碼')}${input('confirm','輸入「清除保險庫」確認','','text',{req:true})}`,
     async(v,f,o)=>{
       if(v.confirm!=='清除保險庫')throw Error('請逐字輸入「清除保險庫」。');
       await V.wipe(v.current,valid(o));toast('已清除本機保險庫')
     },{protected:true,button:'永久清除本機資料',icon:'trash'});
- BluuApps.add('safe','個人資料保險庫','safePin','go:safe',5,'加密、密碼、文件、私人照片、備忘與存取日誌','hm_key','保險庫');
+ BluuApps.add('safe','個人資料保險庫','safePin','go:safe',5,'文件、照片、備忘與存取日誌','hm_key','保險庫');
  BluuJournal.vaultJump=p=>shortcut('trip',p,'我的旅行證件夾');
  window.BluuVaultUI={state,opened,onLock,start,shortcut,caption,art,attempt,valid,edit,validateBlob,fileLabel,fileIcon,iconTitle,pass,fresh,finish,noteError}
 })();

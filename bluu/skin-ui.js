@@ -38,7 +38,7 @@
    if(state.focus===it.id)return ACTS.skInfo(it.id);
    state.focus=it.id;UI.render()
  };
- const board=BluuShelf.create({name:()=>'3D 梳妝台，點選瓶罐查看資料，拖曳旋轉或雙指縮放',get:plan,click:choose,page:turn});
+ const board=BluuShelf.create({name:()=>'點瓶罐看資料，拖曳旋轉，雙指縮放',get:plan,click:choose,page:turn});
  BluuShowcase.pages.set('skin-shelf',board);
  const tabs=[['','研究所','cosmetic'],['shelf','梳妝台','hmRack'],['plan','早晚照護','sun'],['diary','肌膚日誌','book'],['compare','相冊','photo'],['find','找產品','scan'],['inci','成分百科','list'],['report','回顧','pulse']];
  const view={},fields={},guide={};
@@ -71,16 +71,16 @@
  };
  const privacy=()=>jump('skPrivacy','safePin','相片與隱私',Vault.locked('skin')?'肌膚日記已上鎖':Vault.has('skin')?'肌膚日記已解鎖':'可替這區的紀錄與相片設定獨立密碼');
  const basics=[
-    ['洗臉時怎麼做比較舒服？','用微溫的水和指腹輕柔清洗，沖淨後用潔淨毛巾輕拍。避免用力搓揉已經覺得不舒服的地方。','https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101'],
-    ['用品需要很多種嗎？','從已經用得習慣的清潔、保濕和白天防護開始。記錄產品是為了看懂日常使用情況，沒有必須收集的品項。','https://www.aad.org/public/everyday-care/skin-care-basics/care/skin-care-budget'],
-    ['使用後有不適感','若出現刺激，先停止使用並溫和洗掉。記錄產品、時間、部位與感受，持續或嚴重不適請尋求醫師協助。不要為了拍照或紀錄再次接觸已知過敏原。','https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products']
+    ['洗臉時怎麼做比較舒服？','微溫水輕洗，乾淨毛巾輕拍，避免搓揉','https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101'],
+    ['用品需要很多種嗎？','先用熟悉的清潔、保濕和防護用品','https://www.aad.org/public/everyday-care/skin-care-basics/care/skin-care-budget'],
+    ['使用後有不適感','刺激時停用並洗淨，持續或嚴重不適請就醫','https://www.aad.org/public/everyday-care/skin-care-secrets/prevent-skin-problems/test-skin-care-products']
  ];
  ACTS.skBasics=()=>Sheet.open({title:'日常照護小筆記',body:()=>h`${basics.map(([n,t,u])=>h`<div class="skRead"><h3>${n}</h3><p>${t}</p>${link(u,'美國皮膚科醫學會 · AAD')}</div>`)}
-  ${quiet('手機照片只能顯示拍攝到的外觀，不能檢查皮膚屏障或診斷疾病。')}`});
+  ${quiet('手機照片無法測量屏障或診斷疾病')}`});
  ACTS.skPrivacy=()=>Sheet.open({title:'肌膚紀錄與隱私',protected:true,body:()=>h`
    ${C.gate('skin')}
-   ${quiet('健康工具密碼保護肌膚日誌、照片與其中的使用紀錄。產品清單、護理步驟、效期與帳本留在一般本機資料。','safePin')}
-   ${quiet('照片比較與色彩預覽都在裝置上執行。照片不會上傳給 AI，不用於評分。請勿在產品照片或名稱放入私人健康資訊。','photo')}
+   ${quiet('密碼只保護日誌與照片，不含清單和帳本','safePin')}
+   ${quiet('照片只在本機比較，不上傳或評分','photo')}
    ${jump('go:safe','lock','個人資料保險庫','可另外保管私人原始照片')}`});
  view['']=()=>{
    const locked=Vault.locked('skin'),logs=allRows().slice(0,3);
@@ -106,7 +106,7 @@
       <div class="skInline"><div class="hmRooms"><select data-c="skKind" aria-label="用品分類">${K.opts([['','所有類別'],...K.uniq(products(true).map(kindOf))],state.cat)}</select></div>
        <small>${p.total} 件</small>${btn('skVersus','產品比較','g sm','compare')}</div>
       ${p.total?h`<div class="skRows">${p.slice.map(x=>display(x))}</div>`:!products(true).length?
-       empty('cosmetic','梳妝台還空著','點櫃子裡的空格，或用條碼和品名找已有的用品。','skProduct','登記產品'):empty('search','目前沒有符合的產品','可以換一種分類，或調整搜尋文字。','skReset','清除篩選')}
+       empty('cosmetic','梳妝台還空著','點空格新增，或搜尋條碼與品名','skProduct','登記產品'):empty('search','目前沒有符合的產品','可以換一種分類，或調整搜尋文字。','skReset','清除篩選')}
       ${p.pages>1?h`<div class="hmPager">${icoBtn('hmPage:-1','left','上一組')}<span>第 ${p.page+1} 組 · 共 ${p.pages} 組</span>${icoBtn('hmPage:1','right','下一組')}</div>`:''}
       ${row(btn('hmCosts:skin','護理帳本','s sm','wallet'),btn('skWish','願望清單','s sm','heart'),btn('go:storage:stock','用品櫃','s sm','hmRack'))}`
  }

@@ -69,7 +69,7 @@
    ${!arr.length?empty('suitcase','行李箱還是空的','可以自行新增，也可以請布嚕整理建議。'):layout==='pending'&&n===arr.length?empty('check','已經全部勾選','有新物品時，可以繼續加入清單。'):''}
    ${jump('trBringHome','lodge','出發、退房與回家檢查','分開記錄房內物品和出門準備')}
    ${jump(url('prep',p),'safePin','準備事項與行李規定')}
-   ${quiet('重量依手動輸入加總。請向實際承運公司核對尺寸、重量與攜帶限制。')}`
+   ${quiet('重量按填寫值加總，限制請洽承運商')}`
  }
  sub('pack','旅行行李箱','suitcase',packPage,'行李');
  ACTS.trPackTab=k=>{state(work()).packing=k;UI.render()};
@@ -132,7 +132,7 @@
  function notes(p,s){
   const i=+s.topic||0,arr=p.notes.filter(x=>i===0||x.done===(i===2));
   return h`<div class="trListHead"><h2>旅行須知</h2>${icoBtn('trNote','plus','新增須知')}</div>
-   ${quiet('以下是核對清單。簽證、海關和安全規定請依國籍及個人情況向官方確認。','safePin')}
+   ${quiet('請依國籍向官方核對簽證、海關與安全規定','safePin')}
    <div class="trShortcuts">${topics.map((n,j)=>chip('trTopic:'+j,n,i===j))}</div>
    <div class="trPaperGrid">${arr.map(x=>{
     const r=ref(p,x);
@@ -152,7 +152,7 @@
  }
  function prep(p,s){
   const a=T.prep(p),m=s.prep||'todo',list=p.todo.slice().sort(T.compare);
-  return h`<div class="trProgress">${head2('準備進度 '+a.pct+'%')}${K.progress(a.n,a.total,'旅行準備')}<p>${a.n} / ${a.total} 項 · 按自行勾選統計，並不代表已符合入境資格。</p></div>
+  return h`<div class="trProgress">${head2('準備進度 '+a.pct+'%')}${K.progress(a.n,a.total,'旅行準備')}<p>${a.n} / ${a.total} 項，入境資格請另查</p></div>
     ${J.mode('trPrepTab',[['todo','準備時間軸'],['notes','須知 '+ratio(p.notes)],['checks','出發檢查']],m)}
     ${m==='notes'?notes(p,s):m==='todo'?h`
      <div class="trColumns"><div>${head2('出發與回程','trTodo','加待辦')}${list.map(x=>task(p,x,'todo'))}</div>
@@ -162,12 +162,12 @@
       ${jump('trSync','layers','檢視行程變動與建議')}
       ${jump('trAgenda','cal','匯出準備日曆','下載 iCalendar 檔案')}
       ${jump('trSafety','careCase','安全與聯絡方式')}
-      ${quiet('請依實際申請期限調整時間。這份清單只顯示在手帳中，可選擇匯出至自己的行事曆。')}
+      ${quiet('請按申請期限調整，可匯出行事曆')}
      </div></div>`:h`
      ${head2('旅行準備好了嗎？','trCheck','加項目')}
      <div class="trPaperGrid"><section class="trMemo">${p.checks.slice(0,Math.ceil(p.checks.length/2)).map(x=>task(p,x,'checks'))}</section>
       <section class="trMemo">${p.checks.slice(Math.ceil(p.checks.length/2)).map(x=>task(p,x,'checks'))}</section></div>
-     ${quiet('行程變更後，可自行重新核對並調整勾選狀態。')}`}`
+     ${quiet('行程有變時，請重新核對勾選項目')}`}`
  }
  sub('prep','出發準備','safePin',prep,'須知');
  ACTS.trPrepTab=k=>{state(work()).prep=k;UI.render()};

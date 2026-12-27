@@ -64,7 +64,7 @@
        ${input('repeat','頻率補充',x.repeat,'text',{ph:'例如　下午出現兩次'})}
        ${U.details('相關事件與就醫資訊',h`${area('cause','當時的情境',x.cause,'',600,2)}
          ${area('visitText','就醫資訊',x.visitText,'',600,2)}`,!!(x.cause||x.visitText))}
-       ${quiet('這裡只記下你的觀察。如果有緊急狀況，請立即向身邊可信任的人求助或聯絡當地緊急服務。')}
+       ${quiet('若有緊急狀況，請立即聯絡當地緊急服務')}
     `
  }
  ACTS.obCategory=(v,el)=>{
@@ -78,7 +78,7 @@
        ${input('where','位置',x.where)}
        ${observations(x)}
        ${area('meal','相關餐點（選填）',x.meal,'只記下當天的情況',440,2)}
-       ${quiet('分類只用來描述外觀。一起記下餐點與身體感受，方便回顧，不會判斷原因。')}
+       ${quiet('分類只描述外觀，不判斷原因')}
     `
 
  }
@@ -116,7 +116,7 @@
       <div id="obMetricFields" data-key="${tag}">${metric(tag,value,presentUnit,x.metric)}</div>
       ${group(select('source','資料來源',blank(source,x.source),x.source||(!x.id?'手動量測':'')),input('device','量測工具（選填）',x.device||x.src,'text',{maxlength:120}))}
       ${input('place','量測情境',x.place)}
-      ${quiet('請依原始紀錄填入單位。只有能確認單位的數值才會繪出趨勢。報告中的文字、符號和範圍會保留在日誌。')}
+      ${quiet('請填原始單位，缺單位時不繪圖')}
     `
  }
  ACTS.obVitalType=(k,el)=>{
@@ -133,7 +133,7 @@
     for(const [a] of attrs[k])r[a]=values(v[a],['cause','visitText','meal'].includes(a)?600:160);
     if(k==='vital'){
        if(['檢驗','自訂'].includes(r.tag)&&!r.metric&&(!x.id||x.metric||x.tag!==r.tag))throw Error('請填寫項目名稱，以便日後作比較。');
-       if(r.tag==='血壓'&&(!x.id||r.value!==x.value||x.tag!==r.tag)&&!/^\d+(?:\.\d+)?\s*[/／]\s*\d+(?:\.\d+)?$/u.test(r.value))throw Error('請依原始顯示輸入收縮壓和舒張壓，兩個數值以 / 分開。');
+       if(r.tag==='血壓'&&(!x.id||r.value!==x.value||x.tag!==r.tag)&&!/^\d+(?:\.\d+)?\s*[/／]\s*\d+(?:\.\d+)?$/u.test(r.value))throw Error('請依原始讀值填寫收縮壓／舒張壓');
        if(x.src&&['tag','value','unit','source','d','t'].some(a=>(x[a]||'')!==r[a])){
           r.modified=true
        }

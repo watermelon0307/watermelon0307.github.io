@@ -111,7 +111,7 @@
    ${group(select('style','相紙',styles.map((x,i)=>[i,x]),info.style,'trStyle'),select('sticker','郵票',stamps,info.sticker,'trStyle'))}
    ${group(input('d','日期',info.d,'date',{req:true,change:'trStyle'}),input('where','地點',info.where,'text',{input:'trStyle'}))}
    ${area('note','寫一段話',info.note,'',160)}
-   ${quiet('下載檔會包含預覽中顯示的文字和照片，不含座標欄位。')}`,async(v,f,o)=>{
+   ${quiet('包含預覽文字和照片，不含座標欄位')}`,async(v,f,o)=>{
     update(f);const b=await new Promise(ok=>$('#trPrintPhoto').toBlob(ok,'image/png'));if(!b)throw Error('這台裝置無法輸出照片。');
     if(o.closed)return;saveLocal('BLUU-'+v.d+'-postcard.png',b);
     Album.earn('board','做一張旅行明信片');Sheet.close()
@@ -146,7 +146,7 @@
   const list=T.list();
   form(x?'修改回憶':blob?'旅行明信片':'新增旅行回憶',()=>h`
     ${blob?h`<img src="${src}" class="trSnapshot" alt="布嚕的佈景照片">${select('trip','保存在',[['','布嚕小屋相簿'],...list.map(t=>[t.id,t.name])],def)}`:
-    h`${K.filePick(a.photo,'ph','選擇照片')}${quiet('旅行相片會縮小儲存在本機，日期與地點由你填入。')}`}
+    h`${K.filePick(a.photo,'ph','選擇照片')}${quiet('照片縮小存於本機，可自填日期和地點')}`}
     ${input('n','標題',a.n,'text',{req:true,ph:'這張照片的故事'})}
     ${group(input('d','日期',a.d||current(p),'date',{req:true}),select('kind','類別',categories,a.kind))}
     ${input('where','地點標籤',a.where)}
@@ -214,7 +214,7 @@
   const p=work();if(p)return go('shots',p);
   const shots=DB.all('souvenir').filter(x=>x.journey).sort((a,b)=>b.at-a.at);
   Sheet.open({title:'旅行明信片',body:()=>h`
-   ${shots.length?h`<div class="trPrints">${shots.map(x=>h`<button data-a="trCardOpen:${x.id}" class="trPrint">${K.photo(x.ph,x.title)}<b>${x.title}</b><small>${x.stampDay||K.fmtDay(x.at)}</small></button>`)}</div>`:quiet('從布嚕旅行場景按相機，就能用 3D 布嚕製作一張明信片。','stampMail')}
+   ${shots.length?h`<div class="trPrints">${shots.map(x=>h`<button data-a="trCardOpen:${x.id}" class="trPrint">${K.photo(x.ph,x.title)}<b>${x.title}</b><small>${x.stampDay||K.fmtDay(x.at)}</small></button>`)}</div>`:quiet('點旅行場景的相機，製作布嚕明信片','stampMail')}
    ${T.list().length?head2('選擇旅行相冊'):''}
    ${J.sorted().map(q=>jump(url('shots',q),'book',q.name,q.photos.length+' 張照片'))}
    ${jump('go:collection:memory','album','布嚕小屋相簿')}`,foot:()=>btn('trLaunchCam','去旅行佈景','wide','camera')})
@@ -245,7 +245,7 @@
  ACTS.trPilgrim=()=>{
   const p=work(),list=(p.pilgrims||[]),pics=p.photos.filter(x=>x.work||x.kind==='作品巡禮');
   const dlg={title:'作品巡禮手帳',body:()=>h`
-   ${quiet('把官方確認、個人觀察與愛好者推測分開標記。只在允許拍攝的公共區域停留，尊重周圍住戶。','safePin')}
+   ${quiet('分清官方與推測，請尊重住戶及拍攝規定','safePin')}
    ${input('story','搜尋作品與實景地點','','search',{input:'trStoryFilter'})}
    <div id="trStories">${storyList(list,'')}</div>
    ${pics.length?head2('巡禮回憶'):''}

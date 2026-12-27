@@ -115,7 +115,7 @@ const BluuFind=window.BluuFind=(()=>{
  }
  function panel(p=null,q=''){
   const dlg={title:p?'搜尋這趟旅行':'在布嚕搜尋',protected:true,list:[],query:q,kind:'',count:35,
-   body:()=>h`<form class="bkForm" data-s="apQueryFirst" id="apFinder">${K.input('q',p?p.name:'應用、日誌、物品或工具',dlg.query,'search',{input:'apQuery',ph:p?'例如　車站、日期或物品':'也可以輸入「喝水 200 ml」或「去東京」'})}
+   body:()=>h`<form class="bkForm" data-s="apQueryFirst" id="apFinder">${K.input('q',p?p.name:'應用、日誌、物品或工具',dlg.query,'search',{input:'apQuery',ph:p?'例如　車站、日期或物品':'試試「喝水 200 ml」或「去東京」'})}
     ${p?'':h`<div class="trPrompts" id="apScopes"></div>`}<div id="apHitList" class="apHits"></div></form>`,
    after:()=>{dlg.draw();if(!dlg.query)$('#apFinder input')?.focus({preventScroll:true})},
    onClose:()=>{dlg.list=[];dlg.query=''},
@@ -127,7 +127,7 @@ const BluuFind=window.BluuFind=(()=>{
       ${visible.length?h`<span class="apMoreHits" role="status">找到 ${dlg.list.length} 項</span>`:K.empty('search','找不到符合的項目',p?'換個字試試。':'請確認工具已啟用，需要的日誌已解鎖。')}
       ${visible.map((r,i)=>h`${visible[i-1]?.group!==r.group?h`<h3>${r.group}</h3>`:''}
        <button class="apHit" type="button" data-a="apHit:${i}"><i>${ic(r.icon)}</i><span><b>${mark(r.title,t)}</b><small>${mark(r.detail,t)}</small></span>${ic('right')}</button>`)}
-      ${dlg.list.length>dlg.count?btn('apNextPage','更多結果','s wide sm'):''}`:K.quiet(p?'只查這本手帳的行程、預約、行李、旅伴和回憶。':'在這台裝置搜尋。已隱藏、尚未解鎖的健康工具及保險庫內容不會出現在這裡。','search'))
+      ${dlg.list.length>dlg.count?btn('apNextPage','更多結果','s wide sm'):''}`:K.quiet(p?'只查這趟旅行的行程、行李與回憶':'只查本機，略過上鎖、隱藏項目和保險庫','search'))
    }
   };
   Sheet.open(dlg)

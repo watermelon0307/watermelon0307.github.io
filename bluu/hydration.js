@@ -71,7 +71,7 @@ window.BluuDrinks=(()=>{
               num('size','容量（mL）',preset.size,{step:1,min:1,max:9999,req:true}))}
         ${group(select('drink','常用飲品',kinds,preset.drink,'hyPaint'),
               select('fill','預覽液面',[0,25,50,75,100].map(n=>[n,n+'%']),50,'hyPaint'))}
-        ${quiet('更換杯子只會調整下次的輸入預設。杯名與外觀存於一般設定，請避開私密文字。')}`,
+        ${quiet('只調整預設值。杯名未加密，請用簡稱')}`,
        (v,f,o)=>{
           if(!C.active(o,key)||before!==DB.get('pref','cupStyles'))throw Error('杯子已變更，請重新開啟。');
           const c={id:preset.id,name:values(v.name,24),size:Number(v.size),style:v.style,color:v.color,drink:v.drink};
@@ -92,7 +92,7 @@ window.BluuDrinks=(()=>{
          <span style="background:${M.paints[x.color]}">${ic(x.id===current().id?'check':'drop')}</span>
          <div><b>${x.name} · ${x.size} mL</b><small>${text(M.models[x.style].n,x.color,x.drink)}</small></div></button>
          ${icoBtn('hyEdit:'+x.id,'edit','修改杯型')}${all().length>1?icoBtn('hyRemove:'+x.id,'trash','移除杯型'):''}</div>`)}
-       </div>${quiet('點選杯子切換容量和飲品。旋轉杯子可看背面刻度。')}`,
+       </div>${quiet('點杯子換飲品，旋轉看刻度')}`,
        foot:()=>btn('hyEdit','新增一個杯子','wide','plus'),onClose:restore})
  });
 
@@ -109,7 +109,7 @@ window.BluuDrinks=(()=>{
       ${C.dt(x)}
       ${C.free(x,'私人備註',1800,2)}
       ${x.device?quiet('原匯入來源 · '+x.device):''}
-      ${quiet('請核對實際飲用的份量。點百分比只會換算草稿，不會新增紀錄。')}
+      ${quiet('比例只換算草稿，請核對實際飲用量')}
     `
  }
  const original=x=>x.cupSize?{size:x.cupSize,name:x.cupName,id:x.cupId}:null;

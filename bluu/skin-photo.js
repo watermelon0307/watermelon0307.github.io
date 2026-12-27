@@ -9,9 +9,9 @@
  // face recognition, image rankings or "before / after" judgments.
  const styles=[['natural','原圖'],['texture','明暗紋理'],['color','色彩分區']];
  const descriptions={
-   natural:'顯示日誌裡的相片。盡量挑相同角度、光線與距離的照片來看。',
-   texture:'用鄰近像素的明暗差顯示邊緣。陰影、毛髮與相機銳化都會影響紋理。',
-   color:'每一格顯示該區域的平均顏色。光線、白平衡與濾鏡會改變結果。'
+   natural:'請盡量選用相同角度、光線與距離',
+   texture:'明暗差顯示邊緣，陰影和銳化會影響結果',
+   color:'每格顯示平均色，光線和濾鏡會影響結果'
  };
  const prefs=()=>({ids:['',''],angle:'',style:'natural',scale:1,offsets:[[0,0],[0,0]],sync:true});
  let st=prefs();
@@ -83,7 +83,7 @@
        pic.width=Math.max(1,Math.round(img.naturalWidth*scale));pic.height=Math.max(1,Math.round(img.naturalHeight*scale));
        pic.getContext('2d').drawImage(img,0,0,pic.width,pic.height);
        loaded.set(c,pic);paint(c)
-    }catch{if(safe(c))c.parentElement.querySelector('[role=status]').textContent='無法讀取。請核對這台裝置的附件或還原含附件的備份。'}
+    }catch{if(safe(c))c.parentElement.querySelector('[role=status]').textContent='無法讀取，請核對附件或復原完整備份'}
     finally{if(url)URL.revokeObjectURL(url);if(img)img.removeAttribute('src')}
  }
  function transform(){
@@ -151,8 +151,8 @@
  view.compare=()=>{
     if(Vault.locked('skin')){st=prefs();return B.lock()}
     const a=images(),angles=K.uniq(a.map(x=>x.angle));if(!angles.includes(st.angle))st.angle='';
-    if(!a.length)return h`${empty('photo','相冊裡還沒有照片','新增肌膚日誌時可加入相片，替每張標記拍攝角度。','skAdd','新增觀察')}
-       ${C.gate('skin')}${quiet('相片保存在本機。若要跨裝置保留附件，請匯出含相片的加密備份。','safePin')}`;
+    if(!a.length)return h`${empty('photo','相冊裡還沒有照片','新增日誌時可加照片，標記角度','skAdd','新增觀察')}
+       ${C.gate('skin')}${quiet('照片只在本機，移轉前請加密備份','safePin')}`;
     const {list,pair}=selectPair(a);
     const after=UI.after;UI.after=()=>{after?.();mount(pair)};
     return h`<div class="skPhotoBar">
@@ -165,7 +165,7 @@
      <div class="skZoomBar">${ic('search')}<input id="skZoom" type="range" aria-label="同步縮放兩張相片" min="1" max="4" step=".05" value="${st.scale}" data-i="skScale">
       <output id="skScale"></output>${btn('skCenter','還原','g sm','undo')}</div>
      ${check('sync','放大後同步拖曳兩張照片',st.sync,'1','skSync')}
-     ${quiet('只在本機轉換預覽，不會覆蓋原檔。手機照片無法量測皮膚屏障、深層色素或疾病程度。','safePin')}
+     ${quiet('僅供本機預覽，無法測量屏障或診斷疾病','safePin')}
      ${C.gate('skin')}`
  };
  const inAlbum=()=>UI.tab==='skin'&&UI.sub==='compare';

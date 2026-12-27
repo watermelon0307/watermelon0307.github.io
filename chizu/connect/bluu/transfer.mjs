@@ -19,14 +19,14 @@ const safe = cond => { if (!cond) throw Error('格式不符，請返回布嚕檢
 let boot;
 export async function init() {
   await ready;
-  if(isTemporary())throw Error('這個瀏覽器沒有開啟本機儲存，無法加入芝芝。');
+  if(isTemporary())throw Error('這個瀏覽器未開啟本機儲存');
   if(!boot) { defineCoreKinds(); boot=true; }
 }
 export function normalize(value) {
   safe(value && typeof value === 'object' && typeof value.key === 'string' && ref.test(value.key));
   const {kind,key,title}=value;
   safe(plain(title) && Object.hasOwn(destination, kind));
-  if(!enabled(kind))throw Error('這個工具在芝芝裡已關閉，請先到芝芝的應用中心開啟。');
+  if(!enabled(kind))throw Error('這個工具已關閉，請到芝芝開啟');
   const data={title:title.trim(),source:'bluu',props:{bluuRef:key}};
   let details='',warning='';
   if(kind==='dish') {
@@ -51,10 +51,10 @@ export function normalize(value) {
     const display=settings.get('cal.tz')||localTz();
     const local=isoToZoned(startAt,display);
     details=value.date+' · '+time+' · '+zone+' · '+minutes+' 分鐘';
-    warning=(zone===display?'':'芝芝日曆 '+local.date+' '+local.time+' · '+display+'。')+'不會預約或設定通知。';
+    warning=(zone===display?'':'芝芝日曆 '+local.date+' '+local.time+' · '+display+' · ')+'不預約或設提醒';
   }
   if(kind==='expense') {
-    if(veiled())throw Error('請先在芝芝確認起司錢包的鎖定與金額顯示設定。');
+    if(veiled())throw Error('請先在芝芝確認起司錢包鎖定與金額顯示');
     const {currency,amount,category}=value;
     safe(date(value.date)&&categories.includes(category)&&CURRENCIES.some(c=>c.id===currency));
     safe(Number.isFinite(amount)&&amount>0&&amount<1e11&&round(amount,currency)===amount);
@@ -63,7 +63,7 @@ export function normalize(value) {
     Object.assign(data,{type:'out',category,amount,currency,date:value.date,account:null,time:null,note:'',rate,rateTo:rate?base():null});
     const cat={food:'餐飲',trip:'旅行',health:'醫療',daily:'日用',other:'其他'}[category];
     details=value.date+' · '+cat+' · '+currency+' '+amount.toLocaleString('zh-TW',{maximumFractionDigits:2});
-    if(currency!==base())warning=rate?'套用芝芝匯率 1 '+currency+' = '+rate+' '+base():'尚無芝芝匯率，將保留原幣，暫不列入換算總額。';
+    if(currency!==base())warning=rate?'套用芝芝匯率 1 '+currency+' = '+rate+' '+base():'暫無匯率，保留原幣，不計入換算總額';
   }
   return {kind,key,data,details,warning};
 }
@@ -87,7 +87,7 @@ export async function prepare(values) {
   return review(values,await db.all('objects'));
 }
 export async function accept(values,proposals,current) {
-  if(!globalThis.navigator?.locks?.request)throw Error('此環境沒有跨分頁防重複功能，請在支援的瀏覽器開啟。');
+  if(!globalThis.navigator?.locks?.request)throw Error('此環境無法防止重複，請換瀏覽器');
   return navigator.locks.request('chizu:bluu-exchange',async()=>{
     const fresh=await prepare(values);
     safe(fresh.length===proposals.length&&fresh.every((r,i)=>JSON.stringify(r.data)===JSON.stringify(proposals[i].data)));

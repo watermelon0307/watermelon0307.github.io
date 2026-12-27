@@ -129,7 +129,7 @@ const BluuPantryRoom=window.BluuPantryRoom=(()=>{
  const groups=['全部',...ZONE];
  const Shelf={
    zone:0,offset:0,seed:'',study:0,active:false,drawList:[],frame:0,aim:1,door:1,dirty:true,
-   label(){return '立體冰箱，點選架上的食材查看庫存，可拖曳視角和雙指縮放'},
+   label(){return '點食材查庫存，拖曳旋轉，雙指縮放'},
    all(){
      return DB.all('fridge').filter(f=>+f.q>0&&(!this.zone||f.z===groups[this.zone]))
        .sort((a,b)=>(a.exp||'9999').localeCompare(b.exp||'9999')||a.n.localeCompare(b.n,'zh-TW')||String(a.id).localeCompare(String(b.id)))
@@ -284,7 +284,7 @@ const BluuPantryRoom=window.BluuPantryRoom=(()=>{
          <div class="iceActions">${d?btn('foodOpen:'+d.id+':shelf','看圖鑑','s sm','book'):''}${btn('fitem:'+f.id,'這批詳情','s sm')}${btn('foodUse:'+f.id,'登記用量','sm')}</div>
          <p class="marketNote">${d?(this.study?'預覽切法不會改動數量或保存狀態。':'輕點架上食材可以選取，再點一次查看詳情。'):'尚無對應模型，架上以保鮮盒代表這一批。'}${this.rows.length>1?'每份模型代表一批，橘點代表留意標示效期。':''}</p>
        </section>`:h`<div class="iceEmpty"><h2>${active.length?'這一區還是空的':'第一樣食材，想放什麼？'}</h2>
-       <p>到食材大全選一樣，按「登記入庫」就能在架上看到它。</p>${btn('ingredients','挑選食材','s','harvest')}</div>`}
+       <p>到食材大全點「登記入庫」</p>${btn('ingredients','挑選食材','s','harvest')}</div>`}
        <button class="back" data-a="go:kitchen:fridge">${ic('left')}回冰箱清單</button>
      </article>`
    }

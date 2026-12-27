@@ -179,15 +179,15 @@ const BluuModes=window.BluuModes=(()=>{
        <div data-end-time>${group(input('endDay','結束日期',ymd(e),'date',{req:true,min:today()}),input('endTime','結束時間',pad2(e.getHours())+':'+pad2(e.getMinutes()),'time',{req:true}))}</div>
        ${group(select('zone','首頁房間',[['','沿用平時'],...Object.entries(zones)],base.zone,'modeTry'),
           select('idle','待機動作',[['','平時作息'],...Object.entries(actions).map(([a,[n]])=>[a,n])],base.idle,'modeTry'))}
-       ${select('look','暫時換裝',[['','原有穿搭'],...looks().map(o=>[o.id,o.name])],isLook(base.look)?base.look:'','modeTry','只使用已收藏造型。手動換裝優先。減少動態效果開啟時不播放隨機動作。')}
+       ${select('look','暫時換裝',[['','原有穿搭'],...looks().map(o=>[o.id,o.name])],isLook(base.look)?base.look:'','modeTry','只穿已收藏造型，手動換裝優先')}
        <div class="modeSelect"><output></output>${C.choices('pick','常用工具',options,base.tools)}</div>
        ${check('display','在首頁顯示照護捷徑',base.display,'1','modeTry')}
        ${check('private','首頁只顯示「照護模式」，隱藏名稱與工具',base.private)}
        ${check('quiet','暫緩一般生活提醒',base.quiet,'1','modeTry')}
        ${quiet((BluuNotices.rules().always?'未靜音的用藥和就醫提醒照常發出。':'依通知中心設定，用藥與就醫提醒也會暫緩。')+'獨立鬧鐘和計時器照常運作。')}
        ${check('keep','下次開啟時繼續這個模式',base.keep)}
-       ${quiet('勾選後，名稱、選項與結束時間會保留在這台裝置，直至模式結束。這些設定沒有日誌密碼保護。')}
-       ${old&&old!==sample?quiet('開啟後會結束現有照護模式，保留你的日誌和排程。'):''}
+       ${quiet('模式結束前保存在本機，設定未加密')}
+       ${old&&old!==sample?quiet('替換目前模式，保留日誌與排程'):''}
     </div>`,(v,f,o)=>{
        if(o.closed||Sheet.top()!==o||current()!==old)throw Error('目前模式已有變更，請重新開啟。');
        const tools=C.ticks(f,'pick').filter(canUse);
@@ -229,10 +229,10 @@ const BluuModes=window.BluuModes=(()=>{
      ${back('go:health','健康中心')}
      ${title2('CARE','照護模式',icoBtn('ntPrefs','bell','通知設定'))}
      ${x?activeCard(x):h`<div class="modeNote">${img('hf_mix')}<span><b>選一種今天的步調</b>
-       <p>調整首頁工具和布嚕的日常。隨時可以結束，原本的排列會保留。</p></span></div>`}
+       <p>暫時調整首頁和布嚕的日常</p></span></div>`}
      ${head2(x?'切換模式':'我的生活')}
      <div class="modeGrid">${modeKeys.map(i=>templates(i))}</div>
-     ${quiet('依自己的需要選擇。照護模式不推斷疾病、不更改醫囑，也不會替你寫入日誌。')}
+     ${quiet('不更改醫囑或代寫日誌')}
      ${jump('ntPrefs','bell','通知中心','安靜時段、分類靜音與摘要')}
    </div>`
  };
@@ -240,6 +240,6 @@ const BluuModes=window.BluuModes=(()=>{
     <span>照護模式</span><small>${current()?until(current()):'選擇今天的安排'}</small>${ic('right')}</button>`;
  ACTS.modeEdit=configured;ACTS.modeTry=()=>document.querySelector('.modeEditor')?.closest('form')?.dispatchEvent(new Event('change'));
  ACTS.modeEnd=()=>stop(true);
- BluuApps.add('modes','照護模式','leaf','go:well',3,'休息、旅行、工作、考試、就醫、感冒、經期、換季、自訂','hf_mix','照護');
+ BluuApps.add('modes','照護模式','leaf','go:well',3,'休息、旅行、工作、考試與就醫','hf_mix','照護');
  return {current,modeKeys,things,designs,actions,active,valid,endAt,init,schedule,home,healthLink,returnZone,prefersCalm,pauseAlerts,outfit,idle,manual,candidates,configured,stop}
 })();

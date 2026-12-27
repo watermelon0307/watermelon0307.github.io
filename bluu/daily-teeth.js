@@ -108,7 +108,7 @@
      </div>
      ${logs.length?history(logs,'這個牙位的紀錄',3):''}
     </section>
-    <p class="dcTip">使用 FDI 編號標示位置，顯示完整的示意牙列。實際位置與牙齒狀況請向牙醫確認。</p>`
+    <p class="dcTip">FDI 牙位示意，請由牙醫確認</p>`
  };
  D.dental={panel,lookup,pickFields,archIds};
 })();

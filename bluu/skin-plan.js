@@ -65,7 +65,7 @@
       ${input('n','步驟名稱',x.n,'text',{ph:'例如　洗臉',req:true})}
       ${select('ref','使用的產品',[['','不連結產品'],...(inactive?[[x.ref,'原產品已移除，請重新選擇']]:[]),...options.map(t=>[t.id,B.idLabel(t)])],x.ref||'')}
       ${area('detail','簡短備註',x.detail,'依產品標示與既有的照護安排填寫',520,3)}
-      ${quiet('這裡的步驟會留在一般本機設定。私人感受可放到能上鎖的肌膚日誌。')}`,v=>{
+      ${quiet('步驟未加密，私人感受請存上鎖日誌')}`,v=>{
          if(v.ref&&!get(v.ref))throw Error('請重新選擇產品或取消連結。');
          const step={id:before?.id||uid('sc'),n:K.ensure(v.n),detail:values(v.detail,520),ref:v.ref};
          const arr=before?items.map(y=>y.id===id?step:y):[...items,step];
@@ -87,7 +87,7 @@
     const src=read(k),list=src?.steps||[],checked=completed(k);
     if(!list.length)return;
     form('記下'+labels[k]+'照護',()=>h`
-      ${quiet('只勾選確實做過的步驟。這份日誌不會自動扣除任何庫存。','book')}
+      ${quiet('只勾選做過的步驟，不會扣庫存','book')}
       ${list.map(x=>check('pick',text(x.n,get(x.ref)?.n,checked.has(x.id)?'今日已有紀錄':''),false,x.id))}
       ${C.dt()}${input('value','感受或摘要','','text',{maxlength:200})}
       ${C.free(null,'其他觀察')}
@@ -96,7 +96,7 @@
         if(!selected.length)throw Error('請選擇這次實際做過的步驟。');
         if(!C.active(o,'skin')||src!==read(k))throw Error('資料已變更，請重新開啟。');
         const ref=K.uniq(selected.map(y=>y.ref)),uses=ref.map(get).filter(Boolean).map(used);
-        if(ref.length!==uses.length)throw Error('這些步驟有產品已移出梳妝台。請先調整流程。');
+        if(ref.length!==uses.length)throw Error('有產品已移出，請先調整流程');
         const data={...C.checkWhen(v),kind:'skin',tag:tagFor(k),plan:k,steps:selected.map(snapshot),uses,product:uses.map(x=>x.n).join('、'),note:v.note,value:values(v.value)||selected.map(x=>x.n).join('、').slice(0,200),id:uid('j')};
         if(!await Vault.save(data.id,data)||!C.active(o,'skin'))return;
         state.date=v.d;done();savedMark()
@@ -124,15 +124,15 @@
  };
  function draft(k){
    const src=read(k),choices=prepare(k);
-   if(!choices.length)return Sheet.open({title:'整理'+labels[k]+'流程',protected:true,body:()=>h`${quiet('在現有的清潔、保濕'+(k==='am'?'和防曬':'')+'用品中，沒有適合新增到這份流程的品項。可以手動新增任何步驟。')}
+   if(!choices.length)return Sheet.open({title:'整理'+labels[k]+'流程',protected:true,body:()=>h`${quiet('在現有的清潔、保濕'+(k==='am'?'和防曬':'')+'用品中無適合項目，可手動加步驟')}
     ${btn('skStepForm:'+k,'自行新增','wide','plus')}`});
    const review=(arr,method)=>{
      form(labels[k]+'流程草稿',()=>h`
-       ${quiet(method+' · 勾選想加入的步驟。已有的順序會完整保留。')}
+       ${quiet(method+' · 勾選新增步驟，保留原順序')}
        ${arr.map((x,i)=>h`<section class="skPick">
          ${check('pick',x.n,false,String(i))}
          ${select('product'+i,'從梳妝台挑選',x.options.map(y=>[y.id,B.idLabel(y)]),x.ref)}</section>`)}
-       ${quiet('只整理已登記的一般用品。請核對原標示與自己平時的安排。') }`,(v,f)=>{
+       ${quiet('依已登記用品整理，請核對產品標示') }`,(v,f)=>{
         const picks=C.ticks(f,'pick'),chosen=arr.filter((x,i)=>picks.includes(String(i)));
         if(!chosen.length)throw Error('請勾選想加入的步驟。');
         const steps=chosen.map(x=>{
@@ -145,7 +145,7 @@
    };
    if(!AI.ok)return review(choices,'依現有用品在本機整理');
    form('整理方式',()=>h`${select('engine','選擇方式',[['device','本機整理'],['online','連接的 AI']],'device')}
-       ${quiet('如選擇 AI，這次只發送早晚時段、產品類別、已開封與喜愛標誌。產品名稱、相片和健康紀錄都留在本機。','safePin')}
+       ${quiet('AI 只收時段、品類、開封與喜愛標記','safePin')}
        ${check('allow','同意這次送出上述欄位')}`,async(v,f,o)=>{
          const cloud=v.engine==='online';
          if(cloud&&!v.allow)throw Error('請先同意，或改用本機整理。');
@@ -159,7 +159,7 @@
     const k=B.morning(),rows=allRows().filter(x=>x.plan===k||x.tag===tagFor(k));
     return h`<section class="skColumns"><div>${head2('我的照護流程','remindNew:skin','新增提醒')}${tabBar(k)}
      ${content(k)}
-     ${quiet('點選步驟可修改或移除。使用右側箭頭排序。空瓶和已到期限的用品會標記提醒。','info')}
+     ${quiet('點步驟編輯，用箭頭排序','info')}
       </div><div>${head2('最近的'+labels[k]+'紀錄',route('diary'),'日誌')}
         ${Vault.locked('skin')?C.gate('skin'):Health.list(rows.slice(0,6))}
         ${jump(route('shelf'),'hmRack','我的梳妝台','調整用品與開封日')}

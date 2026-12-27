@@ -79,8 +79,8 @@ window.BluuTide=(()=>{
        for(const input of $$('input,select,textarea',box))input.disabled=!visible
     }
     const text=$('.tdDiaryName',f);
-    if(text)text.textContent=n===temp?'數值以自己的紀錄為準。換算或比較時請先核對單位與測量位置。':
-       n===supply?'只記錄這次確認的剩餘量。同名、同單位會沿用原有歷史。':'每項都可按自己的感受填寫。'
+    if(text)text.textContent=n===temp?'比較前請確認單位與量測位置':
+       n===supply?'同名同單位的用品會保留歷史':'每項都可按自己的感受填寫。'
  };
  const fields=(x)=>{
     const box=(wh,inner)=>h`<div data-tided="${wh}">${inner}</div>`;
@@ -97,7 +97,7 @@ window.BluuTide=(()=>{
                 select('packUnit','單位',opts('片 個 件 包 盒 組',x.packUnit),x.packUnit||'片'))}
            ${group(num('floorCount','剩幾件提醒補充',x.floorCount??'',{step:1,max:999999}),
                   input('storageArea','存放位置',x.storageArea,'text',{maxlength:70}))}
-           ${quiet('補充提示只在月汐裡顯示。需要定時提醒，可另外設定不含私密內容的名稱。')}`)}
+           ${quiet('僅在月汐提示，定時提醒請用別名')}`)}
        ${box(temp,h`${group(num('tempValue','測量值',x.tempValue??'',{min:0,max:999,req:!oldTemp,step:'.01'}),select('tempUnit','原始單位',['°C','°F'],x.tempUnit||'°C'))}
         ${input('tempSource','測量位置或裝置',x.tempSource,'text',{maxlength:90})}`)}
        ${box('自訂觀察',input('custom','追蹤項目',x.custom,'text',{req:true,maxlength:70}))}
@@ -159,10 +159,10 @@ window.BluuTide=(()=>{
  // Dates without exact times are legitimate. Use two ordinary journal rows
  // so existing backup, timeline and release tools see identical boundaries.
  const checkBounds=(a,b,items=read())=>{
-    if(!T.date(a)||!T.date(b)||a>b||b>today())throw Error('請輸入已發生的起迄日期，結束日不能早於開始日。');
+    if(!T.date(a)||!T.date(b)||a>b||b>today())throw Error('請核對起迄順序，日期不得晚於今天');
     const known=items.filter(x=>[start,end].includes(x.tag));
     if(known.some(x=>x.d>=a&&x.d<=b)||calc(known).periods.some(x=>x.a<=b&&x.b>=a))
-        throw Error('這段期間已有起迄紀錄，請從日曆查看並修改。')
+        throw Error('這段期間已有紀錄，請從日曆修改')
  };
  const saveRange=async(a,b,dialog)=>{
     if(!C.active(dialog,key))return;
@@ -171,14 +171,14 @@ window.BluuTide=(()=>{
     const pair=[a,b].map((d,i)=>({kind:key,id:uid('j'),tag:i?end:start,d,t:'',value:'',note:'',dateOnly:true,tideV:1}));
     const made=await Promise.all(pair.map(async x=>['care/'+x.id,secret?await Vault.encrypted(key,x.id,x,secret):x]));
     if(!C.active(dialog,key)||epoch!==Vault.epoch||secret!==Vault.open.get(key)||Vault.has(key)!==!!secret)return;
-    if(DB.outdated())throw Error('資料已在其他頁面更新。重新整理後再試一次。');
+    if(DB.outdated())throw Error('資料已變動，請重新整理');
     checkBounds(a,b);
     if(!Vault.commit(made))throw Error('儲存空間不足，這次沒有建立紀錄。');
     if(secret)for(const x of pair)Vault.records.set(x.id,x);
     Sheet.closeAll(true);choose(b);UI.render();savedMark()
  };
  const openPair=()=>form('補登完整經期',()=>h`
-    ${quiet('只登記已確認的兩個日期。若其中一天已有紀錄，請回到日曆單獨補上另一天。','cal')}
+    ${quiet('若已有一天的紀錄，請從日曆補另一天','cal')}
     ${group(input('since','實際開始日',state.d<=today()?state.d:'','date',{max:today(),req:true}),
        input('through','實際結束日','','date',{max:today(),req:true}))}
     <p class="tdPair" aria-live="polite"></p>
@@ -228,7 +228,7 @@ window.BluuTide=(()=>{
         ${input('q','包含文字',s.q,'search',{ph:'項目、感受或私人備註'})}
         ${select('category','紀錄類別',[['','全部類別'],...K.uniq([...names,...read().map(x=>x.tag)])],s.category)}
         ${group(input('a','從',s.a,'date'),input('b','到',s.b,'date'))}
-        ${quiet('搜尋條件只保留在這次畫面裡。離開月汐或鎖定後會清除。','lock')}`,(v,f,o)=>{
+        ${quiet('離開月汐或上鎖時清除搜尋','lock')}`,(v,f,o)=>{
            if(!C.active(o,key)||s!==state)return;
            if(v.a&&!T.date(v.a)||v.b&&!T.date(v.b)||v.a&&v.b&&v.a>v.b)throw Error('請核對搜尋日期。');
            Object.assign(s,{view:'log',q:values(v.q,120),a:v.a,b:v.b,category:v.category,n:20});

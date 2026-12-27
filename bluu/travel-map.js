@@ -161,16 +161,16 @@
     ${s.map==='day'?daysBar(p):''}
     <div class="trAtlas"><div>
     ${frame(p,d)}
-    ${quiet('虛線只表示順序。拖曳、捏合或按縮放鍵，輕點空白處可新增圖釘。','tripMap')}
+    ${quiet('點空白處加圖釘，虛線只表示順序','tripMap')}
     ${row(btn('trPlace','加圖釘','sm','plus'),btn('trLocalCity','離線地名','s sm','pin'),icoBtn('trRouteOut','globe','查交通與路線'))}
     ${focused?jump(markPage(p,focused),J.code(focused.kind),focused.n,focused.address||[focused.lat,focused.lng].join(' , ')):''}
     </div><section>
      ${head2('圖上地點','trAbout','資料來源')}
      ${a.length?h`<div class="trPinList">${a.map((x,i)=>h`<div class="trPin">
        <button data-a="trLocate:${i}"><i style="background:${x.tone}">${x.icon||x.index}</i>
-       <span><b>${x.n}</b><small>${[x.d?day(x.d):'',x.t,x.kind,x.address].filter(Boolean).join(' · ')}</small></span></button>
+       <span><b>${x.n}</b><small>${[x.d?day(x.d):'',x.t,x.kind,x.address].filter(Boolean).map((v,i)=>h`${i?' · ':''}<span>${v}</span>`)}</small></span></button>
        ${icoBtn(markPage(p,x),'right','查看'+x.n)}
-       </div>`)}</div>`:quiet('還沒有這類座標。你可以手動加入，或用離線城市中心作為起點。')}
+       </div>`)}</div>`:quiet('尚無座標，可手動加入或選離線城市')}
      ${s.map==='day'&&missing.length?h`${head2('待標記')}${missing.map(x=>jump('trPinGo:'+x.id,'pin',x.n,'加入座標或選擇地圖點位'))}`:''}
      ${jump('trNearby','globe','附近與交通','查詢車站、公共設施與交通資訊')}
     </section></div>`
@@ -271,7 +271,7 @@
   const b=board;
   if(b.here){b.here=null;b.cam=null;b.paint();return toast('已清除這次位置')}
   if(!navigator.geolocation||!window.isSecureContext)return toast('這個環境沒有定位權限，可自行標記地點。');
-  ask2('在地圖上顯示目前位置？','由裝置取得一次概略座標，定位服務可能會連線。只留在這個畫面，不寫入手帳或分享。再次點擊定位可清除。','單次定位',()=>{
+  ask2('在地圖上顯示目前位置？','單次定位可能連線，不儲存或分享','單次定位',()=>{
    if(!b.cv.isConnected)return;
    navigator.geolocation.getCurrentPosition(r=>{
      if(board!==b||!b.cv.isConnected)return;
@@ -331,7 +331,7 @@
   return h`${y?h`<h3>${x.n} → ${y.n}</h3>${link(path(x,y,'transit'),'大眾運輸') }${link(path(x,y,'walking'),'步行路線')}${link(path(x,y,'driving'),'開車路線')}`:''}
     ${link(query(strPoint(y||x)),'Google 地圖 · '+(y||x).n)}
     ${valid(y||x)?link(osm(y||x),'OpenStreetMap · 街道圖'):''}
-    ${quiet('點連結才會開啟外部地圖，並傳送上面選取的地點或座標。布嚕不附上目前位置。','globe')}`
+    ${quiet('開外部地圖只傳所選地點，不傳目前位置','globe')}`
  }
  ACTS.trPlaceOpen=id=>{const x=item(work(),'places',id);if(x)Sheet.open({title:x.n,body:()=>journey(x)})};
  ACTS.trRouteOut=()=>{
@@ -344,7 +344,7 @@
  ACTS.trNearby=()=>{
   const p=work(),city=T.cityAt(p,current(p));
   Sheet.open({title:'附近與交通',body:()=>h`
-   ${quiet('依 '+city.name+' 搜尋。由外部地圖查詢最新資訊，沒有使用裝置定位。')}
+   ${quiet('依 '+city.name+' 搜尋，外部地圖不附本機定位')}
    ${['地鐵出口','巴士站','公共廁所','飲水機','便利商店','行李寄放','免費 Wi-Fi','自助洗衣','充電站','無障礙出入口','旅客服務中心'].map(s=>link(query(city.name+' '+s),s))}
    ${A.ref(city,'Train')?link(A.ref(city,'Train')[1],A.ref(city,'Train')[0]):''}`})
  };

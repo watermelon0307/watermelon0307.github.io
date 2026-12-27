@@ -234,7 +234,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
    this.setup();const e=this.displayItem;
    return h`<div class="camTop">${icoBtn('bookReturn','left','返回收藏冊')}${this.edited.coat&&!Life.noGL&&['coat','wear','looks','closet'].includes(e.cat)?shelfTab('quickCloth',this.garment?'穿回布嚕身上':'單看衣服',this.garment,this.garment?'paw':'shirt'):h`<span id="bookCameraNote">${Life.noGL?'靜態預覽':'滑動旋轉 · 雙指縮放'}</span>`}
    ${UI.sub==='view'?h`<button class="ico bookLike" data-a="bookHeart:${e.id}" aria-pressed="${String(this.fav.has(e.id))}" aria-label="加入最愛">${ic('heart')}</button>`:icoBtn('bookPrefs','tune','收藏設定')}</div>
-   ${Life.noGL?h`<div class="flatToy">${toyImg(e.art,e.name)}<small>此裝置不支援 WebGL 2，僅提供圖鑑圖片。</small></div>`:h`<select id="bookWrist" aria-label="跟隨布嚕的袖口" hidden>
+   ${Life.noGL?h`<div class="flatToy">${toyImg(e.art,e.name)}<small>這台裝置只顯示圖鑑圖片</small></div>`:h`<select id="bookWrist" aria-label="跟隨布嚕的袖口" hidden>
     <option value="both">兩袖</option><option value="left">左袖</option><option value="right">右袖</option>
    </select><div class="camBottom"><div class="camView">${[[0,'正面'],[90,'側面'],[180,'背面']].map(([v,n])=>h`<button data-a="bookAngle:${v}">${n}</button>`)}
     <button data-a="bookCuffs" aria-label="袖口近看" hidden>袖口</button>
@@ -303,7 +303,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
     ${e.cat==='looks'?h`<div class="lookExtras">${shelfTitle('搭配動作','bookCue','台詞試聽')}<div class="motionLine">${matches.map(id=>h`<button data-a="runBook:${id}">${toyImg('move_'+id)}<small>${CLIPS[id].n}</small></button>`)}</div></div>`:''}
     ${e.cat==='emo'?btn('bookEmote','在小屋使用表情','','paw'):''}
     ${e.cat==='sound'&&!e.speech?h`<p class="bookDesc">${Snd.on?'輕觸聲音預覽，即可試聽。':'小屋音效已關閉。'}${Snd.on?'':btn('mute','開啟音效','s sm','voice')}</p>`:''}
-    ${e.speech?h`<p class="bookDesc">晚安台詞使用裝置中文朗讀。開啟安靜模式時只顯示字幕。</p>`:''}
+    ${e.speech?h`<p class="bookDesc">使用本機中文朗讀，安靜模式只顯示字幕</p>`:''}
     ${display?this.scenePanel(e):''}
     ${e.ingredient||e.theater?TableToys.detail(e):''}
     ${e.model?h`<section class="bookSection">
@@ -312,7 +312,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
         ${e.piece&&this.shortcuts[e.piece]?btn('bookShortcut',this.shortcuts[e.piece][0],'s','right'):e.ingredient||e.theater?btn('bookKitchen',e.ingredient?'看食材大全':'看料理劇場','s',e.ingredient?'book':'pot'):e.cat==='food'?btn('bookRecipe','相關食譜','s','pot'):e.cat==='ingredient'?btn('go:kitchen:fridge','打開冰箱','s','right'):''}
       </div></section>`:''}
     ${e.course?btn('goCourseBook','查看完整課程','','move'):''}
-    ${e.cat==='move'?h`<p class="bookDesc">${e.label}動作。播放、循環和拍照都不會新增健康紀錄。</p>`:''}
+    ${e.cat==='move'?h`<p class="bookDesc">${e.label}動作。預覽不會留下健康紀錄</p>`:''}
     ${e.friend?h`<div class="bookPair">${btn('bookShot','和芝芝合照','','camera')}${btn('bookView:chizhi','芝芝模型','s','paw')}</div>`:''}
     ${!clipControl&& !Life.noGL&&!e.speech?btn('bookShare','分享照片','s','share'):''}
     <div class="moreShelf">${shelfTitle(e.cat==='looks'?'更多造型':'同系列收藏','books:'+(e.cat==='looks'?'looks':'set-'+e.set))}
@@ -337,7 +337,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
      <div class="itemCaption"><span>BLUU DRESSING ROOM</span><button data-a="bookRestore">${ic('rewind')} 重設</button></div>
      <div class="itemName"><h1>布嚕衣帽間</h1>${btn('bookSaveLook','儲存搭配','s sm','plus')}</div>
      <div class="shelfRail closetNav">${keys.map(k=>shelfTab('bookCategory:'+k,({looks:'造型',saved:'我的搭配'})[k]||BluuBook.parts[k],k===t))}</div>
-     ${t==='saved'?h`<div class="outfitSaved">${sets.length?sets.map(rec=>h`<div><button data-a="trySaved:${rec.id}">${rec.ph?pimg(rec.ph,rec.name):toyImg('look_classic')}<span>${rec.name}</span></button>${icoBtn('delLook:'+rec.id,'trash','刪除搭配')}</div>`):h`<p class="bookDesc">試穿喜歡的衣服後，按「儲存搭配」就能放在這裡。</p>`}</div>`:
+     ${t==='saved'?h`<div class="outfitSaved">${sets.length?sets.map(rec=>h`<div><button data-a="trySaved:${rec.id}">${rec.ph?pimg(rec.ph,rec.name):toyImg('look_classic')}<span>${rec.name}</span></button>${icoBtn('delLook:'+rec.id,'trash','刪除搭配')}</div>`):h`<p class="bookDesc">試穿後點「儲存搭配」</p>`}</div>`:
      h`<div class="rackGrid">${t==='looks'?'':h`<button data-a="tryOn:none" aria-pressed="${String(!w[t])}">${ic('x')}<span>取下</span></button>`}
       ${entries.map(x=>h`<button data-a="tryOn:${x.id}" style="--tint:${BluuBook.sets[x.set][3]}" aria-pressed="${String(value===(t==='looks'?x.id:x.wear[t]))}">${toyImg(x.art)}<span>${x.name}</span></button>`)}
      </div>`}
@@ -550,7 +550,7 @@ ACTS.bookSky=k=>{Album.weather=k;if(Album.live)W.weather=k;UI.render()};
 ACTS.bookPlace=()=>{
  const e=Album.view;if(e.piece){Album.applyRoom(e.area);return}
  const map=DB.pref('ribbons2',{});
- Sheet.open({title:'擺放到小屋',body:()=>h`<div class="placement"><p class="note">每間房有一個小擺飾的位置。換下來的物件仍會留在收藏冊。</p>
+ Sheet.open({title:'擺放到小屋',body:()=>h`<div class="placement"><p class="note">每間房放一件擺飾，換下後仍保留</p>
  ${ROOMS.filter(([key])=>key!=='park').map(([key,n])=>h`<button data-a="bookPosition:${key}">${toyImg('zone_'+key)}
   <b>${n}<small>${TableToys.placedLabel(map[key])}</small></b>${ic(map[key]===TableToys.model(e,Album.study)?'check':'right')}</button>`)}
  ${Object.values(map).some(slot=>TableToys.placedKey(slot)===e.id)?btn('bookPosition:none','從小屋收起','s'):''}</div>`})

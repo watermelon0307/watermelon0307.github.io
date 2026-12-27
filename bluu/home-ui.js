@@ -181,9 +181,9 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
  };
  function roomView(){
    const p=summary('room');
-   if(!p.rooms.length)return K.empty('hmRoom','讓布嚕畫出你的房間','先記下物品、房間和家具，地圖會依登記的資料建立。','hmNew:item','新增物品');
+   if(!p.rooms.length)return K.empty('hmRoom','讓布嚕畫出你的房間','登記物品和位置，建立收納地圖','hmNew:item','新增物品');
    return h`${K.label('目前房間',h`<select class="in" data-c="hmRoomFilter">${K.opts(p.rooms,p.room)}</select>`)}
-    <p class="hmCaption">點選家具查看內容。編號對應下方清單，位置是收納示意。</p>
+    <p class="hmCaption">點家具查看物品，編號對應清單</p>
     <div class="hmPlaces">${p.slice.map((u,i)=>h`<button data-a="hmPlace:${u.id}" aria-pressed="${p.focus===u}"><b>${i+1}</b><span>${u.n}<small>${u.items.length} 件 · ${u.boxes.length} 箱</small></span></button>`)}</div>
     ${paginate(p)}
     ${p.focus?h`${head2(p.focus.n,'hmNewFor','加入這裡')}<section class="hmStack">
@@ -260,8 +260,8 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
     ${jump('go:storage:size','hmRuler','我的尺寸庫','單位換算與 3D 比對')}
     ${jump('hmExport','paper','匯出資料','選擇要匯出的類別')}
     ${alerts()}
-    ${quiet('收納資料與照片保存在這台裝置。需要移轉時，請匯出加密備份。','lock')}`});
- ACTS.hmExport=()=>Sheet.open({title:'匯出收納明細',body:()=>h`${quiet('匯出的 CSV 可直接開啟，含物品和位置等資料，請妥善保存。')}
+    ${quiet('資料只在本機，換裝置前請加密備份','lock')}`});
+ ACTS.hmExport=()=>Sheet.open({title:'匯出收納明細',body:()=>h`${quiet('CSV 含物品和位置，檔案未加密')}
     ${['item','box','date','size','stock','shop'].map(k=>jump('hmCSV:'+k,slots[subOf(k)][4],slots[subOf(k)][1],all(k).length+' 筆'))}
     ${jump('backup','lock','整份布嚕備份','可加密並包含本機相片')}`});
  ACTS.hmCSV=k=>{

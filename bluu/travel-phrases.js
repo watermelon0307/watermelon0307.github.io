@@ -6,7 +6,7 @@ const src=`
 #日常
 你好。|Hello.|こんにちは。|안녕하세요.
 謝謝你的幫忙。|Thank you for your help.|助けてくださってありがとうございます。|도와주셔서 감사합니다.
-不好意思，請問一下。|Excuse me, may I ask you something?|すみません、ちょっとお伺いしてもいいですか。|실례지만, 한 가지 여쭤봐도 될까요?
+不好意思，請問一下。|Excuse me, may I ask you something?|すみません、少しよろしいですか。|실례지만, 한 가지 여쭤봐도 될까요?
 可以說慢一點嗎？|Could you speak more slowly, please?|もう少しゆっくり話していただけますか。|조금 더 천천히 말씀해 주시겠어요?
 可以寫下來嗎？|Could you write that down, please?|書いていただけますか。|적어 주시겠어요?
 可以在這裡等一下嗎？|May I wait here for a moment?|ここで少し待ってもいいですか。|여기서 잠깐 기다려도 될까요?

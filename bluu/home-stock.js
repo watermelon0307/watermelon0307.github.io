@@ -72,7 +72,7 @@
     const st=scope('stock');Object.assign(st,{filter:'',focus:'',category:'',q:n,page:0});
     UI.go('storage','stock')
  };
- ACTS.hmBrands=()=>Sheet.open({title:'收藏的品牌',body:()=>h`${all('brand').length?brands():quiet('在用品或保養品的編輯畫面，可以把品牌加進收藏。','star')}${btn('hmBrandAdd','加入品牌','sm s','plus')}`});
+ ACTS.hmBrands=()=>Sheet.open({title:'收藏的品牌',body:()=>h`${all('brand').length?brands():quiet('編輯用品或保養品時可收藏品牌','star')}${btn('hmBrandAdd','加入品牌','sm s','plus')}`});
  ACTS.hmBrandAdd=()=>K.form('加入品牌',()=>input('n','品牌名稱','','text',{req:true}),v=>{
     const n=K.ensure(v.n);if(known(n))throw Error('品牌已在收藏裡。');put('brand',{n});result('已收藏品牌')
  });
@@ -93,7 +93,7 @@
      ${btn('go:storage:shopping','採買 '+q,'sm s','pantryBag')}
      ${btn('hmBrands','品牌','sm s','star')}</div>
      ${head2('用品 · '+p.total,'hmCosts','購買紀錄')}
-     ${U.block(p,'stock',stock.length?U.filterEmpty():empty('hmRack','這一櫃留給日常用品','牙刷、面紙、洗髮精都可以分批登記。點選空格就能新增。','hmNew:stock','新增用品'))}
+     ${U.block(p,'stock',stock.length?U.filterEmpty():empty('hmRack','這一櫃留給日常用品','點空格新增，用品可分批登記','hmNew:stock','新增用品'))}
      ${row(btn('hmAddNeed','整理補充清單','s sm','pantryBag'),btn('hmShelfDate','查看效期','s sm','hmDue'))}`
    }
  };
@@ -117,7 +117,7 @@
      ${U.picker(x,D.refill)}
      ${details('開封、替換與保存期限',expFields(x),!!(x.open||x.exp||x.next||x.pao))}
      ${details('品牌與購買紀錄',h`${brandFields(x)}${costFields(first||x)}
-      ${old&&x.purchases?.length>1?quiet('此處只編輯初次購買的金額與日期。其餘紀錄分開保留。'):''}`,!!from)}
+      ${old&&x.purchases?.length>1?quiet('只改首次購買日期與金額'):''}`,!!from)}
      ${details('位置、照片與包裝條碼',h`${input('place','存放位置',x.place)}${selectItem(x)}
        ${U.codeField(x)}${K.filePick(old?.ph,'ph','用品照片')}`)}
      ${area('note','備註',x.note)}
@@ -185,7 +185,7 @@
    if(!add&&!x.q)return toast('目前的數量已經是零。');
    K.form(add?'補充同一批用品':'記下用量',()=>h`${quiet(x.n+' · 目前 '+toQty(x),'hmRack')}
       ${num('q',(add?'新增數量':'本次使用')+'（'+x.unit+'）',Math.min(1,x.q||1),{step:.001,min:.001,max:add?1e9:x.q,req:true})}
-      ${add?h`${costFields({bought:today(),cur:x.cur})}${quiet('沿用這批的效期與開封日。期限不同時，請登記新批次。') }`:''}
+      ${add?h`${costFields({bought:today(),cur:x.cur})}${quiet('沿用效期與開封日，日期不同請另建一批') }`:''}
       ${input('why','備註')}`,v=>{
          const delta=K.amount(v.q,add?1e9:x.q,.001),q=nfmt(x.q+(add?delta:-delta));
          const purchases=[...x.purchases||[]];
@@ -237,7 +237,7 @@
    const list=all('shop').filter(x=>matches(st.q,x.n,x.brand,x.spec)&&x.done===(st.filter==='done'));
    return h`${U.tabs([['','待買'],['done','已購買']],st.filter,'hmFilter')}
       ${list.length?h`<div class="hmStack">${list.map(x=>entry('shop',x,{desc:text(x.brand,x.spec,toQty(x))}))}</div>`:
-        empty('pantryBag',st.filter==='done'?'還沒有購買紀錄':'清單目前是空的','把需要補充的用品加入採買，買回來再確認入櫃。','hmNew:shop','新增用品')}
+        empty('pantryBag',st.filter==='done'?'還沒有購買紀錄':'清單目前是空的','先加入採買，買回來再入櫃','hmNew:shop','新增用品')}
       ${row(btn('hmAddNeed','查看待補充','s sm','hmRack'),btn('hmBrands','品牌收藏','s sm','star'))}`
  }};
  Object.assign(U,{coins,packUnits,nfmt,money,toQty,known,costFields,costs,expFields,expiry,expiryView,brandFields,brandOp,qtyFields,purchased})

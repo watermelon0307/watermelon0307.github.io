@@ -6,7 +6,7 @@
  const {scope,entry,result,save,attempt,openers,editors,addons,history,trash,pics,line,details,detailTop,editFoot,selectItem,renderers,view}=U;
  ACTS.hmQR=(k,id)=>{
     const x=get(k,id);
-    if(x&&['box','stock','item'].includes(k))C.qr(H.uuid(k,x),text(x.code,x.n),'這張標籤只含本機識別碼。下載後可自行列印並貼在收納箱或物品上。','BLUU-'+k+'-'+id)
+    if(x&&['box','stock','item'].includes(k))C.qr(H.uuid(k,x),text(x.code,x.n),'標籤只含本機編號，下載後可列印','BLUU-'+k+'-'+id)
  };
  function lookup(code){
     const found=H.resolve(String(code||'').trim());
@@ -17,7 +17,7 @@
  ACTS.hmLocate=ACTS.hmReader=()=>K.form('讀取物品標籤',()=>h`
     ${row(btn('hmScan','掃描 QR 標籤','s sm','scan'),btn('hmScan:bar','掃描商品條碼','s sm','scan'),window.NDEFReader?btn('hmNfc','感應 NFC','s sm','hmTag'):'')}
     ${input('code','或輸入箱號、自訂編號或條碼','','text',{maxlength:112,req:true})}
-    ${quiet('每件物品、用品與收納箱都可以建立 QR 標籤。只查詢這台裝置的資料。'+(window.NDEFReader?'':'這個瀏覽器不支援 Web NFC。'),'lock')}`,v=>{
+    ${quiet('物品或箱子可建 QR 標籤，只查本機'+(window.NDEFReader?'':'這個瀏覽器不支援 Web NFC。'),'lock')}`,v=>{
       const s=K.ensure(v.code,'請填寫編號。');if(!H.resolve(s).length)throw Error('找不到本機紀錄，請確認編號。');
       Sheet.close();lookup(s)
  },{protected:true,button:'查找物品',icon:'search'});
@@ -28,7 +28,7 @@
     if(write&&!item)return;
     const ctrl=new AbortController(),{signal}=ctrl;
     const dlg={title:write?'寫入 NFC 標籤':'讀取 NFC 標籤',protected:true,
-      body:()=>h`${item?detailTop(k,item):''}${quiet(write?'請靠近一張空白、可寫入的標籤。只寫入物品編號，不覆寫已有資料的標籤。':'靠近貼有布嚕標籤的物品，讀取後會停止感應。','hmTag')}
+      body:()=>h`${item?detailTop(k,item):''}${quiet(write?'請靠近空白標籤，只寫入物品編號':'靠近布嚕標籤，讀取後自動停止','hmTag')}
         <p role="status" id="hmNfcMsg"></p>`,
       foot:()=>btn('hmNfcStart',write?'確認寫入空白標籤':'開始感應','wide','hmTag'),
       async run(){
@@ -54,7 +54,7 @@
           };
           await reader.scan({signal})
         }
-       }catch{dlg.busy=false;msg('無法使用這張標籤。請檢查權限、NFC 支援及標籤內容。')}
+       }catch{dlg.busy=false;msg('請核對 NFC 權限和標籤內容')}
       },
       onClose(){ctrl.abort();document.removeEventListener('visibilitychange',hidden)}
     };
@@ -75,7 +75,7 @@
      ${select('kind','分類',T.packGroups,cat)}
      ${group(select('bin','箱子',p.bins.map(a=>[a.id,a.n])),select('who','負責人',BluuJournal.who(p),p.members[0].id))}
      ${input('place','箱內分區')}
-     ${quiet('只新增表單所列內容，不附上居家位置、個人備註或照片。打包和回程須另外確認。','lock')}`,v=>{
+     ${quiet('只加表單項目，不帶住家位置、備註與照片','lock')}`,v=>{
         const next=T.copy(p);
         next.pack.push({id:uid('i'),n:K.ensure(v.n),q:+v.q,g:+v.g,kind:v.kind,bin:v.bin,who:v.who,place:values(v.place),keep:true,done:false,back:false,note:'',photo:''});
         const ok=T.commit(next);

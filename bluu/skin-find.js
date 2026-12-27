@@ -7,19 +7,19 @@
  const {state,view,route,action,record,get,products,kindOf,designOf,done,reset,choose,focus,dates,fields,allRows,guard,page,actionIcon,guide}=B;
  const cite={public:'Open Beauty Facts 貢獻者',odbl:'ODbL 1.0',dbcl:'https://opendatacommons.org/licenses/dbcl/1-0/',eu:'© European Union, 2025'};
  const caption=product=>h`<footer class="skCite">
-   ${product?h`${link(L.obf,cite.public)} · ${link(L.licence,cite.odbl)}`:link(L.eu,cite.eu+' · OJ L 2025/1175')}<button data-a="skSources">來源與版本</button>
+   ${product?h`${link(L.obf,'Open Beauty Facts')} · ${link(L.licence,cite.odbl)}`:link(L.eu,cite.eu+' · OJ L 2025/1175')}<button data-a="skSources">來源與版本</button>
  </footer>`;
  ACTS.skSources=()=>Sheet.open({title:'查詢資料與授權',body:()=>h`
    <article class="skRead"><h3>化妝品標示名稱</h3>
-    <p>${cite.eu} · OJ L 2025/1175 · ${L.I.date}。收錄附件的 ${fmt(L.I.count)} 個編號，整理空格、合併同名搜尋結果並保留原編號。正式內容以 EUR-Lex 為準。</p>
+    <p>${cite.eu}</p><p>OJ L 2025/1175</p><p>${L.I.date} 更新</p><p>收錄 ${fmt(L.I.count)} 個編號</p><p>以 EUR-Lex 為準</p>
     ${link(L.eu,'查看決定全文與附表')} ${link(L.cosing,'歐盟委員會 · CosIng')}
-    <p>${L.terms.length} 項中文別名與用途是布嚕編輯的查閱筆記。收錄不等於獲准使用，亦無法判斷濃度、配方安全性或適用對象。</p>
+    <p>中文筆記 ${L.terms.length} 項</p><p>收錄不代表核准或適用</p>
     ${btn('skData:inci','下載名稱資料','sm s','download')}
    </article>
    <article class="skRead"><h3>產品與成分標示</h3>
     <p>${link(L.obf,'Open Beauty Facts')} contributors · ${link(L.licence,cite.odbl)} · ${link(cite.dbcl,'Contents DbCL 1.0')}</p>
-    <p>${L.P.date} 資料快照。從公開資料依商品名稱、品牌和條碼格式等篩選 ${fmt(L.P.count)} 筆，其中 ${fmt(L.P.ingredients)} 筆附成分原文。產品類別由文字規則推測，插圖只代表包裝類型。</p>
-    <p>資料由社群編寫，可能有缺漏、誤植或地區與版本差異。以手邊的包裝為準。獨立的產品資料庫依原授權開放，不含個人紀錄。</p>
+    <p>${L.P.date} 資料快照</p><p>產品 ${fmt(L.P.count)} 筆</p><p>其中 ${fmt(L.P.ingredients)} 筆附成分</p>
+    <p>社群資料可能有版本差異，請核對實品</p>
     ${link(L.P.source,'原始資料集')}
     ${btn('skData:obf','下載開放產品資料','sm s','download')}
    </article>`});
@@ -37,8 +37,8 @@
  const official=t=>h`<article class="skRead"><small>EU 2025/1175 · ${footNo(t)}</small>
     <h2>${t.name}</h2>
     ${t.zh?h`<p>${text(t.zh,...t.alias)}</p>${tag(t.use)}<p>${L.editor[t.use]}</p>`:
-      quiet('這項名稱已收錄，尚未編寫中文用途。可在 CosIng 查詢完整原名。')}
-    ${quiet('配方中的實際用途會隨產品而異。收錄名稱不等於核准使用。','info')}
+      quiet('尚無中文用途，可查 CosIng')}
+    ${quiet('各配方用途不同，收錄不表示核准使用','info')}
     ${link(L.cosing,'CosIng 查詢說明')}
     ${caption(false)}</article>`;
  ACTS.skTerm=i=>{
@@ -55,10 +55,10 @@
  const labelled=(label)=>{
    const rows=L.parse(label),n=rows.filter(y=>y.t).length;
    return h`<div class="skLabel">
-    ${quiet('對上 '+n+' 段名稱，另有 '+(rows.length-n)+' 段請核對。括號、複合原料或不同語言可能影響結果。','info')}
+    ${quiet('對上 '+n+' 段名稱，另有 '+(rows.length-n)+' 段待核對，括號或語言可能影響辨識','info')}
     ${rows.map(r=>r.t?h`<button data-a="skTerm:${r.t.i}"><span>${r.raw}<small>${r.t.zh?text(r.t.zh,r.t.use):footNo(r.t)}</small></span>${ic('right')}</button>`:
         h`<div><span>${r.raw}<small>尚未對上名稱</small></span></div>`)}
-    ${rows.length>=420?quiet('一次預覽前 420 段，可把剩餘的內容分開查詢。'):''}
+    ${rows.length>=420?quiet('先預覽 420 段，其餘可分開查詢'):''}
     ${caption(false)}</div>`
  };
  const showLabel=label=>{
@@ -68,16 +68,16 @@
  ACTS.skLabel=id=>showLabel(get(id)?.inci);
  ACTS.skParseForm=()=>showLabel($('#modal form')?.elements.inci?.value);
  const entryText=(content='',callback=showLabel)=>form('核對包裝成分',()=>h`
-    ${area('inci','成分原文',content,'例　Aqua, Glycerin, Sodium Hyaluronate',10000,8,true)}
+    ${area('inci','成分原文',content,'例　Aqua, Glycerin',10000,8,true)}
     ${row(btn('skPaste','從相片或檔案讀取','s sm','scan'))}
-    ${quiet('按包裝原文輸入，以逗號、分號或換行分開。對照只在這台裝置進行。')}`,v=>callback(v.inci),{button:'逐項核對',protected:true,icon:'book'});
+    ${quiet('貼上包裝原文，用逗號、分號或換行分隔')}`,v=>callback(v.inci),{button:'逐項核對',protected:true,icon:'book'});
  ACTS.skPaste=()=>{
     const target=$('#modal form')?.elements.inci;
     if(!target)return;
     BluuReader.pickText(s=>{
        if(!target.isConnected)return;
        const apply=()=>{if(!target.isConnected)return;target.value=s;target.focus()};
-       if(target.value.trim())ask2('換成核對過的內容？','取代這份草稿目前的成分原文。產品還不會儲存。','取代',apply);else apply()
+       if(target.value.trim())ask2('換成核對過的內容？','替換草稿成分，尚未儲存產品','取代',apply);else apply()
     },{limit:10000,title:'辨識包裝成分',button:'帶入草稿'})
  };
  ACTS.skEnter=()=>entryText();
@@ -103,7 +103,7 @@
     const index=state[k]=clamp(state[k]||0,0,Math.max(0,Math.ceil(rows.length/size)-1)),sample=rows.slice(index*size,(index+1)*size);
     return h`<div class="skCount"><small aria-live="polite">${fmt(rows.length)} ${product?'筆產品':'個名稱'}</small>${pager(kind,index,rows.length,size,true)}</div>
        ${sample.length?h`<section class="skGrid">${sample.map(product?pack:term)}</section>${pager(kind,index,rows.length,size)}`:
-        empty('search',product?'查不到相符的產品':'目前沒有這個名稱',product?'試用原文品牌、其他拼法或條碼。也可以自己登記一件。':'請對照包裝原文、換一個關鍵字或切換用途。',product?'skProduct':'skClear:inci',product?'自己登記':'清除搜尋')}`
+        empty('search',product?'查不到相符的產品':'目前沒有這個名稱',product?'請換品牌原文、條碼或手動登記':'請對照包裝原文、換一個關鍵字或切換用途。',product?'skProduct':'skClear:inci',product?'自己登記':'清除搜尋')}`
  }
  let timer;
  function refresh(kind,delay=0,scroll=false){
@@ -135,13 +135,13 @@
     UI.render()
  };
  view.inci=()=>h`<section class="skFind">
-    <div class="skIntro"><h2>讀懂瓶上的字</h2><p>查英文標示、常見中文別名，或貼上整份成分表。</p>
+    <div class="skIntro"><h2>讀懂瓶上的字</h2><p>查中英文名稱，或貼上成分表</p>
       ${row(btn('skEnter','逐項看成分','sm','book'),btn('skRead','讀標示','s sm','scan'),btn('skClear:inci','重設','g sm','undo'))}</div>
     <div class="skBar">${input('inc','成分或附表編號',state.inc,'search',{ph:'甘油、Glycerin、Aqua…',input:'skSearch:inc',maxlength:190})}
        ${select('use','編輯筆記',[['','所有名稱'],...Object.keys(L.editor)],state.use,'skSearch:use')}</div>
     ${caption(false)}<div id="skResult">${result('inci')}</div></section>`;
  view.find=()=>h`<section class="skFind">
-    <div class="skIntro"><h2>手邊的瓶瓶罐罐</h2><p>用條碼、原文品名或品牌找產品。類別和社群資料可能有誤，請核對手邊包裝。</p>
+    <div class="skIntro"><h2>手邊的瓶瓶罐罐</h2><p>查條碼、品名或品牌，請核對包裝</p>
       ${row(btn('skScan','掃條碼','sm','scan'),btn('skRead','讀標示','s sm','paper'),btn('skProduct','自行登記','s sm','plus'))}</div>
     <div class="skBar">
       ${input('term','品名、品牌或條碼',state.term,'search',{ph:'例如　CeraVe',input:'skSearch:term',maxlength:140})}
@@ -149,7 +149,7 @@
       ${input('ingredient','成分原文包含',state.ingredient,'search',{ph:'例如　甘油',input:'skSearch:ingredient',maxlength:520})}
       <div>${check('has','附成分文字',state.has,'1','skSearch:has')}${btn('skClear:find','重設','g sm','undo')}</div>
     </div>
-    <p class="hmCaption">成分按文字片段搜尋。看不見某項標示時，請直接核對包裝，無法用這份清單排除過敏原。</p>
+    <p class="hmCaption">文字搜尋無法排除過敏原，請核對包裝</p>
     ${caption(true)}<div id="skResult">${result('find')}</div></section>`;
  const data=i=>L.catalog()[+i];
  const seed=x=>({n:x.n,brand:x.brand,spec:x.spec,barcode:x.barcode,kind:x.kind,inci:x.inci,design:designOf(x.kind),src:'obf'});
@@ -158,10 +158,10 @@
     Sheet.open({title:'核對產品資料',body:()=>h`
       <article class="skRead">${pack(x,true)}
        <dl>${line('商品條碼',x.barcode)}${line('資料更新',x.modified)}${line('包裝規格',x.spec)}${line('類別推測',x.kind)}</dl>
-       ${x.inci?h`<p class="skPara">${x.inci}</p>${btn('skCheckLabel:'+i,'逐項看成分','sm s','book')}`:quiet('資料集沒有附上成分文字，入櫃時可自行補上。','paper')}
-       ${quiet('請對照實品的品牌、版本與條碼。入櫃前可以修改。')}
+       ${x.inci?h`<p class="skPara">${x.inci}</p>${btn('skCheckLabel:'+i,'逐項看成分','sm s','book')}`:quiet('缺少成分原文，入櫃時可補上','paper')}
+       ${quiet('請核對品牌、版本與條碼，入櫃前可改')}
        ${caption(true)}
-       ${link(L.obf+'/product/'+x.barcode,'在 Open Beauty Facts 核對')}
+       ${link(L.obf+'/product/'+x.barcode,'查看原始資料')}
       </article>`,foot:()=>h`${btn('skPutWish:'+i,'願望清單','s','heart')}${btn('skTake:'+i,'核對入櫃','wide','hmRack')}`})
  };
  ACTS.skCheckLabel=i=>showLabel(data(i)?.inci);
@@ -183,8 +183,8 @@
       ${code?quiet('掃描結果　'+code,'scan'):''}
       ${stock.length?h`${head2('已有的用品')}${stock.map(x=>B.isBeauty(x)?B.display(x):entry('stock',x))}`:''}
       ${head2('社群資料庫')}
-      ${candidates.length?h`${quiet('請核對品牌、名稱、包裝與成分。相符結果只作為新增草稿。')}${candidates.map(pack)}${caption(true)}`:
-        quiet('查不到相符的產品。可手動登記，或換一個關鍵字找找。')}
+      ${candidates.length?h`${quiet('請核對實品，結果只作草稿')}${candidates.map(pack)}${caption(true)}`:
+        quiet('查無產品，可換關鍵字或手動新增')}
       ${!code?h`${btn('skReadLabel','改用成分查詢','sm s','list')}${details('核對的文字',h`<p class="skPara">${s}</p>`)}`:''}`,
       foot:()=>btn('skManual','自行登記','wide','plus'),
       manual:()=>B.productForm(null,code?{barcode:code}:{n:values(s.split(/[\r\n]/)[0],110)}),

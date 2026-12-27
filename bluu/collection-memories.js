@@ -12,7 +12,7 @@ Object.assign(Album,{
    <div class="photoHead"><span>${album.length} 張照片</span>${btn('go:collection:closet','前往攝影棚','sm','camera')}</div>
    ${album.length?h`<div class="memoryGrid">${album.map((p,i)=>h`<button data-a="openMemory:${p.id}" style="--lean:${[-1.5,1,.4][i%3]}deg">
     ${pimg(p.ph,p.title)}<b>${p.title}</b><span>${albumStamp(p.at)}</span></button>`)}</div>`:
-   h`<div class="bookEmpty firstPhoto">${toyImg('move_trip_camera')}<h2>第一張合照</h2><p>選一套喜歡的衣服，按下相機，<br>就能把布嚕留在今天。</p>${btn('bookView:friend','和芝芝合照','s','camera')}</div>`}
+   h`<div class="bookEmpty firstPhoto">${toyImg('move_trip_camera')}<h2>第一張合照</h2><p>換好衣服，和布嚕拍張照吧</p>${btn('bookView:friend','和芝芝合照','s','camera')}</div>`}
    <div class="memoryEvents">${shelfTitle('小小回憶','books:memory','回憶圖鑑')}
    ${events.length?h`<div class="memoryGrid">${events.map(e=>h`<button data-a="bookView:${e.id}">${toyImg(e.art)}<b>${e.name}</b><span>${albumStamp(this.at(e))}</span></button>`)}</div>`:h`<div class="bookLatest">${['move_trip_letter','move_toy_rail','move_w_cake'].map(id=>this.card(BluuBook.byId.get(id),true))}</div>`}</div>
   </div>`

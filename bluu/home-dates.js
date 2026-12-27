@@ -48,7 +48,7 @@
         ${st.calendar?calendar(st,l):''}
         ${head2(st.date&&st.calendar?st.date+' · '+f.length+' 件':st.filter?'符合條件 · '+f.length:'文件 · '+f.length,count?'hmKit':'',count+' 件提醒')}
         ${f.length?h`<div class="hmStack">${f.map(lineOf)}</div>`:st.date&&st.calendar?empty('cal','這天沒有符合的期限','可以點其他日期，或新增這一天的文件。','hmNew:date','新增文件'):src.length?U.filterEmpty():empty('hmDue','重要的期限，放在一起','保固、合約、票券與證件都能設定提醒。','hmNew:date','記下期限')}
-        ${quiet('到期提醒會顯示在收納提醒中。匯出日曆檔後，請在裝置日曆確認提示時間。','bell')}`
+        ${quiet('匯入日曆後，請核對到期提醒時間','bell')}`
    }
  };
  const categories=H.docs;
@@ -59,7 +59,7 @@
  function chooseDate(a,callback){
    const list=a.dates;
    if(!list.length)return callback({...a,due:'',missing:true});
-   const o={title:'選擇正確的期限',protected:true,body:()=>h`${quiet('請對照原件。日、月順序不明的日期會列出兩種讀法。')}
+   const o={title:'選擇正確的期限',protected:true,body:()=>h`${quiet('日月不明時顯示兩種日期，請核對原件')}
       <div class="hmStack">${list.map((z,i)=>h`<button class="hmEntry" data-a="hmPickExp:${i}">
        <span><strong>${z.text}</strong><small>${text(z.format,z.context)}</small></span>${ic('right')}</button>`)}</div>`,
      foot:()=>btn('hmPickExp:-1','改為手動輸入','wide s','edit'),pick:i=>{if(Sheet.top()===o){Sheet.close();callback({...a,due:list[i]?.text||''})}}};
@@ -91,9 +91,9 @@
      ${area('tasks','辦理清單，每行一項',x.tasks?.map(v=>v.n).join('\n'),'確認續約條件\n整理要帶的文件')}
      ${selectItem({item:x.item||rel?.id})}
      ${area('note','備註',x.note)}
-     ${quiet('此處只記基本資訊。請勿填寫證號、密碼或支付資料。','lock')}`,
+     ${quiet('請勿填寫證號、密碼或付款資料','lock')}`,
       v=>{
-        const url=values(v.link,1450);if(url&&!K.validLink(url))throw Error('請使用 https:// 開頭的完整網址。');
+        const url=values(v.link,1450);if(url&&!K.validLink(url))throw Error('網址請以 https:// 開頭');
         const data={...old,n:K.ensure(v.n),cat:v.cat,org:values(v.org),design:designs[v.cat]||'folder',due:checkDate(v.due,true),notice:K.amount(v.notice,3660),clock:v.clock||'09:00',
           link:url,item:U.safeId(v.item),tasks:checklist(v.tasks,x.tasks),note:v.note};
         const out=put('date',event(data,old?'更新資料':'記下期限',old&&old.due!==data.due?old.due+' → '+data.due:data.due),old);
@@ -130,7 +130,7 @@
      ${btn('hmDateScan','讀取新的日期','sm s','scan')}
      ${area('note','辦理備註') }${x.tasks?.length?check('reset','將辦理清單重設為待辦',false):''}`,v=>{
        const d=checkDate(v.due,true),when=checkDate(v.when,true);
-       if(d<=when||d<=x.due)throw Error('新期限需晚於目前期限和辦理日期。日期更正請使用「編輯」。');
+       if(d<=when||d<=x.due)throw Error('新期限需晚於原期限和辦理日');
        const renewal={before:x.due,after:d,when,note:v.note},next={...x,due:d,closed:false,renewals:[...x.renewals||[],renewal],tasks:x.tasks.map(a=>({...a,done:v.reset?false:a.done}))};
        put('date',event(next,'續期',x.due+' → '+d),x);
        result('已保存新的期限和續期紀錄')
@@ -138,7 +138,7 @@
  };
  function exportDates(rows){
    if(!rows.length)return toast('目前沒有可匯出的期限。');
-   K.form('匯出日曆檔',()=>h`${quiet('只匯出日期和提醒，不包含號碼、網址或備註。匯入的日曆可能會同步至你的其他裝置。','lock')}
+   K.form('匯出日曆檔',()=>h`${quiet('只匯出提醒與日期，日曆可能跨裝置同步','lock')}
      ${check('hide','將所有事件名稱改為「查看文件期限」',true)}
      ${check('alert','加入提前提醒',true)}
      ${rows.map(x=>check('chosen',text(x.n,x.due),true,x.id))}`,(v,f)=>{

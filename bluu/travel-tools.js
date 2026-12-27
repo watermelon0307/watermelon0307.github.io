@@ -20,11 +20,11 @@
  const render=([n,l])=>h`<section class="trToolSection">${head2(n)}<div class="trGrid">${l.map(([a,i,m])=>h`<button data-a="${a}"><i>${ic(i)}</i>${m}</button>`)}</div></section>`;
  sub('tools','旅行工具箱','apps',p=>h`<div class="trTools">${groups(p).map(render)}</div>
    ${jump('trPlanAsk','paw','詢問布嚕','找行程、費用、行李與下一個地點')}
-   ${jump('trGuide','book','製作旅行攻略書')}${quiet('手帳會保存這趟旅行的紀錄。外部連結和即時查詢需要網路。')}`,'工具');
+   ${jump('trGuide','book','製作旅行攻略書')}${quiet('手帳可離線用，即時查詢需連網')}`,'工具');
  ACTS.trOpenTools=()=>{
    if(work())return go('tools');
    Sheet.open({title:'布嚕隨身工具',body:()=>h`<div class="trPage">${common.map(render)}
-     ${jump('go:travel','suitcase','旅行手帳','開啟一趟旅行，使用行李、交通、預約和預算等工具')}
+     ${jump('go:travel','suitcase','旅行手帳','開啟旅行，管理行李、預約和預算')}
      ${jump('trCardBook','stampMail','旅行明信片')}</div>`})
  };
  ACTS.trKitFile=k=>{const p=work();state(p).fileCategory=k;go('travelbook',p)};
@@ -43,9 +43,9 @@
     ${btn('trBin','加一只行李箱','s sm','plus')}`})
  };
  const guides=[
-  ['隨身物遺失',['在安全的地方確認最後使用地點','向場站或住宿服務台登記，保留回條','如果有付款工具或手機，透過官方管道掛失及保護帳戶','通知可信任的家人或同行者']],
-  ['旅行證件遺失',['聯絡當地警方，請對方說明報案和證明文件流程','透過政府官網確認所屬駐外機構和聯絡方式','依館處指示準備補件，向承運業者核對後續安排','如有保險，保留證明和收據並詢問理賠流程']],
-  ['醫療協助',['緊急狀況先向當地緊急服務求助','請可信任的人協助，向醫護人員出示已核對的過敏和用藥資料','必要時聯絡保險公司，保留醫療文件和費用證明']]
+  ['隨身物遺失',['在安全的地方確認最後使用地點','向場站或住宿服務台登記，保留回條','手機或付款工具遺失，請向官方掛失','通知可信任的家人或同行者']],
+  ['旅行證件遺失',['向當地警方詢問報案及證明流程','透過政府官網確認所屬駐外機構和聯絡方式','依館處指示補件，向業者核對後續安排','如有保險，保留證明和收據並詢問理賠流程']],
+  ['醫療協助',['緊急狀況先向當地緊急服務求助','找信任的人協助，向醫護出示過敏與用藥卡','保留醫療文件與收據，聯絡保險公司']]
  ];
  const helpFields=J.helpFields={alarm:'當地緊急電話',trusted:'可信任的聯絡人與電話',mission:'駐外機構與電話',insurer:'保險服務電話',clinic:'醫療協助窗口',where:'約定集合點與備用地址',note:'其他求助資訊'};
  const official=pair=>pair?link(pair[1],pair[0]):'';
@@ -55,17 +55,17 @@
   const refs=new Map([...p.cities.map(c=>A.ref(c,'safe')),A.links.mission,A.links.general,A.links.health].filter(Boolean).map(pair=>[pair[1],pair]));
   Sheet.open({title:'安全與聯絡方式',body:()=>h`
     <div class="trPaper"><small>BLUU　 /　 ${p.name}</small>
-    ${Object.keys(helpFields).some(k=>!!f[k])?h`<dl class="trInfo">${Object.entries(helpFields).filter(([k])=>f[k]).map(([k,n])=>h`<dt>${n}</dt><dd>${f[k]}</dd>`)}</dl>`:h`<p>從官方網站核對電話和求助地址，出發前抄到這張離線卡。</p>`}</div>
+    ${Object.keys(helpFields).some(k=>!!f[k])?h`<dl class="trInfo">${Object.entries(helpFields).filter(([k])=>f[k]).map(([k,n])=>h`<dt>${n}</dt><dd>${f[k]}</dd>`)}</dl>`:h`<p>核對官方電話和地址，再存入離線卡</p>`}</div>
     ${stay.map(x=>jump('trAddress:'+x.id,'lodge',x.n,x.address))}
     ${[...new Set(p.cities.map(c=>c.cc))].filter(k=>window.BluuClinicWorld.cc.includes(k)).map(k=>jump('hfDest:'+k,'book',window.BluuClinicWorld.names[k]+' · 查詢當地院所','在布嚕醫療聯絡簿離線查閱'))}
     ${jump('hfAid','hfVoice','救護電話與就醫溝通','確認目前所在地，出示當地語言的文字卡')}
-    ${jump('go:dossier:card','safePin','開啟我的緊急醫療卡','只在這台裝置開啟，內容不會加入行程或旅行攻略')}
+    ${jump('go:dossier:card','safePin','開啟我的緊急醫療卡','僅本機查看，不加入行程或攻略')}
     ${jump('trNear','pals','與家人短暫連線','雙方同意後，可隨時停止')}
     ${head2('需要幫忙時')}
     ${guides.map(([n,steps],i)=>h`<details><summary>${n}</summary>
      ${steps.map((t,k)=>check('step',t,pick(i,k),1,'trSafeTick:'+i+':'+k))}</details>`)}
     ${head2('官方資訊')}${[...refs.values()].map(official)}
-    ${quiet('請依目的地和身分確認適用的政府機關。本機可離線開啟，製作攻略書時預設不附安全卡。','safePin')}`,
+    ${quiet('請確認適用機關，攻略預設不附安全卡','safePin')}`,
     foot:()=>btn('trSafetyEdit','編輯安全卡','wide','edit')});
   function pick(i,k){return !!work()?.safeTicks?.includes('t'+i+'-'+k)}
  };
@@ -77,7 +77,7 @@
   const p=work(),x=p.safety||{};
   form('編輯安全卡',()=>h`
    ${Object.entries(helpFields).map(([k,n])=>k==='note'?area(k,n,x[k]):input(k,n,x[k]))}
-   ${quiet('這裡的文字保存在本機手帳，沒有加密。請勿填入證號、付款資訊或私人病歷。') }`,v=>{
+   ${quiet('手帳未加密，請勿填證號、付款資料或病歷') }`,v=>{
      edit(q=>q.safety=Object.fromEntries(Object.keys(helpFields).map(k=>[k,v[k]?.trim()||''])),{p,all:true,after:ACTS.trSafety,msg:'已更新離線安全卡'})
    })
  };
@@ -90,14 +90,14 @@
   Sheet.open({title:'SIM 與網路',body:()=>h`
    ${list.length?list.map(x=>h`${jump('trFile:'+x.id,'globe',x.n,netValue(x)||x.limit||x.guide)}
     ${+x.gb?K.progress(Math.min(+x.spent||0,+x.gb),+x.gb,'已使用流量'):''}
-    ${row(btn('trUsed:'+x.id,'更新流量','s sm','edit'),tag(x.country||x.carrier||'網路方案'))}`):quiet('新增電信商、費用、流量及效期，出發前並排比較。資料依你登記的內容顯示。')}
+    ${row(btn('trUsed:'+x.id,'更新流量','s sm','edit'),tag(x.country||x.carrier||'網路方案'))}`):quiet('登記方案，比較費用、流量與效期')}
     ${jump('trAddFile:net','plus','新增網路方案')}
-    <details><summary>連不上網路？</summary><p>先確認訊號、飛航模式及選用的數據線路，再查看電信商的啟用條件、涵蓋範圍與剩餘流量。變更漫遊設定前請確認可能產生的費用。</p></details>`})
+    <details><summary>連不上網路？</summary><p>檢查訊號和方案，開漫遊前先確認費率</p></details>`})
  };
  ACTS.trUsed=id=>{
   const p=work(),x=item(p,'files',id);if(x?.type!=='net')return;
   form('更新流量',()=>h`${group(num('gb','總流量 GB',x.gb||'',{req:true,min:.001,max:100000}),num('spent','已使用 GB',x.spent||0,{req:true,max:1e6}))}
-   ${quiet('依電信商顯示的數字登記，這裡不會讀取手機流量。')}`,
+   ${quiet('手動填入電信商顯示的用量')}`,
    v=>edit(q=>{Object.assign(item(q,'files',id),{gb:+v.gb,spent:+v.spent})},{p,all:true,after:ACTS.trNetwork}))
  };
  ACTS.trGift=()=>{
@@ -107,7 +107,7 @@
       const y=p.pack.find(z=>z.gift===x.id);
       return h`${jump('trFile:'+x.id,'pantryBag',x.n,[x.store,x.whoFor,x.model,x.cost?T.money(x.cost,p.base):'',x.compare].filter(Boolean).join(' · '))}
        ${row(btn(y?'trPack:'+y.id:'trGiftPack:'+x.id,y?'查看行李':'放進行李','s sm','suitcase'),btn('trFileCharge:'+x.id,'記費用','s sm','wallet'))}`
-    }):quiet('先把想找的伴手禮收進來，記下對象、商店、規格與退換貨資訊。')}
+    }):quiet('記下對象、店家、規格和退換貨方式')}
     ${jump('trAddFile:shop','plus','新增購物項目')}${jump('trKitFile:order','stampMail','寄回家與包裹追蹤')}`})
  };
  ACTS.trGiftPack=id=>{
@@ -128,7 +128,7 @@
  ACTS.trDining=()=>{
    const p=work(),l=dining(p),m={title:'旅行美食',last:-1,body:()=>h`
     ${l.length>1?btn('trMealRoll','幫我選一家','wide','swap'):''}
-    ${l.length?l.map(x=>jump(x.act,'pot',x.n,x.address||'查看收藏')):quiet('把餐廳、夜市小攤記在候位清單或收藏地圖，之後可以隨機選一家。')}
+    ${l.length?l.map(x=>jump(x.act,'pot',x.n,x.address||'查看收藏')):quiet('從候位和收藏清單隨機挑一家')}
     ${jump('trAddFile:table','plus','候位與預約')}
     ${jump(url('map',p),'tripMap','地圖與美食圖釘')}
     ${jump('trAllergy','careCase','過敏溝通卡')}${jump('trPilgrim','camera','主題店與巡禮紀錄')}`};

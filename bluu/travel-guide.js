@@ -17,7 +17,7 @@
   const add=(title,rows)=>{if(rows.length)sections.push({title,rows})};
   const plan=info('route',sel),a=T.stats(p);
   add('旅行總覽',[{title:p.cities.map(x=>x.name).join(' → '),text:p.cities.map(c=>line(c.name,c.region,c.zone,c.currency)).join('\n')},
-   {title:'旅程備忘',text:'行程時間按各地鐘面表示。交通、開放與入境要求請再向官方核實。'}]);
+   {title:'旅程備忘',text:'依當地時間顯示，交通與入境請查官方'}]);
   if(info('transport',sel))add('機票、住宿與預約',p.files.filter(x=>['hotel','flight','event','ticket','table','ride'].includes(x.type)).slice().sort(T.compare).map(x=>({
     stamp:line(J.fileMenu(x.type)[0],x.status),title:x.n,text:[line(x.d,x.t,x.from,x.fromZone),line(x.end,x.arrive,x.to,x.toZone),addr&&line(x.address,x.note)].filter(Boolean).join('\n')
   })));
@@ -60,7 +60,7 @@
     <section class="trPaper"><small>BLUU　/　TRAVEL GUIDEBOOK</small><h2>${p.name}</h2>${span(p)} · ${T.days(p)} 天</section>
     ${select('mode','製作格式',[['pdf','列印或另存 PDF'],['html','可離線開啟的單一網頁'],['epub','電子書 · EPUB'],['txt','純文字備忘']],'pdf')}
     <div class="trChoices">${choices.map(([k,n,on])=>check('data',n,on,k))}</div>
-    ${quiet('匯出會包含勾選欄位的文字。照片可能含私人內容。預設不附個人聯絡方式、手動地址、票券或相片。票券原檔、私人證件、健康資料與聊天不會打包。')}
+    ${quiet('只匯出勾選內容，請先核對照片和個資')}
     ${row(btn('trAgenda','日曆','s sm','cal'),btn('trRouteShare','行程檔','s sm','download'),btn('trLong','行程長圖','s sm','photo'))}
     ${jump('trTransfer','lock','整本手帳的加密備份','包含私人附件，請勿當成分享用的行程檔')}`,
     async(v,f,o)=>{
@@ -79,8 +79,8 @@
   const p=work();
   form('可匯入的行程檔',()=>h`${range(p)}
    ${select('format','檔案格式',[['json','布嚕行程 JSON'],['csv','試算表 CSV']],'json')}
-   ${quiet('只含旅行名稱、目的地、起訖日期和這段期間的行程名稱、時間、類別、區域、交通。匯入不會覆蓋原本的行程。')}
-   ${quiet('下載的是一般檔案，不會自動寄給旅伴。分享前請自行核對名稱與地點。','safePin')}`,v=>{
+   ${quiet('只含行程摘要，匯入時保留原行程')}
+   ${quiet('下載不會寄出，分享前請核對名稱與地點','safePin')}`,v=>{
      const list=stopsFor(p,v.start,v.end);if(v.start>v.end||!list.length)throw Error('這段期間沒有行程。');
      const wire=J.wire(p,list),name=exportName(p,'route');
      if(v.format==='csv')K.saveCSV(name,[['日期','時間','地點','時長','分類','城市','街區','交通'],...wire.stops.map(x=>[x.d,x.t,x.n,x.dur,x.kind,x.city,x.area,x.ride])]);
@@ -96,7 +96,7 @@
    const out=[],add=(x,mt)=>{
     const k=item(p,'files',x.file),zone=k?.fromZone||p.cities.find(c=>c.name===x.city)?.zone||(x.city?'':T.cityAt(p,x.d).zone);
     const utc=mt&&v.zones?J.instant(x.d,x.t,zone):null;
-    if(mt&&v.zones&&zone&&x.t&&utc==null)throw Error('有含夏令時間歧義的時段。請核對或改用當地鐘面時間。');
+    if(mt&&v.zones&&zone&&x.t&&utc==null)throw Error('夏令時間有歧義，請核對或改用當地時間');
     out.push({id:x.id,n:x.n,t:x.t,d:x.d,dur:x.dur||20,utc,zone,note:v.extras?x.note:'',address:v.extras?x.address:'',alarm:v.alarm?+v.mins:0})
    };
    if(v.stops)for(const x of stopsFor(p,v.start,v.end))add(x,true);
@@ -115,7 +115,7 @@
     ${check('extras','包含地址、備註')}
     ${check('alarm','在日曆檔內加上提醒')}
     ${num('mins','提前幾分鐘',30,{step:1,min:1,max:10080,req:true})}
-    ${quiet('未指定時區的行程與準備待辦沿用日曆所在時區。行程範圍只限制每日行程。請核對提醒和跨區時間，下載後由你決定是否加入系統日曆。')}`,v=>{
+    ${quiet('未指定則依日曆時區，匯入前請核對')}`,v=>{
      if(v.stops&&v.start>v.end)throw Error('請確認日期範圍。');
      const a=events(p,v);if(!a.length)throw Error('目前的選擇還沒有日程。');
      saveLocal(exportName(p,'calendar')+'.ics',B.calendar(p.id,a),'text/calendar;charset=utf-8');Sheet.close()
@@ -151,7 +151,7 @@
  ACTS.trLong=()=>{
   const p=work();
   form('行程長圖',()=>h`${range(p,p.start,T.shift(p.start,Math.min(T.days(p)-1,5)))}
-   ${quiet('圖片包含日期、城市、時間和活動名稱。行程較多時可以分段製作。')}`,async(v,f,o)=>{
+   ${quiet('圖片含日期、城市與活動，可分段製作')}`,async(v,f,o)=>{
     const b=await routePic(p,v.start,v.end);if(!b)throw Error('圖片太長，請改用較短日期。');
     if(!o.closed){saveLocal(exportName(p,'itinerary-'+v.start)+'.png',b);Sheet.close()}
   },{button:'下載長圖',icon:'download'})

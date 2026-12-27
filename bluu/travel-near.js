@@ -237,7 +237,7 @@
    if(!deal&&!s.share)return h`${row(btn('trOfferPoint','限時分享位置','s sm','pin'),btn('trNearPlan','選幾站給對方','s sm','route'))}`;
    return h`<div class="nearLocation">
    ${s.request?h`<b>家人想分享概略位置</b>
-      <p>只接收這次位置，不會回傳你的位置。收到的位置會顯示於本頁，離開時清除。</p>
+      <p>只接收對方位置，不回傳。離開即清除</p>
       ${row(btn('trNearAllow','同意接收','','check'),btn('trNearRefuse','拒絕','s'))}`:''}
    ${s.share?h`<b>${({waiting:'等待對方同意',starting:'等待裝置定位',sharing:'正在分享概略位置'})[s.share.phase]}　${ttl(s.share)} 秒</b>
      ${s.localPos?h`<p>已送出 ${s.localPos.lat}, ${s.localPos.lng}</p>`:''}`:''}
@@ -247,22 +247,23 @@
    </div>`
  };
  function body(s){
-  const base=[['建立','點「建立配對」，讓家人掃描第一個代碼。'],['加入','家人先點「加入配對」，掃描第一個代碼後會出現回覆碼。'],['核對','建立者掃描回覆碼。雙方當面核對八位數，確認後才會開放傳輸。']];
+  const base=[['建立','點「建立配對」，讓家人掃描第一個代碼。'],['加入','家人點「加入配對」掃碼，取得回覆碼'],['核對','掃回覆碼，當面核對八位數再確認']];
   const display=()=>s.code?h`<canvas id="nearQR" class="bkQR" aria-label="本次配對碼"></canvas>
     <details><summary>顯示文字配對碼</summary><p class="bkCode">${s.code}</p>${btn('trNearCopy','複製配對碼','s sm','copy')}</details>`:'';
   const scan=()=>h`${btn('trNearScan','掃描對方的代碼','wide s','scan')}
    ${area('peerCode','或貼上收到的代碼',s.inCode,'只使用身邊家人出示的代碼',6000,2)}`;
   switch(s.stage){
-    case 'start':return h`<div class="trPaper"><small>BLUU　/　NEARBY</small><h2>兩本手帳，一起討論</h2><p>在同個可信任網路裡，和身邊的家人交換文字或選定行程。</p></div>
+    case 'start':return h`<div class="trPaper"><small>BLUU　/　NEARBY</small><h2>兩本手帳，一起討論</h2><p>同一可信網路下，和家人分享訊息或行程</p></div>
      ${base.map(([n,t],i)=>quiet(h`<b>${n}</b>　${t}`,i===0?'pals':i===1?'scan':'check'))}
-     ${quiet('配對碼含本機連線資料，只供當面使用，四分鐘後過期。請勿公開或傳給陌生人。雙方均可結束連線，不會同步整本手帳。','lock')}
+     ${quiet('配對碼含連線資料，限當面使用，請勿公開','lock')}
+     ${quiet('四分鐘後失效，任一方都可中止')}
      ${row(btn('trNearBegin:offer','建立配對','','plus'),btn('trNearJoin','加入配對','s','scan'))}`;
     case 'join':return h`<h3>掃描家人的配對碼</h3>${scan()}${btn('trNearBegin:answer','建立回覆碼','wide','pals')}`;
     case 'offer':return h`<b>讓家人掃描第一個代碼</b>${display()}<h3>收到回覆碼了嗎？</h3>${scan()}${btn('trNearBegin:finish','連線與核對','wide','pals')}`;
     case 'answer':return h`<b>讓建立者掃描這份回覆碼</b>${display()}${quiet('請等對方連線，再一起核對數字。')}`;
-    case 'linking':return quiet('正在嘗試連線。若等候過久，請確認使用同一網路及裝置是否允許本機連線。','pals');
+    case 'linking':return quiet('連線中，請確認同一網路與本機連線權限','pals');
     case 'proof':return h`<section class="nearProof"><h3>兩台裝置數字一致嗎？</h3><strong>${s.proof}</strong>
-     <p>請核對家人螢幕上的八位數。不同時請直接結束，重新配對。</p>
+     <p>核對家人畫面上的八位數，不同請立即結束</p>
      ${s.local?quiet('已核對，正在等待家人。','check'):btn('trNearYes','數字一致，同意連線','wide','check')}</section>`;
     case 'room':return h`<div class="nearRoom"><div class="nearHead">${tag('與家人連線中','pals')}<small>關閉即清除</small></div>
      <div id="nearPins">${locationPanel(s)}</div>
@@ -270,7 +271,7 @@
      <div class="nearTexts" id="nearTexts" role="log" aria-live="polite">${log(s)}</div>
      ${area('message','寫給這位家人的訊息',s.draft,'避免傳送醫療、證件和付款資料',1200,2)}
      ${btn('trNearSend','傳送這段文字','wide','stampMail')}</div>`;
-    default:return quiet('這次連線已關閉。訊息與位置會從布嚕的連線視窗移除。')
+    default:return quiet('已關閉，訊息和位置已從連線視窗移除')
   }
  }
  const log=s=>s.chat.map(x=>h`<article class="${x.mine?'me':''}"><small>${x.mine?'我':'家人'}</small>
@@ -290,7 +291,7 @@
  }
  function open(){
    const p=work();if(!p)return;
-   if(!able())return toast('需要支援 WebRTC 與安全連線的瀏覽器。可改用手帳的行程檔。');
+   if(!able())return toast('需要安全連線及 WebRTC');
    const o={title:'家人連線',body:()=>h`${body(o.s)}
      ${o.s.busy?quiet('準備連線中，請稍候…','globe'):''}
      <p class="bkError" role="alert">${o.s.msg}</p>`,
@@ -337,7 +338,7 @@
  ACTS.trNearPlan=()=>{
     const s=live(),p=work();if(!p||!s?.ready)return;
     if(!p.stops.length)return toast('這趟旅行還沒有行程。');
-    form('選擇要給家人的行程',()=>h`${quiet('只傳送勾選的站點名稱、日期時間、時長、城市、區域、交通和類別。最多 35 站。')}
+    form('選擇要給家人的行程',()=>h`${quiet('最多 35 站，含時間、地點、類別與交通')}
      <div class="trImportRows">${p.stops.slice().sort(T.compare).map(x=>check('pick',h`<b>${x.n}</b><small>${[x.d,x.t,x.dur+' 分',x.city,x.area,x.ride,x.kind].filter(Boolean).join(' · ')}</small>`,false,x.id))}</div>`,(v,f)=>{
        const ids=new FormData(f).getAll('pick');
        if(!ids.length||ids.length>35)throw Error('請選擇 1 至 35 站。');
@@ -353,9 +354,10 @@
    const s=live();if(!s?.ready)return;
    if(!navigator.geolocation)return toast('這台裝置不支援定位。');
    form('限時分享概略位置',()=>h`
-    ${quiet('僅與當面核對代碼的家人分享。對方同意接收後，才向裝置申請定位。座標只保留三位小數，仍可能透露你的所在位置。','pin')}
+    ${quiet('只分享給當面配對的家人，仍會透露位置','pin')}
     ${select('min','分享上限',[['1','1 分鐘'],['3','3 分鐘'],['5','5 分鐘']],'1')}
-    ${quiet('不保存軌跡。切到背景、離線、關閉視窗或到時會停用。對方仍可能截圖或另行記下，確認安全後再繼續。')}
+    ${quiet('對方同意後才定位，不保存軌跡')}
+    ${quiet('背景或到時即停。對方仍可能截圖')}
     ${check('consent','我同意將位置提供給這位家人')}`,v=>{
      if(!v.consent)throw Error('尚未同意，本次不會分享。');
      if(!s.ready)throw Error('連線已關閉。');Sheet.close();s.location(+v.min)

@@ -28,12 +28,12 @@
  ACTS.hmUseBox=(v,el)=>{const w=el.closest('form')?.querySelector('.hmWhere');if(w)w.hidden=!!v};
  const imageAction=()=>AI.ok&&AI.lim?.images?btn('hmGuess','辨識物品名稱','sm s','spark'):'';
  const photos=(x,label='物品')=>h`${K.filePick(x?.ph,'ph',label+'照片')}${imageAction()}${K.filePick(x?.wherePh,'wherePh','存放位置照片')}
-     ${quiet('相片會縮小並存放在本機。請避免拍入住址、證號、條碼及私人文件。','lock')}`;
+     ${quiet('照片縮小存於本機，請避開證件和地址','lock')}`;
  ACTS.hmGuess=()=>{
    const f=$('#modal form'),file=f?.elements.ph?.files?.[0];
    if(!file)return toast('請先選擇物品照片。');
    if(!AI.ok||!AI.lim?.images)return toast('這個環境沒有連接影像服務。');
-   ask2('送出這張物品照片？','只有你選的物品照片會縮小送給目前連接的 AI 辨識。請先移除人臉與私人資訊。結果只會填入名稱草稿。','同意辨識',async()=>{
+   ask2('送出這張物品照片？','所選照片將傳給 AI，請移除人臉與個資','同意辨識',async()=>{
       if(!f.isConnected)return;
       const input=f.elements.n,old=input.value;toast('正在辨識物品…');
       try{
@@ -80,7 +80,7 @@
       ${where(basis,false)}
       ${U.picker(basis,['carton','case','luggage','pack','folder'])}
       ${photos(x,'箱子')}${area('note','備註',x?.note)}
-      ${x&&kids(x).length?quiet('位置有變更時，箱內的 '+kids(x).length+' 筆物品會一起更新。借出和遺失狀態仍會保留。'):''}`,async(v,f,o)=>{
+      ${x&&kids(x).length?quiet('位置有變更時，箱內的 '+kids(x).length+' 筆一起移動，借出與遺失標記不變'):''}`,async(v,f,o)=>{
        const data=rename(x,{n:v.n,code:values(v.code,42),...addr(v),...U.chosen(v,'carton'),note:v.note,ph:await K.upload(f,o,x?.ph),wherePh:await K.upload(f,o,x?.wherePh,'wherePh')});
        const out=save('box',event(data,x?'編輯收納箱':'建立收納箱',x&&path(x)!==path(data)?'原先在 '+path(x):'',path(data)),x,o);
        result('已保存收納箱','close',{k:'box',id:out.id,new:!x})
@@ -165,7 +165,7 @@
     if((move||loan||act==='out')&&get('box',x.box)?.sealed)return toast('請先解除收納箱的封箱。');
     K.form(title,()=>h`${detailTop('item',x,location(x))}
       ${move?where(x):''}
-      ${move&&x.status==='loan'&&act==='move'?quiet('只改變歸還後的收納位置，這件物品仍是借出狀態。'):''}
+      ${move&&x.status==='loan'&&act==='move'?quiet('只改歸還位置，物品仍在借出中'):''}
       ${loan?h`${input('who','借給誰',x.who,'text',{req:true,ph:'可用暱稱'})}
        ${group(input('loaned','借出日期',today(),'date',{req:true}),input('due','預計歸還',x.due,'date'))}
        ${num('notice','提前幾天提醒',x.notice??2,{max:365,step:1})}`:''}
@@ -202,7 +202,7 @@
  });
  ACTS.hmBulk=()=>{
    K.form('批次登記',()=>h`${area('names','物品名稱，每行一件','','充電線\n隨行杯\n小筆記本',3800,5,true)}
-    ${BluuReader.scanButton('names')}${where({})}${quiet('同名物品會合併成一筆，每次最多 70 筆。')}`,v=>{
+    ${BluuReader.scanButton('names')}${where({})}${quiet('同名物品合併，每次限 70 筆')}`,v=>{
      const names=H.lines(v.names),a=addr(v);
      if(!names.length)throw Error('請先輸入名稱。');
      assertMove({},a);
@@ -215,7 +215,7 @@
    const boxes=all('box').filter(x=>!x.sealed),id=U.safeId(arg);
    if(!boxes.length)return Sheet.open({title:'裝箱',body:()=>empty('hmBox','先準備一個箱子','有箱號就能一起移動物品。','hmNew:box','新增收納箱')});
    const src=all('item').filter(x=>x.status==='in'&&!get('box',x.box)?.sealed);
-   if(!src.length)return Sheet.open({title:'裝箱',body:()=>empty('hmBox','沒有可以裝箱的物品','請先登記物品，或確認物品沒有借出、遺失或封箱。','hmNew:item','新增物品')});
+   if(!src.length)return Sheet.open({title:'裝箱',body:()=>empty('hmBox','沒有可以裝箱的物品','請確認已登記，且未借出、遺失或封箱','hmNew:item','新增物品')});
    K.form('批次裝箱',()=>h`${select('box','要放到哪一箱',boxes.map(x=>[x.id,text(x.code,x.n,path(x))]),id)}
     ${input('q','篩選物品','','search',{input:'hmPackQ',ph:'搜尋房間、家具或名稱'})}
     <div class="hmBatch">${src.map(x=>h`<label class="bkCheck"><input type="checkbox" name="member" value="${x.id}">${U.tiny(x)}<span>${x.n}<small>${path(x)}</small></span></label>`)}</div>`,(v,f)=>{

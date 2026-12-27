@@ -152,7 +152,7 @@
     return h`<div class="obRead">
        <small>${where?'已選部位':'身體分區'}</small>
        <h2>${where?label:'哪裡不舒服？'}</h2>
-       <p>${!where?'點一下模型或從清單選擇。左右以人物自己的方向為準。':list.length?'最近一次紀錄在 '+list[0].d+'，可查看當時的狀況。':'還沒有這個部位的紀錄。'}</p>
+       <p>${!where?'點模型或清單，左右以人物為準':list.length?'最近一次紀錄在 '+list[0].d+'，可查看當時的狀況。':'還沒有這個部位的紀錄。'}</p>
        ${K.row(btn('obStart',where?'記錄這個部位':'直接記錄','sm','plus'),btn('obParts','部位清單','s sm','list'))}
        ${where?h`<div class="obUnder">${list.length?btn('obPrior','查看 '+list.length+' 筆','s sm','time'):''}${btn('obReset','取消選擇','s sm','close')}</div>`:''}
     </div>`

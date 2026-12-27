@@ -37,7 +37,7 @@
      ${select('after','清潔後的感受',[['','先不填'],'舒服','緊繃','有些乾','有些油','不舒服','不確定'],x.after)}
      ${select('day','白天的感受',[['','先不填'],'和平常差不多','局部出油','全臉出油','偏乾','說不上來'],x.day)}
      ${input('change','近期有什麼改變？',x.change,'text',{ph:'例如　換了用品、冷氣房或新的環境',maxlength:240})}
-     ${quiet('這份問卷只保留自述，方便回顧。持續或明顯不適時可把紀錄帶給皮膚科醫師。')}
+     ${quiet('僅記錄自述，持續或明顯不適請就醫')}
    `,x.tag==='感受問卷'||!!(x.usual||x.after||x.day||x.change))
  }
  function productPicker(x){
@@ -49,7 +49,7 @@
        ${input('otherProduct','其他產品或成分',extra,'text',{maxlength:520})}
        ${input('date2','產品標示效期',x.date2,'date')}
        ${more(x,'steps').length?C.choices('steps','當次做過的步驟',x.steps.map(y=>[y.id,y.n]),x.steps.map(y=>y.id)):''}
-       ${quiet('儲存的是當時使用的名稱。這裡不會扣除數量或建立購買紀錄。')}
+       ${quiet('只記當時品名，不扣庫存或新增購買')}
     `,!!(ids.size||extra||x.date2||x.plan||x.tag==='產品使用'))
  }
  const fileExtra=(file,i)=>file.type.startsWith('image/')?
@@ -71,7 +71,7 @@
        <div id="skQuestion">${questionnaire(x)}</div>
        <div id="skUsed">${productPicker(x)}</div>
        ${C.free(x,'補充、觀察或想問醫師的事')}
-       ${quiet('可以只寫文字。若加入局部相片，請避免帶入旁人或證件。光線與角度都可能改變影像。','photo')}`,
+       ${quiet('可只寫文字。照片請避開他人和證件','photo')}`,
        fileExtra,
        after:f=>{
          const checks=$$('input[name="areas"]',f),pins=$$('.skPin',f);
@@ -121,7 +121,7 @@
    const list=byProduct(rows);
    return list.length?h`${list.map(x=>details(text(x.n,x.rows.length+' 筆',x.latest),h`
      ${get(x.id)?B.display(get(x.id)):quiet('原產品已移除。這裡保留記錄當時的名稱。')}
-     ${Health.list(x.rows)}`))}`:quiet('記錄使用時選取梳妝台上的產品，就能在這裡看到歷史。')
+     ${Health.list(x.rows)}`))}`:quiet('寫日誌時選取產品，即可回顧使用紀錄')
  }
  view.diary=()=>{
     if(Vault.locked('skin'))return lock();
@@ -182,7 +182,7 @@
       ${check('memo','觀察原文與私人備註')}
       ${area('questions','想問醫師的問題')}
       ${select('filetype','輸出方式',[['pdf','預覽、列印或另存 PDF'],['txt','純文字'],['html','離線網頁']],'pdf')}
-      ${quiet('照片、錄音與附件不會加入。輸出檔將離開日誌密碼保護，請先核對範圍。','safePin')}
+      ${quiet('不含附件，匯出檔無密碼，請核對範圍','safePin')}
    `,(v,f,o)=>{
       if(!C.active(o,'skin'))return;
       return BluuPages.preview(report(info,v),v.filetype,'BLUU-Skin-'+a+'_'+b,o,{protected:true})
@@ -198,7 +198,7 @@
         <div class="skColumns"><div>
           ${head2('感受標記')}${tally(info.feel,rows.length)}
           ${head2('觀察部位')}${tally(info.where,rows.length)}
-          ${quiet('同一筆可以有多個標記。長條代表有該標記的筆數，無法判斷程度或產品和感受之間的因果關係。')}
+          ${quiet('長條只表示筆數，不代表程度或因果')}
         </div><div>${head2('產品紀錄',route('shelf'),'梳妝台')}
             ${usesView(rows)}${head2('最近觀察',route('diary'),'日誌')}${Health.list(rows.slice(0,5))}
         </div></div>`}`

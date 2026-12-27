@@ -154,7 +154,7 @@
   if(!all.length)throw Error('沒有找到可匯入的項目，請核對內容。');
   const bad=x=>x.d<p.start||x.d>p.end;
   const preview=()=>h`<div class="trPage trImportRows"><h3>${p.name}</h3><p>${span(p)} · ${all.length} 項</p>
-    ${quiet('勾選要加入的草稿。日期不在旅行範圍內、或重複的項目預設不選。')}
+    ${quiet('請勾選草稿，預設略過重複或超出日期者')}
     ${arr.length?head2('行程 '+arr.length):''}${arr.map(x=>check('pick',h`<b>${x.n}</b><small>${[x.d,x.t||'待定',x.kind,x.duplicate?'重複':'',bad(x)?'日期在範圍外':'',x.readWarning].filter(Boolean).join(' · ')}</small>`,!x.duplicate&&!bad(x),x.id))}
     ${['pack','notes','todo'].map((k,i)=>proposed[k]?.length?h`${head2(['行李','須知','待辦'][i])}
       ${proposed[k].map(x=>check('pick',x.n,!p[k].some(r=>x.n===r.n),x.id))}`:'')}
@@ -191,13 +191,18 @@
     ${p?'':jump('trRestore','lock','復原加密手帳','從自己的 .bluu 備份建立副本')}
     ${BluuReader.scanButton('plan','journey')}
     ${K.area('plan','貼上行程、攻略文字或匯入檔案','','Day 1\n09:00 早餐\n10:30 美術館 | 地址 | 備註\n行李：雨傘、相機\n須知：入場前請確認預約',cap,7,true)}
-    ${quiet('支援布嚕行程 JSON、文字、試算表、日曆及圖片。請自行取得有權使用的內容。只貼公開網址不會自動擷取網站。')}
+    ${quiet('請匯入有權使用的內容，不直接擷取網址')}
     ${p?select('d','沒有日期時歸入',J.steps(p),current(p)):h`
       ${input('dest','目的地（以頓號分隔）','','text',{req:true})}
       ${group(input('start','出發日期','','date',{req:true}),input('end','回程日期','','date',{req:true}))}
       ${input('n','旅行名稱')}`}
     <details class="trExtra"><summary>欄位格式</summary>
-    <p>支援日期、時間、地點、時長、分類、地址、費用、交通、備註、經度與緯度。表格第一列填欄位名稱，以 Tab 或逗號分隔。費用以本趟帳本幣別計。一般文字用一行一站，也可在地點後加上「 | 地址 | 備註 | 費用 | 交通」。</p></details>`,(v,f)=>{
+    <p>文字每行一站，地點後可加欄位</p>
+    <p>地址 | 備註 | 費用 | 交通</p>
+    <p>表格第一列填欄位，用逗號或 Tab 隔開</p>
+    <p>日期、時間、地點、時長、分類、地址</p>
+    <p>費用、交通、備註、經度、緯度</p>
+    <p>費用沿用本趟帳本幣別</p></details>`,(v,f)=>{
       const root=p||T.plan({start:v.start,end:v.end,dest:v.dest,name:v.n,mode:'manual'});
       confirm(root,parse(v.plan,root,v.d||root.start),!p)
     },{button:'核對匯入結果',after:f=>{if(!p){const el=f.elements.plan;el.onchange=()=>suggest(f);el.addEventListener('input',()=>{if(el.value.length>45)suggest(f)},{once:true})}}})

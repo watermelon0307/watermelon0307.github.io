@@ -26,7 +26,7 @@ const BluuReader=window.BluuReader=(()=>{
    const g=cv.getContext('2d',{alpha:false});g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
    const blob=await new Promise(ok=>cv.toBlob(ok,'image/png'));cv.width=cv.height=1;
    if(!blob)throw Error();return new Uint8Array(await blob.arrayBuffer())
-  }catch{throw Error('這台裝置無法開啟圖片，請試試 JPEG 或 PNG。')}finally{URL.revokeObjectURL(path)}
+  }catch{throw Error('圖片無法開啟，請改用 JPG 或 PNG')}finally{URL.revokeObjectURL(path)}
  }
  const workerProgram=`
   self.onmessage=async e=>{
@@ -71,7 +71,7 @@ const BluuReader=window.BluuReader=(()=>{
     const abort=()=>no(aborted());
     signal?.addEventListener('abort',abort,{once:true});
     worker.onmessage=e=>{
-     if(e.data?.error)no(Error('無法辨識這張圖片，請試著裁切成清楚、端正的文字。'));
+     if(e.data?.error)no(Error('無法辨識，請裁出清晰端正的文字'));
      else if(e.data?.done)ok(small(e.data.text).trim());
      else if(e.data?.status)status(e.data.status)
     };
@@ -99,7 +99,7 @@ const BluuReader=window.BluuReader=(()=>{
  }
  async function pdf(file,opt){
   const {status=()=>{},signal,limit=50}=opt;
-  let lib;try{lib=await pdfLib()}catch{throw Error('這台裝置的瀏覽器無法讀取 PDF，請貼上文字。')}
+  let lib;try{lib=await pdfLib()}catch{throw Error('無法讀取 PDF，請貼上文字')}
   if(signal?.aborted)throw aborted();
   const workerURL=urlFor(inflate(BluuReaderFiles.pdfWorker)),content=[];
   let task;
@@ -137,7 +137,7 @@ const BluuReader=window.BluuReader=(()=>{
    return small(content.join('\n\n'))
   }catch(e){
    if(e.name==='AbortError')throw e;
-   if(e.name==='PasswordException')throw Error('此 PDF 需要密碼。請自行開啟後貼上要匯入的文字。');
+   if(e.name==='PasswordException')throw Error('加密 PDF 請自行開啟再貼上文字');
    throw Error(/[一-鿿]/.test(e.message)?e.message:'無法讀取這份 PDF，請改貼文字。')
   }finally{try{await task?.destroy()}catch{}URL.revokeObjectURL(workerURL)}
  }
@@ -233,17 +233,18 @@ const BluuReader=window.BluuReader=(()=>{
   if(file.type.startsWith('image/'))return recognize(file,opt);
   if(file.type==='application/pdf'||/\.pdf$/i.test(file.name))return pdf(file,opt);
   if(/\.(docx|xlsx)$/i.test(file.name))return wordAndSheets(new Uint8Array(await file.arrayBuffer()));
-  if(!/\.(txt|md|csv|tsv|json|ics)$/i.test(file.name)&&!file.type.startsWith('text/'))throw Error('請選擇圖片、PDF、DOCX、XLSX 或文字檔。');
+  if(!/\.(txt|md|csv|tsv|json|ics)$/i.test(file.name)&&!file.type.startsWith('text/'))throw Error('請選圖片、PDF、表格或文件');
   return small(await file.text())
  }
  function pickText(callback,opt={}){
   const ctrl=new AbortController();
   const dlg=K.form(opt.title||'本機文字辨識',()=>h`
    ${K.pick('doc','選擇相片或檔案',accepts)}
-   ${K.quiet('支援 JPG、PNG、PDF、DOCX、XLSX、CSV、JSON、ICS 及文字。文件在這台裝置處理。','lock')}
+   ${K.quiet('圖片和文件只在本機處理','lock')}
+   <details class="trExtra"><summary>支援格式</summary><p>JPG、PNG、PDF</p><p>DOCX、XLSX、CSV</p><p>JSON、ICS、純文字</p></details>
    ${K.select('lang','圖片文字語言',languages,opt.lang||'chi_tra+eng')}
-   ${K.check('sparse','零散文字或標籤')}${K.check('ocr','也辨識沒有文字層的 PDF 頁面（最多 6 頁）')}
-   <div class="bkQuiet" id="readStatus" role="status">${ic('paper')}<span>請核對日期、金額、人名與醫療資訊。這一步不會儲存紀錄。</span></div>`,
+   ${K.check('sparse','零散文字或標籤')}${K.check('ocr','辨識掃描版 PDF（最多 6 頁）')}
+   <div class="bkQuiet" id="readStatus" role="status">${ic('paper')}<span>請核對姓名、日期、金額與醫療資訊</span></div>`,
    async(v,f,o)=>{
     const file=f.elements.doc.files[0];if(!file)throw Error('請選擇檔案。');
     const status=m=>{if(!o.closed&&$('#readStatus span'))$('#readStatus span').textContent=m};

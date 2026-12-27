@@ -64,7 +64,7 @@
      <div class="benchWatch">${ids.length?h`<button class="benchClear" data-a="benchClear">清空</button>`:''}
        <button data-a="benchPlay" class="btn" ${!d?new Raw('disabled'):''}>${ic('play')}${!d?'先選 1 到 3 樣食材':Life.noGL?'查看料理分鏡':'看布嚕做菜'}${d?h`<small>${d.sec} 秒</small>`:''}</button>
      </div>
-     <div class="benchFine">只演出虛擬料理，不扣庫存、不記錄飲食。請勿依照動畫判斷熟度或過敏風險。</div>`
+     <div class="benchFine">僅供遊戲，無法判斷熟度或過敏風險</div>`
  }
  function aisle(){
    const tokens=current.q.split(/\s+/).map(Pantry.key).filter(Boolean),group=category[current.group];

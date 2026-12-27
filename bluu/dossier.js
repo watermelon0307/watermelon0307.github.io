@@ -85,9 +85,9 @@
  ACTS.hfGo=s=>action(sections.some(v=>v[0]===s)?s:'');
  ACTS.hfPrivacy=()=>Sheet.open({title:'健康檔案與隱私',protected:true,body:()=>h`
     ${C.gate('visit')}
-    ${quiet('健康檔案與就醫紀錄共用密碼。啟用後，醫療卡、就醫資料與附件在切到背景時會上鎖。忘記密碼無法復原。','safePin')}
-    ${quiet('緊急醫療卡只在本機解鎖後展示。無法從系統鎖定畫面查看。')}
-    ${quiet('症狀、生理數據和月汐等其他日誌有各自的密碼。提醒、藥品庫與匯出檔不受這個密碼保護。')}
+    ${quiet('檔案與就醫共用密碼，忘記無法復原','safePin')}
+    ${quiet('背景自動鎖上就醫紀錄、附件和緊急卡')}
+    ${quiet('提醒、藥品庫與匯出檔不受此密碼保護')}
     ${jump('go:safe','lock','個人資料保險庫','另外保存需要獨立密碼的文件')}`});
  view['']=()=>{
     const upcoming=future(),r=upcoming[0],rows=record();
@@ -110,7 +110,7 @@
  ACTS.hfSearch=()=>guard(()=>{
     form('搜尋就醫檔案',()=>input('s','名稱、院所、檢驗項目或備註','','search',{req:true}),(v,f,o)=>{
       const list=record().filter(x=>H.matches(v.s,x.value,x.n,x.place,x.country,x.facility,x.address,x.website,x.tag,x.department,x.d,x.note,x.doctor,x.phone,x.question,x.answer,x.relation,x.doc,x.medicine,...D.tests(x).map(t=>text(t.n,t.value,t.unit))));
-      Sheet.open({title:'符合 '+list.length+' 筆',protected:true,body:()=>list.length?visit(list,list.length):quiet('找不到符合的資料。可以試試日期或更短的關鍵字。')})
+      Sheet.open({title:'符合 '+list.length+' 筆',protected:true,body:()=>list.length?visit(list,list.length):quiet('查無資料，請縮短關鍵字或改查日期')})
     },{button:'搜尋',icon:'search',protected:true})
  });
  Object.assign(D,{state,sections,days,view,route,action,read,byTags,visit,get,guard,done,add,open,record,item,when,banner,tab,emptyPanel,counts,appointments,future,pic})

@@ -25,7 +25,7 @@
        <div><small>今天的飲品 · ${a.length} 筆</small><h2>${a.length?lit(D.total(a)):'記下第一杯'}</h2>
        <p>${c.name} · ${lit(c.size)}</p>
        <button class="more" data-a="editVessel">${ic('tune')}我的水杯</button></div></article>
-       <p class="hyNote">${x?text('杯內顯示最近一筆',x.tag,lit(D.amount(x)),D.amount(x)>c.size?'超過杯量時顯示滿杯':'旋轉查看背面刻度'):'旋轉杯子或點杯子填寫飲品。確認儲存後才會留下紀錄。'}</p>
+       <p class="hyNote">${x?text('杯內顯示最近一筆',x.tag,lit(D.amount(x)),D.amount(x)>c.size?'超過杯量時顯示滿杯':'旋轉查看背面刻度'):'點杯子記飲品，旋轉看刻度'}</p>
        ${head2('快捷新增','log2:water','自訂容量')}
        <div class="hySizes">${q.map(n=>h`<button type="button" data-a="cup:${n}" class="${n===c.size?'hyPick':''}">${n} mL</button>`)}</div>
        ${row(btn('log2:water','記錄飲品','wide','plus'))}
@@ -40,7 +40,7 @@
  const calendar=(a,s)=>{
     const ds=C.byDay(a),items=ds.get(s.d)||[];
     return h`<div class="hySplit"><section>${C.month(s.month,ds,'hyDay','hyMonth',s.d,'飲品日誌')}
-     ${quiet('角標是當日登記的筆數。沒有紀錄的日期保留空白。','cal')}</section>
+     ${quiet('角標是當天的紀錄筆數','cal')}</section>
      <section>${head2(stamp(s.d),s.d===today()?'':'hyMonth:0','回到今天')}
        ${s.d<=today()?row(btn('hyAdd','新增這一天','sm','plus'),items.length?tag(lit(D.total(items)),'drop'):''):''}
        ${list(items,s.n,s.d)}
@@ -77,7 +77,7 @@
        <div class="hyNumbers">${[['有紀錄的天數',p.ds.size+' 天'],['紀錄總量',p.ds.size?lit(p.sum):'—'],['紀錄日平均',p.ds.size?lit(p.average):'—']].map(([name,v])=>h`<div>${name}<strong>${v}</strong></div>`)}</div>
        ${head2('每日容量 · mL',p.items.length?'hyOut':'','匯出紀錄')}
        ${p.items.length?graph(p):empty('drop','未找到紀錄','可調整日期或飲品種類。')}
-       <p class="hyNote">${p.start} 至 ${p.b}。平均只計入有這類紀錄的日期，空白日期不當成 0。點日期可以查看原始紀錄。</p>
+       <p class="hyNote">${p.start} 至 ${p.b}。只平均有紀錄的日期</p>
        ${p.items.length?totals(p.items):''}
     </div>`
  };

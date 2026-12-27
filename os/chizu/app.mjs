@@ -4,6 +4,7 @@ import {h,set} from '../shared/markup.mjs';
 const W=window.WOS,root=document.getElementById('chizu'),main=document.getElementById('ch-main'),layer=document.getElementById('ch-app');
 const read=(k,d)=>{try {return JSON.parse(localStorage.getItem(k))??d;} catch {return d;}};
 const P={
+  bowl:'M3 11h18c0 5.2-4.1 9-9 9s-9-3.8-9-9ZM9 20v1h6v-1M8 8C5 5 10 5 8 3M12 8c-3-3 2-3 0-5M16 8c-3-3 2-3 0-5',
   bluu:'M5 8c1-4 13-4 14 0l.7 5c.4 8-15.8 8-15.4 0zM5 8C2 8 .8 16 4.1 15M19 8c3 0 4.2 8 .9 7M9 11.5v.3M15 11.5v.3M10 15q2 2.2 4 0M12 15v-1',
   today:'M12 4.2v1.6M12 18.2v1.6M4.2 12h1.6M18.2 12h1.6M6.5 6.5l1.1 1.1M16.4 16.4l1.1 1.1M6.5 17.5l1.1-1.1M16.4 7.6l1.1-1.1M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z',
   check:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM8.8 12.2l2.2 2.2 4.4-4.6',
@@ -30,7 +31,7 @@ const svg=d=>h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[d]}"/></
 const QUICK=[['#/today','今日','today'],['#/tasks','待辦','check'],['#/calendar','日程','day'],['#/notes','筆記','note'],['#/flow','自動化','flow'],['#/apps','全部','all']];
 // 圖示、名稱、說明、目的地；說明後面的 id 是讀到真實狀態時要換掉的那一行
 const AREAS=[
-  ['bluu','布嚕與芝芝',[['bluu','Bluu.','健康、日常照護與布嚕小屋','Bluu.html'],['day','芝芝連動','挑選待辦、日程與支出','Bluu.html#chizu']]],
+  ['bluu','布嚕與芝芝',[['bluu','Bluu.','健康、日常照護與布嚕小屋','Bluu.html'],['day','芝芝連動','挑選待辦、日程與支出','Bluu.html#chizu'],['bowl','布嚕小廚房','共用冰箱、食譜與餐單','Bluu.html#kitchen']]],
   ['projects','專案',[['board','專案看板','進度、任務與里程碑','#/projects'],['desk','工作空間','今天、釘選與桌面布局','Workspace.html','todo'],['files','檔案','文件、資料夾與回收站','Files.html'],['wallet','起司錢包','記帳、預算、訂閱與資產','#/ledger'],['memo','備忘錄','隨手記錄、搜尋與整理','#/notes?view=memo','memo']]],
   ['code','程式碼',[['git','GitHub','帶倉庫進來改，看過差異再推','GitHub.html','git'],['code','開發者控制台','編輯、預覽與發行 SDK 應用','Developer.html'],['app','我的應用','描述一句，做出小程式','Market.html#mine','apps'],['bug','開發者中心','API、Webhook 與執行紀錄','#/dev']]],
   ['connect','連接',[['chip','芝芝的模型','API Key、用途與上限','#/ai/models'],['globe','角色的模型','聊天角色使用的 AI','AI.html','ai'],['plug','MCP 服務','接上外部工具','#/ai/connect','mcp'],['all','萬物互聯','工具市集、外賣與 QQ','Connect.html']]],
@@ -101,5 +102,5 @@ root.addEventListener('click',e=>{
 });
 root.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const i=document.getElementById('ch-ask'),t=i.value.trim();i.blur();open('#/chat'+(t?'?ask='+encodeURIComponent(t):''));i.value='';});
 // Chizu.html#/tasks 直接打開芝芝那一頁；#connect 捲到那一區
-const fromHash=()=>{const t=location.hash;if (t.length<2) return;history.replaceState(history.state,'',location.pathname+location.search);if (t.startsWith('#/')) open(t);else document.getElementById('ch-'+t.slice(1))?.scrollIntoView();};
+const fromHash=()=>{const t=location.hash;if (t.length<2) return;history.replaceState(history.state,'',location.pathname+location.search);if (t==='#/kitchen') return W.go('Bluu.html#kitchen');if (t.startsWith('#/')) open(t);else document.getElementById('ch-'+t.slice(1))?.scrollIntoView();};
 addEventListener('hashchange',fromHash);fromHash();

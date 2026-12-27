@@ -56,7 +56,7 @@
     const choices=items.filter(x=>available(x.k)).map(z=>[z.id,tools[z.page]+' · '+z.n]);
     const opt=D.allProducts(t.page,x);
     return form(prev?'編輯照護清單':'新增照護清單',()=>h`
-        ${quiet('清單名稱與提醒會保存在本機的日程中，請使用簡短代稱。日誌和附件沿用各自的密碼設定。')}
+        ${quiet('排程不受日誌密碼保護，請用簡稱')}
         ${prev?h`<section class="dcDraftIcon">${art(t)}<b>${tools[t.page]} · ${t.n}</b><input type="hidden" name="tool" value="${t.id}"></section>`:select('tool','紀錄到',choices,x.tool,'dcType')}
         ${input('n','項目名稱',x.n,'text',{maxlength:72,req:true,ph:'例如　換洗毛巾'})}
         ${group(select('slot','時段',slots,x.slot),select('mode','重複方式',modes,x.mode,'dcRules'))}
@@ -65,7 +65,7 @@
         <div class="dcDates">${input('start','開始日期',x.start,'date',{req:true})}<div data-when="other">${input('end','結束日期（選填）',x.end,'date')}</div></div>
         ${opt.length>1?select('stock','搭配用品',opt,x.stock):''}
         ${check('alert','在指定時間提醒我',x.alert)}
-        ${input('time','提醒時間',x.time,'time',{note:'未勾選時不會提醒。網頁關閉期間無法保證送達。'})}
+        ${input('time','提醒時間',x.time,'time',{note:'關閉網頁後可能收不到提醒'})}
         ${check('paused','暫停這個項目',x.paused)}
       `,(v,f,o)=>{
         const tool=data[v.tool];if(!tool||!C.active(o,tool.k)||!available(tool.k)||prev&&(prev!==find(id)||v.tool!==prev.tool))throw Error('資料已變更，請重新開啟。');
@@ -96,7 +96,7 @@
  D.silence=id=>update(find(id),{alert:false},'提醒已移除，清單仍保留');
  ACTS.dcRemove=id=>{
     const x=find(id);if(!permitted(x))return;
-    ask2('刪除這個清單項目？','會一併移除它的提醒，過去的日誌與用品都會保留。','刪除',()=>{
+    ask2('刪除這個清單項目？','同時刪除提醒，保留日誌與用品','刪除',()=>{
        if(find(id)!==x||!permitted(x))return toast('請重新開啟。');
        const writes=[['dailyPlan/'+id,null]],r=DB.get('remind',rid(id));
        if(r?.dailyPlan===id)writes.push(['remind/'+r.id,null]);
@@ -163,7 +163,7 @@
  const render=()=>{
     const all=plans().filter(permitted),a=all.filter(x=>!!x.archived===!!state.archived);
     const after=UI.after;UI.after=()=>{after?.();drag()};
-    return h`<div class="dcNote">${art('clock')}<span><b>我的照護清單</b><p>選好日期與時段。想暫停時，可以只休息一天，或暫停整個排程。</p></span></div>
+    return h`<div class="dcNote">${art('clock')}<span><b>我的照護清單</b><p>可跳過一天或暫停排程</p></span></div>
       ${row(btn('dcNewPlan','新增清單','','plus'),btn('reminders','生活提醒','s','bell'))}
       ${tabs([['now','使用中'],['archived','已收起']],state.archived?'archived':'now','dcArchive')}
       ${a.length?h`<div class="dcSortable">${a.map((x,i)=>h`
@@ -175,7 +175,7 @@
         </section>`)}</div>`:quiet(state.archived?'還沒有收起來的項目。':'清單目前是空的。可以先挑一個日常項目。')}
       ${head2('快速安排')}
       ${D.gridPlan()}
-      ${quiet('只有手動儲存日誌才會顯示「已記錄」。開啟、完成或略過提醒都不會新增日誌或改變庫存。')}
+      ${quiet('提醒不會代寫日誌或扣庫存')}
       ${D.privacy()}
     `
  };

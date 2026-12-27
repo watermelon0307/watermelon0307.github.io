@@ -51,7 +51,7 @@
   }catch{return false}
  }
  const password=(v,confirm=false)=>{
-   if(!S.available())throw Error('這台裝置需要 HTTPS、localhost 或支援安全儲存的離線瀏覽器。');
+   if(!S.available())throw Error('需要支援安全儲存的瀏覽器或 HTTPS');
    if(String(v.pass||'').length<8)throw Error('請輸入至少 8 個字元。');
    if(confirm&&v.pass!==v.repeat)throw Error('兩次輸入的密碼不同。');
    return v.pass
@@ -62,8 +62,8 @@
   for(const {id,pdf}of fields(q)){
    if(seen.has(id))continue;
    const b=await K.getBlob(id);
-   if(!b||(pdf?b.type!=='application/pdf':!/^image\/(webp|png|jpeg)$/.test(b.type)))throw Error('有附件尚未在這台裝置儲存，請回到原裝置或重新附上。');
-   if((total+=b.size)>maxMedia)throw Error('本次附件合計超過 40 MB。請改用「我的」裡的完整備份。');
+   if(!b||(pdf?b.type!=='application/pdf':!/^image\/(webp|png|jpeg)$/.test(b.type)))throw Error('本機缺少附件，請回原裝置或重新附上');
+   if((total+=b.size)>maxMedia)throw Error('附件超過 40 MB，請用完整備份');
    media.push({id,bytes:S.b64(await b.arrayBuffer()),type:b.type});seen.add(id)
   }
   const salt=S.b64(S.fresh(16)),key=await S.key(pw,salt),blob=await S.seal(key,{q,media},format);
@@ -72,7 +72,7 @@
  async function open(file,pw){
   if(!file||file.size>86*1024*1024)throw Error('請選擇這趟旅行的 .bluu 檔案。');
   let b;try{b=JSON.parse(await file.text())}catch{}
-  if(b?.format!==format||typeof b.salt!=='string'||b.salt.length!==24||b.iv?.length!==16||typeof b.ct!=='string')throw Error('檔案格式不符。請選擇單本旅行手帳的加密備份。');
+  if(b?.format!==format||typeof b.salt!=='string'||b.salt.length!==24||b.iv?.length!==16||typeof b.ct!=='string')throw Error('請選單本旅行手帳的加密備份');
   let a;try{a=await S.read(await S.key(pw,b.salt),b,format)}catch{throw Error('無法開啟，請檢查密碼和檔案是否正確。')}
   if(!valid(a?.q)||!Array.isArray(a.media))throw Error('資料不完整，未修改本機手帳。');
   const {q,media}=a,blobs=new Map();let total=0;
@@ -105,8 +105,8 @@
  function storeFresh(q){J.store(q);Sheet.closeAll(true);go('book',q);toast('已建立獨立的手帳副本')}
  ACTS.trTransfer=()=>{
   const p=work();if(!p)return;
-  form('備份這趟旅行',()=>h`<h3>${p.name}</h3>${quiet('包含本機手帳、歷史、旅伴、票券、聯絡資訊、相片、支出和對話。這份加密檔案適合自己留存或換裝置，請妥善保管。','lock')}
-   ${passwordFields(true)}${quiet('請牢記密碼，無法代為找回。每本附件上限合計 40 MB。匯入時會建立新副本。')}
+  form('備份這趟旅行',()=>h`<h3>${p.name}</h3>${quiet('含聯絡人、對話與附件，請妥善保管','lock')}
+   ${passwordFields(true)}${quiet('密碼無法找回。附件限 40 MB')}
    <output class="trSaving" aria-live="polite"></output>`,async(v,f,o)=>{
     const pw=password(v,true);
     f.querySelector('.trSaving').textContent='整理附件與加密中…';
@@ -116,12 +116,12 @@
  };
  ACTS.trRestore=()=>{
   form('復原一本旅行手帳',()=>h`${K.pick('archive','加密備份','.bluu,application/json')}${passwordFields(false)}
-   ${quiet('只開啟自己信任的備份。先核對內容，再加入本機。') }`,async(v,f,o)=>{
+   ${quiet('只開啟可信備份，核對後再加入') }`,async(v,f,o)=>{
     const data=await open(f.elements.archive.files[0],password(v)),p=data.q;
     if(o.closed)return;
     form('確認復原手帳',()=>h`<h2>${p.name}</h2><p>${span(p)} · ${p.size} 人</p>
      ${quiet(p.stops.length+' 站 · '+p.ledger.length+' 筆帳目 · '+data.blobs.size+' 個附件','book')}
-     ${quiet('會新增一份副本，原來的手帳會保留。匯入後的手帳依一般資料設定儲存，需要保密的證件請另用保險庫。')}`,
+     ${quiet('另建未加密的手帳副本，保留原手帳')}`,
      (_,f,dlg)=>restore(data,dlg),{button:'復原為新手帳',protected:true,icon:'book'})
   },{button:'開啟備份',icon:'lock',protected:true})
  };

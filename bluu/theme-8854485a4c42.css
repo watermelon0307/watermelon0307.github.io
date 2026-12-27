@@ -1682,6 +1682,13 @@ body.foodFocus #toast{z-index:209}
  .prepSpin{padding:0 11px}
 }
 
+.foodTraits{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px}
+.foodTraits>span{display:inline-flex;line-height:1.5;border-radius:9px;padding:3px 7px;font-size:.88rem;color:#396857;background:#e2f3e9}
+.duoBlock .duoGrid .foodTraits{display:flex;line-height:1.5;margin:0}
+.duoBlock .duoGrid .foodTraits>span{display:inline-flex;margin:0;font-size:.84rem;line-height:1.45;color:#365e51}
+.duoGrid>div:nth-child(2n) .foodTraits>span{background:#fff0dc;color:#835439}
+.duoGrid>div:nth-child(3n) .foodTraits>span{background:#e9effc;color:#496691}
+
 /* The 3D canvas keeps its native aspect ratio. Controls sit outside its hit area. */
 body[data-tab=house][data-sub=touch]{background:#edf5fc;color:#334e69;--tint:#5989b8;--dim:#597490}
 body[data-tab=house][data-sub=touch] #layout{margin:0 auto;max-width:1500px;display:grid;grid-template: minmax(286px,51svh) auto / minmax(0,1fr);padding:0 0 calc(var(--nav) + 12px);gap:0}
@@ -2645,6 +2652,43 @@ body[data-tab=kitchen][data-sub=theater]:has(#ctPanel.isTogether) #sceneUI{
 .bkPick b{font-weight:650;flex:none}
 .bkPick em{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#56728b;font-style:normal;line-height:1.6}
 
+/* Keep the action, the optional description and values visually distinct. */
+.briefDates{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;font-variant-numeric:tabular-nums}
+.briefDates strong{color:#4c7098}
+.briefMenu{border-block-end:1px solid #a8bdd330;margin:8px 0}
+.briefMenu summary{padding:15px 4px;cursor:pointer;font-weight:650;color:var(--ink)}
+.briefMenu .chips{padding:0 0 14px}
+.myBluu .profile,.myBluu .twins{margin-top:12px;margin-bottom:13px}
+.myBluu .profile{padding-block:11px}
+.myBluu .profile img{max-height:74px;object-fit:contain}
+.myBluu .profile h2{overflow-wrap:anywhere}
+.myQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:start;margin:12px 0}
+.myQuick button{display:grid;justify-items:center;gap:8px;font-size:clamp(13px,3.4vw,16px);font-weight:650;line-height:1.45;color:var(--ink)}
+.myQuick i{display:grid;place-items:center;width:49px;height:49px;border-radius:17px;color:#547ab2;background:#deeeff}
+.myQuick button:nth-child(2) i{background:#fff0d7;color:#996239}
+.myQuick button:nth-child(3) i{background:#dff5f0;color:#407d75}
+.myQuick button:nth-child(4) i{background:#ece6ff;color:#7864a9}
+.myQuick svg.i{width:23px;height:23px}
+.briefSettings{min-height:min(390px,57dvh)}
+.briefTabs,.apCategory{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 16px;padding:4px;background:#e6f0f9;border-radius:19px}
+.briefTabs button,.apCategory button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:15px;color:#516c86;font-size:14px;font-weight:650;min-height:43px;padding:5px;transition:background .2s,color .2s,box-shadow .2s}
+.briefTabs button[aria-pressed=true],.apCategory button[aria-pressed=true]{background:#fff;color:#396a99;box-shadow:0 3px 10px #446ea316}
+.apCategory{grid-template-columns:repeat(3,minmax(0,1fr));padding:0;background:none;margin-block:20px 0;gap:7px}
+.apCategory button{background:#e5eff9de}
+.apCategory svg.i{width:17px;height:17px;stroke-width:1.85}
+.apCategory button[aria-pressed=true]{color:#fff;background:#507fad}
+.apPage .apGroup{margin-top:18px}
+.apIcons>button span{overflow-wrap:anywhere;text-wrap:balance}
+.briefSettings .riskLine button{color:#9e4f48}
+@media(max-width:350px){.apCategory button{gap:4px;font-size:13px}.apCategory svg.i{width:15px;height:15px}.myQuick button{font-size:12px}}
+@media(min-width:835px){.apCategory{grid-template-columns:repeat(6,minmax(0,1fr))}.apPage .apGroup{margin-block:25px}.apPage .apIcons{gap:26px 13px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.myQuick{max-width:640px}.myBluu .profile{padding-block:17px}}
+@media(prefers-reduced-motion:reduce){.apCategory button,.briefTabs button{transition:none}}
+.briefFiles{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px}
+.briefFiles small,.briefGuide summary{font-size:13px;color:#4c6d90}
+.briefGuide{margin:5px 0 8px;overflow-wrap:anywhere}
+.briefGuide summary{padding:10px 0;cursor:pointer;font-weight:650}
+.briefGuide p{font-size:14px;line-height:1.6;margin:4px 0 9px}
+
 /* Travel handbooks within 布嚕健康 */
 body[data-tab=travel]{
  --ticketInk:#355d81;
@@ -3121,10 +3165,10 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
 }
 
 
-.trMemo{display:flex;align-items:center;gap:12px;margin:2px 0 10px}
-.trMemo img{width:67px;height:67px;object-fit:contain;flex:none}
-.trMemo span{overflow-wrap:anywhere;flex:1}
-.trMemo small,.trAnswer small{display:block;font-size:.8rem;opacity:.8;margin-top:4px}
+.trAssistantTitle{display:flex;align-items:center;gap:12px;margin:2px 0 10px}
+.trAssistantTitle img{width:67px;height:67px;object-fit:contain;flex:none}
+.trAssistantTitle span{overflow-wrap:anywhere;flex:1}
+.trAssistantTitle small,.trAnswer small{display:block;font-size:.8rem;opacity:.8;margin-top:4px}
 .trPrompts{padding:4px 0 10px;display:flex;gap:6px;overflow:auto;scrollbar-width:thin}
 .trPrompts button{flex:none}
 .trAnswer{background:#eaf3fe;color:#344b63;padding:14px 18px;margin:8px 0 6px;border-radius:10px 22px 22px;overflow-wrap:anywhere}
@@ -3149,6 +3193,25 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
 #trTicker{font:700 clamp(32px,7vw,42px)/1.2 var(--font);color:#3d648b;letter-spacing:.025em;font-variant-numeric:tabular-nums}
 .trWatch>div:first-child{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .trTrail{width:100%;background:radial-gradient(#a3bed6 1px,#eff6ff 1px);background-size:12px 12px;border-radius:20px;display:block;margin:10px auto;max-width:500px}
+
+/* Keep figures and dates separate on small screens. */
+.trBrief,.trProgress .trBrief,.trBalance .trBrief{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.trBrief span{min-width:0;overflow-wrap:anywhere}
+.trBalance,.trPaperGrid>*{min-width:0}
+.trBalance b,.trBalance .trBrief span{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trBalance .trBrief span{font-size:13px}
+.trPaperGrid{grid-auto-columns:minmax(0,1fr)}
+.trCheckname span,.trMemo h3{overflow-wrap:anywhere}
+.trColumns .trGrid i{position:relative}
+.trColumns .trGrid i small{font:650 11px/1.3 var(--font);color:var(--col);background:#fffffff2;border:1px solid var(--bg);border-radius:10px;padding:2px 5px;position:absolute;right:-9px;top:-5px;white-space:nowrap}
+.trColumns .trProgress{display:block;margin:10px 0 18px}
+@media(max-width:520px){
+ .trColumns .trProgress{padding:13px 16px}
+ .trColumns .trGrid{gap:13px 5px;margin:21px 0 14px}
+ .trColumns .trGrid i{height:43px;width:43px;border-radius:15px}
+ .trColumns .trGrid button{font-size:14px;gap:4px}
+ .trTicket.expanded .trTicketCore{padding:16px 18px}
+}
 
 /* The blue cabinet, refills, and portrait vanity share one WebGL viewport. */
 body:is([data-tab=storage],[data-tab=skin]){
@@ -3789,6 +3852,11 @@ body[data-tab=dossier] #sheet{background:transparent}
 .hfCardPick label{display:flex;align-items:start;min-width:0;min-height:42px;margin:0;padding:9px 2px;line-height:1.5;overflow-wrap:anywhere}
 .hfCardPick input{flex:none;margin-top:3px}
 .hfNear{padding:0 3px 8px;border-bottom:1px solid #e1edf7}
+
+.hfDirectory .hfMeta{display:flex;gap:3px 10px;align-items:center;flex-wrap:wrap;margin:8px 1px}
+.hfMeta span:first-child{font-weight:600;color:#466481}
+.hfMeta button{margin-left:auto}
+.hfMeta b{font-weight:650;color:#48698c;font-variant-numeric:tabular-nums}
 
 .dcPage{container:daily/inline-size;--dcLine:#acc7de60;--dcSoft:#deedfb;--dcText:#334e68;--dcInk:#54728f;--dcBlue:#4c83ba;color:var(--dcText);min-width:0}
 .dcPage .hmTabs{margin:10px 0 16px}.dcPage .hmTabs button{flex-shrink:0}.dcPage .hmTabs svg{width:17px}

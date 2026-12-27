@@ -18,16 +18,24 @@ function exit(data){
  outlet.postMessage(data);
  outlet.close();outlet=null;
 }
-function note(text){const info=document.createElement('small');info.textContent=text;return info}
+function note(text){
+ const info=document.createElement('small');
+ String(text).split(' · ').forEach((part,index)=>{
+   const span=document.createElement('span');span.textContent=part;
+   if(index)info.append(' · ');
+   info.append(span);
+ });
+ return info;
+}
 function fail(error){
  no.hidden=false;no.disabled=false;no.textContent='返回';busy=false;
  yes.hidden=list.hidden=find.hidden=true;list.replaceChildren();title.textContent='未完成連動';
  const why=String(error?.message||'');
- msg.textContent=/^(格式不符|這個工具|無法|還沒確認|身分或|這個瀏覽器|此環境|請先在芝芝)/.test(why)?why:'暫時無法開啟，請檢查連線或儲存空間，並回芝芝核對。';
+ msg.textContent=/^(格式不符|這個工具|無法|還沒確認|身分或|這個瀏覽器|此環境|請先在芝芝)/.test(why)?why:'請檢查連線與空間，再到芝芝核對';
 }
 function picker(names){
  title.textContent='從「吃什麼」挑一道菜';
- msg.textContent=names.length?'只交給布嚕你挑選的菜名，稍後選擇日期和餐別。':'芝芝沒有可以分享的餐點。請先到「吃什麼」新增菜名。';
+ msg.textContent=names.length?'只傳選中的菜名，再選日期和餐別':'請先到「吃什麼」新增菜名';
  find.hidden=names.length<7;
  list.hidden=!names.length;
  function draw(){
@@ -61,7 +69,7 @@ async function receive(e){
    const label={task:'待辦',event:'日程',expense:'起司錢包',dish:'吃什麼'}[rows[0].kind];
    title.textContent='芝芝 · '+label;
    list.hidden=false;
-   msg.textContent=count?'只新增以下未加入的項目，之後由芝芝管理。原本的資料不會被改動。':'已經加入過了。若在芝芝刪除過，請檢查垃圾桶。';
+   msg.textContent=count?'只新增未加入的項目，不改原紀錄':'已經加入過了，若已刪除請查垃圾桶';
    for(const r of rows){
      const li=document.createElement('li'),name=document.createElement('b');
      if(r.exists)li.dataset.exists='';

@@ -74,7 +74,7 @@
  ACTS.trDayAdd=i=>{state(work()).day=+i;ACTS.trAddStop()};
  ACTS.trDayCity=()=>{
   const p=work(),d=current(p);
-  form(day(d)+' 的城市',()=>h`${select('c','這天的目的地',p.cities.map((x,i)=>[i,x.name]),p.cities.indexOf(T.cityAt(p,d)))}${quiet('只調整探索和重排時的建議城市。已加入的地點不會移動。')}`,v=>edit(q=>q.areas[d]=+v.c,{p,all:true,msg:'已調整'}))
+  form(day(d)+' 的城市',()=>h`${select('c','這天的目的地',p.cities.map((x,i)=>[i,x.name]),p.cities.indexOf(T.cityAt(p,d)))}${quiet('只換建議城市，保留已加地點')}`,v=>edit(q=>q.areas[d]=+v.c,{p,all:true,msg:'已調整'}))
  };
  const steps=(p=work())=>T.dates(p).map(d=>[d,day(d)+'　'+areaName(p,d)]);
  const mini=x=>h`<p class="trBrief"><time>${x.d.slice(5).replace('-','.')} · ${x.t||'待定'}</time> <b>${x.n}</b>${x.kind?h`<small>${x.kind}</small>`:''}</p>`;
@@ -118,7 +118,7 @@
  ACTS.trStopCopy=id=>{const p=work(),x=item(p,'stops',id);if(x)addStop(p,null,{...x,id:uid('s'),d:current(p),file:'',viaTicket:false,booking:false,votes:[],keep:true})};
  ACTS.trStopRemove=id=>{
   const p=work(),x=item(p,'stops',id);if(!x)return;
-  ask2('移除這一站？',x.n+'。只從手帳的行程移除，已訂票券、預約和費用紀錄仍保留。','移除行程',()=>{
+  ask2('移除這一站？',x.n+'。只移除行程，保留票券、預約和費用','移除行程',()=>{
    action(q=>T.savePlan(q,'移除「'+x.n+'」前',q.stops.filter(y=>y.id!==id)),{p,all:true,link:true,msg:'已從行程移除'})
   })
  };
@@ -146,12 +146,12 @@
    ${pending.length?head2('待安排'):''}${pending.map(x=>jump('trStopEdit:'+x.id,'pin',x.n,x.d+'　'+(!dated(p,x)?'超出旅行日期':'待填時間')))}
    ${opts.length?head2('時間提醒'):''}${opts.map(x=>jump((x.file?'trFile:':'trStop:')+x.id,'info',x.n,day(x.d)+'　'+x.msg))}
    ${!pending.length&&!opts.length?empty('check','目前沒有時間衝突','這裡只檢查已填入的時間。'):''}
-   ${quiet('請再核對開放日、交通和報到時間。跨時區航段按各地的當地時間標示。')}`})
+   ${quiet('時間依各地時區，請核對交通和報到時間')}`})
  };
  ACTS.trPickPoi=()=>{
   const p=work(),city=T.cityAt(p,current(p)),pins=A.pins(city);
   Sheet.open({title:city.name+'的小旅行',pins,body:()=>h`
-   ${pins.length?quiet('點選一個地點加入草稿。開放情況和交通請另外確認。','pin'):quiet('這座城市可以自行加入地點與座標。')}
+   ${pins.length?quiet('點地點加入草稿，請另查開放時間與交通','pin'):quiet('這座城市可以自行加入地點與座標。')}
    ${pins.map((a,i)=>jump('trPoi:'+i,code(a.kind),a.n,a.area+' · '+a.note))}
    ${btn('trAddStop','手動新增','wide s','plus')}`})
  };
@@ -162,7 +162,7 @@
  ACTS.trRain=()=>{
   const p=work(),ds=byDay(p,current(p)),custom=ds.filter(x=>x.rain);
   Sheet.open({title:'雨天備案',body:()=>h`${custom.map(x=>jump('trStop:'+x.id,'cloud',x.n,x.rain))}
-   ${quiet('編輯行程可填寫自己的替代安排。比較雨天方案時，會優先選擇展館和室內活動。')}
+   ${quiet('雨天優先找室內景點，可自訂備案')}
    ${jump('trReplan:rain','swap','比較雨天方案')}${jump('trPickPoi','pin','自己選景點')}`})
  };
 
@@ -192,7 +192,7 @@
    ${dayStops.map(mini)}
    ${dayStops.some(x=>!x.t)?quiet('有尚未安排時間的地點。'):''}
    ${issues.map(y=>quiet(y.n+' · '+y.msg))}
-   ${quiet('保留預約時段。只依已填的時間調整，請再核對實際交通。','time')}`,()=>edit(swap,{p,all:true,msg:'已更改順序'}),{button:'採用新順序'});
+   ${quiet('保留預約時段，請核對交通','time')}`,()=>edit(swap,{p,all:true,msg:'已更改順序'}),{button:'採用新順序'});
   else action(swap,{p,all:true,msg:'已調整，可從行程歷史還原'})
  }
  function moveSlot(p,id,other){
@@ -206,7 +206,7 @@
   Sheet.open({title:'移動這一站',body:()=>h`<h3>${m[i].n}</h3>
    ${i?jump('trMoveTo:'+id+':'+m[i-1].id,'up','移到上一站',m[i-1].n):''}
    ${i<m.length-1?jump('trMoveTo:'+id+':'+m[i+1].id,'down','移到下一站',m[i+1].n):''}
-   ${jump('trStopEdit:'+id,'cal','換日期或時間')}${quiet('會沿用原有時段，必要時順延其他站並保留預約時間。')}`})
+   ${jump('trStopEdit:'+id,'cal','換日期或時間')}${quiet('保留預約，必要時順延其他站')}`})
  };
  ACTS.trMoveTo=(id,other)=>moveSlot(work(),id,other);
  function bind(p){
@@ -240,7 +240,7 @@
  views.get('route').mounted=bind;
  ACTS.trTidy=()=>{
   const p=work(),d=current(p),m=byDay(p,d).filter(x=>!fix(x)),pts=T.route(m);
-  if(pts.length<3)return Sheet.open({title:'調整每日路線',body:()=>h`${quiet('當天至少要有三個可移動且有座標的地點。第一站會當作出發點。')}${btn(url('map',p),'在地圖上標記','wide s','tripMap')}`});
+  if(pts.length<3)return Sheet.open({title:'調整每日路線',body:()=>h`${quiet('至少選三個可移動的定位點，從首站出發')}${btn(url('map',p),'在地圖上標記','wide s','tripMap')}`});
   const distance=a=>a.slice(1).reduce((t,x,i)=>t+A.distance(x,a[i]),0);
   const was=m.filter(x=>A.coord(x.lat,x.lng));
   // Uncross the nearest-neighbour seed, keeping the start fixed.
@@ -254,7 +254,7 @@
    if(!better)break
   }
   const old=distance(was),next=distance(pts);
-  if(next>=old-.005)return toast('這個順序已經很順路，沒有找到更短的直線組合。');
+  if(next>=old-.005)return toast('沒找到更短的直線路徑');
   let i=0;
   arrange(p,d,m.map(x=>A.coord(x.lat,x.lng)?pts[i++]:x),'估計直線 '+T.round(old)+' → '+T.round(next)+' km',true)
  };
@@ -273,11 +273,11 @@
    body:()=>h`<div class="trPage">
     ${!opt.rows?h`${mode('trPlanMode',[...T.paces,'雨天'].map(n=>[n,n]),what)}
     ${row(btn('trPlanShift','換一組','s sm','swap'),active('trPlanManual','保留手動行程',opt.manual!==false))}
-    ${quiet('布嚕依興趣和鄰近地區排出本機草稿。預約與指定保留的站點不變，出發前請核對營業和交通。','paw')}`:''}
+    ${quiet('依興趣和地區規劃，保留預約與指定站點','paw')}`:''}
     <div class="trCompare"><section><h3>目前 · ${p.stops.length} 站</h3>${listing(p,p.stops,state(p).day)}</section><section><h3>${opt.rows?'還原後':what+'版'} · ${rows.length} 站</h3>${listing(p,rows,state(p).day)}</section></div>
     ${issues.map(x=>quiet(x.n+' · '+x.msg))}
     ${note.length?h`<details class="trExtra"><summary>將被替換的 ${note.length} 站</summary>${note.map(mini)}</details>`:''}
-    ${quiet('只更新手帳行程。票券、預約文件、費用和行李都會保留。')}<p class="bkError" role="alert"></p>
+    ${quiet('只更新行程，保留票券、預約、費用與行李')}<p class="bkError" role="alert"></p>
    </div>`,foot:()=>h`${btn('close','返回','s')}${btn('trAdopt',opt.rows?'還原行程':'採用方案','','check')}`};
   Sheet.open(dlg)
  }
@@ -298,7 +298,7 @@
  };
  ACTS.trHistory=()=>{
   const p=work();
-  Sheet.open({title:'行程歷史',body:()=>h`${quiet('只保存最近的行程版本，最多 10 份。檔案、行李和帳本另行保存。')}
+  Sheet.open({title:'行程歷史',body:()=>h`${quiet('保留最近 10 版行程，不含附件與帳本')}
    ${p.history.length?p.history.map((x,i)=>jump('trRecover:'+i,'rewind',x.n,new Date(x.at).toLocaleString('zh-TW')+' · '+x.stops.length+' 站')):empty('rewind','還沒有先前版本','更改行程後可以到這裡預覽與還原。')}`})
  };
  ACTS.trRecover=i=>{

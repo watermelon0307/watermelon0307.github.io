@@ -80,21 +80,43 @@ const BluuApps=window.BluuApps=(()=>{
   })}</div>`
  }
  function activeList(){return [...data.values()].filter(x=>x.id!=='apps'&&(!x.id.startsWith('h_')||!Health.hidden(x.id.slice(2))))}
- const panel=(q='')=>{
-  const match=s=>String(s||'').toLowerCase().includes(q.toLowerCase().trim());
-  const items=activeList().filter(x=>match([x.n,x.hint,x.short,groups[x.g]].join(' ')));
+ const categories=[['日常','sun'],['小屋','paw'],['旅行收納','suitcase'],['健康','pulse'],['廚房','pot'],['報告設定','tune']];
+ let activeGroup=0;
+ function groupTabs(){
+  return h`<div class="apCategory" role="group" aria-label="應用分類">${categories.map(([n,i],k)=>h`<button data-a="apGroup:${k}" aria-pressed="${activeGroup===k}">${ic(i)}<span>${n}</span></button>`)}</div>`
+ }
+ const panel=(query='')=>{
+  const q=String(query).trim().toLowerCase(),browsing=!q&&activeGroup!==-1;
+  const items=activeList().filter(x=>browsing?x.g===activeGroup:[x.n,x.hint,x.short,groups[x.g]].join(' ').toLowerCase().includes(q));
+  const icons=arr=>h`<div class="apIcons">${arr.map(o=>h`<button data-a="${o.act}">${art(o)}<span>${o.n}</span></button>`)}</div>`;
+  if(!items.length)return K.empty('search','找不到工具','請換個關鍵字');
+  if(browsing)return h`<section class="apGroup">${head2(groups[activeGroup],'apGroup:-1','查看全部')}${icons(items)}</section>`;
+  if(q)return h`<section class="apGroup">${head2('找到 '+items.length+' 項','apClear','清除')}${icons(items)}</section>`;
   return h`${groups.map((name,i)=>{
-   const arr=items.filter(o=>o.g===i);
-   return arr.length?h`<section class="apGroup">${head2(name)}<div class="apIcons">${arr.map(o=>h`<button data-a="${o.act}">${art(o)}<span>${o.n}</span></button>`)}</div></section>`:''
-  })}${!items.length?K.empty('search','沒有符合的工具','可以換個字，或搜尋紀錄。'):''}`
+    const arr=items.filter(o=>o.g===i);
+    return arr.length?h`<section class="apGroup">${head2(name,'apGroup:'+i,'只看這類')}${icons(arr)}</section>`:''
+  })}`
  };
  PAGES.apps=()=>h`<div class="apPage">${title2('LIFE','全部應用',icoBtn('apSettings','tune','常用工具與導覽'))}
-  <div class="apFind">${ic('search')}<input type="search" placeholder="搜尋工具、功能或分類" aria-label="搜尋工具" data-i="apSearch">${btn('apGlobal','查紀錄','s sm')}</div>
-  <div id="apResults">${panel()}</div></div>`;
- ACTS.apSearch=q=>{$('#apResults').innerHTML=val(panel(q))};
+  <div class="apFind">${ic('search')}<input type="search" placeholder="搜尋工具" aria-label="搜尋工具" data-i="apSearch" autocomplete="off">${btn('apGlobal','查紀錄','s sm')}</div>
+  ${groupTabs()}<div id="apResults" aria-live="polite">${panel()}</div></div>`;
+ ACTS.apSearch=q=>{
+  const results=$('#apResults');if(!results)return;
+  results.innerHTML=val(panel(q));
+  $$('.apCategory button').forEach((b,k)=>b.setAttribute('aria-pressed',!String(q).trim()&&activeGroup===k?'true':'false'))
+ };
+ ACTS.apGroup=id=>{
+  if(!/^(?:-1|[0-5])$/.test(id))return;
+  activeGroup=+id;
+  const field=$('.apFind input');if(!field)return;
+  field.value='';ACTS.apSearch('');
+  if(scrollY>120)scrollTo(0,0);
+  if(document.activeElement===document.body)$('.apCategory [aria-pressed=true],#apResults button')?.focus({preventScroll:true})
+ };
+ ACTS.apClear=()=>{const field=$('.apFind input');if(field){field.value='';ACTS.apSearch('');field.focus({preventScroll:true})}};
  ACTS.apSettings=()=>Sheet.open({title:'首頁和導覽',body:()=>h`
   ${jump('apIsland','apps','自訂快捷應用','選擇首頁常用工具')}
-  ${jump('apNavigation','layers','五項導覽',bar().map(x=>routes[x][0]).join(' · '))}
+  ${jump('apNavigation','layers','五項導覽',bar().map(x=>routes[x][0]).join('、'))}
   ${jump('editHome','tune','排列首頁卡片')}
   ${head2('工具圖示')}<div class="chips">${[['clay','布嚕黏土'],['line','細線'],['tiny','迷你方塊']].map(([k,n])=>chip('apIcon:'+k,n,DB.pref('appIcon','clay')===k))}</div>`});
  ACTS.apIcon=k=>{DB.setPref('appIcon',k);UI.render();Sheet.refresh()};
@@ -104,7 +126,7 @@ const BluuApps=window.BluuApps=(()=>{
  function customize(key){
   const is=key==='nav',available=is?Object.keys(routes):[...data.keys()];
   const dlg={title:is?'五項導覽':'快捷應用',picks:[...(is?bar():shortcuts())],n:is?5:6,key,body:()=>h`
-   ${is?K.row(btn('apPreset:life','健康版','sm s'),btn('apPreset:classic','運動和廚房版','sm s')):K.quiet('選擇 1 至 6 個工具，用上下鍵調整位置。')}
+   ${is?K.row(btn('apPreset:life','健康版','sm s'),btn('apPreset:classic','運動和廚房版','sm s')):K.quiet('選 1 至 6 個工具，上下移動排序')}
    ${buttons(dlg.picks,key)}<div class="chips apChoices">${available.filter(k=>!dlg.picks.includes(k)).map(k=>chip('apAdd:'+k,is?routes[k][0]:data.get(k).n,false))}</div>`,
    foot:()=>h`${is?'':btn('apPreset:reset','重設','s')}${btn('apSave','套用','wide','check')}`};
   Sheet.open(dlg)

@@ -124,7 +124,7 @@ const BluuCompare=window.BluuCompare=(()=>{
        </div>`
    },
 
-   hint(){return this.still?'實拍用來觀察外觀，品種和切法可能不同。':'拖曳同步旋轉，點名稱換食材。模型各自放大，未按實際尺寸排列。'},
+   hint(){return this.still?'實拍用來觀察外觀，品種和切法可能不同。':'拖曳同步旋轉，模型非等比例'},
    panel(){
      const a=this.data,n=a.length,ids=this.keys,method=ids.every(BluuCounter.cool)?'serve':'stew';
      return h`<article class="duoPanel" style="--total:${n}">
@@ -151,7 +151,7 @@ const BluuCompare=window.BluuCompare=(()=>{
    },
    recap(){
      const details=this.mode===1?'hint':this.mode===2?'cut':'look';
-     return h`${this.block(['外觀與口感','構造小筆記','備料小筆記','實拍參考'][this.mode],d=>this.mode===3?(d.photoLabel||d.look):this.mode?HarvestCuts.table[d.id][details]:d.look)}
+     return h`${this.block(['外觀與口感','構造小筆記','備料小筆記','實拍參考'][this.mode],d=>this.mode===3?(d.photoLabel||Market.descriptors(d)):this.mode?HarvestCuts.table[d.id][details]:Market.descriptors(d))}
         ${this.block('名稱',d=>h`<b lang="en">${d.en}</b><span lang="ja">${d.ja}</span><span lang="ko">${d.ko}</span><small>${d.alias.join('、')}</small>`)}
         ${this.block('食材分類',d=>d.cat+' · '+d.kind)}
         ${this.block('產季',d=>d.season)}
@@ -161,7 +161,7 @@ const BluuCompare=window.BluuCompare=(()=>{
    flavor(){
      const names=['酸','甜','鹹','苦','鮮'];
      return h`${this.table('五味',names.map((s,i)=>[s,d=>h`<span class="duoTaste" aria-label="${d.taste[i]} 級">${[1,2,3,4].map(k=>h`<i class="${k<=d.taste[i]?'on':''}"></i>`)}</span>`]))}
-        <p class="marketNote">以 0 到 4 格形容風味，品種、熟度和烹調方式都會改變口感。</p>
+        <p class="marketNote">風味以 0 至 4 格表示，依品種而異</p>
         ${this.block('風味與香氣',d=>d.aroma)}
         ${this.block('常見做法',d=>d.ways.join('、'))}
         ${this.block('搭配食材',d=>d.partners)}
@@ -174,14 +174,14 @@ const BluuCompare=window.BluuCompare=(()=>{
        h`${label}<small>${i<4?'g':i===8?'µg':'mg'}</small>`,
        d=>{const v=d.nutri[4][i];return v==null?h`<span aria-label="未提供" class="duoNA">—</span>`:v==='Tr'?'微量':h`<strong>${v}</strong>`}
      ]);
-     return h`<p class="marketNote">每 100 公克可食部。橫線表示未提供，數字 0 沿用來源資料。請先確認樣品與生熟狀態。</p>
+     return h`<p class="marketNote">每 100 克可食部，橫線代表缺值</p>
        ${this.data.filter(d=>d.sampleInfo||d.nutri[0]==='未收錄').map(d=>h`<aside class="foodWarning">${d.n}　${d.sampleInfo||'缺少相符部位的資料，不以其他部位代算。'}</aside>`)}
        ${this.block('成分樣品',d=>h`<b>${d.unitLabel||d.nutri[2]}</b><span>${d.nutri[3]}</span>`)}
        ${this.table('成分',lines.slice(0,4))}
        ${this.table('維生素',lines.slice(4,9))}
        ${this.table('礦物質',lines.slice(9))}
        ${this.block('資料來源',d=>h`<a rel="noopener noreferrer" target="_blank" href="${Pantry.source(d)[1]}">${Pantry.source(d)[0]}<small>${d.nutri[0]} ${d.nutri[1]==='NONE'?'':d.nutri[1]}</small></a>`)}
-       <p class="marketNote">不同資料庫的樣品、檢測及計算方式可能不同。包裝食品請看實際標示。</p>`
+       <p class="marketNote">樣品與測法不同，請以包裝標示為準</p>`
    },
    storage(){
      return h`${this.block('過敏提醒',d=>h`${d.a.length?h`<b>留意${d.a.join('、')}</b>`:''}${d.caution}`)}
@@ -214,8 +214,8 @@ const BluuCompare=window.BluuCompare=(()=>{
          const unit=this.unit(f);
          return h`<b>${PantryStock.price(f)}</b><small>${f.d}</small><span>${[f.brand,f.spec].filter(Boolean).join(' · ')}</span>
           <small>${nq(f.q,f.u)}${PantryStock.weight(f)}</small><span class="duoPrice">${unit==null?'未登記重量':unit>0&&unit<.01?'每 100 g 不足 0.01 '+this.currency:h`${PantryStock.price({...f,price:unit})}<small>每 100 g</small>`}</span>`
-       })}<p class="marketNote">每 100 g 的價格以購入總額及整批登記重量換算。各幣別分開顯示，容量不換算成重量。</p>`:
-       h`<p class="marketNote">入庫時登記總重與購入金額，就能分幣別查看每 100 g 的價格。</p>`}
+       })}<p class="marketNote">依總重與總價換算，幣別分開，容量不換重</p>`:
+       h`<p class="marketNote">登記總重與總價，可比較每百克價格</p>`}
        ${this.block('我的喜好',d=>Market.people(d).pref||'還沒填寫')}
        <div class="duoGrid">${this.data.map(d=>h`<button class="duoAct" data-a="buyFood:${d.id}" aria-label="採買${d.n}">列入採買</button>`)}</div>`
    },
@@ -307,7 +307,7 @@ const BluuCompare=window.BluuCompare=(()=>{
    a[i]=id;Sheet.close();show(a)
  };
  ACTS.duoPhotoSources=()=>Sheet.open({title:'照片與授權',body:()=>Board.data.map(d=>h`<section class="foodSource"><b>${d.n} · ${d.photoLabel||'實拍'}</b><p>${d.credit[0]}</p>
-    <a href="${d.credit[3]}" target="_blank" rel="noopener noreferrer">原圖 · Wikimedia Commons ${ic('right')}</a>
+    <a href="${d.credit[3]}" target="_blank" rel="noopener noreferrer">Wikimedia Commons ${ic('right')}</a>
     <a href="${d.credit[2]}" target="_blank" rel="noopener noreferrer">${d.credit[1]} ${ic('right')}</a></section>`)});
  window.addEventListener('resize',()=>{if(Board.active)Board.dirty=true});
  return Board

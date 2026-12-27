@@ -48,7 +48,7 @@ window.BluuGarden=(()=>{
  const fields=(k,x)=>{
     const mood=k==='mood';
     return h`${mood?moodCard(x):select('tag','筆記類型',options(k,x),x.tag||'日記','egCategory')}
-      ${mood?'':h`<div class="egSupport" hidden>${quiet('可保存信任的人或專業機構名稱。電話或聯絡方式建議寫在私人備註，避免出現在日誌標題。','lock')}</div>`}
+      ${mood?'':h`<div class="egSupport" hidden>${quiet('聯絡方式請寫在私人備註，避免放進標題','lock')}</div>`}
       ${suggestion(x)}
       ${area('value',mood?'現在想寫的話（選填）':'內容',x.value,'可以只寫一句，也可以附上照片或錄音。',8000,4)}
       ${C.dt(x)}

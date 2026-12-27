@@ -32,9 +32,9 @@
     if(!b)return h`${jump(open(a),'paper',a.value,text(when(a),a.place))}${labDisplay(a)}`;
     const {matches,one,two}=ties(a,b);
     return h`<div class="hfCompare">${[a,b].map(r=>h`<button data-a="${open(r)}"><time>${r.d}</time><b>${r.value}</b><small>${text(r.t,r.place)}</small></button>`)}</div>
-       ${matches.length?matches.map(([x,y])=>h`<div class="hfPair"><b>${x.n}</b><div>${cell(x)}${cell(y)}</div></div>`):quiet('兩份報告沒有可直接並排的同名、同單位項目。')}
+       ${matches.length?matches.map(([x,y])=>h`<div class="hfPair"><b>${x.n}</b><div>${cell(x)}${cell(y)}</div></div>`):quiet('沒有名稱與單位都相同的項目')}
        ${[one,two].map((items,i)=>!items.length?'':details('分開查看 · '+[a,b][i].d+'（'+items.length+' 項）',h`<div class="hfTests">${items.map(card)}</div>`))}
-       ${quiet('只並排同名、同單位且各只出現一次的項目。原單的檢驗方法、樣本及參考範圍可能不同，請與醫師核對。')}`
+       ${quiet('僅對照同名同單位項目，差異請詢問醫師')}`
  };
  view.lab=()=>{
    const list=rows(),all=allRecords();
@@ -45,11 +45,11 @@
    return h`<div class="hfCols"><div>${a?h`
        ${head2('並排查看','hfLabOut','選擇匯出')}
        ${select('firstReport','第一份',options,a.id,'hfSide:a')}
-       ${b?select('secondReport','第二份',options,b.id,'hfSide:b'):quiet('再登記一份有檢驗項目的報告，就可以並排查看。','compare')}
-       ${compare(a,b)}`:banner('hf_tubes','LAB JOURNAL','檢驗報告並排看','保留原單上的數值、文字、單位與參考範圍。可以貼上表格，或逐行輸入。','hfNew:報告','登記報告')}
+       ${b?select('secondReport','第二份',options,b.id,'hfSide:b'):quiet('再加一份檢驗報告即可比較','compare')}
+       ${compare(a,b)}`:banner('hf_tubes','LAB JOURNAL','檢驗報告並排看','逐行輸入或貼上表格，保留原始單位','hfNew:報告','登記報告')}
        ${row(add('報告','新增報告'),btn('hfImport','讀取檔案','s sm','scan'))}
      </div><div>${head2('報告與檢查','hfSearch','搜尋')}
-       ${all.length?D.list(all):quiet('可在「檢查」「健檢」和「報告」新增多項檢驗。只有附原始檔時，請進入編輯，逐項登記要比較的結果。')}
+       ${all.length?D.list(all):quiet('編輯檢查、健檢或報告，填寫各項結果')}
        ${jump('go:health:vital','pulse','生理數據日誌','查看自行輸入或由裝置匯入的數據')}
        ${jump(route('prep'),'list','準備看診問題')}</div></div>`
  };
@@ -85,10 +85,10 @@
  ACTS.hfPasteTests=()=>guard(()=>{
    const dest=$('#modal .hfLabRows');if(!dest)return;
    form('貼上檢驗表',()=>h`
-       ${quiet('一行一項，依序為名稱、結果、單位、參考範圍。請用表格的定位字元或直線 | 分欄。')}
+       ${quiet('每行一項，欄位用 | 或 Tab 隔開')}
        ${area('rows','原單內容','','名稱 | 結果 | 單位 | 參考範圍',24000,9,true)}`,v=>{
        const table=testTable(v.rows);
-       if(!table.data.length)throw Error('沒有能分欄的內容。請以直線 | 分隔，或逐項填入。');
+       if(!table.data.length)throw Error('無法分欄，請用 | 分隔或逐項填寫');
        form('逐項核對',()=>chooseTests(table),(v,f)=>{
            const picked=chosen(f,table.data);if(!picked.length)throw Error('請勾選已核對的項目。');
            const emptyRows=[...dest.children].filter(n=>![...n.querySelectorAll('input')].some(d=>d.value));

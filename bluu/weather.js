@@ -44,7 +44,7 @@ const BluuWeather=window.BluuWeather=(()=>{
   if(c.zone?.startsWith('Europe/'))for(const k of Object.keys(pollen))aa[k]=k;
   const aq=forecastQuery(air,c,{forecast_days:4,hourly:Object.keys(aa)});
   let m,a;
-  try{[m,a]=await Promise.all([request(weather),withAir?request(aq).catch(()=>null):null])}catch{throw Error('這次無法取得天氣。請確認網路，先前保存的資料仍可查看。')}
+  try{[m,a]=await Promise.all([request(weather),withAir?request(aq).catch(()=>null):null])}catch{throw Error('無法更新天氣，可先看離線資料')}
   const daily=clean(m?.daily,dayVars,7),hours=clean(m?.hourly,hourVars,170,true),airs=clean(a?.hourly,aa,100,true);
   if(!hours.length||!daily.length||!hours.some(x=>x.temp!=null))throw Error('這個城市暫時沒有可用預報，請稍後再試。');
   const city={name:c.name,region:c.region,cc:c.cc,key:c.key||'',lat:+(+c.lat).toFixed(2),lng:+(+c.lng).toFixed(2),zone:c.zone||m.timezone};
@@ -82,11 +82,11 @@ const BluuWeather=window.BluuWeather=(()=>{
   const c=x?.city;
   const src=c&&A.links[c.cc+'weather'];
   return h`<div class="blWeatherSource">
-   ${quiet('資料為城市附近的模型預估，與測站和所在位置可能有差異。時間為目的地當地時間。變化劇烈時請優先查看官方警特報。')}
+   ${quiet('當地時間預報，警特報請查官方')}
    ${src?link(src[1],src[0]):''}
    ${link('https://open-meteo.com/','Weather data by Open-Meteo')}
    ${x?.withAir?link('https://open-meteo.com/en/docs/air-quality-api','Air quality · CAMS ENSEMBLE & CAMS global via Open-Meteo'):''}
-   ${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0 · 欄位及數值已整理與四捨五入')}
+   ${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0・整理並四捨五入')}
    ${c?.cc==='TW'?link('https://airtw.moenv.gov.tw/','環境部空氣品質監測網'):''}
    </div>`
  }
@@ -96,10 +96,10 @@ const BluuWeather=window.BluuWeather=(()=>{
   const peak=key=>{const a=hours.map(x=>x[key]).filter(Number.isFinite);return a.length?Math.max(...a):null};
   const risk=peak('rain'),uv=r.uv,air=peak('aqi'),temp=peak('rh');
   const bullets=[];
-  if(risk!=null)bullets.push(risk>=40?'白天部分時段有降雨機會，出門可帶雨具，留一個室內備案。':'可以先查看逐時降雨，再決定是否帶傘。');
-  if(uv>=3)bullets.push('安排戶外活動時，先找遮蔭處，準備合適的防曬用品。');
-  if(air>100)bullets.push('空氣品質預報有變化，請查看當地官方的最新資訊與建議。');
-  if(risk!=null&&temp!=null)bullets.push(risk>=40||temp>=85?'戶外晾衣可能會淋濕或較慢乾，留意室內通風。':'晾衣可先找濕度較低的時段，外出前再確認是否要收衣。');
+  if(risk!=null)bullets.push(risk>=40?'白天可能有雨，帶把傘或安排室內行程':'可以先查看逐時降雨，再決定是否帶傘。');
+  if(uv>=3)bullets.push('戶外可找遮蔭處，備好防曬用品');
+  if(air>100)bullets.push('空氣預報有變，請看當地官方資訊');
+  if(risk!=null&&temp!=null)bullets.push(risk>=40||temp>=85?'衣服可能慢乾或淋濕，留意室內通風':'選較乾燥的時段晾衣，外出前記得收衣');
   return h`<div class="wxMemo">${bullets.map(t=>h`<p>${t}</p>`)}</div>`
  }
  const detail=(x,day,hour)=>{
@@ -114,7 +114,7 @@ const BluuWeather=window.BluuWeather=(()=>{
      <div class="wxDates">${x.daily.map((d,i)=>h`<button data-a="wxDay:${i}" aria-pressed="${d.d===day.d}">${J.stamp(d.d)}<b>${code(d.code)}</b><small>${value(d.min)}–${value(d.max,'°')}</small></button>`)}</div>
      <div class="wxHours">${list.map((v,i)=>h`<button data-a="wxHour:${i}" aria-label="${v.t} ${code(v.code)} ${value(v.temp,'度')}" aria-pressed="${v.t===r.t}">${v.t}<b>${value(v.temp,'°')}</b><i>${value(v.rain,'%')}</i></button>`)}</div>
      ${x.withAir?h`<section class="wxAir"><h3>空氣預報</h3>${Number.isFinite(r.aqi)?h`<p>US AQI　<b>${value(r.aqi)}</b>　PM2.5　<b>${value(r.pm)}</b> µg/m³</p>`:quiet('沒有這個時段的空氣預報。')}
-      ${pollenRows.length?h`<p>花粉（粒 / m³）</p><div>${pollenRows.map(([k,label])=>tag(label+' '+r[k]))}</div>`:quiet('花粉模型僅支援部分歐洲地區與時段。沒有讀數不代表沒有花粉。','leaf')}
+      ${pollenRows.length?h`<p>花粉（粒 / m³）</p><div>${pollenRows.map(([k,label])=>tag(label+' '+r[k]))}</div>`:quiet('花粉預報僅涵蓋歐洲部分時段與地區','leaf')}
      </section>`:''}
      ${notes(x,day.d)}
      <small>${qualifier(x)} · 讀取於 ${stamp(x.at,x.city)}（${x.city.zone}）</small>
@@ -125,7 +125,7 @@ const BluuWeather=window.BluuWeather=(()=>{
   const o={title:x.city.name+' · 天氣與環境',x,wd:d,wh:r?.t||'12:00',cached,
    body:()=>h`<div id="wxView">${detail(x,o.wd,o.wh)}</div>
     ${row(btn('wxRefresh','重新查詢','s sm','rewind'),btn('wxPin',o.cached?'刪除這份預報':'留在本機','s sm',o.cached?'trash':'pin'))}
-    ${o.cached?'':quiet('可選擇保留最近 6 個城市供離線查看。這些暫存只在這台裝置，不參與同步或備份。')}
+    ${o.cached?'':quiet('本機最多留六個城市，不同步或備份')}
     ${J.work()&&J.work().cities.some(c=>key(c)===key(x.city))?jump('wxRain','cloud','查看雨天備案','行程不會自動更動'):''}
     ${attribution(x)}`,
    after:()=>scrollHours()};
@@ -157,7 +157,7 @@ const BluuWeather=window.BluuWeather=(()=>{
   if(!okCity(c))return query();
   form('確認連線查詢',()=>h`
    <h3>${c.name} · ${c.region}</h3>
-   ${quiet('會將城市中心概略座標和時區傳給 Open-Meteo。服務也會收到網路位址。不會讀取你的目前位置或傳送手帳與健康資料。','globe')}
+   ${quiet('查詢會傳送城市座標、時區與網路位址','globe')}
    ${check('air','一併查詢空氣與可用的花粉預報',true)}
    ${link('https://open-meteo.com/en/terms','Open-Meteo 非商用服務條款')}
    <p class="wxLoading" aria-live="polite"></p>`,async(v,f,o)=>{
@@ -178,7 +178,7 @@ const BluuWeather=window.BluuWeather=(()=>{
     ${input('city','搜尋城市','','search',{input:'wxFind',ph:'例如台北、東京、London'})}
     <div id="wxResults">${list.map((c,i)=>jump('wxChoose:'+i,'pin',c.name,c.region))}</div>
     ${snapshot().length?head2('離線預報'):''}${cache()}
-    ${quiet('最多顯示未來 7 天，空氣預報的期間較短。出發日期較晚時，請接近行程前再確認。')}
+    ${quiet('最多預報七天，出發前請再確認')}
     ${attribution()}`,cities:list,choose:pick};
   Sheet.open(o)
  }

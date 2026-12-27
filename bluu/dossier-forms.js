@@ -35,7 +35,7 @@
        const val=k=>values(e.querySelector('[name='+k+']').value,120);
        const t={n:val('labTitle'),value:val('labValue'),unit:val('labUnit'),ref:val('labRef')};
        if(!Object.values(t).some(Boolean))continue;
-       if(!t.n||!t.value)throw Error('每個檢驗項目都要有名稱和結果。請補齊或移除該行。');
+       if(!t.n||!t.value)throw Error('請補齊名稱和結果，或移除該行');
        a.push(t)
     }
     return a
@@ -72,9 +72,9 @@
       ${isEmergency?input('phone','聯絡電話',x.phone,'tel',{req:true}):''}
       ${medCard?h`${area('help','需要的協助或重要醫療資訊',x.help,'例如　溝通方式或既有醫囑',1000,3)}
         ${area('medNote','目前用藥（自行核對後填寫）',x.medNote,'',1000,2)}
-        ${quiet('不會自動帶入藥品庫或其他日誌。顯示時再勾選要分享的欄位。')}`:''}
+        ${quiet('手動填寫，展示時再勾選欄位')}`:''}
       ${isVacc?h`${group(input('doseLabel','劑次標示',x.doseLabel),input('lot','批號',x.lot))}
-        ${quiet('依照接種紀錄填寫，後續日期請與接種單位確認。')}`:''}
+        ${quiet('請照接種紀錄填寫，向院方確認下次日期')}`:''}
       ${isClaim||k==='保險'?input('provider','承辦公司',x.provider):''}
       ${isClaim||isReceipt?input('claimRef','收據或案件代稱',x.claimRef,'text',{note:'可填自訂簡稱，避免輸入完整身分證號。'}):''}
       ${office?details('院所、地址與電話',h`
@@ -91,7 +91,7 @@
       ${isLab?h`<h3>原始檢驗結果</h3>
           <div class="hfLabRows">${first.length?first.map(labRow):labRow()}</div>
           ${row(act('hfMoreTest','再加一項'),act('hfPasteTests','貼上檢驗表','paper'))}
-          ${quiet('原樣保留符號、小數與單位。不同檢驗方法的數字可能無法直接比較。')}`:''}
+          ${quiet('保留原值和單位，檢驗方法可能不同')}`:''}
       ${isPrep?C.choices('ready','看診前確認',checklist,Array.isArray(x.ready)?x.ready:[]):''}
       ${topic&&k!=='就醫問題'||k==='復原'||x.complaint?area('complaint','主訴、時間與經過',x.complaint,'',1200,2):''}
       ${topic&&k!=='就醫問題'||x.question?area('question','想詢問醫師的問題',x.question,'可以一行寫一個問題',1200,3):''}
@@ -100,7 +100,7 @@
       ${includeFee||isClaim?details(isClaim?'理賠金額':'費用與收據',h`
          ${!isClaim?select('feeCat','費用類別',feeCats,x.feeCat||(isVacc?'疫苗':isLab?'檢查':topic?'掛號':k==='處方'?'藥品':'其他')):''}
          ${group(num('amount',isClaim?'理賠金額':'實付金額',x.amount??'',{step:.01,req:k==='費用'}),select('cur','幣別',coins,x.cur||'TWD'))}
-         ${quiet(isClaim?'只有「已入帳」會列在理賠收入。':isReceipt?'已在就醫或費用項目填過金額時，請選「僅存收據」，以免重複。':'填入金額後這筆紀錄會進入醫療帳本，不必另記一筆費用。')}`,actual(x)||isReceipt||k==='費用'||isClaim):''}
+         ${quiet(isClaim?'只有「已入帳」會列在理賠收入。':isReceipt?'已登記費用請選「僅存收據」':'金額會計入醫療帳本，不用重複填寫')}`,actual(x)||isReceipt||k==='費用'||isClaim):''}
       ${!isAppt&&!medCard&&!isEmergency&&!isContact?input('due',isVacc?'後續接種或諮詢日期（選填）':isClaim?'追蹤日期（選填）':'後續日期（選填）',x.due,'date',{note:'儲存後可另設本機提醒。'}):''}
       ${C.free(x,isEmergency||medCard?'私人備註（緊急卡不會顯示）':'備註')}
     `
@@ -114,7 +114,7 @@
     for(const [key] of labelList)if(Object.hasOwn(v,key))result[key]=values(v[key],directFields.some(([i])=>i===key)?1200:280);
     if(k==='緊急聯絡人')K.ensure(result.phone,'請填寫聯絡電話。');
     if(v.due){checkDate(v.due);if(v.due<v.d)throw Error('後續日期不能早於原紀錄日期。')}
-    if(v.website&&!K.validLink(result.website))throw Error('請填寫以 https:// 開頭的院所網址，或留空。');
+    if(v.website&&!K.validLink(result.website))throw Error('網址請用 https:// 或留空');
     const world=window.BluuClinicWorld;
     if('src'in v)result.src=world.label(v.src)&&world.source[v.src]===world.country(result.country)?v.src:'';
     if(k==='醫療聯絡簿'){
@@ -181,7 +181,7 @@
        ${M.institution(x)}${x.website?link(x.website,'開啟院所網站'):''}
        ${files.queue.length?h`<h3>附件</h3>${files.queue.map(({file},i)=>jump('showAttachment:'+i,file.type?.startsWith('audio/')?'voice':'paper',file.name,Math.ceil(file.size/1024)+' KB'))}`:''}
        ${due&&due>=today()&&!['已取消','已結束'].includes(x.status)?h`${jump('hfRemind:'+id,'time','建立本機提醒',due+' · 只有儲存提醒後才會通知')}
-          ${quiet('提醒是獨立的設定。日期變動或取消時，請到提醒中心一併調整。')}`:''}
+          ${quiet('改期或取消時，請一併調整提醒')}`:''}
        ${related?row(btn('hfSeed:'+id+':'+(appt?'門診':'預約'),appt?'記錄這次看診':'建立預約','s sm','cal'),x.tag!=='醫療聯絡簿'?btn('hfSeed:'+id+':醫療聯絡簿','存到聯絡簿','s sm','book'):''):''}
        ${BluuVaultUI.shortcut('visit',x)}
        ${['費用','理賠','收據','保險'].includes(x.tag)?jump(route('money'),'wallet','查看醫療帳本'):''}`,

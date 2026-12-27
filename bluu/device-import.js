@@ -147,10 +147,10 @@ const DeviceData={
    const selected=new Set(),skipped=batch.rows.length-rows.length;
    const heading=this.formats[kind];
    Sheet.open({title:heading+' · 核對資料',protected:true,body:()=>h`<p>${batch.src} · 可匯入 ${rows.length} 筆</p>
-   <p class="note">${skipped?'已跳過 '+skipped+' 筆已存在或重複的資料。':''}${batch.overlap?'略過 '+batch.overlap+' 筆重疊的計步時段或日期，總數可能與來源不同。':''}
-    ${rows.length>400?'每次最多 400 筆，目前僅顯示最新 400 筆。':''}
-    ${kind==='sleep'?'Apple 睡眠時段取聯集，間隔 90 分鐘內合併，不計清醒或僅在床時段。裝置估算預設標作夜間睡眠，請確認是否需改為午睡。':''}
-    ${DB.pref('cloudOptIn',false)?'目前已開啟私人空間同步，確認後將同步選定紀錄。':''}</p>
+   <p class="note">${skipped?'已跳過 '+skipped+' 筆已存在或重複的資料。':''}${batch.overlap?'略過 '+batch.overlap+' 筆重疊時段，合計可能與來源不同':''}
+    ${rows.length>400?'每次顯示最近 400 筆':''}
+    ${kind==='sleep'?h`<span>排除清醒與僅在床的時段</span><br><span>間隔 90 分內合併，請核對午睡</span>`:''}
+    ${DB.pref('cloudOptIn',false)?'已開私人同步，確認後同步勾選紀錄':''}</p>
    ${preview.length?h`<button class="more" data-a="sourceSelect">全選或取消</button>`:''}
    <div class="importList">${preview.map((r,i)=>h`<label class="pickDose"><input name="pick" type="checkbox" value="${i}" ${selected.has(i)?new Raw('checked'):''}>
     <span><small>${r.d} ${r.t}</small><b>${r.tag} · ${r.kind==='sleep'?duration2(r.minutes):r.value+' '+(r.kind==='steps'?'步':r.unit||'')}</b></span></label>`)}</div>`,
@@ -180,13 +180,14 @@ const DeviceData={
    }catch(e){toast(e.message==='storage'?'空間不足，沒有匯入。':'紀錄或上鎖狀態變更，請重新核對。')}finally{ctx.saving=false}
  }
 };
-ACTS.deviceData=()=>Sheet.open({title:'匯入裝置紀錄',body:()=>h`<p>選擇 Apple 健康解壓縮後的 XML 或符合欄位的 UTF-8 CSV。</p>
- <p class="note">檔案在此裝置解析。每次選取一個資料來源，核對後才寫入。XML 的時間會轉換成目前裝置的當地時間。</p>
+ACTS.deviceData=()=>Sheet.open({title:'匯入裝置紀錄',body:()=>h`<p>選 Apple 健康 XML 或 CSV</p>
+ <p class="note">每次核對一個來源，XML 轉為本地時間</p>
  <form id="deviceForm" data-s="deviceRead">
  <label class="fld"><span>要匯入的紀錄</span><select name="kind" class="in">${Object.entries(DeviceData.formats).map(([k,n])=>h`<option value="${k}">${n}</option>`)}</select></label>
  <div class="g2">${field2('start','開始日期',addDay(today(),-6),'date','required')}${field2('end','結束日期',today(),'date','required max="'+today()+'"')}</div>
  <label class="fld"><span>本機檔案</span><input type="file" class="fromDevice" name="file" accept=".xml,.csv,text/csv,text/xml" required></label>
- <details class="extras"><summary>CSV 欄位格式</summary><p>日期、時間、類別、項目、數值、單位、來源，依序以逗號分隔。</p><p class="note">日期採 YYYY-MM-DD，時間採 HH:mm。步數用每天合計的步，睡眠用夜間睡眠或午睡的分鐘，飲水用 mL。生理數據請保留量測單位。</p><button type="button" class="more" data-a="deviceTemplate">下載空白範本</button></details>
+ <details class="extras"><summary>CSV 欄位格式</summary><p>以逗號分欄，請依範例表頭</p><p class="note">UTF-8・YYYY-MM-DD</p><p class="note">時間 HH:mm，飲水用 mL</p>
+ <p class="note">步數用每日合計，睡眠用分鐘</p><p class="note">量測數值請附原始單位</p><button type="button" class="more" data-a="deviceTemplate">下載空白範本</button></details>
  <div id="deviceProgress" role="status"></div>
  </form>`,foot:()=>btn('sub:deviceForm','在本機讀取','wide')});
 ACTS.deviceTemplate=()=>saveLocal('BLUU-裝置範本.csv','\uFEFF日期,時間,類別,項目,數值,單位,來源\r\n','text/csv;charset=utf-8');
@@ -200,11 +201,11 @@ ACTS.deviceRead=async({kind,start,end,file},form)=>{
     progress.textContent='已讀取 '+Math.round(k*100)+'%';return Sheet.top()===o&&form.isConnected
   });
   if(Sheet.top()!==o||!form.isConnected)return;
-  if(!groups.length)return toast('檔案裡沒有符合條件的紀錄，請確認日期與類別');
+  if(!groups.length)return toast('查無紀錄，請確認日期與類別');
   if(groups.length===1)DeviceData.preview(groups[0],kind);
-  else Sheet.open({title:'選一個資料來源',protected:true,groups,kind,body:()=>h`<p class="note">不同裝置可能記錄同一段時間。這次只匯入一個來源。</p>${groups.map((g,i)=>jump('deviceSource:'+i,'list',g.src,g.rows.length+' 筆'))}`})
+  else Sheet.open({title:'選一個資料來源',protected:true,groups,kind,body:()=>h`<p class="note">每次限一個來源，以免時段重複</p>${groups.map((g,i)=>jump('deviceSource:'+i,'list',g.src,g.rows.length+' 筆'))}`})
  }catch(e){
-  if(e.message!=='cancel')toast(e.message==='range'?'記錄筆數較多，請縮短日期區間。':'無法讀取，請確認格式。CSV 請使用指定欄位並小於 8 MB。')
+  if(e.message!=='cancel')toast(e.message==='range'?'記錄筆數較多，請縮短日期區間。':'請核對格式，CSV 須小於 8 MB')
  }finally{o.reading=false;progress.textContent=''}
 };
 ACTS.deviceSource=i=>{const o=Sheet.top();DeviceData.preview(o.groups[i],o.kind)};

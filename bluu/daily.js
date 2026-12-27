@@ -61,7 +61,7 @@
  const card=(act,pic,n,detail,cls='')=>h`<button class="dcCard ${cls}" data-a="${act}">${art(pic)}<span><b>${n}</b><small>${detail}</small></span>${ic('right')}</button>`;
  const grid=a=>h`<div class="dcGrid">${a.map(x=>card('dcRecord:'+x.id,x,x.n,x.note))}</div>`;
  const history=(a,title='最近紀錄',max=4)=>h`${head2(title,route('calendar'),'全部紀錄')}${a.length?h`<section class="dcList">${a.slice(0,max).map(x=>card(open(x),edited(x),text(x.tag,x.value&&x.value!==x.tag?x.value:''),text(when(x),x.where,x.product,x.span)))}</section>`:
-      quiet('還沒有紀錄。點選項目並儲存後，就會出現在這裡。','paper')}`;
+      quiet('還沒有紀錄，點上方項目新增','paper')}`;
  const supplies=k=>{
    const entries=products(k);
    return h`${head2('搭配的用品','go:storage:stock','生活用品櫃')}
@@ -89,6 +89,6 @@
         kind&&Health.hidden(kind)?jump('modules','tune','這個工具已隱藏','在健康工具中調整顯示'):pg[k]()}
     </section>`
  };
- ACTS.dcLock=k=>{if(kinds.includes(k))Sheet.open({title:'日誌與隱私',protected:true,body:()=>h`${C.gate(k)}${quiet('日誌密碼保護紀錄和附件。生活用品櫃、時間清單及提醒由各自的功能管理，請避免在名稱裡填入敏感內容。')}`})};
+ ACTS.dcLock=k=>{if(kinds.includes(k))Sheet.open({title:'日誌與隱私',protected:true,body:()=>h`${C.gate(k)}${quiet('密碼只保護日誌與附件，提醒請用別名')}`})};
  Object.assign(D,{validPlan,state,data,items,rows,kinds,sections,pg,tools,stock,products,available,edited,record,plans,find,due,art,done,grid,card,history,header,when,route,supplies,open,clock})
 })();

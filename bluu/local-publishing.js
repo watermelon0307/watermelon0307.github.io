@@ -41,11 +41,11 @@ const BluuPages=window.BluuPages=(()=>{
  function dataURL(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)})}
  const photos=async(doc,urls=false)=>{
   const src={},media={},ids=new Set(doc.sections.flatMap(s=>s.rows.map(r=>r.photo).filter(Boolean)));
-  if(ids.size>160)throw Error('含照片時一次最多 160 張。請縮小日期範圍。');
+  if(ids.size>160)throw Error('照片上限 160 張，請縮小日期範圍');
   let i=0,total=0;
   for(const key of ids){
    const blob=doc.images?.[key]||await BluuKit.getBlob(key);
-   if(!blob||!['image/jpeg','image/png','image/webp'].includes(blob.type))throw Error('這台裝置缺少部分照片，可以取消勾選照片後再試。');
+   if(!blob||!['image/jpeg','image/png','image/webp'].includes(blob.type))throw Error('本機缺少部分照片，可取消照片後重試');
    total+=blob.size;if(total>75000000)throw Error('相片合計超過 75 MB，請縮小範圍。');
    const name='photo'+(++i)+'.'+blob.type.split('/')[1];
    src[key]=urls?await dataURL(blob):name;
@@ -92,7 +92,7 @@ const BluuPages=window.BluuPages=(()=>{
   }
   const src=URL.createObjectURL(blob);
   const dialog={title:'列印或另存 PDF',body:()=>h`
-   ${BluuKit.quiet('請在系統列印視窗選擇「儲存為 PDF」。此預覽不會傳送給其他人。')}
+   ${BluuKit.quiet('到列印視窗選「儲存為 PDF」')}
    <iframe title="列印版預覽" class="bkPrint" sandbox="allow-same-origin allow-modals" src="${src}"></iframe>`,foot:()=>h`${btn('bkSavePage','離線版','s')}${btn('bkPrintPage','列印 / PDF','','paper')}`,onClose:()=>URL.revokeObjectURL(src),protected:!!opts.protected,blob,filename};
   Sheet.open(dialog)
  }

@@ -24,7 +24,7 @@ const BluuJournal=window.BluuJournal=(()=>{
  function missing(){return h`${back('go:travel','布嚕旅行手帳')}${empty('suitcase','找不到這趟旅行','請從這台裝置上的旅行手帳重新選擇。')}${btn('go:travel','我的旅行','wide','book')}`}
  function store(p){
   const ok=T.commit(p);
-  if(ok!==true)throw Error(ok==='conflict'?'手帳已在別處更新。請保留要修改的內容，重新載入再存。':'目前無法寫入，請檢查內容與儲存空間。')
+  if(ok!==true)throw Error(ok==='conflict'?'手帳已更新，請保留草稿再重新載入':'目前無法寫入，請檢查內容與儲存空間。')
  }
  function edit(fn,opt={}){
   const source=opt.p||work();if(!source)throw Error('找不到這趟旅行。');
@@ -51,7 +51,7 @@ const BluuJournal=window.BluuJournal=(()=>{
    ${opt.confirm||''}
    ${number?h`<p>根據這次的變更，布嚕找到 ${number} 個可一起加入的項目。</p>${suggestRows(s)}`:''}
    ${s.review.length?h`<section class="trReview"><h3>先為你保留</h3>${s.review.map(x=>h`<p>${x.n} · ${x.reason}</p>`)}</section>`:''}
-   ${quiet('只有勾選的建議會加入。原本的物品、票券和預約都保留。','safePin')}`,(v,f)=>{
+   ${quiet('只加勾選項目，保留現有物品和預約','safePin')}`,(v,f)=>{
     const sel=new FormData(f).getAll('pick'),out=T.copy(p);
     T.apply(out,s,[...s.pack,...s.notes,...s.todo].filter(x=>!sel.includes(x.id)).map(x=>x.id));
     store(out);Sheet.closeAll(true);finish(out,{...opt,close:false,all:false})
@@ -80,7 +80,7 @@ const BluuJournal=window.BluuJournal=(()=>{
   return h`<div class="trPage trSub${key}">
    <header class="trCrumb">${back(first?'go:travel':url('book',p),first?'布嚕旅行手帳':p.name)}<div>${icoBtn('trSearch','search','在本趟旅行搜尋')}${icoBtn('trMore','more','手帳選單')}</div></header>
    ${first?ticket(p,true):h`<div class="trTitle"><div><small class="over">BLUU TRAVEL　 /　${span(p)}</small><h1>${meta.label}</h1></div>${icoBtn('trMenu','apps','旅行工具')}</div>`}
-   ${tabs(p,key)}
+   ${first?'':tabs(p,key)}
    <div class="trContents">${meta.render(p,s)}</div>
   </div>`
  }
@@ -90,7 +90,7 @@ const BluuJournal=window.BluuJournal=(()=>{
     <div class="trTicketCore"><small>${ic('plane')}${when(p)}</small>
      ${large?h`<h1>${p.name}</h1>`:h`<h2>${p.name}</h2>`}
      <p>${span(p)}</p>
-     ${large?h`<span>${ic('route')}${p.cities.map(x=>x.name).join(' → ')}　·　${n} 天 ${n-1} 夜　·　${p.size} 人</span>`:''}
+     ${large?h`<span>${ic('route')}${p.cities.map(x=>x.name).join(' → ')}</span><span>${n} 天 ${n-1} 夜 · ${p.size} 人</span>`:''}
     </div>
     <div class="trStub"><i class="trSeal"><span>BLUU</span>${ic('paw')}<b>${stampCode.slice(0,8)}</b></i>
     ${large?h`<button data-a="trEdit" class="more">編輯 ${ic('edit')}</button>`:h`<span>${n} 天 ${n-1} 夜</span>`}</div>
@@ -102,8 +102,8 @@ const BluuJournal=window.BluuJournal=(()=>{
    const list=sorted(),show=J.show||'all',visible=list.filter(p=>show==='all'||(show==='past'?p.archived||p.end<today():!p.archived&&p.end>=today()));
    const n=list.filter(p=>!p.archived&&p.end>=today()).length;
    return h`<div class="trPage trLobby"><div class="trTitle"><div><small class="over">BLUU　/　TRAVEL JOURNAL</small><h1>布嚕旅行手帳</h1></div>${icoBtn('trAbout','info','手帳說明與資料來源')}</div>
-    ${!list.length?h`<p class="trIntro">想去哪裡？先把日期、想看的風景寫下來。</p>`:''}
-    <div class="trLaunch">${btn('trNew','開始一趟旅行','','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
+    ${!list.length?h`<p class="trIntro">想去哪裡走走？</p>`:''}
+    <div class="trLaunch">${btn('trNew','新增旅行','','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
     <div class="trHomeLinks">${[['trWish','heart','願望清單'],['trCardBook','stampMail','明信片'],['trWalk','walk','散步旅行'],['trOpenTools','apps','隨身工具']].map(([a,i,n])=>h`<button data-a="${a}"><i>${ic(i)}</i><span>${n}</span></button>`)}</div>
     ${list.length?h`<div class="trListHead"><h2>我的旅行</h2><div>${[['all','全部'],['next','將出發 '+n],['past','回憶']].map(([id,n])=>h`<button data-a="trFilter:${id}" aria-pressed="${show===id}">${n}</button>`)}</div></div>
     <div class="trTickets">${visible.map(p=>ticket(p))}</div>${visible.length?'':quiet('這一頁還沒有旅行。','book')}`:h`<section class="trInspire">${head2('收集想去的地方','trExplore','所有城市')}<div class="trCities">${['Tokyo','Kyoto','Seoul','Taipei','Osaka','Paris','Busan','London'].map(cityCard)}</div></section>`}
@@ -142,13 +142,13 @@ const BluuJournal=window.BluuJournal=(()=>{
   const p=work();if(p)views.get(UI.sub)?.mounted?.(p,state(p))
  };
  ACTS.trAbout=()=>Sheet.open({title:'布嚕旅行手帳',body:()=>h`
-  <p>切換布嚕的旅行背景、準備下一趟旅程，或只在小屋裡做張明信片。旅行和健康紀錄各自保存。</p>
-  ${quiet('行程、票券和個人資料預設留在本機。手帳的文字未加密，請勿填入密碼、證號或付款資料。敏感文件可另存進保險庫。')}
+  <p>規劃旅行，也能做張明信片</p>
+  ${quiet('手帳未加密，敏感文件請另存保險庫')}
   <h3>地點與地圖</h3>
-  <p>離線城市索引有 ${A.count.toLocaleString()} 筆地名。${A.featured.size} 座城市另有 ${A.pinCount} 個景點起點。城市和景點座標為近似值，地圖連線表示安排順序。出發前請核對路線、開放時間及入場規定。</p>
-  ${link('https://www.geonames.org/','地名與時區 © GeoNames')}${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0 · 已篩選、合併別名及取概略座標')}
-  ${link('https://www.naturalearthdata.com/','海岸線 · Natural Earth 公有領域資料，已簡化')}
-  <p>選擇連線查詢後才會傳送查詢所需資料。氣象模型預報由 Open-Meteo 提供，匯率資料由 Frankfurter 提供。</p>
+  <p>離線地名 ${A.count.toLocaleString()} 筆</p><p>${A.featured.size} 城市 · ${A.pinCount} 景點</p><p>座標為概略位置，連線表示順序</p>
+  ${link('https://www.geonames.org/','地名與時區 © GeoNames')}${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0・合併別名及簡化座標')}
+  ${link('https://www.naturalearthdata.com/','海岸線・Natural Earth')}<p>公有領域海岸線，已簡化</p>
+  <p>按下查詢才會連線取用預報或匯率</p>
   ${link('https://open-meteo.com/','Open-Meteo')} ${link('https://frankfurter.dev/','Frankfurter')}
  `});
  return J

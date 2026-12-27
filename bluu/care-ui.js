@@ -56,7 +56,7 @@ const CareViews={
    const sub=k==='habit'?'plan':k;
    hero=h`${jump('go:routine:'+sub,'dailyCare',k==='oral'?'牙齒圖譜':k==='habit'?'我的日常照護清單':'用眼與鏡片紀錄',k==='oral'?'查看牙位、日誌與清潔用品':'時間、用品與紀錄日曆')}${jump('focusTimer:'+k,'timer',k==='oral'?'刷牙計時器':k==='habit'?'專注番茄鐘':'用眼休息計時','自行設定時間')}`
   }else if(k==='visit'){
-   hero=h`${jump('go:dossier','careCase','健康檔案','就醫日曆、檢驗比較、疫苗、醫療費用與緊急卡')}${jump('visitSummary','list','就醫摘要','選擇日期並整理就醫、症狀與用藥')}${jump('logVisit','plus','預約與回診提醒')}`
+   hero=h`${jump('go:dossier','careCase','健康檔案','日曆、檢驗、疫苗、費用與緊急卡')}${jump('visitSummary','list','就醫摘要','選擇日期並整理就醫、症狀與用藥')}${jump('logVisit','plus','預約與回診提醒')}`
   }
   return h`${hero}${cal}`
  },
@@ -82,7 +82,7 @@ const CareViews={
      <div class="rowHead">${icoBtn('pillWeek:-7','left','前一週')}<button class="dateLine" data-a="pillWeek:0">${first} — ${addDay(first,6).slice(5)}</button>${icoBtn('pillWeek:7','right','下一週')}</div>
      <div class="modelBox">${this.canvas('pack','七日紀錄藥板')}</div>
      <div class="blisterLabels">${week.map(({d,r,state},i)=>h`<button data-a="pillDay:${i}" class="${r?'filled':''}" ${!r&&['無安排','已排程'].includes(state)?new Raw('disabled'):''}><span>${WD[(i+1)%7]} ${d.slice(-2)}</span><i>${state}</i></button>`)}</div>
-     <small>每格代表該日這項安排的紀錄，不代表劑量或剩餘藥量。</small>
+     <small>每格代表當天紀錄，不代表劑量或庫存</small>
    </div>`
  },
  stats(k,rows){
@@ -135,7 +135,7 @@ ACTS.shiftMonth=n=>{
 ACTS.calRecord=()=>{const c=CareViews.calendar;ACTS.log2(c.kind,'',{d:c.selected})};
 ACTS.visitSummary=()=>Sheet.open({title:'準備就醫摘要',body:()=>h`<form id="visitForm" data-s="summarize">
  <div class="g2">${field2('a','開始日期',addDay(today(),-29),'date','required')}${field2('b','結束日期',today(),'date','required')}</div>
- <p class="note">只加入以下勾選的紀錄，完成後可列印或另存 PDF。</p>
+ <p class="note">勾選後可列印或存成 PDF</p>
  ${Vault.banner()}<div class="pickSources">${['visit','med','symptom','vital','period','gut','sleep','mood','skin','eyes','oral','water','environment'].map(k=>h`<label><input type="checkbox" name="${k}" ${Vault.locked(k)?new Raw('disabled'):''} ${['visit','med','symptom'].includes(k)?new Raw('checked'):''}>${JOURNALS[k][0]}</label>`)}</div></form>`,foot:()=>btn('sub:visitForm','整理紀錄','wide')});
 ACTS.summarize=v=>{
  if(v.a>v.b)return toast('請核對日期');
@@ -146,7 +146,7 @@ PAGES['health-visitSummary']=()=>{
  const sel=CareViews.selection;if(!sel)return PAGES['health-visit']();
  const {kinds,from,to}=sel,rows=Health.records().filter(r=>r.d>=from&&r.d<=to&&kinds.includes(r.kind));
  return h`${back('go:health:visit','就醫檔案')}${title2('HEALTH','就醫摘要',icoBtn('visitSummary','tune','篩選'))}
-  <p>${from} — ${to} · ${rows.length} 筆本人登記</p><p class="note">內容未經醫療人員驗證。分享前請核對選取範圍。</p>
+  <p>${from} — ${to} · ${rows.length} 筆本人登記</p><p class="note">未經醫護人員核對，分享前請確認範圍</p>
   <div class="btns noPrint">${btn('visitSummary','調整範圍','s')}${btn('printCare','列印 / PDF')}</div>
   ${kinds.map(k=>h`${head2(JOURNALS[k][0])}${Health.list(rows.filter(r=>r.kind===k))}`)}
  `

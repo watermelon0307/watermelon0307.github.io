@@ -48,7 +48,7 @@
     f.unit=k;
     const n=convert(k,v.v,v.a,v.b);
     return n==null?quiet('請檢查輸入值。'):box(disp(n,7)+' '+o[v.b][0],v.v+' '+o[v.a][0])
-   },'鞋碼、成衣尺寸與托運規格請依品牌及承運單位的對照表核對。',{
+   },'尺寸請向品牌或承運商核對',{
     extra:h`<details><summary>紙張與相片尺寸</summary><div class="trLines">${paper.map(([n,a,b])=>h`<div><b>${n}</b><span>${a} × ${b} mm</span></div>`)}</div></details>`
    })
  };
@@ -65,7 +65,7 @@
     const shares=Object.values(T.shares(total,Array(+v.count).fill(1))),g=[...new Set(shares)];
     return h`${box(T.money(total,v.cur),'服務費 '+T.money(service,v.cur)+'　·　小費 '+T.money(tip,v.cur))}
     <div class="trLines">${g.map(a=>h`<div><b>${shares.filter(i=>i===a).length} 份</b><span>每份 ${T.money(a,v.cur)}</span></div>`)}</div>`
-   },'以未含服務費與小費的帳單為基準，兩項分開計算。依店家明細調整，這裡不會付款或記帳。')
+   },'服務費與小費分開算，不付款或記帳')
  };
  ACTS.trPassWorth=()=>calcForm('交通票券試算',h`
   ${group(num('pass','周遊券價格',0,{req:true}),select('cur','幣別',T.currencies,currency()))}
@@ -75,7 +75,7 @@
    const a=v.rides.trim().split(/[\s,，、]+/);if(!a.length||!a.every(x=>/^[0-9]+(\.\d{1,4})?$/.test(x)&&+x<1e7))return quiet('請逐段輸入金額，省略千分位符號。');
    const full=T.round(a.reduce((a,x)=>a+Number(x),0)),cost=T.round(+v.pass+(+v.add)),delta=T.round(full-cost),fmt=n=>T.money(n,v.cur);
    return box(!delta?'兩種方式金額相同':(delta<0?'分段購買':'使用周遊券')+'少 '+fmt(Math.abs(delta)),a.length+' 段單買 '+fmt(full)+'　·　周遊券與另付車資 '+fmt(cost))
-  },'請依業者資料輸入票價，另外確認路線、日期、車種、預約費和適用資格。');
+  },'請按票價填寫，核對日期、資格與其他費用');
  ACTS.trParking=()=>calcForm('停車費試算',h`
     ${group(num('length','停車分鐘',60,{req:true,max:1e6}),num('free','免費分鐘',0))}
     ${group(num('unit','每幾分鐘計費？',30,{min:1,max:1440,req:true}),num('unitCost','每次費用',0,{req:true}))}
@@ -83,7 +83,7 @@
     v=>{
      const n=Math.ceil(Math.max(0,v.length-v.free)/v.unit),total=Math.min(v.limit===''?Infinity:Number(v.limit),n*v.unitCost);
      return box(T.money(total,v.cur),'共計 '+n+' 個收費時段')
-    },'扣除免費時間後，未滿一個時段以一個時段計。跨日或分時費率請分開計算。');
+    },'扣除免費時段後無條件進位，跨日請分開算');
  const zoneTime=(zone,t)=>{
    const a=J.clock(zone,t);
    return a?[a.d,a.t].join('　'):'請檢查時區'
@@ -98,12 +98,12 @@
    ${select('dest','轉為',list,to)}${row(btn('trNow','現在時間','s sm','time'),btn('trClockSwap','對調','s sm','swap'))}`,
    v=>{
     const ts=J.instant(v.d,v.t,v.from);
-    if(ts==null)return quiet('這個時間不存在或因日光節約時間而重複。請另外確認。');
+    if(ts==null)return quiet('此時刻不存在或重複，請核對夏令時間');
     const a=J.clock(v.dest,ts);if(!a)return quiet('這個目的地的時區尚未確認。');
     const delta=(T.diff(v.d,a.d)*1440+T.minutes(a.t)-T.minutes(v.t))/60;
     return h`${box(zoneTime(v.dest,ts),v.dest+'　·　'+(delta===0?'同一時間':(delta>0?'快 ':'慢 ')+disp(Math.abs(delta))+' 小時'))}
      ${head2('同一刻的世界')}${clocks(ts)}`
-   },'日夜圖示以當地早上 6 點到傍晚 6 點區分。時間依裝置的時區資料計算。')
+   },'日間圖示按當地 6 至 18 時顯示')
  };
  ACTS.trNow=()=>{const f=$('#modal form'),e=f.elements,{d,t}=J.clock(e.from.value);e.d.value=d;e.t.value=t;f._run()};
  ACTS.trClockSwap=()=>{
@@ -117,16 +117,16 @@
    ${group(input('end','目的地日期',b,'date',{req:true}),input('arrive','抵達時間','15:00','time',{req:true}))}${select('toZone','目的地時區',list,dest)}`,
    v=>{
     const timing=J.timing(v),n=T.diff(v.d,v.end);
-    if(timing.min==null)return quiet('無法確認當地時間，請留意日光節約時間重複或缺少的時段。');
+    if(timing.min==null)return quiet('無法確認當地時間，請核對夏令時間');
     return h`${box(J.spanMin(timing.min),n>=0?'按日曆日期計 '+(n+1)+' 天 '+n+' 夜':'目的地的日曆日期較早')}
       <div class="trLines">${[['年 / 月 / 日',0,1,2],['日 / 月 / 年',2,1,0],['月 / 日 / 年',1,2,0]].map(([s,...order])=>h`<div><b>${s}</b><span>${order.map(i=>v.end.split('-')[i]).join(' / ')}</span></div>`)}</div>`
-   },'日期順序以文件發行單位為準。跨越國際換日線時，日曆天數與實際經過時間可能不同。')
+   },'日期格式以原件為準，跨日界線請留意時差')
  };
  ACTS.trRegion=()=>{
   const o={title:'目的地小抄',body:()=>h`
     ${input('n','查城市或地區',work()?.cities[0]?.name||'','search',{input:'trRegionFind'})}
     <div id="trRegionList"></div>${link(...[...A.links.plug].reverse())}${link(...[...A.links.bag].reverse())}
-    ${quiet('國碼、幣別與時區以地名資料為參考。國際電話以 +、國碼、當地規定的號碼組成，前導 0 的處理依目的地而異。')}`,after:()=>ACTS.trRegionFind($('#modal [name=n]').value)};
+    ${quiet('國碼後是否省略首位 0，請查當地規則')}`,after:()=>ACTS.trRegionFind($('#modal [name=n]').value)};
   Sheet.open(o)
  };
  ACTS.trRegionFind=q=>{

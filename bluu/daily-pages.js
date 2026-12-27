@@ -27,7 +27,7 @@
  const more=k=>row(btn('statKind:'+k,'查看報告','s sm','list'),btn('go:health:'+k,'健康日誌','s sm','book'),btn('remindNew:'+k,'新增提醒','s sm','bell'));
  const short=(r)=>card(open(r),edited(r),text(r.planName||r.tag,r.value!==r.tag&&r.value!==r.planName?r.value:''),text(r.d,r.t,r.span,r.teeth?.length?'牙位 '+r.teeth.join('、'):'',r.product,r.note?.slice(0,55)));
  const historyFor=(a,max=6)=>h`${head2('最近紀錄',route('calendar'),'全部')}
-    ${a.length?h`<div class="dcList">${a.slice(0,max).map(short)}</div>`:quiet('還沒有紀錄。可以按上方項目，記下想保留的細節。','paper')}`;
+    ${a.length?h`<div class="dcList">${a.slice(0,max).map(short)}</div>`:quiet('還沒有紀錄，點上方項目新增','paper')}`;
  const privacyNote=()=>D.kinds.some(k=>Vault.locked(k)||Health.hidden(k))?quiet('已隱藏或上鎖的日誌不會出現在這裡。','lock'):'';
  const checks=(a,max=5)=>{
    const next=a.filter(x=>x.next>=today()).sort((x,y)=>x.next.localeCompare(y.next));
@@ -71,7 +71,7 @@
        <p>啟用　${lens.lensOpen||'未填'}<br>效期　${lens.lensExp||'未填'}</p>
        ${btn(open(lens),'查看紀錄','s sm')}</div></section>`:
          card('dcRecord:lens','hf_lens','登記鏡片','依包裝標示填寫啟用日與效期')}
-       ${quiet('請依原廠標示和眼科專業人員的指示使用鏡片。個人設定的確認日無法判斷是否可以繼續配戴。')}
+       ${quiet('配戴請依原廠標示與眼科指示')}
        ${checks(a)}${historyFor(a)}${more('eyes')}</div>
    </div>`
  };
@@ -112,7 +112,7 @@
      ${privacyNote()}
      <div class="dcLayout"><div>
       ${C.month(state.month||d,days,'dcDay','dcMonth',d,'日誌與確認')}
-      <p class="dcTip">日期上的數字包含照護日誌與下次確認。同一筆在同一天只算一次。</p>
+      <p class="dcTip">含日誌和下次確認，同日同筆只算一次</p>
       ${head2(d,'dcMonth:0','回到今天')}
       ${logs.length?h`<div class="dcList">${logs.map(short)}</div>`:quiet('這天沒有照護日誌。')}
       ${dueEntries.length?h`${head2('當日確認')}<div class="dcList">${dueEntries.map(x=>h`<div class="dcFollow">${short(x)}${d>=today()?icoBtn('dcFollow:'+x.kind+':'+x.id,'bell','新增提醒'):''}</div>`)}</div>`:''}
@@ -130,12 +130,12 @@
      <div class="dcTile">${card(route(''),'hf_steps','我的照護清單',n?'今天有 '+n+' 項安排':'查看照護日誌與計時器')}</div>`
  };
  for(const [id,n,i,k,hint,pic,short]of [
-    ['daily','日常照護','dailyCare','','口腔、用眼、洗澡、洗髮、毛巾、寢具、清潔、生活習慣','hf_steps','照護'],
-    ['dentist','牙齒圖譜','dailyCare','oral','恆牙與乳牙、牙線、刷牙計時、矯正與牙科病歷','hf_tooth','牙位'],
+    ['daily','日常照護','dailyCare','','口腔、用眼、洗澡、寢具與清潔','hf_steps','照護'],
+    ['dentist','牙齒圖譜','dailyCare','oral','牙位、牙線、計時與牙科病歷','hf_tooth','牙位'],
     ['eyeCare','用眼照護','eye','eyes','螢幕、隱形眼鏡、日期、感受與檢查','hf_lens','用眼'],
     ['washCare','洗浴與頭皮','drop','wash','洗澡、洗髮、個人清潔與用品','hf_bath','洗浴'],
     ['linenCare','居家清潔','dcLinen','linen','毛巾、寢具、床單、用品清潔與換洗','hf_laundry','家務'],
-    ['myRitual','照護清單','check','plan','晨間、睡前、專注、每日、每週、間隔及自由休息','hm_clock','清單']
+    ['myRitual','照護清單','check','plan','晨間、睡前、專注與休息','hm_clock','清單']
  ])BluuApps.add(id,n,i,route(k),3,hint,pic,short);
  C.links.push({k:'habit',a:route(''),n:'日常照護',desc:'刷牙、用眼、洗浴與清單',pic:'hf_tooth'});
  lifeParts.daily='日常照護';BluuApps.cards.daily=home;

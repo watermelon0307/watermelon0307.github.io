@@ -53,21 +53,21 @@ const BluuAir=window.BluuAir=(()=>{
         ${group(select('standard','使用指標',index,x.standard||index[0]),entry('aqi',x))}
         ${group(entry('pm',x),entry('dust',x))}
         ${input('pollenText','花粉種類與讀值',x.pollenText,'text',{maxlength:200})}
-        ${quiet('請確認來源使用的指標。不同地區的空氣品質指數不直接比較。')}
+        ${quiet('各地空氣指標可能不同，請先核對')}
     `,x.tag==='戶外'||x.aqi!=null||x.pm!=null||!!x.pollenText||x.dust!=null)}
     ${U.details('天氣、日曬與通風',h`
        ${group(input('sky','天氣觀察',x.sky),entry('uv',x))}
        ${group(entry('wind',x),entry('rain',x))}
        ${input('airMove','通風情況或設備狀態',x.airMove,'text',{ph:'例如　開窗、換氣扇或除濕機'})}
     `,!!x.sky||x.uv!=null||x.wind!=null||x.rain!=null||!!x.airMove||['通風','戶外','晾衣','出門準備'].includes(x.tag))}
-    ${quiet('依照讀值手動填寫。這裡不會使用麥克風、自動讀取設備或擷取位置。')}
+    ${quiet('手動填寫，不錄音或定位')}
  `;
  const score=x=>h`<div class="envMeasures">${pairs(x).map(([m,[n]])=>h`<div><small>${m==='aqi'?x.standard||n:n}</small><b>${value(m,x)}</b></div>`)}</div>`;
  const note=x=>h`<div class="envRead">
     <b>${x.value} · ${x.sky}</b>
     <p>${x.sourceDay} ${x.sourceTime} · ${x.zone}</p>${score(x)}
     <p>${x.pollenText}</p>
-    ${quiet('這是城市附近的逐時模型預報，讀取時間為 '+x.sourceAt+'（城市當地時間）。本筆日誌另記錄儲存時的裝置日期與時間。')}
+    ${quiet('這是城市附近的逐時模型預報，讀取時間為 '+x.sourceAt+'（城市當地時間）')}
     ${X.attribution({withAir:x.aqi!=null||!!x.pollenText})}
  </div>`;
  const edit=(id='',preset={})=>C.pageForm(k,id,preset,{
@@ -126,8 +126,8 @@ const BluuAir=window.BluuAir=(()=>{
           ${head2('日誌與權限')}
           ${C.gate(k)}
           ${U.details('紀錄及資料來源',h`
-            ${quiet('手動輸入儀器、官方測站或其他來源的讀值。布嚕不會根據你的感受判斷疾病。')}
-            ${quiet('密碼保護環境日誌的文字和附件。天氣預報快取與日程的名稱由各自的工具管理。')}
+            ${quiet('記下實測讀值與來源，僅供回顧')}
+            ${quiet('密碼只保護日誌與附件，不含預報和排程')}
             ${link('https://airtw.moenv.gov.tw/','臺灣環境部空氣品質監測網')}
             ${link('https://www.airkorea.or.kr/','韓國 AirKorea')}
             ${link('https://www.airnow.gov/','美國 AirNow')}
@@ -151,7 +151,7 @@ const BluuAir=window.BluuAir=(()=>{
         <p class="envCaption">讀取於 ${X.stamp(x.at,x.city)}（${x.city.zone}）</p>
         ${d?X.notes(x,d.d):quiet('這份預報不涵蓋當地今天。')}
         ${row(btn('envRead','查看逐時預報','s sm','cloud'),btn('envRefresh','更新','s sm','rewind'))}
-      `:quiet('預報可在查詢後選擇「留在本機」，最多保留六個城市。這裡不會自動連線。')}
+      `:quiet('可在本機保留六個城市的預報')}
       ${jump('envReady','check','晾衣與出門準備')}
      </section>
      <section>
@@ -160,7 +160,7 @@ const BluuAir=window.BluuAir=(()=>{
            ${x.withAir?quiet(byHour(x)?.pollenText||'此地或這個時段沒有花粉預報。') :''}
            ${Number.isFinite(r.temp)?btn('envKeep','記下這小時的預報','wide','book'):''}
         </div>`:h`${choose('戶外手記','hf_pollen','記錄自己的觀察與感受','envNew:戶外')}
-           ${quiet('空氣資料及花粉依地區、日期而異。缺少資料時請查看當地官方資訊。')}`}
+           ${quiet('缺少空氣或花粉資料時，請查當地公告')}`}
         ${X.attribution(x)}
      </section>
    </div>`
@@ -170,7 +170,7 @@ const BluuAir=window.BluuAir=(()=>{
     Sheet.open({title:'出門與晾衣準備',protected:true,body:()=>h`
        <div class="envPrep">${tag('這次的清單','check')}
          ${items.map((s,i)=>K.check('prepare'+i,s))}
-       </div>${quiet('勾選只在開啟這份清單時保留。想留下觀察可以另外記錄。')}
+       </div>${quiet('勾選不會保留，可另寫日誌')}
        ${row(btn('envNew:晾衣','晾衣紀錄','s'),btn('envNew:出門準備','出門紀錄','s'))}`,
        foot:()=>btn('close','完成','wide','check')})
  };
@@ -227,7 +227,7 @@ const BluuAir=window.BluuAir=(()=>{
     const m=state.metric,r=state.range,a=series(history(),m,r);
     return h`${filters()}${group(select('metric','觀察項目',Object.entries(metrics).map(([m,[n]])=>[m,n]),m,'envMetric'),
        select('range','最近',[[7,'7 天'],[30,'30 天'],[90,'90 天']],r,'envRange'))}
-       ${quiet('各類型、地點、資料來源及指標分開顯示。每個點是當天最後一筆讀數，沒有紀錄的日期會留白。')}
+       ${quiet('分來源顯示每天最後讀值，缺值留白')}
        <div class="envPlots">${a.length?a.slice(0,state.limit).map(g=>chart(g,m,r)):empty('pulse','還沒有符合的數值','可更換觀察項目、範圍或篩選條件。')}</div>
        ${a.length>state.limit?btn('envMore','查看其他組別','s wide','down'):''}`
  }
@@ -256,7 +256,7 @@ const BluuAir=window.BluuAir=(()=>{
     })
  };
  const opts=BluuApps.data.get('h_environment');
- if(opts)Object.assign(opts,{hint:'室內、空氣品質、濕度、噪音、天氣、花粉、紫外線、晾衣與通風',picture:'hf_meter'});
+ if(opts)Object.assign(opts,{hint:'空氣、濕度、噪音、天氣與紫外線',picture:'hf_meter'});
  PAGES['health-'+k]=()=>{
     if(Vault.locked(k))return Vault.gate(k);
     const body=ordered[state.view]||room;

@@ -86,7 +86,7 @@ for(const [k,[name,icon]] of Object.entries(JOURNALS)){
  return h`${back('go:health','健康中心')}${title2('HEALTH',name,icoBtn('remindNew:'+k,'bell','新增提醒'))}
  ${Vault.has(k)?jump('relock:'+k,'lock','立即上鎖','切至背景時自動上鎖'):''}
  ${CareViews.header(k,latest,rows)}
- ${k==='med'?h`${Pharmacy.header()}<p class="note">依醫囑管理。提醒或播放動畫都不會建立服藥紀錄。</p>${head2('今日用藥','reminders','管理排程')}${Pharmacy.groups()}${jump('remindNew:med','plus','新增用藥安排')}`:''}
+ ${k==='med'?h`${Pharmacy.header()}<p class="note">依醫囑用藥，提醒不會代為記錄</p>${head2('今日用藥','reminders','管理排程')}${Pharmacy.groups()}${jump('remindNew:med','plus','新增用藥安排')}`:''}
 
  ${['sleep','dream','relax'].includes(k)?jump('go:sleep','moon','睡眠與放鬆'):''}
  <div class="btns">${btn('log2:'+k,'新增紀錄','wide','plus')}</div>${head2('歷史紀錄','statKind:'+k,'查看報告')}${Health.list(rows)}`
@@ -107,7 +107,7 @@ ACTS.log2=(kind,id='',preset={})=>{
  ${CareViews.fields(kind,item)}
  <label class="fld"><span>備註</span><textarea class="in" name="note" maxlength="3000">${item.note||''}</textarea></label>
  ${CareFiles.field(kind)}
- ${kind==='med'?h`<p class="note">只有實際服用後才選擇「已服用」。此處只供記錄，不提供劑量建議。</p>`:''}
+ ${kind==='med'?h`<p class="note">實際服用後才選「已服用」</p>`:''}
  </form>`,draft:item,files,onClose:()=>CareFiles.close(files),after:()=>{CareViews.applyDraft();CareFiles.refresh()},foot:()=>h`${id?btn('careDel:'+id,'刪除','s'):''}${btn('sub:careForm','確認儲存','','check')}`})
 };
 ACTS.careSave=(v,kind,id,ref)=>{
@@ -123,7 +123,7 @@ ACTS.careSave=(v,kind,id,ref)=>{
   if(plan&&v.value!==plan.name)return toast('名稱與原排程不符，請核對藥袋')
  }
  if(ref&&!id&&DB.get('remind',ref)&&!Health.scheduled(DB.get('remind',ref),v.d))return toast('此日期沒有這項排程，可另行補登');
- if(kind==='sleep'&&v.value&&Number(v.value)>1440)return toast('請確認日期與分鐘數，跨日超過 24 小時請分開記錄');
+ if(kind==='sleep'&&v.value&&Number(v.value)>1440)return toast('請核對日期，超過 24 小時請分開記');
  if(kind==='water'&&(!Number.isSafeInteger(Number(v.value))||Number(v.value)<1))return toast('請核對容量');
  if(!CareViews.check(kind,v))return;
  Sheet.top().draft={...v};
@@ -164,7 +164,7 @@ ACTS.remindNew=(k,id,drug)=>{
  ${field2('time','時間',r.time||nowHM(),'time','required')}${field2('date','指定日期（選填）',r.date||'','date')}
  <p class="lab">每週重複</p>
  <div class="weeklyInputs">${Array.from({length:7},(_,i)=>h`<label><input type="checkbox" name="wd${i}" ${r.week?.includes(i)?new Raw('checked'):''}><span>${WD[i]}</span></label>`)}</div>
- <p class="note">提醒名稱保存在日程中，未套用日誌密碼。可用代稱保護隱私。</p><p class="note">日期與每週重複擇一。兩者皆留空時每天提醒。</p></form>`,foot:()=>h`${id?btn('remDel:'+id,'移除','s'):''}${btn('sub:remForm','儲存提醒')}`})
+ <p class="note">提醒名稱未加密，建議用代稱</p><p class="note">日期或每週擇一，留空則每天提醒</p></form>`,foot:()=>h`${id?btn('remDel:'+id,'移除','s'):''}${btn('sub:remForm','儲存提醒')}`})
 };
 ACTS.remSave=(v,id)=>{
  v.name=v.name.trim();if(!v.name)return toast('請輸入名稱');
@@ -200,7 +200,7 @@ for(const sub of ['timeline','stats'])PAGES['health-'+sub]=()=>{
  <div class="chips noPrint">${[1,7,30,90,365].map(n=>chip('period2:'+n,n===1?'今天':n+' 天',start===addDay(today(),1-n)&&end===today()))}</div>
  <form data-s="range2" class="noPrint"><div class="g2">${field2('start','開始日期',start,'date','required')}${field2('end','結束日期',end,'date','required')}</div>
  <div class="row no prompt"><select class="in" name="kind" aria-label="紀錄類別"><option value="">全部紀錄</option>${[...Object.keys(JOURNALS),'運動','步數','餐桌'].map(k=>h`<option value="${k}" ${Health.filter===k?new Raw('selected'):''}>${JOURNALS[k]?.[0]||k}</option>`)}</select><button class="btn sm">套用</button></div></form>
- <p class="note prompt">${start} 至 ${end} · ${JOURNALS[Health.filter]?.[0]||Health.filter||'全部紀錄'} · ${rows.length} 筆</p>
+ <div class="note prompt briefDates"><span><time>${start}</time> — <time>${end}</time></span><strong>${JOURNALS[Health.filter]?.[0]||Health.filter||'全部紀錄'} · ${rows.length} 筆</strong></div>
  ${sub==='stats'&&!Health.filter?h`<div class="stats">${stats.map(([n,v])=>h`<div><small>${n}</small><b>${v}</b></div>`)}</div>`:''}
  ${sub==='stats'&&Health.filter?CareViews.stats(Health.filter,rows):''}
  ${sub==='stats'?h`<div id="lens">${ReportLens.plot(rows)}</div>`:''}
@@ -225,7 +225,7 @@ Health.ask=q=>{
  const ml=s.match(/(?:喝(?:了|水)?|飲水|記錄水)(\d{1,5})(?:ml|毫升|cc)/i);
  if(ml)return ['請核對飲品、份量與時間，確認後才會儲存。',[['核對 '+ml[1]+' mL','cup:'+ml[1]]],'h_water'];
  const routes=[
- [/用藥|服藥|吃藥|藥品|藥量|處方/,'med','核對用藥安排和實際紀錄。處方與劑量問題請詢問醫師或藥師。','h_med'],
+ [/用藥|服藥|吃藥|藥品|藥量|處方/,'med','處方與劑量請詢問醫師或藥師','h_med'],
  [/飲水|喝水|水量/,'water','今天已記錄 '+Health.records('water',today()).length+' 次飲水。','h_water'],
  [/夢境|做夢/,'dream','昨晚的夢境去了哪個世界呢？','h_diary'],
  [/睡眠|睡了|失眠|起床/,'sleep','可以查看睡眠紀錄或補登起床感受。','h_sleep'],
@@ -233,7 +233,7 @@ Health.ask=q=>{
  [/月經|經期|月汐/,'period','可以在月汐記下身體的變化。','h_period'],
  [/體溫|心率|血壓|血糖|血氧/,'vital','可以記下量測值和單位。','h_report'],
  [/看診|就醫|回診/,'visit','先記下想問的問題，回診時就能帶著看。','h_report'],
- [/症狀|頭痛|肚子痛|暈眩|不舒服|診斷/,'symptom','可以記下不舒服的位置與發生時間。布嚕無法診斷疾病。','h_diary']
+ [/症狀|頭痛|肚子痛|暈眩|不舒服|診斷/,'symptom','可記位置和時間，不能用來診斷','h_diary']
  ];
  for(const [pattern,k,line,clip] of routes)if(pattern.test(s))return [line,[[JOURNALS[k][0],'go:health:'+k],['新增紀錄','log2:'+k]],clip];
  if(/健康|週報|報告/.test(s))return ['今天有 '+Health.records('',today()).length+' 筆健康工具紀錄、'+Health.due().length+' 項生活提醒待處理。',[['健康中心','go:health'],['健康報告','go:health:stats'],['生活週報','go:report']],'h_report'];

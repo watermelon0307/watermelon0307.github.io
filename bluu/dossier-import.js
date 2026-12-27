@@ -44,7 +44,7 @@
     const pick=[['','自行填寫'],...places];
     const amount=fees.map(({line},i)=>[String(i),line]);
     const formBody=()=>h`
-      ${quiet('下列分類與欄位是依文字整理的建議。核對原件，移除不需要的私人資訊。','scan')}
+      ${quiet('請對照原件，移除不需要的個資','scan')}
       ${details('核對過的原文',h`<pre class="hfProof">${s}</pre>`)}
       ${select('tag','文件類別',D.kinds,kind,'hfReviewType')}
       ${input('value','這筆紀錄的名稱','','text',{maxlength:200,ph:'可以到下一步再填寫'})}
@@ -53,23 +53,23 @@
       ${fees.length?h`<fieldset class="hfCluster" data-allow="${[...D.feeKinds,'理賠'].join(' ')}">
          ${select('fee','帳面金額',[['','不帶入金額'],...amount],'')}
          ${select('currency','核對幣別',[['','請指定幣別'],...coins],'')}
-         ${quiet('請確認實付金額和幣別，勿將應繳或保險給付當成實付。')}</fieldset>`:''}
+         ${quiet('請核對實付金額與幣別，不含保險給付')}</fieldset>`:''}
       ${table.data.length?h`<fieldset class="hfCluster" data-allow="${D.labKinds.join(' ')}">${D.chooseTests(table)}</fieldset>`:''}
-      ${check('keep','將文字加入私人備註（至多 3,000 字，預設關閉）')}
+      ${check('keep','加入私人備註（限 3,000 字）')}
       ${check('sure','已核對原件與要帶入的欄位。')}
-      ${quiet('這一步只會建立草稿。不會加入原始文件、通知、用藥安排或庫存。')}`;
+      ${quiet('僅建草稿，不另存原件或更動用藥')}`;
     form('整理文件草稿',formBody,(v,f,o)=>{
       if(!C.active(o,'visit'))return;
       if(!v.sure)throw Error('先核對原件並勾選確認。');
       const draft={tag:v.tag,value:values(v.value)};
-      if(v.date&&v.date>today()&&v.tag!=='預約')throw Error('紀錄日期請選已經發生的日期，未來日期可用預約。');
+      if(v.date&&v.date>today()&&v.tag!=='預約')throw Error('未來日期請改用預約');
       if(v.date)draft.d=checkDate(v.date);
       if(v.place)draft.place=values(v.place);
-      if(v.keep&&s.length>3000)throw Error('原文超過 3,000 字，請回上一步精簡，或取消加入備註。');
+      if(v.keep&&s.length>3000)throw Error('超過 3,000 字，請精簡或取消備註');
       if(v.keep)draft.note=s;
       if(v.fee){
          const m=fees[+v.fee];if(!m||!coins.includes(v.currency))throw Error('請確認金額與幣別。');
-         if(m.cur&&m.cur!==v.currency)throw Error('所選幣別與文字不同。請再核對或改為手動填入。');
+         if(m.cur&&m.cur!==v.currency)throw Error('幣別與原文不同，請核對或手動輸入');
          draft.amount=m.amount;draft.cur=v.currency
       }
       if(D.labKinds.includes(v.tag))draft.tests=D.chosen(f,table.data);

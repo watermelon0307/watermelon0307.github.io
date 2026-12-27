@@ -80,7 +80,7 @@
          let stock=v.stock||'',product=stock===x.stock?x.product||'':'';
          if(stock&&!product){
              const item=H.get('stock',stock);
-             if(!item)throw Error('找不到連結的用品。請確認這次要記錄的項目。');
+             if(!item)throw Error('找不到連結用品，請重新確認');
              product=text(item.brand,item.n)
          }
          if(!stock&&x.stock&&!f.elements.stock){stock=x.stock;product=x.product}

@@ -84,11 +84,11 @@ PAGES.sleep=()=>{
  ${s?h`<div class="rowHead"><h2 id="nightClock"></h2>${btn('wake2','結束計時','','sun')}</div><p class="note">${s.nap?'午睡':'睡眠'}計時中 · ${s.alarm?'提醒 '+new Date(s.alarm).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}):'沒有設定提醒'}</p>`:h`<div class="btns">${btn('sleepStart','睡眠計時','','moon')}${btn('nap2','午睡','s','timer')}${btn('log2:sleep','補登','s','plus')}</div>`}
  ${head2('睡眠音景','fadeTimer',Night.until?'已設定停止':'定時停止')}
  <div class="mix">${Object.entries(sounds2).map(([k,n],i)=>h`<div><button data-a="ambient:${k}" aria-pressed="${String(!!Night.audio[k])}">${ic(Night.audio[k]?'pause':['rain','drop','sun','moon','snow','dusk'][i])}${n}</button>${Night.audio[k]?h`<input type="range" min="0" max="1" step=".01" data-i="ambientVol:${k}" value="${Night.audio[k].volume}" aria-label="${n}音量">`:''}</div>`)}</div>
- <p class="note">可混合播放。離開這頁時音景會停止，計時繼續。</p>
+ <p class="note">可混音。離開後停止播放，計時繼續</p>
  ${jump('relaxStart','heart',Night.relaxing?'結束放鬆':'自然呼吸與放鬆')}
  ${jump('go:health:dream','book','夢境日記')}${jump('go:health:sleep','list','睡眠紀錄')}${jump('statKind:sleep','pulse','睡眠報告')}`
 };
-ACTS.nightSettings=()=>Sheet.open({title:'晚安語音與鬧鐘',body:()=>h`<p class="note">${Voice.sys()?'使用裝置的中文朗讀。':'未偵測到中文語音，會以文字顯示。'}網頁關閉或裝置休眠可能漏掉提醒，請另設系統鬧鐘。</p>${sw('pref2:nightVoice',DB.pref('nightVoice',false),'晚安朗讀')}${sw('pref2:dreamVoice',DB.pref('dreamVoice',false),'睡眠夢話','需同時開啟晚安朗讀')}
+ACTS.nightSettings=()=>Sheet.open({title:'晚安語音與鬧鐘',body:()=>h`<p class="note">${Voice.sys()?'使用裝置中文朗讀':'裝置無中文語音，改用字幕'}</p><p class="note">關閉或休眠可能漏提醒，請另設系統鬧鐘</p>${sw('pref2:nightVoice',DB.pref('nightVoice',false),'晚安朗讀')}${sw('pref2:dreamVoice',DB.pref('dreamVoice',false),'睡眠夢話','需同時開啟晚安朗讀')}
  <div class="chips">${[['wake','柔和'],['lazy','慵懶'],['sunny','元氣']].map(([k,n])=>chip('alarmType:'+k,n,DB.pref('alarmType','wake')===k))}</div>
  <label class="fld"><span>喚醒音量</span><input type="range" min="0" max="1" step=".05" data-c="wakeVol" value="${DB.pref('wakeVol',.4)}"></label>`});
 ACTS.wakeVol=v=>DB.setPref('wakeVol',Number(v));
@@ -97,7 +97,7 @@ ACTS.ambient=k=>Night.toggle(k);
 ACTS.ambientVol=(v,k)=>{if(Night.audio[k])Night.audio[k].volume=Number(v);DB.setPref('vol_'+k,Number(v))};
 ACTS.fadeTimer=()=>Sheet.open({title:'定時停止音景',body:()=>h`<div class="chips">${[10,20,30,60,0].map(n=>chip('fadeSet:'+n,n?n+' 分':'取消定時',false))}</div>`});
 ACTS.fadeSet=n=>{Night.until=+n?Date.now()+n*60000:0;Sheet.close();UI.render()};
-ACTS.sleepStart=()=>Sheet.open({title:'睡眠計時',body:()=>h`<form id="sleepClock" data-s="clockStart">${field2('time','起床提醒（選填）','','time')}<p class="note">網頁關閉或休眠時無法可靠喚醒，請另設系統鬧鐘。結束時由你確認實際睡眠時間。</p></form>`,foot:()=>btn('sub:sleepClock','開始計時')});
+ACTS.sleepStart=()=>Sheet.open({title:'睡眠計時',body:()=>h`<form id="sleepClock" data-s="clockStart">${field2('time','起床提醒（選填）','','time')}<p class="note">請另設系統鬧鐘，醒來再確認睡眠時間</p></form>`,foot:()=>btn('sub:sleepClock','開始計時')});
 ACTS.nap2=()=>Sheet.open({title:'午睡時間',body:()=>h`<p class="note">提醒只在頁面運作期間有效。</p><div class="chips">${[10,15,20,30,45,60].map(n=>chip('napStart:'+n,n+' 分',false))}</div>`});
 ACTS.napStart=n=>ACTS.clockStart({nap:Number(n)});
 ACTS.clockStart=({time,nap})=>{

@@ -222,11 +222,11 @@ PAGES['collection-memory']=()=>Album.memories();
 ACTS.books=k=>{Album.group='';UI.go('collection','shelf',k,{top:true})};
 ACTS.bookCats=()=>{Album.showCategories=!Album.showCategories;UI.render()};
 ACTS.bookPrefs=()=>Sheet.open({title:'收藏冊選項',body:()=>h`
- ${sw('bookSecrets',Album.anonymous,'隱藏剪影名稱','未收藏的卡片只顯示編號。點開可以自由預覽。')}
+ ${sw('bookSecrets',Album.anonymous,'隱藏剪影名稱','未收藏只顯示編號，點開也能預覽')}
  ${sw('bookSyncVoice',DB.pref('syncVoice',false),'演出時朗讀','使用裝置的中文語音。安靜模式下不朗讀。')}
  <div class="bookFine"><h3>美術稀有度</h3><div class="shelfRail">${Object.entries(BluuBook.ranks).map(([a,n])=>h`<span><b class="rank rank${a}">${a}</b> ${n}</span>`)}</div>
- <p>圖鑑的等級只用來區分美術細節。每件作品都可以自由預覽、免費收藏，無需抽取或健康打卡。</p>
- <p>在小屋探索家具、走進花園或是拍張照片，也能遇到新的收藏。愛心會把你想再看的物件加入「收藏」。</p></div>
+ <p>等級只代表美術細節，收藏全免費</p>
+ <p>探索小屋可遇見新收藏，點愛心留存</p></div>
  ${jump('books:move','play','動作收藏冊')}${jump('go:collection:closet','shirt','進入衣帽間')}`});
 ACTS.bookSecrets=()=>{DB.setPref('bookSecret',!Album.anonymous);Sheet.refresh()};
 ACTS.bookSyncVoice=()=>{DB.setPref('syncVoice',!DB.pref('syncVoice',false));Sheet.refresh()};

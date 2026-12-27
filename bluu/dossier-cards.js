@@ -28,8 +28,8 @@
         ${a.length?btn('hfShowCard','選擇展示內容','sm','eye'):add('醫療卡','填寫我的資料','sm')}
         <footer>OFFLINE　·　僅限本機</footer>
        </article>
-       ${quiet('這是自填的醫療資訊，不會自動加入用藥庫、備註或附件。未填的欄位表示沒有提供資料。')}
-       ${quiet('展示時請自己握著裝置。展示後請確認已收起頁面。應用程式無法阻止他人截圖。','safePin')}
+       ${quiet('資料由本人填寫，空白表示未提供')}
+       ${quiet('他人仍可截圖，請握好裝置並適時收起','safePin')}
        ${C.gate('visit')}
      </div><div>
       ${symbols.map(([k,n])=>{
@@ -37,16 +37,16 @@
          return h`${head2(n,'hfNew:'+k,'新增')}
             ${list.length?visit(list,list.length,true):jump('hfNew:'+k,'plus','新增'+n)}`
       })}
-      ${quiet('切到背景或系統鎖定時，無法透過布嚕的限時卡查閱資料。')}
+      ${quiet('離開畫面或鎖定裝置即收起')}
      </div></div>`
  };
  ACTS.hfShowCard=()=>guard(()=>{
     const a=shareList();if(!a.length)return toast('請先新增醫療資訊。');
     form('這一次要展示什麼？',()=>h`
-       ${quiet('只會展示已勾選的文字。請在自己的裝置上操作，時間到或離開畫面就會收起。')}
+       ${quiet('只展示勾選文字，離開或逾時即收起')}
        <div class="hfChecks">${a.map(({a:[n,s]},i)=>check('reveal',text(n,s),false,String(i)))}</div>
        ${select('duration','展示時間',cardTime,60)}
-       ${Vault.has('visit')?quiet('開始前會先鎖定完整的就醫檔案。','lock'):quiet('尚未設定密碼。展示期間請勿將已解鎖的裝置交給他人。','lock')}`,
+       ${Vault.has('visit')?quiet('開始前會先鎖定完整的就醫檔案。','lock'):quiet('尚無密碼，請勿將裝置交給他人','lock')}`,
        (v,f,o)=>{
           if(!C.active(o,'visit'))return;
           const data=C.ticks(f,'reveal').map(i=>a[+i]).filter(Boolean);
@@ -82,9 +82,9 @@
    const totals=funding(a),list=feeFilter(a,state.fee);
    return h`${selectYear}<div class="hfCols"><div>
       ${totals.length?h`${head2((state.expense||'所有年度')+' · 支出與理賠','hfPayCsv','匯出帳本')}
-         ${totals.map(distribution)}`:banner('hf_purse','CARE LEDGER','醫療支出與理賠','按年度、幣別與項目整理，理賠入帳分開計算。','hfNew:費用','新增醫療費用')}
+         ${totals.map(distribution)}`:banner('hf_purse','CARE LEDGER','醫療支出與理賠','按年份與幣別統計，理賠另計','hfNew:費用','新增醫療費用')}
       ${row(add('費用'),add('收據','收據'),add('保險','保險'),add('理賠','理賠'))}
-      ${quiet('金額按登記日期和原幣統計。預約、僅存的收據及尚未核對的費用不計支出。理賠只有在你選擇已入帳時才計入收入。')}
+      ${quiet('支出看實付，理賠只計已入帳')}
       ${jump('hfImport','scan','收據文字辨識','在本機核對日期、金額與院所')}
       ${jump('hfPayCsv','wallet','匯出記帳 CSV','自選欄位後在本機下載')}
     </div><div>
@@ -103,7 +103,7 @@
         ${select('status','收支項目',[['all','已列支出及理賠入帳'],['out','已列支出'],['in','僅理賠入帳']],'all')}
         ${check('detail','包含個人填寫的標題')}
         ${check('place','包含院所名稱')}
-        ${quiet('預設只匯出日期、幣別、金額、收支與分類，沒有備註、電話、證件或附件。可交給支援 CSV 的記帳工具，未連接芝芝帳號。')}
+        ${quiet('只匯出日期、幣別、金額、收支與分類')}
         ${check('ok','我確認下載的副本沒有密碼保護。')}`,(v,f,o)=>{
           if(!C.active(o,'visit'))return;
           if(!v.ok)throw Error('請先確認下載內容。');
@@ -127,7 +127,7 @@
     const x=D.get(id);if(!x?.address||!x.place)return;
     const cc=W.country(x.country)||W.source[x.src]||'TW';
     K.form('核對院所地址卡',()=>h`
-       <p>只在這台裝置上展示下方文字。時間到或離開畫面就會收起。</p>
+       <p>僅在本機顯示，逾時或離開就收起</p>
        <div class="hfAddrBlock"><b>${phrases[cc]||phrases.TW}</b><h3>${x.place}</h3><p>${x.address}</p></div>
        ${x.phone?K.check('phone','也顯示這支電話　'+x.phone):''}
        ${K.select('sec','展示時間',[[30,'30 秒'],[60,'1 分鐘'],[180,'3 分鐘']],60)}

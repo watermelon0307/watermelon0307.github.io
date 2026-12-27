@@ -21,7 +21,7 @@
     },{once:true});
     node.src=url;host.replaceChildren(node)
    }catch{
-     if(!signal.aborted)host.textContent='無法預覽。請檢查檔案格式或復原含附件的備份。'
+     if(!signal.aborted)host.textContent='請檢查格式，或復原含附件的備份'
    }
  }
  const view=(x,entry,i)=>attempt(async()=>{
@@ -30,7 +30,7 @@
    if(!opened())return;
    let ctrl;
    const dlg={title:'私人附件',protected:true,body:()=>h`${tag(fileLabel(entry.file),fileIcon(entry.file))}<div class="svMedia" data-private>載入中…</div>
-      ${x?quiet('另存副本會在你的下載位置留下未加密的檔案。','lock'):''}`,
+      ${x?quiet('下載位置將留下未加密的副本','lock'):''}`,
     foot:()=>x?btn('svDownload:'+x.id+':'+i,'另存未加密副本','wide s','download'):btn('close','返回編輯','s wide','left'),
     after(m){ctrl?.abort();ctrl=new AbortController();draw(m.querySelector('.svMedia'),entry,ctrl.signal)},
     onClose(){ctrl?.abort()}
@@ -42,7 +42,7 @@
  ACTS.svDownload=(id,i)=>{
     const x=V.get(id),file=x?.files[+i];if(!file)return;
     const dlg=Sheet.top();
-    ask2('下載未加密副本？','保險庫以外的副本沒有密碼保護。只有在信任的裝置上才建議儲存。','另外儲存',()=>attempt(async()=>{
+    ask2('下載未加密副本？','副本沒有密碼，只在可信裝置儲存','另外儲存',()=>attempt(async()=>{
       const blob=await CareFiles.read({file});await V.audit('匯出附件',id,()=>dlg===Sheet.top());
       if(V.get(id)===x&&dlg===Sheet.top())saveLocal(file.name,blob)
     }))
@@ -51,7 +51,7 @@
  ACTS.svExport=id=>{
    const x=V.get(id);if(!x)return;
    form('單獨加密副本',()=>h`${iconTitle(x)}
-     ${quiet('另設傳輸密碼。只包含這份文件、備忘與附件。關聯、日誌和保險庫密碼不會一起匯出。副本不會自動失效。','lock')}
+     ${quiet('另設密碼，只含本件與附件，不會自動失效','lock')}
      ${fresh()}`,async(v,f,o)=>{
        if(v.next!==v.again||!v.next.trim())throw Error('請兩次輸入相同的傳輸密碼。');
        const ok=valid(o),files=[];
@@ -72,7 +72,7 @@
  };
  ACTS.svImport=()=>{
    form('匯入加密副本',()=>h`
-     ${quiet('選擇從保險庫單獨匯出的 JSON，解鎖後再確認內容。原有資料不會被覆寫。','paper')}
+     ${quiet('請選單件 JSON 檔，匯入不覆蓋原件','paper')}
      <label class="fld bkField"><span>副本檔案</span><input name="sealed" type="file" accept=".json" required class="in"></label>
      ${pass('transfer','傳輸密碼')}`,async(v,f,o)=>{
      const source=f.elements.sealed.files[0];if(!source||source.size>64*1024*1024)throw Error('請選擇 64 MB 以內的單一副本。');
@@ -127,7 +127,7 @@
  ACTS.svPresent=k=>{
    const x=V.get(k);if(!x)return;
    form('只在這台裝置上展示',()=>h`
-     ${quiet('請逐項勾選。開始前其餘文件會上鎖，時間到或切往背景就會關閉。旁人仍可能拍攝或抄寫內容。','eye')}
+     ${quiet('逾時或切到背景就關閉，旁人仍可能拍攝','eye')}
      ${check('n','標題 · '+x.n,false)}
      ${x.note?check('note','備忘文字'):''}
      ${x.files.map((f,i)=>check('file'+i,fileLabel(f)))}

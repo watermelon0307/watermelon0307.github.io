@@ -8,7 +8,7 @@ const BluuWalk=window.BluuWalk=(()=>{
  const shots=['春天的花見橋','有微風的海邊','楓紅的山丘','初雪的山城'];
  const treasure=['paperPlane','shell','fallLeaf','locomotive'];
  const gifts=['一架紙飛機','一枚小貝殼','一片焦糖落葉','一輛小火車'];
- const entries=['石橋後面有一座小小的山，幾朵花瓣飄落在布嚕的鼻尖。','潮水退去，露出了一條貝殼小路。跟著燈塔的光找找看。','走到金黃色的轉角，有一片葉子和布嚕的耳朵一樣圓。','月台的燈亮了，遠方有一班慢慢開進山裡的小火車。'];
+ const entries=['石橋邊的花瓣飄到布嚕鼻尖','潮水退了，跟著燈光走上貝殼小路','金黃的葉子，和布嚕的耳朵一樣圓','月台亮燈了，小火車慢慢開進山裡'];
  let watch=null,epoch=0,clockId=null,series=0;
  const fresh=()=>({start:0,at:0,ms:0,note:'',points:[],km:0});
  let walk=fresh();
@@ -106,7 +106,7 @@ const BluuWalk=window.BluuWalk=(()=>{
        ${row(walk.at?(watch===null?btn('trGPS','記錄路線','s sm','route'):h`<button class="btn sm s" id="trStopLoc" data-a="trNoGPS">停止定位</button>`):'',
         walk.points.length?btn('trFootprint','查看路線','s sm','tripMap'):'',btn('trTimerDrop','捨棄','s sm warn'))}`}
     </div>
-    ${quiet('在這裡看風景、拿紀念品不會增加步數。實際散步可另行計時，按下儲存才會加入活動紀錄。')}
+    ${quiet('探索不會加步數，散步請另計時並儲存')}
     ${recent.length?head2('上次散步','go:move:log','所有活動'):''}
     ${recent.slice(0,6).map(x=>jump('trWalkLog:'+x.id,'walk',x.n,[x.d,x.t,hms(x.seconds),x.pathBox?'已加密路線':''].filter(Boolean).join('　')))}
     ${course?jump('course:'+course.id,'move','布嚕散步課程',course.n):''}${jump('deviceData','download','匯入步數與活動')} </div>`
@@ -118,13 +118,13 @@ const BluuWalk=window.BluuWalk=(()=>{
   const id=uid('m'),seconds=Math.min(86400,elapsed());
   form('散步紀錄',()=>h`<div class="trTotal">${hms(seconds)}</div>
     ${input('n','名稱','散步','text',{req:true})}${K.group(input('d','日期',ymd(time),'date',{max:today(),req:true}),input('t','開始時間',t,'time',{req:true}))}
-    ${num('distance','實際距離（公里，選填）',has?+walk.km.toFixed(3):'',{max:1000,note:'定位誤差可能影響距離，儲存前可調整或清空。'})}
+    ${num('distance','實際距離（公里，選填）',has?+walk.km.toFixed(3):'',{max:1000,note:'定位有誤差，儲存前可調整距離'})}
     ${area('note','感受與備註')}
-    ${has?h`<details><summary>這次的定位資料</summary>${trail(walk.points)}${quiet('未開啟儲存時，所有座標會在完成記錄後清除。')}</details>
+    ${has?h`<details><summary>這次的定位資料</summary>${trail(walk.points)}${quiet('未勾選儲存時，完成後會清除座標')}</details>
       ${sec.available()?h`${check('keep','加密保存這次的座標',false,'1','trRoutePass')}
        <div id="trGate" hidden>${input('pw','這段路線的密碼','','password',{maxlength:200})}${input('again','再輸入密碼','','password',{maxlength:200})}
-       ${quiet('請用至少 8 個字元。布嚕無法復原忘記的密碼。')}</div>`:quiet('這台裝置無法加密，本次不會保存定位資料。')}`:''}
-    ${quiet('只會在活動紀錄中保存已確認的名稱、時間、距離和備註。步數另記，路線預設不保存。') }`,
+       ${quiet('至少 8 個字元，密碼無法找回')}</div>`:quiet('這台裝置無法加密，本次不會保存定位資料。')}`:''}
+    ${quiet('步數另記，預設不保存路線') }`,
     async(v,f,o)=>{
       const row={d:v.d,t:v.t,n:K.ensure(v.n),c:'',walk:true,cat:COURSE.find(c=>c.mv[0]==='walk')?.cat||'daily',min:Math.round(seconds/60*100)/100,seconds,before:0,after:0,dist:v.distance!==''?+v.distance:null,note:v.note.trim()};
       if(v.keep&&has){
@@ -142,12 +142,12 @@ const BluuWalk=window.BluuWalk=(()=>{
  ACTS.trTimerDrop=()=>ask2('捨棄這段散步？','會停止計時並清除這次的暫存路線。','捨棄',reset);
  ACTS.trRoutePass=enabled=>{$('#trGate').hidden=!enabled};
  ACTS.trWalkGuide=()=>Sheet.open({title:'關於計時',body:()=>h`
-    <p>散步計時可隨時暫停。離開這個畫面仍會繼續計時，關閉分頁或重整將清除未儲存的計時和路線。</p>
-    <p>定位功能需另行開啟。轉到背景、暫停或離開此頁就停止定位，不會自動再次開啟。</p>
-    ${quiet('網頁不會自行讀取手機步數，可手動登記或匯入支援格式的裝置紀錄。')}`});
- ACTS.trGPS=()=>ask2('要在這台裝置暫存路線嗎？','僅在開啟此頁且畫面可見時計算距離。座標可能包含住家等敏感位置，不會分享。結束時預設不保存路線。','開啟定位',watchHere);
+    <p>重整或關閉分頁會清除未存的計時和路線</p>
+    <p>暫停、離頁或切到背景即停止定位</p>
+    ${quiet('步數請手動登記或匯入裝置紀錄')}`});
+ ACTS.trGPS=()=>ask2('要在這台裝置暫存路線嗎？','只在此頁定位。座標可能透露住家位置','開啟定位',watchHere);
  ACTS.trNoGPS=()=>{stopGPS('定位已停止');onChange()};
- ACTS.trFootprint=()=>{if(walk.points.length)Sheet.open({title:'散步路線',protected:true,body:()=>h`${trail(walk.points)}${quiet('綠色為起點，紅色為最後一點。路線依定位點連線，未記錄的路段不相連。')}`})};
+ ACTS.trFootprint=()=>{if(walk.points.length)Sheet.open({title:'散步路線',protected:true,body:()=>h`${trail(walk.points)}${quiet('綠點是起點，紅點是最後位置')}`})};
  ACTS.trWalkLog=id=>{
    const x=DB.get('move',id);if(!x?.walk)return;
    Sheet.open({title:x.n,protected:true,body:()=>h`<div class="trPaper"><small>${x.d}　${x.t}</small><h2>${hms(x.seconds)}</h2>

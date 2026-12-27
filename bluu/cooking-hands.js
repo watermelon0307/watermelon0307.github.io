@@ -474,7 +474,7 @@ const BluuHands=window.BluuHands=(()=>{
      if(!this.active||C.inspecting)return;
      this.clearPointer();
      Sheet.open({title:'跟布嚕一起做',body:()=>h`<div class="chChapters">
-       <p>選一段試玩，或在動作中按「布嚕幫忙」。手勢只控制虛擬演出。</p>
+       <p>手勢只控制演出，可隨時請布嚕幫忙</p>
        ${[...B.stages,'餐後整理'].map((s,j)=>h`<section>
         <h3>${indexName(j+1)}　${s}</h3>
         ${this.work.filter(a=>a.q.j===j).map(a=>h`<button data-a="ctHandStep:${a.i}" aria-pressed="${a.i===this.index&&!this.done?'true':'false'}">

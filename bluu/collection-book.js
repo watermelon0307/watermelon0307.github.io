@@ -135,11 +135,11 @@ const BluuBook={
     add('festival','festival_'+id,n,t,{clip,art:'move_'+clip,rank:'SSR'})
   }
   add('friend','friend','芝芝與布嚕','cheese',{friend:true,posture:'sit',wear:{hat:'chefhat',coat:'chef'},sig:'sig_wave',rank:'SSR',desc:'芝芝戴上小廚師帽，和布嚕一起拍張合照。'});
-  add('friend','chizhi','小廚師芝芝','cheese',{model:'chizhi',rank:'R',desc:'起司色的小老鼠，最喜歡在料理台旁等著嚐新菜。'});
+  add('friend','chizhi','小廚師芝芝','cheese',{model:'chizhi',rank:'R',desc:'起司色的小老鼠，愛在廚房等新菜'});
   window.TableToys?.register(add);
   for(const c of COURSE){
     const clip=c.mv.find(id=>/^(da_|yo_|mv_)/.test(id))||c.mv.find(id=>!['co_ready','tr_ready'].includes(id))||c.mv[0];
-    add('course','course_'+c.id,c.n,['walk10','nature','beforewalk'].includes(c.id)?'forest':c.cat==='dance'?'berry':'classic',{course:c.id,clip,art:'move_'+clip,label:c.min+' 分鐘',desc:'這裡只播放布嚕的示範動作。完整課程請到運動教室開啟。'})
+    add('course','course_'+c.id,c.n,['walk10','nature','beforewalk'].includes(c.id)?'forest':c.cat==='dance'?'berry':'classic',{course:c.id,clip,art:'move_'+clip,label:c.min+' 分鐘',desc:'這裡只看動作，完整課程請到運動教室'})
   }
  }
 };

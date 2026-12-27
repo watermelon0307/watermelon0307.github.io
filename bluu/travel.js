@@ -55,10 +55,10 @@ const timeline=[
  [60,'確認護照、入境資格及文件辦理時間'],[30,'核對住宿與預約的取消期限'],[14,'確認保險、交通與網路方案'],[7,'核對文件、行李限制和目的地須知'],[3,'查看預報並下載地圖、票券和語言包'],[1,'確認交通異動與明天出門時間'],[0,'證件、票券和隨身包最後確認'],[-1,'檢查房間、寄放行李與回程安排']
 ];
 function plan(v){
- if(!date(v.start)||!date(v.end)||days(v)<1||days(v)>730)throw Error('請選擇有效日期，每本手帳可記錄 1 至 730 天。');
+ if(!date(v.start)||!date(v.end)||days(v)<1||days(v)>730)throw Error('每趟旅行請選 1 至 730 天');
  const cities=(Array.isArray(v.cities)?v.cities:split(v.dest)).map(x=>typeof x==='string'?A.get(x):x).filter(x=>x?.name);
  if(!cities.length)throw Error('先填寫想去的城市。');
- if(cities.length>days(v))throw Error('建議一天先選一個主要城市，同日的其他停靠點可加在行程裡。');
+ if(cities.length>days(v))throw Error('每天選一個主城市，其他站加到行程');
  if(cities.length>40)throw Error('每本手帳可選 40 個主要城市。');
  if(!date(shift(v.start,-60)))throw Error('出發日期過早。');
  const size=Math.floor(num(v.size||1,1,60)),base=currencies.includes(v.base)?v.base:'TWD';
@@ -78,7 +78,7 @@ function plan(v){
 }
 const interestNote={
  美食:'查附近市場與在地小吃，確認成分和營業日。',購物:'整理想去的店，保留試逛與寄放物品的時間。',
- 動漫巡禮:'只安排可公開進入的地點，查證作品資料與拍攝規則。',自然風景:'先看天氣和交通，再選合適步道。',
+ 動漫巡禮:'只去公開場所，請查證場景與拍攝規則',自然風景:'先看天氣和交通，再選合適步道。',
  攝影:'找公開拍攝角度，避開私人空間。',歷史文化:'查一下在地展館與古蹟開放日。',主題樂園:'核對票券、入園時間與集合點。',
  咖啡廳:'挑一間想嘗試的小店，保留排隊時間。',展覽:'查看展覽檔期和入場方式。',自由探索:'留白，按當天精神和天氣決定。'
 };
@@ -103,7 +103,7 @@ function generate(p,opt={}){
    stops.push(slot(d,t,n,dur,kind,{city:name,auto:true,...extra}));return true
   }
   const far=switched&&(prior.cc!==c.cc||(A.distance(prior,c)||0)>650);
-  if(switched)add('08:00',previous+' → '+name,far?480:240,'交通',{note:'只預留移動空檔，請依正式班次調整當天安排。',ride:p.ride});
+  if(switched)add('08:00',previous+' → '+name,far?480:240,'交通',{note:'已預留移動時間，請核對實際班次',ride:p.ride});
   const times=far?[]:switched?(pace===2?['14:00','16:00']:['14:00']):sequence;
   for(let j=0;j<times.length;j++){
    const t=times[j],ride=j?p.ride:'';
@@ -140,14 +140,14 @@ const advice=[
  ['coast',/海邊|海水浴場|海岸|沙灘|浮潛|海灘|衝浪|泳池|海濱/,['防曬用品','毛巾','換洗衣物','防水袋'],'海邊活動','出發前核對海況、開放區域和當地安全公告。','weather'],
  ['spring',/溫泉|湯屋/,['換洗衣物','收納濕衣袋'],'溫泉','確認場館使用規定與提供的備品。'],
  ['photo',/攝影|拍照|相機|拍立得/,['相機','記憶卡','相機充電器'],'攝影','確認場地拍攝規定與電池攜帶要求。','bag'],
- ['anime',/動漫|巡禮|周邊商店/,['紀念品收納袋','行動電源'],'作品巡禮','區分官方資料和愛好者推測，尊重居民及私人場所。'],
- ['concert',/演唱會|音樂祭|展演|音樂會/,['入場票券','依場館規定的隨身物品'],'展演活動','先確認場館、實名驗票、入場限制和散場交通。'],
+ ['anime',/動漫|巡禮|周邊商店/,['紀念品收納袋','行動電源'],'作品巡禮','區分官方與推測，尊重居民及私人場所'],
+ ['concert',/演唱會|音樂祭|展演|音樂會/,['入場票券','依場館規定的隨身物品'],'展演活動','核對場館、驗票、入場限制與散場交通'],
  ['park',/主題樂園|遊樂園|樂園門票|環球影城|迪士尼/,['入園票券','園區地圖'],'主題樂園','核對入園時段、設施預約與集合地點。'],
- ['shop',/購物|買東西|伴手禮|購買/,['購物袋','收據夾'],'購物','確認退稅適用條件、回程海關規定與行李空間。','customs'],
- ['hike',/健行|自然風景|登山|步道|露營/,['合腳步行鞋','防雨外套'],'戶外活動','查詢步道開放和天氣，先安排折返及休息時間。','weather'],
+ ['shop',/購物|買東西|伴手禮|購買/,['購物袋','收據夾'],'購物','確認退稅、海關規定與行李空間','customs'],
+ ['hike',/健行|自然風景|登山|步道|露營/,['合腳步行鞋','防雨外套'],'戶外活動','查步道和天氣，留好折返及休息時間','weather'],
  ['work',/商務|出差|會議/,['工作設備','會議文件'],'商務行程','確認設備轉接、入場與報到時間。'],
  ['pet',/寵物同行|帶寵物|帶狗|帶貓/,['寵物日用品','寵物必要證明'],'寵物同行','確認交通、住宿及當地檢疫要求。','customs'],
- ['access',/無障礙|輪椅|行動不便/,['已確認的輔助用品清單'],'無障礙交通','向場館、住宿和承運單位確認電梯、坡道及協助預約。']
+ ['access',/無障礙|輪椅|行動不便/,['已確認的輔助用品清單'],'無障礙交通','向場館與業者確認電梯、坡道和預約協助']
 ];
 function climate(p){
  if(p.climate!=='依月份參考')return p.climate;
@@ -183,11 +183,11 @@ function propose(p,showAll=false){
  if(temp==='偏冷')bag('偏冷時備用',['保暖衣物','圍巾','手套'],2,1);
  if(temp==='換季')bag('換季時備用',['薄外套','雨傘'],2,1);
  if(temp==='偏熱')bag('偏熱時備用',['遮陽帽','防曬用品'],4,1);
- warn('交通安排','核對首末班、無障礙路線、轉乘緩衝和替代交通。','Train',p.cities[0]);
- warn('行李限制','按實際承運公司的行李尺寸、重量、電池與液體規定核對。','bag');
+ warn('交通安排','核對首末班、無障礙路線與轉乘時間','Train',p.cities[0]);
+ warn('行李限制','向承運商確認行李、電池和液體限制','bag');
  warn('住宿與預約','確認入住、退房、取消期限及票券。');
- warn('保險與醫療','查詢旅遊健康資訊，備妥保險及緊急聯絡方式。','health');
- warn('通訊與離線資料','確認網路方案和效期，保存地址、票券、公用設施及交通資訊。');
+ warn('保險與醫療','查旅遊健康資訊，備妥保險和緊急聯絡人','health');
+ warn('通訊與離線資料','確認網路效期，離線保存地址、票券和路線');
  warn('回程','核對回程航廈、退房時間、物品與攜帶規定。','customs',p.cities.at(-1));
  const visited=new Set();
  for(const c of p.cities){
@@ -196,10 +196,10 @@ function propose(p,showAll=false){
   warn('天氣與衣物','接近出發日再核對天氣、降雨與應變資訊。','weather',c);
   warn('文化與支付','確認當地禮儀、貨幣、支付方式和票券規定。','',c);
   if(border){
-   warn('入境與轉機','依護照、行程目的及轉機地，向官方核對效期、簽證與入境文件。','visa',c);
+   warn('入境與轉機','依護照與轉機地向官方確認簽證及入境文件','visa',c);
    warn('海關申報','核對目的地與轉機地的申報要求及物品限制。','customs',c);
    warn('電壓與插座','核對電器規格和當地供電，另查住宿設備。','plug',c);
-   warn('旅行安全','依出發地和目的地查閱最新旅遊警示及求助方式。','general',c)
+   warn('旅行安全','查兩地最新旅遊警示和求助方式','general',c)
   }
  }
  const text=[...p.tags,p.needs,...p.stops.flatMap(x=>[x.n,x.kind]),...p.files.map(x=>x.n)].join(' ');
@@ -227,10 +227,10 @@ function apply(p,s,skip=[]){
 }
 function update(p,v,move=false){
  const q=plan({...p,...v,mode:'manual'}),old=p.start,by=diff(old,q.start);
- if(p.base!==q.base&&(p.ledger.length||[...p.files,...p.stops].some(x=>+x.cost)||Object.values(p.allocation).some(x=>+x)))throw Error('已有費用或預算分配，請先保留原本的帳本幣別。');
+ if(p.base!==q.base&&(p.ledger.length||[...p.files,...p.stops].some(x=>+x.cost)||Object.values(p.allocation).some(x=>+x)))throw Error('已有帳目或預算，請保留原幣別');
  if(q.members.length<p.members.length){
   const lost=p.members.slice(q.members.length);
-  if(lost.some(m=>[...p.pack,...p.ledger,...p.files,...p.todo,...p.checks,...p.stops,...(p.posts||[]),...(p.ballots||[]),...(p.team||[]),...(p.orders||[])].some(r=>r.who===m.id||r.by===m.id||r.to===m.id||Object.hasOwn(r.split||{},m.id)||r.votes?.includes(m.id)||Object.hasOwn(r.picks||{},m.id))))throw Error('有分工或分帳的旅伴需先交接，才能減少人數。')
+  if(lost.some(m=>[...p.pack,...p.ledger,...p.files,...p.todo,...p.checks,...p.stops,...(p.posts||[]),...(p.ballots||[]),...(p.team||[]),...(p.orders||[])].some(r=>r.who===m.id||r.by===m.id||r.to===m.id||Object.hasOwn(r.split||{},m.id)||r.votes?.includes(m.id)||Object.hasOwn(r.picks||{},m.id))))throw Error('請先交接分工和分帳，再減少旅伴')
  }
  if(q.size<p.size)for(const x of p.notes)if(x.readBy)x.readBy=x.readBy.filter(id=>q.members.some(m=>m.id===id));
  if(q.size!==p.size)p.members=q.members.map((m,i)=>p.members[i]||m);

@@ -59,7 +59,7 @@
     <div class="trWallets">${K.uniq([...Object.keys(p.cash||{}),...list.filter(x=>x.method==='現金'&&x.mode!=='transfer').map(x=>x.currency)]).map(c=>jump('trCash:'+c,'wallet',money(cash(p,c),c),'起始現金 '+money(p.cash?.[c],c)))}</div>
     ${jump('trFX','swap','匯率換算','手動或連線查詢，另存日期和來源')}
     ${jump('trLedgerMore','paper','速記、收據與匯入')}
-    ${quiet('本機帳目不會轉帳，也不保存卡號。手帳中的預估費用不會自動變成支出。')}
+    ${quiet('只記帳，不轉帳或保存卡號')}
    </div></div>`
  }
  function budget(p,a){
@@ -89,7 +89,7 @@
   return h`<div class="trColumns"><section>${head2('分帳餘額',url('group',p),'旅伴')}
    ${p.members.map(m=>{const v=a.shared[m.id]||0;return h`<div class="trSum"><b>${m.n}</b><span>${v>0?'應收':v<0?'應付':'已平衡'}　${money(Math.abs(v),p.base)}</span></div>`})}
    ${head2('結算參考')}${due.length?due.map((r,i)=>jump('trSettle:'+i,'pals',member(p,r.by)+' → '+member(p,r.to),money(r.value,p.base)+' · 登記已還款')):quiet('目前沒有待結算的差額。','check')}
-   ${quiet('按本趟旅行的帳本幣別計算到小數點後兩位。只作分帳紀錄，沒有實際扣款或通知旅伴。')}
+   ${quiet('分帳取兩位小數，不扣款或通知旅伴')}
    </section><section>${head2('共同花費與還款')}${p.ledger.filter(x=>x.mode==='transfer'||x.split).sort(T.compare).reverse().map(x=>entry(p,x))}
    ${p.size===1?jump('trEdit','edit','新增旅行人數','兩人以上可以記下代墊和分帳。'):''}
    </section></div>`
@@ -118,7 +118,7 @@
    <div class="bkFields">${T.expenseTypes.map((k,i)=>num('k'+i,k,p.allocation[k]||'',{step:.01,max:6e10,input:'trBudgetCount'}))}</div>
    <p class="trMuted" id="trLeft"></p>${btn('trBudgetEven','均分到各類','s sm','layers')}`,v=>{
     const alloc=Object.fromEntries(T.expenseTypes.map((k,i)=>[k,+v['k'+i]]).filter(x=>x[1]>0)),sum=Object.values(alloc).reduce((a,b)=>a+b,0);
-    if(round(sum)>a.budget)throw Error('合計超出總預算，請調整或到旅行資料提高預算。');
+    if(round(sum)>a.budget)throw Error('分配超出預算，請修改金額');
     edit(q=>q.allocation=alloc,{p,all:true,msg:'預算已更新'})
    },{after:()=>ACTS.trBudgetCount()})
  };
@@ -134,7 +134,7 @@
  ACTS.trCash=k=>{
   const p=work(),c=T.currencies.includes(k)?k:wallets(p)[0];
   form('起始現金',()=>h`${select('c','幣別',wallets(p),c,'trChangeCash')}${num('val','攜帶金額',p.cash?.[c]??'',{req:true,step:.01})}
-   ${quiet('會加減同幣別、以現金支付的收支。旅伴間的還款請自行另記。')}`,v=>edit(q=>{q.cash=q.cash||{};q.cash[v.c]=+v.val},{p,all:true,msg:'已更新現金餘額'}))
+   ${quiet('只算同幣別現金收支，旅伴還款另記')}`,v=>edit(q=>{q.cash=q.cash||{};q.cash[v.c]=+v.val},{p,all:true,msg:'已更新現金餘額'}))
  };
  ACTS.trChangeCash=(c,el)=>el.form.elements.val.value=work().cash?.[c]??'';
  ACTS.trSettle=i=>{
@@ -165,7 +165,7 @@
     ${select('by','付款人或收退款的人',members,a.by)}
     <div class="trTransfer">${select('to','還給誰',members,a.to||p.members[1]?.id)}${quiet('請在實際還款之後登記，不會執行轉帳。')}</div>
     <div class="trReal">${check('share','多人分攤',!!a.split,'1','trCalc')}
-     <div id="trWeights"><p>用比例分帳。平均分攤可維持 1，未參與的人填 0。</p><div class="bkFields">${weights}</div><div id="trDueNow"></div></div>
+     <div id="trWeights"><p>按比例分攤，平分填 1，不參與填 0</p><div class="bkFields">${weights}</div><div id="trDueNow"></div></div>
     </div>`:''}
    ${area('note','備註',a.note,'不要寫卡號或銀行資料。')}
    ${K.filePick(a.photo,'ph','收據照片')}${quiet('收據只用於核對這筆帳目，請避開敏感卡號。')}`,
@@ -213,7 +213,7 @@
   if(c===to)return callback({d,rate:1});
   const owner=Sheet.top();
   const dlg={title:'查詢參考匯率',body:()=>h`<p>向 Frankfurter 傳送 ${c}、${to} 和日期 ${d}。只查詢這三項。</p>
-    ${quiet('牌告日期可能是上一個交易日。銀行、卡片與現場換匯價格可能不同。')}<p id="trRateStatus" role="status"></p>`,
+    ${quiet('牌告可能非當日匯率，實際匯價請洽銀行')}<p id="trRateStatus" role="status"></p>`,
     foot:()=>h`${btn('close','取消','s')}${btn('trFXAllow','查詢','','globe')}`,
     async query(button){
      button.disabled=true;
@@ -243,7 +243,7 @@
    <div class="trTotal" role="status"></div>
    ${row(btn('trInvert','對調','s sm','swap'),btn('trRateQuery','連線查詢','s sm','globe'))}
    <div id="trPast"></div>
-   ${quiet(p?'可手動輸入匯率，儲存後本趟旅行離線也能用。已儲存的支出不會變動。':'可手動輸入匯率。從旅行帳本開啟時，也能為該趟旅行儲存匯率。')}
+   ${quiet(p?'儲存後可離線用，不改已記支出':'可自填匯率，在旅行帳本中可儲存')}
    ${link('https://frankfurter.dev/','參考匯率 · Frankfurter')}`,(v,f)=>{
     if(!p){Sheet.close();return}
     if(v.src===v.to)throw Error('相同幣別不需要保存。');
@@ -283,7 +283,7 @@
  ACTS.trLedgerMore=()=>{
    const p=work();
    form('支出速記',()=>h`${area('line','一行一筆','','例　2027-04-03　地鐵　JPY 480\n午餐 TWD 250',5000,5,true)}
-    ${quiet('金額請放在行末，使用三字母幣別。可貼上收據文字或用鍵盤語音輸入。先預覽再確認。')}
+    ${quiet('行末填三碼幣別和金額，確認前先預覽')}
     ${J.scanButton?.('line','receipt')||''}`,v=>{
     const rows=v.line.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{
       const m=s.match(/^(?:(\d{4}-\d\d-\d\d)\s+)?(.+?)\s+(?:([A-Z]{3})\s*)?([\d,]+(?:\.\d\d?)?)$/i);
@@ -296,7 +296,7 @@
       return {id:uid('l'),n:T.str(n),d,kind,currency:cur,mode:'expense',raw,value,rate:info.rate,used:info.d,source:info.source,by:p.members[0].id,method:'其他'}
     });
     if(!rows.length||rows.length>100)throw Error('請一次預覽 1 至 100 筆。');
-    form('核對收據草稿',()=>h`${rows.map(x=>check('take',h`<b>${x.n} · ${money(x.value,p.base)}</b><small>${x.d} · ${x.kind} · ${money(x.raw,x.currency)} × ${x.rate}</small>`,true,x.id))}${quiet('只會記在本趟帳本，可以再修改付款方式和分攤對象。')}`,(v,f)=>{
+    form('核對收據草稿',()=>h`${rows.map(x=>check('take',h`<b>${x.n} · ${money(x.value,p.base)}</b><small>${x.d} · ${x.kind} · ${money(x.raw,x.currency)} × ${x.rate}</small>`,true,x.id))}${quiet('只記在本趟帳本，可調整付款和分帳')}`,(v,f)=>{
      const ids=new FormData(f).getAll('take');if(!ids.length)throw Error('請選擇要加入的紀錄。');
      edit(q=>q.ledger.push(...rows.filter(x=>ids.includes(x.id))),{p,all:true,msg:'帳本已更新'})
     },{button:'加入勾選項目'})

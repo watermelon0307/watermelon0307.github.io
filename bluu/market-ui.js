@@ -90,6 +90,11 @@ const PantryStock={
  }
 };
 const Market={
+ descriptors(d){
+   // Use the authored physical features. Keep punctuation inside ranges and names.
+   const units=d.look.split(/[、，。；]/u).filter(Boolean);
+   return h`<span class="foodTraits">${units.map(v=>h`<span>${v}</span>`)}</span>`
+ },
  q:'',cat:'全部',kind:'',tab:0,real:false,detailPhoto:false,study:0,back:'market',enlarged:false,spin:false,
  featured:'tomato broccoli strawberry carrot egg milk cheese bread salmon shiitake pumpkin mint'.split(' '),
  groups:['全部','蔬菜','水果','藻類','日常食材','魚肉水產','已收藏','有庫存','調味料','穀物雜糧','堅果種子','香草'],
@@ -293,8 +298,8 @@ const Market={
  basics(d){
    return h`<div class="foodNames"><div><small>日本語</small><b lang="ja">${d.ja}</b></div><div><small>한국어</small><b lang="ko">${d.ko}</b></div></div>
    ${!Life.noGL?h`<button class="marketLink foodCardLink" data-a="foodPrint">${ic('fieldCard')}製作食材觀察卡${ic('right')}</button>`:''}
-   ${this.entries([['也叫做',d.alias.join('、')],['外觀與口感',d.look],['起源',d.origin],['常見產區',d.region],['產季參考',d.season]])}
-   <p class="marketNote">品種、產地與當年氣候都會影響採收期與外觀。照片和立體模型用來辨認食材，實際營養樣品請見「營養」。</p>
+   ${this.entries([['也叫做',d.alias.join('、')],['外觀與口感',this.descriptors(d)],['起源',d.origin],['常見產區',d.region],['產季參考',d.season]])}
+   <p class="marketNote">品種和氣候影響外觀，圖片供辨識</p>
    <div class="marketSpread">${btn('foodTab:1','風味與料理','s sm','pot')}${btn('foodTab:3','保存與過敏','s sm','info')}</div>`
  },
  links(text){
@@ -307,21 +312,21 @@ const Market={
      蛋:/雞蛋|蛋[液黃白丁餅花]|全蛋|炒蛋/,奶:/牛奶|乳|奶|優格|起司|乳酪/,大豆:/醬油|豆[腐干皮芽漿包豉]|味噌/,麩質:/麵|吐司|小麥|醬油|餅/,堅果:/堅果|核桃|杏仁/,魚:/魚|高湯/,甲殼類:/蝦|蟹/,軟體貝類:/蛤|貝/
    }[x]||{test:a=>a.includes(x)}).test(d.dish.join('')));
    return h`<button class="benchIngredient" data-a="benchFrom:${d.id}">${ic('pot')}帶${d.n}去自由料理台 ${ic('right')}</button><h3>風味筆記</h3><div class="foodTaste">${d.taste.map((v,j)=>h`<div><b>${'酸甜鹹苦鮮'[j]}</b><span aria-label="${v} 級">${[1,2,3,4].map((n)=>h`<i class="${v>=n?'flavorOn':''}"></i>`)}</span></div>`)}</div>
-   <p>${d.aroma}。</p><p class="marketNote">五味以 0 到 4 格示意相對強弱，會隨品種和熟度改變。</p>
+   <p>${d.aroma}。</p><p class="marketNote">格數代表相對風味，會隨熟度改變</p>
    <div class="marketRow foodMethods">${d.ways.map(w=>h`<span>${w}</span>`)}</div>
    ${this.entries([['搭配食材',this.links(d.partners)],['調味靈感',this.links(d.seasoning)],['替換條件',d.sub]])}
    ${warnings.length?h`<aside class="foodWarning">家常做法可能含有你避開的${warnings.join('、')}，已收起這個做法。</aside>`:h`<section class="hintDish"><small>家常做法</small><h3>${d.dish[0]}</h3><p>${d.dish[1]}</p></section>`}
    ${recipes.length?h`<h3>食譜裡的${d.n}</h3><div class="grid2">${recipes.slice(0,6).map(recCard)}</div>`:''}
    ${window.BluuCooking?.related(d)||''}
-   <p class="marketNote">搭配和替換僅供料理參考，不保證符合個人過敏限制。請核對所有配料及共用器具。</p>`
+   <p class="marketNote">替換不保證防敏，請核對配料與共用器具</p>`
  },
  specimen(d){
    if(!d.sites)return '';
    const live=Stage.ok&&!Life.noGL&&window.BluuStudySites?.[d.id];
    return h`<section class="sampleSites">
      <h3>不同部位的肌肉</h3>
-     <p>同一批大頭鰱的三個取樣位置。每 100 公克鮮樣，以公克表示平均值與標準差。</p>
-     <table><thead><tr><th scope="col">取樣處</th><th scope="col">粗蛋白</th><th scope="col">粗脂肪</th></tr></thead><tbody>
+     <p>同批大頭鰱三處取樣，平均值與標準差</p>
+     <table><caption>每 100 克鮮樣・單位為克</caption><thead><tr><th scope="col">取樣處</th><th scope="col">粗蛋白</th><th scope="col">粗脂肪</th></tr></thead><tbody>
      ${d.sites.map(([place,m1,s1,m2,s2],j)=>h`<tr><th scope="row">${live?h`<button data-a="foodSite:${j}" aria-label="在立體模型上看${place}">${ic('macro')}${place}</button>`:place}</th>
        <td>${m1.toFixed(2)} ± ${s1.toFixed(2)}</td><td>${m2.toFixed(2)} ± ${s2.toFixed(2)}</td></tr>`)}
      </tbody></table>${live?h`<p>點選取樣處，可在立體模型上查看大致位置。</p>`:''}
@@ -330,7 +335,7 @@ const Market={
  nutrients(d){
    const [src,num,sample,form,vals]=d.nutri,[author,link]=Pantry.source(d);
    if(src==='未收錄')return h`<h3>尚無相符的成分樣品</h3>
-    <p class="marketNote">魚頭的魚種、部位和可食比例不同，圖鑑不以魚身的數值代算。若有附成分標示，請以實際產品為準。</p>
+    <p class="marketNote">魚頭不沿用魚身數值，請核對產品標示</p>
     <aside class="foodSource"><b>資料檢索</b><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a></aside>`;
    const amt=(x,i)=>x==null?h`<span class="absent">未提供</span>`:x==='Tr'?'微量':h`<strong>${x}</strong> ${i<4?'g':i===8?'µg':'mg'}`;
    return h`<h3>${d.unitLabel||'可食部'} · 每 100 公克</h3>
@@ -339,13 +344,13 @@ const Market={
     <div class="nutriPanel">${vals.slice(0,4).map((v,i)=>h`<div><span>${Pantry.names[i]}</span><b>${amt(v,i)}</b></div>`)}</div>
     ${this.specimen(d)}
     <div class="nutriTables">${[[4,9,'維生素'],[9,15,'礦物質']].map(([s,t,label])=>h`<section><h3>${label}</h3>${this.entries(vals.slice(s,t).map((x,i)=>[Pantry.names[s+i],amt(x,i+s)]))}</section>`)}</div>
-    <aside class="foodSource"><b>資料來源　${src} · ${num}</b><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a><p>以上是指定樣品的資料。${src==='TFDA'?'':src==='Foods'?h`取自原文表 1，翻譯欄名並以公克表示濕重百分比。<a target="_blank" rel="noopener noreferrer" href="${d.siteSource.license}">© 2023 Peng 等人 · CC BY 4.0</a>`:src==='MEXT'?'日本食品編號 09017，樣品為素乾真昆布。':'蛋白質和脂質為該資料庫對應的總量。'}缺值保留為「未提供」。品牌、含水量與料理方式可能影響數值。</p></aside>`
+    <aside class="foodSource"><b>資料來源　${src} · ${num}</b><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a><p>以上是指定樣品的資料。${src==='TFDA'?'':src==='Foods'?h`原文表 1，依濕重百分比換算<a target="_blank" rel="noopener noreferrer" href="${d.siteSource.license}">© 2023 Peng 等人 · CC BY 4.0</a>`:src==='MEXT'?'素乾真昆布・日本編號 09017':'蛋白質和脂質為該資料庫對應的總量。'}品牌、水分和烹調方式會影響數值</p></aside>`
  },
  keep(d){
    return h`<aside class="foodWarning"><b>過敏與交叉接觸</b><p>${d.caution}${Pantry.cross}</p></aside>
      <h3>怎麼保存</h3><p>${d.tip}</p>
      ${this.entries(d.keep.map((v,i)=>[['冷藏','冷凍','常溫','切開或開封'][i],v]))}
-     <p class="marketNote">請以手上商品的保存溫度與開封標示為準。登記效期後，冰箱會依你的設定顯示提醒。</p>
+     <p class="marketNote">保存請看包裝，登記效期後可提醒</p>
      ${btn('diet','檢查飲食偏好','s sm','tune')}`
  },
  personal(d){
@@ -450,7 +455,7 @@ const marketMoney=(f={})=>h`<div class="g2">
  <label class="fld"><span>包裝規格</span><input class="in" name="spec" value="${f.spec||''}" placeholder="例如 6 入盒裝" maxlength="72"></label></div>
  <div class="g2"><label class="fld"><span>幣別</span>${PantryStock.select('currency',marketMoneyOptions,f.currency||'TWD')}</label>
  <label class="fld"><span>整批購入金額</span><input class="in" name="price" type="number" inputmode="decimal" min="0" max="999999999" step="0.01" value="${f.price??''}" placeholder="選填"></label></div>
- <p class="marketNote">按原幣別記錄，不自動換匯或合併到台幣帳本。</p>`;
+ <p class="marketNote">依原幣記錄，不自動換匯或併入台幣帳本</p>`;
 ACTS.foodAcquire=id=>{
  const d=Pantry.get(id),prev=PantryStock.log(d).find(x=>x.k==='買');
  const def=prev?.u||d.unit;

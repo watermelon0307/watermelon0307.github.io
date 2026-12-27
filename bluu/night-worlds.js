@@ -253,7 +253,7 @@ const NightWorld={
 
 ACTS.dreamScene=()=>Sheet.open({title:'選擇睡眠場景',body:()=>h`<div class="worldChoices">
  ${Object.entries(NightWorld.scenes).map(([k,n],i)=>h`<button class="worldChoice ${k}" data-a="worldChoice:${k}" aria-pressed="${String(k===NightWorld.current)}">${ic(['home','rain','drop','sun','moon','snow','dusk'][i])}${n}</button>`)}
- </div><p class="note prompt">場景和音景可分開選擇。變更場景不會影響計時或儲存紀錄。</p>`});
+ </div><p class="note prompt">場景與音景分開選，切換不影響計時</p>`});
 ACTS.worldChoice=k=>NightWorld.enter(k);
 ACTS.dreamExpand=()=>{
  NightWorld.immersive=!NightWorld.immersive;

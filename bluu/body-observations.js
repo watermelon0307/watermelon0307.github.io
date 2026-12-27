@@ -39,7 +39,7 @@
        ${group(input('a','開始日期',d.a,'date'),input('b','結束日期',d.b,'date'))}
        ${group(pick('cat','類別','tag'),k==='vital'?pick('source','資料來源'):pick('pain','不適程度'))}
        ${k==='vital'?pick('unit','原記錄單位'):k==='symptom'?group(pick('where','部位'),pick('side','位置')):pick('where','部位')}
-       ${quiet('只搜尋這份日誌。離開頁面或上鎖時會清除搜尋條件。','lock')}`,
+       ${quiet('只查這本日誌，離開或上鎖就清除','lock')}`,
        (v,f,o)=>{
           if(!C.active(o,k))return;
           if(v.a&&!T.date(v.a)||v.b&&!T.date(v.b)||v.a&&v.b&&v.a>v.b)throw Error('請核對日期範圍。');
@@ -60,7 +60,7 @@
  ACTS.obMore=k=>{if(enabled(k)){state[k].limit+=24;UI.render()}};
  ACTS.obNew=(k,day)=>{if(enabled(k))ACTS.log2(k,'',T.date(day)&&day<=today()?{d:day}:{})};
  ACTS.obLock=k=>{if(Vault.kinds.includes(k))Sheet.open({title:JOURNALS[k][0]+'隱私',protected:true,body:()=>h`
-       ${C.gate(k)}${quiet('密碼只保護此日誌和附件。另存的檔案及自行建立的提醒請妥善保管。')}`})};
+       ${C.gate(k)}${quiet('密碼只保護日誌與附件，不含匯出檔和提醒')}`})};
  const stamp=x=>text(x.d.replaceAll('-','.'),x.t);
  const series=(k,a,limit=state[k].limit)=>{
     let day='';
@@ -80,7 +80,7 @@
     const d=state[k],day=d.day||today(),at=a.filter(x=>x.d===day);
     return h`<div class="obSplit">
       <aside>${C.month(d.month||day,C.byDay(a),'obDay:'+k,'obMonth:'+k,day,'查看日誌')}
-        ${quiet('下方小數字代表該日的日誌筆數。未記錄的日期會留白。')}</aside>
+        ${quiet('數字是當天的日誌筆數')}</aside>
       <article>${head2(day)}${row(day<=today()?btn('obNew:'+k+':'+day,'新增這一天','sm','plus'):'',btn('obSame:'+k+':'+day,'查看同期紀錄','s sm','book'))}
        ${series(k,at)}</article></div>`
  };
@@ -98,7 +98,7 @@
  };
  const aside=(k,day,which)=>{
     return h`<div class="obContext"><h3>${day}</h3>
-      ${quiet('同日記下的事情可能無關。這裡只按日期排列，不判斷原因。')}
+      ${quiet('同日紀錄不代表彼此相關')}
       ${[k,...which].filter(canRead).map(t=>{
          const a=sameDay(t,day);
          return h`<section><h3>${labelFor(t)}　·　${a.length}</h3>
@@ -111,7 +111,7 @@
     if(!Object.hasOwn(allowed,k)||Vault.locked(k)||!T.date(d))return;
     const choices=allowed[k].filter(canRead);
     form('查看同期紀錄',()=>h`<h3>${d} · ${JOURNALS[k][0]}</h3>
-        ${quiet('選擇這次要一起查看的日誌。未顯示已上鎖或隱藏的日誌。不會將內容寫入這筆紀錄。','lock')}
+        ${quiet('僅供對照，隱藏與上鎖項目不顯示','lock')}
         ${choices.map(n=>check('other',labelFor(n),false,n))}`,(v,f,o)=>{
           if(!C.active(o,k))return;
           const which=C.ticks(f,'other').filter(t=>choices.includes(t)&&canRead(t));

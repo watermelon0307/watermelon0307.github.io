@@ -70,7 +70,7 @@
        <div id="reactionRows">${this.results()}</div></section>`
     },
     open(){
-      if(!Stage.ok){toast('3D 預覽需要支援 WebGL 2 的瀏覽器');return}
+      if(!Stage.ok){toast('3D 預覽需 WebGL 2');return}
       if(Sheet.top()?.touchBook)return;
       if(Sheet.st.length)Sheet.close();
       const pause=here(),was=B.paused;

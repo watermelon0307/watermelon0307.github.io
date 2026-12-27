@@ -91,18 +91,18 @@
   return h`${all?J.mode('trPassTab',[['all','全部'],...choices],k):''}
     ${row(btn('trNewFile:'+map,'新增'+(all&&k==='all'?'資料':n),'','plus'),btn('trFileRead','貼上訂單','s','paper'))}
     <div class="trColumns"><div>
-    ${data.length?h`<div class="trPassList">${data.map(stamp)}</div>`:empty(menu(k)[1],'還沒有'+(k==='all'?'檔案':n),'加入手動紀錄、照片或 PDF，出發前可以離線查閱。')}
+    ${data.length?h`<div class="trPassList">${data.map(stamp)}</div>`:empty(menu(k)[1],'還沒有'+(k==='all'?'檔案':n),'手動新增或附上照片、PDF')}
     </div><div>
     ${hotel&&data.length>1?jump('trHotelCompare','compare','比較住宿',data.length+' 個選項'):''}
     ${flight?h`${head2('航班與轉機')}${lay}
       ${jump('trConflicts','route','行程銜接檢查','查看機場緩衝時間和重疊安排')}
       ${jump(url('travelbook',p),'transit','火車、地鐵與接送','管理其他交通與票券')}
-      ${quiet('班次和狀態由你手動核對。時差依裝置的時區資料計算，請以航空公司最新通知為準。')}`:''}
+      ${quiet('航班時間與狀態請以航空公司通知為準')}`:''}
     ${hotel?h`${jump('trBringHome','lodge','退房檢查','收拾房間和行李')}
       ${jump(url('map',p),'tripMap','地圖與交通')}`:''}
     ${all?h`${jump('trPassTab:ride','transit','交通與周遊券') }${jump('trPassTab:net','globe','網路方案') }${jump('trPassTab:shop','pantryBag','旅途中購物') }${jump('trPassTab:doc','paper','文件效期與備註')}`:''}
     ${jump('trSafety','careCase','緊急資訊')}
-    ${quiet('手帳的附件保存在本機，未加密。證號、付款條碼、身分文件與密碼請另行妥善保管。')}
+    ${quiet('附件未加密，證件與付款資料請另存')}
     ${J.vaultJump?.(p)||''}
     </div></div>`
  }
@@ -122,7 +122,7 @@
       ${group(fileField(a,'from',flight?'出發機場、航廈':'出發站'),fileField(a,'to',flight?'抵達機場、航廈':'抵達站'))}
       ${group(select('fromZone','出發時區',options,a.fromZone||''),select('toZone','抵達時區',options,a.toZone||''))}
       ${flight?group(num('buffer','出發前預留分鐘',a.buffer??120,{max:1440,step:1}),num('exit','抵達後預留分鐘',a.exit??45,{max:1440,step:1})):''}
-      ${quiet('跨時區時請選擇兩地時區。預留時間可調整，請依實際行程填寫。')}`:''}
+      ${quiet('跨區請選兩地時區，依行程調整預留時間')}`:''}
     ${fileField(a,'address',hotel?'飯店地址（當地文字）':'地址或集合地點')}
     ${hotel?group(num('lat','緯度',a.lat,{min:-90,max:90}),num('lng','經度',a.lng,{min:-180,max:180})):''}
     ${group(num('cost','預計總費用 · '+p.base,a.cost||'',{step:.01}),input('deadline','確認期限',a.deadline,'date'))}
@@ -131,7 +131,7 @@
     </details>
     ${area('note','備註',a.note)}
     ${a.pdf?h`${tag('已附 PDF')}${check('fileRemove','移除原附件')}${K.pick('file','替換附件','image/*,application/pdf')}`:K.filePick(a.file,'file','照片或 PDF',true)}
-    ${quiet('只附不含敏感資訊的檔案。圖片會縮小，請留存原始票券。')}
+    ${quiet('圖片會縮小，請保留原票並隱去個資')}
     ${bookKeys.includes(k)?check('sync','把已填時段連到行程',x?p.stops.some(r=>r.file===x.id&&r.viaTicket):false):''}`,async(v,f,o)=>{
      const name=ensure(v.n),id=x?.id||uid('r');
      if(v.site&&!K.validLink(v.site))throw Error('請填完整的 https 網址。');
@@ -160,7 +160,7 @@
        }
        T.savePlan(q,'更新'+n+'前',old.sort(T.compare))
       }
-     },{p,all:true,link:true,msg:'已儲存'+n,confirm:previous.length||linked?h`${quiet(linked?'同步手帳內的時段與地址。請核對其他行程是否受影響。':'解除自動連結，手帳中對應的時段會移除。此操作不會取消實際預約。')}`:'',after:()=>{
+     },{p,all:true,link:true,msg:'已儲存'+n,confirm:previous.length||linked?h`${quiet(linked?'將更新地址和時間，請核對後續行程':'只解除手帳時段，不取消實際預約')}`:'',after:()=>{
       K.drop(x?.file);if(UI.sub==='travelbook'){state(p).fileCategory=k;UI.render()}
      }})
     },{button:'儲存'+n})
@@ -177,7 +177,7 @@
  function fields(x){
   const d=timing(x),data=[
    ['狀態',x.status],['日期時間',[x.d,x.t,x.end||x.arrive?'→':'',x.end,x.arrive].filter(Boolean).join(' ')],
-   ['出發地',x.from],['目的地',x.to],['時區',[x.fromZone,x.toZone].filter(Boolean).join(' → ')],['跨區時間',d.min==null?x.fromZone&&x.toZone&&x.t&&x.arrive?'時間可能缺漏或遇到夏令時間切換，請另行核對。':'':spanMin(d.min)],
+   ['出發地',x.from],['目的地',x.to],['時區',[x.fromZone,x.toZone].filter(Boolean).join(' → ')],['跨區時間',d.min==null?x.fromZone&&x.toZone&&x.t&&x.arrive?'可能缺少時間或遇夏令時間，請核對':'':spanMin(d.min)],
    ['地址',x.address],['聯絡',x.contact],['確認期限',x.deadline],['交通',x.moving],
    ...(extras[x.type]||[]).map(([k,n])=>[n,x[k]]),['備註',x.note]
   ];
@@ -206,7 +206,7 @@
    ${transferData.map(([k,n,arr],i)=>k!==get().type?'':h`<h3>${n}</h3>
     ${arr.map((t,j)=>check('done',t,get().checked?.includes('a'+i+j),'1','trChecked:'+id+':a'+i+j))}`)}
    ${get().type==='hotel'?jump('trBringHome','lodge','退房檢查'):''}
-   ${quiet('依實際機場、飯店及運輸單位規定辦理。勾選只用於個人紀錄。')}`})
+   ${quiet('依機場、飯店或業者規定，勾選僅供記錄')}`})
  };
  ACTS.trChecked=(yes,id,k)=>action(p=>{const f=item(p,'files',id);f.checked=yes?K.uniq([...(f.checked||[]),k]):(f.checked||[]).filter(x=>x!==k)});
  ACTS.trFileRemind=id=>{
@@ -230,7 +230,7 @@
  ACTS.trFileRemove=id=>{
   const p=work(),x=item(p,'files',id);
   const auto=p.stops.filter(r=>r.file===id&&r.viaTicket);
-  ask2('移除這份手帳資料？','會移除本機附件'+(auto.length?'和 '+auto.length+' 個連結時段':'')+'。保留其他行程、手動待辦和帳目，不會取消實際預約。','移除',()=>action(q=>{
+  ask2('移除這份手帳資料？','會移除本機附件'+(auto.length?'和 '+auto.length+' 個連結時段':'')+'。保留手動待辦與帳目，不取消預約','移除',()=>action(q=>{
     q.files=q.files.filter(x=>x.id!==id);q.todo=q.todo.filter(x=>x.link!==id||!x.auto);
     for(const row of q.todo)if(row.link===id)delete row.link;
     q.stops=q.stops.filter(r=>r.file!==id||!r.viaTicket).map(y=>y.file===id?{...y,file:''}:y);
@@ -246,7 +246,7 @@
     <p>${x.cost?T.money(x.cost,p.base):'未填房價'} ${nights>0&&x.cost?' · 每晚 '+T.money(x.cost/nights,p.base):''}</p>
     <p>${x.room||'房型未填'}</p><p>${x.access||x.address||'交通待查'}</p><p>${x.cancel||'取消條件待確認'}</p>
     ${btn('trFile:'+x.id,'查看','s sm','right')}</section>`
-  })}</div>${quiet('以手動輸入的住宿總價排序，請另核對稅費與取消期限。')}`})
+  })}</div>${quiet('依手填總價排序，請核對稅費和取消期限')}`})
  };
  ACTS.trAddress=id=>{
   const x=item(work(),'files',id);if(!x)return;
@@ -270,7 +270,7 @@
    ${select('k','類別',choices,k)}
    ${area('raw','名稱、當地日期、時間和地址','','飯店名稱\n2027-04-03 15:00\n2027-04-08 11:00\n地址：…',6000,6,true)}
    ${J.scanButton?.('raw','booking')||''}
-   ${quiet('請先移除證號和付款資料。本機會擷取可能的日期、時間和名稱，在下一頁核對才能保存。')}`,
+   ${quiet('先移除證號與付款資料，核對後再存')}`,
    v=>fileForm(p,null,v.k,readDraft(ensure(v.raw),v.k,current(p))),{button:'預覽資料',icon:'right'})
  };
  Object.assign(J,{clock,instant,timing,spanMin,fileForm,fileStamp:stamp,fields,layovers,readDraft,fileMenu:menu,homeZone,zoneList})

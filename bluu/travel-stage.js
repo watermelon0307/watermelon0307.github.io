@@ -176,7 +176,7 @@ const BluuTripStage=window.BluuTripStage=(()=>{
  }
  const R={
    i:0,playing:false,gray:false,cache:new Map(),preset:0,
-   label:()=>'布嚕旅行手帳 · 輕點布嚕換動作，拖曳旋轉，雙指縮放',
+   label:()=>'點布嚕換動作，拖曳旋轉，雙指縮放',
    overlay(){
     return h`<div class="trSkyTop"><button data-a="trWorld">${ic('sun')}${themes[this.i][0]}${ic('down')}</button>${icoBtn('trCapture','camera','拍旅行明信片')}</div>
     <div class="trSkyBottom">${icoBtn('trActor','paw','換個旅行動作')}${icoBtn('trFront','turntable','回到正面')}${icoBtn('trPause',B.paused?'play':'pause',B.paused?'播放':'暫停')}</div>`

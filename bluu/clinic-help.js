@@ -53,7 +53,7 @@
     try{
        const local=speechSynthesis.getVoices().filter(v=>v.localService);
        const voice=local.find(v=>v.lang.toLowerCase().replaceAll('_','-')===lang)||local.find(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2))&&!lang.startsWith('zh'));
-       if(!voice)return toast('裝置沒有這個語言的本機語音。可以改用大字卡。');
+       if(!voice)return toast('裝置缺少本機語音，請改用大字卡');
        const u=new SpeechSynthesisUtterance(x[c]);u.voice=voice;u.lang=voice.lang;u.rate=.9;
        u.onend=()=>{if(speaking===u)speaking=null};
        u.onerror=()=>{if(speaking===u){speaking=null;toast('無法朗讀，可以改用大字卡。')}};
@@ -75,15 +75,15 @@
      body:()=>h`<section class="hfAid">
        ${c?h`
         <div class="hfAidHeader">${img('hf_call')}<div><small>${aidTitle(c)}</small>${mark(c)}</div>${btn('hfAidRegion','更換地區','s sm')}</div>
-        <p>緊急時請直接用電話求助，說明所在位置與情況。這裡不會代為撥號或定位。</p>
-        ${link(places[c].url,places[c].name+' · 官方說明')}
+        <p>緊急時請自行撥號，說明位置和情況</p>
+        ${link(places[c].url,places[c].name.split(' · ')[0]+'救護說明')}
         <div class="hfAidIntro"><h3>就醫溝通卡</h3>${select('length','每次出示',[[30,'30 秒'],[60,'1 分鐘'],[180,'3 分鐘']],sec,'hfAidTime')}</div>
         ${BluuHomeUI.tabs(topics.map(n=>[n,n]),cat,'hfAidTab')}
         <div>${routes.map((x,i)=>x.group===cat?words(x,i):'')}</div>
-        ${quiet('出示時只放大選定的句子。裝置有對應的本機聲音才能朗讀。就醫時請由專業口譯協助核對。','eye')}`:h`
-        <h3>你人在哪裡？</h3><p>依目前所在地使用當地電話呼叫救護車。點選地區可看當地用語，不會撥號。</p>
+        ${quiet('僅朗讀所選語句，請由專業口譯核對','eye')}`:h`
+        <h3>你人在哪裡？</h3><p>請撥當地救護電話。選地區不會撥號</p>
         <div class="hfAidList">${cc.map(k=>h`<button type="button" data-a="hfAidRegion:${k}"><span>${W.names[k]}</span>${mark(k)}${ic('right')}</button>`)}</div>
-        ${quiet('適用範圍為上列五地。緊急狀況請先向所在地的救護人員求助。','bell')}`}
+        ${quiet('緊急時請先向當地救護人員求助','bell')}`}
       </section>`,
       region:k=>{c=cc.includes(k)?k:'';cat=topics[0];redraw()},
       topic:k=>{if(topics.includes(k)){cat=k;redraw();$('#modal .hfAid .hmTabs [aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest'})}},
@@ -105,6 +105,6 @@
  ACTS.hfAidSpeak=i=>Sheet.top()?.speak?.(i);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  addEventListener('pagehide',stop);
- BluuApps.add('clinicWords','就醫溝通卡','book','hfAid',3,'五地救護車電話、口譯、掛號、核對過敏、費用與回診','hf_call','就醫溝通');
+ BluuApps.add('clinicWords','就醫溝通卡','book','hfAid',3,'救護電話、口譯、掛號與回診','hf_call','就醫溝通');
  window.BluuAid={places,routes,topics,cc}
 })();

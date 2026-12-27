@@ -134,7 +134,7 @@ const BluuHome=window.BluuHome=(()=>{
  }
  const tableName=k=>Object.keys(tables).find(t=>tables[t]===k);
  function commit(entries){
-    if(!Vault.commit(entries.map(([k,id,data])=>[tables[k]+'/'+id,data])))throw Error('儲存空間不足或資料已更新，本次變更未儲存。')
+    if(!Vault.commit(entries.map(([k,id,data])=>[tables[k]+'/'+id,data])))throw Error('未儲存，請檢查空間或重新載入')
  }
  function put(k,v,prior,also=[]){
     const data=addRevision(k,v,prior);

@@ -125,8 +125,9 @@ const passwordFields=(confirm)=>h`
  <label class="fld"><span>密碼</span><input type="password" autocomplete="${confirm?'new-password':'current-password'}" class="in" required minlength="8" maxlength="160" name="pass" placeholder="至少 8 個字元"></label>
  ${confirm?h`<label class="fld"><span>再次輸入</span><input type="password" autocomplete="new-password" class="in" required minlength="8" maxlength="160" name="repeat"></label>`:''}`;
 ACTS.locks=()=>Sheet.open({title:'健康工具密碼',lockList:true,body:()=>h`
- <p class="note">各區可獨立加密。切換到背景會重新上鎖，未儲存的私人編輯會關閉。名稱、提醒、其他未加密工具及之前匯出的副本仍可見。忘記密碼將無法找回加密紀錄。</p>
- ${!SecureStore.available()?h`<p>請使用支援 Web Crypto 的安全網頁或 localhost。</p>`:Vault.kinds.map(k=>{
+ <p class="note">各區可分開加密，忘記密碼無法復原</p>
+ <details class="trExtra"><summary>上鎖範圍</summary><p>切到背景就上鎖，未儲存的修改會關閉</p><p>名稱、提醒和先前匯出的副本仍可見</p></details>
+ ${!SecureStore.available()?h`<p>請用支援加密的安全網頁</p>`:Vault.kinds.map(k=>{
    const has=Vault.has(k),locked=Vault.locked(k);
    return h`<div class="pendingRow">${jump((!has?'pass:set:':locked?'pass:open:':'relock:')+k,has?'lock':JOURNALS[k][1],JOURNALS[k][0],!has?'設定獨立密碼':locked?'已上鎖 · 點選解鎖':'已解鎖 · 立即上鎖')}${has?btn('pass:remove:'+k,'停用','s sm'):''}</div>`
  })}`});
@@ -135,7 +136,7 @@ ACTS.pass=(mode,k,next)=>{
  if(!SecureStore.available())return toast('目前的瀏覽器無法使用加密功能');
  const title=({set:'設定密碼',open:'解鎖',remove:'停用加密'})[mode],name=JOURNALS[k][0];
  Sheet.open({title:name+' · '+title,protected:true,next:typeof next==='function'?next:null,body:()=>h`<form id="lockForm" data-s="passConfirm:${mode}:${k}">
-  <p class="note">${mode==='set'?'將加密這個工具現有與未來的文字紀錄。請牢記密碼，沒有重設或代管。之前的備份不會改變。':mode==='remove'?'輸入原密碼後，會改為在這台裝置上以明文保存。':'解鎖只在本次前景使用期間有效。'}</p>
+  <p class="note">${mode==='set'?'加密既有與未來紀錄，原備份不變':mode==='remove'?'確認後改為本機明文儲存':'解鎖只在本次前景使用期間有效。'}</p>
   ${passwordFields(mode==='set')}<p class="note dangerText" id="passError" role="alert"></p>
  </form>`,foot:()=>btn('sub:lockForm',title,'wide','lock')})
 };
@@ -231,7 +232,7 @@ const Backup={
  },
  propose(data){
    const {changed}=this.inspect(data),n=data.media?.length||0;
-   ask2('合併備份？','將新增或更新 '+changed+' 筆資料，包含 '+n+' 個本機檔案。重複紀錄保留較新的版本。完成後會重新載入。','合併',async()=>{
+   ask2('合併備份？','將新增或更新 '+changed+' 筆資料，包含 '+n+' 份檔案，重複紀錄保留新版','合併',async()=>{
     try{
      const {result}=this.inspect(data);
      const prev=DB.m;DB.m=result;DB.saveNow();
@@ -242,18 +243,18 @@ const Backup={
    })
  },
  error(e){
-   if(e.message==='vault-conflict')return toast('保險庫來源不同或備份不完整，已取消合併。可在原保險庫匯出選定的加密檔案。');
-   toast(e.message==='conflict'?'同一區的密碼或加密狀態不同，請先在原裝置解鎖並停用加密後重新備份。':e.message==='size'?'檔案太大，請改用不含相片的備份。':'無法讀取備份，請確認檔案完整。')
+   if(e.message==='vault-conflict')return toast('保險庫不同或資料不全，未合併');
+   toast(e.message==='conflict'?'同區密碼或加密狀態不同，無法合併':e.message==='size'?'檔案太大，請改用不含相片的備份。':'無法讀取備份，請確認檔案完整。')
  }
 };
 ACTS.backup=()=>saveLocal('BLUU-'+today()+'.json',JSON.stringify(Backup.data()),'application/json');
 ACTS.sealedBackup=()=>{
  if(!SecureStore.available())return toast('此瀏覽器無法使用加密功能');
  Sheet.open({title:'加密備份',protected:true,body:()=>h`<form id="privateExport" data-s="doExport">
- <p>用獨立密碼保護整份備份。還原後，原本設有密碼的健康工具仍需其各自的密碼。</p>
+ <p>備份另設密碼，還原後仍需各區密碼</p>
  ${passwordFields(true)}
  <label class="photoOpt"><input type="checkbox" name="media" checked>包含本機可讀取的相片與附件</label>
- <p class="note">不會下載雲端相片。相片與附件合計上限為 60 MB。忘記備份密碼將無法復原。</p>
+ <p class="note">附件共限 60 MB，密碼無法找回</p><p>只含本機附件，不會下載雲端照片</p>
  <p role="status" id="backupStatus"></p></form>`,foot:()=>btn('sub:privateExport','建立加密備份','wide','lock')})
 };
 ACTS.doExport=async v=>{
@@ -268,16 +269,16 @@ ACTS.doExport=async v=>{
   if(Sheet.top()!==modal)return;
   saveLocal('BLUU-private-'+today()+'.json',JSON.stringify({schema,salt,...sealed}),'application/json');
   Sheet.close();toast('已建立加密備份 · '+(data.media?.length||0)+' 個檔案')
- }catch(e){status.textContent=e.message==='missing'?'有保險庫附件未在這台裝置找到，未建立完整備份。請先檢查原始附件。':e.message==='size'?'附件合計超過 60 MB，請取消勾選附件。':'無法建立備份，原始資料不受影響。'}finally{modal.running=false}
+ }catch(e){status.textContent=e.message==='missing'?'本機缺少保險庫附件，未建立完整備份':e.message==='size'?'附件超過 60 MB，請取消勾選':'無法建立備份，原始資料不受影響。'}finally{modal.running=false}
 };
-ACTS.restore=()=>Sheet.open({title:'匯入本機備份',body:()=>h`<p>選取你自行匯出的 BLUU JSON 或加密備份。未包含的相片與附件不會自動復原。提醒與雲端授權依目前裝置設定。</p><input class="in" type="file" accept=".json,application/json" aria-label="選取備份" data-c="loadBackup">`});
+ACTS.restore=()=>Sheet.open({title:'匯入本機備份',body:()=>h`<p>請選自己的布嚕備份，不含的附件無法復原</p><input class="in" type="file" accept=".json,application/json" aria-label="選取備份" data-c="loadBackup">`});
 ACTS.loadBackup=async files=>{
  const file=files[0];if(!file)return;
  try{
    if(file.size>135*1024*1024)throw Error('size');
    const data=JSON.parse(await file.text());
    if(data.schema==='bluu-health-encrypted-v1'){
-    if(!SecureStore.available())return toast('請使用支援 Web Crypto 的安全網頁');
+    if(!SecureStore.available())return toast('請用支援加密的安全網頁');
     Sheet.open({title:'輸入備份密碼',protected:true,data,body:()=>h`<form id="privateImport" data-s="readPrivate">${passwordFields(false)}<p class="note" role="status" id="readStatus"></p></form>`,foot:()=>btn('sub:privateImport','讀取備份','wide')})
    }else Backup.propose(data)
  }catch(e){Backup.error(e)}
@@ -295,7 +296,8 @@ ACTS.readPrivate=async v=>{
  }finally{modal.running=false}
 };
 ACTS.eraseLocal=()=>Sheet.open({title:'清除這台裝置的資料',body:()=>h`<form id="eraseForm" data-s="confirmErase">
- <p>將永久清除本機的 BLUU 健康紀錄、照片、提醒、設定和密碼，不會清除其他網站、已下載的備份或既有雲端副本。可先返回設定匯出備份。</p>
+ <p>永久刪除本機所有布嚕資料和密碼</p>
+ <p>已下載的備份與雲端副本不受影響</p>
  ${field2('name','輸入「清除布嚕」確認','','text','required autocomplete="off"')}</form>`,foot:()=>h`${btn('close','返回','s')}${btn('sub:eraseForm','清除本機','danger')}`});
 ACTS.confirmErase=async v=>{
  if(DB.outdated())return;

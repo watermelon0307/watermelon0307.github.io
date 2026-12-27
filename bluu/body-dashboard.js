@@ -117,7 +117,7 @@
        <figcaption><time>${O.stamp(subset[0].x)}</time><time>${same?'':O.stamp(subset.at(-1).x)}</time></figcaption>
     </figure>
     ${split?h`<div class="obLegend"><i></i>收縮壓<i></i>舒張壓</div>`:''}
-    ${vector.length>360?h`<small>圖表依序分段保留首尾與極值。原始紀錄可逐筆展開。</small>`:''}`
+    ${vector.length>360?h`<small>圖表保留首尾和極值，點開看原始紀錄</small>`:''}`
  }
  function chooseMetric(v,s,all){
     const m=all.find(i=>i.id===s.metric)||all[0];
@@ -137,7 +137,7 @@
         <h2>${m?m.name:'從一次紀錄開始'}</h2>${latest?h`<p>${L.reading(latest)} <span>${stampWhen(latest)}</span></p>`:''}
       </div>${img('hf_tubes')}</div>`;
     if(!m)return h`<section class="obCover">${top}
-       <p>${missing?'目前沒有適合繪圖的數值，可到時間軸查看文字或缺少單位的紀錄。':'可以記下裝置顯示的讀值或檢驗報告。每個項目和單位會分開呈現。'}</p>
+       <p>${missing?'尚無可繪製數值，可查看時間軸':'依項目與單位整理量測和檢驗結果'}</p>
        ${row(btn('obNew:vital','新增紀錄','sm','plus'),btn('deviceData','裝置匯入','s sm','list'))}
        </section>`;
     return h`<section class="obCover">
@@ -145,7 +145,7 @@
       ${group(select('curve','項目與單位',all.map(({label},i)=>[i,label]),all.indexOf(m),'obCurve'),select('origin','來源',[['','所有來源'],...origins],s.origin,'obOrigin'))}
       ${U.tabs([['day','今日'],['week','7 天'],['month','30 天'],['year','一年'],['all','全部'],['custom','自訂']],s.span,'obRange','obSpan')}
       <div class="obLabel">${text((start||'最早')+' – '+end,fmt(points.length)+' 筆')}</div>
-      ${points.length?plot(points):quiet('這個期間沒有可繪製的數值。可以切換期間或來源。')}
+      ${points.length?plot(points):quiet('這段時間沒有讀值，可更改範圍')}
       ${row(btn('obNew:vital','新增紀錄','sm','plus'),points.length?btn('obValues','逐筆讀值','s sm','list'):'')}
       ${missing?h`<small>另有 ${missing} 筆文字、單位不明或其他未列入趨勢的紀錄。</small>`:''}
     </section>`
@@ -178,8 +178,8 @@
  ACTS.obAddValues=()=>Sheet.top()?.showMore?.();
  O.main.vital=(a,s)=>h`<div class="obColumns"><article>
        ${chart(a,s)}
-       ${quiet('維持原始讀值。沒有量測的日期不當作零，圖表不提供診斷或自動判讀。')}
-       ${a.length?jump('deviceData','list','匯入裝置紀錄','選擇 Apple 健康 XML 或 CSV 後核對'):''}
+       ${quiet('未量測日留白，圖表不作診斷')}
+       ${a.length?jump('deviceData','list','匯入裝置紀錄','核對健康 XML 或 CSV'):''}
     </article><section>
        ${recent('vital',a)}
        ${jump('go:dossier:lab','compare','檢驗比較','並排核對原始報告與單位')}

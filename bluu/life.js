@@ -137,7 +137,7 @@ PAGES.move=()=>{
  <section id="classes">${courseGrid()}</section>
  <div class="twins">${jump('go:move:log','list','活動紀錄')}${jump('go:move:gear','layers','我的器材')}</div>
  ${jump('go:move:cat:custom','plus','自訂課程')}${fav.length?sec('我的收藏',fav.map(c=>courseRow(c))):''}
- <p class="note">布嚕是卡通陪練。課程尚未經專業審核，如有不適請停止。</p>`
+ <p class="note">卡通示範未經專業審核，不適請停止</p>`
 };
 ACTS.group=k=>{
  chosenGroup=k;seeAll=false;const seg=$('.segments');
@@ -160,7 +160,7 @@ ACTS.choose=(key,v)=>{F1[key]=key==='type'?(F1.type===v?'':v):Number(v);Sheet.re
 ACTS.reco=()=>{
  DB.setPref('energy',F1.energy);DB.setPref('place',F1.place);
  const list=recoCourse(F1).map(x=>x.c).filter(c=>(!F1.min||c.min<=F1.min)&&(!F1.type||c.type===F1.type)&&(!c.place||c.place.includes(F1.place))&&c.lv<=F1.energy&&!courseGear(c).some(g=>['g_band','g_roller','g_dumbbell'].includes(g)&&!DB.pref('gear',[]).includes(g))).slice(0,3);
- Sheet.open({title:'布嚕的推薦',body:()=>h`<div class="list">${list.length?list.map(c=>courseRow(c)):h`<p>目前沒有符合全部條件的課程。可以先休息，或回去調整條件。</p>${btn('go:sleep','去休息','s')}`}</div>`,foot:()=>btn('close','調整條件','s wide')});
+ Sheet.open({title:'布嚕的推薦',body:()=>h`<div class="list">${list.length?list.map(c=>courseRow(c)):h`<p>沒有相符課程，可休息或調整條件</p>${btn('go:sleep','去休息','s')}`}</div>`,foot:()=>btn('close','調整條件','s wide')});
 };
 const kitchenTiles=[['go:kitchen:fridge','冰箱','g_k_fridge'],['go:kitchen:recipes','食譜','g_k_book'],['go:kitchen:shop','採買','g_k_shop'],['go:kitchen:plan','餐單','g_k_cal'],['go:kitchen:diary','手帳','g_k_diary'],['utensils','廚具','g_k_cook'],['ingredients','食材大全','f_carrot'],['go:kitchen:ledger','帳本','g_k_coin']];
 PAGES.kitchen=()=>{
@@ -172,16 +172,17 @@ PAGES.kitchen=()=>{
  <section class="kitchenHero"><div><h2>今天吃什麼？</h2><p>用家裡的食材，做點好吃的。</p><div class="row">${btn('dice','隨機選餐','s sm','dice')}${btn('go:kitchen:chef','AI 小廚師','sm','spark')}</div></div>${img('s_cook')}</section>
  <div class="kTiles">${kitchenTiles.map(([act,n,im])=>h`<button data-a="${act}">${img(im)}${n}</button>`)}</div>
  ${window.BluuCooking?.promo()||''}
- ${head2('今天的美味靈感','go:kitchen:recipes','更多')}
+ ${head2('今日靈感','go:kitchen:recipes','更多')}
  <div class="foodGrid">${picks.length?picks.map(r=>h`<button data-a="recipe:${r.id}">${rImg(r)}<b>${r.n}</b><small>${r.cu}料理・${r.min} 分鐘</small></button>`):'目前沒有符合條件的食譜'}</div>
  ${head2('冰箱小提醒','go:kitchen:fridge','查看庫存')}
  ${soon.length?soon.slice(0,3).map(f=>h`<button class="ingr" style="width:100%" data-a="fitem:${f.id}">${img('f_'+fkey(f.n))}<b>${f.n}</b>${expTag(f.exp)}</button>`):jump('go:kitchen:fridge','pot',DB.all('fridge').length?'目前沒有即期提醒':'新增第一樣食材')}
  ${soon.length?btn('usefridge','用這些做料理','s'):''}
  <div class="twins">${jump('go:kitchen:class','play','料理教室')}${jump('go:kitchen:import','book','匯入食譜')}</div>
- ${jump('diet','tune','飲食需求與過敏原')}<div class="chips">${TOPIC.map(t=>chip('topic:'+t[0],t[1],false))}</div>`
+ <details class="briefMenu"><summary>料理主題</summary><div class="chips">${TOPIC.map(t=>chip('topic:'+t[0],t[1],false))}</div></details>
+ ${jump('diet','tune','飲食需求與過敏原')}`
 };
 ACTS.dice=()=>{const next=recoRecipe({n:1,not:K.pick?[K.pick.id]:[]})[0]||recoRecipe({n:1})[0];if(!next)return toast('沒有符合飲食偏好的食譜');K.pick=next;ACTS.recipe(next.id)};
-ACTS.diet=()=>Sheet.open({title:'需要避開的過敏原',body:()=>h`<p class="note">依資料庫標記篩選。仍需核對所有原料、包裝及交叉接觸風險。</p><div class="chips">${ALLERGENS.map(a=>chip('allerg:'+a,a,DB.pref('allergy',[]).includes(a)))}</div>`});
+ACTS.diet=()=>Sheet.open({title:'需要避開的過敏原',body:()=>h`<p class="note">請另核對原料、包裝與交叉接觸風險</p><div class="chips">${ALLERGENS.map(a=>chip('allerg:'+a,a,DB.pref('allergy',[]).includes(a)))}</div>`});
 ACTS.allerg=a=>{ACTS.alg(a);Sheet.refresh()};
 ACTS.utensils=()=>{Ch.tools=DB.pref('tools',Ch.tools);Sheet.open({title:'我的廚具',body:()=>h`<div class="chips">${TOOLS.map(t=>chip('toolset:'+t,t,Ch.tools.includes(t)))}</div>`})};
 ACTS.toolset=t=>{ACTS.chl(t);Sheet.refresh()};
@@ -248,41 +249,69 @@ for(const k of ['he','hclr','hc','hb','hmus','hlow','ht','hy','hw','hp','hcall',
  }
 }
 ACTS.relax=()=>{UI.go('sleep');ACTS.relaxStart()};
-PAGES.me=()=>h`${title2('PROFILE','我的',icoBtn('settings','gear','設定'))}
+PAGES.me=()=>h`<div class="myBluu">
+ ${title2('PROFILE','我的',icoBtn('settings','gear','設定'))}
  <div class="profile">${img('e_avatar')}<div><h2>${DB.pref('nickname','布嚕的好朋友')}</h2><p>${DB.cloud?'已連接私人空間':'資料保存在此裝置'}</p></div>${icoBtn('nickname','edit','修改暱稱')}</div>
  <div class="twins">${jump('go:apps','apps','全部應用')}${jump('go:travel','suitcase','旅行手帳')}</div>
  ${window.BluuChizu?.homeRow()||''}
- ${head2('我的健康','go:health','健康中心')}${Health.summary()}
- ${jump('go:health:timeline','list','健康日誌','查看所有紀錄')}
- ${jump('go:report','book','生活週報','活動、餐桌與美食手帳')}
- ${jump('go:health:stats','pulse','健康報告','選擇日期範圍與匯出')}
- ${jump('go:sleep','moon','睡眠與放鬆')}
- ${head2('偏好與資料')}${jump('go:safe','safePin','個人資料保險庫','加密文件、照片與備忘')}${jump('reminders','bell','提醒與通知')}${jump('settings','gear','設定','帳號、資料、聲音與個人化')}${jump('about','info','關於布嚕健康')}`;
+ ${head2('紀錄與回顧','go:health','健康中心')}
+ <div class="myQuick">${[['go:health:timeline','list','健康日誌'],['go:report','book','生活週報'],['go:health:stats','pulse','健康報告'],['go:sleep','moon','睡眠放鬆']].map(([a,i,n])=>h`<button data-a="${a}"><i>${ic(i)}</i>${n}</button>`)}</div>
+ ${head2('偏好與資料')}
+ ${jump('go:safe','safePin','個人資料保險庫')}
+ ${jump('reminders','bell','提醒與通知')}
+ ${jump('settings','gear','設定')}
+ ${jump('about','info','關於布嚕')}
+ </div>`;
 ACTS.nickname=()=>Sheet.open({title:'怎麼稱呼你？',body:()=>h`<form data-s="saveName"><input name="name" class="in" maxlength="24" required value="${DB.pref('nickname','')}" aria-label="暱稱"><div class="btns"><button class="btn">儲存</button></div></form>`});
 ACTS.saveName=({name})=>{DB.setPref('nickname',name.trim()||'布嚕的好朋友');Sheet.close()};
-ACTS.settings=()=>Sheet.open({title:'設定',body:()=>h`
- ${jump('nickname','user','本機帳號',DB.pref('nickname','設定暱稱'))}
- ${jump('reminders','bell','生活提醒與通知')}
- ${jump('modules','layers','健康工具箱顯示項目')}
- ${jump('apSettings','apps','首頁和導覽','自訂卡片、快捷應用與圖示')}
- ${sw('pref2:reduce',Life.reduced(),'減少動態效果','跟隨系統或手動開啟')}
- ${sw('hlow',DB.pref('low',false),'低耗電模式','降低 3D 畫質與更新率')}
- ${sw('mute',Snd.on,'音效')}${sw('hmus',Stage.bgm,'小屋背景音樂')}
- ${sw('pref2:quiet',DB.pref('quiet',false),'關閉所有朗讀')}
- ${jump('nightSettings','moon','晚安語音與鬧鐘')}
- ${head2('隱私與資料管理')}<p class="note">未上鎖的資料以明文存放在這台裝置。共用裝置請留意隱私。</p>
- ${jump('go:safe','safePin','個人資料保險庫','獨立密碼與存取日誌')}
- ${jump('locks','lock','健康工具密碼','月汐、就醫檔案與日記等可分開加密')}
- ${AI.ok?sw('pref2:askOnline',DB.pref('askOnline',false),'允許雲端問答','本機無法處理的提問會連同冰箱、偏好與部分對話傳給 AI。請勿輸入敏感資訊。'):''}
- ${jump('deviceData','list','匯入裝置紀錄','Apple 健康 XML 與 CSV')}${jump('backup','paper','匯出本機 JSON','不含相片與附件，已上鎖的資料仍加密')}${jump('sealedBackup','lock','加密備份與附件')}${jump('restore','list','匯入本機備份')}
- ${window.claude?.use?sw('cloudConsent',DB.pref('cloudOptIn',false),'私人空間同步','同步支援的紀錄和相片，旅行手帳、位置、收納及保險庫不會跟著上傳'):h`<p class="note">目前環境未連接雲端服務。</p>`}
- ${DB.useDemo?jump('clrdemo','trash','清空示範資料'):jump('demoOn','eye','顯示示範資料','範例會和現有紀錄一起顯示')}
- ${jump('credits','photo','料理照片來源')}${jump('eraseLocal','trash','清除本機資料')}`});
+ACTS.settings=()=>{
+ const o={title:'設定',section:0,body:()=>{
+  const tab=o.section;
+  return h`<div class="briefSettings">
+    <div class="briefTabs" role="group" aria-label="設定分類">
+    ${['一般','影音','隱私','資料'].map((name,j)=>h`<button data-a="settingsTab:${j}" aria-pressed="${j===tab}">${name}</button>`)}
+    </div>
+    ${tab===0?h`
+      ${jump('nickname','user','暱稱',DB.pref('nickname','尚未設定'))}
+      ${jump('apSettings','apps','首頁與導覽','卡片、快捷鍵和圖示')}
+      ${jump('modules','layers','健康工具顯示')}
+      ${jump('reminders','bell','提醒與通知')}
+      ${sw('pref2:reduce',Life.reduced(),'減少動態效果')}
+      ${sw('hlow',DB.pref('low',false),'低耗電模式','降低 3D 畫質與更新率')}
+    `:tab===1?h`
+      ${sw('mute',Snd.on,'音效')}
+      ${sw('hmus',Stage.bgm,'小屋音樂')}
+      ${sw('pref2:quiet',DB.pref('quiet',false),'關閉朗讀')}
+      ${jump('nightSettings','moon','晚安語音與鬧鐘')}
+    `:tab===2?h`
+      ${jump('go:safe','safePin','個人資料保險庫','加密文件、照片與備忘')}
+      ${jump('locks','lock','健康工具密碼','各本日誌可分開上鎖')}
+      <p class="note">未上鎖的資料在本機以明文保存</p>
+      ${AI.ok?sw('pref2:askOnline',DB.pref('askOnline',false),'允許雲端問答','提問、對話、冰箱與偏好可能傳給 AI'):''}
+      ${window.claude?.use?sw('cloudConsent',DB.pref('cloudOptIn',false),'私人空間同步','同步部分紀錄和照片，不含旅行與保險庫'):''}
+    `:h`
+      ${jump('deviceData','list','匯入裝置紀錄','Apple 健康 XML 與 CSV')}
+      ${jump('sealedBackup','lock','加密備份','可包含照片和附件')}
+      ${jump('backup','paper','匯出 JSON','不含附件，已鎖資料仍加密')}
+      ${jump('restore','list','還原本機備份')}
+      ${DB.useDemo?jump('clrdemo','trash','清空示範資料'):jump('demoOn','eye','顯示示範資料','範例會和現有紀錄一起顯示')}
+      ${jump('credits','photo','料理照片來源')}
+      <div class="riskLine">${jump('eraseLocal','trash','清除本機資料')}</div>
+    `}
+   </div>`
+ }};
+ Sheet.open(o)
+};
+ACTS.settingsTab=n=>{
+ const o=Sheet.top();if(!o||!Number.isInteger(o.section)||!/^[0-3]$/.test(n))return;
+ o.section=+n;Sheet.refresh();
+ $('#modal .briefTabs [aria-pressed="true"]')?.focus({preventScroll:true});
+};
 ACTS.pref2=k=>{DB.setPref(k,!DB.pref(k,false));Life.motion();if(k==='quiet')Voice.stop();Sheet.refresh()};
 ACTS.editHome=()=>{Life.editing=true;UI.go('home')};
 ACTS.demoOn=()=>{DB.useDemo=true;DB.setPref('demo',true);Sheet.refresh()};
-ACTS.cloudConsent=()=>ask2('變更私人同步','開啟後將合併此裝置與私人空間的紀錄，包含健康資料。關閉不會清除先前的雲端副本。','確認並重新載入',()=>{DB.setPref('cloudOptIn',!DB.pref('cloudOptIn',false));ACTS.reload()});
-ACTS.credits=()=>Sheet.open({title:'料理示意照',body:()=>h`<p>食譜封面是相似菜色的示意照，配料、烹調方式與份量可能不同。來源為 Wikimedia Commons，以下連結提供作者與授權。</p>${photoCredit.map(([id,by,lic,u,src])=>h`<p class="prompt"><a rel="noopener" href="${src}" target="_blank">${getRecipe(id).n}</a> · ${by} · <a rel="noopener" href="${u}" target="_blank">${lic}</a></p>`)}`});
+ACTS.cloudConsent=()=>ask2('變更私人同步',DB.pref('cloudOptIn',false)?'停止同步，既有雲端副本仍會保留':'合併雲端與本機資料，包含健康紀錄','確認並重新載入',()=>{DB.setPref('cloudOptIn',!DB.pref('cloudOptIn',false));ACTS.reload()});
+ACTS.credits=()=>Sheet.open({title:'料理示意照',body:()=>h`<p>照片僅供示意，配料與份量可能不同</p><p>Wikimedia Commons</p>${photoCredit.map(([id,by,lic,u,src])=>h`<p class="prompt"><a rel="noopener" href="${src}" target="_blank">${getRecipe(id).n}</a> · ${by} · <a rel="noopener" href="${u}" target="_blank">${lic}</a></p>`)}`});
 
 const photoCredit=[["oyakodon", "Ocdp", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Oyakodon_003.jpg"], ["teriyaki", "Zheng Zhou", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Chicken_Teriyaki_%28with_rice_and_slaw%29_at_Toshi%E2%80%99s_Teriyaki_Grill%2C_Seattle%2C_Washington.jpg"], ["jcurry", "Ocdp", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Beef_curry_rice_003.jpg"], ["onigiri", "脇山航", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:%E5%B0%8F%E6%96%99%E7%90%86%E3%83%90%E3%83%AB%E3%81%95%E3%81%8F%E3%82%89_%E7%89%B9%E8%A3%BD%E3%81%8A%E3%81%AB%E3%81%8E%E3%82%8A.jpg"], ["miso", "Ocdp", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Miso_Soup_001.jpg"], ["chawan", "Brücke-Osteuropa", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Chawan-mushi.JPG"], ["hotpot", "Kapichu", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:Cookingsukiyaki.jpg"], ["salmondon", "Andy Li", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:%E9%9B%99%E8%89%B2%E4%B8%89%E6%96%87%E9%AD%9A%E4%B8%BC.jpg"], ["tomatoegg", "LANENWM Meso Amermbalin", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:GD_%E5%BB%A3%E6%9D%B1_Guangdong_%E6%B2%B3%E6%BA%90%E5%B8%82_HeYuan_%E8%B6%8A%E7%8E%8B%E5%A4%A7%E9%81%93_YueWang_Avenue_Double_Tree_by_Hilton_Hotel_Open_Cafe_n_Restaurant_%E6%97%A9%E9%A4%90_breakfast_food_buffet_scrambled_egg_with_tomato_April_2026_N13P.jpg"], ["beefnoodle", "MDRX", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Lanzhou_La_Mian.jpg"], ["lurou", "Jzest", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:Lurou_fan%28Taiwanese_cuisine%29.jpg"], ["danbing", "Joy", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Dan_Bing_%28Taiwanese_egg_crepe%29.jpg"], ["mushchick", "David", "Public domain", "https://commons.wikimedia.org/wiki/File:Southern_Chinese_style_chicken_soup_with_mushrooms_and_corn.jpg", "https://commons.wikimedia.org/wiki/File:Southern_Chinese_style_chicken_soup_with_mushrooms_and_corn.jpg"], ["bibimbap", "Sous Chef", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Dolsot-bibimbap.jpg"], ["sundubu", "행복한 초록개구리", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0", "https://commons.wikimedia.org/wiki/File:Sundubu-jjigae.jpg"], ["pajeon", "by Tales of an LA Addict (Abby) at Flickr", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Korean_pancake-Pajeon-05.jpg"], ["gimbap", "changupn", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Gimbap_%28pixabay%29.jpg"], ["mushpasta", "Samizambak", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Kremal%C4%B1_Mantarl%C4%B1_Tavuklu_Makarna.jpg"], ["ragu", "Ivan Vighetto", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/", "https://commons.wikimedia.org/wiki/File:Tagliatelle_al_rag%C3%B9_%28image_modified%29.jpg"], ["pizza", "Bex Walton from London, England", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Neapolitan_pizza_at_Trappica_%2848701940197%29.jpg"], ["minestrone", "Daniel Ziegener", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Minestrone_soup_%285%29.jpg"], ["basilchick", "Iudexvivorum", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Basil_fried_crispy_pork_with_rice_-_Chiang_Mai_-_2017-07-11_%28002%29.jpg"], ["greencurry", "Takeaway", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Thai_green_chicken_curry_and_roti.jpg"], ["tomyum", "Takeaway", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Tom_yam_kung_maenam.jpg"], ["padthai", "Takeaway", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Phat_Thai_kung_Chang_Khien_street_stall.jpg"], ["mapo", "Sharon Chen from Austin, United States", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Vegan_Mapo_Tofu_%2830795840725%29.jpg"], ["steamfish", "Apeach316", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Homemade_steamed_fish_in_dinner.jpg"], ["dumplings", "Yeepunchmen", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:%E5%8F%B0%E7%81%A3%E5%8D%97%E6%8A%95%E8%8D%89%E5%B1%AF%E6%B0%B4%E9%A4%83Nantou%2C_Taiwan_Caotun_dumplings.jpg"], ["congee", "Daiju Azuma", "CC BY-SA 2.5", "https://creativecommons.org/licenses/by-sa/2.5", "https://commons.wikimedia.org/wiki/File:Chinese_rice_congee.jpg"], ["chowmein", "Peachyeung316", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Homemade_Chow_mein_with_shrimps_and_meat_with_a_choy_and_Choung.jpg"], ["springroll", "pelican from Tokyo, Japan", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Homemade_spring_rolls_%287010969349%29.jpg"], ["pho", "SerraKnightz", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0", "https://commons.wikimedia.org/wiki/File:Bowl_of_Meatball_pho.jpg"], ["banhmi", "stu_spivack", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Banh_mi_and_cuon.jpg"], ["butterchicken", "Yuvraj Singh 97", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg"], ["chana", "Simon Law (sfllaw) from Montréal , QC , Canada", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Chana_masala.jpg"], ["dal", "Bharat Mirchandani from Mumbai, India", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Dal_Tadka_01_%2836779549481%29.jpg"], ["frenchtoast", "Jonathunder", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:FrenchToast.JPG"], ["onionsoup", "Ludovic Péron", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Soupe_%C3%A0_l%27oignon.jpg"], ["ratatouille", "Jack145945", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Ratatouille_home_cooked.jpg"], ["stewcream", "Ocdp", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Cream_Stew_001.jpg"], ["tacos", "Larry Miller", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:001_Tacos_de_carnitas%2C_carne_asada_y_al_pastor.jpg"], ["quesadilla", "nsaum75 ¡שיחת! ‎", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Empanada_flor_de_Calabaza.jpg"], ["burritobowl", "乾隆帝", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Burrito_Bowl.jpg"], ["greek", "User:Jpatokal", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Greece_Food_Horiatiki.JPG"], ["salmon", "Gatorfan252525", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Grilled_salmon_garnished_with_lemon_and_parsley.jpg"], ["shakshuka", "Calliopejen1", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Shakshuka_by_Calliopejen1.jpg"], ["hummus", "Beyrouthhh at English Wikipedia", "CC BY 3.0", "https://creativecommons.org/licenses/by/3.0", "https://commons.wikimedia.org/wiki/File:Lebanese_style_hummus.jpg"], ["nasigoreng", "shankar s. from Dubai, united arab emirates", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Nasi_Goreng_Kampung_%2811967588375%29.jpg"], ["satay", "Gunawan Kartapranata", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Sate_Udang.JPG"], ["gadogado", "Piknikdong", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Gado_gado_jakarta.jpg"], ["eggsandwich", "jill, jellidonut... whatever from Raleigh, NC, USA", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Egg_salad_sandwich.jpg"], ["pancakes", "Mae Mu", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.en", "https://commons.wikimedia.org/wiki/File:Foodiesfeed.com_pouring-honey-on-pancakes-with-walnuts.jpg"], ["oats", "Personal Creations", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Yogurt_parfait_with_granola_and_blueberries_in_shot_glasses_with_silverware_spoons_%2817098581522%29.jpg"], ["pudding", "Popo le Chien", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Cremecaramel.jpg"], ["strawcake", "Rahul Nadgauda", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Fresh_Cream_With_Strawberries.JPG"], ["mugcake", "Mimschka", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Tassenkuchen_.jpg"], ["pumpkinsoup", "Wald1siedel", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:K%C3%BCrbissuppe_mit_Kern%C3%B6l.JPG"], ["airveg", "Peter O'Connor aka anemoneprojectors", "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0", "https://commons.wikimedia.org/wiki/File:Roasted_veg_%288338370131%29.jpg"], ["braisedchick", "Evan Joshua Swigart (TheCulinaryGeek)", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Chicken_cacciatore_%28cropped%29.jpg"]];
 const foodPhotos=photoCredit.map(f=>f[0]);

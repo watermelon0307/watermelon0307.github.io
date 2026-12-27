@@ -102,7 +102,7 @@ const BluuCodes=window.BluuCodes=(()=>{
     img.src=url;await img.decode();
     const code=await decode(img,barcode)||await decode(img,barcode,true);
     if(code)return code;
-    throw Error('找不到可讀取的代碼。請確認光線，讓整個條碼入鏡。')
+    throw Error('請讓完整條碼入鏡，並確認光線')
    }finally{URL.revokeObjectURL(url)}
  }
  function scan(onCode,{barcode=false,label=barcode?'掃描商品條碼':'掃描 QR Code',test}={}){
@@ -122,8 +122,8 @@ const BluuCodes=window.BluuCodes=(()=>{
    const hidden=()=>{if(document.hidden){clear();msg('已暫停鏡頭。可以再按一次開始。')}};
    const o={title:label,protected:true,
      body:()=>h`<video playsinline muted id="blCodeVideo" hidden></video>
-      ${K.quiet('僅在本機讀取代碼。關閉後會停止鏡頭，不會自動開啟網址。','lock')}
-      ${barcode?K.quiet('支援 EAN-13、EAN-8 與 QR Code。其他制式依裝置能力。') :''}
+      ${K.quiet('僅在本機掃碼，不自動開啟網址','lock')}
+      ${barcode?K.quiet('支援 EAN-13、EAN-8 與 QR') :''}
       <p role="status" id="blCodeMsg"></p>
       <label class="fld bkField"><span>從相片掃描</span><input type="file" class="in" data-c="bkReadCode" accept="image/*"></label>`,
      foot:()=>btn('bkCameraCode','開啟鏡頭','wide','camera'),

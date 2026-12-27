@@ -48,7 +48,7 @@ window.BluuClinicWorld=(()=>{
  const ph={TW:'松山區 牙醫',KR:'江南 皮膚科 或 부산',US:'洛杉磯 或 94110',JP:'東京大學 或 新宿',CN:'北京 协和 或 廣州'};
  const date={TW:'2025.12.31',KR:'2026.09.30',US:'2026.10 – 12',JP:'2026.12.01',CN:'2026.12.21'};
  const hint={TW:'衛福部醫事司',KR:'健康保險審查評價院 HIRA',US:'CMS 醫院與 HRSA 健康中心',JP:'厚生勞動省及地方厚生局',CN:'英國 FCDO 院所選錄'};
- const tip={TW:'部分市話未列區碼，請先向院方確認。',KR:'地區、科別附中文對照，地址和機構名稱以原文為準。',US:'部分校園、行動及專屬健康據點有服務資格限制。',JP:'兩份名冊有重疊。科別頁只帶入唯一配對的電話。',CN:'涵蓋 31 個省級地區的選錄，地址以原資料的英文為主。'};
+ const tip={TW:'部分市話未列區碼，請先向院方確認。',KR:'請以原文院名與地址為準',US:'部分據點限特定對象',JP:'名冊有重疊，僅合併唯一配對的電話',CN:'31 個省級地區選錄，地址多為英文'};
  const label=(src)=>Object.hasOwn(sources,src)?sources[src]+' · '+({cms:'2026.10.26',hrsa:'2026.12.26'}[src]||date[source[src]]):'';
  return {names,cc,country,places,region,display,caption,types,depts,bureau,urls,source,sources,links,title,ph,date,hint,tip,label}
 })();

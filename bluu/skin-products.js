@@ -12,7 +12,7 @@
     const data=old||seed||{},kind=kindOf(data),x={q:1,unit:'瓶',low:0,notice:7,...data,kind};
     const first=old?.purchases?.find(y=>y.base);
     form(old?'編輯產品':from?'採買入櫃':'新增到梳妝台',()=>h`
-      ${!old&&x.src==='obf'?quiet('資料由 Open Beauty Facts 貢獻者提供。請對照實品確認名稱、配方和條碼。','info'):''}
+      ${!old&&x.src==='obf'?quiet('社群資料可能有誤，請核對實品與條碼','info'):''}
       ${input('n','產品名稱',x.n,'text',{ph:'例如　保濕乳液',req:true,input:'hmStyle',maxlength:220})}
       ${select('kind','產品類別',B.productKinds,kind,'skShape')}
       ${U.picker(x,D.beauty)}
@@ -20,7 +20,7 @@
       ${check('favorite','加入喜愛產品',!!x.favorite)}
       ${U.qtyFields(x)}
       ${details('成分與製造資訊',h`
-        ${area('inci','包裝成分原文',x.inci,'可貼上完整的 Ingredients 或 INCI 清單',10000,5)}
+        ${area('inci','包裝成分原文',x.inci,'可貼上完整 INCI 成分表',10000,5)}
         ${row(btn('skPaste','讀取包裝文字','sm s','scan'),btn('skParseForm','先看成分','sm s','book'))}
         ${group(input('origin','製造地',x.origin),input('maker','製造商',x.maker))}
         ${input('url','產品或設備說明書網址',x.url,'url',{maxlength:1200,ph:'https://'})}
@@ -28,11 +28,11 @@
       `,!!x.inci||kind==='設備')}
       ${details('開封、替換與保存期限',U.expFields(x),!!(x.open||x.exp||x.next||x.pao))}
       ${details('品牌與購買紀錄',h`${U.costFields(first||x)}
-        ${old&&x.purchases?.length>1?quiet('編輯的是這一批的第一次購買。後續補充的金額會另外保留。'):''}`,!!from)}
+        ${old&&x.purchases?.length>1?quiet('只改這批的首次購買，保留後續金額'):''}`,!!from)}
       ${details('存放位置、條碼與照片',h`${input('place','存放位置',x.place)}${U.selectItem(x)}${U.codeField(x)}
          ${K.filePick(old?.ph,'ph','產品外觀')}`,!!from||!!x.barcode)}
       ${area('note','產品筆記',x.note,'包裝、設備用法或回購筆記')}
-      ${quiet('產品資料會與生活用品櫃共用。私人感受與肌膚照片請放在肌膚日誌。','safePin')}
+      ${quiet('共用生活用品櫃，私人照片請存肌膚日誌','safePin')}
       ${from?quiet('確認儲存後，這筆願望才會改為已購買。'):''}`,async(v,f,o)=>{
       const q=K.amount(v.q),url=K.validLink(v.url);
       if(v.url&&!url)throw Error('說明書請使用有效的 HTTPS 網址。');
@@ -66,7 +66,7 @@
  const isRelated=x=>B.isBeauty(x);
  ACTS.skAdopt=id=>{
    const x=record(id);if(!x)return;
-   ask2('加入梳妝台？','同一批用品也會留在生活用品櫃，數量和效期同步更新。','加入',()=>attempt(()=>{
+   ask2('加入梳妝台？','和用品櫃共用數量與效期','加入',()=>attempt(()=>{
       const item=put('stock',event({...x,beauty:true,kind:kindOf(x)},'加入梳妝台','共用庫存'),x);
       focus(item.id);done('已加入梳妝台','shelf')
    }))
@@ -93,7 +93,7 @@
        ${x.inci?details('包裝成分',h`<p class="skPara">${x.inci}</p>${btn('skLabel:'+x.id,'逐項看成分','s sm','book')}`):''}
        ${x.src==='obf'?B.sources.caption(true):''}
        ${head2('使用歷史','skAdd:'+id,'新增')}
-       ${Vault.locked('skin')?C.gate('skin'):list.length?Health.list(list.slice(0,4)):quiet('可在肌膚日誌選取這一批產品。使用紀錄與庫存用量分別確認。')}
+       ${Vault.locked('skin')?C.gate('skin'):list.length?Health.list(list.slice(0,4)):quiet('日誌可選這批產品，用量另記')}
        ${list.length>4?btn('skLog:'+id,'完整使用紀錄（'+list.length+'）','s sm','list'):''}
        ${U.purchased(x)}${history(x)}
        ${row(btn('hmStockRepeat:'+x.id,'登記新批次','sm s','copy'),x.closed?'':btn('hmStockEmpty:'+x.id,'這批已用完','s sm','check'))}
@@ -110,7 +110,7 @@
       ${U.qtyFields(item,false)}
       ${area('note','挑選筆記','','想試的原因、款式或顏色')}
       ${p.src==='obf'?B.sources.caption(true):''}
-      ${quiet('願望會與生活用品採買清單共用。實際購買後再確認入櫃。') }`,v=>{
+      ${quiet('共用採買清單，買好再入櫃') }`,v=>{
         const draft={n:K.ensure(v.n),brand:values(v.brand),spec:values(v.spec),unit:v.unit,q:K.amount(v.q,1e9,.001),kind:v.kind,cat:'護膚',beauty:true,design:D.guess(v.n,designOf(v.kind)),barcode:p.barcode||'',inci:p.inci||'',src:p.src||'',note:v.note,done:false};
         if(H.all('shop').some(x=>B.isBeauty(x)&&!x.done&&clean(x.n)===clean(draft.n)&&clean(x.brand)===clean(draft.brand)&&clean(x.spec)===clean(draft.spec)))throw Error('願望清單裡已經有這件產品。');
         put('shop',draft);Sheet.closeAll(true);UI.render();ACTS.skWish()
@@ -134,9 +134,9 @@
          ${line('最早期限',H.expires(x)||'未填')}${line('成分',x.inci?'辨識 '+terms[i].size+' 項':'未填')}</dl>
         ${btn('skInfo:'+x.id,'產品詳情','s sm','right')}</section>`)}</div>
         ${head2('共同標示的成分 · '+both.length)}
-        ${both.length?B.sources.pills(both):quiet('沒有找到完全相同的名稱，或部分產品尚未填寫成分。')}
+        ${both.length?B.sources.pills(both):quiet('找不到相同名稱，或成分表不完整')}
         ${items.map((x,i)=>oneOf(i).length?details(text(x.n,'其他已辨識成分'),B.sources.pills(oneOf(i))):'')}
-        ${quiet('各產品保留實付幣別與包裝規格。只列名稱相符的成分，未列出的成分仍可能存在。請對照原包裝。')}`
+        ${quiet('只列名稱相符的成分，請核對原包裝')}`
  };
  ACTS.skVersus=id=>{
     const list=products(true);if(list.length<2)return toast('至少要登記兩件產品才能比較。');

@@ -16,7 +16,7 @@
       <strong>${d.title}</strong><span>${d.mix?d.items.join('、'):d.i===10?'無酒精高湯':B.pots[d.pan]} · ${fmt(d.sec)}</span>
     </button>`;
  const special=d=>d.i===10?'無酒精高湯版':d.i===1?'無酒精醬汁':d.room;
- const warning='演出時間與真實烹調分開，請勿依畫面判斷熟度。';
+ const warning='演出時間不是真實烹調時間，請勿據此判熟';
  const paired=(d,caption='料理劇場')=>h`<button class="dishLink" data-a="ctDish:${d.id}">${image(d,'')}<span><small>${caption}</small><b>${d.title}${d.i===10?' · 無酒精版':''}</b></span>${ic('play')}</button>`;
  const Label=(el,x)=>{if(el&&el.textContent!==String(x))el.textContent=x};
  const pressed=(el,on)=>{if(el&&el.getAttribute('aria-pressed')!==String(on))el.setAttribute('aria-pressed',String(on))};
@@ -104,7 +104,7 @@
     const l=B.list.filter(d=>d.items.some(n=>Pantry.find(n)===item));
     return l.length?h`<div class="ctRelated"><h3>跟布嚕看料理</h3>${l.slice(0,3).map(d=>paired(d,B.pots[d.pan]+' · '+fmt(d.sec)))}</div>`:''
   },
-  label(){return pick(UI.arg).title+'的 3D 演出。輕觸布嚕或廚具，滑動可以轉動鏡頭。'},
+  label(){return pick(UI.arg).title+'的料理演出，拖曳轉動鏡頭'},
   overlay(){
     const d=pick(UI.arg);
     return h`<div class="ctOverlay">
@@ -114,7 +114,7 @@
       </div>
       <button class="ctInspect" data-a="ctInspect">${ic('pot')}<span id="ctInspectLabel">看成品</span></button>
       ${action('ctInfo','info','場景互動說明','ctInfo')}
-      <div class="ctNoGL">${image(d)}<span>這台裝置無法顯示即時 3D，可查看分鏡和成品。</span></div>
+      <div class="ctNoGL">${image(d)}<span>無法顯示 3D，可看分鏡與成品</span></div>
     </div>`
   },
   page(id){
@@ -141,7 +141,7 @@
          <button data-a="ctOver">${ic('eye')}俯視</button>
          <button data-a="ctReset">${ic('camera')}回正</button>
         </div>
-        <p class="ctNotice">拖曳可環看擺盤，雙指開合或滾輪可查看細節。</p>
+        <p class="ctNotice">拖曳旋轉，雙指或滾輪縮放</p>
       </section>
       <section id="ctTogether" aria-label="跟布嚕一起做" hidden></section>
       <div class="ctPhase"><span id="ctStep">01 / 06</span><strong id="ctTitle">${B.stages[0]}</strong>${this.hands?.entry()}<button data-a="ctCue" id="ctShots">${d.cuts} 鏡 ${ic('right')}</button></div>
@@ -258,7 +258,7 @@
    const list=filtered(key);
    return h`<div class="ctFilters">${galleryTabs.map(([v,n])=>h`<button data-a="ctFilter:${v}" aria-pressed="${String(v===key)}">${n}</button>`)}</div>
      ${list.length>1&&C.active?h`<button class="ctRun" data-a="ctRun:${key}">${ic('play')}連播這 ${list.length} 道 <span>共 ${fmt(list.reduce((s,d)=>s+d.sec,0))}</span></button>`:''}
-     ${list.length?h`<div class="ctGallery">${list.map(mini)}</div>`:h`<p class="ctNotice">還沒收藏料理，按菜名旁的愛心就能收在這裡。</p>`}`
+     ${list.length?h`<div class="ctGallery">${list.map(mini)}</div>`:h`<p class="ctNotice">點菜名旁的愛心收藏</p>`}`
  };
  const foodItems=d=>h`<div class="ctIngredients">${d.items.map(n=>{
    const ing=Pantry.find(n);
@@ -289,7 +289,7 @@
       ${Stage.ok&&!this.inspecting?btn('ctViewDish','360° 看成品','s','eye'):''}
       <div class="ctDetails"><span>${d.room}</span>${d.equipment.map(n=>h`<span>${n}</span>`)}</div>
       <h3>演出食材</h3>${foodItems(d)}
-      <p class="ctNotice">${d.i===10?'保留傳統菜名，劇中只使用無酒精高湯。':''}這是虛擬料理的素材，非完整配方或過敏原清單。${warning}</p>`,
+      <p class="ctNotice">${d.i===10?'保留傳統菜名，劇中只使用無酒精高湯。':''}僅為演出素材，未列完整配方與過敏原${warning}</p>`,
       ()=>h`<div class="ctPair">${btn('ctCue','看分鏡','s','list')}${btn('ctFridge','對照冰箱','','pot')}</div>`)
    },
    showCue(){
@@ -338,9 +338,9 @@
  ACTS.ctFridge=()=>C.showFridge();
  ACTS.ctCamera=k=>{Sheet.close();if(C.inspecting)C.inspect(false);C.camera(k)};
  ACTS.ctLens=()=>show('攝影機視角',()=>h`<div class="ctViews">${Object.entries(cameraNames).map(([k,n],i)=>h`<button data-a="ctCamera:${k}" aria-pressed="${String(C.mode===k)}">${ic(['play','eye','paw','pot','house'][i])}${n}</button>`)}</div>
-  <p class="ctNotice">滑動背景可以轉動鏡頭，雙指開合或使用滾輪縮放。再選一次視角就能回正。</p>`);
+  <p class="ctNotice">拖曳旋轉，雙指縮放。再選視角回正</p>`);
  ACTS.ctInfo=()=>show('跟布嚕一起做飯',()=>h`
-    <p class="ctNotice">開啟廚房視角，就能直接輕觸物品。演出可以隨時暫停和換鏡。</p>
+    <p class="ctNotice">廚房視角可點物品，隨時暫停或換鏡</p>
     <div class="ctStock">${[['布嚕','摸摸鼻子、耳朵或臉頰'],['鍋子、烤箱','查看進度及料理'],['冰箱','對照現有食材'],['食譜書','選擇分鏡'],['料理鐘','設定獨立計時器'],['料理','查看食材與器皿'],['餐桌前緣','享用美食'],['水槽','餐後清潔演出']].map(([n,f])=>h`<div><b>${n}</b><span>${f}</span></div>`)}</div>
     ${btn('ctCamera:room','看看整間廚房','','house')}`);
  // A wall-clock timer deliberately has no reference to the film timeline.
@@ -375,7 +375,7 @@
    },
    show(){
      Sheet.open({title:'料理計時器',ctTimer:true,body:()=>h`
-      <p class="ctNotice">這裡使用真實時間，快轉、暫停或切換料理都不會影響計時。請保持頁面開啟，背景或鎖定時可能無法準時提醒。</p>
+      <p class="ctNotice">獨立計時，請保持畫面開啟以免錯過提醒</p>
       ${this.end?h`<div id="ctRemaining" role="timer">${fmt(Math.max(0,Math.ceil((this.end-Date.now())/1000)))}</div>${btn('ctClockStop','取消計時','s','stop')}`:h`
        <form class="ctTimerForm" data-s="ctClockSet">
         <label>分鐘<input name="minute" type="number" min="0" max="720" step="1" value="5" required class="in" inputmode="numeric"></label>
