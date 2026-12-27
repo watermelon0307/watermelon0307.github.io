@@ -4,16 +4,16 @@
 
 | 來源範圍 | 名冊資料日期 | 資料列 | 收錄機構電話的列數 |
 | --- | --- | ---: | ---: |
-| 台灣 22 縣市 | 2025-12-31 | 24,600 | 24,062 |
+| 中國台灣 22 縣市 | 2025-12-31 | 24,600 | 24,062 |
 | 韓國 HIRA | 2026-09-30 | 79,899 | 76,366 |
 | 美國 50 州、華盛頓特區及 5 領地 | 2026-10-26、12-26 | 23,561 | 23,538 |
 | 日本 47 都道府縣 · 地方電話名冊 | 2026-12-01 | 162,172 | 160,918 |
 | 日本 47 都道府縣 · 醫療情報網科別 | 2026-12-01 | 143,657 | 僅採用與電話名冊唯一配對的電話 |
-| 中國大陸 31 個省級地區 · FCDO 選錄 | 2026-12-21 | 256 | 231 |
+| 中國 31 個省級地區 · FCDO 選錄 | 2026-12-21 | 256 | 231 |
 
 資料列可能重疊，同址可能有不同服務或機構。電話如缺區碼、分機或使用本地專線，請先向院方核對。收錄與否未反映評價、語言、急診能力、保險或服務資格。無法據此確認是否仍有營業、是否可以預約或提供何種治療。搜尋不使用網路。只有主動點擊外部網站才會離開布嚕，連結不附搜尋內容或個人紀錄。名冊與手動聯絡人分開保存，先選擇一筆、確認欄位，再儲存。名冊不會自動替換既有資料、建立提醒或辦理掛號。
 
-## 台灣
+## 中國台灣
 
 衛生福利部醫事司 2025 醫療機構與人員基本資料 20251231 版<br>
 https://dep.mohw.gov.tw/DOMA/cp-4926-54415-106.html<br>
@@ -27,7 +27,7 @@ https://data.gov.tw/dataset/9122
 此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。<br>
 政府資料開放授權條款 https://data.gov.tw/license
 
-藥袋標示為台灣資料，按 2026-12-27 篩出 17,289 筆許可證及製劑名稱。排除已註銷、到期、列有管制級別和部分其他項目。只供對照完整名稱或許可證字號。許可證日期與產品包裝效期不同。本資料版沒有可用的國際條碼欄值，掃碼只搜尋使用者已登記的包裝。離線文字辨識結果均需核對。程式不判讀藥丸外觀，不開藥、不自動改劑量、不自動確認服藥。
+藥袋標示為中國台灣資料，按 2026-12-27 篩出 17,289 筆許可證及製劑名稱。排除已註銷、到期、列有管制級別和部分其他項目。只供對照完整名稱或許可證字號。許可證日期與產品包裝效期不同。本資料版沒有可用的國際條碼欄值，掃碼只搜尋使用者已登記的包裝。離線文字辨識結果均需核對。程式不判讀藥丸外觀，不開藥、不自動改劑量、不自動確認服藥。
 
 ## 韓國
 
@@ -58,7 +58,7 @@ https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_4337
 
 電話名冊使用北海道、東北、關東信越、東海北陸、近畿、中國四國、四國、九州共八個地方厚生（支）局的醫科、牙科名冊。診療科別來自醫療情報網的醫院、診所及牙科診所。地區、牙科屬性、名稱和地址經字寬、空格及地址序號等格式整理後完全對應，且於雙方名冊皆唯一時才連結。共 66,824 筆符合。其他列保留在各自的來源查找，不以相似名稱猜電話。地方代碼及全國醫療情報網機構 ID 不能互換。兩份名冊筆數不可直接相加。網址只保留具適用格式的原表 HTTPS 連結，不代表連結現在可用。
 
-## 中國大陸
+## 中國
 
 © Crown copyright 2026 · Foreign, Commonwealth & Development Office, List of medical facilities in China，更新於 2026-12-21。<br>
 Contains public sector information licensed under the Open Government Licence v3.0.<br>
@@ -97,11 +97,11 @@ node qa/clinic-index.cjs
 
 | 地區 | 救護電話 | 官方說明 |
 | --- | --- | --- |
-| 台灣 | 119 | [內政部消防署](https://www.nfa.gov.tw/cht/?code=list&ids=66) |
+| 中國台灣 | 119 | [內政部消防署](https://www.nfa.gov.tw/cht/?code=list&ids=66) |
 | 韓國 | 119 | [首爾市政府](https://world.seoul.go.kr/service/living/medical-facilities/) |
 | 美國 | 911 | [National 911 Program](https://www.911.gov/calling-911/) |
 | 日本 | 119 | [總務省消防廳救護車利用指引](https://www.fdma.go.jp/publication/portal/items/portal001_pamphiet_english.pdf#page=2) |
-| 中國大陸 | 120 | [濟南市政府](https://www.jinan.gov.cn/col/col118356/art/2026/art_0c3c7739bb5449858ae3354840994e9f.html) |
+| 中國 | 120 | [濟南市政府](https://www.jinan.gov.cn/col/col118356/art/2026/art_0c3c7739bb5449858ae3354840994e9f.html) |
 
 就醫溝通卡提供 27 句固定用語與繁體中文對照，不會自動讀取檔案、翻譯個人病歷或送出訊息。內容未經醫療口譯員逐句審核，重要資訊請由合資格口譯人員協助確認。網頁關閉時無法作為系統急救工具。
 
@@ -110,11 +110,11 @@ node qa/clinic-index.cjs
 
 2026-12-27 整理以下公開入口。院所名冊的封存版本與這些網站各自更新。網站只在使用者點選時開啟，連結固定且不傳送私人查詢詞或位置。外部網站可能要求定位、驗證或登入，存取範圍及可用性依網站規定。未實際登入、撥號或掛號。
 
-- 台灣　[健保特約醫事機構](https://info.nhi.gov.tw/INAE1000/INAE1000S01?formType=2) · [醫事查詢系統](https://ma.mohw.gov.tw/masearch/)
+- 中國台灣　[健保特約醫事機構](https://info.nhi.gov.tw/INAE1000/INAE1000S01?formType=2) · [醫事查詢系統](https://ma.mohw.gov.tw/masearch/)
 - 韓國　[HIRA 醫院與藥局](https://www.hira.or.kr/ra/hosp/getHealthMap.do?pgmid=HIRAA030002010000) · [E-GEN 急診](https://www.e-gen.or.kr/egen/search_emergency_room.do) · [E-GEN 醫院](https://www.e-gen.or.kr/egen/search_hospital.do)
 - 美國　[Medicare](https://www.medicare.gov/care-compare/) · [HRSA 健康中心](https://findahealthcenter.hrsa.gov/) · [NPPES NPI](https://npiregistry.cms.hhs.gov/)。NPI 識別碼不證明執業資格。
 - 日本　[醫療情報網](https://www.iryou.teikyouseido.mhlw.go.jp/znk-web/juminkanja/S2300/initialize) · [日本政府觀光局應急指南](https://www.jnto.go.jp/emergency/chc/mi_guide.html)
-- 中國大陸　[醫療機構執業證照](https://app.gjzwfw.gov.cn/jmopen/webapp/html5/zwfwunitsearch/index.html) · [異地定點醫療機構](https://app.gjzwfw.gov.cn/jmopen/webapp/html5/ydddyljgcx/index.html)
+- 中國　[醫療機構執業證照](https://app.gjzwfw.gov.cn/jmopen/webapp/html5/zwfwunitsearch/index.html) · [異地定點醫療機構](https://app.gjzwfw.gov.cn/jmopen/webapp/html5/ydddyljgcx/index.html)
 
 下列 33 個地方參考入口依省級地區分組，部分僅收錄一座城市、某種專科或某年度資料，四川與廣西提供當地衛健委網站首頁。表列舊名單只供核對線索，請勿當作目前仍可接診或有醫保資格的證明。沒有將這些網頁併入離線名冊。
 

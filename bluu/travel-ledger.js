@@ -282,7 +282,7 @@
  ACTS.trFX=()=>fxPanel();
  ACTS.trLedgerMore=()=>{
    const p=work();
-   form('支出速記',()=>h`${area('line','一行一筆','','例　2027-04-03　地鐵　JPY 480\n午餐 TWD 250',5000,5,true)}
+   form('支出速記',()=>h`${area('line','一行一筆','','2027-04-03 地鐵 JPY480\n午餐 TWD 250',5000,5,true)}
     ${quiet('行末填三碼幣別和金額，確認前先預覽')}
     ${J.scanButton?.('line','receipt')||''}`,v=>{
     const rows=v.line.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{

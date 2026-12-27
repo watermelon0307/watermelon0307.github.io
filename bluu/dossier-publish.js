@@ -103,7 +103,7 @@
  ACTS.hfLabOut=()=>guard(()=>selectScope({ids:K.uniq([state.a,state.b])}));
  ACTS.hfExport=()=>guard(()=>selectScope());
  BluuApps.add('dossier','健康檔案','careCase',route(''),3,'病歷、疫苗、院所、文件與緊急卡','hf_file','檔案');
- BluuApps.add('dossierClinic','醫療聯絡簿','book',route('contact'),3,'台灣、韓國、美國、日本、中國大陸院所','hf_book','聯絡簿');
+ BluuApps.add('dossierClinic','醫療聯絡簿','book',route('contact'),3,'中國台灣、韓國、美國、日本、中國院所','hf_book','聯絡簿');
  BluuApps.add('dossierBill','醫療帳本','wallet',route('money'),3,'醫療費用、收據、保險與理賠','hf_purse','醫療費');
  BluuApps.add('dossierLab','檢驗比較','compare',route('lab'),3,'檢驗報告與檢驗數據庫','hf_tubes','檢驗');
  BluuApps.add('dossierEmergency','緊急醫療卡','safePin',route('card'),3,'緊急聯絡人、過敏資訊與就醫需求','hf_card','緊急卡');

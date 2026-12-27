@@ -90,7 +90,7 @@
      <button data-a="skStep:${kind}:1" aria-label="下一頁"${attr('disabled',index>=n-1)}>${ic('right')}</button></div>`
  };
  function result(kind){
-    const product=kind==='find',size=product?24:48,k=product?'show':'detail';
+    const product=kind==='find',size=innerWidth<660?(product?8:12):innerWidth<1080?(product?12:18):(product?18:24),k=product?'show':'detail';
     if(product&&window.BluuPacks&&!window.BluuPacks.ready('beauty')){
        window.BluuPacks.load('beauty').then(()=>{
           if($('#skResult .skLoading'))refresh('find')

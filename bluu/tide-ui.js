@@ -104,7 +104,7 @@
          ${temps.length?list(temps):quiet('保留原始體溫，不推測排卵')}
          ${head2('看診前')}
          ${jump('tdOut','paper','整理月汐摘要','逐筆選擇，預設排除用品、附件和私人備註')}
-         ${jump('go:dossier:contact','book','醫療聯絡簿','台灣、韓國、美國、日本和中國大陸')}
+         ${jump('go:dossier:contact','book','醫療聯絡簿','中國台灣、韓國、美國、日本和中國')}
        </section>
     </div>`
  };

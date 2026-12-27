@@ -121,9 +121,9 @@ const Album=window.Album={
    <div class="bookCols"><div class="frontLeft">
    <button class="bookHero" data-a="books:all">
     <i class="bookCloud"></i><i class="bookCloud tiny"></i>
-    <div><small>MY LITTLE WORLD</small><h2>小藍狗的寶藏</h2><strong>${n}<span> / ${total}</span></strong>
-    <div class="bookProgress"><i style="width:${100*n/total}%"></i></div><span>已收藏 ${n} 件小小回憶</span></div>
-    <span class="heroPup">${toyImg('title','布嚕在看小藍書')}<i>✦</i><i>✦</i><i>✦</i></span>
+    <div><small>已收藏</small><h2>小藍狗的寶藏</h2><strong>${n}<span> / ${total}</span></strong>
+    <div class="bookProgress"><i style="width:${100*n/total}%"></i></div></div>
+    <span class="heroPup">${toyImg('title','布嚕在看小藍書')}<i></i><i></i><i></i></span>
    </button>
    <div class="albumCategories">
    ${shelfTitle('收藏分類','books:all','全部圖鑑')}

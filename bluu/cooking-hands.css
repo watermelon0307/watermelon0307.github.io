@@ -1,7 +1,7 @@
 /* 料理劇場 · 一起做 */
 .ctPhase .chEnter,.chTitle button,.chControls button,.chFinalActions button,.chChapters button{
  display:flex;align-items:center;justify-content:center;gap:5px;min-height:40px;
- font-size:14px;font-weight:750;color:#42668d;line-height:1.3
+ font-size:.875rem;font-weight:750;color:#42668d;line-height:1.3
 }
 .chEnter .i,#ctTogether button>.i,.chChapters button .i{width:18px;height:18px;flex:none}
 .ctPhase .chEnter{background:#d9eaf9;border-radius:26px;padding:6px 13px;color:#2f5b82;margin-left:auto;white-space:nowrap}
@@ -14,8 +14,8 @@
 .chTitle,.chControls,.chFinalActions{display:flex;align-items:center;justify-content:space-between;gap:5px}
 .chTitle{margin-bottom:6px}
 .chTitle button:first-child{color:#344d66}
-.chTitle button:first-child span:not(:empty){background:#fce3cb;color:#8a512d;padding:4px 10px;border-radius:12px;font-size:12px;letter-spacing:.025em}
-.chTitle button:last-child{font-size:13px;gap:3px}
+.chTitle button:first-child span:not(:empty){background:#fce3cb;color:#8a512d;padding:4px 10px;border-radius:12px;font-size:.75rem;letter-spacing:.025em}
+.chTitle button:last-child{font-size:.8125rem;gap:3px}
 .chTitle button:last-child .i{width:14px!important;height:14px!important}
 .chSurface,.chFinish{
  position:relative;background:linear-gradient(114deg,#fcf3df,#feecd5 75%,#fae4cb);
@@ -24,8 +24,8 @@
  padding:15px 10px 14px;overflow:hidden;color:#674b34;animation:chRise .23s ease-out;
 }
 .chWords{text-align:center}
-.chWords b{font-size:18px;line-height:1.4;display:block;letter-spacing:.018em}
-.chWords p{font-size:14px;color:#876448;line-height:1.46;margin:4px 0 3px;min-height:1.46em}
+.chWords b{font-size:1.125rem;line-height:1.4;display:block;letter-spacing:.018em}
+.chWords p{font-size:.875rem;color:#876448;line-height:1.46;margin:4px 0 3px;min-height:1.46em}
 .chPad{height:118px;position:relative;display:grid;place-items:center}
 .chPad button{outline-offset:1px}
 .chRail{position:relative;margin:5px auto 0;overflow:hidden;border-radius:8px;height:6px;background:#dbbc943d;width:89%}
@@ -33,13 +33,13 @@
 .chPick,.chDots{display:flex;align-items:center;justify-content:space-evenly;gap:6px;width:100%;max-width:390px}
 .chPick button{
  display:flex;align-items:center;justify-content:flex-end;flex-direction:column;gap:4px;flex:1;min-width:0;
- border:2px solid transparent;border-radius:21px;padding:2px 2px 6px;height:105px;font-weight:730;color:#6b4c33;font-size:14px;line-height:1.2
+ border:2px solid transparent;border-radius:21px;padding:2px 2px 6px;height:105px;font-weight:730;color:#6b4c33;font-size:.875rem;line-height:1.2
 }
 .chPick button img{flex:1;max-height:66px;height:64%;min-height:0;object-fit:contain;width:100%;filter:drop-shadow(0 7px 5px #86471a1a)}
 .chPick button.isRight{background:#fff9;border-color:#8fbcde;color:#2f5b82}
 .chPick button span{border-radius:14px;padding:2px 5px;background:#fff9;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .chDots button{
- width:clamp(49px,16vw,64px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:19px;
+ width:clamp(49px,16vw,64px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:1.1875rem;
  font-weight:850;color:#856449;position:relative;border:1.8px dashed #deb588;background:#fff5e8;
  transition:background .2s,box-shadow .2s
 }
@@ -78,33 +78,33 @@
 .chPlate img{width:100%;height:auto;max-height:98px;filter:drop-shadow(0 5px 6px #7a45171a);object-fit:contain}
 .chPlate svg{position:absolute;top:1px;right:-4px;color:#bc7732}
 .chFinish b{font-size:21px}
-.chFinish p{margin:6px 0;font-size:14px;line-height:1.5}
+.chFinish p{margin:6px 0;font-size:.875rem;line-height:1.5}
 .chFinalActions{grid-column:1/-1;justify-content:space-evenly}
 .chFinalActions button{border-radius:23px;background:#fffa;color:#755134;flex:1}
 .chChapters p{color:var(--cMid);margin:0 0 20px;line-height:1.6}
-.chChapters h3{font-size:15px;color:#885832;margin-bottom:4px}
+.chChapters h3{font-size:.9375rem;color:#885832;margin-bottom:4px}
 .chChapters button{width:100%;padding:10px 7px;gap:10px;border-radius:15px;text-align:left;justify-content:start;line-height:1.52}
 .chChapters button[aria-pressed=true]{background:#e3effc;color:#315a8b}
 @keyframes chRise{from{transform:translateY(4px);opacity:.3}to{transform:none;opacity:1}}
 @media(max-width:379px),(max-height:555px){
  .ctPhase{gap:5px}
- #ctStep{padding-inline:7px;font-size:11px}
- #ctTitle{font-size:15px}
- .ctPhase .chEnter{font-size:13px;gap:3px;min-height:36px;padding-inline:9px}
- .ctPhase #ctShots{font-size:12px;margin-left:1px}
+ #ctStep{padding-inline:7px;font-size:.6875rem}
+ #ctTitle{font-size:.9375rem}
+ .ctPhase .chEnter{font-size:.8125rem;gap:3px;min-height:36px;padding-inline:9px}
+ .ctPhase #ctShots{font-size:.75rem;margin-left:1px}
  #ctTogether{margin-top:6px}
  .chTitle{margin-bottom:4px}
  .chSurface{padding:10px 6px}
- .chWords b{font-size:16px}
- .chWords p,.chControls button,.chTitle button{font-size:13px}
+ .chWords b{font-size:1rem}
+ .chWords p,.chControls button,.chTitle button{font-size:.8125rem}
  .chControls{margin-top:6px}
  .chControls button:nth-child(2){flex-basis:111px}
- .chPick button{font-size:13px}
+ .chPick button{font-size:.8125rem}
 }
 @media(min-width:960px) and (min-height:760px){
  .chSurface{padding-block:19px}
  .chPad,.chStroke{height:136px}
- .chWords b{font-size:19px}
+ .chWords b{font-size:1.1875rem}
  .chPick button img{max-height:79px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -148,8 +148,8 @@
 .chDots.withItems button{background:#fff9eb;border:2px solid #f9fcff;position:relative;width:min(17vw,65px,21%)}
 .chDots.withItems button span{position:absolute;inset:4px;display:grid;place-items:center}
 .chDots.withItems button img{width:100%;height:100%;object-fit:contain;min-height:0;filter:drop-shadow(0 2px 2px #7c63491f)}
-.chDots.withItems b{position:absolute;top:-8px;left:-9px;display:grid;place-items:center;background:#fffbf4;color:#a67850;width:23px;height:23px;border-radius:50%;font-size:13px;border:1px solid #eccfa3}
-.chDots.withItems em{font-size:14px;color:#72553b;white-space:nowrap;font-style:normal;font-weight:700;position:absolute;top:calc(100% + 8px)}
+.chDots.withItems b{position:absolute;top:-8px;left:-9px;display:grid;place-items:center;background:#fffbf4;color:#a67850;width:23px;height:23px;border-radius:50%;font-size:.8125rem;border:1px solid #eccfa3}
+.chDots.withItems em{font-size:.875rem;color:#72553b;white-space:nowrap;font-style:normal;font-weight:700;position:absolute;top:calc(100% + 8px)}
 .chDots.withItems button.isCurrent{background:#fff;border-color:#73a2cc;box-shadow:0 3px 0 #5682ad,0 5px 9px #4561901a}
 .chDots.withItems button.isCurrent b{color:white;background:#4d80b1;border-color:#fff}
 .chDots.withItems button.isPast{border-color:#cfe5d7;background:#e0f2ea;box-shadow:none;color:#397466}
@@ -180,7 +180,7 @@
  body[data-tab=kitchen][data-sub=theater] #nav button{height:40px;flex-direction:row;gap:6px}
  body[data-tab=kitchen][data-sub=theater] #nav svg{width:20px;height:20px}
  .ctTop{inset:7px 7px auto;gap:2px}
- .ctTop button{height:33px;font-size:12px}
+ .ctTop button{height:33px;font-size:.75rem}
  .ctTop b{display:none}
  .ctLens{bottom:8px;left:6px}
  .ctLens button{width:29px}
@@ -188,33 +188,33 @@
  .ctInspect,.ctInfo{bottom:8px}
  .ctInfo{right:6px}
  #ctPanel{display:flex;flex-direction:column;min-width:0}
- #ctPanel h1{font-size:20px;margin:0}
+ #ctPanel h1{font-size:1.25rem;margin:0}
  .ctHeading small{display:none}
  .ctHeading,.ctHeadActions{gap:3px}
- .ctHeadActions button{font-size:12.5px;padding:3px 8px}
+ .ctHeadActions button{font-size:.78125rem;padding:3px 8px}
  .ctHeadActions .ctLike{width:32px}
  #ctPanel .ctPhase{margin-top:6px;gap:4px}
- #ctStep{font-size:10px;padding-inline:6px}
- #ctTitle,.ctSteps button{font-size:13px}
- .ctPhase .chEnter{padding-inline:8px;font-size:12px}
+ #ctStep{font-size:.625rem;padding-inline:6px}
+ #ctTitle,.ctSteps button{font-size:.8125rem}
+ .ctPhase .chEnter{padding-inline:8px;font-size:.75rem}
  .ctPhase .chEnter .i,#ctShots svg,.ctSteps button i{display:none}
- .ctPhase #ctShots{font-size:11px}
+ .ctPhase #ctShots{font-size:.6875rem}
  .ctKeys button{height:36px;width:35px}
  .ctKeys .ctPlay{height:42px;width:42px}
- .ctKeys #ctRate{min-width:42px;font-size:12px}
+ .ctKeys #ctRate{min-width:42px;font-size:.75rem}
  .ctHeading,.ctIngredientsLine{margin:3px 0}
  #ctPanel.isTogether .ctIngredientsLine{order:3}
  #ctPanel.isTogether .ctSafety{order:4}
  .ctSteps{gap:5px}
  .ctTools button,.ctSteps button{padding:7px 3px}
  .chTitle{margin-bottom:2px}
- .chTitle button,.chTitle button:last-child,.chControls button{min-height:36px;font-size:12px;gap:3px}
+ .chTitle button,.chTitle button:last-child,.chControls button{min-height:36px;font-size:.75rem;gap:3px}
  .chSurface{padding-block:8px}
  .chControls{margin-top:4px}
  .chPad,.chStroke{height:104px}
  .chPick button{height:94px}
- .chWords b{font-size:16px}
- .chWords p,.chDots.withItems em{font-size:12px}
+ .chWords b{font-size:1rem}
+ .chWords p,.chDots.withItems em{font-size:.75rem}
  #ctTogether{margin-top:0}
 }
 @media(max-width:739px) and (max-height:383px) and (orientation:landscape) and (min-width:470px){

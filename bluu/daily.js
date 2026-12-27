@@ -66,7 +66,7 @@
    const entries=products(k);
    return h`${head2('搭配的用品','go:storage:stock','生活用品櫃')}
       ${entries.length?h`<div class="dcList">${entries.slice(0,4).map(x=>U.entry('stock',x))}</div>`:
-      card('dcBuy:'+k,k==='oral'?'paste':k==='eyes'?'contacts':k==='wash'?'pump':'detergent','登記一件用品','記下開封、包裝效期和替換日期')}
+      card('dcBuy:'+k,k==='oral'?'paste':k==='eyes'?'contacts':k==='wash'?'pump':'detergent','登記一件用品','開封、效期和替換日期')}
       ${entries.length?row(btn('dcBuy:'+k,'登記新用品','s sm','plus'),btn('go:storage:shopping','回購清單','s sm','hmBox')):''}`
  };
  ACTS.dcBuy=k=>{

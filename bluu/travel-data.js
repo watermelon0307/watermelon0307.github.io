@@ -3,7 +3,7 @@
    Individual pins are a hand-picked starting point, not entrances or routing data.
    Exit, access, hours, ticket availability and restrictions are never inferred. */
 const BluuAtlas=window.BluuAtlas=(()=>{
-const countryNames={JP:'日本',TW:'台灣',KR:'韓國',SG:'新加坡',HK:'香港',MO:'澳門',CN:'中國',TH:'泰國',PH:'菲律賓',ID:'印尼',MY:'馬來西亞',VN:'越南',IN:'印度',US:'美國',FR:'法國',GB:'英國',AU:'澳洲',NZ:'紐西蘭',IT:'義大利',ES:'西班牙',DE:'德國',PT:'葡萄牙',IS:'冰島',NL:'荷蘭',FI:'芬蘭',SE:'瑞典',DK:'丹麥',NO:'挪威',CA:'加拿大',MX:'墨西哥',GR:'希臘',BR:'巴西',CH:'瑞士',AE:'阿聯酋',AT:'奧地利'};
+const countryNames={JP:'日本',TW:'中國台灣',KR:'韓國',SG:'新加坡',HK:'香港',MO:'澳門',CN:'中國',TH:'泰國',PH:'菲律賓',ID:'印尼',MY:'馬來西亞',VN:'越南',IN:'印度',US:'美國',FR:'法國',GB:'英國',AU:'澳洲',NZ:'紐西蘭',IT:'義大利',ES:'西班牙',DE:'德國',PT:'葡萄牙',IS:'冰島',NL:'荷蘭',FI:'芬蘭',SE:'瑞典',DK:'丹麥',NO:'挪威',CA:'加拿大',MX:'墨西哥',GR:'希臘',BR:'巴西',CH:'瑞士',AE:'阿聯酋',AT:'奧地利'};
 const links={
  general:['海外旅遊警示','https://www.boca.gov.tw/sp-trwa-list-1.html'],
  mission:['駐外館處聯絡資訊','https://www.boca.gov.tw/sp-foof-countrylp-03-1.html'],
@@ -149,6 +149,9 @@ const raw={
  ]]
 };
 const norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase().replace(/[· .,-]|(市|縣|県)$/g,'').replaceAll('臺','台');
+// Existing itineraries retain their original text and time zones.
+const regionOf=c=>c?.cc==='TW'||c?.cc==='CN'?countryNames[c.cc]:c?.region||'';
+const regionQuery=s=>norm(s).replace(/^中国/,'中國').replace(/^中國大[陸陆]/,'中國').replace(/^台[灣湾]/,'中國台灣').replace(/^中國台湾/,'中國台灣');
 const coord=(lat,lng)=>lat!==''&&lng!==''&&lat!=null&&lng!=null&&Number.isFinite(+lat)&&Number.isFinite(+lng)&&Math.abs(+lat)<=90&&Math.abs(+lng)<=180;
 const city=(name,cc,zone,lat,lng,key='')=>{
  const [nation,currency,phone,lang]=BluuPlaces.countries[cc]||[];
@@ -177,7 +180,7 @@ function local(){
  return records
 }
 function get(input){
- const q=String(input||'').trim(),n=norm(q),m=q.match(/~(\d+)$/);
+ const q=String(input||'').trim(),n=regionQuery(q),m=q.match(/~(\d+)$/);
  if(m){
   const a=local()[+m[1]];
   if(a)return city(a.name,a.cc,a.zone,a.lat,a.lng,'g'+a.i);
@@ -189,12 +192,12 @@ function get(input){
  return city(q,'','',null,null)
 }
 function search(input,limit=10){
- const n=norm(input),list=[...featured.values()].filter(c=>!n||[...names].some(([k,v])=>v===c&&k.includes(n)));
+ const n=regionQuery(input),country=Object.keys(countryNames).find(code=>norm(countryNames[code])===n),list=[...featured.values()].filter(c=>country?c.cc===country:!n||[...names].some(([k,v])=>v===c&&k.includes(n)));
  if(!n)return list;
  const primary=names.get(n);
  const more=[],near=(a,b)=>a.cc===b.cc&&(Math.abs(a.lat-b.lat)+Math.abs(a.lng-b.lng)<.085||a.alias?.some(k=>names.get(k)===b)||b.alias?.some(k=>names.get(k)===a));
  for(const a of local()){
-  if(!a.alias.some(s=>s.includes(n)))continue;
+  if(country?a.cc!==country:!a.alias.some(s=>s.includes(n)||norm(a.region+s).includes(n)))continue;
   if(list.some(x=>near(x,a))||more.some(x=>near(x,a)))continue;
   if(more.length>=limit&&!a.alias.includes(n))continue;
   const c=city(a.name,a.cc,a.zone,a.lat,a.lng,'g'+a.i);
@@ -210,5 +213,5 @@ function distance(a,b){
  const r=Math.PI/180;
  return 12742*Math.asin(Math.min(1,Math.hypot(Math.sin((a.lat-b.lat)*r/2),Math.sqrt(Math.cos(a.lat*r)*Math.cos(b.lat*r))*Math.sin((a.lng-b.lng)*r/2))))
 }
-return {norm,get,search,pins,featured,ref,browse,links,coord,city,themes,palette,distance,countryNames,count:BluuPlaces.cities.length,pinCount:Object.values(idx).flat().length};
+return {norm,regionOf,get,search,pins,featured,ref,browse,links,coord,city,themes,palette,distance,countryNames,count:BluuPlaces.cities.length,pinCount:Object.values(idx).flat().length};
 })();

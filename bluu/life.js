@@ -30,7 +30,7 @@ const Life={
   Health.init();Night.init();
  },
  refreshDate(){if(this.day!==today()&&!Sheet.st.length&&!Player.on&&!Cook.on&&!Edit.on){this.day=today();UI.soft()}},
- motion(){document.body.classList.toggle('reduce',this.reduced());Brain.reduce=this.reduced();Brain.calm=Brain.reduce||isRest()||!!window.BluuModes?.prefersCalm()},
+ motion(){document.documentElement.classList.toggle('largeText',DB.pref('largeText',false));document.body.classList.toggle('reduce',this.reduced());Brain.reduce=this.reduced();Brain.calm=Brain.reduce||isRest()||!!window.BluuModes?.prefersCalm()},
  change(){ window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
  layout(){
    const b=document.body;b.dataset.sub=UI.sub;
@@ -44,6 +44,7 @@ const Life={
    if(window.BluuJournal)BluuJournal.align();
    window.BluuApps?.mount();
    if(UI.tab==='home'){this.drag();this.split()}
+   if(UI.tab==='kitchen'&&UI.sub==='recipes')BluuCatalog.revealChips();
    if(UI.tab==='sleep')Night.display();
    if(UI.tab==='house')Stage.label();
  },
@@ -162,14 +163,14 @@ ACTS.reco=()=>{
  const list=recoCourse(F1).map(x=>x.c).filter(c=>(!F1.min||c.min<=F1.min)&&(!F1.type||c.type===F1.type)&&(!c.place||c.place.includes(F1.place))&&c.lv<=F1.energy&&!courseGear(c).some(g=>['g_band','g_roller','g_dumbbell'].includes(g)&&!DB.pref('gear',[]).includes(g))).slice(0,3);
  Sheet.open({title:'布嚕的推薦',body:()=>h`<div class="list">${list.length?list.map(c=>courseRow(c)):h`<p>沒有相符課程，可休息或調整條件</p>${btn('go:sleep','去休息','s')}`}</div>`,foot:()=>btn('close','調整條件','s wide')});
 };
-const kitchenTiles=[['go:kitchen:fridge','冰箱','g_k_fridge'],['go:kitchen:recipes','食譜','g_k_book'],['go:kitchen:shop','採買','g_k_shop'],['go:kitchen:plan','餐單','g_k_cal'],['go:kitchen:diary','手帳','g_k_diary'],['utensils','廚具','g_k_cook'],['ingredients','食材大全','f_carrot'],['go:kitchen:ledger','帳本','g_k_coin']];
+const kitchenTiles=[['go:kitchen:fridge','冰箱','g_k_fridge'],['go:kitchen:recipes','食譜','g_k_book'],['go:kitchen:shop','採買','g_k_shop'],['go:kitchen:plan','餐單','g_k_cal'],['go:kitchen:diary','手帳','g_k_diary'],['utensils','廚具','g_k_cook'],['ingredients','食材','f_carrot'],['go:kitchen:ledger','帳本','g_k_coin']];
 PAGES.kitchen=()=>{
  const recipes=RCP.filter(r=>foodPhotos.includes(r.id)&&!avoid(r).length);
  const preferred=DB.all('fridge').length?recoRecipe({n:6}):['oyakodon','mushpasta'].map(id=>recipes.find(x=>x.id===id)).filter(Boolean);
  const picks=[...new Set([...preferred,...recipes])].filter(r=>!avoid(r).length).slice(0,2);
  const soon=soonItems();
  return h`${title2('KITCHEN','小廚房',icoBtn('diet','tune','飲食需求'))}
- <section class="kitchenHero"><div><h2>今天吃什麼？</h2><p>用家裡的食材，做點好吃的。</p><div class="row">${btn('dice','隨機選餐','s sm','dice')}${btn('go:kitchen:chef','AI 小廚師','sm','spark')}</div></div>${img('s_cook')}</section>
+ <section class="kitchenHero"><div><h2>今天吃什麼？</h2><p>用手邊食材做道菜</p><div class="row">${btn('dice','隨機選餐','s sm','dice')}${btn('go:kitchen:chef','AI 小廚師','sm','spark')}</div></div>${img('s_cook')}</section>
  <div class="kTiles">${kitchenTiles.map(([act,n,im])=>h`<button data-a="${act}">${img(im)}${n}</button>`)}</div>
  ${window.BluuCooking?.promo()||''}
  ${head2('今日靈感','go:kitchen:recipes','更多')}
@@ -251,7 +252,7 @@ for(const k of ['he','hclr','hc','hb','hmus','hlow','ht','hy','hw','hp','hcall',
 ACTS.relax=()=>{UI.go('sleep');ACTS.relaxStart()};
 PAGES.me=()=>h`<div class="myBluu">
  ${title2('PROFILE','我的',icoBtn('settings','gear','設定'))}
- <div class="profile">${img('e_avatar')}<div><h2>${DB.pref('nickname','布嚕的好朋友')}</h2><p>${DB.cloud?'已連接私人空間':'資料保存在此裝置'}</p></div>${icoBtn('nickname','edit','修改暱稱')}</div>
+ <div class="profile">${img('e_avatar')}<div><h2>${DB.pref('nickname','布嚕的好朋友')}</h2><p>${DB.cloud?'已連接私人空間':'資料存於本機'}</p></div>${icoBtn('nickname','edit','修改暱稱')}</div>
  <div class="twins">${jump('go:apps','apps','全部應用')}${jump('go:travel','suitcase','旅行手帳')}</div>
  ${window.BluuChizu?.homeRow()||''}
  ${head2('紀錄與回顧','go:health','健康中心')}
@@ -276,6 +277,7 @@ ACTS.settings=()=>{
       ${jump('apSettings','apps','首頁與導覽','卡片、快捷鍵和圖示')}
       ${jump('modules','layers','健康工具顯示')}
       ${jump('reminders','bell','提醒與通知')}
+      ${sw('pref2:largeText',DB.pref('largeText',false),'大字體')}
       ${sw('pref2:reduce',Life.reduced(),'減少動態效果')}
       ${sw('hlow',DB.pref('low',false),'低耗電模式','降低 3D 畫質與更新率')}
     `:tab===1?h`
@@ -290,7 +292,7 @@ ACTS.settings=()=>{
       ${AI.ok?sw('pref2:askOnline',DB.pref('askOnline',false),'允許雲端問答','提問、對話、冰箱與偏好可能傳給 AI'):''}
       ${window.claude?.use?sw('cloudConsent',DB.pref('cloudOptIn',false),'私人空間同步','同步部分紀錄和照片，不含旅行與保險庫'):''}
     `:h`
-      ${jump('deviceData','list','匯入裝置紀錄','Apple 健康 XML 與 CSV')}
+      ${jump('deviceData','list','匯入裝置紀錄','Apple XML、CSV')}
       ${jump('sealedBackup','lock','加密備份','可包含照片和附件')}
       ${jump('backup','paper','匯出 JSON','不含附件，已鎖資料仍加密')}
       ${jump('restore','list','還原本機備份')}

@@ -45,9 +45,9 @@
     const help=a.filter(x=>x.tag==='我的支持資源');
     return h`<div class="egLayout">
      <section>
-        <button type="button" class="egPaper" data-a="egPromptNew"><span><small>今天的書寫提示</small>
+        <button type="button" class="egPaper" data-a="egPromptNew"><span><small>靈感</small>
           <strong>${A.prompts[new Date().getDate()%A.prompts.length]}</strong>
-          <em>寫下來 ${ic('right')}</em></span>${img('hf_postnote')}</button>
+          <em>記下 ${ic('right')}</em></span>${img('hf_postnote')}</button>
         ${row(btn('egJournal:6','自由書寫','wide','plus'))}
         <nav class="egShortcuts">
           ${[[3,'記下感謝','hf_bloom'],[1,'壓力感受','hf_cloudlet'],[4,'諮商筆記','hf_postnote'],[7,'支持資源','hf_call']].map(([i,n,p])=>h`<button data-a="egJournal:${i}">${img(p)}${n}</button>`)}
@@ -56,7 +56,7 @@
      <section>${head2('近期筆記','egKeep:journal','我的收藏')}
         ${a.length?collection(a.filter(x=>x.tag!=='我的支持資源'),'journal',5):empty('book','這本日誌還沒有筆記','選個提示，或從一件想記得的小事開始。')}
         ${help.length?h`${head2('我的支持資源','egJournal:7','新增')}${collection(help,'journal',4)}`:
-          jump('egJournal:7','heart','我的支持資源','自己記下信任的人、專業機構或聯絡方式')}
+          jump('egJournal:7','heart','我的支持資源','保存可信任的聯絡方式')}
      </section></div>`
  };
  const cal=(a,s,k)=>{

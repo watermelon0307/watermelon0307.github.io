@@ -1,7 +1,7 @@
 /* 以食材本身為索引。別名只比對完整名稱，不從相似字串推斷庫存或過敏安全。 */
 const Pantry = (()=>{
   const rows=window.BluuProduce,byId=new Map(),byName=new Map();
-  const key=x=>String(x??'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96)).replace(/\s+/g,'').trim();
+  const key=x=>String(x??'').normalize('NFKC').toLowerCase().replaceAll('臺','台').replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96)).replace(/\s+/g,'').trim();
   const pick=(x,list)=>list.split(' ').includes(x);
   const storage={
     葉菜:['用乾淨的紙吸掉水氣，鬆裝保鮮袋放蔬果室。','汆燙後迅速冷卻瀝乾，分份包好供熟食用。','不宜常溫久放，避開日照和熱源。','切洗後瀝乾冷藏，儘早煮食。'],
@@ -107,7 +107,7 @@ const Pantry = (()=>{
   }
   const find=s=>byName.get(key(s));
   const get=id=>byId.get(id);
-  const source=d=>({Foods:['Peng 等人 · Foods（2023）表 1','https://doi.org/'+d.siteSource?.doi],'未收錄':['查閱臺灣食藥署食品營養成分資料集','https://data.gov.tw/dataset/8543'],TFDA:['臺灣食藥署・食品營養成分資料集','https://data.gov.tw/dataset/8543'],MEXT:['日本文部科學省・日本食品標準成分表（八訂）增補 2023 年','https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html'],USDA:['USDA FoodData Central · SR Legacy','https://fdc.nal.usda.gov/food-details/'+d.nutri[1]+'/nutrients']})[d.nutri[0]];
+  const source=d=>({Foods:['Peng 等人 · Foods（2023）表 1','https://doi.org/'+d.siteSource?.doi],'未收錄':['查閱食藥署食品營養成分資料集','https://data.gov.tw/dataset/8543'],TFDA:['食藥署・食品營養成分資料集','https://data.gov.tw/dataset/8543'],MEXT:['日本文部科學省・日本食品標準成分表（八訂）增補 2023 年','https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html'],USDA:['USDA FoodData Central · SR Legacy','https://fdc.nal.usda.gov/food-details/'+d.nutri[1]+'/nutrients']})[d.nutri[0]];
   return {rows,find,get,key,names,source,cross,match:n=>{const d=find(n);return d?{k:d.id,c:d.c,a:d.a,z:d.z,food:d.id}:null},picture:(id,real=false)=>'img/market/'+id+(real?'.jpg':'.webp')};
 })();
 window.BluuPantry=Pantry;

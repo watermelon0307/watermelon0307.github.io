@@ -7,6 +7,7 @@ const BluuAir=window.BluuAir=(()=>{
  const {text,values}=H;
  const k='environment',route='go:health:'+k;
  const tags=JOURNALS[k][2].split(' '),origin='城市模型預報',source=['手動觀察','儀器讀值','測站資料','裝置檔案'];
+ const aqiLabel=k=>k==='臺灣 AQI'||k==='台灣 AQI'?'中國台灣 AQI':k;
  const index=['未指定','美國 AQI','臺灣 AQI','中國 AQI','韓國 CAI','歐洲 AQI','其他'];
  const feels=['舒適','悶熱','涼爽','乾燥','潮濕','有風','空氣有味道','花粉較多','安靜','嘈雜','其他'];
  const state={view:'room',metric:'temp',range:30,limit:16,filter:'',ref:'',month:'',day:'',where:'',standard:''};
@@ -26,7 +27,7 @@ const BluuAir=window.BluuAir=(()=>{
  const value=(m,x)=>Number.isFinite(x?.[m])?String(x[m])+(metrics[m][1]?' '+metrics[m][1]:''):'—';
  const pairs=x=>Object.entries(metrics).filter(([m])=>Number.isFinite(x?.[m]));
  const sourceText=x=>x.envSource===origin?text('城市模型',x.sourceDay,x.sourceTime,x.zone,'Open-Meteo · CAMS'):text(x.envSource,x.device);
- const extra=x=>text(sourceText(x),...pairs(x).map(([m,[n]])=>(m==='aqi'?x.standard||n:n)+' '+value(m,x)),x.sky,x.pollenText,Array.isArray(x.envFeel)?x.envFeel.join('、'):'',x.airMove);
+ const extra=x=>text(sourceText(x),...pairs(x).map(([m,[n]])=>(m==='aqi'?aqiLabel(x.standard)||n:n)+' '+value(m,x)),x.sky,x.pollenText,Array.isArray(x.envFeel)?x.envFeel.join('、'):'',x.airMove);
  const tracked=()=>Vault.locked(k)?[]:Health.records(k);
  const history=()=>tracked().filter(x=>(!state.filter||state.filter===x.tag)&&(!state.where||x.value===state.where));
  const forecast=x=>x.envSource===origin;
@@ -50,7 +51,7 @@ const BluuAir=window.BluuAir=(()=>{
     ${group(entry('temp',x),entry('rh',x))}
     ${group(entry('co2',x),entry('noise',x))}
     ${U.details('空氣品質與花粉',h`
-        ${group(select('standard','使用指標',index,x.standard||index[0]),entry('aqi',x))}
+        ${group(select('standard','使用指標',index.map(k=>[k,aqiLabel(k)]),x.standard||index[0]),entry('aqi',x))}
         ${group(entry('pm',x),entry('dust',x))}
         ${input('pollenText','花粉種類與讀值',x.pollenText,'text',{maxlength:200})}
         ${quiet('各地空氣指標可能不同，請先核對')}
@@ -62,7 +63,7 @@ const BluuAir=window.BluuAir=(()=>{
     `,!!x.sky||x.uv!=null||x.wind!=null||x.rain!=null||!!x.airMove||['通風','戶外','晾衣','出門準備'].includes(x.tag))}
     ${quiet('手動填寫，不錄音或定位')}
  `;
- const score=x=>h`<div class="envMeasures">${pairs(x).map(([m,[n]])=>h`<div><small>${m==='aqi'?x.standard||n:n}</small><b>${value(m,x)}</b></div>`)}</div>`;
+ const score=x=>h`<div class="envMeasures">${pairs(x).map(([m,[n]])=>h`<div><small>${m==='aqi'?aqiLabel(x.standard)||n:n}</small><b>${value(m,x)}</b></div>`)}</div>`;
  const note=x=>h`<div class="envRead">
     <b>${x.value} · ${x.sky}</b>
     <p>${x.sourceDay} ${x.sourceTime} · ${x.zone}</p>${score(x)}
@@ -109,8 +110,8 @@ const BluuAir=window.BluuAir=(()=>{
     return h`<div class="envLayout">
        <section>
           <button class="envHero" data-a="envNew:室內">
-            <span><small>BLUU HOME</small><b>窗邊的觀察站</b>
-              <p>留下房間的溫濕度和今天的感受。</p>${tag('記錄室內','plus')}</span>${img('hf_meter')}
+            <span><b>窗邊觀察站</b>
+              <p>室內溫濕度與感受</p>${tag('記錄室內','plus')}</span>${img('hf_meter')}
           </button>
           <div class="envShort">
              ${choose('戶外觀察','hf_pollen','空氣、花粉與感受','envNew:戶外')}
@@ -128,7 +129,7 @@ const BluuAir=window.BluuAir=(()=>{
           ${U.details('紀錄及資料來源',h`
             ${quiet('記下實測讀值與來源，僅供回顧')}
             ${quiet('密碼只保護日誌與附件，不含預報和排程')}
-            ${link('https://airtw.moenv.gov.tw/','臺灣環境部空氣品質監測網')}
+            ${link('https://airtw.moenv.gov.tw/','環境部空氣品質監測網')}
             ${link('https://www.airkorea.or.kr/','韓國 AirKorea')}
             ${link('https://www.airnow.gov/','美國 AirNow')}
             ${link('https://soramame.env.go.jp/','日本環境省大気汚染物質広域監視')}
@@ -194,9 +195,9 @@ const BluuAir=window.BluuAir=(()=>{
     const start=T.shift(today(),1-range),all=new Map();
     for(const x of list){
        if(!Number.isFinite(x[m])||x.d<start||x.d>today())continue;
-       const label=text(x.tag,x.value,sourceText(x),m==='aqi'?x.standard:'');
-       const key=JSON.stringify([x.tag,x.value,x.envSource,x.device,x.zone,m==='aqi'?x.standard:'']);
-       if(!all.has(key))all.set(key,{key,label:forecast(x)?text(x.value,'城市預報',m==='aqi'?x.standard:''):label,days:new Map()});
+       const label=text(x.tag,x.value,sourceText(x),m==='aqi'?aqiLabel(x.standard):'');
+       const key=JSON.stringify([x.tag,x.value,x.envSource,x.device,x.zone,m==='aqi'?aqiLabel(x.standard):'']);
+       if(!all.has(key))all.set(key,{key,label:forecast(x)?text(x.value,'城市預報',m==='aqi'?aqiLabel(x.standard):''):label,days:new Map()});
        const a=all.get(key).days;
        if(!a.has(x.d)||a.get(x.d).t<x.t)a.set(x.d,x)
     }

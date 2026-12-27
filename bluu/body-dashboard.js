@@ -46,7 +46,7 @@
          ${activity('gut',a)}
        </div>
        <div class="obShortcuts">${menuGut.map(([n,b,i],j)=>h`<button data-a="obGut:${j}">${ic(i)}<span>${n}<small>${b}</small></span></button>`)}</div>
-       ${jump('obSame:gut:'+today(),'book','今天的餐單和日誌','自行選擇要一起查看的紀錄')}
+       ${jump('obSame:gut:'+today(),'book','今天的餐單和日誌','選擇對照紀錄')}
      </section>
      <section>${recent('gut',a)}
        ${jump('go:health:symptom','pulse','身體分區圖','選擇想記錄的位置')}

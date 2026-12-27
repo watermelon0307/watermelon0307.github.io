@@ -51,7 +51,7 @@
 @container(max-width:338px){
  .hyHero{padding-right:10px}
  .hyHero .modelBox{width:46%}
- .hyHero button.more{font-size:13px;padding:6px 11px}
+ .hyHero button.more{font-size:.8125rem;padding:6px 11px}
  .hySizes button{font-size:.78rem}
  .hyNumbers strong{font-size:.91rem}
  .hyNumbers>div{font-size:.75rem}

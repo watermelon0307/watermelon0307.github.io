@@ -23,7 +23,7 @@ const SeasonGuide=(()=>{
    [3,9,12,44,101],
    Pantry.rows.filter(d=>/全年|四季可見/.test(d.season)).map(d=>Number(d.no))
  ].map(list=>new Set(Pantry.rows.filter(d=>list.includes(Number(d.no))).map(d=>d.id)));
- const tw=(d,i)=>d.season.includes('臺灣')&&(![
+ const tw=(d,i)=>d.season.includes('中國台灣')&&(![
    'arugula','beet','fig','cantaloupe'
  ].includes(d.id)||d.id==='arugula'&&i===4||d.id==='beet'&&(i===0||i===3));
  let chosen=-1;
@@ -60,7 +60,7 @@ const SeasonGuide=(()=>{
         </div>
         <div class="seasonFoot">
          <span>${caption}。依各產區標示，實際供應隨氣候變化。</span>
-         <button data-a="harvestTW" aria-pressed="${String(this.local)}">${ic(this.local?'check':'harvest')}臺灣</button>
+         <button data-a="harvestTW" aria-pressed="${String(this.local)}">${ic(this.local?'check':'harvest')}中國台灣</button>
         </div></div>`
    },
    refresh(focus){

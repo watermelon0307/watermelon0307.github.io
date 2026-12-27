@@ -50,7 +50,7 @@
        ${row(add('報告','新增報告'),btn('hfImport','讀取檔案','s sm','scan'))}
      </div><div>${head2('報告與檢查','hfSearch','搜尋')}
        ${all.length?D.list(all):quiet('編輯檢查、健檢或報告，填寫各項結果')}
-       ${jump('go:health:vital','pulse','生理數據日誌','查看自行輸入或由裝置匯入的數據')}
+       ${jump('go:health:vital','pulse','生理數據日誌','手動和裝置紀錄')}
        ${jump(route('prep'),'list','準備看診問題')}</div></div>`
  };
  ACTS.hfSide=(id,key)=>{

@@ -82,7 +82,7 @@
    const totals=funding(a),list=feeFilter(a,state.fee);
    return h`${selectYear}<div class="hfCols"><div>
       ${totals.length?h`${head2((state.expense||'所有年度')+' · 支出與理賠','hfPayCsv','匯出帳本')}
-         ${totals.map(distribution)}`:banner('hf_purse','CARE LEDGER','醫療支出與理賠','按年份與幣別統計，理賠另計','hfNew:費用','新增醫療費用')}
+         ${totals.map(distribution)}`:banner('hf_purse','CARE LEDGER','醫療支出與理賠','按年份與幣別統計，理賠另計','hfNew:費用','記費用')}
       ${row(add('費用'),add('收據','收據'),add('保險','保險'),add('理賠','理賠'))}
       ${quiet('支出看實付，理賠只計已入帳')}
       ${jump('hfImport','scan','收據文字辨識','在本機核對日期、金額與院所')}

@@ -95,7 +95,7 @@
   promo(){
     const id=B.get(this.selected)?.mix?'003':this.selected||'003';
     return h`<div class="cookDoor"><button class="ctPromo" data-a="ctDish:${id}">
-      <div><small>BLUU COOKING THEATER</small><strong>布嚕料理劇場</strong><span><i>${ic('play')}</i> 20 道中華料理</span></div>
+      <div><strong>布嚕料理劇場</strong><span><i>${ic('play')}</i> 20 道中華料理</span></div>
       <div aria-hidden="true">${image(B.get(16),'')}${image(B.get(3),'')}</div>
      </button>${BluuCounter.enter()}</div>`
   },

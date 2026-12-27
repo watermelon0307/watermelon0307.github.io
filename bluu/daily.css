@@ -5,7 +5,7 @@
 .dcPage .dcLayout>div>.rowHead:first-child{margin-top:5px}
 .dcTop,.dcDraftIcon,.dcCard,.dcNote,.dcLine,.dcTimerCard,.dcItem,.dcHero,.dcFollow,.dcToothNote{display:flex;align-items:center;gap:12px;min-width:0}
 .dcTop>div,.dcDraftIcon span,.dcCard>span,.dcNote>span,.dcTimerCard>div,.dcItem>span,.dcItem,.dcHero>div,.dcFollow>.dcCard,.dcToothNote>div{flex:1;min-width:0;overflow-wrap:anywhere}
-.dcTop{gap:8px;margin-bottom:18px}.dcTop h1{font-size:1.52rem;margin:0}.dcTop small,.dcDraftIcon small{display:block;letter-spacing:.15em;color:#5a80a6;font-size:11px;font-weight:700}
+.dcTop{gap:8px;margin-bottom:18px}.dcTop h1{font-size:1.52rem;margin:0}.dcTop small,.dcDraftIcon small{display:block;letter-spacing:.15em;color:#5a80a6;font-size:.6875rem;font-weight:700}
 .dcTop .ico{background:#e4f0fb;color:var(--dcBlue)}.dcLayout,.dcSortable{display:grid;gap:24px;align-items:start;grid-template-columns:minmax(0,1fr)}
 .dcLayout>div,.dcLayout .bkRow,.dcSortable>section{min-width:0}
 .dcHero,.dcTimerCard,.dcDental,.dcNote{background:linear-gradient(120deg,#e6f3ff,#cce5fa);border-radius:26px}
@@ -63,12 +63,12 @@
 .dcMap{position:relative;display:flex;align-items:center;justify-content:center;gap:0}
 .dcMap canvas{width:100%;height:auto;display:block;touch-action:none;cursor:grab;filter:drop-shadow(0 8px 7px #6089ae39)}
 .dcMap canvas:active{cursor:grabbing}
-.dcMap>span{color:#55799c;font-weight:700;font-size:13px;position:absolute;left:0;top:48%;pointer-events:none}
+.dcMap>span{color:#55799c;font-weight:700;font-size:.8125rem;position:absolute;left:0;top:48%;pointer-events:none}
 .dcMap>span:nth-last-child(2){right:0;left:auto}
 .dcMap .ico{position:absolute;bottom:4px;right:0;min-width:32px;width:32px;height:32px;background:#fff9;color:#517fa6;border-radius:50%}
 .dcMap .ico svg{width:18px}.dcMap.noGPU{min-height:88px}.dcMap.noGPU>img{height:78px;object-fit:contain}
 .dcNumbers,.dcDigits{display:grid;grid-template-columns:repeat(calc(var(--teeth)*2),minmax(0,1fr));gap:4px}
-.dcNumbers button,.dcDigits span{min-width:0;text-align:center;display:grid;place-items:center;font-size:13px;font-weight:700;color:#436488;padding:0;border-radius:11px;background:#ffffffc2;height:35px;font-variant-numeric:tabular-nums}
+.dcNumbers button,.dcDigits span{min-width:0;text-align:center;display:grid;place-items:center;font-size:.8125rem;font-weight:700;color:#436488;padding:0;border-radius:11px;background:#ffffffc2;height:35px;font-variant-numeric:tabular-nums}
 .dcDigits{grid-template-columns:repeat(var(--teeth),minmax(0,1fr));margin:6px 0 10px}
 .dcDigits label{min-width:0;position:relative;cursor:pointer}.dcDigits span{display:grid;place-items:center;background:#e6f1fc}
 .dcDigits input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0;min-width:0}
@@ -78,10 +78,10 @@
 .dcToothNote strong{font-size:.96rem}.dcToothNote small{line-height:1.47}
 .dcToothNote .btn{flex-shrink:0}
 @container daily (max-width:999px){.dcNumbers{grid-template-columns:repeat(var(--teeth),minmax(0,1fr))}}
-@container daily (max-width:344px){.dcSegment button{font-size:13px;padding:0 3px}.dcSegment{gap:0}.dcToothNote{flex-wrap:wrap}.dcToothNote>div{min-width:151px}}
+@container daily (max-width:344px){.dcSegment button{font-size:.8125rem;padding:0 3px}.dcSegment{gap:0}.dcToothNote{flex-wrap:wrap}.dcToothNote>div{min-width:151px}}
 @container daily (min-width:540px){.dcMap canvas{max-width:422px}.dcDental{padding:16px}.dcSegment button{padding:0 15px}}
 @container daily (min-width:750px) and (max-width:920px){.dcSegment button{padding:0 7px}}
-@media(max-width:450px){.dcDates{grid-template-columns:minmax(0,1fr)}.dcDigits{gap:3px}.dcDigits span{font-size:12px}}
+@media(max-width:450px){.dcDates{grid-template-columns:minmax(0,1fr)}.dcDigits{gap:3px}.dcDigits span{font-size:.75rem}}
 /* Timer */
 .dcChrono{text-align:center;width:100%;margin:auto}
 .dcClock{width:min(247px,86%,39vh);aspect-ratio:1;margin:6px auto 18px;display:flex;position:relative;flex-direction:column;justify-content:center;align-items:center;gap:2%;border-radius:50%;background:radial-gradient(circle,#f8fcff 24%,#e6f4ff);container:clock/inline-size}

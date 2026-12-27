@@ -1,29 +1,29 @@
 .bkForm,.bkField,.bkField>*{min-width:0;max-width:100%}
 .bkForm>.bkField:first-child,.bkFields:first-child>.bkField{margin-top:5px}
-.bkField small{display:block;line-height:1.6;margin-top:4px;color:var(--ink2);font-size:13px}
+.bkField small{display:block;line-height:1.6;margin-top:4px;color:var(--ink2);font-size:.8125rem}
 .bkField textarea{resize:vertical;min-height:75px}.bkFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 13px}
 .bkFields>.bkField:only-child,.bkFields>.bkField:last-child:nth-child(odd){grid-column:1/-1}
-.bkFields .in,.bkField .in{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+.bkFields .in,.bkField .in{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;font-size:1rem}
 .bkField input[type=date],.bkField input[type=time]{-webkit-appearance:none;min-height:46px;display:block}
 .bkField textarea.in{overflow:auto;white-space:pre-wrap;text-overflow:clip}
 .bkField input[type=file]{white-space:nowrap;padding:9px 11px}
 .bkField ::file-selector-button{font:inherit;background:#e4f0fb;border-radius:12px;padding:5px 10px;border:0;color:#355e88}
-.bkCheck{display:inline-flex;align-items:center;gap:9px;font:600 15px/1.45 "Huninn UI",var(--font);color:var(--ink);min-height:44px;margin-right:12px;cursor:pointer}
+.bkCheck{display:inline-flex;align-items:center;gap:9px;font:600 .9375rem/1.45 "Huninn UI",var(--font);color:var(--ink);min-height:44px;margin-right:12px;cursor:pointer}
 .bkCheck input{appearance:auto;accent-color:#4f82b5;width:20px;height:20px;margin:0;border-radius:7px;flex:none}
 .bkCheck:has(input:focus-visible){outline:3px solid var(--sky2);outline-offset:2px;border-radius:14px}
-.bkError:not(:empty){font-size:15px;font-weight:600;color:#9c453d;background:#fff1ed;border-radius:15px;padding:12px 15px;margin:12px 0 0}.bkError:empty{display:none}
+.bkError:not(:empty){font-size:.9375rem;font-weight:600;color:#9c453d;background:#fff1ed;border-radius:15px;padding:12px 15px;margin:12px 0 0}.bkError:empty{display:none}
 .bkRow{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:14px 0 10px}.bkRow>*{max-width:100%}.bkRow>.btn{flex:1 1 auto}.bkRow .btn.sm{padding-inline:15px}
 .bkQuiet,.bkTag{color:#4f7193;display:inline-flex;align-items:center;gap:6px;letter-spacing:.01em}
-.bkTag{font-size:13px;font-weight:700;background:#e0ecfa;border-radius:16px;padding:5px 10px}
-.bkQuiet{display:flex;align-items:flex-start;line-height:1.65;color:var(--ink2);margin:15px 0 8px;font-size:14px}
+.bkTag{font-size:.8125rem;font-weight:700;background:#e0ecfa;border-radius:16px;padding:5px 10px}
+.bkQuiet{display:flex;align-items:flex-start;line-height:1.65;color:var(--ink2);margin:15px 0 8px;font-size:.875rem}
 .bkQuiet svg.i,.bkTag svg.i,.bkLink svg.i{width:16px;height:16px;flex:none}.bkQuiet svg.i{margin-top:4px}
 .bkMeter{height:8px;border-radius:10px;background:#263e5812;overflow:hidden}.bkMeter i{display:block;height:100%;border-radius:inherit;background:#6099c9;transition:width .25s}
-.bkLink,.bkEmpty{overflow-wrap:anywhere}.bkLink{display:inline-flex;gap:2px;color:#356793;text-decoration:underline;text-underline-offset:4px;min-height:40px;align-items:center;font-size:14px}
+.bkLink,.bkEmpty{overflow-wrap:anywhere}.bkLink{display:inline-flex;gap:2px;color:#356793;text-decoration:underline;text-underline-offset:4px;min-height:40px;align-items:center;font-size:.875rem}
 .bkEmpty{padding:20px 9px 22px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .bkEmpty i{color:#4c79a7;background:#dfebfa;margin-bottom:13px;display:grid;place-items:center;border-radius:19px;width:52px;height:52px;rotate:-6deg}
 .bkEmpty svg.i{width:26px;height:26px}.bkEmpty .btn .i{width:18px;height:18px}
-.bkEmpty h3{font-size:18px;margin:0}.bkEmpty p{color:var(--ink2);font-size:14px;line-height:1.65;margin:5px auto 15px;max-width:34em}
-.bkForm>h3,.bkForm details h3{font-size:17px;margin:16px 0 4px}.bkForm details{padding:8px 0;border-top:1px solid var(--line);margin-top:12px}.bkForm details summary{min-height:42px;padding:9px 2px;cursor:pointer;color:var(--deep);font:600 16px/1.4 "Huninn UI",var(--font)}
+.bkEmpty h3{font-size:1.125rem;margin:0}.bkEmpty p{color:var(--ink2);font-size:.875rem;line-height:1.65;margin:5px auto 15px;max-width:34em}
+.bkForm>h3,.bkForm details h3{font-size:1.0625rem;margin:16px 0 4px}.bkForm details{padding:8px 0;border-top:1px solid var(--line);margin-top:12px}.bkForm details summary{min-height:42px;padding:9px 2px;cursor:pointer;color:var(--deep);font:600 1rem/1.4 "Huninn UI",var(--font)}
 @media(max-width:390px){.bkFields:has([type=date]),.bkFields:has([type=datetime-local]){grid-template-columns:1fr}.bkFields .in{padding-inline:10px}}
 @media(max-width:345px){.bkFields{grid-template-columns:1fr}}
 
@@ -35,7 +35,7 @@
 .apFind:focus-within{box-shadow:0 0 0 2px #9cc4ea}
 .apFind svg{color:#557da2}
 .apIcons,.apResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:18px 4px;align-items:start}
-.apIcons>button{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:13px;gap:6px;padding:0 1px;line-height:1.3;font-family:"Huninn UI",var(--font);font-weight:700}
+.apIcons>button{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:.8125rem;gap:6px;padding:0 1px;line-height:1.3;font-family:"Huninn UI",var(--font);font-weight:700}
 .apIcons img,.apIcons .apIcon,.shortcuts.apShort img,.apShort .apIcon{width:clamp(49px,14vw,74px);aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 5px 4px #6684aa18);max-width:100%;padding:0}
 .apShort.apShort{grid-template-columns:repeat(var(--slots),minmax(0,1fr))}
 .apShort.apShort button{min-width:0;font-size:clamp(12px,3.35vw,14px)}
@@ -44,49 +44,49 @@
 .apIcon.miniIcon svg{stroke-linecap:square;stroke-linejoin:miter}
 .apIcon svg{width:56%;height:56%;stroke-width:1.7px}
 .apSlot{display:flex;gap:7px;align-items:center;margin:6px 0;padding:4px 0;border-bottom:1px solid #b4cfe03b}
-.apSlot span{flex:1}.apSlot b{font-size:12px;color:#587d9f}
+.apSlot span{flex:1}.apSlot b{font-size:.75rem;color:#587d9f}
 .apSlot .ico{width:36px;height:36px}
 .apChoices{margin:12px 0}
 @media(min-width:700px){.apIcons{grid-template-columns:repeat(auto-fill,minmax(89px,1fr));gap:18px 12px}.apGroup{margin-bottom:32px}}
-@media(max-width:359px){.apIcons{grid-template-columns:repeat(3,minmax(0,1fr))}.apFind{gap:5px}.apFind input{font-size:15px}.apShort button{padding-inline:1px}}
+@media(max-width:359px){.apIcons{grid-template-columns:repeat(3,minmax(0,1fr))}.apFind{gap:5px}.apFind input{font-size:.9375rem}.apShort button{padding-inline:1px}}
 
 
 .bkPrint{display:block;width:100%;height:55vh;border:0;background:#fff;border-radius:14px}
 .trChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.trChoices label.bkCheck{margin:0;padding:10px 7px;font-size:14px}
+.trChoices label.bkCheck{margin:0;padding:10px 7px;font-size:.875rem}
 @media(max-width:359px){.trChoices{grid-template-columns:1fr}}
 
 .wxHero{background:linear-gradient(125deg,#c2e0fb,#dfecfa);border-radius:23px;padding:21px;color:#2a4a69;text-align:left}
 .wxHero[data-wx=rain]{background:linear-gradient(125deg,#d3e4f6,#e4def6)}
 .wxHero[data-wx=sun]{background:linear-gradient(125deg,#d6e8fc,#fff1c9)}
-.wxHero>small,.wxPanel>small{font-size:13px;font-weight:600}
+.wxHero>small,.wxPanel>small{font-size:.8125rem;font-weight:600}
 .wxHero>b{display:flex;align-items:center;gap:10px;font:700 clamp(24px,7.5vw,36px)/1.32 "Huninn UI",var(--font);margin:12px 0}
 .wxHero b svg.i{width:1.25em;height:1.25em}
-.wxHero>span{font-size:14px;line-height:1.7}
-.wxHero section{margin-top:15px;border-top:1px dashed #6184a04d;padding-top:13px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px;font-size:13px}
-.wxHero section b{display:block;font-size:15px;margin-top:6px}
+.wxHero>span{font-size:.875rem;line-height:1.7}
+.wxHero section{margin-top:15px;border-top:1px dashed #6184a04d;padding-top:13px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px;font-size:.8125rem}
+.wxHero section b{display:block;font-size:.9375rem;margin-top:6px}
 .wxDates,.wxHours{display:flex;gap:7px;overflow:auto;padding:6px 0;scrollbar-width:thin;position:relative;overscroll-behavior-inline:contain}
 .wxDates{margin-top:12px}
-.wxDates button,.wxHours button{border-radius:14px;padding:10px 12px;background-color:#f9fbfe;color:#486787;font-size:14px;flex:none}
-.wxDates b,.wxHours b{display:block;font-size:16px;margin:5px 0}
-.wxHours button{font-size:13px;background:transparent}
+.wxDates button,.wxHours button{border-radius:14px;padding:10px 12px;background-color:#f9fbfe;color:#486787;font-size:.875rem;flex:none}
+.wxDates b,.wxHours b{display:block;font-size:1rem;margin:5px 0}
+.wxHours button{font-size:.8125rem;background:transparent}
 .wxHours i{font-style:normal}.wxDates button[aria-pressed=true],.wxHours button[aria-pressed=true]{background:#527fa9;color:#fff}
 .wxAir{background:#e5f0ec;color:#305752;margin:16px 0 13px;border-radius:21px;padding:17px}
-.wxAir h3{font-size:17px;margin:0 0 5px}.wxAir p,.wxMemo p{font-size:15px;margin:5px 0;line-height:1.6}
+.wxAir h3{font-size:1.0625rem;margin:0 0 5px}.wxAir p,.wxMemo p{font-size:.9375rem;margin:5px 0;line-height:1.6}
 .wxMemo{margin:15px 0}
 .wxMemo p{padding-left:16px;position:relative}
 .wxMemo p::before{content:"";width:6px;height:6px;border-radius:50%;top:.58em;left:0;position:absolute;background:#80aacf}
 .wxPanel>small{display:block;line-height:1.6;color:#56758a}
 .wxAir .bkTag{margin:0 5px 5px 0;background:#fff8;color:#305752}
-.blWeatherSource{margin-top:12px}.blWeatherSource .bkLink{display:flex;padding:7px 2px;font-size:14px}
+.blWeatherSource{margin-top:12px}.blWeatherSource .bkLink{display:flex;padding:7px 2px;font-size:.875rem}
 @media(max-width:390px){.wxHero section{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 
-.bkCode{max-width:100%;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font-family:monospace;font-size:13px}
+.bkCode{max-width:100%;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font-family:monospace;font-size:.8125rem}
 .bkQR,#blCodeVideo{display:block;width:min(100%,360px);height:auto;border-radius:17px;margin:12px auto;background:white}
 #blCodeVideo[hidden]{display:none}#blCodeVideo{max-height:45svh;object-fit:contain;background:#2b3b4d}
-#blCodeMsg{font-size:14px;line-height:1.5;margin:12px 0}
+#blCodeMsg{font-size:.875rem;line-height:1.5;margin:12px 0}
 
-.bkField .bkPick{position:relative;display:flex;gap:9px;align-items:center;color:#416789;font-size:14px;margin:0;background:#fff;border:1.5px dashed #b2cde4;border-radius:16px;padding:8px 13px;min-height:48px;overflow:hidden;cursor:pointer;max-width:100%}
+.bkField .bkPick{position:relative;display:flex;gap:9px;align-items:center;color:#416789;font-size:.875rem;margin:0;background:#fff;border:1.5px dashed #b2cde4;border-radius:16px;padding:8px 13px;min-height:48px;overflow:hidden;cursor:pointer;max-width:100%}
 .bkField .bkPick:focus-within{outline:2px solid #6b9dce;outline-offset:2px}
 .bkField .bkPick.selected{border-style:solid}
 .bkField .bkPick input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0;z-index:1}
@@ -94,7 +94,7 @@
 .bkPick i .i{width:22px;height:22px}
 .bkPick i img{background:#dcebf7;position:absolute;inset:-4px;width:35px;height:35px;max-width:none;object-fit:cover;border-radius:10px}
 .bkPick b{font-weight:650;flex:none}
-.bkPick em{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#56728b;font-style:normal;line-height:1.6}
+.bkPick em{font-size:.8125rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#56728b;font-style:normal;line-height:1.6}
 
 /* Keep the action, the optional description and values visually distinct. */
 .briefDates{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;font-variant-numeric:tabular-nums}
@@ -115,7 +115,7 @@
 .myQuick svg.i{width:23px;height:23px}
 .briefSettings{min-height:min(390px,57dvh)}
 .briefTabs,.apCategory{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 16px;padding:4px;background:#e6f0f9;border-radius:19px}
-.briefTabs button,.apCategory button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:15px;color:#516c86;font-size:14px;font-weight:650;min-height:43px;padding:5px;transition:background .2s,color .2s,box-shadow .2s}
+.briefTabs button,.apCategory button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:15px;color:#516c86;font-size:.875rem;font-weight:650;min-height:43px;padding:5px;transition:background .2s,color .2s,box-shadow .2s}
 .briefTabs button[aria-pressed=true],.apCategory button[aria-pressed=true]{background:#fff;color:#396a99;box-shadow:0 3px 10px #446ea316}
 .apCategory{grid-template-columns:repeat(3,minmax(0,1fr));padding:0;background:none;margin-block:20px 0;gap:7px}
 .apCategory button{background:#e5eff9de}
@@ -124,14 +124,14 @@
 .apPage .apGroup{margin-top:18px}
 .apIcons>button span{overflow-wrap:anywhere;text-wrap:balance}
 .briefSettings .riskLine button{color:#9e4f48}
-@media(max-width:350px){.apCategory button{gap:4px;font-size:13px}.apCategory svg.i{width:15px;height:15px}.myQuick button{font-size:12px}}
+@media(max-width:350px){.apCategory button{gap:4px;font-size:.8125rem}.apCategory svg.i{width:15px;height:15px}.myQuick button{font-size:.75rem}}
 @media(min-width:835px){.apCategory{grid-template-columns:repeat(6,minmax(0,1fr))}.apPage .apGroup{margin-block:25px}.apPage .apIcons{gap:26px 13px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.myQuick{max-width:640px}.myBluu .profile{padding-block:17px}}
 @media(prefers-reduced-motion:reduce){.apCategory button,.briefTabs button{transition:none}}
 .briefFiles{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px}
-.briefFiles small,.briefGuide summary{font-size:13px;color:#4c6d90}
+.briefFiles small,.briefGuide summary{font-size:.8125rem;color:#4c6d90}
 .briefGuide{margin:5px 0 8px;overflow-wrap:anywhere}
 .briefGuide summary{padding:10px 0;cursor:pointer;font-weight:650}
-.briefGuide p{font-size:14px;line-height:1.6;margin:4px 0 9px}
+.briefGuide p{font-size:.875rem;line-height:1.6;margin:4px 0 9px}
 
 /* Recipe viewer shares the shell's accessible, touch-friendly segmented control. */
 .cookSheet{overflow-wrap:anywhere}
@@ -140,17 +140,17 @@
 .recipePhoto .hero>img,.recipePhoto .hero .realFood{width:100%;height:100%;border-radius:0;object-fit:contain}
 .recipePhoto .hero .realFood,.recipePhoto .hero .realFood img{object-fit:cover;width:100%;height:100%}
 .recipePhoto>div+div{display:grid;gap:5px;padding:10px 8px 10px 0}
-.recipePhoto b{font-size:17px}
-.recipePhoto span,.recipeAllergens{display:flex;align-items:center;gap:6px;font-size:14px}
-.recipePhoto small{display:block;line-height:1.45;color:#7d5c40;font-size:13px}
+.recipePhoto b{font-size:1.0625rem}
+.recipePhoto span,.recipeAllergens{display:flex;align-items:center;gap:6px;font-size:.875rem}
+.recipePhoto small{display:block;line-height:1.45;color:#7d5c40;font-size:.8125rem}
 .recipePhoto .i,.recipeAllergens .i{height:17px;width:17px;flex:none}
 .recipeAllergens{align-items:baseline;margin:14px 0;color:#475c73;line-height:1.5}
 .recipeAllergens>svg{align-self:flex-start;margin-top:2px}
-.recipeAllergens>b{flex:none;font-size:14px}
+.recipeAllergens>b{flex:none;font-size:.875rem}
 .recipeAllergens>div{flex:1;padding-left:3px}
-.recipeAllergens small{display:block;font-size:13px;color:var(--ink2)}
+.recipeAllergens small{display:block;font-size:.8125rem;color:var(--ink2)}
 .recipeAllergens span+span:before,.recipeCaution span+span:before{content:'、'}
-.recipeCaution,.recipeTip{background:#ffebd9;color:#824222;padding:12px 15px;margin:14px 0;border-radius:16px;line-height:1.65;font-size:15px}
+.recipeCaution,.recipeTip{background:#ffebd9;color:#824222;padding:12px 15px;margin:14px 0;border-radius:16px;line-height:1.65;font-size:.9375rem}
 .recipeCaution b,.recipeTip b{display:block}
 .recipeTabs.briefTabs{grid-template-columns:.87fr .87fr 1.26fr;margin:8px 0 12px}
 .recipeTabs.briefTabs button{padding-inline:3px}
@@ -159,14 +159,32 @@
 .recipeItems .ingr{min-height:51px}
 .recipeItems .ingr img{width:33px;height:33px}
 .recipeItems .ingr em{white-space:normal;max-width:43%;text-align:right}
-.recipeItems .ingr .tag{font-size:12px}
+.recipeItems .ingr .tag{font-size:.75rem}
 .recipePanel ol.steps{margin:18px 0 12px;gap:15px}
 .recipePanel ol.steps li:before{background:#e3eefc;color:#456888;font-weight:700}
 .recipeTips{margin:0}
-.recipeTips>div{display:flex;gap:16px;border-bottom:1px solid #7493b325;padding:13px 2px;line-height:1.5;font-size:15px}
+.recipeTips>div{display:flex;gap:16px;border-bottom:1px solid #7493b325;padding:13px 2px;line-height:1.5;font-size:.9375rem}
 .recipeTips dt{color:var(--ink2);flex:none}
 .recipeTips dd{margin:0}
 .recipeTips a{font-weight:700;color:var(--deep);text-decoration:underline}
 .recipePanel .fld{margin-top:16px}
 @media(min-width:720px){.recipePhoto{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px}.recipePhoto .hero{height:161px}.recipeItems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
-@media(max-width:360px){.recipePhoto{grid-template-columns:1.1fr 1fr;gap:10px}.recipePhoto .hero{height:124px}.recipeTabs.briefTabs button{font-size:14px}}
+@media(max-width:360px){.recipePhoto{grid-template-columns:1.1fr 1fr;gap:10px}.recipePhoto .hero{height:124px}.recipeTabs.briefTabs button{font-size:.875rem}}
+
+/* Rem-based text also honours the browser’s default reading size. */
+html.largeText{font-size:118.75%}
+.largeText :is(.briefTabs button,.apCategory button,.myQuick button){line-height:1.35}
+.largeText .myBluu .profile{gap:12px;padding-inline:16px}
+.largeText .myBluu .profile img{width:68px}
+.largeText .myBluu .profile>div{min-width:0}
+.largeText :is(.sw,.jump){height:auto;min-height:54px}
+.largeText #nav button{line-height:1.25}
+.largeText .recipeTabs button{padding-inline:2px}
+@media(max-width:389px){
+ .largeText .apCategory .i{display:none}
+ .largeText .myBluu .profile img{width:56px}
+ .largeText .briefTabs button{padding-inline:3px}
+ .largeText .apCategory{gap:5px}
+ .largeText .myQuick{gap:4px}
+ .largeText .myQuick button{padding-inline:0}
+}

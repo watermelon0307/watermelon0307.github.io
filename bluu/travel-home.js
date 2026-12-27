@@ -153,7 +153,7 @@
     <span class="over">BLUU　/　${p.mode==='online'?'AI DRAFT':'PREVIEW'}</span>
     <h2>${p.name}</h2><p class="trBrief"><span>${span(p)}</span><span>${days} 天 ${days-1} 夜 · ${p.size} 人</span></p>
     <div class="trNumbers">${[[p.stops.length,'行程'],[p.pack.length,'行李'],[p.notes.length,'須知']].map(([x,n])=>h`<div><strong>${x}</strong><span>${n}</span></div>`)}</div>
-    ${p.cities.map(c=>h`<p class="trCityLine">${ic('pin')}<b>${c.name}</b>${c.region||'待確認地區'}<small>${c.zone||'時區待確認'} · ${c.currency||'幣別待確認'}</small></p>`)}
+    ${p.cities.map(c=>h`<p class="trCityLine">${ic('pin')}<b>${c.name}</b>${BluuAtlas.regionOf(c)||'待確認地區'}<small>${c.zone||'時區待確認'} · ${c.currency||'幣別待確認'}</small></p>`)}
     ${p.onlineNotice?quiet(p.onlineNotice):p.mode==='online'?quiet('AI 產出 '+p.onlineDay+' 天草稿，請核對地點與班次'): ''}
     ${p.cities.some(c=>!A.pins(c).length)?quiet('部分城市未收錄景點，空檔可自行安排'):''}
     ${head2('總預算　'+T.money(allocated,p.base))}
@@ -172,7 +172,7 @@
  ACTS.trExplore=()=>Sheet.open({title:'探索目的地',body:()=>h`<div class="trPage"><div class="trCities all">${[...A.featured.keys()].map(J.cityCard)}</div>${quiet('也可以輸入清單外的地名')}${btn('trNew','自己輸入目的地','wide','plus')}</div>`});
  ACTS.trCity=k=>{
   const c=A.featured.get(k);if(!c)return;
-  Sheet.open({title:c.name,body:()=>h`<div class="trSpotHead">${J.cityArt(k)}<div><h3>${k}</h3><p>${c.region} · ${c.currency}</p>${A.browse(c)?link(A.browse(c)[1],A.browse(c)[0]):''}</div></div>
+  Sheet.open({title:c.name,body:()=>h`<div class="trSpotHead">${J.cityArt(k)}<div><h3>${k}</h3><p>${BluuAtlas.regionOf(c)} · ${c.currency}</p>${A.browse(c)?link(A.browse(c)[1],A.browse(c)[0]):''}</div></div>
     <h3>想逛哪些地方？</h3><div class="trTagList">${A.pins(c).map(x=>check('trPin',x.n,false,x.id))}</div>${quiet('選取想去的景點，建立時可先放進行程。')}`,city:c,foot:()=>h`${btn('trAddWish:'+k,'存願望','s','heart')}${btn('trFromCity','安排旅行','','plane')}`})
  };
  ACTS.trFromCity=()=>{

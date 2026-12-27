@@ -71,7 +71,7 @@
           emptyPanel('這個範圍還沒有紀錄','切換年度或類別，也能先記下一件健康事件。','門診')}
       ${showMax(rows.length)}
     </div><div>
-      ${banner('hf_file','MY TIMELINE',rows.length+' 筆健康事件',canShow('symptom')?'依日期查看就醫、症狀和復原紀錄':'這份履歷沒有包含已上鎖或隱藏的症狀。','hfExport','整理一份摘要')}
+      ${banner('hf_file','MY TIMELINE',rows.length+' 筆健康事件',canShow('symptom')?'依日期查看就醫、症狀和復原紀錄':'這份履歷沒有包含已上鎖或隱藏的症狀。','hfExport','整理摘要')}
       ${row(add('復原','記錄恢復情況'),canShow('symptom')?btn('log2:symptom','記錄症狀','s sm','plus'):'')}
       ${sourceJump('symptom')}
       ${jump('hfSearch','search','搜尋就醫檔案')}</div></div>`
@@ -79,17 +79,17 @@
  view.contact=()=>{
     const types=[['','全部'],['醫療聯絡簿','院所與醫師'],['緊急聯絡人','緊急聯絡人']];
     const all=byTags('醫療聯絡簿','緊急聯絡人').filter(x=>!state.contacts||x.tag===state.contacts);
-    const region=x=>x.country||(x.src==='mohw25'?'台灣':'');
+    const region=x=>window.BluuClinicWorld.regionName(x.country||(x.src==='mohw25'?'TW':''));
     const countries=Object.values(window.BluuClinicWorld.names).concat(['其他']).filter(c=>all.some(x=>region(x)===c));
     if(!countries.includes(state.region))state.region='';
     const a=all.filter(x=>!state.region||region(x)===state.region);
     return h`<div class="hfCols"><div>
-      ${banner('hf_book','BLUU · DIRECTORY','醫療院所名冊','離線查院名、地址或電話','hfDirectory','查詢院所')}
+      ${banner('hf_book','BLUU · DIRECTORY','醫療院所名冊','離線查地址與電話','hfDirectory','查詢院所')}
       ${M.chooseCountry('hfDirectory','',true)}
       ${quiet('預約前請向院方核對資料')}
       ${row(add('醫療聯絡簿','自行登記院所'),add('緊急聯絡人','緊急聯絡人'))}
-      ${jump('hfVerify','globe','官方院所查詢','核對機構登記、地址與服務範圍')}
-      ${jump('hfAid','hfVoice','救護電話與就醫溝通','當地求助、掛號、看診及回診用語')}
+      ${jump('hfVerify','globe','官方院所查詢','查登記、地址與服務')}
+      ${jump('hfAid','hfVoice','救護電話與就醫溝通','求助、掛號與看診用語')}
       ${jump(route('card'),'safePin','我的緊急卡')}
     </div><div>${head2('我的聯絡簿','hfContactSearch','搜尋')}
       ${filters('contacts',types)}
@@ -131,10 +131,10 @@
      return h`${head2(n,'go:health:'+k,'日誌')}${rows.length?Health.list(rows.slice(0,4)):quiet('近 30 天沒有相關紀錄。')}`
    };
    return h`<div class="hfCols"><div>
-      ${banner('hf_board',next?text(next.d,next.t):'BEFORE MY VISIT',next?.value||'帶著問題去看診',next?.place||'先列問題和文件，看診後再補醫囑','hfNew:看診準備','新增準備清單')}
+      ${banner('hf_board',next?text(next.d,next.t):'BEFORE MY VISIT',next?.value||'帶著問題去看診',next?.place||'先列問題和文件，看診後再補醫囑','hfNew:看診準備','建清單')}
       ${head2('我的問題','hfNew:就醫問題','新增問題')}
       ${q.length?h`<div class="hfHistory">${q.slice(0,state.reveal).map(x=>jump(open(x),x.status==='已討論'?'check':'paper',x.question||x.value,text(x.d,x.value===x.question?'':x.tag==='看診準備'?'已確認 '+rowsOf(x.ready).length+'/'+D.checklist.length:x.status||x.tag)))}${showMax(q.length)}</div>`:quiet('有想詢問的事就記下來。')}
-      ${jump('hfExport','paper','整理看診摘要','選擇日期、症狀、用藥和檢查紀錄')}
+      ${jump('hfExport','paper','整理看診摘要','選日期、症狀、用藥和檢查')}
     </div><div>
       ${render('symptom','最近症狀')}${render('med','近期用藥紀錄')}
       ${quiet('僅含手動確認紀錄，請與處方核對')}

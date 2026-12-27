@@ -16,7 +16,7 @@
   const help=p.safety||{};
   const add=(title,rows)=>{if(rows.length)sections.push({title,rows})};
   const plan=info('route',sel),a=T.stats(p);
-  add('旅行總覽',[{title:p.cities.map(x=>x.name).join(' → '),text:p.cities.map(c=>line(c.name,c.region,c.zone,c.currency)).join('\n')},
+  add('旅行總覽',[{title:p.cities.map(x=>x.name).join(' → '),text:p.cities.map(c=>line(c.name,BluuAtlas.regionOf(c),c.zone,c.currency)).join('\n')},
    {title:'旅程備忘',text:'依當地時間顯示，交通與入境請查官方'}]);
   if(info('transport',sel))add('機票、住宿與預約',p.files.filter(x=>['hotel','flight','event','ticket','table','ride'].includes(x.type)).slice().sort(T.compare).map(x=>({
     stamp:line(J.fileMenu(x.type)[0],x.status),title:x.n,text:[line(x.d,x.t,x.from,x.fromZone),line(x.end,x.arrive,x.to,x.toZone),addr&&line(x.address,x.note)].filter(Boolean).join('\n')

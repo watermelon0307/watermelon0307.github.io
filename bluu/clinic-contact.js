@@ -21,15 +21,15 @@
  };
  const searchRows=(q,k='',country='')=>{
     if(Vault.locked('visit'))return '';
-    const terms=q.split(/\s+/u).map(A.norm).filter(Boolean);
+    const terms=q.split(/\s+/u).filter(Boolean).map(raw=>[A.norm(raw),W.country(raw)]);
     const found=D.byTags('醫療聯絡簿','緊急聯絡人').filter(x=>{
-       if(k&&x.tag!==k||country&&country!==(x.country||W.names[cOf(x)]))return false;
-       const hay=[x.country,W.names[cOf(x)],x.value,x.place,x.doctor,x.department,x.phone,x.address,x.facility,x.relation].filter(Boolean).map(A.norm);
-       return terms.every(t=>hay.some(s=>s.includes(t)))
+       if(k&&x.tag!==k||country&&W.regionName(country)!==(W.names[cOf(x)]||x.country))return false;
+       const hay=[x.country,W.names[cOf(x)],...(W.aliases[cOf(x)]||[]),x.value,x.place,x.doctor,x.department,x.phone,x.address,x.facility,x.relation].filter(Boolean).map(A.norm);
+       return terms.every(([t,code])=>code?cOf(x)===code:hay.some(s=>s.includes(t)))
     });
-    return h`<p class="hfCredit" role="status">${found.length?'找到 '+found.length+' 筆'+(found.length>48?'，先列出前 48 筆，請增加關鍵字。':''):'沒有相符的聯絡人。'}</p>
+    return h`<p class="hfCredit" role="status">${found.length?'找到 '+found.length+' 筆'+(found.length>48?'，顯示前 48 筆':''):'沒有相符的聯絡人。'}</p>
      <div class="hfMatches">${found.slice(0,48).map(x=>jump('hfItem:'+x.id,x.tag==='緊急聯絡人'?'safePin':'book',x.value,
-       BluuHome.text(x.country,x.place!==x.value?x.place:'',x.department,x.doctor,x.phone,x.relation)))}</div>`
+       BluuHome.text(W.regionName(x.country),x.place!==x.value?x.place:'',x.department,x.doctor,x.phone,x.relation)))}</div>`
  };
  ACTS.hfContactSearch=()=>D.guard(()=>{
     const type=D.state.contacts,r=D.state.region;
@@ -72,7 +72,7 @@
       if(!tel(x.phone))throw Error('請核對院所電話後再建立名片。');
       lines.push('TEL;TYPE=WORK,VOICE:'+plain(x.phone))
     }
-    if(has('address')||has('country'))lines.push('ADR;TYPE=WORK:;;'+(has('address')?esc(x.address):'')+';;;;'+(has('country')?esc(x.country):''));
+    if(has('address')||has('country'))lines.push('ADR;TYPE=WORK:;;'+(has('address')?esc(x.address):'')+';;;;'+(has('country')?esc(W.regionName(x.country)):''));
     lines.push('END:VCARD');
     return lines.map(fold).join('\r\n')+'\r\n'
  }
@@ -83,7 +83,7 @@
     form('下載院所聯絡名片',()=>h`
       ${quiet('名片未加密，通訊錄可能跨裝置同步','lock')}
       ${input('cardTitle','名片名稱',x.place||'','text',{req:true,maxlength:220,ph:'院所或醫師名稱'})}
-      <div class="hfCardPick">${keys.map(([k,l])=>check('cardKeys',l+'　'+x[k],false,k))}</div>
+      <div class="hfCardPick">${keys.map(([k,l])=>check('cardKeys',l+'　'+(k==='country'?W.regionName(x[k]):x[k]),false,k))}</div>
       ${x.phone&&!tel(x.phone)?quiet('電話含分機或多組號碼，已略過'):''}
       ${quiet('請核對勾選欄位，不含病歷或附件') }`,
       (v,f,o)=>{

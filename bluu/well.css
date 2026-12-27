@@ -33,7 +33,7 @@
 .envMeasures small{font-size:.82rem;margin-bottom:4px;color:#4a667f}
 .envChips{display:flex;max-width:100%;overflow:auto;gap:6px;margin:0 0 10px}
 .envChips .chip{flex:0 0 auto}
-.envChart{width:100%;font-size:11px;fill:#52697d;max-height:220px}
+.envChart{width:100%;font-size:.6875rem;fill:#52697d;max-height:220px}
 .envSeries h2{margin:10px 0 4px}
 .envSeries>small{font-size:.87rem;color:#446380}
 .envPrep{display:grid;gap:9px;margin:0 0 14px}

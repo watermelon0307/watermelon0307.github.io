@@ -39,7 +39,7 @@
    show('');
    return new Promise(done=>{
    let started=false;
-   ask2('儲存離線素材','下載布嚕的食材、場景圖片和音景，另需約 30 MB。建議在 Wi-Fi 下使用。','下載',async()=>{
+   ask2('儲存離線素材','圖片和音景最多約 20 MB','下載',async()=>{
      started=true;
      show('準備離線素材…');
      let port,timer;
@@ -55,12 +55,12 @@
            reset();
            if(data.done)return resolve();
            if(data.failed)return reject(Error('offline'));
-           show('儲存離線素材 · '+data.index+' / '+data.total);
+           show('下載中 '+data.index+' / '+data.total);
          };
          reg.active.postMessage({type:'bluu:save-static'},[channel.port2]);
        });
        show('已儲存離線素材');
-     }catch{show('素材還沒準備好，請連線後再試。')}
+     }catch{show('請連線後再試')}
      finally{clearTimeout(timer);port?.close();done()}
    });
    Sheet.top().onClose=()=>queueMicrotask(()=>{if(!started)done()});

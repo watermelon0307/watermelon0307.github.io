@@ -63,13 +63,13 @@
  const hero=()=>{
     const items=products(),n=dates().filter(d=>d.left<=d.span).length;
     return h`<button class="skHero" data-a="${route('shelf')}">
-       <div><small>MY VANITY</small><h2>我的梳妝台</h2>
-        <p>${items.length?items.length+' 件用品'+(n?' · '+n+' 項期限提醒':''):'把每天用的瓶瓶罐罐放在一起。'}</p>
-        <span>進入 3D 梳妝台 ${ic('right')}</span></div>
+       <div><h2>3D 梳妝台</h2>
+        <p>${items.length?items.length+' 件用品'+(n?' · '+n+' 項期限提醒':''):'整理日常保養品'}</p>
+        <span>去看看 ${ic('right')}</span></div>
        <aside aria-hidden="true">${['toner','jar','dropper'].map(key=>img('hm_'+key))}</aside>
      </button>`
  };
- const privacy=()=>jump('skPrivacy','safePin','相片與隱私',Vault.locked('skin')?'肌膚日記已上鎖':Vault.has('skin')?'肌膚日記已解鎖':'可替這區的紀錄與相片設定獨立密碼');
+ const privacy=()=>jump('skPrivacy','safePin','相片與隱私',Vault.locked('skin')?'肌膚日記已上鎖':Vault.has('skin')?'肌膚日記已解鎖':'可用密碼保護紀錄和相片');
  const basics=[
     ['洗臉時怎麼做比較舒服？','微溫水輕洗，乾淨毛巾輕拍，避免搓揉','https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101'],
     ['用品需要很多種嗎？','先用熟悉的清潔、保濕和防護用品','https://www.aad.org/public/everyday-care/skin-care-basics/care/skin-care-budget'],

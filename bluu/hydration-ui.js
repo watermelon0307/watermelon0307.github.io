@@ -91,7 +91,7 @@
       ${U.tabs([['day','今天'],['month','日曆'],['report','飲品回顧']],s.v,'hyTab')}
       ${s.v==='month'?calendar(a,s):s.v==='report'?report(a,s):todayView(a.filter(x=>x.d===today()),s)}
       <footer>${jump('remindNew:water','bell','自訂提醒','設定時間與重複日期')}
-        ${jump('deviceData','download','匯入裝置紀錄','Apple 健康 XML、CSV')}
+        ${jump('deviceData','download','匯入裝置紀錄','Apple XML、CSV')}
         ${jump('statKind:water','pulse','健康報告','比較不同期間的紀錄')}</footer>
     </section>`
  };

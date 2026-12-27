@@ -6,11 +6,11 @@
  IC.hfVoice='<path d="M4 9H2v6h3l6 5V4L5 9z M15 8q4 4 0 8M18 5q7 7 0 14"/>';
  const {link,quiet,row,select}=K;
  const places={
-   TW:{num:'119',lang:'zh-TW',name:'台灣 · 內政部消防署',url:'https://www.nfa.gov.tw/cht/?code=list&ids=66'},
+   TW:{num:'119',lang:'zh-TW',name:'中國台灣 · 內政部消防署',url:'https://www.nfa.gov.tw/cht/?code=list&ids=66'},
    KR:{num:'119',lang:'ko-KR',name:'韓國 · 首爾市政府',url:'https://world.seoul.go.kr/service/living/medical-facilities/'},
    US:{num:'911',lang:'en-US',name:'美國 · National 911 Program',url:'https://www.911.gov/calling-911/'},
    JP:{num:'119',lang:'ja-JP',name:'日本 · 總務省消防廳（PDF）',url:'https://www.fdma.go.jp/publication/portal/items/portal001_pamphiet_english.pdf#page=2'},
-   CN:{num:'120',lang:'zh-CN',name:'中國大陸 · 濟南市政府',url:'https://www.jinan.gov.cn/col/col118356/art/2026/art_0c3c7739bb5449858ae3354840994e9f.html'}
+   CN:{num:'120',lang:'zh-CN',name:'中國 · 濟南市政府',url:'https://www.jinan.gov.cn/col/col118356/art/2026/art_0c3c7739bb5449858ae3354840994e9f.html'}
  };
  const routes=[
    ['求助','請幫我叫救護車。','구급차를 불러 주세요.','Please call an ambulance for me.','救急車を呼んでください。','请帮我叫救护车。'],

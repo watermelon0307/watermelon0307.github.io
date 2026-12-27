@@ -9,48 +9,48 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
 .petTop,.petCamera,.petPanel,.petExtras,.petPills,.petTabs,.petStatus,.petTips,.petSig{display:flex;align-items:center}
 .petTop,.petCamera,.petGuide{position:absolute;z-index:2;pointer-events:none}
 .petTop{inset:calc(env(safe-area-inset-top) + 13px) 16px auto;justify-content:space-between}
-.petTop button,.petCamera button,.petPanel button{min-height:40px;gap:5px;justify-content:center;font-weight:700;align-items:center;border:0;box-shadow:none;flex-direction:row;pointer-events:auto;font-size:14px}
+.petTop button,.petCamera button,.petPanel button{min-height:40px;gap:5px;justify-content:center;font-weight:700;align-items:center;border:0;box-shadow:none;flex-direction:row;pointer-events:auto;font-size:.875rem}
 .petTop button,.petCamera button{display:flex;background:#ffffffce;color:#42678e;border-radius:18px;padding:7px 13px;backdrop-filter:blur(14px)}
 .petTop button.petCircle,.petCamera button.petCircle{width:40px;padding:0;min-width:40px;border-radius:50%}
 .petTop svg,.petCamera svg,.petPanel svg{width:19px;height:19px;flex:none}
-.petSig{gap:7px;font-size:11px;letter-spacing:.15em;font-weight:800;color:#537399;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.petSig{gap:7px;font-size:.6875rem;letter-spacing:.15em;font-weight:800;color:#537399;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
 .petSig i{width:8px;height:8px;background:#79acdf;border:2px solid white;border-radius:50%}
 .petCamera{bottom:24px;left:50%;transform:translateX(-50%);gap:6px}
-.petCamera button{font-size:13px;min-height:36px}
+.petCamera button{font-size:.8125rem;min-height:36px}
 .petCamera button.petCircle{width:36px;min-width:36px}
-.petGuide{display:none;bottom:27px;right:24px;font-size:13px;color:#567799}
+.petGuide{display:none;bottom:27px;right:24px;font-size:.8125rem;color:#567799}
 .petPanel{padding:20px clamp(16px,5vw,32px) 16px;margin:-10px auto 0;background:linear-gradient(180deg,#fff 0%,#fafdff 67%,#edf5fc 95%);border-radius:28px 28px 0 0;flex-direction:column;align-items:stretch;gap:16px}
 .petStatus{position:relative;gap:11px;min-height:60px}
 .petStatus>.mark{width:50px;height:50px;flex:none;background:linear-gradient(145deg,#b5daf8,#78afe0);color:#fff;display:grid;place-items:center;border-radius:19px;box-shadow:inset 0 2px 1px #ffffff59,0 7px 16px #588dcc24;transform:rotate(-7deg)}
 .petStatus>.mark svg{width:27px;height:27px;fill:#ffffff4d}
 .petPanel h1{line-height:1.3;text-wrap:balance;font-size:clamp(21px,5.7vw,30px);letter-spacing:.01em;margin:3px 0 0;color:#2d475f}
-.petStatus small{color:var(--dim);font-size:12px;display:block;line-height:1.46}
+.petStatus small{color:var(--dim);font-size:.75rem;display:block;line-height:1.46}
 .petCaption{flex:1;min-width:0}
 .petStatus i{font-style:normal}
-#petCount:not([hidden]){position:absolute;right:0;top:-15px;color:#356898;font-weight:800;font-size:13px}
+#petCount:not([hidden]){position:absolute;right:0;top:-15px;color:#356898;font-weight:800;font-size:.8125rem}
 .petPanel button.petAgain{display:inline-flex;white-space:nowrap;padding:10px 15px;color:#fff;border-radius:17px;background:#5186b9;box-shadow:0 6px 15px #5286b921;min-height:44px}
 .petTabs{justify-content:space-between;gap:3px;background:#eaf3fb;border-radius:18px;padding:4px}
 .petPanel .petTabs button{background:transparent;flex:1;color:#607e9d;min-height:36px;padding:4px;border-radius:14px;transition:background .2s,box-shadow .2s;color:#516e8b}
 .petPanel .petTabs [aria-pressed=true]{color:#416f9c;background:#fff;box-shadow:0 3px 10px #3b5b900e}
 .petPills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;align-items:stretch}
-.petPanel .petPills button{padding:4px 1px;font-size:14px;line-height:1.3;color:#496481;background:#eef5fc;min-width:0;min-height:43px;border-radius:15px;letter-spacing:0}
+.petPanel .petPills button{padding:4px 1px;font-size:.875rem;line-height:1.3;color:#496481;background:#eef5fc;min-width:0;min-height:43px;border-radius:15px;letter-spacing:0}
 .petPanel .petPills button[aria-pressed=true]{background:#d7eafe;box-shadow:inset 0 0 0 1.5px #8bbde8;color:#2b5a85}
 .petExtras{gap:6px;justify-content:space-between}
-.petPanel .petExtras button{display:flex;padding:0 2px;background:none;font-size:13px;color:#4b749e}
+.petPanel .petExtras button{display:flex;padding:0 2px;background:none;font-size:.8125rem;color:#4b749e}
 .petPanel .petExtras button.petStop{color:#775a5f}
-.petTips{gap:10px;margin:0 0 4px;color:var(--dim);font-size:13px;line-height:1.65}
+.petTips{gap:10px;margin:0 0 4px;color:var(--dim);font-size:.8125rem;line-height:1.65}
 .petTips svg{color:#ec8698;fill:#ffdce4}
-.petManual p{font-size:15px;line-height:1.8;margin:7px 0 18px}
+.petManual p{font-size:.9375rem;line-height:1.8;margin:7px 0 18px}
 .touchFx{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden;contain:strict;user-select:none}
 .touchFx span{display:block;position:absolute;will-change:transform;opacity:0;font-weight:800;color:#fff2bb;font-size:clamp(22px,4.1svh,33px);filter:drop-shadow(0 2px 2px #6173a138);line-height:1;-webkit-text-stroke:1px #fff8}
 .touchFx .pt-heart,.touchFx .pt-flower{color:#f58da8;-webkit-text-stroke:2px #ff91b2}
 .touchFx .pt-note,.touchFx .pt-z,.touchFx .pt-paw,.touchFx .pt-query,.touchFx .pt-drop{color:#427dba;-webkit-text-stroke:1px #ffffffe6}
 .touchFx .pt-bubble,.touchFx .pt-cloud{color:#fff}
 @media(max-width:380px){
- .petPanel{gap:12px;padding-inline:14px}.petPanel .petAgain svg,.petSig i{display:none}.petTop{inset-inline:10px}.petSig{font-size:10px}
- .petStatus>.mark{width:42px;height:42px}.petPanel .petPills button,.petPanel .petExtras button{font-size:12px}.petPanel .petExtras button{gap:3px}.petExtras svg{width:15px}.petPills{gap:5px}.petPanel button.petAgain{padding:9px}.petCamera{bottom:15px}
+ .petPanel{gap:12px;padding-inline:14px}.petPanel .petAgain svg,.petSig i{display:none}.petTop{inset-inline:10px}.petSig{font-size:.625rem}
+ .petStatus>.mark{width:42px;height:42px}.petPanel .petPills button,.petPanel .petExtras button{font-size:.75rem}.petPanel .petExtras button{gap:3px}.petExtras svg{width:15px}.petPills{gap:5px}.petPanel button.petAgain{padding:9px}.petCamera{bottom:15px}
 }
-@media(min-width:690px) and (min-height:760px){.petPanel{gap:22px}.petPanel .petPills button{min-height:52px;font-size:16px}.petPanel .petExtras button{font-size:15px}.petGuide{display:block}.petCamera{left:24px;transform:none}}
+@media(min-width:690px) and (min-height:760px){.petPanel{gap:22px}.petPanel .petPills button{min-height:52px;font-size:1rem}.petPanel .petExtras button{font-size:.9375rem}.petGuide{display:block}.petCamera{left:24px;transform:none}}
 @media(min-width:940px),(min-width:740px) and (max-height:730px){
  body[data-tab=house][data-sub=touch] #layout{grid-template:minmax(520px,calc(100dvh - 116px)) / minmax(0,1.5fr) minmax(332px,1fr);gap:clamp(15px,2vw,32px);padding:20px clamp(16px,2vw,32px) 100px}
  body[data-tab=house][data-sub=touch]:not(.full) #stage{border-radius:30px}
@@ -78,7 +78,7 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
  body[data-tab=house][data-sub=touch] #layout{grid-template-rows:clamp(295px,calc(100svh - 406px),63svh) auto;padding-bottom:var(--nav)}
 }
 .petPoseOptions{display:flex;align-items:center;justify-content:center;gap:10px}
-.petPanel .petPoseOptions button{display:flex;border-radius:14px;padding:5px 12px;color:#527698;background:#fff;border:1px solid #dceafa;min-height:36px;font-size:13px}
+.petPanel .petPoseOptions button{display:flex;border-radius:14px;padding:5px 12px;color:#527698;background:#fff;border:1px solid #dceafa;min-height:36px;font-size:.8125rem}
 .petPanel .petPoseOptions [aria-pressed=true]{background:#6b98c7;color:white;border-color:#6b98c7}
 @media(min-width:940px),(min-width:740px) and (max-height:730px){
  #petChips{min-height:0}
@@ -92,28 +92,28 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
 .petCamera .petLens{font-weight:750;color:#376696;padding-inline:12px}
 .petCamera .petLens[aria-pressed=true]{background:#527eb2;color:white}
 .petFilm{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:3}
-.petFilm button{display:flex;align-items:center;justify-content:center;pointer-events:auto;width:41px;height:41px;font:700 13px system-ui;color:#325978;background:#fffc;border:1px solid #fff8;box-shadow:0 3px 14px #42578312;border-radius:50%;backdrop-filter:blur(14px)}
+.petFilm button{display:flex;align-items:center;justify-content:center;pointer-events:auto;width:41px;height:41px;font:700 .8125rem system-ui;color:#325978;background:#fffc;border:1px solid #fff8;box-shadow:0 3px 14px #42578312;border-radius:50%;backdrop-filter:blur(14px)}
 .petFilm button[aria-pressed=true]{background:#547fad;color:#fff}
 .petFilm .i{width:20px;height:20px}
 .petVariants{display:flex;gap:7px;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:1px 0 4px}
 .petVariants::-webkit-scrollbar{display:none}
-.petPanel .petVariants button{flex-shrink:0;background:#fff4d9;color:#775929;border-radius:18px;padding:8px 13px;font-weight:650;min-height:36px;font-size:13px}
+.petPanel .petVariants button{flex-shrink:0;background:#fff4d9;color:#775929;border-radius:18px;padding:8px 13px;font-weight:650;min-height:36px;font-size:.8125rem}
 .petPanel .petVariants button[aria-pressed=true]{background:#ffdfa0;color:#65450e;box-shadow:inset 0 0 0 1.5px #e5b66a}
 #petVariants{max-width:100%;min-width:0}
 #petVariants[hidden]{display:none}
-.petCloseUp #petZoomLabel{font-size:14px;letter-spacing:.06em;background:#fff9;padding:5px 13px;border-radius:20px;color:#37618a}
+.petCloseUp #petZoomLabel{font-size:.875rem;letter-spacing:.06em;background:#fff9;padding:5px 13px;border-radius:20px;color:#37618a}
 .petCloseUp .petGuide{display:none}
 @media(max-width:850px){.petGuide{display:none}}
 @media(max-width:520px){
  .petFilm{right:9px;gap:7px}
- .petFilm button{font-size:12px;height:37px;width:37px}
+ .petFilm button{font-size:.75rem;height:37px;width:37px}
  .petCamera .petLens{padding-inline:10px}
  .petPanel .petVariants button{padding:6px 10px}
 }
 @media(max-width:359px){
  .petCamera{gap:4px}
  .petCamera button:not(.petCircle){padding-inline:8px}
- .petPanel .petVariants button{font-size:12px}
+ .petPanel .petVariants button{font-size:.75rem}
 }
 @media(min-width:980px){
  .petVariants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -124,14 +124,14 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
 
 .petTop .petSig button.petSwap{width:38px;min-width:38px;min-height:38px;height:38px;border-radius:50%;background:#5886b5;color:white;margin:-5px -11px -5px 0;padding:0}
 .petTop .petSig button[hidden]{display:none}
-@media(max-width:359px){.petCloseUp #petZoomLabel{font-size:12px;padding-inline:8px;gap:3px}.petTop .petSig button.petSwap{margin-right:-7px;min-width:35px;width:35px}}
+@media(max-width:359px){.petCloseUp #petZoomLabel{font-size:.75rem;padding-inline:8px;gap:3px}.petTop .petSig button.petSwap{margin-right:-7px;min-width:35px;width:35px}}
 
 
 /* 觸摸圖鑑 */
-.petTop .petReactionBook{font-size:14px;letter-spacing:.015em;color:#356895;gap:6px}
+.petTop .petReactionBook{font-size:.875rem;letter-spacing:.015em;color:#356895;gap:6px}
 .petTop .petReactionBook>svg{width:18px;height:18px}
-.takeEntry{display:flex;align-items:center;justify-content:flex-start;width:100%;font-weight:750;font-size:16px;gap:10px;padding:14px 18px;border-radius:21px;margin:10px 0 14px;background:linear-gradient(112deg,#d4e9fc,#eee7fd);color:#3f658a}
-.takeEntry span{margin-left:auto;font-size:13px;font-weight:550;color:#51658b}
+.takeEntry{display:flex;align-items:center;justify-content:flex-start;width:100%;font-weight:750;font-size:1rem;gap:10px;padding:14px 18px;border-radius:21px;margin:10px 0 14px;background:linear-gradient(112deg,#d4e9fc,#eee7fd);color:#3f658a}
+.takeEntry span{margin-left:auto;font-size:.8125rem;font-weight:550;color:#51658b}
 .takeEntry svg{width:19px;height:19px}
 .reactionBook{color:#344b63;--soft-blue:#e2edf8;--book-ink:#38648e;padding:0 0 16px}
 .reactionBook button{font:inherit;color:inherit;text-align:center;justify-content:center}
@@ -141,16 +141,16 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
 }
 .reactionInfo,.reaHeading,.takeBar{justify-content:space-between}
 .reactionInfo{margin:0 0 13px;color:#54708d}
-.reactionInfo>span{font-size:12px;letter-spacing:.125em;font-weight:800}
-.reactionInfo small{font-size:13px}
+.reactionInfo>span{font-size:.75rem;letter-spacing:.125em;font-weight:800}
+.reactionInfo small{font-size:.8125rem}
 .reactionFind{background:#edf3f9;min-height:46px;padding:0 13px;border-radius:16px;color:#587996}
 .reactionFind:focus-within{box-shadow:0 0 0 2px #8cb8e5}
-.reactionFind input{min-width:0;width:100%;min-height:44px;font:inherit;font-size:16px;color:inherit;border:none;background:none;box-shadow:none;outline:0}
-.reactionFind input::placeholder{font-size:14px;color:#64798f}
+.reactionFind input{min-width:0;width:100%;min-height:44px;font:inherit;font-size:1rem;color:inherit;border:none;background:none;box-shadow:none;outline:0}
+.reactionFind input::placeholder{font-size:.875rem;color:#64798f}
 .reaFilters{gap:4px;margin:10px 0 0}
-.reactionBook .reaFilters button{font-weight:680;font-size:14px;flex:1;background:#f0f5fa;border-radius:16px;padding:4px 2px;min-height:40px;white-space:nowrap;color:#52708c}
+.reactionBook .reaFilters button{font-weight:680;font-size:.875rem;flex:1;background:#f0f5fa;border-radius:16px;padding:4px 2px;min-height:40px;white-space:nowrap;color:#52708c}
 .reactionBook .reaFilters [aria-pressed=true]{color:#2e587f;background:#d0e6fb}
-.reaHeading{margin:9px 0 11px;font-size:14px;color:#53708e}
+.reaHeading{margin:9px 0 11px;font-size:.875rem;color:#53708e}
 .reactionBook .reaHeading button{border-radius:17px;padding:8px 14px;color:white;background:#5484b3;font-weight:650;min-height:40px;white-space:nowrap}
 .reaHeading svg{width:17px;height:17px}
 .reaGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 10px}
@@ -158,52 +158,52 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
 .reaGrid .sampleTake{display:block;text-align:left;width:100%;padding:0}
 .reaGrid img{display:block;aspect-ratio:1;width:100%;object-fit:cover;background:linear-gradient(143deg,#ddebf9,#d0e3f5);border-radius:19px}
 .reaGrid small,.reaGrid b{display:block;margin:0 2px}
-.reaGrid small{font-size:11px;letter-spacing:.012em;margin-top:7px;line-height:1.35;color:#60748b}
-.reaGrid b{font-size:15px;font-weight:690;margin-top:3px;line-height:1.3;color:#304e6a}
+.reaGrid small{font-size:.6875rem;letter-spacing:.012em;margin-top:7px;line-height:1.35;color:#60748b}
+.reaGrid b{font-size:.9375rem;font-weight:690;margin-top:3px;line-height:1.3;color:#304e6a}
 .reaGrid [aria-pressed]{position:absolute;right:3px;top:3px;border-radius:50%;padding:6px;min-height:34px;width:34px;background:#ffffffcb;color:#4d698d;box-shadow:0 3px 12px #37527c0a}
 .reaGrid [aria-pressed=true],.petPanel .takeBar [data-a^="reactionLike"][aria-pressed=true]{color:#d15e79}
 .reaGrid [aria-pressed=true] svg,.petPanel .takeBar [data-a^="reactionLike"][aria-pressed=true] svg{fill:currentColor;animation:takeBeat .30s ease-out}
 @keyframes takeBeat{0%{scale:.84}55%{scale:1.23}100%{scale:1}}
-.reactionBook .moreReactions,.reactionBook .reaEmpty button{display:flex;justify-content:center;align-items:center;width:100%;margin:20px auto 0;border-radius:17px;min-height:43px;color:#3d648b;font-size:15px;padding:12px;background:var(--soft-blue)}
+.reactionBook .moreReactions,.reactionBook .reaEmpty button{display:flex;justify-content:center;align-items:center;width:100%;margin:20px auto 0;border-radius:17px;min-height:43px;color:#3d648b;font-size:.9375rem;padding:12px;background:var(--soft-blue)}
 .reaEmpty{text-align:center;padding:28px 8px 12px;line-height:1.6}
 .reaEmpty svg{display:block;width:40px;height:40px;margin:0 auto 8px;color:#7ea9d0}
-.reaEmpty p{margin:7px 0;font-size:14px}
+.reaEmpty p{margin:7px 0;font-size:.875rem}
 .takeBar[hidden]{display:none}
 .takeBar{margin:7px 0 8px;gap:4px;color:#395f86;background:#eef5fc;border-radius:16px;padding:3px 6px}
 .takeControls{gap:1px;min-width:0}
 .petPanel .takeBar button{background:none;border-radius:14px;color:#3f658d;padding:4px 7px;min-height:38px;min-width:36px;font-weight:700}
-.petPanel .takeBar .takeTitle{font-size:13px;gap:4px;line-height:1.15}
-.petPanel .takeBar small{font-size:12px;color:#527598;font-weight:600;margin-left:4px}
+.petPanel .takeBar .takeTitle{font-size:.8125rem;gap:4px;line-height:1.15}
+.petPanel .takeBar small{font-size:.75rem;color:#527598;font-weight:600;margin-left:4px}
 .petPanel .takeBar .takeTitle svg{width:18px}
 .petPanel .takeBar [data-a="reactionPause"]{background:white;color:#487aae}
 .petPanel .takeBar [data-a="reactionLoop"][aria-pressed=true]{background:#cbe3fa;color:#2d537e}
 .petPanel.playingTake .petTips{display:none}
 @media(max-width:410px){
  .reaGrid{gap:15px 8px}
- .reaGrid b{font-size:14px}
+ .reaGrid b{font-size:.875rem}
  .reaGrid img{border-radius:16px}
  .reaGrid [aria-pressed]{min-height:31px;width:31px;padding:5px}
  .reaGrid [aria-pressed] svg{width:16px;height:16px}
- .reaGrid small{font-size:10px}
+ .reaGrid small{font-size:.625rem}
  .petPanel .takeBar .takeTitle{flex-wrap:wrap;min-width:58px;gap:3px;padding-inline:2px}
- .petPanel .takeBar .takeTitle small{display:block;font-size:11px;margin-left:2px}
+ .petPanel .takeBar .takeTitle small{display:block;font-size:.6875rem;margin-left:2px}
 }
 @media(max-width:367px){
- .petTop .petReactionBook{font-size:13px;padding:6px 9px}
+ .petTop .petReactionBook{font-size:.8125rem;padding:6px 9px}
  .petPanel .takeBar{padding:2px 3px}
  .petPanel .takeBar .takeTitle{width:55px;min-width:50px}
  .petPanel .takeBar button{min-width:31px;padding:2px 5px}
  .petPanel .takeBar svg{width:17px;height:17px}
- .reactionBook .reaFilters button{font-size:13px}
- .reaHeading{font-size:12px;gap:3px}
- .reaHeading button{font-size:13px}
+ .reactionBook .reaFilters button{font-size:.8125rem}
+ .reaHeading{font-size:.75rem;gap:3px}
+ .reaHeading button{font-size:.8125rem}
  .reaGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(min-width:700px){.reaGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:900px){.petPanel .takeBar button{min-width:40px;min-height:40px}}
 
 
-.petPanel #petInstruction:not([hidden]){display:flex;align-items:center;justify-content:center;margin:-1px 0 9px;color:#496483;font-size:14px;font-weight:700;letter-spacing:.025em}
+.petPanel #petInstruction:not([hidden]){display:flex;align-items:center;justify-content:center;margin:-1px 0 9px;color:#496483;font-size:.875rem;font-weight:700;letter-spacing:.025em}
 #petInstruction::before,#petInstruction::after{content:'';height:1px;width:21px;background:#ccdfef;margin:0 9px}
 
 
@@ -212,13 +212,13 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
 .instantFitting{color:#344c68}
 .fitCurrent{flex-wrap:wrap;margin-top:4px}
 .fitCurrent>div{display:grid;gap:3px;flex:1;min-width:96px}
-.fitCurrent small{font-size:12px;color:#59799c}
-.fitCurrent b{font-size:17px}
-.fitCurrent button{font-size:14px;padding:8px 12px;min-height:40px}
+.fitCurrent small{font-size:.75rem;color:#59799c}
+.fitCurrent b{font-size:1.0625rem}
+.fitCurrent button{font-size:.875rem;padding:8px 12px;min-height:40px}
 .petFitPicker{width:100%;padding:4px;border-radius:18px;background:#e3eff9;margin-top:18px}
-.petFitPicker button{flex:1;height:39px;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#557391;font-size:15px;font-weight:700}
+.petFitPicker button{flex:1;height:39px;border-radius:15px;display:flex;align-items:center;justify-content:center;color:#557391;font-size:.9375rem;font-weight:700}
 .petFitPicker button[aria-pressed=true]{background:white;color:#346598;box-shadow:0 3px 6px #27496412}
-.instantFitting p{font-size:13px;line-height:1.6;color:#5a7591;margin:11px 2px 14px}
+.instantFitting p{font-size:.8125rem;line-height:1.6;color:#5a7591;margin:11px 2px 14px}
 .petFitGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px;padding-bottom:8px}
 .petFitGrid button{display:grid;gap:6px;align-content:start;font-weight:700;color:inherit;text-align:center;min-width:0}
 .petFitGrid span{display:block;position:relative;aspect-ratio:1;border-radius:20px;background:var(--swatch);box-shadow:inset 0 36px 42px #fff2;overflow:hidden}
@@ -226,14 +226,14 @@ body[data-tab=house][data-sub=touch] #stage :is(.brand,.hud,#bubble){display:non
 .petFitGrid img{width:100%;height:100%;object-fit:contain;padding:6px}
 .petFitGrid svg{position:absolute;width:24px;height:24px;right:4px;bottom:4px;padding:4px;background:#598cc1;color:#fff;border-radius:50%}
 .petFitGrid [aria-pressed=false] svg{display:none}
-.petFitGrid b{font-size:14px;line-height:1.35}
+.petFitGrid b{font-size:.875rem;line-height:1.35}
 @media(min-width:650px){.petFitGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:359px){
  .petTop .petTools{gap:3px}
  .petTop .petTools button.petCircle{min-width:35px;height:36px;width:35px;min-height:36px}
- .petTop .petReturn{font-size:13px;padding:5px 9px}
- .petTop .petSig#petZoomLabel{font-size:12px;gap:3px;padding:5px 9px}
- .petFitGrid b,.fitCurrent button{font-size:12px}
+ .petTop .petReturn{font-size:.8125rem;padding:5px 9px}
+ .petTop .petSig#petZoomLabel{font-size:.75rem;gap:3px;padding:5px 9px}
+ .petFitGrid b,.fitCurrent button{font-size:.75rem}
  .fitCurrent button{padding-inline:9px}
  .petFitGrid{gap:12px 6px}
  .petFitGrid span{border-radius:17px}

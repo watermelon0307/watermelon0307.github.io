@@ -18,7 +18,7 @@ const BluuCare=window.BluuCare=(()=>{
  const find=(k,id)=>{const x=Vault.plain(DB.get('care',id));return x?.kind===k?x:null};
  const gate=(k,privacy=true)=>Vault.locked(k)?jump('pass:open:'+k,'lock','輸入密碼查看'+JOURNALS[k][0]):
      Vault.has(k)?jump('relock:'+k,'lock','立即上鎖','切到背景時也會自動鎖定'):
-     privacy?jump('pass:set:'+k,'safePin','設定'+JOURNALS[k][0]+'密碼','開啟後一起保護這區的文字紀錄及附件'):'';
+     privacy?jump('pass:set:'+k,'safePin','設定'+JOURNALS[k][0]+'密碼','保護紀錄與附件'):'';
  const summary=(x,limit=150)=>[x.value,CareViews.extra(x),x.note].filter(Boolean).join(' · ').slice(0,limit);
  const dt=(x={},opt={})=>group(input('d',opt.dayLabel||'日期',x.d||today(),'date',{req:true,max:opt.allowFuture?null:today()}),
     input('t',opt.timeLabel||'時間',x.t||nowHM(),'time',{req:true}));

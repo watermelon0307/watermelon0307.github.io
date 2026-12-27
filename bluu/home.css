@@ -21,13 +21,13 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
  border-radius:21px;display:inline-flex;align-items:center;justify-content:center;min-width:35px;height:35px;padding:0
 }
 .hmOverlay button svg.i{width:17px;height:17px}
-.hmOverlay .hmDoor{font-size:13px;padding:0 12px;font-weight:650}
-.hmOverlay .hmSheet{position:absolute;bottom:8px;right:10px;font-size:13px}
+.hmOverlay .hmDoor{font-size:.8125rem;padding:0 12px;font-weight:650}
+.hmOverlay .hmSheet{position:absolute;bottom:8px;right:10px;font-size:.8125rem}
 .hmOverlay .hmSheet button{background:none;box-shadow:none}
 .hmPage{width:100%;min-width:0;overflow-wrap:anywhere;color:var(--hm-ink,#354e69)}
 .hmPage h1,.hmPage h2{margin:0;line-height:1.34;font-family:var(--round,inherit)}
 .hmPage h1{font-size:clamp(23px,6.15vw,30px);letter-spacing:.02em}
-.hmPage .rowHead h2{font-size:18px}
+.hmPage .rowHead h2{font-size:1.125rem}
 .hmTitle,.hmPickerTop,.hmActions,.hmInBox,.hmMonth,.hmFocus button,.hmPager,.hmFit{
  display:flex;align-items:center;gap:8px;min-width:0;max-width:100%
 }
@@ -39,7 +39,7 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
 .hmMenu{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:12px 0 15px;gap:4px}
 .hmMenu button{
  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:6px 0 7px;border-radius:17px;
- font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--hm-ink,#425c71);background:transparent;transition:background-color 200ms
+ font-size:.8125rem;font-weight:600;letter-spacing:.02em;color:var(--hm-ink,#425c71);background:transparent;transition:background-color 200ms
 }
 .hmMenu button img{width:clamp(29px,8vw,39px);height:clamp(29px,8vw,39px);object-fit:contain;filter:drop-shadow(1px 4px 3px #6b655920)}
 .hmMenu button[aria-pressed=true]{background:#fffdfa;box-shadow:0 4px 14px -5px #6b81912b;color:var(--hm-em,#417099)}
@@ -48,20 +48,20 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
  margin:14px 0 12px;padding:4px 6px 4px 15px;color:#6783a4;box-shadow:0 3px 13px #748fa60d
 }
 .hmFind>svg.i{width:20px;height:20px;flex:none}
-.hmFind input{background:transparent;border:none;color:#314e68;font:inherit;font-size:16px;min-width:0;width:100%;flex:1}
-.hmFind input::placeholder{color:#72869a;font-size:14px;opacity:1}
+.hmFind input{background:transparent;border:none;color:#314e68;font:inherit;font-size:1rem;min-width:0;width:100%;flex:1}
+.hmFind input::placeholder{color:#72869a;font-size:.875rem;opacity:1}
 .hmFind button{width:36px;height:36px;flex:none;background:var(--hm-sky,#e4eef7);color:var(--hm-em,#476e94)}
 .hmTabs,.hmRooms{display:flex;align-items:center;gap:5px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .hmRooms{gap:6px;flex:none;flex-wrap:wrap}
 .hmRooms select,.hmRooms button,.hmTabs button{
  max-width:100%;white-space:nowrap;flex:none;padding:8px 13px;
- border-radius:17px;font-weight:600;font-size:14px;color:var(--hm-em,#416f96);
+ border-radius:17px;font-weight:600;font-size:.875rem;color:var(--hm-em,#416f96);
  background:#e4eff885;border:none;min-height:37px;display:flex;align-items:center;gap:4px
 }
 .hmTabs{padding:2px 0;margin:9px 0 13px}
 .hmTabs button{background:transparent;color:#506b85;transition:background-color 200ms,color 200ms}
 .hmTabs button[aria-pressed=true],.hmRooms select{color:var(--hm-em,#34628e);background:var(--hm-sky,#dbeafa)}
-.hmRooms select{font:inherit;font-size:14px;max-width:132px;text-overflow:ellipsis;min-width:0}
+.hmRooms select{font:inherit;font-size:.875rem;max-width:132px;text-overflow:ellipsis;min-width:0}
 .hmRooms .i,.hmTabs .i{width:16px;height:16px}
 .hmActions,.hmFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
 .hmFilters>.hmTabs{margin:6px 0;min-width:0}
@@ -74,11 +74,11 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
 .hmStack>*+*,.hmEntry+.hmEntry,.hmKV+.hmKV{border-top:1px solid #658db523}
 .hmEntry>svg.i,.hmMain>svg.i,.hmFocus>button>svg.i{color:var(--hm-em,#688aae);width:18px;height:18px;flex:none}
 .hmEntry span,.hmMain span,.hmFocus>button>span,.hmInBox>.hmEntry,.hmPlaces span{flex:1;min-width:0}
-.hmEntry strong,.hmMain b,.hmFocus strong{font-size:16px;display:block;line-height:1.4}
+.hmEntry strong,.hmMain b,.hmFocus strong{font-size:1rem;display:block;line-height:1.4}
 .hmEntry small,.hmMain small,.hmFocus small,.hmPlaces small,.hmBatch small{
- font-size:13px;color:#597188;display:block;line-height:1.5;font-weight:400;margin-top:3px
+ font-size:.8125rem;color:#597188;display:block;line-height:1.5;font-weight:400;margin-top:3px
 }
-.hmEntry em{font:600 13px/1.58 inherit;font-size:12px;line-height:1.4;font-style:normal;color:#517392;background:#e6f1fabf;padding:4px 9px;border-radius:15px;max-width:31%}
+.hmEntry em{font:600 .8125rem/1.58 inherit;font-size:.75rem;line-height:1.4;font-style:normal;color:#517392;background:#e6f1fabf;padding:4px 9px;border-radius:15px;max-width:31%}
 .hmEntry .hmWarn,.hmNegative{background:#ffe8cf;color:#8c5527}
 .hmThumb{display:inline-grid;place-items:center;border-radius:19px;overflow:hidden;background:var(--hm-sky,#e6effa);width:54px;aspect-ratio:1;flex:none}
 .hmThumb img{width:100%;height:100%;object-fit:cover;max-height:54px}
@@ -86,32 +86,32 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
 .hmIcon{width:72px;height:72px;flex:none}
 .hmFocus,.hmMain{background:linear-gradient(131deg,var(--hm-sky,#e0edfa),#fff6e6);border-radius:23px;padding:11px 15px;margin:6px 0 13px}
 .hmMain{padding:16px;gap:16px}
-.hmMain b,.hmFocus b{font-size:19px}
-.hmMain small,.hmFocus small{font-size:14px;color:#446583}
+.hmMain b,.hmFocus b{font-size:1.1875rem}
+.hmMain small,.hmFocus small{font-size:.875rem;color:#446583}
 .hmFocus>button{padding:5px 0}
 .hmFocus .bkRow{margin-bottom:2px;gap:6px}
 .hmFocus .bkRow button{background:#fffef8db}
-.hmPager,.hmMonth{justify-content:center;gap:16px;margin:7px 0 15px;font-size:14px;color:#526e88}
+.hmPager,.hmMonth{justify-content:center;gap:16px;margin:7px 0 15px;font-size:.875rem;color:#526e88}
 .hmPager button,.hmMonth button{background:transparent;font-weight:650;color:inherit}
 .hmPlaces,.hmShots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:18px}
-.hmPlaces button{background:var(--hm-sky,#e3effa);border-radius:17px;display:flex;align-items:center;color:var(--hm-ink,#415f77);text-align:left;padding:10px;gap:9px;font-size:15px;text-wrap:pretty;overflow-wrap:anywhere}
+.hmPlaces button{background:var(--hm-sky,#e3effa);border-radius:17px;display:flex;align-items:center;color:var(--hm-ink,#415f77);text-align:left;padding:10px;gap:9px;font-size:.9375rem;text-wrap:pretty;overflow-wrap:anywhere}
 .hmPlaces button[aria-pressed=true]{background:#fff0cc}
 .hmPlaces b{background:#fff;width:25px;height:25px;border-radius:14px;display:grid;place-items:center;flex:none;color:#447099}
 .hmShots:empty{display:none}
-.hmShots button{border-radius:15px;background:#eef4fb;overflow:hidden;padding:0;font-size:14px;min-width:0}
+.hmShots button{border-radius:15px;background:#eef4fb;overflow:hidden;padding:0;font-size:.875rem;min-width:0}
 .hmShots small{display:block;padding:6px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hmShots img,.hmFullImage img{width:100%;height:clamp(110px,19vh,220px);object-fit:cover;display:block}
 .hmFullImage img{height:auto;max-height:64svh;object-fit:contain;border-radius:17px}
-.hmKV{display:flex;align-items:flex-start;line-height:1.58;justify-content:space-between;gap:11px;padding:10px 0;text-align:left;font-size:15px;overflow-wrap:anywhere;color:#3d5973}
-.hmKV dt{color:#65809b;flex:0 0 min(32%,118px);font-size:14px}
+.hmKV{display:flex;align-items:flex-start;line-height:1.58;justify-content:space-between;gap:11px;padding:10px 0;text-align:left;font-size:.9375rem;overflow-wrap:anywhere;color:#3d5973}
+.hmKV dt{color:#65809b;flex:0 0 min(32%,118px);font-size:.875rem}
 .hmKV dd{margin:0;white-space:pre-line;max-width:100%;min-width:0}
 .hmCollapse{padding:13px 1px 14px;margin:6px 0 12px;border-bottom:1px solid #698cad22;color:#375370;min-width:0;overflow-wrap:anywhere}
-.hmCollapse summary{font-size:16px;font-weight:650;cursor:pointer}
+.hmCollapse summary{font-size:1rem;font-weight:650;cursor:pointer}
 .hmCollapse[open] summary{margin-bottom:14px}
 .hmHistory{margin:5px 0 0 6px;list-style:none;border-left:2px solid #d0e4f4;padding-left:17px}
-.hmHistory li{margin:0 0 17px;position:relative;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;line-height:1.5}
+.hmHistory li{margin:0 0 17px;position:relative;font-size:.875rem;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;line-height:1.5}
 .hmHistory li:before{content:"";width:10px;height:10px;border-radius:8px;background:#83aed9;position:absolute;top:4px;left:-23px}
-.hmHistory time,.hmHistory small{color:#54728d;font-size:13px}
+.hmHistory time,.hmHistory small{color:#54728d;font-size:.8125rem}
 .hmHistory p,.hmHistory small{margin:0;width:100%;white-space:pre-line}
 .hmDelete{margin:20px auto 8px;display:flex;color:#995760}
 .hmPicker{margin:13px 0;padding:12px 16px 10px;background:#edf5fc;border-radius:20px}
@@ -122,7 +122,7 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
 .hmDots label{position:relative;display:inline-flex;cursor:pointer;align-items:center;justify-content:center}
 .hmDots input{position:absolute;opacity:0;width:1px;height:1px}
 .hmDots i,.hmDots span{display:grid;place-items:center;background:var(--hmTone);box-shadow:inset 0 0 0 2px #ffffff9c;border-radius:50%;height:26px;width:26px;color:white}
-.hmDots span{font-size:13px;color:#42688d;width:auto;padding:0 8px;border-radius:18px}
+.hmDots span{font-size:.8125rem;color:#42688d;width:auto;padding:0 8px;border-radius:18px}
 .hmDots input:checked+*,.hmDots input:focus-visible+*{outline:2px solid #43749c;outline-offset:1px}
 .hmDots .i{width:16px;height:16px;filter:drop-shadow(0 1px 1px #44658b)}
 .hmDots input:not(:checked)+i .i{visibility:hidden}
@@ -131,30 +131,30 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
 .hmCalendar{background:#ffffffb5;border-radius:23px;margin:8px 0 13px;padding:6px 15px 15px}
 .hmCalendar .hmMonth{margin:2px 0 3px}
 .hmGrid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
-.hmGrid7 i,.hmGrid7 button{min-height:32px;display:grid;place-items:center;border-radius:12px;font:600 14px system-ui;color:#58728c;position:relative;padding:0}
-.hmGrid7 i{font-weight:400;font-size:13px}
+.hmGrid7 i,.hmGrid7 button{min-height:32px;display:grid;place-items:center;border-radius:12px;font:600 .875rem system-ui;color:#58728c;position:relative;padding:0}
+.hmGrid7 i{font-weight:400;font-size:.8125rem}
 .hmGrid7 button{background:transparent;min-height:39px}
 .hmGrid7 button.hmHasDay{background:#e6f1fa;color:#345d87}
 .hmGrid7 .hmNow{box-shadow:inset 0 0 0 1.5px #6b9dce}
 .hmGrid7 button[aria-pressed=true]{background:#5c92c7;color:#fff}
-.hmGrid7 em{display:grid;place-items:center;font-style:normal;font-size:10px;background:#fee0a7;color:#86543b;min-width:15px;height:15px;position:absolute;top:-2px;right:-2px;border-radius:11px}
+.hmGrid7 em{display:grid;place-items:center;font-style:normal;font-size:.625rem;background:#fee0a7;color:#86543b;min-width:15px;height:15px;position:absolute;top:-2px;right:-2px;border-radius:11px}
 .hmTriple,.hmOrient{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .hmTriple input.in{padding-inline:9px}
-.hmCaption{font-size:13px;line-height:1.55;color:#57738d;margin:6px 1px 14px}
-.hmOrient button{background:#ecf2f7;color:#4b647e;font-size:14px;min-height:42px;padding:6px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+.hmCaption{font-size:.8125rem;line-height:1.55;color:#57738d;margin:6px 1px 14px}
+.hmOrient button{background:#ecf2f7;color:#4b647e;font-size:.875rem;min-height:42px;padding:6px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:6px}
 .hmOrient button svg.i{width:17px;height:17px;flex:none}
 .hmOrient button[aria-pressed=true]{background:#588dbc;color:#fff}
-.hmFit{margin:12px 0 17px;gap:8px;flex-wrap:wrap;font-size:16px;padding:13px 16px;border-radius:18px;background:#e1f3ec;color:#366a59}
-.hmFit small{font-size:13px}.hmNo{background:#ffe9da;color:#8c5527}
-.hmDim{width:100%;font-size:14px;text-align:left;margin:11px 0 18px;table-layout:fixed;overflow-wrap:anywhere;border-spacing:0 4px}
+.hmFit{margin:12px 0 17px;gap:8px;flex-wrap:wrap;font-size:1rem;padding:13px 16px;border-radius:18px;background:#e1f3ec;color:#366a59}
+.hmFit small{font-size:.8125rem}.hmNo{background:#ffe9da;color:#8c5527}
+.hmDim{width:100%;font-size:.875rem;text-align:left;margin:11px 0 18px;table-layout:fixed;overflow-wrap:anywhere;border-spacing:0 4px}
 .hmDim th{width:24%;font-weight:600;color:#4f6e8d}
 .hmDim th,.hmDim td{border-bottom:1px solid #cbddec;padding:9px 4px}
 .hmDim th:first-child{width:16%}
 @media(max-width:379px){
  .hmEntry,.hmMain,.hmFocus>button{gap:8px}.hmTitle h1{font-size:21px}
- .hmMenu{gap:2px}.hmMenu button{font-size:12px;letter-spacing:0}
+ .hmMenu{gap:2px}.hmMenu button{font-size:.75rem;letter-spacing:0}
  .hmThumb{width:45px}.hmThumb .hmIcon{width:38px;height:38px}
- .hmOrient button{font-size:12px;gap:2px}.hmOrient button .i{width:12px}
+ .hmOrient button{font-size:.75rem;gap:2px}.hmOrient button .i{width:12px}
  .hmGrid7 button{min-height:34px}
 }
 @media(min-width:700px){
@@ -163,7 +163,7 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
  .hmPage>.hmStack,#hmResults>.hmStack{display:grid;gap:0 17px;grid-template-columns:repeat(2,minmax(0,1fr))}
  #hmResults>.hmStack>*{border-bottom:1px solid #658db523;border-top:0}
  .hmPlaces{grid-template-columns:repeat(3,minmax(0,1fr))}
- .hmGrid7 button{font-size:16px;min-height:45px}
+ .hmGrid7 button{font-size:1rem;min-height:45px}
 }
 @media(min-width:1030px){
  body:is([data-tab=storage],[data-tab=skin]):not(.full,.noScene) #layout{display:grid;grid-template-columns:minmax(0,1.09fr) minmax(388px,1fr);gap:clamp(22px,3.2vw,53px);align-items:start;max-width:1510px;margin-inline:max(var(--rail),calc((100% - 1510px + var(--rail))/2)) auto}

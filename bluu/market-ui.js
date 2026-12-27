@@ -150,19 +150,20 @@ const Market={
    return h`<div class="marketBook">
    <div class="marketSpread duoEntry">${back('bk:kitchen','小廚房')}<button class="back" data-a="duoOpen">${ic('duo')}並排看</button><button class="back" data-a="go:kitchen:fridge">${ic('pantryBag')}我的冰箱</button></div>
    <div id="marketSeasons">${SeasonGuide.header()}</div>
-   <div class="marketSearch">${ic('search')}<input id="ms" type="search" aria-label="搜尋食材" placeholder="中文、英日韓名稱、別名或料理" value="${this.q}" data-i="marketSearch" autocomplete="off">
+   <div class="marketSearch">${ic('search')}<input id="ms" type="search" aria-label="搜尋食材" placeholder="名稱、別名或料理" value="${this.q}" data-i="marketSearch" autocomplete="off">
    ${icoBtn('marketKinds','tune',this.kind?'已篩選 '+this.kind:'細分類篩選',this.kind?'hasFilter':'')}</div>
    <div class="marketRow" id="marketFilter">${this.filters()}</div>
    <div id="marketResult">${this.results()}</div>
-   <button class="marketLink" data-a="recipePantry">${ic('book')}食譜中用到的其他食材 ${ic('right')}</button>
+   <button class="marketLink" data-a="recipePantry">${ic('book')}其他食譜食材 ${ic('right')}</button>
    </div>`
  },
  filters(){return this.groups.map((n,i)=>h`<button data-a="marketCat:${i}" aria-pressed="${this.cat===n?'true':'false'}">${n==='已收藏'?ic('heart'):''}${n}</button>`)},
  results(){
    const a=this.choices();
-   return h`<div class="marketSpread resultLabel"><div role="status">${this.kind?h`<button data-a="marketKind:">${this.kind} ${ic('x')}</button>`:this.cat==='全部'&&!this.q?(SeasonGuide.active?'時節食材':'今天想認識什麼？'):this.cat} <span>${a.length} 種</span></div>
+   const page=BluuCatalog.slice('produce',a,[this.cat,this.kind,this.q,SeasonGuide.season,SeasonGuide.local]);
+   return h`<div class="marketSpread resultLabel"><div role="status">${this.kind?h`<button data-a="marketKind:">${this.kind} ${ic('x')}</button>`:this.cat==='全部'&&!this.q?(SeasonGuide.active?'時節食材':'全部食材'):this.cat} <span>${a.length} 種</span></div>
    <div class="marketToggle">${['立體','實拍'].map((s,i)=>h`<button data-a="marketPhoto:${i}" aria-pressed="${this.real===!!i?'true':'false'}">${ic(i?'photo':'produceCube')}${s}</button>`)}</div></div>
-   ${a.length?h`<div class="produceTiles ${this.real?'photos':''}">${a.map(d=>this.tile(d))}</div>`:
+   ${a.length?h`${page.pager('top')}<div class="produceTiles ${this.real?'photos':''}">${page.list.map(d=>this.tile(d))}</div>${page.pager('bottom')}`:
    h`<div class="harvestEmpty">${greenhouse(Pantry.get('carrot'))}
      <h3>${this.cat==='已收藏'&&!this.q?'收藏第一樣食材':this.cat==='有庫存'&&!this.q?'冰箱裡還沒有這些食材':'沒找到符合的食材'}</h3>
      ${btn('marketClear','看全部食材','s sm')}</div>`}`
@@ -464,7 +465,7 @@ ACTS.foodMemo=id=>{
  const d=Pantry.get(id),mine=Market.people(d);
  Sheet.open({title:d.n+'的小筆記',body:()=>h`<form id="foodMemo" data-s="storeMemo:${id}">
   <label class="fld"><span>我對這種食材的感覺</span>${PantryStock.select('pref',[['','還不確定'],'很喜歡','喜歡','普通','不太喜歡','先不選'],mine.pref||'')}</label>
-  <label class="fld"><span>備註</span><textarea class="in" name="memo" rows="4" maxlength="1600" placeholder="喜歡的品種、店家，或下次想試的做法……">${mine.memo||''}</textarea></label>
+  <label class="fld"><span>備註</span><textarea class="in" name="memo" rows="4" maxlength="1600" placeholder="品種、店家或做法">${mine.memo||''}</textarea></label>
  </form>`,foot:()=>btn('sub:foodMemo','儲存筆記')})
 };
 ACTS.storeMemo=(v,id)=>{

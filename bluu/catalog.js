@@ -1,0 +1,163 @@
+'use strict';
+// Filter the entire catalogue before creating any DOM or fetching photos.
+// Keep a different cursor for each shelf. Neither selection nor filters are health data.
+const BluuCatalog=(()=>{
+ const banks=new Map();
+ const flag=(name,on)=>on?new Raw(' '+name):'';
+ const lengths={produce:[12,18,24],recipe:[8,12,16]};
+ function slice(kind,items,filter){
+   const cap=lengths[kind][innerWidth>=1080?2:innerWidth>=660?1:0];
+   const stamp=JSON.stringify(filter);
+   let st=banks.get(kind);
+   if(!st||st.stamp!==stamp)st={stamp,page:0,cap};
+   if(cap!==st.cap){st.page=Math.floor(st.page*st.cap/cap);st.cap=cap}
+   const pages=Math.ceil(items.length/cap);
+   st.page=Math.max(0,Math.min(st.page,pages-1));st.pages=pages;
+   banks.set(kind,st);
+   const start=st.page*cap;
+   const list=items.slice(start,start+cap);
+   const pager=position=>{
+     if(pages<2)return '';
+     const n=st.page+1;
+     return h`<div class="catalogPages ${position}" role="group" aria-label="${kind==='recipe'?'食譜':'食材'}頁碼">
+       <button data-a="catalogTurn:${kind}:-1" aria-label="上一頁"${flag('disabled',n===1)}>${ic('left')}</button>
+       <label><span aria-live="polite">${n} / ${pages}</span>
+        <select data-c="catalogPage:${kind}" aria-label="選擇頁碼">
+         ${Array.from({length:pages},(_,i)=>h`<option value="${i}"${flag('selected',n===i+1)}>第 ${i+1} 頁</option>`)}
+        </select></label>
+       <button data-a="catalogTurn:${kind}:1" aria-label="下一頁"${flag('disabled',n===pages)}>${ic('right')}</button>
+     </div>`
+   };
+   return {list,pager}
+ }
+ function turn(kind,page){
+    const st=banks.get(kind);
+    if(!st||!Number.isInteger(page)||page<0||page>=st.pages||page===st.page)return;
+    if(UI.tab!=='kitchen'||(kind==='produce'?'market':'recipes')!==UI.sub)return;
+    st.page=page;
+    if(kind==='produce')Market.repaint();else renderRecipes();
+    const box=$(kind==='produce'?'#marketResult':'#recipeResults');
+    const line=box?.querySelector('.catalogPages.top');
+    line?.querySelector('select')?.focus({preventScroll:true});
+    if(box)box.scrollIntoView({block:'start',behavior:'instant'})
+ }
+ ACTS.catalogTurn=(kind,dir)=>turn(kind,(banks.get(kind)?.page||0)+Number(dir));
+ ACTS.catalogPage=(value,kind)=>turn(kind,Number(value));
+
+ const clean=()=>({limit:'',difficulty:'',tool:'',meal:'',stock:'',taste:'',contains:'',omit:''});
+ let filters=clean();
+ const normalize=s=>String(s??'').normalize('NFKC').trim().toLowerCase();
+ const tokens=s=>[...new Set(normalize(s).split(/[\s,，、;；]+/).filter(Boolean))];
+ const terms=s=>tokens(s).map(word=>({word,id:window.BluuPantry?.find(word)?.id}));
+ const active=()=>Object.values(filters).filter(Boolean).length;
+ const mealTags=['早餐','便當','點心','一人食','家庭','宿舍'];
+ const tastes=['酸甜','清爽','辛香','濃郁','甘甜'];
+ const words=[/糖醋|酸甜|檸檬|鳳梨|醋|梅子/,/清爽|清蒸|涼拌|沙拉|清湯/,/辣|胡椒|咖哩|香料|孜然|辣醬|辣椒/,/濃郁|起司|奶油|椰奶|芝麻醬|味噌/,/蜂蜜|黑糖|楓糖|香蕉|巧克力|芒果/];
+ const match=(ingredients,ids,t)=>ingredients.some(n=>n.includes(t.word))||!!t.id&&ids.has(t.id);
+ function selectRecipes(){
+   const fav=DB.pref('favr',[]),all=allRecipes(),safe=all.filter(r=>!avoid(r).length);
+   const inc=terms(filters.contains),exc=terms(filters.omit),q=terms(K.q);
+   const tone=tastes.indexOf(filters.taste);
+   let list=safe.filter(r=>{
+     if(K.cu==='收藏'?!fav.includes(r.id):K.cu==='我的'?!r.own:K.cu&&K.cu!==r.cu)return false;
+     const topic=r.topics||[],items=r.ing||[];
+     if(K.tp&&!(K.tp==='當季'?inSeason(r):topic.includes(K.tp)))return false;
+     if(filters.limit&&!(r.min>0&&r.min<=Number(filters.limit)))return false;
+     if(filters.difficulty&&Number(filters.difficulty)!==Number(r.lv))return false;
+     if(filters.tool&&!r.tools?.includes(filters.tool))return false;
+     if(filters.meal&&!topic.includes(filters.meal))return false;
+     const names=items.map(i=>normalize(i.n));
+     const text=normalize([r.n,r.cu,...topic,...names].join(' '));
+     if(tone>=0&&!words[tone].test(text))return false;
+     if(inc.length||exc.length||q.length){
+       const ids=new Set(names.map(n=>window.BluuPantry?.find(n)?.id).filter(Boolean));
+       if(!inc.every(t=>match(names,ids,t))||exc.some(t=>match(names,ids,t)))return false;
+       if(!q.every(t=>text.includes(t.word)||match(names,ids,t)))return false;
+     }
+     if(filters.stock){
+       const total=needs(r).length,hits=haveN(r);
+       if(!hits||filters.stock==='all'&&total!==hits)return false
+     }
+     return true
+   });
+   if(K.fr){
+     const near=soonItems();
+     list=list.map(r=>[r,haveN(r)/(needs(r).length||1)+(near.some(f=>r.ing.some(i=>fkey(i.n)===fkey(f.n))) ? 0.15 : 0)])
+              .sort((a,b)=>b[1]-a[1]).map(x=>x[0])
+   }
+   return {list,hidden:all.length-safe.length};
+ }
+ function recipeResults(){
+   const {list,hidden}=selectRecipes(),tp=TOPIC.find(t=>t[0]===K.tp);
+   const {list:visible,pager}=slice('recipe',list,[K.cu,K.tp,K.q,K.fr,filters,DB.pref('allergy',[])]);
+   const reset=!!(K.cu||K.tp||K.q||K.fr||active());
+   return h`<div class="catalogSummary"><span role="status">共 ${list.length} 道</span>${reset?h`<button data-a="recipeReset" aria-label="清除篩選">清除</button>`:''}${pager('top')}</div>
+    ${hidden?h`<button class="cookCaution" data-a="diet">${ic('info')}已依過敏設定隱藏 ${hidden} 道 ${ic('right')}</button>`:''}
+    ${tp?h`<p class="note">${tp[2]}</p>`:''}
+    <div class="grid2 rs" id="rl">${recList(visible)}</div>${pager('bottom')}
+    ${list.length?'':h`<div class="catalogEmpty">${img('s_think')}<h3>沒有符合的食譜</h3>
+     ${btn('go:kitchen:chef','問小廚師','sm','spark')}</div>`}`
+ }
+ function renderRecipes(){
+    const box=$('#recipeResults');if(box){box.innerHTML=val(recipeResults());fillPhotos()}
+ }
+ const pick=(name,label,rows)=>h`<label>${label}<select class="in" name="${name}"><option value="">不限</option>
+   ${rows.map(row=>{
+     const [k,n]=Array.isArray(row)?row:[row,row];
+     return h`<option value="${k}"${flag('selected',filters[name]===k)}>${n}</option>`
+   })}</select></label>`;
+ ACTS.recipeFilters=()=>Sheet.open({title:'篩選食譜',body:()=>h`<form id="recipeFind" class="recipeFind" data-s="recipeApply">
+    <label>需要的食材<input class="in" name="contains" maxlength="120" placeholder="番茄、雞蛋" value="${filters.contains}"></label>
+    <label>排除的食材<input class="in" name="omit" maxlength="120" placeholder="例如洋蔥" value="${filters.omit}"></label>
+    <small>多種食材用頓號或空格分開</small>
+    <div class="recipePairs">
+      ${pick('limit','料理時間',[10,15,20,30,45,60].map(n=>[String(n),n+' 分內']))}
+      ${pick('difficulty','難度',[['1','簡單'],['2','一般'],['3','進階']])}
+      ${pick('tool','用到的廚具',[...new Set(allRecipes().flatMap(r=>r.tools||[]))].filter(Boolean))}
+      ${pick('meal','用餐情境',mealTags)}
+      ${pick('taste','口味線索',tastes)}
+      ${pick('stock','冰箱食材',[['any','有部分'],['all','種類齊全']])}
+    </div>
+    <small>口味依菜名和食材篩選</small>
+    <small>庫存只比對種類，不含常備調料</small>
+    <button type="button" class="cookCaution" data-a="diet">${ic('info')}過敏原設定 ${ic('right')}</button>
+    <small>請另核對包裝和交叉接觸風險</small>
+  </form>`,foot:()=>h`${btn('recipeDefaults','重設','s')}<button type="submit" class="btn wide" form="recipeFind">查看食譜</button>`});
+ ACTS.recipeDefaults=()=>{const f=$('#recipeFind');if(f)for(const k of Object.keys(clean()))f.elements[k].value=''};
+ ACTS.recipeApply=values=>{
+   const data=clean();
+   for(const k of Object.keys(data))data[k]=String(values[k]||'').trim();
+   filters=data;Sheet.close();UI.render()
+ };
+ ACTS.recipeReset=()=>{filters=clean();Object.assign(K,{q:'',cu:'',tp:'',fr:false});UI.render()};
+ ACTS.rq=v=>{K.q=v;renderRecipes()};
+ ACTS.rcu=c=>{K.cu=typeof c==='string'?c:'';UI.render()};
+ ACTS.rtp=t=>{K.tp=K.tp===t?'':t;UI.render()};
+ ACTS.rfr=()=>{K.fr=!K.fr;UI.render()};
+ function recipes(){
+   return h`<div class="recipeShelf">
+    <div class="marketSpread">${back('bk:kitchen','小廚房')}
+      <button class="shelfFilter" data-a="recipeFilters" aria-label="篩選食譜">${ic('tune')}篩選${active()?h`<span>${active()}</span>`:''}</button>
+    </div>
+    <h1>食譜</h1>
+    <div class="ask"><label class="sr" for="rq">搜尋食譜或食材</label>
+      <input id="rq" type="search" data-i="rq" value="${K.q}" placeholder="食譜或食材" autocomplete="off" enterkeyhint="search">${ic('search')}</div>
+    <div class="chips x">${chip('rcu:','全部',!K.cu)}${chip('rcu:收藏','收藏',K.cu==='收藏')}${DB.all('mine').length?chip('rcu:我的','我的',K.cu==='我的'):''}
+      ${CUISINE.map(c=>chip('rcu:'+c,c,K.cu===c))}</div>
+    <div class="chips x">${chip('rfr','庫存優先',K.fr)}${TOPIC.map(t=>chip('rtp:'+t[0],t[1],K.tp===t[0]))}</div>
+    ${active()?h`<div class="filterSummary">${Object.entries(filters).filter(([,v])=>v).map(([key,v])=>h`<button data-a="recipeClear:${key}">${key==='limit'?v+' 分內':key==='difficulty'?['','簡單','一般','進階'][v]:key==='contains'?'有 '+v:key==='omit'?'無 '+v:key==='stock'?v==='all'?'庫存種類齊全':'有庫存':v}${ic('x')}</button>`)}</div>`:''}
+    <div id="recipeResults">${recipeResults()}</div></div>`
+ }
+ ACTS.recipeClear=k=>{if(Object.hasOwn(filters,k)){filters[k]='';UI.render()}};
+ function revealChips(){
+   for(const bar of document.querySelectorAll('.recipeShelf .chips')){
+     const selected=bar.querySelector('[data-a^="rcu:"][aria-pressed="true"],[data-a^="rtp:"][aria-pressed="true"]');
+     if(selected&&bar.scrollWidth>bar.clientWidth){
+       const a=selected.getBoundingClientRect(),b=bar.getBoundingClientRect();
+       if(a.right>b.right)bar.scrollLeft+=a.right-b.right+18;
+       if(a.left<b.left)bar.scrollLeft-=b.left-a.left+18
+     }
+   }
+ }
+ return {slice,recipes,revealChips}
+})();

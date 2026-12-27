@@ -75,7 +75,7 @@
     const title=h`<div class="hfHead">${icoBtn(key?route(''):'go:health','left',key?'健康檔案':'健康中心')}
       <div><small>${p[3]}</small><h1>${p[1]}</h1></div>
       ${icoBtn('hfPrivacy','lock','檔案隱私')}
-      ${visible?btn('hfAdd','新增','sm','plus'):''}</div>`;
+      ${visible?h`<button class="btn sm" data-a="hfAdd" aria-label="新增">${ic('plus')}<span>新增</span></button>`:''}</div>`;
     return h`<section class="hfPage">${title}
        ${!visible?h`<section class="skLocked">${img('hf_file')}<h2>就醫檔案已上鎖</h2><p>輸入這區的密碼，才能查看私人檔案和附件。</p>${C.gate('visit')}</section>${key==='contact'||key==='card'?h`${jump('hfAid','hfVoice','救護電話與就醫溝通','公開資訊，不需解鎖')}${jump('hfDirectory','search','查詢公開名冊','查看院所資料，儲存私人聯絡人需要解鎖')}`:''}`:
        h`${tab(sections.map(([s,n,i])=>[s,n,i]),'hfGo',key)}
@@ -88,7 +88,7 @@
     ${quiet('檔案與就醫共用密碼，忘記無法復原','safePin')}
     ${quiet('背景自動鎖上就醫紀錄、附件和緊急卡')}
     ${quiet('提醒、藥品庫與匯出檔不受此密碼保護')}
-    ${jump('go:safe','lock','個人資料保險庫','另外保存需要獨立密碼的文件')}`});
+    ${jump('go:safe','lock','個人資料保險庫','以獨立密碼保存文件')}`});
  view['']=()=>{
     const upcoming=future(),r=upcoming[0],rows=record();
     return h`<div class="hfCols"><div>
@@ -102,7 +102,7 @@
       ${head2('檔案分類','hfSearch','搜尋')}
       ${[['family','heart','病史、家族病史與過敏原'],['vaccine','safePin','疫苗接種冊'],['contact','book','院所與醫師聯絡簿'],['money','wallet','醫療費用與理賠'],['library','paper','處方、報告與文件']].map(([k,i,n])=>jump(route(k),i,n))}
       ${head2('整理與保護')}
-      ${jump('hfImport','scan','從文件讀取文字','先核對，再選擇要填入的欄位')}
+      ${jump('hfImport','scan','從文件讀取文字','核對後選擇欄位')}
       ${jump('hfExport','download','看診摘要與匯出','按日期和類別選取內容')}
       ${C.gate('visit')}
     </div></div>`

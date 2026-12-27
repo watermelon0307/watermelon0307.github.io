@@ -16,7 +16,7 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
  const states={},renderers={},openers={},editors={},addons={};
  const slots={
   '':['item','東西在哪裡','FIND','key','hmBox'],room:['room','房間地圖','ROOMS','plant','hmRoom'],box:['box','箱子與搬家','BOXES','carton','hmBox'],
-  stock:['stock','生活用品櫃','SUPPLIES','brush','hmRack'],shopping:['shop','回購與採買','REFILL','tissues','pantryBag'],
+  stock:['stock','生活用品櫃','SUPPLIES','brush','hmRack'],shopping:['shop','回購清單','REFILL','tissues','pantryBag'],
   dates:['date','文件效期','EXPIRY','folder','hmDue'],size:['size','我的尺寸庫','SIZES','luggage','hmRuler'],fit:['fit','空間比一比','FIT','case','compare']
  };
  const subOf=k=>Object.keys(slots).find(s=>slots[s][0]===k)||'';
@@ -256,7 +256,7 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
  ACTS.hmKit=()=>Sheet.open({title:'收納工具',protected:true,body:()=>h`
     ${menu()}${jump('hmReader','scan','掃描標籤','QR Code、條碼、箱號與 NFC')}
     ${jump('hmBatch','hmBox','批次裝箱','依房間、家具或名稱選取物品')}
-    ${jump('go:storage:shopping','pantryBag','回購與採買','用品與購買清單')}
+    ${jump('go:storage:shopping','pantryBag','回購清單','用品採買與補貨')}
     ${jump('go:storage:size','hmRuler','我的尺寸庫','單位換算與 3D 比對')}
     ${jump('hmExport','paper','匯出資料','選擇要匯出的類別')}
     ${alerts()}

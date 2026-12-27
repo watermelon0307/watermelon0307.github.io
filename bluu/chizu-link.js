@@ -239,7 +239,7 @@ const BluuChizu=window.BluuChizu=(()=>{
         if(snapshot)DB.m[rec]=snapshot;else delete DB.m[rec];DB.dirty.delete(rec);
         toast('沒有儲存成功，請檢查可用空間。');return
       }
-      Sheet.closeAll(true);Pn.w=monday(v.day);UI.go('kitchen','plan');toast('已放進餐單')
+      Sheet.closeAll(true);Pn.w=monday(v.day);Pn.day=v.day;Pn.view='day';UI.go('kitchen','plan');toast('已放進餐單')
     }
     if(before)ask2('替換這一餐？',v.day+' · 原本是「'+before+'」，改成「'+name+'」？','替換',save);
     else save()

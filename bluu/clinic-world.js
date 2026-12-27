@@ -2,9 +2,12 @@
 /* Public provenance, navigation and search names. Labels in Traditional
    Chinese help locate the original names without changing a facility's name. */
 window.BluuClinicWorld=(()=>{
- const names={TW:'台灣',KR:'韓國',US:'美國',JP:'日本',CN:'中國大陸'};
+ const names={TW:'中國台灣',KR:'韓國',US:'美國',JP:'日本',CN:'中國'};
  const cc=Object.keys(names);
- const country=s=>cc.find(k=>names[k]===s||s===k)||(s==='中國'?'CN':'');
+ // Older profiles stored the visible label; resolve codes before filtering or exporting.
+ const aliases={TW:['台灣','臺灣','台湾','中國臺灣','中国台湾'],CN:['中國大陸','中国大陆','中国']};
+ const country=s=>cc.find(k=>names[k]===s||s===k||aliases[k]?.includes(s))||'';
+ const regionName=s=>names[country(s)]||s||'';
  const JPREF='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
  const JPZH='北海道 青森 岩手 宮城 秋田 山形 福島 茨城 栃木 群馬 埼玉 千葉 東京 神奈川 新潟 富山 石川 福井 山梨 長野 岐阜 靜岡 愛知 三重 滋賀 京都 大阪 兵庫 奈良 和歌山 鳥取 島根 岡山 廣島 山口 德島 香川 愛媛 高知 福岡 佐賀 長崎 熊本 大分 宮崎 鹿兒島 沖繩'.split(' ');
  const JPEN='Hokkaido Aomori Iwate Miyagi Akita Yamagata Fukushima Ibaraki Tochigi Gunma Saitama Chiba Tokyo Kanagawa Niigata Toyama Ishikawa Fukui Yamanashi Nagano Gifu Shizuoka Aichi Mie Shiga Kyoto Osaka Hyogo Nara Wakayama Tottori Shimane Okayama Hiroshima Yamaguchi Tokushima Kagawa Ehime Kochi Fukuoka Saga Nagasaki Kumamoto Oita Miyazaki Kagoshima Okinawa'.split(' ');
@@ -37,7 +40,7 @@ window.BluuClinicWorld=(()=>{
    KR:['https://www.hira.or.kr/','HIRA · 건강보험심사평가원'],
    US:['https://www.medicare.gov/care-compare/','Medicare · Care Compare'],
    JP:['https://www.iryou.teikyouseido.mhlw.go.jp/znk-web/juminkanja/S2300/initialize','醫療情報網 · ナビイ'],
-   CN:['https://www.gov.uk/government/publications/list-of-hospitals-in-china/list-of-medical-facilities-in-china','FCDO · 中國大陸醫療院所選錄']
+   CN:['https://www.gov.uk/government/publications/list-of-hospitals-in-china/list-of-medical-facilities-in-china','FCDO · 中國醫療院所選錄']
  };
  const source={mohw25:'TW',hira:'KR',cms:'US',hrsa:'US',mhlw:'JP',fcdo:'CN'};
  const sources={mohw25:'衛福部醫事司',hira:'韓國 HIRA',cms:'美國 CMS',hrsa:'美國 HRSA',mhlw:'日本厚生勞動省',fcdo:'英國 FCDO'};
@@ -50,5 +53,5 @@ window.BluuClinicWorld=(()=>{
  const hint={TW:'衛福部醫事司',KR:'健康保險審查評價院 HIRA',US:'CMS 醫院與 HRSA 健康中心',JP:'厚生勞動省及地方厚生局',CN:'英國 FCDO 院所選錄'};
  const tip={TW:'部分市話未列區碼，請先向院方確認。',KR:'請以原文院名與地址為準',US:'部分據點限特定對象',JP:'名冊有重疊，僅合併唯一配對的電話',CN:'31 個省級地區選錄，地址多為英文'};
  const label=(src)=>Object.hasOwn(sources,src)?sources[src]+' · '+({cms:'2026.10.26',hrsa:'2026.12.26'}[src]||date[source[src]]):'';
- return {names,cc,country,places,region,display,caption,types,depts,bureau,urls,source,sources,links,title,ph,date,hint,tip,label}
+ return {names,cc,country,aliases,regionName,places,region,display,caption,types,depts,bureau,urls,source,sources,links,title,ph,date,hint,tip,label}
 })();

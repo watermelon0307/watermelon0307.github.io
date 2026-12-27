@@ -43,7 +43,7 @@ const CareViews={
  header(k,latest,rows){
   const cal=jump('careCal:'+k,'cal','紀錄日曆',rows.length?'累計 '+rows.length+' 筆':'依日期瀏覽與補登');
   let hero='';
-  if(k==='skin'&&window.BluuSkin)hero=jump('go:skin','cosmetic','肌膚研究所','照護日曆、私人相冊與 3D 梳妝台');
+  if(k==='skin'&&window.BluuSkin)hero=jump('go:skin','cosmetic','肌膚研究所','日曆、相冊與梳妝台');
   else if(k==='med')hero=this.box(rows);
   else if(k==='dream'){
    const recent=rows.filter(r=>r.d>=addDay(today(),-6)&&r.d<=today());
