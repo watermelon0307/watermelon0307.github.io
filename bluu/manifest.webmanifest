@@ -1,0 +1,43 @@
+{
+  "id": "./",
+  "name": "Bluu.",
+  "short_name": "Bluu.",
+  "lang": "zh-Hant-TW",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F9FC",
+  "theme_color": "#F6F9FC",
+  "icons": [
+    {
+      "src": "img/launcher-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/launcher-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "動一動",
+      "url": "./index.html#move"
+    },
+    {
+      "name": "小廚房",
+      "url": "./index.html#kitchen"
+    },
+    {
+      "name": "健康中心",
+      "url": "./index.html#health"
+    },
+    {
+      "name": "晚安布嚕",
+      "url": "./index.html#sleep"
+    }
+  ],
+  "description": "布嚕健康 · 一隻陪你好好生活的小藍狗。"
+}

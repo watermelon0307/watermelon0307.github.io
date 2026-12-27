@@ -11,7 +11,7 @@
 
   // ---------- 預設桌面：只留核心應用 ----------
   var CORE = {
-    pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'camera', 'music', 'clock', 'notes', 'angel', 'neon', 'travel', 'games', 'chizu', 'market']],
+    pages: [['forum', 'closet', 'mood', 'me'], ['photos', 'camera', 'music', 'clock', 'notes', 'angel', 'neon', 'travel', 'games', 'chizu', 'bluu', 'market']],
     dock: ['chat', 'moments', 'phone', 'mail']
   };
   // 改版以前的預設排列：舊排版第一次打開時，裡面沒記到的 App 照舊補上，不會少掉原本看得到的圖示
@@ -22,6 +22,10 @@
   var MARKET = ['buddy', 'roundtable', 'paint', 'timelab', 'drawparty', 'hop', 'quill', 'festival'];   // 在應用中心取得了才能放上桌面
 
   // ---------- 功能捷徑（圖示線稿：Lucide，ISC） ----------
+  var BUILTIN = {
+    bluu: { n: 'Bluu.', href: 'Bluu.html', g: 'gChat', c: ['#C5E6FF', '#5897CB'], k: '布嚕 布噜 健康 Bluu. Health 小藍狗 3D 醫療聯絡簿 睡眠 經期 飲水 運動 食材 小屋 旅行 芝芝',
+      img: '../bluu/img/launcher-192.png', d: 'M5 8c1-4 13-4 14 0l.7 5c.4 8-15.8 8-15.4 0zM5 8C2 8 .8 16 4.1 15M19 8c3 0 4.2 8 .9 7M9 11.5v.3M15 11.5v.3M10 15q2 2.2 4 0M12 15v-1' },
+  };
   var SC = {
     sc_ask: { n: '問芝芝', href: 'Chizu.html#/chat', g: 'gMood', c: ['#FFF0C4', '#E3A93C'], k: '芝芝 助手 對話 AI 提問',
       d: 'M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5M12 17h.01' },
@@ -81,7 +85,7 @@
   var GROUPS = [
     ['pick', '常加的', ['dream', 'persona', 'shadow', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'farm', 'diary']],
     ['social', '聊天與陪伴', ['chat', 'moments', 'phone', 'mail', 'sms', 'forum', 'angel', 'couple', 'gifts', 'anima', 'memory', 'library', 'sc_book', 'roundtable', 'buddy']],
-    ['life', '生活', ['me', 'closet', 'mood', 'cycle', 'photos', 'camera', 'music', 'weather', 'notes', 'clock', 'wallet', 'sc_shop', 'timelab']],
+    ['life', '生活', ['me', 'bluu', 'closet', 'mood', 'cycle', 'photos', 'camera', 'music', 'weather', 'notes', 'clock', 'wallet', 'sc_shop', 'timelab']],
     ['world', '探索與遊戲', ['neon', 'map', 'travel', 'space', 'sc_manor', 'sc_atlas', 'games', 'sc_werewolf', 'sc_tycoon', 'drawparty', 'hop']],
     ['create', '創作與學習', ['sc_stage', 'quill', 'festival', 'paint', 'sc_gallery', 'sc_debate', 'academy']],
     ['chizu', '芝芝', ['chizu', 'sc_ask', 'sc_today', 'sc_tasks', 'sc_calendar', 'sc_notes', 'sc_health', 'sc_sticky', 'sc_flow']],
@@ -99,11 +103,11 @@
     if (window.WarmthIcons && a.d && !icons[id]) { icons[id] = { n: a.n, c: a.c, d: a.d }; if (!window.WarmthIcons.NAME2ID[a.n]) window.WarmthIcons.NAME2ID[a.n] = id; }
   });
 
-  /** 主畫面 A 表用的一筆；不是捷徑就回 null（名字用改過的） */
+  /** 主畫面 A 表新增的內建 App 和功能捷徑（名字用改過的） */
   function app(id) {
-    var a = SC[id]; if (!a || !a.d) return null;
+    var a = BUILTIN[id] || SC[id]; if (!a || !a.d) return null;
     var c = parseInt(a.c[0].slice(1), 16);
-    return { n: item(id).n, k: a.k, href: a.href, g: a.g, glow: 'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',.32)', d: a.d };
+    return { n: item(id).n, k: a.k, img: a.img || '', href: a.href, g: a.g, glow: 'rgba(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',.32)', d: a.d };
   }
   // 應用中心裡自己做的 App（勾了「放到主畫面」的）
   function mine() {
@@ -112,7 +116,7 @@
       return { id: 'my_' + m.id, n: String(m.name || '我的 App').slice(0, 16), k: '我的 App 自訂', c: ['#DCE4FF', '#8C9BD6'], img: /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(String(m.icon || '')) ? m.icon : '', d: 'M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z' };
     });
   }
-  function find(id) { return SC[id] || icons[id] || (String(id).indexOf('my_') === 0 ? mine().filter(function (m) { return m.id === id; })[0] : null); }
+  function find(id) { return BUILTIN[id] || SC[id] || icons[id] || (String(id).indexOf('my_') === 0 ? mine().filter(function (m) { return m.id === id; })[0] : null); }
   /** 名字與線稿：捷徑、內建 App、自己做的 App 都查得到（改過的名字優先；n0＝原本的名字） */
   function item(id) {
     var a = find(id); if (!a || !a.d) return null;

@@ -364,6 +364,9 @@
   W.adapt('Home', function (inst) {
     if (!inst || !inst.A) return;
     Object.keys(HOME_MERGED).forEach(function (k) { delete inst.A[k]; });
+    // 桌面、搜尋、資料夾共用目錄，不改設計稿及使用者儲存的排版。
+    var bluu = window.WarmthDesk?.app('bluu');
+    if (bluu) { inst.A.bluu = bluu; if (inst.CATS) inst.CATS.bluu = 'l'; }
     if (inst.A.wallet) { inst.A.wallet.n = '錢包'; inst.A.wallet.href = 'Store.html#wallet'; }
     if (inst.A.photos) inst.A.photos.href = 'Album.html';   // 相簿：新的原生相簿（os/Album.html），舊的設計稿 Photos.dc.html 不再從主畫面進
     if (inst.DEF && Array.isArray(inst.DEF.pages)) inst.DEF.pages = inst.DEF.pages.map(function (p) { return p.filter(function (k) { return !!inst.A[k]; }); });

@@ -1,0 +1,175 @@
+{
+  "snapshot": "2026-12-27",
+  "inputs": {
+    "fcdo.htm": {
+      "country": "CN",
+      "url": "https://www.gov.uk/government/publications/list-of-hospitals-in-china/list-of-medical-facilities-in-china",
+      "sha256": "77c8e6ce4c50d884b86a798e040f2e3be02c5c8afe3cfa9fc4c8413de15ba7ac"
+    },
+    "us.csv": {
+      "country": "US",
+      "url": "https://data.cms.gov/provider-data/sites/default/files/resources/d3bf87c5505155f549d603688414f3c6_1793059553/Hospital_General_Information_2.csv",
+      "sha256": "ff2a82a7149975fb86348e7f901aa3bcd9f3701e8b0ecd0ab34702df193ff559"
+    },
+    "us-hrsa.csv": {
+      "country": "US",
+      "url": "https://data.hrsa.gov/DataDownload/DD_Files/Health_Center_Service_Delivery_and_LookAlike_Sites.csv",
+      "sha256": "cc369bf078ef9ea6d93981ba731bd1e1b09544fa13337a8d58fe381e1ace1811"
+    },
+    "kr.zip": {
+      "country": "KR",
+      "url": "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000007735984&fileDetailSn=1",
+      "sha256": "ceff684b8eb1dc9059b668ec56bc91d2a643997420733b2996a0bc5d8910f9c3"
+    },
+    "01-1.zip": {
+      "country": "JP",
+      "url": "https://www.mhlw.go.jp/content/11121000/01-1_hospital_facility_info_20261201.zip",
+      "sha256": "c3e4e8125e08ab0813fb71be6557a00eaf824fbefb91b17252fcb06b463e51ab"
+    },
+    "01-2.zip": {
+      "country": "JP",
+      "url": "https://www.mhlw.go.jp/content/11121000/01-2_hospital_speciality_hours_20261201.zip",
+      "sha256": "a7a3e4ec9ac61b1dbd128ecfd07e5c8b903ee795561fec520072a64cb12784be"
+    },
+    "02-1.zip": {
+      "country": "JP",
+      "url": "https://www.mhlw.go.jp/content/11121000/02-1_clinic_facility_info_20261201.zip",
+      "sha256": "629e3b1c24c49df7896a3ec4ebba20b5d19ecc25ddd5e0c616d7f3375e76ee22"
+    },
+    "02-2.zip": {
+      "country": "JP",
+      "url": "https://www.mhlw.go.jp/content/11121000/02-2_clinic_speciality_hours_20261201.zip",
+      "sha256": "01996f541e589a1dc4bd2aaa8ac07a17afcfa8ed5f3d1010577cc7f773a4a18f"
+    },
+    "03-1.zip": {
+      "country": "JP",
+      "url": "https://www.mhlw.go.jp/content/11121000/03-1_dental_facility_info_20261201.zip",
+      "sha256": "6b818e09d00ab298165e7d8dc515e4375561df7ce855ab1df925c2b203563f08"
+    },
+    "03-2.zip": {
+      "country": "JP",
+      "url": "https://www.mhlw.go.jp/content/11121000/03-2_dental_speciality_hours_20261201.zip",
+      "sha256": "6b6d55f55a93f12d7c1d7760cd5aaa59366b052b8c0a242634daaf844c351200"
+    },
+    "phone-chu-0.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/chugokushikoku/000509518.zip",
+      "sha256": "f80913a03d67120ae4f2cbb9ecf9dcccb6e97919c9662b5593b3be18b462a81d"
+    },
+    "phone-chu-1.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/chugokushikoku/000510029.zip",
+      "sha256": "9204cfdb1d02e97f9d54611bf5dbf03d41453e3c27cdf5e4476028867d7d7a5e"
+    },
+    "phone-hok-0.xlsx": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/hokkaido/000509052.xlsx",
+      "sha256": "56ea7a040be1b5606cc1779e568c36c6503e54c52cdaeb77bffc35118305e985"
+    },
+    "phone-hok-1.xlsx": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/hokkaido/000509054.xlsx",
+      "sha256": "049d9ed881ed3ccd67041ef2831e02f1a9628fb73cc927c03b6564e78d79fef5"
+    },
+    "phone-kanto-0.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kantoshinetsu/shitei_ika_r0812.zip",
+      "sha256": "44177a259be10b44d14bcade7b80dd79ac2a77a117afbd0379f476b2f36a23e1"
+    },
+    "phone-kanto-2.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kantoshinetsu/shitei_shika_r0812-1.zip",
+      "sha256": "f92b8d5b657a091a6bb5519f5484db6078e4aabff1f75489d4fcb7a0b2f4eb21"
+    },
+    "phone-kinki-0.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kinki/2026.12_kikanzentai_ika.zip",
+      "sha256": "39006a4d1c0e826df385ba1c0c004894eaeadc7cbd45df3a48f2607077291e06"
+    },
+    "phone-kinki-1.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kinki/2026.12_kikanzentai_sika.zip",
+      "sha256": "3424be2e27f4b07b277ee138a80b116535e6d79a98350c55132e546b7ce6fd44"
+    },
+    "phone-kyu-0.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510156.zip",
+      "sha256": "f6ed3acfb966e17bac36b4139e98c3789da0ebc85a01a3ece24052394ac261d7"
+    },
+    "phone-kyu-1.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510157.zip",
+      "sha256": "2963ad71f57f65fbdb44ec7993ab4a8f2845f2a6c9f2179b16563d7eceae264f"
+    },
+    "phone-kyu-2.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510158.zip",
+      "sha256": "7324f08e52970afc9fbbf890ac06e640fd784ebf87e9fea6ad4347e97ea43a18"
+    },
+    "phone-kyu-3.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510159.zip",
+      "sha256": "3abc658aee905e8a401ad755f096e26a32f76f71d86e6c4238917ab79df25953"
+    },
+    "phone-kyu-4.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510160.zip",
+      "sha256": "e1481954a19c02159f7d9dfb806374a3e9eba794e8e3a06cb8e48234e0635fa5"
+    },
+    "phone-kyu-5.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510161.zip",
+      "sha256": "1ca4e58db49a9b40f55c47526931bccf03d5260be6ac6edb6e4ab132e3f28c80"
+    },
+    "phone-kyu-6.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510162.zip",
+      "sha256": "79aa2a5ac1cda40aca99129801e352645dbe2a1f1897f3a6f1438e00c77f9c2e"
+    },
+    "phone-kyu-7.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/kyushu/000510163.zip",
+      "sha256": "462e063778b864e581957a009896b2053580acd0793ab8c2fbcacb902ada43aa"
+    },
+    "phone-shik-0.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/shikoku/000509147.zip",
+      "sha256": "fb85ee680f884267f70ddc9f117941a8c3cf5ee0c9549c2d15fd5c004a399454"
+    },
+    "phone-shik-1.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/shikoku/000509148.zip",
+      "sha256": "ff3df9a65ed9d414f90d117cc3ee1d15abbdd6ed2979a6986540fe37b86d3b11"
+    },
+    "phone-toh-0.xlsx": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/tohoku/shitei-touhoku-ika-r0812.xlsx",
+      "sha256": "f377400a9ded3da076db1764df88b96363ab5c58ce8b579840fa2c9389af90e2"
+    },
+    "phone-toh-2.xlsx": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/tohoku/shitei-touhoku-shika-r0812.xlsx",
+      "sha256": "259d5351e97706507431f5bcdc081a1e46912b1068bef75b56b8ef969f573df9"
+    },
+    "phone-tokai-0.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/tokaihokuriku/2612-01-01.zip",
+      "sha256": "4c16f6abae30d3b3c18332f0c6cfc399691bc2772eaf842a065e38b0af9175e3"
+    },
+    "phone-tokai-1.zip": {
+      "country": "JP",
+      "url": "https://kouseikyoku.mhlw.go.jp/tokaihokuriku/2612-01-03.zip",
+      "sha256": "0d00ee24bd98d76bb6fba2d45c4c7fb8e84059c2a9bc5a8123388838352cd5de"
+    },
+    "clinics.ods": {
+      "country": "TW",
+      "url": "https://www.mohw.gov.tw/dl-102335-9cb6a2d5-c8f7-4ff4-8752-5d9b72fb2530.html",
+      "sha256": "c549e60cb6bc5bc34ee61320b73dca4180a11ab1e4cb2c34d05f5405dd4e82b2"
+    },
+    "9122.csv": {
+      "country": "TW",
+      "url": "https://data.fda.gov.tw/data/opendata/export/36/csv",
+      "sha256": "6c45069ed961cdf3edfd1e1ad7fe94c9256da9b685e507e8030ed08fe0846926"
+    }
+  }
+}

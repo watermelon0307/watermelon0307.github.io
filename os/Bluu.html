@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <script src="../yw-idn.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#F6F9FC">
+  <title>Bluu.</title>
+  <link rel="stylesheet" href="bridge.css">
+  <script src="bridge.js" data-page="Bluu" data-fit="flex"></script>
+  <script src="i18n.js"></script>
+  <style>
+    #bw{--sky:#f6f9fc;--sea:#345475;box-sizing:border-box;width:100%;height:100%;position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--sky);color:var(--sea);font:600 14px/1.25 system-ui,"PingFang TC",sans-serif}
+    #bw header{box-sizing:content-box;display:flex;align-items:center;gap:5px;z-index:1;padding:var(--wos-top,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));height:44px;flex:none;border-bottom:1px solid #568fbe1a}
+    #bw button{color:inherit;font:inherit;display:flex;align-items:center;justify-content:center;gap:5px;height:40px;min-width:40px;border:none;background:none;cursor:pointer;touch-action:manipulation;border-radius:100px}
+    #bw button:focus-visible{outline:2px solid #397bbc;outline-offset:-2px}
+    #bw button:active{background:#dfecf7}
+    #bw svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    #bw #bw-title{margin:0 auto 0 -2px;font:800 18px/1 ui-rounded,system-ui,sans-serif;letter-spacing:-.5px}
+    #bw #bw-cz{background:#fff2d6;color:#775427;min-height:32px;height:auto;padding:5px 12px;gap:6px}
+    #bw #bw-cz svg{width:17px;height:17px;fill:#ffda83;stroke-width:1.6}
+    #bw iframe{border:none;min-height:0;width:100%;flex:1;display:block;opacity:0;transition:opacity .18s}
+    #bw iframe.loaded{opacity:1}
+    #bw-loading{position:absolute;inset:52px 0 0;display:flex;align-items:center;justify-content:center;gap:12px;flex-direction:column;background:var(--sky)}
+    #bw-loading img{width:92px;height:92px;border-radius:27%;box-shadow:0 5px 25px #5789b02a}
+    #bw-loading button{padding-inline:16px;background:#e0ecf7}
+    #bw [hidden]{display:none!important}
+    #bw-out{position:absolute;top:calc(48px + var(--wos-top,0px));right:10px;max-width:85%;border-radius:14px;padding:10px 15px;background:#345475;color:white}
+    @media(prefers-reduced-motion:reduce){#bw iframe{transition:none}}
+    @media print{#bw header,#bw-out{display:none}}
+  </style>
+</head>
+<body>
+ <div id="bw" data-wos-root>
+  <header>
+   <button id="bw-back" aria-label="返回餘溫"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+   <h1 id="bw-title">Bluu.</h1>
+   <button id="bw-save" aria-label="儲存離線素材" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H6a5 5 0 0 1-.1-10 6.6 6.6 0 0 1 12.4 1A4.5 4.5 0 0 1 18 18h-1M12 11v10m-3-3 3 3 3-3"/></svg></button>
+   <button id="bw-cz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 14 4Q20 5 21 11v7l-18 2zM3 12l18-1M10 16v.2M16 14.5v.2"/></svg><span>芝芝</span></button>
+  </header>
+  <iframe id="bw-app" title="Bluu." allow="camera 'self'; microphone 'self'; fullscreen 'self'; screen-wake-lock 'self'; geolocation 'self'; clipboard-write 'self'; publickey-credentials-get 'self'; publickey-credentials-create 'self'"></iframe>
+  <div id="bw-loading" role="status"><img src="../bluu/img/launcher-192.png" alt=""><span>布嚕正在走過來…</span><button hidden>重新載入</button></div>
+  <output id="bw-out" hidden></output>
+ </div>
+ <script>
+ (()=>{
+  'use strict';
+  const W=window.WOS, el=k=>document.getElementById('bw-'+k), frame=el('app'), wait=el('loading'), retry=wait.querySelector('button');
+  const t=(k,v)=>window.WarmthI18n?.t('bluu.'+k,v)||v;
+  const svc=()=>{try{return frame.contentWindow.BluuShell}catch{return null}};
+  el('back').ariaLabel=t('back','返回餘溫');
+  el('cz').querySelector('span').textContent=t('chizu','芝芝');
+  wait.querySelector('span').textContent=t('wait','布嚕正在走過來…');
+  retry.textContent=t('retry','重新載入');
+  el('save').title=el('save').ariaLabel=t('offline','儲存離線素材');
+  const target=()=>/^#(?:home|health|kitchen|move|sleep|me|travel|collection|journal|apps|chizu)(?:-[a-z]+)?$/.test(location.hash)?location.hash:'';
+  let visible=true, timer, notice, loaded=false;
+  function ready(){
+    if(!svc())return;
+    loaded=true;clearTimeout(timer);wait.hidden=true;frame.classList.add('loaded');
+    svc().cover(!visible);el('save').hidden=!svc().offline;
+  }
+  frame.addEventListener('load',ready);
+  frame.addEventListener('bluu:ready',ready);
+  W.onVisibility(on=>{visible=on;if(loaded)svc()?.cover(!on)});
+  const previous=W.handleBack;
+  W.handleBack=()=>previous?.()||svc()?.back()||false;
+  el('back').onclick=()=>W.back();
+  el('cz').onclick=()=>W.go('Chizu');
+  function load(){
+    loaded=false;retry.hidden=true;
+    timer=setTimeout(()=>{retry.hidden=false},16000);
+    frame.src='../bluu/index.html'+target();
+  }
+  retry.onclick=load;
+  el('save').onclick=async()=>{
+    const show=text=>{clearTimeout(notice);el('out').textContent=text;el('out').hidden=!text};
+    el('save').disabled=true;
+    try{await svc().offline(show)}finally{notice=setTimeout(()=>show(''),4400);el('save').disabled=false}
+  };
+  window.addEventListener('hashchange',()=>{if(target())svc()?.route(target())});
+  load();
+ })();
+ </script>
+</body>
+</html>

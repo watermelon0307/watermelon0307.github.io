@@ -1,0 +1,24 @@
+.ntPanel,.ntSettings{min-width:0;color:#354e69}
+.ntPanel .hmTabs{display:flex;gap:5px;overflow:auto;margin:12px 0}.ntPanel .hmTabs button{padding:0 11px;min-height:38px;font-weight:700;font-size:.93rem}
+.ntPanel .rowHead{margin:19px 0 6px}.ntPanel .rowHead h2,.ntSettings .rowHead h2{font-size:1.05rem}
+.ntIntro,.ntRow>button,.ntChoices label,.ntLog>div{display:flex;align-items:center;gap:11px;padding:12px 0;width:100%;text-align:left;min-width:0}
+.ntIntro{background:linear-gradient(100deg,#e3effb,#d6eafd);padding:13px 16px 13px 11px;border-radius:22px}
+.ntIntro img,.ntReview img{width:58px;height:58px;object-fit:contain}
+.ntIntro svg.i,.ntRow svg.i{width:18px;color:#5583ad;flex-shrink:0}
+.ntPanel>.bkField{display:flex;align-items:center;gap:12px;width:100%}.ntPanel>.bkField>span{margin-bottom:0;flex-shrink:0}
+.ntPanel>.bkField .in{min-width:0;flex:1;max-width:100%}
+.ntIntro span,.ntRow span,.ntChoices label>span,.ntLog>div>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.ntIntro b,.ntRow b,.ntChoices b,.ntLog b{display:block;line-height:1.5;font-size:1rem;color:#334c67}
+.ntIntro small,.ntRow small,.ntChoices small,.ntLog small,.ntSrc small{display:block;color:#55728e;line-height:1.5;font-size:.826rem}
+.ntRow img,.ntChoices img,.ntLog img{width:43px;height:43px;object-fit:contain;flex-shrink:0}
+.ntRow+.ntRow,.ntChoices label+label,.ntLog>div+div{border-top:1px solid #adc1d650}
+.ntRow>div{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:11px}
+.ntRow .ico{width:34px;height:34px;background:#f0f5fa}
+.ntRow>button{padding:11px 3px;line-height:1.5}.ntReview{text-align:center}.ntReview h2{overflow-wrap:anywhere}
+.ntChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:0 18px}
+.ntChoices label{padding:8px 0;cursor:pointer}.ntChoices input{width:20px;height:20px;accent-color:#5284b5;margin-right:6px;flex-shrink:0}
+.ntSettings [hidden]{display:none}.ntSettings h2{margin:0}.ntSettings .rowHead{margin:20px 0 6px}
+.ntLog p,.ntSettings p{line-height:1.55;font-size:.88rem;color:#526e8b}
+.ntSrc{margin:10px 0}.ntSrc .bkCheck{margin-bottom:3px}.ntSrc small{padding-left:30px}
+.ntDelay{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:360px){.ntPanel .hmTabs button{font-size:.856rem;padding:0 9px}.ntIntro img{width:44px;height:44px}.ntIntro{padding:12px 9px}.ntRow img{width:34px;height:34px}.ntPanel .ntRow>div{gap:5px}}
