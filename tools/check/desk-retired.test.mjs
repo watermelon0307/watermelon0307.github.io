@@ -30,6 +30,9 @@ test('已下架頁面沒有應用、捷徑、離線套件與公開劇場入口',
     assert.doesNotMatch(source(name),/Festival\.html|公開展演|雙人創作室|#\/kitchen/);
   }
   assert.doesNotMatch(source('sw.js'),/FESTIVAL_BUNDLE|os\/festival\/.*\.mjs/);
+  const launcher=source('os/chizu/app.mjs');
+  assert.match(launcher,/Bluu\.html#chizu/);
+  assert.doesNotMatch(launcher,/#\/?kitchen|小廚房|食譜|週菜單/);
   assert.doesNotMatch(source('chizu/modules/index.mjs'),/'kitchen'/);
   assert.doesNotMatch(source('os/desk.js'),/#\/kitchen/);
   assert.doesNotMatch(source('index.app.js'),/stage\/:id\/festival/);

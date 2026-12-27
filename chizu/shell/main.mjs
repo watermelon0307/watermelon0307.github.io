@@ -12,6 +12,7 @@ import { inShell } from '../core/account.mjs';
 import { loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
 import { loadView } from './pane.mjs';
+import { startOffline } from './offline.mjs';
 import { loadLang } from '../core/lang.mjs';
 import { booting, update, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
 import { openPalette } from './palette.mjs';
@@ -82,10 +83,9 @@ window.frameElement?.dispatchEvent(new Event('chizu-ready'));
 
 // 離線與更新（本機開發時不裝，避免一直看到舊的）
 if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostname) || q.has('sw'))) {
-  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { scope: new URL('../', import.meta.url).pathname }).then((r) => {
-    const wait = () => { if (r.waiting && navigator.serviceWorker.controller) update.value = () => { flush().finally(() => r.waiting?.postMessage({ type: 'cz-skip' })); }; };
-    wait(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', wait)); setInterval(() => r.update().catch(() => {}), 3600000);
-  }, (e) => console.warn('離線功能沒有裝成功', e));
+  startOffline(navigator.serviceWorker, r => {
+    update.value = () => { flush().finally(() => r.waiting?.postMessage({ type: 'cz-skip' })); };
+  });
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }

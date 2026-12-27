@@ -10,7 +10,11 @@ walk(dir);
 // 有些帳單使用預先定義的 CID 字型。斷網後也要能將字碼對回中文。
 const cmap='../vendor/pdfjs/cmaps/';
 const maps=readdirSync(join(dir,cmap)).filter(f=>f.endsWith('.bcmap')).sort().map(f=>cmap+f);
-for(const p of [...maps,'../yw-idn.js','../vendor/fflate/fflate.umd.js','../vendor/three/three.min.js',
+// 首次載入的字體早於 service worker 啟用。收進小金庫首頁和帳戶用到的
+// Inter 與 Noto Sans TC 分片，其他字體繼續按需快取。
+const walletFonts=['fonts/ui/inter.woff2', ...[94,110,111,112,113,114,115,116,117,118,119,120,121,122,123]
+  .map(i=>'fonts/noto/'+i+'.woff2')];
+for(const p of [...walletFonts,...maps,'../yw-idn.js','../vendor/fflate/fflate.umd.js','../vendor/three/three.min.js',
   '../vendor/qrcode-generator/qrcode.js','../vendor/pdfjs/pdf.min.mjs','../vendor/pdfjs/pdf.worker.min.mjs']){
   list[p]=createHash('sha256').update(readFileSync(join(dir,p))).digest('hex').slice(0,10);
 }

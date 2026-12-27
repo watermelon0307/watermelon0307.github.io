@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const types = {".webp":"image/webp",'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
+const types = {".webp":"image/webp",'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
 const srv = createServer(async (req, res) => {
   const path = resolve(root, '.' + new URL(req.url,'http://localhost').pathname);
   if (!path.startsWith(root)) return res.writeHead(403).end();
@@ -49,7 +49,8 @@ try {
   await page.waitForFunction(()=>window.WarmthOS && document.querySelector('.wos-win.ready'));
   page.setDefaultTimeout(20000);
   for(const name of ['Main.dc.html','Notes.dc.html','WorldBook.html','Album.html']){
-    if(name==='Main.dc.html') await page.evaluate(name=>WarmthOS.nav(name),name)
+    // 舊工作區仍能還原獨立備忘錄，新桌面從芝芝進入（見下方觸控測試）。
+    if(name==='Main.dc.html'||name==='Notes.dc.html') await page.evaluate(name=>WarmthOS.nav(name),name)
     else {
       await page.locator('.wos-win.top .wos-tile-button').click()
       await page.locator('[data-open="'+name.split('.')[0]+'"]').click()
@@ -503,16 +504,20 @@ async function savedDesktops(base){
   await layout('cols')
   assert.deepEqual(await tiledPages(),['Main','Mood'])
   await page.waitForFunction(k=>{const r=JSON.parse(localStorage.getItem(k)||'null');const d=r&&r.desks.find(x=>x.id===r.active);return d&&d.layout&&d.layout.mode==='cols'},KEY)
-  // 桌面 2：只放備忘錄
+  // 桌面 2：從芝芝開啟備忘錄
   await panel()
   await desk('桌面 2').tap()
   await dialog.waitFor({state:'detached'})
   assert.equal(await page.locator('.wos-tiled').count(),0)
   await menu.tap()
-  await page.locator('[data-open=Notes]').tap()
-  await page.locator('.wos-win.top.ready[data-page=Notes]').waitFor()
+  assert.equal(await dialog.locator('[data-open=Notes]').count(),0);
+  await dialog.locator('[data-open=Chizu]').tap()
+  await page.locator('.wos-win.top.ready[data-page=Chizu]').waitFor()
+  const assistant=page.frameLocator('.wos-win.top.ready[data-page=Chizu] iframe');
+  assert.equal(await assistant.locator('[data-cz="#/notes?view=memo"] b').innerText(),'備忘錄');
+  assert.equal(await assistant.locator('[data-go*="#kitchen"],[data-cz="#/kitchen"]').count(),0);
   await settle()
-  await page.waitForFunction(k=>{const r=JSON.parse(localStorage.getItem(k)||'null');return r&&r.desks[1].layout&&r.desks[1].layout.active==='Notes'},KEY)
+  await page.waitForFunction(k=>{const r=JSON.parse(localStorage.getItem(k)||'null');return r&&r.desks[1].layout&&r.desks[1].layout.active==='Chizu'},KEY)
   // 改名、第 4 個、第 5 個被拒絕（寫出原因，不跳瀏覽器的框）
   await panel()
   await desk('桌面 3').waitFor()
@@ -574,7 +579,7 @@ async function savedDesktops(base){
   assert.equal(JSON.stringify(rec.desks.map(d=>[d.id,d.name,d.layout])),before,'重新整理後順手開的 App 不會蓋掉存的布局')
   assert.equal(rec.desks[2].layout.mode,'cols')
   assert.deepEqual(rec.desks[2].layout.items.map(i=>i.page).sort(),['Main','Mood'])
-  assert.equal(rec.desks[1].layout.active,'Notes')
+  assert.equal(rec.desks[1].layout.active,'Chizu')
   await panel()
   assert.deepEqual(await dialog.locator('[data-desk] span').allInnerTexts(),['桌面 1','桌面 2','帳本桌'])
   assert.equal(await desk('帳本桌').getAttribute('aria-pressed'),'true')
@@ -587,7 +592,7 @@ async function savedDesktops(base){
   await panel()
   await desk('桌面 2').tap()
   await dialog.waitFor({state:'detached'})
-  await page.locator('.wos-win.top.ready[data-page=Notes]').waitFor()
+  await page.locator('.wos-win.top.ready[data-page=Chizu]').waitFor()
   assert.equal(await page.locator('.wos-tiled').count(),0)
   console.log('✓ reload keeps 3 desktops, names and layouts; current desktop opens on request; others reopen their apps')
   // 舊的資料都沒動：工作區範本原樣、舊的兩個桌面名稱（只在這台）跟著前兩個名字
@@ -894,12 +899,12 @@ async function layoutButtonClear(base,W,H,touch){
     assert.ok(r.btn.w>=44,tag+' '+label+'：◫ 至少 44px 寬')
   }
   await sendClear('單一視窗')
-  // 輕點 ◫ 的小膠囊打開布局；從「加入應用」打開備忘錄，左右分割
+  // 輕點 ◫ 的小膠囊打開布局；從「加入應用」打開芝芝，左右分割
   if(shots)await page.screenshot({path:shots+'/w5-'+tag+'-single.png'})
   await tap(menu)
   await dialog.waitFor()
-  await tap(dialog.locator('[data-open=Notes]'))
-  await page.locator('.wos-win.top.ready[data-page=Notes]').waitFor()
+  await tap(dialog.locator('[data-open=Chizu]'))
+  await page.locator('.wos-win.top.ready[data-page=Chizu]').waitFor()
   await settle()
   await tap(menu)
   await tap(page.locator('[data-layout=cols]'))

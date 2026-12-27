@@ -33,6 +33,15 @@ await withBrowser(async({browser,url})=>{
   assert.match(await p.locator('.le-stack').innerText(),/錢包共用/);
   await p.goto(home+'#/ledger');
   await p.locator('.le-wallet').waitFor();
+  // 首頁和帳戶的預設字體在第一次離線啟動就可讀取。
+  const fonts=await p.evaluate(async()=>{
+    const urls=['fonts/ui/inter.woff2','fonts/noto/94.woff2','fonts/noto/123.woff2'];
+    return Promise.all(urls.map(async url=>{
+      const r=await fetch(url);
+      return r.ok&&!!r.headers.get('x-chizu-hash')&&(await r.arrayBuffer()).byteLength>0;
+    }));
+  });
+  assert.deepEqual(fonts,[true,true,true]);
   const send=async file=>{
     await p.evaluate(async file=>{
       const form=document.createElement('form');
