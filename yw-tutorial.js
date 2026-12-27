@@ -104,7 +104,34 @@
 
   // ---------- 跑教學 ----------
   function curStep() { if (!run) return null; var ch = CH[run.ch]; return ch ? ch.steps[run.i] || null : null; }
+  // The nine prewritten turns use a separate room. No sandbox character,
+  // chapter action, completion event or reward is created by opening it.
+  var replayOnce = false;
+  function takeChatReplay() {
+    var yes = replayOnce;
+    replayOnce = false;
+    return yes;
+  }
+  function startChat(opts) {
+    var O = OS();
+    if (!O) return Promise.resolve(false);
+    if (curPage() === 'FirstChat') return Promise.resolve(true);
+    if (run) pause();
+    ui.pill(false);
+    ui.hideHint();
+    try {
+      // Do not discard the previous cursor until the room actually mounts.
+      // A failed or cancelled navigation leaves it intact.
+      replayOnce = !!(opts && opts.restart);
+      var url = new URL('os/FirstChat.dc.html', location.href);
+      if (replayOnce) url.hash = 'replay';
+      var opened = !!O.nav(url.href, {});
+      if (!opened) replayOnce = false;
+      return Promise.resolve(opened);
+    } catch (e) { replayOnce = false; return Promise.resolve(false); }
+  }
   function start(chId, o) {
+    if ((!chId || chId === 'ch01') && !(o && (o.practice || typeof o.at === 'number'))) return startChat(o);
     o = o || {};
     return ready.then(function () {
       var ch = CH[chId]; if (!ch) return false;
@@ -485,7 +512,7 @@
     // 繼續教學的小膠囊：開機時有中斷的教學，就在上方放一顆，點了接著跑；不打擾、可以關
     function pillShow(on) {
       if (!on) { if (pill) { pill.remove(); pill = null; } return; }
-      if (pill || run || st.off || !st.cur || !CH[st.cur.ch]) return;
+      if (curPage() === 'FirstChat' || pill || run || st.off || !st.cur || !CH[st.cur.ch]) return;
       var ch = CH[st.cur.ch], p = progress(ch.id);
       pill = el('div', 'ywt-pill', '<button type="button" data-p="go"><b>繼續教學</b><span>' + esc(ch.title) + ' · ' + p.done + '/' + p.total + '</span></button><button type="button" class="ywt-px" data-p="x" aria-label="先不要"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
       document.body.appendChild(pill);
@@ -571,7 +598,7 @@
     pendingCreate=null;
     ui.hideHint();
     lastPage = p;
-    if (!p) return;
+    if (!p || p === 'FirstChat') return;
     emit('page:' + p);
     if (!C || run || st.off || st.hints === false) return;
     var h = C.hints && C.hints[p];
@@ -587,7 +614,7 @@
     get ready() { return ready; },
     get content() { return C; },
     get running() { var s = curStep(); return s ? { ch: run.ch, i: run.i, step: s.id } : null; },
-    emit: emit, start: start, resume: resume, pause: pause, stop: stop, next: next, skipStep: skipStep, skipChapter: skipChapter, skipAll: skipAll, reset: reset,
+    emit: emit, startChat: startChat, takeChatReplay: takeChatReplay, start: start, resume: resume, pause: pause, stop: stop, next: next, skipStep: skipStep, skipChapter: skipChapter, skipAll: skipAll, reset: reset,
     progress: progress,
     chapters: function () { return LIST.map(function (ch) { var x = chapterState(ch); return { id: ch.id, n: ch.n, title: ch.title, en: ch.en, icon: ch.icon, sum: ch.sum, checklist: !!ch.checklist, sandbox: !!ch.sandbox, state: x.state, done: x.done, real: x.real, total: x.total, pct: x.pct, steps: ch.steps.map(function (s) { return { id: s.id, title: s.title, text: s.text, state: stepState(s), skippable: s.skippable }; }) }; }); },
     state: function () { return JSON.parse(JSON.stringify(st)); },

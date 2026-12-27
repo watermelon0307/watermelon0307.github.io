@@ -23,7 +23,7 @@
     account: [['agechk'], ['security', 'identity', 'lang'], ['device', 'screenlock', 'percept', 'corehub'], ['logout']],
     service: [['#stserv'], ['music', 'sing', 'meituan', 'phone']],
     device: [['cloud', 'localdraft', 'recovery'], ['#stfile', 'cache'], ['#stdanger']],
-    help: [['guide', 'beta', 'feedback', 'notice'], ['#stabout', 'terms', 'privacy', 'perf']]
+    help: [['firstchat', 'firstreplay', 'guide', 'beta', 'feedback', 'notice'], ['#stabout', 'terms', 'privacy', 'perf']]
   };
   const ALIAS = { notifications: 'notify', notification: 'notify', dnd: 'notify', sound: 'notify', appearance: 'look', theme: 'look', ui: 'look', chat: 'companion', link: 'service', cloud: 'device', data: 'device', about: 'help', black: 'friends/black', visitors: 'profile/visits' };
   // 首頁與子功能沒有自己的一列，搜尋時另外補上：[id, 名字, 分類, 小分頁, 其他說法]
@@ -119,6 +119,13 @@
     // 幫助與關於
     const D = topOf('YWDiag'), beta = !!(D && D.channel === 'beta'), ver = { web: '', app: '' };
     const versions = () => [ver.web, ver.app].filter(Boolean).join(' · ');
+    const lesson = restart => b => {
+      const engine = window.top.YWTutorial;
+      if (!engine?.startChat) { W.go('FirstChat.dc.html',b); return; }
+      engine.startChat({ restart }).then(ok => { if (!ok) say(T('first.error','暫時打不開教學，請再試一次。')); });
+    };
+    add(line('firstchat', 'M4 4h16v13H9l-5 4V4zm4 5h8m-8 4h5', T('first.title','新手聊天教學'), T('first.note','繼續上次進度 · 9 句固定問答，不扣虹幣'), lesson(false), { keys: '新手 聊天 教學 引導 繼續 小助手 tutorial' }));
+    add(line('firstreplay', 'M4 11a8 8 0 1 1 2 6M4 4v7h6', T('first.again','重新體驗教學'), T('first.reset','從第一句重新開始'), lesson(true), { keys: '重新體驗 新手 教學 重播 replay tutorial' }));
     add(line('guide', 'M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10z', T('help.title', '使用指南與幫助'), T('help.sub', '新手教學、功能搜尋、小幫手、獎勵紀錄'), (b) => W.go('Help.html', b), { keys: '新手 引導 教學 說明 怎麼用 入門 幫助 使用指南 小幫手 搜尋功能 獎勵 guide tutorial help 虹幣 儲值 會員' }));
     if (beta) add(line('beta', 'M9 3.5h6M10 3.5v5.2L4.8 18a1.8 1.8 0 0 0 1.6 2.5h11.2a1.8 1.8 0 0 0 1.6-2.5L14 8.7V3.5M7.5 14h9', T('beta.guide', '內測說明'), '', (b) => W.go('Beta.html', b), { keys: '內測 測試 實驗功能中心 beta 版本 version 已知問題 回報' }));
     const legal = (f) => { try { return new URL('../legal/' + f, document.baseURI).href; } catch (e) { return 'https://watermelon0307.github.io/legal/' + f; } };

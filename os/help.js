@@ -43,11 +43,17 @@
     var cur = s.cur && chs.filter(function (c) { return c.id === s.cur.ch; })[0];
     var R = Math.PI * 2 * 26, off = R * (1 - all.pct / 100);
     var html = '';
+    if (T.startChat) {
+      html += '<button type="button" class="hp-resume" data-h="first-chat">' + svg('play') +
+        '<span><b>新手聊天教學</b><small>從上次進度繼續 · 9 句固定問答，不扣虹幣</small></span></button>' +
+        '<div class="hp-acts"><button type="button" data-h="first-replay" class="hp-btn">重新體驗教學</button></div>';
+    }
     // 總進度
     html += '<section class="hp-hero"><div class="hp-ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" class="bg"/><circle cx="30" cy="30" r="26" class="fg" style="stroke-dasharray:' + R.toFixed(1) + ';stroke-dashoffset:' + off.toFixed(1) + '"/></svg><b>' + all.pct + '<small>%</small></b></div>' +
-      '<div class="hp-hi"><h1>新手教學</h1><p>' + chs.length + ' 個章節，做完 ' + chs.filter(function (c) { return c.state === 'done'; }).length + ' 章。每一章都能隨時重看；不做完也能正常使用所有功能。</p>' +
+      '<div class="hp-hi"><h1>進階操作練習</h1><p>' + chs.length + ' 個章節，做完 ' + chs.filter(function (c) { return c.state === 'done'; }).length + ' 章。每一章都能隨時重看；不做完也能正常使用所有功能。</p>' +
       (s.off ? '<p class="hp-note">你選擇了跳過教學。想學的時候點下面任一章就好。</p>' : '') + '</div></section>';
     if (cur && !run) html += '<button type="button" class="hp-resume" data-h="resume">' + svg('play') + '<span><b>繼續教學</b><small>' + esc(cur.title) + ' · 第 ' + (s.cur.i + 1) + ' 步</small></span>' + svg('next') + '</button>';
+    html += '<p class="hp-sub small">以下是獨立的進階練習。實作聊天會在角色列表建立練習角色「小溫」，可在本頁移除。</p>';
     // 聊天入門：八項清單
     if (chat) {
       html += '<section class="hp-card"><div class="hp-h2"><h2>' + esc(chat.title) + '</h2><span class="hp-pct">' + chat.pct + '%</span></div>' +
@@ -99,12 +105,15 @@
 
   function go(ch, i, restart) {
     if (!ch) return;
-    T.start(ch, typeof i === 'number' ? { at: i } : restart ? { restart: true } : {});
+    T.start(ch, { practice: true, at: typeof i === 'number' ? i : undefined, restart: !!restart });
   }
   view.addEventListener('click', function (e) {
     var b = e.target.closest('[data-h]'); if (!b || b.tagName === 'FORM') return;
     var k = b.getAttribute('data-h'), ch = b.getAttribute('data-ch');
-    if (k === 'start') go(ch);
+    if (k === 'first-chat' || k === 'first-replay') {
+      T.startChat({restart:k === 'first-replay'}).then(function (ok) { if (!ok) toast('暫時打不開教學，請再試一次。'); });
+    }
+    else if (k === 'start') go(ch);
     else if (k === 'restart') go(ch, null, true);
     else if (k === 'step') go(ch, +b.getAttribute('data-i') || 0);
     else if (k === 'resume') T.resume();

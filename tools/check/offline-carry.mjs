@@ -75,7 +75,7 @@ const startup=[
   'yw-music-account.js', 'yw-music-companion.css', 'yw-music-companion.js', 'yw-music-core.js',
   'yw-native.css', 'yw-ncm.js', 'yw-notice.js', 'yw-pcstudio.js',
   'yw-profile-sync.js', 'yw-share.js', 'yw-theme-tokens.css', 'yw-timelab.js',
-  'yw-tutorial.css', 'yw-tutorial.js', 'yw-vfx.js', 'yw-visit.js',
+  'yw-tutorial.css', 'yw-vfx.js', 'yw-visit.js',
   'yw-visual.css', 'yw-websearch.js',
 ];
 assert.equal(new Set([...paths,...startup]).size,paths.length+startup.length);

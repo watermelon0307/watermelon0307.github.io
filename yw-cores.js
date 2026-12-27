@@ -144,6 +144,18 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.g || 0.2, t + (o.atk || 0.008)); g.gain.exponentialRampToValueAtTime(0.0001, t + (o.dur || 1));
     os.connect(g); g.connect(out); os.start(t); os.stop(t + (o.dur || 1) + 0.05);
   }
+  // A short UI cue for text rooms. Share the existing sound controls and
+  // iOS user-gesture audio context, without starting a model request.
+  function chatCue(kind) {
+    if (kind !== 'sent' && kind !== 'received') return;
+    var p = prefs();
+    if (!p.on || !p.sound || !p.vol || document.hidden) return;
+    try { if (window.YWRing && window.YWRing.inDnd && window.YWRing.inDnd()) return; } catch (e) { return; }
+    var a = ac();
+    if (!a) return;
+    var sent = kind === 'sent';
+    tone(a, a.destination, { f: sent ? 450 : 720, f2: sent ? 780 : 550, dur: 0.075, g: 0.035 * p.vol });
+  }
   function play(k, force) {
     var c = core(k), p = prefs(); if (!c || (!p.sound && !force) || !p.vol) return;
     var a = ac(); if (!a) return;
@@ -370,7 +382,7 @@
     byId: function (id) { return core(id); },
     get: get, set: set, reset: reset, prefs: prefs, setPrefs: setPrefs,
     promptFor: promptFor, exportConfig: exportConfig, importConfig: importConfig,
-    preview: preview, play: function (k) { play(k, true); },
+    chatCue: chatCue, preview: preview, play: function (k) { play(k, true); },
     SLIDERS: SLIDERS, MODES: MODES
   };
   setTimeout(refreshReady, 1500);

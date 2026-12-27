@@ -549,7 +549,7 @@
   // 主畫面是一頁一頁 390 寬的格子（圖示、小工具用 390 座標擺），不能拉寬：平板、電腦改成一次顯示兩頁（像 iPad）
   var PAGED = { Home: 1 }[PAGE] === 1;
   // 聊天換成通訊軟體那幾款（LINE、微信、Discord…）時，聊天和朋友圈照手機本來的寬度排，字和頭像不跟著放大：這樣才跟真的一樣大
-  var REAL = { Main: 1, Moments: 1 }[PAGE] === 1;
+  var REAL = { Main: 1, FirstChat: 1, Moments: 1 }[PAGE] === 1;
   function phoneW(W) { return REAL && W > DESIGN_W && HTML.getAttribute('data-chat-kit') === 'app' ? W : DESIGN_W; }
   function sizing(W, H) {
     if (W < 600) {
@@ -898,7 +898,7 @@
   };
 
   // ---------- 介面工作室「套用」的介面字體（聊天室、工作室、Icon 工坊與自帶主題的 ANIMA 自己處理） ----------
-  var FONT_SKIP = { Main: 1, Studio: 1, StudioPro: 1, IconStudio: 1, Anima: 1 };
+  var FONT_SKIP = { Main: 1, FirstChat: 1, Studio: 1, StudioPro: 1, IconStudio: 1, Anima: 1 };
   function uiFont() {
     if (FONT_SKIP[PAGE] || !document.head) return;
     var k = null;
@@ -936,7 +936,7 @@
     try { base = new URL('skin/', script && script.src ? script.src : location.href).href; } catch (e) { return; }
     document.documentElement.classList.add('wk');
     try { if (localStorage.getItem('yw_fx') === 'lite') document.documentElement.classList.add('wk-lite'); } catch (e) { /* 略過 */ }
-    ['kit'].concat(SKINS[PAGE] === 1 ? [PAGE] : []).concat('aero').forEach(function (n) {
+    ['kit'].concat(PAGE === 'FirstChat' ? ['Main'] : SKINS[PAGE] === 1 ? [PAGE] : []).concat('aero').forEach(function (n) {
       var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = base + n + '.css';
       if (n === 'kit') l.id = 'wk-kit'; else l.setAttribute('data-wk-skin', n);
       document.head.appendChild(l);
@@ -1227,6 +1227,7 @@
   function hasBack() {
     // 疊頁擋住下層按鈕時，返回由 nestCrumb 負責。舊版外殼延遲探測也不應多補一顆。
     if (nest && nest.open) return true;
+    if (PAGE === 'FirstChat' && document.querySelector('.cr-back')) return true;
     // 通訊軟體那幾款的列表頁跟原本的 App 一樣沒有返回鍵（標題就在左上角）；回主畫面用底下那條橫線
     if (document.documentElement.getAttribute('data-chat-kit') === 'app' && document.querySelector('.cs-on')) return true;
     // 從聊天底列切到朋友圈（Instagram、X）：同一條底列就是回去的路，左上角是頭像或＋

@@ -29,6 +29,11 @@
     return { 'zh-Hant': hant, 'zh-Hans': hans, ja: ja, ko: ko, en: en };
   }
   var DICT = {
+    'first.title': five('新手聊天教學','新手聊天教学','チャット入門','채팅 튜토리얼','Chat tutorial'),
+    'first.note': five('繼續上次進度 · 9 句固定問答，不扣虹幣','继续上次进度 · 9 句固定问答，不扣虹币','前回の続きから · 定型文で全9回、虹コイン不要','이어서 하기 · 정해진 대화 9개, 코인 무료','Pick up where you left off · 9 scripted turns, no coins'),
+    'first.again': five('重新體驗教學','重新体验教学','もう一度体験する','다시 체험하기','Replay tutorial'),
+    'first.reset': five('從第一句重新開始','从第一句重新开始','最初からやり直す','첫 대화부터 다시 시작','Start again from the first message'),
+    'first.error': five('暫時打不開教學，請再試一次。','暂时打不开教学，请再试一次。','開けません。もう一度お試しください。','열 수 없어요. 다시 시도하세요.','Couldn’t open the tutorial. Please try again.'),
     'gcall.entry': { 'zh-Hant':"群通話", 'zh-Hans':"群通话", 'ja':"グループ通話", 'ko':"그룹 통화", 'en':"Group call" },
     'gcall.voice': { 'zh-Hant':"群語音通話", 'zh-Hans':"群语音通话", 'ja':"グループ音声通話", 'ko':"그룹 음성 통화", 'en':"Group voice call" },
     'gcall.video': { 'zh-Hant':"群視訊通話", 'zh-Hans':"群视频通话", 'ja':"グループビデオ通話", 'ko':"그룹 영상 통화", 'en':"Group video call" },

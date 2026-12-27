@@ -50,7 +50,7 @@
   try { if (!localStorage.getItem("warmth.intro.v3")) { const st = introSettings(); st.theme = "abyss"; st.v = 3; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); localStorage.setItem("warmth.intro.v3", "1"); } } catch { /* 略過 */ }
   const dreamTheme = () => { let th = introSettings().theme || "abyss"; if (th === "auto") th = seasonal(); return DREAMS[th] ? th : "abyss"; };
   const NAMES = {
-    Home: "主畫面", Main: "聊天", Messages: "通信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
+    Home: "主畫面", Main: "聊天", FirstChat: "新手教學", Messages: "通信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "我的", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
@@ -517,11 +517,11 @@
     el.innerHTML = !beta ?
       `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
-      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來到餘溫</h2><p>要不要花 2 分鐘認識一下？</p></div>` +
+      `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-beta-h">歡迎來到餘溫</h2><p>跟小助手聊 9 句，認識餘溫。</p></div>` +
       `<button type="button" class="wos-inst-x" data-b="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
-      `<ol class="wos-inst-steps"><li><b>1</b><span>聊天、通話、一起聽、小遊戲，餘溫有哪些功能。</span></li>` +
-      `<li><b>2</b><span>虹幣怎麼拿、聊一句要多少、怎麼儲值與開會員。</span></li>` +
-      `<li><b>3</b><span>遇到問題怎麼求助。隨時可以跳過，之後在「我的 › 幫助與關於」再看。</span></li></ol>` +
+      `<ol class="wos-inst-steps"><li><b>1</b><span>訊息已經填好了，按「發送」就能繼續。</span></li>` +
+      `<li><b>2</b><span>使用固定劇本，不呼叫 AI、不扣虹幣。</span></li>` +
+      `<li><b>3</b><span>隨時可以跳過，之後在「我的 › 幫助與關於」繼續或重看。</span></li></ol>` +
       `<div class="wos-beta-acts"><button type="button" class="wos-inst-btn" data-b="chat">先去聊天</button><button type="button" class="wos-inst-btn p" data-b="tour">開始新手引導</button></div>` +   // 「先去聊天」：新手最常找不到的入口，直接帶過去
       `<button type="button" class="wos-beta-skip" data-b="close">先逛逛，晚點再看</button></section>` : `<button type="button" class="wos-inst-scrim" data-b="close" aria-label="關閉"></button>` +
       `<section class="wos-inst-sheet" role="dialog" aria-modal="true" aria-labelledby="wos-beta-h"><i class="wos-inst-grab" aria-hidden="true"></i>` +
@@ -547,7 +547,7 @@
       close();
       if (k === "report") nav(urlOf("Feedback") + "#bug", {});
       else if (k === "guide") nav(urlOf("Beta"), {});
-      else if (k === "tour") { const T = window.YWTutorial; if (T) T.start("ch01"); else nav(urlOf("Guide"), {}); }   // 新手教學（yw-tutorial.js）：第一章「初次見面」；舊的圖文引導在「使用指南與幫助」裡還看得到
+      else if (k === "tour") { const T = window.YWTutorial; if (T?.startChat) T.startChat(); else nav(urlOf("FirstChat"), {}); }
       else if (k === "chat") nav(urlOf("Main"), {});
     });
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
@@ -1404,7 +1404,7 @@
     }
     return victim;
   }
-  const NO_WARM = new Set(["NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
+  const NO_WARM = new Set(["FirstChat", "NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
   function park(w) {
     if (!w || w === wins[0]) return;
     if (NO_WARM.has(w.page) || !w.ready || w.unloaded) { removeWin(w); return; }

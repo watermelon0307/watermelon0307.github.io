@@ -1,0 +1,363 @@
+import { readFileSync, existsSync, mkdirSync, createReadStream, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname,resolve,join,sep } from 'node:path'
+import assert from 'node:assert/strict'
+import { chromium,webkit } from 'playwright'
+const browserName=process.env.FIRST_BROWSER||'chromium'
+const ROOT=resolve('.')
+const dir=process.env.TUT_SHOTS||''
+if(dir)mkdirSync(dir,{recursive:true})
+const MIME={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.html':'text/html','.woff2':'font/woff2','.wasm':'application/wasm'}
+const server=createServer((req,res)=>{
+  let path
+  try{path=decodeURIComponent(new URL(req.url,'http://localhost/').pathname)}catch{return res.writeHead(400).end()}
+  let f=resolve(ROOT,'.'+path)
+  if(f!==ROOT&&!f.startsWith(ROOT+sep))return res.writeHead(403).end()
+  if(!existsSync(f))return res.writeHead(404).end()
+  if(statSync(f).isDirectory())f=join(f,'index.html')
+  if(!existsSync(f)||!statSync(f).isFile())return res.writeHead(404).end()
+  res.writeHead(200,{'content-type':MIME[extname(f)]||'application/octet-stream','content-length':statSync(f).size})
+  if(req.method==='HEAD')res.end()
+  else createReadStream(f).pipe(res)
+})
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+const base='http://127.0.0.1:'+server.address().port
+const browser=await ({chromium,webkit})[browserName].launch({headless:true})
+const intro=JSON.parse(readFileSync('os/first-chat.json','utf8'))
+async function boot(width=390,height=844,locale='zh-Hant',direct=false,reduce=false,dark=false){
+  const ctx=await browser.newContext({viewport:{width,height},locale,hasTouch:width<1000,serviceWorkers:'block',colorScheme:dark?'dark':'light',reducedMotion:reduce?'reduce':'no-preference'})
+  const errors=[],requests=[]
+  await ctx.route('**/*',r=>{const u=r.request().url();if(!u.startsWith(base+'/'))return r.abort();return r.continue()})
+  const p=await ctx.newPage()
+  p.setDefaultTimeout(10000)
+  p.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.message.substring(0,254))})
+  p.on('request',r=>{if(r.frame().url().includes('FirstChat'))requests.push([r.method(),r.url().split('/').pop().slice(0,110)])})
+  await p.addInitScript(({locale,dark})=>{
+    try{
+      if(window.top===window){
+        const ls={'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.create.auto':'off','warmth.guide.offer.v1':location.search.includes('first')?'':'1','warmth.beta.welcome.v1':'1','warmth.lang':locale,
+          yowen_session:JSON.stringify({id:'u_test',login:'tester',nick:'測試'})}
+        if(dark)ls['warmth.ui.tone']='night'
+        if(!sessionStorage.getItem('__seeded')){
+          for(const k in ls)localStorage.setItem(k,ls[k])
+          sessionStorage.setItem('__seeded','1')
+        }
+        sessionStorage.setItem('warmth.intro.session','1')
+      }
+      Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){},configurable:false})
+    }catch{}
+  },{locale,dark})
+  await p.goto(base+(direct?'/os/FirstChat.dc.html':'/index.html?from=intro'+(process.env.FIRST_OFFER?'&first':'')),{waitUntil:'domcontentloaded'})
+  if(!direct)await p.waitForFunction(()=>window.__yuwenLocal&&window.WarmthOS&&window.YWTutorial&&WarmthOS.current==='Home',null,{timeout:50000})
+  return {ctx,p,errors,requests}
+}
+async function shot(p,name){
+  if(dir)await p.screenshot({path:join(dir,name+'.png')})
+}
+async function getFrame(p,name){
+  await p.waitForFunction(n=>WarmthOS.current===n,name)
+  const f=await p.locator('.wos-win.top iframe').first().elementHandle()
+  const fr=await f.contentFrame()
+  await fr.waitForFunction(n=>window.WOS?.page===n,name)
+  return fr
+}
+async function launch(p,restart=false){
+  assert.ok(await p.evaluate(restart=>YWTutorial.startChat({restart}),restart))
+  const fr=await getFrame(p,'FirstChat')
+  await fr.locator('.cr-send,.fc-start').first().waitFor()
+  return fr
+}
+
+const KEY='warmth.local.first-chat'
+async function protectedState(p){
+  return p.evaluate(async()=>{
+    const result={}
+    for (const k of ['warmth.coins','warmth.coinlog','warmth.tutorial','warmth.memories'])result[k]=localStorage.getItem(k)
+    result.draft=sessionStorage.getItem('warmth.localDraft.chat')
+    const read=async path=>{
+      const r=await fetch(path)
+      if(!r.ok)throw Error(path+' '+r.status)
+      return r.json()
+    }
+    result.roles=await read('/api/characters')
+    result.rooms=await read('/api/conversations')
+    return result
+  })
+}
+async function checkpoint(p){
+  return p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),KEY)
+}
+async function layout(f,tag){
+  const result=await f.evaluate(()=>{
+    const root=document.querySelector('[data-wos-root="FirstChat"]')
+    const row=root.getBoundingClientRect(),bad=[]
+    if(root.scrollWidth>root.clientWidth+2)bad.push('root')
+    const list=document.getElementById('msglist')
+    if(list.scrollWidth>list.clientWidth+2)bad.push('list')
+    for(const target of root.querySelectorAll('button,.cr-input,.xp-bub,.fc-card')){
+      if(!target.offsetWidth)continue
+      const r=target.getBoundingClientRect()
+      if(r.left<row.left-1||r.right>row.right+1)bad.push(target.className+' overflow')
+      if(target.tagName==='BUTTON'&&(target.offsetHeight<44||target.offsetWidth<44))bad.push(target.className+' size')
+      if(target.id==='draft'&&target.scrollHeight>target.clientHeight+3)bad.push('clipped input')
+    }
+    return bad
+  })
+  assert.deepEqual(result,[],tag)
+}
+async function at(f,ui,i){
+  await f.waitForFunction(value=>document.querySelector('#draft')?.value===value,ui.lines[i][0])
+  assert.equal(await f.locator('#draft').evaluate(el=>el.readOnly&&el.inputMode==='none'),true)
+  assert.ok((await f.locator('.cr-who-s').innerText()).includes((i+1)+'/9'))
+  assert.equal(await f.locator('.cr-mine').count(),i)
+  assert.equal(await f.locator('.cr-their .xs-orig').count(),i+1)
+}
+async function turn(f,ui,i,slow=false){
+  await at(f,ui,i)
+  // Synchronous repeats and an attempted DOM edit must never alter the script.
+  await f.evaluate(()=>{
+    const input=document.querySelector('#draft')
+    input.value='unscripted text'
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+    const b=document.querySelector('.cr-send')
+    for(let k=0;k<6;k++)b.click()
+  })
+  await f.locator('.cr-typing').waitFor({state:'visible'})
+  assert.equal(await f.locator('.cr-mine').count(),i+1)
+  assert.equal((await f.locator('.cr-mine .xp-bub').last().innerText()).trim(),ui.lines[i][0])
+  if(slow){
+    await f.waitForFunction(expect=>{
+      const answer=document.querySelector('.cr-their .xp-bub[aria-hidden="true"] .xs-orig')?.innerText
+      return answer&&answer.length<expect.length&&expect.startsWith(answer)
+    },ui.lines[i][1])
+    await f.locator('.cr-their .xp-bub').last().click()
+  }else{
+    await f.locator('.fc-reveal').click()
+  }
+  await f.waitForFunction(label=>[...document.querySelectorAll('.cr-their .xs-orig')].at(-1)?.textContent===label,ui.lines[i][1])
+  assert.equal(await f.locator('.cr-typing').count(),0)
+  assert.equal(await f.locator('.cr-mine').count(),i+1)
+  await f.waitForTimeout(296)
+}
+async function full(){
+  const width=Number(process.env.FIRST_WIDTH||390),height=Number(process.env.FIRST_HEIGHT||844)
+  const lang=process.env.FIRST_LANG||'zh-Hant'
+  const ui=intro.locales[lang]
+  const {p,ctx,errors,requests}=await boot(width,height,lang,false,false,!!process.env.FIRST_DARK)
+  try{
+    await p.waitForFunction(()=>WarmthOS.homeReady&&__yuwenLocal.ok)
+    await p.evaluate(()=>{
+      sessionStorage.setItem('warmth.localDraft.chat','勿修改')
+      window.lessonCalls=[]
+      window.lessonEvents=[]
+      window.WarmthOS.subscribe(ev=>{
+        if(WarmthOS.current==='FirstChat'&&['message','messages_removed'].includes(ev?.type))window.lessonEvents.push(ev.type)
+      })
+      window.cues=[]
+      const fetchApp=window.fetch,wrap=window.YWCores.chatCue
+      window.fetch=function(url,opt={}){
+        const path=typeof url==='string'?url:url?.url||''
+        // The host still performs HEAD /index.html and its own read-only
+        // agenda refresh. A disabled notification scheduler also clears
+        // its local push receipts on boot. Exempt only its empty reset.
+        const name=new URL(path,location.href).pathname
+        const method=(opt.method||url?.method||'GET').toUpperCase()
+        if(method==='POST'&&name==='/api/push/promise'&&opt.body==='{"promise":{}}')return fetchApp.apply(this,arguments)
+        if(WarmthOS.current==='FirstChat' &&
+          (/llm|wallet|gifts|quota|\/messages|\/memory/.test(name) ||
+           (!['GET','HEAD'].includes(method)&&!(method==='POST'&&name==='/api/todos/query'))))
+          window.lessonCalls.push([method,name])
+        return fetchApp.apply(this,arguments)
+      }
+      window.YWCores.chatCue=kind=>{window.cues.push(kind);wrap(kind)}
+    })
+    const before=await protectedState(p)
+    assert.equal(await p.evaluate(()=>YWTutorial.start('ch01')),true)
+    const f=await getFrame(p,'FirstChat')
+    await at(f,ui,0)
+    await p.waitForTimeout(500)
+    await layout(f,'intro')
+    assert.equal(await p.locator('.wos-win.top .wos-crumb:visible').count(),0)
+    assert.equal((await f.locator('.cr-their .xs-orig').first().innerText()).trim(),ui.intro)
+    await shot(p,'first')
+    await ctx.setOffline(true)
+    const loadCount=requests.length
+    for(let i=0;i<9;i++){
+      await turn(f,ui,i,i===0||i===5)
+      const cursor=await checkpoint(p)
+      assert.equal(cursor.done,i+1)
+      assert.equal(cursor.pending,false)
+      assert.deepEqual(Object.keys(cursor).sort(),['attempt','done','last','pending','skipped','version'])
+      if(i===6){
+        await f.locator('.fc-demo').click()
+        await f.locator('.fc-mini.merged').waitFor()
+        await f.waitForTimeout(1440)
+        await shot(p,'demo')
+        await layout(f,'demo')
+      }
+    }
+    assert.equal(await f.locator('.fc-card').count(),4)
+    assert.equal(await f.locator('.cr-row').count(),19)
+    assert.equal(await f.locator('.cr-send,#draft').count(),0)
+    assert.equal(await f.locator('.fc-start').textContent(),ui.start)
+    await layout(f,'complete')
+    await shot(p,'complete')
+    assert.deepEqual(await p.evaluate(()=>window.lessonCalls),[])
+    assert.deepEqual(await p.evaluate(()=>window.lessonEvents),[])
+    assert.deepEqual(await p.evaluate(()=>window.cues),Array.from({length:9},()=>['sent','received']).flat())
+    assert.deepEqual(requests.slice(loadCount),[],'after initial load there are no requests from this room')
+    assert.ok(!requests.some(([method,file])=>method!=='GET'||/adapters|llm|wallet|audio|voice|chat-live|yw-official/.test(file)))
+    await f.locator('.fc-start').click()
+    await p.waitForFunction(()=>WarmthOS.current==='Home'&&!document.querySelector('iframe[src*="FirstChat"]'))
+    assert.deepEqual(await protectedState(p),before)
+    assert.deepEqual(errors,[])
+    console.log('PASS',browserName,width,height,lang,'offline 9/9, only the local cursor changed, no model, role, conversation, draft, reward or wallet change')
+  }finally{await shot(p,'last');await ctx.close()}
+}
+async function resume(){
+  const {p,ctx,errors}=await boot(390,844)
+  const ui=intro.locales['zh-Hant']
+  try{
+    const f=await launch(p)
+    await turn(f,ui,0)
+    await f.locator('.cr-send').click()
+    await f.locator('.cr-typing').waitFor()
+    assert.equal((await checkpoint(p)).pending,true)
+    await p.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'})
+    await p.waitForFunction(()=>window.YWTutorial&&window.WarmthOS?.homeReady&&WarmthOS.current==='Home')
+    await p.evaluate(()=>WarmthOS.nav('Settings.dc.html#help'))
+    const settings=await getFrame(p,'Settings')
+    await settings.locator('[data-wos="firstchat"]').click()
+    const again=await getFrame(p,'FirstChat')
+    await at(again,ui,2)
+    await turn(again,ui,2)
+    await again.locator('.fc-skip').click()
+    await p.waitForFunction(()=>WarmthOS.current==='Home'&&!document.querySelector('iframe[src*="FirstChat"]'))
+    assert.equal((await checkpoint(p)).skipped,true)
+    assert.equal((await checkpoint(p)).done,3)
+    await p.evaluate(()=>WarmthOS.nav('Help.html'))
+    const help=await getFrame(p,'Help')
+    await help.locator('[data-h="first-chat"]').click()
+    const part=await getFrame(p,'FirstChat')
+    await at(part,ui,3)
+    await part.locator('.cr-back').click()
+    await p.waitForFunction(()=>WarmthOS.current==='Help')
+    await p.evaluate(()=>WarmthOS.nav('Settings.dc.html#help'))
+    const reset=await getFrame(p,'Settings')
+    await reset.locator('[data-wos="firstreplay"]').click()
+    await at(await getFrame(p,'FirstChat'),ui,0)
+    assert.equal((await checkpoint(p)).done,0)
+    assert.deepEqual(errors,[])
+    console.log('PASS resume after reload in typing, skip, Help, back, fresh replay via Settings')
+  }finally{await shot(p,'last');await ctx.close()}
+}
+async function edgeCases(){
+  const ui=intro.locales['zh-Hant']
+  const {p,ctx,errors}=await boot(375,667,'zh-Hant',false,true)
+  try{
+    await p.waitForFunction(()=>WarmthOS.homeReady)
+    p.setDefaultTimeout(22000)
+    async function leave(f) {
+      await f.locator('.fc-skip').click()
+      await p.waitForFunction(()=>WarmthOS.current==='Home'&&!document.querySelector('iframe[src*="FirstChat"]'))
+    }
+    if(process.env.FIRST_OFFER){
+      await p.locator('.wos-beta [data-b=tour]').waitFor({timeout:48000})
+      await shot(p,'welcome')
+      await p.locator('.wos-beta [data-b=tour]').click()
+      const f=await getFrame(p,'FirstChat')
+      await at(f,ui,0)
+      await f.locator('#draft').press('Enter')
+      await at(f,ui,1)
+      await f.locator('.cr-send').click()
+      await f.locator('.fc-skip').click()
+      await p.waitForFunction(()=>WarmthOS.current==='Home')
+      const saved=await checkpoint(p)
+      assert.ok(saved.skipped)
+      const again=await launch(p)
+      await at(again,ui,2)
+      assert.equal((await checkpoint(p)).pending,false)
+      console.log('PASS first time offer, keyboard, skip while pending, resume once')
+    }else{
+      const f=await launch(p)
+      await at(f,ui,0)
+      await f.evaluate(()=>{
+        document.querySelector('.cr-send').click()
+        document.querySelector('.cr-send').click()
+        window.WarmthI18n.setLang('en')
+      })
+      await at(f,intro.locales.en,1)
+      await f.waitForTimeout(480)
+      assert.equal((await checkpoint(p)).done,1)
+      await f.evaluate(()=>window.WarmthI18n.setLang('zh-Hant'))
+      await f.locator('#draft').press('Enter')
+      await at(f,ui,2)
+      await f.waitForTimeout(320)
+      await f.evaluate(()=>{
+        document.querySelector('#draft').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true}))
+        document.querySelector('#draft').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}))
+      })
+      await f.waitForTimeout(400)
+      await at(f,ui,2)
+      console.log('PASS reduced motion keyboard input, language switch, key repeat & composing ignored')
+      await leave(f)
+      async function checkpointSeed(obj) {
+        await p.evaluate(({key,data})=>localStorage.setItem(key,data),{key:KEY,data:typeof obj==='string'?obj:JSON.stringify(obj)})
+        return launch(p)
+      }
+      const prev={attempt:'abc123',version:intro.version-1,done:3,last:intro.ids[2]}
+      const g=await checkpointSeed(prev)
+      await at(g,ui,3)
+      await g.locator('#draft').press('Enter')
+      await at(g,ui,4)
+      assert.equal((await checkpoint(p)).version,intro.version)
+      assert.equal((await checkpoint(p)).done,4)
+      await leave(g)
+      const h=await checkpointSeed({...prev,last:intro.ids[6]})
+      await at(h,ui,0)
+      await leave(h)
+      const bad=await checkpointSeed('{"done":')
+      await at(bad,ui,0)
+      await leave(bad)
+      const future={...prev,version:intro.version+1}
+      const i=await checkpointSeed(future)
+      await i.locator('.fc-notice').waitFor()
+      await i.locator('#draft').press('Enter')
+      await at(i,ui,1)
+      await leave(i)
+      assert.deepEqual(await checkpoint(p),future)
+      console.log('PASS version migration, invalid cursor recovery and newer client protection')
+      const last=await checkpointSeed({attempt:'final',version:intro.version,done:8,last:intro.ids[7],pending:true})
+      await last.locator('.fc-again').click()
+      await at(last,ui,0)
+      assert.notEqual((await checkpoint(p)).attempt,'final')
+      await leave(last)
+      await p.addInitScript(key=>{
+        if(window.top===window)return
+        const set=Storage.prototype.setItem
+        Storage.prototype.setItem=function(k,v){
+          if(String(k).endsWith(key))throw new DOMException('Quota full','QuotaExceededError')
+          return set.call(this,k,v)
+        }
+      },KEY)
+      const readOnly=await launch(p,true)
+      await at(readOnly,ui,0)
+      await readOnly.locator('.fc-notice').waitFor()
+      await readOnly.locator('#draft').press('Enter')
+      await at(readOnly,ui,1)
+      await layout(readOnly,'storage failure')
+      assert.equal((await checkpoint(p)).skipped,true)
+      console.log('PASS local storage full: no crash, warning, can still follow script')
+    }
+    assert.deepEqual(errors,[])
+  }finally{await ctx.close()}
+}
+try{
+  const mode=process.env.FIRST_MODE
+  if(!mode||mode==='full')await full()
+  if(!mode||mode==='resume')await resume()
+  if(!mode||mode==='edge')await edgeCases()
+}finally{
+  await browser.close()
+  server.close()
+}

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<!-- Generated from Main.dc.html and first-chat.json by tools/tutorial-test/build-first-chat.mjs. -->
+<html lang="zh-Hant" data-chat-style="warmth"><head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script>
+<title>餘溫小助手</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="bridge.css">
+<link rel="stylesheet" href="chat-styles.css">
+<script src="lib/react.production.min.js"></script>
+<script src="lib/react-dom.production.min.js"></script>
+<script src="bridge.js" data-page="FirstChat"></script>
+<script src="i18n.js"></script>
+<script src="first-chat.js"></script>
+<script src="lib/dc-runtime.js" data-dc-static></script>
+<link rel="stylesheet" href="first-chat.css">
+</head>
+<body>
+<script type="application/json" id="lesson-script">{"version":1,"ids":["hello","warmth","roles","style","coins","memory","folder","apps","done"],"locales":{"zh-Hant":{"name":"餘溫小助手","mark":"溫","you":"我","title":"新手教學","skip":"跳過","start":"開始使用餘溫","done":"教學已完成","again":"重新體驗教學","send":"發送","typing":"正在輸入","fixed":"預先填好的訊息，唯讀","reveal":"顯示完整回答","auto":"點一下就能看完整回答","note":"固定劇本 · 不使用 AI、不扣虹幣","demo":"播放示範","repeat":"再看一次","lost":"無法儲存進度，可在這裡繼續。","intro":"歡迎來到餘溫，點擊下方的發送按鈕，開始新手教學吧。","lines":[["你好！","你好，歡迎來到餘溫！接下來，我會帶你認識這裡的功能。"],["餘溫可以做什麼？","你可以探索 AI 角色、語音通話、生活工具、虛擬世界，以及各種有趣的應用。"],["我要怎麼認識新角色？","前往角色廣場，選擇感興趣的角色，就能開啟對話。你也可以建立自己的角色。"],["可以更換聊天風格嗎？","當然！你可以自訂聊天背景、氣泡、音色、角色備註及回覆模式。"],["虹幣是什麼？","虹幣是餘溫的虛擬點數，部分 AI 功能會消耗虹幣。使用前可以查看對應費率。"],["AI 會記住我的事情嗎？","開啟記憶功能後，AI 可以保存相關資訊。你能在記憶中心查看、修改或刪除它們。"],["我要怎麼整理應用？","長按應用圖標即可移動位置，將兩個應用拖在一起，就能建立資料夾。"],["還有其他功能嗎？","你可以在應用中心探索芝芝、布嚕、習慣島、語言學習及更多工具。"],["我知道了！","新手教學完成！現在，你可以按照自己的喜好自由探索餘溫。"]],"cards":{"roles":["認識新角色","角色廣場 → 選擇角色 → 開始聊天"],"coins":["本次教學","0 虹幣 · 0 Token"],"memory":["記憶由你管理","教學內容不會寫進角色記憶。"],"folder":["建立資料夾","長按、拖到另一個圖標上，停一下再放開。"]},"back":"返回上一頁"},"zh-Hans":{"name":"余温小助手","mark":"温","you":"我","title":"新手教学","skip":"跳过","start":"开始使用余温","done":"教学已完成","again":"重新体验教学","send":"发送","typing":"正在输入","fixed":"预先填好的消息，只读","reveal":"显示完整回答","auto":"点一下就能看完整回答","note":"固定剧本 · 不使用 AI、不扣虹币","demo":"播放示范","repeat":"再看一次","lost":"无法保存进度，可以在这里继续。","intro":"欢迎来到余温，点击下方的发送按钮，开始新手教学吧。","lines":[["你好！","你好，欢迎来到余温！接下来，我会带你认识这里的功能。"],["余温可以做什么？","你可以探索 AI 角色、语音通话、生活工具、虚拟世界，以及各种有趣的应用。"],["我要怎么认识新角色？","前往角色广场，选择感兴趣的角色，就能开启对话。你也可以建立自己的角色。"],["可以更换聊天风格吗？","当然！你可以自定义聊天背景、气泡、音色、角色备注及回复模式。"],["虹币是什么？","虹币是余温的虚拟点数，部分 AI 功能会消耗虹币。使用前可以查看对应费率。"],["AI 会记住我的事情吗？","开启记忆功能后，AI 可以保存相关信息。你能在记忆中心查看、修改或删除它们。"],["我要怎么整理应用？","长按应用图标即可移动位置，将两个应用拖在一起，就能建立文件夹。"],["还有其他功能吗？","你可以在应用中心探索芝芝、布噜、习惯岛、语言学习及更多工具。"],["我知道了！","新手教学完成！现在，你可以按照自己的喜好自由探索余温。"]],"cards":{"roles":["认识新角色","角色广场 → 选择角色 → 开始聊天"],"coins":["本次教学","0 虹币 · 0 Token"],"memory":["记忆由你管理","教学内容不会写进角色记忆。"],"folder":["建立文件夹","长按、拖到另一个图标上，停一下再放开。"]},"back":"返回上一页"},"en":{"name":"WARMTH Guide","mark":"W","you":"Me","title":"Tutorial","skip":"Skip","start":"Start using WARMTH","done":"Tutorial complete","again":"Replay tutorial","send":"Send","typing":"Typing","fixed":"Preset message, read only","reveal":"Show full reply","auto":"Tap to see the full reply","note":"Scripted · No AI or Rainbow Coins used","demo":"Play demo","repeat":"Replay demo","lost":"Progress can’t be saved. You can keep going here.","intro":"Welcome to WARMTH! Tap Send below to start the tutorial.","lines":[["Hello!","Hi, welcome to WARMTH! Let me show you around."],["What can I do here?","Meet AI characters, make voice calls, explore virtual worlds and try tools for everyday life."],["How do I meet a character?","Choose a character you like in the character plaza to start a chat. You can also create your own."],["Can I change my chat style?","Yes! Customize the background, bubbles, voice, nickname and reply style."],["What are Rainbow Coins?","They’re credits for WARMTH. Some AI features cost coins. You can check the rates before you use them."],["Will AI remember things about me?","With memory on, AI can save details. You can review, edit or delete them in the memory center."],["How do I organize my apps?","Press and hold an app icon to move it. Drag one icon onto another to create a folder."],["What else can I try?","Open the app center to explore Zhizhi, Bluu, Habit Island, language learning and more."],["Got it!","You’ve finished the tutorial. Explore WARMTH at your own pace!"]],"cards":{"roles":["Meet a character","Character plaza → Pick a character → Chat"],"coins":["This tutorial","0 Rainbow Coins · 0 tokens"],"memory":["You control memory","This tutorial won’t be saved to character memory."],"folder":["Make a folder","Hold an icon, drag it onto another and pause before you let go."]},"back":"Back"},"ja":{"name":"WARMTH ガイド","mark":"温","you":"自分","title":"チュートリアル","skip":"スキップ","start":"WARMTH を始める","done":"チュートリアル完了","again":"もう一度体験する","send":"送信","typing":"入力中","fixed":"定型メッセージ・読み取り専用","reveal":"返事をすべて表示","auto":"タップで返事をすべて表示","note":"台本どおりの会話です。AI・虹コインは使いません","demo":"お手本を見る","repeat":"もう一度見る","lost":"進行状況を保存できません。このまま続けられます。","intro":"WARMTH へようこそ。下の送信ボタンをタップして、チュートリアルを始めましょう。","lines":[["こんにちは！","こんにちは、WARMTH へようこそ！使い方を一緒に見ていきましょう。"],["何ができるの？","AI キャラクターとのチャットや音声通話、暮らしに役立つツール、仮想世界などが楽しめます。"],["キャラクターと出会うには？","キャラクター広場で気になる人を選ぶと会話が始まります。自分で作ることもできますよ。"],["チャットの見た目は変えられる？","はい！背景や吹き出し、声、呼び名、返事のスタイルなどを変えられます。"],["虹コインって何？","WARMTH のポイントです。一部の AI 機能で使います。利用する前に料金を確認できます。"],["私のことを覚えてくれるの？","記憶をオンにすると AI が情報を保存できます。記憶センターで確認・編集・削除できます。"],["アプリを整理するには？","アイコンを長押しして移動します。別のアイコンに重ねるとフォルダを作れます。"],["ほかにもあるの？","アプリセンターで芝芝や Bluu、習慣島、語学学習など、いろいろなツールを探せます。"],["わかった！","これでチュートリアルはおしまいです。自分のペースで WARMTH を楽しんでくださいね。"]],"cards":{"roles":["新しい出会い","キャラクター広場 → 選択 → 会話"],"coins":["このチュートリアル","虹コイン 0 枚 · 0 トークン"],"memory":["記憶は自分で管理","この会話はキャラクターの記憶に残りません。"],"folder":["フォルダを作る","長押しして別のアイコンに重ね、少し待ってから離します。"]},"back":"戻る"},"ko":{"name":"WARMTH 도우미","mark":"온","you":"나","title":"튜토리얼","skip":"건너뛰기","start":"WARMTH 시작하기","done":"튜토리얼 완료","again":"다시 체험하기","send":"보내기","typing":"입력 중","fixed":"미리 입력된 읽기 전용 메시지","reveal":"답변 전체 보기","auto":"탭하면 답변을 한 번에 볼 수 있어요","note":"정해진 대화예요. AI 및 무지개 코인을 사용하지 않아요","demo":"시범 보기","repeat":"다시 보기","lost":"진행 상황을 저장할 수 없어요. 여기서 계속할 수 있어요.","intro":"WARMTH에 오신 걸 환영해요. 아래 보내기 버튼을 눌러 튜토리얼을 시작해 보세요.","lines":[["안녕하세요!","안녕하세요! WARMTH에 오신 걸 환영해요. 이제 이곳을 소개해 드릴게요."],["여기서 뭘 할 수 있나요?","AI 캐릭터와 대화하고 음성 통화를 하거나, 생활 도구를 사용하고 가상 세계를 탐험할 수 있어요."],["새 캐릭터를 만나려면요?","캐릭터 광장에서 마음에 드는 캐릭터를 골라 대화해 보세요. 나만의 캐릭터도 만들 수 있어요."],["채팅 스타일을 바꿀 수 있나요?","물론이죠! 배경, 말풍선, 목소리, 별명, 답변 스타일을 바꿀 수 있어요."],["무지개 코인이 뭐예요?","WARMTH 안에서 쓰는 포인트예요. 일부 AI 기능에 코인이 들어요. 사용 전에 요금을 확인할 수 있어요."],["AI가 저를 기억하나요?","기억 기능을 켜면 AI가 정보를 저장할 수 있어요. 기억 센터에서 확인하고 수정하거나 삭제할 수 있어요."],["앱을 정리하려면요?","앱 아이콘을 길게 눌러 옮겨 보세요. 다른 아이콘 위에 놓으면 폴더를 만들 수 있어요."],["또 뭐가 있나요?","앱 센터에서 즈즈, Bluu, 습관 섬, 언어 학습 등 다양한 도구를 찾아보세요."],["알겠어요!","튜토리얼을 마쳤어요. 이제 원하는 대로 WARMTH를 둘러보세요."]],"cards":{"roles":["새 캐릭터 만나기","캐릭터 광장 → 캐릭터 선택 → 채팅"],"coins":["이번 튜토리얼","무지개 코인 0개 · 0 토큰"],"memory":["직접 관리하는 기억","튜토리얼은 캐릭터의 기억에 남지 않아요."],"folder":["폴더 만들기","길게 눌러 다른 아이콘 위로 옮긴 다음 잠시 기다렸다가 놓으세요."]},"back":"뒤로"}}}</script>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}@media (hover:hover){a:hover{color:inherit}}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .3s,color .3s,box-shadow .3s}
+:where(html:not(.wos-press)) button:active,:where(html:not(.wos-press)) a.tap:active{transform:scale(.95)}
+input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
+.ns{scrollbar-width:none}.ns::-webkit-scrollbar{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hw{font-family:'Iansui','Noto Sans TC',serif}
+.sf{font-family:'Noto Serif TC',Georgia,serif}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+@keyframes pulseG{0%,100%{box-shadow:0 0 0 0 rgba(95,224,176,.5)}50%{box-shadow:0 0 0 5px rgba(95,224,176,0)}}
+.in{animation:pop .34s cubic-bezier(.2,.8,.2,1) both}
+/* 捲動區裡的進場從頂端放大：從中心放大時，內容半路變高會讓瀏覽器誤補捲動位置 */
+.ns .in{transform-origin:50% 0}
+/* 訊息含頭像與語音列，避免整列縮放後停留在合成圖層。淡入結束就交回普通排版。 */
+@keyframes crRowIn{from{opacity:.45}to{opacity:1}}
+.in.cr-row{animation:crRowIn .18s ease-out}
+@media(prefers-reduced-motion:reduce){#msglist>.in.cr-row{animation:none!important}}
+.d1{animation:dot 1.1s infinite}.d2{animation:dot 1.1s .15s infinite}.d3{animation:dot 1.1s .3s infinite}
+  .cr-send { touch-action: manipulation; }
+  @media (prefers-reduced-motion:no-preference) { .wos-press .cr-send:active { scale:.96; } }
+</style>
+</helmet>
+<div data-wos-root="FirstChat" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif; color: var(--c-ink, #EAF1FF); background: radial-gradient(80% 45% at 15% 0%, rgba(74,112,255,.3), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(64,196,255,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(126,96,255,.22), transparent 70%), linear-gradient(180deg, #0A1330 0%, #070D1F 55%, #050916 100%)">
+  <div class="cr-room {{cs.dark}} {{cs.form}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; color: {{t.text}}; background: {{t.bg}}; transform: {{chv.t}}; visibility: {{chv.vis}}; transition: transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s, background .5s, color .5s; box-shadow: -24px 0 50px rgba(0,0,0,.4)">
+    <div class="cr-top" style="position: relative; z-index: 3; display: flex; align-items: center; gap: 6px; margin: 12px 10px 0; padding: 6px; border-radius: 28px; background: {{t.bar}}; backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); box-shadow: inset 0 0 0 1px {{t.line}}, inset 0 1px 0 var(--c-fill-2, rgba(255,255,255,.12)), 0 16px 34px -20px rgba(0,0,0,.7)">
+      <button class="cr-back" aria-label="{{ui.back}}" sc-camel-on-click="{{back}}" style="width: 40px; height: 40px; flex: none; border-radius: 20px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+      <div class="cr-who" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left">
+        <span class="cr-who-av" style="position: relative; width: 40px; height: 40px; flex: none">
+          <span style="position: absolute; inset: -3px; border-radius: 50%; border: {{npc.ringB}}; box-sizing: border-box"></span>
+          <span class="sf" style="position: absolute; inset: 1px; border-radius: 50%; background: radial-gradient(70% 70% at 35% 25%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%), {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; transition: background .5s">{{npc.mark}}</span><span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path sc-camel-d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg>
+          <span style="position: absolute; right: -5px; top: -6px; font-size: 11px; color: {{npc.decoC}}">{{npc.deco}}</span>
+          <span style="position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 6px; background: {{npc.dot}}; box-shadow: 0 0 0 2px rgba(10,19,48,.9); animation: pulseG 2s infinite" class="cr-dot"></span>
+        </span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+          <span class="cr-who-n" style="font-size: 15.5px; line-height: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{npc.name}}</span>
+          <span class="cr-who-s" style="font-size: 12px; line-height: 16px; color: {{npc.lineC}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{npc.line}}</span>
+        </span>
+      </div>
+      <sc-if value="{{learning}}" hint-placeholder-val="{{true}}">
+        <button type="button" class="fc-skip" sc-camel-on-click="{{skip}}">{{ui.skip}}</button>
+      </sc-if>
+    </div>
+    <div class="fc-track" aria-hidden="true"><span style="transform: {{progress}}"></span></div>
+    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" tabindex="0" aria-label="{{ui.title}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y; transform: {{chv.shift}}; transition: {{chv.shTr}}">
+      <div class="fc-note">{{ui.note}}</div>
+      <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3" memo>
+        <sc-if value="{{m.theirs}}" hint-placeholder-val="{{true}}">
+          <div class="in cr-row cr-their {{m.csG}}" style="display: flex; align-items: flex-end; gap: 8px; margin-top: {{m.mt}}; max-width: 84%">
+            <span class="sf cr-av" style="position: relative; width: 30px; height: 30px; flex: none; border-radius: {{dz.avR}}; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; opacity: {{m.avatarOp}}; transition: background .5s">{{npc.mark}}<span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><sc-if value="{{dz.n.decorated}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path sc-camel-d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></sc-if></span>
+            <span class="cr-col" style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0"><span class="cr-hd"><b class="cr-name">{{m.csName}}</b><span class="cr-hdd">{{m.csDay}}</span><span class="cr-ht">{{m.csHt}}</span></span>
+              <sc-if value="{{m.bub}}" hint-placeholder-val="{{true}}"><span class="xp-bub" data-xmid="{{m.xid}}" sc-camel-on-click="{{m.pick}}" aria-hidden="{{m.streaming}}" style="position: relative; text-align: left; padding: 9px 14px; font-size: {{t.fs}}px; line-height: {{t.lh}}px; background: {{t.theirs}}; color: {{t.theirsText}}; border-radius: {{m.radius}}; box-shadow: {{t.theirsSh}}; border: {{t.theirsBd}}; -webkit-backdrop-filter: {{t.bf}}; backdrop-filter: {{t.bf}}; overflow-wrap: anywhere; transition: background .35s, border-radius .35s, box-shadow .35s"><span class="xs-orig" lang="{{m.xLang}}">{{m.text}}</span></span></sc-if>
+            </span>
+          </div>
+        </sc-if>
+        <sc-if value="{{m.mine}}" hint-placeholder-val="{{false}}">
+          <div class="in cr-row cr-mine {{m.csG}}" style="align-self: flex-end; display: flex; align-items: flex-end; gap: 8px; margin-top: {{m.mt}}; max-width: {{m.mineMax}}">
+            <span class="cr-col" style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0"><span class="cr-hd"><b class="cr-name">{{m.csName}}</b><span class="cr-hdd">{{m.csDay}}</span><span class="cr-ht">{{m.csHt}}</span></span>
+            <sc-if value="{{m.bub}}" hint-placeholder-val="{{true}}"><span class="xp-bub" data-xmid="{{m.xid}}" sc-camel-on-click="{{m.pick}}" aria-hidden="{{m.streaming}}" style="position: relative; text-align: left; padding: 9px 14px; font-size: {{t.fs}}px; line-height: {{t.lh}}px; background: {{t.mine}}; color: {{t.mineText}}; border-radius: {{m.radius}}; box-shadow: {{t.mineSh}}; border: {{t.mineBd}}; -webkit-backdrop-filter: {{t.bf}}; backdrop-filter: {{t.bf}}; overflow-wrap: anywhere; transition: background .35s, border-radius .35s, box-shadow .35s">{{m.text}}</span></sc-if>
+            </span>
+            <span class="cr-av cr-meav" style="position: relative; width: 30px; height: 30px; flex: none; display: {{m.meAv}}; opacity: {{m.avatarOp}}"><span style="position: absolute; inset: 0; border-radius: {{dz.avR}}; background: {{dz.meBg}}; color: {{dz.meInk}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; box-shadow: inset 0 0 0 1px var(--c-fill-3, rgba(255,255,255,.3))">{{dz.meMark}}</span><span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.m.frOn}}; background: {{dz.m.frBg}}; border: {{dz.m.frBd}}; box-shadow: {{dz.m.frSh}}; -webkit-mask: {{dz.m.frMask}}; mask: {{dz.m.frMask}}"></span><sc-if value="{{dz.m.decorated}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.m.dOn}}"><path sc-camel-d="{{dz.m.p1}}" fill="{{dz.m.f1}}" stroke="{{dz.m.s1}}" stroke-width="{{dz.m.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p2}}" fill="{{dz.m.f2}}" stroke="{{dz.m.s2}}" stroke-width="{{dz.m.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p3}}" fill="{{dz.m.f3}}" stroke="{{dz.m.s3}}" stroke-width="{{dz.m.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.m.p4}}" fill="{{dz.m.f4}}" stroke="{{dz.m.s4}}" stroke-width="{{dz.m.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></sc-if></span>
+          </div>
+        </sc-if>
+        <sc-if value="{{m.card}}" hint-placeholder-val="{{false}}">
+          <div class="fc-card" data-tip="{{m.card}}" role="group" aria-label="{{m.heading}}">
+            <strong>{{m.heading}}</strong>
+            <span>{{m.detail}}</span>
+            <sc-if value="{{m.folder}}" hint-placeholder-val="{{false}}">
+              <button type="button" class="fc-demo" sc-camel-on-click="{{example}}">
+                <span class="fc-mini" aria-hidden="true">
+                  <i><svg width="18" height="18" sc-camel-view-box="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 2h14v20H5zM8 8h8m-8 4h6"/></svg></i>
+                  <i><svg width="18" height="18" sc-camel-view-box="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v13H3zM7 2v4m10-4v4M3 9h18"/></svg></i>
+                </span><span>{{demoText}}</span>
+              </button>
+            </sc-if>
+          </div>
+        </sc-if>
+      </sc-for>
+      <sc-if value="{{typing}}" hint-placeholder-val="{{false}}">
+        <div class="in cr-row cr-their cr-typing g-first g-last" style="display: flex; align-items: flex-end; gap: 8px; margin-top: 12px">
+          <span class="sf cr-av" style="position: relative; width: 30px; height: 30px; border-radius: {{dz.avR}}; background: {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700">{{npc.mark}}<span aria-hidden="true" style="position: absolute; inset: -3px; border-radius: 50%; box-sizing: border-box; pointer-events: none; display: {{dz.n.frOn}}; background: {{dz.n.frBg}}; border: {{dz.n.frBd}}; box-shadow: {{dz.n.frSh}}; -webkit-mask: {{dz.n.frMask}}; mask: {{dz.n.frMask}}"></span><sc-if value="{{dz.n.decorated}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" sc-camel-view-box="0 0 100 100" style="position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; overflow: visible; pointer-events: none; display: {{dz.n.dOn}}"><path sc-camel-d="{{dz.n.p1}}" fill="{{dz.n.f1}}" stroke="{{dz.n.s1}}" stroke-width="{{dz.n.w1}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p2}}" fill="{{dz.n.f2}}" stroke="{{dz.n.s2}}" stroke-width="{{dz.n.w2}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p3}}" fill="{{dz.n.f3}}" stroke="{{dz.n.s3}}" stroke-width="{{dz.n.w3}}" stroke-linejoin="round" stroke-linecap="round"></path><path sc-camel-d="{{dz.n.p4}}" fill="{{dz.n.f4}}" stroke="{{dz.n.s4}}" stroke-width="{{dz.n.w4}}" stroke-linejoin="round" stroke-linecap="round"></path></svg></sc-if></span>
+          <span class="cr-tybub" role="img" aria-label="{{ui.typing}}" style="display: flex; gap: 5px; align-items: center; height: 40px; padding: 0 15px; border-radius: 20px; background: {{t.theirs}}; color: {{t.theirsText}}; box-shadow: {{t.theirsSh}}"><span class="d1" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span><span class="d2" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span><span class="d3" style="width: 6px; height: 6px; border-radius: 3px; background: currentColor"></span></span>
+        </div>
+      </sc-if>
+    </div>
+    <div class="cr-foot" style="position: relative; z-index: 3; padding: 0 10px 16px">
+      <span role="status" class="sr">{{announcement}}</span>
+      <sc-if value="{{notice}}" hint-placeholder-val="{{false}}"><div class="fc-notice">{{ui.lost}}</div></sc-if>
+      <sc-if value="{{learning}}" hint-placeholder-val="{{true}}">
+        <sc-if value="{{busy}}" hint-placeholder-val="{{false}}">
+          <button type="button" class="fc-reveal" sc-camel-on-click="{{reveal}}">{{ui.reveal}}</button>
+        </sc-if>
+      <div class="cr-inbar" style="display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 0 6px; border-radius: 28px; background: {{t.bar}}; backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); box-shadow: inset 0 0 0 1px {{t.line}}, inset 0 1px 0 var(--c-fill-2, rgba(255,255,255,.1)), 0 14px 30px -18px rgba(0,0,0,.6)">
+        <textarea rows="1" maxlength="4000" id="draft" class="cr-input" value="{{draft}}" sc-camel-read-only="{{locked}}" sc-camel-input-mode="none" aria-label="{{ui.fixed}}" autocomplete="off" style="flex: 1; min-width: 0; resize: none; min-height: 40px; max-height: 8em; border: 0; outline: 0; background: transparent; font-size: 15.5px; padding: 8px 6px"></textarea>
+        <button class="cr-send" data-no-press="true" type="button" aria-label="{{ui.send}}" aria-disabled="{{blocked}}" sc-camel-on-click="{{send}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; background: {{t.sendBg}}; color: {{t.sendInk}}; display: flex; align-items: center; justify-content: center; opacity: {{sendOp}}; transform: {{sendT}}; box-shadow: {{t.sendSh}}; display: {{xmic.sendD}}"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+      </div>
+      </sc-if>
+      <sc-if value="{{complete}}" hint-placeholder-val="{{false}}">
+        <div class="fc-finish">
+          <button type="button" class="fc-start" sc-camel-on-click="{{exit}}">{{ui.start}}</button>
+          <button type="button" class="fc-again" sc-camel-on-click="{{restart}}">{{ui.again}}</button>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{}">
+class Component extends DCLogic {
+  __wos = window.WOS.attach(this);
+  __textStreams = new Map();
+  lesson = window.firstChat(this, { name: '霧', vars: true, bg: 'var(--cr-bg)', text: 'var(--cr-ink)', muted: 'var(--cr-ink-3)', theirs: 'var(--cr-their)', theirsText: 'var(--cr-their-ink)', theirsSh: 'var(--cr-their-sh)', mine: 'var(--cr-mine)', mineText: 'var(--cr-mine-ink)', mineSh: 'var(--cr-mine-sh)', bar: 'var(--cr-bar)', line: 'var(--cr-line)', chip: 'var(--cr-chip)', starOp: 0, quoteBg: 'var(--cr-quote)', thumb: 'linear-gradient(180deg, #F4F7FA, #E4EAF1)' });
+  state = { tick: 0 };
+  componentDidMount() { this.lesson.mount(); }
+  componentWillUnmount() { this.lesson.dispose(); }
+  componentDidUpdate() { this.lesson.painted(); }
+  renderVals() { return this.lesson.values(); }
+}
+</script>
+</body></html>

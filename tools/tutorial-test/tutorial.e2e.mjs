@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 新手教學（yw-tutorial.js）· 在真的瀏覽器裡走一遍（Playwright／Chromium）
    用法：node tools/tutorial-test/tutorial.e2e.mjs（TUT_SHOTS=資料夾 可以指定截圖位置）
-   做的事：教學內容載入（17 章、聊天入門 8 項、每一步的欄位）→ 開始「聊天入門」：建立沙盒練習角色、打開練習聊天室、
+   做的事：教學內容載入（16 章進階練習、聊天入門 8 項、每一步的欄位）→ 開始「聊天入門」：建立沙盒練習角色、打開練習聊天室、
    聚光燈亮在對的地方、真的做完才往下（傳訊息、引用、重新生成、收藏、朗讀、聊天設定；編輯、表情包用跳過）、點錯只提醒不重來、
    沙盒回覆照劇本且完全沒叫模型、章節完成與徽章、中斷後接著做、跳過全部後照常使用、使用指南與幫助頁（清單、搜尋、小幫手、開關）。 */
 import { createServer } from 'node:http';
@@ -192,7 +192,8 @@ async function run() {
   // ---- 01 內容 ----
   await p.waitForFunction(() => window.YWTutorial && window.YWTutorial.content && window.YWTutorial.content.chapters && window.YWTutorial.content.chapters.length, null, { timeout: 20000 });
   const info = await T(p, (T) => { const c = T.content; const ch4 = c.chapters.find((x) => x.id === 'ch04'); const keys = ['tutorial_id', 'step_id', 'trigger', 'completion_event', 'skippable']; return { n: c.chapters.length, titles: c.chapters.map((x) => x.title), ch4: ch4.steps.map((s) => s.title), schema: c.chapters.every((ch) => ch.steps.every((s) => keys.every((k) => k in s))) }; });
-  eq(info.n, 17, '教學有 17 章');
+  eq(info.n, 16, '保留 16 章進階練習');
+  eq(await T(p, T=>T.content.chapters.map(c=>c.id)), ['ch01','ch02','ch03','ch04','ch05','ch06','ch07','ch08','ch09','ch10','ch11','ch12','ch13','ch15','ch16','ch17'], '既有章節代碼保持不變');
   eq(info.ch4, ['發送第一則訊息', '引用對方訊息', '重新生成回覆', '編輯自己的訊息', '發送表情包', '收藏重要訊息', '使用語音朗讀', '調整聊天設定'], '聊天入門照規格的 8 項');
   ok(info.schema, '每一步都有 tutorial_id、step_id、trigger、completion_event、skippable');
 
@@ -208,7 +209,11 @@ async function run() {
   await sleep(600);
   ok(/STEP 01\/08/.test(await tipText(p)), '提示卡顯示 STEP 01/08', await tipText(p));
   await holeOn(p, '#draft', '聚光燈亮在輸入框上');
-  ok(await p.evaluate(() => /blur/.test(getComputedStyle(document.querySelector('.ywt-tip')).backdropFilter || '')), '提示卡是毛玻璃');
+  ok(await p.evaluate(() => {
+    const filter = getComputedStyle(document.querySelector('.ywt-tip')).backdropFilter;
+    return document.documentElement.hasAttribute('data-fluid-clear') ?
+      WarmthFluid.policy.glass === false && filter === 'none' : /blur/.test(filter);
+  }), '提示卡遵守流暢度設定：一般模式毛玻璃、低資源模式停用模糊');
   await shot(p, 'step1-send');
 
   // ---- 03 點錯地方：提醒、不重來 ----
@@ -357,7 +362,7 @@ async function run() {
   eq(items.length, 8, '幫助頁：聊天入門清單 8 項');
   eq(items.filter((c) => c === 'ok').length, 6, '清單：做過的 6 項打勾');
   ok(/100%/.test(await hf.evaluate(() => document.querySelector('.hp-pct').textContent)), '清單進度 100%');
-  eq(await hf.$$eval('.hp-chs > li', (a) => a.length), 17, '幫助頁：列出 17 章');
+  eq(await hf.$$eval('.hp-chs > li', (a) => a.length), info.n, '幫助頁：列出所有進階練習');
   await shot(p, 'help-top');
   const beforeReview = await T(p, T => T.progress());
   await hf.click('#hp-review-toggle');

@@ -1,0 +1,337 @@
+/* FirstChat is a local DC room. There is deliberately no conversation id,
+ * request dispatcher, transcript store, model, wallet or reward action here. */
+(function () {
+  'use strict';
+  const KEY = 'warmth.local.first-chat';
+  const room = id => document.getElementById(id);
+  const newRun = () => Math.random().toString(36).slice(2, 12);
+  function reduced() {
+    try {
+      return matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        window.top.WarmthFluid?.policy.motion === false || window.top.YWCores?.prefs().reduce === true;
+    } catch { return true; }
+  }
+  function sound(kind) {
+    if (document.hidden) return;
+    try { window.top.YWCores?.chatCue?.(kind); } catch { /* sound is optional */ }
+  }
+
+  // Use the same external text store as a normal streaming bubble. Tick
+  // the DC room only on phase changes, never on individual characters.
+  function textStore() {
+    const listeners = new Set();
+    let value = { text: '' };
+    return {
+      read: () => value,
+      subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+      write(text) {
+        if (value.text === text) return;
+        value = { text };
+        listeners.forEach(fn => fn());
+      }
+    };
+  }
+
+  window.firstChat = function firstChat(view, theme) {
+    const script = JSON.parse(room('lesson-script').textContent);
+    const ids = script.ids, length = ids.length;
+    const store = textStore();
+    const lang = () => window.WarmthI18n?.lang() || 'zh-Hant';
+    let locale = lang(), ui = script.locales[locale] || script.locales['zh-Hant'];
+    let done = 0, attempt = newRun(), stage = 'idle', notice = false, tick = 0;
+    let timer = 0, frame = 0, pinFrame = 0, dead = false, exiting = false;
+    let pin = true, from = null, move = null, exampleRun = false;
+    let announcement = '', protect = 0, focused = false, synced = false;
+    const redraw = () => { if (!dead) view.setState({ tick: ++tick }); };
+    const busy = () => stage === 'typing' || stage === 'writing';
+    const fresh = () => ({ version: script.version, attempt: newRun(), done: 0 });
+    function read() {
+      try {
+        const obj = JSON.parse(localStorage.getItem(KEY) || 'null');
+        if (obj && Number.isInteger(obj.version) && obj.version > script.version) {
+          notice = true;
+          return null; // A cached, older client must not overwrite a newer script.
+        }
+        if (!obj || !Number.isInteger(obj.version) || obj.version < 0 ||
+            typeof obj.attempt !== 'string' || !/^[a-z0-9]{1,12}$/.test(obj.attempt) ||
+            !Number.isInteger(obj.done) || obj.done < 0 || obj.done > length) return null;
+        if (obj.version !== script.version) {
+          // An update may move a step. Only restore an unchanged prefix.
+          const pos = ids.indexOf(obj.last);
+          // Re-reading the old record in save() must return the same attempt,
+          // or the first post-upgrade save would look like another tab's reset.
+          return { version:script.version, attempt:obj.attempt, done:pos === obj.done - 1 ? obj.done : 0 };
+        }
+        return obj;
+      } catch {
+        // Bad JSON may be replaced on the next send. A disabled store
+        // still permits the whole tutorial in this window.
+        return null;
+      }
+    }
+    function adopt(obj) {
+      attempt = obj.attempt;
+      // The tap is the checkpoint. If the app was closed during the text
+      // animation, reconstruct its full reply once from the bundled script.
+      done = Math.min(length, obj.done + (obj.pending === true ? 1 : 0));
+      stage = done === length ? 'complete' : 'idle';
+    }
+    function save(skipped = false, reset = false) {
+      const other = read();
+      if (notice && !other) return;
+      if (!reset && synced && other && other.version === script.version &&
+          (attempt !== other.attempt || other.done > done)) return;
+      const record = { version: script.version, attempt, done, last: ids[done-1] || '',
+        pending: busy(), skipped };
+      try {
+        const encoded = JSON.stringify(record);
+        localStorage.setItem(KEY, encoded);
+        if (localStorage.getItem(KEY) !== encoded) notice = true;
+        synced = true;
+      } catch { notice = true; }
+    }
+    function stopMotion() {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(pinFrame);
+      move?.cancel();
+      move = from = null;
+      timer = frame = pinFrame = 0;
+      view.__textStreams.clear();
+    }
+    function onStorage(e) {
+      if (e.key !== KEY || dead || exiting) return;
+      const other = read();
+      if (other && other.attempt === attempt && (other.done < done ||
+          (other.done === done && other.pending === busy()))) return;
+      stopMotion();
+      adopt(other || fresh());
+      synced = !!other;
+      announcement = '';
+      redraw();
+    }
+    function follow() {
+      if (!pin || pinFrame || dead || document.hidden) return;
+      pinFrame = requestAnimationFrame(() => {
+        const list = room('msglist');
+        pinFrame = 0;
+        if (pin && list && !dead) list.scrollTop = list.scrollHeight;
+      });
+    }
+    function scroll() {
+      const list = room('msglist');
+      if (list) pin = list.scrollHeight - list.scrollTop - list.clientHeight < 36;
+    }
+    function painted() {
+      const input = room('draft');
+      if (input) {
+        input.readOnly = true;
+        input.inputMode = 'none';
+        input.style.height = 'auto';
+        input.style.height = Math.max(40, input.scrollHeight) + 'px';
+      }
+      const list = room('msglist');
+      if (!list) return;
+      if (pin) list.scrollTop = list.scrollHeight;
+      if (from) {
+        const el = list.querySelector('[data-xmid="me-'+ids[done]+'"]');
+        if (el?.animate && !reduced()) {
+          const r = el.getBoundingClientRect();
+          const dx = (from.left + from.width / 2 - r.left - r.width / 2);
+          const dy = Math.min(180, from.top - r.top);
+          move = el.animate([{ transform: 'translate('+dx+'px,'+dy+'px) scale(.9)', opacity: .35 },
+            { transform: 'none', opacity: 1 }], { duration: 255, easing: 'cubic-bezier(.2,.82,.2,1)' });
+        }
+        from = null;
+      }
+      if (focused) {
+        const button = document.querySelector(stage === 'complete' ? '.fc-start' : '.cr-send');
+        button?.focus({ preventScroll: true });
+        focused = false;
+      }
+    }
+    function finish(quiet = false) {
+      if (!busy() || dead || exiting) return;
+      focused = document.activeElement?.matches('.fc-reveal') || (document.activeElement?.matches('.cr-send') && done === length-1);
+      stopMotion();
+      announcement = ui.lines[done][1];
+      ++done;
+      stage = done === length ? 'complete' : 'idle';
+      if (stage === 'complete') announcement += ' '+ui.done;
+      save();
+      redraw();
+      if (!quiet) sound('received');
+    }
+    function writeAnswer() {
+      if (stage !== 'typing' || dead || exiting) return;
+      if (reduced() || document.hidden) return finish(document.hidden);
+      stage = 'writing';
+      const parts = Array.from(ui.lines[done][1]);
+      const at = performance.now(), duration = Math.min(1700, Math.max(540, parts.length * 26));
+      store.write(parts[0]);
+      view.__textStreams.set(ids[done], store);
+      redraw();
+      function paint(now) {
+        if (stage !== 'writing' || dead || exiting) return;
+        if (now - at >= duration) return finish();
+        store.write(parts.slice(0, Math.max(1, Math.ceil(parts.length * (now - at) / duration))).join(''));
+        follow();
+        frame = requestAnimationFrame(paint);
+      }
+      frame = requestAnimationFrame(paint);
+    }
+    function send() {
+      if (dead || exiting || stage !== 'idle' || done >= length || performance.now() < protect) return;
+      // Synchronize the lock before scheduling a paint. Ignore events queued
+      // by double taps even when the first reply is immediately revealed.
+      protect = performance.now()+280;
+      stage = 'typing';
+      pin = true;
+      announcement = ui.typing;
+      if (!reduced()) from = room('draft')?.getBoundingClientRect();
+      save();
+      redraw();
+      sound('sent');
+      timer = setTimeout(writeAnswer, 300);
+    }
+    function reveal() { finish(); }
+    function example() {
+      exampleRun = true;
+      redraw();
+      const el = document.querySelector('.fc-mini');
+      if (!el) return;
+      el.classList.add('merged');
+      if (reduced()) return;
+      const [note, calendar] = el.children;
+      if (!note.animate) return;
+      for (const item of [note,calendar]) item.getAnimations().forEach(a => a.cancel());
+      const timing = { duration: 1400, easing: 'ease-in-out' };
+      note.animate([{transform:'none'}, {transform:'scale(1.08)',offset:.24},
+        {transform:'translateX(37px) scale(1.08)',offset:.51},
+        {transform:'translateX(37px) scale(1.08)',offset:.76},
+        {transform:'translateX(11px) scale(.46)'}], timing);
+      calendar.animate([{transform:'none'}, {transform:'none',offset:.48},
+        {transform:'scale(1.12)',offset:.71},{transform:'translateX(-11px) scale(.46)'}], timing);
+    }
+    function restart() {
+      if (exiting || dead || busy()) return;
+      stopMotion();
+      adopt(fresh());
+      pin = true;
+      announcement = ui.intro;
+      exampleRun = false;
+      focused = true;
+      protect = 0;
+      save(false, true);
+      redraw();
+    }
+    function leave(skip) {
+      if (exiting || dead) return;
+      exiting = true;
+      if (skip) save(true);
+      stopMotion();
+      window.WOS.home();
+    }
+    function onLanguage() {
+      if (lang() === locale) return;
+      if (busy()) finish(true);
+      locale = lang();
+      ui = script.locales[locale] || script.locales['zh-Hant'];
+      document.title = ui.title;
+      announcement = '';
+      redraw();
+    }
+    function suspend() { if (busy()) finish(true); }
+    function onVisibility() { if (document.hidden) suspend(); }
+    function intercept(e) {
+      if (e.target.id !== 'draft') return;
+      if (e.type === 'input') e.target.value = stage === 'idle' ? ui.lines[done][0] : '';
+      else e.preventDefault();
+    }
+    function onKey(e) {
+      if (e.key === 'Enter' && !e.repeat && !e.isComposing && e.target.id === 'draft') {
+        e.preventDefault();
+        if (busy()) reveal(); else send();
+      }
+    }
+    function listen(on) {
+      const method = on ? 'addEventListener' : 'removeEventListener';
+      room('msglist')?.[method]('scroll', scroll, { passive: true });
+      room('msglist')?.[method]('click', tap);
+      document[method]('visibilitychange', onVisibility);
+      document[method]('warmth:lang', onLanguage);
+      document[method]('keydown', onKey);
+      for (const event of ['beforeinput','input','paste','drop']) document[method](event,intercept);
+      window[method]('storage',onStorage);
+      window[method]('pagehide',suspend);
+      document[method]('wos:hidden',suspend);
+      document[method]('wos:covered',suspend);
+      window[method]('resize',follow);
+    }
+    function tap(e) {
+      if (!e.target.closest('button') && !window.getSelection()?.toString()) reveal();
+    }
+    function mount() {
+      document.title = ui.title;
+      listen(true);
+      let replay = false;
+      if (location.hash === '#replay') {
+        try { replay = !!window.top.YWTutorial?.takeChatReplay?.(); } catch { /* standalone */ }
+      }
+      if (replay) {
+        adopt(fresh());
+        redraw();
+      }
+      save(false, replay);
+      painted();
+      if (notice) redraw();
+    }
+    function dispose() {
+      dead = true;
+      listen(false);
+      stopMotion();
+    }
+    const before = read();
+    if (before) { adopt(before); synced = true; }
+
+    const t = { ...theme, fs: 15.5, lh: 23, sendBg: 'var(--cr-send)', sendInk: 'var(--cr-send-ink)',
+      sendSh: 'none', bf: 'none', mineBd:'none', theirsBd:'none' };
+    function values() {
+      const msgs = [];
+      function add(key, text, mine, stream = false, card = '') {
+        const pair = ui.cards[card];
+        msgs.push({ mine, theirs: !mine, bub: true, text, mt:'14px', avatarOp:1, meAv:'block',
+          mineMax:'84%', radius: mine ? '19px 19px 6px 19px' : '19px 19px 19px 6px',
+          csG:'g-first g-last', csName: mine ? ui.you : ui.name, csDay:'', csHt:'',
+          xid:(mine ? 'me-' : 'guide-')+key, xLang: locale,
+          xStream: stream ? key : '', streaming:String(stream), pick:stream ? reveal : undefined,
+          card:pair ? card : '', heading:pair?.[0], detail:pair?.[1], folder:card === 'folder' });
+      }
+      add('intro',ui.intro,false);
+      for (let i=0; i<done; ++i) {
+        add(ids[i],ui.lines[i][0],true);
+        add(ids[i],ui.lines[i][1],false,false,ids[i]);
+      }
+      if (busy()) {
+        add(ids[done],ui.lines[done][0],true);
+        if (stage === 'writing') add(ids[done],store.read().text,false,true);
+      }
+      const complete = stage === 'complete';
+      const turn = Math.min(length,done+1)+'/'+length;
+      const npc = { name:ui.name, mark:ui.mark, bg:'var(--wk-btn)', ink:'var(--wk-btn-ink)',
+        line:(complete ? ui.done : ui.title)+' · '+turn, lineC:'var(--wk-ink-2)',
+        ringB:'1px solid var(--wk-line)', dot:'transparent', deco:'' };
+      const off = { frOn:'none', decorated:false, dOn:'none' };
+      return { ui, npc, t, msgs, locked:true, complete, learning:!complete, notice,
+        busy:busy(), typing:stage === 'typing', blocked:String(busy()),
+        demoText:exampleRun ? ui.repeat : ui.demo, example,
+        cs:{dark:'',form:'',shape:''}, chv:{t:'none',vis:'visible',shift:'none',shTr:'none'},
+        dz:{ n:off,m:off,meMark:ui.you,avR:'50%',meBg:'var(--wk-surface-solid)',meInk:'var(--wk-ink)' },
+        xmic:{sendD:'flex'}, sendOp:busy() ? .42 : 1,sendT:'none',
+        draft: stage === 'idle' ? ui.lines[done][0] : busy() ? ui.auto : '',
+        progress:'scaleX('+(done/length)+')', announcement,
+        send, back:() => window.WOS.back(), skip:() => leave(true), exit:() => leave(false), restart, reveal };
+    }
+    return { values, mount, dispose, painted };
+  };
+})();

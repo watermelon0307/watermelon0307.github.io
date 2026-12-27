@@ -11,7 +11,7 @@
 <script>/* 嵌在介面工作室的「鍵盤」分頁裡（Studio.dc.html#keyboard → Keyboard.dc.html?embed=1）：外框交給工作室。直接打開這一頁不受影響 */
 try { if (/[?&]embed=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add("kb-embed"); } catch (e) {}</script>
 <script src="adapters.js"></script>
-<script src="lib/dc-runtime.js"></script>
+<script src="lib/dc-runtime.js" data-dc-static></script>
 <script src="ime/ime.js"></script><!-- 內建輸入法（注音、拼音、手寫、日文、韓文）：共用一份，接在下面的 KB_IME 那一行 -->
 </head>
 <body>

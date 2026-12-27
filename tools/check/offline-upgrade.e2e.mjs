@@ -516,6 +516,7 @@ async function verifyBootRecovery() {
   }finally{page.off('response',observe)}
   pass('冷啟動缺少朋友圈元件，使用同版快取重讀一次，原訊息保留且沒有網路傳輸')
 }
+const firstChat=process.env.OFFLINE_FIRST_CHAT==='1'?await import('./offline-first-chat.mjs'):null;
 async function checkChat(expected) {
   offline=true;
   await context.setOffline(true);
@@ -741,6 +742,10 @@ async function checkChat(expected) {
         window.WarmthToolbox?.open && ['chat-hud','chat-tools'].every(name=>
           document.querySelector('link[href$="/'+name+'.css"]')?.sheet))),true);
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
+    }
+    if (firstChat && expected===build) {
+      await firstChat.verify(page);
+      pass('新手教學在換版後斷網可接續，角色、正式聊天與餘額不變');
     }
     const chat=await openOfflineChat();
     if(layouts){
@@ -1065,6 +1070,7 @@ try {
       await import('/yw-cloud-merge.mjs');
     });
   }
+  if (firstChat) await firstChat.prepare(page);
   if(direct)await visitLink();
   if(layouts)await layouts.prepare(page);
   await warmCache(old,[...complete,...previousDirect,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
