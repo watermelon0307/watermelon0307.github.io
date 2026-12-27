@@ -45,8 +45,8 @@ jobs:
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest
-    # 記憶、語音、角色與全站頁面驗收依序執行，為完整測試保留時間。
-    timeout-minutes: 90
+    # 慢速執行器在第 83 分鐘才開始全站頁面驗收，約 800 個畫面還需約 10 分鐘。
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
