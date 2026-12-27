@@ -19,12 +19,12 @@ await withBrowser(async({browser,url})=>{
   const unavailable=r=>r.fulfill({status:503,contentType:'text/plain',body:'Service Unavailable'});
   const sprite='**/icons/sprite.svg*';
   await p.route(sprite,unavailable);
-  const checkIcons=async()=>{
-    const result=await p.locator('.le svg use').evaluateAll(els=>{
+  const checkIcons=async(scope='.le',min=20)=>{
+    const result=await p.locator(scope+' svg use').evaluateAll(els=>{
       const shown=els.filter(el=>el.closest('svg').getBoundingClientRect().width);
       return {count:shown.length,blank:shown.filter(el=>!el.getBBox().width).map(el=>el.getAttribute('href'))};
     });
-    assert.ok(result.count>=20);
+    assert.ok(result.count>=min);
     assert.deepEqual(result.blank,[]);
   };
   await p.route('**/calc/styles.mjs',unavailable);
@@ -32,16 +32,25 @@ await withBrowser(async({browser,url})=>{
   try{
     const home=url+'/chizu/money.html#/ledger';
     const script='**/shell/main.mjs';
-    await p.route(script,r=>r.abort('failed'));
+    await p.route(script,r=>r.request().resourceType()==='fetch'?unavailable(r):r.abort('failed'));
     await p.goto(home,{waitUntil:'domcontentloaded'});
     const retry=p.locator('.le-start').getByRole('button',{name:'重新載入'});
     await retry.waitFor();
     assert.equal(await p.locator('.le-balance').count(),0);
+    // 第一次重試遇到 503。不能依賴整頁重新整理，WebKit 可能會記住失敗的預載。
+    const failed=p.waitForResponse(r=>r.url().endsWith('/shell/main.mjs')&&r.status()===503);
+    await retry.click();
+    await failed;
+    await retry.waitFor();
+    assert.equal(await retry.isEnabled(),true);
+    assert.equal(p.url(),home);
     await p.unroute(script);
     const later=p.waitForRequest(gallery);
     await retry.click();
     await later;
     await p.locator('.le-wallet .le-balance').waitFor();
+    assert.equal(p.url(),home);
+    assert.equal(await p.locator('.le-start').count(),0);
     assert.equal(await p.locator('html[data-ready]').count(),0);
     // 首頁的快捷、金額開關、記帳按鈕與底部導覽都不必等待完整圖庫。
     await checkIcons();
@@ -50,6 +59,17 @@ await withBrowser(async({browser,url})=>{
     await checkIcons();
     await p.getByRole('button',{name:'顯示金額',exact:true}).first().click();
     assert.ok(!paths.has('/chizu/icons/sprite.svg'));
+    // 系統圖庫無法連線時，三個分頁的預設分類、編輯和數字鍵仍要能辨認。
+    await p.getByRole('button',{name:'快速記帳',exact:true}).click();
+    const form=p.locator('.le-add');
+    await form.locator('.le-pad').waitFor();
+    for(const [label,icons] of [['支出',21],['收入',7],['轉帳',1]]){
+      await form.locator('header').getByText(label,{exact:true}).click();
+      await checkIcons('.le-add',icons);
+    }
+    assert.ok(!paths.has('/chizu/icons/sprite.svg'));
+    await form.getByRole('button',{name:'關閉',exact:true}).click();
+    await form.waitFor({state:'detached'});
     await p.unroute(sprite);
     for(const name of ['read','batch','safe'])assert.ok(!paths.has('/chizu/modules/ledger/'+name+'.mjs'),name);
     // 辨識檔案下載時修改草稿，舊文字不可以寫進帳本，也不應覆蓋新的輸入。
@@ -69,6 +89,12 @@ await withBrowser(async({browser,url})=>{
     await p.waitForFunction(async()=>(await import('/chizu/modules/ledger/data.mjs')).pick({}).length>0);
     assert.deepEqual(await expenses(),[['晚餐',240]]);
     await p.waitForFunction(()=>document.querySelector('.le-recent .le-ci use')?.getBBox().width>0);
+    // 自訂圖示仍使用完整圖庫。
+    await p.evaluate(async()=>{
+      const L=await import('/chizu/modules/ledger/data.mjs');
+      L.setCats('out',L.cats('out').map(c=>c.id==='food'?{...c,icon:'apple'}:c));
+    });
+    await p.waitForFunction(()=>document.querySelector('.le-recent .le-ci use[href$="#apple"]')?.getBBox().width>0);
     assert.ok(paths.has('/chizu/icons/sprite.svg'));
     // 不等圖鑑模組，第一筆也要寫入操作紀錄。
     const created=await p.evaluate(async()=>{

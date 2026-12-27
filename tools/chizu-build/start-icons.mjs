@@ -1,4 +1,4 @@
-// 從同一份 Lucide 圖庫取出小金庫首頁和匯入中心需要的圖形。首次開啟時，圖示和按鈕同時出現。
+// 從同一份 Lucide 圖庫取出小金庫首頁、匯入中心和快速記帳需要的圖形。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -8,7 +8,12 @@ const icons = [
   'mic', 'square', 'pencil', 'corner-down-left', 'book-open', 'calendar-days', 'upload',
   'sparkles', 'inbox', 'history', 'notebook-pen', 'boxes', 'users', 'chart-column', 'banknote', 'landmark',
   'house', 'receipt', 'chart-pie', 'wallet', 'user-round', 'x',
-  'camera', 'image', 'list-checks', 'mail', 'bell', 'messages-square', 'cloud', 'scan-line'
+  'camera', 'image', 'list-checks', 'mail', 'bell', 'messages-square', 'cloud', 'scan-line',
+  // 補齊支出、收入的預設分類及轉帳表單，從桌面「記一筆」進入時不必下載整份圖庫。
+  'utensils', 'cup-soda', 'shopping-basket', 'bus', 'shopping-bag', 'ticket', 'home', 'smartphone',
+  'stethoscope', 'gift', 'plane', 'paw-print', 'star', 'gamepad-2', 'code', 'sprout', 'shapes',
+  'briefcase', 'hand-coins', 'undo-2', 'trending-up',
+  'sliders-horizontal', 'list-tree', 'calendar-blank', 'arrow-right', 'delete'
 ];
 
 export function startIcons(dir, check) {

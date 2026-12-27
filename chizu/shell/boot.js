@@ -39,15 +39,31 @@
         document.head.appendChild(link);
       });
     }
-    // 如果主程式根本載不進來，仍能從原網址重試，不留空白頁。
+    // WebKit 重新整理後可能沿用失敗的模組預載。重試時先更新同源入口的快取，
+    // 成功後再從原網址重建模組圖，保留捷徑、分享參數與分頁。
     window.addEventListener('error', function (e) {
-      if (e.target?.tagName !== 'SCRIPT' || !e.target.src.endsWith('/shell/main.mjs')) return;
+      if (e.target?.tagName !== 'SCRIPT' || e.target.src !== new URL('shell/main.mjs', location.href).href) return;
       var view = document.querySelector('#app > .le-start');
       if (!view) return;
+      var entry = e.target.src;
       view.textContent = '小金庫尚未載入，請確認連線。';
       var again = document.createElement('button');
       again.type = 'button'; again.textContent = '重新載入';
-      again.onclick = function () { location.reload(); }; view.appendChild(again);
+      again.onclick = async function () {
+        if (again.disabled) return;
+        again.disabled = true; again.textContent = '正在重新連線…';
+        var controller = new AbortController();
+        var timeout = setTimeout(function () { controller.abort(); }, 15000);
+        try {
+          var response = await fetch(entry, { cache: 'reload', signal: controller.signal });
+          if (!response.ok) throw Error();
+          await response.arrayBuffer();
+          location.reload();
+        } catch (err) {
+          again.disabled = false; again.textContent = '重新載入'; again.focus();
+        } finally { clearTimeout(timeout); }
+      };
+      view.appendChild(again);
     }, true);
   }
   try { if (window.top !== window) d.dataset.framed = ''; } catch (e) { d.dataset.framed = ''; }
