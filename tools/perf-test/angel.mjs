@@ -2,6 +2,13 @@
 // This uses a disposable local database. The account cannot send anything externally.
 import assert from 'node:assert/strict';
 export async function verifyAngel({p,api,page,errs,shot}) {
+  // 從書架返回 ANGEL.NET 走的是一般應用入口，必須先在應用中心取得聊天組合包。
+  const market=await page(p,'Market.html');
+  const pack=market.locator('#mk-talkpack');
+  await pack.locator('[data-bi="get"]').click();
+  await pack.locator('[data-bi="del"]').waitFor();
+  await p.evaluate(()=>WarmthOS.home());
+  await p.locator('.wos-win.top.ready[data-page="Home"] iframe').waitFor();
   for(const [path,body] of [['tick',{sync:true,syncOnly:true}],['cfg',{freq:'off',ai:false}]]) {
     const res=await api(p,'/api/an/'+path,{body});
     assert.equal(res.status,200,JSON.stringify(res.body));
