@@ -625,3 +625,11 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
 @media(max-width:354px){
  .trLaunch .btn svg{display:none}
 }
+
+
+.trDraftRow{display:flex;align-items:baseline;gap:12px}
+.trDraftRow time{font-variant-numeric:tabular-nums;color:var(--sub)}
+.trDraftRow span{flex:1;overflow-wrap:anywhere}
+.trDraftRow small{font-size:.78rem;letter-spacing:0;white-space:nowrap;color:var(--sub)}
+.trAiCheck summary{cursor:pointer}
+.trPlanner .bkCheck[hidden]{display:none}

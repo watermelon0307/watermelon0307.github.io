@@ -262,7 +262,7 @@
  function listing(p,rows,ix=0){
   const groups=new Map();
   for(const x of rows.slice().sort(T.compare)){if(!groups.has(x.d))groups.set(x.d,[]);groups.get(x.d).push(x)}
-  return h`<div class="trDigest">${Array.from(groups,([d,a],i)=>h`<details${attr('open',i===ix)}><summary>${day(d)} · ${areaName(p,d)}<small>${a.length} 站</small></summary>${a.map(mini)}</details>`)}${!groups.size?quiet('手動安排的空白行程'):''}</div>`
+  return h`<div class="trDigest">${Array.from(groups,([d,a],i)=>h`<details${attr('open',T.diff(p.start,d)===ix)}><summary>${day(d)} · ${areaName(p,d)}<small>${a.length} 站</small></summary>${a.map(mini)}</details>`)}${!groups.size?quiet('手動安排的空白行程'):''}</div>`
  }
  function comparePlan(p,what='經典',opt={}){
   const pinned=p.stops.filter(x=>x.keep||fix(x)||opt.manual&&!x.auto),must=T.split(p.must).filter(n=>!pinned.some(y=>y.n===n));
@@ -270,13 +270,15 @@
   const rows=opt.rows||T.generate(p,{keep:pinned,pace,rain:what==='雨天',offset:+(opt.offset||0),must});
   const issues=T.dates(p).flatMap(d=>T.issues({...p,stops:rows},d));
   const note=[...(p.stops.filter(x=>!rows.some(y=>y.id===x.id)))];
+  const focused=opt.focus?T.diff(p.start,opt.focus):state(p).day;
   const dlg={title:opt.ai?'比較 AI 行程':opt.rows?'預覽歷史版本':'比較行程方案',kind:'plan',p,rows,what,pace,opt,
    body:()=>h`<div class="trPage">
-    ${opt.ai?quiet(opt.ai,'spark'):''}
+    ${opt.ai?quiet(opt.ai,'spark'):''}${opt.review||''}
     ${!opt.rows?h`${mode('trPlanMode',[...T.paces,'雨天'].map(n=>[n,n]),what)}
     ${row(btn('trPlanShift','換一組','s sm','swap'),active('trPlanManual','保留手動行程',opt.manual!==false))}
-    ${quiet('依興趣和地區規劃，保留預約與指定站點','paw')}`:''}
-    <div class="trCompare"><section><h3>目前 · ${p.stops.length} 站</h3>${listing(p,p.stops,state(p).day)}</section><section><h3>${opt.ai?'AI 草稿':opt.rows?'還原後':what+'版'} · ${rows.length} 站</h3>${listing(p,rows,state(p).day)}</section></div>
+    ${quiet('本機重排保留預約與指定站點','paw')}
+    ${btn('trPlanAI','AI 安排行程','s wide','spark')}`:''}
+    <div class="trCompare"><section><h3>目前 · ${p.stops.length} 站</h3>${listing(p,p.stops,focused)}</section><section><h3>${opt.ai?'AI 草稿':opt.rows?'還原後':what+'版'} · ${rows.length} 站</h3>${listing(p,rows,focused)}</section></div>
     ${issues.map(x=>quiet(x.n+' · '+x.msg))}
     ${note.length?h`<details class="trExtra"><summary>將被替換的 ${note.length} 站</summary>${note.map(mini)}</details>`:''}
     ${quiet('只更新行程，保留票券、預約、費用與行李')}<p class="bkError" role="alert"></p>

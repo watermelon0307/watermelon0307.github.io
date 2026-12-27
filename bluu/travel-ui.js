@@ -150,7 +150,8 @@ const BluuJournal=window.BluuJournal=(()=>{
   <h3>AI 安排行程</h3>
   <p>沿用餘溫選用的模型</p>
   <p>確認送出前可檢查資料</p>
-  <p>每六天一段，依服務計費</p>
+  <p>每段至多六天，也能逐天送出</p>
+  <p>依模型服務與請求次數計費</p>
   <p>採用前請核對地點與交通</p>
   <h3>地點與地圖</h3>
   <p>離線地名 ${A.count.toLocaleString()} 筆</p><p>${A.featured.size} 城市 · ${A.pinCount} 景點</p><p>座標為概略位置，連線表示順序</p>
