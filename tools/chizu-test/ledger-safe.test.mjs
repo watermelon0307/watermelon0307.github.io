@@ -55,7 +55,22 @@ await withTestCases(async ({ open }) => {
       assert.match(await W(), /秘密晚餐/); await p.S(async ({ K }) => { await K.setPin('2580'); K.close(); }); const t = await W(); assert.doesNotMatch(t, /秘密晚餐|祕密房租|4,321|4321|9,876|9876/); assert.match(t, /上鎖/); assert.deepEqual(p.errors, []);
     }),
     T('單獨鎖一本共同帳本：明細看不到內容，進去要再解一次', async () => {
-      const p = await start('desktop', '#/ledger', TRIP); await p.S(async ({ K, S, a }) => { await K.setPin('2580'); S.update(a, { guard: true }); }, p.id); await wait(p); assert.doesNotMatch(await p.locator('.le-day').first().textContent(), /民宿|晚餐/); await p.evaluate((id) => { location.hash = '#/ledger/book/' + id; }, p.id); await wait(p, 600); assert.match(await page(p), /這本帳上鎖了/); await p.locator('.le-gate input').fill('2580'); await btn(p, '打開', { exact: true }).click(); await p.locator('.le-gate').waitFor({state:'detached'}); assert.match(await page(p), /民宿/); assert.deepEqual(p.errors, []);
+      const p = await start('desktop', '#/ledger', TRIP);
+      await p.S(async ({ K, S, a }) => { await K.setPin('2580'); S.update(a, { guard: true }); }, p.id);
+      await wait(p);
+      assert.doesNotMatch(await p.locator('.le-day').first().textContent(), /民宿|晚餐/);
+      await p.evaluate((id) => { location.hash = '#/ledger/book/' + id; }, p.id);
+      const gate = p.locator('.le-gate');
+      await gate.waitFor();
+      assert.match(await page(p), /這本帳上鎖了/);
+      assert.doesNotMatch(await page(p), /民宿|晚餐/);
+      await gate.locator('input').fill('2580');
+      await btn(p, '打開', { exact: true }).click();
+      await gate.waitFor({ state: 'detached' });
+      // 解鎖畫面消失時，帳本模組可能還在載入。
+      await p.locator('.le-day').first().waitFor();
+      assert.match(await page(p), /民宿/);
+      assert.deepEqual(p.errors, []);
     }),
     T('加密備份：密碼不對打不開、還原把刪掉的加回來、比較新的不會被蓋掉', async () => {
       const p = await start('desktop', '#/ledger', ({ L }) => { const a = L.saveAcc(null, { title: '現金', type: 'cash', now: 777 }); return [L.save({ title: '早餐', amount: 55, category: 'food', account: a.id }).id, L.save({ title: '午餐', amount: 120, category: 'food', account: a.id }).id]; });

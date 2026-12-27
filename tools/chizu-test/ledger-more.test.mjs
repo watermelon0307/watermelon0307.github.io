@@ -83,9 +83,16 @@ await withTestCases(async ({ open }) => {
     }),
     T('分析：商家、標籤、固定與浮動、必要與想要、一年、現金流；遮住金額時圖表也不露出', async () => {
       const seed = ({ L, T, G }) => { const D = (n) => T.addDays(T.today(), -n), a = L.saveAcc(null, { title: '現金', type: 'cash', now: 20000 }); for (let i = 0; i < 40; i++) L.save({ title: '午餐', amount: 100, shop: i % 2 ? '池上便當' : '路易莎', category: i % 2 ? 'food' : 'drink', account: a.id, date: D(i), tags: i % 4 ? [] : ['工作'] }); L.saveSub(null, { type: 'out', title: '房租', amount: 9000, category: 'home', account: a.id, every: { unit: 'month', n: 1 }, start: T.addDays(T.today(), 10), auto: true }); return G ? a.id : null; };
-      const p = await start('desktop', '#/ledger/stats?v=flow', seed), f = await p.S(({ I }) => { const x = I.flow(30), y = I.flow(30, { usual: false }); return [x.now ?? x.start, x.pts?.length || x.days?.length, y.end, x.end]; }); assert.match(await p.locator('.cz-pb').first().textContent(), /房租/); assert.equal(f[2], 7000); assert.ok(f[3] < 7000 && f[3] > 3000, String(f[3]));
-      await p.evaluate(() => { location.hash = '#/ledger/stats?v=year'; }); await wait(p, 700); assert.match(await p.locator('.cz-pb').first().textContent(), /\$4,000/); assert.doesNotMatch(await p.locator('.cz-pb').first().textContent(), /NaN|undefined|Infinity/);
-      await p.evaluate(() => { location.hash = '#/ledger/stats'; }); await wait(p, 700); const t = await p.locator('.le-stats').textContent(); assert.match(t, /商家[\s\S]*池上便當/); assert.match(t, /#?工作/); assert.match(t, /固定[\s\S]*浮動[\s\S]*必要[\s\S]*想要/); await p.locator('.is-rank button', { hasText: '池上便當' }).first().click(); await wait(p, 500); assert.match(await p.evaluate(() => location.hash), /shop=/); assert.equal(await p.locator('.le-row', { hasText: '路易莎' }).count(), 0);
+      const p = await start('desktop', '#/ledger/stats?v=flow', seed), f = await p.S(({ I }) => { const x = I.flow(30), y = I.flow(30, { usual: false }); return [x.now ?? x.start, x.pts?.length || x.days?.length, y.end, x.end]; });
+      // 共用外殼和捷徑會先出現，等到本頁內容掛載才核對。
+      await p.locator('.le-forecast').waitFor();
+      assert.match(await p.locator('.cz-pb').first().textContent(), /房租/); assert.equal(f[2], 7000); assert.ok(f[3] < 7000 && f[3] > 3000, String(f[3]));
+      await p.evaluate(() => { location.hash = '#/ledger/stats?v=year'; });
+      await p.locator('.le-ynav').waitFor();
+      assert.match(await p.locator('.cz-pb').first().textContent(), /\$4,000/); assert.doesNotMatch(await p.locator('.cz-pb').first().textContent(), /NaN|undefined|Infinity/);
+      await p.evaluate(() => { location.hash = '#/ledger/stats'; });
+      await p.locator('.is-rank button', { hasText: '池上便當' }).first().waitFor();
+      const t = await p.locator('.le-stats').textContent(); assert.match(t, /商家[\s\S]*池上便當/); assert.match(t, /#?工作/); assert.match(t, /固定[\s\S]*浮動[\s\S]*必要[\s\S]*想要/); await p.locator('.is-rank button', { hasText: '池上便當' }).first().click(); await wait(p, 500); assert.match(await p.evaluate(() => location.hash), /shop=/); assert.equal(await p.locator('.le-row', { hasText: '路易莎' }).count(), 0);
       await p.S(({ G }) => G.set('ledger.veil', true)); for (const h of ['#/ledger', '#/ledger/stats', '#/ledger/stats?v=year', '#/ledger/stats?v=flow', '#/ledger/accounts', '#/ledger/budget', '#/ledger/fixed', '#/ledger/acc/' + p.id]) { await p.evaluate((x) => { location.hash = x; }, h); await wait(p, 600); const s = await p.locator('.cz-pb').first().evaluate((n) => n.textContent + [...n.querySelectorAll('[aria-label],title')].map((x) => x.getAttribute('aria-label') || x.textContent).join('|')); assert.doesNotMatch(s, /\$\s?\d|\d,\d{3}/, h + ' ' + (/.{12}(\$\s?\d|\d,\d{3}).{8}/.exec(s) || [''])[0]); } assert.deepEqual(p.errors, []);
     }),
     T('匯出：CSV 有店家和標籤、Excel 分頁、範圍；匯回來不會變成重複', async () => {
