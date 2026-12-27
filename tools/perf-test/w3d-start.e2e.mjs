@@ -142,3 +142,6 @@ try {
   await browser.close();
   srv.close();
 }
+
+// Also check the on-demand React scene and the shared GL renderer.
+await import('./scene-loading.e2e.mjs');

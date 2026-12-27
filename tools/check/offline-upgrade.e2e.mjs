@@ -183,6 +183,19 @@ async function boot(expected) {
   }
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
+  if (offline && process.env.OFFLINE_FLUID==='1') {
+    const path='os/fluid.js';
+    const digest=await page.evaluate(async expected=>{
+      if (typeof window.WarmthFluid?.sample!=='function') return;
+      const cache=await caches.open('yw-shell-'+expected);
+      const hit=await cache.match('/os/fluid.js');
+      if (!hit?.ok) return;
+      const hash=await crypto.subtle.digest('SHA-256',await hit.arrayBuffer());
+      return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
+    },expected);
+    const source=await readFile(resolve(expected===old?previous:root,path));
+    assert.equal(digest,createHash('sha256').update(source).digest('hex'),expected+' '+path);
+  }
   if(offline && roomScripts.length){
     const files=expected===build?[...roomFiles,...trialFiles]:previousRoom;
     const verified=await page.evaluate(async({expected,files})=>{
@@ -1166,6 +1179,24 @@ try {
     await page.waitForFunction(()=>navigator.onLine);
     await reconnected();
   }
+  // The audio case binds a local track to Main. Visit that conversation
+  // online before taking the baseline. Otherwise the first idle chat skin
+  // can finish caching after the offline read and change the count.
+  if (audio) {
+    await openOfflineChat();
+    // Main requests the active island stylesheet on idle. A late response
+    // can otherwise grow the old cache *during* the interruption check.
+    // Let the old version finish its own request, without priming the cache.
+    await page.waitForFunction(async cacheName=>{
+      const skins=window.WarmthIslandSkins;
+      if(!skins || !window.WarmthIsland?.enabled())return true;
+      const {id}=skins.current();
+      if(!id)return true;
+      if(!skins.ready(id))return false;
+      const hit=await caches.match('/os/island-skins/'+id+'.css',{cacheName});
+      return !!hit?.ok;
+    },'yw-shell-'+old,{timeout:20000});
+  }
   report.original=await shell(old);
   assert.deepEqual(report.original.missing,[]);
   log('baseline');
@@ -1243,6 +1274,14 @@ try {
     await checkChat(old);
     await page.goto(base+'/check.html');
     pass('搜尋、工作空間及待辦模組更新中斷均保留可啟動的舊版');
+  }
+  if (process.env.OFFLINE_FLUID==='1') {
+    drop='os/fluid.js';
+    assert.equal(await update(),'redundant','首頁效能程式缺檔不可切換新版');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('首頁效能程式中斷，離線重開仍使用原本版本和聊天紀錄');
   }
   if(academy){
     drop='os/academy/core.mjs';

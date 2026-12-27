@@ -3,6 +3,8 @@
 // 3D dependency set that the previous release has already served.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 
 const settings=['os/ost.js','os/OST.html','os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const local=['icons/icon-96.png','icons/apple-touch-icon.png','os/dream-wall/abyss.webp','os/dream-wall/vapor-tab.webp',
@@ -96,7 +98,13 @@ export async function prepare(page,old){
 }
 export function checkDownloads(log){
   const extra=log.filter(req=>local.includes(req.name));
-  assert.deepEqual(extra,[],'existing public files should not be downloaded to upgrade');
+  const path='os/weather-bottle/wb-3d.js';
+  const old=process.env.OFFLINE_BASE && readFileSync(resolve(process.env.OFFLINE_BASE,path));
+  const current=readFileSync(new URL('../../'+path,import.meta.url));
+  const replace=old && !old.equals(current) &&
+    createHash('sha256').update(old).digest('hex')==='dee77b730499b9d9fbeefb4f93ffea56c023d84c8179d6c27a227976b0973db7';
+  assert.deepEqual(extra,replace?[{name:path,status:200,bytes:current.length}]:[],
+    'only the previously cached document-only renderer can need a new download');
   for(const name of settings)assert.equal(log.filter(req=>req.name===name).length,1,name);
 }
 export async function verify(page,auditCache,prepared){

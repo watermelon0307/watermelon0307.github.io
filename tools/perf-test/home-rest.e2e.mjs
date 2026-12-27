@@ -19,12 +19,18 @@ const {browser,page,base,srv}=await localBrowser({width,height:844},[],{
     return false;
   }
 });
-const errors=[];
+const errors=[],downloads=[];
+const layout=process.env.HOME_REST_LAYOUT||'chosen';
+assert.ok(['fresh','legacy','chosen'].includes(layout));
+page.on('request',req=>{
+  const path=new URL(req.url()).pathname;
+  if(/\/(?:wb(?:-3d|-shapes|-tile-worker)?|three\.min)\.js$/.test(path))downloads.push(path);
+});
 page.on('pageerror',e=>errors.push(e.message.slice(0,130)));
 let home;
 async function exercise(){
   if(reduced)await page.emulateMedia({reducedMotion:'reduce'});
-  await page.addInitScript(()=>{
+  await page.addInitScript(profile=>{
     if(window===top){
       Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
       sessionStorage.setItem('warmth.intro.session','1');
@@ -39,6 +45,14 @@ async function exercise(){
             hourly:[],daily:[{t:start.getTime(),hi:28,lo:15,code}]}}}));
       };
       reportWeather(22,3);
+      // A new profile hides legacy w3. A tile placed by the user has its
+      // own id. Keep a saved widget fixture distinct from either default.
+      if (profile!=='fresh') {
+        localStorage.setItem('warmth.home.duo','1');
+        localStorage.setItem('warmth.home.widgets',JSON.stringify({v:1,seq:6,list:[
+          {id:'w1',k:'wx',sz:'s',p:0},{id:profile==='legacy'?'w3':'w5',k:'bottle',sz:'s',p:0}
+        ]}));
+      }
       return;
     }
     // Chromium can run this init script before exposing the final frame URL.
@@ -67,7 +81,7 @@ async function exercise(){
     window.tile=()=>tiles.find(h=>h.canvas.isConnected && h.stats().running);
     window.resting=()=>document.documentElement.hasAttribute('data-wos-home-rest');
     window.snow=()=>document.getAnimations().filter(a=>a.animationName==='hsnFall'&&a.playState==='running').length;
-  });
+  },layout);
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.WarmthOS?.homeReady && WarmthOS.visible,null,{timeout:45000});
   home=page.frames().find(f=>f.url().includes('/Home.dc.html'));
@@ -75,6 +89,54 @@ async function exercise(){
   const wait=(fn,arg=null)=>home.waitForFunction(fn,arg,{timeout:29500});
   const read=()=>home.evaluate(()=>({rest:resting(),snow:snow(),frames:tile()?.stats().frames,temp:tile()?.info().temp,tiles:tiles.length}));
   const wake=type=>home.evaluate(type=>document.dispatchEvent(new Event(type,{bubbles:true})),type);
+  if(layout!=='chosen'){
+    await wait(()=>resting() && WarmthDesk && document.querySelector('#hmroot'));
+    assert.deepEqual(downloads,[]);
+    assert.equal(await home.evaluate(()=>tiles.length),0);
+    if (layout==='legacy')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.home.widgets')).list[1].id),'w3');
+    assert.deepEqual(errors,[]);
+    console.log('✓',layout,'no hidden tile mount or 3D downloads, original storage unchanged');
+    return;
+  }
+  if(process.env.HOME_REST_LIBRARY==='1'){
+    await wait(()=>tile()?.stats().mode==='3d' && tile()?.info().temp===22 &&
+      !document.documentElement.hasAttribute('data-wos-home-start'));
+    const search=home.locator('.hl-btn[aria-label*="App"]');
+    const close=home.locator('.hl-close').first();
+    const covered=()=>home.evaluate(()=>{
+      const h=tiles.find(h=>h.canvas.isConnected);
+      return [resting(),h.stats().running,h.stats().frames,h.info().temp,h.canvas.toDataURL()===window.coverImage];
+    });
+    const open=async()=>{
+      await search.click({timeout:25000});
+      await home.locator('.hl-pane.on .hl-choice[data-find=tasks]').waitFor({timeout:20000});
+      await wait(()=>!tile() && resting());
+    };
+    await open();
+    const decorations=await home.evaluate(()=>document.getAnimations()
+      .filter(a=>['bob','tw','hsnFall'].includes(a.animationName)&&a.playState==='running')
+      .map(a=>a.animationName));
+    assert.deepEqual(decorations,[],'Covered Home has no running ambient decorations');
+    await home.evaluate(()=>{window.coverImage=tiles.find(h=>h.canvas.isConnected).canvas.toDataURL();});
+    const [idle,running,frames,temp,unchanged]=await covered();
+    assert.deepEqual([idle,running,temp,unchanged],[true,false,22,true]);
+    await home.locator('.hl-pane.on input').first().fill('行事曆');
+    await page.evaluate(()=>reportWeather(17,61));
+    await wait(()=>tiles.find(h=>h.canvas.isConnected)?.info().temp===17);
+    await page.waitForTimeout(450);
+    assert.deepEqual(await covered(),[true,false,frames,17,true]);
+    await close.click({timeout:18000});
+    await wait(()=>!resting()&&tile()?.info().temp===17 && tile().canvas.toDataURL()!==coverImage);
+    if(reduced)assert.equal((await read()).frames,0);
+    else await wait(n=>tile()?.stats().frames>n,frames);
+    await open();
+    await home.locator('.hl-pane.on input').first().press('Escape');
+    await wait(()=>!document.documentElement.hasAttribute('data-wos-home-library') && !!tile());
+    assert.equal((await read()).temp,17);
+    assert.deepEqual(errors,[]);
+    console.log('✓',browser.browserType().name(),width,{reduced,frames},'App search stopped Home drawing, preserved the current bitmap and resumed with the latest weather');
+    return;
+  }
   if(reduced){
     await wait(()=>tile()?.info().temp===22);
     await wake('pointerdown');

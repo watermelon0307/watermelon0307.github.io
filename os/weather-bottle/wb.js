@@ -31,13 +31,13 @@
     if (test()) return Promise.resolve();
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = BASE + name; s.onload = function () { res(); }; s.onerror = function () { rej(new Error(name)); }; document.head.appendChild(s); });
   }
+  const current = () => (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) !== false;
   function ready() {
     if (deps) return deps;
     deps = loadScript('wb-core.js', function () { return !!window.WBCore; })
       .then(function () { return loadScript('wb-shapes.js', function () { return !!window.WBShapes; }); })
       .then(function () {
         C = window.WBCore; SH = window.WBShapes;
-        const current = () => (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) !== false;
         store = C.makeStore(window.localStorage, current);
         wx = C.makeWeather({
           // 只送經緯度（兩位小數）出去：不帶 cookie、不帶來源頁
@@ -76,7 +76,7 @@
     w3p = Promise.all([part('wb-3d.js'), part('../../vendor/three/three.min.js'),
       part('wb-3d-glsl.js'), part('wb-3d-parts.js')]).then(function (mods) {
       W3 = mods[0].initialize(mods[1], mods[2], mods[3]);
-      W3.onLost(function () { all.forEach(function (b) { b.lost(); }); });
+      W3.onLost(function () { all.forEach(function (b) { if (!b.r?.remote) b.lost(); }); });
       return W3;
     });
     w3p.catch(function (err) { loadError = err; w3p = null; });
@@ -174,6 +174,7 @@
     }
     all.forEach(function (b) { b.sync(); });
   }
+  document.addEventListener('wos:home-library', syncAll);
   document.addEventListener('visibilitychange', syncAll);
   window.addEventListener('pagehide', function () { away = true; syncAll(); });
   window.addEventListener('pageshow', function () { away = false; syncAll(); });
@@ -188,6 +189,197 @@
   window.addEventListener('online', function () { all.forEach(function (b) { if (b.running) { b.refresh(false); if (!b.r) b.pick(); } }); });
 
   /* ───────── 一顆瓶子 ───────── */
+  // One worker per Home document. Keep 2D canvas ownership here for snapshots
+  // and for fallback on web views with incomplete OffscreenCanvas support.
+  let tileWorker = null, tileDisabled = false, tileNext = 0;
+  const tileClients = new Map();
+  const colorKeys = 'top mid hor sunc light amb ccol cshade fogc'.split(' ');
+  const numberKeys = 'ambI beads cloud cspeed dust fog gfog glow halo leaves lightI moon moonPhase rain rainbow ripple snow stars sun sunEl sunX thunder wet wind'.split(' ');
+  function tileData(b, look, s) {
+    // Do not forward a view, storage, account, city, DOM node or callback.
+    const numeric = x => Number.isFinite(x) ? x : 0;
+    const vector = (v,n) => v && Array.from({length:n},(_,i) => numeric(v[i]));
+    const palette = {};
+    for (const key of colorKeys) palette[key] = vector(look[key],3);
+    for (const key of numberKeys) palette[key] = numeric(look[key]);
+    const choice = (list,id) => (list.find(row => row[0] === id) || list[0])[0];
+    const options = {
+      skin:choice(C.SKINS,b.skin), biome:choice(C.BIOMES,b.biome),
+      residents:C.RESIDENTS.map(row=>row[0]).filter(id => Array.isArray(b.residents) && b.residents.includes(id)),
+      dark:b.o.dark == null ? isDark() : !!b.o.dark
+    };
+    const state = {
+      t:s.t, dt:s.dt, yaw:s.yaw, pitch:s.pitch, cover:s.cover, flash:s.flash,
+      bolt:vector(s.bolt,8), boltA:s.boltA, mask:null,
+      met:s.met && {x:s.met.x,y:s.met.y,ang:s.met.ang,p:s.met.p},
+      grav:vector(s.grav,2), kick:vector(s.kick,3), kickX:s.kickX, reduced:!!s.reduced
+    };
+    return {options, look:palette, state};
+  }
+  function stopTiles() {
+    tileWorker?.terminate();
+    tileWorker = null;
+  }
+  function fallbackTiles(worker) {
+    if (tileWorker !== worker) return;
+    tileDisabled = true;
+    stopTiles();
+    for (const client of [...tileClients.values()]) {
+      const b = client.b;
+      b.drop();
+      b.mode = ''; b.tier = '';
+      if (b.running && !b.dead) b.pick();
+    }
+  }
+  function startTiles() {
+    const worker = new Worker(BASE+'wb-tile-worker.js',{type:'module',name:'warmth-home-bottle'});
+    tileWorker = worker;
+    worker.onerror = e => { e.preventDefault(); fallbackTiles(worker); };
+    worker.addEventListener('messageerror', () => fallbackTiles(worker));
+    worker.onmessage = ({data}) => {
+      try {
+        if (tileWorker !== worker) return;
+        if (data.type === 'ready') {
+          worker.settings = {dpr:data.dpr, soft:data.soft};
+          for (const client of tileClients.values()) client.ready();
+        } else if (data.type === 'paint') {
+          tileClients.get(data.id)?.receive(data);
+        } else fallbackTiles(worker);
+      } catch { fallbackTiles(worker); }
+      finally { data?.bitmap?.close(); }
+    };
+    return worker;
+  }
+  function makeTile(b) {
+    const id = ++tileNext, worker = tileWorker || startTiles();
+    let timer = 0, seq = 0, busy = false, dirty = false, animate = false;
+    function watch() {
+      if (!timer && b.running) timer = setTimeout(() => fallbackTiles(worker), 18000);
+    }
+    function clear() { clearTimeout(timer); timer = 0; }
+    const client = {
+      b, remote:true, width:0, height:0,
+      ready() {
+        clear();
+        if (!worker.settings) watch();
+        else if (b.running) b.resize(true);
+      },
+      pause() {
+        // Discard the pending bitmap even if the page is visible again on receipt.
+        clear();
+        dirty = true;
+      },
+      size(width,height) {
+        this.width = width; this.height = height;
+      },
+      canDraw(dt) {
+        if (!b.running || !current()) return false;
+        if (!worker.settings) { watch(); return false; }
+        if (!this.width || !this.height) return false;
+        if (!busy) return true;
+        // Ignore extra animation ticks, coalesce explicit changes into one redraw.
+        if (!dt) dirty = true;
+        watch();
+        return false;
+      },
+      frame(ctx,look,s) {
+        busy = true; dirty = false; animate = s.dt > 0;
+        watch();
+        try {
+          worker.postMessage({type:'frame', id, seq:++seq, width:this.width, height:this.height, ...tileData(b,look,s)});
+        } catch { fallbackTiles(worker); }
+      },
+      receive(data) {
+        if (!busy || data.seq !== seq) return;
+        clear(); busy = false;
+        if (b.dead || !b.running || b.r !== this || !current()) return;
+        if (dirty) { b.draw(0); return; }
+        const {bitmap} = data;
+        if (!bitmap || bitmap.width !== this.width || bitmap.height !== this.height) throw new Error('bitmap');
+        if (b.cv.width !== bitmap.width) b.cv.width = bitmap.width;
+        if (b.cv.height !== bitmap.height) b.cv.height = bitmap.height;
+        b.ctx.clearRect(0,0,bitmap.width,bitmap.height);
+        b.ctx.drawImage(bitmap,0,0);
+        if (animate && !still(b)) b.recordFrame(data.ms);
+        if (!b.mode) {
+          b.mode = '3d'; b.note(''); b.emit('mode', b.info());
+        }
+      },
+      dispose() {
+        clear();
+        tileClients.delete(id);
+        if (!tileClients.size) stopTiles();
+        else if (tileWorker === worker) {
+          try { worker.postMessage({type:'drop',id}); }
+          catch { fallbackTiles(worker); }
+        }
+      }
+    };
+    tileClients.set(id,client);
+    if (!worker.settings) watch();
+    return client;
+  }
+  function pickTile(b) {
+    if (tileDisabled || !homeTile(b) || b.o.maxTier !== 'eco' ||
+        !/^https?:$/.test(location.protocol) || !window.Worker ||
+        !window.OffscreenCanvas || !window.ImageBitmap) return false;
+    if (!b.running) return true;
+    if (!b.r) {
+      try { b.r = makeTile(b); }
+      catch { tileDisabled = true; return false; }
+      b.tier = 'eco'; b.tries = 0; b.note('loading');
+    }
+    if (!b.r.remote) return false;
+    if (tileWorker.settings) b.resize(true);
+    return true;
+  }
+  // WebKit and embedded browsers may only provide WebGL on the page.
+  // Share the module load, yield to Home and input, then build each scene once.
+  let tileQuietAt = 0;
+  function inputFirst() { tileQuietAt = performance.now() + 300; }
+  for (const event of ['pointerdown','pointerup','keydown','wheel']) {
+    document.addEventListener(event, inputFirst, {capture:true, passive:true});
+  }
+  function stopPageStart(b) {
+    if (b.pageFrame) cancelAnimationFrame(b.pageFrame);
+    clearTimeout(b.pageTimer);
+    b.pageTimer = b.pageFrame = 0;
+  }
+  function startOnPage(b) {
+    if (!b.running || b.waiting || b.pageTimer || b.pageFrame) return;
+    b.note('loading');
+    const allowed = () => b.running && !b.dead && !b.r && current();
+    const yieldFrame = () => {
+      b.pageTimer = 0;
+      if (!allowed()) return;
+      b.pageFrame = requestAnimationFrame(() => {
+        b.pageFrame = 0;
+        if (!allowed()) return;
+        // A script running in a frame callback blocks that frame's paint.
+        b.pageTimer = setTimeout(() => {
+          b.pageTimer = 0;
+          if (!allowed()) return;
+          const delay = tileQuietAt-performance.now();
+          if (delay > 0) {
+            b.pageTimer = setTimeout(yieldFrame,delay);
+            return;
+          }
+          b.pageStarting = true;
+          try { b.pick(); }
+          finally { b.pageStarting = false; }
+        },0);
+      });
+    };
+    b.waiting = true;
+    load3d().then(() => {
+      b.waiting = false;
+      if (allowed()) b.pageTimer = setTimeout(yieldFrame,350);
+    }, () => {
+      b.waiting = false;
+      if (allowed()) b.note('fail');
+    });
+  }
+
   function Bottle(el, o) {
     var self = this;
     this.el = el; this.o = o || {}; this.dead = false; this.running = false; this.userPaused = false; this.inView = true; this.last = 0; this.gap = 33;
@@ -227,6 +419,9 @@
     /* 開 3D：程式另外載。載好之前是空的，慢了才寫「載入中」，不拿別的畫法墊 */
     pick: function () {
       var self = this, dark = this.o.dark == null ? isDark() : !!this.o.dark, F = window.WarmthFluid && window.WarmthFluid.policy, tier = this.want;
+      if (pickTile(this)) return;
+      if (this.r?.remote) { this.drop(); this.mode = ''; this.tier = ''; }
+      if (homeTile(this) && !this.r && !this.pageStarting) { startOnPage(this); return; }
       if (!W3) { if (!this.r) this.note('loading'); load3d().then(function () { if (!self.dead) self.pick(); }, function () { if (!self.dead) self.note('fail'); }); return; }
       if (!this.r && !W3.ok) { if (W3.none) this.note('none'); else this.again(); return; }
       // 自動：軟體繪圖、記憶體或核心少、整體畫質設成中 → 省電 3D；其餘 → 高
@@ -249,7 +444,7 @@
       var self = this; if (this.noteK === k) return; this.noteK = k; clearTimeout(this.noteT);
       if (this.noteEl) { this.noteEl.remove(); this.noteEl = null; }
       if (k) this.noteT = setTimeout(function () {
-        if (self.dead || self.r) return;
+        if (self.dead || self.mode) return;
         var can = k === 'fail' && self.o.interactive, n = document.createElement(can ? 'button' : 'span');
         if (can) { n.type = 'button'; n.addEventListener('click', function () { self.tries = 0; self.note(''); self.pick(); }); } else n.setAttribute('role', 'status');
         n.className = 'wb-note'; n.textContent = k === 'loading' ? '瓶子載入中…' : k === 'none' ? '這台裝置開不了 3D 瓶子' : can ? '瓶子沒載到，點這裡再試' : '瓶子還沒載到';
@@ -262,12 +457,20 @@
     resize: function (force) {
       if (this.dead || !this.r) return;
       var w = this.el.clientWidth, h = this.el.clientHeight; if (w < 4 || h < 4) return;
-      var cap = W3.TIERS[this.tier].dpr, d = Math.min(window.devicePixelRatio || 1, cap), pw = Math.round(w * d), ph = Math.round(h * d);
-      if (!force && pw === this.cv.width && ph === this.cv.height) return;
-      if (this.cv.width !== pw) this.cv.width = pw;
-      if (this.cv.height !== ph) this.cv.height = ph;
-      this.r.size(pw, ph);
-      this.gap = this.reduced ? 100 : !this.o.interactive && window.WarmthFluid?.policy.lowQuality ? 83 : W3.soft ? 200 : this.tier === 'high' && !this.o.maxTier ? 16 : 33;
+      const r = this.r, cfg = r.remote ? tileWorker?.settings : W3.TIERS[this.tier];
+      if (!cfg || (homeTile(this) && !this.running)) return;
+      const d = Math.min(window.devicePixelRatio || 1, cfg.dpr);
+      const pw = Math.max(8,Math.round(w*d)), ph = Math.max(8,Math.round(h*d));
+      // A resize clears a canvas. Leave the previous frame until the bitmap arrives.
+      const target = r.remote ? r : this.cv;
+      if (!force && pw === target.width && ph === target.height) return;
+      if (!r.remote) {
+        if (this.cv.width !== pw) this.cv.width = pw;
+        if (this.cv.height !== ph) this.cv.height = ph;
+      }
+      r.size(pw, ph);
+      const soft = r.remote ? cfg.soft : W3.soft;
+      this.gap = this.reduced ? 100 : soft ? 200 : !this.o.interactive && window.WarmthFluid?.policy.lowQuality ? 83 : this.tier === 'high' && !this.o.maxTier ? 16 : 33;
       this.draw(0);
     },
     /* 現在該顯示什麼天氣 */
@@ -311,7 +514,7 @@
     refresh: function (force) {
       var self = this;
       if (this.dead || this.src === 'neon' || !this.city) return Promise.resolve(this.info());
-      if (document.hidden || parked || covered || away) return Promise.resolve(this.info());
+      if (document.hidden || parked || covered || away || (homeTile(this) && !this.running)) return Promise.resolve(this.info());
       var requested = C.locKey(this.city);
       return wx.refresh(this.city, { force: !!force, interval: this.cfg.refresh }).then(function () {
         if (!self.dead && self.city && requested === C.locKey(self.city)) self.compute();
@@ -321,28 +524,37 @@
     /* 要不要動 */
     sync: function () {
       if (this.dead) return;
-      var run = !this.userPaused && !document.hidden && !parked && !covered && !away && this.inView;
+      const library = homeTile(this) && document.documentElement.hasAttribute('data-wos-home-library');
+      var run = !this.userPaused && !document.hidden && !parked && !covered && !away && this.inView && !library;
       if (run === this.running) return;
       this.running = run;
       if (this.motionWanted || this.mh) this.motion(this.motionWanted);
       clearInterval(this.minute);
       this.minute = 0;
       if (run) {
-        this.last = 0; if (!this.r) { this.tries = 0; this.pick(); } this.compute(); this.refresh(false); if (!still(this)) kickLoop();
+        this.last = 0;
+        if (!this.r) { this.tries = 0; this.pick(); }
+        else if (this.r.remote) this.r.ready();
+        else if (homeTile(this)) this.resize(true);
+        this.compute(); this.refresh(false); if (!still(this)) kickLoop();
         this.minute = setInterval(() => {
           if (this.running) { this.compute(); this.refresh(false); }
         },60000);
       } else {
+        stopPageStart(this);
+        if (this.r?.remote) this.r.pause();
         this.cancelPointer?.();
         this.audio();
       }
     },
     tick: function (now) {
       var dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0.016; this.last = now;
+      if (homeTile(this) && !this.r?.remote && now < tileQuietAt) return;
       this.draw(dt);
     },
     draw: function (dt) {
-      if (this.dead || !this.r || !this.cur) return;
+      if (this.dead || !this.r || !this.cur || (homeTile(this) && !this.running)) return;
+      if (this.r.remote && !this.r.canDraw(dt)) return;
       var self = this, look = this.cur, calm = this.reduced, t0 = performance.now();
       this.t += dt;
       // 預覽時間到 → 回即時
@@ -390,12 +602,24 @@
       this.kickX *= Math.pow(0.02, dt);
       var S = { t: this.t, dt: dt, yaw: this.yaw + sway, pitch: 0.12, cover: C.clamp(this.cover, 0, 1), flash: this.flash, bolt: this.bolt, boltA: this.boltA, met: this.met, mask: this.maskLive > 0 ? this.mask : null, maskV: this.maskV,
         grav: this.grav, kick: this.kick, kickX: this.kickX, reduced: calm };
+      const remote = this.r.remote;
       var ok = this.r.frame(this.ctx, look, S);
       this.kick = null;
       if (ok === false) { this.lost(); return; }
-      if (dt > 0) { var ms = performance.now() - t0; this.msSum += ms; this.frames++; this.ms = this.ms ? this.ms * 0.9 + ms * 0.1 : ms;
-        // 沒有真的顯示卡、或畫一格就很久：放慢幾格，不拖住整個畫面
-        if (this.frames % 12 === 0 && this.ms > 28) this.gap = Math.max(this.gap, Math.min(this.o.interactive ? 140 : 400, Math.round(this.ms * 3))); }
+      if (!remote) {
+        const cost = performance.now()-t0;
+        if (dt > 0) this.recordFrame(cost);
+        if (homeTile(this)) {
+          // Space slow fallback frames from completion, not their start.
+          this.last = performance.now();
+          if (cost > 28) this.gap = Math.max(this.gap,Math.min(400,Math.ceil(cost*3)));
+        }
+      }
+    },
+    recordFrame: function (ms) {
+      this.msSum += ms; this.frames++; this.ms = this.ms ? this.ms * 0.9 + ms * 0.1 : ms;
+      // 沒有真的顯示卡、或畫一格就很久：放慢幾格，不拖住整個畫面
+      if (this.frames % 12 === 0 && this.ms > 28) this.gap = Math.max(this.gap, Math.min(this.o.interactive ? 140 : 400, Math.round(this.ms * 3)));
     },
     /* 聲音：只有被允許出聲的那顆（App 裡的大瓶子），而且設定打開、使用者點過、畫面看得到 */
     canSound: function () { return !!this.o.sound && !!this.cfg.sound && this.running && !!window.WBAudio && window.WBAudio.ready; },
@@ -482,6 +706,7 @@
     },
     destroy: function () {
       if (this.dead) return;
+      stopPageStart(this);
       this.dead = true; this.running = false; clearInterval(this.minute); this.motion(false);
       this.cancelPointer?.();
       clearTimeout(this.retryT); clearTimeout(this.noteT); if (this.noteEl) this.noteEl.remove();
@@ -510,8 +735,8 @@
       motion: function (on) { b.motion(on); },
       /** 把現在的樣子存成一張小圖（dataURL），給收藏用 */
       snapshot: function (maxW) {
-        if (!b.r) throw new Error('not ready');   // 瓶子還沒畫出來：不存一張空白的
-        b.draw(0);
+        if (!b.r || !b.mode) throw new Error('not ready');   // 瓶子還沒畫出來：不存一張空白的
+        if (!b.r.remote) b.draw(0);
         if (!b.r) throw new Error('not ready');  // 這一格剛好失去顯示卡
         // 瓶子在畫布正中間；畫布比較寬的時候（App 裡的大瓶子）只留中間直立的那一塊，小圖裡的瓶子才不會縮得小小的
         var w = b.cv.width, h = b.cv.height, cw = Math.min(w, Math.round(h * 0.88)), k = Math.min(1, (maxW || 300) / cw), c = document.createElement('canvas'); c.width = Math.round(cw * k); c.height = Math.round(h * k);
@@ -520,7 +745,7 @@
         return u;
       },
       /** 目前的運作狀況：模式、每格花多少毫秒、有沒有在跑（看不到時是 false） */
-      stats: function () { return { mode: b.mode, tier: b.tier, running: b.running, frames: b.frames, ms: b.ms, avg: b.frames ? b.msSum / b.frames : 0, gap: b.gap }; },
+      stats: function () { return { mode: b.mode, renderer: b.r ? b.r.remote ? 'worker' : 'page' : '', tier: b.tier, running: b.running, frames: b.frames, ms: b.ms, avg: b.frames ? b.msSum / b.frames : 0, gap: b.gap }; },
       destroy: function () { b.destroy(); },
       canvas: b.cv
     };

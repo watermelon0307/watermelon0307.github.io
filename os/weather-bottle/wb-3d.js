@@ -7,15 +7,16 @@
    再貼到各自的 2D 畫布，所以再多顆也不會把瀏覽器的 WebGL context 用完。
    玻璃的做法：瓶內的小世界先畫到一張圖，玻璃再照法線偏移取樣（見 wb-3d-glsl.js 的 GLASS_F）。 */
 // 由 wb.js 並行載入四個模組，各自可重試，共用同一份 Three。
-let T, G, PT;
-export function initialize(three, shaders, parts) {
+let T, G, PT, initialCanvas;
+export function initialize(three, shaders, parts, canvas) {
+  initialCanvas = canvas;
   parts.initialize(three);
   T = three; G = shaders; PT = parts;
-  window.WB3D = WB3D;
+  globalThis.WB3D = WB3D;
   return WB3D;
 }
 
-const C = window.WBCore, SH = window.WBShapes;
+const C = globalThis.WBCore, SH = globalThis.WBShapes;
 const clamp = C.clamp, lerp = C.lerp, sstep = C.sstep;
 const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const FOV = 24, TAN = Math.tan(FOV * Math.PI / 360);
@@ -31,7 +32,8 @@ const live = new Set(), lostCbs = new Set();
 function engine() {
   if (R || dead) return R;
   try {
-    glc = document.createElement('canvas'); glc.width = 2; glc.height = 2;
+    glc = initialCanvas || document.createElement('canvas');
+    initialCanvas = null; glc.width = 2; glc.height = 2;
     R = new T.WebGLRenderer({ canvas: glc, antialias: true, alpha: true, premultipliedAlpha: true, stencil: false, powerPreference: 'default' });
   } catch (e) { R = null; dead = true; if (had) setTimeout(() => { dead = false; }, 8000); return null; }
   had = true;
@@ -89,6 +91,10 @@ class Bottle {
     this.fit();
   }
   setWorld(biome, residents) {
+    // Power policy and theme changes can reapply an unchanged scene.
+    if (this.biome === (biome || 'meadow') && Array.isArray(residents) &&
+        residents.length === this.residents.length &&
+        residents.every((id,i) => id === this.residents[i])) return;
     this.biome = biome || 'meadow'; this.residents = (residents || []).slice();
     this.worldOwn.forEach((x) => { if (x.parent) x.parent.remove(x); if (x.geometry) x.geometry.dispose(); }); this.worldOwn = [];
     this.buildWorld();

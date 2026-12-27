@@ -1,0 +1,217 @@
+// Exercise the real SQLite history and the existing v1 IndexedDB schema.
+// Synthetic, disposable account. No remote embeddings or model access.
+import assert from 'node:assert/strict';
+import {localBrowser} from '../check/browser-fixture.mjs';
+
+const size=Number(process.env.MEMORY_ROWS||3200);
+assert(Number.isSafeInteger(size) && size>=800 && size<=100000);
+const {browser,page,base,srv}=await localBrowser();
+const requests=[],errors=[];
+const check=(name,pass)=>assert.equal(pass,true,name);
+try {
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',r=>{if (/\/embeddings(?:[?#]|$)/.test(r.url())) requests.push(r.method());});
+  await page.addInitScript(()=>{
+    if(top!==window) return;
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+    for (const k of ['warmth.intro.v2','warmth.intro.seen','warmth.beta.welcome.v1','warmth.guide.offer.v1'])
+      localStorage.setItem(k,'1');
+    localStorage.setItem('warmth.create.auto','off');
+    localStorage.setItem('yowen_session',JSON.stringify({id:'mem_pages',login:'pages',nick:'測試'}));
+    sessionStorage.setItem('warmth.intro.session','1');
+    const stats=window.pageStats={reads:[],deletes:[],owner:'mem__pages',second:'mem__pages|2'};
+    const read=IDBObjectStore.prototype.getAll, keys=IDBIndex.prototype.getAllKeys;
+    IDBObjectStore.prototype.getAll=function(range,limit) {
+      if (this.name==='v' && String(range?.upper||'').startsWith(stats.owner)) stats.reads.push(limit||Infinity);
+      return read.apply(this,arguments);
+    };
+    IDBIndex.prototype.getAllKeys=function(range,limit) {
+      if (this.name==='cid' && range===stats.owner) stats.deletes.push(limit||Infinity);
+      return keys.apply(this,arguments);
+    };
+    window.indexRecord=async(k,op='get')=>{
+      const d=await new Promise((res,rej)=>{
+        const req=indexedDB.open('warmth-vecmem');
+        req.onsuccess=()=>res(req.result);
+        req.onerror=()=>rej(req.error);
+      });
+      try {
+        return await new Promise((res,rej)=>{
+          const s=d.transaction('v').objectStore('v');
+          const req=op==='count'?s.index('cid').count(k):s.get(k);
+          req.onsuccess=()=>res(req.result);
+          req.onerror=()=>rej(req.error);
+        });
+      } finally { d.close(); }
+    };
+  });
+  const open=async()=>{
+    await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.YWVecMem?._app(),null,{timeout:45000});
+    await page.evaluate(()=>{
+      YWVecMem.setCfg({mode:'local'});
+      const {db}=YWVecMem._app();
+      db.setSetting('yw:initMode','none');
+      db.setSetting('angel:sim',false);
+    });
+  };
+  await open();
+  const seeded=await page.evaluate(async size=>{
+    const V=YWVecMem, {db}=V._app(), {owner,second}=pageStats;
+    const stamp=Date.now()-86400000;
+    for (const [cid,id] of [[owner,'pa'],[second,'pb']]) {
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+        cid,'角色 '+cid,JSON.stringify({proactiveOff:true}),stamp,stamp);
+      db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES(?,'direct','',?,?,?,?)",
+        id,JSON.stringify([cid]),stamp+10,stamp+10,stamp);
+    }
+    db.run("INSERT INTO conversations(id,type,title,members,last_message_at,last_read_at,created_at) VALUES('pg','group','',?,?,?,?)",
+      JSON.stringify([owner,second]),stamp+10,stamp+10,stamp);
+    // Exercise a long timestamp collision plus the transition into the next range.
+    db.run(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<?)
+      INSERT INTO messages(id,conversation_id,sender,content,created_at)
+      SELECT 'source'||n,'pa','user',CASE WHEN n=? THEN '植物園的黃花風鈴木已經開花'
+        ELSE '寫下第'||n||'段閱讀筆記' END, ?+(n>?)*2 FROM seq`,size,size,stamp,size-257);
+    const message=(id,room,sender,meta='{}')=>db.run(
+      "INSERT INTO messages(id,conversation_id,sender,content,meta,created_at) VALUES(?,?,?,'整理今天的讀書清單',?,?)",id,room,sender,meta,stamp);
+    message('pg1','pg',owner);
+    message('pg2','pg','user');
+    message('pg3','pg',second);
+    message('other','pb','user');
+    for (const [i,meta] of ['{"recalled":true}','{"noMem":true}','{"forgot":true}','{"visit":false}','{"error":true}','[1]','{'].entries())
+      message('hide'+i,'pa','user',meta);
+    db.run("INSERT INTO turns(id,conversation_id,active_variant,created_at) VALUES('v','pa',1,?)",stamp);
+    for (const i of [0,1]) db.run(`INSERT INTO messages(id,conversation_id,sender,content,turn_id,variant,created_at)
+      VALUES(?,'pa','user','小組練習新曲目','v',?,?)`,'branch'+i,i,stamp);
+    db.run("INSERT INTO memories(id,character_id,kind,content,created_at) VALUES('pm',?,'event','門口有兩盆綠色植物',?)",owner,stamp);
+    db.run("INSERT INTO memories(id,character_id,kind,content,scope,created_at) VALUES('hidden',?,'event','這是私密筆記','me',?)",owner,stamp);
+    const all=db.all, measured={pages:0,largest:0}, blocked=new AbortController();
+    let probe=false, pages=0;
+    db.all=function(sql,...args){
+      if (!/m\.rowid AS pos,m\.created_at AS stamp/.test(sql)) return all.call(this,sql,...args);
+      if (probe && ++pages===3) throw Error('page unavailable');
+      const r=all.call(this,sql,...args);
+      measured.pages++;
+      measured.largest=Math.max(measured.largest,r.length);
+      if (!blocked.signal.aborted) blocked.abort();
+      return r;
+    };
+    try {
+      const stop=await V.pending(owner,{signal:blocked.signal}).then(()=>false,e=>/已停止/.test(e.message));
+      const interrupt=measured.pages===1 && stop;
+      const expected=await V.pending(owner);
+      const start=performance.now();
+      const progress=[];
+      const result=await V.rebuild(owner,p=>{if (p.phase==='local') progress.push(p.done);});
+      const milliseconds=Math.round(performance.now()-start);
+      const remaining=await V.pending(owner);
+      const secondResult=await V.rebuild(second);
+      const stored=await indexRecord(owner+'|msg|source'+size);
+      const original=V.embedLocal(stored.text);
+      const compatible=stored.lv instanceof Float32Array && stored.lv.length===512 &&
+        stored.lv.every((v,i)=>Object.is(v,original[i]));
+      const absent=await Promise.all(['pg3','other','branch0','hide0','hide1','hide2','hide3','hide4','hide5','hide6']
+        .map(id=>indexRecord(owner+'|msg|'+id)));
+      const privateRows=absent.every(x=>!x) && !await indexRecord(owner+'|mem|hidden');
+      const secret=await indexRecord(second+'|msg|pg1');
+      const before=(await V.count(owner)).total;
+      // A failed source read must not retire entries still awaiting verification.
+      probe=true;
+      const refused=await V.rebuild(owner).then(()=>false,e=>e.message==='page unavailable');
+      probe=false;
+      const intact=before===(await V.count(owner)).total && before===await indexRecord(owner,'count');
+      // Keep malformed envelope tests isolated from unrelated startup tasks.
+      db.run("UPDATE messages SET meta=? WHERE id IN ('hide5','hide6')",JSON.stringify({noMem:true}));
+      await __yuwenLocal.flush();
+      return {...measured,interrupt,expected,remaining,result,secondResult,compatible,privateRows,
+        isolated:!secret,refused,intact,milliseconds,progress:progress.length>3 &&
+          progress.every((n,i)=>!i || n>=progress[i-1]) && progress.at(-1)===size+4};
+    } finally { db.all=all; }
+  },size);
+  console.log('Scoped memory pages',seeded);
+  assert.equal(seeded.expected,size+3);
+  assert.equal(seeded.remaining,0);
+  assert.equal(seeded.result.msg,size+3);
+  assert.equal(seeded.result.mem,1);
+  assert.equal(seeded.secondResult.total,3);
+  assert(seeded.pages>size/128 && seeded.largest===128);
+  for (const key of ['interrupt','compatible','privateRows','isolated','refused','intact','progress']) check(key,seeded[key]);
+  // Start again with the same local account and empty in-memory indexes.
+  await open();
+  const reopened=await page.evaluate(async size=>{
+    const V=YWVecMem, app=V._app(), {db}=app, {owner,second,reads,deletes}=pageStats;
+    const stamp=Date.now()-2000;
+    const live='新到圖書館的植物誌',queued='這是修改前的內文';
+    const emit=(id,event,content=queued)=>{
+      app.bus.publish({type:event,message:{id,content,meta:{},conversationId:'pa',sender:'user',kind:'text',createdAt:stamp}});
+    };
+    for (const id of ['added','revoked','erased']) {
+      db.run("INSERT INTO messages(id,conversation_id,sender,content,created_at) VALUES(?,'pa','user',?,?)",id,queued,stamp);
+      emit(id,'message');
+    }
+    db.run("UPDATE messages SET content=? WHERE id='added'",live);
+    db.run("UPDATE messages SET meta=? WHERE id='revoked'",JSON.stringify({noMem:true}));
+    db.run("UPDATE messages SET deleted_at=? WHERE id='erased'",stamp);
+    const key=id=>owner+'|msg|'+id;
+    let saved, start=performance.now();
+    do {
+      await new Promise(ok=>setTimeout(ok,60));
+      saved=await indexRecord(key('added'));
+    } while (!saved && performance.now()-start<8000);
+    const exact=saved?.text===live && saved.lv.length===512 && !await indexRecord(key('revoked')) && !await indexRecord(key('erased'));
+    const cold=reads.length===0;
+    start=performance.now();
+    const query='植物園的黃花風鈴木已經開花';
+    const options={conversation:'pa',types:['msg'],limit:4,localOnly:true};
+    const found=await V.search(owner,query,options);
+    const first=Math.round(performance.now()-start);
+    const bounded=reads.length>=Math.ceil(size/192) && Math.max(...reads)===192;
+    const known=(await V.count(owner)).total;
+    start=performance.now();
+    const secondPass=await V.search(owner,query,options);
+    const repeat=Math.round(performance.now()-start);
+    const consistent=found[0]?.id==='source'+size && found[0].via==='local' &&
+        JSON.stringify(found)===JSON.stringify(secondPass);
+    const cross=await V.search(second,query,options);
+    const privateScope=cross.length===0 && known===size+5 && (await V.count(second)).total===3;
+    const abort=new AbortController();
+    const search=V.search(owner,query,{...options,signal:abort.signal});
+    abort.abort();
+    const stopped=!(await search).length;
+    const late=V.search(owner,query,options);
+    V.setEnabled(owner,false);
+    const optedOut=!(await late).length && !(await V.search(owner,query,options)).length;
+    V.setEnabled(owner,true);
+    // An authorization lookup failure cannot be treated as implied consent.
+    const get=db.get;
+    let failClosed;
+    db.get=function(sql,...args){
+      if (sql.includes('SELECT data FROM characters')) throw Error('preferences unavailable');
+      return get.call(this,sql,...args);
+    };
+    try { failClosed=!(await V.search(owner,query,options)).length; }
+    finally { db.get=get; }
+    // Simulate the runtime handing ownership to a fresh app while a read is live.
+    const oldRequest=V.search(owner,query,options);
+    V.attach(Object.create(app));
+    const invalidated=!(await oldRequest).length;
+    const fetches=reads.length;
+    const cleared=await V.clear(owner);
+    const clean=reads.length===fetches && deletes.length>=Math.ceil(known/512) &&
+        Math.max(...deletes)===512 && cleared===known && !await indexRecord(owner,'count') &&
+        await indexRecord(second,'count')===3;
+    const original=db.get("SELECT count(*) n FROM messages WHERE conversation_id='pa' AND id LIKE 'source%'").n===size &&
+      db.get("SELECT content FROM messages WHERE id=?", 'source'+size).content===query &&
+      db.get("SELECT content FROM memories WHERE id='pm'").content==='門口有兩盆綠色植物';
+    return {exact,cold,bounded,first,repeat,known,fetches,consistent,privateScope,stopped,optedOut,
+      failClosed,invalidated,clean,original,cleared};
+  },size);
+  console.log('Local index after reload',reopened);
+  for (const key of ['exact','cold','bounded','consistent','privateScope','stopped','optedOut','failClosed','invalidated','clean','original'])
+    check(key,reopened[key]);
+  assert.deepEqual(requests,[]);
+  assert.deepEqual(errors,[]);
+} finally {
+  await browser.close();
+  srv.close();
+}

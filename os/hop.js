@@ -189,7 +189,7 @@
   document.addEventListener('keydown', unlockAudio, true);
 
   // ───────── 3D 場景與比賽控制器 ─────────
-  var SC = null, GM = null, BOOT = { err: '', detail: '', busy: false, loop: false, tries: 0 };
+  var SC = null, GM = null, BOOT = { err: '', detail: '', busy: false, tries: 0 };
   var envG = {
     sfx: function (n, o) { sfx(n, o); },
     charge: function (k) { var S2 = SFX(); if (S2 && ST.set.sfx && AUD.unlocked) S2.charge(k); },
@@ -228,7 +228,6 @@
       SC.onQuality = function (lvl, auto) { if (auto) toast('畫面有點卡，畫質自動調成' + ({ mid: '中', low: '低' }[lvl] || lvl)); };
       setThemeCss(ST.eq.theme); applySet(); frameShift(true);
       attract();
-      if (!BOOT.loop) { BOOT.loop = true; requestAnimationFrame(loop); }
       window.__hop.S = SC; window.__hop.G = GM;
       if (retry) { toast('3D 畫面開起來了'); if (VIEW.name === 'home') render(); }
     }).catch(function (e) {
@@ -240,13 +239,31 @@
       console.warn('[hop] boot', e);
     });
   }
-  var lastTs = 0;
+  var lastTs=0, frameId=null;
+  function dormant() {
+    return !GM || document.hidden || AWAY.park || AWAY.cover || AWAY.page;
+  }
+  function stopFrames() {
+    if (frameId!==null) cancelAnimationFrame(frameId);
+    frameId=null;
+    lastTs=0;
+  }
+  function requestFrame(redraw) {
+    if (frameId!==null || dormant() || (GM.match?.paused && !redraw)) return;
+    frameId=requestAnimationFrame(loop);
+  }
   function loop(ts) {
-    requestAnimationFrame(loop);
-    var dt = lastTs ? (ts - lastTs) / 1000 : 1 / 60; lastTs = ts;
-    if (document.hidden || !GM) return;
-    GM.frame(dt);
-    if (VIEW.name === 'play') playExtras();
+    frameId=null;
+    if (dormant()) { lastTs=0; return; }
+    // A paused match only needs a single frame after an orientation or
+    // resolution change. It must never advance while a sheet is visible.
+    if (GM.match?.paused) { GM.frame(0); lastTs=0; return; }
+    var dt=lastTs ? (ts-lastTs)/1000 : 1/60;
+    lastTs=ts;
+    try {
+      GM.frame(dt);
+      if (VIEW.name==='play') playExtras();
+    } finally { requestFrame(); }
   }
   /** 遊戲中每一幀的小東西：休閒模式的蓄力條、第一次遇到特殊平台的說明 */
   var XTRA = { k: -1, tipAt: 0 };
@@ -268,23 +285,26 @@
     seen[sp] = 1; save();
     toast('新平台・' + D.SPECIAL_ZH[sp], 3200);
   }
-  window.addEventListener('resize', function () { if (SC) { SC.resize(); frameShift(true); } });
+  window.addEventListener('resize', function () { if (SC) { SC.resize(); frameShift(true); requestFrame(true); } });
   document.addEventListener('visibilitychange', function () {
     var S2 = SFX();
     if (document.hidden) { if (GM && GM.busy && (!GM.match.paused || !SHEET.open)) openPause(); if (S2 && AUD.unlocked) S2.pause(true); lastTs = 0; }
-    else if (S2 && AUD.unlocked && !AWAY.park && !AWAY.cover) S2.pause(false);
+    else if (S2 && AUD.unlocked && !AWAY.park && !AWAY.cover && !AWAY.page) S2.pause(false);
+    if (document.hidden) stopFrames(); else requestFrame();
   });
   // 在餘溫裡被收到背景、被別的畫面蓋住（例如按了分享去朋友圈）：外殼發 wos:hidden／wos:covered，bridge.js 先把 requestAnimationFrame 停住，
   // 但合成的音樂不是 <audio>，外殼停不到，這裡自己停；正在玩的話開暫停選單。回到前景（wos:shown／wos:uncovered）再放音樂，要按「繼續」才接著玩。
-  var AWAY = { park: false, cover: false };
+  var AWAY = { park: false, cover: false, page: false };
   function away(k, v) {
-    var was = AWAY.park || AWAY.cover; AWAY[k] = v;
-    var now = AWAY.park || AWAY.cover, S2 = SFX();
+    var was = AWAY.park || AWAY.cover || AWAY.page; AWAY[k] = v;
+    var now = AWAY.park || AWAY.cover || AWAY.page, S2 = SFX();
     if (was === now) return;
     if (now) { if (GM && GM.busy && (!GM.match.paused || !SHEET.open)) openPause(); if (S2 && AUD.unlocked) S2.pause(true); }
     else if (S2 && AUD.unlocked && !document.hidden) S2.pause(false);
-    lastTs = 0;
+    if (now) stopFrames(); else requestFrame();
   }
+  window.addEventListener('pagehide',function(){away('page',true);});
+  window.addEventListener('pageshow',function(){away('page',false);});
   document.addEventListener('wos:hidden', function () { away('park', true); });
   document.addEventListener('wos:shown', function () { away('park', false); });
   document.addEventListener('wos:covered', function () { away('cover', true); });
@@ -294,6 +314,7 @@
     var c = compNow(), k = mySkin();
     var th = themeFor();
     GM.start({ attract: true, theme: th, skin: k.skin, tint: k.tint, avatar: k.avatar, trail: ST.eq.trail, persona: c ? c.persona : 'genki' });
+    requestFrame();
     setThemeCss(th); bgm(th);
   }
   function flash() { if (reduced()) return; flashEl.classList.remove('on'); void flashEl.offsetWidth; flashEl.classList.add('on'); }
@@ -604,6 +625,7 @@
     show('play');
     buildHud(cfg);
     GM.start(cfg);
+    requestFrame();
     setThemeCss(GM.match.tracks[0].theme); bgm(GM.match.tracks[0].theme);
     var M = GM.match;
     if (M.kind === 'party' || M.kind === 'relay') { /* 由 turn 事件開始 */ }
@@ -1020,6 +1042,7 @@
   function openPause() {
     if (!GM || !GM.busy) return;
     GM.pause(true);
+    stopFrames();
     openSheet('<h3>暫停</h3><div class="hop-col">' +
       '<button type="button" class="hop-btn pri big" data-a="resume" data-focus>' + ic('play') + '繼續</button>' +
       '<button type="button" class="hop-btn big" data-a="restart">' + ic('refresh') + '重新開始</button>' +
@@ -1028,8 +1051,9 @@
     var match = GM.match;
     SHEET.onClose = function () {
       if (!GM || GM.match !== match || !match || !match.paused || VIEW.name !== 'play') return;
-      if (document.hidden || AWAY.park || AWAY.cover) { openPause(); return; }
+      if (dormant()) { openPause(); return; }
       GM.pause(false);
+      requestFrame();
     };
   }
   /** 從暫停面板打開的設定、玩法：關掉時回到暫停面板（不直接繼續遊戲） */
@@ -1235,7 +1259,7 @@
     if (dk === 'pname') { var kind = VIEW.name, L = teamList(kind), it = L[+el.getAttribute('data-i')]; if (it) { it.name = el.value.slice(0, 12); ST.ui[kind] = L; save(); } }
     if (dk === 'code') readCode(el.value);
   });
-  root.addEventListener('change', function (e) { var el = e.target; if (el.tagName === 'SELECT' && el.getAttribute('data-set')) { ST.set[el.getAttribute('data-set')] = el.value; save(); if (SC) SC.setQuality(el.value); else if (BOOT.err) toast('畫質改好了，回主畫面按「重試」'); } });
+  root.addEventListener('change', function (e) { var el = e.target; if (el.tagName === 'SELECT' && el.getAttribute('data-set')) { ST.set[el.getAttribute('data-set')] = el.value; save(); if (SC) { SC.setQuality(el.value); requestFrame(true); } else if (BOOT.err) toast('畫質改好了，回主畫面按「重試」'); } });
 
   // ═════════════════════════ 按住、放開 ═════════════════════════
   var PTR = {};

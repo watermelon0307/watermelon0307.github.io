@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 globalThis.window={HopEngine:require('../../os/hop-engine.js')};
-const {qualityMonitor}=await import('../../os/hop-scene.js');
+const {qualityMonitor,softwareScene}=await import('../../os/hop-scene.js');
 delete globalThis.window;
 
 function fixture(){
@@ -54,4 +54,10 @@ test('stable and moderate frame intervals preserve the existing three-window pol
   assert.deepEqual(p.actions,['mid']);
   p.batch(200,32);
   assert.deepEqual(p.actions,['mid','low']);
+});
+
+test('detect local software drawing without a second context, with redacted or disabled extensions',()=>{
+  const gl=name=>({getExtension:()=>null,getParameter:()=>name});
+  for (const name of ['SwiftShader Device','llvmpipe','Microsoft Basic Render']) assert.equal(softwareScene(gl(name)),true);
+  for (const ctx of [gl('WebGL'),null,{getExtension(){throw Error('blocked');}}]) assert.equal(softwareScene(ctx),false);
 });

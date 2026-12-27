@@ -501,12 +501,24 @@ export function qualityMonitor() {
 }
 
 // ───────── 場景 ─────────
+// Use the context we already own. No new WebGL probe, renderer name in
+// storage or network reporting. If the browser masks it, frame-time
+// measurements still provide adaptive scaling.
+export function softwareScene(gl) {
+  try {
+    const info=gl.getExtension('WEBGL_debug_renderer_info');
+    return /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(
+      gl.getParameter(info?.UNMASKED_RENDERER_WEBGL || gl.RENDERER) || '');
+  } catch { return false; }
+}
 export async function create(canvas, opts = {}) {
   const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
   let quality = opts.quality && opts.quality !== 'auto' ? opts.quality : (mobile ? 'mid' : 'high');
   let auto = !opts.quality || opts.quality === 'auto', scaled = false;
   let reduce = !!opts.reduce;
   const renderer = new T.WebGLRenderer({ canvas, antialias: quality !== 'low', alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!opts.keep });
+  const software=softwareScene(renderer.getContext());
+  if (auto && software) { quality='low'; scaled=true; }
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.04;
   renderer.setClearColor(0x000000, 0);
@@ -519,8 +531,25 @@ export async function create(canvas, opts = {}) {
   key.shadow.bias = -0.0005; key.shadow.normalBias = 0.03;
   scene.add(key, key.target);
   const fill = new T.DirectionalLight('#ffd6ea', 0.5); scene.add(fill, fill.target);
-  let envTex = null;
-  if (quality !== 'low') { try { const pm = new T.PMREMGenerator(renderer); envTex = pm.fromScene(new T.RoomEnvironment(), 0.04).texture; scene.environment = envTex; scene.environmentIntensity = 0.32; pm.dispose(); } catch (e) { /* 沒有環境光也能玩 */ } }
+  let envTarget=null;
+  function lighting(low) {
+    if (low) {
+      scene.environment=null;
+      if (envTarget) { envTarget.dispose(); envTarget=null; }
+      return;
+    }
+    if (envTarget) return;
+    let pm,room;
+    try {
+      pm=new T.PMREMGenerator(renderer);
+      room=new T.RoomEnvironment();
+      envTarget=pm.fromScene(room,0.04);
+      scene.environment=envTarget.texture;
+      scene.environmentIntensity=0.32;
+    } catch { /* Ambient and directional lights remain available. */ }
+    finally { room?.dispose?.(); pm?.dispose(); }
+  }
+  lighting(quality==='low');
   scene.fog = new T.Fog('#ffffff', 52, 92);
 
   // 地面：主題色＋點點花紋，霧把遠處融進背景
@@ -999,7 +1028,8 @@ export async function create(canvas, opts = {}) {
   function resolution() {
     // Keep CSS coordinates, pointer hit targets and both players' views
     // at native size. Only reduce the WebGL drawing buffer on severe lag.
-    const minScale = Math.min(1, Math.max(0.65, 300 / Math.min(W, H)));
+    const floor=software?Math.min(0.65,Math.sqrt(268000/(W*H))):0.65;
+    const minScale = Math.min(1, Math.max(floor, 300 / Math.min(W, H)));
     const cap = scaled ? minScale : quality === 'high' ? 2 : quality === 'mid' ? 1.5 : 1;
     const dpr = Math.min(window.devicePixelRatio || 1, cap);
     const size = renderer.getSize(new T.Vector2());
@@ -1009,8 +1039,8 @@ export async function create(canvas, opts = {}) {
   function setQuality(q, fromAuto) {
     if (!fromAuto) {
       auto = q === 'auto';
-      if (auto) q = mobile ? 'mid' : 'high';
-      scaled = false;
+      if (auto) q=software ? 'low' : mobile ? 'mid' : 'high';
+      scaled=auto && software;
       perf.reset();
     }
     const changed = quality !== q;
@@ -1018,7 +1048,7 @@ export async function create(canvas, opts = {}) {
     resolution();
     if (!changed) return;
     const low = q === 'low';
-    scene.environment = low ? null : envTex;
+    lighting(low);
     renderer.shadowMap.enabled = !low;
     key.castShadow = !low;
     const shadowSize = q === 'high' ? 2048 : 1024;
@@ -1054,7 +1084,7 @@ export async function create(canvas, opts = {}) {
   function dispose() {
     disposed = true; clearTracks(); runners.forEach((R) => R.remove());
     Object.values(POOL).forEach((p) => { scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose(); p.mesh.dispose && p.mesh.dispose(); });
-    Object.values(MAT).forEach((m) => m.dispose()); groundMat.dispose(); if (groundMat.map) groundMat.map.dispose(); ground.geometry.dispose(); if (envTex) envTex.dispose();
+    Object.values(MAT).forEach((m) => m.dispose()); groundMat.dispose(); if (groundMat.map) groundMat.map.dispose(); ground.geometry.dispose(); lighting(true);
     renderer.dispose();
   }
   resize(); setTheme(opts.theme || 'sweet');
