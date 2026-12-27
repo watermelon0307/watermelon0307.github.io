@@ -125,8 +125,8 @@
  ACTS.skSpot=id=>{focus(id);action('shelf')};
  ACTS.skReset=()=>{reset();UI.render()};
  C.links.push({k:'skin',a:route(''),n:'肌膚研究所',desc:'梳妝台、日誌與護理流程',pic:'hm_dropper'});
- BluuApps.add('skin','肌膚研究所','cosmetic',route(''),3,'照護日誌、私人相冊、成分百科','hm_dropper','肌膚');
- BluuApps.add('vanity','3D 梳妝台','hmRack',route('shelf'),3,'產品、條碼、效期、購買與空瓶','hm_jar','梳妝台');
- BluuApps.add('inci','成分百科','book',route('inci'),3,'INCI、美妝、保養品與成分標示','hm_toner','成分');
+ BluuApps.add('skin','肌膚研究所','cosmetic',route(''),3,'照護日誌、私人相冊與保養','hm_dropper','肌膚');
+ BluuApps.add('vanity','3D 梳妝台','hmRack',route('shelf'),3,'護膚產品、條碼、效期與空瓶','hm_jar','梳妝台');
+ BluuApps.add('inci','成分百科','book',route('inci'),3,'INCI、美妝成分與瓶身標示','hm_toner','成分');
  Object.assign(B,{state,view,route,action,record,get,products,kindOf,designOf,productKinds,done,reset,choose,focus,dates,fields,allRows,guard,page,actionIcon,guide,display,morning,isBeauty,list,board})
 })();

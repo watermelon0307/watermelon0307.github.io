@@ -20,18 +20,22 @@ const BluuApps=window.BluuApps=(()=>{
    ['hf_postnote','心情、收藏與回憶','go:journal'],
    ['s_think','對話、辨識與搜尋','go:ask']
  ];
- const folder=id=>{
+ // The first 3.0 build exposed two names for each skin page.
+ // Resolve old pinned keys on read only, including all six home profiles.
+ const canonical=id=>id==='skinData'?'inci':id==='products'?'vanity':id;
+ const folder=key=>{
+   const id=canonical(key);
    if(['rest','nap','sleepClock','relax','night','h_sleep','h_relax','h_dream'].includes(id))return 1;
    if(['house','touch','closet','collect','mem','travel','tripAI','wish','card','kit','camera','roomTools','game'].includes(id))return 2;
    if(['photo','kitchen','recipes','pantry','food','table','theater','counter','shop','ledger','mealbook','chef','bake','drink','cookTimer','classes','ktools','imports'].includes(id))return 3;
-   if(['skin','daily','dentist','eyeCare','washCare','linenCare','myRitual','supplies','h_eyes','h_oral','h_skin','h_habit','products','skinPlan','skinData'].includes(id))return 4;
+   if(['skin','daily','dentist','eyeCare','washCare','linenCare','myRitual','supplies','h_eyes','h_oral','h_skin','h_habit','vanity','skinPlan','inci'].includes(id))return 4;
    if(['move','walk','activity','surprise','gear','moveAI'].includes(id))return 5;
    if(['diary','h_mood','h_journal','weekly','storage','storageRoom','storageBox','expires','sizes','scrap','later','handoff','resume','projects','colors','quick','batch','keep'].includes(id))return 6;
    if(['ask','find','inbox','plain','free','memory','stepsAI','historyAI','remind','chizu','flows'].includes(id))return 7;
    return 0
  };
  const hidden=g=>DB.pref('modules3',[]).includes?.(g)&&![0,6].includes(g);
- const allowed=k=>!!data.has(k)&&!hidden(folder(k))&&(!k.startsWith('h_')||!Health.hidden(k.slice(2)));
+ const allowed=k=>data.has(canonical(k))&&!hidden(folder(k))&&(!k.startsWith('h_')||!Health.hidden(k.slice(2)));
  const belongs=tab=>({sleep:1,house:2,collection:2,travel:2,kitchen:3,routine:4,skin:4,move:5,ask:7})[tab];
  const data=new Map(),add=(id,n,icon,act,g,hint='',picture='',short='')=>data.set(id,{id,n,icon,act,g,hint,picture,short});
  const defaults=['h_med','rest','kitchen','skin'];
@@ -99,7 +103,7 @@ const BluuApps=window.BluuApps=(()=>{
  }
  const shortcuts=()=>{
   const chosen=BluuSpace.get('island');
-  const list=Array.isArray(chosen)?chosen.filter(allowed).slice(0,6):[];
+  const list=Array.isArray(chosen)?[...new Set(chosen.map(canonical))].filter(allowed).slice(0,6):[];
   return list.length?list:['health','diary','quick','apps'].filter(allowed)
  };
  const art=o=>{
@@ -114,6 +118,46 @@ const BluuApps=window.BluuApps=(()=>{
   })}</div>`
  }
  function activeList(){return [...data.values()].filter(x=>x.id!=='apps'&&allowed(x.id))}
+ // Search by everyday words as well as the current interface label.
+ // Extra terms are private to the local index and never replace user text.
+ const words={
+   h_med:'藥房 吃藥 藥盒 服藥 用藥提醒 用藥紀錄 藥物',
+   h_water:'喝水 水杯 飲水紀錄 飲品',h_mood:'心情花園 情緒日記 心情日記 心情打卡',
+   h_period:'經期 生理週期 月經 月汐日曆',h_vital:'量體溫 血壓 心跳 測量',
+   h_sleep:'睡眠日誌 昨晚睡眠 睡眠紀錄 睡眠時間',rest:'白噪音 晚安模式 睡眠音景 冥想 雨聲',
+   night:'朗讀 語音設定 鬧鐘',h_dream:'夢話 做夢',nap:'小憩 午休',
+   h_visit:'就醫紀錄 看醫生 看診 回診 看病',h_skin:'肌膚日記 護膚日誌',h_symptom:'不舒服 身體感受',
+   h_oral:'刷牙紀錄',dentist:'刷牙計時',linenCare:'換床單 洗床單 換被套 枕套 寢具',
+   diary:'健康時間軸 今日紀錄 統一時間軸',weekly:'生活報告 健康週報',
+   vanity:'護膚品 保養品與使用紀錄 購買 3D梳妝台 化妝品',inci:'保養品 成分標示',
+   skinPlan:'晨間護理 晚間護理 護膚計畫 護膚方案 保養步驟',
+   supplies:'用品庫 補貨 回購',dossierClinic:'醫生 電話 醫院 診所 通訊錄',
+   move:'瑜伽 伸展 運動課程 舒展 健身 舞蹈',walk:'步數 遛狗 計步',activity:'運動紀錄',
+   kitchen:'吃什麼 餐桌',shop:'購物清單 缺料 買菜',table:'每日菜單 餐單安排 每週餐單',
+   food:'食材百科 全球食材圖鑑',pantry:'冷藏 冷凍 食材效期',theater:'3D料理 3D做飯 中華料理',
+   closet:'更衣 服裝 換衣服',collect:'收藏冊',roomTools:'房間互動',mem:'相簿',
+   travel:'行李清單 行程規劃 機票 住宿 交通 旅行計畫',tripAI:'AI排行程 AI行程 旅行規劃',
+   inbox:'匯入 照片 截圖 收件匣',plain:'白話理解 商品標籤 說明書',later:'後來收藏 稍後看 智慧收藏 收藏庫',
+   colors:'顏色日記',resume:'接續 進度接續 繼續上次的料理',memory:'上次換床單 生活記憶搜尋',
+   free:'空閒時間 我有15分鐘',projects:'任務清單',batch:'批量新增',quick:'快速新增 補登',
+   storage:'收納 遺失物品 找東西',settings:'個人中心 低耗電 字體 隱私 主題 資料備份',
+   ask:'聊天 布嚕AI',remind:'生活提醒 推播 通知管理',historyAI:'撤銷 復原'
+ };
+ const synonyms=o=>[o.short,groups[folder(o.id)],o.hint,words[o.id]].filter(Boolean).join(' ');
+ const description=o=>{
+   const str=String(o.hint||'');
+   return o.id==='chizu'?'待辦、日程、餐單與帳本':str.length<=20?str:
+     (o.id.startsWith('h_')?str.split(' ').slice(0,3).join('、'):groups[folder(o.id)])
+ };
+ function findTools(q){
+   const t=BluuFind.terms(q),first=[],related=[];
+   for(const o of activeList()){
+     const row={title:o.n,more:synonyms(o)};
+     if(!BluuFind.match(row,t))continue;
+     (BluuFind.match({title:o.n},t)?first:related).push(o)
+   }
+   return first.concat(related)
+ }
  let activeGroup=null;
  const icons=arr=>h`<div class="apIcons">${arr.map(o=>h`<button data-a="${o.act}">${art(o)}<span>${o.n}</span></button>`)}</div>`;
  const show=()=>order.filter(k=>!hidden(k));
@@ -141,7 +185,7 @@ const BluuApps=window.BluuApps=(()=>{
  function panel(query=''){
   const q=query.trim().toLowerCase().normalize('NFKC');
   if(!q)return menu();
-  const items=activeList().filter(x=>[x.n,x.hint,x.short,groups[folder(x.id)]].join(' ').toLowerCase().normalize('NFKC').includes(q));
+  const items=findTools(q);
   if(!items.length)return K.empty('search','找不到工具','可以改查紀錄','apGlobal','查紀錄');
   return h`<section class="apGroup">${head2('找到 '+items.length+' 項','apClear','清除')}${icons(items)}</section>`
  }
@@ -205,7 +249,7 @@ const BluuApps=window.BluuApps=(()=>{
   const p=T.list().find(x=>!x.archived&&x.end>=today());
   return h`${head2('旅行手帳','go:travel','我的旅行')}${p?jump('go:travel:book:'+p.id,'suitcase',p.name,p.start+' — '+p.end):jump(BluuJournal.aiAvailable()?'trNewAI':'trNew','plane',BluuJournal.aiAvailable()?'AI 安排行程':'開始一趟旅行','安排景點、行李與預算')}`
  }};
- const App={cards,routes,presets,groups,data,add,art,nav,bar,shortcutRow,activeList,folder,hidden,allowed,centers,
+ const App={cards,routes,presets,groups,data,add,art,nav,bar,shortcutRow,activeList,folder,hidden,allowed,centers,synonyms,description,findTools,
    reset(){activeGroup=null},mount(){if(UI.tab!=='apps')activeGroup=null}};
  return App
 })();

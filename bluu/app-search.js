@@ -56,7 +56,7 @@ const BluuFind=window.BluuFind=(()=>{
    const rows=query(t);cache.set(key,{stamp,rows});return rows
  }
  add('tools','應用',()=>{
-   return BluuApps.activeList().map(x=>result('應用',x.icon,x.n,x.hint,()=>runAction(x.act),x.short))
+   return BluuApps.activeList().map(x=>result('應用',x.icon,x.n,BluuApps.description(x),()=>runAction(x.act),BluuApps.synonyms(x)))
  });
  add('log','健康',()=>{
    const a=Health.combined(),hidden=new Set(DB.pref('hiddenTools',[]));
