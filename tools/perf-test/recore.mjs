@@ -1,7 +1,10 @@
 // Loopback comparison, no real credentials. CacheStorage is tested separately.
 // Run from the website root. RECORE_BASE points at an optional older checkout.
 // RECORE_MBPS, when set, paces only the gzipped application bundle, not the
-// entire connection. All timings are laboratory measurements.
+// entire connection. RECORE_NETWORK_MBPS and RECORE_RTT_MS instead apply a
+// single Chromium network profile to all requests, including the Home frame.
+// Reload samples use a new page in the same browser context, not a new
+// account. All timings are laboratory measurements. No browsing URLs stored.
 import {strict as assert} from 'node:assert'
 import {readFile,realpath,writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
@@ -11,6 +14,11 @@ const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE||'playwright'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
 const runs=Number(process.env.RECORE_RUNS||3)
 const rate=Number(process.env.RECORE_MBPS||0)
+const networkMbps=Number(process.env.RECORE_NETWORK_MBPS||0)
+const latency=Number(process.env.RECORE_RTT_MS??32)
+assert.ok(Number.isFinite(networkMbps)&&networkMbps>=0&&networkMbps<=1000)
+assert.ok(Number.isFinite(latency)&&latency>=0&&latency<=5000)
+assert.ok(!networkMbps||(!useWebKit&&!rate),'Select Chromium and one throttle at a time')
 assert.ok(Number.isInteger(runs)&&runs>0&&runs<=50)
 assert.ok(!rate||Number.isFinite(rate)&&rate>=1&&rate<=1000)
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json','.woff2':'font/woff2','.svg':'image/svg+xml','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.ico':'image/x-icon','.gif':'image/gif'}
@@ -76,6 +84,15 @@ async function sample(browser,site,warmup) {
       for(const k in init)localStorage.setItem(k,init[k])
     }
     sessionStorage.setItem('warmth.intro.session','1')
+    if(window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+      const totals=window.__recoreTasks={count:0,blocked:0}
+      new PerformanceObserver(list=>{
+        for(const e of list.getEntries()){
+          totals.count++
+          totals.blocked+=Math.max(0,e.duration-50)
+        }
+      }).observe({type:'longtask'})
+    }
     const marks=window.__recoreMarks={}
     const stamp=name=>{if(marks[name]==null)marks[name]=Math.round(performance.now())}
     window.addEventListener('warmth:startup-ready',()=>stamp('backend'),{once:true})
@@ -90,6 +107,14 @@ async function sample(browser,site,warmup) {
   try {
     for(const kind of warmup?['priming']:['cold','repeat']){
       const p=await ctx.newPage()
+      if(networkMbps){
+        const session=await ctx.newCDPSession(p)
+        await session.send('Network.enable')
+        await session.send('Network.emulateNetworkConditions',{
+          offline:false,latency,connectionType:'wifi',
+          downloadThroughput:networkMbps*125000,uploadThroughput:networkMbps*125000
+        })
+      }
       const errors=[]
       p.on('pageerror',e=>errors.push(e.name))
       await p.goto(site.base+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:70000})
@@ -97,7 +122,18 @@ async function sample(browser,site,warmup) {
         window.__yuwenLocal?.ok&&!document.querySelector('#wos-splash,.yid-gate'),null,{timeout:60000})
       const row=await p.evaluate(()=>{
         const entry=performance.getEntriesByType('resource').find(e=>e.name.endsWith('/index.app.js'))
-        return {...window.__recoreMarks,uncovered:Math.round(performance.now()),
+        const uncovered=Math.round(performance.now())
+        const home=document.querySelector('.wos-win[data-page="Home"] iframe,iframe[src*="Home.dc.html"]')?.contentWindow
+        const assets=win=>win.performance.getEntriesByType('resource').filter(e=>e.name.startsWith(location.origin+'/'))
+        // The iframe navigation is already a resource entry of the parent.
+        // These are Resource Timing transferSize values through uncover,
+        // including reported headers. Cached entries generally report 0.
+        const shell=assets(window),child=home?assets(home):[]
+        const transferred=[...performance.getEntriesByType('navigation'),...shell,...child]
+          .reduce((n,e)=>n+(e.transferSize||0),0)
+        const tasks=window.__recoreTasks
+        return {...window.__recoreMarks,uncovered,transferred,requests:shell.length+child.length,
+          longTasks:tasks?.count,blocked:tasks?Math.round(tasks.blocked):undefined,
           catalog:window.WarmthFluid?.snapshot().catalog?.p50,jsEnd:Math.round(entry?.responseEnd||0),
           jsTransfer:entry?.transferSize??null,jsRequests:performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/index.app.js')).length}
       })
@@ -112,7 +148,7 @@ async function sample(browser,site,warmup) {
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
 const browser=await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const report={runs,rate,network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){
@@ -131,7 +167,7 @@ try{
     for(const kind of ['cold','repeat']){
       const ofKind=rows.filter(x=>x.kind===kind)
       const result=summary[kind]={}
-      for(const k of ['backend','home','paint','uncovered','catalog','jsEnd','jsTransfer']){
+      for(const k of ['backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','dom','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
         const p=n=>a[Math.ceil(a.length*n)-1]

@@ -248,7 +248,7 @@
       const c = who(n.sender);
       const two = n.text.length > Math.floor((w - 110) / 13.5);
       return { w, h: two ? 90 : 72, r: two ? 40 : 36, sig: n.id + c.name + c.avatar, label: `${c.name || "新訊息"}：${n.text}`, html:
-        `<div class="isl-v isl-x" style="width:${w}px">${avatar(c)}<span class="isl-txt"><span class="isl-nm"><b>${esc(c.name || "新訊息")}</b><small>現在</small></span><p>${esc(n.text)}</p></span></div>` };
+        `<div class="isl-v isl-x isl-message" style="width:${w}px">${avatar(c)}<span class="isl-txt"><span class="isl-nm"><b>${esc(c.name || "新訊息")}</b><small>現在</small></span><p>${esc(n.text)}</p></span></div>` };
     }
     if (n.kind === "power") {
       const pct = Math.round((n.level || 0) * 100);
@@ -572,7 +572,13 @@
     else if (name === "t-open") { collapse(); openClock(); }
     else if (name === "timerstop") { stopChime(); dismiss(); }
   }
-  function announce(t) { if (live) { live.textContent = ""; setTimeout(() => { if (!retired) live.textContent = t; }, 40); } }
+  function announce(t, message=false) {
+    clearTimeout(announceTimer);
+    messageLive=message;
+    if (!live) return;
+    live.textContent="";
+    announceTimer=setTimeout(()=>{ if (current() && !screenLocked()) live.textContent=t; },40);
+  }
 
   // ---------- 提示 ----------
   function pushAlert(n) {
@@ -595,7 +601,7 @@
       if (cur.kind === "msg" && Date.now() - cur.born > 30000) { dismiss(); return; }   // 等太久的訊息提示就不跳了（聊天列表有未讀）
       const v = view();
       if (!v || v.type !== "alert") { cur.t = setTimeout(() => { cur && (cur.t = 0); arm(); }, 600); return; }   // 被來電擋住就晚點再算
-      announce(alertSpec(cur)?.label || "");
+      announce(alertSpec(cur)?.label || "",cur.kind==="msg");
       mark("nudge", false); void main.offsetWidth; mark("nudge", true);
       if (cur.ttl) cur.t = setTimeout(dismiss, cur.ttl);
       else cur.t = -1;
@@ -744,17 +750,67 @@
   }
   // 只說原文的角色：字幕還沒補好（模型沒照格式、正在補翻譯）的訊息，通知先等一下字幕，最多 8 秒
   const subWait = new Map();
+  // Clear visible, outgoing and queued versions together. A read or
+  // delayed live-region announcement may still complete after a lock.
+  const messageHeads=new Map();
+  let previewVersion=0, announceTimer=0, messageLive=false;
+  function messagePrefs() {
+    try { return window.YWPreferences.notifications(); }
+    catch { return {notify:false,preview:"name"}; }
+  }
+  function clearMessages() {
+    previewVersion++;
+    messageHeads.clear();
+    for (const timer of subWait.values()) clearTimeout(timer);
+    subWait.clear();
+    for (let i=queue.length-1;i>=0;i--) if (queue[i].kind==="msg") queue.splice(i,1);
+    if (messageLive) {
+      clearTimeout(announceTimer);
+      messageLive=false;
+      if (live) live.textContent="";
+    }
+    if (main?.querySelector(".isl-message:not(.out)")) main.removeAttribute("aria-label");
+    main?.querySelectorAll(".isl-message").forEach(e=>e.remove());
+    if (cur?.kind==="msg") dismiss();
+  }
+  function privacyChanged() {
+    if (retired) return;
+    const p=messagePrefs();
+    if (!p.notify || p.preview!=="full") clearMessages();
+  }
   function onMessage(m, upd, late) {
     if (window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
-    if (meta.visit || meta.gcall) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段；群通話裡的話你正在聽
+    const prefs=messagePrefs(), version=previewVersion;
+    if (!prefs.notify || m.deletedAt || meta.visit || meta.gcall) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段；群通話裡的話你正在聽
+    // Two group members can finish their avatar reads in the opposite
+    // order. Only the newest event in each room may update its banner.
+    // Retain identifiers only. Entries also expire on a lock or opt-out.
+    const room=m.conversationId;
+    if (!upd && !late) {
+      const old=messageHeads.get(room);
+      if (old && old!==m.id && subWait.has(old)) {
+        clearTimeout(subWait.get(old));
+        subWait.delete(old);
+      }
+      messageHeads.delete(room);
+      messageHeads.set(room,m.id);
+      if (messageHeads.size>64) {
+        const first=messageHeads.keys().next().value;
+        const id=messageHeads.get(first);
+        if (subWait.has(id)) { clearTimeout(subWait.get(id)); subWait.delete(id); }
+        messageHeads.delete(first);
+      }
+    }
+    const latest=()=>version===previewVersion && messageHeads.has(room) && messageHeads.get(room)===m.id;
+    if (!latest()) return;
     if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
-    else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
+    else if (prefs.preview==="full" && !late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
       // 僅核對這位發訊者的字幕偏好。字幕先到時，讓更新事件取代原文。
       subWait.set(m.id, 0);
       ensureChar(m.sender).then(() => {
-        if (!subWait.has(m.id)) return;                     // 等的時候字幕已經來了
+        if (!latest() || !subWait.has(m.id)) return;                     // 等的時候字幕已經來了
         const c = chars.get(m.sender);
         if (c && c.nl) subWait.set(m.id, setTimeout(() => { subWait.delete(m.id); onMessage(m, false, true); }, 8000));
         else { subWait.delete(m.id); onMessage(m, false, true); }
@@ -770,7 +826,10 @@
     if (text.length > 90) text = text.slice(0, 88) + "…";
     // 名字與頭像到了才跳出來：剛加入的角色不會先顯示「？／新訊息」
     const push = () => {
-      if (!current() || document.hidden || viewingConv()===m.conversationId || !srcOn("msg")) return;
+      if (!latest() || !current() || document.hidden || viewingConv()===m.conversationId || !srcOn("msg")) return;
+      const now=messagePrefs();
+      if (!now.notify) return;
+      if (prefs.preview!=="full" || now.preview!=="full") text="傳來了新訊息";
       if (window.WarmthNotify?.isOpen?.()) return;   // 通知中心開著：新訊息直接出現在清單裡，不再從上面跳一次
       pushAlert({kind:"msg", key:"msg:"+m.conversationId, sender:m.sender, text, ttl:4800, tap:()=>openConv(m.conversationId)});
     };
@@ -1069,18 +1128,22 @@
     // Keep calls and timers available without showing private messages.
     window.addEventListener("yw-phone-change", () => {
       if (retired || !window.YWPhoneAgent?.locked) return;
-      if (cur?.kind === "msg" && live) live.textContent = "";
-      hush();
-      for (const timer of subWait.values()) clearTimeout(timer);
-      subWait.clear();
+      clearMessages();
+      collapse();
     });
     window.addEventListener("wos:lock", (e) => {   // 鎖上的當下，正在跳或排隊中的訊息預覽一起收掉
       if (retired) return;
-      if (e.detail?.on) { if (live) live.textContent = ""; expandedId = null; hush(); for (const timer of subWait.values()) clearTimeout(timer); subWait.clear(); }
+      if (e.detail?.on) { clearTimeout(announceTimer); if (live) live.textContent=""; expandedId=null; clearMessages(); }
       render();
     });
+    window.addEventListener("yw:notify-privacy",privacyChanged);
+    window.addEventListener("storage",e=>{
+      if (!e.key || /warmth\.settings$/.test(e.key)) privacyChanged();
+    });
     document.addEventListener("yw:owner-leaving",()=>{
+      clearTimeout(announceTimer);
       retired=true;
+      messageHeads.clear();
       if (typeof unsubscribe==="function") unsubscribe();
       for (const entry of loading.values()) entry.ctrl.abort();
       loading.clear();
@@ -1124,6 +1187,15 @@
   }
 
   window.WarmthIsland = Object.freeze({
+    // The notification center and the banner may hear the same event in
+    // either order. Share one owner-scoped read, including any replacement
+    // already requested by a character rename. Expose no subtitle preferences.
+    async notificationActor(id) {
+      if (!id || !current()) return null;
+      await ensureChar(id);
+      const c=chars.get(id);
+      return current() && c ? {name:c.name, avatar:c.avatar} : null;
+    },
     /** 來電由靈動島負責（開著、來電來源也開著） */
     handlesCalls: () => enabled() && srcOn("call") && started,
     /** 正在播放由靈動島顯示（左下角的播放膠囊就不重複出現） */

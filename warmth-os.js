@@ -192,8 +192,21 @@
     if (!splash) return;
     const el = splash;
     splash = null;
+    // A ready home accepts input as soon as the cover starts fading.
+    // Reduced motion skips the cover immediately. Cancelled transitions,
+    // hidden documents and older WebViews must not strand a transparent layer.
+    if (reduced() || document.hidden) { el.remove(); return; }
+    function finish(event) {
+      if (event && (event.target !== el || event.propertyName !== "opacity")) return;
+      clearTimeout(timer);
+      el.removeEventListener("transitionend", finish);
+      el.removeEventListener("transitioncancel", finish);
+      el.remove();
+    }
+    const timer = setTimeout(finish, 310);
+    el.addEventListener("transitionend", finish);
+    el.addEventListener("transitioncancel", finish);
     el.classList.add("out");
-    setTimeout(() => el.remove(), 520);
   }
 
   // ---------- 鎖屏（os/lock-screen.js；在我的 › 帳號與安全 › 鎖屏打開） ----------

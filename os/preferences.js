@@ -30,7 +30,7 @@
       const stored = localStorage.getItem(key) === raw;
       // A settings page in another window raises 'storage'. An in-shell
       // privacy change must remove local previews in this window too.
-      if (stored && patch.preview === 'name') {
+      if (stored && (patch.preview === 'name' || patch.notify === false)) {
         try { root.dispatchEvent(new Event('yw:notify-privacy')); } catch {}
       }
       return stored;

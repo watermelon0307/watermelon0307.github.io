@@ -102,6 +102,7 @@
     let e = rec.key ? list.find((x) => x.key === rec.key) : null;
     if (e) {
       list.splice(list.indexOf(e), 1);
+      if (e.charId!==rec.charId) delete e.name;
       Object.assign(e, rec, { seen: false });
     } else e = Object.assign({ id: rec.kind + ":" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), seen: false }, rec);
     if (openNow && view === "n") { e.seen = true; fresh.add(e.id); }   // 通知中心開著：新來的直接出現在清單裡，標一個小點
@@ -131,27 +132,50 @@
   // ---------------------------------------------------------------- 角色名字與頭像（跟靈動島同一支輕量查詢）
   const chars = new Map(), charAsk = new Map();
   function who(id) {
-    if (!id) return Promise.resolve(null);
-    const c = chars.get(id);
-    if (c && Date.now() - c.at < 120000) return Promise.resolve(c);
-    if (charAsk.has(id)) return charAsk.get(id);
-    const p = window.fetch("/api/characters?view=island&who=" + encodeURIComponent(id), { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null)).then((ch) => {
-        if (!ch || ch.id !== id) return null;
-        const v = { name: String(ch.name || "").slice(0, 40), avatar: safeImg(ch.avatar), at: Date.now() };
-        chars.set(id, v);
-        while (chars.size > 60) chars.delete(chars.keys().next().value);
-        return v;
-      }).catch(() => null).finally(() => charAsk.delete(id));
-    charAsk.set(id, p);
-    return p;
+    if (!id || !current()) return Promise.resolve(null);
+    if (charAsk.has(id)) return charAsk.get(id).done;
+    const shared=window.WarmthIsland?.notificationActor;
+    // A previous shell (or a failed island script) still needs the
+    // notification center. Its fallback reader has the same lifetime.
+    const local=chars.get(id);
+    if (!shared && local && Date.now()-local.at<60000) return Promise.resolve(local);
+    const entry={ctrl:shared ? null : new AbortController()};
+    charAsk.set(id,entry);
+    const request=shared ? shared(id) :
+      window.fetch("/api/characters?view=island&who="+encodeURIComponent(id),
+        {cache:"no-store",signal:entry.ctrl.signal}).then(async r=>{
+          const ch=r.ok ? await r.json() : null;
+          return ch?.id===id ? ch : null;
+        });
+    entry.done=request.then(ch=>{
+      if (!ch || !current() || charAsk.get(id)!==entry) return null;
+      const v={name:String(ch.name||"").slice(0,40),avatar:safeImg(ch.avatar),at:Date.now()};
+      chars.delete(id);
+      chars.set(id,v);
+      while (chars.size>60) chars.delete(chars.keys().next().value);
+      return v;
+    }).catch(()=>null).finally(()=>{
+      if (charAsk.get(id)===entry) charAsk.delete(id);
+    });
+    return entry.done;
   }
-  // 記下名字（角色之後改名或刪掉，通知仍看得出是誰）
+  function forgetActors(id) {
+    if (id) chars.delete(id); else chars.clear();
+    for (const [key,entry] of charAsk) {
+      if (id && id!==key) continue;
+      if (!retired && !entry.ctrl) continue; // the island already replaces this read
+      charAsk.delete(key);
+      entry.ctrl?.abort();
+    }
+  }
+  // Keep the historical name. A group row may have changed sender while
+  // the old request was in flight, even though the row itself was reused.
   function named(e) {
-    if (!e || !e.charId) return;
-    who(e.charId).then((c) => {
-      if (!c || !S || !S.list.includes(e)) return;
-      if (e.name !== c.name) { e.name = c.name; save(); emit(); }
+    if (!e?.charId) return;
+    const sender=e.charId;
+    who(sender).then(c=>{
+      if (!c || !current() || !S?.list.includes(e) || e.charId!==sender) return;
+      if (e.name!==c.name) { e.name=c.name; save(); emit(); }
     });
   }
 
@@ -250,7 +274,11 @@
     else if (ev.type === "message_update") onMessage(ev.message, true);
     else if (ev.type === "call") onCall(ev);
     else if (ev.type === "call_cancelled") onCallGone(ev);
-    else if (ev.type === "refresh" && (ev.scope === "todos" || ev.scope === "all")) checkTodos();
+    else if (ev.type === "refresh") {
+      if (ev.scope==="characters" || ev.scope==="all") forgetActors();
+      else if (/^characters?:/.test(ev.scope)) forgetActors(ev.scope.slice(ev.scope.indexOf(":")+1));
+      if (ev.scope==="todos" || ev.scope==="all") checkTodos();
+    }
     else if (ev.type === "autonomy" && openNow) readPause();
   }
 
@@ -813,6 +841,8 @@
     const off = O.subscribe(onEvent);
     document.addEventListener("yw:owner-leaving", () => {
       retired = true;
+      forgetActors();
+      S={v:1,list:[],dropped:0,todoAt:0};
       if (typeof off === "function") off();
       clearTimeout(saveT);
       close(true);
@@ -829,6 +859,7 @@
     // 別的畫面改了「通知與聲音」：控制中心、內容預覽跟著變
     window.addEventListener("yw:notify-privacy",()=>{ if(current() && scrub() && openNow)paint(); });
     window.addEventListener("storage", (e) => {
+      if (!current()) return;
       if (!e.key || /warmth\.settings$/.test(e.key)) { scrub(); if (openNow) paint(); }
       if (e.key && /warmth\.local\.notify\.v1$/.test(e.key) && !saveT) { S = null; load(); emit(); }   // 同一個身分的另一個分頁記了新的
     });

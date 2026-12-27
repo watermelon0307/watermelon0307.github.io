@@ -1,7 +1,8 @@
 // Only published catalog data and isolated browser profiles. No model calls.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {gzipSync} from 'node:zlib'
+import {encodeRoles,ywRoleJSON} from './archive-codec.mjs'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {readLibrary,storeLibrary} from './library.mjs'
 import {localBrowser} from '../check/browser-fixture.mjs'
@@ -22,6 +23,40 @@ assert.throws(()=>storeLibrary(legacy,packed,row))
 assert.throws(()=>readLibrary(legacy.replace('base64,','base64,#')))
 const truncated=gzipSync(row).subarray(0,-5).toString('base64')
 assert.throws(()=>readLibrary(upgraded.replace(/gzip;base64,[^"]+/,()=> 'gzip;base64,'+truncated)))
+// Shipping the same reader in the client and in catalog jobs is part of
+// the file format. A legacy tool/client pair must never receive a WRP file.
+assert.ok(source.includes(ywRoleJSON.toString()),'Embedded role decoder drift')
+const multilingual='繁體與简体／かな／한글／e\u0301／👩🏽‍🎨／🙂'
+for(const count of [257,4500,7800]){
+  const chars=Array.from({length:count},(_,i)=>String.fromCharCode(0x4e00+i)).join('')
+  const item={name:multilingual,info:chars.repeat(5)}
+  const value='[\n '+JSON.stringify(item)+', '+JSON.stringify(item)+'\n]\n'
+  const plain=Buffer.from(value)
+  const code=encodeRoles(plain)
+  assert.ok(code.length<plain.length)
+  assert.deepEqual([...code.subarray(0,4)],[87,82,80,1])
+  const shifted=Buffer.concat([Buffer.alloc(5),code,Buffer.alloc(3)]).subarray(5,5+code.length)
+  assert.equal(ywRoleJSON(shifted),value)
+  assert.equal(ywRoleJSON(plain),value)
+  const changed=storeLibrary(upgraded,readLibrary(upgraded),plain)
+  assert.ok(readLibrary(changed).bytes.equals(plain))
+  assert.ok(gunzipSync(Buffer.from(readLibrary(changed).url.split(',')[1],'base64')).equals(plain))
+  assert.throws(()=>ywRoleJSON(code.slice(0,3)),/Invalid role/)
+  assert.throws(()=>ywRoleJSON(code.slice(0,-1)),/Invalid role/)
+  assert.throws(()=>ywRoleJSON(Buffer.concat([code,Buffer.of(0)])),/Invalid role/)
+  for(const [at,n] of [[3,2],[5,1],[7,255],[11,255],[code.length-1,255]]){
+    const broken=code.slice()
+    broken[at]=n
+    if(at===code.length-1)broken[at-1]=255
+    assert.throws(()=>ywRoleJSON(broken),/Invalid role/)
+  }
+}
+// Preserve any UTF-8 BOM in earlier catalogs byte-for-byte.
+const withMark=Buffer.from('\ufeff'+JSON.stringify([{name:multilingual.repeat(512)}]))
+assert.equal(encodeRoles(withMark),withMark)
+assert.ok(readLibrary(storeLibrary(source,packed,withMark)).bytes.equals(withMark))
+assert.throws(()=>encodeRoles(Buffer.of(0xff)))
+console.log('PASS legacy and dictionary interchange, non-BMP text, duplicate rows and corrupt archives')
 const hash=digest(JSON.stringify(packed.cards))
 console.log('PASS deterministic repack, legacy migration, malformed input,',packed.cards.length,'roles')
 async function run(mode) {

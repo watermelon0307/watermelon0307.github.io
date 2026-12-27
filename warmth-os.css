@@ -229,7 +229,7 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 #wos-splash {
   position: fixed; inset: 0; z-index: 10060; pointer-events: auto;
   background: var(--wos-boot-bg, #0B0E16);
-  transition: opacity .5s ease;
+  transition: opacity .22s ease;
 }
 #wos-splash i {
   position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16%); width: 64px; height: 2px; margin-left: -32px; border-radius: 2px;
