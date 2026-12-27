@@ -1267,7 +1267,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
           </div>
         </sc-for>
         <sc-if value="{{recEmpty}}" hint-placeholder-val="{{false}}">
-          <div style="padding: 26px 16px; text-align: center; font-size: 14px; color: var(--wk-ink-2)">沒有未接來電</div>
+          <div role="status" style="padding: 26px 16px; text-align: center; font-size: 14px; color: var(--wk-ink-2)">{{recEmptyText}}</div>
         </sc-if>
       </div>
     </div>
@@ -3606,6 +3606,7 @@ class Component extends DCLogic {
       rfAllOn: s.rf === 'all' ? 'true' : 'false', rfMissOn: s.rf === 'missed' ? 'true' : 'false',
       rfAll: () => this.setState({ rf: 'all' }), rfMiss: () => this.setState({ rf: 'missed' }),
       rec: recRows, recEmpty: recRows.length === 0,
+      recEmptyText: s.rf === 'missed' ? '沒有未接來電' : '還沒有通話紀錄',
       cs: {
         op: ck ? 1 : 0, pe: ck ? 'auto' : 'none', t: ck ? 'none' : 'translateY(110%)', vis: ck ? 'visible' : 'hidden',
         who: cw.who, mark: cw.mark, color: cw.color, ink: cw.ink, status: cw.status,

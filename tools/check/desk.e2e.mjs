@@ -38,11 +38,19 @@ try {
   for (const id of ['games', 'chizu', 'market', 'travel']) assert.ok(s.pages.flat().includes(id), id);
   assert.ok(!s.pages.flat().includes('cycle'), '自己移除過的不會跑回來');
 
-  // 2 「＋」：搜尋、勾選、一次套用
-  await home.evaluate(() => WOS.instance().setState({ page: 1 }));
+  // 2 第一次使用還沒關掉聊天提示時，也要能點圓點換頁、打開「＋」。
+  const hint = () => home.locator('.ywhc.on');
+  await hint().waitFor();
+  const second = home.getByRole('button', { name: '第 2 頁', exact: true });
+  assert.ok(await hint().evaluate(el => el.getBoundingClientRect().bottom <
+    document.querySelector('.pgd').getBoundingClientRect().top - 10), '保留換頁圓點的上緣觸控區');
+  await second.tap();
+  await home.waitForFunction(() => WOS.instance().state.page === 1);
+  await hint().waitFor({ state: 'hidden' });
   await home.locator('.addt').first().tap();
   const panel = home.getByRole('dialog', { name: '新增到主畫面' });
   await panel.waitFor();
+  assert.equal(await home.evaluate(() => localStorage.getItem('warmth.hint.chat.v1')), null, '換頁和新增捷徑不算關閉聊天提示');
   assert.equal(await panel.locator('.dk-n').textContent(), '已選擇 0 個');
   const apply = panel.getByRole('button', { name: '套用桌面捷徑' });
   assert.equal(await apply.isDisabled(), true);
@@ -174,7 +182,17 @@ try {
   assert.deepEqual(await home.evaluate(() => WOS.instance().state.wl.filter(w => ['bottle','mail'].includes(w.k))), []);
   assert.equal(await home.locator('.wbt[data-wb]').count(),0);
   // 通信：電話的三頁和短信是同一組分頁，來回都到對的那一頁
-  await home.evaluate(() => WOS.instance().setState({ phone: true, tab: 'recent' }));
+  await home.evaluate(() => WOS.instance().setState({ page: 0 }));
+  await hint().waitFor();
+  await home.evaluate(() => WOS.instance().setState({ phone: true, tab: 'recent', rec: [] }));
+  await hint().waitFor({ state: 'hidden' });
+  assert.equal(await home.evaluate(() => localStorage.getItem('warmth.hint.chat.v1')), null, '開啟通信只暫停提示');
+  const recentStatus = home.getByRole('status');
+  await recentStatus.filter({ hasText: '還沒有通話紀錄' }).waitFor();
+  await home.locator('.phrf').getByRole('button', { name: '未接來電' }).tap();
+  await recentStatus.filter({ hasText: '沒有未接來電' }).waitFor();
+  await home.locator('.phrf').getByRole('button', { name: '全部' }).tap();
+  await recentStatus.filter({ hasText: '還沒有通話紀錄' }).waitFor();
   await home.getByRole('button', { name: '短信', exact: true }).tap();
   const sms = await (await page.waitForSelector('.wos-win.top[data-page="Messages"] iframe')).contentFrame();
   await sms.locator('.mtabs').waitFor();

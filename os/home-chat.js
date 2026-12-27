@@ -25,15 +25,17 @@
       'background:rgba(255,255,255,.94);color:#26313D;box-shadow:0 10px 30px rgba(20,32,52,.22),0 0 0 1px rgba(255,255,255,.9) inset;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);' +
       'font:500 13px/1.45 "Noto Sans TC",system-ui,sans-serif;opacity:0;transform:translateY(6px) scale(.97);transform-origin:var(--ax,50%) 100%;transition:opacity .28s ease,transform .38s cubic-bezier(.2,.9,.2,1)}' +
     '.ywhc.on{opacity:1;transform:none}' +
+    '.ywhc:not(.on),.ywhc i.tip{pointer-events:none}' +
     '.ywhc b{display:block;font-size:14px;font-weight:800;margin-right:22px}' +
     '.ywhc p{margin:2px 0 8px;color:#5B6878}' +
-    '.ywhc .go{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 13px;border-radius:15px;background:var(--wk-acc,#557DA6);color:#fff;font-weight:700;font-size:12.5px}' +
-    '.ywhc .x{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#7A8796}' +
+    '.ywhc .go{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 14px;border-radius:18px;background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650);font-weight:700;font-size:13px}' +
+    '.ywhc .x{position:absolute;right:1px;top:1px;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#7A8796}' +
+    '@media(max-height:480px){.ywhc:not([hidden]){display:flex;align-items:center;gap:10px;padding:6px 40px 6px 12px}.ywhc b{margin:0;font-size:13px}.ywhc p{display:none}.ywhc .x{top:5px}}' +
     '.ywhc .x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}' +
     '.ywhc i.tip{position:absolute;bottom:-7px;left:var(--ax,50%);width:14px;height:14px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:0 0 3px 0;box-shadow:3px 3px 6px rgba(20,32,52,.08)}' +
     SEL + '.ywhc-on>.tile{animation:ywhcPulse 1.8s ease-in-out 3}' +
     '@keyframes ywhcPulse{0%,100%{outline-offset:3px;outline-color:color-mix(in srgb,var(--hw-acc,var(--wk-acc,#557DA6)) 70%,transparent)}50%{outline-offset:7px;outline-color:color-mix(in srgb,var(--hw-acc,var(--wk-acc,#557DA6)) 10%,transparent)}}' +
-    'html.wk-night .ywhc{background:rgba(30,38,54,.94);color:#E6EBF2;box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08) inset}html.wk-night .ywhc p{color:#A3AFBE}' +
+    'html.wk-night .ywhc{background:rgba(30,38,54,.94);color:#E6EBF2;box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.08) inset}html.wk-night .ywhc p,html.wk-night .ywhc .x{color:#B4C3D6}' +
     '@media (prefers-reduced-motion:reduce){.ywhc{transition:opacity .2s}' + SEL + '.ywhc-on>.tile{animation:none}}';
   (document.head || document.documentElement).appendChild(css);
 
@@ -64,13 +66,27 @@
       return el === fe;
     } catch (e) { return true; }
   }
-  function editing() { try { var i = W.instance(); return !!(i && i.state && (i.g || i.state.edit || i.state.libOn || i.state.fo || i.state.wpOn || i.state.wed)) || !!(window.YWLocatePanel && window.YWLocatePanel.open); } catch (e) { return false; } }   // 主畫面正在編輯排版、開著 App 資料庫或自動定位的面板
+  function covered(i) {
+    var s = i && i.state;
+    // 通信和來電也在 Home 裡。Dock 的聊天提示只在第一頁出現，保留其他頁的捷徑空間。
+    return !!(s && (s.phone || s.call || s.fo != null || s.edit || (s.page && s.L?.dock?.includes('chat'))));
+  }
+  function editing() {
+    try {
+      var i = W.instance();
+      return covered(i) || !!(i && i.state && (i.g || i.state.libOn || i.state.wpOn || i.state.wed)) ||
+        !!window.YWLocatePanel?.open;
+    } catch (e) { return false; }
+  }
 
   function place() {
     if (!bub || !app) return;
     if (!app.isConnected) { app = chatApp(); if (!app) { hide(false); return; } }
     var r = app.getBoundingClientRect(), bw = bub.offsetWidth, bh = bub.offsetHeight;
-    var cx = r.left + r.width / 2, x = Math.max(12, Math.min(innerWidth - bw - 12, cx - bw / 2)), y = Math.max(8, r.top - bh - 14);
+    // Dock 上方還有換頁圓點和「＋」。保留圓點向上延伸的 10px 觸控區和提示尖角。
+    var dots = document.querySelector('.pgd'), pager = dots && dots.getBoundingClientRect();
+    var bottom = pager && pager.height && r.top >= pager.top ? pager.top - 20 : r.top - 14;
+    var cx = r.left + r.width / 2, x = Math.max(12, Math.min(innerWidth - bw - 12, cx - bw / 2)), y = Math.max(8, bottom - bh);
     bub.style.left = x + 'px'; bub.style.top = y + 'px';
     bub.style.setProperty('--ax', Math.max(18, Math.min(bw - 18, cx - x)) + 'px');
   }
@@ -140,7 +156,14 @@
   document.addEventListener('wos:uncovered',start);
   document.addEventListener('wos:shown',start);
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) start(); });
-  W.adapt('Home', function () { start(); });
+  W.adapt('Home', function (inst) {
+    if (typeof inst?.watchHomeOverlays !== 'function') { start(); return; }
+    inst.watchHomeOverlays(function () {
+      if (!covered(inst)) { start(); return; }
+      clearTimeout(timer); timer = 0;
+      pauseHint();
+    });
+  });
   window.addEventListener('storage', function (e) { if (e.key === KEY && seen() && bub) hide(false); });
   window.YWHomeChat = { reset: function () { try { localStorage.removeItem(KEY); } catch (e) { /* 略過 */ } if (!timer) start(); }, shown: function () { return !!bub; } };
 })();
